@@ -555,6 +555,7 @@ const uint8_t* RowRegs(int py) {
 int g_spr_dx[8], g_spr_dy[8];
 int g_spr_from[8];   // (by line: the offsets only for a showing of the sprite that starts on this line or lower)
 bool (*g_spr_show_fn)(int, int, int*, int*) = nullptr;   // (by line: a view's offset for each line of a sprite)
+RowFn g_row_fn = nullptr;                                 // (a view's text row at another scroll)
 // The sprites over the picture: sprite 0 on top; one with its $D01B bit set goes behind the picture's foreground.
 // SetSpriteLines: each line with its own sprite registers, a sprite shown as the VIC does - its display starts on the
 // line after the one its Y matches (enabled), runs its 21 rows (42 lines expanded) with each line's registers, and
@@ -674,8 +675,34 @@ void RenderInto(lr::Frame& out, CellFn swap, BgFn bgfn = nullptr, void (*under)(
     uint8_t* fore_row = &g_fore[size_t(py) * kPicW + kScreenX];
     // the fine Y scroll ($D011 bits 0-2; 3 the usual): the screen's lines start that much lower
     const int ty = sy - ((d011 & 7) - 3);
+    int vxs = 0;
+    uint8_t vch[42], vcl[42];
     if (ty < 0 || ty >= 200) {
       std::fill(row_px + kScreenX, row_px + kScreenX + 320, invalid ? 0 : bg);
+    } else if (g_row_fn && !bmm && !ecm && !invalid && g_row_fn(py, ty / 8, &vxs, vch, vcl)) {
+      // a view's row: columns -1..40 at fine X vxs, the screen's 320 pixels kept
+      const int y = ty % 8;
+      std::fill(row_px + kScreenX, row_px + kScreenX + 320, bg);
+      std::fill(fore_row, fore_row + 320, 0);
+      for (int col = -1; col <= 40; ++col) {
+        const uint8_t ch = vch[col + 1], cl = vcl[col + 1];
+        const uint8_t bits = VicRead(uint16_t(chars + ch * 8 + y));
+        const bool mc = multi && (cl & 8);
+        const uint32_t pal[4] = {bg, bg1, bg2, kPalette[cl & 7]};
+        for (int x = 0; x < 8; ++x) {
+          const int sx = col * 8 + vxs + x;
+          if (sx < 0 || sx >= 320) continue;
+          if (mc) {
+            const int v = (bits >> (6 - (x & 6))) & 3;
+            row_px[kScreenX + sx] = pal[v];
+            fore_row[sx] = v >= 2;
+          } else {
+            const bool on = (bits & (0x80 >> x)) != 0;
+            row_px[kScreenX + sx] = on ? kPalette[cl & 15] : bg;
+            fore_row[sx] = on;
+          }
+        }
+      }
     } else {
       const int row = ty / 8, y = ty % 8;
       std::fill(row_px + kScreenX, row_px + kScreenX + xs, invalid ? 0 : bg);
@@ -841,6 +868,7 @@ void SetKeyboard(bool (*held)(unsigned)) { g_keys = held; }
 void SetRowLatch(bool on) { g_row_latch = on; }
 void SetSpriteLines(bool on) { g_spr_lines = on; }
 void SetSpriteShowOffset(bool (*fn)(int sprite, int line, int* dx, int* dy)) { g_spr_show_fn = fn; }
+void SetTextRowFn(RowFn fn) { g_row_fn = fn; }
 void SetSpriteDrawOffset(int i, int dx, int dy, int from_line) {
   if (i < 0 || i > 7) return;
   g_spr_dx[i] = dx;

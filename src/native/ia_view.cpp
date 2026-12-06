@@ -1,13 +1,19 @@
 // ia_view.cpp - see ia_view.h.
 //
-// Iridis Alpha C64 (disasm/iridisalpha_decode.md; mwenge's labels). The game is frame-locked by raster IRQs: the main
-// game's chain fires per star band (index Y: AnimateStarFieldAndScrollPlanets sets sprite 7 to Y = entry A - $60 for
-// band 0, nextRasterPositionArray[Y - 1] ($6D53) after - and X = starFieldXPosArray[Y] ($6D62), MSB bit 0 of
-// starFieldXPosMSBArray[Y] ($6D71)); the frame's work (PerformMainGameUpdate, from line ~181 to line ~9 of the next
-// frame, ending at $6C6B) moves each band by the gilby's speed every 2, 3 or 4 frames - the parallax steps.
-// The view tracks every band's X at $6C6B (in the IRQ: what this frame's bands will show) and draws each showing of
-// sprite 7 at its band's glided X less the X its line had (c64lite::SetSpriteShowOffset, line by line). A step of more than 32 pixels
-// (a star wrapping round) is drawn as the game has it. Everything else in the main game moves every frame already.
+// Iridis Alpha C64 (disasm/iridisalpha_decode.md; mwenge's labels). The game is frame-locked by raster IRQs at 50 Hz;
+// its frame work (PerformMainGameUpdate, from raster line ~181, ending at $6C6B) sets what the NEXT picture shows. The
+// view samples it there and files each sample under the picture it shows in (frame floor(clock + 0.5) + 1: the work
+// ends either just before the machine's frame does or ~0.1 into the next - both shown in the following picture).
+// Everything is then drawn on one timeline, the moment between two pictures the display refresh stands at (a 50 Hz
+// game on a 60 Hz display steps every 5th refresh twice as far otherwise - the landscape, 11-25 px a frame, juddered):
+// - the planets: one scroll position U = 8 * texture index - fine X (the upper planet's cell i at x = 8i - U; the
+//   lower one mirrored - cell X shows index ptr + 39 - X, fine 7 - f, character | $C0), drawn from the texture rings
+//   ($8000 + layer * $400, 984 cells) at U between the two pictures (c64lite::SetTextRowFn);
+// - the attack ships and bullets (sprites 1-6, an upper set and a lower set): their own place on the planet
+//   (X + U upper, X - U lower) glides between its steps, drawn at the in-between U;
+// - the gilby's Y (sprite 0; mirrored below: $107 - Y): landing / take-off step every 2nd frame - glides;
+// - the star field (sprite 7, 15 bands, each stepping every 2-4 frames): each band's X glides.
+// At the end of a picture's time everything is where the game has it; only the in-between moments are drawn.
 #include "ia_view.h"
 
 #include <algorithm>
@@ -22,46 +28,178 @@ namespace {
 
 constexpr uint16_t kFrameDone = 0x6C6B;
 constexpr uint16_t kNextRaster = 0x6D53, kStarX = 0x6D62, kStarMsb = 0x6D71;
+constexpr uint16_t kTexPtr = 0x10, kFine = 0x6E11, kLowerOff = 0x797D, kGilbyY = 0x760C;
+// the attack ships' tables, index 1-6 = sprite 1-6 (DrawUpper / DrawLowerPlanetAttackShips)
+constexpr uint16_t kUpX = 0x67C7, kUpMsb = 0x67E1, kUpY = 0x67FB;
+constexpr uint16_t kLoX = 0x67CF, kLoMsb = 0x67E9, kLoY = 0x6803;
+constexpr int kRing = 984, kRingPx = kRing * 8;
 constexpr int kBands = 15;
 constexpr int kStar = 7;
 
+struct Sample {
+  int frame = -1;
+  int u = 0;          // the scroll, unwrapped (consecutive samples differ by the frame's move)
+  bool lower = false;  // the lower planet drawn
+};
 struct State {
-  glide::Track t[kBands];
+  glide::Track star[kBands];
+  glide::Track ship[2][7];   // [upper, lower][sprite]: x = own place (X + U / X - U), y = Y
+  glide::Track gilby;        // y = Y
+  Sample h[3];               // the latest samples, newest last
   double seen = -1;
 };
 State g_s;
-glide::Shown g_shown[kBands];
-double g_shown_clock = -1, g_render_clock = 0;
+glide::Shown g_shown_star[kBands], g_shown_ship[2][7], g_shown_gilby;
+double g_shown_clock = -1;
+// the picture being drawn
+double g_clock = 0;   // the moment (frames)
+// (the glides read just before it: a glide starting at the moment itself - the next picture's - reads as arrived)
+double g_glide_clock = 0;
+int g_pic = 0;        // the frame whose picture is the newest shown (the moment is between it and the one before)
 bool g_active = false;
 
+int Wrap(int v, int m) { return ((v % m) + m) % m; }
 int BandY(const uint8_t* m, int k) { return k == 0 ? 0x60 : m[kNextRaster + k - 1]; }
 int StarX(const uint8_t* m, int k) { return m[kStarX + k] | ((m[kStarMsb + k] & 1) << 8); }
+int ShipX(const uint8_t* m, int set, int i) {
+  const uint16_t x = set ? kLoX : kUpX, msb = set ? kLoMsb : kUpMsb;
+  return m[x + i] | ((m[msb + i] >> i & 1) << 8);
+}
+int ShipY(const uint8_t* m, int set, int i) { return m[(set ? kLoY : kUpY) + i]; }
+
+const Sample* SampleFor(int frame) {
+  for (const auto& s : g_s.h)
+    if (s.frame == frame) return &s;
+  return nullptr;
+}
+
+// The scroll at the moment drawn (false: not known for the newest picture).
+bool ScrollAt(double* u) {
+  const Sample* b = SampleFor(g_pic);
+  if (!b) return false;
+  const Sample* a = SampleFor(g_pic - 1);
+  const double f = std::clamp(g_clock - (g_pic - 1), 0.0, 1.0);
+  *u = a ? a->u + (b->u - a->u) * f : b->u;
+  return true;
+}
 
 void Observe(double clock) {
   g_s.seen = clock;
   const uint8_t* m = c64lite::Ram();
+  const int frame = int(std::floor(clock + 0.5)) + 1;
+  const double t = frame - 1;   // (its glides start as the picture before it ends)
+  // the scroll
+  const int ptr = m[kTexPtr] | m[kTexPtr + 1] << 8;
+  const int raw = Wrap(8 * Wrap(ptr - 0x8000, kRing) - (m[kFine] & 7), kRingPx);
+  Sample s;
+  s.frame = frame;
+  s.lower = m[kLowerOff] == 0;
+  const bool again = g_s.h[2].frame == frame;   // (the same picture's work seen twice: the later one stands)
+  const Sample& prev = again ? g_s.h[1] : g_s.h[2];
+  const int d = Wrap(raw - Wrap(prev.u, kRingPx) + kRingPx / 2, kRingPx) - kRingPx / 2;
+  // (unwrapped from the picture before; a new planet or a gap: from here)
+  s.u = prev.frame == frame - 1 && std::abs(d) <= 64 ? prev.u + d : raw;
+  if (again) g_s.h[2] = s;
+  else {
+    g_s.h[0] = g_s.h[1];
+    g_s.h[1] = g_s.h[2];
+    g_s.h[2] = s;
+  }
+  // the star bands
   for (int k = 0; k < kBands; ++k)
-    glide::Observe(g_s.t[k], BandY(m, k) != 0, StarX(m, k), 0, clock, 3.0, nullptr, 1, 0, 32);
+    glide::Observe(g_s.star[k], BandY(m, k) != 0, StarX(m, k), 0, t, 3.0, nullptr, 1, 0, 32);
+  // the ships, by their place on the planet
+  for (int set = 0; set < 2; ++set)
+    for (int i = 1; i <= 6; ++i) {
+      const int own = ShipX(m, set, i) + (set ? -s.u : s.u);
+      glide::Observe(g_s.ship[set][i], true, own, ShipY(m, set, i), t, 1.0, nullptr, 1, 0, 40);
+    }
+  // the gilby (lands / takes off a step every 2nd frame, flies a step every frame)
+  glide::Track& g = g_s.gilby;
+  const double gap = g.live && g.last_step >= 0 ? t - g.last_step : 1;
+  glide::Observe(g, true, 0, m[kGilbyY], t, 1.0, nullptr, 1, std::clamp(gap, 1.0, 2.0), 10);
 }
 
-// (each line of sprite 7: the band whose IRQ last set its registers - its Y register says which; one showing of the
-// sprite spans 3-4 bands, its X changed every 6 lines)
+// Each line of a sprite shown: its glided place less the place the line was drawn at.
 bool ShowOffset(int sprite, int line, int* dx, int* dy) {
-  if (!g_active || sprite != kStar) return false;
-  const uint8_t* m = c64lite::Ram();
-  const int y = c64lite::SpriteRegAt(line, 0x0F);
-  for (int k = 0; k < kBands; ++k) {
-    if (BandY(m, k) != y || !g_s.t[k].live) continue;
-    float gx = 0, gy = 0;
-    glide::PosAt(g_s.t[k], g_render_clock, &gx, &gy);
-    const int shown_x = c64lite::SpriteRegAt(line, 0x0E) | ((c64lite::SpriteRegAt(line, 0x10) >> 7 & 1) << 8);
-    const int d = int(std::lround(gx + g_shown[k].ox)) - shown_x;
-    if (std::abs(d) > 32) return false;
-    *dx = d;
-    *dy = 0;
+  if (!g_active) return false;
+  const int yr = c64lite::SpriteRegAt(line, 2 * sprite + 1);
+  const int xr = c64lite::SpriteRegAt(line, 2 * sprite) | ((c64lite::SpriteRegAt(line, 0x10) >> sprite & 1) << 8);
+  const double pic_t = g_pic - 1;   // (the newest picture's glides start here: its own place is the cell then)
+  if (sprite == kStar) {   // (the band whose IRQ last set the line's registers: its Y register says which)
+    const uint8_t* m = c64lite::Ram();
+    for (int k = 0; k < kBands; ++k) {
+      if (BandY(m, k) != yr || !g_s.star[k].live) continue;
+      float gx = 0, gy = 0;
+      glide::PosAt(g_s.star[k], g_glide_clock, &gx, &gy);
+      const int d = int(std::lround(gx + g_shown_star[k].ox)) - xr;
+      if (std::abs(d) > 32) return false;
+      *dx = d;
+      *dy = 0;
+      return true;
+    }
+    return false;
+  }
+  if (sprite == 0) {
+    const glide::Track& g = g_s.gilby;
+    if (!g.live) return false;
+    float cx = 0, cy = 0, gx = 0, gy = 0;
+    glide::CellAt(g, pic_t, &cx, &cy);
+    glide::PosAt(g, g_glide_clock, &gx, &gy);
+    const int d = int(std::lround(gy + g_shown_gilby.oy - cy));
+    const Sample* s = SampleFor(g_pic);
+    if (yr == int(cy)) *dy = d;                                                  // the upper planet's
+    else if (s && s->lower && yr == ((0x107 - int(cy)) & 0xFF)) *dy = -d;      // the lower planet's, mirrored
+    else return false;
+    *dx = 0;
+    return std::abs(d) <= 10;
+  }
+  double u = 0;
+  if (!ScrollAt(&u)) return false;
+  const Sample* s = SampleFor(g_pic);
+  for (int set = 0; set < 2; ++set) {
+    const glide::Track& t = g_s.ship[set][sprite];
+    if (!t.live || (set == 1 && !s->lower)) continue;
+    float cx = 0, cy = 0, gx = 0, gy = 0;
+    glide::CellAt(t, pic_t, &cx, &cy);
+    if (int(cy) != yr) continue;
+    glide::PosAt(t, g_glide_clock, &gx, &gy);
+    gx += g_shown_ship[set][sprite].ox;
+    gy += g_shown_ship[set][sprite].oy;
+    const double x = set ? gx + u : gx - u;
+    const int ddx = Wrap(int(std::lround(x)) - xr + 256, 512) - 256;
+    const int ddy = int(std::lround(gy)) - yr;
+    if (std::abs(ddx) > 48 || std::abs(ddy) > 24) return false;
+    *dx = ddx;
+    *dy = ddy;
     return true;
   }
   return false;
+}
+
+// The planets' rows (7-10 upper: layers 0-3; 15-12 lower, mirrored) at the in-between scroll.
+bool PlanetRow(int py, int row, int* xs, uint8_t* ch, uint8_t* cl) {
+  if (!g_active) return false;
+  const bool upper = row >= 7 && row <= 10, lower = row >= 12 && row <= 15;
+  if (!upper && !lower) return false;
+  const Sample* s = SampleFor(g_pic);
+  double u = 0;
+  if (!s || (lower && !s->lower) || !ScrollAt(&u)) return false;
+  // (the row as the game drew it must be the planet at the newest picture's scroll)
+  const int f_pic = Wrap(-s->u, 8);
+  if ((c64lite::RowReg(py, 0) & 7) != (upper ? f_pic : 7 - f_pic)) return false;
+  const int um = Wrap(int(std::lround(u)), kRingPx);
+  const int p8 = (um + 7) / 8, f = 8 * p8 - um;   // (the cell at the screen's left, the fine X: 8 * p8 - f = U)
+  const int layer = upper ? row - 7 : 15 - row;
+  const uint8_t* m = c64lite::Ram();
+  *xs = upper ? f : 7 - f;
+  for (int c = -1; c <= 40; ++c) {
+    const int i = Wrap(upper ? p8 + c : p8 + 39 - c, kRing);
+    const uint8_t t = m[0x8000 + layer * 0x400 + i];
+    ch[c + 1] = upper ? t : uint8_t(t | 0xC0);
+    cl[c + 1] = c64lite::Peek(uint16_t(0xD800 + row * 40 + std::clamp(c, 0, 39)));
+  }
+  return true;
 }
 
 }  // namespace
@@ -71,11 +209,15 @@ void Install() {
   c64lite::SetObserver(Observe, kFrameDone);
   c64lite::SetObserverInIrq(true);
   c64lite::SetSpriteShowOffset(ShowOffset);
+  c64lite::SetTextRowFn(PlanetRow);
 }
 
 void Reset() {
   g_s = State{};
-  for (auto& s : g_shown) s = glide::Shown{};
+  for (auto& s : g_shown_star) s = glide::Shown{};
+  for (auto& set : g_shown_ship)
+    for (auto& s : set) s = glide::Shown{};
+  g_shown_gilby = glide::Shown{};
   g_shown_clock = -1;
   g_active = false;
 }
@@ -92,19 +234,28 @@ void Reconcile(const std::vector<uint8_t>& old_state) {
   if (old_state.size() != sizeof g_s || g_shown_clock < 0) return;
   State old;
   std::memcpy(&old, old_state.data(), sizeof old);
-  for (int k = 0; k < kBands; ++k) glide::Correct(g_shown[k], old.t[k], g_s.t[k], g_shown_clock);
+  for (int k = 0; k < kBands; ++k) glide::Correct(g_shown_star[k], old.star[k], g_s.star[k], g_shown_clock);
+  for (int set = 0; set < 2; ++set)
+    for (int i = 1; i <= 6; ++i)
+      glide::Correct(g_shown_ship[set][i], old.ship[set][i], g_s.ship[set][i], g_shown_clock);
+  glide::Correct(g_shown_gilby, old.gilby, g_s.gilby, g_shown_clock);
 }
 
-void SetShipFrom(const std::vector<uint8_t>*, double) {}   // (the gilby moves every frame)
+void SetShipFrom(const std::vector<uint8_t>*, double) {}
 
 void Render(lr::Frame& out, double clock) {
-  if (g_shown_clock >= 0)
-    for (auto& s : g_shown) glide::Decay(s, clock - g_shown_clock);
+  if (g_shown_clock >= 0) {
+    const double dt = clock - g_shown_clock;
+    for (auto& s : g_shown_star) glide::Decay(s, dt);
+    for (auto& set : g_shown_ship)
+      for (auto& s : set) glide::Decay(s, dt);
+    glide::Decay(g_shown_gilby, dt);
+  }
   g_shown_clock = clock;
-  // (the frame's work ends just before the frame does: what it sets shows in the NEXT frame's bands - the glide is
-  // read a frame back, so it moves with the bands as drawn)
-  g_render_clock = clock - 1.0;
-  g_active = g_s.seen >= 0 && clock - g_s.seen < 1.5;
+  g_clock = clock;
+  g_glide_clock = clock - 1e-6;
+  g_pic = int(std::ceil(clock - 1e-6));
+  g_active = g_s.seen >= 0 && clock - g_s.seen < 2.5;
   c64lite::RenderScreen(out, nullptr);
   g_active = false;
 }

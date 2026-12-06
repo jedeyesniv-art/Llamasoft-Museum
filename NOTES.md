@@ -329,13 +329,28 @@ mwenge's commented source: reference\hellgate\src\hellgate.asm (its labels below
   (bonusPhaseEarned) in play -> "STAND BY TO ENTER BONUS PHASE", the bonus phase; no input -> 8 wall hits by frame
   2609 -> "SORRY!! NO BONUS!!": fixed, seven rows of licker ships, then back to the game by frame 3000; bug_fixes=off,
   one row, then the machine stops dead (no CPU work at all after: a jam opcode) - the legendary crash.
-- ia_view: the star field. Sprite 7 is repositioned for every band (IRQ per band: Y = $60 / nextRasterPositionArray[Y-1],
-  X = $6D62+Y, MSB $6D71+Y bit 0); one 21-line showing spans 3-4 bands (a sprite can't restart while it's shown: its X
-  changes every 6 lines). Each band's X tracked at $6C6B (the frame work's end: in the IRQ, SetObserverInIrq); each LINE
-  of sprite 7 drawn at the glided X of the band its Y register names, less the X the line had (c64lite::
-  SetSpriteShowOffset, new: a per-line offset callback). The work ends just before the frame does and shows in the NEXT
-  frame's bands: the glide is read a frame back. Band at picture row 93 (steps every 4 frames): original 0,0,0,-2,0,0,0,
-  -4,..; smooth 0,0,-1,0,-1,0,-1,-1,-1,-2,-1,-2,..
+- ia_view (smoothing pass 2, 2026-12-06): ONE timeline for everything. The frame work ends at $6C6B either ~0.1 into a
+  machine frame or ~0.9 (short work, e.g. attract) - either way it shows in the NEXT picture: each sample is filed under
+  picture floor(clock + 0.5) + 1, its glides start at that picture's frame - 1, and the view draws the moment
+  clock (= N - 1 + alpha: between pictures N - 1 and N; at alpha 1 exactly the game's picture N). Glides are read at
+  clock - 1e-6 (glide::PosAt exactly at a glide's start returns its END: the next picture's place - a sawtooth).
+  - Planets (the big one: 11-25 px a frame at 50 Hz, a 60 Hz display showed every 5th frame twice): U = 8 * texture
+    index - fine (texture rings $8000 + layer * $400, 984 cells; one pointer for both planets). Upper row 7 + k = layer k,
+    cell i at x = 8i - U; lower row 15 - k = layer k mirrored (cell X = index ptr + 39 - X, | $C0, fine 7 - f). The rows
+    are redrawn from the textures at U between the two pictures (c64lite::SetTextRowFn, new: a view's row at its own
+    fine X with cells -1..40), only when the row's $D016 matches the newest picture's scroll (title, bonus: untouched).
+  - Ships / bullets (sprites 1-6; upper tables X $67C7+i, MSB $67E1+i bit i, Y $67FB+i; lower $67CF+i, $67E9+i, $6803+i):
+    tracked by their place on the planet (X + U upper, X - U lower) - the world-locked part moves with the planet
+    exactly, their own steps glide (a jump of > 40 px is placed). A showing is matched by sprite and its Y register.
+  - Gilby: Y $760C (upper showing), $107 - Y (lower, mirrored, when the lower planet is on); glides over 1-2 frames.
+  - Star bands: as before (each band's X, Y register names the band), now on the same timeline (was a frame behind).
+  - Checked: shots (alpha 1) equal look=original's picture but the star streaks (ia_cmp.py); --picdump 5 / frame: upper
+    planet -4/-5 px every picture (original: 0,0,0,0,-22), ships 1-3 px steps with no hitch at frame boundaries, gilby
+    take-off 63 -> 51 and descent to 111 in even 0.5 px steps (4 / frame), same with run-ahead 2.
+- c64lite ROW LATCH now on for Iridis Alpha (accuracy fix, both looks): its frame work rewrites the planet rows from line
+  ~181, after they're shown, so the picture (screen RAM at the frame's end) had the NEXT frame's characters at THIS
+  frame's fine scroll - the landscape jittered a cell. With the latch, the rows are as the raster fetched them.
+- Test start: native fire is button b (a = the attract demo only); --press=400:b:30 starts a game (level 0), play by ~600.
 - Second bug fix (iatheory bugs.tex "Reappearing Enemies"; owner OK'd 2026-12-06): a new game never reset the active
   wave pointers ($4871-$4884: activeShipsWaveDataLo/HiPtrArray, label = *-2), so the last game's waves (licker ships)
   came back in the next game's first wave. BugFixes: the new game's JMP PrepareToLaunchIridisAlpha ($407E) -> a
@@ -345,8 +360,9 @@ mwenge's commented source: reference\hellgate\src\hellgate.asm (its labels below
   CHECKED: planet2Level7Data ($1968) planted in the tables on the title, fire: on -> level 1's pointers once the game
   starts; off -> still $1968 (VICE frame 2000, native frame 1200; scratch test ia_waves.py, logs\ia_waves). The
   book's third item ("A Sort of Cheat": F1 twice in attract mode plays the random level) is kept as is.
-- Not done: the gilby's landing / take-off Y (every 2nd frame), the ships' own steps, the 50 Hz -> 60 Hz judder of the
-  planet scroll (decode sheet 5).
+- Was "not done", now done (smoothing pass 2, above): the gilby's landing / take-off Y, the ships' own steps, the
+  50 Hz -> 60 Hz judder of the planet scroll (decode sheet 5). Still per-frame only: the bonus phase's vertical scroll
+  (smooth at 50 Hz; on a 60 Hz display it would want the same in-between treatment).
 
 ## Owner decisions after batch 2 (2026-12-06)
 - Iridis Alpha ships as the crack (owner: "like ancient roman graffiti at this point"): no tape hunt.

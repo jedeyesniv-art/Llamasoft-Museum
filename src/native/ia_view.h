@@ -1,5 +1,6 @@
-// ia_view.h - the enhanced picture for the native Iridis Alpha (c64lite running Iridis Alpha): the star field's bands -
-// one sprite reused down the screen, each band stepping several pixels every 2-4 frames - glide between their steps.
+// ia_view.h - the enhanced picture for the native Iridis Alpha (c64lite running Iridis Alpha): every refresh drawn at
+// its moment between two 50 Hz frames - the planets' scroll, the ships (on the planet + their own steps), the gilby's
+// Y and the star field's bands (one sprite reused down the screen, each band stepping every 2-4 frames) glide.
 // Same calls as the other views (gr64_view.h).
 #pragma once
 

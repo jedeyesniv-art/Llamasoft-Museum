@@ -1797,7 +1797,9 @@ int main(int argc, char** argv) {
     vic20lite::SetRomDir((base / "roms" / "vic20").string());
     c64lite::SetRomDir((base / "roms" / "c64").string());
     // (rows the raster has passed keep their codes for the frame: the games that rewrite them behind the raster)
-    c64lite::SetRowLatch(std::string(g_ver->game) == "rmc");
+    // (Iridis Alpha: its frame work rewrites the planet rows from line ~181, after they're shown - else the picture
+    // had the next frame's characters at this frame's fine scroll)
+    c64lite::SetRowLatch(std::string(g_ver->game) == "rmc" || std::string(g_ver->game) == "iridis_alpha");
     // (sprites reused down the screen: drawn line by line with each line's registers)
     {
       const std::string gm = g_ver->game;

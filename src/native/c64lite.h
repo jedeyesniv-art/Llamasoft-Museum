@@ -74,6 +74,11 @@ void RenderScreen(lr::Frame& out, CellFn swap, BgFn bg);
 // The same, with `under` called between the characters and the sprites: an enhanced renderer's things drawn there
 // (with DrawGlyph) go under the sprites, and a sprite behind the background ($D01B) goes behind their pixels too.
 void RenderScreen(lr::Frame& out, CellFn swap, void (*under)(lr::Frame& out));
+// A view's text row drawn at another scroll (a scroll shown at a moment between two frames): for picture row py
+// (screen row `row`, standard or multicolour text) fn returns true with *xs (the fine X, 0-7, replacing $D016's) and
+// the cells of columns -1..40 (ch[c + 1], cl[c + 1]: one more each side than the screen has). nullptr: none.
+using RowFn = bool (*)(int py, int row, int* xs, uint8_t* ch, uint8_t* cl);
+void SetTextRowFn(RowFn fn);
 // The raster lines of the last frame's $D021 writes, in order (raster bars: where each starts).
 int BgWriteLines(const uint16_t** lines);
 uint32_t Rgb(int color);   // the palette
