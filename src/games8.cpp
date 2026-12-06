@@ -1,0 +1,323 @@
+// games8.cpp - see games8.h.
+// The Bootleg Llamasoft Collection's 8-bit versions. Started 2026-12-06 from the Gridrunner Collection's table: every
+// game first as an emulated version (VICE) - the reference each native "enhanced" port is checked against - then its
+// native ones (the game's own 6502 code on our machines, src/native) as they're made. The per-version rules below
+// (pass clock, free routines, player position, skips ...) are filled in per native port; empty = the defaults.
+#include "games8.h"
+
+namespace games8 {
+
+namespace {
+// VIC-20: every game here loads at $1201 (an 8K expansion at $2000); VICE's "auto" sizes the expansion from the
+// program. PAL machines (the UK releases).
+const std::vector<std::pair<const char*, const char*>> kVic = {{"vice_vic20_model", "VIC20 PAL"},
+                                                               {"vice_vic20_memory_expansions", "auto"}};
+// C64: PAL; joystick port 2 (Batalyx's manual: "ONLY plug your joystick into Port 2"; Hellgate, Mama Llama and
+// Revenge read $DC00). AMC and Hover Bovver are packed - their port is still to be checked in play.
+const std::vector<std::pair<const char*, const char*>> kC64 = {{"vice_c64_model", "C64 PAL auto"},
+                                                               {"vice_joyport", "2"}};
+// Port 1: Laser Zone (player 1 on port 1, player 2 on port 2; its title starts on port 1's fire, which the KERNAL's
+// keyboard scan reads as Space).
+const std::vector<std::pair<const char*, const char*>> kC64Port1 = {{"vice_c64_model", "C64 PAL auto"},
+                                                                    {"vice_joyport", "1"}};
+}  // namespace
+
+const std::vector<Version>& All() {
+  // Images: the owner's folders in the repo root (C64\, Vic\); the release keeps the same folders in game\.
+  static const std::vector<Version> v = {
+      // Andes Attack (1982, VIC-20): andesatk.prg, 11776 bytes at $1201. (No disassembly by mwenge.)
+      {"andes_attack_vic20", "andes_attack", "Andes Attack (VIC-20, emulated)", System::Vic20,
+       {"Vic/andesattack-vic20.zip"}, kVic},
+      // Native: vic20lite (8K expansion). Our disassembly (disasm/andesattack_vic20.asm).
+      {"andes_attack_vic20_native", "andes_attack", "Andes Attack (VIC-20)", System::Vic20,
+       {"Vic/andesattack-vic20.zip"}, {}, false, {}, true, 1},
+      // Laser Zone (1983): VIC-20 lzrzone.prg (8466 bytes at $1201), C64 Laser_Zone (6689 bytes at $0801, packed).
+      // The first native port (VIC-20 first). No disassembly by mwenge: ours.
+      {"laser_zone_vic20", "laser_zone", "Laser Zone (VIC-20, emulated)", System::Vic20,
+       {"Vic/laserzone-vic20.zip"}, kVic},
+      // Native (emulation++): the same program on our 6502 in vic20lite (8K expansion, as Matrix VIC-20's).
+      {"laser_zone_vic20_native", "laser_zone", "Laser Zone (VIC-20)", System::Vic20, {"Vic/laserzone-vic20.zip"}, {},
+       false, {}, true, 1},
+      {"laser_zone_c64", "laser_zone", "Laser Zone (Commodore 64, emulated)", System::C64,
+       {"C64/laserzone-c64.zip"}, kC64Port1},
+      // Native: c64lite. Packed: a BASIC SYS 2080 -> $0820 depacker (on the stack page and $0300) -> the game at
+      // $8000-$95FF. The sticks: $DC00,X by player (port 1 = player 1).
+      {"laser_zone_c64_native", "laser_zone", "Laser Zone (Commodore 64)", System::C64, {"C64/laserzone-c64.zip"}, {},
+       false, {}, true, 1},
+      // Attack of the Mutant Camels (1983, C64): AMC, 12481 bytes at $0801. mwenge: attackofthemutantcamels.
+      {"amc_c64", "amc", "Attack of the Mutant Camels (Commodore 64, emulated)", System::C64,
+       {"C64/amc-c64.zip"}, kC64Port1},
+      // Native: c64lite; mwenge's commented source (referencettackofthemutantcamels\src\c64).
+      {"amc_c64_native", "amc", "Attack of the Mutant Camels (Commodore 64)", System::C64, {"C64/amc-c64.zip"}, {},
+       false, {}, true, 1},
+      // Hellgate (1984): VIC-20 hellgate.prg (10241 bytes at $1201; mwenge: hellgate), C64 "Hellgate" (7512 bytes at
+      // $0801). The C64 zip also holds "Hellgate_T" (6919 bytes loading at $8B1F - a trainer or a part, to check);
+      // the owner wants only the clean original, so the member is named.
+      {"hellgate_vic20", "hellgate", "Hellgate (VIC-20, emulated)", System::Vic20, {"Vic/hellgate-vic20.zip"}, kVic},
+      // Native: vic20lite (8K expansion); mwenge's commented source (reference\hellgate).
+      {"hellgate_vic20_native", "hellgate", "Hellgate (VIC-20)", System::Vic20, {"Vic/hellgate-vic20.zip"}, {}, false,
+       {}, true, 1},
+      {"hellgate_c64", "hellgate", "Hellgate (Commodore 64, emulated)", System::C64, {"C64/hellgate-c64.zip"}, kC64,
+       false, {}, false, 1, false, "Hellgate"},
+      // Native: c64lite. No disassembly by mwenge (his is the VIC-20's): ours.
+      {"hellgate_c64_native", "hellgate", "Hellgate (Commodore 64)", System::C64, {"C64/hellgate-c64.zip"}, {}, false,
+       {}, true, 2, false, "Hellgate"},
+      // Hover Bovver (1984, C64): Hover_Bovver, 11238 bytes at $0801. mwenge: hoverbovver.
+      {"hover_bovver_c64", "hover_bovver", "Hover Bovver (Commodore 64, emulated)", System::C64,
+       {"C64/hoverbovver-c64.zip"}, kC64Port1},   // (its stick: port 1 - LDA $DC00,X with X = 1)
+      // Native: c64lite; the owner's file (packed twice: it unpacks to mwenge's program - disasm/hoverbovver_decode.md).
+      // Fire on the title opens the options; the start key (F7 for this game) starts the lawn.
+      {"hover_bovver_c64_native", "hover_bovver", "Hover Bovver (Commodore 64)", System::C64,
+       {"C64/hoverbovver-c64.zip"}, {}, false, {}, true, 1},
+      // Revenge of the Mutant Camels (1984, C64): RevOTMC, 38916 bytes at $0801. mwenge: revengeofthemutantcamels.
+      // PAL only: on an NTSC machine its raster chain ($60 / $D8 / $F8) never draws the landscape, the camel or the
+      // sprites (VICE NTSC: the score lines and stars only).
+      {"rmc_c64", "rmc", "Revenge of the Mutant Camels (Commodore 64, emulated)", System::C64, {"C64/rmc-c64.zip"},
+       kC64, false, {}, false, 1, true},
+      // Native: c64lite (mwenge's commented source: reference\revengeofthemutantcamels\src).
+      {"rmc_c64_native", "rmc", "Revenge of the Mutant Camels (Commodore 64)", System::C64, {"C64/rmc-c64.zip"}, {},
+       false, {}, true, 2, true},
+      // Ancipital (1984, C64): the owner's ancipital.d64 is a compilation disk (Dropzone first - autostart loads it
+      // and hangs - then Ancipital, Danger Mouse, Jet Power Jack, Hypra Load): not a clean original. Instead
+      // mwenge's reference/ancipital/orig/ancipital.prg (44236 bytes at $0801), copied as C64/ancipital-c64.prg
+      // (2026-12-06; his orig files match the owner's images byte for byte where both exist).
+      {"ancipital_c64", "ancipital", "Ancipital (Commodore 64, emulated)", System::C64, {"C64/ancipital-c64.prg"},
+       kC64},
+      // Native: c64lite (disasm/ancipital_decode.md: packed, SYS 2061 -> LaunchGame $4000; stick port 2).
+      {"ancipital_c64_native", "ancipital", "Ancipital (Commodore 64)", System::C64, {"C64/ancipital-c64.prg"}, {},
+       false, {}, true, 2},
+      // Mama Llama (1985, C64): Mama_Llama, 47650 bytes at $0801. mwenge: mamallama.
+      {"mama_llama_c64", "mama_llama", "Mama Llama (Commodore 64, emulated)", System::C64,
+       {"C64/mamallama-c64.zip"}, kC64, false, {}, false, 1, true},   // (PAL only: on NTSC the title's splits break)
+      // Native: c64lite (disasm/mamallama_decode.md: packed, SYS 2074 -> $4000; a raster chain at $20 / $60 / $A0 -
+      // fine X scroll, extended colour from line 160, sprites 5-7 reused from line 96; stick port 2; F1 enters a level).
+      {"mama_llama_c64_native", "mama_llama", "Mama Llama (Commodore 64)", System::C64, {"C64/mamallama-c64.zip"}, {},
+       false, {}, true, 2, true},
+      // Batalyx (1985, C64): Batalyx, 36163 bytes at $0801 (+ the manual, batalyx.txt). mwenge: batalyx.
+      // Known to be bugged (owner): disasm/batalyx_decode.md (B1-B4). PAL only: on NTSC AMC II, Iridis Base and Cippy
+      // overrun the frame - half speed, their splits lost every other frame (B1).
+      {"batalyx_c64", "batalyx", "Batalyx (Commodore 64, emulated)", System::C64, {"C64/batalyx-c64.zip"}, kC64, false,
+       {}, false, 1, true},
+      // Native: c64lite (disasm/batalyx_decode.md): six sub-games, each run by a raster-IRQ chain once a frame (PAL); the
+      // splits and AMC II's sprite multiplex need the per-line VIC (sprites by line). Stick port 2. Fixes (Enhanced):
+      // NativeFixes.
+      {"batalyx_c64_native", "batalyx", "Batalyx (Commodore 64)", System::C64, {"C64/batalyx-c64.zip"}, {}, false, {},
+       true, 2, true},
+      // Iridis Alpha (1986, C64): a tape (iridis-alpha.tap). mwenge: iridisalpha + iatheory. The legendary crash in
+      // the bonus stages (owner): reproduce, find, fix in the native port. The owner's zip is cut short (95 KB of
+      // ~155 KB): mwenge's reference/iridisalpha/orig/iridisalpha.prg (29253 bytes at $0801) instead, copied as
+      // C64/iridisalpha-c64.prg (2026-12-06).
+      {"iridis_alpha_c64", "iridis_alpha", "Iridis Alpha (Commodore 64, emulated)", System::C64,
+       {"C64/iridisalpha-c64.prg"}, kC64, false, {}, false, 1, true},
+      // Native: c64lite (disasm/iridisalpha_decode.md): frame-locked by raster IRQs (PAL); the planets' splits and the
+      // star-field / lower-planet sprite multiplex need the per-line VIC. Stick port 2. The bonus-stage crash: NativeFixes.
+      {"iridis_alpha_c64_native", "iridis_alpha", "Iridis Alpha (Commodore 64)", System::C64,
+       {"C64/iridisalpha-c64.prg"}, {}, false, {}, true, 2, true},
+  };
+  return v;
+}
+
+const Version* Find(const std::string& id) {
+  for (const Version& v : All())
+    if (id == v.id) return &v;
+  return nullptr;
+}
+
+const char* CoreDll(System s) {
+  switch (s) {
+    case System::C64: return "vice_x64sc_libretro.dll";
+    case System::Vic20: return "vice_xvic_libretro.dll";
+    case System::C16: return "vice_xplus4_libretro.dll";
+    case System::Atari8: return "atari800_libretro.dll";
+    case System::Spectrum: return "fuse_libretro.dll";
+    case System::Amiga: return "puae_libretro.dll";
+  }
+  return "";
+}
+
+std::vector<std::string> ImageExts(System s) {
+  if (s == System::Atari8) return {".atr", ".xex", ".atx", ".cas"};
+  if (s == System::Spectrum) return {".tzx", ".tap", ".z80", ".sna"};
+  if (s == System::Amiga) return {".adf", ".ipf", ".dms"};
+  return {".prg", ".t64", ".d64", ".tap", ""};
+}
+
+// Zoom boxes: measured per version with tools/content_box.py once its game is in (none yet: the whole picture).
+bool FillBox(const Version& v, int pic_w, int pic_h, Box* box) {
+  static const struct { const char* id; Box box; } boxes[] = {
+      {"", {0, 0, 0, 0, 0, 0}},   // (placeholder: no measured boxes yet)
+  };
+  for (const auto& b : boxes)
+    if (*b.id && std::string(v.id) == b.id && b.box.pic_w == pic_w && b.box.pic_h == pic_h) { *box = b.box; return true; }
+  return false;
+}
+
+uint16_t NativeFreeRoutine(const Version& v) { (void)v; return 0; }
+
+double NativeSpeed(const Version& v) { (void)v; return 1.0; }
+
+bool NativePassIrqFree(const Version& v) {
+  const std::string id = v.id;
+  return id == "laser_zone_c64_native" || id == "hover_bovver_c64_native" || id == "ancipital_c64_native";
+}
+
+bool NativePassClock(const Version& v, uint16_t* pc, int* cycles, bool* follow, uint16_t* exit) {
+  if (follow) *follow = false;
+  if (exit) *exit = 0;
+  // Laser Zone VIC-20: no frame timing at all - everything counts main-loop passes ($2150; $3C counts each pass down
+  // from $A0, the stick is read and the guns step once a 161-pass cycle). Passes cost 253-284 cycles mostly, 1300-2600
+  // when busy (~2%): a cycle took 2.71-3.26 frames (busy screens slower). Average in play 306 (busy_replay, 20000
+  // frames, NTSC): every cycle 2.90 frames.
+  if (std::string(v.id) == "laser_zone_vic20_native") {
+    *pc = 0x2150;
+    *cycles = 306;
+    return true;
+  }
+  // Laser Zone C64: the same - flat out, counting passes of its main loop ($8349: $0E counts 44 passes between stick
+  // and collision reads, the guns a pixel a read). Passes 118 cycles mostly, mean 136 in play; ~101.3 a frame (NTSC),
+  // 89-115 as the screen gets busy. The clock's value is set so a frame has that mean (sprite DMA aside: c64lite
+  // scales the share by it).
+  // Andes Attack VIC-20: flat out (the KERNAL IRQ stays on); main loop $1E00 (23 JSRs). Passes ~1130-2770 cycles,
+  // ~once in 15 frames a 15000-16000 one (the screen copied from the terrain map: s_1C00) - 3 to 15 passes a frame,
+  // 11.51 on average in play (NTSC): 1447 (16965 / 11.51 less the IRQs, which the pass clock adds on top).
+  if (std::string(v.id) == "andes_attack_vic20_native") {
+    *pc = 0x1E00;
+    *cycles = 1447;
+    return true;
+  }
+  // Hellgate VIC-20: flat out (MainGameLoop $1E96: 4 JSRs, each counting its own countdown down a pass); its IRQ
+  // (colour pulse) chained to the KERNAL's. Passes mostly 81 cycles, a few to ~7000-23000: 24-48 a frame, 33.91 on
+  // average in play (NTSC). The share: 16965 / 33.91 = 500 (measured: the IRQs add nothing on top here).
+  if (std::string(v.id) == "hellgate_vic20_native") {
+    *pc = 0x1E96;
+    *cycles = 500;
+    return true;
+  }
+  // Hellgate C64 (the VIC-20's code ported): MainGameLoop $548A; passes 12.81 a frame natively in play (NTSC; 8-18),
+  // ~1.6% under VICE's (its title loop's counter: 36.8 a frame against 37.4) - the clock gives VICE's ~13.0.
+  // Attack of the Mutant Camels: MainGameLoop $1500 (flat out; the IRQ only times the camels' legs); passes 22.06 a frame
+  // natively in play (NTSC; 16-27), ~1.3% under VICE's (the per-pass counters $28 / $13) - the clock gives ~22.35.
+  // Revenge of the Mutant Camels (PAL only): main loop j93F7 ($93F7: four JSRs, flat out; the raster IRQs - ~26% of the
+  // CPU - scroll and animate); 50.95 passes a frame natively in random play (48-60), as VICE's (its per-pass counter
+  // $34: 0.998) - the clock keeps that, evenly.
+  // Hover Bovver: main loop j9082 ($9082: five JSRs and a ~640-cycle delay, flat out; the IRQs free -
+  // NativePassIrqFree: the KERNAL's scan grows while the port-1 stick is held, as it reads the keyboard's lines).
+  // Natively 15.40 passes a frame in random play (11-20); VICE (decode sheet) 15.0-15.7 steering and mowing, 18.7 with
+  // the stick let go - the clock keeps play's rate (the chasers no longer quicken ~20% when you let go).
+  // Ancipital: the clock on the game's STEP (b45C0, $45C0: one every 192 passes of the idle loop j45B5), the IRQ
+  // free (it moves the enemies every frame - real time). VICE NTSC: 1.51 steps a frame in busy play (1.37-1.95 by
+  // the load: 0-3 in any one frame); by the room timer (a step each) VICE 1.501 in play, native unpaced 1.480. Share
+  // 9430 (between 9273: 1.541 and 9673: 1.439 - noisy: the runs' play differs).
+  if (std::string(v.id) == "ancipital_c64_native") {
+    *pc = 0x45C0;
+    *cycles = 9430;
+    return true;
+  }
+  if (std::string(v.id) == "hover_bovver_c64_native") {
+    *pc = 0x9082;
+    *cycles = 1045;
+    return true;
+  }
+  if (std::string(v.id) == "rmc_c64_native") {
+    *pc = 0x93F7;
+    *cycles = 271;
+    return true;
+  }
+  if (std::string(v.id) == "amc_c64_native") {
+    *pc = 0x1500;
+    *cycles = 637;
+    return true;
+  }
+  if (std::string(v.id) == "hellgate_c64_native") {
+    *pc = 0x548A;
+    *cycles = 1196;
+    return true;
+  }
+  if (std::string(v.id) == "laser_zone_c64_native") {
+    *pc = 0x8349;
+    *cycles = 159;   // (the KERNAL IRQ free - NativePassIrqFree: 16095 NTSC CPU cycles a frame / 101.3)
+    return true;
+  }
+  return false;
+}
+
+std::vector<CartFix> CartFixes(const Version& v) { (void)v; return {}; }
+
+bool SlowerOnPal(const Version& v) {
+  // (measured: Laser Zone VIC-20 ~58 passes a frame NTSC = 3470 a second, ~75 PAL = 3760: 8% faster on PAL; AMC C64's
+  // mountain steps a second at full speed VICE 11.95 NTSC / 11.50 PAL, native 12.75 / 12.05)
+  return v.system == System::C64;
+}
+
+std::vector<RamFix> BugFixes(const Version& v) {
+  const std::string game = v.game;
+  if (game == "batalyx") {
+    return {
+        // B2: Syncro II's key check (sAA8D) sets selectedSubGame to $0F on any key - '5' there relaunched Syncro
+        // (held: over and over). LDA #$0F / STA $40D9 -> NOPs.
+        {0xAAAA, {0xA9, 0x0F, 0x8D, 0xD9, 0x40}, {0xEA, 0xEA, 0xEA, 0xEA, 0xEA}},
+        // B4: the title's poster swap runs with the ROMs out ($01 = $34) and RAM's NMI vector 0: RESTORE then jumped
+        // to $0000. -> $4CE9 (the game's own RTI stub).
+        {0xFFFA, {0x00, 0x00}, {0xE9, 0x4C}},
+    };
+  }
+  if (game == "iridis_alpha") {
+    return {
+        // The bonus-stage crash (decode sheet 8; iatheory "The Byte that Broke"): $BFFF lost in mastering - LDX #$07
+        // (A2 07) read as LDA $A907,X (BD 07 A9), leaving an unbalanced PHP: losing the bonus phase (8th wall hit)
+        // crashed on "SORRY!! NO BONUS!!". Matched with $BFF9-$C005 round it (not the packed data before the unpack).
+        {0xBFF9,
+         {0xCE, 0xF8, 0xBF, 0xF0, 0x01, 0x60, 0xBD, 0x07, 0xA9, 0x08, 0x8D, 0xF8, 0xBF},
+         {0xCE, 0xF8, 0xBF, 0xF0, 0x01, 0x60, 0xA2, 0x07, 0xA9, 0x08, 0x8D, 0xF8, 0xBF}},
+    };
+  }
+  return {};
+}
+
+const char* FillBorder(const Version& v, bool ntsc) { (void)v, (void)ntsc; return "maximum"; }
+
+int StickPulse(const Version& v) {
+  (void)v;
+  return 4;   // (per-version values as they're measured)
+}
+
+bool PlayerPos(const Version& v, uint16_t* x_addr, uint16_t* y_addr) {
+  (void)v, (void)x_addr, (void)y_addr;
+  return false;   // (none: no grid stick - that is Gridrunner / Matrix's)
+}
+
+bool OwnRunAhead(const Version& v, const char** key, int* frames) {
+  (void)v, (void)key, (void)frames;
+  return false;
+}
+
+bool TapScreen(const Version& v, uint8_t (*peek)(uint16_t)) {
+  (void)v, (void)peek;
+  return false;
+}
+
+bool NativePilot(const Version& v) { (void)v; return false; }
+
+bool NativeSlowable(const Version& v, SlowRule* rule) {
+  (void)v, (void)rule;
+  return false;
+}
+
+bool Skip(const Version& v, SkipRule* rule) {
+  (void)v, (void)rule;
+  return false;
+}
+
+const char* SystemName(System s) {
+  switch (s) {
+    case System::C64: return "Commodore 64";
+    case System::Vic20: return "VIC-20";
+    case System::C16: return "Commodore 16";
+    case System::Atari8: return "Atari 8-bit";
+    case System::Spectrum: return "ZX Spectrum";
+    case System::Amiga: return "Amiga";
+  }
+  return "";
+}
+
+}  // namespace games8

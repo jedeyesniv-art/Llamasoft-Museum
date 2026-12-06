@@ -1,0 +1,81 @@
+# The Bootleg Llamasoft Collection (working name)
+
+Owner's project, started 2026-12-06 in c:\therest. The "final form" of the Llamasoft collections: "The Rest" (every
+Llamasoft game not yet in a collection) plus an umbrella launcher over all the other collections and the whole
+Llamasoft Steam library. Name chosen to set it apart from official releases ("a little cheeky"); not final yet.
+- PLAN.md = where we are, what's next. READ ITS TOP FIRST.
+- NOTES.md (to come) = detailed findings, as in C:\Gridrunner.
+
+## Owner decisions (2026-12-06)
+- Structure: UMBRELLA OVER INSTALLS. This repo holds the new games + the launcher. The other collections keep their
+  own repos / releases; the release is ONE BUNDLED PACKAGE with each collection's release build in a subfolder
+  (collections\<name>\), started by our launcher (Minotaur launcher behaviour: C:\Gridios\Launcher\src\main.rs).
+- Launcher layout: SHELVES BY ERA / MACHINE (VIC-20, C64, ..., Atari ST, Jaguar, PC, iOS, Steam). A game on two machines
+  appears on both shelves. Look: start from the Gridrunner launcher's look, revisit later.
+- 8-bit games: NATIVE FOR EVERY GAME, the Gridrunner model (emulated "original" + native "enhanced" port: the game's
+  own 6502 code on our machine, smooth look, run-ahead, modern pad controls, Enhanced-mode switch). Each game gets the
+  full treatment before the next. First: Laser Zone, VIC-20 first, then C64.
+- Scope: the 12 images here first, then hunt the rest of the 8-bit catalogue. Variants: ship only the clean original
+  per machine (no trainers / cracks).
+- Code: COPY Gridrunner's source tree into this repo (it carries Tempest's shared pieces). Fixes are ported back by hand.
+- Steam: tiles for ALL Llamasoft titles on Steam, run through our helpers where they exist (GR Revolution d3d9,
+  GR2018 mods, ...).
+- Sourcing: I may download missing / replacement images from known archives (llamasoft.co.uk, archive.org,
+  TOSEC / GameBase-style sets) into a quarantine folder, check them against VICE, and report.
+
+## Shipping rules
+- The 8-bit images: shipped in the release (the 1996 Llamasoft readme in each zip: "considered by Llamasoft to be in the
+  public domain"; and the owner has Llamasoft's blessing). Never in git.
+- Never ship a game Llamasoft / Atari sell now AS ITS OWN PRODUCT (Steam titles: bring-your-own). Games that are also
+  inside "Llamasoft: The Jeff Minter Story" still ship (owner 2026-12-06: the promise covers standalone products);
+  the Jeff Minter Story gets a Steam tile.
+- Deflex (Windows) and Hover Bovver 2: Grand Theft Flymo (Windows), 2000: their readmes say "Full Version - please do
+  not distribute". Support them, but keep them OUT of releases until the owner has asked Llamasoft.
+- Carried over: commit / push / release only when the owner asks; all sources in this repo (vendored, or patches +
+  fetch script; no fork repos); credit Frogacuda by that name; scripted runs use --userdata=logs\... ; the owner tests
+  controls with a real pad; ask before spawning subagents; ask before starting a Steam game on the owner's screen.
+- Owner's lasting preferences: "accuracy of feel wherever possible, just better"; never soften danger cues; never
+  stretch the picture (zoom fill); slower over faster.
+- Owner decisions 2026-12-06 (batch 2): Iridis Alpha SHIPS AS THE 1995 CRACK (C64/iridisalpha-c64.prg, its intro
+  kept: "like ancient roman graffiti") - the one exception to clean originals. Known bugs fixed for everyone
+  (setting bug_fixes, default on, whatever Enhanced is, emulated versions too; off for the purists' originals).
+  PAL / NTSC: whichever runs the game SLOWER (video = auto: C64 PAL, VIC-20 NTSC; per game in games8::SlowerOnPal).
+
+## Game files here (not in git)
+| File | Contents | Notes |
+|---|---|---|
+| Vic/andesattack-vic20.zip | andesatk.prg | |
+| Vic/hellgate-vic20.zip | hellgate.prg | |
+| Vic/laserzone-vic20.zip | lzrzone.prg | first native port |
+| C64/amc-c64.zip | AMC | Attack of the Mutant Camels |
+| C64/rmc-c64.zip | RevOTMC | Revenge of the Mutant Camels |
+| C64/ancipital-c64.zip | ancipital.d64 | a compilation disk (Dropzone first): not used |
+| C64/ancipital-c64.prg | mwenge's orig/ancipital.prg | used |
+| C64/iridisalpha-c64.prg | mwenge's orig/iridisalpha.prg | used: a 1995 tape crack, kept as is (owner) |
+| C64/batalyx-c64.zip | Batalyx + batalyx.txt (manual) | |
+| C64/hellgate-c64.zip | Hellgate, Hellgate_T | which is clean: to check |
+| C64/hoverbovver-c64.zip | Hover_Bovver | |
+| C64/iridisalpha-c64.zip | iridis-alpha.tap | TRUNCATED (95 KB of ~155 KB): needs a fresh copy |
+| C64/laserzone-c64.zip | Laser_Zone | |
+| C64/mamallama-c64.zip | Mama_Llama | |
+| deflex-windows.zip | Deflex (PC, OpenPTC) | not for release (see above); iOS Deflex is in Minotaur Project |
+| hover-bovver-2-...-windows.zip | Hover Bovver 2 (PC, OpenPTC) | not for release (see above) |
+
+Psychedelia and Colourspace belong to the Lightsynth Collection (C:\Lightsynth), not here.
+
+## Layout and build (from the Gridrunner Collection - its CLAUDE.md / NOTES.md explain the machinery)
+- `build.bat` (clang + Ninja, VS 18 env) -> build\: llamasoft.exe (launcher), retro8.exe (8-bit host + native
+  machines), roms\. Cores: `bash tools/build_cores.sh` -> build\cores\. Sources: `bash tools/get_third_party.sh`.
+- src/collection.h (the name), src/games8.cpp (the version table + per-version rules), src/retro8_main.cpp,
+  src/launcher*.cpp, src/native/ (m6502, c64lite, vic20lite, c16lite, atarilite + Gridrunner's views as templates).
+- NOTES.md = findings (images, vic20lite additions, each native port). disasm\ = OUR disassemblies (NOT in git: a
+  listing holds the whole game, like an image - as Gridrunner kept its own; NOTES.md says how to remake each).
+- reference\<game> = mwenge's disassemblies (gitignored, references only). quarantine\ = downloads before checking.
+- Testing: as Gridrunner's (retro8 --game=<id> --headless --frames=N --userdata=logs\x --shot=F:f.bmp; launcher
+  --select=N --shot=f.bmp). Run exes from Python subprocess (GUI programs); edit scripts via Write in the scratchpad.
+
+## Related projects (the umbrella's members)
+C:\Gridrunner (Gridrunner Collection, the template), C:\Tempest2k (Tempest Collection, shared code), C:\LlamatronRecomp
+(Llamasoft on the Atari), C:\Gridios (Minotaur Project Remastered, Rust launcher), C:\Lightsynth (Lightsynth
+Collection). Play folders in C:\JohnGames\. Keep sessions separate: work on another collection happens in its own
+project, not from here.

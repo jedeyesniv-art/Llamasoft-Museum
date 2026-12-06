@@ -1,0 +1,30 @@
+# Game images never go in git (the release zip ships the allowed ones)
+*.zip
+*.prg
+*.d64
+*.t64
+*.tap
+*.crt
+*.atr
+/C64/
+/Vic/
+/PC/
+/quarantine/
+
+# Build output and runs
+/build*/
+/dist/
+/logs/
+/userdata/
+reference/
+
+# Fetched by tools/get_third_party.sh (pinned commits + our patches in third_party/patches)
+/third_party/SDL/
+/third_party/vice-libretro/
+/third_party/atari800/
+/third_party/fuse-libretro/
+/third_party/strawberry/
+*.state
+
+# Our disassemblies: they hold the whole game (code + data) - kept out of git like the images; NOTES.md has the findings
+/disasm/

@@ -1,0 +1,358 @@
+# The Bootleg Llamasoft Collection - notes (findings, measurements, why things are as they are)
+
+The machinery (retro8, the native machines, glide, run-ahead, the pass clock, the launcher) comes from the Gridrunner
+Collection: C:\Gridrunner\NOTES.md explains it. This file holds what is new here.
+
+## Images (2026-12-06)
+- mwenge's reference/<game>/orig/ files equal our images byte for byte for AMC, Hellgate VIC-20, Mama Llama and Revenge
+  of the Mutant Camels. Hover Bovver differs (ours 11238 bytes, his 16449).
+- Ancipital: the owner's ancipital.d64 is a compilation disk (DROPZONE first - autostart loads it and hangs - then
+  ANCIPITAL + ANC1, TU, DANGER MOUSE + DM1/DM2, JET POWER JACK, HYPRA LOAD). We use mwenge's orig/ancipital.prg.
+- Iridis Alpha: the owner's zip is cut short (95 KB of ~155 KB); we use mwenge's orig/iridisalpha.prg.
+- Hellgate C64's zip holds "Hellgate" (7512 bytes at $0801, reads $DC00) and "Hellgate_T" (6919 bytes at $8B1F - not
+  yet checked); the version names its member "Hellgate" (Version::member).
+- VIC-20 programs all load at $1201: the 8K expansion.
+
+## vic20lite additions
+- $900F (screen / border colour, reverse) recorded per raster line through each frame: a change mid-frame shows on the
+  lines drawn after it (Laser Zone's death flash is stripes: it rewrites $900F in a loop while the picture is drawn).
+  Whole lines only: VICE's stripes are a little slanted (changes mid-line). No change in a frame = the picture as before.
+- --pcprof for VIC-20 (vic20lite::SetPcProfile). Note: F0 must be >= 1 (the profile starts after frame F0 - 1).
+
+## Native Laser Zone VIC-20 (started 2026-12-06)
+Our disassembly: disasm/laserzone_vic20.asm (not in git; mwenge has none of Laser Zone). Remake it:
+  python -I tools/busy_replay.py logs/lz/busy.csv 700 30000 3
+  build\retro8.exe --game=laser_zone_vic20_native --headless --frames=30001 --userdata=logs\lz\ud_prof
+    --replay=logs\lz\busy.csv --pcprof=1:30000:logs\lz\prof.csv --ramdump=3000:logs\lz\ram3000.bin
+  python -I tools/trace_dis.py logs/lz/ram3000.bin logs/lz/prof.csv 1000 33FF disasm/laserzone_vic20.asm 2000
+(2841 instructions, 2114 seen running.)
+- The program: a BASIC loader (POKEs, the title text) then SYS 8192 -> $2000 (clears the screen, row pointers at
+  $0350 / $0368) -> $2FE7. Screen $1000 (22 x 23), characters $1400 ($9005 = $CD), character 0 = blank. The IRQ is
+  the KERNAL's own ($EABF): no interrupt of the game's.
+- Main loop $2150 (12 JSRs, then $30F9: the CTRL key pauses - $028D bit 2 - then JMP $2150). No frame timing at all:
+  everything counts passes. $3C counts each pass down from $A0 (s_2306; s_19B2 reloads it at $FF): a 161-pass cycle.
+  Routines run on its odd / even passes or when it reaches given values. Random seed: the raster line ($9004 -> $46 at
+  $213E, at each game's start) - so two machines never play the same game unless started at the same raster line.
+- Cell helpers: s_204D (column $02, row $03 -> screen pointer $00/$01), s_205C (put char $04, colour $05 there),
+  s_206F (read the char there).
+- The stick: s_2183 (VIA2 PB / VIA1 PA), result in $39 (bit 0 up, 1 down, 2 left, 3 right; fire tested as
+  $39 & $89 == $89 / $86 == $86 - s_22F8 / s_22FF). Read only when $3C == 1 (j_21BB): once a 161-pass cycle.
+- The guns move in half cells, at most one half step a cycle:
+  bottom gun row 19, column $35 (0..17, wraps), phase $36 (1 = in the cell: char $03; 2 = half right, chars $04 $05);
+  side gun column 19, row $37 (1..18, wraps), phase $38 (1: char $06; 2 = half up, chars $08 above + $07).
+  Firing: $3A / $3B = $FF (chars $16 / $17), only from a whole cell, the gun stays put; cleared when $3C reaches 0.
+  Colour 1. Lanes: column 20 = the side ruler (char 1, colour 6), row 20 = the bottom ruler (char 2, colour 6).
+- Death: a ~45-frame flash (stripes), BAD NEWS ZONE GUNNER blinking (~50-frame period) - delay loops.
+- Everything moves in half cells: whole = one glyph, half = a PRE-SHIFTED PAIR that is the thing's other animation
+  frame (aliens' faces, shots' waggling tails), not the whole glyph shifted (the guns' pairs are exact shifts).
+  Shots: 4 slots of (a, b, type, phase) at $0340 (count $3F, packed down when one goes - s_248F); types 1/3 a = column,
+  2/4 a = row; phase 2 = halfway back toward where it came from. 1 up $09 ($0B + $0A below), 2 left $0C ($0E + $0D
+  right), 3 up-right $18 ($1B + $19 down-left), 4 down-left $1C ($1E + $1D up-right). Moved by j_23A4 (types 1/2) and
+  j_256D (3/4).
+  Aliens: 32 heading right (x $1EFF+k, y $1F1F+k, state $1F3F+k, k 1..32) and 32 heading down ($1F5F/$1F7F/$1F9F).
+  State $0p on their way: right p2 whole $10, p1 half right $11 + $12; down p2 whole $13, p1 half down $14 + $15 (a
+  half step ~9 frames). $8p: reached a gun's lane, running along it at half speed (~17.5 frames): right-heading ones
+  up column 19 (p1 whole $3A, p2 $3B + $3C below), down-heading ones right along row 19 (p1 whole $3D, p2 $3E + $3F).
+  $4p: exploding ($41..$4E, cleared at $4F; s_186B / s_1936 every 128 passes - $49).
+  A shot that hits an alien blanks its cell at once; the alien's slot is cleared up to ~7 frames later.
+
+### Checked against VICE (2026-12-06, NTSC)
+- Speed: the death sequence (all delay loops) lines up within a frame: flash 45 / 44 frames, text 160 / 161 frames
+  after it, blink period 49-50, last hold 110 / 111.
+- Sound: per-second RMS equal (the title tone 5663 vs 5666; in play within a few %).
+- Picture: the same screens (VICE's is cropped to the 352 x 184 screen; ours has the border).
+- Our boot is ~80 frames quicker (the program is put in RAM at READY; VICE loads it).
+
+### Pace (pass clock)
+Passes in play: 253-284 cycles mostly (~58 a frame NTSC), ~2% cost 1300-2600 (busy moments); a 161-pass cycle took
+2.71-3.26 frames (p1-p99), mean 2.90. Pass clock $2150 / 306 cycles (the mean in play): every cycle 2.90 frames.
+With the stick held (frames between gun steps): original 2 x82, 3 x310, 1 x1 (quiet screen: faster than average);
+even 2 x35, 3 x350 = 2.90 exactly.
+
+### Picture (lz20_view)
+Every thing (2 guns, 4 shot slots, 64 alien slots) tracked in half cells (glide unit 4) at each main-loop pass; its
+cells hidden and its glyph drawn at the track: the whole glyph, or the pair placed so its halfway point is at the track
+(the animation stays the game's). Shots are matched to their tracks by kind and nearness (the table packs down).
+Guns: ship_motion steps (default) or smooth; aliens and shots always glide. Left as the game drew it: whatever the
+screen doesn't show as the thing (exploding, overdrawn); blank cells are taken as "mid-redraw" for one thing, for one
+frame, only if the last picture showed it; nothing is drawn unless the main loop ran in the last half frame (the death
+sequence clears the screen with the tables still full).
+Check (temporary all-steps switch, run-ahead 0, 19000 frames of busy play): identical to the original picture except 4
+single frames where a thing lingers one frame (an alien just hit, a cell just taken by a new shot).
+
+### To watch in the owner's pad test
+- The stick is read once a cycle (~2.9 frames): our pulsed analog stick (stick.h, StickPulse 4 frames) may land
+  unevenly on those reads - a light push may feel irregular. Measure with input_log + --replay if it does.
+- PAL vs NTSC: the game runs flat out, so on a PAL VIC-20 (1.108 MHz) it is ~8% faster than on NTSC (1.023 MHz) - the
+  collection's default is NTSC 60 Hz (video = ntsc). Jeff's original was a UK (PAL) release: owner to choose.
+
+## c64lite additions (2026-12-06, for Laser Zone C64)
+- Sprites: drawn into the picture (expansion, multicolour, sprite 0 on top, $D01B behind the picture's foreground -
+  a per-pixel mask the characters set, and glyphs a renderer draws with DrawGlyph; RenderScreen's `under` hook runs
+  between the characters and the sprites). The registers as at the frame's end (no multiplexing within a frame).
+  First line Y + 1, X - 24 = the screen's column.
+- Collisions $D01E / $D01F: worked out line by line up to the raster line when read (and to the frame's end), as the
+  VIC sets them while it draws; cleared by the read. Sprite-background: the screen's lines with the display on, the
+  characters' set pixels (multicolour %10 / %11).
+- Sprite DMA: the CPU loses 2 cycles per sprite per line it's shown on (border included) + ~2.7 per run of sprites
+  fetched together; from the registers at the frame's start. Measured on VICE x64sc with a flat-out counting loop
+  (logs\cyc; sprites 42 lines tall): one sprite 4.8 cycles a line, 0+1 6.6, 0+4 9.2, 7+0 9.65, all eight 17.7; ours
+  within a cycle a line. Without it Laser Zone's explosion ran 79-80 frames against VICE's 83.
+- The pass clock's share scales with the frame's sprite DMA (a fixed fraction of the frame whatever the sprites);
+  SetPassIrqFree: under the pass clock the IRQs take no machine time (per version: games8 NativePassIrqFree).
+- --pcprof for C64. (NB: the collection's video = ntsc applies to the VICE versions too: compare like with like.)
+
+## Native Laser Zone C64 (2026-12-06)
+Our disassembly: disasm/laserzone_c64.asm (not in git):
+  python -I tools/busy_replay.py logs/lz64/busy.csv 900 20000 5
+  build\retro8.exe --game=laser_zone_c64_native --headless --frames=20001 --userdata=logs\lz64\ud_prof2
+    --replay=logs\lz64\busy.csv --pcprof=1:20000:logs\lz64\prof.csv --ramdump=3000:logs\lz64\ram3000.bin
+  python -I tools/trace_dis.py logs/lz64/ram3000.bin logs/lz64/prof.csv 8000 9FFF disasm/laserzone_c64.asm 8000
+- Packed: BASIC SYS 2080 -> a depacker at $0820 (running on the stack page and $0300) -> the game at $8000-$95FF.
+  Screen $0400, characters $2000 ($D018 = $18), multicolour.
+- Joysticks: $DC00,X by player - player 1 on PORT 1 (the VICE version too: kC64Port1). The title waits for a key
+  ($C5: $3C Space - port 1's fire as the KERNAL's keyboard scan reads it - starts; F1 / F3 / F5 / F7 the options).
+- Main loop $8349 (6 JSRs, no frame timing): flat out. $0E counts 44 passes between reads of the sticks ($0D / $11)
+  and the collisions ($13 = $D01E, $14 = $D01F); the guns (sprites 0 bottom, 1 side) move a pixel a read. A gun's
+  sprite-sprite collision ($13 & 3) -> j_8990: the explosion (6 sprites flying out, delay loops) - its length
+  checks the speed: VICE 83-84 frames, ours 82-83 (NTSC both). The zone message: 106 / 106.
+- Aliens: 2 x 2 character blocks, 16 slots: x $1200+i, y $1300+i, state $1400+i (bit 0 frame, $80 heading down, $40
+  along a gun's lane at half speed, $10 / $20 exploding). They step a whole cell (~10 frames; ~20 along a lane);
+  the two frames are animation (both centred), not shifts. Slots keep x / y after the alien's gone (a third of
+  samples). The block: c, c+1 below, c+2 right, c+3; c = $48 / $4C, $50 / $54.
+- $D01B = $FF (set on the title): every sprite behind the characters.
+- Pace: passes 118 cycles mostly, mean 136 in play; 101.3 a frame (89-115). The KERNAL IRQ costs 219 cycles, or
+  ~1800 while port 1's fire is held (Space in its keyboard scan): under the pass clock that swung the pace 12% -
+  so IRQs are free (NativePassIrqFree) and the clock is 159 (16095 NTSC CPU cycles / 101.3): 101-102 every frame.
+- Picture (lz64_view): the aliens glide (tracked by cells at $8349, the block's cells hidden, its 4 characters drawn
+  at the track under the sprites); the same safeguards as lz20_view. In steps (temporary switch) identical to the
+  original picture over 11001 frames of busy play. Sound: per-second RMS as VICE's.
+- Palette: VICE's default differs from c64lite's Pepto (as in the Gridrunner Collection): same pixels, other RGB.
+
+## Native Andes Attack VIC-20 (2026-12-06)
+Our disassembly: disasm/andesattack_vic20.asm (not in git):
+  python -I tools/busy_replay.py logs/aa/busy.csv 900 30000 7
+  build\retro8.exe --game=andes_attack_vic20_native --headless --frames=30001 --userdata=logs\aa\ud_prof
+    --replay=logs\aa\busy.csv --pcprof=1:30000:logs\aa\prof.csv --ramdump=3000:logs\aa\ram3000.bin
+  python -I tools/trace_dis.py logs/aa/ram3000.bin logs/aa/prof.csv 1000 3FFF disasm/andesattack_vic20.asm 1C00 1D00
+- andesatk.prg: 11776 bytes at $1201 (8K expansion), BASIC SYS -> $1D00 (set-up) -> main loop $1E00 (23 JSRs).
+  Screen $1000 22 x 23 (VIC_MEMPTR $CD: characters $1400), colour $9400. Rows 0-19 the playfield, 20-22 the status.
+- The landscape: a map at $3200 + window + row * $B0 (20 rows; colour = character & 7); $02 = the window's left column,
+  $41-$D9 wrapping (153 columns). s_1C00 copies the window to the screen: ~15000 cycles, most of a frame - the
+  original tears while it runs, and the ship (redrawn after it) vanishes for that time.
+- The tick: each pass s_1F49 counts $0C down; at 0 ($0B passes: the speed, $30 slowest; stick right / left) the
+  window steps ($02 +/- 1, the direction $06) and the screen's copied; nearly every routine runs only on that tick
+  ($0C == 1): the whole game moves once a step (~4 frames at the slowest).
+- The ship: 3 x 2 characters ($AA-$AF one way, $B1- the other: s_1E71; colours 6 6 7 / 2 2 3) at the screen pointer
+  $07 / $08; moves about the screen by cells on the tick. Objects: aliens / llamas $227A + 4k (x a map column),
+  shots / bombs $269F + 4k (x a screen column). Sticks: s_1F11 (VIA2 PB bit 7 + VIA1 PA), $0A.
+- Pace: flat out, the KERNAL IRQ on. Passes ~1130-2770 cycles, a 15000 one on copies: 3-15 a frame, 11.51 on average
+  (NTSC). Pass clock 1447 (16965 / 11.51 less the IRQs): 11-12 every frame, 11.54. Deaths (the colour flash s_2D4D,
+  delay loops) 69-70 frames, as VICE's (NTSC both).
+- Picture (aa20_view): from the live screen (the laser and the explosions are drawn and wiped inside long passes);
+  the camera (the window, unwrapped) and the ship glide behind, a step lasting $0B passes; each playfield row is
+  shifted for the window it shows (old or new while the copy runs: whichever the row matches on the map), the
+  column scrolled in drawn from the map; the ship's cells show the map, the ship drawn opaque (as its cells are) at
+  its glided place - steady through the copies. A window step not yet sampled glides from its pass (a copy of the
+  track); the loop stopped longer than a step + 1 frame: the plain screen. Checked with the glides off (temporary
+  switch): identical to the original but for its torn / ship-less copy frames and half-turned ships. Smooth: the
+  landscape moves 2 VIC pixels every frame (the original 8 every ~4).
+
+## Native Hellgate VIC-20 and C64 (2026-12-06)
+mwenge's commented source: reference\hellgate\src\hellgate.asm (its labels below); his orig/hellgate.prg = ours.
+- hellgate.prg 10241 bytes at $1201 (8K expansion). Screen $1000, 25 columns ($9002 = $19), blanked with $20.
+- MainGameLoop $1E96: CheckJoystickInput, PlayBackgroundSounds, CheckFireBullets, UpdateEnemyPositions - each
+  counting a countdown down a pass (a1D <- a1A80: the bullets; a26 <- a1A81: the enemies, each with its own count
+  f3EE0 <- f2274[type]). Flat out: passes mostly 81 cycles, 24-48 a frame, 33.91 on average in play (NTSC); the
+  counters' rates as VICE's (a26 0.99, the IRQ's a21 1.00). Pass clock 500 (= 16965 / 33.91: here the IRQs add
+  nothing on top): 33-35 every frame.
+- Laserheads: bottom (a12, a13) $61, top (a10, a11) $64, half flag a19 (right: $62 + $63, $65 + $66); left
+  (a16, a17) $67, right (a14, a15) $6A, half flag a18 (down: $68 + $69, $6B + $6C). The halves are the whole glyph
+  shifted 4 pixels. Bullets: 16 slots (bulletColorArray $3FA0 = cells left, group $3FB0: 0 up 1 down 2 right 3
+  left, x $3FC0, y $3FD0, phase $3FE0, glyph $3FF0: $75 / $77 vertical, $71 / $73 horizontal; phase 1 = glyph+1 =
+  the glyph shifted 4 pixels on). Enemies: 32 slots (type f3E00, x $3E20, y $3E40; glyph enemyArray[type] $80 $85
+  $8A $8F $94: whole g, half pairs g+1 + g+2 across, g+4 + g+3 down - another animation frame, not a shift).
+- Picture (hg20_view): all three tracked in half cells at $1E96; laserheads and bullets drawn as their whole glyph
+  at the track, enemies as their pair about it (found on the screen round the slot's cell); types 1 (exploding),
+  6, 7, 9 (the goat), $10 left as the game draws them. Checked with everything in steps (temporary switch): 36 of
+  7001 frames differ, each a single frame where the game had erased a thing and not yet redrawn it (we keep it).
+- C64 (Hellgate, 7512 bytes at $0801, BASIC "2080 SCI 666"; joystick port 2): the VIC-20's code ported - the same
+  zero page, the same tables ($3E00-$3FFF) and glyph codes; 40 x 25 screen at $0400 (characters $2000, $D018 =
+  $18), colours $D800. Its code's tables: a1A80 $5083, a1A81 $5084, f2274 $5868, enemyArray $59DF; MainGameLoop
+  $548A. Our disassembly: disasm/hellgate_c64.asm (busy replay logs/hg64/busy.csv seed 13, --pcprof 1:20000,
+  --ramdump 3000; trace_dis 4000 6FFF). "Hellgate_T" in the zip: packed data loading at $8B1F (a crack's part) -
+  not used.
+- C64 pace: 12.81 passes a frame natively in play (8-18). The title's busy loop counts ~1.6% slower than VICE's
+  (36.8 a frame against 37.4; not chased - Laser Zone C64 matched to 0.4%: something of this game's, its IRQ chain
+  perhaps); the start sequence's frames match. Pass clock 1196: 12.99 a frame (VICE's rate).
+- One view for both (hg_view.cpp; hg20view / hg64view): a Mach table for the screen and the code's tables. A thing
+  that's moved in the pass running at the picture (the C64's passes are long: UpdateBullets has a delay per empty
+  slot) has its step started from that pass on a copy of its track - else it was drawn half a cell back. Steps check:
+  VIC-20 25 of 7001 frames differ, C64 176 - each a single frame where the original shows a thing erased or half
+  redrawn (we keep it). Sound per second as VICE's (both machines).
+
+## Native Attack of the Mutant Camels (C64) (2026-12-06)
+- AMC (12481 bytes at $0801); mwenge's commented source: reference/attackofthemutantcamels/src/c64/amc.asm (labels
+  below are his). Joystick PORT 1 (the VICE row too: kC64Port1 - on port 2 fire didn't start it).
+- MainGameLoop $1500, flat out (17 JSRs; no frame sync). The IRQ only counts down camelFrameRate (the camels' back
+  legs every 16 IRQs) and goes on to the KERNAL. MainHyperDriveLoop (between sectors) is a second flat-out loop.
+- Sprites: ship (0, moved 2 px every 8 passes: shipMoveCounter $13), camel (3-6: camelX $42 = camelPositionMinor -
+  landPositionMinor, in 2 px), spit, bullets - already near smooth (2 px about a frame). Left to c64lite.
+- The mountains: screen rows 11-14 ($05B8 on, colour 8). DrawLandscape $1196 writes row r from landscapeRow0..3
+  ($21FF $2227 $224F $2277, entries 1..40): column c = entry landscapePosition ($10) - 39 + c, wrapped - a rotation of
+  the 40 entries round the 40 columns. MoveLandscape steps $10 by one (+1 flying right) then redraws: 8 px every ~3.3
+  frames at full speed (NTSC), faster in the hyperdrive.
+- View (amc_view.cpp): observes DrawLandscape (both loops reach it); the position unwrapped as a glide track. A row is
+  drawn from its table at the glided place (cells round the edges: c64lite::DrawGlyphClipped, new - DrawGlyph kept to
+  screen columns) while every cell shows the table's entry at the game's position or the one before (DrawLandscape
+  part way) and one colour. Measured: 2-3 px every frame (original: 8 then 0, 0 / 0, 0, 0), with run-ahead too; turns
+  ease out and in; each frame's offset is the logged glide offset exactly.
+- Pace: 22.06 passes a frame natively in play (16-27), ~1.3% under VICE's ($28 camelSpeedCounter 0.983, $13 0.990).
+  Pass clock $1500 / 637: 22.37 a frame. Sound per second as VICE's.
+
+## c64lite: fine X scroll, 38 columns, row latch (2026-12-06)
+- RenderInto now honours each line's $D016: bits 0-2 (fine X scroll - the characters start that far right, the
+  background before them) and bit 3 clear (38 columns: border over the screen's first 7 and last 9 pixels). BgFore
+  (sprite-background collisions) takes the scroll off too. Needed by RMC (and Iridis Alpha, Mama Llama).
+- SetRowLatch(on) (state: shown_ch / shown_cl / shown_rows): each character row's codes taken when the raster reaches
+  its bad line (51 + 8 row + ($D011 & 7) - 3); a screen / colour RAM / $D018 / $D011 write first takes the rows reached
+  so far - so a row rewritten behind the raster shows the change from the next frame, as on the VIC. Off by default (the
+  views' checks are made against the frame-end screen); on for RMC.
+
+## Native Revenge of the Mutant Camels (C64) (2026-12-06)
+- RevOTMC (38916 bytes at $0801); mwenge: reference/revengeofthemutantcamels/src/revengecamels.asm. Port 2.
+- PAL ONLY (both rows): on NTSC its raster chain never draws the landscape, camel or sprites (VICE NTSC showed the
+  score lines and stars only); c64lite NTSC drew it but the skyline's wrap frames jumped (8 then -7).
+- Raster IRQs ($60 / $D8 / $F8 by a1E) set $D016's fine scroll a1F for the skyline band and 0 below; the work at the
+  bottom IRQ steps a1F 7..0 every 2 frames and at the wrap shifts screen rows 14-19 left a cell. So the skyline moves
+  1 px every 2 frames - in PAL native matches VICE exactly (200 frames: 1, 0, 1, 0 ...). No view needed.
+- Main loop j93F7 ($93F7: s8FB0 s95B9 s9444 s96FC), flat out, ~74% of the CPU (the IRQs ~26%): 50.95 passes a frame
+  natively in random play (48-60); its per-pass counter $34 runs at 0.998 of VICE's. Pass clock $93F7 / 271: 51.00.
+  Sound per second as VICE's.
+
+## Native Hover Bovver (C64) (2026-12-06)
+- The owner's Hover_Bovver (packed twice; unpacks to mwenge's program - disasm/hoverbovver_decode.md, an agent's
+  read-only decode sheet). Stick on PORT 1 (the VICE row fixed too). Fire on the title -> options; F7 starts: the start
+  key is F7 for this game (StartKey), held 30 frames from a tap (the options screen reads keys every ~15 frames).
+  The VICE version still can't start: lr_host has no keyboard callback for vice-libretro (PLAN).
+- Play starts ~frame 2707 of a scripted run (fire 700, F7 1300: the player-one screen and Jim's intro walk first).
+- Main loop $9082, flat out (a ~640-cycle delay a pass). Native 15.40 passes a frame in random play (11-20); VICE
+  15.0-15.7 steering, 18.7 stick let go (the KERNAL scan reads the port-1 stick as keyboard lines). Pass clock
+  $9082 / 1045, IRQs free (NativePassIrqFree): 15.40 a frame, 15-16 every frame.
+- View (hb_view.cpp): the mower (a35 / a36: sprites 1 and its rider 0) and the chasers X = 1..a57 ($1F00 / $1F10 + X:
+  sprite X + 1) as glide tracks in 2-pixel units (y halved), each step's glide its known length (mower $45 - 8 a32
+  passes; chasers a50 x f8FF1[X]) x the measured frames a pass. Drawn through c64lite::SetSpriteDrawOffset (new: a
+  view's draw offset per sprite - registers and collisions untouched): the glided place less the game's. Only while
+  the main loop runs. Measured, right held at top speed: original 2, 2, 2, 2, 4 px a frame; smooth 2, 3, 2, 2, 3 ...;
+  the same with run-ahead.
+
+## Native Ancipital (C64) (2026-12-06)
+- C64/ancipital-c64.prg (mwenge's orig; packed: SYS 2061 -> LaunchGame $4000); port 2. Decode sheet (agent):
+  disasm/ancipital_decode.md. Native plays as VICE (title, rooms, the strobe FX).
+- The raster IRQ (line 257, once a frame) moves the enemies, falls, momentum - smooth already. The main loop j45B5
+  runs a STEP every 192 passes (b45C0 $45C0); the player's walk is in the step: 2 px every other step on a floor,
+  1 line a step on a side wall - uneven (VICE: 0, 1 or 2 units a frame).
+- Pace: the clock on the step ($45C0), IRQs free. By the room timer (a5D68: one a step) in play: VICE 1.501 steps a
+  frame, native unpaced 1.480; share 9430 (9273 gave 1.541, 9673 1.439 - noisy, the runs' play differs).
+- View (anc_view.cpp): the walk as glide tracks (X: f40E4 2-px units; Y: f40EC lines) at each step while standing
+  (f447A, a13, a47C1, a5E56 all 0; sprite 0 on); sprite 0 drawn offset by the glided place less the shadow table's
+  (SetSpriteDrawOffset; clamped to 4 px), the step running now started on a copy. (A first try measured from the VIC
+  registers put the player 150 px off - dropped.) Walking left: original -2,-2,-2,0,-2 ... px a frame (a stop every
+  5-7 frames); smooth -1,-2,-2,-1,-2 ...
+
+## lr_host: the core's keyboard callback (2026-12-06)
+- vice-libretro takes ordinary keys only through RETRO_ENVIRONMENT_SET_KEYBOARD_CALLBACK (retro_keyboard_event ->
+  retro_key_event_state); lr_host now keeps the callback and, each frame before retro_run, sends every key whose held
+  state (the host's keyboard function: --key, the start key, the window's keys) changed. --key now reaches $C5 in
+  VICE: Hover Bovver's options screen starts on F7 (checked: the lawn is up by frame 2500).
+- c64lite::Peek reads RAM under $D000-$D3FF (not the VIC): views read VIC registers with c64lite::VicReg (new). Found
+  when Hover Bovver's chasers (tested on $D015) weren't glided and Ancipital's register-based reference was 150 px off;
+  both views now use VicReg. Chasers checked: offsets of 1-2 px between their steps (every ~2.3 frames).
+
+## c64lite: the rest of the VIC's per-line picture (2026-12-06)
+- Kept per line now: $D011 and $D024 too (kLineRegs 8; RowReg k 6 / 7). RenderInto per line: $D011 bit 4 off ->
+  border colour; bit 3 off (24 rows) -> border over screen lines 0-3 / 196-199; Y fine scroll (bits 0-2, 3 usual) ->
+  the screen's lines shifted down (bg above the first row); bit 5 bitmap (hires: screen code nibbles; multicolour:
+  bg / hi / lo nibble / colour RAM; base $D018 bit 3); bit 6 extended colour (64 chars, background by the code's top
+  2 bits from $D021-$D024); ECM with bitmap or multicolour = black (invalid). Checked: Laser Zone C64's 301 frames of an
+  earlier dump byte-identical; AMC's scroll measure unchanged.
+- SetSpriteLines(on): the sprite registers ($D000-$D010, $D015 $D017 $D01B-$D01D, $D025-$D02E) and the 8 pointers kept
+  per line (spr_lines; a write to one first fills the lines so far - and works the collisions out to there); drawn as
+  the VIC shows them: a sprite's display starts the line after its Y matches, runs 21 rows (42 expanded) with each
+  line's registers, stops when disabled - so a sprite reused lower down (a multiplexer) is drawn there too. On for
+  Mama Llama, Batalyx, Iridis Alpha (retro8 at start).
+
+## Native Mama Llama (C64) - first steps (2026-12-06)
+- PAL ONLY (both rows): VICE NTSC draws the title's splits wrong (black background). Native row on port 2.
+- Native follows VICE PAL: title (multiplexed llamas), fire -> map, F1 -> the level's materialising effect, the level
+  (ECM landscape, the llamas); with no input the enemies take the llamas in ~250 frames and it's back to the map (VICE
+  the same). The status band behind "X1 9 ..." / SCORE flips red / purple EVERY FRAME ($D024 from f42FE[a4983 & 1]) in
+  VICE and native alike - the game's own 25 Hz flicker, kept.
+- Pace: left as the original's (no pass clock). In a level the IRQ takes ~61% of the CPU (band 2's scroll / wrap copy)
+  and the main loop j41D7 runs 70-150 passes a frame in a 4-frame pattern; its own work is ~71 cycles a pass, so an even
+  share would change nothing that matters - the swing is the IRQ's real time, which must stay (decode sheet 6).
+  (--passlog's frame column is c64lite's clock - machine frames since its start - not the host frame.)
+- ml_view: the jump glides. Mama's offset f46AD (signed: 4 lines a step, then 3, 2, 1; a step every ~2-3 frames) and the
+  kids' a46AE / a46AF tracked at every pass (glide unit 1, up to 4 a step: glide::Observe's new max_step); sprites 5-7
+  drawn at the glided Y less the Y band 1 gave them ($4977-$4979) - only their showings from line 90 down (sprites 5-7
+  are the top band's decor above: SetSpriteDrawOffset's new from_line). Mama's top edge in a jump: original -4,0,0,-4,..;
+  smooth -1,-1,-2,0,-2,-1,-2,-1. Kid X (2 px steps, the speed spread's jumps up to 16 px) left as is.
+- (Fixed on the way: the by-line sprite drawing had the Y offset's sign reversed.)
+
+## Native Batalyx (C64) (2026-12-06)
+- Row batalyx_c64_native: port 2, PAL only (decode sheet B1: AMC II / Iridis Base / Cippy's IRQ chains overrun an
+  NTSC frame - half speed and flicker). The packed file runs natively (its decruncher, then LaunchBatalyx).
+- The title and all six sub-games (keys 1-6) come up as in VICE PAL. Logic ticks match: in AMC II and Iridis Base the
+  zero-page counters $D0 / $D1 change exactly as often as VICE's over 600 frames (the foreground loops' counters
+  don't - they only poll keys; Iridis's $17 runs 1.46x as often natively: the CPU left to the foreground differs).
+- No pass clock: every sub-game is a tick a frame in its raster IRQs (decode sheet: keep the IRQs' real time).
+- Bug fixes (new: games8::NativeFixes, applied each frame by retro8 while Enhanced and setting bug_fixes = on; put
+  back when off): B2 Syncro II's sAA8D `LDA #$0F / STA $40D9` ($AAAA) -> NOPs ('5' in Syncro no longer relaunches it);
+  B4 RAM $FFFA/B 00 00 -> $4CE9 (RESTORE during the title's poster swap no longer jumps to $0000). B3 (Iridis Base's
+  message waits ignore keys for up to a few seconds) left: needs room for a stub.
+- bx_view: Syncro II's spheres (sprite n = sphere n; X = fA58D in 2-px units, moved every 2nd tick by fA5D8; the
+  registers written at line $F0 for the next frame) glide: tracked at IncrementAndUpdateRaster $4246 - inside the IRQ:
+  c64lite::SetObserverInIrq (new; the observer had skipped IRQ code) - from the registers just written, a step 2 frames;
+  drawn at the glided X less the X the frame's line 100 had (c64lite::SpriteRegAt, new). Sphere 1's left edge: original
+  0,-6,0,-6; smooth -3,-3,-3,-3. Selected sub-game $40D9 counts from 0 (Syncro = 4).
+- Everything else in Batalyx moves every tick already; AMC II's ship Y (4 px on 2 ticks of 3) left as is for now.
+
+## Native Iridis Alpha (C64) (2026-12-06)
+- Rows: iridis_alpha_c64 (VICE) and iridis_alpha_c64_native (c64lite, port 2), both PAL only. Image: C64/iridisalpha-
+  c64.prg = mwenge's orig/iridisalpha.prg - a 1995 tape CRACK (DeadBeat/The Sharks intro; decode sheet 1): fine for
+  the work, NOT for shipping (clean originals only) - a clean tape image is still to find.
+- Native follows VICE PAL: the crack's intro, fire -> title, fire -> play (the planets, the star field's bands, the
+  lower planet mirrored, the HUD). The KERNAL jiffy clock ($A2) steps exactly as VICE's: one frame IRQ a frame. No pass
+  clock (frame-locked by raster IRQs; decode sheet: keep the IRQs' real time).
+- The bonus-stage crash (decode sheet 8): RAM $BFFF BD (lost in mastering) -> A2, as a NativeFixes entry matched on
+  $BFF9-$C005 (never the packed data); under Enhanced / bug_fixes. CHECKED IN PLAY: --poke=1600:5509:1
+  (bonusPhaseEarned) in play -> "STAND BY TO ENTER BONUS PHASE", the bonus phase; no input -> 8 wall hits by frame
+  2609 -> "SORRY!! NO BONUS!!": fixed, seven rows of licker ships, then back to the game by frame 3000; bug_fixes=off,
+  one row, then the machine stops dead (no CPU work at all after: a jam opcode) - the legendary crash.
+- ia_view: the star field. Sprite 7 is repositioned for every band (IRQ per band: Y = $60 / nextRasterPositionArray[Y-1],
+  X = $6D62+Y, MSB $6D71+Y bit 0); one 21-line showing spans 3-4 bands (a sprite can't restart while it's shown: its X
+  changes every 6 lines). Each band's X tracked at $6C6B (the frame work's end: in the IRQ, SetObserverInIrq); each LINE
+  of sprite 7 drawn at the glided X of the band its Y register names, less the X the line had (c64lite::
+  SetSpriteShowOffset, new: a per-line offset callback). The work ends just before the frame does and shows in the NEXT
+  frame's bands: the glide is read a frame back. Band at picture row 93 (steps every 4 frames): original 0,0,0,-2,0,0,0,
+  -4,..; smooth 0,0,-1,0,-1,0,-1,-1,-1,-2,-1,-2,..
+- Not done: the gilby's landing / take-off Y (every 2nd frame), the ships' own steps, the 50 Hz -> 60 Hz judder of the
+  planet scroll (decode sheet 5).
+
+## Owner decisions after batch 2 (2026-12-06)
+- Iridis Alpha ships as the crack (owner: "like ancient roman graffiti at this point"): no tape hunt.
+- Bug fixes for everyone: games8::NativeFixes -> BugFixes, per GAME (every version, native or VICE), applied each frame
+  by retro8's ApplyBugFixes into the native RAM or VICE's (lr::SystemRam, 64K) - setting bug_fixes alone (on by
+  default), Enhanced no longer matters. Checked: Iridis Alpha's lost bonus phase back to the game with the fix in VICE
+  and native, Enhanced on and off; bug_fixes=off: VICE crashes to READY., native stops dead. Batalyx's bytes in VICE
+  RAM fixed with Enhanced off. --poke now writes VICE's RAM too (tests).
+- Video = auto (new default; menu "Auto (PAL 50 Hz)" / "Auto (NTSC 60 Hz)"): the slower standard per game
+  (games8::SlowerOnPal: the C64 games PAL, VIC-20 NTSC). Measured: Laser Zone VIC-20 ~58 passes a frame NTSC (3470 a
+  second) / ~75 PAL (3760): PAL 8% faster (its 1.108 MHz CPU, no VIC cycle stealing). C64: PAL leaves ~935k CPU
+  cycles a second against NTSC's ~963k after bad lines (3% slower flat out; per-frame work 17% slower); AMC's mountain
+  steps a second at full speed: VICE NTSC 11.95 / PAL 11.50, native 12.75 / 12.05. The five C64 games that were NTSC
+  (Laser Zone, Hellgate, AMC, Hover Bovver, Ancipital) checked on PAL, VICE and native: all play.
+- To look at: AMC native's mountains ran ~6% faster than VICE's in that 20 s of full-speed flight (the even pace is
+  the average pace, VICE's slows when busy) - the pass clock was set to the average passes a frame in random play.
+- NB the byte-change rate script (rate.py style: zero-page bytes' changes per frame) misleads when a counter wraps
+  or the game sits in a pause: count a known counter in play instead.

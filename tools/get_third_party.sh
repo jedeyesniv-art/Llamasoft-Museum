@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Fetches the third-party sources this repository builds with but does not carry, at the exact commits we use, and
+# applies our patches (third_party/patches/<name>/*.patch). Run once after cloning, from Git Bash:
+#   bash tools/get_third_party.sh
+# Then: build.bat (the programs) and bash tools/build_cores.sh (the libretro cores).
+#
+# In the repository already: third_party/zlib (inflate only, from libretro-atari800's copy), third_party/resid
+# (reSID from VICE 3.10, unmodified), third_party/patches.
+# Fetched here (a folder that already exists is left alone):
+#   third_party/SDL            SDL 3.4.16 (zlib licence), unmodified
+#   third_party/vice-libretro  libretro/vice-libretro @ 9dba3735 (GPL-2) + our patches (VIC-20 sound overflow: a
+#                              loaded state hung xvic; llama_vic20_cart_poke), branch llamasoft-vice - C64, VIC-20,
+#                              C16 / Plus/4
+#   third_party/atari800       libretro/libretro-atari800 @ 87ed799f (GPL-2), unmodified - Atari 8-bit (and AltirraOS
+#                              for our atarilite)
+#   third_party/fuse-libretro  libretro/fuse-libretro @ e997e2bc (GPL-3) + our patch (llama_fuse_peek), branch
+#                              llamasoft-fuse - ZX Spectrum (dormant until a Spectrum version is added)
+#   reference/<game>           mwenge's disassemblies (references only - no licence stated; their orig/ folders hold
+#                              the original game files: never in our git). Laser Zone and Andes Attack have none.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+TP="$ROOT/third_party"
+
+fetch_at() {   # <dir> <url> <sha> [<branch> <patch dir>]
+  local dir="$1" url="$2" sha="$3" branch="${4:-}" patches="${5:-}"
+  if [ -e "$dir" ]; then echo "exists, left alone: $dir"; return; fi
+  echo "== $dir <- $url @ ${sha:0:8}"
+  git init -q "$dir"
+  git -C "$dir" remote add origin "$url"
+  git -C "$dir" fetch -q --depth 1 origin "$sha"
+  git -C "$dir" checkout -q -b "${branch:-pinned}" FETCH_HEAD
+  if [ -n "$patches" ]; then
+    git -C "$dir" -c user.name=build -c user.email=build@localhost am -q --committer-date-is-author-date "$patches"/*.patch
+    echo "   applied $(ls "$patches"/*.patch | wc -l) patch(es)"
+  fi
+}
+
+if [ -e "$TP/SDL" ]; then echo "exists, left alone: $TP/SDL"
+else git clone -q --depth 1 --branch release-3.4.16 https://github.com/libsdl-org/SDL "$TP/SDL"; fi
+fetch_at "$TP/vice-libretro" https://github.com/libretro/vice-libretro 9dba3735d988a857a596cabcc0281ad20bcc90e4 \
+  llamasoft-vice "$TP/patches/vice-libretro"
+fetch_at "$TP/atari800" https://github.com/libretro/libretro-atari800 87ed799f7c7f4366f4253169a1cddc7efb9ab80d
+fetch_at "$TP/fuse-libretro" https://github.com/libretro/fuse-libretro e997e2bc32c888348f862f69f2c53babfedf7791 \
+  llamasoft-fuse "$TP/patches/fuse-libretro"
+
+# mwenge's disassemblies of the games here (and of ones we may add)
+REF="$ROOT/reference"
+fetch_at "$REF/ancipital"                https://github.com/mwenge/ancipital                a357791f483df460425be7996dd0adc3bd5ef442
+fetch_at "$REF/attackofthemutantcamels"  https://github.com/mwenge/attackofthemutantcamels  8265d3cf0058a65d0cc8421622985344af3324c3
+fetch_at "$REF/batalyx"                  https://github.com/mwenge/batalyx                  58a2bb594f107861afe0fec2d042fdff5d28c8b8
+fetch_at "$REF/hellgate"                 https://github.com/mwenge/hellgate                 e7d0e8c82875df22262e1b2980d147b953c5164b
+fetch_at "$REF/hoverbovver"              https://github.com/mwenge/hoverbovver              3f3f9558d8a891fcb4d6a61dd764e2917607d645
+fetch_at "$REF/iridisalpha"              https://github.com/mwenge/iridisalpha              2d52a71bafe019c460ade3a76e5f292c26ffa518
+fetch_at "$REF/iatheory"                 https://github.com/mwenge/iatheory                 3a47fb33f16510d69d6fe4d4962080fd100d3cdd
+fetch_at "$REF/mamallama"                https://github.com/mwenge/mamallama                8a384ee254e053506ae192060168a14bb6ffed51
+fetch_at "$REF/revengeofthemutantcamels" https://github.com/mwenge/revengeofthemutantcamels aa8a1612eaa08a70a32b1355d33f2170490a189a
+fetch_at "$REF/sheepinspace"             https://github.com/mwenge/sheepinspace             46aa991dec5f540e09508fa8b2d2008b56dec941
+fetch_at "$REF/metallama"                https://github.com/mwenge/metallama                419ebab845a35493fd9e488546ea09a2baabe64f
+fetch_at "$REF/returnofthemutantcamels"  https://github.com/mwenge/returnofthemutantcamels  e423866116ff9b3895116b6c2c9a070ab73f16fa
+echo "done"
