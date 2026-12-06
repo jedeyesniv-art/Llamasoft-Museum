@@ -336,6 +336,15 @@ mwenge's commented source: reference\hellgate\src\hellgate.asm (its labels below
   SetSpriteShowOffset, new: a per-line offset callback). The work ends just before the frame does and shows in the NEXT
   frame's bands: the glide is read a frame back. Band at picture row 93 (steps every 4 frames): original 0,0,0,-2,0,0,0,
   -4,..; smooth 0,0,-1,0,-1,0,-1,-1,-1,-2,-1,-2,..
+- Second bug fix (iatheory bugs.tex "Reappearing Enemies"; owner OK'd 2026-12-06): a new game never reset the active
+  wave pointers ($4871-$4884: activeShipsWaveDataLo/HiPtrArray, label = *-2), so the last game's waves (licker ships)
+  came back in the next game's first wave. BugFixes: the new game's JMP PrepareToLaunchIridisAlpha ($407E) -> a
+  routine at $4E21 that copies the 20 bytes as loaded back, then jumps on (the book's own fix loops X 0-15 from
+  the *-2 labels: writes past both tables - not used). $4E21-$4E72 = UpdateAttackShipDataForNewShip's dead part
+  (byte 10 is 0 in all 173 wave records - checked; no stores into it); its byte-10 test ($4E1B) -> JMP $4E73.
+  CHECKED: planet2Level7Data ($1968) planted in the tables on the title, fire: on -> level 1's pointers once the game
+  starts; off -> still $1968 (VICE frame 2000, native frame 1200; scratch test ia_waves.py, logs\ia_waves). The
+  book's third item ("A Sort of Cheat": F1 twice in attract mode plays the random level) is kept as is.
 - Not done: the gilby's landing / take-off Y (every 2nd frame), the ships' own steps, the 50 Hz -> 60 Hz judder of the
   planet scroll (decode sheet 5).
 

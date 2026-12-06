@@ -39,7 +39,7 @@ the Enhanced switch. The owner tests the batch; fixes go in while the next batch
   ready (walk glide, step clock). c64lite VIC work done (per-line $D011 / $D024: Y scroll, 24 rows, bitmap, ECM,
   invalid; sprites by line). Mama Llama: native ready (as VICE PAL; jump glides; pace the original's).
   Batalyx: native ready (PAL; B2 / B4 fixed under Enhanced; Syncro II sphere glide).
-  Iridis Alpha: native ready on the CRACKED image (star-field glide; the bonus crash fixed - checked in play). BATCH 2 DONE (2026-12-06) - to the owner for a pad test. New shared pieces: games8::NativeFixes + setting
+  Iridis Alpha: native ready on the CRACKED image (star-field glide; the bonus crash fixed - checked in play; the book's "Reappearing Enemies" bug fixed too - NOTES). BATCH 2 DONE (2026-12-06) - to the owner for a pad test. New shared pieces: games8::NativeFixes + setting
   bug_fixes (Enhanced), c64lite::SetObserverInIrq / SpriteRegAt / SetSpriteShowOffset / SetSpriteDrawOffset(from_line),
   glide::Observe max_step, lr_host keyboard callback (VICE gets --key / start keys). Checked afterwards: Laser Zone C64's
   301-frame picture dump still byte-identical, AMC's scroll measure unchanged.
