@@ -72,6 +72,21 @@ the Enhanced switch. The owner tests the batch; fixes go in while the next batch
     cursor, AMC II ship Y.
   - Ancipital (sheet done): packed (SYS 2061 -> $4000); flat out; the player's walk is the only uneven motion.
 
+## Owner's quick test (2026-12-06) - answers / fixes
+- Andes Attack: no fix - the original never stops (stick toward the facing = thrust, away = turn, let go = slowest).
+- Laser Zone C64 fire: fixed (c64lite VIC colour registers read back with their unused bits set - the charge
+  INC $D025/$D026 compares).
+- Hellgate VIC-20: its 25 x 30 screen at origin 10 / 24 is a PAL layout - both rows pal_only; vic20lite places the
+  screen by $9000 / $9001 (picture now 416 x 248, screen at 32, 32); native rect (16, 4, 400, 240); VICE: crop off
+  (FillBorder) + FillBox (32, 20, 400, 240). Hellgate C64: the game uses 35 columns - rect / box 280 wide.
+- Hover Bovver: fire on the options screen ("USE F1,3,5 ... F7 TO START", $0591) sends F7 once released (port 1 fire
+  shares the keyboard lines); Start still sends F7. Both versions checked.
+- Start-up skip (games8::BootSkip, skip_intros, Enhanced, C64 native): Batalyx fast-forwards its ~1500-frame
+  decruncher to TS_Loop2 $C021; Iridis Alpha its ~750-frame depacker to $0127 - the crack's text screen (kept) shows
+  steady, then the title on its own.
+- Batalyx: owner "complicated, lots of work" - parked. Owner's plan: a RADIAL MENU on LB for its keys (sub-games
+  1-6, F1 / F3 / F7); come back to it later.
+
 ## Next
 1. Batch 2: the bigger C64 games (mwenge's disassemblies: Ancipital, the Camels, Batalyx, Hover Bovver, Iridis
    Alpha, Mama Llama). Generalise retro8's native wiring as it goes (emu::kC64 ... bind

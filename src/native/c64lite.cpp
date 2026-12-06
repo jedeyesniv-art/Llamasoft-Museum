@@ -98,6 +98,8 @@ double g_clock = 0;                      // frames run (Clock)
 bool g_quiet = false;                    // run-ahead frames: no sound
 void (*g_observer)(double) = nullptr;
 bool g_sync_in_irq = false;   // (SetObserver: sync_pc is in an IRQ handler)
+uint16_t g_boot_pc = 0;       // (SetBootPc: reached yet?)
+bool g_boot_reached = false;
 uint16_t g_sync_pc = 0;
 uint32_t g_sync_count = 0;                // (SyncCount)                  // the observer's moment: the CPU at this address (0: every slice)
 uint16_t g_free_pc = 0, g_pass_pc = 0, g_log_pc = 0;
@@ -339,6 +341,12 @@ uint8_t IoRead(uint16_t a) {
       c = 0;
       return v;
     }
+    // (the bits the VIC doesn't have read as 1: Laser Zone C64 times its guns' charge by INC $D025 / $D026 up to $F3 /
+    // $F8 - from $07 that's one step on a C64, 240 without these)
+    if (r == 0x16) return uint8_t(g.vic[r] | 0xC0);
+    if (r == 0x18) return uint8_t(g.vic[r] | 0x01);
+    if (r >= 0x20 && r <= 0x2E) return uint8_t(g.vic[r] | 0xF0);
+    if (r >= 0x2F) return 0xFF;
     return g.vic[r];
   }
   if (a < 0xD800) return 0;   // (the SID's readable registers: paddles / oscillator 3 - unused)
@@ -902,6 +910,7 @@ void RunFrame() {
     const uint16_t step_pc = g.cpu.pc;
     const int n = m6502::Step(g.cpu, kBus);
     if (g_pc_profile) g_pc_profile[step_pc | (was_irq || takes_irq ? 0x10000u : 0u)] += uint64_t(n);
+    if (g_boot_pc && g.cpu.pc == g_boot_pc) g_boot_reached = true;
     if (takes_irq) {   // its handler runs until RTI: the machine's time, not the game's
       g.in_irq = true;
       g.irq_sp = g.cpu.s;
@@ -1026,6 +1035,8 @@ void SetObserver(void (*observer)(double), uint16_t sync_pc) {
   g_sync_in_irq = false;
 }
 void SetObserverInIrq(bool on) { g_sync_in_irq = on; }
+void SetBootPc(uint16_t pc) { g_boot_pc = pc; g_boot_reached = false; }
+bool BootReached() { return g_boot_reached; }
 void RenderScreen(lr::Frame& out, CellFn swap) { RenderInto(out, swap); }
 void RenderScreen(lr::Frame& out, CellFn swap, BgFn bg) { RenderInto(out, swap, bg); }
 void RenderScreen(lr::Frame& out, CellFn swap, void (*under)(lr::Frame& out)) { RenderInto(out, swap, nullptr, under); }

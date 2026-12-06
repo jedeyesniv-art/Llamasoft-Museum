@@ -381,7 +381,8 @@ const Native kVic20Hellgate{
     vic20lite::SetNtsc, vic20lite::Load, [] { return vic20lite::Time().Fps(); }, vic20lite::AspectRatio(),
     vic20lite::SetJoystick, vic20lite::SetKeyboard, vic20lite::RunFrame, vic20lite::Audio, vic20lite::LastFrame,
     vic20lite::SaveState, vic20lite::LoadState, vic20lite::Peek, vic20lite::Clock, vic20lite::kPicW,
-    vic20lite::kPicH, {vic20lite::kScreenX, vic20lite::kScreenY, vic20lite::kScreenW, vic20lite::kScreenH},
+    // (its own screen: 25 x 30 characters at origin 10 / 24 on a PAL VIC-20 - the picture's (16, 4), 400 x 240)
+    vic20lite::kPicH, {vic20lite::kScreenX - 16, vic20lite::kScreenY - 28, 25 * 16, 30 * 8},
     hg20view::Install, hg20view::Reset, hg20view::Render, vic20lite::Snapshot, vic20lite::Restore, vic20lite::SetQuiet,
     hg20view::Snapshot, hg20view::Restore, hg20view::Reconcile, hg20view::SetShipFrom, &kOpsVic20};
 // Hellgate (C64): c64lite, the same view (hg_view.cpp).
@@ -390,7 +391,7 @@ const Native kC64Hellgate{
     [] { return c64lite::Time().Fps(); }, 384.0 * 0.936 / 272.0,
     [](uint16_t b) { c64lite::SetJoystick(g_ver->joy_port, b); }, c64lite::SetKeyboard, c64lite::RunFrame,
     c64lite::Audio, c64lite::LastFrame, c64lite::SaveState, c64lite::LoadState, c64lite::Peek, c64lite::Clock,
-    c64lite::kPicW, c64lite::kPicH, {c64lite::kScreenX, c64lite::kScreenY, 320, 200},
+    c64lite::kPicW, c64lite::kPicH, {c64lite::kScreenX, c64lite::kScreenY, 280, 200},   // (the game uses 35 columns: centred on them)
     hg64view::Install, hg64view::Reset, hg64view::Render, c64lite::Snapshot, c64lite::Restore, c64lite::SetQuiet,
     hg64view::Snapshot, hg64view::Restore, hg64view::Reconcile, hg64view::SetShipFrom, &kOpsC64};
 // A game's first native version (no renderer of its own yet): the machine's picture.
@@ -480,6 +481,20 @@ float g_pilot_sx = 0, g_pilot_sy = 0;
 // g_skip_ms of them a display frame (a fast-forward blur, not a stall; 0 = all at once - headless, deterministic).
 constexpr int kSkipCap = 4000, kSkipOut = 10;
 double g_skip_ms = 12;
+// The start-up fast-forward (games8::BootSkip; skip_intros, Enhanced): from a load / restart, quiet frames at full speed
+// (g_skip_ms of them a display frame) until the CPU reaches the game's address - kBootCap frames at most.
+constexpr int kBootCap = 6000;
+int g_boot_left = 0;
+bool g_boot_fire = false;
+void StartBootSkip() {
+  g_boot_left = 0;
+  if (!g_native || !g_ver || g_ver->system != games8::System::C64 || !Enhanced() ||
+      settings::Str("skip_intros", "on") == "off")
+    return;
+  const uint16_t pc = games8::BootSkip(*g_ver, &g_boot_fire);
+  c64lite::SetBootPc(pc);
+  if (pc) g_boot_left = kBootCap;
+}
 int g_out_of_play = 0;      // frames since the main loop last ran
 int g_skip_left = 0;        // > 0: skipping
 bool g_fire_was = false;
@@ -629,6 +644,26 @@ void RunFrame() {
     if (g_m->ops->set_pass_exit) g_m->ops->set_pass_exit(even ? exit : 0);
     g_m->ops->set_free_routine(free_pc);
   }
+  if (g_native && g_boot_left > 0) {   // the start-up fast-forward
+    const uint64_t t0 = SDL_GetTicksNS();
+    g_m->set_joystick(g_boot_fire ? uint16_t(1u << lr::B) : uint16_t(0));
+    g_m->set_quiet(true);
+    while (g_boot_left > 0 && !c64lite::BootReached()) {
+      --g_boot_left;
+      g_m->run_frame();
+      if (g_skip_ms > 0 && double(SDL_GetTicksNS() - t0) / 1e6 >= g_skip_ms) break;
+    }
+    g_m->set_quiet(false);
+    g_m->ops->sync_sound();
+    g_m->set_joystick(g_buttons);
+    if (c64lite::BootReached() || g_boot_left <= 0) {
+      std::fprintf(stderr, "boot: fast-forwarded to $%04X (%s)\n", games8::BootSkip(*g_ver, &g_boot_fire),
+                   c64lite::BootReached() ? "reached" : "gave up");
+      g_boot_left = 0;
+      c64lite::SetBootPc(0);
+      g_m->view_reset();
+    }
+  }
   if (g_native) {
     SetPilot();
     WatchSkip();
@@ -712,6 +747,7 @@ void Reset() {
     g_m->view_reset();
     g_have_prev_ahead = false;
     g_m->load(g_native_image, &err);
+    StartBootSkip();
     g_ahead_due = true;
   } else {
     lr::Reset();
@@ -1158,9 +1194,18 @@ uint16_t ReadPad(SDL_Gamepad* pad, const bool* keys) {
     if (was && !now) PadKeys();
     was = now;
   } else {
-    // (Hover Bovver's options screen reads the keys only every ~15 frames: a tap is held for 30)
+    // (Hover Bovver's options screen reads the keys only every ~15 frames: a tap is held for 30. Fire there is F7
+    // too - the screen's "USE F1,3,5 ... F7 TO START" at row 10, column 1 ($0591): fire starts it, as every other game.
+    // F7 goes once fire is let go: port 1's fire shares the keyboard's lines, so with it held F7 reads as another key)
     static int start_until = -1;
-    if (start && std::string(g_ver->game) == "hover_bovver") start_until = g_frame_now + 30;
+    static bool hb_fire_pending = false;
+    const bool hb = std::string(g_ver->game) == "hover_bovver";
+    if (hb && fn_held(kFire) && emu::CanPeek() && emu::Peek(0x0591) == 0x15 && emu::Peek(0x0592) == 0x13 &&
+        emu::Peek(0x0593) == 0x05)
+      hb_fire_pending = true;
+    bool hb_fire_start = false;
+    if (hb_fire_pending && !fn_held(kFire)) hb_fire_pending = false, hb_fire_start = true;
+    if ((start || hb_fire_start) && hb) start_until = g_frame_now + 30;
     g_start_held = start || g_frame_now < start_until;
   }
   float stick_x = 0, stick_y = 0;
@@ -1771,6 +1816,7 @@ int main(int argc, char** argv) {
     return 1;
   }
   ApplyCartFixes();
+  emu::StartBootSkip();
   if (passlog) {
     auto log = [](uint32_t cyc, uint32_t fr) { std::fprintf(passlog, "%u,%u\n", fr, cyc); };
     emu::g_m->ops->set_pass_log(passlog_pc, log);

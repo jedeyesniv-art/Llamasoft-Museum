@@ -321,9 +321,13 @@ const uint32_t* Palette() { return g_ntsc ? kPaletteNtsc : kPalettePal; }
 // One character's pixels at VIC pixel (x0, y0) of the screen area (drawn 2 wide); opaque draws the background too.
 // $900F as it was on the raster line drawn at picture row py (the VIC's vertical origin, $9001, puts the screen's top
 // at raster line 2 x $9001; the picture's screen at kScreenY).
+// The screen's place in the picture: its origin ($9000 bits 0-6: 4 VIC pixels a step; $9001: 2 lines) against the
+// KERNAL's (kScreenX / kScreenY's).
+int OrgX() { return ((g.vic[0x00] & 0x7F) - (g_ntsc ? 5 : 12)) * 8; }
+int OrgY() { return (g.vic[0x01] - (g_ntsc ? 25 : 38)) * 2; }
 uint8_t Reg0FAt(int py) {
   if (!g_0f_split) return g.vic[0x0F];
-  const int line = std::clamp(g.vic[0x01] * 2 + (py - kScreenY), 0, std::min(FrameLines(), kMaxLines) - 1);
+  const int line = std::clamp((g_ntsc ? 25 : 38) * 2 + (py - kScreenY), 0, std::min(FrameLines(), kMaxLines) - 1);
   return g_line0f[line];
 }
 
@@ -331,14 +335,14 @@ void PutChar(lr::Frame& out, const Layout& l, int x0, int y0, uint8_t ch, uint8_
   const uint32_t* pal = Palette();
   const uint32_t aux = pal[g.vic[0x0E] >> 4], fg = pal[cl & 7];
   for (int y = 0; y < l.ch_h; ++y) {
-    const int py = kScreenY + y0 + y;
+    const int py = kScreenY + OrgY() + y0 + y;
     if (py < 0 || py >= int(out.height)) continue;
     const uint8_t r0f = Reg0FAt(py);
     const uint32_t border = pal[r0f & 7], bg = pal[r0f >> 4];
     const bool reverse = !(r0f & 8);
     const uint8_t bits = VicRead(uint16_t(l.chars + ch * l.ch_h + y));
     for (int x = 0; x < 8; ++x) {
-      const int px = kScreenX + (x0 + x) * 2;
+      const int px = kScreenX + OrgX() + (x0 + x) * 2;
       if (px < 0 || px + 1 >= int(out.width)) continue;
       uint32_t c;
       if (cl & 8) {   // multicolour: pairs of pixels - background, border, character, auxiliary

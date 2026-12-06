@@ -109,6 +109,10 @@ bool OwnRunAhead(const Version& v, const char** key, int* frames);
 // (lives below their value in the last play) or GAME OVER (lives == game_over). False: none.
 struct SkipRule { uint16_t busy, lives; uint8_t game_over; uint16_t level_end; };
 bool Skip(const Version& v, SkipRule* rule);
+// Native C64 versions with a long start - an unpacker running, a crack's "press fire" screen - fast-forwarded at load /
+// restart (setting skip_intros, Enhanced) until the CPU reaches the returned address (0: none); hold_fire: fire held
+// meanwhile (a screen that waits for it).
+uint16_t BootSkip(const Version& v, bool* hold_fire);
 std::vector<std::string> ImageExts(System s);   // what to take out of a zip, in order of preference
 
 }  // namespace games8

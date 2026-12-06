@@ -58,6 +58,9 @@ double Clock();
 void SetObserver(void (*observer)(double clock), uint16_t sync_pc = 0);
 // After SetObserver: sync_pc is code an IRQ handler runs (a game whose logic is all in its raster IRQs).
 void SetObserverInIrq(bool on);
+// The start-up fast-forward (retro8): has the CPU reached pc since SetBootPc (0: off)?
+void SetBootPc(uint16_t pc);
+bool BootReached();
 // Times the CPU has reached the sync address (the game's main loop: it changes while the game is being played).
 uint32_t SyncCount();
 

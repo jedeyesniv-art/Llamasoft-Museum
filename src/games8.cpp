@@ -53,10 +53,11 @@ const std::vector<Version>& All() {
       // Hellgate (1984): VIC-20 hellgate.prg (10241 bytes at $1201; mwenge: hellgate), C64 "Hellgate" (7512 bytes at
       // $0801). The C64 zip also holds "Hellgate_T" (6919 bytes loading at $8B1F - a trainer or a part, to check);
       // the owner wants only the clean original, so the member is named.
-      {"hellgate_vic20", "hellgate", "Hellgate (VIC-20, emulated)", System::Vic20, {"Vic/hellgate-vic20.zip"}, kVic},
+      {"hellgate_vic20", "hellgate", "Hellgate (VIC-20, emulated)", System::Vic20, {"Vic/hellgate-vic20.zip"}, kVic,
+       false, {}, false, 1, true},   // (PAL only: its 25 x 30 screen at origin 10 / 24 runs off an NTSC VIC-20's)
       // Native: vic20lite (8K expansion); mwenge's commented source (reference\hellgate).
       {"hellgate_vic20_native", "hellgate", "Hellgate (VIC-20)", System::Vic20, {"Vic/hellgate-vic20.zip"}, {}, false,
-       {}, true, 1},
+       {}, true, 1, true},
       {"hellgate_c64", "hellgate", "Hellgate (Commodore 64, emulated)", System::C64, {"C64/hellgate-c64.zip"}, kC64,
        false, {}, false, 1, false, "Hellgate"},
       // Native: c64lite. No disassembly by mwenge (his is the VIC-20's): ours.
@@ -145,7 +146,10 @@ std::vector<std::string> ImageExts(System s) {
 // Zoom boxes: measured per version with tools/content_box.py once its game is in (none yet: the whole picture).
 bool FillBox(const Version& v, int pic_w, int pic_h, Box* box) {
   static const struct { const char* id; Box box; } boxes[] = {
-      {"", {0, 0, 0, 0, 0, 0}},   // (placeholder: no measured boxes yet)
+      // Hellgate VIC-20: its 25 x 30 screen in VICE's uncropped PAL picture (FillBorder "disabled")
+      {"hellgate_vic20", {448, 284, 32, 20, 400, 240}},
+      // Hellgate C64: the game uses 35 of the 40 columns, from the left - centred on them
+      {"hellgate_c64", {320, 200, 0, 0, 280, 200}},
   };
   for (const auto& b : boxes)
     if (*b.id && std::string(v.id) == b.id && b.box.pic_w == pic_w && b.box.pic_h == pic_h) { *box = b.box; return true; }
@@ -243,6 +247,16 @@ bool NativePassClock(const Version& v, uint16_t* pc, int* cycles, bool* follow, 
 
 std::vector<CartFix> CartFixes(const Version& v) { (void)v; return {}; }
 
+uint16_t BootSkip(const Version& v, bool* hold_fire) {
+  const std::string id = v.id;
+  *hold_fire = false;
+  if (id == "batalyx_c64_native") return 0xC021;   // TS_Loop2: the decruncher (~1500 frames of border flashing) done, the title up
+  // the depacker done, on the crack's intro screen (its wait-for-fire loop): the intro stays - owner, the crack is
+  // kept "like ancient roman graffiti"
+  if (id == "iridis_alpha_c64_native") return 0x0127;
+  return 0;
+}
+
 bool SlowerOnPal(const Version& v) {
   // (measured: Laser Zone VIC-20 ~58 passes a frame NTSC = 3470 a second, ~75 PAL = 3760: 8% faster on PAL; AMC C64's
   // mountain steps a second at full speed VICE 11.95 NTSC / 11.50 PAL, native 12.75 / 12.05)
@@ -274,7 +288,13 @@ std::vector<RamFix> BugFixes(const Version& v) {
   return {};
 }
 
-const char* FillBorder(const Version& v, bool ntsc) { (void)v, (void)ntsc; return "maximum"; }
+const char* FillBorder(const Version& v, bool ntsc) {
+  (void)ntsc;
+  // Hellgate VIC-20 moves its 25 x 30 screen (origin 10 / 24): VICE's crop keeps the standard 22 x 23 window - the
+  // whole picture instead, FillBox picks the game's screen out of it
+  if (std::string(v.id) == "hellgate_vic20") return "disabled";
+  return "maximum";
+}
 
 int StickPulse(const Version& v) {
   (void)v;

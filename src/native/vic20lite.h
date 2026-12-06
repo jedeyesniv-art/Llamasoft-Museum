@@ -25,8 +25,11 @@ constexpr Timing kPal{1108405.0, 22152}, kNtsc{1022727.0, 16965};
 void SetNtsc(bool ntsc);   // before Load (default PAL)
 const Timing& Time();
 
-// The picture: the 22 x 23 text screen (176 x 184 VIC pixels, each drawn 2 wide as VICE does: 352 x 184) and a border.
-constexpr int kPicW = 416, kPicH = 232, kScreenX = 32, kScreenY = 24, kScreenW = 352, kScreenH = 184;
+// The picture: the 22 x 23 text screen (176 x 184 VIC pixels, each drawn 2 wide as VICE does: 352 x 184) and a border -
+// the screen at (kScreenX, kScreenY) where the KERNAL's origin puts it ($9000 / $9001: NTSC 5 / 25, PAL 12 / 38); a game
+// that moves the origin moves its screen in the picture (Hellgate: 25 x 30 at 10 / 24, PAL - the picture's 32 lines
+// of border top and bottom hold it).
+constexpr int kPicW = 416, kPicH = 248, kScreenX = 32, kScreenY = 32, kScreenW = 352, kScreenH = 184;
 // Display aspect: VICE's picture of the same screen with PAL pixel shape (352 x 184 shown at 1.593).
 constexpr double kPixelAspect = 1.593 * 184.0 / 352.0;
 inline double AspectRatio() { return kPicW * kPixelAspect / kPicH; }
