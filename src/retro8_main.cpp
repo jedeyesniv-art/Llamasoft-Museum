@@ -1173,6 +1173,48 @@ uint16_t AmigaMouse(SDL_Gamepad* pad) {
   return 0;
 }
 
+// Laser Zone, Enhanced (owner 2026-12-08; NOTES.md "Laser Zone: the pad's help"). The game's own rules, unchanged:
+// a gun locks into its diagonal when the stick read sees fire + up + right (the bottom gun) or fire + down + left (the
+// side gun) together; VIC-20: the guns move in half cells and a gun left half-way can't fire (its turn goes by).
+//  - diagonals: fire held and the stick in the up-right / down-left sector (8-way, 45 degrees) -> both directions
+//    held in full (not the analog stick's separately pulsed axes, which seldom meet on one of the game's reads);
+//  - VIC-20: a gun let go half-way is carried on in the direction it was going to the next whole cell (one more half
+//    step, <= ~3 frames), so it always rests where it can fire (a light nudge = one cell).
+uint16_t LaserZoneAssist(uint16_t b, float x, float y, bool vic) {
+  constexpr uint16_t U = 1u << lr::UP, D = 1u << lr::DOWN, L = 1u << lr::LEFT, R = 1u << lr::RIGHT,
+                     F = 1u << lr::B;
+  if (b & F) {
+    const float dz = float(std::clamp(settings::Num("stick_inner", 0.24), 0.02, 0.6));
+    const float r = std::sqrt(x * x + y * y);
+    if (r > dz) {
+      constexpr float kSin22 = 0.3827f;
+      const bool right = x / r > kSin22, left = x / r < -kSin22, up = y / r < -kSin22, down = y / r > kSin22;
+      if (up && right) b = uint16_t((b & ~(D | L)) | U | R);
+      else if (down && left) b = uint16_t((b & ~(U | R)) | D | L);
+    }
+  }
+  if (!vic) return b;
+  struct Gun {
+    uint16_t phase, lock, dirs;   // its phase (1 whole cell, 2 half-way), its diagonal lock, its two directions
+    uint16_t last;                // the direction it was last moved
+    int held;                     // frames carried on
+  };
+  static Gun guns[2] = {{0x36, 0x3A, L | R, 0, 0}, {0x38, 0x3B, U | D, 0, 0}};
+  constexpr int kCap = 9;   // (three of the game's stick reads)
+  for (Gun& g : guns) {
+    if (b & g.dirs) {
+      g.last = uint16_t(b & g.dirs);
+      g.held = 0;
+    } else if (emu::Peek(g.phase) != 2 || emu::Peek(g.lock) || g.held >= kCap) {
+      g.last = 0;
+    } else if (g.last) {
+      b |= g.last;
+      ++g.held;
+    }
+  }
+  return b;
+}
+
 uint16_t ReadPad(SDL_Gamepad* pad, const bool* keys) {
   uint16_t b = 0;
   if (g_ver->system == games8::System::Amiga) return AmigaMouse(pad);
@@ -1244,6 +1286,8 @@ uint16_t ReadPad(SDL_Gamepad* pad, const bool* keys) {
     if (pad_dy) b |= 1u << (pad_dy < 0 ? lr::UP : lr::DOWN);
     if (pad_dx) b |= 1u << (pad_dx < 0 ? lr::LEFT : lr::RIGHT);
   }
+  if (emu::g_native && emu::Enhanced() && emu::CanPeek() && std::string(g_ver->game) == "laser_zone")
+    b = LaserZoneAssist(b, stick_x, stick_y, g_ver->system == games8::System::Vic20);
   LogInput(stick_x, stick_y, pad_dx, pad_dy, b);
   (void)keys;   // the keyboard goes to the machine itself (KeyHeld)
   return b;

@@ -636,6 +636,7 @@ void DrawSprites(lr::Frame& out) {
 
 // The screen as the VIC shows it: standard / multicolour text from screen + colour memory and the character set
 // ($D018 picks both in the VIC's bank), the border round it - each pixel row with its own line's registers.
+bool g_no_sprites = false;   // (RenderScreenFine: the sprites drawn after, finer)
 void RenderInto(lr::Frame& out, CellFn swap, BgFn bgfn = nullptr, void (*under)(lr::Frame&) = nullptr) {
   out.width = kPicW;
   out.height = kPicH;
@@ -764,7 +765,7 @@ void RenderInto(lr::Frame& out, CellFn swap, BgFn bgfn = nullptr, void (*under)(
     }
   }
   if (under) under(out);
-  DrawSprites(out);
+  if (!g_no_sprites) DrawSprites(out);
 }
 
 void Render() { RenderInto(g_frame, nullptr); }
@@ -1068,6 +1069,48 @@ bool BootReached() { return g_boot_reached; }
 void RenderScreen(lr::Frame& out, CellFn swap) { RenderInto(out, swap); }
 void RenderScreen(lr::Frame& out, CellFn swap, BgFn bg) { RenderInto(out, swap, bg); }
 void RenderScreen(lr::Frame& out, CellFn swap, void (*under)(lr::Frame& out)) { RenderInto(out, swap, nullptr, under); }
+void RenderScreenFine(lr::Frame& out, CellFn swap, void (*under)(lr::Frame& out), int S, const float* dx,
+                      const float* dy) {
+  S = std::clamp(S, 1, 8);
+  if (g_spr_lines || S == 1) { RenderInto(out, swap, nullptr, under); return; }
+  g_no_sprites = true;
+  RenderInto(out, swap, nullptr, under);
+  g_no_sprites = false;
+  const int W = kPicW * S, H = kPicH * S;
+  static std::vector<uint32_t> src;
+  src.swap(out.pixels);
+  out.pixels.resize(size_t(W) * H);
+  for (int y = 0; y < kPicH; ++y) {
+    uint32_t* row = &out.pixels[size_t(y * S) * W];
+    for (int x = 0; x < kPicW; ++x) std::fill(row + x * S, row + x * S + S, src[size_t(y) * kPicW + x]);
+    for (int k = 1; k < S; ++k) std::memcpy(row + size_t(k) * W, row, size_t(W) * 4);
+  }
+  out.width = unsigned(W), out.height = unsigned(H), out.scale = unsigned(S);
+  if (!g.vic[0x15]) return;
+  uint8_t px[48];
+  for (int i = 7; i >= 0; --i) {   // (sprite 0 last: on top)
+    if (!(g.vic[0x15] >> i & 1)) continue;
+    const int ox = dx ? int(std::lround(dx[i] * S)) : 0, oy = dy ? int(std::lround(dy[i] * S)) : 0;
+    const bool behind = g.vic[0x1B] >> i & 1;
+    for (int fy = 0; fy < H; ++fy) {
+      const int sy = int(std::floor(double(fy - oy) / S));   // (the sprite's row shown on this fine row)
+      int x0 = 0, w = 0;
+      if (!SpriteRow(i, sy + kTopLine, px, &x0, &w)) continue;
+      uint32_t* row = &out.pixels[size_t(fy) * W];
+      const uint8_t* fore = &g_fore[size_t(fy / S) * kPicW];
+      for (int k = 0; k < w; ++k) {
+        if (!px[k]) continue;
+        const uint32_t c = SpriteColor(i, px[k]);
+        const int base = (kScreenX + x0 + k - 24) * S + ox;
+        for (int s = 0; s < S; ++s) {
+          const int fx = base + s;
+          if (fx < 0 || fx >= W || (behind && fore[fx / S])) continue;
+          row[fx] = c;
+        }
+      }
+    }
+  }
+}
 int BgWriteLines(const uint16_t** lines) {
   *lines = g.bgw_last;
   return g.bgw_last_n;

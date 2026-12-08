@@ -1,12 +1,16 @@
 // lz64_view.cpp - see lz64_view.h.
 //
 // Laser Zone C64 (our disassembly: disasm/laserzone_c64.asm; NOTES.md "Native Laser Zone C64"). The guns and their
-// shots are sprites, moved a pixel at a time - smooth already, drawn by c64lite. The aliens are 2 x 2 blocks of
+// shots are sprites, moved a pixel or two at each stick read (below). The aliens are 2 x 2 blocks of
 // multicolour characters (screen $0400): 16 slots, x $1200+i, y $1300+i (the block's top-left cell), state $1400+i
 // (bit 0 the animation frame; $80 heading down; $40 running along a gun's lane at half speed; $10 / $20 exploding,
 // dying - left as the game draws them). They step a whole cell: every ~10 frames (~20 along a lane), the animation
 // frame every ~10. The block is four consecutive characters c, c+1 (below), c+2 (right), c+3 (right, below); c a
 // multiple of 4 ($48 / $4C, $50 / $54 ...).
+// The sprites (the guns, their shots) move a pixel or two at each of the game's stick reads - every 44 passes, 2.3 a
+// frame (2 or 3: the guns jittered, 2 px one frame and 3 the next; owner 2026-12-08). The view tracks each sprite's
+// place at every pass and glides it between the reads (the glide lasting the reads' measured interval), the picture
+// 4 x finer so a sprite moves the same fraction of a pixel on every picture (c64lite::RenderScreenFine).
 // The view tracks each slot by cells at every pass of the main loop ($8349), hides the block's cells and draws its
 // four characters at the track's glided place - under the sprites (c64lite's RenderScreen hook: the sprites, all
 // behind the background - $D01B = $FF - go behind them as they would the game's own). Slots keep their place after
@@ -29,12 +33,18 @@ constexpr uint16_t kMainLoop = 0x8349;
 constexpr int kSlots = 16, kCols = 40, kRows = 25, kCells = kCols * kRows;
 constexpr uint8_t kSpace = 0x20;
 
+constexpr int kFine = 4;
+
 struct State {
   glide::Track t[kSlots];
-  double seen = -1;   // the clock at the main loop's last pass
+  glide::Track spr[8];      // the sprites, in pixels
+  double seen = -1;         // the clock at the main loop's last pass
+  double read_at = -1;      // ... at the last pass after a stick read
+  double read_dt = 0.43;    // frames between reads (smoothed)
 };
 State g_s;
 glide::Shown g_shown[kSlots];
+glide::Shown g_spr_shown[8];
 double g_shown_clock = -1;
 bool g_seen_self[kSlots];    // the last picture's screen showed the block (display state)
 uint8_t g_last_c[kSlots];    // ... with this first character
@@ -49,7 +59,28 @@ bool Slot(int i, int* x, int* y, uint8_t* st) {
   return (*x || *y) && *x < kCols - 1 && *y < kRows - 1;
 }
 
+// Sprite i's place (X with its ninth bit) - false: not shown.
+bool SpritePlace(int i, int* x, int* y) {
+  if (!(c64lite::VicReg(0x15) >> i & 1)) return false;
+  *x = c64lite::VicReg(2 * i) | ((c64lite::VicReg(0x10) >> i & 1) << 8);
+  *y = c64lite::VicReg(2 * i + 1);
+  return true;
+}
+constexpr int kSprMaxStep = 4;   // (pixels a read: the guns 1, shots 2; more is a jump - a wrap, a new shot)
+
 void Observe(double clock) {
+  if (c64lite::Ram()[0x0E] == 0x2C) {   // (a read in the pass just run: its counter reloaded)
+    if (g_s.read_at >= 0) {
+      const double gap = clock - g_s.read_at;
+      if (gap > 0.1 && gap < 1.5) g_s.read_dt = g_s.read_dt * 0.9 + gap * 0.1;
+    }
+    g_s.read_at = clock;
+  }
+  for (int i = 0; i < 8; ++i) {
+    int x = 0, y = 0;
+    const bool live = SpritePlace(i, &x, &y);
+    glide::Observe(g_s.spr[i], live, x, y, clock, g_s.read_dt, nullptr, 1, g_s.read_dt, kSprMaxStep);
+  }
   g_s.seen = clock;
   for (int i = 0; i < kSlots; ++i) {
     int x = 0, y = 0;
@@ -95,6 +126,7 @@ void Install() {
 void Reset() {
   g_s = State{};
   for (glide::Shown& s : g_shown) s = glide::Shown{};
+  for (glide::Shown& s : g_spr_shown) s = glide::Shown{};
   g_shown_clock = -1;
   std::fill(std::begin(g_seen_self), std::end(g_seen_self), false);
 }
@@ -112,6 +144,7 @@ void Reconcile(const std::vector<uint8_t>& old_state) {
   State old;
   std::memcpy(&old, old_state.data(), sizeof old);
   for (int i = 0; i < kSlots; ++i) glide::Correct(g_shown[i], old.t[i], g_s.t[i], g_shown_clock);
+  for (int i = 0; i < 8; ++i) glide::Correct(g_spr_shown[i], old.spr[i], g_s.spr[i], g_shown_clock);
 }
 
 void SetShipFrom(const std::vector<uint8_t>*, double) {}   // (the guns are sprites: the machine draws them)
@@ -119,6 +152,8 @@ void SetShipFrom(const std::vector<uint8_t>*, double) {}   // (the guns are spri
 void Render(lr::Frame& out, double clock) {
   if (g_shown_clock >= 0)
     for (glide::Shown& s : g_shown) glide::Decay(s, clock - g_shown_clock);
+  if (g_shown_clock >= 0)
+    for (glide::Shown& s : g_spr_shown) glide::Decay(s, clock - g_shown_clock);
   g_shown_clock = clock;
   std::fill(std::begin(g_swap), std::end(g_swap), false);
   g_nd = 0;
@@ -161,7 +196,25 @@ void Render(lr::Frame& out, double clock) {
     g_nd = w;
   }
   std::memcpy(g_seen_self, seen_now, sizeof g_seen_self);
-  c64lite::RenderScreen(out, SwapCell, Under);
+  // the sprites: each drawn offset from where the game has it to its glided place
+  float sdx[8] = {}, sdy[8] = {};
+  for (int i = 0; playing && i < 8; ++i) {
+    int x = 0, y = 0;
+    if (!SpritePlace(i, &x, &y) || !g_s.spr[i].live) continue;
+    glide::Track t = g_s.spr[i];
+    // (moved in the pass running now: its glide starts there - on a copy, the tracks stay the samples')
+    if ((x != t.cx || y != t.cy) && std::abs(x - t.cx) <= kSprMaxStep && std::abs(y - t.cy) <= kSprMaxStep)
+      glide::Observe(t, true, x, y, std::max(g_s.seen, t.last_step), g_s.read_dt, nullptr, 1, g_s.read_dt,
+                     kSprMaxStep);
+    if (x != t.cx || y != t.cy) continue;   // (a jump not yet seen: as the game has it)
+    float gx = 0, gy = 0;
+    glide::PosAt(t, clock, &gx, &gy);
+    const float dx = gx + g_spr_shown[i].ox - float(x), dy = gy + g_spr_shown[i].oy - float(y);
+    if (std::fabs(dx) > 8 || std::fabs(dy) > 8) continue;
+    sdx[i] = dx;
+    sdy[i] = dy;
+  }
+  c64lite::RenderScreenFine(out, SwapCell, Under, kFine, sdx, sdy);
 }
 
 }  // namespace lz64view

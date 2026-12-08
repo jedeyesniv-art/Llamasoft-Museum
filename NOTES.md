@@ -129,6 +129,37 @@ Our disassembly: disasm/laserzone_c64.asm (not in git):
   original picture over 11001 frames of busy play. Sound: per-second RMS as VICE's.
 - Palette: VICE's default differs from c64lite's Pepto (as in the Gridrunner Collection): same pixels, other RGB.
 
+## Laser Zone: the pad's help, the C64 guns' glide (owner 2026-12-08)
+The owner's test: on the VIC-20 often only one gun fires (usually after moving the other); the diagonal shot works
+only now and then, in both versions; the C64 guns jitter. The game's own rules (both disassemblies):
+- VIC-20: the guns take turns to fire - side, bottom, side ... - one turn every 2 pass cycles (~5.8 frames), with up
+  to 4 shots on screen (s_254F). A gun's shot needs it in a whole cell (phase $36 / $38 == 1: j_2347 / j_2372): a
+  gun left half-way (phase 2) loses its turns until it's moved on. Moved in half cells, a gun stops half-way about
+  half the time - the original's own behaviour, not the port's (the pulsed analog stick only made it likelier).
+- The diagonal, both versions: the stick read seeing fire + up + right (bottom gun: $3A = $FF on the VIC-20 - from a
+  whole cell only, else it steps right first; C64: sprite pointer $07F8 $C0 -> $C1) or fire + down + left (side gun:
+  $3B; $07F9 $C2 -> $C3) locks the gun: it stays put and its shots go diagonally (VIC-20: s_268E turns the shot into
+  type 3 / 4, one cell on). Kept while fire is held (VIC-20: cleared at $3C = 0 with fire up). The other gun moves on
+  the same directions meanwhile (up moves the side gun too). VIC-20 reads the stick every ~2.9 frames, C64 ~2.3 a frame.
+- Why it seemed random on our pad: Enhanced's analog stick pulses each axis on its own (stick.h) - below a full 45
+  degree push, up and right are seldom held on the same read. Scripted (stick 0.33 / -0.47 held, then fire): it never
+  locked in 6 tries on either machine.
+
+Enhanced only (retro8_main.cpp LaserZoneAssist; Enhanced off, the emulated versions: as the original):
+- Diagonals: fire held and the stick in the up-right / down-left 8-way sector (45 degrees wide) -> both directions
+  held in full. Same test: locks within 0-1 frames on the VIC-20; C64 at once (delays only where the game itself
+  pauses).
+- VIC-20, guns rest on whole cells: a gun let go half-way is carried on in its last direction until its phase reads 1
+  (one more half step; at most 9 frames; not while locked). Light nudges (5 frames, 0.45): before, 5 of 9 / 3 of 8
+  stopped half-way (bottom / side); after, 0 of 8 / 0 of 8. A light nudge = one whole cell.
+- C64 guns' jitter: the guns move 1 pixel a stick read, shots 2 - every 44 passes, 2.3-2.7 reads a frame, so a held
+  gun moved 3, 3, 2 pixels a frame (traced). lz64_view now tracks the 8 sprites at every pass and glides each between
+  reads (the glide = the reads' measured interval, $0E reloaded to $2C marks a read), drawn in a 4x finer picture
+  (c64lite::RenderScreenFine: the screen without sprites, made finer, then the sprites at quarter-pixel offsets,
+  behind the foreground per machine pixel). Measured over 3000 frames of the busy replay: drawn steps 2.66-2.67 pixels
+  every frame (the game's 2 / 3). Jumps over 4 pixels (wraps, new shots) are placed at once; not while the main
+  loop isn't running (the explosion: as the game has it).
+
 ## Native Andes Attack VIC-20 (2026-12-06)
 Our disassembly: disasm/andesattack_vic20.asm (not in git):
   python -I tools/busy_replay.py logs/aa/busy.csv 900 30000 7

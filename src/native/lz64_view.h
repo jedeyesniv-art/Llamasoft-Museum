@@ -1,6 +1,6 @@
 // lz64_view.h - the enhanced picture for the native Laser Zone C64 (c64lite running Laser_Zone): the aliens (2 x 2
-// character blocks, stepping a cell at a time) glide; the guns and shots are the machine's sprites. Same calls as the
-// other views (gr64_view.h).
+// character blocks, stepping a cell at a time) glide; the guns and shots (sprites) glide between the game's stick
+// reads, drawn at quarter pixels. Same calls as the other views (gr64_view.h).
 #pragma once
 
 #include <cstdint>
