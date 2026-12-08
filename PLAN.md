@@ -104,7 +104,7 @@ the Enhanced switch. The owner tests the batch; fixes go in while the next batch
    owner picks.
 7. Deflex / Hover Bovver 2 (PC 2000): SHIP (owner 2026-12-08). Done 2026-12-08: pcvm, our ptc.dll (fullscreen
    fitted portrait, pad, exact 33.3 fps, our Back menu) - NOTES.md. Waiting for the owner's pad test (Start = End,
-   owner); open: covers / panel art.
+   owner). Covers: tools/make_covers.py compose_pcvm (the games' own play frames + logos), 2026-12-08.
 8. Packaging: tools/package_collection.ps1 still Gridrunner's - adapt (play folder
    C:\JohnGames\BootlegLlamasoftCollection; release = one bundle with every collection). Also tools/steam_art.py,
    github_art.py, more_art.py, launcher_sounds.py, README / licences.

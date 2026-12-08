@@ -28,3 +28,6 @@ reference/
 
 # Our disassemblies: they hold the whole game (code + data) - kept out of git like the images; NOTES.md has the findings
 /disasm/
+
+# Cover sources taken from the games (frames, sprite sheets): local only; the made covers (art/panels) are in git
+/art/*.png

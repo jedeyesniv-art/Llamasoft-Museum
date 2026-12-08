@@ -30,6 +30,14 @@ COVERS = {
     # Bar's PNG; the .jxr HDR original tone-maps wrong): its wide curved logo split into GRID / RUNNER and stacked, the
     # subtitle, the minotaur scaled up as pixel art, on the screen's own starfield (compose_gr2018)
     "gr2018": dict(src="gr2018 title.png", mode="compose_gr2018"),
+    # Deflex / Hover Bovver 2 (PC 2000, downloads - no box art): composed from the games' own pictures (compose_pcvm):
+    # a play frame (pcvm's frame dump, 240x320, the score bar cut off) as the backdrop, the logo from the game's
+    # sprite sheet on top. Sources: "deflex play.png" / "deflex sprites.png" (data/sprite1), "hb2 lawn.png",
+    # "hb2 title.png" (the title screen: its GRAND THEFT FLYMO line), "hb2 sprites.png" (data/sprite6.tga),
+    # "hb2 sprites2.png" (data/sprite2.tga: the toy sheep). Those sources are NOT in git (game pictures; .gitignore):
+    # frames from pcvm_test.txt shots, sheets saved from the games' data with PIL (NOTES.md "Deflex and Hover Bovver 2").
+    "deflex": dict(src="deflex play.png", mode="compose_pcvm"),
+    "hover_bovver_2": dict(src="hb2 lawn.png", mode="compose_pcvm"),
 }
 
 
@@ -88,10 +96,84 @@ def compose_gr2018(src):
     return out
 
 
-def make(c):
+def pixels(im, w):
+    """Pixel art to width w: nearest to the next whole multiple, then smooth down (sharp, never smeared)."""
+    k = max(1, -(-w // im.width))
+    big = im.resize((im.width * k, im.height * k), Image.NEAREST)
+    return big.resize((w, round(im.height * w / im.width)), Image.LANCZOS)
+
+
+def keyed(im, test):
+    """im (RGBA) with the pixels failing test(r, g, b) made see-through, edges kept hard (pixel art)."""
+    im = im.convert("RGBA")
+    a = np.array(im)
+    keep = test(a[..., 0].astype(int), a[..., 1].astype(int), a[..., 2].astype(int))
+    a[..., 3] = np.where(keep, 255, 0)
+    return Image.fromarray(a)
+
+
+def shadowed(out, im, x, y, radius=14, strength=0.85):
+    """im pasted at x, y over a soft dark shadow of itself (legible on a busy backdrop)."""
+    pad = radius * 3
+    sh = Image.new("RGBA", (im.width + 2 * pad, im.height + 2 * pad), (0, 0, 0, 0))
+    alpha = im.getchannel("A").point(lambda v: int(v * strength))
+    sh.paste(Image.new("RGBA", im.size, (0, 0, 0, 255)), (pad, pad), alpha)
+    sh = sh.filter(ImageFilter.GaussianBlur(radius))
+    out.alpha_composite(sh, (int(x) - pad, int(y) - pad))
+    out.alpha_composite(sh, (int(x) - pad, int(y) - pad))
+    out.alpha_composite(im, (int(x), int(y)))
+
+
+def backdrop(frame, box, brightness):
+    """A play frame cut to 3:4 (box: the part without the score bar), sharp-scaled to the panel, darkened, with a
+    vignette so the logo and the panel's edge read."""
+    im = crop_to(frame.crop(box), W / H, 0.5, 0.5)
+    im = pixels(im, W).resize((W, H), Image.LANCZOS)
+    im = ImageEnhance.Brightness(im).enhance(brightness)
+    yy, xx = np.mgrid[0:H, 0:W]
+    d = np.sqrt(((xx - W / 2) / (W / 2)) ** 2 + ((yy - H / 2) / (H / 2)) ** 2)
+    v = np.clip(1.15 - 0.45 * d ** 2, 0.35, 1.0)
+    a = (np.array(im.convert("RGB")).astype(float) * v[..., None]).clip(0, 255).astype(np.uint8)
+    return Image.fromarray(a).convert("RGBA")
+
+
+def compose_pcvm(cid, frame):
+    if cid == "deflex":
+        out = backdrop(frame, (8, 8, 232, 290), 0.55)   # (inside the flashing border; the score bar cut)
+        sheet = Image.open(SRC / "deflex sprites.png").convert("RGBA")
+        # the logo: red / white / blue glow on black - black see-through, its glow kept
+        logo = keyed(sheet.crop((2, 74, 122, 112)), lambda r, g, b: np.maximum(np.maximum(r, g), b) > 28)
+        logo = pixels(logo, 760)
+        shadowed(out, logo, (W - logo.width) // 2, 70)
+        # the Llamasoft banner (the game's splash) at the foot, framed by a thin line
+        banner = pixels(sheet.crop((0, 0, 224, 72)), 760)
+        bx, by = (W - banner.width) // 2, H - banner.height - 70
+        shadowed(out, Image.new("RGBA", (banner.width + 8, banner.height + 8), (255, 60, 170, 255)), bx - 4, by - 4)
+        out.alpha_composite(banner, (bx, by))
+        return out.convert("RGB")
+    # Hover Bovver 2: the lawn, the logo and the title screen's GRAND THEFT FLYMO, the toy sheep
+    out = backdrop(frame, (0, 0, 240, 288), 0.6)
+    sheet = Image.open(SRC / "hb2 sprites.png").convert("RGBA")
+    logo = keyed(sheet.crop((0, 161, 191, 198)), lambda r, g, b: np.maximum(np.maximum(r, g), b) > 70)
+    logo = pixels(logo, 840)
+    shadowed(out, logo, (W - logo.width) // 2, 60, radius=18, strength=1.0)
+    title = Image.open(SRC / "hb2 title.png").convert("RGBA")
+    sub = keyed(title.crop((28, 45, 216, 57)), lambda r, g, b: (r > 150) & (g < 110) & (b < 110))
+    sub = pixels(sub, 760)
+    shadowed(out, sub, (W - sub.width) // 2, 60 + logo.height + 18, radius=10, strength=1.0)
+    toys = Image.open(SRC / "hb2 sprites2.png").convert("RGBA")
+    sheep = keyed(toys.crop((0, 0, 62, 62)), lambda r, g, b: np.maximum(np.maximum(r, g), b) > 12)
+    sheep = pixels(sheep, 420)
+    shadowed(out, sheep, W - sheep.width - 40, H - sheep.height - 50, radius=16, strength=0.9)
+    return out.convert("RGB")
+
+
+def make(c, cid=""):
     im = Image.open(SRC / c["src"]).convert("RGB")
     if c["mode"] == "compose_gr2018":
         return compose_gr2018(im)
+    if c["mode"] == "compose_pcvm":
+        return compose_pcvm(cid, im)
     if "quad" in c:
         im = flatten(im, c["quad"], c["quad_aspect"])
     if "box" in c:
@@ -114,7 +196,7 @@ def make(c):
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     for cid in sys.argv[1:] or COVERS:
-        make(COVERS[cid]).save(OUT / f"{cid}.png", optimize=True)
+        make(COVERS[cid], cid).save(OUT / f"{cid}.png", optimize=True)
         print(OUT / f"{cid}.png")
 
 
