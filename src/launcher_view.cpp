@@ -49,6 +49,8 @@ const Style kStyles[] = {
     {"mama_llama", {200 / 255.f, 140 / 255.f, 1.f}, 0.45f},
     {"batalyx", {1.f, 220 / 255.f, 120 / 255.f}, 0.6f},
     {"iridis_alpha", {120 / 255.f, 1.f, 230 / 255.f}, 0.6f},
+    {"deflex", {1.f, 60 / 255.f, 170 / 255.f}, 0.45f},           // Deflex's magenta
+    {"hover_bovver_2", {120 / 255.f, 230 / 255.f, 90 / 255.f}, 0.4f},   // the lawn
 };
 const Style& StyleOf(const std::string& id) {
   for (const Style& s : kStyles)

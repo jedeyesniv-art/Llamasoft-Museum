@@ -5,3 +5,5 @@ call "%ProgramFiles%\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcv
 set "PATH=%ProgramFiles%\Microsoft Visual Studio\18\Community\VC\Tools\Llvm\x64\bin;%PATH%"
 if not exist "%~dp0build\build.ninja" cmake -S "%~dp0." -B "%~dp0build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ || exit /b 1
 cmake --build "%~dp0build" %* || exit /b 1
+rem Deflex / Hover Bovver 2's ptc.dll (32-bit, in its own environment): build\pcvm\ptc.dll
+call "%~dp0tools\build_pcvm.bat" || exit /b 1

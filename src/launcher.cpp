@@ -51,6 +51,7 @@
 #include "collection.h"
 #include "games8.h"
 #include "steam_shortcut.h"
+#include "unzip.h"
 #include "launcher_sound.h"
 #include "launcher_view.h"
 #include "menu.h"
@@ -484,6 +485,84 @@ void AddGrrevSettings(menu::Page& p) {
   p.Text("High-score name", "grrev_name", "", 12, menu::kNone);
 }
 
+// Deflex / Hover Bovver 2 (PC, 2000): Llamasoft's zip, set up in userdata\<id>\ (their high scores live there)
+// with our ptc.dll (pcvm) in place of theirs; pcvm.txt there = its settings from ours.
+bool IsPcvm(const char* id) { return std::strcmp(id, "deflex") == 0 || std::strcmp(id, "hover_bovver_2") == 0; }
+
+fs::path PcvmZip(const Game& g, const fs::path& base) {
+  std::error_code ec;
+  for (const fs::path& d : {base / "game", base, base.parent_path().parent_path()})
+    if (fs::exists(d / g.target, ec)) return d / g.target;
+  return {};
+}
+
+// pcvm's settings (pcvm.cpp: ApplyLive - read at its start and when its window is back in front, so the settings in
+// our menu over the game apply on Resume) from ours: pcvm_* + the master volume.
+void WritePcvmSettings(const Game& g, const fs::path& base) {
+  char txt[512];
+  std::snprintf(txt, sizeof txt,
+                "# written by the launcher (its settings: pcvm_*)\n"
+                "fullscreen = %d\ninteger_only = %d\npointer_speed = %.2f\nvolume = %.2f\n",
+                int(settings::Num("pcvm_fullscreen", 1)), settings::Str("pcvm_scale", "fit") == "whole" ? 1 : 0,
+                settings::Num("pcvm_pointer_speed", 1), std::clamp(settings::Num("master_volume", 1), 0.0, 1.0));
+  if (FILE* f = _wfopen((base / "userdata" / g.id / "pcvm.txt").c_str(), L"wb")) {
+    std::fputs(txt, f);
+    std::fclose(f);
+  }
+}
+
+// Their section of our menu over the game (and the launcher's settings).
+void AddPcvmSettings(menu::Page& p) {
+  p.Header("DEFLEX / HOVER BOVVER 2");
+  p.Choice("Fullscreen", "pcvm_fullscreen", {"1", "0"}, {"On", "Off (a window)"});
+  p.Choice("Picture", "pcvm_scale", {"fit", "whole"}, {"Fill the height (sharp)", "Whole pixels (a little smaller)"});
+  p.Number("Pad pointer speed", "pcvm_pointer_speed", 0.5, 2.0, 0.1, "%.1f", 1.0);
+}
+
+// The game's folder made ready: the zip's files (once; again if the zip is newer), our ptc.dll, pcvm.txt.
+// Returns its exe, or empty with err set.
+fs::path PreparePcvm(const Game& g, const fs::path& base, std::string* err) {
+  std::error_code ec;
+  const fs::path zip = PcvmZip(g, base);
+  const fs::path dir = base / "userdata" / g.id;
+  const fs::path stamp = dir / "pcvm_unzipped";
+  if (!fs::exists(stamp, ec) || fs::last_write_time(zip, ec) > fs::last_write_time(stamp, ec)) {
+    std::vector<unzip::Entry> files = unzip::ReadAll(zip, err);
+    if (files.empty()) return {};
+    for (const unzip::Entry& e : files) {
+      if (e.name.empty() || e.name.back() == '/') continue;
+      // the zip's top folder ("Deflex/", "Hover Bovver 2/") dropped
+      std::string rel = e.name;
+      if (const size_t slash = rel.find('/'); slash != std::string::npos) rel = rel.substr(slash + 1);
+      if (rel.empty() || rel.find("..") != std::string::npos) continue;
+      if (rel == "hst.txt" && fs::exists(dir / rel, ec)) continue;   // (the player's high scores stay)
+      const fs::path out = dir / fs::path(std::u8string(rel.begin(), rel.end()));
+      fs::create_directories(out.parent_path(), ec);
+      FILE* f = _wfopen(out.c_str(), L"wb");
+      if (!f) {
+        *err = "could not write " + PathUtf8(out);
+        return {};
+      }
+      std::fwrite(e.data.data(), 1, e.data.size(), f);
+      std::fclose(f);
+    }
+    if (FILE* f = _wfopen(stamp.c_str(), L"wb")) std::fclose(f);
+  }
+  fs::copy_file(base / "pcvm" / "ptc.dll", dir / "ptc.dll", fs::copy_options::overwrite_existing, ec);
+  if (ec) {
+    *err = "could not copy ptc.dll: " + ec.message();
+    return {};
+  }
+  WritePcvmSettings(g, base);
+  for (const fs::directory_entry& e : fs::directory_iterator(dir, ec)) {
+    std::string ext = e.path().extension().string();
+    for (char& c : ext) c = char(std::tolower(static_cast<unsigned char>(c)));
+    if (ext == ".exe") return e.path();
+  }
+  *err = "no program in " + PathUtf8(zip.filename());
+  return {};
+}
+
 std::vector<Game> MakeGames(const fs::path& base) {
   std::vector<Game> g = {
       // The 8-bit games, in order of release (games8.cpp: their versions).
@@ -497,6 +576,10 @@ std::vector<Game> MakeGames(const fs::path& base) {
       {"mama_llama", "MAMA LLAMA", "1985 - C64", "LLAMASOFT", Kind::Versions},
       {"batalyx", "BATALYX", "1985 - C64", "LLAMASOFT", Kind::Versions},
       {"iridis_alpha", "IRIDIS ALPHA", "1986 - C64", "LLAMASOFT", Kind::Versions},
+      // The Pocket PC games' PC versions (2000): Llamasoft's exe on our ptc.dll (pcvm), set up from the zip.
+      {"deflex", "DEFLEX", "2000 - PC", "LLAMASOFT", Kind::Program, "deflex-windows.zip"},
+      {"hover_bovver_2", "HOVER BOVVER 2", "2000 - PC - GRAND THEFT FLYMO", "LLAMASOFT", Kind::Program,
+       "hover-bovver-2-grand-theft-flymo-windows.zip"},
       {"more", "MORE LLAMASOFT", "JEFF MINTER'S GAMES ON STEAM", "AND OUR OTHER COLLECTIONS", Kind::Promo},
   };
   std::error_code ec;
@@ -536,8 +619,16 @@ std::vector<Game> MakeGames(const fs::path& base) {
         x.editions.assign(std::begin(kSgrEditions), std::end(kSgrEditions));
         x.missing = {HaveStDisk(base) ? "" : "Llamatron ST.msa", HaveAmigaDisk(base) ? "" : "the Amiga disk (.adf or .zip)"};
       }
-      x.host_menu = std::strcmp(x.id, "grios") == 0 || std::strcmp(x.id, "grpp") == 0;
-      if (!fs::exists(base / x.target, ec)) {
+      x.host_menu = std::strcmp(x.id, "grios") == 0 || std::strcmp(x.id, "grpp") == 0 || IsPcvm(x.id);
+      if (IsPcvm(x.id)) {
+        if (PcvmZip(x, base).empty()) {
+          x.status = "game files needed";
+          x.help = {"Put the game's zip in the game folder next to the launcher:", std::string("    ") + x.target};
+        } else if (!fs::exists(base / "pcvm" / "ptc.dll", ec)) {
+          x.status = "pcvm\\ptc.dll not found";
+          x.help = {"Build it: tools\\build_pcvm.bat (build.bat runs it)."};
+        }
+      } else if (!fs::exists(base / x.target, ec)) {
         x.status = std::string(x.target) + " not found";
         if (std::strcmp(x.id, "grpp") == 0) x.help = {"Build it: tools\\build_grpp.bat (after tools/get_third_party.sh)."};
         if (std::strcmp(x.id, "grios") == 0)
@@ -848,9 +939,20 @@ int main(int argc, char** argv) {
     draw_starting();
     std::error_code lec;
     fs::create_directories(base / "userdata" / "logs", lec);
-    child = StartProgram(base / g.target, args, ours,
+    fs::path exe = base / g.target;
+    if (IsPcvm(g.id)) {
+      std::string err;
+      exe = PreparePcvm(g, base, &err);
+      if (exe.empty()) {
+        Note("%s: %s\n", g.id, err.c_str());
+        starting.clear();
+        message = err;
+        return;
+      }
+    }
+    child = StartProgram(exe, args, ours && !IsPcvm(g.id),
                          ours ? fs::path() : base / "userdata" / "logs" / (std::string(g.id) + ".log"));
-    Note("started %s: %s\n", g.target, child ? "ok" : "failed");
+    Note("started %s: %s\n", PathUtf8(exe.filename()).c_str(), child ? "ok" : "failed");
     if (!child) {
       starting.clear();
       message = std::string("could not start ") + g.target;
@@ -1132,6 +1234,11 @@ int main(int argc, char** argv) {
         AddGrrevSettings(p);   // (applied when it resumes: the helper reads its file again)
       }
       else if (std::strcmp(g.id, "grpp") == 0) menu::SetAccent(1.f, 90 / 255.f, 170 / 255.f);
+      else if (IsPcvm(g.id)) {   // (applied on Resume: pcvm reads pcvm.txt again when its window is back in front)
+        if (std::strcmp(g.id, "deflex") == 0) menu::SetAccent(1.f, 60 / 255.f, 170 / 255.f);
+        else menu::SetAccent(120 / 255.f, 230 / 255.f, 90 / 255.f);
+        AddPcvmSettings(p);
+      }
       else menu::SetAccent(1.f, 80 / 255.f, 80 / 255.f);
       p.Header("");
       p.Button("Return to launcher", menu::kQuit, true);
@@ -1302,6 +1409,8 @@ int main(int argc, char** argv) {
     menu::Close();
     if (starting_i >= 0 && starting_i < int(games.size()) && std::strcmp(games[starting_i].id, "grrev") == 0)
       WriteGrrevSettings();
+    if (starting_i >= 0 && starting_i < int(games.size()) && IsPcvm(games[starting_i].id))
+      WritePcvmSettings(games[starting_i], base);
     install_launcher_menu();
     game_menu = false;
     if (game_menu_tex) SDL_DestroyTexture(game_menu_tex), game_menu_tex = nullptr;

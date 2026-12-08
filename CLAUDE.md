@@ -29,8 +29,9 @@ Llamasoft Steam library. Name chosen to set it apart from official releases ("a 
 - Never ship a game Llamasoft / Atari sell now AS ITS OWN PRODUCT (Steam titles: bring-your-own). Games that are also
   inside "Llamasoft: The Jeff Minter Story" still ship (owner 2026-12-06: the promise covers standalone products);
   the Jeff Minter Story gets a Steam tile.
-- Deflex (Windows) and Hover Bovver 2: Grand Theft Flymo (Windows), 2000: their readmes say "Full Version - please do
-  not distribute". Support them, but keep them OUT of releases until the owner has asked Llamasoft.
+- Deflex (Windows) and Hover Bovver 2: Grand Theft Flymo (Windows), 2000: SHIP THEM (owner 2026-12-08). Their readmes
+  say "Full Version - please do not distribute", but Jeff gives them away free and holds that a game he no longer sells
+  becomes public domain. Pocket PC games (240x320 portrait, OpenPTC, same engine as Gridrunner++): fix aspect + controls.
 - Carried over: commit / push / release only when the owner asks; all sources in this repo (vendored, or patches +
   fetch script; no fork repos); credit Frogacuda by that name; scripted runs use --userdata=logs\... ; the owner tests
   controls with a real pad; ask before spawning subagents; ask before starting a Steam game on the owner's screen.
@@ -58,14 +59,16 @@ Llamasoft Steam library. Name chosen to set it apart from official releases ("a 
 | C64/iridisalpha-c64.zip | iridis-alpha.tap | TRUNCATED (95 KB of ~155 KB): needs a fresh copy |
 | C64/laserzone-c64.zip | Laser_Zone | |
 | C64/mamallama-c64.zip | Mama_Llama | |
-| deflex-windows.zip | Deflex (PC, OpenPTC) | not for release (see above); iOS Deflex is in Minotaur Project |
-| hover-bovver-2-...-windows.zip | Hover Bovver 2 (PC, OpenPTC) | not for release (see above) |
+| deflex-windows.zip | Deflex (PC, OpenPTC) | ships (see above); iOS Deflex is in Minotaur Project |
+| hover-bovver-2-...-windows.zip | Hover Bovver 2 (PC, OpenPTC) | ships (see above) |
 
 Psychedelia and Colourspace belong to the Lightsynth Collection (C:\Lightsynth), not here.
 
 ## Layout and build (from the Gridrunner Collection - its CLAUDE.md / NOTES.md explain the machinery)
 - `build.bat` (clang + Ninja, VS 18 env) -> build\: llamasoft.exe (launcher), retro8.exe (8-bit host + native
   machines), roms\. Cores: `bash tools/build_cores.sh` -> build\cores\. Sources: `bash tools/get_third_party.sh`.
+- src/pcvm (Deflex / Hover Bovver 2: our OpenPTC ptc.dll, 32-bit, tools/build_pcvm.bat from build.bat ->
+  build\pcvm\ptc.dll; NOTES.md "Deflex and Hover Bovver 2").
 - src/collection.h (the name), src/games8.cpp (the version table + per-version rules), src/retro8_main.cpp,
   src/launcher*.cpp, src/native/ (m6502, c64lite, vic20lite, c16lite, atarilite + Gridrunner's views as templates).
 - NOTES.md = findings (images, vic20lite additions, each native port). disasm\ = OUR disassemblies (NOT in git: a

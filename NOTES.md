@@ -381,3 +381,50 @@ mwenge's commented source: reference\hellgate\src\hellgate.asm (its labels below
   the average pace, VICE's slows when busy) - the pass clock was set to the average passes a frame in random play.
 - NB the byte-change rate script (rate.py style: zero-page bytes' changes per frame) misleads when a counter wraps
   or the game sits in a pause: count a known counter in play instead.
+
+## Deflex and Hover Bovver 2 (PC, 2000) - pcvm, our ptc.dll (2026-12-08)
+- Owner 2026-12-08: they SHIP (CLAUDE.md). Both are Pocket PC games on Llamasoft's thin "Llamasoft Virtual Machine"
+  (splash: "PocketPC version 0.9"; the exe's own window class "easyce" = the EasyCE library), the same layer in both.
+  The originals still run on Windows 11, in a 480x640 window (DirectDraw, OpenPTC 1.0's ptc.dll + Hermes).
+- Traced (a logging proxy ptc.dll forwarding to the real one, by ordinal): one console opened 480x640 16-bit (565)
+  with option "Windowed output" (Hover Bovver 2 also "disable key buffering"), title "Llamasoft Virtual Machine"; one
+  240x320 surface, each frame lock / unlock / copy to the console / update. Nothing else of PTC's is called (the exe
+  imports ~100 ordinals: the C++ wrapper's inline methods). Input never goes through PTC:
+  - GetAsyncKeyState: VK 1 / 2 (mouse buttons = the stylus; Deflex: left / right deflector), arrows (held), Space,
+    End, Home, Insert, Tab (edge flags: the Pocket PC's hardware buttons). Hover Bovver 2: Space = dog (readme), End
+    = quit a game; its "Set up controls" screen waits for any of the five and shows a code that is never set on PC
+    (0x433734 only cleared) - cosmetic, it can't trap anyone.
+  - The stylus position: GetCursorPos - GetWindowRect(console window) (y - 26: the caption), then x * 240 /
+    GetClientRect width (0x4093A6 Deflex). Hooked so the game sees our pointer in its 480x640 space.
+  - Frames: mark = GetTickCount at the frame's start (Deflex 0x402D97), then spin on another call site (0x402DB2)
+    until 30 whole ms have passed (cmp eax,1Eh) - 33.3 fps meant; Windows' 15.6 ms tick gave ~32.
+  - Its own window (CreateWindowExA "easyce" 240x320 WS_VISIBLE at 0,0) is the Pocket PC template's; the game uses
+    the console's window after (0x40144D).
+  - Sound: PlaySoundA / sndPlaySoundA (one at a time, as it was).
+- pcvm (src/pcvm/pcvm.cpp, tools/build_pcvm.bat -> build\pcvm\ptc.dll, 32-bit cl as the Revolution helper): the C API
+  on the original's ORDINALS (src/pcvm/ptc_ordinals.txt = its export table; tools/gen_ptc_def.py makes ptc.def +
+  ptc_stubs.inc: what pcvm.cpp doesn't define returns 0). Window: ours, borderless fullscreen (F11 / Alt+Enter),
+  Direct2D: the picture fitted to the height (aspect kept, never stretched), sharp (nearest to the next whole
+  multiple, then linear down) or whole multiples only. A render thread draws every refresh (vsync) - presenting in
+  the game's thread added the vsync wait to its 30 ms frame (32.2 fps measured); the thread also polls the pad
+  (XInput), so the crosshair moves at the display's rate.
+- Hooks (the exe's IAT, in DllMain): GetAsyncKeyState (pad + script + the real keyboard / mouse only while our window
+  is in front; mouse buttons only over the picture), GetCursorPos / GetWindowRect / GetClientRect (our pointer),
+  CreateWindowExA / ShowWindow / UpdateWindow (the easyce window never shown), GetTickCount (QPC; the spin's call
+  site learnt by return address, the mark = any other site; the spin naps 0.5 ms until mark + 28.75 ms, then answers
+  at once), PlaySoundA / sndPlaySoundA (mute for tests). Measured: 33.33 fps both games, ~10% of a core.
+- Pad defaults (pcvm.txt pad_<a|b|x|y|lb|rb|start|ls|rs|up|down|left|right|lt|rt> = key[+key], stick = arrows /
+  pointer): Deflex - both sticks the pointer (crosshair drawn while the pad moved it last; the mouse's arrow hidden),
+  D-pad nudges it slowly, A / LT = left deflector, B / RT = right. Hover Bovver 2 - left stick / D-pad = arrows, A =
+  dog + a tap at the crosshair (its menus are tap-only; a tap in play did nothing seen), right stick = the crosshair.
+  Start = End (quit a game in progress; owner 2026-12-08). Home / Insert / Tab: keyboard only.
+- Launcher: Kind::Program "deflex" / "hover_bovver_2" (target = the zip, found as the 8-bit images are); PreparePcvm
+  unpacks it into userdata\<id>\ (once; again when the zip is newer; hst.txt = the high scores kept), copies
+  pcvm\ptc.dll over Llamasoft's, writes pcvm.txt (WritePcvmSettings: fullscreen, integer_only, pointer_speed, volume
+  = master). host_menu: our Back menu over it, with a DEFLEX / HOVER BOVVER 2 section (pcvm_fullscreen, pcvm_scale,
+  pcvm_pointer_speed) - pcvm.txt written on Resume and read again by pcvm when its window is back in front.
+- Tests: pcvm_test.txt (read after pcvm.txt, never written by the launcher): fast = 1 (virtual clock, 1 ms a
+  GetTickCount call: hundreds of frames a second), hidden = 1, mute = 1, quit = N, shots = F:file.bmp,...,
+  script = file ("<frame> key <name> down|up", "<frame> tap <name>", "<frame> point <x> <y>" in 240x320, "quit").
+  Not deterministic run to run (something else seeds its randomness). Taps checked: Deflex menu -> player ->
+  difficulty -> level -> play; Hover Bovver 2 menu -> player -> level -> cutscene -> play (mower on arrows).

@@ -102,7 +102,9 @@ the Enhanced switch. The owner tests the batch; fixes go in while the next batch
 6. Hunt the rest of the 8-bit catalogue: mwenge has Sheep in Space, Metagalactic Llamas, Return of the Mutant
    Camels (reference\), and AMC for the Atari 8-bit (reference\attackofthemutantcamels\orig\aomc.xex). List first,
    owner picks.
-7. Deflex / Hover Bovver 2 (PC 2000): running on Windows 11 with our menu; release only if Llamasoft agree.
+7. Deflex / Hover Bovver 2 (PC 2000): SHIP (owner 2026-12-08). Done 2026-12-08: pcvm, our ptc.dll (fullscreen
+   fitted portrait, pad, exact 33.3 fps, our Back menu) - NOTES.md. Waiting for the owner's pad test (Start = End,
+   owner); open: covers / panel art.
 8. Packaging: tools/package_collection.ps1 still Gridrunner's - adapt (play folder
    C:\JohnGames\BootlegLlamasoftCollection; release = one bundle with every collection). Also tools/steam_art.py,
    github_art.py, more_art.py, launcher_sounds.py, README / licences.
