@@ -31,3 +31,5 @@ reference/
 
 # Cover sources taken from the games (frames, sprite sheets): local only; the made covers (art/panels) are in git
 /art/*.png
+/art/*.jpg
+/art/more_src/

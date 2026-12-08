@@ -51,6 +51,14 @@ const Style kStyles[] = {
     {"iridis_alpha", {120 / 255.f, 1.f, 230 / 255.f}, 0.6f},
     {"deflex", {1.f, 60 / 255.f, 170 / 255.f}, 0.45f},           // Deflex's magenta
     {"hover_bovver_2", {120 / 255.f, 230 / 255.f, 90 / 255.f}, 0.4f},   // the lawn
+    // The Steam games (sg / t4k: the Tempest Collection's colours; grrev / gr2018: the Gridrunner Collection's, above)
+    {"sg", {120 / 255.f, 1.f, 120 / 255.f}, 1.0f},
+    {"t4k", {80 / 255.f, 120 / 255.f, 1.f}, 0.45f},
+    {"polybius", {1.f, 70 / 255.f, 200 / 255.f}, 0.8f},
+    {"moose_life", {1.f, 210 / 255.f, 60 / 255.f}, 0.6f},
+    {"akka_arrh", {1.f, 120 / 255.f, 40 / 255.f}, 0.7f},
+    {"jeff_minter_story", {1.f, 190 / 255.f, 60 / 255.f}, 0.35f},
+    {"i_robot", {70 / 255.f, 230 / 255.f, 1.f}, 0.6f},
 };
 const Style& StyleOf(const std::string& id) {
   for (const Style& s : kStyles)
@@ -823,7 +831,7 @@ void DrawList(SDL_Renderer* ren, const std::vector<MoreItem>& rows, const std::v
 
 void DrawMore(SDL_Renderer* ren, int sel, double dt, const std::string& message) {
   DrawList(ren, g_more, g_more_art, g_more_ours, sel, dt, message,
-           {"IF YOU LIKE THIS, YOU SHOULD TRY THESE", "OTHER EXCELLENT LLAMASOFT GAMES:"}, StyleOf("more").accent,
+           {"MORE LLAMASOFT, REMASTERED:", "OUR OTHER COLLECTIONS - FREE ON GITHUB"}, StyleOf("more").accent,
            {1, 80 / 255.f, 1}, "^ v  CHOOSE     A  OPEN THE PAGE     B  BACK", g_more_scroll, g_more_snap, BgMore);
 }
 

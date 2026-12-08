@@ -38,6 +38,19 @@ COVERS = {
     # frames from pcvm_test.txt shots, sheets saved from the games' data with PIL (NOTES.md "Deflex and Hover Bovver 2").
     "deflex": dict(src="deflex play.png", mode="compose_pcvm"),
     "hover_bovver_2": dict(src="hb2 lawn.png", mode="compose_pcvm"),
+    # The Steam games (owner 2026-12-08): Steam's library capsules (600 x 900, 2:3), fitted whole. Sources: "steam
+    # <id> 600x900.jpg" from the Steam client's appcache\librarycache\<appid>\library_600x900.jpg or the store's CDN
+    # (cdn.cloudflare.steamstatic.com/steam/apps/<appid>/library_600x900.jpg) - not in git. (Space Giraffe, Tempest
+    # 4000: the Tempest Collection's art/panels covers, copied; Gridrunner Revolution / 2018: the Gridrunner
+    # Collection's.)
+    # Polybius has no library capsule (Steam shows its header on a blur): its library hero (the play picture, cut to
+    # 3:4 about the tunnel) behind its store capsule (616 x 353: the logo) - compose_hero_capsule
+    "polybius": dict(src="steam polybius hero.jpg", capsule="steam polybius capsule.jpg", centre=(0.5, 0.45),
+                     mode="compose_hero_capsule"),
+    "moose_life": dict(src="steam moose_life 600x900.jpg", mode="fit"),
+    "akka_arrh": dict(src="steam akka_arrh 600x900.jpg", mode="fit"),
+    "jeff_minter_story": dict(src="steam jeff_minter_story 600x900.jpg", mode="fit"),
+    "i_robot": dict(src="steam i_robot 600x900.jpg", mode="fit"),
 }
 
 
@@ -168,8 +181,22 @@ def compose_pcvm(cid, frame):
     return out.convert("RGB")
 
 
+def compose_hero_capsule(c, hero):
+    out = crop_to(hero, W / H, *c["centre"]).resize((W, H), Image.LANCZOS)
+    out = ImageEnhance.Brightness(out).enhance(0.8).convert("RGBA")
+    cap = Image.open(SRC / c["capsule"]).convert("RGBA")
+    cw = 820
+    cap = cap.resize((cw, round(cap.height * cw / cap.width)), Image.LANCZOS)
+    x, y = (W - cw) // 2, 90
+    shadowed(out, Image.new("RGBA", (cap.width + 6, cap.height + 6), (255, 70, 200, 255)), x - 3, y - 3)
+    out.alpha_composite(cap, (x, y))
+    return out.convert("RGB")
+
+
 def make(c, cid=""):
     im = Image.open(SRC / c["src"]).convert("RGB")
+    if c["mode"] == "compose_hero_capsule":
+        return compose_hero_capsule(c, im)
     if c["mode"] == "compose_gr2018":
         return compose_gr2018(im)
     if c["mode"] == "compose_pcvm":

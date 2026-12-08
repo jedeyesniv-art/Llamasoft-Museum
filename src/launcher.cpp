@@ -1,9 +1,11 @@
 // launcher.cpp - The Bootleg Llamasoft Collection: the game picker (llamasoft.exe = collection::kExe in the play
 // folder). Copied 2026-12-06 from the Gridrunner Collection's launcher (C:\Gridrunner src/launcher.cpp, itself from the
-// Tempest Collection's). For now one row of panels, our 8-bit games first; to become shelves by era / machine with the
-// other collections (bundled in collections\<name>\) and every Llamasoft Steam game (PLAN.md). Gridrunner-only code
-// (Gridrunner++, iOS, Super Gridrunner, the Revolution / 2018 helpers) is still here, unused: none of its games is in
-// MakeGames - the bundled Gridrunner Collection's launcher will start those; remove it with the shelves rewrite.
+// Tempest Collection's). For now one row of panels: our 8-bit games, the PC games (Deflex, Hover Bovver 2), then every
+// Llamasoft game on Steam (2026-12-08) - to become shelves by era / machine with the other collections (bundled in
+// collections\<name>\; PLAN.md). The Steam games with helpers (Space Giraffe, Tempest 4000: the Tempest Collection's;
+// Gridrunner Revolution, Gridrunner 2018: the Gridrunner Collection's) are started here with those collections' helper
+// DLLs (kSteamHelpers, HelperDir; owner 2026-12-08). Gridrunner-only code (Gridrunner++, iOS, Super Gridrunner) is
+// still here, unused - remove it with the shelves rewrite.
 //
 // The Gridrunner Collection's notes follow:
 //
@@ -133,7 +135,14 @@ const Game::Edition kSgrEditions[] = {
     {"amiga", "AMIGA", "--amiga", "sgr"},
 };
 
-// The MORE LLAMASOFT list: Jeff's other games on Steam, then the free ones on GitHub.
+// Space Giraffe's flavours (the Tempest Collection's sg_flavour: Up / Down on its panel; our helper's sg_helper.txt).
+const Game::Edition kSgEditions[] = {
+    {"acid", "ACID", "", "sg"},
+    {"nuxx", "NUXX", "", "sg"},
+};
+
+// The MORE LLAMASOFT list: our other collections (the free ones on GitHub). The Steam games have their own panels
+// (owner 2026-12-08).
 struct MoreGame {
   const char* key;   // its picture: art\more_<key>.png (tools/more_art.py)
   const char* title;
@@ -142,13 +151,6 @@ struct MoreGame {
   const char* url;
 };
 const MoreGame kMore[] = {
-    {"tempest_4000", "TEMPEST 4000", "2018 - STEAM", "688140", "https://store.steampowered.com/app/688140/Tempest_4000/"},
-    {"polybius", "POLYBIUS", "2018 - STEAM", "906120", "https://store.steampowered.com/app/906120/POLYBIUS/"},
-    {"moose_life", "MOOSE LIFE", "2020 - STEAM", "1342740", "https://store.steampowered.com/app/1342740/Moose_Life/"},
-    {"akka_arrh", "AKKA ARRH", "2023 - STEAM", "2005680", "https://store.steampowered.com/app/2005680/Akka_Arrh/"},
-    {"jeff_minter_story", "LLAMASOFT: THE JEFF MINTER STORY", "2024 - STEAM", "2236680",
-     "https://store.steampowered.com/app/2236680/Llamasoft_The_Jeff_Minter_Story/"},
-    {"i_robot", "I, ROBOT", "2025 - STEAM", "2932910", "https://store.steampowered.com/app/2932910/I_Robot/"},
     {"tempest", "THE TEMPEST COLLECTION", "TEMPEST 1981 TO TEMPEST 4000, REMASTERED FOR PC", nullptr,
      "https://github.com/jedeyesniv-art/Tempest-Collection"},
     {"llamasoft_st", "LLAMASOFT ON THE ST REMASTERED", "JEFF MINTER'S ATARI ST GAMES, REMASTERED", nullptr,
@@ -160,7 +162,7 @@ const MoreGame kMore[] = {
     {"openminotaur", "OPENMINOTAUR - BY FROGACUDA", "MINOTAUR PROJECT iOS GAMES: WINDOWS, ANDROID, ARM", nullptr,
      "https://github.com/Frogacuda/OpenMinotaur"},
 };
-constexpr int kMoreFirstOurs = 6;
+constexpr int kMoreFirstOurs = -1;   // (no section label: all ours)
 
 // Where a version's image is (as retro8.exe searches: game\ next to the program, next to it, the repo root), or empty.
 fs::path FindImage(const games8::Version& v, const fs::path& base) {
@@ -213,41 +215,61 @@ bool HaveAmigaDisk(const fs::path& base) {
 // starts it (when missing or different; Steam's "verify files" and updates leave extra DLLs alone). Under Proton a
 // helper DLL is only used with a native-first override in the game's launch options, which the launcher can't set
 // (Steam rewrites its config): it says so ("setup needed"; A still starts the game).
+// The helpers are the other collections' (owner 2026-12-08: "use those here"): their DLLs are taken from the bundled
+// collection's folder (HelperDir), not built here - their fixes ship with their collections.
 struct SteamHelper {
   const char* app;
   const char* name;                 // as Steam lists it
-  const char* folder;               // the DLLs: <launcher>\<folder>\ (build\ma\)
-  std::vector<const char*> dlls;
+  const char* collection;           // whose helper: its play folder's name (collections\<collection>\ in the bundle)
+  const char* folder;               // the DLLs: <collection>\<folder>\ (grrev, ma, "Space Giraffe helper" ...)
+  std::vector<const char*> dlls;    // (the first must be there; the rest are copied when they are)
   const char* override;             // the launch option they need under Proton
   const char* needle;               // what that option must contain
   const wchar_t* exe;               // the game's program (a copy from elsewhere: looked for by this name)
   const wchar_t* wine_dlls;         // a copy from elsewhere under Proton: WINEDLLOVERRIDES for the program we start
   const char* own_key;              // the launcher setting naming a copy from elsewhere ("" = none chosen)
+  const char* game_id;              // its panel (MakeGames)
 };
 const SteamHelper kSteamHelpers[] = {
+    // Space Giraffe (the Tempest Collection's src/sg): d3d9.dll - its picture fixes; sg_helper.txt says the flavour
+    // (Acid / Nuxx: Up / Down on its panel).
+    {"27800", "Space Giraffe", "TempestCollection", "Space Giraffe helper", {"d3d9.dll"},
+     "WINEDLLOVERRIDES=\"d3d9=n,b\" %command%", "d3d9", L"SpaceGiraffePC.exe", L"d3d9=n,b", "sg_exe", "sg"},
+    // Tempest 4000 (the Tempest Collection's src/t4k): xinput1_4 / xinput1_3.dll into both its program folders (Win10,
+    // Win7-8). Under Proton the Win7-8 build (its music as WAVs: PrepareT4kMusic).
+    {"688140", "Tempest 4000", "TempestCollection", "Tempest 4000 helper", {"xinput1_4.dll", "xinput1_3.dll"},
+     "WINEDLLOVERRIDES=\"xinput1_3,xinput1_4=n,b\" bash -c 'exec \"${@/Win10/Win7-8}\"' -- %command%", "Win7-8",
+     L"Tempest4000.exe", L"xinput1_3,xinput1_4=n,b", "t4k_exe", "t4k"},
     // Minotaur Arcade Volume 1 (Gridrunner 2018): the owner's fixes (src/ma) - d3d11.dll for the DirectX 11 version
     // (every display mode listed: 4K; the launcher skipped; fullscreen), opengl32.dll for the OpenGL beta (its
     // shaders fixed; 60 fps at 120 Hz). Each does nothing in the other version: both go in.
-    {"906110", "Minotaur Arcade Volume 1", "ma", {"d3d11.dll", "opengl32.dll"},
+    {"906110", "Minotaur Arcade Volume 1", "GridrunnerCollection", "ma", {"d3d11.dll", "opengl32.dll"},
      "WINEDLLOVERRIDES=\"d3d11,opengl32=n,b\" %command%", "d3d11", L"MinotaurArcade.exe", L"d3d11,opengl32=n,b",
-     "gr2018_exe"},
+     "gr2018_exe", "gr2018"},
     // Gridrunner Revolution: src/grrev (the Tempest Collection's Space Giraffe helper for it) - a borderless window at
     // the desktop's mode instead of its exclusive fullscreen (no TV re-sync around our menu; frames at the display's
     // rate, not 60).
-    {"27810", "Gridrunner Revolution", "grrev", {"d3d9.dll"}, "WINEDLLOVERRIDES=\"d3d9=n,b\" %command%", "d3d9",
-     L"GridRunnerRev_PC.exe", L"d3d9=n,b", "grrev_exe"},
+    {"27810", "Gridrunner Revolution", "GridrunnerCollection", "grrev", {"d3d9.dll"},
+     "WINEDLLOVERRIDES=\"d3d9=n,b\" %command%", "d3d9", L"GridRunnerRev_PC.exe", L"d3d9=n,b", "grrev_exe", "grrev"},
 };
 const SteamHelper* HelperFor(const char* app) {
   for (const SteamHelper& h : kSteamHelpers)
     if (std::strcmp(h.app, app) == 0) return &h;
   return nullptr;
 }
-bool HaveHelpers(const SteamHelper& h, const fs::path& base) {
+// Where a helper's DLLs are (empty: nowhere): the bundled collection (collections\<collection>\<folder>), its play
+// folder beside ours (C:\JohnGames\<collection>\ next to C:\JohnGames\<ours>\), else - development - the play folders
+// in \JohnGames on our drive.
+fs::path HelperDir(const SteamHelper& h, const fs::path& base) {
   std::error_code ec;
-  for (const char* dll : h.dlls)
-    if (!fs::exists(base / h.folder / dll, ec)) return false;
-  return true;
+  const fs::path dirs[] = {base / "collections" / h.collection / h.folder,
+                           base.parent_path().parent_path() / h.collection / h.folder,   // (base ends in a slash)
+                           base.root_path() / "JohnGames" / h.collection / h.folder};
+  for (const fs::path& d : dirs)
+    if (fs::exists(d / h.dlls[0], ec)) return d;
+  return {};
 }
+bool HaveHelpers(const SteamHelper& h, const fs::path& base) { return !HelperDir(h, base).empty(); }
 // ---- copies from outside Steam (owner 2026-12-05, as the Tempest Collection: "if they got them from a different
 // store") ----
 fs::path Utf8Path(const std::string& s) { return fs::path(reinterpret_cast<const char8_t*>(s.c_str())); }
@@ -322,15 +344,131 @@ void SDLCALL OnExePicked(void*, const char* const* files, int) {
 }
 
 // The launcher menu's own actions (menu::Update returns them).
-enum LauncherAction : int { kPickGrrev = menu::kGameAction + 10, kPickGr2018, kSteamGrrev, kSteamGr2018 };
+// kPickOwn + k: choose kSteamHelpers[k]'s program from elsewhere; kSteamAgain + k: Steam's again.
+enum LauncherAction : int { kPickOwn = menu::kGameAction + 10, kSteamAgain = menu::kGameAction + 30 };
 
-// The helpers next to the game's program: "" or what went wrong.
-std::string PrepareHelpers(const SteamHelper& h, const fs::path& base) {
+// The folders a helper goes into: the game's program folder - Tempest 4000's two (Steam's install has Win10 and
+// Win7-8, each with Tempest4000.exe; a copy from elsewhere is laid out the same way when its program's folder is one
+// of them, else it is flat). Empty: the game isn't found (Steam then starts it as it is).
+std::vector<fs::path> HelperTargets(const SteamHelper& h) {
   const fs::path dir = GameFolder(h.app);
-  if (dir.empty()) return "";
-  for (const char* dll : h.dlls)
-    if (!lwin::CopyIfDifferent(base / h.folder / dll, dir / dll))
-      return std::string("could not copy ") + dll + " into " + h.name + "'s folder";
+  if (dir.empty()) return {};
+  if (std::strcmp(h.app, "688140") != 0) return {dir};
+  fs::path root = dir;
+  const std::wstring name = dir.filename().wstring();
+  const bool own = dir != lwin::SteamGameDir(h.app);
+  if (own && _wcsicmp(name.c_str(), L"Win10") != 0 && _wcsicmp(name.c_str(), L"Win7-8") != 0) return {dir};
+  if (own) root = dir.parent_path();
+  std::vector<fs::path> out;
+  std::error_code ec;
+  for (const char* sub : {"Win10", "Win7-8"})
+    if (fs::exists(root / sub, ec)) out.push_back(root / sub);
+  return out;
+}
+
+// Space Giraffe's flavour (Acid / Nuxx: its panel's Up / Down, setting ver_sg) into sg_helper.txt next to it (other
+// lines kept), as the Tempest Collection does. "" or what went wrong.
+std::string WriteSgFlavour(const fs::path& dir) {
+  const std::string flavour = settings::Str("ver_sg", "acid") == "nuxx" ? "nuxx" : "acid";
+  const fs::path cfg = dir / "sg_helper.txt";
+  std::string text, out;
+  if (std::ifstream f{cfg, std::ios::binary}) text.assign(std::istreambuf_iterator<char>(f), {});
+  bool done = false;
+  for (size_t at = 0; at < text.size();) {
+    size_t nl = text.find('\n', at);
+    if (nl == std::string::npos) nl = text.size();
+    std::string line = text.substr(at, nl - at);
+    if (line.rfind("flavour", 0) == 0) { line = "flavour = " + flavour; done = true; }
+    out += line + "\n";
+    at = nl + 1;
+  }
+  if (!done) out += "flavour = " + flavour + "\n";
+  std::ofstream f(cfg, std::ios::binary);
+  if (!(f << out)) return "could not write sg_helper.txt";
+  return "";
+}
+
+// Tempest 4000 under Proton (the Deck): no music - the game plays Tracks_xwma when it is there, and Proton can't
+// decode xWMA. The Win7-8 build also has the music as ADPCM WAVs (Tracks_adpcm), used when Tracks_xwma is missing, so
+// that folder is renamed out of the way (kept: a rename back restores it; a "verify files" brings it back and the next
+// start renames it again). The Tempest Collection's PrepareT4K.
+std::string PrepareT4kMusic(const std::vector<fs::path>& dirs) {
+  if (!lwin::UnderWine()) return "";
+  for (const fs::path& dir : dirs) {
+    const fs::path snd = dir / "Assets" / "Sounds";
+    std::error_code ec;
+    if (fs::exists(snd / "Tracks_xwma", ec) && fs::exists(snd / "Tracks_adpcm", ec)) {
+      const fs::path off = snd / "Tracks_xwma.proton-off";
+      if (fs::exists(off, ec)) fs::remove_all(off, ec);
+      fs::rename(snd / "Tracks_xwma", off, ec);
+      if (ec) return "could not switch Tempest 4000 to its WAV music (" + ec.message() + ")";
+    }
+  }
+  return "";
+}
+
+// Once (setting seeded_collections): the helper games' settings taken from the other collections' launchers
+// (<collection>\userdata\launcher_settings.txt, where HelperDir looks): the Gridrunner Collection's grrev_* / gr2018_*
+// (the same keys: our menu's sections are its), the Tempest Collection's sg_flavour (our ver_sg). Their settings
+// files in the game folders (grrev_helper.txt, gr2018_launch.txt, sg_helper.txt) are written by whichever launcher
+// starts the game - so ours start from the player's choices there, not from defaults. Keys we have already are kept.
+void SeedCollectionSettings(const fs::path& base) {
+  if (settings::Str("seeded_collections", "") == "1") return;
+  struct From { const char* collection; std::vector<std::string> prefixes; };
+  const From froms[] = {{"GridrunnerCollection", {"grrev_", "gr2018_"}}, {"TempestCollection", {"sg_flavour"}}};
+  std::error_code ec;
+  for (const From& f : froms) {
+    const fs::path dirs[] = {base / "collections" / f.collection, base.parent_path().parent_path() / f.collection,
+                             base.root_path() / "JohnGames" / f.collection};
+    for (const fs::path& d : dirs) {
+      const fs::path file = d / "userdata" / "launcher_settings.txt";
+      if (!fs::exists(file, ec)) continue;
+      std::ifstream in(file);
+      for (std::string line; std::getline(in, line);) {
+        const size_t eq = line.find('=');
+        if (line.empty() || line[0] == '#' || eq == std::string::npos) continue;
+        auto trim = [](std::string s) {
+          while (!s.empty() && std::isspace(static_cast<unsigned char>(s.back()))) s.pop_back();
+          while (!s.empty() && std::isspace(static_cast<unsigned char>(s.front()))) s.erase(0, 1);
+          return s;
+        };
+        const std::string key = trim(line.substr(0, eq)), value = trim(line.substr(eq + 1));
+        bool want = false;
+        for (const std::string& p : f.prefixes) want = want || key.rfind(p, 0) == 0;
+        if (!want) continue;
+        const std::string ours = key == "sg_flavour" ? "ver_sg" : key;
+        if (settings::Str(ours, "\x01") == "\x01") settings::Save(ours, value);
+      }
+      break;
+    }
+  }
+  settings::Save("seeded_collections", "1");
+}
+
+// A helper DLL into the game's folder: when it's missing there or ours is newer (its collection's own launcher - or
+// a newer build of it - may have put a newer one there: never swapped back for an older one). false: copy failed.
+bool CopyIfNewer(const fs::path& src, const fs::path& dst) {
+  std::error_code ec;
+  if (fs::exists(dst, ec)) {
+    const auto s = fs::last_write_time(src, ec), d = fs::last_write_time(dst, ec);
+    if (ec || s <= d) return true;
+  }
+  fs::copy_file(src, dst, fs::copy_options::overwrite_existing, ec);
+  return !ec;
+}
+
+// The helpers next to the game's program (and their settings): "" or what went wrong.
+std::string PrepareHelpers(const SteamHelper& h, const fs::path& base) {
+  const std::vector<fs::path> dirs = HelperTargets(h);
+  const fs::path from = HelperDir(h, base);
+  if (dirs.empty() || from.empty()) return "";
+  std::error_code ec;
+  for (const fs::path& dir : dirs)
+    for (const char* dll : h.dlls)
+      if (fs::exists(from / dll, ec) && !CopyIfNewer(from / dll, dir / dll))
+        return std::string("could not copy ") + dll + " into " + h.name + "'s folder";
+  if (std::strcmp(h.app, "27800") == 0) return WriteSgFlavour(dirs[0]);
+  if (std::strcmp(h.app, "688140") == 0) return PrepareT4kMusic(dirs);
   return "";
 }
 
@@ -580,7 +718,25 @@ std::vector<Game> MakeGames(const fs::path& base) {
       {"deflex", "DEFLEX", "2000 - PC", "LLAMASOFT", Kind::Program, "deflex-windows.zip"},
       {"hover_bovver_2", "HOVER BOVVER 2", "2000 - PC - GRAND THEFT FLYMO", "LLAMASOFT", Kind::Program,
        "hover-bovver-2-grand-theft-flymo-windows.zip"},
-      {"more", "MORE LLAMASOFT", "JEFF MINTER'S GAMES ON STEAM", "AND OUR OTHER COLLECTIONS", Kind::Promo},
+      // Every Llamasoft game on Steam (owner 2026-12-08; bring your own: started through Steam, A on one not installed
+      // opens its store page). The four with the other collections' helpers (kSteamHelpers) get them first.
+      {"sg", "SPACE GIRAFFE", "2008 - PC - STEAM", "LLAMASOFT", Kind::Steam, "27800", L"SpaceGiraffePC.exe"},
+      {"grrev", "GRIDRUNNER REVOLUTION", "2010 - PC - STEAM", "LLAMASOFT", Kind::Steam, "27810",
+       L"GridRunnerRev_PC.exe"},
+      {"gr2018", "GRIDRUNNER 2018", "2018 - PC - STEAM - MINOTAUR ARCADE VOLUME 1", "LLAMASOFT", Kind::Steam, "906110",
+       L"MinotaurArcade.exe"},
+      {"t4k", "TEMPEST 4000", "2018 - PC - STEAM", "LLAMASOFT - ATARI", Kind::Steam, "688140", L"Tempest4000.exe"},
+      {"polybius", "POLYBIUS", "2018 - PC - STEAM", "LLAMASOFT", Kind::Steam, "906120", L"Polybius.exe"},
+      // (Moose Life: its program's name unknown here - not installed when this was written: Steam starts it, the
+      // launcher doesn't wait for it)
+      {"moose_life", "MOOSE LIFE", "2020 - PC - STEAM", "LLAMASOFT", Kind::Steam, "1342740"},
+      {"akka_arrh", "AKKA ARRH", "2023 - PC - STEAM", "LLAMASOFT - ATARI", Kind::Steam, "2005680", L"Project-A.exe"},
+      // (its program is llamasoft.exe - our launcher's name too: lwin::FindProcess skips our own process)
+      {"jeff_minter_story", "THE JEFF MINTER STORY", "2024 - PC - STEAM - LLAMASOFT: THE JEFF MINTER STORY",
+       "DIGITAL ECLIPSE - LLAMASOFT",
+       Kind::Steam, "2236680", L"llamasoft.exe"},
+      {"i_robot", "I, ROBOT", "2025 - PC - STEAM", "LLAMASOFT - ATARI", Kind::Steam, "2932910", L"Project-I.exe"},
+      {"more", "MORE LLAMASOFT", "OUR OTHER COLLECTIONS", "TEMPEST, GRIDRUNNER, LIGHTSYNTH, ATARI ST, iOS", Kind::Promo},
   };
   std::error_code ec;
   for (Game& x : g) {
@@ -641,6 +797,7 @@ std::vector<Game> MakeGames(const fs::path& base) {
       }
     } else if (x.kind == Kind::Steam) {
       x.host_menu = std::strcmp(x.id, "gr2018") == 0 || std::strcmp(x.id, "grrev") == 0;   // (our menu over them)
+      if (std::strcmp(x.id, "sg") == 0) x.editions.assign(std::begin(kSgEditions), std::end(kSgEditions));
       const SteamHelper* h = HelperFor(x.target);
       const bool steam = !lwin::SteamGameDir(x.target).empty();
       bool gone = false;
@@ -651,10 +808,14 @@ std::vector<Game> MakeGames(const fs::path& base) {
                   "Choose it again (or use Steam again) in the settings: Back."};
       } else if (!own.empty()) {   // from elsewhere: the launcher runs it itself
         x.exe = own;
-        x.detail = std::strcmp(x.id, "grrev") == 0 ? "2010 - PC" : "2018 - PC - MINOTAUR ARCADE VOLUME 1";
+        x.detail = std::strcmp(x.id, "sg") == 0      ? "2008 - PC"
+                   : std::strcmp(x.id, "grrev") == 0 ? "2010 - PC"
+                   : std::strcmp(x.id, "t4k") == 0   ? "2018 - PC"
+                                                     : "2018 - PC - MINOTAUR ARCADE VOLUME 1";
         if (h && !HaveHelpers(*h, base)) {
           x.status = "helper missing";
-          x.help = {std::string("Its fixes are missing from the launcher's folder (") + h->folder + "\\)",
+          x.help = {std::string("Its fixes (the ") + h->collection + "'s " + h->folder + "\\) are missing:",
+                    std::string("    collections\\") + h->collection + "\\" + h->folder + "\\" + h->dlls[0],
                     "(A starts it anyway, as it is)"};
         }
       } else if (!steam) {
@@ -662,13 +823,13 @@ std::vector<Game> MakeGames(const fs::path& base) {
         x.store = true;
         x.help = {std::string("Buy and install it in Steam (A opens its store page)."),
                   h ? "Then come back here: the launcher sets it up each time it starts it."
-                    : "Then come back here: the launcher starts it through Steam.",
-                  "Have it from elsewhere? Back > settings > choose its program."};
+                    : "Then come back here: the launcher starts it through Steam."};
+        if (h) x.help.push_back("Have it from elsewhere? Back > settings > choose its program.");
       } else if (h && !HaveHelpers(*h, base)) {
         x.status = "helper missing";
-        std::string files;
-        for (const char* d : h->dlls) files += (files.empty() ? "" : ", ") + std::string(h->folder) + "\\" + d;
-        x.help = {"Its fixes are missing from the launcher's folder: " + files, "(A starts it anyway, as it is)"};
+        x.help = {std::string("Its fixes (the ") + h->collection + "'s " + h->folder + "\\) are missing:",
+                  std::string("    collections\\") + h->collection + "\\" + h->folder + "\\" + h->dlls[0],
+                  "(A starts it anyway, as it is)"};
       } else if (h && lwin::UnderWine()) {
         const std::string opts = lwin::SteamLaunchOptions(x.target);
         if (opts != "?" && opts.find(h->needle) == std::string::npos) {
@@ -831,6 +992,7 @@ int main(int argc, char** argv) {
   if (autostart.empty() && shot.empty()) runlog::Start(udir, "launcher");
   settings::SetDefaultText(kDefaults);
   settings::Load((udir / "launcher_settings.txt").string());
+  SeedCollectionSettings(base);
 
   SDL_Window* win = SDL_CreateWindow(collection::kName, 1280, 720, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
   SDL_Renderer* ren = win ? SDL_CreateRenderer(win, nullptr) : nullptr;
@@ -1000,7 +1162,13 @@ int main(int argc, char** argv) {
       }
       starting = std::string("STARTING ") + g.title + "...";
       draw_starting();
-      child = StartProgram(g.exe, L"", false);
+      fs::path exe = g.exe;
+      std::error_code ec;
+      if (std::strcmp(g.target, "688140") == 0 && lwin::UnderWine() &&
+          _wcsicmp(exe.parent_path().filename().c_str(), L"Win10") == 0 &&
+          fs::exists(exe.parent_path().parent_path() / "Win7-8" / exe.filename(), ec))
+        exe = exe.parent_path().parent_path() / "Win7-8" / exe.filename();   // (Tempest 4000: its music plays there)
+      child = StartProgram(exe, L"", false);
       if (h && lwin::UnderWine()) SetEnvironmentVariableW(L"WINEDLLOVERRIDES", had_env ? old_env.c_str() : nullptr);
       Note("started %s (not Steam): %s\n", PathUtf8(g.exe).c_str(), child ? "ok" : "failed");
       if (!child) {
@@ -1025,6 +1193,7 @@ int main(int argc, char** argv) {
     const std::string url = std::string("steam://rungameid/") + g.target;
     if (std::getenv("LAUNCHER_DRY_URL")) {
       Note("would open %s\n", url.c_str());
+      return;   // (tests: nothing to wait for)
     } else if (!SDL_OpenURL(url.c_str())) {
       message = "could not open Steam";
       return;
@@ -1217,6 +1386,17 @@ int main(int argc, char** argv) {
     p.Button("Fullscreen", menu::kToggleFullscreen);
     p.Choice("Background motion", "motion", {"full", "reduced", "still"}, {"Full", "Reduced", "Still"});
     p.Choice("Hide games that can't start here", "hide_missing", {"0", "1"}, {"Off", "On"});
+    AddGr2018Settings(p);   // (the Gridrunner Collection's sections: its Steam games' helper settings)
+    AddGrrevSettings(p);
+    p.Header("GAMES FROM OUTSIDE STEAM");   // (another store, a backup: the launcher runs the program itself)
+    for (int k = 0; k < int(std::size(kSteamHelpers)); ++k) {
+      const SteamHelper& h = kSteamHelpers[k];
+      p.Button(std::string("Choose ") + h.name + "'s .exe", kPickOwn + k, true);
+      const std::string key = h.own_key;
+      p.Button(std::string("  Use Steam's ") + h.name + " again", kSteamAgain + k)->when = [key] {
+        return !settings::Str(key, "").empty();
+      };
+    }
     p.Header("");
     p.Button("Quit the collection", menu::kQuit, true);
     menu::SetPage(std::string(collection::kNameUpper) + " - SETTINGS", std::move(p));
@@ -1675,9 +1855,9 @@ int main(int argc, char** argv) {
       switch (const int action = menu::Update(nav, SDL_GetTicksNS())) {
         case menu::kQuit: running = false; break;
         case menu::kToggleFullscreen: toggle_fullscreen(); break;
-        case kPickGrrev:
-        case kPickGr2018: {
-          const char* app = action == kPickGrrev ? "27810" : "906110";
+        default:
+          if (action >= kPickOwn && action < kPickOwn + int(std::size(kSteamHelpers))) {
+          const char* app = kSteamHelpers[action - kPickOwn].app;
           {
             std::lock_guard<std::mutex> hold(g_pick.lock);
             g_pick.app = app;
@@ -1693,16 +1873,13 @@ int main(int argc, char** argv) {
               if (fs::is_directory(d, ec)) { at = fs::path(d) / ""; break; }
           const std::string from = at.empty() ? "" : PathUtf8(at);
           SDL_ShowOpenFileDialog(OnExePicked, nullptr, win, filter, 1, from.empty() ? nullptr : from.c_str(), false);
+          } else if (action >= kSteamAgain && action < kSteamAgain + int(std::size(kSteamHelpers))) {
+            const SteamHelper& h = kSteamHelpers[action - kSteamAgain];
+            settings::Save(h.own_key, "");
+            reload_games();
+            menu::Toast(std::string(h.name) + " starts in Steam again", SDL_GetTicksNS());
+          }
           break;
-        }
-        case kSteamGrrev:
-        case kSteamGr2018:
-          settings::Save(action == kSteamGrrev ? "grrev_exe" : "gr2018_exe", "");
-          reload_games();
-          menu::Toast(std::string(action == kSteamGrrev ? "Gridrunner Revolution" : "Gridrunner 2018") +
-                          " starts in Steam again", SDL_GetTicksNS());
-          break;
-        default: break;
       }
       if (!menu::IsOpen()) {
         ignore_until = SDL_GetTicksNS() + 150000000ull;
@@ -1724,7 +1901,10 @@ int main(int argc, char** argv) {
       if (const SteamHelper* h = path.empty() ? nullptr : HelperFor(app.c_str())) {
         settings::Save(h->own_key, path);
         reload_games();
-        message = std::string(app == "27810" ? "GRIDRUNNER REVOLUTION" : "GRIDRUNNER 2018") + " starts " +
+        std::string name;
+        for (const Game& g : games)
+          if (std::strcmp(g.id, h->game_id) == 0) name = g.title;
+        message = name + " starts " +
                   PathUtf8(Utf8Path(path).filename()) + " (not Steam)";
         if (_wcsicmp(Utf8Path(path).filename().c_str(), h->exe) != 0)
           message += " - its usual program is " + PathUtf8(fs::path(h->exe));

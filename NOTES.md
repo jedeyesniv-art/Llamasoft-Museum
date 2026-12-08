@@ -459,3 +459,30 @@ mwenge's commented source: reference\hellgate\src\hellgate.asm (its labels below
   script = file ("<frame> key <name> down|up", "<frame> tap <name>", "<frame> point <x> <y>" in 240x320, "quit").
   Not deterministic run to run (something else seeds its randomness). Taps checked: Deflex menu -> player ->
   difficulty -> level -> play; Hover Bovver 2 menu -> player -> level -> cutscene -> play (mower on arrows).
+
+## The Steam games (launcher panels, 2026-12-08)
+Every Llamasoft game on Steam gets a panel after the PC games, in release order (owner 2026-12-08: bring your own;
+A starts it through Steam, A on one not installed opens its store page). App IDs (the owner's Steam library):
+Space Giraffe 27800, Gridrunner Revolution 27810, Minotaur Arcade Volume 1 (Gridrunner 2018) 906110, Tempest 4000
+688140, Polybius 906120, Moose Life 1342740, Akka Arrh 2005680, Llamasoft: The Jeff Minter Story 2236680, I, Robot
+2932910. Programs waited for (Game::steam_exe): SpaceGiraffePC, GridRunnerRev_PC, MinotaurArcade, Tempest4000
+(Win10 / Win7-8), Polybius, Project-A (Akka Arrh), llamasoft (the Jeff Minter Story - our launcher's name too:
+lwin::FindProcess skips our own process), Project-I (I, Robot); Moose Life unknown (not installed here: no wait).
+- Helpers (owner: started HERE, not through the other collections' launchers): kSteamHelpers - the Tempest
+  Collection's "Space Giraffe helper\d3d9.dll" and "Tempest 4000 helper\xinput1_4 / xinput1_3.dll" (into both Win10
+  and Win7-8), the Gridrunner Collection's grrev\d3d9.dll and ma\d3d11 + opengl32.dll. HelperDir: the bundle's
+  collections\<Collection>\<folder>, else the collection's play folder beside ours, else \JohnGames\<Collection>
+  (development). Copied only when missing in the game's folder or OLDER there (CopyIfNewer: the other launchers -
+  or their dev builds - may have put a newer one; the owner's Revolution had a newer d3d9.dll than its play folder's).
+- Ported from the Tempest launcher: Space Giraffe's flavour (Acid / Nuxx on Up / Down: ver_sg -> sg_helper.txt),
+  Tempest 4000 under Proton (Tracks_xwma renamed away: its WAV music; a copy from elsewhere run from Win7-8).
+- Settings files in the game folders (grrev_helper.txt, gr2018_launch.txt, sg_helper.txt) are written by whichever
+  launcher starts the game. SeedCollectionSettings: once, ours take the other launchers' values (grrev_* / gr2018_*
+  from the Gridrunner Collection's launcher_settings.txt, sg_flavour -> ver_sg from the Tempest Collection's).
+- Our menu: the Gridrunner Collection's Revolution / 2018 sections, "games from outside Steam" picks for the four
+  (kPickOwn / kSteamAgain + helper index); Back over Revolution / 2018 opens our menu (host_menu), as there.
+- MORE LLAMASOFT: only our other collections now (tools/more_art.py; more.png's pictures spread over the panel).
+- Covers: sg / t4k the Tempest Collection's art/panels, grrev / gr2018 the Gridrunner Collection's (copied); the
+  rest from Steam's library capsules (make_covers.py fit; Polybius has none: its hero + store capsule).
+- Tests: LAUNCHER_DRY_URL=1 llamasoft.exe --autostart=<id> --shot=x.bmp (helpers prepared, steam:// printed, no wait).
+  Untested: a real start of each (owner: ask before starting a Steam game on the owner's screen), the Deck.

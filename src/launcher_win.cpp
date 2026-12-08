@@ -11,15 +11,17 @@ namespace fs = std::filesystem;
 
 namespace lwin {
 
-// A running process by program name (opened for waiting on), or nullptr.
+// A running process by program name (opened for waiting on), or nullptr. Never this one: Llamasoft: The Jeff Minter
+// Story's program is llamasoft.exe, as is ours.
 HANDLE FindProcess(const wchar_t* exe) {
+  const DWORD self = GetCurrentProcessId();
   HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
   if (snap == INVALID_HANDLE_VALUE) return nullptr;
   PROCESSENTRY32W pe{};
   pe.dwSize = sizeof(pe);
   HANDLE found = nullptr;
   for (BOOL ok = Process32FirstW(snap, &pe); ok && !found; ok = Process32NextW(snap, &pe))
-    if (_wcsicmp(pe.szExeFile, exe) == 0)
+    if (pe.th32ProcessID != self && _wcsicmp(pe.szExeFile, exe) == 0)
       found = OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_SUSPEND_RESUME | PROCESS_TERMINATE,
                           FALSE, pe.th32ProcessID);   // (also frozen / ended by the launcher's menu over it)
   CloseHandle(snap);

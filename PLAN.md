@@ -93,9 +93,9 @@ the Enhanced switch. The owner tests the batch; fixes go in while the next batch
    Gridrunner's views by name; Gridrunner's views src/native/gr*/mx/vr* are still compiled as templates - drop each
    once unneeded).
 2. Covers / art for the 10 games (tools/make_covers.py; real covers / scans where available).
-3. Launcher: shelves by era / machine; tiles for the other collections (bundled collections\<name>\); Steam tiles
-   (all Llamasoft on Steam) - Revolution / GR2018 started through the bundled Gridrunner Collection's launcher
-   (--autostart), then remove the dormant Gridrunner-only code from launcher.cpp.
+3. Launcher: shelves by era / machine; tiles for the other collections (bundled collections\<name>\). Steam panels:
+   DONE 2026-12-08 - all 9 Llamasoft games on Steam, the 4 with helpers started here with their collections' DLLs
+   (owner: not through their launchers); NOTES.md "The Steam games". Then remove the dormant Gridrunner-only code.
 4. Then each other game natively, one at a time, in an order the owner picks.
 5. Check: joystick ports of AMC, Hover Bovver, Laser Zone C64 (packed: try in play);
    C64 Laser Zone's F7 "JOYSTICKS 1" option.
@@ -117,4 +117,4 @@ the Enhanced switch. The owner tests the batch; fixes go in while the next batch
 ## Open questions
 - Final name. Launcher look (Gridrunner's for now).
 - Order of the native ports after Laser Zone.
-- Steam title list (MORE LLAMASOFT has 6 so far; to complete; owner prunes).
+- Steam titles: 9 panels (2026-12-08; owner prunes). MORE LLAMASOFT now only our other collections.

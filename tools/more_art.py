@@ -26,13 +26,8 @@ FIRST_SRC = r'C:\Lightsynth\Art\more_src'
 PANEL_W, PANEL_H = 1200, 1600
 
 # key, Steam app (None = a free one on GitHub), where its picture first comes from - in the launcher's list order
+# (the Steam games have their own panels since 2026-12-08: only our other collections here)
 ITEMS = [
-    ('tempest_4000', '688140', None),
-    ('polybius', '906120', None),
-    ('moose_life', '1342740', None),
-    ('akka_arrh', '2005680', None),
-    ('jeff_minter_story', '2236680', None),
-    ('i_robot', '2932910', None),
     ('tempest', None, None),
     ('llamasoft_st', None, None),
     ('minotaur_project', None, None),
@@ -90,10 +85,14 @@ def main():
     gap = 28
     cw = (PANEL_W - 3 * gap) // 2
     ch = round(cw * 430 / 920)
+    # rows spread over the panel above its bottom fade (few pictures: not bunched at the top)
+    rows = (len(wides) + 1) // 2
+    last = rows - 1 + (0.5 if len(wides) % 2 == 0 else 0)   # (the lowest picture's row, the second column half lower)
+    step = max(ch + gap, (PANEL_H * 0.8 - 70 - ch) / max(1, last))
     for i, im in enumerate(wides):
         col, row = i % 2, i // 2
         x = gap + col * (cw + gap)
-        y = 70 + row * (ch + gap) + (ch // 2 if col else 0)
+        y = round(70 + row * step + (step / 2 if col else 0))
         if y >= PANEL_H:   # (the last ones run into the bottom fade)
             continue
         cover.paste(im.resize((cw, ch), Image.LANCZOS), (x, y))
