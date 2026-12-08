@@ -51,6 +51,30 @@ COVERS = {
     "akka_arrh": dict(src="steam akka_arrh 600x900.jpg", mode="fit"),
     "jeff_minter_story": dict(src="steam jeff_minter_story 600x900.jpg", mode="fit"),
     "i_robot": dict(src="steam i_robot 600x900.jpg", mode="fit"),
+    # Llamasoft on the Atari (folded in 2026-12-08; sources in art/atari: scans/ = Atarimania's box and disk scans
+    # from its Private\labels-real, captures/ = the owner's CRT++ title captures (its logs\steamshots\own) and our
+    # frames - both folders kept out of git; the owner's art in art/atari itself is). Box fronts where there are
+    # some, fitted whole; Defender 2000's box flattened from the photo (the cartridge hides its foot: cut above it).
+    "andes_attack_st": dict(src="atari/scans/andes_attack_llamasoft_d7.jpg", mode="fit"),
+    "super_gridrunner": dict(src="atari/scans/super_grid_runner_d7.jpg", mode="fit"),
+    "photon_storm": dict(src="atari/scans/photon_storm_arc_d7.jpg", mode="fit"),
+    "defender_2000": dict(src="atari/defender-atari-jaguar-boxed-5.jpg",
+                          quad=[(65, 95), (612, 78), (612, 722), (68, 728)], quad_aspect=547 / 640, mode="fit"),
+    # The others (no box): compose_atari - the owner's title capture across the top (its CRT look), under it the
+    # game's disk (a scan) or, with none, a play frame (sharp-scaled), on a blurred, darkened copy of the title.
+    "llamatron": dict(src="atari/captures/Llamatron.png", below="atari/scans/llamatron_st_format_d7.jpg",
+                      mode="compose_atari"),
+    "trip_a_tron": dict(src="atari/captures/Trip.png", below="atari/trip disk.jpg", mode="compose_atari"),
+    "rmc_st": dict(src="atari/captures/Revenge.png", below="atari/scans/revenge_of_the_mutant_camels_1mb_ste_d7.jpg",
+                   mode="compose_atari"),
+    "rmc_tt": dict(src="atari/revenge_of_the_mutant_camels_tt_[llamasoft].png", below="atari/captures/rmctt_2800.png",
+                   pixels=True, mode="compose_atari"),
+    "llamazap": dict(src="atari/captures/llamazap_950.png", below="atari/scans/llamazap_d7_3.jpg", pixels_top=True,
+                     mode="compose_atari"),
+    "hardcore": dict(src="atari/captures/Hardcore.png", below="atari/captures/hardcore_2200.png", pixels=True,
+                     mode="compose_atari"),
+    "defender_2": dict(src="atari/captures/defender2_1450.png", below="atari/captures/defender2_2100.png",
+                       pixels=True, pixels_top=True, mode="compose_atari"),
 }
 
 
@@ -193,6 +217,26 @@ def compose_hero_capsule(c, hero):
     return out.convert("RGB")
 
 
+def compose_atari(c, top):
+    """The title across the top, the disk (or a play frame) below it, on a blurred, darkened copy of the title."""
+    back = crop_to(top, W / H, 0.5, 0.5).resize((W // 8, H // 8), Image.LANCZOS)
+    back = back.filter(ImageFilter.GaussianBlur(3)).resize((W, H), Image.BICUBIC)
+    out = ImageEnhance.Brightness(back).enhance(0.4).convert("RGBA")
+    tw = W - 60
+    t = pixels(top, tw) if c.get("pixels_top") else top.resize((tw, round(top.height * tw / top.width)), Image.LANCZOS)
+    below = Image.open(SRC / c["below"]).convert("RGB")
+    room = H - 60 - t.height - 50 - 60   # (margins: top, the gap, the foot)
+    bw = W - 60 if c.get("pixels") else 640
+    b = pixels(below, bw) if c.get("pixels") else below.resize((bw, round(below.height * bw / below.width)), Image.LANCZOS)
+    if b.height > room:   # (too tall: fitted to the room left)
+        k = room / b.height
+        b = b.resize((round(b.width * k), room), Image.LANCZOS)
+    gap = (H - t.height - b.height) // 3
+    shadowed(out, t.convert("RGBA"), (W - t.width) // 2, gap)
+    shadowed(out, b.convert("RGBA"), (W - b.width) // 2, 2 * gap + t.height, radius=18)
+    return out.convert("RGB")
+
+
 def make(c, cid=""):
     im = Image.open(SRC / c["src"]).convert("RGB")
     if c["mode"] == "compose_hero_capsule":
@@ -201,6 +245,8 @@ def make(c, cid=""):
         return compose_gr2018(im)
     if c["mode"] == "compose_pcvm":
         return compose_pcvm(cid, im)
+    if c["mode"] == "compose_atari":
+        return compose_atari(c, im)
     if "quad" in c:
         im = flatten(im, c["quad"], c["quad_aspect"])
     if "box" in c:

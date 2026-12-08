@@ -75,3 +75,7 @@ target_link_libraries(retro8 PRIVATE common zlib_inflate m6502 resid altirraos o
 add_executable(llamasoft WIN32 src/launcher.cpp src/launcher_view.cpp src/launcher_sound.cpp src/launcher_win.cpp
                src/games8.cpp src/steam_shortcut.cpp src/unzip.cpp res/collection.rc)
 target_link_libraries(llamasoft PRIVATE common zlib_inflate winmm advapi32)
+
+# Llamasoft on the Atari: llamatron.exe and d2k.exe (cmake/atari.cmake)
+enable_language(RC)
+include(cmake/atari.cmake)

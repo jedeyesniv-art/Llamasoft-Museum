@@ -486,3 +486,41 @@ lwin::FindProcess skips our own process), Project-I (I, Robot); Moose Life unkno
   rest from Steam's library capsules (make_covers.py fit; Polybius has none: its hero + store capsule).
 - Tests: LAUNCHER_DRY_URL=1 llamasoft.exe --autostart=<id> --shot=x.bmp (helpers prepared, steam:// printed, no wait).
   Untested: a real start of each (owner: ask before starting a Steam game on the owner's screen), the Deck.
+
+## Llamasoft on the Atari, folded in (2026-12-08)
+- Owner: "I would like the Atari work to happen in this project. This will be the new home for everything as we fold
+  it in". Copied from C:\LlamatronRecomp at its commit 215f3b6 (git archive: tracked files only): src -> src/atari,
+  res -> res/atari, Tools -> tools/atari, crt-shaders -> res/atari/crt-shaders, art -> art/atari, CLAUDE.md ->
+  docs/atari/ATARI.md (it has raw CR characters inside some lines: edit byte-safely), the other .md files ->
+  docs/atari, licenses -> licences/ATARI-THIRD-PARTY-NOTICES.txt, third_party/virtualjaguar and miniaudio (vendored
+  there too). Musashi: tools/get_third_party.sh at 313ebf1b (its submodule's commit). SDL: ours (the same 3.4.16).
+- Build: cmake/atari.cmake (its CMakeLists from the Musashi part on, paths moved; the .rc files take ATARI_VERSION
+  3.0.1 - its version carries on). Changed in its code: machine.cpp's include of SDL's debug font (one more ../),
+  games.cpp SearchRoots also looks in <ancestor>\Atari (our game folder), main.cpp takes a plain --from-launcher
+  (= ours), tools/atari/smoke_all.ps1 finds the repo two levels up and skips the 512K Camels' D-Bug disk when
+  absent. Smoke test on our build: all 10 games to play at 50 a second (Defender 2 60), no crash.
+- Game files: Atari\ (the release's game\ folder, copied from C:\JohnGames\LlamasoftOnTheAtari\game: the disks, the
+  .jag, Trip-A-Tron\, docs\; plus d2k_art\, which build copies next to d2k.exe). Its Private\ (zips, the D-Bug
+  disks, manual PDF, unpacked files) stays in C:\LlamatronRecomp for now; Atarimania's scans copied to
+  art/atari/scans, the owner's CRT title captures (its logs\steamshots\own) + our frames to art/atari/captures.
+- The menu (owner: "new-look settings menus to match the other games"): src/atari/blmenu.cpp / .h = src/menu.cpp /
+  .h made by tools/atari/make_blmenu.py (namespace blmenu; settings through SetStore - llamatron's are numbers;
+  the Buttons rows through SetBinds = its remap; an Info row kind). settings_menu.cpp UseBootleg (main: plain
+  --from-launcher or =bootleg), BuildBootlegPage from its own table: Resume; GAME (volume, even out volumes, save
+  slot / save / load with the slot's time); CONTROLS (rumble, button names, Buttons = the remap's functions;
+  Trip-A-Tron's pad controls to read in a fold); the game's own rows; ENHANCED (remaster, run-ahead, STOCK ST /
+  FALCON); PICTURE (fullscreen, exclusive fullscreen, the CRT look - per game as before - and the CRT+ / CRT++
+  sliders in folds); Return to launcher. Accents per game (BootlegAccent = the launcher's panel colours). Save
+  doesn't close the menu (a toast says how it went); load does. Tests: --menu-at=N --menushot=K:<bmp>, MENU_ALL=1
+  (windowed; --frames doesn't count while the menu is open). Defender 2000 (d2k.exe) already had our menu's layout.
+- Launcher: kAtariGames (id, program, file), panels in release order after Iridis Alpha: Andes Attack (ST),
+  Trip-A-Tron, Super Gridrunner, Defender II, Photon Storm, Llamatron, Revenge of the Mutant Camels (editions 1 MB
+  STE / TT Megamix: --program=REVSTE1M.TOS / REVTT.TOS), Hardcore, Llamazap, Defender 2000 (d2k.exe <jag>
+  --userdata=userdata\atari\defender2000). Saves: userdata\atari (llamatron.exe's layout). MORE LLAMASOFT no longer
+  lists the Atari collection.
+- Covers (tools/make_covers.py): box fronts for Andes Attack, Super Gridrunner, Photon Storm (scans, fitted) and
+  Defender 2000 (flattened from the boxed photo, cut above the cartridge); compose_atari for the rest - the title
+  capture on top, the disk scan (or a play frame) below, on a blurred copy of the title.
+- Not done: the owner's pad test; release packaging (Atari\, d2k_art); master volume from the launcher (llamatron
+  keeps its own VOLUME); the old Atari repo / its GitHub (owner's call); Lightsynth's Trip-A-Tron still uses the
+  Atari release.

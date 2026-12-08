@@ -5,7 +5,8 @@
 # Then: build.bat (the programs) and bash tools/build_cores.sh (the libretro cores).
 #
 # In the repository already: third_party/zlib (inflate only, from libretro-atari800's copy), third_party/resid
-# (reSID from VICE 3.10, unmodified), third_party/patches.
+# (reSID from VICE 3.10, unmodified), third_party/patches, third_party/virtualjaguar (Virtual Jaguar, GPL-3, with
+# Llamasoft on the Atari's patches: LLAMASOFT-NOTES.txt - d2k.exe), third_party/miniaudio (0.11.21, public domain).
 # Fetched here (a folder that already exists is left alone):
 #   third_party/SDL            SDL 3.4.16 (zlib licence), unmodified
 #   third_party/vice-libretro  libretro/vice-libretro @ 9dba3735 (GPL-2) + our patches (VIC-20 sound overflow: a
@@ -15,6 +16,8 @@
 #                              for our atarilite)
 #   third_party/fuse-libretro  libretro/fuse-libretro @ e997e2bc (GPL-3) + our patch (llama_fuse_peek), branch
 #                              llamasoft-fuse - ZX Spectrum (dormant until a Spectrum version is added)
+#   third_party/musashi        kstenerud/Musashi @ 313ebf1b (MIT-style), unmodified - the 68000 core of llamatron.exe
+#                              (src/atari; our m68kconf.h is copied over its own at build time)
 #   reference/<game>           mwenge's disassemblies (references only - no licence stated; their orig/ folders hold
 #                              the original game files: never in our git). Laser Zone and Andes Attack have none.
 set -euo pipefail
@@ -42,6 +45,8 @@ fetch_at "$TP/vice-libretro" https://github.com/libretro/vice-libretro 9dba3735d
 fetch_at "$TP/atari800" https://github.com/libretro/libretro-atari800 87ed799f7c7f4366f4253169a1cddc7efb9ab80d
 fetch_at "$TP/fuse-libretro" https://github.com/libretro/fuse-libretro e997e2bc32c888348f862f69f2c53babfedf7791 \
   llamasoft-fuse "$TP/patches/fuse-libretro"
+
+fetch_at "$TP/musashi" https://github.com/kstenerud/Musashi 313ebf1bd9f4d0d93341eb5ce21fd8a119e9dbdd
 
 # mwenge's disassemblies of the games here (and of ones we may add)
 REF="$ROOT/reference"

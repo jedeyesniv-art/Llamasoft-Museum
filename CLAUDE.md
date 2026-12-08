@@ -23,6 +23,18 @@ Llamasoft Steam library. Name chosen to set it apart from official releases ("a 
 - Sourcing: I may download missing / replacement images from known archives (llamasoft.co.uk, archive.org,
   TOSEC / GameBase-style sets) into a quarantine folder, check them against VICE, and report.
 
+## Owner decision 2026-12-08: THIS REPO IS THE NEW HOME (folding the collections in)
+- "This will be the new home for everything as we fold it in": the other collections move INTO this repo one by one
+  (supersedes "the other collections keep their own repos" above for each one folded in). First: Llamasoft on the
+  Atari (C:\LlamatronRecomp, at its commit 215f3b6): its sources in src/atari (llamatron.exe: the ST / STE / TT /
+  Falcon games; src/atari/d2k: d2k.exe, Defender 2000), worked on HERE from now on, its games as panels in our
+  launcher with our settings menu and covers (no disk models). The Lightsynth Collection still starts the Atari
+  release's llamatron.exe for Trip-A-Tron until it is folded in too.
+- Owner 2026-12-08: "keep this as modular as we can so we can keep adding" - each folded-in collection in its own
+  folders (src/<name>, cmake/<name>.cmake, tools/<name>, res/<name>, docs/<name>, its game files in a top folder),
+  joined to the launcher by a small table (as kAtariGames) and our menu through an adapter (as blmenu); avoid
+  spreading one collection's code into the shared files. Master volume: at the END, for every game in the pack.
+
 ## Shipping rules
 - The 8-bit images: shipped in the release (the 1996 Llamasoft readme in each zip: "considered by Llamasoft to be in the
   public domain"; and the owner has Llamasoft's blessing). Never in git.
@@ -71,6 +83,14 @@ Psychedelia and Colourspace belong to the Lightsynth Collection (C:\Lightsynth),
   build\pcvm\ptc.dll; NOTES.md "Deflex and Hover Bovver 2").
 - src/collection.h (the name), src/games8.cpp (the version table + per-version rules), src/retro8_main.cpp,
   src/launcher*.cpp, src/native/ (m6502, c64lite, vic20lite, c16lite, atarilite + Gridrunner's views as templates).
+- Llamasoft on the Atari (folded in 2026-12-08): src/atari (llamatron.exe, its own settings / menus / remaster;
+  src/atari/d2k = d2k.exe), cmake/atari.cmake (from its CMakeLists; built by build.bat with the rest), res/atari,
+  tools/atari (its tools: smoke_all.ps1 = every game to play), docs/atari (ATARI.md = its CLAUDE.md: READ the
+  relevant section before touching a game; D2K.md, PLAN-*, REMASTER.md), third_party/virtualjaguar + miniaudio
+  (vendored, as there), Musashi fetched. Game files: Atari\ (git-ignored; llamatron.exe looks there up the tree),
+  art sources art/atari (scans/, captures/ git-ignored). From our launcher: llamatron.exe --program=X
+  --from-launcher --userdata=userdata\atari: our menu (src/atari/blmenu.cpp = src/menu.cpp copied by
+  tools/atari/make_blmenu.py - remake it after changing src/menu.cpp). NOTES.md "Llamasoft on the Atari".
 - NOTES.md = findings (images, vic20lite additions, each native port). disasm\ = OUR disassemblies (NOT in git: a
   listing holds the whole game, like an image - as Gridrunner kept its own; NOTES.md says how to remake each).
 - reference\<game> = mwenge's disassemblies (gitignored, references only). quarantine\ = downloads before checking.

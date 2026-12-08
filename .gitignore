@@ -6,6 +6,11 @@
 *.tap
 *.crt
 *.atr
+*.st
+*.msa
+*.stx
+*.jag
+/Atari/
 /C64/
 /Vic/
 /PC/
@@ -23,6 +28,7 @@ reference/
 /third_party/vice-libretro/
 /third_party/atari800/
 /third_party/fuse-libretro/
+/third_party/musashi/
 /third_party/strawberry/
 *.state
 
@@ -33,3 +39,5 @@ reference/
 /art/*.png
 /art/*.jpg
 /art/more_src/
+/art/atari/scans/
+/art/atari/captures/

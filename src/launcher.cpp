@@ -153,8 +153,7 @@ struct MoreGame {
 const MoreGame kMore[] = {
     {"tempest", "THE TEMPEST COLLECTION", "TEMPEST 1981 TO TEMPEST 4000, REMASTERED FOR PC", nullptr,
      "https://github.com/jedeyesniv-art/Tempest-Collection"},
-    {"llamasoft_st", "LLAMASOFT ON THE ST REMASTERED", "JEFF MINTER'S ATARI ST GAMES, REMASTERED", nullptr,
-     "https://github.com/jedeyesniv-art/Llamasoft-on-the-Atari"},
+    // (Llamasoft on the Atari: folded into this collection 2026-12-08 - its games have their own panels)
     {"minotaur_project", "MINOTAUR PROJECT REMASTERED", "JEFF MINTER'S MINOTAUR PROJECT iOS GAMES ON PC", nullptr,
      "https://github.com/jedeyesniv-art/MinotaurProjectRemastered"},
     {"lightsynth", "THE LIGHTSYNTH COLLECTION", "JEFF MINTER'S LIGHT SYNTHS ON PC, AND A LIVE LIGHTSHOW", nullptr,
@@ -627,6 +626,47 @@ void AddGrrevSettings(menu::Page& p) {
 // with our ptc.dll (pcvm) in place of theirs; pcvm.txt there = its settings from ours.
 bool IsPcvm(const char* id) { return std::strcmp(id, "deflex") == 0 || std::strcmp(id, "hover_bovver_2") == 0; }
 
+// Llamasoft on the Atari (folded in 2026-12-08, src/atari): llamatron.exe runs each ST / STE / TT / Falcon game
+// straight from its disk (--program=<its program>; it finds the disks in Atari\ - the release's folder - up the
+// tree), our menu inside (--from-launcher); d2k.exe runs Defender 2000 from its cartridge. Saves in
+// userdatatari (llamatron.exe's own layout: settings.txt, a folder per game).
+struct AtariGame {
+  const char* id;
+  const char* program;   // llamatron.exe --program= (nullptr: Defender 2000, d2k.exe)
+  const char* file;      // what it needs in Atari\ (the release's name)
+};
+const AtariGame kAtariGames[] = {
+    {"andes_attack_st", "ANDES.BOY", "Andes Attack.st"},
+    {"trip_a_tron", "TRIP.PRG", "Trip-A-Tron"},
+    {"super_gridrunner", "GRIDRUNR.PRG", "Llamatron ST.msa"},
+    {"defender_2", "DEFENDR2.PRG", "Defender 2.st"},
+    {"photon_storm", "PHOTON.YAK", "Photon Storm.st"},
+    {"llamatron", "TRON1MEG.PRG", "Llamatron ST.msa"},
+    {"rmc_st", "REVSTE1M.TOS", "Revenge of the Mutant Camels (1MB STE).stx"},
+    {"hardcore", "HARDCORE.PRG", "Hardcore.st"},
+    {"llamazap", "LLAMAZAP.PRG", "Llamazap (Falcon030).st"},
+    {"defender_2000", nullptr, "Defender 2000 (1996).jag"},
+};
+const AtariGame* AtariFor(const char* id) {
+  for (const AtariGame& a : kAtariGames)
+    if (std::strcmp(a.id, id) == 0) return &a;
+  return nullptr;
+}
+// The Camels' two builds (Up / Down on its panel).
+const Game::Edition kRmcStEditions[] = {
+    {"ste", "1 MB STE", "--program=REVSTE1M.TOS", "rmc_st"},
+    {"tt", "TT MEGAMIX", "--program=REVTT.TOS", "rmc_tt"},
+};
+// Atari\ (the game files): next to the launcher, or in a folder above it (the repo's own, from build\).
+fs::path AtariDir(const fs::path& base) {
+  std::error_code ec;
+  for (fs::path p = base; !p.empty(); p = p.parent_path()) {
+    if (fs::is_directory(p / "Atari", ec)) return p / "Atari";
+    if (p == p.parent_path()) break;
+  }
+  return {};
+}
+
 fs::path PcvmZip(const Game& g, const fs::path& base) {
   std::error_code ec;
   for (const fs::path& d : {base / "game", base, base.parent_path().parent_path()})
@@ -714,6 +754,17 @@ std::vector<Game> MakeGames(const fs::path& base) {
       {"mama_llama", "MAMA LLAMA", "1985 - C64", "LLAMASOFT", Kind::Versions},
       {"batalyx", "BATALYX", "1985 - C64", "LLAMASOFT", Kind::Versions},
       {"iridis_alpha", "IRIDIS ALPHA", "1986 - C64", "LLAMASOFT", Kind::Versions},
+      // Llamasoft on the Atari (kAtariGames: llamatron.exe / d2k.exe), in order of release.
+      {"andes_attack_st", "ANDES ATTACK", "1988 - ATARI ST", "LLAMASOFT", Kind::Program, "llamatron.exe"},
+      {"trip_a_tron", "TRIP-A-TRON", "1988 - ATARI ST - LIGHT SYNTHESIZER", "LLAMASOFT", Kind::Program, "llamatron.exe"},
+      {"super_gridrunner", "SUPER GRIDRUNNER", "1989 - ATARI ST", "LLAMASOFT", Kind::Program, "llamatron.exe"},
+      {"defender_2", "DEFENDER II", "1990 - ATARI ST", "LLAMASOFT - ARCADIA", Kind::Program, "llamatron.exe"},
+      {"photon_storm", "PHOTON STORM", "1990 - ATARI ST", "LLAMASOFT - ARC", Kind::Program, "llamatron.exe"},
+      {"llamatron", "LLAMATRON", "1991 - ATARI ST", "LLAMASOFT", Kind::Program, "llamatron.exe"},
+      {"rmc_st", "REVENGE OF THE MUTANT CAMELS", "1991 - ATARI STE - TT", "LLAMASOFT", Kind::Program, "llamatron.exe"},
+      {"hardcore", "HARDCORE", "1991 - ATARI ST - UNFINISHED", "LLAMASOFT", Kind::Program, "llamatron.exe"},
+      {"llamazap", "LLAMAZAP", "1993 - ATARI FALCON030", "LLAMASOFT - ATARI", Kind::Program, "llamatron.exe"},
+      {"defender_2000", "DEFENDER 2000", "1996 - ATARI JAGUAR", "LLAMASOFT - ATARI", Kind::Program, "d2k.exe"},
       // The Pocket PC games' PC versions (2000): Llamasoft's exe on our ptc.dll (pcvm), set up from the zip.
       {"deflex", "DEFLEX", "2000 - PC", "LLAMASOFT", Kind::Program, "deflex-windows.zip"},
       {"hover_bovver_2", "HOVER BOVVER 2", "2000 - PC - GRAND THEFT FLYMO", "LLAMASOFT", Kind::Program,
@@ -736,7 +787,7 @@ std::vector<Game> MakeGames(const fs::path& base) {
        "DIGITAL ECLIPSE - LLAMASOFT",
        Kind::Steam, "2236680", L"llamasoft.exe"},
       {"i_robot", "I, ROBOT", "2025 - PC - STEAM", "LLAMASOFT - ATARI", Kind::Steam, "2932910", L"Project-I.exe"},
-      {"more", "MORE LLAMASOFT", "OUR OTHER COLLECTIONS", "TEMPEST, GRIDRUNNER, LIGHTSYNTH, ATARI ST, iOS", Kind::Promo},
+      {"more", "MORE LLAMASOFT", "OUR OTHER COLLECTIONS", "TEMPEST, GRIDRUNNER, LIGHTSYNTH, iOS", Kind::Promo},
   };
   std::error_code ec;
   for (Game& x : g) {
@@ -771,12 +822,25 @@ std::vector<Game> MakeGames(const fs::path& base) {
       }
     } else if (x.kind == Kind::Program) {
       if (std::strcmp(x.id, "grpp") == 0) x.editions.assign(std::begin(kGrppEditions), std::end(kGrppEditions));
+      if (std::strcmp(x.id, "rmc_st") == 0) x.editions.assign(std::begin(kRmcStEditions), std::end(kRmcStEditions));
       if (std::strcmp(x.id, "sgr") == 0) {
         x.editions.assign(std::begin(kSgrEditions), std::end(kSgrEditions));
         x.missing = {HaveStDisk(base) ? "" : "Llamatron ST.msa", HaveAmigaDisk(base) ? "" : "the Amiga disk (.adf or .zip)"};
       }
       x.host_menu = std::strcmp(x.id, "grios") == 0 || std::strcmp(x.id, "grpp") == 0 || IsPcvm(x.id);
-      if (IsPcvm(x.id)) {
+      if (const AtariGame* a = AtariFor(x.id)) {
+        const fs::path dir = AtariDir(base);
+        if (std::strcmp(x.id, "rmc_st") == 0)   // (either build will do)
+          x.missing = {fs::exists(dir / kAtariGames[6].file, ec) ? "" : kAtariGames[6].file,
+                       fs::exists(dir / "Revenge of the Mutant Camels (TT Megamix).st", ec)
+                           ? "" : "Revenge of the Mutant Camels (TT Megamix).st"};
+        if (!fs::exists(base / x.target, ec)) {
+          x.status = std::string(x.target) + " not found";
+        } else if (dir.empty() || (!fs::exists(dir / a->file, ec) && !(x.missing.size() == 2 && x.missing[1].empty()))) {
+          x.status = "game files needed";
+          x.help = {"Put the game's disk in the Atari folder next to the launcher:", std::string("    ") + a->file};
+        }
+      } else if (IsPcvm(x.id)) {
         if (PcvmZip(x, base).empty()) {
           x.status = "game files needed";
           x.help = {"Put the game's zip in the game folder next to the launcher:", std::string("    ") + x.target};
@@ -1097,6 +1161,18 @@ int main(int argc, char** argv) {
       args += L" --default-fullscreen --quit-on-close --save-dir \"" + saves.wstring() + L"\"";
     }
     if (std::strcmp(g.id, "grios") == 0) args += GriosArgs();
+    if (const AtariGame* a = AtariFor(g.id)) {   // (saves: userdatatari, llamatron.exe's own layout)
+      std::error_code aec;
+      const fs::path saves = base / "userdata" / "atari";
+      fs::create_directories(saves, aec);
+      if (a->program && g.editions.empty()) args += Widen(std::string("--program=") + a->program);
+      if (!a->program) {   // Defender 2000: d2k.exe, the cartridge first; its saves where llamatron.exe kept them
+        args += L"\"" + (AtariDir(base) / a->file).wstring() + L"\" --userdata=\"" + (saves / "defender2000").wstring() + L"\"";
+        fs::create_directories(saves / "defender2000", aec);
+      } else {
+        args += L" --userdata=\"" + saves.wstring() + L"\"";
+      }
+    }
     starting = "STARTING " + name + "...";
     draw_starting();
     std::error_code lec;

@@ -96,6 +96,10 @@ the Enhanced switch. The owner tests the batch; fixes go in while the next batch
 3. Launcher: shelves by era / machine; tiles for the other collections (bundled collections\<name>\). Steam panels:
    DONE 2026-12-08 - all 9 Llamasoft games on Steam, the 4 with helpers started here with their collections' DLLs
    (owner: not through their launchers); NOTES.md "The Steam games". Then remove the dormant Gridrunner-only code.
+   Llamasoft on the Atari FOLDED IN 2026-12-08 (owner: this repo is the new home): its sources here, its 11 games
+   as 10 panels (Camels STE / TT one panel) with covers and our menu in every game; NOTES.md "Llamasoft on the
+   Atari". Next for it: the owner's pad test; release packaging of Atari\ and d2k_art; Lightsynth still starts
+   the Atari release's llamatron.exe (until it is folded in too).
 4. Then each other game natively, one at a time, in an order the owner picks.
 5. Check: joystick ports of AMC, Hover Bovver, Laser Zone C64 (packed: try in play);
    C64 Laser Zone's F7 "JOYSTICKS 1" option.

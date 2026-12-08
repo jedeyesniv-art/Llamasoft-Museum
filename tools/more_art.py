@@ -26,10 +26,10 @@ FIRST_SRC = r'C:\Lightsynth\Art\more_src'
 PANEL_W, PANEL_H = 1200, 1600
 
 # key, Steam app (None = a free one on GitHub), where its picture first comes from - in the launcher's list order
-# (the Steam games have their own panels since 2026-12-08: only our other collections here)
+# (the Steam games have their own panels since 2026-12-08, Llamasoft on the Atari's games too: only our other
+# collections here)
 ITEMS = [
     ('tempest', None, None),
-    ('llamasoft_st', None, None),
     ('minotaur_project', None, None),
     ('lightsynth', None, r'C:\Lightsynth\Art\steam\wide_capsule_920x430.png'),
     ('openminotaur', None, None),

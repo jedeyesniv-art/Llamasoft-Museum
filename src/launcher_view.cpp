@@ -49,6 +49,17 @@ const Style kStyles[] = {
     {"mama_llama", {200 / 255.f, 140 / 255.f, 1.f}, 0.45f},
     {"batalyx", {1.f, 220 / 255.f, 120 / 255.f}, 0.6f},
     {"iridis_alpha", {120 / 255.f, 1.f, 230 / 255.f}, 0.6f},
+    // Llamasoft on the Atari (the collection menu's accents match: src/atari/settings_menu.cpp BootlegAccent)
+    {"andes_attack_st", {100 / 255.f, 215 / 255.f, 1.f}, 0.5f},     // the box's Andes sky
+    {"trip_a_tron", {1.f, 210 / 255.f, 60 / 255.f}, 0.6f},          // the Lightsynth gold
+    {"super_gridrunner", {90 / 255.f, 140 / 255.f, 1.f}, 0.5f},     // the grid's blue
+    {"defender_2", {115 / 255.f, 1.f, 130 / 255.f}, 0.45f},
+    {"photon_storm", {1.f, 100 / 255.f, 230 / 255.f}, 0.5f},
+    {"llamatron", {1.f, 90 / 255.f, 65 / 255.f}, 0.55f},
+    {"rmc_st", {1.f, 205 / 255.f, 75 / 255.f}, 0.5f},
+    {"hardcore", {1.f, 130 / 255.f, 50 / 255.f}, 0.5f},
+    {"llamazap", {155 / 255.f, 1.f, 100 / 255.f}, 0.5f},
+    {"defender_2000", {1.f, 70 / 255.f, 70 / 255.f}, 0.6f},
     {"deflex", {1.f, 60 / 255.f, 170 / 255.f}, 0.45f},           // Deflex's magenta
     {"hover_bovver_2", {120 / 255.f, 230 / 255.f, 90 / 255.f}, 0.4f},   // the lawn
     // The Steam games (sg / t4k: the Tempest Collection's colours; grrev / gr2018: the Gridrunner Collection's, above)
