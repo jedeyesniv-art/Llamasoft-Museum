@@ -566,6 +566,13 @@ title silent from its 2nd second (a little music gets out as it starts), effects
   28 every 5th); an enemy 3-4 (4 px frames), 5 (6 px frames), 9-10 (12 px) - its uneven 4 / 6 / 12 steps and its
   one-frame vanish every 6 frames are the game's (the original look shows the same). At whole frames the picture is
   the original look's exactly; 9000 frames of scripted play with run-ahead: no faults.
+- Owner 2026-12-10: the enemies' uneven steps evened (StepEven): each sprite's steps glide at the speed they've lately
+  averaged (per-frame distance, 0.7 / 0.3), from where it shows, over at least a frame and at most 2.5; a step after a
+  stop of more than 2.5 frames (the sheep let go) glides over one frame, as before; a sprite the game blinks off for a
+  frame or two keeps its track (it carries on from where it shows). The enemy that went 4 / 6 / 12 px a frame: 3-6 fine
+  pixels a picture, changing gently (was 3-4, 5, 9-10), across its blinks too. Sprites now show up to a couple of
+  pixels behind the game, so at whole frames the picture is no longer exactly the original look's. 9000 frames of
+  scripted play with run-ahead: no faults.
 
 - Owner 2026-12-10: Metagalactic Llamas added - C64/metagalacticllamas-c64.prg (the T64's program as is), versions
   metagalactic_llamas_c64 (VICE) and metagalactic_llamas_c64_native (c64lite, plain view, port 2), its tile after

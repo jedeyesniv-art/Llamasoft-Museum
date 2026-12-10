@@ -44,6 +44,8 @@ int Key(int sprite, int band) { return sprite < 4 ? sprite : 4 + (sprite - 4) * 
 
 struct State {
   glide::Track t[kTracks];
+  float speed[kTracks] = {};   // (pixels a frame: the sprite's steps lately, averaged)
+  int gone[kTracks] = {};      // (the picture a sprite last went missing: the game blinks things for a frame)
   int cy[kTracks] = {}, cx[kTracks] = {};   // the registers the track's last sample had
   glide::Track scroll;                      // x: the scroll's place (a21 + 8 x the cells moved)
   int scroll_pos = 0, scroll_xs = -1, scroll_d = 0;
@@ -81,6 +83,47 @@ void Step(glide::Track& t, bool live, int x, int y, int pic) {
   t.last_step = pic;
 }
 
+// A sprite's step at its average speed: the game moves things on main-loop passes (6-7 a frame, uneven), so an enemy
+// steps 4, 6, 4, 4, 12 ... pixels a frame - each step glides from where the sprite shows to its new place over as
+// long as that distance takes at the speed its steps have lately averaged (at least a frame, at most 2.5): even motion,
+// up to a couple of pixels behind the game. (A sprite the game blinks off for a frame keeps its track.)
+void StepEven(glide::Track& t, float& speed, int& gone, bool live, int x, int y, int pic) {
+  if (!live) {   // (missing for a frame or two: the track kept - it goes on from where it shows when it's back)
+    if (!t.live) return;
+    if (!gone) gone = pic;
+    if (pic - gone >= 3) { t.live = false; speed = 0; gone = 0; }
+    return;
+  }
+  gone = 0;
+  if (!t.live) {
+    Step(t, live, x, y, pic);
+    speed = 0;
+    return;
+  }
+  if (x == t.cx && y == t.cy) return;
+  const float d = std::hypot(float(x - t.cx), float(y - t.cy));
+  if (std::abs(x - t.cx) > kMaxStep || std::abs(y - t.cy) > kMaxStep) {   // (a wrap, a new thing: at once)
+    Step(t, live, x, y, pic);
+    speed = 0;
+    return;
+  }
+  const double gap = pic - t.last_step;
+  const bool resumed = gap > 2.5;   // (after a stop - the sheep let go: a frame's glide, as it was)
+  if (!resumed) {
+    const float v = float(d / std::max(gap, 1.0));
+    speed = speed > 0 ? speed * 0.7f + v * 0.3f : v;
+  }
+  glide::Seg sg;
+  sg.t0 = pic - 1 - 1e-4;
+  sg.ex = float(x), sg.ey = float(y);
+  glide::PosAt(t, sg.t0, &sg.sx, &sg.sy);
+  const float left = std::hypot(sg.ex - sg.sx, sg.ey - sg.sy);
+  sg.dur = resumed || speed <= 0 ? 1.0 : std::clamp(double(left / std::max(speed, 0.25f)), 1.0, 2.5);
+  glide::AddSeg(t, sg);
+  t.cx = x, t.cy = y;
+  t.last_step = pic;
+}
+
 void Observe(double clock) {
   const uint8_t* m = c64lite::Ram();
   g_s.seen = clock;
@@ -94,7 +137,7 @@ void Observe(double clock) {
       const int y = c64lite::SpriteRegAt(line, 2 * i + 1);
       // (sprites 4-7: shown in this band only if their display starts in it)
       const bool in = i < 4 || (y + 1 >= kBandLo[b] && y + 1 < kBandHi[b]);
-      Step(g_s.t[k], en && in, x, y, pic);
+      StepEven(g_s.t[k], g_s.speed[k], g_s.gone[k], en && in, x, y, pic);
       g_s.cx[k] = x, g_s.cy[k] = y;
     }
   }
