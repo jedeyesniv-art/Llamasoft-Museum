@@ -46,6 +46,7 @@ const Style kStyles[] = {
     {"hover_bovver", {120 / 255.f, 1.f, 90 / 255.f}, 0.4f},
     {"rmc", {1.f, 170 / 255.f, 60 / 255.f}, 0.55f},
     {"ancipital", {90 / 255.f, 200 / 255.f, 1.f}, 0.5f},
+    {"sheep_in_space", {150 / 255.f, 1.f, 120 / 255.f}, 0.45f},
     {"mama_llama", {200 / 255.f, 140 / 255.f, 1.f}, 0.45f},
     {"batalyx", {1.f, 220 / 255.f, 120 / 255.f}, 0.6f},
     {"iridis_alpha", {120 / 255.f, 1.f, 230 / 255.f}, 0.6f},

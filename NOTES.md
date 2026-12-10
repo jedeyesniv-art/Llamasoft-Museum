@@ -516,6 +516,27 @@ off holds $118D at $FF each frame once the player is in memory ($64FD = LDA $118
 to the game (M works with music on). Measured (RMS): native title 4230 -> 4, a wave 2667 -> 144 (the effects); VICE
 title silent from its 2nd second (a little music gets out as it starts), effects in the waves.
 
+## New C64 images (owner 2026-12-10): Sheep in Space, Metagalactic Llamas
+- The owner's downloads, copied to quarantine\ and read there (never run from Downloads):
+  - SHEEPINS_06760_02.zip (GameBase): SHEEPINS.T64, one 25216-byte crunched program - Airwolf Team's crack, its
+    intro ("AIRWOLF TEAM PROUDLY PRESENTS SHEEP IN SPACE +3") then a trainer menu ("HIPPY TRAINER ACTIVATED"); 3
+    trainers per its VERSION.NFO. Not used.
+  - Sheep_in_Space_1984_Llamasoft.d64 (disk "LLAMASOFT", one file SHEEPINSPACE, 154 blocks): 38926 bytes, md5
+    07e00875576b77784e457b862849787e = mwenge's reference/sheepinspace/orig/sheepinspace.prg. HCR's crack: "CRACKED
+    BY .HCR." on the title; a BASIC line SYS 64738 resets the machine and the KERNAL starts the game from its CBM80
+    signature at $8004 (mwenge: "somehow execution passes to j8000"). No trainers seen.
+  - MLLAMAS_04750_01.zip (GameBase): MLLAMAS.T64, one 8238-byte program at $0801 ("Cracked: none, trainers 0"),
+    crunched (SYS 2059: a decruncher copied to $0100). Metagalactic Llamas - Battle at the Edge of Time, C64, by
+    Aaron Liddiment and Jeff Minter (mwenge's metallama is the VIC-20 game). Plays in VICE: title (F1 the start
+    level, F5 one player, F7 two), then the game.
+- Owner 2026-12-10: Sheep in Space ships as HCR's crack (the second exception after Iridis Alpha's - no clean original
+  found, and mwenge's disassembly is of it): C64/sheepinspace-c64.prg, versions sheep_in_space_c64 (VICE) and
+  sheep_in_space_c64_native (c64lite, plain view, port 2), its launcher tile after Ancipital.
+- Both versions boot to the title and play (pad Start = the start key). Its attract title (the "CRACKED BY" screen)
+  starts on F1 / F7 / Space only (s71A5); the options screen ("GAME PLAY OPTIONS..PRESS FIRE TO START", F1 players,
+  F3 planetbuster charge, F5 entry level; j7BA5) on fire. The native version's full treatment (VICE comparison, pace,
+  smooth look, run-ahead, pad keys) is still to do.
+
 ## Native Batalyx (C64) (2026-12-06)
 - Row batalyx_c64_native: port 2, PAL only (decode sheet B1: AMC II / Iridis Base / Cippy's IRQ chains overrun an
   NTSC frame - half speed and flicker). The packed file runs natively (its decruncher, then LaunchBatalyx).

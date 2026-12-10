@@ -89,6 +89,16 @@ const std::vector<Version>& All() {
       // Native: c64lite (disasm/ancipital_decode.md: packed, SYS 2061 -> LaunchGame $4000; stick port 2).
       {"ancipital_c64_native", "ancipital", "Ancipital (Commodore 64)", System::C64, {"C64/ancipital-c64.prg"}, {},
        false, {}, true, 2},
+      // Sheep in Space (1984, C64): no clean original found - the owner's two downloads were Airwolf Team's crack (its
+      // intro and 3 trainers) and a d64 holding exactly mwenge's reference/sheepinspace/orig/sheepinspace.prg (38926
+      // bytes at $0801, md5 07e00875...): HCR's crack, "CRACKED BY .HCR." on the title, no trainers. Its SYS 64738
+      // resets the machine and the KERNAL starts it from its CBM80 signature at $8004. Owner 2026-12-10: ship the HCR
+      // crack (the second exception after Iridis Alpha's), copied as C64/sheepinspace-c64.prg.
+      {"sheep_in_space_c64", "sheep_in_space", "Sheep in Space (Commodore 64, emulated)", System::C64,
+       {"C64/sheepinspace-c64.prg"}, kC64},
+      // Native: c64lite (mwenge's commented source: reference\sheepinspace\src; stick port 2).
+      {"sheep_in_space_c64_native", "sheep_in_space", "Sheep in Space (Commodore 64)", System::C64,
+       {"C64/sheepinspace-c64.prg"}, {}, false, {}, true, 2},
       // Mama Llama (1985, C64): Mama_Llama, 47650 bytes at $0801. mwenge: mamallama.
       {"mama_llama_c64", "mama_llama", "Mama Llama (Commodore 64, emulated)", System::C64,
        {"C64/mamallama-c64.zip"}, kC64, false, {}, false, 1, true},   // (PAL only: on NTSC the title's splits break)
