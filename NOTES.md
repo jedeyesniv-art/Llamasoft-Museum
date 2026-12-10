@@ -343,6 +343,14 @@ mwenge's commented source: reference\hellgate\src\hellgate.asm (its labels below
   native 1230-1610 -> 3-9; VICE 1180-2030 -> 5-20 once loaded (its first seconds, before the game's code, are the
   same either way). The sound effects stay (the start's ~2000 in both).
 
+## Ancipital: a margin in zoom (owner 2026-12-10: "cutting off the top few pixels")
+- The game draws on the screen window's very first line (the score row: picture rows 36-235 = exactly the 320 x 200
+  window, nothing outside) and its walls on the outer columns. Zoom filled the display's height with it, and the CRT's
+  curvature (default 0.02: the corners ~1% out, a 2-pixel soft edge) took the tops of the score line off. games8
+  FillBox: 8 pixels of black all round (native {384, 272, 24, 28, 336, 216}, VICE {320, 200, -8, -8, 336, 216}).
+  Checked in a 1280 x 720 window with the CRT on, both versions.
+- Other games with text on the first line would show the same; none reported yet.
+
 ## lr_host: the core's keyboard callback (2026-12-06)
 - vice-libretro takes ordinary keys only through RETRO_ENVIRONMENT_SET_KEYBOARD_CALLBACK (retro_keyboard_event ->
   retro_key_event_state); lr_host now keeps the callback and, each frame before retro_run, sends every key whose held

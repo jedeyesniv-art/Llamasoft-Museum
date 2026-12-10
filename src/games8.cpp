@@ -152,6 +152,10 @@ bool FillBox(const Version& v, int pic_w, int pic_h, Box* box) {
       {"hellgate_vic20", {448, 284, 32, 20, 400, 240}},
       // Hellgate C64: the game uses 35 of the 40 columns, from the left - centred on them
       {"hellgate_c64", {320, 200, 0, 0, 280, 200}},
+      // Ancipital: its score line is the screen's first line and its walls its last / outer ones - the CRT's curvature
+      // (corners ~1% out, a 2-pixel soft edge) took their tops off (owner 2026-12-10): 8 pixels of black all round
+      {"ancipital_c64_native", {384, 272, 24, 28, 336, 216}},
+      {"ancipital_c64", {320, 200, -8, -8, 336, 216}},
   };
   for (const auto& b : boxes)
     if (*b.id && std::string(v.id) == b.id && b.box.pic_w == pic_w && b.box.pic_h == pic_h) { *box = b.box; return true; }
