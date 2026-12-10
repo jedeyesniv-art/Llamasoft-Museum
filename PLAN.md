@@ -45,8 +45,8 @@
   exception) - emulated + native. Its native's treatment done 2026-12-10 (NOTES.md "Native Sheep in Space": pace,
   smooth scroll + gliding sprites, A / X / Y / B on its title and options screens): waiting for the owner's look and
   pad test. Metagalactic Llamas C64 (GameBase, uncracked): added too; its native's treatment done 2026-12-10 (NOTES.md
-  "Native Metagalactic Llamas": pace, gliding sprites, A / X / Y on its title) - waiting for the owner's look and pad
-  test.
+  "Native Metagalactic Llamas": pace, gliding sprites, A / X / Y on its title; the high-score name on the stick,
+  both versions) - waiting for the owner's look and pad test.
 
 ## Batches (owner 2026-12-06: games done in batches, the owner tests a batch at a time)
 Each game in a batch reaches "ready to test": checked against VICE, even pace, smooth look, run-ahead, save states,

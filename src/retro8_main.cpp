@@ -195,6 +195,7 @@ void HbOptionsText();   // (Hover Bovver's options screen: below, with the pad)
 void SisOptionsText();  // (Sheep in Space's options screen: the same)
 void MllTitleText();    // (Metagalactic Llamas' title: the same)
 void BxTexts();         // (Batalyx's title and Psychedelia's key line: the same)
+void MllNameText();     // (Metagalactic Llamas' name entry: the same)
 
 namespace emu {
 // A native machine's own calls that the views don't need: the pass clock and free routine (pace, laser slowdown), the
@@ -731,6 +732,7 @@ void RunFrame() {
   SisOptionsText();
   MllTitleText();
   BxTexts();
+  MllNameText();
   if (g_native) {   // (the settings may change in the menu)
     games8::SlowRule slow{};
     if (games8::NativeSlowable(*g_ver, &slow)) {
@@ -1453,6 +1455,80 @@ void BxTexts() {
   }
 }
 
+// The machine's RAM to write (native or VICE's system RAM; nullptr: none).
+uint8_t* WritableRam() {
+  if (emu::g_native) return emu::g_m->ops && emu::g_m->ops->ram_w ? emu::g_m->ops->ram_w() : nullptr;
+  size_t n = 0;
+  uint8_t* ram = lr::SystemRam(&n);
+  return n >= 0x10000 ? ram : nullptr;
+}
+
+// Metagalactic Llamas' high-score name (s_57B0 / j_5820, decode in disasm/metagalacticllamas_c64.asm): the name at
+// $1100 (screen codes = ASCII - $20, $0E the blank), the next slot in $57, read with the KERNAL's GETIN - A-Z, 0-9,
+// space and punctuation ($20-$5A), DEL ($14), RETURN ($0D) ends; up to 20. Row 10 says "PLEASE TYPE YOUR NAME
+// <MAX 20>" (from column 5; the game's font: ASCII - $20). On a pad (owner 2026-12-10): the stick spells it - up / down
+// change the letter in the last slot (DEL and the new one typed), right the next slot (the letter again), left
+// deletes, A (or Start) ends: keys put in the KERNAL's buffer ($0277, count $C6), both versions.
+constexpr char kMllNameRow[] = "PLEASE TYPE YOUR NAME <MAX 20>";
+constexpr char kMllNameNew[] = "STICK SPELLS IT  A ENDS IT";
+bool MllRowIs(const uint8_t* ram, const char* text, int col) {
+  for (int c = 0; text[c]; ++c)
+    if (ram[0x0400 + 10 * 40 + col + c] != uint8_t(text[c] - 0x20)) return false;
+  return true;
+}
+bool MllNameShown() {
+  if (!g_ver || std::string(g_ver->game) != "metagalactic_llamas") return false;
+  const uint8_t* ram = WritableRam();
+  return ram && (MllRowIs(ram, kMllNameRow, 5) || MllRowIs(ram, kMllNameNew, 7));
+}
+void MllNameText() {
+  uint8_t* ram = WritableRam();
+  if (!ram || !g_ver || std::string(g_ver->game) != "metagalactic_llamas" || !MllRowIs(ram, kMllNameRow, 5)) return;
+  for (int c = 0; c < 35; ++c) ram[0x0400 + 10 * 40 + c] = 0;   // (space)
+  for (int c = 0; kMllNameNew[c]; ++c) ram[0x0400 + 10 * 40 + 7 + c] = uint8_t(kMllNameNew[c] - 0x20);
+}
+
+struct MllName { int dir = -1, held = 0; bool fire = true; } g_mlln;
+constexpr char kMllAlpha[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ";
+uint16_t MllNameStick(uint16_t b, float sx, float sy, int pdx, int pdy, bool fire) {
+  constexpr uint16_t kDirs = (1u << lr::UP) | (1u << lr::DOWN) | (1u << lr::LEFT) | (1u << lr::RIGHT);
+  if (!MllNameShown()) { g_mlln = MllName{}; return b; }
+  uint8_t* ram = WritableRam();
+  int d = -1;
+  if (pdx) d = pdx < 0 ? lr::LEFT : lr::RIGHT;
+  else if (pdy) d = pdy < 0 ? lr::UP : lr::DOWN;
+  else if (std::max(std::fabs(sx), std::fabs(sy)) > 0.5f)
+    d = std::fabs(sx) >= std::fabs(sy) ? (sx < 0 ? lr::LEFT : lr::RIGHT) : (sy < 0 ? lr::UP : lr::DOWN);
+  bool act = false;   // (a push: once; held: again after 14 frames, then every 6 - a menu's repeat)
+  if (d != g_mlln.dir) g_mlln.dir = d, g_mlln.held = 0, act = d >= 0;
+  else if (d >= 0 && ++g_mlln.held >= 14) act = (g_mlln.held - 14) % 6 == 0;
+  const bool fire_press = fire && !g_mlln.fire;
+  g_mlln.fire = fire;   // (starts true: the fire that ended the game doesn't end the name)
+  const uint16_t out = uint16_t(b & ~kDirs & ~(1u << lr::B) & ~(1u << lr::A));
+  if (!ram || ram[0xC6]) return out;   // (the last keys not taken yet)
+  uint8_t keys[2];
+  int n = 0;
+  const int x = ram[0x57];
+  const int alpha = int(sizeof kMllAlpha) - 1;
+  const char cur = x > 0 ? char(ram[0x1100 + x - 1] + 0x20) : 0;
+  const char* at = cur ? std::strchr(kMllAlpha, cur) : nullptr;
+  const int i = at ? int(at - kMllAlpha) : -1;
+  if (fire_press) {
+    keys[n++] = 0x0D;
+  } else if (act && (d == lr::UP || d == lr::DOWN)) {
+    const char next = i < 0 ? (d == lr::UP ? 'A' : 'Z') : kMllAlpha[(i + (d == lr::UP ? 1 : alpha - 1)) % alpha];
+    if (i >= 0) keys[n++] = 0x14;
+    keys[n++] = uint8_t(next);
+  } else if (act && d == lr::RIGHT) {
+    keys[n++] = uint8_t(i >= 0 ? cur : 'A');
+  } else if (act && d == lr::LEFT && x > 0) {
+    keys[n++] = 0x14;
+  }
+  for (int k = 0; k < n; ++k) ram[0x0277 + k] = keys[k];
+  if (n) ram[0xC6] = uint8_t(n);
+  return out;
+}
+
 // Metagalactic Llamas' title (row 16 "F1:START AT LEVEL 01", row 18 "F5:ONE PLAYER GAME  F7:TWO PLAYER GAME"; its
 // font: space $00, letters $20 + n, digits $10 + n, ":" $1A). Row 16 gets "X OR " before its F1 (the level's digits,
 // which the game rewrites, stay where they are); row 18 becomes "A OR F5:1 PLAYER     Y OR F7:2 PLAYERS".
@@ -1762,6 +1838,8 @@ uint16_t ReadPad(SDL_Gamepad* pad, const bool* keys) {
     b = LaserZoneAssist(b, stick_x, stick_y, g_ver->system == games8::System::Vic20);
   if (emu::Enhanced() && emu::CanPeek() && std::string(g_ver->game) == "mama_llama")
     b = MamaMapStick(b, stick_x, stick_y, pad_dx, pad_dy);
+  if (std::string(g_ver->game) == "metagalactic_llamas")
+    b = MllNameStick(b, stick_x, stick_y, pad_dx, pad_dy, fn_held(kFire) || start);
   LogInput(stick_x, stick_y, pad_dx, pad_dy, b);
   (void)keys;   // the keyboard goes to the machine itself (KeyHeld)
   return b;

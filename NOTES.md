@@ -606,7 +606,16 @@ title silent from its 2nd second (a little music gets out as it starts), effects
 - Pad: on the title fire did nothing - A = F5 (one player, as Start), X = F1 (the start level), Y = F7 (two players);
   row 16 gets "X OR " before "F1:START AT LEVEL 01" (the level's digits stay put), row 18 becomes
   "A OR F5:1 PLAYER     Y OR F7:2 PLAYERS" (its font: space $00, letters $20 + n, digits $10 + n, ":" $1A) - both
-  versions. The high score's name is typed on the keyboard (PLEASE TYPE YOUR NAME); with a pad it times out (TIME).
+  versions. The high score's name: on the stick too since (below).
+
+- High-score name on the pad (2026-12-10, both versions): the entry (s_57B0 / j_5820) keeps the name at $1100
+  (screen codes = ASCII - $20, $0E the dots), the next slot in $57, and reads the KERNAL's GETIN ($20-$5A, DEL, RETURN
+  ends; 20 at most; the game's own TIME countdown). MllNameStick puts keys in the KERNAL buffer ($0277, count $C6):
+  stick up / down = DEL + the next / previous letter (A-Z, 0-9, space), right = the letter again in the next slot, left
+  = DEL, A or Start = RETURN (a fire held from the game waits for its release); a push once, held a menu's repeat
+  (14, then every 6). Row 10's "PLEASE TYPE YOUR NAME <MAX 20>" (column 5) becomes "STICK SPELLS IT  A ENDS IT"
+  (column 7). The keyboard still types. Tested (high scores poked to 0): up, up, right, down, right, left, A -> "BA" in
+  the table, native and VICE.
 
 ## Native Batalyx (C64) (2026-12-06)
 - Row batalyx_c64_native: port 2, PAL only (decode sheet B1: AMC II / Iridis Base / Cippy's IRQ chains overrun an
