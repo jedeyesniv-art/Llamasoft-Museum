@@ -2337,9 +2337,11 @@ int main(int argc, char** argv) {
     // (Sheep in Space: the $E9 IRQ moves the ceiling's and ground's rows a cell after they're shown - a frame early
     // they'd be drawn with the old fine X, 8 pixels out)
     // (Metagalactic Llamas' title: its IRQ at line $AA moves the scrollers' rows 10-14 a cell just after they're shown)
+    // (Batalyx's AMC II: the $BC IRQ copies the horizon's rows 1-9 at the new coarse offset after they're shown - drawn
+    // from the frame's end they had the next frame's characters at this frame's fine X, a frame ahead)
     c64lite::SetRowLatch(std::string(g_ver->game) == "rmc" || std::string(g_ver->game) == "iridis_alpha" ||
                          std::string(g_ver->game) == "mama_llama" || std::string(g_ver->game) == "sheep_in_space" ||
-                         std::string(g_ver->game) == "metagalactic_llamas");
+                         std::string(g_ver->game) == "metagalactic_llamas" || std::string(g_ver->game) == "batalyx");
     // (the border in front of sprites, as the VIC; border_covers=0: the old look, for comparisons)
     c64lite::SetBorderCovers(settings::Num("border_covers", 1) != 0);
     // (sprites reused down the screen: drawn line by line with each line's registers)

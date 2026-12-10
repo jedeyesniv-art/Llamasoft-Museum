@@ -109,8 +109,8 @@ the Enhanced switch. The owner tests the batch; fixes go in while the next batch
 - Batalyx (2026-12-10, now in hand): controls audit done (each sub-game's stick / fire / keys: MANUAL.md + disasm/batalyx_decode.md). Sub-game
   switcher DONE (held RB = pause + radial menu over a pixel-crunched picture, stick picks, release switches; LB = next;
   no F7 - quit from our menu): owner's pad test to come. Title X = F1 level / Y = F3 strobe and Psychedelia's
-  X / Y / B = S / C / F1 DONE (texts rewritten). Next: the smoothing per sub-game (AMC II first,
-  then Cippy, Iridis Base, the Syncro II cursor).
+  X / Y / B = S / C / F1 DONE (texts rewritten). In-between pictures DONE for every sub-game (AMC II's
+  horizon, Iridis Base's landscape, Cippy's corridor, all sprites, Syncro II's cursor): owner's look to come.
 
 ## Next
 1. Batch 2: the bigger C64 games (mwenge's disassemblies: Ancipital, the Camels, Batalyx, Hover Bovver, Iridis

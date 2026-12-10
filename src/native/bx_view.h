@@ -1,5 +1,6 @@
-// bx_view.h - the enhanced picture for the native Batalyx (c64lite running Batalyx): Syncro II's spheres, which the game
-// moves sideways only every second tick, glide between those steps. Same calls as the other views (gr64_view.h).
+// bx_view.h - the enhanced picture for the native Batalyx (c64lite running Batalyx): in-between pictures for its
+// sub-games (sprites glide, AMC II's / Iridis Base's / Cippy's scrolls slide, Syncro II's cursor glides) - bx_view.cpp.
+// Same calls as the other views (gr64_view.h).
 #pragma once
 
 #include <cstdint>

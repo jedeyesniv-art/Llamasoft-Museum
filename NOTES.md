@@ -639,6 +639,29 @@ title silent from its 2nd second (a little music gets out as it starts), effects
   Psychedelia: X = S symmetry, Y = C cursor speed, B = F1 colour (it ignores a held key: 6-frame taps); row 20 "KLINGE
   MODE  X OR S  Y OR C  B OR F1". X / Y (and B in Psychedelia) not fire there. Tested both versions: a 40-frame hold
   = one step each (level 1 -> 2, strobe ON -> OFF, symmetry one on, cursor speed 2 -> 3, colour 11 -> 12).
+- In-between pictures for every sub-game (2026-12-10, bx_view, rewritten from a table kCfg): sampled at the start of
+  each sub-game's logic handler, in the IRQ (HB $AB82, AMC II $61ED, Iridis $454A, Cippy $0920, Syncro $A342) - the
+  sprites as the lines above it showed them (those starting lower - AMC's scanner below $BC, Iridis below $C0, Cippy
+  below $C4 - are the next frame's already: left), and the scroll's place as shown. Drawn 4 x finer.
+  - Sprites: a step seen in picture P glides from P - 1 over the frames since that sprite's last step (1, or 2 for
+    Syncro's spheres' X). AMC's ship and Syncro's cursor queue their steps (StepQueue: each over the gap the steps
+    average, after the last one; seeded with the usual gap - 1.5 / 3 - after a stop, a lone tap over a frame).
+  - AMC II's horizon (up to ~45 pixels a frame - the decode sheet's "hardware-smooth" was wrong at 50 Hz): a 40-column
+    ring f9660 + $28 per row (screen column c = ring (c - a60DD) mod 40; place 8 x a60DD + a6217), drawn at the glided
+    place through c64lite's text-row hook plus the fine row shift for the fraction.
+  - Iridis Base's landscape (a pixel every 2 frames: place a0E - 8 x a0D) and Cippy's corridor (up to 7 a frame:
+    a09FD - 8 x (16 x a0CF8 + a0CF7)): the rows as shown, moved by the glided place less the shown one (under 8
+    pixels: the gap is under the 38-column border). Cippy's ceiling colours cycle frame to frame (the game's).
+  - Syncro II's cursor (character $42 brackets at columns 4c + 3 / + 7, rows 4r .. + 2): hidden in the picture,
+    drawn at the glided square in the `under` hook (machine pixels, before the sprites - whole pixels).
+  Measured at 5 pictures a frame: AMC horizon 38-40 fine px every picture at full speed; ship climb 0.5-0.75; Cippy's
+  corridor 5-6 fine px a picture, each in-between picture an exact shift of its frame's; Syncro cursor held 2.7 px a
+  picture (it jumped 32 every 3 frames). Frame-end pictures = the original look in all six (3 moments each; Iridis can
+  be half a pixel behind where its 2-frame step glides). A 12000-frame run switching sub-game 17 times, run-ahead on:
+  no faults. Psychedelia: painted cell by cell - as drawn.
+- Row latch now on for Batalyx: AMC II's $BC handler copies the horizon's rows at the new offset after they're shown -
+  the original look drew next frame's characters at this frame's fine X (a frame ahead). (Iridis Base's landscape copy
+  in its $C0 handler is after its rows too.) All six sub-games checked by eye in the smooth look.
 
 ## Native Iridis Alpha (C64) (2026-12-06)
 - Rows: iridis_alpha_c64 (VICE) and iridis_alpha_c64_native (c64lite, port 2), both PAL only. Image: C64/iridisalpha-

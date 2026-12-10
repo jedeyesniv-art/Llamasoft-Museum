@@ -1,13 +1,24 @@
 // bx_view.cpp - see bx_view.h.
 //
-// Batalyx C64 (disasm/batalyx_decode.md). Every sub-game runs in a raster-IRQ chain, a tick a frame (PAL); each
-// handler ends at IncrementAndUpdateRaster ($4246) - the view samples there. Syncro II (selectedSubGame $40D9 = 4;
-// one IRQ, at line $F0): sphere n is sprite n (sA549 writes its registers from fA58D / fA595 - X in 2-pixel units -
-// for the NEXT frame, the raster being past the screen); sA5E8 moves Y every tick, X only every 2nd (fA651: 2) by
-// fA5D8 units. The view tracks each sphere's X as the registers now hold it (shown from the next frame's top) in 2-pixel
-// units, a step taking 2 frames, and draws the sprite at the glided X less the X the frame showed. A bounce (the step
-// turned back) glides too; a step of more than 8 units (a new sphere) is drawn as the game has it.
-// Everything else in Batalyx moves every tick already (decode sheet: Port notes).
+// Batalyx C64 (disasm/batalyx_decode.md). Every sub-game runs in a raster-IRQ chain, a tick a frame (PAL); the game
+// picks its sub-game in selectedSubGame $40D9 (0-5). In-between pictures for each (2026-12-10; NOTES.md "Native
+// Batalyx"): the view samples at the start of the sub-game's logic handler (in the IRQ) - the frame's sprites as the
+// lines above that handler showed them, and its scroll as shown - and draws the moments between the game's frames
+// 4 x finer (RenderScreenFine):
+//  - sprites: a step seen in picture P glides from P - 1 over the frames since that sprite's last step (1 or 2: things
+//    that move every tick glide straight between frames; Syncro II's spheres step X every 2nd tick). AMC II's ship,
+//    whose Y steps on 2 ticks of 3, and Syncro II's cursor (a square every 3 ticks held) queue their steps instead,
+//    each over the gap their steps average, after the last one (continuous, up to half a frame behind).
+//  - scrolls: AMC II's horizon (rows 1-9; up to ~45 pixels a frame) is a 40-column ring f9660 + $28 per row (screen
+//    column c = ring (c - a60DD) mod 40; place 8 x a60DD + a6217, pixels moved right): drawn at the glided place
+//    through c64lite's text-row hook (characters from the ring, fine X the place's low bits) plus the fine row shift
+//    for the fraction. Iridis Base's landscape (rows 0-8; place a0E - 8 x a0D, a pixel every 2 frames) and Cippy's
+//    corridor (place a09FD - 8 x (16 x a0CF8 + a0CF7), up to 7 a frame): the rows as shown, moved by the glided place
+//    less the shown one (under 8 pixels: the gap is the columns the 38-column border hides). (Cippy's colours come
+//    from a 1024-column ring too, but its paint changes during the frame - the shown rows are exact.)
+//  - Syncro II's cursor (brackets of character $42 at columns 4 x col + 3 / + 7, rows 4 x row .. + 2): hidden in the
+//    picture and drawn at the glided square (under the sprites).
+// Hallucin-O-Bomblets: sprites only. Psychedelia: painted cell by cell, nothing to glide.
 #include "bx_view.h"
 
 #include <algorithm>
@@ -20,48 +31,264 @@
 namespace bxview {
 namespace {
 
-constexpr uint16_t kRasterNext = 0x4246;
 constexpr uint16_t kSubGame = 0x40D9;
-constexpr uint16_t kSphereX = 0xA58D;   // fA58D: X / 2, 0 = none
-constexpr int kSpheres = 8;
-constexpr int kSyncro = 4;   // (selectedSubGame counts from 0: key 5 -> 4)
-constexpr int kShowLine = 100;   // (a line in the screen: the registers the frame showed the spheres with)
+constexpr int kTopLine = 15;   // (c64lite: picture row 0's raster line)
+constexpr int kScreenY = 36;   // (picture row of the screen's top)
+constexpr int kFine = 4;
 
-struct State {
-  glide::Track t[kSpheres];
+enum { kHB, kAMC, kIridis, kCippy, kSyncro, kPsy, kGames };
+
+struct Cfg {
+  uint16_t pc;       // the logic handler (sampled at its start)
+  int sample_line;   // a line the frame's sprites showed on
+  int cut_line;      // sprites shown from here down: written for the next frame already (not glided)
+  int max_step;      // a jump past this: at once
+};
+constexpr Cfg kCfg[kGames] = {
+    {0xAB82, 100, 0x200, 24},   // Hallucin-O-Bomblets: one IRQ at $E0, all logic
+    {0x61ED, 0x60, 0xBC, 64},   // AMC II: the $BC handler (the camels move with the scroll: up to ~45 a frame)
+    {0x454A, 0x80, 0xC0, 24},   // Iridis Base: the $C0 handler
+    {0x0920, 0x80, 0xC4, 24},   // Cippy: the $C4 handler
+    {0xA342, 100, 0x200, 24},   // Syncro II: one IRQ at $F0, all logic
+    {0, 0, 0, 0},               // Psychedelia
+};
+
+struct Game {
+  glide::Track t[8];
+  float gap[8] = {};      // (queued steps: the gap they average)
+  int cx[8] = {}, cy[8] = {};
+  glide::Track scroll;
+  int raw = 0;            // the place shown (wrapped)
+  bool has_raw = false;
+  int pos = 0;            // (unwrapped)
+  glide::Track cursor;    // (Syncro II: the selected square, in pixels)
+  float cursor_gap = 1;
   double seen = -1;
 };
+struct State {
+  Game g[kGames];
+};
 State g_s;
-glide::Shown g_shown[kSpheres];
+glide::Shown g_shown[kGames][8];
 double g_shown_clock = -1;
 
-bool InSyncro() { return c64lite::Ram()[kSubGame] == kSyncro; }
+int SubGame() { return c64lite::Ram()[kSubGame]; }
 
-void Observe(double clock) {
-  const uint8_t* m = c64lite::Ram();
-  const bool on = InSyncro();
-  if (on) g_s.seen = clock;
-  const uint8_t en = c64lite::VicReg(0x15), msb = c64lite::VicReg(0x10);
-  for (int i = 0; i < kSpheres; ++i) {
-    const bool live = on && m[kSphereX + i] != 0 && (en >> i & 1);
-    const int x = c64lite::VicReg(2 * i) | ((msb >> i & 1) << 8);
-    glide::Observe(g_s.t[i], live, x / 2, 0, clock, 2.0, nullptr, 2, 2.0, 8);
+// A step seen in picture P glides over the frames from P - 1 on, as long as the frames since its last step (at most
+// 2) - from wherever the track shows then. A jump past max_step: at once.
+void Step(glide::Track& t, bool live, int x, int y, int pic, int max_step) {
+  if (!live) { t.live = false; return; }
+  if (!t.live) {
+    t = glide::Track{};
+    t.live = true;
+    t.unit = 1;
+    t.cx = x, t.cy = y;
+    t.last_step = pic;
+    return;
+  }
+  if (x == t.cx && y == t.cy) return;
+  glide::Seg sg;
+  sg.t0 = pic - 1 - 1e-4;   // (glide::PosAt at a glide's very start gives its end: whole-frame clocks are asked)
+  sg.ex = float(x), sg.ey = float(y);
+  if (std::abs(x - t.cx) > max_step || std::abs(y - t.cy) > max_step) {
+    sg.sx = sg.ex, sg.sy = sg.ey;
+  } else {
+    glide::PosAt(t, sg.t0, &sg.sx, &sg.sy);
+    sg.dur = std::clamp(pic - t.last_step, 1.0, 2.0);
+  }
+  glide::AddSeg(t, sg);
+  t.cx = x, t.cy = y;
+  t.last_step = pic;
+}
+
+// Steps at an uneven cadence: each glides over the gap its steps have lately averaged (up to max_gap frames; from
+// usual_gap after a stop: AMC II's ship climbs 2 steps in 3 frames, Syncro II's cursor steps every 3 held), queued
+// after the last one - continuous, up to half a frame behind. A queue more than a frame behind, a stop or a jump:
+// from where it shows, over a frame (or at once).
+void StepQueue(glide::Track& t, float& gap_avg, bool live, int x, int y, int pic, int max_step, float max_gap,
+               float usual_gap) {
+  if (!live || !t.live || std::abs(x - t.cx) > max_step || std::abs(y - t.cy) > max_step) {
+    Step(t, live, x, y, pic, max_step);
+    gap_avg = usual_gap;
+    return;
+  }
+  if (x == t.cx && y == t.cy) return;
+  const double gap = pic - t.last_step;
+  const double now = pic - 1 - 1e-4;
+  glide::Seg sg;
+  sg.ex = float(x), sg.ey = float(y);
+  const glide::Seg* last = t.n ? &t.seg[t.n - 1] : nullptr;
+  const double end = last ? last->t0 + last->dur : now;
+  if (gap > max_gap + 1 || !last || end > now + 1.0) {
+    sg.t0 = now;
+    glide::PosAt(t, now, &sg.sx, &sg.sy);
+    sg.dur = 1.0;
+    gap_avg = usual_gap;
+  } else {
+    gap_avg = std::clamp(float(gap_avg * 0.6 + gap * 0.4), 1.f, max_gap);
+    sg.t0 = std::max(now, end);
+    if (sg.t0 > now) sg.sx = last->ex, sg.sy = last->ey;
+    else glide::PosAt(t, now, &sg.sx, &sg.sy);
+    sg.dur = gap_avg;
+  }
+  glide::AddSeg(t, sg);
+  t.cx = x, t.cy = y;
+  t.last_step = pic;
+}
+
+// The place shown (wrapped; modulus 0: none) and its scroll.
+struct ScrollDef { int rows_lo, rows_hi, line_lo, line_hi, mod; };
+constexpr ScrollDef kNoScroll{0, -1, 0, 0, 0};
+ScrollDef ScrollOf(int game) {
+  switch (game) {
+    case kAMC: return {1, 9, 0x25, 0x84, 320};
+    case kIridis: return {0, 8, 0x21, 0x80, 0};
+    case kCippy: return {0, 17, 0x21, 0xC4, 8192};
+    default: return kNoScroll;
+  }
+}
+int Place(int game, const uint8_t* m) {
+  switch (game) {
+    case kAMC: return (m[0x60DD] % 40) * 8 + (m[0x6217] & 7);
+    case kIridis: return (m[0x0E] & 7) - 8 * m[0x0D];
+    case kCippy: return ((m[0x09FD] & 7) - 8 * (16 * (m[0x0CF8] & 63) + (m[0x0CF7] & 15)) + 8192 * 2) % 8192;
+    default: return 0;
   }
 }
 
+void Observe(double clock) {
+  const uint16_t pc = c64lite::Pc();
+  const int game = SubGame();
+  if (game < 0 || game >= kGames || kCfg[game].pc != pc) return;
+  const Cfg& c = kCfg[game];
+  Game& g = g_s.g[game];
+  const int pic = int(std::floor(clock)) + 1;
+  if (g.seen < 0 || clock - g.seen > 3) g = Game{};   // (back in this sub-game: from here)
+  g.seen = clock;
+  const int msb = c64lite::SpriteRegAt(c.sample_line, 0x10), en = c64lite::SpriteRegAt(c.sample_line, 0x15);
+  for (int i = 0; i < 8; ++i) {
+    const int x = c64lite::SpriteRegAt(c.sample_line, 2 * i) | ((msb >> i & 1) << 8);
+    const int y = c64lite::SpriteRegAt(c.sample_line, 2 * i + 1);
+    const bool live = (en >> i & 1) && y + 1 < c.cut_line;
+    if (game == kAMC && i == 0) StepQueue(g.t[i], g.gap[i], live, x, y, pic, 24, 2.f, 1.5f);
+    else Step(g.t[i], live, x, y, pic, c.max_step);
+    g.cx[i] = x, g.cy[i] = y;
+  }
+  const ScrollDef sd = ScrollOf(game);
+  if (sd.rows_hi >= sd.rows_lo) {
+    const int raw = Place(game, c64lite::Ram());
+    if (g.has_raw) g.pos += sd.mod ? ((raw - g.raw + sd.mod + sd.mod / 2) % sd.mod) - sd.mod / 2 : raw - g.raw;
+    else g.pos = raw;
+    g.raw = raw;
+    g.has_raw = true;
+    Step(g.scroll, true, g.pos, 0, pic, 120);
+  }
+  if (game == kSyncro) {
+    const uint8_t* m = c64lite::Ram();
+    StepQueue(g.cursor, g.cursor_gap, true, m[0xA40D] * 32, m[0xA40E] * 32, pic, 40, 3.f, 3.f);
+  }
+}
+
+// --- Render's state ---------------------------------------------------------------------------------------------
+int g_game = -1;          // the sub-game being drawn glided (-1: none)
+float g_dx[8], g_dy[8];
+bool g_ok[8];
+float g_q = -1;           // the scroll's glided place (wrapped as Place)
+float g_d = 0;            // (less the shown one)
+int g_shown_xs = -1;      // its fine X as shown (the rows to redraw have it)
+float g_cur_x = 0, g_cur_y = 0;   // Syncro II's cursor, glided (pixels)
+bool g_cur_on = false;
+
+bool FineOffset(int sprite, int line, float* dx, float* dy) {
+  if (g_game < 0 || sprite < 0 || sprite > 7 || !g_ok[sprite]) return false;
+  const Game& g = g_s.g[g_game];
+  if (line >= kCfg[g_game].cut_line || line != g.cy[sprite] + 1) return false;
+  const int x = c64lite::SpriteRegAt(line, 2 * sprite) | ((c64lite::SpriteRegAt(line, 0x10) >> sprite & 1) << 8);
+  if (x != g.cx[sprite]) return false;
+  *dx = g_dx[sprite];
+  *dy = g_dy[sprite];
+  return true;
+}
+
+int RowOf(int py) { return (py - kScreenY - ((c64lite::RowReg(py, 6) & 7) - 3)) / 8; }
+
+bool ScrollRow(int py, int row) {
+  if (g_game != kAMC || g_q < -100000) return false;
+  const ScrollDef sd = ScrollOf(g_game);
+  if (row < sd.rows_lo || row > sd.rows_hi) return false;
+  const int line = py + kTopLine;
+  return line >= sd.line_lo && line < sd.line_hi && (c64lite::RowReg(py, 0) & 7) == g_shown_xs;
+}
+
+int FloorDiv8(int v) { return v >= 0 ? v / 8 : -((-v + 7) / 8); }
+
+bool Row(int py, int row, int* xs, uint8_t* ch, uint8_t* cl) {
+  if (!ScrollRow(py, row)) return false;
+  const uint8_t* m = c64lite::Ram();
+  const int qi = int(std::floor(g_q));
+  auto colour = [&](int col) { return c64lite::Peek(uint16_t(0xD800 + row * 40 + std::clamp(col, 0, 39))); };
+  switch (g_game) {
+    case kAMC: {
+      const int coarse = (qi >> 3) % 40;
+      *xs = qi & 7;
+      for (int col = -1; col <= 40; ++col) {
+        ch[col + 1] = m[0x9660 + 0x28 * (row - 1) + ((col - coarse) % 40 + 80) % 40];
+        cl[col + 1] = colour(col);
+      }
+      return true;
+    }
+    default: return false;
+  }
+}
+
+// AMC II: the fraction (the whole pixels are the row's). Iridis Base / Cippy (at most 7 pixels a frame): the rows as
+// shown, moved by the glided place less the shown one (the gap: columns the 38-column border hides).
+float Shift(int py) {
+  if (g_game < 0 || g_q < -100000) return 0;
+  const int line = py + kTopLine;
+  const ScrollDef sd = ScrollOf(g_game);
+  if (g_game != kAMC)
+    return line >= sd.line_lo && line < sd.line_hi && (c64lite::RowReg(py, 0) & 7) == g_shown_xs ? g_d : 0;
+  if (!ScrollRow(py, RowOf(py))) return 0;
+  return g_q - std::floor(g_q);
+}
+
+// Syncro II's brackets: hidden where the game drew them, drawn at the glided square (c64lite calls `under` on the
+// machine-pixel picture, before the sprites: whole pixels - plenty for a 32-pixel step).
+bool HideBrackets(int cell, uint8_t* ch, uint8_t*) {
+  if (!g_cur_on || *ch != 0x42 || cell >= 20 * 40 || (cell % 40) % 4 != 3) return false;
+  *ch = 0x20;
+  return true;
+}
+void DrawBrackets(lr::Frame& out) {
+  if (!g_cur_on) return;
+  const uint8_t* m = c64lite::Ram();
+  const int c0 = m[0xA40D] * 4 + 3, r0 = m[0xA40E] * 4;
+  const uint8_t col = c64lite::Peek(uint16_t(0xD800 + r0 * 40 + c0));
+  for (int k = 0; k < 3; ++k) {
+    c64lite::DrawGlyph(out, 3 * 8 + int(std::lround(g_cur_x)), int(std::lround(g_cur_y)) + 8 * k, 0x42, col);
+    c64lite::DrawGlyph(out, 7 * 8 + int(std::lround(g_cur_x)), int(std::lround(g_cur_y)) + 8 * k, 0x42, col);
+  }
+}
 }  // namespace
 
 void Install() {
   Reset();
-  c64lite::SetObserver(Observe, kRasterNext);
+  c64lite::SetObserver(Observe, kCfg[0].pc);
+  for (int k = 1; k < kGames; ++k)
+    if (kCfg[k].pc) c64lite::AddSyncPc(kCfg[k].pc);
   c64lite::SetObserverInIrq(true);
+  c64lite::SetFineRowShift(Shift);
+  c64lite::SetTextRowFn(Row);
+  c64lite::SetSpriteFineOffset(FineOffset);
 }
 
 void Reset() {
   g_s = State{};
-  for (auto& s : g_shown) s = glide::Shown{};
+  for (auto& a : g_shown)
+    for (auto& s : a) s = glide::Shown{};
   g_shown_clock = -1;
-  for (int i = 0; i < kSpheres; ++i) c64lite::SetSpriteDrawOffset(i, 0, 0);
+  g_game = -1;
 }
 
 void Snapshot(std::vector<uint8_t>& out) {
@@ -76,30 +303,61 @@ void Reconcile(const std::vector<uint8_t>& old_state) {
   if (old_state.size() != sizeof g_s || g_shown_clock < 0) return;
   State old;
   std::memcpy(&old, old_state.data(), sizeof old);
-  for (int i = 0; i < kSpheres; ++i) glide::Correct(g_shown[i], old.t[i], g_s.t[i], g_shown_clock);
+  for (int k = 0; k < kGames; ++k)
+    for (int i = 0; i < 8; ++i) glide::Correct(g_shown[k][i], old.g[k].t[i], g_s.g[k].t[i], g_shown_clock);
 }
 
-void SetShipFrom(const std::vector<uint8_t>*, double) {}   // (the ships move every tick)
+void SetShipFrom(const std::vector<uint8_t>*, double) {}
 
 void Render(lr::Frame& out, double clock) {
   if (g_shown_clock >= 0)
-    for (auto& s : g_shown) glide::Decay(s, clock - g_shown_clock);
+    for (auto& a : g_shown)
+      for (auto& s : a) glide::Decay(s, clock - g_shown_clock);
   g_shown_clock = clock;
-  for (int i = 0; i < kSpheres; ++i) c64lite::SetSpriteDrawOffset(i, 0, 0);
-  if (g_s.seen >= 0 && clock - g_s.seen < 1.5 && InSyncro()) {
-    const uint8_t msb = c64lite::SpriteRegAt(kShowLine, 0x10);
-    for (int i = 0; i < kSpheres; ++i) {
-      const glide::Track& t = g_s.t[i];
-      if (!t.live) continue;
-      float gx = 0, gy = 0;
-      glide::PosAt(t, clock, &gx, &gy);
-      const int shown_x = c64lite::SpriteRegAt(kShowLine, 2 * i) | ((msb >> i & 1) << 8);
-      const int dx = int(std::lround(gx + g_shown[i].ox)) - shown_x;
-      if (std::abs(dx) <= 16) c64lite::SetSpriteDrawOffset(i, dx, 0);
+  const int game = SubGame();
+  g_game = -1;
+  if (game >= 0 && game < kGames && kCfg[game].pc && g_s.g[game].seen >= 0 && clock - g_s.g[game].seen < 2.5)
+    g_game = game;
+  if (g_game < 0) {   // (the title, Psychedelia, the game over, a dissolve: as the game draws it)
+    c64lite::RenderScreenFine(out, nullptr, nullptr, kFine, nullptr, nullptr);
+    return;
+  }
+  const Game& g = g_s.g[g_game];
+  const int max_step = kCfg[g_game].max_step;
+  for (int i = 0; i < 8; ++i) {
+    g_ok[i] = false;
+    const glide::Track& t = g.t[i];
+    if (!t.live) continue;
+    float gx = 0, gy = 0;
+    glide::PosAt(t, clock, &gx, &gy);
+    const float dx = gx + g_shown[g_game][i].ox - float(t.cx), dy = gy + g_shown[g_game][i].oy - float(t.cy);
+    if (std::fabs(dx) > max_step || std::fabs(dy) > max_step) continue;
+    g_dx[i] = dx, g_dy[i] = dy, g_ok[i] = true;
+  }
+  g_q = -1e9f;
+  g_shown_xs = -1;
+  const ScrollDef sd = ScrollOf(g_game);
+  if (sd.rows_hi >= sd.rows_lo && g.has_raw && g.scroll.live) {
+    float gx = 0, gy = 0;
+    glide::PosAt(g.scroll, clock, &gx, &gy);
+    const float d = gx - float(g.scroll.cx);
+    const float lim = g_game == kAMC ? 120.f : 7.5f;
+    if (std::fabs(d) < lim) {
+      g_d = d;
+      g_q = float(g.raw) + d;
+      if (sd.mod) g_q = std::fmod(g_q + float(sd.mod) * 2, float(sd.mod));
+      g_shown_xs = ((g.raw % 8) + 8) % 8;
     }
   }
-  c64lite::RenderScreen(out, nullptr);
-  for (int i = 0; i < kSpheres; ++i) c64lite::SetSpriteDrawOffset(i, 0, 0);
+  g_cur_on = false;
+  if (g_game == kSyncro && g.cursor.live) {
+    glide::PosAt(g.cursor, clock, &g_cur_x, &g_cur_y);
+    g_cur_on = true;
+  }
+  c64lite::RenderScreenFine(out, g_cur_on ? HideBrackets : nullptr, g_cur_on ? DrawBrackets : nullptr, kFine,
+                            nullptr, nullptr);
+  g_game = -1;
+  g_cur_on = false;
 }
 
 }  // namespace bxview
