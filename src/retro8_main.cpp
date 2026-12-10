@@ -196,6 +196,7 @@ void SisOptionsText();  // (Sheep in Space's options screen: the same)
 void MllTitleText();    // (Metagalactic Llamas' title: the same)
 void BxTexts();         // (Batalyx's title and Psychedelia's key line: the same)
 void MllNameText();     // (Metagalactic Llamas' name entry: the same)
+void MamaTitleArrow();  // (Mama Llama's title: the settings' arrow)
 
 namespace emu {
 // A native machine's own calls that the views don't need: the pass clock and free routine (pace, laser slowdown), the
@@ -733,6 +734,7 @@ void RunFrame() {
   MllTitleText();
   BxTexts();
   MllNameText();
+  MamaTitleArrow();
   if (g_native) {   // (the settings may change in the menu)
     games8::SlowRule slow{};
     if (games8::NativeSlowable(*g_ver, &slow)) {
@@ -1578,9 +1580,62 @@ void MllTitleText() {
 // or `cap` frames (watch 0: just `cap` frames): these games read a held key again after a pause and would act twice.
 // not_fire: buttons that aren't fire on that screen (fire is the screen's own action there).
 struct PadKey { uint32_t button; unsigned key; uint16_t watch; int cap; };
+
+// Mama Llama's title settings (s5756 draws them, s5889 steps them; decode sheet 5): each a byte per play mode
+// ($5755 = the mode), stepped up by its key (W S G R A N), wrapping past its top to 1. On the screen (rows 17 / 19 / 21;
+// labels from column 10 and 23): the arrow - the title font's own $21 - goes in column 9 or 22 (owner 2026-12-10).
+struct MamaSetting { uint16_t addr; unsigned key; int top; int row, col; };
+constexpr MamaSetting kMamaSettings[6] = {
+    {0x586B, RETROK_w, 9, 17, 9},  {0x5870, RETROK_s, 9, 19, 9},  {0x5875, RETROK_g, 9, 21, 9},     // WARPTIME SHIELDS GEN RATE
+    {0x587A, RETROK_r, 9, 17, 22}, {0x587F, RETROK_a, 9, 19, 22}, {0x5884, RETROK_n, 7, 21, 22}};  // REGEN ABORTS NOGOES
+int g_mama_sel = 0;
 struct ScreenPad { const PadKey* keys = nullptr; int n = 0; uint32_t not_fire = 0; };
 constexpr uint32_t kPadA = 1u << 0;
-constexpr uint32_t kPadB = 1u << 1, kPadX = 1u << 2, kPadY = 1u << 3, kPadLB = 1u << 4;   // (controls::Held's bits: a b x y lb ...)
+constexpr uint32_t kPadB = 1u << 1, kPadX = 1u << 2, kPadY = 1u << 3, kPadLB = 1u << 4, kPadRB = 1u << 5;   // (controls::Held's bits: a b x y lb rb ...)
+// Mama Llama's title: is it showing its settings (row 17's WARPTIME from column 10)?
+bool MamaTitleShown() {
+  if (!g_ver || std::string(g_ver->game) != "mama_llama" || !emu::CanPeek() || emu::Peek(0x6D24) != 2) return false;
+  static const uint8_t kWarp[] = {0x17, 0x01, 0x12, 0x10};   // "WARP" in its font
+  for (int c = 0; c < 4; ++c)
+    if (emu::Peek(uint16_t(0x0400 + 17 * 40 + 10 + c)) != kWarp[c]) return false;
+  return true;
+}
+void MamaTitleArrow() {
+  uint8_t* ram = WritableRam();
+  if (!ram || !MamaTitleShown()) return;
+  for (int i = 0; i < 6; ++i)
+    ram[0x0400 + kMamaSettings[i].row * 40 + kMamaSettings[i].col] = i == g_mama_sel ? 0x21 : 0x20;
+}
+// The stick / d-pad move the arrow (a push once, held a menu's repeat); LB's first half (the value set two below).
+struct MamaTitle { int dir = -1, held = 0; uint32_t last = 0; } g_mamat;
+void MamaTitleStep(float sx, float sy, int pdx, int pdy, uint32_t pad_held) {
+  if (!MamaTitleShown()) { g_mamat = MamaTitle{}; g_mamat.last = pad_held; return; }
+  int d = -1;
+  if (pdx) d = pdx < 0 ? lr::LEFT : lr::RIGHT;
+  else if (pdy) d = pdy < 0 ? lr::UP : lr::DOWN;
+  else if (std::max(std::fabs(sx), std::fabs(sy)) > 0.5f)
+    d = std::fabs(sx) >= std::fabs(sy) ? (sx < 0 ? lr::LEFT : lr::RIGHT) : (sy < 0 ? lr::UP : lr::DOWN);
+  bool act = false;
+  if (d != g_mamat.dir) g_mamat.dir = d, g_mamat.held = 0, act = d >= 0;
+  else if (d >= 0 && ++g_mamat.held >= 14) act = (g_mamat.held - 14) % 6 == 0;
+  if (act) {
+    int row = g_mama_sel % 3, col = g_mama_sel / 3;
+    if (d == lr::UP) row = (row + 2) % 3;
+    if (d == lr::DOWN) row = (row + 1) % 3;
+    if (d == lr::LEFT || d == lr::RIGHT) col ^= 1;
+    g_mama_sel = col * 3 + row;
+  }
+  const bool lb = (pad_held & kPadLB) && !(g_mamat.last & kPadLB);
+  g_mamat.last = pad_held;
+  uint8_t* ram = WritableRam();
+  if (lb && ram) {   // one below (1 wraps to the top): the key adds one to (that - 1), its top + 1 wrapping to 1
+    const MamaSetting& st = kMamaSettings[g_mama_sel];
+    const uint16_t a = uint16_t(st.addr + ram[0x5755]);
+    const int v = ram[a], t = v <= 1 ? st.top : v - 1;
+    ram[a] = uint8_t(t == 1 ? st.top : t - 1);
+  }
+}
+
 int BxScreen();
 ScreenPad CurrentScreenPad() {
   ScreenPad sp;
@@ -1595,9 +1650,14 @@ ScreenPad CurrentScreenPad() {
   if (game == "mama_llama") {
     // mode a6D24 ($6D24): 2 the title, 1 the map, 0 a wave (decode sheet 2)
     const uint8_t mode = emu::Peek(0x6D24);
-    if (mode == 2) {   // the title: Space = the next preset (then a ~9-frame delay: s5889)
-      static const PadKey k[] = {{kPadX, RETROK_SPACE, 0, 4}};
-      return {k, 1, kPadX};
+    if (mode == 2) {   // the title: Space = the next preset (then a ~9-frame delay: s5889); RB / LB step the setting
+      // the arrow points at (MamaTitleArrow) up / down - its key, until its value changes (LB: MamaTitleStep first
+      // sets the value two below, so the key's step up lands one below)
+      static PadKey k[] = {{kPadX, RETROK_SPACE, 0, 4}, {kPadRB, 0, 0, 30}, {kPadLB, 0, 0, 30}};
+      const MamaSetting& st = kMamaSettings[g_mama_sel];
+      k[1].key = k[2].key = st.key;
+      k[1].watch = k[2].watch = uint16_t(st.addr + emu::Peek(0x5755));
+      return {k, 3, kPadX | kPadRB | kPadLB};
     }
     if (mode == 1) {   // the map (s4F01): F1 enter (the mode changes), F3 / F5 plant / collect (cell 99: $7DFF)
       static const PadKey k[] = {{kPadX, RETROK_F1, 0x6D24, 12}, {kPadY, RETROK_F3, 0x7DFF, 12},
@@ -1767,6 +1827,7 @@ uint16_t ReadPad(SDL_Gamepad* pad, const bool* keys) {
   uint32_t pad_held = controls::Held(pad);
   for (auto& t : g_padbtns)
     if (g_frame_now >= t.frame && g_frame_now < t.frame + t.len) pad_held |= 1u << t.what;
+  const uint32_t raw_held = pad_held;
   pad_held = PadKeyPresses(pad_held);
   if (std::string(g_ver->game) == "batalyx") pad_held &= ~(1u << 4 | 1u << 5);   // (LB / RB: the switcher)
   auto fn_held = [&](int f) {
@@ -1838,6 +1899,7 @@ uint16_t ReadPad(SDL_Gamepad* pad, const bool* keys) {
     b = LaserZoneAssist(b, stick_x, stick_y, g_ver->system == games8::System::Vic20);
   if (emu::Enhanced() && emu::CanPeek() && std::string(g_ver->game) == "mama_llama")
     b = MamaMapStick(b, stick_x, stick_y, pad_dx, pad_dy);
+  MamaTitleStep(stick_x, stick_y, pad_dx, pad_dy, raw_held);   // (LB's value set before the frame reads its key)
   if (std::string(g_ver->game) == "metagalactic_llamas")
     b = MllNameStick(b, stick_x, stick_y, pad_dx, pad_dy, fn_held(kFire) || start);
   LogInput(stick_x, stick_y, pad_dx, pad_dy, b);

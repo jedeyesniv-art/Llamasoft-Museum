@@ -469,6 +469,18 @@ mwenge's commented source: reference\hellgate\src\hellgate.asm (its labels below
     Measured: a flick 1, 8, 11, 14, 15, 16, 17 px over 6 frames; held ~3 px a frame with 1-2 frame rests. Slides of
     rows / columns are still whole-cell jumps (as the game).
 
+## Mama Llama: the title's settings on the pad (owner 2026-12-10)
+- The six settings (s5756 draws them at rows 17 / 19 / 21, labels from columns 10 and 23; a byte each per play mode
+  $5755: WARPTIME $586B, SHIELDS $5870, GEN RATE $5875, REGEN $587A, ABORTS $587F, NOGOES $5884). Keys W S G R A N
+  (s5889) only step UP, wrapping past the top (9; NOGOES 7) to 1.
+- retro8 MamaTitleArrow (both versions, always): the title font's own arrow $21 in column 9 / 22 of the chosen one
+  (rewritten every frame: Space's redraw blanks column 22). MamaTitleStep: the stick / d-pad move it (a push once, held
+  a menu's repeat; up / down in a column, left / right across). RB = the setting's key until its value changes (the
+  PadKey table rebuilt with the chosen one); LB = its value set to two below first (1 -> the top), so the key's step
+  up lands one below. RB / LB / X aren't fire on the title.
+- Tested (native + VICE): down, right -> ABORTS; RB 6 -> 7, LB -> 6 -> 5 (40-frame holds: one step); NOGOES 4 -> 1
+  -> 7 (LB) -> 1 (RB); the game stays on the title.
+
 ## Mama Llama: the wave's picture (owner 2026-12-10: "backgrounds scroll choppily, glitches at the edge of the
 ## screen, enemy and llamas appear to move at a low frame rate")
 Measured in a wave, walking right (scroll speed 6 = 6 px a frame; logs: $12 column, $11 half, $0E fine X):

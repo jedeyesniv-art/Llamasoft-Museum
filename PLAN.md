@@ -34,8 +34,8 @@
   "Hover Bovver: the options screen's pad keys ..."). Waiting for the owner's pad test. Pace: right as it is (owner).
 - Mama Llama (now): the title / map were purple - a start-up race in the original, fixed as a bug fix (NOTES.md "Mama
   Llama: the purple title ..."). Pad: done (NOTES.md "Mama Llama on the pad": title X preset, map X / Y / B = F1 /
-  F3 / F5 with the legend rewritten, Y = F7 abort in a wave). Map cursor: one push = one step, the arrows glide (NOTES). Wave picture: the scroll's -14/-6/-6/+2 drawing fixed (row latch), sprites no longer over the side borders (all C64 natives; NOTES). In-between pictures on a 60 Hz+ display (as Iridis Alpha): done - owner's look to come. Menu: Music on / off (the game's own switch). Next: learn its rules (how-to-play write-up), then the
-  usual pass. Waiting for the owner's pad test.
+  F3 / F5 with the legend rewritten, Y = F7 abort in a wave). Map cursor: one push = one step, the arrows glide (NOTES). Wave picture: the scroll's -14/-6/-6/+2 drawing fixed (row latch), sprites no longer over the side borders (all C64 natives; NOTES). In-between pictures on a 60 Hz+ display (as Iridis Alpha): done - owner's look to come. Menu: Music on / off (the game's own switch). How to play: docs/howto/mama_llama.md (2026-12-10; from the original book - C64/mamallama-manual.pdf,
+  gamesdatabase.org's scan - checked against the code and runs). Waiting for the owner's pad test.
 - In-between pictures for the rest (owner 2026-12-10, order): Ancipital (now: done - every sprite between its two
   pictures, the walk glide kept; NOTES.md "Ancipital: in-between pictures"; owner's look to come; pad X = H hint, LB = D music, menu Music on / off), then Revenge of the
   Mutant Camels (now: its sprites glide - rmc_view, new; NOTES.md "Revenge of the Mutant Camels: sprites glide";
