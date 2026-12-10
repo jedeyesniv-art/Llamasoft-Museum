@@ -275,6 +275,23 @@ std::vector<RamFix> BugFixes(const Version& v) {
         {0xFFFA, {0x00, 0x00}, {0xE9, 0x4C}},
     };
   }
+  if (game == "mama_llama") {
+    return {
+        // The start-up race (owner 2026-12-10: the title / map black on Lemon64's shots, purple here): j40E5 installs
+        // the raster IRQ (s41E3: line $20, band 0) while the mode a6D24 still says "in a level" (j4000 -> s0F40
+        // stores 0); s558D sets the title mode ~25 cycles later. An IRQ in between runs the level's band 0 - $D021 =
+        // f42EB ($04, purple: nothing on the title or map sets it back) and the level's decor sprites 5-7. A real
+        // machine almost never lands there (25 cycles of a frame); our boot (VICE's and c64lite's, the same every
+        // time) did on PAL every time. Fix: the title mode set before the IRQ goes in - a trampoline in dead code
+        // ($1191-$11DD, never run: profiled through boot, title, map, a level) ...
+        {0x1191, {0xB1, 0x8D, 0x12, 0xD4, 0x4C, 0xBE, 0x64, 0xA0},
+         {0xA9, 0x02,               // $1191 LDA #$02
+          0x8D, 0x24, 0x6D,         //       STA $6D24 (a6D24: the title)
+          0x4C, 0xE3, 0x41}},       //       JMP s41E3
+        // ... and j40E5's JSR s41E3 ($4147) -> JSR $1191.
+        {0x4147, {0x20, 0xE3, 0x41, 0xA9, 0x10, 0x8D, 0x1C, 0xD0}, {0x20, 0x91, 0x11, 0xA9, 0x10, 0x8D, 0x1C, 0xD0}},
+    };
+  }
   if (game == "iridis_alpha") {
     return {
         // The bonus-stage crash (decode sheet 8; iatheory "The Byte that Broke"): $BFFF lost in mastering - LDX #$07

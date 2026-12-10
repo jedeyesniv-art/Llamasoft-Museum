@@ -32,6 +32,9 @@
   axis between the game's writes, 4x finer picture; NOTES.md "AMC: the ship's glide"). Waiting for the owner's pad test.
 - Hover Bovver (now): options screen X / Y / B = F1 / F3 / F5, its text says so; A skips the mower scene (NOTES.md
   "Hover Bovver: the options screen's pad keys ..."). Waiting for the owner's pad test. Pace: right as it is (owner).
+- Mama Llama (now): the title / map were purple - a start-up race in the original, fixed as a bug fix (NOTES.md "Mama
+  Llama: the purple title ..."). Next: make it playable on a pad (map F1 / F3 / F5, F7 abort, a press that enters a
+  wave reliably - a 5-frame Start didn't), then learn its rules (how-to-play write-up), then the usual pass.
 
 ## Batches (owner 2026-12-06: games done in batches, the owner tests a batch at a time)
 Each game in a batch reaches "ready to test": checked against VICE, even pace, smooth look, run-ahead, save states,

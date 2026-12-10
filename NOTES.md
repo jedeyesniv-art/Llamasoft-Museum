@@ -344,6 +344,8 @@ mwenge's commented source: reference\hellgate\src\hellgate.asm (its labels below
 
 ## Native Mama Llama (C64) - first steps (2026-12-06)
 - PAL ONLY (both rows): VICE NTSC draws the title's splits wrong (black background). Native row on port 2.
+  (2026-12-10: the black was RIGHT - the purple was a start-up race, below. PAL-only still stands on the level IRQ's
+  NTSC overrun - decode sheet 2 - not yet checked on VICE NTSC in a level.)
 - Native follows VICE PAL: title (multiplexed llamas), fire -> map, F1 -> the level's materialising effect, the level
   (ECM landscape, the llamas); with no input the enemies take the llamas in ~250 frames and it's back to the map (VICE
   the same). The status band behind "X1 9 ..." / SCORE flips red / purple EVERY FRAME ($D024 from f42FE[a4983 & 1]) in
@@ -358,6 +360,20 @@ mwenge's commented source: reference\hellgate\src\hellgate.asm (its labels below
   are the top band's decor above: SetSpriteDrawOffset's new from_line). Mama's top edge in a jump: original -4,0,0,-4,..;
   smooth -1,-1,-2,0,-2,-1,-2,-1. Kid X (2 px steps, the speed spread's jumps up to 16 px) left as is.
 - (Fixed on the way: the by-line sprite drawing had the Y offset's sign reversed.)
+
+## Mama Llama: the purple title was a start-up race (owner 2026-12-10)
+- The owner's Lemon64 shots (title, map) are BLACK with "DEVISED BY ... THE HAIRY" and "BY JEFF MINTER" down the
+  sides; ours (VICE PAL and native alike) were purple, without that line, half the side text, and the level's decor
+  sprites (blue scythe figures) on the title.
+- Cause: j40E5 calls s41E3 (raster IRQ at line $20, band 0) while a6D24 ($6D24) still says "in a level" (j4000 ->
+  s0F40 stores 0); s558D (which holds the title loop: it only returns on fire) sets the title mode 2 ~25 cycles later.
+  An IRQ in that window runs the level's band 0: $D021 = f42EB = 4 (purple) - the title / map IRQ (j4A42) never
+  writes $D021 - and s465D puts up the decor sprites. A real machine almost never lands there (25 cycles a frame);
+  our boots are the same every time and did on PAL every time (NTSC missed it: that's why VICE NTSC looked "black" -
+  the black was right; the PAL-only reason above is the level IRQ's NTSC overrun, decode sheet 2).
+- Fix (games8::BugFixes, setting bug_fixes, every version): a trampoline in dead code $1191 (LDA #$02 / STA $6D24 /
+  JMP s41E3; $1191-$11DD never ran in a --pcprof of boot, title, map, a level) and j40E5's JSR s41E3 at $4147 ->
+  JSR $1191. Checked: VICE and native title / map black as Lemon64's; bug_fixes=off: purple again; a level as before.
 
 ## Native Batalyx (C64) (2026-12-06)
 - Row batalyx_c64_native: port 2, PAL only (decode sheet B1: AMC II / Iridis Base / Cippy's IRQ chains overrun an
