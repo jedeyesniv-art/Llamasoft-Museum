@@ -563,6 +563,7 @@ int g_spr_dx[8], g_spr_dy[8];
 int g_spr_from[8];   // (by line: the offsets only for a showing of the sprite that starts on this line or lower)
 bool (*g_spr_show_fn)(int, int, int*, int*) = nullptr;   // (by line: a view's offset for each line of a sprite)
 RowFn g_row_fn = nullptr;                                 // (a view's text row at another scroll)
+float (*g_row_shift_fn)(int) = nullptr;                   // (RenderScreenFine: a row's fine shift)
 // The sprites over the picture: sprite 0 on top; one with its $D01B bit set goes behind the picture's foreground.
 // SetSpriteLines: each line with its own sprite registers, a sprite shown as the VIC does - its display starts on the
 // line after the one its Y matches (enabled), runs its 21 rows (42 lines expanded) with each line's registers, and
@@ -909,6 +910,7 @@ void SetRowLatch(bool on) { g_row_latch = on; }
 void SetSpriteLines(bool on) { g_spr_lines = on; }
 void SetSpriteShowOffset(bool (*fn)(int sprite, int line, int* dx, int* dy)) { g_spr_show_fn = fn; }
 void SetTextRowFn(RowFn fn) { g_row_fn = fn; }
+void SetFineRowShift(float (*fn)(int py)) { g_row_shift_fn = fn; }
 void SetSpriteDrawOffset(int i, int dx, int dy, int from_line) {
   if (i < 0 || i > 7) return;
   g_spr_dx[i] = dx;
@@ -1134,7 +1136,21 @@ void RenderScreenFine(lr::Frame& out, CellFn swap, void (*under)(lr::Frame& out)
     for (int k = 1; k < S; ++k) std::memcpy(row + size_t(k) * W, row, size_t(W) * 4);
   }
   out.width = unsigned(W), out.height = unsigned(H), out.scale = unsigned(S);
-  if (!g.vic[0x15]) return;
+  if (g_row_shift_fn) {   // (a row's screen pixels moved by k fine pixels; the gap its edge pixel, under the border)
+    static std::vector<uint32_t> tmp;
+    tmp.resize(size_t(320) * S);
+    for (int py = 0; py < kPicH; ++py) {
+      const int k = int(std::lround(g_row_shift_fn(py) * S));
+      if (k == 0 || std::abs(k) >= 8 * S) continue;
+      for (int f = 0; f < S; ++f) {
+        uint32_t* row = &out.pixels[size_t(py * S + f) * W + size_t(kScreenX) * S];
+        const int n = 320 * S;
+        std::memcpy(tmp.data(), row, size_t(n) * 4);
+        for (int x = 0; x < n; ++x) row[x] = tmp[size_t(std::clamp(x - k, 0, n - 1))];
+      }
+    }
+  }
+  if (!g.vic[0x15]) { CoverBorder(out, S); return; }
   uint8_t px[48];
   for (int i = 7; i >= 0; --i) {   // (sprite 0 last: on top)
     if (!(g.vic[0x15] >> i & 1)) continue;

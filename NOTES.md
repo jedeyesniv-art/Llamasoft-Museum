@@ -288,8 +288,16 @@ mwenge's commented source: reference\hellgate\src\hellgate.asm (its labels below
   (up to a frame behind the original look). 9000 frames of varied play: no faults.
 - glide::PosAt at exactly a glide's start gives its end, and run-ahead's reconcile asks at whole-frame clocks: glides
   stamped at whole frames jumped back and forth with run-ahead on. The view stamps them 1e-4 earlier.
-- Not done: the skyline (rows 14-19, $D016 fine scroll a1F) moves 1 px every 2 frames - even at 50 Hz, a 2-then-3
-  refresh rhythm at 60 Hz; smoothing it needs characters drawn at fractions of a pixel.
+- The skyline (owner 2026-12-10): the IRQs run at $90 (a1E = 1: $D016 fine X = a1F - the band, lines $90-$D7),
+  $D8 (fine X 0) and $F8 (b8BFD: sprites, a1F stepped 7..0 every 2 frames; at -1 back to 7 with rows 14-19 moved a cell
+  left, shown from the next picture by the row latch). (The $60 in the start-up code is only the first IRQ's line.)
+  So 1 px every 2 frames: a 2-then-3 refresh rhythm at 60 Hz. rmc_view samples X = a1F - 8 x wraps where the band's
+  IRQ ends (j88E4 with a1E = 1), glides it like a sprite, and has the band's lines drawn shifted by the glided X less
+  the game's - c64lite SetFineRowShift (new: RenderScreenFine moves a picture row's screen pixels by a fraction of a
+  pixel, before the sprites; the side border drawn over after), only while the band's $D016 is the sample's.
+  Measured (pictures 4x finer, 4 a frame, run-ahead on): every skyline row 0.5 fine pixels a picture across 25 frames
+  and a wrap, each picture exactly the last one moved (no seam at the wrap). The ground's top lines (in the band) move
+  too - flat colour.
 
 ## Native Hover Bovver (C64) (2026-12-06)
 - The owner's Hover_Bovver (packed twice; unpacks to mwenge's program - disasm/hoverbovver_decode.md, an agent's

@@ -86,6 +86,9 @@ void RenderScreen(lr::Frame& out, CellFn swap, void (*under)(lr::Frame& out));
 // the cells of columns -1..40 (ch[c + 1], cl[c + 1]: one more each side than the screen has). nullptr: none.
 using RowFn = bool (*)(int py, int row, int* xs, uint8_t* ch, uint8_t* cl);
 void SetTextRowFn(RowFn fn);
+// RenderScreenFine: a view's horizontal shift of picture row py's screen pixels (machine pixels, fractions kept: a
+// scroll shown at a moment between its steps) - before the sprites; the side border is drawn over after. nullptr: none.
+void SetFineRowShift(float (*fn)(int py));
 // The raster lines of the last frame's $D021 writes, in order (raster bars: where each starts).
 int BgWriteLines(const uint16_t** lines);
 uint32_t Rgb(int color);   // the palette

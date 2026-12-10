@@ -13,6 +13,11 @@
 // motion; at its own picture the thing is halfway), a 1-frame step the frame before (as Ancipital's). Every sprite is
 // drawn at its track's place less the registers' (4 x finer: RenderScreenFine). A step of more than 24 pixels (a wrap,
 // a new thing) is drawn as the game has it.
+// The skyline (owner 2026-12-10): the band IRQ ($90, a1E = 1) sets $D016's fine X to a1F for lines $90-$D7; the bottom
+// IRQ steps a1F 7..0 every 2 frames and at -1 makes it 7 and moves screen rows 14-19 a cell left (the row latch shows
+// them from the next picture, with the 7). Its X = a1F - 8 x wraps, sampled where the band IRQ ends (j88E4 with
+// a1E = 1), glides like a sprite; the band's lines are drawn shifted by the glided X less the game's (c64lite
+// SetFineRowShift, a quarter pixel at a time) - only while the band's $D016 is the sample's.
 #include "rmc_view.h"
 
 #include <algorithm>
@@ -26,13 +31,18 @@ namespace rmcview {
 namespace {
 
 constexpr uint16_t kWritten = 0x88F7;   // j88F7: the IRQ's sprite writes (j925F) done
-constexpr uint16_t kMux = 0x1F87;       // f1F87+X: <> 0 = the sprite shows set A / set B on alternate frames
+constexpr uint16_t kMux = 0x1F87;
+constexpr uint16_t kBandIrq = 0x88E4;   // j88E4: an IRQ's end - with a1E = 1 the band's ($90): $D016 = a1F just written
+constexpr int kBand0 = 0x91, kBand1 = 0xD8;   // the raster lines the band's fine scroll covers (IRQs at $90 / $D8)
+constexpr int kTopLine = 15;                   // (c64lite: picture row 0's raster line)       // f1F87+X: <> 0 = the sprite shows set A / set B on alternate frames
 constexpr int kFine = 4;
 constexpr int kMaxStep = 24;
 
 struct State {
   glide::Track t[2][8];   // [set][sprite]
   int set[8] = {};        // the set the registers hold now
+  glide::Track band;      // the skyline's X: a1F - 8 x its wraps (one a cell, the rows shifted)
+  int band_xs = -1, band_wraps = 0;
   double seen = -1;       // the clock at the last sample
 };
 State g_s;
@@ -68,6 +78,14 @@ void Step(glide::Track& t, bool live, int x, int y, int pic) {
 
 void Observe(double clock) {
   const uint8_t* m = c64lite::Ram();
+  if (c64lite::Pc() == kBandIrq) {
+    if (m[0x1E] != 1) return;
+    const int xs = m[0x1F] & 7;
+    if (g_s.band_xs >= 0 && xs > g_s.band_xs) ++g_s.band_wraps;   // (7 after 0: the rows moved a cell left)
+    g_s.band_xs = xs;
+    Step(g_s.band, true, xs - 8 * g_s.band_wraps, 0, int(std::floor(clock)) + 1);
+    return;
+  }
   g_s.seen = clock;
   const int pic = int(std::floor(clock)) + 1;
   const uint8_t en = c64lite::VicReg(0x15), msb = c64lite::VicReg(0x10);
@@ -83,12 +101,21 @@ void Observe(double clock) {
   }
 }
 
+// The skyline band's rows: drawn at the track's glided X less the game's (Render sets g_band_shift).
+float g_band_shift = 0;
+float BandShift(int py) {
+  const int line = py + kTopLine;
+  return line >= kBand0 && line < kBand1 ? g_band_shift : 0.f;
+}
+
 }  // namespace
 
 void Install() {
   Reset();
   c64lite::SetObserver(Observe, kWritten);
+  c64lite::AddSyncPc(kBandIrq);
   c64lite::SetObserverInIrq(true);
+  c64lite::SetFineRowShift(BandShift);
 }
 
 void Reset() {
@@ -122,6 +149,14 @@ void Render(lr::Frame& out, double clock) {
       for (auto& s : set) glide::Decay(s, clock - g_shown_clock);
   g_shown_clock = clock;
   float sdx[8] = {}, sdy[8] = {};
+  g_band_shift = 0;
+  if (g_s.band.live && g_s.seen >= 0 && clock - g_s.seen < 2.5 && (c64lite::RowReg(kBand0 + 8 - kTopLine, 0) & 7) ==
+                                                                        (g_s.band_xs & 7)) {
+    float gx = 0, gy = 0;
+    glide::PosAt(g_s.band, clock, &gx, &gy);
+    const float d = gx - float(g_s.band.cx);
+    if (std::fabs(d) < 2) g_band_shift = d;
+  }
   if (g_s.seen >= 0 && clock - g_s.seen < 2.5) {
     const uint8_t en = c64lite::VicReg(0x15), msb = c64lite::VicReg(0x10);
     for (int i = 0; i < 8; ++i) {
