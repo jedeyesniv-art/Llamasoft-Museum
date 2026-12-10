@@ -30,6 +30,8 @@
 - Laser Zone VIC-20 + C64: CHECKED OFF by the owner 2026-12-10 ("really good").
 - Attack of the Mutant Camels (now): the ship's movement wasn't smooth - fixed in amc_view (every sprite glided per
   axis between the game's writes, 4x finer picture; NOTES.md "AMC: the ship's glide"). Waiting for the owner's pad test.
+- Hover Bovver (now): options screen X / Y / B = F1 / F3 / F5, its text says so; A skips the mower scene (NOTES.md
+  "Hover Bovver: the options screen's pad keys ..."). Waiting for the owner's pad test. Pace: right as it is (owner).
 
 ## Batches (owner 2026-12-06: games done in batches, the owner tests a batch at a time)
 Each game in a batch reaches "ready to test": checked against VICE, even pace, smooth look, run-ahead, save states,
@@ -49,7 +51,7 @@ the Enhanced switch. The owner tests the batch; fixes go in while the next batch
   glide::Observe max_step, lr_host keyboard callback (VICE gets --key / start keys). Checked afterwards: Laser Zone C64's
   301-frame picture dump still byte-identical, AMC's scroll measure unchanged.
   Owner answered (2026-12-06): Iridis ships as the crack; bug fixes for everyone (bug_fixes, Enhanced on or off, VICE
-  too) - done; PAL / NTSC the slower - done (video = auto: C64 PAL, VIC-20 NTSC). Still open: Hover Bovver's pace (15.4). Needs a clean
+  too) - done; PAL / NTSC the slower - done (video = auto: C64 PAL, VIC-20 NTSC). Hover Bovver's pace (15.4 passes a frame): owner 2026-12-10 "just right" - leave it. Needs a clean
   original tape image (quarantine hunt) before release.
   - Iridis Alpha (sheet done): the bonus-phase crash is ONE BYTE lost in tape mastering - RAM $BFFF holds $BD, must
     be $A2 (LDX #$07; mwenge bonusphase.asm ~2147; iatheory): losing the bonus (8th wall hit) -> "NO BONUS" 5th frame

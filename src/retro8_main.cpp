@@ -187,6 +187,8 @@ void ApplyCartFixes();       // (games8::CartFixes, below with the core options)
 // The machine behind the window: a libretro core (lr_host) or, for a native version (games8 Version::native), our own
 // 6502 running the game's code in a minimal C64 (src/native/c64lite). Everything else - menu, CRT, save states, pad -
 // is the same for both.
+void HbOptionsText();   // (Hover Bovver's options screen: below, with the pad)
+
 namespace emu {
 // A native machine's own calls that the views don't need: the pass clock and free routine (pace, laser slowdown), the
 // main loop's pass count (skips), the sound put back after quiet frames, RAM written (tests' pokes), the pass log.
@@ -515,8 +517,28 @@ bool CanSkip() {
 // "0" on the C16.)
 bool g_at_title = true;
 bool g_press_from_title = false;   // this press began on the title
+// Hover Bovver: Jim's mower-borrowing scene (s8743: called from j8672 - a new game / player's turn - at $8706, and
+// after a caught mower at $98CD - deeper in the stack) and the "PLAYER ONE" banner's tune before it (s8236 from $8700,
+// waiting for the tune's end). In it: its return address ($8708 / $98CF / $8702) in the live stack (above SP).
+// Owner 2026-12-10: A (fire) skips it - the press begun in the scene, let go: the fast-forward to the lawn.
+bool HbInScene() {
+  if (g_m != &kC64HoverBovver) return false;   // (native only)
+  for (int a = c64lite::Sp() + 1; a < 0xFF; ++a) {
+    const uint8_t lo = g_m->peek(uint16_t(0x0100 + a)), hi = g_m->peek(uint16_t(0x0101 + a));
+    if ((hi == 0x87 && (lo == 0x08 || lo == 0x02)) || (hi == 0x98 && lo == 0xCF)) return true;
+  }
+  return false;
+}
 void WatchSkip() {   // once a frame, before it runs: fire let go outside play starts a skip
   const bool fire = g_buttons >> lr::B & 1;
+  static bool hb_press_in_scene = false;
+  if (fire && !g_fire_was) hb_press_in_scene = g_out_of_play > 0 && HbInScene();
+  if (g_fire_was && !fire && hb_press_in_scene && !g_skip_left && g_native && Enhanced() &&
+      settings::Str("skip_intros", "on") != "off" && g_out_of_play > 0 && HbInScene()) {
+    std::fprintf(stderr, "skip: Hover Bovver's mower scene, fast-forward to the lawn\n");
+    g_skip_left = kSkipCap;
+  }
+  if (!fire) hb_press_in_scene = false;
   games8::SkipRule r;
   if (g_native && g_out_of_play > 0 && g_ver && games8::Skip(*g_ver, &r) && g_m->peek(r.lives) == r.game_over)
     g_at_title = true;
@@ -622,6 +644,7 @@ void ApplyBugFixes() {
 void RunFrame() {
   ApplyCartFixes();
   ApplyBugFixes();
+  HbOptionsText();
   if (g_native) {   // (the settings may change in the menu)
     games8::SlowRule slow{};
     if (games8::NativeSlowable(*g_ver, &slow)) {
@@ -817,6 +840,7 @@ void InstallControls() {
 // Scripted presses / keys (tests).
 struct Timed { int frame; int what; int len; };
 std::vector<Timed> g_presses, g_keys, g_fns;   // what: lr::Btn / RETROK id / controls function (--fn: the pad's path)
+std::vector<Timed> g_padbtns;                  // --padbtn (tests): a pad button held (what: its index, a b x y ...)
 int g_frame_now = 0;
 
 unsigned RetroKByName(const std::string& n) {
@@ -865,10 +889,12 @@ SDL_Scancode ScancodeOf(unsigned k) {
 }
 
 bool g_window_keys = false;   // the real keyboard counts (not headless, menu closed)
+unsigned g_hb_key = 0;   // (Hover Bovver's options screen: the F key a pad button holds - HoverBovverOptions)
 bool KeyHeld(unsigned k) {
   for (auto& t : g_keys)
     if (t.what == int(k) && g_frame_now >= t.frame && g_frame_now < t.frame + t.len) return true;
   if (g_start_held && k == StartKey()) return true;
+  if (g_hb_key && k == g_hb_key) return true;
   if (!g_window_keys) return false;
   const SDL_Scancode sc = ScancodeOf(k);
   if (sc == SDL_SCANCODE_UNKNOWN) return false;
@@ -1215,10 +1241,80 @@ uint16_t LaserZoneAssist(uint16_t b, float x, float y, bool vic) {
   return b;
 }
 
+// Hover Bovver's options screen (j7CDE: "USE F1,3,5 TO SET VALUES.. F7 TO START" at row 10, the values at row 13:
+// lawn $0615, players $0622, sticks $062E; it reads $C5 then waits ~15 frames). Owner 2026-12-10: the pad's X / Y / B
+// are F1 / F3 / F5 there (fire - A - or Start: F7, below), and the screen says so (both versions, Enhanced or not: it
+// tells what the controls do). A press holds its key until the game has stepped that value (one step a press).
+constexpr uint16_t kHbRow10 = 0x0400 + 10 * 40, kHbRow13 = 0x0400 + 13 * 40;
+bool HbOptionsShown() {
+  if (!g_ver || std::string(g_ver->game) != "hover_bovver" || !emu::CanPeek()) return false;
+  static const char kEntry[] = "ENTRY LAWN:";
+  for (int c = 0; kEntry[c]; ++c)
+    if (emu::Peek(uint16_t(kHbRow13 + 1 + c)) != (uint8_t(kEntry[c]) & 0x3F)) return false;
+  return true;
+}
+// The screen's text, rewritten once the game has drawn it (row 10's prompt as the game wrote it): the buttons over
+// their values (row 11), how to start below them (row 16); row 10 cleared.
+void HbOptionsText() {
+  if (!HbOptionsShown()) return;
+  static const char kOld[] = "USE F1,3,5 TO SET VALUES.. F7 TO START";
+  for (int c = 0; kOld[c]; ++c)
+    if (emu::Peek(uint16_t(kHbRow10 + 1 + c)) != (uint8_t(kOld[c]) & 0x3F)) return;
+  uint8_t* ram = nullptr;
+  if (emu::g_native) {
+    if (emu::g_m->ops && emu::g_m->ops->ram_w) ram = emu::g_m->ops->ram_w();
+  } else {
+    size_t n = 0;
+    ram = lr::SystemRam(&n);
+    if (n < 0x10000) ram = nullptr;
+  }
+  if (!ram) return;
+  //                         0         1         2         3
+  //                         0123456789012345678901234567890123456789
+  static const char k11[] = "     X/F1           Y/F3        B/F5    ";
+  static const char k16[] = "            A OR F7 TO START            ";
+  for (int c = 0; c < 40; ++c) {
+    ram[kHbRow10 + c] = 0x20;
+    ram[kHbRow10 + 40 + c] = uint8_t(k11[c]) & 0x3F;
+    ram[kHbRow10 + 6 * 40 + c] = uint8_t(k16[c]) & 0x3F;
+    if (emu::g_native) {   // (white, as the game's text; VICE's colour RAM isn't reachable - see NOTES)
+      c64lite::PokeColor(11 * 40 + c, 1);
+      c64lite::PokeColor(16 * 40 + c, 1);
+    }
+  }
+}
+uint32_t HoverBovverOptions(uint32_t pad_held) {
+  static unsigned key = 0;
+  static uint16_t addr = 0;
+  static uint8_t was = 0;
+  static int until = -1;
+  static uint32_t last = 0;
+  if (!HbOptionsShown()) {
+    key = 0, g_hb_key = 0, last = pad_held;
+    return pad_held;
+  }
+  constexpr uint32_t kB = 1u << 1, kX = 1u << 2, kY = 1u << 3;
+  const uint32_t pressed = pad_held & ~last;
+  last = pad_held;
+  if (!key) {
+    if (pressed & kX) key = RETROK_F1, addr = 0x0615;
+    else if (pressed & kY) key = RETROK_F3, addr = 0x0622;
+    else if (pressed & kB) key = RETROK_F5, addr = 0x062E;
+    if (key) was = emu::Peek(addr), until = g_frame_now + 40;
+  } else if (emu::Peek(addr) != was || g_frame_now >= until) {
+    key = 0;   // (stepped: let go - the game's ~15-frame wait would step it again)
+  }
+  g_hb_key = key;
+  return pad_held & ~(kB | kX | kY);   // (not fire here: fire is F7, start)
+}
+
 uint16_t ReadPad(SDL_Gamepad* pad, const bool* keys) {
   uint16_t b = 0;
   if (g_ver->system == games8::System::Amiga) return AmigaMouse(pad);
-  const uint32_t pad_held = controls::Held(pad);
+  uint32_t pad_held = controls::Held(pad);
+  for (auto& t : g_padbtns)
+    if (g_frame_now >= t.frame && g_frame_now < t.frame + t.len) pad_held |= 1u << t.what;
+  pad_held = HoverBovverOptions(pad_held);
   auto fn_held = [&](int f) {
     if (controls::FnHeld(pad_held, f)) return true;
     for (auto& t : g_fns)
@@ -1237,14 +1333,12 @@ uint16_t ReadPad(SDL_Gamepad* pad, const bool* keys) {
     was = now;
   } else {
     // (Hover Bovver's options screen reads the keys only every ~15 frames: a tap is held for 30. Fire there is F7
-    // too - the screen's "USE F1,3,5 ... F7 TO START" at row 10, column 1 ($0591): fire starts it, as every other game.
+    // too - on the options screen (HbOptionsShown): fire starts it, as every other game.
     // F7 goes once fire is let go: port 1's fire shares the keyboard's lines, so with it held F7 reads as another key)
     static int start_until = -1;
     static bool hb_fire_pending = false;
     const bool hb = std::string(g_ver->game) == "hover_bovver";
-    if (hb && fn_held(kFire) && emu::CanPeek() && emu::Peek(0x0591) == 0x15 && emu::Peek(0x0592) == 0x13 &&
-        emu::Peek(0x0593) == 0x05)
-      hb_fire_pending = true;
+    if (hb && fn_held(kFire) && HbOptionsShown()) hb_fire_pending = true;
     bool hb_fire_start = false;
     if (hb_fire_pending && !fn_held(kFire)) hb_fire_pending = false, hb_fire_start = true;
     if ((start || hb_fire_start) && hb) start_until = g_frame_now + 30;
@@ -1741,6 +1835,14 @@ int main(int argc, char** argv) {
       const std::string n = v.substr(c1 + 1, c2 == std::string::npos ? std::string::npos : c2 - c1 - 1);
       g_fns.push_back({std::atoi(v.substr(0, c1).c_str()), n == "start" ? kStartKey : kFire,
                        c2 == std::string::npos ? 6 : std::atoi(v.substr(c2 + 1).c_str())});
+    } else if (a.rfind("--padbtn=", 0) == 0) {   // F:a|b|x|y[:len] - a pad button held (raw, before its binding)
+      const std::string v = val("--padbtn=");
+      const auto c1 = v.find(':'), c2 = v.find(':', c1 + 1);
+      const std::string n = v.substr(c1 + 1, c2 == std::string::npos ? std::string::npos : c2 - c1 - 1);
+      const int bi = n == "a" ? 0 : n == "b" ? 1 : n == "x" ? 2 : n == "y" ? 3 : -1;
+      if (bi < 0) { std::fprintf(stderr, "unknown pad button in %s\n", a.c_str()); return 1; }
+      g_padbtns.push_back({std::atoi(v.substr(0, c1).c_str()), bi,
+                           c2 == std::string::npos ? 6 : std::atoi(v.substr(c2 + 1).c_str())});
     } else if (a.rfind("--stick=", 0) == 0) {
       const std::string v = val("--stick=");
       const auto c1 = v.find(':'), comma = v.find(',', c1), c2 = v.find(':', c1 + 1);

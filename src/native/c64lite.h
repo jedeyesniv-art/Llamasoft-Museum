@@ -61,6 +61,7 @@ void SetObserverInIrq(bool on);
 // After SetObserver: one more sync address (up to two; SetObserver clears them) - the observer is told at any of them
 // and reads Pc() to know which.
 void AddSyncPc(uint16_t pc);
+uint8_t Sp();    // ... and its stack pointer
 uint16_t Pc();   // the CPU's program counter (in an observer: the sync address reached)
 // The start-up fast-forward (retro8): has the CPU reached pc since SetBootPc (0: off)?
 void SetBootPc(uint16_t pc);
@@ -123,6 +124,7 @@ uint8_t Peek(uint16_t addr);
 const uint8_t* Ram();                                 // the 64K RAM (screen at $0400, colours at $D800 via Peek)
 // ... to write (an enhanced port steering the game: only from the observer, at the main loop's top)
 uint8_t* RamW();
+void PokeColor(int cell, uint8_t v);   // colour RAM ($D800 + cell, 0..999): a view / host's own text
 std::vector<int16_t>& Audio();                        // interleaved stereo int16 since the last clear (48 kHz)
 bool SaveState(std::vector<uint8_t>& out);
 // Run-ahead: the whole machine but the sound (its state, the clock) - Restore puts it back as it was, untouched by

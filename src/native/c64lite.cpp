@@ -1073,6 +1073,7 @@ void AddSyncPc(uint16_t pc) {
     if (!a) { a = pc; return; }
 }
 uint16_t Pc() { return g.cpu.pc; }
+uint8_t Sp() { return g.cpu.s; }
 void SetObserverInIrq(bool on) { g_sync_in_irq = on; }
 void SetBootPc(uint16_t pc) { g_boot_pc = pc; g_boot_reached = false; }
 bool BootReached() { return g_boot_reached; }
@@ -1199,6 +1200,9 @@ const lr::Frame& LastFrame() { return g_frame; }
 uint8_t Peek(uint16_t a) { return (a >= 0xD800 && a < 0xDC00) ? g.color[a & 0x3FF] : g.ram[a]; }
 const uint8_t* Ram() { return g.ram; }
 uint8_t* RamW() { return g.ram; }
+void PokeColor(int cell, uint8_t v) {
+  if (cell >= 0 && cell < 1000) g.color[cell] = v & 0x0F;
+}
 std::vector<int16_t>& Audio() { return g_audio; }
 
 bool SaveState(std::vector<uint8_t>& out) {

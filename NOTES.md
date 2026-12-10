@@ -289,6 +289,23 @@ mwenge's commented source: reference\hellgate\src\hellgate.asm (its labels below
   the main loop runs. Measured, right held at top speed: original 2, 2, 2, 2, 4 px a frame; smooth 2, 3, 2, 2, 3 ...;
   the same with run-ahead.
 
+## Hover Bovver: the options screen's pad keys, the mower scene's skip (owner 2026-12-10)
+- Options screen (j7CDE: row 10 "USE F1,3,5 TO SET VALUES.. F7 TO START", row 13 "ENTRY LAWN: 1   PLAYERS: 1
+  STICKS: 1" - digits $0615 / $0622 / $062E; reads $C5, then waits ~15 frames and reads again, so a held key steps
+  again). retro8 HoverBovverOptions: while row 13 reads "ENTRY LAWN:", the pad's X / Y / B (raw buttons, whatever
+  their binding) hold F1 / F3 / F5 until that digit changes (one step a press; 40 frames at most) and aren't fire
+  there; A (fire) or Start = F7 as before. Both versions, Enhanced on or off (it's how the screen is driven).
+- The text (HbOptionsText, each frame, once the game's row 10 is there): row 10 cleared, row 11 "X/F1 ... Y/F3 ...
+  B/F5" over the values, row 16 "A OR F7 TO START" - the game's own font (it has /). Native: rows 11 / 16 white
+  (c64lite::PokeColor, new). VICE: screen RAM through lr::SystemRam; its colour RAM isn't reachable, so those rows
+  keep the colour there (light green) - readable.
+- The skip (WatchSkip, native, Enhanced, skip_intros): a fire press begun in Jim's mower scene (s8743) or the
+  "PLAYER ONE" tune before it (s8236 waits for the tune), let go, fast-forwards to the main loop $9082. "In it": the
+  return address in the live stack (above c64lite::Sp, new): $8708 (from j8672, $8706: a game / player's turn),
+  $8702 (s8236 from $8700), $98CF (after a caught mower, $98CD - deeper in the stack: $01F1-2). Measured: from the
+  banner 887 frames skipped, from the scene after a catch 739; no skip on the title, options, game over or initials.
+  Test option --padbtn=F:a|b|x|y[:len] (a raw pad button).
+
 ## Native Ancipital (C64) (2026-12-06)
 - C64/ancipital-c64.prg (mwenge's orig; packed: SYS 2061 -> LaunchGame $4000); port 2. Decode sheet (agent):
   disasm/ancipital_decode.md. Native plays as VICE (title, rooms, the strobe FX).
