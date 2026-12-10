@@ -273,6 +273,24 @@ mwenge's commented source: reference\hellgate\src\hellgate.asm (its labels below
   natively in random play (48-60); its per-pass counter $34 runs at 0.998 of VICE's. Pass clock $93F7 / 271: 51.00.
   Sound per second as VICE's.
 
+## Revenge of the Mutant Camels: sprites glide (owner 2026-12-10, in-between pictures)
+- The bottom IRQ (b8BFD) writes the sprite registers once a frame (j925F, done at j88F7 $88F7) from tables updated
+  just after it: set A X f1F3F+X / Y f1F4F+X (X = sprite + 1) - or, for a sprite with f1F87+X <> 0, set A and set B
+  (f1F47+X / f1F57+X) on alternate frames (a30; $FF = set B's frame writes nothing). Most things step every OTHER
+  frame (an enemy 4 px, the camel's jump 12-15 lines): 25 Hz motion. (In 8600 frames of play only sprite 0 had
+  f1F87 = $FF; no set B seen.)
+- rmc_view.cpp (new; RMC had the plain view): a glide track per sprite and set, sampled at j88F7. A step seen in
+  picture P (floor(clock) + 1) glides from P - 1 for the frames since the thing's last step (1 or 2) - the display
+  runs up to a frame behind the machine, so it knows P while drawing P - 1 to P. Drawn 4x finer (RenderScreenFine).
+  Over 24 px: at once.
+- Measured at 5 pictures a frame, with and without run-ahead: an enemy 0.4 px every picture (was 4 px every 10th
+  picture), the camel's jump 0.5-0.6 lines a picture, steering 0.4 px. At a step's own picture the thing is halfway
+  (up to a frame behind the original look). 9000 frames of varied play: no faults.
+- glide::PosAt at exactly a glide's start gives its end, and run-ahead's reconcile asks at whole-frame clocks: glides
+  stamped at whole frames jumped back and forth with run-ahead on. The view stamps them 1e-4 earlier.
+- Not done: the skyline (rows 14-19, $D016 fine scroll a1F) moves 1 px every 2 frames - even at 50 Hz, a 2-then-3
+  refresh rhythm at 60 Hz; smoothing it needs characters drawn at fractions of a pixel.
+
 ## Native Hover Bovver (C64) (2026-12-06)
 - The owner's Hover_Bovver (packed twice; unpacks to mwenge's program - disasm/hoverbovver_decode.md, an agent's
   read-only decode sheet). Stick on PORT 1 (the VICE row fixed too). Fire on the title -> options; F7 starts: the start

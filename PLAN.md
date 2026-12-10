@@ -38,7 +38,8 @@
   usual pass. Waiting for the owner's pad test.
 - In-between pictures for the rest (owner 2026-12-10, order): Ancipital (now: done - every sprite between its two
   pictures, the walk glide kept; NOTES.md "Ancipital: in-between pictures"; owner's look to come; pad X = H hint, LB = D music, menu Music on / off), then Revenge of the
-  Mutant Camels, then Batalyx as a special case (six sub-games, each drawn its own way).
+  Mutant Camels (now: its sprites glide - rmc_view, new; NOTES.md "Revenge of the Mutant Camels: sprites glide";
+  owner's look to come; the skyline's 1 px / 2 frames left), then Batalyx as a special case (six sub-games, each drawn its own way).
 
 ## Batches (owner 2026-12-06: games done in batches, the owner tests a batch at a time)
 Each game in a batch reaches "ready to test": checked against VICE, even pace, smooth look, run-ahead, save states,

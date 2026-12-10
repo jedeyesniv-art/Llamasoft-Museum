@@ -71,6 +71,7 @@
 #include "native/aa20_view.h"
 #include "native/amc_view.h"
 #include "native/anc_view.h"
+#include "native/rmc_view.h"
 #include "native/ml_view.h"
 #include "native/bx_view.h"
 #include "native/ia_view.h"
@@ -343,6 +344,15 @@ const Native kC64Ancipital{
     c64lite::kPicW, c64lite::kPicH, {c64lite::kScreenX, c64lite::kScreenY, 320, 200},
     ancview::Install, ancview::Reset, ancview::Render, c64lite::Snapshot, c64lite::Restore, c64lite::SetQuiet,
     ancview::Snapshot, ancview::Restore, ancview::Reconcile, ancview::SetShipFrom, &kOpsC64};
+// Revenge of the Mutant Camels (C64): c64lite, its own view.
+const Native kC64Rmc{
+    c64lite::SetNtsc, [](const std::string& i, std::string* e) { return c64lite::Load(i, 0, e); },
+    [] { return c64lite::Time().Fps(); }, 384.0 * 0.936 / 272.0,
+    [](uint16_t b) { c64lite::SetJoystick(g_ver->joy_port, b); }, c64lite::SetKeyboard, c64lite::RunFrame,
+    c64lite::Audio, c64lite::LastFrame, c64lite::SaveState, c64lite::LoadState, c64lite::Peek, c64lite::Clock,
+    c64lite::kPicW, c64lite::kPicH, {c64lite::kScreenX, c64lite::kScreenY, 320, 200},
+    rmcview::Install, rmcview::Reset, rmcview::Render, c64lite::Snapshot, c64lite::Restore, c64lite::SetQuiet,
+    rmcview::Snapshot, rmcview::Restore, rmcview::Reconcile, rmcview::SetShipFrom, &kOpsC64};
 // Mama Llama (C64): c64lite, its own view (Mama's and the kids' jumps glide between the game's steps).
 const Native kC64MamaLlama{
     c64lite::SetNtsc, [](const std::string& i, std::string* e) { return c64lite::Load(i, 0, e); },
@@ -444,6 +454,7 @@ const Native* MachineFor(const games8::Version& v) {
       if (game == "laser_zone") return &kC64LaserZone;
       if (game == "amc") return &kC64Amc;
       if (game == "ancipital") return &kC64Ancipital;
+      if (game == "rmc") return &kC64Rmc;
       if (game == "mama_llama") return &kC64MamaLlama;
       if (game == "batalyx") return &kC64Batalyx;
       if (game == "iridis_alpha") return &kC64IridisAlpha;
