@@ -72,6 +72,8 @@
 #include "native/amc_view.h"
 #include "native/anc_view.h"
 #include "native/rmc_view.h"
+#include "native/sis_view.h"
+#include "native/mll_view.h"
 #include "native/ml_view.h"
 #include "native/bx_view.h"
 #include "native/ia_view.h"
@@ -189,6 +191,8 @@ void ApplyCartFixes();       // (games8::CartFixes, below with the core options)
 // 6502 running the game's code in a minimal C64 (src/native/c64lite). Everything else - menu, CRT, save states, pad -
 // is the same for both.
 void HbOptionsText();   // (Hover Bovver's options screen: below, with the pad)
+void SisOptionsText();  // (Sheep in Space's options screen: the same)
+void MllTitleText();    // (Metagalactic Llamas' title: the same)
 
 namespace emu {
 // A native machine's own calls that the views don't need: the pass clock and free routine (pace, laser slowdown), the
@@ -353,6 +357,24 @@ const Native kC64Rmc{
     c64lite::kPicW, c64lite::kPicH, {c64lite::kScreenX, c64lite::kScreenY, 320, 200},
     rmcview::Install, rmcview::Reset, rmcview::Render, c64lite::Snapshot, c64lite::Restore, c64lite::SetQuiet,
     rmcview::Snapshot, rmcview::Restore, rmcview::Reconcile, rmcview::SetShipFrom, &kOpsC64};
+// Metagalactic Llamas (C64): c64lite, its own view.
+const Native kC64MetaLlamas{
+    c64lite::SetNtsc, [](const std::string& i, std::string* e) { return c64lite::Load(i, 0, e); },
+    [] { return c64lite::Time().Fps(); }, 384.0 * 0.936 / 272.0,
+    [](uint16_t b) { c64lite::SetJoystick(g_ver->joy_port, b); }, c64lite::SetKeyboard, c64lite::RunFrame,
+    c64lite::Audio, c64lite::LastFrame, c64lite::SaveState, c64lite::LoadState, c64lite::Peek, c64lite::Clock,
+    c64lite::kPicW, c64lite::kPicH, {c64lite::kScreenX, c64lite::kScreenY, 320, 200},
+    mllview::Install, mllview::Reset, mllview::Render, c64lite::Snapshot, c64lite::Restore, c64lite::SetQuiet,
+    mllview::Snapshot, mllview::Restore, mllview::Reconcile, mllview::SetShipFrom, &kOpsC64};
+// Sheep in Space (C64): c64lite, its own view.
+const Native kC64Sheep{
+    c64lite::SetNtsc, [](const std::string& i, std::string* e) { return c64lite::Load(i, 0, e); },
+    [] { return c64lite::Time().Fps(); }, 384.0 * 0.936 / 272.0,
+    [](uint16_t b) { c64lite::SetJoystick(g_ver->joy_port, b); }, c64lite::SetKeyboard, c64lite::RunFrame,
+    c64lite::Audio, c64lite::LastFrame, c64lite::SaveState, c64lite::LoadState, c64lite::Peek, c64lite::Clock,
+    c64lite::kPicW, c64lite::kPicH, {c64lite::kScreenX, c64lite::kScreenY, 320, 200},
+    sisview::Install, sisview::Reset, sisview::Render, c64lite::Snapshot, c64lite::Restore, c64lite::SetQuiet,
+    sisview::Snapshot, sisview::Restore, sisview::Reconcile, sisview::SetShipFrom, &kOpsC64};
 // Mama Llama (C64): c64lite, its own view (Mama's and the kids' jumps glide between the game's steps).
 const Native kC64MamaLlama{
     c64lite::SetNtsc, [](const std::string& i, std::string* e) { return c64lite::Load(i, 0, e); },
@@ -455,6 +477,8 @@ const Native* MachineFor(const games8::Version& v) {
       if (game == "amc") return &kC64Amc;
       if (game == "ancipital") return &kC64Ancipital;
       if (game == "rmc") return &kC64Rmc;
+      if (game == "sheep_in_space") return &kC64Sheep;
+      if (game == "metagalactic_llamas") return &kC64MetaLlamas;
       if (game == "mama_llama") return &kC64MamaLlama;
       if (game == "batalyx") return &kC64Batalyx;
       if (game == "iridis_alpha") return &kC64IridisAlpha;
@@ -702,6 +726,8 @@ void RunFrame() {
   ApplyBugFixes();
   ApplyPadTexts();
   HbOptionsText();
+  SisOptionsText();
+  MllTitleText();
   if (g_native) {   // (the settings may change in the menu)
     games8::SlowRule slow{};
     if (games8::NativeSlowable(*g_ver, &slow)) {
@@ -919,6 +945,7 @@ unsigned StartKey() {
   if (g_ver->system == games8::System::Spectrum) return RETROK_SPACE;
   if (std::string(g_ver->game) == "hover_bovver") return RETROK_F7;   // (its options screen: F7 starts the lawn)
   if (std::string(g_ver->game) == "metagalactic_llamas") return RETROK_F5;   // (its title: F5 one player; F1 the level)
+  if (std::string(g_ver->game) == "sheep_in_space") return RETROK_F7;   // (the attract screens start on F1 / F7 / Space, but F1 on the options screen is the players)
   return g_ver->system == games8::System::Atari8 ? RETROK_F2 : RETROK_F1;
 }
 
@@ -1353,12 +1380,95 @@ void HbOptionsText() {
     }
   }
 }
+// Sheep in Space's options screen (j7BA5: row 9 "GAME PLAY OPTIONS..PRESS FIRE TO START"; F1 / F3 / F5 step the
+// values at the rows' ends - players $05DE, planetbuster charge $062E, entry level $067E). Its font has no "/" (that's
+// the ceiling's tile), so the rows say "X OR F1..." (owner 2026-12-10: the buttons as Hover Bovver's).
+bool SisOptionsShown() {
+  if (!g_ver || std::string(g_ver->game) != "sheep_in_space" || !emu::CanPeek()) return false;
+  static const char kRow9[] = "GAME PLAY OPTIONS";
+  for (int c = 0; kRow9[c]; ++c)
+    if (emu::Peek(uint16_t(0x0400 + 9 * 40 + 1 + c)) != (uint8_t(kRow9[c]) & 0x3F)) return false;
+  return true;
+}
+void SisOptionsText() {
+  if (!SisOptionsShown()) return;
+  uint8_t* ram = nullptr;
+  if (emu::g_native) {
+    if (emu::g_m->ops && emu::g_m->ops->ram_w) ram = emu::g_m->ops->ram_w();
+  } else {
+    size_t n = 0;
+    ram = lr::SystemRam(&n);
+    if (n < 0x10000) ram = nullptr;
+  }
+  if (!ram) return;
+  struct Row { int row; const char* old; const char* now; };
+  static const Row kRows[] = {{11, "F1..PLAYERS IN GAME", "X OR F1..PLAYERS IN GAME"},
+                              {13, "F3..PLANETBUSTER INITIAL CHARGE", "Y OR F3..PLANETBUSTER CHARGE"},
+                              {15, "F5..GAME ENTRY LEVEL", "B OR F5..GAME ENTRY LEVEL"}};
+  auto code = [](char ch) { return ch == '.' ? uint8_t(0x1C) : uint8_t(uint8_t(ch) & 0x3F); };   // (its dot: $1C)
+  for (const Row& r : kRows) {
+    const uint16_t at = uint16_t(0x0400 + r.row * 40 + 1);
+    bool same = true;
+    for (int c = 0; r.old[c] && same; ++c)
+      if (ram[at + c] != code(r.old[c])) same = false;
+    if (!same) continue;
+    // (columns 1-37: the label, then the game's dots up to its value in column 38)
+    int c = 0;
+    for (; r.now[c]; ++c) ram[at + c] = code(r.now[c]);
+    for (; c < 37; ++c) ram[at + c] = 0x1C;
+  }
+}
+// Metagalactic Llamas' title (row 16 "F1:START AT LEVEL 01", row 18 "F5:ONE PLAYER GAME  F7:TWO PLAYER GAME"; its
+// font: space $00, letters $20 + n, digits $10 + n, ":" $1A). Row 16 gets "X OR " before its F1 (the level's digits,
+// which the game rewrites, stay where they are); row 18 becomes "A OR F5:1 PLAYER     Y OR F7:2 PLAYERS".
+uint8_t MllCode(char ch) {
+  if (ch == ' ') return 0x00;
+  if (ch == ':') return 0x1A;
+  if (ch >= '0' && ch <= '9') return uint8_t(0x10 + (ch - '0'));
+  return uint8_t(0x20 + (ch - 'A' + 1));
+}
+bool MllRowIs(const uint8_t* ram, int row, int col, const char* text) {
+  for (int c = 0; text[c]; ++c)
+    if (ram[0x0400 + row * 40 + col + c] != MllCode(text[c])) return false;
+  return true;
+}
+bool MllTitleShown() {
+  if (!g_ver || std::string(g_ver->game) != "metagalactic_llamas" || !emu::CanPeek()) return false;
+  static const char kRow20[] = "USE JOYSTICK IN PORT";
+  for (int c = 0; kRow20[c]; ++c)
+    if (emu::Peek(uint16_t(0x0400 + 20 * 40 + 9 + c)) != MllCode(kRow20[c])) return false;
+  return true;
+}
+void MllTitleText() {
+  if (!MllTitleShown()) return;
+  uint8_t* ram = nullptr;
+  if (emu::g_native) {
+    if (emu::g_m->ops && emu::g_m->ops->ram_w) ram = emu::g_m->ops->ram_w();
+  } else {
+    size_t n = 0;
+    ram = lr::SystemRam(&n);
+    if (n < 0x10000) ram = nullptr;
+  }
+  if (!ram) return;
+  if (MllRowIs(ram, 16, 5, "     F1:START AT LEVEL")) {
+    static const char kX[] = "X OR ";
+    for (int c = 0; kX[c]; ++c) {
+      ram[0x0400 + 16 * 40 + 5 + c] = MllCode(kX[c]);
+      if (emu::g_native) c64lite::PokeColor(16 * 40 + 5 + c, c64lite::Peek(uint16_t(0xD800 + 16 * 40 + 10)));
+    }
+  }
+  if (MllRowIs(ram, 18, 1, "F5:ONE PLAYER GAME  F7:TWO PLAYER GAME")) {
+    static const char kNew[] = "A OR F5:1 PLAYER     Y OR F7:2 PLAYERS ";
+    for (int c = 0; kNew[c]; ++c) ram[0x0400 + 18 * 40 + 1 + c] = MllCode(kNew[c]);
+  }
+}
 // Pad buttons that type a game's keys on one of its screens (owner 2026-12-10; both versions, Enhanced or not: it's
 // how those screens are driven). A press holds its key until the game has acted on it - the watched byte changes -
 // or `cap` frames (watch 0: just `cap` frames): these games read a held key again after a pause and would act twice.
 // not_fire: buttons that aren't fire on that screen (fire is the screen's own action there).
 struct PadKey { uint32_t button; unsigned key; uint16_t watch; int cap; };
 struct ScreenPad { const PadKey* keys = nullptr; int n = 0; uint32_t not_fire = 0; };
+constexpr uint32_t kPadA = 1u << 0;
 constexpr uint32_t kPadB = 1u << 1, kPadX = 1u << 2, kPadY = 1u << 3, kPadLB = 1u << 4;   // (controls::Held's bits: a b x y lb ...)
 ScreenPad CurrentScreenPad() {
   ScreenPad sp;
@@ -1385,6 +1495,28 @@ ScreenPad CurrentScreenPad() {
     // a wave: F7 aborts it (s498A: one of the aborts a6E9C spent, the warp node opened - walk into it to leave)
     static const PadKey k[] = {{kPadY, RETROK_F7, 0x6E9C, 30}};
     return {k, 1, kPadY};
+  }
+  if (game == "sheep_in_space") {
+    // the opening screen (row 13 "DESIGN AND PROGRAMMING BY JEFF"): fire does nothing there - F7 (Start's key) opens
+    // the options screen, which says PRESS FIRE TO START; so A is F7 there too
+    static const char kRow13[] = "DESIGN AND PROGRAMMING";
+    bool title = true;
+    for (int c = 0; kRow13[c] && title; ++c)
+      if (emu::Peek(uint16_t(0x0400 + 13 * 40 + 6 + c)) != (uint8_t(kRow13[c]) & 0x3F)) title = false;
+    if (title) {
+      static const PadKey k[] = {{kPadA, RETROK_F7, 0, 6}};
+      return {k, 1, kPadA};
+    }
+    if (SisOptionsShown()) {   // X / Y / B = F1 / F3 / F5 (the game waits for the key's release: s78D0)
+      static const PadKey k[] = {{kPadX, RETROK_F1, 0x05DE, 12}, {kPadY, RETROK_F3, 0x062E, 12},
+                                 {kPadB, RETROK_F5, 0x067E, 12}};
+      return {k, 3, kPadB | kPadX | kPadY};
+    }
+  }
+  if (game == "metagalactic_llamas" && MllTitleShown()) {
+    // the title: fire does nothing there - A = F5 (one player, as Start), X = F1 (the start level), Y = F7 (two)
+    static const PadKey k[] = {{kPadA, RETROK_F5, 0, 6}, {kPadX, RETROK_F1, 0, 6}, {kPadY, RETROK_F7, 0, 6}};
+    return {k, 3, kPadA | kPadX | kPadY};
   }
   if (game == "ancipital") {
     // a room (a5E56 0; $1D while H's hint shows - s5E01): X = H, the hint (the game waits for H's release, shows it,
@@ -2087,14 +2219,18 @@ int main(int argc, char** argv) {
     // had the next frame's characters at this frame's fine scroll)
     // (Mama Llama: its band-2 IRQ shifts the landscape rows 3-12 from line 160 on a wrap - shown a frame early, the
     // drawn scroll went -14, -6, -6, +2 instead of -6 every frame)
+    // (Sheep in Space: the $E9 IRQ moves the ceiling's and ground's rows a cell after they're shown - a frame early
+    // they'd be drawn with the old fine X, 8 pixels out)
+    // (Metagalactic Llamas' title: its IRQ at line $AA moves the scrollers' rows 10-14 a cell just after they're shown)
     c64lite::SetRowLatch(std::string(g_ver->game) == "rmc" || std::string(g_ver->game) == "iridis_alpha" ||
-                         std::string(g_ver->game) == "mama_llama");
+                         std::string(g_ver->game) == "mama_llama" || std::string(g_ver->game) == "sheep_in_space" ||
+                         std::string(g_ver->game) == "metagalactic_llamas");
     // (the border in front of sprites, as the VIC; border_covers=0: the old look, for comparisons)
     c64lite::SetBorderCovers(settings::Num("border_covers", 1) != 0);
     // (sprites reused down the screen: drawn line by line with each line's registers)
     {
       const std::string gm = g_ver->game;
-      c64lite::SetSpriteLines(gm == "mama_llama" || gm == "batalyx" || gm == "iridis_alpha");
+      c64lite::SetSpriteLines(gm == "mama_llama" || gm == "batalyx" || gm == "iridis_alpha" || gm == "sheep_in_space");
     }
     c16lite::SetRomDir((base / "roms" / "c16").string());
     c16lite::SetRam64K(c16 && matrix);

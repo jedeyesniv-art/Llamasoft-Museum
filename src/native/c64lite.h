@@ -152,6 +152,9 @@ void SetSpriteLines(bool on);
 // X per band): fn gets the sprite and the line; true = draw that line's row moved by (dx, dy) (else
 // SetSpriteDrawOffset's). nullptr: none.
 void SetSpriteShowOffset(bool (*fn)(int sprite, int line, int* dx, int* dy));
+// RenderScreenFine with SetSpriteLines: a view's fractional offset (machine pixels) for a sprite's showing - fn gets the
+// sprite and the raster line its display starts on; false: none. nullptr: none.
+void SetSpriteFineOffset(bool (*fn)(int sprite, int line, float* dx, float* dy));
 // A view's offset for drawing sprite i in the pictures it makes (pixels; the machine's registers and collisions are
 // untouched) - until set back to 0, 0.
 // from_line (SetSpriteLines only): just the sprite's showings that start on that raster line or lower (a multiplexed
@@ -160,7 +163,8 @@ void SetSpriteDrawOffset(int i, int dx, int dy, int from_line = 0);
 // The screen as RenderScreen(out, swap, under) makes it, S times finer each way (out.scale = S), the sprites drawn at
 // fractional offsets (dx[i], dy[i] machine pixels; nullptr: none) - rounded to the fine pixels, so a sprite gliding at
 // a fraction of a pixel a frame moves on every picture. Sprites behind the background go under the picture's
-// foreground as RenderScreen's do (the machine pixel's). Not with SetSpriteLines (then: RenderScreen, offsets 0).
+// foreground as RenderScreen's do (the machine pixel's). With SetSpriteLines: dx / dy unused - each showing's offset
+// from SetSpriteFineOffset's fn.
 void RenderScreenFine(lr::Frame& out, CellFn swap, void (*under)(lr::Frame& out), int S, const float* dx,
                       const float* dy);
 void SetPcProfile(uint64_t* counts);                  // tests: CPU cycles by instruction address (+0x10000 in an IRQ)

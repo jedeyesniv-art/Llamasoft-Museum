@@ -532,14 +532,74 @@ title silent from its 2nd second (a little music gets out as it starts), effects
 - Owner 2026-12-10: Sheep in Space ships as HCR's crack (the second exception after Iridis Alpha's - no clean original
   found, and mwenge's disassembly is of it): C64/sheepinspace-c64.prg, versions sheep_in_space_c64 (VICE) and
   sheep_in_space_c64_native (c64lite, plain view, port 2), its launcher tile after Ancipital.
-- Both versions boot to the title and play (pad Start = the start key). Its attract title (the "CRACKED BY" screen)
-  starts on F1 / F7 / Space only (s71A5); the options screen ("GAME PLAY OPTIONS..PRESS FIRE TO START", F1 players,
-  F3 planetbuster charge, F5 entry level; j7BA5) on fire. The native version's full treatment (VICE comparison, pace,
-  smooth look, run-ahead, pad keys) is still to do.
+- Both versions boot to the title and play. Its opening screen (the "CRACKED BY" one) goes on to the options screen
+  on F1 / F7 (fire does nothing there); the options screen ("GAME PLAY OPTIONS..PRESS FIRE TO START", F1 players,
+  F3 planetbuster charge, F5 entry level; j7BA5, s7BCB; s78D0 waits for the key's release) starts on fire.
+
+## Native Sheep in Space (C64) (2026-12-10)
+- Matches VICE PAL in shots (title, options, play). Display: the raster IRQ (p80D2 -> j83D0) runs four bands a frame at
+  lines $41 / $70 / $B1 / $E9 (f83C8): $41 and $B1 set $D016's fine X to a21 (the ceiling, rows 2-5, and the ground,
+  rows 19-22), $70 / $E9 set it to 0; sprites 4-7 are reused in the first three bands (sets f443C/a4440,
+  a4460/a4468, f4448/a444C: X in 2-pixel units, s834D), sprites 0-3 written at $E9 for the next frame (a4460..);
+  at $E9 the scroll steps a21 by a24 (0-7 px a frame; a23 = 1 left) and past a cell copies rows 2-5 / 19-22 a cell
+  (s8485 / s855B - this copy can run on to line ~46 of the next frame). Main loop j865A (five JSRs with dividers),
+  flat out; the IRQs take ~63% of the CPU in play.
+- c64lite: sprites reused down the screen now count their DMA line by line (SpriteDmaCycles from each line's
+  registers with SetSpriteLines; it counted the frame-start registers - one use of each sprite). This took Sheep in
+  Space's main loop from ~11% fast to ~2% (by its per-pass counters a3D /9 and a4C06 /32 in the same scripted play:
+  VICE 6.90 a frame, native 7.06; it was 8.08). Mama Llama, Batalyx and Iridis Alpha (the other sprite-lines games,
+  none on a pass clock: their logic is in the IRQs, a tick a frame) - after 3000 frames of the same scripted play the
+  old and new counts leave 8-15 RAM bytes different (their main loops' own counters): their pace is as it was.
+- Settings: sprite lines and the row latch on (the $E9 copy moves the rows after they're shown); a pass clock at
+  j865A, 725 cycles a pass (the unpaced mean, evenly: 6.75 a frame against 6.77 by the pass log); Start = F7.
+- Pad: on the opening screen A is F7 too (it says nothing, but the options screen says PRESS FIRE); on the options
+  screen X / Y / B = F1 / F3 / F5, each press once (released when $05DE / $062E / $067E changes), and the rows
+  rewritten "X OR F1..PLAYERS IN GAME", "Y OR F3..PLANETBUSTER CHARGE", "B OR F5..GAME ENTRY LEVEL" (its font's dot
+  is $1C; "/" is the ceiling's tile) - both versions, the game's own row colours kept (VICE's too).
+- sis_view (smooth look): sampled at b8414 ($8414, the $E9 IRQ's start; at b8449 the copy's run-over filed samples
+  under the wrong picture): each band's sprite registers as c64lite's sprite lines had them this frame (lines $4C /
+  $7B / $BC), a glide track per sprite and band (4 + 4 x 3), RMC's Step (a step seen in picture P glides from P - 1
+  over the frames since its last, 1-2); drawn 4 x finer through a new c64lite::SetSpriteFineOffset (RenderScreenFine
+  with sprite lines: each showing's fractional offset, asked when it starts). The scroll: a21 as the picture showed
+  it plus the last frame's step (a23 / a24), glided, the ceiling's and ground's lines shifted by SetFineRowShift.
+  Measured at 5 pictures a frame: the ground at full speed (7 px a frame) 5, 6, 5, 6, 6 fine pixels a picture (was
+  28 every 5th); an enemy 3-4 (4 px frames), 5 (6 px frames), 9-10 (12 px) - its uneven 4 / 6 / 12 steps and its
+  one-frame vanish every 6 frames are the game's (the original look shows the same). At whole frames the picture is
+  the original look's exactly; 9000 frames of scripted play with run-ahead: no faults.
+
 - Owner 2026-12-10: Metagalactic Llamas added - C64/metagalacticllamas-c64.prg (the T64's program as is), versions
   metagalactic_llamas_c64 (VICE) and metagalactic_llamas_c64_native (c64lite, plain view, port 2), its tile after
   Sheep in Space. The pad's Start holds F5 for it (StartKey: its title's F1 is the start level, F5 one player).
   Both versions start on Start and play. The native's full treatment is to do.
+
+## Native Metagalactic Llamas (C64) (2026-12-10)
+- No disassembly existed for the C64 game (mwenge's metallama is the VIC-20 one): ours is disasm/metagalacticllamas_c64.asm
+  (tools/trace_dis.py over a RAM dump at frame 3000 and a PC profile of frames 10-3990 of scripted play, $4000-$6000,
+  extra entries $5CBD (IRQ) and $5944 (NMI); not in git, as the other listings).
+- A VIC-20 port: the game writes its sound to the VIC-20's registers ($900A-$900E, plain RAM here) and the IRQ (p5CBD,
+  once a frame at raster line 0) turns them into SID writes; the play field is characters, eight sprites over it.
+  The IRQ also moves sprites 3-7 (s5D68): per sprite an X countdown $1010+X (reload $1020+X) and a Y one $1018+X
+  ($1028+X); at zero X steps a unit (2 pixels: $1000+X, ASL; direction $1030+X), Y a line ($1008+X, $1038+X) - every
+  2-5 frames. Sprites 0-2 (the llama, its shots) are written by the main loop (j4863: sprite $32 at $36 / $35).
+- Main loop j4756 ($4756: s476B, j5064's check, s48D3, s4AA9, s4E73, the short delay s48C0), flat out; the IRQ ~4% of
+  the CPU. Counters $14 (/56), $1A, $20 (/16), $1B (/$27). Death: j5212 waits on $1A40 (the IRQ's flash).
+- Pace: by $14 in the same scripted play VICE 21.44 passes a frame, native 21.74 (1.4% fast). Pass clock at $4756,
+  787 cycles: 21.38.
+- mll_view (smooth look): the sprite registers sampled at each frame's end (c64lite's observer with no sync address,
+  its whole-frame call), a glide track per sprite and axis; an IRQ sprite's step glides over its own period (the
+  reload: even), a main-loop sprite's over its steps' recent average gap (1-4 frames); 4 x finer (RenderScreenFine).
+  At 5 pictures a frame: a saucer (2 px every 3 frames) 0 / 1 fine pixels a picture alternately (was 8 every 15th
+  picture), the llama ~0.7 a picture (was 2 px every 2-3 frames). The glides start a frame before their step's picture,
+  so a thing shows up to its period behind the game (run-ahead covers the llama). 9000 frames of scripted play: no
+  faults. The characters (the spiders' threads, the shots' trails) step as the game draws them.
+- The title's scrollers (rows 10-14: the high scores, the message) take $D016's fine X = $55 from the IRQ at line $82;
+  the IRQ at $AA steps $55 and at a wrap moves those rows a cell (j5F2F) - just after they're shown: drawn from the
+  frame's end, every 8th frame they jumped 8 pixels (the original look too; owner 2026-12-10 saw it). Row latch on
+  (as Sheep in Space): 1 pixel a frame through every wrap.
+- Pad: on the title fire did nothing - A = F5 (one player, as Start), X = F1 (the start level), Y = F7 (two players);
+  row 16 gets "X OR " before "F1:START AT LEVEL 01" (the level's digits stay put), row 18 becomes
+  "A OR F5:1 PLAYER     Y OR F7:2 PLAYERS" (its font: space $00, letters $20 + n, digits $10 + n, ":" $1A) - both
+  versions. The high score's name is typed on the keyboard (PLEASE TYPE YOUR NAME); with a pad it times out (TIME).
 
 ## Native Batalyx (C64) (2026-12-06)
 - Row batalyx_c64_native: port 2, PAL only (decode sheet B1: AMC II / Iridis Base / Cippy's IRQ chains overrun an

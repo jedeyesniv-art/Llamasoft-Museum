@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <cstdlib>
 #include <fstream>
 #include <iterator>
 
@@ -505,9 +506,32 @@ void CollideLine(int line) {
 // measured on VICE x64sc, a flat-out loop with sprites 42 lines tall - one sprite 4.8 cycles a line, 0+1 6.6, 0+4 9.2,
 // 7+0 9.65 (the line's end parts them), all eight 17.7). From the registers at the frame's start.
 int SpriteDmaCycles() {
+  const int lines = Lines();
+  // sprites reused down the screen (SetSpriteLines): each line's own registers, as the last frame had them - the
+  // frame-start ones would count one use of each sprite (Sheep in Space shows sprites 4-7 in three bands)
+  if (g_spr_lines && g.spr_done >= 311) {
+    double cycles = 0;
+    for (int l = 0; l < lines && l < 312; ++l) {
+      const uint8_t* R = g.spr_lines[l];
+      int run = 0;
+      for (int i = 0; i <= 8; ++i) {
+        bool shown = false;
+        if (i < 8 && (R[17] >> i & 1)) {
+          const int first = R[1 + 2 * i] + 1, h = (R[18] >> i & 1) ? 42 : 21;
+          shown = l >= first && l < first + h;
+        }
+        if (shown) {
+          ++run;
+        } else if (run) {
+          cycles += 2.0 * run + 2.7;
+          run = 0;
+        }
+      }
+    }
+    return int(cycles + 0.5);
+  }
   const uint8_t on = g.vic[0x15];
   if (!on) return 0;
-  const int lines = Lines();
   int first[8], last[8];
   for (int i = 0; i < 8; ++i) {
     first[i] = g.vic[1 + 2 * i] + 1;
@@ -564,6 +588,7 @@ int g_spr_from[8];   // (by line: the offsets only for a showing of the sprite t
 bool (*g_spr_show_fn)(int, int, int*, int*) = nullptr;   // (by line: a view's offset for each line of a sprite)
 RowFn g_row_fn = nullptr;                                 // (a view's text row at another scroll)
 float (*g_row_shift_fn)(int) = nullptr;                   // (RenderScreenFine: a row's fine shift)
+bool (*g_spr_fine_fn)(int, int, float*, float*) = nullptr;   // (RenderScreenFine + sprite lines: a showing's offset)
 // The sprites over the picture: sprite 0 on top; one with its $D01B bit set goes behind the picture's foreground.
 // SetSpriteLines: each line with its own sprite registers, a sprite shown as the VIC does - its display starts on the
 // line after the one its Y matches (enabled), runs its 21 rows (42 lines expanded) with each line's registers, and
@@ -615,6 +640,57 @@ void DrawSpritesByLine(lr::Frame& out) {
         const int pxx = kScreenX + x0 + k - 24 + ldx;
         if (pxx < 0 || pxx >= kPicW || (behind && fr[pxx])) continue;
         dst[pxx] = cols[v];
+      }
+    }
+  }
+}
+// DrawSpritesByLine S times finer (RenderScreenFine with SetSpriteLines): each showing at the view's fractional offset
+// (g_spr_fine_fn, asked when the showing starts), rounded to the fine pixels.
+void DrawSpritesByLineFine(lr::Frame& out, int S) {
+  const int W = kPicW * S, H = kPicH * S;
+  bool active[8] = {};
+  int row[8] = {}, half[8] = {}, ox[8] = {}, oy[8] = {};
+  for (int line = 0; line < 312; ++line) {
+    const uint8_t* R = g.spr_lines[line];
+    for (int i = 7; i >= 0; --i) {
+      const bool en = R[17] >> i & 1;
+      if (!en) { active[i] = false; continue; }
+      if (!active[i] && R[2 * i + 1] + 1 == line) {
+        active[i] = true; row[i] = 0; half[i] = 0;
+        float fx = 0, fy = 0;
+        if (!g_spr_fine_fn || !g_spr_fine_fn(i, line, &fx, &fy)) fx = fy = 0;
+        ox[i] = int(std::lround(fx * S));
+        oy[i] = int(std::lround(fy * S));
+      }
+      if (!active[i]) continue;
+      const int r = row[i];
+      const bool yexp = R[18] >> i & 1;
+      if (yexp) { if (half[i]++ & 1) ++row[i]; } else ++row[i];
+      if (row[i] >= 21) active[i] = false;
+      const bool xexp = R[21] >> i & 1, mc = R[20] >> i & 1, behind = R[19] >> i & 1;
+      const uint16_t data = uint16_t(R[kSprRegs + i] * 64 + r * 3);
+      const uint32_t bits = uint32_t(VicRead(data)) << 16 | uint32_t(VicRead(uint16_t(data + 1))) << 8 |
+                            VicRead(uint16_t(data + 2));
+      if (!bits) continue;
+      const int x0 = R[2 * i] | ((R[16] >> i & 1) << 8);
+      const uint32_t cols[4] = {0, kPalette[R[22] & 15], kPalette[R[24 + i] & 15], kPalette[R[23] & 15]};
+      const int w = xexp ? 48 : 24;
+      for (int sy = 0; sy < S; ++sy) {
+        const int fy = (line - kTopLine) * S + sy + oy[i];
+        if (fy < 0 || fy >= H) continue;
+        uint32_t* dst = &out.pixels[size_t(fy) * W];
+        const uint8_t* fr = &g_fore[size_t(fy / S) * kPicW];
+        for (int k = 0; k < w; ++k) {
+          const int kk = xexp ? k / 2 : k;
+          const int v = mc ? int((bits >> (22 - (kk & ~1))) & 3) : ((bits >> (23 - kk)) & 1 ? 2 : 0);
+          if (!v) continue;
+          const int base = (kScreenX + x0 + k - 24) * S + ox[i];
+          for (int s2 = 0; s2 < S; ++s2) {
+            const int fx = base + s2;
+            if (fx < 0 || fx >= W || (behind && fr[fx / S])) continue;
+            dst[fx] = cols[v];
+          }
+        }
       }
     }
   }
@@ -909,6 +985,7 @@ void SetKeyboard(bool (*held)(unsigned)) { g_keys = held; }
 void SetRowLatch(bool on) { g_row_latch = on; }
 void SetSpriteLines(bool on) { g_spr_lines = on; }
 void SetSpriteShowOffset(bool (*fn)(int sprite, int line, int* dx, int* dy)) { g_spr_show_fn = fn; }
+void SetSpriteFineOffset(bool (*fn)(int sprite, int line, float* dx, float* dy)) { g_spr_fine_fn = fn; }
 void SetTextRowFn(RowFn fn) { g_row_fn = fn; }
 void SetFineRowShift(float (*fn)(int py)) { g_row_shift_fn = fn; }
 void SetSpriteDrawOffset(int i, int dx, int dy, int from_line) {
@@ -1122,7 +1199,8 @@ void RenderScreen(lr::Frame& out, CellFn swap, void (*under)(lr::Frame& out)) { 
 void RenderScreenFine(lr::Frame& out, CellFn swap, void (*under)(lr::Frame& out), int S, const float* dx,
                       const float* dy) {
   S = std::clamp(S, 1, 8);
-  if (g_spr_lines || S == 1) { RenderInto(out, swap, nullptr, under); return; }
+  const bool by_line = g_spr_lines && g.spr_done >= 311;
+  if ((g_spr_lines && !by_line) || S == 1) { RenderInto(out, swap, nullptr, under); return; }
   g_no_sprites = true;
   RenderInto(out, swap, nullptr, under);
   g_no_sprites = false;
@@ -1150,6 +1228,7 @@ void RenderScreenFine(lr::Frame& out, CellFn swap, void (*under)(lr::Frame& out)
       }
     }
   }
+  if (by_line) { DrawSpritesByLineFine(out, S); CoverBorder(out, S); return; }
   if (!g.vic[0x15]) { CoverBorder(out, S); return; }
   uint8_t px[48];
   for (int i = 7; i >= 0; --i) {   // (sprite 0 last: on top)

@@ -241,6 +241,26 @@ bool NativePassClock(const Version& v, uint16_t* pc, int* cycles, bool* follow, 
     *cycles = 9430;
     return true;
   }
+  // Sheep in Space: main loop j865A ($865A: five JSRs, each counting its own divider down a pass), flat out; the raster
+  // IRQs (4 bands: two scrolled, sprites 4-7 reused in three) take ~63% of the CPU in play. Passes 0-19 a frame; by its
+  // per-pass counters a3D (/9) and a4C06 (/32), in the same scripted play, VICE 6.90 a frame, native unpaced 7.06
+  // (8.08 before c64lite counted the reused sprites' DMA line by line). The clock: the unpaced mean, evenly (the
+  // pass log: 6.77 unpaced, 6.75 at 725).
+  if (std::string(v.id) == "sheep_in_space_c64_native") {
+    *pc = 0x865A;
+    *cycles = 725;
+    return true;
+  }
+  // Metagalactic Llamas C64 (a VIC-20 port: its sound written to the VIC-20's registers in RAM, the IRQ turning them
+  // into SID): main loop j4756 ($4756: five JSRs and a short delay, s48C0), flat out; the IRQ (once a frame, line 0)
+  // moves sprites 3-7 on their own timers. By its per-pass counter $14 (/56) in the same scripted play: VICE 21.44
+  // passes a frame, native unpaced 21.74 (1.4% fast); at 787 cycles a pass 21.38 - VICE's, evenly (VICE has frames
+  // with no pass at all: a few slow passes - the clock spreads them).
+  if (std::string(v.id) == "metagalactic_llamas_c64_native") {
+    *pc = 0x4756;
+    *cycles = 787;
+    return true;
+  }
   if (std::string(v.id) == "hover_bovver_c64_native") {
     *pc = 0x9082;
     *cycles = 1045;
