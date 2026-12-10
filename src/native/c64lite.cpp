@@ -101,7 +101,13 @@ bool g_sync_in_irq = false;   // (SetObserver: sync_pc is in an IRQ handler)
 uint16_t g_boot_pc = 0;       // (SetBootPc: reached yet?)
 bool g_boot_reached = false;
 uint16_t g_sync_pc = 0;
-uint16_t g_sync_also[2] = {0, 0};          // (AddSyncPc: more sync addresses)
+uint16_t g_sync_also[4] = {0, 0, 0, 0};    // (AddSyncPc: more sync addresses)
+bool IsSyncPc(uint16_t pc) {
+  if (pc == g_sync_pc) return true;
+  for (uint16_t a : g_sync_also)
+    if (a && pc == a) return true;
+  return false;
+}
 uint32_t g_sync_count = 0;                // (SyncCount)                  // the observer's moment: the CPU at this address (0: every slice)
 uint16_t g_free_pc = 0, g_pass_pc = 0, g_log_pc = 0;
 int g_pass_cycles = 0;
@@ -612,6 +618,34 @@ void DrawSpritesByLine(lr::Frame& out) {
     }
   }
 }
+// The side border in front of everything (as the VIC draws it): each row's display window - pixels kScreenX + [*x0, *x1)
+// of the picture (38 columns: 7 .. 311); empty for rows outside the display's lines, left alone: the top / bottom border
+// is a flip-flop games open (Laser Zone's llamas, Batalyx's camel show there), not modelled here.
+bool g_cover_border = true;
+void DisplayWindow(int py, int* x0, int* x1) {
+  *x0 = *x1 = 0;
+  const uint8_t* r = RowRegs(py);
+  const int sy = py - kScreenY;
+  if (sy < 0 || sy >= 200 || !(r[6] & 0x10)) return;
+  *x0 = (r[0] & 8) ? 0 : 7;
+  *x1 = (r[0] & 8) ? 320 : 311;
+}
+// The border painted again over what was drawn after it (sprites, a view's glyphs) - out at scale S (1 or finer).
+void CoverBorder(lr::Frame& out, int S) {
+  if (!g_cover_border) return;
+  const int W = kPicW * S;
+  for (int py = 0; py < kPicH; ++py) {
+    int x0 = 0, x1 = 0;
+    DisplayWindow(py, &x0, &x1);
+    const uint32_t b = kPalette[RowRegs(py)[2] & 15];
+    if (x1 <= x0) continue;
+    for (int k = 0; k < S; ++k) {
+      uint32_t* row = &out.pixels[size_t(py * S + k) * W];
+      std::fill(row, row + (kScreenX + x0) * S, b);
+      std::fill(row + (kScreenX + x1) * S, row + W, b);
+    }
+  }
+}
 void DrawSprites(lr::Frame& out) {
   if (out.width != uint32_t(kPicW) || out.height != uint32_t(kPicH)) return;
   if (g_spr_lines && g.spr_done >= 311) { DrawSpritesByLine(out); return; }
@@ -766,7 +800,10 @@ void RenderInto(lr::Frame& out, CellFn swap, BgFn bgfn = nullptr, void (*under)(
     }
   }
   if (under) under(out);
-  if (!g_no_sprites) DrawSprites(out);
+  if (!g_no_sprites) {
+    DrawSprites(out);
+    CoverBorder(out, 1);
+  }
 }
 
 void Render() { RenderInto(g_frame, nullptr); }
@@ -795,6 +832,7 @@ bool LoadRoms(std::string* err) {
 }  // namespace
 
 void SetRomDir(const std::string& dir) { g_rom_dir = dir; }
+void SetBorderCovers(bool on) { g_cover_border = on; }
 
 bool Load(const std::string& prg, uint16_t start, std::string* err) {
   (void)start;
@@ -1000,8 +1038,7 @@ void RunFrame() {
       free_run = 0;
     }
     // (at the sync address: once a pass - not again when an IRQ taken there returns to it)
-    if (g_observer && (g_sync_pc ? (g.cpu.pc == g_sync_pc || (g_sync_also[0] && g.cpu.pc == g_sync_also[0]) ||
-                                    (g_sync_also[1] && g.cpu.pc == g_sync_also[1])) &&
+    if (g_observer && (g_sync_pc ? IsSyncPc(g.cpu.pc) &&
                                        (!was_irq || g_sync_in_irq)
                                  : slice >= kSliceCycles)) {
       slice = 0;
@@ -1065,7 +1102,7 @@ uint32_t SyncCount() { return g_sync_count; }
 void SetObserver(void (*observer)(double), uint16_t sync_pc) {
   g_observer = observer;
   g_sync_pc = sync_pc;
-  g_sync_also[0] = g_sync_also[1] = 0;
+  for (uint16_t& a : g_sync_also) a = 0;
   g_sync_in_irq = false;
 }
 void AddSyncPc(uint16_t pc) {
@@ -1121,6 +1158,7 @@ void RenderScreenFine(lr::Frame& out, CellFn swap, void (*under)(lr::Frame& out)
       }
     }
   }
+  CoverBorder(out, S);
 }
 int BgWriteLines(const uint16_t** lines) {
   *lines = g.bgw_last;

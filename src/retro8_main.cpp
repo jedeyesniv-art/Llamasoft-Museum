@@ -641,9 +641,55 @@ void ApplyBugFixes() {
   }
 }
 
+// games8::PadTexts: always (the words only).
+void ApplyPadTexts() {
+  static const auto fixes = games8::PadTexts(*g_ver);
+  if (fixes.empty()) return;
+  uint8_t* ram = nullptr;
+  if (emu::g_native) {
+    if (emu::g_m->ops && emu::g_m->ops->ram_w) ram = emu::g_m->ops->ram_w();
+  } else {
+    size_t n = 0;
+    ram = lr::SystemRam(&n);
+    if (n < 0x10000) ram = nullptr;
+  }
+  if (!ram) return;
+  for (const auto& f : fixes) {
+    bool match = true;
+    for (size_t k = 0; k < f.was.size() && match; ++k) match = ram[uint16_t(f.addr + k)] == f.was[k];
+    if (match)
+      for (size_t k = 0; k < f.fixed.size(); ++k) ram[uint16_t(f.addr + k)] = f.fixed[k];
+  }
+}
+
+// Setting music = off: the game's own music switch held off (games8::MusicSwitchOf); turned on again, set on once.
+void ApplyMusicSwitch() {
+  static games8::MusicSwitch sw;
+  static const bool has = games8::MusicSwitchOf(*g_ver, &sw);
+  static int was_off = -1;
+  if (!has) return;
+  const bool off = settings::Str("music", "on") == "off";
+  if (!off && was_off != 1) { was_off = 0; return; }   // (on, and never off: the game's own, its M key)
+  uint8_t* ram = nullptr;
+  if (emu::g_native) {
+    if (emu::g_m->ops && emu::g_m->ops->ram_w) ram = emu::g_m->ops->ram_w();
+  } else {
+    size_t n = 0;
+    ram = lr::SystemRam(&n);
+    if (n < 0x10000) ram = nullptr;
+  }
+  if (!ram) return;
+  for (size_t k = 0; k < sw.check.size(); ++k)
+    if (ram[uint16_t(sw.check_at + k)] != sw.check[k]) return;   // (not in memory yet)
+  ram[sw.flag] = off ? sw.off : sw.on;
+  was_off = off ? 1 : 0;
+}
+
 void RunFrame() {
   ApplyCartFixes();
+  ApplyMusicSwitch();
   ApplyBugFixes();
+  ApplyPadTexts();
   HbOptionsText();
   if (g_native) {   // (the settings may change in the menu)
     games8::SlowRule slow{};
@@ -889,12 +935,12 @@ SDL_Scancode ScancodeOf(unsigned k) {
 }
 
 bool g_window_keys = false;   // the real keyboard counts (not headless, menu closed)
-unsigned g_hb_key = 0;   // (Hover Bovver's options screen: the F key a pad button holds - HoverBovverOptions)
+unsigned g_pad_key = 0;   // (a key a pad button is typing on a game's screen - PadKeyPresses)
 bool KeyHeld(unsigned k) {
   for (auto& t : g_keys)
     if (t.what == int(k) && g_frame_now >= t.frame && g_frame_now < t.frame + t.len) return true;
   if (g_start_held && k == StartKey()) return true;
-  if (g_hb_key && k == g_hb_key) return true;
+  if (g_pad_key && k == g_pad_key) return true;
   if (!g_window_keys) return false;
   const SDL_Scancode sc = ScancodeOf(k);
   if (sc == SDL_SCANCODE_UNKNOWN) return false;
@@ -964,9 +1010,22 @@ uint16_t TapDirections() {
   const float dz = float(std::clamp(settings::Num("stick_inner", 0.24), 0.02, 0.6));
   return g_tap.Update(g_grid_in.x, g_grid_in.y, g_grid_in.pad_dx, g_grid_in.pad_dy, dz);
 }
-void CtrlSave() { g_grid_saved = g_grid; g_tap_saved = g_tap; }
-void CtrlRestore() { g_grid = g_grid_saved; g_tap = g_tap_saved; }
+// Mama Llama's map stick (MamaMapStick, below): a push = a 2-frame pulse, held: repeats after 14 frames, every 6.
+constexpr uint16_t kStickDirs = (1u << lr::UP) | (1u << lr::DOWN) | (1u << lr::LEFT) | (1u << lr::RIGHT);
+struct MapStick { int last = 0, held = 0; } g_mms, g_mms_saved;
+bool g_mms_on = false;   // (on the map this frame)
+int g_mms_dir = -1;      // (this frame's direction: lr::UP ... or -1)
+uint16_t MamaMapPulse(int d) {
+  if (d < 0) { g_mms = MapStick{}; return 0; }
+  if (d + 1 != g_mms.last) g_mms.last = d + 1, g_mms.held = 0;
+  constexpr int kPulse = 2, kFirst = 14, kEvery = 6;
+  const int h = g_mms.held++;
+  return (h < kPulse || (h >= kFirst && (h - kFirst) % kEvery < kPulse)) ? uint16_t(1u << d) : 0;
+}
+void CtrlSave() { g_grid_saved = g_grid; g_tap_saved = g_tap; g_mms_saved = g_mms; }
+void CtrlRestore() { g_grid = g_grid_saved; g_tap = g_tap_saved; g_mms = g_mms_saved; }
 uint16_t CtrlAheadButtons() {
+  if (g_mms_on) return uint16_t((g_buttons & ~kStickDirs) | MamaMapPulse(g_mms_dir));
   if (!UseGrid()) return g_buttons;
   return uint16_t((g_buttons & ~g_grid_out) | (UseTaps() ? TapDirections() : GridDirections()));
 }
@@ -1241,10 +1300,9 @@ uint16_t LaserZoneAssist(uint16_t b, float x, float y, bool vic) {
   return b;
 }
 
-// Hover Bovver's options screen (j7CDE: "USE F1,3,5 TO SET VALUES.. F7 TO START" at row 10, the values at row 13:
-// lawn $0615, players $0622, sticks $062E; it reads $C5 then waits ~15 frames). Owner 2026-12-10: the pad's X / Y / B
-// are F1 / F3 / F5 there (fire - A - or Start: F7, below), and the screen says so (both versions, Enhanced or not: it
-// tells what the controls do). A press holds its key until the game has stepped that value (one step a press).
+// Hover Bovver's options screen (j7CDE: "USE F1,3,5 TO SET VALUES.. F7 TO START" at row 10, the values at row 13).
+// Owner 2026-12-10: the pad's X / Y / B are F1 / F3 / F5 there (PadKeyPresses; fire - A - or Start: F7, ReadPad),
+// and the screen says so.
 constexpr uint16_t kHbRow10 = 0x0400 + 10 * 40, kHbRow13 = 0x0400 + 13 * 40;
 bool HbOptionsShown() {
   if (!g_ver || std::string(g_ver->game) != "hover_bovver" || !emu::CanPeek()) return false;
@@ -1283,29 +1341,80 @@ void HbOptionsText() {
     }
   }
 }
-uint32_t HoverBovverOptions(uint32_t pad_held) {
+// Pad buttons that type a game's keys on one of its screens (owner 2026-12-10; both versions, Enhanced or not: it's
+// how those screens are driven). A press holds its key until the game has acted on it - the watched byte changes -
+// or `cap` frames (watch 0: just `cap` frames): these games read a held key again after a pause and would act twice.
+// not_fire: buttons that aren't fire on that screen (fire is the screen's own action there).
+struct PadKey { uint32_t button; unsigned key; uint16_t watch; int cap; };
+struct ScreenPad { const PadKey* keys = nullptr; int n = 0; uint32_t not_fire = 0; };
+constexpr uint32_t kPadB = 1u << 1, kPadX = 1u << 2, kPadY = 1u << 3;   // (controls::Held's bits: a b x y ...)
+ScreenPad CurrentScreenPad() {
+  ScreenPad sp;
+  if (!g_ver || !emu::CanPeek()) return sp;
+  const std::string game = g_ver->game;
+  if (game == "hover_bovver" && HbOptionsShown()) {
+    // the options screen: lawn $0615, players $0622, sticks $062E (it reads $C5, then waits ~15 frames)
+    static const PadKey k[] = {{kPadX, RETROK_F1, 0x0615, 40}, {kPadY, RETROK_F3, 0x0622, 40},
+                               {kPadB, RETROK_F5, 0x062E, 40}};
+    return {k, 3, kPadB | kPadX | kPadY};
+  }
+  if (game == "mama_llama") {
+    // mode a6D24 ($6D24): 2 the title, 1 the map, 0 a wave (decode sheet 2)
+    const uint8_t mode = emu::Peek(0x6D24);
+    if (mode == 2) {   // the title: Space = the next preset (then a ~9-frame delay: s5889)
+      static const PadKey k[] = {{kPadX, RETROK_SPACE, 0, 4}};
+      return {k, 1, kPadX};
+    }
+    if (mode == 1) {   // the map (s4F01): F1 enter (the mode changes), F3 / F5 plant / collect (cell 99: $7DFF)
+      static const PadKey k[] = {{kPadX, RETROK_F1, 0x6D24, 12}, {kPadY, RETROK_F3, 0x7DFF, 12},
+                                 {kPadB, RETROK_F5, 0x7DFF, 12}};
+      return {k, 3, kPadB | kPadX | kPadY};
+    }
+    // a wave: F7 aborts it (s498A: one of the aborts a6E9C spent, the warp node opened - walk into it to leave)
+    static const PadKey k[] = {{kPadY, RETROK_F7, 0x6E9C, 30}};
+    return {k, 1, kPadY};
+  }
+  return sp;
+}
+uint32_t PadKeyPresses(uint32_t pad_held) {
+  static const PadKey* table = nullptr;
   static unsigned key = 0;
   static uint16_t addr = 0;
   static uint8_t was = 0;
   static int until = -1;
   static uint32_t last = 0;
-  if (!HbOptionsShown()) {
-    key = 0, g_hb_key = 0, last = pad_held;
-    return pad_held;
-  }
-  constexpr uint32_t kB = 1u << 1, kX = 1u << 2, kY = 1u << 3;
+  const ScreenPad sp = CurrentScreenPad();
+  if (sp.keys != table) table = sp.keys, key = 0, last = pad_held;   // (another screen: presses from here on)
   const uint32_t pressed = pad_held & ~last;
   last = pad_held;
-  if (!key) {
-    if (pressed & kX) key = RETROK_F1, addr = 0x0615;
-    else if (pressed & kY) key = RETROK_F3, addr = 0x0622;
-    else if (pressed & kB) key = RETROK_F5, addr = 0x062E;
-    if (key) was = emu::Peek(addr), until = g_frame_now + 40;
-  } else if (emu::Peek(addr) != was || g_frame_now >= until) {
-    key = 0;   // (stepped: let go - the game's ~15-frame wait would step it again)
-  }
-  g_hb_key = key;
-  return pad_held & ~(kB | kX | kY);   // (not fire here: fire is F7, start)
+  if (key && ((addr && emu::Peek(addr) != was) || g_frame_now >= until)) key = 0;
+  if (!key)
+    for (int i = 0; i < sp.n; ++i)
+      if (pressed & sp.keys[i].button) {
+        key = sp.keys[i].key, addr = sp.keys[i].watch, until = g_frame_now + sp.keys[i].cap;
+        was = addr ? emu::Peek(addr) : 0;
+        break;
+      }
+  g_pad_key = key;
+  return pad_held & ~sp.not_fire;
+}
+
+// Mama Llama's map (mode a6D24 = 1; Enhanced - owner 2026-12-10: "hard to pick a square on purpose"): s4A84 acts on
+// the stick at once (an arrow a cell, or with fire a row / column slid), then pauses ~3.6 frames (j4A9C) and reads it
+// again - held, it stepped every 4-5 frames, so a push a little long went a square too far. Here a push is a 2-frame
+// pulse = one step (or one slide); held, it repeats after 14 frames, then every 6 (a menu's repeat). One axis at a
+// time (the game takes left / right before up / down anyway): the d-pad, else the stick past half way, its larger axis.
+// (Run-ahead asks again for each frame it runs on - CtrlAheadButtons - so its prediction sees the pulse end too.)
+uint16_t MamaMapStick(uint16_t b, float sx, float sy, int pdx, int pdy) {
+  if (emu::Peek(0x6D24) != 1) { g_mms = MapStick{}, g_mms_on = false; return b; }
+  int d = -1;
+  if (pdx) d = pdx < 0 ? lr::LEFT : lr::RIGHT;
+  else if (pdy) d = pdy < 0 ? lr::UP : lr::DOWN;
+  else if (std::max(std::fabs(sx), std::fabs(sy)) > 0.5f)
+    d = std::fabs(sx) >= std::fabs(sy) ? (sx < 0 ? lr::LEFT : lr::RIGHT) : (sy < 0 ? lr::UP : lr::DOWN);
+  g_mms_on = true;
+  g_mms_dir = d;
+  return uint16_t((b & ~kStickDirs) | MamaMapPulse(d));
 }
 
 uint16_t ReadPad(SDL_Gamepad* pad, const bool* keys) {
@@ -1314,7 +1423,7 @@ uint16_t ReadPad(SDL_Gamepad* pad, const bool* keys) {
   uint32_t pad_held = controls::Held(pad);
   for (auto& t : g_padbtns)
     if (g_frame_now >= t.frame && g_frame_now < t.frame + t.len) pad_held |= 1u << t.what;
-  pad_held = HoverBovverOptions(pad_held);
+  pad_held = PadKeyPresses(pad_held);
   auto fn_held = [&](int f) {
     if (controls::FnHeld(pad_held, f)) return true;
     for (auto& t : g_fns)
@@ -1382,6 +1491,8 @@ uint16_t ReadPad(SDL_Gamepad* pad, const bool* keys) {
   }
   if (emu::g_native && emu::Enhanced() && emu::CanPeek() && std::string(g_ver->game) == "laser_zone")
     b = LaserZoneAssist(b, stick_x, stick_y, g_ver->system == games8::System::Vic20);
+  if (emu::Enhanced() && emu::CanPeek() && std::string(g_ver->game) == "mama_llama")
+    b = MamaMapStick(b, stick_x, stick_y, pad_dx, pad_dy);
   LogInput(stick_x, stick_y, pad_dx, pad_dy, b);
   (void)keys;   // the keyboard goes to the machine itself (KeyHeld)
   return b;
@@ -1681,6 +1792,13 @@ void InstallMenu(bool from_launcher) {
     if (g_ver->system == games8::System::Atari8)
       p.Choice("Status line colour", "text_colour", {"steady", "cycling"}, {"Steady", "Cycling (original)"});
   }
+  {
+    games8::MusicSwitch sw;
+    if (games8::MusicSwitchOf(*g_ver, &sw)) {
+      p.Header("SOUND");
+      p.Choice("Music", "music", {"on", "off"}, {"On", "Off (sound effects only)"});
+    }
+  }
   p.Header("PICTURE");
   p.Button("Fullscreen", menu::kToggleFullscreen);
   p.Choice("Scaling", "picture_filter", {"sharp", "smooth"}, {"Sharp pixels", "Smooth (bilinear)"});
@@ -1945,7 +2063,12 @@ int main(int argc, char** argv) {
     // (rows the raster has passed keep their codes for the frame: the games that rewrite them behind the raster)
     // (Iridis Alpha: its frame work rewrites the planet rows from line ~181, after they're shown - else the picture
     // had the next frame's characters at this frame's fine scroll)
-    c64lite::SetRowLatch(std::string(g_ver->game) == "rmc" || std::string(g_ver->game) == "iridis_alpha");
+    // (Mama Llama: its band-2 IRQ shifts the landscape rows 3-12 from line 160 on a wrap - shown a frame early, the
+    // drawn scroll went -14, -6, -6, +2 instead of -6 every frame)
+    c64lite::SetRowLatch(std::string(g_ver->game) == "rmc" || std::string(g_ver->game) == "iridis_alpha" ||
+                         std::string(g_ver->game) == "mama_llama");
+    // (the border in front of sprites, as the VIC; border_covers=0: the old look, for comparisons)
+    c64lite::SetBorderCovers(settings::Num("border_covers", 1) != 0);
     // (sprites reused down the screen: drawn line by line with each line's registers)
     {
       const std::string gm = g_ver->game;

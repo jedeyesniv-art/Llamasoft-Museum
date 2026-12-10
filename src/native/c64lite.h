@@ -42,6 +42,8 @@ constexpr int kPicW = 384, kPicH = 272, kScreenX = 32, kScreenY = 36;
 // $0801 - a SYS line - or a T64 tape image's first program): the machine boots, the program is put in RAM when BASIC is READY and RUN typed (as VICE's
 // autostart; the boot runs inside Load, unseen). (`start` is unused - kept for the callers.)
 void SetRomDir(const std::string& dir);
+// The border drawn in front of sprites / views' glyphs, as the VIC has it (default on; off: the old look, for checks).
+void SetBorderCovers(bool on);
 bool Load(const std::string& prg, uint16_t start, std::string* err);
 void SetJoystick(int port, uint16_t retropad_bits);   // port 1 or 2: up / down / left / right / fire (B)
 void SetKeyboard(bool (*held)(unsigned retrok));      // the keyboard (the C64's matrix)
@@ -58,7 +60,7 @@ double Clock();
 void SetObserver(void (*observer)(double clock), uint16_t sync_pc = 0);
 // After SetObserver: sync_pc is code an IRQ handler runs (a game whose logic is all in its raster IRQs).
 void SetObserverInIrq(bool on);
-// After SetObserver: one more sync address (up to two; SetObserver clears them) - the observer is told at any of them
+// After SetObserver: one more sync address (up to four; SetObserver clears them) - the observer is told at any of them
 // and reads Pc() to know which.
 void AddSyncPc(uint16_t pc);
 uint8_t Sp();    // ... and its stack pointer

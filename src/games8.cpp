@@ -5,6 +5,8 @@
 // (pass clock, free routines, player position, skips ...) are filled in per native port; empty = the defaults.
 #include "games8.h"
 
+#include <cstring>
+
 namespace games8 {
 
 namespace {
@@ -261,6 +263,40 @@ bool SlowerOnPal(const Version& v) {
   // (measured: Laser Zone VIC-20 ~58 passes a frame NTSC = 3470 a second, ~75 PAL = 3760: 8% faster on PAL; AMC C64's
   // mountain steps a second at full speed VICE 11.95 NTSC / 11.50 PAL, native 12.75 / 12.05)
   return v.system == System::C64;
+}
+
+bool MusicSwitchOf(const Version& v, MusicSwitch* out) {
+  // Mama Llama: a118D <> 0 = the player (j64FD) silences voices 1-2 and returns - all its music (title, map, waves) off,
+  // the sound effects (voice 3, their own code) on. The game's M key (in a wave) flips it.
+  if (std::string(v.game) == "mama_llama") {
+    *out = MusicSwitch{0x118D, 0xFF, 0x00, 0x64FD, {0xAD, 0x8D, 0x11}};   // (j64FD: LDA $118D)
+    return true;
+  }
+  return false;
+}
+
+std::vector<RamFix> PadTexts(const Version& v) {
+  std::vector<RamFix> out;
+  // (a fixed-length ASCII string in the game's data: the old words and the new, padded with spaces)
+  auto text = [&](uint16_t addr, const char* was, const char* now) {
+    const size_t n = std::strlen(was);
+    RamFix f{addr, std::vector<uint8_t>(was, was + n), std::vector<uint8_t>(n, ' ')};
+    for (size_t k = 0; k < n && now[k]; ++k) f.fixed[k] = uint8_t(now[k]);
+    out.push_back(f);
+  };
+  if (std::string(v.game) == "mama_llama") {
+    // The map's key lines (s4D... -> rows 22-24, 31 characters each: f4E09-f4EE2). Its font has no punctuation (those
+    // codes are pictures): "X OR F1 ..."; "DEVICE" dropped where the line would overflow, from all four alike.
+    text(0x4E09, "F1  CANNOT ENTER THIS LEVEL    ", "X OR F1 CANNOT ENTER THIS LEVEL");
+    text(0x4E28, "F1  ENTER CURRENT LEVEL        ", "X OR F1 ENTER CURRENT LEVEL");
+    text(0x4E47, "F3  PLANT RETROGENESIS DEVICE  ", "Y OR F3 PLANT RETROGENESIS");
+    text(0x4E66, "F3  COLLECT RETROGENESIS DEVICE", "Y OR F3 COLLECT RETROGENESIS");
+    text(0x4E85, "F3  NOT ACTIVE    NO RETROS    ", "Y OR F3 NOT ACTIVE  NO RETROS");
+    text(0x4EA4, "F5  PLANT ANTIGENESIS DEVICE   ", "B OR F5 PLANT ANTIGENESIS");
+    text(0x4EC3, "F5  COLLECT ANTIGENESIS DEVICE ", "B OR F5 COLLECT ANTIGENESIS");
+    text(0x4EE2, "F5  NOT ACTIVE    NO ANTIS     ", "B OR F5 NOT ACTIVE  NO ANTIS");
+  }
+  return out;
 }
 
 std::vector<RamFix> BugFixes(const Version& v) {

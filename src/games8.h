@@ -62,6 +62,18 @@ struct RamFix {
   std::vector<uint8_t> was, fixed;
 };
 std::vector<RamFix> BugFixes(const Version& v);
+// A game's own text rewritten to name the pad's buttons as well as its keys (owner 2026-12-10: "controller buttons or
+// F keys"): RAM patches as BugFixes', applied always (both versions; not a setting - they only change words).
+std::vector<RamFix> PadTexts(const Version& v);
+// A game's own music switch (setting music = off): the byte at *flag is held at *off while the game is in memory (the
+// bytes *check_at = check: its player's code). The game's own key may still flip it while music = on.
+struct MusicSwitch {
+  uint16_t flag = 0;
+  uint8_t off = 0, on = 0;
+  uint16_t check_at = 0;
+  std::vector<uint8_t> check;
+};
+bool MusicSwitchOf(const Version& v, MusicSwitch* out);
 // Setting video = auto: true = the game runs slower on a PAL machine than on NTSC (owner 2026-12-06: the slower one) -
 // the C64 (its PAL CPU is slower, its frame longer); the VIC-20 and C16 run faster on PAL (flat-out games).
 bool SlowerOnPal(const Version& v);

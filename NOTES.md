@@ -375,6 +375,90 @@ mwenge's commented source: reference\hellgate\src\hellgate.asm (its labels below
   JMP s41E3; $1191-$11DD never ran in a --pcprof of boot, title, map, a level) and j40E5's JSR s41E3 at $4147 ->
   JSR $1191. Checked: VICE and native title / map black as Lemon64's; bug_fixes=off: purple again; a level as before.
 
+## Mama Llama on the pad (owner 2026-12-10)
+- retro8 PadKeyPresses / CurrentScreenPad (shared with Hover Bovver's options now): per game and screen a table of
+  pad button -> key, held until a watched byte changes (or a cap), and the buttons that aren't fire there. Both
+  versions, Enhanced on or off. By Mama Llama's mode a6D24 ($6D24):
+  - title (2): X = Space, the next preset (4 frames: s5889's ~9-frame delay follows). W / S / G / R / A / N (each
+    setting) stay keyboard only.
+  - map (1): X = F1 enter (watch $6D24), Y = F3 retrogenesis, B = F5 antigenesis (watch cell 99, $7DFF): a held F3
+    planted then collected again ~4 frames later (j4A9C's delay, then s4F01 reads $C5 again) - one action a press now.
+    X / Y / B aren't fire there (fire + a direction rotates a row / column: A). Start = F1 as before.
+  - a wave (0): Y = F7 abort (watch the aborts a6E9C, cap 30). NB F7 doesn't leave the wave: s498A spends an abort
+    and opens the warp node (a4A41 = $81, "WARP NODE NOW ACTIVE") - walk a llama into it. Refused with no aborts
+    left, in warp mode already, or paused. A 10-frame F7 can miss (keys read every 80 passes, slow under the IRQ).
+- The map's key lines (8 strings of 31 characters, f4E09-f4EE2, chosen by cell 99's state) rewritten as games8::
+  PadTexts (always applied; matched byte for byte): "X OR F1 ENTER CURRENT LEVEL", "Y OR F3 PLANT RETROGENESIS",
+  "B OR F5 COLLECT ANTIGENESIS" ... - the font has no punctuation ($2C-$3F are pictures), and "DEVICE" went from
+  all four plant / collect lines (one overflowed).
+- Checked natively: Y planted once (retros 4 -> 3, cell $43 -> $79; X then "CANNOT ENTER" - the game's rule for a
+  cell with a device), X entered a clean cell, Y aborted (aborts 6 -> 5, warp on), X stepped one preset. VICE: the
+  legend and X entering. Hover Bovver's options still step 3 / 2 / 2.
+- (Earlier "a 5-frame Start didn't enter": wrong - it did; the shot caught the map after the idle llamas died.)
+- The map's cursor (owner 2026-12-10: "hard to pick a square on purpose ... will jump a square sometimes"). s4A84:
+  the row arrow (left, a4A83: up / down) and the column arrow (bottom, a4A82: left / right), 0-9, wrapping; fire + a
+  direction slides that row / column a cell (j4B65 / j4C21). The devices always go on cell 99 (bottom right) and
+  travel with their cell. The game steps at once, then pauses (j4A9C, X = $30 x 256: ~3.1 frames) and reads again -
+  held, a step every 4-5 frames: a push a little long went a square too far (and Enhanced's pulsed analog stick made
+  it erratic).
+  - Input (retro8 MamaMapStick, Enhanced, mode 1 only): a push = a 2-frame pulse = one step / one slide; held:
+    repeats after 14 frames, then every 6. One axis (d-pad first; else the stick past 0.5, its larger axis). Run-ahead
+    asks it again per predicted frame (CtrlAheadButtons, its state saved / restored with the grid stick's) - else the
+    prediction held the push through the pause and showed a second step for a frame. Measured: 5 flicks = 5 steps,
+    60 frames held = 9, a stick push = 1, fire + push = row 9 slid one cell.
+  - Look (ml_view): a4A82 / a4A83 tracked at the map loop b6D16 and at j4A9C (the pause: no passes for ~3 frames),
+    glided 16 px a cell; while the screen shows both arrow blocks where the game has them ($60-$63 / $64-$67), those
+    cells are drawn as the game's blank block ($68-$6B, same corner) and the arrows drawn at the glided place.
+    Measured: a flick 1, 8, 11, 14, 15, 16, 17 px over 6 frames; held ~3 px a frame with 1-2 frame rests. Slides of
+    rows / columns are still whole-cell jumps (as the game).
+
+## Mama Llama: the wave's picture (owner 2026-12-10: "backgrounds scroll choppily, glitches at the edge of the
+## screen, enemy and llamas appear to move at a low frame rate")
+Measured in a wave, walking right (scroll speed 6 = 6 px a frame; logs: $12 column, $11 half, $0E fine X):
+- The scroll's DRAWN step went -14, -6, -6, +2 (repeating) though the game's position moved 6 every frame. The band-2
+  IRQ (line 160) shifts the landscape rows 3-12 a character when the fine scroll wraps - after the raster has shown them;
+  we drew the whole screen from memory at the frame's end, so those rows showed a frame early at the old fine scroll.
+  Fix: c64lite's row latch (the rows as the raster showed them, as RMC / Iridis Alpha) on for mama_llama. Now -6 every
+  frame, as VICE.
+- Sprites drew over the side borders (the mountains, enemies coming on): c64lite painted the 38-column border, then
+  the sprites over it. Now CoverBorder repaints the side border after the sprites (both render paths), per line from
+  that line's $D016, inside the display's lines only - the top / bottom border is a flip-flop that games open (Laser
+  Zone's llamas above / below the play area, Batalyx's camel under the title): a first try that covered it per row hid
+  those, so it's left as drawn. Mama Llama: 26,750 sprite pixels in the side borders over 51 frames -> 0. Every C64
+  native game changes only in its side borders (shots with --set=border_covers=0 / 1, 14 per game): sprites sliding on
+  / off, which a C64 hides.
+- Not faults (VICE the same): the block rows' colour cycles through $D023 every 2 frames (f42EE: 0, 6, 2, 4, 5, 3,
+  7, 1, ... - black for 2-4 frames); the enemies move every frame (enemy X / Y at $496C / $4973 each frame), the
+  llamas stay put on screen (walk frame $46B0 every ~1.7 frames: the game's own).
+- Between pictures (owner 2026-12-10: "let's see if we can add the in-between frames"), ml_view, look = smooth: a 50 Hz
+  picture on a 60 Hz+ display repeated one every few refreshes (the landscape's 6 px steps juddered). Now, as ia_view:
+  - each picture's state is sampled at j42C8 (every IRQ band's end) with a05 = 0 - band 0's work done, line ~32-45 of
+    its frame, labelled floor(clock) + 1: the scroll S = 8(H - 38) - a0E (H = a12 * 2 + a11; screen column c shows map
+    half H - 38 + c - found by matching dumps: 0 mismatches but column 39 walking right, which the game leaves a copy of
+    38: s43FC draws the new column at 39, then s4365 copies 1-39 down), unwrapped (the map is 4096 px), and $D000-$D010,
+    $D015 (sprites 0-3 enemies placed by band 0, 4 the zapper from band 2 before, 5-7 the mountains);
+  - the landscape rows 3-12 drawn from the map (page a25 + map row, offset $43E1 + map column, the byte's lo nibble * 4
+    + $40 + half * 2 (+1 lower row), colour hi nibble) at S between the two pictures (c64lite::SetTextRowFn), while
+    the sample found the screen holding the map (a check each sample, 390 cells: false only for ~55 frames as a wave's
+    landscape materialises - drawn as the game has it then). From the map, the left edge's a0E-pixel gap has its column
+    and column 39 its own cells;
+  - sprites 0-4 between their two places (a step over 24 px: as the game); the mountains at the in-between S: they
+    step 2 px a wrap (s4636 / s4648), so x + 2W is constant (W = H - 38 = (S + a0E) / 8) and the view draws
+    x + 2W - (S + 4) / 4 - at a picture's own moment within a pixel of the game's;
+  - the llamas keep their jump glide (main-loop observer); kids' spacing, walk frames, ground stripes: the game's.
+  Needed c64lite: four extra sync addresses (was two). Measured, 5 pictures a frame: landscape 1, 2, 1, 1, 1 px a picture
+  (6 a frame; walking left at 4 a frame 2, 1, 2, 1), mountains 1 px every 3-4, an enemy 1-2 px easing; run-ahead the
+  same; at a frame's own moment the picture is the game's (but the mountains, <= 1 px). 8,750 busy frames (waves, map,
+  deaths) with run-ahead: no faults.
+
+## Mama Llama: music off (owner 2026-12-10: "a toggle to the menu to turn the music off? It's so bad!")
+The game has its own switch: a118D <> 0 and the player (j64FD, from the IRQ every 2nd frame - title, map, waves)
+silences voices 1-2 and returns before any of its work (voice 3's music too); the sound effects are their own code on
+voice 3. Its M key (in a wave) flips it (b54FA). Menu SOUND > Music (on / off; games8::MusicSwitchOf, both versions):
+off holds $118D at $FF each frame once the player is in memory ($64FD = LDA $118D); back on sets 0 once, then leaves it
+to the game (M works with music on). Measured (RMS): native title 4230 -> 4, a wave 2667 -> 144 (the effects); VICE
+title silent from its 2nd second (a little music gets out as it starts), effects in the waves.
+
 ## Native Batalyx (C64) (2026-12-06)
 - Row batalyx_c64_native: port 2, PAL only (decode sheet B1: AMC II / Iridis Base / Cippy's IRQ chains overrun an
   NTSC frame - half speed and flicker). The packed file runs natively (its decruncher, then LaunchBatalyx).

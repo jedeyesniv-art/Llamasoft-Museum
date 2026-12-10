@@ -7,11 +7,33 @@
 // kept in $4977-$4979. Everything else moves every frame already (the IRQ: scroll, enemies, zapper).
 // The view tracks the three offsets at every pass (glides up to 4 lines a step; more is drawn as the game has it) and
 // draws sprites 5-7's band-1 showing at the glided Y less the Y the IRQ set.
+// Between pictures (owner 2026-12-10: the wave "scrolls choppily ... move at a low frame rate"). The game moves almost
+// everything once a frame from its raster IRQ: the landscape (rows 3-12, hardware fine scroll, up to 6 px a frame), the
+// enemies (sprites 0-3), the zapper (4), the mountains (band 0's sprites 5-7, a 2 px step per 8 px of landscape). A
+// 50 Hz picture on a faster display repeats one every few refreshes: the view draws the moments between (as ia_view):
+// - each picture's state is sampled at the end of band 0's work (j42C8 with a05 = 0, line ~32-45 of its frame - the
+//   scroll and sprite registers that picture shows): S = the landscape's world X at the screen's left (screen column c
+//   shows map half H - 38 + c, H = a12 * 2 + a11, at x = 8c + a0E; so S = 8(H - 38) - a0E; unwrapped);
+// - the landscape rows are drawn from the map (page a25 + map row, offset $43E1 + map column: lo nibble * 4 + $40 +
+//   half * 2 (+1 lower), colour hi nibble) at S between the two pictures - while the screen held the map there (a
+//   check each sample: else the rows as the game has them). Drawn from the map, the left edge's gap of a0E pixels has
+//   its column and column 39 its own cells (walking right the game leaves 39 a copy of 38);
+// - the sprites' X / Y go between their two pictures' places (a step over 24 px: as the game has it); the mountains
+//   ride the in-between S at a quarter (x + 2W stays put as they step: W = H - 38 = wraps).
+// At a picture's own moment everything is where the game has it (but the two edge columns).
+// The map (a6D24 = 1; owner 2026-12-10: the arrows "don't move smoothly"): its cursor is two arrows of 2 x 2
+// characters drawn by s6D27 (c, c+1 below, c+2 right, c+3 right below) - the row arrow $60-$63 at columns 0-1, rows
+// 2 x a4A83 (+1); the column arrow $64-$67 at row 20, columns 2 + 2 x a4A82 (+1); $68-$6B blanks a spot. They step a
+// whole map cell (16 pixels). The view tracks a4A82 / a4A83 at every pass of the map loop (b6D16) and at j4A9C (the
+// ~3.6-frame pause after each step: else the step went unseen until it ended) and, while the
+// screen shows both arrows where the game has them, blanks those cells and draws the arrows at the glided place (a
+// wrap 9 <-> 0 jumps). Rows / columns slid by fire + a direction are left as the game draws them.
 #include "ml_view.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <iterator>
 
 #include "c64lite.h"
 #include "glide.h"
@@ -20,27 +42,162 @@ namespace mlview {
 namespace {
 
 constexpr uint16_t kLoop = 0x41D7;
+constexpr uint16_t kMapLoop = 0x6D16, kMapPause = 0x4A9C;   // (j4A9C: the pause after a step - its new place seen)
+constexpr uint16_t kCol = 0x4A82, kRow = 0x4A83;   // the cursor: the column arrow's column, the row arrow's row (0-9)
+constexpr uint8_t kRowArrow = 0x60, kColArrow = 0x64, kBlank = 0x68;
+constexpr uint16_t kBandDone = 0x42C8;   // j42C8: every IRQ band's end (a05 = the band that ran)
+constexpr int kWorld = 512 * 8;          // the map's width in pixels (a12 is 8 bits, 16 px a column)
 constexpr uint16_t kOffset[3] = {0x46AD, 0x46AE, 0x46AF};   // Mama, kid 1, kid 2: the jump offsets (signed)
 constexpr uint16_t kShownY[3] = {0x4977, 0x4978, 0x4979};   // the Y the IRQ put in the sprite registers
 constexpr int kBaseY[3] = {0x9D, 0xB2, 0xB2};
 constexpr int kSprite[3] = {5, 6, 7};
 constexpr int kBand1 = 90;   // (sprites 5-7 shown from here down are the llamas; above, the top band's decor)
 
+struct Pic {   // a picture's state (Sample)
+  int frame = -1;
+  int s = 0;              // the landscape's X (unwrapped)
+  int a0e = 0, h = 0;     // its fine scroll, map half (H)
+  bool map_ok = false;    // rows 3-12 were the map's
+  int16_t x[8] = {}, y[8] = {};
+  uint8_t on = 0;         // $D015
+};
 struct State {
+  Pic pic[3];   // newest last
   glide::Track t[3];
   double seen = -1;   // the clock at the last pass
+  glide::Track arrow;     // the map's cursor: x = column, y = row (cells of 16 pixels)
+  double map_seen = -1;   // the clock at the map loop's last pass
 };
 State g_s;
 glide::Shown g_shown[3];
+glide::Shown g_arrow_shown;
 double g_shown_clock = -1;
 
 bool InLevel() { return c64lite::Ram()[0x6D24] == 0; }
 int Off(int i) { return int(int8_t(c64lite::Ram()[kOffset[i]])); }
 
+int Wrap(int v, int m) { return ((v % m) + m) % m; }
+uint8_t MapByte(const uint8_t* m, int map_row, int half) {
+  return m[uint16_t(((m[0x25] + map_row) << 8) + m[0x43E1] + ((half >> 1) & 0xFF))];
+}
+void MapCell(const uint8_t* m, int row, int half, uint8_t* ch, uint8_t* cl) {   // screen row 3-12, map half
+  const uint8_t b = MapByte(m, (row - 3) >> 1, half);
+  *ch = uint8_t((b & 15) * 4 + 0x40 + (half & 1) * 2 + ((row - 3) & 1));
+  *cl = uint8_t(b >> 4);
+}
+const Pic* PicFor(int frame) {
+  for (const Pic& p : g_s.pic)
+    if (p.frame == frame) return &p;
+  return nullptr;
+}
+void Sample(double clock) {
+  const uint8_t* m = c64lite::Ram();
+  Pic p;
+  p.frame = int(std::floor(clock)) + 1;
+  p.a0e = m[0x0E] & 7;
+  p.h = m[0x12] * 2 + (m[0x11] & 1);
+  const int raw = Wrap(8 * (p.h - 38) - p.a0e, kWorld);
+  const bool again = g_s.pic[2].frame == p.frame;
+  const Pic& prev = again ? g_s.pic[1] : g_s.pic[2];
+  const int d = Wrap(raw - Wrap(prev.s, kWorld) + kWorld / 2, kWorld) - kWorld / 2;
+  p.s = prev.frame == p.frame - 1 && std::abs(d) <= 16 ? prev.s + d : raw;
+  p.map_ok = true;
+  for (int row = 3; row <= 12 && p.map_ok; ++row)
+    for (int c = 0; c < 39; ++c) {
+      uint8_t ch = 0, cl = 0;
+      MapCell(m, row, p.h - 38 + c, &ch, &cl);
+      const int cell = row * 40 + c;
+      if (m[0x0400 + cell] != ch || (c64lite::Peek(uint16_t(0xD800 + cell)) & 15) != cl) { p.map_ok = false; break; }
+    }
+  const int msb = c64lite::VicReg(0x10);
+  for (int i = 0; i < 8; ++i) {
+    p.x[i] = int16_t(c64lite::VicReg(2 * i) | ((msb >> i & 1) << 8));
+    p.y[i] = int16_t(c64lite::VicReg(2 * i + 1));
+  }
+  p.on = c64lite::VicReg(0x15);
+  if (again) g_s.pic[2] = p;
+  else {
+    g_s.pic[0] = g_s.pic[1];
+    g_s.pic[1] = g_s.pic[2];
+    g_s.pic[2] = p;
+  }
+}
+
 void Observe(double clock) {
+  if (c64lite::Pc() == kBandDone) {
+    if (InLevel() && c64lite::Ram()[0x05] == 0) Sample(clock);
+    return;
+  }
+  if (c64lite::Pc() == kMapLoop || c64lite::Pc() == kMapPause) {
+    const uint8_t* m = c64lite::Ram();
+    const bool on = m[0x6D24] == 1 && m[kCol] < 10 && m[kRow] < 10;
+    glide::Observe(g_s.arrow, on, m[kCol], m[kRow], clock, 3.0, nullptr, 16, 0, 1);
+    g_s.map_seen = clock;
+    return;
+  }
   g_s.seen = clock;
   const bool on = InLevel();
   for (int i = 0; i < 3; ++i) glide::Observe(g_s.t[i], on, 0, Off(i), clock, 2.5, nullptr, 1, 0, 4);
+}
+
+// The picture being drawn: the moment between pictures g_pic - 1 and g_pic.
+bool g_between = false;
+int g_pic = 0;
+double g_f = 1;   // (0: picture g_pic - 1, 1: g_pic)
+
+// The landscape's X at the moment drawn (false: the newest picture not sampled).
+bool LandAt(double* s) {
+  const Pic* b = PicFor(g_pic);
+  if (!b) return false;
+  const Pic* a = PicFor(g_pic - 1);
+  *s = a && std::abs(b->s - a->s) <= 16 ? a->s + (b->s - a->s) * g_f : b->s;
+  return true;
+}
+
+// Rows 3-12 at the in-between X, from the map.
+bool LandRow(int py, int row, int* xs, uint8_t* ch, uint8_t* cl) {
+  if (!g_between || row < 3 || row > 12) return false;
+  const Pic* b = PicFor(g_pic);
+  double sf = 0;
+  if (!b || !b->map_ok || !LandAt(&sf)) return false;
+  if ((c64lite::RowReg(py, 0) & 7) != b->a0e) return false;   // (the line as that picture drew it)
+  const int s = int(std::lround(sf));
+  const int vxs = Wrap(-s, 8);              // (half h at x = 8h - s: column k at 8k + vxs)
+  const int h0 = (s + vxs) / 8;             // (exact: s + vxs is a multiple of 8)
+  const uint8_t* m = c64lite::Ram();
+  *xs = vxs;
+  for (int k = -1; k <= 40; ++k) MapCell(m, row, Wrap(h0 + k, 512), &ch[k + 1], &cl[k + 1]);
+  return true;
+}
+
+// Each line of a sprite shown: its in-between place less the one the line was drawn at.
+bool ShowOffset(int sprite, int line, int* dx, int* dy) {
+  if (!g_between) return false;
+  const Pic* b = PicFor(g_pic);
+  if (!b || !(b->on >> sprite & 1)) return false;
+  const int yr = c64lite::SpriteRegAt(line, 2 * sprite + 1);
+  const int xr = c64lite::SpriteRegAt(line, 2 * sprite) | ((c64lite::SpriteRegAt(line, 0x10) >> sprite & 1) << 8);
+  double tx = b->x[sprite], ty = b->y[sprite];
+  if (sprite >= 5) {   // band 0's (the mountains); below line 96 the llamas (their own glide)
+    if (yr != b->y[sprite] || xr != b->x[sprite]) return false;
+    double sf = 0;
+    if (!LandAt(&sf)) return false;
+    // x + 2W is the same in every picture (a 2 px step a wrap): at the in-between X, W = (S + 4) / 8 (at the
+    // picture's own moment within a pixel of the game's place)
+    tx = b->x[sprite] + 2.0 * ((b->s + b->a0e) / 8.0) - (sf + 4) / 4.0;
+  } else {
+    const Pic* a = PicFor(g_pic - 1);
+    if (a && (a->on >> sprite & 1) && std::abs(b->x[sprite] - a->x[sprite]) <= 24 &&
+        std::abs(b->y[sprite] - a->y[sprite]) <= 24) {
+      tx = a->x[sprite] + (b->x[sprite] - a->x[sprite]) * g_f;
+      ty = a->y[sprite] + (b->y[sprite] - a->y[sprite]) * g_f;
+    }
+  }
+  const int ddx = int(std::lround(tx)) - xr, ddy = int(std::lround(ty)) - yr;
+  if (std::abs(ddx) > 24 || std::abs(ddy) > 24) return false;
+  *dx = ddx;
+  *dy = ddy;
+  return true;
 }
 
 }  // namespace
@@ -48,11 +205,18 @@ void Observe(double clock) {
 void Install() {
   Reset();
   c64lite::SetObserver(Observe, kLoop);
+  c64lite::AddSyncPc(kMapLoop);
+  c64lite::AddSyncPc(kMapPause);
+  c64lite::AddSyncPc(kBandDone);
+  c64lite::SetObserverInIrq(true);   // (kBandDone is in the IRQ; the others never are)
+  c64lite::SetSpriteShowOffset(ShowOffset);
+  c64lite::SetTextRowFn(LandRow);
 }
 
 void Reset() {
   g_s = State{};
   for (auto& s : g_shown) s = glide::Shown{};
+  g_arrow_shown = glide::Shown{};
   g_shown_clock = -1;
   for (int i : kSprite) c64lite::SetSpriteDrawOffset(i, 0, 0);
 }
@@ -70,14 +234,65 @@ void Reconcile(const std::vector<uint8_t>& old_state) {
   State old;
   std::memcpy(&old, old_state.data(), sizeof old);
   for (int i = 0; i < 3; ++i) glide::Correct(g_shown[i], old.t[i], g_s.t[i], g_shown_clock);
+  glide::Correct(g_arrow_shown, old.arrow, g_s.arrow, g_shown_clock);
 }
 
 void SetShipFrom(const std::vector<uint8_t>*, double) {}   // (the llamas glide with the game's steps)
 
+namespace {
+bool g_hide[1000];
+bool HideCell(int cell, uint8_t* ch, uint8_t*) {
+  if (cell < 0 || cell >= 1000 || !g_hide[cell]) return false;
+  *ch = uint8_t(kBlank + (*ch & 3));   // (the game's own blank block, same corner)
+  return true;
+}
+float g_ax = 0, g_ay = 0;   // the arrows' glided cursor (pixels: 16 a cell)
+uint8_t g_rc[4], g_cc[4];   // their colours (as on screen)
+void DrawArrows(lr::Frame& out) {
+  for (int k = 0; k < 4; ++k) {   // k: 0 top-left, 1 below, 2 right, 3 right below
+    const int dx = (k >> 1) * 8, dy = (k & 1) * 8;
+    c64lite::DrawGlyph(out, dx, int(std::lround(g_ay)) + dy, uint8_t(kRowArrow + k), g_rc[k]);
+    c64lite::DrawGlyph(out, 16 + int(std::lround(g_ax)) + dx, 160 + dy, uint8_t(kColArrow + k), g_cc[k]);
+  }
+}
+// The map's arrows glided: true when drawn so (the screen showed both where the game has them).
+bool MapArrows(double clock) {
+  // (seen within the pause after a step - j4A9C, ~3.1 frames, no passes - and still the map)
+  if (g_s.map_seen < 0 || clock - g_s.map_seen > 4.5 || !g_s.arrow.live) return false;
+  const uint8_t* m = c64lite::Ram();
+  if (m[0x6D24] != 1) return false;
+  const int col = m[kCol], row = m[kRow];
+  if (col != g_s.arrow.cx || row != g_s.arrow.cy) return false;   // (moved in the pass running now: as the game)
+  int rcell[4], ccell[4];
+  for (int k = 0; k < 4; ++k) {
+    rcell[k] = (2 * row + (k & 1)) * 40 + (k >> 1);
+    ccell[k] = (20 + (k & 1)) * 40 + 2 + 2 * col + (k >> 1);
+    if (m[0x0400 + rcell[k]] != kRowArrow + k || m[0x0400 + ccell[k]] != kColArrow + k) return false;
+  }
+  float x = 0, y = 0;
+  glide::PosAt(g_s.arrow, clock, &x, &y);
+  g_ax = x + g_arrow_shown.ox;
+  g_ay = y + g_arrow_shown.oy;
+  std::fill(std::begin(g_hide), std::end(g_hide), false);
+  for (int k = 0; k < 4; ++k) {
+    g_hide[rcell[k]] = g_hide[ccell[k]] = true;
+    g_rc[k] = c64lite::Peek(uint16_t(0xD800 + rcell[k]));
+    g_cc[k] = c64lite::Peek(uint16_t(0xD800 + ccell[k]));
+  }
+  return true;
+}
+}  // namespace
+
 void Render(lr::Frame& out, double clock) {
-  if (g_shown_clock >= 0)
+  if (g_shown_clock >= 0) {
     for (auto& s : g_shown) glide::Decay(s, clock - g_shown_clock);
+    glide::Decay(g_arrow_shown, clock - g_shown_clock);
+  }
   g_shown_clock = clock;
+  if (MapArrows(clock)) {
+    c64lite::RenderScreen(out, HideCell, DrawArrows);
+    return;
+  }
   for (int i : kSprite) c64lite::SetSpriteDrawOffset(i, 0, 0);
   if (g_s.seen >= 0 && clock - g_s.seen < 0.5 && InLevel()) {
     const uint8_t* m = c64lite::Ram();
@@ -91,7 +306,11 @@ void Render(lr::Frame& out, double clock) {
       if (std::abs(dy) <= 6) c64lite::SetSpriteDrawOffset(kSprite[i], 0, dy, kBand1);
     }
   }
+  g_pic = int(std::ceil(clock - 1e-6));
+  g_f = std::clamp(clock - (g_pic - 1), 0.0, 1.0);
+  g_between = InLevel() && PicFor(g_pic) != nullptr;
   c64lite::RenderScreen(out, nullptr);
+  g_between = false;
   for (int i : kSprite) c64lite::SetSpriteDrawOffset(i, 0, 0);
 }
 
