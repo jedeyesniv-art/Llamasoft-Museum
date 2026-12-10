@@ -625,6 +625,20 @@ title silent from its 2nd second (a little music gets out as it starts), effects
   drawn at the glided X less the X the frame's line 100 had (c64lite::SpriteRegAt, new). Sphere 1's left edge: original
   0,-6,0,-6; smooth -3,-3,-3,-3. Selected sub-game $40D9 counts from 0 (Syncro = 4).
 - Everything else in Batalyx moves every tick already; AMC II's ship Y (4 px on 2 ticks of 3) left as is for now.
+- Sub-game switcher on the pad (2026-12-10, owner's design; both versions, Enhanced or not): held RB pauses (frames
+  not run) and shows src/radial.cpp's ring of the six names (a quarter of the screen high, upper right of the middle,
+  over the picture pixel-crunched - 6-pixel blocks, dimmed); the left stick / d-pad points, letting go of RB types
+  that key 1-6 (until $40D9 changes or 40 frames). LB = the next sub-game. RB / LB are not fire in Batalyx. Screen from
+  the raster chain's first handler ($410A/$4116 index 0): title $C055, sub-games $AB82 $6196 $4413 $08F4 $A342
+  $78C5; anything else (loading, game over) - off. No F7 on the pad (owner: quit from our menu). Tested headless
+  (--padbtn rb, new) native and VICE: title -> AMC II, LB -> Iridis, RB unpushed = no change, picks to Cippy and
+  Psychedelia.
+- Title and Psychedelia buttons (2026-12-10, both versions; PadKey through CurrentScreenPad, BxTexts rewrites the
+  lines): title X = F1 the level (watch $C003), Y = F3 the strobe ($412F); rows 8 / 10 / 12 now read "RB OR KEYS 1-6
+  ...", "X OR F1 FOR LEVEL:", "Y OR F3 FOR STROB..." (from column 2; the game's level digit and ON / OFF stay put).
+  Psychedelia: X = S symmetry, Y = C cursor speed, B = F1 colour (it ignores a held key: 6-frame taps); row 20 "KLINGE
+  MODE  X OR S  Y OR C  B OR F1". X / Y (and B in Psychedelia) not fire there. Tested both versions: a 40-frame hold
+  = one step each (level 1 -> 2, strobe ON -> OFF, symmetry one on, cursor speed 2 -> 3, colour 11 -> 12).
 
 ## Native Iridis Alpha (C64) (2026-12-06)
 - Rows: iridis_alpha_c64 (VICE) and iridis_alpha_c64_native (c64lite, port 2), both PAL only. Image: C64/iridisalpha-

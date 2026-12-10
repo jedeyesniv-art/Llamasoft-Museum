@@ -17,7 +17,7 @@ add_subdirectory("${CMAKE_SOURCE_DIR}/third_party/SDL" "${CMAKE_BINARY_DIR}/sdl"
 
 # The shared pieces every game program uses (from the Tempest Collection).
 add_library(common STATIC src/menu.cpp src/pixfont.cpp src/controls.cpp src/pads.cpp src/settings.cpp src/volume.cpp
-            src/runlog.cpp src/crt.cpp src/crt_menu.cpp)
+            src/runlog.cpp src/crt.cpp src/crt_menu.cpp src/radial.cpp)
 target_include_directories(common PUBLIC src)
 target_link_libraries(common PUBLIC SDL3::SDL3-static)
 target_compile_definitions(common PUBLIC _CRT_SECURE_NO_WARNINGS _USE_MATH_DEFINES)

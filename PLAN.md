@@ -106,8 +106,11 @@ the Enhanced switch. The owner tests the batch; fixes go in while the next batch
 - Start-up skip (games8::BootSkip, skip_intros, Enhanced, C64 native): Batalyx fast-forwards its ~1500-frame
   decruncher to TS_Loop2 $C021; Iridis Alpha its ~750-frame depacker to $0127 - the crack's text screen (kept) shows
   steady, then the title on its own.
-- Batalyx: owner "complicated, lots of work" - parked. Owner's plan: a RADIAL MENU on LB for its keys (sub-games
-  1-6, F1 / F3 / F7); come back to it later.
+- Batalyx (2026-12-10, now in hand): controls audit done (each sub-game's stick / fire / keys: MANUAL.md + disasm/batalyx_decode.md). Sub-game
+  switcher DONE (held RB = pause + radial menu over a pixel-crunched picture, stick picks, release switches; LB = next;
+  no F7 - quit from our menu): owner's pad test to come. Title X = F1 level / Y = F3 strobe and Psychedelia's
+  X / Y / B = S / C / F1 DONE (texts rewritten). Next: the smoothing per sub-game (AMC II first,
+  then Cippy, Iridis Base, the Syncro II cursor).
 
 ## Next
 1. Batch 2: the bigger C64 games (mwenge's disassemblies: Ancipital, the Camels, Batalyx, Hover Bovver, Iridis

@@ -85,6 +85,7 @@
 #include "native/vr64_view.h"
 #include "native/vic20lite.h"
 #include "menu.h"
+#include "radial.h"
 #include "pads.h"
 #include "runlog.h"
 #include "settings.h"
@@ -193,6 +194,7 @@ void ApplyCartFixes();       // (games8::CartFixes, below with the core options)
 void HbOptionsText();   // (Hover Bovver's options screen: below, with the pad)
 void SisOptionsText();  // (Sheep in Space's options screen: the same)
 void MllTitleText();    // (Metagalactic Llamas' title: the same)
+void BxTexts();         // (Batalyx's title and Psychedelia's key line: the same)
 
 namespace emu {
 // A native machine's own calls that the views don't need: the pass clock and free routine (pace, laser slowdown), the
@@ -728,6 +730,7 @@ void RunFrame() {
   HbOptionsText();
   SisOptionsText();
   MllTitleText();
+  BxTexts();
   if (g_native) {   // (the settings may change in the menu)
     games8::SlowRule slow{};
     if (games8::NativeSlowable(*g_ver, &slow)) {
@@ -975,11 +978,13 @@ SDL_Scancode ScancodeOf(unsigned k) {
 
 bool g_window_keys = false;   // the real keyboard counts (not headless, menu closed)
 unsigned g_pad_key = 0;   // (a key a pad button is typing on a game's screen - PadKeyPresses)
+unsigned g_switch_key = 0;   // (Batalyx: the sub-game key the switcher is typing - BxSwitch)
 bool KeyHeld(unsigned k) {
   for (auto& t : g_keys)
     if (t.what == int(k) && g_frame_now >= t.frame && g_frame_now < t.frame + t.len) return true;
   if (g_start_held && k == StartKey()) return true;
   if (g_pad_key && k == g_pad_key) return true;
+  if (g_switch_key && k == g_switch_key) return true;
   if (!g_window_keys) return false;
   const SDL_Scancode sc = ScancodeOf(k);
   if (sc == SDL_SCANCODE_UNKNOWN) return false;
@@ -1418,6 +1423,36 @@ void SisOptionsText() {
     for (; c < 37; ++c) ram[at + c] = 0x1C;
   }
 }
+// Batalyx (screen codes = ASCII & $3F): the title's rows 8 / 10 / 12 name the pad's buttons (RB the switcher, X = F1
+// the level, Y = F3 the strobe - each from column 2; the level digit and ON / OFF, which the game rewrites, stay put);
+// Psychedelia's row 20 "*** KLINGE MODE *** HAVE FUN- USE S,C,F1" names X = S, Y = C, B = F1.
+void BxTexts() {
+  if (!g_ver || std::string(g_ver->game) != "batalyx") return;
+  uint8_t* ram = nullptr;
+  if (emu::g_native) {
+    if (emu::g_m->ops && emu::g_m->ops->ram_w) ram = emu::g_m->ops->ram_w();
+  } else {
+    size_t n = 0;
+    ram = lr::SystemRam(&n);
+    if (n < 0x10000) ram = nullptr;
+  }
+  if (!ram) return;
+  struct Row { int row; const char* old; const char* now; };
+  static const Row kRows[] = {
+      {8, " PRESS KEYS 1-6 TO ACTIVATE SUBGAMES..", "  RB OR KEYS 1-6 TO ACTIVATE SUBGAMES."},
+      {10, " PRESS F1 FOR LEVEL:", "  X OR F1 FOR LEVEL:"},
+      {12, " PRESS F3 FOR STROB", "  Y OR F3 FOR STROB"},
+      {20, "*** KLINGE MODE *** HAVE FUN- USE S,C,F1", "  KLINGE MODE  X OR S  Y OR C  B OR F1  "}};
+  for (const Row& r : kRows) {
+    const uint16_t at = uint16_t(0x0400 + r.row * 40);
+    bool same = true;
+    for (int c = 0; r.old[c] && same; ++c)
+      if (ram[at + c] != (uint8_t(r.old[c]) & 0x3F)) same = false;
+    if (!same) continue;
+    for (int c = 0; r.now[c]; ++c) ram[at + c] = uint8_t(r.now[c]) & 0x3F;
+  }
+}
+
 // Metagalactic Llamas' title (row 16 "F1:START AT LEVEL 01", row 18 "F5:ONE PLAYER GAME  F7:TWO PLAYER GAME"; its
 // font: space $00, letters $20 + n, digits $10 + n, ":" $1A). Row 16 gets "X OR " before its F1 (the level's digits,
 // which the game rewrites, stay where they are); row 18 becomes "A OR F5:1 PLAYER     Y OR F7:2 PLAYERS".
@@ -1470,6 +1505,7 @@ struct PadKey { uint32_t button; unsigned key; uint16_t watch; int cap; };
 struct ScreenPad { const PadKey* keys = nullptr; int n = 0; uint32_t not_fire = 0; };
 constexpr uint32_t kPadA = 1u << 0;
 constexpr uint32_t kPadB = 1u << 1, kPadX = 1u << 2, kPadY = 1u << 3, kPadLB = 1u << 4;   // (controls::Held's bits: a b x y lb ...)
+int BxScreen();
 ScreenPad CurrentScreenPad() {
   ScreenPad sp;
   if (!g_ver || !emu::CanPeek()) return sp;
@@ -1518,6 +1554,17 @@ ScreenPad CurrentScreenPad() {
     static const PadKey k[] = {{kPadA, RETROK_F5, 0, 6}, {kPadX, RETROK_F1, 0, 6}, {kPadY, RETROK_F7, 0, 6}};
     return {k, 3, kPadA | kPadX | kPadY};
   }
+  if (game == "batalyx") {
+    const int scr = BxScreen();
+    if (scr == 6) {   // the title: X = F1 the level ($C003), Y = F3 the strobe (the byte at $412F: JMP / RTS)
+      static const PadKey k[] = {{kPadX, RETROK_F1, 0xC003, 30}, {kPadY, RETROK_F3, 0x412F, 30}};
+      return {k, 2, kPadX | kPadY};
+    }
+    if (scr == 5) {   // Psychedelia: X = S symmetry, Y = C cursor speed, B = F1 colour (each once: it waits for no key)
+      static const PadKey k[] = {{kPadX, RETROK_s, 0, 6}, {kPadY, RETROK_c, 0, 6}, {kPadB, RETROK_F1, 0, 6}};
+      return {k, 3, kPadX | kPadY | kPadB};
+    }
+  }
   if (game == "ancipital") {
     // a room (a5E56 0; $1D while H's hint shows - s5E01): X = H, the hint (the game waits for H's release, shows it,
     // then any key's press and release: a short press each time); LB = D, the music (waits for D's release: let go
@@ -1553,6 +1600,73 @@ uint32_t PadKeyPresses(uint32_t pad_held) {
   return pad_held & ~sp.not_fire;
 }
 
+// Batalyx's sub-game switcher (owner 2026-12-10). The game picks its sub-games on keys 1-6 (title and play alike;
+// it remembers each one's state). Held RB pauses and shows a radial menu of the six, the left stick points at one,
+// letting go of RB switches to it; LB steps to the next one. The key is typed until selectedSubGame $40D9 changes
+// (the dissolve follows) or 40 frames pass. Not on the game-over sequence. RB / LB are not fire in Batalyx.
+// The screen: the raster chain's first handler (rasterJumpTable lo $410A / hi $4116, index 0).
+const std::vector<std::string> kBxNames = {"HALLUCIN-O-BOMBLETS", "AMC II", "IRIDIS BASE",
+                                           "CIPPY ON THE RUN", "SYNCRO II", "PSYCHEDELIA"};
+struct BxSwitch {
+  bool open = false;
+  int hi = -1, cur = -1;
+  uint32_t last = 0;
+  int key_until = -1;
+  uint8_t key_was = 0;
+} g_bx;
+
+// -1: not a screen that takes 1-6 (not Batalyx, loading, game over); 6: the title; else the sub-game in play.
+int BxScreen() {
+  if (!g_ver || std::string(g_ver->game) != "batalyx" || !emu::CanPeek()) return -1;
+  const uint16_t h = uint16_t(emu::Peek(0x410A) | emu::Peek(0x4116) << 8);
+  static const uint16_t kHandler[6] = {0xAB82, 0x6196, 0x4413, 0x08F4, 0xA342, 0x78C5};
+  if (h == 0xC055) return 6;
+  for (int i = 0; i < 6; ++i)
+    if (h == kHandler[i]) return emu::Peek(0x40D9) == i ? i : -1;
+  return -1;
+}
+
+void BxType(int game) {
+  g_switch_key = unsigned('1' + game);
+  g_bx.key_until = g_frame_now + 40;
+  g_bx.key_was = emu::Peek(0x40D9);
+}
+
+// Once a frame (before the frame runs): held = the pad's buttons, (sx, sy) the left stick. True while paused.
+bool BxSwitchStep(uint32_t held, float sx, float sy) {
+  constexpr uint32_t kLB = 1u << 4, kRB = 1u << 5;
+  if (g_switch_key && (emu::Peek(0x40D9) != g_bx.key_was || g_frame_now >= g_bx.key_until)) g_switch_key = 0;
+  const uint32_t pressed = held & ~g_bx.last;
+  g_bx.last = held;
+  const int scr = BxScreen();
+  if (scr < 0) { g_bx.open = false; return false; }
+  if (!g_bx.open && (pressed & kRB) && !g_switch_key) {
+    g_bx.open = true;
+    g_bx.cur = scr < 6 ? scr : -1;
+    g_bx.hi = g_bx.cur;
+  }
+  if (g_bx.open) {
+    g_bx.hi = radial::Pick(sx, sy, 6, g_bx.hi);
+    if (held & kRB) return true;
+    g_bx.open = false;   // (let go: switch, unless it's the one in play - the game ignores that anyway)
+    if (g_bx.hi >= 0 && g_bx.hi != g_bx.cur) BxType(g_bx.hi);
+    return false;
+  }
+  if ((pressed & kLB) && !g_switch_key) BxType(scr < 6 ? (scr + 1) % 6 : 0);
+  return false;
+}
+
+uint32_t ScriptedPadBits() {
+  uint32_t m = 0;
+  for (auto& t : g_padbtns)
+    if (g_frame_now >= t.frame && g_frame_now < t.frame + t.len) m |= 1u << t.what;
+  return m;
+}
+void ScriptedStickAt(float* x, float* y) {
+  for (const auto& s : g_sticks)
+    if (g_frame_now >= s.frame && g_frame_now < s.frame + s.len) *x = s.x, *y = s.y;
+}
+
 // Mama Llama's map (mode a6D24 = 1; Enhanced - owner 2026-12-10: "hard to pick a square on purpose"): s4A84 acts on
 // the stick at once (an arrow a cell, or with fire a row / column slid), then pauses ~3.6 frames (j4A9C) and reads it
 // again - held, it stepped every 4-5 frames, so a push a little long went a square too far. Here a push is a 2-frame
@@ -1578,6 +1692,7 @@ uint16_t ReadPad(SDL_Gamepad* pad, const bool* keys) {
   for (auto& t : g_padbtns)
     if (g_frame_now >= t.frame && g_frame_now < t.frame + t.len) pad_held |= 1u << t.what;
   pad_held = PadKeyPresses(pad_held);
+  if (std::string(g_ver->game) == "batalyx") pad_held &= ~(1u << 4 | 1u << 5);   // (LB / RB: the switcher)
   auto fn_held = [&](int f) {
     if (controls::FnHeld(pad_held, f)) return true;
     for (auto& t : g_fns)
@@ -2107,11 +2222,11 @@ int main(int argc, char** argv) {
       const std::string n = v.substr(c1 + 1, c2 == std::string::npos ? std::string::npos : c2 - c1 - 1);
       g_fns.push_back({std::atoi(v.substr(0, c1).c_str()), n == "start" ? kStartKey : kFire,
                        c2 == std::string::npos ? 6 : std::atoi(v.substr(c2 + 1).c_str())});
-    } else if (a.rfind("--padbtn=", 0) == 0) {   // F:a|b|x|y|lb[:len] - a pad button held (raw, before its binding)
+    } else if (a.rfind("--padbtn=", 0) == 0) {   // F:a|b|x|y|lb|rb[:len] - a pad button held (raw, before its binding)
       const std::string v = val("--padbtn=");
       const auto c1 = v.find(':'), c2 = v.find(':', c1 + 1);
       const std::string n = v.substr(c1 + 1, c2 == std::string::npos ? std::string::npos : c2 - c1 - 1);
-      const int bi = n == "a" ? 0 : n == "b" ? 1 : n == "x" ? 2 : n == "y" ? 3 : n == "lb" ? 4 : -1;
+      const int bi = n == "a" ? 0 : n == "b" ? 1 : n == "x" ? 2 : n == "y" ? 3 : n == "lb" ? 4 : n == "rb" ? 5 : -1;
       if (bi < 0) { std::fprintf(stderr, "unknown pad button in %s\n", a.c_str()); return 1; }
       g_padbtns.push_back({std::atoi(v.substr(0, c1).c_str()), bi,
                            c2 == std::string::npos ? 6 : std::atoi(v.substr(c2 + 1).c_str())});
@@ -2260,6 +2375,11 @@ int main(int argc, char** argv) {
     const uint64_t t0 = SDL_GetTicksNS();
     for (int f = 0; f < frames; ++f) {
       g_frame_now = f;
+      {
+        float sx = 0, sy = 0;
+        ScriptedStickAt(&sx, &sy);
+        if (BxSwitchStep(ScriptedPadBits(), sx, sy)) continue;   // (paused: the frame not run)
+      }
       emu::SetButtons(ReadPad(nullptr, nullptr) | Scripted(f));
       for (const Poke& pk : pokes) {
         if (pk.frame != f) continue;
@@ -2483,6 +2603,25 @@ int main(int argc, char** argv) {
         lock_phase = 0;
       }
     }
+    // Batalyx's sub-game switcher: held RB pauses (the frames not run) with the radial menu up
+    bool bx_paused = false;
+    if (menu::IsOpen()) {
+      g_bx.open = false;
+    } else {
+      float sx = 0, sy = 0;
+      if (pad) {
+        sx = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTX) / 32767.f;
+        sy = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTY) / 32767.f;
+        const float dx = float(SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_RIGHT)) -
+                         float(SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_LEFT));
+        const float dy = float(SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_DOWN)) -
+                         float(SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_UP));
+        if (dx != 0 || dy != 0) sx = dx, sy = dy;
+      }
+      ScriptedStickAt(&sx, &sy);
+      bx_paused = BxSwitchStep(controls::Held(pad) | ScriptedPadBits(), sx, sy);
+      if (bx_paused) next = now, lock_phase = 0;
+    }
     int todo = 0;
     {
       const SDL_DisplayMode* mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(win));
@@ -2494,7 +2633,7 @@ int main(int argc, char** argv) {
       const bool vsync_on = settings::Num("vsync", 1) != 0;
       lock_n = vsync_on && n >= 1 && std::fabs(refresh_hz / n / emu::Fps() - 1.0) < 0.01 ? n : 0;
     }
-    if (!menu::IsOpen()) {
+    if (!menu::IsOpen() && !bx_paused) {
       frame_ns = 1e9 / emu::Fps();
       // the refreshes since the last present (1, or more when one was missed)
       int vsyncs = 1;
@@ -2562,11 +2701,11 @@ int main(int argc, char** argv) {
       if (frames >= 0 && frame >= frames) running = false;
     }
     // how far real time is through the last frame run (it was due at next - frame_ns): the smooth look draws that moment
-    const double alpha = menu::IsOpen() ? 1.0
+    const double alpha = menu::IsOpen() || bx_paused ? 1.0
                          : lock_n > 0 ? double(lock_phase + 1) / lock_n   // (refresh 1 of N shows 1/N of the frame ...)
                                       : 1.0 - double(int64_t(next - now)) / frame_ns;
     // every picture answers the stick (input_lag low): read it now for the ship's prediction past the last pass
-    if (low_lag && !menu::IsOpen()) {
+    if (low_lag && !menu::IsOpen() && !bx_paused) {
       float lvx = 0, lvy = 0;
       LivePilot(pad, &lvx, &lvy);
       emu::SetLive(true, lvx, lvy, emu::LiveLead(refresh_hz));
@@ -2617,7 +2756,13 @@ int main(int argc, char** argv) {
         tw = f.width;
         th = f.height;
       }
-      SDL_UpdateTexture(tex, nullptr, f.pixels.data(), int(f.width * 4));
+      if (bx_paused) {   // (the game behind the switcher pixel-crunched: blocks of 6 of its pixels, dimmed)
+        static std::vector<uint32_t> crunched;
+        radial::Crunch(f.pixels.data(), int(f.width), int(f.height), std::max(1, int(f.width) / 64), 0.55f, crunched);
+        SDL_UpdateTexture(tex, nullptr, crunched.data(), int(f.width * 4));
+      } else {
+        SDL_UpdateTexture(tex, nullptr, f.pixels.data(), int(f.width * 4));
+      }
     }
     int ww = 0, wh = 0;
     SDL_GetRenderOutputSize(ren, &ww, &wh);
@@ -2641,6 +2786,9 @@ int main(int argc, char** argv) {
       else SDL_RenderTexture(ren, tex, nullptr, &dst);
     }
     (void)crt_scene;
+    if (bx_paused)
+      radial::Draw(ren, ww, wh, kBxNames, g_bx.hi, g_bx.cur, pixfont::Col{90 / 255.f, 1.f, 120 / 255.f},
+                   "STICK TO CHOOSE - LET GO OF RB");
     if (menu::Shown()) menu::Draw(ren, ww, wh);
     menu::DrawToast(ren, ww, wh, SDL_GetTicksNS());
     if (menu_test && presents == 0) menu::Open(menu_test == 2);
