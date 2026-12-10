@@ -918,6 +918,7 @@ unsigned StartKey() {
   if (!g_ver) return RETROK_F1;
   if (g_ver->system == games8::System::Spectrum) return RETROK_SPACE;
   if (std::string(g_ver->game) == "hover_bovver") return RETROK_F7;   // (its options screen: F7 starts the lawn)
+  if (std::string(g_ver->game) == "metagalactic_llamas") return RETROK_F5;   // (its title: F5 one player; F1 the level)
   return g_ver->system == games8::System::Atari8 ? RETROK_F2 : RETROK_F1;
 }
 

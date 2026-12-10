@@ -65,6 +65,7 @@ Llamasoft Steam library. Name chosen to set it apart from official releases ("a 
 | C64/ancipital-c64.zip | ancipital.d64 | a compilation disk (Dropzone first): not used |
 | C64/ancipital-c64.prg | mwenge's orig/ancipital.prg | used |
 | C64/sheepinspace-c64.prg | mwenge's orig/sheepinspace.prg | used: HCR's crack (no clean original found; owner 2026-12-10) |
+| C64/metagalacticllamas-c64.prg | MLLAMAS.T64's program (GameBase, uncracked) | Metagalactic Llamas C64 |
 | C64/iridisalpha-c64.prg | mwenge's orig/iridisalpha.prg | used: a 1995 tape crack, kept as is (owner) |
 | C64/batalyx-c64.zip | Batalyx + batalyx.txt (manual) | |
 | C64/hellgate-c64.zip | Hellgate, Hellgate_T | which is clean: to check |

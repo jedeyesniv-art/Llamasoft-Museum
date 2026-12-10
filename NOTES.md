@@ -536,6 +536,10 @@ title silent from its 2nd second (a little music gets out as it starts), effects
   starts on F1 / F7 / Space only (s71A5); the options screen ("GAME PLAY OPTIONS..PRESS FIRE TO START", F1 players,
   F3 planetbuster charge, F5 entry level; j7BA5) on fire. The native version's full treatment (VICE comparison, pace,
   smooth look, run-ahead, pad keys) is still to do.
+- Owner 2026-12-10: Metagalactic Llamas added - C64/metagalacticllamas-c64.prg (the T64's program as is), versions
+  metagalactic_llamas_c64 (VICE) and metagalactic_llamas_c64_native (c64lite, plain view, port 2), its tile after
+  Sheep in Space. The pad's Start holds F5 for it (StartKey: its title's F1 is the start level, F5 one player).
+  Both versions start on Start and play. The native's full treatment is to do.
 
 ## Native Batalyx (C64) (2026-12-06)
 - Row batalyx_c64_native: port 2, PAL only (decode sheet B1: AMC II / Iridis Base / Cippy's IRQ chains overrun an

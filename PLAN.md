@@ -43,8 +43,8 @@
 
 - New games (owner 2026-12-10, NOTES.md "New C64 images"): Sheep in Space added as HCR's crack (owner: the second
   exception) - emulated + native (plain so far: the native's full treatment to do; fire on its attract title does
-  nothing, Start starts). Metagalactic Llamas C64 (GameBase, uncracked): checked, plays in VICE - in quarantine\,
-  waiting for the owner's go to add.
+  nothing, Start starts). Metagalactic Llamas C64 (GameBase, uncracked): added too (emulated + native, plain
+  so far; Start = F5). Both natives' full treatment to do.
 
 ## Batches (owner 2026-12-06: games done in batches, the owner tests a batch at a time)
 Each game in a batch reaches "ready to test": checked against VICE, even pace, smooth look, run-ahead, save states,

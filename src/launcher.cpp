@@ -752,6 +752,7 @@ std::vector<Game> MakeGames(const fs::path& base) {
       {"rmc", "REVENGE OF THE MUTANT CAMELS", "1984 - C64", "LLAMASOFT", Kind::Versions},
       {"ancipital", "ANCIPITAL", "1984 - C64", "LLAMASOFT", Kind::Versions},
       {"sheep_in_space", "SHEEP IN SPACE", "1984 - C64", "LLAMASOFT", Kind::Versions},
+      {"metagalactic_llamas", "METAGALACTIC LLAMAS", "1984 - C64 - BATTLE AT THE EDGE OF TIME", "LLAMASOFT", Kind::Versions},
       {"mama_llama", "MAMA LLAMA", "1985 - C64", "LLAMASOFT", Kind::Versions},
       {"batalyx", "BATALYX", "1985 - C64", "LLAMASOFT", Kind::Versions},
       {"iridis_alpha", "IRIDIS ALPHA", "1986 - C64", "LLAMASOFT", Kind::Versions},

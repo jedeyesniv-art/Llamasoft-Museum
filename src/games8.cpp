@@ -99,6 +99,14 @@ const std::vector<Version>& All() {
       // Native: c64lite (mwenge's commented source: reference\sheepinspace\src; stick port 2).
       {"sheep_in_space_c64_native", "sheep_in_space", "Sheep in Space (Commodore 64)", System::C64,
        {"C64/sheepinspace-c64.prg"}, {}, false, {}, true, 2},
+      // Metagalactic Llamas - Battle at the Edge of Time (1984, C64; Aaron Liddiment and Jeff Minter): the owner's
+      // GameBase MLLAMAS_04750_01.zip (uncracked, no trainers) - its T64's one program (8240 bytes at $0801, crunched:
+      // SYS 2059, md5 18c244d3...) copied as C64/metagalacticllamas-c64.prg. (mwenge's metallama is the VIC-20 game.)
+      {"metagalactic_llamas_c64", "metagalactic_llamas", "Metagalactic Llamas (Commodore 64, emulated)", System::C64,
+       {"C64/metagalacticllamas-c64.prg"}, kC64},
+      // Native: c64lite (stick port 2).
+      {"metagalactic_llamas_c64_native", "metagalactic_llamas", "Metagalactic Llamas (Commodore 64)", System::C64,
+       {"C64/metagalacticllamas-c64.prg"}, {}, false, {}, true, 2},
       // Mama Llama (1985, C64): Mama_Llama, 47650 bytes at $0801. mwenge: mamallama.
       {"mama_llama_c64", "mama_llama", "Mama Llama (Commodore 64, emulated)", System::C64,
        {"C64/mamallama-c64.zip"}, kC64, false, {}, false, 1, true},   // (PAL only: on NTSC the title's splits break)
