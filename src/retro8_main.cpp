@@ -1347,7 +1347,7 @@ void HbOptionsText() {
 // not_fire: buttons that aren't fire on that screen (fire is the screen's own action there).
 struct PadKey { uint32_t button; unsigned key; uint16_t watch; int cap; };
 struct ScreenPad { const PadKey* keys = nullptr; int n = 0; uint32_t not_fire = 0; };
-constexpr uint32_t kPadB = 1u << 1, kPadX = 1u << 2, kPadY = 1u << 3;   // (controls::Held's bits: a b x y ...)
+constexpr uint32_t kPadB = 1u << 1, kPadX = 1u << 2, kPadY = 1u << 3, kPadLB = 1u << 4;   // (controls::Held's bits: a b x y lb ...)
 ScreenPad CurrentScreenPad() {
   ScreenPad sp;
   if (!g_ver || !emu::CanPeek()) return sp;
@@ -1373,6 +1373,16 @@ ScreenPad CurrentScreenPad() {
     // a wave: F7 aborts it (s498A: one of the aborts a6E9C spent, the warp node opened - walk into it to leave)
     static const PadKey k[] = {{kPadY, RETROK_F7, 0x6E9C, 30}};
     return {k, 1, kPadY};
+  }
+  if (game == "ancipital") {
+    // a room (a5E56 0; $1D while H's hint shows - s5E01): X = H, the hint (the game waits for H's release, shows it,
+    // then any key's press and release: a short press each time); LB = D, the music (waits for D's release: let go
+    // once a5FF7 flips). X isn't fire there (A / B / RB / RT are).
+    const uint8_t mode = emu::Peek(0x5E56);
+    if (mode == 0 || mode == 0x1D) {
+      static const PadKey k[] = {{kPadX, RETROK_h, 0, 6}, {kPadLB, RETROK_d, 0x5FF7, 12}};
+      return {k, 2, kPadX | kPadLB};
+    }
   }
   return sp;
 }
@@ -1953,11 +1963,11 @@ int main(int argc, char** argv) {
       const std::string n = v.substr(c1 + 1, c2 == std::string::npos ? std::string::npos : c2 - c1 - 1);
       g_fns.push_back({std::atoi(v.substr(0, c1).c_str()), n == "start" ? kStartKey : kFire,
                        c2 == std::string::npos ? 6 : std::atoi(v.substr(c2 + 1).c_str())});
-    } else if (a.rfind("--padbtn=", 0) == 0) {   // F:a|b|x|y[:len] - a pad button held (raw, before its binding)
+    } else if (a.rfind("--padbtn=", 0) == 0) {   // F:a|b|x|y|lb[:len] - a pad button held (raw, before its binding)
       const std::string v = val("--padbtn=");
       const auto c1 = v.find(':'), c2 = v.find(':', c1 + 1);
       const std::string n = v.substr(c1 + 1, c2 == std::string::npos ? std::string::npos : c2 - c1 - 1);
-      const int bi = n == "a" ? 0 : n == "b" ? 1 : n == "x" ? 2 : n == "y" ? 3 : -1;
+      const int bi = n == "a" ? 0 : n == "b" ? 1 : n == "x" ? 2 : n == "y" ? 3 : n == "lb" ? 4 : -1;
       if (bi < 0) { std::fprintf(stderr, "unknown pad button in %s\n", a.c_str()); return 1; }
       g_padbtns.push_back({std::atoi(v.substr(0, c1).c_str()), bi,
                            c2 == std::string::npos ? 6 : std::atoi(v.substr(c2 + 1).c_str())});

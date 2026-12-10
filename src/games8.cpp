@@ -272,6 +272,12 @@ bool MusicSwitchOf(const Version& v, MusicSwitch* out) {
     *out = MusicSwitch{0x118D, 0xFF, 0x00, 0x64FD, {0xAD, 0x8D, 0x11}};   // (j64FD: LDA $118D)
     return true;
   }
+  // Ancipital: the tune is voices 2-3's beat (s4E90 in the IRQ: s4E52 / s4E71 each return at once while a5FF7 <> 0);
+  // the sound effects are their own. The game's D key flips it (s5E01).
+  if (std::string(v.game) == "ancipital") {
+    *out = MusicSwitch{0x5FF7, 0x01, 0x00, 0x4E57, {0xAD, 0xF7, 0x5F}};   // (s4E52 + 5: LDA $5FF7)
+    return true;
+  }
   return false;
 }
 

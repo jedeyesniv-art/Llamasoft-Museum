@@ -36,6 +36,9 @@
   Llama: the purple title ..."). Pad: done (NOTES.md "Mama Llama on the pad": title X preset, map X / Y / B = F1 /
   F3 / F5 with the legend rewritten, Y = F7 abort in a wave). Map cursor: one push = one step, the arrows glide (NOTES). Wave picture: the scroll's -14/-6/-6/+2 drawing fixed (row latch), sprites no longer over the side borders (all C64 natives; NOTES). In-between pictures on a 60 Hz+ display (as Iridis Alpha): done - owner's look to come. Menu: Music on / off (the game's own switch). Next: learn its rules (how-to-play write-up), then the
   usual pass. Waiting for the owner's pad test.
+- In-between pictures for the rest (owner 2026-12-10, order): Ancipital (now: done - every sprite between its two
+  pictures, the walk glide kept; NOTES.md "Ancipital: in-between pictures"; owner's look to come; pad X = H hint, LB = D music, menu Music on / off), then Revenge of the
+  Mutant Camels, then Batalyx as a special case (six sub-games, each drawn its own way).
 
 ## Batches (owner 2026-12-06: games done in batches, the owner tests a batch at a time)
 Each game in a batch reaches "ready to test": checked against VICE, even pace, smooth look, run-ahead, save states,

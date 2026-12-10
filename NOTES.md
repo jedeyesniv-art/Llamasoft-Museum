@@ -320,6 +320,29 @@ mwenge's commented source: reference\hellgate\src\hellgate.asm (its labels below
   registers put the player 150 px off - dropped.) Walking left: original -2,-2,-2,0,-2 ... px a frame (a stop every
   5-7 frames); smooth -1,-2,-2,-1,-2 ...
 
+## Ancipital: in-between pictures (owner 2026-12-10)
+- The IRQ (line 257) moves the enemies, falls, momentum and the death's scatter once a frame, so a 60 Hz+ display
+  repeated a picture every few refreshes. anc_view now samples the sprite registers at j40B0 ($40B0: the IRQ's moves
+  done, s412E's copy written; observer in the IRQ). c64lite draws the frame-end registers, so the sample is the
+  picture just made: filed under floor(clock) + 1. Each sprite is drawn from its place in the previous picture towards
+  this one's (RenderScreenFine, 4x finer), only when both pictures have it on, the step is at most 16 px, and the
+  registers now are the sample's. Not while the wall-bash shake runs (a1C != 0, the jolt kept) and not the player while
+  it walks (the walk glide as before). At a picture's own moment it is exactly the game's.
+- Measured at 5 pictures a frame: an enemy at 2 px a frame moves 0.4 px every picture; a fall's 1-line steps 0.2;
+  the death's scatter 2 px a picture evenly. Run-ahead (default on) the same. At the first frame of a fall the
+  frame-end register can differ from the sample (the shown picture is then the game's: a step of up to ~1 px).
+
+## Ancipital: pad keys and the music switch (owner 2026-12-10)
+- In a room (a5E56 0, or $1D while the hint shows), both versions, Enhanced or not (retro8 CurrentScreenPad):
+  X = H, the room's hint (s5E01: H pauses - a5E56 = $1D - waits for H's release, shows the hint, then waits for any
+  key's press and release: X again; a 6-frame press each time); LB = D, the music (the game waits for D's release:
+  let go once a5FF7 flips - one press, one flip, however long held). X isn't fire in a room (A / B / RB / RT are).
+  B (opens the doors, then kills you) and the left arrow (quit) stay keyboard only.
+- Menu Music on / off (games8 MusicSwitchOf): the tune is voices 2-3's beat (s4E90, every 6 IRQs) through s4E52 /
+  s4E71, which return at once while a5FF7 <> 0 - held at 1 once LDA $5FF7 is at $4E57. Loudness (RMS a second):
+  native 1230-1610 -> 3-9; VICE 1180-2030 -> 5-20 once loaded (its first seconds, before the game's code, are the
+  same either way). The sound effects stay (the start's ~2000 in both).
+
 ## lr_host: the core's keyboard callback (2026-12-06)
 - vice-libretro takes ordinary keys only through RETRO_ENVIRONMENT_SET_KEYBOARD_CALLBACK (retro_keyboard_event ->
   retro_key_event_state); lr_host now keeps the callback and, each frame before retro_run, sends every key whose held
