@@ -101,6 +101,7 @@ bool g_sync_in_irq = false;   // (SetObserver: sync_pc is in an IRQ handler)
 uint16_t g_boot_pc = 0;       // (SetBootPc: reached yet?)
 bool g_boot_reached = false;
 uint16_t g_sync_pc = 0;
+uint16_t g_sync_also[2] = {0, 0};          // (AddSyncPc: more sync addresses)
 uint32_t g_sync_count = 0;                // (SyncCount)                  // the observer's moment: the CPU at this address (0: every slice)
 uint16_t g_free_pc = 0, g_pass_pc = 0, g_log_pc = 0;
 int g_pass_cycles = 0;
@@ -999,7 +1000,10 @@ void RunFrame() {
       free_run = 0;
     }
     // (at the sync address: once a pass - not again when an IRQ taken there returns to it)
-    if (g_observer && (g_sync_pc ? g.cpu.pc == g_sync_pc && (!was_irq || g_sync_in_irq) : slice >= kSliceCycles)) {
+    if (g_observer && (g_sync_pc ? (g.cpu.pc == g_sync_pc || (g_sync_also[0] && g.cpu.pc == g_sync_also[0]) ||
+                                    (g_sync_also[1] && g.cpu.pc == g_sync_also[1])) &&
+                                       (!was_irq || g_sync_in_irq)
+                                 : slice >= kSliceCycles)) {
       slice = 0;
       ++g_sync_count;
       g_observer(base + std::min(1.0, double(ran) / want));
@@ -1061,8 +1065,14 @@ uint32_t SyncCount() { return g_sync_count; }
 void SetObserver(void (*observer)(double), uint16_t sync_pc) {
   g_observer = observer;
   g_sync_pc = sync_pc;
+  g_sync_also[0] = g_sync_also[1] = 0;
   g_sync_in_irq = false;
 }
+void AddSyncPc(uint16_t pc) {
+  for (uint16_t& a : g_sync_also)
+    if (!a) { a = pc; return; }
+}
+uint16_t Pc() { return g.cpu.pc; }
 void SetObserverInIrq(bool on) { g_sync_in_irq = on; }
 void SetBootPc(uint16_t pc) { g_boot_pc = pc; g_boot_reached = false; }
 bool BootReached() { return g_boot_reached; }

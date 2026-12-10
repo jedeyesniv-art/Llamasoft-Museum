@@ -241,6 +241,18 @@ mwenge's commented source: reference\hellgate\src\hellgate.asm (its labels below
 - Pace: 22.06 passes a frame natively in play (16-27), ~1.3% under VICE's ($28 camelSpeedCounter 0.983, $13 0.990).
   Pass clock $1500 / 637: 22.37 a frame. Sound per second as VICE's.
 
+## AMC: the ship's glide (owner 2026-12-10: "the ship movement especially is not smooth")
+- UpdateShipPosition writes the ship's sprite every 8 passes (shipMoveCounter $13; pass clock 637 cycles: ~3.3 writes
+  a PAL frame). Y moves a pixel a write while the stick is held (CheckJoystickInput at gameTimer 2): 3, 3, 4 px a
+  frame. X = shipXPosition x 2 moves 2 px when the speed / turn changes shipXOffset: 2, 2, 2, 2, 0 px a frame while
+  turning, 6 / 8 in the turn's sweep.
+- amc_view now samples all 8 sprites at every pass of MainGameLoop $1500 and MainHyperDriveLoop $25C3 (c64lite::
+  AddSyncPc - more sync addresses; c64lite::Pc tells the observer which) and glides X and Y as separate tracks (they
+  step at different rates), each lasting its axis's measured interval (smoothed half and half; a gap over 3 frames is
+  a pause), drawn by RenderScreenFine (4x) - as lz64_view's guns. Moves over 8 px are placed at once.
+- Measured (quarter pixels a frame, picdump + numpy bbox): Y 12-14 (was 12 / 16), turning 6-7 (was 8 / 0), sweep
+  24-28 (was 24 / 32). look=original: unchanged picture. 9000 frames of busy play with run-ahead: fine.
+
 ## c64lite: fine X scroll, 38 columns, row latch (2026-12-06)
 - RenderInto now honours each line's $D016: bits 0-2 (fine X scroll - the characters start that far right, the
   background before them) and bit 3 clear (38 columns: border over the screen's first 7 and last 9 pixels). BgFore

@@ -26,6 +26,11 @@
   in steps the view is the original picture but for 4 single frames in 19000).
 - Waiting for the owner's batch test (stick read once a ~2.9-frame cycle: the light-push feel; PAL vs NTSC choice).
 
+## Owner's game-by-game pass (2026-12-10: "making the 8-bit games great")
+- Laser Zone VIC-20 + C64: CHECKED OFF by the owner 2026-12-10 ("really good").
+- Attack of the Mutant Camels (now): the ship's movement wasn't smooth - fixed in amc_view (every sprite glided per
+  axis between the game's writes, 4x finer picture; NOTES.md "AMC: the ship's glide"). Waiting for the owner's pad test.
+
 ## Batches (owner 2026-12-06: games done in batches, the owner tests a batch at a time)
 Each game in a batch reaches "ready to test": checked against VICE, even pace, smooth look, run-ahead, save states,
 the Enhanced switch. The owner tests the batch; fixes go in while the next batch is built.

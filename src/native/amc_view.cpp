@@ -11,9 +11,18 @@
 // the glided place, the cells at the edges going round - only while the screen shows that row exactly as the table
 // gives it at the game's position - or, each cell, at the one before (DrawLandscape part way through: a row half
 // redrawn is drawn whole); anything else there is drawn as the game has it.
+// The sprites (owner 2026-12-10: "the ship movement especially is not smooth"): UpdateShipPosition writes the ship's
+// sprite every 8 passes (~3.9 times a frame on PAL) - its Y a pixel a write while the stick is held (3, 3, 4 px a
+// frame), its X (shipXPosition x 2) 2 px at a time as the speed / turn changes it (2, 2, 2, 2, 0 px a frame while
+// turning). The view samples all 8 sprites at every pass of MainGameLoop ($1500) and MainHyperDriveLoop ($25C3) and
+// glides each axis on its own between the writes (a glide lasting that axis's measured interval: X and Y step at
+// different rates), drawn 4 x finer (c64lite::RenderScreenFine) so a sprite moves the same fraction on every picture.
+// Moves over kSprMaxStep (a new shot, a camel coming on, the hyperdrive's jumps) are placed at once.
 #include "amc_view.h"
 
+#include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 
 #include "c64lite.h"
@@ -23,6 +32,11 @@ namespace amcview {
 namespace {
 
 constexpr uint16_t kDrawLandscape = 0x1196;
+constexpr uint16_t kMainGameLoop = 0x1500, kMainHyperDriveLoop = 0x25C3;
+constexpr int kFine = 4;
+constexpr int kSprMaxStep = 8;     // (pixels a write: the ship 1 (Y) / 2 (X); more is a jump)
+constexpr double kSprFirst = 0.5;  // (frames a sprite's step glides until measured)
+constexpr double kSprPause = 3.0;  // (a gap longer than this is a pause, not the step's rate)
 constexpr uint16_t kPosition = 0x10;              // landscapePosition, 1..40
 constexpr uint16_t kRowTable[4] = {0x21FF, 0x2227, 0x224F, 0x2277};   // entry i at table + i
 constexpr uint16_t kRowScreen = 0x05B8;           // row 11, column 0 (screen $0400)
@@ -34,14 +48,48 @@ struct State {
   int cam = 0;      // the position, unwrapped (cells)
   int last_p = 0;   // landscapePosition at the last step (0: none yet)
   int prev_p = 0;   // ... and before it (DrawLandscape part way: a row's cells show one or the other)
+  glide::Track sx[8], sy[8];   // the sprites' X and Y (pixels), each glided on its own
+  double seen = -1;            // the clock at the last pass of a main loop
 };
 State g_s;
 glide::Shown g_shown;
+glide::Shown g_spr_shown[8];
 double g_shown_clock = -1;
+
+// Sprite i's place (X with its ninth bit) - false: not shown.
+bool SpritePlace(int i, int* x, int* y) {
+  if (!(c64lite::VicReg(0x15) >> i & 1)) return false;
+  *x = c64lite::VicReg(2 * i) | ((c64lite::VicReg(0x10) >> i & 1) << 8);
+  *y = c64lite::VicReg(2 * i + 1);
+  return true;
+}
+
+// One axis of a sprite (v: its X or Y) seen at `clock`: the glide lasts the interval since this axis last moved,
+// smoothed (the writes come every 8 passes; an axis moves on some of them - steady, but not every frame alike).
+void ObserveAxis(glide::Track& t, bool live, int v, bool is_x, double clock) {
+  const int x = is_x ? v : 0, y = is_x ? 0 : v;
+  double step = t.live ? t.step : kSprFirst;
+  if (t.live && (x != t.cx || y != t.cy) && t.last_step >= 0) {
+    const double gap = clock - t.last_step;
+    if (gap > 0.02 && gap < kSprPause) step = t.step * 0.5 + gap * 0.5;
+  }
+  glide::Observe(t, live, x, y, clock, kSprFirst, nullptr, 1, step, kSprMaxStep);
+}
+
+void ObserveSprites(double clock) {
+  for (int i = 0; i < 8; ++i) {
+    int x = 0, y = 0;
+    const bool live = SpritePlace(i, &x, &y);
+    ObserveAxis(g_s.sx[i], live, x, true, clock);
+    ObserveAxis(g_s.sy[i], live, y, false, clock);
+  }
+  g_s.seen = clock;
+}
 
 int Wrap(int i) { return ((i - 1) % kWidth + kWidth) % kWidth + 1; }   // into 1..40
 
 void Observe(double clock) {   // DrawLandscape: landscapePosition is the new one, the rows not yet written
+  if (c64lite::Pc() != kDrawLandscape) { ObserveSprites(clock); return; }
   const int p = c64lite::Ram()[kPosition];
   if (p < 1 || p > kWidth) return;
   if (g_s.last_p == 0) {
@@ -86,11 +134,14 @@ void Under(lr::Frame& out) {
 void Install() {
   Reset();
   c64lite::SetObserver(Observe, kDrawLandscape);
+  c64lite::AddSyncPc(kMainGameLoop);
+  c64lite::AddSyncPc(kMainHyperDriveLoop);
 }
 
 void Reset() {
   g_s = State{};
   g_shown = glide::Shown{};
+  for (glide::Shown& s : g_spr_shown) s = glide::Shown{};
   g_shown_clock = -1;
 }
 
@@ -106,6 +157,13 @@ void Reconcile(const std::vector<uint8_t>& old_state) {
   if (old_state.size() != sizeof g_s || g_shown_clock < 0) return;
   State old;
   std::memcpy(&old, old_state.data(), sizeof old);
+  for (int i = 0; i < 8; ++i) {   // (two tracks, one Shown: X from the one, Y from the other)
+    glide::Shown a = g_spr_shown[i], b = g_spr_shown[i];
+    glide::Correct(a, old.sx[i], g_s.sx[i], g_shown_clock);
+    glide::Correct(b, old.sy[i], g_s.sy[i], g_shown_clock);
+    g_spr_shown[i].ox = a.ox;
+    g_spr_shown[i].oy = b.oy;
+  }
   if (old.cam - old.t.cx != g_s.cam - g_s.t.cx) { g_shown = glide::Shown{}; return; }
   glide::Correct(g_shown, old.t, g_s.t, g_shown_clock);
 }
@@ -113,7 +171,10 @@ void Reconcile(const std::vector<uint8_t>& old_state) {
 void SetShipFrom(const std::vector<uint8_t>*, double) {}   // (the ship is a sprite: the machine draws it)
 
 void Render(lr::Frame& out, double clock) {
-  if (g_shown_clock >= 0) glide::Decay(g_shown, clock - g_shown_clock);
+  if (g_shown_clock >= 0) {
+    glide::Decay(g_shown, clock - g_shown_clock);
+    for (glide::Shown& s : g_spr_shown) glide::Decay(s, clock - g_shown_clock);
+  }
   g_shown_clock = clock;
   for (bool& s : g_swap) s = false;
   const uint8_t* m = c64lite::Ram();
@@ -138,7 +199,32 @@ void Render(lr::Frame& out, double clock) {
       }
     }
   }
-  c64lite::RenderScreen(out, SwapCell, Under);
+  // the sprites: each drawn offset from where the game has it to its glided place
+  float sdx[8] = {}, sdy[8] = {};
+  const bool playing = g_s.seen >= 0 && clock - g_s.seen < 0.5;
+  for (int i = 0; playing && i < 8; ++i) {
+    int x = 0, y = 0;
+    if (!SpritePlace(i, &x, &y) || !g_s.sx[i].live || !g_s.sy[i].live) continue;
+    float g[2] = {};
+    bool ok = true;
+    for (int a = 0; a < 2 && ok; ++a) {
+      glide::Track t = a ? g_s.sy[i] : g_s.sx[i];
+      const int v = a ? y : x, tv = a ? t.cy : t.cx;
+      // (moved in the pass running now: its glide starts there - on a copy, the tracks stay the samples')
+      if (v != tv && std::abs(v - tv) <= kSprMaxStep)
+        glide::Observe(t, true, a ? 0 : v, a ? v : 0, std::max(g_s.seen, t.last_step), kSprFirst, nullptr, 1,
+                       t.step, kSprMaxStep);
+      if ((a ? t.cy : t.cx) != v) { ok = false; break; }   // (a jump not yet seen: as the game has it)
+      float gx = 0, gy = 0;
+      glide::PosAt(t, clock, &gx, &gy);
+      g[a] = (a ? gy + g_spr_shown[i].oy : gx + g_spr_shown[i].ox) - float(v);
+      if (std::fabs(g[a]) > kSprMaxStep) ok = false;
+    }
+    if (!ok) continue;
+    sdx[i] = g[0];
+    sdy[i] = g[1];
+  }
+  c64lite::RenderScreenFine(out, SwapCell, Under, kFine, sdx, sdy);
 }
 
 }  // namespace amcview
