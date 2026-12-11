@@ -134,7 +134,13 @@ the Enhanced switch. The owner tests the batch; fixes go in while the next batch
    C64 Laser Zone's F7 "JOYSTICKS 1" option.
 6. Hunt the rest of the 8-bit catalogue: mwenge has Sheep in Space, Metagalactic Llamas, Return of the Mutant
    Camels (reference\), and AMC for the Atari 8-bit (reference\attackofthemutantcamels\orig\aomc.xex). List first,
-   owner picks.
+   owner picks. Owner 2026-12-11: SKIP Rox, Abductor, Traxx (bad); Metagalactic Llamas VIC-20 (too like the C64);
+   Amiga versions (too like the ST); DOS Llamatron 2112 (ours better); Mutant Camels '89 (leave it to the Jeff
+   Minter Story); pre-Llamasoft ZX81 games; Unity (doesn't exist). Defenda = Andes Attack (owner's belief).
+   Atari 8-bit AMC: NOT Gridrunner (owner thought so) - mwenge's aomc.asm is a camel game of its own: jets, shield,
+   camel radar, scrolling pyramids, hyperwarp between waves, difficulty "FER SURE" ... "4REAL COOL", title "YAK THE
+   HAIRY PRESENTS LLAMASOFT'S CLASSIC BLAST"; 10429 bytes vs the Atari Gridrunner's 4370. Added 2026-12-11 as amc_a8 (emulated, PAL
+   by default: slower) on the AMC panel - NOTES.md "Attack of the Mutant Camels, Atari 8-bit". To do: owner's pad test.
 7. Deflex / Hover Bovver 2 (PC 2000): SHIP (owner 2026-12-08). Done 2026-12-08: pcvm, our ptc.dll (fullscreen
    fitted portrait, pad, exact 33.3 fps, our Back menu) - NOTES.md. Waiting for the owner's pad test (Start = End,
    owner). Covers: tools/make_covers.py compose_pcvm (the games' own play frames + logos), 2026-12-08.

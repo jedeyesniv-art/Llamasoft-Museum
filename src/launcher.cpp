@@ -746,7 +746,7 @@ std::vector<Game> MakeGames(const fs::path& base) {
       // The 8-bit games, in order of release (games8.cpp: their versions).
       {"andes_attack", "ANDES ATTACK", "1982 - VIC-20", "LLAMASOFT", Kind::Versions},
       {"laser_zone", "LASER ZONE", "1983 - VIC-20 - C64", "LLAMASOFT", Kind::Versions},
-      {"amc", "ATTACK OF THE MUTANT CAMELS", "1983 - C64", "LLAMASOFT", Kind::Versions},
+      {"amc", "ATTACK OF THE MUTANT CAMELS", "1983 - C64 - ATARI 8-BIT","LLAMASOFT", Kind::Versions},
       {"hellgate", "HELLGATE", "1984 - VIC-20 - C64", "LLAMASOFT", Kind::Versions},
       {"hover_bovver", "HOVER BOVVER", "1984 - C64", "LLAMASOFT", Kind::Versions},
       {"rmc", "REVENGE OF THE MUTANT CAMELS", "1984 - C64", "LLAMASOFT", Kind::Versions},

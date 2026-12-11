@@ -52,6 +52,13 @@ const std::vector<Version>& All() {
       // Native: c64lite; mwenge's commented source (referencettackofthemutantcamels\src\c64).
       {"amc_c64_native", "amc", "Attack of the Mutant Camels (Commodore 64)", System::C64, {"C64/amc-c64.zip"}, {},
        false, {}, true, 1},
+      // Atari 8-bit (1983): a game of its own, not the C64's - a jet over scrolling pyramids against double-size
+      // sprite camels, shields, a camel radar, hyperwarps between waves. mwenge's reference/attackofthemutantcamels/
+      // orig/aomc.xex (10429 bytes: one segment $3000-$58B0, run $2E0; md5 ed957c78...; no crack text in it),
+      // copied as Atari8/amc-atari8.xex (2026-12-11). Emulated only (atarilite is Gridrunner's machine so far).
+      {"amc_a8", "amc", "Attack of the Mutant Camels (Atari 8-bit, emulated)", System::Atari8,
+       {"Atari8/amc-atari8.xex"},
+       {{"atari800_system", "800XL (64K)"}, {"atari800_internalbasic", "disabled"}, {"atari800_ntscpal", "PAL"}}},
       // Hellgate (1984): VIC-20 hellgate.prg (10241 bytes at $1201; mwenge: hellgate), C64 "Hellgate" (7512 bytes at
       // $0801). The C64 zip also holds "Hellgate_T" (6919 bytes loading at $8B1F - a trainer or a part, to check);
       // the owner wants only the clean original, so the member is named.
@@ -310,8 +317,10 @@ uint16_t BootSkip(const Version& v, bool* hold_fire) {
 
 bool SlowerOnPal(const Version& v) {
   // (measured: Laser Zone VIC-20 ~58 passes a frame NTSC = 3470 a second, ~75 PAL = 3760: 8% faster on PAL; AMC C64's
-  // mountain steps a second at full speed VICE 11.95 NTSC / 11.50 PAL, native 12.75 / 12.05)
-  return v.system == System::C64;
+  // mountain steps a second at full speed VICE 11.95 NTSC / 11.50 PAL, native 12.75 / 12.05). AMC Atari 8-bit: its
+  // vertical-blank handler scrolls, reads the stick, moves the camel and checks collisions once a frame - full speed
+  // 8 pixels a frame on both (atari800): 479 a second NTSC, 399 PAL (2026-12-11).
+  return v.system == System::C64 || std::strcmp(v.id, "amc_a8") == 0;
 }
 
 bool MusicSwitchOf(const Version& v, MusicSwitch* out) {

@@ -910,3 +910,20 @@ lwin::FindProcess skips our own process), Project-I (I, Robot); Moose Life unkno
 - Not done: the owner's pad test; release packaging (Atari\, d2k_art); master volume from the launcher (llamatron
   keeps its own VOLUME); the old Atari repo / its GitHub (owner's call); Lightsynth's Trip-A-Tron still uses the
   Atari release.
+
+## Attack of the Mutant Camels, Atari 8-bit (2026-12-11)
+- Owner thought it was Gridrunner renamed: it isn't. mwenge's reference/attackofthemutantcamels/orig/aomc.xex (10429
+  bytes, one segment $3000-$58B0, run address via $2E0, md5 ed957c78...; no crack text) - copied as
+  Atari8/amc-atari8.xex. Title "YAK THE HAIRY PRESENTS LLAMASOFT'S CLASSIC BLAST", options: blasters (players),
+  difficulty (FER SURE ... 4REAL COOL), "beast blasting bullet potential". Play: a jet over smoothly scrolling green
+  pyramids and a striped ground, a giant camel (double-size player sprites) walking on it, a camel radar row under
+  JETS / SHIELD (collisions cost shield), hyperwarp between waves. Its own code, not the C64 game's.
+- Version amc_a8 (emulated, Atari800 800XL, BASIC off, video auto = PAL) on the AMC panel's Up / Down (2 of 2).
+  Screenshots: logs/amc_a8/ (a8_title, a8_play2-4; aa_play2 = Andes Attack VIC-20, c64_play = AMC C64).
+- PAL / NTSC (2026-12-11): its VBI handler (aomc.asm VerticalBlankInterruptHandler) scrolls the pyramids, reads the
+  stick, checks collisions and moves the camel once a frame; the main loop (GamePlayLoop) runs free. Measured (pyramid
+  band shift between shots 2 frames apart, frames 900-1500, stick held right): full speed 8.00 pixels a frame on
+  both = 479 px/s NTSC, 399 PAL (17% slower). (The NTSC run's two slow stretches were collisions knocking the jet
+  back - shield 8 -> 6.) So PAL: games8::SlowerOnPal names amc_a8. tools: scratchpad script, not kept.
+- To do: its stick feel on the pad; a
+  native port would need atarilite generalised beyond Gridrunner (its view is Gridrunner's).

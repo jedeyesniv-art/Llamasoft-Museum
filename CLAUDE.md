@@ -76,6 +76,7 @@ Llamasoft Steam library. Name chosen to set it apart from official releases ("a 
 | C64/laserzone-c64.zip | Laser_Zone | |
 | C64/mamallama-c64.zip | Mama_Llama | |
 | C64/mamallama-manual.pdf | the instruction book (gamesdatabase.org's scan, 6 pages) | read for docs/howto/mama_llama.md |
+| Atari8/amc-atari8.xex | mwenge's orig/aomc.xex | Attack of the Mutant Camels, Atari 8-bit (its own game; emulated) |
 | deflex-windows.zip | Deflex (PC, OpenPTC) | ships (see above); iOS Deflex is in Minotaur Project |
 | hover-bovver-2-...-windows.zip | Hover Bovver 2 (PC, OpenPTC) | ships (see above) |
 

@@ -6,11 +6,13 @@
 *.tap
 *.crt
 *.atr
+*.xex
 *.st
 *.msa
 *.stx
 *.jag
 /Atari/
+/Atari8/
 /C64/
 /Vic/
 /PC/
