@@ -756,6 +756,8 @@ std::vector<Game> MakeGames(const fs::path& base) {
       {"mama_llama", "MAMA LLAMA", "1985 - C64", "LLAMASOFT", Kind::Versions},
       {"batalyx", "BATALYX", "1985 - C64", "LLAMASOFT", Kind::Versions},
       {"iridis_alpha", "IRIDIS ALPHA", "1986 - C64", "LLAMASOFT", Kind::Versions},
+      {"romc", "RETURN OF THE MUTANT CAMELS", "1987 - C64 - MUTANT CAMELS 2", "LLAMASOFT - MASTERTRONIC",
+       Kind::Versions},
       // Llamasoft on the Atari (kAtariGames: llamatron.exe / d2k.exe), in order of release.
       {"andes_attack_st", "ANDES ATTACK", "1988 - ATARI ST", "LLAMASOFT", Kind::Program, "llamatron.exe"},
       {"trip_a_tron", "TRIP-A-TRON", "1988 - ATARI ST - LIGHT SYNTHESIZER", "LLAMASOFT", Kind::Program, "llamatron.exe"},

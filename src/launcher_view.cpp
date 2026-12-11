@@ -51,6 +51,7 @@ const Style kStyles[] = {
     {"mama_llama", {200 / 255.f, 140 / 255.f, 1.f}, 0.45f},
     {"batalyx", {1.f, 220 / 255.f, 120 / 255.f}, 0.6f},
     {"iridis_alpha", {120 / 255.f, 1.f, 230 / 255.f}, 0.6f},
+    {"romc", {208 / 255.f, 222 / 255.f, 107 / 255.f}, 0.5f},   // the title's camel (VICE's yellow-green)
     // Llamasoft on the Atari (the collection menu's accents match: src/atari/settings_menu.cpp BootlegAccent)
     {"andes_attack_st", {100 / 255.f, 215 / 255.f, 1.f}, 0.5f},     // the box's Andes sky
     {"trip_a_tron", {1.f, 210 / 255.f, 60 / 255.f}, 0.6f},          // the Lightsynth gold

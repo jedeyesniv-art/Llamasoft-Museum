@@ -596,7 +596,9 @@ title silent from its 2nd second (a little music gets out as it starts), effects
   vs the tape's: $0800-$CFFF equal but for 56 bytes at $A096-$A695 (live state, as against the crack), the rest zero
   page / stack / I/O and the RAM under $D000 (power-up junk on the tape run); fire on the title opens the wave
   select, then the wave plays.
-- To do: its launcher tile, the native treatment.
+- Launcher tile (2026-12-11): panel "romc" after Iridis Alpha, "1987 - C64 - MUTANT CAMELS 2", "LLAMASOFT -
+  MASTERTRONIC", accent the title camel's yellow-green (208, 222, 107); no cover yet (as the other 8-bit panels).
+- To do: the native treatment.
 
 ## Native Sheep in Space (C64) (2026-12-10)
 - Matches VICE PAL in shots (title, options, play). Display: the raster IRQ (p80D2 -> j83D0) runs four bands a frame at
