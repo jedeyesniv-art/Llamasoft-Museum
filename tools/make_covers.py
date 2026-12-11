@@ -75,6 +75,22 @@ COVERS = {
                      mode="compose_atari"),
     "defender_2": dict(src="atari/captures/defender2_1450.png", below="atari/captures/defender2_2100.png",
                        pixels=True, pixels_top=True, mode="compose_atari"),
+    # The 8-bit games (2026-12-11): the cassette / disk inlays' fronts, fitted whole. Sources in art/scans8 (not in
+    # git): the 300 dpi scans of archive.org's "zzap-sizzlers-collection-iigremlin" (C64 GameBox inlay archive) where
+    # it has the game, else Everygamegoing's (everygamegoing.com: its inlal_front = the whole inlay, covl = the front
+    # alone). fbox = the front within the inlay, as fractions (x0, y0, x1, y1). NOTES.md "The 8-bit games' covers".
+    "andes_attack": dict(src="scans8/andes_attack_vic20_front.jpg", mode="fit"),   # (TheGamesDB's front, 448 x 643)
+    "laser_zone": dict(src="scans8/laser_zone_c64_inlay.jpg", fbox=(0.527, 0, 1, 1), mode="fit"),
+    "amc": dict(src="scans8/amc_c64_inlay.jpg", fbox=(0.537, 0, 1, 1), mode="fit"),
+    "hellgate": dict(src="scans8/hellgate_c64_inlay.jpg", fbox=(0.537, 0, 1, 1), mode="fit"),
+    "hover_bovver": dict(src="scans8/hover_bovver_c64_inlay.jpg", fbox=(0.546, 0, 1, 1), mode="fit"),
+    "rmc": dict(src="scans8/rmc_c64_inlay.jpg", fbox=(0.546, 0, 1, 1), mode="fit"),
+    "ancipital": dict(src="scans8/ancipital_c64_inlay.jpg", fbox=(0.546, 0, 1, 1), mode="fit"),
+    "sheep_in_space": dict(src="scans8/sheep_in_space_c64_inlay.jpg", fbox=(0.546, 0, 1, 1), mode="fit"),
+    "metagalactic_llamas": dict(src="scans8/metagalactic_llamas_c64_front.jpg", mode="fit"),
+    "mama_llama": dict(src="scans8/mama_llama_c64_front.jpg", mode="fit"),
+    "batalyx": dict(src="scans8/batalyx_c64_inlay.jpg", fbox=(0.546, 0, 1, 1), mode="fit"),
+    "iridis_alpha": dict(src="scans8/iridis_alpha_c64_inlay.jpg", fbox=(0.355, 0, 1, 1), mode="fit"),
 }
 
 
@@ -251,6 +267,9 @@ def make(c, cid=""):
         im = flatten(im, c["quad"], c["quad_aspect"])
     if "box" in c:
         im = im.crop(c["box"])
+    if "fbox" in c:
+        x0, y0, x1, y1 = c["fbox"]
+        im = im.crop((round(x0 * im.width), round(y0 * im.height), round(x1 * im.width), round(y1 * im.height)))
     for key, enh in (("brightness", ImageEnhance.Brightness), ("contrast", ImageEnhance.Contrast),
                      ("saturation", ImageEnhance.Color)):
         if key in c:

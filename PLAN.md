@@ -121,7 +121,7 @@ the Enhanced switch. The owner tests the batch; fixes go in while the next batch
    Alpha, Mama Llama). Generalise retro8's native wiring as it goes (emu::kC64 ... bind
    Gridrunner's views by name; Gridrunner's views src/native/gr*/mx/vr* are still compiled as templates - drop each
    once unneeded).
-2. Covers / art for the 10 games (tools/make_covers.py; real covers / scans where available).
+2. Covers / art for the 10 games (tools/make_covers.py; real covers / scans where available). 8-bit covers DONE 2026-12-11 for 12 of the 13 panels (NOTES.md "The 8-bit games' covers"): Return of the Mutant Camels still without one; Mama Llama's and Metagalactic Llamas' scans small.
 3. Launcher: shelves by era / machine; tiles for the other collections (bundled collections\<name>\). Steam panels:
    DONE 2026-12-08 - all 9 Llamasoft games on Steam, the 4 with helpers started here with their collections' DLLs
    (owner: not through their launchers); NOTES.md "The Steam games". Then remove the dormant Gridrunner-only code.

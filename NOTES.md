@@ -600,6 +600,23 @@ title silent from its 2nd second (a little music gets out as it starts), effects
   MASTERTRONIC", accent the title camel's yellow-green (208, 222, 107); no cover yet (as the other 8-bit panels).
 - Native: see "Native Return of the Mutant Camels" below.
 
+## The 8-bit games' covers (2026-12-11)
+- art/panels/<id>.png from tools/make_covers.py (the inlay's front, fitted whole on its own blurred copy); sources in
+  art/scans8 (git-ignored, as the Atari scans), first downloaded to quarantine/covers:
+  - archive.org "zzap-sizzlers-collection-iigremlin" (a C64 GameBox inlay archive, 300 dpi, 4300-6900 px wide):
+    Ancipital (AncipitalLlamasoft.zip), Batalyx (the disk inlay), Hellgate C64, Hover Bovver, Iridis Alpha (Inlay01;
+    Inlay04 is the instructions), Revenge of the Mutant Camels, Sheep in Space. It also has Gridrunner, Matrix,
+    Psychedelia, Yak's Progress (a compilation) and "Advance / Attack of the Mega Camels".
+  - Everygamegoing (everygamegoing.com/<inlal_front | covl>/<machine>/<publisher>/tapes/<Name>-000.jpg: the whole inlay
+    / the front): AMC C64 (3303 x 2147 inlay), Laser Zone C64 (2555 x 1647); Mama Llama (254 x 384) and Metagalactic
+    Llamas (484 x 700) fronts only - small, to replace when better turn up. Also there: Laser Zone VIC-20 (389 x 462),
+    Hellgate VIC-20, the Atari 8-bit Mastertronic AMC front (400 x 632, not used: the panel shows the C64 one).
+  - TheGamesDB (its "Andies Attack", VIC-20): Andes Attack's front, 448 x 643 (Llamasoft's green two-tone print).
+- Laser Zone and Hellgate: the C64 inlays (the sharp scans; the VIC-20 ones are small). fbox = the front within the
+  inlay (fractions), read off a 5% grid.
+- No cover yet: Return of the Mutant Camels (Mastertronic / M.A.D., 1987) - not in the archive, Everygamegoing,
+  Giant Bomb (blocked) or MobyGames (blocked to scripts). MobyGames (game 31018) likely has it: fetch by hand.
+
 ## Per-game CRT settings, 8-bit games (owner 2026-12-11)
 - The settings menu's CRT section starts with "Settings for": All games / This game only. retro8's CrtKeyMap
   (settings::SetKeyMap, new in src/settings.cpp: Str / Num read the mapped key, falling back to the plain one while it is
