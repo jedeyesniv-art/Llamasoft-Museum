@@ -47,6 +47,10 @@
   pad test. Metagalactic Llamas C64 (GameBase, uncracked): added too; its native's treatment done 2026-12-10 (NOTES.md
   "Native Metagalactic Llamas": pace, gliding sprites, A / X / Y on its title; the high-score name on the stick,
   both versions) - waiting for the owner's look and pad test.
+- Mutant Camels 2 (owner 2026-12-11) = Return of the Mutant Camels (C64, 1987, Mastertronic): an uncracked tape found
+  (Ric64's C64 Tape Archive), C64/romc-c64.tap; emulated version romc_c64 boots to its title (NOTES.md "Mutant Camels
+  2"). Load time fixed 2026-12-11: C64/romc-c64.prg (tools/romc_extract.py: the game as the turbo leaves it, unpacked,
+  injected straight into RAM) - the game starts at once, title right after VICE's start-up screen (was ~6 minutes). To do: its launcher tile, the native treatment.
 
 ## Batches (owner 2026-12-06: games done in batches, the owner tests a batch at a time)
 Each game in a batch reaches "ready to test": checked against VICE, even pace, smooth look, run-ahead, save states,

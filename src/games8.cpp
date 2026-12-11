@@ -80,6 +80,13 @@ const std::vector<Version>& All() {
       // Native: c64lite (mwenge's commented source: reference\revengeofthemutantcamels\src).
       {"rmc_c64_native", "rmc", "Revenge of the Mutant Camels (Commodore 64)", System::C64, {"C64/rmc-c64.zip"}, {},
        false, {}, true, 2, true},
+      // Return of the Mutant Camels (1987, C64; Mastertronic MAD; "Revenge II", its tape file "R.M.C.2" - owner 2026-12-11:
+      // "Mutant Camels 2"): Ric64's C64 Tape Archive's tap (archive.org ric64s-c64tapearchive, md5 0dc9fd02...),
+      // C64/romc-c64.tap. Played from C64/romc-c64.prg: the game as the tape's turbo leaves it, made by
+      // tools/romc_extract.py (the tape loads for ~5 minutes; the prg, $0801-$FF36 unpacked, starts at once - it
+      // relies on autostart's RAM injection, so never tape = true here). mwenge:
+      // returnofthemutantcamels (his orig/ is Rollin Hand's crack). NOTES.md "Mutant Camels 2".
+      {"romc_c64", "romc", "Return of the Mutant Camels (Commodore 64, emulated)", System::C64, {"C64/romc-c64.prg"}, kC64},
       // Ancipital (1984, C64): the owner's ancipital.d64 is a compilation disk (Dropzone first - autostart loads it
       // and hangs - then Ancipital, Danger Mouse, Jet Power Jack, Hypra Load): not a clean original. Instead
       // mwenge's reference/ancipital/orig/ancipital.prg (44236 bytes at $0801), copied as C64/ancipital-c64.prg

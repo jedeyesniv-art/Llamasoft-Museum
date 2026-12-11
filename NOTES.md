@@ -548,6 +548,56 @@ title silent from its 2nd second (a little music gets out as it starts), effects
   on F1 / F7 (fire does nothing there); the options screen ("GAME PLAY OPTIONS..PRESS FIRE TO START", F1 players,
   F3 planetbuster charge, F5 entry level; j7BA5, s7BCB; s78D0 waits for the key's release) starts on fire.
 
+## "Revenge of the Mutant Camels 2" (TOSEC [b]) - unusable (2026-12-11)
+- The owner's download "Revenge of the Mutant Camels 2 (19xx)(Llamasoft)[b].zip" (in quarantine\rmc2\): one 774832-byte
+  .tap with its "C64-TAPE-RAW" header at byte 493056, not at 0 - two tapes spliced. After the header (declared size
+  653885, 281756 present): another tape's CBM blocks, names "REVS" and "DANGEROUS" - not Llamasoft. Before it: 493056
+  bytes of turbo pulses (~$2E / ~$5A) with no leader, no CBM header and no loader, starting mid-stream.
+- No 12-byte run of RevOTMC (474 samples) or AMC (130) appears in that turbo part's bit stream (either bit order):
+  it is not either game stored plainly. With no loader it can't be loaded or identified further. Not added; needs a
+  clean copy. (The game it names: see "Mutant Camels 2" below.)
+
+## "Mutant Camels 2" = Return of the Mutant Camels (C64, 1987) (2026-12-11)
+- Owner 2026-12-11: "It's Mutant Camels 2 specifically". Return of the Mutant Camels: Mastertronic (MAD, GBP 2.99),
+  reviewed in Zzap! #30 as "Revenge of the Mutant Camels II", AKA "Revenge II"; title screen "RETURN OF THE MUTANT
+  CAMELS - A YAK PRODUCTION - MUSIC TRAD. PERUVIAN, ARR. BY BEM"; its tape's CBM file is "R.M.C.2". (Not the 2001 PC
+  game Revenge of the Mutant Camels II, nor Mutant Camels '89.)
+- Copies looked at: archive.org has only cracks ([cr RH], [cr 1001], [cr 1001 FBR], [cr Trianon], d64 [h 1001]);
+  zimmers.net's .prg is Idefix / Trianon's; mwenge's reference/returnofthemutantcamels/orig/romc.prg is Rollin Hand's
+  (intro "ROLLIN HAND - THE MASTER CRACKER", then a trainer menu "REVENGE II FROM MASTERTRONIC - CRACKED AND TRAINED BY
+  ROLLIN HAND", F1 / F3 / F5 infinite lives / energy / creds, F7 start). Hidden Palace's Zzap! Sampler demo (level 26
+  only): its file is missing. Infinite Frontiers lists the game, no link.
+- USED: Ric64's C64 Tape Archive (archive.org ric64s-c64tapearchive, "R/Return Of The Mutant Camels.tap"): TAP v1,
+  751600 bytes, md5 0dc9fd02a08f44d3b0425583c0a551ae, staged via quarantine\romc\ as C64/romc-c64.tap. CBM header
+  "R.M.C.2" (+ a 299-byte boot block), then a turbo loader (code at $02A8; screen blank while loading). In VICE
+  (romc_c64) the title is up by frame ~18000 (about 5 minutes of real-speed turbo load: autostart's warp ends when the
+  loader leaves ROM).
+- Checked against the crack: RAM at the title after the tape load (frame 19990) vs. Rollin Hand's after F7 (frame
+  2990): $0800-$CFFF equal but for $0800 (1 byte), $47F8, $CF4C and 33 bytes at $A588-$A61D (live state under the
+  BASIC ROM); the rest is zero page / stack / I/O. So the tape is the uncracked game, and mwenge's disassembly applies.
+- The load (2026-12-11): the tape's boot (CBM header + boot block, code at $02A8: fills $0800-$CFFF, then LOAD's
+  vector $0330 -> $0378) leaves "JSR $FFD5 x3, JMP $C000" in screen memory at $0400. Its turbo: CIA2 timer A one-shot
+  of $01E6 cycles per pulse (bit = timer ran out), bytes of 10 bits; 256-byte game blocks to $E000-$FEFF (VICE frames
+  ~2650-4850) and $0801-$CFFF (~4950-18304), with small blocks into the loader's own code ($03xx) between them - so a
+  plain decode of the pulses doesn't give the game, and VICE does the loading instead. $FF00-$FFFF is never loaded
+  (VICE's power-up RAM there differs run to run). The last stub ($03BD) returns as LOAD does (CLI, X/Y = $D000).
+  The game starts between frames 18310 and 18312 (the NMI vector $0318 = $C031).
+- C64/romc-c64.prg (romc_c64 plays it): tools/romc_extract.py runs retro8 headless on the tap, takes RAM at frame 18310,
+  checks the moment (the $0400 boot code there, $0318 not yet the game's) and writes the game's memory UNPACKED: a
+  63288-byte prg, $0801-$FF36 ($D000-$DFFF zeros: the tape never loads there). Both our loaders put a prg straight
+  into RAM, under the I/O and ROMs too (VICE autostart: "direct RAM injection", mem_inject -> mem_ram; c64lite:
+  InjectProgram), so it lands as the tape left it. (A real KERNAL LOAD would write the I/O registers: not for tape
+  mode.) Its first 55 bytes are the start: BASIC 10 SYS2061, a mover, code copied to $0340 that (SEI, $01 = $34) puts
+  the game's own $0801-$0837 back from $FF00 (never loaded by the tape), $01 = $37, $0800 = 0, CLI, JMP $C000. Same
+  output every run: image md5s $0801-$CFFF 8a084dff..., $E000-$FEFF 76092b23...; prg md5 1a5310845fbafe1fdb87c6c05bacb233.
+  (First try, 2026-12-11: a 51 KB run-length-packed prg unpacking itself - ~170 frames of black screen; it also had to
+  unpack with $01 = $34, as its data crossed $A000 and with BASIC in it read the ROM. Replaced by the unpacked one.)
+- Checked: the title at frame ~150, right after VICE's start-up screen - no wait of the game's own; RAM at the title
+  vs the tape's: $0800-$CFFF equal but for 56 bytes at $A096-$A695 (live state, as against the crack), the rest zero
+  page / stack / I/O and the RAM under $D000 (power-up junk on the tape run); fire on the title opens the wave
+  select, then the wave plays.
+- To do: its launcher tile, the native treatment.
+
 ## Native Sheep in Space (C64) (2026-12-10)
 - Matches VICE PAL in shots (title, options, play). Display: the raster IRQ (p80D2 -> j83D0) runs four bands a frame at
   lines $41 / $70 / $B1 / $E9 (f83C8): $41 and $B1 set $D016's fine X to a21 (the ceiling, rows 2-5, and the ground,
