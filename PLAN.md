@@ -39,7 +39,7 @@
 - In-between pictures for the rest (owner 2026-12-10, order): Ancipital (now: done - every sprite between its two
   pictures, the walk glide kept; NOTES.md "Ancipital: in-between pictures"; owner's look to come; pad X = H hint, LB = D music, menu Music on / off), then Revenge of the
   Mutant Camels (now: its sprites glide - rmc_view, new; NOTES.md "Revenge of the Mutant Camels: sprites glide";
-  owner's look to come; the skyline glides too, a quarter pixel at a time), then Batalyx as a special case (six sub-games, each drawn its own way).
+  owner's look to come; the skyline glides too, a quarter pixel at a time), then Batalyx as a special case (six sub-games, each drawn its own way): DONE 2026-12-10 (commit b6ae88b; see the Batalyx entry below) - owner's look to come.
 
 - New games (owner 2026-12-10, NOTES.md "New C64 images"): Sheep in Space added as HCR's crack (owner: the second
   exception) - emulated + native. Its native's treatment done 2026-12-10 (NOTES.md "Native Sheep in Space": pace,
