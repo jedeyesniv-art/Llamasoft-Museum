@@ -11,5 +11,8 @@ double Num(const std::string& key, double def);
 std::string Str(const std::string& key, const std::string& def);
 void Set(const std::string& key, const std::string& value);  // in memory only (--set= on the command line)
 void Save(const std::string& key, const std::string& value); // in memory and written to the file (comments kept)
+// A key's own name for this program (retro8: "romc.crt_mask" for a game with its own CRT settings): Str / Num read
+// it, falling back to the plain key while it is missing; Set / Save write it. Unset (or returning the key): plain.
+void SetKeyMap(std::string (*map)(const std::string& key));
 
 }  // namespace settings

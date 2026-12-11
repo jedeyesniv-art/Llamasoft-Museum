@@ -14,6 +14,8 @@ namespace {
 std::string g_path;
 std::map<std::string, std::string> g_file, g_override;
 std::filesystem::file_time_type g_stamp{};
+std::string (*g_map)(const std::string&) = nullptr;
+std::string Mapped(const std::string& key) { return g_map ? g_map(key) : key; }
 
 const char* kDefaults = R"(# Tempest 2000 settings. Edit while the game runs and press F5 to reload.
 
@@ -99,14 +101,20 @@ double Num(const std::string& key, double def) {
 }
 
 std::string Str(const std::string& key, const std::string& def) {
+  if (const std::string own = Mapped(key); own != key) {
+    if (auto it = g_override.find(own); it != g_override.end()) return it->second;
+    if (auto it = g_file.find(own); it != g_file.end()) return it->second;
+  }
   if (auto it = g_override.find(key); it != g_override.end()) return it->second;
   if (auto it = g_file.find(key); it != g_file.end()) return it->second;
   return def;
 }
 
-void Set(const std::string& key, const std::string& value) { g_override[key] = value; }
+void SetKeyMap(std::string (*map)(const std::string& key)) { g_map = map; }
+void Set(const std::string& key, const std::string& value) { g_override[Mapped(key)] = value; }
 
-void Save(const std::string& key, const std::string& value) {
+void Save(const std::string& key_in, const std::string& value) {
+  const std::string key = Mapped(key_in);
   g_override.erase(key);
   g_file[key] = value;
   std::ifstream f(g_path);

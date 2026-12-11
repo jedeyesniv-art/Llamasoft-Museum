@@ -6,11 +6,12 @@
 
 namespace crt_menu {
 
-void Add(menu::Page& p, int max_mode, int def) {
+void Add(menu::Page& p, int max_mode, int def, bool per_game) {
   auto mode = [def] { return int(settings::Num("crt", def)); };
   auto on = [mode] { return mode() >= 1; };
   auto pp_on = [mode] { return mode() == 2; };
   p.Header("CRT");
+  if (per_game) p.Choice("Settings for", "crt_per_game", {"0", "1"}, {"All games", "This game only"});
   menu::Item* look = max_mode >= 2
       ? p.Choice("CRT look", "crt", {"0", "1", "2"}, {"Off", "CRT+", "CRT++ (trails, bleed, glow)"})
       : p.Choice("CRT look", "crt", {"0", "1"}, {"Off", "CRT+"});

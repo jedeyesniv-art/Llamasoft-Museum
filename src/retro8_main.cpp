@@ -181,6 +181,16 @@ input_lag = low
 
 const games8::Version* g_ver = nullptr;
 
+// Per-game CRT settings (owner 2026-12-11): with "crt_per_game = 1" kept under the game's name ("romc.crt_per_game";
+// every version of the game shares it), its CRT keys - the look and every slider, crt*, CRT++'s too - are read and
+// written as "<game>.<key>", each falling back to the shared one until it is changed (settings::SetKeyMap).
+std::string CrtKeyMap(const std::string& key) {
+  if (!g_ver || key.rfind("crt", 0) != 0) return key;
+  const std::string own = std::string(g_ver->game) + "." + key;
+  if (key == "crt_per_game") return own;
+  return settings::Str("crt_per_game", "0") == "1" ? own : key;
+}
+
 // The grid stick's state, around run-ahead (defined with the input code below): the ahead copy steers its frames
 // with the same controller, reading the player's cell from the copy.
 void CtrlSave();
@@ -2234,7 +2244,7 @@ void InstallMenu(bool from_launcher) {
   p.Choice("Fill the screen", "fill", {"zoom", "off"}, {"Zoom", "Off (border)"});
   if (g_ver->system != games8::System::Atari8)
     p.Choice("Border (fill off)", "border", {"small", "full", "none"}, {"Small", "Full", "None"});
-  crt_menu::Add(p, 2, 1);   // CRT+ by default
+  crt_menu::Add(p, 2, 1, true);   // CRT+ by default; "Settings for" all games / this game only (CrtKeyMap)
   p.Header("");
   p.Button(from_launcher ? "Return to launcher" : "Quit", menu::kQuit, true);
   std::string title = g_ver->name;
@@ -2423,6 +2433,7 @@ int main(int argc, char** argv) {
   fs::create_directories(udir);
   if (from_launcher) runlog::Start(udir, g_ver->id);
   settings::SetDefaultText(kDefaults);
+  settings::SetKeyMap(CrtKeyMap);
   settings::Load((udir / "retro8_settings.txt").string());
   for (auto& [k, v] : sets) settings::Set(k, v);
   if (settings::Str("input_log", "off") == "on") {
