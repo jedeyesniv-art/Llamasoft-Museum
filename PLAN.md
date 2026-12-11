@@ -117,13 +117,12 @@ the Enhanced switch. The owner tests the batch; fixes go in while the next batch
   horizon, Iridis Base's landscape, Cippy's corridor, all sprites, Syncro II's cursor): owner's look to come.
 
 ## Next (tidied 2026-12-11: what is really open)
-1. The owner's pad tests and looks (the big pile; fixes go in as found): AMC, Hover Bovver, Ancipital, Revenge of the
-   Mutant Camels, Sheep in Space, Metagalactic Llamas, Return of the Mutant Camels, Batalyx, the Atari 8-bit AMC,
-   Mama Llama (and its "Finally playable" droid / pick a square / readout), Deflex and Hover Bovver 2, the Atari
-   collection, the per-game CRT setting.
-2. Mama Llama "Finally playable", the rest: a real pause, wave hints (~100 puzzle waves to decode), rewind.
-3. Covers: Return of the Mutant Camels has none (MobyGames game 31018 blocks scripts: the owner saves its front into
-   art\scans8\); Mama Llama's and Metagalactic Llamas' scans are small.
+1. Pad tests: the owner plays as we go (2026-12-11: "assume pad tests and I'll say when something isn't good") -
+   fixes go in as reported; no separate test pass.
+2. Mama Llama "Finally playable": DONE 2026-12-11 (twin-stick / analog droid, pick a square, the readout, the
+   devices, time and penalties, a real pause, wave hints; rewind dropped by the owner) - the owner's pad test.
+3. Covers: every 8-bit panel has one (Return of the Mutant Camels 2026-12-11: the owner's scan of Mastertronic's
+   "Revenge II" ST front, the C64 tape's painting). Mama Llama's and Metagalactic Llamas' scans are small.
 4. Launcher: shelves by era / machine (still one row of panels); tiles for the other collections; then remove the
    dormant Gridrunner-only code. Gridrunner's views src/native/gr*/mx/vr* are still compiled as templates - drop
    each once unneeded.

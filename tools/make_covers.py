@@ -91,6 +91,8 @@ COVERS = {
     "mama_llama": dict(src="scans8/mama_llama_c64_front.jpg", mode="fit"),
     "batalyx": dict(src="scans8/batalyx_c64_inlay.jpg", fbox=(0.546, 0, 1, 1), mode="fit"),
     "iridis_alpha": dict(src="scans8/iridis_alpha_c64_inlay.jpg", fbox=(0.355, 0, 1, 1), mode="fit"),
+    # (Mastertronic's "Revenge II" front - the C64 tape's painting; this scan is the ST box, MobyGames 31018: the owner's)
+    "romc": dict(src="scans8/romc_st_front.jpg", mode="fit"),
 }
 
 

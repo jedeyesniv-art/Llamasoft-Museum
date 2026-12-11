@@ -1204,3 +1204,8 @@ lwin::FindProcess skips our own process), Project-I (I, Robot); Moose Life unkno
   cell 3's (TO ZAP / SHOOT THEM) - the droid swept around: ZAP 28 -> 26; without the droid: 28 throughout. Cell 13's
   (TO ZAP / TOUCH THEM; they hover at Y 96) - no droid, the llamas standing: 28 throughout; running and jumping:
   28 -> 17. Shots: logs/ml_hint/tips.png (the map), logs/ml_pause/win2.png (the pause).
+
+## Return of the Mutant Camels: its cover (2026-12-11)
+- The owner saved MobyGames 31018's front (the site blocks scripts): Mastertronic's "Revenge II" box, the ST release
+  (its "ST Programs" badge) - the same painting as the C64 tape's. art/scans8/romc_st_front.jpg (not in git);
+  tools/make_covers.py "romc" (fit) -> art/panels/romc.png. Checked in the launcher (panel 12).
