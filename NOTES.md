@@ -1161,9 +1161,46 @@ lwin::FindProcess skips our own process), Project-I (I, Robot); Moose Life unkno
   0.87 / 0.50, (-0.5,0.866) 0.50 / 0.87, (0.3,0.3) 0.17 / 0.17. Motion (paused wave, droid drifting right at +3, 40
   frames left): full turns and reaches -6 at the left edge in ~36 frames; half coasts to the right edge, then builds
   to ~-4; light never past -3.
-- Next (owner): the movement itself - XI / YI (the acceleration periods; the keys X / C, Z / A), top speeds, the
+- (Owner 2026-12-11, after playing: the movement is good, kept as the game's for now.) Was next: the movement itself - XI / YI (the acceleration periods; the keys X / C, Z / A), top speeds, the
   spring - "challenging and still have some of the wild character of the original".
 - Game over (owner 2026-12-11: "on the game over screen our text still shows"): j6E9D sets a6D24 = 1 too, so our
   readout, box and picker took it for the map. mlview::OnMap() also wants the clock column's strip character
   ($70-$78 at screen row 17, column 23; game over clears it to a space) - the drawing and MamaPickStep use it.
   Checked: an idle map run out to game over (frame 1900) shows the game's screen alone; the map at 1000 unchanged.
+
+## Mama Llama: a real pause (owner 2026-12-11)
+- The game's P only makes the aliens harmless (border red; all still moves). Ours: in a wave (a6D24 = 0), the pad's
+  Start function toggles a pause - the frames not run (as Batalyx's RB switcher: MamaPauseStep beside BxSwitchStep,
+  both in the window loop and headless), "PAUSED / START TO CARRY ON" on a dark band. Any version, Enhanced or not
+  (it changes nothing in the game). Start's own key (F1) is held back in a wave (it does nothing there anyway).
+- Checked: headless, Start at frame 700 and again at 900 - frames 700-902 not run (no RAM dumps there), play carried
+  on from where it stopped; window shot logs/ml_pause/win.png.
+- Found on the way (for the wave hints): **ZAP is the square's alien count** - s5038 decrements f7D9B (cell 99 of
+  f7D38) and at 0 makes the square $57 (No Go) and opens the gate (s49B9). A wave's enemy records: lo f7C70 / hi
+  f7CD4 per square (cell 99: f7CD3 / f7D37 -> a5F48 / a5F49, s5ED2). Each record ~$28 bytes, a state machine run by
+  s612C: +$16 next state when the droid hits it (f5C78 bit 2; ZAP -1 first if byte 0 bit 7), +$24 when it touches a
+  llama (bit 3; ZAP -1 if f5C7C bit 5), +$18 / $1A / $1C on f5C78 bits $20 / $10 / $40, +$1E when its lifetime
+  (+$09) ends, +$20 a timer (+$0A), +$26 a sound, +$27 $Dn the sprite bank.
+
+## Mama Llama: the wave hints (owner 2026-12-11)
+- A wave = a tree of alien states (40-byte records; the 100 roots at $7000-$7F.. and $A000-$BFFF, shared states
+  among them), each run by s612C. Fields: +$00 bit 7 = a hit costs ZAP; +$01-$04 sprite / colour / flags (s5FCC);
+  +$05 / $06 start X / Y; +$09 time to live (f5C80); +$0A drop period (f5CB8); +$0B hurts the llama it touches;
+  +$0C-$12 movement; +$13 f5C74 (bit 3: it hits other aliens; bit 6 homing on Y; ...); +$14 a condition mask (all
+  set: s60B3 drops one); +$15 the wave's (root only); next-state pointers hi/lo: +$16 hit, +$18 over / under its
+  llama (same column, bit $20 j5E67), +$1A level with it (bit $10), +$1C landed (bit $40, b5D08), +$1E time up
+  (0 = gone), +$20 dropped alien (s60B3), +$24 touched a llama; +$22 f5C7C (bit 7: the droid can't hit it - only
+  aliens with +$13 bit 3, s6370 / b63B5; bit 5: touching a llama costs ZAP; bit 4: Mama doesn't turn round);
+  +$26 sound; +$27 $Dn sprite bank (s51ED).
+- ZAP (f7D9B = the square's count) goes down only in s5038: a hit on a +$00-bit-7 state with a +$16 pointer, or a
+  touch on a +$22-bit-5 state with a +$24 pointer.
+- mlview::HintFor(cell): breadth first from the root to the nearest ZAP, in two lines (13 characters each): the first
+  step (SHOOT ONCE / WAIT A WHILE / WHEN OVERHEAD / WHEN LEVEL / WHEN LANDED / AFTER A TOUCH; THEY DROP; TO ZAP) and
+  the way (SHOOT / TOUCH / COLLIDE, THEM or DROPS - DROPS when the way passes a dropped alien; SHOOT ONCE + shoot =
+  THEN AGAIN). The map's middle tip (rows 9-10, cyan; "NEARLY 57" still first), and the pause screen (native).
+- All 100 waves of a start-of-game grid have a way (34 shoot, 10 drops-then-shoot, 6 shoot twice, 6 wait-then-shoot,
+  ... 25 patterns: scratch ml_waves2.py over a map RAM dump).
+- Checked in play (headless, a wave forced onto the home square by poking its root into $7CD3 / $7D37 before F1):
+  cell 3's (TO ZAP / SHOOT THEM) - the droid swept around: ZAP 28 -> 26; without the droid: 28 throughout. Cell 13's
+  (TO ZAP / TOUCH THEM; they hover at Y 96) - no droid, the llamas standing: 28 throughout; running and jumping:
+  28 -> 17. Shots: logs/ml_hint/tips.png (the map), logs/ml_pause/win2.png (the pause).

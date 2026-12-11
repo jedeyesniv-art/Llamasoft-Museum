@@ -1820,6 +1820,20 @@ bool BxSwitchStep(uint32_t held, float sx, float sy) {
   return false;
 }
 
+// Mama Llama: a real pause (owner 2026-12-11, "Finally playable"). The game's own P only makes the aliens harmless
+// (the border red; everything still moves). In a wave (a6D24 = 0) the pad's Start function toggles ours: the frames
+// not run (as Batalyx's switcher) - the game, its clock and its sound stopped where they are. Any version (it changes
+// nothing in the game). Start does nothing else in a wave (its key F1 isn't one of the wave's: decode sheet 2).
+struct MlPause { bool on = false, was = false; } g_mlp;
+bool MamaWave() { return g_ver && std::string(g_ver->game) == "mama_llama" && emu::CanPeek() && emu::Peek(0x6D24) == 0; }
+bool MamaPauseStep(uint32_t held) {
+  const bool start = controls::FnHeld(held, kStartKey), press = start && !g_mlp.was;
+  g_mlp.was = start;
+  if (!MamaWave()) { g_mlp.on = false; return false; }
+  if (press) g_mlp.on = !g_mlp.on;
+  return g_mlp.on;
+}
+
 uint32_t ScriptedPadBits() {
   uint32_t m = 0;
   for (auto& t : g_padbtns)
@@ -2076,7 +2090,7 @@ uint16_t ReadPad(SDL_Gamepad* pad, const bool* keys) {
   // fire: RetroPad B (VICE, Atari800); A on Fuse (its B is "up")
   const bool fire_a = g_ver->system == games8::System::Spectrum;
   if (fn_held(kFire)) b |= 1u << (fire_a ? lr::A : lr::B);
-  const bool start = fn_held(kStartKey);
+  const bool start = fn_held(kStartKey) && !MamaWave();   // (Mama Llama's wave: Start is our pause)
   // (Return of the Mutant Camels reads no keys at all - the stick only: its title and wave select start on fire, so
   // Start is fire)
   if (start && std::string(g_ver->game) == "romc") b |= 1u << lr::B;
@@ -2624,7 +2638,8 @@ int main(int argc, char** argv) {
       const std::string v = val("--padbtn=");
       const auto c1 = v.find(':'), c2 = v.find(':', c1 + 1);
       const std::string n = v.substr(c1 + 1, c2 == std::string::npos ? std::string::npos : c2 - c1 - 1);
-      const int bi = n == "a" ? 0 : n == "b" ? 1 : n == "x" ? 2 : n == "y" ? 3 : n == "lb" ? 4 : n == "rb" ? 5 : -1;
+      const int bi = n == "a" ? 0 : n == "b" ? 1 : n == "x" ? 2 : n == "y" ? 3 : n == "lb" ? 4 : n == "rb" ? 5
+                     : n == "start" ? 8 : -1;
       if (bi < 0) { std::fprintf(stderr, "unknown pad button in %s\n", a.c_str()); return 1; }
       g_padbtns.push_back({std::atoi(v.substr(0, c1).c_str()), bi,
                            c2 == std::string::npos ? 6 : std::atoi(v.substr(c2 + 1).c_str())});
@@ -2793,6 +2808,7 @@ int main(int argc, char** argv) {
         float sx = 0, sy = 0;
         ScriptedStickAt(&sx, &sy);
         if (BxSwitchStep(ScriptedPadBits(), sx, sy)) continue;   // (paused: the frame not run)
+        if (MamaPauseStep(ScriptedPadBits())) continue;
       }
       emu::SetButtons(ReadPad(nullptr, nullptr) | Scripted(f));
       for (const Poke& pk : pokes) {
@@ -3018,7 +3034,7 @@ int main(int argc, char** argv) {
       }
     }
     // Batalyx's sub-game switcher: held RB pauses (the frames not run) with the radial menu up
-    bool bx_paused = false;
+    bool bx_paused = false, ml_paused = false;
     if (menu::IsOpen()) {
       g_bx.open = false;
     } else {
@@ -3034,7 +3050,8 @@ int main(int argc, char** argv) {
       }
       ScriptedStickAt(&sx, &sy);
       bx_paused = BxSwitchStep(controls::Held(pad) | ScriptedPadBits(), sx, sy);
-      if (bx_paused) next = now, lock_phase = 0;
+      ml_paused = !bx_paused && MamaPauseStep(controls::Held(pad) | ScriptedPadBits());
+      if (bx_paused || ml_paused) next = now, lock_phase = 0;
     }
     int todo = 0;
     {
@@ -3047,7 +3064,7 @@ int main(int argc, char** argv) {
       const bool vsync_on = settings::Num("vsync", 1) != 0;
       lock_n = vsync_on && n >= 1 && std::fabs(refresh_hz / n / emu::Fps() - 1.0) < 0.01 ? n : 0;
     }
-    if (!menu::IsOpen() && !bx_paused) {
+    if (!menu::IsOpen() && !bx_paused && !ml_paused) {
       frame_ns = 1e9 / emu::Fps();
       // the refreshes since the last present (1, or more when one was missed)
       int vsyncs = 1;
@@ -3115,11 +3132,11 @@ int main(int argc, char** argv) {
       if (frames >= 0 && frame >= frames) running = false;
     }
     // how far real time is through the last frame run (it was due at next - frame_ns): the smooth look draws that moment
-    const double alpha = menu::IsOpen() || bx_paused ? 1.0
+    const double alpha = menu::IsOpen() || bx_paused || ml_paused ? 1.0
                          : lock_n > 0 ? double(lock_phase + 1) / lock_n   // (refresh 1 of N shows 1/N of the frame ...)
                                       : 1.0 - double(int64_t(next - now)) / frame_ns;
     // every picture answers the stick (input_lag low): read it now for the ship's prediction past the last pass
-    if (low_lag && !menu::IsOpen() && !bx_paused) {
+    if (low_lag && !menu::IsOpen() && !bx_paused && !ml_paused) {
       float lvx = 0, lvy = 0;
       LivePilot(pad, &lvx, &lvy);
       emu::SetLive(true, lvx, lvy, emu::LiveLead(refresh_hz));
@@ -3200,6 +3217,20 @@ int main(int argc, char** argv) {
       else SDL_RenderTexture(ren, tex, nullptr, &dst);
     }
     (void)crt_scene;
+    if (ml_paused) {   // (the picture stays as it stopped; a dark band across the middle with the word)
+      const float unit = std::max(2.f, std::floor(wh / 160.f));
+      SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
+      SDL_SetRenderDrawColor(ren, 0, 0, 0, 170);
+      const SDL_FRect band{0, wh / 2.f - unit * 14, float(ww), unit * 33};
+      SDL_RenderFillRect(ren, &band);
+      pixfont::Text(ren, "PAUSED", ww / 2.f, wh / 2.f - unit * 10, unit * 1.6f, pixfont::Col{1.f, 1.f, 1.f}, 1.f);
+      pixfont::Text(ren, "START TO CARRY ON", ww / 2.f, wh / 2.f + unit * 4, unit * 0.8f,
+                    pixfont::Col{0.7f, 0.7f, 0.7f}, 1.f);
+      if (emu::g_native)   // (the wave's hint: its aliens' shortest way to a ZAP - mlview::HintFor)
+        if (const mlview::WaveHint h = mlview::HintFor(99); h.ok)
+          pixfont::Text(ren, std::string("HINT  ") + h.line1 + " - " + h.line2, ww / 2.f, wh / 2.f + unit * 12.f,
+                        unit * 0.8f, pixfont::Col{0.45f, 0.85f, 1.f}, 1.f);
+    }
     if (bx_paused)
       radial::Draw(ren, ww, wh, kBxNames, g_bx.hi, g_bx.cur, pixfont::Col{90 / 255.f, 1.f, 120 / 255.f},
                    "STICK TO CHOOSE - LET GO OF RB");

@@ -111,6 +111,7 @@ The grid fades and the planet appears: your three llamas in the middle, the **Ki
 | right stick | - | fly the KillDroid (our native version: analog - a light push steers gently; the llamas keep running, jumping and sitting meanwhile) |
 | hold A + stick | fire + joystick | fly the KillDroid |
 | Y | F7 | abort - open the warpgate now |
+| Start | - | our native and emulated versions: a **real pause** - everything stops; Start again carries on |
 | - | P | "pause" (see below) |
 | - | M | music off (or our menu's Music setting) |
 | - | A / Z, X / C | the droid's up-down / sideways inertia |
@@ -140,6 +141,21 @@ reach it.
 **Many waves are puzzles.** ZAP doesn't always mean "kill everything": you may need to work out what to kill and when,
 what **not** to kill ("mistakes can upset Rory"), to pass under things, touch them, jump to catch them, follow them,
 make them hit other things... Some aliens can only be hit in certain phases.
+
+**ZAP is the square's alien count**: a square showing 22 aliens on the map starts its wave at ZAP 22.
+
+**Our native version's hints** read each wave's own alien data and say the quickest way its aliens give up ZAP. They're
+on the map (the cyan lines beside the colour strip, for the square under the white box) and on the pause screen
+(Start in a wave):
+- **TO ZAP / SHOOT THEM** - fly the droid into them.
+- **TOUCH THEM** - a llama has to touch them (often they hover: jump into them).
+- **COLLIDE THEM** - the droid can't hurt them; other aliens have to run into them.
+- **DROPS** instead of THEM - it's what they drop or fire that counts, not them.
+- The first line, when there is one, says what has to happen first: SHOOT ONCE (a first shot changes them), WAIT A
+  WHILE (they change by themselves), WHEN OVERHEAD (above or below a llama), WHEN LEVEL (at a llama's height), WHEN
+  LANDED, AFTER A TOUCH.
+
+A hint is the quickest way, not the only one, and it says nothing about what's dangerous.
 
 ## Scoring
 

@@ -35,6 +35,7 @@
 #include <cstdio>
 #include <cstring>
 #include <iterator>
+#include <vector>
 
 #include "c64lite.h"
 #include "glide.h"
@@ -410,6 +411,7 @@ void DrawReadout(lr::Frame& out) {
     if (antis) tip(6, "B FREEZES IT", "NO BREEDING", kGrey); else tip(6, "NO ANTIS", "LEFT", kGrey);
     if (retros) tip(12, "Y DRAINS IT", "6 A TICK", kGrey); else tip(12, "NO RETROS", "LEFT", kGrey);
     if (retros && aliens >= 40) tip(9, "NEARLY 57", "DRAIN IT", kYellow);
+    else if (const WaveHint wh = HintFor(cell); wh.ok) tip(9, wh.line1, wh.line2, kCyan);
     else tip(9, "TIME PASSES", "IN WAVES ONLY", kGrey);
   } else if (type == 6) {
     tip(6, "B TAKES IT", "BACK", kWhite);
@@ -424,6 +426,64 @@ void DrawReadout(lr::Frame& out) {
 // column (screen column 23) has its strip characters $70-$78 at row 17, game over a space there (owner 2026-12-11:
 // "on the game over screen our text still shows").
 }  // namespace
+// The wave hints (owner 2026-12-11, "Finally playable"). A square's wave is a tree of alien states (40-byte records;
+// the root at f7C70 hi / f7CD4 lo of its cell - s5ED2), each run by s612C: +$16/$17 the next state when hit (by the
+// droid; with +$22 bit 7 only by another alien whose +$13 has bit 3 - s6370 / b63B5), and ZAP - 1 first if +$00 bit 7
+// (s5038: ZAP is the square's alien count, f7D38); +$24 when it touches a llama, ZAP - 1 if +$22 bit 5; +$18 when it's
+// over / under its llama (same column: j5E67 bit $20), +$1A level with it (bit $10), +$1C when it lands (bit $40,
+// b5D08), +$1E when its time (+$09) ends, +$20 a new alien it drops / fires (s60B3, every +$0A). The hint is the
+// shortest way from the root to a ZAP (breadth first), in words. NOTES.md "Mama Llama: the wave hints".
+WaveHint HintFor(int cell) {
+  const uint8_t* m = c64lite::Ram();
+  enum Step { kShot, kOver, kLevel, kGround, kWait, kChild, kTouch };
+  static const uint8_t kOff[] = {0x16, 0x18, 0x1A, 0x1C, 0x1E, 0x20, 0x24};
+  auto ptr = [&](int a, int o) { return m[a + o] ? (m[a + o] << 8 | m[a + o + 1]) : 0; };
+  const int root = m[0x7C70 + cell] << 8 | m[0x7CD4 + cell];
+  WaveHint h;
+  if (root < 0x2000 || root > 0xFFD0) return h;
+  std::vector<int> seen{root};   // (the states reachable: is there an alien that hits others?)
+  bool hitters = false;
+  for (size_t i = 0; i < seen.size(); ++i) {
+    const int a = seen[i];
+    hitters |= (m[a + 0x13] & 0x08) != 0;
+    for (uint8_t o : kOff)
+      if (const int p = ptr(a, o); p && p <= 0xFFD0 && seen.size() < 64 &&
+                                   std::find(seen.begin(), seen.end(), p) == seen.end())
+        seen.push_back(p);
+  }
+  struct From { int state, prev, step; };
+  std::vector<From> q{{root, -1, -1}};
+  int end = -1, how = 0;   // how: 1 shoot, 2 touch, 3 another alien hits it
+  for (size_t i = 0; i < q.size() && q.size() < 256; ++i) {
+    const int a = q[i].state;
+    const bool shield = (m[a + 0x22] & 0x80) != 0;
+    if ((m[a] & 0x80) && ptr(a, 0x16) && (!shield || hitters)) { end = int(i), how = shield ? 3 : 1; break; }
+    if ((m[a + 0x22] & 0x20) && ptr(a, 0x24)) { end = int(i), how = 2; break; }
+    for (int k = 0; k < 7; ++k) {
+      const int p = ptr(a, kOff[k]);
+      if (!p || p > 0xFFD0 || (k == kShot && shield && !hitters)) continue;
+      bool known = false;
+      for (const From& f : q) known |= f.state == p;
+      if (!known) q.push_back({p, int(i), k});
+    }
+  }
+  if (end < 0) return h;
+  std::vector<int> steps;
+  for (int i = end; q[i].prev >= 0; i = q[i].prev) steps.insert(steps.begin(), q[i].step);
+  const bool drops = std::find(steps.begin(), steps.end(), int(kChild)) != steps.end();
+  int first = -1;
+  for (int st : steps)
+    if (st != kChild) { first = st; break; }
+  const char* obj = drops ? "DROPS" : "THEM";
+  std::snprintf(h.line2, sizeof h.line2, "%s %s", how == 1 ? "SHOOT" : how == 2 ? "TOUCH" : "COLLIDE", obj);
+  static const char* kFirst[] = {"SHOOT ONCE", "WHEN OVERHEAD", "WHEN LEVEL", "WHEN LANDED", "WAIT A WHILE", "",
+                                 "AFTER A TOUCH"};
+  std::snprintf(h.line1, sizeof h.line1, "%s", first >= 0 ? kFirst[first] : drops ? "THEY DROP" : "TO ZAP");
+  if (first == kShot && how == 1 && !drops) std::snprintf(h.line2, sizeof h.line2, "THEN AGAIN");
+  h.ok = true;
+  return h;
+}
+
 bool OnMap() {
   const uint8_t* m = c64lite::Ram();
   return m[0x6D24] == 1 && m[0x0400 + 17 * 40 + 23] >= 0x70 && m[0x0400 + 17 * 40 + 23] <= 0x78;
