@@ -71,6 +71,10 @@ it works.
 - **RetroGenesis (4 of them)** actively wears the wave down. When it's down to one alien the device comes back to
   store by itself; you can also pick it up early.
 
+**How the devices really work** (from the game's code): they only change things **while you're down in a wave** - nothing breeds or drains on the map. An antiGenesis freezes its square's count. A retroGenesis takes **6 aliens off per breeding tick** while everything else gains 1; at zero the square comes back with **just 1 alien** and the device returns to you. So: drain your scariest squares, freeze the ones you can't reach yet.
+
+**Our native version** (with "Map: pick a square"): put the white box on any square and press **Y** (retroGenesis) or **B** (antiGenesis): the grid slides it home along your trail, the device goes on, and the box is back home for your next pick. On a device square, the same button takes it back. Beside the device icons the map tells you what each would do to the boxed square; device squares show their frozen or falling count in a corner.
+
 **No Go squares.** A wave you've finished, or one that has bred past about 57 aliens, becomes a grey **No Go**. You
 can't enter it.
 

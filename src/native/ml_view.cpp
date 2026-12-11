@@ -324,13 +324,41 @@ int RouteCost() {
   }
   return cost;
 }
+// A device's slot (the square's f7D38 byte while it's on) -> its saved square: retroGenesis f4FCC (type byte) /
+// f4FD4 (aliens, counted down 6 a breeding tick: at 0 the square comes back with 1, the device to stock); antiGenesis
+// f4FDC / f4FE4 (frozen). s4F01 / s50C9.
+bool Device(int cell, int* type, int* under, int* aliens) {
+  const uint8_t* m = c64lite::Ram();
+  *type = (m[0x7D9C + cell] >> 4) & 7;
+  if (*type != 6 && *type != 7) return false;
+  const int slot = m[0x7D38 + cell];
+  if (slot > 7) return false;
+  *under = (m[(*type == 7 ? 0x4FCC : 0x4FDC) + slot] >> 4) & 7;
+  *aliens = m[(*type == 7 ? 0x4FD4 : 0x4FE4) + slot];
+  return true;
+}
+// Small numbers on the device squares: a 3 x 5 font (8-bit games' small digits), bottom right of the square on black.
+void Digits(lr::Frame& out, int x, int y, int v) {
+  static const uint16_t kFont[10] = {0x7B6F, 0x2C97, 0x73E7, 0x73CF, 0x5BC9, 0x79CF, 0x79EF, 0x7292, 0x7BEF, 0x7BCF};
+  char t[4];
+  std::snprintf(t, sizeof t, "%d", std::clamp(v, 0, 99));
+  const int n = int(std::strlen(t)), w = n * 4 + 1;
+  Fill(out, x - w, y - 7, w, 7, 0x000000);
+  for (int k = 0; k < n; ++k)
+    for (int r = 0; r < 5; ++r)
+      for (int c = 0; c < 3; ++c)
+        if (kFont[t[k] - '0'] >> (14 - r * 3 - c) & 1) Fill(out, x - w + 1 + k * 4 + c, y - 6 + r, 1, 1, 0xFFFFFF);
+}
 void DrawReadout(lr::Frame& out) {
   static const char* kPlanet[5][2] = {{"INCA CITY", "EARTH GRAVITY"}, {"EGYPTIAN CITY", "EARTH GRAVITY"},
                                       {"LUNAR COLONY", "LOW GRAVITY"}, {"ROCK CITY", "HEAVY GRAVITY"},
                                       {"INCA HOMEWORLD", "REDUCED GRAVITY"}};
-  constexpr uint8_t kWhite = 1, kGrey = 15, kRed = 10, kYellow = 7;
+  constexpr uint8_t kWhite = 1, kGrey = 15, kRed = 10, kYellow = 7, kCyan = 3;
   const uint8_t* m = c64lite::Ram();
   const int cell = g_pick_r * 10 + g_pick_c, type = (m[0x7D9C + cell] >> 4) & 7, aliens = m[0x7D38 + cell];
+  const int antis = m[0x4CF9], retros = m[0x4CFA];
+  int dt = 0, under = 0, saved = 0;
+  const bool device = Device(cell, &dt, &under, &saved);
   char line[24];
   if (type < 5) {
     Text(out, 23, 18, kPlanet[type][0], kWhite);
@@ -341,13 +369,39 @@ void DrawReadout(lr::Frame& out) {
     Text(out, 23, 18, "NO GO", kRed);
     Text(out, 23, 19, "CANNOT ENTER", kGrey);
   } else {
-    Text(out, 23, 18, type == 6 ? "ANTIGENESIS" : "RETROGENESIS", kWhite);
-    Text(out, 23, 19, type == 6 ? "NO BREEDING" : "WEARING IT DOWN", kGrey);
+    Text(out, 23, 18, type == 6 ? "ANTIGENESIS" : "RETROGENESIS", kCyan);
+    if (device) {
+      Text(out, 23, 19, kPlanet[std::min(under, 4)][0], kWhite);
+      std::snprintf(line, sizeof line, type == 6 ? "ALIENS %d FROZEN" : "ALIENS %d FALLING", saved);
+      Text(out, 23, 20, line, kGrey);
+    }
   }
   if (g_route_n > 0) {
     const int cost = RouteCost();
     if (cost) std::snprintf(line, sizeof line, cost == 1 ? "COSTS 1 PENALTY" : "COSTS %d PENALTIES", cost);
     Text(out, 23, 21, cost ? line : "A BRINGS IT HOME", cost ? kRed : kYellow);
+  } else if (type == 7) {
+    Text(out, 23, 21, "DONE AT 1 ALIEN", kGrey);
+  } else if (type == 6) {
+    Text(out, 23, 21, "B FIRST TO ENTER", kGrey);
+  }
+  // Beside the devices' icons (antiGenesis rows 4-5, retroGenesis rows 14-15; their stock digits in column 28): what
+  // each would do to the highlighted square - Y / B there (from anywhere, with pick a square: it comes home first).
+  auto tip = [&](int row, const char* a, const char* b, uint8_t c) {
+    Text(out, 27, row, a, c);
+    Text(out, 27, row + 1, b, c);
+  };
+  if (type < 5) {
+    if (antis) tip(6, "B FREEZES IT", "NO BREEDING", kGrey); else tip(6, "NO ANTIS", "LEFT", kGrey);
+    if (retros) tip(12, "Y DRAINS IT", "6 A TICK", kGrey); else tip(12, "NO RETROS", "LEFT", kGrey);
+    if (retros && aliens >= 40) tip(9, "NEARLY 57", "DRAIN IT", kYellow);
+    else tip(9, "TIME PASSES", "IN WAVES ONLY", kGrey);
+  } else if (type == 6) {
+    tip(6, "B TAKES IT", "BACK", kWhite);
+    tip(12, "NOT ON AN", "ANTI SQUARE", kGrey);
+  } else if (type == 7) {
+    tip(6, "NOT ON A", "RETRO SQUARE", kGrey);
+    tip(12, "Y TAKES IT", "BACK", kWhite);
   }
 }
 
@@ -358,6 +412,10 @@ void DrawPick(lr::Frame& out) {
     const int x = 16 + 16 * (g_route[i] % 10) + 5, y = 16 * (g_route[i] / 10) + 5;
     Fill(out, x, y, 6, 6, kBlack);
     Fill(out, x + 1, y + 1, 4, 4, kWhite);
+  }
+  for (int cell = 0; cell < 100; ++cell) {   // the device squares' aliens: frozen / falling, live (not under the box: the readout says)
+    int dt = 0, under = 0, saved = 0;
+    if (cell != g_pick_r * 10 + g_pick_c && Device(cell, &dt, &under, &saved)) Digits(out, 16 + 16 * (cell % 10) + 16, 16 * (cell / 10) + 16, saved);
   }
   const int x = 16 + 16 * g_pick_c, y = 16 * g_pick_r;   // the highlight: 2 pixels white, edged black inside
   Fill(out, x, y, 16, 3, kBlack), Fill(out, x, y + 13, 16, 3, kBlack);

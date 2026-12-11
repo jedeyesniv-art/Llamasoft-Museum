@@ -372,10 +372,10 @@ std::vector<RamFix> PadTexts(const Version& v) {
     text(0x4E28, "F1  ENTER CURRENT LEVEL        ", "X OR F1 ENTER CURRENT LEVEL");
     text(0x4E47, "F3  PLANT RETROGENESIS DEVICE  ", "Y OR F3 PLANT RETROGENESIS");
     text(0x4E66, "F3  COLLECT RETROGENESIS DEVICE", "Y OR F3 COLLECT RETROGENESIS");
-    text(0x4E85, "F3  NOT ACTIVE    NO RETROS    ", "Y OR F3 NOT ACTIVE  NO RETROS");
+    text(0x4E85, "F3  NOT ACTIVE    NO RETROS    ", "Y OR F3 RETROGENESIS NOT ACTIVE");
     text(0x4EA4, "F5  PLANT ANTIGENESIS DEVICE   ", "B OR F5 PLANT ANTIGENESIS");
     text(0x4EC3, "F5  COLLECT ANTIGENESIS DEVICE ", "B OR F5 COLLECT ANTIGENESIS");
-    text(0x4EE2, "F5  NOT ACTIVE    NO ANTIS     ", "B OR F5 NOT ACTIVE  NO ANTIS");
+    text(0x4EE2, "F5  NOT ACTIVE    NO ANTIS     ", "B OR F5 ANTIGENESIS NOT ACTIVE");
   }
   return out;
 }
@@ -407,6 +407,20 @@ std::vector<RamFix> BugFixes(const Version& v) {
           0x4C, 0xE3, 0x41}},       //       JMP s41E3
         // ... and j40E5's JSR s41E3 ($4147) -> JSR $1191.
         {0x4147, {0x20, 0xE3, 0x41, 0xA9, 0x10, 0x8D, 0x1C, 0xD0}, {0x20, 0x91, 0x11, 0xA9, 0x10, 0x8D, 0x1C, 0xD0}},
+        // The map's key lines offered moves the game refuses (owner 2026-12-11): s4F01 won't plant a retroGenesis on
+        // an antiGenesis square (home type 6) nor an antiGenesis on a retroGenesis one (type 7), but the lines (b4DAA:
+        // Y = home's type) said "PLANT ..." there. Their stock checks (LDA a4CFA / LDA a4CF9, then BEQ to "NOT
+        // ACTIVE") -> JSRs to two routines in the same dead code ($1199 / $11A4): the stock, or 0 on the refused type.
+        {0x4DC3, {0xC0, 0x07, 0xF0, 0x0A, 0xAD, 0xFA, 0x4C, 0xF0, 0x0A}, {0xC0, 0x07, 0xF0, 0x0A, 0x20, 0x99, 0x11, 0xF0, 0x0A}},
+        {0x4DDE, {0xC0, 0x06, 0xF0, 0x0A, 0xAD, 0xF9, 0x4C, 0xF0, 0x0A}, {0xC0, 0x06, 0xF0, 0x0A, 0x20, 0xA4, 0x11, 0xF0, 0x0A}},
+        {0x1199, {0x00, 0x20, 0xBC, 0x69, 0xB1, 0x20, 0x8D, 0x7A, 0x63, 0xC8, 0xB1},
+         {0xC0, 0x06,          // $1199 CPY #$06 (home has an antiGenesis)
+          0xF0, 0x04,          //       BEQ +4
+          0xAD, 0xFA, 0x4C,    //       LDA a4CFA (the retroGenesis stock)
+          0x60,                //       RTS
+          0xA9, 0x00, 0x60}},  //       LDA #0 / RTS ("NOT ACTIVE")
+        {0x11A4, {0x20, 0x20, 0xC3, 0x69, 0xC9, 0xFF, 0xF0, 0x12, 0xAA, 0xBD, 0xD2},
+         {0xC0, 0x07, 0xF0, 0x04, 0xAD, 0xF9, 0x4C, 0x60, 0xA9, 0x00, 0x60}},   // (the same for antiGenesis: type 7)
     };
   }
   if (game == "iridis_alpha") {

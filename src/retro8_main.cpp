@@ -1003,12 +1003,14 @@ SDL_Scancode ScancodeOf(unsigned k) {
 
 bool g_window_keys = false;   // the real keyboard counts (not headless, menu closed)
 unsigned g_pad_key = 0;   // (a key a pad button is typing on a game's screen - PadKeyPresses)
+unsigned g_pick_key = 0;  // (Mama Llama's map: F3 / F5 typed after a direct plant's slides - MamaPickStep)
 unsigned g_switch_key = 0;   // (Batalyx: the sub-game key the switcher is typing - BxSwitch)
 bool KeyHeld(unsigned k) {
   for (auto& t : g_keys)
     if (t.what == int(k) && g_frame_now >= t.frame && g_frame_now < t.frame + t.len) return true;
   if (g_start_held && k == StartKey()) return true;
   if (g_pad_key && k == g_pad_key) return true;
+  if (g_pick_key && k == g_pick_key) return true;
   if (g_switch_key && k == g_switch_key) return true;
   if (!g_window_keys) return false;
   const SDL_Scancode sc = ScancodeOf(k);
@@ -1661,6 +1663,7 @@ void MamaTitleStep(float sx, float sy, int pdx, int pdy, uint32_t pad_held) {
 }
 
 int BxScreen();
+bool MamaPickHolds();   // (the map's pick a square: a route drawn or slides under way - Y / B are its own then)
 ScreenPad CurrentScreenPad() {
   ScreenPad sp;
   if (!g_ver || !emu::CanPeek()) return sp;
@@ -1686,6 +1689,7 @@ ScreenPad CurrentScreenPad() {
     if (mode == 1) {   // the map (s4F01): F1 enter (the mode changes), F3 / F5 plant / collect (cell 99: $7DFF)
       static const PadKey k[] = {{kPadX, RETROK_F1, 0x6D24, 12}, {kPadY, RETROK_F3, 0x7DFF, 12},
                                  {kPadB, RETROK_F5, 0x7DFF, 12}};
+      if (MamaPickHolds()) return {k, 0, kPadB | kPadX | kPadY};   // (none typed: MamaPickStep's)
       return {k, 3, kPadB | kPadX | kPadY};
     }
     // a wave: F7 aborts it (s498A: one of the aborts a6E9C spent, the warp node opened - walk into it to leave)
@@ -1895,6 +1899,10 @@ struct MamaPick {
   int tries = 0;            // (this slide's: one the game missed - busy - is done again)
   uint8_t tgt[4] = {};      // the picked square's bytes (the four grid arrays): followed slide by slide
   int clear = 0;            // the free move out of home: 0 none, else the direction (lr:: + 1) - see MamaPickStep
+  unsigned then = 0;        // the direct plant (owner 2026-12-11): the key typed once the square is home (F3 / F5)
+  bool y_was = false, b_was = false;
+  int key_until = -1;
+  uint8_t key_was = 0;
   bool on_map = false;
 } g_pick;
 constexpr uint16_t kMlGrid[4] = {0x7C70, 0x7CD4, 0x7D38, 0x7D9C};   // the grid's arrays (100 each, slid together)
@@ -1905,6 +1913,7 @@ bool MamaCellIs(int cell, const uint8_t* v) {
 }
 bool MamaNoGo(int cell) { return (emu::Peek(uint16_t(0x7D9C + cell)) & 0x70) == 0x50; }   // (s4FED's test)
 bool MamaPickBusy() { return g_pick.t >= 0; }
+bool MamaPickHolds() { return g_pick.on_map && (g_pick.t >= 0 || !g_pick.route.empty() || g_pick_key); }
 bool MamaPickOn() { return emu::g_native && settings::Str("ml_pick", "on") == "on"; }
 void MamaPickShow() {
   mlview::SetPick(g_pick.on_map, g_pick.col, g_pick.row, g_pick.route.data(), int(g_pick.route.size()));
@@ -1919,9 +1928,14 @@ void MamaArrowTo(bool row_arrow, int v) {   // the game's arrow to v: its old bl
   for (int k = 0; k < 4; ++k) ram[0x0400 + at + (k & 1) * 40 + (k >> 1)] = uint8_t(0x68 + k);
   ram[var] = uint8_t(v);
 }
-uint16_t MamaPickStep(uint16_t b, int pdx, int pdy, bool a) {
+uint16_t MamaPickStep(uint16_t b, int pdx, int pdy, bool a, bool y, bool bb) {
   const bool on = emu::g_native && emu::Enhanced() && emu::CanPeek() && WritableRam() &&
                   settings::Str("ml_pick", "on") == "on";
+  if (g_pick_key && (emu::Peek(0x7DFF) != g_pick.key_was || g_frame_now >= g_pick.key_until || !on ||
+                     emu::Peek(0x6D24) != 1))
+    g_pick_key = 0;   // (typed until the game acted on it - home's square changed - or 12 frames)
+  const bool y_press = y && !g_pick.y_was, b_press = bb && !g_pick.b_was;
+  g_pick.y_was = y, g_pick.b_was = bb;
   if (!on || emu::Peek(0x6D24) != 1) {
     if (g_pick.on_map || g_pick.t >= 0) g_pick = MamaPick{}, MamaPickShow();
     return b;
@@ -1967,6 +1981,10 @@ uint16_t MamaPickStep(uint16_t b, int pdx, int pdy, bool a) {
           g_pick.route.pop_back();
           g_pick.tries = 0;
           g_pick.t = g_pick.route.empty() ? -1 : 0;
+          if (g_pick.t < 0 && g_pick.then) {   // home: the device planted / collected by the game's own key
+            g_pick_key = g_pick.then, g_pick.key_was = emu::Peek(0x7DFF), g_pick.key_until = g_frame_now + 12;
+            g_pick.then = 0;
+          }
         }
         if (g_pick.t < 0) g_pick.a_was = a;
       } else {
@@ -1996,6 +2014,22 @@ uint16_t MamaPickStep(uint16_t b, int pdx, int pdy, bool a) {
   if (a_press && !(b & kStickDirs) && d < 0 && !g_pick.route.empty()) {
     g_pick.t = 0;
     b &= uint16_t(~(kStickDirs | 1u << lr::B));
+  }
+  // Y / B with a route (owner 2026-12-11, "Direct Plant then shuffle that tile back to the home square"): the same
+  // slides, then F3 / F5 typed on it - the device planted (or a square's own device collected) by the game, and the
+  // highlight back home to pick the next. Only where the game would do it: s4F01 plants a retroGenesis on any square
+  // but an antiGenesis one, with one in stock (a4CFA), and collects its own; antiGenesis alike (a4CF9, type 7 refused).
+  // Not on a No Go (the game would - pointless: it would count the No Go down and give it back). The readout says why.
+  if ((y_press || b_press) && g_pick.t < 0 && !g_pick.route.empty() && !g_pick_key) {
+    const int type = (emu::Peek(uint16_t(0x7D9C + g_pick.row * 10 + g_pick.col)) >> 4) & 7;
+    const bool retro = y_press;
+    const bool ok = retro ? (type == 7 || (type < 5 && emu::Peek(0x4CFA) > 0))
+                          : (type == 6 || (type < 5 && emu::Peek(0x4CF9) > 0));
+    if (ok) {
+      g_pick.then = retro ? RETROK_F3 : RETROK_F5;
+      g_pick.t = 0;
+      b &= uint16_t(~(kStickDirs | 1u << lr::B));
+    }
   }
   MamaPickShow();
   return b;
@@ -2082,7 +2116,8 @@ uint16_t ReadPad(SDL_Gamepad* pad, const bool* keys) {
     b = LaserZoneAssist(b, stick_x, stick_y, g_ver->system == games8::System::Vic20);
   if (emu::Enhanced() && emu::CanPeek() && std::string(g_ver->game) == "mama_llama")
     b = MamaMapStick(b, stick_x, stick_y, MamaPickOn() ? 0 : pad_dx, MamaPickOn() ? 0 : pad_dy);
-  if (std::string(g_ver->game) == "mama_llama") b = MamaPickStep(b, pad_dx, pad_dy, fn_held(kFire));
+  if (std::string(g_ver->game) == "mama_llama")
+    b = MamaPickStep(b, pad_dx, pad_dy, fn_held(kFire), (raw_held & kPadY) != 0, (raw_held & kPadB) != 0);
   if (std::string(g_ver->game) == "mama_llama") {
     float rx = 0, ry = 0;
     if (pad) {

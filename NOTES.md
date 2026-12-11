@@ -1072,3 +1072,59 @@ lwin::FindProcess skips our own process), Project-I (I, Robot); Moose Life unkno
 - Checked: cell 98 poked a No Go, one step left: "INCA HOMEWORLD / REDUCED GRAVITY / ALIENS 7 OF 57 / COSTS 1
   PENALTY"; on up two: "LUNAR COLONY ... ALIENS 22 OF 57 / COSTS 1 PENALTY"; A: the penalty taken (as the pick test),
   Lunar Colony home. (logs/ml_pick/readout.png)
+
+## Joystick ports in play (PLAN step 5, checked 2026-12-11)
+- All three read PORT 1 and both versions are set so (games8 kC64Port1 / native joy_port 1; decided 2026-12-06 from
+  the code). Checked now in play, each version started and the stick held right / left against a run with none
+  (scratchpad ports.py / ports2.py; shots in logs\ports):
+  - Laser Zone C64: s_8363 reads $DC00,X (X = $0F player 1 = 1: port 1) -> $0D; bit 2 (left) DEC SP0X, bit 3 (right)
+    INC - the bottom gun, which WRAPS ($D1 -> $19, $18 -> $D0): held 60 frames right it ran off the right edge and
+    came round on the left (looks backwards in a still; it isn't). VICE and native alike.
+  - Attack of the Mutant Camels: the jet flew right and the landscape moved on, VICE and native.
+  - Hover Bovver: started with pad A (its options screen: A = F7); once play begins (native ~frame 2400 with A
+    pressed through the intro) right / left move the mower each way and it mows (score 1 -> 10). VICE: its right and
+    left runs differ from each other and from none (its own pace reached Jim's mower scene, the mower below the
+    picture) - read, but less plain to see.
+- Laser Zone C64's title options (s_92A1, keys by $C5): F1 ($04) SOLO / COMPETITION, F3 ($05) INDIVIDUAL /
+  CO OPERATIVE (to co-op also sets JOYSTICKS 2), F5 ($06) LEVEL 1-9, F7 ($03) JOYSTICKS 1 / 2 ($066D, '1' <-> '2';
+  s_93B6 -> $42). JOYSTICKS 1 (the default): one player on port 1 works both guns. Nothing to change.
+
+## Mama Llama: the devices made clear (owner 2026-12-11)
+- How they work (s4F01 the keys, s50C9 breeding, both from the code - more than the book says):
+  - Only on the home square: F3 (Y) plants / collects a retroGenesis, F5 (B) an antiGenesis; the device then travels
+    with its square. A device square can't be entered (the F1 line: CANNOT ENTER). Stock a4CF9 antis (8), a4CFA retros
+    (4), shown as the digits at $04BC / $0674 beside their icons.
+  - Planting saves home's type byte and aliens in the device's slot (retro f4FCC / f4FD4, anti f4FDC / f4FE4; 8
+    slots, $FF free), puts the slot number in the square's aliens byte (f7D38 + 99 = f7D9B) and the type $79 / $6A.
+    Collecting puts them back.
+  - Time passes only in waves: s50C9 runs from s612C (a wave's loop) - not on the map, not while paused (a118E).
+    Every a54B2 calls (the GEN RATE table f5987) a breeding tick: +1 alien on every square but types 5-7 (at 57 ->
+    $57, a No Go); then every retro slot's saved aliens -6 (a5175 = 6 passes); at 0 the square comes back with 1 alien
+    and the device to stock.
+  - So: retroGenesis turns a near-57 square into a 1-alien one over a few waves; antiGenesis parks a square at its
+    count. Both hidden: the counts aren't shown anywhere.
+  - The key lines offered refused moves: "PLANT RETROGENESIS" on an antiGenesis home (s4F01 refuses type 6) and
+    "PLANT ANTIGENESIS" on a retroGenesis one (type 7).
+- Done (owner: "all 5"; with pick a square on, native, Enhanced):
+  1. The readout on a device square: its device, the square under it (the saved type), "ALIENS n FROZEN" /
+     "ALIENS n FALLING" (the slot's saved count, live), and with no route "DONE AT 1 ALIEN" / "B FIRST TO ENTER".
+  2. Tips beside the device icons (rows 6-7 under the antiGenesis, 12-13 over the retroGenesis, 9-10 between, columns
+     27-39 - empty on the map): on a planet "B FREEZES IT / NO BREEDING", "Y DRAINS IT / 6 A TICK" (or "NO ... LEFT"),
+     between them "TIME PASSES / IN WAVES ONLY", or "NEARLY 57 / DRAIN IT" (yellow) from 40 aliens with a retro in
+     stock; on a device square "B / Y TAKES IT BACK" and "NOT ON A ... SQUARE" for the other.
+  3. Small live counts on every device square: a 3 x 5 digit font on black, bottom right (not under the box).
+  4. The key lines (games8::BugFixes, every version): b4DAA's stock checks LDA a4CFA ($4DC7) / LDA a4CF9 ($4DE2) ->
+     JSR $1199 / $11A4 (dead code after the purple-title trampoline): CPY #6 / #7 -> 0, else the stock - so "NOT ACTIVE"
+     on the refused type. Their texts (PadTexts) now "Y OR F3 RETROGENESIS NOT ACTIVE" / "B OR F5 ANTIGENESIS NOT
+     ACTIVE" (the old "NO RETROS" / "NO ANTIS" was wrong on a refused type; the stock digit shows an empty one).
+  5. Direct plant (owner: "Direct Plant then shuffle that tile back to the home square ... the player needs to then
+     choose a new tile, moving the white picker from the Home square again"): Y / B with a route = the route's
+     slides (as A), then F3 / F5 typed on the square come home (MamaPickStep's g_pick_key, until $7DFF changes or 12
+     frames) - planted, or its own device collected. Only where the game would act, and not on a No Go (the game
+     would, pointlessly). While a route is drawn or slides run, the map's own Y / B / X keys are off
+     (CurrentScreenPad - MamaPickHolds); with no route Y / B are the game's F3 / F5 at home as before.
+- Checked (scratchpad ml_dev.py): 3 left 2 up, Y: the square home with a retroGenesis (aliens 33 saved, retros 4 -> 3),
+  the highlight home; the B line then "ANTIGENESIS NOT ACTIVE". One left, B: that square home, an antiGenesis on it
+  (8 -> 7), the retro square slid on to cell 90; up two, B: another (6). Right one (wrapping to 90), Y: the
+  retroGenesis square home and collected - Lunar Colony, 33 aliens, retros 4. Shots: logs/ml_pick/devices.png.
+  The retro countdown itself is the game's (only in waves) - not run here.

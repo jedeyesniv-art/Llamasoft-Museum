@@ -34,7 +34,7 @@
   "Hover Bovver: the options screen's pad keys ..."). Waiting for the owner's pad test. Pace: right as it is (owner).
 - Mama Llama (now): the title / map were purple - a start-up race in the original, fixed as a bug fix (NOTES.md "Mama
   Llama: the purple title ..."). Pad: done (NOTES.md "Mama Llama on the pad": title X preset, map X / Y / B = F1 /
-  F3 / F5 with the legend rewritten, Y = F7 abort in a wave). Map cursor: one push = one step, the arrows glide (NOTES). Wave picture: the scroll's -14/-6/-6/+2 drawing fixed (row latch), sprites no longer over the side borders (all C64 natives; NOTES). In-between pictures on a 60 Hz+ display (as Iridis Alpha): done - owner's look to come. Menu: Music on / off (the game's own switch). "Finally playable" (owner 2026-12-11: make the most controversial Llamasoft game more playable, on our native one - the game's own code, not a remake): 1. twin-stick KillDroid DONE (Enhanced menu "KillDroid": right stick flies it, left stick runs / jumps / sits, at once; NOTES.md "Mama Llama: the twin-stick droid") - owner's pad test to come. 2. the map's pick a square DONE (Enhanced menu "Map: pick a square"; d-pad = our highlight from home, A = the route replayed backwards as the game's slides; the free move out of home made on arrival; NOTES.md "Mama Llama: pick a square") - owner's pad test to come. 3. the map's readout DONE (the highlighted square's planet, gravity, aliens of 57, and what A would cost, in the game's own font; NOTES.md "Mama Llama: the map's readout") - owner's look to come. Later: a real pause, wave hints, rewind. How to play: docs/howto/mama_llama.md (2026-12-10; from the original book - C64/mamallama-manual.pdf,
+  F3 / F5 with the legend rewritten, Y = F7 abort in a wave). Map cursor: one push = one step, the arrows glide (NOTES). Wave picture: the scroll's -14/-6/-6/+2 drawing fixed (row latch), sprites no longer over the side borders (all C64 natives; NOTES). In-between pictures on a 60 Hz+ display (as Iridis Alpha): done - owner's look to come. Menu: Music on / off (the game's own switch). "Finally playable" (owner 2026-12-11: make the most controversial Llamasoft game more playable, on our native one - the game's own code, not a remake): 1. twin-stick KillDroid DONE (Enhanced menu "KillDroid": right stick flies it, left stick runs / jumps / sits, at once; NOTES.md "Mama Llama: the twin-stick droid") - owner's pad test to come. 2. the map's pick a square DONE (Enhanced menu "Map: pick a square"; d-pad = our highlight from home, A = the route replayed backwards as the game's slides; the free move out of home made on arrival; NOTES.md "Mama Llama: pick a square") - owner's pad test to come. 3. the map's readout DONE (the highlighted square's planet, gravity, aliens of 57, and what A would cost, in the game's own font; NOTES.md "Mama Llama: the map's readout") - owner's look to come. 4. the devices made clear DONE 2026-12-11 (NOTES.md "Mama Llama: the devices made clear": direct plant / collect with Y / B from the highlight, the hidden counts shown, tips beside the device icons, small counts on device squares, the key lines fixed) - owner's pad test to come. Later: a real pause, wave hints, rewind. How to play: docs/howto/mama_llama.md (2026-12-10; from the original book - C64/mamallama-manual.pdf,
   gamesdatabase.org's scan - checked against the code and runs). Waiting for the owner's pad test.
 - In-between pictures for the rest (owner 2026-12-10, order): Ancipital (now: done - every sprite between its two
   pictures, the walk glide kept; NOTES.md "Ancipital: in-between pictures"; owner's look to come; pad X = H hint, LB = D music, menu Music on / off), then Revenge of the
@@ -116,44 +116,39 @@ the Enhanced switch. The owner tests the batch; fixes go in while the next batch
   X / Y / B = S / C / F1 DONE (texts rewritten). In-between pictures DONE for every sub-game (AMC II's
   horizon, Iridis Base's landscape, Cippy's corridor, all sprites, Syncro II's cursor): owner's look to come.
 
-## Next
-1. Batch 2: the bigger C64 games (mwenge's disassemblies: Ancipital, the Camels, Batalyx, Hover Bovver, Iridis
-   Alpha, Mama Llama). Generalise retro8's native wiring as it goes (emu::kC64 ... bind
-   Gridrunner's views by name; Gridrunner's views src/native/gr*/mx/vr* are still compiled as templates - drop each
-   once unneeded).
-2. Covers / art for the 10 games (tools/make_covers.py; real covers / scans where available). 8-bit covers DONE 2026-12-11 for 12 of the 13 panels (NOTES.md "The 8-bit games' covers"): Return of the Mutant Camels still without one; Mama Llama's and Metagalactic Llamas' scans small.
-3. Launcher: shelves by era / machine; tiles for the other collections (bundled collections\<name>\). Steam panels:
-   DONE 2026-12-08 - all 9 Llamasoft games on Steam, the 4 with helpers started here with their collections' DLLs
-   (owner: not through their launchers); NOTES.md "The Steam games". Then remove the dormant Gridrunner-only code.
-   Llamasoft on the Atari FOLDED IN 2026-12-08 (owner: this repo is the new home): its sources here, its 11 games
-   as 10 panels (Camels STE / TT one panel) with covers and our menu in every game; NOTES.md "Llamasoft on the
-   Atari". Next for it: the owner's pad test; release packaging of Atari\ and d2k_art; Lightsynth still starts
-   the Atari release's llamatron.exe (until it is folded in too).
-4. Then each other game natively, one at a time, in an order the owner picks.
-5. Check: joystick ports of AMC, Hover Bovver, Laser Zone C64 (packed: try in play);
-   C64 Laser Zone's F7 "JOYSTICKS 1" option.
-6. Hunt the rest of the 8-bit catalogue: mwenge has Sheep in Space, Metagalactic Llamas, Return of the Mutant
-   Camels (reference\), and AMC for the Atari 8-bit (reference\attackofthemutantcamels\orig\aomc.xex). List first,
-   owner picks. Owner 2026-12-11: SKIP Rox, Abductor, Traxx (bad); Metagalactic Llamas VIC-20 (too like the C64);
-   Amiga versions (too like the ST); DOS Llamatron 2112 (ours better); Mutant Camels '89 (leave it to the Jeff
-   Minter Story); pre-Llamasoft ZX81 games; Unity (doesn't exist). Defenda = Andes Attack (owner's belief).
-   Atari 8-bit AMC: NOT Gridrunner (owner thought so) - mwenge's aomc.asm is a camel game of its own: jets, shield,
-   camel radar, scrolling pyramids, hyperwarp between waves, difficulty "FER SURE" ... "4REAL COOL", title "YAK THE
-   HAIRY PRESENTS LLAMASOFT'S CLASSIC BLAST"; 10429 bytes vs the Atari Gridrunner's 4370. Added 2026-12-11 as amc_a8 (emulated, PAL
-   by default: slower) on the AMC panel - NOTES.md "Attack of the Mutant Camels, Atari 8-bit". To do: owner's pad test.
-7. Deflex / Hover Bovver 2 (PC 2000): SHIP (owner 2026-12-08). Done 2026-12-08: pcvm, our ptc.dll (fullscreen
-   fitted portrait, pad, exact 33.3 fps, our Back menu) - NOTES.md. Waiting for the owner's pad test (Start = End,
-   owner). Covers: tools/make_covers.py compose_pcvm (the games' own play frames + logos), 2026-12-08.
-8. Packaging: tools/package_collection.ps1 still Gridrunner's - adapt (play folder
+## Next (tidied 2026-12-11: what is really open)
+1. The owner's pad tests and looks (the big pile; fixes go in as found): AMC, Hover Bovver, Ancipital, Revenge of the
+   Mutant Camels, Sheep in Space, Metagalactic Llamas, Return of the Mutant Camels, Batalyx, the Atari 8-bit AMC,
+   Mama Llama (and its "Finally playable" droid / pick a square / readout), Deflex and Hover Bovver 2, the Atari
+   collection, the per-game CRT setting.
+2. Mama Llama "Finally playable", the rest: a real pause, wave hints (~100 puzzle waves to decode), rewind.
+3. Covers: Return of the Mutant Camels has none (MobyGames game 31018 blocks scripts: the owner saves its front into
+   art\scans8\); Mama Llama's and Metagalactic Llamas' scans are small.
+4. Launcher: shelves by era / machine (still one row of panels); tiles for the other collections; then remove the
+   dormant Gridrunner-only code. Gridrunner's views src/native/gr*/mx/vr* are still compiled as templates - drop
+   each once unneeded.
+5. Fold in the other collections one by one (CLAUDE.md 2026-12-08: this repo is the new home). Done: Llamasoft on
+   the Atari (2026-12-08; its release packaging of Atari\ and d2k_art still to do). To come: Lightsynth (it still
+   starts the Atari release's llamatron.exe for Trip-A-Tron), Gridrunner, Tempest, Minotaur Project.
+6. Master volume for every game in the pack (owner 2026-12-08: at the END).
+7. Packaging: tools/package_collection.ps1 still Gridrunner's - adapt (play folder
    C:\JohnGames\BootlegLlamasoftCollection; release = one bundle with every collection). Also tools/steam_art.py,
-   github_art.py, more_art.py, launcher_sounds.py, README / licences.
+   github_art.py, more_art.py, launcher_sounds.py, README / licences. Then (owner 2026-12-11) the first push.
 
-## Known bugs in the originals (owner, 2026-12-06)
-- Iridis Alpha: legendary crash bug in the bonus stages - reproduce on VICE first, find the cause in the 6502 code
-  (mwenge's disassembly + iatheory), fix it in the native port (Enhanced mode); decide whether "original" keeps it.
-- Batalyx: known to be bugged too - find out which bugs (research + play), same approach.
+Done and kept for the record:
+- Every 8-bit game native (batches 1-2 and the new games; 2026-12-06 .. 2026-12-11).
+- The catalogue hunt (2026-12-11): added Sheep in Space, Metagalactic Llamas, Return of the Mutant Camels, the Atari
+  8-bit AMC. SKIPPED by the owner: Rox, Abductor, Traxx (bad); Metagalactic Llamas VIC-20 (too like the C64); Amiga
+  versions (too like the ST); DOS Llamatron 2112 (ours better); Mutant Camels '89 (leave it to the Jeff Minter
+  Story); pre-Llamasoft ZX81 games; Unity (doesn't exist). Defenda = Andes Attack (owner's belief). The Atari 8-bit
+  AMC is a camel game of its own, not Gridrunner (NOTES.md "Attack of the Mutant Camels, Atari 8-bit").
+- Steam panels (2026-12-08): all 9 Llamasoft games on Steam, the 4 with helpers started with their collections' DLLs.
+- Deflex / Hover Bovver 2 (2026-12-08): ship; pcvm, our ptc.dll; covers.
+- Known bugs in the originals (owner 2026-12-06), fixed for every version (games8::BugFixes, setting bug_fixes, on by
+  default): Iridis Alpha's bonus-stage crash ("The Byte that Broke"; and its reappearing enemies); Batalyx: Syncro
+  II relaunched on any key, RESTORE on the title jumped to $0000.
+- Joystick ports (step 5, checked 2026-12-11; NOTES.md "Joystick ports in play"): see there.
 
 ## Open questions
 - Final name. Launcher look (Gridrunner's for now).
-- Order of the native ports after Laser Zone.
 - Steam titles: 9 panels (2026-12-08; owner prunes). MORE LLAMASOFT now only our other collections.
