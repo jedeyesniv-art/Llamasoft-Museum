@@ -175,8 +175,17 @@ const unsigned kMatrix[8][8] = {
     {'+', 'p', 'l', '-', '.', ';', '@', ','},
     {'\\', '*', '\'', RETROK_HOME, RETROK_RSHIFT, '=', '^', '/'},
     {'1', '`', RETROK_LCTRL, '2', RETROK_SPACE, RETROK_TAB, 'q', RETROK_ESCAPE}};
+uint16_t g_joy_at[16];
+int g_joy_at_n = 0;
+uint8_t g_joy_alt = 0;
+uint8_t Port2Joy() {
+  const uint16_t at = uint16_t(g.cpu.pc - 3);   // (an absolute read: the instruction's 3 bytes are fetched)
+  for (int i = 0; i < g_joy_at_n; ++i)
+    if (g_joy_at[i] == at) return g_joy_alt;
+  return g.joy[2];
+}
 void Pins(uint8_t* pa, uint8_t* pb) {
-  uint8_t a = uint8_t((g.cia1.pra | ~g.cia1.ddra) & ~g.joy[2]);
+  uint8_t a = uint8_t((g.cia1.pra | ~g.cia1.ddra) & ~Port2Joy());
   uint8_t b = uint8_t((g.cia1.prb | ~g.cia1.ddrb) & ~g.joy[1]);
   if (g_keys)
     for (int pass = 0; pass < 2; ++pass)   // (a key joins its column and row lines: low on one pulls the other)
@@ -1017,6 +1026,22 @@ void ApplyJoystick() {
   g.joy[1] = g_joy_next[1];
   g.joy[2] = g_joy_next[2];
   g_joy_due = false;
+}
+
+uint8_t JoyBits(uint16_t b) {
+  uint8_t v = 0;
+  if (b & (1u << lr::UP)) v |= 1;
+  if (b & (1u << lr::DOWN)) v |= 2;
+  if (b & (1u << lr::LEFT)) v |= 4;
+  if (b & (1u << lr::RIGHT)) v |= 8;
+  if (b & (1u << lr::B)) v |= 16;
+  return v;
+}
+
+void SetJoystickAt(const uint16_t* at, int n, uint16_t b) {
+  g_joy_at_n = n < 0 ? 0 : n > 16 ? 16 : n;
+  for (int i = 0; i < g_joy_at_n; ++i) g_joy_at[i] = at[i];
+  g_joy_alt = JoyBits(b);
 }
 
 void SetJoystick(int port, uint16_t b) {

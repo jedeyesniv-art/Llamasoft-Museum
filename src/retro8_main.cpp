@@ -1020,6 +1020,7 @@ bool KeyHeld(unsigned k) {
 // time - a light push moves slowly, a nudge one step, a full push holds the direction. Once a frame (ReadPad).
 struct ScriptedStick { int frame, len; float x, y; };
 std::vector<ScriptedStick> g_sticks;   // --stick (tests)
+std::vector<ScriptedStick> g_rsticks;  // --rstick (tests: the right stick)
 struct ScriptedDpad { int frame, len, dx, dy; };
 std::vector<ScriptedDpad> g_dpads;     // --dpad (tests: the pad's d-pad, through the controller)
 // Grid games (games8::PlayerPos known): stick::GridStick - light push precise (a flick = a cell), hard push fast
@@ -1093,7 +1094,9 @@ uint16_t MamaMapPulse(int d) {
 }
 void CtrlSave() { g_grid_saved = g_grid; g_tap_saved = g_tap; g_mms_saved = g_mms; }
 void CtrlRestore() { g_grid = g_grid_saved; g_tap = g_tap_saved; g_mms = g_mms_saved; }
+bool MamaPickBusy();
 uint16_t CtrlAheadButtons() {
+  if (MamaPickBusy()) return uint16_t(g_buttons & ~(kStickDirs | 1u << lr::B));   // (the slides: the real frames')
   if (g_mms_on) return uint16_t((g_buttons & ~kStickDirs) | MamaMapPulse(g_mms_dir));
   if (!UseGrid()) return g_buttons;
   return uint16_t((g_buttons & ~g_grid_out) | (UseTaps() ? TapDirections() : GridDirections()));
@@ -1842,6 +1845,162 @@ uint16_t MamaMapStick(uint16_t b, float sx, float sy, int pdx, int pdy) {
   return uint16_t((b & ~kStickDirs) | MamaMapPulse(d));
 }
 
+// Mama Llama's twin-stick droid (owner 2026-12-11; native, Enhanced, setting ml_droid = twin; in a wave, a6D24 = 0).
+// The game reads port 2 ($DC00) at ten places; in a wave the KillDroid's are the fire read at $4550 (every 80 passes:
+// fire -> a496A, the droid on) and the zapper's two in the IRQ ($531A up / down, $5355 left / right: its velocity).
+// Those three see the right stick (pushed = fire + its direction, 8-way); the llamas' five ($457B / $45D4 speed,
+// $4594 jump, $45A9 / $490F sit) see the left stick and never fire - so they run, jump and sit while the droid flies
+// (the original: "while you hold fire the llamas can't jump or sit"). The game's own rule stays: the droid can't come
+// on while the llamas sit (s4947). Fire (A) with the right stick idle: the original control - the left stick flies it.
+uint16_t MamaTwinStick(uint16_t b, float rx, float ry) {
+  static const uint16_t kDroidReads[] = {0x4550, 0x531A, 0x5355};
+  constexpr uint16_t kFireBit = 1u << lr::B;
+  const bool on = emu::g_native && emu::Enhanced() && emu::CanPeek() && emu::Peek(0x6D24) == 0 &&
+                  settings::Str("ml_droid", "twin") == "twin";
+  if (!on) { c64lite::SetJoystickAt(nullptr, 0, 0); return b; }
+  uint16_t droid = 0;
+  const float r = std::hypot(rx, ry);
+  if (r > float(std::clamp(settings::Num("stick_inner", 0.24), 0.02, 0.6))) {
+    droid = kFireBit;
+    if (std::fabs(rx) > 0.383f * r) droid |= 1u << (rx < 0 ? lr::LEFT : lr::RIGHT);   // (8 ways: 22.5 degrees)
+    if (std::fabs(ry) > 0.383f * r) droid |= 1u << (ry < 0 ? lr::UP : lr::DOWN);
+  } else if (b & kFireBit) {
+    droid = b & (kFireBit | kStickDirs);
+    b &= ~kStickDirs;
+  }
+  c64lite::SetJoystickAt(kDroidReads, 3, droid);
+  return uint16_t(b & ~kFireBit);
+}
+
+// Mama Llama's map: pick a square (owner 2026-12-11, "Finally playable": "Direct square grid picking could work on
+// the menu with the dpad with a cell highlight of our own. It would begin on the home square and the player could move
+// it to where they want, but still need to avoid the nogo squares. Selecting it would then make the grid shuffle
+// everything down to the lower right, basically the route we took in reverse.") Native, Enhanced, ml_pick = on.
+// The d-pad moves our highlight a square (a menu's repeat; wrapping as the game's slides do), from the home square
+// (cell 99, bottom right) each time the map comes back; stepping back onto the last square takes that step off the
+// route. A (fire) with no direction: the route replayed backwards as the game's own slides - each step's row (a step
+// left / right) or column (up / down) slid one cell the other way, which brings the picked square one step back along
+// the route; after the last it is home. The game does every slide (fire + a direction, j4B65 / j4C21): its penalty
+// rules, time and redraw as ever, so a route over No Go squares drags them through home and costs. Its cursor
+// arrows (a4A83 the row, a4A82 the column) are put on the slide's row / column first (their old blocks blanked as
+// s4B3E does: $68-$6B) - the arrow moves themselves free. A slide: arrows set, fire + direction held 2 frames (the
+// game acts on its first read, then j4A9C's ~3.6-frame pause), 4 frames let go. The left stick still moves the
+// game's arrows, A + it slides as before; the d-pad no longer moves the arrows.
+struct MamaPick {
+  int col = 9, row = 9;
+  std::vector<int> route;   // the squares passed (row * 10 + col), home first; the highlight's own square not in it
+  int dir = -1, held = 0;   // (the d-pad's repeat)
+  bool a_was = false;
+  int t = -1;               // the replay: this slide's frame (-1: not replaying)
+  int tries = 0;            // (this slide's: one the game missed - busy - is done again)
+  uint8_t tgt[4] = {};      // the picked square's bytes (the four grid arrays): followed slide by slide
+  int clear = 0;            // the free move out of home: 0 none, else the direction (lr:: + 1) - see MamaPickStep
+  bool on_map = false;
+} g_pick;
+constexpr uint16_t kMlGrid[4] = {0x7C70, 0x7CD4, 0x7D38, 0x7D9C};   // the grid's arrays (100 each, slid together)
+bool MamaCellIs(int cell, const uint8_t* v) {
+  for (int k = 0; k < 4; ++k)
+    if (emu::Peek(uint16_t(kMlGrid[k] + cell)) != v[k]) return false;
+  return true;
+}
+bool MamaNoGo(int cell) { return (emu::Peek(uint16_t(0x7D9C + cell)) & 0x70) == 0x50; }   // (s4FED's test)
+bool MamaPickBusy() { return g_pick.t >= 0; }
+bool MamaPickOn() { return emu::g_native && settings::Str("ml_pick", "on") == "on"; }
+void MamaPickShow() {
+  mlview::SetPick(g_pick.on_map, g_pick.col, g_pick.row, g_pick.route.data(), int(g_pick.route.size()));
+}
+void MamaArrowTo(bool row_arrow, int v) {   // the game's arrow to v: its old block blanked, as s4B3E does
+  uint8_t* ram = WritableRam();
+  if (!ram) return;
+  const uint16_t var = row_arrow ? 0x4A83 : 0x4A82;
+  const int old = ram[var];
+  if (old == v) return;
+  const int at = row_arrow ? 2 * old * 40 : 20 * 40 + 2 + 2 * old;
+  for (int k = 0; k < 4; ++k) ram[0x0400 + at + (k & 1) * 40 + (k >> 1)] = uint8_t(0x68 + k);
+  ram[var] = uint8_t(v);
+}
+uint16_t MamaPickStep(uint16_t b, int pdx, int pdy, bool a) {
+  const bool on = emu::g_native && emu::Enhanced() && emu::CanPeek() && WritableRam() &&
+                  settings::Str("ml_pick", "on") == "on";
+  if (!on || emu::Peek(0x6D24) != 1) {
+    if (g_pick.on_map || g_pick.t >= 0) g_pick = MamaPick{}, MamaPickShow();
+    return b;
+  }
+  if (!g_pick.on_map) {
+    g_pick = MamaPick{}, g_pick.on_map = true, g_pick.a_was = a;
+    // Back from a wave its No Go sits on home, and the game counts a penalty after every slide that leaves one there
+    // (s4FED: cell 99's type 5) - the book: "rotate it out first - that move is free". Made for the player: home's
+    // row slid right (cell 98 comes home), or if that one is a No Go too its column down (89), else the row anyway.
+    if (MamaNoGo(99)) g_pick.clear = (!MamaNoGo(98) || MamaNoGo(89) ? lr::RIGHT : lr::DOWN) + 1, g_pick.t = 0;
+  }
+  if (g_pick.t >= 0) {   // a slide: the free move out of home, or the replay's next
+    const bool clearing = g_pick.clear != 0;
+    int d = 0, line = 9, pc = 9, pr = 9;
+    bool across = true;
+    if (clearing) {
+      d = g_pick.clear - 1, across = d == lr::RIGHT;
+      if (g_pick.t == 0 && g_pick.tries == 0)
+        for (int k = 0; k < 4; ++k) g_pick.tgt[k] = emu::Peek(uint16_t(kMlGrid[k] + 99));   // (home's: to see it go)
+    } else {
+      const int prev = g_pick.route.back();
+      pc = prev % 10, pr = prev / 10;
+      const int dx = (g_pick.col - pc + 10) % 10, dy = (g_pick.row - pr + 10) % 10;   // 1: the step went right / down
+      across = dx != 0;
+      d = across ? (dx == 1 ? lr::LEFT : lr::RIGHT) : (dy == 1 ? lr::UP : lr::DOWN);
+      line = across ? g_pick.row : g_pick.col;
+      if (g_pick.t == 0 && g_pick.tries == 0)
+        for (int k = 0; k < 4; ++k) g_pick.tgt[k] = emu::Peek(uint16_t(kMlGrid[k] + g_pick.row * 10 + g_pick.col));
+    }
+    const int t = g_pick.t++;
+    b &= uint16_t(~(kStickDirs | 1u << lr::B));
+    if (t <= 1) MamaArrowTo(across, line);   // (twice: a pass part-way through s4AE0)
+    if (t == 1 || t == 2) b |= uint16_t(1u << lr::B | 1u << d);
+    if (t == 6) {
+      // (the clear: done once home's square left - a No Go come home in its place is the game's penalty, as by hand)
+      const bool done = clearing ? !MamaCellIs(99, g_pick.tgt) : MamaCellIs(pr * 10 + pc, g_pick.tgt);
+      if (done || ++g_pick.tries > 20) {
+        if (!done || clearing) {   // (missed 20 times - the map busy or gone - or the clear made: stop)
+          g_pick.clear = 0, g_pick.t = -1, g_pick.tries = 0;
+          if (!done) g_pick.route.clear(), g_pick.col = 9, g_pick.row = 9;
+        } else {
+          g_pick.col = pc, g_pick.row = pr;
+          g_pick.route.pop_back();
+          g_pick.tries = 0;
+          g_pick.t = g_pick.route.empty() ? -1 : 0;
+        }
+        if (g_pick.t < 0) g_pick.a_was = a;
+      } else {
+        g_pick.t = 0;   // again
+      }
+    }
+    MamaPickShow();
+    return b;
+  }
+  int d = -1;
+  if (pdx) d = pdx < 0 ? 0 : 1;
+  else if (pdy) d = pdy < 0 ? 2 : 3;
+  bool step = false;
+  if (d != g_pick.dir) g_pick.dir = d, g_pick.held = 0, step = d >= 0;
+  else if (d >= 0 && ++g_pick.held >= 14) step = (g_pick.held - 14) % 6 == 0;
+  if (step) {
+    const int nc = (g_pick.col + (d == 0 ? 9 : d == 1 ? 1 : 0)) % 10;
+    const int nr = (g_pick.row + (d == 2 ? 9 : d == 3 ? 1 : 0)) % 10;
+    if (!g_pick.route.empty() && g_pick.route.back() == nr * 10 + nc) g_pick.route.pop_back();
+    else if (g_pick.route.size() < 64) g_pick.route.push_back(g_pick.row * 10 + g_pick.col);
+    else return b;
+    g_pick.col = nc, g_pick.row = nr;
+  }
+  // A alone (no direction from the stick or the d-pad): go
+  const bool a_press = a && !g_pick.a_was;
+  g_pick.a_was = a;
+  if (a_press && !(b & kStickDirs) && d < 0 && !g_pick.route.empty()) {
+    g_pick.t = 0;
+    b &= uint16_t(~(kStickDirs | 1u << lr::B));
+  }
+  MamaPickShow();
+  return b;
+}
+
 uint16_t ReadPad(SDL_Gamepad* pad, const bool* keys) {
   uint16_t b = 0;
   if (g_ver->system == games8::System::Amiga) return AmigaMouse(pad);
@@ -1922,7 +2081,18 @@ uint16_t ReadPad(SDL_Gamepad* pad, const bool* keys) {
   if (emu::g_native && emu::Enhanced() && emu::CanPeek() && std::string(g_ver->game) == "laser_zone")
     b = LaserZoneAssist(b, stick_x, stick_y, g_ver->system == games8::System::Vic20);
   if (emu::Enhanced() && emu::CanPeek() && std::string(g_ver->game) == "mama_llama")
-    b = MamaMapStick(b, stick_x, stick_y, pad_dx, pad_dy);
+    b = MamaMapStick(b, stick_x, stick_y, MamaPickOn() ? 0 : pad_dx, MamaPickOn() ? 0 : pad_dy);
+  if (std::string(g_ver->game) == "mama_llama") b = MamaPickStep(b, pad_dx, pad_dy, fn_held(kFire));
+  if (std::string(g_ver->game) == "mama_llama") {
+    float rx = 0, ry = 0;
+    if (pad) {
+      rx = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_RIGHTX) / 32767.f;
+      ry = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_RIGHTY) / 32767.f;
+    }
+    for (const auto& s : g_rsticks)
+      if (g_frame_now >= s.frame && g_frame_now < s.frame + s.len) rx = s.x, ry = s.y;
+    b = MamaTwinStick(b, rx, ry);
+  }
   MamaTitleStep(stick_x, stick_y, pad_dx, pad_dy, raw_held);   // (LB's value set before the frame reads its key)
   if (std::string(g_ver->game) == "metagalactic_llamas")
     b = MllNameStick(b, stick_x, stick_y, pad_dx, pad_dy, fn_held(kFire) || start);
@@ -2191,6 +2361,12 @@ void InstallMenu(bool from_launcher) {
   // Everything ours on top of the original game, under one switch (emu::Enhanced): off = the game as it was.
   if (g_ver->native) {
     p.Header("ENHANCED");
+    if (std::string(g_ver->game) == "mama_llama")
+      p.Choice("KillDroid", "ml_droid", {"twin", "original"},
+               {"Twin-stick (right stick flies it)", "Original (hold fire, left stick)"});
+    if (std::string(g_ver->game) == "mama_llama")
+      p.Choice("Map: pick a square", "ml_pick", {"on", "off"},
+               {"On (d-pad: a highlight, A: bring it home)", "Off (the arrows only)"});
     p.Choice("Enhanced mode", "enhanced", {"on", "off"}, {"On", "Off (the original, as it was)"});
     if (grid) p.Number("Stick fast zone (push past it)", "stick_fast", 0.5, 0.95, 0.05, "%.2f", 0.8);
     if (games8::NativePilot(*g_ver)) {
@@ -2402,6 +2578,14 @@ int main(int argc, char** argv) {
                           float(std::atof(v.substr(c1 + 1, comma - c1 - 1).c_str())),
                           float(std::atof(v.substr(comma + 1, c2 == std::string::npos ? std::string::npos
                                                                                       : c2 - comma - 1).c_str()))});
+    } else if (a.rfind("--rstick=", 0) == 0) {   // F:x,y[:len] - the right stick (default 60 frames)
+      const std::string v = val("--rstick=");
+      const auto c1 = v.find(':'), comma = v.find(',', c1), c2 = v.find(':', c1 + 1);
+      g_rsticks.push_back({std::atoi(v.substr(0, c1).c_str()),
+                           c2 == std::string::npos ? 60 : std::atoi(v.substr(c2 + 1).c_str()),
+                           float(std::atof(v.substr(c1 + 1, comma - c1 - 1).c_str())),
+                           float(std::atof(v.substr(comma + 1, c2 == std::string::npos ? std::string::npos
+                                                                                       : c2 - comma - 1).c_str()))});
     } else if (a.rfind("--dpad=", 0) == 0) {   // F:dx,dy[:len] - the d-pad held (default 1 frame)
       const std::string v = val("--dpad=");
       int f = 0, dx = 0, dy = 0, len = 1;

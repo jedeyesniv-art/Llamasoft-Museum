@@ -18,4 +18,8 @@ void Reconcile(const std::vector<uint8_t>& old_state);
 void SetShipFrom(const std::vector<uint8_t>* state, double frames_back);
 void Render(lr::Frame& out, double clock);
 
+// The map's own cell highlight (retro8's "pick a square", owner 2026-12-11): drawn over the map (a6D24 = 1) while
+// on - a box on cell (col, row) 0-9, and a dot on each square of its route (cells row * 10 + col; n of them).
+void SetPick(bool on, int col, int row, const int* route, int n);
+
 }  // namespace mlview

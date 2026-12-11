@@ -1002,3 +1002,73 @@ lwin::FindProcess skips our own process), Project-I (I, Robot); Moose Life unkno
   back - shield 8 -> 6.) So PAL: games8::SlowerOnPal names amc_a8. tools: scratchpad script, not kept.
 - To do: its stick feel on the pad; a
   native port would need atarilite generalised beyond Gridrunner (its view is Gridrunner's).
+
+## Mama Llama: the twin-stick droid (owner 2026-12-11)
+- Owner: "keep the Llama on the left stick with up jump and down sit, then control the droid on the right stick.
+  whenever we're engaging that it would be in Fire mode. We'd have to be able to fire and move separately." The start of
+  "Finally playable" Mama Llama (PLAN.md), on the native version only (Enhanced on; setting ml_droid, Enhanced menu
+  "KillDroid": Twin-stick (default) / Original).
+- How: the game reads port 2 ($DC00) at ten fixed places (found as AD 00 DC in mwenge's rebuilt mamallama.prg - the
+  same addresses as the decode sheet): $4550 fire (every 80 passes: a496A, the droid on - s4947 refuses while the
+  llamas sit), $457B / $45D4 left / right (speed), $4594 jump, $45A9 / $490F sit, $531A / $5355 the zapper's up-down /
+  left-right (IRQ, s5244: its velocity), $4A8A the map, $56F2 the title. c64lite::SetJoystickAt gives port 2 a second
+  stick seen only by reads from listed instructions (the PC is the instruction + 3 when its operand is read). In a wave
+  (a6D24 = 0) retro8's MamaTwinStick gives $4550 / $531A / $5355 the right stick (past the dead zone: fire + its
+  direction, 8-way) and the rest the left stick with fire never pressed - so the llamas' jump / sit checks
+  (AND #$11 / #$12, CMP #$10: "fire not held") pass while the droid flies. Fire (A) with the right stick idle: the
+  original control (fire + the left stick fly the droid). The map and title: untouched.
+- The droid keeps its own feel: the stick changes its velocity by 1 every few frames (keys X / C, Z / A), the
+  spring back to the centre on letting go.
+- Checked (wave 1, a118E poked to 2 = the game's pause so the llamas live; scratchpad ml_twin.py): right stick up-left
+  -> a496A = 1, the droid to X 32 / Y 48 (the corner) and held there; meanwhile the left stick turned Mama round
+  (speed 6 -> 3, direction flipped) and up jumped her (a14 = 1, f46AD 236..206) with the droid still held out - not
+  possible in the original. Let go: the droid springs back. Original setting: the right stick does nothing.
+  Not yet tried on a pad. (Without the pause the llamas die from ~frame 660 and their controls stop: the death,
+  not ours.)
+
+## Mama Llama: pick a square (owner 2026-12-11)
+- Owner: "Direct square grid picking ... with the dpad with a cell highlight of our own. It would begin on the home
+  square and the player could move it to where they want, but still need to avoid the nogo squares. Selecting it would
+  then make the grid shuffle everything down to the lower right, basically the route we took in reverse." Native,
+  Enhanced, setting ml_pick (Enhanced menu "Map: pick a square", default on). retro8 MamaPickStep; drawn by
+  mlview::SetPick / DrawPick.
+- The game's slides (s4A84): fire + left / right slides the row under the row arrow (a4A83) - right: j4B65's first
+  half, cell i <- i - 1 - and fire + up / down the column under the column arrow (a4A82) (j4C21); the four grid arrays
+  f7C70 / f7CD4 / f7D38 / f7D9C (index row * 10 + col) move together. After each, s4FED: cell 99's type ($7DFF & $70)
+  = $50 (No Go) -> INC a4FEC (the penalties used; NOGOES ends the game). So the rule is simply "a slide that leaves a
+  No Go on home costs one" (the book's two cases are both that).
+- Ours: the d-pad moves a highlight (a menu's repeat, wrapping), from home each time the map comes back; stepping back
+  onto the last square takes the step off the route. Drawn as a 2-pixel white box edged black, the route as white
+  dots edged black. A alone: the route replayed backwards - each step's row (left / right step) or column (up / down)
+  slid one the other way, which brings the picked square one step back along it. A slide: the game's arrow put on that
+  row / column (its old block blanked with $68-$6B as s4B3E does; poked twice in case a pass was part-way through
+  s4AE0), fire + the direction 2 frames, 4 let go; then the picked square's bytes must be in the route's previous
+  square, else it's done again (up to 20 times, then the pick is dropped). Run-ahead's predicted frames see no stick
+  during it (CtrlAheadButtons). The left stick still moves the arrows and A + it slides by hand; the d-pad no longer
+  moves the arrows.
+- What costs: a slide of row 9 or column 9 that pushes a No Go into home - so a route over a No Go on the home row /
+  column drags it through home (the picked square follows behind it); one elsewhere on the route is only moved along.
+- Back from a wave its No Go sits on home, and every slide that doesn't move it would cost: the free move ("rotate it
+  out first") is made on arrival - home's row slid right (cell 98 comes home), or if 98 is a No Go and 89 isn't, its
+  column down. Done when home's bytes change; a No Go coming home with it costs, as by hand.
+- Checked (scratchpad ml_pick.py, from the title: map from ~frame 230): 3 left + 2 up, A -> cell 76's bytes
+  (170, 240, 33, 36) in 99 after five slides, arrows left on column 6 / row 9. $7DFF poked to $53 before the map: on
+  arrival the row slid right, the No Go to cell 90, penalties still 4. Cell 98 poked a No Go, route 2 left, A: the No
+  Go through home (penalties 4 -> 5) and on to 90, the picked square home. Not yet on a pad.
+
+## Mama Llama: the map's readout (owner 2026-12-11)
+- With pick a square on: the highlighted square's details drawn by mlview (DrawReadout) right of the grid under DANGER
+  - screen rows 18-21 from column 23, empty on the map - with c64lite::DrawGlyph in the map's own font (screen codes:
+  A-Z 1-26, digits $30-$39: the "8" / "4" beside the device icons use them). Nothing written to the machine.
+- From the grid arrays: f7D9C bits 4-6 the type - 0 Inca City (llama), 1 Egyptian City (camel), 2 Lunar Colony
+  (rocket), 3 Rock City (note), 4 Inca Homeworld (planet), 5 No Go, 6 antiGenesis, 7 retroGenesis (f6D96: their
+  characters $40-$5C; the initial grid's rows 0-4 are these types) - and f7D38 the aliens: s50C9 adds one to every
+  square but types 5-7 now and then; at $39 (57) the square becomes $57, a No Go; the colour is f7D38 / 8 (its low
+  nibble, f6D9F). For a retroGenesis square f7D38 is the device's slot (b5138), so no count is shown.
+- Lines: name; gravity (the book's); "ALIENS n OF 57" (light red from 48, the last colour step); and with a route,
+  "A BRINGS IT HOME" or "COSTS n PENALTIES": the replay's slides done on a copy of the types, one for each that leaves
+  a No Go on home (s4FED's rule). No Go: "NO GO / CANNOT ENTER"; devices: "ANTIGENESIS / NO BREEDING",
+  "RETROGENESIS / WEARING IT DOWN".
+- Checked: cell 98 poked a No Go, one step left: "INCA HOMEWORLD / REDUCED GRAVITY / ALIENS 7 OF 57 / COSTS 1
+  PENALTY"; on up two: "LUNAR COLONY ... ALIENS 22 OF 57 / COSTS 1 PENALTY"; A: the penalty taken (as the pick test),
+  Lunar Colony home. (logs/ml_pick/readout.png)

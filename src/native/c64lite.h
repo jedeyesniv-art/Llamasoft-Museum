@@ -52,6 +52,10 @@ void SetBorderCovers(bool on);
 void SetBorderFlipFlop(bool on);
 bool Load(const std::string& prg, uint16_t start, std::string* err);
 void SetJoystick(int port, uint16_t retropad_bits);   // port 1 or 2: up / down / left / right / fire (B)
+// A second stick for port 2, seen only by the reads ($DC00) made by the instructions at `at` (n of them; n = 0:
+// none) - Mama Llama's twin-stick droid: its droid and fire reads get the right stick, the llamas' the left one.
+// Not part of the state: set every frame.
+void SetJoystickAt(const uint16_t* at, int n, uint16_t retropad_bits);
 void SetKeyboard(bool (*held)(unsigned retrok));      // the keyboard (the C64's matrix)
 void RunFrame();                                      // one frame of CPU time, then the picture
 const lr::Frame& LastFrame();

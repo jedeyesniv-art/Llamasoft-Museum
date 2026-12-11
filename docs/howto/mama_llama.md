@@ -47,6 +47,8 @@ enter, and the devices go on it.
 | Y | F3 | plant / pick up a **retroGenesis** device in the active square |
 | B | F5 | plant / pick up an **antiGenesis** device in the active square |
 
+**Our native version** (Enhanced, "Map: pick a square"): the **d-pad** moves a white box from the active square to any square, leaving a trail of dots; **A** slides the grid to bring that square home along your trail, backwards. The game's own penalty rules apply to every slide: a trail across a No Go on the bottom row or the right-hand column drags it through the active square and costs one. Coming back from a wave, the finished No Go is slid out of the active square for you (the free move). Right of the grid, under DANGER, a readout tells you the highlighted square's planet, its gravity, how many aliens it holds (it becomes a No Go at 57), and what pressing A would cost in penalties.
+
 With the arrows and rotations you can dial any square into the active square. Shuffle it about a bit first to see how
 it works.
 
@@ -94,6 +96,7 @@ The grid fades and the planet appears: your three llamas in the middle, the **Ki
 | stick left / right | joystick | Mama speeds up that way |
 | stick up | joystick | jump |
 | stick down | joystick | sit down to regain strength |
+| right stick | - | fly the KillDroid (our native version: the llamas keep running, jumping and sitting meanwhile) |
 | hold A + stick | fire + joystick | fly the KillDroid |
 | Y | F7 | abort - open the warpgate now |
 | - | P | "pause" (see below) |

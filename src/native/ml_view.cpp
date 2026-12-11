@@ -32,6 +32,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <iterator>
 
@@ -281,7 +282,97 @@ bool MapArrows(double clock) {
   }
   return true;
 }
+// The pick highlight: map cell (c, r) is screen columns 2 + 2c, rows 2r (2 x 2 characters, 16 pixels).
+bool g_pick_on = false;
+int g_pick_c = 9, g_pick_r = 9, g_route_n = 0;
+int g_route[64];
+void Fill(lr::Frame& out, int x, int y, int w, int h, uint32_t c) {   // (screen pixels; a finer frame: S each)
+  const int S = int(std::max(1u, out.scale));
+  for (int py = (c64lite::kScreenY + y) * S; py < (c64lite::kScreenY + y + h) * S; ++py)
+    for (int px = (c64lite::kScreenX + x) * S; px < (c64lite::kScreenX + x + w) * S; ++px)
+      if (py >= 0 && px >= 0 && py < int(out.height) && px < int(out.width)) out.pixels[size_t(py) * out.width + px] = c;
+}
+// The readout (owner 2026-12-11): the highlighted square's details right of the grid, under DANGER (screen rows
+// 18-21, columns 23-39: empty on the map), in the map's own font (screen codes: A-Z 1-26, digits $30-$39, space $20).
+// From the grid arrays: f7D9C bits 4-6 the type (0-4 the planets - the how-to's order - 5 No Go, 6 antiGenesis,
+// 7 retroGenesis), f7D38 the aliens (s50C9 adds one now and then; at 57 the square becomes a No Go).
+void Text(lr::Frame& out, int col, int row, const char* t, uint8_t colour) {
+  for (int i = 0; t[i]; ++i) {
+    const char c = t[i];
+    const uint8_t ch = c >= 'A' && c <= 'Z' ? uint8_t(c - 'A' + 1) : c >= '0' && c <= '9' ? uint8_t(0x30 + c - '0') : 0x20;
+    if (ch != 0x20) c64lite::DrawGlyph(out, (col + i) * 8, row * 8, ch, colour);
+  }
+}
+// The penalties the replay would cost: its slides done on a copy of the types, one for each that leaves a No Go on
+// home (s4FED's rule).
+int RouteCost() {
+  uint8_t ty[100];
+  for (int i = 0; i < 100; ++i) ty[i] = uint8_t((c64lite::Ram()[0x7D9C + i] >> 4) & 7);
+  int c = g_pick_c, r = g_pick_r, cost = 0;
+  for (int i = g_route_n - 1; i >= 0; --i) {
+    const int pc = g_route[i] % 10, pr = g_route[i] / 10;
+    const int dx = (c - pc + 10) % 10, dy = (r - pr + 10) % 10;
+    uint8_t line[10];
+    for (int k = 0; k < 10; ++k) line[k] = dx ? ty[r * 10 + k] : ty[k * 10 + c];
+    const int shift = dx ? (dx == 1 ? 1 : 9) : (dy == 1 ? 1 : 9);   // (a step right / down: slid left / up)
+    for (int k = 0; k < 10; ++k) {
+      const uint8_t v = line[(k + shift) % 10];
+      if (dx) ty[r * 10 + k] = v; else ty[k * 10 + c] = v;
+    }
+    if (ty[99] == 5) ++cost;
+    c = pc, r = pr;
+  }
+  return cost;
+}
+void DrawReadout(lr::Frame& out) {
+  static const char* kPlanet[5][2] = {{"INCA CITY", "EARTH GRAVITY"}, {"EGYPTIAN CITY", "EARTH GRAVITY"},
+                                      {"LUNAR COLONY", "LOW GRAVITY"}, {"ROCK CITY", "HEAVY GRAVITY"},
+                                      {"INCA HOMEWORLD", "REDUCED GRAVITY"}};
+  constexpr uint8_t kWhite = 1, kGrey = 15, kRed = 10, kYellow = 7;
+  const uint8_t* m = c64lite::Ram();
+  const int cell = g_pick_r * 10 + g_pick_c, type = (m[0x7D9C + cell] >> 4) & 7, aliens = m[0x7D38 + cell];
+  char line[24];
+  if (type < 5) {
+    Text(out, 23, 18, kPlanet[type][0], kWhite);
+    Text(out, 23, 19, kPlanet[type][1], kGrey);
+    std::snprintf(line, sizeof line, "ALIENS %d OF 57", aliens);
+    Text(out, 23, 20, line, aliens >= 48 ? kRed : kGrey);
+  } else if (type == 5) {
+    Text(out, 23, 18, "NO GO", kRed);
+    Text(out, 23, 19, "CANNOT ENTER", kGrey);
+  } else {
+    Text(out, 23, 18, type == 6 ? "ANTIGENESIS" : "RETROGENESIS", kWhite);
+    Text(out, 23, 19, type == 6 ? "NO BREEDING" : "WEARING IT DOWN", kGrey);
+  }
+  if (g_route_n > 0) {
+    const int cost = RouteCost();
+    if (cost) std::snprintf(line, sizeof line, cost == 1 ? "COSTS 1 PENALTY" : "COSTS %d PENALTIES", cost);
+    Text(out, 23, 21, cost ? line : "A BRINGS IT HOME", cost ? kRed : kYellow);
+  }
+}
+
+void DrawPick(lr::Frame& out) {
+  if (!g_pick_on || c64lite::Ram()[0x6D24] != 1) return;
+  constexpr uint32_t kWhite = 0xFFFFFF, kBlack = 0x000000;   // (the C64's own)
+  for (int i = 0; i < g_route_n; ++i) {   // the route: a white dot edged black in each square passed
+    const int x = 16 + 16 * (g_route[i] % 10) + 5, y = 16 * (g_route[i] / 10) + 5;
+    Fill(out, x, y, 6, 6, kBlack);
+    Fill(out, x + 1, y + 1, 4, 4, kWhite);
+  }
+  const int x = 16 + 16 * g_pick_c, y = 16 * g_pick_r;   // the highlight: 2 pixels white, edged black inside
+  Fill(out, x, y, 16, 3, kBlack), Fill(out, x, y + 13, 16, 3, kBlack);
+  Fill(out, x, y, 3, 16, kBlack), Fill(out, x + 13, y, 3, 16, kBlack);
+  Fill(out, x, y, 16, 2, kWhite), Fill(out, x, y + 14, 16, 2, kWhite);
+  Fill(out, x, y, 2, 16, kWhite), Fill(out, x + 14, y, 2, 16, kWhite);
+  DrawReadout(out);
+}
 }  // namespace
+
+void SetPick(bool on, int col, int row, const int* route, int n) {
+  g_pick_on = on, g_pick_c = col, g_pick_r = row;
+  g_route_n = std::clamp(n, 0, 64);
+  for (int i = 0; i < g_route_n; ++i) g_route[i] = route[i];
+}
 
 void Render(lr::Frame& out, double clock) {
   if (g_shown_clock >= 0) {
@@ -291,6 +382,7 @@ void Render(lr::Frame& out, double clock) {
   g_shown_clock = clock;
   if (MapArrows(clock)) {
     c64lite::RenderScreen(out, HideCell, DrawArrows);
+    DrawPick(out);
     return;
   }
   for (int i : kSprite) c64lite::SetSpriteDrawOffset(i, 0, 0);
@@ -311,6 +403,7 @@ void Render(lr::Frame& out, double clock) {
   g_between = InLevel() && PicFor(g_pic) != nullptr;
   c64lite::RenderScreen(out, nullptr);
   g_between = false;
+  DrawPick(out);
   for (int i : kSprite) c64lite::SetSpriteDrawOffset(i, 0, 0);
 }
 
