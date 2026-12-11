@@ -357,9 +357,23 @@ void DrawReadout(lr::Frame& out) {
   const uint8_t* m = c64lite::Ram();
   const int cell = g_pick_r * 10 + g_pick_c, type = (m[0x7D9C + cell] >> 4) & 7, aliens = m[0x7D38 + cell];
   const int antis = m[0x4CF9], retros = m[0x4CFA];
+  char line[24];
+  // Above the strip (rows 0-1, columns 23-39: empty on the map) - the visit's clock and penalties (owner 2026-12-11).
+  // The clock (s5454 / j545A, refilled on every arrival by s5420) is the strip's left column: 144 steps (a5450 rows
+  // 2-17, a5451 0-8 in each); a step every a5453 ticks (WARPTIME's: f5973), a59F6 the ticks to the next; a tick every
+  // $20 map passes (a5452) - measured natively ~1.62 frames (an idle map ran out 1390 frames after its first step, PAL) - and one more for each move. At the end:
+  // game over (j6E9D). Penalties: a4FEC set from NOGOES on every arrival, +1 a costly slide, 8 = game over.
+  const int steps_left = 144 - ((m[0x5450] - 2) * 9 + m[0x5451]);
+  const int ticks = std::max(0, (steps_left - 1) * m[0x5453] + m[0x59F6]);
+  const int secs = int(ticks * 1.62 / 50.0 + 0.5);
+  const int pens_left = std::max(0, 8 - m[0x4FEC]);
+  if (secs < 100) std::snprintf(line, sizeof line, "TIME LEFT %d SECS", secs);
+  else std::snprintf(line, sizeof line, "TIME LEFT %d MINS", (secs + 59) / 60);
+  Text(out, 23, 1, line, secs <= 10 ? kRed : kGrey);
+  std::snprintf(line, sizeof line, "PENALTIES LEFT %d", pens_left);
+  Text(out, 23, 0, line, pens_left <= 1 ? kRed : kGrey);
   int dt = 0, under = 0, saved = 0;
   const bool device = Device(cell, &dt, &under, &saved);
-  char line[24];
   if (type < 5) {
     Text(out, 23, 18, kPlanet[type][0], kWhite);
     Text(out, 23, 19, kPlanet[type][1], kGrey);
@@ -379,6 +393,7 @@ void DrawReadout(lr::Frame& out) {
   if (g_route_n > 0) {
     const int cost = RouteCost();
     if (cost) std::snprintf(line, sizeof line, cost == 1 ? "COSTS 1 PENALTY" : "COSTS %d PENALTIES", cost);
+    if (cost && cost >= pens_left) std::snprintf(line, sizeof line, "ENDS THE GAME");   // (the 8th: j6E9D)
     Text(out, 23, 21, cost ? line : "A BRINGS IT HOME", cost ? kRed : kYellow);
   } else if (type == 7) {
     Text(out, 23, 21, "DONE AT 1 ALIEN", kGrey);

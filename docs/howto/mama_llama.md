@@ -22,12 +22,12 @@ While you're down on a planet, every wave you haven't beaten **breeds** - so be 
 There are **five play modes**, each with its own animal icon (bottom left), its own settings and its own high score.
 Settings go from 1 (hardest) to 9 (easiest), and a mode remembers its own.
 
-- **WARPTIME** - how long you get on the grid between waves.
+- **WARPTIME** - how long you get on the grid each time you come back to it: about 19 seconds at 1, 28 at 2, 37 at 3, 1¼ minutes at 4, up to about 7½ minutes at 9.
 - **SHIELDS** - how much damage a hit does, and how much energy running costs. 2-4 is normal play; 9 super easy.
 - **GEN RATE** - how fast the aliens breed. Low: the grid fills up and the game is short. High: a long game.
 - **REGEN** - how much sit-down time ("downtime") each wave gives you to get your strength back.
 - **ABORTS** - how many emergency exits from a wave you get.
-- **NOGOES** (1-7) - how many grid mistakes you may make: at 1 the first one ends the game.
+- **NOGOES** (1-7) - how many grid mistakes (penalties) you may make **each time you come back to the grid** - the count starts afresh every visit: at 1 the first one ends the game.
 
 **A gentle first game** (the book's advice): press X / Space until the **goat** shows, then set SHIELDS 9 and
 GEN RATE 9.
@@ -78,15 +78,23 @@ it works.
 **No Go squares.** A wave you've finished, or one that has bred past about 57 aliens, becomes a grey **No Go**. You
 can't enter it.
 
-**Penalties** (the NOGOES setting) - you get one for:
+**Penalties** (the NOGOES setting). The game's rule is simple: after every slide, if a No Go is sitting in the active
+square, that's a penalty. So you get one for:
 - rotating a No Go **into** the active square, or
 - rotating anything elsewhere while a No Go is **sitting in** the active square.
 
 When you come back from a wave you've just finished, its No Go is in the active square: **rotate it out first** - that
-move is free. The penalties you have left are shown by the non-No Go icons on the colour strip.
+move is free. The penalties you have left are shown by the non-No Go icons on the colour strip. **The allowance starts
+afresh every time you come back to the grid** - it's per visit, not per game.
 
-**Time is limited.** The scale right of the grid counts down all the time you're on the grid; every move costs some
-too. If it runs out, the game ends (about 30 seconds of dithering on the first mode).
+**Time is limited.** The **left-hand column of the colour strip is a clock**: it drains from the top while you're on
+the grid, and if it runs out the game ends. It refills completely every time you come back from a wave, so it's your
+thinking time for this visit (about 28 seconds on the first mode - see WARPTIME). The book says every move costs time
+too, and it does, but very little: a move takes no more off the clock than waiting the same moment would. It's
+thinking that the clock punishes, not moving.
+
+**Our native version** shows both at the top right of the map: PENALTIES LEFT and TIME LEFT in seconds (red when
+nearly out), and a trail whose slides would use up your last penalty says ENDS THE GAME.
 
 **The game ends** when Mama dies, the grid time runs out, you use up your penalties, or every wave is a No Go
 (finished or overrun).

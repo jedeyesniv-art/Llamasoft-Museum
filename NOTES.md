@@ -1128,3 +1128,19 @@ lwin::FindProcess skips our own process), Project-I (I, Robot); Moose Life unkno
   (8 -> 7), the retro square slid on to cell 90; up two, B: another (6). Right one (wrapping to 90), Y: the
   retroGenesis square home and collected - Lunar Colony, 33 aliens, retros 4. Shots: logs/ml_pick/devices.png.
   The retro countdown itself is the game's (only in waves) - not run here.
+
+## Mama Llama: the map's clock and penalties (owner 2026-12-11)
+- The clock (s5454 every map pass, j545A also forced after every move - j4A9C): a5452 counts $20 passes = a tick;
+  a59F6 counts a5453 ticks (WARPTIME: f5973[setting] = 4/6/8/16/24/32/48/56/96 for 1-9) = a step; a5451 0-8 and
+  a5450 rows 2-17 = 144 steps, drawn in the strip's LEFT column (screen column 23, chars $70 + a5451 - the strip's
+  colour key is the two columns right of it). a5450 = $12: game over (j6E9D). s5420 refills it on every arrival at the
+  map (j6C.. b6CBF). Measured natively (PAL, idle map): a tick ~1.62 frames - the first mode (WARPTIME 2: 6 ticks a
+  step) runs out ~1390 frames = ~28 s after the first step; 144 x a5453 x 1.62 frames: WARPTIME 1 ~19 s, 2 ~28 s, 3 ~37 s, 4 ~75 s, 9 ~7.5 min. A move forces one tick
+  but its delay loop (~3.6 frames, no passes) would have cost ~2 idle: moving is no dearer than waiting.
+- Penalties: b6CBF also sets a4FEC = a1032 on every arrival (a1032 = (NOGOES EOR 7) + 1: NOGOES 1 -> 7 ... 7 -> 1);
+  s4FED +1 per costly slide; b4DF4.. a4FEC = 8 -> game over. So NOGOES is per visit (the how-to said per game:
+  corrected). The strip's 8 icons: a No Go icon for each used.
+- The readout (mlview DrawReadout): row 0 "PENALTIES LEFT n" (8 - a4FEC; red at 1), row 1 "TIME LEFT n SECS"
+  (((steps left - 1) x a5453 + a59F6) x 1.62 / 50; MINS from 100 s; red from 10), columns 23-39 above the strip; and
+  a route whose cost reaches the penalties left says "ENDS THE GAME". Checked: an idle map's readings at frames 300 /
+  700 / 1100 / 1500 (with slides made between) all foretold the end at frame 1636-1649; it ran out by 1690.
