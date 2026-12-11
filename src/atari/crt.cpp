@@ -569,7 +569,17 @@ void DrawPicture(SDL_Renderer* renderer, SDL_Texture* texture, const SDL_FRect& 
   if (src_w > 0 && src_h > 0 && (src_w != tw || src_h != th)) tw = src_w, th = src_h, p0.colour[3] = 1;
   Params& p = g_params;
   p.src[0] = tw, p.src[1] = th, p.src[2] = 1 / tw, p.src[3] = 1 / th;
-  p.dst[0] = out.w, p.dst[1] = out.h;
+  // The mask's stripes need the picture's own size on the screen, in pixels (the shader's uv runs over the picture,
+  // not the window): with the window's size instead they fell on every 1.5th pixel of a narrow picture - a 3-pixel
+  // pattern beating into broad vertical bands (Return of the Mutant Camels' tall zoom box, 2026-12-11).
+  {
+    int lw = 0, lh = 0;
+    SDL_RendererLogicalPresentation lmode = SDL_LOGICAL_PRESENTATION_DISABLED;
+    SDL_GetRenderLogicalPresentation(renderer, &lw, &lh, &lmode);
+    const bool logical = lmode != SDL_LOGICAL_PRESENTATION_DISABLED && lw > 0 && lh > 0 && out.w > 0 && out.h > 0;
+    p.dst[0] = logical ? view.w * out.w / float(lw) : view.w;
+    p.dst[1] = logical ? view.h * out.h / float(lh) : view.h;
+  }
   Params sent = p;
   if (psy) sent.glow[2] *= g_psy.glow, sent.colour[0] *= g_psy.saturation;
   if (sent.glow[2] > 0) BuildGlow(renderer, texture);

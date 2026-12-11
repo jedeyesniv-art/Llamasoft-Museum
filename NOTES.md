@@ -600,6 +600,16 @@ title silent from its 2nd second (a little music gets out as it starts), effects
   MASTERTRONIC", accent the title camel's yellow-green (208, 222, 107); no cover yet (as the other 8-bit panels).
 - Native: see "Native Return of the Mutant Camels" below.
 
+## Per-game CRT settings, 8-bit games (owner 2026-12-11)
+- The settings menu's CRT section starts with "Settings for": All games / This game only. retro8's CrtKeyMap
+  (settings::SetKeyMap, new in src/settings.cpp: Str / Num read the mapped key, falling back to the plain one while it is
+  missing; Set / Save write the mapped one): "crt_per_game" is always "<game>.crt_per_game" (the panel's game id, so
+  every version of a game shares it); with it 1, every crt* key - the look Off / CRT+ / CRT++ and all the sliders, CRT++'s
+  too - is "<game>.<key>" in retro8_settings.txt. A game set to its own starts from the shared values and keeps only
+  what is changed; back to All games, its own values stay in the file for next time. Checked: a test program on
+  settings.cpp (save / read / other game / back), and retro8 runs (romc's own look off, Sheep in Space the shared CRT++).
+  The launcher and the Atari programs: unchanged (no map set).
+
 ## Native Return of the Mutant Camels (C64) (2026-12-11)
 - romc_c64_native: c64lite on C64/romc-c64.prg (the tape's game, injected as VICE's autostart does), stick port 2
   ($DC00; the game reads no keys at all). mwenge's reference/returnofthemutantcamels/src/romc.asm (Rollin Hand's crack:
@@ -640,6 +650,10 @@ title silent from its 2nd second (a little music gets out as it starts), effects
   rows it took the side border's, a sliver of border colour at the left edge (Sheep in Space, RMC too).
 - Pad: Start is fire for this game (both versions; its title and wave select start on fire). Zoom box (32, 10,
   320 x 250): the heads above the score and the bottom border's message kept.
+- The CRT (src/crt.cpp and the Atari's two copies): the mask's stripes were placed by the window's size, but the
+  shader's uv runs over the picture - here (a narrow picture, 1225 of 1920 pixels) a stripe every 1.57 pixels, beating
+  into broad vertical bands of colour. Now the picture's own size on the screen (view x the logical scale): sky spread
+  across the width 15 / 14 / 23 -> 0 / 0 / 0. Every game whose picture is narrower than its window had it, faintly.
 - To do: the owner's look and pad test.
 
 ## Native Sheep in Space (C64) (2026-12-10)
