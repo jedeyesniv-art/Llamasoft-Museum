@@ -1144,3 +1144,22 @@ lwin::FindProcess skips our own process), Project-I (I, Robot); Moose Life unkno
   (((steps left - 1) x a5453 + a59F6) x 1.62 / 50; MINS from 100 s; red from 10), columns 23-39 above the strip; and
   a route whose cost reaches the penalties left says "ENDS THE GAME". Checked: an idle map's readings at frames 300 /
   700 / 1100 / 1500 (with slides made between) all foretold the end at frame 1636-1649; it ran out by 1690.
+
+## Mama Llama: the droid's input made analog (owner 2026-12-11)
+- Owner: "can the pure input from the pad be true analog rather than a digital 8-way input? ... The droid movement is
+  made of inertia by design ... 1-1 stick/droid input would be boring" - so the input only; the movement stays the
+  game's (to be tuned separately).
+- The game (s5244, the IRQ once a frame) reads the droid's stick only now and then. With fire held: Y when a54B3 is 1
+  (j52E8 -> b5314, reloaded from a54B5 = YI), X when a5382 is 1 (j5344 -> b534F, a54B4 = XI). Held there: that
+  velocity +-1 (to +-10 Y, +-8 X). Then j5259 moves it; at the screen's edge it's put back and that velocity zeroed.
+  (Fire up: both counters count in j5259 and the spring pulls toward $60.)
+- MamaTwinStick (setting ml_droid = analog, the new default; "twin" = the 8-way input, "original"): on a frame whose
+  IRQ will read an axis (its counter 1 before the frame) that axis's direction is given in the stick's share of those
+  reads - the component past the dead zone (0-1), by an error accumulator (no noise; reset when let go). Any angle and
+  any push reach the game's own acceleration; full = the 8-way input exactly.
+- Checked (MLDROID log, removed): pushed / reads = wanted share at (1,0) 1.00, (0.62,0) 0.50, (0.43,0) 0.25, 30 deg
+  0.87 / 0.50, (-0.5,0.866) 0.50 / 0.87, (0.3,0.3) 0.17 / 0.17. Motion (paused wave, droid drifting right at +3, 40
+  frames left): full turns and reaches -6 at the left edge in ~36 frames; half coasts to the right edge, then builds
+  to ~-4; light never past -3.
+- Next (owner): the movement itself - XI / YI (the acceleration periods; the keys X / C, Z / A), top speeds, the
+  spring - "challenging and still have some of the wild character of the original".

@@ -1856,15 +1856,37 @@ uint16_t MamaMapStick(uint16_t b, float sx, float sy, int pdx, int pdy) {
 // $4594 jump, $45A9 / $490F sit) see the left stick and never fire - so they run, jump and sit while the droid flies
 // (the original: "while you hold fire the llamas can't jump or sit"). The game's own rule stays: the droid can't come
 // on while the llamas sit (s4947). Fire (A) with the right stick idle: the original control - the left stick flies it.
+// The right stick's input, analog (owner 2026-12-11: "can the pure input from the pad be true analog rather than a
+// digital 8-way input? ... 1-1 stick/droid input would be boring" - the movement stays the game's). The game reads its
+// stick for the droid's X only on frames its counter a5382 is 1 (j5344, in the IRQ once a frame: then reloaded from
+// a54B4 = XI), Y when a54B3 is 1 (j52E8; a54B5 = YI): held, that axis's velocity changes by 1; not held, its spring
+// pulls toward the middle ($60) instead (j5259). So on each frame it will read an axis the direction is given in the
+// stick's share of those reads (that component past the dead zone, 0-1: an error accumulator - exact, no noise): any
+// angle and any push reach the game's own movement - its inertia, spring and top speeds untouched. A full push is
+// the 8-way input's; a light one mixes the game's acceleration with its spring. ml_droid = "twin": the 8-way input.
+struct DroidInput { float ex = 0.5f, ey = 0.5f; } g_droid_in;
 uint16_t MamaTwinStick(uint16_t b, float rx, float ry) {
   static const uint16_t kDroidReads[] = {0x4550, 0x531A, 0x5355};
   constexpr uint16_t kFireBit = 1u << lr::B;
+  const std::string mode = settings::Str("ml_droid", "analog");
   const bool on = emu::g_native && emu::Enhanced() && emu::CanPeek() && emu::Peek(0x6D24) == 0 &&
-                  settings::Str("ml_droid", "twin") == "twin";
-  if (!on) { c64lite::SetJoystickAt(nullptr, 0, 0); return b; }
+                  (mode == "analog" || mode == "twin");
+  if (!on) { c64lite::SetJoystickAt(nullptr, 0, 0); g_droid_in = DroidInput{}; return b; }
   uint16_t droid = 0;
   const float r = std::hypot(rx, ry);
-  if (r > float(std::clamp(settings::Num("stick_inner", 0.24), 0.02, 0.6))) {
+  const float dz = float(std::clamp(settings::Num("stick_inner", 0.24), 0.02, 0.6));
+  if (r > dz && mode == "analog") {
+    droid = kFireBit;
+    const float mag = std::min(1.f, (r - dz) / (1.f - dz)), ux = rx / r * mag, uy = ry / r * mag;
+    if (emu::Peek(0x5382) == 1) {   // (this frame's IRQ reads X)
+      g_droid_in.ex += std::fabs(ux);
+      if (g_droid_in.ex >= 1.f) g_droid_in.ex -= 1.f, droid |= uint16_t(1u << (ux < 0 ? lr::LEFT : lr::RIGHT));
+    }
+    if (emu::Peek(0x54B3) == 1) {   // (... Y)
+      g_droid_in.ey += std::fabs(uy);
+      if (g_droid_in.ey >= 1.f) g_droid_in.ey -= 1.f, droid |= uint16_t(1u << (uy < 0 ? lr::UP : lr::DOWN));
+    }
+  } else if (r > dz) {
     droid = kFireBit;
     if (std::fabs(rx) > 0.383f * r) droid |= 1u << (rx < 0 ? lr::LEFT : lr::RIGHT);   // (8 ways: 22.5 degrees)
     if (std::fabs(ry) > 0.383f * r) droid |= 1u << (ry < 0 ? lr::UP : lr::DOWN);
@@ -1872,6 +1894,7 @@ uint16_t MamaTwinStick(uint16_t b, float rx, float ry) {
     droid = b & (kFireBit | kStickDirs);
     b &= ~kStickDirs;
   }
+  if (r <= dz) g_droid_in = DroidInput{};
   c64lite::SetJoystickAt(kDroidReads, 3, droid);
   return uint16_t(b & ~kFireBit);
 }
@@ -2397,8 +2420,8 @@ void InstallMenu(bool from_launcher) {
   if (g_ver->native) {
     p.Header("ENHANCED");
     if (std::string(g_ver->game) == "mama_llama")
-      p.Choice("KillDroid", "ml_droid", {"twin", "original"},
-               {"Twin-stick (right stick flies it)", "Original (hold fire, left stick)"});
+      p.Choice("KillDroid", "ml_droid", {"analog", "twin", "original"},
+               {"Right stick, analog", "Right stick, 8-way", "Original (hold fire, left stick)"});
     if (std::string(g_ver->game) == "mama_llama")
       p.Choice("Map: pick a square", "ml_pick", {"on", "off"},
                {"On (d-pad: a highlight, A: bring it home)", "Off (the arrows only)"});

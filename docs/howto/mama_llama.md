@@ -108,7 +108,7 @@ The grid fades and the planet appears: your three llamas in the middle, the **Ki
 | stick left / right | joystick | Mama speeds up that way |
 | stick up | joystick | jump |
 | stick down | joystick | sit down to regain strength |
-| right stick | - | fly the KillDroid (our native version: the llamas keep running, jumping and sitting meanwhile) |
+| right stick | - | fly the KillDroid (our native version: analog - a light push steers gently; the llamas keep running, jumping and sitting meanwhile) |
 | hold A + stick | fire + joystick | fly the KillDroid |
 | Y | F7 | abort - open the warpgate now |
 | - | P | "pause" (see below) |
