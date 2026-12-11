@@ -440,6 +440,8 @@ static void GPUPipeMemAccess(uint32_t addr, int isLoad)
  * instruction's pc), for the frontend's survey of what a game's GPU code draws.
  * NULL (the default) costs one test. */
 extern void (*vjHostGpuMem)(uint32_t addr, int load, uint32_t pc);
+/* ... stores only (Defender 2000's slot tags: no call per load). */
+extern void (*vjHostGpuStore)(uint32_t addr, uint32_t pc);
 extern uint32_t gpu_pc;
 #define GPU_PIPE_LOAD(addr) \
    do { \
@@ -452,6 +454,7 @@ extern uint32_t gpu_pc;
 #define GPU_PIPE_STORE(addr) \
    do { \
       if (vjHostGpuMem) vjHostGpuMem((addr), 0, gpu_pc); \
+      if (vjHostGpuStore) vjHostGpuStore((addr), gpu_pc); \
       VJT_BUS_GPU(addr); \
       if (vjs.gpuPipelineTiming) GPUPipeMemAccess((addr), 0); \
       else GPU_EXT_ACCESS(addr); \
@@ -665,6 +668,7 @@ static uint8_t gpu_ram_8[0x1000];
 /* Host hook (llamasoft-jaguar): called on every GPU start (G_CTRL GO edge). */
 void (*vjHostGpuGo)(uint32_t pc, uint32_t who) = NULL;
 void (*vjHostGpuMem)(uint32_t addr, int load, uint32_t pc) = NULL;
+void (*vjHostGpuStore)(uint32_t addr, uint32_t pc) = NULL;
 /* Llamasoft on the Jaguar: host read access to GPU local RAM ($F03000-$F03FFF), no side effects. */
 const uint8_t *GPUHostRAM(void) { return gpu_ram_8; }
 uint32_t gpu_pc;

@@ -36,6 +36,7 @@ extern uint32_t CRY16ToRGB32[];
 extern uint32_t MIX16ToRGB32[];
 extern void (*vjHostOpObject)(uint32_t addr, uint64_t p0, int halfline);
 extern void (*vjHostGpuMem)(uint32_t addr, int load, uint32_t pc);
+extern void (*vjHostGpuStore)(uint32_t addr, uint32_t pc);
 extern void (*vjHostBlit)(uint32_t cmd, uint32_t who);
 extern void (*vjHostM68kWrite)(uint32_t addr, uint32_t value, int size, uint32_t pc);
 extern uint32_t vjHostM68kWriteLo, vjHostM68kWriteHi;
@@ -75,6 +76,10 @@ struct Sprite {
   std::vector<uint32_t> lead_rgb;   // lead * h, premultiplied XRGB (0 = see-through)
   int tail = 0;                     // unreflected only: columns drawn after the last (wide screens: the ground)
   std::vector<uint32_t> tail_rgb;   // tail * h, as lead_rgb
+  // Defender 2000's objects: the game's slot that wrote this list entry (SlotTag), else -1
+  int slot = -1;
+  uint16_t slot_type = 0;
+  float slot_x = 0, slot_y = 0;   // the slot's screen place as the sprite program left it (+4 / +8)
 };
 struct Scene {
   std::vector<Sprite> sprites;
@@ -87,6 +92,46 @@ int g_frames = 0;
 
 std::vector<Sprite> g_objs;                    // this frame's, in order of first drawn row
 std::unordered_map<uint32_t, size_t> g_index;  // addr -> g_objs index
+
+// ---- the game's object slots (2026-12-11, owner: 2000 mode's enemies "flicker and shift position", odd in the wide
+// zones) ---------------------------------------------------------------------------------------------------------
+// Every object is a 128-byte slot of the table at $190884 (140 slots; +0 flags word, +2 type word - 0 = empty, +4 / +8
+// screen x / y 16.16, +32 / +36 world x / y, +52 / +56 velocity). The sprite program (GPU overlay copied from $0A5938,
+// run once an update) moves them and writes each kept one's Object Processor entry itself: per slot it stores the
+// slot's +72 status (pc $F037C4) and then the object's first phrase into both lists ($F03994 -> r4, $F03998 -> r5).
+// Watching those GPU stores (core hook vjHostGpuStore: the pc it gives is the instruction's + 2) tags each object list
+// address with the slot that wrote it, so MatchMotion can follow the game's own identities instead of guessing from
+// pictures (pairs of near-identical enemies a pixel apart swapped partners: the shifts).
+struct SlotTag { int slot = -1; uint16_t type = 0; float x = 0, y = 0; };
+// Object list address (a phrase of the 2 MB RAM) -> the slot that last wrote that entry. A tag stays until something
+// else writes over the entry: the sprite program builds the next list while the OP still shows the last one, and the
+// layer program and others reuse the same addresses for the ground and the rest (a stale tag gave a ground piece an
+// enemy's slot).
+std::vector<SlotTag> g_slot_at(0x200000 / 8);
+SlotTag g_writing;                                 // the slot the sprite program is on
+uint32_t g_ovl_src = 0;                            // the overlay last copied into GPU RAM ($F031C0)
+bool g_slots_ok = false;                           // the sprite program has the expected instructions there
+constexpr uint32_t kSlotTable = 0x190884, kSlotSize = 0x80;
+constexpr int kSlots = 140;
+void SlotStore(uint32_t addr, uint32_t pc) {
+  if (addr < 0x200000) {
+    SlotTag& t = g_slot_at[addr >> 3];
+    if (t.slot >= 0 && !(g_ovl_src == 0x0A5938 && pc >= 0xF03950 && pc <= 0xF03A0A)) t = SlotTag{};   // (overwritten)
+  }
+  if (g_ovl_src != 0x0A5938 || !g_slots_ok) return;
+  if (pc == 0xF037C6) {
+    const uint32_t off = addr - kSlotTable - 72;
+    if (addr < kSlotTable + 72 || off % kSlotSize || off / kSlotSize >= uint32_t(kSlots)) { g_writing = SlotTag{}; return; }
+    const uint8_t* r = jagMemSpace + kSlotTable + off;
+    g_writing.slot = int(off / kSlotSize);
+    g_writing.type = uint16_t(r[2] << 8 | r[3]);
+    g_writing.x = float(int32_t((uint32_t(r[4]) << 24 | r[5] << 16 | r[6] << 8 | r[7]))) / 65536.f;
+    g_writing.y = float(int32_t((uint32_t(r[8]) << 24 | r[9] << 16 | r[10] << 8 | r[11]))) / 65536.f;
+  } else if ((pc == 0xF03996 || pc == 0xF0399A) && g_writing.slot >= 0) {
+    if (addr < 0x200000) g_slot_at[addr >> 3] = g_writing;
+    if (pc == 0xF0399A) g_writing = SlotTag{};   // (one entry a slot: the r5 copy comes last)
+  }
+}
 
 // The BG word each line was cleared with (taken at the line's first OP call: the clear comes before the OP pass).
 constexpr int kHalflines = 640;
@@ -191,6 +236,10 @@ void OnOp(uint32_t addr, uint64_t p0, int halfline) {
     sp.dwidth = uint32_t((p1 >> 18) & 0x3FF);
     if (type == 1) sp.hs = int(p2 & 0xFF), sp.vs = int((p2 >> 8) & 0xFF);
     sp.skip = skip, sp.src_w = src_w, sp.src_h = height, sp.pitch = pitch ? pitch : 1, sp.index = index;
+    if ((addr & 0xFFFFFF) < 0x200000) {
+      const SlotTag& st = g_slot_at[(addr & 0xFFFFFF) >> 3];
+      if (st.slot >= 0) sp.slot = st.slot, sp.slot_type = st.type, sp.slot_x = st.x, sp.slot_y = st.y;
+    }
     it = g_index.emplace(addr, g_objs.size()).first;
     g_objs.push_back(std::move(sp));
   }
@@ -434,6 +483,9 @@ struct Geo {
   int x, row, w, h, depth, flags;
   uint32_t data, dwidth;
   float mdx = 0, mdy = 0;   // the motion it was given in its own update (a prediction for the next)
+  int slot = -1;            // the game's slot (SlotTag), its type and screen place
+  uint16_t slot_type = 0;
+  float slot_x = 0, slot_y = 0;
 };
 std::vector<Geo> g_prev_upd, g_this_upd;   // the update before the current one / the current one
 uint64_t g_last_key = 0;
@@ -461,9 +513,12 @@ std::vector<bool> g_taken;                 // per sprite of the update before: h
 struct Ghost { size_t prev = 0, before = 0; float dx = 0, dy = 0; };
 std::vector<Ghost> g_ghosts;
 Scene g_prev_frame, g_prev_scene;          // the frame before / the last frame of the update before
-int g_matched_data = 0, g_matched_near = 0, g_unmatched = 0;
+int g_matched_data = 0, g_matched_near = 0, g_unmatched = 0, g_matched_slot = 0;
 
-Geo GeoOf(const Sprite& sp) { return {sp.x, sp.row, sp.w, sp.h, sp.depth, sp.flags, sp.data, sp.dwidth, 0, 0}; }
+Geo GeoOf(const Sprite& sp) {
+  return {sp.x, sp.row, sp.w, sp.h, sp.depth, sp.flags, sp.data, sp.dwidth, 0, 0, sp.slot, sp.slot_type, sp.slot_x,
+          sp.slot_y};
+}
 
 // Same image (the same pixel data, maybe clipped differently: the game clips at the left / top edge by moving DATA
 // into the image): the position of the image's origin moved by (dx, dy).
@@ -501,6 +556,12 @@ bool SameImage(const Geo& p, const Geo& c, float* dx, float* dy, int* clip_px = 
   return true;
 }
 
+// Two of the game's objects (both tagged, different slots or another type in the slot) are never the same thing.
+const bool g_use_slots = !std::getenv("D2K_NO_SLOTS");   // (tests: tagged, but matched the old way)
+bool Clash(const Geo& p, const Geo& c) {
+  return g_use_slots && p.slot >= 0 && c.slot >= 0 && (p.slot != c.slot || p.slot_type != c.slot_type);
+}
+
 void MatchMotion(const Scene& cur) {
   g_motion.assign(cur.sprites.size(), Motion{});
   std::vector<bool>& taken = g_taken;
@@ -513,6 +574,33 @@ void MatchMotion(const Scene& cur) {
   auto miss = [](const Geo& p, float dx, float dy) {
     return std::fabs(dx) + std::fabs(dy) + 0.5f * (std::fabs(dx - p.mdx) + std::fabs(dy - p.mdy));
   };
+  // 0. The game's own identity: the sprite the same slot (holding the same type) drew the update before. Its motion:
+  // the image's if it's the same image (exact, clipping included), else the slot's screen place's (an animation
+  // frame or a turn - another image, another drawing offset).
+  for (size_t i = 0; i < cur.sprites.size() && g_use_slots; ++i) {
+    const Geo c = GeoOf(cur.sprites[i]);
+    if (c.slot < 0) continue;
+    for (size_t j = 0; j < g_prev_upd.size(); ++j) {
+      const Geo& p = g_prev_upd[j];
+      if (taken[j] || p.slot != c.slot || p.slot_type != c.slot_type) continue;
+      float dx = c.slot_x - p.slot_x, dy = c.slot_y - p.slot_y;
+      int clip = 0;
+      float idx, idy;
+      // (The image's own fit refines it - exact, clipping included - but only for the same image and where it agrees
+      // with the slot: SameImage can find a false fit - a pillar rising out of the ground read -27 for -3 every other
+      // update, a mirrored swarmer +6 for -6.)
+      if (p.data == c.data && SameImage(p, c, &idx, &idy, &clip) && std::fabs(idx - dx) + std::fabs(idy - dy) <= 4)
+        dx = idx, dy = idy;
+      else
+        clip = 0;
+      if (std::fabs(dx) > kMax || std::fabs(dy) > kMax) break;   // (a wrap or a jump: left to the steps below)
+      taken[j] = true;
+      g_motion[i] = {dx, dy, true, clip, 0, int(j)};
+      if (cur.sprites[i].type == 1) g_motion[i].dw = float(c.w - p.w);
+      ++g_matched_slot;
+      break;
+    }
+  }
   struct Pair { float cost, dx, dy; int clip; size_t i, j; };
   std::vector<Pair> pairs;
   for (size_t i = 0; i < cur.sprites.size(); ++i) {
@@ -520,7 +608,9 @@ void MatchMotion(const Scene& cur) {
     for (size_t j = 0; j < g_prev_upd.size(); ++j) {
       float dx, dy;
       int clip = 0;
-      if (!SameImage(g_prev_upd[j], c, &dx, &dy, &clip) || std::fabs(dx) > kMax || std::fabs(dy) > kMax) continue;
+      if (Clash(g_prev_upd[j], c) || !SameImage(g_prev_upd[j], c, &dx, &dy, &clip) || std::fabs(dx) > kMax ||
+          std::fabs(dy) > kMax)
+        continue;
       pairs.push_back({miss(g_prev_upd[j], dx, dy), dx, dy, clip, i, j});
     }
   }
@@ -567,7 +657,7 @@ void MatchMotion(const Scene& cur) {
     size_t bj = SIZE_MAX;
     for (size_t j = 0; j < g_prev_upd.size(); ++j) {
       const Geo& p = g_prev_upd[j];
-      if (taken[j] || p.depth != c.depth || (p.flags & 1) != (c.flags & 1) || std::abs(p.w - c.w) > 8 ||
+      if (taken[j] || Clash(p, c) || p.depth != c.depth || (p.flags & 1) != (c.flags & 1) || std::abs(p.w - c.w) > 8 ||
           std::abs(p.h - c.h) > 4)
         continue;
       const float dx = float(c.x - p.x), dy = float(c.row - p.row);
@@ -1261,6 +1351,13 @@ void OnBlitBonus(uint32_t cmd, uint32_t who) {
   if (Be32(b + 0x00) == 0xF031C0 && cmd == 0x01800001) {   // an overlay copy (other blits share the A1 base)
     g_ovl_pending = 0;
     const uint32_t src = Be32(b + 0x24);
+    g_ovl_src = src;
+    g_writing = SlotTag{};
+    if (src == 0x0A5938) {   // (the sprite program's slot store and its two object stores where SlotStore expects them)
+      const uint8_t* o = jagMemSpace + src - 0xF031C0;
+      g_slots_ok = o[0xF037C4] == 0xC6 && o[0xF037C5] == 0x40 && o[0xF03994] == 0xBC && o[0xF03995] == 0x8C &&
+                   o[0xF03998] == 0xBC && o[0xF03999] == 0xAC;
+    }
     const int kind = src == 0x0AB008 && d2k_bonus::Signature()   ? 1
                      : src == 0x0ADB98 && d2k_stars::Signature() ? 2
                                                                  : 0;
@@ -1299,6 +1396,7 @@ bool Install() {
       vjHostBlit = OnBlit;
     }
   }
+  vjHostGpuStore = SlotStore;   // (the slot tags: GPU stores only)
   g_chain = vjHostOpObject;
   vjHostOpObject = OnOp;
   g_active = true;
@@ -2039,9 +2137,9 @@ void AfterFrame() {
     std::fprintf(stderr, "update %d (period %d):", g_frames, g_period);
     for (size_t i = 0; i < g_cur.sprites.size(); ++i) {
       const Sprite& sp = g_cur.sprites[i];
-      std::fprintf(stderr, " [%d,%d %dx%d %06X %s%+.0f,%+.0f L%d s%d#%d f%d]", sp.x, sp.row, sp.w, sp.h, sp.data,
-                   g_motion[i].matched ? "" : "?", g_motion[i].dx, g_motion[i].dy, sp.lead, g_motion[i].step,
-                   g_motion[i].prev, sp.flags);
+      std::fprintf(stderr, " [%d,%d %dx%d %06X %s%+.0f,%+.0f L%d s%d#%d f%d k%d t%X]", sp.x, sp.row, sp.w, sp.h,
+                   sp.data, g_motion[i].matched ? "" : "?", g_motion[i].dx, g_motion[i].dy, sp.lead, g_motion[i].step,
+                   g_motion[i].prev, sp.flags, sp.slot, sp.slot_type);
     }
     for (const Ghost& gh : g_ghosts) {
       const Sprite& p = g_prev_scene.sprites[gh.prev];
@@ -2801,7 +2899,7 @@ void Draw(SDL_Renderer* ren, const SDL_FRect& dst, const SDL_FRect& view_in, flo
 
 std::string Stats() {
   std::string s = "layer items " + std::to_string(g_items_matched) + " of " + std::to_string(g_items_total) +
-                  " matched; matched " + std::to_string(g_matched_data) + " by image, " + std::to_string(g_matched_near) +
+                  " matched; matched " + std::to_string(g_matched_slot) + " by slot, " + std::to_string(g_matched_data) + " by image, " + std::to_string(g_matched_near) +
                   " by size, " + std::to_string(g_unmatched) + " not; ";
   if (!g_hi.pics.empty())
     s += "high-res art: " + std::to_string(g_hi.matched) + " sprites, " + std::to_string(g_hi.missed) + " without; ";

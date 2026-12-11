@@ -176,6 +176,24 @@ In Classic and Defender Plus modes, there is a large black square in the middle 
   fills with ~6500 playfield particles; MatchItems' burst fit / nearest searches are quadratic (BurstFit ~95 scales x
   particles^2): ~2 s an update, the window stopped responding. Over 2000 items (play: a few hundred) an update is not
   matched (drawn as the game puts it). That state: 14 -> 170 fps headless.
+- 2000 mode's enemies followed by the game's own slots (2026-12-11, owner: enemies "flicker and shift position
+  sometimes", "behave strangely" in the wide zones). MatchMotion paired sprites between 30 Hz updates by picture
+  alone; the game's object table (140 slots x $80 at $190884: +2 type, +4 / +8 screen x / y 16.16) says who is who.
+  The sprite overlay ($0A5938 at $F031C0) stores each kept slot's +72 status (pc $F037C4) and then its object's first
+  phrase into both lists ($F03994 r4, $F03998 r5); the core's new store-only hook vjHostGpuStore (gpu.c; pc given =
+  the instruction's + 2) tags each list address with that slot (a flat table over the 2 MB RAM; a tag is dropped
+  when any other code writes the entry - the overlay builds the next list while the OP still shows the last one, and
+  other programs reuse the addresses). OnOp copies the tag into the Sprite; MatchMotion step 0 pairs the same slot
+  holding the same type, its motion the slot's own screen move, refined by SameImage only for the same image and
+  within 4 px of the slot's move (SameImage fitted -27 for -3 on a pillar rising out of the ground and +6 for -6 on a
+  mirrored swarmer); steps 1 and 2 never pair two different slots (Clash). The old matcher paired a sprite with
+  ANOTHER slot's 0.7 / 0.8 / 9.2 / 19.9 % of the time on the owner's slots 1-4 (near-identical swarmers travelling
+  in pairs a pixel apart swapped partners, mostly in the wide zones); now 0.1 / 0 / 0 / 0 %. Shifts (motion > 10 px
+  off the last update's; 1500 frames, fire + thrust + a reverse) 0.4 / 0.3 / 2.0 / 2.3 % -> 0.2 % each, the rest
+  real turns. Pop-ins unchanged (~1 %: real spawns; slot 1's 32 % is the end-of-wave warp's background). --d2kcheck
+  exact on slots 1-4. D2K_NO_SLOTS=1 matches the old way (tests); D2K_MOTION_LOG shows k<slot> t<type>. Cost ~3 %
+  headless (2.76 -> 2.84 ms a frame); tools/atari/d2k/pgo.bat moved to this repo's paths and states (logs\d2kw) and
+  the profile remade. Owner's states: logs\d2kw\d2k_slot1-4.state (copies).
 - Wide per mode (2026-11-21, owner: Classic and Plus at 4:3, 2000 wide): d2k_widescreen 0 off / 1 all modes / 2
   Defender 2000 only (default; menu PICTURE "Wide screen", F6 cycles 2 -> 1 -> 0). The mode played = byte $18CD4B (0
   Classic, 1 Plus, 2 Defender 2000, 255 on menus; logs/d2k/inplay/modesearch.py); wide is off while InPlay() in

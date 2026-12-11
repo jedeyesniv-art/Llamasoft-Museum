@@ -43,6 +43,7 @@ uint32_t GPUReadLong(uint32_t offset, uint32_t who);
 /* Host hooks (llamasoft-jaguar). */
 extern void (*vjHostGpuGo)(uint32_t pc, uint32_t who);
 extern void (*vjHostGpuMem)(uint32_t addr, int load, uint32_t pc);
+extern void (*vjHostGpuStore)(uint32_t addr, uint32_t pc);
 void GPUWriteByte(uint32_t offset, uint8_t data, uint32_t who);
 void GPUWriteWord(uint32_t offset, uint16_t data, uint32_t who);
 void GPUWriteLong(uint32_t offset, uint32_t data, uint32_t who);
