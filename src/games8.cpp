@@ -94,6 +94,10 @@ const std::vector<Version>& All() {
       // relies on autostart's RAM injection, so never tape = true here). mwenge:
       // returnofthemutantcamels (his orig/ is Rollin Hand's crack). NOTES.md "Mutant Camels 2".
       {"romc_c64", "romc", "Return of the Mutant Camels (Commodore 64, emulated)", System::C64, {"C64/romc-c64.prg"}, kC64},
+      // Native: c64lite (the prg injected as VICE's autostart does, under the I/O and the KERNAL too); stick port 2
+      // ($DC00). mwenge's reference/returnofthemutantcamels/src/romc.asm (Rollin Hand's crack: the game's RAM the same).
+      {"romc_c64_native", "romc", "Return of the Mutant Camels (Commodore 64)", System::C64, {"C64/romc-c64.prg"}, {},
+       false, {}, true, 2},
       // Ancipital (1984, C64): the owner's ancipital.d64 is a compilation disk (Dropzone first - autostart loads it
       // and hangs - then Ancipital, Danger Mouse, Jet Power Jack, Hypra Load): not a clean original. Instead
       // mwenge's reference/ancipital/orig/ancipital.prg (44236 bytes at $0801), copied as C64/ancipital-c64.prg
@@ -187,6 +191,9 @@ bool FillBox(const Version& v, int pic_w, int pic_h, Box* box) {
       // Ancipital: its score line is the screen's first line and its walls its last / outer ones - the CRT's curvature
       // (corners ~1% out, a 2-pixel soft edge) took their tops off (owner 2026-12-10): 8 pixels of black all round
       {"ancipital_c64_native", {384, 272, 24, 28, 336, 216}},
+      // (Return of the Mutant Camels opens the top and bottom borders: the camel heads above the score from line 25, a
+      // wave's "BEAST......." under the ground to line ~271 - kept)
+      {"romc_c64_native", {384, 272, 32, 10, 320, 250}},
       {"ancipital_c64", {320, 200, -8, -8, 336, 216}},
   };
   for (const auto& b : boxes)
@@ -273,6 +280,16 @@ bool NativePassClock(const Version& v, uint16_t* pc, int* cycles, bool* follow, 
   if (std::string(v.id) == "metagalactic_llamas_c64_native") {
     *pc = 0x4756;
     *cycles = 787;
+    return true;
+  }
+  // Return of the Mutant Camels: main loop j24CC ($24CC: a $40-pass spawn divider, s28D9 - the enemies' per-sprite
+  // countdowns, a step at zero - and s2E0B, its per-pass counter $2E09), flat out; the raster IRQ chain (p0A69: five
+  // handlers - player, scroll, border opening) ~45% of the CPU. A pass's own work is even: median 1112 cycles (p5 883,
+  // p95 1138). By $2E09 in the same scripted play (frames 1000-2200): VICE 8.61 passes a frame, native unpaced 8.71
+  // (1.2% fast). The clock (its share scaled by the frame's sprite DMA) at 1190: 8.61 - VICE's, evenly.
+  if (std::string(v.id) == "romc_c64_native") {
+    *pc = 0x24CC;
+    *cycles = 1190;
     return true;
   }
   if (std::string(v.id) == "hover_bovver_c64_native") {

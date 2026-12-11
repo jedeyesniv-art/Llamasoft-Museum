@@ -46,7 +46,7 @@ add_executable(retro8 WIN32 src/retro8_main.cpp src/games8.cpp src/stick.cpp src
   src/native/mx_view.cpp src/native/vr64_view.cpp src/native/c16lite.cpp src/native/vr16_view.cpp
   src/native/atarilite.cpp src/native/gra8_view.cpp src/native/lz20_view.cpp
   src/native/lz64_view.cpp src/native/plain_view.cpp src/native/aa20_view.cpp src/native/hg_view.cpp
-  src/native/amc_view.cpp src/native/hb_view.cpp src/native/anc_view.cpp src/native/rmc_view.cpp src/native/sis_view.cpp src/native/mll_view.cpp
+  src/native/amc_view.cpp src/native/hb_view.cpp src/native/anc_view.cpp src/native/rmc_view.cpp src/native/sis_view.cpp src/native/romc_view.cpp src/native/mll_view.cpp
   src/native/ml_view.cpp src/native/bx_view.cpp
   src/native/ia_view.cpp)
 # atarilite's OS ROM: AltirraOS XL (Avery Lee, permissive licence) as atari800 carries it, compiled in.

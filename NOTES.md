@@ -598,7 +598,49 @@ title silent from its 2nd second (a little music gets out as it starts), effects
   select, then the wave plays.
 - Launcher tile (2026-12-11): panel "romc" after Iridis Alpha, "1987 - C64 - MUTANT CAMELS 2", "LLAMASOFT -
   MASTERTRONIC", accent the title camel's yellow-green (208, 222, 107); no cover yet (as the other 8-bit panels).
-- To do: the native treatment.
+- Native: see "Native Return of the Mutant Camels" below.
+
+## Native Return of the Mutant Camels (C64) (2026-12-11)
+- romc_c64_native: c64lite on C64/romc-c64.prg (the tape's game, injected as VICE's autostart does), stick port 2
+  ($DC00; the game reads no keys at all). mwenge's reference/returnofthemutantcamels/src/romc.asm (Rollin Hand's crack:
+  the game's RAM the same - its labels below). The emulated version is now hidden behind it in the launcher.
+- Raster IRQ p0A69: five handlers a frame at lines $00 / $46 / $80 / $DA / $F9 (f09D0, a05; f0A5F / f0A64):
+  $00 b0AA2 (25 rows, sky colour, the top band's sprites - s0B81: the camel heads, Y $18-$25), $46 b0C95 ($D016 fine X
+  = a08: the clouds, screen rows 4-8; the play's sprites from the tables f3180.. - s0CF6), $80 b0E7F (fine X = a09 +
+  multicolour: the statues, rows 13-20; s0B1B rotates the ground), $DA b0CB7 (fine X 0, the ground's colour), $F9
+  b0A76 (24 rows - the border-opening trick - then the game's own work: s1091 scroll, s1578 stick, ...).
+- The border: dropping to 24 rows at line 249 means the VIC's vertical border flip-flop never sets, so the sky runs on
+  into the top border (the camel heads live there) and the ground into the bottom one (a wave's "BEAST......." is
+  drawn there in sprites). VICE shows it with its crop off. c64lite::SetBorderFlipFlop (new, on for romc only): the
+  flip-flop line by line from each line's $D011 (set at 251 / 247 by RSEL, cleared at 51 / 55 with DEN; twice round
+  the frame for line 0's state); open lines get the background and the idle byte ($3FFF, $39FF with ECM) between the
+  side borders, sprites shown; closed lines cover sprites too. Off: the old rule, other games unchanged.
+- Sprites: SetSpriteLines + the row latch on (the top band reuses sprites; without sprite lines the heads were
+  missing). Matches VICE (crop off) in shots but for VICE's default palette.
+- Scroll (s1091, in the $F9 handler): a08 down a pixel every frame (-1: 7 and $D018 EOR #$30 - the screens at
+  $4400 / $4800 swapped; the other holds the clouds a cell on), a09 down when a08 is odd (every other frame). The
+  ground: s0B1B rotates $6020-$603B (chars 4-7, rows 21-24, raster lines 219-246) in 7 groups of 1..7 lines, group X
+  every f0A15+X frames (counter f0A0E+X) by f0A1C+X ROLs: 1/8, 1/4, 1/2, 1, 2, 3, 4 pixels a frame, moving left
+  (per-line change measured: lines 223-224 every 2 frames, 225 on every frame; 219-222 have the camel over them).
+- Main loop j24CC ($24CC: a $40-pass spawn divider, s28D9 - each enemy sprite's countdowns, a step at zero - and
+  s2E0B, the per-pass counter $2E09), flat out; the IRQs ~45% of the CPU. A pass's own work: median 1112 cycles (p5 883,
+  p95 1138). By $2E09 in the same scripted play (frames 1000-2200): VICE 8.612 passes a frame, native unpaced 8.71;
+  pass clock $24CC / 1190 (the share is scaled by the frame's sprite DMA): 8.613.
+- romc_view (smooth look), sampled at b0A76 ($0A76, in the IRQ: a08 / a09 still this frame's): a track per sprite and
+  band (top: showings from lines 0-$46, read at line $30; play: below, read at $F0), stepped at the sprite's average
+  speed (Sheep in Space's StepEven), 4 x finer through SetSpriteFineOffset; the clouds' and statues' places (fine X -
+  8 x wraps) glided as rmc_view's skyline, their lines shifted (SetFineRowShift) where $D016 has the sampled fine X;
+  the ground's groups: frames since their last rotation (f0A15+X - f0A0E+X) - the lines drawn right by the pixels
+  still to come, sliding to the game's place over the group's period (none while a58 or a08DE stop the scroll).
+  Measured at 5 pictures a frame (quarter pixels a picture): clouds 1, 1, 1, 1, 0 (was 4 every 5th picture), statues
+  1, 0, 1, 0, 0 (was 4 every 10th), ground groups 1-2 1 every 5th / every other picture (was 4 every 20th / 10th),
+  4-6 2-4 every picture (was 8-16 every 5th); the hearts 0-1 every picture (was ~3 px every 5th). 9000 frames of
+  random play with run-ahead 3: no faults. Enhanced off: the original picture.
+- c64lite (all views): RenderScreenFine's row shift fills its gap from the display window's edge pixel - in 38-column
+  rows it took the side border's, a sliver of border colour at the left edge (Sheep in Space, RMC too).
+- Pad: Start is fire for this game (both versions; its title and wave select start on fire). Zoom box (32, 10,
+  320 x 250): the heads above the score and the bottom border's message kept.
+- To do: the owner's look and pad test.
 
 ## Native Sheep in Space (C64) (2026-12-10)
 - Matches VICE PAL in shots (title, options, play). Display: the raster IRQ (p80D2 -> j83D0) runs four bands a frame at

@@ -44,6 +44,12 @@ constexpr int kPicW = 384, kPicH = 272, kScreenX = 32, kScreenY = 36;
 void SetRomDir(const std::string& dir);
 // The border drawn in front of sprites / views' glyphs, as the VIC has it (default on; off: the old look, for checks).
 void SetBorderCovers(bool on);
+// The top / bottom border as the VIC's flip-flop has it (each line's $D011): set where the raster meets the display's
+// bottom (line 251, or 247 with 24 rows), cleared at its top (51, or 55) with the display on - so a game that drops to
+// 24 rows between 247 and 251 (Return of the Mutant Camels) never closes it: those lines show the background colour
+// and the idle byte ($3FFF), and sprites, between the side borders. Covered lines hide sprites too. Off (default):
+// the old rule - border colour outside the 200 lines (or 192 with 24 rows), sprites drawn over it.
+void SetBorderFlipFlop(bool on);
 bool Load(const std::string& prg, uint16_t start, std::string* err);
 void SetJoystick(int port, uint16_t retropad_bits);   // port 1 or 2: up / down / left / right / fire (B)
 void SetKeyboard(bool (*held)(unsigned retrok));      // the keyboard (the C64's matrix)

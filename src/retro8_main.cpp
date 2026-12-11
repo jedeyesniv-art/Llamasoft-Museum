@@ -73,6 +73,7 @@
 #include "native/anc_view.h"
 #include "native/rmc_view.h"
 #include "native/sis_view.h"
+#include "native/romc_view.h"
 #include "native/mll_view.h"
 #include "native/ml_view.h"
 #include "native/bx_view.h"
@@ -379,6 +380,15 @@ const Native kC64Sheep{
     c64lite::kPicW, c64lite::kPicH, {c64lite::kScreenX, c64lite::kScreenY, 320, 200},
     sisview::Install, sisview::Reset, sisview::Render, c64lite::Snapshot, c64lite::Restore, c64lite::SetQuiet,
     sisview::Snapshot, sisview::Restore, sisview::Reconcile, sisview::SetShipFrom, &kOpsC64};
+// Return of the Mutant Camels (C64): c64lite, its own view.
+const Native kC64Romc{
+    c64lite::SetNtsc, [](const std::string& i, std::string* e) { return c64lite::Load(i, 0, e); },
+    [] { return c64lite::Time().Fps(); }, 384.0 * 0.936 / 272.0,
+    [](uint16_t b) { c64lite::SetJoystick(g_ver->joy_port, b); }, c64lite::SetKeyboard, c64lite::RunFrame,
+    c64lite::Audio, c64lite::LastFrame, c64lite::SaveState, c64lite::LoadState, c64lite::Peek, c64lite::Clock,
+    c64lite::kPicW, c64lite::kPicH, {c64lite::kScreenX, c64lite::kScreenY, 320, 200},
+    romcview::Install, romcview::Reset, romcview::Render, c64lite::Snapshot, c64lite::Restore, c64lite::SetQuiet,
+    romcview::Snapshot, romcview::Restore, romcview::Reconcile, romcview::SetShipFrom, &kOpsC64};
 // Mama Llama (C64): c64lite, its own view (Mama's and the kids' jumps glide between the game's steps).
 const Native kC64MamaLlama{
     c64lite::SetNtsc, [](const std::string& i, std::string* e) { return c64lite::Load(i, 0, e); },
@@ -481,6 +491,7 @@ const Native* MachineFor(const games8::Version& v) {
       if (game == "amc") return &kC64Amc;
       if (game == "ancipital") return &kC64Ancipital;
       if (game == "rmc") return &kC64Rmc;
+      if (game == "romc") return &kC64Romc;
       if (game == "sheep_in_space") return &kC64Sheep;
       if (game == "metagalactic_llamas") return &kC64MetaLlamas;
       if (game == "mama_llama") return &kC64MamaLlama;
@@ -1840,6 +1851,9 @@ uint16_t ReadPad(SDL_Gamepad* pad, const bool* keys) {
   const bool fire_a = g_ver->system == games8::System::Spectrum;
   if (fn_held(kFire)) b |= 1u << (fire_a ? lr::A : lr::B);
   const bool start = fn_held(kStartKey);
+  // (Return of the Mutant Camels reads no keys at all - the stick only: its title and wave select start on fire, so
+  // Start is fire)
+  if (start && std::string(g_ver->game) == "romc") b |= 1u << lr::B;
   if (!g_ver->pad_keys.empty()) {
     // typed on the button's release: Voidrunner ZX ignores keys at GAME OVER while fire is still held
     static bool was = false;
@@ -2481,13 +2495,18 @@ int main(int argc, char** argv) {
     // from the frame's end they had the next frame's characters at this frame's fine X, a frame ahead)
     c64lite::SetRowLatch(std::string(g_ver->game) == "rmc" || std::string(g_ver->game) == "iridis_alpha" ||
                          std::string(g_ver->game) == "mama_llama" || std::string(g_ver->game) == "sheep_in_space" ||
-                         std::string(g_ver->game) == "metagalactic_llamas" || std::string(g_ver->game) == "batalyx");
+                         std::string(g_ver->game) == "metagalactic_llamas" || std::string(g_ver->game) == "batalyx" ||
+                         std::string(g_ver->game) == "romc");
     // (the border in front of sprites, as the VIC; border_covers=0: the old look, for comparisons)
     c64lite::SetBorderCovers(settings::Num("border_covers", 1) != 0);
+    // (the top / bottom border as the VIC's flip-flop has it: Return of the Mutant Camels opens it - its sky and
+    // ground run on into the border, sprites shown there)
+    c64lite::SetBorderFlipFlop(std::string(g_ver->game) == "romc");
     // (sprites reused down the screen: drawn line by line with each line's registers)
     {
       const std::string gm = g_ver->game;
-      c64lite::SetSpriteLines(gm == "mama_llama" || gm == "batalyx" || gm == "iridis_alpha" || gm == "sheep_in_space");
+      c64lite::SetSpriteLines(gm == "mama_llama" || gm == "batalyx" || gm == "iridis_alpha" || gm == "sheep_in_space" ||
+                              gm == "romc");
     }
     c16lite::SetRomDir((base / "roms" / "c16").string());
     c16lite::SetRam64K(c16 && matrix);

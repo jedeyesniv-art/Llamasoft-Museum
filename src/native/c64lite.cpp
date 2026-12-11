@@ -699,10 +699,35 @@ void DrawSpritesByLineFine(lr::Frame& out, int S) {
 // of the picture (38 columns: 7 .. 311); empty for rows outside the display's lines, left alone: the top / bottom border
 // is a flip-flop games open (Laser Zone's llamas, Batalyx's camel show there), not modelled here.
 bool g_cover_border = true;
+// SetBorderFlipFlop: the vertical border flip-flop line by line this frame (true = the border covers the line).
+bool g_vb_model = false;
+bool g_vb[312];
+void ComputeVBorder() {
+  // twice round the frame: the flip-flop's state at line 0 is the one the frame ends with (the same each frame)
+  bool vb = true;
+  for (int pass = 0; pass < 2; ++pass)
+    for (int line = 0; line < 312; ++line) {
+      const uint8_t* r = RowRegs(line - kTopLine);
+      const bool rsel = (r[6] & 8) != 0, den = (r[6] & 0x10) != 0;
+      if (line == (rsel ? 251 : 247)) vb = true;
+      if (line == (rsel ? 51 : 55) && den) vb = false;
+      g_vb[line] = vb;
+    }
+}
+// The line is past the screen's 200 but the flip-flop left it open (g_vb_model).
+bool OpenBorderLine(int py) {
+  const int line = py + kTopLine, sy = py - kScreenY;
+  return g_vb_model && line >= 0 && line < 312 && !g_vb[line] && (sy < 0 || sy >= 200);
+}
 void DisplayWindow(int py, int* x0, int* x1) {
   *x0 = *x1 = 0;
   const uint8_t* r = RowRegs(py);
   const int sy = py - kScreenY;
+  if (OpenBorderLine(py)) {
+    *x0 = (r[0] & 8) ? 0 : 7;
+    *x1 = (r[0] & 8) ? 320 : 311;
+    return;
+  }
   if (sy < 0 || sy >= 200 || !(r[6] & 0x10)) return;
   *x0 = (r[0] & 8) ? 0 : 7;
   *x1 = (r[0] & 8) ? 320 : 311;
@@ -715,6 +740,15 @@ void CoverBorder(lr::Frame& out, int S) {
     int x0 = 0, x1 = 0;
     DisplayWindow(py, &x0, &x1);
     const uint32_t b = kPalette[RowRegs(py)[2] & 15];
+    if (g_vb_model && x1 <= x0) {   // (the flip-flop's border: in front of the sprites too)
+      const int line = py + kTopLine;
+      if (line >= 0 && line < 312 && g_vb[line])
+        for (int k = 0; k < S; ++k) {
+          uint32_t* row = &out.pixels[size_t(py * S + k) * W];
+          std::fill(row, row + W, b);
+        }
+      continue;
+    }
     if (x1 <= x0) continue;
     for (int k = 0; k < S; ++k) {
       uint32_t* row = &out.pixels[size_t(py * S + k) * W];
@@ -754,6 +788,7 @@ void RenderInto(lr::Frame& out, CellFn swap, BgFn bgfn = nullptr, void (*under)(
   out.height = kPicH;
   out.pixels.resize(size_t(kPicW) * kPicH);
   g_fore.assign(size_t(kPicW) * kPicH, 0);
+  if (g_vb_model) ComputeVBorder();
   static uint8_t cell_ch[1000], cell_cl[1000];
   if (g_row_latch && g.shown_rows == 25) {   // the rows as the raster showed them
     std::memcpy(cell_ch, g.shown_ch, 1000);
@@ -772,10 +807,26 @@ void RenderInto(lr::Frame& out, CellFn swap, BgFn bgfn = nullptr, void (*under)(
     uint32_t* row_px = &out.pixels[size_t(py) * kPicW];
     std::fill(row_px, row_px + kPicW, kPalette[r[2] & 15]);
     const int sy = py - kScreenY;
+    if (g_vb_model) {
+      const int line = py + kTopLine;
+      if (line < 0 || line >= 312 || g_vb[line]) continue;     // the flip-flop's border
+      if (sy < 0 || sy >= 200) {   // an opened border: the background and the idle byte (black), side borders kept
+        const uint8_t idle = VicRead((r[6] & 0x40) ? 0x39FF : 0x3FFF);
+        const uint32_t bg = kPalette[r[3] & 15];
+        const int x0 = (r[0] & 8) ? 0 : 7, x1 = (r[0] & 8) ? 320 : 311;
+        uint8_t* fore_row = &g_fore[size_t(py) * kPicW + kScreenX];
+        for (int x = x0; x < x1; ++x) {
+          const bool on = (idle & (0x80 >> (x & 7))) != 0;
+          row_px[kScreenX + x] = on ? kPalette[0] : bg;
+          fore_row[x] = on;
+        }
+        continue;
+      }
+    }
     if (sy < 0 || sy >= 200) continue;
     const uint8_t d011 = r[6];
     if (!(d011 & 0x10)) continue;                              // the display off: border colour
-    if (!(d011 & 8) && (sy < 4 || sy >= 196)) continue;        // 24 rows: the border covers 4 lines top and bottom
+    if (!g_vb_model && !(d011 & 8) && (sy < 4 || sy >= 196)) continue;   // 24 rows: the border covers 4 lines top and bottom
     const uint16_t chars = uint16_t(((r[1] >> 1) & 7) * 0x800), bitmap = uint16_t((r[1] & 8) ? 0x2000 : 0);
     const bool multi = (r[0] & 0x10) != 0, ecm = (d011 & 0x40) != 0, bmm = (d011 & 0x20) != 0;
     const bool invalid = ecm && (bmm || multi);                // (the VIC shows black)
@@ -910,6 +961,7 @@ bool LoadRoms(std::string* err) {
 
 void SetRomDir(const std::string& dir) { g_rom_dir = dir; }
 void SetBorderCovers(bool on) { g_cover_border = on; }
+void SetBorderFlipFlop(bool on) { g_vb_model = on; }
 
 bool Load(const std::string& prg, uint16_t start, std::string* err) {
   (void)start;
@@ -1220,11 +1272,16 @@ void RenderScreenFine(lr::Frame& out, CellFn swap, void (*under)(lr::Frame& out)
     for (int py = 0; py < kPicH; ++py) {
       const int k = int(std::lround(g_row_shift_fn(py) * S));
       if (k == 0 || std::abs(k) >= 8 * S) continue;
+      // (the gap filled from the display window's edge pixel, not the side border's: 38 columns' first 7 pixels are
+      // border - moved in, they showed as a sliver of border colour)
+      int w0 = 0, w1 = 0;
+      DisplayWindow(py, &w0, &w1);
+      if (w1 <= w0) w0 = 0, w1 = 320;
       for (int f = 0; f < S; ++f) {
         uint32_t* row = &out.pixels[size_t(py * S + f) * W + size_t(kScreenX) * S];
         const int n = 320 * S;
         std::memcpy(tmp.data(), row, size_t(n) * 4);
-        for (int x = 0; x < n; ++x) row[x] = tmp[size_t(std::clamp(x - k, 0, n - 1))];
+        for (int x = 0; x < n; ++x) row[x] = tmp[size_t(std::clamp(x - k, w0 * S, w1 * S - 1))];
       }
     }
   }
