@@ -1,0 +1,317 @@
+From 8c0396bcf7b9ef5d6ee2313abc0492522643df8e Mon Sep 17 00:00:00 2001
+From: John <326213404+jedeyesniv-art@users.noreply.github.com>
+Date: Sun, 25 Oct 2026 10:06:38 +0000
+Subject: [PATCH 07/64] Private fork: move Gridrunner's scores into the bezel
+ margin
+
+- --move-to-margin=X,Y,W,H (repeatable) copies a region of the portrait
+  frame into the margin right of the game each frame, stacked and centred
+  there, and blacks it out in the game picture. Only with the bezel, upright
+  portrait.
+- --margin-scale= sets their size relative to the game (default 1.5).
+- Options: 1UP, HIGH SCORE and LIVES moved to the margin.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ OPTIONS_HELP.txt                             | 13 +++
+ src/frameworks/core_animation/composition.rs |  2 +
+ src/frameworks/opengles/eagl.rs              |  2 +
+ src/gles/present.rs                          | 87 +++++++++++++++++++-
+ src/options.rs                               | 23 ++++++
+ src/window.rs                                | 27 ++++++
+ touchHLE_options.txt                         |  3 +-
+ 7 files changed, 154 insertions(+), 3 deletions(-)
+
+diff --git a/OPTIONS_HELP.txt b/OPTIONS_HELP.txt
+index 410eaa11..7c5d2ce8 100644
+--- a/OPTIONS_HELP.txt
++++ b/OPTIONS_HELP.txt
+@@ -237,6 +237,19 @@ Game controller options:
+         cover the screen, so make it the screen's size or shape for best
+         results, e.g. --bezel=gridrunner_bezel.png.
+ 
++    --move-to-margin=X,Y,WIDTH,HEIGHT
++        (Private Gridrunner fork.) Along with --bezel, cut this region out of
++        the app's picture (portrait screen co-ordinates, top-left origin, 768x1024
++        on an iPad) and show it in the margin to the right of the game instead.
++        Can be given several times; the regions are stacked top to bottom in the
++        order given. Only while upright in portrait. Gridrunner's scores are
++        --move-to-margin=60,6,190,62 --move-to-margin=250,6,295,62
++        --move-to-margin=600,6,168,62.
++
++    --margin-scale=SCALE
++        (Private Gridrunner fork.) How big the --move-to-margin regions are
++        drawn, relative to the game picture. Default 1.5.
++
+     --landscape-fill-screen
+         (Private Gridrunner fork.) With --integer-scaling and --fullscreen, stop
+         using whole-number scaling while the device is in landscape, so the
+diff --git a/src/frameworks/core_animation/composition.rs b/src/frameworks/core_animation/composition.rs
+index 55cee378..025b922e 100644
+--- a/src/frameworks/core_animation/composition.rs
++++ b/src/frameworks/core_animation/composition.rs
+@@ -145,6 +145,7 @@ pub fn recomposite_if_necessary(env: &mut Environment, force: bool) -> Option<In
+         env.window().virtual_cursor_visible_at(),
+     );
+     let bezel = env.window().bezel();
++    let margin = env.window().margin_pieces();
+ 
+     // TODO: draw status bar if it's not hidden
+ 
+@@ -372,6 +373,7 @@ pub fn recomposite_if_necessary(env: &mut Environment, force: bool) -> Option<In
+                 .get_or_insert_with(|| upload_bezel(gles.as_mut(), &image)),
+             image_size: image.dimensions(),
+             screen_size,
++            margin,
+         });
+         gles.BindTexture(gles11::TEXTURE_2D, texture);
+         gles.BindFramebufferOES(gles11::FRAMEBUFFER_OES, 0);
+diff --git a/src/frameworks/opengles/eagl.rs b/src/frameworks/opengles/eagl.rs
+index 3dd1988c..ff1030d3 100644
+--- a/src/frameworks/opengles/eagl.rs
++++ b/src/frameworks/opengles/eagl.rs
+@@ -613,6 +613,7 @@ unsafe fn present_renderbuffer(env: &mut Environment) {
+     let rotation_matrix = env.window.as_mut().unwrap().rotation_matrix();
+     let virtual_cursor_visible_at = env.window.as_mut().unwrap().virtual_cursor_visible_at();
+     let bezel = env.window.as_ref().unwrap().bezel();
++    let margin = env.window.as_ref().unwrap().margin_pieces();
+     let current_ctx = env
+         .framework_state
+         .opengles
+@@ -769,6 +770,7 @@ unsafe fn present_renderbuffer(env: &mut Environment) {
+             texture: bezel_texture,
+             image_size: image.dimensions(),
+             screen_size,
++            margin,
+         }
+     });
+ 
+diff --git a/src/gles/present.rs b/src/gles/present.rs
+index 3ca829f4..807eeeee 100644
+--- a/src/gles/present.rs
++++ b/src/gles/present.rs
+@@ -50,6 +50,9 @@ pub struct Bezel {
+     pub texture: u32,
+     pub image_size: (u32, u32),
+     pub screen_size: (u32, u32),
++    /// Regions of the frame moved into the right-hand margin, and their scale
++    /// (see `Window::margin_pieces`).
++    pub margin: Option<(Vec<[f32; 4]>, f32)>,
+ }
+ 
+ pub unsafe fn present_frame(
+@@ -73,8 +76,8 @@ pub unsafe fn present_frame(
+         -1.0, -1.0, -1.0, 1.0, 1.0, -1.0, 1.0, -1.0, -1.0, 1.0, 1.0, 1.0,
+     ];
+ 
+-    if let Some(bezel) = bezel {
+-        draw_bezel(gles, &bezel, &vertices);
++    if let Some(bezel) = &bezel {
++        draw_bezel(gles, bezel, &vertices);
+     }
+ 
+     // Draw the quad
+@@ -97,6 +100,15 @@ pub unsafe fn present_frame(
+     // clean this up so we don't need to worry about it in e.g. Core Animation
+     gles.LoadIdentity();
+ 
++    if let Some(Bezel {
++        screen_size,
++        margin: Some((pieces, scale)),
++        ..
++    }) = &bezel
++    {
++        draw_margin_pieces(gles, viewport, *screen_size, pieces, *scale, &vertices);
++    }
++
+     // Display virtual cursor
+     if let Some((x, y, pressed)) = virtual_cursor_visible_at {
+         let (vx, vy, vw, vh) = viewport;
+@@ -182,3 +194,74 @@ unsafe fn draw_bezel(gles: &mut dyn GLES, bezel: &Bezel, vertices: &[f32; 12]) {
+ 
+     gles.BindTexture(gles11::TEXTURE_2D, frame_texture as GLuint);
+ }
++
++/// Private fork: copy regions of the frame (bound to `GL_TEXTURE_2D`, upright
++/// portrait) into the margin right of the viewport, stacked and centred there
++/// around 30% of the way down, then black them out where they were.
++unsafe fn draw_margin_pieces(
++    gles: &mut dyn GLES,
++    viewport: (u32, u32, u32, u32),
++    screen_size: (u32, u32),
++    pieces: &[[f32; 4]],
++    scale: f32,
++    vertices: &[f32; 12],
++) {
++    use gles11::types::*;
++
++    let (vx, vy, vw, vh) = viewport;
++    let (screen_w, screen_h) = screen_size;
++    let margin_x = vx + vw;
++    if margin_x >= screen_w {
++        return;
++    }
++    let margin_w = screen_w - margin_x;
++
++    let sizes: Vec<(u32, u32)> = pieces
++        .iter()
++        .map(|&[_, _, w, h]| {
++            (
++                (w * vw as f32 * scale).round() as u32,
++                (h * vh as f32 * scale).round() as u32,
++            )
++        })
++        .collect();
++    let gap = sizes.iter().map(|&(_, h)| h).max().unwrap_or(0) / 3;
++    let total_h = sizes.iter().map(|&(_, h)| h).sum::<u32>() + gap * (sizes.len() as u32 - 1);
++    let mut top = (screen_h as f32 * 0.30) as i32 - total_h as i32 / 2;
++
++    gles.EnableClientState(gles11::VERTEX_ARRAY);
++    gles.VertexPointer(2, gles11::FLOAT, 0, vertices.as_ptr() as *const GLvoid);
++    gles.EnableClientState(gles11::TEXTURE_COORD_ARRAY);
++    gles.Enable(gles11::TEXTURE_2D);
++    for (&[u, v, w, h], &(dest_w, dest_h)) in pieces.iter().zip(&sizes) {
++        // The frame's first row is its bottom.
++        let (u0, u1, v_top, v_bottom) = (u, u + w, 1.0 - v, 1.0 - v - h);
++        let tex_coords: [f32; 12] = [
++            u0, v_bottom, u0, v_top, u1, v_bottom, u1, v_bottom, u0, v_top, u1, v_top,
++        ];
++        gles.TexCoordPointer(2, gles11::FLOAT, 0, tex_coords.as_ptr() as *const GLvoid);
++        let x = margin_x as i32 + (margin_w as i32 - dest_w as i32) / 2;
++        let y = screen_h as i32 - top - dest_h as i32;
++        gles.Viewport(x, y, dest_w as _, dest_h as _);
++        gles.DrawArrays(gles11::TRIANGLES, 0, 6);
++        top += (dest_h + gap) as i32;
++    }
++
++    gles.DisableClientState(gles11::TEXTURE_COORD_ARRAY);
++    gles.Disable(gles11::TEXTURE_2D);
++    gles.Color4f(0.0, 0.0, 0.0, 1.0);
++    for &[u, v, w, h] in pieces {
++        let x0 = vx as f32 + u * vw as f32;
++        let x1 = vx as f32 + (u + w) * vw as f32;
++        let y0 = vy as f32 + (1.0 - v - h) * vh as f32;
++        let y1 = vy as f32 + (1.0 - v) * vh as f32;
++        let (x0, y0) = (x0.floor() as i32, y0.floor() as i32);
++        let (x1, y1) = (x1.ceil() as i32, y1.ceil() as i32);
++        gles.Viewport(x0, y0, x1 - x0, y1 - y0);
++        gles.DrawArrays(gles11::TRIANGLES, 0, 6);
++    }
++    gles.Color4f(1.0, 1.0, 1.0, 1.0);
++    gles.Enable(gles11::TEXTURE_2D);
++    gles.EnableClientState(gles11::TEXTURE_COORD_ARRAY);
++    gles.Viewport(vx as _, vy as _, vw as _, vh as _);
++}
+diff --git a/src/options.rs b/src/options.rs
+index b5d40da7..df709831 100644
+--- a/src/options.rs
++++ b/src/options.rs
+@@ -89,6 +89,11 @@ pub struct Options {
+     pub landscape_fill_screen: bool,
+     /// Private fork: picture drawn behind the app in fullscreen portrait.
+     pub bezel: Option<String>,
++    /// Private fork: regions (x, y, width, height, in portrait screen points)
++    /// moved from the app's picture into the bezel's right-hand margin.
++    pub move_to_margin: Vec<(f32, f32, f32, f32)>,
++    /// Private fork: size of the moved regions relative to the app's picture.
++    pub margin_scale: f32,
+     pub deadzone: f32,
+     pub analog_stick_tilt_controls: bool,
+     pub x_tilt_range: f32,
+@@ -145,6 +150,8 @@ impl Default for Options {
+             integer_scaling: false,
+             landscape_fill_screen: false,
+             bezel: None,
++            move_to_margin: Vec::new(),
++            margin_scale: 1.5,
+             nearest_textures: false,
+             device_family: None,
+             initial_orientation: DeviceOrientation::Portrait,
+@@ -214,6 +221,22 @@ impl Options {
+             self.landscape_fill_screen = true;
+         } else if let Some(path) = arg.strip_prefix("--bezel=") {
+             self.bezel = Some(path.to_string());
++        } else if let Some(values) = arg.strip_prefix("--move-to-margin=") {
++            let nums: [f32; 4] = values
++                .split(',')
++                .map(|s| s.parse::<f32>())
++                .collect::<Result<Vec<_>, _>>()
++                .map_err(|_| "invalid --move-to-margin".to_string())?
++                .try_into()
++                .map_err(|_| "--move-to-margin= requires four values".to_string())?;
++            self.move_to_margin
++                .push((nums[0], nums[1], nums[2], nums[3]));
++        } else if let Some(value) = arg.strip_prefix("--margin-scale=") {
++            self.margin_scale = value
++                .parse()
++                .ok()
++                .filter(|&s: &f32| s > 0.0)
++                .ok_or_else(|| "--margin-scale= requires a positive number".to_string())?;
+         } else if arg == "--nearest-present" {
+             self.nearest_present = true;
+         } else if arg == "--nearest-textures" {
+diff --git a/src/window.rs b/src/window.rs
+index deb038c6..03f97e01 100644
+--- a/src/window.rs
++++ b/src/window.rs
+@@ -246,6 +246,11 @@ pub struct Window {
+     landscape_fill_screen: bool,
+     /// See `--bezel`.
+     bezel_image: Option<std::rc::Rc<Image>>,
++    /// See `--move-to-margin`: (u, v, width, height) as fractions of the
++    /// portrait picture, top-left origin.
++    margin_pieces: Vec<[f32; 4]>,
++    /// See `--margin-scale`.
++    margin_scale: f32,
+     internal_gl_ins: Option<Box<dyn GLESContext>>,
+     splash_image: Option<Image>,
+     device_family: DeviceFamily,
+@@ -421,6 +426,16 @@ impl Window {
+             window_scale: options.window_scale.get(),
+             integer_scaling: options.integer_scaling,
+             landscape_fill_screen: options.landscape_fill_screen,
++            margin_pieces: {
++                let (w, h) = device_family.portrait_size();
++                let (w, h) = (w as f32, h as f32);
++                options
++                    .move_to_margin
++                    .iter()
++                    .map(|&(x, y, pw, ph)| [x / w, y / h, pw / w, ph / h])
++                    .collect()
++            },
++            margin_scale: options.margin_scale,
+             bezel_image: options.bezel.as_ref().and_then(|path| {
+                 let path = crate::paths::user_data_base_path().join(path);
+                 match std::fs::read(&path).map_err(|e| e.to_string()).and_then(|b| Image::from_bytes(&b)) {
+@@ -1313,6 +1328,18 @@ impl Window {
+         Some((image, self.window.drawable_size()))
+     }
+ 
++    /// Private fork: the `--move-to-margin` regions and their scale, if they
++    /// should be moved now (with the bezel, upright portrait only).
++    pub fn margin_pieces(&self) -> Option<(Vec<[f32; 4]>, f32)> {
++        if self.margin_pieces.is_empty()
++            || self.device_orientation != DeviceOrientation::Portrait
++            || self.bezel().is_none()
++        {
++            return None;
++        }
++        Some((self.margin_pieces.clone(), self.margin_scale))
++    }
++
+     /// Private fork: the button-to-touch mapping for the current orientation.
+     fn button_to_touch<'a>(
+         &self,
+diff --git a/touchHLE_options.txt b/touchHLE_options.txt
+index 8ab52932..a0deec19 100644
+--- a/touchHLE_options.txt
++++ b/touchHLE_options.txt
+@@ -3,6 +3,7 @@
+ #   --icade-analog=ACCELERATION,TOP_SPEED   ship feel (game's own: 0.08,1)
+ #   --deadzone=                             how far the stick moves before it counts
+ #   --landscape-button-to-touch=            taps used while turned sideways (Back)
++#   --move-to-margin= / --margin-scale=     scores shown beside the game
+ # Lines starting with # are ignored.
+ 
+-uk.co.llamasoft.gridrunner: --device-family=ipad --disable-analog-stick-tilt-controls --stick-to-icade --icade-analog=0.1,1.35 --mouse-to-swipe=1 --swipe-origin=384,620 --button-to-touch=A,384,800 --button-to-touch=Y,384,432 --button-to-touch=DPadLeft,58,432 --button-to-touch=DPadRight,710,432 --button-to-touch=Start,384,307 --button-to-rotate=Back --landscape-button-to-touch=Start,512,285 --deadzone=0.18 --dpi-aware --nearest-present --integer-scaling --landscape-fill-screen --bezel=gridrunner_bezel.png --fullscreen
++uk.co.llamasoft.gridrunner: --device-family=ipad --disable-analog-stick-tilt-controls --stick-to-icade --icade-analog=0.1,1.35 --mouse-to-swipe=1 --swipe-origin=384,620 --button-to-touch=A,384,800 --button-to-touch=Y,384,432 --button-to-touch=DPadLeft,58,432 --button-to-touch=DPadRight,710,432 --button-to-touch=Start,384,307 --button-to-rotate=Back --landscape-button-to-touch=Start,512,285 --deadzone=0.18 --dpi-aware --nearest-present --integer-scaling --landscape-fill-screen --bezel=gridrunner_bezel.png --move-to-margin=60,6,190,62 --move-to-margin=250,6,295,62 --move-to-margin=600,6,168,62 --fullscreen

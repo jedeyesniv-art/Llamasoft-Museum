@@ -1,0 +1,187 @@
+From 1f2c4202b908bdc28040e66899315bde7c5a75aa Mon Sep 17 00:00:00 2001
+From: John <326213404+jedeyesniv-art@users.noreply.github.com>
+Date: Sat, 14 Nov 2026 11:31:14 +0000
+Subject: [PATCH 61/64] Private fork: no pointer in Minos, Rescue and Minotron
+
+Every menu screen has the red highlight now. Minos' title starts with A;
+Rescue's title/attract take A as a tap and its text pages scroll with the
+stick (restored from fd7df226); Minotron's launch page takes A as a tap,
+its title, attract and text pages the iCade button. Also a shared
+scores::game_object helper.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/minos.rs    |  3 ++-
+ src/minotron.rs |  7 ++++++-
+ src/rescue.rs   | 50 +++++++++++++++++++++++++++++++++++++++++++++++--
+ src/scores.rs   | 16 ++++++++++------
+ 4 files changed, 66 insertions(+), 10 deletions(-)
+
+diff --git a/src/minos.rs b/src/minos.rs
+index 4a4d57c8..6c06f444 100644
+--- a/src/minos.rs
++++ b/src/minos.rs
+@@ -224,7 +224,8 @@ pub fn frame(env: &mut Environment) {
+         };
+         crate::menu_focus::set(env, focus);
+         if focus.is_none() {
+-            env.window_mut().set_pad_cursor_enabled(screen == Screen::Title);
++            // No pointer: the title starts with A (the game's iCade button).
++            env.window_mut().set_pad_cursor_enabled(false);
+         }
+         if env.options.edge_bars.is_some() {
+             let glow = matches!(screen, Screen::Menu | Screen::Info);
+diff --git a/src/minotron.rs b/src/minotron.rs
+index 0c2f3f14..7f117a89 100644
+--- a/src/minotron.rs
++++ b/src/minotron.rs
+@@ -404,7 +404,10 @@ pub fn frame(env: &mut Environment) {
+         };
+         crate::menu_focus::set(env, focus);
+         if focus.is_none() {
+-            env.window_mut().set_pad_cursor_enabled(!play && screen != Screen::GameOver);
++            // No pointer: A moves on from the launch page (a tap) and the
++            // title, attract demo and INFO text pages (the iCade button).
++            let _ = play;
++            env.window_mut().set_pad_cursor_enabled(false);
+         }
+         // Play's black field and colourful sprites make a messy glow: black
+         // bars there, the glow everywhere else.
+@@ -454,6 +457,8 @@ fn action(screen: Screen, button: Button) -> Action {
+         (Screen::Pause, B::Back) => Action::Tap(QUIT_GAME),
+         (Screen::MainMenu, B::Back) => Action::Quit,
+         (Screen::Launch, B::Back | B::B) => Action::Quit,
++        (Screen::Launch, B::A) => Action::Tap((512.0, 384.0)),
++        (Screen::Other, B::A) => Action::Icade(ICADE_A),
+         (Screen::Info | Screen::LevelSelect, B::Back | B::B) => Action::Tap(BACK),
+         (Screen::Pause, B::B) => Action::Tap(UNPAUSE),
+         (Screen::Other, B::Back | B::B) => Action::Icade(ICADE_A),
+diff --git a/src/rescue.rs b/src/rescue.rs
+index 551a6038..7f09c491 100644
+--- a/src/rescue.rs
++++ b/src/rescue.rs
+@@ -242,6 +242,11 @@ const TOUCH_SMOOTH: f32 = 0.06;
+ const TOUCH_RELEASE: f32 = 0.0;
+ const TOUCH_FLIP: f32 = 170.0;
+ const VIEW: (f32, f32) = (1024.0, 768.0);
++/// Text pages: the stick drags the text up to this fast (points a second),
++/// with a finger between these heights.
++const SCROLL_SPEED: f32 = 700.0;
++const SCROLL_TOP: f32 = 150.0;
++const SCROLL_BOTTOM: f32 = 620.0;
+ const DT: f32 = 1.0 / 60.0;
+ 
+ fn score(env: &mut Environment, rect: Rect, test: impl Fn(u8, u8, u8) -> bool) -> f32 {
+@@ -314,6 +319,8 @@ struct State {
+     pause_taps: Vec<(u32, bool)>,
+     /// Frames to keep the finger off (after a pause tap).
+     finger_off: u32,
++    /// The text page scroll finger's height, while it's down.
++    scroll: Option<f32>,
+     finger: Finger,
+ }
+ 
+@@ -368,7 +375,8 @@ fn action(screen: Screen, input: PadInput) -> Action {
+         _ => None,
+     };
+     match (screen, button) {
+-        (Screen::Title | Screen::Attract, Some(B::Start)) => Action::Tap(MIDDLE),
++        (Screen::Title | Screen::Attract, Some(B::Start | B::A)) => Action::Tap(MIDDLE),
++        (Screen::TextPage, Some(B::A)) => Action::Tap(TEXT_BACK),
+         (Screen::Title | Screen::Attract | Screen::MainMenu, Some(B::Back)) => Action::Quit,
+         (Screen::Title | Screen::Attract, Some(B::B)) => Action::Quit,
+         (Screen::MainMenu, Some(B::Start)) => Action::Tap(MENU_PLAY_TAP),
+@@ -418,6 +426,7 @@ fn finger_for(input: PadInput) -> FingerId {
+ 
+ const STROKE_FINGER: FingerId = FingerId::Pad(200);
+ const PAUSE_FINGER: FingerId = FingerId::Pad(201);
++const SCROLL_FINGER: FingerId = FingerId::Pad(202);
+ 
+ fn touch(env: &mut Environment, finger: FingerId, point: (f32, f32), phase: u8) {
+     let at = from_view_point(env, point);
+@@ -536,13 +545,50 @@ pub fn frame(env: &mut Environment) {
+         };
+         crate::menu_focus::set(env, focus);
+         if focus.is_none() {
+-            env.window_mut().set_pad_cursor_enabled(screen != Screen::Play);
++            // No pointer: A taps the title and attract demo, the stick
++            // scrolls the text pages.
++            env.window_mut().set_pad_cursor_enabled(false);
+         }
+     }
+     crate::menu_focus::frame(env);
++    scroll_frame(env);
+     finger_frame(env);
+ }
+ 
++/// Text pages: the stick scrolls them with a finger that drags the way it's
++/// pushed (down pushes the text up, as a finger drags it). At the edge of its
++/// room the finger lifts and goes down again at the other end.
++fn scroll_frame(env: &mut Environment) {
++    let on_page = STATE.with(|s| s.borrow().screen == Some(Screen::TextPage));
++    let sy = if on_page { env.window().left_stick_raw().1 } else { 0.0 };
++    let was = STATE.with(|s| s.borrow().scroll);
++    if sy.abs() < TOUCH_DEAD {
++        if let Some(y) = was {
++            touch(env, SCROLL_FINGER, (512.0, y), 2);
++            STATE.with(|s| s.borrow_mut().scroll = None);
++        }
++        return;
++    }
++    let strength = ((sy.abs() - TOUCH_DEAD) / (1.0 - TOUCH_DEAD)).min(1.0).powf(1.5);
++    match was {
++        None => {
++            let y = if sy > 0.0 { SCROLL_BOTTOM } else { SCROLL_TOP };
++            touch(env, SCROLL_FINGER, (512.0, y), 0);
++            STATE.with(|s| s.borrow_mut().scroll = Some(y));
++        }
++        Some(y) => {
++            let y = y - sy.signum() * strength * SCROLL_SPEED * DT;
++            if !(SCROLL_TOP..=SCROLL_BOTTOM).contains(&y) {
++                touch(env, SCROLL_FINGER, (512.0, y.clamp(SCROLL_TOP, SCROLL_BOTTOM)), 2);
++                STATE.with(|s| s.borrow_mut().scroll = None);
++            } else {
++                touch(env, SCROLL_FINGER, (512.0, y), 1);
++                STATE.with(|s| s.borrow_mut().scroll = Some(y));
++            }
++        }
++    }
++}
++
+ /// The virtual finger (in landscape points) and the stick between frames:
+ /// the smoothed stick, the direction the current ramp is measured against,
+ /// how long the ramp has run, and the let-go hold.
+diff --git a/src/scores.rs b/src/scores.rs
+index 212a369d..d6aadc6b 100644
+--- a/src/scores.rs
++++ b/src/scores.rs
+@@ -105,6 +105,15 @@ fn read_word(env: &Environment, addr: u32) -> Option<u32> {
+     Some(u32::from_le_bytes(bytes.try_into().unwrap()))
+ }
+ 
++/// The Neon engine's game object, `*(Neon_Internals::gg_cRect + 0x148c)`.
++pub fn game_object(env: &Environment) -> Option<u32> {
++    env.bins[0]
++        .exported_symbols
++        .get("__ZN14Neon_Internals8gg_cRectE")
++        .and_then(|&var| read_word(env, var))
++        .and_then(|rect| read_word(env, rect + 0x148c))
++}
++
+ /// Called when the pad quits a game from its pause screen: asks the game to
+ /// post its running score, as its game over would, so it's recorded by
+ /// [faked_call] on the next frame.
+@@ -116,12 +125,7 @@ pub fn post_running_score(env: &mut Environment) {
+     let Some(game) = RUNNING_SCORES.iter().find(|g| g.app_id == app_id) else {
+         return;
+     };
+-    let object = env.bins[0]
+-        .exported_symbols
+-        .get("__ZN14Neon_Internals8gg_cRectE")
+-        .and_then(|&var| read_word(env, var))
+-        .and_then(|rect| read_word(env, rect + 0x148c));
+-    let Some(object) = object else {
++    let Some(object) = game_object(env) else {
+         echo!("Running score: no game object found");
+         return;
+     };

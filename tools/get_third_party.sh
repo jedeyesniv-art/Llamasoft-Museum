@@ -18,6 +18,10 @@
 #                              llamasoft-fuse - ZX Spectrum (dormant until a Spectrum version is added)
 #   third_party/musashi        kstenerud/Musashi @ 313ebf1b (MIT-style), unmodified - the 68000 core of llamatron.exe
 #                              (src/atari; our m68kconf.h is copied over its own at build time)
+#   third_party/touchhle       touchHLE/touchHLE @ ca1de89c (MPL-2.0) + the Minotaur Project's 64 commits (branch
+#                              llamasoft-touchhle; never offered upstream: touchHLE takes no AI-written code) and its
+#                              vendor submodules (SDL 2, dynarmic, openal-soft, stb) and Boost 1.81.0 (headers, for dynarmic) - the iOS games, minotaur.exe
+#                              (tools/minotaur/build_touchhle.bat)
 #   reference/<game>           mwenge's disassemblies (references only - no licence stated; their orig/ folders hold
 #                              the original game files: never in our git). Laser Zone and Andes Attack have none.
 set -euo pipefail
@@ -47,6 +51,21 @@ fetch_at "$TP/fuse-libretro" https://github.com/libretro/fuse-libretro e997e2bc3
   llamasoft-fuse "$TP/patches/fuse-libretro"
 
 fetch_at "$TP/musashi" https://github.com/kstenerud/Musashi 313ebf1bd9f4d0d93341eb5ce21fd8a119e9dbdd
+
+if [ -e "$TP/touchhle" ]; then echo "exists, left alone: $TP/touchhle"
+else
+  fetch_at "$TP/touchhle" https://github.com/touchHLE/touchHLE ca1de89c578e79746f33c1332e28efd106c334ba \
+    llamasoft-touchhle "$TP/patches/touchhle"
+  git -C "$TP/touchhle" submodule update -q --init --recursive
+fi
+if [ ! -e "$TP/touchhle/vendor/boost/boost/version.hpp" ]; then   # (dynarmic's; upstream's dev-docs/building.md)
+  echo "== $TP/touchhle/vendor/boost <- Boost 1.81.0 (Boost Software License)"
+  tmp="$(mktemp -d)"
+  curl -sSL -o "$tmp/boost.tar.gz" https://archives.boost.io/release/1.81.0/source/boost_1_81_0.tar.gz
+  tar -xzf "$tmp/boost.tar.gz" -C "$tmp"
+  mv "$tmp/boost_1_81_0" "$TP/touchhle/vendor/boost"
+  rm -rf "$tmp"
+fi
 
 # mwenge's disassemblies of the games here (and of ones we may add)
 REF="$ROOT/reference"

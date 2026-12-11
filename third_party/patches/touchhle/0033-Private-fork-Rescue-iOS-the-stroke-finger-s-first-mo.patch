@@ -1,0 +1,37 @@
+From 429f887440bbadc40c80c9e017f1498983916001 Mon Sep 17 00:00:00 2001
+From: John <326213404+jedeyesniv-art@users.noreply.github.com>
+Date: Mon, 26 Oct 2026 16:45:22 +0000
+Subject: [PATCH 33/64] Private fork: Rescue iOS, the stroke finger's first
+ move comes at once
+
+The game zeroes a new touch's drag vector and steers by atan2 of it until
+the touch moves, which points the ship right. --rescue-pad's finger only
+reported a move after 3 points, several frames on a gentle push, so pushes
+left swung the ship round and back. It now moves in the same frame it
+goes down.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/rescue.rs | 10 ++++++++++
+ 1 file changed, 10 insertions(+)
+
+diff --git a/src/rescue.rs b/src/rescue.rs
+index 3bc7b01c..8ae96b66 100644
+--- a/src/rescue.rs
++++ b/src/rescue.rs
+@@ -599,5 +599,15 @@ fn finger_frame(env: &mut Environment) {
+             f.down = true;
+         });
+         finger_send(env, 0);
++        // The game zeroes a new touch's drag vector, and until it moves
++        // steers the ship by atan2 of that zero: towards the right, so a
++        // slow push left swung the ship round for a few frames. Make the
++        // first move at once.
++        STATE.with(|s| {
++            let f = &mut s.borrow_mut().finger;
++            f.x += dx * TOUCH_STEP;
++            f.y += dy * TOUCH_STEP;
++        });
++        finger_send(env, 1);
+     }
+ }

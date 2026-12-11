@@ -1,0 +1,708 @@
+From faacc2541c6c2bf1445eb5d887cfdc8d0faae502 Mon Sep 17 00:00:00 2001
+From: John <326213404+jedeyesniv-art@users.noreply.github.com>
+Date: Sun, 25 Oct 2026 00:09:33 +0100
+Subject: [PATCH 03/64] Private fork: iCade controls with analog movement for
+ Gridrunner
+
+- --stick-to-icade: the left stick types iCade joystick letters. UIResponder
+  becomeFirstResponder/resignFirstResponder now work for UIKeyInput views,
+  and text input reaches any first responder implementing insertText:.
+- --icade-analog=ACCEL,TOP_SPEED: patches Gridrunner 1.02's iCade velocity
+  code to follow the stick's analog position (src/gridrunner.rs).
+- --stick-mode-toggle and Back button: switch the swipe finger to a virtual
+  stick; button-to-touch taps lift the swipe finger first.
+- NSUserDefaults objectForKey: returns an extra reference, surviving
+  Gridrunner's over-release of its save blob (crashed on every save).
+- UIApplication applicationState; panics are written to the log file.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ OPTIONS_HELP.txt                              |  24 +++
+ src/environment.rs                            |   2 +
+ src/frameworks/foundation/ns_user_defaults.rs |  23 +--
+ src/frameworks/uikit.rs                       |  18 +++
+ src/frameworks/uikit/ui_application.rs        |   5 +
+ src/frameworks/uikit/ui_responder.rs          |  16 +-
+ src/gridrunner.rs                             | 115 +++++++++++++++
+ src/lib.rs                                    |  14 ++
+ src/options.rs                                |  70 +++++++--
+ src/window.rs                                 | 139 +++++++++++++++++-
+ touchHLE_options.txt                          |  15 +-
+ 11 files changed, 402 insertions(+), 39 deletions(-)
+ create mode 100644 src/gridrunner.rs
+
+diff --git a/OPTIONS_HELP.txt b/OPTIONS_HELP.txt
+index ceb7c174..ea3cedc3 100644
+--- a/OPTIONS_HELP.txt
++++ b/OPTIONS_HELP.txt
+@@ -210,6 +210,30 @@ Game controller options:
+         (Private Gridrunner fork.) Where the --stick-to-swipe/--mouse-to-swipe
+         finger touches down, as x,y in screen points. Default: screen centre.
+ 
++    --stick-to-icade
++        (Private Gridrunner fork.) The left stick types the letters an iCade
++        arcade cabinet sends for its joystick, for apps with iCade support.
++        Pushing a direction past about a third of its travel holds it;
++        diagonals hold two directions.
++
++    --icade-analog=...
++        (Private Gridrunner fork.) Patches Gridrunner 1.02 so that, with
++        --stick-to-icade, the ship's speed follows how far the left stick is
++        pushed instead of the iCade's on/off directions. The value is how much
++        the ship may speed up per game tick, as a fraction of the game's full
++        speed (its own iCade movement uses 0.08), optionally followed by a top
++        speed (default 1, the game's own), e.g. --icade-analog=0.0625,1.25.
++        Easing off, letting go and reversing take effect immediately.
++
++    --stick-mode-toggle=...
++        (Private Gridrunner fork.) Pressing this button (any button name
++        accepted by --button-to-touch, or Back) switches the --stick-to-swipe
++        finger to a virtual stick and back. As a virtual stick, the finger is
++        held at the swipe origin while the stick is pushed, displaced by up to
++        the given radius in screen points, e.g. --stick-mode-toggle=Back,80.
++        Combine with --button-to-touch on the same button to also tap the
++        app's own control-type button.
++
+     --stabilize-virtual-cursor=...
+         Apply motion smoothing and a sticky radius to the virtual cursor
+         (controlled by the right analog stick).
+diff --git a/src/environment.rs b/src/environment.rs
+index 0feefee0..b7c7d9bf 100644
+--- a/src/environment.rs
++++ b/src/environment.rs
+@@ -535,6 +535,8 @@ impl Environment {
+                     // it some room.
+                     env.cpu.regs_mut()[Cpu::SP] = 0xFFFFF000;
+ 
++                    crate::gridrunner::apply_patch(env);
++
+                     // Call `+load` method on classes where it's defined.
+                     // TODO: `+load` methods from our image should take priority
+                     // over frameworks ones.
+diff --git a/src/frameworks/foundation/ns_user_defaults.rs b/src/frameworks/foundation/ns_user_defaults.rs
+index a47436e1..e8500628 100644
+--- a/src/frameworks/foundation/ns_user_defaults.rs
++++ b/src/frameworks/foundation/ns_user_defaults.rs
+@@ -11,7 +11,7 @@
+ use super::{ns_string, NSInteger};
+ use crate::frameworks::foundation::ns_string::to_rust_string;
+ use crate::objc::{
+-    autorelease, id, msg, msg_class, nil, objc_classes, release, Class, ClassExports, HostObject,
++    autorelease, id, msg, msg_class, nil, objc_classes, release, retain, Class, ClassExports, HostObject,
+     NSZonePtr,
+ };
+ use crate::Environment;
+@@ -147,17 +147,20 @@ pub const CLASSES: ClassExports = objc_classes! {
+ - (id)objectForKey:(id)key { // NSString*
+     // TODO: check if order of searching is correct
+     let app_domain_dict = env.objc.borrow::<NSUserDefaultsHostObject>(this).app_domain_dict;
+-    let res: id = msg![env; app_domain_dict objectForKey:key];
+-    if res != nil {
+-        return res;
++    let mut res: id = msg![env; app_domain_dict objectForKey:key];
++    if res == nil {
++        let global_domain_dict = env.objc.borrow::<NSUserDefaultsHostObject>(this).global_domain_dict;
++        res = msg![env; global_domain_dict objectForKey:key];
+     }
+-    let global_domain_dict = env.objc.borrow::<NSUserDefaultsHostObject>(this).global_domain_dict;
+-    let res = msg![env; global_domain_dict objectForKey:key];
+-    if res != nil {
+-        return res;
++    if res == nil {
++        let registration_domain_dict = env.objc.borrow::<NSUserDefaultsHostObject>(this).registration_domain_dict;
++        res = msg![env; registration_domain_dict objectForKey:key];
+     }
+-    let registration_domain_dict = env.objc.borrow::<NSUserDefaultsHostObject>(this).registration_domain_dict;
+-    msg![env; registration_domain_dict objectForKey:key]
++    // Private fork: Gridrunner releases the object it gets from here (an
++    // over-release that real iOS tolerates), which would free the value still
++    // stored in the dictionary. Hand out a deliberately leaked reference so
++    // that release is harmless.
++    retain(env, res)
+ }
+ 
+ - (())registerDefaults:(id)registration_dictionary {
+diff --git a/src/frameworks/uikit.rs b/src/frameworks/uikit.rs
+index c8e67732..c95a5217 100644
+--- a/src/frameworks/uikit.rs
++++ b/src/frameworks/uikit.rs
+@@ -103,6 +103,8 @@ pub struct State {
+ /// Returns the next time this function must be called, if any, e.g. the next
+ /// time an accelerometer input is due.
+ pub fn handle_events(env: &mut Environment) -> Option<Instant> {
++    use crate::frameworks::foundation::ns_string;
++    use crate::objc::release;
+     use crate::window::Event;
+     use crate::window::TextInputEvent;
+ 
+@@ -164,6 +166,22 @@ pub fn handle_events(env: &mut Environment) -> Option<Instant> {
+                             ui_view::ui_control::ui_text_field::handle_return(env, responder)
+                         }
+                     }
++                } else if !responder.is_null() {
++                    // Private fork: other UIKeyInput responders, e.g. iCade
++                    // readers, which expect one character per insertText:.
++                    let insert_text = env.objc.lookup_selector("insertText:");
++                    if insert_text.is_some_and(|sel| msg![env; responder respondsToSelector:sel]) {
++                        let text = match text_event {
++                            TextInputEvent::Text(text) => text,
++                            TextInputEvent::Return => "\n".to_string(),
++                            TextInputEvent::Backspace => String::new(),
++                        };
++                        for ch in text.chars() {
++                            let ch = ns_string::from_rust_string(env, ch.to_string());
++                            () = msg![env; responder insertText:ch];
++                            release(env, ch);
++                        }
++                    }
+                 }
+             }
+         }
+diff --git a/src/frameworks/uikit/ui_application.rs b/src/frameworks/uikit/ui_application.rs
+index 51a41f71..ec87e82d 100644
+--- a/src/frameworks/uikit/ui_application.rs
++++ b/src/frameworks/uikit/ui_application.rs
+@@ -146,6 +146,11 @@ pub const CLASSES: ClassExports = objc_classes! {
+     msg![env; this setStatusBarOrientation:orientation]
+ }
+ 
++// Private fork.
++- (NSInteger)applicationState {
++    0 // UIApplicationStateActive
++}
++
+ - (bool)isIdleTimerDisabled {
+     !env.window().is_screen_saver_enabled()
+ }
+diff --git a/src/frameworks/uikit/ui_responder.rs b/src/frameworks/uikit/ui_responder.rs
+index ecb2425f..70266843 100644
+--- a/src/frameworks/uikit/ui_responder.rs
++++ b/src/frameworks/uikit/ui_responder.rs
+@@ -70,20 +70,28 @@ pub const CLASSES: ClassExports = objc_classes! {
+ }
+ 
+ - (bool)isFirstResponder {
+-    false
++    env.framework_state.uikit.ui_responder.first_responder == this
+ }
+ - (bool)canBecomeFirstResponder {
+     false
+ }
+ - (bool)becomeFirstResponder {
+-    // TODO
+-    false
++    // Private fork: just enough for views that take keyboard input through
++    // UIKeyInput, such as iCade readers. UITextField has its own version.
++    if !msg![env; this canBecomeFirstResponder] {
++        return false;
++    }
++    log_once!("A view took keyboard input (e.g. an iCade reader).");
++    env.framework_state.uikit.ui_responder.first_responder = this;
++    true
+ }
+ - (bool)canResignFirstResponder {
+     true
+ }
+ - (bool)resignFirstResponder {
+-    // TODO
++    if env.framework_state.uikit.ui_responder.first_responder == this {
++        env.framework_state.uikit.ui_responder.first_responder = nil;
++    }
+     true
+ }
+ 
+diff --git a/src/gridrunner.rs b/src/gridrunner.rs
+new file mode 100644
+index 00000000..b02c21f0
+--- /dev/null
++++ b/src/gridrunner.rs
+@@ -0,0 +1,115 @@
++/*
++ * This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at https://mozilla.org/MPL/2.0/.
++ */
++//! Private Gridrunner fork: analog iCade movement (`--icade-analog=`).
++//!
++//! Gridrunner 1.02 (armv7) moves the ship with two velocities in [-1, 1] that
++//! its iCade code steps by 0.08 per tick while a direction is held. We replace
++//! that block with a call to [icade_analog], which eases them towards the left
++//! stick's position instead.
++
++use crate::mem::{MutPtr, MutVoidPtr, Ptr};
++use crate::Environment;
++
++/// The iCade velocity block in the game's per-tick update, which starts with
++/// `tst.w r1, #0xf` (r1 = iCade state, r4 = the game struct).
++const BLOCK_START: u32 = 0x40416;
++const BLOCK_END: u32 = 0x4056c;
++const BLOCK_FIRST_INSTR: [u16; 2] = [0xf011, 0x0f0f];
++
++/// Offsets into the game struct.
++const VELOCITY_X: u32 = 0x35c; // f64, -1 is left
++const VELOCITY_Y: u32 = 0x364; // f64, -1 is up
++const DIRECTIONS: u32 = 0x36c; // iCade state bits: 1 up, 2 right, 4 down, 8 left
++
++pub fn apply_patch(env: &mut Environment) {
++    if env.options.icade_analog.is_none()
++        || env.bundle.bundle_identifier() != "uk.co.llamasoft.gridrunner"
++    {
++        return;
++    }
++    let start: MutPtr<u16> = Ptr::from_bits(BLOCK_START);
++    if env.mem.read(start) != BLOCK_FIRST_INSTR[0] || env.mem.read(start + 1) != BLOCK_FIRST_INSTR[1]
++    {
++        log!("--icade-analog: unexpected code, is this Gridrunner 1.02? Not patching.");
++        return;
++    }
++
++    let host = env.dyld.create_guest_function(
++        &mut env.mem,
++        "_touchHLE_gridrunner_icade_analog",
++        &(icade_analog as fn(&mut Environment, MutVoidPtr)),
++    );
++
++    // Thumb-2, replacing the start of the block:
++    //   +0   mov r0, r4
++    //   +2   ldr r1, [pc, #8]       ; the literal at +14
++    //   +4   blx r1                 ; host stub is A32
++    //   +6   ldr.w r0, [r4, #0xf8]  ; r0 is live after the block
++    //   +10  b.w BLOCK_END
++    //   +14  .word host
++    const BRANCH_AT: u32 = BLOCK_START + 10;
++    const LITERAL_AT: u32 = BLOCK_START + 14;
++    const _: () = assert!(LITERAL_AT % 4 == 0);
++    let offset = BLOCK_END - (BRANCH_AT + 4);
++    assert!(offset < 0x1000 && offset % 2 == 0);
++    let code: [u16; 7] = [
++        0x4620,
++        0x4902,
++        0x4788,
++        0xf8d4,
++        0x00f8,
++        0xf000,
++        0xb800 | (offset >> 1) as u16,
++    ];
++    for (i, &halfword) in code.iter().enumerate() {
++        env.mem.write(start + i as u32, halfword);
++    }
++    let literal: MutPtr<u32> = Ptr::from_bits(LITERAL_AT);
++    env.mem.write(literal, host.addr_with_thumb_bit());
++    env.cpu.invalidate_cache_range(BLOCK_START, BLOCK_END - BLOCK_START);
++    log!("--icade-analog: patched Gridrunner's iCade movement.");
++}
++
++/// Called by the patched game once per tick with its game struct.
++fn icade_analog(env: &mut Environment, game: MutVoidPtr) {
++    let (accel, top_speed) = env.options.icade_analog.unwrap();
++    let (accel, top_speed) = (accel as f64, top_speed as f64);
++    let (stick_x, stick_y) = env.window().left_stick(&env.options);
++
++    let game = game.to_bits();
++    let vx_ptr: MutPtr<f64> = Ptr::from_bits(game + VELOCITY_X);
++    let vy_ptr: MutPtr<f64> = Ptr::from_bits(game + VELOCITY_Y);
++    // Only speeding up is gradual: easing off, letting go and reversing take
++    // effect at once (a reversal keeps the speed the ship already had).
++    let approach = |v: f64, stick: f32| {
++        let target = stick as f64 * top_speed;
++        let speed = (v.abs() + accel).min(target.abs());
++        speed.copysign(target)
++    };
++    let vx = approach(env.mem.read(vx_ptr), stick_x);
++    let vy = approach(env.mem.read(vy_ptr), stick_y);
++    env.mem.write(vx_ptr, vx);
++    env.mem.write(vy_ptr, vy);
++
++    // The game only uses these velocities while an iCade direction is held,
++    // so keep one "held" for as long as the ship is still moving.
++    let mut dirs = 0;
++    if vy < 0.0 {
++        dirs |= 1;
++    }
++    if vx > 0.0 {
++        dirs |= 2;
++    }
++    if vy > 0.0 {
++        dirs |= 4;
++    }
++    if vx < 0.0 {
++        dirs |= 8;
++    }
++    let dirs_ptr: MutPtr<u32> = Ptr::from_bits(game + DIRECTIONS);
++    let state = env.mem.read(dirs_ptr);
++    env.mem.write(dirs_ptr, (state & !0xf) | dirs);
++}
+diff --git a/src/lib.rs b/src/lib.rs
+index fcfec3fb..097a6f9c 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -39,6 +39,7 @@ mod frameworks;
+ mod fs;
+ mod gdb;
+ mod gles;
++mod gridrunner;
+ mod image;
+ mod libc;
+ mod licenses;
+@@ -114,7 +115,20 @@ Special options:
+         Print basic information about the app bundle without running the app.
+ ";
+ 
++/// Private fork: panics only go to stderr by default, which vanishes with the
++/// console window, so put them in the log file too.
++#[cfg(not(target_os = "android"))]
++fn log_panics() {
++    let default_hook = std::panic::take_hook();
++    std::panic::set_hook(Box::new(move |info| {
++        log!("{}", info);
++        default_hook(info);
++    }));
++}
++
+ pub fn main<T: Iterator<Item = String>>(mut args: T) -> Result<(), String> {
++    #[cfg(not(target_os = "android"))]
++    log_panics();
+     echo!(
+         "touchHLE {}{}{} — https://touchhle.org/",
+         branding(),
+diff --git a/src/options.rs b/src/options.rs
+index e8f9cb4c..7b2f6802 100644
+--- a/src/options.rs
++++ b/src/options.rs
+@@ -29,6 +29,25 @@ pub enum Button {
+     X,
+     Y,
+     LeftShoulder,
++    /// Private fork.
++    Back,
++}
++
++fn parse_button(name: &str, option: &str) -> Result<Button, String> {
++    match name {
++        "DPadLeft" => Ok(Button::DPadLeft),
++        "DPadUp" => Ok(Button::DPadUp),
++        "DPadRight" => Ok(Button::DPadRight),
++        "DPadDown" => Ok(Button::DPadDown),
++        "Start" => Ok(Button::Start),
++        "A" => Ok(Button::A),
++        "B" => Ok(Button::B),
++        "X" => Ok(Button::X),
++        "Y" => Ok(Button::Y),
++        "LeftShoulder" => Ok(Button::LeftShoulder),
++        "Back" => Ok(Button::Back),
++        _ => Err(format!("Invalid button for {option}")),
++    }
+ }
+ 
+ /// Struct containing all user-configurable options.
+@@ -64,6 +83,14 @@ pub struct Options {
+     pub mouse_to_swipe: Option<f32>,
+     /// Private fork: where the swipe finger touches down (screen points).
+     pub swipe_origin: Option<(f32, f32)>,
++    /// Private fork: this button switches the swipe finger to a virtual stick
++    /// of this radius (screen points) at the swipe origin, and back.
++    pub stick_mode_toggle: Option<(Button, f32)>,
++    /// Private fork: the left stick types iCade joystick letters.
++    pub stick_to_icade: bool,
++    /// Private fork: see [crate::gridrunner]. Acceleration per game tick and
++    /// top speed, both relative to the game's own full speed.
++    pub icade_analog: Option<(f32, f32)>,
+     pub stabilize_virtual_cursor: Option<(f32, f32)>,
+     pub gles1_implementation: Option<GLESImplementation>,
+     pub direct_memory_access: bool,
+@@ -105,6 +132,9 @@ impl Default for Options {
+             stick_to_swipe: None,
+             mouse_to_swipe: None,
+             swipe_origin: None,
++            stick_mode_toggle: None,
++            stick_to_icade: false,
++            icade_analog: None,
+             stabilize_virtual_cursor: None,
+             gles1_implementation: None,
+             direct_memory_access: true,
+@@ -186,19 +216,7 @@ impl Options {
+             let (x, y) = coords
+                 .split_once(',')
+                 .ok_or_else(|| "--button-to-touch= requires three values".to_string())?;
+-            let button = match button {
+-                "DPadLeft" => Ok(Button::DPadLeft),
+-                "DPadUp" => Ok(Button::DPadUp),
+-                "DPadRight" => Ok(Button::DPadRight),
+-                "DPadDown" => Ok(Button::DPadDown),
+-                "Start" => Ok(Button::Start),
+-                "A" => Ok(Button::A),
+-                "B" => Ok(Button::B),
+-                "X" => Ok(Button::X),
+-                "Y" => Ok(Button::Y),
+-                "LeftShoulder" => Ok(Button::LeftShoulder),
+-                _ => Err("Invalid button for --button-to-touch=".to_string()),
+-            }?;
++            let button = parse_button(button, "--button-to-touch=")?;
+             let x: f32 = x
+                 .parse()
+                 .map_err(|_| "Invalid X co-ordinate for --button-to-touch=".to_string())?;
+@@ -237,6 +255,32 @@ impl Options {
+                 .filter(|&s: &f32| s > 0.0)
+                 .ok_or_else(|| "--stick-to-swipe= requires a positive speed".to_string())?;
+             self.stick_to_swipe = Some(speed);
++        } else if arg == "--stick-to-icade" {
++            self.stick_to_icade = true;
++        } else if let Some(value) = arg.strip_prefix("--icade-analog=") {
++            let (accel, top_speed) = value.split_once(',').unwrap_or((value, "1"));
++            let accel: f32 = accel
++                .parse()
++                .ok()
++                .filter(|&a: &f32| a > 0.0 && a <= 2.0)
++                .ok_or_else(|| "--icade-analog= requires an acceleration in (0, 2]".to_string())?;
++            let top_speed: f32 = top_speed
++                .parse()
++                .ok()
++                .filter(|&s: &f32| s > 0.0 && s <= 4.0)
++                .ok_or_else(|| "--icade-analog= top speed must be in (0, 4]".to_string())?;
++            self.icade_analog = Some((accel, top_speed));
++        } else if let Some(value) = arg.strip_prefix("--stick-mode-toggle=") {
++            let (button, radius) = value
++                .split_once(',')
++                .ok_or_else(|| "--stick-mode-toggle= requires two values".to_string())?;
++            let button = parse_button(button, "--stick-mode-toggle=")?;
++            let radius: f32 = radius
++                .parse()
++                .ok()
++                .filter(|&r: &f32| r > 0.0)
++                .ok_or_else(|| "--stick-mode-toggle= requires a positive radius".to_string())?;
++            self.stick_mode_toggle = Some((button, radius));
+         } else if let Some(values) = arg.strip_prefix("--dpad-to-touch=") {
+             let nums: [f32; 4] = values
+                 .split(',')
+diff --git a/src/window.rs b/src/window.rs
+index bcd46461..da190409 100644
+--- a/src/window.rs
++++ b/src/window.rs
+@@ -251,6 +251,12 @@ pub struct Window {
+     stick_swipe_pos: Option<(f32, f32)>,
+     stick_swipe_last_update: Instant,
+     swipe_last_activity: Instant,
++    /// The swipe finger stays up until this time (see button-to-touch).
++    swipe_blocked_until: Instant,
++    /// The swipe finger acts as a virtual stick (see `--stick-mode-toggle`).
++    virtual_stick: bool,
++    /// iCade directions currently held: up, right, down, left.
++    icade_dirs: [bool; 4],
+     /// Mouse movement not yet applied to the swipe finger, in screen points.
+     mouse_swipe_delta: (f32, f32),
+     mouse_swipe_sensitivity: f32,
+@@ -422,6 +428,9 @@ impl Window {
+             stick_swipe_pos: None,
+             stick_swipe_last_update: Instant::now(),
+             swipe_last_activity: Instant::now(),
++            swipe_blocked_until: Instant::now(),
++            virtual_stick: false,
++            icade_dirs: [false; 4],
+             mouse_swipe_delta: (0.0, 0.0),
+             mouse_swipe_sensitivity: options.mouse_to_swipe.unwrap_or(1.0),
+             cursor_hidden: false,
+@@ -515,6 +524,7 @@ impl Window {
+                 sdl2::controller::Button::LeftShoulder => {
+                     Some(crate::options::Button::LeftShoulder)
+                 }
++                sdl2::controller::Button::Back => Some(crate::options::Button::Back),
+                 _ => None,
+             }
+         }
+@@ -546,6 +556,34 @@ impl Window {
+                 break;
+             };
+ 
++            // Private fork: before a button-to-touch tap, lift the swipe
++            // finger so the app sees a lone tap, and keep it up briefly so it
++            // doesn't come straight back.
++            if let E::ControllerButtonDown { button, .. } = event {
++                let button = translate_button(button);
++                let toggles = button.is_some_and(|b| {
++                    options.stick_mode_toggle.is_some_and(|(toggle, _)| toggle == b)
++                });
++                if toggles {
++                    self.virtual_stick = !self.virtual_stick;
++                    log!(
++                        "Left stick now drives a {}.",
++                        if self.virtual_stick { "virtual stick" } else { "swipe" }
++                    );
++                }
++                let mapped = button.is_some_and(|b| options.button_to_touch.contains_key(&b));
++                if mapped || toggles {
++                    self.swipe_blocked_until = Instant::now() + Duration::from_millis(250);
++                    if let Some(pos) = self.stick_swipe_pos.take() {
++                        let coords = transform_input_coords(self, pos, true);
++                        self.event_queue.push_back(Event::TouchesUp(HashMap::from([(
++                            FingerId::StickToTouch,
++                            coords,
++                        )])));
++                    }
++                }
++            }
++
+             if options.mouse_to_swipe.is_some() {
+                 if let E::MouseMotion {
+                     x,
+@@ -906,6 +944,14 @@ impl Window {
+             }
+         }
+ 
++        if options.stick_to_icade {
++            let text = self.update_stick_icade(options);
++            if !text.is_empty() {
++                self.event_queue
++                    .push_back(Event::TextInput(TextInputEvent::Text(text)));
++            }
++        }
++
+         if controller_updated {
+             let (new_x, new_y, pressed, pressed_changed, moved) =
+                 self.update_virtual_cursor(options);
+@@ -1100,6 +1146,18 @@ impl Window {
+             .min(0.05);
+         self.stick_swipe_last_update = now;
+ 
++        let (w, h) = size_for_orientation(
++            self.device_family,
++            self.device_orientation,
++            NonZeroU32::new(1).unwrap(),
++        );
++        let (w, h) = (w as f32, h as f32);
++        let origin = options.swipe_origin.unwrap_or((w / 2.0, h / 2.0));
++
++        if self.virtual_stick {
++            return self.update_virtual_stick(options, now, origin);
++        }
++
+         let (sx, sy) = if let Some(speed) = options.stick_to_swipe {
+             let (sx, sy, _) = self.get_controller_stick(options, true);
+             (sx.clamp(-1.0, 1.0) * speed * dt, sy.clamp(-1.0, 1.0) * speed * dt)
+@@ -1117,18 +1175,11 @@ impl Window {
+         }
+         let idle = now.saturating_duration_since(self.swipe_last_activity) > IDLE_RELEASE;
+ 
+-        let (w, h) = size_for_orientation(
+-            self.device_family,
+-            self.device_orientation,
+-            NonZeroU32::new(1).unwrap(),
+-        );
+-        let (w, h) = (w as f32, h as f32);
+-        let origin = options.swipe_origin.unwrap_or((w / 2.0, h / 2.0));
+         let margin = w.min(h) * 0.1;
+ 
+         let mut events = Vec::new();
+         match self.stick_swipe_pos {
+-            None if !idle => {
++            None if !idle && now >= self.swipe_blocked_until => {
+                 events.push((SwipeEvent::Down, origin));
+                 self.stick_swipe_pos = Some(origin);
+             }
+@@ -1152,6 +1203,78 @@ impl Window {
+         events
+     }
+ 
++    /// Virtual stick mode of [Self::update_stick_swipe]: while the left stick
++    /// is pushed, the finger is held down at the origin and displaced by the
++    /// stick, up to the `--stick-mode-toggle` radius. The mouse is ignored.
++    fn update_virtual_stick(
++        &mut self,
++        options: &Options,
++        now: Instant,
++        origin: (f32, f32),
++    ) -> Vec<(SwipeEvent, (f32, f32))> {
++        self.mouse_swipe_delta = (0.0, 0.0);
++        let radius = options.stick_mode_toggle.map_or(0.0, |(_, r)| r);
++        let (x, y, _) = self.get_controller_stick(options, true);
++        let held = x != 0.0 || y != 0.0;
++        let target = (
++            origin.0 + x.clamp(-1.0, 1.0) * radius,
++            origin.1 + y.clamp(-1.0, 1.0) * radius,
++        );
++
++        let mut events = Vec::new();
++        match self.stick_swipe_pos {
++            None if held && now >= self.swipe_blocked_until => {
++                // Touch down at the centre first, so a stick that appears
++                // where the finger lands is centred there.
++                events.push((SwipeEvent::Down, origin));
++                events.push((SwipeEvent::Move, target));
++                self.stick_swipe_pos = Some(target);
++            }
++            Some(pos) if !held => {
++                events.push((SwipeEvent::Up, pos));
++                self.stick_swipe_pos = None;
++            }
++            Some(pos) if pos != target => {
++                events.push((SwipeEvent::Move, target));
++                self.stick_swipe_pos = Some(target);
++            }
++            _ => (),
++        }
++        events
++    }
++
++    /// `--stick-to-icade` (private fork): turn the left stick into iCade
++    /// joystick directions, returning the letters an iCade would type for any
++    /// that were pressed or released (diagonals are two directions at once).
++    fn update_stick_icade(&mut self, options: &Options) -> String {
++        // iCade sends one letter when a direction is pressed and another when
++        // it is released, in this order: up, right, down, left.
++        const PRESS: [char; 4] = ['w', 'd', 'x', 'a'];
++        const RELEASE: [char; 4] = ['e', 'c', 'z', 'q'];
++        // Fraction of the travel beyond the deadzone that counts as pushed.
++        // With --icade-analog the game takes the stick's real position, so
++        // any push beyond the deadzone counts.
++        let threshold = if options.icade_analog.is_some() { 0.0 } else { 0.35 };
++
++        let (x, y, _) = self.get_controller_stick(options, true);
++        let held = [y < -threshold, x > threshold, y > threshold, x < -threshold];
++        let mut text = String::new();
++        for i in 0..4 {
++            if held[i] != self.icade_dirs[i] {
++                text.push(if held[i] { PRESS[i] } else { RELEASE[i] });
++            }
++        }
++        self.icade_dirs = held;
++        text
++    }
++
++    /// Private fork: the left stick's position after the deadzone, each axis
++    /// in [-1, 1].
++    pub fn left_stick(&self, options: &Options) -> (f32, f32) {
++        let (x, y, _) = self.get_controller_stick(options, true);
++        (x, y)
++    }
++
+     /// `--mouse-to-swipe` (private fork): accumulate mouse movement for
+     /// [Self::update_stick_swipe] and hide the cursor while it is over the
+     /// app's picture.
+diff --git a/touchHLE_options.txt b/touchHLE_options.txt
+index 7d99bf7e..259675b2 100644
+--- a/touchHLE_options.txt
++++ b/touchHLE_options.txt
+@@ -7,13 +7,20 @@
+ # Each line in this file specifies options for an app; there should only be one
+ # line per app. A line should consist of the identifier for an app, followed by
+ # a colon (:), followed by the options to apply. To find out an app's
+-# identifier, you can run it in touchHLE and look at the “App bundle info”
++# identifier, you can run it in touchHLE and look at the â€œApp bundle infoâ€
+ # output. To get a list of possible options, see OPTIONS_HELP.txt or run
+ # touchHLE with the --help flag.
+ #
+ # Text on a line following a hash sign (#) is treated as a comment and ignored.
+ # Empty lines are also ignored.
+ 
+-# Private Gridrunner setup: left stick drives a touch "joystick" in the lower
+-# middle of the screen; the stick no longer tilts the virtual device.
+-uk.co.llamasoft.gridrunner: --device-family=ipad --disable-analog-stick-tilt-controls --stick-to-swipe=1000 --mouse-to-swipe=1 --button-to-touch=A,384,800 --dpi-aware --nearest-present --integer-scaling --fullscreen
++# Private Gridrunner setup. Only one line can be active; swap the "#" to switch.
++#
++# Touch controls: left stick sweeps a finger; Back taps Novice and switches the
++# stick to a virtual stick. The stick no longer tilts the virtual device.
++# uk.co.llamasoft.gridrunner: --device-family=ipad --disable-analog-stick-tilt-controls --stick-to-swipe=1000 --mouse-to-swipe=1 --swipe-origin=384,620 --button-to-touch=A,384,800 --button-to-touch=Y,384,432 --button-to-touch=DPadLeft,58,432 --button-to-touch=DPadRight,710,432 --button-to-touch=Start,384,307 --button-to-touch=Back,384,800 --stick-mode-toggle=Back,150 --deadzone=0.15 --dpi-aware --nearest-present --integer-scaling --fullscreen
++#
++# iCade controls: left stick acts as an iCade joystick, with analog speed
++# (--icade-analog=ACCELERATION,TOP_SPEED, relative to the game's own; remove it
++# for the game's own digital iCade movement).
++uk.co.llamasoft.gridrunner: --device-family=ipad --disable-analog-stick-tilt-controls --stick-to-icade --icade-analog=0.0625,1.25 --mouse-to-swipe=1 --swipe-origin=384,620 --button-to-touch=A,384,800 --button-to-touch=Y,384,432 --button-to-touch=DPadLeft,58,432 --button-to-touch=DPadRight,710,432 --button-to-touch=Start,384,307 --deadzone=0.15 --dpi-aware --nearest-present --integer-scaling --fullscreen

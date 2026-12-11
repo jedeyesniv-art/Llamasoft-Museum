@@ -1,0 +1,602 @@
+From 5403b883325c77ff9661f4024f61cc0d59fd8a48 Mon Sep 17 00:00:00 2001
+From: John <326213404+jedeyesniv-art@users.noreply.github.com>
+Date: Sun, 25 Oct 2026 00:52:08 +0100
+Subject: [PATCH 06/64] Private fork: rotate to landscape (retro mode),
+ landscape fill, bezel art
+
+- --button-to-rotate=BUTTON turns the virtual device between portrait and
+  landscape and posts UIDeviceOrientationDidChangeNotification, which
+  switches Gridrunner into its retro mode.
+- --landscape-button-to-touch= taps used instead of --button-to-touch while
+  in landscape.
+- --landscape-fill-screen skips integer scaling in landscape so the picture
+  fills the screen height.
+- --bezel=FILE draws a picture across the whole screen behind the app in
+  fullscreen portrait, on both the direct and the compositor present paths;
+  each GL context uploads it once.
+- Options: Back rotates, Start taps Pause in landscape, bezel enabled.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ OPTIONS_HELP.txt                             | 23 ++++++
+ src/frameworks/core_animation/composition.rs | 16 +++-
+ src/frameworks/opengles/eagl.rs              | 42 +++++++++-
+ src/frameworks/uikit.rs                      | 12 +++
+ src/gles/present.rs                          | 87 ++++++++++++++++++--
+ src/options.rs                               | 57 +++++++++----
+ src/window.rs                                | 62 +++++++++++++-
+ touchHLE_options.txt                         |  3 +-
+ 8 files changed, 275 insertions(+), 27 deletions(-)
+
+diff --git a/OPTIONS_HELP.txt b/OPTIONS_HELP.txt
+index ea3cedc3..410eaa11 100644
+--- a/OPTIONS_HELP.txt
++++ b/OPTIONS_HELP.txt
+@@ -225,6 +225,29 @@ Game controller options:
+         speed (default 1, the game's own), e.g. --icade-analog=0.0625,1.25.
+         Easing off, letting go and reversing take effect immediately.
+ 
++    --button-to-rotate=...
++        (Private Gridrunner fork.) Each press of this controller button turns
++        the virtual device between portrait and landscape, as if it had been
++        physically rotated, e.g. --button-to-rotate=Back.
++
++    --bezel=...
++        (Private Gridrunner fork.) A picture (PNG or JPEG, path relative to the
++        touchHLE folder) drawn across the whole screen behind the app, like an
++        arcade cabinet's artwork, while fullscreen in portrait. It is scaled to
++        cover the screen, so make it the screen's size or shape for best
++        results, e.g. --bezel=gridrunner_bezel.png.
++
++    --landscape-fill-screen
++        (Private Gridrunner fork.) With --integer-scaling and --fullscreen, stop
++        using whole-number scaling while the device is in landscape, so the
++        picture fills the screen's height instead.
++
++    --landscape-button-to-touch=...
++        (Private Gridrunner fork.) Like --button-to-touch, but used instead of
++        it while the device is in landscape. Co-ordinates are in the landscape
++        screen (1024x768 on an iPad), e.g.
++        --landscape-button-to-touch=Start,512,285.
++
+     --stick-mode-toggle=...
+         (Private Gridrunner fork.) Pressing this button (any button name
+         accepted by --button-to-touch, or Back) switches the --stick-to-swipe
+diff --git a/src/frameworks/core_animation/composition.rs b/src/frameworks/core_animation/composition.rs
+index 84706130..55cee378 100644
+--- a/src/frameworks/core_animation/composition.rs
++++ b/src/frameworks/core_animation/composition.rs
+@@ -17,7 +17,7 @@ use crate::frameworks::core_graphics::cg_color::CGColorHostObject;
+ use crate::frameworks::core_graphics::{cg_bitmap_context, cg_image, CGFloat, CGRect};
+ use crate::gles::gles11_raw as gles11; // constants only
+ use crate::gles::gles11_raw::types::*;
+-use crate::gles::present::{present_frame, FpsCounter};
++use crate::gles::present::{present_frame, upload_bezel, Bezel, FpsCounter};
+ use crate::gles::GLES; // constants only
+ use crate::image::Image;
+ use crate::matrix::Matrix;
+@@ -32,6 +32,8 @@ pub(super) struct State {
+     recomposite_next: Option<Instant>,
+     fps_counter: Option<FpsCounter>,
+     misc_gl_objects: Option<MiscGlObjects>,
++    /// Private fork: the internal context's copy of the `--bezel` picture.
++    bezel_texture: Option<GLuint>,
+ }
+ 
+ struct MiscGlObjects {
+@@ -142,6 +144,7 @@ pub fn recomposite_if_necessary(env: &mut Environment, force: bool) -> Option<In
+         env.window().rotation_matrix(),
+         env.window().virtual_cursor_visible_at(),
+     );
++    let bezel = env.window().bezel();
+ 
+     // TODO: draw status bar if it's not hidden
+ 
+@@ -360,6 +363,16 @@ pub fn recomposite_if_necessary(env: &mut Environment, force: bool) -> Option<In
+     // Present our rendered frame (bound to TEXTURE_2D). This copies it to the
+     // default framebuffer (0) so we need to unbind our internal framebuffer.
+     unsafe {
++        let bezel = bezel.map(|(image, screen_size)| Bezel {
++            texture: *env
++                .framework_state
++                .core_animation
++                .composition
++                .bezel_texture
++                .get_or_insert_with(|| upload_bezel(gles.as_mut(), &image)),
++            image_size: image.dimensions(),
++            screen_size,
++        });
+         gles.BindTexture(gles11::TEXTURE_2D, texture);
+         gles.BindFramebufferOES(gles11::FRAMEBUFFER_OES, 0);
+         present_frame(
+@@ -367,6 +380,7 @@ pub fn recomposite_if_necessary(env: &mut Environment, force: bool) -> Option<In
+             present_frame_args.0,
+             present_frame_args.1,
+             present_frame_args.2,
++            bezel,
+         );
+     }
+     std::mem::drop(gles);
+diff --git a/src/frameworks/opengles/eagl.rs b/src/frameworks/opengles/eagl.rs
+index fca531a1..3dd1988c 100644
+--- a/src/frameworks/opengles/eagl.rs
++++ b/src/frameworks/opengles/eagl.rs
+@@ -14,7 +14,7 @@ use crate::frameworks::foundation::ns_string::get_static_str;
+ use crate::frameworks::foundation::NSUInteger;
+ use crate::gles::gles11_raw as gles11; // constants only
+ use crate::gles::gles11_raw::types::*;
+-use crate::gles::present::{present_frame, FpsCounter};
++use crate::gles::present::{present_frame, upload_bezel, Bezel, FpsCounter};
+ use crate::gles::{create_gles1_ctx, create_gles2_ctx, gles1_on_gl2, GLESContext, GLES};
+ use crate::mem::MutPtr;
+ use crate::objc::{id, msg, nil, objc_classes, release, retain, ClassExports, HostObject};
+@@ -67,6 +67,8 @@ pub(super) struct EAGLContextHostObject {
+     fps_counter: Option<FpsCounter>,
+     next_frame_due: Option<Instant>,
+     pub mapped_buffers: HashMap<GLuint, (MutPtr<GLvoid>, *mut GLvoid)>,
++    /// Private fork: this context's copy of the `--bezel` picture.
++    bezel_texture: Option<GLuint>,
+ }
+ impl HostObject for EAGLContextHostObject {}
+ 
+@@ -84,6 +86,7 @@ pub const CLASSES: ClassExports = objc_classes! {
+         fps_counter: None,
+         next_frame_due: None,
+         mapped_buffers: HashMap::new(),
++        bezel_texture: None,
+     });
+     env.objc.alloc_object(this, host_object, &mut env.mem)
+ }
+@@ -609,6 +612,16 @@ unsafe fn present_renderbuffer(env: &mut Environment) {
+     let viewport = env.window.as_mut().unwrap().viewport();
+     let rotation_matrix = env.window.as_mut().unwrap().rotation_matrix();
+     let virtual_cursor_visible_at = env.window.as_mut().unwrap().virtual_cursor_visible_at();
++    let bezel = env.window.as_ref().unwrap().bezel();
++    let current_ctx = env
++        .framework_state
++        .opengles
++        .current_ctx_for_thread(env.current_thread)
++        .unwrap();
++    let mut bezel_texture = env
++        .objc
++        .borrow::<EAGLContextHostObject>(current_ctx)
++        .bezel_texture;
+ 
+     let gles_ctx = super::get_thread_context(
+         &mut env.framework_state.opengles,
+@@ -745,8 +758,28 @@ unsafe fn present_renderbuffer(env: &mut Environment) {
+         tex_env_mode_arr.as_ptr().cast(),
+     );
+ 
++    // Upload the bezel the first time it's needed in this context.
++    let bezel = bezel.map(|(image, screen_size)| {
++        let bezel_texture = *bezel_texture.get_or_insert_with(|| {
++            let bezel_texture = upload_bezel(gles, &image);
++            gles.BindTexture(gles11::TEXTURE_2D, texture);
++            bezel_texture
++        });
++        Bezel {
++            texture: bezel_texture,
++            image_size: image.dimensions(),
++            screen_size,
++        }
++    });
++
+     // Draw the quad
+-    present_frame(gles, viewport, rotation_matrix, virtual_cursor_visible_at);
++    present_frame(
++        gles,
++        viewport,
++        rotation_matrix,
++        virtual_cursor_visible_at,
++        bezel,
++    );
+ 
+     // Clean up the texture
+     gles.DeleteTextures(1, &texture);
+@@ -830,4 +863,9 @@ unsafe fn present_renderbuffer(env: &mut Environment) {
+     }
+ 
+     // { let err = gles.GetError(); if err != 0 { panic!("{:#x}", err); } }
++
++    std::mem::drop(gles_boxed);
++    env.objc
++        .borrow_mut::<EAGLContextHostObject>(current_ctx)
++        .bezel_texture = bezel_texture;
+ }
+diff --git a/src/frameworks/uikit.rs b/src/frameworks/uikit.rs
+index c95a5217..5598f5fb 100644
+--- a/src/frameworks/uikit.rs
++++ b/src/frameworks/uikit.rs
+@@ -149,6 +149,18 @@ pub fn handle_events(env: &mut Environment) -> Option<Instant> {
+                     log!("Ignoring EnterDebugger event: no debugger connected.");
+                 }
+             }
++            Event::ToggleRotation => {
++                use crate::window::DeviceOrientation;
++                let new_orientation = match env.window().current_rotation() {
++                    DeviceOrientation::Portrait | DeviceOrientation::PortraitUpsideDown => {
++                        DeviceOrientation::LandscapeLeft
++                    }
++                    _ => DeviceOrientation::Portrait,
++                };
++                log!("Turning the device to {:?}.", new_orientation);
++                env.on_parent_stack_in_coroutine(|window, _| window.rotate_device(new_orientation));
++                ui_device::generate_device_orientation_notification(env);
++            }
+             Event::TextInput(text_event) => {
+                 let responder = env.framework_state.uikit.ui_responder.first_responder;
+                 let class = msg![env; responder class];
+diff --git a/src/gles/present.rs b/src/gles/present.rs
+index 2a140b6a..3ca829f4 100644
+--- a/src/gles/present.rs
++++ b/src/gles/present.rs
+@@ -44,11 +44,20 @@ impl FpsCounter {
+ /// virtual cursor is also drawn if it should be currently visible.
+ ///
+ /// The provided context must be current.
++/// Private fork: a picture drawn across the whole screen behind the frame.
++pub struct Bezel {
++    /// Texture with the picture's pixels, top row first.
++    pub texture: u32,
++    pub image_size: (u32, u32),
++    pub screen_size: (u32, u32),
++}
++
+ pub unsafe fn present_frame(
+     gles: &mut dyn GLES,
+     viewport: (u32, u32, u32, u32),
+     rotation_matrix: Matrix<2>,
+     virtual_cursor_visible_at: Option<(f32, f32, bool)>,
++    bezel: Option<Bezel>,
+ ) {
+     // While this is a generic utility, it is closely tied to
+     // crate::frameworks::opengles::eagl::present_renderbuffer, which handles
+@@ -57,6 +66,17 @@ pub unsafe fn present_frame(
+ 
+     use gles11::types::*;
+ 
++    gles.ClearColor(0.0, 0.0, 0.0, 1.0);
++    gles.Clear(gles11::COLOR_BUFFER_BIT | gles11::DEPTH_BUFFER_BIT | gles11::STENCIL_BUFFER_BIT);
++    gles.BindBuffer(gles11::ARRAY_BUFFER, 0);
++    let vertices: [f32; 12] = [
++        -1.0, -1.0, -1.0, 1.0, 1.0, -1.0, 1.0, -1.0, -1.0, 1.0, 1.0, 1.0,
++    ];
++
++    if let Some(bezel) = bezel {
++        draw_bezel(gles, &bezel, &vertices);
++    }
++
+     // Draw the quad
+     gles.Viewport(
+         viewport.0 as _,
+@@ -64,12 +84,6 @@ pub unsafe fn present_frame(
+         viewport.2 as _,
+         viewport.3 as _,
+     );
+-    gles.ClearColor(0.0, 0.0, 0.0, 1.0);
+-    gles.Clear(gles11::COLOR_BUFFER_BIT | gles11::DEPTH_BUFFER_BIT | gles11::STENCIL_BUFFER_BIT);
+-    gles.BindBuffer(gles11::ARRAY_BUFFER, 0);
+-    let vertices: [f32; 12] = [
+-        -1.0, -1.0, -1.0, 1.0, 1.0, -1.0, 1.0, -1.0, -1.0, 1.0, 1.0, 1.0,
+-    ];
+     gles.EnableClientState(gles11::VERTEX_ARRAY);
+     gles.VertexPointer(2, gles11::FLOAT, 0, vertices.as_ptr() as *const GLvoid);
+     let tex_coords: [f32; 12] = [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 1.0];
+@@ -107,3 +121,64 @@ pub unsafe fn present_frame(
+         gles.DrawArrays(gles11::TRIANGLES, 0, 6);
+     }
+ }
++
++/// Private fork: upload a bezel picture to a new texture in the current
++/// context. The texture binding is left changed.
++pub unsafe fn upload_bezel(gles: &mut dyn GLES, image: &crate::image::Image) -> u32 {
++    let mut texture = 0;
++    gles.GenTextures(1, &mut texture);
++    gles.BindTexture(gles11::TEXTURE_2D, texture);
++    let (width, height) = image.dimensions();
++    gles.TexImage2D(
++        gles11::TEXTURE_2D,
++        0,
++        gles11::RGBA as _,
++        width as _,
++        height as _,
++        0,
++        gles11::RGBA,
++        gles11::UNSIGNED_BYTE,
++        image.pixels().as_ptr() as *const _,
++    );
++    for param in [gles11::TEXTURE_MIN_FILTER, gles11::TEXTURE_MAG_FILTER] {
++        gles.TexParameteri(gles11::TEXTURE_2D, param, gles11::LINEAR as _);
++    }
++    texture
++}
++
++/// Draw the bezel over the whole screen, cropped to fill it, leaving the
++/// frame's texture bound afterwards.
++unsafe fn draw_bezel(gles: &mut dyn GLES, bezel: &Bezel, vertices: &[f32; 12]) {
++    use gles11::types::*;
++
++    let mut frame_texture: GLint = 0;
++    gles.GetIntegerv(gles11::TEXTURE_BINDING_2D, &mut frame_texture);
++
++    let (screen_w, screen_h) = bezel.screen_size;
++    gles.Viewport(0, 0, screen_w as _, screen_h as _);
++
++    let image_aspect = bezel.image_size.0 as f32 / bezel.image_size.1 as f32;
++    let screen_aspect = screen_w as f32 / screen_h as f32;
++    let (du, dv) = if image_aspect > screen_aspect {
++        ((1.0 - screen_aspect / image_aspect) / 2.0, 0.0)
++    } else {
++        (0.0, (1.0 - image_aspect / screen_aspect) / 2.0)
++    };
++    let (u0, u1, v_top, v_bottom) = (du, 1.0 - du, dv, 1.0 - dv);
++    // Same corners as `vertices`; the image's first row is its top.
++    let tex_coords: [f32; 12] = [
++        u0, v_bottom, u0, v_top, u1, v_bottom, u1, v_bottom, u0, v_top, u1, v_top,
++    ];
++
++    gles.BindTexture(gles11::TEXTURE_2D, bezel.texture);
++    gles.MatrixMode(gles11::TEXTURE);
++    gles.LoadIdentity();
++    gles.EnableClientState(gles11::VERTEX_ARRAY);
++    gles.VertexPointer(2, gles11::FLOAT, 0, vertices.as_ptr() as *const GLvoid);
++    gles.EnableClientState(gles11::TEXTURE_COORD_ARRAY);
++    gles.TexCoordPointer(2, gles11::FLOAT, 0, tex_coords.as_ptr() as *const GLvoid);
++    gles.Enable(gles11::TEXTURE_2D);
++    gles.DrawArrays(gles11::TRIANGLES, 0, 6);
++
++    gles.BindTexture(gles11::TEXTURE_2D, frame_texture as GLuint);
++}
+diff --git a/src/options.rs b/src/options.rs
+index 7b2f6802..b5d40da7 100644
+--- a/src/options.rs
++++ b/src/options.rs
+@@ -50,6 +50,24 @@ fn parse_button(name: &str, option: &str) -> Result<Button, String> {
+     }
+ }
+ 
++/// Parses `BUTTON,X,Y` as used by `--button-to-touch=`.
++fn parse_button_to_touch(values: &str, option: &str) -> Result<(Button, (f32, f32)), String> {
++    let (button, coords) = values
++        .split_once(',')
++        .ok_or_else(|| format!("{option} requires three values"))?;
++    let (x, y) = coords
++        .split_once(',')
++        .ok_or_else(|| format!("{option} requires three values"))?;
++    let button = parse_button(button, option)?;
++    let x: f32 = x
++        .parse()
++        .map_err(|_| format!("Invalid X co-ordinate for {option}"))?;
++    let y: f32 = y
++        .parse()
++        .map_err(|_| format!("Invalid Y co-ordinate for {option}"))?;
++    Ok((button, (x, y)))
++}
++
+ /// Struct containing all user-configurable options.
+ #[derive(Clone)]
+ pub struct Options {
+@@ -67,6 +85,10 @@ pub struct Options {
+     pub dpi_aware: bool,
+     /// Private fork: see `--integer-scaling` in OPTIONS_HELP.txt.
+     pub integer_scaling: bool,
++    /// Private fork: ignore --integer-scaling in landscape and fill the screen.
++    pub landscape_fill_screen: bool,
++    /// Private fork: picture drawn behind the app in fullscreen portrait.
++    pub bezel: Option<String>,
+     pub deadzone: f32,
+     pub analog_stick_tilt_controls: bool,
+     pub x_tilt_range: f32,
+@@ -74,6 +96,11 @@ pub struct Options {
+     pub x_tilt_offset: f32,
+     pub y_tilt_offset: f32,
+     pub button_to_touch: HashMap<Button, (f32, f32)>,
++    /// Private fork: replaces `button_to_touch` while the device is landscape.
++    pub landscape_button_to_touch: HashMap<Button, (f32, f32)>,
++    /// Private fork: this button turns the device between portrait and
++    /// landscape.
++    pub button_to_rotate: Option<Button>,
+     pub dpad_to_touch: Option<(f32, f32, f32, f32)>,
+     pub stick_to_touch: Option<(f32, f32, f32, f32)>,
+     /// See [crate::window::Window::update_stick_swipe] (private fork).
+@@ -116,6 +143,8 @@ impl Default for Options {
+             window_scale: NonZeroU32::new(1).unwrap(),
+             dpi_aware: false,
+             integer_scaling: false,
++            landscape_fill_screen: false,
++            bezel: None,
+             nearest_textures: false,
+             device_family: None,
+             initial_orientation: DeviceOrientation::Portrait,
+@@ -127,6 +156,8 @@ impl Default for Options {
+             x_tilt_offset: 0.0,
+             y_tilt_offset: 0.0,
+             button_to_touch: HashMap::new(),
++            landscape_button_to_touch: HashMap::new(),
++            button_to_rotate: None,
+             dpad_to_touch: None,
+             stick_to_touch: None,
+             stick_to_swipe: None,
+@@ -179,6 +210,10 @@ impl Options {
+             self.dpi_aware = true;
+         } else if arg == "--integer-scaling" {
+             self.integer_scaling = true;
++        } else if arg == "--landscape-fill-screen" {
++            self.landscape_fill_screen = true;
++        } else if let Some(path) = arg.strip_prefix("--bezel=") {
++            self.bezel = Some(path.to_string());
+         } else if arg == "--nearest-present" {
+             self.nearest_present = true;
+         } else if arg == "--nearest-textures" {
+@@ -210,20 +245,14 @@ impl Options {
+         } else if let Some(value) = arg.strip_prefix("--y-tilt-offset=") {
+             self.y_tilt_offset = parse_degrees(value, "Y tilt offset")?;
+         } else if let Some(values) = arg.strip_prefix("--button-to-touch=") {
+-            let (button, coords) = values
+-                .split_once(',')
+-                .ok_or_else(|| "--button-to-touch= requires three values".to_string())?;
+-            let (x, y) = coords
+-                .split_once(',')
+-                .ok_or_else(|| "--button-to-touch= requires three values".to_string())?;
+-            let button = parse_button(button, "--button-to-touch=")?;
+-            let x: f32 = x
+-                .parse()
+-                .map_err(|_| "Invalid X co-ordinate for --button-to-touch=".to_string())?;
+-            let y: f32 = y
+-                .parse()
+-                .map_err(|_| "Invalid Y co-ordinate for --button-to-touch=".to_string())?;
+-            self.button_to_touch.insert(button, (x, y));
++            let (button, coords) = parse_button_to_touch(values, "--button-to-touch=")?;
++            self.button_to_touch.insert(button, coords);
++        } else if let Some(values) = arg.strip_prefix("--landscape-button-to-touch=") {
++            let (button, coords) =
++                parse_button_to_touch(values, "--landscape-button-to-touch=")?;
++            self.landscape_button_to_touch.insert(button, coords);
++        } else if let Some(value) = arg.strip_prefix("--button-to-rotate=") {
++            self.button_to_rotate = Some(parse_button(value, "--button-to-rotate=")?);
+         } else if let Some(values) = arg.strip_prefix("--stick-to-touch=") {
+             let nums: [f32; 4] = values
+                 .split(',')
+diff --git a/src/window.rs b/src/window.rs
+index 2fea4b76..deb038c6 100644
+--- a/src/window.rs
++++ b/src/window.rs
+@@ -171,6 +171,9 @@ pub enum Event {
+     /// take over.
+     EnterDebugger,
+     TextInput(TextInputEvent),
++    /// Private fork: turn the device between portrait and landscape
++    /// (`--button-to-rotate`).
++    ToggleRotation,
+ }
+ 
+ pub enum BatteryState {
+@@ -239,6 +242,10 @@ pub struct Window {
+     /// Private fork: `--window-scale=`, `--integer-scaling`.
+     window_scale: u32,
+     integer_scaling: bool,
++    /// See `--landscape-fill-screen`.
++    landscape_fill_screen: bool,
++    /// See `--bezel`.
++    bezel_image: Option<std::rc::Rc<Image>>,
+     internal_gl_ins: Option<Box<dyn GLESContext>>,
+     splash_image: Option<Image>,
+     device_family: DeviceFamily,
+@@ -413,6 +420,17 @@ impl Window {
+             scale_hack,
+             window_scale: options.window_scale.get(),
+             integer_scaling: options.integer_scaling,
++            landscape_fill_screen: options.landscape_fill_screen,
++            bezel_image: options.bezel.as_ref().and_then(|path| {
++                let path = crate::paths::user_data_base_path().join(path);
++                match std::fs::read(&path).map_err(|e| e.to_string()).and_then(|b| Image::from_bytes(&b)) {
++                    Ok(image) => Some(std::rc::Rc::new(image)),
++                    Err(e) => {
++                        log!("Couldn't load bezel {:?}: {}", path, e);
++                        None
++                    }
++                }
++            }),
+             internal_gl_ins: None,
+             splash_image: launch_image,
+             device_family,
+@@ -571,6 +589,9 @@ impl Window {
+             // doesn't come straight back.
+             if let E::ControllerButtonDown { button, .. } = event {
+                 let button = translate_button(button);
++                if button.is_some() && button == options.button_to_rotate {
++                    self.event_queue.push_back(Event::ToggleRotation);
++                }
+                 let toggles = button.is_some_and(|b| {
+                     options.stick_mode_toggle.is_some_and(|(toggle, _)| toggle == b)
+                 });
+@@ -581,7 +602,7 @@ impl Window {
+                         if self.virtual_stick { "virtual stick" } else { "swipe" }
+                     );
+                 }
+-                let mapped = button.is_some_and(|b| options.button_to_touch.contains_key(&b));
++                let mapped = button.is_some_and(|b| self.button_to_touch(options).contains_key(&b));
+                 if mapped || toggles {
+                     self.swipe_blocked_until = Instant::now() + Duration::from_millis(250);
+                     if let Some(pos) = self.stick_swipe_pos.take() {
+@@ -748,7 +769,7 @@ impl Window {
+                             continue;
+                         }
+                     } else {
+-                        let Some(&(x, y)) = options.button_to_touch.get(&button) else {
++                        let Some(&(x, y)) = self.button_to_touch(options).get(&button) else {
+                             continue;
+                         };
+                         match event {
+@@ -1278,6 +1299,36 @@ impl Window {
+         text
+     }
+ 
++    /// Private fork: the `--bezel` picture and the screen size to draw it at,
++    /// if one should be drawn now (fullscreen, portrait).
++    pub fn bezel(&self) -> Option<(std::rc::Rc<Image>, (u32, u32))> {
++        let portrait = matches!(
++            self.device_orientation,
++            DeviceOrientation::Portrait | DeviceOrientation::PortraitUpsideDown
++        );
++        if !self.fullscreen || !portrait {
++            return None;
++        }
++        let image = self.bezel_image.clone()?;
++        Some((image, self.window.drawable_size()))
++    }
++
++    /// Private fork: the button-to-touch mapping for the current orientation.
++    fn button_to_touch<'a>(
++        &self,
++        options: &'a Options,
++    ) -> &'a std::collections::HashMap<crate::options::Button, (f32, f32)> {
++        let landscape = matches!(
++            self.device_orientation,
++            DeviceOrientation::LandscapeLeft | DeviceOrientation::LandscapeRight
++        );
++        if landscape && !options.landscape_button_to_touch.is_empty() {
++            &options.landscape_button_to_touch
++        } else {
++            &options.button_to_touch
++        }
++    }
++
+     /// Private fork: the left stick's position after the deadzone, each axis
+     /// in [-1, 1].
+     pub fn left_stick(&self, options: &Options) -> (f32, f32) {
+@@ -1542,6 +1593,7 @@ impl Window {
+                 viewport,
+                 matrix,
+                 /* virtual_cursor_visible_at: */ None,
++                /* bezel: */ None,
+             );
+ 
+             gl_ctx.DeleteTextures(1, &texture);
+@@ -1665,7 +1717,11 @@ impl Window {
+ 
+         let (screen_width, screen_height) = self.window.drawable_size();
+ 
+-        if self.integer_scaling {
++        let landscape = matches!(
++            self.device_orientation,
++            DeviceOrientation::LandscapeLeft | DeviceOrientation::LandscapeRight
++        );
++        if self.integer_scaling && !(landscape && self.landscape_fill_screen) {
+             let factor = (screen_width / app_width).min(screen_height / app_height).max(1);
+             let (scaled_width, scaled_height) = (app_width * factor, app_height * factor);
+             let x = screen_width.saturating_sub(scaled_width) / 2;
+diff --git a/touchHLE_options.txt b/touchHLE_options.txt
+index 29b6d0a3..8ab52932 100644
+--- a/touchHLE_options.txt
++++ b/touchHLE_options.txt
+@@ -2,6 +2,7 @@
+ # OPTIONS_HELP.txt for what each option does. The main ones to tweak:
+ #   --icade-analog=ACCELERATION,TOP_SPEED   ship feel (game's own: 0.08,1)
+ #   --deadzone=                             how far the stick moves before it counts
++#   --landscape-button-to-touch=            taps used while turned sideways (Back)
+ # Lines starting with # are ignored.
+ 
+-uk.co.llamasoft.gridrunner: --device-family=ipad --disable-analog-stick-tilt-controls --stick-to-icade --icade-analog=0.1,1.35 --mouse-to-swipe=1 --swipe-origin=384,620 --button-to-touch=A,384,800 --button-to-touch=Y,384,432 --button-to-touch=DPadLeft,58,432 --button-to-touch=DPadRight,710,432 --button-to-touch=Start,384,307 --deadzone=0.18 --dpi-aware --nearest-present --integer-scaling --fullscreen
++uk.co.llamasoft.gridrunner: --device-family=ipad --disable-analog-stick-tilt-controls --stick-to-icade --icade-analog=0.1,1.35 --mouse-to-swipe=1 --swipe-origin=384,620 --button-to-touch=A,384,800 --button-to-touch=Y,384,432 --button-to-touch=DPadLeft,58,432 --button-to-touch=DPadRight,710,432 --button-to-touch=Start,384,307 --button-to-rotate=Back --landscape-button-to-touch=Start,512,285 --deadzone=0.18 --dpi-aware --nearest-present --integer-scaling --landscape-fill-screen --bezel=gridrunner_bezel.png --fullscreen

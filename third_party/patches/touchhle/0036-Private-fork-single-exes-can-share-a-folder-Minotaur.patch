@@ -1,0 +1,273 @@
+From 075baea8e19cfbf50e628a764ad0d03b8919f7b0 Mon Sep 17 00:00:00 2001
+From: John <326213404+jedeyesniv-art@users.noreply.github.com>
+Date: Mon, 26 Oct 2026 20:46:55 +0000
+Subject: [PATCH 36/64] Private fork: single exes can share a folder (Minotaur
+ Project Remastered)
+
+A single exe now adds its built-in options line to an existing options
+file that lacks one, so several games can share one touchHLE_options.txt;
+if there's still no line for it, it uses its built-in options. When the
+exe's folder can't be written (e.g. Program Files), its options, log and
+saves go to %LOCALAPPDATA%\Minotaur Project Remastered, and a log file
+that can't be created no longer panics.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/embedded.rs | 62 +++++++++++++++++++++++++++++++++++++++++++------
+ src/lib.rs      | 33 ++++++++++++++++++--------
+ src/log.rs      | 20 +++++++++-------
+ src/options.rs  | 10 ++++++++
+ src/paths.rs    | 26 ++++++++++++++++++---
+ 5 files changed, 123 insertions(+), 28 deletions(-)
+
+diff --git a/src/embedded.rs b/src/embedded.rs
+index 621ac662..a06e90c6 100644
+--- a/src/embedded.rs
++++ b/src/embedded.rs
+@@ -84,15 +84,63 @@ pub const fn has_game() -> bool {
+ }
+ 
+ /// Write the user's options file and the options help next to the executable
+-/// if they aren't there yet.
+-pub fn write_missing_user_files() {
++/// if they aren't there yet. Several games can share a folder and its options
++/// file: if the file has no line for this game, its built-in line is added.
++pub fn write_missing_user_files(app_id: &str) {
+     #[cfg(feature = "embedded_game")]
+-    for &(name, bytes) in files::USER_FILES {
+-        let path = crate::paths::user_data_base_path().join(name);
+-        if !path.exists() {
+-            if let Err(e) = std::fs::write(&path, bytes) {
+-                echo!("Warning: Couldn't write {}: {}", path.display(), e);
++    {
++        for &(name, bytes) in files::USER_FILES {
++            let path = crate::paths::user_data_base_path().join(name);
++            if !path.exists() {
++                if let Err(e) = std::fs::write(&path, bytes) {
++                    echo!("Warning: Couldn't write {}: {}", path.display(), e);
++                }
+             }
+         }
++        add_missing_options_line(app_id);
++    }
++    #[cfg(not(feature = "embedded_game"))]
++    let _ = app_id;
++}
++
++/// The built-in options file (with every game's line), in a single-file build.
++pub fn built_in_options() -> Option<&'static [u8]> {
++    #[cfg(feature = "embedded_game")]
++    return files::USER_FILES
++        .iter()
++        .find(|&&(name, _)| name == crate::paths::USER_OPTIONS_FILE)
++        .map(|&(_, bytes)| bytes);
++    #[cfg(not(feature = "embedded_game"))]
++    None
++}
++
++#[cfg(feature = "embedded_game")]
++fn add_missing_options_line(app_id: &str) {
++    use std::io::Write;
++    let path = crate::paths::user_data_base_path().join(crate::paths::USER_OPTIONS_FILE);
++    let Ok(existing) = std::fs::read_to_string(&path) else {
++        return;
++    };
++    if crate::options::options_line(&existing, app_id).is_some() {
++        return;
++    }
++    let built_in = built_in_options().and_then(|bytes| std::str::from_utf8(bytes).ok());
++    let Some(line) = built_in.and_then(|text| crate::options::options_line(text, app_id)) else {
++        return;
++    };
++    let newline = if existing.contains("\r\n") { "\r\n" } else { "\n" };
++    let mut text = String::new();
++    if !existing.is_empty() && !existing.ends_with('\n') {
++        text.push_str(newline);
++    }
++    text.push_str(line);
++    text.push_str(newline);
++    let res = std::fs::OpenOptions::new()
++        .append(true)
++        .open(&path)
++        .and_then(|mut file| file.write_all(text.as_bytes()));
++    match res {
++        Ok(()) => echo!("Added this game's options to {}", path.display()),
++        Err(e) => echo!("Warning: Couldn't add this game's options to {}: {}", path.display(), e),
+     }
+ }
+diff --git a/src/lib.rs b/src/lib.rs
+index deeb7530..91fa67d1 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -337,7 +337,7 @@ pub fn main<T: Iterator<Item = String>>(mut args: T) -> Result<(), String> {
+         path: P,
+         options: &mut options::Options,
+         app_id: &str,
+-    ) -> Result<(), String> {
++    ) -> Result<bool, String> {
+         match options::get_options_from_file(file, app_id) {
+             Ok(Some(options_string)) => {
+                 echo!(
+@@ -352,6 +352,7 @@ pub fn main<T: Iterator<Item = String>>(mut args: T) -> Result<(), String> {
+                         Err(err) => return Err(format!("Invalid option {option_arg:?}: {err}")),
+                     }
+                 }
++                return Ok(true);
+             }
+             Ok(None) => {
+                 echo!("No options found for this app in {}", path);
+@@ -360,22 +361,34 @@ pub fn main<T: Iterator<Item = String>>(mut args: T) -> Result<(), String> {
+                 echo!("Warning: {}", e);
+             }
+         }
+-        Ok(())
++        Ok(false)
+     }
+-    embedded::write_missing_user_files();
++    embedded::write_missing_user_files(app_id);
+     let default_options_path = paths::DEFAULT_OPTIONS_FILE;
+     match paths::ResourceFile::open(default_options_path) {
+-        Ok(mut file) => apply_options(file.get(), default_options_path, &mut options, app_id)?,
++        Ok(mut file) => {
++            apply_options(file.get(), default_options_path, &mut options, app_id)?;
++        }
+         Err(err) => echo!("Warning: Could not open {}: {}", default_options_path, err),
+     }
+     let user_options_path = paths::user_data_base_path().join(paths::USER_OPTIONS_FILE);
+-    match std::fs::File::open(&user_options_path) {
++    let found = match std::fs::File::open(&user_options_path) {
+         Ok(file) => apply_options(file, user_options_path.display(), &mut options, app_id)?,
+-        Err(err) => echo!(
+-            "Warning: Could not open {}: {}",
+-            user_options_path.display(),
+-            err
+-        ),
++        Err(err) => {
++            echo!(
++                "Warning: Could not open {}: {}",
++                user_options_path.display(),
++                err
++            );
++            false
++        }
++    };
++    // Private fork: a single-file build whose folder has no options for it
++    // (e.g. it can't be written to) uses its built-in ones.
++    if !found {
++        if let Some(built_in) = embedded::built_in_options() {
++            apply_options(built_in, "the built-in options", &mut options, app_id)?;
++        }
+     }
+     echo!();
+ 
+diff --git a/src/log.rs b/src/log.rs
+index af0ae3ad..f1a461bc 100644
+--- a/src/log.rs
++++ b/src/log.rs
+@@ -13,12 +13,13 @@ use std::sync::LazyLock;
+ /// All the logging macros print to stderr or (on Android) logcat, but this
+ /// is not convenient for users who aren't accustomed to command-line tools or
+ /// who don't have access to ADB, so we also write to a log file.
+-pub fn get_log_file() -> &'static File {
+-    static LOG_FILE: LazyLock<File> = LazyLock::new(|| {
+-        File::create(crate::paths::user_data_base_path().join("touchHLE_log.txt")).unwrap()
++/// (Private fork: [None] if it can't be created, rather than a panic.)
++pub fn get_log_file() -> Option<&'static File> {
++    static LOG_FILE: LazyLock<Option<File>> = LazyLock::new(|| {
++        File::create(crate::paths::user_data_base_path().join("touchHLE_log.txt")).ok()
+     });
+ 
+-    &LOG_FILE
++    LOG_FILE.as_ref()
+ }
+ 
+ /// Prints a log message unconditionally. Use this for errors or warnings.
+@@ -79,9 +80,10 @@ macro_rules! echo {
+             eprintln!("{}", formatted_str);
+ 
+             use std::io::Write;
+-            let mut log_file = $crate::log::get_log_file();
+-            let _ = log_file.write_all(formatted_str.as_bytes());
+-            let _ = log_file.write_all(b"\n");
++            if let Some(mut log_file) = $crate::log::get_log_file() {
++                let _ = log_file.write_all(formatted_str.as_bytes());
++                let _ = log_file.write_all(b"\n");
++            }
+         }
+     };
+     () => {
+@@ -94,7 +96,9 @@ macro_rules! echo {
+             eprintln!("");
+ 
+             use std::io::Write;
+-            let _ = $crate::log::get_log_file().write_all(b"\n");
++            if let Some(mut log_file) = $crate::log::get_log_file() {
++                let _ = log_file.write_all(b"\n");
++            }
+         }
+     }
+ }
+diff --git a/src/options.rs b/src/options.rs
+index d2aaa06c..5ba4dc69 100644
+--- a/src/options.rs
++++ b/src/options.rs
+@@ -653,6 +653,16 @@ impl Options {
+ 
+ /// Try to get app-specific options from a file.
+ ///
++/// Private fork: the line of an options file that holds this app's options
++/// (comments stripped), if it has one.
++pub fn options_line<'a>(text: &'a str, app_id: &str) -> Option<&'a str> {
++    text.lines().find_map(|line| {
++        let line = line.split_once('#').map_or(line, |(rest, _)| rest).trim();
++        let (line_app_id, _) = line.split_once(':')?;
++        (line_app_id.trim() == app_id).then_some(line)
++    })
++}
++
+ /// Returns [Ok] if there is no error when reading the file, otherwise [Err].
+ /// The [Ok] value is a [Some] with the options if they could be found, or
+ /// [None] if no options were found for this app.
+diff --git a/src/paths.rs b/src/paths.rs
+index 877d10ce..e804838d 100644
+--- a/src/paths.rs
++++ b/src/paths.rs
+@@ -154,15 +154,35 @@ pub fn user_data_base_path() -> Cow<'static, Path> {
+             ));
+         }
+         // Private fork: a single-file build keeps saves and options next to
+-        // itself, wherever it's started from.
++        // itself, wherever it's started from. If it can't write there (e.g.
++        // in Program Files), they go in the user's local app data instead.
+         #[cfg(feature = "embedded_game")]
+-        if let Some(dir) = std::env::current_exe().ok().and_then(|exe| Some(exe.parent()?.to_owned())) {
+-            return Cow::from(dir);
++        {
++            static DIR: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
++            if let Some(dir) = DIR.get_or_init(single_exe_data_dir) {
++                return Cow::from(dir.as_path());
++            }
+         }
+         Cow::from(Path::new("."))
+     }
+ }
+ 
++/// Private fork: where a single-file build keeps its saves, options and log:
++/// next to the exe if that folder can be written to, otherwise
++/// `%LOCALAPPDATA%\Minotaur Project Remastered`.
++#[cfg(feature = "embedded_game")]
++fn single_exe_data_dir() -> Option<PathBuf> {
++    let exe_dir = std::env::current_exe().ok()?.parent()?.to_owned();
++    let probe = exe_dir.join(".touchHLE_write_test");
++    if std::fs::write(&probe, b"").is_ok() {
++        let _ = std::fs::remove_file(&probe);
++        return Some(exe_dir);
++    }
++    let fallback = PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join("Minotaur Project Remastered");
++    std::fs::create_dir_all(&fallback).ok()?;
++    Some(fallback)
++}
++
+ /// Get a URI that can be used to open a file manager or similar for the path
+ /// that [user_data_base_path] represents.
+ pub fn url_for_opening_user_data_dir() -> Result<String, String> {

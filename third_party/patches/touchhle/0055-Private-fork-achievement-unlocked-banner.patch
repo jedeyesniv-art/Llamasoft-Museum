@@ -1,0 +1,334 @@
+From e80b94b97d5101aef3c2e88807d952bd2e05dba1 Mon Sep 17 00:00:00 2001
+From: John <326213404+jedeyesniv-art@users.noreply.github.com>
+Date: Sat, 31 Oct 2026 20:40:36 +0000
+Subject: [PATCH 55/64] Private fork: achievement unlocked banner
+
+A new unlock (not one the player already has) shows a navy and gold card
+at the top of the picture for 4.5 s, titled from the launcher's
+launcher_text.txt; repeat unlocks are no longer recorded twice.
+TOUCHHLE_TEST_BANNER=title shows one at startup for checking.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/achievements.rs             | 129 +++++++++++++++++++++++++++++++-
+ src/frameworks/opengles/eagl.rs |  21 +++++-
+ src/gles/present.rs             |  66 ++++++++++++++++
+ 3 files changed, 213 insertions(+), 3 deletions(-)
+
+diff --git a/src/achievements.rs b/src/achievements.rs
+index e70c7a05..08e78361 100644
+--- a/src/achievements.rs
++++ b/src/achievements.rs
+@@ -18,20 +18,34 @@
+ //! - The Game Center games (Gridrunner, Super Ox Wars) post them through
+ //!   `runSubmitter`, which [crate::scores] lets through; the ID arrives at
+ //!   [record] from its nil `submitAchievement:percentComplete:`.
++//!
++//! A new unlock (not one this player already has) also shows a banner at
++//! the top of the picture for a few seconds ([banner], drawn by
++//! `eagl.rs` with [crate::gles::present::draw_banner]), titled from the
++//! launcher's `launcher_text.txt` beside the touchHLE folder.
+ 
+ use crate::frameworks::foundation::ns_string;
+ use crate::objc::{id, nil};
+ use crate::Environment;
+ use std::cell::RefCell;
+ use std::io::Write;
++use std::time::Instant;
+ 
+ pub const ACHIEVEMENTS_FILE: &str = "touchHLE_achievements.txt";
+ 
+ thread_local! {
+     /// The ID from the last faked `+[OFAchievement achievement:]`.
+     static PENDING: RefCell<Option<String>> = const { RefCell::new(None) };
++    /// The banner being shown: a number new for each, its picture (RGBA,
++    /// premultiplied), its size, and when it appeared.
++    static BANNER: RefCell<Option<(u32, Vec<u8>, (u32, u32), Instant)>> = const { RefCell::new(None) };
+ }
+ 
++/// How long the banner shows, and its fades in and out (seconds).
++const BANNER_TIME: f32 = 4.5;
++const BANNER_FADE_IN: f32 = 0.25;
++const BANNER_FADE_OUT: f32 = 0.6;
++
+ fn string(env: &mut Environment, string: id) -> Option<String> {
+     (string != nil).then(|| ns_string::to_rust_string(env, string).to_string())
+ }
+@@ -72,16 +86,26 @@ fn clean(text: &str) -> String {
+     text.chars().map(|c| if c.is_control() { ' ' } else { c }).collect()
+ }
+ 
+-/// Adds an unlock to the achievements file.
++/// Adds an unlock to the achievements file, and shows the banner, unless
++/// this player has it already (the games can unlock one more than once).
+ pub fn record(env: &mut Environment, achievement: &str) {
+     let app_id = env.bundle.bundle_identifier().to_string();
+     let name = clean(&env.options.player_name);
++    let path = crate::paths::user_data_base_path().join(ACHIEVEMENTS_FILE);
++    let known = std::fs::read_to_string(&path).unwrap_or_default().lines().any(|line| {
++        let f: Vec<&str> = line.split('\t').collect();
++        f.len() >= 4 && f[1] == app_id && f[2] == clean(achievement) && f[3] == name
++    });
++    if known {
++        echo!("Achievement {} again for {}, already recorded", achievement, name);
++        return;
++    }
++    show_banner(&title(&app_id, achievement));
+     let time = std::time::SystemTime::now()
+         .duration_since(std::time::UNIX_EPOCH)
+         .map_or(0, |d| d.as_secs());
+     let line = format!("{time}\t{app_id}\t{}\t{name}\n", clean(achievement));
+     echo!("Achievement unlocked: {} for {}", achievement, name);
+-    let path = crate::paths::user_data_base_path().join(ACHIEVEMENTS_FILE);
+     let result = std::fs::OpenOptions::new()
+         .create(true)
+         .append(true)
+@@ -91,3 +115,104 @@ pub fn record(env: &mut Environment, achievement: &str) {
+         log!("Warning: couldn't write {}: {}", path.display(), e);
+     }
+ }
++
++/// The achievement's title from the launcher's words ("achievement ID:
++/// Title | goal" in the game's section), if it can be found.
++fn title(app_id: &str, achievement: &str) -> Option<String> {
++    let base = crate::paths::user_data_base_path();
++    let text = std::fs::read_to_string(base.parent()?.join("launcher_text.txt")).ok()?;
++    let mut in_game = false;
++    for line in text.lines().map(str::trim) {
++        if line.starts_with("== ") {
++            in_game = false;
++        } else if let Some(app) = line.strip_prefix("app:") {
++            in_game = app.trim() == app_id;
++        } else if let Some((key, value)) = line.split_once(':') {
++            let key = key.trim();
++            let is_it = key.strip_prefix("secret ").unwrap_or(key).strip_prefix("achievement ").map(str::trim) == Some(achievement);
++            if in_game && is_it {
++                return Some(value.split('|').next()?.trim().to_string()).filter(|t| !t.is_empty());
++            }
++        }
++    }
++    None
++}
++
++/// Draws the banner's picture and starts showing it.
++fn show_banner(title: &Option<String>) {
++    use crate::font::{Font, TextAlignment};
++    let (w, h) = (1000u32, 180u32);
++    let mut px = vec![0f32; (w * h * 4) as usize];
++    // a navy card with a gold edge and rounded corners
++    let (radius, edge) = (28.0f32, 4.0f32);
++    for y in 0..h {
++        for x in 0..w {
++            let (fx, fy) = (x as f32 + 0.5, y as f32 + 0.5);
++            let dx = (radius - fx).max(fx - (w as f32 - radius)).max(0.0);
++            let dy = (radius - fy).max(fy - (h as f32 - radius)).max(0.0);
++            let d = radius - (dx * dx + dy * dy).sqrt(); // inside distance from the rim
++            let cover = d.clamp(0.0, 1.0);
++            let gold = (edge - d + 0.5).clamp(0.0, 1.0);
++            let (r, g, b) = (0.03 + gold * 0.97, 0.04 + gold * 0.76, 0.10 + gold * 0.20);
++            let a = cover * (0.88 + 0.12 * gold);
++            let i = ((y * w + x) * 4) as usize;
++            px[i..i + 4].copy_from_slice(&[r * a, g * a, b * a, a]);
++        }
++    }
++    let mut text = |font: &Font, size: f32, line: &str, top: f32, colour: [f32; 3]| {
++        font.draw(size, line, (w as f32 / 2.0, top), None, TextAlignment::Center, |glyph| {
++            let (ox, oy) = glyph.origin();
++            let (gw, gh) = glyph.dimensions();
++            for gy in 0..gh {
++                for gx in 0..gw {
++                    let (x, y) = (ox as i32 + gx, oy as i32 + gy);
++                    if !(0..w as i32).contains(&x) || !(0..h as i32).contains(&y) {
++                        continue;
++                    }
++                    let c = glyph.pixel_at((gx, gy));
++                    let i = ((y as u32 * w + x as u32) * 4) as usize;
++                    for k in 0..3 {
++                        px[i + k] = px[i + k] * (1.0 - c) + colour[k] * c;
++                    }
++                    px[i + 3] = px[i + 3] * (1.0 - c) + c;
++                }
++            }
++        });
++    };
++    let font = Font::sans_bold();
++    match title {
++        Some(title) => {
++            text(&font, 34.0, "ACHIEVEMENT UNLOCKED", 24.0, [1.0, 0.8, 0.3]);
++            text(&font, 60.0, title, 78.0, [1.0, 1.0, 1.0]);
++        }
++        None => text(&font, 60.0, "Achievement unlocked!", 52.0, [1.0, 0.8, 0.3]),
++    }
++    let bytes = px.iter().map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8).collect();
++    static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
++    let number = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
++    BANNER.with(|b| *b.borrow_mut() = Some((number, bytes, (w, h), Instant::now())));
++}
++
++/// The banner to draw this frame, if one is showing: its number (new for
++/// each banner), its picture and size, and how opaque it is now.
++pub fn banner<R>(draw: impl FnOnce(u32, &[u8], (u32, u32), f32) -> R) -> Option<R> {
++    // TOUCHHLE_TEST_BANNER=title shows one at the start (for checking it on
++    // screenshots without playing for an unlock)
++    static TESTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
++    if let Ok(title) = std::env::var("TOUCHHLE_TEST_BANNER") {
++        if !TESTED.swap(true, std::sync::atomic::Ordering::Relaxed) {
++            show_banner(&Some(title));
++        }
++    }
++    BANNER.with(|b| {
++        let mut b = b.borrow_mut();
++        let (number, bytes, size, shown) = b.as_ref()?;
++        let t = shown.elapsed().as_secs_f32();
++        if t > BANNER_TIME {
++            *b = None;
++            return None;
++        }
++        let alpha = (t / BANNER_FADE_IN).min((BANNER_TIME - t) / BANNER_FADE_OUT).clamp(0.0, 1.0);
++        Some(draw(*number, bytes, *size, alpha))
++    })
++}
+diff --git a/src/frameworks/opengles/eagl.rs b/src/frameworks/opengles/eagl.rs
+index 88dbd858..54543819 100644
+--- a/src/frameworks/opengles/eagl.rs
++++ b/src/frameworks/opengles/eagl.rs
+@@ -15,7 +15,7 @@ use crate::frameworks::foundation::NSUInteger;
+ use crate::gles::gles11_raw as gles11; // constants only
+ use crate::gles::gles11_raw::types::*;
+ use crate::gles::present::{
+-    present_frame, upload_bezel, upload_pattern, Ambient, AmbientGlow, Bezel, EdgeBars,
++    draw_banner, present_frame, upload_banner, upload_bezel, upload_pattern, Ambient, AmbientGlow, Bezel, EdgeBars,
+     EdgeBarsArgs, EdgePattern, FpsCounter, SharpScaler, Starfield, StarfieldArgs,
+ };
+ use crate::gles::{create_gles1_ctx, create_gles2_ctx, gles1_on_gl2, GLESContext, GLES};
+@@ -72,6 +72,8 @@ pub(super) struct EAGLContextHostObject {
+     pub mapped_buffers: HashMap<GLuint, (MutPtr<GLvoid>, *mut GLvoid)>,
+     /// Private fork: this context's copy of the `--bezel` picture.
+     bezel_texture: Option<GLuint>,
++    /// Private fork: the achievement banner's texture and its number.
++    banner_texture: Option<(GLuint, u32)>,
+     /// Private fork: see `--sharp-scaling`.
+     sharp_scaler: SharpScaler,
+     /// Private fork: see `--ambient-bars`.
+@@ -100,6 +102,7 @@ pub const CLASSES: ClassExports = objc_classes! {
+         next_frame_due: None,
+         mapped_buffers: HashMap::new(),
+         bezel_texture: None,
++        banner_texture: None,
+         sharp_scaler: SharpScaler::default(),
+         ambient_glow: AmbientGlow::default(),
+         edge_bars: EdgeBars::default(),
+@@ -680,6 +683,10 @@ unsafe fn present_renderbuffer(env: &mut Environment, crop: [f32; 4]) {
+         .objc
+         .borrow::<EAGLContextHostObject>(current_ctx)
+         .bezel_texture;
++    let mut banner_texture = env
++        .objc
++        .borrow::<EAGLContextHostObject>(current_ctx)
++        .banner_texture;
+     let mut sharp_scaler = env
+         .objc
+         .borrow::<EAGLContextHostObject>(current_ctx)
+@@ -942,6 +949,17 @@ unsafe fn present_renderbuffer(env: &mut Environment, crop: [f32; 4]) {
+         }),
+         env.options.trim_edges,
+     );
++    // Private fork, --record-achievements: the unlock banner over the picture,
++    // its texture made again for each new banner.
++    crate::achievements::banner(|number, pixels, size, alpha| {
++        if banner_texture.map(|(_, n)| n) != Some(number) {
++            if let Some((old, _)) = banner_texture {
++                gles.DeleteTextures(1, &old);
++            }
++            banner_texture = Some((upload_banner(gles, pixels, size), number));
++        }
++        draw_banner(gles, viewport, banner_texture.unwrap().0, size, alpha);
++    });
+     if crate::perf_log::enabled() {
+         crate::perf_log::present_end(present_started.elapsed());
+     }
+@@ -1033,6 +1051,7 @@ unsafe fn present_renderbuffer(env: &mut Environment, crop: [f32; 4]) {
+     std::mem::drop(gles_boxed);
+     let host_object = env.objc.borrow_mut::<EAGLContextHostObject>(current_ctx);
+     host_object.bezel_texture = bezel_texture;
++    host_object.banner_texture = banner_texture;
+     host_object.sharp_scaler = sharp_scaler;
+     host_object.ambient_glow = ambient_glow;
+     host_object.edge_bars = edge_bars_state;
+diff --git a/src/gles/present.rs b/src/gles/present.rs
+index 6b6d4cf2..45e3b412 100644
+--- a/src/gles/present.rs
++++ b/src/gles/present.rs
+@@ -884,6 +884,72 @@ pub unsafe fn upload_pattern(gles: &mut dyn GLES, image: &crate::image::Image) -
+     texture
+ }
+ 
++/// Private fork, `--record-achievements`: upload the achievement banner
++/// (RGBA, premultiplied) to a new texture; the binding is left changed.
++pub unsafe fn upload_banner(gles: &mut dyn GLES, pixels: &[u8], (width, height): (u32, u32)) -> u32 {
++    let mut texture = 0;
++    gles.GenTextures(1, &mut texture);
++    gles.BindTexture(gles11::TEXTURE_2D, texture);
++    gles.TexImage2D(
++        gles11::TEXTURE_2D,
++        0,
++        gles11::RGBA as _,
++        width as _,
++        height as _,
++        0,
++        gles11::RGBA,
++        gles11::UNSIGNED_BYTE,
++        pixels.as_ptr() as *const _,
++    );
++    gles.TexParameteri(gles11::TEXTURE_2D, gles11::TEXTURE_MIN_FILTER, gles11::LINEAR as _);
++    gles.TexParameteri(gles11::TEXTURE_2D, gles11::TEXTURE_MAG_FILTER, gles11::LINEAR as _);
++    gles.TexParameteri(gles11::TEXTURE_2D, gles11::TEXTURE_WRAP_S, gles11::CLAMP_TO_EDGE as _);
++    gles.TexParameteri(gles11::TEXTURE_2D, gles11::TEXTURE_WRAP_T, gles11::CLAMP_TO_EDGE as _);
++    texture
++}
++
++/// Private fork, `--record-achievements`: draw the banner upright across the
++/// top of the picture (`viewport`), `alpha` opaque. Called after
++/// [present_frame], whose state `eagl.rs` puts back afterwards.
++pub unsafe fn draw_banner(
++    gles: &mut dyn GLES,
++    viewport: (u32, u32, u32, u32),
++    texture: u32,
++    (width, height): (u32, u32),
++    alpha: f32,
++) {
++    use gles11::types::*;
++    let (vx, vy, vw, vh) = viewport;
++    gles.Viewport(vx as _, vy as _, vw as _, vh as _);
++    // 80% of the picture's width (60% of a wide one), 4% from its top
++    let bw = vw as f32 * if vw > vh { 0.6 } else { 0.8 };
++    let bh = bw * height as f32 / width as f32;
++    let (x0, x1) = ((vw as f32 - bw) / 2.0, (vw as f32 + bw) / 2.0);
++    let (y0, y1) = (vh as f32 * 0.04, vh as f32 * 0.04 + bh);
++    let nx = |x: f32| x / (vw as f32 / 2.0) - 1.0;
++    let ny = |y: f32| 1.0 - y / (vh as f32 / 2.0);
++    let vertices: [f32; 12] = [
++        nx(x0), ny(y1), nx(x0), ny(y0), nx(x1), ny(y1), nx(x1), ny(y1), nx(x0), ny(y0), nx(x1), ny(y0),
++    ];
++    let tex_coords: [f32; 12] = [0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 0.0, 0.0, 1.0, 0.0];
++    gles.BindTexture(gles11::TEXTURE_2D, texture);
++    gles.MatrixMode(gles11::TEXTURE);
++    gles.LoadIdentity();
++    gles.EnableClientState(gles11::VERTEX_ARRAY);
++    gles.VertexPointer(2, gles11::FLOAT, 0, vertices.as_ptr() as *const GLvoid);
++    gles.EnableClientState(gles11::TEXTURE_COORD_ARRAY);
++    gles.TexCoordPointer(2, gles11::FLOAT, 0, tex_coords.as_ptr() as *const GLvoid);
++    gles.Enable(gles11::TEXTURE_2D);
++    gles.Enable(gles11::BLEND);
++    gles.BlendFunc(gles11::ONE, gles11::ONE_MINUS_SRC_ALPHA);
++    // premultiplied: fade every channel together
++    let modulate = [gles11::MODULATE as GLint];
++    gles.TexEnviv(gles11::TEXTURE_ENV, gles11::TEXTURE_ENV_MODE, modulate.as_ptr());
++    gles.Color4f(alpha, alpha, alpha, alpha);
++    gles.DrawArrays(gles11::TRIANGLES, 0, 6);
++    gles.Color4f(1.0, 1.0, 1.0, 1.0);
++}
++
+ /// Private fork: upload a bezel picture to a new texture in the current
+ /// context, with mipmaps so it shrinks cheaply and cleanly on smaller screens.
+ /// The texture binding is left changed.

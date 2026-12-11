@@ -1,0 +1,674 @@
+From 1541c025e6d7bd5e691de66fdd2a6fb956e44a0d Mon Sep 17 00:00:00 2001
+From: John <326213404+jedeyesniv-art@users.noreply.github.com>
+Date: Mon, 26 Oct 2026 14:05:16 +0000
+Subject: [PATCH 29/64] Private fork: Goat Up 2 boots and plays, --goat2-pad
+ and --volume
+
+Goat Up 2 unscrambles its four built-in games (DEFAULT_0..3) with
+srand(constant) and rand(), so rand()/rand_r() now follow Darwin's exactly
+(FreeBSD do_rand without weak seeding, the context divided as unsigned).
+With touchHLE's own generator the levels came out as garbage and the game
+sat on its starfield. Every game now gets iOS's rand() sequence.
+
+Also needed to boot and play:
+- UIWindow rootViewController / setRootViewController:
+- cStringUsingEncoding: writes its own terminator (reused memory isn't
+  zeroed)
+- printf: left-justified integers (%-Nd), used on a fresh save
+
+--goat2-pad: tilt and jump in play like Goat Up, the stick-driven pointer
+on the menus (A touches), B quits from the title and game select and goes
+back from the level select, Start pauses, and Y/B/X press RESET, Exit and
+the control type when paused. The pause screen is found by its Exit sign,
+since RESET blinks.
+
+--volume=FACTOR scales an Audio Unit's output (Goat Up 2: 0.5).
+
+TOUCHHLE_GAME_LOG (environment variable) points Goat Up 2's compiled-out
+debug log functions at the host, printing them as GAMELOG lines.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ OPTIONS_HELP.txt                           |  14 ++
+ src/environment.rs                         |   1 +
+ src/frameworks/audio_toolbox/audio_unit.rs |   5 +
+ src/frameworks/foundation/ns_string.rs     |   5 +-
+ src/frameworks/opengles/eagl.rs            |   3 +
+ src/frameworks/uikit.rs                    |   2 +
+ src/frameworks/uikit/ui_view/ui_window.rs  |  34 ++-
+ src/goat2.rs                               | 231 +++++++++++++++++++++
+ src/lib.rs                                 |   1 +
+ src/libc/stdio/printf.rs                   |   8 +-
+ src/libc/stdlib.rs                         |  34 ++-
+ src/options.rs                             |  14 ++
+ src/window.rs                              |  19 +-
+ touchHLE_options.txt                       |   2 +
+ 14 files changed, 354 insertions(+), 19 deletions(-)
+ create mode 100644 src/goat2.rs
+
+diff --git a/OPTIONS_HELP.txt b/OPTIONS_HELP.txt
+index 6449cfda..d838a1ae 100644
+--- a/OPTIONS_HELP.txt
++++ b/OPTIONS_HELP.txt
+@@ -122,6 +122,11 @@ View options:
+         fast_bsinc24 or bsinc24. Low-rate audio sounds gritty with linear;
+         bsinc24 filters it cleanly, as the iPad's own converter does.
+ 
++    --volume=FACTOR
++        (Private fork.) Scales an Audio Unit's sound (a game's own mixer) by
++        FACTOR, from 0 to 1: e.g. --volume=0.5 halves it (Goat Up 2's mix is
++        very loud).
++
+     --starfield-bars
+         (Private fork, Goat Up.) Fills the bars beside the picture with
+         falling stars on black, like the game's own background: soft dim dots
+@@ -137,6 +142,15 @@ View options:
+         paused; Start pauses and unpauses; on the info pages A presses MORE
+         INFO.
+ 
++    --goat2-pad
++        (Private fork, Goat Up 2.) Controller support that follows what's on
++        screen, alongside --left-stick-tilt (the tilt control type): in play
++        A jumps (held for a long jump); on the title A begins and B (or Esc)
++        quits; on the menus the left stick moves a pointer and A touches with
++        it, B quits from the game select and goes BACK from the level select;
++        Start pauses and unpauses; when paused Y is RESET, B is Exit and X
++        changes the control type.
++
+     --left-stick-tilt[=DEGREES]
+         (Private fork.) The same as --right-stick-tilt, on the left stick.
+ 
+diff --git a/src/environment.rs b/src/environment.rs
+index 98d49401..73b7e442 100644
+--- a/src/environment.rs
++++ b/src/environment.rs
+@@ -537,6 +537,7 @@ impl Environment {
+                     env.cpu.regs_mut()[Cpu::SP] = 0xFFFFF000;
+ 
+                     crate::gridrunner::apply_patch(env);
++                    crate::goat2::apply_log_patch(env);
+ 
+                     // Call `+load` method on classes where it's defined.
+                     // TODO: `+load` methods from our image should take priority
+diff --git a/src/frameworks/audio_toolbox/audio_unit.rs b/src/frameworks/audio_toolbox/audio_unit.rs
+index ee2072dd..ca778152 100644
+--- a/src/frameworks/audio_toolbox/audio_unit.rs
++++ b/src/frameworks/audio_toolbox/audio_unit.rs
+@@ -199,6 +199,7 @@ fn AudioUnitGetProperty(
+ 
+ fn AudioOutputUnitStart(env: &mut Environment, ci: AudioUnit) -> OSStatus {
+     let resampler = env.options.audio_resampler;
++    let volume = env.options.volume;
+     let context = env
+         .framework_state
+         .audio_toolbox
+@@ -211,6 +212,10 @@ fn AudioOutputUnitStart(env: &mut Environment, ci: AudioUnit) -> OSStatus {
+         if let Some(resampler) = resampler {
+             context.Sourcei(source, 0x1212, resampler);
+         }
++        // Private fork: --volume (AL_GAIN).
++        if let Some(volume) = volume {
++            context.Sourcef(source, 0x100A, volume);
++        }
+         context.SourcePlay(source);
+         assert_eq!(context.GetError(), 0);
+     }
+diff --git a/src/frameworks/foundation/ns_string.rs b/src/frameworks/foundation/ns_string.rs
+index edd3386f..de25e3ef 100644
+--- a/src/frameworks/foundation/ns_string.rs
++++ b/src/frameworks/foundation/ns_string.rs
+@@ -851,7 +851,10 @@ pub const CLASSES: ClassExports = objc_classes! {
+     let total_size: GuestUSize = bytes_size + null_size;
+     let c_string: MutPtr<u8> = env.mem.alloc(total_size).cast();
+     _ = env.mem.bytes_at_mut(c_string, bytes_size).write(&bytes).unwrap();
+-    assert_eq!(env.mem.read(c_string + total_size - 1), b'\0');
++    // Reused memory isn't guaranteed to be zeroed: write the terminator.
++    for i in bytes_size..total_size {
++        env.mem.write(c_string + i, b'\0');
++    }
+     // NSData will handle releasing the string (it is autoreleased)
+     let _: id = msg_class![env; NSData dataWithBytesNoCopy:(c_string.cast_void())
+                                                     length:total_size];
+diff --git a/src/frameworks/opengles/eagl.rs b/src/frameworks/opengles/eagl.rs
+index e33a3332..be8802d5 100644
+--- a/src/frameworks/opengles/eagl.rs
++++ b/src/frameworks/opengles/eagl.rs
+@@ -319,6 +319,9 @@ pub const CLASSES: ClassExports = objc_classes! {
+     if env.options.minos_pad {
+         crate::minos::frame(env);
+     }
++    if env.options.goat2_pad {
++        crate::goat2::frame(env);
++    }
+     if env.options.exit_button.is_some() {
+         crate::frameworks::uikit::screen_button_frame(env);
+     }
+diff --git a/src/frameworks/uikit.rs b/src/frameworks/uikit.rs
+index 0c2e6d26..dcbbba0b 100644
+--- a/src/frameworks/uikit.rs
++++ b/src/frameworks/uikit.rs
+@@ -157,6 +157,8 @@ pub fn handle_events(env: &mut Environment) -> Option<Instant> {
+                     crate::minos::handle_input(env, input, down)
+                 } else if env.options.goat_pad {
+                     crate::goat::handle_input(env, input, down)
++                } else if env.options.goat2_pad {
++                    crate::goat2::handle_input(env, input, down)
+                 } else {
+                     crate::deflex::handle_input(env, input, down)
+                 }
+diff --git a/src/frameworks/uikit/ui_view/ui_window.rs b/src/frameworks/uikit/ui_view/ui_window.rs
+index 1998df42..be3cfbeb 100644
+--- a/src/frameworks/uikit/ui_view/ui_window.rs
++++ b/src/frameworks/uikit/ui_view/ui_window.rs
+@@ -22,7 +22,7 @@ use crate::frameworks::uikit::ui_device::{
+     UIDeviceOrientationLandscapeLeft, UIDeviceOrientationLandscapeRight,
+     UIDeviceOrientationPortraitUpsideDown,
+ };
+-use crate::objc::{id, msg, msg_class, msg_super, nil, objc_classes, ClassExports};
++use crate::objc::{id, msg, msg_class, msg_super, nil, objc_classes, release, retain, ClassExports};
+ 
+ #[derive(Default)]
+ pub struct State {
+@@ -33,6 +33,9 @@ pub struct State {
+     /// The most recent window which received `makeKeyAndVisible` message.
+     /// Non-retaining!
+     pub key_window: Option<id>,
++    /// Each window's `rootViewController` (window, controller). Retaining
++    /// the controller.
++    pub root_view_controllers: Vec<(id, id)>,
+ }
+ 
+ pub const CLASSES: ClassExports = objc_classes! {
+@@ -130,6 +133,35 @@ pub const CLASSES: ClassExports = objc_classes! {
+     () = msg![env; this setHidden:false];
+ }
+ 
++- (id)rootViewController {
++    env.framework_state.uikit.ui_view.ui_window.root_view_controllers
++        .iter().find(|&&(w, _)| w == this).map_or(nil, |&(_, vc)| vc)
++}
++- (())setRootViewController:(id)vc { // UIViewController*
++    let old: id = msg![env; this rootViewController];
++    if old == vc {
++        return;
++    }
++    retain(env, vc);
++    let list = &mut env.framework_state.uikit.ui_view.ui_window.root_view_controllers;
++    list.retain(|&(w, _)| w != this);
++    if vc != nil {
++        list.push((this, vc));
++    }
++    if old != nil {
++        let old_view: id = msg![env; old view];
++        () = msg![env; old_view removeFromSuperview];
++        release(env, old);
++    }
++    if vc != nil {
++        // As on iOS, the controller's view fills the window.
++        let view: id = msg![env; vc view];
++        let frame: CGRect = msg![env; this bounds];
++        () = msg![env; view setFrame:frame];
++        () = msg![env; this addSubview:view];
++    }
++}
++
+ // We only model the single main screen
+ - (id)screen {
+     msg_class![env; UIScreen mainScreen]
+diff --git a/src/goat2.rs b/src/goat2.rs
+new file mode 100644
+index 00000000..9166e2e9
+--- /dev/null
++++ b/src/goat2.rs
+@@ -0,0 +1,231 @@
++/*
++ * This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at https://mozilla.org/MPL/2.0/.
++ */
++//! Private fork: `--goat2-pad`, controller support for Goat Up 2 that follows
++//! what's on screen. Play is the tilt control type on the left stick
++//! (`--left-stick-tilt`), with A holding a touch to jump. The menus (game and
++//! level select, the editor) have many buttons, so they get the stick-driven
++//! pointer (`Window::set_pad_cursor_enabled`; the window gives A to it while
++//! it's shown). Other buttons are reported as [crate::window::Event::PadInput]
++//! and each press looks at the screen and holds a touch on the right spot for
++//! as long as it's held, or quits.
++//!
++//! Screens are told apart by colour, measured on the user's screenshots and
++//! our own captures (fractions of a box, portrait 768x1024 points):
++//! - pause: the Exit sign, a dark grey face (55,55,55) with light grey
++//!   letters and border (at least 0.60 and 0.15 on 21 paused frames; at most
++//!   0.013 and 0.004 on 84 others). RESET blinks every quarter second, so it
++//!   can't be used.
++//! - level select: the green PLAY button (0.77; at most 0.10 elsewhere)
++//! - game select (play or edit mode): the blue MODE button top right (0.57;
++//!   0.43 on the level select's BACK, so PLAY is checked first)
++//! - play: the red STATUS label bottom left (0.62; 0 elsewhere). The attract
++//!   demo shows it too, where A's touch begins the game like any touch.
++//! - title: the bright green BUCK! sign (0.22; at most 0.016 elsewhere), or
++//!   the attract demo's TOUCH TO BEGIN strip, by its border's right edge
++//!   (0.09-0.13; 0 elsewhere)
++//! - anything else (the editor, end of level, ...) gets the pointer.
++
++use crate::abi::DotDotDot;
++use crate::frameworks::opengles::eagl::read_screen_pixels;
++use crate::frameworks::uikit::{ui_application, ui_touch};
++use crate::gridrunner::fraction;
++use crate::libc::stdio::printf::printf_inner;
++use crate::mem::{ConstPtr, MutPtr, Ptr};
++use crate::window::{Event, FingerId, PadInput};
++use crate::Environment;
++use sdl2::controller::Button;
++use std::cell::RefCell;
++use std::collections::HashMap;
++
++#[derive(Copy, Clone, Debug, PartialEq, Eq)]
++enum Screen {
++    Title,
++    GameSelect,
++    LevelSelect,
++    Play,
++    Pause,
++    Other,
++}
++
++type Rect = (u32, u32, u32, u32);
++const EXIT: Rect = (280, 585, 210, 110);
++const PLAY_BUTTON: Rect = (290, 860, 190, 120);
++const MODE_BUTTON: Rect = (695, 55, 45, 60);
++const STATUS: Rect = (5, 940, 140, 25);
++const BUCK: Rect = (60, 60, 560, 450);
++const STRIP_EDGE: Rect = (750, 905, 14, 70);
++
++// Where to tap (portrait points).
++const TITLE_TAP: (f32, f32) = (384.0, 700.0);
++/// The pause icon (a faint heart in play) and the unpause one are the same.
++const PAUSE_TAP: (f32, f32) = (384.0, 150.0);
++const RESET_TAP: (f32, f32) = (384.0, 410.0);
++const EXIT_TAP: (f32, f32) = (384.0, 638.0);
++const CONTROL_TYPE_TAP: (f32, f32) = (384.0, 840.0);
++const BACK_TAP: (f32, f32) = (717.0, 97.0);
++/// Jump: any touch jumps in the tilt control type; the bottom right is also
++/// the jump side in the touch types.
++const JUMP_TAP: (f32, f32) = (690.0, 960.0);
++
++fn score(env: &mut Environment, rect: Rect, test: impl Fn(u8, u8, u8) -> bool) -> f32 {
++    read_screen_pixels(env, rect).map_or(0.0, |p| fraction(&p, test))
++}
++
++fn recognise(env: &mut Environment) -> Screen {
++    let neutral = |r: u8, g: u8, b: u8| r.abs_diff(g) < 10 && g.abs_diff(b) < 10;
++    let dark_grey = |r: u8, g: u8, b: u8| neutral(r, g, b) && (40..=70).contains(&r);
++    let light_grey = |r: u8, g: u8, b: u8| neutral(r, g, b) && (125..=175).contains(&r);
++    let green = |r: u8, g: u8, b: u8| g > 140 && r < 90 && b < 90;
++    let blue = |r: u8, _g: u8, b: u8| b > 140 && r < 110;
++    let red = |r: u8, g: u8, b: u8| r > 90 && g < 50 && b < 50;
++    let bright_green = |r: u8, g: u8, b: u8| g > 180 && r < 90 && b < 90;
++    let lit = |r: u8, g: u8, b: u8| r.max(g).max(b) > 100;
++    if score(env, EXIT, dark_grey) > 0.3 && score(env, EXIT, light_grey) > 0.06 {
++        return Screen::Pause;
++    }
++    if score(env, PLAY_BUTTON, green) > 0.4 {
++        return Screen::LevelSelect;
++    }
++    if score(env, MODE_BUTTON, blue) > 0.3 {
++        return Screen::GameSelect;
++    }
++    if score(env, STATUS, red) > 0.3 {
++        return Screen::Play;
++    }
++    if score(env, BUCK, bright_green) > 0.1 || score(env, STRIP_EDGE, lit) > 0.05 {
++        return Screen::Title;
++    }
++    Screen::Other
++}
++
++fn wants_pointer(screen: Screen) -> bool {
++    matches!(screen, Screen::GameSelect | Screen::LevelSelect | Screen::Other)
++}
++
++enum Action {
++    Tap((f32, f32)),
++    Quit,
++    Nothing,
++}
++
++fn action(screen: Screen, button: Button) -> Action {
++    match (screen, button) {
++        (Screen::Title, Button::A) => Action::Tap(TITLE_TAP),
++        (Screen::Title | Screen::GameSelect, Button::B) => Action::Quit,
++        (Screen::LevelSelect, Button::B) => Action::Tap(BACK_TAP),
++        (Screen::Play, Button::A) => Action::Tap(JUMP_TAP),
++        (Screen::Play | Screen::Pause, Button::Start) => Action::Tap(PAUSE_TAP),
++        (Screen::Pause, Button::Y) => Action::Tap(RESET_TAP),
++        (Screen::Pause, Button::B) => Action::Tap(EXIT_TAP),
++        (Screen::Pause, Button::X) => Action::Tap(CONTROL_TYPE_TAP),
++        _ => Action::Nothing,
++    }
++}
++
++thread_local! {
++    /// The touch each held button is holding, to let go of when it's released.
++    static HELD: RefCell<HashMap<Button, (FingerId, (f32, f32))>> = RefCell::new(HashMap::new());
++    static FRAMES: RefCell<u32> = const { RefCell::new(0) };
++}
++
++fn release(env: &mut Environment, button: Button) {
++    if let Some((finger, at)) = HELD.with(|h| h.borrow_mut().remove(&button)) {
++        ui_touch::handle_event(env, Event::TouchesUp(HashMap::from([(finger, at)])));
++    }
++}
++
++pub fn handle_input(env: &mut Environment, input: PadInput, down: bool) {
++    let PadInput::Button(button) = input else {
++        return;
++    };
++    if !down {
++        release(env, button);
++        return;
++    }
++    if HELD.with(|h| h.borrow().contains_key(&button)) {
++        return;
++    }
++    let screen = recognise(env);
++    log!("Goat Up 2 pad: {:?} on {:?}", button, screen);
++    match action(screen, button) {
++        Action::Tap(at) => {
++            let finger = FingerId::Pad(button as u8);
++            HELD.with(|h| h.borrow_mut().insert(button, (finger, at)));
++            ui_touch::handle_event(env, Event::TouchesDown(HashMap::from([(finger, at)])));
++        }
++        Action::Quit => {
++            echo!("B pressed on Goat Up 2's title or game select, exiting.");
++            ui_application::exit(env);
++        }
++        Action::Nothing => (),
++    }
++}
++
++/// Called each frame: every few frames, show the pointer on the menus. A
++/// held A (a jump) is let go first, since while the pointer is shown A's
++/// release goes to the pointer.
++pub fn frame(env: &mut Environment) {
++    let n = FRAMES.with(|f| {
++        let mut f = f.borrow_mut();
++        *f += 1;
++        *f
++    });
++    if n % 10 != 0 {
++        return;
++    }
++    let screen = recognise(env);
++    let pointer = wants_pointer(screen);
++    if pointer {
++        let held: Vec<Button> = HELD.with(|h| h.borrow().keys().copied().collect());
++        for button in held {
++            release(env, button);
++        }
++    }
++    env.window_mut().set_pad_cursor_enabled(pointer);
++}
++
++/// The engine's debug log functions (printf-style, compiled to empty
++/// stubs in the release build: `push {r1, r2, r3}; add sp, #0xc; bx lr`).
++const LOG_FUNCTIONS: [u32; 4] = [0x3ce54, 0x3ce5c, 0x3ce64, 0x3ce6c];
++
++/// With the `TOUCHHLE_GAME_LOG` environment variable set, point the engine's
++/// empty debug log functions at [game_log], so its own messages ("Loading
++/// Module.", "MSTO", ...) appear as `GAMELOG` lines. It showed where start-up
++/// stalled when `rand()` didn't match iOS. For debugging only: some messages
++/// may use formats touchHLE's printf doesn't support.
++pub fn apply_log_patch(env: &mut Environment) {
++    if env.bundle.bundle_identifier() != "co.uk.llamasoft.Grunt"
++        || std::env::var_os("TOUCHHLE_GAME_LOG").is_none()
++    {
++        return;
++    }
++    if LOG_FUNCTIONS
++        .iter()
++        .any(|&at| env.mem.read(Ptr::<u16, false>::from_bits(at)) != 0xb40e)
++    {
++        log!("TOUCHHLE_GAME_LOG: unexpected code, is this Goat Up 2 1.0? Not patching.");
++        return;
++    }
++    let host = env.dyld.create_guest_function(
++        &mut env.mem,
++        "_touchHLE_goat2_game_log",
++        &(game_log as fn(&mut Environment, ConstPtr<u8>, DotDotDot)),
++    );
++    for at in LOG_FUNCTIONS {
++        // Thumb-2: ldr.w pc, [pc, #0] (to the A32 host stub), then the literal.
++        let code: MutPtr<u16> = Ptr::from_bits(at);
++        env.mem.write(code, 0xf8df);
++        env.mem.write(code + 1, 0xf000);
++        env.mem.write(Ptr::<u32, true>::from_bits(at + 4), host.addr_with_thumb_bit());
++        env.cpu.invalidate_cache_range(at, 8);
++    }
++    log!("TOUCHHLE_GAME_LOG: printing Goat Up 2's debug log.");
++}
++
++fn game_log(env: &mut Environment, format: ConstPtr<u8>, args: DotDotDot) {
++    let res = printf_inner::<false, _>(env, |mem, idx| mem.read(format + idx), args.start());
++    echo!("GAMELOG {}", String::from_utf8_lossy(&res).trim_end());
++}
+diff --git a/src/lib.rs b/src/lib.rs
+index 1fb812f4..774bcd39 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -43,6 +43,7 @@ mod gles;
+ mod deflex;
+ mod minos;
+ mod goat;
++mod goat2;
+ mod gridrunner;
+ mod image;
+ mod libc;
+diff --git a/src/libc/stdio/printf.rs b/src/libc/stdio/printf.rs
+index 951dfb38..97bc6a98 100644
+--- a/src/libc/stdio/printf.rs
++++ b/src/libc/stdio/printf.rs
+@@ -254,7 +254,6 @@ pub fn printf_inner<const NS_LOG: bool, F: Fn(&Mem, GuestUSize) -> u8>(
+                 }
+             }
+             b'd' | b'i' | b'u' => {
+-                assert!(!left_justified);
+                 // Note: on 32-bit system int and long are i32,
+                 // so single length_modifier is ignored (but not double one!)
+                 let int: i64 = if specifier == b'u' {
+@@ -292,7 +291,12 @@ pub fn printf_inner<const NS_LOG: bool, F: Fn(&Mem, GuestUSize) -> u8>(
+                     format!("{int}")
+                 };
+ 
+-                if pad_width > 0 {
++                if pad_width > 0 && left_justified {
++                    // '-' pads with spaces on the right (and overrides '0').
++                    assert!(!prepend_sign);
++                    let pad_width = pad_width as usize;
++                    write!(&mut res, "{int_with_precision:<pad_width$}").unwrap();
++                } else if pad_width > 0 {
+                     let pad_width = pad_width as usize;
+                     if pad_char == '0' && precision.is_none() {
+                         if prepend_sign {
+diff --git a/src/libc/stdlib.rs b/src/libc/stdlib.rs
+index c2db2338..731ad793 100644
+--- a/src/libc/stdlib.rs
++++ b/src/libc/stdlib.rs
+@@ -21,7 +21,8 @@ pub mod qsort;
+ 
+ #[derive(Default)]
+ pub struct State {
+-    rand: u32,
++    /// `rand()`'s context. `None` until `srand()`, which acts as seed 1.
++    rand: Option<u32>,
+     random: u32,
+     arc4random: u32,
+     fcvt_buf: Option<MutPtr<u8>>,
+@@ -195,7 +196,7 @@ fn prng(state: u32) -> u32 {
+ const RAND_MAX: i32 = i32::MAX;
+ 
+ fn srand(env: &mut Environment, seed: u32) {
+-    env.libc_state.stdlib.rand = seed;
++    env.libc_state.stdlib.rand = Some(seed);
+ }
+ 
+ // BSD's rand() seed function — we just use host system time,
+@@ -206,18 +207,33 @@ fn sranddev(env: &mut Environment) {
+         .unwrap()
+         .as_nanos();
+     let seed = (time ^ (time >> 32)) as u32;
+-    env.libc_state.stdlib.rand = seed;
++    env.libc_state.stdlib.rand = Some(seed);
++}
++
++/// One step of Darwin's `rand()` (FreeBSD's `do_rand()` without weak
++/// seeding: Park-Miller "minimal standard", with the context divided as an
++/// unsigned long). Apps rely on the exact sequence: Goat Up 2 unscrambles
++/// its built-in levels with `srand(constant)` and `rand()`.
++fn darwin_rand_step(ctx: u32) -> u32 {
++    let ctx = if ctx == 0 { 123459876 } else { ctx };
++    let hi = (ctx / 127773) as i32;
++    let lo = (ctx % 127773) as i32;
++    let mut x = (16807 * lo).wrapping_sub(2836 * hi);
++    if x < 0 {
++        x = x.wrapping_add(0x7fffffff);
++    }
++    x as u32
+ }
+ 
+ fn rand(env: &mut Environment) -> i32 {
+-    env.libc_state.stdlib.rand = prng(env.libc_state.stdlib.rand);
+-    (env.libc_state.stdlib.rand as i32) & RAND_MAX
++    let ctx = darwin_rand_step(env.libc_state.stdlib.rand.unwrap_or(1));
++    env.libc_state.stdlib.rand = Some(ctx);
++    (ctx % (RAND_MAX as u32 + 1)) as i32
+ }
+ fn rand_r(env: &mut Environment, seed_ptr: MutPtr<u32>) -> i32 {
+-    let mut seed = env.mem.read(seed_ptr);
+-    seed = prng(seed);
+-    env.mem.write(seed_ptr, seed);
+-    (seed as i32) & RAND_MAX
++    let ctx = darwin_rand_step(env.mem.read(seed_ptr));
++    env.mem.write(seed_ptr, ctx);
++    (ctx % (RAND_MAX as u32 + 1)) as i32
+ }
+ 
+ // BSD's "better" random number generator, with an implementation that is not
+diff --git a/src/options.rs b/src/options.rs
+index 348ecac8..f645b513 100644
+--- a/src/options.rs
++++ b/src/options.rs
+@@ -103,6 +103,8 @@ pub struct Options {
+     pub minos_pad: bool,
+     /// Private fork: see `--goat-pad` in OPTIONS_HELP.txt.
+     pub goat_pad: bool,
++    /// Private fork: see `--goat2-pad` in OPTIONS_HELP.txt.
++    pub goat2_pad: bool,
+     /// Private fork: see `--right-stick-tilt` in OPTIONS_HELP.txt: how far
+     /// the steering wheel turns each way, in degrees.
+     pub right_stick_tilt: Option<f32>,
+@@ -117,6 +119,8 @@ pub struct Options {
+     /// Private fork: see `--audio-resampler` in OPTIONS_HELP.txt: OpenAL
+     /// Soft's `AL_SOURCE_RESAMPLER_SOFT` index.
+     pub audio_resampler: Option<i32>,
++    /// Private fork: see `--volume` in OPTIONS_HELP.txt.
++    pub volume: Option<f32>,
+     /// Private fork: see `--perf-log` in OPTIONS_HELP.txt.
+     pub perf_log: Option<String>,
+     /// Private fork: see `--screenshot-every=` in OPTIONS_HELP.txt.
+@@ -213,11 +217,13 @@ impl Default for Options {
+             edge_bars_texture: None,
+             minos_pad: false,
+             goat_pad: false,
++            goat2_pad: false,
+             right_stick_tilt: None,
+             tilt_on_left_stick: false,
+             ambient_bars: None,
+             starfield_bars: false,
+             audio_resampler: None,
++            volume: None,
+             perf_log: None,
+             screenshot_every: None,
+             hide_cursor: 2.0,
+@@ -376,10 +382,18 @@ impl Options {
+                 .position(|name| name.eq_ignore_ascii_case(value))
+                 .ok_or_else(|| format!("--audio-resampler= must be one of {}", NAMES.join(", ")))?;
+             self.audio_resampler = Some(index as i32);
++        } else if let Some(value) = arg.strip_prefix("--volume=") {
++            let volume: f32 = value.parse().map_err(|_| "--volume= needs a number".to_string())?;
++            if !(0.0..=1.0).contains(&volume) {
++                return Err("--volume= must be between 0 and 1".to_string());
++            }
++            self.volume = Some(volume);
+         } else if arg == "--starfield-bars" {
+             self.starfield_bars = true;
+         } else if arg == "--goat-pad" {
+             self.goat_pad = true;
++        } else if arg == "--goat2-pad" {
++            self.goat2_pad = true;
+         } else if arg == "--left-stick-tilt" {
+             self.right_stick_tilt = Some(40.0);
+             self.tilt_on_left_stick = true;
+diff --git a/src/window.rs b/src/window.rs
+index 7bc8743d..2f891cb6 100644
+--- a/src/window.rs
++++ b/src/window.rs
+@@ -750,13 +750,20 @@ impl Window {
+                 }
+             }
+ 
+-            // Private fork: --minos-pad and --goat-pad take the controller's
+-            // buttons (the sticks stay as they are).
+-            if options.minos_pad || options.goat_pad {
++            // Private fork: --minos-pad, --goat-pad and --goat2-pad take the
++            // controller's buttons (the sticks stay as they are). With
++            // --goat2-pad, A presses the menu pointer while it's shown.
++            if options.minos_pad || options.goat_pad || options.goat2_pad {
+                 if let E::ControllerButtonDown { button, .. } | E::ControllerButtonUp { button, .. } =
+                     &event
+                 {
+                     let down = matches!(event, E::ControllerButtonDown { .. });
++                    if *button == sdl2::controller::Button::A
++                        && (self.pad_cursor_enabled || self.pad_cursor_pressed)
++                    {
++                        self.pad_cursor_press(down);
++                        continue;
++                    }
+                     self.event_queue.push_back(Event::PadInput(PadInput::Button(*button), down));
+                     continue;
+                 }
+@@ -1129,13 +1136,13 @@ impl Window {
+                     keycode: Some(sdl2::keyboard::Keycode::Escape),
+                     repeat: false,
+                     ..
+-                } if options.deflex_pad || options.minos_pad || options.goat_pad => {
++                } if options.deflex_pad || options.minos_pad || options.goat_pad || options.goat2_pad => {
+                     Event::PadInput(PadInput::Button(sdl2::controller::Button::B), true)
+                 }
+                 E::KeyUp {
+                     keycode: Some(sdl2::keyboard::Keycode::Escape),
+                     ..
+-                } if options.deflex_pad || options.minos_pad || options.goat_pad => {
++                } if options.deflex_pad || options.minos_pad || options.goat_pad || options.goat2_pad => {
+                     Event::PadInput(PadInput::Button(sdl2::controller::Button::B), false)
+                 }
+                 E::KeyDown {
+@@ -1189,7 +1196,7 @@ impl Window {
+             }
+         }
+ 
+-        if options.deflex_pad {
++        if options.deflex_pad || options.goat2_pad {
+             self.update_pad_cursor(options);
+             return;
+         }
+diff --git a/touchHLE_options.txt b/touchHLE_options.txt
+index 77ca083f..a8f948c8 100644
+--- a/touchHLE_options.txt
++++ b/touchHLE_options.txt
+@@ -23,3 +23,5 @@ uk.co.llamasoft.minos: --device-family=ipad --dpi-aware --sharp-scaling --stick-
+ 
+ # Goat Up
+ uk.co.llamasoft.Goat: --device-family=ipad --dpi-aware --sharp-scaling --fake-classes=OF --goat-pad --left-stick-tilt=20 --deadzone=0.12 --starfield-bars
++# Goat Up 2
++co.uk.llamasoft.Grunt: --device-family=ipad --dpi-aware --sharp-scaling --audio-resampler=bsinc24 --volume=0.5 --goat2-pad --left-stick-tilt=20 --deadzone=0.12 --starfield-bars

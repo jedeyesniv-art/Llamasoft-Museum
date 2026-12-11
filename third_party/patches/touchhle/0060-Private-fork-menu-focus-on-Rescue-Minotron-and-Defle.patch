@@ -1,0 +1,297 @@
+From c285e16377269f95d26480559be9abb1d3cb9ad3 Mon Sep 17 00:00:00 2001
+From: John <326213404+jedeyesniv-art@users.noreply.github.com>
+Date: Sat, 14 Nov 2026 11:07:20 +0000
+Subject: [PATCH 60/64] Private fork: menu focus on Rescue, Minotron and
+ Deflex; softer tint, no border
+
+Rescue: main menu, INFO, level select, pause; Minotron: main menu, level
+select, INFO, pause; Deflex: pause and end of level. B goes back a page
+(BACK) or resumes (pause). The tint multiplies by (1, 0.45, 0.45) so
+coloured text stays readable.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/deflex.rs       | 34 +++++++++++++++++++++++++--
+ src/gles/present.rs |  4 ++--
+ src/minotron.rs     | 57 ++++++++++++++++++++++++++++++++++++++++++---
+ src/rescue.rs       | 56 +++++++++++++++++++++++++++++++++++++++++---
+ 4 files changed, 141 insertions(+), 10 deletions(-)
+
+diff --git a/src/deflex.rs b/src/deflex.rs
+index e5de5c7e..9ccc99b7 100644
+--- a/src/deflex.rs
++++ b/src/deflex.rs
+@@ -58,6 +58,19 @@ const END_QUIT: (f32, f32) = (512.0, 720.0);
+ const END_NEXT_OR_PLAY: (f32, f32) = (933.0, 720.0);
+ const TITLE_TAP: (f32, f32) = (512.0, 384.0);
+ 
++/// Menu focus (`menu_focus.rs`): the pause and end-of-level buttons
++/// (landscape points, measured on the user's screenshots).
++const FOCUS_PAUSE: [[f32; 4]; 3] = [
++    [420.0, 262.0, 192.0, 86.0], // RESUME
++    [428.0, 496.0, 176.0, 92.0], // RETRY
++    [428.0, 608.0, 176.0, 92.0], // QUIT
++];
++const FOCUS_END: [[f32; 4]; 3] = [
++    [0.0, 680.0, 180.0, 88.0],   // RETRY
++    [428.0, 680.0, 170.0, 88.0], // QUIT
++    [846.0, 680.0, 178.0, 88.0], // NEXT
++];
++
+ fn score(env: &mut Environment, rect: Rect, test: impl Fn(u8, u8, u8) -> bool) -> f32 {
+     let rect = from_view_rect(env, rect);
+     read_screen_pixels(env, rect).map_or(0.0, |p| fraction(&p, test))
+@@ -167,7 +180,8 @@ fn action(screen: Screen, input: PadInput) -> Action {
+         (Screen::Play, Some(Button::Start)) => Action::Tap(PAUSE_ICON),
+         (Screen::Play, _) if left_paddle => Action::Tap(LEFT_PADDLE),
+         (Screen::Play, _) if right_paddle => Action::Tap(RIGHT_PADDLE),
+-        (Screen::Pause, Some(Button::Start)) => Action::Tap(RESUME),
++        (Screen::Pause, Some(Button::Start | Button::B)) => Action::Tap(RESUME),
++        (Screen::EndOfLevel, Some(Button::B)) => Action::Tap(END_QUIT),
+         (Screen::Pause, Some(Button::X)) => Action::Tap(PAUSE_RETRY),
+         (Screen::Pause, Some(Button::Back)) => Action::Tap(PAUSE_QUIT),
+         (Screen::EndOfLevel, Some(Button::X)) => Action::Tap(END_RETRY),
+@@ -205,6 +219,11 @@ pub fn handle_input(env: &mut Environment, input: PadInput, down: bool) {
+     // direction when the pointer comes and goes) lifts the old touch first:
+     // UIKit asserts on a finger going down twice while another is held.
+     release(env, input);
++    if let PadInput::Button(button) = input {
++        if crate::menu_focus::handle_button(env, button, down) || !down {
++            return;
++        }
++    }
+     if !down {
+         return;
+     }
+@@ -233,10 +252,21 @@ pub fn frame(env: &mut Environment) {
+         *f += 1;
+         *f
+     });
++    crate::menu_focus::frame(env);
+     if n % 10 != 0 {
+         return;
+     }
+-    let on_level_select = recognise_held(env) == Screen::LevelSelect;
++    let screen = recognise_held(env);
++    let focus: Option<(u32, &[[f32; 4]], usize)> = match screen {
++        Screen::Pause => Some((1, &FOCUS_PAUSE, 0)),
++        Screen::EndOfLevel => Some((2, &FOCUS_END, 2)),
++        _ => None,
++    };
++    crate::menu_focus::set(env, focus);
++    if focus.is_some() {
++        return;
++    }
++    let on_level_select = screen == Screen::LevelSelect;
+     if on_level_select {
+         // The pointer takes the stick over, so the stick's paddle touch
+         // would never be lifted.
+diff --git a/src/gles/present.rs b/src/gles/present.rs
+index fa6a9232..3e0c99f9 100644
+--- a/src/gles/present.rs
++++ b/src/gles/present.rs
+@@ -911,7 +911,7 @@ pub unsafe fn upload_banner(gles: &mut dyn GLES, pixels: &[u8], (width, height):
+ /// Private fork, menu focus (`menu_focus.rs`): turn the focused button red,
+ /// pulsing gently. `rect` is in window pixels (left, top, right, bottom, top
+ /// measured from the top), `viewport` the picture's. Two passes: multiply
+-/// by red (its other colours fall to a quarter), then add red, so dark parts
++/// by red (its other colours fall to under half, so coloured text stays readable), then add red, so dark parts
+ /// glow dark red and light ones go bright red. Called after [present_frame],
+ /// whose state `eagl.rs` puts back afterwards.
+ pub unsafe fn draw_menu_focus(gles: &mut dyn GLES, viewport: (u32, u32, u32, u32), rect: [f32; 4]) {
+@@ -936,7 +936,7 @@ pub unsafe fn draw_menu_focus(gles: &mut dyn GLES, viewport: (u32, u32, u32, u32
+     let fill = quad(rect);
+     gles.VertexPointer(2, gles11::FLOAT, 0, fill.as_ptr() as *const GLvoid);
+     gles.BlendFunc(gles11::ZERO, gles11::SRC_COLOR);
+-    gles.Color4f(1.0, 0.25, 0.25, 1.0);
++    gles.Color4f(1.0, 0.45, 0.45, 1.0);
+     gles.DrawArrays(gles11::TRIANGLES, 0, 6);
+     gles.BlendFunc(gles11::ONE, gles11::ONE);
+     let glow = 0.30 + 0.20 * pulse;
+diff --git a/src/minotron.rs b/src/minotron.rs
+index 3c6a9cc0..0c2f3f14 100644
+--- a/src/minotron.rs
++++ b/src/minotron.rs
+@@ -108,6 +108,36 @@ const QUIT_GAME: (f32, f32) = (541.0, 607.0);
+ /// BACK on the info page and the level select (INFO on the main menu).
+ const BACK: (f32, f32) = (263.0, 684.0);
+ 
++/// Menu focus (`menu_focus.rs`): each screen's buttons (landscape points,
++/// measured on the user's screenshots). Taps go to their centres.
++const FOCUS_MAIN_MENU: [[f32; 4]; 5] = [
++    [0.0, 0.0, 1024.0, 136.0],    // TOUCH TO SELECT GAME MODE
++    [0.0, 192.0, 416.0, 94.0],    // PLAY ENDURANCE
++    [466.0, 192.0, 558.0, 94.0],  // CONTROL
++    [0.0, 634.0, 512.0, 134.0],   // INFO
++    [512.0, 634.0, 512.0, 134.0], // PLAY
++];
++const FOCUS_LEVEL_SELECT: [[f32; 4]; 6] = [
++    [0.0, 196.0, 76.0, 90.0],     // -
++    [118.0, 196.0, 90.0, 90.0],   // --
++    [808.0, 196.0, 114.0, 90.0],  // ++
++    [964.0, 196.0, 60.0, 90.0],   // +
++    [0.0, 634.0, 512.0, 134.0],   // BACK
++    [512.0, 634.0, 512.0, 134.0], // START
++];
++/// ABOUT LLAMASOFT, MINOTAUR PROJECT, ABOUT MINOTRON, the eight audio
++/// levels, BACK.
++fn focus_info() -> Vec<[f32; 4]> {
++    let mut b = vec![[0.0, 0.0, 512.0, 158.0], [512.0, 0.0, 512.0, 158.0], [0.0, 196.0, 1024.0, 156.0]];
++    b.extend([143.0, 247.0, 354.0, 457.0, 560.0, 662.0, 767.0, 865.0].map(|x| [x - 40.0, 384.0, 80.0, 96.0]));
++    b.push([0.0, 612.0, 512.0, 156.0]);
++    b
++}
++const FOCUS_PAUSE: [[f32; 4]; 2] = [
++    [302.0, 297.0, 484.0, 120.0], // UNPAUSE
++    [302.0, 554.0, 484.0, 120.0], // QUIT GAME
++];
++
+ pub fn apply_patch(env: &mut Environment) {
+     if !env.options.minotron_pad || env.bundle.bundle_identifier() != BUNDLE_ID {
+         return;
+@@ -364,12 +394,24 @@ pub fn frame(env: &mut Environment) {
+             log!("Minotron pad: screen {:?}", screen);
+         }
+         let play = screen == Screen::Play;
+-        env.window_mut().set_pad_cursor_enabled(!play && screen != Screen::GameOver);
++        let info = focus_info();
++        let focus: Option<(u32, &[[f32; 4]], usize)> = match screen {
++            Screen::MainMenu => Some((1, &FOCUS_MAIN_MENU, 4)),
++            Screen::LevelSelect => Some((2, &FOCUS_LEVEL_SELECT, 5)),
++            Screen::Info => Some((3, &info, 2)),
++            Screen::Pause => Some((4, &FOCUS_PAUSE, 0)),
++            _ => None,
++        };
++        crate::menu_focus::set(env, focus);
++        if focus.is_none() {
++            env.window_mut().set_pad_cursor_enabled(!play && screen != Screen::GameOver);
++        }
+         // Play's black field and colourful sprites make a messy glow: black
+         // bars there, the glow everywhere else.
+         env.window_mut().set_ambient_bars_off(matches!(screen, Screen::Play | Screen::Pause | Screen::GameOver));
+     }
+ 
++    crate::menu_focus::frame(env);
+     let (fire, icade, ticking) = STATE.with(|s| {
+         let s = s.borrow();
+         let ticking = s.last_tick.is_some_and(|t| s.frames.saturating_sub(t) <= 2);
+@@ -412,8 +454,9 @@ fn action(screen: Screen, button: Button) -> Action {
+         (Screen::Pause, B::Back) => Action::Tap(QUIT_GAME),
+         (Screen::MainMenu, B::Back) => Action::Quit,
+         (Screen::Launch, B::Back | B::B) => Action::Quit,
+-        (Screen::Info | Screen::LevelSelect, B::Back) => Action::Tap(BACK),
+-        (Screen::Other, B::Back) => Action::Icade(ICADE_A),
++        (Screen::Info | Screen::LevelSelect, B::Back | B::B) => Action::Tap(BACK),
++        (Screen::Pause, B::B) => Action::Tap(UNPAUSE),
++        (Screen::Other, B::Back | B::B) => Action::Icade(ICADE_A),
+         _ => Action::Nothing,
+     }
+ }
+@@ -427,8 +470,16 @@ pub fn handle_input(env: &mut Environment, input: PadInput, down: bool) {
+         if let Some((finger, at)) = STATE.with(|s| s.borrow_mut().held_touches.remove(&input)) {
+             ui_touch::handle_event(env, Event::TouchesUp(HashMap::from([(finger, at)])));
+         }
++        if let PadInput::Button(button) = input {
++            crate::menu_focus::handle_button(env, button, false);
++        }
+         return;
+     }
++    if let PadInput::Button(button) = input {
++        if crate::menu_focus::handle_button(env, button, true) {
++            return;
++        }
++    }
+     // A goes to the pointer outside play and game over (the window takes
+     // it), and does nothing in play; the left stick's left/right events only come in play,
+     // where the stick moves.
+diff --git a/src/rescue.rs b/src/rescue.rs
+index 6a5d2de6..551a6038 100644
+--- a/src/rescue.rs
++++ b/src/rescue.rs
+@@ -202,6 +202,34 @@ const BOX_X: [f32; 8] = [137.0, 240.0, 343.0, 446.0, 548.0, 651.0, 754.0, 857.0]
+ const LEVEL_ROW_Y: f32 = 240.0;
+ const AUDIO_ROW_Y: f32 = 592.0;
+ 
++/// Menu focus (`menu_focus.rs`): each screen's buttons (landscape points,
++/// measured on the user's screenshots). Taps go to their centres.
++const FOCUS_MAIN_MENU: [[f32; 4]; 3] = [
++    [0.0, 0.0, 1024.0, 160.0],   // TOUCH TO SELECT GAME
++    [0.0, 608.0, 512.0, 160.0],  // INFO
++    [512.0, 608.0, 512.0, 160.0], // PLAY
++];
++const FOCUS_INFO: [[f32; 4]; 4] = [
++    [0.0, 0.0, 512.0, 160.0],    // ABOUT LLAMASOFT
++    [512.0, 0.0, 512.0, 160.0],  // MINOTAUR PROJECT
++    [0.0, 206.0, 1024.0, 146.0], // ABOUT SOLAR MINOTAUR RESCUE FRENZY
++    [0.0, 608.0, 512.0, 160.0],  // BACK
++];
++
++/// The level select: number of players, the eight levels, SURVIVAL, BACK,
++/// START; the pause screen: UNPAUSE, QUIT GAME and the eight audio levels.
++fn focus_level_select() -> Vec<[f32; 4]> {
++    let mut b = vec![[0.0, 0.0, 1024.0, 170.0]];
++    b.extend(BOX_X.iter().map(|&x| [x - 40.0, 195.0, 80.0, 90.0]));
++    b.extend([[312.0, 416.0, 422.0, 96.0], [0.0, 608.0, 512.0, 160.0], [512.0, 608.0, 512.0, 160.0]]);
++    b
++}
++fn focus_pause() -> Vec<[f32; 4]> {
++    let mut b = vec![[300.0, 160.0, 420.0, 96.0], [300.0, 416.0, 420.0, 96.0]];
++    b.extend(BOX_X.iter().map(|&x| [x - 38.0, 544.0, 76.0, 96.0]));
++    b
++}
++
+ /// The virtual finger's tuning: the PC beta's ini as the user settled it.
+ const TOUCH_AREA: (f32, f32, f32, f32) = (0.55, 0.55, 0.97, 0.95);
+ const TOUCH_DEAD: f32 = 0.2;
+@@ -360,6 +388,7 @@ fn action(screen: Screen, input: PadInput) -> Action {
+         (Screen::Play, Some(B::A)) => Action::Tap(MIDDLE),
+         (Screen::Pause, Some(B::Start)) => Action::Tap(UNPAUSE),
+         (Screen::Pause, Some(B::Back)) => Action::Tap(QUIT_GAME),
++        (Screen::Pause, Some(B::B)) => Action::Tap(UNPAUSE),
+         (Screen::Pause, _) if left => Action::Step { row_y: AUDIO_ROW_Y, by: -1 },
+         (Screen::Pause, _) if right => Action::Step { row_y: AUDIO_ROW_Y, by: 1 },
+         _ => Action::Nothing,
+@@ -408,8 +437,16 @@ pub fn handle_input(env: &mut Environment, input: PadInput, down: bool) {
+         if let Some((finger, at)) = STATE.with(|s| s.borrow_mut().held.remove(&input)) {
+             ui_touch::handle_event(env, Event::TouchesUp(HashMap::from([(finger, at)])));
+         }
++        if let PadInput::Button(button) = input {
++            crate::menu_focus::handle_button(env, button, false);
++        }
+         return;
+     }
++    if let PadInput::Button(button) = input {
++        if crate::menu_focus::handle_button(env, button, true) {
++            return;
++        }
++    }
+     let screen = screen_now(env);
+     let action = action(screen, input);
+     if !matches!((input, &action), (PadInput::StickLeft | PadInput::StickRight, Action::Nothing)) {
+@@ -486,10 +523,23 @@ pub fn frame(env: &mut Environment) {
+         // and menus.
+         let black = matches!(screen, Screen::Play | Screen::Pause | Screen::Attract);
+         env.window_mut().set_ambient_bars_off(black);
+-        // The pointer everywhere but play (the window gives it A and the
+-        // left stick while it's shown).
+-        env.window_mut().set_pad_cursor_enabled(screen != Screen::Play);
++        // The red highlight on screens with buttons; elsewhere the pointer
++        // everywhere but play (the window gives it A and the left stick
++        // while it's shown; the text pages scroll by dragging).
++        let (level_select, pause) = (focus_level_select(), focus_pause());
++        let focus: Option<(u32, &[[f32; 4]], usize)> = match screen {
++            Screen::MainMenu => Some((1, &FOCUS_MAIN_MENU, 2)),
++            Screen::Info => Some((2, &FOCUS_INFO, 2)),
++            Screen::LevelSelect => Some((3, &level_select, level_select.len() - 1)),
++            Screen::Pause => Some((4, &pause, 0)),
++            _ => None,
++        };
++        crate::menu_focus::set(env, focus);
++        if focus.is_none() {
++            env.window_mut().set_pad_cursor_enabled(screen != Screen::Play);
++        }
+     }
++    crate::menu_focus::frame(env);
+     finger_frame(env);
+ }
+ 

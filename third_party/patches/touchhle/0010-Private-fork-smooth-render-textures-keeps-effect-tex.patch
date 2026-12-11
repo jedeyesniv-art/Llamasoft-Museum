@@ -1,0 +1,227 @@
+From ac5da2d9d68f01a960401b7602aa8f76a6ab1700 Mon Sep 17 00:00:00 2001
+From: John <326213404+jedeyesniv-art@users.noreply.github.com>
+Date: Sun, 25 Oct 2026 10:33:35 +0000
+Subject: [PATCH 10/64] Private fork: --smooth-render-textures keeps effect
+ textures filtered
+
+With --nearest-textures, textures attached to a framebuffer (Gridrunner's
+glows and trails, drawn small and stretched) get back the filters the app
+asked for, so only the artwork is made sharp. Requested filters are
+remembered per texture and forgotten when the texture is deleted.
+Gridrunner options use it.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ OPTIONS_HELP.txt                      |  5 ++
+ src/frameworks/opengles.rs            |  6 +-
+ src/frameworks/opengles/gles_guest.rs | 87 ++++++++++++++++++++++++---
+ src/options.rs                        |  6 ++
+ touchHLE_options.txt                  |  2 +-
+ 5 files changed, 97 insertions(+), 9 deletions(-)
+
+diff --git a/OPTIONS_HELP.txt b/OPTIONS_HELP.txt
+index 7c5d2ce8..ad7ae699 100644
+--- a/OPTIONS_HELP.txt
++++ b/OPTIONS_HELP.txt
+@@ -47,6 +47,11 @@ View options:
+         textures. Can make pixel art sharper, but may make effects that rely
+         on smooth filtering (glows, blurs) look blocky.
+ 
++    --smooth-render-textures
++        (Private fork.) With --nearest-textures, leave textures the app draws
++        into (render targets, often used for glows and trails) filtered the way
++        the app asked, so only the game's artwork is made sharp.
++
+     --scale-hack=...
+         Set a scaling factor for the window. touchHLE will attempt to run the
+         app with an increased internal resolution. This is a hack and there's
+diff --git a/src/frameworks/opengles.rs b/src/frameworks/opengles.rs
+index 2e1c2a69..8eadd48a 100644
+--- a/src/frameworks/opengles.rs
++++ b/src/frameworks/opengles.rs
+@@ -12,7 +12,7 @@
+ mod eagl;
+ mod gles_guest;
+ 
+-use touchHLE_gl_bindings::gles11::types::GLenum;
++use touchHLE_gl_bindings::gles11::types::{GLenum, GLint, GLuint};
+ 
+ use crate::mem::ConstPtr;
+ 
+@@ -29,6 +29,10 @@ pub struct State {
+     /// Current EAGLContext for each thread
+     current_ctxs: std::collections::HashMap<crate::ThreadId, Option<crate::objc::id>>,
+     strings_cache: std::collections::HashMap<GLenum, ConstPtr<u8>>,
++    /// Private fork, `--smooth-render-textures`: textures attached to a
++    /// framebuffer, and the (min, mag) filters the app asked for per texture.
++    render_textures: std::collections::HashSet<GLuint>,
++    requested_filters: std::collections::HashMap<GLuint, (Option<GLint>, Option<GLint>)>,
+ }
+ impl State {
+     fn current_ctx_for_thread(&mut self, thread: crate::ThreadId) -> &mut Option<crate::objc::id> {
+diff --git a/src/frameworks/opengles/gles_guest.rs b/src/frameworks/opengles/gles_guest.rs
+index 259bbdb2..a9d7bd17 100644
+--- a/src/frameworks/opengles/gles_guest.rs
++++ b/src/frameworks/opengles/gles_guest.rs
+@@ -955,7 +955,15 @@ fn glDeleteTextures(env: &mut Environment, n: GLsizei, textures: ConstPtr<GLuint
+         let n_usize: GuestUSize = n.try_into().unwrap();
+         let textures = mem.ptr_at(textures, n_usize);
+         unsafe { gles.DeleteTextures(n, textures) }
+-    })
++    });
++    // Private fork: names can be reused, so forget what we knew about them.
++    let n_usize: GuestUSize = n.try_into().unwrap();
++    for i in 0..n_usize {
++        let texture = env.mem.read(textures + i);
++        let state = &mut env.framework_state.opengles;
++        state.render_textures.remove(&texture);
++        state.requested_filters.remove(&texture);
++    }
+ }
+ fn glActiveTexture(env: &mut Environment, texture: GLenum) {
+     with_ctx_and_mem(env, |gles, _mem| unsafe { gles.ActiveTexture(texture) })
+@@ -980,16 +988,77 @@ fn nearest_filter(param: GLint) -> GLint {
+     }) as GLint
+ }
+ 
++/// `--smooth-render-textures` (private fork): the texture bound to
++/// `GL_TEXTURE_2D` on the active unit.
++fn bound_texture(env: &mut Environment) -> GLuint {
++    with_ctx_and_mem(env, |gles, _mem| unsafe {
++        let mut texture = 0;
++        gles.GetIntegerv(gles11::TEXTURE_BINDING_2D, &mut texture);
++        texture as GLuint
++    })
++}
++
++fn bound_texture_is_render_texture(env: &mut Environment) -> bool {
++    let texture = bound_texture(env);
++    env.framework_state
++        .opengles
++        .render_textures
++        .contains(&texture)
++}
++
++/// `--smooth-render-textures` (private fork): remember the filter the app
++/// asked for on the bound texture, and say whether to leave it as it is.
++fn keep_filter(env: &mut Environment, pname: GLenum, param: GLint) -> bool {
++    let texture = bound_texture(env);
++    let state = &mut env.framework_state.opengles;
++    let requested = state.requested_filters.entry(texture).or_default();
++    if pname == gles11::TEXTURE_MIN_FILTER {
++        requested.0 = Some(param);
++    } else {
++        requested.1 = Some(param);
++    }
++    state.render_textures.contains(&texture)
++}
++
++/// `--smooth-render-textures` (private fork): give a texture that has just
++/// been attached to a framebuffer back the filters the app asked for.
++fn mark_render_texture(env: &mut Environment, texture: GLuint) {
++    let state = &mut env.framework_state.opengles;
++    if !state.render_textures.insert(texture) {
++        return;
++    }
++    let (min, mag) = state
++        .requested_filters
++        .get(&texture)
++        .copied()
++        .unwrap_or_default();
++    // GL_LINEAR is the default magnification filter.
++    let mag = mag.unwrap_or(gles11::LINEAR as _);
++    with_ctx_and_mem(env, |gles, _mem| unsafe {
++        let mut old_texture = 0;
++        gles.GetIntegerv(gles11::TEXTURE_BINDING_2D, &mut old_texture);
++        gles.BindTexture(gles11::TEXTURE_2D, texture);
++        if let Some(min) = min {
++            gles.TexParameteri(gles11::TEXTURE_2D, gles11::TEXTURE_MIN_FILTER, min);
++        }
++        gles.TexParameteri(gles11::TEXTURE_2D, gles11::TEXTURE_MAG_FILTER, mag);
++        gles.BindTexture(gles11::TEXTURE_2D, old_texture as GLuint);
++    })
++}
++
+ fn glTexParameteri(env: &mut Environment, target: GLenum, pname: GLenum, param: GLint) {
+     // So long as we haven't implemented glDrawTexOES yet, we can just ignore
+     // this parameter, because it doesn't do anything for normal texture use.
+     if pname == gles11::TEXTURE_CROP_RECT_OES {
+         return;
+     }
+-    let param = if env.options.nearest_textures
+-        && (pname == gles11::TEXTURE_MIN_FILTER || pname == gles11::TEXTURE_MAG_FILTER)
+-    {
+-        nearest_filter(param)
++    let is_filter = pname == gles11::TEXTURE_MIN_FILTER || pname == gles11::TEXTURE_MAG_FILTER;
++    let param = if env.options.nearest_textures && is_filter {
++        if env.options.smooth_render_textures && keep_filter(env, pname, param) {
++            param
++        } else {
++            nearest_filter(param)
++        }
+     } else {
+         param
+     };
+@@ -1085,7 +1154,8 @@ fn glTexImage2D(
+     type_: GLenum,
+     pixels: ConstVoidPtr,
+ ) {
+-    let nearest_textures = env.options.nearest_textures;
++    let nearest_textures = env.options.nearest_textures
++        && !(env.options.smooth_render_textures && bound_texture_is_render_texture(env));
+     with_ctx_and_mem(env, |gles, mem| unsafe {
+         if nearest_textures && level == 0 {
+             gles.TexParameteri(target, gles11::TEXTURE_MAG_FILTER, gles11::NEAREST as _);
+@@ -1330,7 +1400,10 @@ fn glFramebufferTexture2DOES(
+ ) {
+     with_ctx_and_mem(env, |gles, _mem| unsafe {
+         gles.FramebufferTexture2DOES(target, attachment, textarget, texture, level)
+-    })
++    });
++    if env.options.nearest_textures && env.options.smooth_render_textures && texture != 0 {
++        mark_render_texture(env, texture);
++    }
+ }
+ fn glGetFramebufferAttachmentParameterivOES(
+     env: &mut Environment,
+diff --git a/src/options.rs b/src/options.rs
+index df709831..681e7f72 100644
+--- a/src/options.rs
++++ b/src/options.rs
+@@ -76,6 +76,9 @@ pub struct Options {
+     pub nearest_present: bool,
+     /// Private fork: force nearest-neighbour filtering of app textures.
+     pub nearest_textures: bool,
++    /// Private fork: with `nearest_textures`, leave the filtering of textures
++    /// the app renders into as the app set it.
++    pub smooth_render_textures: bool,
+     pub device_family: Option<DeviceFamily>,
+     pub initial_orientation: DeviceOrientation,
+     pub scale_hack: NonZeroU32,
+@@ -153,6 +156,7 @@ impl Default for Options {
+             move_to_margin: Vec::new(),
+             margin_scale: 1.5,
+             nearest_textures: false,
++            smooth_render_textures: false,
+             device_family: None,
+             initial_orientation: DeviceOrientation::Portrait,
+             scale_hack: NonZeroU32::new(1).unwrap(),
+@@ -241,6 +245,8 @@ impl Options {
+             self.nearest_present = true;
+         } else if arg == "--nearest-textures" {
+             self.nearest_textures = true;
++        } else if arg == "--smooth-render-textures" {
++            self.smooth_render_textures = true;
+         } else if arg == "--upside-down" {
+             self.initial_orientation = DeviceOrientation::PortraitUpsideDown;
+         } else if arg == "--landscape-left" {
+diff --git a/touchHLE_options.txt b/touchHLE_options.txt
+index 01ee04c9..2774ac86 100644
+--- a/touchHLE_options.txt
++++ b/touchHLE_options.txt
+@@ -6,4 +6,4 @@
+ #   --move-to-margin= / --margin-scale=     scores shown beside the game
+ # Lines starting with # are ignored.
+ 
+-uk.co.llamasoft.gridrunner: --device-family=ipad --disable-analog-stick-tilt-controls --stick-to-icade --icade-analog=0.1,1.35 --mouse-to-swipe=1 --swipe-origin=384,620 --button-to-touch=A,384,800 --button-to-touch=Y,384,432 --button-to-touch=DPadLeft,58,432 --button-to-touch=DPadRight,710,432 --button-to-touch=Start,384,307 --button-to-rotate=Back --landscape-button-to-touch=Start,512,285 --deadzone=0.18 --dpi-aware --nearest-present --nearest-textures --integer-scaling --landscape-fill-screen --bezel=gridrunner_bezel.png --move-to-margin=60,6,190,62 --move-to-margin=250,6,295,62 --move-to-margin=600,6,168,62 --fullscreen
++uk.co.llamasoft.gridrunner: --device-family=ipad --disable-analog-stick-tilt-controls --stick-to-icade --icade-analog=0.1,1.35 --mouse-to-swipe=1 --swipe-origin=384,620 --button-to-touch=A,384,800 --button-to-touch=Y,384,432 --button-to-touch=DPadLeft,58,432 --button-to-touch=DPadRight,710,432 --button-to-touch=Start,384,307 --button-to-rotate=Back --landscape-button-to-touch=Start,512,285 --deadzone=0.18 --dpi-aware --nearest-present --nearest-textures --smooth-render-textures --integer-scaling --landscape-fill-screen --bezel=gridrunner_bezel.png --move-to-margin=60,6,190,62 --move-to-margin=250,6,295,62 --move-to-margin=600,6,168,62 --fullscreen

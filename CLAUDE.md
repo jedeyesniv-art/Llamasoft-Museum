@@ -35,6 +35,18 @@ Llamasoft Steam library. Name chosen to set it apart from official releases ("a 
   joined to the launcher by a small table (as kAtariGames) and our menu through an adapter (as blmenu); avoid
   spreading one collection's code into the shared files. Master volume: at the END, for every game in the pack.
 
+## Owner decision 2026-12-11: the Minotaur Project folded in (C:\Gridios, Minotaur Project Remastered)
+- Its nine iOS games (2011-2013) are panels here, run by OUR touchHLE: upstream touchHLE @ ca1de89c + the fork's commits
+  as patches (third_party/patches/touchhle; tools/get_third_party.sh fetches, applies, adds Boost 1.81 for dynarmic;
+  tools/minotaur/build_touchhle.bat -> build\touchhle\touchHLE.exe, from build.bat). touchHLE takes no AI-written
+  code: the patches are never offered upstream. Patch authors use the GitHub no-reply address, never the owner's email.
+- Owner's choices: the games' menus IN THE GAME (our menu over it, the launcher hosting it: Back / Esc; touchHLE
+  --launcher-menu leaves them to us, F7 from our menu is the game's Back); patches + fetch script; of the MPR
+  launcher's extras only high scores + achievements come over (no phone home screen, no two-player, no Windows
+  betas). Phone as touchscreen: the game serves the page (--touch-remote, port 8765); its QR code beside our menu.
+- src/minotaur (table, options, menus, QR), docs/minotaur (MPR's notes), Minotaur\ (IPAs + bezels, not in git),
+  saves in userdata\minotaur (touchHLE --userdata=, our patch).
+
 ## Shipping rules
 - The 8-bit images: shipped in the release (the 1996 Llamasoft readme in each zip: "considered by Llamasoft to be in the
   public domain"; and the owner has Llamasoft's blessing). Never in git.

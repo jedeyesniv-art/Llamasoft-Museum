@@ -1,0 +1,573 @@
+From a73b4f0e55014878d16ab4a3c644fd0b9d3d5a1e Mon Sep 17 00:00:00 2001
+From: John <326213404+jedeyesniv-art@users.noreply.github.com>
+Date: Sat, 14 Nov 2026 11:49:36 +0000
+Subject: [PATCH 62/64] Private fork: --speed-adjust, the player's ship speed
+ on the pause screen
+
+Gridrunner, Super Ox Wars and Minotron: LT/RT on the pause screen step the
+speed (50-150%) on top of our tuning, shown on a card at the bottom of the
+picture (achievements::render_card, present::draw_card) and kept per game
+in touchHLE_speed.txt. The user's choices are the new 100%: Gridrunner
+--icade-analog=0.12,1.782, Super Ox Wars 0.18,1.2, Minotron 0.9 of the
+game's top speed.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ OPTIONS_HELP.txt                |   7 ++
+ src/achievements.rs             |  31 ++++--
+ src/frameworks/opengles/eagl.rs |  23 +++++
+ src/gles/present.rs             |  22 +++-
+ src/gridrunner.rs               |  23 ++++-
+ src/lib.rs                      |   1 +
+ src/minotron.rs                 |  16 ++-
+ src/options.rs                  |   5 +
+ src/speed.rs                    | 171 ++++++++++++++++++++++++++++++++
+ src/window.rs                   |   8 ++
+ touchHLE_options.txt            |   6 +-
+ 11 files changed, 292 insertions(+), 21 deletions(-)
+ create mode 100644 src/speed.rs
+
+diff --git a/OPTIONS_HELP.txt b/OPTIONS_HELP.txt
+index bfd1522a..c91d68dc 100644
+--- a/OPTIONS_HELP.txt
++++ b/OPTIONS_HELP.txt
+@@ -243,6 +243,13 @@ View options:
+         touchHLE from the screens --exit-button quits from (title, splash, main
+         menu) and does nothing anywhere else, e.g. --quit-button=B.
+ 
++    --speed-adjust
++        (Private fork: Gridrunner, Super Ox Wars, Minotron 2112 iOS.) On the
++        game's pause screen, LT and RT make the ship slower or faster (50% to
++        150% of the usual tuning, in steps of 10%), shown at the bottom of the
++        picture and kept per game in touchHLE_speed.txt. Gridrunner and Super
++        Ox Wars need --icade-analog; Minotron --minotron-pad.
++
+     --record-achievements
+         (Private fork.) OpenFeint and Game Center are gone, so the games'
+         achievement unlocks go nowhere; with this, each unlock is added to
+diff --git a/src/achievements.rs b/src/achievements.rs
+index 08e78361..d35a1e83 100644
+--- a/src/achievements.rs
++++ b/src/achievements.rs
+@@ -140,8 +140,24 @@ fn title(app_id: &str, achievement: &str) -> Option<String> {
+ 
+ /// Draws the banner's picture and starts showing it.
+ fn show_banner(title: &Option<String>) {
+-    use crate::font::{Font, TextAlignment};
++    let lines: Vec<(f32, &str, f32, [f32; 3])> = match title {
++        Some(title) => vec![
++            (34.0, "ACHIEVEMENT UNLOCKED", 24.0, [1.0, 0.8, 0.3]),
++            (60.0, title, 78.0, [1.0, 1.0, 1.0]),
++        ],
++        None => vec![(60.0, "Achievement unlocked!", 52.0, [1.0, 0.8, 0.3])],
++    };
+     let (w, h) = (1000u32, 180u32);
++    let bytes = render_card((w, h), &lines);
++    static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
++    let number = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
++    BANNER.with(|b| *b.borrow_mut() = Some((number, bytes, (w, h), Instant::now())));
++}
++
++/// A navy card with a gold edge and rounded corners, with lines of text
++/// (size, text, top, colour) centred on it: RGBA bytes, premultiplied.
++pub fn render_card((w, h): (u32, u32), lines: &[(f32, &str, f32, [f32; 3])]) -> Vec<u8> {
++    use crate::font::{Font, TextAlignment};
+     let mut px = vec![0f32; (w * h * 4) as usize];
+     // a navy card with a gold edge and rounded corners
+     let (radius, edge) = (28.0f32, 4.0f32);
+@@ -180,17 +196,10 @@ fn show_banner(title: &Option<String>) {
+         });
+     };
+     let font = Font::sans_bold();
+-    match title {
+-        Some(title) => {
+-            text(&font, 34.0, "ACHIEVEMENT UNLOCKED", 24.0, [1.0, 0.8, 0.3]);
+-            text(&font, 60.0, title, 78.0, [1.0, 1.0, 1.0]);
+-        }
+-        None => text(&font, 60.0, "Achievement unlocked!", 52.0, [1.0, 0.8, 0.3]),
++    for &(size, line, top, colour) in lines {
++        text(&font, size, line, top, colour);
+     }
+-    let bytes = px.iter().map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8).collect();
+-    static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
+-    let number = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+-    BANNER.with(|b| *b.borrow_mut() = Some((number, bytes, (w, h), Instant::now())));
++    px.iter().map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8).collect()
+ }
+ 
+ /// The banner to draw this frame, if one is showing: its number (new for
+diff --git a/src/frameworks/opengles/eagl.rs b/src/frameworks/opengles/eagl.rs
+index ed435fcc..4df4e624 100644
+--- a/src/frameworks/opengles/eagl.rs
++++ b/src/frameworks/opengles/eagl.rs
+@@ -74,6 +74,8 @@ pub(super) struct EAGLContextHostObject {
+     bezel_texture: Option<GLuint>,
+     /// Private fork: the achievement banner's texture and its number.
+     banner_texture: Option<(GLuint, u32)>,
++    /// Private fork, `--speed-adjust`: the speed card's texture and number.
++    speed_texture: Option<(GLuint, u32)>,
+     /// Private fork: see `--sharp-scaling`.
+     sharp_scaler: SharpScaler,
+     /// Private fork: see `--ambient-bars`.
+@@ -103,6 +105,7 @@ pub const CLASSES: ClassExports = objc_classes! {
+         mapped_buffers: HashMap::new(),
+         bezel_texture: None,
+         banner_texture: None,
++        speed_texture: None,
+         sharp_scaler: SharpScaler::default(),
+         ambient_glow: AmbientGlow::default(),
+         edge_bars: EdgeBars::default(),
+@@ -316,6 +319,7 @@ pub const CLASSES: ClassExports = objc_classes! {
+     if let Some(every) = env.options.screenshot_every {
+         save_screenshot_if_due(env, every);
+     }
++    crate::speed::frame(env);
+     if env.options.deflex_pad {
+         crate::deflex::frame(env);
+     }
+@@ -688,6 +692,12 @@ unsafe fn present_renderbuffer(env: &mut Environment, crop: [f32; 4]) {
+         .objc
+         .borrow::<EAGLContextHostObject>(current_ctx)
+         .banner_texture;
++    let mut speed_texture = env
++        .objc
++        .borrow::<EAGLContextHostObject>(current_ctx)
++        .speed_texture;
++    // Private fork, --speed-adjust: its card, if the pause screen is up.
++    let speed_card = crate::speed::card(env, |number, pixels, size, alpha| (number, pixels.to_vec(), size, alpha));
+     let mut sharp_scaler = env
+         .objc
+         .borrow::<EAGLContextHostObject>(current_ctx)
+@@ -954,6 +964,18 @@ unsafe fn present_renderbuffer(env: &mut Environment, crop: [f32; 4]) {
+     if let Some(rect) = menu_focus_rect {
+         crate::gles::present::draw_menu_focus(gles, viewport, rect);
+     }
++    // Private fork, --speed-adjust: the speed card at the bottom of the
++    // picture while paused (narrow in landscape, clear of Minotron's QUIT).
++    if let Some((number, pixels, size, alpha)) = speed_card {
++        if speed_texture.map(|(_, n)| n) != Some(number) {
++            if let Some((old, _)) = speed_texture {
++                gles.DeleteTextures(1, &old);
++            }
++            speed_texture = Some((upload_banner(gles, &pixels, size), number));
++        }
++        let share = if viewport.2 > viewport.3 { 0.4 } else { 0.6 };
++        crate::gles::present::draw_card(gles, viewport, speed_texture.unwrap().0, size, alpha, share, true);
++    }
+     // Private fork, --record-achievements: the unlock banner over the picture,
+     // its texture made again for each new banner.
+     crate::achievements::banner(|number, pixels, size, alpha| {
+@@ -1057,6 +1079,7 @@ unsafe fn present_renderbuffer(env: &mut Environment, crop: [f32; 4]) {
+     let host_object = env.objc.borrow_mut::<EAGLContextHostObject>(current_ctx);
+     host_object.bezel_texture = bezel_texture;
+     host_object.banner_texture = banner_texture;
++    host_object.speed_texture = speed_texture;
+     host_object.sharp_scaler = sharp_scaler;
+     host_object.ambient_glow = ambient_glow;
+     host_object.edge_bars = edge_bars_state;
+diff --git a/src/gles/present.rs b/src/gles/present.rs
+index 3e0c99f9..3f6d2bbf 100644
+--- a/src/gles/present.rs
++++ b/src/gles/present.rs
+@@ -949,20 +949,36 @@ pub unsafe fn draw_menu_focus(gles: &mut dyn GLES, viewport: (u32, u32, u32, u32
+ /// top of the picture (`viewport`), `alpha` opaque. Called after
+ /// [present_frame], whose state `eagl.rs` puts back afterwards.
+ pub unsafe fn draw_banner(
++    gles: &mut dyn GLES,
++    viewport: (u32, u32, u32, u32),
++    texture: u32,
++    size: (u32, u32),
++    alpha: f32,
++) {
++    // 80% of the picture's width (60% of a wide one), 4% from its top
++    let (vw, vh) = (viewport.2, viewport.3);
++    draw_card(gles, viewport, texture, size, alpha, if vw > vh { 0.6 } else { 0.8 }, false);
++}
++
++/// Private fork: draw a card picture centred across the picture, `share` of
++/// its width, 4% from its top or (`bottom`) its bottom.
++pub unsafe fn draw_card(
+     gles: &mut dyn GLES,
+     viewport: (u32, u32, u32, u32),
+     texture: u32,
+     (width, height): (u32, u32),
+     alpha: f32,
++    share: f32,
++    bottom: bool,
+ ) {
+     use gles11::types::*;
+     let (vx, vy, vw, vh) = viewport;
+     gles.Viewport(vx as _, vy as _, vw as _, vh as _);
+-    // 80% of the picture's width (60% of a wide one), 4% from its top
+-    let bw = vw as f32 * if vw > vh { 0.6 } else { 0.8 };
++    let bw = vw as f32 * share;
+     let bh = bw * height as f32 / width as f32;
+     let (x0, x1) = ((vw as f32 - bw) / 2.0, (vw as f32 + bw) / 2.0);
+-    let (y0, y1) = (vh as f32 * 0.04, vh as f32 * 0.04 + bh);
++    let top = if bottom { vh as f32 * 0.96 - bh } else { vh as f32 * 0.04 };
++    let (y0, y1) = (top, top + bh);
+     let nx = |x: f32| x / (vw as f32 / 2.0) - 1.0;
+     let ny = |y: f32| 1.0 - y / (vh as f32 / 2.0);
+     let vertices: [f32; 12] = [
+diff --git a/src/gridrunner.rs b/src/gridrunner.rs
+index 747dc2b9..233fa7a3 100644
+--- a/src/gridrunner.rs
++++ b/src/gridrunner.rs
+@@ -114,7 +114,9 @@ pub fn apply_patch(env: &mut Environment) {
+ /// Called by the patched game once per tick with its game struct.
+ fn icade_analog(env: &mut Environment, game: MutVoidPtr) {
+     let (accel, top_speed) = env.options.icade_analog.unwrap();
+-    let (accel, top_speed) = (accel as f64, top_speed as f64);
++    // --speed-adjust: the player's own speed, top speed and the climb to it.
++    let factor = crate::speed::factor(env) as f64;
++    let (accel, top_speed) = (accel as f64 * factor, top_speed as f64 * factor);
+     let (stick_x, stick_y) = env.window().left_stick(&env.options);
+ 
+     let layout = layout(env).unwrap();
+@@ -332,6 +334,25 @@ fn super_ox_wars_exit_button_action(env: &mut Environment, only_quit: bool) -> S
+     }
+ }
+ 
++/// `--speed-adjust`: whether the pause screen is showing (upright portrait;
++/// Gridrunner's grey Exit sign, Super Ox Wars' pale EXIT GAME sign, as for
++/// `--exit-button`).
++pub(crate) fn pause_showing(env: &mut Environment) -> bool {
++    use crate::frameworks::opengles::eagl::read_screen_pixels;
++    if env.window().current_rotation() != crate::window::DeviceOrientation::Portrait {
++        return false;
++    }
++    if env.bundle.bundle_identifier() == "uk.co.llamasoft.sf" {
++        let pale = |r: u8, g: u8, b: u8| {
++            let (hi, lo) = (r.max(g).max(b), r.min(g).min(b));
++            (70..=235).contains(&hi) && lo as f32 >= 0.6 * hi as f32
++        };
++        return read_screen_pixels(env, SOW_EXIT_SIGN).is_some_and(|p| fraction(&p, pale) > 0.08);
++    }
++    let grey = |r: u8, g: u8, b: u8| r.abs_diff(g) < 12 && g.abs_diff(b) < 12 && (60..120).contains(&r);
++    read_screen_pixels(env, EXIT_SIGN).is_some_and(|p| fraction(&p, grey) > 0.35)
++}
++
+ /// Converts a point in the screen as the user sees it (e.g. 1024x768 for a
+ /// landscape iPad app) to the app's own portrait screen points, the way
+ /// mouse input is converted.
+diff --git a/src/lib.rs b/src/lib.rs
+index b7d5d93c..3f4b21b9 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -49,6 +49,7 @@ mod minotron;
+ mod rescue;
+ mod achievements;
+ mod scores;
++mod speed;
+ mod gridrunner;
+ mod image;
+ mod libc;
+diff --git a/src/minotron.rs b/src/minotron.rs
+index 7f117a89..2b834ece 100644
+--- a/src/minotron.rs
++++ b/src/minotron.rs
+@@ -76,6 +76,9 @@ const FIRE_DOWN: u32 = 0x80;
+ const FIRE_RIGHT: u32 = 0x100;
+ const FIRE_BITS: u32 = FIRE_LEFT | FIRE_UP | FIRE_DOWN | FIRE_RIGHT;
+ 
++/// The pad's move speed, as a share of the game's top speed: the user's
++/// choice with `--speed-adjust` (2026-11-14), now its 100%.
++const PAD_SPEED: f64 = 0.9;
+ /// The left stick's deadzone (radial); past it, speed rises in a straight
+ /// line to full at the edge.
+ const MOVE_DEAD: f32 = 0.15;
+@@ -279,6 +282,11 @@ fn screen_now(env: &mut Environment) -> Screen {
+     })
+ }
+ 
++/// `--speed-adjust`: whether the pause screen is showing.
++pub fn paused() -> bool {
++    current_screen() == Some(Screen::Pause)
++}
++
+ fn current_screen() -> Option<Screen> {
+     STATE.with(|s| s.borrow().screen)
+ }
+@@ -307,13 +315,15 @@ fn tick(env: &mut Environment, player: MutVoidPtr) {
+     // Outside play the left stick is the pointer's, and the right does
+     // nothing.
+     let play = current_screen() == Some(Screen::Play);
++    // --speed-adjust: the player's own speed.
++    let top = SPEED * PAD_SPEED * crate::speed::factor(env) as f64;
+ 
+     // Movement.
+     let (sx, sy) = if play { env.window().left_stick_raw() } else { (0.0, 0.0) };
+     let mag = (sx * sx + sy * sy).sqrt();
+     let moving = STATE.with(|s| s.borrow().moving);
+     if mag > MOVE_DEAD {
+-        let speed = ((mag - MOVE_DEAD) / (1.0 - MOVE_DEAD)).min(1.0) as f64 * SPEED;
++        let speed = ((mag - MOVE_DEAD) / (1.0 - MOVE_DEAD)).min(1.0) as f64 * top;
+         env.mem.write(vx_ptr, sx as f64 / mag as f64 * speed);
+         env.mem.write(vy_ptr, sy as f64 / mag as f64 * speed);
+         STATE.with(|s| s.borrow_mut().moving = true);
+@@ -327,9 +337,9 @@ fn tick(env: &mut Environment, player: MutVoidPtr) {
+         if icade & 0xf != 0 {
+             let axis = |neg: u32, pos: u32| {
+                 if icade & pos != 0 {
+-                    SPEED
++                    top
+                 } else if icade & neg != 0 {
+-                    -SPEED
++                    -top
+                 } else {
+                     0.0
+                 }
+diff --git a/src/options.rs b/src/options.rs
+index b3950e7c..395181f0 100644
+--- a/src/options.rs
++++ b/src/options.rs
+@@ -100,6 +100,8 @@ pub struct Options {
+     pub retry_button: Option<Button>,
+     /// Private fork: see `--quit-button=` in OPTIONS_HELP.txt.
+     pub quit_button: Option<Button>,
++    /// Private fork: see `--speed-adjust` in OPTIONS_HELP.txt.
++    pub speed_adjust: bool,
+     /// Private fork: see `--deflex-pad` in OPTIONS_HELP.txt.
+     pub deflex_pad: bool,
+     /// Private fork: see `--edge-bars` in OPTIONS_HELP.txt: the width in
+@@ -262,6 +264,7 @@ impl Default for Options {
+             player_name: "Player".to_string(),
+             retry_button: None,
+             quit_button: None,
++            speed_adjust: false,
+             deflex_pad: false,
+             fake_classes: Vec::new(),
+             edge_bars: None,
+@@ -567,6 +570,8 @@ impl Options {
+                 .filter(|d: &f32| *d > 0.0 && *d <= 180.0)
+                 .ok_or_else(|| "--right-stick-tilt= requires degrees from 0 to 180".to_string())?;
+             self.right_stick_tilt = Some(degrees);
++        } else if arg == "--speed-adjust" {
++            self.speed_adjust = true;
+         } else if let Some(value) = arg.strip_prefix("--quit-button=") {
+             self.quit_button = Some(parse_button(value, "--quit-button=")?);
+         } else if let Some(value) = arg.strip_prefix("--retry-button=") {
+diff --git a/src/speed.rs b/src/speed.rs
+new file mode 100644
+index 00000000..a4febcf7
+--- /dev/null
++++ b/src/speed.rs
+@@ -0,0 +1,171 @@
++/*
++ * This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at https://mozilla.org/MPL/2.0/.
++ */
++//! Private fork: `--speed-adjust`, the player's own ship speed for Gridrunner,
++//! Super Ox Wars (their `--icade-analog` top speed and acceleration) and
++//! Minotron 2112 (its stick move speed). On the game's pause screen LT and RT
++//! step it down and up (50% to 150%, in tens), shown on a card at the bottom
++//! of the picture; it's kept per game in `touchHLE_speed.txt` next to the
++//! exe (a line per app ID: the ID and the factor).
++
++use crate::Environment;
++use std::cell::RefCell;
++use std::time::{Duration, Instant};
++
++const SPEED_FILE: &str = "touchHLE_speed.txt";
++const MIN: i32 = 5;
++const MAX: i32 = 15;
++/// After the pause check last saw the pause screen, it still counts as
++/// paused for this long (Super Ox Wars' EXIT GAME sign pulses).
++const PAUSE_HOLD: Duration = Duration::from_millis(1000);
++/// The card fades out over this long after the pause screen goes.
++const FADE: f32 = 0.3;
++
++#[derive(Default)]
++struct State {
++    /// Tenths: 10 = the game's (our) own speed.
++    tenths: Option<i32>,
++    frames: u32,
++    paused_seen: Option<Instant>,
++    /// Triggers held (LT, RT), for presses.
++    held: [bool; 2],
++    /// The card's picture, and a number new for each.
++    card: Option<(u32, Vec<u8>, (u32, u32))>,
++    card_tenths: i32,
++}
++
++thread_local! {
++    static STATE: RefCell<State> = RefCell::new(State::default());
++}
++
++fn load(env: &Environment) -> i32 {
++    let app_id = env.bundle.bundle_identifier();
++    let path = crate::paths::user_data_base_path().join(SPEED_FILE);
++    std::fs::read_to_string(path)
++        .unwrap_or_default()
++        .lines()
++        .filter_map(|line| line.split_once(char::is_whitespace))
++        .find(|(id, _)| *id == app_id)
++        .and_then(|(_, f)| f.trim().parse::<f32>().ok())
++        .map_or(10, |f| ((f * 10.0).round() as i32).clamp(MIN, MAX))
++}
++
++fn save(env: &Environment, tenths: i32) {
++    let app_id = env.bundle.bundle_identifier();
++    let path = crate::paths::user_data_base_path().join(SPEED_FILE);
++    let mut lines: Vec<String> = std::fs::read_to_string(&path)
++        .unwrap_or_default()
++        .lines()
++        .filter(|line| line.split_whitespace().next() != Some(app_id))
++        .map(str::to_string)
++        .collect();
++    lines.push(format!("{} {:.1}", app_id, tenths as f32 / 10.0));
++    if let Err(e) = std::fs::write(&path, lines.join("\n") + "\n") {
++        log!("Warning: couldn't write {}: {}", path.display(), e);
++    }
++}
++
++fn tenths(env: &Environment) -> i32 {
++    if let Some(t) = STATE.with(|s| s.borrow().tenths) {
++        return t;
++    }
++    let t = load(env);
++    STATE.with(|s| s.borrow_mut().tenths = Some(t));
++    t
++}
++
++/// The speed factor (1.0 = our own tuning).
++pub fn factor(env: &Environment) -> f32 {
++    if !env.options.speed_adjust {
++        return 1.0;
++    }
++    tenths(env) as f32 / 10.0
++}
++
++fn paused_now(env: &mut Environment) -> bool {
++    match env.bundle.bundle_identifier() {
++        "uk.co.llamasoft.minotron" => crate::minotron::paused(),
++        _ => crate::gridrunner::pause_showing(env),
++    }
++}
++
++/// Each frame: the pause check (every 10 frames) and LT/RT while paused.
++pub fn frame(env: &mut Environment) {
++    if !env.options.speed_adjust {
++        return;
++    }
++    let n = STATE.with(|s| {
++        let mut s = s.borrow_mut();
++        s.frames = s.frames.wrapping_add(1);
++        s.frames
++    });
++    if n % 10 == 0 && paused_now(env) {
++        STATE.with(|s| s.borrow_mut().paused_seen = Some(Instant::now()));
++    }
++    let window = env.window();
++    let pulls = [window.left_trigger(), window.right_trigger()];
++    let paused = is_paused();
++    let mut step = 0;
++    STATE.with(|s| {
++        let mut s = s.borrow_mut();
++        for (i, &pull) in pulls.iter().enumerate() {
++            let held = if s.held[i] { pull > 0.3 } else { pull > 0.6 };
++            if held && !s.held[i] && paused {
++                step += if i == 0 { -1 } else { 1 };
++            }
++            s.held[i] = held;
++        }
++    });
++    if step != 0 {
++        let old = tenths(env);
++        let new = (old + step).clamp(MIN, MAX);
++        if new != old {
++            STATE.with(|s| s.borrow_mut().tenths = Some(new));
++            save(env, new);
++            log!("Speed: {}%", new * 10);
++        }
++    }
++}
++
++fn is_paused() -> bool {
++    STATE.with(|s| s.borrow().paused_seen.is_some_and(|t| t.elapsed() < PAUSE_HOLD))
++}
++
++/// The card to draw this frame, if the pause screen is up: its number (new
++/// for each picture), its picture (RGBA, premultiplied) and size, and how
++/// opaque it is.
++pub fn card<R>(env: &Environment, draw: impl FnOnce(u32, &[u8], (u32, u32), f32) -> R) -> Option<R> {
++    if !env.options.speed_adjust {
++        return None;
++    }
++    let seen = STATE.with(|s| s.borrow().paused_seen)?;
++    let since = seen.elapsed().saturating_sub(PAUSE_HOLD).as_secs_f32();
++    let alpha = 1.0 - since / FADE;
++    if alpha <= 0.0 {
++        return None;
++    }
++    let t = tenths(env);
++    let stale = STATE.with(|s| {
++        let s = s.borrow();
++        s.card.is_none() || s.card_tenths != t
++    });
++    if stale {
++        let (w, h) = (900u32, 120u32);
++        let text = format!("LT   SHIP SPEED  {}%   RT", t * 10);
++        let pixels = crate::achievements::render_card((w, h), &[(54.0, &text, 30.0, [1.0, 0.8, 0.3])]);
++        static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
++        let number = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
++        STATE.with(|s| {
++            let mut s = s.borrow_mut();
++            s.card = Some((number, pixels, (w, h)));
++            s.card_tenths = t;
++        });
++    }
++    STATE.with(|s| {
++        let s = s.borrow();
++        let (number, pixels, size) = s.card.as_ref()?;
++        Some(draw(*number, pixels, *size, alpha.min(1.0)))
++    })
++}
+diff --git a/src/window.rs b/src/window.rs
+index e1e181d2..e1afeec9 100644
+--- a/src/window.rs
++++ b/src/window.rs
+@@ -1970,6 +1970,14 @@ impl Window {
+ 
+     /// Private fork: how far the right trigger is pulled, from 0 to 1 (the
+     /// most of any controller).
++    pub fn left_trigger(&self) -> f32 {
++        self.controllers
++            .iter()
++            .map(|c| c.axis(sdl2::controller::Axis::TriggerLeft) as f32 / i16::MAX as f32)
++            .fold(0.0, f32::max)
++            .clamp(0.0, 1.0)
++    }
++
+     pub fn right_trigger(&self) -> f32 {
+         self.controllers
+             .iter()
+diff --git a/touchHLE_options.txt b/touchHLE_options.txt
+index bf2c5460..2acffcdc 100644
+--- a/touchHLE_options.txt
++++ b/touchHLE_options.txt
+@@ -7,7 +7,7 @@
+ #   --exit-button=                          pause: Exit; main menu: quit
+ # Lines starting with # are ignored.
+ 
+-uk.co.llamasoft.gridrunner: --alloc-padding=16 --device-family=ipad --disable-analog-stick-tilt-controls --stick-to-icade --icade-analog=0.1,1.485 --mouse-to-swipe=1 --swipe-origin=384,620 --button-to-touch=A,384,800 --button-to-touch=Y,384,432 --button-to-touch=X,384,432 --button-to-touch=DPadLeft,58,432 --button-to-touch=DPadRight,710,432 --button-to-touch=Start,384,307 --button-to-rotate=RightShoulder --rotate-three-ways --upright-landscape-right --exit-button=Back --landscape-button-to-touch=Start,512,285 --deadzone=0.18 --dpi-aware --nearest-present --nearest-textures --smooth-render-textures --sharp-scaling --bezel=gridrunner_bezel.png --move-to-margin=60,6,190,62 --move-to-margin=250,6,295,62 --move-to-margin=600,6,168,62 --fullscreen --record-scores --record-achievements --quit-button=B
++uk.co.llamasoft.gridrunner: --alloc-padding=16 --device-family=ipad --disable-analog-stick-tilt-controls --stick-to-icade --icade-analog=0.12,1.782 --mouse-to-swipe=1 --swipe-origin=384,620 --button-to-touch=A,384,800 --button-to-touch=Y,384,432 --button-to-touch=X,384,432 --button-to-touch=DPadLeft,58,432 --button-to-touch=DPadRight,710,432 --button-to-touch=Start,384,307 --button-to-rotate=RightShoulder --rotate-three-ways --upright-landscape-right --exit-button=Back --landscape-button-to-touch=Start,512,285 --deadzone=0.18 --dpi-aware --nearest-present --nearest-textures --smooth-render-textures --sharp-scaling --bezel=gridrunner_bezel.png --move-to-margin=60,6,190,62 --move-to-margin=250,6,295,62 --move-to-margin=600,6,168,62 --fullscreen --record-scores --record-achievements --quit-button=B --speed-adjust
+ 
+ # Five A Day (testing)
+ uk.co.llamasoft.tp: --alloc-padding=16 --device-family=ipad --dpi-aware --sharp-scaling --stick-to-icade --deadzone=0.18 --button-to-touch=A,384,512 --button-to-touch=Start,384,150 --exit-button=Back --bezel=fiveaday_bezel.png --fake-classes=OF --record-scores --record-achievements --quit-button=B
+@@ -16,7 +16,7 @@ uk.co.llamasoft.tp: --alloc-padding=16 --device-family=ipad --dpi-aware --sharp-
+ uk.co.llamasoft.deflex: --alloc-padding=16 --device-family=ipad --dpi-aware --sharp-scaling --ambient-bars --deflex-pad --disable-analog-stick-tilt-controls --fake-classes=OF --record-scores --record-achievements
+ 
+ # Super Ox Wars (testing)
+-uk.co.llamasoft.sf: --alloc-padding=16 --device-family=ipad --dpi-aware --sharp-scaling --stick-to-icade --icade-analog=0.15,1 --deadzone=0.18 --button-to-touch=A,384,748 --button-to-touch=Start,384,135 --exit-button=Back --audio-resampler=bsinc24 --bezel=superoxwars_bezel.png --record-scores --record-achievements --quit-button=B
++uk.co.llamasoft.sf: --alloc-padding=16 --device-family=ipad --dpi-aware --sharp-scaling --stick-to-icade --icade-analog=0.18,1.2 --deadzone=0.18 --button-to-touch=A,384,748 --button-to-touch=Start,384,135 --exit-button=Back --audio-resampler=bsinc24 --bezel=superoxwars_bezel.png --record-scores --record-achievements --quit-button=B --speed-adjust
+ 
+ # Caverns of Minos (testing)
+ uk.co.llamasoft.minos: --alloc-padding=16 --device-family=ipad --dpi-aware --sharp-scaling --stick-to-icade --deadzone=0.18 --minos-pad --right-stick-tilt --fake-classes=OF --edge-bars=10 --edge-bars-texture=minos_wall.png,2.6 --ambient-bars --record-scores --record-achievements
+@@ -28,4 +28,4 @@ co.uk.llamasoft.Grunt: --alloc-padding=16 --device-family=ipad --dpi-aware --sha
+ # Minotaur Rescue (iOS)
+ uk.co.llamasoft.minorescue: --device-family=ipad --dpi-aware --sharp-scaling --fake-classes=OF --audio-resampler=bsinc24 --alloc-padding=16 --ambient-bars --fullscreen --rescue-pad --rescue-turn-fix --disable-analog-stick-tilt-controls --record-scores --record-achievements --rescue-direct-stick --rescue-keep-speed --rescue-turn-speed=1.75
+ # Minotron 2112 (iOS)
+-uk.co.llamasoft.minotron: --alloc-padding=16 --device-family=ipad --dpi-aware --sharp-scaling --fake-classes=OF --audio-resampler=bsinc24 --ambient-bars --fullscreen --minotron-pad --disable-analog-stick-tilt-controls --record-scores --record-achievements
++uk.co.llamasoft.minotron: --alloc-padding=16 --device-family=ipad --dpi-aware --sharp-scaling --fake-classes=OF --audio-resampler=bsinc24 --ambient-bars --fullscreen --minotron-pad --disable-analog-stick-tilt-controls --record-scores --record-achievements --speed-adjust

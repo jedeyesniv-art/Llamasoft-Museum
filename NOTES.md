@@ -948,6 +948,29 @@ lwin::FindProcess skips our own process), Project-I (I, Robot); Moose Life unkno
 - Tests: LAUNCHER_DRY_URL=1 llamasoft.exe --autostart=<id> --shot=x.bmp (helpers prepared, steam:// printed, no wait).
   Untested: a real start of each (owner: ask before starting a Steam game on the owner's screen), the Deck.
 
+## The Minotaur Project, folded in (2026-12-11)
+- Source: upstream touchHLE ca1de89c + 64 patches (the fork's 64 commits minus its CLAUDE.md one - upstream's
+  CLAUDE.md is a link to AGENTS.md, the patch didn't apply; MPR's notes are docs/minotaur instead - plus ours, 0065:
+  --userdata=DIR and --launcher-menu). After fetching, the tree equals C:\Gridios\touchHLE-src (line endings aside)
+  but for that file. dynarmic needs Boost in vendor/boost (not a submodule): 1.81.0, the fork's. Build: cargo in
+  build\minotaur-target (first build several minutes), the exe + dylibs + fonts to build\touchhle (NOT build\minotaur:
+  on Windows that is the same name as the game folder Minotaur\, which the launcher looks for up the tree).
+- Testing touchHLE from a script: send its stdout to a FILE - a pipe left unread fills and the game blocks after
+  dyld's warnings (no picture, no screenshots). --screenshot-every=S writes into the current folder (build\touchhle).
+- Each game: Minotaur\<name>.ipa + MPR's option line (src/minotaur/minotaur.cpp), our settings appended (volume x
+  its own level - Goat Up 2 0.5 -, dead zone, tilt, Rescue's steering, look -> --plain-bars, enhancements ->
+  --no-enhancements, fullscreen / --windowed, --touch-remote), --userdata=userdata\minotaur, --launcher-menu.
+- Our menu over it (launcher host_menu): Resume, the game's Back (F7 posted to its window after the resume: the
+  pause screen's Exit / quit on the title), Restart (applies the settings), its settings, the shared ones, Return to
+  launcher. Checked by script (--autostart=mino_fiveaday --game-menu-at=14): Five A Day fullscreen with its bezel,
+  the menu over it; Minotron with the phone on: the QR code of http://192.168.0.222:8765/ beside the menu and the
+  game's log "on the phone, open http://192.168.0.222:8765/". Windows asks once to let touchHLE.exe on the network.
+- Covers: tools/minotaur/make_icon_covers.py -> art/panels/mino_*.png, each game's own icon from its IPA (the largest
+  square Icon*.png / iTunesArtwork, CgBI-decoded by tools/minotaur/cgbi.py, from MPR) on a blurred copy of itself, iOS 4
+  corners, the gloss only where the game asked for it. Rescue and Super Ox Wars have 512 px artwork; the rest 114-144
+  px (Gridrunner scaled by nearest neighbour: pixel art; Goat Up's icon is itself a soft CRT picture).
+- The QR code: Nayuki's qrcodegen (third_party/qrcodegen, MIT); the address from a UDP socket's local end (no packet).
+
 ## Llamasoft on the Atari, folded in (2026-12-08)
 - Owner: "I would like the Atari work to happen in this project. This will be the new home for everything as we fold
   it in". Copied from C:\LlamatronRecomp at its commit 215f3b6 (git archive: tracked files only): src -> src/atari,

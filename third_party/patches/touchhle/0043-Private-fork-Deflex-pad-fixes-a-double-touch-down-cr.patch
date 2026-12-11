@@ -1,0 +1,75 @@
+From 8e765ed91f0172b1bb79be1bb8dc1a2a97c12e6f Mon Sep 17 00:00:00 2001
+From: John <326213404+jedeyesniv-art@users.noreply.github.com>
+Date: Tue, 27 Oct 2026 20:34:21 +0000
+Subject: [PATCH 43/64] Private fork: Deflex pad fixes a double touch-down
+ crash, stick off the paddles
+
+A stick paddle held as the level select appeared was never lifted (the
+pointer takes the stick over), so the next press put the same finger down
+twice and UIKit's assertion crashed the game. Held touches are now lifted
+before going down again and while the level select shows. The stick no
+longer works the paddles in play: mashing it as a level ended tapped NEXT.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/deflex.rs | 23 ++++++++++++++++++-----
+ 1 file changed, 18 insertions(+), 5 deletions(-)
+
+diff --git a/src/deflex.rs b/src/deflex.rs
+index 93bf93f0..94631150 100644
+--- a/src/deflex.rs
++++ b/src/deflex.rs
+@@ -137,17 +137,17 @@ enum Action {
+ 
+ fn action(screen: Screen, input: PadInput) -> Action {
+     use PadInput as P;
++    // Not the stick: mashing it as a level ended tapped NEXT on the end
++    // screen while the held screen still said play.
+     let left_paddle = matches!(
+         input,
+         P::Button(Button::X | Button::DPadLeft | Button::LeftShoulder | Button::LeftStick)
+             | P::LeftTrigger
+-            | P::StickLeft
+     );
+     let right_paddle = matches!(
+         input,
+         P::Button(Button::B | Button::DPadRight | Button::RightShoulder | Button::RightStick)
+             | P::RightTrigger
+-            | P::StickRight
+     );
+     let button = match input {
+         P::Button(button) => Some(button),
+@@ -187,11 +187,18 @@ fn finger_for(input: PadInput) -> FingerId {
+     FingerId::Pad(index)
+ }
+ 
++fn release(env: &mut Environment, input: PadInput) {
++    if let Some((finger, at)) = HELD.with(|h| h.borrow_mut().remove(&input)) {
++        ui_touch::handle_event(env, Event::TouchesUp(HashMap::from([(finger, at)])));
++    }
++}
++
+ pub fn handle_input(env: &mut Environment, input: PadInput, down: bool) {
++    // A second press of a held input (the window forgets the stick's
++    // direction when the pointer comes and goes) lifts the old touch first:
++    // UIKit asserts on a finger going down twice while another is held.
++    release(env, input);
+     if !down {
+-        if let Some((finger, at)) = HELD.with(|h| h.borrow_mut().remove(&input)) {
+-            ui_touch::handle_event(env, Event::TouchesUp(HashMap::from([(finger, at)])));
+-        }
+         return;
+     }
+     let screen = recognise_held(env);
+@@ -223,5 +230,11 @@ pub fn frame(env: &mut Environment) {
+         return;
+     }
+     let on_level_select = recognise_held(env) == Screen::LevelSelect;
++    if on_level_select {
++        // The pointer takes the stick over, so the stick's paddle touch
++        // would never be lifted.
++        release(env, PadInput::StickLeft);
++        release(env, PadInput::StickRight);
++    }
+     env.window_mut().set_pad_cursor_enabled(on_level_select);
+ }

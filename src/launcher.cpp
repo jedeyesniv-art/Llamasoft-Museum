@@ -57,6 +57,7 @@
 #include "launcher_sound.h"
 #include "launcher_view.h"
 #include "menu.h"
+#include "minotaur/minotaur.h"
 #include "runlog.h"
 #include "settings.h"
 
@@ -778,6 +779,16 @@ std::vector<Game> MakeGames(const fs::path& base) {
       {"sg", "SPACE GIRAFFE", "2008 - PC - STEAM", "LLAMASOFT", Kind::Steam, "27800", L"SpaceGiraffePC.exe"},
       {"grrev", "GRIDRUNNER REVOLUTION", "2010 - PC - STEAM", "LLAMASOFT", Kind::Steam, "27810",
        L"GridRunnerRev_PC.exe"},
+      // The Minotaur Project (iOS, 2011-2013; src/minotaur: its IPAs in Minotaur\ on our touchHLE, our menu over it).
+      {"mino_rescue", "MINOTAUR RESCUE", "2011 - iOS - MINOTAUR PROJECT", "LLAMASOFT", Kind::Program, "touchhle\\touchHLE.exe"},
+      {"mino_gridrunner", "GRIDRUNNER", "2011 - iOS - MINOTAUR PROJECT", "LLAMASOFT", Kind::Program, "touchhle\\touchHLE.exe"},
+      {"mino_minotron", "MINOTRON: 2112", "2011 - iOS - MINOTAUR PROJECT", "LLAMASOFT", Kind::Program, "touchhle\\touchHLE.exe"},
+      {"mino_deflex", "DEFLEX", "2011 - iOS - MINOTAUR PROJECT", "LLAMASOFT", Kind::Program, "touchhle\\touchHLE.exe"},
+      {"mino_goatup", "GOAT UP", "2011 - iOS - MINOTAUR PROJECT", "LLAMASOFT", Kind::Program, "touchhle\\touchHLE.exe"},
+      {"mino_minos", "CAVERNS OF MINOS", "2012 - iOS - MINOTAUR PROJECT", "LLAMASOFT", Kind::Program, "touchhle\\touchHLE.exe"},
+      {"mino_fiveaday", "FIVE A DAY", "2012 - iOS - MINOTAUR PROJECT", "LLAMASOFT", Kind::Program, "touchhle\\touchHLE.exe"},
+      {"mino_superoxwars", "SUPER OX WARS", "2012 - iOS - MINOTAUR PROJECT", "LLAMASOFT", Kind::Program, "touchhle\\touchHLE.exe"},
+      {"mino_goatup2", "GOAT UP 2", "2013 - iOS - MINOTAUR PROJECT", "LLAMASOFT", Kind::Program, "touchhle\\touchHLE.exe"},
       {"gr2018", "GRIDRUNNER 2018", "2018 - PC - STEAM - MINOTAUR ARCADE VOLUME 1", "LLAMASOFT", Kind::Steam, "906110",
        L"MinotaurArcade.exe"},
       {"t4k", "TEMPEST 4000", "2018 - PC - STEAM", "LLAMASOFT - ATARI", Kind::Steam, "688140", L"Tempest4000.exe"},
@@ -831,7 +842,8 @@ std::vector<Game> MakeGames(const fs::path& base) {
         x.editions.assign(std::begin(kSgrEditions), std::end(kSgrEditions));
         x.missing = {HaveStDisk(base) ? "" : "Llamatron ST.msa", HaveAmigaDisk(base) ? "" : "the Amiga disk (.adf or .zip)"};
       }
-      x.host_menu = std::strcmp(x.id, "grios") == 0 || std::strcmp(x.id, "grpp") == 0 || IsPcvm(x.id);
+      x.host_menu = std::strcmp(x.id, "grios") == 0 || std::strcmp(x.id, "grpp") == 0 || IsPcvm(x.id) ||
+                    minotaur::Find(x.id);
       if (const AtariGame* a = AtariFor(x.id)) {
         const fs::path dir = AtariDir(base);
         if (std::strcmp(x.id, "rmc_st") == 0)   // (either build will do)
@@ -844,6 +856,10 @@ std::vector<Game> MakeGames(const fs::path& base) {
           x.status = "game files needed";
           x.help = {"Put the game's disk in the Atari folder next to the launcher:", std::string("    ") + a->file};
         }
+      } else if (const minotaur::Game* m = minotaur::Find(x.id)) {
+        std::string help;
+        x.status = minotaur::Missing(base, *m, &help);
+        if (!x.status.empty()) x.help = {help};
       } else if (IsPcvm(x.id)) {
         if (PcvmZip(x, base).empty()) {
           x.status = "game files needed";
@@ -1155,7 +1171,9 @@ int main(int argc, char** argv) {
     }
     // Ours take --from-launcher; Frogacuda's Gridrunner++ and touchHLE (Gridrunner iOS, its options built in:
     // fullscreen, Back quits) only their own arguments.
-    const bool ours = std::strcmp(g.id, "grpp") != 0 && std::strcmp(g.id, "grios") != 0;
+    const minotaur::Game* mino = minotaur::Find(g.id);
+    const bool ours = std::strcmp(g.id, "grpp") != 0 && std::strcmp(g.id, "grios") != 0 && !mino;
+    if (mino) args = minotaur::Args(base, *mino);   // (touchHLE: the IPA, its options, ours; saves userdata\minotaur)
     if (std::strcmp(g.id, "grpp") == 0) {
       std::error_code ec;
       const fs::path saves = base / "userdata" / g.id;
@@ -1468,6 +1486,7 @@ int main(int argc, char** argv) {
     p.Choice("Hide games that can't start here", "hide_missing", {"0", "1"}, {"Off", "On"});
     AddGr2018Settings(p);   // (the Gridrunner Collection's sections: its Steam games' helper settings)
     AddGrrevSettings(p);
+    minotaur::AddCommonSettings(p);
     p.Header("GAMES FROM OUTSIDE STEAM");   // (another store, a backup: the launcher runs the program itself)
     for (int k = 0; k < int(std::size(kSteamHelpers)); ++k) {
       const SteamHelper& h = kSteamHelpers[k];
@@ -1483,11 +1502,21 @@ int main(int argc, char** argv) {
   };
   install_launcher_menu();
   // A hosted game's menu (Game::host_menu: Gridrunner iOS, Gridrunner 2018), over its frozen picture.
-  enum { kGameRestart = menu::kGameAction };
+  enum { kGameRestart = menu::kGameAction, kGameBack };
   auto install_game_menu = [&](const Game& g) {
     menu::SetPausedNote(true);
     menu::Page p;
     p.Button("Resume", menu::kClose, true);
+    if (const minotaur::Game* m = minotaur::Find(g.id)) {   // (touchHLE --launcher-menu: Back is ours; F7 is the game's)
+      menu::SetAccent(1.f, 170 / 255.f, 60 / 255.f);
+      p.Button("The game's Back (pause: exit - title: quit)", kGameBack, true);
+      p.Button("Restart the game (applies the settings)", kGameRestart, true);
+      minotaur::AddSettings(p, *m);
+      p.Header("");
+      p.Button("Return to launcher", menu::kQuit, true);
+      menu::SetPage(std::string(g.title) + " - MINOTAUR PROJECT", std::move(p));
+      return;
+    }
     if (std::strcmp(g.id, "grios") != 0) {   // Gridrunner 2018, Revolution, Gridrunner++: a way out (their own options)
       if (std::strcmp(g.id, "grrev") == 0) {   // (their launcher colours)
         menu::SetAccent(80 / 255.f, 200 / 255.f, 1.f);
@@ -1764,6 +1793,8 @@ int main(int argc, char** argv) {
         SDL_SetRenderDrawColor(ren, 0, 0, 0, 150);   // dimmed: paused
         SDL_RenderFillRect(ren, nullptr);
       }
+      if (starting_i >= 0 && starting_i < int(games.size()) && minotaur::Find(games[starting_i].id))
+        minotaur::DrawPhoneCode(ren, float(ow), float(oh));   // (Phone as touchscreen on: its code beside the menu)
       if (menu::Shown()) menu::Draw(ren, ow, oh);
       menu::DrawToast(ren, ow, oh, now);
       if (!shot.empty() && game_menu_at >= 0 && game_menu_frames == 60) {   // (tests: the menu, then leave)
@@ -1780,6 +1811,16 @@ int main(int argc, char** argv) {
       SDL_RenderPresent(ren);
       if (act == menu::kQuit) close_game_menu(2);
       else if (act == kGameRestart) close_game_menu(1);
+      else if (act == kGameBack) {   // resumed, then the game's own Back (F7: our touchHLE patch's --launcher-menu)
+        const HWND gw = game_hwnd;
+        close_game_menu(0);
+        if (gw) {
+          PostMessageW(gw, WM_KEYDOWN, VK_F7, LPARAM(0x41 << 16 | 1));
+          SDL_Delay(80);
+          PostMessageW(gw, WM_KEYUP, VK_F7, LPARAM(0xC0000001u | 0x41 << 16));
+          Note("the game's Back sent\n");
+        }
+      }
       else if (act == menu::kClose || !menu::IsOpen()) close_game_menu(0);
       continue;
     }
@@ -1811,7 +1852,7 @@ int main(int argc, char** argv) {
       } else {
         const Game& hosted = games[std::clamp(starting_i, 0, int(games.size()) - 1)];
         if (hosted.host_menu) {
-          set_hotkey(std::strcmp(hosted.id, "grios") == 0);   // (Esc: the Steam game's own)
+          set_hotkey(std::strcmp(hosted.id, "grios") == 0 || minotaur::Find(hosted.id));   // (Esc: the Steam game's own)
           const double secs = (SDL_GetTicksNS() - child_started) / 1e9;
           if (g_hotkey || back_pressed || (game_menu_at >= 0 && secs >= game_menu_at && !game_menu_tested)) {
             Note("menu asked for by %s\n",

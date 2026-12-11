@@ -1,0 +1,313 @@
+From 4891eb457a8cdd975439f2b0d24394b3f2676fe5 Mon Sep 17 00:00:00 2001
+From: John <326213404+jedeyesniv-art@users.noreply.github.com>
+Date: Sun, 25 Oct 2026 18:57:52 +0000
+Subject: [PATCH 17/64] Private fork: Five A Day pause/exit buttons, F11
+ toggle, idle cursor
+
+- --exit-button now has per-game screen checks: Five A Day taps Exit on
+  its pause screen and quits only when the title's LOCAL HISCORE and
+  TOUCH TO PLAY lines both show (B does nothing in play).
+- F11 or Alt+Enter switches between borderless fullscreen and a window
+  (all apps).
+- --hide-cursor=SECONDS (default 2) hides the pointer once the mouse has
+  been still.
+- Five A Day options: Start taps the heart (pause), B is the exit button.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ OPTIONS_HELP.txt        |  6 ++++
+ src/frameworks/uikit.rs | 14 ++++----
+ src/gridrunner.rs       | 47 +++++++++++++++++++++++---
+ src/options.rs          |  9 +++++
+ src/window.rs           | 74 +++++++++++++++++++++++++++++++++++++++++
+ touchHLE_options.txt    |  2 +-
+ 6 files changed, 141 insertions(+), 11 deletions(-)
+
+diff --git a/OPTIONS_HELP.txt b/OPTIONS_HELP.txt
+index 3fb329a3..4c98d9e3 100644
+--- a/OPTIONS_HELP.txt
++++ b/OPTIONS_HELP.txt
+@@ -54,6 +54,12 @@ View options:
+         on the app's drawing and on touchHLE's presenting. Press F9 to mark a
+         moment, e.g. --perf-log=touchHLE_perf.csv.
+ 
++    --hide-cursor=SECONDS
++        (Private fork.) Hide the mouse pointer over the window once the mouse
++        has been still for this long (default 2; 0 = never). It comes back as
++        soon as the mouse moves. F11 or Alt+Enter switches between fullscreen
++        and a window.
++
+     --screenshot-every=SECONDS
+         (Private fork.) Every SECONDS seconds, save the frame the app is
+         presenting as touchHLE_screenshot_N.bmp in the touchHLE folder (for
+diff --git a/src/frameworks/uikit.rs b/src/frameworks/uikit.rs
+index ba17afb7..f345ff9f 100644
+--- a/src/frameworks/uikit.rs
++++ b/src/frameworks/uikit.rs
+@@ -150,15 +150,16 @@ pub fn handle_events(env: &mut Environment) -> Option<Instant> {
+                 }
+             }
+             Event::ExitButton(down) => {
+-                use crate::gridrunner::{exit_button_action, ExitButtonAction, EXIT_TAP};
++                use crate::gridrunner::{exit_button_action, ExitButtonAction};
+                 use crate::window::FingerId;
+                 let finger = FingerId::ButtonToTouch(env.options.exit_button.unwrap());
+-                let touch = std::collections::HashMap::from([(finger, EXIT_TAP)]);
+                 thread_local! {
+-                    static TOUCHING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
++                    /// Where the exit button is touching, while it is.
++                    static TOUCHING: std::cell::Cell<Option<(f32, f32)>> = const { std::cell::Cell::new(None) };
+                 }
+                 if !down {
+-                    if TOUCHING.replace(false) {
++                    if let Some(at) = TOUCHING.take() {
++                        let touch = std::collections::HashMap::from([(finger, at)]);
+                         ui_touch::handle_event(env, Event::TouchesUp(touch));
+                     }
+                     continue;
+@@ -168,9 +169,10 @@ pub fn handle_events(env: &mut Environment) -> Option<Instant> {
+                         echo!("Exit button pressed on the main menu, exiting.");
+                         ui_application::exit(env);
+                     }
+-                    ExitButtonAction::TapExit => {
++                    ExitButtonAction::TapExit(at) => {
+                         log!("Exit button pressed on the pause screen, tapping Exit.");
+-                        TOUCHING.set(true);
++                        TOUCHING.set(Some(at));
++                        let touch = std::collections::HashMap::from([(finger, at)]);
+                         ui_touch::handle_event(env, Event::TouchesDown(touch));
+                     }
+                     ExitButtonAction::Nothing => (),
+diff --git a/src/gridrunner.rs b/src/gridrunner.rs
+index 1955e438..68124eae 100644
+--- a/src/gridrunner.rs
++++ b/src/gridrunner.rs
+@@ -121,13 +121,21 @@ fn icade_analog(env: &mut Environment, game: MutVoidPtr) {
+ /// (portrait screen points), and where to tap Exit.
+ const START_BUTTON: (u32, u32, u32, u32) = (200, 780, 370, 100);
+ const EXIT_SIGN: (u32, u32, u32, u32) = (290, 582, 188, 100);
+-pub const EXIT_TAP: (f32, f32) = (384.0, 633.0);
++const EXIT_TAP: (f32, f32) = (384.0, 633.0);
++
++/// Five A Day (same engine): its pause screen's Exit sign and where to tap
++/// it, and the title screen's purple LOCAL HISCORE and lavender TOUCH TO PLAY
++/// lines.
++const FIVE_A_DAY_EXIT_SIGN: (u32, u32, u32, u32) = (290, 590, 188, 100);
++const FIVE_A_DAY_EXIT_TAP: (f32, f32) = (384.0, 639.0);
++const FIVE_A_DAY_HISCORE: (u32, u32, u32, u32) = (160, 740, 400, 30);
++const FIVE_A_DAY_TOUCH_TO_PLAY: (u32, u32, u32, u32) = (214, 838, 346, 30);
+ 
+ pub enum ExitButtonAction {
+     /// The main menu is showing: quit the app.
+     Quit,
+-    /// The pause screen is showing: tap Exit.
+-    TapExit,
++    /// The pause screen is showing: tap Exit here.
++    TapExit((f32, f32)),
+     /// Anything else, e.g. playing: do nothing.
+     Nothing,
+ }
+@@ -145,6 +153,9 @@ pub fn exit_button_action(env: &mut Environment) -> ExitButtonAction {
+     if env.window().current_rotation() != DeviceOrientation::Portrait {
+         return ExitButtonAction::Nothing;
+     }
++    if env.bundle.bundle_identifier() == "uk.co.llamasoft.tp" {
++        return five_a_day_exit_button_action(env);
++    }
+     // The START! button is solid blue behind white letters.
+     let blue = |r: u8, g: u8, b: u8| b > 200 && r < 60 && g < 60;
+     if read_screen_pixels(env, START_BUTTON).is_some_and(|p| fraction(&p, blue) > 0.4) {
+@@ -155,7 +166,35 @@ pub fn exit_button_action(env: &mut Environment) -> ExitButtonAction {
+         r.abs_diff(g) < 12 && g.abs_diff(b) < 12 && (60..120).contains(&r)
+     };
+     if read_screen_pixels(env, EXIT_SIGN).is_some_and(|p| fraction(&p, grey) > 0.35) {
+-        return ExitButtonAction::TapExit;
++        return ExitButtonAction::TapExit(EXIT_TAP);
+     }
+     ExitButtonAction::Nothing
+ }
++
++/// Five A Day: the Exit sign (blue-grey, measured 0.48 on the pause screen
++/// and at most 0.08 elsewhere) means pause, so tap Exit. Both title lines
++/// (measured 0.13-0.19 and 0.20-0.22 there, 0 on the other attract pages; the
++/// pause screen's TOUCH button matches the lavender only) mean the title
++/// screen, so quit. Anything else, e.g. playing, does nothing.
++fn five_a_day_exit_button_action(env: &mut Environment) -> ExitButtonAction {
++    use crate::frameworks::opengles::eagl::read_screen_pixels;
++
++    let exit_grey = |r: u8, g: u8, b: u8| {
++        r.abs_diff(g) < 14 && (12..=45).contains(&(b as i32 - r as i32)) && (65..=130).contains(&r)
++    };
++    let purple = |r: u8, g: u8, b: u8| (95..=170).contains(&r) && g < 80 && b > 190;
++    let lavender = |r: u8, g: u8, b: u8| {
++        (100..=175).contains(&r) && (110..=175).contains(&g) && b > 190 && r.abs_diff(g) < 30
++    };
++    let exit = read_screen_pixels(env, FIVE_A_DAY_EXIT_SIGN).map(|p| fraction(&p, exit_grey));
++    let hiscore = read_screen_pixels(env, FIVE_A_DAY_HISCORE).map(|p| fraction(&p, purple));
++    let touch = read_screen_pixels(env, FIVE_A_DAY_TOUCH_TO_PLAY).map(|p| fraction(&p, lavender));
++    log!("Exit button: Exit sign {:?}, LOCAL HISCORE {:?}, TOUCH TO PLAY {:?}", exit, hiscore, touch);
++    if exit.is_some_and(|f| f > 0.3) {
++        ExitButtonAction::TapExit(FIVE_A_DAY_EXIT_TAP)
++    } else if hiscore.is_some_and(|f| f > 0.06) && touch.is_some_and(|f| f > 0.08) {
++        ExitButtonAction::Quit
++    } else {
++        ExitButtonAction::Nothing
++    }
++}
+diff --git a/src/options.rs b/src/options.rs
+index 1be73d37..31e9742b 100644
+--- a/src/options.rs
++++ b/src/options.rs
+@@ -87,6 +87,8 @@ pub struct Options {
+     pub perf_log: Option<String>,
+     /// Private fork: see `--screenshot-every=` in OPTIONS_HELP.txt.
+     pub screenshot_every: Option<f64>,
++    /// Private fork: see `--hide-cursor=` in OPTIONS_HELP.txt (0 = never).
++    pub hide_cursor: f64,
+     pub device_family: Option<DeviceFamily>,
+     pub initial_orientation: DeviceOrientation,
+     pub scale_hack: NonZeroU32,
+@@ -169,6 +171,7 @@ impl Default for Options {
+             exit_button: None,
+             perf_log: None,
+             screenshot_every: None,
++            hide_cursor: 2.0,
+             device_family: None,
+             initial_orientation: DeviceOrientation::Portrait,
+             scale_hack: NonZeroU32::new(1).unwrap(),
+@@ -259,6 +262,12 @@ impl Options {
+             self.nearest_textures = true;
+         } else if let Some(path) = arg.strip_prefix("--perf-log=") {
+             self.perf_log = Some(path.to_string());
++        } else if let Some(value) = arg.strip_prefix("--hide-cursor=") {
++            self.hide_cursor = value
++                .parse()
++                .ok()
++                .filter(|&s: &f64| s >= 0.0)
++                .ok_or_else(|| "--hide-cursor= requires a number of seconds".to_string())?;
+         } else if let Some(value) = arg.strip_prefix("--screenshot-every=") {
+             self.screenshot_every = Some(
+                 value
+diff --git a/src/window.rs b/src/window.rs
+index 94e170f6..e7d6fa8d 100644
+--- a/src/window.rs
++++ b/src/window.rs
+@@ -229,6 +229,9 @@ pub struct Window {
+     event_pump: sdl2::EventPump,
+     event_queue: VecDeque<Event>,
+     last_polled: Instant,
++    /// Private fork: --hide-cursor.
++    last_mouse_motion: Instant,
++    idle_cursor_hidden: bool,
+     /// Separate queue for extremely high-priority events (e.g. app about to
+     /// terminate).
+     high_priority_event: Option<Event>,
+@@ -417,6 +420,8 @@ impl Window {
+             event_pump,
+             event_queue: VecDeque::new(),
+             last_polled: Instant::now() - Duration::from_secs(1),
++            last_mouse_motion: Instant::now(),
++            idle_cursor_hidden: false,
+             high_priority_event: None,
+             enable_event_polling: true,
+             #[cfg(target_os = "macos")]
+@@ -525,6 +530,17 @@ impl Window {
+         }
+         self.last_polled = now;
+ 
++        // Private fork: hide the pointer once the mouse has been still a while
++        // (--mouse-to-swipe hides it itself).
++        if options.hide_cursor > 0.0
++            && options.mouse_to_swipe.is_none()
++            && !self.idle_cursor_hidden
++            && now.duration_since(self.last_mouse_motion).as_secs_f64() > options.hide_cursor
++        {
++            self._sdl_ctx.mouse().show_cursor(false);
++            self.idle_cursor_hidden = true;
++        }
++
+         fn transform_input_coords(
+             window: &Window,
+             (in_x, in_y): (f32, f32),
+@@ -636,6 +652,33 @@ impl Window {
+                 }
+             }
+ 
++            // Private fork: the mouse moving brings the pointer back.
++            if let E::MouseMotion { .. } | E::MouseButtonDown { .. } = event {
++                self.last_mouse_motion = Instant::now();
++                if self.idle_cursor_hidden {
++                    self._sdl_ctx.mouse().show_cursor(true);
++                    self.idle_cursor_hidden = false;
++                }
++            }
++
++            // Private fork: F11 or Alt+Enter switches between fullscreen and a
++            // window.
++            if let E::KeyDown {
++                keycode: Some(key),
++                keymod,
++                repeat: false,
++                ..
++            } = event
++            {
++                let alt = keymod.intersects(sdl2::keyboard::Mod::LALTMOD | sdl2::keyboard::Mod::RALTMOD);
++                if key == sdl2::keyboard::Keycode::F11
++                    || (key == sdl2::keyboard::Keycode::Return && alt)
++                {
++                    self.toggle_fullscreen(options);
++                    continue;
++                }
++            }
++
+             if options.mouse_to_swipe.is_some() {
+                 if let E::MouseMotion {
+                     x,
+@@ -1677,6 +1720,37 @@ impl Window {
+     /// On a PC or laptop, this will make the window be rotated so the app
+     /// content appears upright. On a mobile device, this might do something
+     /// else, because the user can physically rotate the screen.
++    /// Private fork: F11 / Alt+Enter. Fullscreen is a borderless window
++    /// covering the screen; the window is the app's own size.
++    fn toggle_fullscreen(&mut self, options: &Options) {
++        if Self::rotatable_fullscreen() {
++            return;
++        }
++        if self.fullscreen {
++            let _ = self.window.set_fullscreen(sdl2::video::FullscreenType::Off);
++            let (w, h) =
++                size_for_orientation(self.device_family, self.device_orientation, self.scale_hack);
++            let _ = self.window.set_size(w * self.window_scale, h * self.window_scale);
++            self.window.set_position(
++                sdl2::video::WindowPos::Centered,
++                sdl2::video::WindowPos::Centered,
++            );
++            if self.mouse_captured {
++                self._sdl_ctx.mouse().set_relative_mouse_mode(false);
++                self.mouse_captured = false;
++            }
++            self.fullscreen = false;
++        } else {
++            let _ = self.window.set_fullscreen(sdl2::video::FullscreenType::Desktop);
++            if options.mouse_to_swipe.is_some() {
++                self._sdl_ctx.mouse().set_relative_mouse_mode(true);
++                self.mouse_captured = true;
++            }
++            self.fullscreen = true;
++        }
++        log!("Display: {}", if self.fullscreen { "fullscreen" } else { "windowed" });
++    }
++
+     pub fn rotate_device(&mut self, new_orientation: DeviceOrientation) {
+         assert!(self.on_main_stack);
+         if new_orientation == self.device_orientation {
+diff --git a/touchHLE_options.txt b/touchHLE_options.txt
+index 71c902c8..5cceb566 100644
+--- a/touchHLE_options.txt
++++ b/touchHLE_options.txt
+@@ -10,4 +10,4 @@
+ uk.co.llamasoft.gridrunner: --device-family=ipad --disable-analog-stick-tilt-controls --stick-to-icade --icade-analog=0.1,1.35 --mouse-to-swipe=1 --swipe-origin=384,620 --button-to-touch=A,384,800 --button-to-touch=Y,384,432 --button-to-touch=DPadLeft,58,432 --button-to-touch=DPadRight,710,432 --button-to-touch=Start,384,307 --button-to-rotate=Back --exit-button=B --landscape-button-to-touch=Start,512,285 --deadzone=0.18 --dpi-aware --nearest-present --nearest-textures --smooth-render-textures --sharp-scaling --bezel=gridrunner_bezel.png --move-to-margin=60,6,190,62 --move-to-margin=250,6,295,62 --move-to-margin=600,6,168,62 --fullscreen
+ 
+ # Five A Day (testing)
+-uk.co.llamasoft.tp: --device-family=ipad --dpi-aware --sharp-scaling --stick-to-icade --deadzone=0.18 --button-to-touch=A,384,512
++uk.co.llamasoft.tp: --device-family=ipad --dpi-aware --sharp-scaling --stick-to-icade --deadzone=0.18 --button-to-touch=A,384,512 --button-to-touch=Start,384,150 --exit-button=B

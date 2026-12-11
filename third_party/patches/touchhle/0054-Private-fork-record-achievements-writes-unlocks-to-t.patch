@@ -1,0 +1,322 @@
+From c9169e6191908e68cc00206ed29fb8afa3005de8 Mon Sep 17 00:00:00 2001
+From: John <326213404+jedeyesniv-art@users.noreply.github.com>
+Date: Sat, 31 Oct 2026 14:35:39 +0000
+Subject: [PATCH 54/64] Private fork: --record-achievements writes unlocks to
+ touchHLE_achievements.txt
+
+OpenFeint games: the ID from the faked +[OFAchievement achievement:], then
+unlock, unlockAndDefer or a 100% progress update sent to nil. Game Center
+games (Gridrunner, Super Ox Wars): runSubmitter is let through for
+achievement bits too, and the nil submitAchievement:percentComplete: is
+recorded and answered, which also stops a pending achievement from holding
+back their scores.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ OPTIONS_HELP.txt     |  7 ++++
+ src/achievements.rs  | 93 ++++++++++++++++++++++++++++++++++++++++++++
+ src/lib.rs           |  1 +
+ src/objc/messages.rs | 11 ++++--
+ src/options.rs       |  5 +++
+ src/scores.rs        | 32 +++++++++++++--
+ touchHLE_options.txt | 16 ++++----
+ 7 files changed, 150 insertions(+), 15 deletions(-)
+ create mode 100644 src/achievements.rs
+
+diff --git a/OPTIONS_HELP.txt b/OPTIONS_HELP.txt
+index 9b9fb430..1a28cc70 100644
+--- a/OPTIONS_HELP.txt
++++ b/OPTIONS_HELP.txt
+@@ -213,6 +213,13 @@ View options:
+         It does nothing anywhere else, e.g. --exit-button=Back. The Esc key does
+         the same. (The pad modules quit with Back and Esc too.)
+ 
++    --record-achievements
++        (Private fork.) OpenFeint and Game Center are gone, so the games'
++        achievement unlocks go nowhere; with this, each unlock is added to
++        touchHLE_achievements.txt in the touchHLE folder (time, app ID,
++        achievement ID, player name from --player-name), which the launcher
++        reads. Needs --fake-classes=OF for the OpenFeint games.
++
+     --record-scores
+         (Private fork.) With OpenFeint faked (--fake-classes=OF), add each score
+         the game submits to touchHLE_scores.txt in the touchHLE folder (time,
+diff --git a/src/achievements.rs b/src/achievements.rs
+new file mode 100644
+index 00000000..e70c7a05
+--- /dev/null
++++ b/src/achievements.rs
+@@ -0,0 +1,93 @@
++/*
++ * This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at https://mozilla.org/MPL/2.0/.
++ */
++//! Private fork: `--record-achievements`. The games' achievement unlocks go
++//! to OpenFeint or Game Center, both gone, so each one is added to
++//! `touchHLE_achievements.txt` in the touchHLE folder, which the launcher
++//! reads. One line per unlock, separated by tabs: Unix time, app ID,
++//! achievement ID, player name (`--player-name=`).
++//!
++//! - OpenFeint games (faked, `--fake-classes=OF`) do
++//!   `[[OFAchievement achievement:@"id"] unlock]` (Goat Up, from its
++//!   `EAGLView drawView:` commands 4-13), or `unlockAndDefer` or
++//!   `updateProgressionComplete:andShowNotification:`: the faked
++//!   `achievement:` call leaves the ID here ([faked_call]), and the unlock,
++//!   sent to the nil it returned, records it ([nil_message]).
++//! - The Game Center games (Gridrunner, Super Ox Wars) post them through
++//!   `runSubmitter`, which [crate::scores] lets through; the ID arrives at
++//!   [record] from its nil `submitAchievement:percentComplete:`.
++
++use crate::frameworks::foundation::ns_string;
++use crate::objc::{id, nil};
++use crate::Environment;
++use std::cell::RefCell;
++use std::io::Write;
++
++pub const ACHIEVEMENTS_FILE: &str = "touchHLE_achievements.txt";
++
++thread_local! {
++    /// The ID from the last faked `+[OFAchievement achievement:]`.
++    static PENDING: RefCell<Option<String>> = const { RefCell::new(None) };
++}
++
++fn string(env: &mut Environment, string: id) -> Option<String> {
++    (string != nil).then(|| ns_string::to_rust_string(env, string).to_string())
++}
++
++/// Called for every message to a faked class, before it's dropped.
++pub fn faked_call(env: &mut Environment, class_name: &str, selector: &str) {
++    if !env.options.record_achievements || class_name != "OFAchievement" || selector != "achievement:" {
++        return;
++    }
++    let achievement = string(env, id::from_bits(env.cpu.regs()[2]));
++    PENDING.with(|p| *p.borrow_mut() = achievement);
++}
++
++/// Called for every message to nil.
++pub fn nil_message(env: &mut Environment, selector: &str) {
++    if !env.options.record_achievements {
++        return;
++    }
++    let percent = match selector {
++        "unlock" | "unlockAndDefer" => 100.0,
++        // - updateProgressionComplete:(double)percent andShowNotification:(BOOL)
++        "updateProgressionComplete:andShowNotification:" => {
++            let regs = env.cpu.regs();
++            f64::from_bits(regs[2] as u64 | ((regs[3] as u64) << 32))
++        }
++        _ => return,
++    };
++    let Some(achievement) = PENDING.with(|p| p.borrow_mut().take()) else {
++        return;
++    };
++    log!("Achievement {} ({}) at {}%", achievement, selector, percent);
++    if percent >= 100.0 {
++        record(env, &achievement);
++    }
++}
++
++fn clean(text: &str) -> String {
++    text.chars().map(|c| if c.is_control() { ' ' } else { c }).collect()
++}
++
++/// Adds an unlock to the achievements file.
++pub fn record(env: &mut Environment, achievement: &str) {
++    let app_id = env.bundle.bundle_identifier().to_string();
++    let name = clean(&env.options.player_name);
++    let time = std::time::SystemTime::now()
++        .duration_since(std::time::UNIX_EPOCH)
++        .map_or(0, |d| d.as_secs());
++    let line = format!("{time}\t{app_id}\t{}\t{name}\n", clean(achievement));
++    echo!("Achievement unlocked: {} for {}", achievement, name);
++    let path = crate::paths::user_data_base_path().join(ACHIEVEMENTS_FILE);
++    let result = std::fs::OpenOptions::new()
++        .create(true)
++        .append(true)
++        .open(&path)
++        .and_then(|mut f| f.write_all(line.as_bytes()));
++    if let Err(e) = result {
++        log!("Warning: couldn't write {}: {}", path.display(), e);
++    }
++}
+diff --git a/src/lib.rs b/src/lib.rs
+index 0a25c6f2..e650b0cb 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -46,6 +46,7 @@ mod goat;
+ mod goat2;
+ mod minotron;
+ mod rescue;
++mod achievements;
+ mod scores;
+ mod gridrunner;
+ mod image;
+diff --git a/src/objc/messages.rs b/src/objc/messages.rs
+index b9f71495..54fe67bb 100644
+--- a/src/objc/messages.rs
++++ b/src/objc/messages.rs
+@@ -187,15 +187,19 @@ fn objc_msgSend_inner(
+     if receiver == nil {
+         // https://developer.apple.com/library/archive/documentation/Cocoa/Conceptual/ObjectiveC/Chapters/ocObjectsClasses.html#//apple_ref/doc/uid/TP30001163-CH11-SW7
+         log_dbg!("[nil {}]", selector.as_str(&env.mem));
+-        // Private fork: --record-scores catches Game Center score reports.
+-        if env.options.record_scores {
++        // Private fork: --record-scores and --record-achievements catch Game
++        // Center reports and OpenFeint achievement progress.
++        if env.options.record_scores || env.options.record_achievements {
+             let selector_name = selector.as_str(&env.mem).to_string();
+             crate::scores::nil_message(env, &selector_name);
++            crate::achievements::nil_message(env, &selector_name);
+         }
+         env.cpu.regs_mut()[0..2].fill(0);
+         return;
+     }
+-    if env.options.record_scores && selector.as_str(&env.mem) == "runSubmitter" {
++    if (env.options.record_scores || env.options.record_achievements)
++        && selector.as_str(&env.mem) == "runSubmitter"
++    {
+         crate::scores::run_submitter(env, receiver);
+     }
+ 
+@@ -313,6 +317,7 @@ Type mismatch when sending message {} to {:?}!
+             let name = name.clone();
+             let selector_name = selector.as_str(&env.mem).to_string();
+             crate::scores::faked_call(env, &name, &selector_name);
++            crate::achievements::faked_call(env, &name, &selector_name);
+             log!(
+                 "Call to faked class \"{}\" ({:?}) {} method \"{}\". Behaving as if message was sent to nil.",
+                 name,
+diff --git a/src/options.rs b/src/options.rs
+index fcc1ad8f..efa02daa 100644
+--- a/src/options.rs
++++ b/src/options.rs
+@@ -92,6 +92,8 @@ pub struct Options {
+     pub exit_button: Option<Button>,
+     /// Private fork: `--record-scores`, see `scores.rs`.
+     pub record_scores: bool,
++    /// Private fork: see `--record-achievements` in OPTIONS_HELP.txt.
++    pub record_achievements: bool,
+     /// Private fork: `--player-name=`, recorded with each score.
+     pub player_name: String,
+     /// Private fork: see `--retry-button=` in OPTIONS_HELP.txt.
+@@ -245,6 +247,7 @@ impl Default for Options {
+             sharp_scaling: false,
+             exit_button: None,
+             record_scores: false,
++            record_achievements: false,
+             player_name: "Player".to_string(),
+             retry_button: None,
+             deflex_pad: false,
+@@ -346,6 +349,8 @@ impl Options {
+         // (so after the options file) to undo parts of a game's options.
+         } else if arg == "--record-scores" {
+             self.record_scores = true;
++        } else if arg == "--record-achievements" {
++            self.record_achievements = true;
+         } else if let Some(name) = arg.strip_prefix("--player-name=") {
+             let name = name.trim();
+             if !name.is_empty() {
+diff --git a/src/scores.rs b/src/scores.rs
+index 3859af89..212a369d 100644
+--- a/src/scores.rs
++++ b/src/scores.rs
+@@ -165,8 +165,8 @@ pub fn post_running_score(env: &mut Environment) {
+ 
+ /// The Game Center games (Gridrunner, Super Ox Wars, Goat Up 2) keep scores
+ /// waiting as bits in their engine's state, and their `minoViewController
+-/// runSubmitter` posts the lowest one: bits 15 and up are scores (lower ones
+-/// achievements and leaderboard loads). Game Center is missing, so `noGC` is
++/// runSubmitter` posts the lowest one: bits 15 and up are scores, 0-9
++/// achievements (`--record-achievements`), 10-14 leaderboard loads. Game Center is missing, so `noGC` is
+ /// set and it gives up. When a score is next, it's cleared for that one call,
+ /// so the game's own code reaches `[gameCenterManager reportScore:forCategory:]`,
+ /// which goes to nil and is caught by [nil_message].
+@@ -213,8 +213,11 @@ pub fn run_submitter(env: &mut Environment, receiver: id) {
+     };
+     let no_gc = no_gc.cast::<u8>();
+     let was = env.mem.read(no_gc);
+-    if was != 0 && current == 0 && pending != 0 && pending.trailing_zeros() >= 15 {
+-        log!("Score waiting (bits {:#x}), letting runSubmitter post it", pending);
++    let low = pending.trailing_zeros();
++    let wanted = (low >= 15 && env.options.record_scores) || (low < 10 && env.options.record_achievements);
++    if was != 0 && current == 0 && pending != 0 && wanted {
++        let what = if low >= 15 { "Score" } else { "Achievement" };
++        log!("{} waiting (bits {:#x}), letting runSubmitter post it", what, pending);
+         SUBMITTER.with(|s| s.set(Some((receiver, was))));
+         env.mem.write(no_gc, 0);
+     }
+@@ -222,6 +225,10 @@ pub fn run_submitter(env: &mut Environment, receiver: id) {
+ 
+ /// Called for every message to nil.
+ pub fn nil_message(env: &mut Environment, selector: &str) {
++    if selector == "submitAchievement:percentComplete:" {
++        achievement_submitted(env);
++        return;
++    }
+     if selector != "reportScore:forCategory:" {
+         return;
+     }
+@@ -244,6 +251,23 @@ pub fn nil_message(env: &mut Environment, selector: &str) {
+     let _: () = msg![env; vc scoreReported:error];
+ }
+ 
++/// `[gameCenterManager submitAchievement:(NSString *)id percentComplete:100]`
++/// went to nil: records it, then does what Game Center's answer would.
++fn achievement_submitted(env: &mut Environment) {
++    let Some((vc, _)) = SUBMITTER.with(|s| s.get()) else {
++        return;
++    };
++    let achievement = id::from_bits(env.cpu.regs()[2]);
++    if achievement != nil {
++        let achievement = ns_string::to_rust_string(env, achievement).to_string();
++        crate::achievements::record(env, &achievement);
++    }
++    restore_no_gc(env);
++    // clears the posted bit
++    let (achievement, error): (id, id) = (nil, nil);
++    let _: () = msg![env; vc achievementSubmitted:achievement error:error];
++}
++
+ fn clean(text: &str) -> String {
+     text.chars().map(|c| if c.is_control() { ' ' } else { c }).collect()
+ }
+diff --git a/touchHLE_options.txt b/touchHLE_options.txt
+index 59b36f03..4e45c50a 100644
+--- a/touchHLE_options.txt
++++ b/touchHLE_options.txt
+@@ -7,25 +7,25 @@
+ #   --exit-button=                          pause: Exit; main menu: quit
+ # Lines starting with # are ignored.
+ 
+-uk.co.llamasoft.gridrunner: --device-family=ipad --disable-analog-stick-tilt-controls --stick-to-icade --icade-analog=0.1,1.35 --mouse-to-swipe=1 --swipe-origin=384,620 --button-to-touch=A,384,800 --button-to-touch=Y,384,432 --button-to-touch=X,384,432 --button-to-touch=DPadLeft,58,432 --button-to-touch=DPadRight,710,432 --button-to-touch=Start,384,307 --button-to-rotate=RightShoulder --rotate-three-ways --upright-landscape-right --exit-button=Back --landscape-button-to-touch=Start,512,285 --deadzone=0.18 --dpi-aware --nearest-present --nearest-textures --smooth-render-textures --sharp-scaling --bezel=gridrunner_bezel.png --move-to-margin=60,6,190,62 --move-to-margin=250,6,295,62 --move-to-margin=600,6,168,62 --fullscreen --record-scores
++uk.co.llamasoft.gridrunner: --device-family=ipad --disable-analog-stick-tilt-controls --stick-to-icade --icade-analog=0.1,1.35 --mouse-to-swipe=1 --swipe-origin=384,620 --button-to-touch=A,384,800 --button-to-touch=Y,384,432 --button-to-touch=X,384,432 --button-to-touch=DPadLeft,58,432 --button-to-touch=DPadRight,710,432 --button-to-touch=Start,384,307 --button-to-rotate=RightShoulder --rotate-three-ways --upright-landscape-right --exit-button=Back --landscape-button-to-touch=Start,512,285 --deadzone=0.18 --dpi-aware --nearest-present --nearest-textures --smooth-render-textures --sharp-scaling --bezel=gridrunner_bezel.png --move-to-margin=60,6,190,62 --move-to-margin=250,6,295,62 --move-to-margin=600,6,168,62 --fullscreen --record-scores --record-achievements
+ 
+ # Five A Day (testing)
+-uk.co.llamasoft.tp: --device-family=ipad --dpi-aware --sharp-scaling --stick-to-icade --deadzone=0.18 --button-to-touch=A,384,512 --button-to-touch=Start,384,150 --exit-button=Back --bezel=fiveaday_bezel.png --fake-classes=OF --record-scores
++uk.co.llamasoft.tp: --device-family=ipad --dpi-aware --sharp-scaling --stick-to-icade --deadzone=0.18 --button-to-touch=A,384,512 --button-to-touch=Start,384,150 --exit-button=Back --bezel=fiveaday_bezel.png --fake-classes=OF --record-scores --record-achievements
+ 
+ # Deflex (testing)
+-uk.co.llamasoft.deflex: --device-family=ipad --dpi-aware --sharp-scaling --ambient-bars --deflex-pad --disable-analog-stick-tilt-controls --fake-classes=OF --record-scores
++uk.co.llamasoft.deflex: --device-family=ipad --dpi-aware --sharp-scaling --ambient-bars --deflex-pad --disable-analog-stick-tilt-controls --fake-classes=OF --record-scores --record-achievements
+ 
+ # Super Ox Wars (testing)
+-uk.co.llamasoft.sf: --device-family=ipad --dpi-aware --sharp-scaling --stick-to-icade --icade-analog=0.15,1 --deadzone=0.18 --button-to-touch=A,384,748 --button-to-touch=Start,384,135 --exit-button=Back --audio-resampler=bsinc24 --bezel=superoxwars_bezel.png --record-scores
++uk.co.llamasoft.sf: --device-family=ipad --dpi-aware --sharp-scaling --stick-to-icade --icade-analog=0.15,1 --deadzone=0.18 --button-to-touch=A,384,748 --button-to-touch=Start,384,135 --exit-button=Back --audio-resampler=bsinc24 --bezel=superoxwars_bezel.png --record-scores --record-achievements
+ 
+ # Caverns of Minos (testing)
+-uk.co.llamasoft.minos: --device-family=ipad --dpi-aware --sharp-scaling --stick-to-icade --deadzone=0.18 --minos-pad --right-stick-tilt --fake-classes=OF --edge-bars=10 --edge-bars-texture=minos_wall.png,2.6 --ambient-bars --record-scores
++uk.co.llamasoft.minos: --device-family=ipad --dpi-aware --sharp-scaling --stick-to-icade --deadzone=0.18 --minos-pad --right-stick-tilt --fake-classes=OF --edge-bars=10 --edge-bars-texture=minos_wall.png,2.6 --ambient-bars --record-scores --record-achievements
+ 
+ # Goat Up
+-uk.co.llamasoft.Goat: --device-family=ipad --dpi-aware --sharp-scaling --fake-classes=OF --goat-pad --left-stick-tilt=20 --deadzone=0.12 --starfield-bars --record-scores
++uk.co.llamasoft.Goat: --device-family=ipad --dpi-aware --sharp-scaling --fake-classes=OF --goat-pad --left-stick-tilt=20 --deadzone=0.12 --starfield-bars --record-scores --record-achievements
+ # Goat Up 2
+ co.uk.llamasoft.Grunt: --device-family=ipad --dpi-aware --sharp-scaling --audio-resampler=bsinc24 --volume=0.5 --goat2-pad --left-stick-tilt=20 --deadzone=0.12 --starfield-bars=warp --trim-edges=2 --record-scores
+ # Minotaur Rescue (iOS)
+-uk.co.llamasoft.minorescue: --device-family=ipad --dpi-aware --sharp-scaling --fake-classes=OF --audio-resampler=bsinc24 --ambient-bars --fullscreen --rescue-pad --rescue-turn-fix --disable-analog-stick-tilt-controls --record-scores
++uk.co.llamasoft.minorescue: --device-family=ipad --dpi-aware --sharp-scaling --fake-classes=OF --audio-resampler=bsinc24 --ambient-bars --fullscreen --rescue-pad --rescue-turn-fix --disable-analog-stick-tilt-controls --record-scores --record-achievements
+ # Minotron 2112 (iOS)
+-uk.co.llamasoft.minotron: --device-family=ipad --dpi-aware --sharp-scaling --fake-classes=OF --audio-resampler=bsinc24 --ambient-bars --fullscreen --minotron-pad --disable-analog-stick-tilt-controls --record-scores
++uk.co.llamasoft.minotron: --device-family=ipad --dpi-aware --sharp-scaling --fake-classes=OF --audio-resampler=bsinc24 --ambient-bars --fullscreen --minotron-pad --disable-analog-stick-tilt-controls --record-scores --record-achievements
+\ No newline at end of file

@@ -1,0 +1,295 @@
+From 9e3df285a2994d674beb1de58bbf885338a4d1d2 Mon Sep 17 00:00:00 2001
+From: John <326213404+jedeyesniv-art@users.noreply.github.com>
+Date: Mon, 26 Oct 2026 23:16:49 +0000
+Subject: [PATCH 37/64] Private fork: quit with Back, launcher setting options
+
+Quits (pause screen, title/main menu, Deflex end of level) move from B to
+Back in every pad module and --exit-button game, and Esc follows Back, so
+an accidental B press can't quit. B stays "back" on harmless pages (info,
+level select), which take Back too. Gridrunner turns its cabinet with RB
+(new RightShoulder button name), which no longer also presses the right
+stick's touch pointer.
+
+New options for the launcher's settings, given after the options file:
+--windowed, --plain-bars (black bars for every bar style) and
+--no-enhancements (no sharp/nearest scaling).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ OPTIONS_HELP.txt     | 22 +++++++++++++++++++---
+ src/deflex.rs        |  6 +++---
+ src/goat.rs          |  6 +++---
+ src/goat2.rs         |  6 +++---
+ src/minos.rs         |  6 +++---
+ src/options.rs       | 20 ++++++++++++++++++++
+ src/rescue.rs        | 10 +++++-----
+ src/window.rs        | 11 ++++++++---
+ touchHLE_options.txt |  6 +++---
+ 9 files changed, 67 insertions(+), 26 deletions(-)
+
+diff --git a/OPTIONS_HELP.txt b/OPTIONS_HELP.txt
+index 9921b971..5cf13fa2 100644
+--- a/OPTIONS_HELP.txt
++++ b/OPTIONS_HELP.txt
+@@ -204,8 +204,24 @@ View options:
+     --exit-button=BUTTON
+         (Private Gridrunner fork.) In portrait, this button taps Exit on the
+         pause screen and quits touchHLE from the main menu (the START! screen).
+-        It does nothing anywhere else, e.g. --exit-button=B. The Esc key does
+-        the same.
++        It does nothing anywhere else, e.g. --exit-button=Back. The Esc key does
++        the same. (The pad modules quit with Back and Esc too.)
++
++    --windowed
++        (Private fork.) Undo --fullscreen: start in a window. The launcher's
++        "Run windowed" setting gives it on the command line, after the options
++        file.
++
++    --plain-bars
++        (Private fork.) Undo every style for the bars beside the picture
++        (--bezel, --move-to-margin, --ambient-bars, --edge-bars,
++        --edge-bars-texture, --starfield-bars): plain black. The launcher's
++        "Display bezel: off".
++
++    --no-enhancements
++        (Private fork.) Undo --sharp-scaling, --nearest-present,
++        --nearest-textures and --smooth-render-textures: the games' picture as
++        it was. The launcher's "High detail: off".
+ 
+     --smooth-render-textures
+         (Private fork.) With --nearest-textures, leave textures the app draws
+@@ -304,7 +320,7 @@ Game controller options:
+         part of the screen.
+ 
+         This is three parts separated by commas: the name of a button (DPadLeft,
+-        DPadUp, DPadRight, DPadDown, Start, LeftShoulder or Xbox-like
++        DPadUp, DPadRight, DPadDown, Start, LeftShoulder, Back, RightShoulder or Xbox-like
+         A, B, X or Y), the X co-ordinate and the Y co-ordinate.
+         The co-ordinates are floating-point (decimal) numbers. 0,0 is the
+         top-left corner. The bottom-right corner is 320,480 if the app is in
+diff --git a/src/deflex.rs b/src/deflex.rs
+index 2b2f3cfc..f60f6fe5 100644
+--- a/src/deflex.rs
++++ b/src/deflex.rs
+@@ -116,16 +116,16 @@ fn action(screen: Screen, input: PadInput) -> Action {
+     };
+     match (screen, button) {
+         (Screen::Title, Some(Button::A)) => Action::Tap(TITLE_TAP),
+-        (Screen::Title | Screen::LevelSelect, Some(Button::B)) => Action::Quit,
++        (Screen::Title | Screen::LevelSelect, Some(Button::Back)) => Action::Quit,
+         (Screen::LevelSelect, Some(Button::X)) => Action::Tap(END_NEXT_OR_PLAY),
+         (Screen::Play, Some(Button::Start)) => Action::Tap(PAUSE_ICON),
+         (Screen::Play, _) if left_paddle => Action::Tap(LEFT_PADDLE),
+         (Screen::Play, _) if right_paddle => Action::Tap(RIGHT_PADDLE),
+         (Screen::Pause, Some(Button::Start)) => Action::Tap(RESUME),
+         (Screen::Pause, Some(Button::X)) => Action::Tap(PAUSE_RETRY),
+-        (Screen::Pause, Some(Button::B)) => Action::Tap(PAUSE_QUIT),
++        (Screen::Pause, Some(Button::Back)) => Action::Tap(PAUSE_QUIT),
+         (Screen::EndOfLevel, Some(Button::X)) => Action::Tap(END_RETRY),
+-        (Screen::EndOfLevel, Some(Button::B)) => Action::Tap(END_QUIT),
++        (Screen::EndOfLevel, Some(Button::Back)) => Action::Tap(END_QUIT),
+         (Screen::EndOfLevel, Some(Button::A)) => Action::Tap(END_NEXT_OR_PLAY),
+         _ => Action::Nothing,
+     }
+diff --git a/src/goat.rs b/src/goat.rs
+index 26eed7fd..1d710de2 100644
+--- a/src/goat.rs
++++ b/src/goat.rs
+@@ -100,13 +100,13 @@ fn action(screen: Screen, button: Button) -> Action {
+         (Screen::Menu, Button::A) => Action::Tap(START_TAP),
+         (Screen::Menu, Button::X) => Action::Tap(CONTROL_TYPE_TAP),
+         (Screen::Menu, Button::Y) => Action::Tap(MENU_MORE_INFO_TAP),
+-        (Screen::Menu, Button::B) => Action::Quit,
++        (Screen::Menu, Button::Back) => Action::Quit,
+         (Screen::Info, Button::A) => Action::Tap(INFO_MORE_INFO_TAP),
+-        (Screen::Info, Button::B) => Action::Tap(INFO_MAIN_MENU_TAP),
++        (Screen::Info, Button::B | Button::Back) => Action::Tap(INFO_MAIN_MENU_TAP),
+         (Screen::Play, Button::A) => Action::Tap(JUMP_TAP),
+         (Screen::Play, Button::Start) => Action::Tap(PAUSE_TAP),
+         (Screen::Pause, Button::Start) => Action::Tap(RESUME_TAP),
+-        (Screen::Pause, Button::B) => Action::Tap(QUIT_TAP),
++        (Screen::Pause, Button::Back) => Action::Tap(QUIT_TAP),
+         _ => Action::Nothing,
+     }
+ }
+diff --git a/src/goat2.rs b/src/goat2.rs
+index 9166e2e9..f319417b 100644
+--- a/src/goat2.rs
++++ b/src/goat2.rs
+@@ -114,12 +114,12 @@ enum Action {
+ fn action(screen: Screen, button: Button) -> Action {
+     match (screen, button) {
+         (Screen::Title, Button::A) => Action::Tap(TITLE_TAP),
+-        (Screen::Title | Screen::GameSelect, Button::B) => Action::Quit,
+-        (Screen::LevelSelect, Button::B) => Action::Tap(BACK_TAP),
++        (Screen::Title | Screen::GameSelect, Button::Back) => Action::Quit,
++        (Screen::LevelSelect, Button::B | Button::Back) => Action::Tap(BACK_TAP),
+         (Screen::Play, Button::A) => Action::Tap(JUMP_TAP),
+         (Screen::Play | Screen::Pause, Button::Start) => Action::Tap(PAUSE_TAP),
+         (Screen::Pause, Button::Y) => Action::Tap(RESET_TAP),
+-        (Screen::Pause, Button::B) => Action::Tap(EXIT_TAP),
++        (Screen::Pause, Button::Back) => Action::Tap(EXIT_TAP),
+         (Screen::Pause, Button::X) => Action::Tap(CONTROL_TYPE_TAP),
+         _ => Action::Nothing,
+     }
+diff --git a/src/minos.rs b/src/minos.rs
+index 4833cac4..bef301b7 100644
+--- a/src/minos.rs
++++ b/src/minos.rs
+@@ -116,9 +116,9 @@ fn action(screen: Screen, button: Button) -> Action {
+     match (screen, button) {
+         (Screen::Info, Button::A) => Action::Tap(MORE_TAP),
+         (_, Button::A) => Action::ICade,
+-        (Screen::Title | Screen::Menu, Button::B) => Action::Quit,
+-        (Screen::Info, Button::B) => Action::Tap(INFO_OR_DONE_TAP),
+-        (Screen::Pause, Button::B) => Action::Tap(QUIT_TAP),
++        (Screen::Title | Screen::Menu, Button::Back) => Action::Quit,
++        (Screen::Info, Button::B | Button::Back) => Action::Tap(INFO_OR_DONE_TAP),
++        (Screen::Pause, Button::Back) => Action::Tap(QUIT_TAP),
+         (Screen::Play, Button::Start) => Action::Tap(PAWS_TAP),
+         (Screen::Pause, Button::Start) => Action::Tap(UNPAWS_TAP),
+         (Screen::Menu, Button::X) => Action::Tap(INFO_OR_DONE_TAP),
+diff --git a/src/options.rs b/src/options.rs
+index 5ba4dc69..fced23d8 100644
+--- a/src/options.rs
++++ b/src/options.rs
+@@ -31,6 +31,8 @@ pub enum Button {
+     LeftShoulder,
+     /// Private fork.
+     Back,
++    /// Private fork (Gridrunner's cabinet turn).
++    RightShoulder,
+ }
+ 
+ /// `--ambient-bars` defaults: brightness, smoothing seconds, brightness and
+@@ -50,6 +52,7 @@ fn parse_button(name: &str, option: &str) -> Result<Button, String> {
+         "Y" => Ok(Button::Y),
+         "LeftShoulder" => Ok(Button::LeftShoulder),
+         "Back" => Ok(Button::Back),
++        "RightShoulder" => Ok(Button::RightShoulder),
+         _ => Err(format!("Invalid button for {option}")),
+     }
+ }
+@@ -307,6 +310,23 @@ impl Options {
+ 
+         if arg == "--fullscreen" {
+             self.fullscreen = true;
++        // Private fork: the launcher's settings, given on the command line
++        // (so after the options file) to undo parts of a game's options.
++        } else if arg == "--windowed" {
++            self.fullscreen = false;
++        } else if arg == "--plain-bars" {
++            self.bezel = None;
++            self.move_to_margin.clear();
++            self.ambient_bars = None;
++            self.edge_bars = None;
++            self.edge_bars_texture = None;
++            self.starfield_bars = false;
++            self.starfield_warp = false;
++        } else if arg == "--no-enhancements" {
++            self.sharp_scaling = false;
++            self.nearest_present = false;
++            self.nearest_textures = false;
++            self.smooth_render_textures = false;
+         } else if let Some(value) = arg.strip_prefix("--window-scale=") {
+             self.window_scale = value
+                 .parse()
+diff --git a/src/rescue.rs b/src/rescue.rs
+index d72204d6..ff443afe 100644
+--- a/src/rescue.rs
++++ b/src/rescue.rs
+@@ -255,24 +255,24 @@ fn action(screen: Screen, input: PadInput) -> Action {
+     };
+     match (screen, button) {
+         (Screen::Title | Screen::Attract, Some(B::A | B::Start)) => Action::Tap(MIDDLE),
+-        (Screen::Title | Screen::Attract | Screen::MainMenu, Some(B::B)) => Action::Quit,
++        (Screen::Title | Screen::Attract | Screen::MainMenu, Some(B::Back)) => Action::Quit,
+         (Screen::MainMenu, Some(B::A | B::Start)) => Action::Tap(MENU_PLAY_TAP),
+         (Screen::MainMenu, Some(B::X)) => Action::Tap(MENU_INFO),
+         (Screen::MainMenu, Some(B::Y)) => Action::Tap(MENU_SELECT_GAME),
+         (Screen::Info, Some(B::A)) => Action::Tap(INFO_ABOUT_GAME),
+         (Screen::Info, Some(B::X)) => Action::Tap(INFO_ABOUT_LLAMASOFT),
+         (Screen::Info, Some(B::Y)) => Action::Tap(INFO_MINOTAUR_PROJECT),
+-        (Screen::Info, Some(B::B)) => Action::Tap(BACK),
+-        (Screen::TextPage, Some(B::A | B::B)) => Action::Tap(TEXT_BACK),
++        (Screen::Info, Some(B::B | B::Back)) => Action::Tap(BACK),
++        (Screen::TextPage, Some(B::A | B::B | B::Back)) => Action::Tap(TEXT_BACK),
+         (Screen::LevelSelect, Some(B::A | B::Start)) => Action::Tap(LEVEL_START),
+-        (Screen::LevelSelect, Some(B::B)) => Action::Tap(BACK),
++        (Screen::LevelSelect, Some(B::B | B::Back)) => Action::Tap(BACK),
+         (Screen::LevelSelect, Some(B::X)) => Action::Tap(LEVEL_SURVIVAL),
+         (Screen::LevelSelect, _) if left => Action::Step { row_y: LEVEL_ROW_Y, by: -1 },
+         (Screen::LevelSelect, _) if right => Action::Step { row_y: LEVEL_ROW_Y, by: 1 },
+         (Screen::Play, Some(B::Start)) => Action::Pause,
+         (Screen::Play, Some(B::A)) => Action::Tap(MIDDLE),
+         (Screen::Pause, Some(B::Start)) => Action::Tap(UNPAUSE),
+-        (Screen::Pause, Some(B::B)) => Action::Tap(QUIT_GAME),
++        (Screen::Pause, Some(B::Back)) => Action::Tap(QUIT_GAME),
+         (Screen::Pause, _) if left => Action::Step { row_y: AUDIO_ROW_Y, by: -1 },
+         (Screen::Pause, _) if right => Action::Step { row_y: AUDIO_ROW_Y, by: 1 },
+         _ => Action::Nothing,
+diff --git a/src/window.rs b/src/window.rs
+index 3b840250..7cc4c951 100644
+--- a/src/window.rs
++++ b/src/window.rs
+@@ -658,6 +658,9 @@ impl Window {
+                     Some(crate::options::Button::LeftShoulder)
+                 }
+                 sdl2::controller::Button::Back => Some(crate::options::Button::Back),
++                sdl2::controller::Button::RightShoulder => {
++                    Some(crate::options::Button::RightShoulder)
++                }
+                 _ => None,
+             }
+         }
+@@ -1145,13 +1148,13 @@ impl Window {
+                     repeat: false,
+                     ..
+                 } if options.deflex_pad || options.minos_pad || options.goat_pad || options.goat2_pad || options.rescue_pad => {
+-                    Event::PadInput(PadInput::Button(sdl2::controller::Button::B), true)
++                    Event::PadInput(PadInput::Button(sdl2::controller::Button::Back), true)
+                 }
+                 E::KeyUp {
+                     keycode: Some(sdl2::keyboard::Keycode::Escape),
+                     ..
+                 } if options.deflex_pad || options.minos_pad || options.goat_pad || options.goat2_pad || options.rescue_pad => {
+-                    Event::PadInput(PadInput::Button(sdl2::controller::Button::B), false)
++                    Event::PadInput(PadInput::Button(sdl2::controller::Button::Back), false)
+                 }
+                 E::KeyDown {
+                     keycode: Some(sdl2::keyboard::Keycode::Escape),
+@@ -1757,7 +1760,9 @@ impl Window {
+             x += convert_axis(controller.axis(x_axis), options.deadzone);
+             y += convert_axis(controller.axis(y_axis), options.deadzone);
+             pressed |= controller.button(button1);
+-            pressed |= controller.button(button2);
++            if left || options.button_to_rotate != Some(crate::options::Button::RightShoulder) {
++                pressed |= controller.button(button2);
++            }
+         }
+         let (x, y) = (x.clamp(-1.0, 1.0), y.clamp(-1.0, 1.0));
+ 
+diff --git a/touchHLE_options.txt b/touchHLE_options.txt
+index ad2102f7..c6672f56 100644
+--- a/touchHLE_options.txt
++++ b/touchHLE_options.txt
+@@ -7,16 +7,16 @@
+ #   --exit-button=                          pause: Exit; main menu: quit
+ # Lines starting with # are ignored.
+ 
+-uk.co.llamasoft.gridrunner: --device-family=ipad --disable-analog-stick-tilt-controls --stick-to-icade --icade-analog=0.1,1.35 --mouse-to-swipe=1 --swipe-origin=384,620 --button-to-touch=A,384,800 --button-to-touch=Y,384,432 --button-to-touch=X,384,432 --button-to-touch=DPadLeft,58,432 --button-to-touch=DPadRight,710,432 --button-to-touch=Start,384,307 --button-to-rotate=Back --rotate-three-ways --upright-landscape-right --exit-button=B --landscape-button-to-touch=Start,512,285 --deadzone=0.18 --dpi-aware --nearest-present --nearest-textures --smooth-render-textures --sharp-scaling --bezel=gridrunner_bezel.png --move-to-margin=60,6,190,62 --move-to-margin=250,6,295,62 --move-to-margin=600,6,168,62 --fullscreen
++uk.co.llamasoft.gridrunner: --device-family=ipad --disable-analog-stick-tilt-controls --stick-to-icade --icade-analog=0.1,1.35 --mouse-to-swipe=1 --swipe-origin=384,620 --button-to-touch=A,384,800 --button-to-touch=Y,384,432 --button-to-touch=X,384,432 --button-to-touch=DPadLeft,58,432 --button-to-touch=DPadRight,710,432 --button-to-touch=Start,384,307 --button-to-rotate=RightShoulder --rotate-three-ways --upright-landscape-right --exit-button=Back --landscape-button-to-touch=Start,512,285 --deadzone=0.18 --dpi-aware --nearest-present --nearest-textures --smooth-render-textures --sharp-scaling --bezel=gridrunner_bezel.png --move-to-margin=60,6,190,62 --move-to-margin=250,6,295,62 --move-to-margin=600,6,168,62 --fullscreen
+ 
+ # Five A Day (testing)
+-uk.co.llamasoft.tp: --device-family=ipad --dpi-aware --sharp-scaling --stick-to-icade --deadzone=0.18 --button-to-touch=A,384,512 --button-to-touch=Start,384,150 --exit-button=B --bezel=fiveaday_bezel.png
++uk.co.llamasoft.tp: --device-family=ipad --dpi-aware --sharp-scaling --stick-to-icade --deadzone=0.18 --button-to-touch=A,384,512 --button-to-touch=Start,384,150 --exit-button=Back --bezel=fiveaday_bezel.png
+ 
+ # Deflex (testing)
+ uk.co.llamasoft.deflex: --device-family=ipad --dpi-aware --sharp-scaling --ambient-bars --deflex-pad --disable-analog-stick-tilt-controls
+ 
+ # Super Ox Wars (testing)
+-uk.co.llamasoft.sf: --device-family=ipad --dpi-aware --sharp-scaling --stick-to-icade --deadzone=0.18 --button-to-touch=A,384,748 --button-to-touch=Start,384,135 --exit-button=B --audio-resampler=bsinc24 --bezel=superoxwars_bezel.png
++uk.co.llamasoft.sf: --device-family=ipad --dpi-aware --sharp-scaling --stick-to-icade --deadzone=0.18 --button-to-touch=A,384,748 --button-to-touch=Start,384,135 --exit-button=Back --audio-resampler=bsinc24 --bezel=superoxwars_bezel.png
+ 
+ # Caverns of Minos (testing)
+ uk.co.llamasoft.minos: --device-family=ipad --dpi-aware --sharp-scaling --stick-to-icade --deadzone=0.18 --minos-pad --right-stick-tilt --fake-classes=OF --edge-bars=10 --edge-bars-texture=minos_wall.png,2.6 --ambient-bars

@@ -7,3 +7,5 @@ if not exist "%~dp0build\build.ninja" cmake -S "%~dp0." -B "%~dp0build" -G Ninja
 cmake --build "%~dp0build" %* || exit /b 1
 rem Deflex / Hover Bovver 2's ptc.dll (32-bit, in its own environment): build\pcvm\ptc.dll
 call "%~dp0tools\build_pcvm.bat" || exit /b 1
+rem The Minotaur Project's touchHLE (Rust; skipped without its sources or cargo): build\touchhle\touchHLE.exe
+call "%~dp0tools\minotaur\build_touchhle.bat" || exit /b 1

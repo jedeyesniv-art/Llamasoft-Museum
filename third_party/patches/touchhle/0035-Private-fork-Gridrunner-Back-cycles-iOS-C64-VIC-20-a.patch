@@ -1,0 +1,151 @@
+From 0417b6f344b43433664c9fbe4179c6ebc3ba0755 Mon Sep 17 00:00:00 2001
+From: John <326213404+jedeyesniv-art@users.noreply.github.com>
+Date: Mon, 26 Oct 2026 19:52:18 +0000
+Subject: [PATCH 35/64] Private fork: Gridrunner, Back cycles iOS/C64/VIC-20
+ and the VIC-20 upright
+
+--rotate-three-ways: --button-to-rotate goes portrait, landscape left,
+landscape right, then back to portrait (Gridrunner's iOS, C64 and VIC-20
+versions). --upright-landscape-right shows landscape right (and maps
+input) the way landscape left is shown: Gridrunner draws its VIC-20
+version upside down for that orientation, on the iPad too. Gridrunner's
+options also put X on the mode button (PURE/SURVIVAL...).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ OPTIONS_HELP.txt        | 10 ++++++++++
+ src/frameworks/uikit.rs |  7 ++++++-
+ src/options.rs          | 10 ++++++++++
+ src/window.rs           |  8 ++++++++
+ touchHLE_options.txt    |  2 +-
+ 5 files changed, 35 insertions(+), 2 deletions(-)
+
+diff --git a/OPTIONS_HELP.txt b/OPTIONS_HELP.txt
+index d7c9c7c6..9921b971 100644
+--- a/OPTIONS_HELP.txt
++++ b/OPTIONS_HELP.txt
+@@ -402,6 +402,16 @@ Game controller options:
+         the virtual device between portrait and landscape, as if it had been
+         physically rotated, e.g. --button-to-rotate=Back.
+ 
++    --rotate-three-ways
++        (Private Gridrunner fork.) --button-to-rotate goes portrait,
++        landscape left, landscape right, then back to portrait (Gridrunner:
++        the iOS, C64 and VIC-20 versions).
++
++    --upright-landscape-right
++        (Private Gridrunner fork.) Show landscape right the way landscape
++        left is shown, for apps that draw it upside down (Gridrunner's VIC-20
++        version did on the iPad).
++
+     --bezel=...
+         (Private Gridrunner fork.) A picture (PNG or JPEG, path relative to the
+         touchHLE folder) drawn across the whole screen behind the app, like an
+diff --git a/src/frameworks/uikit.rs b/src/frameworks/uikit.rs
+index 40174b35..d4fcf990 100644
+--- a/src/frameworks/uikit.rs
++++ b/src/frameworks/uikit.rs
+@@ -167,16 +167,21 @@ pub fn handle_events(env: &mut Environment) -> Option<Instant> {
+             }
+             Event::ToggleRotation => {
+                 use crate::window::DeviceOrientation;
++                // Private fork: --rotate-three-ways goes on round to
++                // landscape right before coming back.
+                 let new_orientation = match env.window().current_rotation() {
+                     DeviceOrientation::Portrait | DeviceOrientation::PortraitUpsideDown => {
+                         DeviceOrientation::LandscapeLeft
+                     }
++                    DeviceOrientation::LandscapeLeft if env.options.rotate_three_ways => {
++                        DeviceOrientation::LandscapeRight
++                    }
+                     _ => DeviceOrientation::Portrait,
+                 };
+                 log!("Turning the device to {:?}.", new_orientation);
+                 env.on_parent_stack_in_coroutine(|window, _| window.rotate_device(new_orientation));
+                 if env.options.nearest_textures && env.options.smooth_render_textures {
+-                    let landscape = new_orientation == DeviceOrientation::LandscapeLeft;
++                    let landscape = new_orientation != DeviceOrientation::Portrait;
+                     crate::frameworks::opengles::set_render_textures_crisp(env, landscape);
+                 }
+                 ui_device::generate_device_orientation_notification(env);
+diff --git a/src/options.rs b/src/options.rs
+index 7a520a8d..d2aaa06c 100644
+--- a/src/options.rs
++++ b/src/options.rs
+@@ -169,6 +169,10 @@ pub struct Options {
+     /// Private fork: this button turns the device between portrait and
+     /// landscape.
+     pub button_to_rotate: Option<Button>,
++    /// Private fork: see `--rotate-three-ways` in OPTIONS_HELP.txt.
++    pub rotate_three_ways: bool,
++    /// Private fork: see `--upright-landscape-right` in OPTIONS_HELP.txt.
++    pub upright_landscape_right: bool,
+     pub dpad_to_touch: Option<(f32, f32, f32, f32)>,
+     pub stick_to_touch: Option<(f32, f32, f32, f32)>,
+     /// See [crate::window::Window::update_stick_swipe] (private fork).
+@@ -256,6 +260,8 @@ impl Default for Options {
+             button_to_touch: HashMap::new(),
+             landscape_button_to_touch: HashMap::new(),
+             button_to_rotate: None,
++            rotate_three_ways: false,
++            upright_landscape_right: false,
+             dpad_to_touch: None,
+             stick_to_touch: None,
+             stick_to_swipe: None,
+@@ -489,6 +495,10 @@ impl Options {
+             self.landscape_button_to_touch.insert(button, coords);
+         } else if let Some(value) = arg.strip_prefix("--button-to-rotate=") {
+             self.button_to_rotate = Some(parse_button(value, "--button-to-rotate=")?);
++        } else if arg == "--rotate-three-ways" {
++            self.rotate_three_ways = true;
++        } else if arg == "--upright-landscape-right" {
++            self.upright_landscape_right = true;
+         } else if let Some(values) = arg.strip_prefix("--stick-to-touch=") {
+             let nums: [f32; 4] = values
+                 .split(',')
+diff --git a/src/window.rs b/src/window.rs
+index 79c4a6f1..3b840250 100644
+--- a/src/window.rs
++++ b/src/window.rs
+@@ -283,6 +283,8 @@ pub struct Window {
+     integer_scaling: bool,
+     /// See `--landscape-fill-screen`.
+     landscape_fill_screen: bool,
++    /// See `--upright-landscape-right`.
++    upright_landscape_right: bool,
+     /// See `--bezel`.
+     bezel_image: Option<std::rc::Rc<Image>>,
+     /// Private fork: the `--edge-bars-texture` picture, its size in screen
+@@ -490,6 +492,7 @@ impl Window {
+             window_scale: options.window_scale.get(),
+             integer_scaling: options.integer_scaling,
+             landscape_fill_screen: options.landscape_fill_screen,
++            upright_landscape_right: options.upright_landscape_right,
+             margin_pieces: {
+                 let (w, h) = device_family.portrait_size();
+                 let (w, h) = (w as f32, h as f32);
+@@ -2261,6 +2264,11 @@ impl Window {
+             DeviceOrientation::Portrait => Matrix::identity(),
+             DeviceOrientation::PortraitUpsideDown => Matrix::z_rotation(PI),
+             DeviceOrientation::LandscapeLeft => Matrix::z_rotation(-FRAC_PI_2),
++            // Private fork: --upright-landscape-right shows it (and maps
++            // input) as landscape left, for apps that draw it upside down.
++            DeviceOrientation::LandscapeRight if self.upright_landscape_right => {
++                Matrix::z_rotation(-FRAC_PI_2)
++            }
+             DeviceOrientation::LandscapeRight => Matrix::z_rotation(FRAC_PI_2),
+         }
+     }
+diff --git a/touchHLE_options.txt b/touchHLE_options.txt
+index 00747e03..ad2102f7 100644
+--- a/touchHLE_options.txt
++++ b/touchHLE_options.txt
+@@ -7,7 +7,7 @@
+ #   --exit-button=                          pause: Exit; main menu: quit
+ # Lines starting with # are ignored.
+ 
+-uk.co.llamasoft.gridrunner: --device-family=ipad --disable-analog-stick-tilt-controls --stick-to-icade --icade-analog=0.1,1.35 --mouse-to-swipe=1 --swipe-origin=384,620 --button-to-touch=A,384,800 --button-to-touch=Y,384,432 --button-to-touch=DPadLeft,58,432 --button-to-touch=DPadRight,710,432 --button-to-touch=Start,384,307 --button-to-rotate=Back --exit-button=B --landscape-button-to-touch=Start,512,285 --deadzone=0.18 --dpi-aware --nearest-present --nearest-textures --smooth-render-textures --sharp-scaling --bezel=gridrunner_bezel.png --move-to-margin=60,6,190,62 --move-to-margin=250,6,295,62 --move-to-margin=600,6,168,62 --fullscreen
++uk.co.llamasoft.gridrunner: --device-family=ipad --disable-analog-stick-tilt-controls --stick-to-icade --icade-analog=0.1,1.35 --mouse-to-swipe=1 --swipe-origin=384,620 --button-to-touch=A,384,800 --button-to-touch=Y,384,432 --button-to-touch=X,384,432 --button-to-touch=DPadLeft,58,432 --button-to-touch=DPadRight,710,432 --button-to-touch=Start,384,307 --button-to-rotate=Back --rotate-three-ways --upright-landscape-right --exit-button=B --landscape-button-to-touch=Start,512,285 --deadzone=0.18 --dpi-aware --nearest-present --nearest-textures --smooth-render-textures --sharp-scaling --bezel=gridrunner_bezel.png --move-to-margin=60,6,190,62 --move-to-margin=250,6,295,62 --move-to-margin=600,6,168,62 --fullscreen
+ 
+ # Five A Day (testing)
+ uk.co.llamasoft.tp: --device-family=ipad --dpi-aware --sharp-scaling --stick-to-icade --deadzone=0.18 --button-to-touch=A,384,512 --button-to-touch=Start,384,150 --exit-button=B --bezel=fiveaday_bezel.png

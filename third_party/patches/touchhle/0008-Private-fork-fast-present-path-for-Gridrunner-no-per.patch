@@ -1,0 +1,226 @@
+From 19f24acd14624320fe44b7b4fac33f58051acaeb Mon Sep 17 00:00:00 2001
+From: John <326213404+jedeyesniv-art@users.noreply.github.com>
+Date: Sun, 25 Oct 2026 10:25:03 +0000
+Subject: [PATCH 08/64] Private fork: fast present path for Gridrunner (no
+ per-frame readback)
+
+Gridrunner's EAGLView is 768x1029 on a 768x1024 screen and has an empty
+full-screen UIView and a zero-size iCadeReaderView on top of it, so
+find_fullscreen_eagl_layer() rejected it and every frame went through
+glReadPixels() and the compositor.
+
+- A layer now only has to cover the screen, not match it; the on-screen
+  part is returned as a crop, which present_renderbuffer() copies.
+- Layers that draw nothing (hidden, transparent, zero-size, or with no
+  background, contents or drawing, recursively) are skipped when looking
+  for the top layer.
+
+Measured: CPU 42% -> 12% of one core at 60 FPS, GPU unchanged; output
+pixel-identical in portrait.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../core_animation/ca_eagl_layer.rs           | 73 ++++++++++++++-----
+ src/frameworks/opengles/eagl.rs               | 27 +++++--
+ 2 files changed, 75 insertions(+), 25 deletions(-)
+
+diff --git a/src/frameworks/core_animation/ca_eagl_layer.rs b/src/frameworks/core_animation/ca_eagl_layer.rs
+index 36b8132c..f6a2aea6 100644
+--- a/src/frameworks/core_animation/ca_eagl_layer.rs
++++ b/src/frameworks/core_animation/ca_eagl_layer.rs
+@@ -46,8 +46,17 @@ pub const CLASSES: ClassExports = objc_classes! {
+ /// and present it directly from the app's context. This function is used to
+ /// determine when that will happen.
+ pub fn find_fullscreen_eagl_layer(env: &mut Environment) -> id {
++    find_fullscreen_eagl_layer_and_crop(env).0
++}
++
++/// Private fork: like [find_fullscreen_eagl_layer], but the layer only has to
++/// cover the screen, not match it exactly (Gridrunner's window is 768x1029 on
++/// a 768x1024 screen). Also returns the part of the layer that is on screen,
++/// as (x, y, width, height) fractions of its bounds, top-left origin.
++pub fn find_fullscreen_eagl_layer_and_crop(env: &mut Environment) -> (id, [f32; 4]) {
++    let full = [0.0, 0.0, 1.0, 1.0];
+     if env.options.force_composition {
+-        return nil;
++        return (nil, full);
+     }
+ 
+     let windows = env.framework_state.uikit.ui_view.ui_window.windows.clone();
+@@ -58,7 +67,7 @@ pub fn find_fullscreen_eagl_layer(env: &mut Environment) -> id {
+         .rev()
+         .find(|&window| !msg![env; window isHidden])
+     else {
+-        return nil;
++        return (nil, full);
+     };
+ 
+     let screen_bounds: CGRect = {
+@@ -67,6 +76,8 @@ pub fn find_fullscreen_eagl_layer(env: &mut Environment) -> id {
+     };
+ 
+     let mut layer: id = msg![env; top_window layer];
++    // Top-left corner of the current layer in screen co-ordinates.
++    let mut origin = CGPoint { x: 0.0, y: 0.0 };
+ 
+     // Descend through the hierarchy, looking only at the last layer in each
+     // list of children, since that should be the one on top.
+@@ -77,42 +88,70 @@ pub fn find_fullscreen_eagl_layer(env: &mut Environment) -> id {
+         let layer_host_obj: &CALayerHostObject = env.objc.borrow(layer);
+ 
+         // This is stricter than it should be. In theory we should accumulate
+-        // the transforms and handle different anchor points etc, but real apps
+-        // probably only use this common case.
+-        if layer_host_obj.bounds.size != screen_bounds.size
++        // the transforms, but real apps probably only use this common case.
++        let size = layer_host_obj.bounds.size;
++        origin = CGPoint {
++            x: origin.x + layer_host_obj.position.x - size.width * layer_host_obj.anchor_point.x,
++            y: origin.y + layer_host_obj.position.y - size.height * layer_host_obj.anchor_point.y,
++        };
++        if origin.x > 0.0
++            || origin.y > 0.0
++            || origin.x + size.width < screen_bounds.size.width
++            || origin.y + size.height < screen_bounds.size.height
+             || layer_host_obj.bounds.origin != (CGPoint { x: 0.0, y: 0.0 })
+-            || layer_host_obj.anchor_point != (CGPoint { x: 0.5, y: 0.5 })
+-            || layer_host_obj.position
+-                != (CGPoint {
+-                    x: screen_bounds.size.width / 2.0,
+-                    y: screen_bounds.size.height / 2.0,
+-                })
+             || layer_host_obj.hidden
+             || layer_host_obj.opacity != 1.0
+             // TODO: support affine transforms that result in a full-screen
+             //       layer (typical example is 90° rotation).
+             || !layer_host_obj.affine_transform.is_identity()
+         {
+-            return nil;
++            return (nil, full);
+         }
+ 
+-        if let Some(&next) = layer_host_obj.sublayers.last() {
++        // Private fork: skip over layers that draw nothing (Gridrunner puts
++        // an empty view and a zero-size iCade reader view above its game).
++        let sublayers = layer_host_obj.sublayers.clone();
++        if let Some(&next) = sublayers.iter().rev().find(|&&l| !draws_nothing(env, l)) {
+             layer = next;
+         } else {
+             break;
+         }
+     }
+ 
+-    if !env.objc.borrow::<CALayerHostObject>(layer).opaque {
+-        return nil;
++    let layer_host_obj = env.objc.borrow::<CALayerHostObject>(layer);
++    if !layer_host_obj.opaque {
++        return (nil, full);
+     }
++    let size = layer_host_obj.bounds.size;
++    let crop = [
++        -origin.x / size.width,
++        -origin.y / size.height,
++        screen_bounds.size.width / size.width,
++        screen_bounds.size.height / size.height,
++    ];
+ 
+     let ca_eagl_layer_class: Class = msg_class![env; CAEAGLLayer class];
+     if !msg![env; layer isKindOfClass:ca_eagl_layer_class] {
+-        return nil;
++        return (nil, full);
+     }
+ 
+-    layer
++    (layer, crop)
++}
++
++/// Private fork: whether a layer and its sublayers are certainly invisible:
++/// hidden, transparent, zero-size, or with no background colour, contents or
++/// drawing of their own.
++fn draws_nothing(env: &Environment, layer: id) -> bool {
++    let host_obj = env.objc.borrow::<CALayerHostObject>(layer);
++    let size = host_obj.bounds.size;
++    let empty = size.width * size.height == 0.0
++        || (host_obj.background_color.is_none()
++            && host_obj.contents == nil
++            && host_obj.cg_context.is_none()
++            && host_obj.presented_pixels.is_none());
++    host_obj.hidden
++        || host_obj.opacity == 0.0
++        || (empty && host_obj.sublayers.iter().all(|&l| draws_nothing(env, l)))
+ }
+ 
+ /// For use by `EAGLContext` when presenting to a `CAEAGLLayer`:
+diff --git a/src/frameworks/opengles/eagl.rs b/src/frameworks/opengles/eagl.rs
+index ff1030d3..c9ed745e 100644
+--- a/src/frameworks/opengles/eagl.rs
++++ b/src/frameworks/opengles/eagl.rs
+@@ -7,7 +7,7 @@
+ 
+ use crate::dyld::{ConstantExports, HostConstant};
+ use crate::frameworks::core_animation::ca_eagl_layer::{
+-    find_fullscreen_eagl_layer, get_pixels_vec_for_presenting, present_pixels,
++    find_fullscreen_eagl_layer_and_crop, get_pixels_vec_for_presenting, present_pixels,
+ };
+ use crate::frameworks::core_graphics::{CGRect, CGSize};
+ use crate::frameworks::foundation::ns_string::get_static_str;
+@@ -292,7 +292,7 @@ pub const CLASSES: ClassExports = objc_classes! {
+             .count_frame(format_args!("EAGLContext {this:?}"));
+     }
+ 
+-    let fullscreen_layer = find_fullscreen_eagl_layer(env);
++    let (fullscreen_layer, crop) = find_fullscreen_eagl_layer_and_crop(env);
+ 
+     // Unclear from documentation if this method requires the context to be
+     // current, but it would be weird if it didn't?
+@@ -327,7 +327,7 @@ pub const CLASSES: ClassExports = objc_classes! {
+         );
+         // re-borrow
+         unsafe {
+-            present_renderbuffer(env);
++            present_renderbuffer(env, crop);
+         }
+     } else {
+         if fullscreen_layer != nil {
+@@ -602,7 +602,9 @@ unsafe fn restore_es2_state(gles: &mut dyn GLES, state: Es2PresentState) {
+     gles.UseProgram(state.program);
+ }
+ 
+-unsafe fn present_renderbuffer(env: &mut Environment) {
++/// Private fork: `crop` is the part of the renderbuffer to present, as
++/// (x, y, width, height) fractions, top-left origin.
++unsafe fn present_renderbuffer(env: &mut Environment, crop: [f32; 4]) {
+     let present_filter = if env.options.nearest_present {
+         gles11::NEAREST
+     } else {
+@@ -641,6 +643,15 @@ unsafe fn present_renderbuffer(env: &mut Environment) {
+ 
+     let renderbuffer: GLuint = get_int(gles, gles11::RENDERBUFFER_BINDING_OES) as _;
+     let (width, height) = get_renderbuffer_size(gles);
++    let [crop_x, crop_y, crop_w, crop_h] = crop;
++    let (src_x, src_w) = (
++        (crop_x * width as f32).round() as GLint,
++        (crop_w * width as f32).round() as GLsizei,
++    );
++    let (src_y, src_h) = (
++        ((1.0 - crop_y - crop_h) * height as f32).round() as GLint,
++        (crop_h * height as f32).round() as GLsizei,
++    );
+ 
+     // The presentation code below uses the fixed-function pipeline, so an
+     // OpenGL ES 2.0 app's program, texture unit and generic vertex arrays
+@@ -671,10 +682,10 @@ unsafe fn present_renderbuffer(env: &mut Environment) {
+         gles11::TEXTURE_2D,
+         0,
+         gles11::RGB as _,
+-        0,
+-        0,
+-        width,
+-        height,
++        src_x,
++        src_y,
++        src_w,
++        src_h,
+         0,
+     );
+     // The texture will not have any mip levels so we must ensure the filter

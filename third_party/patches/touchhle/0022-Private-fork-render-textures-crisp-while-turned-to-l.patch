@@ -1,0 +1,130 @@
+From 048beac5389511c499c754cb2d98efdd3053511b Mon Sep 17 00:00:00 2001
+From: John <326213404+jedeyesniv-art@users.noreply.github.com>
+Date: Sun, 25 Oct 2026 22:10:13 +0000
+Subject: [PATCH 22/64] Private fork: render textures crisp while turned to
+ landscape
+
+Gridrunner's retro mode draws its whole screen small into a render
+texture and stretches it, so --smooth-render-textures made it blurry.
+Render textures now switch to nearest filtering when the device turns
+to landscape and back to the app's own filters in portrait, keeping the
+portrait glows and trails smooth.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ OPTIONS_HELP.txt                      |  4 +++-
+ src/frameworks/opengles.rs            |  6 ++++++
+ src/frameworks/opengles/gles_guest.rs | 31 ++++++++++++++++++++++++++-
+ src/frameworks/uikit.rs               |  4 ++++
+ 4 files changed, 43 insertions(+), 2 deletions(-)
+
+diff --git a/OPTIONS_HELP.txt b/OPTIONS_HELP.txt
+index d52402fa..6ee784ca 100644
+--- a/OPTIONS_HELP.txt
++++ b/OPTIONS_HELP.txt
+@@ -89,7 +89,9 @@ View options:
+     --smooth-render-textures
+         (Private fork.) With --nearest-textures, leave textures the app draws
+         into (render targets, often used for glows and trails) filtered the way
+-        the app asked, so only the game's artwork is made sharp.
++        the app asked, so only the game's artwork is made sharp. While the
++        device is turned to landscape (e.g. Gridrunner's retro mode, which draws
++        its whole screen into one) they are made sharp too.
+ 
+     --scale-hack=...
+         Set a scaling factor for the window. touchHLE will attempt to run the
+diff --git a/src/frameworks/opengles.rs b/src/frameworks/opengles.rs
+index d5e9d252..a4e79f28 100644
+--- a/src/frameworks/opengles.rs
++++ b/src/frameworks/opengles.rs
+@@ -11,6 +11,8 @@
+ 
+ pub(crate) mod eagl;
+ mod gles_guest;
++/// Private fork: see [gles_guest::set_render_textures_crisp].
++pub(crate) use gles_guest::set_render_textures_crisp;
+ 
+ use touchHLE_gl_bindings::gles11::types::{GLenum, GLint, GLuint};
+ 
+@@ -33,6 +35,10 @@ pub struct State {
+     /// framebuffer, and the (min, mag) filters the app asked for per texture.
+     render_textures: std::collections::HashSet<GLuint>,
+     requested_filters: std::collections::HashMap<GLuint, (Option<GLint>, Option<GLint>)>,
++    /// Private fork: render textures are made crisp while the device is
++    /// turned to landscape (Gridrunner's retro mode draws its whole screen
++    /// small into one and stretches it).
++    render_textures_crisp: bool,
+ }
+ impl State {
+     fn current_ctx_for_thread(&mut self, thread: crate::ThreadId) -> &mut Option<crate::objc::id> {
+diff --git a/src/frameworks/opengles/gles_guest.rs b/src/frameworks/opengles/gles_guest.rs
+index aff40e02..834d8d51 100644
+--- a/src/frameworks/opengles/gles_guest.rs
++++ b/src/frameworks/opengles/gles_guest.rs
+@@ -1050,6 +1050,27 @@ fn mark_render_texture(env: &mut Environment, texture: GLuint) {
+     if !state.render_textures.insert(texture) {
+         return;
+     }
++    apply_render_texture_filters(env, texture);
++}
++
++/// `--smooth-render-textures` (private fork): render textures are smooth in
++/// portrait and crisp in landscape (Gridrunner's retro mode draws its whole
++/// screen small into one and stretches it, which looked blurry). Called when
++/// the device turns.
++pub fn set_render_textures_crisp(env: &mut Environment, crisp: bool) {
++    let state = &mut env.framework_state.opengles;
++    if state.render_textures_crisp == crisp {
++        return;
++    }
++    state.render_textures_crisp = crisp;
++    let textures: Vec<GLuint> = state.render_textures.iter().copied().collect();
++    for texture in textures {
++        apply_render_texture_filters(env, texture);
++    }
++}
++
++fn apply_render_texture_filters(env: &mut Environment, texture: GLuint) {
++    let state = &mut env.framework_state.opengles;
+     let (min, mag) = state
+         .requested_filters
+         .get(&texture)
+@@ -1057,6 +1078,11 @@ fn mark_render_texture(env: &mut Environment, texture: GLuint) {
+         .unwrap_or_default();
+     // GL_LINEAR is the default magnification filter.
+     let mag = mag.unwrap_or(gles11::LINEAR as _);
++    let (min, mag) = if state.render_textures_crisp {
++        (min.map(nearest_filter), nearest_filter(mag))
++    } else {
++        (min, mag)
++    };
+     with_ctx_and_mem(env, |gles, _mem| unsafe {
+         let mut old_texture = 0;
+         gles.GetIntegerv(gles11::TEXTURE_BINDING_2D, &mut old_texture);
+@@ -1077,7 +1103,10 @@ fn glTexParameteri(env: &mut Environment, target: GLenum, pname: GLenum, param:
+     }
+     let is_filter = pname == gles11::TEXTURE_MIN_FILTER || pname == gles11::TEXTURE_MAG_FILTER;
+     let param = if env.options.nearest_textures && is_filter {
+-        if env.options.smooth_render_textures && keep_filter(env, pname, param) {
++        if env.options.smooth_render_textures
++            && keep_filter(env, pname, param)
++            && !env.framework_state.opengles.render_textures_crisp
++        {
+             param
+         } else {
+             nearest_filter(param)
+diff --git a/src/frameworks/uikit.rs b/src/frameworks/uikit.rs
+index 7a0759ee..bb0c0060 100644
+--- a/src/frameworks/uikit.rs
++++ b/src/frameworks/uikit.rs
+@@ -166,6 +166,10 @@ pub fn handle_events(env: &mut Environment) -> Option<Instant> {
+                 };
+                 log!("Turning the device to {:?}.", new_orientation);
+                 env.on_parent_stack_in_coroutine(|window, _| window.rotate_device(new_orientation));
++                if env.options.nearest_textures && env.options.smooth_render_textures {
++                    let landscape = new_orientation == DeviceOrientation::LandscapeLeft;
++                    crate::frameworks::opengles::set_render_textures_crisp(env, landscape);
++                }
+                 ui_device::generate_device_orientation_notification(env);
+             }
+             Event::TextInput(text_event) => {

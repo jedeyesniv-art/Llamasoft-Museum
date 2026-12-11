@@ -1,0 +1,111 @@
+From 6cb9328d3d8c87cb7bf70077a014ad197937b4e3 Mon Sep 17 00:00:00 2001
+From: John <326213404+jedeyesniv-art@users.noreply.github.com>
+Date: Fri, 11 Dec 2026 22:23:39 +0000
+Subject: [PATCH] Bootleg Llamasoft Collection: --userdata=DIR and
+ --launcher-menu
+
+--userdata=DIR keeps saves, options, logs, scores and achievements in DIR (the launcher's userdata\minotaur). --launcher-menu: the pad's Back and Esc are the launcher's (its menu over the game); F7, which the launcher's menu sends, is the game's Back.
+---
+ src/options.rs |  9 +++++++++
+ src/paths.rs   | 12 ++++++++++++
+ src/window.rs  | 23 ++++++++++++++++++++++-
+ 3 files changed, 43 insertions(+), 1 deletion(-)
+
+diff --git a/src/options.rs b/src/options.rs
+index a0dff32..8bd6272 100644
+--- a/src/options.rs
++++ b/src/options.rs
+@@ -162,6 +162,10 @@ pub struct Options {
+     /// Private fork: see `--two-player=` in OPTIONS_HELP.txt: the player (1
+     /// or 2) in the launcher's two-player mode.
+     pub two_player: Option<u8>,
++    /// The Bootleg Llamasoft Collection: `--launcher-menu`: its launcher draws
++    /// a menu over the game on the pad's Back and on Esc, so the game doesn't
++    /// see them; F7 (which the launcher's menu sends) is the game's Back.
++    pub launcher_menu: bool,
+     /// Private fork: see `--pad=` in OPTIONS_HELP.txt: the pad slot (SDL's
+     /// player index) a --two-player game listens to, if not N-1.
+     pub pad: Option<i32>,
+@@ -261,6 +265,7 @@ impl Default for Options {
+             smooth_render_textures: false,
+             sharp_scaling: false,
+             exit_button: None,
++            launcher_menu: false,
+             record_scores: false,
+             record_achievements: false,
+             player_name: "Player".to_string(),
+@@ -378,6 +383,10 @@ impl Options {
+             if !name.is_empty() {
+                 self.player_name = name.chars().take(24).collect();
+             }
++        } else if arg == "--launcher-menu" {
++            self.launcher_menu = true;
++        } else if arg.starts_with("--userdata=") {
++            // read by paths::user_data_base_path
+         } else if arg == "--windowed" {
+             self.fullscreen = false;
+         } else if arg == "--plain-bars" {
+diff --git a/src/paths.rs b/src/paths.rs
+index 8425a9c..6876007 100644
+--- a/src/paths.rs
++++ b/src/paths.rs
+@@ -181,6 +181,18 @@ pub fn user_data_base_path() -> Cow<'static, Path> {
+                 return Cow::from(dir.as_path());
+             }
+         }
++        // The Bootleg Llamasoft Collection: `--userdata=DIR` (given on the
++        // command line by its launcher) keeps saves, options, logs, scores
++        // and achievements there, created if missing; touchHLE's own files
++        // (dylibs, fonts) still come from the current directory.
++        static USERDATA: std::sync::LazyLock<Option<PathBuf>> = std::sync::LazyLock::new(|| {
++            let dir = std::env::args().find_map(|a| a.strip_prefix("--userdata=").map(PathBuf::from))?;
++            std::fs::create_dir_all(&dir).ok()?;
++            Some(dir)
++        });
++        if let Some(dir) = USERDATA.as_ref() {
++            return Cow::from(dir.as_path());
++        }
+         Cow::from(Path::new("."))
+     }
+ }
+diff --git a/src/window.rs b/src/window.rs
+index 405c5b4..33cc3dd 100644
+--- a/src/window.rs
++++ b/src/window.rs
+@@ -789,7 +789,7 @@ impl Window {
+         let mut previous_event: Option<sdl2::event::Event> = None;
+         while self.enable_event_polling {
+             use sdl2::event::Event as E;
+-            let event = if let Some(e) = previous_event.take() {
++            let mut event = if let Some(e) = previous_event.take() {
+                 match e {
+                     E::Unknown { .. } => (),
+                     _ => log_dbg!("Consuming previous event: {:?}", e),
+@@ -817,6 +817,27 @@ impl Window {
+                 _ => (),
+             }
+ 
++            // The Bootleg Llamasoft Collection: --launcher-menu: Back and Esc
++            // are the launcher's (its menu); F7 from the launcher is Back.
++            if options.launcher_menu {
++                use sdl2::controller::Button as B;
++                use sdl2::keyboard::Keycode as K;
++                match event {
++                    E::ControllerButtonDown { button: B::Back, .. }
++                    | E::ControllerButtonUp { button: B::Back, .. }
++                    | E::KeyDown { keycode: Some(K::Escape), .. }
++                    | E::KeyUp { keycode: Some(K::Escape), .. } => continue,
++                    E::KeyDown { keycode: Some(K::F7), repeat: false, timestamp, .. } => {
++                        event = E::ControllerButtonDown { timestamp, which: 0, button: B::Back };
++                    }
++                    E::KeyUp { keycode: Some(K::F7), timestamp, .. } => {
++                        event = E::ControllerButtonUp { timestamp, which: 0, button: B::Back };
++                    }
++                    E::KeyDown { keycode: Some(K::F7), .. } => continue,
++                    _ => (),
++                }
++            }
++
+             // Private fork: before a button-to-touch tap, lift the swipe
+             // finger so the app sees a lone tap, and keep it up briefly so it
+             // doesn't come straight back.

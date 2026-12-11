@@ -1,0 +1,2131 @@
+From c7824a815c15a1a5257daa694c5c2ebdfc1a6b3e Mon Sep 17 00:00:00 2001
+From: John <326213404+jedeyesniv-art@users.noreply.github.com>
+Date: Sat, 24 Oct 2026 22:17:45 +0100
+Subject: [PATCH 01/64] Private fork: run Llamasoft Gridrunner (OpenGL ES 2.0)
+
+NOT FOR UPSTREAM. touchHLE does not accept AI-assisted contributions;
+this branch is a private, local-only build.
+
+- OpenGL ES 2.0: EAGL API 2 contexts backed by the GLES1-on-GL2 layer,
+  shader/program/uniform/vertex-attribute entry points, GLSL ES 1.00 to
+  GLSL 1.20 translation, ES 2.0 framebuffer names and glGetString values,
+  and ES 2.0 state save/restore around presentation.
+- Runtime gaps: AudioComponentCopyName, CFStringCreateExternalRepresentation
+  and UTF-32LE strings, wcstol endptr, __stack_chk_guard/__stack_chk_fail,
+  objc_retain/release/autorelease, minimal blocks and dispatch_async.
+- CoreMotion accelerometer API that always reports upright portrait.
+- Don't rotate at startup when the app supports portrait.
+- --stick-to-swipe=SPEED: left stick drives a sweeping finger for
+  relative touch controls.
+- Dump guest registers before panicking on CPU errors (Windows unwind
+  can crash before the normal dump).
+- Gridrunner options: iPad family, swipe speed 1000, A taps Start.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ OPTIONS_HELP.txt                              |   9 +
+ src/environment.rs                            |  11 +-
+ src/frameworks.rs                             |   1 +
+ .../audio_toolbox/audio_components.rs         |  19 +
+ src/frameworks/core_foundation/cf_string.rs   |  29 +
+ src/frameworks/core_motion.rs                 |  85 ++-
+ src/frameworks/foundation/ns_string.rs        |  12 +
+ src/frameworks/opengles.rs                    |   2 +-
+ src/frameworks/opengles/eagl.rs               |  85 ++-
+ src/frameworks/opengles/gles_guest.rs         | 578 +++++++++++++++++-
+ src/gles.rs                                   |  12 +
+ src/gles/gles1_on_gl2.rs                      | 328 +++++++++-
+ src/gles/gles_generic.rs                      | 144 +++++
+ src/libc.rs                                   |  12 +-
+ src/libc/dispatch.rs                          |  37 ++
+ src/libc/stack_chk.rs                         |  28 +
+ src/libc/stdlib.rs                            |  16 +-
+ src/objc.rs                                   |  44 +-
+ src/options.rs                                |  10 +
+ src/window.rs                                 |  83 +++
+ touchHLE_options.txt                          |   4 +
+ 21 files changed, 1522 insertions(+), 27 deletions(-)
+ create mode 100644 src/libc/dispatch.rs
+ create mode 100644 src/libc/stack_chk.rs
+
+diff --git a/OPTIONS_HELP.txt b/OPTIONS_HELP.txt
+index 9297a5fa..4e19e355 100644
+--- a/OPTIONS_HELP.txt
++++ b/OPTIONS_HELP.txt
+@@ -166,6 +166,15 @@ Game controller options:
+         right analog stick (tap/hold by pressing the stick or right shoulder
+         button).
+ 
++    --stick-to-swipe=...
++        (Private Gridrunner fork.) Maps the left analog stick to a finger that
++        sweeps continuously across the simulated touch screen, for games with
++        relative "trackpad" style touch controls. The value is the finger's
++        speed in points per second at full stick deflection, e.g.
++        --stick-to-swipe=900. The finger touches down at the screen centre when
++        the stick is pushed, lifts when it is released, and is recentred
++        whenever it nears the edge of the screen.
++
+     --stabilize-virtual-cursor=...
+         Apply motion smoothing and a sticky radius to the virtual cursor
+         (controlled by the right analog stick).
+diff --git a/src/environment.rs b/src/environment.rs
+index 131c45d6..0feefee0 100644
+--- a/src/environment.rs
++++ b/src/environment.rs
+@@ -314,7 +314,11 @@ impl Environment {
+         // should be handled before creating the window because handling of
+         // window rotation after-the-fact is somewhat glitchy.
+         // This also ensures the splash screen is correctly oriented.
+-        if options.initial_orientation == window::DeviceOrientation::Portrait {
++        // Private Gridrunner fork: only rotate if the app can't run in portrait.
++        let supports_portrait = bundle
++            .supported_interface_orientations()
++            .contains(&"UIInterfaceOrientationPortrait");
++        if options.initial_orientation == window::DeviceOrientation::Portrait && !supports_portrait {
+             if let Some(&non_portrait_orientation) = bundle
+                 .supported_interface_orientations()
+                 .iter()
+@@ -1552,6 +1556,11 @@ impl Environment {
+         }
+ 
+         if self.gdb_server.is_none() {
++            // Private fork: on Windows the unwind below can crash before the
++            // usual post-panic dump runs, so dump the guest state first.
++            echo!("CPU error {:?}, register state before panicking:", error);
++            self.dump_all_regs();
++            self.stack_trace_current();
+             panic!("Error during CPU execution: {error:?}");
+         }
+ 
+diff --git a/src/frameworks.rs b/src/frameworks.rs
+index 30c70c09..704d8c1c 100644
+--- a/src/frameworks.rs
++++ b/src/frameworks.rs
+@@ -48,6 +48,7 @@ pub struct State {
+     avfoundation: avfoundation::State,
+     audio_toolbox: audio_toolbox::State,
+     core_animation: core_animation::State,
++    core_motion: core_motion::State,
+     foundation: foundation::State,
+     media_player: media_player::State,
+     openal: openal::State,
+diff --git a/src/frameworks/audio_toolbox/audio_components.rs b/src/frameworks/audio_toolbox/audio_components.rs
+index 4f0e4ad6..7fe9488b 100644
+--- a/src/frameworks/audio_toolbox/audio_components.rs
++++ b/src/frameworks/audio_toolbox/audio_components.rs
+@@ -14,10 +14,12 @@ use crate::dyld::FunctionExports;
+ use crate::environment::Environment;
+ use crate::export_c_func;
+ use crate::frameworks::carbon_core::{paramErr, OSStatus};
++use crate::frameworks::core_foundation::cf_string::CFStringRef;
+ use crate::frameworks::core_audio_types::{
+     fourcc, kAudioFormatFlagIsAlignedHigh, kAudioFormatFlagIsFloat, kAudioFormatFlagIsPacked,
+     kAudioFormatFlagIsSignedInteger, kAudioFormatLinearPCM, AudioStreamBasicDescription,
+ };
++use crate::frameworks::foundation::ns_string;
+ use crate::mem::{ConstPtr, ConstVoidPtr, MutPtr, SafeRead};
+ 
+ const kAudioUnitType_Output: u32 = fourcc(b"auou");
+@@ -145,6 +147,22 @@ fn AudioComponentFindNext(
+     out_component
+ }
+ 
++fn AudioComponentCopyName(
++    env: &mut Environment,
++    in_component: AudioComponent,
++    out_name: MutPtr<CFStringRef>,
++) -> OSStatus {
++    if in_component.is_null() || out_name.is_null() {
++        return paramErr;
++    }
++    // Only RemoteIO can be found, see AudioComponentFindNext. The caller owns
++    // the returned string (Create/Copy rule).
++    let name = ns_string::from_rust_string(env, "Apple: RemoteIO".to_string());
++    env.mem.write(out_name, name);
++    log_dbg!("AudioComponentCopyName({:?}, {:?}) -> 0", in_component, out_name);
++    0
++}
++
+ fn AudioComponentInstanceNew(
+     env: &mut Environment,
+     in_component: AudioComponent,
+@@ -194,6 +212,7 @@ fn AudioComponentInstanceDispose(
+ 
+ pub const FUNCTIONS: FunctionExports = &[
+     export_c_func!(AudioComponentFindNext(_, _)),
++    export_c_func!(AudioComponentCopyName(_, _)),
+     export_c_func!(AudioComponentInstanceNew(_, _)),
+     export_c_func!(AudioComponentInstanceDispose(_)),
+ ];
+diff --git a/src/frameworks/core_foundation/cf_string.rs b/src/frameworks/core_foundation/cf_string.rs
+index d763aeaa..c57af670 100644
+--- a/src/frameworks/core_foundation/cf_string.rs
++++ b/src/frameworks/core_foundation/cf_string.rs
+@@ -32,6 +32,7 @@ pub const kCFStringEncodingUTF16: CFStringEncoding = kCFStringEncodingUnicode;
+ pub const kCFStringEncodingUTF16BE: CFStringEncoding = 0x10000100;
+ pub const kCFStringEncodingUTF16LE: CFStringEncoding = 0x14000100;
+ pub const kCFStringEncodingISOLatin1: CFStringEncoding = 0x0201;
++pub const kCFStringEncodingUTF32LE: CFStringEncoding = 0x1c000100;
+ 
+ fn CFStringAppend(
+     env: &mut Environment,
+@@ -106,6 +107,33 @@ fn CFStringCreateCopy(
+     msg![env; the_string copy]
+ }
+ 
++fn CFStringCreateExternalRepresentation(
++    env: &mut Environment,
++    allocator: CFAllocatorRef,
++    the_string: CFStringRef,
++    encoding: CFStringEncoding,
++    loss_byte: u8,
++) -> id {
++    assert!(allocator == kCFAllocatorDefault || env.mem.read(allocator).is_system_default()); // unimplemented
++    if encoding == kCFStringEncodingUTF32LE {
++        // The NSString side has no UTF-32 support, so encode it here.
++        let string = ns_string::to_rust_string(env, the_string);
++        let bytes: Vec<u8> = string.chars().flat_map(|c| (c as u32).to_le_bytes()).collect();
++        let length: GuestUSize = bytes.len().try_into().unwrap();
++        let ptr: MutPtr<u8> = env.mem.alloc(length.max(1)).cast();
++        env.mem.bytes_at_mut(ptr, length).copy_from_slice(&bytes);
++        let data: id = msg_class![env; NSData dataWithBytesNoCopy:(ptr.cast_void()) length:length];
++        return msg![env; data retain];
++    }
++    let ns_encoding = CFStringConvertEncodingToNSStringEncoding(env, encoding);
++    // A non-zero loss byte permits lossy conversion; substituting the exact
++    // byte is not implemented.
++    let lossy = loss_byte != 0;
++    let data: id = msg![env; the_string dataUsingEncoding:ns_encoding allowLossyConversion:lossy];
++    // Create rule: the caller owns the result.
++    msg![env; data retain]
++}
++
+ fn CFStringCreateMutable(
+     env: &mut Environment,
+     allocator: CFAllocatorRef,
+@@ -451,6 +479,7 @@ pub const FUNCTIONS: FunctionExports = &[
+     export_c_func!(CFStringConvertEncodingToNSStringEncoding(_)),
+     export_c_func!(CFStringConvertNSStringEncodingToEncoding(_)),
+     export_c_func!(CFStringCreateCopy(_, _)),
++    export_c_func!(CFStringCreateExternalRepresentation(_, _, _, _)),
+     export_c_func!(CFStringCreateMutable(_, _)),
+     export_c_func!(CFStringCreateMutableCopy(_, _, _)),
+     export_c_func!(CFStringCreateWithBytes(_, _, _, _, _)),
+diff --git a/src/frameworks/core_motion.rs b/src/frameworks/core_motion.rs
+index b9c835ec..9a8d2927 100644
+--- a/src/frameworks/core_motion.rs
++++ b/src/frameworks/core_motion.rs
+@@ -5,8 +5,12 @@
+  */
+ //! The Core Motion framework.
+ 
++use crate::abi::GuestArg;
+ use crate::dyld::HostDylib;
+-use crate::objc::{objc_classes, ClassExports};
++use crate::frameworks::foundation::NSTimeInterval;
++use crate::impl_GuestRet_for_large_struct;
++use crate::mem::SafeRead;
++use crate::objc::{id, objc_classes, ClassExports, TrivialHostObject};
+ 
+ pub const DYLIB: HostDylib = HostDylib {
+     path: "/System/Library/Frameworks/CoreMotion.framework/CoreMotion",
+@@ -16,6 +20,52 @@ pub const DYLIB: HostDylib = HostDylib {
+     function_exports: &[],
+ };
+ 
++#[derive(Default)]
++pub struct State {
++    /// The single `CMAccelerometerData` instance, see `accelerometerData`.
++    accelerometer_data: Option<id>,
++}
++
++/// `CMAcceleration`: acceleration in g-force units.
++#[derive(Copy, Clone, Debug, Default)]
++#[repr(C, packed)]
++pub struct CMAcceleration {
++    pub x: f64,
++    pub y: f64,
++    pub z: f64,
++}
++unsafe impl SafeRead for CMAcceleration {}
++impl_GuestRet_for_large_struct!(CMAcceleration);
++impl GuestArg for CMAcceleration {
++    const REG_COUNT: usize = 6;
++    fn from_regs(regs: &[u32]) -> Self {
++        let f = |i: usize| f64::from_bits(u64::from(regs[i]) | (u64::from(regs[i + 1]) << 32));
++        CMAcceleration {
++            x: f(0),
++            y: f(2),
++            z: f(4),
++        }
++    }
++    fn to_regs(self, regs: &mut [u32]) {
++        for (i, v) in [self.x, self.y, self.z].into_iter().enumerate() {
++            let bits = v.to_bits();
++            regs[i * 2] = bits as u32;
++            regs[i * 2 + 1] = (bits >> 32) as u32;
++        }
++    }
++}
++
++/// Private Gridrunner fork: CoreMotion always reports the device standing
++/// upright in portrait, regardless of any game controller. Apps that only use
++/// the accelerometer to pick a display orientation then stay the right way up,
++/// and the analog sticks remain free for other mappings (e.g.
++/// `--stick-to-touch`).
++const UPRIGHT_PORTRAIT: CMAcceleration = CMAcceleration {
++    x: 0.0,
++    y: -1.0,
++    z: 0.0,
++};
++
+ const CLASSES: ClassExports = objc_classes! {
+ 
+ (env, this, _cmd);
+@@ -41,6 +91,39 @@ const CLASSES: ClassExports = objc_classes! {
+     true
+ }
+ 
++- (())setAccelerometerUpdateInterval:(NSTimeInterval)interval {
++    log_dbg!("[(CMMotionManager *){:?} setAccelerometerUpdateInterval:{}] (ignored)", this, interval);
++}
++- (bool)isAccelerometerActive {
++    true
++}
++- (())startAccelerometerUpdates {
++    log_dbg!("[(CMMotionManager *){:?} startAccelerometerUpdates]", this);
++}
++- (())stopAccelerometerUpdates {
++    log_dbg!("[(CMMotionManager *){:?} stopAccelerometerUpdates]", this);
++}
++- (id)accelerometerData {
++    if let Some(data) = env.framework_state.core_motion.accelerometer_data {
++        return data;
++    }
++    let class = env.objc.get_known_class("CMAccelerometerData", &mut env.mem);
++    let data = env.objc.alloc_static_object(class, Box::new(TrivialHostObject), &mut env.mem);
++    env.framework_state.core_motion.accelerometer_data = Some(data);
++    data
++}
++
++@end
++
++@implementation CMAccelerometerData: NSObject
++
++- (CMAcceleration)acceleration {
++    UPRIGHT_PORTRAIT
++}
++- (NSTimeInterval)timestamp {
++    0.0
++}
++
+ @end
+ 
+ };
+diff --git a/src/frameworks/foundation/ns_string.rs b/src/frameworks/foundation/ns_string.rs
+index 99906b07..edd3386f 100644
+--- a/src/frameworks/foundation/ns_string.rs
++++ b/src/frameworks/foundation/ns_string.rs
+@@ -48,6 +48,7 @@ pub const NSMacOSRomanStringEncoding: NSUInteger = 30;
+ pub const NSUTF16StringEncoding: NSUInteger = NSUnicodeStringEncoding;
+ pub const NSUTF16BigEndianStringEncoding: NSUInteger = 0x90000100;
+ pub const NSUTF16LittleEndianStringEncoding: NSUInteger = 0x94000100;
++pub const NSUTF32LittleEndianStringEncoding: NSUInteger = 0x9c000100;
+ 
+ pub type NSStringCompareOptions = NSUInteger;
+ pub const NSCaseInsensitiveSearch: NSUInteger = 1;
+@@ -168,6 +169,17 @@ impl StringHostObject {
+                         .collect()
+                 })
+             }
++            NSUTF32LittleEndianStringEncoding => {
++                assert!(bytes.len().is_multiple_of(4));
++                let string: String = bytes
++                    .chunks(4)
++                    .map(|chunk| {
++                        let c = u32::from_le_bytes(chunk.try_into().unwrap());
++                        char::from_u32(c).unwrap_or(char::REPLACEMENT_CHARACTER)
++                    })
++                    .collect();
++                StringHostObject::Utf8(Cow::Owned(string))
++            }
+             _ => panic!("Unimplemented encoding: {encoding:#x}"),
+         }
+     }
+diff --git a/src/frameworks/opengles.rs b/src/frameworks/opengles.rs
+index b00645cc..2e1c2a69 100644
+--- a/src/frameworks/opengles.rs
++++ b/src/frameworks/opengles.rs
+@@ -21,7 +21,7 @@ pub const DYLIB: crate::dyld::HostDylib = crate::dyld::HostDylib {
+     aliases: &[],
+     class_exports: &[eagl::CLASSES],
+     constant_exports: &[eagl::CONSTANTS],
+-    function_exports: &[gles_guest::FUNCTIONS],
++    function_exports: &[gles_guest::FUNCTIONS, gles_guest::FUNCTIONS_ES2],
+ };
+ 
+ #[derive(Default)]
+diff --git a/src/frameworks/opengles/eagl.rs b/src/frameworks/opengles/eagl.rs
+index 32a0b5ce..92fa1189 100644
+--- a/src/frameworks/opengles/eagl.rs
++++ b/src/frameworks/opengles/eagl.rs
+@@ -15,7 +15,7 @@ use crate::frameworks::foundation::NSUInteger;
+ use crate::gles::gles11_raw as gles11; // constants only
+ use crate::gles::gles11_raw::types::*;
+ use crate::gles::present::{present_frame, FpsCounter};
+-use crate::gles::{create_gles1_ctx, gles1_on_gl2, GLESContext, GLES};
++use crate::gles::{create_gles1_ctx, create_gles2_ctx, gles1_on_gl2, GLESContext, GLES};
+ use crate::mem::MutPtr;
+ use crate::objc::{id, msg, nil, objc_classes, release, retain, ClassExports, HostObject};
+ use crate::options::Options;
+@@ -54,13 +54,13 @@ pub const CONSTANTS: ConstantExports = &[
+ 
+ type EAGLRenderingAPI = u32;
+ const kEAGLRenderingAPIOpenGLES1: EAGLRenderingAPI = 1;
+-#[allow(dead_code)]
+ const kEAGLRenderingAPIOpenGLES2: EAGLRenderingAPI = 2;
+ #[allow(dead_code)]
+ const kEAGLRenderingAPIOpenGLES3: EAGLRenderingAPI = 3;
+ 
+ pub(super) struct EAGLContextHostObject {
+     pub(super) gles_ctx: Option<Box<dyn GLESContext>>,
++    api: EAGLRenderingAPI,
+     /// Mapping of OpenGL ES renderbuffer names to `EAGLDrawable` instances
+     /// (always `CAEAGLLayer*`). Retains the instance so it won't dangle.
+     renderbuffer_drawable_bindings: Rc<RefCell<HashMap<GLuint, id>>>,
+@@ -79,6 +79,7 @@ pub const CLASSES: ClassExports = objc_classes! {
+ + (id)alloc {
+     let host_object = Box::new(EAGLContextHostObject {
+         gles_ctx: None,
++        api: kEAGLRenderingAPIOpenGLES1,
+         renderbuffer_drawable_bindings: Rc::new(RefCell::new(HashMap::new())),
+         fps_counter: None,
+         next_frame_due: None,
+@@ -110,9 +111,9 @@ pub const CLASSES: ClassExports = objc_classes! {
+ }
+ 
+ - (id)initWithAPI:(EAGLRenderingAPI)api sharegroup:(id)group {
+-    if api != kEAGLRenderingAPIOpenGLES1 {
++    if api != kEAGLRenderingAPIOpenGLES1 && api != kEAGLRenderingAPIOpenGLES2 {
+         log!(
+-            "TODO: App requested EAGL initWithAPI:{} sharegroup:{:?}, returning nil as we only support API 1 for now",
++            "TODO: App requested EAGL initWithAPI:{} sharegroup:{:?}, returning nil as we only support APIs 1 and 2 for now",
+             api,
+             group
+         );
+@@ -135,7 +136,11 @@ pub const CLASSES: ClassExports = objc_classes! {
+     }
+     env.window.as_mut().unwrap().set_share_with_current_context(true);
+ 
+-    let mut gles1_ins = create_gles1_ctx(env);
++    let mut gles1_ins = if api == kEAGLRenderingAPIOpenGLES2 {
++        create_gles2_ctx(env)
++    } else {
++        create_gles1_ctx(env)
++    };
+ 
+     let window = env.window.as_mut().expect("OpenGL ES is not supported in headless mode");
+     {
+@@ -143,7 +148,9 @@ pub const CLASSES: ClassExports = objc_classes! {
+         log!("Driver info: {}", unsafe { gles1_ctx.driver_description() });
+     }
+ 
+-    env.objc.borrow_mut::<EAGLContextHostObject>(this).gles_ctx = Some(gles1_ins);
++    let host_obj = env.objc.borrow_mut::<EAGLContextHostObject>(this);
++    host_obj.gles_ctx = Some(gles1_ins);
++    host_obj.api = api;
+ 
+     env.window.as_mut().unwrap().set_share_with_current_context(false);
+ 
+@@ -152,15 +159,19 @@ pub const CLASSES: ClassExports = objc_classes! {
+ }
+ 
+ - (id)initWithAPI:(EAGLRenderingAPI)api {
+-    if api != kEAGLRenderingAPIOpenGLES1 {
++    if api != kEAGLRenderingAPIOpenGLES1 && api != kEAGLRenderingAPIOpenGLES2 {
+         log!(
+-            "TODO: App requested EAGL initWithAPI:{}, returning nil as we only support API 1 for now",
++            "TODO: App requested EAGL initWithAPI:{}, returning nil as we only support APIs 1 and 2 for now",
+             api
+         );
+         return nil;
+     }
+ 
+-    let mut gles1_ins = create_gles1_ctx(env);
++    let mut gles1_ins = if api == kEAGLRenderingAPIOpenGLES2 {
++        create_gles2_ctx(env)
++    } else {
++        create_gles1_ctx(env)
++    };
+ 
+     let window = env.window.as_mut().expect("OpenGL ES is not supported in headless mode");
+     {
+@@ -168,14 +179,15 @@ pub const CLASSES: ClassExports = objc_classes! {
+         log!("Driver info: {}", unsafe { gles1_ctx.driver_description() });
+     }
+ 
+-    env.objc.borrow_mut::<EAGLContextHostObject>(this).gles_ctx = Some(gles1_ins);
++    let host_obj = env.objc.borrow_mut::<EAGLContextHostObject>(this);
++    host_obj.gles_ctx = Some(gles1_ins);
++    host_obj.api = api;
+ 
+     this
+ }
+ 
+ - (EAGLRenderingAPI)API {
+-    // TODO: support later API versions
+-    kEAGLRenderingAPIOpenGLES1
++    env.objc.borrow::<EAGLContextHostObject>(this).api
+ }
+ 
+ - (id)sharegroup {
+@@ -546,6 +558,47 @@ unsafe fn read_renderbuffer(gles: &mut dyn GLES, mut pixel_buffer: Vec<u8>) -> (
+ /// (which should be provided by the app) to a texture and presents it with
+ /// [present_frame], trying to avoid noticeably modifying OpenGL ES state while
+ /// doing so. The front and back buffers are then swapped.
++/// OpenGL ES 2.0 state that [present_renderbuffer] must not disturb.
++struct Es2PresentState {
++    program: GLuint,
++    active_texture: GLenum,
++    enabled_attrib_arrays: Vec<GLuint>,
++}
++
++unsafe fn save_and_reset_es2_state(gles: &mut dyn GLES) -> Es2PresentState {
++    const CURRENT_PROGRAM: GLenum = 0x8B8D;
++    const MAX_VERTEX_ATTRIBS: GLenum = 0x8869;
++    const VERTEX_ATTRIB_ARRAY_ENABLED: GLenum = 0x8622;
++
++    let program = get_int(gles, CURRENT_PROGRAM) as GLuint;
++    let active_texture = get_int(gles, gles11::ACTIVE_TEXTURE) as GLenum;
++    let max_attribs = get_int(gles, MAX_VERTEX_ATTRIBS) as GLuint;
++    let mut enabled_attrib_arrays = Vec::new();
++    for index in 0..max_attribs {
++        let mut enabled = 0;
++        gles.GetVertexAttribiv(index, VERTEX_ATTRIB_ARRAY_ENABLED, &mut enabled);
++        if enabled != 0 {
++            enabled_attrib_arrays.push(index);
++            gles.DisableVertexAttribArray(index);
++        }
++    }
++    gles.UseProgram(0);
++    gles.ActiveTexture(gles11::TEXTURE0);
++    Es2PresentState {
++        program,
++        active_texture,
++        enabled_attrib_arrays,
++    }
++}
++
++unsafe fn restore_es2_state(gles: &mut dyn GLES, state: Es2PresentState) {
++    for &index in &state.enabled_attrib_arrays {
++        gles.EnableVertexAttribArray(index);
++    }
++    gles.ActiveTexture(state.active_texture);
++    gles.UseProgram(state.program);
++}
++
+ unsafe fn present_renderbuffer(env: &mut Environment) {
+     // Save these for when we need to draw the frame
+     let viewport = env.window.as_mut().unwrap().viewport();
+@@ -570,6 +623,11 @@ unsafe fn present_renderbuffer(env: &mut Environment) {
+     let renderbuffer: GLuint = get_int(gles, gles11::RENDERBUFFER_BINDING_OES) as _;
+     let (width, height) = get_renderbuffer_size(gles);
+ 
++    // The presentation code below uses the fixed-function pipeline, so an
++    // OpenGL ES 2.0 app's program, texture unit and generic vertex arrays
++    // must be set aside first (generic attribute 0 aliases the vertex array).
++    let es2_state = gles.is_es2().then(|| save_and_reset_es2_state(gles));
++
+     // To avoid confusing the guest app, we need to be able to undo any
+     // state changes we make.
+     let old_framebuffer: GLuint = get_int(gles, gles11::FRAMEBUFFER_BINDING_OES) as _;
+@@ -757,6 +815,9 @@ unsafe fn present_renderbuffer(env: &mut Environment) {
+     // Restore the other bindings
+     gles.BindTexture(gles11::TEXTURE_2D, old_texture_2d);
+     gles.BindFramebufferOES(gles11::FRAMEBUFFER_OES, old_framebuffer);
++    if let Some(es2_state) = es2_state {
++        restore_es2_state(gles, es2_state);
++    }
+ 
+     // { let err = gles.GetError(); if err != 0 { panic!("{:#x}", err); } }
+ }
+diff --git a/src/frameworks/opengles/gles_guest.rs b/src/frameworks/opengles/gles_guest.rs
+index 9c86ac4f..8144bf83 100644
+--- a/src/frameworks/opengles/gles_guest.rs
++++ b/src/frameworks/opengles/gles_guest.rs
+@@ -264,12 +264,25 @@ fn glFlush(env: &mut Environment) {
+     with_ctx_and_mem(env, |gles, _mem| unsafe { gles.Flush() })
+ }
+ fn glGetString(env: &mut Environment, name: GLenum) -> ConstPtr<GLubyte> {
+-    let res = if let Some(&str) = env.framework_state.opengles.strings_cache.get(&name) {
++    let es2 = with_ctx_and_mem(env, |gles, _mem| gles.is_es2());
++    // OpenGL ES 2.0 contexts report different strings, so cache separately.
++    let cache_key = if es2 { name | 0x8000_0000 } else { name };
++    let res = if let Some(&str) = env.framework_state.opengles.strings_cache.get(&cache_key) {
+         str
+     } else {
+         let new_str = with_ctx_and_mem(env, |_gles, mem| {
++            // Strings for an OpenGL ES 2.0 context on PowerVR SGX hardware,
++            // advertising only extensions this implementation supports.
++            let s: &[u8] = if es2 { match name {
++                gles11::VENDOR => b"Imagination Technologies",
++                gles11::RENDERER => b"PowerVR SGX 543",
++                gles11::VERSION => b"OpenGL ES 2.0 IMGSGX543",
++                SHADING_LANGUAGE_VERSION => b"OpenGL ES GLSL ES 1.00",
++                gles11::EXTENSIONS => b"GL_EXT_texture_filter_anisotropic GL_IMG_texture_compression_pvrtc GL_OES_depth24 GL_OES_mapbuffer GL_OES_rgb8_rgba8 GL_APPLE_texture_format_BGRA8888 ",
++                _ => unreachable!(),
++            } } else {
+             // Those values are extracted from the iPod touch 2nd gen, iOS 4.2.1
+-            let s: &[u8] = match name {
++            match name {
+                 gles11::VENDOR => {
+                     b"Imagination Technologies"
+                 }
+@@ -283,13 +296,13 @@ fn glGetString(env: &mut Environment, name: GLenum) -> ConstPtr<GLubyte> {
+                     b"GL_APPLE_framebuffer_multisample GL_APPLE_texture_max_level GL_EXT_discard_framebuffer GL_EXT_texture_filter_anisotropic GL_EXT_texture_lod_bias GL_IMG_read_format GL_IMG_texture_compression_pvrtc GL_IMG_texture_format_BGRA8888 GL_OES_blend_subtract GL_OES_compressed_paletted_texture GL_OES_depth24 GL_OES_draw_texture GL_OES_framebuffer_object GL_OES_mapbuffer GL_OES_matrix_palette GL_OES_point_size_array GL_OES_point_sprite GL_OES_read_format GL_OES_rgb8_rgba8 GL_OES_texture_mirrored_repeat GL_OES_vertex_array_object "
+                 }
+                 _ => unreachable!(),
+-            };
++            } };
+             mem.alloc_and_write_cstr(s).cast_const()
+         });
+         env.framework_state
+             .opengles
+             .strings_cache
+-            .insert(name, new_str);
++            .insert(cache_key, new_str);
+         new_str
+     };
+     log_dbg!("glGetString({}) => {:?}", name, res);
+@@ -1656,3 +1669,560 @@ fn _get_buffer_size(env: &mut Environment, target: GLenum) -> GLint {
+         buffer_size
+     })
+ }
++
++// OpenGL ES 2.0 (private Gridrunner fork, not part of upstream touchHLE).
++
++type GLchar = u8;
++const SHADING_LANGUAGE_VERSION: GLenum = 0x8B8C;
++
++/// OpenGL ES 2.0 constants not in the OpenGL ES 1.1 bindings.
++mod gles20 {
++    use super::GLenum;
++    pub const COMPILE_STATUS: GLenum = 0x8B81;
++    pub const LINK_STATUS: GLenum = 0x8B82;
++}
++
++fn glCreateShader(env: &mut Environment, type_: GLenum) -> GLuint {
++    with_ctx_and_mem(env, |gles, _mem| unsafe { gles.CreateShader(type_) })
++}
++fn glDeleteShader(env: &mut Environment, shader: GLuint) {
++    with_ctx_and_mem(env, |gles, _mem| unsafe { gles.DeleteShader(shader) })
++}
++fn glIsShader(env: &mut Environment, shader: GLuint) -> GLboolean {
++    with_ctx_and_mem(env, |gles, _mem| unsafe { gles.IsShader(shader) })
++}
++fn glShaderSource(
++    env: &mut Environment,
++    shader: GLuint,
++    count: GLsizei,
++    string: ConstPtr<ConstPtr<GLchar>>,
++    length: ConstPtr<GLint>,
++) {
++    with_ctx_and_mem(env, |gles, mem| unsafe {
++        let mut source = String::new();
++        for i in 0..GuestUSize::try_from(count).unwrap() {
++            let part_ptr = mem.read(string + i);
++            let part_len = if length.is_null() { -1 } else { mem.read(length + i) };
++            let bytes = if part_len < 0 {
++                mem.cstr_at(part_ptr)
++            } else {
++                from_raw_parts(mem.ptr_at(part_ptr, part_len as GuestUSize), part_len as usize)
++            };
++            source.push_str(&String::from_utf8_lossy(bytes));
++        }
++        gles.ShaderSource(shader, &source)
++    })
++}
++fn glCompileShader(env: &mut Environment, shader: GLuint) {
++    with_ctx_and_mem(env, |gles, _mem| unsafe {
++        gles.CompileShader(shader);
++        let mut status = 0;
++        gles.GetShaderiv(shader, gles20::COMPILE_STATUS, &mut status);
++        if status == 0 {
++            let mut log = [0u8; 1024];
++            let mut len = 0;
++            gles.GetShaderInfoLog(shader, log.len() as _, &mut len, log.as_mut_ptr().cast());
++            log!(
++                "Warning: shader {} failed to compile: {}",
++                shader,
++                String::from_utf8_lossy(&log[..len as usize])
++            );
++        }
++    })
++}
++fn glGetShaderiv(env: &mut Environment, shader: GLuint, pname: GLenum, params: MutPtr<GLint>) {
++    with_ctx_and_mem(env, |gles, mem| unsafe {
++        gles.GetShaderiv(shader, pname, mem.ptr_at_mut(params, 1))
++    })
++}
++fn glGetShaderInfoLog(
++    env: &mut Environment,
++    shader: GLuint,
++    buf_size: GLsizei,
++    length: MutPtr<GLsizei>,
++    info_log: MutPtr<GLchar>,
++) {
++    with_ctx_and_mem(env, |gles, mem| unsafe {
++        let length = if length.is_null() { std::ptr::null_mut() } else { mem.ptr_at_mut(length, 1) };
++        let info_log = mem.ptr_at_mut(info_log, buf_size.try_into().unwrap());
++        gles.GetShaderInfoLog(shader, buf_size, length, info_log.cast())
++    })
++}
++fn glCreateProgram(env: &mut Environment) -> GLuint {
++    with_ctx_and_mem(env, |gles, _mem| unsafe { gles.CreateProgram() })
++}
++fn glDeleteProgram(env: &mut Environment, program: GLuint) {
++    with_ctx_and_mem(env, |gles, _mem| unsafe { gles.DeleteProgram(program) })
++}
++fn glIsProgram(env: &mut Environment, program: GLuint) -> GLboolean {
++    with_ctx_and_mem(env, |gles, _mem| unsafe { gles.IsProgram(program) })
++}
++fn glAttachShader(env: &mut Environment, program: GLuint, shader: GLuint) {
++    with_ctx_and_mem(env, |gles, _mem| unsafe { gles.AttachShader(program, shader) })
++}
++fn glDetachShader(env: &mut Environment, program: GLuint, shader: GLuint) {
++    with_ctx_and_mem(env, |gles, _mem| unsafe { gles.DetachShader(program, shader) })
++}
++fn glLinkProgram(env: &mut Environment, program: GLuint) {
++    with_ctx_and_mem(env, |gles, _mem| unsafe {
++        gles.LinkProgram(program);
++        let mut status = 0;
++        gles.GetProgramiv(program, gles20::LINK_STATUS, &mut status);
++        if status == 0 {
++            let mut log = [0u8; 1024];
++            let mut len = 0;
++            gles.GetProgramInfoLog(program, log.len() as _, &mut len, log.as_mut_ptr().cast());
++            log!(
++                "Warning: program {} failed to link: {}",
++                program,
++                String::from_utf8_lossy(&log[..len as usize])
++            );
++        }
++    })
++}
++fn glValidateProgram(env: &mut Environment, program: GLuint) {
++    with_ctx_and_mem(env, |gles, _mem| unsafe { gles.ValidateProgram(program) })
++}
++fn glUseProgram(env: &mut Environment, program: GLuint) {
++    with_ctx_and_mem(env, |gles, _mem| unsafe { gles.UseProgram(program) })
++}
++fn glGetProgramiv(env: &mut Environment, program: GLuint, pname: GLenum, params: MutPtr<GLint>) {
++    with_ctx_and_mem(env, |gles, mem| unsafe {
++        gles.GetProgramiv(program, pname, mem.ptr_at_mut(params, 1))
++    })
++}
++fn glGetProgramInfoLog(
++    env: &mut Environment,
++    program: GLuint,
++    buf_size: GLsizei,
++    length: MutPtr<GLsizei>,
++    info_log: MutPtr<GLchar>,
++) {
++    with_ctx_and_mem(env, |gles, mem| unsafe {
++        let length = if length.is_null() { std::ptr::null_mut() } else { mem.ptr_at_mut(length, 1) };
++        let info_log = mem.ptr_at_mut(info_log, buf_size.try_into().unwrap());
++        gles.GetProgramInfoLog(program, buf_size, length, info_log.cast())
++    })
++}
++fn glBindAttribLocation(env: &mut Environment, program: GLuint, index: GLuint, name: ConstPtr<GLchar>) {
++    with_ctx_and_mem(env, |gles, mem| unsafe {
++        // Guest strings are NUL-terminated in guest memory, which the host
++        // can read directly.
++        gles.BindAttribLocation(program, index, mem.cstr_at(name).as_ptr().cast())
++    })
++}
++fn glGetAttribLocation(env: &mut Environment, program: GLuint, name: ConstPtr<GLchar>) -> GLint {
++    with_ctx_and_mem(env, |gles, mem| unsafe {
++        gles.GetAttribLocation(program, mem.cstr_at(name).as_ptr().cast())
++    })
++}
++fn glGetUniformLocation(env: &mut Environment, program: GLuint, name: ConstPtr<GLchar>) -> GLint {
++    with_ctx_and_mem(env, |gles, mem| unsafe {
++        gles.GetUniformLocation(program, mem.cstr_at(name).as_ptr().cast())
++    })
++}
++fn glGetActiveAttrib(
++    env: &mut Environment,
++    program: GLuint,
++    index: GLuint,
++    buf_size: GLsizei,
++    length: MutPtr<GLsizei>,
++    size: MutPtr<GLint>,
++    type_: MutPtr<GLenum>,
++    name: MutPtr<GLchar>,
++) {
++    with_ctx_and_mem(env, |gles, mem| unsafe {
++        let length = if length.is_null() { std::ptr::null_mut() } else { mem.ptr_at_mut(length, 1) };
++        let size = mem.ptr_at_mut(size, 1);
++        let type_ = mem.ptr_at_mut(type_, 1);
++        let name = mem.ptr_at_mut(name, buf_size.try_into().unwrap());
++        gles.GetActiveAttrib(program, index, buf_size, length, size, type_, name.cast())
++    })
++}
++fn glGetActiveUniform(
++    env: &mut Environment,
++    program: GLuint,
++    index: GLuint,
++    buf_size: GLsizei,
++    length: MutPtr<GLsizei>,
++    size: MutPtr<GLint>,
++    type_: MutPtr<GLenum>,
++    name: MutPtr<GLchar>,
++) {
++    with_ctx_and_mem(env, |gles, mem| unsafe {
++        let length = if length.is_null() { std::ptr::null_mut() } else { mem.ptr_at_mut(length, 1) };
++        let size = mem.ptr_at_mut(size, 1);
++        let type_ = mem.ptr_at_mut(type_, 1);
++        let name = mem.ptr_at_mut(name, buf_size.try_into().unwrap());
++        gles.GetActiveUniform(program, index, buf_size, length, size, type_, name.cast())
++    })
++}
++fn glReleaseShaderCompiler(_env: &mut Environment) {}
++
++fn glEnableVertexAttribArray(env: &mut Environment, index: GLuint) {
++    with_ctx_and_mem(env, |gles, _mem| unsafe { gles.EnableVertexAttribArray(index) })
++}
++fn glDisableVertexAttribArray(env: &mut Environment, index: GLuint) {
++    with_ctx_and_mem(env, |gles, _mem| unsafe { gles.DisableVertexAttribArray(index) })
++}
++fn glVertexAttribPointer(
++    env: &mut Environment,
++    index: GLuint,
++    size: GLint,
++    type_: GLenum,
++    normalized: GLboolean,
++    stride: GLsizei,
++    pointer: ConstVoidPtr,
++) {
++    with_ctx_and_mem(env, |gles, mem| unsafe {
++        let pointer =
++            translate_pointer_or_offset_to_host(gles, mem, pointer, gles11::ARRAY_BUFFER_BINDING);
++        gles.VertexAttribPointer(index, size, type_, normalized, stride, pointer)
++    })
++}
++fn glGetVertexAttribiv(env: &mut Environment, index: GLuint, pname: GLenum, params: MutPtr<GLint>) {
++    with_ctx_and_mem(env, |gles, mem| unsafe {
++        gles.GetVertexAttribiv(index, pname, mem.ptr_at_mut(params, 4))
++    })
++}
++fn glVertexAttrib1f(env: &mut Environment, index: GLuint, x: GLfloat) {
++    with_ctx_and_mem(env, |gles, _mem| unsafe { gles.VertexAttrib4f(index, x, 0.0, 0.0, 1.0) })
++}
++fn glVertexAttrib2f(env: &mut Environment, index: GLuint, x: GLfloat, y: GLfloat) {
++    with_ctx_and_mem(env, |gles, _mem| unsafe { gles.VertexAttrib4f(index, x, y, 0.0, 1.0) })
++}
++fn glVertexAttrib3f(env: &mut Environment, index: GLuint, x: GLfloat, y: GLfloat, z: GLfloat) {
++    with_ctx_and_mem(env, |gles, _mem| unsafe { gles.VertexAttrib4f(index, x, y, z, 1.0) })
++}
++fn glVertexAttrib4f(
++    env: &mut Environment,
++    index: GLuint,
++    x: GLfloat,
++    y: GLfloat,
++    z: GLfloat,
++    w: GLfloat,
++) {
++    with_ctx_and_mem(env, |gles, _mem| unsafe { gles.VertexAttrib4f(index, x, y, z, w) })
++}
++/// Shared implementation of `glVertexAttrib[1234]fv`.
++fn vertex_attrib_nfv(env: &mut Environment, index: GLuint, n: GuestUSize, values: ConstPtr<GLfloat>) {
++    let mut v = [0.0, 0.0, 0.0, 1.0];
++    for i in 0..n {
++        v[i as usize] = env.mem.read(values + i);
++    }
++    with_ctx_and_mem(env, |gles, _mem| unsafe { gles.VertexAttrib4f(index, v[0], v[1], v[2], v[3]) })
++}
++fn glVertexAttrib1fv(env: &mut Environment, index: GLuint, values: ConstPtr<GLfloat>) {
++    vertex_attrib_nfv(env, index, 1, values)
++}
++fn glVertexAttrib2fv(env: &mut Environment, index: GLuint, values: ConstPtr<GLfloat>) {
++    vertex_attrib_nfv(env, index, 2, values)
++}
++fn glVertexAttrib3fv(env: &mut Environment, index: GLuint, values: ConstPtr<GLfloat>) {
++    vertex_attrib_nfv(env, index, 3, values)
++}
++fn glVertexAttrib4fv(env: &mut Environment, index: GLuint, values: ConstPtr<GLfloat>) {
++    vertex_attrib_nfv(env, index, 4, values)
++}
++
++fn glUniform1i(env: &mut Environment, location: GLint, x: GLint) {
++    with_ctx_and_mem(env, |gles, _mem| unsafe { gles.Uniform1iv(location, 1, [x].as_ptr()) })
++}
++fn glUniform2i(env: &mut Environment, location: GLint, x: GLint, y: GLint) {
++    with_ctx_and_mem(env, |gles, _mem| unsafe { gles.Uniform2iv(location, 1, [x, y].as_ptr()) })
++}
++fn glUniform3i(env: &mut Environment, location: GLint, x: GLint, y: GLint, z: GLint) {
++    with_ctx_and_mem(env, |gles, _mem| unsafe { gles.Uniform3iv(location, 1, [x, y, z].as_ptr()) })
++}
++fn glUniform4i(env: &mut Environment, location: GLint, x: GLint, y: GLint, z: GLint, w: GLint) {
++    with_ctx_and_mem(env, |gles, _mem| unsafe {
++        gles.Uniform4iv(location, 1, [x, y, z, w].as_ptr())
++    })
++}
++fn glUniform1f(env: &mut Environment, location: GLint, x: GLfloat) {
++    with_ctx_and_mem(env, |gles, _mem| unsafe { gles.Uniform1fv(location, 1, [x].as_ptr()) })
++}
++fn glUniform2f(env: &mut Environment, location: GLint, x: GLfloat, y: GLfloat) {
++    with_ctx_and_mem(env, |gles, _mem| unsafe { gles.Uniform2fv(location, 1, [x, y].as_ptr()) })
++}
++fn glUniform3f(env: &mut Environment, location: GLint, x: GLfloat, y: GLfloat, z: GLfloat) {
++    with_ctx_and_mem(env, |gles, _mem| unsafe {
++        gles.Uniform3fv(location, 1, [x, y, z].as_ptr())
++    })
++}
++fn glUniform4f(
++    env: &mut Environment,
++    location: GLint,
++    x: GLfloat,
++    y: GLfloat,
++    z: GLfloat,
++    w: GLfloat,
++) {
++    with_ctx_and_mem(env, |gles, _mem| unsafe {
++        gles.Uniform4fv(location, 1, [x, y, z, w].as_ptr())
++    })
++}
++/// Number of guest elements a `glUniform*v` call reads.
++fn uniform_elems(count: GLsizei, components: GuestUSize) -> GuestUSize {
++    GuestUSize::try_from(count).unwrap() * components
++}
++fn glUniform1iv(env: &mut Environment, location: GLint, count: GLsizei, v: ConstPtr<GLint>) {
++    with_ctx_and_mem(env, |gles, mem| unsafe {
++        gles.Uniform1iv(location, count, mem.ptr_at(v, uniform_elems(count, 1)))
++    })
++}
++fn glUniform2iv(env: &mut Environment, location: GLint, count: GLsizei, v: ConstPtr<GLint>) {
++    with_ctx_and_mem(env, |gles, mem| unsafe {
++        gles.Uniform2iv(location, count, mem.ptr_at(v, uniform_elems(count, 2)))
++    })
++}
++fn glUniform3iv(env: &mut Environment, location: GLint, count: GLsizei, v: ConstPtr<GLint>) {
++    with_ctx_and_mem(env, |gles, mem| unsafe {
++        gles.Uniform3iv(location, count, mem.ptr_at(v, uniform_elems(count, 3)))
++    })
++}
++fn glUniform4iv(env: &mut Environment, location: GLint, count: GLsizei, v: ConstPtr<GLint>) {
++    with_ctx_and_mem(env, |gles, mem| unsafe {
++        gles.Uniform4iv(location, count, mem.ptr_at(v, uniform_elems(count, 4)))
++    })
++}
++fn glUniform1fv(env: &mut Environment, location: GLint, count: GLsizei, v: ConstPtr<GLfloat>) {
++    with_ctx_and_mem(env, |gles, mem| unsafe {
++        gles.Uniform1fv(location, count, mem.ptr_at(v, uniform_elems(count, 1)))
++    })
++}
++fn glUniform2fv(env: &mut Environment, location: GLint, count: GLsizei, v: ConstPtr<GLfloat>) {
++    with_ctx_and_mem(env, |gles, mem| unsafe {
++        gles.Uniform2fv(location, count, mem.ptr_at(v, uniform_elems(count, 2)))
++    })
++}
++fn glUniform3fv(env: &mut Environment, location: GLint, count: GLsizei, v: ConstPtr<GLfloat>) {
++    with_ctx_and_mem(env, |gles, mem| unsafe {
++        gles.Uniform3fv(location, count, mem.ptr_at(v, uniform_elems(count, 3)))
++    })
++}
++fn glUniform4fv(env: &mut Environment, location: GLint, count: GLsizei, v: ConstPtr<GLfloat>) {
++    with_ctx_and_mem(env, |gles, mem| unsafe {
++        gles.Uniform4fv(location, count, mem.ptr_at(v, uniform_elems(count, 4)))
++    })
++}
++fn glUniformMatrix2fv(
++    env: &mut Environment,
++    location: GLint,
++    count: GLsizei,
++    transpose: GLboolean,
++    v: ConstPtr<GLfloat>,
++) {
++    with_ctx_and_mem(env, |gles, mem| unsafe {
++        gles.UniformMatrix2fv(location, count, transpose, mem.ptr_at(v, uniform_elems(count, 4)))
++    })
++}
++fn glUniformMatrix3fv(
++    env: &mut Environment,
++    location: GLint,
++    count: GLsizei,
++    transpose: GLboolean,
++    v: ConstPtr<GLfloat>,
++) {
++    with_ctx_and_mem(env, |gles, mem| unsafe {
++        gles.UniformMatrix3fv(location, count, transpose, mem.ptr_at(v, uniform_elems(count, 9)))
++    })
++}
++fn glUniformMatrix4fv(
++    env: &mut Environment,
++    location: GLint,
++    count: GLsizei,
++    transpose: GLboolean,
++    v: ConstPtr<GLfloat>,
++) {
++    with_ctx_and_mem(env, |gles, mem| unsafe {
++        gles.UniformMatrix4fv(location, count, transpose, mem.ptr_at(v, uniform_elems(count, 16)))
++    })
++}
++
++fn glBlendEquation(env: &mut Environment, mode: GLenum) {
++    glBlendEquationOES(env, mode)
++}
++fn glBlendEquationSeparate(env: &mut Environment, mode_rgb: GLenum, mode_alpha: GLenum) {
++    with_ctx_and_mem(env, |gles, _mem| unsafe { gles.BlendEquationSeparate(mode_rgb, mode_alpha) })
++}
++fn glBlendFuncSeparate(
++    env: &mut Environment,
++    src_rgb: GLenum,
++    dst_rgb: GLenum,
++    src_alpha: GLenum,
++    dst_alpha: GLenum,
++) {
++    with_ctx_and_mem(env, |gles, _mem| unsafe {
++        gles.BlendFuncSeparate(src_rgb, dst_rgb, src_alpha, dst_alpha)
++    })
++}
++fn glBlendColor(env: &mut Environment, red: GLclampf, green: GLclampf, blue: GLclampf, alpha: GLclampf) {
++    with_ctx_and_mem(env, |gles, _mem| unsafe { gles.BlendColor(red, green, blue, alpha) })
++}
++fn glStencilFuncSeparate(env: &mut Environment, face: GLenum, func: GLenum, ref_: GLint, mask: GLuint) {
++    with_ctx_and_mem(env, |gles, _mem| unsafe { gles.StencilFuncSeparate(face, func, ref_, mask) })
++}
++fn glStencilOpSeparate(env: &mut Environment, face: GLenum, sfail: GLenum, dpfail: GLenum, dppass: GLenum) {
++    with_ctx_and_mem(env, |gles, _mem| unsafe { gles.StencilOpSeparate(face, sfail, dpfail, dppass) })
++}
++fn glStencilMaskSeparate(env: &mut Environment, face: GLenum, mask: GLuint) {
++    with_ctx_and_mem(env, |gles, _mem| unsafe { gles.StencilMaskSeparate(face, mask) })
++}
++
++// In OpenGL ES 2.0 the framebuffer object API is core, with the same
++// semantics as OES_framebuffer_object.
++fn glGenFramebuffers(env: &mut Environment, n: GLsizei, framebuffers: MutPtr<GLuint>) {
++    glGenFramebuffersOES(env, n, framebuffers)
++}
++fn glGenRenderbuffers(env: &mut Environment, n: GLsizei, renderbuffers: MutPtr<GLuint>) {
++    glGenRenderbuffersOES(env, n, renderbuffers)
++}
++fn glIsFramebuffer(env: &mut Environment, framebuffer: GLuint) -> GLboolean {
++    glIsFramebufferOES(env, framebuffer)
++}
++fn glIsRenderbuffer(env: &mut Environment, renderbuffer: GLuint) -> GLboolean {
++    glIsRenderbufferOES(env, renderbuffer)
++}
++fn glBindFramebuffer(env: &mut Environment, target: GLenum, framebuffer: GLuint) {
++    glBindFramebufferOES(env, target, framebuffer)
++}
++fn glBindRenderbuffer(env: &mut Environment, target: GLenum, renderbuffer: GLuint) {
++    glBindRenderbufferOES(env, target, renderbuffer)
++}
++fn glRenderbufferStorage(
++    env: &mut Environment,
++    target: GLenum,
++    internalformat: GLenum,
++    width: GLsizei,
++    height: GLsizei,
++) {
++    glRenderbufferStorageOES(env, target, internalformat, width, height)
++}
++fn glFramebufferRenderbuffer(
++    env: &mut Environment,
++    target: GLenum,
++    attachment: GLenum,
++    renderbuffertarget: GLenum,
++    renderbuffer: GLuint,
++) {
++    glFramebufferRenderbufferOES(env, target, attachment, renderbuffertarget, renderbuffer)
++}
++fn glFramebufferTexture2D(
++    env: &mut Environment,
++    target: GLenum,
++    attachment: GLenum,
++    textarget: GLenum,
++    texture: GLuint,
++    level: i32,
++) {
++    glFramebufferTexture2DOES(env, target, attachment, textarget, texture, level)
++}
++fn glGetFramebufferAttachmentParameteriv(
++    env: &mut Environment,
++    target: GLenum,
++    attachment: GLenum,
++    pname: GLenum,
++    params: MutPtr<GLint>,
++) {
++    glGetFramebufferAttachmentParameterivOES(env, target, attachment, pname, params)
++}
++fn glGetRenderbufferParameteriv(
++    env: &mut Environment,
++    target: GLenum,
++    pname: GLenum,
++    params: MutPtr<GLint>,
++) {
++    glGetRenderbufferParameterivOES(env, target, pname, params)
++}
++fn glCheckFramebufferStatus(env: &mut Environment, target: GLenum) -> GLenum {
++    glCheckFramebufferStatusOES(env, target)
++}
++fn glDeleteFramebuffers(env: &mut Environment, n: GLsizei, framebuffers: ConstPtr<GLuint>) {
++    glDeleteFramebuffersOES(env, n, framebuffers)
++}
++fn glDeleteRenderbuffers(env: &mut Environment, n: GLsizei, renderbuffers: ConstPtr<GLuint>) {
++    glDeleteRenderbuffersOES(env, n, renderbuffers)
++}
++fn glGenerateMipmap(env: &mut Environment, target: GLenum) {
++    glGenerateMipmapOES(env, target)
++}
++
++pub const FUNCTIONS_ES2: FunctionExports = &[
++    export_c_func!(glCreateShader(_)),
++    export_c_func!(glDeleteShader(_)),
++    export_c_func!(glIsShader(_)),
++    export_c_func!(glShaderSource(_, _, _, _)),
++    export_c_func!(glCompileShader(_)),
++    export_c_func!(glGetShaderiv(_, _, _)),
++    export_c_func!(glGetShaderInfoLog(_, _, _, _)),
++    export_c_func!(glCreateProgram()),
++    export_c_func!(glDeleteProgram(_)),
++    export_c_func!(glIsProgram(_)),
++    export_c_func!(glAttachShader(_, _)),
++    export_c_func!(glDetachShader(_, _)),
++    export_c_func!(glLinkProgram(_)),
++    export_c_func!(glValidateProgram(_)),
++    export_c_func!(glUseProgram(_)),
++    export_c_func!(glGetProgramiv(_, _, _)),
++    export_c_func!(glGetProgramInfoLog(_, _, _, _)),
++    export_c_func!(glBindAttribLocation(_, _, _)),
++    export_c_func!(glGetAttribLocation(_, _)),
++    export_c_func!(glGetUniformLocation(_, _)),
++    export_c_func!(glGetActiveAttrib(_, _, _, _, _, _, _)),
++    export_c_func!(glGetActiveUniform(_, _, _, _, _, _, _)),
++    export_c_func!(glReleaseShaderCompiler()),
++    export_c_func!(glEnableVertexAttribArray(_)),
++    export_c_func!(glDisableVertexAttribArray(_)),
++    export_c_func!(glVertexAttribPointer(_, _, _, _, _, _)),
++    export_c_func!(glGetVertexAttribiv(_, _, _)),
++    export_c_func!(glVertexAttrib1f(_, _)),
++    export_c_func!(glVertexAttrib2f(_, _, _)),
++    export_c_func!(glVertexAttrib3f(_, _, _, _)),
++    export_c_func!(glVertexAttrib4f(_, _, _, _, _)),
++    export_c_func!(glVertexAttrib1fv(_, _)),
++    export_c_func!(glVertexAttrib2fv(_, _)),
++    export_c_func!(glVertexAttrib3fv(_, _)),
++    export_c_func!(glVertexAttrib4fv(_, _)),
++    export_c_func!(glUniform1i(_, _)),
++    export_c_func!(glUniform2i(_, _, _)),
++    export_c_func!(glUniform3i(_, _, _, _)),
++    export_c_func!(glUniform4i(_, _, _, _, _)),
++    export_c_func!(glUniform1f(_, _)),
++    export_c_func!(glUniform2f(_, _, _)),
++    export_c_func!(glUniform3f(_, _, _, _)),
++    export_c_func!(glUniform4f(_, _, _, _, _)),
++    export_c_func!(glUniform1iv(_, _, _)),
++    export_c_func!(glUniform2iv(_, _, _)),
++    export_c_func!(glUniform3iv(_, _, _)),
++    export_c_func!(glUniform4iv(_, _, _)),
++    export_c_func!(glUniform1fv(_, _, _)),
++    export_c_func!(glUniform2fv(_, _, _)),
++    export_c_func!(glUniform3fv(_, _, _)),
++    export_c_func!(glUniform4fv(_, _, _)),
++    export_c_func!(glUniformMatrix2fv(_, _, _, _)),
++    export_c_func!(glUniformMatrix3fv(_, _, _, _)),
++    export_c_func!(glUniformMatrix4fv(_, _, _, _)),
++    export_c_func!(glBlendEquation(_)),
++    export_c_func!(glBlendEquationSeparate(_, _)),
++    export_c_func!(glBlendFuncSeparate(_, _, _, _)),
++    export_c_func!(glBlendColor(_, _, _, _)),
++    export_c_func!(glStencilFuncSeparate(_, _, _, _)),
++    export_c_func!(glStencilOpSeparate(_, _, _, _)),
++    export_c_func!(glStencilMaskSeparate(_, _)),
++    export_c_func!(glGenFramebuffers(_, _)),
++    export_c_func!(glGenRenderbuffers(_, _)),
++    export_c_func!(glIsFramebuffer(_)),
++    export_c_func!(glIsRenderbuffer(_)),
++    export_c_func!(glBindFramebuffer(_, _)),
++    export_c_func!(glBindRenderbuffer(_, _)),
++    export_c_func!(glRenderbufferStorage(_, _, _, _)),
++    export_c_func!(glFramebufferRenderbuffer(_, _, _, _)),
++    export_c_func!(glFramebufferTexture2D(_, _, _, _, _)),
++    export_c_func!(glGetFramebufferAttachmentParameteriv(_, _, _, _)),
++    export_c_func!(glGetRenderbufferParameteriv(_, _, _)),
++    export_c_func!(glCheckFramebufferStatus(_)),
++    export_c_func!(glDeleteFramebuffers(_, _)),
++    export_c_func!(glDeleteRenderbuffers(_, _)),
++    export_c_func!(glGenerateMipmap(_)),
++];
+diff --git a/src/gles.rs b/src/gles.rs
+index b2228773..9ff33f99 100644
+--- a/src/gles.rs
++++ b/src/gles.rs
+@@ -129,6 +129,18 @@ pub fn create_gles1_ctx(env: &mut Environment) -> Box<dyn GLESContext> {
+     })
+ }
+ 
++/// Create an OpenGL ES 2.0 context (private Gridrunner fork). The only
++/// implementation is the OpenGL 2.1-backed one, panicking on failure.
++pub fn create_gles2_ctx(env: &mut Environment) -> Box<dyn GLESContext> {
++    env.on_parent_stack_in_coroutine(|window, _options| {
++        assert!(window.on_main_stack());
++        log!("Creating an OpenGL ES 2.0 context via the GLES-on-GL2 layer");
++        let ctx = GLES1OnGL2Context::new_es2(window)
++            .unwrap_or_else(|err| panic!("Couldn't create OpenGL ES 2.0 context: {err}"));
++        Box::new(ctx) as Box<dyn GLESContext>
++    })
++}
++
+ /// Same as [create_gles1_ctx], but without calling
+ /// [Environment::on_parent_stack_in_coroutine]. Only should be called by
+ /// functions not inside a coroutine that can't use [Environment].
+diff --git a/src/gles/gles1_on_gl2.rs b/src/gles/gles1_on_gl2.rs
+index 8f99107c..e9bca881 100644
+--- a/src/gles/gles1_on_gl2.rs
++++ b/src/gles/gles1_on_gl2.rs
+@@ -388,6 +388,10 @@ const UNSUPPORTED_TEX_PARAMS: ParamTable =
+     ParamTable(&[(gl21::TEXTURE_MAX_LEVEL, ParamType::Float, 1)]);
+ 
+ pub struct GLES1OnGL2State {
++    /// This context implements OpenGL ES 2.0 rather than 1.1 (private
++    /// Gridrunner fork). Most entry points are shared; ES 2.0 mode relaxes
++    /// the ES 1.1-specific parameter checks and passes calls straight through.
++    es2: bool,
+     pointer_is_fixed_point: [bool; ARRAYS.len()],
+     fixed_point_texture_units: HashSet<GLenum>,
+     fixed_point_translation_buffers: [Vec<GLfloat>; ARRAYS.len()],
+@@ -407,6 +411,7 @@ impl GLESContext for GLES1OnGL2Context {
+         Ok(Self {
+             gl_ctx: window.create_gl_context(GLVersion::GL21Compat)?,
+             state: GLES1OnGL2State {
++                es2: false,
+                 pointer_is_fixed_point: [false; ARRAYS.len()],
+                 fixed_point_texture_units: HashSet::new(),
+                 fixed_point_translation_buffers: [Vec::new(), Vec::new(), Vec::new(), Vec::new()],
+@@ -457,6 +462,61 @@ impl GLESContext for GLES1OnGL2Context {
+     }
+ }
+ 
++impl GLES1OnGL2Context {
++    /// Construct a context that implements OpenGL ES 2.0 on top of OpenGL 2.1.
++    pub fn new_es2(window: &mut Window) -> Result<Self, String> {
++        let mut ctx = <Self as GLESContext>::new(window)?;
++        ctx.state.es2 = true;
++        Ok(ctx)
++    }
++}
++
++/// Translate a GLSL ES 1.00 shader to desktop GLSL 1.20.
++///
++/// The two languages are nearly identical. The differences that matter in
++/// practice are the `#version` line and the precision qualifiers, which
++/// GLSL 1.20 reserves but does not accept, so those are removed.
++pub fn translate_glsl_es_to_glsl120(source: &str) -> String {
++    let mut out = String::from("#version 120\n");
++    let mut skipping_precision_statement = false;
++    for line in source.lines() {
++        if line.trim_start().starts_with("#version") {
++            out.push('\n');
++            continue;
++        }
++        let mut chars = line.char_indices().peekable();
++        while let Some((start, c)) = chars.next() {
++            if c.is_ascii_alphabetic() || c == '_' {
++                let mut end = start + c.len_utf8();
++                while let Some(&(i, c2)) = chars.peek() {
++                    if c2.is_ascii_alphanumeric() || c2 == '_' {
++                        end = i + c2.len_utf8();
++                        chars.next();
++                    } else {
++                        break;
++                    }
++                }
++                let word = &line[start..end];
++                if word == "precision" {
++                    skipping_precision_statement = true;
++                } else if !skipping_precision_statement
++                    && !matches!(word, "lowp" | "mediump" | "highp")
++                {
++                    out.push_str(word);
++                }
++            } else if skipping_precision_statement {
++                if c == ';' {
++                    skipping_precision_statement = false;
++                }
++            } else {
++                out.push(c);
++            }
++        }
++        out.push('\n');
++    }
++    out
++}
++
+ pub struct GLES1OnGL2<'a> {
+     state: &'a mut GLES1OnGL2State,
+ }
+@@ -684,6 +744,10 @@ impl GLES for GLES1OnGL2<'_> {
+         gl21::GetError()
+     }
+     unsafe fn Enable(&mut self, cap: GLenum) {
++        if self.state.es2 {
++            gl21::Enable(cap);
++            return;
++        }
+         if ARRAYS.iter().any(|&ArrayInfo { name, .. }| name == cap) {
+             log_dbg!("Tolerating glEnable({:#x}) of client state", cap);
+         } else if cap == gl21::PERSPECTIVE_CORRECTION_HINT
+@@ -701,12 +765,19 @@ impl GLES for GLES1OnGL2<'_> {
+         gl21::Enable(cap);
+     }
+     unsafe fn IsEnabled(&mut self, cap: GLenum) -> GLboolean {
++        if self.state.es2 {
++            return gl21::IsEnabled(cap);
++        }
+         assert!(
+             CAPABILITIES.contains(&cap) || ARRAYS.iter().any(|&ArrayInfo { name, .. }| name == cap)
+         );
+         gl21::IsEnabled(cap)
+     }
+     unsafe fn Disable(&mut self, cap: GLenum) {
++        if self.state.es2 {
++            gl21::Disable(cap);
++            return;
++        }
+         if CAPABILITIES.contains(&cap) {
+             log_dbg!("glDisable{:#x}", cap);
+         } else if ARRAYS.iter().any(|&ArrayInfo { name, .. }| name == cap) {
+@@ -746,6 +817,10 @@ impl GLES for GLES1OnGL2<'_> {
+         gl21::DisableClientState(array);
+     }
+     unsafe fn GetBooleanv(&mut self, pname: GLenum, params: *mut GLboolean) {
++        if self.state.es2 && !GET_PARAMS.contains(pname) {
++            gl21::GetBooleanv(pname, params);
++            return;
++        }
+         let (type_, count) = GET_PARAMS.get_type_info(pname);
+         match type_ {
+             ParamType::Boolean => {
+@@ -768,6 +843,10 @@ impl GLES for GLES1OnGL2<'_> {
+     }
+     // TODO: GetFixedv
+     unsafe fn GetFloatv(&mut self, pname: GLenum, params: *mut GLfloat) {
++        if self.state.es2 && !GET_PARAMS.contains(pname) {
++            gl21::GetFloatv(pname, params);
++            return;
++        }
+         let (type_, _count) = GET_PARAMS.get_type_info(pname);
+         match type_ {
+             ParamType::Float | ParamType::FloatSpecial => {
+@@ -777,6 +856,10 @@ impl GLES for GLES1OnGL2<'_> {
+         }
+     }
+     unsafe fn GetIntegerv(&mut self, pname: GLenum, params: *mut GLint) {
++        if self.state.es2 && !GET_PARAMS.contains(pname) {
++            gl21::GetIntegerv(pname, params);
++            return;
++        }
+         let (type_, _count) = GET_PARAMS.get_type_info(pname);
+         // TODO: type conversion
+         let allowed_float = type_ == ParamType::Float && pname == gl21::POINT_SIZE_MAX;
+@@ -1508,7 +1591,9 @@ impl GLES for GLES1OnGL2<'_> {
+         gl21::IsTexture(texture)
+     }
+     unsafe fn BindTexture(&mut self, target: GLenum, texture: GLuint) {
+-        assert!(target == gl21::TEXTURE_2D);
++        assert!(
++            target == gl21::TEXTURE_2D || (self.state.es2 && target == gl21::TEXTURE_CUBE_MAP)
++        );
+         gl21::BindTexture(target, texture)
+     }
+     unsafe fn TexParameteri(&mut self, target: GLenum, pname: GLenum, param: GLint) {
+@@ -2151,4 +2236,245 @@ impl GLES for GLES1OnGL2<'_> {
+     unsafe fn UnmapBufferOES(&mut self, target: GLenum) -> GLboolean {
+         gl21::UnmapBuffer(target)
+     }
++
++    // OpenGL ES 2.0 (private Gridrunner fork). These map directly onto the
++    // equivalent OpenGL 2.1 functions.
++
++    fn is_es2(&self) -> bool {
++        self.state.es2
++    }
++    unsafe fn CreateShader(&mut self, type_: GLenum) -> GLuint {
++        assert!(type_ == gl21::VERTEX_SHADER || type_ == gl21::FRAGMENT_SHADER);
++        gl21::CreateShader(type_)
++    }
++    unsafe fn DeleteShader(&mut self, shader: GLuint) {
++        gl21::DeleteShader(shader)
++    }
++    unsafe fn IsShader(&mut self, shader: GLuint) -> GLboolean {
++        gl21::IsShader(shader)
++    }
++    unsafe fn ShaderSource(&mut self, shader: GLuint, source: &str) {
++        let translated = translate_glsl_es_to_glsl120(source);
++        log_dbg!("Translated shader {}:\n{}", shader, translated);
++        let ptr = translated.as_ptr() as *const GLchar;
++        let len = translated.len() as GLint;
++        gl21::ShaderSource(shader, 1, &ptr, &len)
++    }
++    unsafe fn CompileShader(&mut self, shader: GLuint) {
++        gl21::CompileShader(shader)
++    }
++    unsafe fn GetShaderiv(&mut self, shader: GLuint, pname: GLenum, params: *mut GLint) {
++        gl21::GetShaderiv(shader, pname, params)
++    }
++    unsafe fn GetShaderInfoLog(
++        &mut self,
++        shader: GLuint,
++        buf_size: GLsizei,
++        length: *mut GLsizei,
++        info_log: *mut GLchar,
++    ) {
++        gl21::GetShaderInfoLog(shader, buf_size, length, info_log)
++    }
++    unsafe fn CreateProgram(&mut self) -> GLuint {
++        gl21::CreateProgram()
++    }
++    unsafe fn DeleteProgram(&mut self, program: GLuint) {
++        gl21::DeleteProgram(program)
++    }
++    unsafe fn IsProgram(&mut self, program: GLuint) -> GLboolean {
++        gl21::IsProgram(program)
++    }
++    unsafe fn AttachShader(&mut self, program: GLuint, shader: GLuint) {
++        gl21::AttachShader(program, shader)
++    }
++    unsafe fn DetachShader(&mut self, program: GLuint, shader: GLuint) {
++        gl21::DetachShader(program, shader)
++    }
++    unsafe fn LinkProgram(&mut self, program: GLuint) {
++        gl21::LinkProgram(program)
++    }
++    unsafe fn ValidateProgram(&mut self, program: GLuint) {
++        gl21::ValidateProgram(program)
++    }
++    unsafe fn UseProgram(&mut self, program: GLuint) {
++        gl21::UseProgram(program)
++    }
++    unsafe fn GetProgramiv(&mut self, program: GLuint, pname: GLenum, params: *mut GLint) {
++        gl21::GetProgramiv(program, pname, params)
++    }
++    unsafe fn GetProgramInfoLog(
++        &mut self,
++        program: GLuint,
++        buf_size: GLsizei,
++        length: *mut GLsizei,
++        info_log: *mut GLchar,
++    ) {
++        gl21::GetProgramInfoLog(program, buf_size, length, info_log)
++    }
++    unsafe fn BindAttribLocation(&mut self, program: GLuint, index: GLuint, name: *const GLchar) {
++        gl21::BindAttribLocation(program, index, name)
++    }
++    unsafe fn GetAttribLocation(&mut self, program: GLuint, name: *const GLchar) -> GLint {
++        gl21::GetAttribLocation(program, name)
++    }
++    unsafe fn GetUniformLocation(&mut self, program: GLuint, name: *const GLchar) -> GLint {
++        gl21::GetUniformLocation(program, name)
++    }
++    unsafe fn GetActiveAttrib(
++        &mut self,
++        program: GLuint,
++        index: GLuint,
++        buf_size: GLsizei,
++        length: *mut GLsizei,
++        size: *mut GLint,
++        type_: *mut GLenum,
++        name: *mut GLchar,
++    ) {
++        gl21::GetActiveAttrib(program, index, buf_size, length, size, type_, name)
++    }
++    unsafe fn GetActiveUniform(
++        &mut self,
++        program: GLuint,
++        index: GLuint,
++        buf_size: GLsizei,
++        length: *mut GLsizei,
++        size: *mut GLint,
++        type_: *mut GLenum,
++        name: *mut GLchar,
++    ) {
++        gl21::GetActiveUniform(program, index, buf_size, length, size, type_, name)
++    }
++    unsafe fn EnableVertexAttribArray(&mut self, index: GLuint) {
++        gl21::EnableVertexAttribArray(index)
++    }
++    unsafe fn DisableVertexAttribArray(&mut self, index: GLuint) {
++        gl21::DisableVertexAttribArray(index)
++    }
++    unsafe fn VertexAttribPointer(
++        &mut self,
++        index: GLuint,
++        size: GLint,
++        type_: GLenum,
++        normalized: GLboolean,
++        stride: GLsizei,
++        pointer: *const GLvoid,
++    ) {
++        // GL_FIXED is not available in OpenGL 2.1. TODO if an app needs it.
++        assert!(type_ != gles11::FIXED);
++        gl21::VertexAttribPointer(index, size, type_, normalized, stride, pointer)
++    }
++    unsafe fn VertexAttrib4f(
++        &mut self,
++        index: GLuint,
++        x: GLfloat,
++        y: GLfloat,
++        z: GLfloat,
++        w: GLfloat,
++    ) {
++        gl21::VertexAttrib4f(index, x, y, z, w)
++    }
++    unsafe fn GetVertexAttribiv(&mut self, index: GLuint, pname: GLenum, params: *mut GLint) {
++        gl21::GetVertexAttribiv(index, pname, params)
++    }
++    unsafe fn GetVertexAttribPointerv(
++        &mut self,
++        index: GLuint,
++        pname: GLenum,
++        pointer: *mut *const GLvoid,
++    ) {
++        gl21::GetVertexAttribPointerv(index, pname, pointer as *mut *mut GLvoid)
++    }
++    unsafe fn Uniform1iv(&mut self, location: GLint, count: GLsizei, value: *const GLint) {
++        gl21::Uniform1iv(location, count, value)
++    }
++    unsafe fn Uniform2iv(&mut self, location: GLint, count: GLsizei, value: *const GLint) {
++        gl21::Uniform2iv(location, count, value)
++    }
++    unsafe fn Uniform3iv(&mut self, location: GLint, count: GLsizei, value: *const GLint) {
++        gl21::Uniform3iv(location, count, value)
++    }
++    unsafe fn Uniform4iv(&mut self, location: GLint, count: GLsizei, value: *const GLint) {
++        gl21::Uniform4iv(location, count, value)
++    }
++    unsafe fn Uniform1fv(&mut self, location: GLint, count: GLsizei, value: *const GLfloat) {
++        gl21::Uniform1fv(location, count, value)
++    }
++    unsafe fn Uniform2fv(&mut self, location: GLint, count: GLsizei, value: *const GLfloat) {
++        gl21::Uniform2fv(location, count, value)
++    }
++    unsafe fn Uniform3fv(&mut self, location: GLint, count: GLsizei, value: *const GLfloat) {
++        gl21::Uniform3fv(location, count, value)
++    }
++    unsafe fn Uniform4fv(&mut self, location: GLint, count: GLsizei, value: *const GLfloat) {
++        gl21::Uniform4fv(location, count, value)
++    }
++    unsafe fn UniformMatrix2fv(
++        &mut self,
++        location: GLint,
++        count: GLsizei,
++        transpose: GLboolean,
++        value: *const GLfloat,
++    ) {
++        gl21::UniformMatrix2fv(location, count, transpose, value)
++    }
++    unsafe fn UniformMatrix3fv(
++        &mut self,
++        location: GLint,
++        count: GLsizei,
++        transpose: GLboolean,
++        value: *const GLfloat,
++    ) {
++        gl21::UniformMatrix3fv(location, count, transpose, value)
++    }
++    unsafe fn UniformMatrix4fv(
++        &mut self,
++        location: GLint,
++        count: GLsizei,
++        transpose: GLboolean,
++        value: *const GLfloat,
++    ) {
++        gl21::UniformMatrix4fv(location, count, transpose, value)
++    }
++    unsafe fn BlendFuncSeparate(
++        &mut self,
++        src_rgb: GLenum,
++        dst_rgb: GLenum,
++        src_alpha: GLenum,
++        dst_alpha: GLenum,
++    ) {
++        gl21::BlendFuncSeparate(src_rgb, dst_rgb, src_alpha, dst_alpha)
++    }
++    unsafe fn BlendEquationSeparate(&mut self, mode_rgb: GLenum, mode_alpha: GLenum) {
++        gl21::BlendEquationSeparate(mode_rgb, mode_alpha)
++    }
++    unsafe fn BlendColor(
++        &mut self,
++        red: GLclampf,
++        green: GLclampf,
++        blue: GLclampf,
++        alpha: GLclampf,
++    ) {
++        gl21::BlendColor(red, green, blue, alpha)
++    }
++    unsafe fn StencilFuncSeparate(
++        &mut self,
++        face: GLenum,
++        func: GLenum,
++        ref_: GLint,
++        mask: GLuint,
++    ) {
++        gl21::StencilFuncSeparate(face, func, ref_, mask)
++    }
++    unsafe fn StencilOpSeparate(
++        &mut self,
++        face: GLenum,
++        sfail: GLenum,
++        dpfail: GLenum,
++        dppass: GLenum,
++    ) {
++        gl21::StencilOpSeparate(face, sfail, dpfail, dppass)
++    }
++    unsafe fn StencilMaskSeparate(&mut self, face: GLenum, mask: GLuint) {
++        gl21::StencilMaskSeparate(face, mask)
++    }
+ }
+diff --git a/src/gles/gles_generic.rs b/src/gles/gles_generic.rs
+index a0dd181e..1e531f48 100644
+--- a/src/gles/gles_generic.rs
++++ b/src/gles/gles_generic.rs
+@@ -70,6 +70,7 @@ pub trait GLESContext {
+ /// of the correct size as documented in the OpenGL ES spec.
+ #[allow(clippy::upper_case_acronyms)]
+ #[allow(clippy::too_many_arguments)] // not our fault :(
++#[allow(unused_variables)] // default bodies of the OpenGL ES 2.0 methods
+ pub trait GLES {
+     /// Get some string describing the underlying driver. For OpenGL this is
+     /// `GL_VENDOR`, `GL_RENDERER` and `GL_VERSION`.
+@@ -440,4 +441,147 @@ pub trait GLES {
+     unsafe fn GetBufferParameteriv(&mut self, target: GLenum, pname: GLenum, params: *mut GLint);
+     unsafe fn MapBufferOES(&mut self, target: GLenum, access: GLenum) -> *mut GLvoid;
+     unsafe fn UnmapBufferOES(&mut self, target: GLenum) -> GLboolean;
++
++    // OpenGL ES 2.0 (private Gridrunner fork, not part of upstream touchHLE).
++    // Implementations that only provide OpenGL ES 1.1 keep the default bodies.
++
++    /// Whether this is an OpenGL ES 2.0 context.
++    fn is_es2(&self) -> bool {
++        false
++    }
++    unsafe fn CreateShader(&mut self, type_: GLenum) -> GLuint {
++        unimplemented!("glCreateShader requires OpenGL ES 2.0")
++    }
++    unsafe fn DeleteShader(&mut self, shader: GLuint) {
++        unimplemented!("glDeleteShader requires OpenGL ES 2.0")
++    }
++    unsafe fn IsShader(&mut self, shader: GLuint) -> GLboolean {
++        unimplemented!("glIsShader requires OpenGL ES 2.0")
++    }
++    unsafe fn ShaderSource(&mut self, shader: GLuint, source: &str) {
++        unimplemented!("glShaderSource requires OpenGL ES 2.0")
++    }
++    unsafe fn CompileShader(&mut self, shader: GLuint) {
++        unimplemented!("glCompileShader requires OpenGL ES 2.0")
++    }
++    unsafe fn GetShaderiv(&mut self, shader: GLuint, pname: GLenum, params: *mut GLint) {
++        unimplemented!("glGetShaderiv requires OpenGL ES 2.0")
++    }
++    unsafe fn GetShaderInfoLog(&mut self, shader: GLuint, buf_size: GLsizei, length: *mut GLsizei, info_log: *mut GLchar) {
++        unimplemented!("glGetShaderInfoLog requires OpenGL ES 2.0")
++    }
++    unsafe fn CreateProgram(&mut self) -> GLuint {
++        unimplemented!("glCreateProgram requires OpenGL ES 2.0")
++    }
++    unsafe fn DeleteProgram(&mut self, program: GLuint) {
++        unimplemented!("glDeleteProgram requires OpenGL ES 2.0")
++    }
++    unsafe fn IsProgram(&mut self, program: GLuint) -> GLboolean {
++        unimplemented!("glIsProgram requires OpenGL ES 2.0")
++    }
++    unsafe fn AttachShader(&mut self, program: GLuint, shader: GLuint) {
++        unimplemented!("glAttachShader requires OpenGL ES 2.0")
++    }
++    unsafe fn DetachShader(&mut self, program: GLuint, shader: GLuint) {
++        unimplemented!("glDetachShader requires OpenGL ES 2.0")
++    }
++    unsafe fn LinkProgram(&mut self, program: GLuint) {
++        unimplemented!("glLinkProgram requires OpenGL ES 2.0")
++    }
++    unsafe fn ValidateProgram(&mut self, program: GLuint) {
++        unimplemented!("glValidateProgram requires OpenGL ES 2.0")
++    }
++    unsafe fn UseProgram(&mut self, program: GLuint) {
++        unimplemented!("glUseProgram requires OpenGL ES 2.0")
++    }
++    unsafe fn GetProgramiv(&mut self, program: GLuint, pname: GLenum, params: *mut GLint) {
++        unimplemented!("glGetProgramiv requires OpenGL ES 2.0")
++    }
++    unsafe fn GetProgramInfoLog(&mut self, program: GLuint, buf_size: GLsizei, length: *mut GLsizei, info_log: *mut GLchar) {
++        unimplemented!("glGetProgramInfoLog requires OpenGL ES 2.0")
++    }
++    unsafe fn BindAttribLocation(&mut self, program: GLuint, index: GLuint, name: *const GLchar) {
++        unimplemented!("glBindAttribLocation requires OpenGL ES 2.0")
++    }
++    unsafe fn GetAttribLocation(&mut self, program: GLuint, name: *const GLchar) -> GLint {
++        unimplemented!("glGetAttribLocation requires OpenGL ES 2.0")
++    }
++    unsafe fn GetUniformLocation(&mut self, program: GLuint, name: *const GLchar) -> GLint {
++        unimplemented!("glGetUniformLocation requires OpenGL ES 2.0")
++    }
++    unsafe fn GetActiveAttrib(&mut self, program: GLuint, index: GLuint, buf_size: GLsizei, length: *mut GLsizei, size: *mut GLint, type_: *mut GLenum, name: *mut GLchar) {
++        unimplemented!("glGetActiveAttrib requires OpenGL ES 2.0")
++    }
++    unsafe fn GetActiveUniform(&mut self, program: GLuint, index: GLuint, buf_size: GLsizei, length: *mut GLsizei, size: *mut GLint, type_: *mut GLenum, name: *mut GLchar) {
++        unimplemented!("glGetActiveUniform requires OpenGL ES 2.0")
++    }
++    unsafe fn EnableVertexAttribArray(&mut self, index: GLuint) {
++        unimplemented!("glEnableVertexAttribArray requires OpenGL ES 2.0")
++    }
++    unsafe fn DisableVertexAttribArray(&mut self, index: GLuint) {
++        unimplemented!("glDisableVertexAttribArray requires OpenGL ES 2.0")
++    }
++    unsafe fn VertexAttribPointer(&mut self, index: GLuint, size: GLint, type_: GLenum, normalized: GLboolean, stride: GLsizei, pointer: *const GLvoid) {
++        unimplemented!("glVertexAttribPointer requires OpenGL ES 2.0")
++    }
++    unsafe fn VertexAttrib4f(&mut self, index: GLuint, x: GLfloat, y: GLfloat, z: GLfloat, w: GLfloat) {
++        unimplemented!("glVertexAttrib4f requires OpenGL ES 2.0")
++    }
++    unsafe fn GetVertexAttribiv(&mut self, index: GLuint, pname: GLenum, params: *mut GLint) {
++        unimplemented!("glGetVertexAttribiv requires OpenGL ES 2.0")
++    }
++    unsafe fn GetVertexAttribPointerv(&mut self, index: GLuint, pname: GLenum, pointer: *mut *const GLvoid) {
++        unimplemented!("glGetVertexAttribPointerv requires OpenGL ES 2.0")
++    }
++    unsafe fn Uniform1iv(&mut self, location: GLint, count: GLsizei, value: *const GLint) {
++        unimplemented!("glUniform1iv requires OpenGL ES 2.0")
++    }
++    unsafe fn Uniform2iv(&mut self, location: GLint, count: GLsizei, value: *const GLint) {
++        unimplemented!("glUniform2iv requires OpenGL ES 2.0")
++    }
++    unsafe fn Uniform3iv(&mut self, location: GLint, count: GLsizei, value: *const GLint) {
++        unimplemented!("glUniform3iv requires OpenGL ES 2.0")
++    }
++    unsafe fn Uniform4iv(&mut self, location: GLint, count: GLsizei, value: *const GLint) {
++        unimplemented!("glUniform4iv requires OpenGL ES 2.0")
++    }
++    unsafe fn Uniform1fv(&mut self, location: GLint, count: GLsizei, value: *const GLfloat) {
++        unimplemented!("glUniform1fv requires OpenGL ES 2.0")
++    }
++    unsafe fn Uniform2fv(&mut self, location: GLint, count: GLsizei, value: *const GLfloat) {
++        unimplemented!("glUniform2fv requires OpenGL ES 2.0")
++    }
++    unsafe fn Uniform3fv(&mut self, location: GLint, count: GLsizei, value: *const GLfloat) {
++        unimplemented!("glUniform3fv requires OpenGL ES 2.0")
++    }
++    unsafe fn Uniform4fv(&mut self, location: GLint, count: GLsizei, value: *const GLfloat) {
++        unimplemented!("glUniform4fv requires OpenGL ES 2.0")
++    }
++    unsafe fn UniformMatrix2fv(&mut self, location: GLint, count: GLsizei, transpose: GLboolean, value: *const GLfloat) {
++        unimplemented!("glUniformMatrix2fv requires OpenGL ES 2.0")
++    }
++    unsafe fn UniformMatrix3fv(&mut self, location: GLint, count: GLsizei, transpose: GLboolean, value: *const GLfloat) {
++        unimplemented!("glUniformMatrix3fv requires OpenGL ES 2.0")
++    }
++    unsafe fn UniformMatrix4fv(&mut self, location: GLint, count: GLsizei, transpose: GLboolean, value: *const GLfloat) {
++        unimplemented!("glUniformMatrix4fv requires OpenGL ES 2.0")
++    }
++    unsafe fn BlendFuncSeparate(&mut self, src_rgb: GLenum, dst_rgb: GLenum, src_alpha: GLenum, dst_alpha: GLenum) {
++        unimplemented!("glBlendFuncSeparate requires OpenGL ES 2.0")
++    }
++    unsafe fn BlendEquationSeparate(&mut self, mode_rgb: GLenum, mode_alpha: GLenum) {
++        unimplemented!("glBlendEquationSeparate requires OpenGL ES 2.0")
++    }
++    unsafe fn BlendColor(&mut self, red: GLclampf, green: GLclampf, blue: GLclampf, alpha: GLclampf) {
++        unimplemented!("glBlendColor requires OpenGL ES 2.0")
++    }
++    unsafe fn StencilFuncSeparate(&mut self, face: GLenum, func: GLenum, ref_: GLint, mask: GLuint) {
++        unimplemented!("glStencilFuncSeparate requires OpenGL ES 2.0")
++    }
++    unsafe fn StencilOpSeparate(&mut self, face: GLenum, sfail: GLenum, dpfail: GLenum, dppass: GLenum) {
++        unimplemented!("glStencilOpSeparate requires OpenGL ES 2.0")
++    }
++    unsafe fn StencilMaskSeparate(&mut self, face: GLenum, mask: GLuint) {
++        unimplemented!("glStencilMaskSeparate requires OpenGL ES 2.0")
++    }
+ }
+diff --git a/src/libc.rs b/src/libc.rs
+index 69d34cda..f6ccfe4d 100644
+--- a/src/libc.rs
++++ b/src/libc.rs
+@@ -37,6 +37,8 @@ pub mod sched;
+ pub mod semaphore;
+ pub mod setjmp;
+ pub mod signal;
++pub mod dispatch;
++pub mod stack_chk;
+ pub mod stdio;
+ pub mod stdlib;
+ pub mod string;
+@@ -50,7 +52,13 @@ pub const DYLIB: crate::dyld::HostDylib = crate::dyld::HostDylib {
+     path: "/usr/lib/libSystem.B.dylib",
+     aliases: &["/usr/lib/libSystem.dylib"],
+     class_exports: &[],
+-    constant_exports: &[ctype::CONSTANTS, stdio::CONSTANTS, mach::init::CONSTANTS],
++    constant_exports: &[
++        ctype::CONSTANTS,
++        stdio::CONSTANTS,
++        mach::init::CONSTANTS,
++        dispatch::CONSTANTS,
++        stack_chk::CONSTANTS,
++    ],
+     function_exports: &[
+         arpa::inet::FUNCTIONS,
+         clocale::FUNCTIONS,
+@@ -58,6 +66,8 @@ pub const DYLIB: crate::dyld::HostDylib = crate::dyld::HostDylib {
+         cxxabi::FUNCTIONS,
+         crypto::FUNCTIONS,
+         dirent::FUNCTIONS,
++        dispatch::FUNCTIONS,
++        stack_chk::FUNCTIONS,
+         dlfcn::FUNCTIONS,
+         dns_sd::FUNCTIONS,
+         errno::FUNCTIONS,
+diff --git a/src/libc/dispatch.rs b/src/libc/dispatch.rs
+new file mode 100644
+index 00000000..e35101f7
+--- /dev/null
++++ b/src/libc/dispatch.rs
+@@ -0,0 +1,37 @@
++﻿/*
++ * This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at https://mozilla.org/MPL/2.0/.
++ */
++//! A very small subset of Grand Central Dispatch.
++//!
++//! Private Gridrunner fork, not part of upstream touchHLE. Only the main
++//! queue exists, and `dispatch_async` runs the block immediately on the
++//! calling thread, which is adequate for apps that use it to hop back to the
++//! main thread from callbacks that are already on the main thread.
++
++use crate::abi::{CallFromHost, GuestFunction};
++use crate::dyld::{export_c_func, ConstantExports, FunctionExports, HostConstant};
++use crate::mem::{ConstVoidPtr, MutVoidPtr, Ptr};
++use crate::Environment;
++
++pub const CONSTANTS: ConstantExports = &[(
++    "__dispatch_main_q",
++    // Opaque queue object: apps only take its address.
++    HostConstant::Custom(|env| env.mem.alloc(64).cast_const()),
++)];
++
++/// Call a block (see the Clang Block ABI: `invoke` is at offset 12 on 32-bit
++/// targets and takes the block itself as its first argument).
++fn invoke_block(env: &mut Environment, block: ConstVoidPtr) {
++    let invoke_ptr: Ptr<GuestFunction, false> = Ptr::from_bits(block.to_bits() + 12);
++    let invoke: GuestFunction = env.mem.read(invoke_ptr);
++    () = invoke.call_from_host(env, (block,));
++}
++
++fn dispatch_async(env: &mut Environment, queue: MutVoidPtr, block: ConstVoidPtr) {
++    log_dbg!("dispatch_async({:?}, {:?}): running block synchronously", queue, block);
++    invoke_block(env, block);
++}
++
++pub const FUNCTIONS: FunctionExports = &[export_c_func!(dispatch_async(_, _))];
+diff --git a/src/libc/stack_chk.rs b/src/libc/stack_chk.rs
+new file mode 100644
+index 00000000..99930d74
+--- /dev/null
++++ b/src/libc/stack_chk.rs
+@@ -0,0 +1,28 @@
++/*
++ * This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at https://mozilla.org/MPL/2.0/.
++ */
++//! Stack protector support (`-fstack-protector`).
++//!
++//! Private Gridrunner fork, not part of upstream touchHLE. Compilers emit
++//! code that copies `__stack_chk_guard` into a stack frame on entry and checks
++//! it on exit, calling `__stack_chk_fail` if it was overwritten.
++
++use crate::dyld::{export_c_func, ConstantExports, FunctionExports, HostConstant};
++use crate::Environment;
++
++/// Arbitrary non-zero canary. It contains a zero byte so string overflows
++/// can't easily reproduce it, like common C library implementations.
++const GUARD_VALUE: u32 = 0x00a7_3c5e;
++
++pub const CONSTANTS: ConstantExports = &[(
++    "___stack_chk_guard",
++    HostConstant::Custom(|env| env.mem.alloc_and_write(GUARD_VALUE).cast_void().cast_const()),
++)];
++
++fn __stack_chk_fail(_env: &mut Environment) {
++    panic!("Guest stack smashing detected (__stack_chk_fail)");
++}
++
++pub const FUNCTIONS: FunctionExports = &[export_c_func!(__stack_chk_fail())];
+diff --git a/src/libc/stdlib.rs b/src/libc/stdlib.rs
+index 8c51b732..c2db2338 100644
+--- a/src/libc/stdlib.rs
++++ b/src/libc/stdlib.rs
+@@ -501,14 +501,20 @@ fn wcstol(
+     assert_eq!(env.mem.read(ctype_locale), b'C');
+ 
+     let w_string = env.mem.wcstr_at(nptr);
+-    assert!(w_string.is_ascii()); // TODO
+-
+-    assert!(endptr.is_null()); // TODO
++    // Only an ASCII prefix can be part of a number in the C locale, and
++    // callers often pass a pointer into a much longer string, so only that
++    // prefix is converted (private Gridrunner fork).
++    let ascii_prefix: String = w_string.chars().take_while(char::is_ascii).collect();
+ 
+-    let c_string = env.mem.alloc_and_write_cstr(w_string.as_bytes());
++    let c_string = env.mem.alloc_and_write_cstr(ascii_prefix.as_bytes());
+     // TODO: use str_to_int_inner_generic() instead
+-    let (res, _) = strtol_inner(env, c_string.cast_const(), base as u32).unwrap();
++    let parsed = strtol_inner(env, c_string.cast_const(), base as u32);
+     env.mem.free(c_string.cast());
++    // Each byte of the ASCII prefix is one wide character.
++    let (res, len) = parsed.unwrap_or((0, 0));
++    if !endptr.is_null() {
++        env.mem.write(endptr, (nptr + len).cast_mut());
++    }
+     log_dbg!(
+         "wcstol({:?} ({:?}), {:?}, {}) -> {}",
+         nptr,
+diff --git a/src/objc.rs b/src/objc.rs
+index 065cd620..485700f6 100644
+--- a/src/objc.rs
++++ b/src/objc.rs
+@@ -43,7 +43,7 @@ pub use objects::{
+ pub use properties::todo_objc_setter;
+ pub use selectors::{selector, SEL};
+ 
+-use crate::mem::ConstVoidPtr;
++use crate::mem::{ConstVoidPtr, MutPtr};
+ use crate::Environment;
+ use classes::{
+     class_getInstanceSize, class_getMethodImplementation, class_getProperty, class_getSuperclass,
+@@ -117,8 +117,44 @@ const CONSTANTS: ConstantExports = &[
+     // and avoids a linker error for the integration tests.
+     ("__objc_empty_vtable", HostConstant::NullPtr),
+     ("__objc_empty_cache", HostConstant::NullPtr),
++    // Private Gridrunner fork: the `isa` of blocks created on the stack. The
++    // value is only compared against, never dereferenced by our runtime.
++    (
++        "__NSConcreteStackBlock",
++        HostConstant::Custom(|env| env.mem.alloc(16).cast_const()),
++    ),
++    (
++        "__NSConcreteGlobalBlock",
++        HostConstant::Custom(|env| env.mem.alloc(16).cast_const()),
++    ),
+ ];
+ 
++// Private Gridrunner fork: ARC entry points (iOS 5 SDK builds call these
++// directly) and the minimal block runtime needed by
++// `libc::dispatch::dispatch_async`.
++fn objc_retain(env: &mut Environment, object: id) -> id {
++    retain(env, object)
++}
++fn objc_release(env: &mut Environment, object: id) {
++    release(env, object)
++}
++fn objc_autorelease(env: &mut Environment, object: id) -> id {
++    autorelease(env, object)
++}
++/// Blocks are only ever invoked synchronously by our `dispatch_async`, so
++/// a stack block never outlives its frame and copying is unnecessary.
++fn _Block_copy(_env: &mut Environment, block: ConstVoidPtr) -> ConstVoidPtr {
++    block
++}
++fn _Block_release(_env: &mut Environment, _block: ConstVoidPtr) {}
++fn _Block_object_assign(env: &mut Environment, dest: MutPtr<ConstVoidPtr>, object: ConstVoidPtr, flags: i32) {
++    const BLOCK_FIELD_IS_OBJECT: i32 = 3;
++    env.mem.write(dest, object);
++    if flags & 0xf == BLOCK_FIELD_IS_OBJECT {
++        retain(env, object.cast().cast_mut());
++    }
++}
++
+ /// Block support is iOS 4+, but it seems like Block Runtime Helpers
+ /// could still be called on even if minimal iOS version is set to 3.x?
+ ///
+@@ -152,4 +188,10 @@ const FUNCTIONS: FunctionExports = &[
+     export_c_func!(object_getClass(_)),
+     export_c_func!(sel_registerName(_)),
+     export_c_func!(_Block_object_dispose(_, _)),
++    export_c_func!(objc_retain(_)),
++    export_c_func!(objc_release(_)),
++    export_c_func!(objc_autorelease(_)),
++    export_c_func!(_Block_copy(_)),
++    export_c_func!(_Block_release(_)),
++    export_c_func!(_Block_object_assign(_, _, _)),
+ ];
+diff --git a/src/options.rs b/src/options.rs
+index 7f13c7f7..fd7a9e5e 100644
+--- a/src/options.rs
++++ b/src/options.rs
+@@ -47,6 +47,8 @@ pub struct Options {
+     pub button_to_touch: HashMap<Button, (f32, f32)>,
+     pub dpad_to_touch: Option<(f32, f32, f32, f32)>,
+     pub stick_to_touch: Option<(f32, f32, f32, f32)>,
++    /// See [crate::window::Window::update_stick_swipe] (private fork).
++    pub stick_to_swipe: Option<f32>,
+     pub stabilize_virtual_cursor: Option<(f32, f32)>,
+     pub gles1_implementation: Option<GLESImplementation>,
+     pub direct_memory_access: bool,
+@@ -80,6 +82,7 @@ impl Default for Options {
+             button_to_touch: HashMap::new(),
+             dpad_to_touch: None,
+             stick_to_touch: None,
++            stick_to_swipe: None,
+             stabilize_virtual_cursor: None,
+             gles1_implementation: None,
+             direct_memory_access: true,
+@@ -179,6 +182,13 @@ impl Options {
+                 .map_err(|_| "--stick-to-touch= requires four values".to_string())?;
+ 
+             self.stick_to_touch = Some((nums[0], nums[1], nums[2], nums[3]));
++        } else if let Some(value) = arg.strip_prefix("--stick-to-swipe=") {
++            let speed: f32 = value
++                .parse()
++                .ok()
++                .filter(|&s: &f32| s > 0.0)
++                .ok_or_else(|| "--stick-to-swipe= requires a positive speed".to_string())?;
++            self.stick_to_swipe = Some(speed);
+         } else if let Some(values) = arg.strip_prefix("--dpad-to-touch=") {
+             let nums: [f32; 4] = values
+                 .split(',')
+diff --git a/src/window.rs b/src/window.rs
+index d4eae998..0b725b9c 100644
+--- a/src/window.rs
++++ b/src/window.rs
+@@ -132,6 +132,13 @@ pub enum FingerId {
+ }
+ pub type Coords = (f32, f32);
+ 
++/// Touch phases produced by [Window::update_stick_swipe].
++enum SwipeEvent {
++    Down,
++    Move,
++    Up,
++}
++
+ struct DpadState {
+     left: bool,
+     right: bool,
+@@ -237,6 +244,9 @@ pub struct Window {
+     controllers: Vec<sdl2::controller::GameController>,
+     dpad_state: DpadState,
+     stick_active: bool,
++    /// Position of the simulated finger for `--stick-to-swipe`, if touching.
++    stick_swipe_pos: Option<(f32, f32)>,
++    stick_swipe_last_update: Instant,
+     _sensor_ctx: sdl2::SensorSubsystem,
+     accelerometer: Option<sdl2::sensor::Sensor>,
+     virtual_cursor_last: Option<(f32, f32, bool, bool)>,
+@@ -392,6 +402,8 @@ impl Window {
+                 active: false,
+             },
+             stick_active: false,
++            stick_swipe_pos: None,
++            stick_swipe_last_update: Instant::now(),
+             _sensor_ctx: sensor_ctx,
+             accelerometer,
+             virtual_cursor_last: None,
+@@ -846,6 +858,18 @@ impl Window {
+             })
+         }
+ 
++        if let Some(speed) = options.stick_to_swipe {
++            for (kind, pos) in self.update_stick_swipe(options, speed, now) {
++                let coords = transform_input_coords(self, pos, true);
++                let touches = HashMap::from([(FingerId::StickToTouch, coords)]);
++                self.event_queue.push_back(match kind {
++                    SwipeEvent::Down => Event::TouchesDown(touches),
++                    SwipeEvent::Move => Event::TouchesMove(touches),
++                    SwipeEvent::Up => Event::TouchesUp(touches),
++                });
++            }
++        }
++
+         if controller_updated {
+             let (new_x, new_y, pressed, pressed_changed, moved) =
+                 self.update_virtual_cursor(options);
+@@ -1017,6 +1041,65 @@ impl Window {
+         }
+     }
+ 
++    /// `--stick-to-swipe` (private Gridrunner fork): the left analog stick
++    /// drives a finger that slides across the screen with a velocity
++    /// proportional to the stick's deflection, for apps that use relative
++    /// ("trackpad") touch movement. The finger goes down at the centre of the
++    /// screen when the stick leaves the dead zone and lifts when it returns.
++    /// When the finger nears the edge it is lifted and put back down at the
++    /// centre, which such apps don't notice. Positions are in screen points.
++    fn update_stick_swipe(
++        &mut self,
++        options: &Options,
++        speed: f32,
++        now: Instant,
++    ) -> Vec<(SwipeEvent, (f32, f32))> {
++        // Cap the time step so a stall doesn't make the finger jump.
++        let dt = now
++            .saturating_duration_since(self.stick_swipe_last_update)
++            .as_secs_f32()
++            .min(0.05);
++        self.stick_swipe_last_update = now;
++
++        let (sx, sy, _) = self.get_controller_stick(options, true);
++        let (sx, sy) = (sx.clamp(-1.0, 1.0), sy.clamp(-1.0, 1.0));
++        let deflected = sx != 0.0 || sy != 0.0;
++
++        let (w, h) = size_for_orientation(
++            self.device_family,
++            self.device_orientation,
++            NonZeroU32::new(1).unwrap(),
++        );
++        let (w, h) = (w as f32, h as f32);
++        let centre = (w / 2.0, h / 2.0);
++        let margin = w.min(h) * 0.1;
++
++        let mut events = Vec::new();
++        match (self.stick_swipe_pos, deflected) {
++            (None, false) => (),
++            (None, true) => {
++                events.push((SwipeEvent::Down, centre));
++                self.stick_swipe_pos = Some(centre);
++            }
++            (Some(pos), false) => {
++                events.push((SwipeEvent::Up, pos));
++                self.stick_swipe_pos = None;
++            }
++            (Some((x, y)), true) => {
++                let (nx, ny) = (x + sx * speed * dt, y + sy * speed * dt);
++                if nx < margin || nx > w - margin || ny < margin || ny > h - margin {
++                    events.push((SwipeEvent::Up, (x, y)));
++                    events.push((SwipeEvent::Down, centre));
++                    self.stick_swipe_pos = Some(centre);
++                } else if (nx, ny) != (x, y) {
++                    events.push((SwipeEvent::Move, (nx, ny)));
++                    self.stick_swipe_pos = Some((nx, ny));
++                }
++            }
++        }
++        events
++    }
++
+     /// Update the virtual cursor's position, click state and visibility, then
+     /// return the new position, pressed state, whether the press state changed
+     /// and whether the cursor moved.
+diff --git a/touchHLE_options.txt b/touchHLE_options.txt
+index 8f343124..7c860c9c 100644
+--- a/touchHLE_options.txt
++++ b/touchHLE_options.txt
+@@ -13,3 +13,7 @@
+ #
+ # Text on a line following a hash sign (#) is treated as a comment and ignored.
+ # Empty lines are also ignored.
++
++# Private Gridrunner setup: left stick drives a touch "joystick" in the lower
++# middle of the screen; the stick no longer tilts the virtual device.
++uk.co.llamasoft.gridrunner: --device-family=ipad --disable-analog-stick-tilt-controls --stick-to-swipe=1000 --button-to-touch=A,384,800

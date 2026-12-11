@@ -1,0 +1,431 @@
+From ca12a42f8b744fe5b30d736fafa39b0cb448fb2e Mon Sep 17 00:00:00 2001
+From: John <326213404+jedeyesniv-art@users.noreply.github.com>
+Date: Sun, 25 Oct 2026 10:59:33 +0000
+Subject: [PATCH 12/64] Private fork: --sharp-scaling, Esc as exit button,
+ mipmapped bezel
+
+- --sharp-scaling fills the screen at any size: the frame is blown up by
+  the largest whole number with no filtering into a cached per-context
+  texture, then drawn smoothly the rest of the way, so only pixel edges
+  blend. Below 1x (e.g. Steam Deck's 800 lines) it shrinks smoothly
+  instead of dropping rows. The --move-to-margin pieces snap to a whole
+  number size.
+- Esc does the same as --exit-button, for playing without a controller.
+- The bezel gets mipmaps, so it shrinks cleanly and cheaply on smaller
+  screens.
+- Gridrunner options: --sharp-scaling replaces --integer-scaling and
+  --landscape-fill-screen.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ OPTIONS_HELP.txt                             |  10 +-
+ src/frameworks/core_animation/composition.rs |   8 +-
+ src/frameworks/opengles/eagl.rs              |  18 ++-
+ src/gles/present.rs                          | 128 +++++++++++++++++--
+ src/options.rs                               |   5 +
+ src/window.rs                                |  12 ++
+ touchHLE_options.txt                         |   2 +-
+ 7 files changed, 166 insertions(+), 17 deletions(-)
+
+diff --git a/OPTIONS_HELP.txt b/OPTIONS_HELP.txt
+index 89daaa4a..508cc4cd 100644
+--- a/OPTIONS_HELP.txt
++++ b/OPTIONS_HELP.txt
+@@ -50,7 +50,8 @@ View options:
+     --exit-button=BUTTON
+         (Private Gridrunner fork.) In portrait, this button taps Exit on the
+         pause screen and quits touchHLE from the main menu (the START! screen).
+-        It does nothing anywhere else, e.g. --exit-button=B.
++        It does nothing anywhere else, e.g. --exit-button=B. The Esc key does
++        the same.
+ 
+     --smooth-render-textures
+         (Private fork.) With --nearest-textures, leave textures the app draws
+@@ -260,6 +261,13 @@ Game controller options:
+         (Private Gridrunner fork.) How big the --move-to-margin regions are
+         drawn, relative to the game picture. Default 1.5.
+ 
++    --sharp-scaling
++        (Private fork.) Fill the screen at any size while keeping pixels crisp
++        and even: the picture is first enlarged by a whole number with no
++        filtering, then smoothly stretched the rest of the way, so only pixel
++        edges are blended. Use instead of --integer-scaling, e.g. for screens
++        the game doesn't fit at a whole-number size.
++
+     --landscape-fill-screen
+         (Private Gridrunner fork.) With --integer-scaling and --fullscreen, stop
+         using whole-number scaling while the device is in landscape, so the
+diff --git a/src/frameworks/core_animation/composition.rs b/src/frameworks/core_animation/composition.rs
+index 025b922e..c910c472 100644
+--- a/src/frameworks/core_animation/composition.rs
++++ b/src/frameworks/core_animation/composition.rs
+@@ -17,7 +17,7 @@ use crate::frameworks::core_graphics::cg_color::CGColorHostObject;
+ use crate::frameworks::core_graphics::{cg_bitmap_context, cg_image, CGFloat, CGRect};
+ use crate::gles::gles11_raw as gles11; // constants only
+ use crate::gles::gles11_raw::types::*;
+-use crate::gles::present::{present_frame, upload_bezel, Bezel, FpsCounter};
++use crate::gles::present::{present_frame, upload_bezel, Bezel, FpsCounter, SharpScaler};
+ use crate::gles::GLES; // constants only
+ use crate::image::Image;
+ use crate::matrix::Matrix;
+@@ -34,6 +34,8 @@ pub(super) struct State {
+     misc_gl_objects: Option<MiscGlObjects>,
+     /// Private fork: the internal context's copy of the `--bezel` picture.
+     bezel_texture: Option<GLuint>,
++    /// Private fork: see `--sharp-scaling`.
++    sharp_scaler: SharpScaler,
+ }
+ 
+ struct MiscGlObjects {
+@@ -377,12 +379,16 @@ pub fn recomposite_if_necessary(env: &mut Environment, force: bool) -> Option<In
+         });
+         gles.BindTexture(gles11::TEXTURE_2D, texture);
+         gles.BindFramebufferOES(gles11::FRAMEBUFFER_OES, 0);
++        let sharp_scaling = env.options.sharp_scaling;
+         present_frame(
+             gles.as_mut(),
+             present_frame_args.0,
+             present_frame_args.1,
+             present_frame_args.2,
+             bezel,
++            (fb_width, fb_height),
++            sharp_scaling
++                .then_some(&mut env.framework_state.core_animation.composition.sharp_scaler),
+         );
+     }
+     std::mem::drop(gles);
+diff --git a/src/frameworks/opengles/eagl.rs b/src/frameworks/opengles/eagl.rs
+index 2838ea16..a57f744e 100644
+--- a/src/frameworks/opengles/eagl.rs
++++ b/src/frameworks/opengles/eagl.rs
+@@ -14,7 +14,7 @@ use crate::frameworks::foundation::ns_string::get_static_str;
+ use crate::frameworks::foundation::NSUInteger;
+ use crate::gles::gles11_raw as gles11; // constants only
+ use crate::gles::gles11_raw::types::*;
+-use crate::gles::present::{present_frame, upload_bezel, Bezel, FpsCounter};
++use crate::gles::present::{present_frame, upload_bezel, Bezel, FpsCounter, SharpScaler};
+ use crate::gles::{create_gles1_ctx, create_gles2_ctx, gles1_on_gl2, GLESContext, GLES};
+ use crate::mem::MutPtr;
+ use crate::objc::{id, msg, nil, objc_classes, release, retain, ClassExports, HostObject};
+@@ -69,6 +69,8 @@ pub(super) struct EAGLContextHostObject {
+     pub mapped_buffers: HashMap<GLuint, (MutPtr<GLvoid>, *mut GLvoid)>,
+     /// Private fork: this context's copy of the `--bezel` picture.
+     bezel_texture: Option<GLuint>,
++    /// Private fork: see `--sharp-scaling`.
++    sharp_scaler: SharpScaler,
+ }
+ impl HostObject for EAGLContextHostObject {}
+ 
+@@ -87,6 +89,7 @@ pub const CLASSES: ClassExports = objc_classes! {
+         next_frame_due: None,
+         mapped_buffers: HashMap::new(),
+         bezel_texture: None,
++        sharp_scaler: SharpScaler::default(),
+     });
+     env.objc.alloc_object(this, host_object, &mut env.mem)
+ }
+@@ -625,6 +628,11 @@ unsafe fn present_renderbuffer(env: &mut Environment, crop: [f32; 4]) {
+         .objc
+         .borrow::<EAGLContextHostObject>(current_ctx)
+         .bezel_texture;
++    let mut sharp_scaler = env
++        .objc
++        .borrow::<EAGLContextHostObject>(current_ctx)
++        .sharp_scaler;
++    let sharp_scaling = env.options.sharp_scaling;
+ 
+     let gles_ctx = super::get_thread_context(
+         &mut env.framework_state.opengles,
+@@ -792,6 +800,8 @@ unsafe fn present_renderbuffer(env: &mut Environment, crop: [f32; 4]) {
+         rotation_matrix,
+         virtual_cursor_visible_at,
+         bezel,
++        (src_w as u32, src_h as u32),
++        sharp_scaling.then_some(&mut sharp_scaler),
+     );
+ 
+     // Clean up the texture
+@@ -878,9 +888,9 @@ unsafe fn present_renderbuffer(env: &mut Environment, crop: [f32; 4]) {
+     // { let err = gles.GetError(); if err != 0 { panic!("{:#x}", err); } }
+ 
+     std::mem::drop(gles_boxed);
+-    env.objc
+-        .borrow_mut::<EAGLContextHostObject>(current_ctx)
+-        .bezel_texture = bezel_texture;
++    let host_object = env.objc.borrow_mut::<EAGLContextHostObject>(current_ctx);
++    host_object.bezel_texture = bezel_texture;
++    host_object.sharp_scaler = sharp_scaler;
+ }
+ 
+ /// Private fork: read a rectangle (x, y, width, height in screen points,
+diff --git a/src/gles/present.rs b/src/gles/present.rs
+index 807eeeee..fa173008 100644
+--- a/src/gles/present.rs
++++ b/src/gles/present.rs
+@@ -55,12 +55,24 @@ pub struct Bezel {
+     pub margin: Option<(Vec<[f32; 4]>, f32)>,
+ }
+ 
++/// Private fork, `--sharp-scaling`: a framebuffer and texture, kept per
++/// context, holding the frame blown up by a whole number with no filtering.
++#[derive(Copy, Clone, Default)]
++pub struct SharpScaler {
++    framebuffer: u32,
++    texture: u32,
++    size: (u32, u32),
++}
++
++/// Private fork: `frame_size` is the size in pixels of the frame texture.
+ pub unsafe fn present_frame(
+     gles: &mut dyn GLES,
+     viewport: (u32, u32, u32, u32),
+     rotation_matrix: Matrix<2>,
+     virtual_cursor_visible_at: Option<(f32, f32, bool)>,
+     bezel: Option<Bezel>,
++    frame_size: (u32, u32),
++    sharp: Option<&mut SharpScaler>,
+ ) {
+     // While this is a generic utility, it is closely tied to
+     // crate::frameworks::opengles::eagl::present_renderbuffer, which handles
+@@ -80,6 +92,15 @@ pub unsafe fn present_frame(
+         draw_bezel(gles, bezel, &vertices);
+     }
+ 
++    let mut frame_texture: GLint = 0;
++    gles.GetIntegerv(gles11::TEXTURE_BINDING_2D, &mut frame_texture);
++    let frame_texture = frame_texture as GLuint;
++    // How many screen pixels each frame pixel covers.
++    let scale = ((viewport.2 * viewport.3) as f32 / (frame_size.0 * frame_size.1) as f32).sqrt();
++    if let Some(sharp) = sharp {
++        prescale_frame(gles, sharp, frame_texture, frame_size, scale, &vertices);
++    }
++
+     // Draw the quad
+     gles.Viewport(
+         viewport.0 as _,
+@@ -102,11 +123,21 @@ pub unsafe fn present_frame(
+ 
+     if let Some(Bezel {
+         screen_size,
+-        margin: Some((pieces, scale)),
++        margin: Some((pieces, margin_scale)),
+         ..
+     }) = &bezel
+     {
+-        draw_margin_pieces(gles, viewport, *screen_size, pieces, *scale, &vertices);
++        gles.BindTexture(gles11::TEXTURE_2D, frame_texture);
++        let piece_scale = ((scale * *margin_scale).round() as u32).max(1);
++        draw_margin_pieces(
++            gles,
++            viewport,
++            *screen_size,
++            pieces,
++            frame_size,
++            piece_scale,
++            &vertices,
++        );
+     }
+ 
+     // Display virtual cursor
+@@ -135,11 +166,13 @@ pub unsafe fn present_frame(
+ }
+ 
+ /// Private fork: upload a bezel picture to a new texture in the current
+-/// context. The texture binding is left changed.
++/// context, with mipmaps so it shrinks cheaply and cleanly on smaller screens.
++/// The texture binding is left changed.
+ pub unsafe fn upload_bezel(gles: &mut dyn GLES, image: &crate::image::Image) -> u32 {
+     let mut texture = 0;
+     gles.GenTextures(1, &mut texture);
+     gles.BindTexture(gles11::TEXTURE_2D, texture);
++    gles.TexParameteri(gles11::TEXTURE_2D, gles11::GENERATE_MIPMAP, gles11::TRUE as _);
+     let (width, height) = image.dimensions();
+     gles.TexImage2D(
+         gles11::TEXTURE_2D,
+@@ -152,10 +185,83 @@ pub unsafe fn upload_bezel(gles: &mut dyn GLES, image: &crate::image::Image) ->
+         gles11::UNSIGNED_BYTE,
+         image.pixels().as_ptr() as *const _,
+     );
++    gles.TexParameteri(
++        gles11::TEXTURE_2D,
++        gles11::TEXTURE_MIN_FILTER,
++        gles11::LINEAR_MIPMAP_LINEAR as _,
++    );
++    gles.TexParameteri(gles11::TEXTURE_2D, gles11::TEXTURE_MAG_FILTER, gles11::LINEAR as _);
++    texture
++}
++
++/// Private fork, `--sharp-scaling`: draw the frame into the scaler's texture
++/// blown up by the largest whole number that doesn't exceed `scale` (at least
++/// 1), with no filtering, and leave that texture bound and the window's
++/// framebuffer current. Drawing it smoothly from there to the screen only
++/// blends at pixel edges, so the picture stays sharp at any size.
++unsafe fn prescale_frame(
++    gles: &mut dyn GLES,
++    sharp: &mut SharpScaler,
++    frame_texture: u32,
++    (frame_w, frame_h): (u32, u32),
++    scale: f32,
++    vertices: &[f32; 12],
++) {
++    use gles11::types::*;
++
++    let factor = (scale.floor() as u32).max(1);
++    let size = (frame_w * factor, frame_h * factor);
++    if sharp.texture == 0 {
++        gles.GenTextures(1, &mut sharp.texture);
++        gles.GenFramebuffersOES(1, &mut sharp.framebuffer);
++    }
++    gles.BindTexture(gles11::TEXTURE_2D, sharp.texture);
++    if sharp.size != size {
++        gles.TexImage2D(
++            gles11::TEXTURE_2D,
++            0,
++            gles11::RGB as _,
++            size.0 as _,
++            size.1 as _,
++            0,
++            gles11::RGB,
++            gles11::UNSIGNED_BYTE,
++            std::ptr::null(),
++        );
++        for param in [gles11::TEXTURE_MIN_FILTER, gles11::TEXTURE_MAG_FILTER] {
++            gles.TexParameteri(gles11::TEXTURE_2D, param, gles11::LINEAR as _);
++        }
++        for param in [gles11::TEXTURE_WRAP_S, gles11::TEXTURE_WRAP_T] {
++            gles.TexParameteri(gles11::TEXTURE_2D, param, gles11::CLAMP_TO_EDGE as _);
++        }
++        sharp.size = size;
++    }
++    gles.BindFramebufferOES(gles11::FRAMEBUFFER_OES, sharp.framebuffer);
++    gles.FramebufferTexture2DOES(
++        gles11::FRAMEBUFFER_OES,
++        gles11::COLOR_ATTACHMENT0_OES,
++        gles11::TEXTURE_2D,
++        sharp.texture,
++        0,
++    );
++    gles.Viewport(0, 0, size.0 as _, size.1 as _);
++
++    gles.BindTexture(gles11::TEXTURE_2D, frame_texture);
+     for param in [gles11::TEXTURE_MIN_FILTER, gles11::TEXTURE_MAG_FILTER] {
+-        gles.TexParameteri(gles11::TEXTURE_2D, param, gles11::LINEAR as _);
++        gles.TexParameteri(gles11::TEXTURE_2D, param, gles11::NEAREST as _);
+     }
+-    texture
++    gles.MatrixMode(gles11::TEXTURE);
++    gles.LoadIdentity();
++    gles.EnableClientState(gles11::VERTEX_ARRAY);
++    gles.VertexPointer(2, gles11::FLOAT, 0, vertices.as_ptr() as *const GLvoid);
++    let tex_coords: [f32; 12] = [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 1.0];
++    gles.EnableClientState(gles11::TEXTURE_COORD_ARRAY);
++    gles.TexCoordPointer(2, gles11::FLOAT, 0, tex_coords.as_ptr() as *const GLvoid);
++    gles.Enable(gles11::TEXTURE_2D);
++    gles.DrawArrays(gles11::TRIANGLES, 0, 6);
++
++    gles.BindFramebufferOES(gles11::FRAMEBUFFER_OES, 0);
++    gles.BindTexture(gles11::TEXTURE_2D, sharp.texture);
+ }
+ 
+ /// Draw the bezel over the whole screen, cropped to fill it, leaving the
+@@ -196,14 +302,16 @@ unsafe fn draw_bezel(gles: &mut dyn GLES, bezel: &Bezel, vertices: &[f32; 12]) {
+ }
+ 
+ /// Private fork: copy regions of the frame (bound to `GL_TEXTURE_2D`, upright
+-/// portrait) into the margin right of the viewport, stacked and centred there
+-/// around 30% of the way down, then black them out where they were.
++/// portrait) into the margin right of the viewport at a whole-number `scale`,
++/// stacked and centred there around 30% of the way down, then black them out
++/// where they were.
+ unsafe fn draw_margin_pieces(
+     gles: &mut dyn GLES,
+     viewport: (u32, u32, u32, u32),
+     screen_size: (u32, u32),
+     pieces: &[[f32; 4]],
+-    scale: f32,
++    frame_size: (u32, u32),
++    scale: u32,
+     vertices: &[f32; 12],
+ ) {
+     use gles11::types::*;
+@@ -220,8 +328,8 @@ unsafe fn draw_margin_pieces(
+         .iter()
+         .map(|&[_, _, w, h]| {
+             (
+-                (w * vw as f32 * scale).round() as u32,
+-                (h * vh as f32 * scale).round() as u32,
++                (w * frame_size.0 as f32).round() as u32 * scale,
++                (h * frame_size.1 as f32).round() as u32 * scale,
+             )
+         })
+         .collect();
+diff --git a/src/options.rs b/src/options.rs
+index eedf50be..ac8dfebb 100644
+--- a/src/options.rs
++++ b/src/options.rs
+@@ -79,6 +79,8 @@ pub struct Options {
+     /// Private fork: with `nearest_textures`, leave the filtering of textures
+     /// the app renders into as the app set it.
+     pub smooth_render_textures: bool,
++    /// Private fork: see `--sharp-scaling` in OPTIONS_HELP.txt.
++    pub sharp_scaling: bool,
+     /// Private fork: Gridrunner's exit/quit button.
+     pub exit_button: Option<Button>,
+     pub device_family: Option<DeviceFamily>,
+@@ -159,6 +161,7 @@ impl Default for Options {
+             margin_scale: 1.5,
+             nearest_textures: false,
+             smooth_render_textures: false,
++            sharp_scaling: false,
+             exit_button: None,
+             device_family: None,
+             initial_orientation: DeviceOrientation::Portrait,
+@@ -250,6 +253,8 @@ impl Options {
+             self.nearest_textures = true;
+         } else if let Some(value) = arg.strip_prefix("--exit-button=") {
+             self.exit_button = Some(parse_button(value, "--exit-button=")?);
++        } else if arg == "--sharp-scaling" {
++            self.sharp_scaling = true;
+         } else if arg == "--smooth-render-textures" {
+             self.smooth_render_textures = true;
+         } else if arg == "--upside-down" {
+diff --git a/src/window.rs b/src/window.rs
+index c0308ee1..7931fbfb 100644
+--- a/src/window.rs
++++ b/src/window.rs
+@@ -965,6 +965,16 @@ impl Window {
+                     echo!("F12 pressed, EnterDebugger event queued.");
+                     Event::EnterDebugger
+                 }
++                // Private fork: Esc does the same as the --exit-button.
++                E::KeyDown {
++                    keycode: Some(sdl2::keyboard::Keycode::Escape),
++                    repeat: false,
++                    ..
++                } if options.exit_button.is_some() => Event::ExitButton(true),
++                E::KeyUp {
++                    keycode: Some(sdl2::keyboard::Keycode::Escape),
++                    ..
++                } if options.exit_button.is_some() => Event::ExitButton(false),
+                 E::KeyDown {
+                     keycode: Some(sdl2::keyboard::Keycode::Backspace),
+                     ..
+@@ -1630,6 +1640,8 @@ impl Window {
+                 matrix,
+                 /* virtual_cursor_visible_at: */ None,
+                 /* bezel: */ None,
++                (width, height),
++                /* sharp: */ None,
+             );
+ 
+             gl_ctx.DeleteTextures(1, &texture);
+diff --git a/touchHLE_options.txt b/touchHLE_options.txt
+index 6938a178..3a2b46ad 100644
+--- a/touchHLE_options.txt
++++ b/touchHLE_options.txt
+@@ -7,4 +7,4 @@
+ #   --exit-button=                          pause: Exit; main menu: quit
+ # Lines starting with # are ignored.
+ 
+-uk.co.llamasoft.gridrunner: --device-family=ipad --disable-analog-stick-tilt-controls --stick-to-icade --icade-analog=0.1,1.35 --mouse-to-swipe=1 --swipe-origin=384,620 --button-to-touch=A,384,800 --button-to-touch=Y,384,432 --button-to-touch=DPadLeft,58,432 --button-to-touch=DPadRight,710,432 --button-to-touch=Start,384,307 --button-to-rotate=Back --exit-button=B --landscape-button-to-touch=Start,512,285 --deadzone=0.18 --dpi-aware --nearest-present --nearest-textures --smooth-render-textures --integer-scaling --landscape-fill-screen --bezel=gridrunner_bezel.png --move-to-margin=60,6,190,62 --move-to-margin=250,6,295,62 --move-to-margin=600,6,168,62 --fullscreen
++uk.co.llamasoft.gridrunner: --device-family=ipad --disable-analog-stick-tilt-controls --stick-to-icade --icade-analog=0.1,1.35 --mouse-to-swipe=1 --swipe-origin=384,620 --button-to-touch=A,384,800 --button-to-touch=Y,384,432 --button-to-touch=DPadLeft,58,432 --button-to-touch=DPadRight,710,432 --button-to-touch=Start,384,307 --button-to-rotate=Back --exit-button=B --landscape-button-to-touch=Start,512,285 --deadzone=0.18 --dpi-aware --nearest-present --nearest-textures --smooth-render-textures --sharp-scaling --bezel=gridrunner_bezel.png --move-to-margin=60,6,190,62 --move-to-margin=250,6,295,62 --move-to-margin=600,6,168,62 --fullscreen

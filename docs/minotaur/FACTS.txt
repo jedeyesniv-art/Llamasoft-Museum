@@ -1,0 +1,277 @@
+MINOTAUR PROJECT: FACTS FOUND INSIDE THE GAMES
+================================================
+Dug out of the nine iOS games (their Info.plist, bundled files and the text
+inside their code) and the two Windows betas (exe, installer script, readme,
+data archive), on 26 October 2026. Quotes are exact. Anything marked
+"(guess)" is my reading, not something the files say outright.
+
+
+SHARED BY ALL OF THEM
+---------------------
+* Credits, word for word (Minotaur Rescue, Minotron, Deflex):
+    "Made in West Wales, UK.
+     Programmed by LLAMASOFT: JEFF MINOTAUR and GILESGOAT"
+  Five A Day and Goat Up credit "JEFF MINOTAUR" and "GILESGOAT" too.
+* The Minotaur grunts: "Minotaur grunts shamelessly stolen (with kind
+  permission by the author) from the ox in the great fun game SO LONG,
+  OREGON".
+* Sounds: Five A Day says "AUDIO SOURCED FROM FREESOUND.ORG AND ARRANGED
+  BY THE OX"; Goat Up 2 says "SOUNDS SOURCED AT FREESOUND.ORG".
+* The engine is called Neon. Its source files are Neon_Module, Neon_Effect,
+  Neon_PixelShaders, Neon_Stack and so on, and Giles's own layer is named
+  after him: Giles_BaseRender, Giles_Device_OGL, Giles_GLTexture,
+  Giles_Matrix, Giles_iPadHandy, Giles_TestEffect. Inside are the parts of
+  a whole light-synth editor (effectEditor, shaderChooser, knobControl,
+  "baaEditor", spawner buttons), and the info pages mention a "Neon 2
+  core". (guess: this is the Neon light synth Jeff made for the Xbox 360,
+  cut down for games.)
+* Neon started life on Direct3D: the iOS engine's device structure still
+  holds a "_D3DVIEWPORT9", and every game's resource file asks for the
+  Windows font "Segoe UI".
+* The engine's error messages are pure Llamasoft:
+    "SHIT MAN, CALLING RENDER WITH NO BEGIN !!"
+    "MEGABLAST MEGAMERD !! ABSURD SIZE !"
+    "Let's try to reanimate some crap."
+    "Uber close all baaabaaa controls"
+    "SUPERMED !!! SAFETY WRONG !!"   (Super Ox Wars)
+    "SETTING FUCKING STATE 4"        (Deflex)
+  and screen layouts are measured in "pawcent".
+* Hidden fake computer start-up screens in several games:
+    "*** MINOTAUR BASIC *** 3583 BYTES FREE  READY."  (a VIC-20's figure)
+    "**** MINOTAUR BASIC v2 **** 64K RAM SYSTEM 38911 BASIC BYTES FREE"
+      (a Commodore 64's figure)
+    "*** MINOTAUR BASIC *** 7167 BYTES FREE"
+    "(c) 2011 Minotaur Research Ltd"
+* Where they were built (source paths left in the code):
+    Mac account "stinky_ox":
+      /Users/stinky_ox/Documents/Giles/LSMultiTouch/Minotaur/Apple-Version
+        (Minotaur Rescue)
+      .../Minotaur/Minotron  (Minotron)
+      /Users/stinky_ox/Documents/LSMultiTouch/Minotaur/SF/  (Super Ox Wars)
+    Mac account "yak" (Jeff's nickname):
+      /Users/yak/Documents/LSMultiTouch/Minotaur/Gridrunner/
+      /Users/yak/Documents/LSMultiTouch/Minotaur/TheThing/  (Goat Up 2)
+    Windows (the betas): c:\Users\Yak\Vs-Projects\LSMultiTouch\Minotaur\...
+  "LSMultiTouch" is the one project folder behind all of them. OpenFeint
+  2.7.5 was kept in a "Public/Drop Box" folder.
+* Internal names differ from the shop names: Five A Day is "tp", Super Ox
+  Wars is "sf", Goat Up 2 is "Grunt" (its sprite sheet is grunt.png), Goat
+  Up 2's project folder is "TheThing", and Rescue's sprite sheet is
+  "spacewars.png".
+* Goat Up 2's app ID is the odd one out: co.uk.llamasoft.Grunt, where all
+  the others use uk.co.llamasoft.*.
+* Tools: Rescue, Minotron, Deflex, Minos, Goat Up and Five A Day were built
+  with Xcode 3.2.5 against a pre-release iOS 4.2 SDK ("4.2 Seed 2"). Super
+  Ox Wars used Xcode 4.3.2 and iOS 5.1. Gridrunner and Goat Up 2 used
+  Xcode 4.6 and iOS 6.1, on Mac OS X Lion (10.7.5).
+* Online scores: OpenFeint (2.7.5, released 11 Feb 2010, in Rescue and
+  Minotron) in the older games, alongside Game Center; Gridrunner, Super
+  Ox Wars and Goat Up 2 have Game Center and no OpenFeint. The PC betas
+  have their own: "Welcome to the Llamasoft Score System enjoy the
+  experience."
+
+
+MINOTAUR RESCUE (2010)  "Solar Minotaur Rescue Frenzy"
+------------------------------------------------------
+* Four games in one: SOLAR MINOTAUR RESCUE FRENZY, DEEP SPACE MINOTAUR
+  MADNESS, TANKS! (with a CHANGE MAZE option) and JETS!. One to four
+  players on an iPad ("1 to 4 players may play at once on iPad, 1 to 2 on
+  iPhone"); each player takes a side or a quarter of the screen.
+* Winner messages by player colour: "BETTER RED THAN DEAD", "A WINNAR IS
+  BLUE", "MEAN GREEN WINNING MACHINE", "PURPLE PWNAGE"; and "*** DRAW ***".
+* The story is a send-up of Scientology's Xenu myth: "75 MILLION YEARS AGO
+  IN THIS SECTOR OF THE GALAXY, AN EVIL LORD 'XENU' ENSLAVED A PEACEFUL
+  MINOTAUR RACE, WHO HAD BEEN LIVING QUIETLY, GRUNTING AND MOOING AND
+  GENERALLY BEING DELIGHTFULLY BOVINE." The minotaurs are shut inside
+  asteroids near the Marcabian colony planet 'TEEGEEACK' and thrown at the
+  sun. Your ship has the "MARK SUPER SEVEN QUANTUM DRIVE" and a weapon
+  "THAT UPGRADES ITSELF WHEN EXPOSED TO THE SMELL OF MINOTAURS".
+* Hints include "DRINK PLENTY OF TEA (REALLY, I CANNOT STRESS THIS
+  ENOUGH)" and "DON'T FORGET ABOUT THE TEA!".
+* Player names: STINKY OX, VINDALOO, FLAPPYEARS, WILDEBEEST, and also
+  -= MAXOTAUR =-, GRUNTLE, MOOING, BEASTIE, COW FACE, BO VINE.
+* The Minotaur Project essay on its info page: it was started because Jeff
+  "needed to get something together to show at R3PLAY, a retrogaming expo
+  in Blackpool". Rescue runs on the made-up console "Ataurus TVC 2605",
+  given a Commodore PET character screen "because let's face it, text was
+  never a strong point of the VCS". Its influences are listed: MIT
+  Spacewars ("actually older than I am!"), Asteroids, Astro Smash,
+  Defender, Sinistar and Solar Quest. Ideas for later Minotaur machines: a
+  "Blinged-out VIC-20", "Intellivision 3000", and a "Universal
+  UltraSpeccy" from a world where "Uncle Clive came to dominate the entire
+  computer market".
+* Its engine resource file has leftovers from another Neon project: icons
+  for "MSol builder", "MSol power", "MSol network", "MSol tape storage",
+  "MSol hard drive", "MSol CPU"; animated buttons for "Caprichoso (Blue)",
+  "Happy Ox (Green)" and "Garantido (Red)"; "A test deer"; and image names
+  like mercatoicons.png, banana2.jpg, cherries2.jpg, strawberry2.jpg,
+  bull.png, happyox2.png and osborne.png.
+* It still carries a copy of OpenFeint's README (release notes for 2.7.5).
+
+
+MINOTRON: 2112 (2011)
+---------------------
+* The story: "IN THE SPACE YEAR 2112, THE FIFTH INVADER FORCE MOBILISED AN
+  ATTACK ON THE PEACEFUL MINOTAUR HOMEWORLD. THE EVIL LEADER 'KT' SENT
+  LEGIONS OF 'T.H.E.S.E.U.S.' TERROR ROBOTS ... TO TRANSFORM THEIR BELOVED
+  BEASTIES INTO MINDLESS ZOMBEASTS!" Fight through 99 levels, "BEARD 'KT'
+  IN HIS LAIR", and reach "HERD HEAVEN".
+* Praise is all "-ABULL": SOCIABULL, COMPANIANABULL, INNUMERABULL,
+  IRREPRESSABULL, DURABULL, DEPENDABULL, POWERUPABULL, INVINCIBULL; plus
+  "YOU KILLED KEVIN!", "FLUSHED THE BOG!", "HORSESOME!", "OXCELLENT!",
+  "MORE TEA, VICAR?" and "*** MINOTAUR 4 LIFE! ***".
+* Modes and options: PLAY ENDURANCE, a RESUME BEST system, and control
+  styles ADAPTIVE, RIGHT HANDED, LEFT HANDED, ASSISTED and SIMPLIFIED.
+* Sprite names include Floyd bonus, Zippy, "original grunt", Mandy, TONS,
+  coke can, telly, bulb, Roby grunt, hydrant generator and "Spiny".
+
+
+GRIDRUNNER (2012, version 1.2)
+------------------------------
+* "(C)1982, 2012 LLAMASOFT" and "30 YEARS OF FLUFFINESS!"; the title shows
+  "1982 YAK  PRESS FIRE TO BEGIN" and "BY JEFF MINTER".
+* One in-app purchase, "OXTENDED MODE": more levels and enemies, PURE and
+  CASUAL modes, the VIC-20 and C64 versions, RESTART BEST mode and extra
+  lives. "THE ONLY IAP IN THIS GAME. BUY ONCE. PLAY FOREVER!"
+  In this version (1.2) it's free and always on: the app doesn't include
+  Apple's purchase framework (StoreKit) at all, and its "locked" flag (a
+  global at 0x6cd20) is set to 0 at launch and never changed, so every
+  check treats Oxtended as owned. The buy prompts are still in the code
+  but can never show (the VIC-20 version's title would say "TO PLAY VIC
+  GAME, BUY OXTENDED MODE"). All three versions play in the port: Back
+  cycles iOS, C64 (device turned left) and VIC-20 (turned right). The game
+  draws the VIC-20 version upside down, on a real iPad too; the port
+  turns it the right way up.
+  (guess: an earlier release sold it and 1.2 dropped the purchase.)
+* Praise in arcade Engrish: "YOU ARE LOVELY BEING !", "SUPER FABTASTIC
+  PLAYING", "LIKE 'OPERATING THETAN'", "JUST LIKE THE 'JESUS'", "THANK YOU
+  FOR PLAY !", "GRAND MASTER IS YOU !", "'WILD BEAST'-PLAY !", "I LOVE YOU
+  !", "HYPER GRID RUNNING!!".
+* Level names: WELCOME TO BLOBBYTOWN, DARK SIDE OF THE BLOB, SAUCERER, LIFE
+  MACHINE, GLORY, GLORY, GLORY. Also "BLESSINGS OF JARVIS BE UPON THEE!"
+* Sprites include "LAMBCO", "Anal Surprise 1-7", "ZAKATO", the "sheep
+  button", and the game titles 'CAVERNS OF MINOS', 'FIVE A DAY', 'SUPER OX
+  WARS' and 'MINOTRON' in an "other games" list.
+
+
+FIVE A DAY (2012)
+-----------------
+* Internal name "tp"; copyright line "(C) 2012 LAMBCO".
+* Fruit (and veg) facts and compliments: "MY PET OX, GERALD,", "IN 1687 IT
+  RAINED", "APOLLO 11 TOOK", "IN THE 80S THERE", "NEED NO BISCUITS!", "YOU
+  SO FRUITY!", "GALACTIC GREENGROCER!", "TAURY PARTY!", "BOANTHROPE
+  BONANZA!", "AN EXTRA LIFE IS YOU!".
+* Its 96 named sprites borrow from arcade history: Atari bee, Galaga ship,
+  Galaxian ship, Phoenix ship, Pink Raiden ship, BBC cloud, lemming, the
+  "Moocolon ship", "TFHOKT", "KT football", weather fronts and a lot of
+  fruit.
+
+
+DEFLEX (2011)
+-------------
+* Starts with a fake tape load: "LOAD / PRESS PLAY ON TAPE #1 / OK /
+  SEARCHING / FOUND DEFLEX / LOADING / READY. / RUN".
+* Level hints: "THE GROUND IS AS SOFT AS CAKE!", "THE CAKE IS THE TRUTH",
+  "BEWARE THE CUDDLES OF THE OVER-AMOROUS MINOTAUR!", "THIS METER DOES
+  NOTHING.", "RESCUE THE ASTEROIDS", "GRAB THE CSM / DON'T GO TO THE MOONS
+  YOURSELF", "OMG PONIES!", "INSERT CCOIN", "CAN YOU BEARD DERPY IN HER
+  LAIR?", "NIFTY LIFTY", "YOU'RE HAVING A GIRAFFE!".
+* Sprites include Cippy, Gumby, uncle Clive, zx80, ST disk, the ST mouse
+  arrow, Apollo CSM, Moo-n, laughing cow, MLPNews, pink unicorn, Osborne,
+  Floppy and "Jumper minotaur".
+* Leftover from sharing code with Minotron: Deflex's program still holds
+  Minotron's whole story text and menu words.
+* Ships a level file named testGrid.ox.
+
+
+SUPER OX WARS (2012)
+--------------------
+* Internal name "sf". Built on the Boi-Bumba festival of Parintins in
+  Brazil: two oxen, CAPRICHOSO (a black ox with a blue star: "THE
+  CAPRICIOUS OX REPRESENTS THE JOYFUL CREATIVITY OF THE PEOPLE") and
+  GARANTIDO (a white ox with a red heart: "THE DEPENDABLE OX REPRESENTS
+  THE STEADFAST LOYALTY OF THE PEOPLE"). The planet 'PARINT' is invaded by
+  "THE MARCAB EMPIRE" (Marcab again, as in Rescue). "LEARN THE REAL STORY
+  OF THE TWO OXEN! VISIT BOIBUMBA.COM!"
+* Separate high-score tables for each ox, combined and pure; "CAPRICHOSO 4
+  LIFE", "GARANTIDO 4 LIFE", "TORCEDOR APAIXONADO" (Portuguese: passionate
+  fan), "YOU DO NOT FAVOUR EITHER OX."
+* A chant of rules: "THE EYES MUST NOT SEE / THE NOSE MUST NOT SMELL / THE
+  EARS MUST NOT FLAP / ... / THE MINOTAUR MUST NOT GRUNT".
+* Also the words "UPSIDAISY" and "OMEGARACE" (guess: level or wave names).
+* Sprites: Exerion bird, Toothpaste laser ball, "The nose", Eyeball,
+  pyramid, cow ear and cow horn.
+
+
+CAVERNS OF MINOS (2012)
+-----------------------
+* Rank titles: 'AYYYYYUP', 'SUPER PONY', 'ULTRA PONY', 'AWESOMETASTIC',
+  'MINO MASTER', 'MINOTAUR LOVER', 'MINOTAUR LORD'.
+* Praise: UNBULLIEVABULL!, ADMIRABULL!, ENVIABULL!, TOLERABULL!,
+  QUESTIONABULL!, CHEERS DEER!, CONGOATULATIONS!, and Welsh: "DIOLCH YN
+  FAWR!" (thank you very much). Also "the MOTHERSHEEP".
+* Sprite names are a retro roll-call: Vic 20 lander, Asteroids ship,
+  Defender lander, Big Macintosh, utah teapot, Jag CD, Thrust, SpaceTaxi,
+  Bacura, Scramble rocket, sinistar drone, Pleiades radar, Purply Pie,
+  Andox, Bovinoid, "deer leader", jalfrezi, underpants, Digestive biscuit.
+
+
+GOAT UP (2011)
+--------------
+* Its "distinctions": 'COLLECTOR', 'COMPULSIVE', 'BOP THE OX', 'FECUNDITY',
+  'ULTRA-FECUNDITY', 'MOUNTAIN GOAT', 'HOMECOMING', 'SUPER MOTHER'.
+* Zone names: GREEN GRASS ZONE, BOUNTY BOB'S DONKEY'S ZONE, MANIC MINING
+  ZONE, GOAT'S REVENGE ZONE, CITY CONNECTION ZONE, THE PINKIE PIE FACTORY,
+  ROLLING SKULL ZONE, CHUCKIE EGGAGOG ZONE.
+* Random shouts include the whole Atari ST vs Amiga argument ("THE ST HAD
+  MIDI!", "THE AMIGA HAD THE BLITTER!", "THE AMIGA HAD HAM MODE!"), "COMPUTER
+  SAYS MOO", "STAY AWHILE.. STAY FOREVER!", "I AM THE CHEESE LORD",
+  "BADGER BADGER BADGER", "THIS FISH IS A SCIENTOLOGIST", "CA$H FOR
+  THETANS!", "ALL HAIL THE DEER LEADER!", "WE LOVE BOI CAPRICHOSO!",
+  "CELESTIA OF EQUESTRIA", "PUT THE KETTLE ON!".
+* 475 named sprites, mostly bonus items: ZX80, ZX81, Speccy digits, the
+  Welsh flag, Saints, a toilet, a stamp and a Manic Miner platform.
+
+
+GOAT UP 2 (2013)
+----------------
+* Has a full level editor ("MODE: EDIT GAMES", COPY / DEL / INS / BYE
+  buttons), and its code calls
+  http://minotaurproject.co.uk/Minotaur/goatup2mp0.php (guess: for
+  sharing or fetching levels).
+* The farting rules: "MIDAIR JUMPS WILL MAKE YOU FART", "CHICKEN VINDALOO
+  - UNLIMITED FARTING", "THE QUEEN - NO FARTING", "STRICTLY NO FARTING IN
+  FRONT OF HER MAJ!", "YOU LOYALLY GIVE YOUR CURRY TO HER MAJ!".
+* Its catalogue of things: Miner Willy (jumps off platforms), Kangaroo,
+  Little bull (seeks goat), Ram (seeks goat and jumps), Ox (tougher to
+  blow off), Invader (drops bombs), Saucer (fartable / unfartable), Boxing
+  glove, Fish (restores health), Tea (health only), Flower (regrows).
+* Level names: GERONIMOO, MIND THE GAP, EVERYBODY LOVES BULLS, IT'S TAURUS,
+  THANK GOAT, PONY TIME, PUT THE KETTLE ON.
+* Credits page: "(c) 2013 LLAMASOFT LTD"; "THE TAIL OF GOATUP 2".
+
+
+THE WINDOWS BETAS (Minotron PC, Minotaur Rescue PC)
+---------------------------------------------------
+* Minotron PC: "Minotron PC ( Beta 1.00 )", exe built 9 Dec 2011 16:34 UTC.
+* Minotaur Rescue PC: installer "Minotaur Rescue PC ( Beta 2.00 ) - 103",
+  but its readme says "Welcome to Minotaur Rescue PC ALPHA 2.0 !"; exe
+  built 16 Dec 2011 19:43 UTC.
+* Both readmes: "THIS IS ALL EXPERIMENTAL ! It's just for test and
+  convenience !"
+* Built in Visual Studio at c:\Users\Yak\Vs-Projects\LSMultiTouch\Minotaur\
+  PC-Version (Rescue) and ...\PC-Minotron (the debug-symbol paths are left
+  in the exes).
+* They are the same Neon engine as the iOS games, running on Direct3D 9
+  with its shaders as HLSL text, and they still contain the iOS credits
+  and info pages.
+* Registration: the exes show "Registered to :" or "**UNREGISTERED**"
+  (your beta keys), and the debug log they write records the registered
+  tester's details.
+* The installers keep a variable called "Bananez", and install from a
+  "MinotaurProject150x57.bmp" banner with a splash picture per game.
+* Game data sits in a 2 MB ".larch" file (guess: "Llamasoft archive").
+  Rescue's holds its sprite sheet spacewarsPC2.png and 31 sounds, tank and
+  jet ones among them. Much of the file is the byte CD, Visual C++'s fill
+  for uninitialised memory (guess: written straight from memory by a
+  debug-style build).

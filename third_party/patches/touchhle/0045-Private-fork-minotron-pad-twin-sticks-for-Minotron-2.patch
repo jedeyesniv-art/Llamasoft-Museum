@@ -1,0 +1,642 @@
+From a65b5df0a6b402ebd6eb6ac36f3134d27f542f73 Mon Sep 17 00:00:00 2001
+From: John <326213404+jedeyesniv-art@users.noreply.github.com>
+Date: Sat, 31 Oct 2026 10:43:05 +0000
+Subject: [PATCH 45/64] Private fork: --minotron-pad, twin sticks for Minotron
+ 2112 (iOS)
+
+The left stick moves (analog, through a patch of the game's iCade
+movement block) and the right stick aims in 8 directions (the game's
+iCade fire bits). Outside play a left-stick pointer with A to touch;
+Back quits from the main menu, taps BACK on info and level select,
+QUIT GAME on pause, and presses an iCade button on the text pages.
+Start pauses and unpauses. Bars black in play and pause.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ OPTIONS_HELP.txt                |  13 +
+ src/environment.rs              |   1 +
+ src/frameworks/opengles/eagl.rs |   3 +
+ src/frameworks/uikit.rs         |   2 +
+ src/lib.rs                      |   1 +
+ src/minotron.rs                 | 439 ++++++++++++++++++++++++++++++++
+ src/options.rs                  |   5 +
+ src/window.rs                   |  18 +-
+ touchHLE_options.txt            |   2 +-
+ 9 files changed, 479 insertions(+), 5 deletions(-)
+ create mode 100644 src/minotron.rs
+
+diff --git a/OPTIONS_HELP.txt b/OPTIONS_HELP.txt
+index bfdd6123..14d79e63 100644
+--- a/OPTIONS_HELP.txt
++++ b/OPTIONS_HELP.txt
+@@ -171,6 +171,19 @@ View options:
+         scrolls and A or B is BACK; level select d-pad the level, X SURVIVAL, A START, B BACK;
+         pause Start UNPAUSE, B QUIT GAME, d-pad the audio level.
+ 
++    --minotron-pad
++        (Private fork, Minotron: 2112 iOS 1.01.) Twin-stick controller
++        support through the game's own iCade code: in play the left stick
++        moves (analog, up to the game's touch speed), the right stick aims
++        the shots in 8 directions and Start taps the score bar to pause.
++        Everywhere else the left stick moves a pointer and A touches; the
++        d-pad changes difficulty and level. Back (or Esc) quits from the
++        main menu, taps BACK on the info page and level select and QUIT
++        GAME on the pause screen, where Start unpauses, and presses an
++        iCade button elsewhere (it leaves the INFO text pages). With
++        --ambient-bars, the bars are black in play and on pause. Use with
++        --disable-analog-stick-tilt-controls.
++
+     --rescue-turn-fix
+         (Private fork, Minotaur Rescue iOS 1.0.) Fixes the game's ship turn,
+         which went the long way round (a spin or twitch) whenever the turn
+diff --git a/src/environment.rs b/src/environment.rs
+index bf03dc12..420835fa 100644
+--- a/src/environment.rs
++++ b/src/environment.rs
+@@ -539,6 +539,7 @@ impl Environment {
+                     crate::gridrunner::apply_patch(env);
+                     crate::goat2::apply_log_patch(env);
+                     crate::rescue::apply_patch(env);
++                    crate::minotron::apply_patch(env);
+ 
+                     // Call `+load` method on classes where it's defined.
+                     // TODO: `+load` methods from our image should take priority
+diff --git a/src/frameworks/opengles/eagl.rs b/src/frameworks/opengles/eagl.rs
+index 034901ab..1ac1d7c7 100644
+--- a/src/frameworks/opengles/eagl.rs
++++ b/src/frameworks/opengles/eagl.rs
+@@ -325,6 +325,9 @@ pub const CLASSES: ClassExports = objc_classes! {
+     if env.options.rescue_pad {
+         crate::rescue::frame(env);
+     }
++    if env.options.minotron_pad {
++        crate::minotron::frame(env);
++    }
+     if env.options.exit_button.is_some() {
+         crate::frameworks::uikit::screen_button_frame(env);
+     }
+diff --git a/src/frameworks/uikit.rs b/src/frameworks/uikit.rs
+index d4fcf990..d589e011 100644
+--- a/src/frameworks/uikit.rs
++++ b/src/frameworks/uikit.rs
+@@ -161,6 +161,8 @@ pub fn handle_events(env: &mut Environment) -> Option<Instant> {
+                     crate::goat2::handle_input(env, input, down)
+                 } else if env.options.rescue_pad {
+                     crate::rescue::handle_input(env, input, down)
++                } else if env.options.minotron_pad {
++                    crate::minotron::handle_input(env, input, down)
+                 } else {
+                     crate::deflex::handle_input(env, input, down)
+                 }
+diff --git a/src/lib.rs b/src/lib.rs
+index a778d4b0..0a25c6f2 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -44,6 +44,7 @@ mod deflex;
+ mod minos;
+ mod goat;
+ mod goat2;
++mod minotron;
+ mod rescue;
+ mod scores;
+ mod gridrunner;
+diff --git a/src/minotron.rs b/src/minotron.rs
+new file mode 100644
+index 00000000..a15c8e3f
+--- /dev/null
++++ b/src/minotron.rs
+@@ -0,0 +1,439 @@
++/*
++ * This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at https://mozilla.org/MPL/2.0/.
++ */
++//! Private fork: `--minotron-pad`, twin-stick controller support for
++//! Minotron: 2112 (iOS 1.01, armv7, ARM code), through the game's own iCade
++//! support, and a touch pointer for everything but play.
++//!
++//! The game keeps the iCade bits in its save data (`[engine + 0x34] +
++//! 0xc94`; the control setting, ADAPTIVE / RIGHT HANDED / LEFT HANDED, is
++//! at +0xc98). Its player update (r8 = the player, `[player + 0x164]` = the
++//! engine) reads them once a tick:
++//! - with no aiming touch, iCade buttons aim the shots: 0x10 left, 0x100
++//!   right, 0x40 up, 0x80 down, two together a diagonal. Touch aim is
++//!   squared off to the same 8 directions (an axis counts below a ratio of
++//!   0.5), so the right stick, snapped to 8, gives up nothing. We set these
++//!   bits straight in the game's word.
++//! - after the touch movement, a block at 0x5f4d4 sets the velocity (f64s
++//!   at +0x9c x, +0xa4 y; -y is up) to +-0.006 per held iCade direction.
++//!   Touch movement is the finger's pull, capped at a speed of 0.006. We
++//!   replace that block with a call to [tick], which sets the velocity from
++//!   the left stick (capped like touch), or as the game did for iCade
++//!   directions when the stick is idle.
++//!
++//! The menus have a live demo behind them, so the player update runs there
++//! too: play is told apart by what's on screen (landscape 1024x768 points,
++//! measured on the user's screenshots and our attract captures):
++//! - pause: yellow UNPAUSE and magenta QUIT GAME (0.42 / 0.44; 0 elsewhere)
++//! - play: the yellow LEVEL and magenta LIVES in the score bar (0.32 and
++//!   0.34; 0 elsewhere, but a yellow LEVEL alone once passed on an info
++//!   text page). Play holds for a few checks without them (explosions,
++//!   level changes).
++//! - main menu: magenta INFO, cyan PLAY and the blue TOUCH TO SELECT GAME
++//!   MODE along the top (0.27+ / 0.22+ / 0.27+; the level select has the
++//!   first two too, but no blue line)
++//! - level select: magenta BACK where INFO is, blue SELECT LEVEL (0.26)
++//! - info: blue BACK where INFO is (0.37; the attract demo up to 0.24) and
++//!   the yellow ABOUT MINOTRON: 2112 (0.26; the demo up to 0.06)
++//! - anything else: the title, the attract demo, game over and the text
++//!   pages from INFO, which have no button: an iCade button press leaves
++//!   them (as A did in the PC beta), so Back gives one there.
++//! Everywhere but play the left stick moves a pointer and A touches.
++
++use crate::frameworks::opengles::eagl::read_screen_pixels;
++use crate::frameworks::uikit::{handle_text_input, ui_application, ui_touch};
++use crate::gridrunner::{fraction, from_view_point, from_view_rect};
++use crate::mem::{MutPtr, MutVoidPtr, Ptr};
++use crate::window::{Event, FingerId, PadInput, TextInputEvent};
++use crate::Environment;
++use sdl2::controller::Button;
++use std::cell::RefCell;
++use std::collections::HashMap;
++
++const BUNDLE_ID: &str = "uk.co.llamasoft.minotron";
++/// The iCade movement block in the player update: `tst r6, #0xf` up to
++/// where it rejoins (0x5f544).
++const BLOCK_START: u32 = 0x5f4d4;
++const BLOCK_FIRST_INSTR: u32 = 0xe316000f;
++const BLOCK_END: u32 = 0x5f544;
++
++const PLAYER_ENGINE: u32 = 0x164;
++const ENGINE_SAVE: u32 = 0x34;
++const SAVE_ICADE: u32 = 0xc94;
++const PLAYER_VX: u32 = 0x9c;
++const PLAYER_VY: u32 = 0xa4;
++/// The game's top speed, for touch and each iCade direction.
++const SPEED: f64 = 0.006;
++
++const FIRE_LEFT: u32 = 0x10;
++const FIRE_UP: u32 = 0x40;
++const FIRE_DOWN: u32 = 0x80;
++const FIRE_RIGHT: u32 = 0x100;
++const FIRE_BITS: u32 = FIRE_LEFT | FIRE_UP | FIRE_DOWN | FIRE_RIGHT;
++
++/// The left stick's deadzone (radial); past it, speed rises in a straight
++/// line to full at the edge.
++const MOVE_DEAD: f32 = 0.15;
++/// The right stick aims once pushed this far, and stops below `AIM_OFF`.
++const AIM_ON: f32 = 0.5;
++const AIM_OFF: f32 = 0.35;
++
++type Rect = (u32, u32, u32, u32);
++const UNPAUSE_BOX: Rect = (370, 325, 340, 50);
++const QUIT_BOX: Rect = (320, 582, 440, 50);
++const LEVEL_LABEL: Rect = (440, 15, 110, 40);
++const LIVES_LABEL: Rect = (740, 15, 105, 40);
++const INFO_BOX: Rect = (225, 665, 80, 40);
++const PLAY_BOX: Rect = (710, 665, 85, 40);
++const TOP_LINE: Rect = (140, 5, 780, 25);
++const SECOND_LINE: Rect = (395, 68, 290, 30);
++const ABOUT_LINE: Rect = (275, 255, 490, 40);
++/// Checks (every 10 frames) without the score bar before play is over.
++const PLAY_MISSES: u32 = 3;
++
++// Where to tap (landscape points).
++const SCORE_BAR: (f32, f32) = (512.0, 20.0);
++const UNPAUSE: (f32, f32) = (541.0, 350.0);
++const QUIT_GAME: (f32, f32) = (541.0, 607.0);
++/// BACK on the info page and the level select (INFO on the main menu).
++const BACK: (f32, f32) = (263.0, 684.0);
++
++pub fn apply_patch(env: &mut Environment) {
++    if !env.options.minotron_pad || env.bundle.bundle_identifier() != BUNDLE_ID {
++        return;
++    }
++    let start: MutPtr<u32> = Ptr::from_bits(BLOCK_START);
++    if env.mem.read(start) != BLOCK_FIRST_INSTR {
++        log!("--minotron-pad: unexpected code, is this Minotron 2112 1.01? Not patching.");
++        return;
++    }
++    let host = env.dyld.create_guest_function(
++        &mut env.mem,
++        "_touchHLE_minotron_tick",
++        &(tick as fn(&mut Environment, MutVoidPtr)),
++    );
++    // ARM:
++    //   +0   mov r0, r8
++    //   +4   ldr r1, [pc, #4]    ; the literal at +16
++    //   +8   blx r1
++    //   +12  b BLOCK_END
++    //   +16  .word host
++    // Only r8, fp, sl and sp are live after the block (and the callee-saved
++    // VFP registers).
++    let branch = 0xea000000 | ((BLOCK_END - (BLOCK_START + 12 + 8)) / 4);
++    let code = [0xe1a00008, 0xe59f1004, 0xe12fff31, branch, host.addr_with_thumb_bit()];
++    for (i, &word) in code.iter().enumerate() {
++        env.mem.write(start + i as u32, word);
++    }
++    env.cpu.invalidate_cache_range(BLOCK_START, BLOCK_END - BLOCK_START);
++    log!("--minotron-pad: patched Minotron's iCade movement for the sticks.");
++}
++
++#[derive(Copy, Clone, Debug, PartialEq, Eq)]
++enum Screen {
++    Play,
++    Pause,
++    MainMenu,
++    LevelSelect,
++    Info,
++    /// The title, the attract demo, game over, the INFO text pages and
++    /// anything else.
++    Other,
++}
++
++#[derive(Default)]
++struct State {
++    frames: u32,
++    /// The screen at the last check (every 10 frames).
++    screen: Option<Screen>,
++    /// Play (or pause) was seen, and how many checks since without it.
++    playing: bool,
++    misses: u32,
++    /// The frame of the last player update, and where the game's iCade word
++    /// was then.
++    last_tick: Option<u32>,
++    icade: Option<u32>,
++    /// The fire bits we've set in the game's word.
++    fire: u32,
++    /// The left stick moved the player last tick (so letting go stops it).
++    moving: bool,
++    /// iCade letters held by pad inputs (to release).
++    held_letters: HashMap<PadInput, &'static str>,
++    /// Touches held by pad inputs.
++    held_touches: HashMap<PadInput, (FingerId, (f32, f32))>,
++}
++
++thread_local! {
++    static STATE: RefCell<State> = RefCell::new(State::default());
++}
++
++fn score(env: &mut Environment, rect: Rect, test: impl Fn(u8, u8, u8) -> bool) -> f32 {
++    let rect = from_view_rect(env, rect);
++    read_screen_pixels(env, rect).map_or(0.0, |p| fraction(&p, test))
++}
++
++/// The screen judged by its colours alone.
++fn recognise_colours(env: &mut Environment) -> Screen {
++    let magenta = |r: u8, g: u8, b: u8| r > 150 && g < 90 && b > 150;
++    let cyan = |r: u8, g: u8, b: u8| r < 120 && g > 150 && b > 150;
++    let yellow = |r: u8, g: u8, b: u8| r > 150 && g > 150 && b < 100;
++    let blue = |r: u8, g: u8, b: u8| r < 110 && g < 140 && b > 170 && b > r + 60;
++    let scores = [
++        score(env, UNPAUSE_BOX, yellow),
++        score(env, QUIT_BOX, magenta),
++        score(env, LEVEL_LABEL, yellow),
++        score(env, LIVES_LABEL, magenta),
++        score(env, INFO_BOX, magenta),
++        score(env, INFO_BOX, blue),
++        score(env, PLAY_BOX, cyan),
++        score(env, TOP_LINE, blue),
++        score(env, SECOND_LINE, blue),
++        score(env, ABOUT_LINE, yellow),
++    ];
++    log_dbg!("Minotron pad scores: {:?}", scores);
++    let [unpause, quit, level, lives, info_magenta, info_blue, play, top, second, about] = scores;
++    if unpause > 0.2 && quit > 0.2 {
++        Screen::Pause
++    } else if level > 0.15 && lives > 0.15 {
++        Screen::Play
++    } else if info_magenta > 0.15 && play > 0.1 && top > 0.12 {
++        Screen::MainMenu
++    } else if info_magenta > 0.15 && second > 0.12 {
++        Screen::LevelSelect
++    } else if info_blue > 0.2 && about > 0.15 {
++        Screen::Info
++    } else {
++        Screen::Other
++    }
++}
++
++fn screen_now(env: &mut Environment) -> Screen {
++    let colours = recognise_colours(env);
++    STATE.with(|s| {
++        let mut s = s.borrow_mut();
++        match colours {
++            Screen::Play | Screen::Pause => {
++                s.playing = true;
++                s.misses = 0;
++                colours
++            }
++            Screen::Other if s.playing && s.misses + 1 < PLAY_MISSES => {
++                s.misses += 1;
++                Screen::Play
++            }
++            _ => {
++                s.playing = false;
++                colours
++            }
++        }
++    })
++}
++
++fn current_screen() -> Option<Screen> {
++    STATE.with(|s| s.borrow().screen)
++}
++
++/// Called by the patched game once per player update (in play, and behind
++/// the menus).
++fn tick(env: &mut Environment, player: MutVoidPtr) {
++    let player = player.to_bits();
++    let engine: u32 = env.mem.read(Ptr::<u32, false>::from_bits(player + PLAYER_ENGINE));
++    let save: u32 = env.mem.read(Ptr::<u32, false>::from_bits(engine + ENGINE_SAVE));
++    let icade_ptr: MutPtr<u32> = Ptr::from_bits(save + SAVE_ICADE);
++    let icade = env.mem.read(icade_ptr);
++    let vx_ptr: MutPtr<f64> = Ptr::from_bits(player + PLAYER_VX);
++    let vy_ptr: MutPtr<f64> = Ptr::from_bits(player + PLAYER_VY);
++    // Outside play the left stick is the pointer's, and the right does
++    // nothing.
++    let play = current_screen() == Some(Screen::Play);
++
++    // Movement.
++    let (sx, sy) = if play { env.window().left_stick_raw() } else { (0.0, 0.0) };
++    let mag = (sx * sx + sy * sy).sqrt();
++    let moving = STATE.with(|s| s.borrow().moving);
++    if mag > MOVE_DEAD {
++        let speed = ((mag - MOVE_DEAD) / (1.0 - MOVE_DEAD)).min(1.0) as f64 * SPEED;
++        env.mem.write(vx_ptr, sx as f64 / mag as f64 * speed);
++        env.mem.write(vy_ptr, sy as f64 / mag as f64 * speed);
++        STATE.with(|s| s.borrow_mut().moving = true);
++    } else {
++        if moving {
++            env.mem.write(vx_ptr, 0.0);
++            env.mem.write(vy_ptr, 0.0);
++            STATE.with(|s| s.borrow_mut().moving = false);
++        }
++        // The game's own iCade movement (the d-pad's letters, a real iCade).
++        if icade & 0xf != 0 {
++            let axis = |neg: u32, pos: u32| {
++                if icade & pos != 0 {
++                    SPEED
++                } else if icade & neg != 0 {
++                    -SPEED
++                } else {
++                    0.0
++                }
++            };
++            env.mem.write(vx_ptr, axis(8, 2));
++            env.mem.write(vy_ptr, axis(1, 4));
++        }
++    }
++
++    // Aim: the right stick snapped to 8 directions, set as the iCade fire
++    // buttons for the next tick.
++    let (ax, ay) = if play { env.window().right_stick_raw() } else { (0.0, 0.0) };
++    let amag = (ax * ax + ay * ay).sqrt();
++    let was = STATE.with(|s| s.borrow().fire);
++    let fire = if amag > AIM_ON || (was != 0 && amag > AIM_OFF) {
++        // Sectors of 45 degrees, 0 = right, counting clockwise (y is down).
++        let sector = ((ay.atan2(ax).to_degrees() + 360.0 + 22.5) / 45.0) as u32 % 8;
++        [
++            FIRE_RIGHT,
++            FIRE_RIGHT | FIRE_DOWN,
++            FIRE_DOWN,
++            FIRE_DOWN | FIRE_LEFT,
++            FIRE_LEFT,
++            FIRE_LEFT | FIRE_UP,
++            FIRE_UP,
++            FIRE_UP | FIRE_RIGHT,
++        ][sector as usize]
++    } else {
++        0
++    };
++    // Rewrite on a change, or when something else (the iCade reader)
++    // rewrote the word.
++    if fire != was || (fire != 0 && icade & FIRE_BITS != fire) {
++        env.mem.write(icade_ptr, (icade & !FIRE_BITS) | fire);
++    }
++    STATE.with(|s| {
++        let mut s = s.borrow_mut();
++        s.fire = fire;
++        s.last_tick = Some(s.frames);
++        s.icade = Some(save + SAVE_ICADE);
++    });
++}
++
++/// Called each frame: the screen check every 10 frames (the pointer, the
++/// bars), and letting go of the fire bits once the player update stops
++/// (pause), so the menus don't see buttons held.
++pub fn frame(env: &mut Environment) {
++    let n = STATE.with(|s| {
++        let mut s = s.borrow_mut();
++        s.frames += 1;
++        s.frames
++    });
++    if n % 10 == 0 {
++        let screen = screen_now(env);
++        let changed = STATE.with(|s| {
++            let mut s = s.borrow_mut();
++            let changed = s.screen != Some(screen);
++            s.screen = Some(screen);
++            changed
++        });
++        if changed {
++            log!("Minotron pad: screen {:?}", screen);
++        }
++        let play = screen == Screen::Play;
++        env.window_mut().set_pad_cursor_enabled(!play);
++        // Play's black field and colourful sprites make a messy glow: black
++        // bars there, the glow everywhere else.
++        env.window_mut().set_ambient_bars_off(play || screen == Screen::Pause);
++    }
++
++    let (fire, icade, ticking) = STATE.with(|s| {
++        let s = s.borrow();
++        let ticking = s.last_tick.is_some_and(|t| s.frames.saturating_sub(t) <= 2);
++        (s.fire, s.icade, ticking)
++    });
++    if fire != 0 && !ticking {
++        if let Some(at) = icade {
++            let ptr: MutPtr<u32> = Ptr::from_bits(at);
++            let word = env.mem.read(ptr);
++            env.mem.write(ptr, word & !fire);
++        }
++        STATE.with(|s| s.borrow_mut().fire = 0);
++        log_dbg!("Minotron pad: fire let go (player update stopped)");
++    }
++}
++
++/// iCade joystick letters (pressed, released): the d-pad, which also changes
++/// the difficulty and level on the menus.
++const ICADE_UP: (&str, &str) = ("w", "e");
++const ICADE_RIGHT: (&str, &str) = ("d", "c");
++const ICADE_DOWN: (&str, &str) = ("x", "z");
++const ICADE_LEFT: (&str, &str) = ("a", "q");
++/// iCade button A: leaves the INFO text pages.
++const ICADE_A: (&str, &str) = ("y", "t");
++
++enum Action {
++    Tap((f32, f32)),
++    /// Hold an iCade button while the pad's is held.
++    Icade((&'static str, &'static str)),
++    Quit,
++    Nothing,
++}
++
++fn action(screen: Screen, button: Button) -> Action {
++    use Button as B;
++    match (screen, button) {
++        (Screen::Play, B::Start) => Action::Tap(SCORE_BAR),
++        (Screen::Pause, B::Start) => Action::Tap(UNPAUSE),
++        (Screen::Pause, B::Back) => Action::Tap(QUIT_GAME),
++        (Screen::MainMenu, B::Back) => Action::Quit,
++        (Screen::Info | Screen::LevelSelect, B::Back) => Action::Tap(BACK),
++        (Screen::Other, B::Back) => Action::Icade(ICADE_A),
++        _ => Action::Nothing,
++    }
++}
++
++pub fn handle_input(env: &mut Environment, input: PadInput, down: bool) {
++    use Button as B;
++    if !down {
++        if let Some(letter) = STATE.with(|s| s.borrow_mut().held_letters.remove(&input)) {
++            handle_text_input(env, TextInputEvent::Text(letter.to_string()));
++        }
++        if let Some((finger, at)) = STATE.with(|s| s.borrow_mut().held_touches.remove(&input)) {
++            ui_touch::handle_event(env, Event::TouchesUp(HashMap::from([(finger, at)])));
++        }
++        return;
++    }
++    // A goes to the pointer outside play (the window takes it), and does
++    // nothing in play; the left stick's left/right events only come in play,
++    // where the stick moves.
++    let PadInput::Button(button) = input else { return };
++    let letters = match button {
++        B::DPadUp => Some(ICADE_UP),
++        B::DPadDown => Some(ICADE_DOWN),
++        B::DPadLeft => Some(ICADE_LEFT),
++        B::DPadRight => Some(ICADE_RIGHT),
++        _ => None,
++    };
++    if let Some((press, release)) = letters {
++        handle_text_input(env, TextInputEvent::Text(press.to_string()));
++        STATE.with(|s| s.borrow_mut().held_letters.insert(input, release));
++        return;
++    }
++    // Check now: a press can come just after the screen changed.
++    let screen = screen_now(env);
++    STATE.with(|s| s.borrow_mut().screen = Some(screen));
++    let action = action(screen, button);
++    log!("Minotron pad: {:?} on {:?}", button, screen);
++    match action {
++        Action::Tap(point) => {
++            let at = from_view_point(env, point);
++            let finger = FingerId::Pad(button as u8);
++            STATE.with(|s| s.borrow_mut().held_touches.insert(input, (finger, at)));
++            ui_touch::handle_event(env, Event::TouchesDown(HashMap::from([(finger, at)])));
++        }
++        Action::Icade((press, release)) => {
++            handle_text_input(env, TextInputEvent::Text(press.to_string()));
++            STATE.with(|s| s.borrow_mut().held_letters.insert(input, release));
++        }
++        Action::Quit => {
++            echo!("Back pressed on Minotron's main menu, exiting.");
++            ui_application::exit(env);
++        }
++        Action::Nothing => (),
++    }
++}
+diff --git a/src/options.rs b/src/options.rs
+index 826cf4b8..b0f8aa84 100644
+--- a/src/options.rs
++++ b/src/options.rs
+@@ -114,6 +114,8 @@ pub struct Options {
+     pub goat2_pad: bool,
+     /// Private fork: see `--rescue-pad` in OPTIONS_HELP.txt.
+     pub rescue_pad: bool,
++    /// Private fork: see `--minotron-pad` in OPTIONS_HELP.txt.
++    pub minotron_pad: bool,
+     /// Private fork: `--rescue-pad`'s finger speed at full tilt, in screen
+     /// heights per second.
+     pub rescue_touch_speed: f32,
+@@ -244,6 +246,7 @@ impl Default for Options {
+             goat_pad: false,
+             goat2_pad: false,
+             rescue_pad: false,
++            minotron_pad: false,
+             rescue_touch_speed: 1.0,
+             rescue_turn_fix: false,
+             right_stick_tilt: None,
+@@ -459,6 +462,8 @@ impl Options {
+             self.goat2_pad = true;
+         } else if arg == "--rescue-pad" {
+             self.rescue_pad = true;
++        } else if arg == "--minotron-pad" {
++            self.minotron_pad = true;
+         } else if arg == "--rescue-turn-fix" {
+             self.rescue_turn_fix = true;
+         } else if let Some(value) = arg.strip_prefix("--rescue-touch-speed=") {
+diff --git a/src/window.rs b/src/window.rs
+index 7cc4c951..824dc77b 100644
+--- a/src/window.rs
++++ b/src/window.rs
+@@ -752,7 +752,7 @@ impl Window {
+ 
+             // Private fork: --deflex-pad and --rescue-pad take over the
+             // controller.
+-            if options.deflex_pad || options.rescue_pad {
++            if options.deflex_pad || options.rescue_pad || options.minotron_pad {
+                 if let Some(pad_event) = self.deflex_pad_event(&event) {
+                     if let Some(pad_event) = pad_event {
+                         self.event_queue.push_back(pad_event);
+@@ -1147,13 +1147,13 @@ impl Window {
+                     keycode: Some(sdl2::keyboard::Keycode::Escape),
+                     repeat: false,
+                     ..
+-                } if options.deflex_pad || options.minos_pad || options.goat_pad || options.goat2_pad || options.rescue_pad => {
++                } if options.deflex_pad || options.minos_pad || options.goat_pad || options.goat2_pad || options.rescue_pad || options.minotron_pad => {
+                     Event::PadInput(PadInput::Button(sdl2::controller::Button::Back), true)
+                 }
+                 E::KeyUp {
+                     keycode: Some(sdl2::keyboard::Keycode::Escape),
+                     ..
+-                } if options.deflex_pad || options.minos_pad || options.goat_pad || options.goat2_pad || options.rescue_pad => {
++                } if options.deflex_pad || options.minos_pad || options.goat_pad || options.goat2_pad || options.rescue_pad || options.minotron_pad => {
+                     Event::PadInput(PadInput::Button(sdl2::controller::Button::Back), false)
+                 }
+                 E::KeyDown {
+@@ -1207,7 +1207,7 @@ impl Window {
+             }
+         }
+ 
+-        if options.deflex_pad || options.goat2_pad || options.rescue_pad {
++        if options.deflex_pad || options.goat2_pad || options.rescue_pad || options.minotron_pad {
+             self.update_pad_cursor(options);
+             return;
+         }
+@@ -1617,6 +1617,16 @@ impl Window {
+         })
+     }
+ 
++    /// Private fork, `--minotron-pad`: the right stick's position with no
++    /// deadzone, each axis in [-1, 1].
++    pub fn right_stick_raw(&self) -> (f32, f32) {
++        use sdl2::controller::Axis;
++        let axis = |v: i16| (v as f32 / i16::MAX as f32).clamp(-1.0, 1.0);
++        self.controllers.iter().fold((0.0, 0.0), |(x, y), c| {
++            (x + axis(c.axis(Axis::RightX)), y + axis(c.axis(Axis::RightY)))
++        })
++    }
++
+     /// `--mouse-to-swipe` (private fork): accumulate mouse movement for
+     /// [Self::update_stick_swipe] and hide the cursor while it is over the
+     /// app's picture (or everywhere, once the mouse is captured).
+diff --git a/touchHLE_options.txt b/touchHLE_options.txt
+index 00d25bbb..8897f549 100644
+--- a/touchHLE_options.txt
++++ b/touchHLE_options.txt
+@@ -28,4 +28,4 @@ co.uk.llamasoft.Grunt: --device-family=ipad --dpi-aware --sharp-scaling --audio-
+ # Minotaur Rescue (iOS)
+ uk.co.llamasoft.minorescue: --device-family=ipad --dpi-aware --sharp-scaling --fake-classes=OF --audio-resampler=bsinc24 --ambient-bars --fullscreen --rescue-pad --rescue-turn-fix --disable-analog-stick-tilt-controls --record-scores
+ # Minotron 2112 (iOS)
+-uk.co.llamasoft.minotron: --device-family=ipad --dpi-aware --fake-classes=OF --screenshot-every=6
++uk.co.llamasoft.minotron: --device-family=ipad --dpi-aware --sharp-scaling --fake-classes=OF --audio-resampler=bsinc24 --ambient-bars --fullscreen --minotron-pad --disable-analog-stick-tilt-controls

@@ -1,0 +1,274 @@
+From bc6ef15c309bd2e887f360a24c1c60842183cc9a Mon Sep 17 00:00:00 2001
+From: John <326213404+jedeyesniv-art@users.noreply.github.com>
+Date: Mon, 26 Oct 2026 15:07:11 +0000
+Subject: [PATCH 31/64] Private fork: single exes for every game
+ (embedded_game)
+
+The Gridrunner-only embedded_gridrunner feature becomes embedded_game:
+build.rs lists whatever build-single-exe.ps1 stages in embedded/ (the game
+as game.ipa, touchHLE's libraries, one font, the default options, and any
+files the game's options name, such as a bezel or wall texture), so every
+touchHLE port can be one exe that runs from anywhere, with its options and
+saves next to it. A single-exe build uses embedded/game.ico, the game's own
+app icon, when there is one. Single-exe builds go to target-single, leaving
+the generic build alone.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .gitignore      |  1 +
+ Cargo.toml      |  4 ++--
+ build.rs        | 48 ++++++++++++++++++++++++++++++++++++++++-
+ src/embedded.rs | 57 +++++++++++++++++++++----------------------------
+ src/paths.rs    | 10 ++++-----
+ 5 files changed, 79 insertions(+), 41 deletions(-)
+
+diff --git a/.gitignore b/.gitignore
+index 2d9fc9f7..c3c73702 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -30,3 +30,4 @@ DUMP.txt
+ 
+ # Private fork: files built into the single-exe build (build-single-exe.ps1)
+ /embedded
++/target-single
+diff --git a/Cargo.toml b/Cargo.toml
+index 2e9188a5..a4a3fcbc 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -28,9 +28,9 @@ path = "src/bin.rs"
+ 
+ [features]
+ default = ["static"]
+-# Private fork: build Gridrunner and touchHLE's resources into the executable
++# Private fork: build a game and touchHLE's resources into the executable
+ # (see src/embedded.rs and build-single-exe.ps1).
+-embedded_gridrunner = []
++embedded_game = []
+ static = ["sdl2/bundled", "sdl2/static-link", "touchHLE_openal_soft_wrapper/static"]
+ 
+ # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+diff --git a/build.rs b/build.rs
+index 584aa10f..8d8f8921 100644
+--- a/build.rs
++++ b/build.rs
+@@ -108,14 +108,60 @@ pub fn main() {
+ 
+         embed_exe_icon(package_root, &out_dir);
+     }
++
++    if std::env::var_os("CARGO_FEATURE_EMBEDDED_GAME").is_some() {
++        list_embedded_files(package_root, &out_dir);
++    }
++}
++
++/// Private fork, `embedded_game`: list the files staged in `embedded/` (by
++/// build-single-exe.ps1) for src/embedded.rs to build in, by their paths
++/// relative to it. The game, the options and the options help are built in
++/// by name there.
++fn list_embedded_files(package_root: &Path, out_dir: &Path) {
++    fn walk(dir: &Path, files: &mut Vec<PathBuf>) {
++        rerun_if_changed(dir);
++        let mut entries: Vec<PathBuf> =
++            std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().path()).collect();
++        entries.sort();
++        for path in entries {
++            if path.is_dir() {
++                walk(&path, files);
++            } else {
++                rerun_if_changed(&path);
++                files.push(path);
++            }
++        }
++    }
++    let root = package_root.join("embedded");
++    let mut files = Vec::new();
++    walk(&root, &mut files);
++    let mut code = String::from("pub const RESOURCES: &[(&str, &[u8])] = &[\n");
++    for path in files {
++        let name = path.strip_prefix(&root).unwrap().to_str().unwrap().replace('\\', "/");
++        if matches!(name.as_str(), "game.ipa" | "game.ico" | "touchHLE_options.txt" | "OPTIONS_HELP.txt") {
++            continue;
++        }
++        writeln!(code, "    ({name:?}, include_bytes!({:?})),", path.to_str().unwrap()).unwrap();
++    }
++    code.push_str("];\n");
++    std::fs::write(out_dir.join("embedded_files.rs"), code).unwrap();
+ }
+ 
+ /// Private Gridrunner fork: compile res/gridrunner.rc with the Windows SDK's
+ /// resource compiler and link it into the executable, giving it an icon.
++/// A single-exe build (`embedded_game`) uses the game's own icon,
++/// `embedded/game.ico`, when there is one.
+ fn embed_exe_icon(package_root: &Path, out_dir: &Path) {
+-    let rc_path = package_root.join("res/gridrunner.rc");
++    let mut rc_path = package_root.join("res/gridrunner.rc");
+     rerun_if_changed(&rc_path);
+     rerun_if_changed(&package_root.join("res/gridrunner.ico"));
++    let game_icon = package_root.join("embedded/game.ico");
++    if std::env::var_os("CARGO_FEATURE_EMBEDDED_GAME").is_some() && game_icon.exists() {
++        rerun_if_changed(&game_icon);
++        rc_path = out_dir.join("game.rc");
++        std::fs::write(&rc_path, format!("1 ICON {:?}\n", game_icon.to_str().unwrap())).unwrap();
++    }
+ 
+     let rc_exe = std::env::var_os("RC").map(PathBuf::from).or_else(|| {
+         let kits = Path::new(r"C:\Program Files (x86)\Windows Kits\10\bin");
+diff --git a/src/embedded.rs b/src/embedded.rs
+index a6d18814..621ac662 100644
+--- a/src/embedded.rs
++++ b/src/embedded.rs
+@@ -3,20 +3,29 @@
+  * License, v. 2.0. If a copy of the MPL was not distributed with this
+  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
+  */
+-//! Private Gridrunner fork: files built into the executable by the
+-//! `embedded_gridrunner` feature, so that Gridrunner is a single .exe.
++//! Private fork: files built into the executable by the `embedded_game`
++//! feature, so that a game is a single .exe (Gridrunner, and every other
++//! touchHLE port in C:\Gridios).
+ //!
+ //! The files are read from the `embedded/` directory at build time (see
+-//! `build-single-exe.ps1` in the parent directory, which fills it). Saves and
+-//! the user's options still live next to the executable.
++//! `build-single-exe.ps1` in the parent directory, which fills it): the game
++//! as `game.ipa`, the options and options help written next to the exe if
++//! missing, and everything else (touchHLE's libraries, a font, the default
++//! options, files the options name such as a bezel) by its usual relative
++//! path, listed by build.rs. Saves and the user's options still live next
++//! to the executable.
+ 
+ use crate::fs::BundleData;
+ 
+ /// Stand-in app path meaning "the built-in game".
+-pub const BUILT_IN_APP: &str = "<built-in Gridrunner>";
++pub const BUILT_IN_APP: &str = "<built-in game>";
+ 
+-#[cfg(feature = "embedded_gridrunner")]
++#[cfg(feature = "embedded_game")]
+ mod files {
++    // RESOURCES: files otherwise found through [crate::paths::ResourceFile]
++    // or next to the executable, by relative path.
++    include!(concat!(env!("OUT_DIR"), "/embedded_files.rs"));
++
+     macro_rules! embed {
+         ($path:literal) => {
+             (
+@@ -27,37 +36,19 @@ mod files {
+         };
+     }
+ 
+-    /// Files otherwise found through [crate::paths::ResourceFile] or next to
+-    /// the executable.
+-    pub const RESOURCES: &[(&str, &[u8])] = &[
+-        embed!("touchHLE_default_options.txt"),
+-        embed!("touchHLE_dylibs/README.md"),
+-        embed!("touchHLE_dylibs/COPYING.libgcc"),
+-        embed!("touchHLE_dylibs/COPYING.libsqlite3"),
+-        embed!("touchHLE_dylibs/COPYING.libstdcxx"),
+-        embed!("touchHLE_dylibs/COPYING.libz"),
+-        embed!("touchHLE_dylibs/libgcc_s.1.dylib"),
+-        embed!("touchHLE_dylibs/libsqlite3.dylib"),
+-        embed!("touchHLE_dylibs/libstdc++.6.0.9.dylib"),
+-        embed!("touchHLE_dylibs/libz.1.2.3.dylib"),
+-        embed!("touchHLE_fonts/LICENSE.liberation"),
+-        embed!("touchHLE_fonts/LiberationSans-Regular.ttf"),
+-        embed!("gridrunner_bezel.png"),
+-    ];
+-
+     /// Files written next to the executable if they're missing, for the user
+     /// to read and edit.
+     pub const USER_FILES: &[(&str, &[u8])] =
+         &[embed!("touchHLE_options.txt"), embed!("OPTIONS_HELP.txt")];
+ 
+     pub const GAME_IPA: &[u8] =
+-        include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/embedded/Gridrunner.ipa"));
++        include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/embedded/game.ipa"));
+ }
+ 
+-/// A built-in file by its usual relative path, if there is one. Gridrunner
+-/// draws its own text, so only one font is built in and it stands in for all
++/// A built-in file by its usual relative path, if there is one. The games
++/// draw their own text, so only one font is built in and it stands in for all
+ /// of them.
+-#[cfg(feature = "embedded_gridrunner")]
++#[cfg(feature = "embedded_game")]
+ pub fn resource(path: &str) -> Option<&'static [u8]> {
+     let path = path.replace('\\', "/");
+     let find = |path: &str| {
+@@ -74,28 +65,28 @@ pub fn resource(path: &str) -> Option<&'static [u8]> {
+             .flatten()
+     })
+ }
+-#[cfg(not(feature = "embedded_gridrunner"))]
++#[cfg(not(feature = "embedded_game"))]
+ pub fn resource(_path: &str) -> Option<&'static [u8]> {
+     None
+ }
+ 
+ /// Open the built-in game.
+ pub fn open_game() -> Result<BundleData, String> {
+-    #[cfg(feature = "embedded_gridrunner")]
++    #[cfg(feature = "embedded_game")]
+     return BundleData::open_ipa_bytes(files::GAME_IPA);
+-    #[cfg(not(feature = "embedded_gridrunner"))]
++    #[cfg(not(feature = "embedded_game"))]
+     return Err("This build has no built-in app.".to_string());
+ }
+ 
+ /// Whether this build has a built-in game.
+ pub const fn has_game() -> bool {
+-    cfg!(feature = "embedded_gridrunner")
++    cfg!(feature = "embedded_game")
+ }
+ 
+ /// Write the user's options file and the options help next to the executable
+ /// if they aren't there yet.
+ pub fn write_missing_user_files() {
+-    #[cfg(feature = "embedded_gridrunner")]
++    #[cfg(feature = "embedded_game")]
+     for &(name, bytes) in files::USER_FILES {
+         let path = crate::paths::user_data_base_path().join(name);
+         if !path.exists() {
+diff --git a/src/paths.rs b/src/paths.rs
+index f6d7fe1d..877d10ce 100644
+--- a/src/paths.rs
++++ b/src/paths.rs
+@@ -56,10 +56,10 @@ fn get_macos_bundled_resources_path() -> Option<PathBuf> {
+ pub struct ResourceFile {
+     #[cfg(target_os = "android")]
+     file: sdl2::rwops::RWops<'static>,
+-    #[cfg(all(not(target_os = "android"), not(feature = "embedded_gridrunner")))]
++    #[cfg(all(not(target_os = "android"), not(feature = "embedded_game")))]
+     file: std::fs::File,
+     /// Private fork: built into the executable (see [crate::embedded]).
+-    #[cfg(all(not(target_os = "android"), feature = "embedded_gridrunner"))]
++    #[cfg(all(not(target_os = "android"), feature = "embedded_game"))]
+     file: std::io::Cursor<&'static [u8]>,
+ }
+ impl ResourceFile {
+@@ -70,14 +70,14 @@ impl ResourceFile {
+             #[cfg(target_os = "android")]
+             file: sdl2::rwops::RWops::from_file(path, "r")?,
+ 
+-            #[cfg(all(not(target_os = "android"), feature = "embedded_gridrunner"))]
++            #[cfg(all(not(target_os = "android"), feature = "embedded_game"))]
+             file: std::io::Cursor::new(
+                 crate::embedded::resource(path)
+                     .ok_or_else(|| format!("{path} is not built into this executable"))?,
+             ),
+ 
+             // On other OSes, resources are accessed as ordinary files.
+-            #[cfg(all(not(target_os = "android"), not(feature = "embedded_gridrunner")))]
++            #[cfg(all(not(target_os = "android"), not(feature = "embedded_game")))]
+             file: {
+                 let base_path = get_macos_bundled_resources_path();
+                 // When not in a bundle, look in the current directory.
+@@ -155,7 +155,7 @@ pub fn user_data_base_path() -> Cow<'static, Path> {
+         }
+         // Private fork: a single-file build keeps saves and options next to
+         // itself, wherever it's started from.
+-        #[cfg(feature = "embedded_gridrunner")]
++        #[cfg(feature = "embedded_game")]
+         if let Some(dir) = std::env::current_exe().ok().and_then(|exe| Some(exe.parent()?.to_owned())) {
+             return Cow::from(dir);
+         }

@@ -1,0 +1,1194 @@
+From 3b0180baa498764c551e40a6dfea15488945d774 Mon Sep 17 00:00:00 2001
+From: John <326213404+jedeyesniv-art@users.noreply.github.com>
+Date: Sat, 28 Nov 2026 17:31:35 +0000
+Subject: [PATCH 63/64] Private fork: --touch-remote, a phone or tablet as the
+ touchscreen
+
+touchHLE serves a page on the local network (port 8765 by default); a
+phone opens it and its touches reach the game as real multi-touch, shaped
+to the picture (landscape too). Faint rings on the PC show the fingers.
+The same port answers HTTPS (rustls, a self-signed certificate kept in
+touchHLE_remote_cert.txt, git-ignored), where the page can send the
+phone's tilt, which then replaces the accelerometer (UIAccelerometer and
+CoreMotion) while it arrives. On for all nine games' lines.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .gitignore                    |   3 +
+ Cargo.lock                    | 128 +++++++++-
+ Cargo.toml                    |   2 +
+ OPTIONS_HELP.txt              |   8 +
+ src/frameworks/core_motion.rs |   6 +-
+ src/gles/present.rs           |  33 +++
+ src/lib.rs                    |   1 +
+ src/options.rs                |  13 +
+ src/touch_remote.html         | 183 ++++++++++++++
+ src/touch_remote.rs           | 445 ++++++++++++++++++++++++++++++++++
+ src/window.rs                 |  65 +++++
+ touchHLE_options.txt          |  18 +-
+ 12 files changed, 892 insertions(+), 13 deletions(-)
+ create mode 100644 src/touch_remote.html
+ create mode 100644 src/touch_remote.rs
+
+diff --git a/.gitignore b/.gitignore
+index 1df76d86..82b8ce71 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -32,3 +32,6 @@ DUMP.txt
+ /embedded
+ /target-single
+ /target-public
++
++# Private fork: --touch-remote certificate (has a private key)
++touchHLE_remote_cert.txt
+diff --git a/Cargo.lock b/Cargo.lock
+index 8980d703..b5958b16 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -151,11 +151,12 @@ dependencies = [
+ 
+ [[package]]
+ name = "cc"
+-version = "1.0.83"
++version = "1.12.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "f1174fb0b6ec23863f8b971027804a42614e347eafb0a95bf0b12cdae21fc4d0"
++checksum = "95e45cf2980b2d467be49a9ed942c9179b701063a7ca3d037de7ee9bd67f8d66"
+ dependencies = [
+- "libc",
++ "find-msvc-tools",
++ "shlex",
+ ]
+ 
+ [[package]]
+@@ -324,6 +325,12 @@ version = "0.1.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "af9673d8203fcb076b19dfd17e38b3d4ae9f44959416ea532ce72415a6020365"
+ 
++[[package]]
++name = "find-msvc-tools"
++version = "0.1.16"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "3e44f110d1777dc6559a51e7d45083945ded4f1bf3305494350f693b6d20b9c8"
++
+ [[package]]
+ name = "flate2"
+ version = "1.0.25"
+@@ -559,6 +566,16 @@ dependencies = [
+  "ttf-parser",
+ ]
+ 
++[[package]]
++name = "pem"
++version = "3.0.6"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "1d30c53c26bc5b31a98cd02d20f25a7c8567146caf63ed593a9d87b2775291be"
++dependencies = [
++ "base64",
++ "serde_core",
++]
++
+ [[package]]
+ name = "plist"
+ version = "1.8.0"
+@@ -629,6 +646,19 @@ dependencies = [
+  "proc-macro2",
+ ]
+ 
++[[package]]
++name = "rcgen"
++version = "0.13.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "75e669e5202259b5314d1ea5397316ad400819437857b90861765f24c4cf80a2"
++dependencies = [
++ "pem",
++ "ring",
++ "rustls-pki-types",
++ "time",
++ "yasna",
++]
++
+ [[package]]
+ name = "regex-automata"
+ version = "0.1.10"
+@@ -641,6 +671,54 @@ version = "0.1.9"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "cab834c73d247e67f4fae452806d17d3c7501756d98c8808d7c9c7aa7d18f973"
+ 
++[[package]]
++name = "ring"
++version = "0.17.14"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "a4689e6c2294d81e88dc6261c768b63bc4fcdb852be6d1352498b114f61383b7"
++dependencies = [
++ "cc",
++ "cfg-if",
++ "getrandom",
++ "libc",
++ "untrusted",
++ "windows-sys 0.52.0",
++]
++
++[[package]]
++name = "rustls"
++version = "0.23.46"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "48e13bd8c0e9365c43cfa5c9e8f9ad49d3c8444926c9aac819e0e4dc503c8fdf"
++dependencies = [
++ "once_cell",
++ "ring",
++ "rustls-pki-types",
++ "rustls-webpki",
++ "subtle",
++ "zeroize",
++]
++
++[[package]]
++name = "rustls-pki-types"
++version = "1.16.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "102f35f7de7b06d8c61f1cff6592f5253e0dea431c74867aad5dfd70f44663fb"
++dependencies = [
++ "zeroize",
++]
++
++[[package]]
++name = "rustls-webpki"
++version = "0.103.17"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "e3a0760a887c14823fca5a1c970b01d47c328c696c0c64829d1df50e8f853fd5"
++dependencies = [
++ "ring",
++ "rustls-pki-types",
++ "untrusted",
++]
++
+ [[package]]
+ name = "rusttype"
+ version = "0.9.3"
+@@ -746,6 +824,12 @@ dependencies = [
+  "digest",
+ ]
+ 
++[[package]]
++name = "shlex"
++version = "2.0.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
++
+ [[package]]
+ name = "smallvec"
+ version = "1.15.1"
+@@ -758,6 +842,12 @@ version = "0.10.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "73473c0e59e6d5812c5dfe2a064a6444949f089e20eec9a2e5506596494e4623"
+ 
++[[package]]
++name = "subtle"
++version = "2.6.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
++
+ [[package]]
+ name = "symphonia"
+ version = "0.6.0"
+@@ -1020,6 +1110,8 @@ dependencies = [
+  "owned_ttf_parser",
+  "plist",
+  "quick-xml",
++ "rcgen",
++ "rustls",
+  "rusttype",
+  "sdl2",
+  "sdl2-sys",
+@@ -1100,6 +1192,12 @@ version = "0.1.10"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "c0edd1e5b14653f783770bce4a4dabb4a5108a5370a5f5d8cfe8710c361f6c8b"
+ 
++[[package]]
++name = "untrusted"
++version = "0.9.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "8ecb6da28b8a351d773b68d5825ac39017e680750f980f3a1a85cd8dd28a47c1"
++
+ [[package]]
+ name = "uuid"
+ version = "1.2.2"
+@@ -1164,6 +1262,15 @@ version = "0.2.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "45e46c0661abb7180e7b9c281db115305d49ca1709ab8242adf09666d2173c65"
+ 
++[[package]]
++name = "windows-sys"
++version = "0.52.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "282be5f36a8ce781fad8c8ae18fa3f9beff57ec1b52cb3de0789201425d9a33d"
++dependencies = [
++ "windows-targets",
++]
++
+ [[package]]
+ name = "windows-sys"
+ version = "0.59.0"
+@@ -1252,6 +1359,21 @@ version = "0.8.4"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "d2d7d3948613f75c98fd9328cfdcc45acc4d360655289d0a7d4ec931392200a3"
+ 
++[[package]]
++name = "yasna"
++version = "0.5.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "e17bb3549cc1321ae1296b9cdc2698e2b6cb1992adfa19a8c72e5b7a738f44cd"
++dependencies = [
++ "time",
++]
++
++[[package]]
++name = "zeroize"
++version = "1.9.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "85ccff8a4805aba1eaa4cd4afcd49f7557dd2cf5fd79ffc37f8959466effc5aa"
++
+ [[package]]
+ name = "zip"
+ version = "0.6.4"
+diff --git a/Cargo.toml b/Cargo.toml
+index 2edd9ee9..a4d2bc6c 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -87,6 +87,8 @@ nibarchive = "0.1.0"
+ libc = "0.2.180"
+ corosensei = "0.3.2"
+ uuid = { version = "1.2.2", default-features = false, features = ["v4"] }
++rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
++rcgen = { version = "0.13", default-features = false, features = ["ring", "pem", "crypto"] }
+ 
+ [build-dependencies]
+ cargo-license = "0.5.1"
+diff --git a/OPTIONS_HELP.txt b/OPTIONS_HELP.txt
+index c91d68dc..3850446a 100644
+--- a/OPTIONS_HELP.txt
++++ b/OPTIONS_HELP.txt
+@@ -171,6 +171,14 @@ View options:
+         Start pauses and unpauses; when paused Y is RESET, B is Exit and X
+         changes the control type.
+ 
++    --touch-remote
++    --touch-remote=PORT
++        (Private fork.) A phone or tablet on the same network becomes the
++        game's touchscreen: open http://<this PC's address>:PORT/ in its
++        browser (the log gives the address; the port defaults to 8765). The
++        page's touch area has the picture's shape, and its touches reach the
++        game as real multi-touch. Faint dots on the PC show the fingers.
++
+     --rescue-pad
+         (Private fork, Minotaur Rescue iOS.) Controller support that follows
+         what's on screen: in play the left stick strokes a virtual finger
+diff --git a/src/frameworks/core_motion.rs b/src/frameworks/core_motion.rs
+index 6fe07b75..709d0f24 100644
+--- a/src/frameworks/core_motion.rs
++++ b/src/frameworks/core_motion.rs
+@@ -118,7 +118,11 @@ const CLASSES: ClassExports = objc_classes! {
+ @implementation CMAccelerometerData: NSObject
+ 
+ - (CMAcceleration)acceleration {
+-    // Private fork: with --right-stick-tilt, the steering wheel instead.
++    // Private fork: with --right-stick-tilt, the steering wheel instead;
++    // with --touch-remote, the phone's tilt while it sends it.
++    if let Some((x, y, z)) = env.window().phone_acceleration() {
++        return CMAcceleration { x: x.into(), y: y.into(), z: z.into() };
++    }
+     if env.options.right_stick_tilt.is_none() {
+         return UPRIGHT_PORTRAIT;
+     }
+diff --git a/src/gles/present.rs b/src/gles/present.rs
+index 3f6d2bbf..18c7df27 100644
+--- a/src/gles/present.rs
++++ b/src/gles/present.rs
+@@ -475,6 +475,39 @@ pub unsafe fn present_frame(
+         gles.VertexPointer(2, gles11::FLOAT, 0, inner.as_ptr() as *const GLvoid);
+         gles.DrawArrays(gles11::TRIANGLES, 0, 6);
+     }
++
++    // Private fork, --touch-remote: a faint ring where each of the phone's
++    // fingers is, since the phone shows no picture.
++    let dots = crate::touch_remote::dots();
++    if !dots.is_empty() {
++        let (vx, vy, vw, vh) = viewport;
++        gles.Viewport(vx as _, vy as _, vw as _, vh as _);
++        gles.DisableClientState(gles11::TEXTURE_COORD_ARRAY);
++        gles.Disable(gles11::TEXTURE_2D);
++        gles.Enable(gles11::BLEND);
++        gles.BlendFunc(gles11::ONE, gles11::ONE_MINUS_SRC_ALPHA);
++        let radius = (vh as f32 / 768.0 * 11.0).max(7.0);
++        let width = (radius * 0.18).max(1.5);
++        const SEGMENTS: usize = 32;
++        for (nx, ny) in dots {
++            let (x, y) = (nx * vw as f32, ny * vh as f32);
++            // A ring as a triangle strip, alternating outer and inner edge.
++            let mut ring = [0f32; (SEGMENTS + 1) * 4];
++            for i in 0..=SEGMENTS {
++                let a = i as f32 / SEGMENTS as f32 * std::f32::consts::TAU;
++                for (j, r) in [radius, radius - width].into_iter().enumerate() {
++                    let px = x + a.cos() * r;
++                    let py = y + a.sin() * r;
++                    ring[i * 4 + j * 2] = px / (vw as f32 / 2.0) - 1.0;
++                    ring[i * 4 + j * 2 + 1] = 1.0 - py / (vh as f32 / 2.0);
++                }
++            }
++            // Premultiplied see-through white.
++            gles.Color4f(0.25, 0.25, 0.25, 0.25);
++            gles.VertexPointer(2, gles11::FLOAT, 0, ring.as_ptr() as *const GLvoid);
++            gles.DrawArrays(gles11::TRIANGLE_STRIP, 0, ((SEGMENTS + 1) * 2) as _);
++        }
++    }
+ }
+ 
+ /// Private fork: the texture matrix that turns the frame for display. It
+diff --git a/src/lib.rs b/src/lib.rs
+index 3f4b21b9..6ba04f6e 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -51,6 +51,7 @@ mod achievements;
+ mod scores;
+ mod speed;
+ mod gridrunner;
++mod touch_remote;
+ mod image;
+ mod libc;
+ mod licenses;
+diff --git a/src/options.rs b/src/options.rs
+index 395181f0..a0dff32f 100644
+--- a/src/options.rs
++++ b/src/options.rs
+@@ -118,6 +118,8 @@ pub struct Options {
+     pub goat_pad: bool,
+     /// Private fork: see `--goat2-pad` in OPTIONS_HELP.txt.
+     pub goat2_pad: bool,
++    /// Private fork: see `--touch-remote` in OPTIONS_HELP.txt.
++    pub touch_remote: Option<u16>,
+     /// Private fork: see `--rescue-pad` in OPTIONS_HELP.txt.
+     pub rescue_pad: bool,
+     /// Private fork: see `--minotron-pad` in OPTIONS_HELP.txt.
+@@ -272,6 +274,7 @@ impl Default for Options {
+             minos_pad: false,
+             goat_pad: false,
+             goat2_pad: false,
++            touch_remote: None,
+             rescue_pad: false,
+             minotron_pad: false,
+             rescue_touch_speed: 1.0,
+@@ -526,6 +529,16 @@ impl Options {
+             self.goat_pad = true;
+         } else if arg == "--goat2-pad" {
+             self.goat2_pad = true;
++        } else if arg == "--touch-remote" {
++            self.touch_remote = Some(crate::touch_remote::DEFAULT_PORT);
++        } else if let Some(value) = arg.strip_prefix("--touch-remote=") {
++            self.touch_remote = Some(
++                value
++                    .parse()
++                    .ok()
++                    .filter(|&p: &u16| p > 0)
++                    .ok_or_else(|| "--touch-remote= needs a port number".to_string())?,
++            );
+         } else if arg == "--rescue-pad" {
+             self.rescue_pad = true;
+         } else if arg == "--minotron-pad" {
+diff --git a/src/touch_remote.html b/src/touch_remote.html
+new file mode 100644
+index 00000000..a36171a6
+--- /dev/null
++++ b/src/touch_remote.html
+@@ -0,0 +1,183 @@
++<!doctype html>
++<html lang="en">
++<head>
++<meta charset="utf-8">
++<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
++<meta name="apple-mobile-web-app-capable" content="yes">
++<meta name="mobile-web-app-capable" content="yes">
++<meta name="apple-mobile-web-app-status-bar-style" content="black">
++<title>Touch remote</title>
++<style>
++  html, body { margin: 0; height: 100%; background: #000; overflow: hidden;
++    touch-action: none; -webkit-user-select: none; user-select: none;
++    -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
++    font: 13px system-ui, sans-serif; color: #777; }
++  #pad { position: absolute; border: 1px solid #2a2a2a; border-radius: 6px;
++    background: #050505; box-sizing: border-box; }
++  #bar { position: absolute; top: max(4px, env(safe-area-inset-top)); left: 0; right: 0;
++    height: 22px; display: flex; justify-content: center; align-items: center; gap: 14px; }
++  #status.bad { color: #c55; }
++  #tilt { color: #999; border: 1px solid #333; border-radius: 4px; padding: 1px 8px;
++    text-decoration: none; }
++  #tilt.on { color: #8c8; border-color: #474; }
++  #hint { position: absolute; left: 0; right: 0; top: 45%; text-align: center;
++    color: #555; font-size: 16px; pointer-events: none; }
++  .dot { position: absolute; width: 56px; height: 56px; margin: -28px 0 0 -28px;
++    border-radius: 50%; border: 2px solid rgba(255,255,255,.35); pointer-events: none; }
++</style>
++</head>
++<body>
++<div id="pad"></div>
++<div id="hint"></div>
++<div id="bar"><span id="status">connecting…</span><a id="tilt" href="#"></a></div>
++<script>
++"use strict";
++const pad = document.getElementById("pad");
++const status = document.getElementById("status");
++const tiltButton = document.getElementById("tilt");
++const hint = document.getElementById("hint");
++const BAR = 28;
++let viewW = 768, viewH = 1024;   // the picture's shape, sent by the PC
++let ws = null, rtt = null, connected = false;
++const dots = new Map();
++
++function layout() {
++  const W = innerWidth, H = innerHeight - BAR;
++  const s = Math.min(W / viewW, H / viewH);
++  const w = viewW * s, h = viewH * s;
++  pad.style.width = w + "px"; pad.style.height = h + "px";
++  pad.style.left = (W - w) / 2 + "px"; pad.style.top = BAR + (H - h) / 2 + "px";
++  hint.textContent = (viewW > viewH) !== (W > H)
++    ? (viewW > viewH ? "turn your phone sideways" : "turn your phone upright") : "";
++}
++addEventListener("resize", layout);
++addEventListener("orientationchange", () => setTimeout(layout, 300));
++layout();
++
++function showStatus() {
++  status.className = connected ? "" : "bad";
++  status.textContent = connected
++    ? "connected" + (rtt === null ? "" : " · " + rtt.toFixed(0) + " ms")
++    : "not connected, retrying…";
++}
++
++function connect() {
++  ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
++  ws.onopen = () => { connected = true; showStatus(); };
++  ws.onclose = () => { connected = false; showStatus(); setTimeout(connect, 1000); };
++  ws.onmessage = (e) => {
++    const p = e.data.split(" ");
++    if (p[0] === "v") { viewW = +p[1]; viewH = +p[2]; layout(); }
++    else if (p[0] === "P") {
++      const t = performance.now() - +p[1];
++      rtt = rtt === null ? t : rtt * 0.8 + t * 0.2;
++      showStatus();
++    }
++  };
++}
++connect();
++setInterval(() => { if (connected) ws.send("p " + performance.now().toFixed(1)); }, 1000);
++
++// ---- Touch ----
++function send(kind, touches) {
++  const r = pad.getBoundingClientRect();
++  let msg = kind;
++  for (const t of touches) {
++    const x = Math.min(1, Math.max(0, (t.clientX - r.left) / r.width));
++    const y = Math.min(1, Math.max(0, (t.clientY - r.top) / r.height));
++    msg += " " + (t.identifier & 0xffff) + "," + x.toFixed(4) + "," + y.toFixed(4);
++    let d = dots.get(t.identifier);
++    if (kind === "u") { if (d) { d.remove(); dots.delete(t.identifier); } continue; }
++    if (!d) { d = document.createElement("div"); d.className = "dot";
++      document.body.appendChild(d); dots.set(t.identifier, d); }
++    d.style.left = t.clientX + "px"; d.style.top = t.clientY + "px";
++  }
++  if (connected) ws.send(msg);
++}
++
++let triedFullscreen = false;
++function goFullscreen() {
++  if (triedFullscreen) return;
++  triedFullscreen = true;
++  const el = document.documentElement;
++  if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
++}
++// Touches on the tilt button are the button's, not the game's.
++const onBar = (e) => e.target === tiltButton;
++document.addEventListener("touchstart", (e) => { if (onBar(e)) return; e.preventDefault();
++  goFullscreen(); send("d", e.changedTouches); }, { passive: false });
++document.addEventListener("touchmove", (e) => { if (onBar(e)) return; e.preventDefault();
++  send("m", e.changedTouches); }, { passive: false });
++document.addEventListener("touchend", (e) => { if (onBar(e)) return; e.preventDefault();
++  send("u", e.changedTouches); }, { passive: false });
++document.addEventListener("touchcancel", (e) => { if (onBar(e)) return; e.preventDefault();
++  send("u", e.changedTouches); }, { passive: false });
++
++// A mouse works too, for trying it from another PC.
++let mouseDown = false;
++const mouse = (e) => [{ identifier: 999, clientX: e.clientX, clientY: e.clientY }];
++document.addEventListener("mousedown", (e) => { if (onBar(e)) return; mouseDown = true; send("d", mouse(e)); });
++document.addEventListener("mousemove", (e) => { if (mouseDown) send("m", mouse(e)); });
++document.addEventListener("mouseup", (e) => { if (mouseDown) { mouseDown = false; send("u", mouse(e)); } });
++
++// ---- Tilt (HTTPS only: phones keep motion from plain pages) ----
++// Gravity goes to the PC as the iPad reports it, in the frame of the picture
++// as the player sees it: x right, y up, z out of the screen, in g; lying flat
++// on its back reads (0, 0, -1). iPhones report that way round already;
++// Android reports the reverse.
++const secure = location.protocol === "https:";
++const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
++  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
++let tiltOn = false, tiltListening = false, lastTilt = 0;
++
++function screenAngle() {
++  if (screen.orientation && typeof screen.orientation.angle === "number") return screen.orientation.angle;
++  return typeof window.orientation === "number" ? window.orientation : 0;
++}
++
++function onMotion(e) {
++  if (!tiltOn || !connected) return;
++  const a = e.accelerationIncludingGravity;
++  if (!a || a.x === null) return;
++  const now = performance.now();
++  if (now - lastTilt < 12) return;   // at most ~80 a second
++  lastTilt = now;
++  const k = apple ? 1 / 9.80665 : -1 / 9.80665;
++  const gx = a.x * k, gy = a.y * k, gz = a.z * k;
++  // Turn the phone's own axes into the screen's, as it's now held.
++  const r = screenAngle() * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
++  const sx = gx * c - gy * s, sy = gx * s + gy * c;
++  ws.send("t " + sx.toFixed(3) + " " + sy.toFixed(3) + " " + gz.toFixed(3));
++}
++
++async function startTilt() {
++  if (typeof DeviceMotionEvent !== "undefined" &&
++      typeof DeviceMotionEvent.requestPermission === "function") {
++    try {
++      if (await DeviceMotionEvent.requestPermission() !== "granted") return false;
++    } catch (e) { return false; }
++  }
++  if (!tiltListening) { addEventListener("devicemotion", onMotion); tiltListening = true; }
++  return true;
++}
++
++function showTilt() {
++  tiltButton.className = tiltOn ? "on" : "";
++  tiltButton.textContent = secure ? (tiltOn ? "tilt on" : "tilt off") : "turn on tilt";
++}
++tiltButton.addEventListener("click", async (e) => {
++  e.preventDefault();
++  if (!secure) {
++    // Same port: the PC answers HTTPS there too.
++    location.href = "https://" + location.host + "/?tilt=1";
++    return;
++  }
++  if (!tiltOn) tiltOn = await startTilt(); else tiltOn = false;
++  showTilt();
++});
++showTilt();
++// Arriving from "turn on tilt": Android can start at once; iPhones need a tap.
++if (secure && /tilt=1/.test(location.search) && !apple) startTilt().then((ok) => { tiltOn = ok; showTilt(); });
++</script>
++</body>
++</html>
+diff --git a/src/touch_remote.rs b/src/touch_remote.rs
+new file mode 100644
+index 00000000..53184f4c
+--- /dev/null
++++ b/src/touch_remote.rs
+@@ -0,0 +1,445 @@
++/*
++ * This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at https://mozilla.org/MPL/2.0/.
++ */
++//! Private fork, `--touch-remote[=PORT]`: a phone or tablet on the same
++//! network becomes the game's touchscreen. touchHLE serves a small web page
++//! (`touch_remote.html`); the page sends its touches back over a WebSocket,
++//! as fractions of the game picture, and they reach the game as real
++//! multi-touch, like an iPad's. Faint dots on the PC show where the fingers
++//! are, since the phone shows no picture.
++//!
++//! The phone's tilt comes too, over HTTPS only (phone browsers only give a
++//! page motion data on a secure connection): the same port answers both, told
++//! apart by the first byte. The certificate is self-signed, made once and kept
++//! in `touchHLE_remote_cert.txt`, so the phone's warning is accepted once for
++//! every game. Its gravity becomes the iPad's accelerometer
++//! ([crate::window::Window::get_acceleration]).
++//!
++//! A hand-made WebSocket on `std::net` (rustls for the HTTPS). The server runs
++//! on its own threads and hands touches to the window through a channel, which
++//! [crate::window::Window::poll_for_events] drains.
++
++use std::collections::HashMap;
++use std::io::{ErrorKind, Read, Write};
++use std::net::{TcpListener, TcpStream, UdpSocket};
++use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
++use std::sync::mpsc::{channel, Receiver, Sender};
++use std::sync::{Arc, Mutex};
++use std::time::{Duration, Instant};
++
++const CERT_FILE: &str = "touchHLE_remote_cert.txt";
++/// How long a tilt reading counts, after which the game's other tilt (the
++/// pad's, or none) comes back.
++const TILT_FRESH: Duration = Duration::from_millis(500);
++
++pub const DEFAULT_PORT: u16 = 8765;
++
++const PAGE: &str = include_str!("touch_remote.html");
++
++#[derive(Copy, Clone, Debug, PartialEq, Eq)]
++pub enum Phase {
++    Down,
++    Move,
++    Up,
++}
++
++/// One touch event from the phone: the fingers that changed, each as
++/// (id, x, y) with x and y in 0..1 across the picture as the player sees it.
++pub struct RemoteTouches {
++    pub phase: Phase,
++    pub touches: Vec<(u32, f32, f32)>,
++}
++
++/// The picture's size as the player sees it (width << 32 | height), so the
++/// page can shape its touch area to match. Set by the window.
++static VIEW_SIZE: AtomicU64 = AtomicU64::new(0);
++/// Whether the finger dots are drawn.
++static ENABLED: AtomicBool = AtomicBool::new(false);
++/// Where the phone's fingers are now (0..1 of the picture), for the dots.
++static DOTS: Mutex<Vec<(f32, f32)>> = Mutex::new(Vec::new());
++static NEXT_CONNECTION: AtomicU32 = AtomicU32::new(1);
++/// The phone's gravity in the picture's frame as the player sees it (iOS
++/// convention: x right, y up, z out of the screen, in g), and when it came.
++static TILT: Mutex<Option<([f32; 3], Instant)>> = Mutex::new(None);
++
++/// The phone's latest gravity reading, if fresh (see [TILT]).
++pub fn tilt() -> Option<[f32; 3]> {
++    let tilt = *TILT.lock().unwrap();
++    tilt.filter(|(_, at)| at.elapsed() < TILT_FRESH).map(|(g, _)| g)
++}
++
++pub fn set_view_size(w: u32, h: u32) {
++    VIEW_SIZE.store(((w as u64) << 32) | h as u64, Ordering::Relaxed);
++}
++
++pub fn set_dots(dots: Vec<(f32, f32)>) {
++    *DOTS.lock().unwrap() = dots;
++}
++
++/// The finger dots to draw, if the remote is on.
++pub fn dots() -> Vec<(f32, f32)> {
++    if !ENABLED.load(Ordering::Relaxed) {
++        return Vec::new();
++    }
++    DOTS.lock().unwrap().clone()
++}
++
++/// Start the server. Returns the channel the touches arrive on, or None if
++/// the port couldn't be opened (the game runs on without it).
++pub fn start(port: u16) -> Option<Receiver<RemoteTouches>> {
++    let listener = match TcpListener::bind(("0.0.0.0", port)) {
++        Ok(l) => l,
++        Err(e) => {
++            log!("Touch remote: couldn't listen on port {}: {}", port, e);
++            return None;
++        }
++    };
++    ENABLED.store(true, Ordering::Relaxed);
++    match local_ip() {
++        Some(ip) => {
++            log!("Touch remote: on the phone, open http://{}:{}/", ip, port);
++        }
++        None => {
++            log!("Touch remote: listening on port {} (open http://<this PC's IP>:{}/)", port, port);
++        }
++    }
++    let tls = tls_config();
++    let (tx, rx) = channel();
++    std::thread::Builder::new()
++        .name("touch-remote".into())
++        .spawn(move || {
++            for stream in listener.incoming() {
++                let Ok(stream) = stream else { continue };
++                let tx = tx.clone();
++                let tls = tls.clone();
++                let _ = std::thread::Builder::new()
++                    .name("touch-remote-conn".into())
++                    .spawn(move || accept(stream, tls, tx));
++            }
++        })
++        .ok()?;
++    Some(rx)
++}
++
++/// A connection, plain or TLS.
++trait Conn: Read + Write {
++    fn tcp(&self) -> &TcpStream;
++}
++impl Conn for TcpStream {
++    fn tcp(&self) -> &TcpStream {
++        self
++    }
++}
++impl Conn for rustls::StreamOwned<rustls::ServerConnection, TcpStream> {
++    fn tcp(&self) -> &TcpStream {
++        &self.sock
++    }
++}
++
++fn accept(stream: TcpStream, tls: Option<Arc<rustls::ServerConfig>>, tx: Sender<RemoteTouches>) {
++    let _ = stream.set_nodelay(true);
++    let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
++    let mut first = [0u8; 1];
++    // 0x16 starts a TLS handshake; "G" a plain GET.
++    if matches!(stream.peek(&mut first), Ok(1)) && first[0] == 0x16 {
++        let Some(config) = tls else { return };
++        let Ok(conn) = rustls::ServerConnection::new(config) else { return };
++        handle_connection(rustls::StreamOwned::new(conn, stream), tx, true);
++    } else {
++        handle_connection(stream, tx, false);
++    }
++}
++
++/// The HTTPS settings, with the saved certificate (made now if there is none
++/// for this PC's address).
++fn tls_config() -> Option<Arc<rustls::ServerConfig>> {
++    let ip = local_ip().map(|ip| ip.to_string()).unwrap_or_else(|| "127.0.0.1".into());
++    let path = crate::paths::user_data_base_path().join(CERT_FILE);
++    let saved = std::fs::read_to_string(&path).ok().and_then(|text| {
++        let mut lines = text.lines();
++        (lines.next()? == ip).then_some(())?;
++        Some((from_hex(lines.next()?)?, from_hex(lines.next()?)?))
++    });
++    let (cert, key) = match saved {
++        Some(pair) => pair,
++        None => {
++            let made = rcgen::generate_simple_self_signed(vec![ip.clone(), "localhost".into()]).ok()?;
++            let pair = (made.cert.der().to_vec(), made.key_pair.serialize_der());
++            let text = format!("{}\n{}\n{}\n", ip, to_hex(&pair.0), to_hex(&pair.1));
++            if let Err(e) = std::fs::write(&path, text) {
++                log!("Touch remote: couldn't save {:?}: {}", path, e);
++            }
++            pair
++        }
++    };
++    let key = rustls::pki_types::PrivateKeyDer::Pkcs8(key.into());
++    let cert = rustls::pki_types::CertificateDer::from(cert);
++    let config = rustls::ServerConfig::builder_with_provider(Arc::new(
++        rustls::crypto::ring::default_provider(),
++    ))
++    .with_safe_default_protocol_versions()
++    .ok()?
++    .with_no_client_auth()
++    .with_single_cert(vec![cert], key);
++    match config {
++        Ok(c) => Some(Arc::new(c)),
++        Err(e) => {
++            log!("Touch remote: no HTTPS (so no tilt): {}", e);
++            None
++        }
++    }
++}
++
++fn to_hex(bytes: &[u8]) -> String {
++    bytes.iter().map(|b| format!("{:02x}", b)).collect()
++}
++
++fn from_hex(text: &str) -> Option<Vec<u8>> {
++    (0..text.len())
++        .step_by(2)
++        .map(|i| u8::from_str_radix(text.get(i..i + 2)?, 16).ok())
++        .collect()
++}
++
++/// This PC's address on the local network: the one the OS would send from to
++/// reach outside. A UDP "connect" sends nothing; it only picks the route.
++fn local_ip() -> Option<std::net::IpAddr> {
++    let socket = UdpSocket::bind("0.0.0.0:0").ok()?;
++    socket.connect("8.8.8.8:80").ok()?;
++    Some(socket.local_addr().ok()?.ip())
++}
++
++fn handle_connection<S: Conn>(mut stream: S, tx: Sender<RemoteTouches>, secure: bool) {
++    // Read the request head.
++    let mut head = Vec::new();
++    let mut buf = [0u8; 2048];
++    while !head.windows(4).any(|w| w == b"\r\n\r\n") {
++        match stream.read(&mut buf) {
++            Ok(0) | Err(_) => return,
++            Ok(n) => head.extend_from_slice(&buf[..n]),
++        }
++        if head.len() > 16384 {
++            return;
++        }
++    }
++    let split = head.windows(4).position(|w| w == b"\r\n\r\n").unwrap() + 4;
++    let leftover = head[split..].to_vec();
++    let text = String::from_utf8_lossy(&head[..split]).into_owned();
++    let mut lines = text.lines();
++    let request = lines.next().unwrap_or("");
++    let path = request.split(' ').nth(1).unwrap_or("/");
++    let headers: HashMap<String, String> = lines
++        .filter_map(|l| l.split_once(':'))
++        .map(|(k, v)| (k.trim().to_ascii_lowercase(), v.trim().to_string()))
++        .collect();
++
++    if let Some(key) = headers.get("sec-websocket-key") {
++        let accept = base64(&sha1(format!("{}258EAFA5-E914-47DA-95CA-C5AB0DC85B11", key).as_bytes()));
++        let reply = format!(
++            "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: {}\r\n\r\n",
++            accept
++        );
++        if stream.write_all(reply.as_bytes()).is_ok() && stream.flush().is_ok() {
++            websocket(stream, leftover, tx, secure);
++        }
++        return;
++    }
++
++    let (status, kind, body) = if path == "/" || path.starts_with("/?") {
++        ("200 OK", "text/html; charset=utf-8", PAGE.as_bytes())
++    } else {
++        ("404 Not Found", "text/plain", &b"not found"[..])
++    };
++    let reply = format!(
++        "HTTP/1.1 {}\r\nContent-Type: {}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",
++        status,
++        kind,
++        body.len()
++    );
++    let _ = stream.write_all(reply.as_bytes());
++    let _ = stream.write_all(body);
++    let _ = stream.flush();
++}
++
++fn send_text(stream: &mut impl Write, text: &str) -> bool {
++    let bytes = text.as_bytes();
++    let mut frame = vec![0x81u8];
++    if bytes.len() < 126 {
++        frame.push(bytes.len() as u8);
++    } else {
++        frame.push(126);
++        frame.extend_from_slice(&(bytes.len() as u16).to_be_bytes());
++    }
++    frame.extend_from_slice(bytes);
++    stream.write_all(&frame).is_ok() && stream.flush().is_ok()
++}
++
++fn websocket<S: Conn>(mut stream: S, mut data: Vec<u8>, tx: Sender<RemoteTouches>, secure: bool) {
++    let connection = NEXT_CONNECTION.fetch_add(1, Ordering::Relaxed);
++    log!(
++        "Touch remote: phone {} connected from {:?}{}",
++        connection,
++        stream.tcp().peer_addr().ok(),
++        if secure { " (HTTPS, tilt allowed)" } else { "" }
++    );
++    // A short timeout so the picture's shape can be resent when it changes.
++    let _ = stream.tcp().set_read_timeout(Some(Duration::from_millis(100)));
++    let mut sent_view = 0u64;
++    // The fingers down, with their last positions, to lift on disconnect.
++    let mut down: HashMap<u32, (f32, f32)> = HashMap::new();
++    let mut buf = [0u8; 4096];
++    'outer: loop {
++        let view = VIEW_SIZE.load(Ordering::Relaxed);
++        if view != sent_view && view != 0 {
++            sent_view = view;
++            if !send_text(&mut stream, &format!("v {} {}", view >> 32, view & 0xffff_ffff)) {
++                break;
++            }
++        }
++        // Parse every whole frame in the buffer.
++        loop {
++            let Some((opcode, payload, used)) = parse_frame(&data) else { break };
++            data.drain(..used);
++            match opcode {
++                0x1 => {
++                    let text = String::from_utf8_lossy(&payload);
++                    if let Some(rest) = text.strip_prefix("t ") {
++                        let g: Vec<f32> = rest.split(' ').filter_map(|v| v.parse().ok()).collect();
++                        if let [x, y, z] = g[..] {
++                            let mut tilt = TILT.lock().unwrap();
++                            if tilt.is_none() {
++                                log!("Touch remote: tilt arriving, first ({}, {}, {})", x, y, z);
++                            }
++                            *tilt = Some(([x, y, z], Instant::now()));
++                        }
++                    } else if let Some(rest) = text.strip_prefix("p ") {
++                        // Latency ping: echo it.
++                        if !send_text(&mut stream, &format!("P {}", rest)) {
++                            break 'outer;
++                        }
++                    } else if let Some(event) = parse_touches(&text, connection) {
++                        for &(id, x, y) in &event.touches {
++                            if event.phase == Phase::Up {
++                                down.remove(&id);
++                            } else {
++                                down.insert(id, (x, y));
++                            }
++                        }
++                        if tx.send(event).is_err() {
++                            break 'outer;
++                        }
++                    }
++                }
++                0x8 => break 'outer,
++                0x9 => {
++                    let mut frame = vec![0x8a, payload.len().min(125) as u8];
++                    frame.extend_from_slice(&payload[..payload.len().min(125)]);
++                    let _ = stream.write_all(&frame);
++                    let _ = stream.flush();
++                }
++                _ => (),
++            }
++        }
++        match stream.read(&mut buf) {
++            Ok(0) => break,
++            Ok(n) => data.extend_from_slice(&buf[..n]),
++            Err(e) if matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => (),
++            Err(_) => break,
++        }
++    }
++    if !down.is_empty() {
++        let touches = down.into_iter().map(|(id, (x, y))| (id, x, y)).collect();
++        let _ = tx.send(RemoteTouches { phase: Phase::Up, touches });
++    }
++    log!("Touch remote: phone {} disconnected", connection);
++}
++
++/// One whole client frame from the start of `data`: (opcode, unmasked
++/// payload, bytes used), or None if more bytes are needed.
++fn parse_frame(data: &[u8]) -> Option<(u8, Vec<u8>, usize)> {
++    if data.len() < 2 {
++        return None;
++    }
++    let opcode = data[0] & 0x0f;
++    let masked = data[1] & 0x80 != 0;
++    let mut len = (data[1] & 0x7f) as usize;
++    let mut at = 2;
++    if len == 126 {
++        if data.len() < 4 {
++            return None;
++        }
++        len = u16::from_be_bytes([data[2], data[3]]) as usize;
++        at = 4;
++    } else if len == 127 {
++        if data.len() < 10 {
++            return None;
++        }
++        len = u64::from_be_bytes(data[2..10].try_into().unwrap()) as usize;
++        at = 10;
++    }
++    let mask = if masked {
++        if data.len() < at + 4 {
++            return None;
++        }
++        let m = [data[at], data[at + 1], data[at + 2], data[at + 3]];
++        at += 4;
++        Some(m)
++    } else {
++        None
++    };
++    if data.len() < at + len {
++        return None;
++    }
++    let mut payload = data[at..at + len].to_vec();
++    if let Some(m) = mask {
++        for (i, b) in payload.iter_mut().enumerate() {
++            *b ^= m[i % 4];
++        }
++    }
++    Some((opcode, payload, at + len))
++}
++
++/// "d id,x,y id,x,y" (down), "m ..." (move) or "u ..." (up).
++fn parse_touches(text: &str, connection: u32) -> Option<RemoteTouches> {
++    let mut parts = text.split(' ');
++    let phase = match parts.next()? {
++        "d" => Phase::Down,
++        "m" => Phase::Move,
++        "u" => Phase::Up,
++        _ => return None,
++    };
++    let touches: Vec<_> = parts
++        .filter_map(|t| {
++            let mut f = t.split(',');
++            let id: u32 = f.next()?.parse().ok()?;
++            let x: f32 = f.next()?.parse().ok()?;
++            let y: f32 = f.next()?.parse().ok()?;
++            Some(((connection << 16) | (id & 0xffff), x.clamp(0.0, 1.0), y.clamp(0.0, 1.0)))
++        })
++        .collect();
++    if touches.is_empty() {
++        return None;
++    }
++    Some(RemoteTouches { phase, touches })
++}
++
++fn sha1(data: &[u8]) -> Vec<u8> {
++    use sha1::Digest;
++    sha1::Sha1::digest(data).to_vec()
++}
++
++fn base64(data: &[u8]) -> String {
++    const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
++    let mut out = String::new();
++    for chunk in data.chunks(3) {
++        let b = [chunk[0], *chunk.get(1).unwrap_or(&0), *chunk.get(2).unwrap_or(&0)];
++        let n = ((b[0] as u32) << 16) | ((b[1] as u32) << 8) | b[2] as u32;
++        out.push(T[(n >> 18) as usize & 63] as char);
++        out.push(T[(n >> 12) as usize & 63] as char);
++        out.push(if chunk.len() > 1 { T[(n >> 6) as usize & 63] as char } else { '=' });
++        out.push(if chunk.len() > 2 { T[n as usize & 63] as char } else { '=' });
++    }
++    out
++}
+diff --git a/src/window.rs b/src/window.rs
+index e1afeec9..405c5b46 100644
+--- a/src/window.rs
++++ b/src/window.rs
+@@ -195,6 +195,8 @@ pub enum FingerId {
+     PadCursor,
+     Mouse,
+     Touch(i64),
++    /// Private fork: a `--touch-remote` phone's finger.
++    Remote(u32),
+     VirtualCursor,
+     ButtonToTouch(crate::options::Button),
+     StickToTouch,
+@@ -315,6 +317,10 @@ pub struct Window {
+     event_pump: sdl2::EventPump,
+     event_queue: VecDeque<Event>,
+     last_polled: Instant,
++    /// Private fork, `--touch-remote`: touches from the phone, and where its
++    /// fingers are now (0..1 of the picture).
++    touch_remote: Option<std::sync::mpsc::Receiver<crate::touch_remote::RemoteTouches>>,
++    remote_fingers: HashMap<u32, (f32, f32)>,
+     /// Private fork: --hide-cursor.
+     last_mouse_motion: Instant,
+     idle_cursor_hidden: bool,
+@@ -565,6 +571,8 @@ impl Window {
+             event_pump,
+             event_queue: VecDeque::new(),
+             last_polled: Instant::now() - Duration::from_secs(1),
++            touch_remote: options.touch_remote.and_then(crate::touch_remote::start),
++            remote_fingers: HashMap::new(),
+             last_mouse_motion: Instant::now(),
+             idle_cursor_hidden: false,
+             high_priority_event: None,
+@@ -701,6 +709,8 @@ impl Window {
+         }
+         self.last_polled = now;
+ 
++        self.poll_touch_remote();
++
+         // Private fork: hide the pointer once the mouse has been still a while
+         // (--mouse-to-swipe hides it itself).
+         if options.hide_cursor > 0.0
+@@ -1434,6 +1444,9 @@ impl Window {
+     /// Get the real or simulated accelerometer output.
+     /// See also [crate::frameworks::uikit::ui_accelerometer].
+     pub fn get_acceleration(&self, options: &Options) -> (f32, f32, f32) {
++        if let Some(g) = self.phone_acceleration() {
++            return g;
++        }
+         if let Some(degrees) = options.right_stick_tilt {
+             return self.steering_wheel_acceleration(options, degrees);
+         }
+@@ -1499,6 +1512,16 @@ impl Window {
+         (x, y, z)
+     }
+ 
++    /// Private fork, `--touch-remote`: the phone's own tilt, while it sends
++    /// it. The phone gives gravity as the player sees the picture (y up);
++    /// turn that into the device's axes as touches are (y down there).
++    pub fn phone_acceleration(&self) -> Option<(f32, f32, f32)> {
++        self.touch_remote.as_ref()?;
++        let [x, y, z] = crate::touch_remote::tilt()?;
++        let [dx, dy] = self.rotation_matrix().inverse().unwrap().transform([x, -y]);
++        Some((dx, -dy, z))
++    }
++
+     /// Private fork, `--right-stick-tilt`: the device stands upright in
+     /// portrait, turned like a steering wheel by the right stick's (or a
+     /// right-drag's) left/right, up to `degrees` each way. Turning it
+@@ -2259,6 +2282,48 @@ impl Window {
+         }
+     }
+ 
++    /// Private fork, `--touch-remote`: turn the phone's touches into the
++    /// app's own touches, as a real touchscreen's are.
++    fn poll_touch_remote(&mut self) {
++        let Some(rx) = &self.touch_remote else { return };
++        let (w, h) = self.view_size();
++        crate::touch_remote::set_view_size(w, h);
++        let mut events = Vec::new();
++        while let Ok(e) = rx.try_recv() {
++            events.push(e);
++        }
++        if events.is_empty() {
++            return;
++        }
++        use crate::touch_remote::Phase;
++        for e in events {
++            let mut map = HashMap::new();
++            for (id, x, y) in e.touches {
++                // A move or lift of a finger the game never saw go down (or a
++                // second down) would confuse it: skip those.
++                let known = self.remote_fingers.contains_key(&id);
++                if (e.phase == Phase::Down) == known {
++                    continue;
++                }
++                if e.phase == Phase::Up {
++                    self.remote_fingers.remove(&id);
++                } else {
++                    self.remote_fingers.insert(id, (x, y));
++                }
++                map.insert(FingerId::Remote(id), self.view_to_app((x * w as f32, y * h as f32)));
++            }
++            if map.is_empty() {
++                continue;
++            }
++            self.event_queue.push_back(match e.phase {
++                Phase::Down => Event::TouchesDown(map),
++                Phase::Move => Event::TouchesMove(map),
++                Phase::Up => Event::TouchesUp(map),
++            });
++        }
++        crate::touch_remote::set_dots(self.remote_fingers.values().copied().collect());
++    }
++
+     /// Private fork, `--deflex-pad`: show or hide the menu pointer. Hiding it
+     /// lifts its finger.
+     pub fn set_pad_cursor_enabled(&mut self, on: bool) {
+diff --git a/touchHLE_options.txt b/touchHLE_options.txt
+index 2acffcdc..1e8c7fb8 100644
+--- a/touchHLE_options.txt
++++ b/touchHLE_options.txt
+@@ -7,25 +7,25 @@
+ #   --exit-button=                          pause: Exit; main menu: quit
+ # Lines starting with # are ignored.
+ 
+-uk.co.llamasoft.gridrunner: --alloc-padding=16 --device-family=ipad --disable-analog-stick-tilt-controls --stick-to-icade --icade-analog=0.12,1.782 --mouse-to-swipe=1 --swipe-origin=384,620 --button-to-touch=A,384,800 --button-to-touch=Y,384,432 --button-to-touch=X,384,432 --button-to-touch=DPadLeft,58,432 --button-to-touch=DPadRight,710,432 --button-to-touch=Start,384,307 --button-to-rotate=RightShoulder --rotate-three-ways --upright-landscape-right --exit-button=Back --landscape-button-to-touch=Start,512,285 --deadzone=0.18 --dpi-aware --nearest-present --nearest-textures --smooth-render-textures --sharp-scaling --bezel=gridrunner_bezel.png --move-to-margin=60,6,190,62 --move-to-margin=250,6,295,62 --move-to-margin=600,6,168,62 --fullscreen --record-scores --record-achievements --quit-button=B --speed-adjust
++uk.co.llamasoft.gridrunner: --alloc-padding=16 --device-family=ipad --disable-analog-stick-tilt-controls --stick-to-icade --icade-analog=0.12,1.782 --mouse-to-swipe=1 --swipe-origin=384,620 --button-to-touch=A,384,800 --button-to-touch=Y,384,432 --button-to-touch=X,384,432 --button-to-touch=DPadLeft,58,432 --button-to-touch=DPadRight,710,432 --button-to-touch=Start,384,307 --button-to-rotate=RightShoulder --rotate-three-ways --upright-landscape-right --exit-button=Back --landscape-button-to-touch=Start,512,285 --deadzone=0.18 --dpi-aware --nearest-present --nearest-textures --smooth-render-textures --sharp-scaling --bezel=gridrunner_bezel.png --move-to-margin=60,6,190,62 --move-to-margin=250,6,295,62 --move-to-margin=600,6,168,62 --fullscreen --record-scores --record-achievements --quit-button=B --speed-adjust --touch-remote
+ 
+ # Five A Day (testing)
+-uk.co.llamasoft.tp: --alloc-padding=16 --device-family=ipad --dpi-aware --sharp-scaling --stick-to-icade --deadzone=0.18 --button-to-touch=A,384,512 --button-to-touch=Start,384,150 --exit-button=Back --bezel=fiveaday_bezel.png --fake-classes=OF --record-scores --record-achievements --quit-button=B
++uk.co.llamasoft.tp: --alloc-padding=16 --device-family=ipad --dpi-aware --sharp-scaling --stick-to-icade --deadzone=0.18 --button-to-touch=A,384,512 --button-to-touch=Start,384,150 --exit-button=Back --bezel=fiveaday_bezel.png --fake-classes=OF --record-scores --record-achievements --quit-button=B --touch-remote
+ 
+ # Deflex (testing)
+-uk.co.llamasoft.deflex: --alloc-padding=16 --device-family=ipad --dpi-aware --sharp-scaling --ambient-bars --deflex-pad --disable-analog-stick-tilt-controls --fake-classes=OF --record-scores --record-achievements
++uk.co.llamasoft.deflex: --alloc-padding=16 --device-family=ipad --dpi-aware --sharp-scaling --ambient-bars --deflex-pad --disable-analog-stick-tilt-controls --fake-classes=OF --record-scores --record-achievements --touch-remote
+ 
+ # Super Ox Wars (testing)
+-uk.co.llamasoft.sf: --alloc-padding=16 --device-family=ipad --dpi-aware --sharp-scaling --stick-to-icade --icade-analog=0.18,1.2 --deadzone=0.18 --button-to-touch=A,384,748 --button-to-touch=Start,384,135 --exit-button=Back --audio-resampler=bsinc24 --bezel=superoxwars_bezel.png --record-scores --record-achievements --quit-button=B --speed-adjust
++uk.co.llamasoft.sf: --alloc-padding=16 --device-family=ipad --dpi-aware --sharp-scaling --stick-to-icade --icade-analog=0.18,1.2 --deadzone=0.18 --button-to-touch=A,384,748 --button-to-touch=Start,384,135 --exit-button=Back --audio-resampler=bsinc24 --bezel=superoxwars_bezel.png --record-scores --record-achievements --quit-button=B --speed-adjust --touch-remote
+ 
+ # Caverns of Minos (testing)
+-uk.co.llamasoft.minos: --alloc-padding=16 --device-family=ipad --dpi-aware --sharp-scaling --stick-to-icade --deadzone=0.18 --minos-pad --right-stick-tilt --fake-classes=OF --edge-bars=10 --edge-bars-texture=minos_wall.png,2.6 --ambient-bars --record-scores --record-achievements
++uk.co.llamasoft.minos: --alloc-padding=16 --device-family=ipad --dpi-aware --sharp-scaling --stick-to-icade --deadzone=0.18 --minos-pad --right-stick-tilt --fake-classes=OF --edge-bars=10 --edge-bars-texture=minos_wall.png,2.6 --ambient-bars --record-scores --record-achievements --touch-remote
+ 
+ # Goat Up
+-uk.co.llamasoft.Goat: --alloc-padding=16 --device-family=ipad --dpi-aware --sharp-scaling --fake-classes=OF --goat-pad --left-stick-tilt=20 --deadzone=0.12 --starfield-bars --record-scores --record-achievements
++uk.co.llamasoft.Goat: --alloc-padding=16 --device-family=ipad --dpi-aware --sharp-scaling --fake-classes=OF --goat-pad --left-stick-tilt=20 --deadzone=0.12 --starfield-bars --record-scores --record-achievements --touch-remote
+ # Goat Up 2
+-co.uk.llamasoft.Grunt: --alloc-padding=16 --device-family=ipad --dpi-aware --sharp-scaling --audio-resampler=bsinc24 --volume=0.5 --goat2-pad --left-stick-tilt=20 --deadzone=0.12 --starfield-bars=warp --trim-edges=2 --record-scores
++co.uk.llamasoft.Grunt: --alloc-padding=16 --device-family=ipad --dpi-aware --sharp-scaling --audio-resampler=bsinc24 --volume=0.5 --goat2-pad --left-stick-tilt=20 --deadzone=0.12 --starfield-bars=warp --trim-edges=2 --record-scores --touch-remote
+ # Minotaur Rescue (iOS)
+-uk.co.llamasoft.minorescue: --device-family=ipad --dpi-aware --sharp-scaling --fake-classes=OF --audio-resampler=bsinc24 --alloc-padding=16 --ambient-bars --fullscreen --rescue-pad --rescue-turn-fix --disable-analog-stick-tilt-controls --record-scores --record-achievements --rescue-direct-stick --rescue-keep-speed --rescue-turn-speed=1.75
++uk.co.llamasoft.minorescue: --device-family=ipad --dpi-aware --sharp-scaling --fake-classes=OF --audio-resampler=bsinc24 --alloc-padding=16 --ambient-bars --fullscreen --rescue-pad --rescue-turn-fix --disable-analog-stick-tilt-controls --record-scores --record-achievements --rescue-direct-stick --rescue-keep-speed --rescue-turn-speed=1.75 --touch-remote
+ # Minotron 2112 (iOS)
+-uk.co.llamasoft.minotron: --alloc-padding=16 --device-family=ipad --dpi-aware --sharp-scaling --fake-classes=OF --audio-resampler=bsinc24 --ambient-bars --fullscreen --minotron-pad --disable-analog-stick-tilt-controls --record-scores --record-achievements --speed-adjust
++uk.co.llamasoft.minotron: --alloc-padding=16 --device-family=ipad --dpi-aware --sharp-scaling --fake-classes=OF --audio-resampler=bsinc24 --ambient-bars --fullscreen --minotron-pad --disable-analog-stick-tilt-controls --record-scores --record-achievements --speed-adjust --touch-remote

@@ -1,0 +1,212 @@
+From d9eef2c278b2bcb3390537336444bd2c4b687209 Mon Sep 17 00:00:00 2001
+From: John <326213404+jedeyesniv-art@users.noreply.github.com>
+Date: Sat, 31 Oct 2026 21:50:27 +0000
+Subject: [PATCH 56/64] Private fork: --alloc-padding, fixing tiny pops in the
+ games' own mixers
+
+Llamasoft's mixers read a sample or two past the end of what they were
+given. The allocator packed blocks tightly, so they played the next block's
+bytes as pops, mostly on short high notes, at a different spot each time
+(Minotaur Rescue's intro tinkle; heard in Minotron, Five A Day and Super
+Ox Wars too). --alloc-padding=16 leaves 16 zeroed bytes after every block,
+as the iPad's spare space usually is; on for all nine games.
+
+Also for the sound sweep: TOUCHHLE_DUMP_AUDIO=file saves an Audio Unit's
+samples (and file.slices, each slice's start and length), and a log line
+when an Audio Unit's source runs dry.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ OPTIONS_HELP.txt                           |  7 +++++++
+ src/environment.rs                         |  1 +
+ src/frameworks/audio_toolbox/audio_unit.rs | 23 +++++++++++++++++++++-
+ src/mem.rs                                 | 10 +++++++++-
+ src/options.rs                             |  6 ++++++
+ touchHLE_options.txt                       | 18 ++++++++---------
+ 6 files changed, 54 insertions(+), 11 deletions(-)
+
+diff --git a/OPTIONS_HELP.txt b/OPTIONS_HELP.txt
+index 1a28cc70..b7620ae2 100644
+--- a/OPTIONS_HELP.txt
++++ b/OPTIONS_HELP.txt
+@@ -130,6 +130,13 @@ View options:
+         FACTOR, from 0 to 1: e.g. --volume=0.5 halves it (Goat Up 2's mix is
+         very loud).
+ 
++    --alloc-padding=BYTES
++        (Private fork.) Leaves BYTES (rounded up to 16) of zeroed space after
++        every memory block. Games whose own mixers read a little past the end
++        of what they were given (Minotaur Rescue, and others of Llamasoft's)
++        otherwise play the next block's bytes as tiny pops, mostly on short
++        high notes; on the iPad that space is usually zero.
++
+     --starfield-bars
+         (Private fork, Goat Up.) Fills the bars beside the picture with
+         falling stars on black, like the game's own background: soft dim dots
+diff --git a/src/environment.rs b/src/environment.rs
+index 420835fa..320a3573 100644
+--- a/src/environment.rs
++++ b/src/environment.rs
+@@ -431,6 +431,7 @@ impl Environment {
+                 .starts_with("com.go.starwave.CritterCrunch");
+         // We always reset this flag depending on which game is launched.
+         mem.zero_memory_on_free = !is_spore && !is_critter_crunch;
++        mem.alloc_padding = options.alloc_padding;
+         if is_spore {
+             log!("Applying game-specific hack for Spore Origins: zeroing memory on alloc instead of free.");
+         }
+diff --git a/src/frameworks/audio_toolbox/audio_unit.rs b/src/frameworks/audio_toolbox/audio_unit.rs
+index ca778152..e7d7234b 100644
+--- a/src/frameworks/audio_toolbox/audio_unit.rs
++++ b/src/frameworks/audio_toolbox/audio_unit.rs
+@@ -10,7 +10,7 @@
+ use std::time::Instant;
+ 
+ use crate::audio::openal::al_types::{ALuint, ALvoid};
+-use crate::audio::openal::{AL_BUFFERS_PROCESSED, AL_PLAYING, AL_SOURCE_STATE};
++use crate::audio::openal::{AL_BUFFERS_PROCESSED, AL_PLAYING, AL_SOURCE_STATE, AL_STOPPED};
+ 
+ use crate::abi::CallFromHost;
+ use crate::dyld::FunctionExports;
+@@ -448,6 +448,22 @@ pub fn render_audio_unit(env: &mut Environment, audio_unit: AudioUnit) {
+         let (al_format, _sample_rate, processed_data) =
+             decode_buffer(&env.mem, &stream_format, buffer1Data.cast(), buffer_size);
+ 
++        // Private fork: TOUCHHLE_DUMP_AUDIO=file appends the app's samples,
++        // as they reach OpenAL, to that file (for measuring the mix)
++        if let Ok(path) = std::env::var("TOUCHHLE_DUMP_AUDIO") {
++            use std::io::Write;
++            if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
++                let start = f.metadata().map_or(0, |m| m.len()) / actual_bytes_per_frame as u64;
++                let _ = f.write_all(&processed_data);
++                // and each slice's first frame and length to file.slices
++                if let Ok(mut s) =
++                    std::fs::OpenOptions::new().create(true).append(true).open(format!("{path}.slices"))
++                {
++                    let _ = writeln!(s, "{start} {number_frames}");
++                }
++            }
++        }
++
+         unsafe {
+             // Get an unqueued buffer or create a new one
+             let al_buffer = al_buffers.pop().unwrap_or_else(|| {
+@@ -468,6 +484,11 @@ pub fn render_audio_unit(env: &mut Environment, audio_unit: AudioUnit) {
+             let mut al_source_state = 0;
+             context.GetSourcei(al_source, AL_SOURCE_STATE, &mut al_source_state);
+             if al_source_state != AL_PLAYING {
++                // Private fork: after the first start, a stopped source means
++                // the queue ran dry (a gap, heard as a pop)
++                if al_source_state == AL_STOPPED {
++                    log!("Audio unit underrun: source ran dry, restarting ({} frames were queued)", queued_frames);
++                }
+                 context.SourcePlay(al_source);
+             }
+ 
+diff --git a/src/mem.rs b/src/mem.rs
+index c9205ead..2e0e3988 100644
+--- a/src/mem.rs
++++ b/src/mem.rs
+@@ -253,6 +253,10 @@ pub struct Mem {
+     /// Right now only one game, Spore Origin, is setting this value to `false`
+     /// via a game-specific hack. See [crate::Environment] for more info.
+     pub(super) zero_memory_on_free: bool,
++
++    /// Private fork: see `--alloc-padding=` in OPTIONS_HELP.txt: zeroed
++    /// bytes left after every allocation.
++    pub alloc_padding: GuestUSize,
+ }
+ 
+ impl Drop for Mem {
+@@ -299,6 +303,7 @@ impl Mem {
+             vm_allocator,
+             heap_allocator: None,
+             zero_memory_on_free: true,
++            alloc_padding: 0,
+         }
+     }
+ 
+@@ -534,8 +539,11 @@ impl Mem {
+         heap: Option<&mut HeapAllocator>,
+         size: GuestUSize,
+     ) -> MutVoidPtr {
++        // Private fork: --alloc-padding (games whose mixers read just past
++        // the end of a sound played the next block's bytes as pops)
++        let pad = self.alloc_padding;
+         let (vm, heap) = self.allocators_mut(heap);
+-        let alloc = match heap.alloc(vm, size) {
++        let alloc = match heap.alloc(vm, size + pad) {
+             None => {
+                 panic!("Could not find large enough chunk to allocate {size:#x} bytes")
+             }
+diff --git a/src/options.rs b/src/options.rs
+index efa02daa..5b4f9f66 100644
+--- a/src/options.rs
++++ b/src/options.rs
+@@ -144,6 +144,8 @@ pub struct Options {
+     pub audio_resampler: Option<i32>,
+     /// Private fork: see `--volume` in OPTIONS_HELP.txt.
+     pub volume: Option<f32>,
++    /// Private fork: see `--alloc-padding=` in OPTIONS_HELP.txt (bytes).
++    pub alloc_padding: u32,
+     /// Private fork: see `--two-player=` in OPTIONS_HELP.txt: the player (1
+     /// or 2) in the launcher's two-player mode.
+     pub two_player: Option<u8>,
+@@ -269,6 +271,7 @@ impl Default for Options {
+             trim_edges: 0,
+             audio_resampler: None,
+             volume: None,
++            alloc_padding: 0,
+             two_player: None,
+             pad: None,
+             window_rect: None,
+@@ -491,6 +494,9 @@ impl Options {
+                 return Err("--volume= must be between 0 and 1".to_string());
+             }
+             self.volume = Some(volume);
++        } else if let Some(value) = arg.strip_prefix("--alloc-padding=") {
++            let bytes: u32 = value.parse().map_err(|_| "--alloc-padding= needs a number of bytes".to_string())?;
++            self.alloc_padding = bytes.next_multiple_of(16);
+         } else if arg == "--starfield-bars" {
+             self.starfield_bars = true;
+         } else if let Some(value) = arg.strip_prefix("--trim-edges=") {
+diff --git a/touchHLE_options.txt b/touchHLE_options.txt
+index 4e45c50a..56c274b3 100644
+--- a/touchHLE_options.txt
++++ b/touchHLE_options.txt
+@@ -7,25 +7,25 @@
+ #   --exit-button=                          pause: Exit; main menu: quit
+ # Lines starting with # are ignored.
+ 
+-uk.co.llamasoft.gridrunner: --device-family=ipad --disable-analog-stick-tilt-controls --stick-to-icade --icade-analog=0.1,1.35 --mouse-to-swipe=1 --swipe-origin=384,620 --button-to-touch=A,384,800 --button-to-touch=Y,384,432 --button-to-touch=X,384,432 --button-to-touch=DPadLeft,58,432 --button-to-touch=DPadRight,710,432 --button-to-touch=Start,384,307 --button-to-rotate=RightShoulder --rotate-three-ways --upright-landscape-right --exit-button=Back --landscape-button-to-touch=Start,512,285 --deadzone=0.18 --dpi-aware --nearest-present --nearest-textures --smooth-render-textures --sharp-scaling --bezel=gridrunner_bezel.png --move-to-margin=60,6,190,62 --move-to-margin=250,6,295,62 --move-to-margin=600,6,168,62 --fullscreen --record-scores --record-achievements
++uk.co.llamasoft.gridrunner: --alloc-padding=16 --device-family=ipad --disable-analog-stick-tilt-controls --stick-to-icade --icade-analog=0.1,1.35 --mouse-to-swipe=1 --swipe-origin=384,620 --button-to-touch=A,384,800 --button-to-touch=Y,384,432 --button-to-touch=X,384,432 --button-to-touch=DPadLeft,58,432 --button-to-touch=DPadRight,710,432 --button-to-touch=Start,384,307 --button-to-rotate=RightShoulder --rotate-three-ways --upright-landscape-right --exit-button=Back --landscape-button-to-touch=Start,512,285 --deadzone=0.18 --dpi-aware --nearest-present --nearest-textures --smooth-render-textures --sharp-scaling --bezel=gridrunner_bezel.png --move-to-margin=60,6,190,62 --move-to-margin=250,6,295,62 --move-to-margin=600,6,168,62 --fullscreen --record-scores --record-achievements
+ 
+ # Five A Day (testing)
+-uk.co.llamasoft.tp: --device-family=ipad --dpi-aware --sharp-scaling --stick-to-icade --deadzone=0.18 --button-to-touch=A,384,512 --button-to-touch=Start,384,150 --exit-button=Back --bezel=fiveaday_bezel.png --fake-classes=OF --record-scores --record-achievements
++uk.co.llamasoft.tp: --alloc-padding=16 --device-family=ipad --dpi-aware --sharp-scaling --stick-to-icade --deadzone=0.18 --button-to-touch=A,384,512 --button-to-touch=Start,384,150 --exit-button=Back --bezel=fiveaday_bezel.png --fake-classes=OF --record-scores --record-achievements
+ 
+ # Deflex (testing)
+-uk.co.llamasoft.deflex: --device-family=ipad --dpi-aware --sharp-scaling --ambient-bars --deflex-pad --disable-analog-stick-tilt-controls --fake-classes=OF --record-scores --record-achievements
++uk.co.llamasoft.deflex: --alloc-padding=16 --device-family=ipad --dpi-aware --sharp-scaling --ambient-bars --deflex-pad --disable-analog-stick-tilt-controls --fake-classes=OF --record-scores --record-achievements
+ 
+ # Super Ox Wars (testing)
+-uk.co.llamasoft.sf: --device-family=ipad --dpi-aware --sharp-scaling --stick-to-icade --icade-analog=0.15,1 --deadzone=0.18 --button-to-touch=A,384,748 --button-to-touch=Start,384,135 --exit-button=Back --audio-resampler=bsinc24 --bezel=superoxwars_bezel.png --record-scores --record-achievements
++uk.co.llamasoft.sf: --alloc-padding=16 --device-family=ipad --dpi-aware --sharp-scaling --stick-to-icade --icade-analog=0.15,1 --deadzone=0.18 --button-to-touch=A,384,748 --button-to-touch=Start,384,135 --exit-button=Back --audio-resampler=bsinc24 --bezel=superoxwars_bezel.png --record-scores --record-achievements
+ 
+ # Caverns of Minos (testing)
+-uk.co.llamasoft.minos: --device-family=ipad --dpi-aware --sharp-scaling --stick-to-icade --deadzone=0.18 --minos-pad --right-stick-tilt --fake-classes=OF --edge-bars=10 --edge-bars-texture=minos_wall.png,2.6 --ambient-bars --record-scores --record-achievements
++uk.co.llamasoft.minos: --alloc-padding=16 --device-family=ipad --dpi-aware --sharp-scaling --stick-to-icade --deadzone=0.18 --minos-pad --right-stick-tilt --fake-classes=OF --edge-bars=10 --edge-bars-texture=minos_wall.png,2.6 --ambient-bars --record-scores --record-achievements
+ 
+ # Goat Up
+-uk.co.llamasoft.Goat: --device-family=ipad --dpi-aware --sharp-scaling --fake-classes=OF --goat-pad --left-stick-tilt=20 --deadzone=0.12 --starfield-bars --record-scores --record-achievements
++uk.co.llamasoft.Goat: --alloc-padding=16 --device-family=ipad --dpi-aware --sharp-scaling --fake-classes=OF --goat-pad --left-stick-tilt=20 --deadzone=0.12 --starfield-bars --record-scores --record-achievements
+ # Goat Up 2
+-co.uk.llamasoft.Grunt: --device-family=ipad --dpi-aware --sharp-scaling --audio-resampler=bsinc24 --volume=0.5 --goat2-pad --left-stick-tilt=20 --deadzone=0.12 --starfield-bars=warp --trim-edges=2 --record-scores
++co.uk.llamasoft.Grunt: --alloc-padding=16 --device-family=ipad --dpi-aware --sharp-scaling --audio-resampler=bsinc24 --volume=0.5 --goat2-pad --left-stick-tilt=20 --deadzone=0.12 --starfield-bars=warp --trim-edges=2 --record-scores
+ # Minotaur Rescue (iOS)
+-uk.co.llamasoft.minorescue: --device-family=ipad --dpi-aware --sharp-scaling --fake-classes=OF --audio-resampler=bsinc24 --ambient-bars --fullscreen --rescue-pad --rescue-turn-fix --disable-analog-stick-tilt-controls --record-scores --record-achievements
++uk.co.llamasoft.minorescue: --device-family=ipad --dpi-aware --sharp-scaling --fake-classes=OF --audio-resampler=bsinc24 --alloc-padding=16 --ambient-bars --fullscreen --rescue-pad --rescue-turn-fix --disable-analog-stick-tilt-controls --record-scores --record-achievements
+ # Minotron 2112 (iOS)
+-uk.co.llamasoft.minotron: --device-family=ipad --dpi-aware --sharp-scaling --fake-classes=OF --audio-resampler=bsinc24 --ambient-bars --fullscreen --minotron-pad --disable-analog-stick-tilt-controls --record-scores --record-achievements
+\ No newline at end of file
++uk.co.llamasoft.minotron: --alloc-padding=16 --device-family=ipad --dpi-aware --sharp-scaling --fake-classes=OF --audio-resampler=bsinc24 --ambient-bars --fullscreen --minotron-pad --disable-analog-stick-tilt-controls --record-scores --record-achievements

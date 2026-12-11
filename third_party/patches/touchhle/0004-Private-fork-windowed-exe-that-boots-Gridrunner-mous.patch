@@ -1,0 +1,175 @@
+From a9cee33045d6056c88110e76de3907873d419183 Mon Sep 17 00:00:00 2001
+From: John <326213404+jedeyesniv-art@users.noreply.github.com>
+Date: Sun, 25 Oct 2026 00:27:39 +0100
+Subject: [PATCH 04/64] Private fork: windowed exe that boots Gridrunner, mouse
+ capture, tuned options
+
+- Release builds use the Windows GUI subsystem (no console); output still
+  goes to touchHLE_log.txt.
+- With no app given and exactly one app in touchHLE_apps, start it directly
+  instead of opening the app picker.
+- --mouse-to-swipe in fullscreen uses relative mouse mode: cursor hidden
+  everywhere and steering is unbounded.
+- touchHLE_options.txt: tuned iCade analog settings, comments trimmed.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/bin.rs           |  3 +++
+ src/lib.rs           | 30 ++++++++++++++++++++++++------
+ src/window.rs        | 20 ++++++++++++++------
+ touchHLE_options.txt | 31 ++++++-------------------------
+ 4 files changed, 47 insertions(+), 37 deletions(-)
+
+diff --git a/src/bin.rs b/src/bin.rs
+index f0c0be57..e04e6aa3 100644
+--- a/src/bin.rs
++++ b/src/bin.rs
+@@ -6,6 +6,9 @@
+ // Allow the crate to have a non-snake-case name (touchHLE).
+ // This also allows items in the crate to have non-snake-case names.
+ #![allow(non_snake_case)]
++// Private fork: release builds are a windowed app with no console; output
++// still goes to touchHLE_log.txt.
++#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+ 
+ fn main() -> Result<(), String> {
+     touchHLE::main(std::env::args())
+diff --git a/src/lib.rs b/src/lib.rs
+index 097a6f9c..e68b563f 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -126,6 +126,19 @@ fn log_panics() {
+     }));
+ }
+ 
++/// Private fork: if the apps directory holds exactly one app, its path, so it
++/// can be started without going through the app picker.
++fn only_app_in_apps_dir() -> Option<PathBuf> {
++    let dir = paths::user_data_base_path().join(paths::APPS_DIR);
++    let mut apps = std::fs::read_dir(dir).ok()?.filter_map(|entry| {
++        let path = entry.ok()?.path();
++        let ext = path.extension()?.to_str()?.to_ascii_lowercase();
++        (ext == "app" || ext == "ipa").then_some(path)
++    });
++    let app = apps.next()?;
++    apps.next().is_none().then_some(app)
++}
++
+ pub fn main<T: Iterator<Item = String>>(mut args: T) -> Result<(), String> {
+     #[cfg(not(target_os = "android"))]
+     log_panics();
+@@ -209,12 +222,17 @@ pub fn main<T: Iterator<Item = String>>(mut args: T) -> Result<(), String> {
+                 "No app specified. Use the --help flag to see command-line usage.".to_string(),
+             );
+         }
+-        echo!(
+-            "No app specified, opening app picker. Use the --help flag to see command-line usage."
+-        );
+-        let (bundle_path, mut extra_options) = environment::app_picker::app_picker(options)?;
+-        option_args.append(&mut extra_options);
+-        bundle_path
++        if let Some(only_app) = only_app_in_apps_dir() {
++            echo!("No app specified, starting the only app installed: {:?}", only_app);
++            only_app
++        } else {
++            echo!(
++                "No app specified, opening app picker. Use the --help flag to see command-line usage."
++            );
++            let (bundle_path, mut extra_options) = environment::app_picker::app_picker(options)?;
++            option_args.append(&mut extra_options);
++            bundle_path
++        }
+     };
+ 
+     // When PowerShell does tab-completion on a directory, for some reason it
+diff --git a/src/window.rs b/src/window.rs
+index da190409..2fea4b76 100644
+--- a/src/window.rs
++++ b/src/window.rs
+@@ -261,6 +261,8 @@ pub struct Window {
+     mouse_swipe_delta: (f32, f32),
+     mouse_swipe_sensitivity: f32,
+     cursor_hidden: bool,
++    /// The mouse is in relative mode (see `--mouse-to-swipe`).
++    mouse_captured: bool,
+     _sensor_ctx: sdl2::SensorSubsystem,
+     accelerometer: Option<sdl2::sensor::Sensor>,
+     virtual_cursor_last: Option<(f32, f32, bool, bool)>,
+@@ -434,6 +436,7 @@ impl Window {
+             mouse_swipe_delta: (0.0, 0.0),
+             mouse_swipe_sensitivity: options.mouse_to_swipe.unwrap_or(1.0),
+             cursor_hidden: false,
++            mouse_captured: false,
+             _sensor_ctx: sensor_ctx,
+             accelerometer,
+             virtual_cursor_last: None,
+@@ -457,6 +460,13 @@ impl Window {
+             window.display_splash();
+         }
+ 
++        // Private fork: in fullscreen, capture the mouse so it can steer
++        // without limit; the cursor is hidden everywhere.
++        if options.mouse_to_swipe.is_some() && options.fullscreen {
++            window._sdl_ctx.mouse().set_relative_mouse_mode(true);
++            window.mouse_captured = true;
++        }
++
+         window
+     }
+ 
+@@ -1277,14 +1287,12 @@ impl Window {
+ 
+     /// `--mouse-to-swipe` (private fork): accumulate mouse movement for
+     /// [Self::update_stick_swipe] and hide the cursor while it is over the
+-    /// app's picture.
++    /// app's picture (or everywhere, once the mouse is captured).
+     fn handle_mouse_swipe_motion(&mut self, x: i32, y: i32, xrel: i32, yrel: i32, buttons: bool) {
+         let (vx, vy, vw, vh) = self.viewport();
+-        let inside = x >= vx as i32
+-            && y >= vy as i32
+-            && x < (vx + vw) as i32
+-            && y < (vy + vh) as i32;
+-        if inside != self.cursor_hidden {
++        let inside = self.mouse_captured
++            || (x >= vx as i32 && y >= vy as i32 && x < (vx + vw) as i32 && y < (vy + vh) as i32);
++        if !self.mouse_captured && inside != self.cursor_hidden {
+             self._sdl_ctx.mouse().show_cursor(!inside);
+             self.cursor_hidden = inside;
+         }
+diff --git a/touchHLE_options.txt b/touchHLE_options.txt
+index 259675b2..29b6d0a3 100644
+--- a/touchHLE_options.txt
++++ b/touchHLE_options.txt
+@@ -1,26 +1,7 @@
+-# This file lets you specify the options you want to use for various apps.
+-#
+-# Options in this file take precedence over ones in touchHLE_default_options.txt
+-#
+-# ---
+-#
+-# Each line in this file specifies options for an app; there should only be one
+-# line per app. A line should consist of the identifier for an app, followed by
+-# a colon (:), followed by the options to apply. To find out an app's
+-# identifier, you can run it in touchHLE and look at the â€œApp bundle infoâ€
+-# output. To get a list of possible options, see OPTIONS_HELP.txt or run
+-# touchHLE with the --help flag.
+-#
+-# Text on a line following a hash sign (#) is treated as a comment and ignored.
+-# Empty lines are also ignored.
++# Gridrunner settings. Everything must stay on the one line below; see
++# OPTIONS_HELP.txt for what each option does. The main ones to tweak:
++#   --icade-analog=ACCELERATION,TOP_SPEED   ship feel (game's own: 0.08,1)
++#   --deadzone=                             how far the stick moves before it counts
++# Lines starting with # are ignored.
+ 
+-# Private Gridrunner setup. Only one line can be active; swap the "#" to switch.
+-#
+-# Touch controls: left stick sweeps a finger; Back taps Novice and switches the
+-# stick to a virtual stick. The stick no longer tilts the virtual device.
+-# uk.co.llamasoft.gridrunner: --device-family=ipad --disable-analog-stick-tilt-controls --stick-to-swipe=1000 --mouse-to-swipe=1 --swipe-origin=384,620 --button-to-touch=A,384,800 --button-to-touch=Y,384,432 --button-to-touch=DPadLeft,58,432 --button-to-touch=DPadRight,710,432 --button-to-touch=Start,384,307 --button-to-touch=Back,384,800 --stick-mode-toggle=Back,150 --deadzone=0.15 --dpi-aware --nearest-present --integer-scaling --fullscreen
+-#
+-# iCade controls: left stick acts as an iCade joystick, with analog speed
+-# (--icade-analog=ACCELERATION,TOP_SPEED, relative to the game's own; remove it
+-# for the game's own digital iCade movement).
+-uk.co.llamasoft.gridrunner: --device-family=ipad --disable-analog-stick-tilt-controls --stick-to-icade --icade-analog=0.0625,1.25 --mouse-to-swipe=1 --swipe-origin=384,620 --button-to-touch=A,384,800 --button-to-touch=Y,384,432 --button-to-touch=DPadLeft,58,432 --button-to-touch=DPadRight,710,432 --button-to-touch=Start,384,307 --deadzone=0.15 --dpi-aware --nearest-present --integer-scaling --fullscreen
++uk.co.llamasoft.gridrunner: --device-family=ipad --disable-analog-stick-tilt-controls --stick-to-icade --icade-analog=0.1,1.35 --mouse-to-swipe=1 --swipe-origin=384,620 --button-to-touch=A,384,800 --button-to-touch=Y,384,432 --button-to-touch=DPadLeft,58,432 --button-to-touch=DPadRight,710,432 --button-to-touch=Start,384,307 --deadzone=0.18 --dpi-aware --nearest-present --integer-scaling --fullscreen

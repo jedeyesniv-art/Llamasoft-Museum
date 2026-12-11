@@ -1,0 +1,325 @@
+From 6afa7d07b4943737babe8138368abf437507b294 Mon Sep 17 00:00:00 2001
+From: John <326213404+jedeyesniv-art@users.noreply.github.com>
+Date: Mon, 26 Oct 2026 10:37:41 +0000
+Subject: [PATCH 26/64] Private fork: Goat Up pad controls and
+ --left-stick-tilt
+
+--goat-pad: per-screen buttons for Goat Up (menu, info pages, play, pause),
+recognised by colour boxes; the info pages' flashing buttons by shape.
+--left-stick-tilt: the steering-wheel tilt on the left stick (Goat Up's
+control type C, 20 degrees).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ OPTIONS_HELP.txt        |  12 ++++
+ src/frameworks/uikit.rs |   2 +
+ src/goat.rs             | 146 ++++++++++++++++++++++++++++++++++++++++
+ src/lib.rs              |   1 +
+ src/options.rs          |  20 ++++++
+ src/window.rs           |  12 ++--
+ touchHLE_options.txt    |   3 +
+ 7 files changed, 190 insertions(+), 6 deletions(-)
+ create mode 100644 src/goat.rs
+
+diff --git a/OPTIONS_HELP.txt b/OPTIONS_HELP.txt
+index 48f2a8ef..c145db46 100644
+--- a/OPTIONS_HELP.txt
++++ b/OPTIONS_HELP.txt
+@@ -115,6 +115,18 @@ View options:
+         play the right trigger thrusts too: fully pulled it holds thrust, and
+         part pulled it pulses it, longer pulses the further it's pulled.
+ 
++    --goat-pad
++        (Private fork, Goat Up.) Controller support that follows what's on
++        screen, alongside --left-stick-tilt (the game's control type C): A
++        jumps in play (held for a long jump) and on the menu presses TOUCH TO
++        START; X changes the control type and Y presses MORE INFO; B (or Esc)
++        quits from the menu, presses MAIN MENU on the info pages and QUIT when
++        paused; Start pauses and unpauses; on the info pages A presses MORE
++        INFO.
++
++    --left-stick-tilt[=DEGREES]
++        (Private fork.) The same as --right-stick-tilt, on the left stick.
++
+     --right-stick-tilt[=DEGREES]
+         (Private fork.) The device stands upright in portrait and the right
+         stick's left/right turns it like a steering wheel, up to DEGREES each
+diff --git a/src/frameworks/uikit.rs b/src/frameworks/uikit.rs
+index c2241ffc..e7c16323 100644
+--- a/src/frameworks/uikit.rs
++++ b/src/frameworks/uikit.rs
+@@ -155,6 +155,8 @@ pub fn handle_events(env: &mut Environment) -> Option<Instant> {
+             Event::PadInput(input, down) => {
+                 if env.options.minos_pad {
+                     crate::minos::handle_input(env, input, down)
++                } else if env.options.goat_pad {
++                    crate::goat::handle_input(env, input, down)
+                 } else {
+                     crate::deflex::handle_input(env, input, down)
+                 }
+diff --git a/src/goat.rs b/src/goat.rs
+new file mode 100644
+index 00000000..26eed7fd
+--- /dev/null
++++ b/src/goat.rs
+@@ -0,0 +1,146 @@
++/*
++ * This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at https://mozilla.org/MPL/2.0/.
++ */
++//! Private fork: `--goat-pad`, controller support for Goat Up that follows
++//! what's on screen. The game has no iCade support, so movement is its tilt
++//! control type (C) on the left stick (`--left-stick-tilt`); the window
++//! reports every controller button ([crate::window::Event::PadInput]), and
++//! each press looks at the screen and either holds a touch on the right spot
++//! for as long as it's held (so A's jump is short or long like a finger's),
++//! or quits.
++//!
++//! Screens are told apart by colour, measured on the user's screenshots and
++//! our own captures (fractions of a box, portrait 768x1024 points):
++//! - pause: the blue RESUME and QUIT signs (0.64 and 0.79; 0 elsewhere)
++//! - info pages: the MAIN MENU and MORE INFO buttons, by shape, since their
++//!   colours flash: lit top and bottom edges (0.98-1.0; at most 0.62 top and
++//!   0 bottom elsewhere) with a dark strip just inside the top (0.05)
++//! - menu: the boxes' left and right borders, whose colours cycle (0.57-0.96;
++//!   at most 0.10 elsewhere)
++//! - anything else is play (or GOAT OVER, where a touch carries on too).
++
++use crate::frameworks::opengles::eagl::read_screen_pixels;
++use crate::frameworks::uikit::{ui_application, ui_touch};
++use crate::gridrunner::fraction;
++use crate::window::{Event, FingerId, PadInput};
++use crate::Environment;
++use sdl2::controller::Button;
++use std::cell::RefCell;
++use std::collections::HashMap;
++
++#[derive(Copy, Clone, Debug, PartialEq, Eq)]
++enum Screen {
++    Menu,
++    Info,
++    Play,
++    Pause,
++}
++
++type Rect = (u32, u32, u32, u32);
++const RESUME: Rect = (250, 370, 270, 100);
++const QUIT: Rect = (250, 805, 270, 95);
++/// The info pages' two buttons (x, width); see [is_info].
++const INFO_BUTTONS: [(u32, u32); 2] = [(24, 290), (556, 186)];
++const MENU_LEFT: Rect = (24, 360, 12, 630);
++const MENU_RIGHT: Rect = (734, 360, 10, 630);
++
++// Where to tap (portrait points).
++const START_TAP: (f32, f32) = (384.0, 875.0);
++const CONTROL_TYPE_TAP: (f32, f32) = (384.0, 643.0);
++const MENU_MORE_INFO_TAP: (f32, f32) = (200.0, 440.0);
++const INFO_MAIN_MENU_TAP: (f32, f32) = (170.0, 962.0);
++const INFO_MORE_INFO_TAP: (f32, f32) = (648.0, 962.0);
++const PAUSE_TAP: (f32, f32) = (384.0, 185.0);
++const RESUME_TAP: (f32, f32) = (384.0, 420.0);
++const QUIT_TAP: (f32, f32) = (384.0, 853.0);
++/// Jump: any touch jumps in control type C; the bottom right corner is also
++/// the jump side in type A.
++const JUMP_TAP: (f32, f32) = (690.0, 960.0);
++
++fn score(env: &mut Environment, rect: Rect, test: impl Fn(u8, u8, u8) -> bool) -> f32 {
++    read_screen_pixels(env, rect).map_or(0.0, |p| fraction(&p, test))
++}
++
++/// Both info buttons' outlines: lit top and bottom edges with a dark strip
++/// inside the top one, in any colour.
++fn is_info(env: &mut Environment) -> bool {
++    let lit = |r: u8, g: u8, b: u8| r.max(g).max(b) > 80;
++    INFO_BUTTONS.iter().all(|&(x, w)| {
++        score(env, (x, 924, w, 8), lit) > 0.75
++            && score(env, (x, 992, w, 8), lit) > 0.75
++            && score(env, (x, 938, w, 12), lit) < 0.2
++    })
++}
++
++fn recognise(env: &mut Environment) -> Screen {
++    let blue = |r: u8, g: u8, b: u8| b > 170 && r < 110 && g < 110;
++    let bright = |r: u8, g: u8, b: u8| r.max(g).max(b) > 120;
++    if score(env, RESUME, blue) > 0.3 && score(env, QUIT, blue) > 0.3 {
++        return Screen::Pause;
++    }
++    if is_info(env) {
++        return Screen::Info;
++    }
++    if score(env, MENU_LEFT, bright) > 0.35 && score(env, MENU_RIGHT, bright) > 0.35 {
++        return Screen::Menu;
++    }
++    Screen::Play
++}
++
++enum Action {
++    Tap((f32, f32)),
++    Quit,
++    Nothing,
++}
++
++fn action(screen: Screen, button: Button) -> Action {
++    match (screen, button) {
++        (Screen::Menu, Button::A) => Action::Tap(START_TAP),
++        (Screen::Menu, Button::X) => Action::Tap(CONTROL_TYPE_TAP),
++        (Screen::Menu, Button::Y) => Action::Tap(MENU_MORE_INFO_TAP),
++        (Screen::Menu, Button::B) => Action::Quit,
++        (Screen::Info, Button::A) => Action::Tap(INFO_MORE_INFO_TAP),
++        (Screen::Info, Button::B) => Action::Tap(INFO_MAIN_MENU_TAP),
++        (Screen::Play, Button::A) => Action::Tap(JUMP_TAP),
++        (Screen::Play, Button::Start) => Action::Tap(PAUSE_TAP),
++        (Screen::Pause, Button::Start) => Action::Tap(RESUME_TAP),
++        (Screen::Pause, Button::B) => Action::Tap(QUIT_TAP),
++        _ => Action::Nothing,
++    }
++}
++
++thread_local! {
++    /// The touch each held button is holding, to let go of when it's released.
++    static HELD: RefCell<HashMap<Button, (FingerId, (f32, f32))>> = RefCell::new(HashMap::new());
++}
++
++pub fn handle_input(env: &mut Environment, input: PadInput, down: bool) {
++    let PadInput::Button(button) = input else {
++        return;
++    };
++    if !down {
++        if let Some((finger, at)) = HELD.with(|h| h.borrow_mut().remove(&button)) {
++            ui_touch::handle_event(env, Event::TouchesUp(HashMap::from([(finger, at)])));
++        }
++        return;
++    }
++    if HELD.with(|h| h.borrow().contains_key(&button)) {
++        return;
++    }
++    let screen = recognise(env);
++    log!("Goat pad: {:?} on {:?}", button, screen);
++    match action(screen, button) {
++        Action::Tap(at) => {
++            let finger = FingerId::Pad(button as u8);
++            HELD.with(|h| h.borrow_mut().insert(button, (finger, at)));
++            ui_touch::handle_event(env, Event::TouchesDown(HashMap::from([(finger, at)])));
++        }
++        Action::Quit => {
++            echo!("B pressed on Goat Up's menu, exiting.");
++            ui_application::exit(env);
++        }
++        Action::Nothing => (),
++    }
++}
+diff --git a/src/lib.rs b/src/lib.rs
+index e6363504..1fb812f4 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -42,6 +42,7 @@ mod gdb;
+ mod gles;
+ mod deflex;
+ mod minos;
++mod goat;
+ mod gridrunner;
+ mod image;
+ mod libc;
+diff --git a/src/options.rs b/src/options.rs
+index 3e9ff4d3..ab269e76 100644
+--- a/src/options.rs
++++ b/src/options.rs
+@@ -101,9 +101,14 @@ pub struct Options {
+     pub fake_classes: Vec<String>,
+     /// Private fork: see `--minos-pad` in OPTIONS_HELP.txt.
+     pub minos_pad: bool,
++    /// Private fork: see `--goat-pad` in OPTIONS_HELP.txt.
++    pub goat_pad: bool,
+     /// Private fork: see `--right-stick-tilt` in OPTIONS_HELP.txt: how far
+     /// the steering wheel turns each way, in degrees.
+     pub right_stick_tilt: Option<f32>,
++    /// Private fork: `--left-stick-tilt` puts the `right_stick_tilt` steering
++    /// wheel on the left stick instead.
++    pub tilt_on_left_stick: bool,
+     /// Private fork: see `--ambient-bars` in OPTIONS_HELP.txt: brightness,
+     /// smoothing seconds, brightness and saturation beside the picture.
+     pub ambient_bars: Option<[f32; 4]>,
+@@ -202,7 +207,9 @@ impl Default for Options {
+             edge_bars: None,
+             edge_bars_texture: None,
+             minos_pad: false,
++            goat_pad: false,
+             right_stick_tilt: None,
++            tilt_on_left_stick: false,
+             ambient_bars: None,
+             perf_log: None,
+             screenshot_every: None,
+@@ -353,6 +360,19 @@ impl Options {
+                 .extend(value.split(',').filter(|p| !p.is_empty()).map(String::from));
+         } else if arg == "--minos-pad" {
+             self.minos_pad = true;
++        } else if arg == "--goat-pad" {
++            self.goat_pad = true;
++        } else if arg == "--left-stick-tilt" {
++            self.right_stick_tilt = Some(40.0);
++            self.tilt_on_left_stick = true;
++        } else if let Some(value) = arg.strip_prefix("--left-stick-tilt=") {
++            let degrees: f32 = value
++                .parse()
++                .ok()
++                .filter(|d: &f32| *d > 0.0 && *d <= 180.0)
++                .ok_or_else(|| "--left-stick-tilt= requires degrees from 0 to 180".to_string())?;
++            self.right_stick_tilt = Some(degrees);
++            self.tilt_on_left_stick = true;
+         } else if arg == "--right-stick-tilt" {
+             self.right_stick_tilt = Some(40.0);
+         } else if let Some(value) = arg.strip_prefix("--right-stick-tilt=") {
+diff --git a/src/window.rs b/src/window.rs
+index eada1269..5865eb5c 100644
+--- a/src/window.rs
++++ b/src/window.rs
+@@ -750,9 +750,9 @@ impl Window {
+                 }
+             }
+ 
+-            // Private fork: --minos-pad takes the controller's buttons (the
+-            // sticks stay as they are).
+-            if options.minos_pad {
++            // Private fork: --minos-pad and --goat-pad take the controller's
++            // buttons (the sticks stay as they are).
++            if options.minos_pad || options.goat_pad {
+                 if let E::ControllerButtonDown { button, .. } | E::ControllerButtonUp { button, .. } =
+                     &event
+                 {
+@@ -1129,13 +1129,13 @@ impl Window {
+                     keycode: Some(sdl2::keyboard::Keycode::Escape),
+                     repeat: false,
+                     ..
+-                } if options.deflex_pad || options.minos_pad => {
++                } if options.deflex_pad || options.minos_pad || options.goat_pad => {
+                     Event::PadInput(PadInput::Button(sdl2::controller::Button::B), true)
+                 }
+                 E::KeyUp {
+                     keycode: Some(sdl2::keyboard::Keycode::Escape),
+                     ..
+-                } if options.deflex_pad || options.minos_pad => {
++                } if options.deflex_pad || options.minos_pad || options.goat_pad => {
+                     Event::PadInput(PadInput::Button(sdl2::controller::Button::B), false)
+                 }
+                 E::KeyDown {
+@@ -1355,7 +1355,7 @@ impl Window {
+     fn steering_wheel_acceleration(&self, options: &Options, degrees: f32) -> (f32, f32, f32) {
+         let x = match self.virtual_accelerometer_last {
+             Some((x, _, true)) => x,
+-            _ => self.get_controller_stick(options, false).0,
++            _ => self.get_controller_stick(options, options.tilt_on_left_stick).0,
+         };
+         let angle = (x.clamp(-1.0, 1.0) * degrees).to_radians();
+         (angle.sin(), -angle.cos(), 0.0)
+diff --git a/touchHLE_options.txt b/touchHLE_options.txt
+index e65e5efb..c4af3069 100644
+--- a/touchHLE_options.txt
++++ b/touchHLE_options.txt
+@@ -20,3 +20,6 @@ uk.co.llamasoft.sf: --device-family=ipad --dpi-aware --sharp-scaling --stick-to-
+ 
+ # Caverns of Minos (testing)
+ uk.co.llamasoft.minos: --device-family=ipad --dpi-aware --sharp-scaling --stick-to-icade --deadzone=0.18 --minos-pad --right-stick-tilt --fake-classes=OF --edge-bars=10 --edge-bars-texture=minos_wall.png,2.6 --ambient-bars
++
++# Goat Up
++uk.co.llamasoft.Goat: --device-family=ipad --dpi-aware --sharp-scaling --fake-classes=OF --goat-pad --left-stick-tilt=20 --deadzone=0.12 --ambient-bars

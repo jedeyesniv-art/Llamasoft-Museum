@@ -1,0 +1,1429 @@
+From 33d1c3c7c8591d690e22e4a4a49a5fec7691cc5c Mon Sep 17 00:00:00 2001
+From: John <326213404+jedeyesniv-art@users.noreply.github.com>
+Date: Mon, 26 Oct 2026 00:50:42 +0000
+Subject: [PATCH 25/64] Private fork: Caverns of Minos controls, tilt and edge
+ bars
+
+--minos-pad: per-screen pad (A thrust/select via iCade, MORE on info; B
+quits from title/menu, DONE on info, QUIT when paused; Start pauses and
+unpauses; X INFO and d-pad difficulty on the menu); RT thrusts in pulses
+in proportion to the pull. --button-to-icade for pad buttons as iCade
+buttons. --right-stick-tilt[=DEGREES]: an upright iPad turned like a
+steering wheel, for CoreMotion too. --fake-classes=OF fakes all of
+OpenFeint (its services crashed with OpenFeint itself faked).
+--edge-bars and --edge-bars-texture: bars in the edges' average colour,
+the game's wall pattern tiled over them and scrolling with the picture.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ OPTIONS_HELP.txt                             |  46 ++++
+ src/environment.rs                           |   1 +
+ src/frameworks/core_animation/composition.rs |   1 +
+ src/frameworks/core_motion.rs                |   7 +-
+ src/frameworks/opengles/eagl.rs              | 167 +++++++++++-
+ src/frameworks/uikit.rs                      |  88 ++++---
+ src/gles/present.rs                          | 167 +++++++++++-
+ src/lib.rs                                   |   1 +
+ src/minos.rs                                 | 256 +++++++++++++++++++
+ src/objc.rs                                  |   5 +
+ src/objc/classes.rs                          |   6 +-
+ src/options.rs                               |  64 +++++
+ src/window.rs                                | 148 ++++++++++-
+ touchHLE_options.txt                         |   3 +
+ 14 files changed, 890 insertions(+), 70 deletions(-)
+ create mode 100644 src/minos.rs
+
+diff --git a/OPTIONS_HELP.txt b/OPTIONS_HELP.txt
+index 8b81084c..48f2a8ef 100644
+--- a/OPTIONS_HELP.txt
++++ b/OPTIONS_HELP.txt
+@@ -82,6 +82,47 @@ View options:
+         retries, B quits and A goes to the next; B (or Esc) on the title or
+         level select quits touchHLE.
+ 
++    --edge-bars=POINTS
++        (Private fork.) Fill the bars beside an upright portrait picture with
++        one colour: the average of the picture's outermost POINTS on both
++        sides, their whole height (sampled ten times a second, easing over
++        0.4 s), e.g. a game's cavern walls. Takes the place of
++        --ambient-bars, except where a game's pad support switches to the
++        glow (Caverns of Minos' menus).
++
++    --edge-bars-texture=FILE,POINTS
++        (Private fork.) With --edge-bars, tile this picture (next to
++        touchHLE) over the bars, each of its pixels POINTS screen points
++        across, multiplied by the bars' colour: white shows the colour itself,
++        grey darker flecks, the way games tint a grey-and-white texture. The
++        colour is first divided by the picture's average, so the bars' base
++        colour matches the original rather than the averaged one.
++
++    --fake-classes=PREFIX,...
++        (Private fork.) Also replace Objective-C classes whose names start
++        with these prefixes with fakes that ignore every message, as touchHLE
++        already does for OpenFeint*, FB* and ad SDKs. E.g. --fake-classes=OF
++        turns off all of OpenFeint, whose services otherwise crash with
++        OpenFeint itself faked.
++
++    --minos-pad
++        (Private fork, Caverns of Minos.) Controller support that follows
++        what's on screen, alongside --stick-to-icade: A is the iCade button
++        (thrust in play, select in menus) except on the info pages, where it
++        presses MORE; B (or Esc) quits from the title or menu, presses DONE on
++        the info pages and QUIT when paused; Start pauses and unpauses; on the
++        menu X presses INFO and d-pad left/right the difficulty - and +. In
++        play the right trigger thrusts too: fully pulled it holds thrust, and
++        part pulled it pulses it, longer pulses the further it's pulled.
++
++    --right-stick-tilt[=DEGREES]
++        (Private fork.) The device stands upright in portrait and the right
++        stick's left/right turns it like a steering wheel, up to DEGREES each
++        way (default 40), for the accelerometer and Core Motion alike.
++        Holding the right mouse button and moving left/right does the same.
++        The left stick no longer tilts the device, and the right stick no
++        longer drives the touch cursor.
++
+     --retry-button=BUTTON
+         (Private fork.) On the pause screen of a game with a retry button
+         (Deflex), this button taps it. It does nothing anywhere else, e.g.
+@@ -274,6 +315,11 @@ Game controller options:
+         Pushing a direction past about a third of its travel holds it;
+         diagonals hold two directions.
+ 
++    --button-to-icade=...
++        (Private Gridrunner fork.) While this controller button is held, the
++        app sees an iCade arcade cabinet button (1-8, the cabinet's A-H) held,
++        e.g. --button-to-icade=A,1. Can be given more than once.
++
+     --icade-analog=...
+         (Private Gridrunner fork.) Patches Gridrunner 1.02 so that, with
+         --stick-to-icade, the ship's speed follows how far the left stick is
+diff --git a/src/environment.rs b/src/environment.rs
+index b7c7d9bf..98d49401 100644
+--- a/src/environment.rs
++++ b/src/environment.rs
+@@ -516,6 +516,7 @@ impl Environment {
+         bins.insert(0, executable);
+ 
+         let mut objc = objc::ObjC::new();
++        objc.extra_fake_class_prefixes = options.fake_classes.clone();
+ 
+         let mut dyld = dyld::Dyld::new();
+         dyld.do_initial_linking(&bins, &mut mem, &mut objc);
+diff --git a/src/frameworks/core_animation/composition.rs b/src/frameworks/core_animation/composition.rs
+index bdf04616..c4362818 100644
+--- a/src/frameworks/core_animation/composition.rs
++++ b/src/frameworks/core_animation/composition.rs
+@@ -403,6 +403,7 @@ pub fn recomposite_if_necessary(env: &mut Environment, force: bool) -> Option<In
+             (fb_width, fb_height),
+             sharp_scaling.then_some(&mut composition.sharp_scaler),
+             ambient,
++            /* edge_bars: */ None,
+         );
+     }
+     std::mem::drop(gles);
+diff --git a/src/frameworks/core_motion.rs b/src/frameworks/core_motion.rs
+index 9a8d2927..6fe07b75 100644
+--- a/src/frameworks/core_motion.rs
++++ b/src/frameworks/core_motion.rs
+@@ -118,7 +118,12 @@ const CLASSES: ClassExports = objc_classes! {
+ @implementation CMAccelerometerData: NSObject
+ 
+ - (CMAcceleration)acceleration {
+-    UPRIGHT_PORTRAIT
++    // Private fork: with --right-stick-tilt, the steering wheel instead.
++    if env.options.right_stick_tilt.is_none() {
++        return UPRIGHT_PORTRAIT;
++    }
++    let (x, y, z) = env.window().get_acceleration(&env.options);
++    CMAcceleration { x: x.into(), y: y.into(), z: z.into() }
+ }
+ - (NSTimeInterval)timestamp {
+     0.0
+diff --git a/src/frameworks/opengles/eagl.rs b/src/frameworks/opengles/eagl.rs
+index fda83094..9370d88d 100644
+--- a/src/frameworks/opengles/eagl.rs
++++ b/src/frameworks/opengles/eagl.rs
+@@ -15,7 +15,8 @@ use crate::frameworks::foundation::NSUInteger;
+ use crate::gles::gles11_raw as gles11; // constants only
+ use crate::gles::gles11_raw::types::*;
+ use crate::gles::present::{
+-    present_frame, upload_bezel, Ambient, AmbientGlow, Bezel, FpsCounter, SharpScaler,
++    present_frame, upload_bezel, upload_pattern, Ambient, AmbientGlow, Bezel, EdgeBars,
++    EdgeBarsArgs, EdgePattern, FpsCounter, SharpScaler,
+ };
+ use crate::gles::{create_gles1_ctx, create_gles2_ctx, gles1_on_gl2, GLESContext, GLES};
+ use crate::mem::MutPtr;
+@@ -75,6 +76,10 @@ pub(super) struct EAGLContextHostObject {
+     sharp_scaler: SharpScaler,
+     /// Private fork: see `--ambient-bars`.
+     ambient_glow: AmbientGlow,
++    /// Private fork: see `--edge-bars`.
++    edge_bars: EdgeBars,
++    /// Private fork: the `--edge-bars-texture` texture, once uploaded.
++    edge_bars_texture: Option<GLuint>,
+ }
+ impl HostObject for EAGLContextHostObject {}
+ 
+@@ -95,6 +100,8 @@ pub const CLASSES: ClassExports = objc_classes! {
+         bezel_texture: None,
+         sharp_scaler: SharpScaler::default(),
+         ambient_glow: AmbientGlow::default(),
++        edge_bars: EdgeBars::default(),
++        edge_bars_texture: None,
+     });
+     env.objc.alloc_object(this, host_object, &mut env.mem)
+ }
+@@ -306,6 +313,12 @@ pub const CLASSES: ClassExports = objc_classes! {
+     if env.options.deflex_pad {
+         crate::deflex::frame(env);
+     }
++    if env.options.minos_pad {
++        crate::minos::frame(env);
++    }
++    if let Some(points) = env.options.edge_bars {
++        sample_edge_bar_colours(env, points);
++    }
+ 
+     let (fullscreen_layer, crop) = find_fullscreen_eagl_layer_and_crop(env);
+ 
+@@ -649,7 +662,20 @@ unsafe fn present_renderbuffer(env: &mut Environment, crop: [f32; 4]) {
+         .objc
+         .borrow::<EAGLContextHostObject>(current_ctx)
+         .ambient_glow;
+-    let ambient_bars = env.options.ambient_bars;
++    let edge_bars = env.window().edge_bars(&env.options);
++    let mut edge_bars_state = env
++        .objc
++        .borrow::<EAGLContextHostObject>(current_ctx)
++        .edge_bars;
++    let mut edge_bars_texture = env
++        .objc
++        .borrow::<EAGLContextHostObject>(current_ctx)
++        .edge_bars_texture;
++    let edge_bars_pattern = env.window().edge_bars_texture();
++    let edge_bars_scroll = env.window().edge_bar_scroll();
++    let view_height_points = env.window().size_unrotated_unscaled().1;
++    // The edge bars cover the whole of the bars, so the glow isn't needed.
++    let ambient_bars = env.options.ambient_bars.filter(|_| edge_bars.is_none());
+     let screen_size = env.window.as_ref().unwrap().drawable_size();
+ 
+     let gles_ctx = super::get_thread_context(
+@@ -815,6 +841,22 @@ unsafe fn present_renderbuffer(env: &mut Environment, crop: [f32; 4]) {
+         }
+     });
+ 
++    // Upload the --edge-bars-texture the first time it's needed here.
++    let edge_bars_pattern = edge_bars.and(edge_bars_pattern).map(|(image, points, average)| {
++        let pattern_texture = *edge_bars_texture.get_or_insert_with(|| {
++            let pattern_texture = upload_pattern(gles, &image);
++            gles.BindTexture(gles11::TEXTURE_2D, texture);
++            pattern_texture
++        });
++        EdgePattern {
++            texture: pattern_texture,
++            size: image.dimensions(),
++            texel: points * viewport.3 as f32 / view_height_points.max(1) as f32,
++            average,
++            scroll: edge_bars_scroll / points,
++        }
++    });
++
+     if crate::perf_log::enabled() {
+         crate::perf_log::present_stage();
+     }
+@@ -835,6 +877,11 @@ unsafe fn present_renderbuffer(env: &mut Environment, crop: [f32; 4]) {
+             near_saturation,
+             screen_size,
+         }),
++        edge_bars.map(|target| EdgeBarsArgs {
++            state: &mut edge_bars_state,
++            target,
++            pattern: edge_bars_pattern,
++        }),
+     );
+     if crate::perf_log::enabled() {
+         crate::perf_log::present_end(present_started.elapsed());
+@@ -928,6 +975,8 @@ unsafe fn present_renderbuffer(env: &mut Environment, crop: [f32; 4]) {
+     host_object.bezel_texture = bezel_texture;
+     host_object.sharp_scaler = sharp_scaler;
+     host_object.ambient_glow = ambient_glow;
++    host_object.edge_bars = edge_bars_state;
++    host_object.edge_bars_texture = edge_bars_texture;
+ }
+ 
+ /// Private fork: read a rectangle (x, y, width, height in screen points,
+@@ -985,6 +1034,120 @@ fn save_screenshot_if_due(env: &mut Environment, every: f64) {
+     }
+ }
+ 
++/// Private fork, `--edge-bars`: each frame, average the picture's outermost
++/// `points` on both sides, the whole height, as the bars' colour, and follow
++/// how far that strip has scrolled vertically (for `--edge-bars-texture`):
++/// its brightness down the screen is matched against the last frame's at
++/// shifts of up to `MAX_SHIFT` pixels, and the best match is added to the
++/// running scroll. A poor match (something big passing) keeps the last speed
++/// for a few frames rather than jerking.
++fn sample_edge_bar_colours(env: &mut Environment, points: f32) {
++    const MAX_SHIFT: i32 = 20;
++    const MIN_MATCH: f32 = 0.6;
++    const HOLD_FRAMES: u32 = 10;
++    #[derive(Default)]
++    struct Scroll {
++        last: Vec<f32>,
++        speed: f32,
++        misses: u32,
++        total: f32,
++    }
++    thread_local! {
++        static SCROLL: std::cell::RefCell<Scroll> = std::cell::RefCell::new(Scroll::default());
++    }
++
++    let (width, height) = env.window().size_unrotated_unscaled();
++    let strip = (points.round() as u32).clamp(1, width);
++    let mut sums = [0u64; 3];
++    let mut count = 0;
++    // Brightness of each row, bottom row first.
++    let mut profile: Vec<f32> = Vec::new();
++    for x in [0, width - strip] {
++        let Some(pixels) = read_screen_pixels(env, (x, 0, strip, height)) else {
++            return;
++        };
++        let rows = (pixels.len() / 4) / strip as usize;
++        profile.resize(rows, 0.0);
++        for (i, p) in pixels.chunks_exact(4).enumerate() {
++            for (sum, &c) in sums.iter_mut().zip(p) {
++                *sum += c as u64;
++            }
++            profile[i / strip as usize] += (p[0] as u32 + p[1] as u32 + p[2] as u32) as f32;
++        }
++        count += pixels.len() / 4;
++    }
++    let colour = sums.map(|sum| sum as f32 / count.max(1) as f32 / 255.0);
++    env.window_mut().set_edge_bar_colours([colour, colour]);
++
++    let mean = profile.iter().sum::<f32>() / profile.len().max(1) as f32;
++    for v in profile.iter_mut() {
++        *v -= mean;
++    }
++    let points_per_row = height as f32 / profile.len().max(1) as f32;
++    let total = SCROLL.with(|scroll| {
++        let mut scroll = scroll.borrow_mut();
++        let shift = (scroll.last.len() == profile.len())
++            .then(|| best_shift(&scroll.last, &profile, MAX_SHIFT))
++            .flatten()
++            .filter(|&(_, score)| score >= MIN_MATCH);
++        match shift {
++            Some((rows, _)) => {
++                scroll.speed = rows * points_per_row;
++                scroll.misses = 0;
++            }
++            None => {
++                scroll.misses += 1;
++                if scroll.misses > HOLD_FRAMES {
++                    scroll.speed = 0.0;
++                }
++            }
++        }
++        scroll.total += scroll.speed;
++        scroll.last = profile;
++        scroll.total
++    });
++    env.window_mut().set_edge_bar_scroll(total);
++}
++
++/// Private fork, `--edge-bars`: how many rows (fractional) the content of
++/// `last` has moved up to give `now`, and how well they match there (the
++/// normalised correlation, 1 = exactly), if it's anything but flat.
++fn best_shift(last: &[f32], now: &[f32], max_shift: i32) -> Option<(f32, f32)> {
++    let n = now.len() as i32;
++    if last.len() != now.len() || n <= 4 * max_shift {
++        return None;
++    }
++    let score = |d: i32| {
++        let (mut dot, mut a2, mut b2) = (0.0f32, 0.0f32, 0.0f32);
++        for i in max_shift..(n - max_shift) {
++            let (a, b) = (last[i as usize], now[(i + d) as usize]);
++            dot += a * b;
++            a2 += a * a;
++            b2 += b * b;
++        }
++        if a2 <= 0.0 || b2 <= 0.0 {
++            0.0
++        } else {
++            dot / (a2 * b2).sqrt()
++        }
++    };
++    let scores: Vec<f32> = (-max_shift..=max_shift).map(score).collect();
++    let (best, &peak) = scores.iter().enumerate().max_by(|a, b| a.1.total_cmp(b.1))?;
++    if peak <= 0.0 {
++        return None;
++    }
++    // Refine between rows with a parabola through the peak and its neighbours.
++    let mut rows = best as f32 - max_shift as f32;
++    if best > 0 && best + 1 < scores.len() {
++        let (l, r) = (scores[best - 1], scores[best + 1]);
++        let curve = l - 2.0 * peak + r;
++        if curve < 0.0 {
++            rows += 0.5 * (l - r) / curve;
++        }
++    }
++    Some((rows, peak))
++}
++
+ pub fn read_screen_pixels(env: &mut Environment, rect: (u32, u32, u32, u32)) -> Option<Vec<u8>> {
+     let ctx = (*env
+         .framework_state
+diff --git a/src/frameworks/uikit.rs b/src/frameworks/uikit.rs
+index bb0c0060..c2241ffc 100644
+--- a/src/frameworks/uikit.rs
++++ b/src/frameworks/uikit.rs
+@@ -103,10 +103,7 @@ pub struct State {
+ /// Returns the next time this function must be called, if any, e.g. the next
+ /// time an accelerometer input is due.
+ pub fn handle_events(env: &mut Environment) -> Option<Instant> {
+-    use crate::frameworks::foundation::ns_string;
+-    use crate::objc::release;
+     use crate::window::Event;
+-    use crate::window::TextInputEvent;
+ 
+     // NSRunLoop will never call this function in headless mode.
+     while let Some(event) = env.window_mut().pop_event() {
+@@ -155,7 +152,13 @@ pub fn handle_events(env: &mut Environment) -> Option<Instant> {
+             Event::RetryButton(down) => {
+                 screen_button(env, crate::gridrunner::ScreenButton::Retry, down);
+             }
+-            Event::PadInput(input, down) => crate::deflex::handle_input(env, input, down),
++            Event::PadInput(input, down) => {
++                if env.options.minos_pad {
++                    crate::minos::handle_input(env, input, down)
++                } else {
++                    crate::deflex::handle_input(env, input, down)
++                }
++            }
+             Event::ToggleRotation => {
+                 use crate::window::DeviceOrientation;
+                 let new_orientation = match env.window().current_rotation() {
+@@ -172,47 +175,54 @@ pub fn handle_events(env: &mut Environment) -> Option<Instant> {
+                 }
+                 ui_device::generate_device_orientation_notification(env);
+             }
+-            Event::TextInput(text_event) => {
+-                let responder = env.framework_state.uikit.ui_responder.first_responder;
+-                let class = msg![env; responder class];
+-                let ui_text_field_class = env.objc.get_known_class("UITextField", &mut env.mem);
+-                if !responder.is_null() && env.objc.class_is_subclass_of(class, ui_text_field_class)
+-                {
+-                    match text_event {
+-                        TextInputEvent::Text(text) => {
+-                            ui_view::ui_control::ui_text_field::handle_text(env, responder, text)
+-                        }
+-                        TextInputEvent::Backspace => {
+-                            ui_view::ui_control::ui_text_field::handle_backspace(env, responder)
+-                        }
+-                        TextInputEvent::Return => {
+-                            ui_view::ui_control::ui_text_field::handle_return(env, responder)
+-                        }
+-                    }
+-                } else if !responder.is_null() {
+-                    // Private fork: other UIKeyInput responders, e.g. iCade
+-                    // readers, which expect one character per insertText:.
+-                    let insert_text = env.objc.lookup_selector("insertText:");
+-                    if insert_text.is_some_and(|sel| msg![env; responder respondsToSelector:sel]) {
+-                        let text = match text_event {
+-                            TextInputEvent::Text(text) => text,
+-                            TextInputEvent::Return => "\n".to_string(),
+-                            TextInputEvent::Backspace => String::new(),
+-                        };
+-                        for ch in text.chars() {
+-                            let ch = ns_string::from_rust_string(env, ch.to_string());
+-                            () = msg![env; responder insertText:ch];
+-                            release(env, ch);
+-                        }
+-                    }
+-                }
+-            }
++            Event::TextInput(text_event) => handle_text_input(env, text_event),
+         }
+     }
+ 
+     ui_accelerometer::handle_accelerometer(env)
+ }
+ 
++/// Typed text goes to the first responder: a text field, or (private fork)
++/// another UIKeyInput responder such as an iCade reader.
++pub fn handle_text_input(env: &mut Environment, text_event: crate::window::TextInputEvent) {
++    use crate::frameworks::foundation::ns_string;
++    use crate::objc::release;
++    use crate::window::TextInputEvent;
++
++    let responder = env.framework_state.uikit.ui_responder.first_responder;
++    let class = msg![env; responder class];
++    let ui_text_field_class = env.objc.get_known_class("UITextField", &mut env.mem);
++    if !responder.is_null() && env.objc.class_is_subclass_of(class, ui_text_field_class) {
++        match text_event {
++            TextInputEvent::Text(text) => {
++                ui_view::ui_control::ui_text_field::handle_text(env, responder, text)
++            }
++            TextInputEvent::Backspace => {
++                ui_view::ui_control::ui_text_field::handle_backspace(env, responder)
++            }
++            TextInputEvent::Return => {
++                ui_view::ui_control::ui_text_field::handle_return(env, responder)
++            }
++        }
++    } else if !responder.is_null() {
++        // Private fork: other UIKeyInput responders, e.g. iCade readers,
++        // which expect one character per insertText:.
++        let insert_text = env.objc.lookup_selector("insertText:");
++        if insert_text.is_some_and(|sel| msg![env; responder respondsToSelector:sel]) {
++            let text = match text_event {
++                TextInputEvent::Text(text) => text,
++                TextInputEvent::Return => "\n".to_string(),
++                TextInputEvent::Backspace => String::new(),
++            };
++            for ch in text.chars() {
++                let ch = ns_string::from_rust_string(env, ch.to_string());
++                () = msg![env; responder insertText:ch];
++                release(env, ch);
++            }
++        }
++    }
++}
++
+ /// Private fork: the --exit-button and --retry-button. Each press looks at the
+ /// screen (see [crate::gridrunner::screen_button_action]) and taps a button
+ /// there, quits, or does nothing; the tap lifts when the button is released.
+diff --git a/src/gles/present.rs b/src/gles/present.rs
+index d6cefdf1..82382660 100644
+--- a/src/gles/present.rs
++++ b/src/gles/present.rs
+@@ -79,6 +79,35 @@ pub struct AmbientGlow {
+     uniforms: [i32; 4],
+ }
+ 
++/// Private fork, `--edge-bars`: the colours the bars are shown in (left,
++/// right), easing towards the sampled ones, kept per context.
++#[derive(Copy, Clone, Default)]
++pub struct EdgeBars {
++    colours: [[f32; 3]; 2],
++    filled: bool,
++}
++
++/// Private fork: what [present_frame] needs to draw the `--edge-bars`.
++pub struct EdgeBarsArgs<'a> {
++    pub state: &'a mut EdgeBars,
++    /// The sampled colours of the picture's left and right edges.
++    pub target: [[f32; 3]; 2],
++    pub pattern: Option<EdgePattern>,
++}
++
++/// Private fork: the `--edge-bars-texture` pattern.
++#[derive(Copy, Clone)]
++pub struct EdgePattern {
++    pub texture: u32,
++    pub size: (u32, u32),
++    /// Screen pixels per texel.
++    pub texel: f32,
++    /// The pattern's average colour (0-1).
++    pub average: [f32; 3],
++    /// How far (texels) the picture's edges have scrolled up.
++    pub scroll: f32,
++}
++
+ const GLOW_VERTEX_SHADER: &str = "
+ attribute vec2 a_pos;
+ varying vec2 v_uv;
+@@ -109,17 +138,33 @@ void main() {
+ ";
+ 
+ unsafe fn build_glow_program(gles: &mut dyn GLES, glow: &mut AmbientGlow) {
++    let names = [c"u_glow", c"u_picture", c"u_params", c"u_screen"];
++    let built = build_program(gles, GLOW_VERTEX_SHADER, GLOW_FRAGMENT_SHADER, &names, &mut glow.uniforms);
++    glow.program = built.unwrap_or_else(|what| {
++        log!("--ambient-bars: glow shader didn't {what}, using the plain glow");
++        u32::MAX
++    });
++}
++
++/// Private fork: compile and link a shader program (attributes `a_pos` = 0,
++/// `a_uv` = 1) and look up its uniforms. On failure, says what failed.
++unsafe fn build_program(
++    gles: &mut dyn GLES,
++    vertex_source: &str,
++    fragment_source: &str,
++    uniform_names: &[&std::ffi::CStr],
++    uniforms: &mut [i32],
++) -> Result<u32, &'static str> {
+     use gles11::types::*;
+     const COMPILE_STATUS: GLenum = 0x8B81;
+     const LINK_STATUS: GLenum = 0x8B82;
+     const VERTEX_SHADER: GLenum = 0x8B31;
+     const FRAGMENT_SHADER: GLenum = 0x8B30;
+ 
+-    glow.program = u32::MAX;
+     let mut shaders = [0; 2];
+     for (shader, (kind, source)) in shaders
+         .iter_mut()
+-        .zip([(VERTEX_SHADER, GLOW_VERTEX_SHADER), (FRAGMENT_SHADER, GLOW_FRAGMENT_SHADER)])
++        .zip([(VERTEX_SHADER, vertex_source), (FRAGMENT_SHADER, fragment_source)])
+     {
+         *shader = gles.CreateShader(kind);
+         gles.ShaderSource(*shader, source);
+@@ -127,29 +172,24 @@ unsafe fn build_glow_program(gles: &mut dyn GLES, glow: &mut AmbientGlow) {
+         let mut ok = 0;
+         gles.GetShaderiv(*shader, COMPILE_STATUS, &mut ok);
+         if ok == 0 {
+-            log!("--ambient-bars: glow shader didn't compile, using the plain glow");
+-            return;
++            return Err("compile");
+         }
+     }
+     let program = gles.CreateProgram();
+     gles.AttachShader(program, shaders[0]);
+     gles.AttachShader(program, shaders[1]);
+     gles.BindAttribLocation(program, 0, c"a_pos".as_ptr());
++    gles.BindAttribLocation(program, 1, c"a_uv".as_ptr());
+     gles.LinkProgram(program);
+     let mut ok = 0;
+     gles.GetProgramiv(program, LINK_STATUS, &mut ok);
+     if ok == 0 {
+-        log!("--ambient-bars: glow shader didn't link, using the plain glow");
+-        return;
++        return Err("link");
+     }
+-    for (uniform, name) in glow
+-        .uniforms
+-        .iter_mut()
+-        .zip([c"u_glow", c"u_picture", c"u_params", c"u_screen"])
+-    {
++    for (uniform, name) in uniforms.iter_mut().zip(uniform_names) {
+         *uniform = gles.GetUniformLocation(program, name.as_ptr());
+     }
+-    glow.program = program;
++    Ok(program)
+ }
+ 
+ /// Private fork: what [present_frame] needs to draw the ambient glow.
+@@ -178,6 +218,7 @@ pub unsafe fn present_frame(
+     frame_size: (u32, u32),
+     sharp: Option<&mut SharpScaler>,
+     ambient: Option<Ambient<'_>>,
++    edge_bars: Option<EdgeBarsArgs<'_>>,
+ ) {
+     // While this is a generic utility, it is closely tied to
+     // crate::frameworks::opengles::eagl::present_renderbuffer, which handles
+@@ -241,6 +282,9 @@ pub unsafe fn present_frame(
+     gles.DrawArrays(gles11::TRIANGLES, 0, 6);
+     // clean this up so we don't need to worry about it in e.g. Core Animation
+     gles.LoadIdentity();
++    if let Some(edge_bars) = edge_bars {
++        draw_edge_bars(gles, edge_bars, viewport, &vertices);
++    }
+     if crate::perf_log::enabled() {
+         crate::perf_log::present_stage();
+     }
+@@ -455,6 +499,105 @@ unsafe fn draw_ambient_glow(
+     gles.TexEnvi(gles11::TEXTURE_ENV, gles11::TEXTURE_ENV_MODE, old_env_mode);
+ }
+ 
++/// Private fork, `--edge-bars`: fill the bars beside an upright picture with
++/// solid colours, each easing towards its target (the average of that edge of
++/// the picture, see `sample_edge_bar_colours`) over about `SMOOTHING` seconds.
++/// With a pattern (`--edge-bars-texture`), the colour is divided by the
++/// pattern's average, to undo the averaging, and the pattern is tiled over
++/// the bars multiplied by it, starting at the picture's edges. The viewport
++/// is left as the picture's.
++unsafe fn draw_edge_bars(
++    gles: &mut dyn GLES,
++    edge_bars: EdgeBarsArgs<'_>,
++    viewport: (u32, u32, u32, u32),
++    vertices: &[f32; 12],
++) {
++    use gles11::types::*;
++    const SMOOTHING: f32 = 0.4;
++
++    let EdgeBarsArgs { state, target, pattern } = edge_bars;
++    let weight = if state.filled { 1.0 - (-1.0 / (60.0 * SMOOTHING)).exp() } else { 1.0 };
++    for (colour, target) in state.colours.iter_mut().zip(target) {
++        for (c, t) in colour.iter_mut().zip(target) {
++            *c += (t - *c) * weight;
++        }
++    }
++    state.filled = true;
++
++    let (vx, vy, vw, vh) = (viewport.0 as i32, viewport.1 as i32, viewport.2 as i32, viewport.3 as i32);
++    let mut old_texture: GLint = 0;
++    gles.GetIntegerv(gles11::TEXTURE_BINDING_2D, &mut old_texture);
++    let mut old_env_mode: GLint = 0;
++    gles.GetTexEnviv(gles11::TEXTURE_ENV, gles11::TEXTURE_ENV_MODE, &mut old_env_mode);
++    gles.EnableClientState(gles11::VERTEX_ARRAY);
++    gles.VertexPointer(2, gles11::FLOAT, 0, vertices.as_ptr() as *const GLvoid);
++    if let Some(pattern) = pattern {
++        gles.BindTexture(gles11::TEXTURE_2D, pattern.texture);
++        gles.TexEnvi(gles11::TEXTURE_ENV, gles11::TEXTURE_ENV_MODE, gles11::MODULATE as _);
++        gles.Enable(gles11::TEXTURE_2D);
++        gles.EnableClientState(gles11::TEXTURE_COORD_ARRAY);
++    } else {
++        gles.DisableClientState(gles11::TEXTURE_COORD_ARRAY);
++        gles.Disable(gles11::TEXTURE_2D);
++    }
++    // The picture is centred, so each bar is as wide as its left margin.
++    let bars = [(0, state.colours[0]), (vx + vw, state.colours[1])];
++    for (side, (x, colour)) in bars.into_iter().enumerate() {
++        let [r, g, b] = match pattern {
++            Some(pattern) => [0, 1, 2].map(|i| (colour[i] / pattern.average[i]).min(1.0)),
++            None => colour,
++        };
++        if let Some(EdgePattern { size: (tw, th), texel, scroll, .. }) = pattern {
++            // The pattern repeats across the bar from the picture's edge, and
++            // moves up as the picture's edges scroll up.
++            let across = vx as f32 / (tw as f32 * texel);
++            let down = vh as f32 / (th as f32 * texel);
++            let v0 = -scroll / th as f32;
++            let (u0, u1) = if side == 0 { (-across, 0.0) } else { (0.0, across) };
++            let (v1, v2) = (v0, v0 + down);
++            let tex_coords: [f32; 12] = [u0, v1, u0, v2, u1, v1, u1, v1, u0, v2, u1, v2];
++            gles.TexCoordPointer(2, gles11::FLOAT, 0, tex_coords.as_ptr() as *const GLvoid);
++        }
++        gles.Color4f(r, g, b, 1.0);
++        gles.Viewport(x, vy, vx, vh);
++        gles.DrawArrays(gles11::TRIANGLES, 0, 6);
++    }
++    gles.Color4f(1.0, 1.0, 1.0, 1.0);
++    gles.TexEnvi(gles11::TEXTURE_ENV, gles11::TEXTURE_ENV_MODE, old_env_mode);
++    gles.BindTexture(gles11::TEXTURE_2D, old_texture as GLuint);
++    gles.Enable(gles11::TEXTURE_2D);
++    gles.EnableClientState(gles11::TEXTURE_COORD_ARRAY);
++    gles.Viewport(vx, vy, vw, vh);
++}
++
++/// Private fork, `--edge-bars-texture`: upload the pattern to a new texture
++/// in the current context: repeating, smoothly filtered (as games draw such
++/// textures). The texture binding is left changed.
++pub unsafe fn upload_pattern(gles: &mut dyn GLES, image: &crate::image::Image) -> u32 {
++    let mut texture = 0;
++    gles.GenTextures(1, &mut texture);
++    gles.BindTexture(gles11::TEXTURE_2D, texture);
++    let (width, height) = image.dimensions();
++    gles.TexImage2D(
++        gles11::TEXTURE_2D,
++        0,
++        gles11::RGBA as _,
++        width as _,
++        height as _,
++        0,
++        gles11::RGBA,
++        gles11::UNSIGNED_BYTE,
++        image.pixels().as_ptr() as *const _,
++    );
++    for param in [gles11::TEXTURE_MIN_FILTER, gles11::TEXTURE_MAG_FILTER] {
++        gles.TexParameteri(gles11::TEXTURE_2D, param, gles11::LINEAR as _);
++    }
++    for param in [gles11::TEXTURE_WRAP_S, gles11::TEXTURE_WRAP_T] {
++        gles.TexParameteri(gles11::TEXTURE_2D, param, gles11::REPEAT as _);
++    }
++    texture
++}
++
+ /// Private fork: upload a bezel picture to a new texture in the current
+ /// context, with mipmaps so it shrinks cheaply and cleanly on smaller screens.
+ /// The texture binding is left changed.
+diff --git a/src/lib.rs b/src/lib.rs
+index acfe1e8b..e6363504 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -41,6 +41,7 @@ mod fs;
+ mod gdb;
+ mod gles;
+ mod deflex;
++mod minos;
+ mod gridrunner;
+ mod image;
+ mod libc;
+diff --git a/src/minos.rs b/src/minos.rs
+new file mode 100644
+index 00000000..4833cac4
+--- /dev/null
++++ b/src/minos.rs
+@@ -0,0 +1,256 @@
++/*
++ * This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at https://mozilla.org/MPL/2.0/.
++ */
++//! Private fork: `--minos-pad`, controller support for Caverns of Minos that
++//! follows what's on screen. The left stick is the game's own iCade joystick
++//! (`--stick-to-icade`); the window reports every controller button
++//! ([crate::window::Event::PadInput]), and each press looks at the screen and
++//! either holds a touch on the right button for as long as it's held, holds
++//! the iCade button, or quits. In play the right trigger thrusts too, in
++//! pulses that get longer the further it's pulled (see [frame]).
++//!
++//! Screens are told apart by colour, measured on the user's screenshots and
++//! our own captures (fractions of a box, portrait 768x1024 points):
++//! - pause: white letters on UNPAWS and QUIT (0.27 and 0.23; at most 0.06
++//!   elsewhere)
++//! - title: the red bar (1.0; at most 0.03 elsewhere) on purple ground in
++//!   both bottom corners (0.73-0.78)
++//! - menu: blue difficulty - and NEW GAME buttons (0.83 and 0.73; 0 elsewhere)
++//! - info pages: blue DONE and MORE buttons (0.74; the menu has blue there
++//!   too, so it's checked first)
++//! - play: the green left ends of the Shield and Fuel bars (1.0; 0 on the
++//!   title, menu and info pages). Checked after pause, which shows them too.
++
++use crate::frameworks::opengles::eagl::read_screen_pixels;
++use crate::frameworks::uikit::{handle_text_input, ui_application, ui_touch};
++use crate::gridrunner::fraction;
++use crate::window::{Event, FingerId, PadInput, TextInputEvent};
++use crate::Environment;
++use sdl2::controller::Button;
++use std::cell::RefCell;
++use std::collections::HashMap;
++
++#[derive(Copy, Clone, Debug, PartialEq, Eq)]
++enum Screen {
++    Title,
++    Menu,
++    Info,
++    Play,
++    Pause,
++    Other,
++}
++
++type Rect = (u32, u32, u32, u32);
++const UNPAWS: Rect = (200, 370, 370, 120);
++const QUIT: Rect = (250, 785, 270, 120);
++const TITLE_RED: Rect = (250, 812, 260, 25);
++const TITLE_GROUND: [Rect; 2] = [(40, 880, 120, 40), (610, 880, 120, 40)];
++const MENU_DIFFICULTY_MINUS: Rect = (5, 520, 60, 90);
++const MENU_NEW_GAME: Rect = (5, 770, 60, 80);
++const BOTTOM_LEFT: Rect = (5, 945, 60, 70);
++const BOTTOM_RIGHT: Rect = (703, 945, 60, 70);
++const SHIELD_BAR: Rect = (350, 76, 60, 12);
++const FUEL_BAR: Rect = (280, 110, 60, 14);
++
++// Where to tap (portrait points).
++const PAWS_TAP: (f32, f32) = (385.0, 597.0);
++const UNPAWS_TAP: (f32, f32) = (384.0, 428.0);
++const QUIT_TAP: (f32, f32) = (384.0, 846.0);
++const DIFFICULTY_MINUS_TAP: (f32, f32) = (60.0, 567.0);
++const DIFFICULTY_PLUS_TAP: (f32, f32) = (708.0, 567.0);
++const INFO_OR_DONE_TAP: (f32, f32) = (90.0, 978.0);
++const MORE_TAP: (f32, f32) = (678.0, 978.0);
++
++/// iCade button A's letters (pressed, released).
++const ICADE_A: (&str, &str) = ("y", "t");
++
++/// The right trigger's thrust: below `TRIGGER_OFF` it's off, above
++/// `TRIGGER_FULL` it's held, and in between it's held for 1 to
++/// `PULSE_FRAMES` frames out of every `PULSE_FRAMES`, in proportion.
++const TRIGGER_OFF: f32 = 0.08;
++const TRIGGER_FULL: f32 = 0.92;
++const PULSE_FRAMES: u32 = 8;
++
++fn score(env: &mut Environment, rect: Rect, test: impl Fn(u8, u8, u8) -> bool) -> f32 {
++    read_screen_pixels(env, rect).map_or(0.0, |p| fraction(&p, test))
++}
++
++fn recognise(env: &mut Environment) -> Screen {
++    let white = |r: u8, g: u8, b: u8| r > 190 && g > 190 && b > 190;
++    let red = |r: u8, g: u8, b: u8| r > 200 && g < 60 && b < 60;
++    let purple = |r: u8, g: u8, b: u8| {
++        (120..=200).contains(&r) && (50..=110).contains(&g) && (140..=220).contains(&b) && b > g + 50
++    };
++    let blue = |r: u8, g: u8, b: u8| b > 200 && r < 90 && g < 90;
++    let green = |r: u8, g: u8, b: u8| g > 150 && r < 120 && b < 120;
++    if score(env, UNPAWS, white) > 0.15 && score(env, QUIT, white) > 0.12 {
++        return Screen::Pause;
++    }
++    if score(env, TITLE_RED, red) > 0.5 && TITLE_GROUND.iter().all(|&rect| score(env, rect, purple) > 0.4) {
++        return Screen::Title;
++    }
++    let corners = score(env, BOTTOM_LEFT, blue) > 0.4 && score(env, BOTTOM_RIGHT, blue) > 0.4;
++    if score(env, MENU_DIFFICULTY_MINUS, blue) > 0.4 && score(env, MENU_NEW_GAME, blue) > 0.4 {
++        return Screen::Menu;
++    }
++    if corners {
++        return Screen::Info;
++    }
++    if score(env, SHIELD_BAR, green) > 0.5 || score(env, FUEL_BAR, green) > 0.5 {
++        return Screen::Play;
++    }
++    Screen::Other
++}
++
++enum Action {
++    Tap((f32, f32)),
++    /// Hold the game's iCade button.
++    ICade,
++    Quit,
++    Nothing,
++}
++
++fn action(screen: Screen, button: Button) -> Action {
++    match (screen, button) {
++        (Screen::Info, Button::A) => Action::Tap(MORE_TAP),
++        (_, Button::A) => Action::ICade,
++        (Screen::Title | Screen::Menu, Button::B) => Action::Quit,
++        (Screen::Info, Button::B) => Action::Tap(INFO_OR_DONE_TAP),
++        (Screen::Pause, Button::B) => Action::Tap(QUIT_TAP),
++        (Screen::Play, Button::Start) => Action::Tap(PAWS_TAP),
++        (Screen::Pause, Button::Start) => Action::Tap(UNPAWS_TAP),
++        (Screen::Menu, Button::X) => Action::Tap(INFO_OR_DONE_TAP),
++        (Screen::Menu, Button::DPadLeft) => Action::Tap(DIFFICULTY_MINUS_TAP),
++        (Screen::Menu, Button::DPadRight) => Action::Tap(DIFFICULTY_PLUS_TAP),
++        _ => Action::Nothing,
++    }
++}
++
++/// What a held button is holding, to let go of when it's released.
++enum Held {
++    Touch(FingerId, (f32, f32)),
++    ICade,
++}
++
++#[derive(Default)]
++struct Thrust {
++    /// A holds the iCade button.
++    by_a: bool,
++    /// The right trigger holds the iCade button.
++    by_trigger: bool,
++    /// The trigger is pulled past `TRIGGER_OFF`.
++    pulled: bool,
++    /// The pull started in play, so it thrusts until released.
++    in_play: bool,
++    /// Frame within the current pulse.
++    frame: u32,
++}
++
++/// How often (in frames) to check the screen for the bars.
++const BARS_CHECK_FRAMES: u32 = 10;
++
++thread_local! {
++    static HELD: RefCell<HashMap<Button, Held>> = RefCell::new(HashMap::new());
++    static THRUST: RefCell<Thrust> = RefCell::new(Thrust::default());
++    static FRAMES: RefCell<u32> = const { RefCell::new(0) };
++}
++
++/// Holds or lets go of the iCade button for A or the trigger, telling the
++/// game only when the two together change.
++fn set_icade(env: &mut Environment, update: impl FnOnce(&mut Thrust)) {
++    let (before, after) = THRUST.with(|t| {
++        let mut t = t.borrow_mut();
++        let before = t.by_a || t.by_trigger;
++        update(&mut t);
++        (before, t.by_a || t.by_trigger)
++    });
++    if before != after {
++        let letter = if after { ICADE_A.0 } else { ICADE_A.1 };
++        handle_text_input(env, TextInputEvent::Text(letter.to_string()));
++    }
++}
++
++/// Called each frame: the bars (every few frames, the `--ambient-bars` glow on
++/// the menu and info pages, whose blue buttons would make odd `--edge-bars`,
++/// and the cavern walls carried outwards everywhere else) and the right
++/// trigger's thrust.
++pub fn frame(env: &mut Environment) {
++    let n = FRAMES.with(|f| {
++        let mut f = f.borrow_mut();
++        *f = f.wrapping_add(1);
++        *f
++    });
++    if env.options.edge_bars.is_some() && n % BARS_CHECK_FRAMES == 0 {
++        let glow = matches!(recognise(env), Screen::Menu | Screen::Info);
++        env.window_mut().set_edge_bars_off(glow);
++    }
++    let pull = env.window().right_trigger();
++    let pulled = THRUST.with(|t| t.borrow().pulled);
++    if pull < TRIGGER_OFF {
++        if pulled {
++            THRUST.with(|t| t.borrow_mut().pulled = false);
++            set_icade(env, |t| t.by_trigger = false);
++        }
++        return;
++    }
++    if !pulled {
++        let screen = recognise(env);
++        log!("Minos pad: right trigger on {:?}", screen);
++        THRUST.with(|t| {
++            let mut t = t.borrow_mut();
++            t.pulled = true;
++            t.in_play = screen == Screen::Play;
++            t.frame = 0;
++        });
++    }
++    let (in_play, frame) = THRUST.with(|t| {
++        let t = t.borrow();
++        (t.in_play, t.frame)
++    });
++    if !in_play {
++        return;
++    }
++    let share = ((pull - TRIGGER_OFF) / (TRIGGER_FULL - TRIGGER_OFF)).min(1.0);
++    let on_frames = ((share * PULSE_FRAMES as f32).ceil() as u32).clamp(1, PULSE_FRAMES);
++    THRUST.with(|t| t.borrow_mut().frame = (frame + 1) % PULSE_FRAMES);
++    set_icade(env, |t| t.by_trigger = frame < on_frames);
++}
++
++pub fn handle_input(env: &mut Environment, input: PadInput, down: bool) {
++    let PadInput::Button(button) = input else {
++        return;
++    };
++    if !down {
++        match HELD.with(|h| h.borrow_mut().remove(&button)) {
++            Some(Held::Touch(finger, at)) => {
++                ui_touch::handle_event(env, Event::TouchesUp(HashMap::from([(finger, at)])));
++            }
++            Some(Held::ICade) => set_icade(env, |t| t.by_a = false),
++            None => (),
++        }
++        return;
++    }
++    if HELD.with(|h| h.borrow().contains_key(&button)) {
++        return;
++    }
++    let screen = recognise(env);
++    log!("Minos pad: {:?} on {:?}", button, screen);
++    match action(screen, button) {
++        Action::Tap(at) => {
++            let finger = FingerId::Pad(button as u8);
++            HELD.with(|h| h.borrow_mut().insert(button, Held::Touch(finger, at)));
++            ui_touch::handle_event(env, Event::TouchesDown(HashMap::from([(finger, at)])));
++        }
++        Action::ICade => {
++            HELD.with(|h| h.borrow_mut().insert(button, Held::ICade));
++            set_icade(env, |t| t.by_a = true);
++        }
++        Action::Quit => {
++            echo!("B pressed on Caverns of Minos' title or menu, exiting.");
++            ui_application::exit(env);
++        }
++        Action::Nothing => (),
++    }
++}
+diff --git a/src/objc.rs b/src/objc.rs
+index 485700f6..cb69dd5b 100644
+--- a/src/objc.rs
++++ b/src/objc.rs
+@@ -88,6 +88,10 @@ pub struct ObjC {
+     /// Type information isn't part of the `objc_msgSend` ABI, so an alternative
+     /// channel is needed.
+     message_type_info: Option<(std::any::TypeId, &'static str)>,
++
++    /// Private fork: `--fake-classes`, more class name prefixes to replace
++    /// with fakes (see `substitute_classes`).
++    pub extra_fake_class_prefixes: Vec<String>,
+ }
+ 
+ impl ObjC {
+@@ -99,6 +103,7 @@ impl ObjC {
+             sync_mutexes: HashMap::new(),
+             initializer_threads: HashMap::new(),
+             message_type_info: None,
++            extra_fake_class_prefixes: Vec::new(),
+         }
+     }
+ }
+diff --git a/src/objc/classes.rs b/src/objc/classes.rs
+index 5b1f0475..c058fe83 100644
+--- a/src/objc/classes.rs
++++ b/src/objc/classes.rs
+@@ -447,6 +447,7 @@ impl ClassHostObject {
+ /// touchHLE to currently support, but which can be easily replaced with simple
+ /// fakes.
+ fn substitute_classes(
++    extra_prefixes: &[String],
+     mem: &Mem,
+     class: Class,
+     metaclass: Class,
+@@ -467,7 +468,8 @@ fn substitute_classes(
+         || name.starts_with("Flurry")
+         || name.starts_with("Mobclix")
+         || name.starts_with("OpenFeint")
+-        || name.starts_with("Tapjoy"))
++        || name.starts_with("Tapjoy")
++        || extra_prefixes.iter().any(|prefix| name.starts_with(prefix.as_str())))
+     {
+         return None;
+     }
+@@ -644,7 +646,7 @@ impl ObjC {
+             let class = mem.read(base + i);
+             let metaclass = Self::read_isa(class, mem);
+ 
+-            let name = if let Some(fakes) = substitute_classes(mem, class, metaclass) {
++            let name = if let Some(fakes) = substitute_classes(&self.extra_fake_class_prefixes, mem, class, metaclass) {
+                 let (class_host_object, metaclass_host_object) = fakes;
+ 
+                 assert!(class_host_object.name == metaclass_host_object.name);
+diff --git a/src/options.rs b/src/options.rs
+index 46d302c8..3e9ff4d3 100644
+--- a/src/options.rs
++++ b/src/options.rs
+@@ -91,6 +91,19 @@ pub struct Options {
+     pub retry_button: Option<Button>,
+     /// Private fork: see `--deflex-pad` in OPTIONS_HELP.txt.
+     pub deflex_pad: bool,
++    /// Private fork: see `--edge-bars` in OPTIONS_HELP.txt: the width in
++    /// screen points of the edge strip that's averaged.
++    pub edge_bars: Option<f32>,
++    /// Private fork: see `--edge-bars-texture` in OPTIONS_HELP.txt: the
++    /// image file and its size in screen points per texel.
++    pub edge_bars_texture: Option<(String, f32)>,
++    /// Private fork: see `--fake-classes` in OPTIONS_HELP.txt.
++    pub fake_classes: Vec<String>,
++    /// Private fork: see `--minos-pad` in OPTIONS_HELP.txt.
++    pub minos_pad: bool,
++    /// Private fork: see `--right-stick-tilt` in OPTIONS_HELP.txt: how far
++    /// the steering wheel turns each way, in degrees.
++    pub right_stick_tilt: Option<f32>,
+     /// Private fork: see `--ambient-bars` in OPTIONS_HELP.txt: brightness,
+     /// smoothing seconds, brightness and saturation beside the picture.
+     pub ambient_bars: Option<[f32; 4]>,
+@@ -144,6 +157,9 @@ pub struct Options {
+     pub stick_mode_toggle: Option<(Button, f32)>,
+     /// Private fork: the left stick types iCade joystick letters.
+     pub stick_to_icade: bool,
++    /// Private fork: controller buttons that hold iCade buttons (1-8, the
++    /// cabinet's A-H).
++    pub button_to_icade: HashMap<Button, u8>,
+     /// Private fork: see [crate::gridrunner]. Acceleration per game tick and
+     /// top speed, both relative to the game's own full speed.
+     pub icade_analog: Option<(f32, f32)>,
+@@ -182,6 +198,11 @@ impl Default for Options {
+             exit_button: None,
+             retry_button: None,
+             deflex_pad: false,
++            fake_classes: Vec::new(),
++            edge_bars: None,
++            edge_bars_texture: None,
++            minos_pad: false,
++            right_stick_tilt: None,
+             ambient_bars: None,
+             perf_log: None,
+             screenshot_every: None,
+@@ -205,6 +226,7 @@ impl Default for Options {
+             swipe_origin: None,
+             stick_mode_toggle: None,
+             stick_to_icade: false,
++            button_to_icade: HashMap::new(),
+             icade_analog: None,
+             stabilize_virtual_cursor: None,
+             gles1_implementation: None,
+@@ -309,6 +331,37 @@ impl Options {
+             self.ambient_bars = Some(values);
+         } else if arg == "--deflex-pad" {
+             self.deflex_pad = true;
++        } else if let Some(value) = arg.strip_prefix("--edge-bars=") {
++            let points: f32 = value
++                .parse()
++                .ok()
++                .filter(|p: &f32| *p >= 1.0)
++                .ok_or_else(|| "--edge-bars= requires a width of at least 1 point".to_string())?;
++            self.edge_bars = Some(points);
++        } else if let Some(value) = arg.strip_prefix("--edge-bars-texture=") {
++            let (file, points) = value
++                .rsplit_once(',')
++                .ok_or_else(|| "--edge-bars-texture= requires a file and a size".to_string())?;
++            let points: f32 = points
++                .parse()
++                .ok()
++                .filter(|p: &f32| *p > 0.0)
++                .ok_or_else(|| "--edge-bars-texture= requires a positive size".to_string())?;
++            self.edge_bars_texture = Some((file.to_string(), points));
++        } else if let Some(value) = arg.strip_prefix("--fake-classes=") {
++            self.fake_classes
++                .extend(value.split(',').filter(|p| !p.is_empty()).map(String::from));
++        } else if arg == "--minos-pad" {
++            self.minos_pad = true;
++        } else if arg == "--right-stick-tilt" {
++            self.right_stick_tilt = Some(40.0);
++        } else if let Some(value) = arg.strip_prefix("--right-stick-tilt=") {
++            let degrees: f32 = value
++                .parse()
++                .ok()
++                .filter(|d: &f32| *d > 0.0 && *d <= 180.0)
++                .ok_or_else(|| "--right-stick-tilt= requires degrees from 0 to 180".to_string())?;
++            self.right_stick_tilt = Some(degrees);
+         } else if let Some(value) = arg.strip_prefix("--retry-button=") {
+             self.retry_button = Some(parse_button(value, "--retry-button=")?);
+         } else if let Some(value) = arg.strip_prefix("--exit-button=") {
+@@ -385,6 +438,17 @@ impl Options {
+             self.stick_to_swipe = Some(speed);
+         } else if arg == "--stick-to-icade" {
+             self.stick_to_icade = true;
++        } else if let Some(values) = arg.strip_prefix("--button-to-icade=") {
++            let (button, number) = values
++                .split_once(',')
++                .ok_or_else(|| "--button-to-icade= requires two values".to_string())?;
++            let button = parse_button(button, "--button-to-icade=")?;
++            let number: u8 = number
++                .parse()
++                .ok()
++                .filter(|n| (1..=8).contains(n))
++                .ok_or_else(|| "--button-to-icade= requires an iCade button from 1 to 8".to_string())?;
++            self.button_to_icade.insert(button, number);
+         } else if let Some(value) = arg.strip_prefix("--icade-analog=") {
+             let (accel, top_speed) = value.split_once(',').unwrap_or((value, "1"));
+             let accel: f32 = accel
+diff --git a/src/window.rs b/src/window.rs
+index aa2c8b94..eada1269 100644
+--- a/src/window.rs
++++ b/src/window.rs
+@@ -121,6 +121,22 @@ fn set_sdl2_orientation(orientation: DeviceOrientation) {
+     );
+ }
+ 
++/// Private fork: load a picture named in the options, from next to touchHLE
++/// or else built in (`what` names it in the log if neither works).
++fn load_user_image(name: &str, what: &str) -> Option<std::rc::Rc<Image>> {
++    let path = crate::paths::user_data_base_path().join(name);
++    // A file next to touchHLE wins over a built-in copy.
++    let bytes = std::fs::read(&path)
++        .or_else(|e| crate::embedded::resource(name).map(<[u8]>::to_vec).ok_or(e));
++    match bytes.map_err(|e| e.to_string()).and_then(|b| Image::from_bytes(&b)) {
++        Ok(image) => Some(std::rc::Rc::new(image)),
++        Err(e) => {
++            log!("Couldn't load {} {:?}: {}", what, path, e);
++            None
++        }
++    }
++}
++
+ #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+ pub enum FingerId {
+     /// Private fork: a `--deflex-pad` input holding a touch.
+@@ -269,6 +285,9 @@ pub struct Window {
+     landscape_fill_screen: bool,
+     /// See `--bezel`.
+     bezel_image: Option<std::rc::Rc<Image>>,
++    /// Private fork: the `--edge-bars-texture` picture, its size in screen
++    /// points per texel and its average colour (0-1).
++    edge_bars_texture: Option<(std::rc::Rc<Image>, f32, [f32; 3])>,
+     /// See `--move-to-margin`: (u, v, width, height) as fractions of the
+     /// portrait picture, top-left origin.
+     margin_pieces: Vec<[f32; 4]>,
+@@ -302,6 +321,15 @@ pub struct Window {
+     accelerometer: Option<sdl2::sensor::Sensor>,
+     virtual_cursor_last: Option<(f32, f32, bool, bool)>,
+     virtual_cursor_last_unsticky: Option<(f32, f32, Instant)>,
++    /// Private fork, `--edge-bars`: off while a game's pad support says the
++    /// screen suits the `--ambient-bars` glow better.
++    edge_bars_off: bool,
++    /// Private fork, `--edge-bars`: the latest average colour of the picture's
++    /// left and right edges.
++    edge_bar_colours: Option<[[f32; 3]; 2]>,
++    /// Private fork, `--edge-bars`: how far (screen points) the picture's
++    /// edges have scrolled up in all.
++    edge_bar_scroll: f32,
+     /// Private fork, `--deflex-pad`: the menu pointer (shown while enabled),
+     /// in the app's screen points as the user sees them.
+     pad_cursor_enabled: bool,
+@@ -469,19 +497,17 @@ impl Window {
+                     .collect()
+             },
+             margin_scale: options.margin_scale,
+-            bezel_image: options.bezel.as_ref().and_then(|name| {
+-                let path = crate::paths::user_data_base_path().join(name);
+-                // A file next to touchHLE wins over a built-in copy.
+-                let bytes = std::fs::read(&path).or_else(|e| {
+-                    crate::embedded::resource(name).map(<[u8]>::to_vec).ok_or(e)
+-                });
+-                match bytes.map_err(|e| e.to_string()).and_then(|b| Image::from_bytes(&b)) {
+-                    Ok(image) => Some(std::rc::Rc::new(image)),
+-                    Err(e) => {
+-                        log!("Couldn't load bezel {:?}: {}", path, e);
+-                        None
++            bezel_image: options.bezel.as_ref().and_then(|name| load_user_image(name, "bezel")),
++            edge_bars_texture: options.edge_bars_texture.as_ref().and_then(|(name, points)| {
++                let image = load_user_image(name, "edge bars texture")?;
++                let mut sums = [0.0f32; 3];
++                for p in image.pixels().chunks_exact(4) {
++                    for (sum, &c) in sums.iter_mut().zip(p) {
++                        *sum += c as f32 / 255.0;
+                     }
+                 }
++                let count = (image.pixels().len() / 4).max(1) as f32;
++                Some((image, *points, sums.map(|s| (s / count).max(0.01))))
+             }),
+             internal_gl_ins: None,
+             splash_image: launch_image,
+@@ -511,6 +537,9 @@ impl Window {
+             accelerometer,
+             virtual_cursor_last: None,
+             virtual_cursor_last_unsticky: None,
++            edge_bars_off: false,
++            edge_bar_colours: None,
++            edge_bar_scroll: 0.0,
+             pad_cursor_enabled: false,
+             pad_cursor: None,
+             pad_cursor_pressed: false,
+@@ -721,6 +750,18 @@ impl Window {
+                 }
+             }
+ 
++            // Private fork: --minos-pad takes the controller's buttons (the
++            // sticks stay as they are).
++            if options.minos_pad {
++                if let E::ControllerButtonDown { button, .. } | E::ControllerButtonUp { button, .. } =
++                    &event
++                {
++                    let down = matches!(event, E::ControllerButtonDown { .. });
++                    self.event_queue.push_back(Event::PadInput(PadInput::Button(*button), down));
++                    continue;
++                }
++            }
++
+             if options.mouse_to_swipe.is_some() {
+                 if let E::MouseMotion {
+                     x,
+@@ -823,6 +864,19 @@ impl Window {
+                         )));
+                         continue;
+                     }
++                    // Private fork: iCade sends one letter when a button is
++                    // pressed and another when it is released, for A-H.
++                    if let Some(&number) = options.button_to_icade.get(&button) {
++                        const PRESS: [char; 8] = ['y', 'h', 'u', 'j', 'i', 'k', 'o', 'l'];
++                        const RELEASE: [char; 8] = ['t', 'r', 'f', 'n', 'm', 'p', 'g', 'v'];
++                        let letters = match event {
++                            E::ControllerButtonDown { .. } => PRESS,
++                            _ => RELEASE,
++                        };
++                        let text = letters[number as usize - 1].to_string();
++                        self.event_queue.push_back(Event::TextInput(TextInputEvent::Text(text)));
++                        continue;
++                    }
+                     // Called whenever a DPad direction is pressed or released
+                     if (button == crate::options::Button::DPadLeft
+                         || button == crate::options::Button::DPadUp
+@@ -1075,13 +1129,13 @@ impl Window {
+                     keycode: Some(sdl2::keyboard::Keycode::Escape),
+                     repeat: false,
+                     ..
+-                } if options.deflex_pad => {
++                } if options.deflex_pad || options.minos_pad => {
+                     Event::PadInput(PadInput::Button(sdl2::controller::Button::B), true)
+                 }
+                 E::KeyUp {
+                     keycode: Some(sdl2::keyboard::Keycode::Escape),
+                     ..
+-                } if options.deflex_pad => {
++                } if options.deflex_pad || options.minos_pad => {
+                     Event::PadInput(PadInput::Button(sdl2::controller::Button::B), false)
+                 }
+                 E::KeyDown {
+@@ -1139,7 +1193,7 @@ impl Window {
+             self.update_pad_cursor(options);
+             return;
+         }
+-        if controller_updated {
++        if controller_updated && options.right_stick_tilt.is_none() {
+             let (new_x, new_y, pressed, pressed_changed, moved) =
+                 self.update_virtual_cursor(options);
+             self.event_queue
+@@ -1229,6 +1283,9 @@ impl Window {
+     /// Get the real or simulated accelerometer output.
+     /// See also [crate::frameworks::uikit::ui_accelerometer].
+     pub fn get_acceleration(&self, options: &Options) -> (f32, f32, f32) {
++        if let Some(degrees) = options.right_stick_tilt {
++            return self.steering_wheel_acceleration(options, degrees);
++        }
+         if self.controllers.is_empty() || !options.analog_stick_tilt_controls {
+             if let Some(ref accelerometer) = self.accelerometer {
+                 let data = accelerometer.get_data().unwrap();
+@@ -1291,6 +1348,19 @@ impl Window {
+         (x, y, z)
+     }
+ 
++    /// Private fork, `--right-stick-tilt`: the device stands upright in
++    /// portrait, turned like a steering wheel by the right stick's (or a
++    /// right-drag's) left/right, up to `degrees` each way. Turning it
++    /// clockwise moves gravity towards the screen's right (+x).
++    fn steering_wheel_acceleration(&self, options: &Options, degrees: f32) -> (f32, f32, f32) {
++        let x = match self.virtual_accelerometer_last {
++            Some((x, _, true)) => x,
++            _ => self.get_controller_stick(options, false).0,
++        };
++        let angle = (x.clamp(-1.0, 1.0) * degrees).to_radians();
++        (angle.sin(), -angle.cos(), 0.0)
++    }
++
+     /// For use when redrawing the screen: Get the cached on-screen position and
+     /// press state of the analog stick-controlled virtual cursor, if it is
+     /// visible.
+@@ -1669,6 +1739,55 @@ impl Window {
+         (x, y, pressed)
+     }
+ 
++    /// Private fork, `--edge-bars`: switch them off (the `--ambient-bars` glow
++    /// shows instead, if enabled) or back on.
++    pub fn set_edge_bars_off(&mut self, off: bool) {
++        self.edge_bars_off = off;
++    }
++
++    /// Private fork, `--edge-bars-texture`: the picture, its size in screen
++    /// points per texel and its average colour.
++    pub fn edge_bars_texture(&self) -> Option<(std::rc::Rc<Image>, f32, [f32; 3])> {
++        self.edge_bars_texture.clone()
++    }
++
++    /// Private fork, `--edge-bars`: the latest average colours of the
++    /// picture's left and right edges (see
++    /// `crate::frameworks::opengles::eagl::sample_edge_bar_colours`).
++    pub fn set_edge_bar_colours(&mut self, colours: [[f32; 3]; 2]) {
++        self.edge_bar_colours = Some(colours);
++    }
++
++    /// Private fork, `--edge-bars`: how far (screen points) the picture's
++    /// edges have scrolled up in all, for the pattern to follow.
++    pub fn set_edge_bar_scroll(&mut self, points: f32) {
++        self.edge_bar_scroll = points;
++    }
++    pub fn edge_bar_scroll(&self) -> f32 {
++        self.edge_bar_scroll
++    }
++
++    /// Private fork, `--edge-bars`: the colours to fill the bars with (left,
++    /// right), if they should show now (upright portrait, sampled, not
++    /// switched off).
++    pub fn edge_bars(&self, options: &Options) -> Option<[[f32; 3]; 2]> {
++        options.edge_bars?;
++        if self.edge_bars_off || self.device_orientation != DeviceOrientation::Portrait {
++            return None;
++        }
++        self.edge_bar_colours
++    }
++
++    /// Private fork: how far the right trigger is pulled, from 0 to 1 (the
++    /// most of any controller).
++    pub fn right_trigger(&self) -> f32 {
++        self.controllers
++            .iter()
++            .map(|c| c.axis(sdl2::controller::Axis::TriggerRight) as f32 / i16::MAX as f32)
++            .fold(0.0, f32::max)
++            .clamp(0.0, 1.0)
++    }
++
+     pub fn create_gl_context(&self, version: GLVersion) -> Result<GLContext, String> {
+         let attr = self.video_ctx.gl_attr();
+         match version {
+@@ -1780,6 +1899,7 @@ impl Window {
+                 (width, height),
+                 /* sharp: */ None,
+                 /* ambient: */ None,
++                /* edge_bars: */ None,
+             );
+ 
+             gl_ctx.DeleteTextures(1, &texture);
+diff --git a/touchHLE_options.txt b/touchHLE_options.txt
+index 12c7fb1f..e65e5efb 100644
+--- a/touchHLE_options.txt
++++ b/touchHLE_options.txt
+@@ -17,3 +17,6 @@ uk.co.llamasoft.deflex: --device-family=ipad --dpi-aware --sharp-scaling --ambie
+ 
+ # Super Ox Wars (testing)
+ uk.co.llamasoft.sf: --device-family=ipad --dpi-aware --sharp-scaling --stick-to-icade --deadzone=0.18 --button-to-touch=A,384,748 --button-to-touch=Start,384,135 --exit-button=B --bezel=superoxwars_bezel.png
++
++# Caverns of Minos (testing)
++uk.co.llamasoft.minos: --device-family=ipad --dpi-aware --sharp-scaling --stick-to-icade --deadzone=0.18 --minos-pad --right-stick-tilt --fake-classes=OF --edge-bars=10 --edge-bars-texture=minos_wall.png,2.6 --ambient-bars

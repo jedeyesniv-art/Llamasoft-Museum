@@ -1,0 +1,1180 @@
+From 4e2cb06bd3e26de21c47c4caa2cbffcda6df0df4 Mon Sep 17 00:00:00 2001
+From: John <326213404+jedeyesniv-art@users.noreply.github.com>
+Date: Sat, 14 Nov 2026 10:40:44 +0000
+Subject: [PATCH 58/64] Private fork: splash quits on B, Deflex pause fix,
+ Rescue handling, menu focus pilot (Minos)
+
+- B quits from every game's title/splash (Back too); --quit-button=B for
+  Gridrunner, Five A Day and Super Ox Wars; Gridrunner's splash and
+  Minotron's launch page are now recognised.
+- Deflex: pause is recognised by light, near-neutral letters (they peak at
+  214 over the oxen level, and the ball can cover them).
+- Rescue: --rescue-direct-stick (the finger holds its drag at the stick),
+  --rescue-keep-speed (top speed clamps instead of discarding thrust),
+  --rescue-turn-speed; --rescue-turn-fix also keeps the ship's angle in
+  range (it drifted, so a later turn could spin it a full circle).
+- menu_focus.rs: a red highlight moved by stick/d-pad, A taps it; piloted
+  on Caverns of Minos' menu, INFO pages and pause (B = DONE / UNPAWS).
+- Minos: TOUCHHLE_MINOS_SOUND_LOG logs every sound request (diagnosis).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ OPTIONS_HELP.txt                |  23 +++++
+ src/deflex.rs                   |   9 +-
+ src/environment.rs              |   1 +
+ src/frameworks/opengles/eagl.rs |   5 +
+ src/frameworks/uikit.rs         |   4 +
+ src/gles/present.rs             |  37 +++++++
+ src/goat.rs                     |   2 +-
+ src/goat2.rs                    |   1 +
+ src/gridrunner.rs               |  49 +++++++--
+ src/lib.rs                      |   1 +
+ src/menu_focus.rs               | 177 ++++++++++++++++++++++++++++++++
+ src/minos.rs                    | 114 +++++++++++++++++++-
+ src/minotron.rs                 |  11 ++
+ src/options.rs                  |  29 ++++++
+ src/rescue.rs                   | 159 +++++++++++++++++++++++++++-
+ src/window.rs                   |  96 ++++++++++++++++-
+ 16 files changed, 699 insertions(+), 19 deletions(-)
+ create mode 100644 src/menu_focus.rs
+
+diff --git a/OPTIONS_HELP.txt b/OPTIONS_HELP.txt
+index b7620ae2..bfd1522a 100644
+--- a/OPTIONS_HELP.txt
++++ b/OPTIONS_HELP.txt
+@@ -189,6 +189,24 @@ View options:
+         which went the long way round (a spin or twitch) whenever the turn
+         crossed pointing left, as a left stroke usually does.
+ 
++    --rescue-direct-stick[=POINTS]
++        (Private fork.) --rescue-pad's finger in play holds its drag at the
++        stick's direction, as long as the push (POINTS at full push, default
++        180), from one spot, instead of stroking like a finger. The game
++        steers and thrusts along the drag from where a touch went down, so the
++        heading and thrust always follow the stick, with no strokes to restart.
++        Back in the centre lets go (coast).
++
++    --rescue-keep-speed
++        (Private fork.) At top speed Minotaur Rescue ignores any thrust that
++        doesn't slow the ship, so it can't change course until friction slows
++        it. With this the ship is held at top speed instead, so pushing
++        sideways bends its course.
++
++    --rescue-turn-speed=FACTOR
++        (Private fork.) How fast the ship turns to its heading, times the
++        game's own (0.08 of the way each frame), e.g. 2.
++
+     --rescue-touch-speed=SPEED
+         (Private fork.) --rescue-pad's finger speed at full tilt, in screen
+         heights per second. Default 1.0.
+@@ -220,6 +238,11 @@ View options:
+         It does nothing anywhere else, e.g. --exit-button=Back. The Esc key does
+         the same. (The pad modules quit with Back and Esc too.)
+ 
++    --quit-button=BUTTON
++        (Private fork, Gridrunner, Five A Day, Super Ox Wars.) This button quits
++        touchHLE from the screens --exit-button quits from (title, splash, main
++        menu) and does nothing anywhere else, e.g. --quit-button=B.
++
+     --record-achievements
+         (Private fork.) OpenFeint and Game Center are gone, so the games'
+         achievement unlocks go nowhere; with this, each unlock is added to
+diff --git a/src/deflex.rs b/src/deflex.rs
+index 94631150..e5de5c7e 100644
+--- a/src/deflex.rs
++++ b/src/deflex.rs
+@@ -64,7 +64,13 @@ fn score(env: &mut Environment, rect: Rect, test: impl Fn(u8, u8, u8) -> bool) -
+ }
+ 
+ fn recognise(env: &mut Environment) -> Screen {
+-    let white = |r: u8, g: u8, b: u8| r > 215 && g > 215 && b > 215;
++    // The letters are white on most levels, but over some fields (the oxen
++    // level) they peak at 214, so a light, near-neutral test: 0.11-0.23 per
++    // button on that pause, 0 on every other screenshot.
++    let white = |r: u8, g: u8, b: u8| {
++        let (hi, lo) = (r.max(g).max(b), r.min(g).min(b));
++        lo > 150 && hi - lo < 40
++    };
+     let blue = |r: u8, g: u8, b: u8| b > 170 && r < 130 && g < 90;
+     let light = |r: u8, g: u8, b: u8| r > 180 && g > 165 && b > 185;
+     if PAUSE_BUTTONS.iter().all(|&rect| score(env, rect, white) > 0.06) {
+@@ -156,6 +162,7 @@ fn action(screen: Screen, input: PadInput) -> Action {
+     match (screen, button) {
+         (Screen::Title, Some(Button::A)) => Action::Tap(TITLE_TAP),
+         (Screen::Title | Screen::LevelSelect, Some(Button::Back)) => Action::Quit,
++        (Screen::Title, Some(Button::B)) => Action::Quit,
+         (Screen::LevelSelect, Some(Button::X)) => Action::Tap(END_NEXT_OR_PLAY),
+         (Screen::Play, Some(Button::Start)) => Action::Tap(PAUSE_ICON),
+         (Screen::Play, _) if left_paddle => Action::Tap(LEFT_PADDLE),
+diff --git a/src/environment.rs b/src/environment.rs
+index 320a3573..70dfdadd 100644
+--- a/src/environment.rs
++++ b/src/environment.rs
+@@ -541,6 +541,7 @@ impl Environment {
+                     crate::goat2::apply_log_patch(env);
+                     crate::rescue::apply_patch(env);
+                     crate::minotron::apply_patch(env);
++                    crate::minos::apply_sound_log_patch(env);
+ 
+                     // Call `+load` method on classes where it's defined.
+                     // TODO: `+load` methods from our image should take priority
+diff --git a/src/frameworks/opengles/eagl.rs b/src/frameworks/opengles/eagl.rs
+index 54543819..ed435fcc 100644
+--- a/src/frameworks/opengles/eagl.rs
++++ b/src/frameworks/opengles/eagl.rs
+@@ -672,6 +672,7 @@ unsafe fn present_renderbuffer(env: &mut Environment, crop: [f32; 4]) {
+     let viewport = env.window.as_mut().unwrap().viewport();
+     let rotation_matrix = env.window.as_mut().unwrap().rotation_matrix();
+     let virtual_cursor_visible_at = env.window.as_mut().unwrap().virtual_cursor_visible_at();
++    let menu_focus_rect = env.window.as_ref().unwrap().menu_focus_screen_rect();
+     let bezel = env.window.as_ref().unwrap().bezel();
+     let margin = env.window.as_ref().unwrap().margin_pieces();
+     let current_ctx = env
+@@ -949,6 +950,10 @@ unsafe fn present_renderbuffer(env: &mut Environment, crop: [f32; 4]) {
+         }),
+         env.options.trim_edges,
+     );
++    // Private fork: the focused menu button, drawn red.
++    if let Some(rect) = menu_focus_rect {
++        crate::gles::present::draw_menu_focus(gles, viewport, rect);
++    }
+     // Private fork, --record-achievements: the unlock banner over the picture,
+     // its texture made again for each new banner.
+     crate::achievements::banner(|number, pixels, size, alpha| {
+diff --git a/src/frameworks/uikit.rs b/src/frameworks/uikit.rs
+index d589e011..a2bce547 100644
+--- a/src/frameworks/uikit.rs
++++ b/src/frameworks/uikit.rs
+@@ -149,6 +149,9 @@ pub fn handle_events(env: &mut Environment) -> Option<Instant> {
+             Event::ExitButton(down) => {
+                 screen_button(env, crate::gridrunner::ScreenButton::Exit, down);
+             }
++            Event::QuitButton(down) => {
++                screen_button(env, crate::gridrunner::ScreenButton::Quit, down);
++            }
+             Event::RetryButton(down) => {
+                 screen_button(env, crate::gridrunner::ScreenButton::Retry, down);
+             }
+@@ -266,6 +269,7 @@ fn screen_button_finger(env: &Environment, which: crate::gridrunner::ScreenButto
+     let button = match which {
+         ScreenButton::Exit => env.options.exit_button,
+         ScreenButton::Retry => env.options.retry_button,
++        ScreenButton::Quit => env.options.quit_button,
+     };
+     crate::window::FingerId::ButtonToTouch(button.unwrap())
+ }
+diff --git a/src/gles/present.rs b/src/gles/present.rs
+index 45e3b412..fa6a9232 100644
+--- a/src/gles/present.rs
++++ b/src/gles/present.rs
+@@ -908,6 +908,43 @@ pub unsafe fn upload_banner(gles: &mut dyn GLES, pixels: &[u8], (width, height):
+     texture
+ }
+ 
++/// Private fork, menu focus (`menu_focus.rs`): turn the focused button red,
++/// pulsing gently. `rect` is in window pixels (left, top, right, bottom, top
++/// measured from the top), `viewport` the picture's. Two passes: multiply
++/// by red (its other colours fall to a quarter), then add red, so dark parts
++/// glow dark red and light ones go bright red. Called after [present_frame],
++/// whose state `eagl.rs` puts back afterwards.
++pub unsafe fn draw_menu_focus(gles: &mut dyn GLES, viewport: (u32, u32, u32, u32), rect: [f32; 4]) {
++    use gles11::types::*;
++    use std::sync::OnceLock;
++    static START: OnceLock<Instant> = OnceLock::new();
++    let t = START.get_or_init(Instant::now).elapsed().as_secs_f32();
++    let pulse = 0.5 + 0.5 * (t * std::f32::consts::TAU / 1.2).sin();
++    let (vx, vy, vw, vh) = viewport;
++    gles.Viewport(vx as _, vy as _, vw as _, vh as _);
++    let nx = |x: f32| (x - vx as f32) / (vw as f32 / 2.0) - 1.0;
++    let ny = |y: f32| 1.0 - (y - vy as f32) / (vh as f32 / 2.0);
++    let quad = |[x0, y0, x1, y1]: [f32; 4]| -> [f32; 12] {
++        [nx(x0), ny(y1), nx(x0), ny(y0), nx(x1), ny(y1), nx(x1), ny(y1), nx(x0), ny(y0), nx(x1), ny(y0)]
++    };
++    gles.MatrixMode(gles11::TEXTURE);
++    gles.LoadIdentity();
++    gles.Disable(gles11::TEXTURE_2D);
++    gles.DisableClientState(gles11::TEXTURE_COORD_ARRAY);
++    gles.EnableClientState(gles11::VERTEX_ARRAY);
++    gles.Enable(gles11::BLEND);
++    let fill = quad(rect);
++    gles.VertexPointer(2, gles11::FLOAT, 0, fill.as_ptr() as *const GLvoid);
++    gles.BlendFunc(gles11::ZERO, gles11::SRC_COLOR);
++    gles.Color4f(1.0, 0.25, 0.25, 1.0);
++    gles.DrawArrays(gles11::TRIANGLES, 0, 6);
++    gles.BlendFunc(gles11::ONE, gles11::ONE);
++    let glow = 0.30 + 0.20 * pulse;
++    gles.Color4f(glow, 0.0, 0.0, 1.0);
++    gles.DrawArrays(gles11::TRIANGLES, 0, 6);
++    gles.Color4f(1.0, 1.0, 1.0, 1.0);
++}
++
+ /// Private fork, `--record-achievements`: draw the banner upright across the
+ /// top of the picture (`viewport`), `alpha` opaque. Called after
+ /// [present_frame], whose state `eagl.rs` puts back afterwards.
+diff --git a/src/goat.rs b/src/goat.rs
+index 37bf7d99..d6212ffb 100644
+--- a/src/goat.rs
++++ b/src/goat.rs
+@@ -100,7 +100,7 @@ fn action(screen: Screen, button: Button) -> Action {
+         (Screen::Menu, Button::A) => Action::Tap(START_TAP),
+         (Screen::Menu, Button::X) => Action::Tap(CONTROL_TYPE_TAP),
+         (Screen::Menu, Button::Y) => Action::Tap(MENU_MORE_INFO_TAP),
+-        (Screen::Menu, Button::Back) => Action::Quit,
++        (Screen::Menu, Button::Back | Button::B) => Action::Quit,
+         (Screen::Info, Button::A) => Action::Tap(INFO_MORE_INFO_TAP),
+         (Screen::Info, Button::B | Button::Back) => Action::Tap(INFO_MAIN_MENU_TAP),
+         (Screen::Play, Button::A) => Action::Tap(JUMP_TAP),
+diff --git a/src/goat2.rs b/src/goat2.rs
+index f319417b..1cdf3fe9 100644
+--- a/src/goat2.rs
++++ b/src/goat2.rs
+@@ -115,6 +115,7 @@ fn action(screen: Screen, button: Button) -> Action {
+     match (screen, button) {
+         (Screen::Title, Button::A) => Action::Tap(TITLE_TAP),
+         (Screen::Title | Screen::GameSelect, Button::Back) => Action::Quit,
++        (Screen::Title, Button::B) => Action::Quit,
+         (Screen::LevelSelect, Button::B | Button::Back) => Action::Tap(BACK_TAP),
+         (Screen::Play, Button::A) => Action::Tap(JUMP_TAP),
+         (Screen::Play | Screen::Pause, Button::Start) => Action::Tap(PAUSE_TAP),
+diff --git a/src/gridrunner.rs b/src/gridrunner.rs
+index 930e885d..747dc2b9 100644
+--- a/src/gridrunner.rs
++++ b/src/gridrunner.rs
+@@ -158,6 +158,8 @@ fn icade_analog(env: &mut Environment, game: MutVoidPtr) {
+ const START_BUTTON: (u32, u32, u32, u32) = (200, 780, 370, 100);
+ const EXIT_SIGN: (u32, u32, u32, u32) = (290, 582, 188, 100);
+ const EXIT_TAP: (f32, f32) = (384.0, 633.0);
++/// The splash's GRIDRUNNER logo band.
++const GRIDRUNNER_LOGO: (u32, u32, u32, u32) = (10, 275, 750, 45);
+ 
+ /// Five A Day (same engine): its pause screen's Exit sign and where to tap
+ /// it, and the title screen's purple LOCAL HISCORE and lavender TOUCH TO PLAY
+@@ -182,6 +184,9 @@ pub enum ScreenButton {
+     Exit,
+     /// `--retry-button`: Retry from the pause screen.
+     Retry,
++    /// `--quit-button`: quit from the title, splash or main menu; nothing
++    /// anywhere else.
++    Quit,
+ }
+ 
+ pub enum ScreenAction {
+@@ -206,6 +211,7 @@ pub fn screen_button_action(env: &mut Environment, which: ScreenButton) -> Scree
+     use crate::window::DeviceOrientation;
+ 
+     match (env.bundle.bundle_identifier(), which) {
++        ("uk.co.llamasoft.deflex", ScreenButton::Quit) => return ScreenAction::Nothing,
+         ("uk.co.llamasoft.deflex", _) => return deflex_screen_button_action(env, which),
+         (_, ScreenButton::Retry) => return ScreenAction::Nothing,
+         _ => (),
+@@ -213,16 +219,22 @@ pub fn screen_button_action(env: &mut Environment, which: ScreenButton) -> Scree
+     if env.window().current_rotation() != DeviceOrientation::Portrait {
+         return ScreenAction::Nothing;
+     }
+-    if env.bundle.bundle_identifier() == "uk.co.llamasoft.tp" {
+-        return five_a_day_exit_button_action(env);
+-    }
+-    if env.bundle.bundle_identifier() == "uk.co.llamasoft.sf" {
+-        return super_ox_wars_exit_button_action(env);
++    let only_quit = matches!(which, ScreenButton::Quit);
++    let action = if env.bundle.bundle_identifier() == "uk.co.llamasoft.tp" {
++        five_a_day_exit_button_action(env, only_quit)
++    } else if env.bundle.bundle_identifier() == "uk.co.llamasoft.sf" {
++        super_ox_wars_exit_button_action(env, only_quit)
++    } else {
++        gridrunner_exit_button_action(env, only_quit)
++    };
++    match action {
++        ScreenAction::Quit => ScreenAction::Quit,
++        _ if only_quit => ScreenAction::Nothing,
++        other => other,
+     }
+-    gridrunner_exit_button_action(env)
+ }
+ 
+-fn gridrunner_exit_button_action(env: &mut Environment) -> ScreenAction {
++fn gridrunner_exit_button_action(env: &mut Environment, only_quit: bool) -> ScreenAction {
+     use crate::frameworks::opengles::eagl::read_screen_pixels;
+ 
+     // The START! button is solid blue behind white letters.
+@@ -230,6 +242,20 @@ fn gridrunner_exit_button_action(env: &mut Environment) -> ScreenAction {
+     if read_screen_pixels(env, START_BUTTON).is_some_and(|p| fraction(&p, blue) > 0.4) {
+         return ScreenAction::Quit;
+     }
++    // The attract splash: the GRIDRUNNER logo's yellow and cyan stripes
++    // across the screen (0.19 and 0.16 on the user's screenshot, 0 on the
++    // menu).
++    let yellow = |r: u8, g: u8, b: u8| r > 170 && g > 150 && b < 80;
++    let cyan = |r: u8, g: u8, b: u8| r < 100 && g > 140 && b > 150;
++    let logo = read_screen_pixels(env, GRIDRUNNER_LOGO);
++    let (logo_yellow, logo_cyan) = logo.map_or((0.0, 0.0), |p| (fraction(&p, yellow), fraction(&p, cyan)));
++    log!("Exit button: Gridrunner logo yellow {:.2} cyan {:.2}", logo_yellow, logo_cyan);
++    if logo_yellow > 0.1 && logo_cyan > 0.08 {
++        return ScreenAction::Quit;
++    }
++    if only_quit {
++        return ScreenAction::Nothing;
++    }
+     // The Exit sign is mid grey behind white letters.
+     let grey = |r: u8, g: u8, b: u8| {
+         r.abs_diff(g) < 12 && g.abs_diff(b) < 12 && (60..120).contains(&r)
+@@ -245,7 +271,7 @@ fn gridrunner_exit_button_action(env: &mut Environment) -> ScreenAction {
+ /// (measured 0.13-0.19 and 0.20-0.22 there, 0 on the other attract pages; the
+ /// pause screen's TOUCH button matches the lavender only) mean the title
+ /// screen, so quit. Anything else, e.g. playing, does nothing.
+-fn five_a_day_exit_button_action(env: &mut Environment) -> ScreenAction {
++fn five_a_day_exit_button_action(env: &mut Environment, only_quit: bool) -> ScreenAction {
+     use crate::frameworks::opengles::eagl::read_screen_pixels;
+ 
+     let exit_grey = |r: u8, g: u8, b: u8| {
+@@ -259,7 +285,7 @@ fn five_a_day_exit_button_action(env: &mut Environment) -> ScreenAction {
+     let hiscore = read_screen_pixels(env, FIVE_A_DAY_HISCORE).map(|p| fraction(&p, purple));
+     let touch = read_screen_pixels(env, FIVE_A_DAY_TOUCH_TO_PLAY).map(|p| fraction(&p, lavender));
+     log!("Exit button: Exit sign {:?}, LOCAL HISCORE {:?}, TOUCH TO PLAY {:?}", exit, hiscore, touch);
+-    if exit.is_some_and(|f| f > 0.3) {
++    if exit.is_some_and(|f| f > 0.3) && !only_quit {
+         crate::scores::post_running_score(env);
+         ScreenAction::Tap(FIVE_A_DAY_EXIT_TAP)
+     } else if hiscore.is_some_and(|f| f > 0.06) && touch.is_some_and(|f| f > 0.08) {
+@@ -277,7 +303,7 @@ fn five_a_day_exit_button_action(env: &mut Environment) -> ScreenAction {
+ /// 0.45 on the menu, at most 0.01 elsewhere) or the attract logo (blue 0.58
+ /// and red 0.77, at most 0.05 elsewhere) means quit. Anything else, e.g.
+ /// playing or the other attract pages, does nothing.
+-fn super_ox_wars_exit_button_action(env: &mut Environment) -> ScreenAction {
++fn super_ox_wars_exit_button_action(env: &mut Environment, only_quit: bool) -> ScreenAction {
+     use crate::frameworks::opengles::eagl::read_screen_pixels;
+ 
+     let grey = |r: u8, g: u8, b: u8| r.abs_diff(g) < 14 && g.abs_diff(b) < 14 && (70..=170).contains(&r);
+@@ -295,7 +321,7 @@ fn super_ox_wars_exit_button_action(env: &mut Environment) -> ScreenAction {
+         "Exit button: EXIT GAME {:?}, START {:?}, logo blue {:?} red {:?}",
+         exit, start, logo_blue, logo_red
+     );
+-    if exit.is_some_and(|f| f > 0.08) {
++    if exit.is_some_and(|f| f > 0.08) && !only_quit {
+         ScreenAction::Tap(SOW_EXIT_TAP)
+     } else if start.is_some_and(|f| f > 0.25)
+         || (logo_blue.is_some_and(|f| f > 0.3) && logo_red.is_some_and(|f| f > 0.3))
+@@ -356,6 +382,7 @@ fn deflex_screen_button_action(env: &mut Environment, which: ScreenButton) -> Sc
+     let tap = match which {
+         ScreenButton::Exit => DEFLEX_QUIT_TAP,
+         ScreenButton::Retry => DEFLEX_RETRY_TAP,
++        ScreenButton::Quit => return ScreenAction::Nothing,
+     };
+     ScreenAction::Tap(from_view_point(env, tap))
+ }
+diff --git a/src/lib.rs b/src/lib.rs
+index e650b0cb..b7d5d93c 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -41,6 +41,7 @@ mod fs;
+ mod gdb;
+ mod gles;
+ mod deflex;
++mod menu_focus;
+ mod minos;
+ mod goat;
+ mod goat2;
+diff --git a/src/menu_focus.rs b/src/menu_focus.rs
+new file mode 100644
+index 00000000..17713c82
+--- /dev/null
++++ b/src/menu_focus.rs
+@@ -0,0 +1,177 @@
++/*
++ * This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at https://mozilla.org/MPL/2.0/.
++ */
++//! Private fork: console-style menus for the pad modules. A pad module gives
++//! the buttons of the screen it recognises (rectangles in the app's screen
++//! points as the user sees them); the stick and d-pad move a red highlight
++//! between them (to the nearest button in that direction), and A taps the
++//! highlighted one, held for as long as A is. The window turns the stick's
++//! pushes into moves while focus is on (`Window::set_menu_focus`), and the
++//! presenter draws the highlight (`Window::menu_focus_screen_rect`).
++
++use crate::frameworks::uikit::ui_touch;
++use crate::gridrunner::from_view_point;
++use crate::window::{Event, FingerId};
++use crate::Environment;
++use sdl2::controller::Button;
++use std::cell::RefCell;
++use std::collections::HashMap;
++
++/// A button: x, y, width, height.
++pub type Rect = [f32; 4];
++
++#[derive(Default)]
++struct State {
++    /// Which screen the buttons are for (the pad module's own number).
++    screen: Option<u32>,
++    buttons: Vec<Rect>,
++    focus: usize,
++    /// Where A is touching, while it's held.
++    touching: Option<(f32, f32)>,
++}
++
++thread_local! {
++    static STATE: RefCell<State> = RefCell::new(State::default());
++}
++
++const FINGER: FingerId = FingerId::Pad(250);
++
++fn centre([x, y, w, h]: Rect) -> (f32, f32) {
++    (x + w / 2.0, y + h / 2.0)
++}
++
++/// Show these buttons for this screen (`None`: no focus here). A new screen
++/// starts on its `first` button; the same screen keeps its focus.
++pub fn set(env: &mut Environment, screen: Option<(u32, &[Rect], usize)>) {
++    let Some((id, buttons, first)) = screen else {
++        let was = STATE.with(|s| s.borrow_mut().screen.take());
++        if was.is_some() {
++            lift(env);
++            env.window_mut().set_menu_focus(false);
++        }
++        return;
++    };
++    let changed = STATE.with(|s| {
++        let mut s = s.borrow_mut();
++        let changed = s.screen != Some(id);
++        if changed {
++            s.screen = Some(id);
++            s.focus = first.min(buttons.len().saturating_sub(1));
++        }
++        s.buttons = buttons.to_vec();
++        changed
++    });
++    if changed {
++        log!("Menu focus: screen {} ({} buttons)", id, buttons.len());
++    }
++    let window = env.window_mut();
++    window.set_menu_focus(true);
++    window.set_pad_cursor_enabled(false);
++    update_rect(env);
++}
++
++/// The focus's screen, if it's on.
++pub fn screen() -> Option<u32> {
++    STATE.with(|s| s.borrow().screen)
++}
++
++fn update_rect(env: &mut Environment) {
++    let rect = STATE.with(|s| {
++        let s = s.borrow();
++        s.screen.and_then(|_| s.buttons.get(s.focus).copied())
++    });
++    env.window_mut().set_menu_focus_rect(rect);
++}
++
++/// Move the highlight to the nearest button in a direction (x, y: -1, 0, 1),
++/// within a wide cone; nowhere to go leaves it where it is.
++pub fn navigate(env: &mut Environment, (dx, dy): (i8, i8)) {
++    let (dx, dy) = (dx as f32, dy as f32);
++    STATE.with(|s| {
++        let mut s = s.borrow_mut();
++        let Some(&from) = s.buttons.get(s.focus) else { return };
++        let (cx, cy) = centre(from);
++        let best = s
++            .buttons
++            .iter()
++            .enumerate()
++            .filter_map(|(i, &b)| {
++                let (px, py) = centre(b);
++                let along = (px - cx) * dx + (py - cy) * dy;
++                let across = ((px - cx) * dy - (py - cy) * dx).abs();
++                (along > 1.0 && across <= along * 3.0).then_some((i, along + 2.0 * across))
++            })
++            .min_by(|a, b| a.1.total_cmp(&b.1));
++        if let Some((i, _)) = best {
++            s.focus = i;
++        }
++    });
++    update_rect(env);
++}
++
++/// Each frame: the stick's moves.
++pub fn frame(env: &mut Environment) {
++    if screen().is_none() {
++        return;
++    }
++    for step in env.window_mut().take_menu_nav() {
++        navigate(env, step);
++    }
++}
++
++/// A d-pad direction, if the button is one.
++pub fn dpad(button: Button) -> Option<(i8, i8)> {
++    match button {
++        Button::DPadUp => Some((0, -1)),
++        Button::DPadDown => Some((0, 1)),
++        Button::DPadLeft => Some((-1, 0)),
++        Button::DPadRight => Some((1, 0)),
++        _ => None,
++    }
++}
++
++/// A pressed or let go while focus is on: touch the highlighted button.
++/// Returns whether focus took it (d-pad presses move the highlight too).
++pub fn handle_button(env: &mut Environment, button: Button, down: bool) -> bool {
++    if screen().is_none() {
++        // Let go of a touch the focus started on a screen since left.
++        if !down && button == Button::A && STATE.with(|s| s.borrow().touching.is_some()) {
++            lift(env);
++            return true;
++        }
++        return false;
++    }
++    if let Some(step) = dpad(button) {
++        if down {
++            navigate(env, step);
++        }
++        return true;
++    }
++    if button != Button::A {
++        return false;
++    }
++    if !down {
++        lift(env);
++        return true;
++    }
++    let point = STATE.with(|s| {
++        let s = s.borrow();
++        s.buttons.get(s.focus).map(|&b| centre(b))
++    });
++    if let Some(point) = point {
++        lift(env);
++        let at = from_view_point(env, point);
++        log!("Menu focus: A taps {:?}", point);
++        STATE.with(|s| s.borrow_mut().touching = Some(at));
++        ui_touch::handle_event(env, Event::TouchesDown(HashMap::from([(FINGER, at)])));
++    }
++    true
++}
++
++fn lift(env: &mut Environment) {
++    if let Some(at) = STATE.with(|s| s.borrow_mut().touching.take()) {
++        ui_touch::handle_event(env, Event::TouchesUp(HashMap::from([(FINGER, at)])));
++    }
++}
+diff --git a/src/minos.rs b/src/minos.rs
+index 4079bb07..4a4d57c8 100644
+--- a/src/minos.rs
++++ b/src/minos.rs
+@@ -67,6 +67,25 @@ const DIFFICULTY_PLUS_TAP: (f32, f32) = (708.0, 567.0);
+ const INFO_OR_DONE_TAP: (f32, f32) = (90.0, 978.0);
+ const MORE_TAP: (f32, f32) = (678.0, 978.0);
+ 
++/// Menu focus (`menu_focus.rs`): the buttons of each screen (portrait
++/// points, measured on the user's screenshots) and which starts highlighted.
++const FOCUS_MENU: [[f32; 4]; 6] = [
++    [0.0, 100.0, 180.0, 102.0],   // cavern -
++    [588.0, 100.0, 180.0, 102.0], // cavern +
++    [0.0, 516.0, 180.0, 104.0],   // difficulty -
++    [588.0, 516.0, 180.0, 104.0], // difficulty +
++    [0.0, 758.0, 290.0, 104.0],   // NEW GAME
++    [0.0, 934.0, 180.0, 90.0],    // INFO
++];
++const FOCUS_INFO: [[f32; 4]; 2] = [
++    [0.0, 934.0, 180.0, 90.0],   // DONE
++    [588.0, 934.0, 180.0, 90.0], // MORE
++];
++const FOCUS_PAUSE: [[f32; 4]; 2] = [
++    [200.0, 370.0, 370.0, 120.0], // UNPAWS
++    [250.0, 785.0, 270.0, 120.0], // QUIT
++];
++
+ /// iCade button A's letters (pressed, released).
+ const ICADE_A: (&str, &str) = ("y", "t");
+ 
+@@ -124,8 +143,10 @@ fn action(screen: Screen, button: Button) -> Action {
+         (Screen::Title | Screen::Menu, Button::Start) => Action::ICade,
+         (_, Button::A) => Action::ICade,
+         (Screen::Title | Screen::Menu, Button::Back) => Action::Quit,
++        (Screen::Title, Button::B) => Action::Quit,
+         (Screen::Info, Button::B | Button::Back) => Action::Tap(INFO_OR_DONE_TAP),
+         (Screen::Pause, Button::Back) => Action::Tap(QUIT_TAP),
++        (Screen::Pause, Button::B) => Action::Tap(UNPAWS_TAP),
+         (Screen::Play, Button::Start) => Action::Tap(PAWS_TAP),
+         (Screen::Pause, Button::Start) => Action::Tap(UNPAWS_TAP),
+         (Screen::Menu, Button::X) => Action::Tap(INFO_OR_DONE_TAP),
+@@ -190,10 +211,21 @@ pub fn frame(env: &mut Environment) {
+         *f = f.wrapping_add(1);
+         *f
+     });
++    crate::menu_focus::frame(env);
+     if n % BARS_CHECK_FRAMES == 0 {
+         let screen = recognise(env);
+-        let pointer = matches!(screen, Screen::Title | Screen::Menu | Screen::Info | Screen::Pause);
+-        env.window_mut().set_pad_cursor_enabled(pointer);
++        // The red highlight on the screens with buttons, the pointer on the
++        // title.
++        let focus: Option<(u32, &[[f32; 4]], usize)> = match screen {
++            Screen::Menu => Some((1, &FOCUS_MENU, 4)),
++            Screen::Info => Some((2, &FOCUS_INFO, 1)),
++            Screen::Pause => Some((3, &FOCUS_PAUSE, 0)),
++            _ => None,
++        };
++        crate::menu_focus::set(env, focus);
++        if focus.is_none() {
++            env.window_mut().set_pad_cursor_enabled(screen == Screen::Title);
++        }
+         if env.options.edge_bars.is_some() {
+             let glow = matches!(screen, Screen::Menu | Screen::Info);
+             env.window_mut().set_edge_bars_off(glow);
+@@ -243,6 +275,10 @@ pub fn handle_input(env: &mut Environment, input: PadInput, down: bool) {
+             Some(Held::ICade) => set_icade(env, |t| t.by_a = false),
+             None => (),
+         }
++        crate::menu_focus::handle_button(env, button, false);
++        return;
++    }
++    if crate::menu_focus::handle_button(env, button, true) {
+         return;
+     }
+     if HELD.with(|h| h.borrow().contains_key(&button)) {
+@@ -270,3 +306,77 @@ pub fn handle_input(env: &mut Environment, input: PadInput, down: bool) {
+         Action::Nothing => (),
+     }
+ }
++
++/// Temporary diagnosis (environment variable `TOUCHHLE_MINOS_SOUND_LOG`):
++/// logs every `AudioSystemPlaySample(sample, volume, loop)` call (Minos 1.x,
++/// armv7, ARM) with what the game's mixer will do with it, to find out why
++/// some sound effects are never heard.
++const PLAY_SAMPLE: u32 = 0x4c4c8;
++const PLAY_SAMPLE_FIRST: [u32; 2] = [0xe92d40f0, 0xe28d700c]; // push {r4-r7, lr}; add r7, sp, #0xc
++const MIXER: u32 = 0x38bfd4;
++
++pub fn apply_sound_log_patch(env: &mut Environment) {
++    use crate::mem::{MutPtr, Ptr};
++    if std::env::var_os("TOUCHHLE_MINOS_SOUND_LOG").is_none()
++        || env.bundle.bundle_identifier() != "uk.co.llamasoft.minos"
++    {
++        return;
++    }
++    let at: MutPtr<u32> = Ptr::from_bits(PLAY_SAMPLE);
++    if env.mem.read(at) != PLAY_SAMPLE_FIRST[0] || env.mem.read(at + 1) != PLAY_SAMPLE_FIRST[1] {
++        log!("Minos sound log: unexpected code, not patching");
++        return;
++    }
++    let host = env.dyld.create_guest_function(
++        &mut env.mem,
++        "_touchHLE_minos_sound_log",
++        &(sound_log as fn(&mut Environment, i32, i32, i32, u32)),
++    );
++    let tramp: MutPtr<u32> = env.mem.alloc(44).cast();
++    let code = [
++        0xe92d500f, // push {r0-r3, ip, lr}
++        0xe1a0300e, // mov r3, lr          ; the caller, for the log
++        0xe59fc014, // ldr ip, [pc, #20]   ; the host function
++        0xe12fff3c, // blx ip
++        0xe8bd500f, // pop {r0-r3, ip, lr}
++        PLAY_SAMPLE_FIRST[0],
++        PLAY_SAMPLE_FIRST[1],
++        0xe51ff004, // ldr pc, [pc, #-4]
++        PLAY_SAMPLE + 8,
++        host.addr_with_thumb_bit(),
++    ];
++    for (i, &word) in code.iter().enumerate() {
++        env.mem.write(tramp + i as u32, word);
++    }
++    env.mem.write(at, 0xe51ff004); // ldr pc, [pc, #-4]
++    env.mem.write(at + 1, tramp.to_bits());
++    env.cpu.invalidate_cache_range(PLAY_SAMPLE, 8);
++    env.cpu.invalidate_cache_range(tramp.to_bits(), 44);
++    log!("Minos sound log: on");
++}
++
++fn sound_log(env: &mut Environment, sample: i32, volume: i32, looped: i32, caller: u32) {
++    use crate::mem::Ptr;
++    let read = |env: &Environment, a: u32| -> i32 { env.mem.read(Ptr::<i32, false>::from_bits(a)) };
++    let entry = MIXER + 0x290 + 28 * sample as u32;
++    let (len, inst, prio, max, always) =
++        (read(env, entry), read(env, entry + 4), read(env, entry + 0xc), read(env, entry + 0x10), read(env, entry + 0x18));
++    let busy = (0..32).filter(|i| read(env, MIXER + 8 + 16 * i) != 0).count();
++    let gate = read(env, MIXER + 0x208);
++    let fate = if always == 0 && gate != 0 {
++        "gated"
++    } else if inst == max && !(0..32).any(|i| read(env, MIXER + 8 + 16 * i) as u32 == entry) {
++        "SILENT (count stuck at max, nothing playing)"
++    } else if inst == max {
++        "restarts oldest"
++    } else if busy < 32 {
++        "plays"
++    } else {
++        let first = (0..32).map(|i| read(env, MIXER + 0x210 + 4 * i)).find(|&p| p > -1);
++        if first.is_some_and(|p| p <= prio) { "DROPPED (voices full)" } else { "steals a voice" }
++    };
++    log!(
++        "Minos sound: sample {} len {} vol {:#x} loop {} inst {}/{} prio {} busy {} from {:#x} -> {}",
++        sample, len, volume, looped, inst, max, prio, busy, caller.wrapping_sub(4), fate
++    );
++}
+diff --git a/src/minotron.rs b/src/minotron.rs
+index 0d460033..3c6a9cc0 100644
+--- a/src/minotron.rs
++++ b/src/minotron.rs
+@@ -94,6 +94,10 @@ const PLAY_BOX: Rect = (710, 665, 85, 40);
+ const TOP_LINE: Rect = (140, 5, 780, 25);
+ const SECOND_LINE: Rect = (395, 68, 290, 30);
+ const ABOUT_LINE: Rect = (275, 255, 490, 40);
++/// The launch page's olive ground ("Cattle Electronics presents"): 0.94 and
++/// 0.78 there, at most 0.26 on any other screenshot (of any game).
++const OLIVE_TOP: Rect = (0, 100, 1024, 60);
++const OLIVE_BOTTOM: Rect = (0, 700, 1024, 60);
+ /// Checks (every 10 frames) without the score bar before play is over.
+ const PLAY_MISSES: u32 = 3;
+ 
+@@ -140,6 +144,8 @@ enum Screen {
+     Play,
+     Pause,
+     GameOver,
++    /// "Cattle Electronics presents", the first page.
++    Launch,
+     MainMenu,
+     LevelSelect,
+     Info,
+@@ -185,6 +191,10 @@ fn recognise_colours(env: &mut Environment) -> Screen {
+     let cyan = |r: u8, g: u8, b: u8| r < 120 && g > 150 && b > 150;
+     let yellow = |r: u8, g: u8, b: u8| r > 150 && g > 150 && b < 100;
+     let blue = |r: u8, g: u8, b: u8| r < 110 && g < 140 && b > 170 && b > r + 60;
++    let olive = |r: u8, g: u8, b: u8| (30..=90).contains(&r) && (35..=95).contains(&g) && b < 30 && g >= r;
++    if score(env, OLIVE_TOP, olive) > 0.6 && score(env, OLIVE_BOTTOM, olive) > 0.5 {
++        return Screen::Launch;
++    }
+     let scores = [
+         score(env, UNPAUSE_BOX, yellow),
+         score(env, QUIT_BOX, magenta),
+@@ -401,6 +411,7 @@ fn action(screen: Screen, button: Button) -> Action {
+         (Screen::Pause, B::Start) => Action::Tap(UNPAUSE),
+         (Screen::Pause, B::Back) => Action::Tap(QUIT_GAME),
+         (Screen::MainMenu, B::Back) => Action::Quit,
++        (Screen::Launch, B::Back | B::B) => Action::Quit,
+         (Screen::Info | Screen::LevelSelect, B::Back) => Action::Tap(BACK),
+         (Screen::Other, B::Back) => Action::Icade(ICADE_A),
+         _ => Action::Nothing,
+diff --git a/src/options.rs b/src/options.rs
+index 5b4f9f66..b3950e7c 100644
+--- a/src/options.rs
++++ b/src/options.rs
+@@ -98,6 +98,8 @@ pub struct Options {
+     pub player_name: String,
+     /// Private fork: see `--retry-button=` in OPTIONS_HELP.txt.
+     pub retry_button: Option<Button>,
++    /// Private fork: see `--quit-button=` in OPTIONS_HELP.txt.
++    pub quit_button: Option<Button>,
+     /// Private fork: see `--deflex-pad` in OPTIONS_HELP.txt.
+     pub deflex_pad: bool,
+     /// Private fork: see `--edge-bars` in OPTIONS_HELP.txt: the width in
+@@ -123,6 +125,13 @@ pub struct Options {
+     pub rescue_touch_speed: f32,
+     /// Private fork: see `--rescue-turn-fix` in OPTIONS_HELP.txt.
+     pub rescue_turn_fix: bool,
++    /// Private fork: see `--rescue-direct-stick` in OPTIONS_HELP.txt: the
++    /// drag at full push, in points.
++    pub rescue_direct_stick: Option<f32>,
++    /// Private fork: see `--rescue-keep-speed` in OPTIONS_HELP.txt.
++    pub rescue_keep_speed: bool,
++    /// Private fork: see `--rescue-turn-speed` in OPTIONS_HELP.txt.
++    pub rescue_turn_speed: f32,
+     /// Private fork: see `--right-stick-tilt` in OPTIONS_HELP.txt: how far
+     /// the steering wheel turns each way, in degrees.
+     pub right_stick_tilt: Option<f32>,
+@@ -252,6 +261,7 @@ impl Default for Options {
+             record_achievements: false,
+             player_name: "Player".to_string(),
+             retry_button: None,
++            quit_button: None,
+             deflex_pad: false,
+             fake_classes: Vec::new(),
+             edge_bars: None,
+@@ -263,6 +273,9 @@ impl Default for Options {
+             minotron_pad: false,
+             rescue_touch_speed: 1.0,
+             rescue_turn_fix: false,
++            rescue_direct_stick: None,
++            rescue_keep_speed: false,
++            rescue_turn_speed: 1.0,
+             right_stick_tilt: None,
+             tilt_on_left_stick: false,
+             ambient_bars: None,
+@@ -514,6 +527,20 @@ impl Options {
+             self.rescue_pad = true;
+         } else if arg == "--minotron-pad" {
+             self.minotron_pad = true;
++        } else if arg == "--rescue-keep-speed" {
++            self.rescue_keep_speed = true;
++        } else if arg == "--rescue-direct-stick" {
++            self.rescue_direct_stick = Some(180.0);
++        } else if let Some(value) = arg.strip_prefix("--rescue-direct-stick=") {
++            self.rescue_direct_stick = Some(
++                value
++                    .parse()
++                    .map_err(|_| "--rescue-direct-stick= needs a number of points".to_string())?,
++            );
++        } else if let Some(value) = arg.strip_prefix("--rescue-turn-speed=") {
++            self.rescue_turn_speed = value
++                .parse()
++                .map_err(|_| "--rescue-turn-speed= needs a number".to_string())?;
+         } else if arg == "--rescue-turn-fix" {
+             self.rescue_turn_fix = true;
+         } else if let Some(value) = arg.strip_prefix("--rescue-touch-speed=") {
+@@ -540,6 +567,8 @@ impl Options {
+                 .filter(|d: &f32| *d > 0.0 && *d <= 180.0)
+                 .ok_or_else(|| "--right-stick-tilt= requires degrees from 0 to 180".to_string())?;
+             self.right_stick_tilt = Some(degrees);
++        } else if let Some(value) = arg.strip_prefix("--quit-button=") {
++            self.quit_button = Some(parse_button(value, "--quit-button=")?);
+         } else if let Some(value) = arg.strip_prefix("--retry-button=") {
+             self.retry_button = Some(parse_button(value, "--retry-button=")?);
+         } else if let Some(value) = arg.strip_prefix("--exit-button=") {
+diff --git a/src/rescue.rs b/src/rescue.rs
+index 89de01b3..6a5d2de6 100644
+--- a/src/rescue.rs
++++ b/src/rescue.rs
+@@ -51,9 +51,68 @@ const TURN_WRAP: u32 = 0x3f228;
+ const TURN_WRAP_GAME: u32 = 0xee367b47; // vsub.f64 d7, d6, d7
+ const TURN_WRAP_FIXED: u32 = 0xee377b46; // vsub.f64 d7, d7, d6
+ 
+-/// `--rescue-turn-fix`: make the ship turn the short way round.
++/// The top speed check in `craft::run` (0x3f2d8-0x3f2f8): the new velocity
++/// (gravity and thrust added, at r8) replaces the old (r6) only if it's under
++/// the top speed (`[ship + 0x904]`), so at top speed any thrust that doesn't
++/// slow the ship is thrown away. Replaced with a call to [craft_tick].
++const SPEED_CHECK: u32 = 0x3f2d8;
++const SPEED_CHECK_GAME: [u32; 2] = [0xe2853c09, 0x4886000f]; // first, last
++const SPEED_CHECK_END: u32 = 0x3f2fc;
++/// The ship's turn rate (0.08 of the way a frame), a literal read only by
++/// `craft::craft()`.
++const TURN_RATE: u32 = 0x40040;
++const TURN_RATE_GAME: f32 = 0.08;
++const SHIP_ANGLE: u32 = 0xec;
++const SHIP_TOP_SPEED: u32 = 0x904;
++
++/// `--rescue-turn-fix`: make the ship turn the short way round (and keep its
++/// angle in range); `--rescue-keep-speed` and `--rescue-turn-speed` change
++/// its handling.
+ pub fn apply_patch(env: &mut Environment) {
+-    if !env.options.rescue_turn_fix || env.bundle.bundle_identifier() != "uk.co.llamasoft.minorescue" {
++    if env.bundle.bundle_identifier() != "uk.co.llamasoft.minorescue" {
++        return;
++    }
++    if env.options.rescue_turn_speed != 1.0 {
++        let at = Ptr::<f32, true>::from_bits(TURN_RATE);
++        if env.mem.read(at) == TURN_RATE_GAME {
++            env.mem.write(at, TURN_RATE_GAME * env.options.rescue_turn_speed);
++            log!("--rescue-turn-speed: turn rate {}", TURN_RATE_GAME * env.options.rescue_turn_speed);
++        } else {
++            log!("--rescue-turn-speed: unexpected code, is this Minotaur Rescue 1.0? Not patching.");
++        }
++    }
++    if env.options.rescue_turn_fix || env.options.rescue_keep_speed {
++        let first = Ptr::<u32, true>::from_bits(SPEED_CHECK);
++        let last = Ptr::<u32, true>::from_bits(SPEED_CHECK_END - 4);
++        if env.mem.read(first) == SPEED_CHECK_GAME[0] && env.mem.read(last) == SPEED_CHECK_GAME[1] {
++            let host = env.dyld.create_guest_function(
++                &mut env.mem,
++                "_touchHLE_rescue_craft_tick",
++                &(craft_tick as fn(&mut Environment, u32, u32, u32)),
++            );
++            // ARM: r0 = ship, r1 = its velocity, r2 = the new velocity; r0-r3
++            // are free after the block.
++            let code = [
++                0xe1a00005, // mov r0, r5
++                0xe1a01006, // mov r1, r6
++                0xe1a02008, // mov r2, r8
++                0xe59f3004, // ldr r3, [pc, #4]  ; the word after the branch
++                0xe12fff33, // blx r3
++                0xea000002, // b SPEED_CHECK_END
++                host.addr_with_thumb_bit(),
++                0xe1a00000, // nop
++                0xe1a00000, // nop
++            ];
++            for (i, &word) in code.iter().enumerate() {
++                env.mem.write(first + i as u32, word);
++            }
++            env.cpu.invalidate_cache_range(SPEED_CHECK, SPEED_CHECK_END - SPEED_CHECK);
++            log!("--rescue-turn-fix / --rescue-keep-speed: patched the ship's speed check.");
++        } else {
++            log!("--rescue-keep-speed: unexpected code, is this Minotaur Rescue 1.0? Not patching.");
++        }
++    }
++    if !env.options.rescue_turn_fix {
+         return;
+     }
+     let at = Ptr::<u32, true>::from_bits(TURN_WRAP);
+@@ -66,6 +125,38 @@ pub fn apply_patch(env: &mut Environment) {
+     log!("--rescue-turn-fix: the ship turns the short way round.");
+ }
+ 
++/// Called by the patched `craft::run` every frame, for each ship, in place of
++/// its top speed check.
++fn craft_tick(env: &mut Environment, ship: u32, velocity: u32, new: u32) {
++    use std::f32::consts::PI;
++    if env.options.rescue_turn_fix {
++        // The angle eases towards a heading in (-3pi/2, pi/2] but is never
++        // brought back into range itself, and the turn wraps the difference
++        // only once: after a turn or two the same way round, the next turn
++        // went the whole way round. Keep it in the heading's range.
++        let at = Ptr::<f32, true>::from_bits(ship + SHIP_ANGLE);
++        let angle = env.mem.read(at);
++        if angle.is_finite() && !(-1.5 * PI..=0.5 * PI).contains(&angle) {
++            env.mem.write(at, (angle + 1.5 * PI).rem_euclid(2.0 * PI) - 1.5 * PI);
++        }
++    }
++    let read = |env: &Environment, a: u32| env.mem.read(Ptr::<f64, false>::from_bits(a));
++    let (x, y) = (read(env, new), read(env, new + 8));
++    let top = env.mem.read(Ptr::<f32, false>::from_bits(ship + SHIP_TOP_SPEED)) as f64;
++    let speed = (x * x + y * y).sqrt();
++    let (x, y) = if speed < top {
++        (x, y)
++    } else if env.options.rescue_keep_speed && speed > 0.0 {
++        // Held at top speed, now heading where the thrust bends it.
++        let scale = top * 0.9999 / speed;
++        (x * scale, y * scale)
++    } else {
++        return;
++    };
++    env.mem.write(Ptr::<f64, true>::from_bits(velocity), x);
++    env.mem.write(Ptr::<f64, true>::from_bits(velocity + 8), y);
++}
++
+ #[derive(Copy, Clone, Debug, PartialEq, Eq)]
+ enum Screen {
+     Title,
+@@ -251,6 +342,7 @@ fn action(screen: Screen, input: PadInput) -> Action {
+     match (screen, button) {
+         (Screen::Title | Screen::Attract, Some(B::Start)) => Action::Tap(MIDDLE),
+         (Screen::Title | Screen::Attract | Screen::MainMenu, Some(B::Back)) => Action::Quit,
++        (Screen::Title | Screen::Attract, Some(B::B)) => Action::Quit,
+         (Screen::MainMenu, Some(B::Start)) => Action::Tap(MENU_PLAY_TAP),
+         (Screen::MainMenu, Some(B::X)) => Action::Tap(MENU_INFO),
+         (Screen::MainMenu, Some(B::Y)) => Action::Tap(MENU_SELECT_GAME),
+@@ -446,7 +538,70 @@ fn lift_finger(env: &mut Environment, why: &str) {
+     }
+ }
+ 
++/// `--rescue-direct-stick`: the finger holds its drag (from where it went
++/// down) at the stick's direction and push, so the heading and thrust follow
++/// the stick at once. It goes down at the touch area's centre; with the stick
++/// back in its deadzone it lifts (coast).
++fn direct_finger_frame(env: &mut Environment, full: f32) {
++    let active = finger_active();
++    let (sx, sy) = if active { env.window().left_stick_raw() } else { (0.0, 0.0) };
++    let mag = (sx * sx + sy * sy).sqrt();
++    if mag < TOUCH_DEAD {
++        lift_finger(env, if active { "stick let go" } else { "menu or pause" });
++        STATE.with(|s| s.borrow_mut().finger.pushing = false);
++        return;
++    }
++    let (sx, sy) = (sx / mag.max(1.0), sy / mag.max(1.0));
++    // Smooth the stick a little (wobbles), restarting on a new push.
++    let (dx, dy) = STATE.with(|s| {
++        let f = &mut s.borrow_mut().finger;
++        if !f.pushing {
++            f.pushing = true;
++            f.smooth = (sx, sy);
++        } else {
++            let a = 1.0 - (-DT / TOUCH_SMOOTH).exp();
++            f.smooth.0 += (sx - f.smooth.0) * a;
++            f.smooth.1 += (sy - f.smooth.1) * a;
++        }
++        f.smooth
++    });
++    let smag = (dx * dx + dy * dy).sqrt().max(1e-6);
++    let strength = ((smag.min(1.0) - TOUCH_DEAD) / (1.0 - TOUCH_DEAD)).max(0.0).powf(TOUCH_CURVE);
++    // Never so short that the direction is unclear (the game steers by it).
++    let length = (full * strength).max(TOUCH_STEP * 2.0);
++    let centre = (
++        (TOUCH_AREA.0 + TOUCH_AREA.2) / 2.0 * VIEW.0,
++        (TOUCH_AREA.1 + TOUCH_AREA.3) / 2.0 * VIEW.1,
++    );
++    let target = (centre.0 + dx / smag * length, centre.1 + dy / smag * length);
++    let (down, sent) = STATE.with(|s| {
++        let f = &s.borrow().finger;
++        (f.down, f.sent)
++    });
++    if !down {
++        STATE.with(|s| {
++            let f = &mut s.borrow_mut().finger;
++            (f.x, f.y) = centre;
++            f.down = true;
++        });
++        finger_send(env, 0);
++    }
++    // Move in the same frame as going down: the game steers by atan2 of the
++    // drag, which is zero until the finger moves.
++    if !down || (target.0 - sent.0).abs() >= 1.0 || (target.1 - sent.1).abs() >= 1.0 {
++        STATE.with(|s| {
++            let f = &mut s.borrow_mut().finger;
++            (f.x, f.y) = target;
++        });
++        finger_send(env, 1);
++    }
++}
++
+ fn finger_frame(env: &mut Environment) {
++    if let Some(full) = env.options.rescue_direct_stick {
++        direct_finger_frame(env, full);
++        return;
++    }
+     let active = finger_active();
+     let (mut sx, mut sy) = if active { env.window().left_stick_raw() } else { (0.0, 0.0) };
+     let mut mag = (sx * sx + sy * sy).sqrt();
+diff --git a/src/window.rs b/src/window.rs
+index 0898cb51..e1e181d2 100644
+--- a/src/window.rs
++++ b/src/window.rs
+@@ -258,6 +258,8 @@ pub enum Event {
+     ExitButton(bool),
+     /// Private fork: the `--retry-button` was pressed (true) or released.
+     RetryButton(bool),
++    /// Private fork: `--quit-button` pressed or released.
++    QuitButton(bool),
+     /// Private fork: a `--deflex-pad` input was pressed (true) or released.
+     PadInput(PadInput, bool),
+ }
+@@ -400,6 +402,16 @@ pub struct Window {
+     pad_last_update: Instant,
+     pad_triggers: [bool; 2],
+     pad_stick_dir: i8,
++    /// Private fork: menu focus (see `menu_focus.rs`). While on, the left
++    /// stick neither moves the pointer nor sends iCade directions: each push
++    /// (and its repeats) becomes a move, collected by the pad module.
++    menu_focus: bool,
++    menu_nav_dir: (i8, i8),
++    menu_nav_next: Instant,
++    menu_nav_moves: Vec<(i8, i8)>,
++    /// The focused button (x, y, width, height in the app's screen points as
++    /// the user sees them), drawn red.
++    menu_focus_rect: Option<[f32; 4]>,
+     virtual_accelerometer_last: Option<(f32, f32, bool)>,
+     /// Whether or not we are on the "main" environment stack (rather than
+     /// a coroutine stack). Checked in various functions to make sure that
+@@ -631,6 +643,11 @@ impl Window {
+             pad_cursor_pressed: false,
+             pad_last_update: Instant::now(),
+             pad_triggers: [false; 2],
++            menu_focus: false,
++            menu_nav_dir: (0, 0),
++            menu_nav_next: Instant::now(),
++            menu_nav_moves: Vec::new(),
++            menu_focus_rect: None,
+             pad_stick_dir: 0,
+             virtual_accelerometer_last: None,
+             on_main_stack: true,
+@@ -973,6 +990,13 @@ impl Window {
+                         )));
+                         continue;
+                     }
++                    if Some(button) == options.quit_button {
++                        self.event_queue.push_back(Event::QuitButton(matches!(
++                            event,
++                            E::ControllerButtonDown { .. }
++                        )));
++                        continue;
++                    }
+                     if Some(button) == options.retry_button {
+                         self.event_queue.push_back(Event::RetryButton(matches!(
+                             event,
+@@ -1307,6 +1331,7 @@ impl Window {
+ 
+         if options.deflex_pad || options.goat2_pad || options.rescue_pad || options.minotron_pad || options.minos_pad {
+             self.update_pad_cursor(options);
++            self.update_menu_nav();
+             return;
+         }
+         if controller_updated && options.right_stick_tilt.is_none() {
+@@ -1652,7 +1677,7 @@ impl Window {
+         let (x, y, _) = self.get_controller_stick(options, true);
+         // Private fork: while the menu pointer is shown the stick is its,
+         // so the directions let go.
+-        let held = if self.pad_cursor_enabled {
++        let held = if self.pad_cursor_enabled || self.menu_focus {
+             [false; 4]
+         } else {
+             [y < -threshold, x > threshold, y > threshold, x < -threshold]
+@@ -2116,7 +2141,7 @@ impl Window {
+                 let input = if i == 0 { PadInput::LeftTrigger } else { PadInput::RightTrigger };
+                 Some(Some(Event::PadInput(input, held)))
+             }
+-            E::ControllerAxisMotion { axis: Axis::LeftX, value, .. } if !self.pad_cursor_enabled => {
++            E::ControllerAxisMotion { axis: Axis::LeftX, value, .. } if !self.pad_cursor_enabled && !self.menu_focus => {
+                 let x = value as f32 / i16::MAX as f32;
+                 let dir = if x < -0.5 {
+                     -1
+@@ -2159,6 +2184,73 @@ impl Window {
+         (((px + 0.5) * out_w as f32).round(), ((py + 0.5) * out_h as f32).round())
+     }
+ 
++    /// Private fork: turn menu focus on or off (see `menu_focus.rs`).
++    pub fn set_menu_focus(&mut self, on: bool) {
++        if on != self.menu_focus {
++            self.menu_nav_dir = (0, 0);
++            self.menu_nav_moves.clear();
++            self.pad_stick_dir = 0;
++        }
++        self.menu_focus = on;
++        if !on {
++            self.menu_focus_rect = None;
++        }
++    }
++
++    pub fn menu_focus(&self) -> bool {
++        self.menu_focus
++    }
++
++    pub fn set_menu_focus_rect(&mut self, rect: Option<[f32; 4]>) {
++        self.menu_focus_rect = rect;
++    }
++
++    /// The stick's menu moves since the last call (x, y: -1, 0 or 1).
++    pub fn take_menu_nav(&mut self) -> Vec<(i8, i8)> {
++        std::mem::take(&mut self.menu_nav_moves)
++    }
++
++    /// The focused button in window pixels (left, top, right, bottom; top
++    /// measured from the window's top), for drawing.
++    pub fn menu_focus_screen_rect(&self) -> Option<[f32; 4]> {
++        let [x, y, w, h] = self.menu_focus_rect?;
++        let (vw, vh) = self.view_size();
++        let (px, py, pw, ph) = self.viewport();
++        let sx = |v: f32| px as f32 + v / vw as f32 * pw as f32;
++        let sy = |v: f32| py as f32 + v / vh as f32 * ph as f32;
++        Some([sx(x), sy(y), sx(x + w), sy(y + h)])
++    }
++
++    /// The left stick as four-way menu moves: one on a push, then repeats
++    /// while it's held (after 0.4 s, every 0.15 s).
++    fn update_menu_nav(&mut self) {
++        if !self.menu_focus {
++            return;
++        }
++        let (x, y) = self.left_stick_raw();
++        let (ax, ay) = (x.abs(), y.abs());
++        let held = self.menu_nav_dir != (0, 0);
++        let push = if held { 0.35 } else { 0.55 };
++        let dir = if ax.max(ay) < push {
++            (0, 0)
++        } else if ax >= ay {
++            (x.signum() as i8, 0)
++        } else {
++            (0, y.signum() as i8)
++        };
++        let now = Instant::now();
++        if dir == (0, 0) {
++            self.menu_nav_dir = dir;
++        } else if dir != self.menu_nav_dir {
++            self.menu_nav_dir = dir;
++            self.menu_nav_moves.push(dir);
++            self.menu_nav_next = now + Duration::from_millis(400);
++        } else if now >= self.menu_nav_next {
++            self.menu_nav_moves.push(dir);
++            self.menu_nav_next = now + Duration::from_millis(150);
++        }
++    }
++
+     /// Private fork, `--deflex-pad`: show or hide the menu pointer. Hiding it
+     /// lifts its finger.
+     pub fn set_pad_cursor_enabled(&mut self, on: bool) {

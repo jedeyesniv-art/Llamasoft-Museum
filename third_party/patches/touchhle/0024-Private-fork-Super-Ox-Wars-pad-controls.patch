@@ -1,0 +1,92 @@
+From 5c2e3abe0a05fd0e99c2040921c031417955bf98 Mon Sep 17 00:00:00 2001
+From: John <326213404+jedeyesniv-art@users.noreply.github.com>
+Date: Sun, 25 Oct 2026 23:07:29 +0000
+Subject: [PATCH 24/64] Private fork: Super Ox Wars pad controls
+
+B / Esc taps EXIT GAME on the pause screen and quits from the menu or the
+attract logo, told apart by colour boxes. Options line for uk.co.llamasoft.sf:
+iCade stick, A taps START, Start taps the pause heart, splash-art bezel.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/gridrunner.rs    | 41 +++++++++++++++++++++++++++++++++++++++++
+ touchHLE_options.txt |  3 +++
+ 2 files changed, 44 insertions(+)
+
+diff --git a/src/gridrunner.rs b/src/gridrunner.rs
+index b6b1515a..ccb0102a 100644
+--- a/src/gridrunner.rs
++++ b/src/gridrunner.rs
+@@ -131,6 +131,14 @@ const FIVE_A_DAY_EXIT_TAP: (f32, f32) = (384.0, 639.0);
+ const FIVE_A_DAY_HISCORE: (u32, u32, u32, u32) = (160, 740, 400, 30);
+ const FIVE_A_DAY_TOUCH_TO_PLAY: (u32, u32, u32, u32) = (214, 838, 346, 30);
+ 
++/// Super Ox Wars: the pause screen's grey EXIT GAME sign and where to tap it,
++/// the menu's grey START button, and the attract logo's blue and red halves.
++const SOW_EXIT_SIGN: (u32, u32, u32, u32) = (285, 590, 195, 100);
++const SOW_EXIT_TAP: (f32, f32) = (382.0, 641.0);
++const SOW_START_BUTTON: (u32, u32, u32, u32) = (200, 700, 370, 95);
++const SOW_LOGO_BLUE: (u32, u32, u32, u32) = (275, 240, 80, 60);
++const SOW_LOGO_RED: (u32, u32, u32, u32) = (400, 240, 75, 60);
++
+ /// Private fork: the controller buttons that act on what's on screen.
+ #[derive(Copy, Clone, Debug)]
+ pub enum ScreenButton {
+@@ -169,6 +177,9 @@ pub fn screen_button_action(env: &mut Environment, which: ScreenButton) -> Scree
+     if env.bundle.bundle_identifier() == "uk.co.llamasoft.tp" {
+         return five_a_day_exit_button_action(env);
+     }
++    if env.bundle.bundle_identifier() == "uk.co.llamasoft.sf" {
++        return super_ox_wars_exit_button_action(env);
++    }
+     gridrunner_exit_button_action(env)
+ }
+ 
+@@ -218,6 +229,36 @@ fn five_a_day_exit_button_action(env: &mut Environment) -> ScreenAction {
+     }
+ }
+ 
++/// Super Ox Wars: the EXIT GAME sign (grey, measured 0.28 on the pause screen
++/// and at most 0.01 elsewhere) means pause, so tap it. The START button (grey,
++/// 0.45 on the menu, at most 0.01 elsewhere) or the attract logo (blue 0.58
++/// and red 0.77, at most 0.05 elsewhere) means quit. Anything else, e.g.
++/// playing or the other attract pages, does nothing.
++fn super_ox_wars_exit_button_action(env: &mut Environment) -> ScreenAction {
++    use crate::frameworks::opengles::eagl::read_screen_pixels;
++
++    let grey = |r: u8, g: u8, b: u8| r.abs_diff(g) < 14 && g.abs_diff(b) < 14 && (70..=170).contains(&r);
++    let blue = |r: u8, g: u8, b: u8| b > 150 && r < 90 && g < 120;
++    let red = |r: u8, g: u8, b: u8| r > 170 && g < 80 && b < 80;
++    let exit = read_screen_pixels(env, SOW_EXIT_SIGN).map(|p| fraction(&p, grey));
++    let start = read_screen_pixels(env, SOW_START_BUTTON).map(|p| fraction(&p, grey));
++    let logo_blue = read_screen_pixels(env, SOW_LOGO_BLUE).map(|p| fraction(&p, blue));
++    let logo_red = read_screen_pixels(env, SOW_LOGO_RED).map(|p| fraction(&p, red));
++    log!(
++        "Exit button: EXIT GAME {:?}, START {:?}, logo blue {:?} red {:?}",
++        exit, start, logo_blue, logo_red
++    );
++    if exit.is_some_and(|f| f > 0.15) {
++        ScreenAction::Tap(SOW_EXIT_TAP)
++    } else if start.is_some_and(|f| f > 0.25)
++        || (logo_blue.is_some_and(|f| f > 0.3) && logo_red.is_some_and(|f| f > 0.3))
++    {
++        ScreenAction::Quit
++    } else {
++        ScreenAction::Nothing
++    }
++}
++
+ /// Converts a point in the screen as the user sees it (e.g. 1024x768 for a
+ /// landscape iPad app) to the app's own portrait screen points, the way
+ /// mouse input is converted.
+diff --git a/touchHLE_options.txt b/touchHLE_options.txt
+index 6112d8b7..12c7fb1f 100644
+--- a/touchHLE_options.txt
++++ b/touchHLE_options.txt
+@@ -14,3 +14,6 @@ uk.co.llamasoft.tp: --device-family=ipad --dpi-aware --sharp-scaling --stick-to-
+ 
+ # Deflex (testing)
+ uk.co.llamasoft.deflex: --device-family=ipad --dpi-aware --sharp-scaling --ambient-bars --deflex-pad --disable-analog-stick-tilt-controls
++
++# Super Ox Wars (testing)
++uk.co.llamasoft.sf: --device-family=ipad --dpi-aware --sharp-scaling --stick-to-icade --deadzone=0.18 --button-to-touch=A,384,748 --button-to-touch=Start,384,135 --exit-button=B --bezel=superoxwars_bezel.png

@@ -1,0 +1,856 @@
+From 72b740da85a7ef8632c23c589cdae99cbd8dbd57 Mon Sep 17 00:00:00 2001
+From: John <326213404+jedeyesniv-art@users.noreply.github.com>
+Date: Sat, 24 Oct 2026 22:31:04 +0100
+Subject: [PATCH 02/64] Private fork: audio latency buffer, crisp scaling,
+ mouse swipe control
+
+- AudioUnit: keep ~80 ms queued ahead instead of rendering just-in-time,
+  fixing stutter/gaps from scheduling jitter.
+- --dpi-aware, --window-scale=N, --integer-scaling, --nearest-present,
+  --nearest-textures for sharp output on high-DPI displays.
+- --mouse-to-swipe=SENS (shares the swipe finger with the stick; hides the
+  cursor over the app) and --swipe-origin=x,y.
+- Gridrunner: fullscreen, 2x integer scaling, nearest filtering, mouse.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ OPTIONS_HELP.txt                              |  35 +++
+ .../audio_toolbox/audio_components.rs         |   5 +-
+ src/frameworks/audio_toolbox/audio_unit.rs    | 252 ++++++++++--------
+ src/frameworks/opengles/eagl.rs               |  12 +-
+ src/frameworks/opengles/gles_guest.rs         |  23 ++
+ src/options.rs                                |  48 ++++
+ src/window.rs                                 | 143 ++++++++--
+ touchHLE_options.txt                          |   2 +-
+ 8 files changed, 379 insertions(+), 141 deletions(-)
+
+diff --git a/OPTIONS_HELP.txt b/OPTIONS_HELP.txt
+index 4e19e355..ceb7c174 100644
+--- a/OPTIONS_HELP.txt
++++ b/OPTIONS_HELP.txt
+@@ -22,6 +22,31 @@ View options:
+         and it will automatically rotate the window, but some apps neglect to
+         do this. These options may be useful in that case.
+ 
++    --dpi-aware
++        (Private fork, Windows.) Tell Windows that touchHLE handles high-DPI
++        displays itself, so the window is not bitmap-stretched (which blurs
++        it) when display scaling is above 100%. Window sizes become physical
++        pixels, so combine with --window-scale= to keep a useful size.
++
++    --window-scale=...
++        (Private fork.) Make the window this many times the app's screen size,
++        e.g. --window-scale=2. Unlike --scale-hack, the app still renders at
++        its normal resolution. Use with --nearest-present for crisp pixels.
++
++    --integer-scaling
++        (Private fork.) In full screen, scale the app's output by the largest
++        whole number that fits, centred with black borders.
++
++    --nearest-present
++        (Private fork.) Scale the app's output to the window with
++        nearest-neighbour sampling instead of bilinear filtering. Sharpest
++        with whole-number scale factors.
++
++    --nearest-textures
++        (Private fork.) Force nearest-neighbour filtering for all of the app's
++        textures. Can make pixel art sharper, but may make effects that rely
++        on smooth filtering (glows, blurs) look blocky.
++
+     --scale-hack=...
+         Set a scaling factor for the window. touchHLE will attempt to run the
+         app with an increased internal resolution. This is a hack and there's
+@@ -175,6 +200,16 @@ Game controller options:
+         the stick is pushed, lifts when it is released, and is recentred
+         whenever it nears the edge of the screen.
+ 
++    --mouse-to-swipe=...
++        (Private Gridrunner fork.) Moving the mouse (with no button held) over
++        the app slides the same finger as --stick-to-swipe, by the distance
++        moved times this sensitivity, e.g. --mouse-to-swipe=1. The cursor is
++        hidden while over the app. Left-click still taps at the cursor.
++
++    --swipe-origin=...
++        (Private Gridrunner fork.) Where the --stick-to-swipe/--mouse-to-swipe
++        finger touches down, as x,y in screen points. Default: screen centre.
++
+     --stabilize-virtual-cursor=...
+         Apply motion smoothing and a sticky radius to the virtual cursor
+         (controlled by the right analog stick).
+diff --git a/src/frameworks/audio_toolbox/audio_components.rs b/src/frameworks/audio_toolbox/audio_components.rs
+index 7fe9488b..bacdc540 100644
+--- a/src/frameworks/audio_toolbox/audio_components.rs
++++ b/src/frameworks/audio_toolbox/audio_components.rs
+@@ -5,7 +5,7 @@
+  */
+ //! `AudioComponent.h` (Audio Component Services)
+ 
+-use std::collections::HashMap;
++use std::collections::{HashMap, VecDeque};
+ use std::time::Instant;
+ 
+ use crate::abi::GuestFunction;
+@@ -49,6 +49,8 @@ pub struct AudioComponentInstanceHostObject {
+     pub last_render_time: Option<Instant>,
+     pub al_source: Option<ALuint>,
+     pub is_running_handler: bool,
++    /// Frame counts of the buffers currently queued in OpenAL, oldest first.
++    pub queued_frames: VecDeque<u32>,
+ }
+ impl Default for AudioComponentInstanceHostObject {
+     fn default() -> Self {
+@@ -78,6 +80,7 @@ impl Default for AudioComponentInstanceHostObject {
+             last_render_time: None,
+             al_source: None,
+             is_running_handler: false,
++            queued_frames: VecDeque::new(),
+         }
+     }
+ }
+diff --git a/src/frameworks/audio_toolbox/audio_unit.rs b/src/frameworks/audio_toolbox/audio_unit.rs
+index ea88f560..5a3f1677 100644
+--- a/src/frameworks/audio_toolbox/audio_unit.rs
++++ b/src/frameworks/audio_toolbox/audio_unit.rs
+@@ -238,6 +238,7 @@ fn AudioOutputUnitStop(env: &mut Environment, ci: AudioUnit) -> OSStatus {
+     {
+         audio_unit_state.started = false;
+         audio_unit_state.last_render_time = None;
++        audio_unit_state.queued_frames.clear();
+ 
+         if let Some(al_source) = audio_unit_state.al_source {
+             unsafe {
+@@ -254,6 +255,9 @@ fn AudioOutputUnitStop(env: &mut Environment, ci: AudioUnit) -> OSStatus {
+     result
+ }
+ 
++/// How much audio [render_audio_unit] keeps queued ahead of playback.
++const AUDIO_UNIT_LATENCY_SECS: f64 = 0.08;
++
+ pub fn render_audio_unit(env: &mut Environment, audio_unit: AudioUnit) {
+     if env.bundle.bundle_identifier().starts_with("com.ea.simcity") {
+         // If enabled, we have some random crashes inside AURenderCallback ;(
+@@ -327,140 +331,164 @@ pub fn render_audio_unit(env: &mut Environment, audio_unit: AudioUnit) {
+         assert_eq!(context.GetError(), 0);
+     }
+ 
+-    let now = Instant::now();
++    // Private Gridrunner fork: rather than rendering exactly the wall-clock
++    // time elapsed since the last render (which leaves no headroom, so any
++    // scheduling jitter drains the OpenAL queue and causes audible gaps), keep
++    // a fixed amount of audio queued ahead and top it up in slices no larger
++    // than the app's maximum frames per slice.
++    for _ in 0..al_buffers.len() {
++        audio_unit_host_object.queued_frames.pop_front();
++    }
++    let queued_frames: u32 = audio_unit_host_object.queued_frames.iter().sum();
++    let target_frames = (sample_rate * AUDIO_UNIT_LATENCY_SECS) as u32;
++    // Ace Combat Xi relies on slices being 2048 frames or under.
++    let slice_frames = audio_unit_host_object.maximum_frames_per_slice.clamp(64, 2048);
++    let render_callback = audio_unit_host_object.render_callback.unwrap();
++    let mut frames_to_render = target_frames.saturating_sub(queued_frames);
+ 
+-    // Calculate number of frames by checking how much time passed since
+-    // the last render. Limit to 100ms to prevent delay from adding up
+-    // if it's been too long since the last render.
+-    // Ace Combat Xi relies on it being 2048 frames (at 48000Hz, 42ms) or under
+-    // If it's higher, flawed game logic causes it to call memset in a loop for
+-    // every frame over 2048 until it reaches the provided frame number.
+-    // TODO: Verify if this behavior is right
+-    let elapsed_time = now.duration_since(audio_unit_host_object.last_render_time.unwrap());
+-    let number_frames = ((elapsed_time.as_secs_f64() * sample_rate) as u32).min(2048);
++    let now = Instant::now();
+ 
+     let bytes_per_channel = stream_format.bits_per_channel / 8;
+     let actual_bytes_per_frame = stream_format.channels_per_frame * bytes_per_channel;
+ 
+-    let buffer_size = number_frames * actual_bytes_per_frame;
+-
+-    // Alloc callback arguments
+-    let action_flags = env.mem.alloc_and_write(0);
+-
+-    let (audio_buffer_list, buffer1Data, buffer2Data): (
+-        MutVoidPtr,
+-        MutVoidPtr,
+-        Option<MutVoidPtr>,
+-    ) = if input_stream_format.is_some() {
+-        let bufferData = env.mem.alloc(buffer_size);
+-        let audio_buffer_list: AudioBufferList<1> = AudioBufferList {
+-            number_buffers: 1,
+-            buffers: [AudioBuffer {
+-                number_channels: stream_format.channels_per_frame,
+-                data_byte_size: buffer_size,
+-                data: bufferData,
+-            }],
+-        };
+-        (
+-            env.mem.alloc_and_write(audio_buffer_list).cast(),
+-            bufferData,
+-            None,
+-        )
+-    } else {
+-        // Resident Evil 4 expects 2 buffers
+-        // though it copies the same data to both
+-        let buffer1Data = env.mem.alloc(buffer_size);
+-        let buffer2Data = env.mem.alloc(buffer_size);
+-        let audio_buffer_list: AudioBufferList<2> = AudioBufferList {
+-            number_buffers: 2,
+-            buffers: [
+-                AudioBuffer {
+-                    number_channels: stream_format.channels_per_frame,
+-                    data_byte_size: buffer_size,
+-                    data: buffer1Data,
+-                },
+-                AudioBuffer {
++    while frames_to_render > 0 {
++        let number_frames = frames_to_render.min(slice_frames);
++        frames_to_render -= number_frames;
++
++        let buffer_size = number_frames * actual_bytes_per_frame;
++
++        // Alloc callback arguments
++        let action_flags = env.mem.alloc_and_write(0);
++
++        let (audio_buffer_list, buffer1Data, buffer2Data): (
++            MutVoidPtr,
++            MutVoidPtr,
++            Option<MutVoidPtr>,
++        ) = if input_stream_format.is_some() {
++            let bufferData = env.mem.alloc(buffer_size);
++            let audio_buffer_list: AudioBufferList<1> = AudioBufferList {
++                number_buffers: 1,
++                buffers: [AudioBuffer {
+                     number_channels: stream_format.channels_per_frame,
+                     data_byte_size: buffer_size,
+-                    data: buffer2Data,
+-                },
+-            ],
++                    data: bufferData,
++                }],
++            };
++            (
++                env.mem.alloc_and_write(audio_buffer_list).cast(),
++                bufferData,
++                None,
++            )
++        } else {
++            // Resident Evil 4 expects 2 buffers
++            // though it copies the same data to both
++            let buffer1Data = env.mem.alloc(buffer_size);
++            let buffer2Data = env.mem.alloc(buffer_size);
++            let audio_buffer_list: AudioBufferList<2> = AudioBufferList {
++                number_buffers: 2,
++                buffers: [
++                    AudioBuffer {
++                        number_channels: stream_format.channels_per_frame,
++                        data_byte_size: buffer_size,
++                        data: buffer1Data,
++                    },
++                    AudioBuffer {
++                        number_channels: stream_format.channels_per_frame,
++                        data_byte_size: buffer_size,
++                        data: buffer2Data,
++                    },
++                ],
++            };
++            (
++                env.mem.alloc_and_write(audio_buffer_list).cast(),
++                buffer1Data,
++                Some(buffer2Data),
++            )
+         };
+-        (
+-            env.mem.alloc_and_write(audio_buffer_list).cast(),
+-            buffer1Data,
+-            Some(buffer2Data),
+-        )
+-    };
+ 
+-    // Run render callback
+-    let AURenderCallbackStruct {
+-        input_proc: inputProc,
+-        input_proc_ref_con: inputProcRefCon,
+-    } = audio_unit_host_object.render_callback.unwrap();
+-    let () = inputProc.call_from_host(
+-        env,
+-        (
+-            inputProcRefCon,
+-            action_flags,
+-            nil.cast_void().cast_const(),
+-            0u32,
+-            number_frames,
+-            audio_buffer_list,
+-        ),
+-    );
++        // Run render callback
++        let AURenderCallbackStruct {
++            input_proc: inputProc,
++            input_proc_ref_con: inputProcRefCon,
++        } = render_callback;
++        let () = inputProc.call_from_host(
++            env,
++            (
++                inputProcRefCon,
++                action_flags,
++                nil.cast_void().cast_const(),
++                0u32,
++                number_frames,
++                audio_buffer_list,
++            ),
++        );
+ 
+-    let at_state = &mut env.framework_state.audio_toolbox;
+-    let context = at_state
+-        .al_context
+-        .make_al_context_current(env.openal_manager.as_mut());
++        let at_state = &mut env.framework_state.audio_toolbox;
++        let context = at_state
++            .al_context
++            .make_al_context_current(env.openal_manager.as_mut());
++
++        let (al_format, _sample_rate, processed_data) =
++            decode_buffer(&env.mem, &stream_format, buffer1Data.cast(), buffer_size);
++
++        unsafe {
++            // Get an unqueued buffer or create a new one
++            let al_buffer = al_buffers.pop().unwrap_or_else(|| {
++                let mut al_buffer = 0;
++                context.GenBuffers(1, &mut al_buffer);
++                al_buffer
++            });
++
++            context.BufferData(
++                al_buffer,
++                al_format,
++                processed_data.as_ptr() as *const ALvoid,
++                processed_data.len().try_into().unwrap(),
++                sample_rate as i32,
++            );
++            context.SourceQueueBuffers(al_source, 1, &al_buffer);
+ 
+-    let (al_format, _sample_rate, processed_data) =
+-        decode_buffer(&env.mem, &stream_format, buffer1Data.cast(), buffer_size);
++            let mut al_source_state = 0;
++            context.GetSourcei(al_source, AL_SOURCE_STATE, &mut al_source_state);
++            if al_source_state != AL_PLAYING {
++                context.SourcePlay(al_source);
++            }
+ 
+-    unsafe {
+-        // Get an unqueued buffer or create a new one
+-        let al_buffer = al_buffers.pop().unwrap_or_else(|| {
+-            let mut al_buffer = 0;
+-            context.GenBuffers(1, &mut al_buffer);
+-            al_buffer
+-        });
+-
+-        context.BufferData(
+-            al_buffer,
+-            al_format,
+-            processed_data.as_ptr() as *const ALvoid,
+-            processed_data.len().try_into().unwrap(),
+-            sample_rate as i32,
+-        );
+-        context.SourceQueueBuffers(al_source, 1, &al_buffer);
++            // TODO: Play buffer 2 (In RE4 its the same as buffer 1 though)
+ 
+-        let mut al_source_state = 0;
+-        context.GetSourcei(al_source, AL_SOURCE_STATE, &mut al_source_state);
+-        if al_source_state != AL_PLAYING {
+-            context.SourcePlay(al_source);
++            assert_eq!(context.GetError(), 0);
+         }
+ 
+-        // TODO: Play buffer 2 (In RE4 its the same as buffer 1 though)
++        audio_components::State::get(&mut env.framework_state)
++            .audio_component_instances
++            .get_mut(&audio_unit)
++            .unwrap()
++            .queued_frames
++            .push_back(number_frames);
+ 
+-        // Clear unused buffers
+-        if !al_buffers.is_empty() {
+-            context.DeleteBuffers(al_buffers.len() as i32, al_buffers.as_ptr());
++        // TODO: Do something with the action flags?
++        env.mem.free(action_flags.cast_void());
++
++        env.mem.free(buffer1Data.cast_void());
++        if let Some(buffer2Data) = buffer2Data {
++            env.mem.free(buffer2Data.cast_void());
+         }
+ 
+-        assert_eq!(context.GetError(), 0);
++        env.mem.free(audio_buffer_list.cast_void());
+     }
+ 
+-    // TODO: Do something with the action flags?
+-    env.mem.free(action_flags.cast_void());
+-
+-    env.mem.free(buffer1Data.cast_void());
+-    if let Some(buffer2Data) = buffer2Data {
+-        env.mem.free(buffer2Data.cast_void());
++    // Clear unused buffers
++    if !al_buffers.is_empty() {
++        let at_state = &mut env.framework_state.audio_toolbox;
++        let context = at_state
++            .al_context
++            .make_al_context_current(env.openal_manager.as_mut());
++        unsafe {
++            context.DeleteBuffers(al_buffers.len() as i32, al_buffers.as_ptr());
++            assert_eq!(context.GetError(), 0);
++        }
+     }
+ 
+-    env.mem.free(audio_buffer_list.cast_void());
+-
+     let audio_unit_host_object = audio_components::State::get(&mut env.framework_state)
+         .audio_component_instances
+         .get_mut(&audio_unit)
+diff --git a/src/frameworks/opengles/eagl.rs b/src/frameworks/opengles/eagl.rs
+index 92fa1189..fca531a1 100644
+--- a/src/frameworks/opengles/eagl.rs
++++ b/src/frameworks/opengles/eagl.rs
+@@ -600,6 +600,11 @@ unsafe fn restore_es2_state(gles: &mut dyn GLES, state: Es2PresentState) {
+ }
+ 
+ unsafe fn present_renderbuffer(env: &mut Environment) {
++    let present_filter = if env.options.nearest_present {
++        gles11::NEAREST
++    } else {
++        gles11::LINEAR
++    };
+     // Save these for when we need to draw the frame
+     let viewport = env.window.as_mut().unwrap().viewport();
+     let rotation_matrix = env.window.as_mut().unwrap().rotation_matrix();
+@@ -663,7 +668,12 @@ unsafe fn present_renderbuffer(env: &mut Environment) {
+     gles.TexParameteri(
+         gles11::TEXTURE_2D,
+         gles11::TEXTURE_MIN_FILTER,
+-        gles11::LINEAR as _,
++        present_filter as _,
++    );
++    gles.TexParameteri(
++        gles11::TEXTURE_2D,
++        gles11::TEXTURE_MAG_FILTER,
++        present_filter as _,
+     );
+ 
+     // Clean up the framebuffer object since we no longer need it.
+diff --git a/src/frameworks/opengles/gles_guest.rs b/src/frameworks/opengles/gles_guest.rs
+index 8144bf83..259bbdb2 100644
+--- a/src/frameworks/opengles/gles_guest.rs
++++ b/src/frameworks/opengles/gles_guest.rs
+@@ -968,12 +968,31 @@ fn glBindTexture(env: &mut Environment, target: GLenum, texture: GLuint) {
+         gles.BindTexture(target, texture)
+     })
+ }
++/// `--nearest-textures` (private fork): replace a filter mode with its
++/// nearest-neighbour equivalent.
++fn nearest_filter(param: GLint) -> GLint {
++    (match param as GLenum {
++        gles11::LINEAR => gles11::NEAREST,
++        gles11::LINEAR_MIPMAP_LINEAR
++        | gles11::LINEAR_MIPMAP_NEAREST
++        | gles11::NEAREST_MIPMAP_LINEAR => gles11::NEAREST_MIPMAP_NEAREST,
++        other => other,
++    }) as GLint
++}
++
+ fn glTexParameteri(env: &mut Environment, target: GLenum, pname: GLenum, param: GLint) {
+     // So long as we haven't implemented glDrawTexOES yet, we can just ignore
+     // this parameter, because it doesn't do anything for normal texture use.
+     if pname == gles11::TEXTURE_CROP_RECT_OES {
+         return;
+     }
++    let param = if env.options.nearest_textures
++        && (pname == gles11::TEXTURE_MIN_FILTER || pname == gles11::TEXTURE_MAG_FILTER)
++    {
++        nearest_filter(param)
++    } else {
++        param
++    };
+     with_ctx_and_mem(env, |gles, _mem| unsafe {
+         gles.TexParameteri(target, pname, param)
+     })
+@@ -1066,7 +1085,11 @@ fn glTexImage2D(
+     type_: GLenum,
+     pixels: ConstVoidPtr,
+ ) {
++    let nearest_textures = env.options.nearest_textures;
+     with_ctx_and_mem(env, |gles, mem| unsafe {
++        if nearest_textures && level == 0 {
++            gles.TexParameteri(target, gles11::TEXTURE_MAG_FILTER, gles11::NEAREST as _);
++        }
+         let pixels = if pixels.is_null() {
+             std::ptr::null()
+         } else {
+diff --git a/src/options.rs b/src/options.rs
+index fd7a9e5e..e8f9cb4c 100644
+--- a/src/options.rs
++++ b/src/options.rs
+@@ -35,9 +35,19 @@ pub enum Button {
+ #[derive(Clone)]
+ pub struct Options {
+     pub fullscreen: bool,
++    /// Private fork: scale the app's frame to the window without filtering.
++    pub nearest_present: bool,
++    /// Private fork: force nearest-neighbour filtering of app textures.
++    pub nearest_textures: bool,
+     pub device_family: Option<DeviceFamily>,
+     pub initial_orientation: DeviceOrientation,
+     pub scale_hack: NonZeroU32,
++    /// Private fork: see `--window-scale=` in OPTIONS_HELP.txt.
++    pub window_scale: NonZeroU32,
++    /// Private fork: see `--dpi-aware` in OPTIONS_HELP.txt.
++    pub dpi_aware: bool,
++    /// Private fork: see `--integer-scaling` in OPTIONS_HELP.txt.
++    pub integer_scaling: bool,
+     pub deadzone: f32,
+     pub analog_stick_tilt_controls: bool,
+     pub x_tilt_range: f32,
+@@ -49,6 +59,11 @@ pub struct Options {
+     pub stick_to_touch: Option<(f32, f32, f32, f32)>,
+     /// See [crate::window::Window::update_stick_swipe] (private fork).
+     pub stick_to_swipe: Option<f32>,
++    /// Private fork: mouse movement drives the swipe finger, with this
++    /// sensitivity. Also hides the cursor over the app.
++    pub mouse_to_swipe: Option<f32>,
++    /// Private fork: where the swipe finger touches down (screen points).
++    pub swipe_origin: Option<(f32, f32)>,
+     pub stabilize_virtual_cursor: Option<(f32, f32)>,
+     pub gles1_implementation: Option<GLESImplementation>,
+     pub direct_memory_access: bool,
+@@ -70,6 +85,11 @@ impl Default for Options {
+     fn default() -> Self {
+         Options {
+             fullscreen: false,
++            nearest_present: false,
++            window_scale: NonZeroU32::new(1).unwrap(),
++            dpi_aware: false,
++            integer_scaling: false,
++            nearest_textures: false,
+             device_family: None,
+             initial_orientation: DeviceOrientation::Portrait,
+             scale_hack: NonZeroU32::new(1).unwrap(),
+@@ -83,6 +103,8 @@ impl Default for Options {
+             dpad_to_touch: None,
+             stick_to_touch: None,
+             stick_to_swipe: None,
++            mouse_to_swipe: None,
++            swipe_origin: None,
+             stabilize_virtual_cursor: None,
+             gles1_implementation: None,
+             direct_memory_access: true,
+@@ -119,6 +141,18 @@ impl Options {
+ 
+         if arg == "--fullscreen" {
+             self.fullscreen = true;
++        } else if let Some(value) = arg.strip_prefix("--window-scale=") {
++            self.window_scale = value
++                .parse()
++                .map_err(|_| "Invalid window scale factor".to_string())?;
++        } else if arg == "--dpi-aware" {
++            self.dpi_aware = true;
++        } else if arg == "--integer-scaling" {
++            self.integer_scaling = true;
++        } else if arg == "--nearest-present" {
++            self.nearest_present = true;
++        } else if arg == "--nearest-textures" {
++            self.nearest_textures = true;
+         } else if arg == "--upside-down" {
+             self.initial_orientation = DeviceOrientation::PortraitUpsideDown;
+         } else if arg == "--landscape-left" {
+@@ -182,6 +216,20 @@ impl Options {
+                 .map_err(|_| "--stick-to-touch= requires four values".to_string())?;
+ 
+             self.stick_to_touch = Some((nums[0], nums[1], nums[2], nums[3]));
++        } else if let Some(value) = arg.strip_prefix("--mouse-to-swipe=") {
++            let sensitivity: f32 = value
++                .parse()
++                .ok()
++                .filter(|&s: &f32| s > 0.0)
++                .ok_or_else(|| "--mouse-to-swipe= requires a positive sensitivity".to_string())?;
++            self.mouse_to_swipe = Some(sensitivity);
++        } else if let Some(value) = arg.strip_prefix("--swipe-origin=") {
++            let (x, y) = value
++                .split_once(',')
++                .ok_or_else(|| "--swipe-origin= requires two values".to_string())?;
++            let x: f32 = x.parse().map_err(|_| "Invalid --swipe-origin= X".to_string())?;
++            let y: f32 = y.parse().map_err(|_| "Invalid --swipe-origin= Y".to_string())?;
++            self.swipe_origin = Some((x, y));
+         } else if let Some(value) = arg.strip_prefix("--stick-to-swipe=") {
+             let speed: f32 = value
+                 .parse()
+diff --git a/src/window.rs b/src/window.rs
+index 0b725b9c..bcd46461 100644
+--- a/src/window.rs
++++ b/src/window.rs
+@@ -236,6 +236,9 @@ pub struct Window {
+     /// [Self::rotatable_fullscreen] returns [true].
+     fullscreen: bool,
+     scale_hack: NonZeroU32,
++    /// Private fork: `--window-scale=`, `--integer-scaling`.
++    window_scale: u32,
++    integer_scaling: bool,
+     internal_gl_ins: Option<Box<dyn GLESContext>>,
+     splash_image: Option<Image>,
+     device_family: DeviceFamily,
+@@ -247,6 +250,11 @@ pub struct Window {
+     /// Position of the simulated finger for `--stick-to-swipe`, if touching.
+     stick_swipe_pos: Option<(f32, f32)>,
+     stick_swipe_last_update: Instant,
++    swipe_last_activity: Instant,
++    /// Mouse movement not yet applied to the swipe finger, in screen points.
++    mouse_swipe_delta: (f32, f32),
++    mouse_swipe_sensitivity: f32,
++    cursor_hidden: bool,
+     _sensor_ctx: sdl2::SensorSubsystem,
+     accelerometer: Option<sdl2::sensor::Sensor>,
+     virtual_cursor_last: Option<(f32, f32, bool, bool)>,
+@@ -272,6 +280,11 @@ impl Window {
+         launch_image: Option<Image>,
+         options: &Options,
+     ) -> Window {
++        if options.dpi_aware {
++            // Private fork: stop Windows from bitmap-stretching (and blurring)
++            // the window on high-DPI displays. Sizes are then real pixels.
++            sdl2::hint::set("SDL_WINDOWS_DPI_AWARENESS", "permonitorv2");
++        }
+         let sdl_ctx = sdl2::init().unwrap();
+         let video_ctx = sdl_ctx.video().unwrap();
+ 
+@@ -332,6 +345,8 @@ impl Window {
+         } else {
+             let (width, height) =
+                 size_for_orientation(device_family, device_orientation, scale_hack);
++            let window_scale = options.window_scale.get();
++            let (width, height) = (width * window_scale, height * window_scale);
+             let window = video_ctx
+                 .window(title, width, height)
+                 .position_centered()
+@@ -388,6 +403,8 @@ impl Window {
+             viewport_y_offset: 0,
+             fullscreen,
+             scale_hack,
++            window_scale: options.window_scale.get(),
++            integer_scaling: options.integer_scaling,
+             internal_gl_ins: None,
+             splash_image: launch_image,
+             device_family,
+@@ -404,6 +421,10 @@ impl Window {
+             stick_active: false,
+             stick_swipe_pos: None,
+             stick_swipe_last_update: Instant::now(),
++            swipe_last_activity: Instant::now(),
++            mouse_swipe_delta: (0.0, 0.0),
++            mouse_swipe_sensitivity: options.mouse_to_swipe.unwrap_or(1.0),
++            cursor_hidden: false,
+             _sensor_ctx: sensor_ctx,
+             accelerometer,
+             virtual_cursor_last: None,
+@@ -525,6 +546,21 @@ impl Window {
+                 break;
+             };
+ 
++            if options.mouse_to_swipe.is_some() {
++                if let E::MouseMotion {
++                    x,
++                    y,
++                    xrel,
++                    yrel,
++                    mousestate,
++                    ..
++                } = event
++                {
++                    let buttons = mousestate.left() || mousestate.right();
++                    self.handle_mouse_swipe_motion(x, y, xrel, yrel, buttons);
++                }
++            }
++
+             // Virtual accelerometer
+             match event {
+                 E::MouseButtonDown {
+@@ -858,8 +894,8 @@ impl Window {
+             })
+         }
+ 
+-        if let Some(speed) = options.stick_to_swipe {
+-            for (kind, pos) in self.update_stick_swipe(options, speed, now) {
++        if options.stick_to_swipe.is_some() || options.mouse_to_swipe.is_some() {
++            for (kind, pos) in self.update_stick_swipe(options, now) {
+                 let coords = transform_input_coords(self, pos, true);
+                 let touches = HashMap::from([(FingerId::StickToTouch, coords)]);
+                 self.event_queue.push_back(match kind {
+@@ -1041,19 +1077,22 @@ impl Window {
+         }
+     }
+ 
+-    /// `--stick-to-swipe` (private Gridrunner fork): the left analog stick
+-    /// drives a finger that slides across the screen with a velocity
+-    /// proportional to the stick's deflection, for apps that use relative
+-    /// ("trackpad") touch movement. The finger goes down at the centre of the
+-    /// screen when the stick leaves the dead zone and lifts when it returns.
+-    /// When the finger nears the edge it is lifted and put back down at the
+-    /// centre, which such apps don't notice. Positions are in screen points.
++    /// `--stick-to-swipe` / `--mouse-to-swipe` (private Gridrunner fork): the
++    /// left analog stick and/or mouse movement drive a finger that slides
++    /// across the screen, for apps that use relative ("trackpad") touch
++    /// movement. The stick moves it with a velocity proportional to its
++    /// deflection; the mouse moves it by the distance the mouse moved. The
++    /// finger touches down at the swipe origin (default: screen centre) when
++    /// either starts moving, and lifts once both have been idle briefly. When
++    /// it nears the edge it is lifted and put back down at the origin, which
++    /// such apps don't notice. Positions are in screen points.
+     fn update_stick_swipe(
+         &mut self,
+         options: &Options,
+-        speed: f32,
+         now: Instant,
+     ) -> Vec<(SwipeEvent, (f32, f32))> {
++        const IDLE_RELEASE: Duration = Duration::from_millis(150);
++
+         // Cap the time step so a stall doesn't make the finger jump.
+         let dt = now
+             .saturating_duration_since(self.stick_swipe_last_update)
+@@ -1061,9 +1100,22 @@ impl Window {
+             .min(0.05);
+         self.stick_swipe_last_update = now;
+ 
+-        let (sx, sy, _) = self.get_controller_stick(options, true);
+-        let (sx, sy) = (sx.clamp(-1.0, 1.0), sy.clamp(-1.0, 1.0));
+-        let deflected = sx != 0.0 || sy != 0.0;
++        let (sx, sy) = if let Some(speed) = options.stick_to_swipe {
++            let (sx, sy, _) = self.get_controller_stick(options, true);
++            (sx.clamp(-1.0, 1.0) * speed * dt, sy.clamp(-1.0, 1.0) * speed * dt)
++        } else {
++            (0.0, 0.0)
++        };
++        let (mx, my) = std::mem::take(&mut self.mouse_swipe_delta);
++        let (dx, dy) = (sx + mx, sy + my);
++        let stick_held = options.stick_to_swipe.is_some() && {
++            let (x, y, _) = self.get_controller_stick(options, true);
++            x != 0.0 || y != 0.0
++        };
++        if stick_held || dx != 0.0 || dy != 0.0 {
++            self.swipe_last_activity = now;
++        }
++        let idle = now.saturating_duration_since(self.swipe_last_activity) > IDLE_RELEASE;
+ 
+         let (w, h) = size_for_orientation(
+             self.device_family,
+@@ -1071,26 +1123,26 @@ impl Window {
+             NonZeroU32::new(1).unwrap(),
+         );
+         let (w, h) = (w as f32, h as f32);
+-        let centre = (w / 2.0, h / 2.0);
++        let origin = options.swipe_origin.unwrap_or((w / 2.0, h / 2.0));
+         let margin = w.min(h) * 0.1;
+ 
+         let mut events = Vec::new();
+-        match (self.stick_swipe_pos, deflected) {
+-            (None, false) => (),
+-            (None, true) => {
+-                events.push((SwipeEvent::Down, centre));
+-                self.stick_swipe_pos = Some(centre);
++        match self.stick_swipe_pos {
++            None if !idle => {
++                events.push((SwipeEvent::Down, origin));
++                self.stick_swipe_pos = Some(origin);
+             }
+-            (Some(pos), false) => {
++            None => (),
++            Some(pos) if idle => {
+                 events.push((SwipeEvent::Up, pos));
+                 self.stick_swipe_pos = None;
+             }
+-            (Some((x, y)), true) => {
+-                let (nx, ny) = (x + sx * speed * dt, y + sy * speed * dt);
++            Some((x, y)) => {
++                let (nx, ny) = (x + dx, y + dy);
+                 if nx < margin || nx > w - margin || ny < margin || ny > h - margin {
+                     events.push((SwipeEvent::Up, (x, y)));
+-                    events.push((SwipeEvent::Down, centre));
+-                    self.stick_swipe_pos = Some(centre);
++                    events.push((SwipeEvent::Down, origin));
++                    self.stick_swipe_pos = Some(origin);
+                 } else if (nx, ny) != (x, y) {
+                     events.push((SwipeEvent::Move, (nx, ny)));
+                     self.stick_swipe_pos = Some((nx, ny));
+@@ -1100,6 +1152,30 @@ impl Window {
+         events
+     }
+ 
++    /// `--mouse-to-swipe` (private fork): accumulate mouse movement for
++    /// [Self::update_stick_swipe] and hide the cursor while it is over the
++    /// app's picture.
++    fn handle_mouse_swipe_motion(&mut self, x: i32, y: i32, xrel: i32, yrel: i32, buttons: bool) {
++        let (vx, vy, vw, vh) = self.viewport();
++        let inside = x >= vx as i32
++            && y >= vy as i32
++            && x < (vx + vw) as i32
++            && y < (vy + vh) as i32;
++        if inside != self.cursor_hidden {
++            self._sdl_ctx.mouse().show_cursor(!inside);
++            self.cursor_hidden = inside;
++        }
++        if !inside || buttons {
++            return;
++        }
++        // Window pixels to screen points.
++        let (app_w, _) = self.size_unrotated_unscaled();
++        let points_per_pixel = app_w as f32 / vw as f32;
++        let sensitivity = self.mouse_swipe_sensitivity;
++        self.mouse_swipe_delta.0 += xrel as f32 * points_per_pixel * sensitivity;
++        self.mouse_swipe_delta.1 += yrel as f32 * points_per_pixel * sensitivity;
++    }
++
+     /// Update the virtual cursor's position, click state and visibility, then
+     /// return the new position, pressed state, whether the press state changed
+     /// and whether the cursor moved.
+@@ -1368,7 +1444,9 @@ impl Window {
+                 set_sdl2_orientation(new_orientation);
+                 rotate_fullscreen_size(new_orientation, self.window.size())
+             } else {
+-                size_for_orientation(self.device_family, new_orientation, self.scale_hack)
++                let (w, h) =
++                    size_for_orientation(self.device_family, new_orientation, self.scale_hack);
++                (w * self.window_scale, h * self.window_scale)
+             };
+ 
+             // macOS quirk: when resizing the window, the new framebuffer's size
+@@ -1446,11 +1524,24 @@ impl Window {
+         let (app_width, app_height) =
+             size_for_orientation(self.device_family, self.device_orientation, self.scale_hack);
+         if !self.fullscreen && !Self::rotatable_fullscreen() {
+-            return (0, 0, app_width, app_height);
++            return (
++                0,
++                0,
++                app_width * self.window_scale,
++                app_height * self.window_scale,
++            );
+         }
+ 
+         let (screen_width, screen_height) = self.window.drawable_size();
+ 
++        if self.integer_scaling {
++            let factor = (screen_width / app_width).min(screen_height / app_height).max(1);
++            let (scaled_width, scaled_height) = (app_width * factor, app_height * factor);
++            let x = screen_width.saturating_sub(scaled_width) / 2;
++            let y = screen_height.saturating_sub(scaled_height) / 2;
++            return (x, y, scaled_width, scaled_height);
++        }
++
+         let app_aspect = app_width as f32 / app_height as f32;
+         let screen_aspect = screen_width as f32 / screen_height as f32;
+         let (scaled_width, scaled_height) = if app_aspect < screen_aspect {
+diff --git a/touchHLE_options.txt b/touchHLE_options.txt
+index 7c860c9c..7d99bf7e 100644
+--- a/touchHLE_options.txt
++++ b/touchHLE_options.txt
+@@ -16,4 +16,4 @@
+ 
+ # Private Gridrunner setup: left stick drives a touch "joystick" in the lower
+ # middle of the screen; the stick no longer tilts the virtual device.
+-uk.co.llamasoft.gridrunner: --device-family=ipad --disable-analog-stick-tilt-controls --stick-to-swipe=1000 --button-to-touch=A,384,800
++uk.co.llamasoft.gridrunner: --device-family=ipad --disable-analog-stick-tilt-controls --stick-to-swipe=1000 --mouse-to-swipe=1 --button-to-touch=A,384,800 --dpi-aware --nearest-present --integer-scaling --fullscreen

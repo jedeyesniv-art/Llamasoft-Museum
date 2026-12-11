@@ -11,7 +11,9 @@
 *.msa
 *.stx
 *.jag
+*.ipa
 /Atari/
+/Minotaur/
 /Atari8/
 /C64/
 /Vic/
@@ -31,6 +33,7 @@ reference/
 /third_party/atari800/
 /third_party/fuse-libretro/
 /third_party/musashi/
+/third_party/touchhle/
 /third_party/strawberry/
 *.state
 

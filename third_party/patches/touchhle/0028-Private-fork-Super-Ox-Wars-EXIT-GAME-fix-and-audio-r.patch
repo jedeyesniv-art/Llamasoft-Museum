@@ -1,0 +1,330 @@
+From 180928e1ce8f0aa273a36419ae1aaf879908ea74 Mon Sep 17 00:00:00 2001
+From: John <326213404+jedeyesniv-art@users.noreply.github.com>
+Date: Mon, 26 Oct 2026 11:03:51 +0000
+Subject: [PATCH 28/64] Private fork: Super Ox Wars EXIT GAME fix and
+ --audio-resampler
+
+The pause screen's EXIT GAME sign is a pulsing see-through grey, tinted by
+the floor under it (purple failed the neutral-grey test), so it's now found
+as pale pixels of any tint (0.12-0.79 with the sign, at most 0.05 without),
+and a press during its faintest moment waits up to 0.6 s for it
+(ScreenAction::Wait, checked each frame).
+
+--audio-resampler=NAME sets OpenAL Soft's resampler for Audio Unit output.
+Its default, linear, made Super Ox Wars' 11025 Hz mix sound crunchy;
+bsinc24 filters it cleanly.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ OPTIONS_HELP.txt                           |   7 ++
+ src/frameworks/audio_toolbox/audio_unit.rs |   5 +
+ src/frameworks/opengles/eagl.rs            |   3 +
+ src/frameworks/uikit.rs                    | 114 +++++++++++++++++----
+ src/gridrunner.rs                          |  20 +++-
+ src/options.rs                             |  13 +++
+ touchHLE_options.txt                       |   2 +-
+ 7 files changed, 140 insertions(+), 24 deletions(-)
+
+diff --git a/OPTIONS_HELP.txt b/OPTIONS_HELP.txt
+index 720002e4..6449cfda 100644
+--- a/OPTIONS_HELP.txt
++++ b/OPTIONS_HELP.txt
+@@ -115,6 +115,13 @@ View options:
+         play the right trigger thrusts too: fully pulled it holds thrust, and
+         part pulled it pulses it, longer pulses the further it's pulled.
+ 
++    --audio-resampler=NAME
++        (Private fork.) How an Audio Unit's sound (a game's own mixer, e.g.
++        Super Ox Wars at 11025 Hz) is converted to the output rate: point,
++        linear (OpenAL Soft's default), cubic, fast_bsinc12, bsinc12,
++        fast_bsinc24 or bsinc24. Low-rate audio sounds gritty with linear;
++        bsinc24 filters it cleanly, as the iPad's own converter does.
++
+     --starfield-bars
+         (Private fork, Goat Up.) Fills the bars beside the picture with
+         falling stars on black, like the game's own background: soft dim dots
+diff --git a/src/frameworks/audio_toolbox/audio_unit.rs b/src/frameworks/audio_toolbox/audio_unit.rs
+index 7f3cccab..ee2072dd 100644
+--- a/src/frameworks/audio_toolbox/audio_unit.rs
++++ b/src/frameworks/audio_toolbox/audio_unit.rs
+@@ -198,6 +198,7 @@ fn AudioUnitGetProperty(
+ }
+ 
+ fn AudioOutputUnitStart(env: &mut Environment, ci: AudioUnit) -> OSStatus {
++    let resampler = env.options.audio_resampler;
+     let context = env
+         .framework_state
+         .audio_toolbox
+@@ -206,6 +207,10 @@ fn AudioOutputUnitStart(env: &mut Environment, ci: AudioUnit) -> OSStatus {
+     let mut source: ALuint = 0;
+     unsafe {
+         context.GenSources(1, &mut source);
++        // Private fork: --audio-resampler (AL_SOURCE_RESAMPLER_SOFT).
++        if let Some(resampler) = resampler {
++            context.Sourcei(source, 0x1212, resampler);
++        }
+         context.SourcePlay(source);
+         assert_eq!(context.GetError(), 0);
+     }
+diff --git a/src/frameworks/opengles/eagl.rs b/src/frameworks/opengles/eagl.rs
+index 0101afb9..e33a3332 100644
+--- a/src/frameworks/opengles/eagl.rs
++++ b/src/frameworks/opengles/eagl.rs
+@@ -319,6 +319,9 @@ pub const CLASSES: ClassExports = objc_classes! {
+     if env.options.minos_pad {
+         crate::minos::frame(env);
+     }
++    if env.options.exit_button.is_some() {
++        crate::frameworks::uikit::screen_button_frame(env);
++    }
+     if let Some(points) = env.options.edge_bars {
+         sample_edge_bar_colours(env, points);
+     }
+diff --git a/src/frameworks/uikit.rs b/src/frameworks/uikit.rs
+index e7c16323..0c2e6d26 100644
+--- a/src/frameworks/uikit.rs
++++ b/src/frameworks/uikit.rs
+@@ -228,27 +228,52 @@ pub fn handle_text_input(env: &mut Environment, text_event: crate::window::TextI
+ /// Private fork: the --exit-button and --retry-button. Each press looks at the
+ /// screen (see [crate::gridrunner::screen_button_action]) and taps a button
+ /// there, quits, or does nothing; the tap lifts when the button is released.
+-fn screen_button(env: &mut Environment, which: crate::gridrunner::ScreenButton, down: bool) {
+-    use crate::gridrunner::{screen_button_action, ScreenAction, ScreenButton};
+-    use crate::window::{Event, FingerId};
++/// How long a [ScreenAction::Wait] keeps looking.
++const SCREEN_BUTTON_WAIT: std::time::Duration = std::time::Duration::from_millis(600);
++/// Frames a tap lasts when the button was let go while waiting.
++const SCREEN_BUTTON_LATE_TAP_FRAMES: u32 = 6;
++
++struct ScreenButtonWait {
++    which: crate::gridrunner::ScreenButton,
++    until: std::time::Instant,
++    released: bool,
++}
++
++thread_local! {
++    /// Where each screen button is touching, while it is.
++    static SCREEN_BUTTON_TOUCHING: std::cell::RefCell<std::collections::HashMap<u8, (f32, f32)>> =
++        std::cell::RefCell::new(std::collections::HashMap::new());
++    static SCREEN_BUTTON_WAITING: std::cell::RefCell<Option<ScreenButtonWait>> =
++        const { std::cell::RefCell::new(None) };
++    /// A late tap to lift after some frames: button, frames left.
++    static SCREEN_BUTTON_LATE_TAP: std::cell::RefCell<Option<(crate::gridrunner::ScreenButton, u32)>> =
++        const { std::cell::RefCell::new(None) };
++}
++
++fn screen_button_finger(env: &Environment, which: crate::gridrunner::ScreenButton) -> crate::window::FingerId {
++    use crate::gridrunner::ScreenButton;
+     let button = match which {
+         ScreenButton::Exit => env.options.exit_button,
+         ScreenButton::Retry => env.options.retry_button,
+     };
+-    let finger = FingerId::ButtonToTouch(button.unwrap());
+-    thread_local! {
+-        /// Where each screen button is touching, while it is.
+-        static TOUCHING: std::cell::RefCell<std::collections::HashMap<u8, (f32, f32)>> =
+-            std::cell::RefCell::new(std::collections::HashMap::new());
+-    }
+-    let key = which as u8;
+-    if !down {
+-        if let Some(at) = TOUCHING.with(|t| t.borrow_mut().remove(&key)) {
+-            let touch = std::collections::HashMap::from([(finger, at)]);
+-            ui_touch::handle_event(env, Event::TouchesUp(touch));
+-        }
+-        return;
++    crate::window::FingerId::ButtonToTouch(button.unwrap())
++}
++
++/// Lets go of a screen button's touch, if it's touching.
++fn screen_button_lift(env: &mut Environment, which: crate::gridrunner::ScreenButton) {
++    use crate::window::Event;
++    let finger = screen_button_finger(env, which);
++    if let Some(at) = SCREEN_BUTTON_TOUCHING.with(|t| t.borrow_mut().remove(&(which as u8))) {
++        let touch = std::collections::HashMap::from([(finger, at)]);
++        ui_touch::handle_event(env, Event::TouchesUp(touch));
+     }
++}
++
++/// Acts on what [crate::gridrunner::screen_button_action] says; returns
++/// whether it said to wait.
++fn screen_button_act(env: &mut Environment, which: crate::gridrunner::ScreenButton) -> bool {
++    use crate::gridrunner::{screen_button_action, ScreenAction};
++    use crate::window::Event;
+     match screen_button_action(env, which) {
+         ScreenAction::Quit => {
+             echo!("Exit button pressed on the main menu, exiting.");
+@@ -256,10 +281,63 @@ fn screen_button(env: &mut Environment, which: crate::gridrunner::ScreenButton,
+         }
+         ScreenAction::Tap(at) => {
+             log!("{:?} button: tapping {:?}.", which, at);
+-            TOUCHING.with(|t| t.borrow_mut().insert(key, at));
+-            let touch = std::collections::HashMap::from([(finger, at)]);
++            SCREEN_BUTTON_TOUCHING.with(|t| t.borrow_mut().insert(which as u8, at));
++            let touch = std::collections::HashMap::from([(screen_button_finger(env, which), at)]);
+             ui_touch::handle_event(env, Event::TouchesDown(touch));
+         }
+         ScreenAction::Nothing => (),
++        ScreenAction::Wait => return true,
++    }
++    false
++}
++
++fn screen_button(env: &mut Environment, which: crate::gridrunner::ScreenButton, down: bool) {
++    if !down {
++        let waiting = SCREEN_BUTTON_WAITING.with(|w| {
++            let mut w = w.borrow_mut();
++            w.as_mut().map(|w| w.released = true).is_some()
++        });
++        if !waiting {
++            screen_button_lift(env, which);
++        }
++        return;
++    }
++    if screen_button_act(env, which) {
++        let until = std::time::Instant::now() + SCREEN_BUTTON_WAIT;
++        SCREEN_BUTTON_WAITING.with(|w| *w.borrow_mut() = Some(ScreenButtonWait { which, until, released: false }));
++    }
++}
++
++/// Private fork: called each frame while an `--exit-button` is set, for a
++/// screen button that's waiting ([crate::gridrunner::ScreenAction::Wait]) or
++/// a late tap to lift.
++pub fn screen_button_frame(env: &mut Environment) {
++    let lift = SCREEN_BUTTON_LATE_TAP.with(|l| {
++        let mut l = l.borrow_mut();
++        match l.as_mut() {
++            Some((_, 0)) => l.take().map(|(which, _)| which),
++            Some((_, frames)) => {
++                *frames -= 1;
++                None
++            }
++            None => None,
++        }
++    });
++    if let Some(which) = lift {
++        screen_button_lift(env, which);
++    }
++    let Some((which, until, released)) =
++        SCREEN_BUTTON_WAITING.with(|w| w.borrow().as_ref().map(|w| (w.which, w.until, w.released)))
++    else {
++        return;
++    };
++    SCREEN_BUTTON_WAITING.with(|w| *w.borrow_mut() = None);
++    if std::time::Instant::now() > until {
++        return;
++    }
++    if screen_button_act(env, which) {
++        SCREEN_BUTTON_WAITING.with(|w| *w.borrow_mut() = Some(ScreenButtonWait { which, until, released }));
++    } else if released {
++        SCREEN_BUTTON_LATE_TAP.with(|l| *l.borrow_mut() = Some((which, SCREEN_BUTTON_LATE_TAP_FRAMES)));
+     }
+ }
+diff --git a/src/gridrunner.rs b/src/gridrunner.rs
+index ccb0102a..38e2b85b 100644
+--- a/src/gridrunner.rs
++++ b/src/gridrunner.rs
+@@ -155,6 +155,9 @@ pub enum ScreenAction {
+     Tap((f32, f32)),
+     /// Anything else, e.g. playing: do nothing.
+     Nothing,
++    /// Nothing yet, but look again each frame for a moment: the button may
++    /// be fading in (Super Ox Wars' EXIT GAME sign pulses).
++    Wait,
+ }
+ 
+ /// Fraction of a block of RGBA pixels that pass a test.
+@@ -229,8 +232,11 @@ fn five_a_day_exit_button_action(env: &mut Environment) -> ScreenAction {
+     }
+ }
+ 
+-/// Super Ox Wars: the EXIT GAME sign (grey, measured 0.28 on the pause screen
+-/// and at most 0.01 elsewhere) means pause, so tap it. The START button (grey,
++/// Super Ox Wars: the EXIT GAME sign means pause, so tap it. It's a
++/// see-through grey that pulses, so it's found as pale (any tint, as over the
++/// purple floor), measured 0.12-0.79 on the demo's and user's pause screens
++/// and at most 0.05 (the ship) elsewhere; at its faintest (0.02) the press
++/// waits for it. The START button (grey,
+ /// 0.45 on the menu, at most 0.01 elsewhere) or the attract logo (blue 0.58
+ /// and red 0.77, at most 0.05 elsewhere) means quit. Anything else, e.g.
+ /// playing or the other attract pages, does nothing.
+@@ -240,7 +246,11 @@ fn super_ox_wars_exit_button_action(env: &mut Environment) -> ScreenAction {
+     let grey = |r: u8, g: u8, b: u8| r.abs_diff(g) < 14 && g.abs_diff(b) < 14 && (70..=170).contains(&r);
+     let blue = |r: u8, g: u8, b: u8| b > 150 && r < 90 && g < 120;
+     let red = |r: u8, g: u8, b: u8| r > 170 && g < 80 && b < 80;
+-    let exit = read_screen_pixels(env, SOW_EXIT_SIGN).map(|p| fraction(&p, grey));
++    let pale = |r: u8, g: u8, b: u8| {
++        let (hi, lo) = (r.max(g).max(b), r.min(g).min(b));
++        (70..=235).contains(&hi) && lo as f32 >= 0.6 * hi as f32
++    };
++    let exit = read_screen_pixels(env, SOW_EXIT_SIGN).map(|p| fraction(&p, pale));
+     let start = read_screen_pixels(env, SOW_START_BUTTON).map(|p| fraction(&p, grey));
+     let logo_blue = read_screen_pixels(env, SOW_LOGO_BLUE).map(|p| fraction(&p, blue));
+     let logo_red = read_screen_pixels(env, SOW_LOGO_RED).map(|p| fraction(&p, red));
+@@ -248,14 +258,14 @@ fn super_ox_wars_exit_button_action(env: &mut Environment) -> ScreenAction {
+         "Exit button: EXIT GAME {:?}, START {:?}, logo blue {:?} red {:?}",
+         exit, start, logo_blue, logo_red
+     );
+-    if exit.is_some_and(|f| f > 0.15) {
++    if exit.is_some_and(|f| f > 0.08) {
+         ScreenAction::Tap(SOW_EXIT_TAP)
+     } else if start.is_some_and(|f| f > 0.25)
+         || (logo_blue.is_some_and(|f| f > 0.3) && logo_red.is_some_and(|f| f > 0.3))
+     {
+         ScreenAction::Quit
+     } else {
+-        ScreenAction::Nothing
++        ScreenAction::Wait
+     }
+ }
+ 
+diff --git a/src/options.rs b/src/options.rs
+index 5bd70fce..348ecac8 100644
+--- a/src/options.rs
++++ b/src/options.rs
+@@ -114,6 +114,9 @@ pub struct Options {
+     pub ambient_bars: Option<[f32; 4]>,
+     /// Private fork: see `--starfield-bars` in OPTIONS_HELP.txt.
+     pub starfield_bars: bool,
++    /// Private fork: see `--audio-resampler` in OPTIONS_HELP.txt: OpenAL
++    /// Soft's `AL_SOURCE_RESAMPLER_SOFT` index.
++    pub audio_resampler: Option<i32>,
+     /// Private fork: see `--perf-log` in OPTIONS_HELP.txt.
+     pub perf_log: Option<String>,
+     /// Private fork: see `--screenshot-every=` in OPTIONS_HELP.txt.
+@@ -214,6 +217,7 @@ impl Default for Options {
+             tilt_on_left_stick: false,
+             ambient_bars: None,
+             starfield_bars: false,
++            audio_resampler: None,
+             perf_log: None,
+             screenshot_every: None,
+             hide_cursor: 2.0,
+@@ -363,6 +367,15 @@ impl Options {
+                 .extend(value.split(',').filter(|p| !p.is_empty()).map(String::from));
+         } else if arg == "--minos-pad" {
+             self.minos_pad = true;
++        } else if let Some(value) = arg.strip_prefix("--audio-resampler=") {
++            // In OpenAL Soft's order (core/mixer/defs.h).
++            const NAMES: [&str; 7] =
++                ["point", "linear", "cubic", "fast_bsinc12", "bsinc12", "fast_bsinc24", "bsinc24"];
++            let index = NAMES
++                .iter()
++                .position(|name| name.eq_ignore_ascii_case(value))
++                .ok_or_else(|| format!("--audio-resampler= must be one of {}", NAMES.join(", ")))?;
++            self.audio_resampler = Some(index as i32);
+         } else if arg == "--starfield-bars" {
+             self.starfield_bars = true;
+         } else if arg == "--goat-pad" {
+diff --git a/touchHLE_options.txt b/touchHLE_options.txt
+index de711912..77ca083f 100644
+--- a/touchHLE_options.txt
++++ b/touchHLE_options.txt
+@@ -16,7 +16,7 @@ uk.co.llamasoft.tp: --device-family=ipad --dpi-aware --sharp-scaling --stick-to-
+ uk.co.llamasoft.deflex: --device-family=ipad --dpi-aware --sharp-scaling --ambient-bars --deflex-pad --disable-analog-stick-tilt-controls
+ 
+ # Super Ox Wars (testing)
+-uk.co.llamasoft.sf: --device-family=ipad --dpi-aware --sharp-scaling --stick-to-icade --deadzone=0.18 --button-to-touch=A,384,748 --button-to-touch=Start,384,135 --exit-button=B --bezel=superoxwars_bezel.png
++uk.co.llamasoft.sf: --device-family=ipad --dpi-aware --sharp-scaling --stick-to-icade --deadzone=0.18 --button-to-touch=A,384,748 --button-to-touch=Start,384,135 --exit-button=B --audio-resampler=bsinc24 --bezel=superoxwars_bezel.png
+ 
+ # Caverns of Minos (testing)
+ uk.co.llamasoft.minos: --device-family=ipad --dpi-aware --sharp-scaling --stick-to-icade --deadzone=0.18 --minos-pad --right-stick-tilt --fake-classes=OF --edge-bars=10 --edge-bars-texture=minos_wall.png,2.6 --ambient-bars
