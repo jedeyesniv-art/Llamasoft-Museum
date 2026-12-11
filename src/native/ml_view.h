@@ -20,6 +20,8 @@ void Render(lr::Frame& out, double clock);
 
 // The map's own cell highlight (retro8's "pick a square", owner 2026-12-11): drawn over the map (a6D24 = 1) while
 // on - a box on cell (col, row) 0-9, and a dot on each square of its route (cells row * 10 + col; n of them).
+// The map is up (a6D24 = 1 and its strip drawn: not the game over screen, which also sets a6D24 = 1).
+bool OnMap();
 void SetPick(bool on, int col, int row, const int* route, int n);
 
 }  // namespace mlview

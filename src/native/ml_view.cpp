@@ -420,8 +420,19 @@ void DrawReadout(lr::Frame& out) {
   }
 }
 
+// On the map, not the game over screen: j6E9D (game over) also sets a6D24 = 1, but clears the screen - the map's clock
+// column (screen column 23) has its strip characters $70-$78 at row 17, game over a space there (owner 2026-12-11:
+// "on the game over screen our text still shows").
+}  // namespace
+bool OnMap() {
+  const uint8_t* m = c64lite::Ram();
+  return m[0x6D24] == 1 && m[0x0400 + 17 * 40 + 23] >= 0x70 && m[0x0400 + 17 * 40 + 23] <= 0x78;
+}
+
+namespace {
+
 void DrawPick(lr::Frame& out) {
-  if (!g_pick_on || c64lite::Ram()[0x6D24] != 1) return;
+  if (!g_pick_on || !OnMap()) return;
   constexpr uint32_t kWhite = 0xFFFFFF, kBlack = 0x000000;   // (the C64's own)
   for (int i = 0; i < g_route_n; ++i) {   // the route: a white dot edged black in each square passed
     const int x = 16 + 16 * (g_route[i] % 10) + 5, y = 16 * (g_route[i] / 10) + 5;

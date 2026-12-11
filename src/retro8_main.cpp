@@ -1959,7 +1959,7 @@ uint16_t MamaPickStep(uint16_t b, int pdx, int pdy, bool a, bool y, bool bb) {
     g_pick_key = 0;   // (typed until the game acted on it - home's square changed - or 12 frames)
   const bool y_press = y && !g_pick.y_was, b_press = bb && !g_pick.b_was;
   g_pick.y_was = y, g_pick.b_was = bb;
-  if (!on || emu::Peek(0x6D24) != 1) {
+  if (!on || !mlview::OnMap()) {
     if (g_pick.on_map || g_pick.t >= 0) g_pick = MamaPick{}, MamaPickShow();
     return b;
   }

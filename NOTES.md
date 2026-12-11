@@ -1163,3 +1163,7 @@ lwin::FindProcess skips our own process), Project-I (I, Robot); Moose Life unkno
   to ~-4; light never past -3.
 - Next (owner): the movement itself - XI / YI (the acceleration periods; the keys X / C, Z / A), top speeds, the
   spring - "challenging and still have some of the wild character of the original".
+- Game over (owner 2026-12-11: "on the game over screen our text still shows"): j6E9D sets a6D24 = 1 too, so our
+  readout, box and picker took it for the map. mlview::OnMap() also wants the clock column's strip character
+  ($70-$78 at screen row 17, column 23; game over clears it to a space) - the drawing and MamaPickStep use it.
+  Checked: an idle map run out to game over (frame 1900) shows the game's screen alone; the map at 1000 unchanged.
