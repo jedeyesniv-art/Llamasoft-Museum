@@ -1359,5 +1359,7 @@ lwin::FindProcess skips our own process), Project-I (I, Robot); Moose Life unkno
   (covl/vic20/llamasoft/tapes/Abductor-000.jpg 243 x 342, Traxx-000.jpg 322 x 480 - small; its inlay for Abductor
   says "(C) JEFF MINTER 1983", the game's title 1982) -> art/scans8/abductor_vic20_front.jpg, traxx_vic20_front.jpg.
   Rox III: not on Everygamegoing; the Spanish Indescomp inlay in Juan A. Maestre's zip ("Macronics" on its front),
-  the front cut right of the spine (fbox 0.39-0.995). Everygamegoing also has the VIC-20 Metagalactic Llamas front
-  (quarantine/covers/new13; the panel keeps the C64 one, as AMC's); no Atari 8-bit Hover Bovver there.
+  the front cut right of the spine (fbox 0.39-0.995). No Atari 8-bit Hover Bovver on Everygamegoing.
+- Per-version covers (owner 2026-12-13: the VIC-20 cover for Metagalactic Llamas too): the launcher shows
+  art/panels/<version id>.png ("_native" left off) while that version is chosen, else the game's (launcher.cpp
+  ViewEntries). metagalactic_llamas_vic20.png from Everygamegoing's VIC-20 front (340 x 409).

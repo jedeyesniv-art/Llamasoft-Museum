@@ -964,6 +964,14 @@ std::vector<lview::Entry> ViewEntries(const std::vector<Game>& games, const fs::
     if (g.kind == Kind::Promo) e.action = "SEE THE LIST";
     if (g.store) e.action = "OPEN THE STORE PAGE";
     if (g.kind == Kind::Program && !g.editions.empty()) e.art = g.editions[LastChoice(g)].art;
+    // An 8-bit version with a cover of its own (<version id>.png, "_native" left off: metagalactic_llamas_vic20) shows
+    // it while chosen; the others the game's.
+    if (g.kind == Kind::Versions && !g.versions.empty()) {
+      std::string key = g.versions[LastChoice(g)]->id;
+      if (key.size() > 7 && key.compare(key.size() - 7, 7, "_native") == 0) key.resize(key.size() - 7);
+      const fs::path art = fs::exists(base / "art") ? base / "art" : base / ".." / "art" / "panels";
+      if (key != g.id && fs::exists(art / (key + ".png"))) e.art = key;
+    }
     if (g.status.empty() && Choices(g) > 1) {
       const int k = LastChoice(g);
       std::string name;

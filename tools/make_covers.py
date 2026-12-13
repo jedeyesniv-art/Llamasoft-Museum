@@ -99,6 +99,9 @@ COVERS = {
     "abductor": dict(src="scans8/abductor_vic20_front.jpg", mode="fit"),
     "traxx": dict(src="scans8/traxx_vic20_front.jpg", mode="fit"),
     "rox_iii": dict(src="scans8/roxiii_vic20_tape_spain.jpg", fbox=(0.39, 0, 0.995, 1), mode="fit"),
+    # A version's own cover (the launcher shows <version id>.png while that version is chosen): Metagalactic Llamas
+    # VIC-20, Everygamegoing's front (340 x 409; the tape's "UNEXPANDED VIC 20")
+    "metagalactic_llamas_vic20": dict(src="scans8/metagalactic_llamas_vic20_front.jpg", mode="fit"),
 }
 
 
