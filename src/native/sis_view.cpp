@@ -133,10 +133,15 @@ void Observe(double clock) {
       const int line = kSample[b];
       const int k = Key(i, b);
       const bool en = c64lite::SpriteRegAt(line, 0x15) >> i & 1;
-      const int x = c64lite::SpriteRegAt(line, 2 * i) | ((c64lite::SpriteRegAt(line, 0x10) >> i & 1) << 8);
       const int y = c64lite::SpriteRegAt(line, 2 * i + 1);
       // (sprites 4-7: shown in this band only if their display starts in it)
       const bool in = i < 4 || (y + 1 >= kBandLo[b] && y + 1 < kBandHi[b]);
+      // X as the showing's first line has it (FineOffset's test): $D010 can change within a band - s834D's mask for
+      // sprite 7 is 0 (eight ROLs: the bit falls out), so its X's top bit is left as something else sets it, and
+      // read at the band's sample line it was often the last band's (a parked 480: x + 256), the enemy then drawn
+      // with no glide. Sprites 0-3 are read at the sample line (their showing may come after $E9's new writes).
+      const int xl = i >= 4 && in ? y + 1 : line;
+      const int x = c64lite::SpriteRegAt(xl, 2 * i) | ((c64lite::SpriteRegAt(xl, 0x10) >> i & 1) << 8);
       StepEven(g_s.t[k], g_s.speed[k], g_s.gone[k], en && in, x, y, pic);
       g_s.cx[k] = x, g_s.cy[k] = y;
     }

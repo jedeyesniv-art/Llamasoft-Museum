@@ -715,6 +715,16 @@ title silent from its 2nd second (a little music gets out as it starts), effects
   pixels a picture, changing gently (was 3-4, 5, 9-10), across its blinks too. Sprites now show up to a couple of
   pixels behind the game, so at whole frames the picture is no longer exactly the original look's. 9000 frames of
   scripted play with run-ahead: no faults.
+- Owner 2026-12-13 (level 2's fast enemies "not very smooth"): many showings of sprite 7 were drawn with no glide
+  at all - the game's own 6 / 8 px a frame. s834D (a band's sprite X / Y) builds the $D010 bit with Y + 1 ROLs, and
+  for sprite 7 the bit falls out (mask 0): its X's top bit is never written there and changes part-way through a
+  band, so read at the band's sample line ($7B ...) it was often the band before's (a parked 480), the track's X 256
+  over the showing's and FineOffset refused it. Now a band sprite's X is read at its showing's first line (y + 1):
+  7000 frames of scripted level 2 play (entry level 2, every frame drawn), on-screen showings refused 297 -> 11 (the
+  sheep's respawns: its track too far off). That enemy in pictures (5 a frame, 4 x): 0.75-1.5 px a picture as it
+  slows (its left edge moves with its animation frames; its one-frame blinks are the game's). The fastest one (~12.5
+  px a frame, steps of 10-18) was already gliding: 2.25-2.75 px a picture. 9000 frames with run-ahead: no faults.
+  Tests: retro8 --picdump=F0:F1:N:\\.\NUL draws every picture headless without writing them.
 
 - Owner 2026-12-10: Metagalactic Llamas added - C64/metagalacticllamas-c64.prg (the T64's program as is), versions
   metagalactic_llamas_c64 (VICE) and metagalactic_llamas_c64_native (c64lite, plain view, port 2), its tile after
