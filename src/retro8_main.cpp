@@ -2152,7 +2152,17 @@ uint16_t ReadPad(SDL_Gamepad* pad, const bool* keys) {
     b |= g_grid_out;
   } else {
     g_grid_out = 0;
-    b |= emu::Enhanced() ? StickDirections(stick_x, stick_y) : PlainDirections(stick_x, stick_y);
+    static stick::EightWay eight;
+    if (emu::Enhanced() && emu::CanPeek() && games8::StickEightWay(*g_ver, emu::Peek)) {
+      int dx = 0, dy = 0;
+      eight.Update(stick_x, stick_y, &dx, &dy);
+      if (dx) b |= 1u << (dx < 0 ? lr::LEFT : lr::RIGHT);
+      if (dy) b |= 1u << (dy < 0 ? lr::UP : lr::DOWN);
+    } else {
+      int ux = 0, uy = 0;
+      eight.Update(0, 0, &ux, &uy);   // (at rest: a push on coming back picks afresh)
+      b |= emu::Enhanced() ? StickDirections(stick_x, stick_y) : PlainDirections(stick_x, stick_y);
+    }
     if (pad_dy) b |= 1u << (pad_dy < 0 ? lr::UP : lr::DOWN);
     if (pad_dx) b |= 1u << (pad_dx < 0 ? lr::LEFT : lr::RIGHT);
   }

@@ -48,6 +48,18 @@ void Quantise(float a, float diag, float hyst, int* dx, int* dy) {
 }
 }  // namespace
 
+void EightWay::Update(float x, float y, int* dx, int* dy) {
+  const float m = std::hypot(x, y);
+  held_ = m >= (held_ ? off : on);
+  if (!held_) {
+    qx_ = qy_ = 0;
+  } else {
+    Quantise(std::atan2(y, x), diag_deg * kPi / 360.f, hyst_deg * kPi / 180.f, &qx_, &qy_);
+  }
+  *dx = qx_;
+  *dy = qy_;
+}
+
 void GridStick::Step(int dx, int dy, int pos_x, int pos_y) {
   sx_ = dx;
   sy_ = dy;

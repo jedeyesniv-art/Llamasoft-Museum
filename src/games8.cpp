@@ -481,6 +481,13 @@ int StickPulse(const Version& v) {
   return 4;   // (per-version values as they're measured)
 }
 
+bool StickEightWay(const Version& v, uint8_t (*peek)(uint16_t)) {
+  // Batalyx's Iridis Base (selectedSubGame $40D9 = 2; owner 2026-12-13: diagonals missed): each vector is answered
+  // with the exact bits (s5254: $DC00 & $1F against the vector, fire as needed) at each of its counts - a part push's
+  // pulses flickered an axis (or both) off, a diagonal short of 45 degrees came as mostly the one axis.
+  return std::string(v.game) == "batalyx" && peek(0x40D9) == 2;
+}
+
 bool PlayerPos(const Version& v, uint16_t* x_addr, uint16_t* y_addr) {
   (void)v, (void)x_addr, (void)y_addr;
   return false;   // (none: no grid stick - that is Gridrunner / Matrix's)

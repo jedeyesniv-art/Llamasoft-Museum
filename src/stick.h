@@ -37,6 +37,20 @@ class Pulse {
   int dir_ = 0;   // the pulse's direction
 };
 
+// A plain 8-way joystick for games that want an exact direction held steady (games8::StickEightWay - Batalyx's
+// Iridis Base answers each vector with the exact bits): no curve, no pulses. On past `on` (off under `off`: the
+// push's own hysteresis), the direction by its angle - diagonals `diag_deg` wide in all (wider than 45: a thumb aiming
+// at a corner tends to drift toward an axis) - and the direction held sticks `hyst_deg` past its edge while the stick
+// wavers. Plain data.
+class EightWay {
+ public:
+  float on = 0.45f, off = 0.32f, diag_deg = 50.f, hyst_deg = 8.f;
+  void Update(float x, float y, int* dx, int* dy);
+ private:
+  int qx_ = 0, qy_ = 0;
+  bool held_ = false;
+};
+
 // Grid games (the player's cell is known: games8::PlayerPos): two ways of moving on one stick, by how far it's pushed.
 //  - light push (dead zone .. fast): PRECISE - a flick from the centre is exactly one cell: the direction is held until
 //    the game has moved the player, then let go. Kept there, steps repeat after a pause, slow (faster the further

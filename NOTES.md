@@ -789,6 +789,14 @@ title silent from its 2nd second (a little music gets out as it starts), effects
   2 at frame 2150 in the $4408 wait (enter with 3, fire, no answers: the sequence fails at ~2073) -> AMC II at once /
   never; a4CE8 poked at 2300 in the STAND BY wait -> the game over within 5 frames / after the message (~2443). VICE:
   the bytes patched / restored. A 12000-frame run switching sub-games with LB: no faults.
+- Iridis Base's stick (owner 2026-12-13: diagonals not picked up): s5254 checks $DC00 & $1F against the vector (8
+  directions, fire as the middle box asks) at each count - the exact bits. Enhanced's stick (stick::Speeds + Pulse:
+  curve 3, each axis pulsed by its share) gave a part push mostly nothing: held 56 frames (the stored stick $10),
+  45 deg at 70% up+right 16 / none 40; 35 deg at 70% none 30, right 14, up 10, up+right 2; 30 deg at 75% none 24,
+  right 20, up 8, up+right 4; up at 60% none 48. Now games8::StickEightWay (Batalyx with $40D9 = 2, both versions,
+  Enhanced) -> stick::EightWay (new): on past 0.45 (off under 0.32), the angle's 8 sectors with diagonals 50 deg wide,
+  8 deg stickiness - all six pushes their exact direction every frame (native and VICE). The d-pad as before; the
+  other sub-games keep the pulsed stick.
 - bx_view: Syncro II's spheres (sprite n = sphere n; X = fA58D in 2-px units, moved every 2nd tick by fA5D8; the
   registers written at line $F0 for the next frame) glide: tracked at IncrementAndUpdateRaster $4246 - inside the IRQ:
   c64lite::SetObserverInIrq (new; the observer had skipped IRQ code) - from the registers just written, a step 2 frames;
