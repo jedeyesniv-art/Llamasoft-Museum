@@ -380,6 +380,19 @@ std::vector<RamFix> PadTexts(const Version& v) {
   return out;
 }
 
+std::vector<RamFix> EnhancedPatches(const Version& v) {
+  if (std::string(v.game) == "batalyx") {
+    return {
+        // Syncro II's "sphere halted" strobe (owner 2026-12-13: "turn those into a throb"): sA88C paints border and
+        // background aA8BB for a frame, then black for aA8B9 (2-9) frames, aA8B8 (9-40) times - 5-25 Hz, full
+        // screen. Its LDA aA8BB ($A8A5) -> LDA #$00: the game's timing as it was, the screen kept black; bx_view
+        // draws the colour as a slow capped pulse while aA8B8 runs.
+        {0xA8A5, {0xAD, 0xBB, 0xA8, 0x8D, 0x20, 0xD0}, {0xA9, 0x00, 0xEA, 0x8D, 0x20, 0xD0}},
+    };
+  }
+  return {};
+}
+
 std::vector<RamFix> BugFixes(const Version& v) {
   const std::string game = v.game;
   if (game == "batalyx") {

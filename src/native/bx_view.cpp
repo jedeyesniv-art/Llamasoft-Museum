@@ -281,6 +281,38 @@ void DrawBrackets(lr::Frame& out) {
     c64lite::DrawGlyph(out, 7 * 8 + int(std::lround(g_cur_x)), int(std::lround(g_cur_y)) + 8 * k, 0x42, col);
   }
 }
+// Syncro II's "sphere halted" flash as a throb (owner 2026-12-13; games8::EnhancedPatches keeps the game's own
+// strobe black): while its counter aA8B8 runs, the picture's black - where the game painted border and background
+// aA8BB, a frame on, 2-9 off, 9-40 times - glows that colour in a slow pulse (kPeriod frames: ~1.25 Hz), capped at
+// kCap of the colour, fading in over kAttack frames and out over kRelease. Display state only.
+struct Throb { double clock = -1, phase = 0; float env = 0; uint32_t rgb = 0; bool was = false; };
+Throb g_throb;
+constexpr double kPeriod = 40, kAttack = 6, kRelease = 20;
+constexpr float kCap = 0.35f;
+void DrawThrob(lr::Frame& out, double clock) {
+  const uint8_t* m = c64lite::Ram();
+  Throb& t = g_throb;
+  const double dt = t.clock < 0 ? 0 : std::clamp(clock - t.clock, 0.0, 5.0);
+  t.clock = clock;
+  const bool patched = m[0xA8A5] == 0xA9;   // (Enhanced: the game's own flash kept black)
+  const bool active = patched && SubGame() == kSyncro && m[0xA8B8] != 0;
+  if (active) {
+    if (!t.was && t.env <= 0) t.phase = 0;
+    t.rgb = c64lite::kPalette[m[0xA8BB] & 15];
+    t.env = float(std::min(1.0, t.env + dt / kAttack));
+  } else {
+    t.env = float(std::max(0.0, t.env - dt / kRelease));
+  }
+  t.was = active;
+  if (t.env <= 0 || !patched || SubGame() != kSyncro) return;
+  t.phase += dt * 2 * 3.14159265358979 / kPeriod;
+  const float a = kCap * t.env * float(0.55 - 0.45 * std::cos(t.phase));
+  const uint32_t r = uint32_t(float(t.rgb >> 16 & 255) * a), g = uint32_t(float(t.rgb >> 8 & 255) * a),
+                 b = uint32_t(float(t.rgb & 255) * a);
+  const uint32_t glow = r << 16 | g << 8 | b;
+  for (uint32_t& p : out.pixels)
+    if ((p & 0xFFFFFF) == 0) p = (p & 0xFF000000u) | glow;
+}
 }  // namespace
 
 void Install() {
@@ -299,6 +331,7 @@ void Reset() {
   for (auto& a : g_shown)
     for (auto& s : a) s = glide::Shown{};
   for (auto& s : g_shown_y) s = glide::Shown{};
+  g_throb = Throb{};
   g_shown_clock = -1;
   g_game = -1;
 }
@@ -336,6 +369,7 @@ void Render(lr::Frame& out, double clock) {
     g_game = game;
   if (g_game < 0) {   // (the title, Psychedelia, the game over, a dissolve: as the game draws it)
     c64lite::RenderScreenFine(out, nullptr, nullptr, kFine, nullptr, nullptr);
+    DrawThrob(out, clock);
     return;
   }
   const Game& g = g_s.g[g_game];
@@ -378,6 +412,7 @@ void Render(lr::Frame& out, double clock) {
   }
   c64lite::RenderScreenFine(out, g_cur_on ? HideBrackets : nullptr, g_cur_on ? DrawBrackets : nullptr, kFine,
                             nullptr, nullptr);
+  DrawThrob(out, clock);
   g_game = -1;
   g_cur_on = false;
 }

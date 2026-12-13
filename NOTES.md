@@ -797,6 +797,14 @@ title silent from its 2nd second (a little music gets out as it starts), effects
   Enhanced) -> stick::EightWay (new): on past 0.45 (off under 0.32), the angle's 8 sectors with diagonals 50 deg wide,
   8 deg stickiness - all six pushes their exact direction every frame (native and VICE). The d-pad as before; the
   other sub-games keep the pulsed stick.
+- Syncro II's strobe as a throb (owner 2026-12-13: "intense strobe flashes ... turn those into a throb"): when a sphere
+  is halted (sA6E7 -> sA8BC) sA88C paints border + background colour aA8BB for one frame, then black for aA8B9 (2-9)
+  frames, aA8B8 (9-40) times - measured (aA8B9 = 5, 30 times): full-screen red one frame in six, about 8 Hz.
+  games8::EnhancedPatches (new: native, applied while the smooth look is drawn - Enhanced + look = smooth - and put
+  back otherwise): $A8A5 LDA aA8BB -> LDA #$00 / NOP, the game's timing kept, the screen black. bx_view DrawThrob:
+  while aA8B8 runs, the picture's black pixels glow aA8BB's colour in a 40-frame (1.25 Hz) cosine pulse, capped at 35%,
+  in over 6 frames and out over 20 (border red peak 36 of the flash's 104; never a frame over 50). Look = original
+  and VICE: the game's strobe as it is.
 - bx_view: Syncro II's spheres (sprite n = sphere n; X = fA58D in 2-px units, moved every 2nd tick by fA5D8; the
   registers written at line $F0 for the next frame) glide: tracked at IncrementAndUpdateRaster $4246 - inside the IRQ:
   c64lite::SetObserverInIrq (new; the observer had skipped IRQ code) - from the registers just written, a step 2 frames;

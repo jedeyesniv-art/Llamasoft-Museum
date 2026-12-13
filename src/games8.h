@@ -62,6 +62,9 @@ struct RamFix {
   std::vector<uint8_t> was, fixed;
 };
 std::vector<RamFix> BugFixes(const Version& v);
+// Changes to the game's code that go with our smooth look (native, Enhanced, look = smooth; put back otherwise): as
+// BugFixes' - e.g. a flash the game paints, left for the view to draw its own way.
+std::vector<RamFix> EnhancedPatches(const Version& v);
 // A game's own text rewritten to name the pad's buttons as well as its keys (owner 2026-12-10: "controller buttons or
 // F keys"): RAM patches as BugFixes', applied always (both versions; not a setting - they only change words).
 std::vector<RamFix> PadTexts(const Version& v);

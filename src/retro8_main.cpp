@@ -701,6 +701,25 @@ void ApplyBugFixes() {
   }
 }
 
+// games8::EnhancedPatches: the native machine's RAM while the smooth look is drawn (Enhanced, look = smooth: the view
+// draws what the patch leaves out); put back otherwise.
+bool Smooth();
+void ApplyEnhancedPatches() {
+  static const auto fixes = games8::EnhancedPatches(*g_ver);
+  if (fixes.empty() || !emu::g_native || !emu::g_m->ops || !emu::g_m->ops->ram_w) return;
+  uint8_t* ram = emu::g_m->ops->ram_w();
+  if (!ram) return;
+  const bool on = Smooth();
+  for (const auto& f : fixes) {
+    const auto& from = on ? f.was : f.fixed;
+    const auto& to = on ? f.fixed : f.was;
+    bool match = true;
+    for (size_t k = 0; k < from.size() && match; ++k) match = ram[uint16_t(f.addr + k)] == from[k];
+    if (match)
+      for (size_t k = 0; k < to.size(); ++k) ram[uint16_t(f.addr + k)] = to[k];
+  }
+}
+
 // games8::PadTexts: always (the words only).
 void ApplyPadTexts() {
   static const auto fixes = games8::PadTexts(*g_ver);
@@ -749,6 +768,7 @@ void RunFrame() {
   ApplyCartFixes();
   ApplyMusicSwitch();
   ApplyBugFixes();
+  ApplyEnhancedPatches();
   ApplyPadTexts();
   HbOptionsText();
   SisOptionsText();
