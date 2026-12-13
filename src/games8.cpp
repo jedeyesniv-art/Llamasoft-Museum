@@ -498,7 +498,9 @@ bool StickEightWay(const Version& v, uint8_t (*peek)(uint16_t)) {
   // Batalyx's Iridis Base (selectedSubGame $40D9 = 2; owner 2026-12-13: diagonals missed): each vector is answered
   // with the exact bits (s5254: $DC00 & $1F against the vector, fire as needed) at each of its counts - a part push's
   // pulses flickered an axis (or both) off, a diagonal short of 45 degrees came as mostly the one axis.
-  return std::string(v.game) == "batalyx" && peek(0x40D9) == 2;
+  // Syncro II ($40D9 = 4; owner 2026-12-13): the cursor's clicks (retro8 SyncroCursor) from the 8 directions held
+  // steady, and the spin's direction exact.
+  return std::string(v.game) == "batalyx" && (peek(0x40D9) == 2 || peek(0x40D9) == 4);
 }
 
 bool PlayerPos(const Version& v, uint16_t* x_addr, uint16_t* y_addr) {

@@ -1114,12 +1114,44 @@ uint16_t MamaMapPulse(int d) {
   const int h = g_mms.held++;
   return (h < kPulse || (h >= kFirst && (h - kFirst) % kEvery < kPulse)) ? uint16_t(1u << d) : 0;
 }
-void CtrlSave() { g_grid_saved = g_grid; g_tap_saved = g_tap; g_mms_saved = g_mms; }
-void CtrlRestore() { g_grid = g_grid_saved; g_tap = g_tap_saved; g_mms = g_mms_saved; }
+// Batalyx's Syncro II cursor (owner 2026-12-13: "very fast ... add some clickiness"): sA405 reads $DC00 once every 3
+// ticks and moves the brackets a square per direction held (16-17 squares a second held). Without fire: a push is a
+// 3-frame pulse - exactly one of the game's reads, one square; held, it repeats after kFirst frames (0.3 s), then every
+// kEvery (5.6 squares a second). With fire (the square's spin: sA48F reads stick + fire) the stick goes through as it
+// is; after fire, the stick must come back to rest before the cursor moves again (no stray step at the end of a spin).
+struct SyncroStick { uint16_t last = 0; int held = 0; bool wait_rest = false; } g_sync, g_sync_saved;
+bool g_sync_on = false;     // (in Syncro II this frame)
+uint16_t g_sync_dirs = 0;   // (this frame's directions, before the pulse)
+bool g_sync_fire = false;
+uint16_t SyncroPulse(uint16_t dirs, bool fire) {
+  if (fire) {
+    g_sync.wait_rest = dirs != 0;
+    g_sync.last = dirs;
+    g_sync.held = 0;
+    return dirs;
+  }
+  if (!dirs) { g_sync = SyncroStick{}; return 0; }
+  if (g_sync.wait_rest) return 0;
+  if (dirs != g_sync.last) g_sync.last = dirs, g_sync.held = 0;
+  constexpr int kPulse = 3, kFirst = 15, kEvery = 9;   // (multiples of the game's 3-frame read)
+  const int h = g_sync.held++;
+  return (h < kPulse || (h >= kFirst && (h - kFirst) % kEvery < kPulse)) ? dirs : 0;
+}
+uint16_t Scripted(int f);
+uint16_t SyncroCursor(uint16_t b) {
+  g_sync_on = emu::Enhanced() && emu::CanPeek() && std::string(g_ver->game) == "batalyx" && emu::Peek(0x40D9) == 4;
+  if (!g_sync_on) { g_sync = SyncroStick{}; return b; }
+  g_sync_dirs = uint16_t(b & kStickDirs);
+  g_sync_fire = ((b | Scripted(g_frame_now)) >> lr::B & 1) != 0;   // (tests' --press joins the buttons later)
+  return uint16_t((b & ~kStickDirs) | SyncroPulse(g_sync_dirs, g_sync_fire));
+}
+void CtrlSave() { g_grid_saved = g_grid; g_tap_saved = g_tap; g_mms_saved = g_mms; g_sync_saved = g_sync; }
+void CtrlRestore() { g_grid = g_grid_saved; g_tap = g_tap_saved; g_mms = g_mms_saved; g_sync = g_sync_saved; }
 bool MamaPickBusy();
 uint16_t CtrlAheadButtons() {
   if (MamaPickBusy()) return uint16_t(g_buttons & ~(kStickDirs | 1u << lr::B));   // (the slides: the real frames')
   if (g_mms_on) return uint16_t((g_buttons & ~kStickDirs) | MamaMapPulse(g_mms_dir));
+  if (g_sync_on) return uint16_t((g_buttons & ~kStickDirs) | SyncroPulse(g_sync_dirs, g_sync_fire));
   if (!UseGrid()) return g_buttons;
   return uint16_t((g_buttons & ~g_grid_out) | (UseTaps() ? TapDirections() : GridDirections()));
 }
@@ -2205,6 +2237,7 @@ uint16_t ReadPad(SDL_Gamepad* pad, const bool* keys) {
   MamaTitleStep(stick_x, stick_y, pad_dx, pad_dy, raw_held);   // (LB's value set before the frame reads its key)
   if (std::string(g_ver->game) == "metagalactic_llamas")
     b = MllNameStick(b, stick_x, stick_y, pad_dx, pad_dy, fn_held(kFire) || start);
+  b = SyncroCursor(b);
   LogInput(stick_x, stick_y, pad_dx, pad_dy, b);
   (void)keys;   // the keyboard goes to the machine itself (KeyHeld)
   return b;

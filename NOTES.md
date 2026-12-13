@@ -805,6 +805,13 @@ title silent from its 2nd second (a little music gets out as it starts), effects
   while aA8B8 runs, the picture's black pixels glow aA8BB's colour in a 40-frame (1.25 Hz) cosine pulse, capped at 35%,
   in over 6 frames and out over 20 (border red peak 36 of the flash's 104; never a frame over 50). Look = original
   and VICE: the game's strobe as it is.
+- Syncro II's cursor clicks (owner 2026-12-13: "very fast ... add some clickiness"): sA405 reads $DC00 every 3 ticks
+  and moves the brackets a square per direction held: 16-17 squares a second. retro8 SyncroCursor ($40D9 = 4,
+  Enhanced, native and VICE; run-ahead's frames the same): without fire a push is a 3-frame pulse (exactly one read:
+  one square), held it repeats after 15 frames then every 9 (5.6 a second); with fire the stick goes through as it
+  is (the spin); after fire the stick must rest before the cursor moves (no stray step). The stick is the 8-way one
+  (StickEightWay also for $40D9 = 4). Measured: taps one square each; held right 0,1 (15 frames),2,3... every 9;
+  fire + right 30 frames then held: no move till a fresh push. 6000 frames of stick, fire and switches: no faults.
 - bx_view: Syncro II's spheres (sprite n = sphere n; X = fA58D in 2-px units, moved every 2nd tick by fA5D8; the
   registers written at line $F0 for the next frame) glide: tracked at IncrementAndUpdateRaster $4246 - inside the IRQ:
   c64lite::SetObserverInIrq (new; the observer had skipped IRQ code) - from the registers just written, a step 2 frames;
