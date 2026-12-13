@@ -823,6 +823,19 @@ title silent from its 2nd second (a little music gets out as it starts), effects
 - Row latch now on for Batalyx: AMC II's $BC handler copies the horizon's rows at the new offset after they're shown -
   the original look drew next frame's characters at this frame's fine X (a frame ahead). (Iridis Base's landscape copy
   in its $C0 handler is after its rows too.) All six sub-games checked by eye in the smooth look.
+- Owner 2026-12-13, AMC II:
+  - "All the camels on the same space of the scanner": the game's. s6506 places a camel at ~((world hi << 4) | (lo
+    >> 4)) - a scanner pixel for 16 world units (32 screen pixels) - and the three walk as a convoy: 3-15 scanner
+    pixels apart, their expanded sprites overlapping. Native = VICE exactly (camel world X f6455 / f6458 and scanner
+    X f64F8 the same at the same moments); the smooth look's scanner = the original look's (below $BC: not glided).
+  - Ship "not completely smooth": its X (4 px every tick while it turns) and Y (4 px on 2 ticks of 3) shared one
+    StepQueue, so X's every-tick steps set the gaps (1) and Y went 0.8, 0.8, 0 px a picture in a diagonal; straight
+    up / down it wobbled 0.50 / 0.58. Now the ship's Y is its own track (Game::ship_y): each step queued over a fixed
+    1.5 frames (the first after a stop over 2 - over 1 the queue ran dry half a frame when the next step came 2 ticks
+    later), and X glides tick by tick (Step; after a stop over 1 frame, not 2: it was 0.4, 1.2, 0.8). Measured at 5
+    pictures a frame, run-ahead off: diagonal X 0.80 / Y 0.53 every picture, climbs 0.53, starts 0.40 then 0.53, X
+    starts 0.80 at once. With run-ahead a new stick direction eases in from ~1.56 px a picture (its correction). A
+    12000-frame run with run-ahead, switching sub-game 14 times, flying and firing: no faults.
 
 ## Native Iridis Alpha (C64) (2026-12-06)
 - Rows: iridis_alpha_c64 (VICE) and iridis_alpha_c64_native (c64lite, port 2), both PAL only. Image: C64/iridisalpha-

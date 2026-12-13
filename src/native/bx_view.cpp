@@ -6,9 +6,9 @@
 // lines above that handler showed them, and its scroll as shown - and draws the moments between the game's frames
 // 4 x finer (RenderScreenFine):
 //  - sprites: a step seen in picture P glides from P - 1 over the frames since that sprite's last step (1 or 2: things
-//    that move every tick glide straight between frames; Syncro II's spheres step X every 2nd tick). AMC II's ship,
-//    whose Y steps on 2 ticks of 3, and Syncro II's cursor (a square every 3 ticks held) queue their steps instead,
-//    each over the gap their steps average, after the last one (continuous, up to half a frame behind).
+//    that move every tick glide straight between frames; Syncro II's spheres step X every 2nd tick). AMC II's ship's
+//    Y (steps on 2 ticks of 3: its own track, 1.5 frames a step - its X glides tick by tick) and Syncro II's cursor (a
+//    square every 3 ticks held) queue their steps instead, after the last one (continuous, up to half a frame behind).
 //  - scrolls: AMC II's horizon (rows 1-9; up to ~45 pixels a frame) is a 40-column ring f9660 + $28 per row (screen
 //    column c = ring (c - a60DD) mod 40; place 8 x a60DD + a6217, pixels moved right): drawn at the glided place
 //    through c64lite's text-row hook (characters from the ring, fine X the place's low bits) plus the fine row shift
@@ -61,6 +61,8 @@ struct Game {
   int raw = 0;            // the place shown (wrapped)
   bool has_raw = false;
   int pos = 0;            // (unwrapped)
+  glide::Track ship_y;    // (AMC II: the ship's Y on its own - t[0] has its X, y held at 0)
+  float ship_y_gap = 1.5f;
   glide::Track cursor;    // (Syncro II: the selected square, in pixels)
   float cursor_gap = 1;
   double seen = -1;
@@ -70,13 +72,14 @@ struct State {
 };
 State g_s;
 glide::Shown g_shown[kGames][8];
+glide::Shown g_shown_y[kGames];   // (AMC II's ship's Y track)
 double g_shown_clock = -1;
 
 int SubGame() { return c64lite::Ram()[kSubGame]; }
 
 // A step seen in picture P glides over the frames from P - 1 on, as long as the frames since its last step (at most
-// 2) - from wherever the track shows then. A jump past max_step: at once.
-void Step(glide::Track& t, bool live, int x, int y, int pic, int max_step) {
+// 2; after a longer stop resume_dur) - from wherever the track shows then. A jump past max_step: at once.
+void Step(glide::Track& t, bool live, int x, int y, int pic, int max_step, double resume_dur = 2.0) {
   if (!live) { t.live = false; return; }
   if (!t.live) {
     t = glide::Track{};
@@ -94,7 +97,7 @@ void Step(glide::Track& t, bool live, int x, int y, int pic, int max_step) {
     sg.sx = sg.ex, sg.sy = sg.ey;
   } else {
     glide::PosAt(t, sg.t0, &sg.sx, &sg.sy);
-    sg.dur = std::clamp(pic - t.last_step, 1.0, 2.0);
+    sg.dur = pic - t.last_step > 2.0 ? resume_dur : std::max(pic - t.last_step, 1.0);
   }
   glide::AddSeg(t, sg);
   t.cx = x, t.cy = y;
@@ -104,9 +107,9 @@ void Step(glide::Track& t, bool live, int x, int y, int pic, int max_step) {
 // Steps at an uneven cadence: each glides over the gap its steps have lately averaged (up to max_gap frames; from
 // usual_gap after a stop: AMC II's ship climbs 2 steps in 3 frames, Syncro II's cursor steps every 3 held), queued
 // after the last one - continuous, up to half a frame behind. A queue more than a frame behind, a stop or a jump:
-// from where it shows, over a frame (or at once).
+// from where it shows, over first_dur frames (or at once).
 void StepQueue(glide::Track& t, float& gap_avg, bool live, int x, int y, int pic, int max_step, float max_gap,
-               float usual_gap) {
+               float usual_gap, float min_gap = 1.f, float first_dur = 1.f) {
   if (!live || !t.live || std::abs(x - t.cx) > max_step || std::abs(y - t.cy) > max_step) {
     Step(t, live, x, y, pic, max_step);
     gap_avg = usual_gap;
@@ -122,10 +125,10 @@ void StepQueue(glide::Track& t, float& gap_avg, bool live, int x, int y, int pic
   if (gap > max_gap + 1 || !last || end > now + 1.0) {
     sg.t0 = now;
     glide::PosAt(t, now, &sg.sx, &sg.sy);
-    sg.dur = 1.0;
+    sg.dur = first_dur;
     gap_avg = usual_gap;
   } else {
-    gap_avg = std::clamp(float(gap_avg * 0.6 + gap * 0.4), 1.f, max_gap);
+    gap_avg = std::clamp(float(gap_avg * 0.6 + gap * 0.4), min_gap, max_gap);
     sg.t0 = std::max(now, end);
     if (sg.t0 > now) sg.sx = last->ex, sg.sy = last->ey;
     else glide::PosAt(t, now, &sg.sx, &sg.sy);
@@ -170,8 +173,16 @@ void Observe(double clock) {
     const int x = c64lite::SpriteRegAt(c.sample_line, 2 * i) | ((msb >> i & 1) << 8);
     const int y = c64lite::SpriteRegAt(c.sample_line, 2 * i + 1);
     const bool live = (en >> i & 1) && y + 1 < c.cut_line;
-    if (game == kAMC && i == 0) StepQueue(g.t[i], g.gap[i], live, x, y, pic, 24, 2.f, 1.5f);
-    else Step(g.t[i], live, x, y, pic, c.max_step);
+    // AMC II's ship: X steps 4 px a tick when it turns (every tick), Y 4 px on 2 ticks of 3 (s638B; $62B1 counts the
+    // 3) - one queue for both let X's every-tick steps set the pace, and Y went 4, 4, 0 in a diagonal. Each on its
+    // own: X glides tick by tick, Y's steps queue a fixed 1.5 frames each (its real 2.67 px a frame); the first
+    // after a stop over 2 (over 1 the queue ran dry half a frame when the next step came 2 ticks later).
+    if (game == kAMC && i == 0) {
+      Step(g.t[i], live, x, 0, pic, 24, 1.0);
+      StepQueue(g.ship_y, g.ship_y_gap, live, 0, y, pic, 24, 1.5f, 1.5f, 1.5f, 2.f);
+    } else {
+      Step(g.t[i], live, x, y, pic, c.max_step);
+    }
     g.cx[i] = x, g.cy[i] = y;
   }
   const ScrollDef sd = ScrollOf(game);
@@ -287,6 +298,7 @@ void Reset() {
   g_s = State{};
   for (auto& a : g_shown)
     for (auto& s : a) s = glide::Shown{};
+  for (auto& s : g_shown_y) s = glide::Shown{};
   g_shown_clock = -1;
   g_game = -1;
 }
@@ -303,13 +315,17 @@ void Reconcile(const std::vector<uint8_t>& old_state) {
   if (old_state.size() != sizeof g_s || g_shown_clock < 0) return;
   State old;
   std::memcpy(&old, old_state.data(), sizeof old);
-  for (int k = 0; k < kGames; ++k)
+  for (int k = 0; k < kGames; ++k) {
     for (int i = 0; i < 8; ++i) glide::Correct(g_shown[k][i], old.g[k].t[i], g_s.g[k].t[i], g_shown_clock);
+    glide::Correct(g_shown_y[k], old.g[k].ship_y, g_s.g[k].ship_y, g_shown_clock);
+  }
 }
 
 void SetShipFrom(const std::vector<uint8_t>*, double) {}
 
 void Render(lr::Frame& out, double clock) {
+  if (g_shown_clock >= 0)
+    for (auto& s : g_shown_y) glide::Decay(s, clock - g_shown_clock);
   if (g_shown_clock >= 0)
     for (auto& a : g_shown)
       for (auto& s : a) glide::Decay(s, clock - g_shown_clock);
@@ -330,7 +346,13 @@ void Render(lr::Frame& out, double clock) {
     if (!t.live) continue;
     float gx = 0, gy = 0;
     glide::PosAt(t, clock, &gx, &gy);
-    const float dx = gx + g_shown[g_game][i].ox - float(t.cx), dy = gy + g_shown[g_game][i].oy - float(t.cy);
+    float dx = gx + g_shown[g_game][i].ox - float(t.cx), dy = gy + g_shown[g_game][i].oy - float(t.cy);
+    if (g_game == kAMC && i == 0) {   // (the ship's Y: its own track)
+      if (!g.ship_y.live) continue;
+      float yx = 0, yy = 0;
+      glide::PosAt(g.ship_y, clock, &yx, &yy);
+      dy = yy + g_shown_y[g_game].oy - float(g.ship_y.cy);
+    }
     if (std::fabs(dx) > max_step || std::fabs(dy) > max_step) continue;
     g_dx[i] = dx, g_dy[i] = dy, g_ok[i] = true;
   }
