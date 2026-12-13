@@ -615,7 +615,8 @@ title silent from its 2nd second (a little music gets out as it starts), effects
   - Everygamegoing (everygamegoing.com/<inlal_front | covl>/<machine>/<publisher>/tapes/<Name>-000.jpg: the whole inlay
     / the front): AMC C64 (3303 x 2147 inlay), Laser Zone C64 (2555 x 1647); Mama Llama (254 x 384) and Metagalactic
     Llamas (484 x 700) fronts only - small, to replace when better turn up. Also there: Laser Zone VIC-20 (389 x 462),
-    Hellgate VIC-20, the Atari 8-bit Mastertronic AMC front (400 x 632, not used: the panel shows the C64 one).
+    Hellgate VIC-20, the Atari 8-bit Mastertronic AMC front (400 x 632: art/panels/amc_a8.png,
+    shown while that version is chosen - 2026-12-13).
   - TheGamesDB (its "Andies Attack", VIC-20): Andes Attack's front, 448 x 643 (Llamasoft's green two-tone print).
 - Laser Zone and Hellgate: the C64 inlays (the sharp scans; the VIC-20 ones are small). fbox = the front within the
   inlay (fractions), read off a 5% grid.

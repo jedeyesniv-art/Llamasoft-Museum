@@ -102,6 +102,8 @@ COVERS = {
     # A version's own cover (the launcher shows <version id>.png while that version is chosen): Metagalactic Llamas
     # VIC-20, Everygamegoing's front (340 x 409; the tape's "UNEXPANDED VIC 20")
     "metagalactic_llamas_vic20": dict(src="scans8/metagalactic_llamas_vic20_front.jpg", mode="fit"),
+    # Attack of the Mutant Camels, Atari 8-bit: Mastertronic's tape front (Everygamegoing, 400 x 632)
+    "amc_a8": dict(src="scans8/amc_atari8_front.jpg", mode="fit"),
 }
 
 
