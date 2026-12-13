@@ -93,6 +93,12 @@ COVERS = {
     "iridis_alpha": dict(src="scans8/iridis_alpha_c64_inlay.jpg", fbox=(0.355, 0, 1, 1), mode="fit"),
     # (Mastertronic's "Revenge II" front - the C64 tape's painting; this scan is the ST box, MobyGames 31018: the owner's)
     "romc": dict(src="scans8/romc_st_front.jpg", mode="fit"),
+    # VIC-20 games added 2026-12-13: Everygamegoing's tape fronts (covl/vic20/llamasoft/tapes/<Name>-000.jpg; small:
+    # Abductor 243 x 342, Traxx 322 x 480 - to replace when better turn up). Rox III: the Spanish (Indescomp) tape
+    # inlay from Juan A. Maestre's zip (639 x 600, front right of the spine).
+    "abductor": dict(src="scans8/abductor_vic20_front.jpg", mode="fit"),
+    "traxx": dict(src="scans8/traxx_vic20_front.jpg", mode="fit"),
+    "rox_iii": dict(src="scans8/roxiii_vic20_tape_spain.jpg", fbox=(0.39, 0, 0.995, 1), mode="fit"),
 }
 
 

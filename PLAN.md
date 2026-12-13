@@ -56,7 +56,7 @@
   Traxx, Rox III, Metagalactic Llamas VIC-20 and Hover Bovver Atari 8-bit added EMULATED, launcher panels (Abductor
   after Andes Attack; Traxx, Rox III after AMC; Metagalactic Llamas moved to 1983 for its VIC-20 version). Skipped
   (owner): the BASIC games Deflex VIC-20 (1981) and Blitzkrieg (1982); the ST "RMC2" (a crack disk's Revenge we have).
-  To do: covers (Rox III's Spanish tape: art/scans8/roxiii_vic20_tape_spain.jpg), video auto measured per game (VIC
+  Covers done 2026-12-13 (Everygamegoing fronts; Rox III's Spanish tape). To do: video auto measured per game (VIC
   default NTSC), pad keys per game, then native ports (Metagalactic Llamas VIC: mwenge's source).
 
 ## Batches (owner 2026-12-06: games done in batches, the owner tests a batch at a time)

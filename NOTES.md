@@ -1355,3 +1355,9 @@ lwin::FindProcess skips our own process), Project-I (I, Robot); Moose Life unkno
 - Atari 8-bit START: the Atari800 core reads F2 as OPTION, F3 SELECT, F4 START (libretro/platform.c); StartKey gave
   F2 (OPTION: it stepped Hover Bovver's PLAYERS). Now F4 for the core, F2 kept for atarilite (its F2 = START). AMC A8
   starts on fire as before.
+- Covers (2026-12-13): tools/make_covers.py abductor / traxx / rox_iii (fit). Everygamegoing's VIC-20 tape fronts
+  (covl/vic20/llamasoft/tapes/Abductor-000.jpg 243 x 342, Traxx-000.jpg 322 x 480 - small; its inlay for Abductor
+  says "(C) JEFF MINTER 1983", the game's title 1982) -> art/scans8/abductor_vic20_front.jpg, traxx_vic20_front.jpg.
+  Rox III: not on Everygamegoing; the Spanish Indescomp inlay in Juan A. Maestre's zip ("Macronics" on its front),
+  the front cut right of the spine (fbox 0.39-0.995). Everygamegoing also has the VIC-20 Metagalactic Llamas front
+  (quarantine/covers/new13; the panel keeps the C64 one, as AMC's); no Atari 8-bit Hover Bovver there.
