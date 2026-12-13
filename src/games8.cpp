@@ -14,6 +14,13 @@ namespace {
 // program. PAL machines (the UK releases).
 const std::vector<std::pair<const char*, const char*>> kVic = {{"vice_vic20_model", "VIC20 PAL"},
                                                                {"vice_vic20_memory_expansions", "auto"}};
+// Unexpanded (programs at $1001): "auto" gives Metagalactic Llamas an expansion and it drops to READY (NOTES.md "The
+// owner's downloads of 2026-12-13").
+const std::vector<std::pair<const char*, const char*>> kVicBare = {{"vice_vic20_model", "VIC20 PAL"},
+                                                                   {"vice_vic20_memory_expansions", "none"}};
+// 8K expansion, named: Rox III's program at $1201 isn't BASIC to "auto" (its BASIC is at $2401: BasicStart).
+const std::vector<std::pair<const char*, const char*>> kVic8K = {{"vice_vic20_model", "VIC20 PAL"},
+                                                                 {"vice_vic20_memory_expansions", "8kB"}};
 // C64: PAL; joystick port 2 (Batalyx's manual: "ONLY plug your joystick into Port 2"; Hellgate, Mama Llama and
 // Revenge read $DC00). AMC and Hover Bovver are packed - their port is still to be checked in play.
 const std::vector<std::pair<const char*, const char*>> kC64 = {{"vice_c64_model", "C64 PAL auto"},
@@ -33,6 +40,17 @@ const std::vector<Version>& All() {
       // Native: vic20lite (8K expansion). Our disassembly (disasm/andesattack_vic20.asm).
       {"andes_attack_vic20_native", "andes_attack", "Andes Attack (VIC-20)", System::Vic20,
        {"Vic/andesattack-vic20.zip"}, {}, false, {}, true, 1},
+      // Abductor (1982, VIC-20): abductor.prg, 3584 bytes at $1001 (unexpanded), SYS 4112; md5 3f34982e...; title
+      // "ABDUCTOR (C)1982JCM", no crack text. The owner's download (2026-12-13), Vic/abductor-vic20.prg. Emulated only
+      // so far.
+      {"abductor_vic20", "abductor", "Abductor (VIC-20, emulated)", System::Vic20, {"Vic/abductor-vic20.prg"},
+       kVicBare},
+      // Traxx (1983, VIC-20): traxx.prg, 11777 bytes at $1201-$4000 (8K), SYS 8192; md5 2d12e798...; "LLAMASOFT
+      // PRESENT TRAXX", no crack text. The owner's download (2026-12-13), Vic/traxx-vic20.prg. Emulated only so far.
+      {"traxx_vic20", "traxx", "Traxx (VIC-20, emulated)", System::Vic20, {"Vic/traxx-vic20.prg"}, kVic},
+      // Rox III (1983, VIC-20, 8K): Juan A. Maestre's transfer of his original (Spanish) tape, "8k rox iii.prg" (11202
+      // bytes at $1201; md5 f513d493...), Vic/roxiii-vic20.prg. Its README: POKE44,36:RUN - done for it (BasicStart).
+      {"rox_iii_vic20", "rox_iii", "Rox III (VIC-20, emulated)", System::Vic20, {"Vic/roxiii-vic20.prg"}, kVic8K},
       // Laser Zone (1983): VIC-20 lzrzone.prg (8466 bytes at $1201), C64 Laser_Zone (6689 bytes at $0801, packed).
       // The first native port (VIC-20 first). No disassembly by mwenge: ours.
       {"laser_zone_vic20", "laser_zone", "Laser Zone (VIC-20, emulated)", System::Vic20,
@@ -79,6 +97,12 @@ const std::vector<Version>& All() {
       // Fire on the title opens the options; the start key (F7 for this game) starts the lawn.
       {"hover_bovver_c64_native", "hover_bovver", "Hover Bovver (Commodore 64)", System::C64,
        {"C64/hoverbovver-c64.zip"}, {}, false, {}, true, 1},
+      // Atari 8-bit (1984): "Hover Bovver.atr" (15120 bytes, boot disk; md5 49881b10...), the owner's download from
+      // Jeff's own site (2026-12-13; his approval) - its title was rewritten by a cracking group ("THE J.R.P.A.
+      // PRESENTS ... DISTRIBUTED BY THE COCAINE BBS"), kept as it is. Atari8/hoverbovver-atari8.atr. Emulated only.
+      {"hover_bovver_a8", "hover_bovver", "Hover Bovver (Atari 8-bit, emulated)", System::Atari8,
+       {"Atari8/hoverbovver-atari8.atr"},
+       {{"atari800_system", "800XL (64K)"}, {"atari800_internalbasic", "disabled"}, {"atari800_ntscpal", "PAL"}}},
       // Revenge of the Mutant Camels (1984, C64): RevOTMC, 38916 bytes at $0801. mwenge: revengeofthemutantcamels.
       // PAL only: on an NTSC machine its raster chain ($60 / $D8 / $F8) never draws the landscape, the camel or the
       // sprites (VICE NTSC: the score lines and stars only).
@@ -125,6 +149,11 @@ const std::vector<Version>& All() {
       // Native: c64lite (stick port 2).
       {"metagalactic_llamas_c64_native", "metagalactic_llamas", "Metagalactic Llamas (Commodore 64)", System::C64,
        {"C64/metagalacticllamas-c64.prg"}, {}, false, {}, true, 2},
+      // VIC-20 (1983): its own game - mets.prg, 3586 bytes at $1001 (unexpanded), SYS(4111); md5 6de67e67..., the
+      // same as mwenge's reference/metallama/orig/metallama.prg (his commented source: reference\metallama\src).
+      // The owner's download (2026-12-13), Vic/metagalacticllamas-vic20.prg. Title "F1:LEVEL 00  F7:BEGIN".
+      {"metagalactic_llamas_vic20", "metagalactic_llamas", "Metagalactic Llamas (VIC-20, emulated)", System::Vic20,
+       {"Vic/metagalacticllamas-vic20.prg"}, kVicBare},
       // Mama Llama (1985, C64): Mama_Llama, 47650 bytes at $0801. mwenge: mamallama.
       {"mama_llama_c64", "mama_llama", "Mama Llama (Commodore 64, emulated)", System::C64,
        {"C64/mamallama-c64.zip"}, kC64, false, {}, false, 1, true},   // (PAL only: on NTSC the title's splits break)
@@ -330,6 +359,14 @@ uint16_t BootSkip(const Version& v, bool* hold_fire) {
   // kept "like ancient roman graffiti"
   if (id == "iridis_alpha_c64_native") return 0x0127;
   return 0;
+}
+
+bool BasicStart(const Version& v, BasicStartRule* out) {
+  // Rox III: $2400 = 0, $2401 the first line (link $2427, line 1, DEF ...); $1201 starts 00 00, so the relink after
+  // LOAD stops at once and its data stays as it is.
+  if (std::strcmp(v.id, "rox_iii_vic20") != 0) return false;
+  *out = {0x2401, {0x27, 0x24, 0x01, 0x00, 0x96}};
+  return true;
 }
 
 bool SlowerOnPal(const Version& v) {

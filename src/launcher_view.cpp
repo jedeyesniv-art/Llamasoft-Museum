@@ -40,7 +40,10 @@ const Style kStyles[] = {
     {"more", {1.f, 190 / 255.f, 60 / 255.f}, 0.35f},          // MORE LLAMASOFT: llama gold
     // The Bootleg Llamasoft Collection's games (placeholders until each gets its own look)
     {"andes_attack", {1.f, 1.f, 1.f}, 0.4f},
+    {"abductor", {1.f, 230 / 255.f, 120 / 255.f}, 0.5f},
     {"laser_zone", {1.f, 80 / 255.f, 200 / 255.f}, 0.5f},
+    {"traxx", {120 / 255.f, 220 / 255.f, 1.f}, 0.5f},
+    {"rox_iii", {1.f, 130 / 255.f, 130 / 255.f}, 0.5f},
     {"amc", {1.f, 200 / 255.f, 80 / 255.f}, 0.5f},
     {"hellgate", {1.f, 90 / 255.f, 60 / 255.f}, 0.5f},
     {"hover_bovver", {120 / 255.f, 1.f, 90 / 255.f}, 0.4f},

@@ -1315,3 +1315,43 @@ lwin::FindProcess skips our own process), Project-I (I, Robot); Moose Life unkno
 - The owner saved MobyGames 31018's front (the site blocks scripts): Mastertronic's "Revenge II" box, the ST release
   (its "ST Programs" badge) - the same painting as the C64 tape's. art/scans8/romc_st_front.jpg (not in git);
   tools/make_covers.py "romc" (fit) -> art/panels/romc.png. Checked in the launcher (panel 12).
+
+## The owner's downloads of 2026-12-13 (quarantine\new2026-12-13\, checked in VICE / atari800)
+- Booted with temporary retro8 entries (removed again), headless shots at a few frames each.
+- rmc2-st.zip: "Revenge 2/AUT_008.MSA" = LSD / WAS (Not Was) Compacted Disk No. 8, a crack compilation (Breakout,
+  Gold Runner, Major Joy, Q-Ball, Backlash, Ninja Mission ...). Its REVENGE2.WAS (43991 bytes, WAS-packed) is listed
+  in its menu as "Revenge of the Mutant Camels": the ST Revenge we have (1 MB STE .stx, TT Megamix, the 512K D-Bug 28
+  REVENGE.TOS in C:\LlamatronRecomp\Private), not a sequel ("2" = the packer's name). Not used.
+- abductor-vic20.zip: abductor.prg, 3584 bytes at $1001 (unexpanded), SYS 4112; md5 3f34982e... Title "ABDUCTOR
+  (C)1982JCM", no crack text. Clean.
+- blitzkrieg-vic20.zip: blitzkreig.tap (TAP v1, VIC-20), plain ROM-loader tape, recorded twice: BLITZKREIG ($1001-
+  $115E, BASIC loader: "BLITZKREIG BY LLAMASOFT SOFTWARE (C) JEFF MINTER 1982", LOADs the next two), BLITZKREIG 2
+  ($1C00-$1DFF, characters), B 3 ($1001-$19CC, the BASIC game: Vulcan bomber, "flatten the enemy's capital").
+  Checksums: pass 1's second copy of B 3 and pass 2's first are bad, the other two good and identical - a real VIC
+  recovers. Reaches "DEGREE OF DIFFICULTY (1-5)" (~frame 12000 at tape speed). Clean.
+- deflex-vic20.zip: DEFLEX.PRG, 3172 bytes at $1001, BASIC ("(C) JEFF MINTER 1981", "DEFLEX V"): instructions,
+  skill 1-20, moving targets, bats on N / M. Clean. (Not the 1983 PC / iOS Deflex.)
+- meta-llamas-vic20.zip: mets.prg, 3586 bytes at $1001, SYS(4111). Metagalactic Llamas Battle at the Edge of Time,
+  VIC-20 version (its own build; we have the C64 one). Needs NO expansion: VICE's "auto" (kVic) gives it one and it
+  drops to READY; "none" (PAL or NTSC) boots to "(C) 1983 LLAMASOFT  F1:LEVEL 01  F7:BEGIN"; 3K jams at $800A.
+- roxiii-vic20.zip: Juan A. Maestre's transfer of his original (Spanish) tape: "8k rox iii.prg" (11202 bytes at
+  $1201, 8K), the same in RoxIII.d64, a screenshot, the tape cover. Its README: POKE44,36:RUN (BASIC at $2401; the
+  original tape's loader did that). With 8K + typed POKE: "LLAMASOFT!!! PRESENTS... ROX III ... PRESS 'RETURN'".
+  Clean; autostart needs the POKE (inject it, or a start-up keyboard buffer).
+- traxx-vic20.zip: traxx.prg, 11777 bytes at $1201-$4000 (8K), SYS 8192: "LLAMASOFT PRESENT TRAXX ... F1 NO.
+  PURSUERS F3 SPEED F5 NO. PLAYERS ... PRESS FIRE TO BEGIN". Clean.
+- hoverbovver-atari8.zip: "Hover Bovver.atr" (boot disk, 128-byte sectors) - a CRACK: the title reads "THE J.R.P.A.
+  PRESENTS...HOVER BOVVER.. DISTRIBUTED BY THE COCAINE BBS ... JRPA (C) 1984 LLAMASOFT SOFTWARE". Plays to its
+  title with the mower. Needs a clean copy (or the owner's exception, as Sheep in Space).
+- ADDED (owner 2026-12-13: the VIC-20 games and Atari Hover Bovver - "it's from Jeff's site so has his approval";
+  skip the BASIC games Deflex and Blitzkrieg): versions abductor_vic20 (kVicBare), traxx_vic20 (kVic),
+  rox_iii_vic20 (kVic8K), metagalactic_llamas_vic20 (kVicBare), hover_bovver_a8; panels abductor, traxx, rox_iii.
+  Each boots and plays headless: Abductor and Traxx start on fire, Metagalactic Llamas VIC-20 on Start = F7 ("F7:BEGIN";
+  F5 / F7 C64-only rules made so), Rox III on Start = RETURN ("PRESS 'RETURN'"), Hover Bovver A8 fire = options,
+  Start = START.
+- Rox III's POKE44,36:RUN: games8::BasicStart + retro8 ApplyBasicStart - once $2401 holds its first line, $2B/$2C =
+  $2401; 30 frames on, if BASIC is back at READY ($3A = $FF; autostart's RUN ran the old start), RUN typed into the
+  keyboard buffer ($0277 / $C6). xvic's system RAM is 32K (WritableRam wants 64K - the hook reads the core's own).
+- Atari 8-bit START: the Atari800 core reads F2 as OPTION, F3 SELECT, F4 START (libretro/platform.c); StartKey gave
+  F2 (OPTION: it stepped Hover Bovver's PLAYERS). Now F4 for the core, F2 kept for atarilite (its F2 = START). AMC A8
+  starts on fire as before.

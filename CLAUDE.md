@@ -72,6 +72,10 @@ Llamasoft Steam library. Name chosen to set it apart from official releases ("a 
 | Vic/andesattack-vic20.zip | andesatk.prg | |
 | Vic/hellgate-vic20.zip | hellgate.prg | |
 | Vic/laserzone-vic20.zip | lzrzone.prg | first native port |
+| Vic/abductor-vic20.prg | abductor.prg (owner's download 2026-12-13) | unexpanded; emulated |
+| Vic/traxx-vic20.prg | traxx.prg (owner's download 2026-12-13) | 8K; emulated |
+| Vic/roxiii-vic20.prg | "8k rox iii.prg", J. A. Maestre's transfer of his original tape | 8K; POKE44,36 done by games8::BasicStart; emulated |
+| Vic/metagalacticllamas-vic20.prg | mets.prg = mwenge's metallama/orig | unexpanded; emulated |
 | C64/amc-c64.zip | AMC | Attack of the Mutant Camels |
 | C64/rmc-c64.zip | RevOTMC | Revenge of the Mutant Camels |
 | C64/ancipital-c64.zip | ancipital.d64 | a compilation disk (Dropzone first): not used |
@@ -89,6 +93,7 @@ Llamasoft Steam library. Name chosen to set it apart from official releases ("a 
 | C64/mamallama-c64.zip | Mama_Llama | |
 | C64/mamallama-manual.pdf | the instruction book (gamesdatabase.org's scan, 6 pages) | read for docs/howto/mama_llama.md |
 | Atari8/amc-atari8.xex | mwenge's orig/aomc.xex | Attack of the Mutant Camels, Atari 8-bit (its own game; emulated) |
+| Atari8/hoverbovver-atari8.atr | "Hover Bovver.atr" from Jeff's site (owner 2026-12-13: his approval) | JRPA's crack title kept; emulated |
 | deflex-windows.zip | Deflex (PC, OpenPTC) | ships (see above); iOS Deflex is in Minotaur Project |
 | hover-bovver-2-...-windows.zip | Hover Bovver 2 (PC, OpenPTC) | ships (see above) |
 

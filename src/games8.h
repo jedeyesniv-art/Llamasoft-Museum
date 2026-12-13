@@ -80,6 +80,11 @@ bool MusicSwitchOf(const Version& v, MusicSwitch* out);
 // Setting video = auto: true = the game runs slower on a PAL machine than on NTSC (owner 2026-12-06: the slower one) -
 // the C64 (its PAL CPU is slower, its frame longer); the VIC-20 and C16 run faster on PAL (flat-out games).
 bool SlowerOnPal(const Version& v);
+// A BASIC program that doesn't start where it loads (Rox III VIC-20: loads at $1201, its README "POKE44,36:RUN" - the
+// BASIC at $2401): once its bytes `check` are at `at`, start-of-BASIC ($2B / $2C) is set to `at` and, if the machine
+// is back at READY, RUN is typed. False: none.
+struct BasicStartRule { uint16_t at = 0; std::vector<uint8_t> check; };
+bool BasicStart(const Version& v, BasicStartRule* out);
 
 // Native versions: a routine of the game's whose CPU time needn't count (vic20lite::SetFreeRoutine; setting
 // laser_slowdown = removed / original): 0 none.

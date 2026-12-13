@@ -211,6 +211,8 @@ void MllTitleText();    // (Metagalactic Llamas' title: the same)
 void BxTexts();         // (Batalyx's title and Psychedelia's key line: the same)
 void MllNameText();     // (Metagalactic Llamas' name entry: the same)
 void MamaTitleArrow();  // (Mama Llama's title: the settings' arrow)
+uint8_t* WritableRam();  // (native or VICE's RAM: below)
+extern int g_frame_now;
 
 namespace emu {
 // A native machine's own calls that the views don't need: the pass clock and free routine (pace, laser slowdown), the
@@ -767,11 +769,44 @@ void ApplyMusicSwitch() {
   was_off = off ? 1 : 0;
 }
 
+// games8::BasicStart (Rox III VIC-20's POKE44,36:RUN): start-of-BASIC moved once the program is in; RUN typed if
+// autostart's RUN had already run the old start (straight back to READY: CURLIN's high byte $3A = $FF, direct mode).
+void ApplyBasicStart() {
+  static games8::BasicStartRule rule;
+  static const bool has = g_ver && games8::BasicStart(*g_ver, &rule);
+  static int64_t run_at = -1;
+  if (!has) return;
+  uint8_t* ram = nullptr;   // (VICE's xvic shows 32K - enough: zero page to $2405)
+  if (emu::g_native) {
+    if (g_m->ops && g_m->ops->ram_w) ram = g_m->ops->ram_w();
+  } else {
+    size_t n = 0;
+    ram = lr::SystemRam(&n);
+    if (n < size_t(rule.at) + rule.check.size()) ram = nullptr;
+  }
+  if (!ram) return;
+  bool there = true;
+  for (size_t k = 0; k < rule.check.size() && there; ++k) there = ram[uint16_t(rule.at + k)] == rule.check[k];
+  if (there && (ram[0x2B] | ram[0x2C] << 8) != rule.at) {
+    ram[0x2B] = uint8_t(rule.at), ram[0x2C] = uint8_t(rule.at >> 8);
+    run_at = g_frame_now + 30;   // (autostart's own RUN may still be to come)
+  }
+  if (run_at >= 0 && g_frame_now >= run_at) {
+    run_at = -1;
+    if (ram[0x3A] == 0xFF && ram[0xC6] == 0) {
+      static const uint8_t kRun[] = {'R', 'U', 'N', 0x0D};
+      for (size_t k = 0; k < sizeof kRun; ++k) ram[0x0277 + k] = kRun[k];
+      ram[0xC6] = uint8_t(sizeof kRun);
+    }
+  }
+}
+
 void RunFrame() {
   if (g_ver && g_native && std::string(g_ver->game) == "iridis_alpha")
     iaview::SetEnergyWarning(settings::Str("ia_energy_warning", "on") != "off");
   ApplyCartFixes();
   ApplyMusicSwitch();
+  ApplyBasicStart();
   ApplyBugFixes();
   ApplyEnhancedPatches();
   ApplyPadTexts();
@@ -990,16 +1025,21 @@ unsigned RetroKByName(const std::string& n) {
   return 0;
 }
 
-// The game's start key: the C64 / C16 Llamasoft games start on F1 or fire; the Atari on START (F2 in Atari800);
+// The game's start key: the C64 / C16 Llamasoft games start on F1 or fire; the Atari on START (F4 in the Atari800
+// core - F2 is OPTION there, F3 SELECT: libretro/platform.c; F2 in our atarilite, src/native/atarilite.cpp);
 // held while the pad's Start function is.
 bool g_start_held = false;
 unsigned StartKey() {
   if (!g_ver) return RETROK_F1;
   if (g_ver->system == games8::System::Spectrum) return RETROK_SPACE;
-  if (std::string(g_ver->game) == "hover_bovver") return RETROK_F7;   // (its options screen: F7 starts the lawn)
-  if (std::string(g_ver->game) == "metagalactic_llamas") return RETROK_F5;   // (its title: F5 one player; F1 the level)
+  const bool c64 = g_ver->system == games8::System::C64;
+  if (c64 && std::string(g_ver->game) == "hover_bovver") return RETROK_F7;   // (its options screen: F7 starts the lawn)
+  if (c64 && std::string(g_ver->game) == "metagalactic_llamas") return RETROK_F5;   // (its title: F5 one player; F1 the level)
+  if (std::string(g_ver->game) == "metagalactic_llamas") return RETROK_F7;   // (VIC-20: "F1:LEVEL 00  F7:BEGIN")
+  if (std::string(g_ver->game) == "rox_iii") return RETROK_RETURN;   // (its title: "PRESS 'RETURN'")
   if (std::string(g_ver->game) == "sheep_in_space") return RETROK_F7;   // (the attract screens start on F1 / F7 / Space, but F1 on the options screen is the players)
-  return g_ver->system == games8::System::Atari8 ? RETROK_F2 : RETROK_F1;
+  if (g_ver->system == games8::System::Atari8) return emu::g_native ? RETROK_F2 : RETROK_F4;
+  return RETROK_F1;
 }
 
 // retro key -> SDL scancode for the keyboard pass-through.
@@ -2188,7 +2228,7 @@ uint16_t ReadPad(SDL_Gamepad* pad, const bool* keys) {
     // F7 goes once fire is let go: port 1's fire shares the keyboard's lines, so with it held F7 reads as another key)
     static int start_until = -1;
     static bool hb_fire_pending = false;
-    const bool hb = std::string(g_ver->game) == "hover_bovver";
+    const bool hb = std::string(g_ver->game) == "hover_bovver" && g_ver->system == games8::System::C64;
     if (hb && fn_held(kFire) && HbOptionsShown()) hb_fire_pending = true;
     bool hb_fire_start = false;
     if (hb_fire_pending && !fn_held(kFire)) hb_fire_pending = false, hb_fire_start = true;

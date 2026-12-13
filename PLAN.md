@@ -52,6 +52,13 @@
   2"). Load time fixed 2026-12-11: C64/romc-c64.prg (tools/romc_extract.py: the game as the turbo leaves it, unpacked,
   injected straight into RAM) - the game starts at once, title right after VICE's start-up screen (was ~6 minutes). Launcher tile done 2026-12-11 (after Iridis Alpha). Native treatment done 2026-12-11 (NOTES.md "Native Return of the Mutant Camels": opened borders - c64lite's border flip-flop, sprite lines, pass clock as VICE, smooth clouds / statues / ground / sprites, Start = fire) - waiting for the owner's look and pad test.
 
+- New VIC-20 games + Atari Hover Bovver (owner 2026-12-13; NOTES.md "The owner's downloads of 2026-12-13"): Abductor,
+  Traxx, Rox III, Metagalactic Llamas VIC-20 and Hover Bovver Atari 8-bit added EMULATED, launcher panels (Abductor
+  after Andes Attack; Traxx, Rox III after AMC; Metagalactic Llamas moved to 1983 for its VIC-20 version). Skipped
+  (owner): the BASIC games Deflex VIC-20 (1981) and Blitzkrieg (1982); the ST "RMC2" (a crack disk's Revenge we have).
+  To do: covers (Rox III's Spanish tape: art/scans8/roxiii_vic20_tape_spain.jpg), video auto measured per game (VIC
+  default NTSC), pad keys per game, then native ports (Metagalactic Llamas VIC: mwenge's source).
+
 ## Batches (owner 2026-12-06: games done in batches, the owner tests a batch at a time)
 Each game in a batch reaches "ready to test": checked against VICE, even pace, smooth look, run-ahead, save states,
 the Enhanced switch. The owner tests the batch; fixes go in while the next batch is built.
