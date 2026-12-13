@@ -18,5 +18,8 @@ void Restore(const std::vector<uint8_t>& in);
 void Reconcile(const std::vector<uint8_t>& old_state);
 void SetShipFrom(const std::vector<uint8_t>* state, double frames_back);
 void Render(lr::Frame& out, double clock);
+// The energy warning (owner 2026-12-13; setting ia_energy_warning, default on): the border pulses red while the
+// flying gilby's energy is within 10% of either death (too low or too high), faster the nearer it is.
+void SetEnergyWarning(bool on);
 
 }  // namespace iaview

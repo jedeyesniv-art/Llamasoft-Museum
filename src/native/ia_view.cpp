@@ -202,7 +202,72 @@ bool PlanetRow(int py, int row, int* xs, uint8_t* ch, uint8_t* cl) {
   return true;
 }
 
+// The energy warning (owner 2026-12-13: "a red pulse perhaps when the ship is within 10% of death"). The energy bars
+// (InitializeEnergyBars): currEnergyTop $53B4 / currEnergyBottom $53B5 = the last cell's index (0-7) on rows 22 / 23
+// from column 3 ($0773 / $079B); that cell's character $80 (full) .. $87 (an eighth): energy E = 8 * index + 8 -
+// (char - $80), 1-64. One eighth less than 1: GilbyDiedBecauseEnergyDepleted; more than 64: GilbyDiesFromExcessEnergy.
+// The flying gilby's: setToZeroIfOnUpperPlanet $4F57 (0 upper). Danger within 10% (6 eighths) of either end: E <= 6
+// or E >= 59. Only in play: the main game's IRQ ($0314 = $6B52), not the attract demo (attractModeCountdown $7EE1),
+// the progress chart (progressDisplaySelected $60EF), a death (gilbyHasJustDied $40D2) or a level restart ($59B9).
+// Drawn as a red pulse over the border, fading a little way into the picture: a cosine, its period 30 frames at the
+// edge of the danger zone down to 12 one step from death, stronger nearer; in over 4 frames, out over 12. Added on
+// top: the game's own cues (the gilby's colour, the bars) as they are. Display state only.
+bool g_warn_on = true;
+struct Warn { double clock = -1, phase = 0; float env = 0, level = 0; };
+Warn g_warn;
+float EnergyDanger() {   // 0 safe, else (0, 1]: how near death
+  const uint8_t* m = c64lite::Ram();
+  if ((m[0x0314] | m[0x0315] << 8) != 0x6B52) return 0;
+  if (m[0x7EE1] || m[0x60EF] || m[0x40D2] || m[0x59B9]) return 0;
+  const bool lower = m[0x4F57] != 0;
+  const int x = m[lower ? 0x53B5 : 0x53B4];
+  if (x > 7) return 0;
+  const int ch = m[(lower ? 0x079B : 0x0773) + x];
+  if (ch < 0x80 || ch > 0x87) return 0;
+  const int e = 8 * x + 8 - (ch - 0x80);
+  constexpr int kZone = 6;   // (10% of the 64 eighths)
+  if (e <= kZone) return float(kZone + 1 - e) / kZone;
+  if (e >= 65 - kZone) return float(e - (64 - kZone)) / kZone;
+  return 0;
+}
+void DrawWarning(lr::Frame& out, double clock) {
+  Warn& w = g_warn;
+  const double dt = w.clock < 0 ? 0 : std::clamp(clock - w.clock, 0.0, 5.0);
+  w.clock = clock;
+  const float d = g_warn_on ? EnergyDanger() : 0.f;
+  if (d > 0) {
+    if (w.env <= 0) w.phase = 0;
+    w.level = d;
+    w.env = float(std::min(1.0, w.env + dt / 4));
+  } else {
+    w.env = float(std::max(0.0, w.env - dt / 12));
+  }
+  if (w.env <= 0 || out.width == 0) return;
+  const double period = 30 - 18 * (w.level - 1.f / 6) / (5.f / 6);
+  w.phase += dt * 2 * 3.14159265358979 / period;
+  const float a = w.env * (0.45f + 0.4f * w.level) * float(0.5 - 0.5 * std::cos(w.phase));
+  const int S = int(out.width / c64lite::kPicW), W = int(out.width), H = int(out.height);
+  const int x0 = c64lite::kScreenX * S, y0 = c64lite::kScreenY * S, x1 = x0 + 320 * S, y1 = y0 + 200 * S;
+  const int fade = 10 * S;   // (into the picture)
+  for (int y = 0; y < H; ++y) {
+    uint32_t* row = &out.pixels[size_t(y) * W];
+    const int dy = y < y0 ? 0 : y >= y1 ? 0 : std::min(y - y0, y1 - 1 - y) + 1;
+    for (int x = 0; x < W; ++x) {
+      const int dx = x < x0 ? 0 : x >= x1 ? 0 : std::min(x - x0, x1 - 1 - x) + 1;
+      const int in = (dx == 0 || dy == 0) ? 0 : std::min(dx, dy);   // 0: the border
+      if (in >= fade) { x = std::max(x, x1 - fade - 1); continue; }
+      const float k = a * (in == 0 ? 1.f : 0.6f * (1.f - float(in) / fade));
+      const uint32_t p = row[x];
+      const float r = float(p >> 16 & 255), g = float(p >> 8 & 255), b = float(p & 255);
+      const uint32_t nr = uint32_t(r + (255 - r) * k), ng = uint32_t(g * (1 - k)), nb = uint32_t(b * (1 - k));
+      row[x] = (p & 0xFF000000u) | nr << 16 | ng << 8 | nb;
+    }
+  }
+}
+
 }  // namespace
+
+void SetEnergyWarning(bool on) { g_warn_on = on; }
 
 void Install() {
   Reset();
@@ -220,6 +285,7 @@ void Reset() {
   g_shown_gilby = glide::Shown{};
   g_shown_clock = -1;
   g_active = false;
+  g_warn = Warn{};
 }
 
 void Snapshot(std::vector<uint8_t>& out) {
@@ -258,6 +324,7 @@ void Render(lr::Frame& out, double clock) {
   g_active = g_s.seen >= 0 && clock - g_s.seen < 2.5;
   c64lite::RenderScreen(out, nullptr);
   g_active = false;
+  DrawWarning(out, clock);
 }
 
 }  // namespace iaview

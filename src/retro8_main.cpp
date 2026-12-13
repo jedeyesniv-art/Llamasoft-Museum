@@ -173,6 +173,9 @@ skip_intros = on
 # on = the games' known bugs fixed, Enhanced on or off and in the emulated versions too (Iridis Alpha: the bonus-stage
 # crash; Batalyx: Syncro II's '5' relaunching it, RESTORE crashing the title's poster swap), off = as the original.
 bug_fixes = on
+# Iridis Alpha enhanced: on = the border pulses red while the flying gilby's energy is within 10% of either death
+# (too low or too high), faster the nearer it is.
+ia_energy_warning = on
 # Input lag: low = the controls are read as late as possible before each refresh (the frame run and drawn just in
 # time - the wait adjusts itself, backing off if a refresh is ever missed) and one frame in flight on the GPU;
 # normal = read straight after the last refresh, two frames in flight (as before).
@@ -765,6 +768,8 @@ void ApplyMusicSwitch() {
 }
 
 void RunFrame() {
+  if (g_ver && g_native && std::string(g_ver->game) == "iridis_alpha")
+    iaview::SetEnergyWarning(settings::Str("ia_energy_warning", "on") != "off");
   ApplyCartFixes();
   ApplyMusicSwitch();
   ApplyBugFixes();
@@ -1781,6 +1786,24 @@ ScreenPad CurrentScreenPad() {
       return {k, 3, kPadX | kPadY | kPadB};
     }
   }
+  if (game == "iridis_alpha") {
+    // (decode sheet 6; owner 2026-12-13) the screen by the frame IRQ's handler ($0314): the title $08EE, the game
+    // $6B52, the pause game Made in France $41E0. Start is F1 (pause / back) already.
+    const uint16_t irq = uint16_t(emu::Peek(0x0314) | emu::Peek(0x0315) << 8);
+    if (irq == 0x08EE) {   // the title: X = Space, easy / hard (difficultySelected $4001; it waits for the release)
+      static const PadKey k[] = {{kPadX, RETROK_SPACE, 0x4001, 12}};
+      return {k, 1, kPadX};
+    }
+    if (irq == 0x6B52) {   // the game: Y = Space, the progress chart (progressDisplaySelected $60EF; fire leaves it)
+      static const PadKey k[] = {{kPadY, RETROK_SPACE, 0x60EF, 12}};
+      return {k, 1, kPadY};
+    }
+    if (irq == 0x41E0) {   // Made in France: LB / RB = N / M, the left / right deflector; Y = Space, the snake's speed
+      // (MIF_CheckInputForAddingDeflectors acts on a change of key: a short press each)
+      static const PadKey k[] = {{kPadLB, RETROK_n, 0, 6}, {kPadRB, RETROK_m, 0, 6}, {kPadY, RETROK_SPACE, 0, 6}};
+      return {k, 3, kPadLB | kPadRB | kPadY};
+    }
+  }
   if (game == "ancipital") {
     // a room (a5E56 0; $1D while H's hint shows - s5E01): X = H, the hint (the game waits for H's release, shows it,
     // then any key's press and release: a short press each time); LB = D, the music (waits for D's release: let go
@@ -2511,6 +2534,9 @@ void InstallMenu(bool from_launcher) {
     if (std::string(g_ver->game) == "mama_llama")
       p.Choice("Map: pick a square", "ml_pick", {"on", "off"},
                {"On (d-pad: a highlight, A: bring it home)", "Off (the arrows only)"});
+    if (std::string(g_ver->game) == "iridis_alpha")
+      p.Choice("Energy warning", "ia_energy_warning", {"on", "off"},
+               {"On (the border pulses red near either limit)", "Off"});
     p.Choice("Enhanced mode", "enhanced", {"on", "off"}, {"On", "Off (the original, as it was)"});
     if (grid) p.Number("Stick fast zone (push past it)", "stick_fast", 0.5, 0.95, 0.05, "%.2f", 0.8);
     if (games8::NativePilot(*g_ver)) {

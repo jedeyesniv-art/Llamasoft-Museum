@@ -918,6 +918,23 @@ title silent from its 2nd second (a little music gets out as it starts), effects
   CHECKED: planet2Level7Data ($1968) planted in the tables on the title, fire: on -> level 1's pointers once the game
   starts; off -> still $1968 (VICE frame 2000, native frame 1200; scratch test ia_waves.py, logs\ia_waves). The
   book's third item ("A Sort of Cheat": F1 twice in attract mode plays the random level) is kept as is.
+- Pad keys (2026-12-13; CurrentScreenPad, the screen by the frame IRQ $0314): title $08EE X = Space (easy / hard,
+  difficultySelected $4001 - HARD: the landscape's scenery kills, difficultySetting at $6431's check); game $6B52
+  Y = Space (the progress chart, progressDisplaySelected $60EF; fire leaves it); Made in France $41E0 LB / RB = N / M
+  (the deflectors - the real keys place $4D / $4E; mwenge's comments have them swapped), Y = Space (snake speed).
+  Start is F1 already (pause in / out: pauseModeSelected $40D0). Q (quit) not on the pad: our menu. Checked
+  headless: X flips $4001 both ways; Y -> $60EF 1, fire -> 0; F1 -> IRQ $41E0, LB / RB -> one deflector each, F1 ->
+  back to $6B52.
+- Energy warning (owner 2026-12-13: "a red pulse perhaps when the ship is within 10% of death"; setting
+  ia_energy_warning, ENHANCED menu, default on; native smooth look): the bars (InitializeEnergyBars) are
+  currEnergyTop $53B4 / currEnergyBottom $53B5 = the last cell's index on rows 22 / 23 from column 3 ($0773 / $079B),
+  its character $80 full .. $87 an eighth: E = 8 * index + 8 - (char - $80), 1-64 (one less: depleted, one more:
+  overload). The flying gilby by setToZeroIfOnUpperPlanet $4F57 (found: the byte after two RTS, 8 references). In
+  danger at E <= 6 or >= 59; only in play (IRQ $6B52; not attractModeCountdown $7EE1, progress $60EF, gilbyHasJustDied
+  $40D2, levelRestartInProgress $59B9). ia_view DrawWarning: the border (and 10 px into the picture, fading) tinted red
+  in a cosine pulse, period 30 frames at the zone's edge down to 12 one step from death, peak 0.45-0.85; in over 4
+  frames, out over 12. Measured (border pixel's red, every 3rd frame): untouched E 30 - none; poked E 5 (drained to
+  3) - peaks 145, 182, 178 every ~24 frames; E 64 (to 62) - 216 every 12, then slower; setting off - none.
 - Was "not done", now done (smoothing pass 2, above): the gilby's landing / take-off Y, the ships' own steps, the
   50 Hz -> 60 Hz judder of the planet scroll (decode sheet 5). Still per-frame only: the bonus phase's vertical scroll
   (smooth at 50 Hz; on a 60 Hz display it would want the same in-between treatment).
