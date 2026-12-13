@@ -40,8 +40,8 @@ class Pulse {
 // A plain 8-way joystick for games that want an exact direction held steady (games8::StickEightWay - Batalyx's
 // Iridis Base answers each vector with the exact bits): no curve, no pulses. On past `on` (off under `off`: the
 // push's own hysteresis), the direction by its angle - diagonals `diag_deg` wide in all (wider than 45: a thumb aiming
-// at a corner tends to drift toward an axis) - and the direction held sticks `hyst_deg` past its edge while the stick
-// wavers. Plain data.
+// at a corner tends to drift toward an axis; narrower where straight matters more: Hallucin-O-Bomblets' 40) - and the
+// direction held sticks `hyst_deg` past its edge while the stick wavers. Plain data.
 class EightWay {
  public:
   float on = 0.45f, off = 0.32f, diag_deg = 50.f, hyst_deg = 8.f;

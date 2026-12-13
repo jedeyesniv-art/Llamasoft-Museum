@@ -797,6 +797,12 @@ title silent from its 2nd second (a little music gets out as it starts), effects
   Enhanced) -> stick::EightWay (new): on past 0.45 (off under 0.32), the angle's 8 sectors with diagonals 50 deg wide,
   8 deg stickiness - all six pushes their exact direction every frame (native and VICE). The d-pad as before; the
   other sub-games keep the pulsed stick.
+- Hallucin-O-Bomblets' stick (owner 2026-12-13: "too many diagonals when trying to go horizontal"): the droid fires
+  the way the stick leans and is thrust the other way, so the pulsed stick's odd frame of the small axis was a
+  diagonal shot. StickEightWay now returns the diagonals' width (0 = not this screen): Iridis Base and Syncro II 50,
+  Hallucin-O-Bomblets ($40D9 = 0) 40 (axes 50: straight within 25 deg). Input log, 90 frames held at 0.9 (the old
+  stick as AMC II still has it -> now): 10 deg off right R 70 / UR 12 / U 1 / none 7 -> R 90; 20 deg R 58 / UR 24 /
+  U 8 -> R 90; 30 deg UR 42 / R 40 -> UR 90; 55 deg UR 51 / U 31 -> UR 90. VICE the same.
 - Syncro II's strobe as a throb (owner 2026-12-13: "intense strobe flashes ... turn those into a throb"): when a sphere
   is halted (sA6E7 -> sA8BC) sA88C paints border + background colour aA8BB for one frame, then black for aA8B9 (2-9)
   frames, aA8B8 (9-40) times - measured (aA8B9 = 5, 30 times): full-screen red one frame in six, about 8 Hz.

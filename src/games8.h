@@ -98,8 +98,9 @@ double NativeSpeed(const Version& v);
 // step and a nudge moves once (stick.h).
 int StickPulse(const Version& v);
 // The stick as a plain 8-way joystick now (stick::EightWay; Enhanced - off, every game's stick is plain already): a
-// screen that wants an exact direction held steady, where the pulses' speed would flicker the bits.
-bool StickEightWay(const Version& v, uint8_t (*peek)(uint16_t));
+// screen that wants an exact direction held steady, where the pulses' speed would flicker the bits. Returns the
+// diagonals' width in degrees (EightWay::diag_deg; 45 = even), 0 = not now.
+float StickEightWay(const Version& v, uint8_t (*peek)(uint16_t));
 // The player's position in the game's memory (column, row bytes), where known: a stick pulse then lasts until the game
 // has moved (exactly one step a pulse), up to twice StickPulse.
 bool PlayerPos(const Version& v, uint16_t* x_addr, uint16_t* y_addr);

@@ -494,13 +494,20 @@ int StickPulse(const Version& v) {
   return 4;   // (per-version values as they're measured)
 }
 
-bool StickEightWay(const Version& v, uint8_t (*peek)(uint16_t)) {
+float StickEightWay(const Version& v, uint8_t (*peek)(uint16_t)) {
   // Batalyx's Iridis Base (selectedSubGame $40D9 = 2; owner 2026-12-13: diagonals missed): each vector is answered
   // with the exact bits (s5254: $DC00 & $1F against the vector, fire as needed) at each of its counts - a part push's
   // pulses flickered an axis (or both) off, a diagonal short of 45 degrees came as mostly the one axis.
   // Syncro II ($40D9 = 4; owner 2026-12-13): the cursor's clicks (retro8 SyncroCursor) from the 8 directions held
   // steady, and the spin's direction exact.
-  return std::string(v.game) == "batalyx" && (peek(0x40D9) == 2 || peek(0x40D9) == 4);
+  // Hallucin-O-Bomblets ($40D9 = 0; owner 2026-12-13: "too many diagonals when trying to go horizontal"): the droid
+  // fires the way the stick leans, every frame, and is thrust the other way - the pulsed stick let a near-axis push's
+  // small part through as the odd diagonal shot. Narrower diagonals (40 degrees; the axes 50) so straight is easy.
+  if (std::string(v.game) != "batalyx") return 0;
+  const uint8_t g = peek(0x40D9);
+  if (g == 2 || g == 4) return 50;
+  if (g == 0) return 40;
+  return 0;
 }
 
 bool PlayerPos(const Version& v, uint16_t* x_addr, uint16_t* y_addr) {

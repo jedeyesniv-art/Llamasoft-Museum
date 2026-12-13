@@ -2205,8 +2205,10 @@ uint16_t ReadPad(SDL_Gamepad* pad, const bool* keys) {
   } else {
     g_grid_out = 0;
     static stick::EightWay eight;
-    if (emu::Enhanced() && emu::CanPeek() && games8::StickEightWay(*g_ver, emu::Peek)) {
+    const float diag = emu::Enhanced() && emu::CanPeek() ? games8::StickEightWay(*g_ver, emu::Peek) : 0.f;
+    if (diag > 0) {
       int dx = 0, dy = 0;
+      eight.diag_deg = diag;
       eight.Update(stick_x, stick_y, &dx, &dy);
       if (dx) b |= 1u << (dx < 0 ? lr::LEFT : lr::RIGHT);
       if (dy) b |= 1u << (dy < 0 ? lr::UP : lr::DOWN);
