@@ -1364,3 +1364,45 @@ lwin::FindProcess skips our own process), Project-I (I, Robot); Moose Life unkno
 - Per-version covers (owner 2026-12-13: the VIC-20 cover for Metagalactic Llamas too): the launcher shows
   art/panels/<version id>.png ("_native" left off) while that version is chosen, else the game's (launcher.cpp
   ViewEntries). metagalactic_llamas_vic20.png from Everygamegoing's VIC-20 front (340 x 409).
+
+## Native versions of the 2026-12-13 games (owner: "native versions for all remaining games ... check for hidden controls")
+- Shared fixes (port back to C:\Gridrunner by hand):
+  - vic20lite KeyDown: the matrix was read transposed (RETURN read as "4" ...); now kMatrix[col][row]. Laser Zone
+    VIC-20's CTRL pause was hit by it. Added RamW(), ScreenCols(), ScreenRows().
+  - atarilite: players / missiles (DMA, single / double line, GRACTL), collisions (+ HITCLR), PRIOR (bits 1/2/4/8,
+    fifth player, multicolour), narrow / wide playfields, HSCROL, register writes within 16 cycles of a visible
+    line's start reach that line (colour bars under DLIs), .xex loading (a one-sector boot disk whose trap at $0706
+    loads the segments, runs INITAD, RUNAD), NMIST as ANTIC (the VBI clears the DLI bit and back - the OS tests the
+    DLI bit first: with both set it ran the DLI path only and Hover Bovver's deferred VBI never ran: its title froze
+    at $314C waiting for $CD), CONSOL bits read 0 where 1 was written (the OS writes 8 every frame: Hover Bovver's
+    "CPX #6" for START), OPTION held only through the boot (AMC's title reads it as "players"), atari800's PAL
+    palette (kPalettePal: measured from the core - a .xex painting COLBK = n on line n, read back - for PAL runs: AMC's
+    sky is red there, as the core's).
+  - cell_view (src/native/cell_view.*): a generic VIC-20 smooth view - objects found in the game's RAM, drawn at
+    gliding positions, their cells blanked (or shown with the char / colour they cover: Glyph.under); Obj.always /
+    Obj.col for a BASIC game's blinking rock. Per game a small file: mll20 / abd20 / trx20 / rox20_view.cpp.
+- Metagalactic Llamas VIC-20 (metagalactic_llamas_vic20_native): mwenge's metallama source fits it byte for byte.
+  Main loop $11CA: pass clock 793 cycles (even pace: 21-22 passes a frame, was 10-33). Tracks the llama, the
+  barrier, 3 shots, 22 spiders. Its title: F1 steps the level, F7 begins - X / A (the row says " X:" / " A:").
+- Abductor (abductor_vic20_native): our disassembly disasm/abductor_vic20.asm. Main loop $1108, pass clock 238
+  (46-80 passes a frame NTSC, 71.4 on average). Ship ($16 row, $07 col, half steps via $09; the twin ship), shots
+  ($11 / $80-$83, twin $12 / $84-$88), 6 humanoids ($70+2k), 16 alien slots ($033C + 5k). Reads no keys.
+- Traxx (traxx_vic20_native, and the emulated one now): PAL only - its 25 x 30 screen at origin 9 / 26 runs off an
+  NTSC picture; boxes for both. Player at $2600 (+ under char $2602 / colour $2608), chasers at $2300 + 5k.
+  Main loop $2250, pass clock 229. Hidden: the options screen's F1 / F3 / F5 (pursuers, speed, players) - X / Y / B,
+  its row says so.
+- Rox III (rox_iii_vic20_native): a BASIC game (93% of the time in ROM) - the native runs its BASIC on vic20lite
+  (disasm/rox_iii_vic20.bas, tools: scratchpad detok). The view reads BASIC variables (MBF floats: PC the rock's
+  address, PM the missile's, SD its colour, FI firing) and draws the rock / missile gliding while lines 200-240,
+  2000-2070, 3000-3030 run. Keys: V / B / N fire up-left / up / up-right, any other key = Panic (3 a game), RETURN on
+  the title (line 9560). Pad: X = V, A and Y = B, B = N, RB = Space (Panic), A = RETURN on the title.
+- Atari 8-bit AMC (amc_a8_native) and Hover Bovver (hover_bovver_a8_native): atarilite + plaina8view (the whole
+  picture as atarilite draws it; P/M move a frame at a time already). Hover Bovver A8 now PAL (SlowerOnPal: its
+  title takes the same frames on both). Compared frame by frame with the core: titles, play, lawns, colours.
+  - AMC A8's title (mwenge aomc.asm TitleScreenInputLoop): OPTION = players, SELECT = difficulty, stick right =
+    bullet power, fire starts. Pad: X / Y (rows marked "(X)" / "(Y)" at columns 36-38). No keys read in play.
+  - Hover Bovver A8's options ($50D4): fire = entry lawn, OPTION = players, SELECT = sticks, START plays. Pad: X / Y;
+    row 10 rewritten "FIRE: LAWN  X: PLAYERS  Y: STICKS" once the game has typed it out. In play ($4C1D, from the
+    main loop $3FA9): P pauses until a key (left to our menu's pause), M flips $BB = the tune on / off (LB, as
+    Ancipital's music). The key routine runs only in the play loop (a press between lawns waits for the next).
+- retro8: A8Start / A8Select / A8Option (atarilite F2 / F3 / F4, the core F4 / F3 / F2); --pcprof for atarilite.

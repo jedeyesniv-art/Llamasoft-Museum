@@ -1,0 +1,179 @@
+// cell_view.cpp - see cell_view.h.
+#include "cell_view.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <cstring>
+#include <iterator>
+
+#include "glide.h"
+#include "vic20lite.h"
+
+namespace cellview {
+namespace {
+
+const Def* g_d = nullptr;
+constexpr int kMaxCells = 32 * 32;
+
+struct State {
+  glide::Track t[kMaxTracks];
+  uint8_t kind[kMaxTracks];
+  double seen = -1;            // the clock at the main loop's last pass
+  double pass_dt = 0.15;       // frames a pass takes (measured)
+};
+State g_s;
+glide::Shown g_shown[kMaxTracks];
+bool g_steps = true;
+State g_from;
+bool g_from_on = false;
+double g_from_back = 0;
+double g_shown_clock = -1;
+bool g_shown_last[kMaxTracks];   // drawn by us in the last picture (a one-frame blank is the game redrawing it)
+bool g_swap[kMaxCells];
+uint8_t g_under[kMaxCells];
+int16_t g_under_col[kMaxCells];
+
+int Cols() { return std::max(1, vic20lite::ScreenCols()); }
+int Rows() { return std::max(1, vic20lite::ScreenRows()); }
+
+double FirstStep(int i) { return g_d->first_step ? g_d->first_step(i) : 2.0; }
+double KnownStep(int i) { return g_d->known_step ? g_d->known_step(i) : 0.0; }
+
+void Observe(double clock) {
+  if (g_s.seen >= 0) {
+    const double d = clock - g_s.seen;
+    if (d > 0.001 && d < 2) g_s.pass_dt = g_s.pass_dt * 0.95 + d * 0.05;
+  }
+  g_s.seen = clock;
+  for (int i = 0; i < g_d->tracks; ++i) {
+    Obj o;
+    g_d->object(i, &o);
+    if (o.live && g_s.t[i].live && g_s.kind[i] != o.kind) g_s.t[i].live = false;   // (another thing in the slot)
+    g_s.kind[i] = o.live ? o.kind : 0;
+    glide::Observe(g_s.t[i], o.live, o.hx, o.hy, clock, FirstStep(i), nullptr, o.unit, KnownStep(i),
+                   std::max(1, g_d->max_step));
+  }
+}
+
+bool SwapCell(int cell, uint8_t* ch, uint8_t* col) {
+  if (cell < 0 || cell >= kMaxCells || !g_swap[cell]) return false;
+  *ch = g_under[cell];
+  if (g_under_col[cell] >= 0) *col = uint8_t(g_under_col[cell]);
+  return true;
+}
+
+}  // namespace
+
+double PassFrames() { return g_s.pass_dt; }
+
+void Install(const Def* d) {
+  g_d = d;
+  Reset();
+  vic20lite::SetObserver(Observe, d->main_loop);
+}
+
+void Reset() {
+  g_s = State{};
+  for (glide::Shown& s : g_shown) s = glide::Shown{};
+  g_shown_clock = -1;
+  std::fill(std::begin(g_shown_last), std::end(g_shown_last), false);
+}
+
+void SetShipSteps(bool steps) { g_steps = steps; }
+
+void Snapshot(std::vector<uint8_t>& out) {
+  const uint8_t* p = reinterpret_cast<const uint8_t*>(&g_s);
+  out.assign(p, p + sizeof g_s);
+}
+void Restore(const std::vector<uint8_t>& in) {
+  if (in.size() == sizeof g_s) std::memcpy(&g_s, in.data(), sizeof g_s);
+}
+
+void Reconcile(const std::vector<uint8_t>& old_state) {
+  if (!g_d || old_state.size() != sizeof g_s || g_shown_clock < 0) return;
+  static State old;
+  std::memcpy(&old, old_state.data(), sizeof old);
+  for (int i = 0; i < g_d->tracks; ++i)
+    if (old.kind[i] == g_s.kind[i]) glide::Correct(g_shown[i], old.t[i], g_s.t[i], g_shown_clock);
+}
+
+void SetShipFrom(const std::vector<uint8_t>* state, double frames_back) {
+  g_from_on = state && state->size() == sizeof g_s;
+  if (!g_from_on) return;
+  std::memcpy(&g_from, state->data(), sizeof g_from);
+  g_from_back = frames_back;
+}
+
+void Render(lr::Frame& out, double clock) {
+  if (!g_d) { vic20lite::RenderScreen(out, nullptr); return; }
+  if (g_shown_clock >= 0)
+    for (glide::Shown& s : g_shown) glide::Decay(s, clock - g_shown_clock);
+  g_shown_clock = clock;
+  std::fill(std::begin(g_swap), std::end(g_swap), false);
+  const int cols = Cols(), rows = Rows();
+  const bool playing = g_d->playing ? g_d->playing() : (g_s.seen >= 0 && clock - g_s.seen < 0.5);
+  struct Draw { int track; Obj o; bool shown; };
+  static Draw draws[kMaxTracks];
+  int nd = 0;
+  for (int i = 0; playing && i < g_d->tracks; ++i) {
+    if (!g_s.t[i].live) continue;
+    Obj o;
+    g_d->object(i, &o);
+    if (!o.live || o.kind != g_s.kind[i] || o.n == 0) continue;
+    bool in = true, shown = true, blank = true;
+    for (int k = 0; k < o.n; ++k) {
+      const int cx = o.x + o.g[k].dx, cy = o.y + o.g[k].dy;
+      if (cx < 0 || cx >= cols || cy < 0 || cy >= rows) { in = false; break; }
+      const uint8_t ch = vic20lite::ScreenChar(cy * cols + cx);
+      if (ch != o.g[k].ch) shown = false;
+      if (ch != (o.g[k].under >= 0 ? uint8_t(o.g[k].under) : g_d->blank)) blank = false;
+    }
+    if (!in) continue;
+    // (blank all over for a frame after we showed it: the game erasing it to redraw - drawn on)
+    if (!shown && !(blank && g_shown_last[i]) && !o.always) continue;
+    for (int k = 0; k < o.n; ++k) {
+      const int c = (o.y + o.g[k].dy) * cols + o.x + o.g[k].dx;
+      if (o.always && vic20lite::ScreenChar(c) != o.g[k].ch) continue;
+      g_swap[c] = true;
+      g_under[c] = o.g[k].under >= 0 ? uint8_t(o.g[k].under) : g_d->blank;
+      g_under_col[c] = o.g[k].under_col;
+    }
+    draws[nd++] = Draw{i, o, shown};
+  }
+  std::fill(std::begin(g_shown_last), std::end(g_shown_last), false);
+  for (int k = 0; k < nd; ++k) g_shown_last[draws[k].track] = draws[k].shown;
+  vic20lite::RenderScreen(out, SwapCell);
+  // the others first, the player's on top
+  for (int pass = 0; pass < 2; ++pass)
+    for (int k = 0; k < nd; ++k) {
+      const Draw& d = draws[k];
+      const int i = d.track;
+      const bool player = i < g_d->player;
+      if (player != (pass == 1)) continue;
+      glide::Track t = player && g_from_on ? g_from.t[i] : g_s.t[i];
+      const double at = player && g_from_on ? clock - g_from_back : clock;
+      // moved since the last sample (in the pass running now): its step from that pass, on a copy
+      if (!(player && g_from_on) && (d.o.hx != t.cx || d.o.hy != t.cy) &&
+          std::abs(d.o.hx - t.cx) <= std::max(1, g_d->max_step) && std::abs(d.o.hy - t.cy) <= std::max(1, g_d->max_step))
+        glide::Observe(t, true, d.o.hx, d.o.hy, std::max(g_s.seen, t.last_step), FirstStep(i), nullptr, d.o.unit,
+                       KnownStep(i), std::max(1, g_d->max_step));
+      float x = 0, y = 0;
+      if (player && g_steps) {
+        glide::CellAt(t, at, &x, &y);
+      } else {
+        glide::PosAt(t, at, &x, &y);
+        if (!(player && g_from_on)) x += g_shown[i].ox, y += g_shown[i].oy;
+      }
+      // the glyphs where the game has them, moved by the glide's lag behind the thing's place now
+      const float ox = x - float(d.o.hx * d.o.unit), oy = y - float(d.o.hy * d.o.unit);
+      const int px = int(std::lround(ox)), py = int(std::lround(oy));
+      for (int g = 0; g < d.o.n; ++g) {
+        const int cx = d.o.x + d.o.g[g].dx, cy = d.o.y + d.o.g[g].dy;
+        vic20lite::DrawGlyph(out, cx * 8 + px, cy * 8 + py, d.o.g[g].ch,
+                             d.o.col >= 0 ? uint8_t(d.o.col & 15) : vic20lite::ScreenColor(cy * cols + cx) & 15);
+      }
+    }
+}
+
+}  // namespace cellview

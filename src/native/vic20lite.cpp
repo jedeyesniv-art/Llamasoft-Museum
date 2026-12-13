@@ -94,7 +94,9 @@ std::vector<int16_t> g_audio, g_mono;
 bool IsRam(uint16_t a) { return a < 0x0400 || (a >= 0x1000 && a < 0x2000) || (g.exp8k && a >= 0x2000 && a < 0x4000); }
 
 // --- keyboard: the VIC-20's 8 x 8 matrix, VIA 2 port B drives the columns, port A reads the rows -------------------
-// kMatrix[row (PA bit)][column (PB bit)]: RETROK codes (0: none). Shift = left shift.
+// kMatrix[column (PB bit)][row (PA bit)]: RETROK codes (0: none) - the KERNAL's decode table's order ($EC5E: eight
+// keys a PB column). Shift = left shift. (It was read as [PA][PB] before 2026-12-13: transposed - RETURN came out as
+// "4", CTRL as "5", F1 as "8"; the keys on the diagonal, Space among them, were right.)
 const unsigned kMatrix[8][8] = {
     {'1', '3', '5', '7', '9', '+', 0, RETROK_BACKSPACE},
     {'`', 'w', 'r', 'y', 'i', 'p', '*', RETROK_RETURN},
@@ -104,7 +106,7 @@ const unsigned kMatrix[8][8] = {
     {RETROK_TAB, 's', 'f', 'h', 'k', ':', '=', RETROK_F3},
     {'q', 'e', 't', 'u', 'o', '@', '^', RETROK_F5},
     {'2', '4', '6', '8', '0', '-', RETROK_HOME, RETROK_F7}};
-bool KeyDown(int row, int col) { return g_keys && kMatrix[row][col] && g_keys(kMatrix[row][col]); }
+bool KeyDown(int row, int col) { return g_keys && kMatrix[col][row] && g_keys(kMatrix[col][row]); }
 
 // The pins as the VIAs see them (1 = high). VIA 1 port A: the joystick's up / down / left / fire (bits 2-5, low when
 // pushed); VIA 2 port B bit 7: joystick right; VIA 2 ports A / B: the keyboard rows / columns.
@@ -580,8 +582,11 @@ void DrawGlyphOpaque(lr::Frame& out, int x, int y, uint8_t ch, uint8_t col) {
   PutChar(out, GetLayout(), x, y, ch, col, true);
 }
 uint8_t ScreenChar(int cell) { const Layout l = GetLayout(); return VicRead(uint16_t(l.screen + cell)); }
+int ScreenCols() { return GetLayout().cols; }
+int ScreenRows() { return GetLayout().rows; }
 uint8_t ScreenColor(int cell) { const Layout l = GetLayout(); return g.color[(l.color + cell) & 0x3FF]; }
 const uint8_t* Ram() { return g.ram; }
+uint8_t* RamW() { return g.ram; }
 
 void SetPcProfile(uint64_t* counts) { g_pc_profile = counts; }
 

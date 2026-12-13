@@ -45,12 +45,22 @@ const std::vector<Version>& All() {
       // so far.
       {"abductor_vic20", "abductor", "Abductor (VIC-20, emulated)", System::Vic20, {"Vic/abductor-vic20.prg"},
        kVicBare},
+      // Native: vic20lite (unexpanded).
+      {"abductor_vic20_native", "abductor", "Abductor (VIC-20)", System::Vic20, {"Vic/abductor-vic20.prg"}, {}, false,
+       {}, true, 1},
       // Traxx (1983, VIC-20): traxx.prg, 11777 bytes at $1201-$4000 (8K), SYS 8192; md5 2d12e798...; "LLAMASOFT
       // PRESENT TRAXX", no crack text. The owner's download (2026-12-13), Vic/traxx-vic20.prg. Emulated only so far.
-      {"traxx_vic20", "traxx", "Traxx (VIC-20, emulated)", System::Vic20, {"Vic/traxx-vic20.prg"}, kVic},
+      {"traxx_vic20", "traxx", "Traxx (VIC-20, emulated)", System::Vic20, {"Vic/traxx-vic20.prg"}, kVic, false, {},
+       false, 1, true},   // (PAL only: its 25 x 30 screen at origin 9 / 26 runs off an NTSC VIC-20's, as Hellgate's)
+      // Native: vic20lite (8K expansion).
+      {"traxx_vic20_native", "traxx", "Traxx (VIC-20)", System::Vic20, {"Vic/traxx-vic20.prg"}, {}, false, {}, true, 1,
+       true},
       // Rox III (1983, VIC-20, 8K): Juan A. Maestre's transfer of his original (Spanish) tape, "8k rox iii.prg" (11202
       // bytes at $1201; md5 f513d493...), Vic/roxiii-vic20.prg. Its README: POKE44,36:RUN - done for it (BasicStart).
       {"rox_iii_vic20", "rox_iii", "Rox III (VIC-20, emulated)", System::Vic20, {"Vic/roxiii-vic20.prg"}, kVic8K},
+      // Native: vic20lite (8K expansion; BasicStart as the emulated one).
+      {"rox_iii_vic20_native", "rox_iii", "Rox III (VIC-20)", System::Vic20, {"Vic/roxiii-vic20.prg"}, {}, false, {},
+       true, 1},
       // Laser Zone (1983): VIC-20 lzrzone.prg (8466 bytes at $1201), C64 Laser_Zone (6689 bytes at $0801, packed).
       // The first native port (VIC-20 first). No disassembly by mwenge: ours.
       {"laser_zone_vic20", "laser_zone", "Laser Zone (VIC-20, emulated)", System::Vic20,
@@ -77,6 +87,9 @@ const std::vector<Version>& All() {
       {"amc_a8", "amc", "Attack of the Mutant Camels (Atari 8-bit, emulated)", System::Atari8,
        {"Atari8/amc-atari8.xex"},
        {{"atari800_system", "800XL (64K)"}, {"atari800_internalbasic", "disabled"}, {"atari800_ntscpal", "PAL"}}},
+      // Native: atarilite (the .xex loaded as DOS would; players / missiles, the wide playfield, HSCROL).
+      {"amc_a8_native", "amc", "Attack of the Mutant Camels (Atari 8-bit)", System::Atari8, {"Atari8/amc-atari8.xex"},
+       {}, false, {}, true, 1},
       // Hellgate (1984): VIC-20 hellgate.prg (10241 bytes at $1201; mwenge: hellgate), C64 "Hellgate" (7512 bytes at
       // $0801). The C64 zip also holds "Hellgate_T" (6919 bytes loading at $8B1F - a trainer or a part, to check);
       // the owner wants only the clean original, so the member is named.
@@ -103,6 +116,9 @@ const std::vector<Version>& All() {
       {"hover_bovver_a8", "hover_bovver", "Hover Bovver (Atari 8-bit, emulated)", System::Atari8,
        {"Atari8/hoverbovver-atari8.atr"},
        {{"atari800_system", "800XL (64K)"}, {"atari800_internalbasic", "disabled"}, {"atari800_ntscpal", "PAL"}}},
+      // Native: atarilite (the boot disk; players / missiles).
+      {"hover_bovver_a8_native", "hover_bovver", "Hover Bovver (Atari 8-bit)", System::Atari8,
+       {"Atari8/hoverbovver-atari8.atr"}, {}, false, {}, true, 1},
       // Revenge of the Mutant Camels (1984, C64): RevOTMC, 38916 bytes at $0801. mwenge: revengeofthemutantcamels.
       // PAL only: on an NTSC machine its raster chain ($60 / $D8 / $F8) never draws the landscape, the camel or the
       // sprites (VICE NTSC: the score lines and stars only).
@@ -154,6 +170,9 @@ const std::vector<Version>& All() {
       // The owner's download (2026-12-13), Vic/metagalacticllamas-vic20.prg. Title "F1:LEVEL 00  F7:BEGIN".
       {"metagalactic_llamas_vic20", "metagalactic_llamas", "Metagalactic Llamas (VIC-20, emulated)", System::Vic20,
        {"Vic/metagalacticllamas-vic20.prg"}, kVicBare},
+      // Native: vic20lite (unexpanded).
+      {"metagalactic_llamas_vic20_native", "metagalactic_llamas", "Metagalactic Llamas (VIC-20)", System::Vic20,
+       {"Vic/metagalacticllamas-vic20.prg"}, {}, false, {}, true, 1},
       // Mama Llama (1985, C64): Mama_Llama, 47650 bytes at $0801. mwenge: mamallama.
       {"mama_llama_c64", "mama_llama", "Mama Llama (Commodore 64, emulated)", System::C64,
        {"C64/mamallama-c64.zip"}, kC64, false, {}, false, 1, true},   // (PAL only: on NTSC the title's splits break)
@@ -215,6 +234,8 @@ bool FillBox(const Version& v, int pic_w, int pic_h, Box* box) {
   static const struct { const char* id; Box box; } boxes[] = {
       // Hellgate VIC-20: its 25 x 30 screen in VICE's uncropped PAL picture (FillBorder "disabled")
       {"hellgate_vic20", {448, 284, 32, 20, 400, 240}},
+      // Traxx VIC-20: the same size, origin 9 / 26 (a step left, two lines down)
+      {"traxx_vic20", {448, 284, 24, 24, 400, 240}},
       // Hellgate C64: the game uses 35 of the 40 columns, from the left - centred on them
       {"hellgate_c64", {320, 200, 0, 0, 280, 200}},
       // Ancipital: its score line is the screen's first line and its walls its last / outer ones - the CRT's curvature
@@ -261,6 +282,30 @@ bool NativePassClock(const Version& v, uint16_t* pc, int* cycles, bool* follow, 
   if (std::string(v.id) == "andes_attack_vic20_native") {
     *pc = 0x1E00;
     *cycles = 1447;
+    return true;
+  }
+  // Metagalactic Llamas VIC-20 (mwenge: reference\metallama): MainGameLoop $11CA - five JSRs and WaitALittleWhile (a
+  // ~330-cycle delay), flat out; every mover counts passes (shots 16, the barrier 32, the llama a half cell 80, spiders
+  // a27 - by the level). Passes 418 cycles mostly, up to ~11500 (spiders redrawn): 10-33 a frame, the original ~2.5x
+  // faster on a quiet screen than a busy one. 21.38 a frame on average in busy play, level 1 (NTSC): 16965 / 21.38.
+  if (std::string(v.id) == "metagalactic_llamas_vic20_native") {
+    *pc = 0x11CA;
+    *cycles = 793;
+    return true;
+  }
+  // Abductor VIC-20 (disasm\abductor_vic20.asm): the main loop at $1108 never waits for the frame - every move counts
+  // passes (the ship 256, its shot 96, aliens 2 x $34). Passes 222 cycles mostly, up to ~6200: 46-80 a frame, 71.4 on
+  // average in busy play (NTSC): 16965 / 71.4.
+  if (std::string(v.id) == "abductor_vic20_native") {
+    *pc = 0x1108;
+    *cycles = 238;
+    return true;
+  }
+  // Traxx VIC-20 (disasm\traxx_vic20.asm): the main loop at $2250 never waits either - everything moves on one beat of
+  // $0E x $0D passes. Passes 222 cycles mostly, up to ~7100: 229 on average in busy play.
+  if (std::string(v.id) == "traxx_vic20_native") {
+    *pc = 0x2250;
+    *cycles = 229;
     return true;
   }
   // Hellgate VIC-20: flat out (MainGameLoop $1E96: 4 JSRs, each counting its own countdown down a pass); its IRQ
@@ -364,7 +409,7 @@ uint16_t BootSkip(const Version& v, bool* hold_fire) {
 bool BasicStart(const Version& v, BasicStartRule* out) {
   // Rox III: $2400 = 0, $2401 the first line (link $2427, line 1, DEF ...); $1201 starts 00 00, so the relink after
   // LOAD stops at once and its data stays as it is.
-  if (std::strcmp(v.id, "rox_iii_vic20") != 0) return false;
+  if (std::strcmp(v.game, "rox_iii") != 0) return false;
   *out = {0x2401, {0x27, 0x24, 0x01, 0x00, 0x96}};
   return true;
 }
@@ -374,7 +419,10 @@ bool SlowerOnPal(const Version& v) {
   // mountain steps a second at full speed VICE 11.95 NTSC / 11.50 PAL, native 12.75 / 12.05). AMC Atari 8-bit: its
   // vertical-blank handler scrolls, reads the stick, moves the camel and checks collisions once a frame - full speed
   // 8 pixels a frame on both (atari800): 479 a second NTSC, 399 PAL (2026-12-11).
-  return v.system == System::C64 || std::strcmp(v.id, "amc_a8") == 0;
+  // Hover Bovver Atari 8-bit: its title and play step once a frame (the same frames on both, atarilite 2026-12-13) -
+  // PAL's 50 a second the slower; and a UK game's colours are PAL's.
+  return v.system == System::C64 || std::strcmp(v.game, "amc") == 0 ||
+         (v.system == System::Atari8 && std::strcmp(v.game, "hover_bovver") == 0);
 }
 
 bool MusicSwitchOf(const Version& v, MusicSwitch* out) {
@@ -522,7 +570,7 @@ const char* FillBorder(const Version& v, bool ntsc) {
   (void)ntsc;
   // Hellgate VIC-20 moves its 25 x 30 screen (origin 10 / 24): VICE's crop keeps the standard 22 x 23 window - the
   // whole picture instead, FillBox picks the game's screen out of it
-  if (std::string(v.id) == "hellgate_vic20") return "disabled";
+  if (std::string(v.id) == "hellgate_vic20" || std::string(v.id) == "traxx_vic20") return "disabled";
   return "maximum";
 }
 

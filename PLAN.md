@@ -142,7 +142,9 @@ the Enhanced switch. The owner tests the batch; fixes go in while the next batch
    github_art.py, more_art.py, launcher_sounds.py, README / licences. Then (owner 2026-12-11) the first push.
 
 Done and kept for the record:
-- Every 8-bit game native (batches 1-2 and the new games; 2026-12-06 .. 2026-12-11).
+- Every 8-bit game native (batches 1-2 and the new games; 2026-12-06 .. 2026-12-11). The 2026-12-13 games too:
+  Abductor, Traxx, Rox III, Metagalactic Llamas VIC-20, AMC and Hover Bovver Atari 8-bit (NOTES.md "Native versions
+  of the 2026-12-13 games"; owner's pad test to come; vic20lite / atarilite fixes to port back to Gridrunner).
 - The catalogue hunt (2026-12-11): added Sheep in Space, Metagalactic Llamas, Return of the Mutant Camels, the Atari
   8-bit AMC. SKIPPED by the owner: Rox, Abductor, Traxx (bad); Metagalactic Llamas VIC-20 (too like the C64); Amiga
   versions (too like the ST); DOS Llamatron 2112 (ours better); Mutant Camels '89 (leave it to the Jeff Minter

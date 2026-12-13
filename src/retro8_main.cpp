@@ -26,7 +26,7 @@
 //   --enemylog=<file.csv>                 (Voidrunner C64 native) each picture's enemies as drawn (with --picdump=...:nul
 //                                         for N pictures a frame): "clock,slot,type,x,y,cx,cy,timer"
 //   --framelog=F0:F1:<file.csv>           (headless) per frame: pixels changed, first / last changed row
-//   --pcprof=F0:F1:<file.csv>             (native C16 / VIC-20 / C64, headless) CPU cycles by instruction address over frames F0..F1:
+//   --pcprof=F0:F1:<file.csv>             (native C16 / VIC-20 / C64 / Atari, headless) CPU cycles by instruction address over frames F0..F1:
 //                                         "pc,irq,cycles", busiest first
 //   --passlog=<hex pc>:<file.csv>         (native) each pass of the loop at pc: "frame,cpu_cycles"
 //   --poke=F:<hex addr>:<hex value>        (headless; native, or VICE's system RAM) write a RAM byte before frame F runs (tests)
@@ -80,6 +80,7 @@
 #include "native/ia_view.h"
 #include "native/hb_view.h"
 #include "native/hg20_view.h"
+#include "native/cell_view.h"
 #include "native/hg64_view.h"
 #include "native/mx_view.h"
 #include "native/vr16_view.h"
@@ -208,6 +209,10 @@ void ApplyCartFixes();       // (games8::CartFixes, below with the core options)
 void HbOptionsText();   // (Hover Bovver's options screen: below, with the pad)
 void SisOptionsText();  // (Sheep in Space's options screen: the same)
 void MllTitleText();    // (Metagalactic Llamas' title: the same)
+void Mll20TitleText();  // (its VIC-20 title: the same)
+void TraxxOptionsText();   // (Traxx's options: the same)
+void AmcA8TitleText();     // (AMC Atari 8-bit's title, Hover Bovver Atari's options: the same)
+void HbA8OptionsText();
 void BxTexts();         // (Batalyx's title and Psychedelia's key line: the same)
 void MllNameText();     // (Metagalactic Llamas' name entry: the same)
 void MamaTitleArrow();  // (Mama Llama's title: the settings' arrow)
@@ -231,7 +236,7 @@ struct Ops {
 const Ops kOpsC64{c64lite::SetPassClock, c64lite::SetFreeRoutine, c64lite::SyncCount, c64lite::SyncSid,
                   c64lite::RamW, 0xFFFF, c64lite::SetPassLog, c64lite::SetPassExit, c64lite::SetPassIrqFree};
 const Ops kOpsVic20{[](uint16_t pc, int cycles, bool, double scale) { vic20lite::SetPassClock(pc, cycles, scale); },
-                    vic20lite::SetFreeRoutine, [] { return uint32_t(0); }, [] {}, nullptr, 0,
+                    vic20lite::SetFreeRoutine, [] { return uint32_t(0); }, [] {}, vic20lite::RamW, 0x3FFF,
                     vic20lite::SetPassLog};
 const Ops kOpsC16{c16lite::SetPassClock, c16lite::SetFreeRoutine, c16lite::SyncCount, c16lite::SyncSound,
                   c16lite::RamW, 0x3FFF, c16lite::SetPassLog, c16lite::SetPassExit};
@@ -457,6 +462,31 @@ const Native kC64Hellgate{
     c64lite::kPicW, c64lite::kPicH, {c64lite::kScreenX, c64lite::kScreenY, 280, 200},   // (the game uses 35 columns: centred on them)
     hg64view::Install, hg64view::Reset, hg64view::Render, c64lite::Snapshot, c64lite::Restore, c64lite::SetQuiet,
     hg64view::Snapshot, hg64view::Restore, hg64view::Reconcile, hg64view::SetShipFrom, &kOpsC64};
+// The other Atari 8-bit games: atarilite, the machine's picture (the playfield's 320 x 192 from its first text row).
+const Native kA8Plain{
+    atarilite::SetNtsc, atarilite::Load, [] { return atarilite::Time().Fps(); }, atarilite::AspectRatio(),
+    [](uint16_t b) { atarilite::SetJoystick(g_ver->joy_port, b); }, atarilite::SetKeyboard, atarilite::RunFrame,
+    atarilite::Audio, atarilite::LastFrame, atarilite::SaveState, atarilite::LoadState, atarilite::Peek,
+    atarilite::Clock, atarilite::kPicW, atarilite::kPicH, {atarilite::kScreenX, 16, 320, 208},
+    plaina8view::Install, plaina8view::Reset, plaina8view::Render, atarilite::Snapshot, atarilite::Restore,
+    atarilite::SetQuiet, plaina8view::Snapshot, plaina8view::Restore, plaina8view::Reconcile, plaina8view::SetShipFrom,
+    &kOpsAtari};
+// The VIC-20 games on the shared cell view (cell_view.h): vic20lite, each its own view.
+#define VIC20_CELLVIEW(name, ns) VIC20_CELLVIEW_BOX(name, ns, vic20lite::kScreenX, vic20lite::kScreenY, \
+                                                    vic20lite::kScreenW, vic20lite::kScreenH)
+#define VIC20_CELLVIEW_BOX(name, ns, bx, by, bw, bh)                                                                \
+  const Native name{vic20lite::SetNtsc, vic20lite::Load, [] { return vic20lite::Time().Fps(); },                  \
+                    vic20lite::AspectRatio(), vic20lite::SetJoystick, vic20lite::SetKeyboard, vic20lite::RunFrame,  \
+                    vic20lite::Audio, vic20lite::LastFrame, vic20lite::SaveState, vic20lite::LoadState,             \
+                    vic20lite::Peek, vic20lite::Clock, vic20lite::kPicW, vic20lite::kPicH,                          \
+                    {bx, by, bw, bh},                                                                               \
+                    ns::Install, ns::Reset, ns::Render, vic20lite::Snapshot, vic20lite::Restore, vic20lite::SetQuiet, \
+                    ns::Snapshot, ns::Restore, ns::Reconcile, ns::SetShipFrom, &kOpsVic20};
+VIC20_CELLVIEW(kVic20MetaLlamas, mll20view)
+VIC20_CELLVIEW(kVic20Abductor, abd20view)
+VIC20_CELLVIEW(kVic20Rox, rox20view)
+// (Traxx: 25 x 30 characters at origin 9 / 26 on a PAL VIC-20 - the picture's (8, 8), 400 x 240)
+VIC20_CELLVIEW_BOX(kVic20Traxx, trx20view, vic20lite::kScreenX - 24, vic20lite::kScreenY - 24, 25 * 16, 30 * 8)
 // A game's first native version (no renderer of its own yet): the machine's picture.
 const Native kVic20Plain{
     vic20lite::SetNtsc, vic20lite::Load, [] { return vic20lite::Time().Fps(); }, vic20lite::AspectRatio(),
@@ -492,7 +522,7 @@ const Native kA8Gridrunner{
 const Native* MachineFor(const games8::Version& v) {
   const std::string game = v.game;
   switch (v.system) {
-    case games8::System::Atari8: return &kA8Gridrunner;
+    case games8::System::Atari8: return game == "gridrunner" ? &kA8Gridrunner : &kA8Plain;
     case games8::System::C16: return game == "matrix" ? &kC16Matrix : &kC16Voidrunner;
     case games8::System::Vic20:
       if (game == "laser_zone") return &kVic20LaserZone;
@@ -500,6 +530,10 @@ const Native* MachineFor(const games8::Version& v) {
       if (game == "hellgate") return &kVic20Hellgate;
       if (game == "gridrunner") return &kVic20;
       if (game == "matrix") return &kVic20Matrix;
+      if (game == "metagalactic_llamas") return &kVic20MetaLlamas;
+      if (game == "abductor") return &kVic20Abductor;
+      if (game == "traxx") return &kVic20Traxx;
+      if (game == "rox_iii") return &kVic20Rox;
       return &kVic20Plain;
     default:
       if (game == "laser_zone") return &kC64LaserZone;
@@ -813,6 +847,10 @@ void RunFrame() {
   HbOptionsText();
   SisOptionsText();
   MllTitleText();
+  Mll20TitleText();
+  TraxxOptionsText();
+  AmcA8TitleText();
+  HbA8OptionsText();
   BxTexts();
   MllNameText();
   MamaTitleArrow();
@@ -959,6 +997,7 @@ const lr::Frame& Picture(double alpha) {
     hg20view::SetShipSteps(steps);
     mxview::SetShipSteps(steps);
     gra8view::SetShipSteps(steps);
+    cellview::SetShipSteps(steps);
     atarilite::SetSteadyText(!Enhanced() || settings::Str("text_colour", "steady") == "cycling" ? -1 : 0x0C);
   }
   if (g_native && g_ahead_due) MakeAhead();
@@ -1602,13 +1641,15 @@ bool MllRowIs(const uint8_t* ram, const char* text, int col) {
   return true;
 }
 bool MllNameShown() {
-  if (!g_ver || std::string(g_ver->game) != "metagalactic_llamas") return false;
+  if (!g_ver || std::string(g_ver->game) != "metagalactic_llamas" || g_ver->system != games8::System::C64) return false;
   const uint8_t* ram = WritableRam();
   return ram && (MllRowIs(ram, kMllNameRow, 5) || MllRowIs(ram, kMllNameNew, 7));
 }
 void MllNameText() {
   uint8_t* ram = WritableRam();
-  if (!ram || !g_ver || std::string(g_ver->game) != "metagalactic_llamas" || !MllRowIs(ram, kMllNameRow, 5)) return;
+  if (!ram || !g_ver || std::string(g_ver->game) != "metagalactic_llamas" || g_ver->system != games8::System::C64 ||
+      !MllRowIs(ram, kMllNameRow, 5))
+    return;
   for (int c = 0; c < 35; ++c) ram[0x0400 + 10 * 40 + c] = 0;   // (space)
   for (int c = 0; kMllNameNew[c]; ++c) ram[0x0400 + 10 * 40 + 7 + c] = uint8_t(kMllNameNew[c] - 0x20);
 }
@@ -1669,12 +1710,127 @@ bool MllRowIs(const uint8_t* ram, int row, int col, const char* text) {
   return true;
 }
 bool MllTitleShown() {
-  if (!g_ver || std::string(g_ver->game) != "metagalactic_llamas" || !emu::CanPeek()) return false;
+  if (!g_ver || std::string(g_ver->game) != "metagalactic_llamas" || g_ver->system != games8::System::C64 ||
+      !emu::CanPeek())
+    return false;
   static const char kRow20[] = "USE JOYSTICK IN PORT";
   for (int c = 0; kRow20[c]; ++c)
     if (emu::Peek(uint16_t(0x0400 + 20 * 40 + 9 + c)) != MllCode(kRow20[c])) return false;
   return true;
 }
+// Metagalactic Llamas VIC-20's title (mwenge: reference\metallama, TitleWaitForInput): row 10 "F1:LEVEL 00   F7:BEGIN"
+// at $1EDC (reversed screen codes); F1 steps the start level (1-32), F7 begins - the KERNAL's last key ($C5: $27 / $3F).
+// On a pad: X = F1, A (or Start) = F7, and the row says so: " X:LEVEL 00    A:BEGIN".
+constexpr uint16_t kMll20Row10 = 0x1E00 + 10 * 22;
+bool Mll20TitleShown() {
+  if (!g_ver || std::string(g_ver->game) != "metagalactic_llamas" || g_ver->system != games8::System::Vic20 ||
+      !emu::CanPeek())
+    return false;
+  static const uint8_t kLevel[] = {0x8C, 0x85, 0x96, 0x85, 0x8C};   // "LEVEL"
+  for (int c = 0; c < 5; ++c)
+    if (emu::Peek(uint16_t(kMll20Row10 + 3 + c)) != kLevel[c]) return false;
+  return emu::Peek(kMll20Row10 + 2) == 0xBA && emu::Peek(kMll20Row10 + 16) == 0xBA;
+}
+void Mll20TitleText() {
+  if (!Mll20TitleShown()) return;
+  uint8_t* ram = nullptr;
+  if (emu::g_native) {
+    if (emu::g_m->ops && emu::g_m->ops->ram_w) ram = emu::g_m->ops->ram_w();
+  } else {
+    size_t n = 0;
+    ram = lr::SystemRam(&n);
+    if (n < 0x2000) ram = nullptr;
+  }
+  if (!ram) return;
+  if (ram[kMll20Row10] == 0x86 && ram[kMll20Row10 + 1] == 0xB1) ram[kMll20Row10] = 0xA0, ram[kMll20Row10 + 1] = 0x98;
+  if (ram[kMll20Row10 + 14] == 0x86 && ram[kMll20Row10 + 15] == 0xB7)
+    ram[kMll20Row10 + 14] = 0xA0, ram[kMll20Row10 + 15] = 0x81;
+}
+
+// Traxx's options (disasm\traxx_vic20.asm $3063; its 25 x 30 screen at $1000): rows 15 / 17 / 19 from column 2 "F1: NO.
+// PURSUERS", "F3: SPEED", "F5: NO. PLAYERS" - the keys ($C5: $27 / $2F / $37) step them (1-9, 1-9, 1-2), each once a
+// press (it waits for the key's release); fire begins. On a pad: X / Y / B (as Hover Bovver C64's), the rows say so.
+constexpr uint16_t kTrxRow = 0x1000 + 15 * 25 + 2;   // (row 15, column 2; the others 2 and 4 rows down)
+bool TraxxOptionsShown() {
+  if (!g_ver || std::string(g_ver->game) != "traxx" || !emu::CanPeek()) return false;
+  static const uint8_t kSpeed[] = {0x13, 0x10, 0x05, 0x05, 0x04};   // "SPEED" (row 17, column 6)
+  for (int c = 0; c < 5; ++c)
+    if (emu::Peek(uint16_t(kTrxRow + 2 * 25 + 4 + c)) != kSpeed[c]) return false;
+  return true;
+}
+void TraxxOptionsText() {
+  if (!TraxxOptionsShown()) return;
+  uint8_t* ram = nullptr;
+  if (emu::g_native) {
+    if (emu::g_m->ops && emu::g_m->ops->ram_w) ram = emu::g_m->ops->ram_w();
+  } else {
+    size_t n = 0;
+    ram = lr::SystemRam(&n);
+    if (n < 0x2000) ram = nullptr;
+  }
+  if (!ram) return;
+  static const uint8_t kFn[3] = {0x31, 0x33, 0x35}, kPad[3] = {0x18, 0x19, 0x02};   // "1" "3" "5" -> X Y B
+  for (int k = 0; k < 3; ++k) {
+    uint8_t* r = ram + kTrxRow + 2 * 25 * k;
+    if (r[0] == 0x06 && r[1] == kFn[k]) r[0] = 0x20, r[1] = kPad[k];
+  }
+}
+
+// The Atari's console keys: atarilite has START / SELECT / OPTION on F2 / F3 / F4, the atari800 core OPTION / SELECT /
+// START (its libretro platform.c).
+unsigned A8Start() { return emu::g_native ? RETROK_F2 : RETROK_F4; }
+unsigned A8Select() { return RETROK_F3; }
+unsigned A8Option() { return emu::g_native ? RETROK_F4 : RETROK_F2; }
+uint8_t* A8Ram() {   // (the machine's 64K to write: native or the core's)
+  if (emu::g_native) return emu::g_m->ops && emu::g_m->ops->ram_w ? emu::g_m->ops->ram_w() : nullptr;
+  size_t n = 0;
+  uint8_t* r = lr::SystemRam(&n);
+  return n >= 0x10000 ? r : nullptr;
+}
+// AMC Atari 8-bit's title (mwenge: aomc.asm TitleScreenInputLoop): OPTION steps the number of players (CONSOL 3),
+// SELECT the difficulty (5), the stick's right the bullets' power, fire starts - none of it on the screen. Its text:
+// mode 2 rows of internal codes at $147A (blasters), $14A2 (difficulty). On a pad: X / Y, "(X)" / "(Y)" put at the
+// rows' right (columns 36-38: the values never reach them).
+bool AmcA8TitleShown() {
+  if (!g_ver || g_ver->system != games8::System::Atari8 || std::string(g_ver->game) != "amc" || !emu::CanPeek())
+    return false;
+  static const uint8_t kDiff[] = {0x24, 0x29, 0x26, 0x26, 0x29, 0x23, 0x35, 0x2C, 0x34, 0x39};   // "DIFFICULTY"
+  for (int c = 0; c < 10; ++c)
+    if (emu::Peek(uint16_t(0x14A2 + c)) != kDiff[c]) return false;
+  return true;
+}
+void AmcA8TitleText() {
+  if (!AmcA8TitleShown()) return;
+  uint8_t* ram = A8Ram();
+  if (!ram) return;
+  static const uint8_t kX[] = {0x08, 0x38, 0x09}, kY[] = {0x08, 0x39, 0x09};   // "(X)" "(Y)"
+  for (int c = 0; c < 3; ++c) ram[0x147A + 36 + c] = kX[c], ram[0x14A2 + 36 + c] = kY[c];
+}
+// Hover Bovver Atari 8-bit's options (its $50D4 loop): fire steps the entry lawn, OPTION the players, SELECT the
+// sticks, START plays; row 10 says "USE FIRE,OPTION,SELECT TO SELECT VALUE". Its own font's codes: letters ASCII -
+// $40, spaces, digits and punctuation as ASCII. Row 13 ($6208) "ENTRY LAWN". On a pad: X / Y, row 10 rewritten.
+bool HbA8OptionsShown() {
+  if (!g_ver || g_ver->system != games8::System::Atari8 || std::string(g_ver->game) != "hover_bovver" ||
+      !emu::CanPeek())
+    return false;
+  static const uint8_t kEntry[] = {0x05, 0x0E, 0x14, 0x12, 0x19};   // "ENTRY"
+  for (int c = 0; c < 5; ++c)
+    if (emu::Peek(uint16_t(0x6209 + c)) != kEntry[c]) return false;
+  return true;
+}
+void HbA8OptionsText() {
+  if (!HbA8OptionsShown()) return;
+  uint8_t* ram = A8Ram();
+  if (!ram) return;
+  static const char kRow[] = "   FIRE: LAWN   X: PLAYERS   Y: STICKS  ";   // (40)
+  if (ram[0x6191] != 0x15 || ram[0x61B6] != 0x05) return;   // (the game types the row out: wait for its last "E";
+                                                              // done: its "U" gone)
+  for (int c = 0; c < 40; ++c) {
+    const char ch = kRow[c];
+    ram[0x6190 + c] = (ch >= 'A' && ch <= 'Z') ? uint8_t(ch - 0x40) : uint8_t(ch);
+  }
+}
+
 void MllTitleText() {
   if (!MllTitleShown()) return;
   uint8_t* ram = nullptr;
@@ -1809,6 +1965,49 @@ ScreenPad CurrentScreenPad() {
                                  {kPadB, RETROK_F5, 0x067E, 12}};
       return {k, 3, kPadB | kPadX | kPadY};
     }
+  }
+  // (both titles read the keys again ~3.5 frames after a step: each key let go as its value changes, or sooner)
+  if (AmcA8TitleShown()) {   // players ($1497: its digit), difficulty (fire starts; the stick's right: the bullets)
+    static PadKey k[2];
+    k[0] = {kPadX, A8Option(), 0x1497, 20};
+    k[1] = {kPadY, A8Select(), 0, 3};
+    return {k, 2, kPadX | kPadY};
+  }
+  if (HbA8OptionsShown()) {   // players ($6222), sticks ($622E) (fire: the lawn; Start plays)
+    static PadKey k[2];
+    k[0] = {kPadX, A8Option(), 0x6222, 20};
+    k[1] = {kPadY, A8Select(), 0x622E, 20};
+    return {k, 2, kPadX | kPadY};
+  }
+  if (g_ver && g_ver->system == games8::System::Atari8 && game == "hover_bovver" && emu::CanPeek()) {
+    // in play ($4C1D, from $4252): M flips $BB, the tune on / off (its player at $56CC / $5724 sets the volume only
+    // while $BB is 0) - LB, as Ancipital's music; P pauses until a key (left to our menu's pause)
+    static const PadKey k[] = {{kPadLB, RETROK_m, 0x00BB, 12}};
+    return {k, 1, kPadLB};
+  }
+  if (game == "rox_iii" && emu::CanPeek()) {
+    // Rox III (BASIC, disasm\rox_iii_vic20.bas) reads the keyboard only (PEEK(197)): V / B / N fire up-left / up /
+    // up-right (lines 2000-2070), any other key is a Panic (11000: one of three, the rock destroyed); its title waits
+    // for RETURN (line 9560). On a pad: X / A or Y / B fire left / up / right (X Y B as they sit on the pad), RB the
+    // Panic; on the title A is RETURN.
+    const int line = emu::Peek(0x39) | emu::Peek(0x3A) << 8;
+    if (line == 9560) {
+      static const PadKey k[] = {{kPadA, RETROK_RETURN, 0, 6}};
+      return {k, 1, kPadA};
+    }
+    static const PadKey k[] = {{kPadX, RETROK_v, 0, 4}, {kPadA, RETROK_b, 0, 4}, {kPadY, RETROK_b, 0, 4},
+                               {kPadB, RETROK_n, 0, 4}, {kPadRB, RETROK_SPACE, 0, 4}};
+    return {k, 5, kPadA | kPadB | kPadX | kPadY | kPadRB};
+  }
+  if (game == "traxx" && TraxxOptionsShown()) {
+    // pursuers, speed, players (fire begins)
+    static const PadKey k[] = {{kPadX, RETROK_F1, 0, 6}, {kPadY, RETROK_F3, 0, 6}, {kPadB, RETROK_F5, 0, 6}};
+    return {k, 3, kPadX | kPadY | kPadB};
+  }
+  if (game == "metagalactic_llamas" && Mll20TitleShown()) {
+    // the VIC-20's title: X = F1 (the start level), A = F7 (begin; fire does nothing there)
+    static const PadKey k[] = {{kPadX, RETROK_F1, 0x0028, 30}, {kPadA, RETROK_F7, 0, 6}};   // (F1 let go when the level steps)
+    return {k, 2, kPadA | kPadX};
   }
   if (game == "metagalactic_llamas" && MllTitleShown()) {
     // the title: fire does nothing there - A = F5 (one player, as Start), X = F1 (the start level), Y = F7 (two)
@@ -2995,10 +3194,12 @@ int main(int argc, char** argv) {
       }
       const bool prof16 = emu::g_m == &emu::kC16Matrix || emu::g_m == &emu::kC16Voidrunner;
       const bool prof64 = emu::g_native && g_ver->system == games8::System::C64;
-      if (pcprof0 >= 0 && emu::g_native && (prof16 || prof64 || emu::IsVic20())) {
+      const bool profa8 = emu::g_native && g_ver->system == games8::System::Atari8;
+      if (pcprof0 >= 0 && emu::g_native && (prof16 || prof64 || profa8 || emu::IsVic20())) {
         auto set_prof = [&](uint64_t* p) {
           if (prof16) c16lite::SetPcProfile(p);
           else if (prof64) c64lite::SetPcProfile(p);
+          else if (profa8) atarilite::SetPcProfile(p);
           else vic20lite::SetPcProfile(p);
         };
         if (f + 1 == pcprof0) pcprof.assign(0x20000, 0), set_prof(pcprof.data());

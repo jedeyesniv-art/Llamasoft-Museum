@@ -48,6 +48,9 @@ struct Line {
   uint8_t colpf[4], colbk, chbase, chactl;
   uint16_t addr;   // where its screen bytes were read
   uint8_t data[kLineBytes];
+  uint8_t fetch;   // the bytes read (more than the width's with HSCROL: the next width's)
+  int8_t hscrol;   // its fine scroll in colour clocks (-1: none)
+  uint8_t gt[0x1C];   // GTIA's registers then ($00-$1B: positions, sizes, GRAF*, colours, PRIOR - the P/M DMA's bytes in)
 };
 
 struct State {
@@ -55,6 +58,8 @@ struct State {
   uint8_t gtia[32];          // as written (COLPF0-3 $16-$19, COLBK $1A, PRIOR $1B ...)
   uint8_t antic[16];         // DMACTL, CHACTL, HSCROL, VSCROL, PMBASE, CHBASE, NMIEN
   uint8_t nmist;
+  uint8_t coll[16];          // GTIA's collisions: M0PF-M3PF, P0PF-P3PF, M0PL-M3PL, P0PL-P3PL (HITCLR clears)
+  int line_budget0;          // the CPU's budget as the line began (its cycles since: line_budget0 - budget)
   uint16_t dl;               // the display list counter
   uint16_t memscan;          // the screen memory counter
   uint16_t row_addr;         // the mode line's screen bytes' address
@@ -62,6 +67,7 @@ struct State {
   int dl_left, dl_sub, dl_rows;   // its scan lines to go, the one now, its height
   bool dl_wait;              // JVB: blank until the vertical blank
   uint8_t row_data[kLineBytes];
+  uint8_t row_fetch;
   uint8_t audf[4], audc[4], audctl;
   uint8_t irqen, irqst, kbcode, skstat, skctl;
   uint8_t porta_ddr, porta_out, portb_ddr, portb_out, pactl, pbctl;
@@ -91,6 +97,13 @@ struct State {
 State g;
 std::vector<uint8_t> g_disk;    // the .atr's sectors
 int g_sector_size = 128;
+// An .xex (a binary load file): booted from a one-sector disk of our own whose code at kXexTrap loops; the CPU there,
+// the file's segments go into RAM one by one - each INITAD set by a segment run (it returns to the trap) - then RUNAD.
+constexpr uint16_t kXexTrap = 0x0706;
+std::vector<uint8_t> g_xex;
+size_t g_xex_at = 0;
+bool g_xex_on = false;
+bool g_booting = false;   // (Load's boot: Option held - no BASIC)
 bool (*g_keys)(unsigned) = nullptr;
 Timing g_time = kNtsc;
 uint64_t* g_pc_profile = nullptr;
@@ -258,9 +271,30 @@ void StartLine() {
   ln.colbk = g.gtia[0x1A];
   ln.chbase = g.antic[9];
   ln.chactl = g.antic[1];
+  ln.hscrol = -1;
+  ln.fetch = 0;
   int steal = 9;   // memory refresh
-  if (l == 248) {   // the vertical blank
-    g.nmist |= 0x40;
+  // the players' and missiles' DMA (DMACTL bits 3 / 2, GRACTL bits 1 / 0): a byte each from PMBASE's area into GRAF*
+  if (l >= 8 && l < 248) {
+    const uint8_t dmactl = g.antic[0], gractl = g.gtia[0x1D];
+    const bool single = (dmactl & 0x10) != 0;
+    const uint16_t base = uint16_t(single ? (g.antic[7] & 0xF8) << 8 : (g.antic[7] & 0xFC) << 8);
+    const int at = single ? l : l >> 1;
+    if ((dmactl & 0x04) || (dmactl & 0x08)) {   // (the missiles' DMA runs with the players' too)
+      steal += 1;
+      if (gractl & 1) g.gtia[0x11] = g.ram[uint16_t(base + (single ? 0x300 : 0x180) + at)];
+    }
+    if (dmactl & 0x08) {
+      steal += 4;
+      if (gractl & 2)
+        for (int n = 0; n < 4; ++n)
+          g.gtia[0x0D + n] = g.ram[uint16_t(base + (single ? 0x400 + n * 0x100 : 0x200 + n * 0x80) + at)];
+    }
+  }
+  std::memcpy(ln.gt, g.gtia, sizeof ln.gt);
+  if (l == 248) {   // the vertical blank (its status bit set, the DLI's cleared - as ANTIC: the OS's NMI handler
+                    // tests the DLI bit first)
+    g.nmist = uint8_t((g.nmist & 0x20) | 0x40);
     if (g.antic[14] & 0x40) g.cpu.nmi_pending = true;
     g.dl_wait = false;
   }
@@ -290,7 +324,9 @@ void StartLine() {
           steal += 2;
         }
         g.dl_rows = ModeLines(g.dl_mode);
-        const int n = ModeBytes(g.dl_mode, ln.width);
+        // (HSCROL: the next width's bytes - a normal playfield reads a wide one's 48)
+        const int n = ModeBytes(g.dl_mode, (c & 0x10) ? std::min(ln.width + 1, 3) : ln.width);
+        g.row_fetch = uint8_t(n);
         g.row_addr = g.memscan;
         for (int i = 0; i < n && i < kLineBytes; ++i)
           g.row_data[i] = g.ram[uint16_t((g.memscan & 0xF000) | ((g.memscan + i) & 0x0FFF))];
@@ -305,18 +341,23 @@ void StartLine() {
     if (g.dl_mode >= 2) {
       std::memcpy(ln.data, g.row_data, kLineBytes);
       ln.addr = g.row_addr;
+      ln.fetch = g.row_fetch;
+      ln.hscrol = (g.dl_cmd & 0x10) ? int8_t(g.antic[4] & 15) : int8_t(-1);
       if (g.dl_mode <= 5) steal += ModeBytes(g.dl_mode, ln.width);              // the characters' data, every line
       else if (g.dl_mode <= 7 && g.dl_sub == 0) steal += ModeBytes(g.dl_mode, ln.width);
     }
     ++g.dl_sub;
     if (--g.dl_left == 0 && (g.dl_cmd & 0x80)) {   // a display list interrupt on the mode line's last scan line
-      g.nmist |= 0x80;
+      g.nmist = uint8_t((g.nmist & 0x20) | 0x80);   // (the VBI's cleared)
       if (g.antic[14] & 0x80) g.cpu.nmi_pending = true;
     }
   }
   g.budget += g_time.line_ticks - std::min(steal, g_time.line_ticks - 8);
+  g.line_budget0 = g.budget;
 }
+void Collide(int l);   // (the picture, below: a finished line's players and missiles against the rest)
 void NextLine() {
+  if (g.line >= 8 && g.line < 248) Collide(g.line);
   g.line_tick += uint64_t(g_time.line_ticks);
   if (++g.line >= g_time.lines) g.line = 0;
   StartLine();
@@ -368,10 +409,14 @@ uint8_t IoRead(uint16_t a) {
       if (r == 0x12) return 1;
       if (r == 0x13) return 0;   // (no cartridge)
       if (r == 0x14) return g_time.lines == kPal.lines ? 0x01 : 0x0F;
+      if (r < 0x10) return g.coll[r];
       if (r == 0x1F) {
         uint8_t held = g.consol;
-        if (g.frames < 120) held |= 4;   // Option held through the boot: no BASIC (as atari800's "BASIC disabled")
-        return uint8_t(0x08 | (~held & 7));
+        if (g_booting) held |= 4;   // Option held through the boot: no BASIC (as atari800's "BASIC disabled") - not
+                                    // after (AMC's title reads it as "more players")
+        // (a 1 written to a CONSOL bit makes it read 0: the OS writes 8 each frame - the keyboard click's speaker bit -
+        // so bit 3 reads 0, and Hover Bovver's CPX #6 for Start holds)
+        return uint8_t((0x08 | (~held & 7)) & ~(g.gtia[0x1F] & 0x0F));
       }
       return r < 0x10 ? 0 : 0x0F;
     }
@@ -410,7 +455,19 @@ uint8_t IoRead(uint16_t a) {
 }
 void IoWrite(uint16_t a, uint8_t v) {
   switch (a & 0xFF00) {
-    case 0xD000: g.gtia[a & 0x1F] = v; return;
+    case 0xD000: {
+      const int r = a & 0x1F;
+      g.gtia[r] = v;
+      if (r == 0x1E) std::memset(g.coll, 0, sizeof g.coll);   // HITCLR
+      // (written early in a visible line - a display list interrupt's STA WSYNC then the colours: this line's already)
+      if (r < 0x1C && g.line >= 8 && g.line < 248 && g.line_budget0 - g.budget < 16) {
+        Line& ln = g.lines[g.line];
+        ln.gt[r] = v;
+        if (r >= 0x16 && r <= 0x19) ln.colpf[r - 0x16] = v;
+        if (r == 0x1A) ln.colbk = v;
+      }
+      return;
+    }
     case 0xD200: {
       const int r = a & 0x0F;
       if (r < 8) { if (r & 1) g.audc[r >> 1] = v; else g.audf[r >> 1] = v; }
@@ -435,6 +492,11 @@ void IoWrite(uint16_t a, uint8_t v) {
       else if (r == 0x0A) g.wsync = true;
       else if (r == 0x0F) g.nmist = 0;   // NMIRES
       else g.antic[r] = v;
+      // (CHBASE / CHACTL written early in a visible line: this line's already, as the colours)
+      if ((r == 0x09 || r == 0x01) && g.line >= 8 && g.line < 248 && g.line_budget0 - g.budget < 16) {
+        if (r == 0x09) g.lines[g.line].chbase = v;
+        else g.lines[g.line].chactl = v;
+      }
       return;
     }
   }
@@ -491,69 +553,219 @@ void ServeSio() {
   g.cpu.pc = uint16_t((lo | hi << 8) + 1);
 }
 
+// The CPU at kXexTrap with an .xex loading: its next segments into RAM, up to one with an INITAD (run, returning
+// here) or the end (RUNAD's program started).
+void XexStep() {
+  const std::vector<uint8_t>& d = g_xex;
+  while (g_xex_at + 4 <= d.size()) {
+    if (d[g_xex_at] == 0xFF && d[g_xex_at + 1] == 0xFF) { g_xex_at += 2; continue; }
+    const uint16_t from = uint16_t(d[g_xex_at] | d[g_xex_at + 1] << 8), to = uint16_t(d[g_xex_at + 2] | d[g_xex_at + 3] << 8);
+    g_xex_at += 4;
+    if (to < from) break;
+    g.ram[0x2E2] = g.ram[0x2E3] = 0;
+    for (unsigned a = from; a <= to && g_xex_at < d.size(); ++a) g.ram[a] = d[g_xex_at++];
+    const uint16_t init = uint16_t(g.ram[0x2E2] | g.ram[0x2E3] << 8);
+    if (init) {   // JSR init: back to the trap
+      const uint16_t ret = uint16_t(kXexTrap - 1);
+      g.ram[0x100 | g.cpu.s] = uint8_t(ret >> 8);
+      g.cpu.s = uint8_t(g.cpu.s - 1);
+      g.ram[0x100 | g.cpu.s] = uint8_t(ret & 0xFF);
+      g.cpu.s = uint8_t(g.cpu.s - 1);
+      g.cpu.pc = init;
+      return;
+    }
+  }
+  g_xex_on = false;
+  const uint16_t run = uint16_t(g.ram[0x2E0] | g.ram[0x2E1] << 8);
+  if (run) g.cpu.pc = run;
+}
+
 // ---- the picture ----------------------------------------------------------------------------------------------------
-inline uint32_t Col(uint8_t v) { return kPalette[(v >> 1) & 0x7F]; }
+// atari800's PAL palette (colours_pal.c at its standard preset, colour delay 23.2): measured from the core - a scan
+// line per register value (tools: NOTES.md "Native Atari 8-bit AMC and Hover Bovver"). PAL GTIAs show other hues than
+// NTSC ones for the same values: AMC's sky is red on PAL, yellow on NTSC.
+const uint32_t kPalettePal[128] = {
+    0x000400, 0x181818, 0x313031, 0x4A4D4A, 0x6B696B, 0x8C8A8C, 0xADAAAD, 0xD6D3D6,
+    0x290000, 0x421000, 0x5A2C00, 0x734908, 0x946121, 0xB58242, 0xD6A66B, 0xFFCF94,
+    0x390000, 0x4A0400, 0x631C10, 0x843C29, 0x9C5542, 0xBD7563, 0xDE9A8C, 0xFFC3B5,
+    0x390000, 0x520408, 0x6B1821, 0x843439, 0x9C515A, 0xBD717B, 0xE7969C, 0xFFBAC6,
+    0x310021, 0x4A0039, 0x631052, 0x84306B, 0x9C498C, 0xBD69AD, 0xDE8ECE, 0xFFB6F7,
+    0x290042, 0x42005A, 0x5A1073, 0x732C8C, 0x8C49A5, 0xAD69CE, 0xD68EEF, 0xFFB6FF,
+    0x18005A, 0x290073, 0x4A188C, 0x6334A5, 0x7B4DBD, 0x9C6DDE, 0xC692FF, 0xE7BAFF,
+    0x00005A, 0x001473, 0x182C8C, 0x3949A5, 0x5261BD, 0x7382DE, 0x94A6FF, 0xBDCFFF,
+    0x000842, 0x00205A, 0x083873, 0x29558C, 0x426DA5, 0x6392CE, 0x84B2EF, 0xADDBFF,
+    0x001421, 0x002C39, 0x004552, 0x18616B, 0x31798C, 0x5A9AAD, 0x7BBECE, 0xA5E7F7,
+    0x002000, 0x003808, 0x005121, 0x186D39, 0x31865A, 0x52A67B, 0x73CB9C, 0x9CF3C6,
+    0x002400, 0x003C00, 0x085500, 0x217108, 0x428A21, 0x63AA42, 0x84CF6B, 0xADF794,
+    0x002000, 0x003800, 0x185100, 0x396D00, 0x528608, 0x73A629, 0x94CB52, 0xBDEF7B,
+    0x001400, 0x182C00, 0x314500, 0x4A6100, 0x6B7900, 0x8C9E21, 0xADBE4A, 0xD6E773,
+    0x180800, 0x312000, 0x4A3800, 0x635500, 0x7B6D08, 0x9C8E29, 0xC6B252, 0xEFDB7B,
+    0x290000, 0x421000, 0x5A2C00, 0x734908, 0x946121, 0xB58242, 0xD6A66B, 0xFFCF94};
+inline uint32_t Col(uint8_t v) { return (g_time.lines == kPal.lines ? kPalettePal : kPalette)[(v >> 1) & 0x7F]; }
 int g_steady_lum = -1;   // SetSteadyText
 // The hi-res text's luminance: COLPF1's, or the steady one.
 inline uint8_t TextLum(uint8_t colpf1) { return uint8_t(g_steady_lum >= 0 ? g_steady_lum : colpf1 & 0x0E); }
+
+// One scan line, in the picture's hi-res pixels (kPicW: colour clocks 44..211, two pixels each): the playfield's class
+// per pixel - 0 the background, 1-4 PF0-PF3, kHiFg / kHiBg a hi-res mode's set / clear pixel (PF2's colour, PF1's
+// luminance for set ones) - then the players and missiles over it by PRIOR, their collisions noted (GTIA's registers).
+constexpr uint8_t kHiFg = 0x10, kHiBg = 0x20;
+constexpr int kCcLeft = 44;   // the picture's first colour clock
+int WindowLeft(int width) { return width == 1 ? 64 : width == 3 ? 32 : 48; }   // a playfield's first colour clock
+int WindowCcs(int width) { return width == 1 ? 128 : width == 3 ? 192 : 160; }
+
+// The playfield's classes for line ln (swap / text_row: an enhanced renderer's cells, as before).
+void Playfield(const Line& ln, uint8_t* pf, CellFn swap, int text_row) {
+  std::memset(pf, 0, kPicW);
+  const int m = ln.mode;
+  if (m < 2 || m > 7 || ln.width == 0) return;
+  const int lines = ModeLines(m);
+  int y = ln.sub;
+  if (m == 7 || m == 5) y >>= 1;
+  if (m == 3) y = y < 8 ? y : y - 8;   // (mode 3's descenders: simplified)
+  if (ln.chactl & 4) y = (lines > 8 ? lines / 2 : lines) - 1 - y;
+  y &= 7;
+  // the bytes' first colour clock: the window they were read for (wider with HSCROL), moved right by HSCROL
+  const int fetch_w = ln.hscrol >= 0 ? std::min(ln.width + 1, 3) : ln.width;
+  const int cc0 = WindowLeft(fetch_w) + std::max(0, int(ln.hscrol));
+  const int win0 = (WindowLeft(ln.width) - kCcLeft) * 2, win1 = win0 + WindowCcs(ln.width) * 2;   // shown: this
+  const int nbytes = ln.fetch ? ln.fetch : ModeBytes(m, ln.width);
+  const int per = m <= 5 ? 8 : 16;   // a byte's hi-res pixels
+  auto put = [&](int x, uint8_t c) {
+    if (x >= win0 && x < win1 && x >= 0 && x < kPicW) pf[x] = c;
+  };
+  for (int i = 0; i < nbytes && i < kLineBytes; ++i) {
+    // (the machine's picture: the bytes as ANTIC read them; an enhanced one: memory now, as its tracks)
+    uint8_t ch = swap ? g.ram[uint16_t((ln.addr & 0xF000) | ((ln.addr + i) & 0x0FFF))] : ln.data[i];
+    if (swap && text_row >= 0 && (m == 2 || m == 4) && ln.width == 2 && ln.hscrol < 0) swap(text_row * 40 + i, &ch);
+    const int x0 = (cc0 - kCcLeft) * 2 + i * per;
+    if (m <= 5) {
+      const uint8_t bits0 = g.ram[uint16_t(((ln.chbase & 0xFC) << 8) + (ch & 0x7F) * 8 + y)];
+      if (m == 2 || m == 3) {
+        uint8_t bits = bits0;
+        if (ch & 0x80) {
+          if (ln.chactl & 1) bits = 0;
+          if (ln.chactl & 2) bits = uint8_t(~bits);
+        }
+        for (int x = 0; x < 8; ++x) put(x0 + x, (bits & (0x80 >> x)) ? kHiFg : kHiBg);
+      } else {
+        for (int x = 0; x < 4; ++x) {
+          int v = (bits0 >> (6 - x * 2)) & 3;
+          if (v == 3 && (ch & 0x80)) v = 4;
+          put(x0 + x * 2, uint8_t(v));
+          put(x0 + x * 2 + 1, uint8_t(v));
+        }
+      }
+    } else {   // modes 6 / 7: 20 characters, each bit two colour clocks, its colour by the character's top bits
+      const uint8_t bits = g.ram[uint16_t(((ln.chbase & 0xFE) << 8) + (ch & 0x3F) * 8 + y)];
+      for (int x = 0; x < 8; ++x)
+        if (bits & (0x80 >> x)) put(x0 + x * 2, uint8_t((ch >> 6) + 1)), put(x0 + x * 2 + 1, uint8_t((ch >> 6) + 1));
+    }
+  }
+}
+
+// The players' and missiles' pixels on line ln: bit n of pm / mm (player / missile n). False: none on the line.
+bool PlayersMissiles(const Line& ln, uint8_t* pm, uint8_t* mm) {
+  const uint8_t* t = ln.gt;
+  if (!(t[0x0D] | t[0x0E] | t[0x0F] | t[0x10] | t[0x11])) return false;
+  std::memset(pm, 0, kPicW);
+  std::memset(mm, 0, kPicW);
+  static const int kW[4] = {1, 2, 1, 4};
+  bool any = false;
+  for (int n = 0; n < 4; ++n) {
+    const uint8_t bits = t[0x0D + n];
+    if (!bits) continue;
+    const int w = kW[t[0x08 + n] & 3];
+    for (int b = 0; b < 8; ++b) {
+      if (!(bits & (0x80 >> b))) continue;
+      const int x = (t[n] + b * w - kCcLeft) * 2;
+      for (int k = 0; k < w * 2; ++k)
+        if (x + k >= 0 && x + k < kPicW) pm[x + k] |= uint8_t(1 << n), any = true;
+    }
+  }
+  for (int n = 0; n < 4; ++n) {
+    const int bits = (t[0x11] >> (n * 2)) & 3;
+    if (!bits) continue;
+    const int w = kW[(t[0x0C] >> (n * 2)) & 3];
+    for (int b = 0; b < 2; ++b) {
+      if (!(bits & (2 >> b))) continue;
+      const int x = (t[0x04 + n] + b * w - kCcLeft) * 2;
+      for (int k = 0; k < w * 2; ++k)
+        if (x + k >= 0 && x + k < kPicW) mm[x + k] |= uint8_t(1 << n), any = true;
+    }
+  }
+  return any;
+}
+
+// A finished line's collisions (as the line ends, the registers as it showed them).
+void Collide(int l) {
+  const Line& ln = g.lines[l];
+  static uint8_t pm[kPicW], mm[kPicW], pf[kPicW];
+  if (!PlayersMissiles(ln, pm, mm)) return;
+  Playfield(ln, pf, nullptr, -1);
+  for (int x = 0; x < kPicW; ++x) {
+    if (!(pm[x] | mm[x])) continue;
+    const uint8_t c = pf[x];
+    const uint8_t pfbit = c == kHiFg ? 4 : (c >= 1 && c <= 4) ? uint8_t(1 << (c - 1)) : 0;
+    for (int n = 0; n < 4; ++n) {
+      if (pm[x] & (1 << n)) {
+        g.coll[4 + n] |= pfbit;
+        g.coll[0x0C + n] |= uint8_t(pm[x] & ~(1 << n));
+      }
+      if (mm[x] & (1 << n)) {
+        g.coll[n] |= pfbit;
+        g.coll[0x08 + n] |= pm[x];
+      }
+    }
+  }
+}
 
 void RenderInto(lr::Frame& out, CellFn swap) {
   out.width = kPicW;
   out.height = kPicH;
   out.pixels.resize(size_t(kPicW) * kPicH);
   int text_row = -1;   // the 40-column rows so far (for swap's cell numbers)
+  static uint8_t pf[kPicW], pm[kPicW], mm[kPicW];
   for (int py = 0; py < kPicH; ++py) {
     const Line& ln = g.lines[py + kTopLine];
     uint32_t* row = &out.pixels[size_t(py) * kPicW];
-    const uint32_t bk = Col(ln.colbk);
-    std::fill(row, row + kPicW, bk);
-    const int m = ln.mode;
-    if (m < 2 || ln.width == 0) continue;
-    // the playfield's left edge in the picture's hi-res pixels (narrow 256, normal 320, wide 384 - wide clipped)
-    const int pf_w = ln.width == 1 ? 256 : ln.width == 3 ? 384 : 320;
-    const int x0 = kScreenX + (320 - pf_w) / 2;
-    auto put = [&](int x, uint32_t c) {
-      x += x0;
-      if (x >= 0 && x < kPicW) row[x] = c;
-    };
-    const int nbytes = ModeBytes(m, ln.width);
-    if (ln.sub == 0 && (m == 2 || m == 4) && ln.width == 2) ++text_row;
-    if (m >= 2 && m <= 7) {
-      const int lines = ModeLines(m);
-      int y = ln.sub;
-      if (m == 7 || m == 5) y >>= 1;
-      if (m == 3) y = y < 8 ? y : y - 8;   // (mode 3's descenders: simplified)
-      if (ln.chactl & 4) y = (lines > 8 ? lines / 2 : lines) - 1 - y;
-      y &= 7;
-      for (int i = 0; i < nbytes; ++i) {
-        // (the machine's picture: the bytes as ANTIC read them; an enhanced one: memory now, as its tracks)
-        uint8_t ch = swap ? g.ram[uint16_t((ln.addr & 0xF000) | ((ln.addr + i) & 0x0FFF))] : ln.data[i];
-        if (swap && text_row >= 0 && (m == 2 || m == 4) && ln.width == 2) swap(text_row * 40 + i, &ch);
-        if (m <= 5) {
-          const uint8_t bits0 = g.ram[uint16_t(((ln.chbase & 0xFC) << 8) + (ch & 0x7F) * 8 + y)];
-          if (m == 2 || m == 3) {
-            uint8_t bits = bits0;
-            if (ch & 0x80) {
-              if (ln.chactl & 1) bits = 0;
-              if (ln.chactl & 2) bits = uint8_t(~bits);
-            }
-            const uint32_t bg = Col(ln.colpf[2]), fg = Col(uint8_t((ln.colpf[2] & 0xF0) | TextLum(ln.colpf[1])));
-            for (int x = 0; x < 8; ++x) put(i * 8 + x, (bits & (0x80 >> x)) ? fg : bg);
-          } else {
-            const uint32_t pal[4] = {bk, Col(ln.colpf[0]), Col(ln.colpf[1]), Col(ln.colpf[(ch & 0x80) ? 3 : 2])};
-            for (int x = 0; x < 4; ++x) {
-              const uint32_t c = pal[(bits0 >> (6 - x * 2)) & 3];
-              put(i * 8 + x * 2, c);
-              put(i * 8 + x * 2 + 1, c);
-            }
+    if (ln.sub == 0 && (ln.mode == 2 || ln.mode == 4) && ln.width == 2) ++text_row;
+    Playfield(ln, pf, swap, text_row);
+    const bool pmo = PlayersMissiles(ln, pm, mm);
+    const uint8_t* t = ln.gt;
+    const uint8_t prior = t[0x1B];
+    const uint32_t cls[5] = {Col(ln.colbk), Col(ln.colpf[0]), Col(ln.colpf[1]), Col(ln.colpf[2]), Col(ln.colpf[3])};
+    const uint32_t hifg = Col(uint8_t((ln.colpf[2] & 0xF0) | TextLum(ln.colpf[1])));
+    for (int x = 0; x < kPicW; ++x) {
+      uint8_t c = pf[x];
+      uint8_t p = pmo ? pm[x] : 0;
+      const uint8_t mi = pmo ? mm[x] : 0;
+      if (mi) {
+        if (prior & 0x10) c = 4;   // the fifth player: the missiles in PF3's colour, as playfield
+        else p |= mi;
+      }
+      const bool hi = c == kHiFg || c == kHiBg;
+      const int pfc = hi ? 3 : c;   // (its place in the priorities: a hi-res line is PF2)
+      uint32_t col = c == kHiFg ? hifg : cls[hi ? 3 : c];
+      if (p) {
+        const int n = (p & 1) ? 0 : (p & 2) ? 1 : (p & 4) ? 2 : 3;
+        const int grp = n < 2 ? 0 : 1;
+        bool pf_over = false;
+        if (pfc >= 1 && !(prior & 1)) {
+          if (prior & 4) pf_over = true;
+          else if ((prior & 8) && pfc <= 2) pf_over = true;
+          else if ((prior & 2) && grp == 1) pf_over = true;
+        }
+        if (!pf_over) {
+          uint8_t pc = t[0x12 + n];
+          if (prior & 0x20) {   // multicolour players: P0 | P1, P2 | P3
+            const uint8_t a = grp == 0 ? p & 3 : (p >> 2) & 3;
+            if (a == 3) pc = uint8_t(t[0x12 + grp * 2] | t[0x13 + grp * 2]);
           }
-        } else {   // modes 6 / 7: 20 characters, each bit two colour clocks
-          const uint8_t bits = g.ram[uint16_t(((ln.chbase & 0xFE) << 8) + (ch & 0x3F) * 8 + y)];
-          const uint32_t fg = Col(ln.colpf[ch >> 6]);
-          for (int x = 0; x < 8; ++x)
-            if (bits & (0x80 >> x)) put(i * 16 + x * 2, fg), put(i * 16 + x * 2 + 1, fg);
+          col = c == kHiFg ? Col(uint8_t((pc & 0xF0) | TextLum(ln.colpf[1]))) : Col(pc);
         }
       }
+      row[x] = col;
     }
   }
 }
@@ -589,11 +801,24 @@ double AspectRatio() { return kPicW * 1.04 / kPicH; }
 bool Load(const std::string& atr, std::string* err) {
   MakePolys();
   std::vector<uint8_t> d;
-  if (!ReadFile(atr, &d) || d.size() < 16 + 384) { *err = "can't read " + atr; return false; }
-  if (d[0] != 0x96 || d[1] != 0x02) { *err = atr + ": not an .atr disk image"; return false; }
-  g_sector_size = d[4] | d[5] << 8;
-  if (g_sector_size != 128 && g_sector_size != 256) g_sector_size = 128;
-  g_disk.assign(d.begin() + 16, d.end());
+  if (!ReadFile(atr, &d) || d.size() < 6) { *err = "can't read " + atr; return false; }
+  g_xex_on = false;
+  g_xex.clear();
+  if (d[0] == 0xFF && d[1] == 0xFF) {   // an .xex: our boot sector (1 sector to $0700, then JMP kXexTrap there)
+    g_xex = d;
+    g_xex_at = 0;
+    g_xex_on = true;
+    g_sector_size = 128;
+    g_disk.assign(384, 0);
+    const uint8_t boot[] = {0x00, 0x01, 0x00, 0x07, 0x06, 0x07, 0x4C, uint8_t(kXexTrap & 0xFF), uint8_t(kXexTrap >> 8)};
+    std::memcpy(g_disk.data(), boot, sizeof boot);
+  } else {
+    if (d.size() < 16 + 384) { *err = "can't read " + atr; return false; }
+    if (d[0] != 0x96 || d[1] != 0x02) { *err = atr + ": not an .atr disk image or .xex"; return false; }
+    g_sector_size = d[4] | d[5] << 8;
+    if (g_sector_size != 128 && g_sector_size != 256) g_sector_size = 128;
+    g_disk.assign(d.begin() + 16, d.end());
+  }
   PowerOn();
   g_clock = 0;
   g_audio.clear();
@@ -602,11 +827,14 @@ bool Load(const std::string& atr, std::string* err) {
   // The boot: unseen and silent, until the program's own code runs (out of the ROM and the boot sectors' page).
   const bool quiet = g_quiet;
   g_quiet = true;
+  g_booting = true;
   int f = 0;
-  for (; f < 900 && !g.cpu.jammed && (g.frames < 30 || g.cpu.pc >= 0xC000 || g.cpu.pc < 0x0800); ++f) RunFrame();
+  for (; f < 900 && !g.cpu.jammed && (g.frames < 30 || g_xex_on || g.cpu.pc >= 0xC000 || g.cpu.pc < 0x0800); ++f)
+    RunFrame();
   if (g.cpu.jammed || f == 900)
     std::fprintf(stderr, "atarilite: %s at $%04X after %d frames\n", g.cpu.jammed ? "CPU jammed" : "program not started",
                  g.cpu.pc, f);
+  g_booting = false;
   g_quiet = quiet;
   SndInit();
   SyncSound();
@@ -656,6 +884,7 @@ void RunFrame() {
   }
   while (!wrapped && !g.cpu.jammed) {
     if (g.cpu.pc == kSiov && OsOn()) ServeSio();
+    if (g_xex_on && g.cpu.pc == kXexTrap) XexStep();
     const bool takes_irq = !g.in_irq && (g.cpu.nmi_pending || (g.cpu.irq_line && !(g.cpu.p & 0x04)));
     if (g.pass_wait && !g.in_irq && !takes_irq) {
       const uint64_t to = g.pass_mt + uint64_t(PassShare());

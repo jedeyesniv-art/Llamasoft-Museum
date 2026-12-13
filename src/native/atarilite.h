@@ -42,8 +42,9 @@ constexpr int kTopLine = 8;   // the scan line of the picture's top row
 // A hi-res pixel's shape on a PAL Atari (7.09 MHz dots, 14.75 MHz square): 1.04 wide; on NTSC 0.857.
 double AspectRatio();
 
-// A boot disk (.atr): the machine is switched on and the OS boots it, unseen and silent, until the program's own code
-// runs (out of the ROM and the boot sectors).
+// A boot disk (.atr) or a binary load file (.xex: booted through a disk of our own, its segments loaded and run as DOS
+// would): the machine is switched on and the OS boots it, unseen and silent, until the program's own code runs (out of
+// the ROM and the boot sectors).
 bool Load(const std::string& atr, std::string* err);
 void SetJoystick(int port, uint16_t retropad_bits);   // port 1 or 2: up / down / left / right / fire (B)
 void SetKeyboard(bool (*held)(unsigned retrok));      // (F2 / F3 / F4: Start / Select / Option)

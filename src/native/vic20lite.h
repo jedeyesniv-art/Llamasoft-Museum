@@ -71,6 +71,7 @@ void SetPassLog(uint16_t pc, void (*log)(uint32_t cpu_cycles, uint32_t frame));
 
 uint8_t Peek(uint16_t addr);
 const uint8_t* Ram();   // $0000-$3FFF (the unconnected $0400-$0FFF included, unused; $2000- the 8K expansion)
+uint8_t* RamW();        // (the same, to write: pokes, bug fixes, BASIC start - mask $3FFF)
 
 // Drawing for enhanced renderers (out: kPicW x kPicH; x, y in VIC pixels from the screen's top left - drawn 2 wide):
 // the text screen with some cells swapped (true: draw *ch / *col instead) ...
@@ -81,6 +82,8 @@ void DrawGlyph(lr::Frame& out, int x, int y, uint8_t ch, uint8_t col);
 void DrawGlyphOpaque(lr::Frame& out, int x, int y, uint8_t ch, uint8_t col);
 uint8_t ScreenChar(int cell);    // what the screen shows in cell (row x columns + column)
 uint8_t ScreenColor(int cell);
+int ScreenCols();                // the text screen's size now ($9002 / $9003)
+int ScreenRows();
 bool SaveState(std::vector<uint8_t>& out);
 // Run-ahead, as c64lite: Snapshot / Restore the machine (its clock and sound state too), quiet frames make no sound.
 void Snapshot(std::vector<uint8_t>& out);
