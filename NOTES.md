@@ -364,6 +364,11 @@ mwenge's commented source: reference\hellgate\src\hellgate.asm (its labels below
   key's press and release: X again; a 6-frame press each time); LB = D, the music (the game waits for D's release:
   let go once a5FF7 flips - one press, one flip, however long held). X isn't fire in a room (A / B / RB / RT are).
   B (opens the doors, then kills you) and the left arrow (quit) stay keyboard only.
+- The title (a5E56 = 1, set by sC800; game over also sets 1 but reads no keys), 2026-12-13: X = F3, DIFFICULTY ON
+  EASY / HARD (a5E57 2 / 3: the game start loads a5E58 / a5E59 from f5E5A,X), Y = F1, STROBO FX ENABLED / DISABLED (aC9AA).
+  sC8DE reads $C5 once a pass (~5.3 frames) with no wait for the release, so a held key flips the byte every pass:
+  the pad's key lets go once the byte flips (one press, one flip). Checked headless, both versions (X held 30 frames:
+  one flip).
 - Menu Music on / off (games8 MusicSwitchOf): the tune is voices 2-3's beat (s4E90, every 6 IRQs) through s4E52 /
   s4E71, which return at once while a5FF7 <> 0 - held at 1 once LDA $5FF7 is at $4E57. Loudness (RMS a second):
   native 1230-1610 -> 3-9; VICE 1180-2030 -> 5-20 once loaded (its first seconds, before the game's code, are the

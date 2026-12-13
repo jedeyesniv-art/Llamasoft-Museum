@@ -1738,6 +1738,13 @@ ScreenPad CurrentScreenPad() {
       static const PadKey k[] = {{kPadX, RETROK_h, 0, 6}, {kPadLB, RETROK_d, 0x5FF7, 12}};
       return {k, 2, kPadX | kPadLB};
     }
+    // the title (sC800 sets a5E56 = 1; game over too, which reads no keys): X = F3, the difficulty (a5E57 2 EASY /
+    // 3 HARD), Y = F1, the strobe (aC9AA). sC8DE reads $C5 once a pass (~5.3 frames) with no wait for the release -
+    // a held key flips it every pass - so let go once the byte flips.
+    if (mode == 1) {
+      static const PadKey k[] = {{kPadX, RETROK_F3, 0x5E57, 12}, {kPadY, RETROK_F1, 0xC9AA, 12}};
+      return {k, 2, kPadX | kPadY};
+    }
   }
   return sp;
 }
