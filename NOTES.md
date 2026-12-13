@@ -779,7 +779,16 @@ title silent from its 2nd second (a little music gets out as it starts), effects
 - Bug fixes (new: games8::NativeFixes, applied each frame by retro8 while Enhanced and setting bug_fixes = on; put
   back when off): B2 Syncro II's sAA8D `LDA #$0F / STA $40D9` ($AAAA) -> NOPs ('5' in Syncro no longer relaunches it);
   B4 RAM $FFFA/B 00 00 -> $4CE9 (RESTORE during the title's poster swap no longer jumps to $0000). B3 (Iridis Base's
-  message waits ignore keys for up to a few seconds) left: needs room for a stub.
+  message waits ignore keys for up to a few seconds): fixed 2026-12-13 (owner) - see below.
+- B3 fixed (2026-12-13, games8 BugFixes): Iridis Base's waits $43DA ("STAND BY FOR SEQUENCE TRACE", ~215 frames) and
+  $4408 (the sequence's end, ~155) spin on $5028 without CheckSubGameSelection $4B69. Any key clears the message
+  (s5029, in the IRQ) so a tap in the STAND BY wait got through, but a tap in the $4408 wait cleared that message
+  and the game put up STAND BY straight away - the tap lost; and the game timer's end (a4CE8) waited for both. Stub
+  at $AA03 (Syncro II's sAA00 past its BNE, never taken: sA326 returns only through CPX #$08 / BNE / RTS, Z set):
+  JSR $4B69 / LDA $5028 / RTS; each wait's LDA $5028 -> JSR $AA03. Tested native (fixes on / off): a 1-frame tap of
+  2 at frame 2150 in the $4408 wait (enter with 3, fire, no answers: the sequence fails at ~2073) -> AMC II at once /
+  never; a4CE8 poked at 2300 in the STAND BY wait -> the game over within 5 frames / after the message (~2443). VICE:
+  the bytes patched / restored. A 12000-frame run switching sub-games with LB: no faults.
 - bx_view: Syncro II's spheres (sprite n = sphere n; X = fA58D in 2-px units, moved every 2nd tick by fA5D8; the
   registers written at line $F0 for the next frame) glide: tracked at IncrementAndUpdateRaster $4246 - inside the IRQ:
   c64lite::SetObserverInIrq (new; the observer had skipped IRQ code) - from the registers just written, a step 2 frames;

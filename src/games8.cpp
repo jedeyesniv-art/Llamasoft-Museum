@@ -390,6 +390,15 @@ std::vector<RamFix> BugFixes(const Version& v) {
         // B4: the title's poster swap runs with the ROMs out ($01 = $34) and RAM's NMI vector 0: RESTORE then jumped
         // to $0000. -> $4CE9 (the game's own RTI stub).
         {0xFFFA, {0x00, 0x00}, {0xE9, 0x4C}},
+        // B3: Iridis Base's two message waits ($43DA "STAND BY FOR SEQUENCE TRACE", $4408 the sequence's end: LDA
+        // $5028 / BNE back, up to $C0 ticks) never called CheckSubGameSelection $4B69 - keys 1-6, F7 and the game
+        // timer's end waited for the message. A stub in Syncro II's dead code (sAA00 is entered after sA326's CPX #$08
+        // / BNE / RTS: Z always set, its BNE $AA03 never taken): JSR $4B69 / LDA $5028 / RTS ($4B69 resets the stack
+        // whenever it acts) ...
+        {0xAA03, {0xA5, 0xC5, 0xC9, 0x04, 0xD0, 0x22, 0xA2}, {0x20, 0x69, 0x4B, 0xAD, 0x28, 0x50, 0x60}},
+        // ... and each wait's LDA $5028 -> JSR $AA03.
+        {0x43DA, {0xAD, 0x28, 0x50, 0xD0, 0xFB}, {0x20, 0x03, 0xAA, 0xD0, 0xFB}},
+        {0x4408, {0xAD, 0x28, 0x50, 0xD0, 0xFB}, {0x20, 0x03, 0xAA, 0xD0, 0xFB}},
     };
   }
   if (game == "mama_llama") {
