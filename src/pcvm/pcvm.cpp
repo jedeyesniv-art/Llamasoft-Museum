@@ -43,6 +43,9 @@ struct Settings {
   int fast = 0;            // tests: a virtual clock (1 ms per GetTickCount call) - runs flat out, same every time
   int hidden = 0;          // tests: no window shown, nothing drawn
   int mute = 0;
+  int probe = 0;   // tests (Hover Bovver 2): log its grass count and the uncut tiles every N frames
+  int probe_mow = 0, probe_count = -1;   // tests: at that frame mow the whole lawn and set the count (-1: as left)
+  int probe_leave = 0;                   // tests: leave this many grass tiles uncut
   int quit = 0;            // tests: exit after this many frames
   double deadzone = 0.30;
   double pointer_speed = 1.0;
@@ -160,6 +163,10 @@ void Load() {
     else if (k == "fast") S.fast = int(num());
     else if (k == "hidden") S.hidden = int(num());
     else if (k == "mute") S.mute = int(num());
+    else if (k == "probe") S.probe = int(num());
+    else if (k == "probe_mow") S.probe_mow = int(num());
+    else if (k == "probe_count") S.probe_count = int(num());
+    else if (k == "probe_leave") S.probe_leave = int(num());
     else if (k == "quit") S.quit = int(num());
     else if (k == "deadzone") S.deadzone = num();
     else if (k == "shots") S.shots = v;
@@ -315,7 +322,16 @@ volatile bool g_arrow_hidden = true;   // the mouse's arrow: hidden unless the m
 // In a level: Deflex's score bar - the dark blue (0, 0, 66) at the picture's foot, which no menu has (the level's own
 // start screen has it too). Its deflectors go where the ball is: the pointer has nothing to do there (owner
 // 2026-12-14: "hide the mouse cursor in play").
+// Hover Bovver 2 in a level: its gauges at the foot (Dog Loyalty / Tolerance), red at their left ends - the level's
+// start screen has their labels on black (owner 2026-12-14: "hide the cursor").
 bool InPlay() {
+  if (S.game == "hb2") {
+    for (int y : {293, 303}) {
+      const uint32_t c = g_frame[y * kW + 6];
+      if (((c >> 16) & 0xFF) < 140 || ((c >> 8) & 0xFF) > 110) return false;
+    }
+    return true;
+  }
   if (S.game != "deflex") return false;
   for (int x : {30, 100, 150})
     if ((g_frame[306 * kW + x] & 0xFFFFFFu) != 0x000042u) return false;
@@ -400,7 +416,7 @@ void Draw() {
                    src == g_bmp ? D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR
                                 : D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
   if (src != g_bmp) src->Release();
-  if (play) DrawGuides(dst);
+  if (play && S.game == "deflex") DrawGuides(dst);   // (Deflex's deflectors only)
   if (g_pad_pointer && !play) {   // our crosshair at the pad's pointer (none in a level)
     const float x = dst.left + float(g_px) * scale, y = dst.top + float(g_py) * scale;
     const float r = 5 * scale, w = std::fmax(1.f, scale * 0.75f);
@@ -656,7 +672,9 @@ void PollPad() {
     const double rx = axis(p.sThumbRX), ry = -axis(p.sThumbRY);
     // the pointer: the right stick always, the left too when stick = pointer (Deflex); speed rises with the push
     // (a fine touch just past the dead zone, across the screen in under a second at full push)
-    for (int s = S.stick == "pointer" ? 0 : 1; s < 2; ++s) {
+    // (Hover Bovver 2: the left stick points too on its menus - they're tap-only - and drives the mower in a level)
+    const bool left_points = S.stick == "pointer" || (S.game == "hb2" && !g_in_play);
+    for (int s = left_points ? 0 : 1; s < 2; ++s) {
       const double x = s ? rx : lx, y = s ? ry : ly;
       const double m = std::sqrt(x * x + y * y), dz = S.deadzone * 0.6;
       if (m <= dz) continue;
@@ -674,7 +692,7 @@ void PollPad() {
         g_py = std::fmin(std::fmax(g_py + ny * 50 * dt, 0.0), kH - 0.5);
         g_pad_pointer = true;
       }
-    } else {
+    } else if (!left_points) {
       if (lx < -S.deadzone) keys[VK_LEFT] = true;
       if (lx > S.deadzone) keys[VK_RIGHT] = true;
       if (ly < -S.deadzone) keys[VK_UP] = true;
@@ -810,8 +828,44 @@ void Shot(const char* path) {
   std::fclose(f);
 }
 
+// Hover Bovver 2's lawn (a test probe; addresses from its code): the level ends when the grass count at 0x4358a4 is
+// below 1; the map object at 0x43f3d8 = {tiles, ?, ?, stride}; a tile's low byte under 4 = uncut grass (30 x 36).
+void ProbeLawn() {
+  const int count = *reinterpret_cast<volatile int*>(0x4358a4);
+  const uint32_t* tiles = *reinterpret_cast<uint32_t* const*>(0x43f3d8);
+  const int stride = *reinterpret_cast<const int*>(0x43f3d8 + 0xc);
+  const int level = *reinterpret_cast<volatile int*>(0x4408a0);
+  if (!tiles || stride <= 0 || stride > 64) return;
+  std::string where;
+  int n = 0;
+  for (int y = 0; y < 36; ++y)
+    for (int x = 0; x < 30; ++x)
+      if ((tiles[y * stride + x] & 0xFF) < 4) {
+        ++n;
+        if (n <= 40) where += " " + std::to_string(x) + "," + std::to_string(y) + "=" +
+                              std::to_string(tiles[y * stride + x] & 0xFF);
+      }
+  Log("probe frame %ld level %d count %d grass %d timer %x anger %x state %x flags %x:%s", g_frames, level + 1, count, n,
+      *reinterpret_cast<volatile int*>(0x43588c), *reinterpret_cast<volatile int*>(0x4407a8),
+      *reinterpret_cast<volatile int*>(0x4408b8), *reinterpret_cast<volatile int*>(0x4408bc), where.c_str());
+}
+
 void EveryFrame() {
   ++g_frames;
+  if (S.probe && S.game == "hb2" && g_frames % S.probe == 0) ProbeLawn();
+  if (S.probe_mow && S.game == "hb2" && g_frames == S.probe_mow) {
+    uint32_t* tiles = *reinterpret_cast<uint32_t* const*>(0x43f3d8);
+    const int stride = *reinterpret_cast<const int*>(0x43f3d8 + 0xc);
+    int left = 0;
+    for (int y = 0; y < 36; ++y)
+      for (int x = 0; x < 30; ++x)
+        if ((tiles[y * stride + x] & 0xFF) < 4) {
+          if (left < S.probe_leave && x % 7 == 3) ++left;
+          else tiles[y * stride + x] = 0xff11;
+        }
+    *reinterpret_cast<volatile int*>(0x4358a4) = S.probe_count < 0 ? left : S.probe_count;
+    Log("probe: lawn mown, count set to %d", S.probe_count);
+  }
   Pump();
   RunScript();
   if (!g_render) PollPad();   // (hidden: no render thread - the pad from here)

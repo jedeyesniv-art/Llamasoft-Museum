@@ -1048,7 +1048,22 @@ title silent from its 2nd second (a little music gets out as it starts), effects
   after the mouse moves, windowed or fullscreen, never in a level or while the pad points - the render thread works it
   out each refresh and posts WM_APP + 1 when it changes (Windows asks WM_SETCURSOR only on a move: a resting arrow used
   to stay up). Checked with GetCursorInfo through a run: hidden from the start, shown 0.6 s after a 5-pixel nudge,
-  hidden 2 s later, hidden all through the level. Guides in the black
+  hidden 2 s later, hidden all through the level.
+- Hover Bovver 2, owner 2026-12-14 ("hide the cursor and check the controls"): in a level (InPlay: its gauges' red
+  left ends at (6, 293) / (6, 303) - the level's start screen has the labels on black) no crosshair and no arrow, as
+  Deflex (not its guides). Controls as its readme (arrows = the mower, Space = the dog, End = quit a game): left stick
+  / D-pad the mower, A the dog (+ a tap), Start = End, right stick the crosshair; now the LEFT stick points too on its
+  menus (tap-only: player, level, "touch sheepie"), the mower again in a level; the D-pad stays the arrows everywhere
+  (its "Set up controls" screen waits for one). Checked with GetCursorInfo through a run: hidden from the start and
+  in the level after a nudge; a screen grab in the level: no crosshair, no guides.
+- Hover Bovver 2's level end (from its code; owner's report "mowed all the lawn but it kept going" = a missed tile):
+  the lawn is 30 x 36 tiles (map object 0x43f3d8 = {tiles, ?, ?, stride}; a tile's low byte under 4 = uncut grass);
+  0x40f6b6 counts the grass into 0x4358a4 at a level's start, the mower's cut (tile -> 0xff11) takes one off; the level
+  loop (0x41556d) ends when that count is under 1 (or every object is inactive, or 0x4408b8 is set). The level number
+  is 0x4408a0 (50 levels, then "llongyfarchiadau!"); "LEVEL %d" is drawn once into a layer that stays up all level.
+  Test probe in pcvm_test.txt: probe=N logs the count, the uncut tiles and timers every N frames; probe_mow=F mows the
+  lawn at frame F (probe_leave=n leaves n tiles; probe_count sets the count). Checked: count = the lawn always; 3 tiles
+  left keeps a level going. Guides in the black
   either side (as Deflex V's): "LB / A" over a "/", "RB / X" over a "\\" (the owner's correction from play: my first
   guess from frame shots had them the other way round), sized to the bars, none under 40 pixels. Checked in screen grabs of a run: guides in play, none on the menus.
 - Launcher: Kind::Program "deflex" / "hover_bovver_2" (target = the zip, found as the 8-bit images are); PreparePcvm
