@@ -134,6 +134,10 @@ std::vector<Entry> MakeTable() {
       // Frogacuda's TxKLauncher - on the PC shelf too
       {"txk", {{M::PSVita, "PS VITA", {2014, 2}, "Wikipedia, TxK"}, {M::PC, "PC BETA", {2015, 1}, "the TxK VR demo (Tempest Collection)"}},
        kTempest},
+      // Minotaur Rescue VR: Yak & Giles's PC beta 1.01 for the Oculus Rift DK1 (its credits: March 2014; its exe built
+      // 9 May 2014, for the Blackpool 2014 show - its readme); flat screen and pad by our helper
+      {"mino_rescue_vr", {{M::PC, "PC BETA", {2014, 5, 9}, "its exe's build date (readme: Blackpool 2014)"}}, kMinotaur,
+       "OCULUS RIFT DEMO"},
       // Steam
       // (Polybius: first on the PlayStation 4 / PS VR, 9 May 2017 (Wikipedia; the PlayStation Store says the 10th))
       {"polybius", {{M::PC, "PC", {2018, 12, 21}, kSteam}}, 0, "", {2017, 5}, "PLAYSTATION 4 - PS VR"},

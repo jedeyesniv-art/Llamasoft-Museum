@@ -15,6 +15,8 @@ if exist "%~dp0third_party\grpp\CMakeLists.txt" call "%~dp0tools\gridrunner\buil
 rem (each 32-bit helper in its own cmd: vcvars32 on top of vcvars64 again and again overflows the command line, and
 rem the later ones then fail without a word)
 cmd /c ""%~dp0tools\gridrunner\build_grrev_helper.bat"" >nul || exit /b 1
+rem Minotaur Rescue VR's helper (32-bit d3d9.dll): build\mrvr\
+cmd /c ""%~dp0tools\minotaur\build_mrvr.bat"" >nul || exit /b 1
 cmd /c ""%~dp0src\lightsynth\neonrev\build.bat"" >nul || exit /b 1
 rem The Tempest Collection's (folded in 2026-12-14): Space Giraffe's d3d9.dll, Tempest 4000's xinput DLLs, the TxK PC
 rem beta's xinput1_3.dll (32-bit): build\tempest\sg, t4k, txkpc

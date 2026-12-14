@@ -1,0 +1,512 @@
+// mrvr_helper.cpp - Minotaur Rescue VR (Llamasoft, PC beta 1.01, May 2014: Oculus-Minorescue.exe, 32-bit, D3D9)
+// made for flat screens and a pad (owner 2026-12-14). Built as d3d9.dll (tools/minotaur/build_mrvr.bat ->
+// build\mrvr\d3d9.dll), put beside the game's exe: it loads the system's d3d9.dll and forwards Direct3DCreate9 to it,
+// and on load patches the game in memory (the exe on disk is never changed):
+//   - the field of view: the game's D3DXMatrixPerspectiveFovLH / RH imports (d3dx9_43) replaced, the angle ours;
+//   - the pad: the game keeps a PS Vita pad block (engine + 0x368: sticks as floats from +2, buttons at +0x146) that
+//     the PC build never fills; the ship's control mode 3 (the Vita's stick: heading from the stick's vector, auto
+//     fire) reads it. We fill it from XInput and choose mode 3.
+// Findings: NOTES.md "Minotaur Rescue VR". Log: mrvr_helper.log beside the exe.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <d3d9.h>
+
+#include <cmath>
+#include <cstdarg>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+
+namespace {
+
+// ---- log ----
+FILE* g_log = nullptr;
+void Log(const char* fmt, ...) {
+  if (!g_log) {
+    wchar_t path[MAX_PATH];
+    GetModuleFileNameW(nullptr, path, MAX_PATH);
+    std::wstring p(path);
+    p = p.substr(0, p.find_last_of(L"\\/") + 1) + L"mrvr_helper.log";
+    g_log = _wfopen(p.c_str(), L"w");
+    if (!g_log) return;
+  }
+  va_list a;
+  va_start(a, fmt);
+  vfprintf(g_log, fmt, a);
+  va_end(a);
+  fflush(g_log);
+}
+
+// ---- the real d3d9 ----
+HMODULE g_real = nullptr;
+HMODULE Real() {
+  if (!g_real) {
+    wchar_t sys[MAX_PATH];
+    GetSystemDirectoryW(sys, MAX_PATH);   // (a 32-bit process: SysWOW64)
+    g_real = LoadLibraryW((std::wstring(sys) + L"\\d3d9.dll").c_str());
+    if (!g_real) Log("real d3d9.dll not loaded (error %lu)\n", GetLastError());
+  }
+  return g_real;
+}
+
+// ---- patching ----
+void Poke(void* at, const void* bytes, size_t n) {
+  DWORD old = 0;
+  VirtualProtect(at, n, PAGE_EXECUTE_READWRITE, &old);
+  std::memcpy(at, bytes, n);
+  VirtualProtect(at, n, old, &old);
+  FlushInstructionCache(GetCurrentProcess(), at, n);
+}
+
+bool HookImport(const char* dll, const char* name, void* hook, void** real) {
+  auto* base = reinterpret_cast<uint8_t*>(GetModuleHandleW(nullptr));
+  auto* dos = reinterpret_cast<IMAGE_DOS_HEADER*>(base);
+  auto* nt = reinterpret_cast<IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
+  const auto& dir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+  for (auto* imp = reinterpret_cast<IMAGE_IMPORT_DESCRIPTOR*>(base + dir.VirtualAddress); imp->Name; ++imp) {
+    if (_stricmp(reinterpret_cast<char*>(base + imp->Name), dll) != 0) continue;
+    auto* names = reinterpret_cast<IMAGE_THUNK_DATA*>(base + (imp->OriginalFirstThunk ? imp->OriginalFirstThunk
+                                                                                       : imp->FirstThunk));
+    auto* slots = reinterpret_cast<IMAGE_THUNK_DATA*>(base + imp->FirstThunk);
+    for (; names->u1.AddressOfData; ++names, ++slots) {
+      if (IMAGE_SNAP_BY_ORDINAL(names->u1.Ordinal)) continue;
+      auto* by_name = reinterpret_cast<IMAGE_IMPORT_BY_NAME*>(base + names->u1.AddressOfData);
+      if (std::strcmp(reinterpret_cast<char*>(by_name->Name), name) != 0) continue;
+      DWORD old = 0;
+      VirtualProtect(&slots->u1.Function, sizeof(slots->u1.Function), PAGE_READWRITE, &old);
+      *real = reinterpret_cast<void*>(slots->u1.Function);
+      slots->u1.Function = reinterpret_cast<ULONG_PTR>(hook);
+      VirtualProtect(&slots->u1.Function, sizeof(slots->u1.Function), old, &old);
+      return true;
+    }
+  }
+  Log("%s!%s: import not found\n", dll, name);
+  return false;
+}
+
+// The exe we know (its build: the imports' and code's addresses below are this one's)
+bool KnownExe() {
+  auto* base = reinterpret_cast<uint8_t*>(GetModuleHandleW(nullptr));
+  auto* nt = reinterpret_cast<IMAGE_NT_HEADERS*>(base + reinterpret_cast<IMAGE_DOS_HEADER*>(base)->e_lfanew);
+  return nt->FileHeader.Machine == IMAGE_FILE_MACHINE_I386 &&
+         nt->OptionalHeader.AddressOfEntryPoint == 0x2da6c && nt->OptionalHeader.SizeOfImage == 0x4e000;
+}
+
+// The game is built to move (ASLR): its addresses below are as in the file (base 0x400000), moved by Va().
+uintptr_t Va(uintptr_t file_va) { return reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr)) + (file_va - 0x400000); }
+
+template <class T> T& At(void* p, size_t off) { return *reinterpret_cast<T*>(static_cast<uint8_t*>(p) + off); }
+
+// ---- settings (mrvr_helper.txt beside the exe: key=value lines; the launcher writes it) ----
+float g_fov_deg = 60;     // the flat view's vertical angle in play (the game's own: 80, kept for the menus, laid out for it)
+float g_turn = 0.2f;      // how far the heading eases toward the stick each frame (iOS: eased, not instant)
+float g_dead = 0.2f;      // the stick's dead zone
+bool g_flat = true;       // start in the flat view (the game starts in the Rift's two eyes; P switches)
+float g_shot = 4.0f;      // the shots' trail size, times the game's (made for the Rift's view: thin on a flat screen)
+float g_speed = 1.0f;     // the ship's top speed, times ours (ours: 60% of the game's - owner: "reduce the top speed
+                          // by around 40% and then have a slider")
+bool g_invert = false;    // the stick's up / down the other way round when it moves the view (the game's menus)
+bool g_crosshair = false; // the cursor's cross in play (off: owner)
+
+std::wstring SettingsPath() {
+  wchar_t path[MAX_PATH];
+  GetModuleFileNameW(nullptr, path, MAX_PATH);
+  std::wstring p(path);
+  return p.substr(0, p.find_last_of(L"\\/") + 1) + L"mrvr_helper.txt";
+}
+
+// Read at the start, and again whenever the file changes (our menu over the game writes it when it closes).
+void LoadSettings() {
+  FILE* f = _wfopen(SettingsPath().c_str(), L"r");
+  if (!f) return;
+  char line[256];
+  while (fgets(line, sizeof line, f)) {
+    float v = 0;
+    if (sscanf(line, "fov=%f", &v) == 1 && v >= 30 && v <= 110) g_fov_deg = v;
+    else if (sscanf(line, "turn=%f", &v) == 1 && v > 0 && v <= 1) g_turn = v;
+    else if (sscanf(line, "dead=%f", &v) == 1 && v >= 0 && v < 0.9f) g_dead = v;
+    else if (sscanf(line, "shot=%f", &v) == 1 && v >= 1 && v <= 6) g_shot = v;
+    else if (sscanf(line, "speed=%f", &v) == 1 && v >= 0.25f && v <= 2) g_speed = v;
+    else if (sscanf(line, "invert=%f", &v) == 1) g_invert = v != 0;
+    else if (sscanf(line, "crosshair=%f", &v) == 1) g_crosshair = v != 0;
+    else if (!strncmp(line, "view=rift", 9)) g_flat = false;
+  }
+  fclose(f);
+  Log("settings: fov %.0f turn %.2f dead %.2f shot %.1f speed %.2f invert %d crosshair %d\n", g_fov_deg, g_turn, g_dead,
+      g_shot, g_speed, g_invert, g_crosshair);
+}
+
+void ReloadSettingsIfChanged() {
+  static FILETIME last{};
+  WIN32_FILE_ATTRIBUTE_DATA a{};
+  if (!GetFileAttributesExW(SettingsPath().c_str(), GetFileExInfoStandard, &a)) return;
+  if (CompareFileTime(&a.ftLastWriteTime, &last) == 0) return;
+  const bool first = last.dwLowDateTime == 0 && last.dwHighDateTime == 0;
+  last = a.ftLastWriteTime;
+  if (!first) LoadSettings();
+}
+
+// ---- the field of view ----
+// The flat view (P) builds its camera with PerspectiveFovRH at 80 degrees vertical (1.3963): in play ours instead,
+// eased in and out over half a second (g_fov_cur, set each frame by the cursor's update). The Rift view's 125.9
+// degrees (its lenses) and the 45-degree LH ones are left alone.
+using FovFn = void*(WINAPI*)(void*, float, float, float, float);
+FovFn g_fov_lh = nullptr, g_fov_rh = nullptr;
+float g_fov_cur = 80;
+float g_roll = 0;   // the camera's roll (right stick; owner 2026-12-14): turned into the flat camera's projection
+void* WINAPI FovLH(void* out, float fovy, float aspect, float zn, float zf) { return g_fov_lh(out, fovy, aspect, zn, zf); }
+void* WINAPI FovRH(void* out, float fovy, float aspect, float zn, float zf) {
+  if (std::fabs(fovy - 1.3963f) > 0.001f) return g_fov_rh(out, fovy, aspect, zn, zf);
+  void* r = g_fov_rh(out, g_fov_cur * 0.0174533f, aspect, zn, zf);
+  if (g_roll != 0) {   // roll about the view's axis: rows 0 / 1 of (roll * projection), the matrix row-major
+    float* m = static_cast<float*>(out);
+    const float c = std::cos(g_roll), sn = std::sin(g_roll);
+    for (int k = 0; k < 4; ++k) {
+      const float a = m[k], b = m[4 + k];
+      m[k] = c * a + sn * b;
+      m[4 + k] = -sn * a + c * b;
+    }
+  }
+  return r;
+}
+
+// ---- the camera's eye (D3DXMatrixLookAtRH: the flat view's camera) ----
+// The game moves the eye a little with the view (a head on a neck): the camera aims from it.
+struct V3 { float x, y, z; };
+using LookFn = void*(WINAPI*)(void*, const V3*, const V3*, const V3*);
+LookFn g_look_rh = nullptr;
+V3 g_eye{};
+void* WINAPI LookRH(void* out, const V3* eye, const V3* at, const V3* up) {
+  g_eye = *eye;
+  return g_look_rh(out, eye, at, up);
+}
+
+// ---- the pad (XInput) ----
+struct XPad { DWORD packet; WORD buttons; BYTE lt, rt; SHORT lx, ly, rx, ry; };
+using XGetFn = DWORD(WINAPI*)(DWORD, XPad*);
+XGetFn g_xget = nullptr;
+bool g_have_pad = false;
+float g_lx = 0, g_ly = 0, g_rx = 0, g_ry = 0;   // -1..1, up positive
+WORD g_buttons = 0;
+float g_test_x = 0, g_test_y = 0, g_test_rx = 0;
+bool g_test = false;
+int g_frame = 0;
+
+void ReadPad() {
+  if (g_test) {   // MRVR_TEST=x,y: a held stick (0,0: a slow circle) for scripted runs
+    g_have_pad = true;
+    float t = (g_frame / 120) % 4 * 1.5708f;
+    g_lx = (g_test_x || g_test_y) ? g_test_x : std::cos(t);
+    g_ly = (g_test_x || g_test_y) ? g_test_y : std::sin(t);
+    if (g_test_x == 9) {   // (9: up for 4 s - over a pole - then right)
+      const bool up = g_frame % 1200 < 240 + 900;
+      g_lx = up && g_frame < 1700 ? 0.f : 1.f;
+      g_ly = up && g_frame < 1700 ? 1.f : 0.f;
+    }
+    g_rx = g_frame % 600 < 60 ? g_test_rx : 0;   // (a roll for one second in ten)
+    return;
+  }
+  if (!g_xget) {
+    HMODULE x = LoadLibraryW(L"xinput1_4.dll");
+    if (!x) x = LoadLibraryW(L"xinput9_1_0.dll");
+    if (x) g_xget = reinterpret_cast<XGetFn>(GetProcAddress(x, "XInputGetState"));
+    if (!g_xget) return;
+  }
+  g_have_pad = false;
+  g_buttons = 0;
+  for (DWORD i = 0; i < 4; ++i) {
+    XPad st{};
+    if (g_xget(i, &st) != 0) continue;
+    g_have_pad = true;
+    g_lx = st.lx / 32767.f; g_ly = st.ly / 32767.f;
+    g_rx = st.rx / 32767.f; g_ry = st.ry / 32767.f;
+    g_buttons = st.buttons;
+    if (std::fabs(g_lx) > 0.3f || std::fabs(g_ly) > 0.3f || st.buttons) break;   // the first pad in use
+  }
+}
+
+// The pad takes over once it is used (a pad left plugged in does not stop the mouse's gaze play).
+bool g_pad_used = false;
+void NotePadUse() {
+  if (g_have_pad && (g_test || std::fabs(g_lx) > 0.5f || std::fabs(g_ly) > 0.5f || std::fabs(g_rx) > 0.5f ||
+                     std::fabs(g_ry) > 0.5f || g_buttons)) {
+    if (!g_pad_used) Log("pad in use\n");
+    g_pad_used = true;
+  }
+}
+
+float Wrap(float a) {
+  while (a > 3.14159265f) a -= 6.2831853f;
+  while (a < -3.14159265f) a += 6.2831853f;
+  return a;
+}
+
+// ---- the sphere and the camera ----
+// Things are placed at x2 / y2 = their x plus the world's spin (engine + 0xd67), y (ship + 0x111 / 0x119 for the ship;
+// 0x4122b0, 0x412740). In the stick mode the ship's update turns the spin against its sideways speed (0x40e921):
+// the ship stays put and the world turns under it. Seen from the middle of the sphere it is at
+//   Seen(x2, y2) = (cos y2 sin x2, -sin y2, -cos y2 cos x2)
+// (where the game's cursor puts the middle of the view: x = pi - yaw, y = -pitch). The camera is the game's yaw / pitch: forward f = (cos P sin Y, sin P, cos P cos Y), the screen's right
+// R = (-cos Y, 0, sin Y) and up U = (-sin P sin Y, cos P, -sin P cos Y) (the mouse: right lowers Y, up raises P).
+// Our roll r turns the screen: its right is c R - s U, its up s R + c U (c / s of r).
+struct Vec { float x, y, z; };
+Vec Add(Vec a, Vec b, float k = 1) { return {a.x + b.x * k, a.y + b.y * k, a.z + b.z * k}; }
+float Dot(Vec a, Vec b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+Vec Unit(Vec a) {
+  const float n = std::sqrt(Dot(a, a));
+  return n > 1e-6f ? Vec{a.x / n, a.y / n, a.z / n} : Vec{0, 0, -1};
+}
+Vec Seen(float x, float y) { return {std::cos(y) * std::sin(x), -std::sin(y), -std::cos(y) * std::cos(x)}; }
+Vec CamRight(float Y) { return {-std::cos(Y), 0, std::sin(Y)}; }
+Vec CamUp(float Y, float P) { return {-std::sin(P) * std::sin(Y), std::cos(P), -std::sin(P) * std::cos(Y)}; }
+
+// ---- the ship ----
+// The game's ship has four control modes (ship + 0x193d), chosen per level from engine + 0xd6b: 0 / 1 the PC's gaze
+// (the ship chases the cursor), 2 rotate and thrust, 3 the PS Vita's stick (heading = the stick's direction, auto fire).
+// The stick is the Vita pad block (engine + 0x368): floats at +2 / +6. With a pad we choose mode 3 and feed it an
+// eased heading (as iOS turns: toward the stick, the short way round) and a thrust from how far the stick is pushed
+// (its constant 0.1 at 0x43158c, loaded at 0x40f06f, pointed at g_thrust).
+using ThisFn = void(__thiscall*)(void*);
+ThisFn g_ship_update = nullptr, g_cursor_update = nullptr;
+float g_thrust = 0.1f;
+float g_heading = 0;
+bool g_heading_set = false;
+bool g_stick_held = false;          // the left stick out of its dead zone
+float g_manual_roll = 0;            // all the right stick's rolling so far
+float g_held_manual = 0;            // ... when the left stick was pushed
+float g_top_speed = 0;              // the game's own top speed (ship + 0x198d: 0.02), read from the first ship
+int g_ship_frame = -100;
+void* g_ship = nullptr;
+
+bool InPlay() { return g_ship && g_frame - g_ship_frame <= 2; }
+bool PadPlay() { return g_pad_used && InPlay(); }
+
+void __fastcall ShipUpdate(void* ship, void*) {
+  void* engine = At<void*>(ship, 0xf7);
+  g_ship = ship;
+  g_ship_frame = g_frame;
+  if (g_pad_used && engine && At<void*>(engine, 0x368)) {
+    void* pad = At<void*>(engine, 0x368);
+    At<int>(engine, 0xd6b) = 3;
+    At<int>(ship, 0x193d) = 3;
+    if (g_top_speed == 0 && At<float>(ship, 0x198d) > 0) {
+      g_top_speed = At<float>(ship, 0x198d);
+      Log("top speed %.4f\n", g_top_speed);
+    }
+    if (g_top_speed > 0) At<float>(ship, 0x198d) = g_top_speed * 0.6f * g_speed;
+    float m = std::sqrt(g_lx * g_lx + g_ly * g_ly);
+    if (m > 1) m = 1;
+    if (m > g_dead) {
+      // The stick on the screen -> a direction on the sphere -> the game's x / y there. The roll the player gives
+      // the camera (right stick) after the stick was pushed is left out until it is let go (owner: the camera apart
+      // from the ship - rolling it never turns the ship; "reset the relative left stick directions when the player
+      // lets go of the stick", as the old Resident Evil games' cameras). (The camera's own turning as it follows -
+      // its counter-roll near the poles - is kept in: that keeps the stick's directions fixed on the sphere.)
+      if (!g_stick_held) {
+        g_stick_held = true;
+        g_held_manual = g_manual_roll;
+      }
+      const float roll = g_roll - (g_manual_roll - g_held_manual);
+      const float Y = *reinterpret_cast<float*>(Va(0x444050)), P = *reinterpret_cast<float*>(Va(0x443ffc));
+      const Vec R = CamRight(Y), U = CamUp(Y, P);
+      const float c = std::cos(roll), sn = std::sin(roll);
+      const Vec sr = Add({R.x * c, R.y * c, R.z * c}, U, -sn), su = Add({R.x * sn, R.y * sn, R.z * sn}, U, c);
+      const Vec w = Add({sr.x * g_lx, sr.y * g_lx, sr.z * g_lx}, su, g_ly);
+      // Where the ship is drawn: (x2, y2) = ship + 0x111 / 0x119 (its x plus the world's spin), at
+      // p = r (sin x2 cos y2, sin y2, cos x2 cos y2) (0x4122b0). Moving x spins the world under the ship instead
+      // (the Vita's stick mode): the same direction relative to it. So the stick goes into x2's and y2's directions.
+      const float x = static_cast<float>(At<double>(ship, 0x111)), y = static_cast<float>(At<double>(ship, 0x119));
+      // (Seen's derivatives: x2's direction (cos x2, 0, sin x2), times cos y2 - its sign flips past a pole; y2's
+      // (-sin y2 sin x2, -cos y2, sin y2 cos x2))
+      const float ex = Dot(w, {std::cos(x), 0, std::sin(x)}) * (std::cos(y) < 0 ? -1.f : 1.f);
+      const float ey = Dot(w, {-std::sin(y) * std::sin(x), -std::cos(y), std::sin(y) * std::cos(x)});
+      float want = std::atan2(ey, ex);
+      if (!g_heading_set) { g_heading = want; g_heading_set = true; }
+      g_heading = Wrap(g_heading + Wrap(want - g_heading) * g_turn);
+      float t = (m - g_dead) / (1 - g_dead);
+      g_thrust = 0.1f * (0.25f + 0.75f * t);
+      At<float>(pad, 2) = std::cos(g_heading);
+      At<float>(pad, 6) = std::sin(g_heading);
+    } else {
+      g_stick_held = false;
+      At<float>(pad, 2) = 0;
+      At<float>(pad, 6) = 0;
+    }
+    // Shots go from the ship toward the cursor (engine + 0x39c / 0x3a0, from ship + 0x111 / + 0xc: the fire at
+    // 0x40dea0): the gaze aimed them. Here they go where the ship points, as on iOS (the right stick rolls the
+    // camera). The cursor's update sets them again each frame.
+    const float aim = g_heading;
+    if (g_heading_set) {
+      At<float>(engine, 0x39c) = static_cast<float>(At<double>(ship, 0x111) + std::cos(aim) * 0.5);
+      At<float>(engine, 0x3a0) = static_cast<float>(At<double>(ship, 0xc) + std::sin(aim) * 0.5);
+    }
+  }
+  if (g_test && (g_frame % 30) == 0 && engine) {
+    Log("spin %.3f x2 %.3f y2 %.3f\n", At<float>(engine, 0xd67), At<double>(ship, 0x111), At<double>(ship, 0x119));
+    Log("f %d ship state %d mode %d x %.3f y %.3f ang %.3f v %.4f %.4f | yaw %.3f pitch %.3f | stick %.2f %.2f thrust %.3f lim %.3f %.3f | p %.3f %.3f %.3f | view %.3f %.3f %.3f\n",
+        g_frame, At<int>(ship, 0xfb), At<int>(ship, 0x193d), At<double>(ship, 4), At<double>(ship, 0xc),
+        At<double>(ship, 0x5c), At<double>(ship, 0x1c), At<double>(ship, 0x24),
+        *reinterpret_cast<float*>(Va(0x444050)), *reinterpret_cast<float*>(Va(0x443ffc)), g_lx, g_ly, g_thrust, At<float>(ship, 0x1965), At<float>(ship, 0x1969),
+        At<double>(ship, 0xd3), At<double>(ship, 0xdb), At<double>(ship, 0xe3),
+        At<float>(engine, 0x36c), At<float>(engine, 0x370), At<float>(engine, 0x374));
+  }
+  g_ship_update(ship);
+
+}
+
+// The cursor's update runs every frame, menus and play: the pad is read here. The view's turn and tilt are globals
+// (0x444050 yaw, 0x443ffc pitch, what the mouse moves: the cursor sits at x = pi - yaw, y = -pitch). In play the view
+// follows the ship; in the menus the sticks move it as the mouse would (look at an option, then at OK).
+void __fastcall CursorUpdate(void* cursor, void*) {
+  ++g_frame;
+  ReadPad();
+  NotePadUse();
+  if (g_frame == 1 && g_flat) *reinterpret_cast<uint8_t*>(Va(0x443f9f)) = 0;   // the flat view: as P (1 = the Rift's)
+  g_fov_cur += ((InPlay() ? g_fov_deg : 80.f) - g_fov_cur) * 0.08f;
+  if (g_frame % 30 == 0) ReloadSettingsIfChanged();   // (Back: the launcher's menu over the game; it writes the file)
+  float& yaw = *reinterpret_cast<float*>(Va(0x444050));
+  float& pitch = *reinterpret_cast<float*>(Va(0x443ffc));
+  // In play the camera looks at the ship on a light spring (owner: "1:1, with a small amount of bounce on turns"),
+  // anywhere on the sphere: its direction is followed in 3D and turned back into the game's yaw / pitch, the one of
+  // the two (Y, P) / (Y + pi, pi - P) nearer the last, so it goes over the poles without a jump. Near a pole the yaw
+  // swings fast as the ship passes; the camera is counter-rolled by that swing (sin P times it), so the picture
+  // doesn't spin with it and the stick's directions stay put on the sphere.
+  static Vec cam{0, 0, -1}, cam_v{0, 0, 0};
+  static bool cam_on = false;
+  if (PadPlay() && At<int>(g_ship, 0xfb) == 0) {
+    // the ship where it is drawn: x2 / y2 (its x plus the world's spin) at its height r (ship + 0x121), from the
+    // camera's eye (the game moves the eye a little with the view, a head on a neck: the last LookAt's)
+    const float r = static_cast<float>(At<double>(g_ship, 0x121));
+    const Vec want = Unit(Add(Seen(static_cast<float>(At<double>(g_ship, 0x111)), static_cast<float>(At<double>(g_ship, 0x119))),
+                              {g_eye.x, g_eye.y, g_eye.z}, -1.f / (r > 0.1f ? r : 1.f)));
+    if (!cam_on) {
+      cam = {std::cos(pitch) * std::sin(yaw), std::sin(pitch), std::cos(pitch) * std::cos(yaw)};
+      cam_v = {0, 0, 0};
+      cam_on = true;
+    }
+    cam_v = Add(cam_v, Add(want, cam, -1), 0.3f);
+    cam_v = {cam_v.x * 0.6f, cam_v.y * 0.6f, cam_v.z * 0.6f};
+    cam = Unit(Add(cam, cam_v));
+    const float P0 = std::asin(std::fmax(-1.f, std::fmin(1.f, cam.y))), Y0 = std::atan2(cam.x, cam.z);
+    const float P1 = Wrap(3.14159265f - P0), Y1 = Wrap(Y0 + 3.14159265f);
+    const bool alt = std::fabs(Wrap(Y1 - yaw)) + std::fabs(Wrap(P1 - pitch)) < std::fabs(Wrap(Y0 - yaw)) + std::fabs(Wrap(P0 - pitch));
+    const float Y = alt ? Y1 : Y0, P = alt ? P1 : P0;
+    g_roll = Wrap(g_roll - std::sin(P) * Wrap(Y - yaw));
+    yaw = Y;
+    pitch = P;
+    // the right stick rolls the camera (R3: level again)
+    if (std::fabs(g_rx) > g_dead) {
+      const float d = (g_rx - (g_rx > 0 ? g_dead : -g_dead)) / (1 - g_dead) * 0.05f;
+      g_roll = Wrap(g_roll + d);
+      g_manual_roll += d;
+    }
+    if (g_buttons & 0x0080) {   // XINPUT_GAMEPAD_RIGHT_THUMB
+      g_manual_roll -= g_roll;
+      g_roll = 0;
+    }
+  } else {
+    cam_on = false;
+    g_roll *= 0.9f;   // (level again outside play: the menus are laid out upright)
+    if (std::fabs(g_roll) < 0.001f) g_roll = 0;
+  }
+  if (!PadPlay() && g_pad_used && !g_test) {
+    float sx = std::fabs(g_lx) > g_dead ? g_lx : 0;
+    float sy = std::fabs(g_ly) > g_dead ? g_ly : 0;
+    yaw = Wrap(yaw - sx * 0.03f);
+    pitch += (g_invert ? -sy : sy) * 0.03f;
+  }
+  if (!PadPlay()) {   // (the mouse's limits, outside play; in play the view goes wherever the ship does)
+    if (pitch > 1.5393f) pitch = 1.5393f;
+    if (pitch < -1.5393f) pitch = -1.5393f;
+  }
+  g_cursor_update(cursor);
+}
+
+// ---- the shots ----
+// Things with trails (ship, rocks, shots) are drawn by 0x412920: a point sprite per trail position, sized from
+// 24 (the float at 0x432ee0, loaded at 0x41296d) down to nothing. The load is pointed at g_trail_size, which is 24
+// except while a shot (basicShot's vtable slot 2) draws.
+using DrawFn = void(__thiscall*)(void*, void*);
+DrawFn g_shot_draw = nullptr;
+float g_trail_size = 24.0f;
+
+void __fastcall ShotDraw(void* shot, void*, void* list) {
+  g_trail_size = 24.0f * g_shot;
+  g_shot_draw(shot, list);
+  g_trail_size = 24.0f;
+}
+
+// ---- the crosshair ----
+// pcursor's draw (vtable slot 3): skipped in play unless asked for (the game's menus keep it: it is what picks).
+using CursorDrawFn = void(__thiscall*)(void*, void*);
+CursorDrawFn g_cursor_draw = nullptr;
+void __fastcall CursorDraw(void* cursor, void*, void* list) {
+  if (InPlay() && !g_crosshair) return;
+  g_cursor_draw(cursor, list);
+}
+
+void Install() {
+  if (const char* t = getenv("MRVR_TEST")) { g_test = true; sscanf(t, "%f,%f,%f", &g_test_x, &g_test_y, &g_test_rx); }
+  if (!KnownExe()) { Log("not the Minotaur Rescue VR 1.01 exe: nothing patched\n"); return; }
+  LoadSettings();
+  HookImport("d3dx9_43.dll", "D3DXMatrixPerspectiveFovLH", reinterpret_cast<void*>(&FovLH), reinterpret_cast<void**>(&g_fov_lh));
+  HookImport("d3dx9_43.dll", "D3DXMatrixPerspectiveFovRH", reinterpret_cast<void*>(&FovRH), reinterpret_cast<void**>(&g_fov_rh));
+  HookImport("d3dx9_43.dll", "D3DXMatrixLookAtRH", reinterpret_cast<void*>(&LookRH), reinterpret_cast<void**>(&g_look_rh));
+  // astShip's and pcursor's vtables (RTTI .?AVastShip@@ / .?AVpcursor@@): slot 1 their updates
+  void** ship_vt = reinterpret_cast<void**>(Va(0x4326d4));
+  void** cursor_vt = reinterpret_cast<void**>(Va(0x4324fc));
+  g_ship_update = reinterpret_cast<ThisFn>(ship_vt[1]);
+  g_cursor_update = reinterpret_cast<ThisFn>(cursor_vt[1]);
+  void* hook = reinterpret_cast<void*>(&ShipUpdate);
+  Poke(&ship_vt[1], &hook, sizeof hook);
+  hook = reinterpret_cast<void*>(&CursorUpdate);
+  Poke(&cursor_vt[1], &hook, sizeof hook);
+  g_cursor_draw = reinterpret_cast<CursorDrawFn>(cursor_vt[3]);
+  hook = reinterpret_cast<void*>(&CursorDraw);
+  Poke(&cursor_vt[3], &hook, sizeof hook);
+  // the stick mode's thrust: fld dword [0x43158c] at 0x40f06f -> fld dword [g_thrust]
+  auto* fld = reinterpret_cast<uint8_t*>(Va(0x40f06f));
+  if (fld[0] == 0xd9 && fld[1] == 0x05) {
+    float* to = &g_thrust;
+    Poke(fld + 2, &to, sizeof to);
+  } else {
+    Log("thrust load not where expected\n");
+  }
+  auto* size_load = reinterpret_cast<uint8_t*>(Va(0x41296d));
+  void** shot_vt = reinterpret_cast<void**>(Va(0x432734));
+  if (size_load[0] == 0xd9 && size_load[1] == 0x05) {
+    float* to = &g_trail_size;
+    Poke(size_load + 2, &to, sizeof to);
+    g_shot_draw = reinterpret_cast<DrawFn>(shot_vt[2]);
+    hook = reinterpret_cast<void*>(&ShotDraw);
+    Poke(&shot_vt[2], &hook, sizeof hook);
+  } else {
+    Log("trail size load not where expected\n");
+  }
+  Log("installed\n");
+}
+
+}  // namespace
+
+extern "C" {
+
+IDirect3D9* WINAPI Direct3DCreate9(UINT sdk) {
+  using Fn = IDirect3D9*(WINAPI*)(UINT);
+  static auto f = Real() ? reinterpret_cast<Fn>(GetProcAddress(Real(), "Direct3DCreate9")) : nullptr;
+  return f ? f(sdk) : nullptr;
+}
+
+HRESULT WINAPI Direct3DCreate9Ex(UINT sdk, IDirect3D9Ex** out) {
+  using Fn = HRESULT(WINAPI*)(UINT, IDirect3D9Ex**);
+  static auto f = Real() ? reinterpret_cast<Fn>(GetProcAddress(Real(), "Direct3DCreate9Ex")) : nullptr;
+  return f ? f(sdk, out) : E_FAIL;
+}
+
+}  // extern "C"
+
+BOOL WINAPI DllMain(HINSTANCE, DWORD reason, LPVOID) {
+  if (reason == DLL_PROCESS_ATTACH) Install();
+  return TRUE;
+}

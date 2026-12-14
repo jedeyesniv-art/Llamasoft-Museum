@@ -1821,3 +1821,51 @@ module, Deflex V's bat and ball, 3D Labyrinth's corridor.
 - Tested on scratch clones (C:\Tempest2k and this repo, cloned; neither touched): a fix to t3k_main.cpp (a file we
   edited) merged beside our edit; a new file came over; CMakeLists went to the by-hand patch; a fix to the very line
   we changed came out as an ordinary <<<<<<< ours / theirs conflict.
+
+## Minotaur Rescue VR (2014 PC beta, folded in 2026-12-14)
+- Yak & Giles's Oculus Rift DK1 demo, PC BETA 1.01 (credits "March 2014"; exe built 9 May 2014, for the Blackpool 2014
+  show). The owner's copy in Minotaur\MinotaurRescueVR (not in git). 32-bit, D3D9 + D3DX9_43, FMOD; ASLR (addresses
+  below are the file's, base 0x400000). Licence CC BY-NC-ND 3.0 (shipping: the owner's call).
+- Our helper: src/minotaur/mrvr/mrvr_helper.cpp -> build\mrvr\d3d9.dll (tools/minotaur/build_mrvr.bat, from build.bat);
+  the launcher's tile (src/minotaur/mrvr/mrvr.cpp) copies it beside the exe and writes mrvr_helper.txt (fov, shot).
+  Log: mrvr_helper.log beside the exe. MRVR_TEST=x,y[,rx] = a held stick for scripted runs (and a per-second log).
+- Found in the exe:
+  - View: yaw float at 0x444050, pitch at 0x443ffc (what the mouse moves, 1/360 rad per pixel; pitch clamped
+    +-1.539 there only). The cursor sits at x = pi - yaw, y = -pitch. Flat / Rift view: byte 0x443f9f (1 = Rift, P
+    toggles). Q: WM_CHAR 'q' frees sound and D3D and quits.
+  - Camera: PerspectiveFovRH, 80 deg vertical in the flat view (1.3963), 125.9 in the Rift's.
+  - astShip (vtable 0x4326d4, update slot 1 = 0x40e590): control mode at ship + 0x193d, from engine + 0xd6b per level
+    (engine = ship + 0xf7). 0 / 1 gaze (the ship chases the cursor: the "elastic"), 2 rotate and thrust, 3 the PS Vita's
+    stick: the pad block at engine + 0x368 (floats +2 / +6 the left stick, buttons +0x146), never filled on PC;
+    heading = the stick's direction, thrust a constant 0.1 (0x43158c, loaded at 0x40f06f), auto fire. Ship x / y are
+    angles on the sphere (doubles +4 / +0xc, velocity +0x1c / +0x24, angle +0x5c; 3D position +0xd3/db/e3 - the view
+    points at minus it). Mode 2's height band (+0x1965 / 0x1969: 0.96 / -0.66) does not bind mode 3.
+  - Where things are drawn (0x4122b0 / 0x412740): at x2 = x plus the world's spin (engine + 0xd67, a float), y2 = y
+    (the ship's: + 0x111 / 0x119), 3D r (sin x2 cos y2, sin y2, cos x2 cos y2) - drawn turned half a turn about X:
+    from the view it is at Seen(x2, y2) = (cos y2 sin x2, -sin y2, -cos y2 cos x2), where the cursor puts the middle
+    of the view (x = pi - yaw, y = -pitch). In the stick mode the ship's update turns the spin against its sideways
+    speed (0x40e921: spin -= ratio * x velocity): the ship stays put and the world turns under it. A camera following
+    x itself turned as well - the "camera loses the ship" moving sideways (owner 2026-12-14). Top speed: ship + 0x198d
+    (0.02).
+  - Fire (0x40dea0): toward the cursor (engine + 0x39c / 0x3a0, from ship + 0x111 / + 0xc).
+  - Trails (ship, rocks, shots): 0x412920, a point sprite per trail position sized 24 (0x432ee0, loaded at 0x41296d)
+    down to 0; the shader halves it to pixels. basicShot's vtable 0x432734 (draw slot 2).
+  - pcursor (vtable 0x4324fc, update slot 1) runs every frame, menus and play: the helper's per-frame hook.
+- What the helper does (owner 2026-12-14): starts in the flat view; FOV 80 on the menus (laid out for it), eased to 60
+  in play (setting fov); pad: mode 3 fed an iOS-like eased heading (turn 0.2 a frame, the short way) and a thrust from
+  the push (dead 0.2, 25-100%); top speed 60% of the game's times the speed setting (owner: "reduce the top speed by
+  around 40% and then have a slider"); shots fired where the ship points; the camera follows the ship where it is
+  drawn (Seen(x2, y2), from the game's eye - LookAtRH's: it moves a little with the view, a head on a neck) in 3D on
+  a light spring, no pole limit (owner: "moving freely around the sphere looks awesome"), as yaw / pitch the nearer of
+  the two ways to write it, counter-rolled by the yaw's swing near a pole; the right stick rolls the camera (a roll in
+  the projection; R3 levels it); the left stick's screen directions go onto the sphere at the ship (x2 / y2), the
+  player's own rolling since the stick was pushed left out until it is let go, so rolling never turns the ship (owner:
+  as old Resident Evil cameras); the crosshair hidden in play (setting crosshair, default off: pcursor's draw, vtable
+  slot 3); menus: the left stick moves the view (look at an option, then OK; setting invert). Shots' trail 4x
+  (setting shot). The pad takes over once used; mouse gaze play is unchanged without it. The helper reads
+  mrvr_helper.txt again when it changes.
+- Our menu over it (Back / Esc, as the other hosted games): Ship (top speed 0.5-1.5x), View (invert up / down, crosshair,
+  field of view 40-90, shot trails 1-6x): mrvr_* settings, written to mrvr_helper.txt on Resume. Return to launcher
+  sends the game its Q (it ignores WM_CLOSE): it quits in about a second.
+- Checked by script (MRVR_TEST): the ship within ~10 px of the middle flying sideways, up over a pole and on sideways
+  past it; the speed cap (0.012); the menu over the game (--autostart=mino_rescue_vr --game-menu-at=12).

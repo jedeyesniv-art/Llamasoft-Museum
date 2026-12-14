@@ -63,6 +63,7 @@
 #include "launcher_view.h"
 #include "menu.h"
 #include "minotaur/minotaur.h"
+#include "minotaur/mrvr/mrvr.h"
 #include "lightsynth/ls_tiles.h"
 #include "tempest/tempest_tiles.h"
 #include "runlog.h"
@@ -846,6 +847,8 @@ std::vector<Game> MakeGames(const fs::path& base) {
       {"mino_fiveaday", "FIVE A DAY", "LLAMASOFT", Kind::Program, "touchhle\\touchHLE.exe"},
       {"mino_superoxwars", "SUPER OX WARS", "LLAMASOFT", Kind::Program, "touchhle\\touchHLE.exe"},
       {"mino_goatup2", "GOAT UP 2", "LLAMASOFT", Kind::Program, "touchhle\\touchHLE.exe"},
+      // Minotaur Rescue VR (PC beta, 2014; src/minotaur/mrvr: its exe in Minotaur\MinotaurRescueVR with our helper)
+      {"mino_rescue_vr", "MINOTAUR RESCUE VR", "LLAMASOFT", Kind::Program, "Oculus-Minorescue.exe"},
       {"gr2018", "GRIDRUNNER 2018", "LLAMASOFT", Kind::Steam, "906110",
        L"MinotaurArcade.exe"},
       {"t4k", "TEMPEST 4000", "LLAMASOFT - ATARI", Kind::Steam, "688140", L"Tempest4000.exe"},
@@ -909,7 +912,7 @@ std::vector<Game> MakeGames(const fs::path& base) {
         x.editions.assign(std::begin(kSgrEditions), std::end(kSgrEditions));
         x.missing = {HaveStDisk(base) ? "" : "Llamatron ST.msa", HaveAmigaDisk(base) ? "" : "the Amiga disk (.adf or .zip)"};
       }
-      x.host_menu = std::strcmp(x.id, "grpp") == 0 || IsPcvm(x.id) ||
+      x.host_menu = std::strcmp(x.id, "grpp") == 0 || IsPcvm(x.id) || std::strcmp(x.id, mrvr::kId) == 0 ||
                     minotaur::Find(x.id);
       if (ttiles::IsTile(x.id)) {   // (the Tempest fold: each version's own needs, shown by ViewEntries)
         for (const ttiles::Version& v : ttiles::Versions(x.id)) x.editions.push_back({v.id, v.name, "", v.art});
@@ -930,6 +933,10 @@ std::vector<Game> MakeGames(const fs::path& base) {
       } else if (const minotaur::Game* m = minotaur::Find(x.id)) {
         std::string help;
         x.status = minotaur::Missing(base, *m, &help);
+        if (!x.status.empty()) x.help = {help};
+      } else if (std::strcmp(x.id, mrvr::kId) == 0) {
+        std::string help;
+        x.status = mrvr::Missing(base, &help);
         if (!x.status.empty()) x.help = {help};
       } else if (IsPcvm(x.id)) {
         if (PcvmZip(x, base).empty()) {
@@ -1517,7 +1524,8 @@ int main(int argc, char** argv) {
       ttiles::Prepare(base, g.id, k >= 0 && k < int(g.editions.size()) ? g.editions[k].id : "", &tc, &err);
       args = tc.args;
     }
-    const bool ours = std::strcmp(g.id, "grpp") != 0 && !mino && !(lst && !lst->ours) && !(tempest && !tc.ours);
+    const bool vr = std::strcmp(g.id, mrvr::kId) == 0;
+    const bool ours = std::strcmp(g.id, "grpp") != 0 && !vr && !mino && !(lst && !lst->ours) && !(tempest && !tc.ours);
     if (mino) args = minotaur::Args(base, *mino);   // (touchHLE: the IPA, its options, ours; saves userdata\minotaur)
     if (std::strcmp(g.id, "grpp") == 0) {
       std::error_code ec;
@@ -1544,9 +1552,9 @@ int main(int argc, char** argv) {
     std::error_code lec;
     fs::create_directories(base / "userdata" / "logs", lec);
     fs::path exe = tempest ? tc.exe : base / g.target;
-    if (IsPcvm(g.id)) {
+    if (vr || IsPcvm(g.id)) {
       std::string err;
-      exe = PreparePcvm(g, base, &err);
+      exe = vr ? mrvr::Prepare(base, &err) : PreparePcvm(g, base, &err);
       if (exe.empty()) {
         Note("%s: %s\n", g.id, err.c_str());
         starting.clear();
@@ -1994,6 +2002,10 @@ int main(int argc, char** argv) {
         AddGrrevSettings(p);   // (applied when it resumes: the helper reads its file again)
       }
       else if (std::strcmp(g.id, "grpp") == 0) menu::SetAccent(1.f, 90 / 255.f, 170 / 255.f);
+      else if (std::strcmp(g.id, mrvr::kId) == 0) {   // (applied on Resume: the helper reads its file again)
+        menu::SetAccent(120 / 255.f, 1.f, 60 / 255.f);
+        mrvr::AddSettings(p);
+      }
       else if (IsPcvm(g.id)) {   // (applied on Resume: pcvm reads pcvm.txt again when its window is back in front)
         if (std::strcmp(g.id, "deflex") == 0) menu::SetAccent(1.f, 60 / 255.f, 170 / 255.f);
         else menu::SetAccent(120 / 255.f, 230 / 255.f, 90 / 255.f);
@@ -2163,6 +2175,8 @@ int main(int argc, char** argv) {
       WriteGrrevSettings();
     if (starting_i >= 0 && starting_i < int(games.size()) && IsPcvm(games[starting_i].id))
       WritePcvmSettings(games[starting_i], base);
+    if (starting_i >= 0 && starting_i < int(games.size()) && std::strcmp(games[starting_i].id, mrvr::kId) == 0)
+      mrvr::WriteSettings(base);
     install_launcher_menu();
     game_menu = false;
     if (game_menu_tex) SDL_DestroyTexture(game_menu_tex), game_menu_tex = nullptr;
@@ -2190,6 +2204,8 @@ int main(int argc, char** argv) {
     }
     game_restart = how == 1 ? starting_i : -1;
     starting = how == 1 ? "RESTARTING " + std::string(games[starting_i].title) + "..." : "RETURNING TO THE LAUNCHER...";
+    if (gw && std::strcmp(games[starting_i].id, mrvr::kId) == 0)
+      PostMessageW(gw, WM_CHAR, 'q', 0);   // (Minotaur Rescue VR quits on Q: its sound and Direct3D freed first)
     if (gw) PostMessageW(gw, WM_CLOSE, 0, 0);
     game_closing_until = SDL_GetTicksNS() + 5000000000ull;
     Note("closing the game (%s)\n", how == 1 ? "restart" : "back to the launcher");

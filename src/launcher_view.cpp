@@ -36,6 +36,7 @@ const Style kStyles[] = {
     {"grpp", {1.f, 90 / 255.f, 170 / 255.f}, 0.8f},           // Gridrunner++
     {"grrev", {80 / 255.f, 200 / 255.f, 1.f}, 1.0f},          // Gridrunner Revolution
     {"mino_gridrunner", {120 / 255.f, 1.f, 230 / 255.f}, 0.5f},   // Gridrunner iOS (the Minotaur Project's tile)
+    {"mino_rescue_vr", {120 / 255.f, 1.f, 60 / 255.f}, 0.5f},     // Minotaur Rescue VR: its ship's green
     {"gr2018", {1.f, 80 / 255.f, 80 / 255.f}, 0.6f},          // Gridrunner (2018, Minotaur Arcade)
     {"more", {1.f, 190 / 255.f, 60 / 255.f}, 0.35f},          // MORE LLAMASOFT: llama gold
     // The Bootleg Llamasoft Collection's games (placeholders until each gets its own look)
