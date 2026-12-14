@@ -238,6 +238,7 @@ void HbA8OptionsText();
 void BxTexts();         // (Batalyx's title and Psychedelia's key line: the same)
 void MllNameText();     // (Metagalactic Llamas' name entry: the same)
 void MamaTitleArrow();  // (Mama Llama's title: the settings' arrow)
+void LzTitleArrow();    // (Laser Zone C64's title: the options' arrow)
 uint8_t* WritableRam();  // (native or VICE's RAM: below)
 extern int g_frame_now;
 
@@ -602,6 +603,10 @@ void SetButtons(uint16_t b) {
   g_buttons = b;
   if (g_native) g_m->set_joystick(b); else lr::SetButtons(b);
 }
+// A second joystick (games8::SecondStick's games; C64 port 2 beside port 1): native c64lite or the core's port 1.
+void SetButtons2(uint16_t b) {
+  if (g_native) c64lite::SetJoystick(2, b); else lr::SetButtons2(b);
+}
 // Enhanced mode (setting enhanced, the menu's ENHANCED section): off = every addition of ours off - the original look
 // and pace, the laser's slowdown, no run-ahead, the original ship control, no intro skip, the status line cycling,
 // normal input lag, a plain 8-way stick. (The emulated versions: our controls as before.)
@@ -932,6 +937,7 @@ void RunFrame() {
   BxTexts();
   MllNameText();
   MamaTitleArrow();
+  LzTitleArrow();
   if (g_native) {   // (the settings may change in the menu)
     games8::SlowRule slow{};
     if (games8::NativeSlowable(*g_ver, &slow)) {
@@ -2058,6 +2064,50 @@ void MamaTitleStep(float sx, float sy, int pdx, int pdy, uint32_t pad_held) {
   }
 }
 
+// Laser Zone C64's title (owner 2026-12-14: "options on the menu screen that we can't get with the pad"): F1 SOLO /
+// COMPETITION (row 9), F3 INDIVIDUAL / CO OPERATIVE (11), F5 LEVEL 1-9 (13), F7 JOYSTICKS 1-2 (15), then PRESS FIRE
+// TO BEGIN (18) - j92A1 reads $C5, steps the option and waits for the key's release. An arrow (LzTitleArrow) in
+// column 4 (column 1 for BEGIN); up / down move it, A on an option types its key (held until its text changes), A on
+// BEGIN is fire. It starts on BEGIN, so A starts the game as before.
+struct LzOption { int row, col; unsigned key; uint16_t watch; };
+constexpr LzOption kLzOptions[5] = {{9, 4, RETROK_F1, 0x0572},  {11, 4, RETROK_F3, 0x05C2}, {13, 4, RETROK_F5, 0x061D},
+                                    {15, 4, RETROK_F7, 0x066D}, {18, 1, 0, 0}};
+int g_lz_sel = 4;
+bool LzTitleShown() {
+  if (!g_ver || std::string(g_ver->game) != "laser_zone" || g_ver->system != games8::System::C64 || !emu::CanPeek())
+    return false;
+  return emu::Peek(0x0400 + 9 * 40 + 6) == 0x06 && emu::Peek(0x0400 + 9 * 40 + 7) == 0x31 &&
+         emu::Peek(0x0400 + 9 * 40 + 8) == 0x3A;   // "F1:" (from column 6)
+}
+// The font's '>' is a thin bar, so the arrow is a glyph of ours (a solid triangle, the font's weight) in code $7F - blank
+// and unused on the title and in play - of the charset at $2000, while the title shows; its bytes put back after.
+constexpr uint8_t kLzArrowCode = 0x7F;
+constexpr uint8_t kLzArrow[8] = {0x30, 0x38, 0x3C, 0x3E, 0x3C, 0x38, 0x30, 0x00};
+uint8_t g_lz_glyph_was[8];
+bool g_lz_glyph_set = false;
+void LzTitleArrow() {
+  uint8_t* ram = WritableRam();
+  if (!ram) return;
+  uint8_t* glyph = ram + 0x2000 + kLzArrowCode * 8;
+  if (!LzTitleShown()) {
+    if (g_lz_glyph_set) std::memcpy(glyph, g_lz_glyph_was, 8), g_lz_glyph_set = false;
+    return;
+  }
+  if (!g_lz_glyph_set) std::memcpy(g_lz_glyph_was, glyph, 8), g_lz_glyph_set = true;
+  std::memcpy(glyph, kLzArrow, 8);
+  for (int i = 0; i < 5; ++i)
+    ram[0x0400 + kLzOptions[i].row * 40 + kLzOptions[i].col] = i == g_lz_sel ? kLzArrowCode : 0x20;
+}
+struct LzTitle { int dir = 0, held = 0; } g_lzt;
+void LzTitleStep(float sy, int pdy) {
+  if (!LzTitleShown()) { g_lzt = LzTitle{}; return; }
+  const int d = pdy ? pdy : (std::fabs(sy) > 0.5f ? (sy < 0 ? -1 : 1) : 0);
+  bool act = false;
+  if (d != g_lzt.dir) g_lzt.dir = d, g_lzt.held = 0, act = d != 0;
+  else if (d && ++g_lzt.held >= 14) act = (g_lzt.held - 14) % 6 == 0;
+  if (act) g_lz_sel = (g_lz_sel + d + 5) % 5;
+}
+
 int BxScreen();
 bool MamaPickHolds();   // (the map's pick a square: a route drawn or slides under way - Y / B are its own then)
 ScreenPad CurrentScreenPad() {
@@ -2091,6 +2141,12 @@ ScreenPad CurrentScreenPad() {
     // a wave: F7 aborts it (s498A: one of the aborts a6E9C spent, the warp node opened - walk into it to leave)
     static const PadKey k[] = {{kPadY, RETROK_F7, 0x6E9C, 30}};
     return {k, 1, kPadY};
+  }
+  if (game == "laser_zone" && LzTitleShown() && g_lz_sel < 4) {   // (A on an option: its key; on BEGIN: fire)
+    static PadKey k[] = {{kPadA, 0, 0, 40}};
+    k[0].key = kLzOptions[g_lz_sel].key;
+    k[0].watch = kLzOptions[g_lz_sel].watch;
+    return {k, 1, kPadA};
   }
   if (game == "sheep_in_space") {
     // the opening screen (row 13 "DESIGN AND PROGRAMMING BY JEFF"): fire does nothing there - F7 (Start's key) opens
@@ -2786,6 +2842,54 @@ uint32_t PadDirections(SDL_Gamepad* pad) {
   return y > 0 ? kPadDown : kPadUp;
 }
 
+// Laser Zone C64's second joystick (owner 2026-12-14: "both, right stick and a second pad"). The game reads two ports
+// for its two guns: s8363 reads $DC00 + $0F into $0D and $DC00 + $10 into $11 (0: port 2, 1: port 1); j9070 sets them
+// per mode - SOLO both 1; COMPETITION with JOYSTICKS 2: player 2's turn both 0; CO OPERATIVE $0F 1 / $10 0, a gun a
+// stick. Port 2 gets:
+//   - a second controller, if one is connected: its left stick / d-pad and fire (its own bindings); the first pad stays
+//     player 1's (pads::HoldCurrent - player 2's presses don't take its slot);
+//   - else, co-operative: the first pad's right stick, fire on RB / RT (which then fire only that gun); a turn on port 2
+//     alone: the first pad itself.
+uint16_t LaserZoneSecondStick(SDL_Gamepad* pad, uint16_t b, uint32_t raw_held) {
+  if (!g_ver || std::string(g_ver->game) != "laser_zone" || g_ver->system != games8::System::C64 || !emu::CanPeek())
+    return b;
+  SDL_Gamepad* pad2 = pad ? pads::Other(pad) : nullptr;
+  pads::HoldCurrent(pad2 != nullptr);
+  const bool title = LzTitleShown();
+  const int p0 = emu::Peek(0x0F), p1 = emu::Peek(0x10);
+  const bool coop = !title && p0 != p1, port2_only = !title && p0 == 0 && p1 == 0;
+  uint16_t b2 = 0;
+  if (pad2) {
+    const uint32_t h2 = controls::Held(pad2);
+    const float x = SDL_GetGamepadAxis(pad2, SDL_GAMEPAD_AXIS_LEFTX) / 32767.f;
+    const float y = SDL_GetGamepadAxis(pad2, SDL_GAMEPAD_AXIS_LEFTY) / 32767.f;
+    b2 = PlainDirections(x, y);   // (StickDirections' pulses are player 1's state: one stick only)
+    if (SDL_GetGamepadButton(pad2, SDL_GAMEPAD_BUTTON_DPAD_UP)) b2 |= 1u << lr::UP;
+    if (SDL_GetGamepadButton(pad2, SDL_GAMEPAD_BUTTON_DPAD_DOWN)) b2 |= 1u << lr::DOWN;
+    if (SDL_GetGamepadButton(pad2, SDL_GAMEPAD_BUTTON_DPAD_LEFT)) b2 |= 1u << lr::LEFT;
+    if (SDL_GetGamepadButton(pad2, SDL_GAMEPAD_BUTTON_DPAD_RIGHT)) b2 |= 1u << lr::RIGHT;
+    if (controls::FnHeld(h2, kFire)) b2 |= 1u << lr::B;
+  } else if (coop) {
+    float rx = 0, ry = 0;
+    if (pad) {
+      rx = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_RIGHTX) / 32767.f;
+      ry = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_RIGHTY) / 32767.f;
+    }
+    for (const auto& s : g_rsticks)
+      if (g_frame_now >= s.frame && g_frame_now < s.frame + s.len) rx = s.x, ry = s.y;
+    b2 = PlainDirections(rx, ry);
+    constexpr uint32_t kRight = 1u << 5 | 1u << 7;   // RB, RT
+    if (raw_held & kRight) {
+      b2 |= 1u << lr::B;
+      if (!controls::FnHeld(raw_held & ~kRight, kFire)) b &= uint16_t(~(1u << lr::B));   // (only that gun)
+    }
+  } else if (port2_only) {
+    b2 = b;
+  }
+  emu::SetButtons2(b2);
+  return b;
+}
+
 uint16_t ReadPad(SDL_Gamepad* pad, const bool* keys) {
   uint16_t b = 0;
   if (g_ver->system == games8::System::Amiga) return AmigaMouse(pad);
@@ -2905,10 +3009,12 @@ uint16_t ReadPad(SDL_Gamepad* pad, const bool* keys) {
       if (g_frame_now >= s.frame && g_frame_now < s.frame + s.len) rx = s.x, ry = s.y;
     b = MamaTwinStick(b, rx, ry);
   }
-  MamaTitleStep(stick_x, stick_y, pad_dx, pad_dy, raw_held);   // (LB's value set before the frame reads its key)
+  MamaTitleStep(stick_x, stick_y, pad_dx, pad_dy, raw_held);
+  LzTitleStep(stick_y, pad_dy);   // (LB's value set before the frame reads its key)
   if (std::string(g_ver->game) == "metagalactic_llamas")
     b = MllNameStick(b, stick_x, stick_y, pad_dx, pad_dy, fn_held(kFire) || start);
   b = SyncroCursor(b);
+  b = LaserZoneSecondStick(pad, b, raw_held);
   LogInput(stick_x, stick_y, pad_dx, pad_dy, b);
   (void)keys;   // the keyboard goes to the machine itself (KeyHeld)
   return b;

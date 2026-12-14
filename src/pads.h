@@ -14,6 +14,10 @@ namespace pads {
 
 void HandleEvent(const SDL_Event& e);
 SDL_Gamepad* Current();
+// Another connected controller than `first` (the first such, in connection order; null: none) - a second player's.
+SDL_Gamepad* Other(SDL_Gamepad* first);
+// While held, auto doesn't follow the last-used controller: a second player's presses don't take the first's slot.
+void HoldCurrent(bool hold);
 // The menu's "Controller" choice: Any (last used) + every connected controller by name (and the saved one when it
 // is not connected). Its menu::Item::refresh.
 void FillChoice(menu::Item& item);

@@ -52,6 +52,7 @@ template <typename Def> void RememberDefaults(const Def* d) {
 }
 bool g_options_changed = false;
 uint16_t g_buttons = 0;
+uint16_t g_buttons2 = 0;   // (port 1: SetButtons2)
 bool (*g_keyboard)(unsigned) = nullptr;
 // The core's keyboard callback (vice-libretro takes ordinary keys only through it): each frame, a key that went down
 // or up since the last is sent to it.
@@ -362,6 +363,10 @@ size_t AudioBatchCb(const int16_t* d, size_t frames) {
 void InputPollCb() {}
 int16_t InputStateCb(unsigned port, unsigned device, unsigned index, unsigned id) {
   if (device == RETRO_DEVICE_KEYBOARD) return g_keyboard && g_keyboard(id) ? 1 : 0;   // (Fuse reads it on port 3)
+  if (port == 1 && device == RETRO_DEVICE_JOYPAD) {   // (the second joystick: SetButtons2)
+    if (id == RETRO_DEVICE_ID_JOYPAD_MASK) return int16_t(g_buttons2);
+    return id < 16 ? (g_buttons2 >> id) & 1 : 0;
+  }
   if (port != 0) return 0;
   if (device == RETRO_DEVICE_JOYPAD) {
     if (id == RETRO_DEVICE_ID_JOYPAD_MASK) return int16_t(g_buttons);
@@ -485,6 +490,7 @@ void Unload() {
 }
 
 void SetButtons(uint16_t buttons) { g_buttons = buttons; }
+void SetButtons2(uint16_t buttons) { g_buttons2 = buttons; }
 void SetKeyboard(bool (*f)(unsigned)) { g_keyboard = f; }
 void SetPortDevices(const std::vector<unsigned>& devices) { g_port_devices = devices; }
 void SetTouch(bool down, float x, float y) {

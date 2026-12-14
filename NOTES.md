@@ -129,6 +129,27 @@ Our disassembly: disasm/laserzone_c64.asm (not in git):
   original picture over 11001 frames of busy play. Sound: per-second RMS as VICE's.
 - Palette: VICE's default differs from c64lite's Pepto (as in the Gridrunner Collection): same pixels, other RGB.
 
+## Laser Zone C64: the title's options on the pad (owner 2026-12-14)
+"Options on the menu screen that we can't get with the pad": F1 SOLO / COMPETITION (row 9, text from $0572), F3
+INDIVIDUAL / CO OPERATIVE (row 11, $05C2), F5 LEVEL 1-9 (row 13, $061D), F7 JOYSTICKS 1-2 (row 15, $066D) - j92A1
+reads $C5, steps one, waits for the key's release. retro8 (both versions, any setting): an arrow in column 4 beside
+each (column 1 beside PRESS FIRE TO BEGIN, where it starts); up / down move it (held: repeats), A on an option types
+its key (held until its text changes), A on BEGIN is fire as before. The font's '>' is a thin bar, so the arrow is our
+glyph (a solid triangle) in code $7F of the charset at $2000 (blank, unused on the title and in play) while the title
+shows, its bytes put back when it goes. Checked native + emulated: F7 -> 2, F5 twice -> 3, back down, A -> play.
+- The second joystick (owner: "both, right stick and a second pad"). s8363 reads $DC00 + $0F into $0D (the bottom gun:
+  left / right, fire) and $DC00 + $10 into $11 (the right-hand gun: up / down, fire); 0 = port 2, 1 = port 1. j9070:
+  SOLO both 1; COMPETITION with JOYSTICKS 2, player 2's turn both 0; CO OPERATIVE $0F 1 / $10 0 (a gun a stick; F3 to
+  co-op sets JOYSTICKS 2 itself). Until now nothing reached port 2: co-op's right-hand gun was dead, and player 2's
+  turn with two joysticks had no control. retro8 LaserZoneSecondStick (both versions; the core's RetroPad port 1 =
+  VICE's other joyport, lr::SetButtons2; native c64lite port 2):
+  - a second controller connected: port 2 = its left stick / d-pad (plain 8-way) and its fire buttons; the first pad
+    stays player 1's (pads::HoldCurrent: auto doesn't follow the last-used pad while two are connected);
+  - else co-op: port 2 = the first pad's right stick, fire on RB / RT (which then fire only that gun - A etc. the bottom
+    gun's); a port-2-only turn: the first pad itself.
+  StickDirections keeps one pulse state (player 1's), so stick 2 reads plain 8-way. Checked co-op, native and emulated:
+  right stick up / down moves the right-hand gun, the left stick only the bottom gun. A second pad: not tested here.
+
 ## Laser Zone: the pad's help, the C64 guns' glide (owner 2026-12-08)
 The owner's test: on the VIC-20 often only one gun fires (usually after moving the other); the diagonal shot works
 only now and then, in both versions; the C64 guns jitter. The game's own rules (both disassemblies):

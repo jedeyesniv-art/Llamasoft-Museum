@@ -17,6 +17,7 @@ std::vector<SDL_Gamepad*> g_open;            // every connected controller, in t
 SDL_JoystickID g_active = 0;                 // auto: the one used last (0 = none yet: the first)
 SDL_JoystickID g_shown = 0;                  // the one Current() returned last (a toast when it changes)
 std::map<std::pair<SDL_JoystickID, int>, bool> g_axis_pushed;   // past half last time (only crossings count)
+bool g_hold = false;                         // HoldCurrent: auto stays on the one it has
 
 std::string Name(SDL_Gamepad* p) {
   const char* n = SDL_GetGamepadName(p);
@@ -51,13 +52,13 @@ void HandleEvent(const SDL_Event& e) {
       if (g_active == e.gdevice.which) g_active = 0;
       break;
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
-      g_active = e.gbutton.which;
+      if (!g_hold || !g_active) g_active = e.gbutton.which;
       break;
     case SDL_EVENT_GAMEPAD_AXIS_MOTION: {
       // A crossing past half, not a held value: a device whose axis rests off centre must not keep taking over.
       const bool pushed = std::abs(int(e.gaxis.value)) > 16384;
       bool& was = g_axis_pushed[{e.gaxis.which, int(e.gaxis.axis)}];
-      if (pushed && !was) g_active = e.gaxis.which;
+      if (pushed && !was && (!g_hold || !g_active)) g_active = e.gaxis.which;
       was = pushed;
       break;
     }
@@ -81,6 +82,17 @@ SDL_Gamepad* Current() {
     g_shown = id;
   }
   return pad;
+}
+
+SDL_Gamepad* Other(SDL_Gamepad* first) {
+  for (SDL_Gamepad* p : g_open)
+    if (p != first) return p;
+  return nullptr;
+}
+
+void HoldCurrent(bool hold) {
+  if (hold && !g_active && !g_open.empty()) g_active = SDL_GetGamepadID(g_open.front());
+  g_hold = hold;
 }
 
 void FillChoice(menu::Item& item) {

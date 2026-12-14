@@ -40,6 +40,8 @@ bool Load(const std::string& core_dll, const std::string& game, const std::strin
           const std::string& save_dir, std::string* err);
 void Unload();
 void SetButtons(uint16_t buttons);
+// The RetroPad on port 1 (the core's second joystick: VICE puts it on the other joyport).
+void SetButtons2(uint16_t retropad_bits);
 // The keyboard the core reads (RETRO_DEVICE_KEYBOARD): f(retro_key id) = held. Unset: no keys.
 void SetKeyboard(bool (*f)(unsigned retrok));
 // Before Load: the device plugged into each port after the game loads (retro_set_controller_port_device; default a
