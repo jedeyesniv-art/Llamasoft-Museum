@@ -100,13 +100,13 @@ uintptr_t Va(uintptr_t file_va) { return reinterpret_cast<uintptr_t>(GetModuleHa
 template <class T> T& At(void* p, size_t off) { return *reinterpret_cast<T*>(static_cast<uint8_t*>(p) + off); }
 
 // ---- settings (mrvr_helper.txt beside the exe: key=value lines; the launcher writes it) ----
-float g_fov_deg = 60;     // the flat view's vertical angle in play (the game's own: 80, kept for the menus, laid out for it)
+float g_fov_deg = 80;     // the flat view's vertical angle in play (the owner's, 2026-12-14: as the game's menus)
 float g_turn = 0.2f;      // how far the heading eases toward the stick each frame (iOS: eased, not instant)
 float g_dead = 0.2f;      // the stick's dead zone
 bool g_flat = true;       // start in the flat view (the game starts in the Rift's two eyes; P switches)
 float g_shot = 4.0f;      // the shots' trail size, times the game's (made for the Rift's view: thin on a flat screen)
-float g_speed = 1.0f;     // the ship's top speed, times ours (ours: 60% of the game's - owner: "reduce the top speed
-                          // by around 40% and then have a slider")
+float g_speed = 0.5f;     // the ship's top speed, times ours (ours: 60% of the game's - owner: "reduce the top speed
+                          // by around 40% and then have a slider"; 0.5 the owner's choice)
 bool g_invert = false;    // the stick's up / down the other way round when it moves the view (the game's menus)
 bool g_crosshair = false; // the cursor's cross in play (off: owner)
 
@@ -128,7 +128,7 @@ void LoadSettings() {
     else if (sscanf(line, "turn=%f", &v) == 1 && v > 0 && v <= 1) g_turn = v;
     else if (sscanf(line, "dead=%f", &v) == 1 && v >= 0 && v < 0.9f) g_dead = v;
     else if (sscanf(line, "shot=%f", &v) == 1 && v >= 1 && v <= 6) g_shot = v;
-    else if (sscanf(line, "speed=%f", &v) == 1 && v >= 0.25f && v <= 2) g_speed = v;
+    else if (sscanf(line, "speed=%f", &v) == 1 && v >= 0.2f && v <= 2) g_speed = v;
     else if (sscanf(line, "invert=%f", &v) == 1) g_invert = v != 0;
     else if (sscanf(line, "crosshair=%f", &v) == 1) g_crosshair = v != 0;
     else if (!strncmp(line, "view=rift", 9)) g_flat = false;
@@ -157,9 +157,10 @@ FovFn g_fov_lh = nullptr, g_fov_rh = nullptr;
 float g_fov_cur = 80;
 float g_roll = 0;   // the camera's roll (right stick; owner 2026-12-14): turned into the flat camera's projection
 void* WINAPI FovLH(void* out, float fovy, float aspect, float zn, float zf) { return g_fov_lh(out, fovy, aspect, zn, zf); }
+float g_aspect = 0;   // the borderless window's shape (0: the game's own)
 void* WINAPI FovRH(void* out, float fovy, float aspect, float zn, float zf) {
   if (std::fabs(fovy - 1.3963f) > 0.001f) return g_fov_rh(out, fovy, aspect, zn, zf);
-  void* r = g_fov_rh(out, g_fov_cur * 0.0174533f, aspect, zn, zf);
+  void* r = g_fov_rh(out, g_fov_cur * 0.0174533f, g_aspect > 0 ? g_aspect : aspect, zn, zf);
   if (g_roll != 0) {   // roll about the view's axis: rows 0 / 1 of (roll * projection), the matrix row-major
     float* m = static_cast<float*>(out);
     const float c = std::cos(g_roll), sn = std::sin(g_roll);
@@ -206,6 +207,8 @@ void ReadPad() {
       g_ly = up && g_frame < 1700 ? 1.f : 0.f;
     }
     g_rx = g_frame % 600 < 60 ? g_test_rx : 0;   // (a roll for one second in ten)
+    g_ry = g_test_rx == 7 ? (g_frame % 600 < 120 ? 1.f : g_frame % 600 < 360 ? -1.f : 0.f) : 0;   // (7: zoom in, out)
+    if (g_test_rx == 7) g_rx = 0;
     return;
   }
   if (!g_xget) {
@@ -344,7 +347,7 @@ void __fastcall ShipUpdate(void* ship, void*) {
     }
   }
   if (g_test && (g_frame % 30) == 0 && engine) {
-    Log("spin %.3f x2 %.3f y2 %.3f\n", At<float>(engine, 0xd67), At<double>(ship, 0x111), At<double>(ship, 0x119));
+    Log("spin %.3f x2 %.3f y2 %.3f fov %.1f\n", At<float>(engine, 0xd67), At<double>(ship, 0x111), At<double>(ship, 0x119), g_fov_cur);
     Log("f %d ship state %d mode %d x %.3f y %.3f ang %.3f v %.4f %.4f | yaw %.3f pitch %.3f | stick %.2f %.2f thrust %.3f lim %.3f %.3f | p %.3f %.3f %.3f | view %.3f %.3f %.3f\n",
         g_frame, At<int>(ship, 0xfb), At<int>(ship, 0x193d), At<double>(ship, 4), At<double>(ship, 0xc),
         At<double>(ship, 0x5c), At<double>(ship, 0x1c), At<double>(ship, 0x24),
@@ -364,7 +367,41 @@ void __fastcall CursorUpdate(void* cursor, void*) {
   ReadPad();
   NotePadUse();
   if (g_frame == 1 && g_flat) *reinterpret_cast<uint8_t*>(Va(0x443f9f)) = 0;   // the flat view: as P (1 = the Rift's)
-  g_fov_cur += ((InPlay() ? g_fov_deg : 80.f) - g_fov_cur) * 0.08f;
+  // the right stick's up / down zooms (owner 2026-12-14): the field of view in play, 30-100 degrees (R3: back to the
+  // setting's); up zooms in (the invert setting turns it round)
+  static float zoom = 0, zoom_saved = 0;
+  static bool zoom_loaded = false;
+  static int zoom_changed = -1;
+  const std::wstring zoom_path = SettingsPath().substr(0, SettingsPath().size() - 4) + L"_zoom.txt";
+  if (!zoom_loaded) {   // (the zoom kept between games: mrvr_helper_zoom.txt beside the exe; R3 forgets it)
+    zoom_loaded = true;
+    if (FILE* f = _wfopen(zoom_path.c_str(), L"r")) {
+      if (fscanf(f, "zoom=%f", &zoom) != 1) zoom = 0;
+      fclose(f);
+      zoom_saved = zoom;
+      Log("zoom %.1f (kept)\n", zoom);
+    }
+  }
+  if (PadPlay() && std::fabs(g_ry) > g_dead) {
+    const float d = (g_ry - (g_ry > 0 ? g_dead : -g_dead)) / (1 - g_dead);
+    zoom += (g_invert ? d : -d) * 0.6f;
+  }
+  if (PadPlay() && (g_buttons & 0x0080)) zoom = 0;   // XINPUT_GAMEPAD_RIGHT_THUMB
+  zoom = std::fmax(30.f - g_fov_deg, std::fmin(100.f - g_fov_deg, zoom));
+  if (zoom != zoom_saved) {
+    if (zoom_changed < 0) zoom_changed = g_frame;
+    if (g_frame - zoom_changed > 60 && !g_test) {   // (a second after it settles)
+      if (FILE* f = _wfopen(zoom_path.c_str(), L"w")) {
+        fprintf(f, "zoom=%.1f\n", zoom);
+        fclose(f);
+      }
+      zoom_saved = zoom;
+      zoom_changed = -1;
+    }
+  } else {
+    zoom_changed = -1;
+  }
+  g_fov_cur += ((InPlay() ? g_fov_deg + zoom : 80.f) - g_fov_cur) * 0.08f;
   if (g_frame % 30 == 0) ReloadSettingsIfChanged();   // (Back: the launcher's menu over the game; it writes the file)
   float& yaw = *reinterpret_cast<float*>(Va(0x444050));
   float& pitch = *reinterpret_cast<float*>(Va(0x443ffc));
@@ -488,6 +525,56 @@ void Install() {
   Log("installed\n");
 }
 
+
+// ---- borderless fullscreen (owner 2026-12-14) ----
+// The game asks Direct3D for exclusive fullscreen at 1920x1080. Instead: a windowed device, its window a borderless
+// popup over the whole monitor, the picture at the monitor's own size (the flat camera's shape follows it: g_aspect).
+// The device's Reset (P, losing the front) is given the same.
+using CreateDevFn = HRESULT(WINAPI*)(IDirect3D9*, UINT, D3DDEVTYPE, HWND, DWORD, D3DPRESENT_PARAMETERS*, IDirect3DDevice9**);
+using ResetFn = HRESULT(WINAPI*)(IDirect3DDevice9*, D3DPRESENT_PARAMETERS*);
+CreateDevFn g_create_dev = nullptr;
+ResetFn g_reset = nullptr;
+HWND g_game_wnd = nullptr;
+
+void Borderless(D3DPRESENT_PARAMETERS* pp, HWND focus) {
+  HWND w = pp->hDeviceWindow ? pp->hDeviceWindow : focus;
+  if (!w) return;
+  g_game_wnd = w;
+  MONITORINFO mi{sizeof mi};
+  if (!GetMonitorInfoW(MonitorFromWindow(w, MONITOR_DEFAULTTOPRIMARY), &mi)) return;
+  const RECT r = mi.rcMonitor;
+  const int cw = r.right - r.left, ch = r.bottom - r.top;
+  SetWindowLongW(w, GWL_STYLE, WS_POPUP | WS_VISIBLE);
+  SetWindowLongW(w, GWL_EXSTYLE, GetWindowLongW(w, GWL_EXSTYLE) & ~(WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE | WS_EX_DLGMODALFRAME));
+  SetWindowPos(w, HWND_TOP, r.left, r.top, cw, ch, SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+  Log("borderless: asked %ux%u %s; now %dx%d windowed\n", pp->BackBufferWidth, pp->BackBufferHeight,
+      pp->Windowed ? "windowed" : "fullscreen", cw, ch);
+  pp->Windowed = TRUE;
+  pp->FullScreen_RefreshRateInHz = 0;
+  pp->BackBufferWidth = cw;
+  pp->BackBufferHeight = ch;
+  g_aspect = float(cw) / float(ch);
+}
+
+HRESULT WINAPI ResetHook(IDirect3DDevice9* dev, D3DPRESENT_PARAMETERS* pp) {
+  if (pp) Borderless(pp, g_game_wnd);
+  return g_reset(dev, pp);
+}
+
+HRESULT WINAPI CreateDevHook(IDirect3D9* d3d, UINT adapter, D3DDEVTYPE type, HWND focus, DWORD flags,
+                             D3DPRESENT_PARAMETERS* pp, IDirect3DDevice9** out) {
+  if (pp && KnownExe() && !getenv("MRVR_EXCLUSIVE")) Borderless(pp, focus);
+  const HRESULT hr = g_create_dev(d3d, adapter, type, focus, flags, pp, out);
+  if (FAILED(hr)) Log("CreateDevice failed: 0x%08lx\n", static_cast<unsigned long>(hr));
+  if (SUCCEEDED(hr) && out && *out && !g_reset && !getenv("MRVR_EXCLUSIVE")) {
+    void** vt = *reinterpret_cast<void***>(*out);
+    g_reset = reinterpret_cast<ResetFn>(vt[16]);   // IDirect3DDevice9::Reset
+    void* hook = reinterpret_cast<void*>(&ResetHook);
+    Poke(&vt[16], &hook, sizeof hook);
+  }
+  return hr;
+}
+
 }  // namespace
 
 extern "C" {
@@ -495,7 +582,14 @@ extern "C" {
 IDirect3D9* WINAPI Direct3DCreate9(UINT sdk) {
   using Fn = IDirect3D9*(WINAPI*)(UINT);
   static auto f = Real() ? reinterpret_cast<Fn>(GetProcAddress(Real(), "Direct3DCreate9")) : nullptr;
-  return f ? f(sdk) : nullptr;
+  IDirect3D9* d = f ? f(sdk) : nullptr;
+  if (d && !g_create_dev) {
+    void** vt = *reinterpret_cast<void***>(d);
+    g_create_dev = reinterpret_cast<CreateDevFn>(vt[16]);   // IDirect3D9::CreateDevice
+    void* hook = reinterpret_cast<void*>(&CreateDevHook);
+    Poke(&vt[16], &hook, sizeof hook);
+  }
+  return d;
 }
 
 HRESULT WINAPI Direct3DCreate9Ex(UINT sdk, IDirect3D9Ex** out) {

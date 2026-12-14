@@ -1851,21 +1851,27 @@ module, Deflex V's bat and ball, 3D Labyrinth's corridor.
   - Trails (ship, rocks, shots): 0x412920, a point sprite per trail position sized 24 (0x432ee0, loaded at 0x41296d)
     down to 0; the shader halves it to pixels. basicShot's vtable 0x432734 (draw slot 2).
   - pcursor (vtable 0x4324fc, update slot 1) runs every frame, menus and play: the helper's per-frame hook.
-- What the helper does (owner 2026-12-14): starts in the flat view; FOV 80 on the menus (laid out for it), eased to 60
-  in play (setting fov); pad: mode 3 fed an iOS-like eased heading (turn 0.2 a frame, the short way) and a thrust from
+- What the helper does (owner 2026-12-14): starts in the flat view; FOV 80 on the menus (laid out for it), kept at 80
+  in play too (setting fov; 80 the owner's choice from their zoom, 2026-12-14); pad: mode 3 fed an iOS-like eased heading (turn 0.2 a frame, the short way) and a thrust from
   the push (dead 0.2, 25-100%); top speed 60% of the game's times the speed setting (owner: "reduce the top speed by
   around 40% and then have a slider"); shots fired where the ship points; the camera follows the ship where it is
   drawn (Seen(x2, y2), from the game's eye - LookAtRH's: it moves a little with the view, a head on a neck) in 3D on
   a light spring, no pole limit (owner: "moving freely around the sphere looks awesome"), as yaw / pitch the nearer of
   the two ways to write it, counter-rolled by the yaw's swing near a pole; the right stick rolls the camera (a roll in
-  the projection; R3 levels it); the left stick's screen directions go onto the sphere at the ship (x2 / y2), the
+  the projection) and its up / down zooms (the field of view 30-100, up in; owner 2026-12-14; kept between games in mrvr_helper_zoom.txt beside the exe;
+  R3 levels and unzooms); the left stick's screen directions go onto the sphere at the ship (x2 / y2), the
   player's own rolling since the stick was pushed left out until it is let go, so rolling never turns the ship (owner:
   as old Resident Evil cameras); the crosshair hidden in play (setting crosshair, default off: pcursor's draw, vtable
   slot 3); menus: the left stick moves the view (look at an option, then OK; setting invert). Shots' trail 4x
   (setting shot). The pad takes over once used; mouse gaze play is unchanged without it. The helper reads
   mrvr_helper.txt again when it changes.
-- Our menu over it (Back / Esc, as the other hosted games): Ship (top speed 0.5-1.5x), View (invert up / down, crosshair,
-  field of view 40-90, shot trails 1-6x): mrvr_* settings, written to mrvr_helper.txt on Resume. Return to launcher
+- Borderless fullscreen (owner 2026-12-14): the game asks Direct3D for exclusive fullscreen at the desktop's size; the
+  helper (IDirect3D9::CreateDevice, IDirect3DDevice9::Reset, vtable slot 16 each) makes it a windowed device in a
+  borderless popup over the whole monitor, the picture at the monitor's size and the flat camera's shape from it.
+  MRVR_EXCLUSIVE=1 leaves the game's own.
+- Our menu over it (Back / Esc, as the other hosted games): Ship (top speed 0.25-1.5x, default 0.5: the owner's -
+  30% of the game's own), View (invert up / down, crosshair,
+  field of view 40-100, default 80, shot trails 1-6x): mrvr_* settings, written to mrvr_helper.txt on Resume. Return to launcher
   sends the game its Q (it ignores WM_CLOSE): it quits in about a second.
 - Checked by script (MRVR_TEST): the ship within ~10 px of the middle flying sideways, up over a pole and on sideways
   past it; the speed cap (0.012); the menu over the game (--autostart=mino_rescue_vr --game-menu-at=12).

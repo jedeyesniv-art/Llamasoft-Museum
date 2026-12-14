@@ -76,7 +76,7 @@ void WriteSettings(const fs::path& base) {
     std::fprintf(f,
                  "# written by the launcher from its settings (mrvr_*)\nfov=%.0f\nshot=%.1f\nspeed=%.2f\ninvert=%d\n"
                  "crosshair=%d\n",
-                 settings::Num("mrvr_fov", 60), settings::Num("mrvr_shot", 4), settings::Num("mrvr_speed", 1),
+                 settings::Num("mrvr_fov", 80), settings::Num("mrvr_shot", 4), settings::Num("mrvr_speed", 0.5),
                  int(settings::Num("mrvr_invert", 0)), int(settings::Num("mrvr_crosshair", 0)));
     std::fclose(f);
   }
@@ -86,11 +86,11 @@ void WriteSettings(const fs::path& base) {
 // the crosshair off unless asked for)
 void AddSettings(menu::Page& p) {
   p.Header("Ship");
-  p.Number("Top speed", "mrvr_speed", 0.5, 1.5, 0.05, "%.2fx", 1.0);
+  p.Number("Top speed", "mrvr_speed", 0.25, 1.5, 0.05, "%.2fx", 0.5);   // (0.5: owner 2026-12-14)
   p.Header("View");
-  p.Choice("Invert up / down (moving the view)", "mrvr_invert", {"0", "1"}, {"Off", "On"});
+  p.Choice("Invert up / down (zoom, moving the view)", "mrvr_invert", {"0", "1"}, {"Off", "On"});
   p.Choice("Crosshair in play", "mrvr_crosshair", {"0", "1"}, {"Off", "On"});
-  p.Number("Field of view (degrees)", "mrvr_fov", 40, 90, 5, "%.0f", 60);
+  p.Number("Field of view (degrees)", "mrvr_fov", 40, 100, 5, "%.0f", 80);   // (80: the owner's zoom, 2026-12-14)
   p.Number("Shot trails", "mrvr_shot", 1, 6, 0.5, "%.1fx", 4);
 }
 
