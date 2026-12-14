@@ -589,6 +589,9 @@ void SetEntries(const std::vector<Entry>& entries) {
 void SetExtraHint(const std::string& hint) { g_extra_hint = hint; }
 static std::string g_filter_note;
 void SetFilterNote(const std::string& note) { g_filter_note = note; }
+static bool g_b_clears = false;
+void SetBClears(bool clears) { g_b_clears = clears; }
+static const char* BHint() { return g_b_clears ? "B  ALL GAMES" : "B  QUIT"; }
 static std::string g_jump_hint = "YEAR";
 void SetJumpHint(const std::string& what) { g_jump_hint = what; }
 void SetMotion(float k) { g_motion = std::clamp(k, 0.f, 1.f); }
@@ -833,7 +836,8 @@ void ListBody(int sel, float dt, const std::string& message) {
   if (!e.variant_name.empty()) hints += "     X  VERSION";
   hints += "     A  " + e.action;
   if (e.can_favourite) hints += e.favourite ? "     Y  UNFAVOURITE" : "     Y  FAVOURITE";
-  hints += "     LB RB  SHELF     LT RT  VIEW     START  FILTER     BACK  SETTINGS     B  QUIT";
+  hints += "     LB RB  SHELF     LT RT  VIEW     START  FILTER     BACK  SETTINGS     ";
+  hints += BHint();
   Text(hints, w / 2, h - h * 0.035f, fit(hints, u * 0.8f, w * 0.96f), hint_col, 0.8f);
 }
 
@@ -970,7 +974,8 @@ void GridBody(int sel, float dt, const std::string& message) {
   if (!e.variant_name.empty()) hints += "     X  VERSION";
   hints += "     A  " + e.action;
   if (e.can_favourite) hints += e.favourite ? "     Y  UNFAVOURITE" : "     Y  FAVOURITE";
-  hints += "     LB RB  SHELF     LT RT  VIEW     START  FILTER     BACK  SETTINGS     B  QUIT";
+  hints += "     LB RB  SHELF     LT RT  VIEW     START  FILTER     BACK  SETTINGS     ";
+  hints += BHint();
   Text(hints, w / 2, h - h * 0.035f, fit(hints, u * 0.8f, w * 0.96f), {120 / 255.f, 200 / 255.f, 1}, 0.8f);
 }
 
@@ -1072,7 +1077,8 @@ void MosaicBody(int sel, float dt, const std::string& message) {
   if (!e.variant_name.empty()) hints += "     X  VERSION";
   hints += "     A  " + e.action;
   if (e.can_favourite) hints += e.favourite ? "     Y  UNFAVOURITE" : "     Y  FAVOURITE";
-  hints += "     LB RB  SHELF     LT RT  VIEW     START  FILTER     BACK  SETTINGS     B  QUIT";
+  hints += "     LB RB  SHELF     LT RT  VIEW     START  FILTER     BACK  SETTINGS     ";
+  hints += BHint();
   Text(hints, w / 2, h - h * 0.035f, fit(hints, u * 0.8f, w * 0.96f), {120 / 255.f, 200 / 255.f, 1}, 0.8f);
 }
 
@@ -1177,7 +1183,8 @@ void StripBody(int sel, const std::string& message) {
   std::string hints = e.variant.empty() ? "< >  CHOOSE     A  " + e.action
                                          : "< >  CHOOSE     X  VERSION     A  " + e.action;
   if (e.can_favourite) hints += e.favourite ? "     Y  UNFAVOURITE" : "     Y  FAVOURITE";
-  hints += "     LT RT  VIEW     START  FILTER     BACK  SETTINGS     B  QUIT";
+  hints += "     LT RT  VIEW     START  FILTER     BACK  SETTINGS     ";
+  hints += BHint();
   Text(hints,
        w / 2, h - h * 0.04f, u * 0.8f, {120 / 255.f, 200 / 255.f, 1}, 0.8f);
 

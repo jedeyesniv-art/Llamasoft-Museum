@@ -453,6 +453,8 @@ int Indent(const Item& i) { return i.kind == Kind::Header || i.section < 0 ? 0 :
 }  // namespace
 
 void SetAccent(float r, float g, float b) { g_accent = {r, g, b}; }
+static bool g_right = false;
+void SetRightSide(bool right) { g_right = right; }
 void SetPausedNote(bool on) { g_paused_note = on; }
 
 void Draw(SDL_Renderer* ren, int w, int h) {
@@ -473,7 +475,7 @@ void Draw(SDL_Renderer* ren, int w, int h) {
   const float cw = 6 * u, lh = 11 * u;        // character advance / line height
   const float pad = 7 * u;
   const float pw = std::floor(std::min(float(w), std::max(w * 0.5f, 44 * cw + 2 * pad)));   // panel width
-  const float ox = -pw * (1 - shown);         // the slide
+  const float ox = g_right ? w - pw * shown : -pw * (1 - shown);   // the slide (in from its side)
   const float x0 = ox + pad;
   const int cols = std::max(10, int((pw - 2 * pad) / cw));
   const pixfont::Col white{1, 1, 1}, label_col{0.80f, 0.83f, 0.90f}, dim{0.55f, 0.58f, 0.66f};
@@ -484,7 +486,8 @@ void Draw(SDL_Renderer* ren, int w, int h) {
   const float band = pad + 10.5f * u + lh * 1.6f;
   for (int k = 0; k < 8; ++k)   // the wash, fading downwards
     FillRect(ren, ox, band * k / 8.f, pw, band / 8.f, g_accent, 0.10f * (1 - k / 8.f));
-  pixfont::Glow(ren, ox + pw - u * 0.6f, 0, ox + pw - u * 0.6f, float(h), u * 0.5f, g_accent, 0.9f, 6.f);
+  const float edge = g_right ? ox + u * 0.6f : ox + pw - u * 0.6f;   // (the glowing edge: the side facing the screen)
+  pixfont::Glow(ren, edge, 0, edge, float(h), u * 0.5f, g_accent, 0.9f, 6.f);
 
   // Title: the game (big) and "settings - game paused" under it; a glowing rule.
   std::string name = g_title, sub = "SETTINGS";

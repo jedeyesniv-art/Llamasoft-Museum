@@ -73,6 +73,8 @@ struct Page {
 void SetPage(const std::string& title, Page page);
 // The game's colour (its launcher accent, 0..1): the panel's edge, title, section names, values, selection.
 void SetAccent(float r, float g, float b);
+// The panel's side: false = from the left (the default), true = from the right (the launcher's filter, owner 2026-12-14).
+void SetRightSide(bool right);
 // "game paused" next to the subtitle (default on; the launcher has no game to pause).
 void SetPausedNote(bool on);
 

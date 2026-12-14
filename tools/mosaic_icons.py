@@ -30,15 +30,17 @@ FIRE = ['--fn=%d:fire:8' % f for f in (150, 300, 450, 700, 900)]
 SPRITES = {
     'andes_attack': ('andes_attack_vic20', 1100, FIRE, (24, 86)),
     'abductor': ('abductor_vic20', 1100, FIRE, (174, 178)),
-    'rox_iii': ('rox_iii_vic20', 1700, ['--key=700:return:10', '--fn=1000:fire:10', '--fn=1300:fire:10'], (136, 94)),
-    'laser_zone': ('laser_zone_vic20', 1100, FIRE, (175, 157), dict(same=True)),   # the gun (the ground is purple)
+    # (owner 2026-12-14: Laser Zone C64's gun - multicoloured, not one more triangle; cut off the floor under it)
+    'laser_zone': ('laser_zone_c64', 1100, ['--fn=%d:fire:8' % f for f in (400, 600, 800)], (117, 178),
+                   dict(box=(100, 165, 136, 186))),
     'amc': ('amc_c64', 2200, FIRE, (307, 68)),
     'traxx': ('traxx_vic20', 1100, FIRE, (233, 250), dict(same=True)),   # the green runner on the yellow track
     'hover_bovver': ('hover_bovver_c64', 1100, FIRE, (307, 132)),
     'rmc': ('rmc_c64', 2200, FIRE, (60, 175), dict(same=True)),   # the camel (in front of the city)
     'ancipital': ('ancipital_c64', 1100, FIRE, (244, 178)),
     'sheep_in_space': ('sheep_in_space_c64', 1700, ['--key=900:f1:10', '--fn=1300:fire:10', '--key=1500:f1:10'], (35, 89)),
-    'iridis_alpha': ('iridis_alpha_c64', 2200, FIRE, (164, 21)),
+    # (owner 2026-12-14: the lander - Gilby landed on the planet, on its legs)
+    'iridis_alpha': ('iridis_alpha_c64', 2500, FIRE, (164, 62), dict(box=(146, 56, 182, 79))),
     # (owner 2026-12-14: the spider dropping from its web - the game's icon; F5 = 1 player)
     'metagalactic_llamas': ('metagalactic_llamas_c64', 2400, ['--key=1500:f5:20'], (247, 82),
                             dict(box=(238, 62, 258, 87))),
@@ -55,8 +57,6 @@ SPRITES = {
     'ratman': ('ratman_vic20', 700, ['--key=400:p:8'], None, dict(crop=(6, 136, 54, 182))),
     'defenda': ('defenda_vic20', 1000, ['--fn=300:start:8', '--fn=600:start:8'], (32, 89), dict(box=(10, 78, 64, 96))),
     'rox_64': ('rox_64_c64', 2600, ['--fn=800:start:8'], (154, 152), dict(box=(138, 128, 172, 154))),
-    'deflex_v': ('deflex_v_vic20', 1350, ['--fn=300:start:8', '--padbtn=450:y:8', '--padbtn=650:a:8', '--padbtn=900:x:8',
-                                         '--padbtn=1000:b:8'], None, dict(crop=(108, 10, 162, 34))),
     '3d_labyrinth': ('3d_labyrinth_vic20', 1350, ['--padbtn=200:a:8', '--padbtn=330:a:8', '--padbtn=500:a:8',
                                                  '--dpad=1150:0,-1:8'], None, dict(crop=(88, 8, 264, 176))),
 }
@@ -77,7 +77,7 @@ ST_SPRITES = {
     # (owner 2026-12-14: the ship shooting - A = fire, tapped; the frame its beam leaves the nose; stars cleared)
     'defender_2': ('DEFENDR2.PRG', ['--press=1600:ga:3', '--press=1900:ga:3'] +
                    ['--press=%d:ga:4' % f for f in range(2000, 2060, 12)], 2044, None,
-                   dict(crop=(204, 74, 258, 88), clear=True)),
+                   dict(crop=(227, 74, 258, 88), clear=True)),   # (owner: zoomed in on the ship - its muzzle flash kept)
     # (owner: one of the cans from its titles - "ZONE ONE" spelled in cans after A on the title; a red one)
     # (a crop: red is the box's commonest colour, which the cutter would take for the background)
     'hardcore': ('HARDCORE.PRG', ['--press=600:ga:5'], 900, None, dict(crop=(18, 16, 32, 32), clear=True)),
@@ -87,6 +87,15 @@ ST_SPRITES = {
                dict(colours=[(187, 102, 0), (153, 68, 0), (221, 187, 68), (255, 221, 0)], outline=(68, 68, 68),
                     gap=1, box=(70, 135, 135, 200))),                              # the camel
 }
+# ---- A character from the game's own set, drawn in its colour (owner 2026-12-14: Rox III's missile, diagonal, facing
+# up right - character 78, green in flight: its BASIC lines 2040 / 3020) ----
+# Deflex V (owner 2026-12-14: inverted - all black, the bats and the ball white; its ball starts somewhere random, so it
+# is drawn, not shot): the VIC-20's own characters - a bat as the game draws it twice ("<": 78 over 77), the ball (81)
+# beside it - placed (x, y) in pixels on black.
+GLYPHS = {'deflex_v': (os.path.join('build', 'roms', 'vic20', 'chargen-901460-03.bin'), (40, 16), (0, 0, 0),
+                       (255, 255, 255), [(78, 0, 0), (77, 0, 8), (81, 26, 4)])}
+CHARS = {'rox_iii': ('rox_iii_vic20_native', 1100, ['--padbtn=700:a:10'], 0x1400, 78, (118, 176, 158))}
+
 # ---- From the cover (owner 2026-12-14: Hellgate's play is only guns - Cerberus's middle head from its cover) ----
 COVER_CROPS = {'hellgate': ('hellgate', (335, 685, 555, 905)),
                'batalyx': ('batalyx', (205, 470, 625, 890)),        # owner: the goat (six games in one: no one player)
@@ -126,8 +135,10 @@ STEAM = {   # (the launcher's Game table: the program each runs as)
 LIGHTSYNTH = {'psychedelia': 'psychedelia', 'colourspace': 'colourspace', 'colourspace_st': 'tripatron', 'vlm': 'vlm',
               'vlm2': 'vlm2', 'neon': 'neon', 'neon_rev': 'neonrev', 'lightshow': 'lightsynth'}
 CLAWS = {'t2k': 't2k', 't3k': 't3k', 'txk': 'txk'}   # art/claws/<name>.png (tools/tempest/claw_icons.py)
-FACE_RIGHT = {'amc', 'defender_2', 'photon_storm'}
-VIVID = {'voidrunner': (1.9, 1.55)}   # (saturation, brightness)
+FACE_RIGHT = {'amc', 'defender_2', 'photon_storm', 'defender_2000'}
+VIVID = {'voidrunner': (1.9, 1.55),   # (saturation, brightness)
+         'gridrunner': (1.9, 1.05), 'matrix': (1.9, 1.05, 140)}   # (owner 2026-12-14: their greens more saturated;
+# Matrix's is the VIC's teal-green: its hue taken to green, 140 degrees, so it reads as green beside Gridrunner's)
 
 
 def save(id_, img, how):
@@ -136,9 +147,13 @@ def save(id_, img, how):
         img = img.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
         how += ', flipped to face right'
     if id_ in VIVID:
-        sat, bright = VIVID[id_]
+        sat, bright = VIVID[id_][:2]
         alpha = img.getchannel('A') if img.mode == 'RGBA' else None
-        rgb = ImageEnhance.Brightness(ImageEnhance.Color(img.convert('RGB')).enhance(sat)).enhance(bright)
+        rgb = img.convert('RGB')
+        if len(VIVID[id_]) > 2:   # a hue given, degrees
+            h, sv, vv = rgb.convert('HSV').split()
+            rgb = Image.merge('HSV', (h.point(lambda _: round(VIVID[id_][2] * 255 / 360)), sv, vv)).convert('RGB')
+        rgb = ImageEnhance.Brightness(ImageEnhance.Color(rgb).enhance(sat)).enhance(bright)
         img = rgb.convert('RGBA')
         if alpha:
             img.putalpha(alpha)
@@ -238,14 +253,15 @@ def do_st(id_):
     save(id_, spr, 'sprite: %s frame %d at %s' % (prog, frame, seed))
 
 
-# ---- Defender 2000 (d2k.exe): owner 2026-12-14: one of the humanoids. 2000 mode (Start through the menus), one
-# walking on the ground at frame 2750; it is cut from the rendered ground by its colours (greys, blues, skin). ----
-D2K_HUMANOID = (['--press=%d:start:6' % f for f in (600, 900, 1200, 1500, 1800)] +
-                ['--press=%d:b:6' % f for f in range(2000, 2760, 40)], 2750, (26, 208, 38, 234))
+# ---- Defender 2000 (d2k.exe): owner 2026-12-14: its ship, facing right and firing (was a humanoid). 2000 mode (Start
+# through the menus, B fires); at frame 2300 the ship flies left over the sky, its laser out. Cut off the sky's
+# gradient: each row's sky colour taken right of the ship, the pixels unlike it kept; then flipped to face right. ----
+D2K_SHIP = (['--press=%d:start:6' % f for f in (600, 900, 1200, 1500, 1800)] +
+            ['--press=%d:b:6' % f for f in range(2000, 2760, 40)], 2300, (201, 124, 267, 150), (272, 298))
 
 
 def do_d2k(id_):
-    presses, frame, box = D2K_HUMANOID
+    presses, frame, box, sky = D2K_SHIP
     os.makedirs(WORK, exist_ok=True)
     out = os.path.join(WORK, 'd2k_%d.bmp' % frame)
     subprocess.run([D2K, os.path.join(ROOT, 'Atari', 'Defender 2000 (1996).jag'), '--headless',
@@ -253,16 +269,44 @@ def do_d2k(id_):
                     '--shot=%d:%s' % (frame, out)] + presses, timeout=900, capture_output=True)
     img = Image.open(out).convert('RGB')
     px = img.load()
-
-    def keep(c):
-        r, g, b = c
-        return (b > r + 8 and b >= g) or max(c) - min(c) < 14 or (r > 130 and r > g + 20 and g > b)
-    on = {(x, y) for y in range(box[1], box[3]) for x in range(box[0], box[2]) if keep(px[x, y])}
-    on = {p for p in on if sum((p[0] + dx, p[1] + dy) in on for dx in (-1, 0, 1) for dy in (-1, 0, 1)) >= 3}
+    on = set()
+    for y in range(box[1], box[3]):
+        row = [px[x, y] for x in range(*sky)]
+        ref = tuple(sorted(c[i] for c in row)[len(row) // 2] for i in range(3))
+        on |= {(x, y) for x in range(box[0], box[2]) if sum(abs(px[x, y][i] - ref[i]) for i in range(3)) > 36}
+    on = {p for p in on if sum((p[0] + dx, p[1] + dy) in on for dx in (-1, 0, 1) for dy in (-1, 0, 1)) >= 2}
     spr = Image.new('RGBA', (box[2] - box[0], box[3] - box[1]), (0, 0, 0, 0))
     for (x, y) in on:
         spr.putpixel((x - box[0], y - box[1]), px[x, y] + (255,))
-    save(id_, spr, 'a humanoid: d2k.exe frame %d %s' % (frame, box))
+    save(id_, spr.crop(spr.getbbox()), 'its ship firing: d2k.exe frame %d %s' % (frame, box))
+
+
+def do_char(id_):
+    version, frame, inputs, base, code, colour = CHARS[id_]
+    os.makedirs(WORK, exist_ok=True)
+    dump = os.path.join(WORK, '%s_%d.bin' % (version, frame))
+    subprocess.run([RETRO8, '--game=' + version, '--headless', '--frames=%d' % (frame + 5),
+                    '--userdata=' + os.path.join(WORK, 'ud_' + version), '--ramdump=%d:%s' % (frame, dump)] + inputs,
+                   timeout=900, capture_output=True)
+    rows = open(dump, 'rb').read()[base + code * 8:base + code * 8 + 8]
+    img = Image.new('RGBA', (8, 8), (0, 0, 0, 0))
+    for y, b in enumerate(rows):
+        for x in range(8):
+            if b & (0x80 >> x):
+                img.putpixel((x, y), tuple(colour) + (255,))
+    save(id_, img, 'character %d of %s at $%04X' % (code, version, base))
+
+
+def do_glyphs(id_):
+    rom, size, bg, fg, places = GLYPHS[id_]
+    data = open(os.path.join(ROOT, rom), 'rb').read()
+    img = Image.new('RGBA', size, tuple(bg) + (255,))
+    for code, x0, y0 in places:
+        for y in range(8):
+            for x in range(8):
+                if data[code * 8 + y] & (0x80 >> x):
+                    img.putpixel((x0 + x, y0 + y), tuple(fg) + (255,))
+    save(id_, img, 'drawn from %s: %s' % (rom, places))
 
 
 def do_cover(id_):
@@ -281,7 +325,8 @@ def do_sprite(id_):
     opts = SPRITES[id_][4] if len(SPRITES[id_]) > 4 else {}
     img = shoot(version, frame, inputs, version)
     if 'crop' in opts:   # a piece of the screen as it is
-        save(id_, img.crop(opts['crop']).convert('RGBA'), 'from %s frame %d: %s' % (version, frame, opts['crop']))
+        piece = img.crop(opts['crop'])
+        save(id_, piece.convert('RGBA'), 'from %s frame %d: %s' % (version, frame, opts['crop']))
         return
     spr = cut_sprite(img, seed, **opts)
     if spr is None:
@@ -448,7 +493,7 @@ def do_lightsynth(id_):
 def main():
     want = [a for a in sys.argv[1:] if not a.startswith('--')]
     import make_icon_covers as mic
-    every = list(SPRITES) + list(ST_SPRITES) + ['defender_2000'] + list(COVER_CROPS) + list(SHIPS) + list(mic.GAMES) + list(PC_ZIPS) + \
+    every = list(SPRITES) + list(ST_SPRITES) + ['defender_2000'] + list(CHARS) + list(GLYPHS) + list(COVER_CROPS) + list(SHIPS) + list(mic.GAMES) + list(PC_ZIPS) + \
         [k for k in STEAM if k not in SHIPS] + list(LIGHTSYNTH) + list(CLAWS) + ['t2500']
     for id_ in want or every:
         if id_ in SPRITES: do_sprite(id_)
@@ -456,6 +501,8 @@ def main():
         elif id_ in SHIPS: do_ship(id_)
         elif id_ in COVER_CROPS: do_cover(id_)
         elif id_ == 'defender_2000': do_d2k(id_)
+        elif id_ in CHARS: do_char(id_)
+        elif id_ in GLYPHS: do_glyphs(id_)
         elif id_ in mic.GAMES: do_ios(id_)
         elif id_ in PC_ZIPS or id_ in STEAM: do_pc(id_)
         elif id_ in LIGHTSYNTH: do_lightsynth(id_)

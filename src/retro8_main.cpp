@@ -3386,6 +3386,8 @@ void InstallMenu(bool from_launcher) {
   if (g_ver->system != games8::System::Spectrum && !g_ver->pal_only)
     p.Choice("Video (on restart)", "video", {"auto", "ntsc", "pal"},
              {games8::SlowerOnPal(*g_ver) ? "Auto (PAL 50 Hz)" : "Auto (NTSC 60 Hz)", "NTSC 60 Hz", "PAL 50 Hz"});
+  if (std::string(g_ver->game) == "deflex_v")
+    p.Choice("Colours", "deflex_colours", {"original", "inverted"}, {"Original (white)", "Inverted (black)"});
   p.Choice("Fill the screen", "fill", {"zoom", "off"}, {"Zoom", "Off (border)"});
   if (g_ver->system != games8::System::Atari8)
     p.Choice("Border (fill off)", "border", {"small", "full", "none"}, {"Small", "Full", "None"});
@@ -4079,7 +4081,21 @@ int main(int argc, char** argv) {
                     size_t(x1 - x0) * 4);
       }
     }
-    const lr::Frame& f = cropped ? cut : whole;
+    const lr::Frame* fp = cropped ? &cut : &whole;
+    // Deflex V's colours inverted (owner 2026-12-14: "from a bright white to a more sedate black"): the VIC's black and
+    // white swapped in the picture, the other colours as they are - native and emulated alike.
+    static lr::Frame inverted;
+    if (fp->width && g_ver && std::string(g_ver->game) == "deflex_v" && settings::Str("deflex_colours", "original") == "inverted") {
+      inverted.width = fp->width, inverted.height = fp->height, inverted.scale = fp->scale;
+      inverted.pixels = fp->pixels;
+      for (uint32_t& px : inverted.pixels) {
+        const uint32_t c = px & 0xFFFFFFu;
+        if (c == 0) px = (px & 0xFF000000u) | 0xFFFFFFu;
+        else if (c == 0xFFFFFFu) px &= 0xFF000000u;
+      }
+      fp = &inverted;
+    }
+    const lr::Frame& f = *fp;
     if (f.width) {
       if (!tex || tw != f.width || th != f.height) {
         if (tex) SDL_DestroyTexture(tex);

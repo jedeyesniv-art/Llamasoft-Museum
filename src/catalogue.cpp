@@ -289,6 +289,34 @@ const std::vector<std::string>& HowTo(const std::string& id) {
         "crossing (Enhanced).",
         "The pursuers can't be killed - touching one costs a life. Dodge them. F1 / X on the options screen sets how "
         "many."}},
+      {"batalyx",
+       {"SIX GAMES IN ONE, AGAINST ONE CLOCK. The rainbow line over the score runs down while you play any of them; "
+        "when it's gone, the game's over. Win each game's icon, go for the score, or both.",
+        "Hold RB, point at a game in the ring and let go to switch (LB: the next one). Each remembers where you were. "
+        "A game is easy if you first enter it early and harder the later you start it - do your hardest ones first.",
+        "1 HALLUCIN-O-BOMBLETS: every shot pushes you the other way - steer by firing. Hitting aliens fills the tally; "
+        "flying into them empties it.",
+        "2 AMC II: shoot the camels, then hold the stick your way to build speed and warp out.",
+        "3 IRIDIS BASE: push the direction the 3 x 3 grid lights, with fire when the middle is lit too - fast.",
+        "4 CIPPY ON THE RUN: paint every wall of the corridor; shoot the spheres before they change the panels.",
+        "5 SYNCRO II: spin the coloured squares (hold A and push) so every drifting sphere stops dead at once - each "
+        "colour is one belt.",
+        "6 PSYCHEDELIA: the pause - the clock stops while you're here.",
+        "On the title, X sets the level - the game's length: 1 is over an hour, 5 about five minutes."}},
+      {"mama_llama",
+       {"A HUNDRED WAVES ON A 10 X 10 GRID. Pick a wave on the grid, warp down and fight it, come back, pick the next. "
+        "While you're down, every wave you haven't beaten breeds - be quick.",
+        "THE GRID: the wave in the flashing square at the bottom right is the one you enter (X / Start). Move the "
+        "arrows and hold A to slide a row or column - or (Enhanced) move the white box to any square and press A to "
+        "bring it home. A square's picture is its planet; its colour, how many aliens.",
+        "Grey squares are No Gos (finished, or overrun at 57 aliens): leaving one in the flashing square costs a "
+        "penalty. After a wave, slide its No Go out first - that move is free. The clock on the left drains while you "
+        "think.",
+        "Devices: Y plants a retroGenesis (drains a square while you fight), B an antiGenesis (freezes it).",
+        "IN A WAVE: left / right run, up jumps, down sits to get strength back. The KillDroid does the killing - fly it "
+        "with the right stick (or hold A + stick) into things. Get ZAP to zero, then walk into the warpgate. Y aborts.",
+        "Many waves are puzzles: ZAP isn't always \"kill everything\". Lose Mama and the game's over. For a gentle "
+        "first game, X on the title to the goat, then SHIELDS 9 and GEN RATE 9."}},
   };
   for (const auto& h : kHowTo)
     if (h.first == id) return h.second;

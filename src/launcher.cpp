@@ -1333,6 +1333,17 @@ int main(int argc, char** argv) {
            settings::Str("filter_decade", "") + "|" + settings::Str("sort", "release") + "|" +
            settings::Str("hide_missing", "0");
   };
+  // A filter in use (the shelf, series, decade, hiding): B clears it back to All before it quits. The sort stays.
+  auto filtered = [&] {   // (the shelf shown, not the setting: one that no longer exists shows All)
+    return (!shelves.empty() && shelves[shelf].key != "all") || !settings::Str("filter_series", "").empty() ||
+           !settings::Str("filter_decade", "").empty() || settings::Str("hide_missing", "0") != "0";
+  };
+  auto clear_filter = [] {
+    settings::Save("shelf", "all");
+    settings::Save("filter_series", "");
+    settings::Save("filter_decade", "");
+    settings::Save("hide_missing", "0");
+  };
   auto view_entries = [&] {
     lview::SetEntries(ViewEntries(games, base, shelves.empty() ? -1 : shelves[shelf].machine));
   };
@@ -1436,6 +1447,7 @@ int main(int argc, char** argv) {
     std::string note_text;
     for (const std::string& n : note) note_text += (note_text.empty() ? "" : "   ") + n;
     lview::SetFilterNote(note_text);
+    lview::SetBClears(filtered());
     lview::SetJumpHint(sort == "az" ? "LETTER" : sort == "release" || sort == "newest" ? "YEAR" : "GROUP");
     filter_sig = filter_now();
     games = shown;
@@ -1981,6 +1993,7 @@ int main(int argc, char** argv) {
   };
   auto open_filter = [&] {
     install_filter_menu();
+    menu::SetRightSide(true);   // (owner 2026-12-14: the filter comes out from the right)
     menu::Open(true);
     filter_open = true;
   };
@@ -2480,7 +2493,14 @@ int main(int argc, char** argv) {
         if (sc == SDL_SCANCODE_ESCAPE && !e.key.repeat && pending < 0) install_launcher_menu(), menu::Open();
         if (b == SDL_GAMEPAD_BUTTON_BACK && pending < 0) install_launcher_menu(), menu::Open();
         if ((b == SDL_GAMEPAD_BUTTON_START || (sc == SDL_SCANCODE_TAB && !e.key.repeat)) && pending < 0) open_filter();
-        if (b == SDL_GAMEPAD_BUTTON_EAST) running = false;
+        if (b == SDL_GAMEPAD_BUTTON_EAST) {   // B: a filter in use cleared back to All first (owner 2026-12-14), else quit
+          if (filtered()) {
+            clear_filter();
+            menu::Toast("Filter cleared - all games", SDL_GetTicksNS());
+          } else {
+            running = false;
+          }
+        }
         if (sc == SDL_SCANCODE_F11) toggle_fullscreen();
       }
     }
@@ -2529,6 +2549,7 @@ int main(int argc, char** argv) {
           }
           break;
       }
+      if (!menu::IsOpen() && filter_open) menu::SetRightSide(false), filter_open = false;   // (the settings: left)
       if (!menu::IsOpen()) {
         filter_open = false;
         ignore_until = SDL_GetTicksNS() + 150000000ull;

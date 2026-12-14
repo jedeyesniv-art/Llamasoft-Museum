@@ -1606,6 +1606,18 @@ lwin::FindProcess skips our own process), Project-I (I, Robot); Moose Life unkno
   run now plays differently from the first capture (repeatably; the ship higher), the old crop was empty. Voidrunner's
   cover ship ("red like old blood"): VIVID colour x1.9, brightness x1.55 -> (210, 66, 31) and (94, 251, 34). Syncro II:
   an orb crossing the squares - a 56 x 56 piece of the demo's screen, frame 1100 (SPRITES recipes take crop= now).
+- Icons, round 3 (owner 2026-12-14): Rox III = its up-right missile (character 78 of its set at $1400, green as in
+  flight - lines 2040 / 3020; mosaic_icons.py CHARS); Gridrunner / Matrix greens saturated (VIVID x1.9; Matrix's VIC
+  teal-green taken to hue 140 so it reads green); Deflex V = black with a white bat ("<": 78 over 77) and ball (81)
+  drawn from the VIC-20 character ROM (GLYPHS - its ball and targets start somewhere random, a fixed crop of a shot
+  missed them); Laser Zone = the C64 gun (multicoloured, cut off the floor at frame 1100); Defender 2000 = its ship
+  firing, frame 2300, cut off the sky's gradient row by row (each row's sky from right of the ship), flipped right;
+  Defender II zoomed to the ship and its muzzle flash (crop 227, 74, 258, 88); Iridis Alpha = the lander (Gilby on its
+  legs, frame 2500).
+- Deflex V's colours (owner 2026-12-14: "from a bright white to a more sedate black"): PICTURE > Colours, Original /
+  Inverted (deflex_colours) - retro8 swaps the VIC's black and white in the picture as it's shown (the game's screen is
+  white, POKE 36879,25, its ball and numbers black), every other colour as it is; native and emulated alike. Checked in
+  window shots: native in play black with the brown ball; emulated, its question screen black.
 - Syncro and Syncro II open 1985 (owner: before Batalyx).
 - Syncro II demo: Batalyx's Syncro II cursor clicks (retro8 SyncroCursor: a push = one square, held repeats after
   0.3 s; fire passes the stick for the spin) and its 8-way stick (games8 StickEightWay 50) - the demo's s0B7E is the
@@ -1622,6 +1634,10 @@ lwin::FindProcess skips our own process), Project-I (I, Robot); Moose Life unkno
   series' bit, filter_decade = "1980", sort, view, hide_missing) and applies at once behind the panel: the launcher
   remakes its list when filter_now() differs from what it was made with (a new shelf presets its machine's versions,
   as LB / RB do). Start no longer starts a game (A does).
+- (owner 2026-12-14) The filter panel comes out from the RIGHT (menu::SetRightSide, set while it's open; the settings
+  stay on the left; blmenu remade). B with a filter in use - a shelf other than All (the one shown), a series, a
+  decade, hiding - clears it back to All (the sort stays; "Filter cleared - all games"); B again quits. The hint row
+  says "B  ALL GAMES" while it would clear (lview::SetBClears).
 - Sorts: release (oldest first, the default), newest, A to Z (a leading "THE " ignored), recently played, most
   played (ties: release order). MORE LLAMASOFT's links stay last whatever the sort. Each game's list heading follows
   the sort (Game::group -> lview Entry::group): the year; the letter; PLAYED TODAY / THIS WEEK / THIS MONTH /

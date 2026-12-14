@@ -46,6 +46,8 @@ void ScrollNotes(float lines);
 void SetShelves(const std::vector<std::string>& names, int current);
 // The filter and sort in use (Start), shown at the top right: "CAMELS  1980S  A TO Z" ("" = none).
 void SetFilterNote(const std::string& note);
+// A filter in use: B clears it (the hints say "B  ALL GAMES" instead of "B  QUIT").
+void SetBClears(bool clears);
 // What the list's Left / Right jump to, by the sort: "YEAR", "LETTER" ... (the hint row).
 void SetJumpHint(const std::string& what);
 
