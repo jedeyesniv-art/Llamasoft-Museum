@@ -142,6 +142,11 @@ bool Skip(const Version& v, SkipRule* rule);
 // restart (setting skip_intros, Enhanced) until the CPU reaches the returned address (0: none); hold_fire: fire held
 // meanwhile (a screen that waits for it).
 uint16_t BootSkip(const Version& v, bool* hold_fire);
+// A BASIC game's start-up fast-forward: to the line its title waits on (0: none).
+uint16_t BootSkipLine(const Version& v);
+// A BASIC game's scene that A skips: while BASIC is on lines lo-hi, an A press fast-forwards (quiet) until it's on
+// none of them (false: none).
+bool SceneSkipLines(const Version& v, uint16_t* lo, uint16_t* hi);
 std::vector<std::string> ImageExts(System s);   // what to take out of a zip, in order of preference
 
 }  // namespace games8

@@ -1733,6 +1733,23 @@ module, Deflex V's bat and ball, 3D Labyrinth's corridor.
     each rocket, panics 3 -> 2); title A = S, the name INPUT A = RETURN, "new game" A = Space. Each key held 10
     frames (the BASIC reads once a pass; 4 was missed). Its "A TO ABORT" is the keyboard's A (left there).
 - Bug fixes (bug_fixes):
+  - Rox 64's smoothness (owner 2026-12-14: "not smooth at all between the missiles and the rocks"): (1) an even pace -
+    c64lite::SetPassLine, a BASIC-line pass clock as vic20lite's (line 300; the mean of the last 64 passes): a pass
+    with a rocket in flight (GOSUB 6000 twice) no longer runs longer than one without; Game speed 100-50% for it.
+    (2) rox64_view drew a rocket that had moved since the pass's sample (it moves at lines 315 and 410) where the
+    register had it - a 16-pixel jump ahead for a frame, twice a pass; now always at its glided place. (3) glide.h
+    PosAt: a picture at a glide's very start showed its end (clock == t0 - common once passes start on frame
+    boundaries): now its start (every view). Measured (400 frames, 4 rockets): rocket 1.8-2.7 px every frame (was
+    jumps of 12-17 px; the original 7 px every ~5 frames); the rock glides at its own (sub-pixel) rate.
+  - Iridis Alpha's start-up fast-forward dropped (2026-12-14): it aimed at the 1995 crack's intro ($0127); the
+    uncracked tape's program has its title up from the first frame, so it ran 6000 frames of the title and gave up.
+    Checked: title at once, fire -> play (native and emulated).
+  - Rox 64's start (owner 2026-12-14): (1) the load screen skipped - games8::BootSkipLine: retro8's start-up
+    fast-forward (quiet, full speed) runs until BASIC is on the title's wait (line 20140), past READY / RUN and the
+    set-up (DATA into sprites); (2) A skips the landing (GOSUB 5000 from line 160: the descent, the thrusters,
+    PLANETFALL, the meteor warning, ~40 s) - games8::SceneSkipLines 5000-5510: an A press there fast-forwards
+    (quiet) until BASIC leaves those lines. Both Enhanced + skip_intros. Checked: title at frame 2; A at the
+    landing -> play with the score bar, rockets fire after.
   - Rox 64: a start-of-game race - "MOON BASE DONE IN" before a rock fell (line 140's dead V=53248:CO=7: made
     POKEV+12,168: - the lander moved off (0, 0) before the sprites are switched on; games8::BugFixes).
   - Ratman on NTSC (as Rox III; games8::NtscBugFixes): its title POKE36865,38 (PAL's own: 26 lines low on NTSC) and

@@ -65,6 +65,11 @@ struct State {
   uint32_t pass_hist_sum;
   uint64_t pass_mt;      // machine time at the last pass's start
   int pass_real;         // the game's CPU cycles since then (the IRQs' not counted)
+  // SetPassLine (a BASIC game): the line BASIC was on, the last passes' cycles (ring), their sum, how many
+  uint16_t pass_line_prev;
+  uint32_t line_hist[64];
+  int line_hist_at, line_hist_n;
+  uint64_t line_hist_sum;
   bool prg_pending;      // the program waits for BASIC's READY
   // The rows as the VIC showed them this frame (SetRowLatch): each character row's screen and colour codes taken when
   // the raster reached it (its bad line) - a later write to a row already shown waits for the next frame.
@@ -122,6 +127,8 @@ constexpr int kPassHist = 384;           // (following: the passes averaged - a 
 // its loop - a death, a level's end) says it's out at once. (The history ring is uint16_t: under 65536.)
 constexpr int kPassOut = 16000, kPassOutFollow = 60000;
 uint16_t g_pass_exit = 0;
+uint16_t g_pass_line = 0;   // SetPassLine: a BASIC game's pass starts when BASIC reaches this line (0: off)
+constexpr int kPassOutLine = 400000;   // (a BASIC game: its passes are long)
 void (*g_log)(uint32_t, uint32_t) = nullptr;
 uint32_t g_log_cycles = 0;
 
@@ -133,6 +140,10 @@ double g_dma_scale = 1.0;
 // The IRQs' time free under the pass clock (SetPassIrqFree): the machine's time stands still while a handler runs.
 bool g_irq_free = false;
 int PassShare() {
+  if (g_pass_line) {   // (a BASIC game: the mean of its last passes, the start value until there's one)
+    if (g.line_hist_n == 0) return int(g_pass_cycles * g_pass_scale + 0.5);
+    return int(double(g.line_hist_sum) / g.line_hist_n * g_pass_scale + 0.5);
+  }
   if (!g_pass_follow) return int(g_pass_cycles * g_pass_scale * g_dma_scale + 0.5);
   const uint32_t sum = g.pass_hist_sum + uint32_t(kPassHist - g.pass_hist_n) * uint32_t(g_pass_cycles);
   return int(double(sum) / kPassHist * g_pass_scale * g_dma_scale);   // (truncated: at 1, exactly as before)
@@ -1156,9 +1167,9 @@ void RunFrame() {
     // of the pass's even share as is left (as vic20lite); an IRQ's handler takes its real time (none: SetPassIrqFree)
     int d = n;
     if (g_irq_free && g_pass_pc && (takes_irq || was_irq)) d = 0;
-    if (g_pass_pc && g.pass_on && !g.in_irq) {
+    if ((g_pass_pc || g_pass_line) && g.pass_on && !g.in_irq) {
       g.pass_real += n;
-      if (g.pass_real > (g_pass_follow ? kPassOutFollow : kPassOut)) {
+      if (g.pass_real > (g_pass_line ? kPassOutLine : g_pass_follow ? kPassOutFollow : kPassOut)) {
         g.pass_on = false;
       } else {
         const uint64_t to = g.pass_mt + uint64_t(std::min(g.pass_real, PassShare()));
@@ -1174,10 +1185,23 @@ void RunFrame() {
     if (!nmi && CiaIrq(g.cia2)) g.cpu.nmi_pending = true;   // (CIA 2 drives the NMI: an edge)
     // the CPU reached the loop's top (not back there by an IRQ's RTI): the next pass starts once this one's share is
     // spent (above)
-    if (g_pass_pc && !g.in_irq && !was_irq && !takes_irq && g.cpu.pc == g_pass_pc && !g.pass_wait) {
+    bool at_top = g_pass_pc && g.cpu.pc == g_pass_pc;
+    if (g_pass_line && !g.in_irq) {   // (BASIC's current line, $39 / $3A: a pass starts when it becomes the pass's line)
+      const uint16_t line = g.ram[0x3A] == 0xFF ? 0 : uint16_t(g.ram[0x39] | g.ram[0x3A] << 8);
+      at_top = line == g_pass_line && g.pass_line_prev != g_pass_line;
+      g.pass_line_prev = line;
+    }
+    if ((g_pass_pc || g_pass_line) && !g.in_irq && !was_irq && !takes_irq && at_top && !g.pass_wait) {
       if (g.pass_on) {
         g.pass_wait = true;
-        if (g_pass_follow) {   // (this pass joins the average)
+        if (g_pass_line) {   // (this pass joins the average)
+          uint32_t& h = g.line_hist[g.line_hist_at];
+          if (g.line_hist_n == 64) g.line_hist_sum -= h;
+          else ++g.line_hist_n;
+          h = uint32_t(g.pass_real);
+          g.line_hist_sum += h;
+          g.line_hist_at = (g.line_hist_at + 1) % 64;
+        } else if (g_pass_follow) {   // (this pass joins the average)
           uint16_t& h = g.pass_hist[g.pass_hist_at];
           if (g.pass_hist_n == kPassHist) g.pass_hist_sum -= h;
           else ++g.pass_hist_n;
@@ -1251,6 +1275,11 @@ void SetPassClock(uint16_t pc, int cycles, bool follow, double scale) {
   g_pass_follow = follow;
 }
 void SetPassExit(uint16_t pc) { g_pass_exit = pc; }
+void SetPassLine(uint16_t line, int cycles, double scale) {
+  if (line != g_pass_line) g.pass_on = g.pass_wait = false, g.line_hist_n = 0, g.line_hist_sum = 0, g.line_hist_at = 0;
+  g_pass_line = line;
+  if (line) g_pass_cycles = cycles, g_pass_scale = scale;
+}
 void SetPassLog(uint16_t pc, void (*log)(uint32_t, uint32_t)) {
   g_log_pc = log ? pc : 0;
   g_log = log;

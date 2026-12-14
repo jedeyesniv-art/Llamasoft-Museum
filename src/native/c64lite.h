@@ -129,6 +129,10 @@ void SetPassClock(uint16_t pc, int cycles, bool follow = false, double scale = 1
 // Where the game leaves its main loop (0: none): a pass reaching it is out at once - its time from there real (else
 // only after kPassOut cycles; following, that's long enough for the game's own longest passes).
 void SetPassExit(uint16_t pc);
+// A BASIC game's pass clock (0: off): a pass starts when BASIC reaches `line` ($39 / $3A) from another; its share the
+// mean of the last 64 passes' own cycles (cycles until there's one), times scale - every pass the same length, at
+// the game's own average pace (as vic20lite::SetPassLine).
+void SetPassLine(uint16_t line, int cycles, double scale = 1.0);
 // Under the pass clock, the IRQs take no machine time (a KERNAL IRQ whose cost swings - Laser Zone: 219 cycles, or
 // ~1800 while port 1's fire reads as Space in its keyboard scan - would otherwise swing the pace).
 void SetPassIrqFree(bool on);

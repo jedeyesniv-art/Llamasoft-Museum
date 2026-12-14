@@ -625,14 +625,20 @@ double g_skip_ms = 12;
 constexpr int kBootCap = 6000;
 int g_boot_left = 0;
 bool g_boot_fire = false;
+uint16_t g_boot_line = 0;   // (a BASIC game's: the line its title waits on - games8::BootSkipLine)
+bool BootDone() {
+  if (g_boot_line) return c64lite::Ram()[0x3A] != 0xFF && (c64lite::Ram()[0x39] | c64lite::Ram()[0x3A] << 8) == g_boot_line;
+  return c64lite::BootReached();
+}
 void StartBootSkip() {
   g_boot_left = 0;
   if (!g_native || !g_ver || g_ver->system != games8::System::C64 || !Enhanced() ||
       settings::Str("skip_intros", "on") == "off")
     return;
   const uint16_t pc = games8::BootSkip(*g_ver, &g_boot_fire);
+  g_boot_line = games8::BootSkipLine(*g_ver);
   c64lite::SetBootPc(pc);
-  if (pc) g_boot_left = kBootCap;
+  if (pc || g_boot_line) g_boot_left = kBootCap;
 }
 int g_out_of_play = 0;      // frames since the main loop last ran
 int g_skip_left = 0;        // > 0: skipping
@@ -689,6 +695,29 @@ void WatchSkip() {   // once a frame, before it runs: fire let go outside play s
     g_at_title = false;   // (the game has started: a press from here on skips its intro)
   }
   g_fire_was = fire;
+}
+// A BASIC game's scene A skips (games8::SceneSkipLines; Enhanced, skip_intros): a press while BASIC is in it starts
+// a quiet fast-forward until it's out (kBootCap frames at most).
+int g_scene_left = 0;
+uint32_t g_pad_raw = 0;   // the pad's buttons this frame, before any key mapping (kPad* bits)
+int BasicLineNow() {
+  if (!g_m || !g_native || g_m->peek(0x3A) == 0xFF) return -1;
+  return g_m->peek(0x39) | g_m->peek(0x3A) << 8;
+}
+bool InSkipScene() {
+  uint16_t lo = 0, hi = 0;
+  if (!g_native || !g_ver || !games8::SceneSkipLines(*g_ver, &lo, &hi)) return false;
+  const int line = BasicLineNow();
+  return line >= lo && line <= hi;
+}
+void WatchSceneSkip() {
+  static bool was = false;
+  const bool fire = (g_pad_raw & 1u) || (g_buttons >> lr::B & 1);   // (1u: kPadA, declared later)
+  if (fire && !was && !g_scene_left && Enhanced() && settings::Str("skip_intros", "on") != "off" && InSkipScene()) {
+    std::fprintf(stderr, "skip: the scene at line %d, fast-forward\n", BasicLineNow());
+    g_scene_left = kBootCap;
+  }
+  was = fire;
 }
 void SetPilot() {
   if (g_m != &kC64Voidrunner && g_m != &kC16Voidrunner) return;
@@ -935,6 +964,13 @@ void RunFrame() {
       static const std::vector<std::pair<uint16_t, uint16_t>> kLabFree{{2, 26}, {28, 78}, {85, 98}}, kNone;
       vic20lite::SetFreeLines(Enhanced() && std::string(g_ver->game) == "3d_labyrinth" ? kLabFree : kNone);
     }
+    if (g_m && g_ver && g_ver->system == games8::System::C64) {   // (a BASIC game's pass clock: its line - Rox 64)
+      uint16_t line = 0;
+      int line_cycles = 0;
+      const bool by_line = Enhanced() && settings::Str("pace", "even") != "original" &&
+                           games8::NativePassLine(*g_ver, &line, &line_cycles);
+      c64lite::SetPassLine(by_line ? line : 0, line_cycles, 1.0 / GameSpeed());
+    }
     if (g_m->ops->set_pass_irq_free) g_m->ops->set_pass_irq_free(even && games8::NativePassIrqFree(*g_ver));
     if (g_m->ops->set_pass_exit) g_m->ops->set_pass_exit(even ? exit : 0);
     g_m->ops->set_free_routine(free_pc);
@@ -943,7 +979,7 @@ void RunFrame() {
     const uint64_t t0 = SDL_GetTicksNS();
     g_m->set_joystick(g_boot_fire ? uint16_t(1u << lr::B) : uint16_t(0));
     g_m->set_quiet(true);
-    while (g_boot_left > 0 && !c64lite::BootReached()) {
+    while (g_boot_left > 0 && !BootDone()) {
       --g_boot_left;
       g_m->run_frame();
       if (g_skip_ms > 0 && double(SDL_GetTicksNS() - t0) / 1e6 >= g_skip_ms) break;
@@ -951,9 +987,9 @@ void RunFrame() {
     g_m->set_quiet(false);
     g_m->ops->sync_sound();
     g_m->set_joystick(g_buttons);
-    if (c64lite::BootReached() || g_boot_left <= 0) {
-      std::fprintf(stderr, "boot: fast-forwarded to $%04X (%s)\n", games8::BootSkip(*g_ver, &g_boot_fire),
-                   c64lite::BootReached() ? "reached" : "gave up");
+    if (BootDone() || g_boot_left <= 0) {
+      std::fprintf(stderr, "boot: fast-forwarded to $%04X / line %d (%s)\n", games8::BootSkip(*g_ver, &g_boot_fire),
+                   g_boot_line, BootDone() ? "reached" : "gave up");
       g_boot_left = 0;
       c64lite::SetBootPc(0);
       g_m->view_reset();
@@ -962,9 +998,25 @@ void RunFrame() {
   if (g_native) {
     SetPilot();
     WatchSkip();
+    WatchSceneSkip();
     const uint32_t passes = g_m->ops->sync_count();
     g_m->run_frame();
     g_ahead_due = true;
+    if (g_scene_left > 0) {   // a BASIC scene's fast-forward (games8::SceneSkipLines): quiet, until it's over
+      const uint64_t t0 = SDL_GetTicksNS();
+      g_m->set_quiet(true);
+      for (; g_scene_left > 0 && InSkipScene(); --g_scene_left) {
+        g_m->run_frame();
+        if (g_skip_ms > 0 && double(SDL_GetTicksNS() - t0) / 1e6 >= g_skip_ms) break;
+      }
+      g_m->set_quiet(false);
+      g_m->ops->sync_sound();
+      if (!InSkipScene()) {
+        std::fprintf(stderr, "skip: the scene's over (line %d)\n", BasicLineNow());
+        g_scene_left = 0;
+        g_m->view_reset();
+      }
+    }
     bool played = g_m->ops->sync_count() != passes;
     if (g_skip_left > 0 && !played) {   // fast-forward (the frame above ran as usual)
       const uint64_t t0 = SDL_GetTicksNS();
@@ -2741,6 +2793,7 @@ uint16_t ReadPad(SDL_Gamepad* pad, const bool* keys) {
   for (auto& t : g_padbtns)
     if (g_frame_now >= t.frame && g_frame_now < t.frame + t.len) pad_held |= 1u << t.what;
   const uint32_t raw_held = pad_held;
+  emu::g_pad_raw = raw_held;
   {   // the directions as keys (the Torus demos', 3D Labyrinth's and Deflex V's tables: none reads the joystick)
     const std::string game = g_ver->game;
     if (game == "torus" || game == "torus_two" || game == "3d_labyrinth" || game == "deflex_v")

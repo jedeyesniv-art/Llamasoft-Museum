@@ -39,7 +39,7 @@ inline void PosAt(const Track& t, double clock, float* x, float* y) {
   while (k > 0 && t.seg[k].t0 > clock) --k;   // the glide the display is in (the oldest if it's earlier still)
   const Seg& s = t.seg[k];
   if (clock <= s.t0 || s.dur <= 0) {
-    const bool before = clock < s.t0 && s.dur > 0;
+    const bool before = clock <= s.t0 && s.dur > 0;   // (at its very start: where it starts - not where it ends)
     *x = before ? s.sx : s.ex;
     *y = before ? s.sy : s.ey;
     return;

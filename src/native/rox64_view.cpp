@@ -125,12 +125,13 @@ void Render(lr::Frame& out, double clock) {
     int x = 0, y = 0;
     if (!g_s.t[i].live || !Place(i, &x, &y)) continue;
     const glide::Track& t = g_s.t[i];
-    if (x != t.cx || y != t.cy) continue;   // (moved in the pass running now: as the game has it until it ends)
+    // (moved in the pass running now - a rocket moves twice a pass, at lines 315 and 410: still drawn at its glided
+    // place, from wherever the register has it now; owner 2026-12-14, "not smooth ... the missiles and the rocks")
     float gx = 0, gy = 0;
     glide::PosAt(t, clock, &gx, &gy);
     const int dx = int(std::lround(gx + g_shown[i].ox)) - x;
     const int dy = int(std::lround(gy + g_shown[i].oy)) - y;
-    if (std::abs(dx) > kMaxStep || std::abs(dy) > kMaxStep) continue;
+    if (std::abs(dx) > 2 * kMaxStep || std::abs(dy) > 2 * kMaxStep) continue;   // (a pass behind and a move ahead)
     c64lite::SetSpriteDrawOffset(kSprite[i], dx, dy);
   }
   c64lite::RenderScreen(out, nullptr);

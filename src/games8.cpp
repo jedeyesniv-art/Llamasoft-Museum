@@ -423,6 +423,11 @@ bool NativePassLine(const Version& v, uint16_t* line, int* cycles) {
     *cycles = 20000;
     return true;
   }
+  if (std::string(v.id) == "rox_64_c64_native") {   // (its play loop, lines 300-500: owner 2026-12-14, "not smooth")
+    *line = 300;
+    *cycles = 40000;
+    return true;
+  }
   return false;
 }
 
@@ -641,10 +646,27 @@ uint16_t BootSkip(const Version& v, bool* hold_fire) {
   const std::string id = v.id;
   *hold_fire = false;
   if (id == "batalyx_c64_native") return 0xC021;   // TS_Loop2: the decruncher (~1500 frames of border flashing) done, the title up
-  // the depacker done, on the crack's intro screen (its wait-for-fire loop): the intro stays - owner, the crack is
-  // kept "like ancient roman graffiti"
-  if (id == "iridis_alpha_c64_native") return 0x0127;
+  // (Iridis Alpha: $0127, the 1995 crack's intro, until 2026-12-14 - the uncracked tape's program shows its own title
+  // from the first frame: nothing to skip. With the address kept it fast-forwarded 6000 frames of the title for nothing.)
   return 0;
+}
+
+uint16_t BootSkipLine(const Version& v) {
+  // Rox 64 (owner 2026-12-14: "skip the C64 load screen"): READY / RUN and its set-up (sprites READ from DATA) to the
+  // title's wait for S (line 20140)
+  if (std::string(v.id) == "rox_64_c64_native") return 20140;
+  return 0;
+}
+
+bool SceneSkipLines(const Version& v, uint16_t* lo, uint16_t* hi) {
+  // Rox 64's landing (GOSUB 5000 from line 160, a new game: the descent, the thrusters, PLANETFALL, the meteor
+  // warning - ~40 s; owner 2026-12-14: "press A to skip it")
+  if (std::string(v.id) == "rox_64_c64_native") {
+    *lo = 5000;
+    *hi = 5510;
+    return true;
+  }
+  return false;
 }
 
 bool BasicStart(const Version& v, BasicStartRule* out) {
