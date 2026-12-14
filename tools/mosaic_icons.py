@@ -5,6 +5,8 @@ r"""The mosaic's icons (owner 2026-12-14): art/panels/icons/<id>.png, one per la
   under a point (the shape of differently coloured pixels touching it, the surroundings' colour made transparent) at
   its own pixels; the launcher scales it up sharp.
 - iOS games (the Minotaur Project): the game's own icon from its IPA (Minotaur\*.ipa; tools/minotaur's reader).
+- The Tempest games: each game's claw (owner 2026-12-14), cut from in-play shots into art/claws by
+  tools/tempest/claw_icons.py; Space Horse (Tempest 2500, our bonus mode) is Tempest 2000's claw made lurid neon.
 - Windows games: the program's own icon - Deflex / Hover Bovver 2 from their zips, the Steam games from their
   installed programs (only those installed here; the rest keep the cover crop the launcher falls back to).
 
@@ -113,6 +115,7 @@ STEAM = {   # (the launcher's Game table: the program each runs as)
 # Colourspace ST is tripatron.exe: its icon. (Trip-A-Tron keeps the owner's earlier pick: the llama of its title.)
 LIGHTSYNTH = {'psychedelia': 'psychedelia', 'colourspace': 'colourspace', 'colourspace_st': 'tripatron', 'vlm': 'vlm',
               'vlm2': 'vlm2', 'neon': 'neon', 'neon_rev': 'neonrev', 'lightshow': 'lightsynth'}
+CLAWS = {'t2k': 't2k', 't3k': 't3k', 'txk': 'txk'}   # art/claws/<name>.png (tools/tempest/claw_icons.py)
 FACE_RIGHT = {'amc', 'defender_2', 'photon_storm'}
 VIVID = {'voidrunner': (1.9, 1.55)}   # (saturation, brightness)
 
@@ -391,6 +394,42 @@ def do_pc(id_):
     save(id_, img, how)
 
 
+def do_claw(id_):
+    save(id_, Image.open(os.path.join(ROOT, 'art', 'claws', CLAWS[id_] + '.png')).convert('RGBA'),
+         'its claw: art/claws/%s.png' % CLAWS[id_])
+
+
+def do_space_horse(id_):
+    """Space Horse (owner: "a lurid neon icon"): Tempest 2000's claw in the cover's neon (magenta to acid green, a
+    hot pink bloom) over the light synth - deep violet with cyan / magenta rings."""
+    from PIL import ImageChops, ImageDraw, ImageFilter
+    S = 256
+    claw = Image.open(os.path.join(ROOT, 'art', 'claws', 't2k.png')).convert('RGBA')
+    w = int(S * 0.86)
+    claw = claw.resize((w, round(claw.height * w / claw.width)), Image.LANCZOS)
+    a = claw.getchannel('A').point(lambda v: 255 if v > 200 else 0).filter(ImageFilter.GaussianBlur(2.2))
+    a = a.point(lambda v: 0 if v < 90 else min(255, (v - 90) * 4))   # the body solid (not its glow), edge smoothed
+    grad = Image.new('RGB', claw.size)
+    gd = ImageDraw.Draw(grad)
+    for y in range(claw.height):   # magenta at the prongs to acid green at the point
+        t = y / max(1, claw.height - 1)
+        gd.line([(0, y), (claw.width, y)], fill=(int(255 * (1 - t) + 170 * t), int(30 * (1 - t) + 255 * t),
+                                                  int(230 * (1 - t) + 40 * t)))
+    bg = Image.new('RGB', (S, S), (22, 0, 44))
+    d = ImageDraw.Draw(bg)
+    for i, r in enumerate(range(S, 10, -18)):   # the light synth: rings in turn cyan / magenta / violet
+        col = [(0, 230, 255), (255, 0, 200), (120, 40, 255)][i % 3]
+        d.ellipse([S / 2 - r / 2, S / 2 - r / 2, S / 2 + r / 2, S / 2 + r / 2], outline=col, width=3)
+    bg = Image.blend(Image.new('RGB', (S, S), (22, 0, 44)), bg.filter(ImageFilter.GaussianBlur(1.2)), 0.85)
+    ox, oy = (S - claw.width) // 2, (S - claw.height) // 2 + 6
+    m = Image.new('L', (S, S), 0)
+    m.paste(a, (ox, oy))
+    glow = m.filter(ImageFilter.GaussianBlur(16))
+    bg = ImageChops.add(bg, ImageChops.multiply(Image.new('RGB', (S, S), (255, 40, 210)), glow.convert('RGB')))
+    bg.paste(grad, (ox, oy), a)
+    save(id_, bg.convert('RGBA'), "Tempest 2000's claw (art/claws/t2k.png) in neon over light synth rings")
+
+
 def do_lightsynth(id_):
     save(id_, Image.open(os.path.join(ROOT, 'res', 'lightsynth', 'icons', LIGHTSYNTH[id_] + '.png')).convert('RGBA'),
          'Lightsynth icon ' + LIGHTSYNTH[id_])
@@ -400,7 +439,7 @@ def main():
     want = [a for a in sys.argv[1:] if not a.startswith('--')]
     import make_icon_covers as mic
     every = list(SPRITES) + list(ST_SPRITES) + ['defender_2000'] + list(COVER_CROPS) + list(SHIPS) + list(mic.GAMES) + list(PC_ZIPS) + \
-        [k for k in STEAM if k not in SHIPS] + list(LIGHTSYNTH)
+        [k for k in STEAM if k not in SHIPS] + list(LIGHTSYNTH) + list(CLAWS) + ['t2500']
     for id_ in want or every:
         if id_ in SPRITES: do_sprite(id_)
         elif id_ in ST_SPRITES: do_st(id_)
@@ -410,6 +449,8 @@ def main():
         elif id_ in mic.GAMES: do_ios(id_)
         elif id_ in PC_ZIPS or id_ in STEAM: do_pc(id_)
         elif id_ in LIGHTSYNTH: do_lightsynth(id_)
+        elif id_ in CLAWS: do_claw(id_)
+        elif id_ == 't2500': do_space_horse(id_)
         else: print('%-22s no recipe' % id_)
 
 

@@ -161,7 +161,10 @@ the Enhanced switch. The owner tests the batch; fixes go in while the next batch
    atarilite fixes, sgr.exe ST + Amiga, Gridrunner++, the Steam fixes built here; owner's pad test to come). Defender 2000 (2026-12-11): 2000 mode's enemies now matched by the game's own object slots (flicker / shifts, worst in the wide zones; docs/atari/D2K.md). Minotaur Project (2026-12-11, in progress: source + build + the nine panels with their menus and the phone QR code done, the owner's MPR saves / scores / achievements copied into build\userdata\minotaur; covers from each game's own icon (tools/minotaur/make_icon_covers.py); to do: high scores + achievements in the launcher, the stale grios code removed). The Lightsynth Collection
    (2026-12-14, NOTES.md "The Lightsynth Collection folded in": its nine programs as tiles, the Lightshow through
    lightsynth.exe hosted, history + manuals in the info panel, the firmware / dashboard drop; owner's pad test to
-   come; the Steam-backed Neon Rev only checked inside the Lightshow). To come: Tempest. For a clean machine's Neon
+   come; the Steam-backed Neon Rev only checked inside the Lightshow). The Tempest Collection (2026-12-14,
+   NOTES.md "The Tempest Collection folded in": Tempest 2000 native / Jaguar / 2500, Tempest 3000, TxK Vita / PC beta /
+   VR as tiles, its helpers built here; arcade Tempest dropped (owner). Still to do from it: the T3K disc compression
+   offer (an .iso player's first start), the owner's Tempest saves). Space Horse (Tempest 2500) is its own tile. For a clean machine's Neon
    build: tools/lightsynth/get_neon_sdk.sh (fetches + builds ReXGlue: never run - ask the owner first).
 6. Master volume for every game in the pack (owner 2026-12-08: at the END).
 7. Packaging: tools/package_collection.ps1 still Gridrunner's - adapt (Gridrunner\ files, sgr.exe, grpp\, ma\,

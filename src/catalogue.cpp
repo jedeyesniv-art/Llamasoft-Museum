@@ -84,11 +84,15 @@ std::vector<Entry> MakeTable() {
       {"hardcore", {{M::AtariST, "ATARI ST", {1992}, "its title screen: YAK 1992; Wikipedia"}}, 0, "UNFINISHED"},
       // (Wikipedia: 1995)
       {"llamazap", {{M::Falcon, "ATARI FALCON030", {1993}, "Atarimania"}}, kDefender | kAtari},
+      // The Tempest Collection (folded in 2026-12-14): Tempest 2000 on the Jaguar, Tempest 3000 on the Nuon, TxK on the
+      // PS Vita (+ its 2015 PC beta)
+      {"t2k", {{M::Jaguar, "ATARI JAGUAR", {1994}, "Wikipedia, Tempest 2000"}}, kTempest | kAtari},
       {"vlm", {{M::Jaguar, "ATARI JAGUAR CD", {1995}, "Wikipedia, Atari Jaguar CD (1995)"}}, kLightSynth | kAtari,
        "VIRTUAL LIGHT MACHINE"},
       {"defender_2000", {{M::Jaguar, "ATARI JAGUAR", {1996, 2, 14}, "Wikipedia, Defender 2000 (North America)"}},
        kDefender | kAtari},
       // VLM-2: inside Nuon DVD players (VM Labs, 2000)
+      {"t3k", {{M::Nuon, "NUON DVD PLAYERS", {2000}, "Wikipedia, Tempest 3000"}}, kTempest},
       {"vlm2", {{M::Nuon, "NUON DVD PLAYERS", {2000}, "Wikipedia, Nuon (2000); the Lightsynth Collection"}}, kLightSynth,
        "VIRTUAL LIGHT MACHINE 2"},
       // PC. Deflex and Hover Bovver 2 were Pocket PC games first, with PC versions the same year (Wikipedia; Sockmonsters
@@ -116,6 +120,10 @@ std::vector<Entry> MakeTable() {
       {"mino_fiveaday", {{M::iOS, "iOS", {2012, 4, 2}, kIos}}, kMinotaur, "MINOTAUR PROJECT"},
       {"mino_superoxwars", {{M::iOS, "iOS", {2012, 6, 24}, kIos}}, kMinotaur, "MINOTAUR PROJECT"},
       {"mino_goatup2", {{M::iOS, "iOS", {2013, 3, 6}, kIos}}, kMinotaur | kGoatUp, "MINOTAUR PROJECT"},
+      // TxK: the PS Vita game (February 2014, Wikipedia); its PC beta - the free January 2015 VR demo, run in 2D or VR by
+      // Frogacuda's TxKLauncher - on the PC shelf too
+      {"txk", {{M::PSVita, "PS VITA", {2014, 2}, "Wikipedia, TxK"}, {M::PC, "PC BETA", {2015, 1}, "the TxK VR demo (Tempest Collection)"}},
+       kTempest},
       // Steam
       // (Polybius: first on the PlayStation 4 / PS VR, 9 May 2017 (Wikipedia; the PlayStation Store says the 10th))
       {"polybius", {{M::PC, "PC", {2018, 12, 21}, kSteam}}, 0, "", {2017, 5}, "PLAYSTATION 4 - PS VR"},
@@ -127,6 +135,10 @@ std::vector<Entry> MakeTable() {
       {"i_robot", {{M::PC, "PC", {2025, 4, 17}, kSteam}}, kAtari},
       // The Lightshow: the Lightsynth Collection's own (v1.0, 2026-11-28) - every light synth mixed live
       {"lightshow", {{M::PC, "PC", {2026, 11, 28}, "the Lightsynth Collection 1.0"}}, kLightSynth, "ALL OF THEM, MIXED LIVE"},
+      // Tempest 2500, or Space Horse: our bonus mode (owner 2026-12-14: its own tile, dated December 2026) - native
+      // Tempest 2000 with the VLM-1 behind its web
+      {"t2500", {{M::PC, "PC", {2026, 12}, "the Tempest Collection's bonus mode (owner)"}}, kTempest | kLightSynth,
+       "TEMPEST 2000 + THE VLM-1"},
   };
   for (size_t i = 0; i < t.size(); ++i) t[i].order = int(i);
   return t;
@@ -139,14 +151,14 @@ int Key(const Date& d) { return d.year * 10000 + d.month * 100 + d.day; }
 const char* MachineName(Machine m) {
   static const char* const kNames[] = {"VIC-20",   "COMMODORE 16", "COMMODORE 64",    "ATARI 8-BIT",
                                        "ZX SPECTRUM", "ATARI ST",  "AMIGA",           "ATARI FALCON",
-                                       "ATARI JAGUAR", "NUON", "XBOX 360", "PC", "iOS"};
+                                       "ATARI JAGUAR", "NUON", "XBOX 360", "PS VITA", "PC", "iOS"};
   static_assert(std::size(kNames) == size_t(Machine::kCount));
   return kNames[size_t(m)];
 }
 
 const char* MachineShort(Machine m) {
   static const char* const kNames[] = {"VIC-20", "C16", "C64", "A8", "SPECTRUM", "ST", "AMIGA", "FALCON", "JAGUAR",
-                                       "NUON", "X360", "PC", "iOS"};
+                                       "NUON", "X360", "VITA", "PC", "iOS"};
   static_assert(std::size(kNames) == size_t(Machine::kCount));
   return kNames[size_t(m)];
 }

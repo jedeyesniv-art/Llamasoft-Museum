@@ -1,0 +1,15 @@
+# Copies the Tempest programs' run-time cores beside them (cmake/tempest.cmake tempest_cores): the first found of each.
+foreach(pair "vita3k_libretro.dll|build_vita3k/bin/Release;third_party/tempest/cores")
+  string(REPLACE "|" ";" parts "${pair}")
+  list(GET parts 0 name)
+  list(SUBLIST parts 1 -1 dirs)
+  foreach(d IN LISTS dirs)
+    if(EXISTS "${ROOT}/${d}/${name}")
+      file(COPY_FILE "${ROOT}/${d}/${name}" "${OUT}/${name}" ONLY_IF_DIFFERENT)
+      break()
+    endif()
+  endforeach()
+endforeach()
+# libsndfile (LGPL; Tempest 3000's disc compression, loaded at run time) and its licence
+file(COPY_FILE "${ROOT}/third_party/tempest/libsndfile/libsndfile_x64.dll" "${OUT}/libsndfile_x64.dll" ONLY_IF_DIFFERENT)
+file(COPY_FILE "${ROOT}/third_party/tempest/libsndfile/COPYING" "${OUT}/libsndfile COPYING.txt" ONLY_IF_DIFFERENT)

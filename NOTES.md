@@ -1700,3 +1700,52 @@ audit*.py (program hashes / shared bytes), states compared in memory (C64MEM), p
 - Art: covers = Lightsynth's panels (C:\Lightsynth\Art\panels, 1200x1600 -> 900x1200); icons = its Windows icons
   (res/lightsynth/icons, tools/mosaic_icons.py LIGHTSYNTH; Colourspace ST: tripatron's; Trip-A-Tron keeps the
   owner's llama). Colours: Lightsynth's launcher's.
+
+## The Tempest Collection folded in (2026-12-14; C:\Tempest2k at fccbe2e, owner's choices in CLAUDE.md)
+- Copied as the other folds (tracked files, no history; tp copy script): src/ + tests/ -> src/tempest (tests/ under
+  it), cmake/ -> cmake/tempest, res/ tools/ docs/ art/ -> <x>/tempest, its CLAUDE / NOTES / PLAN / REMASTER /
+  AUTOMATION / README / CMakeLists / build.bat / .gitignore / .gitattributes -> docs/tempest; third_party/virtualjaguar,
+  NuanceResurrection, miniz, libsndfile -> third_party/tempest; its patches -> third_party/patches/sdl and
+  tempest-vita3k-libretro.
+- ARCADE TEMPEST DROPPED (owner: "It's Tempest but not Llamasoft"): t81_*.cpp, its MAME core, patches and build_mame.sh
+  removed after copying; tempest.zip not kept.
+- SDL: its GPU renderer patch (vertex uploads append within a command buffer; no mid-picture stalls in native T2K)
+  applied to OUR SDL (patch -p1: git apply inside our repo silently skips paths outside the cwd) and in
+  tools/get_third_party.sh. Our programs all share it.
+- Build: cmake/tempest.cmake -> build\tempest\ (t2k, t2k_native, t3k, txk + its tests in ctest). Its Virtual Jaguar
+  differs from Defender 2000's in 4 files (tom/gpu.c/h, m68000/m68kinterface.c/h): VJCore.cmake read, its targets
+  renamed tvj_core / tvj_libchdr, included - both copies build. vita3k_libretro.dll copied from C:\Tempest2k's build
+  (identical hash) into third_party/tempest/cores (git-ignored); tools/tempest/get_vita3k.sh + build_vita3k.bat would
+  remake it. lr_host.cpp uses vice-libretro's libretro.h (the standard header; every name it uses is there).
+  Helpers (32-bit, build.bat): sg d3d9.dll, t4k xinput1_3/1_4, txkpc xinput1_3 -> build\tempest\sg, t4k, txkpc; our
+  Space Giraffe / Tempest 4000 tiles now take them from there (were the Tempest play folder's).
+- build.bat: every 32-bit helper now runs in its own cmd - vcvars32 over and over overflowed the command line and the
+  later helpers failed silently (exit 255; Neon Rev's had not been built by build.bat since the Lightsynth fold).
+- Game files: the play folder's game\ (C:\JohnGames\TempestCollection, copied read-only) + vita_firmware -> Tempest\.
+  Each program also looks in <repo>\Tempest (THREE folders up: SDL_GetBasePath ends in a slash).
+- Tiles (src/tempest/tempest_tiles: versions, needs, start, cards - the Tempest launcher's code): TEMPEST 2000 (X:
+  NATIVE t2k_native.exe / JAGUAR t2k.exe / TEMPEST 2500 --t2500), TEMPEST 3000 (t3k.exe), TxK (PS VITA txk.exe / PC
+  BETA / PC BETA VR: Frogacuda's TxKLauncher.exe, our helper copied into its game copy, Wine overrides, start log in
+  build\tempest\userdata\logs). Each version's status comes from ttiles::Missing (a tile with no status so X can
+  still switch). Cards (its INFO text) in the info panel, Space Giraffe's and Tempest 4000's too. Catalogue: T2K 1994
+  Jaguar, T3K 2000 Nuon, TxK 2014-02 PS Vita + PC beta 2015-01 (new machine PS VITA).
+- Checked: t2k headless (cartridge from Tempest\), native T2K 20 s, t3k's scripted check (the .nuz; its menu), TxK to
+  its score table headless (its first run here crashed once - heap corruption after 30 ticks - and never again, a
+  fresh system\ included), ctest 6/6 (t3k_disc_warm now given Tempest\Tempest 3000.nuz: it reads the disc). Not
+  tried: the PC beta / VR (a window on the owner's screen), the helpers in their Steam games.
+- Space Horse (owner 2026-12-14): TEMPEST 2500 left Tempest 2000's versions for a tile of its own, "t2500" (TEMPEST
+  2500: SPACE HORSE, by Frogacuda and jedeyesniv, PC, December 2026 - our bonus mode; series Tempest + Light synths).
+  Inside tempest_tiles it is still t2k's version t2500 (SpaceHorse() maps it: t2k_native.exe --t2500, the cartridge
+  + VirtualLightMachine.jag needed). Its info page ("how it works mixing T2K and VLM1") from the Tempest NOTES of
+  2026-12-09: the VLM behind the web, fed by the music, a random effect a web (Y swaps; vetoed effects never), the
+  claw on the VLM's d-pad (34 of 81 effects follow it), see-through web, the black hole warp, credits. A saved
+  ver_t2k = t2500 falls back to NATIVE.
+- Mosaic icons (owner: "use the claws"): each game's lives claw, cut from in-play shots by
+  tools/tempest/claw_icons.py into art/claws (T2K native with the CRT off at 1280x960; T3K --check-combat at
+  1600x1200 with one life left - two lives overlap; TxK headless, yellow keyed off the web). Space Horse: T2K's claw
+  solid in magenta-to-acid-green with a pink bloom over cyan / magenta rings (tools/mosaic_icons.py do_space_horse).
+- Not yet: the T3K disc compression offer (its launcher's t3k_compress, libsndfile beside the programs already), the
+  owner's Tempest saves (C:\JohnGames\TempestCollection\userdata,
+  not copied).
+- Mosaic (owner 2026-12-14): 12 columns x 6 rows on 16:9 - all 66 games on one screen, no scrolling. Grid and mosaic
+  take their columns from the width as on 16:9 even on 16:10 / 4:3 ("deeper, not narrower"): max(w/h, 16/9).

@@ -9,8 +9,8 @@
 namespace catalogue {
 
 // The machine shelves, in shelf order. A game on two machines sits on both.
-enum class Machine : uint8_t { Vic20, C16, C64, Atari8, Spectrum, AtariST, Amiga, Falcon, Jaguar, Nuon, Xbox360, PC, iOS,
-                               kCount };   // (Nuon, Xbox 360: the Lightsynth fold's VLM-2 and Neon)
+enum class Machine : uint8_t { Vic20, C16, C64, Atari8, Spectrum, AtariST, Amiga, Falcon, Jaguar, Nuon, Xbox360, PSVita, PC,
+                               iOS, kCount };   // (Nuon, Xbox 360: the Lightsynth fold's VLM-2, Neon; PS Vita: TxK)
 const char* MachineName(Machine m);    // shelf label: "VIC-20", "COMMODORE 64", "ATARI ST" ...
 const char* MachineShort(Machine m);   // a list row's tag: "VIC-20", "C64", "ST" ...
 

@@ -78,6 +78,11 @@ const Style kStyles[] = {
     {"deflex", {1.f, 60 / 255.f, 170 / 255.f}, 0.45f},           // Deflex's magenta
     {"hover_bovver_2", {120 / 255.f, 230 / 255.f, 90 / 255.f}, 0.4f},   // the lawn
     // The Steam games (sg / t4k: the Tempest Collection's colours; grrev / gr2018: the Gridrunner Collection's, above)
+    // The Tempest Collection's games (folded in 2026-12-14): its launcher's colours
+    {"t2k", {1.f, 200 / 255.f, 40 / 255.f}, 0.55f},
+    {"t2500", {1.f, 40 / 255.f, 220 / 255.f}, 0.9f},   // Space Horse: lurid neon magenta
+    {"t3k", {1.f, 80 / 255.f, 1.f}, 0.8f},
+    {"txk", {80 / 255.f, 200 / 255.f, 1.f}, 0.3f},
     {"sg", {120 / 255.f, 1.f, 120 / 255.f}, 1.0f},
     {"t4k", {80 / 255.f, 120 / 255.f, 1.f}, 0.45f},
     {"polybius", {1.f, 70 / 255.f, 200 / 255.f}, 0.8f},
@@ -474,6 +479,9 @@ void Background(size_t i, float t, float a, float dt) {
   else if (id == "super_gridrunner") BgGrid(t, a, {0.8f, 0.65f, 0.15f}, {1, 1, 1}, 20, 0.3f);
   else if (id == "grpp") BgT3K(g_art[i], t, a, dt);
   else if (id == "grrev") BgSG(g_art[i], t, a, dt);
+  else if (id == "t3k") BgT3K(g_art[i], t, a, dt);   // (the Tempest fold: its launcher's backgrounds)
+  else if (id == "t2500") BgT3K(g_art[i], t, a, dt);   // (Space Horse: the light synth feedback)
+  else if (id == "sg") BgSG(g_art[i], t, a, dt);
   else if (id == "mino_gridrunner") BgGrid(t, a, {60 / 255.f, 200 / 255.f, 180 / 255.f}, {1, 120 / 255.f, 220 / 255.f}, 16, 0.4f);
   else if (id == "gr2018") BgGrid(t, a, {1, 60 / 255.f, 60 / 255.f}, {1, 1, 120 / 255.f}, 18, 0.5f);
   else if (id == "more" || id.rfind("more_", 0) == 0) BgMore(t, a);
@@ -882,7 +890,8 @@ void GridBody(int sel, float dt, const std::string& message) {
   auto fit = [&](const std::string& str, float size, float width) {
     return std::min(size, width / std::max(1.f, float(str.size()) * 6.f));
   };
-  const int cols = std::clamp(int(std::lround(w / h * 3.4f)), 4, 8);
+  // columns by the width as on 16:9 - a 16:10 (or 4:3) screen is deeper, not narrower (owner 2026-12-14)
+  const int cols = std::clamp(int(std::lround(std::max(w / h, 16.f / 9) * 3.4f)), 4, 8);
   g_grid_cols = cols;
   const float top = h * 0.135f, bottom = h * 0.775f, view = bottom - top;
   const float gap = w * 0.017f;
@@ -986,10 +995,12 @@ void MosaicBody(int sel, float dt, const std::string& message) {
   auto fit = [&](const std::string& str, float size, float width) {
     return std::min(size, width / std::max(1.f, float(str.size()) * 6.f));
   };
-  const int cols = std::clamp(int(std::lround(w / h * 5.6f)), 6, 14);   // 10 on 16:9
+  // 12 on 16:9, six rows: 72 tiles, the whole collection on one screen (owner 2026-12-14); a 16:10 screen gets the
+  // same columns (deeper, not narrower) and its extra depth as rows
+  const int cols = std::clamp(int(std::lround(std::max(w / h, 16.f / 9) * 6.75f)), 8, 16);
   g_mosaic_cols = cols;
   const float top = h * 0.135f, bottom = h * 0.775f, view = bottom - top;
-  const int vis_rows = 5;
+  const int vis_rows = 6;
   const float gap = h * 0.016f;
   const float ts = std::min((view - gap * (vis_rows - 1)) / vis_rows, (w * 0.92f - gap * (cols - 1)) / cols);
   const float pitch = ts + gap, x0 = (w - (cols * ts + (cols - 1) * gap)) / 2;

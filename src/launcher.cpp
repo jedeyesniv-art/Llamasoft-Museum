@@ -61,6 +61,7 @@
 #include "menu.h"
 #include "minotaur/minotaur.h"
 #include "lightsynth/ls_tiles.h"
+#include "tempest/tempest_tiles.h"
 #include "runlog.h"
 #include "settings.h"
 
@@ -235,13 +236,14 @@ struct SteamHelper {
   const char* game_id;              // its panel (MakeGames)
 };
 const SteamHelper kSteamHelpers[] = {
+    // (Space Giraffe, Tempest 4000: the Tempest Collection's, folded in 2026-12-14 - built here into build\tempest\sg, t4k)
     // Space Giraffe (the Tempest Collection's src/sg): d3d9.dll - its picture fixes; sg_helper.txt says the flavour
     // (Acid / Nuxx: Up / Down on its panel).
-    {"27800", "Space Giraffe", "TempestCollection", "Space Giraffe helper", {"d3d9.dll"},
+    {"27800", "Space Giraffe", "", "tempest\\sg", {"d3d9.dll"},
      "WINEDLLOVERRIDES=\"d3d9=n,b\" %command%", "d3d9", L"SpaceGiraffePC.exe", L"d3d9=n,b", "sg_exe", "sg"},
     // Tempest 4000 (the Tempest Collection's src/t4k): xinput1_4 / xinput1_3.dll into both its program folders (Win10,
     // Win7-8). Under Proton the Win7-8 build (its music as WAVs: PrepareT4kMusic).
-    {"688140", "Tempest 4000", "TempestCollection", "Tempest 4000 helper", {"xinput1_4.dll", "xinput1_3.dll"},
+    {"688140", "Tempest 4000", "", "tempest\\t4k", {"xinput1_4.dll", "xinput1_3.dll"},
      "WINEDLLOVERRIDES=\"xinput1_3,xinput1_4=n,b\" bash -c 'exec \"${@/Win10/Win7-8}\"' -- %command%", "Win7-8",
      L"Tempest4000.exe", L"xinput1_3,xinput1_4=n,b", "t4k_exe", "t4k"},
     // Minotaur Arcade Volume 1 (Gridrunner 2018): the owner's fixes (src/ma) - d3d11.dll for the DirectX 11 version
@@ -808,6 +810,12 @@ std::vector<Game> MakeGames(const fs::path& base) {
       {"neon", "NEON", "LLAMASOFT - MICROSOFT", Kind::Program, "lightsynth\\Neon\\neon.exe"},
       {"neon_rev", "NEON REV", "LLAMASOFT", Kind::Program, "lightsynth\\lightsynth.exe"},
       {"lightshow", "LIGHTSHOW", "THE LIGHTSYNTH COLLECTION", Kind::Program, "lightsynth\\lightsynth.exe"},
+      // The Tempest Collection (folded in 2026-12-14; src/tempest, ttiles: its programs in build\tempest\, versions on
+      // X - each version's program, needs and card come from ttiles)
+      {"t2k", "TEMPEST 2000", "LLAMASOFT - ATARI", Kind::Program, "tempest\\t2k_native.exe"},
+      {"t2500", "TEMPEST 2500: SPACE HORSE", "FROGACUDA AND JEDEYESNIV", Kind::Program, "tempest\\t2k_native.exe"},
+      {"t3k", "TEMPEST 3000", "LLAMASOFT - VM LABS", Kind::Program, "tempest\\t3k.exe"},
+      {"txk", "TxK", "LLAMASOFT", Kind::Program, "tempest\\txk.exe"},
       // The Pocket PC games' PC versions (2000): Llamasoft's exe on our ptc.dll (pcvm), set up from the zip.
       {"deflex", "DEFLEX", "LLAMASOFT", Kind::Program, "deflex-windows.zip"},
       {"hover_bovver_2", "HOVER BOVVER 2", "LLAMASOFT", Kind::Program,
@@ -894,7 +902,9 @@ std::vector<Game> MakeGames(const fs::path& base) {
       }
       x.host_menu = std::strcmp(x.id, "grpp") == 0 || IsPcvm(x.id) ||
                     minotaur::Find(x.id);
-      if (const lstiles::Tile* t = lstiles::Find(x.id)) {
+      if (ttiles::IsTile(x.id)) {   // (the Tempest fold: each version's own needs, shown by ViewEntries)
+        for (const ttiles::Version& v : ttiles::Versions(x.id)) x.editions.push_back({v.id, v.name, "", v.art});
+      } else if (const lstiles::Tile* t = lstiles::Find(x.id)) {
         x.status = lstiles::Missing(base, *t, !lwin::SteamGameDir("27810").empty(), &x.help);
       } else if (const AtariGame* a = AtariFor(x.id)) {
         const fs::path dir = AtariDir(base);
@@ -1057,7 +1067,7 @@ bool OnShelf(const Game& g, const Shelf& s) {
 // More Llamasoft.
 // (short, so the whole bar fits: the info panel names the machine in full)
 const char* const kShelfNames[] = {"VIC-20", "C16", "C64", "ATARI 8-BIT", "SPECTRUM", "ATARI ST", "AMIGA", "FALCON",
-                                   "JAGUAR", "NUON", "XBOX 360", "PC", "iOS"};
+                                   "JAGUAR", "NUON", "XBOX 360", "PS VITA", "PC", "iOS"};
 static_assert(std::size(kShelfNames) == size_t(catalogue::Machine::kCount));
 std::vector<Shelf> Shelves(const std::vector<Game>& all) {
   std::vector<Shelf> c = {{"all", "ALL"}, {"fav", "FAVOURITES"}};
@@ -1123,6 +1133,15 @@ std::vector<lview::Entry> ViewEntries(const std::vector<Game>& games, const fs::
       e.variant_name = name;
       e.variant_count = std::to_string(k + 1) + " OF " + std::to_string(Choices(g));
     }
+    if (ttiles::IsTile(g.id)) {   // the Tempest fold: the chosen version's needs and card
+      const char* ver = g.editions.empty() ? "" : g.editions[LastChoice(g)].id;
+      std::vector<std::string> help;
+      e.status = ttiles::Missing(base, g.id, ver, &help);
+      e.help = help;
+      e.ready = e.status.empty();
+      e.notes = ttiles::Notes(g.id, ver);
+    }
+    if (!std::strcmp(g.id, "sg") || !std::strcmp(g.id, "t4k")) e.notes = ttiles::Notes(g.id, "");   // (their cards too)
     e.group = g.group;
     if (const catalogue::Entry* c = catalogue::Find(g.id)) {
       e.year = c->When().year;
@@ -1479,7 +1498,14 @@ int main(int argc, char** argv) {
     const minotaur::Game* mino = minotaur::Find(g.id);
     const lstiles::Tile* lst = lstiles::Find(g.id);
     if (lst) args = Widen(lst->args);   // (the Lightsynth fold: its programs' own arguments)
-    const bool ours = std::strcmp(g.id, "grpp") != 0 && !mino && !(lst && !lst->ours);
+    ttiles::Command tc;   // (the Tempest fold: each version's own program)
+    const bool tempest = ttiles::IsTile(g.id);
+    if (tempest) {
+      std::string err;
+      ttiles::Prepare(base, g.id, k >= 0 && k < int(g.editions.size()) ? g.editions[k].id : "", &tc, &err);
+      args = tc.args;
+    }
+    const bool ours = std::strcmp(g.id, "grpp") != 0 && !mino && !(lst && !lst->ours) && !(tempest && !tc.ours);
     if (mino) args = minotaur::Args(base, *mino);   // (touchHLE: the IPA, its options, ours; saves userdata\minotaur)
     if (std::strcmp(g.id, "grpp") == 0) {
       std::error_code ec;
@@ -1505,7 +1531,7 @@ int main(int argc, char** argv) {
     draw_starting();
     std::error_code lec;
     fs::create_directories(base / "userdata" / "logs", lec);
-    fs::path exe = base / g.target;
+    fs::path exe = tempest ? tc.exe : base / g.target;
     if (IsPcvm(g.id)) {
       std::string err;
       exe = PreparePcvm(g, base, &err);
@@ -1816,6 +1842,14 @@ int main(int argc, char** argv) {
       return;
     }
     if (g.store) { start_steam(i); return; }
+    if (ttiles::IsTile(g.id)) {   // (the Tempest fold: the chosen version's needs)
+      std::vector<std::string> help;
+      const std::string st = ttiles::Missing(base, g.id, g.editions.empty() ? "" : g.editions[LastChoice(g)].id, &help);
+      if (!st.empty()) {
+        message = std::string(g.title) + ": " + st;
+        return;
+      }
+    }
     if (g.kind == Kind::Versions) {
       const games8::Version& v = *g.versions[LastChoice(g)];
       if (FindImage(v, base).empty()) {

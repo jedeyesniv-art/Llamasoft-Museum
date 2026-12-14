@@ -82,6 +82,19 @@ Llamasoft Steam library. Name chosen to set it apart from official releases ("a 
 - From its launcher: the firmware / dashboard drop (nuon.zip, dash.xex), the manuals and the history cards (in our
   info panel). Its More Llamasoft list is dropped.
 
+## Owner decisions 2026-12-14: the Tempest Collection folded in (C:\Tempest2k, at its commit fccbe2e)
+- Its programs come AS THEY ARE, as tiles here (each keeps its menus, renderer and CRT look): t2k.exe (Tempest 2000 on
+  its Virtual Jaguar), t2k_native.exe (Frogacuda's native T2K + Tempest 2500), t3k.exe (native Tempest 3000), txk.exe
+  (TxK on Vita3K) + the TxK PC beta / VR, the Space Giraffe and Tempest 4000 helpers. Versions on X. Its launcher is
+  dropped; its T3K disc compression and TxK package / licence checks come over.
+- ARCADE TEMPEST (t81.exe, MAME) IS DROPPED (owner: "It's Tempest but not Llamasoft"): its program, core and patches
+  not brought over.
+- Cores: vendored sources + patches + fetch script in the repo; the built vita3k_libretro.dll COPIED from
+  C:\Tempest2k (third_party/tempest/cores, git-ignored), as Neon's SDK was.
+- Its Virtual Jaguar stays its own copy (third_party/tempest/virtualjaguar, targets tvj_*), apart from Defender 2000's.
+- Its game files copied into Tempest\ (git-ignored). Release: its rule stands - no game files except the TxK PC beta
+  (TxK VR Demo\, Frogacuda's gift; credit him).
+
 ## Shipping rules
 - The 8-bit images: shipped in the release (the 1996 Llamasoft readme in each zip: "considered by Llamasoft to be in the
   public domain"; and the owner has Llamasoft's blessing). Never in git.
@@ -158,6 +171,13 @@ Psychedelia and Colourspace came with the Lightsynth Collection (folded in 2026-
   src\lightsynth\neon\Tools\package_portable.ps1 (ReXGlue codegen of Lightsynth\Neon\dash.xex; the SDK in
   neon\third_party, git-ignored, copied from C:\Lightsynth). Game files in Lightsynth\ (not in git). Its programs keep
   their own settings in lightsynth\userdata (the Lightshow shares them).
+- The Tempest Collection (folded in 2026-12-14): src/tempest (its src\ + tests\: t2k.exe, t2k_native.exe, t3k.exe,
+  txk.exe, the sg / t4k / txkpc helpers; its launcher's sources kept but not built; tempest_tiles = OUR tiles' table,
+  built into llamasoft.exe), cmake/tempest.cmake (+ cmake/tempest: its two modules) -> build\tempest\, tools/tempest,
+  res/tempest, art/tempest, docs/tempest (its CLAUDE / NOTES / PLAN: paths there are the old ones), third_party/tempest
+  (its Virtual Jaguar as tvj_*, Nuance, miniz, libsndfile; cores\ = the copied vita3k_libretro.dll, git-ignored).
+  SDL carries its patch (third_party/patches/sdl). Game files in Tempest\ (not in git). Its programs keep their own
+  settings in build\tempest\userdata.
 - Llamasoft on the Atari (folded in 2026-12-08): src/atari (llamatron.exe, its own settings / menus / remaster;
   src/atari/d2k = d2k.exe), cmake/atari.cmake (from its CMakeLists; built by build.bat with the rest), res/atari,
   tools/atari (its tools: smoke_all.ps1 = every game to play), docs/atari (ATARI.md = its CLAUDE.md: READ the

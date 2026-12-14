@@ -60,3 +60,13 @@ reference/
 /src/lightsynth/neon/generated/trimmed/
 /src/lightsynth/neon/generated/lite/
 /src/lightsynth/neon/Tools/__pycache__/
+
+# The Tempest Collection (folded in 2026-12-14): its game files (bring your own; only the TxK PC beta ships), its
+# built cores (copied from C:\Tempest2k, or its scripts' clones), its Virtual Jaguar's generated version.h
+/Tempest/
+/third_party/tempest/cores/
+/third_party/tempest/virtualjaguar/src/core/version.h
+/third_party/vita3k-libretro/
+/third_party/strawberry/
+/third_party/dxc/
+/build_vita3k/

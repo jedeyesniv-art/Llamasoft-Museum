@@ -8,7 +8,7 @@
 # (reSID from VICE 3.10, unmodified), third_party/patches, third_party/virtualjaguar (Virtual Jaguar, GPL-3, with
 # Llamasoft on the Atari's patches: LLAMASOFT-NOTES.txt - d2k.exe), third_party/miniaudio (0.11.21, public domain).
 # Fetched here (a folder that already exists is left alone):
-#   third_party/SDL            SDL 3.4.16 (zlib licence), unmodified
+#   third_party/SDL            SDL 3.4.16 (zlib licence), with third_party/patches/sdl (the Tempest fold)
 #   third_party/vice-libretro  libretro/vice-libretro @ 9dba3735 (GPL-2) + our patches (VIC-20 sound overflow: a
 #                              loaded state hung xvic; llama_vic20_cart_poke), branch llamasoft-vice - C64, VIC-20,
 #                              C16 / Plus/4
@@ -47,7 +47,11 @@ fetch_at() {   # <dir> <url> <sha> [<branch> <patch dir>]
 }
 
 if [ -e "$TP/SDL" ]; then echo "exists, left alone: $TP/SDL"
-else git clone -q --depth 1 --branch release-3.4.16 https://github.com/libsdl-org/SDL "$TP/SDL"; fi
+else git clone -q --depth 1 --branch release-3.4.16 https://github.com/libsdl-org/SDL "$TP/SDL"
+  # the Tempest Collection's patch (folded in 2026-12-14): the GPU renderer's vertex uploads append within one buffer
+  # per command buffer - no mid-picture stalls the first time a big effect shows (native Tempest 2000)
+  for p in "$TP/patches/sdl/"*.patch; do (cd "$TP/SDL" && patch -p1 -s < "$p"); done
+fi
 fetch_at "$TP/vice-libretro" https://github.com/libretro/vice-libretro 9dba3735d988a857a596cabcc0281ad20bcc90e4 \
   llamasoft-vice "$TP/patches/vice-libretro"
 fetch_at "$TP/atari800" https://github.com/libretro/libretro-atari800 87ed799f7c7f4366f4253169a1cddc7efb9ab80d
