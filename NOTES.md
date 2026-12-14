@@ -1744,8 +1744,12 @@ audit*.py (program hashes / shared bytes), states compared in memory (C64MEM), p
   tools/tempest/claw_icons.py into art/claws (T2K native with the CRT off at 1280x960; T3K --check-combat at
   1600x1200 with one life left - two lives overlap; TxK headless, yellow keyed off the web). Space Horse: T2K's claw
   solid in magenta-to-acid-green with a pink bloom over cyan / magenta rings (tools/mosaic_icons.py do_space_horse).
-- Not yet: the T3K disc compression offer (its launcher's t3k_compress, libsndfile beside the programs already), the
-  owner's Tempest saves (C:\JohnGames\TempestCollection\userdata,
+- Owner's saves (2026-12-14, "copy my Tempest saves over"): C:\JohnGames\TempestCollection\userdata copied (read
+  only) into build\tempest\userdata, where every Tempest program looks by default: settings, T2K / native T2K
+  eeproms, save states, T3K progress / scores / settings, TxK (vita3k\ux0 savedata) and its PC beta (txk_pc, settings,
+  states), the scores backup. Left out: arcade Tempest's settings and MAME folder, the old launcher's settings, logs,
+  .bak files and the Syncthing sync-conflict copies. 170 files, 330 MB.
+- Not yet: the T3K disc compression offer (its launcher's t3k_compress, libsndfile beside the programs already) (C:\JohnGames\TempestCollection\userdata,
   not copied).
 - Mosaic (owner 2026-12-14): 12 columns x 6 rows on 16:9 - all 66 games on one screen, no scrolling. Grid and mosaic
   take their columns from the width as on 16:9 even on 16:10 / 4:3 ("deeper, not narrower"): max(w/h, 16/9).

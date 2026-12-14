@@ -164,7 +164,7 @@ the Enhanced switch. The owner tests the batch; fixes go in while the next batch
    come; the Steam-backed Neon Rev only checked inside the Lightshow). The Tempest Collection (2026-12-14,
    NOTES.md "The Tempest Collection folded in": Tempest 2000 native / Jaguar / 2500, Tempest 3000, TxK Vita / PC beta /
    VR as tiles, its helpers built here; arcade Tempest dropped (owner). Still to do from it: the T3K disc compression
-   offer (an .iso player's first start), the owner's Tempest saves). Space Horse (Tempest 2500) is its own tile. For a clean machine's Neon
+   offer (an .iso player's first start); the owner's saves copied). Space Horse (Tempest 2500) is its own tile. For a clean machine's Neon
    build: tools/lightsynth/get_neon_sdk.sh (fetches + builds ReXGlue: never run - ask the owner first).
 6. Master volume for every game in the pack (owner 2026-12-08: at the END).
 7. Packaging: tools/package_collection.ps1 still Gridrunner's - adapt (Gridrunner\ files, sgr.exe, grpp\, ma\,
