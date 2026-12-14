@@ -16,6 +16,7 @@ std::map<std::string, std::string> g_file, g_override;
 std::filesystem::file_time_type g_stamp{};
 std::string (*g_map)(const std::string&) = nullptr;
 std::string Mapped(const std::string& key) { return g_map ? g_map(key) : key; }
+std::string (*g_builtin)(const std::string&) = nullptr;
 
 const char* kDefaults = R"(# Tempest 2000 settings. Edit while the game runs and press F5 to reload.
 
@@ -104,6 +105,8 @@ std::string Str(const std::string& key, const std::string& def) {
   if (const std::string own = Mapped(key); own != key) {
     if (auto it = g_override.find(own); it != g_override.end()) return it->second;
     if (auto it = g_file.find(own); it != g_file.end()) return it->second;
+    if (g_builtin)
+      if (std::string b = g_builtin(own); !b.empty()) return b;
   }
   if (auto it = g_override.find(key); it != g_override.end()) return it->second;
   if (auto it = g_file.find(key); it != g_file.end()) return it->second;
@@ -111,6 +114,7 @@ std::string Str(const std::string& key, const std::string& def) {
 }
 
 void SetKeyMap(std::string (*map)(const std::string& key)) { g_map = map; }
+void SetBuiltIn(std::string (*builtin)(const std::string& mapped_key)) { g_builtin = builtin; }
 void Set(const std::string& key, const std::string& value) { g_override[Mapped(key)] = value; }
 
 void Save(const std::string& key_in, const std::string& value) {

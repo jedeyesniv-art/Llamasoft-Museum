@@ -638,6 +638,19 @@ title silent from its 2nd second (a little music gets out as it starts), effects
   changed. The owner's build\userdata\retro8_settings.txt: the CRT++ sliders and glow tuned in Abductor moved to
   abductor.* (and abductor.crt = 2); the shared crt = 2 kept as every other game's start. (The Atari programs keep
   theirs per game already; sgr.exe and d2k.exe each have their own settings file.)
+- 2026-12-14 (owner: "our default CRT++ values are a little high ... leave the ST and the games I've adjusted alone"):
+  the shared defaults (src/crt.cpp, src/crt_menu.cpp: retro8, the launcher, sgr.exe where its file lacks a key) are
+  trails 0.20 / trail length 0.20 (were 0.9 / 0.4). Untouched: llamatron.exe's (src/atari: its own defaults and the
+  per-game looks), d2k.exe's (its own crt.cpp; the owner's tuning in its file), sgr.exe's written defaults (0.1 / 0.1),
+  and the games the owner has tuned in retro8 (abductor.*, gridrunner.*: their own keys).
+  Then built in (owner: "yes, build them in"): settings::SetBuiltIn (src/settings.cpp) - a mapped key's built-in value,
+  read after its saved one and before the plain key's; retro8's CrtBuiltIn holds the owner's Abductor and Gridrunner
+  tunings (every key from the owner's file), so a fresh install starts with them. d2k.exe's own defaults are now the owner's
+  0.10 / 0.30. Checked by a test on settings.cpp: built-in over shared, saved over built-in.
+- Defender 2000 didn't start fullscreen: d2k.exe's default was windowed (--fullscreen=0) and the launcher passes no
+  flag, so until the game's own setting was saved it opened in a window (its log: the setting written a minute into the
+  run, by F11 / the menu). Default now fullscreen, as retro8 / sgr.exe / llamatron.exe; set after the renderer, as
+  theirs.
 
 ## Native Return of the Mutant Camels (C64) (2026-12-11)
 - romc_c64_native: c64lite on C64/romc-c64.prg (the tape's game, injected as VICE's autostart does), stick port 2

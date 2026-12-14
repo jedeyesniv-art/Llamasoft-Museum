@@ -287,7 +287,8 @@ int main(int argc, char** argv) {
   int win_w = 1280, win_h = 960;   // --winsize=WxH
   float master = 1.f;   // --master=<gain>: the launcher's master volume (already squared)
   bool even = true;     // --even=0|1: the launcher's "even out game volumes"
-  int fullscreen_default = 0;   // --fullscreen=0|1: the launcher's mode, until the game's own setting is saved
+  int fullscreen_default = 1;   // --fullscreen=0|1: the launcher's mode, until the game's own setting is saved
+                                // (fullscreen by default, as retro8 / sgr.exe / llamatron.exe)
   std::vector<std::pair<std::string, std::string>> opts;
   for (int i = 1; i < argc; ++i) {
     std::string a = argv[i];
@@ -476,9 +477,11 @@ int main(int argc, char** argv) {
 
   // (The window's icon: the exe's own, res/d2k.rc.)
   SDL_Window* win = SDL_CreateWindow("Defender 2000", win_w, win_h, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
-  if (settings::Num("fullscreen", fullscreen_default) != 0) SDL_SetWindowFullscreen(win, true);
   // SDL's GPU renderer (D3D12) for the CRT shaders; the default renderer if it isn't available (no CRT then).
   SDL_Renderer* ren = crt::CreateRenderer(win);
+  // fullscreen once the renderer exists (owner 2026-12-14: it never started fullscreen - set before the GPU renderer
+  // was made on the window, it was lost; retro8 / sgr.exe / llamatron.exe set it after)
+  if (settings::Num("fullscreen", fullscreen_default) != 0) SDL_SetWindowFullscreen(win, true);
   if (ren && !crt::Init(ren)) std::fprintf(stderr, "crt: unavailable on renderer %s\n", SDL_GetRendererName(ren));
   SDL_HideCursor();
   SDL_SetRenderVSync(ren, novsync ? 0 : 1);

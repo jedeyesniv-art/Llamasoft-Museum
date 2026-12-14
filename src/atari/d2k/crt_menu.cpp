@@ -37,8 +37,8 @@ void Add(menu::Page& p, int max_mode, int def) {
   auto pp = [&](const char* l, const char* k, double lo, double hi, double st, const char* f, double d) {
     p.Number(l, k, lo, hi, st, f, d)->when = pp_on;
   };
-  pp("CRT++ trails", "crt_psy_trails", 0, 2, 0.05, "%.2f", 0.9);
-  pp("CRT++ trail length (s)", "crt_psy_length", 0, 1, 0.01, "%.2f", 0.4);
+  pp("CRT++ trails", "crt_psy_trails", 0, 2, 0.05, "%.2f", 0.1);
+  pp("CRT++ trail length (s)", "crt_psy_length", 0, 1, 0.01, "%.2f", 0.3);
   pp("CRT++ trail zoom", "crt_psy_zoom", -2, 2, 0.05, "%.2f", 0.25);
   pp("CRT++ trail twist", "crt_psy_twist", -2, 2, 0.05, "%.2f", 0);
   pp("CRT++ trail colour", "crt_psy_hue", 0, 1, 0.02, "%.2f", 0.66);

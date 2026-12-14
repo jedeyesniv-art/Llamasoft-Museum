@@ -193,6 +193,28 @@ std::string CrtKeyMap(const std::string& key) {
   if (!g_ver || key.rfind("crt", 0) != 0) return key;
   return std::string(g_ver->game) + "." + key;
 }
+// The owner's per-game CRT tuning, shipped as those games' defaults (owner 2026-12-14, from build\userdata\retro8_settings.txt):
+// a game's saved value wins, then these, then the shared one.
+std::string CrtBuiltIn(const std::string& own) {
+  struct Tuned { const char* key; const char* value; };
+  static const Tuned kAbductor[] = {
+      {"crt", "2"}, {"crt_psy_trails", "0.20"}, {"crt_psy_length", "0.10"}, {"crt_psy_zoom", "0.55"},
+      {"crt_psy_saturation", "1.40"}, {"crt_psy_hue", "0.20"}, {"crt_psy_cycle", "0.00"}, {"crt_psy_threshold", "0.05"},
+      {"crt_psy_gain", "0.4"}, {"crt_psy_glow", "2.0"}, {"crt_psy_bleed", "0.9"}, {"crt_halation", "0.02"},
+      {"crt_halation_size", "0.70"}, {nullptr, nullptr}};
+  static const Tuned kGridrunner[] = {
+      {"crt", "2"}, {"crt_psy_hue", "0.64"}, {"crt_psy_trails", "0.25"}, {"crt_psy_length", "0.20"},
+      {"crt_psy_zoom", "0.15"}, {"crt_psy_tint", "0.20"}, {nullptr, nullptr}};
+  static const struct { const char* game; const Tuned* keys; } kGames[] = {{"abductor", kAbductor},
+                                                                         {"gridrunner", kGridrunner}};
+  const size_t dot = own.find('.');
+  if (dot == std::string::npos) return "";
+  for (const auto& g : kGames)
+    if (own.compare(0, dot, g.game) == 0)
+      for (const Tuned* t = g.keys; t->key; ++t)
+        if (own.compare(dot + 1, std::string::npos, t->key) == 0) return t->value;
+  return "";
+}
 
 // The grid stick's state, around run-ahead (defined with the input code below): the ahead copy steers its frames
 // with the same controller, reading the player's cell from the copy.
@@ -3101,6 +3123,7 @@ int main(int argc, char** argv) {
   if (from_launcher) runlog::Start(udir, g_ver->id);
   settings::SetDefaultText(kDefaults);
   settings::SetKeyMap(CrtKeyMap);
+  settings::SetBuiltIn(CrtBuiltIn);
   settings::Load((udir / "retro8_settings.txt").string());
   for (auto& [k, v] : sets) settings::Set(k, v);
   if (settings::Str("input_log", "off") == "on") {

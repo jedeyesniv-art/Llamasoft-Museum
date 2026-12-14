@@ -444,8 +444,8 @@ void LoadSettings() {
   p.colour[1] = get("crt_contrast", 0.35);
   p.colour[2] = get("crt_temperature", 0.3);
   Psy& q = g_psy;
-  q.length = get("crt_psy_length", 0.4);
-  q.trails = get("crt_psy_trails", 0.9);
+  q.length = get("crt_psy_length", 0.3);   // (the owner's tuning, 2026-12-14; were 0.4 / 0.9)
+  q.trails = get("crt_psy_trails", 0.1);
   q.zoom = get("crt_psy_zoom", 0.25);
   q.twist = get("crt_psy_twist", 0);
   q.hue = get("crt_psy_hue", 0.66);
