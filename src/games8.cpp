@@ -55,10 +55,12 @@ const std::vector<Version>& All() {
       // Native: vic20lite (8K expansion).
       {"traxx_vic20_native", "traxx", "Traxx (VIC-20)", System::Vic20, {"Vic/traxx-vic20.prg"}, {}, false, {}, true, 1,
        true},
-      // Rox III (1983, VIC-20, 8K): Juan A. Maestre's transfer of his original (Spanish) tape, "8k rox iii.prg" (11202
-      // bytes at $1201; md5 f513d493...), Vic/roxiii-vic20.prg. Its README: POKE44,36:RUN - done for it (BasicStart).
+      // Rox III (1983, VIC-20, 8K): Llamasoft's own 1996 emulator image (Retro Gamer 12's coverdisc; owner 2026-12-14),
+      // Vic/roxiii-vic20.prg: 6767 bytes at $1201, SYS 4621 -> an unpacker that puts the game in and RUNs it - in memory
+      // the same game as Juan A. Maestre's transfer of his tape we used before ($1200-$3FFF identical; his
+      // "8k rox iii.prg", a raw image needing POKE44,36:RUN, kept in quarantine\roxiii-vic20-maestre.prg).
       {"rox_iii_vic20", "rox_iii", "Rox III (VIC-20, emulated)", System::Vic20, {"Vic/roxiii-vic20.prg"}, kVic8K},
-      // Native: vic20lite (8K expansion; BasicStart as the emulated one).
+      // Native: vic20lite (8K expansion).
       {"rox_iii_vic20_native", "rox_iii", "Rox III (VIC-20)", System::Vic20, {"Vic/roxiii-vic20.prg"}, {}, false, {},
        true, 1},
       // Laser Zone (1983): VIC-20 lzrzone.prg (8466 bytes at $1201), C64 Laser_Zone (6689 bytes at $0801, packed).
@@ -192,14 +194,100 @@ const std::vector<Version>& All() {
        true, 2, true},
       // Iridis Alpha (1986, C64): a tape (iridis-alpha.tap). mwenge: iridisalpha + iatheory. The legendary crash in
       // the bonus stages (owner): reproduce, find, fix in the native port. The owner's zip is cut short (95 KB of
-      // ~155 KB): mwenge's reference/iridisalpha/orig/iridisalpha.prg (29253 bytes at $0801) instead, copied as
-      // C64/iridisalpha-c64.prg (2026-12-06).
+      // ~155 KB): mwenge's reference/iridisalpha/orig/iridisalpha.prg (a 1995 crack) until 2026-12-14; now the
+      // uncracked tape (Retro Gamer 12's coverdisc: C64/iridisalpha-c64.tap) as one .prg by tools/iridis_extract.py
+      // (owner 2026-12-14: "the best version possible") - the same game and bytes (the bug at $BFFF too), no intro.
       {"iridis_alpha_c64", "iridis_alpha", "Iridis Alpha (Commodore 64, emulated)", System::C64,
        {"C64/iridisalpha-c64.prg"}, kC64, false, {}, false, 1, true},
       // Native: c64lite (disasm/iridisalpha_decode.md): frame-locked by raster IRQs (PAL); the planets' splits and the
       // star-field / lower-planet sprite multiplex need the per-line VIC. Stick port 2. The bonus-stage crash: NativeFixes.
       {"iridis_alpha_c64_native", "iridis_alpha", "Iridis Alpha (Commodore 64)", System::C64,
        {"C64/iridisalpha-c64.prg"}, {}, false, {}, true, 2, true},
+      // Jeff's own demos, from Llamasoft's 1996 emulator set (Retro Gamer 12's coverdisc; owner 2026-12-14: add them).
+      // Emulated only. Syncro: "Syncro 9" (Syncro Demo 1.prg, 17922 bytes at $0801) and Syncro II "2D!" (Syncro Demo
+      // 2.prg, 3601 bytes) - Batalyx's Syncro II. Taurus / Torus: the "fractal sound structure demo from Iridis"
+      // (Torus Demo 1.d64: TORUS_80.C64) and "Taurus / Torus Two" (Torus Demo 2.d64: TAURUS31.C64) - each disk's one
+      // program taken off as C64/torus-demo1/2-c64.prg (2800 / 3635 bytes at $0801).
+      {"syncro_c64", "syncro", "Syncro (Commodore 64, emulated)", System::C64, {"C64/syncro-demo1-c64.prg"}, kC64},
+      {"syncro_c64_native", "syncro", "Syncro (Commodore 64)", System::C64, {"C64/syncro-demo1-c64.prg"}, {}, false, {},
+       true, 2},
+      {"syncro_ii_c64", "syncro_ii", "Syncro II (Commodore 64, emulated)", System::C64, {"C64/syncro-demo2-c64.prg"},
+       kC64},
+      {"syncro_ii_c64_native", "syncro_ii", "Syncro II (Commodore 64)", System::C64, {"C64/syncro-demo2-c64.prg"}, {},
+       false, {}, true, 2},
+      {"torus_c64", "torus", "Taurus / Torus (Commodore 64, emulated)", System::C64, {"C64/torus-demo1-c64.prg"}, kC64},
+      {"torus_c64_native", "torus", "Taurus / Torus (Commodore 64)", System::C64, {"C64/torus-demo1-c64.prg"}, {}, false,
+       {}, true, 2},
+      {"torus_two_c64", "torus_two", "Taurus / Torus Two (Commodore 64, emulated)", System::C64,
+       {"C64/torus-demo2-c64.prg"}, kC64},
+      {"torus_two_c64_native", "torus_two", "Taurus / Torus Two (Commodore 64)", System::C64,
+       {"C64/torus-demo2-c64.prg"}, {}, false, {}, true, 2},
+      // ---- The Gridrunner Collection's (folded in 2026-12-14 from C:\Gridrunner @ 56f0664; files in Gridrunner\) ----
+      {"gridrunner_c64", "gridrunner", "Gridrunner (Commodore 64, emulated)", System::C64, {"Gridrunner/gridrunner-c64.zip"},
+       {{"vice_c64_model", "C64 PAL auto"}, {"vice_joyport", "1"}}},
+      // Native (emulation++): the original program (mwenge's reference/gridrunner/orig/gridrunner.prg, 8449 bytes: a
+      // relocator at $080D copies the game to $8000) on our 6502 in c64lite; joystick port 1 ($DC11).
+      {"gridrunner_c64_native", "gridrunner", "Gridrunner (Commodore 64)", System::C64,
+       {"Gridrunner/gridrunner-c64.prg"}, {}, false, {}, true, 1},
+      // VIC-20: the HES cartridge (owner's choice over Jeff's tape original, gridrunner-vic20.zip, 2026-11-28 - it starts
+      // at once and feels better). 4 KB at $A000, "A0CBM" autostart: the tape program assembled at $A000 - 94%
+      // identical once relocated; differs in its start-up, title ("BY JEFF MINTER! (C) 1982 H.E.S."), a dozen small
+      // patches and 512 more bytes. A .prg loading at $A000 is attached as an $A000 cartridge by vice-libretro.
+      // (Its own id, so the tape version's save states never load into it.)
+      {"gridrunner_vic20_cart", "gridrunner", "Gridrunner (VIC-20, emulated)", System::Vic20,
+       {"Gridrunner/gridrunner-vic20-cart.prg"},
+       {{"vice_vic20_model", "VIC20 PAL"}, {"vice_vic20_memory_expansions", "none"}}},
+      // Native (emulation++): the same cartridge on our 6502 in vic20lite (the machine's real ROMs, VICE's copies).
+      {"gridrunner_vic20_native", "gridrunner", "Gridrunner (VIC-20)", System::Vic20,
+       {"Gridrunner/gridrunner-vic20-cart.prg"}, {}, false, {}, true, 1},
+      {"gridrunner_a8", "gridrunner", "Gridrunner (Atari 8-bit, emulated)", System::Atari8, {"Gridrunner/gridrunner-atari8.zip", "gridrunner.xex"},
+       {{"atari800_system", "800XL (64K)"}, {"atari800_internalbasic", "disabled"}, {"atari800_ntscpal", "PAL"}}},
+      // Native (emulation++): the same disk booted on our 6502 in atarilite (an 800XL with AltirraOS); joystick 1.
+      {"gridrunner_a8_native", "gridrunner", "Gridrunner (Atari 8-bit)", System::Atari8,
+       {"Gridrunner/gridrunner-atari8.zip"}, {}, false, {}, true, 1},
+      {"matrix_c64", "matrix", "Matrix (Commodore 64, emulated)", System::C64, {"Gridrunner/matrix-c64.prg"},
+       {{"vice_c64_model", "C64 PAL auto"}, {"vice_joyport", "1"}}},
+      // Native (emulation++): the same program on our 6502 in c64lite (as Gridrunner's); joystick port 1 ($DC01).
+      {"matrix_c64_native", "matrix", "Matrix (Commodore 64)", System::C64, {"Gridrunner/matrix-c64.prg"}, {}, false,
+       {}, true, 1},
+      {"matrix_vic20", "matrix", "Matrix (VIC-20, emulated)", System::Vic20, {"Gridrunner/matrix-vic20.zip"},
+       {{"vice_vic20_model", "VIC20 PAL"}, {"vice_vic20_memory_expansions", "auto"}}},
+      // Native (emulation++): the same program (matrix.prg, $1201: an 8K expansion at $2000, SYS 8192) on our 6502 in
+      // vic20lite - booted by the real ROMs, put in RAM at READY and RUN typed.
+      {"matrix_vic20_native", "matrix", "Matrix (VIC-20)", System::Vic20, {"Gridrunner/matrix-vic20.zip"}, {}, false,
+       {}, true, 1},
+      // Matrix C16 (Aaron Liddiment's 1986 conversion; our file has a 1988 crack header "CST"): its start copies the
+      // program to $FD00 down, sized by the end-of-load pointer $9D/$9E - so a Plus/4 (64K) and a real LOAD (as a tape;
+      // VICE's libretro build injects a .prg into RAM, leaving $9D/$9E unset, and it hangs after RUN).
+      {"matrix_c16", "matrix", "Matrix (C16 / Plus/4, emulated)", System::C16, {"Gridrunner/matrix-c16.zip"},
+       {{"vice_plus4_model", "PLUS4 PAL"}, {"vice_joyport", "1"}}, true, {}, false, 1, /*pal_only*/ true},
+      // Native (emulation++): the same program on our 6502 in c16lite as a Plus/4 (64K: its relocator copies it under
+      // $FD00), the end-of-load pointer $9D / $9E set as a LOAD sets it; joystick port 1. PAL only (as VICE's).
+      {"matrix_c16_native", "matrix", "Matrix (C16 / Plus/4)", System::C16, {"Gridrunner/matrix-c16.zip"}, {}, false,
+       {}, true, 1, /*pal_only*/ true},
+      {"voidrunner_c16", "voidrunner", "Voidrunner (C16, emulated)", System::C16, {"Gridrunner/voidrunner-c16.zip"},
+       {{"vice_plus4_model", "C16 PAL"}, {"vice_joyport", "1"}}},
+      // Native (emulation++): the same program (= mwenge's original) on our 6502 in c16lite (a C16: 16K, the real
+      // ROMs); joystick port 1.
+      {"voidrunner_c16_native", "voidrunner", "Voidrunner (C16)", System::C16, {"Gridrunner/voidrunner-c16.zip"}, {},
+       false, {}, true, 1},
+      // Voidrunner C64 reads joystick port 2 (the C16 one port 1). PAL only: on an NTSC C64 its raster IRQ's once-a-frame
+      // work (colour bars, sound, joystick read) runs every other frame - the bars blink at 30 Hz.
+      {"voidrunner_c64", "voidrunner", "Voidrunner (Commodore 64, emulated)", System::C64, {"Gridrunner/Voidrunner_C64_EN.zip"},
+       {{"vice_c64_model", "C64 PAL auto"}, {"vice_joyport", "2"}}, false, {}, false, 1, /*pal_only*/ true},
+      // Native (emulation++): the same tape's program on our 6502 in c64lite (the real ROMs); joystick port 2.
+      {"voidrunner_c64_native", "voidrunner", "Voidrunner (Commodore 64)", System::C64,
+       {"Gridrunner/Voidrunner_C64_EN.zip"}, {}, false, {}, true, 2, /*pal_only*/ true},
+      // Super Gridrunner on the Amiga (the Oracle crack's disk: its intro, then s-gridrunner), in PUAE on its built-in
+      // AROS Kickstart: the reference for our own Amiga (sgr.exe plays the ST version). An A600 (ECS, 2M chip, PAL):
+      // AROS doesn't boot in 0.5M, and with less than 2M its LoadSeg turns s-gridrunner down ("file is not
+      // executable"); the intro is skipped (AmigaWithoutIntro: it calls Kickstart 1.3's ROM). Its game
+      // ("super_gridrunner") has no launcher panel: retro8 --game=sgr_amiga only.
+      // The mouse plays (as the ST's): the stick moves it, fire = its left button, Start = the right.
+      {"sgr_amiga", "super_gridrunner", "Super Gridrunner (Amiga, emulated)", System::Amiga,
+       {"Gridrunner/super-gridrunner-amiga.zip", "Super Grid Runner.adf"},
+       {{"puae_model", "A600OG"}, {"puae_kickstart", "aros"}, {"puae_video_standard", "PAL"}},
+       false, {}, false, 1, /*pal_only*/ true},
   };
   return v;
 }
@@ -232,10 +320,31 @@ std::vector<std::string> ImageExts(System s) {
 // Zoom boxes: measured per version with tools/content_box.py once its game is in (none yet: the whole picture).
 bool FillBox(const Version& v, int pic_w, int pic_h, Box* box) {
   static const struct { const char* id; Box box; } boxes[] = {
+      {"gridrunner_c64", {320, 200, 0, 0, 320, 184}},          // 23 rows: the bottom zapper's is the last
+      {"matrix_c64", {320, 200, 0, 0, 320, 184}},
+      {"gridrunner_c64_native", {384, 272, 32, 36, 320, 184}},  // (c64lite's picture: the screen at 32, 36)
+      {"matrix_c64_native", {384, 272, 32, 36, 320, 184}},
+      {"matrix_c16_native", {384, 272, 32, 36, 320, 200}},   // (25 rows: the C16's grid is 2 rows taller)
+      // 22 characters of 16: the zapper's lane on the left, the grid to the right edge - 16 black on the right to
+      // balance it, and 5 above and below (owner); past the picture is black. The HES cartridge moves the screen
+      // when play starts (LDA #$03 / STA $9000 at $AE01: the VIC's horizontal origin, NTSC 5 / PAL 12 by the KERNAL),
+      // off VICE's borderless window - so VICE keeps a border (FillBorder) and the box is where the play screen is
+      // (measured by matching the banner and grid against the native picture): NTSC small border 396 x 220, the
+      // screen at 6, 18 (the title one column right, as on a TV); PAL (full border 448 x 284) would put it at -8, 48 -
+      // half the zapper's lane is past the picture (a PAL VIC-20 with this NTSC cartridge: past the TV's edge).
+      {"gridrunner_vic20_cart", {396, 220, 6, 13, 368, 178}},
+      {"gridrunner_vic20_cart", {448, 284, 32, 43, 368, 178}},   // PAL with CartFixes (origin 10): measured
+      {"gridrunner_vic20_native", {416, 232, 32, 19, 368, 178}},   // (vic20lite's picture: the screen at 32, 24)
+      {"matrix_vic20_native", {416, 232, 32, 24, 352, 184}},   // (the whole 22 x 23 screen, as VICE's borderless)
+      {"gridrunner_a8", {336, 240, 8, 24, 320, 176}},           // (the 320 x 192 playfield's top 22 rows)
+      {"gridrunner_a8_native", {336, 240, 8, 24, 320, 176}},    // (atarilite's picture: as atari800's)
       // Hellgate VIC-20: its 25 x 30 screen in VICE's uncropped PAL picture (FillBorder "disabled")
       {"hellgate_vic20", {448, 284, 32, 20, 400, 240}},
       // Traxx VIC-20: the same size, origin 9 / 26 (a step left, two lines down)
       {"traxx_vic20", {448, 284, 24, 24, 400, 240}},
+      // Rox III moves its screen down too (its play 352 x 178 at 48, 56 of the whole 448 x 284, measured 2026-12-14):
+      // the standard window lost the ground and the base
+      {"rox_iii_vic20", {448, 284, 24, 24, 400, 240}},
       // Hellgate C64: the game uses 35 of the 40 columns, from the left - centred on them
       {"hellgate_c64", {320, 200, 0, 0, 280, 200}},
       // Ancipital: its score line is the screen's first line and its walls its last / outer ones - the CRT's curvature
@@ -251,9 +360,26 @@ bool FillBox(const Version& v, int pic_w, int pic_h, Box* box) {
   return false;
 }
 
-uint16_t NativeFreeRoutine(const Version& v) { (void)v; return 0; }
+uint16_t NativeFreeRoutine(const Version& v) {
+  // Gridrunner VIC-20 (the HES cart): DrawLasers ($A445, entered by JMP from MaybeFireBulletsAndLasers at $A43C)
+  // redraws the 17-cell vertical beam - each cell's screen address found by adding 22 a row in a loop - for every cell
+  // the horizontal beam moves: through a sweep the game gets ~37 main-loop passes a frame instead of ~75, some frames
+  // 1-7 (the ship and droids all but stop, then lurch). Same in VICE: it's the original's.
+  if (std::string(v.id) == "gridrunner_vic20_native") return 0xA445;
+  // Matrix VIC-20: the same in AnimateCamelsAndLaserZaps - every step of the horizontal laser's head redraws the
+  // 19-cell vertical beam ($2683, b2683 in mwenge's disassembly; reached by JMP / branch inside it, so free until its
+  // RTS), and the final step clears the beam and scans the whole grid for pods: through a sweep ~25 passes a frame
+  // instead of ~68, some frames 9.
+  if (std::string(v.id) == "matrix_vic20_native") return 0x2683;
+  if (std::string(v.id) == "matrix_c64_native") return 0x86DF;   // (the C64's b86DF: the same routine, 19 rows)
+  if (std::string(v.id) == "matrix_c16_native") return 0x16FF;   // (the C16's: the same routine, 21 rows)
+  return 0;
+}
 
-double NativeSpeed(const Version& v) { (void)v; return 1.0; }
+constexpr int kVr16Pass = 205;   // (the pass log: 209 cycles a pass on average over busy PAL play, 199 NTSC; median 98)
+// Matrix C64 at 90% (owner, 2026-12-04: "the enemies are hard to keep up with" - measured: the original's speed, ours
+// within 4% of VICE; the squads step a cell every 2 frames). Every other version: the original's.
+double NativeSpeed(const Version& v) { return std::string(v.id) == "matrix_c64_native" ? 0.9 : 1.0; }
 
 bool NativePassIrqFree(const Version& v) {
   const std::string id = v.id;
@@ -263,6 +389,70 @@ bool NativePassIrqFree(const Version& v) {
 bool NativePassClock(const Version& v, uint16_t* pc, int* cycles, bool* follow, uint16_t* exit) {
   if (follow) *follow = false;
   if (exit) *exit = 0;
+  // Gridrunner VIC-20 (the HES cart): the main loop at $A208 (9 JSRs, JMP $AF57 -> JSR $AF2C, JMP $A208). Measured
+  // over 5000 frames of busy play, the laser's redraw free: 216 cycles a pass typically, 228 on average (74 passes an
+  // NTSC frame, 97 a PAL one) - 1 in 100 over 900, some 3,600 - 14,000.
+  if (std::string(v.id) == "gridrunner_vic20_native") {
+    *pc = 0xA208;
+    *cycles = 228;
+    return true;
+  }
+  // Gridrunner Atari 8-bit: MainGameLoop $3543 (9 JSRs, JMP back; everything steps by passes - the ship every 144,
+  // the zappers 288, the droids 160, the laser's head 32). Over 6000 frames of busy play (two seeds), NTSC and PAL
+  // alike: 370 cycles a pass on average (median 339; UpdatePods' screen scan up to ~3,000) - 51 passes an NTSC frame.
+  if (std::string(v.id) == "gridrunner_a8_native") {
+    *pc = 0x3543;
+    *cycles = 370;
+    return true;
+  }
+  // Matrix VIC-20: MainGameLoop $2343 (7 JSRs, JMP back; everything steps by passes - the ship and zappers on
+  // frameControlCounter, 256 passes round). Measured over 5300 frames of busy play, the laser's redraw free: 254
+  // machine cycles a pass on average, NTSC and PAL alike (66.7 passes an NTSC frame, 87 PAL); median 235.
+  if (std::string(v.id) == "matrix_vic20_native") {
+    *pc = 0x2343;
+    *cycles = 254;
+    return true;
+  }
+  // Matrix C64: MainGameLoop $83C4. Over 5300 busy frames, the laser's redraw free: the game's own work 188 cycles a
+  // pass on average (median 171), NTSC and PAL alike - the KERNAL IRQ's time left out: c64lite keeps it real (it
+  // grows several-fold while the stick is held: joystick port 1 reads as keys - the game slows as on the hardware).
+  if (std::string(v.id) == "matrix_c64_native") {
+    *pc = 0x83C4;
+    *cycles = 188;
+    return true;
+  }
+  // Matrix C16 (Aaron Liddiment's conversion): its main loop $135D (8 JSRs: the C64's 7 + a colour cycle). Over
+  // 10,600 busy PAL frames (two seeds), the laser's redraw free: 297 cycles a pass on average (median 269), the same
+  // on both seeds - fixed, as the C64's.
+  if (std::string(v.id) == "matrix_c16_native") {
+    *pc = 0x135D;
+    *cycles = 297;
+    return true;
+  }
+  // Voidrunner C64: its main loop $6350 (4 JSRs - ships every 64 passes, shots 24, enemies 48 - and the life-over
+  // check). Very uneven: median 98 cycles a pass, 1 in 100 over 2,300 (the enemy batch: up to 15,948), 1 to 80
+  // passes a frame. A pass's cost follows how much is alive (2 to 3 times over a game), so no one share fits: a
+  // fixed one ran busy play 13-17% fast or slow by seed. The share follows the game (c64lite: the mean of the last
+  // 384 passes, starting at 222) - the original's speed, busy or not, evenly paced. The enemy batch passes reach
+  // ~25,000 cycles (every 288 passes in a full field) - all in the share (c64lite: following, a pass is out of the
+  // loop only past 60,000 cycles or at the exit, $6361: the life's or level's end - its time real from there).
+  if (std::string(v.id) == "voidrunner_c64_native") {
+    *pc = 0x6350;
+    *cycles = 222;
+    if (follow) *follow = true;
+    if (exit) *exit = 0x6361;
+    return true;
+  }
+  // Voidrunner C16 (the original the C64 one converts): its main loop $3310 (the same 4 JSRs - ships every 96 passes,
+  // shots 32, enemies 48), as uneven; the share follows the game as the C64's (starting at kVr16Pass) - its enemy
+  // batch passes ~16,000 cycles every 288 passes, in the share too; the exit $3321 (playerIsAlive set).
+  if (std::string(v.id) == "voidrunner_c16_native") {
+    *pc = 0x3310;
+    *cycles = kVr16Pass;
+    if (follow) *follow = true;
+    if (exit) *exit = 0x3321;
+    return true;
+  }
   // Laser Zone VIC-20: no frame timing at all - everything counts main-loop passes ($2150; $3C counts each pass down
   // from $A0, the stick is read and the guns step once a 161-pass cycle). Passes cost 253-284 cycles mostly, 1300-2600
   // when busy (~2%): a cycle took 2.71-3.26 frames (busy screens slower). Average in play 306 (busy_replay, 20000
@@ -394,7 +584,13 @@ bool NativePassClock(const Version& v, uint16_t* pc, int* cycles, bool* follow, 
   return false;
 }
 
-std::vector<CartFix> CartFixes(const Version& v) { (void)v; return {}; }
+std::vector<CartFix> CartFixes(const Version& v) {
+  // Gridrunner's HES cartridge (a US, NTSC release) moves the screen one column left when play starts: LDA #$03 /
+  // STA $9000 at $AE01 - the NTSC KERNAL's origin 5 less 2. On PAL (origin 12) that 3 throws it far left (half the
+  // zapper's lane and the banner's G past even VICE's full picture): PAL gets 12 - 2 = 10 (owner 2026-11-29).
+  if (std::string(v.id) == "gridrunner_vic20_cart") return {{0xAE02, 0x03, 0x0A}};
+  return {};
+}
 
 uint16_t BootSkip(const Version& v, bool* hold_fire) {
   const std::string id = v.id;
@@ -407,11 +603,10 @@ uint16_t BootSkip(const Version& v, bool* hold_fire) {
 }
 
 bool BasicStart(const Version& v, BasicStartRule* out) {
-  // Rox III: $2400 = 0, $2401 the first line (link $2427, line 1, DEF ...); $1201 starts 00 00, so the relink after
-  // LOAD stops at once and its data stays as it is.
-  if (std::strcmp(v.game, "rox_iii") != 0) return false;
-  *out = {0x2401, {0x27, 0x24, 0x01, 0x00, 0x96}};
-  return true;
+  // (Rox III's raw image needed POKE44,36:RUN - $2401 the first line, link $2427, line 1, DEF ... - until 2026-12-14:
+  // Llamasoft's own file starts itself. The machinery stays for the next image that needs it.)
+  (void)v; (void)out;
+  return false;
 }
 
 bool SlowerOnPal(const Version& v) {
@@ -450,6 +645,28 @@ std::vector<RamFix> PadTexts(const Version& v) {
     for (size_t k = 0; k < n && now[k]; ++k) f.fixed[k] = uint8_t(now[k]);
     out.push_back(f);
   };
+  // (a row of the C64's screen at $0400 in screen codes - the ROM font's: letters 1-26, the rest as ASCII)
+  auto row = [&](int r, int col, const char* was, const char* now) {
+    auto sc = [](char ch) { return uint8_t(ch >= 'A' && ch <= 'Z' ? ch - '@' : ch); };
+    const size_t n = std::strlen(was);
+    RamFix f{uint16_t(0x0400 + r * 40 + col), {}, {}};
+    for (size_t k = 0; k < n; ++k) {
+      f.was.push_back(sc(was[k]));
+      f.fixed.push_back(sc(k < std::strlen(now) ? now[k] : ' '));
+    }
+    out.push_back(f);
+  };
+  // Jeff's Taurus / Torus demos (keys read from $C5: Space, Z X C V, F1 - each acts once, then waits for the key's
+  // release): the pad's buttons named over the keys (retro8 ScreenPadFor: LB Space, X Y B A = Z X C V, RB F1).
+  if (std::string(v.game) == "torus" || std::string(v.game) == "torus_two") {
+    row(13, 0, "SPACE=AUTO ON/OFF  KEYS Z,X,C,V FOR OSCS", "LB/SPACE:AUTO X Y B A/ZXCV:OSCS 1,2,3,4 ");
+    if (std::string(v.game) == "torus")
+      row(15, 0, "TEXT DISPLAY ON/OFF PRESS THE F1 KEY....", "TEXT DISPLAY ON/OFF: PRESS RB OR F1.....");
+    else
+      row(15, 0, "PRESS F1 TO SEE THE NEW WEIRD DISPLAY...", "PRESS RB OR F1: THE NEW WEIRD DISPLAY...");
+  }
+  // Syncro II's demo: F1 starts (the pad's Start), F7 steps the skill (Y); the level digit (column 38) stays.
+  if (std::string(v.game) == "syncro_ii") row(20, 0, "  F1: START   F7: SKILL   ", " START/F1:GO  Y/F7:SKILL  ");
   if (std::string(v.game) == "mama_llama") {
     // The map's key lines (s4D... -> rows 22-24, 31 characters each: f4E09-f4EE2). Its font has no punctuation (those
     // codes are pictures): "X OR F1 ..."; "DEVICE" dropped where the line would overflow, from all four alike.
@@ -567,10 +784,11 @@ std::vector<RamFix> BugFixes(const Version& v) {
 }
 
 const char* FillBorder(const Version& v, bool ntsc) {
-  (void)ntsc;
+  if (std::string(v.id) == "gridrunner_vic20_cart") return ntsc ? "small" : "disabled";
   // Hellgate VIC-20 moves its 25 x 30 screen (origin 10 / 24): VICE's crop keeps the standard 22 x 23 window - the
-  // whole picture instead, FillBox picks the game's screen out of it
-  if (std::string(v.id) == "hellgate_vic20" || std::string(v.id) == "traxx_vic20") return "disabled";
+  // whole picture instead, FillBox picks the game's screen out of it (Traxx and Rox III the same)
+  if (std::string(v.id) == "hellgate_vic20" || std::string(v.id) == "traxx_vic20" || std::string(v.id) == "rox_iii_vic20")
+    return "disabled";
   return "maximum";
 }
 
@@ -596,29 +814,104 @@ float StickEightWay(const Version& v, uint8_t (*peek)(uint16_t)) {
 }
 
 bool PlayerPos(const Version& v, uint16_t* x_addr, uint16_t* y_addr) {
-  (void)v, (void)x_addr, (void)y_addr;
-  return false;   // (none: no grid stick - that is Gridrunner / Matrix's)
+  const std::string id = v.id;
+  if (id == "gridrunner_c64" || id == "gridrunner_c64_native") {   // previousX/YPosition (the ship's cell)
+    *x_addr = 0x0B;
+    *y_addr = 0x0C;
+    return true;
+  }
+  if (id == "gridrunner_vic20_cart" || id == "gridrunner_vic20_native") {   // oldXPos / oldYPos (the ship's cell)
+    *x_addr = 0x08;
+    *y_addr = 0x07;
+    return true;
+  }
+  if (id == "voidrunner_c64" || id == "voidrunner_c64_native") {   // the lead ship's column / row (slot 0)
+    *x_addr = 0x659C;
+    *y_addr = 0x65A0;
+    return true;
+  }
+  if (id == "voidrunner_c16" || id == "voidrunner_c16_native") {
+    *x_addr = 0x3558;
+    *y_addr = 0x355C;
+    return true;
+  }
+  if (id == "gridrunner_a8" || id == "gridrunner_a8_native") {   // previousX/YPosition
+    *x_addr = 0x81;
+    *y_addr = 0x82;
+    return true;
+  }
+  if (id == "matrix_c64" || id == "matrix_c64_native" || id == "matrix_vic20" || id == "matrix_vic20_native") {   // previousShipX/YPosition
+    *x_addr = 0x0A;
+    *y_addr = 0x0B;
+    return true;
+  }
+  if (id == "matrix_c16" || id == "matrix_c16_native") {   // ($16 / $17: the C16 conversion's previousShipX/YPosition)
+    *x_addr = 0x16;
+    *y_addr = 0x17;
+    return true;
+  }
+  return false;
 }
 
+// Matrix C16 enhanced: everything but the zappers drawn as the game draws it, from run-ahead's picture - and the game
+// moves a lot in a frame (a shot ~20 px), so a wrong guess shows: ship steps shown then taken back in 800 busy frames
+// 19 at run-ahead 3, 1 at 1, 0 at 0. Owner (2026-12-02): 1 "feels best".
 bool OwnRunAhead(const Version& v, const char** key, int* frames) {
-  (void)v, (void)key, (void)frames;
+  if (std::string(v.id) == "matrix_c16_native") {
+    *key = "run_ahead_matrix_c16";
+    *frames = 1;
+    return true;
+  }
   return false;
 }
 
+// Matrix C16: the name entry ($2D2C..) shows "TIME" at $0E6F (screen codes 84 73 77 69); its loop reads the stick
+// many times a frame, so a 1-frame press moves the cursor once (right: ~6 frames a move) or changes the letter once
+// (up / down: 8 frames, scrolled). The grid stick held a push 8 frames (the ship never moves there): 2 moves (owner).
 bool TapScreen(const Version& v, uint8_t (*peek)(uint16_t)) {
-  (void)v, (void)peek;
+  const std::string id = v.id;
+  if (id == "matrix_c16" || id == "matrix_c16_native")
+    return peek(0x0E6F) == 84 && peek(0x0E70) == 73 && peek(0x0E71) == 77 && peek(0x0E72) == 69;
   return false;
 }
 
-bool NativePilot(const Version& v) { (void)v; return false; }
+bool NativePilot(const Version& v) {
+  return std::string(v.id) == "voidrunner_c64_native" || std::string(v.id) == "voidrunner_c16_native";
+}
 
+// Voidrunner C16: the background dots (UpdateOscilloscopeState, $1028 - the star tile's dot effects, nothing else)
+// stepped by the play IRQ's JSR at $31A9 (CheckInputAndPlaySound) once a frame - at 60 Hz NTSC, "really fast"
+// (owner). It writes (mwenge's disassembly, lines 105-520) its own variables $1015-$12D7, the tile $3C78-$3CF7
+// (startOfDynamicCharset) and zpFA - and $FF15 = 0, which it does either way. GetRandomValue's pointer $1171 is
+// shared with the sound (PlaySomeSounds, CheckJoystick1): left to advance as ever. Skipping the call instead freed
+// its IRQ time for the main loop: the game ran faster (~800 bytes of RAM apart after 3000 frames). The title's call
+// ($2C4E) is left alone.
 bool NativeSlowable(const Version& v, SlowRule* rule) {
-  (void)v, (void)rule;
+  if (std::string(v.id) == "voidrunner_c16_native") {
+    *rule = {0x31A9, 0x31AC, {{0x00FA, 0x00FA}, {0x1015, 0x1170}, {0x1172, 0x12D7}, {0x3C78, 0x3CF7}}, 4};
+    return true;
+  }
   return false;
 }
 
+// Voidrunner C64: out of the main loop ($6350) for the title, the start of a game and each level (~24 s: "ENTER
+// <name> LEVEL", the wipe, the field, the formation flying in - delay loops and IRQ countdowns), a death
+// ($4F02 != 0 until the explosion is over: not skipped - fire is held through deaths) and GAME OVER (the lives
+// digit $6534 = $2F, "0" - 1: not skipped, it goes back to the title).
+// After the explosion the death path takes the lives digit down (DEC $6534 at $6390) and replays the formation's
+// arrival (~2 s: not skipped - measured 60-100 frames out of play); the level-complete path leaves it alone.
 bool Skip(const Version& v, SkipRule* rule) {
-  (void)v, (void)rule;
+  if (std::string(v.id) == "voidrunner_c64_native") {
+    *rule = {0x4F02, 0x6534, 0x2F, 0x45C0};   // ($45C0: set with $4F02 = 2 by the level's end, $45AC; cleared at $63A8)
+    return true;
+  }
+  // Voidrunner C16 (mwenge's names): playerIsAlive $1F29 (non-zero: this life is over - killed, or the level done),
+  // LivesLeftText $34EE (the digit: $2F after the last), levelIsComplete $15CC; the death path DECs the digit at
+  // $335E and replays the formation's arrival (RestartLevel).
+  if (std::string(v.id) == "voidrunner_c16_native") {
+    *rule = {0x1F29, 0x34EE, 0x2F, 0x15CC};
+    return true;
+  }
   return false;
 }
 

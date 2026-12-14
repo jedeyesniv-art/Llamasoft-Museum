@@ -13,7 +13,7 @@
 namespace lview {
 
 struct Entry {
-  std::string id;                  // gridrunner matrix voidrunner sgr grpp grrev grios gr2018 more: art and flavour
+  std::string id;                  // the game's id (MakeGames): its art and flavour
   std::string title;               // shown when the logo is missing
   std::string line1;               // "1994 - ATARI JAGUAR"
   std::string line2;               // "LLAMASOFT"
@@ -24,7 +24,28 @@ struct Entry {
   std::vector<std::string> help;   // what to do, shown under the info while selected
   bool ready = true;
   std::string action = "START";    // the hint row's "A  <action>"
+  // the list view (owner 2026-12-14: the catalogue's facts)
+  std::string variant_name;        // the version shown, plain: "VIC-20" (X changes it), or empty
+  int year = 0;                    // its year (the grid's chip; 0: none - MORE LLAMASOFT)
+  std::string group;               // its heading in the list, by the sort: "1983", "A", "PLAYED TODAY" ...
+  std::string machines;            // short, at the row's right: "VIC-20  C64"
+  std::vector<std::string> info;   // the panel's lines: releases, series, ...
+  bool favourite = false;          // on the user's list (Y): a star
+  bool can_favourite = true;       // (not the links)
 };
+
+// The shelves (LB / RB): their names, the one shown. Drawn as a bar under the title in every view.
+void SetShelves(const std::vector<std::string>& names, int current);
+// The filter and sort in use (Start), shown at the top right: "CAMELS  1980S  A TO Z" ("" = none).
+void SetFilterNote(const std::string& note);
+// What the list's Left / Right jump to, by the sort: "YEAR", "LETTER" ... (the hint row).
+void SetJumpHint(const std::string& what);
+
+// The views (owner 2026-12-14: grid, mosaic and list - the user's choice; the strip of panels kept for now).
+enum class Layout { Grid, Mosaic, List, Strip };
+int GridColumns();   // the grid's / mosaic's tiles across (Up / Down step this many; set by the window's shape)
+void SetLayout(Layout l);
+Layout GetLayout();
 
 // A row of the MORE LLAMASOFT list: its wide picture is <art dir>\more_<key>.png (tools/more_art.py).
 struct MoreItem {

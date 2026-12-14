@@ -1985,6 +1985,18 @@ ScreenPad CurrentScreenPad() {
     static const PadKey k[] = {{kPadLB, RETROK_m, 0x00BB, 12}};
     return {k, 1, kPadLB};
   }
+  if ((game == "torus" || game == "torus_two") && emu::CanPeek()) {
+    // Jeff's Taurus / Torus demos read only keys ($C5): Z X C V step oscillators 1-4, Space auto on / off, F1 the text
+    // display - each once, then the demo waits for the release (a tap each). The joystick isn't read: A is free.
+    static const PadKey k[] = {{kPadX, RETROK_z, 0, 6}, {kPadY, RETROK_x, 0, 6}, {kPadB, RETROK_c, 0, 6},
+                               {kPadA, RETROK_v, 0, 6}, {kPadLB, RETROK_SPACE, 0, 6}, {kPadRB, RETROK_F1, 0, 6}};
+    return {k, 6, kPadA | kPadB | kPadX | kPadY | kPadLB | kPadRB};
+  }
+  if (game == "syncro_ii" && emu::CanPeek()) {
+    // Syncro II's demo: F7 steps the skill level ($10F6; once a press); F1 starts - the pad's Start already
+    static const PadKey k[] = {{kPadY, RETROK_F7, 0x10F6, 12}};
+    return {k, 1, kPadY};
+  }
   if (game == "rox_iii" && emu::CanPeek()) {
     // Rox III (BASIC, disasm\rox_iii_vic20.bas) reads the keyboard only (PEEK(197)): V / B / N fire up-left / up /
     // up-right (lines 2000-2070), any other key is a Panic (11000: one of three, the rock destroyed); its title waits

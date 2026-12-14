@@ -32,10 +32,10 @@ const Style kStyles[] = {
     {"gridrunner", {90 / 255.f, 1.f, 120 / 255.f}, 0.3f},     // the C64 grid's green droids
     {"matrix", {170 / 255.f, 120 / 255.f, 1.f}, 0.4f},        // Matrix's purple grid
     {"voidrunner", {1.f, 150 / 255.f, 60 / 255.f}, 0.55f},    // Voidrunner's copper bars
-    {"sgr", {1.f, 220 / 255.f, 70 / 255.f}, 0.45f},           // Super Gridrunner (ST)
+    {"super_gridrunner", {1.f, 220 / 255.f, 70 / 255.f}, 0.45f},           // Super Gridrunner (ST)
     {"grpp", {1.f, 90 / 255.f, 170 / 255.f}, 0.8f},           // Gridrunner++
     {"grrev", {80 / 255.f, 200 / 255.f, 1.f}, 1.0f},          // Gridrunner Revolution
-    {"grios", {120 / 255.f, 1.f, 230 / 255.f}, 0.5f},         // Gridrunner iOS
+    {"mino_gridrunner", {120 / 255.f, 1.f, 230 / 255.f}, 0.5f},   // Gridrunner iOS (the Minotaur Project's tile)
     {"gr2018", {1.f, 80 / 255.f, 80 / 255.f}, 0.6f},          // Gridrunner (2018, Minotaur Arcade)
     {"more", {1.f, 190 / 255.f, 60 / 255.f}, 0.35f},          // MORE LLAMASOFT: llama gold
     // The Bootleg Llamasoft Collection's games (placeholders until each gets its own look)
@@ -78,8 +78,9 @@ const Style kStyles[] = {
     {"i_robot", {70 / 255.f, 230 / 255.f, 1.f}, 0.6f},
 };
 const Style& StyleOf(const std::string& id) {
+  const std::string key = id.rfind("more_", 0) == 0 ? "more" : id;   // (the links: more_<collection>)
   for (const Style& s : kStyles)
-    if (id == s.id) return s;
+    if (key == s.id) return s;
   return kStyles[0];
 }
 
@@ -112,6 +113,7 @@ struct Cover {
   SDL_Texture* blur = nullptr;   // the cover, tiny and blurred: the backdrop
 };
 std::map<std::string, Cover> g_covers;
+std::map<std::string, SDL_Texture*> g_icons;   // the mosaic's icons, loaded when first shown (nullptr: none)
 
 struct Art {
   std::string shown, from;   // the cover keys: the one shown, the one it crossfades from
@@ -141,7 +143,13 @@ int g_more_ours = -1;
 float g_more_scroll = 0.f;
 bool g_more_snap = true;   // the first frame jumps to the selection
 double g_warp_t = 0.0;
+float g_warp_x = 0.f, g_warp_y = 0.f;   // where the warp's beams start (the panel / the cover in focus)
 int g_w = 0, g_h = 0;
+Layout g_layout = Layout::Grid;
+std::vector<std::string> g_shelves;   // SetShelves
+int g_shelf = 0;
+float g_list_scroll = 0.f;   // the list view's eased scroll
+bool g_list_snap = true;
 
 SDL_Texture* MakeTexture(SDL_Surface* s, SDL_BlendMode mode) {
   SDL_Texture* t = SDL_CreateTextureFromSurface(g_ren, s);
@@ -258,6 +266,13 @@ void LoadArt(size_t i) {
 }
 
 // ---- drawing helpers ----
+// t fitted into the box (its shape kept, centred): the covers are 3:4 and fill it; a wide picture sits in the middle.
+SDL_FRect FitIn(SDL_Texture* t, float x, float y, float w, float h) {
+  float tw = 0, th = 0;
+  if (!t || !SDL_GetTextureSize(t, &tw, &th) || tw <= 0 || th <= 0) return {x, y, w, h};
+  const float k = std::min(w / tw, h / th);
+  return {x + (w - tw * k) / 2, y + (h - th * k) / 2, tw * k, th * k};
+}
 void SetDraw(Col c, float a, SDL_BlendMode mode = SDL_BLENDMODE_BLEND) {
   SDL_SetRenderDrawBlendMode(g_ren, mode);
   SDL_SetRenderDrawColorFloat(g_ren, c.r, c.g, c.b, a);
@@ -453,12 +468,12 @@ void Background(size_t i, float t, float a, float dt) {
   if (id == "gridrunner") BgGrid(t, a, {200 / 255.f, 120 / 255.f, 40 / 255.f}, {90 / 255.f, 1, 120 / 255.f}, 24, 0.15f);
   else if (id == "matrix") BgGrid(t, a, {100 / 255.f, 70 / 255.f, 1}, {120 / 255.f, 200 / 255.f, 1}, 22, 0.25f);
   else if (id == "voidrunner") BgVoid(t, a);
-  else if (id == "sgr") BgGrid(t, a, {0.8f, 0.65f, 0.15f}, {1, 1, 1}, 20, 0.3f);
+  else if (id == "super_gridrunner") BgGrid(t, a, {0.8f, 0.65f, 0.15f}, {1, 1, 1}, 20, 0.3f);
   else if (id == "grpp") BgT3K(g_art[i], t, a, dt);
   else if (id == "grrev") BgSG(g_art[i], t, a, dt);
-  else if (id == "grios") BgGrid(t, a, {60 / 255.f, 200 / 255.f, 180 / 255.f}, {1, 120 / 255.f, 220 / 255.f}, 16, 0.4f);
+  else if (id == "mino_gridrunner") BgGrid(t, a, {60 / 255.f, 200 / 255.f, 180 / 255.f}, {1, 120 / 255.f, 220 / 255.f}, 16, 0.4f);
   else if (id == "gr2018") BgGrid(t, a, {1, 60 / 255.f, 60 / 255.f}, {1, 1, 120 / 255.f}, 18, 0.5f);
-  else if (id == "more") BgMore(t, a);
+  else if (id == "more" || id.rfind("more_", 0) == 0) BgMore(t, a);
   else {   // (our games until each has its own: a grid in its accent colour)
     const Col c = StyleOf(id).accent;
     BgGrid(t, a, {c.r * 0.6f, c.g * 0.6f, c.b * 0.6f}, c, 22, 0.25f);
@@ -531,6 +546,9 @@ void Shutdown() {
   for (SDL_Texture* t : g_more_art)
     if (t) SDL_DestroyTexture(t);
   g_more_art.clear();
+  for (auto& [id, t] : g_icons)
+    if (t) SDL_DestroyTexture(t);
+  g_icons.clear();
   for (SDL_Texture* t : {g_dot, g_beam, g_vignette, g_radial})
     if (t) SDL_DestroyTexture(t);
   g_dot = g_beam = g_vignette = g_radial = nullptr;
@@ -552,6 +570,10 @@ void SetEntries(const std::vector<Entry>& entries) {
 }
 
 void SetExtraHint(const std::string& hint) { g_extra_hint = hint; }
+static std::string g_filter_note;
+void SetFilterNote(const std::string& note) { g_filter_note = note; }
+static std::string g_jump_hint = "YEAR";
+void SetJumpHint(const std::string& what) { g_jump_hint = what; }
 void SetMotion(float k) { g_motion = std::clamp(k, 0.f, 1.f); }
 
 void StartWarp(int i) {
@@ -559,6 +581,551 @@ void StartWarp(int i) {
   g_warp_t = 0.0;
 }
 bool Warping() { return g_warp >= 0; }
+
+// The shelves under the title: "LB  ALL  FAVOURITES  VIC-20 ...  RB", the one shown lit; scrolled to keep it in view.
+void ShelfBar(float y, Col ac) {
+  if (g_shelves.empty()) return;
+  const float w = W(), h = H(), u = std::max(1.5f, h / 330.f), su = u * 0.7f, gap = u * 9;
+  std::vector<float> xs;
+  float total = 0;
+  for (const std::string& s : g_shelves) xs.push_back(total), total += TextWidth(s, su) + gap;
+  total -= gap;
+  const float room = w * 0.8f;
+  const int cur = std::clamp(g_shelf, 0, int(g_shelves.size()) - 1);
+  const float cur_mid = xs[cur] + TextWidth(g_shelves[cur], su) / 2;
+  const float off = total <= room ? (w - total) / 2 : std::clamp(w / 2 - cur_mid, w / 2 + room / 2 - total, w / 2 - room / 2);
+  const Col dim{0.6f, 0.62f, 0.7f};
+  float x_min = 1e9f, x_max = -1e9f;   // the shown names' extent: LB / RB beside it
+  for (size_t i = 0; i < g_shelves.size(); ++i) {
+    const float x = off + xs[i];
+    if (x < w / 2 - room / 2 - 1 || x + TextWidth(g_shelves[i], su) > w / 2 + room / 2 + 1) continue;
+    x_min = std::min(x_min, x);
+    x_max = std::max(x_max, x + TextWidth(g_shelves[i], su));
+    const bool on = int(i) == cur;
+    if (on) Fill(x - u * 3, y - u * 2.5f, TextWidth(g_shelves[i], su) + u * 6, su * 7 + u * 5, ac, 0.18f);
+    Text(g_shelves[i], x, y, su, on ? ac : dim, on ? 1.f : 0.75f, -1, on ? 1.f : 0.2f);
+  }
+  const Col hint{120 / 255.f, 200 / 255.f, 1};
+  if (x_min > x_max) return;
+  Text("LB", x_min - u * 8, y, su, hint, 0.8f, 1, 0.3f);
+  Text("RB", x_max + u * 8, y, su, hint, 0.8f, -1, 0.3f);
+}
+
+// The list view: the titles down the left under their year headings, the game in focus on the right - its cover,
+// logo, releases, series, version (X), status and help.
+void ListBody(int sel, float dt, const std::string& message) {
+  const float w = W(), h = H(), u = std::max(1.5f, h / 330.f);
+  const int n = int(g_entries.size());
+  const Entry& e = g_entries[sel];
+  const Col ac = StyleOf(e.id).accent, dim{0.7f, 0.72f, 0.8f}, gold{1, 190 / 255.f, 60 / 255.f};
+  const Col hint_col{120 / 255.f, 200 / 255.f, 1};
+  auto fit = [&](const std::string& str, float size, float width) {
+    return std::min(size, width / std::max(1.f, float(str.size()) * 6.f));
+  };
+
+  // ---- the list ----
+  const float lx = w * 0.04f, lw = w * 0.38f, top = h * 0.125f, bottom = h * 0.92f, view = bottom - top;
+  Fill(lx - u * 4, top - u * 3, lw + u * 8, view + u * 6, {0, 0, 0}, 0.6f);
+  const float rh = u * 12.5f, hh = u * 13.f;
+  std::vector<float> ys(n);
+  std::vector<std::pair<float, std::string>> heads;   // y, its heading (the sort's: a year, a letter ...)
+  auto group = [&](int i) {
+    const Entry& r = g_entries[i];
+    return !r.group.empty() ? r.group : r.year ? std::to_string(r.year) : std::string("MORE LLAMASOFT - FREE ON GITHUB");
+  };
+  float y = 0;
+  for (int i = 0; i < n; ++i) {
+    if (i == 0 || group(i) != group(i - 1)) {
+      heads.push_back({y, group(i)});
+      y += hh;
+    }
+    ys[i] = y;
+    y += rh;
+  }
+  const float total = y;
+  // the selection kept in the middle third; its heading in view when it's the first of its year
+  const float target = std::clamp(ys[sel] + rh / 2 - view / 2, 0.f, std::max(0.f, total - view));
+  if (g_list_snap) g_list_scroll = target, g_list_snap = false;
+  g_list_scroll += (target - g_list_scroll) * (1 - std::pow(0.0005f, dt));
+  const SDL_Rect clip{int(lx - u * 4), int(top), int(lw + u * 8), int(view)};
+  SDL_SetRenderClipRect(g_ren, &clip);
+  for (const auto& [hy, lab] : heads) {
+    const float yy = top + hy - g_list_scroll;
+    if (yy > bottom || yy + hh < top) continue;
+    Text(lab, lx, yy + u * 4, u * 0.9f, gold, 0.95f, -1, 0.8f);
+    const float after = lx + TextWidth(lab, u * 0.9f) + u * 5;
+    Fill(after, yy + u * 7.2f, lx + lw - after, std::max(1.f, u * 0.4f), gold, 0.3f);
+  }
+  for (int i = 0; i < n; ++i) {
+    const float yy = top + ys[i] - g_list_scroll;
+    if (yy > bottom || yy + rh < top) continue;
+    const Entry& r = g_entries[i];
+    const bool on = i == sel;
+    const Col rc = StyleOf(r.id).accent;
+    if (on) {   // a lit band with glowing edges, in the game's colour
+      Fill(lx - u * 2, yy + u * 0.5f, lw + u * 4, rh - u, rc, 0.14f);
+      const float lwid = std::max(1.f, h / 600) * 1.5f, y0 = yy + u * 0.5f, y1 = yy + rh - u * 0.5f;
+      Glow(lx - u * 2, y0, lx + lw + u * 2, y0, lwid, rc, 0.9f, 5);
+      Glow(lx - u * 2, y1, lx + lw + u * 2, y1, lwid, rc, 0.9f, 5);
+    }
+    const float mw = TextWidth(r.machines, u * 0.6f);
+    const float tu = fit(r.title, u * 0.95f, lw - mw - u * 10);
+    const float a = (r.ready ? 1.f : 0.45f) * (on ? 1.f : 0.8f);
+    Text(r.title, lx + u * 2, yy + (rh - tu * 7) / 2, tu, on ? rc : Col{1, 1, 1}, a, -1, on ? 1.2f : 0.3f);
+    if (r.favourite)   // a star after the title
+      Text("*", lx + u * 2 + TextWidth(r.title, tu) + u * 4, yy + (rh - tu * 7) / 2, tu, gold, 1, -1, 1.f);
+    Text(r.machines, lx + lw - u * 2, yy + (rh - u * 0.6f * 7) / 2, u * 0.6f, dim, a * 0.85f, 1, 0.2f);
+  }
+  SDL_SetRenderClipRect(g_ren, nullptr);
+  if (total > view) {   // where in the list: a thin bar at its right
+    const float bx = lx + lw + u * 6, bh = view * view / total, by = top + (view - bh) * (g_list_scroll / (total - view));
+    Fill(bx, top, u * 0.6f, view, {1, 1, 1}, 0.08f);
+    Fill(bx, by, u * 0.6f, bh, ac, 0.7f);
+  }
+  Text(std::to_string(sel + 1) + " OF " + std::to_string(n), lx, h * 0.03f + u * 2, u * 0.7f, dim, 0.8f, -1, 0.2f);
+
+  // ---- the game in focus ----
+  const float px = w * 0.47f, pr = w * 0.96f;
+  const float ch = h * 0.56f, cw = ch * 0.75f, cyy = h * 0.11f;
+  const Art& art = g_art[sel];
+  SDL_Texture* cover = CoverOf(art.shown).cover;
+  SDL_Texture* old = art.mix < 1.f ? CoverOf(art.from).cover : nullptr;
+  Fill(px, cyy, cw, ch, {0, 0, 0}, 1);
+  if (!cover && !old) Fill(px, cyy, cw, ch, {0.13f, 0.13f, 0.13f}, 1);
+  if (old) { const SDL_FRect r = FitIn(old, px, cyy, cw, ch); Sprite(old, r.x, r.y, r.w, r.h, {1, 1, 1}, 1); }
+  if (cover) { const SDL_FRect r = FitIn(cover, px, cyy, cw, ch); Sprite(cover, r.x, r.y, r.w, r.h, {1, 1, 1}, art.mix); }
+  if (!e.ready) Fill(px, cyy, cw, ch, {0, 0, 0}, 0.45f);
+  {
+    const float lwid = std::max(1.f, h / 600) * 2;
+    Glow(px, cyy, px + cw, cyy, lwid, ac, 0.95f, 8);
+    Glow(px + cw, cyy, px + cw, cyy + ch, lwid, ac, 0.95f, 8);
+    Glow(px + cw, cyy + ch, px, cyy + ch, lwid, ac, 0.95f, 8);
+    Glow(px, cyy + ch, px, cyy, lwid, ac, 0.95f, 8);
+  }
+  g_warp_x = px + cw / 2;
+  g_warp_y = cyy + ch / 2;
+
+  const float ix = px + cw + u * 10, iw = pr - ix;
+  const float m = StyleOf(e.id).motion;
+  float logo_h = 0;
+  if (art.logo) {
+    logo_h = Logo(size_t(sel), ix + iw / 2, cyy, iw, h * 0.13f, float(g_time) * (0.4f + m), 1.f);
+  } else {   // no logo: the title in the system font, as big as fits (two lines at most: split at a space)
+    std::string a = e.title, b;
+    const float one = fit(a, u * 2.2f, iw);
+    if (one < u * 1.3f) {
+      const size_t mid = a.size() / 2, sp = a.rfind(' ', mid), sp2 = a.find(' ', mid);
+      const size_t cut = sp == std::string::npos ? sp2 : sp2 == std::string::npos || mid - sp <= sp2 - mid ? sp : sp2;
+      if (cut != std::string::npos) b = a.substr(cut + 1), a.resize(cut);
+    }
+    const float tu = b.empty() ? one : std::min(fit(a, u * 2.2f, iw), fit(b, u * 2.2f, iw));
+    Text(a, ix, cyy + u * 2, tu, ac, 1, -1, 1.4f);
+    logo_h = u * 2 + tu * 7;
+    if (!b.empty()) {
+      Text(b, ix, cyy + logo_h + tu * 3, tu, ac, 1, -1, 1.4f);
+      logo_h += tu * 10;
+    }
+  }
+  float ty = cyy + std::max(logo_h, h * 0.05f) + u * 10;
+  Fill(ix, ty - u * 5, iw, std::max(1.f, u * 0.4f), ac, 0.35f);
+  const float iu = u * 0.75f;
+  Text(e.line2, ix, ty, fit(e.line2, iu, iw), dim, 0.9f, -1, 0.3f);
+  if (e.favourite) Text("*  FAVOURITE", ix + iw, ty, iu, gold, 1, 1, 0.8f);
+  ty += iu * 12;
+  for (const std::string& line : e.info) {
+    if (line.empty()) { ty += iu * 5; continue; }
+    Text(line, ix, ty, fit(line, iu, iw), {0.9f, 0.92f, 1.f}, 0.95f, -1, 0.3f);
+    ty += iu * 11;
+  }
+  if (!e.variant_name.empty()) {   // the version A starts (X: the next)
+    ty += iu * 4;
+    const std::string v = "X  " + e.variant_name;
+    Text(v, ix, ty, fit(v, u * 0.9f, iw), {1, 1, 1}, 1, -1, 0.8f);
+    ty += u * 0.9f * 10;
+    Text(e.variant_count, ix, ty, iu * 0.85f, dim, 0.8f, -1, 0.2f);
+    ty += iu * 11;
+  }
+  if (!e.status.empty()) {
+    ty += iu * 3;
+    Text(e.status, ix, ty, fit(e.status, iu, iw), {1, 160 / 255.f, 60 / 255.f}, 1, -1, 0.5f);
+  }
+  // the setup help (a Steam game not set up ...): under the cover, the panel's width
+  float hy = cyy + ch + u * 9;
+  for (const std::string& line : e.help) {
+    Text(line, px, hy, fit(line, u * 0.7f, pr - px), {1, 190 / 255.f, 110 / 255.f}, 1, -1, 0.5f);
+    hy += u * 0.7f * 11;
+  }
+  if (!message.empty()) Text(message, (px + pr) / 2, std::max(hy, h * 0.82f), u * 0.8f, {1, 1, 0.3f}, 1);
+
+  Text(collection::kNameUpper, w / 2, h * 0.03f, u * 1.2f, gold, 1);
+  ShelfBar(h * 0.078f, ac);
+  std::string hints = "^ v  CHOOSE     < >  " + g_jump_hint;
+  if (!e.variant_name.empty()) hints += "     X  VERSION";
+  hints += "     A  " + e.action;
+  if (e.can_favourite) hints += e.favourite ? "     Y  UNFAVOURITE" : "     Y  FAVOURITE";
+  hints += "     LB RB  SHELF     LT RT  VIEW     START  FILTER     BACK  SETTINGS     B  QUIT";
+  Text(hints, w / 2, h - h * 0.035f, fit(hints, u * 0.8f, w * 0.96f), hint_col, 0.8f);
+}
+
+// The band along the bottom of the grid and the mosaic: the game in focus - title, info line, maker; at the right
+// its version (X), status, setup help. Also the header, the shelves and the count.
+void InfoBand(int sel, const std::string& message) {
+  const float w = W(), h = H(), u = std::max(1.5f, h / 330.f);
+  const int n = int(g_entries.size());
+  const Entry& e = g_entries[sel];
+  const Col ac = StyleOf(e.id).accent, dim{0.7f, 0.72f, 0.8f}, gold{1, 190 / 255.f, 60 / 255.f};
+  auto fit = [&](const std::string& str, float size, float width) {
+    return std::min(size, width / std::max(1.f, float(str.size()) * 6.f));
+  };
+  // ---- the band: the game in focus ----
+  const float by = h * 0.80f, bx0 = w * 0.04f, bx1 = w * 0.96f;
+  Fill(0, by - u * 3, w, h * 0.155f, {0, 0, 0}, 0.55f);
+  Fill(bx0, by - u * 3, bx1 - bx0, std::max(1.f, u * 0.4f), ac, 0.4f);
+  const float tu = fit(e.title, u * 1.7f, (bx1 - bx0) * 0.55f);
+  Text(e.title, bx0, by + u * 2, tu, ac, 1, -1, 1.3f);
+  if (e.favourite) Text("*", bx0 + TextWidth(e.title, tu) + u * 6, by + u * 2, tu, gold, 1, -1, 1.2f);
+  float ly = by + u * 2 + tu * 7 + u * 5;
+  const std::string sub = e.line1 + (e.line2.empty() ? "" : "   -   " + e.line2);
+  Text(sub, bx0, ly, fit(sub, u * 0.8f, (bx1 - bx0) * 0.6f), dim, 0.95f, -1, 0.3f);
+  // right: the version (X), the status, the setup help
+  float ry = by + u * 2;
+  if (!e.variant_name.empty()) {
+    const std::string v = "X  " + e.variant_name;
+    Text(v, bx1, ry, fit(v, u * 1.0f, (bx1 - bx0) * 0.38f), {1, 1, 1}, 1, 1, 0.8f);
+    ry += u * 11;
+    Text(e.variant_count, bx1, ry, u * 0.6f, dim, 0.8f, 1, 0.2f);
+    ry += u * 8;
+  }
+  if (!e.status.empty()) {
+    Text(e.status, bx1, ry, fit(e.status, u * 0.8f, (bx1 - bx0) * 0.38f), {1, 160 / 255.f, 60 / 255.f}, 1, 1, 0.5f);
+    ry += u * 10;
+  }
+  for (const std::string& line : e.help) {
+    if (ry > h * 0.94f) break;
+    Text(line, bx1, ry, fit(line, u * 0.55f, (bx1 - bx0) * 0.45f), {1, 190 / 255.f, 110 / 255.f}, 1, 1, 0.3f);
+    ry += u * 0.55f * 11;
+  }
+  if (!message.empty()) Text(message, w / 2, by - u * 12, u * 0.8f, {1, 1, 0.3f}, 1);
+
+  Text(collection::kNameUpper, w / 2, h * 0.03f, u * 1.2f, gold, 1);
+  ShelfBar(h * 0.078f, ac);
+  Text(std::to_string(sel + 1) + " OF " + std::to_string(n), bx0, h * 0.03f + u * 2, u * 0.7f, dim, 0.8f, -1, 0.2f);
+}
+
+// The grid view (Steam-like): 3:4 cover tiles, 6 across on 16:9 (5 on 16:10, more on wider), two full rows on screen,
+// scrolled to keep the selection's row in view; the game in focus in a band along the bottom.
+int g_grid_cols = 6;
+float g_grid_scroll = 0.f, g_grid_target = 0.f;
+bool g_grid_snap = true;
+
+void GridBody(int sel, float dt, const std::string& message) {
+  const float w = W(), h = H(), u = std::max(1.5f, h / 330.f);
+  const int n = int(g_entries.size());
+  const Entry& e = g_entries[sel];
+  const Col ac = StyleOf(e.id).accent, dim{0.7f, 0.72f, 0.8f}, gold{1, 190 / 255.f, 60 / 255.f};
+  auto fit = [&](const std::string& str, float size, float width) {
+    return std::min(size, width / std::max(1.f, float(str.size()) * 6.f));
+  };
+  const int cols = std::clamp(int(std::lround(w / h * 3.4f)), 4, 8);
+  g_grid_cols = cols;
+  const float top = h * 0.135f, bottom = h * 0.775f, view = bottom - top;
+  const float gap = w * 0.017f;
+  float tw = (w * 0.92f - gap * (cols - 1)) / cols, th = tw * 4 / 3;
+  if (th * 2 + gap * 1.3f > view) th = (view - gap * 1.3f) / 2, tw = th * 3 / 4;
+  const float pitch = th + gap * 1.3f, x0 = (w - (cols * tw + (cols - 1) * gap)) / 2;
+  const int rows = (n + cols - 1) / cols, srow = sel / cols;
+  const float total = rows * pitch - gap * 1.3f;
+  // scroll only as far as needed to show the selection's whole row
+  if (srow * pitch < g_grid_target) g_grid_target = srow * pitch;
+  if (srow * pitch + th > g_grid_target + view) g_grid_target = srow * pitch + th - view;
+  g_grid_target = std::clamp(g_grid_target, 0.f, std::max(0.f, total - view));
+  if (g_grid_snap) g_grid_scroll = g_grid_target, g_grid_snap = false;
+  g_grid_scroll += (g_grid_target - g_grid_scroll) * (1 - std::pow(0.0005f, dt));
+
+  const SDL_Rect clip{0, int(top - gap * 0.6f), g_w, int(view + gap * 1.2f)};
+  SDL_SetRenderClipRect(g_ren, &clip);
+  auto tile = [&](int i) {
+    const int r = i / cols, c = i % cols;
+    const float f = g_fades[i];   // 0 .. 1: eased focus
+    const float sc = 1 + 0.06f * f, dw = tw * sc, dh = th * sc;
+    const float x = x0 + c * (tw + gap) + (tw - dw) / 2, y = top + r * pitch - g_grid_scroll + (th - dh) / 2;
+    if (y > bottom + gap || y + dh < top - gap) return;
+    const Entry& t = g_entries[i];
+    const Art& art = g_art[i];
+    const Col tc = StyleOf(t.id).accent;
+    Fill(x, y, dw, dh, {0, 0, 0}, 1);
+    SDL_Texture* cover = CoverOf(art.shown).cover;
+    SDL_Texture* old = art.mix < 1.f ? CoverOf(art.from).cover : nullptr;
+    if (!cover && !old) Fill(x, y, dw, dh, {0.13f, 0.13f, 0.13f}, 1);
+    if (old) { const SDL_FRect q = FitIn(old, x, y, dw, dh); Sprite(old, q.x, q.y, q.w, q.h, {1, 1, 1}, 1); }
+    if (cover) { const SDL_FRect q = FitIn(cover, x, y, dw, dh); Sprite(cover, q.x, q.y, q.w, q.h, {1, 1, 1}, art.mix); }
+    if (!cover && !old) {   // no cover: the title
+      const float tu = fit(t.title, u * 0.9f, dw - u * 6);
+      Text(t.title, x + dw / 2, y + dh / 2 - tu * 3.5f, tu, tc, 1, 0, 0.8f);
+    }
+    if (!t.ready) Fill(x, y, dw, dh, {0, 0, 0}, 0.45f);
+    Fill(x, y, dw, dh, {0, 0, 0}, 0.3f * (1 - f));
+    const float lw = std::max(1.f, h / 600) * (1 + f);
+    const float ea = 0.25f + 0.7f * f;
+    Glow(x, y, x + dw, y, lw, tc, ea, 2 + 6 * f);
+    Glow(x + dw, y, x + dw, y + dh, lw, tc, ea, 2 + 6 * f);
+    Glow(x + dw, y + dh, x, y + dh, lw, tc, ea, 2 + 6 * f);
+    Glow(x, y + dh, x, y, lw, tc, ea, 2 + 6 * f);
+    // the year chip (top left) and the favourite's star (top right)
+    if (t.year) {
+      const std::string yr = std::to_string(t.year);
+      const float cu = u * 0.6f;
+      Fill(x + u * 2, y + u * 2, TextWidth(yr, cu) + u * 4, cu * 7 + u * 3, {0, 0, 0}, 0.7f);
+      Text(yr, x + u * 4, y + u * 3.5f, cu, gold, 0.95f, -1, 0.3f);
+    }
+    if (t.favourite) {
+      Fill(x + dw - u * 2 - u * 9, y + u * 2, u * 9, u * 9, {0, 0, 0}, 0.7f);
+      Text("*", x + dw - u * 2 - u * 4.5f, y + u * 3, u * 1.0f, gold, 1, 0, 1.2f);
+    }
+    if (i == sel) g_warp_x = x + dw / 2, g_warp_y = y + dh / 2;
+  };
+  for (int i = 0; i < n; ++i)
+    if (i != sel) tile(i);
+  tile(sel);   // (on top: it is drawn larger)
+  SDL_SetRenderClipRect(g_ren, nullptr);
+  if (total > view + 2) {   // where in the grid: a thin bar at the right (+2: rounding, two rows that just fit)
+    const float bx = w - w * 0.015f, bh = view * view / total, by = top + (view - bh) * (g_grid_scroll / (total - view));
+    Fill(bx, top, u * 0.6f, view, {1, 1, 1}, 0.08f);
+    Fill(bx, by, u * 0.6f, bh, ac, 0.7f);
+  }
+
+  InfoBand(sel, message);
+  std::string hints = "^ v < >  CHOOSE";
+  if (!e.variant_name.empty()) hints += "     X  VERSION";
+  hints += "     A  " + e.action;
+  if (e.can_favourite) hints += e.favourite ? "     Y  UNFAVOURITE" : "     Y  FAVOURITE";
+  hints += "     LB RB  SHELF     LT RT  VIEW     START  FILTER     BACK  SETTINGS     B  QUIT";
+  Text(hints, w / 2, h - h * 0.035f, fit(hints, u * 0.8f, w * 0.96f), {120 / 255.f, 200 / 255.f, 1}, 0.8f);
+}
+
+// The mosaic (UFO 50-like): small square tiles, most of the collection at once - each game's icon (art\icons\<id>.png:
+// a sprite from the game, pixel-sharp; tools/mosaic_icons.py) or, until it has one, the middle of its cover.
+SDL_Texture* IconOf(const std::string& id) {
+  auto it = g_icons.find(id);
+  if (it != g_icons.end()) return it->second;
+  SDL_Texture* t = nullptr;
+  if (SDL_Surface* s = LoadRGBA(g_dir / "icons" / (id + ".png"))) {
+    t = MakeTexture(s, SDL_BLENDMODE_BLEND);
+    // pixel art (a sprite, a few dozen pixels) scaled sharp; a full-size icon (iOS, Windows) smooth
+    if (t && s->w <= 128) SDL_SetTextureScaleMode(t, SDL_SCALEMODE_NEAREST);
+    SDL_DestroySurface(s);
+  }
+  return g_icons[id] = t;
+}
+
+int g_mosaic_cols = 10;
+float g_mosaic_scroll = 0.f, g_mosaic_target = 0.f;
+bool g_mosaic_snap = true;
+
+void MosaicBody(int sel, float dt, const std::string& message) {
+  const float w = W(), h = H(), u = std::max(1.5f, h / 330.f);
+  const int n = int(g_entries.size());
+  const Entry& e = g_entries[sel];
+  const Col ac = StyleOf(e.id).accent, gold{1, 190 / 255.f, 60 / 255.f};
+  auto fit = [&](const std::string& str, float size, float width) {
+    return std::min(size, width / std::max(1.f, float(str.size()) * 6.f));
+  };
+  const int cols = std::clamp(int(std::lround(w / h * 5.6f)), 6, 14);   // 10 on 16:9
+  g_mosaic_cols = cols;
+  const float top = h * 0.135f, bottom = h * 0.775f, view = bottom - top;
+  const int vis_rows = 5;
+  const float gap = h * 0.016f;
+  const float ts = std::min((view - gap * (vis_rows - 1)) / vis_rows, (w * 0.92f - gap * (cols - 1)) / cols);
+  const float pitch = ts + gap, x0 = (w - (cols * ts + (cols - 1) * gap)) / 2;
+  const int rows = (n + cols - 1) / cols, srow = sel / cols;
+  const float total = rows * pitch - gap;
+  const float used = std::min(total, view), y0 = top + (view - used) / 2;   // a short shelf: in the middle
+  if (srow * pitch < g_mosaic_target) g_mosaic_target = srow * pitch;
+  if (srow * pitch + ts > g_mosaic_target + view) g_mosaic_target = srow * pitch + ts - view;
+  g_mosaic_target = std::clamp(g_mosaic_target, 0.f, std::max(0.f, total - view));
+  if (g_mosaic_snap) g_mosaic_scroll = g_mosaic_target, g_mosaic_snap = false;
+  g_mosaic_scroll += (g_mosaic_target - g_mosaic_scroll) * (1 - std::pow(0.0005f, dt));
+
+  const SDL_Rect clip{0, int(top - gap), g_w, int(view + gap * 2)};
+  SDL_SetRenderClipRect(g_ren, &clip);
+  auto tile = [&](int i) {
+    const int r = i / cols, c = i % cols;
+    const float f = g_fades[i];
+    const float sc = 1 + 0.14f * f, d = ts * sc;
+    const float x = x0 + c * pitch + (ts - d) / 2, y = y0 + r * pitch - g_mosaic_scroll + (ts - d) / 2;
+    if (y > bottom + gap || y + d < top - gap) return;
+    const Entry& t = g_entries[i];
+    const Col tc = StyleOf(t.id).accent;
+    Fill(x, y, d, d, {0.02f, 0.02f, 0.04f}, 1);
+    Fill(x, y, d, d, tc, 0.06f + 0.08f * f);
+    if (SDL_Texture* icon = IconOf(t.id)) {   // fitted with a margin
+      const float m = d * 0.1f;
+      const SDL_FRect q = FitIn(icon, x + m, y + m, d - 2 * m, d - 2 * m);
+      Sprite(icon, q.x, q.y, q.w, q.h, {1, 1, 1}, 1);
+    } else if (SDL_Texture* cover = CoverOf(CoverKey(t)).cover) {   // the cover's middle, square
+      float cw = 0, chh = 0;
+      SDL_GetTextureSize(cover, &cw, &chh);
+      const float side = std::min(cw, chh);
+      const SDL_FRect src{(cw - side) / 2, (chh - side) / 2, side, side}, dst{x, y, d, d};
+      SDL_SetTextureColorModFloat(cover, 1, 1, 1);
+      SDL_SetTextureAlphaModFloat(cover, 1);
+      SDL_RenderTexture(g_ren, cover, &src, &dst);
+    } else {
+      const float tu = fit(t.title, u * 0.6f, d - u * 4);
+      Text(t.title, x + d / 2, y + d / 2 - tu * 3.5f, tu, tc, 1, 0, 0.6f);
+    }
+    if (!t.ready) Fill(x, y, d, d, {0, 0, 0}, 0.5f);
+    Fill(x, y, d, d, {0, 0, 0}, 0.25f * (1 - f));
+    const float lw = std::max(1.f, h / 700) * (1 + f);
+    const float ea = 0.3f + 0.65f * f;
+    Glow(x, y, x + d, y, lw, tc, ea, 2 + 5 * f);
+    Glow(x + d, y, x + d, y + d, lw, tc, ea, 2 + 5 * f);
+    Glow(x + d, y + d, x, y + d, lw, tc, ea, 2 + 5 * f);
+    Glow(x, y + d, x, y, lw, tc, ea, 2 + 5 * f);
+    if (t.favourite) Text("*", x + d - u * 4, y + u * 1.5f, u * 0.8f, gold, 1, 0, 1.f);
+    if (i == sel) g_warp_x = x + d / 2, g_warp_y = y + d / 2;
+  };
+  for (int i = 0; i < n; ++i)
+    if (i != sel) tile(i);
+  tile(sel);
+  SDL_SetRenderClipRect(g_ren, nullptr);
+  if (total > view + 2) {
+    const float bx = w - w * 0.015f, bh = view * view / total, by = top + (view - bh) * (g_mosaic_scroll / (total - view));
+    Fill(bx, top, u * 0.6f, view, {1, 1, 1}, 0.08f);
+    Fill(bx, by, u * 0.6f, bh, ac, 0.7f);
+  }
+  InfoBand(sel, message);
+  std::string hints = "^ v < >  CHOOSE";
+  if (!e.variant_name.empty()) hints += "     X  VERSION";
+  hints += "     A  " + e.action;
+  if (e.can_favourite) hints += e.favourite ? "     Y  UNFAVOURITE" : "     Y  FAVOURITE";
+  hints += "     LB RB  SHELF     LT RT  VIEW     START  FILTER     BACK  SETTINGS     B  QUIT";
+  Text(hints, w / 2, h - h * 0.035f, fit(hints, u * 0.8f, w * 0.96f), {120 / 255.f, 200 / 255.f, 1}, 0.8f);
+}
+
+// The strip view: the cover panels in a row, the one in focus in the middle with its logo and info under it.
+void StripBody(int sel, const std::string& message) {
+  const float w = W(), h = H();
+  const int n = int(g_entries.size());
+  // panels, the far ones first
+  const float ph = h * 0.54f, pw = ph * 0.75f, gap = pw * 0.18f, cy = h * 0.4f;
+  std::vector<int> order(n);
+  for (int i = 0; i < n; ++i) order[i] = i;
+  std::sort(order.begin(), order.end(), [](int a, int b) { return std::fabs(a - g_pos) > std::fabs(b - g_pos); });
+  for (int i : order) {
+    const Art& art = g_art[i];
+    const Entry& e = g_entries[i];
+    const Col ac = StyleOf(e.id).accent;
+    const float d = i - g_pos, ad = std::fabs(d), sc = 1 - std::min(ad, 2.f) * 0.2f;
+    const float pwi = pw * sc, phi = ph * sc;
+    const float x = w / 2 + d * (pw * 0.78f + gap) - pwi / 2 + (d > 0 ? 1 : d < 0 ? -1 : 0) * std::min(ad, 1.f) * pw * 0.08f;
+    const float y = cy - phi / 2;
+    if (x > w || x + pwi < 0) continue;
+    const float focus = std::max(0.f, 1 - ad);
+    SDL_Texture* cover = CoverOf(art.shown).cover;
+    SDL_Texture* old = art.mix < 1.f ? CoverOf(art.from).cover : nullptr;
+    Fill(x, y, pwi, phi, {0, 0, 0}, 1);
+    if (!cover && !old) Fill(x, y, pwi, phi, {0.13f, 0.13f, 0.13f}, 1);
+    if (old) { const SDL_FRect r = FitIn(old, x, y, pwi, phi); Sprite(old, r.x, r.y, r.w, r.h, {1, 1, 1}, 1); }
+    if (cover) { const SDL_FRect r = FitIn(cover, x, y, pwi, phi); Sprite(cover, r.x, r.y, r.w, r.h, {1, 1, 1}, art.mix); }
+    if (!e.ready) Fill(x, y, pwi, phi, {0, 0, 0}, 0.45f);   // can't start: greyed
+    Fill(x, y, pwi, phi, {0, 0, 0}, std::min(0.65f, ad * 0.45f));
+    const float lw = std::max(1.f, h / 600) * (1 + focus);
+    const float ea = 0.35f + 0.6f * focus;
+    Glow(x, y, x + pwi, y, lw, ac, ea, 3 + 5 * focus);
+    Glow(x + pwi, y, x + pwi, y + phi, lw, ac, ea, 3 + 5 * focus);
+    Glow(x + pwi, y + phi, x, y + phi, lw, ac, ea, 3 + 5 * focus);
+    Glow(x, y + phi, x, y, lw, ac, ea, 3 + 5 * focus);
+    // reflection: the cover's bottom third mirrored below it, fading out (vertex alpha: no dark box)
+    auto reflect = [&](SDL_Texture* t, float k) {
+      if (!t || k <= 0.f) return;
+      if (const SDL_FRect r = FitIn(t, x, y, pwi, phi); r.h < phi * 0.98f) return;   // (a wide picture: none)
+      const float ra = 0.2f * (0.4f + 0.6f * focus) * k, rh = phi * 0.36f, v0 = 1.f - 0.36f;
+      const SDL_FColor top{1, 1, 1, ra}, bot{1, 1, 1, 0};
+      const SDL_Vertex v[4] = {{{x, y + phi}, top, {0, 1}}, {{x + pwi, y + phi}, top, {1, 1}},
+                               {{x, y + phi + rh}, bot, {0, v0}}, {{x + pwi, y + phi + rh}, bot, {1, v0}}};
+      const int idx[6] = {0, 1, 2, 1, 3, 2};
+      SDL_SetTextureColorModFloat(t, 1, 1, 1);
+      SDL_SetTextureAlphaModFloat(t, 1);
+      SDL_RenderGeometry(g_ren, t, v, 4, idx, 6);
+    };
+    reflect(old, 1 - art.mix);
+    reflect(cover, art.mix);
+  }
+
+  // the title and the info of the game in focus (fades in as the scroll settles)
+  const Entry& e = g_entries[sel];
+  const Col ac = StyleOf(e.id).accent;
+  const float show = std::max(0.f, 1 - std::fabs(sel - g_pos) * 2.5f);
+  const float m = StyleOf(e.id).motion;
+  const float logo_top = cy + ph / 2 + h * 0.025f;
+  // with setup help to show (a Steam game not set up) the logo is smaller and the maker line goes: room for the help
+  const bool helping = !e.help.empty();
+  const float logo_box = helping ? h * 0.06f : h * 0.11f;
+  const float logo_h = Logo(size_t(sel), w / 2, logo_top, pw * 1.7f, logo_box, float(g_time) * (0.4f + m), show);
+  const float u = std::max(1.5f, h / 330.f);
+  float ty = logo_top + std::max(logo_h, logo_box) + h * 0.02f;   // under the logo, however tall it came out
+  Text(e.favourite ? "*  " + e.line1 + "  *" : e.line1, w / 2, ty, u, ac, show);
+  ty += u * 11;
+  if (!helping) {
+    Text(e.line2, w / 2, ty, u * 0.8f, {180 / 255.f, 180 / 255.f, 200 / 255.f}, show * 0.8f);
+    ty += u * 10;
+  }
+  if (!e.variant.empty()) {   // a game with several versions: the one A starts (Up / Down), and which of how many
+    Text(e.variant, w / 2, ty, u, {1, 1, 1}, show);
+    ty += u * 10;
+    Text(e.variant_count, w / 2, ty, u * 0.7f, {180 / 255.f, 180 / 255.f, 200 / 255.f}, show * 0.8f);
+    ty += u * 9;
+  }
+  if (!e.status.empty()) {
+    Text(e.status, w / 2, ty, u * 0.9f, {1, 160 / 255.f, 60 / 255.f}, show);
+    ty += u * 10;
+  }
+  // the setup help: each line scaled to fit the width, the block kept clear of the hint row at the bottom
+  if (!e.help.empty()) {
+    const float hu = u * 0.7f;
+    ty = std::min(ty, h * 0.94f - float(e.help.size()) * hu * 11.f / 0.7f * 0.7f - u * 2);
+    for (const std::string& line : e.help) {
+      const float fit = std::min(hu, w * 0.94f / std::max(1.f, float(line.size()) * 6.f));
+      Text(line, w / 2, ty, fit, {1, 190 / 255.f, 110 / 255.f}, show, 0, 0.6f);
+      ty += hu * 11.f;
+    }
+  }
+  if (!message.empty()) Text(message, w / 2, ty + u * 2, u * 0.8f, {1, 1, 0.3f}, 1);
+
+  // header, shelves, position dots, hints
+  Text(collection::kNameUpper, w / 2, h * 0.03f, u * 1.2f, {1, 190 / 255.f, 60 / 255.f}, 1);
+  ShelfBar(h * 0.072f, ac);
+  for (int i = 0; i < n; ++i) {
+    const float s = i == sel ? u * 2.4f : u * 1.4f;
+    Fill(w / 2 + (i - (n - 1) / 2.f) * u * 7 - s / 2, h * 0.11f - s / 2, s, s,
+         i == sel ? StyleOf(g_entries[i].id).accent : Col{1, 1, 1}, i == sel ? 1.f : 0.25f);
+  }
+  std::string hints = e.variant.empty() ? "< >  CHOOSE     A  " + e.action
+                                         : "< >  CHOOSE     X  VERSION     A  " + e.action;
+  if (e.can_favourite) hints += e.favourite ? "     Y  UNFAVOURITE" : "     Y  FAVOURITE";
+  hints += "     LT RT  VIEW     START  FILTER     BACK  SETTINGS     B  QUIT";
+  Text(hints,
+       w / 2, h - h * 0.04f, u * 0.8f, {120 / 255.f, 200 / 255.f, 1}, 0.8f);
+
+  g_warp_x = w / 2;
+  g_warp_y = cy;
+}
+
+int GridColumns() { return g_layout == Layout::Mosaic ? g_mosaic_cols : g_grid_cols; }
+
+void SetShelves(const std::vector<std::string>& names, int current) {
+  if (names != g_shelves || current != g_shelf)
+    g_list_snap = g_grid_snap = g_mosaic_snap = true, g_grid_target = g_mosaic_target = 0.f;
+  g_shelves = names;
+  g_shelf = current;
+}
+
+void SetLayout(Layout l) {
+  if (l != g_layout) g_list_snap = g_grid_snap = g_mosaic_snap = true;
+  g_layout = l;
+}
+Layout GetLayout() { return g_layout; }
 
 void Draw(SDL_Renderer* ren, int sel, double dt_in, const std::string& message) {
   if (g_entries.empty()) return;
@@ -611,104 +1178,14 @@ void Draw(SDL_Renderer* ren, int sel, double dt_in, const std::string& message) 
   }
   Sprite(g_vignette, 0, 0, w, h, {1, 1, 1}, 1.f);
 
-  // panels, the far ones first
-  const float ph = h * 0.54f, pw = ph * 0.75f, gap = pw * 0.18f, cy = h * 0.4f;
-  std::vector<int> order(n);
-  for (int i = 0; i < n; ++i) order[i] = i;
-  std::sort(order.begin(), order.end(), [](int a, int b) { return std::fabs(a - g_pos) > std::fabs(b - g_pos); });
-  for (int i : order) {
-    const Art& art = g_art[i];
-    const Entry& e = g_entries[i];
-    const Col ac = StyleOf(e.id).accent;
-    const float d = i - g_pos, ad = std::fabs(d), sc = 1 - std::min(ad, 2.f) * 0.2f;
-    const float pwi = pw * sc, phi = ph * sc;
-    const float x = w / 2 + d * (pw * 0.78f + gap) - pwi / 2 + (d > 0 ? 1 : d < 0 ? -1 : 0) * std::min(ad, 1.f) * pw * 0.08f;
-    const float y = cy - phi / 2;
-    if (x > w || x + pwi < 0) continue;
-    const float focus = std::max(0.f, 1 - ad);
-    SDL_Texture* cover = CoverOf(art.shown).cover;
-    SDL_Texture* old = art.mix < 1.f ? CoverOf(art.from).cover : nullptr;
-    Fill(x, y, pwi, phi, {0, 0, 0}, 1);
-    if (!cover && !old) Fill(x, y, pwi, phi, {0.13f, 0.13f, 0.13f}, 1);
-    if (old) Sprite(old, x, y, pwi, phi, {1, 1, 1}, 1);
-    if (cover) Sprite(cover, x, y, pwi, phi, {1, 1, 1}, art.mix);
-    if (!e.ready) Fill(x, y, pwi, phi, {0, 0, 0}, 0.45f);   // can't start: greyed
-    Fill(x, y, pwi, phi, {0, 0, 0}, std::min(0.65f, ad * 0.45f));
-    const float lw = std::max(1.f, h / 600) * (1 + focus);
-    const float ea = 0.35f + 0.6f * focus;
-    Glow(x, y, x + pwi, y, lw, ac, ea, 3 + 5 * focus);
-    Glow(x + pwi, y, x + pwi, y + phi, lw, ac, ea, 3 + 5 * focus);
-    Glow(x + pwi, y + phi, x, y + phi, lw, ac, ea, 3 + 5 * focus);
-    Glow(x, y + phi, x, y, lw, ac, ea, 3 + 5 * focus);
-    // reflection: the cover's bottom third mirrored below it, fading out (vertex alpha: no dark box)
-    auto reflect = [&](SDL_Texture* t, float k) {
-      if (!t || k <= 0.f) return;
-      const float ra = 0.2f * (0.4f + 0.6f * focus) * k, rh = phi * 0.36f, v0 = 1.f - 0.36f;
-      const SDL_FColor top{1, 1, 1, ra}, bot{1, 1, 1, 0};
-      const SDL_Vertex v[4] = {{{x, y + phi}, top, {0, 1}}, {{x + pwi, y + phi}, top, {1, 1}},
-                               {{x, y + phi + rh}, bot, {0, v0}}, {{x + pwi, y + phi + rh}, bot, {1, v0}}};
-      const int idx[6] = {0, 1, 2, 1, 3, 2};
-      SDL_SetTextureColorModFloat(t, 1, 1, 1);
-      SDL_SetTextureAlphaModFloat(t, 1);
-      SDL_RenderGeometry(g_ren, t, v, 4, idx, 6);
-    };
-    reflect(old, 1 - art.mix);
-    reflect(cover, art.mix);
+  if (g_layout == Layout::List) ListBody(sel, dt, message);
+  else if (g_layout == Layout::Grid) GridBody(sel, dt, message);
+  else if (g_layout == Layout::Mosaic) MosaicBody(sel, dt, message);
+  else StripBody(sel, message);
+  if (!g_filter_note.empty()) {   // the filter / sort in use (Start), top right
+    const float u = std::max(1.5f, H() / 330.f);
+    Text(g_filter_note, W() * 0.96f, H() * 0.03f + u * 2, u * 0.7f, {1, 190 / 255.f, 60 / 255.f}, 0.9f, 1, 0.4f);
   }
-
-  // the title and the info of the game in focus (fades in as the scroll settles)
-  const Entry& e = g_entries[sel];
-  const Col ac = StyleOf(e.id).accent;
-  const float show = std::max(0.f, 1 - std::fabs(sel - g_pos) * 2.5f);
-  const float m = StyleOf(e.id).motion;
-  const float logo_top = cy + ph / 2 + h * 0.025f;
-  // with setup help to show (a Steam game not set up) the logo is smaller and the maker line goes: room for the help
-  const bool helping = !e.help.empty();
-  const float logo_box = helping ? h * 0.06f : h * 0.11f;
-  const float logo_h = Logo(size_t(sel), w / 2, logo_top, pw * 1.7f, logo_box, float(g_time) * (0.4f + m), show);
-  const float u = std::max(1.5f, h / 330.f);
-  float ty = logo_top + std::max(logo_h, logo_box) + h * 0.02f;   // under the logo, however tall it came out
-  Text(e.line1, w / 2, ty, u, ac, show);
-  ty += u * 11;
-  if (!helping) {
-    Text(e.line2, w / 2, ty, u * 0.8f, {180 / 255.f, 180 / 255.f, 200 / 255.f}, show * 0.8f);
-    ty += u * 10;
-  }
-  if (!e.variant.empty()) {   // a game with several versions: the one A starts (Up / Down), and which of how many
-    Text(e.variant, w / 2, ty, u, {1, 1, 1}, show);
-    ty += u * 10;
-    Text(e.variant_count, w / 2, ty, u * 0.7f, {180 / 255.f, 180 / 255.f, 200 / 255.f}, show * 0.8f);
-    ty += u * 9;
-  }
-  if (!e.status.empty()) {
-    Text(e.status, w / 2, ty, u * 0.9f, {1, 160 / 255.f, 60 / 255.f}, show);
-    ty += u * 10;
-  }
-  // the setup help: each line scaled to fit the width, the block kept clear of the hint row at the bottom
-  if (!e.help.empty()) {
-    const float hu = u * 0.7f;
-    ty = std::min(ty, h * 0.94f - float(e.help.size()) * hu * 11.f / 0.7f * 0.7f - u * 2);
-    for (const std::string& line : e.help) {
-      const float fit = std::min(hu, w * 0.94f / std::max(1.f, float(line.size()) * 6.f));
-      Text(line, w / 2, ty, fit, {1, 190 / 255.f, 110 / 255.f}, show, 0, 0.6f);
-      ty += hu * 11.f;
-    }
-  }
-  if (!message.empty()) Text(message, w / 2, ty + u * 2, u * 0.8f, {1, 1, 0.3f}, 1);
-
-  // header, position dots, hints
-  Text(collection::kNameUpper, w / 2, h * 0.035f, u * 1.2f, {1, 190 / 255.f, 60 / 255.f}, 1);
-  for (int i = 0; i < n; ++i) {
-    const float s = i == sel ? u * 2.4f : u * 1.4f;
-    Fill(w / 2 + (i - (n - 1) / 2.f) * u * 7 - s / 2, h * 0.085f - s / 2, s, s,
-         i == sel ? StyleOf(g_entries[i].id).accent : Col{1, 1, 1}, i == sel ? 1.f : 0.25f);
-  }
-  std::string hints = e.variant.empty() ? "< >  CHOOSE     A  " + e.action
-                                         : "< >  CHOOSE     ^ v  VERSION     A  " + e.action;
-  if (!g_extra_hint.empty()) hints += "     " + g_extra_hint;
-  hints += "     BACK  SETTINGS     B  QUIT";
-  Text(hints,
-       w / 2, h - h * 0.04f, u * 0.8f, {120 / 255.f, 200 / 255.f, 1}, 0.8f);
 
   // the start warp: beams rushing out of the panel, then white
   if (g_warp >= 0) {
@@ -717,7 +1194,8 @@ void Draw(SDL_Renderer* ren, int sel, double dt_in, const std::string& message) 
     const Col c = StyleOf(g_entries[g_warp].id).accent;
     for (int i = 0; i < 40; ++i) {
       const float q = i / 40.f * 2 * kPi, r0 = h * 0.4f * k, r1 = r0 + h * k * 1.2f;
-      Beam(w / 2 + std::cos(q) * r0, cy + std::sin(q) * r0, w / 2 + std::cos(q) * r1, cy + std::sin(q) * r1, 4 + k * 14, c,
+      Beam(g_warp_x + std::cos(q) * r0, g_warp_y + std::sin(q) * r0, g_warp_x + std::cos(q) * r1,
+           g_warp_y + std::sin(q) * r1, 4 + k * 14, c,
            0.7f * k);
     }
     Fill(0, 0, w, h, {1, 1, 1}, std::max(0.f, (k - 0.55f) / 0.45f));

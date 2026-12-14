@@ -17,7 +17,11 @@
 #   third_party/fuse-libretro  libretro/fuse-libretro @ e997e2bc (GPL-3) + our patch (llama_fuse_peek), branch
 #                              llamasoft-fuse - ZX Spectrum (dormant until a Spectrum version is added)
 #   third_party/musashi        kstenerud/Musashi @ 313ebf1b (MIT-style), unmodified - the 68000 core of llamatron.exe
-#                              (src/atari; our m68kconf.h is copied over its own at build time)
+#                              (src/atari; our m68kconf.h is copied over its own at build time) and sgr.exe
+#   third_party/grpp           Frogacuda/Gridrunner-Enhanced-Edition @ 5e7a8f98 (release 1.2.0; its code 0BSD, the
+#                              Llamasoft material and assets reserved - see its LICENSE.txt) + our patches (--edition,
+#                              --default-fullscreen, --quit-on-close, desktop GL on Proton), branch llamasoft-grpp -
+#                              Gridrunner++ (tools/gridrunner/build_grpp.bat; the Gridrunner Collection's)
 #   third_party/touchhle       touchHLE/touchHLE @ ca1de89c (MPL-2.0) + the Minotaur Project's 64 commits (branch
 #                              llamasoft-touchhle; never offered upstream: touchHLE takes no AI-written code) and its
 #                              vendor submodules (SDL 2, dynarmic, openal-soft, stb) and Boost 1.81.0 (headers, for dynarmic) - the iOS games, minotaur.exe
@@ -51,6 +55,8 @@ fetch_at "$TP/fuse-libretro" https://github.com/libretro/fuse-libretro e997e2bc3
   llamasoft-fuse "$TP/patches/fuse-libretro"
 
 fetch_at "$TP/musashi" https://github.com/kstenerud/Musashi 313ebf1bd9f4d0d93341eb5ce21fd8a119e9dbdd
+fetch_at "$TP/grpp" https://github.com/Frogacuda/Gridrunner-Enhanced-Edition 5e7a8f985f40e3d7e49d42523eeb9a67818e49b3 \
+  llamasoft-grpp "$TP/patches/grpp"
 
 if [ -e "$TP/touchhle" ]; then echo "exists, left alone: $TP/touchhle"
 else
@@ -81,4 +87,7 @@ fetch_at "$REF/revengeofthemutantcamels" https://github.com/mwenge/revengeofthem
 fetch_at "$REF/sheepinspace"             https://github.com/mwenge/sheepinspace             46aa991dec5f540e09508fa8b2d2008b56dec941
 fetch_at "$REF/metallama"                https://github.com/mwenge/metallama                419ebab845a35493fd9e488546ea09a2baabe64f
 fetch_at "$REF/returnofthemutantcamels"  https://github.com/mwenge/returnofthemutantcamels  e423866116ff9b3895116b6c2c9a070ab73f16fa
+fetch_at "$REF/gridrunner"               https://github.com/mwenge/gridrunner               4f6cb5db0dae1aebd6b161f0d1db8b96e27f1581
+fetch_at "$REF/matrix"                   https://github.com/mwenge/matrix                   92812ea21800e45a710c4f6842abc42a5259c57f
+fetch_at "$REF/voidrunner"               https://github.com/mwenge/voidrunner               6c0ba28c34a7f2747bdcd416ecd5ed49205b5baa
 echo "done"

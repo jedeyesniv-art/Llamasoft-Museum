@@ -1,0 +1,227 @@
+// catalogue.cpp - the games' dates, machines and series (catalogue.h). Sources checked 2026-12-14; NOTES.md "The
+// catalogue" lists them and the dates still in doubt.
+#include "catalogue.h"
+
+#include <algorithm>
+#include <cstdio>
+
+namespace catalogue {
+namespace {
+
+using M = Machine;
+
+// Sources (short names; NOTES.md "The catalogue" has the full ones)
+constexpr const char* kWp = "Wikipedia, Jeff Minter: Games";
+constexpr const char* kIos = "gingerbeardman.com: App Store dates";
+constexpr const char* kSteam = "Steam store";
+constexpr const char* kOld = "the launcher's earlier year (unchecked)";
+
+std::vector<Entry> MakeTable() {
+  // In release order: by year, then by date where known, then by hand (an order of release within the year that no
+  // source contradicts).
+  std::vector<Entry> t = {
+      // 1982 - VIC-20
+      {"andes_attack", {{M::Vic20, "VIC-20", {1982}, kWp}}, kDefender},
+      {"abductor", {{M::Vic20, "VIC-20", {1982}, "Wikipedia; eHive (Llamasoft 1982)"}}},
+      // (Wikipedia: Rox III 1982; the launcher had 1983)
+      {"rox_iii", {{M::Vic20, "VIC-20", {1982}, kWp}}},
+      // (the Gridrunner Collection's, folded in 2026-12-14; the VIC-20 cartridge says "(C) 1982 H.E.S.")
+      {"gridrunner", {{M::Vic20, "VIC-20", {1982}, kWp}, {M::C64, "C64", {1983}, kWp},
+                      {M::Atari8, "ATARI 8-BIT", {1983}, kWp}}, kGridrunner},
+      // 1983
+      {"laser_zone", {{M::Vic20, "VIC-20", {1983}, kWp}, {M::C64, "C64", {1983}, kWp}}},
+      {"amc", {{M::C64, "C64", {1983}, kWp}, {M::Atari8, "ATARI 8-BIT", {1983}, kWp}}, kCamels | kDefender},
+      {"traxx", {{M::Vic20, "VIC-20", {1983}, kWp}}},
+      // (the C16 one: Aaron Liddiment's conversion, 1986)
+      {"matrix", {{M::Vic20, "VIC-20", {1983}, kWp}, {M::C64, "C64", {1983}, kWp},
+                  {M::C16, "C16 - PLUS/4", {1986}, "Aaron Liddiment's conversion (the Gridrunner Collection's notes)"}},
+       kGridrunner, "GRIDRUNNER 2"},
+      {"metagalactic_llamas", {{M::Vic20, "VIC-20", {1983}, kWp}, {M::C64, "C64", {1984}, kWp}}, 0,
+       "BATTLE AT THE EDGE OF TIME"},
+      // (Wikipedia: C64 1983, Atari 8-bit 1984; the launcher had 1984 for both)
+      {"hover_bovver", {{M::C64, "C64", {1983}, kWp}, {M::Atari8, "ATARI 8-BIT", {1984}, "Wikipedia, Hover Bovver"}},
+       kHoverBovver},
+      // 1984
+      {"hellgate", {{M::Vic20, "VIC-20", {1984}, kWp}, {M::C64, "C64", {1984}, kWp}}},
+      {"rmc", {{M::C64, "C64", {1984}, kWp}}, kCamels},
+      {"ancipital", {{M::C64, "C64", {1984}, kWp}}},
+      {"sheep_in_space", {{M::C64, "C64", {1984}, "Wikipedia (New Scientist review, December 1984)"}}, kDefender},
+      // 1985 .. 1987
+      {"mama_llama", {{M::C64, "C64", {1985}, kWp}}},
+      {"batalyx", {{M::C64, "C64", {1985}, kWp}}},
+      // Jeff's demos (Llamasoft's 1996 set; owner 2026-12-14). Dates from their own text: Syncro (Batalyx's game, 1985;
+      // its demo "Syncro 9"), Taurus / Torus ("from Iridis": 1986). Their order within the year is ours.
+      {"syncro", {{M::C64, "C64", {1985}, "its own text: Batalyx's Syncro (Batalyx 1985, Wikipedia)"}}, 0, "DEMO"},
+      {"syncro_ii", {{M::C64, "C64", {1985}, "its own text: Batalyx's Syncro II (Batalyx 1985, Wikipedia)"}}, 0, "DEMO"},
+      {"iridis_alpha", {{M::C64, "C64", {1986}, kWp}}},
+      {"torus", {{M::C64, "C64", {1986}, "its own text: a fractal sound demo from Iridis Alpha (1986)"}}, kLightSynth,
+       "DEMO"},
+      {"torus_two", {{M::C64, "C64", {1986}, "its own text: after Taurus / Torus"}}, kLightSynth, "DEMO"},
+      {"voidrunner", {{M::C16, "C16", {1987}, kWp}, {M::C64, "C64", {1987}, kWp}}, kGridrunner},
+      {"romc", {{M::C64, "C64", {1987}, kWp}}, kCamels, "MUTANT CAMELS 2"},
+      // Atari ST / Falcon / Jaguar
+      {"andes_attack_st", {{M::AtariST, "ATARI ST", {1988}, kOld}}, kDefender},
+      {"trip_a_tron", {{M::AtariST, "ATARI ST", {1988}, "Wikipedia, Trip-a-Tron"}}, kLightSynth,
+       "LIGHT SYNTHESIZER"},
+      // (Wikipedia: Amiga 1989, ST 1991; the launcher had ST 1989 and there is a boxed ST release - to check)
+      {"super_gridrunner", {{M::AtariST, "ATARI ST", {1989}, kOld}, {M::Amiga, "AMIGA", {1989}, kWp}}, kGridrunner},
+      {"defender_2", {{M::AtariST, "ATARI ST", {1990}, kWp}}, kDefender},
+      {"photon_storm", {{M::AtariST, "ATARI ST", {1990}, kWp}}},
+      {"llamatron", {{M::AtariST, "ATARI ST", {1991}, "Wikipedia, Llamatron"}}, kRobotron},
+      // (Wikipedia's Revenge article: 1992)
+      {"rmc_st", {{M::AtariST, "ATARI STE - TT", {1991}, kWp}}, kCamels},
+      {"hardcore", {{M::AtariST, "ATARI ST", {1992}, "its title screen: YAK 1992; Wikipedia"}}, 0, "UNFINISHED"},
+      // (Wikipedia: 1995)
+      {"llamazap", {{M::Falcon, "ATARI FALCON030", {1993}, "Atarimania"}}, kDefender | kAtari},
+      {"defender_2000", {{M::Jaguar, "ATARI JAGUAR", {1996, 2, 14}, "Wikipedia, Defender 2000 (North America)"}},
+       kDefender | kAtari},
+      // PC (the Pocket PC games' PC versions: their programs were built in April 2002)
+      {"deflex", {{M::PC, "PC", {2002}, "deflex.exe built 2002-04-21"}}, kDeflex},
+      {"hover_bovver_2", {{M::PC, "PC", {2002}, "HoverBovver.exe built 2002-04-22; Wikipedia"}}, kHoverBovver,
+       "GRAND THEFT FLYMO"},
+      {"grpp", {{M::PC, "PC", {2002}, kWp}}, kGridrunner, "ENHANCED EDITION BY FROGACUDA"},
+      {"sg", {{M::PC, "PC", {2008}, "Wikipedia (Steam: 2009-03-19)"}}, kTempest, "", {2007}, "XBOX 360"},
+      {"grrev", {{M::PC, "PC", {2009, 9, 29}, "Eurogamer, out now (Steam: 2010-02-22)"}}, kGridrunner},
+      // The Minotaur Project (iOS)
+      {"mino_rescue", {{M::iOS, "iOS", {2011, 1, 5}, kIos}}, kMinotaur, "MINOTAUR PROJECT"},
+      {"mino_minotron", {{M::iOS, "iOS", {2011, 2, 23}, kIos}}, kMinotaur | kRobotron, "MINOTAUR PROJECT"},
+      {"mino_deflex", {{M::iOS, "iOS", {2011, 7, 8}, kIos}}, kMinotaur | kDeflex, "MINOTAUR PROJECT"},
+      {"mino_goatup", {{M::iOS, "iOS", {2011, 9, 6}, kIos}}, kMinotaur | kGoatUp, "MINOTAUR PROJECT"},
+      {"mino_minos", {{M::iOS, "iOS", {2012, 1, 19}, kIos}}, kMinotaur, "MINOTAUR PROJECT"},
+      {"mino_gridrunner", {{M::iOS, "iOS", {2012, 2, 17}, kIos}}, kMinotaur | kGridrunner, "MINOTAUR PROJECT"},
+      {"mino_fiveaday", {{M::iOS, "iOS", {2012, 4, 2}, kIos}}, kMinotaur, "MINOTAUR PROJECT"},
+      {"mino_superoxwars", {{M::iOS, "iOS", {2012, 6, 24}, kIos}}, kMinotaur, "MINOTAUR PROJECT"},
+      {"mino_goatup2", {{M::iOS, "iOS", {2013, 3, 6}, kIos}}, kMinotaur | kGoatUp, "MINOTAUR PROJECT"},
+      // Steam
+      {"t4k", {{M::PC, "PC", {2018, 7, 17}, kSteam}}, kTempest | kAtari},
+      {"gr2018", {{M::PC, "PC", {2018, 12, 21}, kSteam}}, kGridrunner | kGoatUp, "MINOTAUR ARCADE VOLUME 1"},
+      // (first released on PlayStation VR before this - the date to check)
+      {"polybius", {{M::PC, "PC", {2018, 12, 21}, kSteam}}},
+      {"moose_life", {{M::PC, "PC", {2020, 8, 13}, kSteam}}},
+      {"akka_arrh", {{M::PC, "PC", {2023, 2, 21}, kSteam}}, kAtari},
+      {"jeff_minter_story", {{M::PC, "PC", {2024, 3, 13}, kSteam}}, 0, "LLAMASOFT: THE JEFF MINTER STORY"},
+      {"i_robot", {{M::PC, "PC", {2025, 4, 17}, kSteam}}, kAtari},
+  };
+  for (size_t i = 0; i < t.size(); ++i) t[i].order = int(i);
+  return t;
+}
+
+int Key(const Date& d) { return d.year * 10000 + d.month * 100 + d.day; }
+
+}  // namespace
+
+const char* MachineName(Machine m) {
+  static const char* const kNames[] = {"VIC-20",   "COMMODORE 16", "COMMODORE 64",    "ATARI 8-BIT",
+                                       "ZX SPECTRUM", "ATARI ST",  "AMIGA",           "ATARI FALCON",
+                                       "ATARI JAGUAR", "PC",       "iOS"};
+  static_assert(std::size(kNames) == size_t(Machine::kCount));
+  return kNames[size_t(m)];
+}
+
+const char* MachineShort(Machine m) {
+  static const char* const kNames[] = {"VIC-20", "C16", "C64", "A8", "SPECTRUM", "ST", "AMIGA", "FALCON", "JAGUAR", "PC",
+                                       "iOS"};
+  static_assert(std::size(kNames) == size_t(Machine::kCount));
+  return kNames[size_t(m)];
+}
+
+const char* SeriesName(int bit) {
+  static const char* const kNames[] = {"MUTANT CAMELS", "GRIDRUNNER", "TEMPEST",       "DEFENDER-LIKES",
+                                       "ROBOTRON-LIKES", "HOVER BOVVER", "GOAT UP",    "DEFLEX",
+                                       "LIGHT SYNTHS",  "MINOTAUR PROJECT", "ATARI"};
+  static_assert(std::size(kNames) == kSeriesCount);
+  return bit >= 0 && bit < kSeriesCount ? kNames[bit] : "";
+}
+
+std::string Date::Text() const {
+  char b[16];
+  if (day) std::snprintf(b, sizeof b, "%04d-%02d-%02d", year, month, day);
+  else if (month) std::snprintf(b, sizeof b, "%04d-%02d", year, month);
+  else std::snprintf(b, sizeof b, "%04d", year);
+  return b;
+}
+
+std::string Date::Pretty() const {
+  static const char* const kMonths[] = {"JAN", "FEB", "MAR", "APR", "MAY", "JUN",
+                                        "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"};
+  std::string s;
+  if (day) s += std::to_string(day) + " ";
+  if (month >= 1 && month <= 12) s += std::string(kMonths[month - 1]) + " ";
+  return s + std::to_string(year);
+}
+
+Date Entry::When() const {
+  Date d = releases.empty() ? Date{} : releases.front().date;
+  for (const Release& r : releases)
+    if (Key(r.date) < Key(d)) d = r.date;
+  if (first.year && first.year <= d.year) d = first;
+  return d;
+}
+
+uint32_t Entry::Machines() const {
+  uint32_t m = 0;
+  for (const Release& r : releases) m |= 1u << unsigned(r.machine);
+  return m;
+}
+
+const std::vector<Entry>& All() {
+  static const std::vector<Entry> t = MakeTable();
+  return t;
+}
+
+const Entry* Find(const std::string& id) {
+  for (const Entry& e : All())
+    if (id == e.id) return &e;
+  return nullptr;
+}
+
+const Release* On(const Entry& e, Machine m) {
+  for (const Release& r : e.releases)
+    if (r.machine == m) return &r;
+  return nullptr;
+}
+
+std::string Detail(const std::string& id, bool steam) {
+  const Entry* e = Find(id);
+  if (!e) return "";
+  int year = e->releases.front().date.year;   // (the first release HERE: Space Giraffe's PC 2008, not its Xbox 2007)
+  for (const Release& r : e->releases) year = std::min<int>(year, r.date.year);
+  std::string s = std::to_string(year);
+  for (const Release& r : e->releases) s += std::string(" - ") + r.label;
+  if (steam) s += " - STEAM";
+  if (*e->note) s += std::string(" - ") + e->note;
+  return s;
+}
+
+std::vector<std::string> Check() {
+  std::vector<std::string> bad;
+  const std::vector<Entry>& t = All();
+  for (size_t i = 0; i < t.size(); ++i) {
+    if (t[i].releases.empty()) bad.push_back(std::string(t[i].id) + ": no release");
+    for (size_t j = 0; j < i; ++j)
+      if (std::string(t[i].id) == t[j].id) bad.push_back(std::string(t[i].id) + ": twice");
+    if (i == 0) continue;
+    // release order: never an earlier year after a later one, nor an earlier known date after a later known date
+    const Date a = t[i - 1].When(), b = t[i].When();
+    const bool both_dated = a.month && b.month;
+    if (b.year < a.year || (both_dated && b.year == a.year && Key(b) < Key(a)))
+      bad.push_back(std::string(t[i].id) + " (" + b.Text() + ") after " + t[i - 1].id + " (" + a.Text() + ")");
+  }
+  return bad;
+}
+
+std::string Dump() {
+  std::string s;
+  for (const Entry& e : All()) {
+    s += e.When().Text() + "  " + e.id + "  [" + Detail(e.id) + "]";
+    for (int b = 0; b < kSeriesCount; ++b)
+      if (e.series & (1u << b)) s += std::string("  #") + SeriesName(b);
+    s += "\n";
+    for (const Release& r : e.releases)
+      s += std::string("      ") + MachineName(r.machine) + " " + r.date.Text() + "  (" + r.source + ")\n";
+  }
+  for (const std::string& b : Check()) s += "PROBLEM: " + b + "\n";
+  return s;
+}
+
+}  // namespace catalogue

@@ -16,6 +16,8 @@ set(SDL_EXAMPLES OFF CACHE BOOL "" FORCE)
 add_subdirectory("${CMAKE_SOURCE_DIR}/third_party/SDL" "${CMAKE_BINARY_DIR}/sdl" EXCLUDE_FROM_ALL)
 
 # The shared pieces every game program uses (from the Tempest Collection).
+# res/utf8.manifest (in a program's sources, merged into its manifest by the linker): its narrow code page is UTF-8 -
+# paths with accents or non-Latin letters work (the Gridrunner Collection's fix, 2026-12-06: a player's report).
 add_library(common STATIC src/menu.cpp src/pixfont.cpp src/controls.cpp src/pads.cpp src/settings.cpp src/volume.cpp
             src/runlog.cpp src/crt.cpp src/crt_menu.cpp src/radial.cpp)
 target_include_directories(common PUBLIC src)
@@ -49,7 +51,7 @@ add_executable(retro8 WIN32 src/retro8_main.cpp src/games8.cpp src/stick.cpp src
   src/native/cell_view.cpp src/native/mll20_view.cpp src/native/abd20_view.cpp src/native/trx20_view.cpp src/native/rox20_view.cpp
   src/native/amc_view.cpp src/native/hb_view.cpp src/native/anc_view.cpp src/native/rmc_view.cpp src/native/sis_view.cpp src/native/romc_view.cpp src/native/mll_view.cpp
   src/native/ml_view.cpp src/native/bx_view.cpp
-  src/native/ia_view.cpp)
+  src/native/ia_view.cpp res/utf8.manifest)
 # atarilite's OS ROM: AltirraOS XL (Avery Lee, permissive licence) as atari800 carries it, compiled in.
 add_library(altirraos STATIC third_party/atari800/atari800/src/roms/altirraos_xl.c)
 target_include_directories(altirraos PRIVATE src/native/a8os)
@@ -74,9 +76,11 @@ target_link_libraries(retro8 PRIVATE common zlib_inflate m6502 resid altirraos o
 # llamasoft.exe (the collection's exe in the play folder, named in src/collection.h): the launcher - picks a game
 # and starts its program (retro8.exe --game=<version>), another collection's, or Steam.
 add_executable(llamasoft WIN32 src/launcher.cpp src/launcher_view.cpp src/launcher_sound.cpp src/launcher_win.cpp
-               src/games8.cpp src/steam_shortcut.cpp src/unzip.cpp src/minotaur/minotaur.cpp third_party/qrcodegen/qrcodegen.cpp res/collection.rc)
+               src/catalogue.cpp src/games8.cpp src/steam_shortcut.cpp src/unzip.cpp src/minotaur/minotaur.cpp third_party/qrcodegen/qrcodegen.cpp res/collection.rc
+               res/utf8.manifest)
 target_link_libraries(llamasoft PRIVATE common zlib_inflate winmm advapi32 ws2_32)
 
 # Llamasoft on the Atari: llamatron.exe and d2k.exe (cmake/atari.cmake)
 enable_language(RC)
 include(cmake/atari.cmake)
+include(cmake/gridrunner.cmake)

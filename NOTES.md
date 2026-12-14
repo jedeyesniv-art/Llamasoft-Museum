@@ -1406,3 +1406,188 @@ lwin::FindProcess skips our own process), Project-I (I, Robot); Moose Life unkno
     main loop $3FA9): P pauses until a key (left to our menu's pause), M flips $BB = the tune on / off (LB, as
     Ancipital's music). The key routine runs only in the play loop (a press between lawns waits for the next).
 - retro8: A8Start / A8Select / A8Option (atarilite F2 / F3 / F4, the core F4 / F3 / F2); --pcprof for atarilite.
+
+## The catalogue (2026-12-14; src/catalogue.cpp, owner: release order + dates, machine / series filters)
+- One row per launcher game: its releases here (machine, label, date as precise as its source, the source), series
+  tags, a note for the info line, and a first release elsewhere when earlier (Space Giraffe: Xbox 360, 2007). The
+  launcher's panels are sorted by its order; the info line ("1983 - VIC-20 - C64") is catalogue::Detail (the year of
+  the first release HERE). `llamasoft --catalogue=<file>` writes the table + Check()'s problems (exit 2 if any).
+- Sources: Wikipedia "Jeff Minter" Games list (years, 8-bit + ST) and the games' own articles; App Store dates of the
+  nine iOS games from blog.gingerbeardman.com/2021/03/08/playing-old-llamasoft-iphone-and-ipad-games/; Steam's
+  appdetails API (release_date) for the Steam titles; Eurogamer "Gridrunner Revolution out now" (2009-09-29);
+  Atarimania (Llamazap 1993); our own files: Hardcore's title "YAK 1992", deflex.exe / HoverBovver.exe PE build
+  dates 2002-04-21 / -22. Jeff's own history (minotaurproject.co.uk lshistory1-8, via archive.org) stops in 1982.
+- Changed from the launcher's old strings: Rox III 1983 -> 1982; Hover Bovver C64 1984 -> 1983 (Atari 8-bit 1984);
+  Hardcore 1991 -> 1992; Deflex / Hover Bovver 2 PC 2000 -> 2002; Gridrunner iOS 2011 -> 2012 (now after Caverns of
+  Minos); Gridrunner Revolution 2010 (Steam) -> 2009 (PC); Defender 2000 dated 1996-02-14 (North America).
+- STILL IN DOUBT (owner / a better source): Rox III (Wikipedia only); Hover Bovver C64 1983 vs 1984; Super Gridrunner
+  ST 1989 (old string; Wikipedia: Amiga 1989, ST 1991 - but there is a boxed ST release); Andes Attack ST 1988 (old
+  string, no source found); Revenge ST 1991 (Wikipedia's Revenge article: 1992); Llamazap 1993 (Atarimania) vs 1995
+  (Wikipedia list); Polybius's first release (PlayStation VR) not entered - only Steam's 2018-12-21. Months for the
+  8-bit / ST games: none found; within a year the table keeps a hand order.
+- Series tags (draft; owner 2026-12-14: Sheep in Space, both Attack of the Mutant Camels games and Llamazap are
+  Defender-likes too): Mutant Camels, Gridrunner, Tempest (T4000, Space Giraffe), Defender-likes (Andes Attack x2,
+  Attack of the Mutant Camels C64 + Atari 8-bit, Sheep in Space, Defender II, Llamazap, Defender 2000), Robotron-likes (Llamatron, Minotron), Hover Bovver,
+  Goat Up, Deflex, Light synths, Minotaur Project, Atari (published with Atari).
+
+## The list view (2026-12-14; launcher_view.cpp ListBody, owner's idea 3)
+- Left: every game under its year heading (catalogue order; MORE LLAMASOFT under ELSEWHERE), its machines at the
+  row's right (short: VIC-20 C64 A8 ST FALCON JAGUAR PC iOS; STEAM for the Steam games), the selected row lit in the
+  game's colour, a scroll bar, "N OF 47" top left. Right: the cover (3:4, glow frame), the logo or else the title in
+  the pixel font (fitted, two lines at most), the maker, the catalogue's lines (note, each machine's date, first
+  release elsewhere, series), the version (X) with "K OF N", status; a Steam game's setup help under the cover.
+  Behind it all: the selected game's backdrop and moving background, as the strip.
+- Pad / keys: Up / Down move (the pad's d-pad or stick held repeats after 0.4 s, every 70 ms), Left / Right jump to
+  the previous / next year's first game, X (key X) = next version, LT / RT (key V) = list <-> strip (saved: view).
+  The strip keeps Up / Down for versions, X as well. The warp on start comes out of the list's cover.
+
+## Favourites and shelves (2026-12-14; launcher.cpp Shelves / OnShelf / Favourites, launcher_view.cpp ShelfBar)
+- Favourites: Y (key F) adds / removes the game in focus (settings: favourites = ids, comma-separated); a gold star
+  after its title in the list, "* FAVOURITE" in the panel, stars around the strip's info line. Not the links.
+- Shelves: LB / RB (keys Page Up / Down), round: ALL (every game, no links), FAVOURITES (skipped while empty), each
+  machine with a game (VIC-20, C64, ATARI 8-BIT, ATARI ST, FALCON, JAGUAR, PC, iOS - the catalogue's releases; PC =
+  our PC games, not Steam's), STEAM, MORE (MORE LLAMASOFT: the 4 links - our other collections and Frogacuda's
+  OpenMinotaur, A opens the page; was one promo panel + an overlay list). Saved: shelf. A machine shelf sorts by that
+  machine's release year (Metagalactic Llamas under 1984 on C64) and, on the way in, switches each game's chosen
+  version to that machine's. The bar sits under the title in both views (scrolls when it outgrows 80% of the width).
+- Covers are fitted, never stretched (FitIn): a cover not quite 3:4 (Rox III's tape) shows black edges; the links'
+  wide pictures sit in the middle of the frame (no reflection in the strip).
+- Add to Steam: a Back-menu button under LAUNCHER (was Y); shown when Steam and the collection's steam art exist
+  (art\steam - none yet: packaging).
+- Tests: llamasoft --set=key=value (in memory, e.g. --set=shelf=m2 --set=favourites=laser_zone) with --select / --shot.
+
+## The grid view (2026-12-14; launcher_view.cpp GridBody, owner's idea 1)
+- 3:4 cover tiles, columns = the window's shape x 3.4 (6 on 16:9, 5 on 16:10, up to 8), two full rows between the
+  shelf bar and the band; it scrolls only as far as needed to show the selected row (eased), a scroll bar when the
+  shelf has more than two rows. Each tile: its cover fitted, the year chip (top left), the favourite star (top
+  right), a frame in the game's colour; the selected one grows 6% and glows (eased); can't-start ones greyed.
+- The band along the bottom: the title (or a star after it), the info line + maker; at the right the version (X,
+  "K OF N"), the status and a Steam game's setup help.
+- Pad: d-pad / stick move a tile (Left / Right run on into the next row), Up / Down a row (down from the row above a
+  short last row: the last tile); held: repeats after 0.4 s, every 0.12 s. LT / RT (key V) = Grid -> List -> Strip
+  (round; setting view = grid | list | strip, default grid; also in the Back menu).
+
+## The mosaic and its icons (2026-12-14; launcher_view.cpp MosaicBody, tools/mosaic_icons.py, owner's idea 2)
+- Square tiles, columns = the window's shape x 5.6 (10 on 16:9), five rows on screen: 46 games at once today. Each
+  tile: art\icons\<id>.png fitted with a margin (128 px or less = pixel art: scaled sharp, NEAREST; bigger = smooth),
+  else the middle of its cover. Selected: grows 14%, glows; the grid's band along the bottom (InfoBand, shared).
+- Icons (owner 2026-12-14: a sprite from the game, usually the player's; iOS = its iOS icon; modern = its Windows
+  icon; Gridrunner games = the ship icons of their covers): tools/mosaic_icons.py rebuilds them all (or named ids):
+  - 8-bit: retro8 headless, keys / fire to get into play, --shot, the sprite cut out at a seed point (the shape of
+    non-background pixels; options: same colour / a given colour / a set of colours + outline, gap, box). Recipes:
+    Andes Attack, Abductor, Rox III, Laser Zone (the gun), AMC (the ship), Traxx (the runner), Hover Bovver (Gordon),
+    Revenge (the camel), Ancipital, Sheep in Space (the sheep), Iridis Alpha (the Gilby), Return of the Mutant Camels (the camel, by its colour in a box: the statues share
+    it), Metagalactic Llamas (owner: the spider dropping from its web - F5 starts a 1-player game).
+  - From the covers (art/panels, owner's picks): Hellgate (its play is only guns): Cerberus's middle head; Batalyx
+    (six games in one): the goat; Mama Llama: Mama's face.
+  - Atari ST: llamatron.exe --program=... --headless --press --shot: Llamatron (the llama), Revenge STE (the camel:
+    its yellows / browns + grey outline), Andes Attack ST (the ship sprite, off the title: in play it dies in a
+    blaze), Photon Storm (the ship: --press=N:mleft clicks start a game, GET READY shows it alone), Trip-A-Tron
+    (the llama picture of its title panel, kept whole). Owner's picks 2026-12-14: Defender II = the ship shooting (A
+    = fire, tapped; frame 2044, its beam just off the nose; black + lone stars cleared); Hardcore = a red can of
+    the "ZONE ONE" spelled in cans after A on the title (a crop: red is the box's commonest colour, which the
+    cutter took for the background); Llamazap = the title picture's llama (A at frame 300; the player is a ship).
+  - Defender 2000 (d2k.exe, owner: a humanoid): 2000 mode (Start through the menus), one walking at frame 2750,
+    cut from the rendered ground by its colours (greys, blues, skin; lone pixels dropped). The art pack
+    (Atari\d2k_art) has no humanoid.
+  - Gridrunner games: art/ships (copied from the Gridrunner Collection): Super Gridrunner, Revolution, 2018.
+  - iOS: each IPA's biggest icon (tools/minotaur's reader), iOS's rounded corners.
+  - Windows: the program's biggest icon (a small PE resource reader): Deflex / Hover Bovver 2 from their zips, the
+    Steam games from their installed programs (Steam's libraryfolders.vdf + appmanifest). Moose Life isn't
+    installed here: cover crop until it is (run the tool again).
+
+## The filter and sort (2026-12-14; launcher.cpp install_filter_menu / reload_games, owner's pad map: Start)
+- Start (Tab on the keyboard) opens FILTER AND SORT, our menu's panel (gold): SHOW - Shelf (the LB / RB shelves),
+  Series (the catalogue's), Decade (1980s ... 2020s), Hide games that can't start here; ORDER - Sort by, View; Clear
+  the filter and sort. Start again (or B / Back) closes it. Every choice is a setting (shelf, filter_series = the
+  series' bit, filter_decade = "1980", sort, view, hide_missing) and applies at once behind the panel: the launcher
+  remakes its list when filter_now() differs from what it was made with (a new shelf presets its machine's versions,
+  as LB / RB do). Start no longer starts a game (A does).
+- Sorts: release (oldest first, the default), newest, A to Z (a leading "THE " ignored), recently played, most
+  played (ties: release order). MORE LLAMASOFT's links stay last whatever the sort. Each game's list heading follows
+  the sort (Game::group -> lview Entry::group): the year; the letter; PLAYED TODAY / THIS WEEK / THIS MONTH /
+  EARLIER / NOT PLAYED YET; PLAYED ONCE / 2 - 4 / 5 - 19 / 20 OR MORE TIMES. Left / Right in the list jump a heading
+  (the hint says YEAR / LETTER / GROUP).
+- Plays: played_<id> = "<count> <unix time>", counted when a game starts from the launcher (go()). None before
+  2026-12-14.
+- A filter that leaves nothing shows the whole shelf, the note saying NOTHING MATCHES - ALL SHOWN. The filter / sort
+  in use shows at the top right (gold): "MUTANT CAMELS   1980S", "A TO Z".
+- Test: llamasoft.exe --filter opens it (screenshots); --set=sort=az etc.
+
+## The Gridrunner Collection folded in (2026-12-14)
+Owner: "import all of the Gridrunner games from that collection"; copied from C:\Gridrunner at its commit 56f0664
+(tracked files, no history), laid out as the Atari fold (CLAUDE.md). Its own notes: docs/gridrunner.
+- Gridrunner (VIC-20 cart, C64, Atari 8-bit), Matrix (VIC-20, C64, C16) and Voidrunner (C16, C64): their games8 rows
+  (files "Gridrunner/...") and per-version rules (FillBox, NativeFreeRoutine, CartFixes, PlayerPos, OwnRunAhead,
+  TapScreen, NativePilot, NativeSlowable, Skip, NativeSpeed, NativePassClock, FillBorder) merged in; the views'
+  later fix (Gridrunner 012d1d2) applied to src/native. They run on OUR vic20lite / c64lite / c16lite / atarilite,
+  so this collection's machine fixes reach them (owner 2026-12-13). All eight native versions boot and play headless.
+- PAL / NTSC: the Gridrunner Collection defaulted to NTSC; here video = auto picks the slower (games8::SlowerOnPal),
+  so their C64 versions now start PAL (GR C64 measured 51 passes a frame PAL = 2550 a second, 45 NTSC = 2700).
+  Owner 2026-12-14: "Keep PAL, it follows the rule" - no exception for the Gridrunner games.
+- Super Gridrunner: sgr.exe (src/gridrunner/sgr), one tile, X = ST / Amiga; llamatron.exe no longer offers it (its
+  disk picker too). sgr's disk search widened (SearchDirs; the launcher's SgrDirs the same) to reach Atari\Llamatron
+  ST.msa and Gridrunner\super-gridrunner-amiga.zip. Musashi: the Atari fold's library (same m68kconf.h / state code).
+- Gridrunner++ (Frogacuda's Enhanced Edition): third_party/grpp (copied from C:\Gridrunner's fetched tree; the
+  fetch script has it), tools/gridrunner/build_grpp.bat -> build\grpp. A PC tile (2002), X = Standard / Arse on Fire.
+- Steam fixes: GR2018 (build\ma) and Revolution (build\grrev) built here; kSteamHelpers' collection "" = ours
+  (<folder>\ next to the launcher) instead of collections\GridrunnerCollection.
+- Gridrunner iOS: the Minotaur Project's tile only (its look - colour, background - moved to mino_gridrunner);
+  GriosArgs, its menu and help removed.
+- res/utf8.manifest (the Gridrunner Collection's 2026-12-06 fix: paths with accents) now in llamasoft, retro8, sgr.
+- mwenge's gridrunner / matrix / voidrunner disassemblies: reference/ (copied; the fetch script has them).
+
+## The Retro Gamer 12 coverdisc (2004; the owner's ISO, mounted on V:, audited 2026-12-14)
+Its 8-bit set carries Jeff's 1996 readme ("considered by Llamasoft to be in the public domain", YaK 1/12/96): it is
+Llamasoft's own emulator set - the same one our zips came from - not clean masters: several are cracks Jeff passed on.
+Copies (spaces -> _) in quarantine\rg12\ (vic20, c16, c64, atari8, spectrum; not in git). Tools: the scratchpad's
+audit*.py (program hashes / shared bytes), states compared in memory (C64MEM), pictures through retro8.
+- Byte for byte ours: VIC-20 Abductor, Andes Attack, Hellgate, Laser Zone, Metagalactic Llamas, Traxx ("Rraxx"),
+  Matrix (the disc's "Attack of the Mutant Camels.prg": Matrix's US name); C16 Matrix, Voidrunner; C64 Ancipital
+  (the same compilation d64), Batalyx, Metagalactic Llamas; Atari 8-bit Gridrunner, Hover Bovver; AMC A8 (our xex
+  inside a boot ATR).
+- Same game, other packing (the code in memory 98-100% ours): C64 AMC, Hellgate (unpacked, "COPYRIGHT: LLAMASOFT
+  1984"), Hover Bovver, Laser Zone, Mama Llama; Sheep in Space (the same HCR crack, packed).
+- Worse than ours (crack intros): C64 Gridrunner (Nostalgia), Matrix (BOB/UK Indy; a "MATRIX DOX" program too),
+  Voidrunner (Hotline 13-05-87), Return of the Mutant Camels (Trianon "Revenge II"); Revenge C64 (a "legal copy made
+  by Dr Byte and KBR" message in place of ours).
+- New to us: VIC-20 Defenda (Andes Attack under its Defender name: lander / mutant / bomber / pod / baiter; 95% our
+  bytes), Gridrunner tape (unexpanded; ours is the cart), Rox III (6769 bytes, "Llamasoft presents" - not the 8K
+  transfer we use), Ratman (1982), 3D Labyrinth, Space Zap, Deflex V, Psychedelia; C16 Gridrunner (Mucsi
+  "compackted" crack), Hellgate, Laser Zone (Aaron Liddiment's 1986 conversion), Psychedelia; C64 Rox 64, Iridis
+  Alpha's whole tape (loads to the clean title, no crack intro), Syncro / Torus demos, Psychedelia; Atari 8-bit
+  Matrix (HES's "Attack of the Mutant Camels", G. Lenard's translation), Revenge of the Mutant Camels (S. A.
+  Riding's conversion), Colourspace; Spectrum: 11 (Gridrunner, Matrix, Laser Zone, Metagalactic Llamas, Rox III,
+  Traxx, Voidrunner, Super Deflex, City Bomb, Headbangers Heaven, Psychedelia) - not run yet.
+- PC Remakes: five installers (Ancipital, Gridrunner, Hover Bovver, Iridis Alpha, Revenge II) by IDIGICON Limited
+  - remakes, not Llamasoft's; not opened. PC Demos: Deflex, Gridrunner++, Hover Bovver 2 demos (we have the full ones).
+- Extras: Nature of the Beast (Llamasoft's newsletter, 13 volumes scanned, 84 jpgs), the Llamasoft Archive site
+  (history, Revenge 64, sprite base ...), Retro Gamer reviews (AMC, Ancipital, Hover Bovver), 390 game shots
+  (Ancipital, Mama Llama), logos and art, Mama Llama mp3s.
+- Owner 2026-12-14: no conversions (C16 / Atari 8-bit ones by others stay out). Taken from the disc:
+  - Iridis Alpha: the UNCRACKED tape (C64/iridisalpha-c64.tap) -> C64/iridisalpha-c64.prg by tools/iridis_extract.py
+    (the tape loads ~3 min even warped). The same game as the crack (its $4000-$7FFF, $9000-$CFFF and the bonus
+    graphics under the KERNAL as mwenge's assembled source; $BFFF's bug on the tape too, so games8::BugFixes and the
+    native port work unchanged - both checked: fixes in place, title, fire -> play). The loader's last block at
+    $0810 (NMI -> $4000 by a CIA2 one-shot) starts the game, as on the tape; the crack had kept the same code.
+    No intro now: the title straight away. The crack: quarantine\iridisalpha-c64-1995crack.prg.
+  - Rox III VIC-20: Llamasoft's own image (packed, SYS 4621; in memory $1200-$3FFF the same as Maestre's transfer).
+    games8::BasicStart's POKE44,36:RUN no longer needed (the rule returns false; the machinery kept). The emulated
+    version's picture: FillBorder disabled + a FillBox (its screen sits lower, as Traxx's: the ground and base were
+    cut off - with the old image too).
+  - Jeff's demos as four tiles (emulated): Syncro ("Syncro 9"), Syncro II ("2D!"), Taurus / Torus, Taurus / Torus
+    Two (fractal sound, "from Iridis"; tagged light synths). Covers: their title screens on a 900 x 1200 panel
+    (tools/demo_covers.py; owner 2026-12-14); mosaic icons: the yellow Syncro humanoid for both Syncros, the pink
+    Taurus creature for both Torus demos (tools/mosaic_icons.py).
+  - NATIVE (2026-12-14, owner: "polish them up as well as possible"): *_c64_native rows on c64lite + plain64view
+    (all four draw with hardware sprites over characters: nothing to glide). The Torus disks' single programs taken
+    off as .prg (both versions load those). Compared with VICE frame by frame: the same pictures (Syncro's platforms
+    are a two-frame animation swapped in its character set at $2400 - a run can catch either; the RAM matches).
+    Controls (their code read): Syncro reads only the stick (port 2) and fire. Syncro II: F1 ($C5 = 4) leaves the
+    attract mode ($1093 = 0; the pad's Start), F7 ($C5 = 3) steps the skill $10F6 (wraps at 8 to 1) - pad Y; then the
+    stick in port 2. Torus / Torus Two read only keys ($C5, a tap each, waiting for the release): Z X C V step
+    oscillators 1-4 = pad X Y B A, Space auto on / off = LB, F1 the text / "weird" display = RB (retro8 ScreenPadFor).
+    Their prompt rows rewritten (games8::PadTexts row(): C64 screen codes): Torus row 13 "LB/SPACE:AUTO X Y B A/ZXCV:OSCS
+    1,2,3,4" (the font's "-" is an arrow), row 15 "...PRESS RB OR F1"; Syncro II row 20 " START/F1:GO  Y/F7:SKILL". Checked: the presses step
+    the oscillator digits, toggle auto and the text display; Y steps the skill 3 -> 4; Start clears $1093.
+  - Abductor and Traxx: the disc's are byte for byte ours.

@@ -55,25 +55,9 @@ std::vector<Known> KnownGames() {
   g.year = 1991;  // version 1.0, 20 March 1991 (its scroller)
   add(g, "TRON1MEG.PRG");
 
-  g = {};
-  g.id = "gridrunner", g.name = "SUPER GRIDRUNNER", g.program = "GRIDRUNR.PRG", g.shared_saves = true;
-  g.mode = input::Mode::kGridrunner, g.body = {0.05f, 0.08f, 0.46f, 1}, g.band = {0.62f, 0.25f, 0.85f, 1};
-  g.help = {"SUPER GRIDRUNNER  -  JEFF MINTER, 1989", "",
-            "Shoot the snakes. Mind the zappers.", "",
-            "LEFT STICK           move the ship (d-pad L/R: slowly)",
-            "{RT} OR {A}              fire",
-            "{LT} (HOLD)            nosecone back to the ship",
-            "RIGHT STICK FLICK    nosecone shot direction",
-            "{RB} / {LB}, D-PAD U/D   nosecone shot up / down",
-            "{Y}                    voluntary martyrdom (a life!)",
-            "{START}                pause",
-            "{B} ON THE PAUSE SCREEN  quit to the title",
-            "TITLE: {X} OPTIONS   {Y} GAME SECRETS   {LB} MORE INFO",
-            "{BACK}                 settings   ({X} there: back to the disks)", "",
-            "The mouse works too: the original controls."};
-  g.year = 1989;  // Atarimania, MobyGames (Wikipedia says 1991)
-  g.docs_in_game = true;  // GAME SECRETS: the title's own manual pages (gridrunner.cpp StartDocs)
-  add(g, "GRIDRUNR.PRG");
+  // Super Gridrunner (GRIDRUNR.PRG, on this disk too): sgr.exe, the Gridrunner Collection's newer code for ST and
+  // Amiga, runs it now (the Bootleg Llamasoft Collection, owner 2026-12-14) - not offered here.
+
 
   g = {};
   g.id = "tripatron", g.name = "TRIP-A-TRON", g.program = "TRIP.PRG", g.install = "TRIP1.TOS";

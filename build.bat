@@ -9,3 +9,7 @@ rem Deflex / Hover Bovver 2's ptc.dll (32-bit, in its own environment): build\pc
 call "%~dp0tools\build_pcvm.bat" || exit /b 1
 rem The Minotaur Project's touchHLE (Rust; skipped without its sources or cargo): build\touchhle\touchHLE.exe
 call "%~dp0tools\minotaur\build_touchhle.bat" || exit /b 1
+rem The Gridrunner Collection's (folded in 2026-12-14): Gridrunner++ (Frogacuda's source, once fetched by
+rem tools\get_third_party.sh): build\grpp\; Gridrunner Revolution's helper (32-bit d3d9.dll): build\grrev\
+if exist "%~dp0third_party\grpp\CMakeLists.txt" call "%~dp0tools\gridrunner\build_grpp.bat" || exit /b 1
+call "%~dp0tools\gridrunner\build_grrev_helper.bat" >nul || exit /b 1

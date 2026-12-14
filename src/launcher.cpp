@@ -15,9 +15,8 @@
 // process: the launcher stays underneath it (fullscreen, "Starting ..."), hands it the front when its window appears
 // and takes the front back when it quits. Steam games (Gridrunner Revolution; Gridrunner 2018 in Minotaur Arcade
 // Volume 1) start through Steam (A on one not installed opens its store page). Gridrunner++: Frogacuda's Enhanced
-// Edition (grpp\grpp_enhanced.exe, tools/build_grpp.bat), its two editions on Up / Down, each with its own cover.
-// Super Gridrunner: sgr.exe (src/sgr). Gridrunner iOS: Minotaur Project Remastered's touchHLE exe in grios/
-// (tools/get_grios.sh; its source in third_party/touchhle).
+// Edition (grpp\grpp_enhanced.exe, tools/gridrunner/build_grpp.bat), its two editions on X, each with its own cover.
+// Super Gridrunner: sgr.exe (src/gridrunner/sgr). Gridrunner iOS: the Minotaur Project's tile (our touchHLE).
 //
 // userdata\launcher_settings.txt: fullscreen, volumes, motion, hide_missing, ver_<game>.
 // Art: art\ next to the program (the play folder), else the repo's art\panels (<id>.png 3:4 cover, <id>_logo.png);
@@ -41,6 +40,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <ctime>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
@@ -50,6 +50,7 @@
 #include <string>
 #include <vector>
 
+#include "catalogue.h"
 #include "collection.h"
 #include "games8.h"
 #include "steam_shortcut.h"
@@ -79,14 +80,17 @@ const char kDefaults[] =
     "\n"
     "# How much the backgrounds move: full, reduced or still; 1 = leave out the games that can't start here.\n"
     "motion = full\n"
-    "hide_missing = 0\n";
+    "hide_missing = 0\n"
+    "\n"
+    "# The games shown as: grid (cover tiles), mosaic (icons), list (titles + the one in focus) or strip (a row of\n"
+    "# covers). LT / RT.\n"
+    "view = grid\n";
 
-enum class Kind { Versions, Program, Steam, NotYet, Promo };
+enum class Kind { Versions, Program, Steam, NotYet, Promo, Link };   // Link: a MORE LLAMASOFT page (A opens it)
 
 struct Game {
   const char* id;        // art and look (launcher_view)
   const char* title;
-  const char* detail;    // year, platforms
   const char* by;
   Kind kind;
   const char* target = "";              // Program: its exe; Steam: the app ID
@@ -107,21 +111,10 @@ struct Game {
   // Program without our menu inside (Gridrunner iOS: touchHLE): the launcher hosts it - Back (or Esc) freezes the
   // program and shows our menu over its last picture (resume, settings for its next start, restart, return here).
   bool host_menu = false;
+  std::string detail;    // the info line: year, machines (catalogue::Detail)
+  std::string group;     // its heading in the list, by the sort (reload_games)
 };
 
-// Gridrunner iOS's command line from the launcher's settings (its menu here; applied when it starts): touchHLE's
-// options after its built-in ones. Its exit button (the pause screen's Exit, quit on the title) moves from Back -
-// ours now - to LB, the one button the game doesn't use; B still quits from the title.
-std::wstring GriosArgs() {
-  char buf[256];
-  const double vol = std::clamp(settings::Num("grios_volume", 1) * settings::Num("master_volume", 1), 0.0, 1.0);
-  std::snprintf(buf, sizeof buf, "--exit-button=LeftShoulder --volume=%.2f --deadzone=%.2f%s%s%s", vol,
-                std::clamp(settings::Num("grios_deadzone", 0.18), 0.0, 0.9),
-                settings::Str("grios_bezel", "art") == "plain" ? " --plain-bars" : "",
-                settings::Num("grios_detail", 1) == 0 ? " --no-enhancements" : "",
-                settings::Num("grios_fullscreen", 1) == 0 ? " --windowed" : "");
-  return std::wstring(buf, buf + std::strlen(buf));
-}
 
 // Gridrunner++ (Frogacuda's Enhanced Edition, our patch's --edition): the front end opens in that edition.
 const Game::Edition kGrppEditions[] = {
@@ -132,8 +125,8 @@ const Game::Edition kGrppEditions[] = {
 // Super Gridrunner: the Atari ST (the Llamatron disk) and the Amiga (sgr.exe --amiga: its own disk). The Amiga's box
 // was the ST's (the same cover).
 const Game::Edition kSgrEditions[] = {
-    {"st", "ATARI ST", "", "sgr"},
-    {"amiga", "AMIGA", "--amiga", "sgr"},
+    {"st", "ATARI ST", "", "super_gridrunner"},
+    {"amiga", "AMIGA", "--amiga", "super_gridrunner"},
 };
 
 // Space Giraffe's flavours (the Tempest Collection's sg_flavour: Up / Down on its panel; our helper's sg_helper.txt).
@@ -145,21 +138,22 @@ const Game::Edition kSgEditions[] = {
 // The MORE LLAMASOFT list: our other collections (the free ones on GitHub). The Steam games have their own panels
 // (owner 2026-12-08).
 struct MoreGame {
-  const char* key;   // its picture: art\more_<key>.png (tools/more_art.py)
+  const char* key;   // its picture: art\more_<key>.png (tools/more_art.py); its panel's id is "more_<key>"
+  const char* id;
   const char* title;
   const char* line;
   const char* app;   // Steam app ID, or nullptr
   const char* url;
 };
 const MoreGame kMore[] = {
-    {"tempest", "THE TEMPEST COLLECTION", "TEMPEST 1981 TO TEMPEST 4000, REMASTERED FOR PC", nullptr,
+    {"tempest", "more_tempest", "THE TEMPEST COLLECTION", "TEMPEST 1981 TO TEMPEST 4000, REMASTERED FOR PC", nullptr,
      "https://github.com/jedeyesniv-art/Tempest-Collection"},
     // (Llamasoft on the Atari: folded into this collection 2026-12-08 - its games have their own panels)
-    {"minotaur_project", "MINOTAUR PROJECT REMASTERED", "JEFF MINTER'S MINOTAUR PROJECT iOS GAMES ON PC", nullptr,
+    {"minotaur_project", "more_minotaur_project", "MINOTAUR PROJECT REMASTERED", "JEFF MINTER'S MINOTAUR PROJECT iOS GAMES ON PC", nullptr,
      "https://github.com/jedeyesniv-art/MinotaurProjectRemastered"},
-    {"lightsynth", "THE LIGHTSYNTH COLLECTION", "JEFF MINTER'S LIGHT SYNTHS ON PC, AND A LIVE LIGHTSHOW", nullptr,
+    {"lightsynth", "more_lightsynth", "THE LIGHTSYNTH COLLECTION", "JEFF MINTER'S LIGHT SYNTHS ON PC, AND A LIVE LIGHTSHOW", nullptr,
      "https://github.com/jedeyesniv-art/Lightsynth-Collection"},
-    {"openminotaur", "OPENMINOTAUR - BY FROGACUDA", "MINOTAUR PROJECT iOS GAMES: WINDOWS, ANDROID, ARM", nullptr,
+    {"openminotaur", "more_openminotaur", "OPENMINOTAUR - BY FROGACUDA", "MINOTAUR PROJECT iOS GAMES: WINDOWS, ANDROID, ARM", nullptr,
      "https://github.com/Frogacuda/OpenMinotaur"},
 };
 constexpr int kMoreFirstOurs = -1;   // (no section label: all ours)
@@ -182,10 +176,20 @@ std::string Machine(const games8::Version& v) {
   return n;
 }
 
+fs::path AtariDir(const fs::path& base);
+// Where sgr.exe looks for Super Gridrunner's disks (its SearchDirs): game\Gridrunner, game\, here, the repo's
+// Gridrunner\ and root, the Atari folder (the Llamatron disk).
+std::vector<fs::path> SgrDirs(const fs::path& base) {
+  const fs::path root = base.parent_path().parent_path();
+  std::vector<fs::path> d = {base / "game" / "Gridrunner", base / "game", base, root / "Gridrunner", root};
+  if (const fs::path a = AtariDir(base); !a.empty()) d.push_back(a);
+  return d;
+}
+
 // Super Gridrunner's disk (sgr.exe looks for the .msa / .st holding GRIDRUNR.PRG): an ST disk image where it looks.
 bool HaveStDisk(const fs::path& base) {
   std::error_code ec;
-  for (const fs::path& d : {base / "game", base, base.parent_path().parent_path()})
+  for (const fs::path& d : SgrDirs(base))
     for (const auto& e : fs::directory_iterator(d, ec)) {
       std::string ext = e.path().extension().string();
       for (char& c : ext) c = char(std::tolower(static_cast<unsigned char>(c)));
@@ -197,7 +201,7 @@ bool HaveStDisk(const fs::path& base) {
 // Super Gridrunner's Amiga disk (sgr.exe --amiga): an .adf, or a .zip with one in it (its directory names it).
 bool HaveAmigaDisk(const fs::path& base) {
   std::error_code ec;
-  for (const fs::path& d : {base / "game", base, base.parent_path().parent_path()})
+  for (const fs::path& d : SgrDirs(base))
     for (const auto& e : fs::directory_iterator(d, ec)) {
       std::string ext = e.path().extension().string();
       for (char& c : ext) c = char(std::tolower(static_cast<unsigned char>(c)));
@@ -220,7 +224,8 @@ bool HaveAmigaDisk(const fs::path& base) {
 struct SteamHelper {
   const char* app;
   const char* name;                 // as Steam lists it
-  const char* collection;           // whose helper: its play folder's name (collections\<collection>\ in the bundle)
+  const char* collection;           // whose helper: its play folder's name (collections\<collection>\ in the bundle);
+                                    // "" = ours (the Gridrunner Collection's, folded in: <folder>\ next to the launcher)
   const char* folder;               // the DLLs: <collection>\<folder>\ (grrev, ma, "Space Giraffe helper" ...)
   std::vector<const char*> dlls;    // (the first must be there; the rest are copied when they are)
   const char* override;             // the launch option they need under Proton
@@ -243,13 +248,13 @@ const SteamHelper kSteamHelpers[] = {
     // Minotaur Arcade Volume 1 (Gridrunner 2018): the owner's fixes (src/ma) - d3d11.dll for the DirectX 11 version
     // (every display mode listed: 4K; the launcher skipped; fullscreen), opengl32.dll for the OpenGL beta (its
     // shaders fixed; 60 fps at 120 Hz). Each does nothing in the other version: both go in.
-    {"906110", "Minotaur Arcade Volume 1", "GridrunnerCollection", "ma", {"d3d11.dll", "opengl32.dll"},
+    {"906110", "Minotaur Arcade Volume 1", "", "ma", {"d3d11.dll", "opengl32.dll"},
      "WINEDLLOVERRIDES=\"d3d11,opengl32=n,b\" %command%", "d3d11", L"MinotaurArcade.exe", L"d3d11,opengl32=n,b",
      "gr2018_exe", "gr2018"},
     // Gridrunner Revolution: src/grrev (the Tempest Collection's Space Giraffe helper for it) - a borderless window at
     // the desktop's mode instead of its exclusive fullscreen (no TV re-sync around our menu; frames at the display's
     // rate, not 60).
-    {"27810", "Gridrunner Revolution", "GridrunnerCollection", "grrev", {"d3d9.dll"},
+    {"27810", "Gridrunner Revolution", "", "grrev", {"d3d9.dll"},
      "WINEDLLOVERRIDES=\"d3d9=n,b\" %command%", "d3d9", L"GridRunnerRev_PC.exe", L"d3d9=n,b", "grrev_exe", "grrev"},
 };
 const SteamHelper* HelperFor(const char* app) {
@@ -262,6 +267,7 @@ const SteamHelper* HelperFor(const char* app) {
 // in \JohnGames on our drive.
 fs::path HelperDir(const SteamHelper& h, const fs::path& base) {
   std::error_code ec;
+  if (!*h.collection) return fs::exists(base / h.folder / h.dlls[0], ec) ? base / h.folder : fs::path();
   const fs::path dirs[] = {base / "collections" / h.collection / h.folder,
                            base.parent_path().parent_path() / h.collection / h.folder,   // (base ends in a slash)
                            base.root_path() / "JohnGames" / h.collection / h.folder};
@@ -270,6 +276,15 @@ fs::path HelperDir(const SteamHelper& h, const fs::path& base) {
   return {};
 }
 bool HaveHelpers(const SteamHelper& h, const fs::path& base) { return !HelperDir(h, base).empty(); }
+// The help shown while they're missing.
+std::vector<std::string> HelperMissing(const SteamHelper& h) {
+  if (!*h.collection)
+    return {std::string("Its fixes (") + h.folder + "\\" + h.dlls[0] + ") are missing next to the launcher:",
+            "build.bat builds them.", "(A starts it anyway, as it is)"};
+  return {std::string("Its fixes (the ") + h.collection + "'s " + h.folder + "\\) are missing:",
+          std::string("    collections\\") + h.collection + "\\" + h.folder + "\\" + h.dlls[0],
+          "(A starts it anyway, as it is)"};
+}
 // ---- copies from outside Steam (owner 2026-12-05, as the Tempest Collection: "if they got them from a different
 // store") ----
 fs::path Utf8Path(const std::string& s) { return fs::path(reinterpret_cast<const char8_t*>(s.c_str())); }
@@ -345,7 +360,8 @@ void SDLCALL OnExePicked(void*, const char* const* files, int) {
 
 // The launcher menu's own actions (menu::Update returns them).
 // kPickOwn + k: choose kSteamHelpers[k]'s program from elsewhere; kSteamAgain + k: Steam's again.
-enum LauncherAction : int { kPickOwn = menu::kGameAction + 10, kSteamAgain = menu::kGameAction + 30 };
+enum LauncherAction : int { kPickOwn = menu::kGameAction + 10, kSteamAgain = menu::kGameAction + 30,
+                            kAddToSteam = menu::kGameAction + 50 };
 
 // The folders a helper goes into: the game's program folder - Tempest 4000's two (Steam's install has Win10 and
 // Win7-8, each with Tempest4000.exe; a copy from elsewhere is laid out the same way when its program's folder is one
@@ -639,7 +655,6 @@ struct AtariGame {
 const AtariGame kAtariGames[] = {
     {"andes_attack_st", "ANDES.BOY", "Andes Attack.st"},
     {"trip_a_tron", "TRIP.PRG", "Trip-A-Tron"},
-    {"super_gridrunner", "GRIDRUNR.PRG", "Llamatron ST.msa"},
     {"defender_2", "DEFENDR2.PRG", "Defender 2.st"},
     {"photon_storm", "PHOTON.YAK", "Photon Storm.st"},
     {"llamatron", "TRON1MEG.PRG", "Llamatron ST.msa"},
@@ -745,71 +760,93 @@ fs::path PreparePcvm(const Game& g, const fs::path& base, std::string* err) {
 std::vector<Game> MakeGames(const fs::path& base) {
   std::vector<Game> g = {
       // The 8-bit games, in order of release (games8.cpp: their versions).
-      {"andes_attack", "ANDES ATTACK", "1982 - VIC-20", "LLAMASOFT", Kind::Versions},
-      {"abductor", "ABDUCTOR", "1982 - VIC-20", "LLAMASOFT", Kind::Versions},
-      {"laser_zone", "LASER ZONE", "1983 - VIC-20 - C64", "LLAMASOFT", Kind::Versions},
-      {"amc", "ATTACK OF THE MUTANT CAMELS", "1983 - C64 - ATARI 8-BIT","LLAMASOFT", Kind::Versions},
-      {"traxx", "TRAXX", "1983 - VIC-20", "LLAMASOFT", Kind::Versions},
-      {"rox_iii", "ROX III", "1983 - VIC-20", "LLAMASOFT", Kind::Versions},
-      {"metagalactic_llamas", "METAGALACTIC LLAMAS", "1983 - VIC-20 - C64 - BATTLE AT THE EDGE OF TIME", "LLAMASOFT",
+      {"andes_attack", "ANDES ATTACK", "LLAMASOFT", Kind::Versions},
+      {"abductor", "ABDUCTOR", "LLAMASOFT", Kind::Versions},
+      {"laser_zone", "LASER ZONE", "LLAMASOFT", Kind::Versions},
+      {"amc", "ATTACK OF THE MUTANT CAMELS", "LLAMASOFT", Kind::Versions},
+      {"traxx", "TRAXX", "LLAMASOFT", Kind::Versions},
+      {"rox_iii", "ROX III", "LLAMASOFT", Kind::Versions},
+      // (the Gridrunner Collection's, folded in 2026-12-14)
+      {"gridrunner", "GRIDRUNNER", "LLAMASOFT", Kind::Versions},
+      {"matrix", "MATRIX", "LLAMASOFT", Kind::Versions},
+      {"voidrunner", "VOIDRUNNER", "LLAMASOFT - MASTERTRONIC", Kind::Versions},
+      {"metagalactic_llamas", "METAGALACTIC LLAMAS", "LLAMASOFT",
        Kind::Versions},
-      {"hellgate", "HELLGATE", "1984 - VIC-20 - C64", "LLAMASOFT", Kind::Versions},
-      {"hover_bovver", "HOVER BOVVER", "1984 - C64 - ATARI 8-BIT", "LLAMASOFT", Kind::Versions},
-      {"rmc", "REVENGE OF THE MUTANT CAMELS", "1984 - C64", "LLAMASOFT", Kind::Versions},
-      {"ancipital", "ANCIPITAL", "1984 - C64", "LLAMASOFT", Kind::Versions},
-      {"sheep_in_space", "SHEEP IN SPACE", "1984 - C64", "LLAMASOFT", Kind::Versions},
-      {"mama_llama", "MAMA LLAMA", "1985 - C64", "LLAMASOFT", Kind::Versions},
-      {"batalyx", "BATALYX", "1985 - C64", "LLAMASOFT", Kind::Versions},
-      {"iridis_alpha", "IRIDIS ALPHA", "1986 - C64", "LLAMASOFT", Kind::Versions},
-      {"romc", "RETURN OF THE MUTANT CAMELS", "1987 - C64 - MUTANT CAMELS 2", "LLAMASOFT - MASTERTRONIC",
+      {"hellgate", "HELLGATE", "LLAMASOFT", Kind::Versions},
+      {"hover_bovver", "HOVER BOVVER", "LLAMASOFT", Kind::Versions},
+      {"rmc", "REVENGE OF THE MUTANT CAMELS", "LLAMASOFT", Kind::Versions},
+      {"ancipital", "ANCIPITAL", "LLAMASOFT", Kind::Versions},
+      {"sheep_in_space", "SHEEP IN SPACE", "LLAMASOFT", Kind::Versions},
+      {"mama_llama", "MAMA LLAMA", "LLAMASOFT", Kind::Versions},
+      {"batalyx", "BATALYX", "LLAMASOFT", Kind::Versions},
+      {"iridis_alpha", "IRIDIS ALPHA", "LLAMASOFT", Kind::Versions},
+      // Jeff's demos (Llamasoft's 1996 set; owner 2026-12-14)
+      {"syncro", "SYNCRO", "LLAMASOFT", Kind::Versions},
+      {"syncro_ii", "SYNCRO II", "LLAMASOFT", Kind::Versions},
+      {"torus", "TAURUS / TORUS", "LLAMASOFT", Kind::Versions},
+      {"torus_two", "TAURUS / TORUS TWO", "LLAMASOFT", Kind::Versions},
+      {"romc", "RETURN OF THE MUTANT CAMELS", "LLAMASOFT - MASTERTRONIC",
        Kind::Versions},
       // Llamasoft on the Atari (kAtariGames: llamatron.exe / d2k.exe), in order of release.
-      {"andes_attack_st", "ANDES ATTACK", "1988 - ATARI ST", "LLAMASOFT", Kind::Program, "llamatron.exe"},
-      {"trip_a_tron", "TRIP-A-TRON", "1988 - ATARI ST - LIGHT SYNTHESIZER", "LLAMASOFT", Kind::Program, "llamatron.exe"},
-      {"super_gridrunner", "SUPER GRIDRUNNER", "1989 - ATARI ST", "LLAMASOFT", Kind::Program, "llamatron.exe"},
-      {"defender_2", "DEFENDER II", "1990 - ATARI ST", "LLAMASOFT - ARCADIA", Kind::Program, "llamatron.exe"},
-      {"photon_storm", "PHOTON STORM", "1990 - ATARI ST", "LLAMASOFT - ARC", Kind::Program, "llamatron.exe"},
-      {"llamatron", "LLAMATRON", "1991 - ATARI ST", "LLAMASOFT", Kind::Program, "llamatron.exe"},
-      {"rmc_st", "REVENGE OF THE MUTANT CAMELS", "1991 - ATARI STE - TT", "LLAMASOFT", Kind::Program, "llamatron.exe"},
-      {"hardcore", "HARDCORE", "1991 - ATARI ST - UNFINISHED", "LLAMASOFT", Kind::Program, "llamatron.exe"},
-      {"llamazap", "LLAMAZAP", "1993 - ATARI FALCON030", "LLAMASOFT - ATARI", Kind::Program, "llamatron.exe"},
-      {"defender_2000", "DEFENDER 2000", "1996 - ATARI JAGUAR", "LLAMASOFT - ATARI", Kind::Program, "d2k.exe"},
+      {"andes_attack_st", "ANDES ATTACK", "LLAMASOFT", Kind::Program, "llamatron.exe"},
+      {"trip_a_tron", "TRIP-A-TRON", "LLAMASOFT", Kind::Program, "llamatron.exe"},
+      // (sgr.exe: the Gridrunner Collection's, ST and Amiga - owner 2026-12-14; no longer llamatron.exe's)
+      {"super_gridrunner", "SUPER GRIDRUNNER", "LLAMASOFT", Kind::Program, "sgr.exe"},
+      {"defender_2", "DEFENDER II", "LLAMASOFT - ARCADIA", Kind::Program, "llamatron.exe"},
+      {"photon_storm", "PHOTON STORM", "LLAMASOFT - ARC", Kind::Program, "llamatron.exe"},
+      {"llamatron", "LLAMATRON", "LLAMASOFT", Kind::Program, "llamatron.exe"},
+      {"rmc_st", "REVENGE OF THE MUTANT CAMELS", "LLAMASOFT", Kind::Program, "llamatron.exe"},
+      {"hardcore", "HARDCORE", "LLAMASOFT", Kind::Program, "llamatron.exe"},
+      {"llamazap", "LLAMAZAP", "LLAMASOFT - ATARI", Kind::Program, "llamatron.exe"},
+      {"defender_2000", "DEFENDER 2000", "LLAMASOFT - ATARI", Kind::Program, "d2k.exe"},
       // The Pocket PC games' PC versions (2000): Llamasoft's exe on our ptc.dll (pcvm), set up from the zip.
-      {"deflex", "DEFLEX", "2000 - PC", "LLAMASOFT", Kind::Program, "deflex-windows.zip"},
-      {"hover_bovver_2", "HOVER BOVVER 2", "2000 - PC - GRAND THEFT FLYMO", "LLAMASOFT", Kind::Program,
+      {"deflex", "DEFLEX", "LLAMASOFT", Kind::Program, "deflex-windows.zip"},
+      {"hover_bovver_2", "HOVER BOVVER 2", "LLAMASOFT", Kind::Program,
        "hover-bovver-2-grand-theft-flymo-windows.zip"},
+      // Gridrunner++ (2002): Frogacuda's Enhanced Edition (the Gridrunner Collection's: tools/gridrunner/build_grpp.bat)
+      {"grpp", "GRIDRUNNER++", "LLAMASOFT", Kind::Program, "grpp\\grpp_enhanced.exe"},
       // Every Llamasoft game on Steam (owner 2026-12-08; bring your own: started through Steam, A on one not installed
       // opens its store page). The four with the other collections' helpers (kSteamHelpers) get them first.
-      {"sg", "SPACE GIRAFFE", "2008 - PC - STEAM", "LLAMASOFT", Kind::Steam, "27800", L"SpaceGiraffePC.exe"},
-      {"grrev", "GRIDRUNNER REVOLUTION", "2010 - PC - STEAM", "LLAMASOFT", Kind::Steam, "27810",
+      {"sg", "SPACE GIRAFFE", "LLAMASOFT", Kind::Steam, "27800", L"SpaceGiraffePC.exe"},
+      {"grrev", "GRIDRUNNER REVOLUTION", "LLAMASOFT", Kind::Steam, "27810",
        L"GridRunnerRev_PC.exe"},
       // The Minotaur Project (iOS, 2011-2013; src/minotaur: its IPAs in Minotaur\ on our touchHLE, our menu over it).
-      {"mino_rescue", "MINOTAUR RESCUE", "2011 - iOS - MINOTAUR PROJECT", "LLAMASOFT", Kind::Program, "touchhle\\touchHLE.exe"},
-      {"mino_gridrunner", "GRIDRUNNER", "2011 - iOS - MINOTAUR PROJECT", "LLAMASOFT", Kind::Program, "touchhle\\touchHLE.exe"},
-      {"mino_minotron", "MINOTRON: 2112", "2011 - iOS - MINOTAUR PROJECT", "LLAMASOFT", Kind::Program, "touchhle\\touchHLE.exe"},
-      {"mino_deflex", "DEFLEX", "2011 - iOS - MINOTAUR PROJECT", "LLAMASOFT", Kind::Program, "touchhle\\touchHLE.exe"},
-      {"mino_goatup", "GOAT UP", "2011 - iOS - MINOTAUR PROJECT", "LLAMASOFT", Kind::Program, "touchhle\\touchHLE.exe"},
-      {"mino_minos", "CAVERNS OF MINOS", "2012 - iOS - MINOTAUR PROJECT", "LLAMASOFT", Kind::Program, "touchhle\\touchHLE.exe"},
-      {"mino_fiveaday", "FIVE A DAY", "2012 - iOS - MINOTAUR PROJECT", "LLAMASOFT", Kind::Program, "touchhle\\touchHLE.exe"},
-      {"mino_superoxwars", "SUPER OX WARS", "2012 - iOS - MINOTAUR PROJECT", "LLAMASOFT", Kind::Program, "touchhle\\touchHLE.exe"},
-      {"mino_goatup2", "GOAT UP 2", "2013 - iOS - MINOTAUR PROJECT", "LLAMASOFT", Kind::Program, "touchhle\\touchHLE.exe"},
-      {"gr2018", "GRIDRUNNER 2018", "2018 - PC - STEAM - MINOTAUR ARCADE VOLUME 1", "LLAMASOFT", Kind::Steam, "906110",
+      {"mino_rescue", "MINOTAUR RESCUE", "LLAMASOFT", Kind::Program, "touchhle\\touchHLE.exe"},
+      {"mino_gridrunner", "GRIDRUNNER", "LLAMASOFT", Kind::Program, "touchhle\\touchHLE.exe"},
+      {"mino_minotron", "MINOTRON: 2112", "LLAMASOFT", Kind::Program, "touchhle\\touchHLE.exe"},
+      {"mino_deflex", "DEFLEX", "LLAMASOFT", Kind::Program, "touchhle\\touchHLE.exe"},
+      {"mino_goatup", "GOAT UP", "LLAMASOFT", Kind::Program, "touchhle\\touchHLE.exe"},
+      {"mino_minos", "CAVERNS OF MINOS", "LLAMASOFT", Kind::Program, "touchhle\\touchHLE.exe"},
+      {"mino_fiveaday", "FIVE A DAY", "LLAMASOFT", Kind::Program, "touchhle\\touchHLE.exe"},
+      {"mino_superoxwars", "SUPER OX WARS", "LLAMASOFT", Kind::Program, "touchhle\\touchHLE.exe"},
+      {"mino_goatup2", "GOAT UP 2", "LLAMASOFT", Kind::Program, "touchhle\\touchHLE.exe"},
+      {"gr2018", "GRIDRUNNER 2018", "LLAMASOFT", Kind::Steam, "906110",
        L"MinotaurArcade.exe"},
-      {"t4k", "TEMPEST 4000", "2018 - PC - STEAM", "LLAMASOFT - ATARI", Kind::Steam, "688140", L"Tempest4000.exe"},
-      {"polybius", "POLYBIUS", "2018 - PC - STEAM", "LLAMASOFT", Kind::Steam, "906120", L"Polybius.exe"},
+      {"t4k", "TEMPEST 4000", "LLAMASOFT - ATARI", Kind::Steam, "688140", L"Tempest4000.exe"},
+      {"polybius", "POLYBIUS", "LLAMASOFT", Kind::Steam, "906120", L"Polybius.exe"},
       // (Moose Life: its program's name unknown here - not installed when this was written: Steam starts it, the
       // launcher doesn't wait for it)
-      {"moose_life", "MOOSE LIFE", "2020 - PC - STEAM", "LLAMASOFT", Kind::Steam, "1342740"},
-      {"akka_arrh", "AKKA ARRH", "2023 - PC - STEAM", "LLAMASOFT - ATARI", Kind::Steam, "2005680", L"Project-A.exe"},
+      {"moose_life", "MOOSE LIFE", "LLAMASOFT", Kind::Steam, "1342740"},
+      {"akka_arrh", "AKKA ARRH", "LLAMASOFT - ATARI", Kind::Steam, "2005680", L"Project-A.exe"},
       // (its program is llamasoft.exe - our launcher's name too: lwin::FindProcess skips our own process)
-      {"jeff_minter_story", "THE JEFF MINTER STORY", "2024 - PC - STEAM - LLAMASOFT: THE JEFF MINTER STORY",
+      {"jeff_minter_story", "THE JEFF MINTER STORY",
        "DIGITAL ECLIPSE - LLAMASOFT",
        Kind::Steam, "2236680", L"llamasoft.exe"},
-      {"i_robot", "I, ROBOT", "2025 - PC - STEAM", "LLAMASOFT - ATARI", Kind::Steam, "2932910", L"Project-I.exe"},
-      {"more", "MORE LLAMASOFT", "OUR OTHER COLLECTIONS", "TEMPEST, GRIDRUNNER, LIGHTSYNTH, iOS", Kind::Promo},
+      {"i_robot", "I, ROBOT", "LLAMASOFT - ATARI", Kind::Steam, "2932910", L"Project-I.exe"},
   };
+  // MORE LLAMASOFT (owner 2026-12-14: a shelf of its own): our other collections and Frogacuda's, A opens the page.
+  for (const MoreGame& m : kMore) {
+    Game x{m.id, m.title, m.line, Kind::Link, m.url};
+    g.push_back(x);
+  }
+  // In release order (the catalogue's); anything it doesn't know (MORE LLAMASOFT) after.
+  std::stable_sort(g.begin(), g.end(), [](const Game& a, const Game& b) {
+    const catalogue::Entry *ea = catalogue::Find(a.id), *eb = catalogue::Find(b.id);
+    return (ea ? ea->order : 1 << 20) < (eb ? eb->order : 1 << 20);
+  });
   std::error_code ec;
   for (Game& x : g) {
+    x.detail = x.kind == Kind::Link ? "FREE ON GITHUB" : catalogue::Detail(x.id, x.kind == Kind::Steam);
     if (x.kind == Kind::NotYet) {
       x.status = "coming soon";
     } else if (x.kind == Kind::Versions) {
@@ -842,16 +879,16 @@ std::vector<Game> MakeGames(const fs::path& base) {
     } else if (x.kind == Kind::Program) {
       if (std::strcmp(x.id, "grpp") == 0) x.editions.assign(std::begin(kGrppEditions), std::end(kGrppEditions));
       if (std::strcmp(x.id, "rmc_st") == 0) x.editions.assign(std::begin(kRmcStEditions), std::end(kRmcStEditions));
-      if (std::strcmp(x.id, "sgr") == 0) {
+      if (std::strcmp(x.id, "super_gridrunner") == 0) {
         x.editions.assign(std::begin(kSgrEditions), std::end(kSgrEditions));
         x.missing = {HaveStDisk(base) ? "" : "Llamatron ST.msa", HaveAmigaDisk(base) ? "" : "the Amiga disk (.adf or .zip)"};
       }
-      x.host_menu = std::strcmp(x.id, "grios") == 0 || std::strcmp(x.id, "grpp") == 0 || IsPcvm(x.id) ||
+      x.host_menu = std::strcmp(x.id, "grpp") == 0 || IsPcvm(x.id) ||
                     minotaur::Find(x.id);
       if (const AtariGame* a = AtariFor(x.id)) {
         const fs::path dir = AtariDir(base);
         if (std::strcmp(x.id, "rmc_st") == 0)   // (either build will do)
-          x.missing = {fs::exists(dir / kAtariGames[6].file, ec) ? "" : kAtariGames[6].file,
+          x.missing = {fs::exists(dir / a->file, ec) ? "" : a->file,
                        fs::exists(dir / "Revenge of the Mutant Camels (TT Megamix).st", ec)
                            ? "" : "Revenge of the Mutant Camels (TT Megamix).st"};
         if (!fs::exists(base / x.target, ec)) {
@@ -874,11 +911,8 @@ std::vector<Game> MakeGames(const fs::path& base) {
         }
       } else if (!fs::exists(base / x.target, ec)) {
         x.status = std::string(x.target) + " not found";
-        if (std::strcmp(x.id, "grpp") == 0) x.help = {"Build it: tools\\build_grpp.bat (after tools/get_third_party.sh)."};
-        if (std::strcmp(x.id, "grios") == 0)
-          x.help = {"Put Minotaur Project Remastered's Gridrunner.exe (the touchHLE build with the game in it)",
-                    "in the grios folder next to the launcher (building: bash tools/get_grios.sh)."};
-      } else if (std::strcmp(x.id, "sgr") == 0 && !x.missing[0].empty() && !x.missing[1].empty()) {
+        if (std::strcmp(x.id, "grpp") == 0) x.help = {"Build it: tools\\gridrunner\\build_grpp.bat (after tools/get_third_party.sh)."};
+      } else if (std::strcmp(x.id, "super_gridrunner") == 0 && !x.missing[0].empty() && !x.missing[1].empty()) {
         x.status = "game files needed";
         x.help = {"Put the Llamatron disk (Llamatron ST.msa - Super Gridrunner is on it) or the Amiga disk (an",
                   ".adf, or a .zip holding one) in the game folder next to the launcher."};
@@ -896,15 +930,10 @@ std::vector<Game> MakeGames(const fs::path& base) {
                   "Choose it again (or use Steam again) in the settings: Back."};
       } else if (!own.empty()) {   // from elsewhere: the launcher runs it itself
         x.exe = own;
-        x.detail = std::strcmp(x.id, "sg") == 0      ? "2008 - PC"
-                   : std::strcmp(x.id, "grrev") == 0 ? "2010 - PC"
-                   : std::strcmp(x.id, "t4k") == 0   ? "2018 - PC"
-                                                     : "2018 - PC - MINOTAUR ARCADE VOLUME 1";
+        x.detail = catalogue::Detail(x.id);   // (not through Steam)
         if (h && !HaveHelpers(*h, base)) {
           x.status = "helper missing";
-          x.help = {std::string("Its fixes (the ") + h->collection + "'s " + h->folder + "\\) are missing:",
-                    std::string("    collections\\") + h->collection + "\\" + h->folder + "\\" + h->dlls[0],
-                    "(A starts it anyway, as it is)"};
+          x.help = HelperMissing(*h);
         }
       } else if (!steam) {
         x.status = "not installed";
@@ -915,9 +944,7 @@ std::vector<Game> MakeGames(const fs::path& base) {
         if (h) x.help.push_back("Have it from elsewhere? Back > settings > choose its program.");
       } else if (h && !HaveHelpers(*h, base)) {
         x.status = "helper missing";
-        x.help = {std::string("Its fixes (the ") + h->collection + "'s " + h->folder + "\\) are missing:",
-                  std::string("    collections\\") + h->collection + "\\" + h->folder + "\\" + h->dlls[0],
-                  "(A starts it anyway, as it is)"};
+        x.help = HelperMissing(*h);
       } else if (h && lwin::UnderWine()) {
         const std::string opts = lwin::SteamLaunchOptions(x.target);
         if (opts != "?" && opts.find(h->needle) == std::string::npos) {
@@ -950,7 +977,104 @@ int LastChoice(const Game& g) {
   return 0;
 }
 
-std::vector<lview::Entry> ViewEntries(const std::vector<Game>& games, const fs::path& base) {
+// ---- favourites (Y) and shelves (LB / RB), owner 2026-12-14 ----
+// favourites = the game ids, comma-separated (settings)
+std::vector<std::string> Favourites() {
+  std::vector<std::string> out;
+  const std::string v = settings::Str("favourites", "");
+  size_t a = 0;
+  while (a <= v.size()) {
+    const size_t b = std::min(v.find(',', a), v.size());
+    std::string id = v.substr(a, b - a);
+    while (!id.empty() && id.front() == ' ') id.erase(0, 1);
+    while (!id.empty() && id.back() == ' ') id.pop_back();
+    if (!id.empty()) out.push_back(id);
+    a = b + 1;
+  }
+  return out;
+}
+bool IsFavourite(const std::string& id) {
+  for (const std::string& f : Favourites())
+    if (f == id) return true;
+  return false;
+}
+void ToggleFavourite(const std::string& id) {
+  std::vector<std::string> f = Favourites();
+  if (std::erase(f, id) == 0) f.push_back(id);
+  std::string v;
+  for (const std::string& x : f) v += (v.empty() ? "" : ",") + x;
+  settings::Save("favourites", v);
+}
+
+// Play history (owner 2026-12-14: the sorts "recently played" / "most played"): played_<id> = "<count> <unix time>",
+// counted when a game starts from here.
+struct Played {
+  int count = 0;
+  long long last = 0;
+};
+Played PlayedOf(const std::string& id) {
+  Played p;
+  std::sscanf(settings::Str("played_" + id, "").c_str(), "%d %lld", &p.count, &p.last);
+  return p;
+}
+void NotePlayed(const std::string& id) {
+  const Played p = PlayedOf(id);
+  settings::Save("played_" + id, std::to_string(p.count + 1) + " " + std::to_string((long long)std::time(nullptr)));
+}
+
+// The sort orders (Start's overlay; setting sort) and their names.
+const char* const kSorts[] = {"release", "newest", "az", "recent", "most"};
+const char* const kSortNames[] = {"Release date (oldest first)", "Release date (newest first)", "A to Z",
+                                  "Recently played", "Most played"};
+const char* const kSortNotes[] = {"", "NEWEST FIRST", "A TO Z", "RECENTLY PLAYED", "MOST PLAYED"};
+
+// A shelf: "all", "fav", "m<N>" (catalogue::Machine N), "steam", "more".
+struct Shelf {
+  std::string key, name;
+  int machine = -1;
+};
+bool OnShelf(const Game& g, const Shelf& s) {
+  if (s.key == "all") return g.kind != Kind::Link;
+  if (s.key == "fav") return g.kind != Kind::Link && IsFavourite(g.id);
+  if (s.key == "steam") return g.kind == Kind::Steam;
+  if (s.key == "more") return g.kind == Kind::Link;
+  if (s.machine >= 0 && g.kind != Kind::Steam && g.kind != Kind::Link)
+    if (const catalogue::Entry* c = catalogue::Find(g.id)) return catalogue::On(*c, catalogue::Machine(s.machine));
+  return false;
+}
+// Every shelf with something on it (Favourites always: Y fills it), in order: All, Favourites, the machines, Steam,
+// More Llamasoft.
+// (short, so the whole bar fits: the info panel names the machine in full)
+const char* const kShelfNames[] = {"VIC-20", "C16", "C64", "ATARI 8-BIT", "SPECTRUM", "ATARI ST", "AMIGA", "FALCON",
+                                   "JAGUAR", "PC", "iOS"};
+static_assert(std::size(kShelfNames) == size_t(catalogue::Machine::kCount));
+std::vector<Shelf> Shelves(const std::vector<Game>& all) {
+  std::vector<Shelf> c = {{"all", "ALL"}, {"fav", "FAVOURITES"}};
+  for (int m = 0; m < int(catalogue::Machine::kCount); ++m)
+    c.push_back({"m" + std::to_string(m), kShelfNames[m], m});
+  c.push_back({"steam", "STEAM"});
+  c.push_back({"more", "MORE"});
+  std::vector<Shelf> out;
+  for (const Shelf& s : c)
+    if (s.key == "fav" || std::any_of(all.begin(), all.end(), [&](const Game& g) { return OnShelf(g, s); }))
+      out.push_back(s);
+  return out;
+}
+// games8's machine as the catalogue's
+int MachineOf(games8::System s) {
+  using M = catalogue::Machine;
+  switch (s) {
+    case games8::System::C64: return int(M::C64);
+    case games8::System::Vic20: return int(M::Vic20);
+    case games8::System::C16: return int(M::C16);
+    case games8::System::Atari8: return int(M::Atari8);
+    case games8::System::Spectrum: return int(M::Spectrum);
+    case games8::System::Amiga: return int(M::Amiga);
+  }
+  return -1;
+}
+
+std::vector<lview::Entry> ViewEntries(const std::vector<Game>& games, const fs::path& base, int machine = -1) {
   std::vector<lview::Entry> out;
   for (const Game& g : games) {
     lview::Entry e;
@@ -962,6 +1086,8 @@ std::vector<lview::Entry> ViewEntries(const std::vector<Game>& games, const fs::
     e.help = g.help;
     e.ready = g.status.empty() || g.store || g.status == "setup needed" || g.status == "helper missing";
     if (g.kind == Kind::Promo) e.action = "SEE THE LIST";
+    if (g.kind == Kind::Link) e.action = "OPEN THE PAGE", e.can_favourite = false;
+    e.favourite = IsFavourite(g.id);
     if (g.store) e.action = "OPEN THE STORE PAGE";
     if (g.kind == Kind::Program && !g.editions.empty()) e.art = g.editions[LastChoice(g)].art;
     // An 8-bit version with a cover of its own (<version id>.png, "_native" left off: metagalactic_llamas_vic20) shows
@@ -984,7 +1110,33 @@ std::vector<lview::Entry> ViewEntries(const std::vector<Game>& games, const fs::
         if (k < int(g.missing.size()) && !g.missing[k].empty()) e.status = "game file missing: " + g.missing[k];
       }
       e.variant = "^  " + name + "  v";
+      e.variant_name = name;
       e.variant_count = std::to_string(k + 1) + " OF " + std::to_string(Choices(g));
+    }
+    e.group = g.group;
+    if (const catalogue::Entry* c = catalogue::Find(g.id)) {
+      e.year = c->When().year;
+      if (machine >= 0)
+        if (const catalogue::Release* r = catalogue::On(*c, catalogue::Machine(machine))) e.year = r->date.year;
+      for (const catalogue::Release& r : c->releases) {
+        const std::string tag = g.kind == Kind::Steam ? "STEAM" : catalogue::MachineShort(r.machine);
+        if (e.machines.find(tag) == std::string::npos) e.machines += (e.machines.empty() ? "" : "  ") + tag;
+      }
+      if (*c->note) e.info.push_back(c->note);
+      e.info.push_back("");
+      for (const catalogue::Release& r : c->releases)
+        e.info.push_back(std::string(catalogue::MachineName(r.machine)) + "   " + r.date.Pretty());
+      if (c->first.year) e.info.push_back(std::string("FIRST ON ") + c->first_on + "   " + c->first.Pretty());
+      bool first = true;
+      for (int b = 0; b < catalogue::kSeriesCount; ++b)
+        if (c->series & (1u << b)) {
+          if (first) e.info.push_back("");
+          e.info.push_back(std::string(first ? "SERIES   " : "         ") + catalogue::SeriesName(b));
+          first = false;
+        }
+    } else if (g.kind == Kind::Link) {
+      e.machines = "GITHUB";
+      e.info = {"", "FREE ON GITHUB", "A OPENS THE PAGE"};
     }
     out.push_back(e);
   }
@@ -1054,6 +1206,7 @@ bool SDLCALL MessageHook(void*, MSG* msg) {
 
 int main(int argc, char** argv) {
   std::string shot, autostart;
+  std::vector<std::string> sets;
   int select_arg = -1, menu_test = 0, more_test = -1;
   double game_menu_at = -1;   // tests: the hosted game's menu opens this many seconds after it starts
   bool steam_button_arg = false;   // --steam-button: press Y (add to Steam / its art) at start (tests)
@@ -1064,10 +1217,16 @@ int main(int argc, char** argv) {
     else if (a.rfind("--select=", 0) == 0) select_arg = std::atoi(a.c_str() + 9);
     else if (a == "--menu") menu_test = 1;
     else if (a == "--menu=all") menu_test = 2;
+    else if (a == "--filter") menu_test = 3;
     else if (a.rfind("--more=", 0) == 0) more_test = std::atoi(a.c_str() + 7);
     else if (a.rfind("--version=", 0) == 0) g_version_test = std::atoi(a.c_str() + 10);
     else if (a.rfind("--game-menu-at=", 0) == 0) game_menu_at = std::atof(a.c_str() + 15);
     else if (a == "--steam-button") steam_button_arg = true;
+    else if (a.rfind("--set=", 0) == 0) sets.push_back(a.substr(6));   // key=value, in memory only (tests)
+    else if (a.rfind("--catalogue=", 0) == 0) {   // the catalogue and its problems to a file, then quit (checks)
+      std::ofstream(fs::path(a.substr(12)), std::ios::binary) << catalogue::Dump();
+      return catalogue::Check().empty() ? 0 : 2;
+    }
   }
   SetProcessDPIAware();
   // The pad in the background too: Back over a game with our menu hosted here (Gridrunner iOS); the Deck's Steam
@@ -1089,6 +1248,8 @@ int main(int argc, char** argv) {
   settings::SetDefaultText(kDefaults);
   settings::Load((udir / "launcher_settings.txt").string());
   SeedCollectionSettings(base);
+  for (const std::string& kv : sets)
+    if (const size_t eq = kv.find('='); eq != std::string::npos) settings::Set(kv.substr(0, eq), kv.substr(eq + 1));
 
   SDL_Window* win = SDL_CreateWindow(collection::kName, 1280, 720, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
   SDL_Renderer* ren = win ? SDL_CreateRenderer(win, nullptr) : nullptr;
@@ -1104,23 +1265,133 @@ int main(int argc, char** argv) {
   lview::Init(ren, art);
   std::vector<Game> games;
   int sel = 0;
+  std::vector<Shelf> shelves;
+  int shelf = 0;
+  std::string filter_sig;   // the shelf / filter / sort the list was made with (a change in the menu remakes it)
+  auto filter_now = [] {
+    return settings::Str("shelf", "all") + "|" + settings::Str("filter_series", "") + "|" +
+           settings::Str("filter_decade", "") + "|" + settings::Str("sort", "release") + "|" +
+           settings::Str("hide_missing", "0");
+  };
+  auto view_entries = [&] {
+    lview::SetEntries(ViewEntries(games, base, shelves.empty() ? -1 : shelves[shelf].machine));
+  };
+  // The shown shelf's games (settings: shelf). An empty one (Favourites before any Y): All.
   auto reload_games = [&] {
     const std::string was = sel < int(games.size()) ? games[sel].id : "laser_zone";
-    std::vector<Game> all = MakeGames(base), shown;
-    if (settings::Num("hide_missing", 0) != 0)
+    const int was_sel = sel;
+    std::vector<Game> all = MakeGames(base);
+    if (settings::Num("hide_missing", 0) != 0) {
+      std::vector<Game> ok;
       for (Game& g : all)
-        if (!Missing(g)) shown.push_back(g);
-    games = shown.empty() ? all : shown;
-    sel = 0;
+        if (!Missing(g)) ok.push_back(g);
+      if (!ok.empty()) all = ok;
+    }
+    shelves = Shelves(all);
+    const std::string want = settings::Str("shelf", "all");
+    shelf = 0;
+    for (int k = 0; k < int(shelves.size()); ++k)
+      if (shelves[k].key == want) shelf = k;
+    std::vector<Game> shown;
+    for (Game& g : all)
+      if (OnShelf(g, shelves[shelf])) shown.push_back(g);
+    if (shown.empty()) {   // (Favourites, empty)
+      shelf = 0;
+      for (Game& g : all)
+        if (OnShelf(g, shelves[0])) shown.push_back(g);
+    }
+    if (const int m = shelves[shelf].machine; m >= 0) {   // a machine's shelf: in that machine's release order
+      auto when = [&](const Game& g) {
+        const catalogue::Entry* c = catalogue::Find(g.id);
+        const catalogue::Release* r = c ? catalogue::On(*c, catalogue::Machine(m)) : nullptr;
+        return r ? r->date.year : 1 << 20;
+      };
+      std::stable_sort(shown.begin(), shown.end(), [&](const Game& a, const Game& b) { return when(a) < when(b); });
+    }
+    // ---- the filter (Start; owner 2026-12-14): a series, a decade - nothing left: the shelf unfiltered, said so ----
+    const int m = shelves[shelf].machine;
+    auto year_of = [&](const Game& g) {   // (on a machine's shelf: that machine's release)
+      const catalogue::Entry* c = catalogue::Find(g.id);
+      if (!c) return 0;
+      if (m >= 0)
+        if (const catalogue::Release* r = catalogue::On(*c, catalogue::Machine(m))) return int(r->date.year);
+      return int(c->When().year);
+    };
+    const std::string f_series = settings::Str("filter_series", ""), f_decade = settings::Str("filter_decade", "");
+    std::vector<std::string> note;
+    if (!f_series.empty()) note.push_back(catalogue::SeriesName(std::atoi(f_series.c_str())));
+    if (!f_decade.empty()) note.push_back(f_decade + "S");
+    if (!note.empty()) {
+      std::vector<Game> kept;
+      for (Game& g : shown) {
+        const catalogue::Entry* c = catalogue::Find(g.id);
+        if (!f_series.empty() && !(c && (c->series >> std::atoi(f_series.c_str()) & 1u))) continue;
+        if (!f_decade.empty() && !(c && year_of(g) / 10 * 10 == std::atoi(f_decade.c_str()))) continue;
+        kept.push_back(g);
+      }
+      if (kept.empty()) note = {"NOTHING MATCHES - ALL SHOWN"};
+      else shown = kept;
+    }
+    // ---- the sort, and each game's heading in the list ----
+    const std::string sort = settings::Str("sort", "release");
+    for (int k = 1; k < int(std::size(kSorts)); ++k)
+      if (sort == kSorts[k]) note.push_back(kSortNotes[k]);
+    std::stable_partition(shown.begin(), shown.end(), [](const Game& g) { return g.kind != Kind::Link; });
+    auto links = std::find_if(shown.begin(), shown.end(), [](const Game& g) { return g.kind == Kind::Link; });
+    auto plain = [](const char* t) {   // A to Z: "THE JEFF MINTER STORY" under J
+      std::string s;
+      for (const char* c = t; *c; ++c) s += char(std::toupper((unsigned char)*c));
+      if (s.rfind("THE ", 0) == 0) s = s.substr(4);
+      return s;
+    };
+    const long long now = (long long)std::time(nullptr);
+    if (sort == "newest")
+      std::stable_sort(shown.begin(), links, [&](const Game& a, const Game& b) { return year_of(a) > year_of(b); });
+    else if (sort == "az")
+      std::stable_sort(shown.begin(), links, [&](const Game& a, const Game& b) { return plain(a.title) < plain(b.title); });
+    else if (sort == "recent")
+      std::stable_sort(shown.begin(), links,
+                       [&](const Game& a, const Game& b) { return PlayedOf(a.id).last > PlayedOf(b.id).last; });
+    else if (sort == "most")
+      std::stable_sort(shown.begin(), links,
+                       [&](const Game& a, const Game& b) { return PlayedOf(a.id).count > PlayedOf(b.id).count; });
+    for (Game& g : shown) {
+      if (g.kind == Kind::Link) { g.group = "MORE LLAMASOFT - FREE ON GITHUB"; continue; }
+      const Played pl = PlayedOf(g.id);
+      if (sort == "az") {
+        const std::string t = plain(g.title);
+        g.group = t.empty() || !std::isalpha((unsigned char)t[0]) ? "0-9" : t.substr(0, 1);
+      } else if (sort == "recent") {
+        const long long ago = now - pl.last;
+        g.group = !pl.last ? "NOT PLAYED YET" : ago < 86400 ? "PLAYED TODAY" : ago < 7 * 86400 ? "THIS WEEK"
+                  : ago < 31 * 86400 ? "THIS MONTH" : "EARLIER";
+      } else if (sort == "most") {
+        g.group = !pl.count ? "NOT PLAYED YET" : pl.count == 1 ? "PLAYED ONCE" : pl.count < 5 ? "PLAYED 2 - 4 TIMES"
+                  : pl.count < 20 ? "PLAYED 5 - 19 TIMES" : "PLAYED 20 TIMES OR MORE";
+      } else {
+        const int y = year_of(g);
+        g.group = y ? std::to_string(y) : "";
+      }
+    }
+    std::string note_text;
+    for (const std::string& n : note) note_text += (note_text.empty() ? "" : "   ") + n;
+    lview::SetFilterNote(note_text);
+    lview::SetJumpHint(sort == "az" ? "LETTER" : sort == "release" || sort == "newest" ? "YEAR" : "GROUP");
+    filter_sig = filter_now();
+    games = shown;
+    sel = std::clamp(was_sel, 0, int(games.size()) - 1);   // (a game gone from the shelf: the one now in its place)
     for (int k = 0; k < int(games.size()); ++k)
       if (was == games[k].id) sel = k;
-    lview::SetEntries(ViewEntries(games, base));
+    std::vector<std::string> names;
+    for (const Shelf& s : shelves) names.push_back(s.name);
+    lview::SetShelves(names, shelf);
+    view_entries();
   };
   reload_games();
   {
     const fs::path snd = fs::exists(base / "sounds") ? base / "sounds" : base / ".." / "art" / "sounds";
     std::vector<std::string> ids;
-    for (const Game& g : MakeGames(base)) ids.push_back(g.id);
+    for (const Game& g : MakeGames(base)) ids.push_back(g.id);   // (every shelf's)
     lsound::Init(snd, ids);
   }
   if (select_arg >= 0 && select_arg < int(games.size())) sel = select_arg;
@@ -1140,7 +1411,11 @@ int main(int argc, char** argv) {
   bool running = true;
   uint64_t last_frame = 0;
   int frames = 0;
-  float stick_x = 0.f, stick_y = 0.f;
+  float stick_x = 0.f, stick_y = 0.f, trigger_l = 0.f, trigger_r = 0.f;
+  // The list / grid: a direction held on the pad repeats (after 0.4 s, every 0.07 s)
+  enum { kRepNone, kRepUp, kRepDown, kRepLeft, kRepRight };
+  int repeat_dir = kRepNone;
+  uint64_t repeat_at = 0;
 
   auto draw_starting = [&] {
     lview::DrawStarting(ren, starting_i, starting);
@@ -1169,8 +1444,8 @@ int main(int argc, char** argv) {
     child_pushed = 0;
   };
   // Runs a program, in edition k if it has editions: Super Gridrunner (sgr.exe: ours, --from-launcher), Gridrunner++
-  // (grpp\grpp_enhanced.exe: its saves in userdata\grpp, fullscreen until its own display setting is saved),
-  // Gridrunner iOS (grios\Gridrunner.exe: its options, log and saves next to it).
+  // (grpp\grpp_enhanced.exe: its saves in userdata\grpp, fullscreen until its own display setting is saved), the
+  // Minotaur Project's iOS games (touchHLE).
   auto start_program = [&](int i, int k) {
     const Game& g = games[i];
     starting_i = i;
@@ -1181,10 +1456,9 @@ int main(int argc, char** argv) {
       args = Widen(g.editions[k].args);
       if (g.editions.size() > 1) name += std::string(" - ") + g.editions[k].name;
     }
-    // Ours take --from-launcher; Frogacuda's Gridrunner++ and touchHLE (Gridrunner iOS, its options built in:
-    // fullscreen, Back quits) only their own arguments.
+    // Ours take --from-launcher; Frogacuda's Gridrunner++ and touchHLE only their own arguments.
     const minotaur::Game* mino = minotaur::Find(g.id);
-    const bool ours = std::strcmp(g.id, "grpp") != 0 && std::strcmp(g.id, "grios") != 0 && !mino;
+    const bool ours = std::strcmp(g.id, "grpp") != 0 && !mino;
     if (mino) args = minotaur::Args(base, *mino);   // (touchHLE: the IPA, its options, ours; saves userdata\minotaur)
     if (std::strcmp(g.id, "grpp") == 0) {
       std::error_code ec;
@@ -1194,7 +1468,6 @@ int main(int argc, char** argv) {
       // no replay prompt we couldn't show)
       args += L" --default-fullscreen --quit-on-close --save-dir \"" + saves.wstring() + L"\"";
     }
-    if (std::strcmp(g.id, "grios") == 0) args += GriosArgs();
     if (const AtariGame* a = AtariFor(g.id)) {   // (saves: userdatatari, llamatron.exe's own layout)
       std::error_code aec;
       const fs::path saves = base / "userdata" / "atari";
@@ -1363,7 +1636,8 @@ int main(int argc, char** argv) {
       if (shortcut.found) hint = "Y  STEAM ART";
       else if (!lwin::UnderWine()) hint = "Y  ADD TO STEAM";
     }
-    lview::SetExtraHint(hint);
+    (void)hint;   // (Add to Steam is in the Back menu now: no hint on the picker)
+    lview::SetExtraHint("");
   };
   refresh_steam();
   auto steam_button = [&] {
@@ -1387,7 +1661,7 @@ int main(int argc, char** argv) {
       const uint64_t now = SDL_GetTicksNS();
       if (now > steam_confirm_until) {
         steam_confirm_until = now + 6000000000ull;
-        message = "Steam closes for a moment to add it - press Y again";
+        message = "Steam closes for a moment to add it - choose Add to Steam again (Back)";
         return;
       }
       steam_confirm_until = 0;
@@ -1429,6 +1703,7 @@ int main(int argc, char** argv) {
     pending_version = version;
     lview::StartWarp(i);
     lsound::Launch(games[i].id);
+    NotePlayed(games[i].id);
   };
   auto move = [&](int d) {
     if (pending >= 0) return;
@@ -1436,6 +1711,74 @@ int main(int argc, char** argv) {
     sel = std::clamp(sel + d, 0, int(games.size()) - 1);
     if (sel != was) lsound::Move(games[sel].id);
     message.clear();
+  };
+  // The list's Left / Right: to the first game of the previous / next heading (a year; by the sort: a letter ...).
+  auto jump_year = [&](int d) {
+    if (pending >= 0 || games.empty()) return;
+    auto year = [&](int i) { return games[i].group; };
+    int i = sel;
+    if (d > 0) {
+      while (i < int(games.size()) - 1 && year(i) == year(sel)) ++i;
+    } else {
+      if (i > 0 && year(i - 1) == year(sel)) {   // first of this year
+        while (i > 0 && year(i - 1) == year(sel)) --i;
+      } else if (i > 0) {   // already first: the previous year's first
+        --i;
+        while (i > 0 && year(i - 1) == year(sel - 1)) --i;
+      }
+    }
+    move(i - sel);
+  };
+  // On a machine's shelf its games show that machine's version (chosen on the way there: LB / RB, the filter).
+  auto preset_versions = [&](int m) {
+    if (m < 0) return;
+    for (const Game& g : MakeGames(base)) {
+      if (g.kind != Kind::Versions || g.versions.empty()) continue;
+      if (MachineOf(g.versions[LastChoice(g)]->system) == m) continue;
+      for (const games8::Version* v : g.versions)
+        if (MachineOf(v->system) == m) {
+          settings::Save(std::string("ver_") + g.id, v->id);
+          break;
+        }
+    }
+  };
+  // LB / RB: the previous / next shelf (round).
+  auto step_shelf = [&](int d) {
+    if (pending >= 0 || shelves.empty()) return;
+    const int n = int(shelves.size());
+    int k = shelf;
+    for (int tries = 0; tries < n; ++tries) {   // (Favourites is skipped while empty)
+      k = (k + d + n) % n;
+      if (shelves[k].key != "fav" || !Favourites().empty()) break;
+    }
+    preset_versions(shelves[k].machine);
+    settings::Save("shelf", shelves[k].key);
+    sel = 0;
+    games.clear();
+    reload_games();
+    if (!games.empty()) lsound::Move(games[sel].id);
+    message.clear();
+  };
+  auto toggle_favourite = [&] {
+    if (pending >= 0 || games.empty() || games[sel].kind == Kind::Link) return;
+    const std::string id = games[sel].id;
+    ToggleFavourite(id);
+    message = IsFavourite(id) ? std::string(games[sel].title) + " - ADDED TO FAVOURITES"
+                              : std::string(games[sel].title) + " - TAKEN OFF FAVOURITES";
+    const std::string msg = message;
+    reload_games();   // (on the Favourites shelf it goes)
+    message = msg;
+  };
+  auto grid_down = [&] {
+    const int cols = lview::GridColumns(), n = int(games.size());
+    if (sel / cols < (n - 1) / cols) move(std::min(cols, n - 1 - sel));
+  };
+  auto set_view = [&](lview::Layout l) {
+    lview::SetLayout(l);
+    settings::Save("view", l == lview::Layout::List     ? "list"
+                           : l == lview::Layout::Strip  ? "strip"
+                           : l == lview::Layout::Mosaic ? "mosaic"
+                                                        : "grid");
   };
   // Up / Down on a game with several versions / editions: the next / previous one (round), remembered at once.
   auto cycle_version = [&](int d) {
@@ -1446,7 +1789,7 @@ int main(int argc, char** argv) {
     const int k = (LastChoice(g) + d + n) % n;
     g_version_test = -1;
     settings::Save(std::string("ver_") + g.id, ChoiceId(g, k));
-    lview::SetEntries(ViewEntries(games, base));
+    view_entries();
     lsound::Move(g.id);
     message.clear();
   };
@@ -1456,6 +1799,13 @@ int main(int argc, char** argv) {
     if (g.kind == Kind::Promo) {
       more_open = true;
       more_msg.clear();
+      return;
+    }
+    if (g.kind == Kind::Link) {   // MORE LLAMASOFT: its page
+      for (int k = 0; k < int(std::size(kMore)); ++k)
+        if (std::strcmp(kMore[k].id, g.id) == 0) more_sel = k;
+      more_link();
+      message = more_msg;
       return;
     }
     const bool steam_ok = g.kind == Kind::Steam && (g.status == "setup needed" || g.status == "helper missing");
@@ -1494,6 +1844,10 @@ int main(int argc, char** argv) {
         ->def_value = "1";
     p.Header("LAUNCHER");
     p.Button("Fullscreen", menu::kToggleFullscreen);
+    p.Choice("View (LT / RT)", "view", {"grid", "mosaic", "list", "strip"}, {"Grid", "Mosaic", "List", "Strip of covers"});
+    // Add to Steam (was Y; owner 2026-12-14: used once, so here): this program as a non-Steam game, or its art again
+    if (!shortcut.config.empty() && fs::exists(steam_art) && (shortcut.found || !lwin::UnderWine()))
+      p.Button(shortcut.found ? "Steam library art again" : "Add the collection to Steam", kAddToSteam, true);
     p.Choice("Background motion", "motion", {"full", "reduced", "still"}, {"Full", "Reduced", "Still"});
     p.Choice("Hide games that can't start here", "hide_missing", {"0", "1"}, {"Off", "On"});
     AddGr2018Settings(p);   // (the Gridrunner Collection's sections: its Steam games' helper settings)
@@ -1513,6 +1867,50 @@ int main(int argc, char** argv) {
     menu::SetPage(std::string(collection::kNameUpper) + " - SETTINGS", std::move(p));
   };
   install_launcher_menu();
+  // ---- the filter and sort overlay (Start; owner 2026-12-14): shelf, series, decade, the order, the view ----
+  bool filter_open = false;
+  enum { kClearFilter = menu::kGameAction + 60 };
+  auto install_filter_menu = [&] {
+    menu::SetAccent(1.f, 190 / 255.f, 60 / 255.f);
+    menu::SetPausedNote(false);
+    menu::Page p;
+    p.Button("Done (Start)", menu::kClose, true);
+    p.Header("SHOW");
+    {
+      std::vector<std::string> v, n;
+      for (const Shelf& s : shelves)
+        if (s.key != "fav" || !Favourites().empty()) v.push_back(s.key), n.push_back(s.name);
+      p.Choice("Shelf (LB / RB)", "shelf", v, n);
+    }
+    {   // the series and decades the catalogue has
+      std::vector<std::string> v{""}, n{"Any"};
+      unsigned have = 0;
+      int lo = 9999, hi = 0;
+      for (const catalogue::Entry& c : catalogue::All()) {
+        have |= c.series;
+        for (const catalogue::Release& r : c.releases)
+          if (r.date.year) lo = std::min(lo, int(r.date.year)), hi = std::max(hi, int(r.date.year));
+      }
+      for (int b = 0; b < catalogue::kSeriesCount; ++b)
+        if (have >> b & 1u) v.push_back(std::to_string(b)), n.push_back(catalogue::SeriesName(b));
+      p.Choice("Series", "filter_series", v, n);
+      v = {""}, n = {"Any"};
+      for (int d = lo / 10 * 10; d <= hi; d += 10) v.push_back(std::to_string(d)), n.push_back(std::to_string(d) + "s");
+      p.Choice("Decade", "filter_decade", v, n);
+    }
+    p.Choice("Hide games that can't start here", "hide_missing", {"0", "1"}, {"Off", "On"});
+    p.Header("ORDER");
+    p.Choice("Sort by", "sort", {std::begin(kSorts), std::end(kSorts)}, {std::begin(kSortNames), std::end(kSortNames)});
+    p.Choice("View (LT / RT)", "view", {"grid", "mosaic", "list", "strip"}, {"Grid", "Mosaic", "List", "Strip of covers"});
+    p.Header("");
+    p.Button("Clear the filter and sort", kClearFilter);
+    menu::SetPage("FILTER AND SORT - START CLOSES", std::move(p));
+  };
+  auto open_filter = [&] {
+    install_filter_menu();
+    menu::Open(true);
+    filter_open = true;
+  };
   // A hosted game's menu (Game::host_menu: Gridrunner iOS, Gridrunner 2018), over its frozen picture.
   enum { kGameRestart = menu::kGameAction, kGameBack };
   auto install_game_menu = [&](const Game& g) {
@@ -1529,7 +1927,7 @@ int main(int argc, char** argv) {
       menu::SetPage(std::string(g.title) + " - MINOTAUR PROJECT", std::move(p));
       return;
     }
-    if (std::strcmp(g.id, "grios") != 0) {   // Gridrunner 2018, Revolution, Gridrunner++: a way out (their own options)
+    {   // Gridrunner 2018, Revolution, Gridrunner++, Deflex, Hover Bovver 2: a way out (their own options)
       if (std::strcmp(g.id, "grrev") == 0) {   // (their launcher colours)
         menu::SetAccent(80 / 255.f, 200 / 255.f, 1.f);
         AddGrrevSettings(p);   // (applied when it resumes: the helper reads its file again)
@@ -1546,27 +1944,22 @@ int main(int argc, char** argv) {
       menu::SetPage(std::string(g.title) + (std::strcmp(g.id, "gr2018") == 0 ? " - MINOTAUR ARCADE" : ""), std::move(p));
       return;
     }
-    menu::SetAccent(120 / 255.f, 1.f, 230 / 255.f);   // (its launcher colour)
-    p.Button("Restart the game (applies the settings)", kGameRestart, true);
-    p.Header("SETTINGS - ON RESTART");
-    p.Choice("Volume", "grios_volume", {"0.25", "0.5", "0.75", "1"}, {"25%", "50%", "75%", "100%"})->def_value = "1";
-    p.Choice("Bezel", "grios_bezel", {"art", "plain"}, {"Gridrunner art", "Black bars"});
-    p.Choice("High detail", "grios_detail", {"1", "0"}, {"On (sharp)", "Off (as the iPad drew it)"});
-    p.Number("Stick dead zone", "grios_deadzone", 0.05, 0.5, 0.01, "%.2f", 0.18);
-    p.Choice("Fullscreen", "grios_fullscreen", {"1", "0"}, {"On", "Off (a window)"});
-    p.Header("");
-    p.Button("Return to launcher", menu::kQuit, true);
-    std::string title = g.title;
-    menu::SetPage(title + " - SETTINGS", std::move(p));
   };
-  std::string hide_was = settings::Str("hide_missing", "0");
   auto apply_settings = [&] {
     lsound::SetVolume(float(settings::Num("sting_volume", 1) * settings::Num("master_volume", 1)));
+    {
+      const std::string v = settings::Str("view", "grid");
+      lview::SetLayout(v == "strip"    ? lview::Layout::Strip
+                       : v == "list"   ? lview::Layout::List
+                       : v == "mosaic" ? lview::Layout::Mosaic
+                                       : lview::Layout::Grid);
+    }
     const std::string m = settings::Str("motion", "full");
     lview::SetMotion(m == "still" ? 0.f : m == "reduced" ? 0.35f : 1.f);
-    const std::string hide = settings::Str("hide_missing", "0");
-    if (hide != hide_was) {
-      hide_was = hide;
+    if (const std::string now = filter_now(); now != filter_sig) {   // (the shelf, filter, sort or hide changed)
+      if (now.substr(0, now.find('|')) != filter_sig.substr(0, filter_sig.find('|')))   // another shelf: its versions
+        for (const Shelf& s : shelves)
+          if (s.key == settings::Str("shelf", "all")) preset_versions(s.machine);
       reload_games();
     }
   };
@@ -1575,7 +1968,8 @@ int main(int argc, char** argv) {
     SDL_SetWindowFullscreen(win, on);
     settings::Save("fullscreen", on ? "1" : "0");
   };
-  if (menu_test) install_launcher_menu(), menu::Open(menu_test == 2);
+  if (menu_test == 3) open_filter();
+  else if (menu_test) install_launcher_menu(), menu::Open(menu_test == 2);
   if (more_test >= 0) {
     more_open = true;
     more_sel = std::min(more_test, int(std::size(kMore)) - 1);
@@ -1864,7 +2258,7 @@ int main(int argc, char** argv) {
       } else {
         const Game& hosted = games[std::clamp(starting_i, 0, int(games.size()) - 1)];
         if (hosted.host_menu) {
-          set_hotkey(std::strcmp(hosted.id, "grios") == 0 || minotaur::Find(hosted.id));   // (Esc: the Steam game's own)
+          set_hotkey(minotaur::Find(hosted.id) != nullptr);   // (Esc: the Steam game's own)
           const double secs = (SDL_GetTicksNS() - child_started) / 1e9;
           if (g_hotkey || back_pressed || (game_menu_at >= 0 && secs >= game_menu_at && !game_menu_tested)) {
             Note("menu asked for by %s\n",
@@ -1950,8 +2344,16 @@ int main(int argc, char** argv) {
       const bool left = sc == SDL_SCANCODE_LEFT || b == SDL_GAMEPAD_BUTTON_DPAD_LEFT;
       const bool right = sc == SDL_SCANCODE_RIGHT || b == SDL_GAMEPAD_BUTTON_DPAD_RIGHT;
       const bool ok = sc == SDL_SCANCODE_RETURN || sc == SDL_SCANCODE_KP_ENTER || sc == SDL_SCANCODE_SPACE ||
-                      b == SDL_GAMEPAD_BUTTON_SOUTH || b == SDL_GAMEPAD_BUTTON_START;
+                      b == SDL_GAMEPAD_BUTTON_SOUTH;
       const bool cancel = sc == SDL_SCANCODE_ESCAPE || sc == SDL_SCANCODE_BACKSPACE || b == SDL_GAMEPAD_BUTTON_EAST;
+      int view_step = 0;   // LT -1, RT +1
+      if (e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION && live &&
+          (e.gaxis.axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER || e.gaxis.axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER)) {
+        float& was = e.gaxis.axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER ? trigger_l : trigger_r;
+        const float v = e.gaxis.value / 32767.f;
+        if (v > 0.5f && was <= 0.5f) view_step = e.gaxis.axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER ? -1 : 1;
+        was = v;
+      }
       int sy = 0;
       if (e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION && e.gaxis.axis == SDL_GAMEPAD_AXIS_LEFTY && live)
         sy = stick_step(e.gaxis.value / 32767.f, stick_y);
@@ -1962,23 +2364,47 @@ int main(int argc, char** argv) {
       if (menu::IsOpen() && menu::HandleEvent(e)) continue;   // (a text entry's typing)
       if (e.type == SDL_EVENT_QUIT) running = false;
       else if (e.type == SDL_EVENT_GAMEPAD_ADDED) SDL_OpenGamepad(e.gdevice.which);
-      else if (menu::IsOpen()) {   // the menu reads the held state itself (below)
+      else if (menu::IsOpen()) {   // the menu reads the held state itself (below); Start closes the filter
+        if (filter_open && (b == SDL_GAMEPAD_BUTTON_START || (sc == SDL_SCANCODE_TAB && !e.key.repeat))) menu::Close();
       } else if (more_open) {
         if (up || sy < 0) { more_sel = std::max(0, more_sel - 1); more_msg.clear(); }
         if (down || sy > 0) { more_sel = std::min(int(std::size(kMore)) - 1, more_sel + 1); more_msg.clear(); }
         if (ok) more_link();
         if (cancel || b == SDL_GAMEPAD_BUTTON_BACK) more_open = false;
       } else {
-        if (left || sx < 0) move(-1);
-        if (right || sx > 0) move(1);
-        if (up || sy < 0) cycle_version(-1);
-        if (down || sy > 0) cycle_version(1);
+        const lview::Layout lay = lview::GetLayout();
+        const uint64_t first_repeat = SDL_GetTicksNS() + 400000000ull;
+        if (lay == lview::Layout::List) {   // Up / Down = the games, Left / Right = a year at a time
+          if (up || sy < 0) move(-1), repeat_dir = kRepUp, repeat_at = first_repeat;
+          if (down || sy > 0) move(1), repeat_dir = kRepDown, repeat_at = first_repeat;
+          if (left || sx < 0) jump_year(-1);
+          if (right || sx > 0) jump_year(1);
+        } else if (lay == lview::Layout::Grid || lay == lview::Layout::Mosaic) {   // a row up / down, a tile left / right
+          if (up || sy < 0) { if (sel >= lview::GridColumns()) move(-lview::GridColumns()); repeat_dir = kRepUp, repeat_at = first_repeat; }
+          if (down || sy > 0) { grid_down(); repeat_dir = kRepDown, repeat_at = first_repeat; }
+          if (left || sx < 0) move(-1), repeat_dir = kRepLeft, repeat_at = first_repeat;
+          if (right || sx > 0) move(1), repeat_dir = kRepRight, repeat_at = first_repeat;
+        } else {
+          if (left || sx < 0) move(-1);
+          if (right || sx > 0) move(1);
+          if (up || sy < 0) cycle_version(-1);
+          if (down || sy > 0) cycle_version(1);
+        }
+        if (b == SDL_GAMEPAD_BUTTON_WEST || (sc == SDL_SCANCODE_X && !e.key.repeat)) cycle_version(1);
+        if (b == SDL_GAMEPAD_BUTTON_NORTH || (sc == SDL_SCANCODE_F && !e.key.repeat)) toggle_favourite();
+        if (b == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER || (sc == SDL_SCANCODE_PAGEUP && !e.key.repeat)) step_shelf(-1);
+        if (b == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER || (sc == SDL_SCANCODE_PAGEDOWN && !e.key.repeat)) step_shelf(1);
+        if (sc == SDL_SCANCODE_V && !e.key.repeat) view_step = 1;
+        if (view_step) {   // Grid -> Mosaic -> List -> Strip, round
+          const int k = (int(lay) + view_step + 4) % 4;
+          set_view(lview::Layout(k));
+        }
         if (ok) request_start(sel);
         if (sc == SDL_SCANCODE_ESCAPE && !e.key.repeat && pending < 0) install_launcher_menu(), menu::Open();
         if (b == SDL_GAMEPAD_BUTTON_BACK && pending < 0) install_launcher_menu(), menu::Open();
+        if ((b == SDL_GAMEPAD_BUTTON_START || (sc == SDL_SCANCODE_TAB && !e.key.repeat)) && pending < 0) open_filter();
         if (b == SDL_GAMEPAD_BUTTON_EAST) running = false;
         if (sc == SDL_SCANCODE_F11) toggle_fullscreen();
-        if ((b == SDL_GAMEPAD_BUTTON_NORTH || sc == SDL_SCANCODE_S) && pending < 0) steam_button();
       }
     }
 
@@ -1988,6 +2414,13 @@ int main(int argc, char** argv) {
       switch (const int action = menu::Update(nav, SDL_GetTicksNS())) {
         case menu::kQuit: running = false; break;
         case menu::kToggleFullscreen: toggle_fullscreen(); break;
+        case kAddToSteam: steam_button(); break;
+        case kClearFilter:
+          settings::Save("filter_series", "");
+          settings::Save("filter_decade", "");
+          settings::Save("sort", "release");
+          menu::Toast("Filter cleared - release order", SDL_GetTicksNS());
+          break;
         default:
           if (action >= kPickOwn && action < kPickOwn + int(std::size(kSteamHelpers))) {
           const char* app = kSteamHelpers[action - kPickOwn].app;
@@ -2015,6 +2448,7 @@ int main(int argc, char** argv) {
           break;
       }
       if (!menu::IsOpen()) {
+        filter_open = false;
         ignore_until = SDL_GetTicksNS() + 150000000ull;
         WriteGrrevSettings();
         WriteGr2018Settings();
@@ -2054,6 +2488,30 @@ int main(int argc, char** argv) {
       continue;
     }
     const uint64_t now_ns = SDL_GetTicksNS();
+    if (repeat_dir) {   // held: the d-pad or the stick, the pad ours and nothing over the games
+      SDL_Gamepad* pad = FirstPad();
+      const bool focused_now = (SDL_GetWindowFlags(win) & SDL_WINDOW_INPUT_FOCUS) != 0;
+      const float lx = pad ? SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTX) / 32767.f : 0.f;
+      const float ly = pad ? SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTY) / 32767.f : 0.f;
+      const lview::Layout lay = lview::GetLayout();
+      bool dir_held = false;
+      if (pad) switch (repeat_dir) {
+        case kRepUp: dir_held = SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_UP) || ly < -0.5f; break;
+        case kRepDown: dir_held = SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_DOWN) || ly > 0.5f; break;
+        case kRepLeft: dir_held = SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_LEFT) || lx < -0.5f; break;
+        case kRepRight: dir_held = SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_RIGHT) || lx > 0.5f; break;
+      }
+      const bool held = dir_held && focused_now && !menu::IsOpen() && !more_open && lay != lview::Layout::Strip;
+      if (!held) {
+        repeat_dir = kRepNone;
+      } else if (now_ns >= repeat_at) {
+        const int cols = lay == lview::Layout::Grid || lay == lview::Layout::Mosaic ? lview::GridColumns() : 1;
+        if (repeat_dir == kRepUp) { if (sel >= cols) move(-cols); }
+        else if (repeat_dir == kRepDown) { if (cols == 1) move(1); else grid_down(); }
+        else move(repeat_dir == kRepLeft ? -1 : 1);
+        repeat_at = now_ns + (cols > 1 ? 120000000ull : 70000000ull);   // (the grid: a row is a bigger step)
+      }
+    }
     const double dt = last_frame ? (now_ns - last_frame) / 1e9 : 1.0 / 60;
     last_frame = now_ns;
     lview::Draw(ren, sel, shot.empty() ? dt : 1.0 / 60, message);

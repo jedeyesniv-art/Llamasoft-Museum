@@ -1,0 +1,385 @@
+r"""The mosaic's icons (owner 2026-12-14): art/panels/icons/<id>.png, one per launcher game.
+
+- 8-bit and Atari games: a sprite from the game itself, usually the player's. Each recipe runs the game headless
+  (retro8.exe / llamatron.exe), presses what gets it into play, shoots the picture at a frame, and cuts out the sprite
+  under a point (the shape of differently coloured pixels touching it, the surroundings' colour made transparent) at
+  its own pixels; the launcher scales it up sharp.
+- iOS games (the Minotaur Project): the game's own icon from its IPA (Minotaur\*.ipa; tools/minotaur's reader).
+- Windows games: the program's own icon - Deflex / Hover Bovver 2 from their zips, the Steam games from their
+  installed programs (only those installed here; the rest keep the cover crop the launcher falls back to).
+
+Run from the repo after build.bat:  python -I tools/mosaic_icons.py [id ...]   (--keep: keep the shots in logs\icons)
+"""
+import io, os, re, struct, subprocess, sys, zipfile
+from PIL import Image
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, 'art', 'panels', 'icons')
+WORK = os.path.join(ROOT, 'logs', 'icons')
+RETRO8 = os.path.join(ROOT, 'build', 'retro8.exe')
+LLAMATRON = os.path.join(ROOT, 'build', 'llamatron.exe')
+D2K = os.path.join(ROOT, 'build', 'd2k.exe')
+
+# ---- 8-bit recipes: version, the frame shot, inputs (retro8 flags), a point on the sprite (in the core's picture),
+# options: same = only the seed pixel's colour (a sprite touching scenery of another colour), colour = that colour
+# given, colours = a set of colours followed (outline = another, taken where it touches them), gap = pixels bridged
+# (default 2), box = (x0, y0, x1, y1) the search limited to it ----
+FIRE = ['--fn=%d:fire:8' % f for f in (150, 300, 450, 700, 900)]
+SPRITES = {
+    'andes_attack': ('andes_attack_vic20', 1100, FIRE, (24, 86)),
+    'abductor': ('abductor_vic20', 1100, FIRE, (174, 178)),
+    'rox_iii': ('rox_iii_vic20', 1700, ['--key=700:return:10', '--fn=1000:fire:10', '--fn=1300:fire:10'], (136, 94)),
+    'laser_zone': ('laser_zone_vic20', 1100, FIRE, (175, 157), dict(same=True)),   # the gun (the ground is purple)
+    'amc': ('amc_c64', 2200, FIRE, (307, 68)),
+    'traxx': ('traxx_vic20', 1100, FIRE, (233, 250), dict(same=True)),   # the green runner on the yellow track
+    'hover_bovver': ('hover_bovver_c64', 1100, FIRE, (307, 132)),
+    'rmc': ('rmc_c64', 2200, FIRE, (60, 175), dict(same=True)),   # the camel (in front of the city)
+    'ancipital': ('ancipital_c64', 1100, FIRE, (244, 178)),
+    'sheep_in_space': ('sheep_in_space_c64', 1700, ['--key=900:f1:10', '--fn=1300:fire:10', '--key=1500:f1:10'], (35, 89)),
+    'iridis_alpha': ('iridis_alpha_c64', 2200, FIRE, (164, 21)),
+    # (owner 2026-12-14: the spider dropping from its web - the game's icon; F5 = 1 player)
+    'metagalactic_llamas': ('metagalactic_llamas_c64', 2400, ['--key=1500:f5:20'], (247, 82),
+                            dict(box=(238, 62, 258, 87))),
+    'romc': ('romc_c64', 2200, FIRE, (160, 145), dict(colour=(208, 222, 107), gap=1, box=(138, 126, 184, 176))),   # the camel
+    # Jeff's demos (owner 2026-12-14): the Syncro humanoid for both Syncros, a Torus creature for both Torus demos
+    'syncro': ('syncro_c64', 600, [], (68, 55), dict(same=True, box=(55, 40, 82, 64))),
+    'syncro_ii': ('syncro_c64', 600, [], (68, 55), dict(same=True, box=(55, 40, 82, 64))),
+    'torus': ('torus_c64', 600, [], (99, 53), dict(box=(86, 44, 113, 62))),
+    'torus_two': ('torus_c64', 600, [], (99, 53), dict(box=(86, 44, 113, 62))),
+}
+
+# ---- Atari ST / Falcon: llamatron.exe --program=<file>, presses (its --press), the frame, the seed, options ----
+STFIRE = ['--press=%d:j1fire:8' % f for f in range(200, 3600, 250)] + \
+         ['--press=%d:Space:6' % f for f in (400, 1200)] + ['--press=%d:Return:6' % f for f in (460, 1260)]
+ST_SPRITES = {
+    'llamatron': ('TRON1MEG.PRG', STFIRE, 3600, (160, 105)),                       # the llama
+    # (owner 2026-12-14: the ship sprite; in play it dies in a blaze - the same sprite on the title, its star left out)
+    'andes_attack_st': ('ANDES.BOY', STFIRE, 1800, (155, 42), dict(box=(128, 35, 190, 50))),
+    # (owner 2026-12-14: the player's ship - clicks start a game; GET READY shows it alone)
+    'photon_storm': ('PHOTON.YAK', ['--press=%d:mleft:6' % f for f in range(1500, 2400, 150)] +
+                     ['--press=%d:j1fire:6' % f for f in range(2500, 3900, 200)], 3900, (160, 120),
+                     dict(box=(145, 108, 172, 130))),
+    # (owner 2026-12-14: the llama of its title panel - a picture, kept whole with its background)
+    'trip_a_tron': ('TRIP.PRG', STFIRE, 1800, None, dict(crop=(82, 61, 130, 109))),
+    # (owner 2026-12-14: the ship shooting - A = fire, tapped; the frame its beam leaves the nose; stars cleared)
+    'defender_2': ('DEFENDR2.PRG', ['--press=1600:ga:3', '--press=1900:ga:3'] +
+                   ['--press=%d:ga:4' % f for f in range(2000, 2060, 12)], 2044, None,
+                   dict(crop=(204, 104, 258, 118), clear=True)),
+    # (owner: one of the cans from its titles - "ZONE ONE" spelled in cans after A on the title; a red one)
+    # (a crop: red is the box's commonest colour, which the cutter would take for the background)
+    'hardcore': ('HARDCORE.PRG', ['--press=600:ga:5'], 900, None, dict(crop=(18, 16, 32, 32), clear=True)),
+    # (owner: the llama - its title picture's, helmet and goggles; A through the menus would start play)
+    'llamazap': ('LLAMAZAP.PRG', ['--press=300:ga:3'], 500, None, dict(crop=(104, 38, 330, 240))),   # (below its (C) line)
+    'rmc_st': ('REVSTE1M.TOS', STFIRE, 3600, (110, 170),
+               dict(colours=[(187, 102, 0), (153, 68, 0), (221, 187, 68), (255, 221, 0)], outline=(68, 68, 68),
+                    gap=1, box=(70, 135, 135, 200))),                              # the camel
+}
+# ---- From the cover (owner 2026-12-14: Hellgate's play is only guns - Cerberus's middle head from its cover) ----
+COVER_CROPS = {'hellgate': ('hellgate', (335, 685, 555, 905)),
+               'batalyx': ('batalyx', (205, 470, 625, 890)),        # owner: the goat (six games in one: no one player)
+               'mama_llama': ('mama_llama', (290, 225, 700, 635))}  # owner: Mama's face
+
+# ---- Gridrunner games: the ship icons of their covers (art/ships, from the Gridrunner Collection) ----
+SHIPS = {'super_gridrunner': 'sgr', 'grrev': 'grrev', 'gr2018': 'gr2018', 'gridrunner': 'gridrunner', 'matrix': 'matrix',
+         'voidrunner': 'voidrunner', 'grpp': 'grpp'}
+
+# ---- iOS: the panel id -> its IPA (tools/minotaur/make_icon_covers.py's table) ----
+sys.path.insert(0, os.path.join(ROOT, 'tools', 'minotaur'))
+sys.dont_write_bytecode = True   # (no __pycache__ in tools/minotaur)
+
+# ---- Windows: zip + member, or Steam app id + program ----
+PC_ZIPS = {
+    'deflex': ('deflex-windows.zip', 'Deflex/deflex.exe'),
+    'hover_bovver_2': ('hover-bovver-2-grand-theft-flymo-windows.zip', 'Hover Bovver 2/HoverBovver.exe'),
+}
+STEAM = {   # (the launcher's Game table: the program each runs as)
+    'sg': ('27800', 'SpaceGiraffePC.exe'),
+    'grrev': ('27810', 'GridRunnerRev_PC.exe'),
+    'gr2018': ('906110', 'MinotaurArcade.exe'),
+    't4k': ('688140', 'Tempest4000.exe'),
+    'polybius': ('906120', 'Polybius.exe'),
+    'moose_life': ('1342740', None),
+    'akka_arrh': ('2005680', 'Project-A.exe'),
+    'jeff_minter_story': ('2236680', 'llamasoft.exe'),
+    'i_robot': ('2932910', 'Project-I.exe'),
+}
+
+
+def save(id_, img, how):
+    os.makedirs(OUT, exist_ok=True)
+    img.save(os.path.join(OUT, id_ + '.png'))
+    print('%-22s %3dx%-3d %s' % (id_, img.width, img.height, how))
+
+
+# ---- sprites ----
+def shoot(version, frame, inputs, tag):
+    os.makedirs(WORK, exist_ok=True)
+    out = os.path.join(WORK, '%s_%d.bmp' % (tag, frame))
+    args = [RETRO8, '--game=' + version, '--headless', '--frames=%d' % (frame + 5),
+            '--userdata=' + os.path.join(WORK, 'ud_' + version), '--shot=%d:%s' % (frame, out)] + inputs
+    subprocess.run(args, timeout=900, capture_output=True)
+    return Image.open(out).convert('RGB')
+
+
+def cut_sprite(img, seed, reach=40, same=False, gap=2, box=None, colour=None, colours=None, outline=None):
+    """The sprite under / nearest the seed: pixels unlike the local background (or only the seed's colour: same),
+    joined 8-way (gaps of up to gap - 1 pixels bridged), within reach of the seed (or the box); returned cropped,
+    the background transparent."""
+    w, h = img.size
+    px = img.load()
+    x0, y0, x1, y1 = max(0, seed[0] - reach), max(0, seed[1] - reach), min(w, seed[0] + reach), min(h, seed[1] + reach)
+    if box:
+        x0, y0, x1, y1 = box
+    counts = {}
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            counts[px[x, y]] = counts.get(px[x, y], 0) + 1
+    bg = max(counts, key=counts.get)
+    on = lambda x, y: x0 <= x < x1 and y0 <= y < y1 and px[x, y] != bg
+    start = min(((x, y) for y in range(y0, y1) for x in range(x0, x1) if px[x, y] != bg),
+                key=lambda p: (p[0] - seed[0]) ** 2 + (p[1] - seed[1]) ** 2, default=None)
+    if start is None:
+        return None
+    if px[seed] != bg and x0 <= seed[0] < x1 and y0 <= seed[1] < y1:
+        start = seed   # (on the sprite itself)
+    if colour:   # the sprite's colour given (it is the commonest in the box: not the background)
+        colour = tuple(colour)
+        start = min(((x, y) for y in range(y0, y1) for x in range(x0, x1) if px[x, y] == colour),
+                    key=lambda p: (p[0] - seed[0]) ** 2 + (p[1] - seed[1]) ** 2)
+        same = True
+    if same:
+        colour = px[start]
+        on = lambda x, y: x0 <= x < x1 and y0 <= y < y1 and px[x, y] == colour
+    if colours:   # a sprite of several colours among scenery of others: follow those
+        cset = {tuple(c) for c in colours}
+        on = lambda x, y: x0 <= x < x1 and y0 <= y < y1 and px[x, y] in cset
+        start = min(((x, y) for y in range(y0, y1) for x in range(x0, x1) if px[x, y] in cset),
+                    key=lambda p: (p[0] - seed[0]) ** 2 + (p[1] - seed[1]) ** 2)
+    seen, todo = {start}, [start]
+    while todo:
+        x, y = todo.pop()
+        for dy in range(-gap, gap + 1):
+            for dx in range(-gap, gap + 1):
+                q = (x + dx, y + dy)
+                if q not in seen and on(*q):
+                    seen.add(q)
+                    todo.append(q)
+    if outline:   # its outline colour, where it touches the sprite
+        ring = {(x + dx, y + dy) for (x, y) in seen for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
+        seen |= {q for q in ring if 0 <= q[0] < w and 0 <= q[1] < h and px[q] == tuple(outline)}
+    xs, ys = [p[0] for p in seen], [p[1] for p in seen]
+    bx0, by0, bx1, by1 = min(xs), min(ys), max(xs) + 1, max(ys) + 1
+    out = Image.new('RGBA', (bx1 - bx0, by1 - by0), (0, 0, 0, 0))
+    for (x, y) in seen:
+        out.putpixel((x - bx0, y - by0), px[x, y] + (255,))
+    return out
+
+
+def do_st(id_):
+    prog, presses, frame, seed = ST_SPRITES[id_][:4]
+    opts = ST_SPRITES[id_][4] if len(ST_SPRITES[id_]) > 4 else {}
+    os.makedirs(WORK, exist_ok=True)
+    out = os.path.join(WORK, 'st_%s_%d.bmp' % (id_, frame))
+    subprocess.run([LLAMATRON, '--program=' + prog, '--headless', '--frames=%d' % (frame + 5),
+                    '--userdata=' + os.path.join(WORK, 'st_' + id_), '--shot=%d:%s' % (frame, out)] + presses,
+                   timeout=900, capture_output=True)
+    if 'crop' in opts:
+        img = Image.open(out).convert('RGBA').crop(opts['crop'])
+        if opts.get('clear'):   # black clear, and lone pixels (stars) with it
+            px = img.load()
+            lit = {(x, y) for y in range(img.height) for x in range(img.width) if px[x, y][:3] != (0, 0, 0)}
+            for y in range(img.height):
+                for x in range(img.width):
+                    if (x, y) not in lit or not any((x + dx, y + dy) in lit for dx in (-1, 0, 1)
+                                                    for dy in (-1, 0, 1) if dx or dy):
+                        px[x, y] = (0, 0, 0, 0)
+        save(id_, img, 'from %s frame %d: %s' % (prog, frame, opts['crop']))
+        return
+    spr = cut_sprite(Image.open(out).convert('RGB'), seed, **opts)
+    if spr is None:
+        print('%-22s NOTHING at %s in %s frame %d' % (id_, seed, prog, frame))
+        return
+    save(id_, spr, 'sprite: %s frame %d at %s' % (prog, frame, seed))
+
+
+# ---- Defender 2000 (d2k.exe): owner 2026-12-14: one of the humanoids. 2000 mode (Start through the menus), one
+# walking on the ground at frame 2750; it is cut from the rendered ground by its colours (greys, blues, skin). ----
+D2K_HUMANOID = (['--press=%d:start:6' % f for f in (600, 900, 1200, 1500, 1800)] +
+                ['--press=%d:b:6' % f for f in range(2000, 2760, 40)], 2750, (26, 208, 38, 234))
+
+
+def do_d2k(id_):
+    presses, frame, box = D2K_HUMANOID
+    os.makedirs(WORK, exist_ok=True)
+    out = os.path.join(WORK, 'd2k_%d.bmp' % frame)
+    subprocess.run([D2K, os.path.join(ROOT, 'Atari', 'Defender 2000 (1996).jag'), '--headless',
+                    '--frames=%d' % (frame + 5), '--userdata=' + os.path.join(WORK, 'd2k'),
+                    '--shot=%d:%s' % (frame, out)] + presses, timeout=900, capture_output=True)
+    img = Image.open(out).convert('RGB')
+    px = img.load()
+
+    def keep(c):
+        r, g, b = c
+        return (b > r + 8 and b >= g) or max(c) - min(c) < 14 or (r > 130 and r > g + 20 and g > b)
+    on = {(x, y) for y in range(box[1], box[3]) for x in range(box[0], box[2]) if keep(px[x, y])}
+    on = {p for p in on if sum((p[0] + dx, p[1] + dy) in on for dx in (-1, 0, 1) for dy in (-1, 0, 1)) >= 3}
+    spr = Image.new('RGBA', (box[2] - box[0], box[3] - box[1]), (0, 0, 0, 0))
+    for (x, y) in on:
+        spr.putpixel((x - box[0], y - box[1]), px[x, y] + (255,))
+    save(id_, spr, 'a humanoid: d2k.exe frame %d %s' % (frame, box))
+
+
+def do_cover(id_):
+    art, box = COVER_CROPS[id_]
+    save(id_, Image.open(os.path.join(ROOT, 'art', 'panels', art + '.png')).convert('RGBA').crop(box),
+         'from its cover: art/panels/%s.png %s' % (art, box))
+
+
+def do_ship(id_):
+    save(id_, Image.open(os.path.join(ROOT, 'art', 'ships', SHIPS[id_] + '.png')).convert('RGBA'),
+         'its cover ship: art/ships/%s.png' % SHIPS[id_])
+
+
+def do_sprite(id_):
+    version, frame, inputs, seed = SPRITES[id_][:4]
+    opts = SPRITES[id_][4] if len(SPRITES[id_]) > 4 else {}
+    img = shoot(version, frame, inputs, version)
+    spr = cut_sprite(img, seed, **opts)
+    if spr is None:
+        print('%-22s NOTHING at %s in %s frame %d' % (id_, seed, version, frame))
+        return
+    save(id_, spr, 'sprite: %s frame %d at %s' % (version, frame, seed))
+
+
+# ---- iOS ----
+def do_ios(id_):
+    import make_icon_covers as mic
+    ipa = os.path.join(ROOT, 'Minotaur', mic.GAMES[id_][0])
+    icon, _ = mic.game_icon(ipa)
+    if icon is None:
+        print('%-22s no icon in %s' % (id_, ipa))
+        return
+    mask = mic.rounded_mask(icon.size, int(icon.width * 0.16))   # iOS's rounded corners
+    icon = icon.convert('RGBA')
+    icon.putalpha(mask)
+    save(id_, icon, 'iOS icon from ' + os.path.basename(ipa))
+
+
+# ---- Windows: the program's biggest icon (RT_GROUP_ICON -> RT_ICON, rebuilt as an .ico for PIL) ----
+def pe_icon(data):
+    if data[:2] != b'MZ':
+        return None
+    pe = struct.unpack_from('<I', data, 0x3C)[0]
+    nsec = struct.unpack_from('<H', data, pe + 6)[0]
+    opt = struct.unpack_from('<H', data, pe + 20)[0]
+    magic = struct.unpack_from('<H', data, pe + 24)[0]
+    dd = pe + 24 + (96 if magic == 0x10B else 112)
+    rva, size = struct.unpack_from('<II', data, dd + 2 * 8)   # data directory 2: resources
+    if not rva:
+        return None
+    secs = pe + 24 + opt
+    def off(r):
+        for i in range(nsec):
+            s = secs + 40 * i
+            vsize, va, rsize, raw = struct.unpack_from('<IIII', data, s + 8)
+            if va <= r < va + max(vsize, rsize):
+                return r - va + raw
+        return None
+    base = off(rva)
+    def entries(d):
+        named, ids = struct.unpack_from('<HH', data, base + d + 12)
+        for i in range(named + ids):
+            name, target = struct.unpack_from('<II', data, base + d + 16 + 8 * i)
+            yield name, target
+    def leaf(target):   # the first language's data
+        while target & 0x80000000:
+            target = next(entries(target & 0x7FFFFFFF))[1]
+        drva, dsize = struct.unpack_from('<II', data, base + target)
+        o = off(drva)
+        return data[o:o + dsize]
+    types = dict(entries(0))
+    if 14 not in types or 3 not in types:
+        return None
+    icons = {n & 0xFFFF: leaf(t) for n, t in entries(types[3] & 0x7FFFFFFF)}
+    group = leaf(next(entries(types[14] & 0x7FFFFFFF))[1])
+    count = struct.unpack_from('<H', data and group, 4)[0]
+    items = []
+    for i in range(count):
+        bw, bh, cc, res, planes, bits, size, nid = struct.unpack_from('<BBBBHHIH', group, 6 + 14 * i)
+        if nid in icons:
+            items.append((bw, bh, cc, res, planes, bits, icons[nid]))
+    ico = struct.pack('<HHH', 0, 1, len(items))
+    blob, pos = b'', 6 + 16 * len(items)
+    for bw, bh, cc, res, planes, bits, img in items:
+        ico += struct.pack('<BBBBHHII', bw, bh, cc, res, planes, bits, len(img), pos + len(blob))
+        blob += img
+    im = Image.open(io.BytesIO(ico + blob))
+    best = max(im.ico.sizes(), key=lambda s: s[0] * s[1])
+    im.size = best
+    return im.convert('RGBA')
+
+
+def steam_dirs():
+    roots = []
+    for base in (r'C:\Program Files (x86)\Steam', r'C:\Program Files\Steam'):
+        vdf = os.path.join(base, 'steamapps', 'libraryfolders.vdf')
+        if os.path.exists(vdf):
+            roots += [p.replace('\\\\', '\\') for p in re.findall(r'"path"\s+"([^"]+)"', open(vdf, encoding='utf8', errors='replace').read())]
+            roots.append(base)
+    return list(dict.fromkeys(roots))
+
+
+def do_pc(id_):
+    if id_ in PC_ZIPS:
+        zname, member = PC_ZIPS[id_]
+        with zipfile.ZipFile(os.path.join(ROOT, zname)) as z:
+            data = z.read(member)
+        how = 'program icon: %s in %s' % (member, zname)
+    else:
+        app, exe = STEAM[id_]
+        data = None
+        for lib in steam_dirs():
+            acf = os.path.join(lib, 'steamapps', 'appmanifest_%s.acf' % app)
+            if not os.path.exists(acf):
+                continue
+            inst = re.search(r'"installdir"\s+"([^"]+)"', open(acf, encoding='utf8', errors='replace').read())
+            d = os.path.join(lib, 'steamapps', 'common', inst.group(1)) if inst else None
+            if not d or not os.path.isdir(d):
+                continue
+            for dp, _, files in os.walk(d):
+                for f in files:
+                    if (exe and f.lower() == exe.lower()) or (not exe and f.lower().endswith('.exe') and 'crash' not in f.lower()
+                                                               and 'unity' not in f.lower()):
+                        data = open(os.path.join(dp, f), 'rb').read()
+                        how = 'program icon: ' + os.path.join(dp, f)
+                        break
+                if data:
+                    break
+        if data is None:
+            print('%-22s not installed here (Steam %s): cover crop' % (id_, app))
+            return
+    img = pe_icon(data)
+    if img is None:
+        print('%-22s no icon in the program' % id_)
+        return
+    save(id_, img, how)
+
+
+def main():
+    want = [a for a in sys.argv[1:] if not a.startswith('--')]
+    import make_icon_covers as mic
+    every = list(SPRITES) + list(ST_SPRITES) + ['defender_2000'] + list(COVER_CROPS) + list(SHIPS) + list(mic.GAMES) + list(PC_ZIPS) + \
+        [k for k in STEAM if k not in SHIPS]
+    for id_ in want or every:
+        if id_ in SPRITES: do_sprite(id_)
+        elif id_ in ST_SPRITES: do_st(id_)
+        elif id_ in SHIPS: do_ship(id_)
+        elif id_ in COVER_CROPS: do_cover(id_)
+        elif id_ == 'defender_2000': do_d2k(id_)
+        elif id_ in mic.GAMES: do_ios(id_)
+        elif id_ in PC_ZIPS or id_ in STEAM: do_pc(id_)
+        else: print('%-22s no recipe' % id_)
+
+
+if __name__ == '__main__':
+    main()

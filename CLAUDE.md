@@ -47,6 +47,29 @@ Llamasoft Steam library. Name chosen to set it apart from official releases ("a 
 - src/minotaur (table, options, menus, QR), docs/minotaur (MPR's notes), Minotaur\ (IPAs + bezels, not in git),
   saves in userdata\minotaur (touchHLE --userdata=, our patch).
 
+## Owner decisions 2026-12-14: the launcher's views (replacing the one strip of panels)
+- Three views of the same games, the user's choice (kept in settings), one selection / sort / filter shared by all:
+  GRID (Steam-like, ~5-6 tiles across on 16:9, 2+ rows, scrolls vertically), MOSAIC (UFO 50-like small square
+  tiles, most of the collection on screen), LIST (plain text titles left, big art + information right).
+- ONE TILE PER GAME (its versions inside, as now). Pad X = next version (Up / Down now move in the grid / list).
+- Sorted by release order, with dates where they can be found. Filters: machine, series (Tempest, Gridrunner,
+  Defender-likes, Camels, ...), favourites (the user's list).
+- Mosaic icons: a sprite from the game itself, usually the player's; exceptions tuned case by case. iOS games: their
+  iOS icon; modern (Windows / Steam) games: their Windows icon; Gridrunner games (when folded in): the ship icons
+  of their covers.
+- Pad: X = next version, Y = favourite (add / remove), LB / RB = shelves (All, Favourites, machines, ..., More
+  Llamasoft), LT / RT = view, Start = filter + sort overlay, Back = menu. "Add to Steam" (was Y) moves into the
+  Back menu (used once).
+- MORE LLAMASOFT stops being a panel: a kind filter, its tiles linking to the other collections and Frogacuda's.
+
+## Owner decisions 2026-12-14: the Gridrunner Collection folded in (C:\Gridrunner, at its commit 56f0664)
+- Copied as the Atari fold was (tracked files, no history merge), modular: src/gridrunner (sgr = Super Gridrunner
+  ST + Amiga, ma = GR2018 mods, grrev = Revolution's d3d9 helper), cmake/gridrunner.cmake, tools/gridrunner,
+  docs/gridrunner (its NOTES / PLAN), game files in Gridrunner\ (not in git). Gridrunner / Matrix / Voidrunner join
+  games8 / retro8 like the other 8-bit games (their views were already in src/native).
+- Super Gridrunner: sgr.exe (the newer code) for ST and Amiga, one tile; llamatron.exe stops offering it.
+- Gridrunner iOS: ONE tile, our touchHLE (the Minotaur tile); MPR's exe / get_grios.sh not brought over.
+
 ## Shipping rules
 - The 8-bit images: shipped in the release (the 1996 Llamasoft readme in each zip: "considered by Llamasoft to be in the
   public domain"; and the owner has Llamasoft's blessing). Never in git.
@@ -61,10 +84,11 @@ Llamasoft Steam library. Name chosen to set it apart from official releases ("a 
   controls with a real pad; ask before spawning subagents; ask before starting a Steam game on the owner's screen.
 - Owner's lasting preferences: "accuracy of feel wherever possible, just better"; never soften danger cues; never
   stretch the picture (zoom fill); slower over faster.
-- Owner decisions 2026-12-06 (batch 2): Iridis Alpha SHIPS AS THE 1995 CRACK (C64/iridisalpha-c64.prg, its intro
-  kept: "like ancient roman graffiti") - the one exception to clean originals. Known bugs fixed for everyone
+- Owner decisions 2026-12-06 (batch 2): Iridis Alpha shipped as the 1995 crack ("like ancient roman graffiti") until
+  2026-12-14, when the uncracked tape turned up: now THE UNCRACKED GAME ("the best version possible"; tools/
+  iridis_extract.py). Known bugs fixed for everyone
   (setting bug_fixes, default on, whatever Enhanced is, emulated versions too; off for the purists' originals).
-  PAL / NTSC: whichever runs the game SLOWER (video = auto: C64 PAL, VIC-20 NTSC; per game in games8::SlowerOnPal).
+  PAL / NTSC: whichever runs the game SLOWER (video = auto: C64 PAL, VIC-20 NTSC; per game in games8::SlowerOnPal; the folded-in Gridrunner games too, owner 2026-12-14).
 
 ## Game files here (not in git)
 | File | Contents | Notes |
@@ -74,7 +98,7 @@ Llamasoft Steam library. Name chosen to set it apart from official releases ("a 
 | Vic/laserzone-vic20.zip | lzrzone.prg | first native port |
 | Vic/abductor-vic20.prg | abductor.prg (owner's download 2026-12-13) | unexpanded; emulated |
 | Vic/traxx-vic20.prg | traxx.prg (owner's download 2026-12-13) | 8K; emulated |
-| Vic/roxiii-vic20.prg | "8k rox iii.prg", J. A. Maestre's transfer of his original tape | 8K; POKE44,36 done by games8::BasicStart; emulated |
+| Vic/roxiii-vic20.prg | Llamasoft's own 1996 image (Retro Gamer 12 coverdisc; owner 2026-12-14) | 8K; starts itself; the same game as J. A. Maestre's transfer we had (quarantine\roxiii-vic20-maestre.prg) |
 | Vic/metagalacticllamas-vic20.prg | mets.prg = mwenge's metallama/orig | unexpanded; emulated |
 | C64/amc-c64.zip | AMC | Attack of the Mutant Camels |
 | C64/rmc-c64.zip | RevOTMC | Revenge of the Mutant Camels |
@@ -84,7 +108,9 @@ Llamasoft Steam library. Name chosen to set it apart from official releases ("a 
 | C64/metagalacticllamas-c64.prg | MLLAMAS.T64's program (GameBase, uncracked) | Metagalactic Llamas C64 |
 | C64/romc-c64.tap | Return of the Mutant Camels ("Mutant Camels 2", "Revenge II"), Ric64's tape archive | uncracked Mastertronic tape (NOTES.md "Mutant Camels 2") |
 | C64/romc-c64.prg | the same game taken off that tape by tools/romc_extract.py | used (the tape takes ~5 minutes to load) |
-| C64/iridisalpha-c64.prg | mwenge's orig/iridisalpha.prg | used: a 1995 tape crack, kept as is (owner) |
+| C64/syncro-demo1-c64.prg, syncro-demo2-c64.prg, torus-demo1-c64.prg, torus-demo2-c64.prg (each off its one-file disk) | Jeff's Syncro and Taurus / Torus demos (Retro Gamer 12 coverdisc = Llamasoft's 1996 set) | added 2026-12-14 (owner); native (c64lite) |
+| C64/iridisalpha-c64.tap | Iridis Alpha's whole original tape (Retro Gamer 12 coverdisc = Llamasoft's 1996 set) | uncracked |
+| C64/iridisalpha-c64.prg | the same game taken off that tape by tools/iridis_extract.py | used (owner 2026-12-14; the 1995 crack kept as quarantine\iridisalpha-c64-1995crack.prg) |
 | C64/batalyx-c64.zip | Batalyx + batalyx.txt (manual) | |
 | C64/hellgate-c64.zip | Hellgate, Hellgate_T | which is clean: to check |
 | C64/hoverbovver-c64.zip | Hover_Bovver | |
@@ -96,6 +122,7 @@ Llamasoft Steam library. Name chosen to set it apart from official releases ("a 
 | Atari8/hoverbovver-atari8.atr | "Hover Bovver.atr" from Jeff's site (owner 2026-12-13: his approval) | JRPA's crack title kept; emulated |
 | deflex-windows.zip | Deflex (PC, OpenPTC) | ships (see above); iOS Deflex is in Minotaur Project |
 | hover-bovver-2-...-windows.zip | Hover Bovver 2 (PC, OpenPTC) | ships (see above) |
+| Gridrunner/ (from C:\Gridrunner) | gridrunner-c64.zip / .prg, gridrunner-vic20-cart.prg, gridrunner-atari8.zip, matrix-c64.prg, matrix-vic20.zip, matrix-c16.zip, voidrunner-c16.zip, Voidrunner_C64_EN.zip, super-gridrunner-amiga.zip | as there (docs/gridrunner/GRIDRUNNER.md); Super Gridrunner ST reads Atari\Llamatron ST.msa |
 
 Psychedelia and Colourspace belong to the Lightsynth Collection (C:\Lightsynth), not here.
 
@@ -106,6 +133,12 @@ Psychedelia and Colourspace belong to the Lightsynth Collection (C:\Lightsynth),
   build\pcvm\ptc.dll; NOTES.md "Deflex and Hover Bovver 2").
 - src/collection.h (the name), src/games8.cpp (the version table + per-version rules), src/retro8_main.cpp,
   src/launcher*.cpp, src/native/ (m6502, c64lite, vic20lite, c16lite, atarilite + Gridrunner's views as templates).
+- The Gridrunner Collection (folded in 2026-12-14): src/gridrunner (sgr = sgr.exe, Super Gridrunner ST + Amiga, on the
+  Atari fold's musashi library; ma = GR2018's d3d11 / opengl32 -> build\ma; grrev = Revolution's d3d9 -> build\grrev),
+  cmake/gridrunner.cmake, tools/gridrunner (build_grpp.bat -> build\grpp; build_grrev_helper.bat; both from
+  build.bat), third_party/patches/grpp (+ fetch), docs/gridrunner (its NOTES / PLAN / CLAUDE as GRIDRUNNER.md: paths
+  there are the old ones). Gridrunner / Matrix / Voidrunner: games8 rows + their views in src/native. sgr.exe finds
+  its disks in game\Gridrunner, game\, next to it, the repo's Gridrunner\ and the Atari folder.
 - Llamasoft on the Atari (folded in 2026-12-08): src/atari (llamatron.exe, its own settings / menus / remaster;
   src/atari/d2k = d2k.exe), cmake/atari.cmake (from its CMakeLists; built by build.bat with the rest), res/atari,
   tools/atari (its tools: smoke_all.ps1 = every game to play), docs/atari (ATARI.md = its CLAUDE.md: READ the

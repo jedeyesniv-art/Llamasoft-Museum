@@ -130,14 +130,38 @@ the Enhanced switch. The owner tests the batch; fixes go in while the next batch
    devices, time and penalties, a real pause, wave hints; rewind dropped by the owner) - the owner's pad test.
 3. Covers: every 8-bit panel has one (Return of the Mutant Camels 2026-12-11: the owner's scan of Mastertronic's
    "Revenge II" ST front, the C64 tape's painting). Mama Llama's and Metagalactic Llamas' scans are small.
-4. Launcher: shelves by era / machine (still one row of panels); tiles for the other collections; then remove the
-   dormant Gridrunner-only code. Gridrunner's views src/native/gr*/mx/vr* are still compiled as templates - drop
-   each once unneeded.
+4. Launcher: GRID / MOSAIC / LIST views + filters (owner 2026-12-14, CLAUDE.md). Order: (a) the catalogue; (b) list
+   view; (c) grid; (d) mosaic + icons (8-bit: a game sprite; iOS: its icon; modern: its Windows icon; Gridrunner: the
+   covers' ship icons). Pad (owner 2026-12-14): X = next version, Y = favourite, LB / RB = shelves, LT / RT = view,
+   Start = filter + sort overlay, Back = menu (Add to Steam moves in there).
+   (a) DONE 2026-12-14: src/catalogue.cpp (NOTES.md "The catalogue": sources, dates still in doubt, draft series);
+   the strip now in release order with the catalogue's info lines.
+   (b) DONE 2026-12-14 (owner's look + pad to come): the list view, the default (setting view = list | strip; LT / RT
+   or V switch; also in the Back menu). Up / Down = games (held on the pad: repeats), Left / Right = a year at a
+   time, X = next version (the strip too). NOTES.md "The list view".
+   Favourites + shelves DONE 2026-12-14 (owner's look + pad to come): Y = favourite, LB / RB = shelves (All,
+   Favourites, each machine, Steam, More), MORE LLAMASOFT now 4 link panels on its shelf (the promo panel and its
+   overlay list are dormant: remove with the Gridrunner leftovers), Add to Steam in the Back menu (hidden until
+   art\steam exists - packaging). NOTES.md "Favourites and shelves".
+   (c) DONE 2026-12-14 (owner's look + pad to come): the grid, now the default view; LT / RT cycle Grid -> List ->
+   Strip. NOTES.md "The grid view".
+   (d) DONE 2026-12-14 (owner's look to come): the mosaic (LT / RT: Grid -> Mosaic -> List -> Strip) + icons
+   (tools/mosaic_icons.py -> art/panels/icons; NOTES.md "The mosaic and its icons"). Every game has its icon (the
+   owner's picks in the tool) but Moose Life (not installed here: cover crop until it is).
+   (e) DONE 2026-12-14 (owner's look + pad to come): the filter + sort overlay on Start (Tab on the keyboard; Start
+   no longer starts a game - A does): shelf, series, decade, hide missing; sort by release (oldest / newest), A to
+   Z, recently / most played (plays counted from now: played_<id>); the view. NOTES.md "The filter and sort".
+   Next: remove the dormant MORE overlay. (The Gridrunner iOS leftovers went with the Gridrunner fold, 2026-12-14.)
+   Then remove the dormant Gridrunner-only code. Gridrunner's views src/native/gr*/mx/vr* are still compiled as
+   templates - drop each once unneeded.
 5. Fold in the other collections one by one (CLAUDE.md 2026-12-08: this repo is the new home). Done: Llamasoft on
-   the Atari (2026-12-08; its release packaging of Atari\ and d2k_art still to do). Defender 2000 (2026-12-11): 2000 mode's enemies now matched by the game's own object slots (flicker / shifts, worst in the wide zones; docs/atari/D2K.md). Minotaur Project (2026-12-11, in progress: source + build + the nine panels with their menus and the phone QR code done, the owner's MPR saves / scores / achievements copied into build\userdata\minotaur; covers from each game's own icon (tools/minotaur/make_icon_covers.py); to do: high scores + achievements in the launcher, the stale grios code removed). To come: Lightsynth (it still
-   starts the Atari release's llamatron.exe for Trip-A-Tron), Gridrunner, Tempest, Minotaur Project.
+   the Atari (2026-12-08; its release packaging of Atari\ and d2k_art still to do). The Gridrunner Collection
+   (2026-12-14, NOTES.md "The Gridrunner Collection folded in": its 8-bit games on retro8 with our vic20lite /
+   atarilite fixes, sgr.exe ST + Amiga, Gridrunner++, the Steam fixes built here; owner's pad test to come). Defender 2000 (2026-12-11): 2000 mode's enemies now matched by the game's own object slots (flicker / shifts, worst in the wide zones; docs/atari/D2K.md). Minotaur Project (2026-12-11, in progress: source + build + the nine panels with their menus and the phone QR code done, the owner's MPR saves / scores / achievements copied into build\userdata\minotaur; covers from each game's own icon (tools/minotaur/make_icon_covers.py); to do: high scores + achievements in the launcher, the stale grios code removed). To come: Lightsynth (it still
+   starts the Atari release's llamatron.exe for Trip-A-Tron), Tempest.
 6. Master volume for every game in the pack (owner 2026-12-08: at the END).
-7. Packaging: tools/package_collection.ps1 still Gridrunner's - adapt (play folder
+7. Packaging: tools/package_collection.ps1 still Gridrunner's - adapt (Gridrunner\ files, sgr.exe, grpp\, ma\,
+   grrev\ now ours; no grios\; play folder
    C:\JohnGames\BootlegLlamasoftCollection; release = one bundle with every collection). Also tools/steam_art.py,
    github_art.py, more_art.py, launcher_sounds.py, README / licences. Then (owner 2026-12-11) the first push.
 
