@@ -394,6 +394,50 @@ void __fastcall ShipUpdate(void* ship, void*) {
 // The cursor's update runs every frame, menus and play: the pad is read here. The view's turn and tilt are globals
 // (0x444050 yaw, 0x443ffc pitch, what the mouse moves: the cursor sits at x = pi - yaw, y = -pitch). In play the view
 // follows the ship; in the menus the sticks move it as the mouse would (look at an option, then at OK).
+// ---- sound (owner 2026-12-14: "sound cuts out for a moment ... it gets to where I can't hear much of anything").
+// The game starts FMOD with 32 channels (push 0x20 at 0x410764 -> 0x408440 -> System::init) but keeps its own table of
+// up to 64 playing sounds (the object at [0x443bc0]: +0 count, +0xc per-sound counts - at most 6 of each, +0x10c the
+// channels, +0x30c their sound ids), freed by FMOD's END callback (0x4088f0 -> 0x4083e0). Past 32, FMOD steals a
+// playing channel; a stolen or dead channel the table never hears of keeps its slot and its sound's count, so effects
+// fall silent one by one. FMOD now gets 256 channels (no stealing under the game's own 64), and once a second any slot
+// whose channel no longer plays is freed through the game's own release.
+using FmodInitFn = int(__stdcall*)(void*, int, unsigned, void*);
+FmodInitFn g_fmod_init = nullptr;
+int __stdcall FmodInit(void* sys, int channels, unsigned flags, void* extra) {
+  Log("FMOD init: %d channels -> 256\n", channels);
+  // (and real voices: past FMOD's software voices - 64 by default - the quietest playing sounds go virtual, silent)
+  if (HMODULE f = GetModuleHandleW(L"fmod.dll")) {
+    using SoftFn = int(__stdcall*)(void*, int);
+    if (auto soft = reinterpret_cast<SoftFn>(GetProcAddress(f, "FMOD_System_SetSoftwareChannels")))
+      Log("software voices 128: result %d\n", soft(sys, 128));
+  }
+  return g_fmod_init(sys, channels < 256 ? 256 : channels, flags, extra);
+}
+using IsPlayingFn = int(__stdcall*)(void*, int*);
+IsPlayingFn g_is_playing = nullptr;
+void SweepSounds() {
+  if (!g_is_playing) {
+    HMODULE f = GetModuleHandleW(L"fmod.dll");
+    if (!f) return;
+    g_is_playing = reinterpret_cast<IsPlayingFn>(GetProcAddress(f, "FMOD_Channel_IsPlaying"));
+    if (!g_is_playing) return;
+  }
+  auto* mgr = *reinterpret_cast<uint8_t**>(Va(0x443bc0));
+  if (!mgr) return;
+  using ReleaseFn = void(__thiscall*)(void*, void*);
+  const auto release = reinterpret_cast<ReleaseFn>(Va(0x4083e0));
+  static int freed = 0;
+  for (int i = 0; i < 64; ++i) {
+    void* ch = At<void*>(mgr, 0x10c + 4 * i);
+    if (!ch) continue;
+    int playing = 0;
+    if (g_is_playing(ch, &playing) != 0 || !playing) {
+      if (freed++ < 20) Log("sound slot %d freed (sound %d)\n", i, At<int>(mgr, 0x30c + 4 * i));
+      release(mgr, ch);
+    }
+  }
+}
+
 void __fastcall CursorUpdate(void* cursor, void*) {
   ++g_frame;
   ReadPad();
@@ -486,7 +530,7 @@ void __fastcall CursorUpdate(void* cursor, void*) {
     float sx = std::fabs(g_lx) > g_dead ? g_lx : 0;
     float sy = std::fabs(g_ly) > g_dead ? g_ly : 0;
     // (owner 2026-12-14: "super twitchy" - 40% slower than the 0.03 it was)
-    yaw = Wrap(yaw - sx * 0.018f);
+    yaw -= sx * 0.018f;   // (not wrapped here: see below)
     pitch += (g_invert ? -sy : sy) * 0.018f;
   }
   if (!PadPlay()) {   // (the mouse's limits, outside play; in play the view goes wherever the ship does)
@@ -494,6 +538,15 @@ void __fastcall CursorUpdate(void* cursor, void*) {
     if (pitch < -1.5393f) pitch = -1.5393f;
   }
   g_cursor_update(cursor);
+  if (g_frame % 60 == 0) SweepSounds();
+  // Off play the menus compare the cursor's x (+4, from the yaw) with their items' x unwrapped: after play's camera
+  // had taken the yaw round the sphere, the cursor sat a whole turn away (x 6.15 for items at -0.55..0.55) and
+  // nothing could be picked (owner 2026-12-14, the high score letters). Keep it within a half turn of 0.
+  if (!PadPlay()) {
+    const double cx = At<double>(cursor, 4);
+    if (cx > 3.14159265) yaw -= 6.2831853f;
+    if (cx < -3.14159265) yaw += 6.2831853f;
+  }
 }
 
 // ---- the shots ----
@@ -512,7 +565,7 @@ DrawFn g_shot_draw = nullptr;
 // is put back (and logged: what gave it the speed is not yet known).
 using HitFn = void(__thiscall*)(void*, void*);
 HitFn g_ship_hit = nullptr;
-void __fastcall ShipHit(void* ship, void*, void* other) {   // (astShip slot 10, 0x40e1f0: a collision kills it)
+void __fastcall ShipHit(void* ship, void*, void* other) {   // (astShip slot 9, 0x40e1f0: a collision kills it)
   if (g_frame < g_grace_until && At<int>(ship, 0xfb) == 0) return;
   g_ship_hit(ship, other);
 }
@@ -559,6 +612,9 @@ void Install() {
   if (const char* t = getenv("MRVR_TEST")) { g_test = true; sscanf(t, "%f,%f,%f", &g_test_x, &g_test_y, &g_test_rx); }
   if (!KnownExe()) { Log("not the Minotaur Rescue VR 1.01 exe: nothing patched\n"); return; }
   LoadSettings();
+  if (!HookImport("fmod.dll", "?init@System@FMOD@@QAG?AW4FMOD_RESULT@@HIPAX@Z", reinterpret_cast<void*>(&FmodInit),
+                  reinterpret_cast<void**>(&g_fmod_init)))
+    Log("FMOD init not hooked\n");
   HookImport("d3dx9_43.dll", "D3DXMatrixPerspectiveFovLH", reinterpret_cast<void*>(&FovLH), reinterpret_cast<void**>(&g_fov_lh));
   HookImport("d3dx9_43.dll", "D3DXMatrixPerspectiveFovRH", reinterpret_cast<void*>(&FovRH), reinterpret_cast<void**>(&g_fov_rh));
   HookImport("d3dx9_43.dll", "D3DXMatrixLookAtRH", reinterpret_cast<void*>(&LookRH), reinterpret_cast<void**>(&g_look_rh));
@@ -582,9 +638,12 @@ void Install() {
   } else {
     Log("thrust load not where expected\n");
   }
-  g_ship_hit = reinterpret_cast<HitFn>(ship_vt[10]);
+  // (slot 9 = 0x40e1f0. NOT slot 10: the vtable ends at 9 and the float after it, 0.3 at 0x4326fc, is the pickup
+  // grunt's volume - hooking "slot 10" wrote a pointer there: the grunt played at 2.9e29 and deafened the mix for
+  // half a second at each pickup; owner 2026-12-14)
+  g_ship_hit = reinterpret_cast<HitFn>(ship_vt[9]);
   hook = reinterpret_cast<void*>(&ShipHit);
-  Poke(&ship_vt[10], &hook, sizeof hook);
+  Poke(&ship_vt[9], &hook, sizeof hook);
   g_ship_draw = reinterpret_cast<DrawFn>(ship_vt[2]);
   hook = reinterpret_cast<void*>(&ShipDraw);
   Poke(&ship_vt[2], &hook, sizeof hook);

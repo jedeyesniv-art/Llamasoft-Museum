@@ -1989,10 +1989,10 @@ module, Deflex V's bat and ball, 3D Labyrinth's corridor.
     rocks sit a few hundredths either side of it in play - a split's pieces keep their parent's).
   - astShip states (+0xfb, its update 0x40e590): 0 flying; 1 dying; then a life off (engine + 0x3d2; engine + 0x14
     set = no loss, and no hits) and 2: back at the view's middle (x = -spin, y = 0), out from depth 0 to its shell, then
-    0; 3 = game over (engine + 0xd66 = 1). Slot 10 = 0x40e1f0, its hit routine (thiscall, the other thing; ret 4):
+    0; 3 = game over (engine + 0xd66 = 1). Slot 9 = 0x40e1f0, its hit routine (thiscall, the other thing; ret 4):
     a collision sets state 1. Owner 2026-12-14: game over is not play for the helper (its options are picked by
     looking: the stick moves the view again); the camera follows the ship in state 2 too (it stood still, then swung
-    across to the ship: "we rotated through the field"); 2 s invincible on flying again (2 -> 0): slot 10 skipped, the
+    across to the ship: "we rotated through the field"); 2 s invincible on flying again (2 -> 0): slot 9 skipped, the
     ship blinking (slot 2 skipped 5 frames in 10).
   - Menus pick by gaze: confirmSelector (vtable 0x4330b4, update 0x415630; "RETURN" at game over) reads the cursor at
     engine + 0x39c / 0x3a0 - the same fields our helper fills with the ship's aim; the ship still updates at game
@@ -2004,6 +2004,22 @@ module, Deflex V's bat and ball, 3D Labyrinth's corridor.
     the ship still while the stick still turns it (mode 3's heading is the stick's). Braking lowers the cap at most
     0.15 x base a frame below the speed (about 1/3 s from full to still). Info panel: catalogue::HowTo
     "mino_rescue_vr" (the controls).
+  - Menus compare the cursor's x (pcursor + 4, from the yaw) with their items' x unwrapped. Play's camera can leave
+    the yaw a whole turn round (the owner's high score screen: cursor x 6.148, the letters -0.55..0.55: nothing
+    pickable). Off play the helper now keeps the cursor's x within a half turn of 0 (yaw +/- 2 pi), and its stick look
+    no longer wraps the yaw.
+  - Sound (owner: each minotaur pickup silent and the whole mix cut for about half a second): OUR bug. astShip's
+    vtable (0x4326d4) has slots 0-9 (9 = 0x40e1f0, the hit routine); the dword after it, 0.3f at 0x4326fc, is a
+    float constant - the pickup grunt's volume (0x4187ed). The invincibility hook had been put in "slot 10", writing a
+    pointer there: the grunt (0.43 s) played at volume 2.9e29 and deafened the mix. Now slot 9 (and invincibility
+    works: it never had). Found by logging the game's play (0x408920: thiscall id, x, y, z, volume, ?; ret 0x18).
+    Sound map: ids 0-3 minoget 1-4, 4/5 boom, 6 lvlend, 7 exp06, 8 mirrorkill, 9 warpout, 10 amen,
+    11 bigsaucerloop, 12 om, 13-16 grunt 1-4, 17 slam, 18 saucer_fire, 19 cowMoo, 20 monster, 21 gameover, 22-25 hit,
+    26 select, 27 sonar, 28 bonus, 29 mindthegap, 30 shipstart, 31 moretea, 32 astland, 33 tada (the table at
+    0x441fc8). The sound object ([0x443bc0]): +0 count, +0xc per-sound counts (at most 6 each), +0x10c 64 channel
+    slots, +0x30c their ids; freed by FMOD's END callback (0x4088f0 -> 0x4083e0). FMOD starts with 32 channels
+    (0x410764); the helper gives it 256 and 128 real voices, and frees any slot whose channel stopped once a second
+    (guards; the owner's logs showed at most 18 playing, no virtual voices).
 - What the helper does (owner 2026-12-14): starts in the flat view; FOV 80 on the menus (laid out for it), kept at 80
   in play too (setting fov; 80 the owner's choice from their zoom, 2026-12-14); pad: mode 3 fed an iOS-like eased heading (turn 0.2 a frame, the short way) and a thrust from
   the push (dead 0.2, 25-100%); top speed 60% of the game's times the speed setting (owner: "reduce the top speed by
