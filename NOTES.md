@@ -188,6 +188,13 @@ Our disassembly: disasm/andesattack_vic20.asm (not in git):
   track); the loop stopped longer than a step + 1 frame: the plain screen. Checked with the glides off (temporary
   switch): identical to the original but for its torn / ship-less copy frames and half-turned ships. Smooth: the
   landscape moves 2 VIC pixels every frame (the original 8 every ~4).
+- More glide (owner 2026-12-14, on Defenda - the same code, so both games): the aliens / llamas (slots of 4 at $227A:
+  x = map column - $40, y, state, the character under; $17 of them; written into the map by s_22E0 / s_2316) each
+  glided in world columns (the camera's count + its screen column), drawn at their glided place less the camera's,
+  their cells showing the character under ($227D) - one not showing as the map has it (exploding) left as drawn.
+  The ship's turn (several cells a step) glided too (max 6 cells; more is a new life: placed). The ship is drawn
+  see-through: the original's cells are opaque, a black box over the hills. Measured (Defenda, 300 frames): ship
+  jumps of 6+ px 19 -> 0 but the turn's sweep (~6 px a frame, its first frame the glyph's change), aliens 2 px a frame.
 
 ## Native Hellgate VIC-20 and C64 (2026-12-06)
 mwenge's commented source: reference\hellgate\src\hellgate.asm (its labels below); his orig/hellgate.prg = ours.

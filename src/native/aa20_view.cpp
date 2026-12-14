@@ -32,6 +32,10 @@ constexpr uint16_t kMainLoop = 0x1E00;
 constexpr int kCols = 22, kRows = 23, kField = 20, kCells = kCols * kRows;
 constexpr uint16_t kScreen = 0x1000, kColour = 0x9400, kMap = 0x3200, kMapStride = 0xB0;
 constexpr int kWinLo = 0x41, kWinN = 0xD9 - 0x41 + 1;   // the window's columns (153), wrapping
+// The aliens (and llamas): slots of 4 at $227A (x: the map column less $40, y: the row, state, the character under
+// it), $17 of them; each written into the map ($3240 + x + y * $B0: s_22E0) and so onto the screen by the copy.
+constexpr uint16_t kSlots = 0x227A;
+constexpr int kMaxSlots = 16;
 
 struct State {
   glide::Track cam, ship;
@@ -42,6 +46,8 @@ struct State {
   bool ship_ok = false;       // the ship's block found at (ship_c, ship_r) then
   int ship_c = 0, ship_r = 0;
   uint8_t ship_ch[6], ship_cl[6];
+  glide::Track al[kMaxSlots];   // the aliens: world column (the camera's count + the screen column) and row
+  int al_n = 0;
 };
 State g_s;
 glide::Shown g_cam_shown, g_ship_shown;
@@ -88,7 +94,31 @@ void Observe(double clock) {
   }
   const double step = StepFrames();
   glide::Observe(g_s.cam, true, g_s.cam_x, 0, clock, step, nullptr, 8, step);
-  glide::Observe(g_s.ship, g_s.ship_ok, g_s.ship_c, g_s.ship_r, clock, step, nullptr, 8, step);
+  // (the ship: a turn carries it several cells in a step - glided too, owner 2026-12-14 "the ship turning ... not
+  // smooth"; a bigger move, a new life, is placed)
+  glide::Observe(g_s.ship, g_s.ship_ok, g_s.ship_c, g_s.ship_r, clock, step, nullptr, 8, step, 6);
+  // the aliens (owner 2026-12-14, Defenda: "enemies step and jitter"): each slot's place, glided as the ship
+  const int n = std::clamp(int(m[0x17]), 0, kMaxSlots);
+  g_s.al_n = n;
+  for (int k = 0; k < kMaxSlots; ++k) {
+    const uint8_t x = m[kSlots + 4 * k], y = m[kSlots + 4 * k + 1];
+    const bool live = k < n && y < kField && x != 0 && x != 0xFF;
+    int c = 0x40 + int(x) - int(win);
+    while (c < -kWinN / 2) c += kWinN;
+    while (c > kWinN / 2) c -= kWinN;
+    glide::Observe(g_s.al[k], live, g_s.cam_x + c, y, clock, step, nullptr, 8, step, 2);
+  }
+}
+
+// An alien's cell on the screen now (-1: not on it), for a row showing window `win`.
+int AlienCell(int k, uint8_t win) {
+  const uint8_t* m = vic20lite::Ram();
+  const uint8_t x = m[kSlots + 4 * k], y = m[kSlots + 4 * k + 1];
+  if (y >= kField || x == 0 || x == 0xFF) return -1;
+  int c = 0x40 + int(x) - int(win);
+  while (c < 0) c += kWinN;
+  while (c >= kWinN) c -= kWinN;
+  return c < kCols ? int(y) * kCols + c : -1;
 }
 
 // The map's character at (row, column from window `win`'s left - -1 and 22 the cells either side).
@@ -97,9 +127,10 @@ uint8_t MapChar(uint8_t win, int row, int c) {
   return vic20lite::Ram()[a & 0x3FFF];
 }
 
-// The picture's rows: the window each shows; the ship's cells to show as the map.
+// The picture's rows: the window each shows; the ship's cells to show as the map; the aliens' cells, what's under them.
 uint8_t g_row_win[kField];
 bool g_hide[kCells];
+int16_t g_under[kCells];
 bool g_edge = false;   // the swap: the edge render (column 0: the cell left of the row's window, 21: the one right)
 bool SwapCell(int cell, uint8_t* ch, uint8_t* cl) {
   if (cell < 0 || cell >= kCells) return false;
@@ -109,8 +140,12 @@ bool SwapCell(int cell, uint8_t* ch, uint8_t* cl) {
     if (c != 0 && c != kCols - 1) return false;
     *ch = MapChar(g_row_win[r], r, c == 0 ? -1 : kCols);
   } else {
-    if (!g_hide[cell]) return false;
-    *ch = MapChar(g_row_win[r], r, c);
+    if (g_under[cell] >= 0) {
+      *ch = uint8_t(g_under[cell]);
+    } else {
+      if (!g_hide[cell]) return false;
+      *ch = MapChar(g_row_win[r], r, c);
+    }
   }
   *cl = *ch & 7;
   return true;
@@ -212,6 +247,25 @@ void Render(lr::Frame& out, double clock) {
       if (off >= 0 && cell2 < kCols * kField && ShipChar(m[kScreen + cell2])) g_hide[cell2] = true;
     }
   }
+  // the aliens: each shown on the screen (its cell holds the map's character for it) is drawn at its glided place, its
+  // cell showing what's under it ($227D); one that isn't (exploding, being drawn) is left as the screen has it
+  std::fill(std::begin(g_under), std::end(g_under), int16_t(-1));
+  struct Al { int k; uint8_t ch, cl; };
+  Al als[kMaxSlots];
+  int na = 0;
+  for (int k = 0; k < g_s.al_n && k < kMaxSlots; ++k) {
+    if (!g_s.al[k].live) continue;
+    const uint8_t y = m[kSlots + 4 * k + 1];
+    if (y >= kField) continue;
+    const int cell = AlienCell(k, g_row_win[y]);
+    if (cell < 0 || g_hide[cell]) continue;
+    const uint8_t ch = m[kScreen + cell];
+    const uint8_t x = m[kSlots + 4 * k];
+    const uint8_t on_map = vic20lite::Ram()[(0x3240 + x + y * kMapStride) & 0x3FFF];
+    if (ch != on_map || ch == 0x20) continue;
+    g_under[cell] = m[kSlots + 4 * k + 3];
+    als[na++] = {k, ch, uint8_t(vic20lite::Peek(uint16_t(kColour + cell)) & 15)};
+  }
   g_edge = false;
   vic20lite::RenderScreen(out, SwapCell);
   // the camera's glide: where each row's window is less where the display has the camera (VIC pixels; + = right).
@@ -247,6 +301,13 @@ void Render(lr::Frame& out, double clock) {
       std::copy(g_row.begin(), g_row.end(), row);
     }
   }
+  for (int i = 0; i < na; ++i) {   // (their world place less the camera's)
+    float ax = 0, ay = 0;
+    glide::PosAt(g_s.al[als[i].k], clock, &ax, &ay);
+    const int px = int(std::lround(ax - cx)), py = int(std::lround(ay));
+    if (px < 0 || px > (kCols - 1) * 8) continue;   // (inside the screen: the border is not the field)
+    vic20lite::DrawGlyph(out, px, py, als[i].ch, als[i].cl);
+  }
   if (ship) {
     float x = 0, y = 0;
     glide::PosAt(g_s.ship, clock, &x, &y);
@@ -254,7 +315,8 @@ void Render(lr::Frame& out, double clock) {
     y += g_ship_shown.oy;
     const int px = int(std::lround(x)), py = int(std::lround(y));
     for (int k = 0; k < 6; ++k)
-      vic20lite::DrawGlyphOpaque(out, px + (k % 3) * 8, py + (k / 3) * 8, g_s.ship_ch[k], g_s.ship_cl[k]);
+      // (see-through: the hills show round it - owner 2026-12-14, "a black box around our ship ... over the hills")
+      vic20lite::DrawGlyph(out, px + (k % 3) * 8, py + (k / 3) * 8, g_s.ship_ch[k], g_s.ship_cl[k]);
   }
 }
 
