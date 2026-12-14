@@ -58,6 +58,20 @@ void Object(int, cellview::Obj* o) {
 
 double FirstStep(int) { return 3.0; }
 
+}  // namespace
+
+// The ball's pace across (owner 2026-12-14: "horizontal moves much quicker than vertical ... slowing down horizontal
+// would be best"): a step is a cell either way, but a VIC-20 cell shows ~1.66 times wider than tall (8 x 8 pixels,
+// the NTSC pixel wide) - so a step across gets that much more time (the pass clock's share, vic20lite::SetPassStretch).
+double dfx20view_PassStretch() {
+  if (!Playing()) return 1.0;
+  double d = 0;
+  if (!Var('D', 0, &d)) return 1.0;
+  return std::fabs(d) == 1.0 ? 1.66 : 1.0;
+}
+
+namespace {
+
 const cellview::Def kDef{0, kTracks, 0, 32, Object, FirstStep, nullptr, 1, nullptr};
 
 }  // namespace

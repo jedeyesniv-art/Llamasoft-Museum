@@ -1696,14 +1696,21 @@ module, Deflex V's bat and ball, 3D Labyrinth's corridor.
     (typed: LSHIFT + /), A = B on its title pages and RETURN at "ANY PARTICULAR MAZE?" (a random one), M at line 127.
   - Deflex V (keys only): the skill INPUT - a number typed at it (10, or the last chosen), up / down step it (deleted
     and typed again; held: repeats), A enters it (owner 2026-12-14; retro8 DeflexSkill); moving targets A = Y / B = N,
-    its question shown "(A/B)" (games8::PadTexts); in play X / LB / left = N, B / RB / right = M (its bats); A = Space
-    at "press a key", RETURN at 1190.
+    its question shown "(A/B)" (games8::PadTexts); in play LB / A / X / left = N, RB / B / right = M (its bats: N
+    pokes "/" at the ball and M "\\", flipped at once as the ball is on them - what stays is N's "\\", M's "/");
+    A = Space at "press a key", RETURN at 1190. Control helpers (owner 2026-12-14; retro8 DeflexHelpers): in play
+    (lines 200-650, Enhanced), each side bar shows its bat in the VIC's own character, big, "LB / A" over a "/", "RB / B"
+    over a "\\" - the bat each pokes, before the ball flips it (owner: that flip is the bounce chosen) (sized to the bar; none when the picture fills the width).
   - Deflex V's hitch (owner 2026-12-14): the ball steps once a pass of lines 200-300 (BASIC's own speed, ~41,700
     cycles); with moving targets every DF + 1 passes the target is moved too (GOSUB 4000: ~140,000) - that pass held
     the ball up. vic20lite::SetPassLine: a pass clock for BASIC games, a pass starting when BASIC reaches line 200
     ($39 / $3A), its share the mean of the last 64 passes (~51,500 with moving targets at skill 10): every step evenly
     spaced at the original's average speed (pace = even; games8::NativePassLine). The Game speed setting slows it, here
     down to 50% (the game's TI$ clock - its score - runs on: slower play, longer times).
+    Across vs up / down (owner 2026-12-14: "horizontal moves much quicker ... slowing down horizontal would be best"):
+    a step is a cell either way, but a cell shows ~1.66 times wider than tall, so a step across now gets 1.66 times
+    the pass's share (vic20lite::SetPassStretch, asked as each pass starts; dfx20view_PassStretch reads D: +/-1).
+    Measured: across 5.7 -> 9.7 frames a cell, up / down ~6 - the same speed on the screen either way.
   - Defenda: stick and fire as Andes Attack; X = F1 (the skill level, watched at $10EC), Y / RB = F7 (smart bomb:
     checked, a lander gone and 150 points). Its BASIC opening (DEFENDA IS NOW LOADING .., WAIT 198,1) wants a key:
     Start / A = Space there, and Start's fire is held back on it (VICE takes no key while fire is held).

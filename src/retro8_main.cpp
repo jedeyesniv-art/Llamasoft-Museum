@@ -927,6 +927,7 @@ void RunFrame() {
       const bool by_line = Enhanced() && settings::Str("pace", "even") != "original" &&
                            games8::NativePassLine(*g_ver, &line, &line_cycles);
       vic20lite::SetPassLine(by_line ? line : 0, line_cycles, 1.0 / GameSpeed());
+      vic20lite::SetPassStretch(by_line && std::string(g_ver->game) == "deflex_v" ? dfx20view_PassStretch : nullptr);
     }
     if (g_m->ops->set_pass_irq_free) g_m->ops->set_pass_irq_free(even && games8::NativePassIrqFree(*g_ver));
     if (g_m->ops->set_pass_exit) g_m->ops->set_pass_exit(even ? exit : 0);
@@ -2142,8 +2143,10 @@ ScreenPad CurrentScreenPad() {
     return {k, 5, kPadA | kPadY};
   }
   if (game == "deflex_v") {
-    // (disasm\deflex_v_vic20.bas: keyboard only) In play (line 240) N puts a "\" bat in the ball's way, M a "/":
-    // X / B, LB / RB or the d-pad's left / right. The skill question (line 3010's INPUT, 1 expert - 20 easy): up /
+    // (disasm\deflex_v_vic20.bas: keyboard only) In play (line 240) N pokes a "/" bat (screen code 78) at the ball,
+    // M a "\" (77) - the ball is on it, so lines 605 / 610 flip it at once: what stays on the screen is N's "\", M's
+    // "/". "\" on LB / A / X / left, "/" on RB / B / right - as the helpers drawn in the side bars (owner 2026-12-14:
+    // "\" left, "/" right; DeflexHelpers). The skill question (line 3010's INPUT, 1 expert - 20 easy): up /
     // down step the number typed at it, A enters it (DeflexSkill). Moving targets (line 3060): A yes, B no (shown
     // as "(A/B)": games8::PadTexts). "PRESS A KEY" (5085) and the score
     // table's "ANY KEY" (2070): A. A name for the table (1190's INPUT): A = RETURN (type one on the keyboard).
@@ -2164,9 +2167,10 @@ ScreenPad CurrentScreenPad() {
       static const PadKey k[] = {{kPadA, RETROK_RETURN, 0, 6}};
       return {k, 1, kPadA};
     }
-    static const PadKey k[] = {{kPadX, RETROK_n, 0, 6},    {kPadB, RETROK_m, 0, 6},     {kPadLB, RETROK_n, 0, 6},
-                               {kPadRB, RETROK_m, 0, 6},   {kPadLeft, RETROK_n, 0, 6}, {kPadRight, RETROK_m, 0, 6}};
-    return {k, 6, kPadA | kPadB | kPadX | kPadLB | kPadRB};
+    static const PadKey k[] = {{kPadA, RETROK_n, 0, 6},  {kPadX, RETROK_n, 0, 6},    {kPadLB, RETROK_n, 0, 6},
+                               {kPadLeft, RETROK_n, 0, 6}, {kPadB, RETROK_m, 0, 6}, {kPadRB, RETROK_m, 0, 6},
+                               {kPadRight, RETROK_m, 0, 6}};
+    return {k, 7, kPadA | kPadB | kPadX | kPadLB | kPadRB};
   }
   if (game == "defenda") {
     // (Andes Attack's code: disasm\andesattack_vic20.asm) $C5 read at three places: the title's F1 steps the skill
@@ -2265,6 +2269,39 @@ ScreenPad CurrentScreenPad() {
   }
   return sp;
 }
+// Deflex V's control helpers (owner 2026-12-14): in the side bars beside the picture, in play (lines 200-650), the
+// bat each side's buttons leave on the screen - the VIC's own characters 77 "\" and 78 "/", big - with the buttons.
+void DeflexHelpers(SDL_Renderer* ren, const SDL_FRect& pic, int ww, int wh) {
+  if (!g_ver || std::string(g_ver->game) != "deflex_v" || !emu::g_native || !emu::Enhanced() || !emu::CanPeek()) return;
+  if (emu::Peek(0x3A) == 0xFF) return;
+  const int line = emu::Peek(0x39) | emu::Peek(0x3A) << 8;
+  if (line < 200 || line > 650) return;
+  const float side = pic.x;
+  if (side < wh / 12.f) return;   // (no room: the picture fills the width)
+  // (the bat each side's buttons poke - N's "/", M's "\" - as the owner wants them shown, 2026-12-14: the ball flips
+  // it the moment it lands, and that flip is the bounce the player is choosing)
+  static const uint8_t kBats[2][8] = {{0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80},    // 78 "/" (LB / A)
+                                      {0x80, 0x40, 0x20, 0x10, 0x08, 0x04, 0x02, 0x01}};   // 77 "\" (RB / B)
+  const char* labels[2] = {"LB / A", "RB / B"};
+  const float px = std::floor(std::min(side * 0.6f, wh * 0.3f) / 8.f);   // (a whole number of screen pixels a dot)
+  if (px < 1) return;
+  // the buttons above the bat, as big as the bar allows
+  const float unit = std::max(1.f, std::floor(std::min(wh / 110.f, side * 0.85f / pixfont::TextWidth("LB / A", 1.f))));
+  SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
+  for (int s = 0; s < 2; ++s) {
+    const float cx = s == 0 ? side / 2.f : ww - side / 2.f, cy = wh / 2.f;
+    const float x0 = std::floor(cx - px * 4), y0 = std::floor(cy - px * 4);
+    SDL_SetRenderDrawColor(ren, 200, 200, 210, 150);
+    for (int r = 0; r < 8; ++r)
+      for (int c = 0; c < 8; ++c)
+        if (kBats[s][r] & (0x80 >> c)) {
+          const SDL_FRect d{x0 + c * px, y0 + r * px, px, px};
+          SDL_RenderFillRect(ren, &d);
+        }
+    pixfont::Text(ren, labels[s], cx, y0 - unit * 12.f, unit, pixfont::Col{1.f, 1.f, 1.f}, 1.f);
+  }
+}
+
 // Deflex V's skill question (line 3010's INPUT, 1 = expert - 20 = easy; owner 2026-12-14): a number typed at it
 // (10, or the last one chosen), up / down step it - deleted and typed again, held: repeating - and A enters it.
 void DeflexSkill(uint32_t pad_held) {
@@ -3867,6 +3904,7 @@ int main(int argc, char** argv) {
       SDL_SetTextureScaleMode(tex, sharp ? SDL_SCALEMODE_NEAREST : SDL_SCALEMODE_LINEAR);
       if (use_crt) crt::DrawPicture(ren, tex, dst, float(tw / sc), float(th / sc));   // (finer: supersampled)
       else SDL_RenderTexture(ren, tex, nullptr, &dst);
+      DeflexHelpers(ren, dst, ww, wh);
     }
     (void)crt_scene;
     if (ml_paused) {   // (the picture stays as it stopped; a dark band across the middle with the word)

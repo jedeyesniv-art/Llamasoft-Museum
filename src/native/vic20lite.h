@@ -68,6 +68,8 @@ void SetPassClock(uint16_t pc, int cycles, double scale = 1.0);
 // The same for a BASIC game (line 0: off): a pass starts each time BASIC comes to `line` (its current line, $39 / $3A);
 // its share follows the game - the mean of its last 64 passes (starting at `cycles`), times scale. A pass that runs
 // long (Deflex V's moving target redrawn every few passes) no longer holds the picture up: the time is spread out.
+// A pass clock's share stretched pass by pass: fn, asked as each pass starts, gives that pass's factor (nullptr: none).
+void SetPassStretch(double (*fn)());
 void SetPassLine(uint16_t line, int cycles, double scale = 1.0);
 
 // Testing: every pass of the loop at `pc` (0: off) reported with its CPU cycles (free routines included) and the frame.

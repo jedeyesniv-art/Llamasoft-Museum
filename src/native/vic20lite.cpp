@@ -48,6 +48,7 @@ struct State {
   uint8_t free_sp;
   bool pass_on;          // the pass clock is counting (the game is in its main loop)
   uint64_t pass_mt;      // machine time at the last pass's start
+  double pass_stretch;   // this pass's share times this (SetPassStretch; 1 = none)
   int pass_real;         // CPU cycles since then
   uint16_t pass_line;    // (a BASIC game's pass: SetPassLine) the line BASIC was on at the last instruction
   int pass_hist[64];     // (following) the last passes' CPU cycles, their sum, how many
@@ -77,12 +78,14 @@ uint16_t g_pass_pc = 0;  // SetPassClock
 int g_pass_cycles = 0;
 double g_pass_scale = 1.0;
 uint16_t g_pass_line = 0;   // SetPassLine: a BASIC game's pass starts when BASIC reaches this line (0: off)
+double (*g_pass_stretch)() = nullptr;   // SetPassStretch: asked as each pass starts
 constexpr int kPassOut = 16000;   // CPU cycles without a pass: out of the main loop (title, explosion, level change)
 constexpr int kPassOutLine = 400000;   // (a BASIC game: its passes are long)
 // A pass's share: fixed, or (a BASIC game's line) the mean of its last passes times the speed scale.
 int PassShare() {
-  if (!g_pass_line || g.pass_n == 0) return int(g_pass_cycles * g_pass_scale + 0.5);
-  return int(double(g.pass_sum) / g.pass_n * g_pass_scale + 0.5);
+  const double k = g_pass_scale * (g.pass_stretch > 0 ? g.pass_stretch : 1.0);
+  if (!g_pass_line || g.pass_n == 0) return int(g_pass_cycles * k + 0.5);
+  return int(double(g.pass_sum) / g.pass_n * k + 0.5);
 }
 // $900F (screen / border colour, reverse) through the frame, raster line by line: a game changing it while the picture
 // is drawn (Laser Zone's start-of-game flash: stripes) shows it on the lines drawn after the change. Rebuilt each frame;
@@ -536,6 +539,7 @@ void RunFrame() {
       g.pass_on = true;
       g.pass_mt = g.mt;
       g.pass_real = 0;
+      g.pass_stretch = g_pass_stretch ? g_pass_stretch() : 1.0;
     }
     if (g_free_pc && g.cpu.pc == g_free_pc) {
       g.in_free = true;
@@ -576,6 +580,8 @@ void SetPassClock(uint16_t pc, int cycles, double scale) {
   g_pass_cycles = cycles;
   g_pass_scale = scale;
 }
+void SetPassStretch(double (*fn)()) { g_pass_stretch = fn; }
+
 void SetPassLine(uint16_t line, int cycles, double scale) {
   if (line != g_pass_line) g.pass_on = false, g.pass_n = 0, g.pass_sum = 0, g.pass_ring = 0;
   g_pass_line = line;
