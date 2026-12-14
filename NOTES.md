@@ -1749,7 +1749,16 @@ audit*.py (program hashes / shared bytes), states compared in memory (C64MEM), p
   eeproms, save states, T3K progress / scores / settings, TxK (vita3k\ux0 savedata) and its PC beta (txk_pc, settings,
   states), the scores backup. Left out: arcade Tempest's settings and MAME folder, the old launcher's settings, logs,
   .bak files and the Syncthing sync-conflict copies. 170 files, 330 MB.
-- Not yet: the T3K disc compression offer (its launcher's t3k_compress, libsndfile beside the programs already) (C:\JohnGames\TempestCollection\userdata,
+- T3K disc compression offer (owner 2026-12-14): the Tempest launcher's, in ttiles::DiscOffer (t3k_compress.cpp +
+  stb_vorbis built into llamasoft.exe; libsndfile_x64.dll from build\tempest). Starting Tempest 3000 with an .iso /
+  .mdf / .img and no .nuz (the first of the game folders with either): "compress?" (A yes, B no = never again:
+  t3k_offer_compress), the progress (B cancels), then "delete the image?" (t3k_offer_delete), then the game. Back menu:
+  "Compress the Tempest 3000 disc" while an image is uncompressed (asks again, starts nothing). Test switch
+  --disc-test=<answers> [--disc-shots=<prefix>] (y / n / c; exits instead of starting the game).
+  Checked with C:\Tempest2k's .iso copied to build\tempest\game (removed after): yy - 743 MB -> 195.5 MB in 33 s,
+  t3k_disc_warm_test passes on it (19 tracks, warm = cold), the .iso deleted, the game would start; the result is the
+  owner's .nuz to the byte except the Ogg pages' serial numbers and checksums (random per encode); yc - cancelled,
+  only the .iso left; n - the game starts, never asked again; only the .nuz there - no question. (C:\JohnGames\TempestCollection\userdata,
   not copied).
 - Mosaic (owner 2026-12-14): 12 columns x 6 rows on 16:9 - all 66 games on one screen, no scrolling. Grid and mosaic
   take their columns from the width as on 16:9 even on 16:10 / 4:3 ("deeper, not narrower"): max(w/h, 16/9).

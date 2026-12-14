@@ -5,6 +5,7 @@
 // and its card (the Tempest launcher's INFO text) for the info panel. Built into llamasoft.exe only.
 #pragma once
 #include <filesystem>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -36,5 +37,30 @@ struct Command {
 // What to run for that version. The PC beta: its helper copied into the game copy, the Wine overrides set, a start
 // log in build\tempest\userdata\logs\txk_pc_start.log. false + *error: can't.
 bool Prepare(const std::filesystem::path& base, const char* id, const char* version, Command* out, std::string* error);
+
+// Tempest 3000's disc offer (the Tempest launcher's, owner 2026-12-14): on starting Tempest 3000 with an uncompressed
+// image (.iso / .mdf / .img) and no .nuz, ask to compress it (743 -> ~196 MB: the music as Ogg Vorbis, t3k_compress),
+// show the progress, then ask to delete the image. "No" on starting = never asked again (settings t3k_offer_compress /
+// t3k_offer_delete, the launcher's); the Back menu's "Compress the Tempest 3000 disc" asks again any time.
+class DiscOffer {
+ public:
+  DiscOffer();
+  ~DiscOffer();
+  // On starting Tempest 3000 (on_start) or from the menu: true = a question is up (the game waits for it).
+  bool Begin(const std::filesystem::path& base, bool on_start);
+  bool Up() const;
+  bool CanCompress(const std::filesystem::path& base) const;   // an image there and no .nuz (the menu's item)
+  // A (yes) / B (no; while compressing: cancel). Each frame: Update. Both return true when the game should start now
+  // (the questions came up on starting it and are over).
+  bool Answer(bool yes);
+  bool Update();
+  // What to draw (lview::DrawPrompt): title, lines, buttons, progress (-1: none). Only when Up().
+  void Prompt(std::string* title, std::vector<std::string>* lines, std::string* buttons, float* progress) const;
+  std::string TakeMessage();   // a line for the launcher's message ("" = none)
+
+ private:
+  struct State;
+  std::unique_ptr<State> s_;
+};
 
 }  // namespace ttiles

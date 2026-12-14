@@ -76,10 +76,13 @@ target_link_libraries(retro8 PRIVATE common zlib_inflate m6502 resid altirraos o
 # llamasoft.exe (the collection's exe in the play folder, named in src/collection.h): the launcher - picks a game
 # and starts its program (retro8.exe --game=<version>), another collection's, or Steam.
 add_executable(llamasoft WIN32 src/launcher.cpp src/launcher_view.cpp src/launcher_sound.cpp src/launcher_win.cpp
-               src/catalogue.cpp src/games8.cpp src/steam_shortcut.cpp src/unzip.cpp src/minotaur/minotaur.cpp src/lightsynth/ls_tiles.cpp src/tempest/tempest_tiles.cpp
+               src/catalogue.cpp src/games8.cpp src/steam_shortcut.cpp src/unzip.cpp src/minotaur/minotaur.cpp src/lightsynth/ls_tiles.cpp src/tempest/tempest_tiles.cpp src/tempest/t3k_compress.cpp src/tempest/t3k_runtime/stb_vorbis.c
                third_party/qrcodegen/qrcodegen.cpp res/collection.rc
                res/utf8.manifest)
 target_link_libraries(llamasoft PRIVATE common zlib_inflate winmm advapi32 ws2_32)
+target_include_directories(llamasoft PRIVATE src/tempest/t3k_runtime)   # stb_vorbis.c: T3K disc compression's check
+set_source_files_properties(src/tempest/t3k_runtime/stb_vorbis.c TARGET_DIRECTORY llamasoft
+                            PROPERTIES COMPILE_OPTIONS "-Wno-tautological-compare")   # (stb's own code)
 
 # Llamasoft on the Atari: llamatron.exe and d2k.exe (cmake/atari.cmake)
 enable_language(RC)

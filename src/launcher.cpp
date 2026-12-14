@@ -27,6 +27,9 @@
 // steam:// links instead of opening them. --game-menu-at=S: a hosted game's menu (Gridrunner iOS) opens S seconds
 // after it starts; with --shot the menu is saved after 60 frames and "Return to launcher" chosen (environment
 // LAUNCHER_GAME_MENU_ACTION=resume / restart: that instead).
+// --disc-test=<answers> (Tempest 3000's disc offer): starts the selected game; each question is answered after 30
+// frames by the next letter (y = A, n = B, c = B two seconds into the compression), a shot of each saved first
+// (--disc-shots=<prefix>: <prefix>N.bmp); exits instead of starting the game, saying what happened on stderr.
 // --steam-button presses Y at start (logs the result); LAUNCHER_STEAM_NOT_RUNNING=1 never closes the real Steam.
 // Keys: Left / Right choose, Up / Down the version, Enter / A start, Y (keyboard S) add to Steam with its library
 // art (Steam is closed for it and started again; in Steam already: the art again), F11 fullscreen, Esc / Back
@@ -362,7 +365,7 @@ void SDLCALL OnExePicked(void*, const char* const* files, int) {
 // The launcher menu's own actions (menu::Update returns them).
 // kPickOwn + k: choose kSteamHelpers[k]'s program from elsewhere; kSteamAgain + k: Steam's again.
 enum LauncherAction : int { kPickOwn = menu::kGameAction + 10, kSteamAgain = menu::kGameAction + 30,
-                            kAddToSteam = menu::kGameAction + 50 };
+                            kAddToSteam = menu::kGameAction + 50, kCompressT3k = menu::kGameAction + 70 };
 
 // The folders a helper goes into: the game's program folder - Tempest 4000's two (Steam's install has Win10 and
 // Win7-8, each with Tempest4000.exe; a copy from elsewhere is laid out the same way when its program's folder is one
@@ -1243,7 +1246,8 @@ bool SDLCALL MessageHook(void*, MSG* msg) {
 }  // namespace
 
 int main(int argc, char** argv) {
-  std::string shot, autostart;
+  std::string shot, autostart, disc_test, disc_shots;
+  bool disc_testing = false;
   std::vector<std::string> sets;
   int select_arg = -1, menu_test = 0;
   double game_menu_at = -1;   // tests: the hosted game's menu opens this many seconds after it starts
@@ -1252,6 +1256,8 @@ int main(int argc, char** argv) {
     const std::string a = argv[i];
     if (a.rfind("--shot=", 0) == 0) shot = a.substr(7);
     else if (a.rfind("--autostart=", 0) == 0) autostart = a.substr(12);
+    else if (a.rfind("--disc-test=", 0) == 0) disc_test = a.substr(12), disc_testing = true;
+    else if (a.rfind("--disc-shots=", 0) == 0) disc_shots = a.substr(13);
     else if (a.rfind("--select=", 0) == 0) select_arg = std::atoi(a.c_str() + 9);
     else if (a == "--menu") menu_test = 1;
     else if (a == "--menu=all") menu_test = 2;
@@ -1281,7 +1287,7 @@ int main(int argc, char** argv) {
   fs::create_directories(udir);
   // A log (userdata/logs/launcher.log; the last run's kept): what happened around a game - found, its menu, ended.
   // Not in tests (--autostart / --shot read stderr themselves).
-  if (autostart.empty() && shot.empty()) runlog::Start(udir, "launcher");
+  if (autostart.empty() && shot.empty() && disc_test.empty()) runlog::Start(udir, "launcher");
   settings::SetDefaultText(kDefaults);
   settings::Load((udir / "launcher_settings.txt").string());
   SeedCollectionSettings(base);
@@ -1829,6 +1835,14 @@ int main(int argc, char** argv) {
     lsound::Move(g.id);
     message.clear();
   };
+  // Tempest 3000's disc offer (the Tempest fold): compress an .iso on starting it, then delete it (ttiles::DiscOffer)
+  ttiles::DiscOffer disc_offer;
+  int disc_game = -1;
+  auto t3k_tile = [&] {
+    for (int k = 0; k < int(games.size()); ++k)
+      if (!std::strcmp(games[k].id, "t3k")) return k;
+    return -1;
+  };
   auto request_start = [&](int i) {
     if (pending >= 0) return;
     const Game& g = games[i];
@@ -1861,6 +1875,10 @@ int main(int argc, char** argv) {
       message = "put " + g.missing[k] + " in the game folder";
       return;
     }
+    if (!std::strcmp(g.id, "t3k") && disc_offer.Begin(base, true)) {   // its questions first; it starts after
+      disc_game = i;
+      return;
+    }
     go(i, LastChoice(g));
   };
 
@@ -1884,6 +1902,7 @@ int main(int argc, char** argv) {
     // Add to Steam (was Y; owner 2026-12-14: used once, so here): this program as a non-Steam game, or its art again
     if (!shortcut.config.empty() && fs::exists(steam_art) && (shortcut.found || !lwin::UnderWine()))
       p.Button(shortcut.found ? "Steam library art again" : "Add the collection to Steam", kAddToSteam, true);
+    p.Button("Compress the Tempest 3000 disc", kCompressT3k, true)->when = [&] { return disc_offer.CanCompress(base); };
     p.Choice("Background motion", "motion", {"full", "reduced", "still"}, {"Full", "Reduced", "Still"});
     p.Choice("Hide games that can't start here", "hide_missing", {"0", "1"}, {"Off", "On"});
     AddGr2018Settings(p);   // (the Gridrunner Collection's sections: its Steam games' helper settings)
@@ -2399,7 +2418,9 @@ int main(int argc, char** argv) {
         if (ls_drop.Start(base, fs::path(std::u8string(reinterpret_cast<const char8_t*>(e.drop.data))))) message = "TAKING IT IN...";
         else message = "DROP VLM-2'S nuon.zip OR NEON'S dash.xex HERE";
       } else if (e.type == SDL_EVENT_GAMEPAD_ADDED) SDL_OpenGamepad(e.gdevice.which);
-      else if (menu::IsOpen()) {   // the menu reads the held state itself (below); Start closes the filter
+      else if (disc_offer.Up() && !menu::IsOpen()) {   // Tempest 3000's disc question: A yes, B no / cancel
+        if ((ok || cancel) && disc_offer.Answer(ok) && disc_game >= 0) go(disc_game, LastChoice(games[disc_game]));
+      } else if (menu::IsOpen()) {   // the menu reads the held state itself (below); Start closes the filter
         if (filter_open && (b == SDL_GAMEPAD_BUTTON_START || (sc == SDL_SCANCODE_TAB && !e.key.repeat))) menu::Close();
       } else {
         const lview::Layout lay = lview::GetLayout();
@@ -2445,6 +2466,11 @@ int main(int argc, char** argv) {
         case menu::kQuit: running = false; break;
         case menu::kToggleFullscreen: toggle_fullscreen(); break;
         case kAddToSteam: steam_button(); break;
+        case kCompressT3k:
+          menu::Close();
+          disc_game = t3k_tile();
+          disc_offer.Begin(base, false);
+          break;
         case kClearFilter:
           settings::Save("filter_series", "");
           settings::Save("filter_decade", "");
@@ -2554,7 +2580,16 @@ int main(int argc, char** argv) {
       ls_drop.Clear();
       reload_games();
     }
+    if (disc_offer.Update() && disc_game >= 0) go(disc_game, LastChoice(games[disc_game]));   // compressed: play
+    if (std::string m = disc_offer.TakeMessage(); !m.empty()) message = m, reload_games();
     lview::Draw(ren, sel, shot.empty() ? dt : 1.0 / 60, message);
+    if (disc_offer.Up()) {
+      std::string title, buttons;
+      std::vector<std::string> lines;
+      float progress = -1.f;
+      disc_offer.Prompt(&title, &lines, &buttons, &progress);
+      lview::DrawPrompt(ren, disc_game >= 0 ? disc_game : sel, title, lines, buttons, progress);
+    }
     {
       int ow = 0, oh = 0;
       SDL_GetRenderOutputSize(ren, &ow, &oh);
@@ -2562,6 +2597,41 @@ int main(int argc, char** argv) {
       menu::DrawToast(ren, ow, oh, SDL_GetTicksNS());
     }
     ++frames;
+    if (disc_testing) {   // (tests: --disc-test)
+      static int asked = 0, in_q = 0, shots = 0;
+      static std::string last_title;
+      if (frames == 2) request_start(sel);
+      if (disc_offer.Up()) {
+        std::string title, buttons;
+        std::vector<std::string> lines;
+        float progress = -1.f;
+        disc_offer.Prompt(&title, &lines, &buttons, &progress);
+        if (title != last_title) {
+          last_title = title, in_q = 0;
+          std::fprintf(stderr, "disc test: %s%s%s\n", title.c_str(), lines.empty() ? "" : " - ",
+                       lines.empty() ? "" : lines[0].c_str());
+        }
+        ++in_q;
+        if (in_q == 20 && !disc_shots.empty()) {
+          if (SDL_Surface* img = SDL_RenderReadPixels(ren, nullptr)) {
+            SDL_SaveBMP(img, (disc_shots + std::to_string(++shots) + ".bmp").c_str());
+            SDL_DestroySurface(img);
+          }
+        }
+        const bool compressing = progress >= 0.f;
+        const char want = asked < int(disc_test.size()) ? disc_test[asked] : 0;
+        if (want && ((!compressing && in_q == 30 && want != 'c') || (compressing && want == 'c' && in_q == 120))) {
+          ++asked;
+          std::fprintf(stderr, "disc test: answer %c\n", want);
+          if (disc_offer.Answer(want == 'y') && disc_game >= 0) go(disc_game, LastChoice(games[disc_game]));
+        }
+        if (compressing && in_q % 600 == 0) std::fprintf(stderr, "disc test: %s %.0f%%\n", lines[0].c_str(), progress * 100);
+      } else if (frames > 2) {
+        if (const std::string m = message; !m.empty()) std::fprintf(stderr, "disc test: message: %s\n", m.c_str());
+        std::fprintf(stderr, "disc test: %s\n", pending >= 0 ? "the game would start now" : "no question up; nothing starts");
+        running = false;
+      }
+    }
     if (!shot.empty() && frames >= 90) {
       if (SDL_Surface* img = SDL_RenderReadPixels(ren, nullptr)) {
         SDL_SaveBMP(img, shot.c_str());

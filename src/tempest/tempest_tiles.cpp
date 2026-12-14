@@ -12,6 +12,8 @@
 #include <fstream>
 
 #include "../launcher_win.h"
+#include "../settings.h"
+#include "t3k_compress.h"
 #include "vita_pkg.h"
 
 namespace fs = std::filesystem;
@@ -469,6 +471,167 @@ bool Prepare(const fs::path& base, const char* id, const char* version, Command*
   out->window = vr ? L"TxK-Stereo-Capture.exe" : L"TxK-Desktop.exe";
   (void)error;
   return true;
+}
+
+// ---- Tempest 3000's disc offer (the Tempest launcher's questions, as they were) ----
+namespace {
+struct T3kDisc { fs::path iso, nuz; };
+// The image and the .nuz beside it, in the first folder (as t3k.exe searches) that has either.
+T3kDisc FindT3kDisc(const fs::path& base) {
+  for (const fs::path& d : GameDirs(base)) {
+    std::error_code ec;
+    fs::path iso, nuz;
+    for (auto& e : fs::directory_iterator(d, ec)) {
+      const std::string ext = Lower(e.path().extension().string());
+      const std::string name = Lower(e.path().filename().string());
+      if (name.find("tempest") == std::string::npos && name.find("t3k") == std::string::npos) continue;
+      if (name.rfind("._", 0) == 0) continue;   // macOS metadata (AppleDouble) beside a copied file
+      if ((ext == ".iso" || ext == ".mdf" || ext == ".img") && (iso.empty() || ext == ".iso")) iso = e.path();
+      if (ext == ".nuz") nuz = e.path();
+    }
+    if (!iso.empty()) return {iso, fs::path(iso).replace_extension(".nuz")};
+    if (!nuz.empty()) return {{}, nuz};
+  }
+  return {};
+}
+}  // namespace
+
+enum class Ask { None, Compress, Compressing, Delete };
+struct DiscOffer::State {
+  Ask ask = Ask::None;
+  bool on_start = true;
+  T3kDisc disc;
+  bool iso = false, nuz = false;
+  double iso_mb = 0;
+  int links = 1;
+  fs::path sndfile;
+  std::unique_ptr<t3kc::Job> job;
+  std::string message;
+  void Look(const fs::path& base) {
+    disc = FindT3kDisc(base);
+    std::error_code ec;
+    iso = !disc.iso.empty() && fs::exists(disc.iso, ec);
+    nuz = !disc.nuz.empty() && fs::exists(disc.nuz, ec);
+    if (iso) {
+      iso_mb = double(fs::file_size(disc.iso, ec)) / 1e6;
+      links = t3kc::LinkCount(disc.iso);
+    }
+    sndfile = TempestDir(base) / "libsndfile_x64.dll";
+  }
+};
+
+DiscOffer::DiscOffer() : s_(std::make_unique<State>()) {}
+DiscOffer::~DiscOffer() = default;
+bool DiscOffer::Up() const { return s_->ask != Ask::None; }
+
+bool DiscOffer::CanCompress(const fs::path& base) const {
+  if (s_->ask != Ask::None) return false;
+  State look;
+  look.Look(base);
+  return look.iso && !look.nuz;
+}
+
+bool DiscOffer::Begin(const fs::path& base, bool on_start) {
+  if (s_->ask != Ask::None) return true;
+  s_->Look(base);
+  s_->on_start = on_start;
+  if (s_->iso && !s_->nuz && (!on_start || settings::Num("t3k_offer_compress", 1) != 0)) s_->ask = Ask::Compress;
+  else if (s_->iso && s_->nuz && on_start && settings::Num("t3k_offer_delete", 1) != 0) s_->ask = Ask::Delete;
+  return s_->ask != Ask::None;
+}
+
+bool DiscOffer::Answer(bool yes) {
+  State& s = *s_;
+  if (s.ask == Ask::Compress) {
+    if (yes) {
+      s.job = std::make_unique<t3kc::Job>();
+      t3kc::Start(s.job.get(), s.disc.iso, s.disc.nuz, s.sndfile);
+      s.ask = Ask::Compressing;
+      return false;
+    }
+    s.ask = Ask::None;
+    if (s.on_start) settings::Save("t3k_offer_compress", "0");
+    return s.on_start;
+  }
+  if (s.ask == Ask::Compressing) {
+    if (!yes && s.job) s.job->cancel = true;
+    return false;
+  }
+  if (s.ask == Ask::Delete) {
+    if (yes) {
+      std::error_code ec;
+      fs::remove(s.disc.iso, ec);
+      s.message = ec ? "could not delete the disc image: " + ec.message() : "deleted " + Utf8(s.disc.iso.filename());
+      if (!ec && Lower(s.disc.iso.extension().string()) == ".mdf") {   // its .mds (the layout) is no use alone
+        std::error_code ec2;
+        fs::remove(fs::path(s.disc.iso).replace_extension(".mds"), ec2);
+      }
+    } else if (s.on_start) {
+      settings::Save("t3k_offer_delete", "0");
+    }
+    s.ask = Ask::None;
+    return s.on_start;
+  }
+  return false;
+}
+
+bool DiscOffer::Update() {
+  State& s = *s_;
+  if (s.ask != Ask::Compressing || !s.job || s.job->phase != 3) return false;
+  s.job->worker.join();
+  const bool ok = s.job->ok;
+  std::string err;
+  {
+    std::lock_guard<std::mutex> l(s.job->m);
+    err = s.job->error;
+  }
+  s.job.reset();
+  if (ok) {
+    s.nuz = true;
+    if (!s.on_start || settings::Num("t3k_offer_delete", 1) != 0) {
+      s.ask = Ask::Delete;
+      return false;
+    }
+    s.ask = Ask::None;
+    return s.on_start;
+  }
+  s.ask = Ask::None;
+  s.message = "Tempest 3000 disc not compressed: " + err;
+  return false;   // (failed or cancelled: the game does not start; A again plays the image)
+}
+
+void DiscOffer::Prompt(std::string* title, std::vector<std::string>* lines, std::string* buttons,
+                       float* progress) const {
+  const State& s = *s_;
+  char mb[96];
+  *progress = -1.f;
+  if (s.ask == Ask::Compress) {
+    std::snprintf(mb, sizeof mb, "%.0f MB -> ABOUT %.0f MB", s.iso_mb, s.iso_mb * 0.263);
+    *title = "COMPRESS THE TEMPEST 3000 DISC?";
+    *lines = {mb, "THE MUSIC BECOMES OGG VORBIS (ABOUT 260 KBPS).", "THE GAME ITSELF IS UNCHANGED. IT TAKES A MINUTE OR TWO."};
+    *buttons = s.on_start ? "A  COMPRESS          B  NO - DON'T ASK AGAIN" : "A  COMPRESS          B  NOT NOW";
+  } else if (s.ask == Ask::Compressing && s.job) {
+    const int ph = s.job->phase, done = s.job->tracks_done, n = s.job->tracks;
+    std::snprintf(mb, sizeof mb, "MUSIC TRACK %d OF %d", std::min(done + 1, n), n);
+    *title = "COMPRESSING TEMPEST 3000...";
+    *lines = {ph == 0 ? std::string(mb) : ph == 1 ? "WRITING THE NEW DISC..." : "CHECKING IT..."};
+    *buttons = "B  CANCEL";
+    *progress = 0.9f * done / float(n) + (ph >= 1 ? 0.05f : 0.f) + (ph >= 2 ? 0.05f : 0.f);
+  } else if (s.ask == Ask::Delete) {
+    std::snprintf(mb, sizeof mb, "DELETING IT FREES %.0f MB.", s.iso_mb);
+    const std::string frees = s.links > 1
+        ? "IT HAS " + std::to_string(s.links - 1) + " MORE NAME(S) ON THIS DISK: DELETING THIS ONE FREES NOTHING."
+        : std::string(mb);
+    *title = "DELETE THE ORIGINAL DISC IMAGE?";
+    *lines = {Utf8(s.disc.iso.filename()), "THE COMPRESSED DISC IS PLAYED EITHER WAY.", frees};
+    *buttons = s.on_start ? "A  DELETE          B  KEEP IT - DON'T ASK AGAIN" : "A  DELETE          B  KEEP IT";
+  }
+}
+
+std::string DiscOffer::TakeMessage() {
+  std::string m;
+  m.swap(s_->message);
+  return m;
 }
 
 }  // namespace ttiles
