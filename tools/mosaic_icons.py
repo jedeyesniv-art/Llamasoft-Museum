@@ -66,8 +66,8 @@ STFIRE = ['--press=%d:j1fire:8' % f for f in range(200, 3600, 250)] + \
          ['--press=%d:Space:6' % f for f in (400, 1200)] + ['--press=%d:Return:6' % f for f in (460, 1260)]
 ST_SPRITES = {
     'llamatron': ('TRON1MEG.PRG', STFIRE, 3600, (160, 105)),                       # the llama
-    # (owner 2026-12-14: the ship sprite; in play it dies in a blaze - the same sprite on the title, its star left out)
-    'andes_attack_st': ('ANDES.BOY', STFIRE, 1800, (155, 42), dict(box=(128, 35, 190, 50))),
+    # (andes_attack_st: owner 2026-12-14, the ship carrying a llama, facing right - its own tool, tools/andes_st_icon.py,
+    # from the title's ship (ANDES.BOY frame 1800) and the owner's capture of play)
     # (owner 2026-12-14: the player's ship - clicks start a game; GET READY shows it alone)
     'photon_storm': ('PHOTON.YAK', ['--press=%d:mleft:6' % f for f in range(1500, 2400, 150)] +
                      ['--press=%d:j1fire:6' % f for f in range(2500, 3900, 200)], 3900, (160, 120),

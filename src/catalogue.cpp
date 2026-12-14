@@ -317,6 +317,15 @@ const std::vector<std::string>& HowTo(const std::string& id) {
         "with the right stick (or hold A + stick) into things. Get ZAP to zero, then walk into the warpgate. Y aborts.",
         "Many waves are puzzles: ZAP isn't always \"kill everything\". Lose Mama and the game's over. For a gentle "
         "first game, X on the title to the goat, then SHIELDS 9 and GEN RATE 9."}},
+      {"mino_rescue_vr",
+       {"SHOOT THE ROCKS, COLLECT THE MINOTAURS. The level ends when every rock is gone and every minotaur is "
+        "picked up - before they fall into the sun.",
+        "Left stick: steer and thrust - the ship turns to where you push, and pushing further goes faster. It fires "
+        "by itself.",
+        "LT brakes - a full pull holds you still while the stick still turns you. RT boosts, up to 40% faster.",
+        "Right stick: left / right rolls the camera, up / down zooms. Click it to level the camera and unzoom.",
+        "Menus: look at an option (the stick moves the view) to highlight it, then look at OK. Back: our menu - speed, "
+        "view, crosshair."}},
   };
   for (const auto& h : kHowTo)
     if (h.first == id) return h.second;

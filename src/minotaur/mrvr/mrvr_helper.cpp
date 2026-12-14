@@ -190,6 +190,7 @@ using XGetFn = DWORD(WINAPI*)(DWORD, XPad*);
 XGetFn g_xget = nullptr;
 bool g_have_pad = false;
 float g_lx = 0, g_ly = 0, g_rx = 0, g_ry = 0;   // -1..1, up positive
+float g_lt = 0, g_rt = 0;                       // the triggers, 0..1 (LT the brake, RT the boost)
 WORD g_buttons = 0;
 float g_test_x = 0, g_test_y = 0, g_test_rx = 0;
 bool g_test = false;
@@ -219,6 +220,7 @@ void ReadPad() {
   }
   g_have_pad = false;
   g_buttons = 0;
+  g_lt = g_rt = 0;
   for (DWORD i = 0; i < 4; ++i) {
     XPad st{};
     if (g_xget(i, &st) != 0) continue;
@@ -226,6 +228,7 @@ void ReadPad() {
     g_lx = st.lx / 32767.f; g_ly = st.ly / 32767.f;
     g_rx = st.rx / 32767.f; g_ry = st.ry / 32767.f;
     g_buttons = st.buttons;
+    g_lt = st.lt / 255.f; g_rt = st.rt / 255.f;
     if (std::fabs(g_lx) > 0.3f || std::fabs(g_ly) > 0.3f || st.buttons) break;   // the first pad in use
   }
 }
@@ -282,8 +285,14 @@ float g_held_manual = 0;            // ... when the left stick was pushed
 float g_top_speed = 0;              // the game's own top speed (ship + 0x198d: 0.02), read from the first ship
 int g_ship_frame = -100;
 void* g_ship = nullptr;
+constexpr int kGraceFrames = 120;   // the invincible moment after a life (2 s at 60)
+int g_grace_until = 0;
 
-bool InPlay() { return g_ship && g_frame - g_ship_frame <= 2; }
+// The ship's state (+0xfb): 0 flying, 1 dying, 2 coming back in after a life (at the view's middle, from depth 0 out to
+// its shell), 3 game over (owner 2026-12-14: "stuck ... we can't select an option" - the game over screen's options are
+// picked by looking, so it is not play: the stick moves the view again).
+int ShipState() { return g_ship ? At<int>(g_ship, 0xfb) : -1; }
+bool InPlay() { return g_ship && g_frame - g_ship_frame <= 2 && ShipState() != 3; }
 bool PadPlay() { return g_pad_used && InPlay(); }
 
 void __fastcall ShipUpdate(void* ship, void*) {
@@ -298,7 +307,19 @@ void __fastcall ShipUpdate(void* ship, void*) {
       g_top_speed = At<float>(ship, 0x198d);
       Log("top speed %.4f\n", g_top_speed);
     }
-    if (g_top_speed > 0) At<float>(ship, 0x198d) = g_top_speed * 0.6f * g_speed;
+    // The top speed (ship + 0x198d: the game holds the ship's speed to it, scaling it down when over), from the menu's
+    // slider, and the triggers (owner 2026-12-14: "the original game had no real speed limit, so you sometimes need a
+    // boost or the ability to hold in place"): LT brakes, analog - a full pull holds the ship still, the stick still
+    // turning it (its heading is the stick's, not its motion's); RT boosts up to 40% more, on a curve (t^2). Braking
+    // takes speed off over about 1/3 s rather than at once (the cap only falls a step below the speed each frame).
+    if (g_top_speed > 0) {
+      const float lt = g_lt < 0.05f ? 0.f : (g_lt - 0.05f) / 0.95f, rt = g_rt < 0.05f ? 0.f : (g_rt - 0.05f) / 0.95f;
+      const float base = g_top_speed * 0.6f * g_speed;
+      const float target = base * (1 - lt) * (1 + 0.4f * rt * rt);
+      const float v = static_cast<float>(std::sqrt(At<double>(ship, 0x1c) * At<double>(ship, 0x1c) +
+                                                   At<double>(ship, 0x24) * At<double>(ship, 0x24)));
+      At<float>(ship, 0x198d) = target >= v ? target : std::fmax(target, v - base * 0.15f);
+    }
     float m = std::sqrt(g_lx * g_lx + g_ly * g_ly);
     if (m > 1) m = 1;
     if (m > g_dead) {
@@ -328,8 +349,10 @@ void __fastcall ShipUpdate(void* ship, void*) {
       float want = std::atan2(ey, ex);
       if (!g_heading_set) { g_heading = want; g_heading_set = true; }
       g_heading = Wrap(g_heading + Wrap(want - g_heading) * g_turn);
+      // analog thrust, curved (owner 2026-12-14: "a mid-push give much less thrust"): 10% at the dead zone's edge,
+      // full at a full push, about 30% at half (was a straight 25% - 100%: 60% at half)
       float t = (m - g_dead) / (1 - g_dead);
-      g_thrust = 0.1f * (0.25f + 0.75f * t);
+      g_thrust = 0.1f * (0.1f + 0.9f * std::pow(t, 2.2f));
       At<float>(pad, 2) = std::cos(g_heading);
       At<float>(pad, 6) = std::sin(g_heading);
     } else {
@@ -340,8 +363,11 @@ void __fastcall ShipUpdate(void* ship, void*) {
     // Shots go from the ship toward the cursor (engine + 0x39c / 0x3a0, from ship + 0x111 / + 0xc: the fire at
     // 0x40dea0): the gaze aimed them. Here they go where the ship points, as on iOS (the right stick rolls the
     // camera). The cursor's update sets them again each frame.
+    // (only while flying or coming back: at game over its options read the gaze from these same fields - writing the
+    // aim there left "RETURN" unpickable; owner 2026-12-14)
     const float aim = g_heading;
-    if (g_heading_set) {
+    const int st = At<int>(ship, 0xfb);
+    if (g_heading_set && (st == 0 || st == 2)) {
       At<float>(engine, 0x39c) = static_cast<float>(At<double>(ship, 0x111) + std::cos(aim) * 0.5);
       At<float>(engine, 0x3a0) = static_cast<float>(At<double>(ship, 0xc) + std::sin(aim) * 0.5);
     }
@@ -356,6 +382,12 @@ void __fastcall ShipUpdate(void* ship, void*) {
         At<float>(engine, 0x36c), At<float>(engine, 0x370), At<float>(engine, 0x374));
   }
   g_ship_update(ship);
+  // a moment of invincibility on coming back (owner 2026-12-14: "I died a couple of times while coming back to
+  // life"): 2 s from flying again (state 2 -> 0), hits ignored and the ship blinking
+  static int last_state = -1;
+  const int st = At<int>(ship, 0xfb);
+  if (last_state == 2 && st == 0) g_grace_until = g_frame + kGraceFrames;
+  last_state = st;
 
 }
 
@@ -412,7 +444,9 @@ void __fastcall CursorUpdate(void* cursor, void*) {
   // doesn't spin with it and the stick's directions stay put on the sphere.
   static Vec cam{0, 0, -1}, cam_v{0, 0, 0};
   static bool cam_on = false;
-  if (PadPlay() && At<int>(g_ship, 0xfb) == 0) {
+  // (followed while flying and while coming back in - not only flying: the view stood still as the ship came back at
+  // its middle, then swung across the field to it; owner 2026-12-14: "lost control of the ship and we rotated")
+  if (PadPlay() && (ShipState() == 0 || ShipState() == 2)) {
     // the ship where it is drawn: x2 / y2 (its x plus the world's spin) at its height r (ship + 0x121), from the
     // camera's eye (the game moves the eye a little with the view, a head on a neck: the last LookAt's)
     const float r = static_cast<float>(At<double>(g_ship, 0x121));
@@ -451,8 +485,9 @@ void __fastcall CursorUpdate(void* cursor, void*) {
   if (!PadPlay() && g_pad_used && !g_test) {
     float sx = std::fabs(g_lx) > g_dead ? g_lx : 0;
     float sy = std::fabs(g_ly) > g_dead ? g_ly : 0;
-    yaw = Wrap(yaw - sx * 0.03f);
-    pitch += (g_invert ? -sy : sy) * 0.03f;
+    // (owner 2026-12-14: "super twitchy" - 40% slower than the 0.03 it was)
+    yaw = Wrap(yaw - sx * 0.018f);
+    pitch += (g_invert ? -sy : sy) * 0.018f;
   }
   if (!PadPlay()) {   // (the mouse's limits, outside play; in play the view goes wherever the ship does)
     if (pitch > 1.5393f) pitch = 1.5393f;
@@ -467,6 +502,42 @@ void __fastcall CursorUpdate(void* cursor, void*) {
 // except while a shot (basicShot's vtable slot 2) draws.
 using DrawFn = void(__thiscall*)(void*, void*);
 DrawFn g_shot_draw = nullptr;
+
+// ---- stray rocks (owner 2026-12-14: "all asteroids and minos are gone but the level has not ended ... movement is
+// fighting something"). A rock (astRock, vtable 0x43249c, update slot 1 = 0x416b80) comes in from depth 9 (+0x14, a
+// double) to its settled depth (+0x1941, a float: 6.9-7.2 x 0.15, about 1.05 - the ship's shell), then flies with
+// depth speed (+0x2c, a double) 0: its update turns x / y at the edges and never touches depth. Found in the owner's
+// stuck level: two rocks flying (+0xfb = 1) with depth speeds 0.012 / 0.006, at depths 370 / 204 and going out -
+// unseen, unshootable, and still counted, so the level never ended. A flying rock with a depth speed or off its depth
+// is put back (and logged: what gave it the speed is not yet known).
+using HitFn = void(__thiscall*)(void*, void*);
+HitFn g_ship_hit = nullptr;
+void __fastcall ShipHit(void* ship, void*, void* other) {   // (astShip slot 10, 0x40e1f0: a collision kills it)
+  if (g_frame < g_grace_until && At<int>(ship, 0xfb) == 0) return;
+  g_ship_hit(ship, other);
+}
+DrawFn g_ship_draw = nullptr;
+void __fastcall ShipDraw(void* ship, void*, void* list) {   // (slot 2: blinks while invincible)
+  if (g_frame < g_grace_until && (g_frame / 5) % 2) return;
+  g_ship_draw(ship, list);
+}
+
+ThisFn g_rock_update = nullptr;
+void __fastcall RockUpdate(void* rock, void*) {
+  if (At<int>(rock, 0xfb) == 1) {
+    double& z = At<double>(rock, 0x14);
+    double& vz = At<double>(rock, 0x2c);
+    const float home = At<float>(rock, 0x1941);
+    // (rocks sit a few hundredths either side of it in play - a split's pieces keep their parent's: left alone)
+    if (home > 0.5f && home < 2.f && (vz != 0 || std::fabs(z - home) > 0.5)) {
+      static int logged = 0;
+      if (logged++ < 20) Log("stray rock put back: depth %.3f speed %.5f -> %.3f\n", z, vz, home);
+      z = home;
+      vz = 0;
+    }
+  }
+  g_rock_update(rock);
+}
 float g_trail_size = 24.0f;
 
 void __fastcall ShotDraw(void* shot, void*, void* list) {
@@ -511,6 +582,16 @@ void Install() {
   } else {
     Log("thrust load not where expected\n");
   }
+  g_ship_hit = reinterpret_cast<HitFn>(ship_vt[10]);
+  hook = reinterpret_cast<void*>(&ShipHit);
+  Poke(&ship_vt[10], &hook, sizeof hook);
+  g_ship_draw = reinterpret_cast<DrawFn>(ship_vt[2]);
+  hook = reinterpret_cast<void*>(&ShipDraw);
+  Poke(&ship_vt[2], &hook, sizeof hook);
+  void** rock_vt = reinterpret_cast<void**>(Va(0x43249c));
+  g_rock_update = reinterpret_cast<ThisFn>(rock_vt[1]);
+  hook = reinterpret_cast<void*>(&RockUpdate);
+  Poke(&rock_vt[1], &hook, sizeof hook);
   auto* size_load = reinterpret_cast<uint8_t*>(Va(0x41296d));
   void** shot_vt = reinterpret_cast<void**>(Va(0x432734));
   if (size_load[0] == 0xd9 && size_load[1] == 0x05) {

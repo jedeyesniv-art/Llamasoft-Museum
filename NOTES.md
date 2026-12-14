@@ -1612,8 +1612,10 @@ lwin::FindProcess skips our own process), Project-I (I, Robot); Moose Life unkno
   - From the covers (art/panels, owner's picks): Hellgate (its play is only guns): Cerberus's middle head; Batalyx
     (six games in one): the goat; Mama Llama: Mama's face.
   - Atari ST: llamatron.exe --program=... --headless --press --shot: Llamatron (the llama), Revenge STE (the camel:
-    its yellows / browns + grey outline), Andes Attack ST (the ship sprite, off the title: in play it dies in a
-    blaze), Photon Storm (the ship: --press=N:mleft clicks start a game, GET READY shows it alone), Trip-A-Tron
+    its yellows / browns + grey outline), Andes Attack ST (owner 2026-12-14: the ship carrying a llama, facing
+    right - tools/andes_st_icon.py: the title's ship sprite without its exhaust flame + the llama off the owner's
+    capture of play, art/atari/captures/andes_st_llama_carry.png (git-ignored), sampled on the ST grid in the game's
+    llama orange / yellow, placed as captured, the whole mirrored; the demo never carries one), Photon Storm (the ship: --press=N:mleft clicks start a game, GET READY shows it alone), Trip-A-Tron
     (the llama picture of its title panel, kept whole). Owner's picks 2026-12-14: Defender II = the ship shooting (A
     = fire, tapped; frame 2044, its beam just off the nose; black + lone stars cleared); Hardcore = a red can of
     the "ZONE ONE" spelled in cans after A on the title (a crop: red is the box's commonest colour, which the
@@ -1975,6 +1977,33 @@ module, Deflex V's bat and ball, 3D Labyrinth's corridor.
   - Trails (ship, rocks, shots): 0x412920, a point sprite per trail position sized 24 (0x432ee0, loaded at 0x41296d)
     down to 0; the shader halves it to pixels. basicShot's vtable 0x432734 (draw slot 2).
   - pcursor (vtable 0x4324fc, update slot 1) runs every frame, menus and play: the helper's per-frame hook.
+  - Things: x / y / depth doubles at +4 / +0xc / +0x14, their speeds at +0x1c / +0x24 / +0x2c; state at +0xfb.
+    astRock (vtable 0x43249c, update 0x416b80): state 2 comes in from depth 9 at 0.015 a frame to its settled depth
+    (+0x1941, a float, 6.9-7.2 x 0.15 = about 1.05, the ship's shell), then state 1 flies, its update turning x / y
+    at the edges and never touching depth; each rock's update counts itself into engine + 0x42e / 0x432 (the level
+    waits for them). Saved speeds at +0x194d / 0x1955 / 0x195d (depth 0 at spawn), put back by its slot-10 routine.
+  - Owner 2026-12-14, a stuck level (3?): no rocks or minotaurs on screen, the level never ending. Read from the
+    running game: two rocks in state 1 with depth speeds 0.012 / 0.006 at depths 370 / 204, going out. What gave them
+    the speed is not found yet (no rock code sets it). The helper now hooks the rock's update: a flying rock with a
+    depth speed or more than 0.5 off its settled depth is put back there (logged "stray rock put back", 20 at most;
+    rocks sit a few hundredths either side of it in play - a split's pieces keep their parent's).
+  - astShip states (+0xfb, its update 0x40e590): 0 flying; 1 dying; then a life off (engine + 0x3d2; engine + 0x14
+    set = no loss, and no hits) and 2: back at the view's middle (x = -spin, y = 0), out from depth 0 to its shell, then
+    0; 3 = game over (engine + 0xd66 = 1). Slot 10 = 0x40e1f0, its hit routine (thiscall, the other thing; ret 4):
+    a collision sets state 1. Owner 2026-12-14: game over is not play for the helper (its options are picked by
+    looking: the stick moves the view again); the camera follows the ship in state 2 too (it stood still, then swung
+    across to the ship: "we rotated through the field"); 2 s invincible on flying again (2 -> 0): slot 10 skipped, the
+    ship blinking (slot 2 skipped 5 frames in 10).
+  - Menus pick by gaze: confirmSelector (vtable 0x4330b4, update 0x415630; "RETURN" at game over) reads the cursor at
+    engine + 0x39c / 0x3a0 - the same fields our helper fills with the ship's aim; the ship still updates at game
+    over, so the aim is now written only in states 0 / 2 (game over's RETURN was unpickable). The stick's look off
+    play 0.018 a frame (was 0.03, "super twitchy"). Thrust curved: 0.1 x (0.1 + 0.9 t^2.2) of the push past the
+    dead zone (was 0.25 + 0.75 t; half a push 30%, was 60%).
+  - Triggers (owner 2026-12-14): LT brakes, RT boosts, both through the top speed (ship + 0x198d; the game scales the
+    speed down to it at 0x40eb71 and the like): base x (1 - LT) x (1 + 0.4 RT^2), 5% dead zone each. A full LT holds
+    the ship still while the stick still turns it (mode 3's heading is the stick's). Braking lowers the cap at most
+    0.15 x base a frame below the speed (about 1/3 s from full to still). Info panel: catalogue::HowTo
+    "mino_rescue_vr" (the controls).
 - What the helper does (owner 2026-12-14): starts in the flat view; FOV 80 on the menus (laid out for it), kept at 80
   in play too (setting fov; 80 the owner's choice from their zoom, 2026-12-14); pad: mode 3 fed an iOS-like eased heading (turn 0.2 a frame, the short way) and a thrust from
   the push (dead 0.2, 25-100%); top speed 60% of the game's times the speed setting (owner: "reduce the top speed by
