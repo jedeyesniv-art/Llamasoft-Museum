@@ -65,6 +65,10 @@ void SetFreeRoutine(uint16_t pc);
 // cycles: the title, an explosion) it's the CPU's cycles again.
 // scale: a pass's share times this (the Game speed setting: 1 / speed)
 void SetPassClock(uint16_t pc, int cycles, double scale = 1.0);
+// The same for a BASIC game (line 0: off): a pass starts each time BASIC comes to `line` (its current line, $39 / $3A);
+// its share follows the game - the mean of its last 64 passes (starting at `cycles`), times scale. A pass that runs
+// long (Deflex V's moving target redrawn every few passes) no longer holds the picture up: the time is spread out.
+void SetPassLine(uint16_t line, int cycles, double scale = 1.0);
 
 // Testing: every pass of the loop at `pc` (0: off) reported with its CPU cycles (free routines included) and the frame.
 void SetPassLog(uint16_t pc, void (*log)(uint32_t cpu_cycles, uint32_t frame));

@@ -414,6 +414,18 @@ constexpr int kVr16Pass = 205;   // (the pass log: 209 cycles a pass on average 
 // within 4% of VICE; the squads step a cell every 2 frames). Every other version: the original's.
 double NativeSpeed(const Version& v) { return std::string(v.id) == "matrix_c64_native" ? 0.9 : 1.0; }
 
+// Deflex V (all BASIC: disasm\deflex_v_vic20.bas): the ball steps once a pass of lines 200-300, which take as long
+// as BASIC does - and with moving targets every DF + 1 passes the target is moved (GOSUB 4000: several times a pass's
+// cost), so the ball hitched (owner 2026-12-14). Paced at line 200, each pass the mean of the last 64.
+bool NativePassLine(const Version& v, uint16_t* line, int* cycles) {
+  if (std::string(v.id) == "deflex_v_vic20_native") {
+    *line = 200;
+    *cycles = 20000;
+    return true;
+  }
+  return false;
+}
+
 bool NativePassIrqFree(const Version& v) {
   const std::string id = v.id;
   return id == "laser_zone_c64_native" || id == "hover_bovver_c64_native" || id == "ancipital_c64_native";
@@ -698,6 +710,8 @@ std::vector<RamFix> PadTexts(const Version& v) {
     else
       row(15, 0, "PRESS F1 TO SEE THE NEW WEIRD DISPLAY...", "PRESS RB OR F1: THE NEW WEIRD DISPLAY...");
   }
+  // Deflex V's moving targets question (line 3040's text in the program): the pad's A / B (Y / N still work)
+  if (std::string(v.game) == "deflex_v") text(0x189D, "(Y/N)", "(A/B)");
   // Syncro II's demo: F1 starts (the pad's Start), F7 steps the skill (Y); the level digit (column 38) stays.
   if (std::string(v.game) == "syncro_ii") row(20, 0, "  F1: START   F7: SKILL   ", " START/F1:GO  Y/F7:SKILL  ");
   if (std::string(v.game) == "mama_llama") {

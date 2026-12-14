@@ -921,6 +921,13 @@ void RunFrame() {
     const uint16_t free_pc = !even && (!Enhanced() || settings::Str("laser_slowdown", "removed") == "original")
                                  ? 0 : games8::NativeFreeRoutine(*g_ver);
     g_m->ops->set_pass_clock(even ? pc : 0, cycles, follow, 1.0 / GameSpeed());
+    if (IsVic20()) {   // (a BASIC game's pass clock: its line)
+      uint16_t line = 0;
+      int line_cycles = 0;
+      const bool by_line = Enhanced() && settings::Str("pace", "even") != "original" &&
+                           games8::NativePassLine(*g_ver, &line, &line_cycles);
+      vic20lite::SetPassLine(by_line ? line : 0, line_cycles, 1.0 / GameSpeed());
+    }
     if (g_m->ops->set_pass_irq_free) g_m->ops->set_pass_irq_free(even && games8::NativePassIrqFree(*g_ver));
     if (g_m->ops->set_pass_exit) g_m->ops->set_pass_exit(even ? exit : 0);
     g_m->ops->set_free_routine(free_pc);
@@ -2136,13 +2143,14 @@ ScreenPad CurrentScreenPad() {
   }
   if (game == "deflex_v") {
     // (disasm\deflex_v_vic20.bas: keyboard only) In play (line 240) N puts a "\" bat in the ball's way, M a "/":
-    // X / B, LB / RB or the d-pad's left / right. The skill question (line 3010's INPUT, 1 expert - 20 easy): X types
-    // 1, A 10, Y 20 (each with RETURN). Moving targets (line 3060): A yes, B no. "PRESS A KEY" (5085) and the score
+    // X / B, LB / RB or the d-pad's left / right. The skill question (line 3010's INPUT, 1 expert - 20 easy): up /
+    // down step the number typed at it, A enters it (DeflexSkill). Moving targets (line 3060): A yes, B no (shown
+    // as "(A/B)": games8::PadTexts). "PRESS A KEY" (5085) and the score
     // table's "ANY KEY" (2070): A. A name for the table (1190's INPUT): A = RETURN (type one on the keyboard).
     const int line = emu::Peek(0x39) | emu::Peek(0x3A) << 8;
-    if (line == 3010) {
-      static const PadKey k[] = {{kPadX, 0, 0, 0, "1\r"}, {kPadA, 0, 0, 0, "10\r"}, {kPadY, 0, 0, 0, "20\r"}};
-      return {k, 3, kPadA | kPadX | kPadY};
+    if (line == 3010) {   // (DeflexSkill does this screen's keys)
+      static const PadKey k[] = {{0, 0, 0, 0}};
+      return {k, 0, kPadA | kPadUp | kPadDown};
     }
     if (line == 3060) {
       static const PadKey k[] = {{kPadA, RETROK_y, 0, 6}, {kPadB, RETROK_n, 0, 6}};
@@ -2257,7 +2265,55 @@ ScreenPad CurrentScreenPad() {
   }
   return sp;
 }
+// Deflex V's skill question (line 3010's INPUT, 1 = expert - 20 = easy; owner 2026-12-14): a number typed at it
+// (10, or the last one chosen), up / down step it - deleted and typed again, held: repeating - and A enters it.
+void DeflexSkill(uint32_t pad_held) {
+  static int n = 10, typed = 0, busy_until = 0, repeat_at = 0;
+  static bool shown = false, entered = false;
+  static uint32_t last = 0;
+  if (!g_ver || std::string(g_ver->game) != "deflex_v" || !emu::CanPeek() ||
+      (emu::Peek(0x39) | emu::Peek(0x3A) << 8) != 3010 || emu::Peek(0x3A) == 0xFF) {
+    shown = entered = false;
+    last = pad_held;
+    return;
+  }
+  if (entered) return;   // (RETURN typed: until BASIC has read it)
+  const uint32_t pressed = pad_held & ~last;
+  last = pad_held;
+  auto type = [&](const std::string& s, int dels) {
+    int at = std::max(g_frame_now + 1, busy_until);
+    for (int k = 0; k < dels; ++k, at += 4) g_keys.push_back({at, int(RETROK_BACKSPACE), 2});
+    for (char c : s) {
+      g_keys.push_back({at, c == '\r' ? int(RETROK_RETURN) : int(c), 2});
+      at += 4;
+    }
+    busy_until = at;
+  };
+  if (!shown) {   // (once the question is up: the number at the prompt)
+    shown = true;
+    const std::string s = std::to_string(n);
+    type(s, 0);
+    typed = int(s.size());
+    return;
+  }
+  int step = 0;
+  if (pressed & (kPadUp | kPadDown)) step = (pressed & kPadUp) ? 1 : -1, repeat_at = g_frame_now + 20;
+  else if ((pad_held & (kPadUp | kPadDown)) && g_frame_now >= repeat_at && g_frame_now >= busy_until)
+    step = (pad_held & kPadUp) ? 1 : -1, repeat_at = g_frame_now + 6;
+  if (step && n + step >= 1 && n + step <= 20 && g_frame_now >= busy_until - 4) {
+    n += step;
+    const std::string s = std::to_string(n);
+    type(s, typed);
+    typed = int(s.size());
+  }
+  if (pressed & kPadA) {
+    type("\r", 0);
+    entered = true;
+  }
+}
+
 uint32_t PadKeyPresses(uint32_t pad_held) {
+  DeflexSkill(pad_held);
   static const PadKey* table = nullptr;
   static unsigned key = 0;
   static uint16_t addr = 0;
@@ -3051,12 +3107,19 @@ void InstallMenu(bool from_launcher) {
     if (std::string(key) == "run_ahead") p.Number("Run-ahead for the ship", "ship_ahead", 0.0, 5.0, 1.0, "%.0f", 1.0);
     uint16_t pc = 0;
     int cycles = 0;
-    if (games8::NativePassClock(*g_ver, &pc, &cycles)) {
+    uint16_t pass_line = 0;
+    const bool by_line = games8::NativePassLine(*g_ver, &pass_line, &cycles);
+    if (by_line || games8::NativePassClock(*g_ver, &pc, &cycles)) {
       p.Choice("Pace", "pace", {"even", "original"}, {"Even (every step evenly spaced)", "Original (the CPU's)"});
       char def[16];
       std::snprintf(def, sizeof def, "%g", games8::NativeSpeed(*g_ver));
-      p.Choice("Game speed (even pace)", emu::GameSpeedKey(), {"1", "0.95", "0.9", "0.85", "0.8", "0.75", "0.7"},
-               {"100% (the original's)", "95%", "90%", "85%", "80%", "75%", "70%"})->def_value = def;
+      if (by_line)   // (a BASIC game: down to half - owner 2026-12-14, Deflex V "just slow the game down")
+        p.Choice("Game speed (even pace)", emu::GameSpeedKey(),
+                 {"1", "0.9", "0.8", "0.7", "0.6", "0.5"}, {"100% (the original's)", "90%", "80%", "70%", "60%", "50%"})
+            ->def_value = def;
+      else
+        p.Choice("Game speed (even pace)", emu::GameSpeedKey(), {"1", "0.95", "0.9", "0.85", "0.8", "0.75", "0.7"},
+                 {"100% (the original's)", "95%", "90%", "85%", "80%", "75%", "70%"})->def_value = def;
     }
     if (games8::NativeFreeRoutine(*g_ver))
       p.Choice("Laser slowdown (original pace)", "laser_slowdown", {"removed", "original"},

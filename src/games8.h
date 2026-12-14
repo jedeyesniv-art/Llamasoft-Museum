@@ -98,6 +98,9 @@ uint16_t NativeFreeRoutine(const Version& v);
 // work doesn't depend on them (Laser Zone C64: the KERNAL's keyboard scan).
 bool NativePassIrqFree(const Version& v);
 bool NativePassClock(const Version& v, uint16_t* pc, int* cycles, bool* follow = nullptr, uint16_t* exit = nullptr);
+// A BASIC game's pass clock (vic20lite::SetPassLine): the line its main loop starts each pass at and a first guess at
+// a pass's machine cycles (the share then follows the game) - false: none.
+bool NativePassLine(const Version& v, uint16_t* line, int* cycles);
 // The Game speed setting's default (Enhanced, even pace; 1 = the original's).
 double NativeSpeed(const Version& v);
 

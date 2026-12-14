@@ -49,6 +49,10 @@ struct State {
   bool pass_on;          // the pass clock is counting (the game is in its main loop)
   uint64_t pass_mt;      // machine time at the last pass's start
   int pass_real;         // CPU cycles since then
+  uint16_t pass_line;    // (a BASIC game's pass: SetPassLine) the line BASIC was on at the last instruction
+  int pass_hist[64];     // (following) the last passes' CPU cycles, their sum, how many
+  int64_t pass_sum;
+  int pass_n, pass_ring;
   uint8_t joy;           // active-high up down left right fire (bits 0-4)
   int cpu_carry;
   double clock;
@@ -71,7 +75,15 @@ void (*g_log)(uint32_t, uint32_t) = nullptr;
 uint32_t g_log_cycles = 0;
 uint16_t g_pass_pc = 0;  // SetPassClock
 int g_pass_cycles = 0;
+double g_pass_scale = 1.0;
+uint16_t g_pass_line = 0;   // SetPassLine: a BASIC game's pass starts when BASIC reaches this line (0: off)
 constexpr int kPassOut = 16000;   // CPU cycles without a pass: out of the main loop (title, explosion, level change)
+constexpr int kPassOutLine = 400000;   // (a BASIC game: its passes are long)
+// A pass's share: fixed, or (a BASIC game's line) the mean of its last passes times the speed scale.
+int PassShare() {
+  if (!g_pass_line || g.pass_n == 0) return int(g_pass_cycles * g_pass_scale + 0.5);
+  return int(double(g.pass_sum) / g.pass_n * g_pass_scale + 0.5);
+}
 // $900F (screen / border colour, reverse) through the frame, raster line by line: a game changing it while the picture
 // is drawn (Laser Zone's start-of-game flash: stripes) shows it on the lines drawn after the change. Rebuilt each frame;
 // g_0f_split false = one value all frame (the picture as before).
@@ -484,12 +496,12 @@ void RunFrame() {
     // the machine time this instruction takes: its cycles, or under the pass clock as much of the pass's even share
     // as is left (a long pass waits at the share's end; a short one is topped up when the next pass starts)
     int d = n;
-    if (g_pass_pc && g.pass_on) {
+    if ((g_pass_pc || g_pass_line) && g.pass_on) {
       g.pass_real += n;
-      if (g.pass_real > kPassOut) {
+      if (g.pass_real > (g_pass_line ? kPassOutLine : kPassOut)) {
         g.pass_on = false;   // out of the main loop: real time until it's back
       } else {
-        const uint64_t to = g.pass_mt + uint64_t(std::min(g.pass_real, g_pass_cycles));
+        const uint64_t to = g.pass_mt + uint64_t(std::min(g.pass_real, PassShare()));
         d = int(to > g.mt ? to - g.mt : 0);
       }
     }
@@ -503,9 +515,22 @@ void RunFrame() {
     };
     advance(d);
     if (!nmi && ViaIrq(g.via1)) g.cpu.nmi_pending = true;   // (VIA 1 drives the NMI: an edge)
-    if (g_pass_pc && g.cpu.pc == g_pass_pc) {   // a pass starts: the last one took exactly its share
+    bool pass_starts = g_pass_pc && g.cpu.pc == g_pass_pc;
+    if (g_pass_line) {   // (BASIC's current line, $39 / $3A: a pass starts when it becomes the pass's line)
+      const uint16_t line = uint16_t(g.ram[0x39] | g.ram[0x3A] << 8);
+      pass_starts = line == g_pass_line && g.pass_line != g_pass_line;
+      g.pass_line = line;
+    }
+    if (pass_starts) {   // a pass starts: the last one took exactly its share
       if (g.pass_on) {
-        const uint64_t to = g.pass_mt + uint64_t(g_pass_cycles);
+        if (g_pass_line) {   // (this pass joins the average)
+          if (g.pass_n == 64) g.pass_sum -= g.pass_hist[g.pass_ring];
+          else ++g.pass_n;
+          g.pass_hist[g.pass_ring] = g.pass_real;
+          g.pass_sum += g.pass_real;
+          g.pass_ring = (g.pass_ring + 1) % 64;
+        }
+        const uint64_t to = g.pass_mt + uint64_t(PassShare());
         if (to > g.mt) advance(int(to - g.mt));
       }
       g.pass_on = true;
@@ -548,7 +573,13 @@ void SetPassLog(uint16_t pc, void (*log)(uint32_t, uint32_t)) {
 void SetPassClock(uint16_t pc, int cycles, double scale) {
   if (pc != g_pass_pc) g.pass_on = false;
   g_pass_pc = pc;
-  g_pass_cycles = int(cycles * scale + 0.5);
+  g_pass_cycles = cycles;
+  g_pass_scale = scale;
+}
+void SetPassLine(uint16_t line, int cycles, double scale) {
+  if (line != g_pass_line) g.pass_on = false, g.pass_n = 0, g.pass_sum = 0, g.pass_ring = 0;
+  g_pass_line = line;
+  if (line) g_pass_cycles = cycles, g_pass_scale = scale;
 }
 
 void SetObserver(void (*observer)(double), uint16_t sync_pc) {
