@@ -39,6 +39,7 @@
 #include "launcher_win.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cctype>
 #include <ctime>
 #include <cstdio>
@@ -59,6 +60,7 @@
 #include "launcher_view.h"
 #include "menu.h"
 #include "minotaur/minotaur.h"
+#include "lightsynth/ls_tiles.h"
 #include "runlog.h"
 #include "settings.h"
 
@@ -651,7 +653,6 @@ struct AtariGame {
 };
 const AtariGame kAtariGames[] = {
     {"andes_attack_st", "ANDES.BOY", "Andes Attack.st"},
-    {"trip_a_tron", "TRIP.PRG", "Trip-A-Tron"},
     {"defender_2", "DEFENDR2.PRG", "Defender 2.st"},
     {"photon_storm", "PHOTON.YAK", "Photon Storm.st"},
     {"llamatron", "TRON1MEG.PRG", "Llamatron ST.msa"},
@@ -786,7 +787,7 @@ std::vector<Game> MakeGames(const fs::path& base) {
        Kind::Versions},
       // Llamasoft on the Atari (kAtariGames: llamatron.exe / d2k.exe), in order of release.
       {"andes_attack_st", "ANDES ATTACK", "LLAMASOFT", Kind::Program, "llamatron.exe"},
-      {"trip_a_tron", "TRIP-A-TRON", "LLAMASOFT", Kind::Program, "llamatron.exe"},
+      // (Trip-A-Tron: the Lightsynth Collection's tripatron.exe since its fold - owner 2026-12-14; below)
       // (sgr.exe: the Gridrunner Collection's, ST and Amiga - owner 2026-12-14; no longer llamatron.exe's)
       {"super_gridrunner", "SUPER GRIDRUNNER", "LLAMASOFT", Kind::Program, "sgr.exe"},
       {"defender_2", "DEFENDER II", "LLAMASOFT - ARCADIA", Kind::Program, "llamatron.exe"},
@@ -796,6 +797,17 @@ std::vector<Game> MakeGames(const fs::path& base) {
       {"hardcore", "HARDCORE", "LLAMASOFT", Kind::Program, "llamatron.exe"},
       {"llamazap", "LLAMAZAP", "LLAMASOFT - ATARI", Kind::Program, "llamatron.exe"},
       {"defender_2000", "DEFENDER 2000", "LLAMASOFT - ATARI", Kind::Program, "d2k.exe"},
+      // The Lightsynth Collection (folded in 2026-12-14; src/lightsynth, lstiles: its programs in build\lightsynth\,
+      // started as its launcher did; Neon Rev and the Lightshow through lightsynth.exe, hosted).
+      {"psychedelia", "PSYCHEDELIA", "LLAMASOFT", Kind::Program, "lightsynth\\psychedelia.exe"},
+      {"colourspace", "COLOURSPACE", "LLAMASOFT", Kind::Program, "lightsynth\\colourspace.exe"},
+      {"colourspace_st", "COLOURSPACE ST", "LLAMASOFT", Kind::Program, "lightsynth\\Trip-A-Tron\\tripatron.exe"},
+      {"trip_a_tron", "TRIP-A-TRON", "LLAMASOFT", Kind::Program, "lightsynth\\Trip-A-Tron\\tripatron.exe"},
+      {"vlm", "VIRTUAL LIGHT MACHINE", "LLAMASOFT - ATARI", Kind::Program, "lightsynth\\vlm.exe"},
+      {"vlm2", "VLM-2", "LLAMASOFT - VM LABS", Kind::Program, "lightsynth\\vlm2.exe"},
+      {"neon", "NEON", "LLAMASOFT - MICROSOFT", Kind::Program, "lightsynth\\Neon\\neon.exe"},
+      {"neon_rev", "NEON REV", "LLAMASOFT", Kind::Program, "lightsynth\\lightsynth.exe"},
+      {"lightshow", "LIGHTSHOW", "THE LIGHTSYNTH COLLECTION", Kind::Program, "lightsynth\\lightsynth.exe"},
       // The Pocket PC games' PC versions (2000): Llamasoft's exe on our ptc.dll (pcvm), set up from the zip.
       {"deflex", "DEFLEX", "LLAMASOFT", Kind::Program, "deflex-windows.zip"},
       {"hover_bovver_2", "HOVER BOVVER 2", "LLAMASOFT", Kind::Program,
@@ -882,7 +894,9 @@ std::vector<Game> MakeGames(const fs::path& base) {
       }
       x.host_menu = std::strcmp(x.id, "grpp") == 0 || IsPcvm(x.id) ||
                     minotaur::Find(x.id);
-      if (const AtariGame* a = AtariFor(x.id)) {
+      if (const lstiles::Tile* t = lstiles::Find(x.id)) {
+        x.status = lstiles::Missing(base, *t, !lwin::SteamGameDir("27810").empty(), &x.help);
+      } else if (const AtariGame* a = AtariFor(x.id)) {
         const fs::path dir = AtariDir(base);
         if (std::strcmp(x.id, "rmc_st") == 0)   // (either build will do)
           x.missing = {fs::exists(dir / a->file, ec) ? "" : a->file,
@@ -1043,7 +1057,7 @@ bool OnShelf(const Game& g, const Shelf& s) {
 // More Llamasoft.
 // (short, so the whole bar fits: the info panel names the machine in full)
 const char* const kShelfNames[] = {"VIC-20", "C16", "C64", "ATARI 8-BIT", "SPECTRUM", "ATARI ST", "AMIGA", "FALCON",
-                                   "JAGUAR", "PC", "iOS"};
+                                   "JAGUAR", "NUON", "XBOX 360", "PC", "iOS"};
 static_assert(std::size(kShelfNames) == size_t(catalogue::Machine::kCount));
 std::vector<Shelf> Shelves(const std::vector<Game>& all) {
   std::vector<Shelf> c = {{"all", "ALL"}, {"fav", "FAVOURITES"}};
@@ -1130,7 +1144,16 @@ std::vector<lview::Entry> ViewEntries(const std::vector<Game>& games, const fs::
           e.info.push_back(std::string(first ? "SERIES   " : "         ") + catalogue::SeriesName(b));
           first = false;
         }
-    } else if (g.kind == Kind::Link) {
+    }
+    if (lstiles::Find(g.id)) {   // the Lightsynth fold: its history card and manual, in the list's info panel
+      const auto& card = lstiles::Card(g.id);
+      if (!card.empty()) e.notes.push_back("\x01HISTORY");
+      for (const std::string& p : card) e.notes.push_back(p);
+      const auto& manual = lstiles::Manual(base, g.id);
+      if (!manual.empty()) e.notes.push_back("\x01MANUAL");
+      for (const std::string& l : manual) e.notes.push_back("\x02" + l);
+    }
+    if (g.kind == Kind::Link) {
       e.machines = "GITHUB";
       e.info = {"", "FREE ON GITHUB", "A OPENS THE PAGE"};
     }
@@ -1391,6 +1414,7 @@ int main(int argc, char** argv) {
   }
   if (select_arg >= 0 && select_arg < int(games.size())) sel = select_arg;
   std::string message;
+  lstiles::Drop ls_drop;   // a file dropped on the window (the Lightsynth fold)
   HANDLE child = nullptr;
   uint64_t child_started = 0, child_first_push = 0, last_push = 0;
   int child_pushed = 0;
@@ -1453,7 +1477,9 @@ int main(int argc, char** argv) {
     }
     // Ours take --from-launcher; Frogacuda's Gridrunner++ and touchHLE only their own arguments.
     const minotaur::Game* mino = minotaur::Find(g.id);
-    const bool ours = std::strcmp(g.id, "grpp") != 0 && !mino;
+    const lstiles::Tile* lst = lstiles::Find(g.id);
+    if (lst) args = Widen(lst->args);   // (the Lightsynth fold: its programs' own arguments)
+    const bool ours = std::strcmp(g.id, "grpp") != 0 && !mino && !(lst && !lst->ours);
     if (mino) args = minotaur::Args(base, *mino);   // (touchHLE: the IPA, its options, ours; saves userdata\minotaur)
     if (std::strcmp(g.id, "grpp") == 0) {
       std::error_code ec;
@@ -2335,7 +2361,10 @@ int main(int argc, char** argv) {
 
       if (menu::IsOpen() && menu::HandleEvent(e)) continue;   // (a text entry's typing)
       if (e.type == SDL_EVENT_QUIT) running = false;
-      else if (e.type == SDL_EVENT_GAMEPAD_ADDED) SDL_OpenGamepad(e.gdevice.which);
+      else if (e.type == SDL_EVENT_DROP_FILE && e.drop.data) {   // VLM-2's firmware, Neon's dashboard (lstiles::Drop)
+        if (ls_drop.Start(base, fs::path(std::u8string(reinterpret_cast<const char8_t*>(e.drop.data))))) message = "TAKING IT IN...";
+        else message = "DROP VLM-2'S nuon.zip OR NEON'S dash.xex HERE";
+      } else if (e.type == SDL_EVENT_GAMEPAD_ADDED) SDL_OpenGamepad(e.gdevice.which);
       else if (menu::IsOpen()) {   // the menu reads the held state itself (below); Start closes the filter
         if (filter_open && (b == SDL_GAMEPAD_BUTTON_START || (sc == SDL_SCANCODE_TAB && !e.key.repeat))) menu::Close();
       } else {
@@ -2481,6 +2510,16 @@ int main(int argc, char** argv) {
     }
     const double dt = last_frame ? (now_ns - last_frame) / 1e9 : 1.0 / 60;
     last_frame = now_ns;
+    if (SDL_Gamepad* pad = FirstPad(); pad && !menu::IsOpen() && (SDL_GetWindowFlags(win) & SDL_WINDOW_INPUT_FOCUS)) {
+      const float ry = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_RIGHTY) / 32767.f;   // the list's notes: the right stick
+      if (std::fabs(ry) > 0.25f) lview::ScrollNotes(float(ry * std::fabs(ry) * dt * 40));
+    }
+    if (ls_drop.State() >= 2) {   // a dropped file taken in (or not): say so, and look again at what can start
+      message = ls_drop.State() == 2 ? (ls_drop.Took() == "neon" ? "NEON'S DASHBOARD INSTALLED" : "VLM-2'S FIRMWARE INSTALLED")
+                                     : ls_drop.Error();
+      ls_drop.Clear();
+      reload_games();
+    }
     lview::Draw(ren, sel, shot.empty() ? dt : 1.0 / 60, message);
     {
       int ow = 0, oh = 0;

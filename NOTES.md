@@ -1667,3 +1667,36 @@ audit*.py (program hashes / shared bytes), states compared in memory (C64MEM), p
     1,2,3,4" (the font's "-" is an arrow), row 15 "...PRESS RB OR F1"; Syncro II row 20 " START/F1:GO  Y/F7:SKILL". Checked: the presses step
     the oscillator digits, toggle auto and the text display; Y steps the skill 3 -> 4; Start clears $1093.
   - Abductor and Traxx: the disc's are byte for byte ours.
+
+## The Lightsynth Collection folded in (2026-12-14; C:\Lightsynth at f5ea498, owner's choices in CLAUDE.md)
+- Copied as the other folds (tracked files, no history): src/ -> src/lightsynth (tripatron/, neon/, neonrev/ under it),
+  res/ -> res/lightsynth, tools/ -> tools/lightsynth, Art/ -> art/lightsynth, licenses/ -> licenses/lightsynth, its
+  CLAUDE / PLAN / README / CMakeLists / build.bat / .gitignore -> docs/lightsynth. Its third_party not copied: SDL and
+  miniaudio are ours, miniz from virtualjaguar's libchdr, the vice x64 core from tools/build_cores.sh (x64 now in its
+  default list). Game files: C:\Lightsynth\Private -> Lightsynth\ (git-ignored; its NeonRev research notes left).
+  Every program looks in Private\ AND Lightsynth\ up the tree (Trip-A-Tron only takes a Lightsynth\ holding a
+  Trip-A-Tron\: another of the name - C:\Lightsynth itself - made its disk search walk a whole repo and crash).
+- Build: cmake/lightsynth.cmake -> build\lightsynth\ (psychedelia, colourspace + the two cores, vlm, vlm2,
+  lightsynth.exe, Trip-A-Tron\tripatron.exe on its own Musashi build). Neon Rev's 32-bit d3d9.dll: its build.bat from
+  ours -> build\lightsynth\Neon Rev. Neon: src\lightsynth\neon\Tools\package_portable.ps1 (ReXGlue codegen of
+  dash.xex, trim.py, lite.py, the trimmed build -> neon\dist\Neon; cmake copies it to build\lightsynth\Neon). Its
+  ReXGlue SDK (a build tool: codegen + headers; neon.exe carries none of its runtime) was COPIED from
+  C:\Lightsynth\neon\third_party (owner); tools/lightsynth/get_neon_sdk.sh + build_neon_sdk.bat would fetch and
+  build it (pinned commit + the 11 patches, 0001-0010 from GalagaRecomp) - never run.
+- Checked: our builds against Lightsynth's, frame for frame headless (Psychedelia, Colourspace, VLM, VLM-2,
+  Trip-A-Tron, Colourspace ST); neon_core.xex identical; Neon Rev's dll the same size. Neon runs as the tile starts it.
+- The tiles (src/lightsynth/ls_tiles: the table; launcher.cpp only adds rows + three hooks): Psychedelia (1984),
+  Colourspace (1985), Colourspace ST (1986), Trip-A-Tron (1988, moved off llamatron.exe: tripatron.exe
+  --program=TRIP.PRG), the VLM (1995), VLM-2 (2000, new machine NUON), Neon (2005, new machine XBOX 360), Neon Rev
+  (2009: Gridrunner Revolution's date; needs it installed), the Lightshow (2026). Each keeps its own CRT look: its
+  own code and defaults, its settings in lightsynth\userdata (shared with the show). Neon Rev and the Lightshow run
+  through lightsynth.exe --from-launcher (--run=nrev / --lightshow): hosted, it quits when they end (checked: an 8 s
+  show quit back by itself; NOTE the show includes Neon Rev, so it starts Gridrunner Revolution off-screen - its
+  folder put back as it was).
+- Info panel (list view): each synth's history card (its launcher's, copied by script) and its manual
+  (Lightsynth\manuals\<prog>.txt: csp, cst, neon, trip), word-wrapped under the facts; the right stick scrolls.
+- Drop: nuon.zip / NUON.CD / nuon.bin -> vlm2.exe --install=; dash.xex -> neon.exe --neon_install=; a zip tries both
+  (lstiles::Drop, its output in userdata\logs\<id>_install.txt). Not tried here (both installed already).
+- Art: covers = Lightsynth's panels (C:\Lightsynth\Art\panels, 1200x1600 -> 900x1200); icons = its Windows icons
+  (res/lightsynth/icons, tools/mosaic_icons.py LIGHTSYNTH; Colourspace ST: tripatron's; Trip-A-Tron keeps the
+  owner's llama). Colours: Lightsynth's launcher's.

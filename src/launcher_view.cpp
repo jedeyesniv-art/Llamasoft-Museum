@@ -58,6 +58,15 @@ const Style kStyles[] = {
     // Llamasoft on the Atari (the collection menu's accents match: src/atari/settings_menu.cpp BootlegAccent)
     {"andes_attack_st", {100 / 255.f, 215 / 255.f, 1.f}, 0.5f},     // the box's Andes sky
     {"trip_a_tron", {1.f, 210 / 255.f, 60 / 255.f}, 0.6f},          // the Lightsynth gold
+    // The Lightsynth Collection (folded in 2026-12-14): its launcher's colours (Lightsynth's ls_launcher.cpp)
+    {"psychedelia", {1.f, 90 / 255.f, 200 / 255.f}, 0.8f},
+    {"colourspace", {90 / 255.f, 200 / 255.f, 1.f}, 0.8f},
+    {"colourspace_st", {200 / 255.f, 120 / 255.f, 1.f}, 0.75f},
+    {"vlm", {1.f, 80 / 255.f, 80 / 255.f}, 0.85f},
+    {"vlm2", {100 / 255.f, 1.f, 160 / 255.f}, 0.85f},
+    {"neon", {80 / 255.f, 230 / 255.f, 1.f}, 0.9f},
+    {"neon_rev", {1.f, 120 / 255.f, 40 / 255.f}, 0.9f},
+    {"lightshow", {1.f, 220 / 255.f, 90 / 255.f}, 1.0f},
     {"super_gridrunner", {90 / 255.f, 140 / 255.f, 1.f}, 0.5f},     // the grid's blue
     {"defender_2", {115 / 255.f, 1.f, 130 / 255.f}, 0.45f},
     {"photon_storm", {1.f, 100 / 255.f, 230 / 255.f}, 0.5f},
@@ -507,6 +516,9 @@ float Logo(size_t i, float x, float y, float bw, float bh, float t, float alpha)
 
 }  // namespace
 
+float g_notes_scroll = 0;   // the list's notes: lines scrolled (ScrollNotes)
+void ScrollNotes(float lines) { g_notes_scroll = std::max(0.f, g_notes_scroll + lines); }
+
 bool Init(SDL_Renderer* ren, const fs::path& art_dir) {
   g_ren = ren;
   g_dir = art_dir;
@@ -739,6 +751,59 @@ void ListBody(int sel, float dt, const std::string& message) {
   if (!e.status.empty()) {
     ty += iu * 3;
     Text(e.status, ix, ty, fit(e.status, iu, iw), {1, 160 / 255.f, 60 / 255.f}, 1, -1, 0.5f);
+    ty += iu * 11;
+  }
+  // the notes (history, manual): under the facts, to the foot of the cover when there is setup help under it, else
+  // to the hint row; clipped, scrolled by the right stick
+  if (!e.notes.empty()) {
+    static int notes_of = -1;
+    if (notes_of != sel) notes_of = sel, g_notes_scroll = 0;
+    const float nu = u * 0.62f, lh = nu * 10.5f;
+    const float top = ty + iu * 6, bottom = e.help.empty() ? h * 0.9f : cyy + ch;
+    if (bottom - top > lh * 3) {
+      std::vector<std::pair<std::string, int>> lines;   // (text, 0 body / 1 heading / 2 as it is)
+      for (const std::string& n : e.notes) {
+        if (!n.empty() && n[0] == '\x02') {   // a manual's line: as it is, cut at the width
+          std::string t = n.substr(1);
+          while (!t.empty() && TextWidth(t, nu) > iw) t.pop_back();
+          lines.push_back({t, 2});
+          continue;
+        }
+        const bool head = !n.empty() && n[0] == '\x01';
+        if (head && !lines.empty()) lines.push_back({"", 0});
+        std::string rest = head ? n.substr(1) : n, cur;
+        size_t k = 0;
+        while (k <= rest.size()) {   // word by word
+          size_t sp = rest.find(' ', k);
+          if (sp == std::string::npos) sp = rest.size();
+          const std::string word = rest.substr(k, sp - k);
+          const std::string tryline = cur.empty() ? word : cur + " " + word;
+          if (!cur.empty() && TextWidth(tryline, nu) > iw) lines.push_back({cur, head}), cur = word;
+          else cur = tryline;
+          k = sp + 1;
+        }
+        lines.push_back({cur, head});
+        if (!head) lines.push_back({"", 0});
+      }
+      const float view = bottom - top;
+      const float most = std::max(0.f, lines.size() * lh - view);
+      g_notes_scroll = std::clamp(g_notes_scroll, 0.f, most / lh);
+      SDL_Rect clip{int(ix), int(top), int(iw + u), int(view)};
+      SDL_SetRenderClipRect(g_ren, &clip);
+      float y = top - g_notes_scroll * lh;
+      for (const auto& [t, kind] : lines) {
+        if (y > top - lh && y < bottom && !t.empty())
+          Text(t, ix, y, nu, kind == 1 ? ac : Col{0.82f, 0.85f, 0.95f}, kind == 1 ? 1.f : 0.85f, -1, kind == 1 ? 0.6f : 0.2f);
+        y += lh;
+      }
+      SDL_SetRenderClipRect(g_ren, nullptr);
+      if (most > 0) {   // a thin bar: where in the notes
+        const float bh = view * view / (view + most), by = top + (view - bh) * (g_notes_scroll * lh / most);
+        Fill(pr + u * 1.5f, top, std::max(1.f, u * 0.25f), view, dim, 0.3f);
+        Fill(pr + u * 1.5f, by, std::max(1.f, u * 0.25f), bh, ac, 0.8f);
+        if (g_notes_scroll < 0.5f) Text("RIGHT STICK  MORE", ix + iw, bottom + nu * 2, nu * 0.8f, dim, 0.7f, 1, 0.2f);
+      }
+    }
   }
   // the setup help (a Steam game not set up ...): under the cover, the panel's width
   float hy = cyy + ch + u * 9;

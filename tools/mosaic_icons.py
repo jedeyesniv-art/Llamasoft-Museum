@@ -108,6 +108,11 @@ STEAM = {   # (the launcher's Game table: the program each runs as)
 
 # ---- Afterwards (owner 2026-12-14): every ship faces right (these were caught facing left); Voidrunner's cover ship
 # "looks red like old blood": its colour pushed up so it pops ----
+# The Lightsynth Collection's programs (folded in 2026-12-14; owner: "the windows icons we have for them"): each
+# program's own Windows icon, its 256 x 256 picture in res/lightsynth/icons (Lightsynth's tools/make_icons.py).
+# Colourspace ST is tripatron.exe: its icon. (Trip-A-Tron keeps the owner's earlier pick: the llama of its title.)
+LIGHTSYNTH = {'psychedelia': 'psychedelia', 'colourspace': 'colourspace', 'colourspace_st': 'tripatron', 'vlm': 'vlm',
+              'vlm2': 'vlm2', 'neon': 'neon', 'neon_rev': 'neonrev', 'lightshow': 'lightsynth'}
 FACE_RIGHT = {'amc', 'defender_2', 'photon_storm'}
 VIVID = {'voidrunner': (1.9, 1.55)}   # (saturation, brightness)
 
@@ -386,11 +391,16 @@ def do_pc(id_):
     save(id_, img, how)
 
 
+def do_lightsynth(id_):
+    save(id_, Image.open(os.path.join(ROOT, 'res', 'lightsynth', 'icons', LIGHTSYNTH[id_] + '.png')).convert('RGBA'),
+         'Lightsynth icon ' + LIGHTSYNTH[id_])
+
+
 def main():
     want = [a for a in sys.argv[1:] if not a.startswith('--')]
     import make_icon_covers as mic
     every = list(SPRITES) + list(ST_SPRITES) + ['defender_2000'] + list(COVER_CROPS) + list(SHIPS) + list(mic.GAMES) + list(PC_ZIPS) + \
-        [k for k in STEAM if k not in SHIPS]
+        [k for k in STEAM if k not in SHIPS] + list(LIGHTSYNTH)
     for id_ in want or every:
         if id_ in SPRITES: do_sprite(id_)
         elif id_ in ST_SPRITES: do_st(id_)
@@ -399,6 +409,7 @@ def main():
         elif id_ == 'defender_2000': do_d2k(id_)
         elif id_ in mic.GAMES: do_ios(id_)
         elif id_ in PC_ZIPS or id_ in STEAM: do_pc(id_)
+        elif id_ in LIGHTSYNTH: do_lightsynth(id_)
         else: print('%-22s no recipe' % id_)
 
 

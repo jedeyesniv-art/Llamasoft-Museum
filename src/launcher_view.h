@@ -32,7 +32,15 @@ struct Entry {
   std::vector<std::string> info;   // the panel's lines: releases, series, ...
   bool favourite = false;          // on the user's list (Y): a star
   bool can_favourite = true;       // (not the links)
+  // The list's info panel, under the facts (the Lightsynth fold, owner 2026-12-14: "the history and manuals can be in
+  // the info panel"): paragraphs, word-wrapped; a line starting "\x01" is a heading; "\x02" a line kept as it is (a
+  // manual's). The right stick scrolls it (ScrollNotes).
+  std::vector<std::string> notes;
 };
+
+// The list's notes: scroll by this many lines (the right stick, held: fractions per frame). Reset when the selection
+// moves.
+void ScrollNotes(float lines);
 
 // The shelves (LB / RB): their names, the one shown. Drawn as a bar under the title in every view.
 void SetShelves(const std::vector<std::string>& names, int current);

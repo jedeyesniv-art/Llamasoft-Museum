@@ -19,6 +19,7 @@
 /Vic/
 /PC/
 /Gridrunner/
+/Lightsynth/
 /quarantine/
 
 # Build output and runs
@@ -49,3 +50,13 @@ reference/
 /art/atari/scans/
 /art/atari/captures/
 /art/scans8/
+# The Lightsynth fold's Neon (src/lightsynth/neon): its ReXGlue SDK (a build tool: the code generator and headers;
+# copied from C:\Lightsynth, or tools/lightsynth/get_neon_sdk.sh), its build, and the C++ made from the user's
+# dashboard file by that build
+/src/lightsynth/neon/third_party/
+/src/lightsynth/neon/out/
+/src/lightsynth/neon/dist/
+/src/lightsynth/neon/generated/default/
+/src/lightsynth/neon/generated/trimmed/
+/src/lightsynth/neon/generated/lite/
+/src/lightsynth/neon/Tools/__pycache__/

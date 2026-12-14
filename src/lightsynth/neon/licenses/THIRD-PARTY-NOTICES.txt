@@ -1,0 +1,46 @@
+Neon - third-party notices
+==========================
+
+The Lightsynth Collection's Neon. This project's own code (neon\src in the collection's repository) is under the
+collection's MIT No Attribution licence. The third-party software below keeps its own licence, including this
+project's patches to the ReXGlue SDK (under the SDK's BSD 3-Clause licence, like the SDK itself).
+
+neon.exe is the only program here: everything below is linked into it. The other DLLs in this folder are
+Microsoft's Visual C++ runtime.
+
+Third-party software in this build
+==================================
+
+The licence texts are in this folder. Versions are the exact source revisions this build was made from.
+
+ReXGlue SDK - its recompiler turned the dashboard's code that Neon uses into C++, and its PowerPC register and
+  instruction headers are compiled into neon.exe with it (BSD 3-Clause; includes code derived from the Xenia
+  project, https://xenia.jp). See ReXGlue-LICENSE.txt.
+  https://github.com/rexglue/rexglue-sdk - commit bd833a2a (nightly 0.10.0.24) plus the Galaga Legions DX
+  port's patches 0001-0010 and this project's patch 0011 (patches/rexglue-sdk).
+
+SIMDe - MIT. Used by the ReXGlue headers above. See simde-LICENSE.txt.
+  https://github.com/simd-everywhere/simde - revision 71fd833d.
+
+{fmt} - MIT. Text formatting (the log). See fmt-LICENSE.txt. https://github.com/fmtlib/fmt - revision 407c905e.
+
+SDL 3.4.16 - window, input and drawing (SDL's GPU API on Direct3D 12). zlib licence. See SDL3-LICENSE.txt.
+  https://www.libsdl.org
+
+miniaudio 0.11.21 - music file playback and capture of the PC's own sound
+  Public domain (Unlicense) or MIT No Attribution, at your choice. See miniaudio-LICENSE.txt.
+  https://github.com/mackron/miniaudio - tag 0.11.21. Includes stb_vorbis 1.22 (Ogg Vorbis decoding), public
+  domain or MIT, from the same tag (extras/stb_vorbis.c).
+
+stb_image 2.29 - decodes yak1.jpg
+  Public domain or MIT, at your choice (the licence is at the end of stb_image.h; see stb-LICENSE.txt).
+  https://github.com/nothings/stb
+
+Microsoft Visual C++ runtime (msvcp140.dll, vcruntime140.dll)
+  Redistributable files from Microsoft Visual Studio, deployed next to the application as Microsoft permits.
+
+Source
+======
+
+This project's code and its ReXGlue SDK patches (patches\rexglue-sdk) are in the Lightsynth Collection's repository,
+https://github.com/jedeyesniv-art/Lightsynth-Collection (neon\).

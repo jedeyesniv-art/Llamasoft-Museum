@@ -70,6 +70,18 @@ Llamasoft Steam library. Name chosen to set it apart from official releases ("a 
 - Super Gridrunner: sgr.exe (the newer code) for ST and Amiga, one tile; llamatron.exe stops offering it.
 - Gridrunner iOS: ONE tile, our touchHLE (the Minotaur tile); MPR's exe / get_grios.sh not brought over.
 
+## Owner decisions 2026-12-14: the Lightsynth Collection folded in (C:\Lightsynth, at its commit f5ea498)
+- Its synths become tiles here (Psychedelia, Colourspace, Colourspace ST, Trip-A-Tron, the VLM, VLM-2, Neon, Neon Rev)
+  plus THE LIGHTSHOW, which stays in lightsynth.exe (its --lightshow: straight into the show, back to our launcher).
+  Copied as the other folds (tracked files, no history merge), modular: src/lightsynth (+ tripatron, neon, neonrev),
+  cmake/lightsynth.cmake, tools/lightsynth, res/lightsynth, docs/lightsynth, game files in Lightsynth\ (not in git).
+- Each keeps the CRT look it has now (its own crt code and defaults, not ours). Mosaic icons: their Windows icons.
+- Trip-A-Tron: tripatron.exe (Trip-A-Tron + Colourspace ST); llamatron.exe stops offering it.
+- Psychedelia / Colourspace keep their own programs (psychedelia.exe / colourspace.exe on the VICE / Atari800 cores,
+  the performer, the show); native versions can come later.
+- From its launcher: the firmware / dashboard drop (nuon.zip, dash.xex), the manuals and the history cards (in our
+  info panel). Its More Llamasoft list is dropped.
+
 ## Shipping rules
 - The 8-bit images: shipped in the release (the 1996 Llamasoft readme in each zip: "considered by Llamasoft to be in the
   public domain"; and the owner has Llamasoft's blessing). Never in git.
@@ -124,7 +136,7 @@ Llamasoft Steam library. Name chosen to set it apart from official releases ("a 
 | hover-bovver-2-...-windows.zip | Hover Bovver 2 (PC, OpenPTC) | ships (see above) |
 | Gridrunner/ (from C:\Gridrunner) | gridrunner-c64.zip / .prg, gridrunner-vic20-cart.prg, gridrunner-atari8.zip, matrix-c64.prg, matrix-vic20.zip, matrix-c16.zip, voidrunner-c16.zip, Voidrunner_C64_EN.zip, super-gridrunner-amiga.zip | as there (docs/gridrunner/GRIDRUNNER.md); Super Gridrunner ST reads Atari\Llamatron ST.msa |
 
-Psychedelia and Colourspace belong to the Lightsynth Collection (C:\Lightsynth), not here.
+Psychedelia and Colourspace came with the Lightsynth Collection (folded in 2026-12-14; their files in Lightsynth\).
 
 ## Layout and build (from the Gridrunner Collection - its CLAUDE.md / NOTES.md explain the machinery)
 - `build.bat` (clang + Ninja, VS 18 env) -> build\: llamasoft.exe (launcher), retro8.exe (8-bit host + native
@@ -139,6 +151,13 @@ Psychedelia and Colourspace belong to the Lightsynth Collection (C:\Lightsynth),
   build.bat), third_party/patches/grpp (+ fetch), docs/gridrunner (its NOTES / PLAN / CLAUDE as GRIDRUNNER.md: paths
   there are the old ones). Gridrunner / Matrix / Voidrunner: games8 rows + their views in src/native. sgr.exe finds
   its disks in game\Gridrunner, game\, next to it, the repo's Gridrunner\ and the Atari folder.
+- The Lightsynth Collection (folded in 2026-12-14): src/lightsynth (its programs: psychedelia / colourspace on synth8,
+  vlm, vlm2, lightsynth.exe = its launcher + the Lightshow, hosted from ours with --from-launcher; tripatron, neon,
+  neonrev; ls_tiles = OUR tiles' table, built into llamasoft.exe), cmake/lightsynth.cmake -> build\lightsynth\,
+  tools/lightsynth, docs/lightsynth (its CLAUDE / PLAN: paths there are the old ones). Neon: built by
+  src\lightsynth\neon\Tools\package_portable.ps1 (ReXGlue codegen of Lightsynth\Neon\dash.xex; the SDK in
+  neon\third_party, git-ignored, copied from C:\Lightsynth). Game files in Lightsynth\ (not in git). Its programs keep
+  their own settings in lightsynth\userdata (the Lightshow shares them).
 - Llamasoft on the Atari (folded in 2026-12-08): src/atari (llamatron.exe, its own settings / menus / remaster;
   src/atari/d2k = d2k.exe), cmake/atari.cmake (from its CMakeLists; built by build.bat with the rest), res/atari,
   tools/atari (its tools: smoke_all.ps1 = every game to play), docs/atari (ATARI.md = its CLAUDE.md: READ the

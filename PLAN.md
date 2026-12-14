@@ -158,8 +158,11 @@ the Enhanced switch. The owner tests the batch; fixes go in while the next batch
 5. Fold in the other collections one by one (CLAUDE.md 2026-12-08: this repo is the new home). Done: Llamasoft on
    the Atari (2026-12-08; its release packaging of Atari\ and d2k_art still to do). The Gridrunner Collection
    (2026-12-14, NOTES.md "The Gridrunner Collection folded in": its 8-bit games on retro8 with our vic20lite /
-   atarilite fixes, sgr.exe ST + Amiga, Gridrunner++, the Steam fixes built here; owner's pad test to come). Defender 2000 (2026-12-11): 2000 mode's enemies now matched by the game's own object slots (flicker / shifts, worst in the wide zones; docs/atari/D2K.md). Minotaur Project (2026-12-11, in progress: source + build + the nine panels with their menus and the phone QR code done, the owner's MPR saves / scores / achievements copied into build\userdata\minotaur; covers from each game's own icon (tools/minotaur/make_icon_covers.py); to do: high scores + achievements in the launcher, the stale grios code removed). To come: Lightsynth (it still
-   starts the Atari release's llamatron.exe for Trip-A-Tron), Tempest.
+   atarilite fixes, sgr.exe ST + Amiga, Gridrunner++, the Steam fixes built here; owner's pad test to come). Defender 2000 (2026-12-11): 2000 mode's enemies now matched by the game's own object slots (flicker / shifts, worst in the wide zones; docs/atari/D2K.md). Minotaur Project (2026-12-11, in progress: source + build + the nine panels with their menus and the phone QR code done, the owner's MPR saves / scores / achievements copied into build\userdata\minotaur; covers from each game's own icon (tools/minotaur/make_icon_covers.py); to do: high scores + achievements in the launcher, the stale grios code removed). The Lightsynth Collection
+   (2026-12-14, NOTES.md "The Lightsynth Collection folded in": its nine programs as tiles, the Lightshow through
+   lightsynth.exe hosted, history + manuals in the info panel, the firmware / dashboard drop; owner's pad test to
+   come; the Steam-backed Neon Rev only checked inside the Lightshow). To come: Tempest. For a clean machine's Neon
+   build: tools/lightsynth/get_neon_sdk.sh (fetches + builds ReXGlue: never run - ask the owner first).
 6. Master volume for every game in the pack (owner 2026-12-08: at the END).
 7. Packaging: tools/package_collection.ps1 still Gridrunner's - adapt (Gridrunner\ files, sgr.exe, grpp\, ma\,
    grrev\ now ours; no grios\; play folder

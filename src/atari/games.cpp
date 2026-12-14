@@ -59,28 +59,9 @@ std::vector<Known> KnownGames() {
   // Amiga, runs it now (the Bootleg Llamasoft Collection, owner 2026-12-14) - not offered here.
 
 
-  g = {};
-  g.id = "tripatron", g.name = "TRIP-A-TRON", g.program = "TRIP.PRG", g.install = "TRIP1.TOS";
-  // (Its blue: the 1988 disk in art/trip disk.jpg, whose print is its label - owner 2026-11-22.)
-  g.mode = input::Mode::kTripATron, g.body = {0.25f, 0.42f, 0.79f, 1}, g.band = {0.95f, 0.30f, 0.75f, 1};
-  g.help = {"TRIP-A-TRON  -  JEFF MINTER, 1988 (SHAREWARE 1992)", "",
-            "A light synthesiser: play light to your music.", "",
-            "LEFT STICK  the light     RIGHT STICK  spirograph",
-            "{RT}  paint (squeeze = density)   {LT}  right button",
-            "D-PAD L/R  effect   U/D  symmetry   R3  latch",
-            "{LB} / {RB}  tap: palette   hold: effect / symmetry wheel",
-            "{Y}  tap: control panel   hold: plot routine (F1-F6)",
-            "{A} surprise  {X} panic  {B} number row  {START} other demo",
-            "ON THE PANEL  d-pad: icons   {A} / {X}: left / right",
-            "              {B}: back   {LB}: slow pointer",
-            "{BACK}       settings, and back to the disks",
-            "{L3} / F12   music off / pulse / full (hears the PC)",
-            "{X} on the disks: the manual and Yak's README.DOC."};
-  // The manual (Tools/make_trip_manual.py: Piku's 2003 transcription, PDF -> MANUAL.TXT in the game's folder),
-  // then Yak's README.DOC (written by the installer).
-  g.docs_text = "MANUAL.TXT|README.DOC";
-  g.year = 1988;  // this disk: the shareware release of 24/08/92 (README.DOC)
-  add(g, "TRIP1.TOS", true);
+  // Trip-A-Tron (TRIP1.TOS): the Lightsynth Collection's tripatron.exe runs it now, with Colourspace ST (the Bootleg
+  // Llamasoft Collection's Lightsynth fold, owner 2026-12-14) - not offered here. (Its input mode and hint code stay,
+  // unused, as Super Gridrunner's did.)
 
   // Being worked on (PLAN-ST-GAMES.md): generic controls for now.
   auto wip = [&](const char* id, const char* name, const char* program, const char* title, const char* blurb,

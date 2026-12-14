@@ -1,0 +1,89 @@
+Lightsynth Collection - licences, third-party notices and source
+=================================================================
+
+OUR CODE
+--------
+The launcher (LightsynthCollection.exe), psychedelia.exe, colourspace.exe, vlm.exe, vlm2.exe, Neon Rev's d3d9.dll
+and the tools are this project's own code, under the MIT No Attribution licence (LICENSE.txt in this folder: anyone
+may use it, no conditions).
+Trip-A-Tron (Trip-A-Tron\) and Neon (Neon\) are this project's forks of our earlier projects, each with its own
+notices in its folder's licenses\.
+
+The programs contain or load the third-party software below. The two emulator cores (vice_x64_libretro.dll,
+atari800_libretro.dll) are GPL-2 programs of their own, loaded by psychedelia.exe and colourspace.exe. vlm.exe runs
+the VLM natively in our own code and contains no emulator.
+
+SOURCE
+------
+Everything is in this project's repository (https://github.com/jedeyesniv-art/Lightsynth-Collection):
+
+  src\, tools\, res\              our programs
+  third_party\virtualjaguar\      Virtual Jaguar (GPL-3) with our changes (its LLAMASOFT-NOTES.txt lists them): the
+                                  reference our native VLM is checked against (vlmcheck.exe, a test tool built from
+                                  the repository, not part of the collection)
+  tools\build_cores.sh            builds the two cores, unmodified, from these upstream commits:
+                                    VICE (libretro)     https://github.com/libretro/vice-libretro at 76cde0b
+                                    Atari800 (libretro) https://github.com/libretro/libretro-atari800 at 4e7fbc7
+                                  (with the MinGW-w64 GCC toolchain, linked statically: see 7 below)
+  SDL 3.4.16 and miniaudio 0.11.21 are used unmodified.
+
+If you received the cores from us and can't reach those links, ask us through the repository and we will send the
+complete source of the version we built.
+
+THIRD-PARTY SOFTWARE
+--------------------
+1. SDL 3.4.16 (Simple DirectMedia Layer) - https://libsdl.org - zlib licence (SDL-zlib.txt).
+   Linked into every one of our programs.
+
+2. miniaudio 0.11.21 by David Reid - https://github.com/mackron/miniaudio - public domain (Unlicense) or MIT No
+   Attribution, at your choice (miniaudio.txt). Listening to the PC's sound; in the launcher, psychedelia.exe,
+   colourspace.exe, vlm.exe and vlm2.exe.
+
+3. (No longer in the collection's programs: Virtual Jaguar, GPL-3, was linked into vlm.exe up to version 1.1; vlm.exe
+   is now native. It stays in the repository as the test reference - see SOURCE above.)
+
+4. VICE (libretro/vice-libretro) - the Commodore 64 for Psychedelia - GNU GPL version 2 or later (VICE-GPL-2.txt).
+   vice_x64_libretro.dll in Psychedelia\.
+
+5. Atari800 (libretro/libretro-atari800) - the Atari 800 for Colourspace - GNU GPL version 2 or later
+   (ATARI800-GPL-2.txt). atari800_libretro.dll in Colourspace\. It includes Altirra's replacement Atari OS:
+     Altirra - Atari 800/800XL emulator, Kernel ROM replacement, version 3.11. Copyright (C) 2008-2018 Avery Lee.
+     Copying and distribution of this file, with or without modification, are permitted in any medium without
+     royalty provided the copyright notice and this notice are preserved. This file is offered as-is, without any
+     warranty.
+
+6. C++/WinRT 2.0.250303.5 (Microsoft, from the Windows SDK) - MIT licence (CppWinRT-LICENSE.txt) - the launcher's
+   window capture for the Lightshow (headers, compiled in).
+
+7. The MinGW-w64 runtime, linked statically into the two core DLLs: winpthreads (MIT, with parts under Lockless
+   Inc.'s BSD licence: mingw-w64-winpthreads-COPYING.txt) and GCC's runtime libraries (GPL with the GCC Runtime
+   Library Exception, which places no conditions on the program they are linked into).
+
+8. VLM2-Nuon by MoparStephen - https://github.com/MoparStephen/VLM2-Nuon - MIT licence (VLM2-Nuon-MIT.txt).
+   vlm2.exe's field feed (how the music reaches VLM-2 each video field) is ported from its runner, including its
+   port of the Jaguar VLM's FFT; his documentation of VLM-2 guided the rest.
+
+9. miniz 3.1 (Rich Geldreich, RAD Game Tools and Valve Software) - MIT licence (miniz-LICENSE.txt). Compiled into
+   vlm2.exe: it reads the firmware zip.
+
+THE LIGHT SYNTHS THEMSELVES
+---------------------------
+Psychedelia (1984), Colourspace (1985), Colourspace ST (1986) and Trip-A-Tron (1988): (c) Jeff Minter / Llamasoft.
+Colourspace for the Atari 8-bit was published by Antic; Colourspace ST's disk is Llamasoft's 1991 shareware
+release, with its readme (SPACE.TXT) as it asks ("Please make sure this README file goes out with it too").
+The Virtual Light Machine (1995): Jeff Minter, for Atari Corporation's Jaguar CD;
+the image here (VirtualLightMachine.jag) is mwenge's build (github.com/mwenge/vlm). Neon (2005): Jeff Minter /
+Llamasoft. VLM-2 (2000): Jeff Minter, for VM Labs' Nuon; vlm2.exe is a new program that does what VLM-2 does, its
+effects read from the Samsung DVD-N501 firmware update that you supply - nothing of the firmware is included.
+Gridrunner Revolution (2010): Jeff Minter / Llamasoft, on Steam; Neon Rev is a mod that runs inside your own copy
+and shows its Neon scenes - nothing of the game is included, and the game's files are left as they were. They
+are included with the blessing of Jeff Minter and Giles (Llamasoft), who want them preserved and played. mwenge's commented disassemblies of Psychedelia and Colourspace and his VLM
+reconstruction (the Llamasoft Source Code Project, https://mwenge.github.io/llamaSource/) made much of this project
+possible.
+
+Manuals: Colourspace's is Jeff's own (from Antic's disk B); Colourspace ST's is its disk's SPACE.TXT; Trip-A-Tron's was typed up by James "Piku" Grimwood in
+2003; Neon's is Jeff's guide from minotaurproject.co.uk.
+
+The launcher's panels are made from the original packaging and from the programs' own pictures. The ALSO BY
+LLAMASOFT list shows the games' store pictures, which belong to their publishers, and Frogacuda's OpenMinotaur title
+screen. The icons, the pixel font and the CRT shaders are this project's own.

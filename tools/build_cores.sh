@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Builds the libretro cores retro8.exe loads into build/cores/ (Git Bash):  bash tools/build_cores.sh [x64sc xvic xplus4 atari800 fuse]
+# Builds the libretro cores retro8.exe loads into build/cores/ (Git Bash):  bash tools/build_cores.sh [x64sc xvic xplus4 atari800 x64 fuse]
+# (x64: Psychedelia's, the Lightsynth fold - psychedelia.exe loads vice_x64_libretro.dll; cmake/lightsynth.cmake copies it
+# and atari800 into build\lightsynth.)
 # MinGW gcc + make from the portable Strawberry Perl 5.42.3.1 (64-bit), unzipped to third_party/strawberry (or
 # STRAWBERRY=<its c\bin>; without either, the Tempest Collection's copy: C:\Tempest2k\third_party\strawberry).
 # LDFLAGS=-static: the VICE cores would otherwise need libwinpthread-1.dll, which isn't there outside a MinGW shell
@@ -11,7 +13,7 @@ SB="${STRAWBERRY:-$ROOT/third_party/strawberry/c/bin}"
 export PATH="$SB:$PATH"
 mkdir -p "$ROOT/build/cores"
 targets=("$@")
-[ ${#targets[@]} -eq 0 ] && targets=(x64sc xvic xplus4 atari800)   # (fuse: no Spectrum version yet - still builds by name)
+[ ${#targets[@]} -eq 0 ] && targets=(x64sc xvic xplus4 atari800 x64)   # (fuse: no Spectrum version yet - still builds by name)
 for t in "${targets[@]}"; do
   if [ "$t" = fuse ]; then   # ZX Spectrum (third_party/fuse-libretro; its ROMs are built in)
     (cd "$ROOT/third_party/fuse-libretro" && LDFLAGS=-static mingw32-make -f Makefile.libretro platform=win CC=gcc CXX=g++ \

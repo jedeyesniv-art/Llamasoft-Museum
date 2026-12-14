@@ -48,6 +48,10 @@ std::vector<Entry> MakeTable() {
       {"hellgate", {{M::Vic20, "VIC-20", {1984}, kWp}, {M::C64, "C64", {1984}, kWp}}},
       {"sheep_in_space", {{M::C64, "C64", {1984}, "Wikipedia (New Scientist review, December 1984)"}}, kDefender},
       {"ancipital", {{M::C64, "C64", {1984}, kWp}}},
+      // The Lightsynth Collection's light synths (folded in 2026-12-14), each in its year; Psychedelia and Colourspace
+      // where The Jeff Minter Story's list has them.
+      {"psychedelia", {{M::C64, "C64", {1984}, "Wikipedia, Jeff Minter; the Lightsynth Collection"}}, kLightSynth,
+       "LIGHT SYNTHESIZER"},
       // 1985 .. 1987
       // Jeff's demos (Llamasoft's 1996 set; owner 2026-12-14). Dates from their own text: Syncro (Batalyx's game, 1985;
       // its demo "Syncro 9"), Taurus / Torus ("from Iridis": 1986). The Syncros open 1985 (owner: before Batalyx -
@@ -55,11 +59,15 @@ std::vector<Entry> MakeTable() {
       {"syncro", {{M::C64, "C64", {1985}, "its own text: Batalyx's Syncro (Batalyx 1985, Wikipedia)"}}, 0, "DEMO"},
       {"syncro_ii", {{M::C64, "C64", {1985}, "its own text: Batalyx's Syncro II (Batalyx 1985, Wikipedia)"}}, 0, "DEMO"},
       {"mama_llama", {{M::C64, "C64", {1985}, kWp}}},
+      {"colourspace", {{M::Atari8, "ATARI 800", {1985}, "Wikipedia, Jeff Minter; the Lightsynth Collection"}}, kLightSynth,
+       "LIGHT SYNTHESIZER"},
       {"batalyx", {{M::C64, "C64", {1985}, kWp}}},
       {"iridis_alpha", {{M::C64, "C64", {1986}, kWp}}},
       {"torus", {{M::C64, "C64", {1986}, "its own text: a fractal sound demo from Iridis Alpha (1986)"}}, kLightSynth,
        "DEMO"},
       {"torus_two", {{M::C64, "C64", {1986}, "its own text: after Taurus / Torus"}}, kLightSynth, "DEMO"},
+      {"colourspace_st", {{M::AtariST, "ATARI ST", {1986}, "its readme: one of the first ST products, 1986"}},
+       kLightSynth, "LIGHT SYNTHESIZER"},
       {"romc", {{M::C64, "C64", {1987}, kWp}}, kCamels, "MUTANT CAMELS 2"},
       {"voidrunner", {{M::C16, "C16", {1987}, kWp}, {M::C64, "C64", {1987}, kWp}}, kGridrunner},
       // Atari ST / Falcon / Jaguar
@@ -76,8 +84,13 @@ std::vector<Entry> MakeTable() {
       {"hardcore", {{M::AtariST, "ATARI ST", {1992}, "its title screen: YAK 1992; Wikipedia"}}, 0, "UNFINISHED"},
       // (Wikipedia: 1995)
       {"llamazap", {{M::Falcon, "ATARI FALCON030", {1993}, "Atarimania"}}, kDefender | kAtari},
+      {"vlm", {{M::Jaguar, "ATARI JAGUAR CD", {1995}, "Wikipedia, Atari Jaguar CD (1995)"}}, kLightSynth | kAtari,
+       "VIRTUAL LIGHT MACHINE"},
       {"defender_2000", {{M::Jaguar, "ATARI JAGUAR", {1996, 2, 14}, "Wikipedia, Defender 2000 (North America)"}},
        kDefender | kAtari},
+      // VLM-2: inside Nuon DVD players (VM Labs, 2000)
+      {"vlm2", {{M::Nuon, "NUON DVD PLAYERS", {2000}, "Wikipedia, Nuon (2000); the Lightsynth Collection"}}, kLightSynth,
+       "VIRTUAL LIGHT MACHINE 2"},
       // PC. Deflex and Hover Bovver 2 were Pocket PC games first, with PC versions the same year (Wikipedia; Sockmonsters
       // "Clearly Minter": Pocket PC 2002); their PC programs were built in April 2002. No earlier date found (the Pocket
       // PC itself came out in 2000). Gridrunner++: the same framework, finished for the PC only - too slow on the
@@ -86,8 +99,13 @@ std::vector<Entry> MakeTable() {
       {"hover_bovver_2", {{M::PC, "PC", {2002}, "Pocket PC + PC 2002 (Wikipedia; HoverBovver.exe built 2002-04-22)"}},
        kHoverBovver, "GRAND THEFT FLYMO"},
       {"grpp", {{M::PC, "PC", {2002}, kWp}}, kGridrunner, "ENHANCED EDITION BY FROGACUDA"},
+      // Neon: the Xbox 360 dashboard's light synth - the console's North American launch
+      {"neon", {{M::Xbox360, "XBOX 360 DASHBOARD", {2005, 11, 22}, "Wikipedia, Xbox 360 (launch)"}}, kLightSynth},
       {"sg", {{M::PC, "PC", {2008}, "Wikipedia (Steam: 2009-03-19)"}}, kTempest, "", {2007}, "XBOX 360"},
       {"grrev", {{M::PC, "PC", {2009, 9, 29}, "Eurogamer, out now (Steam: 2010-02-22)"}}, kGridrunner},
+      // Neon Rev: Gridrunner Revolution's Neon scenes alone (the Lightsynth Collection's mod; the game's own date)
+      {"neon_rev", {{M::PC, "PC", {2009, 9, 29}, "Gridrunner Revolution's release (Eurogamer)"}}, kLightSynth,
+       "GRIDRUNNER REVOLUTION'S NEON"},
       // The Minotaur Project (iOS)
       {"mino_rescue", {{M::iOS, "iOS", {2011, 1, 5}, kIos}}, kMinotaur, "MINOTAUR PROJECT"},
       {"mino_minotron", {{M::iOS, "iOS", {2011, 2, 23}, kIos}}, kMinotaur | kRobotron, "MINOTAUR PROJECT"},
@@ -107,6 +125,8 @@ std::vector<Entry> MakeTable() {
       {"akka_arrh", {{M::PC, "PC", {2023, 2, 21}, kSteam}}, kAtari},
       {"jeff_minter_story", {{M::PC, "PC", {2024, 3, 13}, kSteam}}, 0, "LLAMASOFT: THE JEFF MINTER STORY"},
       {"i_robot", {{M::PC, "PC", {2025, 4, 17}, kSteam}}, kAtari},
+      // The Lightshow: the Lightsynth Collection's own (v1.0, 2026-11-28) - every light synth mixed live
+      {"lightshow", {{M::PC, "PC", {2026, 11, 28}, "the Lightsynth Collection 1.0"}}, kLightSynth, "ALL OF THEM, MIXED LIVE"},
   };
   for (size_t i = 0; i < t.size(); ++i) t[i].order = int(i);
   return t;
@@ -119,14 +139,14 @@ int Key(const Date& d) { return d.year * 10000 + d.month * 100 + d.day; }
 const char* MachineName(Machine m) {
   static const char* const kNames[] = {"VIC-20",   "COMMODORE 16", "COMMODORE 64",    "ATARI 8-BIT",
                                        "ZX SPECTRUM", "ATARI ST",  "AMIGA",           "ATARI FALCON",
-                                       "ATARI JAGUAR", "PC",       "iOS"};
+                                       "ATARI JAGUAR", "NUON", "XBOX 360", "PC", "iOS"};
   static_assert(std::size(kNames) == size_t(Machine::kCount));
   return kNames[size_t(m)];
 }
 
 const char* MachineShort(Machine m) {
-  static const char* const kNames[] = {"VIC-20", "C16", "C64", "A8", "SPECTRUM", "ST", "AMIGA", "FALCON", "JAGUAR", "PC",
-                                       "iOS"};
+  static const char* const kNames[] = {"VIC-20", "C16", "C64", "A8", "SPECTRUM", "ST", "AMIGA", "FALCON", "JAGUAR",
+                                       "NUON", "X360", "PC", "iOS"};
   static_assert(std::size(kNames) == size_t(Machine::kCount));
   return kNames[size_t(m)];
 }
