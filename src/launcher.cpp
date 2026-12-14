@@ -22,7 +22,7 @@
 // Art: art\ next to the program (the play folder), else the repo's art\panels (<id>.png 3:4 cover, <id>_logo.png);
 // missing art is drawn as the title. Sounds: sounds\ or art\sounds (<id>_move.wav, <id>_launch.wav); missing = silent.
 // Tests: --shot=<file.bmp> saves the 90th frame and exits; --select=N; --version=K (the selected game's version K
-// shown, not saved); --more=N (the MORE LLAMASOFT list, row N); --menu[=all]; --autostart=<version id> starts it at
+// shown, not saved); --menu[=all]; --autostart=<version id> starts it at
 // once (logs the focus hand-over; a program's edition: <game>/<edition>, e.g. grpp/aof). LAUNCHER_DRY_URL=1: print
 // steam:// links instead of opening them. --game-menu-at=S: a hosted game's menu (Gridrunner iOS) opens S seconds
 // after it starts; with --shot the menu is saved after 60 frames and "Return to launcher" chosen (environment
@@ -86,14 +86,14 @@ const char kDefaults[] =
     "# covers). LT / RT.\n"
     "view = grid\n";
 
-enum class Kind { Versions, Program, Steam, NotYet, Promo, Link };   // Link: a MORE LLAMASOFT page (A opens it)
+enum class Kind { Versions, Program, Steam, NotYet, Link };   // Link: a MORE LLAMASOFT page (A opens it)
 
 struct Game {
   const char* id;        // art and look (launcher_view)
   const char* title;
   const char* by;
   Kind kind;
-  const char* target = "";              // Program: its exe; Steam: the app ID
+  const char* target = "";              // Program: its exe; Steam: the app ID; Link: its page
   const wchar_t* steam_exe = nullptr;   // Steam: the program it runs as (waited for), when known
   std::string status;                   // why it can't start (empty = ready)
   std::vector<std::string> help;
@@ -135,28 +135,25 @@ const Game::Edition kSgEditions[] = {
     {"nuxx", "NUXX", "", "sg"},
 };
 
-// The MORE LLAMASOFT list: our other collections (the free ones on GitHub). The Steam games have their own panels
-// (owner 2026-12-08).
+// MORE LLAMASOFT: our other collections (the free ones on GitHub) and Frogacuda's, link panels on a shelf of their
+// own (owner 2026-12-14); A opens the page. The Steam games have their own panels (owner 2026-12-08).
 struct MoreGame {
-  const char* key;   // its picture: art\more_<key>.png (tools/more_art.py); its panel's id is "more_<key>"
-  const char* id;
+  const char* id;    // its panel; its picture art\panels\<id>.png (tools/more_art.py)
   const char* title;
   const char* line;
-  const char* app;   // Steam app ID, or nullptr
   const char* url;
 };
 const MoreGame kMore[] = {
-    {"tempest", "more_tempest", "THE TEMPEST COLLECTION", "TEMPEST 1981 TO TEMPEST 4000, REMASTERED FOR PC", nullptr,
+    {"more_tempest", "THE TEMPEST COLLECTION", "TEMPEST 1981 TO TEMPEST 4000, REMASTERED FOR PC",
      "https://github.com/jedeyesniv-art/Tempest-Collection"},
     // (Llamasoft on the Atari: folded into this collection 2026-12-08 - its games have their own panels)
-    {"minotaur_project", "more_minotaur_project", "MINOTAUR PROJECT REMASTERED", "JEFF MINTER'S MINOTAUR PROJECT iOS GAMES ON PC", nullptr,
+    {"more_minotaur_project", "MINOTAUR PROJECT REMASTERED", "JEFF MINTER'S MINOTAUR PROJECT iOS GAMES ON PC",
      "https://github.com/jedeyesniv-art/MinotaurProjectRemastered"},
-    {"lightsynth", "more_lightsynth", "THE LIGHTSYNTH COLLECTION", "JEFF MINTER'S LIGHT SYNTHS ON PC, AND A LIVE LIGHTSHOW", nullptr,
+    {"more_lightsynth", "THE LIGHTSYNTH COLLECTION", "JEFF MINTER'S LIGHT SYNTHS ON PC, AND A LIVE LIGHTSHOW",
      "https://github.com/jedeyesniv-art/Lightsynth-Collection"},
-    {"openminotaur", "more_openminotaur", "OPENMINOTAUR - BY FROGACUDA", "MINOTAUR PROJECT iOS GAMES: WINDOWS, ANDROID, ARM", nullptr,
+    {"more_openminotaur", "OPENMINOTAUR - BY FROGACUDA", "MINOTAUR PROJECT iOS GAMES: WINDOWS, ANDROID, ARM",
      "https://github.com/Frogacuda/OpenMinotaur"},
 };
-constexpr int kMoreFirstOurs = -1;   // (no section label: all ours)
 
 // Where a version's image is (as retro8.exe searches: game\ next to the program, next to it, the repo root), or empty.
 fs::path FindImage(const games8::Version& v, const fs::path& base) {
@@ -1085,7 +1082,6 @@ std::vector<lview::Entry> ViewEntries(const std::vector<Game>& games, const fs::
     e.status = g.status;
     e.help = g.help;
     e.ready = g.status.empty() || g.store || g.status == "setup needed" || g.status == "helper missing";
-    if (g.kind == Kind::Promo) e.action = "SEE THE LIST";
     if (g.kind == Kind::Link) e.action = "OPEN THE PAGE", e.can_favourite = false;
     e.favourite = IsFavourite(g.id);
     if (g.store) e.action = "OPEN THE STORE PAGE";
@@ -1143,7 +1139,7 @@ std::vector<lview::Entry> ViewEntries(const std::vector<Game>& games, const fs::
   return out;
 }
 
-bool Missing(const Game& g) { return g.store || (g.kind != Kind::Promo && g.kind != Kind::Steam && !g.status.empty()); }
+bool Missing(const Game& g) { return g.store || (g.kind != Kind::Steam && !g.status.empty()); }
 
 SDL_Gamepad* FirstPad() {
   int n = 0;
@@ -1207,7 +1203,7 @@ bool SDLCALL MessageHook(void*, MSG* msg) {
 int main(int argc, char** argv) {
   std::string shot, autostart;
   std::vector<std::string> sets;
-  int select_arg = -1, menu_test = 0, more_test = -1;
+  int select_arg = -1, menu_test = 0;
   double game_menu_at = -1;   // tests: the hosted game's menu opens this many seconds after it starts
   bool steam_button_arg = false;   // --steam-button: press Y (add to Steam / its art) at start (tests)
   for (int i = 1; i < argc; ++i) {
@@ -1218,7 +1214,6 @@ int main(int argc, char** argv) {
     else if (a == "--menu") menu_test = 1;
     else if (a == "--menu=all") menu_test = 2;
     else if (a == "--filter") menu_test = 3;
-    else if (a.rfind("--more=", 0) == 0) more_test = std::atoi(a.c_str() + 7);
     else if (a.rfind("--version=", 0) == 0) g_version_test = std::atoi(a.c_str() + 10);
     else if (a.rfind("--game-menu-at=", 0) == 0) game_menu_at = std::atof(a.c_str() + 15);
     else if (a == "--steam-button") steam_button_arg = true;
@@ -1598,24 +1593,13 @@ int main(int argc, char** argv) {
     }
   };
 
-  // ---- the MORE LLAMASOFT list over the picker ----
-  bool more_open = false;
-  int more_sel = 0;
-  std::string more_msg;
-  {
-    std::vector<lview::MoreItem> items;
-    for (const MoreGame& m : kMore)
-      items.push_back({m.key, m.title, m.line, m.app ? "OPEN ITS STEAM PAGE" : "OPEN THE PROJECT PAGE (GITHUB)"});
-    lview::SetMore(items, kMoreFirstOurs);
-  }
-  auto more_link = [&] {
-    const MoreGame& m = kMore[more_sel];
-    std::string url = m.url;
-    if (m.app && (lwin::UnderWine() || !lwin::SteamRoots().empty())) url = std::string("steam://store/") + m.app;
-    else if (!m.app && lwin::UnderWine()) url = "steam://openurl/" + url;
+  // MORE LLAMASOFT's links (a shelf of their own): A opens the project's page
+  auto open_link = [&](const Game& g) {
+    std::string url = g.target;   // (a Link: its page)
+    if (lwin::UnderWine()) url = "steam://openurl/" + url;
     if (std::getenv("LAUNCHER_DRY_URL")) Note("would open %s\n", url.c_str());
-    else if (!SDL_OpenURL(url.c_str())) { more_msg = "could not open " + url; return; }
-    more_msg = m.app ? "opening the Steam page..." : "opening the project page...";
+    else if (!SDL_OpenURL(url.c_str())) { message = "could not open " + url; return; }
+    message = "opening the project page...";
   };
 
   // ---- Add to Steam (Y; keyboard S): this program as a non-Steam game, with its library art (steam_art\ next to it,
@@ -1796,16 +1780,8 @@ int main(int argc, char** argv) {
   auto request_start = [&](int i) {
     if (pending >= 0) return;
     const Game& g = games[i];
-    if (g.kind == Kind::Promo) {
-      more_open = true;
-      more_msg.clear();
-      return;
-    }
     if (g.kind == Kind::Link) {   // MORE LLAMASOFT: its page
-      for (int k = 0; k < int(std::size(kMore)); ++k)
-        if (std::strcmp(kMore[k].id, g.id) == 0) more_sel = k;
-      more_link();
-      message = more_msg;
+      open_link(g);
       return;
     }
     const bool steam_ok = g.kind == Kind::Steam && (g.status == "setup needed" || g.status == "helper missing");
@@ -1970,10 +1946,6 @@ int main(int argc, char** argv) {
   };
   if (menu_test == 3) open_filter();
   else if (menu_test) install_launcher_menu(), menu::Open(menu_test == 2);
-  if (more_test >= 0) {
-    more_open = true;
-    more_sel = std::min(more_test, int(std::size(kMore)) - 1);
-  }
   if (!autostart.empty()) {
     for (int i = 0; i < int(games.size()); ++i) {
       for (const auto* v : games[i].versions)
@@ -2366,11 +2338,6 @@ int main(int argc, char** argv) {
       else if (e.type == SDL_EVENT_GAMEPAD_ADDED) SDL_OpenGamepad(e.gdevice.which);
       else if (menu::IsOpen()) {   // the menu reads the held state itself (below); Start closes the filter
         if (filter_open && (b == SDL_GAMEPAD_BUTTON_START || (sc == SDL_SCANCODE_TAB && !e.key.repeat))) menu::Close();
-      } else if (more_open) {
-        if (up || sy < 0) { more_sel = std::max(0, more_sel - 1); more_msg.clear(); }
-        if (down || sy > 0) { more_sel = std::min(int(std::size(kMore)) - 1, more_sel + 1); more_msg.clear(); }
-        if (ok) more_link();
-        if (cancel || b == SDL_GAMEPAD_BUTTON_BACK) more_open = false;
       } else {
         const lview::Layout lay = lview::GetLayout();
         const uint64_t first_repeat = SDL_GetTicksNS() + 400000000ull;
@@ -2501,7 +2468,7 @@ int main(int argc, char** argv) {
         case kRepLeft: dir_held = SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_LEFT) || lx < -0.5f; break;
         case kRepRight: dir_held = SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_RIGHT) || lx > 0.5f; break;
       }
-      const bool held = dir_held && focused_now && !menu::IsOpen() && !more_open && lay != lview::Layout::Strip;
+      const bool held = dir_held && focused_now && !menu::IsOpen() && lay != lview::Layout::Strip;
       if (!held) {
         repeat_dir = kRepNone;
       } else if (now_ns >= repeat_at) {
@@ -2515,7 +2482,6 @@ int main(int argc, char** argv) {
     const double dt = last_frame ? (now_ns - last_frame) / 1e9 : 1.0 / 60;
     last_frame = now_ns;
     lview::Draw(ren, sel, shot.empty() ? dt : 1.0 / 60, message);
-    if (more_open) lview::DrawMore(ren, more_sel, shot.empty() ? dt : 1.0 / 60, more_msg);
     {
       int ow = 0, oh = 0;
       SDL_GetRenderOutputSize(ren, &ow, &oh);

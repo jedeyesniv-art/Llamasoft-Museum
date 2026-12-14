@@ -1420,6 +1420,14 @@ lwin::FindProcess skips our own process), Project-I (I, Robot); Moose Life unkno
 - Changed from the launcher's old strings: Rox III 1983 -> 1982; Hover Bovver C64 1984 -> 1983 (Atari 8-bit 1984);
   Hardcore 1991 -> 1992; Deflex / Hover Bovver 2 PC 2000 -> 2002; Gridrunner iOS 2011 -> 2012 (now after Caverns of
   Minos); Gridrunner Revolution 2010 (Steam) -> 2009 (PC); Defender 2000 dated 1996-02-14 (North America).
+- Order within a year, 1982-1987 (owner 2026-12-14): "Llamasoft: The Jeff Minter Story"'s playable games as IGN's
+  list gives them (ign.com/playlist/igneditorial/lists/llamasoft-the-jeff-minter-story-playable-games-list; the owner
+  pasted it - IGN refuses fetches). Ours in its order: Rox III, Abductor, Gridrunner, Andes Attack | AMC, Laser Zone,
+  Matrix, Hover Bovver, Metagalactic Llamas | Revenge, Hellgate, Sheep in Space, Ancipital | Mama Llama, Batalyx |
+  Iridis Alpha | Return of the Mutant Camels, Voidrunner | Super Gridrunner, Llamatron. Not in it: Traxx (kept after
+  Laser Zone), the demos. Also there and not here: 3D, Centipede (ZX), Deflex (1981), Rat Man, Superdeflex, Bomber
+  (Blitzkrieg), Turboflex, Rox, Headbanger's Heaven, Psychedelia, Colourspace, AMC '89, Tempest 2000. It agrees with
+  our years (Rox III before Abductor: 1982).
 - STILL IN DOUBT (owner / a better source): Rox III (Wikipedia only); Hover Bovver C64 1983 vs 1984; Super Gridrunner
   ST 1989 (old string; Wikipedia: Amiga 1989, ST 1991 - but there is a boxed ST release); Andes Attack ST 1988 (old
   string, no source found); Revenge ST 1991 (Wikipedia's Revenge article: 1992); Llamazap 1993 (Atarimania) vs 1995

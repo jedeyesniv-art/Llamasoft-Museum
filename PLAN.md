@@ -151,7 +151,8 @@ the Enhanced switch. The owner tests the batch; fixes go in while the next batch
    (e) DONE 2026-12-14 (owner's look + pad to come): the filter + sort overlay on Start (Tab on the keyboard; Start
    no longer starts a game - A does): shelf, series, decade, hide missing; sort by release (oldest / newest), A to
    Z, recently / most played (plays counted from now: played_<id>); the view. NOTES.md "The filter and sort".
-   Next: remove the dormant MORE overlay. (The Gridrunner iOS leftovers went with the Gridrunner fold, 2026-12-14.)
+   The dormant MORE overlay (the old promo panel's list, --more=N) removed 2026-12-14; the Gridrunner iOS leftovers
+   went with the Gridrunner fold.
    Then remove the dormant Gridrunner-only code. Gridrunner's views src/native/gr*/mx/vr* are still compiled as
    templates - drop each once unneeded.
 5. Fold in the other collections one by one (CLAUDE.md 2026-12-08: this repo is the new home). Done: Llamasoft on

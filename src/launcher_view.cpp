@@ -136,12 +136,6 @@ double g_time = 0.0;
 int g_warp = -1;
 std::string g_extra_hint;
 float g_motion = 1.f;   // SetMotion
-// the MORE LLAMASOFT list
-std::vector<MoreItem> g_more;
-std::vector<SDL_Texture*> g_more_art;
-int g_more_ours = -1;
-float g_more_scroll = 0.f;
-bool g_more_snap = true;   // the first frame jumps to the selection
 double g_warp_t = 0.0;
 float g_warp_x = 0.f, g_warp_y = 0.f;   // where the warp's beams start (the panel / the cover in focus)
 int g_w = 0, g_h = 0;
@@ -543,9 +537,6 @@ void Shutdown() {
     for (SDL_Texture* t : {c.cover, c.blur})
       if (t) SDL_DestroyTexture(t);
   g_covers.clear();
-  for (SDL_Texture* t : g_more_art)
-    if (t) SDL_DestroyTexture(t);
-  g_more_art.clear();
   for (auto& [id, t] : g_icons)
     if (t) SDL_DestroyTexture(t);
   g_icons.clear();
@@ -1238,97 +1229,6 @@ void DrawPrompt(SDL_Renderer* ren, int i, const std::string& title, const std::v
   Text(buttons, w / 2, y + ph - u * 16, fit(buttons, u * 0.9f), {120 / 255.f, 200 / 255.f, 1}, 1);
 }
 
-void SetMore(const std::vector<MoreItem>& items, int first_ours) {
-  for (SDL_Texture* t : g_more_art)
-    if (t) SDL_DestroyTexture(t);
-  g_more = items;
-  g_more_ours = first_ours;
-  g_more_art.assign(items.size(), nullptr);
-  for (size_t i = 0; i < items.size(); ++i)
-    if (SDL_Surface* s = LoadRGBA(g_dir / ("more_" + items[i].key + ".png"))) {
-      g_more_art[i] = MakeTexture(s, SDL_BLENDMODE_BLEND);
-      SDL_DestroySurface(s);
-    }
-  g_more_snap = true;
-}
-
-namespace {
-
-// A list of rows over the picker: MORE LLAMASOFT (wide pictures, a heading over our own; rows without art: text
-// only). heading: one or two lines; ac: the accent; art: pictures per row (empty = text rows).
-void DrawList(SDL_Renderer* ren, const std::vector<MoreItem>& rows, const std::vector<SDL_Texture*>& art, int first_ours,
-              int sel, double dt_in, const std::string& message, const std::vector<std::string>& heading, Col ac,
-              Col head_col, const std::string& hints, float& scroll, bool& snap, void (*bg)(float, float)) {
-  if (rows.empty()) return;
-  SDL_GetRenderOutputSize(ren, &g_w, &g_h);
-  const float dt = float(std::min(dt_in, 0.05));
-  const float w = W(), h = H(), u = std::max(1.5f, h / 330.f);
-  const Col dim{0.7f, 0.72f, 0.8f};
-  const int n = int(rows.size());
-  sel = std::clamp(sel, 0, n - 1);
-  Fill(0, 0, w, h, {3 / 255.f, 2 / 255.f, 10 / 255.f}, 1.f);   // opaque: the picker's text must not show through
-  if (bg) bg(float(g_time) * 0.6f, 0.6f);
-  auto fit = [&](const std::string& s, float size, float width) {
-    return std::min(size, width / std::max(1.f, float(s.size()) * 6.f));
-  };
-  float hu = u * 1.2f;
-  for (const std::string& l : heading) hu = std::min(hu, fit(l, u * 1.2f, w * 0.94f));
-  for (size_t k = 0; k < heading.size(); ++k) Text(heading[k], w / 2, h * 0.04f + hu * 11 * k, hu, head_col, 1, 0, 1.2f);
-  const bool pictures = !art.empty();
-  const float top = h * 0.04f + hu * (11 * heading.size() + 2), bottom = h * 0.9f, view = bottom - top;
-  const float rh = pictures ? std::min(h * 0.17f, view / 3.2f) : std::min(h * 0.11f, view / 4.f);
-  const float ah = pictures ? rh * 0.84f : 0.f, aw = pictures ? ah * 920.f / 430.f : 0.f;
-  const float cw = std::min(w * 0.94f, aw + u * 6 * 36), x0 = (w - cw) / 2;
-  const float tx = x0 + (pictures ? aw + u * 8 : u * 6), tw = cw - (pictures ? aw + u * 10 : u * 12);
-  const float label_h = u * 18;
-  auto row_y = [&](int i) { return i * rh + (first_ours >= 0 && i >= first_ours ? label_h : 0.f); };
-  const float total = row_y(n - 1) + rh;
-  const float target = std::clamp(row_y(sel) + rh / 2 - view / 2, 0.f, std::max(0.f, total - view));
-  if (snap) scroll = target, snap = false;
-  scroll += (target - scroll) * (1 - std::pow(0.0005f, dt));
-  const SDL_Rect clip{0, int(top), g_w, int(view)};
-  SDL_SetRenderClipRect(ren, &clip);
-  for (int i = 0; i < n; ++i) {
-    const float y = top + row_y(i) - scroll;
-    if (first_ours >= 0 && i == first_ours) {
-      const std::string lab = "FREE ON GITHUB - OUR OTHER COLLECTIONS AND MORE";
-      Text(lab, w / 2, y - label_h + u * 5, fit(lab, u * 0.95f, cw), {120 / 255.f, 200 / 255.f, 1}, 1, 0, 0.8f);
-    }
-    if (y > bottom || y + rh < top) continue;
-    const MoreItem& m = rows[i];
-    const bool on = i == sel;
-    const float ay = y + (rh - ah) / 2;
-    if (on) {   // the selected row: a lit band with glowing edges
-      Fill(x0 - u * 3, y + u, cw + u * 6, rh - u * 2, ac, 0.10f);
-      const float lw = std::max(1.f, h / 600) * 1.5f, y0 = y + u, y1 = y + rh - u;
-      Glow(x0 - u * 3, y0, x0 + cw + u * 3, y0, lw, ac, 0.9f, 6);
-      Glow(x0 - u * 3, y1, x0 + cw + u * 3, y1, lw, ac, 0.9f, 6);
-    }
-    if (pictures) {
-      if (art[i]) Sprite(art[i], x0, ay, aw, ah, {1, 1, 1}, on ? 1.f : 0.7f);
-      else Fill(x0, ay, aw, ah, {0.15f, 0.15f, 0.2f}, 1);
-    }
-    const float tu = fit(m.title, u * 1.3f, tw);
-    float ty = y + rh * (pictures ? 0.24f : 0.18f);
-    Text(m.title, tx, ty, tu, on ? ac : Col{1, 1, 1}, on ? 1.f : 0.8f, -1, on ? 1.2f : 0.5f);
-    ty += tu * 7 + u * (pictures ? 6 : 4);
-    Text(m.line, tx, ty, fit(m.line, u * 0.85f, tw), dim, on ? 1.f : 0.7f, -1, 0.3f);
-    ty += u * 0.85f * 7 + u * 6;
-    if (on && pictures)
-      Text("A  " + m.open, tx, ty, fit("A  " + m.open, u * 0.85f, tw), {120 / 255.f, 200 / 255.f, 1}, 1, -1, 0.5f);
-  }
-  SDL_SetRenderClipRect(ren, nullptr);
-  if (!message.empty()) Text(message, w / 2, h - h * 0.075f, u * 0.8f, {1, 1, 0.3f}, 1);
-  Text(hints, w / 2, h - h * 0.04f, u * 0.8f, {120 / 255.f, 200 / 255.f, 1}, 0.8f);
-}
-
-}  // namespace
-
-void DrawMore(SDL_Renderer* ren, int sel, double dt, const std::string& message) {
-  DrawList(ren, g_more, g_more_art, g_more_ours, sel, dt, message,
-           {"MORE LLAMASOFT, REMASTERED:", "OUR OTHER COLLECTIONS - FREE ON GITHUB"}, StyleOf("more").accent,
-           {1, 80 / 255.f, 1}, "^ v  CHOOSE     A  OPEN THE PAGE     B  BACK", g_more_scroll, g_more_snap, BgMore);
-}
 
 void DrawStarting(SDL_Renderer* ren, int i, const std::string& text) {
   SDL_GetRenderOutputSize(ren, &g_w, &g_h);

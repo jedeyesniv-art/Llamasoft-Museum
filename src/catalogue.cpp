@@ -20,32 +20,34 @@ std::vector<Entry> MakeTable() {
   // In release order: by year, then by date where known, then by hand (an order of release within the year that no
   // source contradicts).
   std::vector<Entry> t = {
+      // 1982 .. 1987: within each year in the order of "Llamasoft: The Jeff Minter Story" (Digital Eclipse, with Jeff:
+      // its playable games as IGN lists them; owner 2026-12-14). Traxx isn't in it: kept after Laser Zone.
       // 1982 - VIC-20
-      {"andes_attack", {{M::Vic20, "VIC-20", {1982}, kWp}}, kDefender},
-      {"abductor", {{M::Vic20, "VIC-20", {1982}, "Wikipedia; eHive (Llamasoft 1982)"}}},
       // (Wikipedia: Rox III 1982; the launcher had 1983)
       {"rox_iii", {{M::Vic20, "VIC-20", {1982}, kWp}}},
+      {"abductor", {{M::Vic20, "VIC-20", {1982}, "Wikipedia; eHive (Llamasoft 1982)"}}},
       // (the Gridrunner Collection's, folded in 2026-12-14; the VIC-20 cartridge says "(C) 1982 H.E.S.")
       {"gridrunner", {{M::Vic20, "VIC-20", {1982}, kWp}, {M::C64, "C64", {1983}, kWp},
                       {M::Atari8, "ATARI 8-BIT", {1983}, kWp}}, kGridrunner},
+      {"andes_attack", {{M::Vic20, "VIC-20", {1982}, kWp}}, kDefender},
       // 1983
-      {"laser_zone", {{M::Vic20, "VIC-20", {1983}, kWp}, {M::C64, "C64", {1983}, kWp}}},
       {"amc", {{M::C64, "C64", {1983}, kWp}, {M::Atari8, "ATARI 8-BIT", {1983}, kWp}}, kCamels | kDefender},
+      {"laser_zone", {{M::Vic20, "VIC-20", {1983}, kWp}, {M::C64, "C64", {1983}, kWp}}},
       {"traxx", {{M::Vic20, "VIC-20", {1983}, kWp}}},
       // (the C16 one: Aaron Liddiment's conversion, 1986)
       {"matrix", {{M::Vic20, "VIC-20", {1983}, kWp}, {M::C64, "C64", {1983}, kWp},
                   {M::C16, "C16 - PLUS/4", {1986}, "Aaron Liddiment's conversion (the Gridrunner Collection's notes)"}},
        kGridrunner, "GRIDRUNNER 2"},
-      {"metagalactic_llamas", {{M::Vic20, "VIC-20", {1983}, kWp}, {M::C64, "C64", {1984}, kWp}}, 0,
-       "BATTLE AT THE EDGE OF TIME"},
       // (Wikipedia: C64 1983, Atari 8-bit 1984; the launcher had 1984 for both)
       {"hover_bovver", {{M::C64, "C64", {1983}, kWp}, {M::Atari8, "ATARI 8-BIT", {1984}, "Wikipedia, Hover Bovver"}},
        kHoverBovver},
+      {"metagalactic_llamas", {{M::Vic20, "VIC-20", {1983}, kWp}, {M::C64, "C64", {1984}, kWp}}, 0,
+       "BATTLE AT THE EDGE OF TIME"},
       // 1984
-      {"hellgate", {{M::Vic20, "VIC-20", {1984}, kWp}, {M::C64, "C64", {1984}, kWp}}},
       {"rmc", {{M::C64, "C64", {1984}, kWp}}, kCamels},
-      {"ancipital", {{M::C64, "C64", {1984}, kWp}}},
+      {"hellgate", {{M::Vic20, "VIC-20", {1984}, kWp}, {M::C64, "C64", {1984}, kWp}}},
       {"sheep_in_space", {{M::C64, "C64", {1984}, "Wikipedia (New Scientist review, December 1984)"}}, kDefender},
+      {"ancipital", {{M::C64, "C64", {1984}, kWp}}},
       // 1985 .. 1987
       {"mama_llama", {{M::C64, "C64", {1985}, kWp}}},
       {"batalyx", {{M::C64, "C64", {1985}, kWp}}},
@@ -57,8 +59,8 @@ std::vector<Entry> MakeTable() {
       {"torus", {{M::C64, "C64", {1986}, "its own text: a fractal sound demo from Iridis Alpha (1986)"}}, kLightSynth,
        "DEMO"},
       {"torus_two", {{M::C64, "C64", {1986}, "its own text: after Taurus / Torus"}}, kLightSynth, "DEMO"},
-      {"voidrunner", {{M::C16, "C16", {1987}, kWp}, {M::C64, "C64", {1987}, kWp}}, kGridrunner},
       {"romc", {{M::C64, "C64", {1987}, kWp}}, kCamels, "MUTANT CAMELS 2"},
+      {"voidrunner", {{M::C16, "C16", {1987}, kWp}, {M::C64, "C64", {1987}, kWp}}, kGridrunner},
       // Atari ST / Falcon / Jaguar
       {"andes_attack_st", {{M::AtariST, "ATARI ST", {1988}, kOld}}, kDefender},
       {"trip_a_tron", {{M::AtariST, "ATARI ST", {1988}, "Wikipedia, Trip-a-Tron"}}, kLightSynth,
