@@ -139,7 +139,7 @@ laser_slowdown = removed
 # Gridrunner VIC-20 enhanced: even = every main-loop pass takes the same time (the game's average), so every step is
 # evenly spaced; original = each pass as long as the CPU took (uneven: steps land early and late).
 pace = even
-# Game speed (even pace), each native version its own: game_speed_<id> = 0.7 .. 1 (1 = the original's; Matrix C64's
+# Game speed (even pace), each native version its own: game_speed_<id> = 0.5 .. 1 (in 10% steps) (1 = the original's; Matrix C64's
 # default 0.9). The whole game evenly slower; deaths and level intros at their own speed.
 # The native versions' smooth look: the ship in steps (cell to cell, as the original) or smooth (gliding); the other
 # things glide either way.
@@ -3108,18 +3108,13 @@ void InstallMenu(bool from_launcher) {
     uint16_t pc = 0;
     int cycles = 0;
     uint16_t pass_line = 0;
-    const bool by_line = games8::NativePassLine(*g_ver, &pass_line, &cycles);
-    if (by_line || games8::NativePassClock(*g_ver, &pc, &cycles)) {
+    if (games8::NativePassLine(*g_ver, &pass_line, &cycles) || games8::NativePassClock(*g_ver, &pc, &cycles)) {
       p.Choice("Pace", "pace", {"even", "original"}, {"Even (every step evenly spaced)", "Original (the CPU's)"});
       char def[16];
       std::snprintf(def, sizeof def, "%g", games8::NativeSpeed(*g_ver));
-      if (by_line)   // (a BASIC game: down to half - owner 2026-12-14, Deflex V "just slow the game down")
-        p.Choice("Game speed (even pace)", emu::GameSpeedKey(),
-                 {"1", "0.9", "0.8", "0.7", "0.6", "0.5"}, {"100% (the original's)", "90%", "80%", "70%", "60%", "50%"})
-            ->def_value = def;
-      else
-        p.Choice("Game speed (even pace)", emu::GameSpeedKey(), {"1", "0.95", "0.9", "0.85", "0.8", "0.75", "0.7"},
-                 {"100% (the original's)", "95%", "90%", "85%", "80%", "75%", "70%"})->def_value = def;
+      // (every 10%, down to half - owner 2026-12-14, after Deflex V's)
+      p.Choice("Game speed (even pace)", emu::GameSpeedKey(), {"1", "0.9", "0.8", "0.7", "0.6", "0.5"},
+               {"100% (the original's)", "90%", "80%", "70%", "60%", "50%"})->def_value = def;
     }
     if (games8::NativeFreeRoutine(*g_ver))
       p.Choice("Laser slowdown (original pace)", "laser_slowdown", {"removed", "original"},
