@@ -95,6 +95,20 @@ Llamasoft Steam library. Name chosen to set it apart from official releases ("a 
 - Its game files copied into Tempest\ (git-ignored). Release: its rule stands - no game files except the TxK PC beta
   (TxK VR Demo\, Frogacuda's gift; credit him).
 
+## Owner decision 2026-12-14: where bugs get fixed (the originals stay maintained)
+- "Maintain the original collections when I get bug reports, and then update this collection from there."
+- Fixed IN THE ORIGINAL, then synced here: the Tempest Collection (C:\Tempest2k), the Lightsynth Collection
+  (C:\Lightsynth), and the Gridrunner Collection's PC programs (Super Gridrunner, GR2018 mods, Revolution helper,
+  Gridrunner++). Sync: `python -I tools/sync_from.py` (status) / `<name>` (bring the original's new commits over:
+  paths moved, git's three-way merge, conflicts shown) / `<name> --check` / `--mark` / `--coverage`. Sync points and
+  folder maps: tools/sync/collections.json (tempest fccbe2e, lightsynth f5ea498, gridrunner 56f0664, atari 215f3b6).
+  Nothing is committed by the tool: review, build, test, commit when the owner asks.
+- Fixed HERE: the 8-bit games (Gridrunner / Matrix / Voidrunner included: they run on our shared machines and table -
+  the tool writes the original's changes there to logs\sync\<name>-<commit>-by-hand.patch), Llamasoft on the Atari
+  (worked on here since its fold; C:\LlamatronRecomp is behind), the Minotaur Project (touchHLE patches), the launcher.
+- A fix made here to a Tempest / Lightsynth / Gridrunner-PC program does not reach its original: port it back by hand
+  (or make it there first).
+
 ## Shipping rules
 - The 8-bit images: shipped in the release (the 1996 Llamasoft readme in each zip: "considered by Llamasoft to be in the
   public domain"; and the owner has Llamasoft's blessing). Never in git.

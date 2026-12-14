@@ -1,0 +1,429 @@
+{
+  "_about": "The folded-in collections and where their files live here (tools/sync_from.py). 'synced' = the original's commit this repo has caught up to. 'map': [original prefix, ours] (a file name or a folder ending in /; longest match wins). 'by_hand': original prefixes whose code was merged into this repo's shared files - their changes are written out to port by hand. 'dropped': not brought over (owner's choices). Anything else is reported as not mapped.",
+  "tempest": {
+    "repo": "C:\\Tempest2k",
+    "synced": "fccbe2e",
+    "map": [
+      [
+        "src/",
+        "src/tempest/"
+      ],
+      [
+        "tests/",
+        "src/tempest/tests/"
+      ],
+      [
+        "cmake/",
+        "cmake/tempest/"
+      ],
+      [
+        "res/",
+        "res/tempest/"
+      ],
+      [
+        "tools/",
+        "tools/tempest/"
+      ],
+      [
+        "docs/",
+        "docs/tempest/"
+      ],
+      [
+        "art/",
+        "art/tempest/"
+      ],
+      [
+        "third_party/virtualjaguar/",
+        "third_party/tempest/virtualjaguar/"
+      ],
+      [
+        "third_party/NuanceResurrection/",
+        "third_party/tempest/NuanceResurrection/"
+      ],
+      [
+        "third_party/miniz/",
+        "third_party/tempest/miniz/"
+      ],
+      [
+        "third_party/libsndfile/",
+        "third_party/tempest/libsndfile/"
+      ],
+      [
+        "third_party/patches/sdl/",
+        "third_party/patches/sdl/"
+      ],
+      [
+        "third_party/patches/vita3k-libretro/",
+        "third_party/patches/tempest-vita3k-libretro/"
+      ],
+      [
+        "CLAUDE.md",
+        "docs/tempest/TEMPEST.md"
+      ],
+      [
+        "NOTES.md",
+        "docs/tempest/NOTES.md"
+      ],
+      [
+        "PLAN.md",
+        "docs/tempest/PLAN.md"
+      ],
+      [
+        "REMASTER.md",
+        "docs/tempest/REMASTER.md"
+      ],
+      [
+        "AUTOMATION.md",
+        "docs/tempest/AUTOMATION.md"
+      ],
+      [
+        "README.md",
+        "docs/tempest/README.md"
+      ],
+      [
+        "LICENSE",
+        "docs/tempest/LICENSE"
+      ]
+    ],
+    "by_hand": [
+      [
+        "CMakeLists.txt",
+        "cmake/tempest.cmake (its build, rewritten for our tree)"
+      ],
+      [
+        "build.bat",
+        "build.bat (its helper steps)"
+      ],
+      [
+        "tools/get_third_party.sh",
+        "tools/tempest/get_vita3k.sh (Vita3K only) and tools/get_third_party.sh (SDL patch)"
+      ],
+      [
+        ".gitignore",
+        ".gitignore"
+      ],
+      [
+        ".gitattributes",
+        ".gitattributes"
+      ]
+    ],
+    "dropped": [
+      "src/t81_",
+      "tools/build_mame.sh",
+      "third_party/patches/mame-libretro/"
+    ]
+  },
+  "lightsynth": {
+    "repo": "C:\\Lightsynth",
+    "synced": "f5ea498",
+    "map": [
+      [
+        "src/",
+        "src/lightsynth/"
+      ],
+      [
+        "tripatron/",
+        "src/lightsynth/tripatron/"
+      ],
+      [
+        "neon/",
+        "src/lightsynth/neon/"
+      ],
+      [
+        "neonrev/",
+        "src/lightsynth/neonrev/"
+      ],
+      [
+        "res/",
+        "res/lightsynth/"
+      ],
+      [
+        "tools/",
+        "tools/lightsynth/"
+      ],
+      [
+        "Art/",
+        "art/lightsynth/"
+      ],
+      [
+        "licenses/",
+        "licenses/lightsynth/"
+      ],
+      [
+        "CLAUDE.md",
+        "docs/lightsynth/LIGHTSYNTH.md"
+      ],
+      [
+        "PLAN.md",
+        "docs/lightsynth/PLAN.md"
+      ],
+      [
+        "README.md",
+        "docs/lightsynth/README.md"
+      ],
+      [
+        "LICENSE",
+        "docs/lightsynth/LICENSE"
+      ]
+    ],
+    "by_hand": [
+      [
+        "CMakeLists.txt",
+        "cmake/lightsynth.cmake"
+      ],
+      [
+        "build.bat",
+        "build.bat"
+      ],
+      [
+        ".gitignore",
+        ".gitignore"
+      ],
+      [
+        "third_party/",
+        "ours (SDL, miniaudio, virtualjaguar's libchdr miniz, the vice core) - check before taking"
+      ],
+      [
+        "tripatron/.gitmodules",
+        "tools/get_third_party.sh (Musashi's commit)"
+      ]
+    ],
+    "dropped": []
+  },
+  "gridrunner": {
+    "repo": "C:\\Gridrunner",
+    "synced": "56f0664",
+    "map": [
+      [
+        "src/sgr/",
+        "src/gridrunner/sgr/"
+      ],
+      [
+        "src/ma/",
+        "src/gridrunner/ma/"
+      ],
+      [
+        "src/grrev/",
+        "src/gridrunner/grrev/"
+      ],
+      [
+        "tools/build_grpp.bat",
+        "tools/gridrunner/build_grpp.bat"
+      ],
+      [
+        "tools/build_grrev_helper.bat",
+        "tools/gridrunner/build_grrev_helper.bat"
+      ],
+      [
+        "third_party/patches/grpp/",
+        "third_party/patches/grpp/"
+      ],
+      [
+        "art/ships/",
+        "art/ships/"
+      ],
+      [
+        "CLAUDE.md",
+        "docs/gridrunner/GRIDRUNNER.md"
+      ],
+      [
+        "NOTES.md",
+        "docs/gridrunner/NOTES.md"
+      ],
+      [
+        "PLAN.md",
+        "docs/gridrunner/PLAN.md"
+      ]
+    ],
+    "by_hand": [
+      [
+        "src/native/",
+        "src/native (shared: the 8-bit machines and the games' views)"
+      ],
+      [
+        "src/games8.cpp",
+        "src/games8.cpp (shared version table and rules)"
+      ],
+      [
+        "src/games8.h",
+        "src/games8.h"
+      ],
+      [
+        "src/",
+        "this repo's shared src (launcher, retro8, menu, crt, settings: the template it was copied from)"
+      ],
+      [
+        "tools/",
+        "tools (shared)"
+      ],
+      [
+        "third_party/",
+        "third_party (shared)"
+      ],
+      [
+        "CMakeLists.txt",
+        "cmake/gridrunner.cmake / CMakeLists.txt"
+      ],
+      [
+        "build.bat",
+        "build.bat"
+      ],
+      [
+        "art/panels/",
+        "art/panels"
+      ],
+      [
+        "src/sgr/musashi/",
+        "src/atari/musashi (Super Gridrunner builds on the Atari fold's Musashi)"
+      ],
+      [
+        "src/sgr/musashi_state.c",
+        "src/atari (the Atari fold's Musashi state code)"
+      ],
+      [
+        "res/",
+        "res (shared)"
+      ],
+      [
+        "tests/",
+        "tests (shared)"
+      ],
+      [
+        "licences/",
+        "licences (shared)"
+      ],
+      [
+        "README.md",
+        "README / docs"
+      ],
+      [
+        "LICENSE",
+        "LICENSE"
+      ],
+      [
+        "Gridrunner plan.txt",
+        "docs/gridrunner"
+      ],
+      [
+        ".gitignore",
+        ".gitignore"
+      ],
+      [
+        ".gitattributes",
+        ".gitattributes"
+      ]
+    ],
+    "dropped": [
+      "src/grios/",
+      "tools/get_grios.sh",
+      "tools/package",
+      "art/"
+    ]
+  },
+  "atari": {
+    "repo": "C:\\LlamatronRecomp",
+    "synced": "215f3b6",
+    "note": "Worked on HERE since the fold (2026-12-08): fix the Atari games here; this only catches anything done in the original since.",
+    "map": [
+      [
+        "src/d2k/",
+        "src/atari/d2k/"
+      ],
+      [
+        "src/",
+        "src/atari/"
+      ],
+      [
+        "res/",
+        "res/atari/"
+      ],
+      [
+        "Tools/",
+        "tools/atari/"
+      ],
+      [
+        "crt-shaders/",
+        "res/atari/crt-shaders/"
+      ],
+      [
+        "art/",
+        "art/atari/"
+      ],
+      [
+        "third_party/virtualjaguar/",
+        "third_party/virtualjaguar/"
+      ],
+      [
+        "third_party/miniaudio/",
+        "third_party/miniaudio/"
+      ],
+      [
+        "CLAUDE.md",
+        "docs/atari/ATARI.md"
+      ],
+      [
+        "D2K.md",
+        "docs/atari/D2K.md"
+      ],
+      [
+        "REMASTER.md",
+        "docs/atari/REMASTER.md"
+      ],
+      [
+        "README.md",
+        "docs/atari/README.md"
+      ],
+      [
+        "RELEASE-NOTES.md",
+        "docs/atari/RELEASE-NOTES.md"
+      ],
+      [
+        "PLAN-CONTROLS.md",
+        "docs/atari/PLAN-CONTROLS.md"
+      ],
+      [
+        "PLAN-NEXT-LEVEL.md",
+        "docs/atari/PLAN-NEXT-LEVEL.md"
+      ],
+      [
+        "PLAN-ST-GAMES.md",
+        "docs/atari/PLAN-ST-GAMES.md"
+      ]
+    ],
+    "by_hand": [
+      [
+        "CMakeLists.txt",
+        "cmake/atari.cmake"
+      ],
+      [
+        "build.bat",
+        "build.bat"
+      ],
+      [
+        "licenses/",
+        "licences/ATARI-THIRD-PARTY-NOTICES.txt"
+      ],
+      [
+        ".gitmodules",
+        "tools/get_third_party.sh (Musashi)"
+      ],
+      [
+        ".gitignore",
+        ".gitignore"
+      ],
+      [
+        "LICENSE",
+        "LICENSE"
+      ],
+      [
+        "third_party/SDL",
+        "ours (third_party/SDL, tools/get_third_party.sh)"
+      ],
+      [
+        "third_party/musashi",
+        "tools/get_third_party.sh (Musashi's commit)"
+      ]
+    ],
+    "dropped": []
+  }
+}

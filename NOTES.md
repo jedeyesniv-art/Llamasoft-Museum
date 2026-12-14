@@ -1753,3 +1753,18 @@ audit*.py (program hashes / shared bytes), states compared in memory (C64MEM), p
   not copied).
 - Mosaic (owner 2026-12-14): 12 columns x 6 rows on 16:9 - all 66 games on one screen, no scrolling. Grid and mosaic
   take their columns from the width as on 16:9 even on 16:10 / 4:3 ("deeper, not narrower"): max(w/h, 16/9).
+
+## Syncing from the original collections (2026-12-14; CLAUDE.md "where bugs get fixed")
+- tools/sync_from.py + tools/sync/collections.json (per collection: repo, synced commit, map of its folders to ours,
+  by_hand = parts merged into shared code here, dropped = not brought over). --coverage checks a map against the
+  original's files at the sync point: tempest 1682 mapped / 5 by hand / 8 dropped (arcade Tempest); lightsynth 415 /
+  338 (its third_party: ours); gridrunner 62 / 180 (its shared src, native, games8 = this repo's template) / 15
+  dropped (art sources, grios); atari 565 / 8. Every file is classified.
+- How it applies: the original's COMMITTED changes since 'synced', one file at a time with paths rewritten, applied
+  with git apply --3way. The original's version of each file is first written into our object store (git hash-object
+  -w; a loose object, nothing committed) so the three-way merge works on files we edited here (otherwise git falls
+  back to a plain patch and refuses on overlap). Clean -> 'synced' moves to the original's HEAD; otherwise conflicts
+  / by-hand files listed, then --mark. Patches kept in logs\sync.
+- Tested on scratch clones (C:\Tempest2k and this repo, cloned; neither touched): a fix to t3k_main.cpp (a file we
+  edited) merged beside our edit; a new file came over; CMakeLists went to the by-hand patch; a fix to the very line
+  we changed came out as an ordinary <<<<<<< ours / theirs conflict.
