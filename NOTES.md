@@ -632,6 +632,12 @@ title silent from its 2nd second (a little music gets out as it starts), effects
   what is changed; back to All games, its own values stay in the file for next time. Checked: a test program on
   settings.cpp (save / read / other game / back), and retro8 runs (romc's own look off, Sheep in Space the shared CRT++).
   The launcher and the Atari programs: unchanged (no map set).
+- 2026-12-14 (owner: "CRT++ settings unique to each game ... I just changed it for Abductor but it also changed it for
+  Gridrunner V20" - the choice was still All games): ALWAYS per game now - every crt* key is "<game>.<key>", the
+  "Settings for" choice gone. The shared keys left in an older file are only the starting point for a game not yet
+  changed. The owner's build\userdata\retro8_settings.txt: the CRT++ sliders and glow tuned in Abductor moved to
+  abductor.* (and abductor.crt = 2); the shared crt = 2 kept as every other game's start. (The Atari programs keep
+  theirs per game already; sgr.exe and d2k.exe each have their own settings file.)
 
 ## Native Return of the Mutant Camels (C64) (2026-12-11)
 - romc_c64_native: c64lite on C64/romc-c64.prg (the tape's game, injected as VICE's autostart does), stick port 2
@@ -1399,6 +1405,10 @@ lwin::FindProcess skips our own process), Project-I (I, Robot); Moose Life unkno
     limits are the twin's (drawn from $07 - 1 to $07 + 2). games8::BugFixes: two routines at $02A1 / $02BB (the VIC's
     unused $02A1-$02FF; zero on both machines) - a lone ship 0-20, the twin 1-19 - the checks jumping there. Checked
     native and emulated: held left 0 (off: 1), held right 20 (off: 19).
+  - Autofire (owner 2026-12-14: "let's make A autofire"; Enhanced): the game fires when fire is down, its latch $10
+    clear and no shot in flight ($11 = 0 - one shot at a time, ~1 s to cross an empty screen); firing sets $10 until
+    fire is let go ($1288). retro8 ReadPad lets go of held fire whenever $10 is set: the next shot leaves the moment the
+    last one ends. Checked: A held 2 s - 2 shots (off: 1).
 - Traxx (traxx_vic20_native, and the emulated one now): PAL only - its 25 x 30 screen at origin 9 / 26 runs off an
   NTSC picture; boxes for both. Player at $2600 (+ under char $2602 / colour $2608), chasers at $2300 + 5k.
   Main loop $2250, pass clock 229. Hidden: the options screen's F1 / F3 / F5 (pursuers, speed, players) - X / Y / B,

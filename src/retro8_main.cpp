@@ -185,14 +185,13 @@ input_lag = low
 
 const games8::Version* g_ver = nullptr;
 
-// Per-game CRT settings (owner 2026-12-11): with "crt_per_game = 1" kept under the game's name ("romc.crt_per_game";
-// every version of the game shares it), its CRT keys - the look and every slider, crt*, CRT++'s too - are read and
-// written as "<game>.<key>", each falling back to the shared one until it is changed (settings::SetKeyMap).
+// Per-game CRT settings (owner 2026-12-14: "CRT++ settings unique to each game" - was a per-game choice, 2026-12-11):
+// every CRT key - the look and every slider, crt*, CRT++'s too - is written as "<game>.<key>" (every version of the
+// game shares it) and read from there, falling back to the shared one (an older file's) until it is changed
+// (settings::SetKeyMap).
 std::string CrtKeyMap(const std::string& key) {
   if (!g_ver || key.rfind("crt", 0) != 0) return key;
-  const std::string own = std::string(g_ver->game) + "." + key;
-  if (key == "crt_per_game") return own;
-  return settings::Str("crt_per_game", "0") == "1" ? own : key;
+  return std::string(g_ver->game) + "." + key;
 }
 
 // The grid stick's state, around run-ahead (defined with the input code below): the ahead copy steers its frames
@@ -2468,6 +2467,11 @@ uint16_t ReadPad(SDL_Gamepad* pad, const bool* keys) {
   // fire: RetroPad B (VICE, Atari800); A on Fuse (its B is "up")
   const bool fire_a = g_ver->system == games8::System::Spectrum;
   if (fn_held(kFire)) b |= 1u << (fire_a ? lr::A : lr::B);
+  // Abductor's autofire (owner 2026-12-14; Enhanced): it fires when fire is down, $10 (its latch) clear and no shot
+  // in flight; firing sets $10 until fire is let go ($1288). Held fire is let go for the game whenever $10 is set, so
+  // the next shot leaves the moment the last one ends.
+  if (emu::Enhanced() && std::string(g_ver->game) == "abductor" && emu::CanPeek() && emu::Peek(0x10) != 0)
+    b &= uint16_t(~(1u << lr::B));
   const bool start = fn_held(kStartKey) && !MamaWave();   // (Mama Llama's wave: Start is our pause)
   // (Return of the Mutant Camels reads no keys at all - the stick only: its title and wave select start on fire, so
   // Start is fire)
@@ -2898,7 +2902,7 @@ void InstallMenu(bool from_launcher) {
   p.Choice("Fill the screen", "fill", {"zoom", "off"}, {"Zoom", "Off (border)"});
   if (g_ver->system != games8::System::Atari8)
     p.Choice("Border (fill off)", "border", {"small", "full", "none"}, {"Small", "Full", "None"});
-  crt_menu::Add(p, 2, 1, true);   // CRT+ by default; "Settings for" all games / this game only (CrtKeyMap)
+  crt_menu::Add(p, 2, 1);   // CRT+ by default; each game's own (CrtKeyMap)
   p.Header("");
   p.Button(from_launcher ? "Return to launcher" : "Quit", menu::kQuit, true);
   std::string title = g_ver->name;
