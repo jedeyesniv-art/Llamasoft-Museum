@@ -1454,6 +1454,21 @@ lwin::FindProcess skips our own process), Project-I (I, Robot); Moose Life unkno
   NTSC picture; boxes for both. Player at $2600 (+ under char $2602 / colour $2608), chasers at $2300 + 5k.
   Main loop $2250, pass clock 229. Hidden: the options screen's F1 / F3 / F5 (pursuers, speed, players) - X / Y / B,
   its row says so.
+- Traxx: how it plays (owner 2026-12-14: "I don't get this one" - "a red line ... paints with us for 5-6 squares but
+  then it turns off"). IT'S ABOUT DRAWING BOXES (docs/howto/traxx.md; the launcher's info panel: catalogue::HowTo).
+  The runner paints the rail red ($2608 = 2: the colour left behind; 7 = yellow); s27C0 counts the cells drawn ($2604,
+  positions kept at $279E) - at 12 ($0C) the line is wiped (j2880 / s2841: every cell back to 7, a noise, count 0).
+  Stepping onto red (s27F8): at counts 3 / 7 / 11 onto a corner char ($27B8: $4F $56-$59) = a box closed (j2A44: +30,
+  $17 boxes - 36 ($24) ends the level, j2EEE; corner bonus checks); anywhere else the line is wiped. Each level starts
+  with a red stretch to build from. The pursuers ($2300 + 5k) can't be killed (touching = j2B91, a life). Checked: from
+  the start, right to the corner, up, left, down onto the start's red at a corner - closed (count 11 -> 0, 30 points,
+  the outline stays red).
+- Traxx's moving: j2620 - the runner moves a cell a step only while the stick is held, only the ways the char under it
+  ($2602) allows ($50 up / down, $51 left / right, a junction by the table $2348: char, up, right, down, left) masked
+  with the stick ($0A: 1 up, 8 right, 2 down, 4 left); its last way $2603 (0-3 up right down left). A push it can't take
+  there stops it dead. The early turn (native, Enhanced; retro8 TraxxEarlyTurn; owner: keep it): a push it can't take
+  yet keeps it going its last way while that's open, the turn taken at the crossing; let go - it stops; a dead end - it
+  stops. Checked: right, then up pushed two cells short of a crossing - on: to the crossing, up the rail; off: stopped.
 - Rox III (rox_iii_vic20_native): a BASIC game (93% of the time in ROM) - the native runs its BASIC on vic20lite
   (disasm/rox_iii_vic20.bas, tools: scratchpad detok). The view reads BASIC variables (MBF floats: PC the rock's
   address, PM the missile's, SD its colour, FI firing) and draws the rock / missile gliding while lines 200-240,

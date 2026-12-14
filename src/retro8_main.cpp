@@ -2890,6 +2890,38 @@ uint16_t LaserZoneSecondStick(SDL_Gamepad* pad, uint16_t b, uint32_t raw_held) {
   return b;
 }
 
+// Traxx's early turn (owner 2026-12-14; native, Enhanced). The runner moves a cell a step only while the stick is held,
+// and only the ways the rail under it allows (j2620: $2602 the char under it - $50 up / down, $51 left / right, else
+// the junction table $2348: char, up, right, down, left; masked with the stick's $0A) - a direction it can't take there
+// stops it dead, so a turn had to be pushed exactly on the crossing. Now a push it can't take yet keeps it going the way
+// it was moving ($2603: 0 up, 1 right, 2 down, 3 left) while that's open, and the turn is taken at the crossing. Let go:
+// it stops, as before; a dead end: it stops.
+uint16_t TraxxEarlyTurn(uint16_t b) {
+  if (!emu::g_native || !emu::Enhanced() || !g_ver || std::string(g_ver->game) != "traxx" || !emu::CanPeek())
+    return b;
+  constexpr uint16_t U = 1u << lr::UP, R = 1u << lr::RIGHT, D = 1u << lr::DOWN, L = 1u << lr::LEFT;
+  const uint16_t want = b & (U | R | D | L);
+  if (!want) return b;
+  const uint8_t under = emu::Peek(0x2602);
+  uint16_t open = 0;
+  if (under == 0x50) open = U | D;
+  else if (under == 0x51) open = L | R;
+  else
+    for (int i = 0; i < 12; ++i)
+      if (emu::Peek(uint16_t(0x2348 + 5 * i)) == under) {
+        if (emu::Peek(uint16_t(0x2349 + 5 * i))) open |= U;
+        if (emu::Peek(uint16_t(0x234A + 5 * i))) open |= R;
+        if (emu::Peek(uint16_t(0x234B + 5 * i))) open |= D;
+        if (emu::Peek(uint16_t(0x234C + 5 * i))) open |= L;
+        break;
+      }
+  if (!open || (want & open)) return b;   // (not on the rails yet, or the push can be taken: as it is)
+  static constexpr uint16_t kWas[4] = {U, R, D, L};
+  const uint8_t dir = emu::Peek(0x2603);
+  if (dir > 3 || !(kWas[dir] & open)) return b;   // (a dead end that way: it stops, as the game has it)
+  return uint16_t((b & ~(U | R | D | L)) | kWas[dir]);
+}
+
 uint16_t ReadPad(SDL_Gamepad* pad, const bool* keys) {
   uint16_t b = 0;
   if (g_ver->system == games8::System::Amiga) return AmigaMouse(pad);
@@ -2993,6 +3025,7 @@ uint16_t ReadPad(SDL_Gamepad* pad, const bool* keys) {
     if (pad_dy) b |= 1u << (pad_dy < 0 ? lr::UP : lr::DOWN);
     if (pad_dx) b |= 1u << (pad_dx < 0 ? lr::LEFT : lr::RIGHT);
   }
+  b = TraxxEarlyTurn(b);
   if (emu::g_native && emu::Enhanced() && emu::CanPeek() && std::string(g_ver->game) == "laser_zone")
     b = LaserZoneAssist(b, stick_x, stick_y, g_ver->system == games8::System::Vic20);
   if (emu::Enhanced() && emu::CanPeek() && std::string(g_ver->game) == "mama_llama")

@@ -1180,6 +1180,10 @@ std::vector<lview::Entry> ViewEntries(const std::vector<Game>& games, const fs::
           first = false;
         }
     }
+    if (const auto& how = catalogue::HowTo(g.id); !how.empty()) {   // how to play, where the game doesn't say
+      e.notes.push_back("\x01HOW TO PLAY");
+      for (const std::string& p : how) e.notes.push_back(p);
+    }
     if (lstiles::Find(g.id)) {   // the Lightsynth fold: its history card and manual, in the list's info panel
       const auto& card = lstiles::Card(g.id);
       if (!card.empty()) e.notes.push_back("\x01HISTORY");

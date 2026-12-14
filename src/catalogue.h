@@ -61,6 +61,9 @@ struct Entry {
 // Every game, in release order (ties within a year: the table's hand order).
 const std::vector<Entry>& All();
 const Entry* Find(const std::string& id);
+// A game's "how to play" in short paragraphs, for the list's info panel (empty: none) - where the game itself doesn't
+// make plain what it's about (owner 2026-12-14, Traxx). The long versions are docs/howto/<id>.md.
+const std::vector<std::string>& HowTo(const std::string& id);
 // The info line: "1983 - VIC-20 - C64 - BATTLE AT THE EDGE OF TIME"; steam adds "STEAM" after the machines.
 std::string Detail(const std::string& id, bool steam = false);
 // The release on that machine (nullptr: none).

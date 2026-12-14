@@ -276,4 +276,23 @@ std::string Dump() {
   return s;
 }
 
+const std::vector<std::string>& HowTo(const std::string& id) {
+  static const std::vector<std::string> kNone;
+  static const std::vector<std::pair<std::string, std::vector<std::string>>> kHowTo = {
+      {"traxx",
+       {"IT'S ALL ABOUT DRAWING BOXES. The grid is 36 squares; close every one to clear the level.",
+        "Your runner paints the rail red behind it. Start from a corner on red rail, run round three sides of a "
+        "square and back onto red rail at a corner: the box closes, its outline stays red and scores 30.",
+        "The red line only reaches 12 cells - three sides of a square. Go further, or run back over your own line, "
+        "and it switches off: the line is wiped. So draw one box at a time, next to red you already have.",
+        "The runner moves only while you hold the stick, along the rails. Push a turn early: it's taken at the next "
+        "crossing (Enhanced).",
+        "The pursuers can't be killed - touching one costs a life. Dodge them. F1 / X on the options screen sets how "
+        "many."}},
+  };
+  for (const auto& h : kHowTo)
+    if (h.first == id) return h.second;
+  return kNone;
+}
+
 }  // namespace catalogue
