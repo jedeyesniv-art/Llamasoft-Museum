@@ -1387,6 +1387,18 @@ lwin::FindProcess skips our own process), Project-I (I, Robot); Moose Life unkno
 - Abductor (abductor_vic20_native): our disassembly disasm/abductor_vic20.asm. Main loop $1108, pass clock 238
   (46-80 passes a frame NTSC, 71.4 on average). Ship ($16 row, $07 col, half steps via $09; the twin ship), shots
   ($11 / $80-$83, twin $12 / $84-$88), 6 humanoids ($70+2k), 16 alien slots ($033C + 5k). Reads no keys.
+  - Owner 2026-12-14 "smoother ship and enemy movement ... very jerky": measured frame by frame - the aliens (2-3 px a
+    frame descending) and humans (carried 1.5, falling 4) already glided; the ship didn't: ship_motion's default
+    "steps" draws the player's steps as the game makes them - here a half cell every ~3.6 frames, and its half-step
+    drawing ($28 / $29) is the ship 3 pixels over, not 4 (steps 3, 5, 3, 5: a wobble). Now the ship glides whatever
+    ship_motion says (cellview::Def.ship_glides) and its half step is drawn as the whole ship ($24) 4 pixels over
+    (Obj.draw_ch / draw_dx): 1 VIC pixel a frame, even.
+  - The far-left human (owner: "impossible to save it"): THE GAME'S BUG. Shots leave from the ship's column ($80 =
+    $07) and a lone ship was held to columns 1-19 ($1175 CMP #$00 / $1192 CMP #$14), the humans stand at 0, 4 .. 20:
+    the first and last could never be shot free (only the twin ship, firing a column either side, reached them). The
+    limits are the twin's (drawn from $07 - 1 to $07 + 2). games8::BugFixes: two routines at $02A1 / $02BB (the VIC's
+    unused $02A1-$02FF; zero on both machines) - a lone ship 0-20, the twin 1-19 - the checks jumping there. Checked
+    native and emulated: held left 0 (off: 1), held right 20 (off: 19).
 - Traxx (traxx_vic20_native, and the emulated one now): PAL only - its 25 x 30 screen at origin 9 / 26 runs off an
   NTSC picture; boxes for both. Player at $2600 (+ under char $2602 / colour $2608), chasers at $2300 + 5k.
   Main loop $2250, pass clock 229. Hidden: the options screen's F1 / F3 / F5 (pursuers, speed, players) - X / Y / B,
@@ -1396,6 +1408,19 @@ lwin::FindProcess skips our own process), Project-I (I, Robot); Moose Life unkno
   address, PM the missile's, SD its colour, FI firing) and draws the rock / missile gliding while lines 200-240,
   2000-2070, 3000-3030 run. Keys: V / B / N fire up-left / up / up-right, any other key = Panic (3 a game), RETURN on
   the title (line 9560). Pad: X = V, A and Y = B, B = N, RB = Space (Panic), A = RETURN on the title.
+  - Its window box (owner 2026-12-14: "when a rock hits the ground we get a sudden zoom which cuts the bottom off"):
+    the game pokes the PAL vertical origin ($9001 = 38, line 6 on; 37 / 39 for the landing shake, line 1020) on any
+    machine, so on NTSC (our default) its screen sits 26 lines below the KERNAL's and the native version's standard
+    box (32, 32, 352 x 184) always cut off the ground and base - the landing's shake and flashes moved the picture in
+    it. retro8 FillBox: Rox III native gets its screen where it is, with 4 lines spare each way for the shake.
+  - THE GAME'S BUG on NTSC (owner: "at the start of a level the ground sits above black space, then when hit the whole
+    ground drops"): its BASIC never sets $9001 until the first landing - POKE36865,39 then 38 (line 1020), the
+    ending's 37 / 38 (9011-9044) - PAL values (38 = the PAL KERNAL's). On NTSC the KERNAL's is 25: the first landing
+    dropped the screen 26 lines for good. games8::NtscBugFixes (setting bug_fixes, NTSC only): the unpacked BASIC's
+    digits ($298A $299E $3079 $30CF $312E $3184 $31E9 $323F, the same on VICE and vic20lite) 39 / 38 / 37 -> 26 / 25
+    / 24: the shake about the screen's own place. retro8 ApplyBugFixes now reaches xvic's RAM (its low 32K, mapped
+    straight; was skipped: < 64K). Checked through a game: the ground's row steady (2 lines on a landing), native and
+    emulated; bug_fixes off: the drop, as Jeff's game did on an NTSC VIC.
 - Atari 8-bit AMC (amc_a8_native) and Hover Bovver (hover_bovver_a8_native): atarilite + plaina8view (the whole
   picture as atarilite draws it; P/M move a frame at a time already). Hover Bovver A8 now PAL (SlowerOnPal: its
   title takes the same frames on both). Compared frame by frame with the core: titles, play, lawns, colours.
@@ -1411,7 +1436,7 @@ lwin::FindProcess skips our own process), Project-I (I, Robot); Moose Life unkno
 - One row per launcher game: its releases here (machine, label, date as precise as its source, the source), series
   tags, a note for the info line, and a first release elsewhere when earlier (Space Giraffe: Xbox 360, 2007). The
   launcher's panels are sorted by its order; the info line ("1983 - VIC-20 - C64") is catalogue::Detail (the year of
-  the first release HERE). `llamasoft --catalogue=<file>` writes the table + Check()'s problems (exit 2 if any).
+  the first release anywhere). `llamasoft --catalogue=<file>` writes the table + Check()'s problems (exit 2 if any).
 - Sources: Wikipedia "Jeff Minter" Games list (years, 8-bit + ST) and the games' own articles; App Store dates of the
   nine iOS games from blog.gingerbeardman.com/2021/03/08/playing-old-llamasoft-iphone-and-ipad-games/; Steam's
   appdetails API (release_date) for the Steam titles; Eurogamer "Gridrunner Revolution out now" (2009-09-29);
@@ -1420,6 +1445,13 @@ lwin::FindProcess skips our own process), Project-I (I, Robot); Moose Life unkno
 - Changed from the launcher's old strings: Rox III 1983 -> 1982; Hover Bovver C64 1984 -> 1983 (Atari 8-bit 1984);
   Hardcore 1991 -> 1992; Deflex / Hover Bovver 2 PC 2000 -> 2002; Gridrunner iOS 2011 -> 2012 (now after Caverns of
   Minos); Gridrunner Revolution 2010 (Steam) -> 2009 (PC); Defender 2000 dated 1996-02-14 (North America).
+- The year shown and sorted by is the FIRST release anywhere (owner 2026-12-14: "the initial release year rather than
+  this PC release"): Space Giraffe 2007 (Xbox 360), Polybius 2017 (PS4 / PS VR, 9 May per Wikipedia, the 10th per
+  the PlayStation Store; Steam 2018-12-21). Deflex and Hover Bovver 2: Pocket PC first, PC the same year - 2002
+  (Wikipedia; Sockmonsters "Clearly Minter"; their PC programs built April 2002) - not the late 90s (the Pocket PC
+  itself launched in 2000; no earlier date found). Gridrunner++ was PC only (too slow on the Pocket PC: Jeff's
+  Gridrunner history, minotaurproject.co.uk): 2002. Tempest 4000, Moose Life, Akka Arrh, I Robot, The Jeff Minter
+  Story: released on all their machines together.
 - Order within a year, 1982-1987 (owner 2026-12-14): "Llamasoft: The Jeff Minter Story"'s playable games as IGN's
   list gives them (ign.com/playlist/igneditorial/lists/llamasoft-the-jeff-minter-story-playable-games-list; the owner
   pasted it - IGN refuses fetches). Ours in its order: Rox III, Abductor, Gridrunner, Andes Attack | AMC, Laser Zone,
@@ -1503,6 +1535,19 @@ lwin::FindProcess skips our own process), Project-I (I, Robot); Moose Life unkno
   - Windows: the program's biggest icon (a small PE resource reader): Deflex / Hover Bovver 2 from their zips, the
     Steam games from their installed programs (Steam's libraryfolders.vdf + appmanifest). Moose Life isn't
     installed here: cover crop until it is (run the tool again).
+- Fixes (owner 2026-12-14): every ship faces right - Attack of the Mutant Camels, Defender II and Photon Storm were
+  caught facing left: mosaic_icons.py FACE_RIGHT flips them as they're saved. Defender II's crop moved (204, 74): its
+  run now plays differently from the first capture (repeatably; the ship higher), the old crop was empty. Voidrunner's
+  cover ship ("red like old blood"): VIVID colour x1.9, brightness x1.55 -> (210, 66, 31) and (94, 251, 34). Syncro II:
+  an orb crossing the squares - a 56 x 56 piece of the demo's screen, frame 1100 (SPRITES recipes take crop= now).
+- Syncro and Syncro II open 1985 (owner: before Batalyx).
+- Syncro II demo: Batalyx's Syncro II cursor clicks (retro8 SyncroCursor: a push = one square, held repeats after
+  0.3 s; fire passes the stick for the spin) and its 8-way stick (games8 StickEightWay 50) - the demo's s0B7E is the
+  same cursor code (reads $DC00 every 3 ticks). Checked: a 6-frame tap one square, 60 frames held six.
+- Taurus / Torus demos: no hidden keys - both read only $C5 (three places, also checked in the running RAM: the code
+  runs 17 bytes above the file's addresses): Space, Z X C V, F1 and "no key". The joystick isn't read, so the d-pad
+  and both sticks step the oscillators too (owner: "map to the sticks"): up 1, right 2, down 3, left 4 (retro8
+  PadDirections -> kPadUp..kPadLeft in their ScreenPadFor table). Checked: each push one step.
 
 ## The filter and sort (2026-12-14; launcher.cpp install_filter_menu / reload_games, owner's pad map: Start)
 - Start (Tab on the keyboard) opens FILTER AND SORT, our menu's panel (gold): SHOW - Shelf (the LB / RB shelves),

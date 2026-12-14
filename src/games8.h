@@ -62,6 +62,8 @@ struct RamFix {
   std::vector<uint8_t> was, fixed;
 };
 std::vector<RamFix> BugFixes(const Version& v);
+// Bug fixes for an NTSC machine only (as BugFixes, setting bug_fixes): a game written for PAL that breaks on NTSC.
+std::vector<RamFix> NtscBugFixes(const Version& v);
 // Changes to the game's code that go with our smooth look (native, Enhanced, look = smooth; put back otherwise): as
 // BugFixes' - e.g. a flash the game paints, left for the view to draw its own way.
 std::vector<RamFix> EnhancedPatches(const Version& v);

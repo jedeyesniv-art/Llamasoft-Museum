@@ -11,7 +11,7 @@ r"""The mosaic's icons (owner 2026-12-14): art/panels/icons/<id>.png, one per la
 Run from the repo after build.bat:  python -I tools/mosaic_icons.py [id ...]   (--keep: keep the shots in logs\icons)
 """
 import io, os, re, struct, subprocess, sys, zipfile
-from PIL import Image
+from PIL import Image, ImageEnhance
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'art', 'panels', 'icons')
@@ -43,7 +43,8 @@ SPRITES = {
     'romc': ('romc_c64', 2200, FIRE, (160, 145), dict(colour=(208, 222, 107), gap=1, box=(138, 126, 184, 176))),   # the camel
     # Jeff's demos (owner 2026-12-14): the Syncro humanoid for both Syncros, a Torus creature for both Torus demos
     'syncro': ('syncro_c64', 600, [], (68, 55), dict(same=True, box=(55, 40, 82, 64))),
-    'syncro_ii': ('syncro_c64', 600, [], (68, 55), dict(same=True, box=(55, 40, 82, 64))),
+    # (owner 2026-12-14: an orb from the demo going over some of the squares - a crop of the screen, its background kept)
+    'syncro_ii': ('syncro_ii_c64', 1100, [], None, dict(crop=(146, 34, 202, 90))),
     'torus': ('torus_c64', 600, [], (99, 53), dict(box=(86, 44, 113, 62))),
     'torus_two': ('torus_c64', 600, [], (99, 53), dict(box=(86, 44, 113, 62))),
 }
@@ -64,7 +65,7 @@ ST_SPRITES = {
     # (owner 2026-12-14: the ship shooting - A = fire, tapped; the frame its beam leaves the nose; stars cleared)
     'defender_2': ('DEFENDR2.PRG', ['--press=1600:ga:3', '--press=1900:ga:3'] +
                    ['--press=%d:ga:4' % f for f in range(2000, 2060, 12)], 2044, None,
-                   dict(crop=(204, 104, 258, 118), clear=True)),
+                   dict(crop=(204, 74, 258, 88), clear=True)),
     # (owner: one of the cans from its titles - "ZONE ONE" spelled in cans after A on the title; a red one)
     # (a crop: red is the box's commonest colour, which the cutter would take for the background)
     'hardcore': ('HARDCORE.PRG', ['--press=600:ga:5'], 900, None, dict(crop=(18, 16, 32, 32), clear=True)),
@@ -105,8 +106,25 @@ STEAM = {   # (the launcher's Game table: the program each runs as)
 }
 
 
+# ---- Afterwards (owner 2026-12-14): every ship faces right (these were caught facing left); Voidrunner's cover ship
+# "looks red like old blood": its colour pushed up so it pops ----
+FACE_RIGHT = {'amc', 'defender_2', 'photon_storm'}
+VIVID = {'voidrunner': (1.9, 1.55)}   # (saturation, brightness)
+
+
 def save(id_, img, how):
     os.makedirs(OUT, exist_ok=True)
+    if id_ in FACE_RIGHT:
+        img = img.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+        how += ', flipped to face right'
+    if id_ in VIVID:
+        sat, bright = VIVID[id_]
+        alpha = img.getchannel('A') if img.mode == 'RGBA' else None
+        rgb = ImageEnhance.Brightness(ImageEnhance.Color(img.convert('RGB')).enhance(sat)).enhance(bright)
+        img = rgb.convert('RGBA')
+        if alpha:
+            img.putalpha(alpha)
+        how += ', colour x%.2g brightness x%.2g' % (sat, bright)
     img.save(os.path.join(OUT, id_ + '.png'))
     print('%-22s %3dx%-3d %s' % (id_, img.width, img.height, how))
 
@@ -244,6 +262,9 @@ def do_sprite(id_):
     version, frame, inputs, seed = SPRITES[id_][:4]
     opts = SPRITES[id_][4] if len(SPRITES[id_]) > 4 else {}
     img = shoot(version, frame, inputs, version)
+    if 'crop' in opts:   # a piece of the screen as it is
+        save(id_, img.crop(opts['crop']).convert('RGBA'), 'from %s frame %d: %s' % (version, frame, opts['crop']))
+        return
     spr = cut_sprite(img, seed, **opts)
     if spr is None:
         print('%-22s NOTHING at %s in %s frame %d' % (id_, seed, version, frame))

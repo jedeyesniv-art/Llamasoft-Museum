@@ -32,6 +32,10 @@ struct Obj {
   int col = -1;
   int n = 0;
   Glyph g[24];
+  // drawn as this one character instead of its glyphs (-1: its glyphs), draw_dx VIC pixels right of its first cell -
+  // a game whose in-between frame is a different drawing of the same thing (Abductor's half-step ship: the same ship
+  // 3 pixels over, not 4), drawn the one way at the place the glide puts it
+  int draw_ch = -1, draw_dx = 0;
   void Add(int dx, int dy, uint8_t ch, int under = -1, int under_col = -1) {
     if (n < 24) g[n++] = Glyph{int8_t(dx), int8_t(dy), ch, int16_t(under), int16_t(under_col)};
   }
@@ -47,6 +51,8 @@ struct Def {
   double (*known_step)(int i);        // frames its step takes, known (0 / nullptr: measured)
   int max_step;                       // units a step may move and still glide (more: placed at once)
   bool (*playing)();                  // nullptr: the main loop ran in the last half frame
+  bool ship_glides = false;           // the player's thing glides whatever setting ship_motion says (Abductor's: a
+                                      // step every ~3.6 frames, too coarse to keep as steps - owner 2026-12-14)
 };
 constexpr int kMaxTracks = 96;
 

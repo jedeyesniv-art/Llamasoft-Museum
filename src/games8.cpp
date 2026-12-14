@@ -342,8 +342,8 @@ bool FillBox(const Version& v, int pic_w, int pic_h, Box* box) {
       {"hellgate_vic20", {448, 284, 32, 20, 400, 240}},
       // Traxx VIC-20: the same size, origin 9 / 26 (a step left, two lines down)
       {"traxx_vic20", {448, 284, 24, 24, 400, 240}},
-      // Rox III moves its screen down too (its play 352 x 178 at 48, 56 of the whole 448 x 284, measured 2026-12-14):
-      // the standard window lost the ground and the base
+      // Rox III moves its screen down on NTSC (its PAL origin: NtscBugFixes) - the box holds it either way: fixed, its
+      // screen 30 lines from the box's top and 26 from its bottom; dropped (bug_fixes off), its ground just inside
       {"rox_iii_vic20", {448, 284, 24, 24, 400, 240}},
       // Hellgate C64: the game uses 35 of the 40 columns, from the left - centred on them
       {"hellgate_c64", {320, 200, 0, 0, 280, 200}},
@@ -695,8 +695,49 @@ std::vector<RamFix> EnhancedPatches(const Version& v) {
   return {};
 }
 
+std::vector<RamFix> NtscBugFixes(const Version& v) {
+  // Rox III (owner 2026-12-14: "at the start of a level the ground sits above black space, then when hit the whole
+  // ground drops"): its BASIC never sets the screen's vertical origin until a landing's shake - POKE36865,39 then 38
+  // (line 1020) - and the ending's 37 / 38 (lines 9011-9044): PAL's values (38 = the PAL KERNAL's own). On NTSC the
+  // KERNAL's is 25, so the first landing dropped the screen 26 lines for good. On NTSC: 25 / 26 / 24 (the same shake
+  // about the screen's own place). The unpacked BASIC's text, the same addresses on VICE and vic20lite.
+  if (std::string(v.game) == "rox_iii") {
+    std::vector<RamFix> out;
+    const struct { uint16_t addr; char pal[3]; char ntsc[3]; } pokes[] = {
+        {0x298A, "39", "26"}, {0x299E, "38", "25"}, {0x3079, "37", "24"}, {0x30CF, "38", "25"},
+        {0x312E, "37", "24"}, {0x3184, "38", "25"}, {0x31E9, "37", "24"}, {0x323F, "38", "25"}};
+    for (const auto& p : pokes) {
+      // (with the "36865," before it, so only this poke's digits)
+      RamFix f{uint16_t(p.addr - 6), {'3', '6', '8', '6', '5', ','}, {'3', '6', '8', '6', '5', ','}};
+      f.was.insert(f.was.end(), p.pal, p.pal + 2);
+      f.fixed.insert(f.fixed.end(), p.ntsc, p.ntsc + 2);
+      out.push_back(f);
+    }
+    return out;
+  }
+  return {};
+}
+
 std::vector<RamFix> BugFixes(const Version& v) {
   const std::string game = v.game;
+  if (game == "abductor") {
+    // The ship's reach (owner 2026-12-14: "we can't reach the human on the far left ... impossible to save it"):
+    // shots leave from the ship's own column ($80 = $07), and the ship is held to columns 1-19 ($1175 CMP #$00 /
+    // $1192 CMP #$14) - but the humanoids stand at columns 0, 4 .. 20, so a lone ship could never shoot the alien
+    // carrying off the first or the last. The limits are the twin ship's ($08 = 2: drawn from a column left of $07 to
+    // two right), so: a lone ship 0-20, the twin 1-19 as before. Two small routines in the VIC's unused $02A1-$02D4
+    // (A = $07 kept on the stack; only A and the flags change, as the CMPs did), the two checks jumping there.
+    return {
+        {0x02A1,
+         std::vector<uint8_t>(52, 0x00),
+         {0x48, 0xA5, 0x08, 0xC9, 0x02, 0xF0, 0x08, 0x68, 0xC9, 0xFF, 0xF0, 0x0B, 0x4C, 0x98, 0x11,   // left: lone $FF,
+          0x68, 0xC9, 0x00, 0xF0, 0x03, 0x4C, 0x98, 0x11, 0x4C, 0x8E, 0x11,                           //   twin 0: back
+          0x48, 0xA5, 0x08, 0xC9, 0x02, 0xF0, 0x08, 0x68, 0xC9, 0x15, 0xF0, 0x0B, 0x4C, 0x98, 0x11,   // right: lone 21,
+          0x68, 0xC9, 0x14, 0xF0, 0x03, 0x4C, 0x98, 0x11, 0x4C, 0x96, 0x11}},                         //   twin 20: back
+        {0x1175, {0xC9, 0x00, 0xD0, 0x1F}, {0x4C, 0xA1, 0x02, 0xEA}},
+        {0x1192, {0xC9, 0x14, 0xD0, 0x02}, {0x4C, 0xBB, 0x02, 0xEA}},
+    };
+  }
   if (game == "batalyx") {
     return {
         // B2: Syncro II's key check (sAA8D) sets selectedSubGame to $0F on any key - '5' there relaunched Syncro
@@ -806,6 +847,7 @@ float StickEightWay(const Version& v, uint8_t (*peek)(uint16_t)) {
   // Hallucin-O-Bomblets ($40D9 = 0; owner 2026-12-13: "too many diagonals when trying to go horizontal"): the droid
   // fires the way the stick leans, every frame, and is thrust the other way - the pulsed stick let a near-axis push's
   // small part through as the odd diagonal shot. Narrower diagonals (40 degrees; the axes 50) so straight is easy.
+  if (std::string(v.game) == "syncro_ii") return 50;   // (Jeff's Syncro II demo: the same cursor as Batalyx's)
   if (std::string(v.game) != "batalyx") return 0;
   const uint8_t g = peek(0x40D9);
   if (g == 2 || g == 4) return 50;

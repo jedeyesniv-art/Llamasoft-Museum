@@ -61,6 +61,9 @@ void Object(int i, cellview::Obj* o) {
     } else if (half) {
       o->Add(0, 0, 0x28);
       o->Add(1, 0, 0x29);
+      // (the pair is the ship 3 pixels over: drawn as the whole ship half a cell over, so its glide is even)
+      o->draw_ch = 0x24;
+      o->draw_dx = 4;
     } else {
       o->Add(0, 0, 0x24);
     }
@@ -114,7 +117,8 @@ double KnownStep(int i) {
   return 0;
 }
 
-const cellview::Def kDef{0x1108, kTracks, 1, kBlank, Object, FirstStep, KnownStep, 1, nullptr};
+// (the ship glides whatever ship_motion says: owner 2026-12-14 "smoother ship and enemy movement")
+const cellview::Def kDef{0x1108, kTracks, 1, kBlank, Object, FirstStep, KnownStep, 1, nullptr, true};
 
 }  // namespace
 

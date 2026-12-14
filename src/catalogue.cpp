@@ -49,12 +49,13 @@ std::vector<Entry> MakeTable() {
       {"sheep_in_space", {{M::C64, "C64", {1984}, "Wikipedia (New Scientist review, December 1984)"}}, kDefender},
       {"ancipital", {{M::C64, "C64", {1984}, kWp}}},
       // 1985 .. 1987
-      {"mama_llama", {{M::C64, "C64", {1985}, kWp}}},
-      {"batalyx", {{M::C64, "C64", {1985}, kWp}}},
       // Jeff's demos (Llamasoft's 1996 set; owner 2026-12-14). Dates from their own text: Syncro (Batalyx's game, 1985;
-      // its demo "Syncro 9"), Taurus / Torus ("from Iridis": 1986). Their order within the year is ours.
+      // its demo "Syncro 9"), Taurus / Torus ("from Iridis": 1986). The Syncros open 1985 (owner: before Batalyx -
+      // its previews); the Torus demos follow Iridis Alpha.
       {"syncro", {{M::C64, "C64", {1985}, "its own text: Batalyx's Syncro (Batalyx 1985, Wikipedia)"}}, 0, "DEMO"},
       {"syncro_ii", {{M::C64, "C64", {1985}, "its own text: Batalyx's Syncro II (Batalyx 1985, Wikipedia)"}}, 0, "DEMO"},
+      {"mama_llama", {{M::C64, "C64", {1985}, kWp}}},
+      {"batalyx", {{M::C64, "C64", {1985}, kWp}}},
       {"iridis_alpha", {{M::C64, "C64", {1986}, kWp}}},
       {"torus", {{M::C64, "C64", {1986}, "its own text: a fractal sound demo from Iridis Alpha (1986)"}}, kLightSynth,
        "DEMO"},
@@ -77,10 +78,13 @@ std::vector<Entry> MakeTable() {
       {"llamazap", {{M::Falcon, "ATARI FALCON030", {1993}, "Atarimania"}}, kDefender | kAtari},
       {"defender_2000", {{M::Jaguar, "ATARI JAGUAR", {1996, 2, 14}, "Wikipedia, Defender 2000 (North America)"}},
        kDefender | kAtari},
-      // PC (the Pocket PC games' PC versions: their programs were built in April 2002)
-      {"deflex", {{M::PC, "PC", {2002}, "deflex.exe built 2002-04-21"}}, kDeflex},
-      {"hover_bovver_2", {{M::PC, "PC", {2002}, "HoverBovver.exe built 2002-04-22; Wikipedia"}}, kHoverBovver,
-       "GRAND THEFT FLYMO"},
+      // PC. Deflex and Hover Bovver 2 were Pocket PC games first, with PC versions the same year (Wikipedia; Sockmonsters
+      // "Clearly Minter": Pocket PC 2002); their PC programs were built in April 2002. No earlier date found (the Pocket
+      // PC itself came out in 2000). Gridrunner++: the same framework, finished for the PC only - too slow on the
+      // Pocket PC (Jeff's history of Gridrunner, minotaurproject.co.uk).
+      {"deflex", {{M::PC, "PC", {2002}, "Pocket PC + PC 2002 (Wikipedia; deflex.exe built 2002-04-21)"}}, kDeflex},
+      {"hover_bovver_2", {{M::PC, "PC", {2002}, "Pocket PC + PC 2002 (Wikipedia; HoverBovver.exe built 2002-04-22)"}},
+       kHoverBovver, "GRAND THEFT FLYMO"},
       {"grpp", {{M::PC, "PC", {2002}, kWp}}, kGridrunner, "ENHANCED EDITION BY FROGACUDA"},
       {"sg", {{M::PC, "PC", {2008}, "Wikipedia (Steam: 2009-03-19)"}}, kTempest, "", {2007}, "XBOX 360"},
       {"grrev", {{M::PC, "PC", {2009, 9, 29}, "Eurogamer, out now (Steam: 2010-02-22)"}}, kGridrunner},
@@ -95,10 +99,10 @@ std::vector<Entry> MakeTable() {
       {"mino_superoxwars", {{M::iOS, "iOS", {2012, 6, 24}, kIos}}, kMinotaur, "MINOTAUR PROJECT"},
       {"mino_goatup2", {{M::iOS, "iOS", {2013, 3, 6}, kIos}}, kMinotaur | kGoatUp, "MINOTAUR PROJECT"},
       // Steam
+      // (Polybius: first on the PlayStation 4 / PS VR, 9 May 2017 (Wikipedia; the PlayStation Store says the 10th))
+      {"polybius", {{M::PC, "PC", {2018, 12, 21}, kSteam}}, 0, "", {2017, 5}, "PLAYSTATION 4 - PS VR"},
       {"t4k", {{M::PC, "PC", {2018, 7, 17}, kSteam}}, kTempest | kAtari},
       {"gr2018", {{M::PC, "PC", {2018, 12, 21}, kSteam}}, kGridrunner | kGoatUp, "MINOTAUR ARCADE VOLUME 1"},
-      // (first released on PlayStation VR before this - the date to check)
-      {"polybius", {{M::PC, "PC", {2018, 12, 21}, kSteam}}},
       {"moose_life", {{M::PC, "PC", {2020, 8, 13}, kSteam}}},
       {"akka_arrh", {{M::PC, "PC", {2023, 2, 21}, kSteam}}, kAtari},
       {"jeff_minter_story", {{M::PC, "PC", {2024, 3, 13}, kSteam}}, 0, "LLAMASOFT: THE JEFF MINTER STORY"},
@@ -186,9 +190,9 @@ const Release* On(const Entry& e, Machine m) {
 std::string Detail(const std::string& id, bool steam) {
   const Entry* e = Find(id);
   if (!e) return "";
-  int year = e->releases.front().date.year;   // (the first release HERE: Space Giraffe's PC 2008, not its Xbox 2007)
-  for (const Release& r : e->releases) year = std::min<int>(year, r.date.year);
-  std::string s = std::to_string(year);
+  // the first release anywhere (owner 2026-12-14: Space Giraffe 2007 on the Xbox 360, Polybius 2017 on the PS4 - not
+  // their PC dates), as the year chip and the sort
+  std::string s = std::to_string(e->When().year);
   for (const Release& r : e->releases) s += std::string(" - ") + r.label;
   if (steam) s += " - STEAM";
   if (*e->note) s += std::string(" - ") + e->note;

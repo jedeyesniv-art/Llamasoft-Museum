@@ -159,7 +159,7 @@ void Render(lr::Frame& out, double clock) {
         glide::Observe(t, true, d.o.hx, d.o.hy, std::max(g_s.seen, t.last_step), FirstStep(i), nullptr, d.o.unit,
                        KnownStep(i), std::max(1, g_d->max_step));
       float x = 0, y = 0;
-      if (player && g_steps) {
+      if (player && g_steps && !g_d->ship_glides) {
         glide::CellAt(t, at, &x, &y);
       } else {
         glide::PosAt(t, at, &x, &y);
@@ -168,6 +168,12 @@ void Render(lr::Frame& out, double clock) {
       // the glyphs where the game has them, moved by the glide's lag behind the thing's place now
       const float ox = x - float(d.o.hx * d.o.unit), oy = y - float(d.o.hy * d.o.unit);
       const int px = int(std::lround(ox)), py = int(std::lround(oy));
+      if (d.o.draw_ch >= 0) {
+        const int c0 = (d.o.y + d.o.g[0].dy) * cols + d.o.x + d.o.g[0].dx;
+        vic20lite::DrawGlyph(out, d.o.x * 8 + d.o.draw_dx + px, d.o.y * 8 + py, uint8_t(d.o.draw_ch),
+                             d.o.col >= 0 ? uint8_t(d.o.col & 15) : vic20lite::ScreenColor(c0) & 15);
+        continue;
+      }
       for (int g = 0; g < d.o.n; ++g) {
         const int cx = d.o.x + d.o.g[g].dx, cy = d.o.y + d.o.g[g].dy;
         vic20lite::DrawGlyph(out, cx * 8 + px, cy * 8 + py, d.o.g[g].ch,

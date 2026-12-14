@@ -219,6 +219,7 @@ void MamaTitleArrow();  // (Mama Llama's title: the settings' arrow)
 uint8_t* WritableRam();  // (native or VICE's RAM: below)
 extern int g_frame_now;
 
+bool UseNtsc();
 namespace emu {
 // A native machine's own calls that the views don't need: the pass clock and free routine (pace, laser slowdown), the
 // main loop's pass count (skips), the sound put back after quiet frames, RAM written (tests' pokes), the pass log.
@@ -718,19 +719,27 @@ void SlowFrameHook() {
 // The games' bug fixes (games8::BugFixes; setting bug_fixes: on / off - whatever Enhanced is): in the native
 // machine's RAM or VICE's (the core's system RAM, 64K).
 void ApplyBugFixes() {
-  static const auto fixes = games8::BugFixes(*g_ver);
+  static const auto fixes = [] {
+    auto f = games8::BugFixes(*g_ver);
+    if (::UseNtsc()) {   // (a PAL game's NTSC fixes: Rox III's screen origin)
+      const auto n = games8::NtscBugFixes(*g_ver);
+      f.insert(f.end(), n.begin(), n.end());
+    }
+    return f;
+  }();
   if (fixes.empty()) return;
   uint8_t* ram = nullptr;
+  size_t n = 0x10000;   // (the RAM's size: xvic's is the low 32K, mapped straight - Rox III's fixes are in it)
   if (emu::g_native) {
     if (emu::g_m->ops && emu::g_m->ops->ram_w) ram = emu::g_m->ops->ram_w();
   } else {
-    size_t n = 0;
     ram = lr::SystemRam(&n);
-    if (n < 0x10000) ram = nullptr;
+    if (n < 0x2000) ram = nullptr;
   }
   if (!ram) return;
   const bool on = settings::Str("bug_fixes", "on") != "off";
   for (const auto& f : fixes) {
+    if (size_t(f.addr) + std::max(f.was.size(), f.fixed.size()) > n) continue;
     const auto& from = on ? f.was : f.fixed;
     const auto& to = on ? f.fixed : f.was;
     bool match = true;
@@ -1223,7 +1232,11 @@ uint16_t SyncroPulse(uint16_t dirs, bool fire) {
 }
 uint16_t Scripted(int f);
 uint16_t SyncroCursor(uint16_t b) {
-  g_sync_on = emu::Enhanced() && emu::CanPeek() && std::string(g_ver->game) == "batalyx" && emu::Peek(0x40D9) == 4;
+  // (and Jeff's Syncro II demo, owner 2026-12-14: the same cursor code - s0B7E reads $DC00 every 3 ticks, fire the
+  // spin - so the same clicks)
+  const std::string game = g_ver->game;
+  g_sync_on = emu::Enhanced() && emu::CanPeek() &&
+              ((game == "batalyx" && emu::Peek(0x40D9) == 4) || game == "syncro_ii");
   if (!g_sync_on) { g_sync = SyncroStick{}; return b; }
   g_sync_dirs = uint16_t(b & kStickDirs);
   g_sync_fire = ((b | Scripted(g_frame_now)) >> lr::B & 1) != 0;   // (tests' --press joins the buttons later)
@@ -1870,7 +1883,10 @@ constexpr MamaSetting kMamaSettings[6] = {
 int g_mama_sel = 0;
 struct ScreenPad { const PadKey* keys = nullptr; int n = 0; uint32_t not_fire = 0; };
 constexpr uint32_t kPadA = 1u << 0;
-constexpr uint32_t kPadB = 1u << 1, kPadX = 1u << 2, kPadY = 1u << 3, kPadLB = 1u << 4, kPadRB = 1u << 5;   // (controls::Held's bits: a b x y lb rb ...)
+constexpr uint32_t kPadB = 1u << 1, kPadX = 1u << 2, kPadY = 1u << 3, kPadLB = 1u << 4, kPadRB = 1u << 5;
+// (directions as keys, for games that don't read the joystick: the d-pad or either stick past half way, its main
+// axis - ReadPad adds them, see PadDirections)
+constexpr uint32_t kPadUp = 1u << 16, kPadRight = 1u << 17, kPadDown = 1u << 18, kPadLeft = 1u << 19;   // (controls::Held's bits: a b x y lb rb ...)
 // Mama Llama's title: is it showing its settings (row 17's WARPTIME from column 10)?
 bool MamaTitleShown() {
   if (!g_ver || std::string(g_ver->game) != "mama_llama" || !emu::CanPeek() || emu::Peek(0x6D24) != 2) return false;
@@ -1988,9 +2004,13 @@ ScreenPad CurrentScreenPad() {
   if ((game == "torus" || game == "torus_two") && emu::CanPeek()) {
     // Jeff's Taurus / Torus demos read only keys ($C5): Z X C V step oscillators 1-4, Space auto on / off, F1 the text
     // display - each once, then the demo waits for the release (a tap each). The joystick isn't read: A is free.
-    static const PadKey k[] = {{kPadX, RETROK_z, 0, 6}, {kPadY, RETROK_x, 0, 6}, {kPadB, RETROK_c, 0, 6},
-                               {kPadA, RETROK_v, 0, 6}, {kPadLB, RETROK_SPACE, 0, 6}, {kPadRB, RETROK_F1, 0, 6}};
-    return {k, 6, kPadA | kPadB | kPadX | kPadY | kPadLB | kPadRB};
+    // The sticks are free too (owner 2026-12-14): the d-pad or either stick steps them clockwise from the top - up 1,
+    // right 2, down 3, left 4.
+    static const PadKey k[] = {{kPadX, RETROK_z, 0, 6},  {kPadY, RETROK_x, 0, 6},     {kPadB, RETROK_c, 0, 6},
+                               {kPadA, RETROK_v, 0, 6},  {kPadLB, RETROK_SPACE, 0, 6}, {kPadRB, RETROK_F1, 0, 6},
+                               {kPadUp, RETROK_z, 0, 6}, {kPadRight, RETROK_x, 0, 6}, {kPadDown, RETROK_c, 0, 6},
+                               {kPadLeft, RETROK_v, 0, 6}};
+    return {k, 10, kPadA | kPadB | kPadX | kPadY | kPadLB | kPadRB};
   }
   if (game == "syncro_ii" && emu::CanPeek()) {
     // Syncro II's demo: F7 steps the skill level ($10F6; once a press); F1 starts - the pad's Start already
@@ -2405,6 +2425,27 @@ uint16_t MamaPickStep(uint16_t b, int pdx, int pdy, bool a, bool y, bool bb) {
   return b;
 }
 
+// The d-pad or either stick (past half way, its main axis) as kPadUp / Right / Down / Left (tests: --dpad, --stick).
+uint32_t PadDirections(SDL_Gamepad* pad) {
+  float x = 0, y = 0;
+  if (pad) {
+    x = SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_LEFT) ? -1.f : SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_RIGHT) ? 1.f : 0.f;
+    y = SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_UP) ? -1.f : SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_DOWN) ? 1.f : 0.f;
+    for (auto [ax, ay] : {std::pair{SDL_GAMEPAD_AXIS_LEFTX, SDL_GAMEPAD_AXIS_LEFTY},
+                          std::pair{SDL_GAMEPAD_AXIS_RIGHTX, SDL_GAMEPAD_AXIS_RIGHTY}}) {
+      const float sx = SDL_GetGamepadAxis(pad, ax) / 32767.f, sy = SDL_GetGamepadAxis(pad, ay) / 32767.f;
+      if (std::max(std::fabs(sx), std::fabs(sy)) > std::max(std::fabs(x), std::fabs(y))) x = sx, y = sy;
+    }
+  }
+  for (const auto& d : g_dpads)
+    if (g_frame_now >= d.frame && g_frame_now < d.frame + d.len) x = float(d.dx), y = float(d.dy);
+  for (const auto& s : g_sticks)
+    if (g_frame_now >= s.frame && g_frame_now < s.frame + s.len) x = s.x, y = s.y;
+  if (std::max(std::fabs(x), std::fabs(y)) < 0.5f) return 0;
+  if (std::fabs(x) > std::fabs(y)) return x > 0 ? kPadRight : kPadLeft;
+  return y > 0 ? kPadDown : kPadUp;
+}
+
 uint16_t ReadPad(SDL_Gamepad* pad, const bool* keys) {
   uint16_t b = 0;
   if (g_ver->system == games8::System::Amiga) return AmigaMouse(pad);
@@ -2412,6 +2453,10 @@ uint16_t ReadPad(SDL_Gamepad* pad, const bool* keys) {
   for (auto& t : g_padbtns)
     if (g_frame_now >= t.frame && g_frame_now < t.frame + t.len) pad_held |= 1u << t.what;
   const uint32_t raw_held = pad_held;
+  {   // the directions as keys (only the Torus demos' table uses them: neither reads the joystick)
+    const std::string game = g_ver->game;
+    if (game == "torus" || game == "torus_two") pad_held |= PadDirections(pad);
+  }
   pad_held = PadKeyPresses(pad_held);
   if (std::string(g_ver->game) == "batalyx") pad_held &= ~(1u << 4 | 1u << 5);   // (LB / RB: the switcher)
   auto fn_held = [&](int f) {
@@ -2650,11 +2695,23 @@ std::string BorderSetting() { return FillSetting() == "off" ? settings::Str("bor
 // The game's screen inside the picture when filling (the core's borderless picture is that already, but for the
 // Atari, whose 336 x 240 has the overscan round the 320 x 192 playfield, and our native C64's 384 x 272 with its
 // border round 320 x 200).
+bool UseNtsc();
 SDL_Rect FillBox(const lr::Frame& f) {
   SDL_Rect r{0, 0, int(f.width), int(f.height)};
   if (FillSetting() == "off") return r;
   games8::Box b;
   if (games8::FillBox(*g_ver, int(f.width), int(f.height), &b)) return {b.x, b.y, b.w, b.h};
+  // Rox III native (owner 2026-12-14: "when a rock hits the ground ... cuts the bottom off"): the game pokes the PAL
+  // vertical origin ($9001 = 38) on any machine, so on NTSC its screen is drawn 26 lines below the KERNAL's - the
+  // standard box cut its ground and base off. Its screen where it really is (vic20lite OrgY), with a few lines spare
+  // for the landing shake ($9001 37 / 39: 2 lines either way).
+  if (emu::g_native && std::string(g_ver->game) == "rox_iii" && int(f.width) == emu::g_m->pic_w &&
+      int(f.height) == emu::g_m->pic_h) {
+    // (with bug_fixes on, NtscBugFixes keeps it at the NTSC place: the standard box, the shake's lines spare)
+    const bool dropped = UseNtsc() && settings::Str("bug_fixes", "on") == "off";
+    const int top = emu::g_m->screen.y + (dropped ? (38 - 25) * 2 : 0) - 4;
+    return {emu::g_m->screen.x, top, emu::g_m->screen.w, emu::g_m->screen.h + 8};
+  }
   // (no box, or the picture isn't the borderless one yet - the core takes the border option a frame later)
   if (emu::g_native && int(f.width) == emu::g_m->pic_w && int(f.height) == emu::g_m->pic_h) return emu::g_m->screen;
   if (g_ver->system == games8::System::Atari8 && f.width == 336 && f.height == 240) return {8, 24, 320, 192};
