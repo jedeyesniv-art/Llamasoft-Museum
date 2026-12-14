@@ -432,6 +432,9 @@ void InjectProgram() {
   const uint16_t at = uint16_t(g_prg[0] | g_prg[1] << 8), end = uint16_t(at + g_prg.size() - 2);
   for (size_t i = 2; i < g_prg.size(); ++i) g.ram[uint16_t(at + i - 2)] = g_prg[i];
   for (int p : {0x2D, 0x2F, 0x31}) { g.ram[p] = uint8_t(end); g.ram[p + 1] = uint8_t(end >> 8); }
+  // the KERNAL's own LOAD pointers too (STAL $AC/$AD, EAL $AE/$AF), as a real LOAD leaves them (vic20lite: 3D Labyrinth)
+  g.ram[0xAC] = uint8_t(at); g.ram[0xAD] = uint8_t(at >> 8);
+  g.ram[0xAE] = uint8_t(end); g.ram[0xAF] = uint8_t(end >> 8);
   const char run[] = {'R', 'U', 'N', 13};
   for (int i = 0; i < 4; ++i) g.ram[0x0277 + i] = uint8_t(run[i]);
   g.ram[0xC6] = 4;

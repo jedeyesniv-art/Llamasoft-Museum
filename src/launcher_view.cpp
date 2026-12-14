@@ -55,6 +55,11 @@ const Style kStyles[] = {
     {"batalyx", {1.f, 220 / 255.f, 120 / 255.f}, 0.6f},
     {"iridis_alpha", {120 / 255.f, 1.f, 230 / 255.f}, 0.6f},
     {"romc", {208 / 255.f, 222 / 255.f, 107 / 255.f}, 0.5f},   // the title's camel (VICE's yellow-green)
+    {"deflex_v", {170 / 255.f, 160 / 255.f, 1.f}, 0.4f},       // its blue text on white
+    {"3d_labyrinth", {1.f, 240 / 255.f, 230 / 255.f}, 0.5f},   // the maze's white bricks
+    {"ratman", {1.f, 230 / 255.f, 150 / 255.f}, 0.5f},         // his yellow floor
+    {"defenda", {150 / 255.f, 1.f, 220 / 255.f}, 0.5f},        // the landers' cyan
+    {"rox_64", {200 / 255.f, 220 / 255.f, 110 / 255.f}, 0.5f},   // the moon's yellow-green
     // Llamasoft on the Atari (the collection menu's accents match: src/atari/settings_menu.cpp BootlegAccent)
     {"andes_attack_st", {100 / 255.f, 215 / 255.f, 1.f}, 0.5f},     // the box's Andes sky
     {"trip_a_tron", {1.f, 210 / 255.f, 60 / 255.f}, 0.6f},          // the Lightsynth gold

@@ -1667,6 +1667,50 @@ audit*.py (program hashes / shared bytes), states compared in memory (C64MEM), p
     1,2,3,4" (the font's "-" is an arrow), row 15 "...PRESS RB OR F1"; Syncro II row 20 " START/F1:GO  Y/F7:SKILL". Checked: the presses step
     the oscillator digits, toggle auto and the text display; Y steps the skill 3 -> 4; Start clears $1093.
   - Abductor and Traxx: the disc's are byte for byte ours.
+  - Space Zap (VIC-20): left out - no credit anywhere in its program, no title; Midway's 1980 arcade game's layout.
+
+## The coverdisc's early games, native (owner 2026-12-14: "native treatment for all please, with control checks")
+Five games, each Jeff's own (its own text says so), each a tile with an emulated and a native version:
+Deflex V (VIC-20 unexpanded, "(C) JEFF MINTER 1981": the first Deflex), 3D Labyrinth (8K, "(C) JEFF MINTER", 1982
+by Wikipedia's maze list; The Jeff Minter Story lists "3D" first of all), Ratman (8K, "(C) JEFF MINTER 1982"), Defenda
+(8K, "BY JEFF MINTER": Andes Attack's earlier form - its own tile, owner), Rox 64 (C64, "ROX 64 BY JEFF MINTER"; 1983
+by gamescrobbler.com, The Jeff Minter Story's "ROX" between Andes Attack and AMC). Files: Vic/deflexv-vic20.prg,
+3dlabyrinth-vic20.prg, ratman-vic20.prg, defenda-vic20.prg, C64/rox64-c64.prg (from V:\, not in git). Listings:
+disasm\<id>.bas (detok of RAM dumps). Covers: their title screens (tools/demo_covers.py, now with the machine's own
+pixel shape from retro8's aspect; 3D Labyrinth's text-only title replaced by the llama over GENERATING MAZE..);
+icons (tools/mosaic_icons.py): Ratman (with his floor: black on the dark tile vanished), Defenda's ship, Rox 64's
+module, Deflex V's bat and ball, 3D Labyrinth's corridor.
+- Loading: 3D Labyrinth's unpacker (SYS 4623) sets VARTAB from $AE / $AF - the KERNAL LOAD's end pointer, which our
+  injection never set ("?FORMULA TOO COMPLEX"). vic20lite and c64lite InjectProgram now set $AC-$AF as LOAD does
+  (every native version run 1500 frames after: all fine).
+- Smooth views: Ratman (rat20_view: his 2-3 x 5 block of $41-$6F in rows 17-21 about XX, lines 500-700 and 13000;
+  kept through the redraw - G$ then R$ - so the glide isn't lost; checked: one VIC pixel every ~3 frames, a column a
+  ~25-frame pass; the rats are the machine code's, scanned on the screen: not followed). Deflex V (dfx20_view: the
+  ball, char 81 at S; a cell every ~5 frames, glided evenly). Rox 64 (rox64_view, c64lite's observer: the sprites'
+  registers sampled once a pass - the BASIC back at line 300 - X and Y being written statements apart; the rock
+  ~1 pixel a frame). Defenda: Andes Attack's view and pass clock (the same main loop at $1E00). 3D Labyrinth: plain
+  (it redraws the whole view each move).
+- Controls (each listing read; checked with scripted presses, pictures and RAM):
+  - Ratman: stick and fire (its SYS 7914). Title: A = P (play), X = I (info); each info page's key on A (N, I, N, P).
+  - 3D Labyrinth (keys only: I J K M): d-pad / sticks = I / J / K / M (forward, left, right, back), Y = "?" the map
+    (typed: LSHIFT + /), A = B on its title pages and RETURN at "ANY PARTICULAR MAZE?" (a random one), M at line 127.
+  - Deflex V (keys only): the skill INPUT - X types 1 (expert), A 10, Y 20 (easy), each with RETURN; moving targets
+    A = Y / B = N; in play X / LB / left = N, B / RB / right = M (its bats); A = Space at "press a key", RETURN at 1190.
+  - Defenda: stick and fire as Andes Attack; X = F1 (the skill level, watched at $10EC), Y / RB = F7 (smart bomb:
+    checked, a lander gone and 150 points). Its BASIC opening (DEFENDA IS NOW LOADING .., WAIT 198,1) wants a key:
+    Start / A = Space there, and Start's fire is held back on it (VICE takes no key while fire is held).
+  - Rox 64 (keys only: V B N fire left / up / right, Space the panic): X = V, A / Y = B, B = N, RB = Space (checked:
+    each rocket, panics 3 -> 2); title A = S, the name INPUT A = RETURN, "new game" A = Space. Each key held 10
+    frames (the BASIC reads once a pass; 4 was missed). Its "A TO ABORT" is the keyboard's A (left there).
+- Bug fixes (bug_fixes):
+  - Rox 64: a start-of-game race - "MOON BASE DONE IN" before a rock fell (line 140's dead V=53248:CO=7: made
+    POKEV+12,168: - the lander moved off (0, 0) before the sprites are switched on; games8::BugFixes).
+  - Ratman on NTSC (as Rox III; games8::NtscBugFixes): its title POKE36865,38 (PAL's own: 26 lines low on NTSC) and
+    play's 28 rows from 28 (PAL's place for them; on NTSC the floor and rats ran off the bottom) -> 25 / 15. It
+    unpacks itself (an LZ unpacker from SYS 4621 at line 239, copying back from what it has written): a fix made
+    mid-unpack was copied into other lines (?UNDEF'D STATEMENT IN 10095) - Ratman's fixes wait for its BASIC to run.
+  - Pictures: Ratman's box holds play's 28 rows and the title's 23 (native {416, 248, 32, 12, 352, 224}; VICE given
+    its whole picture, FillBorder disabled: NTSC {400, 234, 32, 2}, PAL {448, 284, 48, 28}). Checked in window shots.
 
 ## The Lightsynth Collection folded in (2026-12-14; C:\Lightsynth at f5ea498, owner's choices in CLAUDE.md)
 - Copied as the other folds (tracked files, no history): src/ -> src/lightsynth (tripatron/, neon/, neonrev/ under it),

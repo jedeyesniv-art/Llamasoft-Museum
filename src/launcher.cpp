@@ -763,6 +763,12 @@ fs::path PreparePcvm(const Game& g, const fs::path& base, std::string* err) {
 std::vector<Game> MakeGames(const fs::path& base) {
   std::vector<Game> g = {
       // The 8-bit games, in order of release (games8.cpp: their versions).
+      // Retro Gamer 12's coverdisc (Llamasoft's 1996 set; owner 2026-12-14)
+      {"deflex_v", "DEFLEX V", "JEFF MINTER", Kind::Versions},
+      {"3d_labyrinth", "3D LABYRINTH", "LLAMASOFT", Kind::Versions},
+      {"ratman", "RATMAN", "LLAMASOFT", Kind::Versions},
+      {"defenda", "DEFENDA", "LLAMASOFT", Kind::Versions},
+      {"rox_64", "ROX 64", "LLAMASOFT", Kind::Versions},
       {"andes_attack", "ANDES ATTACK", "LLAMASOFT", Kind::Versions},
       {"abductor", "ABDUCTOR", "LLAMASOFT", Kind::Versions},
       {"laser_zone", "LASER ZONE", "LLAMASOFT", Kind::Versions},

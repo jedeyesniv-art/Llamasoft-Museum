@@ -1,0 +1,140 @@
+// rox64_view.cpp - see rox64_view.h.
+//
+// Rox 64 (C64; its listing: disasm\rox_64_c64.bas). BASIC moving hardware sprites: no main loop of its own, so the view
+// watches after every slice of CPU time (c64lite's observer, no sync address) for the pass's start - the BASIC
+// coming back to line 300 - and samples the sprites' registers there (X and Y are written statements apart: a sample
+// mid-pass would see half a move):
+//   the rock (sprite 0): POKEV,SX / POKEV+1,SY each pass of lines 300-500 (SX by XO x S / 3, SY by S / 2 - up to
+//       ~7 x 10 pixels a pass, a pass ~2-3 frames), its X's ninth bit in $D010 (HI);
+//   a rocket (sprites 2-4, the one fired: RX / RY): 8 pixels up (and 8 aside for V / N) a pass of line 6000.
+// Each change of a sprite's place by up to 24 pixels is a step, glided over a pass (measured, smoothed); a
+// bigger one (a new rock at the top, a rocket fired from the base or parked) is placed at once. At a picture each
+// sprite is drawn offset from its register place to the glided one. Only while play runs (lines 300-500, the fire and
+// Panic lines 3000-4020, the rocket's 6000-6200): the landing, the hits and the end sequences are drawn as the game
+// has them.
+#include "rox64_view.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+
+#include "c64lite.h"
+#include "glide.h"
+
+namespace rox64view {
+namespace {
+
+constexpr int kSprites = 4;
+constexpr int kSprite[kSprites] = {0, 2, 3, 4};
+constexpr int kMaxStep = 24;
+
+struct State {
+  glide::Track t[kSprites];
+  double seen = -1;       // the clock when play was last seen
+  double pass_at = -1;    // the clock at the last pass's start (line 300)
+  double pass_dt = 3.0;   // frames a pass takes (smoothed)
+  int last_line = -1;
+};
+State g_s;
+glide::Shown g_shown[kSprites];
+double g_shown_clock = -1;
+
+int Line() {
+  const uint8_t* m = c64lite::Ram();
+  return m[0x3A] == 0xFF ? -1 : (m[0x39] | m[0x3A] << 8);
+}
+
+bool Playing() {
+  const int line = Line();
+  return (line >= 300 && line <= 500) || (line >= 3000 && line <= 4020) || (line >= 6000 && line <= 6200);
+}
+
+// Sprite i's place (pixels; X with its ninth bit); false: off.
+bool Place(int i, int* x, int* y) {
+  const int s = kSprite[i];
+  if (!(c64lite::VicReg(0x15) >> s & 1)) return false;
+  *x = c64lite::VicReg(2 * s) | ((c64lite::VicReg(0x10) >> s & 1) << 8);
+  *y = c64lite::VicReg(2 * s + 1);
+  return *y != 0;   // (parked at Y = 0: off the top)
+}
+
+void Observe(double clock) {
+  if (!Playing()) {
+    if (g_s.seen >= 0 && clock - g_s.seen > 0.5)
+      for (glide::Track& t : g_s.t) t.live = false;
+    return;
+  }
+  g_s.seen = clock;
+  const int line = Line(), was = g_s.last_line;
+  g_s.last_line = line;
+  if (line != 300 || was == 300) return;   // (a pass starts: line 300 after another)
+  if (g_s.pass_at >= 0) {
+    const double gap = clock - g_s.pass_at;
+    if (gap > 0.5 && gap < 30) g_s.pass_dt = g_s.pass_dt * 0.7 + gap * 0.3;
+  }
+  g_s.pass_at = clock;
+  for (int i = 0; i < kSprites; ++i) {
+    int x = 0, y = 0;
+    const bool live = Place(i, &x, &y);
+    glide::Observe(g_s.t[i], live, x, y, clock, g_s.pass_dt, nullptr, 1, g_s.pass_dt, kMaxStep);
+  }
+}
+
+void ClearOffsets() {
+  for (int k = 0; k < 8; ++k) c64lite::SetSpriteDrawOffset(k, 0, 0);
+}
+
+}  // namespace
+
+void Install() {
+  Reset();
+  c64lite::SetObserver(Observe, 0);
+}
+
+void Reset() {
+  g_s = State{};
+  for (glide::Shown& s : g_shown) s = glide::Shown{};
+  g_shown_clock = -1;
+  ClearOffsets();
+}
+
+void Snapshot(std::vector<uint8_t>& out) {
+  const uint8_t* p = reinterpret_cast<const uint8_t*>(&g_s);
+  out.assign(p, p + sizeof g_s);
+}
+void Restore(const std::vector<uint8_t>& in) {
+  if (in.size() == sizeof g_s) std::memcpy(&g_s, in.data(), sizeof g_s);
+}
+
+void Reconcile(const std::vector<uint8_t>& old_state) {
+  if (old_state.size() != sizeof g_s || g_shown_clock < 0) return;
+  State old;
+  std::memcpy(&old, old_state.data(), sizeof old);
+  for (int i = 0; i < kSprites; ++i) glide::Correct(g_shown[i], old.t[i], g_s.t[i], g_shown_clock);
+}
+
+void SetShipFrom(const std::vector<uint8_t>*, double) {}   // (no ship: the rocks and rockets glide)
+
+void Render(lr::Frame& out, double clock) {
+  if (g_shown_clock >= 0)
+    for (glide::Shown& s : g_shown) glide::Decay(s, clock - g_shown_clock);
+  g_shown_clock = clock;
+  ClearOffsets();
+  const bool playing = g_s.seen >= 0 && clock - g_s.seen < 0.5;
+  for (int i = 0; playing && i < kSprites; ++i) {
+    int x = 0, y = 0;
+    if (!g_s.t[i].live || !Place(i, &x, &y)) continue;
+    const glide::Track& t = g_s.t[i];
+    if (x != t.cx || y != t.cy) continue;   // (moved in the pass running now: as the game has it until it ends)
+    float gx = 0, gy = 0;
+    glide::PosAt(t, clock, &gx, &gy);
+    const int dx = int(std::lround(gx + g_shown[i].ox)) - x;
+    const int dy = int(std::lround(gy + g_shown[i].oy)) - y;
+    if (std::abs(dx) > kMaxStep || std::abs(dy) > kMaxStep) continue;
+    c64lite::SetSpriteDrawOffset(kSprite[i], dx, dy);
+  }
+  c64lite::RenderScreen(out, nullptr);
+  ClearOffsets();
+}
+
+}  // namespace rox64view

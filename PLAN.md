@@ -124,6 +124,10 @@ the Enhanced switch. The owner tests the batch; fixes go in while the next batch
   horizon, Iridis Base's landscape, Cippy's corridor, all sprites, Syncro II's cursor): owner's look to come.
 
 ## Next (tidied 2026-12-11: what is really open)
+0. The coverdisc's early games (owner 2026-12-14: the mosaic's spare spaces; "native treatment for all, with control
+   checks"): Deflex V, 3D Labyrinth, Ratman, Defenda (its own tile), Rox 64 - DONE 2026-12-14: tiles, dates, covers,
+   icons, native versions with smooth views where something moves, every key on the pad, bug fixes (Rox 64's start
+   race, Ratman's NTSC screen). NOTES.md "The coverdisc's early games, native". 71 tiles: one spare. Owner's pad test.
 1. Pad tests: the owner plays as we go (2026-12-11: "assume pad tests and I'll say when something isn't good") -
    fixes go in as reported; no separate test pass.
 2. Mama Llama "Finally playable": DONE 2026-12-11 (twin-stick / analog droid, pick a square, the readout, the

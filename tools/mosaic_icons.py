@@ -49,6 +49,16 @@ SPRITES = {
     'syncro_ii': ('syncro_ii_c64', 1100, [], None, dict(crop=(146, 34, 202, 90))),
     'torus': ('torus_c64', 600, [], (99, 53), dict(box=(86, 44, 113, 62))),
     'torus_two': ('torus_c64', 600, [], (99, 53), dict(box=(86, 44, 113, 62))),
+    # The coverdisc's early games (owner 2026-12-14): the player where there is one - Ratman with his hammer, Defenda's
+    # ship, Rox 64's lunar module; Deflex V's ball beside a bat; 3D Labyrinth (no player seen) its corridor
+    # (Ratman: black - with his cream floor behind him, his hammer in)
+    'ratman': ('ratman_vic20', 700, ['--key=400:p:8'], None, dict(crop=(6, 136, 54, 182))),
+    'defenda': ('defenda_vic20', 1000, ['--fn=300:start:8', '--fn=600:start:8'], (32, 89), dict(box=(10, 78, 64, 96))),
+    'rox_64': ('rox_64_c64', 2600, ['--fn=800:start:8'], (154, 152), dict(box=(138, 128, 172, 154))),
+    'deflex_v': ('deflex_v_vic20', 1350, ['--fn=300:start:8', '--padbtn=450:y:8', '--padbtn=650:a:8', '--padbtn=900:x:8',
+                                         '--padbtn=1000:b:8'], None, dict(crop=(108, 10, 162, 34))),
+    '3d_labyrinth': ('3d_labyrinth_vic20', 1350, ['--padbtn=200:a:8', '--padbtn=330:a:8', '--padbtn=500:a:8',
+                                                 '--dpad=1150:0,-1:8'], None, dict(crop=(88, 8, 264, 176))),
 }
 
 # ---- Atari ST / Falcon: llamatron.exe --program=<file>, presses (its --press), the frame, the seed, options ----

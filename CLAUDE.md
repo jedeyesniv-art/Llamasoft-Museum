@@ -148,6 +148,7 @@ Llamasoft Steam library. Name chosen to set it apart from official releases ("a 
 | C64/romc-c64.tap | Return of the Mutant Camels ("Mutant Camels 2", "Revenge II"), Ric64's tape archive | uncracked Mastertronic tape (NOTES.md "Mutant Camels 2") |
 | C64/romc-c64.prg | the same game taken off that tape by tools/romc_extract.py | used (the tape takes ~5 minutes to load) |
 | C64/syncro-demo1-c64.prg, syncro-demo2-c64.prg, torus-demo1-c64.prg, torus-demo2-c64.prg (each off its one-file disk) | Jeff's Syncro and Taurus / Torus demos (Retro Gamer 12 coverdisc = Llamasoft's 1996 set) | added 2026-12-14 (owner); native (c64lite) |
+| Vic/deflexv-vic20.prg, 3dlabyrinth-vic20.prg, ratman-vic20.prg, defenda-vic20.prg; C64/rox64-c64.prg | Deflex V (1981), 3D Labyrinth, Ratman (1982), Defenda (Andes Attack's earlier form), Rox 64 (Retro Gamer 12 coverdisc = Llamasoft's 1996 set) | added 2026-12-14 (owner); native; Space Zap left out (no credit) |
 | C64/iridisalpha-c64.tap | Iridis Alpha's whole original tape (Retro Gamer 12 coverdisc = Llamasoft's 1996 set) | uncracked |
 | C64/iridisalpha-c64.prg | the same game taken off that tape by tools/iridis_extract.py | used (owner 2026-12-14; the 1995 crack kept as quarantine\iridisalpha-c64-1995crack.prg) |
 | C64/batalyx-c64.zip | Batalyx + batalyx.txt (manual) | |

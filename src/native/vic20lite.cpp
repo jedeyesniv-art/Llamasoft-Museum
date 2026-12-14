@@ -286,6 +286,10 @@ void InjectProgram() {
   for (size_t i = 2; i < g_prg.size(); ++i) g.ram[at + i - 2] = g_prg[i];
   // BASIC's pointers as LOAD leaves them: the variables (and arrays, strings' end) start after the program
   for (int p : {0x2D, 0x2F, 0x31}) { g.ram[p] = uint8_t(end); g.ram[p + 1] = uint8_t(end >> 8); }
+  // and the KERNAL's own LOAD pointers (STAL $AC/$AD = the start, EAL $AE/$AF = the end): 3D Labyrinth's start-up
+  // (SYS 4623) sets VARTAB from $AE/$AF before its RUN
+  g.ram[0xAC] = uint8_t(at); g.ram[0xAD] = uint8_t(at >> 8);
+  g.ram[0xAE] = uint8_t(end); g.ram[0xAF] = uint8_t(end >> 8);
   const char run[] = "RUN\r";
   for (int i = 0; i < 4; ++i) g.ram[0x0277 + i] = uint8_t(run[i]);
   g.ram[0xC6] = 4;

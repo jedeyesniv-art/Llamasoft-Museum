@@ -79,6 +79,7 @@
 #include "native/bx_view.h"
 #include "native/ia_view.h"
 #include "native/hb_view.h"
+#include "native/rox64_view.h"
 #include "native/hg20_view.h"
 #include "native/cell_view.h"
 #include "native/hg64_view.h"
@@ -386,6 +387,15 @@ const Native kC64HoverBovver{
     c64lite::kPicW, c64lite::kPicH, {c64lite::kScreenX, c64lite::kScreenY, 320, 200},
     hbview::Install, hbview::Reset, hbview::Render, c64lite::Snapshot, c64lite::Restore, c64lite::SetQuiet,
     hbview::Snapshot, hbview::Restore, hbview::Reconcile, hbview::SetShipFrom, &kOpsC64};
+// Rox 64 (C64): c64lite, its own view (the rock and the rockets glide between the BASIC's steps).
+const Native kC64Rox64{
+    c64lite::SetNtsc, [](const std::string& i, std::string* e) { return c64lite::Load(i, 0, e); },
+    [] { return c64lite::Time().Fps(); }, 384.0 * 0.936 / 272.0,
+    [](uint16_t b) { c64lite::SetJoystick(g_ver->joy_port, b); }, c64lite::SetKeyboard, c64lite::RunFrame,
+    c64lite::Audio, c64lite::LastFrame, c64lite::SaveState, c64lite::LoadState, c64lite::Peek, c64lite::Clock,
+    c64lite::kPicW, c64lite::kPicH, {c64lite::kScreenX, c64lite::kScreenY, 320, 200},
+    rox64view::Install, rox64view::Reset, rox64view::Render, c64lite::Snapshot, c64lite::Restore, c64lite::SetQuiet,
+    rox64view::Snapshot, rox64view::Restore, rox64view::Reconcile, rox64view::SetShipFrom, &kOpsC64};
 // Ancipital (C64): c64lite, its own view (the player's walk glides between the game's steps).
 const Native kC64Ancipital{
     c64lite::SetNtsc, [](const std::string& i, std::string* e) { return c64lite::Load(i, 0, e); },
@@ -507,6 +517,8 @@ const Native kA8Plain{
 VIC20_CELLVIEW(kVic20MetaLlamas, mll20view)
 VIC20_CELLVIEW(kVic20Abductor, abd20view)
 VIC20_CELLVIEW(kVic20Rox, rox20view)
+VIC20_CELLVIEW(kVic20Ratman, rat20view)
+VIC20_CELLVIEW(kVic20DeflexV, dfx20view)
 // (Traxx: 25 x 30 characters at origin 9 / 26 on a PAL VIC-20 - the picture's (8, 8), 400 x 240)
 VIC20_CELLVIEW_BOX(kVic20Traxx, trx20view, vic20lite::kScreenX - 24, vic20lite::kScreenY - 24, 25 * 16, 30 * 8)
 // A game's first native version (no renderer of its own yet): the machine's picture.
@@ -548,7 +560,10 @@ const Native* MachineFor(const games8::Version& v) {
     case games8::System::C16: return game == "matrix" ? &kC16Matrix : &kC16Voidrunner;
     case games8::System::Vic20:
       if (game == "laser_zone") return &kVic20LaserZone;
-      if (game == "andes_attack") return &kVic20AndesAttack;
+      if (game == "andes_attack" || game == "defenda") return &kVic20AndesAttack;   // (Defenda: its earlier form, the
+                                                                                     // same code and layout)
+      if (game == "ratman") return &kVic20Ratman;
+      if (game == "deflex_v") return &kVic20DeflexV;
       if (game == "hellgate") return &kVic20Hellgate;
       if (game == "gridrunner") return &kVic20;
       if (game == "matrix") return &kVic20Matrix;
@@ -569,6 +584,7 @@ const Native* MachineFor(const games8::Version& v) {
       if (game == "batalyx") return &kC64Batalyx;
       if (game == "iridis_alpha") return &kC64IridisAlpha;
       if (game == "hover_bovver") return &kC64HoverBovver;
+      if (game == "rox_64") return &kC64Rox64;
       if (game == "hellgate") return &kC64Hellgate;
       if (game == "gridrunner") return &kC64;
       if (game == "matrix") return &kC64Matrix;
@@ -758,6 +774,9 @@ void ApplyBugFixes() {
     if (n < 0x2000) ram = nullptr;
   }
   if (!ram) return;
+  // (Ratman unpacks itself - SYS 4621 at line 239, an LZ unpacker copying back from what it has written: a fix made
+  // mid-unpack is copied on into other lines. Only once its BASIC runs.)
+  if (std::string(g_ver->game) == "ratman" && (ram[0x3A] == 0xFF || (ram[0x39] | ram[0x3A] << 8) == 239)) return;
   const bool on = settings::Str("bug_fixes", "on") != "off";
   for (const auto& f : fixes) {
     if (size_t(f.addr) + std::max(f.was.size(), f.fixed.size()) > n) continue;
@@ -1098,6 +1117,18 @@ unsigned RetroKByName(const std::string& n) {
 // core - F2 is OPTION there, F3 SELECT: libretro/platform.c; F2 in our atarilite, src/native/atarilite.cpp);
 // held while the pad's Start function is.
 bool g_start_held = false;
+// Defenda's BASIC opening ("DEFENDA IS NOW LOADING" and the points, then WAIT 198,1: any key - not fire - goes on to
+// its machine code's title, which starts on fire).
+bool DefendaLoadingShown() {
+  if (!emu::CanPeek()) return false;
+  static const uint8_t kWord[] = {12, 15, 1, 4, 9, 14, 7};   // "LOADING" in screen codes
+  for (int c = 0; c + 7 <= 22 * 23; ++c) {
+    int k = 0;
+    while (k < 7 && emu::Peek(uint16_t(0x1000 + c + k)) == kWord[k]) ++k;
+    if (k == 7) return true;
+  }
+  return false;
+}
 unsigned StartKey() {
   if (!g_ver) return RETROK_F1;
   if (g_ver->system == games8::System::Spectrum) return RETROK_SPACE;
@@ -1106,6 +1137,13 @@ unsigned StartKey() {
   if (c64 && std::string(g_ver->game) == "metagalactic_llamas") return RETROK_F5;   // (its title: F5 one player; F1 the level)
   if (std::string(g_ver->game) == "metagalactic_llamas") return RETROK_F7;   // (VIC-20: "F1:LEVEL 00  F7:BEGIN")
   if (std::string(g_ver->game) == "rox_iii") return RETROK_RETURN;   // (its title: "PRESS 'RETURN'")
+  // (the coverdisc games, 2026-12-14: Ratman's title "'P' TO START PLAYING", 3D Labyrinth's "PRESS B", Rox 64's
+  // "PRESS S TO START GAME!", Deflex V's "PRESS A KEY"; Defenda starts on fire - ReadPad - its F1 steps the level)
+  if (std::string(g_ver->game) == "ratman") return RETROK_p;
+  if (std::string(g_ver->game) == "3d_labyrinth") return RETROK_b;
+  if (std::string(g_ver->game) == "rox_64") return RETROK_s;
+  if (std::string(g_ver->game) == "deflex_v") return RETROK_SPACE;
+  if (std::string(g_ver->game) == "defenda") return DefendaLoadingShown() ? RETROK_SPACE : RETROK_UNKNOWN;
   if (std::string(g_ver->game) == "sheep_in_space") return RETROK_F7;   // (the attract screens start on F1 / F7 / Space, but F1 on the options screen is the players)
   if (g_ver->system == games8::System::Atari8) return emu::g_native ? RETROK_F2 : RETROK_F4;
   return RETROK_F1;
@@ -1892,7 +1930,9 @@ void MllTitleText() {
 // how those screens are driven). A press holds its key until the game has acted on it - the watched byte changes -
 // or `cap` frames (watch 0: just `cap` frames): these games read a held key again after a pause and would act twice.
 // not_fire: buttons that aren't fire on that screen (fire is the screen's own action there).
-struct PadKey { uint32_t button; unsigned key; uint16_t watch; int cap; };
+// A pad button typing a key on a game's screen (held until `watch` changes or `cap` frames pass), or - `text` set -
+// typing that string once ('\r' RETURN, '?' shifted '/'), for a BASIC game's INPUT (Deflex V's skill level).
+struct PadKey { uint32_t button; unsigned key; uint16_t watch; int cap; const char* text = nullptr; };
 
 // Mama Llama's title settings (s5756 draws them, s5889 steps them; decode sheet 5): each a byte per play mode
 // ($5755 = the mode), stepped up by its key (W S G R A N), wrapping past its top to 1. On the screen (rows 17 / 19 / 21;
@@ -2052,6 +2092,108 @@ ScreenPad CurrentScreenPad() {
                                {kPadB, RETROK_n, 0, 4}, {kPadRB, RETROK_SPACE, 0, 4}};
     return {k, 5, kPadA | kPadB | kPadX | kPadY | kPadRB};
   }
+  // ---- The coverdisc games (2026-12-14). Each read from its own code: the keys it reads, where. ----
+  if (game == "ratman") {
+    // (disasm\ratman_vic20.bas) In play SYS 7914 reads a key ($C5: "," left, "." right; SHIFT the hammer) or else the
+    // joystick - the pad's stick and A already. The title waits for P (play) or I (the instructions: three pages,
+    // each waiting for its own key - N, I, N, then P): A types whichever the screen waits for, X the instructions.
+    const int line = emu::Peek(0x39) | emu::Peek(0x3A) << 8;
+    if (line >= 10080 && line <= 10095) {
+      static const PadKey k[] = {{kPadA, RETROK_p, 0, 6}, {kPadX, RETROK_i, 0, 6}};
+      return {k, 2, kPadA | kPadX};
+    }
+    static const struct { int line; unsigned key; } kPage[] = {{10160, RETROK_n}, {10236, RETROK_i},
+                                                              {10300, RETROK_n}, {10350, RETROK_p}};
+    for (int i = 0; i < 4; ++i)
+      if (line == kPage[i].line) {
+        static PadKey k[1];
+        k[0] = {kPadA, kPage[i].key, 0, 6};
+        return {k, 1, kPadA};
+      }
+    return sp;
+  }
+  if (game == "3d_labyrinth") {
+    // (disasm\3d_labyrinth_vic20.bas: keyboard only) I / J / K / M forward / left / right / back, ? the map (line
+    // 27): the d-pad or a stick, Y the map. "PRESS B" (line 118): A. The maze number (line 81's INPUT): A = RETURN, a
+    // random maze (type a number on the keyboard for one). The end (line 127): A = M, another maze (X there ends the
+    // program: left to the keyboard).
+    const int line = emu::Peek(0x39) | emu::Peek(0x3A) << 8;
+    if (line == 118 || line == 119) {
+      static const PadKey k[] = {{kPadA, RETROK_b, 0, 6}};
+      return {k, 1, kPadA};
+    }
+    if (line == 81) {
+      static const PadKey k[] = {{kPadA, RETROK_RETURN, 0, 6}};
+      return {k, 1, kPadA};
+    }
+    if (line == 127) {
+      static const PadKey k[] = {{kPadA, RETROK_m, 0, 6}};
+      return {k, 1, kPadA};
+    }
+    static const PadKey k[] = {{kPadUp, RETROK_i, 0, 6},   {kPadLeft, RETROK_j, 0, 6}, {kPadRight, RETROK_k, 0, 6},
+                               {kPadDown, RETROK_m, 0, 6}, {kPadY, 0, 0, 0, "?"}};
+    return {k, 5, kPadA | kPadY};
+  }
+  if (game == "deflex_v") {
+    // (disasm\deflex_v_vic20.bas: keyboard only) In play (line 240) N puts a "\" bat in the ball's way, M a "/":
+    // X / B, LB / RB or the d-pad's left / right. The skill question (line 3010's INPUT, 1 expert - 20 easy): X types
+    // 1, A 10, Y 20 (each with RETURN). Moving targets (line 3060): A yes, B no. "PRESS A KEY" (5085) and the score
+    // table's "ANY KEY" (2070): A. A name for the table (1190's INPUT): A = RETURN (type one on the keyboard).
+    const int line = emu::Peek(0x39) | emu::Peek(0x3A) << 8;
+    if (line == 3010) {
+      static const PadKey k[] = {{kPadX, 0, 0, 0, "1\r"}, {kPadA, 0, 0, 0, "10\r"}, {kPadY, 0, 0, 0, "20\r"}};
+      return {k, 3, kPadA | kPadX | kPadY};
+    }
+    if (line == 3060) {
+      static const PadKey k[] = {{kPadA, RETROK_y, 0, 6}, {kPadB, RETROK_n, 0, 6}};
+      return {k, 2, kPadA | kPadB};
+    }
+    if (line == 5085 || line == 2070) {
+      static const PadKey k[] = {{kPadA, RETROK_SPACE, 0, 6}};
+      return {k, 1, kPadA};
+    }
+    if (line == 1190) {
+      static const PadKey k[] = {{kPadA, RETROK_RETURN, 0, 6}};
+      return {k, 1, kPadA};
+    }
+    static const PadKey k[] = {{kPadX, RETROK_n, 0, 6},    {kPadB, RETROK_m, 0, 6},     {kPadLB, RETROK_n, 0, 6},
+                               {kPadRB, RETROK_m, 0, 6},   {kPadLeft, RETROK_n, 0, 6}, {kPadRight, RETROK_m, 0, 6}};
+    return {k, 6, kPadA | kPadB | kPadX | kPadLB | kPadRB};
+  }
+  if (game == "defenda") {
+    // (Andes Attack's code: disasm\andesattack_vic20.asm) $C5 read at three places: the title's F1 steps the skill
+    // level ($10EC, waiting for the release), F7 in play a smart bomb ($305F: one of those on the status line, then
+    // waits for the release), P pauses ($3146: left to our menu's pause). Fire starts (A; Start too, ReadPad).
+    if (DefendaLoadingShown()) {   // (its BASIC opening waits for any key: A = Space)
+      static const PadKey k[] = {{kPadA, RETROK_SPACE, 0, 6}};
+      return {k, 1, kPadA};
+    }
+    static const PadKey k[] = {{kPadX, RETROK_F1, 0x10EC, 20}, {kPadY, RETROK_F7, 0, 6}, {kPadRB, RETROK_F7, 0, 6}};
+    return {k, 3, kPadX | kPadY | kPadRB};
+  }
+  if (game == "rox_64") {
+    // (disasm\rox_64_c64.bas: keyboard only, PEEK(197)) In play (line 400 on) V / B / N fire left / up / right, Space
+    // the Panic destructor (three a game), A aborts the mission (left to the keyboard), P pauses (our menu's pause):
+    // X / A or Y / B, RB - as Rox III's. The title (20140): A = S. A name for the table (11140's INPUT): A = RETURN.
+    // "PRESS 'SPACE' FOR A NEW GAME" (11550): A. Each key held up to 10 frames: the BASIC reads it once a pass (~2-6
+    // frames, longer with a rocket in flight); a fire key held on can't fire twice (one rocket at a time: FI).
+    const int line = emu::Peek(0x39) | emu::Peek(0x3A) << 8;
+    if (line == 20140) {
+      static const PadKey k[] = {{kPadA, RETROK_s, 0, 6}};
+      return {k, 1, kPadA};
+    }
+    if (line == 11140) {
+      static const PadKey k[] = {{kPadA, RETROK_RETURN, 0, 6}};
+      return {k, 1, kPadA};
+    }
+    if (line == 11550) {
+      static const PadKey k[] = {{kPadA, RETROK_SPACE, 0, 6}};
+      return {k, 1, kPadA};
+    }
+    static const PadKey k[] = {{kPadX, RETROK_v, 0, 10}, {kPadA, RETROK_b, 0, 10}, {kPadY, RETROK_b, 0, 10},
+                               {kPadB, RETROK_n, 0, 10}, {kPadRB, RETROK_SPACE, 0, 10}};
+    return {k, 5, kPadA | kPadB | kPadX | kPadY | kPadRB};
+  }
   if (game == "traxx" && TraxxOptionsShown()) {
     // pursuers, speed, players (fire begins)
     static const PadKey k[] = {{kPadX, RETROK_F1, 0, 6}, {kPadY, RETROK_F3, 0, 6}, {kPadB, RETROK_F5, 0, 6}};
@@ -2130,6 +2272,19 @@ uint32_t PadKeyPresses(uint32_t pad_held) {
   if (!key)
     for (int i = 0; i < sp.n; ++i)
       if (pressed & sp.keys[i].button) {
+        if (sp.keys[i].text) {   // a string, typed a key every 8 frames (each held 5)
+          int at = g_frame_now + 1;
+          for (const char* t = sp.keys[i].text; *t; ++t, at += 8) {
+            if (*t == '?') {
+              g_keys.push_back({at, int(RETROK_LSHIFT), 5});
+              g_keys.push_back({at, int('/'), 5});
+              continue;
+            }
+            const unsigned k = *t == '\r' ? unsigned(RETROK_RETURN) : RetroKByName(std::string(1, *t));
+            if (k) g_keys.push_back({at, int(k), 5});
+          }
+          break;
+        }
         key = sp.keys[i].key, addr = sp.keys[i].watch, until = g_frame_now + sp.keys[i].cap;
         was = addr ? emu::Peek(addr) : 0;
         break;
@@ -2474,9 +2629,10 @@ uint16_t ReadPad(SDL_Gamepad* pad, const bool* keys) {
   for (auto& t : g_padbtns)
     if (g_frame_now >= t.frame && g_frame_now < t.frame + t.len) pad_held |= 1u << t.what;
   const uint32_t raw_held = pad_held;
-  {   // the directions as keys (only the Torus demos' table uses them: neither reads the joystick)
+  {   // the directions as keys (the Torus demos', 3D Labyrinth's and Deflex V's tables: none reads the joystick)
     const std::string game = g_ver->game;
-    if (game == "torus" || game == "torus_two") pad_held |= PadDirections(pad);
+    if (game == "torus" || game == "torus_two" || game == "3d_labyrinth" || game == "deflex_v")
+      pad_held |= PadDirections(pad);
   }
   pad_held = PadKeyPresses(pad_held);
   if (std::string(g_ver->game) == "batalyx") pad_held &= ~(1u << 4 | 1u << 5);   // (LB / RB: the switcher)
@@ -2498,6 +2654,9 @@ uint16_t ReadPad(SDL_Gamepad* pad, const bool* keys) {
   // (Return of the Mutant Camels reads no keys at all - the stick only: its title and wave select start on fire, so
   // Start is fire)
   if (start && std::string(g_ver->game) == "romc") b |= 1u << lr::B;
+  // ("PRESS FIRE TO BEGIN"; F1 is its level. Not on its BASIC opening: Space there, and VICE takes no key while fire
+  // is held)
+  if (start && std::string(g_ver->game) == "defenda" && !DefendaLoadingShown()) b |= 1u << lr::B;
   if (!g_ver->pad_keys.empty()) {
     // typed on the button's release: Voidrunner ZX ignores keys at GAME OVER while fire is still held
     static bool was = false;

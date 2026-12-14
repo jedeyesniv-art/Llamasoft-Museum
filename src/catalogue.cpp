@@ -22,15 +22,25 @@ std::vector<Entry> MakeTable() {
   std::vector<Entry> t = {
       // 1982 .. 1987: within each year in the order of "Llamasoft: The Jeff Minter Story" (Digital Eclipse, with Jeff:
       // its playable games as IGN lists them; owner 2026-12-14). Traxx isn't in it: kept after Laser Zone.
+      // 1981 - VIC-20 (Retro Gamer 12's coverdisc = Llamasoft's 1996 set; owner 2026-12-14)
+      {"deflex_v", {{M::Vic20, "VIC-20", {1981}, "its own text: (C) JEFF MINTER 1981"}}, 0, "THE FIRST DEFLEX"},
       // 1982 - VIC-20
+      // (3D Labyrinth: The Jeff Minter Story lists "3D" first of all, before Deflex [1981]; Wikipedia 1982)
+      {"3d_labyrinth", {{M::Vic20, "VIC-20", {1982}, "Wikipedia, List of maze video games"}}},
+      {"ratman", {{M::Vic20, "VIC-20", {1982}, "its own title: (C) JEFF MINTER 1982"}}},
       // (Wikipedia: Rox III 1982; the launcher had 1983)
       {"rox_iii", {{M::Vic20, "VIC-20", {1982}, kWp}}},
       {"abductor", {{M::Vic20, "VIC-20", {1982}, "Wikipedia; eHive (Llamasoft 1982)"}}},
       // (the Gridrunner Collection's, folded in 2026-12-14; the VIC-20 cartridge says "(C) 1982 H.E.S.")
       {"gridrunner", {{M::Vic20, "VIC-20", {1982}, kWp}, {M::C64, "C64", {1983}, kWp},
                       {M::Atari8, "ATARI 8-BIT", {1983}, kWp}}, kGridrunner},
+      // (Defenda: Andes Attack's earlier form - the same code to 98%, its own title "by Jeff Minter")
+      {"defenda", {{M::Vic20, "VIC-20", {1982}, "Andes Attack's earlier form (Andes Attack 1982, Wikipedia)"}},
+       kDefender},
       {"andes_attack", {{M::Vic20, "VIC-20", {1982}, kWp}}, kDefender},
       // 1983
+      // (Rox 64: The Jeff Minter Story's "ROX" comes between Andes Attack and AMC)
+      {"rox_64", {{M::C64, "C64", {1983}, "gamescrobbler.com (Llamasoft 1983)"}}},
       {"amc", {{M::C64, "C64", {1983}, kWp}, {M::Atari8, "ATARI 8-BIT", {1983}, kWp}}, kCamels | kDefender},
       {"laser_zone", {{M::Vic20, "VIC-20", {1983}, kWp}, {M::C64, "C64", {1983}, kWp}}},
       {"traxx", {{M::Vic20, "VIC-20", {1983}, kWp}}},

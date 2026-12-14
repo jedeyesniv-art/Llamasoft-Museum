@@ -6,6 +6,7 @@
 #include "games8.h"
 
 #include <cstring>
+#include <iterator>
 
 namespace games8 {
 
@@ -222,6 +223,33 @@ const std::vector<Version>& All() {
        {"C64/torus-demo2-c64.prg"}, kC64},
       {"torus_two_c64_native", "torus_two", "Taurus / Torus Two (Commodore 64)", System::C64,
        {"C64/torus-demo2-c64.prg"}, {}, false, {}, true, 2},
+      // ---- Retro Gamer 12's coverdisc (2004: Llamasoft's own 1996 images; added 2026-12-14, owner) ----
+      // Deflex V (1981, VIC-20, unexpanded): "Deflex V.prg", 3172 bytes at $1001, md5 3c80ad06...; all BASIC,
+      // "(C) JEFF MINTER 1981".
+      {"deflex_v_vic20", "deflex_v", "Deflex V (VIC-20, emulated)", System::Vic20, {"Vic/deflexv-vic20.prg"},
+       kVicBare},
+      {"deflex_v_vic20_native", "deflex_v", "Deflex V (VIC-20)", System::Vic20, {"Vic/deflexv-vic20.prg"}, {}, false,
+       {}, true, 1},
+      // Ratman (1982, VIC-20, 8K): "Ratman.prg", 5507 bytes at $1201, md5 778e5383...; SYS 4621 (an unpacker);
+      // "(C) JEFF MINTER 1982 ... FROM LLAMASOFT!".
+      {"ratman_vic20", "ratman", "Ratman (VIC-20, emulated)", System::Vic20, {"Vic/ratman-vic20.prg"}, kVic8K},
+      {"ratman_vic20_native", "ratman", "Ratman (VIC-20)", System::Vic20, {"Vic/ratman-vic20.prg"}, {}, false, {},
+       true, 1},
+      // 3D Labyrinth (1982, VIC-20, 8K): "3D Labyrinth.prg", 8226 bytes at $1201, md5 24f23a50...; SYS 4623:RUN (an
+      // unpacker, then its BASIC); "(C) JEFF MINTER", the Llamasoft llama while it builds a maze.
+      {"3d_labyrinth_vic20", "3d_labyrinth", "3D Labyrinth (VIC-20, emulated)", System::Vic20,
+       {"Vic/3dlabyrinth-vic20.prg"}, kVic8K},
+      {"3d_labyrinth_vic20_native", "3d_labyrinth", "3D Labyrinth (VIC-20)", System::Vic20,
+       {"Vic/3dlabyrinth-vic20.prg"}, {}, false, {}, true, 1},
+      // Defenda (1982, VIC-20, 8K): "Defenda.prg", 11776 bytes at $1201-$3FFF, md5 2746c049...; a BASIC title
+      // ("DEFENDA IS NOW LOADING", the points table), then SYS 7424. Andes Attack's earlier form.
+      {"defenda_vic20", "defenda", "Defenda (VIC-20, emulated)", System::Vic20, {"Vic/defenda-vic20.prg"}, kVic8K},
+      {"defenda_vic20_native", "defenda", "Defenda (VIC-20)", System::Vic20, {"Vic/defenda-vic20.prg"}, {}, false, {},
+       true, 1},
+      // Rox 64 (C64): "Rox 64.prg", 5628 bytes at $0801, md5 0d619def...; SYS 2080; "ROX 64 BY JEFF MINTER".
+      {"rox_64_c64", "rox_64", "Rox 64 (Commodore 64, emulated)", System::C64, {"C64/rox64-c64.prg"}, kC64},
+      {"rox_64_c64_native", "rox_64", "Rox 64 (Commodore 64)", System::C64, {"C64/rox64-c64.prg"}, {}, false, {}, true,
+       2},
       // ---- The Gridrunner Collection's (folded in 2026-12-14 from C:\Gridrunner @ 56f0664; files in Gridrunner\) ----
       {"gridrunner_c64", "gridrunner", "Gridrunner (Commodore 64, emulated)", System::C64, {"Gridrunner/gridrunner-c64.zip"},
        {{"vice_c64_model", "C64 PAL auto"}, {"vice_joyport", "1"}}},
@@ -345,6 +373,11 @@ bool FillBox(const Version& v, int pic_w, int pic_h, Box* box) {
       // Rox III moves its screen down on NTSC (its PAL origin: NtscBugFixes) - the box holds it either way: fixed, its
       // screen 30 lines from the box's top and 26 from its bottom; dropped (bug_fixes off), its ground just inside
       {"rox_iii_vic20", {448, 284, 24, 24, 400, 240}},
+      // Ratman: play's 28 rows (origin 15 on NTSC with its fix, 28 on PAL: 20 lines above the KERNAL's either way) and
+      // the title's 23 (the KERNAL's place) - one box holding both
+      {"ratman_vic20_native", {416, 248, 32, 12, 352, 224}},
+      {"ratman_vic20", {400, 234, 32, 2, 352, 224}},    // (VICE's whole NTSC picture: measured)
+      {"ratman_vic20", {448, 284, 48, 28, 352, 224}},   // (PAL)
       // Hellgate C64: the game uses 35 of the 40 columns, from the left - centred on them
       {"hellgate_c64", {320, 200, 0, 0, 280, 200}},
       // Ancipital: its score line is the screen's first line and its walls its last / outer ones - the CRT's curvature
@@ -469,7 +502,7 @@ bool NativePassClock(const Version& v, uint16_t* pc, int* cycles, bool* follow, 
   // Andes Attack VIC-20: flat out (the KERNAL IRQ stays on); main loop $1E00 (23 JSRs). Passes ~1130-2770 cycles,
   // ~once in 15 frames a 15000-16000 one (the screen copied from the terrain map: s_1C00) - 3 to 15 passes a frame,
   // 11.51 on average in play (NTSC): 1447 (16965 / 11.51 less the IRQs, which the pass clock adds on top).
-  if (std::string(v.id) == "andes_attack_vic20_native") {
+  if (std::string(v.id) == "andes_attack_vic20_native" || std::string(v.id) == "defenda_vic20_native") {   // (Defenda: the same code)
     *pc = 0x1E00;
     *cycles = 1447;
     return true;
@@ -701,12 +734,21 @@ std::vector<RamFix> NtscBugFixes(const Version& v) {
   // (line 1020) - and the ending's 37 / 38 (lines 9011-9044): PAL's values (38 = the PAL KERNAL's own). On NTSC the
   // KERNAL's is 25, so the first landing dropped the screen 26 lines for good. On NTSC: 25 / 26 / 24 (the same shake
   // about the screen's own place). The unpacked BASIC's text, the same addresses on VICE and vic20lite.
-  if (std::string(v.game) == "rox_iii") {
+  // Ratman (2026-12-14) the same: its title (lines 1005, 10000) POKE36865,38 - PAL's own, 26 lines low on NTSC, its
+  // last lines past the picture - and play (lines 30, 1080) 28 rows from 28, PAL's 10 steps up to fit them: on NTSC
+  // 15, so its 28 rows end inside NTSC's frame (from 28 its floor and rats ran off the bottom).
+  struct Poke { uint16_t addr; char pal[3]; char ntsc[3]; };
+  static const Poke kRox[] = {
+      {0x298A, "39", "26"}, {0x299E, "38", "25"}, {0x3079, "37", "24"}, {0x30CF, "38", "25"},
+      {0x312E, "37", "24"}, {0x3184, "38", "25"}, {0x31E9, "37", "24"}, {0x323F, "38", "25"}};
+  static const Poke kRatman[] = {{0x26A0, "28", "15"}, {0x2BFE, "38", "25"}, {0x2D5C, "28", "15"}, {0x314C, "38", "25"}};
+  const std::string game = v.game;
+  const Poke* pokes = game == "rox_iii" ? kRox : game == "ratman" ? kRatman : nullptr;
+  const size_t n = game == "rox_iii" ? std::size(kRox) : game == "ratman" ? std::size(kRatman) : 0;
+  if (pokes) {
     std::vector<RamFix> out;
-    const struct { uint16_t addr; char pal[3]; char ntsc[3]; } pokes[] = {
-        {0x298A, "39", "26"}, {0x299E, "38", "25"}, {0x3079, "37", "24"}, {0x30CF, "38", "25"},
-        {0x312E, "37", "24"}, {0x3184, "38", "25"}, {0x31E9, "37", "24"}, {0x323F, "38", "25"}};
-    for (const auto& p : pokes) {
+    for (size_t k = 0; k < n; ++k) {
+      const Poke& p = pokes[k];
       // (with the "36865," before it, so only this poke's digits)
       RamFix f{uint16_t(p.addr - 6), {'3', '6', '8', '6', '5', ','}, {'3', '6', '8', '6', '5', ','}};
       f.was.insert(f.was.end(), p.pal, p.pal + 2);
@@ -720,6 +762,17 @@ std::vector<RamFix> NtscBugFixes(const Version& v) {
 
 std::vector<RamFix> BugFixes(const Version& v) {
   const std::string game = v.game;
+  if (game == "rox_64") {
+    // A start-of-game race (disasm\rox_64_c64.bas): the title parks every sprite at (0, 0) (line 20120), line 140
+    // switches sprites 0-6 on (POKEV+21,127) and only some statements later does line 5010 move the lander (sprite
+    // 6) away. If the raster passes lines 1-21 in between, the lander collides with the sprites under it and the
+    // latch ($D01E: line 230's POKEV+30,0 doesn't clear it - only a read does) holds bits 0 and 6 - the first check
+    // (line 340) then reads "MOON BASE DONE IN" before a rock has fallen. Line 140's "V=53248:CO=7:" is dead (V is set
+    // at line 20, CO again at line 160): it becomes "POKEV+12,168:", the lander's own column, before the switch-on.
+    return {{0x0D74,
+             {0x56, 0xB2, '5', '3', '2', '4', '8', ':', 'C', 'O', 0xB2, '7', ':'},
+             {0x97, 'V', 0xAA, '1', '2', ',', '1', '6', '8', ':', ' ', ' ', ' '}}};
+  }
   if (game == "abductor") {
     // The ship's reach (owner 2026-12-14: "we can't reach the human on the far left ... impossible to save it"):
     // shots leave from the ship's own column ($80 = $07), and the ship is held to columns 1-19 ($1175 CMP #$00 /
@@ -828,7 +881,8 @@ const char* FillBorder(const Version& v, bool ntsc) {
   if (std::string(v.id) == "gridrunner_vic20_cart") return ntsc ? "small" : "disabled";
   // Hellgate VIC-20 moves its 25 x 30 screen (origin 10 / 24): VICE's crop keeps the standard 22 x 23 window - the
   // whole picture instead, FillBox picks the game's screen out of it (Traxx and Rox III the same)
-  if (std::string(v.id) == "hellgate_vic20" || std::string(v.id) == "traxx_vic20" || std::string(v.id) == "rox_iii_vic20")
+  if (std::string(v.id) == "hellgate_vic20" || std::string(v.id) == "traxx_vic20" || std::string(v.id) == "rox_iii_vic20" ||
+      std::string(v.id) == "ratman_vic20")   // (Ratman: 28 rows in play)
     return "disabled";
   return "maximum";
 }
