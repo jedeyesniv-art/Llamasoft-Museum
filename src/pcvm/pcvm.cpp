@@ -142,7 +142,10 @@ void Load() {
   // per-game pad defaults (pcvm.txt overrides)
   if (S.game == "deflex") {
     S.stick = "pointer";   // both sticks the pointer; the D-pad nudges it (PollPad)
-    S.pad[0] = "lbutton"; S.pad[1] = "rbutton";
+    // the deflectors (owner 2026-12-14: A / X side by side, not A / B; LB / RB too): A, LB, LT the left button's,
+    // X, RB, RT the right's; B nothing
+    S.pad[0] = "lbutton"; S.pad[2] = "rbutton";
+    S.pad[4] = "lbutton"; S.pad[5] = "rbutton";
     S.pad[13] = "lbutton"; S.pad[14] = "rbutton";
   } else {
     S.stick = "arrows";
@@ -250,6 +253,7 @@ ID2D1BitmapRenderTarget* g_big;
 int g_big_k;
 ID2D1SolidColorBrush* g_white;
 ID2D1SolidColorBrush* g_black;
+ID2D1SolidColorBrush* g_grey;   // (the guides)
 
 template <class T> void Release(T*& p) {
   if (p) p->Release();
@@ -259,6 +263,7 @@ template <class T> void Release(T*& p) {
 void DropTarget() {
   Release(g_white);
   Release(g_black);
+  Release(g_grey);
   Release(g_big);
   Release(g_bmp);
   Release(g_rt);
@@ -284,6 +289,7 @@ bool MakeTarget() {
   g_rt->CreateBitmap(D2D1::SizeU(kW, kH), nullptr, 0, D2D1::BitmapProperties(pf, 96.f, 96.f), &g_bmp);
   g_rt->CreateSolidColorBrush(D2D1::ColorF(1, 1, 1), &g_white);
   g_rt->CreateSolidColorBrush(D2D1::ColorF(0, 0, 0), &g_black);
+  g_rt->CreateSolidColorBrush(D2D1::ColorF(0.75f, 0.75f, 0.75f), &g_grey);
   return g_bmp != nullptr;
 }
 
@@ -303,6 +309,50 @@ D2D1_RECT_F PictureRect() {
 double g_px = kW / 2.0, g_py = kH / 2.0;
 bool g_pad_pointer;          // moved by the pad lately: draw our crosshair, hide the mouse's
 double g_mouse_seen_ms = -1e9;
+bool g_in_play;              // Deflex in a level (its score bar at the foot of the picture): no pointer shown
+volatile bool g_arrow_hidden = true;   // the mouse's arrow: hidden unless the mouse moved in the last 2 s
+
+// In a level: Deflex's score bar - the dark blue (0, 0, 66) at the picture's foot, which no menu has (the level's own
+// start screen has it too). Its deflectors go where the ball is: the pointer has nothing to do there (owner
+// 2026-12-14: "hide the mouse cursor in play").
+bool InPlay() {
+  if (S.game != "deflex") return false;
+  for (int x : {30, 100, 150})
+    if ((g_frame[306 * kW + x] & 0xFFFFFFu) != 0x000042u) return false;
+  return true;
+}
+
+// The deflectors' guides in the black either side of the picture (owner 2026-12-14, as Deflex V's): each button's
+// deflector - the left button's "/", the right's "\" (owner 2026-12-14, from play) - its buttons over it.
+// A 3 x 5 pixel font (only what the labels need), the lines Direct2D's.
+void GuideText(const char* t, float x, float y, float px) {   // centred at x
+  static const struct { char c; uint16_t rows[5]; } kFont[] = {
+      {'L', {4, 4, 4, 4, 7}}, {'B', {6, 5, 6, 5, 6}}, {'R', {6, 5, 6, 5, 5}}, {'A', {2, 5, 7, 5, 5}},
+      {'X', {5, 5, 2, 5, 5}}, {'/', {1, 1, 2, 4, 4}}, {' ', {0, 0, 0, 0, 0}}};
+  const float w = float(std::strlen(t)) * 4 * px - px;
+  float cx = x - w / 2;
+  for (const char* c = t; *c; ++c, cx += 4 * px)
+    for (const auto& f : kFont)
+      if (f.c == *c)
+        for (int r = 0; r < 5; ++r)
+          for (int k = 0; k < 3; ++k)
+            if (f.rows[r] >> (2 - k) & 1) g_rt->FillRectangle(D2D1::RectF(cx + k * px, y + r * px, cx + (k + 1) * px, y + (r + 1) * px), g_grey);
+}
+
+void DrawGuides(const D2D1_RECT_F& dst) {
+  const float bar = dst.left;   // (the black either side)
+  if (bar < 40) return;
+  const float size = std::fmin(bar * 0.5f, (dst.bottom - dst.top) * 0.12f), mid = (dst.top + dst.bottom) / 2;
+  const float px = std::fmax(1.f, std::floor(size / 16));
+  const float th = std::fmax(2.f, size / 10);
+  for (int side = 0; side < 2; ++side) {
+    const float cx = side ? dst.right + bar / 2 : bar / 2;
+    GuideText(side ? "RB / X" : "LB / A", cx, mid - size / 2 - 9 * px, px);
+    const float x0 = cx - size / 2, x1 = cx + size / 2, y0 = mid - size / 2, y1 = mid + size / 2;
+    if (side) g_rt->DrawLine(D2D1::Point2F(x0, y0), D2D1::Point2F(x1, y1), g_grey, th);   // "\" (X / RB's)
+    else g_rt->DrawLine(D2D1::Point2F(x0, y1), D2D1::Point2F(x1, y0), g_grey, th);        // "/" (A / LB's)
+  }
+}
 
 // The render thread's drawing: the last picture (and the crosshair); EndDraw waits for the refresh (vsync).
 void Draw() {
@@ -310,7 +360,19 @@ void Draw() {
   if (!g_have_frame || !MakeTarget()) return;
   EnterCriticalSection(&g_cs);
   g_bmp->CopyFromMemory(nullptr, g_frame, kW * 4);
+  const bool play = InPlay();
   LeaveCriticalSection(&g_cs);
+  // The mouse's arrow (owner 2026-12-14: "the mouse cursor still appears"): shown only for 2 s after the mouse
+  // moves, never in a level, never while the pad points. Re-asked here when that changes - Windows only asks on a move,
+  // so an arrow left resting stayed up.
+  static bool was_hidden = false;
+  const bool hidden = play || g_pad_pointer || NowMs() - g_mouse_seen_ms >= 2000;
+  g_in_play = play;
+  if (hidden != was_hidden) {
+    was_hidden = hidden;
+    g_arrow_hidden = hidden;
+    PostMessageW(g_hwnd, WM_APP + 1, 0, 0);   // (the window's thread sets it)
+  }
   const D2D1_RECT_F dst = PictureRect();
   const float scale = (dst.bottom - dst.top) / kH;
   const bool whole = std::fabs(scale - std::round(scale)) < 0.001f;
@@ -338,7 +400,8 @@ void Draw() {
                    src == g_bmp ? D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR
                                 : D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
   if (src != g_bmp) src->Release();
-  if (g_pad_pointer) {   // our crosshair at the pad's pointer
+  if (play) DrawGuides(dst);
+  if (g_pad_pointer && !play) {   // our crosshair at the pad's pointer (none in a level)
     const float x = dst.left + float(g_px) * scale, y = dst.top + float(g_py) * scale;
     const float r = 5 * scale, w = std::fmax(1.f, scale * 0.75f);
     for (int pass = 0; pass < 2; ++pass) {
@@ -422,10 +485,19 @@ LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
       }
       break;
     }
+    case WM_APP + 1: {   // in / out of a level: the arrow again, if the mouse is over the picture
+      POINT pt;
+      RECT rc;
+      GetCursorPos(&pt);
+      ScreenToClient(h, &pt);
+      GetClientRect(h, &rc);
+      if (GetForegroundWindow() == h && PtInRect(&rc, pt)) SendMessageW(h, WM_SETCURSOR, WPARAM(h), MAKELPARAM(HTCLIENT, WM_MOUSEMOVE));
+      return 0;
+    }
     case WM_SETCURSOR:
       if (LOWORD(l) == HTCLIENT) {
-        // the mouse's arrow: hidden while the pad points, and in fullscreen once the mouse has rested 2 s
-        const bool show = !g_pad_pointer && (!g_fs || NowMs() - g_mouse_seen_ms < 2000);
+        // the mouse's arrow: only for 2 s after the mouse moved; never in a level (Deflex) or while the pad points
+        const bool show = !g_arrow_hidden && !g_in_play && !g_pad_pointer && NowMs() - g_mouse_seen_ms < 2000;
         SetCursor(show ? LoadCursor(nullptr, IDC_ARROW) : nullptr);
         return TRUE;
       }

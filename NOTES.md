@@ -1041,6 +1041,16 @@ title silent from its 2nd second (a little music gets out as it starts), effects
   D-pad nudges it slowly, A / LT = left deflector, B / RT = right. Hover Bovver 2 - left stick / D-pad = arrows, A =
   dog + a tap at the crosshair (its menus are tap-only; a tap in play did nothing seen), right stick = the crosshair.
   Start = End (quit a game in progress; owner 2026-12-08). Home / Insert / Tab: keyboard only.
+- Deflex, owner 2026-12-14: the deflectors on A / X (side by side; was A / B), LB / RB and LT / RT too - A, LB, LT the
+  left mouse button's, X, RB, RT the right's; B nothing. In a level (pcvm InPlay: its score bar's dark blue (0, 0, 66)
+  at y 306, x 30 / 100 / 150 - no menu has it; the level's start screen does) there's no pointer: our crosshair isn't
+  drawn and the mouse's arrow is hidden. The arrow (owner: "the mouse cursor still appears"): shown only for 2 s
+  after the mouse moves, windowed or fullscreen, never in a level or while the pad points - the render thread works it
+  out each refresh and posts WM_APP + 1 when it changes (Windows asks WM_SETCURSOR only on a move: a resting arrow used
+  to stay up). Checked with GetCursorInfo through a run: hidden from the start, shown 0.6 s after a 5-pixel nudge,
+  hidden 2 s later, hidden all through the level. Guides in the black
+  either side (as Deflex V's): "LB / A" over a "/", "RB / X" over a "\\" (the owner's correction from play: my first
+  guess from frame shots had them the other way round), sized to the bars, none under 40 pixels. Checked in screen grabs of a run: guides in play, none on the menus.
 - Launcher: Kind::Program "deflex" / "hover_bovver_2" (target = the zip, found as the 8-bit images are); PreparePcvm
   unpacks it into userdata\<id>\ (once; again when the zip is newer; hst.txt = the high scores kept), copies
   pcvm\ptc.dll over Llamasoft's, writes pcvm.txt (WritePcvmSettings: fullscreen, integer_only, pointer_speed, volume
