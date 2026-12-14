@@ -1693,7 +1693,15 @@ module, Deflex V's bat and ball, 3D Labyrinth's corridor.
 - Controls (each listing read; checked with scripted presses, pictures and RAM):
   - Ratman: stick and fire (its SYS 7914). Title: A = P (play), X = I (info); each info page's key on A (N, I, N, P).
   - 3D Labyrinth (keys only: I J K M): d-pad / sticks = I / J / K / M (forward, left, right, back), Y = "?" the map
-    (typed: LSHIFT + /), A = B on its title pages and RETURN at "ANY PARTICULAR MAZE?" (a random one), M at line 127.
+    (typed: LSHIFT + /), A = B on its title pages, M at line 127. "ANY PARTICULAR MAZE (1-18)?" (owner 2026-12-14):
+    up / down pick the number typed at it (starting blank = the game's random maze; kept for next time), A enters
+    it (retro8 PickNumbers, Deflex V's skill picker made general).
+  - 3D Labyrinth's drawing (owner 2026-12-14: "massively speed up draw speed so it's instant ... a persistent space
+    rather than drawn in"): vic20lite::SetFreeLines - BASIC lines run in no machine time (the CPU runs, the clock
+    and the VIAs stand still; capped at 400 frames' cycles a frame). Enhanced: the view (lines 2-26, 28-78: walls,
+    far wall, graffiti, a turn's clear) and the maze's making (85-98). Measured: a step and a turn drawn in one frame
+    (original: 210 / 166 frames of drawing). The map (99-106) keeps its delays ("maps take up time!"). TI$ stands
+    still while a view is made: the time at the exit counts the player's own time only.
   - Deflex V (keys only): the skill INPUT - a number typed at it (10, or the last chosen), up / down step it (deleted
     and typed again; held: repeats), A enters it (owner 2026-12-14; retro8 DeflexSkill); moving targets A = Y / B = N,
     its question shown "(A/B)" (games8::PadTexts); in play LB / A / X / left = N, RB / B / right = M (its bats: N

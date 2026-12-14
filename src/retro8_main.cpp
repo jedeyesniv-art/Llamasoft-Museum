@@ -928,6 +928,12 @@ void RunFrame() {
                            games8::NativePassLine(*g_ver, &line, &line_cycles);
       vic20lite::SetPassLine(by_line ? line : 0, line_cycles, 1.0 / GameSpeed());
       vic20lite::SetPassStretch(by_line && std::string(g_ver->game) == "deflex_v" ? dfx20view_PassStretch : nullptr);
+      // 3D Labyrinth (owner 2026-12-14: "massively speed up draw speed so it's instant ... a persistent space rather
+      // than drawn in"): its view (lines 2-26, 28-78: the walls, the far wall, the graffiti, a turn's clear) and the
+      // maze's making (85-98) in no machine time - each view shows whole, at once; the map (99-106, its delays the
+      // game's "maps take up time!") and the waits for keys as they were.
+      static const std::vector<std::pair<uint16_t, uint16_t>> kLabFree{{2, 26}, {28, 78}, {85, 98}}, kNone;
+      vic20lite::SetFreeLines(Enhanced() && std::string(g_ver->game) == "3d_labyrinth" ? kLabFree : kNone);
     }
     if (g_m->ops->set_pass_irq_free) g_m->ops->set_pass_irq_free(even && games8::NativePassIrqFree(*g_ver));
     if (g_m->ops->set_pass_exit) g_m->ops->set_pass_exit(even ? exit : 0);
@@ -2123,16 +2129,16 @@ ScreenPad CurrentScreenPad() {
   if (game == "3d_labyrinth") {
     // (disasm\3d_labyrinth_vic20.bas: keyboard only) I / J / K / M forward / left / right / back, ? the map (line
     // 27): the d-pad or a stick, Y the map. "PRESS B" (line 118): A. The maze number (line 81's INPUT): A = RETURN, a
-    // random maze (type a number on the keyboard for one). The end (line 127): A = M, another maze (X there ends the
+    // random maze below 1; up / down pick a number: PickNumbers). The end (line 127): A = M, another maze (X there ends the
     // program: left to the keyboard).
     const int line = emu::Peek(0x39) | emu::Peek(0x3A) << 8;
     if (line == 118 || line == 119) {
       static const PadKey k[] = {{kPadA, RETROK_b, 0, 6}};
       return {k, 1, kPadA};
     }
-    if (line == 81) {
-      static const PadKey k[] = {{kPadA, RETROK_RETURN, 0, 6}};
-      return {k, 1, kPadA};
+    if (line == 81) {   // (the maze number: PickNumbers - up / down, A enters)
+      static const PadKey k[] = {{0, 0, 0, 0}};
+      return {k, 0, kPadA | kPadUp | kPadDown};
     }
     if (line == 127) {
       static const PadKey k[] = {{kPadA, RETROK_m, 0, 6}};
@@ -2147,11 +2153,11 @@ ScreenPad CurrentScreenPad() {
     // M a "\" (77) - the ball is on it, so lines 605 / 610 flip it at once: what stays on the screen is N's "\", M's
     // "/". "\" on LB / A / X / left, "/" on RB / B / right - as the helpers drawn in the side bars (owner 2026-12-14:
     // "\" left, "/" right; DeflexHelpers). The skill question (line 3010's INPUT, 1 expert - 20 easy): up /
-    // down step the number typed at it, A enters it (DeflexSkill). Moving targets (line 3060): A yes, B no (shown
+    // down step the number typed at it, A enters it (PickNumbers). Moving targets (line 3060): A yes, B no (shown
     // as "(A/B)": games8::PadTexts). "PRESS A KEY" (5085) and the score
     // table's "ANY KEY" (2070): A. A name for the table (1190's INPUT): A = RETURN (type one on the keyboard).
     const int line = emu::Peek(0x39) | emu::Peek(0x3A) << 8;
-    if (line == 3010) {   // (DeflexSkill does this screen's keys)
+    if (line == 3010) {   // (PickNumbers does this screen's keys)
       static const PadKey k[] = {{0, 0, 0, 0}};
       return {k, 0, kPadA | kPadUp | kPadDown};
     }
@@ -2302,55 +2308,68 @@ void DeflexHelpers(SDL_Renderer* ren, const SDL_FRect& pic, int ww, int wh) {
   }
 }
 
-// Deflex V's skill question (line 3010's INPUT, 1 = expert - 20 = easy; owner 2026-12-14): a number typed at it
-// (10, or the last one chosen), up / down step it - deleted and typed again, held: repeating - and A enters it.
-void DeflexSkill(uint32_t pad_held) {
-  static int n = 10, typed = 0, busy_until = 0, repeat_at = 0;
-  static bool shown = false, entered = false;
-  static uint32_t last = 0;
-  if (!g_ver || std::string(g_ver->game) != "deflex_v" || !emu::CanPeek() ||
-      (emu::Peek(0x39) | emu::Peek(0x3A) << 8) != 3010 || emu::Peek(0x3A) == 0xFF) {
-    shown = entered = false;
-    last = pad_held;
-    return;
-  }
-  if (entered) return;   // (RETURN typed: until BASIC has read it)
-  const uint32_t pressed = pad_held & ~last;
-  last = pad_held;
-  auto type = [&](const std::string& s, int dels) {
-    int at = std::max(g_frame_now + 1, busy_until);
-    for (int k = 0; k < dels; ++k, at += 4) g_keys.push_back({at, int(RETROK_BACKSPACE), 2});
-    for (char c : s) {
-      g_keys.push_back({at, c == '\r' ? int(RETROK_RETURN) : int(c), 2});
-      at += 4;
+// A number picked at a BASIC game's INPUT with the stick (owner 2026-12-14): typed at the prompt, up / down step it -
+// deleted and typed again, held: repeating - and A enters it. Each picker keeps its last number for next time.
+//   Deflex V's skill (line 3010: 1 = expert - 20 = easy, from 10).
+//   3D Labyrinth's maze (line 81: 1-18, below 1 nothing typed - RETURN alone is the game's random maze).
+struct NumberPicker {
+  const char* game;
+  int line, lo, hi, n;
+  bool blank;   // (lo - 1: nothing typed)
+  int typed = 0, busy_until = 0, repeat_at = 0;
+  bool shown = false, entered = false;
+  uint32_t last = 0;
+};
+NumberPicker g_pickers[] = {{"deflex_v", 3010, 1, 20, 10, false}, {"3d_labyrinth", 81, 1, 18, 0, true}};
+
+void PickNumbers(uint32_t pad_held) {
+  for (auto& p : g_pickers) {
+    if (!g_ver || std::string(g_ver->game) != p.game || !emu::CanPeek() || emu::Peek(0x3A) == 0xFF ||
+        (emu::Peek(0x39) | emu::Peek(0x3A) << 8) != p.line) {
+      p.shown = p.entered = false;
+      p.last = pad_held;
+      continue;
     }
-    busy_until = at;
-  };
-  if (!shown) {   // (once the question is up: the number at the prompt)
-    shown = true;
-    const std::string s = std::to_string(n);
-    type(s, 0);
-    typed = int(s.size());
-    return;
-  }
-  int step = 0;
-  if (pressed & (kPadUp | kPadDown)) step = (pressed & kPadUp) ? 1 : -1, repeat_at = g_frame_now + 20;
-  else if ((pad_held & (kPadUp | kPadDown)) && g_frame_now >= repeat_at && g_frame_now >= busy_until)
-    step = (pad_held & kPadUp) ? 1 : -1, repeat_at = g_frame_now + 6;
-  if (step && n + step >= 1 && n + step <= 20 && g_frame_now >= busy_until - 4) {
-    n += step;
-    const std::string s = std::to_string(n);
-    type(s, typed);
-    typed = int(s.size());
-  }
-  if (pressed & kPadA) {
-    type("\r", 0);
-    entered = true;
+    if (p.entered) continue;   // (RETURN typed: until BASIC has read it)
+    const uint32_t pressed = pad_held & ~p.last;
+    p.last = pad_held;
+    auto type = [&](const std::string& s, int dels) {
+      int at = std::max(g_frame_now + 1, p.busy_until);
+      for (int k = 0; k < dels; ++k, at += 4) g_keys.push_back({at, int(RETROK_BACKSPACE), 2});
+      for (char c : s) {
+        g_keys.push_back({at, c == '\r' ? int(RETROK_RETURN) : int(c), 2});
+        at += 4;
+      }
+      p.busy_until = at;
+    };
+    auto text = [&] { return p.n < p.lo ? std::string() : std::to_string(p.n); };
+    if (!p.shown) {   // (once the question is up: the number at the prompt)
+      p.shown = true;
+      const std::string s = text();
+      type(s, 0);
+      p.typed = int(s.size());
+      continue;
+    }
+    int step = 0;
+    if (pressed & (kPadUp | kPadDown)) step = (pressed & kPadUp) ? 1 : -1, p.repeat_at = g_frame_now + 20;
+    else if ((pad_held & (kPadUp | kPadDown)) && g_frame_now >= p.repeat_at && g_frame_now >= p.busy_until)
+      step = (pad_held & kPadUp) ? 1 : -1, p.repeat_at = g_frame_now + 6;
+    const int low = p.blank ? p.lo - 1 : p.lo;
+    if (step && p.n + step >= low && p.n + step <= p.hi && g_frame_now >= p.busy_until - 4) {
+      p.n += step;
+      const std::string s = text();
+      type(s, p.typed);
+      p.typed = int(s.size());
+    }
+    if (pressed & kPadA) {
+      type("\r", 0);
+      p.entered = true;
+    }
   }
 }
 
 uint32_t PadKeyPresses(uint32_t pad_held) {
-  DeflexSkill(pad_held);
+  PickNumbers(pad_held);
   static const PadKey* table = nullptr;
   static unsigned key = 0;
   static uint16_t addr = 0;

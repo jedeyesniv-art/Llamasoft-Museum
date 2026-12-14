@@ -71,6 +71,15 @@ bool g_ntsc = false;
 bool (*g_keys)(unsigned) = nullptr;
 bool g_quiet = false;   // run-ahead frames: no sound
 uint16_t g_free_pc = 0;  // SetFreeRoutine
+std::vector<std::pair<uint16_t, uint16_t>> g_free_lines;   // SetFreeLines: BASIC lines run in no machine time
+constexpr int kFreeLinesCap = 400 * 22152;   // (CPU cycles a frame: past it, a stuck line runs in time again)
+bool InFreeLines() {
+  if (g_free_lines.empty() || g.ram[0x3A] == 0xFF) return false;
+  const uint16_t line = uint16_t(g.ram[0x39] | g.ram[0x3A] << 8);
+  for (auto& r : g_free_lines)
+    if (line >= r.first && line <= r.second) return true;
+  return false;
+}
 uint16_t g_log_pc = 0;   // SetPassLog
 void (*g_log)(uint32_t, uint32_t) = nullptr;
 uint32_t g_log_cycles = 0;
@@ -490,6 +499,11 @@ void RunFrame() {
       g_log_cycles += uint32_t(n);
       if (g.cpu.pc == g_log_pc) { g_log(g_log_cycles, uint32_t(base)); g_log_cycles = 0; }
     }
+    if (free_run < kFreeLinesCap && InFreeLines()) {   // a free BASIC line: the same, while BASIC is on it
+      g.free_total += uint64_t(n);
+      free_run += n;
+      continue;
+    }
     if (g.in_free) {   // the free routine: the CPU runs, the machine's time stands still
       g.free_total += uint64_t(n);
       free_run += n;
@@ -569,6 +583,7 @@ const lr::Frame& LastFrame() { return g_frame; }
 std::vector<int16_t>& Audio() { return g_audio; }
 double Clock() { return g.clock; }
 void SetFreeRoutine(uint16_t pc) { g_free_pc = pc; }
+void SetFreeLines(const std::vector<std::pair<uint16_t, uint16_t>>& lines) { g_free_lines = lines; }
 void SetPassLog(uint16_t pc, void (*log)(uint32_t, uint32_t)) {
   g_log_pc = log ? pc : 0;
   g_log = log;

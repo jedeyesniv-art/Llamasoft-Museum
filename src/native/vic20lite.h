@@ -56,6 +56,9 @@ void SetObserver(void (*observer)(double clock), uint16_t sync_pc = 0);   // (sy
 // laser: DrawLasers redraws the whole vertical beam for every cell the horizontal one moves - the game at half speed,
 // lurching, through each sweep): their logic counts main-loop passes, so it's the same game, at an even speed.
 void SetFreeRoutine(uint16_t pc);
+// BASIC lines (ranges, inclusive) run in no machine time: whatever they draw shows at once, the jiffy clock stopped
+// meanwhile (a BASIC game's slow redraw made instant; capped a frame, so a line waiting on a key still runs).
+void SetFreeLines(const std::vector<std::pair<uint16_t, uint16_t>>& lines);
 
 // The pass clock (pc 0: off): a game that runs flat out goes at the pace of its main loop, and each pass takes as
 // long as its work does - uneven (Gridrunner: 216 cycles typically, 900+ for 1 in 100, some 3,600 - 14,000), so its
