@@ -1987,6 +1987,11 @@ module, Deflex V's bat and ball, 3D Labyrinth's corridor.
     the speed is not found yet (no rock code sets it). The helper now hooks the rock's update: a flying rock with a
     depth speed or more than 0.5 off its settled depth is put back there (logged "stray rock put back", 20 at most;
     rocks sit a few hundredths either side of it in play - a split's pieces keep their parent's).
+    Owner 2026-12-15, stuck again: two small pieces (radius 0.03) flying out at depths 227 / 370 (speeds 0.013 /
+    0.021), settled depth 0.014 - a freed shot's value at +0x1941 (the fire routine writes 0.014 there): a piece's
+    fields are never set, it keeps what the heap left (the guard trusted only settled depths 0.5-2 and let them go).
+    Now a flying rock with a settled depth off the shell gets 1.05 (7 x 0.15), its depth speed and saved depth speed
+    (+0x195d, restored when hit) cleared.
   - astShip states (+0xfb, its update 0x40e590): 0 flying; 1 dying; then a life off (engine + 0x3d2; engine + 0x14
     set = no loss, and no hits) and 2: back at the view's middle (x = -spin, y = 0), out from depth 0 to its shell, then
     0; 3 = game over (engine + 0xd66 = 1). Slot 9 = 0x40e1f0, its hit routine (thiscall, the other thing; ret 4):
@@ -2006,8 +2011,10 @@ module, Deflex V's bat and ball, 3D Labyrinth's corridor.
     "mino_rescue_vr" (the controls).
   - Menus compare the cursor's x (pcursor + 4, from the yaw) with their items' x unwrapped. Play's camera can leave
     the yaw a whole turn round (the owner's high score screen: cursor x 6.148, the letters -0.55..0.55: nothing
-    pickable). Off play the helper now keeps the cursor's x within a half turn of 0 (yaw +/- 2 pi), and its stick look
-    no longer wraps the yaw.
+    pickable). Off play the helper now keeps the cursor's x within a half turn of 0, and its stick look no longer wraps
+    the yaw. The cursor's x is -pi - yaw (read live): the first version moved the yaw the wrong way - each frame a turn
+    further out, the yaw running away (-85000, 750 a second: the view "pulling left", game over's RETURN out of reach
+    again; owner 2026-12-15). Now whole turns are added to the yaw, all at once.
   - Sound (owner: each minotaur pickup silent and the whole mix cut for about half a second): OUR bug. astShip's
     vtable (0x4326d4) has slots 0-9 (9 = 0x40e1f0, the hit routine); the dword after it, 0.3f at 0x4326fc, is a
     float constant - the pickup grunt's volume (0x4187ed). The invincibility hook had been put in "slot 10", writing a
@@ -2020,6 +2027,17 @@ module, Deflex V's bat and ball, 3D Labyrinth's corridor.
     slots, +0x30c their ids; freed by FMOD's END callback (0x4088f0 -> 0x4083e0). FMOD starts with 32 channels
     (0x410764); the helper gives it 256 and 128 real voices, and frees any slot whose channel stopped once a second
     (guards; the owner's logs showed at most 18 playing, no virtual voices).
+  - Saucers (owner 2026-12-15: one they "cannot shoot", and flying through it killed neither): saucer's vtable 0x4324c8
+    (update 0x418e70, hit slot 9 = 0x4189c0: the explosion, its loop sound stopped). Collisions are one routine,
+    0x412000(A, list, scale, filter): the 3D positions (+0xd3, three doubles) nearer than (A + 0x98 + B + 0x98) x scale
+    -> A's slot 9 (B), B's slot 8 (A). Rocks and saucers test engine + 0x19 (the shots; scale 1); the ship tests
+    engine + 0x25 (rocks, minotaurs, saucers - all made into it at 0x40ca65) and + 0x1d, scale 0.95. Radii: thing
+    default 0.045 (0x432770; ship, shots), rocks 0.03-0.105, the saucer 0.015 (0x432f68, also the enemy bullets'; set
+    at 0x4168e4). Read live: the saucers at the ship's shell (depth 1.041 vs the shots' 1.050), its depth = +0x1954 -
+    0.3 x the swoop +0x1958; shots ~0.01 a step, moved twice a frame (no tunnelling). So a hit needed a shot within
+    0.06 (3 degrees) of its middle - the original's gaze aim put shots exactly where you looked; the pad's heading
+    can't. The helper now makes the saucer's radius 0.045 (the fld at 0x4168e4 repointed; the radius is read only by
+    the collision test, never drawn).
 - What the helper does (owner 2026-12-14): starts in the flat view; FOV 80 on the menus (laid out for it), kept at 80
   in play too (setting fov; 80 the owner's choice from their zoom, 2026-12-14); pad: mode 3 fed an iOS-like eased heading (turn 0.2 a frame, the short way) and a thrust from
   the push (dead 0.2, 25-100%); top speed 60% of the game's times the speed setting (owner: "reduce the top speed by

@@ -542,10 +542,16 @@ void __fastcall CursorUpdate(void* cursor, void*) {
   // Off play the menus compare the cursor's x (+4, from the yaw) with their items' x unwrapped: after play's camera
   // had taken the yaw round the sphere, the cursor sat a whole turn away (x 6.15 for items at -0.55..0.55) and
   // nothing could be picked (owner 2026-12-14, the high score letters). Keep it within a half turn of 0.
+  // The cursor's x is -pi - yaw (it moves AGAINST the yaw): a whole turn ADDED to the yaw takes one off it. (Owner
+  // 2026-12-15: stuck at game over again, the view pulling left by itself - the first version had the sign the wrong
+  // way round, so each frame pushed the cursor a turn further out: the yaw ran away, -85000 and falling 750 a second.)
+  // All the whole turns at once, from the yaw as it is (a runaway yaw comes back in one frame).
   if (!PadPlay()) {
     const double cx = At<double>(cursor, 4);
-    if (cx > 3.14159265) yaw -= 6.2831853f;
-    if (cx < -3.14159265) yaw += 6.2831853f;
+    if (std::fabs(cx) > 3.14159265) {
+      const double turns = std::floor(cx / 6.283185307179586 + 0.5);
+      yaw = static_cast<float>(static_cast<double>(yaw) + turns * 6.283185307179586);
+    }
   }
 }
 
@@ -580,18 +586,32 @@ void __fastcall RockUpdate(void* rock, void*) {
   if (At<int>(rock, 0xfb) == 1) {
     double& z = At<double>(rock, 0x14);
     double& vz = At<double>(rock, 0x2c);
-    const float home = At<float>(rock, 0x1941);
+    float& home = At<float>(rock, 0x1941);
+    // Owner 2026-12-15, stuck again: two small pieces flying out (depths 227 / 370, speeds 0.013 / 0.021) with a
+    // settled depth of 0.014 - a freed SHOT's value at that offset (the fire routine writes 0.014 there): the pieces'
+    // fields are never set, they keep what the heap left. So a settled depth off the shell is not trusted: the shell's
+    // (7 x 0.15, the middle of the game's 6.9-7.2 x 0.15). The saved depth speed (+0x195d, put back when a rock is
+    // hit) is cleared too.
+    const bool bad_home = !(home > 0.5f && home < 2.f);
     // (rocks sit a few hundredths either side of it in play - a split's pieces keep their parent's: left alone)
-    if (home > 0.5f && home < 2.f && (vz != 0 || std::fabs(z - home) > 0.5)) {
+    if (bad_home || vz != 0 || std::fabs(z - home) > 0.5) {
       static int logged = 0;
-      if (logged++ < 20) Log("stray rock put back: depth %.3f speed %.5f -> %.3f\n", z, vz, home);
-      z = home;
+      if (logged++ < 20)
+        Log("stray rock put back: depth %.3f speed %.5f home %.4f -> %.3f\n", z, vz, home, bad_home ? 1.05f : home);
+      if (bad_home) home = 1.05f;
+      if (vz != 0 || std::fabs(z - home) > 0.5) z = home;
       vz = 0;
+      At<double>(rock, 0x195d) = 0;
     }
   }
   g_rock_update(rock);
 }
 float g_trail_size = 24.0f;
+// The saucer's collision radius (owner 2026-12-15: "make the saucer hit radius larger, changing the game's rule").
+// The game gives saucers 0.015 (the enemy bullets' size; ship, shots and the smallest rocks 0.045 / 0.03): with the
+// pad's aim a shot had to pass within 3 degrees of its middle, and flying through it killed neither. The radius is
+// used only by the collision test (0x412000: 3D distance < (r1 + r2) x scale), never for drawing.
+float g_saucer_radius = 0.045f;
 
 void __fastcall ShotDraw(void* shot, void*, void* list) {
   g_trail_size = 24.0f * g_shot;
@@ -661,6 +681,15 @@ void Install() {
     Poke(&shot_vt[2], &hook, sizeof hook);
   } else {
     Log("trail size load not where expected\n");
+  }
+  // the saucer's radius: fld dword [0x432f68] (0.015, shared with others) at 0x4168e4 -> fld dword [g_saucer_radius]
+  auto* radius_load = reinterpret_cast<uint8_t*>(Va(0x4168e4));
+  if (radius_load[0] == 0xd9 && radius_load[1] == 0x05 &&
+      *reinterpret_cast<uintptr_t*>(radius_load + 2) == Va(0x432f68)) {
+    float* to = &g_saucer_radius;
+    Poke(radius_load + 2, &to, sizeof to);
+  } else {
+    Log("saucer radius load not where expected\n");
   }
   Log("installed\n");
 }
