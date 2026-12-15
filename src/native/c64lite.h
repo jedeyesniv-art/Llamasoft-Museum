@@ -140,6 +140,9 @@ void SetPassIrqFree(bool on);
 void SetPassLog(uint16_t pc, void (*log)(uint32_t cpu_cycles, uint32_t frame));
 
 uint8_t Peek(uint16_t addr);
+// What the VIC reads at its own address (14 bits, in the bank CIA 2 picks; the character ROM where it shows): the
+// screen at ($D018 >> 4) x $400, the characters' shapes at (($D018 >> 1) & 7) x $800, a sprite's at pointer x 64.
+uint8_t VicPeek(uint16_t va);
 const uint8_t* Ram();                                 // the 64K RAM (screen at $0400, colours at $D800 via Peek)
 // ... to write (an enhanced port steering the game: only from the observer, at the main loop's top)
 uint8_t* RamW();

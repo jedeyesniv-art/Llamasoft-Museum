@@ -1287,6 +1287,7 @@ void SetPassLog(uint16_t pc, void (*log)(uint32_t, uint32_t)) {
 }
 double Clock() { return g_clock; }
 uint32_t SyncCount() { return g_sync_count; }
+uint8_t VicPeek(uint16_t va) { return VicRead(va); }
 void SetObserver(void (*observer)(double), uint16_t sync_pc) {
   g_observer = observer;
   g_sync_pc = sync_pc;

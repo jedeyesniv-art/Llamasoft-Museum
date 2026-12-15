@@ -108,18 +108,22 @@ void Close() {
   g_sock = kNoSock;
 }
 
-bool SendFrame(const void* rgba, int w, int h, int pitch, uint32_t work_us) {
+bool SendFrame(const void* rgba, int w, int h, int pitch, uint32_t work_us, const void* state, uint32_t state_bytes) {
   if (!On() || w <= 0 || h <= 0) return false;
+  if (!state) state_bytes = 0;
+  const int kHead = 20;
   static std::vector<char> buf;
-  buf.resize(16 + size_t(w) * h * 4);
+  buf.resize(kHead + size_t(w) * h * 4 + state_bytes);
   const uint16_t w16 = uint16_t(w), h16 = uint16_t(h);
   std::memcpy(&buf[0], &kFrameMagic, 4);
   std::memcpy(&buf[4], &w16, 2);
   std::memcpy(&buf[6], &h16, 2);
   std::memcpy(&buf[8], &work_us, 4);
   std::memcpy(&buf[12], &g_seq, 4);
+  std::memcpy(&buf[16], &state_bytes, 4);
   for (int y = 0; y < h; ++y)
-    std::memcpy(&buf[16 + size_t(y) * w * 4], (const char*)rgba + size_t(y) * pitch, size_t(w) * 4);
+    std::memcpy(&buf[kHead + size_t(y) * w * 4], (const char*)rgba + size_t(y) * pitch, size_t(w) * 4);
+  if (state_bytes) std::memcpy(&buf[kHead + size_t(w) * h * 4], state, state_bytes);
   if (!SendAll(buf.data(), buf.size())) { Close(); return false; }
   return true;
 }
@@ -140,6 +144,8 @@ bool WaitTick(Tick* tick, int* missed) {
   std::memcpy(&tick->buttons, &b[12], 4);
   std::memcpy(tick->axes, &b[16], 12);
   std::memcpy(&tick->flags, &b[28], 2);
+  tick->volume = uint8_t(b[30]);
+  tick->slot = uint8_t(b[31]);
   g_seq = tick->seq;
   return true;
 }

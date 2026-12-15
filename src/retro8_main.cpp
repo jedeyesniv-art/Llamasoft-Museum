@@ -3219,6 +3219,31 @@ std::string SlotInfo(const fs::path& dir) {
   return slot + ": " + buf;
 }
 
+// The museum's 3D exhibits (src/museum; exhibit.h): the game's state as the machine has it now. A native C64:
+//   "C64S", the main loop's pass count (u32: it moves while the game is played), the VIC's registers $D000-$D02F,
+//   the screen's 1000 characters, their 1000 colours, the character set in use (256 x 8 bytes) and the eight
+//   sprites' shapes (64 bytes each) - all as the VIC reads them.
+// Other machines: nothing yet (the picture only).
+void ExhibitState(std::vector<uint8_t>& out) {
+  out.clear();
+  if (!emu::g_native || !emu::g_m || emu::g_m->ops != &emu::kOpsC64) return;
+  out.reserve(8 + 0x30 + 2000 + 2048 + 512);
+  const uint32_t magic = 0x53343643, passes = c64lite::SyncCount();   // "C64S"
+  out.resize(8);
+  std::memcpy(&out[0], &magic, 4);
+  std::memcpy(&out[4], &passes, 4);
+  for (int r = 0; r < 0x30; ++r) out.push_back(c64lite::VicReg(r));
+  const uint8_t d018 = c64lite::VicReg(0x18);
+  const uint16_t screen = uint16_t((d018 >> 4) * 0x400), chars = uint16_t((d018 >> 1 & 7) * 0x800);
+  for (int i = 0; i < 1000; ++i) out.push_back(c64lite::VicPeek(uint16_t(screen + i)));
+  for (int i = 0; i < 1000; ++i) out.push_back(c64lite::Peek(uint16_t(0xD800 + i)) & 15);
+  for (int i = 0; i < 2048; ++i) out.push_back(c64lite::VicPeek(uint16_t(chars + i)));
+  for (int s = 0; s < 8; ++s) {
+    const uint16_t shape = uint16_t(c64lite::VicPeek(uint16_t(screen + 0x3F8 + s)) * 64);
+    for (int i = 0; i < 64; ++i) out.push_back(c64lite::VicPeek(uint16_t(shape + i)));
+  }
+}
+
 bool SaveStateFile(const fs::path& path) {
   std::vector<uint8_t> st;
   if (!emu::SaveState(st)) return false;
@@ -3915,10 +3940,22 @@ int main(int argc, char** argv) {
   // listened to (the real pad is the museum's: the visitor may be walking with it).
   SDL_JoystickID exhibit_pad_id = 0;
   SDL_Joystick* exhibit_pad = nullptr;
+  bool exhibit_hold = false;       // the museum holds the game still (its start state, waiting for a visitor)
+  int exhibit_load = -1, exhibit_save = -1;   // the tick's counters as last seen (-1: none yet)
+  int exhibit_do = 0;              // 1: load the start state, 2: save it (at the loop's top)
+  int exhibit_slot = 0;            // ... or another of the exhibit's states (the tick's slot)
+  std::vector<uint8_t> exhibit_state;
   auto exhibit_tick = [&]() {   // waits for the museum's next refresh; false: the museum is gone
     exhibit::Tick t;
     if (!exhibit::WaitTick(&t)) return false;
     fake_hz = t.hz > 1 ? t.hz : 60;
+    exhibit_hold = t.flags & 2;
+    const int lc = t.flags >> 8 & 15, sc = t.flags >> 12 & 15;
+    if (exhibit_load >= 0 && lc != exhibit_load) exhibit_do = 1;
+    else if (exhibit_save >= 0 && sc != exhibit_save) exhibit_do = 2;
+    exhibit_load = lc, exhibit_save = sc;
+    if (exhibit_do) exhibit_slot = t.slot;
+    if (audio) SDL_SetAudioStreamGain(audio, t.volume / 255.f);
     if (exhibit_pad) {
       const bool playing = t.flags & 1;
       for (int b = 0; b < SDL_GAMEPAD_BUTTON_COUNT; ++b)
@@ -3993,6 +4030,14 @@ int main(int argc, char** argv) {
       }
     }
     const uint64_t t_work0 = SDL_GetTicksNS();
+    if (exhibit_do) {   // (the museum: the exhibit's start state - the lawn at level 1, ready for a visitor)
+      const fs::path start =
+          udir / (exhibit_slot == 0 ? std::string("exhibit_start.state") : "exhibit_state" + std::to_string(exhibit_slot) + ".state");
+      if (exhibit_do == 1 ? !LoadStateFile(start) : !SaveStateFile(start))
+        std::fprintf(stderr, "exhibit: start state %s failed\n", exhibit_do == 1 ? "load" : "save");
+      if (exhibit_do == 1) emu::Audio().clear();
+      exhibit_do = 0;
+    }
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
       if (e.type == SDL_EVENT_QUIT) running = false;
@@ -4107,6 +4152,7 @@ int main(int argc, char** argv) {
         if (now > next + uint64_t(frame_ns * 8)) next = now;
       }
     }
+    if (exhibit_hold) todo = 0, next = now, lock_phase = 0;
     g_window_keys = !menu::IsOpen();
     const uint64_t t_emu0 = SDL_GetTicksNS();
     for (int k = 0; k < todo; ++k) {
@@ -4278,7 +4324,10 @@ int main(int argc, char** argv) {
     if (exhibit::On() && !exhibit_surface) {   // (the museum is the display: the picture goes there)
       if (SDL_Surface* sf = SDL_RenderReadPixels(ren, nullptr)) {
         SDL_Surface* out = sf->format == SDL_PIXELFORMAT_RGBA32 ? sf : SDL_ConvertSurface(sf, SDL_PIXELFORMAT_RGBA32);
-        if (out) exhibit::SendFrame(out->pixels, out->w, out->h, out->pitch, uint32_t((SDL_GetTicksNS() - t_work0) / 1000));
+        ExhibitState(exhibit_state);
+        if (out)
+          exhibit::SendFrame(out->pixels, out->w, out->h, out->pitch, uint32_t((SDL_GetTicksNS() - t_work0) / 1000),
+                             exhibit_state.data(), uint32_t(exhibit_state.size()));
         if (out && out != sf) SDL_DestroySurface(out);
         SDL_DestroySurface(sf);
       }
@@ -4286,9 +4335,12 @@ int main(int argc, char** argv) {
     // (an exhibit's hidden window is never shown: reading the picture back has already sent the frame's drawing to
     // the graphics card - presenting it as well only waits)
     if (exhibit_port <= 0 || exhibit_surface) SDL_RenderPresent(ren);
-    if (exhibit::On() && exhibit_surface)
+    if (exhibit::On() && exhibit_surface) {
+      ExhibitState(exhibit_state);
       exhibit::SendFrame(exhibit_surface->pixels, exhibit_surface->w, exhibit_surface->h, exhibit_surface->pitch,
-                         uint32_t((SDL_GetTicksNS() - t_work0) / 1000));
+                         uint32_t((SDL_GetTicksNS() - t_work0) / 1000), exhibit_state.data(),
+                         uint32_t(exhibit_state.size()));
+    }
     if (exhibit_port > 0) {   // (its next refresh: the next tick)
       if (!exhibit_tick()) running = false;
     } else if (fake_hz > 0) {   // (a display of that refresh: the present returns at its next refresh)

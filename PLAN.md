@@ -25,6 +25,30 @@
   varying; no joints and darker - owner) and half a mirror - the shader bounces the eye's ray to the screen's wall and
   blurs the picture by roughness and distance (no twin under the floor any more; holds in VR). Only the screen is
   mirrored, not the walls or columns. To tune: reflect_gain and the albedo's two greys.
+- Spike 2, THE HOVER BOVVER FLOOR (owner 2026-12-15; his pad test to come): the game's lawn as the hall's floor in
+  voxels, mown in first person. retro8 sends the C64's state with each picture ("C64S", ExhibitState: VIC registers,
+  the screen's characters + colours, the character set, the sprites' shapes; c64lite::VicPeek) and takes commands in
+  the tick: hold (no frames run), load / save the exhibit's start state (userdata\exhibit_start.state), volume.
+  src/museum: exhibit.gd (one game: process, link, picture, state), lawn.gd (each cell = its character's pixels as
+  columns, heights by character: long grass $73, cut $7B, flowers $76, mown flowers $77, hedges $7C/$7D; each sprite
+  = its pixels raised by kind: SPRITE_HEIGHTS), main.gd (two exhibits; the lawn at LAWN_AT, 0.4 m a cell).
+  The lawn's game is HELD at its start state (level 1, uncut); the first time the museum plays it there itself
+  (fire until the main loop's pass count moves, ~12 s) and saves the state. A / E on the lawn = a fresh lawn, you
+  are the rider (sprite 0 hidden): the stick drives by where you look, right stick looks (INVERT_LOOK, the owner's
+  way), R3 = from above and back, L3 = get off (the lawn goes back to its start). The gauges (rows 21-24 of the
+  game's picture) along the bottom; the game as it was on a screen past the lawn. Sound: the game played in full,
+  the other hushed; nobody playing, by distance.
+  Rough: the figures are plain extrusions of top-down sprites (pillars with a head's height); sprite glides are the
+  museum's own easing, not hb_view's; you walk through the hedges when not mowing; other scenes (the house, the
+  title) show as a low relief; no start "where you stand".
+  Owner 2026-12-15 (after his first go): the PEOPLE AND THE DOG are block figures of our own in the game's colours
+  (lawn.gd _person / _dog / _figure: at their sprites' places, turned the way they go, legs by distance moved; the
+  mower stays its raised sprite), and THE HOUSE SCENE is a picture on the west flowing wall (now 11.5 m tall): the
+  lawn game's picture, cropped to the cells the scene draws in (Lawn.house_box), kept from the last time the game
+  showed it. Nobody mowing: the game loops that scene (state 1 = its start; exhibit states are numbered now, the
+  tick's byte 31; --set=skip_intros=off for this exhibit) up to the lawn's first frames, so the floor stays a fresh
+  lawn, empty of figures. Mowing: when the game leaves the lawn (a mower lost, the next lawn) the view turns to the
+  house and comes back with it (_house_pose). First-time setup saves both states (about a minute).
 - Not yet: the game's sound comes from retro8 itself (not from the screen's place); no VR; walls are not solid beyond
   the hall's bounds, columns and the flowing walls; shared memory / in-process hosting instead of TCP; the screen's
   own CRT look. Found: Gridrunner C64 native takes ~7 ms a frame on its TITLE screen (1.5 ms in play) - pictures

@@ -1,0 +1,187 @@
+# One game program as an exhibit (src/exhibit.h): its process, the link to it, its picture and its state.
+# Each museum frame: send_tick (our refresh rate, the pad, the commands), then receive - waiting a moment for the
+# picture made from that tick when a visitor is playing it, so what is shown was played with the pad as read in this
+# same frame.
+extends RefCounted
+
+var game_id := ""
+var port := 0
+var userdata := ""                  # its own folder (settings, saves, the start state)
+var winsize := ""                   # the picture's size ("" = retro8's exhibit default, 1280x960)
+var more_args := PackedStringArray()   # more for retro8's command line
+
+var tcp := StreamPeerTCP.new()
+var connected := false
+var lost := false                   # the link has just gone (the game quit): read and cleared by the museum
+var next_try := 0.0
+var restart_at := -1.0
+var seq := 0
+var tick := PackedByteArray()
+
+var picture: ImageTexture           # the game's picture (the same object for good: materials keep it)
+var picture_image: Image
+var pixels := PackedByteArray()     # the last picture's bytes (RGBA)
+var pic_w := 0
+var pic_h := 0
+var state := PackedByteArray()      # the game's state ("C64S": retro8's ExhibitState), empty if none
+
+# the commands that go with each tick
+var hold := false                   # the game stands still
+var load_count := 0                 # +1: load the start state (userdata/exhibit_start.state)
+var save_count := 0                 # +1: save it
+var volume := 255
+var slot := 0                       # which state a load / save means: 0 the start, 1.. the exhibit's others
+
+# the link's figures
+var stat_rt: Array[float] = []      # ms from tick to picture, the same-frame ones
+var stat_same := 0
+var stat_late := 0
+var stat_work_us := 0
+
+
+func _init(game: String, tcp_port: int, userdata_dir: String, size := "", more := PackedStringArray()) -> void:
+	more_args = more
+	game_id = game
+	port = tcp_port
+	userdata = userdata_dir
+	winsize = size
+	tick.resize(32)
+	picture_image = Image.create_empty(16, 12, false, Image.FORMAT_RGBA8)
+	picture_image.fill(Color(0, 0, 0))
+	picture = ImageTexture.create_from_image(picture_image)
+
+
+func state_file(n: int) -> String:
+	return userdata.path_join("exhibit_start.state" if n == 0 else "exhibit_state%d.state" % n)
+
+
+func start_process() -> void:
+	var root := ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
+	var exe := root.path_join("build/retro8.exe")
+	if not FileAccess.file_exists(exe):
+		exe = OS.get_executable_path().get_base_dir().path_join("retro8.exe")
+	var args := PackedStringArray(["--game=" + game_id, "--exhibit=%d" % port, "--userdata=" + userdata.replace("/", "\\")])
+	if winsize != "": args.append("--winsize=" + winsize)
+	args.append_array(more_args)
+	if OS.create_process(exe.replace("/", "\\"), args) <= 0:
+		push_error("couldn't start " + exe)
+
+
+# The link's upkeep, once a frame: connects, and starts the game again when it has gone.
+func poll() -> void:
+	tcp.poll()
+	var st := tcp.get_status()
+	if st == StreamPeerTCP.STATUS_CONNECTED:
+		if not connected:
+			connected = true
+			tcp.set_no_delay(true)
+		return
+	var now := Time.get_ticks_msec() / 1000.0
+	if connected:
+		connected = false
+		lost = true
+		tcp.disconnect_from_host()
+		restart_at = now + 0.6
+		return
+	if restart_at >= 0.0:
+		if now < restart_at: return
+		restart_at = -1.0
+		start_process()
+	if st != StreamPeerTCP.STATUS_CONNECTING and now >= next_try:
+		next_try = now + 0.25
+		tcp.disconnect_from_host()
+		tcp.connect_to_host("127.0.0.1", port)
+
+
+# buttons: bit n = SDL's gamepad button n; axes: six, SDL's order (-32767..32767; the triggers 0..32767).
+func send_tick(buttons: int, axes: Array, playing: bool, hz: float) -> void:
+	if not connected: return
+	seq += 1
+	tick.encode_u32(0, 0x4B434954)
+	tick.encode_u32(4, seq)
+	tick.encode_float(8, hz)
+	tick.encode_u32(12, buttons)
+	for a in 6:
+		tick.encode_s16(16 + a * 2, axes[a])
+	tick.encode_u16(28, (1 if playing else 0) | (2 if hold else 0) | (load_count & 15) << 8 | (save_count & 15) << 12)
+	tick.encode_u8(30, clampi(volume, 0, 255))
+	tick.encode_u8(31, slot)
+	tcp.put_data(tick)   # (a failure shows in the link's status: poll sees to it)
+
+
+# One picture off the link, if a whole header is there (the rest follows at once). Returns its tick number, or -1.
+func _take_frame() -> int:
+	if tcp.get_status() != StreamPeerTCP.STATUS_CONNECTED or tcp.get_available_bytes() < 20:
+		return -1
+	var head: Array = tcp.get_data(20)
+	if head[0] != OK: return -1
+	var hb: PackedByteArray = head[1]
+	if hb.decode_u32(0) != 0x4D415246:
+		push_error("the link is out of step")
+		tcp.disconnect_from_host()
+		return -1
+	var w := hb.decode_u16(4)
+	var h := hb.decode_u16(6)
+	stat_work_us = hb.decode_u32(8)
+	var fseq := hb.decode_u32(12)
+	var state_bytes := hb.decode_u32(16)
+	var body: Array = tcp.get_data(w * h * 4)
+	if body[0] != OK: return -1
+	pixels = body[1]
+	if state_bytes > 0:
+		var sb: Array = tcp.get_data(state_bytes)
+		if sb[0] != OK: return -1
+		state = sb[1]
+	else:
+		state = PackedByteArray()
+	picture_image.set_data(w, h, false, Image.FORMAT_RGBA8, pixels)
+	if pic_w != w or pic_h != h:
+		picture.set_image(picture_image)
+		pic_w = w
+		pic_h = h
+	else:
+		picture.update(picture_image)
+	return fseq
+
+
+# Takes the pictures that have come; with wait_usec > 0 waits that long for the one made from the last tick.
+# True: a new picture (and state) is here.
+func receive(wait_usec: int) -> bool:
+	if not connected: return false
+	var t0 := Time.get_ticks_usec()
+	var got := false
+	var any := false
+	while true:
+		tcp.poll()
+		var fseq := _take_frame()
+		if fseq >= 0: any = true
+		if fseq == seq:
+			got = true
+			break
+		if fseq < 0:
+			if tcp.get_status() != StreamPeerTCP.STATUS_CONNECTED: break
+			if wait_usec <= 0 or Time.get_ticks_usec() - t0 > wait_usec: break
+			OS.delay_usec(50)
+	if wait_usec > 0:
+		if got:
+			stat_same += 1
+			stat_rt.append((Time.get_ticks_usec() - t0) / 1000.0)
+			if stat_rt.size() > 600: stat_rt.pop_front()
+		else:
+			stat_late += 1
+	return any
+
+
+func stats_text() -> String:
+	var sorted := stat_rt.duplicate()
+	sorted.sort()
+	var med: float = sorted[sorted.size() / 2] if sorted.size() > 0 else 0.0
+	var p95: float = sorted[int(sorted.size() * 0.95)] if sorted.size() > 0 else 0.0
+	var total := maxi(1, stat_same + stat_late)
+	return "%s: %s   pad to picture: median %.2f ms, 95%% under %.2f ms   the game's own work %.2f ms   same-frame pictures %.1f%% (%d late)" % [
+		game_id, "linked" if connected else "waiting for the game", med, p95, stat_work_us / 1000.0,
+		100.0 * stat_same / total, stat_late]
+
+
+func close() -> void:
+	tcp.disconnect_from_host()
