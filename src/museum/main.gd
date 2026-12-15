@@ -33,8 +33,8 @@ const SCREEN_H := SCREEN_W * 3.0 / 4.0
 const SCREEN_BOTTOM := 0.9
 const SCREEN_Z := -HALL_L / 2.0 + 0.06
 const PLAY_SPOT := Vector3(0, 0, SCREEN_Z + 17.0)
-const LAWN_AT := Vector3(0, 0, 13.0)   # the lawn's middle
-const LAWN_CELL := 0.4          # metres a screen character: the figures a little larger than life
+const LAWN_AT := Vector3(0, 0, 11.4)   # the lawn's middle
+const LAWN_CELL := 0.48         # metres a screen character: the figures a little larger than life
 const EYE := 1.7
 const WAIT_USEC := 6500         # how long a frame waits for its picture before showing the last one
 const GRID_X := 4               # the screen's light: one lamp per cell of the picture
@@ -47,6 +47,27 @@ var wall_game := "gridrunner_c64_native"
 var userdata := ""
 var auto_play := false
 var auto_lawn := false
+# The stress test (--stress=N [--stress-size=WxH] [--stress-game=id]): N more games, each on a screen of its own in
+# the middle of the hall, none played - how many the hall carries (PLAN.md has the figures).
+var stress_n := 0
+var stress_size := ""
+var stress_game := "gridrunner_c64_native"
+var stress: Array = []
+var stress_got := PackedInt32Array()
+var stress_from_frame := 0
+var stress_from_usec := 0
+# A SLEEPING SCREEN (owner 2026-12-15: two or three live games are the hall's limit): with nobody near, the wall shows
+# a recorded loop of its game (Museum\loops\<game id>.ogv, made by record.bat - the CRT look and the sound in it)
+# and no game runs. Coming near starts the game; its first pictures take the loop's place. Left alone, it sleeps again.
+const WAKE_AT := 13.0               # metres from the wall's mark: nearer, the real game is started
+const SLEEP_AT := 18.0              # ... further for SLEEP_AFTER seconds (nobody playing): the loop again
+const SLEEP_AFTER := 20.0
+var wall_loop: VideoStreamPlayer
+var wall_live := true               # the wall shows the game itself (not the loop)
+var wall_away := 0.0
+var tries := PackedStringArray()    # (measuring: parts switched off - --x=notrees,noshadow,...)
+var gpu_ms := 0.0
+var cpu_ms := 0.0
 var shot_file := ""
 var shot_frame := -1
 var quit_after := -1
@@ -57,14 +78,20 @@ var lawn: Lawn
 var lawn_setup := 0                 # 0 not linked yet, 1 driving the game to its first lawn, 2 ready (looping its intro)
 var intro_saved := false            # (setup: the house scene's start is saved)
 var setup_wait := 0
+var lawn_game_on := false           # a game left where it was (held): A carries on with it
+var lawn_elsewhere := 0             # mowing: frames the game has shown neither the lawn nor the house (it is over)
 var lawn_loop_frames := 0           # the loop: frames the lawn has been up
 var lawn_scene_was := true
 var house_mat: ShaderMaterial
+var house_cells: ImageTexture       # the cells the house scene draws in: the picture is cut out to them
 var house_picture: ImageTexture     # the lawn game's picture, kept from its house scene
-const HOUSE_Z0 := 19.5              # the house picture along the flowing wall: from here (its left edge) ...
-const HOUSE_Z1 := 6.5               # ... to here, as seen from the lawn
-const HOUSE_BOTTOM := 1.5
-const WEST_WALL := [-15.5, -22.0, 20.0, 3.0]   # the flowing wall beside the lawn: x, z from / to, its sway
+const HOUSE_Z0 := 2.25              # the house picture along the flowing wall: from here (its left edge) ...
+const HOUSE_Z1 := 21.75             # ... to here, as seen from the lawn
+const HOUSE_BOTTOM := 0.0            # (it stands on the floor, half as big again - owner 2026-12-15)
+const WEST_WALL := [-15.5, -22.0, 20.0, 3.0]   # the flowing walls: x, z from / to, the sway
+# (the house is on the east one - owner 2026-12-15: the lawn's right, "the direction they take the mower in")
+const EAST_WALL := [16.5, -8.0, 26.0, -2.4]
+var lawn_music: AudioStreamPlayer3D   # the recording played over the lawn in place of the game's tune
 var lawn_passes := -1
 var lawn_moves := 0
 var lawn_view := 0                  # 0 the rider's eyes, 1 from above
@@ -120,6 +147,10 @@ func _ready() -> void:
 		elif a.begins_with("--userdata="): userdata = a.trim_prefix("--userdata=")
 		elif a == "--auto-play": auto_play = true
 		elif a == "--auto-lawn": auto_lawn = true
+		elif a.begins_with("--stress="): stress_n = int(a.substr(9))
+		elif a.begins_with("--stress-size="): stress_size = a.substr(14)
+		elif a.begins_with("--stress-game="): stress_game = a.substr(14)
+		elif a.begins_with("--x="): tries = a.substr(4).split(",")
 		elif a.begins_with("--seat="): seat = clampi(int(a.trim_prefix("--seat=")), 0, SEATS.size() - 1)
 		elif a.begins_with("--lawn-view="): lawn_view = clampi(int(a.trim_prefix("--lawn-view=")), 0, 1)
 		elif a.begins_with("--shot="): shot_file = a.trim_prefix("--shot=")
@@ -139,9 +170,39 @@ func _ready() -> void:
 	_build_screen()
 	_build_lawn()
 	_build_house()
+	_build_lawn_music()
+	for i in stress_n:
+		var e = Exhibit.new(stress_game, 47810 + i, ProjectSettings.globalize_path("res://").path_join("../../logs/museum_stress/%d" % i).simplify_path(), stress_size)
+		e.start_process()
+		stress.append(e)
+		stress_got.append(0)
+		var m := ShaderMaterial.new()
+		m.shader = load("res://screen.gdshader") as Shader
+		m.set_shader_parameter("picture", e.picture)
+		var q := QuadMesh.new()
+		q.size = Vector2(4.0, 3.0)
+		var mi := MeshInstance3D.new()
+		mi.mesh = q
+		mi.material_override = m
+		mi.position = Vector3(-12.6 + (i % 6) * 5.04, 2.0 + (i / 6) * 3.3, -8.0)
+		add_child(mi)
 	_build_player()
 	_build_hud()
-	wall.start_process()
+	# (with a loop to show, the wall's game sleeps until somebody comes)
+	var loop_file := ProjectSettings.globalize_path("res://").path_join("../../Museum/loops/%s.ogv" % wall_game).simplify_path()
+	if FileAccess.file_exists(loop_file) and not auto_play and not tries.has("noloops"):
+		var stream := VideoStreamTheora.new()
+		stream.file = loop_file
+		wall_loop = VideoStreamPlayer.new()
+		wall_loop.stream = stream
+		wall_loop.loop = true
+		wall_loop.visible = false       # (its picture is the wall's, not a rectangle on the glass)
+		add_child(wall_loop)
+		wall_loop.play()
+		wall_live = false
+		wall.asleep = true
+	else:
+		wall.start_process()
 	lawn_game.start_process()
 	if not auto_play and not auto_lawn and shot_file == "":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -231,10 +292,13 @@ func _build_hall() -> void:
 	for cz in [-14.0, 2.0, 18.0]:
 		for cx in [-9.5, 9.5]:
 			_column(Vector3(cx, 0, cz), 0.6)
+			if cz > 0.0 and not tries.has("notrees"):   # (the four round the lawn: dressed as trees - owner 2026-12-15)
+				_tree(Vector3(cx, 0, cz), 0.6)
+				columns[-1].y = 1.0
 	# a flowing wall on each side
-	# (the west one tall enough for the house's picture - owner 2026-12-15)
-	_flowing_wall(WEST_WALL[0], WEST_WALL[1], WEST_WALL[2], WEST_WALL[3], 11.5, white)
-	_flowing_wall(16.5, -8.0, 26.0, -2.4, 7.0, white)
+	# (the east one tall enough for the house's picture - owner 2026-12-15)
+	_flowing_wall(WEST_WALL[0], WEST_WALL[1], WEST_WALL[2], WEST_WALL[3], 9.0, white)
+	_flowing_wall(EAST_WALL[0], EAST_WALL[1], EAST_WALL[2], EAST_WALL[3], 11.5, white)
 	# the light of the place
 	env = Environment.new()
 	env.background_mode = Environment.BG_COLOR
@@ -245,7 +309,10 @@ func _build_hall() -> void:
 	env.glow_enabled = true
 	env.glow_intensity = 0.7
 	env.glow_bloom = 0.05
-	env.ssao_enabled = true
+	env.ssao_enabled = not tries.has("nossao")
+	if tries.has("noglow"): env.glow_enabled = false
+	if tries.has("nomsaa"): get_viewport().msaa_3d = Viewport.MSAA_DISABLED
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -263,6 +330,74 @@ func _column(at: Vector3, radius: float) -> void:
 	mi.position = at + Vector3(0, HALL_H / 2, 0)
 	add_child(mi)
 	columns.append(Vector3(at.x, radius, at.z))
+
+
+# A column dressed as a tree, in the lawn's voxels: bark round it from the floor, a crown of leaves, and the white
+# column going on up out of the top to the ceiling.
+func _tree(at: Vector3, radius: float) -> void:
+	const V := 0.36                      # a voxel
+	const N := 19                        # the grid across (odd: the column down the middle)
+	const H := 30                        # ... and up
+	const CROWN_Y := 7.6
+	var rich := func(c: Color) -> Color: return Color.from_hsv(c.h, minf(1.0, c.s * 1.5), minf(1.0, c.v * 1.12))
+	var bark: Array[Color] = [rich.call(Lawn.PAL[9]), rich.call(Lawn.PAL[8]), rich.call(Lawn.PAL[9]).darkened(0.25)]
+	var leaf: Array[Color] = [rich.call(Lawn.PAL[5]), rich.call(Lawn.PAL[5]).darkened(0.25), rich.call(Lawn.PAL[13]), rich.call(Lawn.PAL[5])]
+	var seed_n := int(at.x * 7.0 + at.z * 13.0)
+	var filled := PackedByteArray()      # 0 empty, 1.. a colour (bark 1-3, leaves 4-7)
+	filled.resize(N * N * H)
+	var mid := (N - 1) / 2.0
+	for y in H:
+		for z in N:
+			for x in N:
+				var p := Vector3((x - mid) * V, (y + 0.5) * V, (z - mid) * V)
+				var flat := Vector2(p.x, p.z).length()
+				var r := float(hash([x, y, z, seed_n]) % 1000) / 1000.0
+				var kind := 0
+				# the trunk: thick at the foot, roots spreading on the floor
+				var trunk := radius + 0.3 + maxf(0.0, 0.9 - p.y) * 0.7
+				if p.y < CROWN_Y - 1.0 and flat < trunk + (r - 0.5) * 0.3 and flat > radius - V:
+					kind = 1 + int(r * 2.99)
+				# the crown: a lumpy ball, flatter underneath
+				var d := Vector3(p.x, (p.y - CROWN_Y) * (1.45 if p.y < CROWN_Y else 1.1), p.z).length()
+				var lump := sin(p.x * 1.9 + seed_n) * sin(p.z * 2.3) * sin(p.y * 2.1) * 0.55
+				if d < 2.9 + lump + (r - 0.5) * 0.5 and flat > radius - V:
+					kind = 4 + int(r * 3.99)
+				filled[(y * N + z) * N + x] = kind
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var dirs := [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 1, 0), Vector3i(0, -1, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1)]
+	for y in H:
+		for z in N:
+			for x in N:
+				var kind := filled[(y * N + z) * N + x]
+				if kind == 0: continue
+				var colour: Color = bark[kind - 1] if kind < 4 else leaf[kind - 4]
+				var c := Vector3((x - mid) * V, (y + 0.5) * V, (z - mid) * V)
+				for dir in dirs:
+					var nx: int = x + dir.x
+					var ny: int = y + dir.y
+					var nz: int = z + dir.z
+					if nx >= 0 and nx < N and ny >= 0 and ny < H and nz >= 0 and nz < N and filled[(ny * N + nz) * N + nx] != 0:
+						continue
+					var n := Vector3(dir)
+					var u := Vector3(n.y, n.z, n.x)
+					var w := n.cross(u)
+					var shade := colour if dir.y > 0 else colour.darkened(0.3 if dir.y < 0 else 0.16)
+					var q := [c + (n - u - w) * V / 2.0, c + (n + u - w) * V / 2.0, c + (n + u + w) * V / 2.0, c + (n - u + w) * V / 2.0]
+					for i in [0, 2, 1, 0, 3, 2]:
+						st.set_normal(n)
+						st.set_color(shade)
+						st.add_vertex(q[i])
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	mat.roughness = 0.95
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	mi.position = at
+	add_child(mi)
 
 
 # A flowing wall's line: its x at t (0..1 along it).
@@ -424,7 +559,7 @@ func _build_house() -> void:
 	for i in N + 1:
 		var u := float(i) / N
 		var z := lerpf(HOUSE_Z0, HOUSE_Z1, u)
-		var x := _wall_x(WEST_WALL[0], WEST_WALL[3], (z - WEST_WALL[1]) / (WEST_WALL[2] - WEST_WALL[1])) + 0.05
+		var x := _wall_x(EAST_WALL[0], EAST_WALL[3], (z - EAST_WALL[1]) / (EAST_WALL[2] - EAST_WALL[1])) - 0.05
 		st.set_uv(Vector2(u, 1))
 		st.add_vertex(Vector3(x, HOUSE_BOTTOM, z))
 		st.set_uv(Vector2(u, 0))
@@ -435,6 +570,7 @@ func _build_house() -> void:
 		st.add_index(a + 1); st.add_index(a + 3); st.add_index(a + 2)
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
+	mat.render_priority = 0
 	mi.material_override = mat
 	add_child(mi)
 
@@ -453,7 +589,19 @@ func _house_crop() -> void:
 		rows = clampf(maxf(box.size.y + 2.0, (box.size.x + 3.0) / per), 6.0, 21.0)
 		cols = rows * per
 		at.x = clampf(box.position.x + box.size.x / 2.0 - cols / 2.0, 0.0, 40.0 - cols)
-		at.y = clampf(box.position.y + box.size.y / 2.0 - rows / 2.0, 0.0, 21.0 - rows)
+		at.y = clampf(float(box.end.y) - rows, 0.0, 21.0 - rows)   # (the house's foot on the picture's lower edge)
+	# (cut out, no black round it - owner 2026-12-15)
+	if lawn != null and lawn.house_cells.size() == 1000 and (lawn.house_cells_changed or house_cells == null):
+		lawn.house_cells_changed = false
+		var img := Image.create_from_data(40, 25, false, Image.FORMAT_R8, lawn.house_cells)
+		if house_cells == null:
+			house_cells = ImageTexture.create_from_image(img)
+			house_mat.set_shader_parameter("cells", house_cells)
+		else:
+			house_cells.update(img)
+		house_mat.set_shader_parameter("cut_out", true)
+		house_mat.set_shader_parameter("cells_top", (1.0 - shown_h) / 2.0)
+		house_mat.set_shader_parameter("cells_height", shown_h)
 	house_mat.set_shader_parameter("uv_at", Vector2(at.x / 40.0, (1.0 - shown_h) / 2.0 + shown_h * at.y / 25.0))
 	house_mat.set_shader_parameter("uv_size", Vector2(cols / 40.0, shown_h * rows / 25.0))
 
@@ -463,9 +611,33 @@ func _house_pose() -> Array:
 	var z := (HOUSE_Z0 + HOUSE_Z1) / 2.0
 	var width := absf(HOUSE_Z0 - HOUSE_Z1)
 	var height := width / (384.0 * 0.936 / 272.0 * (320.0 / 384.0) / (200.0 / 272.0) * 25.0 / 21.0)
-	var eye := Vector3(1.5, EYE + 0.4, z)
-	var wall_x := _wall_x(WEST_WALL[0], WEST_WALL[3], (z - WEST_WALL[1]) / (WEST_WALL[2] - WEST_WALL[1]))
-	return [eye, PI / 2.0, atan2(HOUSE_BOTTOM + height / 2.0 - eye.y, eye.x - wall_x)]
+	var eye := Vector3(-5.0, EYE + 0.4, z)
+	var wall_x := _wall_x(EAST_WALL[0], EAST_WALL[3], (z - EAST_WALL[1]) / (EAST_WALL[2] - EAST_WALL[1]))
+	return [eye, -PI / 2.0, atan2(HOUSE_BOTTOM + height / 2.0 - eye.y, wall_x - eye.x)]
+
+
+# The lawn's music: the game's tune ("Country Gardens", round and round on the SID's voices 1 and 2) gives way to a
+# recording of it played over the lawn (owner 2026-12-15) - Museum\country-gardens.mp3, when it is there (not in
+# git; PLAN.md says which recording). The game's effects (voice 3) stay.
+func _build_lawn_music() -> void:
+	var root := ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
+	var file := root.path_join("Museum/country-gardens.mp3")
+	if not FileAccess.file_exists(file):
+		file = OS.get_executable_path().get_base_dir().path_join("Museum/country-gardens.mp3")
+	if not FileAccess.file_exists(file): return
+	var stream := AudioStreamMP3.load_from_file(file)
+	if stream == null: return
+	stream.loop = true
+	lawn_music = AudioStreamPlayer3D.new()
+	lawn_music.stream = stream
+	lawn_music.position = LAWN_AT + Vector3(0, 3.0, 0)
+	lawn_music.unit_size = 9.0
+	lawn_music.max_distance = 45.0
+	lawn_music.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+	lawn_music.volume_db = -3.0
+	add_child(lawn_music)
+	lawn_music.play()
+	lawn_game.mute_voices = 3
 
 
 func _lawn_loop_restart() -> void:
@@ -484,6 +656,7 @@ func _lawn_upkeep() -> void:
 		lawn_game.lost = false
 		lawn_setup = 0
 		if play == Play.LAWN: _set_play(Play.NONE)
+		lawn_game_on = false
 	if not lawn_game.connected:
 		lawn_setup = 0
 		return
@@ -528,7 +701,15 @@ func _lawn_upkeep() -> void:
 					lawn_setup = 2
 					_lawn_loop_restart()
 		2:
-			if play != Play.LAWN:
+			if play == Play.LAWN:
+				# (the game over: on its title, neither lawn nor house - a fresh lawn)
+				lawn_elsewhere = 0 if lawn.scene_lawn or lawn.scene_house else lawn_elsewhere + 1
+				if lawn_elsewhere > 600:
+					lawn_elsewhere = 0
+					lawn_game.slot = 0
+					lawn_game.load_count += 1
+					_say("A fresh lawn", 3.0)
+			elif not lawn_game_on:
 				lawn_loop_frames = lawn_loop_frames + 1 if lawn.scene_lawn else 0
 				if lawn_loop_frames > 12: _lawn_loop_restart()
 
@@ -607,7 +788,41 @@ func _volume(mine: Play, at: Vector3) -> int:
 	return int(lerpf(255.0, 45.0, clampf((d - 6.0) / 30.0, 0.0, 1.0)))
 
 
+# The wall asleep and awake (see WAKE_AT).
+func _wall_upkeep(delta: float) -> void:
+	if wall_loop == null: return
+	var d := Vector2(player_pos.x - PLAY_SPOT.x, player_pos.z - PLAY_SPOT.z).length()
+	if wall.asleep:
+		if d < WAKE_AT: wall.wake()
+	elif not wall_live:
+		if wall.taken > 6:   # (the game is up: its picture for the loop's)
+			wall_live = true
+			wall_loop.paused = true
+			picture_material.set_shader_parameter("picture", wall.picture)
+			floor_material.set_shader_parameter("picture", wall.picture)
+	else:
+		wall_away = wall_away + delta if play == Play.NONE and d > SLEEP_AT else 0.0
+		if wall_away > SLEEP_AFTER:
+			wall_away = 0.0
+			wall.sleep()
+			wall_live = false
+			wall_loop.paused = false
+			wall_loop.stream_position = 0.0
+	if not wall_live:
+		var tex := wall_loop.get_video_texture()
+		if tex != null:
+			picture_material.set_shader_parameter("picture", tex)
+			floor_material.set_shader_parameter("picture", tex)
+			if frame_count % 6 == 0:   # (the room's light from the loop: its picture read back now and then)
+				var img := tex.get_image()
+				if img != null and img.get_width() > 0:
+					if img.get_format() != Image.FORMAT_RGBA8: img.convert(Image.FORMAT_RGBA8)
+					_light_from(img.get_data(), img.get_width(), img.get_height())
+		wall_loop.volume_db = linear_to_db(_volume(Play.WALL, PLAY_SPOT) / 255.0)
+
+
 func _exchange(delta: float) -> void:
+	_wall_upkeep(delta)
 	wall.poll()
 	lawn_game.poll()
 	if wall.lost:
@@ -617,6 +832,14 @@ func _exchange(delta: float) -> void:
 		if play == Play.WALL: _set_play(Play.NONE)
 		_say("The game was closed - starting it again", 4.0)
 	_lawn_upkeep()
+	if frame_count == 900:   # (counted once they are all up)
+		stress_from_frame = frame_count
+		stress_from_usec = Time.get_ticks_usec()
+		stress_got.fill(0)
+	for i in stress.size():
+		stress[i].poll()
+		stress[i].send_tick(0, [0, 0, 0, 0, 0, 0], false, DisplayServer.screen_get_refresh_rate())
+		if stress[i].receive(0): stress_got[i] += 1
 	var pads := Input.get_connected_joypads()
 	var d: int = pads[0] if pads.size() > 0 else -1
 	var hz := DisplayServer.screen_get_refresh_rate()
@@ -632,10 +855,12 @@ func _exchange(delta: float) -> void:
 		lawn_game.receive(WAIT_USEC)
 		if wall.receive(0): _light_from(wall.pixels, wall.pic_w, wall.pic_h)
 	else:
-		if wall.receive(WAIT_USEC): _light_from(wall.pixels, wall.pic_w, wall.pic_h)
+		# (nobody playing: no waiting at all - a late picture shows a frame later, and nobody's hands can tell.
+		# Waiting cost the walking view its frame rate whenever the wall's game ran slow: Gridrunner's title.)
+		if wall.receive(WAIT_USEC if play == Play.WALL else 0): _light_from(wall.pixels, wall.pic_w, wall.pic_h)
 		lawn_game.receive(0)
 	lawn.hide_rider = play == Play.LAWN and lawn_view == 0 and pose_t >= 0.6
-	lawn.show_figures = play == Play.LAWN
+	lawn.show_figures = play == Play.LAWN or lawn_game_on
 	var t_take := Time.get_ticks_usec()
 	lawn.take(lawn_game.state, delta)
 	dbg_take = maxf(dbg_take * 0.99, float(Time.get_ticks_usec() - t_take))
@@ -718,7 +943,7 @@ func _target_pose() -> Array:
 		if not lawn.scene_lawn:   # (the game is at the house: so are the eyes)
 			return _house_pose()
 		if lawn_view == 1:   # from above, the lawn as the game's screen has it
-			return [LAWN_AT + Vector3(0, 12.0, 4.6), 0.0, -1.2]
+			return [LAWN_AT + Vector3(0, 12.0, 4.6) * (LAWN_CELL / 0.4), 0.0, -1.2]
 		return [lawn.rider() + Vector3(0, EYE + 0.12, 0), yaw, pitch]
 	return [player_pos + Vector3(0, EYE, 0), yaw, pitch]
 
@@ -748,15 +973,19 @@ func _next_seat() -> void:
 
 func _set_play(to: Play) -> void:
 	if play == Play.LAWN and to != Play.LAWN:
-		# off the mower where it stands; the lawn goes back to its start for the next visitor
+		# off the mower where it stands, the game held as it is (owner 2026-12-15: A carries on "like a savestate")
 		var at := lawn.rider()
 		player_pos = Vector3(at.x, 0, at.z)
-		_lawn_loop_restart()
+		lawn_game.hold = true
+		lawn_game_on = true
 	if to == Play.LAWN:
-		lawn_game.slot = 0          # (a fresh lawn)
-		lawn_game.load_count += 1
+		if not lawn_game_on:
+			lawn_game.slot = 0      # (a fresh lawn)
+			lawn_game.load_count += 1
+			lawn_scene_was = true
+		lawn_game_on = false
+		lawn_elsewhere = 0
 		lawn_game.hold = false
-		lawn_scene_was = true
 	play = to
 	_begin_move(2.2 if to == Play.WALL else 1.3)
 	var tw := create_tween()
@@ -829,13 +1058,18 @@ func _walk(delta: float) -> void:
 	var a_now := _pressed("a", d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_A))
 	var at_wall := Vector2(player_pos.x - PLAY_SPOT.x, player_pos.z - PLAY_SPOT.z).length() < 2.5
 	var on_lawn := lawn.holds(player_pos, 0.3) and lawn_setup == 2
-	if at_wall and (a_now or use):
+	if at_wall and wall_live and (a_now or use):
 		_set_play(Play.WALL)
+		return
+	var x_now := _pressed("x", (d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_X)) or Input.is_key_pressed(KEY_F))
+	if on_lawn and lawn_game_on and x_now:
+		lawn_game_on = false
+		_set_play(Play.LAWN)
 		return
 	if on_lawn and (a_now or use):
 		_set_play(Play.LAWN)
 		return
-	prompt.text = "A (or E): pick up the pad" if at_wall else "A (or E): mow the lawn" if on_lawn else ""
+	prompt.text = "A (or E): pick up the pad" if at_wall else "" if not on_lawn else "A (or E): carry on mowing      X (or F): a fresh lawn" if lawn_game_on else "A (or E): mow the lawn"
 	if lawn.holds(player_pos, 0.3) and lawn_setup != 2: prompt.text = "The lawn is being laid (a minute, the first time)..."
 	if showing: prompt.text = notice
 	var move := Vector2.ZERO
@@ -866,6 +1100,9 @@ func _process(delta: float) -> void:
 	if auto_lawn and play == Play.NONE and lawn_setup == 2 and frame_count > 30:
 		player_pos = LAWN_AT
 		_set_play(Play.LAWN)
+	var vp := get_viewport().get_viewport_rid()
+	gpu_ms = lerpf(gpu_ms, RenderingServer.viewport_get_measured_render_time_gpu(vp), 0.02)
+	cpu_ms = lerpf(cpu_ms, RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu(), 0.02)
 	_walk(delta)
 	_exchange(delta)
 	if play == Play.LAWN and lawn.scene_lawn != lawn_scene_was and lawn.have_state:
@@ -899,9 +1136,23 @@ func _process(delta: float) -> void:
 		get_tree().quit()
 
 
+func _stress_text() -> String:
+	if stress.size() == 0 or stress_from_usec == 0: return ""
+	var secs := (Time.get_ticks_usec() - stress_from_usec) / 1e6
+	var rates := PackedFloat32Array()
+	var linked := 0
+	for i in stress.size():
+		rates.append(stress_got[i] / secs)
+		if stress[i].connected: linked += 1
+	rates.sort()
+	return "STRESS %d games (%s, %s; %d linked; %d logical processors): the museum %.1f fps over %.0f s; pictures a second per game: least %.1f, median %.1f, most %.1f\n" % [
+		stress.size(), stress_game, stress_size if stress_size != "" else "1280x960", linked, OS.get_processor_count(),
+		(frame_count - stress_from_frame) / secs, secs, rates[0], rates[rates.size() / 2], rates[-1]]
+
+
 func _stats_text() -> String:
-	return "%d fps   lawn setup %d   lawn take peak %.0f us, glyphs %d, sprite shapes %d, draw calls %d, primitives %d\n%s\n%s" % [
-		Engine.get_frames_per_second(), lawn_setup, dbg_take, lawn.glyphs.size(), lawn.sprite_meshes.size(),
+	return _stress_text() + ("at %.1f, %.1f   the wall: %s\n" % [player_pos.x, player_pos.z, "no loop" if wall_loop == null else "its game" if wall_live else "the loop, the game starting" if not wall.asleep else "the loop"]) + "%d fps   render: gpu %.2f ms, cpu %.2f ms   lawn music %s   lawn setup %d   lawn take peak %.0f us, glyphs %d, sprite shapes %d, draw calls %d, primitives %d\n%s\n%s" % [
+		Engine.get_frames_per_second(), gpu_ms, cpu_ms, ("playing" if lawn_music.playing else "stopped") if lawn_music != null else "none", lawn_setup, dbg_take, lawn.glyphs.size(), lawn.sprite_meshes.size(),
 		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
 		wall.stats_text(), lawn_game.stats_text()]
 
@@ -909,3 +1160,4 @@ func _stats_text() -> String:
 func _exit_tree() -> void:
 	wall.close()
 	lawn_game.close()
+	for e in stress: e.close()

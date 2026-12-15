@@ -108,12 +108,14 @@ void Close() {
   g_sock = kNoSock;
 }
 
-bool SendFrame(const void* rgba, int w, int h, int pitch, uint32_t work_us, const void* state, uint32_t state_bytes) {
+bool SendFrame(const void* rgba, int w, int h, int pitch, uint32_t work_us, const void* state, uint32_t state_bytes,
+               const void* sound, uint32_t sound_bytes) {
   if (!On() || w <= 0 || h <= 0) return false;
   if (!state) state_bytes = 0;
-  const int kHead = 20;
+  if (!sound) sound_bytes = 0;
+  const int kHead = 24;
   static std::vector<char> buf;
-  buf.resize(kHead + size_t(w) * h * 4 + state_bytes);
+  buf.resize(kHead + size_t(w) * h * 4 + state_bytes + sound_bytes);
   const uint16_t w16 = uint16_t(w), h16 = uint16_t(h);
   std::memcpy(&buf[0], &kFrameMagic, 4);
   std::memcpy(&buf[4], &w16, 2);
@@ -121,9 +123,11 @@ bool SendFrame(const void* rgba, int w, int h, int pitch, uint32_t work_us, cons
   std::memcpy(&buf[8], &work_us, 4);
   std::memcpy(&buf[12], &g_seq, 4);
   std::memcpy(&buf[16], &state_bytes, 4);
+  std::memcpy(&buf[20], &sound_bytes, 4);
   for (int y = 0; y < h; ++y)
     std::memcpy(&buf[kHead + size_t(y) * w * 4], (const char*)rgba + size_t(y) * pitch, size_t(w) * 4);
   if (state_bytes) std::memcpy(&buf[kHead + size_t(w) * h * 4], state, state_bytes);
+  if (sound_bytes) std::memcpy(&buf[kHead + size_t(w) * h * 4 + state_bytes], sound, sound_bytes);
   if (!SendAll(buf.data(), buf.size())) { Close(); return false; }
   return true;
 }

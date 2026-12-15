@@ -37,6 +37,10 @@ const SPRITE_HEIGHTS := {
 
 var cell := 0.4                     # metres a screen cell (a pixel: an eighth)
 var px := 0.05
+var k := 1.0                        # heights: times this (the cell's size against 0.4 m)
+var pal: Array[Color] = []          # the C64's colours as our CRT++ screen has them: richer than the plain table
+var eye := Vector3.ZERO             # the rider's place, followed smoothly (first person: his sprite hops round the mower)
+var eye_set := false
 var cells: Array[MeshInstance3D] = []
 var cell_key := PackedInt32Array()
 var glyphs := {}                    # key -> ArrayMesh
@@ -51,6 +55,8 @@ var show_figures := true            # (off while nobody plays: the lawn waits em
 var scene_lawn := false             # the game is showing a lawn
 var scene_house := false            # ... or the house (the mower being borrowed)
 var figures := {}                   # sprite number -> its block figure
+var house_cells := PackedByteArray()   # ... each cell: 255 where the scene has drawn (40 x 25)
+var house_cells_changed := false
 var house_box := Rect2i()           # the house scene: the cells it is drawn in (grows as the scene draws)
 var passes := 0                     # the game's main loop count (it moves while the lawn is being played)
 var have_state := false
@@ -59,6 +65,9 @@ var have_state := false
 func _init(cell_size := 0.4) -> void:
 	cell = cell_size
 	px = cell / 8.0
+	k = cell / 0.4
+	for c in PAL:   # (owner 2026-12-15: "richer so they match our crt++ screen better")
+		pal.append(Color.from_hsv(c.h, minf(1.0, c.s * 1.5), minf(1.0, c.v * 1.12)))
 
 
 func _ready() -> void:
@@ -108,6 +117,10 @@ func _hash(a: int, b: int, c: int) -> float:
 # How tall (metres) a pixel of this character stands. kind: 1 a lit pixel of a one-colour character; multicolour:
 # 1 = the screen's colour 1, 2 = its colour 2, 3 = the cell's own colour. r: 0..1, the pixel's own chance.
 func _height(code: int, kind: int, r: float) -> float:
+	return _height1(code, kind, r) * k
+
+
+func _height1(code: int, kind: int, r: float) -> float:
 	match code:
 		0x73: return 0.11 + 0.11 * r                      # long grass
 		0x7B: return 0.025                                # cut grass
@@ -172,7 +185,7 @@ func _glyph_mesh(state: PackedByteArray, code: int, colour: int) -> ArrayMesh:
 	var heights := PackedFloat32Array()
 	var colours := PackedColorArray()
 	if multi:
-		var cols := [PAL[0], PAL[state[S_VIC + 0x22] & 15], PAL[state[S_VIC + 0x23] & 15], PAL[colour & 7]]
+		var cols := [pal[0], pal[state[S_VIC + 0x22] & 15], pal[state[S_VIC + 0x23] & 15], pal[colour & 7]]
 		heights.resize(32)
 		colours.resize(32)
 		for y in 8:
@@ -189,25 +202,25 @@ func _glyph_mesh(state: PackedByteArray, code: int, colour: int) -> ArrayMesh:
 		for x in 8:
 			var lit := (b >> (7 - x)) & 1
 			heights[y * 8 + x] = _height(code, 1, _hash(code, x, y)) if lit else 0.0
-			colours[y * 8 + x] = PAL[colour & 15]
+			colours[y * 8 + x] = pal[colour & 15]
 	return _columns_mesh(8, 8, px, px, heights, colours)
 
 
 func _sprite_mesh(state: PackedByteArray, n: int) -> ArrayMesh:
 	var multi := (state[S_VIC + 0x1C] >> n & 1) != 0
 	var table: Array = SPRITE_HEIGHTS.get(n, [0.0, 0.5, 0.5, 0.5])
-	var own := PAL[state[S_VIC + 0x27 + n] & 15]
+	var own := pal[state[S_VIC + 0x27 + n] & 15]
 	var at := S_SPRITES + n * 64
 	var heights := PackedFloat32Array()
 	var colours := PackedColorArray()
 	if multi:
-		var cols := [PAL[0], PAL[state[S_VIC + 0x25] & 15], own, PAL[state[S_VIC + 0x26] & 15]]
+		var cols := [pal[0], pal[state[S_VIC + 0x25] & 15], own, pal[state[S_VIC + 0x26] & 15]]
 		heights.resize(12 * 21)
 		colours.resize(12 * 21)
 		for y in 21:
 			for x in 12:
 				var kind := (state[at + y * 3 + x / 4] >> (6 - (x % 4) * 2)) & 3
-				heights[y * 12 + x] = table[kind]
+				heights[y * 12 + x] = table[kind] * k
 				colours[y * 12 + x] = cols[kind]
 		return _columns_mesh(12, 21, px * 2.0, px, heights, colours)
 	heights.resize(24 * 21)
@@ -215,7 +228,7 @@ func _sprite_mesh(state: PackedByteArray, n: int) -> ArrayMesh:
 	for y in 21:
 		for x in 24:
 			var lit := (state[at + y * 3 + x / 8] >> (7 - (x % 8))) & 1
-			heights[y * 24 + x] = table[2] if lit else 0.0
+			heights[y * 24 + x] = table[2] * k if lit else 0.0
 			colours[y * 24 + x] = own
 	return _columns_mesh(24, 21, px, px, heights, colours)
 
@@ -247,12 +260,17 @@ func take(state: PackedByteArray, delta: float) -> void:
 			for c in COLS:
 				if state[S_SCREEN + r * COLS + c] != 0x20:
 					var cell := Rect2i(c, r, 1, 1)
+					if house_cells.size() == 0: house_cells.resize(COLS * 25)
+					if house_cells[r * COLS + c] == 0:
+						house_cells[r * COLS + c] = 255
+						house_cells_changed = true
 					house_box = cell if house_box.size.x == 0 else house_box.merge(cell)
 	if not scene_lawn:
 		for n in 8:
 			sprites[n].visible = false
 			sprite_seen[n] = false
 		for f in figures.values(): f.node.visible = false
+		eye_set = false
 		return
 	var regs := state[S_VIC + 0x16] | state[S_VIC + 0x21] << 8 | state[S_VIC + 0x22] << 16 | state[S_VIC + 0x23] << 24
 	if regs != glyph_regs:   # (the screen's colours changed: another scene - every character is made again)
@@ -284,6 +302,10 @@ func take(state: PackedByteArray, delta: float) -> void:
 			sprite_at[n] = sprite_at[n].lerp(want, ease)
 		sprite_seen[n] = true
 		sprites[n].position = sprite_at[n]
+		if n == 0:   # (the eyes: a glide where the sprite hops - it changes sides of the mower with each turn)
+			if not eye_set or eye.distance_to(want) > px * 80.0: eye = want
+			else: eye = eye.lerp(want, 1.0 - exp(-delta * 6.0))
+			eye_set = true
 		if not on: continue
 		if figure:
 			_figure(state, n, delta)
@@ -298,7 +320,7 @@ func take(state: PackedByteArray, delta: float) -> void:
 
 # Where the rider sits (the hall's coordinates, on the ground): the middle of sprite 0.
 func rider() -> Vector3:
-	return global_position + sprite_at[0] + Vector3(12 * px, 0, 10.5 * px)
+	return global_position + eye + Vector3(12 * px, 0, 10.5 * px)
 
 
 # ---------------------------------------------------------------------------------------------------- the figures
@@ -330,12 +352,12 @@ func _limb(parent: Node3D, joint: Vector3, size: Vector3, colour: Color) -> Node
 func _person(hair: Color, shirt: Color, trousers: Color, hat: bool) -> Dictionary:
 	var root := Node3D.new()
 	add_child(root)
-	var skin := PAL[10]
+	var skin := pal[10]
 	var legs: Array[Node3D] = []
 	var arms: Array[Node3D] = []
 	for sx in [-1.0, 1.0]:
 		var leg := _limb(root, Vector3(sx * 0.11, 0.84, 0), Vector3(0.18, 0.76, 0.2), trousers)
-		_part(leg, Vector3(0.18, 0.09, 0.28), Vector3(0, -0.795, 0.04), PAL[9])
+		_part(leg, Vector3(0.18, 0.09, 0.28), Vector3(0, -0.795, 0.04), pal[9])
 		legs.append(leg)
 		var arm := _limb(root, Vector3(sx * 0.3, 1.42, 0), Vector3(0.13, 0.5, 0.16), shirt)
 		_part(arm, Vector3(0.13, 0.11, 0.16), Vector3(0, -0.555, 0), skin)
@@ -346,8 +368,8 @@ func _person(hair: Color, shirt: Color, trousers: Color, hat: bool) -> Dictionar
 	_part(root, Vector3(0.32, 0.09, 0.32), Vector3(0, 1.775, 0), hair)
 	_part(root, Vector3(0.32, 0.2, 0.08), Vector3(0, 1.665, -0.13), hair)
 	if hat:
-		_part(root, Vector3(0.56, 0.04, 0.56), Vector3(0, 1.8, 0), PAL[7])
-		_part(root, Vector3(0.3, 0.12, 0.3), Vector3(0, 1.87, 0), PAL[7])
+		_part(root, Vector3(0.56, 0.04, 0.56), Vector3(0, 1.8, 0), pal[7])
+		_part(root, Vector3(0.3, 0.12, 0.3), Vector3(0, 1.87, 0), pal[7])
 	return {"node": root, "legs": legs, "arms": arms, "phase": 0.0, "yaw": 0.0, "stride": 0.0, "last": Vector3.ZERO, "dog": false}
 
 
@@ -360,11 +382,11 @@ func _dog() -> Dictionary:
 		for sz in [1.0, -1.0]:
 			legs.append(_limb(root, Vector3(sx * 0.09, 0.32, sz * 0.24), Vector3(0.09, 0.32, 0.09), coat))
 		_part(root, Vector3(0.07, 0.12, 0.05), Vector3(sx * 0.09, 0.76, 0.4), coat)
-		_part(root, Vector3(0.045, 0.045, 0.02), Vector3(sx * 0.065, 0.62, 0.575), PAL[1])
+		_part(root, Vector3(0.045, 0.045, 0.02), Vector3(sx * 0.065, 0.62, 0.575), pal[1])
 	_part(root, Vector3(0.27, 0.27, 0.68), Vector3(0, 0.44, 0), coat)
 	_part(root, Vector3(0.26, 0.25, 0.27), Vector3(0, 0.6, 0.44), coat)
 	_part(root, Vector3(0.14, 0.11, 0.15), Vector3(0, 0.54, 0.63), coat)
-	_part(root, Vector3(0.06, 0.04, 0.03), Vector3(0, 0.5, 0.71), PAL[10])
+	_part(root, Vector3(0.06, 0.04, 0.03), Vector3(0, 0.5, 0.71), pal[10])
 	var tail := _limb(root, Vector3(0, 0.55, -0.33), Vector3(0.06, 0.3, 0.06), coat)
 	tail.rotation.x = 2.3
 	return {"node": root, "legs": legs, "arms": [tail], "phase": 0.0, "yaw": 0.0, "stride": 0.0, "last": Vector3.ZERO, "dog": true}
@@ -373,12 +395,12 @@ func _dog() -> Dictionary:
 # Sprite n as its figure: where the sprite is, turned the way it goes, stepping as far as it moves.
 func _figure(state: PackedByteArray, n: int, delta: float) -> void:
 	if not figures.has(n):
-		var own := PAL[state[S_VIC + 0x27 + n] & 15]
+		var own := pal[state[S_VIC + 0x27 + n] & 15]
 		match n:
-			0: figures[n] = _person(own, PAL[14], PAL[6], false)       # the rider: Gordon Bennett
+			0: figures[n] = _person(own, pal[14], pal[6], false)       # the rider: Gordon Bennett
 			2: figures[n] = _dog()
-			3: figures[n] = _person(own, PAL[3], PAL[8], false)        # Jim, whose mower it is
-			_: figures[n] = _person(PAL[15], PAL[5], PAL[9], true)     # the gardener
+			3: figures[n] = _person(own, pal[3], pal[8], false)        # Jim, whose mower it is
+			_: figures[n] = _person(pal[15], pal[5], pal[9], true)     # the gardener
 	var f: Dictionary = figures[n]
 	var node: Node3D = f.node
 	var at := sprite_at[n] + Vector3(12.0 * px, 0, 10.5 * px)

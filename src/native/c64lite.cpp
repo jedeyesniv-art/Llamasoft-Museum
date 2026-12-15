@@ -92,10 +92,12 @@ Timing g_time = kPal;
 reSID::SID g_sid;
 struct SidWrite { uint64_t cycle; uint8_t reg, value; };
 std::vector<SidWrite> g_sid_writes;   // this frame's, machine-time stamped
+uint8_t g_voices = 7;                  // the voices heard (bit 0: voice 1, ...; MuteVoices)
 void SidInit() {
   g_sid.set_chip_model(reSID::MOS6581);
   g_sid.set_sampling_parameters(g_time.clock, reSID::SAMPLE_RESAMPLE, 48000);
   g_sid.reset();
+  g_sid.set_voice_mask(reSID::reg4(g_voices));
   g_sid_writes.clear();
 }
 lr::Frame g_frame;
@@ -1477,6 +1479,13 @@ void Restore(const std::vector<uint8_t>& in) {
   std::memcpy(&g_sync_count, in.data() + sizeof g + sizeof g_clock + 4, sizeof g_sync_count);
 }
 void SetQuiet(bool quiet) { g_quiet = quiet; }
+void MuteVoices(uint8_t muted) {
+  const uint8_t heard = uint8_t(~muted & 7);
+  if (heard == g_voices) return;
+  g_voices = heard;
+  g_sid.set_voice_mask(reSID::reg4(g_voices));
+}
+
 void SyncSid() {
   for (int r = 0; r < 25; ++r) g_sid.write(reSID::reg8(r), g.sid[r]);
 }

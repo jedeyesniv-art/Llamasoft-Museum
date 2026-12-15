@@ -16,6 +16,8 @@ struct Tick {
   uint32_t buttons = 0;   // bit n = SDL_GamepadButton n
   int16_t axes[6] = {};   // SDL_GamepadAxis order; the triggers 0..32767
   uint16_t flags = 0;     // bit 0: a visitor is playing (else the pad is at rest); bit 1: hold (no frames run);
+                          // bits 2-4: the C64's voices 1-3 not heard; bit 5: the sound goes to the museum with
+                          // the pictures (SendFrame's sound), not to the speakers - the museum's recorder;
                           // bits 8-11 / 12-15: counters - when one changes, load / save the exhibit's start state
   uint8_t volume = 255;   // the game's sound, 0..255 (the museum: by how near the visitor is)
   uint8_t slot = 0;       // which state a load / save means: 0 the start (level 1, ready), 1.. the exhibit's others
@@ -29,8 +31,9 @@ void Close();
 // work_us: what the program spent on it (shown in the museum).
 // state: the game's own state for the museum's 3D exhibits (retro8: a C64's screen, colours, character shapes and
 // sprites - "C64S"), sent after the picture; null: none.
+// sound: the samples made since the last picture (stereo int16, the game's rate), after the state; null: none.
 bool SendFrame(const void* rgba, int w, int h, int pitch, uint32_t work_us, const void* state = nullptr,
-               uint32_t state_bytes = 0);
+               uint32_t state_bytes = 0, const void* sound = nullptr, uint32_t sound_bytes = 0);
 // Waits for the next tick (the newest, when several are waiting: *missed = how many were passed over).
 // False: the museum is gone.
 bool WaitTick(Tick* tick, int* missed = nullptr);

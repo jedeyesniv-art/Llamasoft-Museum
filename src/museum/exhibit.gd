@@ -12,6 +12,8 @@ var more_args := PackedStringArray()   # more for retro8's command line
 
 var tcp := StreamPeerTCP.new()
 var connected := false
+var asleep := false                 # no game running (the museum shows a recorded loop in its place): sleep / wake
+var taken := 0                      # pictures taken since the link came up
 var lost := false                   # the link has just gone (the game quit): read and cleared by the museum
 var next_try := 0.0
 var restart_at := -1.0
@@ -30,6 +32,9 @@ var hold := false                   # the game stands still
 var load_count := 0                 # +1: load the start state (userdata/exhibit_start.state)
 var save_count := 0                 # +1: save it
 var volume := 255
+var send_sound := false             # the game's sound comes here with the pictures (`sound`), not out of its speakers
+var sound := PackedByteArray()      # ... the samples that came with the last picture taken (stereo int16, 48 kHz)
+var mute_voices := 0                # the C64's voices not heard (bit 0: voice 1 ...): a tune replaced by a recording
 var slot := 0                       # which state a load / save means: 0 the start, 1.. the exhibit's others
 
 # the link's figures
@@ -68,12 +73,29 @@ func start_process() -> void:
 
 
 # The link's upkeep, once a frame: connects, and starts the game again when it has gone.
+# The game put away (its program closes when the link goes) and started again.
+func sleep() -> void:
+	asleep = true
+	connected = false
+	restart_at = -1.0
+	tcp.disconnect_from_host()
+
+
+func wake() -> void:
+	if not asleep: return
+	asleep = false
+	taken = 0
+	start_process()
+
+
 func poll() -> void:
+	if asleep: return
 	tcp.poll()
 	var st := tcp.get_status()
 	if st == StreamPeerTCP.STATUS_CONNECTED:
 		if not connected:
 			connected = true
+			taken = 0
 			tcp.set_no_delay(true)
 		return
 	var now := Time.get_ticks_msec() / 1000.0
@@ -103,7 +125,7 @@ func send_tick(buttons: int, axes: Array, playing: bool, hz: float) -> void:
 	tick.encode_u32(12, buttons)
 	for a in 6:
 		tick.encode_s16(16 + a * 2, axes[a])
-	tick.encode_u16(28, (1 if playing else 0) | (2 if hold else 0) | (load_count & 15) << 8 | (save_count & 15) << 12)
+	tick.encode_u16(28, (1 if playing else 0) | (2 if hold else 0) | (mute_voices & 7) << 2 | (32 if send_sound else 0) | (load_count & 15) << 8 | (save_count & 15) << 12)
 	tick.encode_u8(30, clampi(volume, 0, 255))
 	tick.encode_u8(31, slot)
 	tcp.put_data(tick)   # (a failure shows in the link's status: poll sees to it)
@@ -111,9 +133,9 @@ func send_tick(buttons: int, axes: Array, playing: bool, hz: float) -> void:
 
 # One picture off the link, if a whole header is there (the rest follows at once). Returns its tick number, or -1.
 func _take_frame() -> int:
-	if tcp.get_status() != StreamPeerTCP.STATUS_CONNECTED or tcp.get_available_bytes() < 20:
+	if tcp.get_status() != StreamPeerTCP.STATUS_CONNECTED or tcp.get_available_bytes() < 24:
 		return -1
-	var head: Array = tcp.get_data(20)
+	var head: Array = tcp.get_data(24)
 	if head[0] != OK: return -1
 	var hb: PackedByteArray = head[1]
 	if hb.decode_u32(0) != 0x4D415246:
@@ -134,6 +156,12 @@ func _take_frame() -> int:
 		state = sb[1]
 	else:
 		state = PackedByteArray()
+	var sound_bytes := hb.decode_u32(20)
+	if sound_bytes > 0:
+		var ab: Array = tcp.get_data(sound_bytes)
+		if ab[0] != OK: return -1
+		sound.append_array(ab[1])
+	taken += 1
 	picture_image.set_data(w, h, false, Image.FORMAT_RGBA8, pixels)
 	if pic_w != w or pic_h != h:
 		picture.set_image(picture_image)

@@ -4060,6 +4060,8 @@ int main(int argc, char** argv) {
   // listened to (the real pad is the museum's: the visitor may be walking with it).
   SDL_JoystickID exhibit_pad_id = 0;
   SDL_Joystick* exhibit_pad = nullptr;
+  bool exhibit_sound = false;      // the sound goes to the museum with the pictures (its recorder), not the speakers
+  std::vector<int16_t> exhibit_audio;
   bool exhibit_hold = false;       // the museum holds the game still (its start state, waiting for a visitor)
   int exhibit_load = -1, exhibit_save = -1;   // the tick's counters as last seen (-1: none yet)
   int exhibit_do = 0;              // 1: load the start state, 2: save it (at the loop's top)
@@ -4070,6 +4072,8 @@ int main(int argc, char** argv) {
     if (!exhibit::WaitTick(&t)) return false;
     fake_hz = t.hz > 1 ? t.hz : 60;
     exhibit_hold = t.flags & 2;
+    exhibit_sound = t.flags & 32;
+    if (emu::g_native && emu::g_m->ops == &emu::kOpsC64) c64lite::MuteVoices(uint8_t(t.flags >> 2 & 7));
     const int lc = t.flags >> 8 & 15, sc = t.flags >> 12 & 15;
     if (exhibit_load >= 0 && lc != exhibit_load) exhibit_do = 1;
     else if (exhibit_save >= 0 && sc != exhibit_save) exhibit_do = 2;
@@ -4283,7 +4287,8 @@ int main(int argc, char** argv) {
       emu::RunFrame();
       ++frame;
       auto& au = emu::Audio();
-      if (audio && !au.empty()) {
+      if (exhibit_sound && exhibit_audio.size() < 48000 * 2) exhibit_audio.insert(exhibit_audio.end(), au.begin(), au.end());
+      if (audio && !au.empty() && !exhibit_sound) {
         if (SDL_GetAudioStreamQueued(audio) > int(emu::SampleRate()) * 4 / 10) SDL_ClearAudioStream(audio);
         // locked: the game makes its sound at refresh / N frames a second, not its own rate - play it that much
         // slower / faster, nudged toward ~50 ms queued so it never runs dry or piles up
@@ -4448,7 +4453,9 @@ int main(int argc, char** argv) {
         ExhibitState(exhibit_state);
         if (out)
           exhibit::SendFrame(out->pixels, out->w, out->h, out->pitch, uint32_t((SDL_GetTicksNS() - t_work0) / 1000),
-                             exhibit_state.data(), uint32_t(exhibit_state.size()));
+                             exhibit_state.data(), uint32_t(exhibit_state.size()), exhibit_audio.data(),
+                             uint32_t(exhibit_audio.size() * sizeof(int16_t)));
+        exhibit_audio.clear();
         if (out && out != sf) SDL_DestroySurface(out);
         SDL_DestroySurface(sf);
       }

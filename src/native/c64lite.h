@@ -156,6 +156,9 @@ void Restore(const std::vector<uint8_t>& in);
 void SetQuiet(bool quiet);
 // After quiet frames that are kept (a skip): the SID given the registers as the game last wrote them.
 void SyncSid();
+// Voices not heard (bit 0: voice 1, bit 1: voice 2, bit 2: voice 3) - the museum silences a game's tune, where the
+// tune has voices of its own, to play a recording in its place. The game runs as ever.
+void MuteVoices(uint8_t muted);
 bool LoadState(const std::vector<uint8_t>& in);
 bool Jammed(uint16_t* pc);                            // the CPU met an undocumented opcode (an error)
 // The picture's characters as the raster fetched each row this frame (a game that rewrites rows the raster has passed -

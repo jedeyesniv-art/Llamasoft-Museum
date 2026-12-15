@@ -14,6 +14,10 @@ run/max_fps=0
 
 window/size/viewport_width=1920
 window/size/viewport_height=1080
+; (the recorder, record.tscn under Godot's movie writer: the loops' size)
+window/size/viewport_width.movie=960
+window/size/viewport_height.movie=720
+window/size/mode.movie=0
 window/size/mode=3
 window/vsync/vsync_mode=1
 

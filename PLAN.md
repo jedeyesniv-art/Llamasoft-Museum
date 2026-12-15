@@ -49,6 +49,46 @@
   tick's byte 31; --set=skip_intros=off for this exhibit) up to the lawn's first frames, so the floor stays a fresh
   lawn, empty of figures. Mowing: when the game leaves the lawn (a mower lost, the next lawn) the view turns to the
   house and comes back with it (_house_pose). First-time setup saves both states (about a minute).
+  Owner 2026-12-15 (second go): the lawn a fifth bigger (LAWN_CELL 0.48; heights and figures with it), its colours
+  richer (Lawn.pal: the C64 table with more saturation, to sit beside the CRT++ screens), the rider's eyes glide
+  (Lawn.eye: his sprite hops from one side of the mower to the other at each turn - the view flicked), and GETTING
+  OFF IS A PAUSE: the game is held where it is, figures and all; A carries on, X (F) = a fresh lawn. The house loop
+  only runs while no game is waiting. A game over (neither lawn nor house for 5 s) = a fresh lawn.
+  Owner 2026-12-15 (third go): THE HOUSE on the EAST flowing wall (the lawn's right: where the mower is taken; that
+  wall 11.5 m now, the west one back to 9), and THE LAWN'S MUSIC: the game's tune (voices 1 + 2; its effects are
+  voice 3 - mwenge's listing) is not heard (the tick's flags bits 2-4 -> c64lite::MuteVoices, reSID's voice mask)
+  and a recording plays over the lawn: Museum\country-gardens.mp3 (the folder git-ignored; without the file the
+  game's own tune stays). The file now: "Country Gardens", Alta Hill (piano), Edison 51169, recorded 1922-09-09
+  (archive.org edison-51169_01_8585) - the recording free in the US and the UK; the piece is Grainger's setting
+  (1918): free in the US, in copyright where the term is life + 70 (UK / EU) to the end of 2031. The other in
+  quarantine\museum-audio: the Folk Dance Band's morris tune, Cecil Sharp's arrangement, HMV B.9298 (1940s;
+  archive.org 78_country-gardens_folk-dance-band-cecil-sharp_gbia0511689b) - tune and arrangement free everywhere,
+  the recording free in the UK, not in the US (to the 2040s). WHICH SHIPS: the owner's call, not made yet.
+  Owed in res/credits.txt when the museum is more than a spike: Godot, the recording.
+  Owner 2026-12-15 (fourth go): the house CUT OUT to the cells its scene draws (screen.gdshader cut_out; no black
+  round it), standing on the floor, half as big again (19.5 m wide); the lawn 0.6 m further from the z = 18
+  columns (LAWN_AT z 11.4); the four columns round the lawn dressed as VOXEL TREES (main.gd _tree: bark, a crown,
+  the white column going on up out of it).
+  Frame rate, measured 2026-12-15 (4K, RTX 5070 Ti; --x=notrees,nossao,nomsaa,noglow switch parts off, the stats
+  line has the render times): the hall draws in 5.8 ms of GPU time (the trees 0.2 of it, SSAO 0.5, MSAA 0.7),
+  0.5 ms CPU. The walking view's missing frames were the museum WAITING for the wall game's picture with nobody
+  playing (up to 6.5 ms; Gridrunner's title runs slow): it only waits for a game being played now (120 fps).
+  HOW MANY LIVE GAMES (owner 2026-12-15, watching --stress=N: "very heavy, 2-3 max"): the hall carries two or
+  three running games, no more. So: SLEEPING SCREENS - a screen nobody is near shows a RECORDED LOOP of its game,
+  the CRT++ look baked in (owner: "so it's less heavy"), with its sound; coming near starts the real game.
+  - The recorder: `record.bat [game id]` -> Museum\loops\<game id>.ogv (Ogg Theora, 960 x 720, 60 a second; Esc
+    ends it). src/museum/record.tscn + record.gd under Godot's own movie writer (no outside encoder; the film's
+    size = project.godot's viewport size for the "movie" feature): the game through the exhibit link, its SOUND
+    too (the tick's flags bit 5: the samples come with each picture - the frame's header is 24 bytes now - and go
+    through Godot's mixer into the film). Paced to 60 a second by hand (the movie writer itself runs flat out:
+    136% of real time measured). RECORD FROM TITLE SCREEN TO TITLE SCREEN: the real game starts on its title.
+  - The hall: the wall sleeps when its loop file is there (main.gd _wall_upkeep): the loop on the wall (its light
+    in the room, its sound by distance), no game running; within WAKE_AT (13 m) of the mark the game is started
+    and its first pictures take the loop's place; SLEEP_AFTER (20 s) beyond SLEEP_AT (18 m) with nobody playing,
+    the game is closed and the loop returns. Exhibit.sleep / wake. --x=noloops: no loops.
+  - Now in Museum\loops: gridrunner_c64_native.ogv, a 30 s PLACEHOLDER by the scripted player (not title to
+    title). Not done: the swap at the loop's end (it swaps as soon as the game is up); more than one screen (the
+    wall only - main.gd is still written round one wall and one lawn); the lawn's game still runs all the time.
 - Not yet: the game's sound comes from retro8 itself (not from the screen's place); no VR; walls are not solid beyond
   the hall's bounds, columns and the flowing walls; shared memory / in-process hosting instead of TCP; the screen's
   own CRT look. Found: Gridrunner C64 native takes ~7 ms a frame on its TITLE screen (1.5 ms in play) - pictures
