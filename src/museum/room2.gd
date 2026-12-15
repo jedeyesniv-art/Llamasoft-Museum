@@ -201,7 +201,12 @@ func _build(vault_x: float, ze: float) -> void:
 		var far := rng.randf_range(60.0, 1300.0) * (0.35 + 0.65 * rng.randf())
 		var dir := Vector3(cos(round) * sqrt(1.0 - up * up), up, sin(round) * sqrt(1.0 - up * up))
 		var size := far * rng.randf_range(0.0016, 0.0042)
-		stars.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * size), Vector3(middle.x, 0, mid_z) + dir * far))
+		var at := Vector3(middle.x, 0, mid_z) + dir * far
+		# (some stray down into the first hall - kept, owner 2026-12-15: "really cool" - but none in the space before
+		# the Gridrunner wall: its screen is 16.6 m wide at the hall's north end, z = -32, played from 17 m back)
+		if absf(at.x) < 10.5 and at.y < 15.0 and at.z > -33.0 and at.z < 6.0:
+			size = 0.0
+		stars.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * size), at))
 		var tint := Color(0.7, 0.8, 1.0).lerp(Color(1.0, 0.85, 0.95), rng.randf()) * rng.randf_range(0.5, 1.6)
 		stars.set_instance_color(i, tint)
 	var sky := MultiMeshInstance3D.new()
