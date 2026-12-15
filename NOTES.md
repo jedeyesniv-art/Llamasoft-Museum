@@ -1883,6 +1883,22 @@ module, Deflex V's bat and ball, 3D Labyrinth's corridor.
 - Covers: tools/demo_covers.py (Blitzkrieg's from play: its title is a page of text; the Spectrum's framed red).
   Icons: tools/mosaic_icons.py (the bomber; Sid on his grey, as Ratman on his floor; Chico).
 
+## Superdeflex: the pad and the intro (2026-12-15, owner: "not smooth at all yet, the intro sprites are jerky"; "I
+for info, let's map that to X"; the level "up/down and lock it in with enter"; side helpers "like our other deflexes")
+- The llama (GOSUB 1900: two frames, 6 rows tall, a cell a step ~every 7 frames; a frame takes BASIC ~3 frames to
+  PRINT): glided as the cell view's second thing (sdfx_view.cpp Llama) in the title (5510 / 5530), the friendly llama
+  (1500) and the name entry (3700). While one frame is being printed the last whole one is drawn and the new one's
+  cells hidden - which needed more than the cell view's 24 cells a thing (now 80, Obj::kMaxGlyphs).
+- Title, level, instructions' end all wait in GOSUB 2500; told apart by the GOSUB stack (SdfxCaller: ERR_SP + 2, 3
+  bytes a call - line, statement - most recent first; sticky while a GOSUB / RETURN is under way, or the button table
+  flickered and dropped a held key). Title (8010): A = ENTER, X = I. Level (8040): SdfxPickLevel - up / down 1-9 (the
+  native draws it in its screen at the "1 TO 9" row's column 8, red; every version in the side bar), A types the
+  digit (held 30 frames: the music reads a key once a note).
+- Side helpers (SdfxHelpers, Enhanced): M's "\" left (LB / A), N's "/" right (RB / B) - the bat as the game prints it
+  in front of Sid, the bounce he takes (it flips after). Play's lines only (not 1500-1999: the title runs the llama).
+- Tests: --padbtn now takes up / down / left / right. Window pictures (--winshot) count the display's frames (the
+  monitor's rate), presses the game's 50 Hz ones.
+
 ## The credits page (2026-12-15, owner: "a credits page with history and context ... a full accounting of where
 everything comes from")
 - res/credits.txt (copied beside the launcher by the build; plain text to edit: "# " title, "## " heading, "### " a

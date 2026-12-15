@@ -2079,6 +2079,7 @@ void LzTitleStep(float sy, int pdy) {
 
 int BxScreen();
 bool MamaPickHolds();   // (the map's pick a square: a route drawn or slides under way - Y / B are its own then)
+int SdfxCaller();
 ScreenPad CurrentScreenPad() {
   ScreenPad sp;
   if (!g_ver || !emu::CanPeek()) return sp;
@@ -2260,13 +2261,23 @@ ScreenPad CurrentScreenPad() {
     // tools/basic_list.py; the line running is PPC, system variable 23621). Neither reads a joystick.
     const int line = emu::Peek(23621) | emu::Peek(23622) << 8;
     if (game == "super_deflex") {
-      // Its title and level question both wait in GOSUB 2500 (music: a key read once a note, 0.2-0.4 s): A = ENTER
-      // then 1 - from the title, past it to level 1; at the question ENTER is passed over (the keyboard's 1-9 pick
-      // others). In play (from line 200; 510 reads the key): N puts a "/" in front of Sid, M a "\" - "\" on LB / A /
-      // X / left, "/" on RB / B / right, as Deflex V's. Its INPUT pages, "PRESS ENTER" (7720) and a name for the
-      // table (3720: letters on the keyboard): A = ENTER.
+      // Its title, level question and the instructions' last page all wait in GOSUB 2500 (music: a key read once a
+      // note, 0.2-0.4 s - so a key is held 30 frames), told apart by who called it (SdfxCaller). The title (8010):
+      // A = ENTER, X = I (the instructions: owner 2026-12-15). The level (8040: 1-9, a digit taken at once): up /
+      // down pick it, A enters it (SdfxPickLevel). In play (from line 200; 510 reads the key): N puts a "/" in front
+      // of Sid, M a "\" - "\" on LB / A / X / left, "/" on RB / B / right, as Deflex V's (SdfxHelpers shows them).
+      // Its INPUT pages, "PRESS ENTER" (7720) and a name for the table (3720: letters on the keyboard): A = ENTER.
       if (line >= 2500 && line < 3000) {
-        static const PadKey k[] = {{kPadA, 0, 0, 30, "\r1"}};
+        const int caller = SdfxCaller();
+        if (caller == 8040) {   // (SdfxPickLevel does this screen's keys)
+          static const PadKey k[] = {{0, 0, 0, 0}};
+          return {k, 0, kPadA | kPadUp | kPadDown};
+        }
+        if (caller == 8010) {
+          static const PadKey k[] = {{kPadA, RETROK_RETURN, 0, 30}, {kPadX, RETROK_i, 0, 30}};
+          return {k, 2, kPadA | kPadX};
+        }
+        static const PadKey k[] = {{kPadA, RETROK_RETURN, 0, 30}};
         return {k, 1, kPadA};
       }
       if (line >= 200 && line < 2500) {
@@ -2440,6 +2451,56 @@ void DeflexHelpers(SDL_Renderer* ren, const SDL_FRect& pic, int ww, int wh) {
   }
 }
 
+// Superdeflex's (owner 2026-12-15: "like our other deflexes"): in play (lines 200-2499, not 1500-1999) the bat each side's buttons
+// put in front of Sid - M's "\" left (LB / A), N's "/" right (RB / B), as the game draws them (the bounce he takes,
+// before it flips) - and at the level question (SdfxPickLevel) the level chosen and the buttons.
+extern int g_sdfx_level;
+extern bool g_sdfx_picking;
+void SdfxHelpers(SDL_Renderer* ren, const SDL_FRect& pic, int ww, int wh) {
+  if (!g_ver || std::string(g_ver->game) != "super_deflex" || !emu::CanPeek()) return;   // (the level: any version)
+  const int line = emu::Peek(23621) | emu::Peek(23622) << 8;
+  const float side = pic.x;
+  if (side < wh / 12.f) return;   // (no room: the picture fills the width)
+  SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
+  if (g_sdfx_picking) {
+    const std::string lines[2][3] = {{"LEVEL", std::to_string(g_sdfx_level), pads::Say("^ v")},
+                                     {pads::Say("{A}"), "START", ""}};
+    for (int s = 0; s < 2; ++s) {
+      const float cx = s == 0 ? side / 2.f : ww - side / 2.f;
+      const float unit = std::max(1.f, std::floor(std::min(wh / 110.f, side * 0.85f / pixfont::TextWidth("LEVEL", 1.f))));
+      float y = wh / 2.f - unit * 22.f;
+      for (int k = 0; k < 3; ++k) {
+        const float u = s == 0 && k == 1 ? unit * 3.f : unit;
+        if (!lines[s][k].empty())
+          pixfont::Text(ren, lines[s][k], cx, y, u, s == 0 && k == 1 ? pixfont::Col{1.f, 0.35f, 0.3f}
+                                                                       : pixfont::Col{1.f, 1.f, 1.f}, 1.f);
+        y += u * 12.f;
+      }
+    }
+    return;
+  }
+  // (the bats: Enhanced, as Deflex V's; in play's lines - not the llama's 1500-1999, which the title runs too)
+  if (line < 200 || line >= 2500 || (line >= 1500 && line < 2000) || !emu::Enhanced()) return;
+  static const uint8_t kBats[2][8] = {{0x80, 0x40, 0x20, 0x10, 0x08, 0x04, 0x02, 0x01},    // "\" (LB / A: M)
+                                      {0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80}};   // "/" (RB / B: N)
+  const std::string labels[2] = {pads::Say("{LB} / {A}"), pads::Say("{RB} / {B}")};
+  const float px = std::floor(std::min(side * 0.6f, wh * 0.3f) / 8.f);
+  if (px < 1) return;
+  const float unit = std::max(1.f, std::floor(std::min(wh / 110.f, side * 0.85f / pixfont::TextWidth(labels[0], 1.f))));
+  for (int s = 0; s < 2; ++s) {
+    const float cx = s == 0 ? side / 2.f : ww - side / 2.f, cy = wh / 2.f;
+    const float x0 = std::floor(cx - px * 4), y0 = std::floor(cy - px * 4);
+    SDL_SetRenderDrawColor(ren, 200, 200, 210, 150);
+    for (int r = 0; r < 8; ++r)
+      for (int c = 0; c < 8; ++c)
+        if (kBats[s][r] & (0x80 >> c)) {
+          const SDL_FRect d{x0 + c * px, y0 + r * px, px, px};
+          SDL_RenderFillRect(ren, &d);
+        }
+    pixfont::Text(ren, labels[s], cx, y0 - unit * 12.f, unit, pixfont::Col{1.f, 1.f, 1.f}, 1.f);
+  }
+}
+
 // A number picked at a BASIC game's INPUT with the stick (owner 2026-12-14): typed at the prompt, up / down step it -
 // deleted and typed again, held: repeating - and A enters it. Each picker keeps its last number for next time.
 //   Deflex V's skill (line 3010: 1 = expert - 20 = easy, from 10).
@@ -2500,6 +2561,64 @@ void PickNumbers(uint32_t pad_held) {
   }
 }
 
+// Superdeflex: the line that GOSUBed into its music wait (2500-2999, where the title, the level question and the
+// instructions' end wait for a key): the GOSUB stack from ERR_SP up (the ROM's GO SUB: 2 bytes the error address,
+// then each call's line - 2 bytes - and statement, most recent first). Not found (a GOSUB or RETURN under way):
+// the last one found.
+int SdfxCaller() {
+  static int last = 0;
+  if (!emu::CanPeek()) return last;
+  const int sp = emu::Peek(23613) | emu::Peek(23614) << 8;
+  for (int k = 0, a = sp + 2; k < 8 && a + 2 < 0x10000; ++k, a += 3) {
+    const int line = emu::Peek(uint16_t(a)) | emu::Peek(uint16_t(a + 1)) << 8;
+    if (line >= 10000) return last;   // (the stack's end marker: 0x3E00 and above)
+    if (line < 2500 || line >= 3000) return last = line;
+  }
+  return last;
+}
+
+// Superdeflex's level question (8040: "WHICH LEVEL WILL YOU ENTER ON 1 TO 9", INKEY$ - a digit is the answer at once):
+// up / down step a number (owner 2026-12-15) - shown beside the question (native: in its screen, at column 8 of the
+// "1 TO 9" row; both: in the side bar, SdfxHelpers) - and A types it. It keeps its last number for next time.
+int g_sdfx_level = 1;
+bool g_sdfx_picking = false;
+void SdfxPickLevel(uint32_t pad_held) {
+  static uint32_t last = 0;
+  static int typed_at = -1, repeat_at = 0;
+  const uint32_t pressed = pad_held & ~last;
+  last = pad_held;
+  g_sdfx_picking = g_ver && std::string(g_ver->game) == "super_deflex" && emu::CanPeek() && [] {
+    const int line = emu::Peek(23621) | emu::Peek(23622) << 8;
+    return line >= 2500 && line < 3000 && SdfxCaller() == 8040;
+  }();
+  if (!g_sdfx_picking) { typed_at = -1; return; }
+  if (typed_at >= 0 && g_frame_now < typed_at + 40) return;   // (typed: until BASIC has taken it)
+  int step = 0;
+  if (pressed & (kPadUp | kPadDown)) step = (pressed & kPadUp) ? 1 : -1, repeat_at = g_frame_now + 20;
+  else if ((pad_held & (kPadUp | kPadDown)) && g_frame_now >= repeat_at)
+    step = (pad_held & kPadUp) ? 1 : -1, repeat_at = g_frame_now + 8;
+  g_sdfx_level = std::clamp(g_sdfx_level + step, 1, 9);
+  if (emu::g_native) {   // (in its screen: the "1 TO 9" row's column 8, the digit in the game's font; CLS clears it)
+    uint8_t* ram = zxlite::RamW();
+    static const uint8_t kOne[6] = {'1', ' ', 'T', ';', ' ', '9'};
+    for (int row = 0; row < 24; ++row) {
+      bool here = true;
+      for (int c = 0; c < 6 && here; ++c) here = zxlite::CellShows(row * 32 + c, kOne[c]);
+      if (!here) continue;
+      uint8_t b[8];
+      zxlite::Glyph(uint8_t('0' + g_sdfx_level), b);
+      for (int r = 0; r < 8; ++r)
+        ram[0x4000 + ((row & 0x18) << 8) + (r << 8) + ((row & 7) << 5) + 8] = b[r];
+      ram[0x5800 + row * 32 + 8] = (ram[0x5800 + row * 32 + 8] & 0x38) | 0x42;   // (red ink, bright)
+      break;
+    }
+  }
+  if (pressed & kPadA) {
+    g_keys.push_back({g_frame_now + 1, int('0' + g_sdfx_level), 30});
+    typed_at = g_frame_now;
+  }
+}
+
 // Blitzkrieg's two questions (line 6100: GET A$, 1-5 - a digit is the answer at once, nothing shown till then): up /
 // down step a number shown at the cursor (ours, in screen RAM; the game prints its own answer over it), A types it.
 // Which question: they come in turn (line 10's GOSUB 6000: the difficulty, then the entry level - every game). Each
@@ -2536,6 +2655,7 @@ void PickDigit(uint32_t pad_held) {
 uint32_t PadKeyPresses(uint32_t pad_held) {
   PickNumbers(pad_held);
   PickDigit(pad_held);
+  SdfxPickLevel(pad_held);
   static const PadKey* table = nullptr;
   static unsigned key = 0;
   static uint16_t addr = 0;
@@ -3620,12 +3740,12 @@ int main(int argc, char** argv) {
       const std::string n = v.substr(c1 + 1, c2 == std::string::npos ? std::string::npos : c2 - c1 - 1);
       g_fns.push_back({std::atoi(v.substr(0, c1).c_str()), n == "start" ? kStartKey : kFire,
                        c2 == std::string::npos ? 6 : std::atoi(v.substr(c2 + 1).c_str())});
-    } else if (a.rfind("--padbtn=", 0) == 0) {   // F:a|b|x|y|lb|rb[:len] - a pad button held (raw, before its binding)
+    } else if (a.rfind("--padbtn=", 0) == 0) {   // F:a|b|x|y|lb|rb|start|up|down|left|right[:len] - a pad button held
       const std::string v = val("--padbtn=");
       const auto c1 = v.find(':'), c2 = v.find(':', c1 + 1);
       const std::string n = v.substr(c1 + 1, c2 == std::string::npos ? std::string::npos : c2 - c1 - 1);
       const int bi = n == "a" ? 0 : n == "b" ? 1 : n == "x" ? 2 : n == "y" ? 3 : n == "lb" ? 4 : n == "rb" ? 5
-                     : n == "start" ? 8 : -1;
+                     : n == "start" ? 8 : n == "up" ? 16 : n == "right" ? 17 : n == "down" ? 18 : n == "left" ? 19 : -1;
       if (bi < 0) { std::fprintf(stderr, "unknown pad button in %s\n", a.c_str()); return 1; }
       g_padbtns.push_back({std::atoi(v.substr(0, c1).c_str()), bi,
                            c2 == std::string::npos ? 6 : std::atoi(v.substr(c2 + 1).c_str())});
@@ -4287,6 +4407,7 @@ int main(int argc, char** argv) {
       if (use_crt) crt::DrawPicture(ren, tex, dst, float(tw / sc), float(th / sc));   // (finer: supersampled)
       else SDL_RenderTexture(ren, tex, nullptr, &dst);
       DeflexHelpers(ren, dst, ww, wh);
+      SdfxHelpers(ren, dst, ww, wh);
     }
     (void)crt_scene;
     if (ml_paused) {   // (the picture stays as it stopped; a dark band across the middle with the word)
