@@ -1,0 +1,447 @@
+"""The smoke run: every game in the collection started the way a test can start it, its pictures saved and compared
+with the approved ones (owner 2026-12-15: the safety net for the shared-code clean-up and every polish pass after).
+
+  python -I tools/smoke_all.py                 run everything that can run without a window
+  python -I tools/smoke_all.py --only amc,lz    only checks whose name contains one of these
+  python -I tools/smoke_all.py --windows       also the checks that need a window (they take the screen a moment)
+  python -I tools/smoke_all.py --bless [names] the pictures of the last run become the approved ones (all, or these)
+  python -I tools/smoke_all.py --twice         run each check twice: says which ones don't repeat themselves
+
+Each check runs with its own --userdata under logs\\smokeall\\ (never the owner's saves). A check FAILS when the
+program crashed, ended early, didn't say what it must say, or a picture is missing / (nearly) black. Against the
+approved pictures (tests\\golden\\, git-ignored: they are pictures of the games) a picture is SAME, CHANGED (how many
+pixels, a diff picture beside it) or NEW (none approved yet). Exact checks are the headless ones that run the same
+every time; the window ones are compared loosely (only the share of lit pixels); the synths that follow the music's
+timing only have to draw something (DRAWN). Real pads are switched off for the tests (NO_PADS).
+
+Coverage: the launcher's tiles (llamasoft.exe --list-tiles) and retro8's versions (retro8.exe --list) each have a
+check here or a reason they can't (SKIP below: Steam games are never started by tests; some programs have no test
+mode yet). A tile with neither is reported as UNCOVERED - add a check when adding a game.
+
+Results: a table on the screen, logs\\smokeall\\report.txt, logs\\smokeall\\sheet.png (every picture).
+"""
+import argparse
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+B = os.path.join(ROOT, 'build')
+OUT = os.path.join(ROOT, 'logs', 'smokeall')
+GOLDEN = os.path.join(ROOT, 'tests', 'golden')
+
+# Tiles no check covers, and why (the coverage report lists them as skipped, not uncovered).
+# A real pad plugged in must not play the tests (it did: Defender 2 read the owner's pad): SDL's pad drivers off.
+NO_PADS = {k: '0' for k in ('SDL_JOYSTICK_RAWINPUT', 'SDL_JOYSTICK_HIDAPI', 'SDL_XINPUT_ENABLED', 'SDL_JOYSTICK_WGI',
+                            'SDL_DIRECTINPUT_ENABLED', 'SDL_JOYSTICK_GAMEINPUT')}
+
+# retro8 versions not run, and why
+SKIP_VERSION = {
+}
+SKIP = {
+    'neon': 'no test mode (ReXGlue program)',
+    'neon_rev': 'a Steam game under our hook',
+    'lightshow': 'no headless mode (its synths in windows)',
+    'deflex': 'a Windows program (pcvm): no test mode',
+    'hover_bovver_2': 'a Windows program (pcvm): no test mode',
+    'grpp': "Frogacuda's Gridrunner++: no test mode",
+    'mino_rescue_vr': 'VR',
+}
+SKIP_PREFIX = {'mino_': 'touchHLE: no headless mode', 'more_': 'a link'}
+
+
+class Check:
+    def __init__(self, name, tile, cmd, shots, expect=(), timeout=300, min_lit=0.0, exact=True, window=False,
+                 env=None, log_arg=False, judge=None):
+        self.name, self.tile, self.cmd, self.expect = name, tile, cmd, expect
+        self.shots = shots            # [(frame label, path)]: pictures the program saves
+        self.timeout, self.min_lit, self.exact, self.window, self.env = timeout, min_lit, exact, window, env
+        self.log_arg = log_arg        # the program writes its log only with --log=<file>
+        self.judge = judge            # judge(text) -> (ok, note) or None: an extra pass rule on the log
+
+
+def o(*p):
+    return os.path.join(OUT, *p)
+
+
+def ud(name):
+    return '--userdata=' + o('ud', name)
+
+
+def shot_args(name, frames):
+    """--shot=F:<bmp> for each frame; returns (args, shots)."""
+    args, shots = [], []
+    for f in frames:
+        p = o('shots', f'{name}@{f}.bmp')
+        args.append(f'--shot={f}:{p}')
+        shots.append((str(f), p))
+    return args, shots
+
+
+def retro8_versions():
+    r = subprocess.run([os.path.join(B, 'retro8.exe'), '--list'], capture_output=True, text=True, cwd=ROOT)
+    out = []
+    for line in (r.stdout + r.stderr).splitlines():
+        m = re.match(r'^([a-z0-9_]+)\s+(.*?)\s+\[(.+)\]$', line)
+        if m:
+            out.append((m.group(1), m.group(2), m.group(3)))
+    return out
+
+
+def tiles():
+    f = o('tiles.txt')
+    subprocess.run([os.path.join(B, 'llamasoft.exe'), '--list-tiles=' + f], cwd=ROOT)
+    out = []
+    for line in open(f, encoding='utf-8', errors='replace'):
+        parts = line.rstrip('\n').split('\t')
+        if len(parts) >= 4:
+            out.append((parts[0], parts[1], parts[2], parts[3].split()))
+    return out
+
+
+def play_rate(text, need=49.5):
+    """llamatron.exe / tripatron.exe: play reached at full rate (their 'drawn N frames/s while playing' lines)."""
+    rates = re.findall(r'drawn ([0-9.]+) frames/s while playing', text)
+    if not rates:
+        return False, 'never reached play'
+    r = float(rates[-1])
+    return r >= need, f'play at {r} frames/s'
+
+
+def make_checks(versions):
+    c = []
+    # The 8-bit games (retro8: native and emulated), each the same way: the title, fire twice, a while later.
+    for vid, title, image in versions:
+        if vid in SKIP_VERSION:
+            continue
+        a, s = shot_args(vid, (400, 1490))
+        c.append(Check(vid, None, [os.path.join(B, 'retro8.exe'), '--game=' + vid, '--headless', '--frames=1500',
+                                   ud(vid), '--press=500:b:10', '--press=700:b:10'] + a, s))
+    # Llamasoft on the Atari (llamatron.exe): tools/atari/smoke_all.ps1's scripts, into play.
+    atari = [
+        ('llamatron', 'llamatron', 'TRON1MEG.PRG', '--press=150:j1fire --press=3000:j0fire', 3600, 'play'),
+        ('andes_attack_st', 'andes_attack_st', 'ANDES.BOY', '--press=300:ga:5 --press=600:ga:1500 --press=600:gl0@1:1500', 2600, 'play'),
+        ('defender_2', 'defender_2', 'DEFENDR2.PRG', '--press=1600:ga:3 --press=1900:ga:3 --press=1950:grt:600', 2700, 'play'),
+        ('hardcore', 'hardcore', 'HARDCORE.PRG', '--press=600:ga:5 --press=1500:ga:800 --press=1500:gl0@0.3:800', 2600, 'play'),
+        ('photon_storm', 'photon_storm', 'PHOTON.YAK', '--press=1500:ga:5 --press=1700:gl0@0.9:600 --press=1700:ga:600', 2500, 'play'),
+        ('rmc_st/ste', 'rmc_st', 'REVSTE1M.TOS', ' '.join(f'--press={f}:ga:5' for f in range(300, 2000, 300)) + ' --press=2100:gl0@1:1000 --press=2100:grt:1000', 3200, 'play'),
+        ('rmc_st/tt', 'rmc_st', 'REVTT.TOS', ' '.join(f'--press={f}:ga:5' for f in range(300, 2000, 300)) + ' --press=2100:gl0@1:1000 --press=2100:grt:1000', 3200, 'play'),
+        ('llamazap', 'llamazap', 'LLAMAZAP.PRG', ' '.join(f'--press={f}:ga:3' for f in range(300, 4500, 300)) + ' --press=4500:ga:2000 --press=4600:gl0@1:800', 6600, 'runs'),
+    ]
+    for name, tile, prog, presses, frames, kind in atari:
+        n = name.replace('/', '_')
+        a, s = shot_args(n, (frames - 10,))
+        c.append(Check(name, tile, [os.path.join(B, 'llamatron.exe'), '--headless', '--program=' + prog, ud(n),
+                                    '--log=' + o('logs', n + '.log'), *presses.split(), f'--frames={frames}'] + a, s,
+                       expect=('starting ' + prog,), log_arg=True, judge=play_rate if kind == 'play' else None))
+    # Trip-A-Tron and Colourspace ST (tripatron.exe, the same machine)
+    trip = os.path.join(B, 'lightsynth', 'Trip-A-Tron', 'tripatron.exe')
+    stick = ' '.join(f'--press={1700 + 100 * i}:gl{deg}@0.8:90' for i, deg in enumerate(range(0, 360, 45)))
+    for name, prog, presses in (('trip_a_tron', 'TRIP.PRG', '--press=1500:mleft:5 --press=1600:ga:5 ' + stick),
+                                ('colourspace_st', 'YAK.PRG', '--press=1500:ga:5 ' + stick)):
+        a, s = shot_args(name, (2490,) if name == 'colourspace_st' else (2100, 2490))   # (Colourspace ST: drawn late)
+        c.append(Check(name, name, [trip, '--headless', '--program=' + prog, ud(name), '--log=' + o('logs', name + '.log'),
+                                    '--music=' + test_music(), *presses.split(), '--frames=2500'] + a, s, log_arg=True,
+                       exact=True if name == 'trip_a_tron' else None))
+    # Defender 2000 (d2k.exe on its Virtual Jaguar)
+    a, s = shot_args('defender_2000', (600, 1990))
+    c.append(Check('defender_2000', 'defender_2000',
+                   [os.path.join(B, 'd2k.exe'), os.path.join(ROOT, 'Atari', 'Defender 2000 (1996).jag'), '--headless',
+                    '--frames=2000', ud('defender_2000'), '--press=900:b', '--press=1100:b', '--press=1300:b'] + a, s))
+    # Super Gridrunner (sgr.exe: ST, Amiga)
+    for ed, extra in (('st', []), ('amiga', ['--amiga'])):
+        n = 'super_gridrunner_' + ed
+        a, s = shot_args(n, (2390,))
+        c.append(Check('super_gridrunner/' + ed, 'super_gridrunner',
+                       [os.path.join(B, 'sgr.exe'), '--headless', *extra, '--frames=2400', ud(n),
+                        '--log=' + o('logs', n + '.log'), '--press=900:ga:5', '--press=1200:ga:5'] + a, s, log_arg=True))
+    # The light synths (Lightsynth fold)
+    # (instruments: nothing on the screen until they are played - a beat to listen to, the stick moved round)
+    music = '--music=' + test_music()
+    moves = [f'--joy={300 + 120 * i}:{d}:100' for i, d in enumerate('r d l u rd lu f r'.split())]
+    for name, exe, play in (('psychedelia', 'psychedelia.exe', moves), ('colourspace', 'colourspace.exe', moves),
+                            ('vlm', 'vlm.exe', []), ('vlm2', 'vlm2.exe', [])):
+        a, s = shot_args(name, (700, 1490))
+        c.append(Check(name, name, [os.path.join(B, 'lightsynth', exe), '--headless', '--frames=1500', ud(name),
+                                    music, *play] + a, s, exact=True if name == 'vlm' else None))   # (the rest follow the music's timing)
+    # The Tempest Collection's programs (tools/tempest/smoke_test.py's checks)
+    t = os.path.join(B, 'tempest')
+    jag = os.path.join(ROOT, 'Tempest', 'Tempest 2000 (1994).jag')
+    a, s = shot_args('t2k_jaguar', (2290,))
+    c.append(Check('t2k/jaguar', 't2k', [os.path.join(t, 't2k.exe'), jag, '--headless', '--frames=2300', ud('t2k'),
+                                         '--set=remaster=0', *[f'--press={f}:b' for f in (400, 600, 800, 1000, 1500)]] + a,
+                   s, expect=('loaded',), timeout=900, min_lit=0.10))
+    a, s = shot_args('txk_vita', (1890,))
+    c.append(Check('txk/vita', 'txk', [os.path.join(t, 'txk.exe'), '--headless', '--frames=1900', ud('txk')] + a, s,
+                   timeout=900, exact=False))
+    for g in ('t2k/native', 't2500'):
+        n = g.replace('/', '_')
+        pic = o('shots', n + '@win1800.bmp')
+        env = {'T2KN_WINDOW': '960x720', 'T2KN_WINSHOT': '1800:' + pic,
+               'T2KN_PRESS': ','.join(f'{150 * i}:fire' for i in range(1, 13))}
+        c.append(Check(g, g.split('/')[0], [os.path.join(t, 't2k_native.exe'), jag, ud(n), '--quit-after=45']
+                       + (['--t2500'] if g == 't2500' else []), [('win1800', pic)], expect=('winshot 1800',),
+                       min_lit=0.10, exact=None if g == 't2500' else False, window=True, env=env))
+    pic = o('shots', 't3k@win3700.bmp')
+    c.append(Check('t3k', 't3k', [os.path.join(t, 't3k.exe'), '--check', '--fine-check-limit=600', '--winsize=960x720',
+                                  ud('t3k'), '--winshot=3700:' + pic], [('win3700', pic)],
+                   expect=('Native selected level',), min_lit=0.08, exact=False, window=True))
+    # The launcher itself, in each view
+    for view in ('grid', 'mosaic', 'list', 'strip'):
+        pic = o('shots', f'launcher_{view}@90.bmp')
+        c.append(Check('launcher/' + view, None, [os.path.join(B, 'llamasoft.exe'), '--set=view=' + view,
+                                                  '--set=fullscreen=0', '--shot=' + pic], [('90', pic)],
+                       min_lit=0.05, exact=False, window=True))
+    return c
+
+
+def test_music():
+    """A made-up beat (120 bpm: a thump and a rising tone, 30 s) for the light synths to listen to."""
+    import math
+    import struct
+    import wave
+    p = o('music.wav')
+    if not os.path.exists(p):
+        rate, frames = 44100, []
+        for i in range(rate * 30):
+            t = i / rate
+            beat = t % 0.5
+            v = math.sin(2 * math.pi * 60 * t) * math.exp(-beat * 18) * 0.8
+            v += math.sin(2 * math.pi * (220 + 110 * (t % 4)) * t) * 0.25
+            s = int(max(-1, min(1, v)) * 30000)
+            frames.append(struct.pack('<hh', s, s))
+        with wave.open(p, 'wb') as w:
+            w.setnchannels(2)
+            w.setsampwidth(2)
+            w.setframerate(rate)
+            w.writeframes(b''.join(frames))
+    return p
+
+
+def blank(img):
+    """True when the picture is one flat colour (nothing drawn), however bright."""
+    from PIL import ImageStat
+    return max(ImageStat.Stat(img).stddev) < 1.0
+
+
+def lit(img):
+    h = img.convert('L').histogram()
+    return sum(h[24:]) / max(1, sum(h))
+
+
+def golden_path(check, label):
+    return os.path.join(GOLDEN, f'{check.name.replace("/", "_")}@{label}.png')
+
+
+def compare(check, label, path):
+    """'SAME' / 'CHANGED n%' / 'NEW' (and a diff picture), with the picture's lit share."""
+    from PIL import Image, ImageChops
+    img = Image.open(path).convert('RGB')
+    share = -1.0 if blank(img) else lit(img)   # (-1: one flat colour, nothing drawn)
+    g = golden_path(check, label)
+    if not os.path.exists(g):
+        return share, 'NEW'
+    ref = Image.open(g).convert('RGB')
+    if check.exact is None:   # (pictures that follow the music's timing: only that something is drawn)
+        return share, 'DRAWN'
+    if not check.exact:
+        ls = lit(ref)
+        return share, 'SAME' if abs(ls - share) < 0.05 else f'CHANGED (lit {ls:.0%} -> {share:.0%})'
+    if ref.size != img.size:
+        return share, f'CHANGED (size {ref.size} -> {img.size})'
+    diff = ImageChops.difference(ref, img)
+    if not diff.getbbox():
+        return share, 'SAME'
+    n = diff.convert('L').point(lambda v: 255 if v else 0).histogram()[255]
+    mask = diff.convert('L').point(lambda v: 255 if v else 0)
+    out = img.copy()   # the changed pixels in magenta
+    out.paste((255, 0, 255), mask=mask)
+    out.save(o('shots', f'{check.name.replace("/", "_")}@{label}.diff.png'))
+    return share, f'CHANGED ({n / (img.size[0] * img.size[1]):.2%} of pixels)'
+
+
+def run(check):
+    for _, p in check.shots:
+        if os.path.exists(p):
+            os.remove(p)
+    log = o('logs', check.name.replace('/', '_') + ('.out' if check.log_arg else '.log'))
+    t0 = time.time()
+    note, ok = '', True
+    try:
+        with open(log, 'w') as f:
+            r = subprocess.run(check.cmd, stdout=f, stderr=subprocess.STDOUT, cwd=ROOT, timeout=check.timeout,
+                               env=dict(os.environ, **NO_PADS, **(check.env or {})))
+        code = r.returncode
+    except subprocess.TimeoutExpired:
+        code, ok, note = None, False, f'timed out after {check.timeout} s'
+    text = ''
+    for p in (log, o('logs', check.name.replace('/', '_') + '.log')):
+        if os.path.exists(p):
+            text += open(p, errors='replace').read()
+    if ok and code not in (0, None):
+        ok, note = False, f'exit code {code}'
+    if ok and re.search(r'CRASH|unhandled exception|Assertion failed', text):
+        ok, note = False, 'crashed'
+    if ok and (m := re.search(r'ended after (\d+) frames', text)) and check.cmd and any(
+            a.startswith('--frames=') and int(m.group(1)) < int(a[9:]) for a in check.cmd):
+        ok, note = False, f'ended early at frame {m.group(1)}'
+    for e in check.expect:
+        if ok and e not in text:
+            ok, note = False, f'never said "{e}"'
+    if ok and check.judge:
+        ok, note = check.judge(text)
+    pics = []
+    for label, p in check.shots:
+        if not os.path.exists(p):
+            if ok:
+                ok, note = False, f'no picture {label}'
+            pics.append((label, p, None, 'MISSING'))
+            continue
+        share, verdict = compare(check, label, p)
+        if share < 0 and ok:
+            ok, note = False, f'picture {label} blank (one colour)'
+        elif share < check.min_lit and ok:
+            ok, note = False, f'picture {label} nearly black ({share:.1%} lit)'
+        pics.append((label, p, share, verdict))
+    return check, ok, note, pics, time.time() - t0
+
+
+def sheet(results):
+    from PIL import Image, ImageDraw
+    cells = [(c.name + '@' + label, p) for c, _, _, pics, _ in results for label, p, share, _ in pics if share is not None]
+    if not cells:
+        return
+    w, h, cols = 320, 240, 8
+    rows = (len(cells) + cols - 1) // cols
+    s = Image.new('RGB', (w * cols, (h + 14) * rows), (20, 20, 20))
+    d = ImageDraw.Draw(s)
+    for i, (label, p) in enumerate(cells):
+        x, y = (i % cols) * w, (i // cols) * (h + 14)
+        im = Image.open(p).convert('RGB')
+        im.thumbnail((w, h))
+        s.paste(im, (x + (w - im.size[0]) // 2, y + 14 + (h - im.size[1]) // 2))
+        d.text((x + 2, y + 1), label[:52], fill=(230, 230, 230))
+    s.save(o('sheet.png'))
+
+
+def bless(names):
+    """The last run's pictures become the approved ones."""
+    os.makedirs(GOLDEN, exist_ok=True)
+    from PIL import Image
+    n = 0
+    for f in sorted(os.listdir(o('shots'))):
+        if not f.endswith('.bmp'):
+            continue
+        stem = f[:-4]
+        if names and not any(x in stem for x in names):
+            continue
+        Image.open(o('shots', f)).convert('RGB').save(os.path.join(GOLDEN, stem + '.png'))
+        n += 1
+    print(f'{n} pictures approved (tests\\golden)')
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--only', default='')
+    ap.add_argument('--windows', action='store_true')
+    ap.add_argument('--bless', nargs='*')
+    ap.add_argument('--twice', action='store_true')
+    ap.add_argument('--jobs', type=int, default=max(2, (os.cpu_count() or 4) // 2))
+    a = ap.parse_args()
+    if a.bless is not None:
+        bless(a.bless)
+        return 0
+    if os.path.isdir(OUT):
+        shutil.rmtree(OUT)
+    for d in ('ud', 'shots', 'logs'):
+        os.makedirs(o(d), exist_ok=True)
+
+    versions = retro8_versions()
+    checks = make_checks(versions)
+    tile_list = tiles()
+    # coverage
+    covered = {c.tile for c in checks} | {vid for vid, _, _ in versions if vid not in SKIP_VERSION}
+    v_tiles = {vid: t for t, _, _, vs in tile_list for vid in vs}
+    uncovered, skipped = [], []
+    for tid, kind, target, vs in tile_list:
+        if kind == 'versions':
+            missing = [v for v in vs if v not in covered]
+            if missing:
+                uncovered.append(f'{tid} ({", ".join(missing)})')
+        elif tid in covered:
+            continue
+        elif kind in ('steam', 'link', 'notyet'):
+            skipped.append(f'{tid}: {kind}')
+        elif tid in SKIP:
+            skipped.append(f'{tid}: {SKIP[tid]}')
+        elif any(tid.startswith(p) for p in SKIP_PREFIX):
+            skipped.append(f'{tid}: {next(r for p, r in SKIP_PREFIX.items() if tid.startswith(p))}')
+        else:
+            uncovered.append(tid)
+
+    if a.only:
+        want = a.only.split(',')
+        checks = [c for c in checks if any(w in c.name for w in want)]
+    if not a.windows:
+        checks = [c for c in checks if not c.window]
+    print(f'{len(checks)} checks, {a.jobs} at a time', flush=True)
+
+    results = []
+    with ThreadPoolExecutor(max_workers=a.jobs) as ex:
+        heads = [c for c in checks if not c.window]
+        for r in ex.map(run, heads):
+            results.append(r)
+            print(line(r), flush=True)
+    for c in checks:   # windows: one at a time
+        if c.window:
+            r = run(c)
+            results.append(r)
+            print(line(r), flush=True)
+
+    flaky = []
+    if a.twice:
+        first = {c.name: [p for _, p, _, _ in pics] for c, _, _, pics, _ in results}
+        keep = {}
+        for c, _, _, pics, _ in results:
+            for label, p, share, _ in pics:
+                if share is not None:
+                    keep[p] = open(p, 'rb').read()
+        with ThreadPoolExecutor(max_workers=a.jobs) as ex:
+            for c, ok, note, pics, _ in ex.map(run, [c for c in checks if not c.window]):
+                for label, p, share, _ in pics:
+                    if p in keep and (not os.path.exists(p) or open(p, 'rb').read() != keep[p]):
+                        flaky.append(f'{c.name}@{label}')
+
+    sheet(results)
+    report = [line(r) for r in results]
+    failed = [r for r in results if not r[1]]
+    changed = [f'{r[0].name}@{label}: {v}' for r in results for label, _, _, v in r[3] if v.startswith('CHANGED')]
+    new = sum(1 for r in results for *_, v in r[3] if v == 'NEW')
+    report += ['', f'{len(results) - len(failed)} passed, {len(failed)} failed; {len(changed)} pictures changed, '
+               f'{new} new (no approved picture yet)']
+    if changed:
+        report += ['changed:'] + ['  ' + x for x in changed]
+    if flaky:
+        report += ['not the same twice (compare loosely):'] + ['  ' + x for x in flaky]
+    report += ['', f'coverage: {len(tile_list)} tiles, {len(versions)} retro8 versions']
+    report += ['UNCOVERED: ' + x for x in uncovered] or ['every tile has a check or a reason']
+    report += ['skipped: ' + x for x in skipped]
+    report += [f'skipped: {v} (retro8): {why}' for v, why in SKIP_VERSION.items()]
+    open(o('report.txt'), 'w').write('\n'.join(report) + '\n')
+    print('\n'.join(report[len(results):]))
+    print(f'(report: logs\\smokeall\\report.txt, pictures: logs\\smokeall\\sheet.png)')
+    return 1 if failed or uncovered else 0
+
+
+def line(r):
+    c, ok, note, pics, secs = r
+    v = ', '.join(f'{label} {verdict}' for label, _, _, verdict in pics)
+    return f'{"ok  " if ok else "FAIL"} {c.name:36s} {secs:5.0f}s  {note or v}' + (f'  [{v}]' if note and v else '')
+
+
+if __name__ == '__main__':
+    sys.exit(main())

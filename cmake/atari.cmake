@@ -68,7 +68,7 @@ add_executable(llamatron WIN32
   src/atari/settings_menu.cpp
   src/atari/lsmenu.cpp
   src/atari/blmenu.cpp
-  src/atari/d2k/pixfont.cpp
+  src/pixfont.cpp
   src/atari/steam.cpp
   src/atari/external.cpp
   src/atari/preview.cpp
@@ -100,10 +100,15 @@ endif()
 configure_file(res/atari/d2k.rc.in ${CMAKE_BINARY_DIR}/d2k.rc @ONLY)
 add_executable(d2k WIN32
   ${CMAKE_BINARY_DIR}/d2k.rc
-  src/atari/d2k/main.cpp src/atari/d2k/host.cpp src/atari/d2k/settings.cpp src/atari/d2k/volume.cpp src/atari/d2k/runlog.cpp src/atari/d2k/menu.cpp
-  src/atari/d2k/pixfont.cpp src/atari/d2k/d2k_menu.cpp src/atari/d2k/controls.cpp src/atari/d2k/traps.cpp src/atari/d2k/gpulog.cpp
+  src/atari/d2k/main.cpp src/atari/d2k/host.cpp src/atari/d2k/volume.cpp src/atari/d2k/menu.cpp
+  src/atari/d2k/d2k_menu.cpp src/atari/d2k/traps.cpp src/atari/d2k/gpulog.cpp
   src/atari/d2k/jagsurvey.cpp src/atari/d2k/d2k.cpp src/atari/d2k/d2k_bonus.cpp src/atari/d2k/d2k_stars.cpp src/atari/d2k/perf.cpp src/atari/d2k/sampler.cpp src/atari/d2k/xbr.cpp
-  src/atari/d2k/crt.cpp src/atari/d2k/crt_menu.cpp)
+  src/atari/d2k/crt_menu.cpp
+  # the shared kit (src/): the same files the launcher and retro8 use. D2K keeps its own menu, crt_menu (on that
+  # menu) and volume (its levels from llamatron.exe's command line) until the menus are one.
+  src/settings.cpp src/runlog.cpp src/pixfont.cpp src/controls.cpp src/crt.cpp)
+# (its own folder first for its own headers - menu.h, crt_menu.h, volume.h - then src/ for the shared ones)
+target_include_directories(d2k PRIVATE ${CMAKE_SOURCE_DIR}/src/atari/d2k ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(d2k PRIVATE vj_core SDL3::SDL3-static)
 target_compile_definitions(d2k PRIVATE _CRT_SECURE_NO_WARNINGS _USE_MATH_DEFINES)
 if(WIN32)

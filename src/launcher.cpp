@@ -1263,7 +1263,7 @@ bool SDLCALL MessageHook(void*, MSG* msg) {
 }  // namespace
 
 int main(int argc, char** argv) {
-  std::string shot, autostart, disc_test, disc_shots;
+  std::string shot, autostart, disc_test, disc_shots, list_tiles;
   bool disc_testing = false;
   std::vector<std::string> sets;
   int select_arg = -1, menu_test = 0;
@@ -1283,6 +1283,7 @@ int main(int argc, char** argv) {
     else if (a.rfind("--game-menu-at=", 0) == 0) game_menu_at = std::atof(a.c_str() + 15);
     else if (a == "--steam-button") steam_button_arg = true;
     else if (a.rfind("--set=", 0) == 0) sets.push_back(a.substr(6));   // key=value, in memory only (tests)
+    else if (a.rfind("--list-tiles=", 0) == 0) list_tiles = a.substr(13);
     else if (a.rfind("--catalogue=", 0) == 0) {   // the catalogue and its problems to a file, then quit (checks)
       std::ofstream(fs::path(a.substr(12)), std::ios::binary) << catalogue::Dump();
       return catalogue::Check().empty() ? 0 : 2;
@@ -1304,12 +1305,23 @@ int main(int argc, char** argv) {
   fs::create_directories(udir);
   // A log (userdata/logs/launcher.log; the last run's kept): what happened around a game - found, its menu, ended.
   // Not in tests (--autostart / --shot read stderr themselves).
-  if (autostart.empty() && shot.empty() && disc_test.empty()) runlog::Start(udir, "launcher");
+  if (autostart.empty() && shot.empty() && disc_test.empty() && list_tiles.empty()) runlog::Start(udir, "launcher");
   settings::SetDefaultText(kDefaults);
   settings::Load((udir / "launcher_settings.txt").string());
   SeedCollectionSettings(base);
   for (const std::string& kv : sets)
     if (const size_t eq = kv.find('='); eq != std::string::npos) settings::Set(kv.substr(0, eq), kv.substr(eq + 1));
+  if (!list_tiles.empty()) {   // every tile and its versions / editions, then quit (tools/smoke_all.py's coverage)
+    static const char* const kKind[] = {"versions", "program", "steam", "notyet", "link"};
+    std::ofstream f(fs::path(list_tiles), std::ios::binary);
+    for (const Game& g : MakeGames(base)) {
+      f << g.id << '\t' << kKind[int(g.kind)] << '\t' << g.target << '\t';
+      for (const auto* v : g.versions) f << v->id << ' ';
+      for (const Game::Edition& e : g.editions) f << e.id << ' ';
+      f << '\n';
+    }
+    return 0;
+  }
 
   SDL_Window* win = SDL_CreateWindow(collection::kName, 1280, 720, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
   SDL_Renderer* ren = win ? SDL_CreateRenderer(win, nullptr) : nullptr;

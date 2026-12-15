@@ -306,16 +306,8 @@ const std::vector<Version>& All() {
       // Native (emulation++): the same tape's program on our 6502 in c64lite (the real ROMs); joystick port 2.
       {"voidrunner_c64_native", "voidrunner", "Voidrunner (Commodore 64)", System::C64,
        {"Gridrunner/Voidrunner_C64_EN.zip"}, {}, false, {}, true, 2, /*pal_only*/ true},
-      // Super Gridrunner on the Amiga (the Oracle crack's disk: its intro, then s-gridrunner), in PUAE on its built-in
-      // AROS Kickstart: the reference for our own Amiga (sgr.exe plays the ST version). An A600 (ECS, 2M chip, PAL):
-      // AROS doesn't boot in 0.5M, and with less than 2M its LoadSeg turns s-gridrunner down ("file is not
-      // executable"); the intro is skipped (AmigaWithoutIntro: it calls Kickstart 1.3's ROM). Its game
-      // ("super_gridrunner") has no launcher panel: retro8 --game=sgr_amiga only.
-      // The mouse plays (as the ST's): the stick moves it, fire = its left button, Start = the right.
-      {"sgr_amiga", "super_gridrunner", "Super Gridrunner (Amiga, emulated)", System::Amiga,
-       {"Gridrunner/super-gridrunner-amiga.zip", "Super Grid Runner.adf"},
-       {{"puae_model", "A600OG"}, {"puae_kickstart", "aros"}, {"puae_video_standard", "PAL"}},
-       false, {}, false, 1, /*pal_only*/ true},
+      // (sgr_amiga, Super Gridrunner on PUAE, dropped 2026-12-15 (owner): the core isn't built here and the tile runs
+      // sgr.exe's own Amiga. The System::Amiga support stays for now.)
   };
   return v;
 }

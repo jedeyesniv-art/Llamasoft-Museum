@@ -422,6 +422,11 @@ void SetModeDefault(int def, int max_mode) {
   g_mode_default = def;
   g_mode_max = max_mode;
 }
+double g_psy_length = 0.2, g_psy_trails = 0.2;   // (0.4 / 0.9 until owner 2026-12-14: "less aggressive")
+void SetPsyDefaults(double length, double trails) {
+  g_psy_length = length;
+  g_psy_trails = trails;
+}
 int Mode() { return !g_state ? 0 : g_mode == 2 && !g_mix_state ? 1 : g_mode; }
 
 // Defaults: the owner's tuning on the ST (crt.cpp defaults version 4; CRT++ version 1, the shared values).
@@ -444,8 +449,8 @@ void LoadSettings() {
   p.colour[1] = get("crt_contrast", 0.35);
   p.colour[2] = get("crt_temperature", 0.3);
   Psy& q = g_psy;
-  q.length = get("crt_psy_length", 0.2);   // (0.4 / 0.9 until owner 2026-12-14: "less aggressive")
-  q.trails = get("crt_psy_trails", 0.2);
+  q.length = get("crt_psy_length", g_psy_length);
+  q.trails = get("crt_psy_trails", g_psy_trails);
   q.zoom = get("crt_psy_zoom", 0.25);
   q.twist = get("crt_psy_twist", 0);
   q.hue = get("crt_psy_hue", 0.66);

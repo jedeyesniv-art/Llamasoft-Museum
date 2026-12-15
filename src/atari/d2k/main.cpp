@@ -478,6 +478,7 @@ int main(int argc, char** argv) {
   // (The window's icon: the exe's own, res/d2k.rc.)
   SDL_Window* win = SDL_CreateWindow("Defender 2000", win_w, win_h, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
   // SDL's GPU renderer (D3D12) for the CRT shaders; the default renderer if it isn't available (no CRT then).
+  crt::SetPsyDefaults(0.3, 0.1);   // (the owner's tuning for Defender 2000, 2026-12-14; the shared crt's otherwise)
   SDL_Renderer* ren = crt::CreateRenderer(win);
   // fullscreen once the renderer exists (owner 2026-12-14: it never started fullscreen - set before the GPU renderer
   // was made on the window, it was lost; retro8 / sgr.exe / llamatron.exe set it after)

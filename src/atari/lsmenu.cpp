@@ -9,7 +9,7 @@
 #include <cstdlib>
 #include <vector>
 
-#include "d2k/pixfont.h"   // (the same file as the Lightsynth / Tempest pixfont)
+#include "../pixfont.h"   // (src/pixfont, the shared kit: the same file as the Lightsynth / Tempest pixfont)
 #include "settings.h"   // Llamatron's: numbers
 
 namespace lsmenu {

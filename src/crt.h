@@ -18,6 +18,9 @@ void Shutdown();
 // The program's default mode when the settings have no "crt" line, and the highest it offers (T3K: 0 and 1, CRT+
 // only; T2K: 2 and 2). Call before LoadSettings.
 void SetModeDefault(int def, int max_mode);
+// The program's own CRT++ trail defaults when the settings have none (crt_psy_length / crt_psy_trails; the shared
+// 0.2 / 0.2 otherwise; Defender 2000: 0.3 / 0.1, the owner's tuning). Call before LoadSettings.
+void SetPsyDefaults(double length, double trails);
 bool Available();
 int Mode();          // 0 off (or unavailable), 1 CRT+, 2 CRT++ (trails, colour bleed, more glow)
 void LoadSettings(); // rereads the settings (cheap: call once a frame)

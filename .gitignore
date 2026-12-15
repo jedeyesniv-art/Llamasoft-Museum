@@ -70,3 +70,6 @@ reference/
 /third_party/strawberry/
 /third_party/dxc/
 /build_vita3k/
+
+# The smoke run's approved pictures (tools/smoke_all.py): pictures of the games
+/tests/golden/

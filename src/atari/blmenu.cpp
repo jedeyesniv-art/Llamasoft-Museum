@@ -11,7 +11,7 @@
 #include <functional>
 #include <string>
 
-#include "d2k/pixfont.h"   // (the same file as src/pixfont)
+#include "../pixfont.h"   // (src/pixfont: the shared kit)
 
 namespace blmenu {
 namespace {

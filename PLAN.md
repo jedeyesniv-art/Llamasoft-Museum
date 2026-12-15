@@ -1,5 +1,19 @@
 # The Bootleg Llamasoft Collection - plan
 
+## Robustness first, then polish, then porting (owner 2026-12-15)
+- Taken stock 2026-12-15: ~290k lines of our own code, ~15 programs started by the launcher, the shared files copied
+  up to 6 times across the folds, little test coverage. Owner's order: (1) the smoke run + the shared kit NOW, (2) back
+  to the per-game polish passes, (3) LATER the porting work (Linux first, then Android): each program also as a
+  library with an entry point (desktop keeps its exes), a small platform layer (from Lightsynth's mac_proc.h), shaders
+  cross-compiled (SDL_shadercross: DXIL + SPIR-V + Metal), CMake presets, PORTING.md. Tempest / Lightsynth programs
+  ported without touching their sources where possible (else in their originals first). New code stays portable.
+- (1) DONE 2026-12-15: tools/smoke_all.py (102 checks, every tile covered or skipped with a reason; baseline approved
+  in tests\golden); D2K on the shared settings / runlog / pixfont / controls / crt (crt::SetPsyDefaults keeps its
+  0.3 / 0.1 trails), llamatron on the shared pixfont; 10 copied files removed. Smoke run: all SAME after.
+- Found on the way: retro8's sgr_amiga row needed the PUAE core, not built here (the tile runs sgr.exe): dropped
+  (owner 2026-12-15). Next for the kit (when worth it): D2K's menu (an older copy of src/menu) onto the shared one; llamatron's crt has
+  per-game looks the shared crt lacks.
+
 ## Where we are (2026-12-06)
 - Project set up: decisions in CLAUDE.md, local git initialised (nothing committed yet - owner asks).
 - Foundation done: C:\Gridrunner's tracked source copied in (git archive of 66fdb2c), SDL copied, vice-libretro
