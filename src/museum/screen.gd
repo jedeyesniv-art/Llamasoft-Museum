@@ -1,0 +1,244 @@
+# One game on a screen in the hall (2026-12-15: the exhibits list - main.gd keeps them in `screens`): the screen's
+# place, the game program behind it (exhibit.gd), its recorded loop, its sound and its panel.
+#
+# The hall carries two or three running games, so a screen is one of three things:
+#   SOUND   nobody near: the loop's SOUND alone, from the screen's place (an arcade's noise as you walk), the
+#           picture standing still where the film was left
+#   FILM    the loop's film plays, its sound put in step with it: only for the few screens main.gd picks (near,
+#           and in front of the visitor - a film costs the hall's frame rate: ten at once, even small, lost a
+#           frame in ten)
+#   LIVE    the visitor at the screen (and the hall has a game to spare - main.gd's say): the real game is started,
+#           its first pictures take the film's place; left alone for SLEEP_AFTER seconds it is closed again
+# A loop is Museum\loops\<game id>.ogv (record.bat); its sound is taken out of it into <game id>.ogg the first time
+# (Ogg pages copied as they are), so it can play from a point in the room without the film being decoded.
+# A screen without a loop is dark until woken - except one made `always_live` (the big wall with no film yet).
+extends Node3D
+
+const Exhibit := preload("res://exhibit.gd")
+
+const SLEEP_AFTER := 20.0
+const WAKE_DWELL := 0.5             # (walking along a row of screens starts none of them)
+
+var game_id := ""
+var title := ""
+var year := ""
+var w := 3.2                        # metres
+var h := 2.4
+var big := false                    # the wall: seats, the room's light, the floor's mirror
+var wake_at := 2.2                  # metres from its mark: nearer for WAKE_DWELL seconds (the big wall: at once),
+                                    # the real game is started (if the hall allows)
+var sleep_at := 7.0                 # ... further than this, nobody playing: it is closed after SLEEP_AFTER
+var film_at := 26.0                 # the film can play within this of the screen (the sound always does)
+var near_for := 0.0                 # seconds the visitor has stood by the mark
+var spot_off := 3.5                 # the mark where the pad is: this far in front
+var cut_black := false              # the picture's black left to the wall (Headbangers Heaven on the white wall)
+
+var exhibit: Exhibit
+var material: ShaderMaterial
+var film: VideoStreamPlayer         # null: no loop
+var sound: AudioStreamPlayer3D      # the loop's sound, here in the room
+var live := false                   # the game's own picture is on the screen
+var always_live := false
+var filming := false
+var away := 0.0
+var length := 0.0                   # the loop's, seconds
+var shown: Texture2D                # what the screen shows now (the mirror in the floor follows the wall's)
+
+
+func setup(game: String, port: int, userdata: String, loops_dir: String, more := PackedStringArray()) -> void:
+	game_id = game
+	exhibit = Exhibit.new(game, port, userdata, "" if big else "960x720", more)
+	exhibit.asleep = true
+	material = ShaderMaterial.new()
+	material.shader = load("res://screen.gdshader") as Shader
+	material.set_shader_parameter("picture", exhibit.picture)
+	material.set_shader_parameter("cut_black", cut_black)
+	shown = exhibit.picture
+	var quad := QuadMesh.new()
+	quad.size = Vector2(w, h)
+	var mi := MeshInstance3D.new()
+	mi.mesh = quad
+	mi.material_override = material
+	add_child(mi)
+	if not big and not cut_black:   # a dark frame behind a hung screen
+		var frame := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(w + 0.12, h + 0.12, 0.08)
+		frame.mesh = box
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.04, 0.04, 0.045)
+		m.roughness = 0.5
+		frame.material_override = m
+		frame.position = Vector3(0, 0, -0.05)
+		add_child(frame)
+	# the mark on the floor where the pad is
+	var mark := MeshInstance3D.new()
+	var disc := CylinderMesh.new()
+	disc.top_radius = 1.1 if big else 0.55
+	disc.bottom_radius = disc.top_radius
+	disc.height = 0.02
+	mark.mesh = disc
+	var mm := StandardMaterial3D.new()
+	mm.albedo_color = Color(0.05, 0.05, 0.055)
+	mm.roughness = 0.6
+	mark.material_override = mm
+	mark.position = Vector3(0, -position.y + 0.011, spot_off)
+	add_child(mark)
+	_panel()
+	_loop(loops_dir)
+
+
+# The panel beside the screen: the year and the title.
+func _panel() -> void:
+	if title == "": return
+	var label := Label3D.new()
+	label.text = (year + "\n" if year != "" else "") + title
+	label.font_size = 96 if big else 44
+	label.pixel_size = 0.0025
+	label.modulate = Color(0.1, 0.1, 0.11)
+	label.outline_size = 0
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.width = w / label.pixel_size
+	label.shaded = true
+	# under the screen's left corner, at reading height
+	label.position = Vector3(-w / 2.0, -h / 2.0 - 0.12, 0.01)
+	label.offset = Vector2(0, 0)
+	add_child(label)
+
+
+func _loop(dir: String) -> void:
+	var ogv := dir.path_join(game_id + ".ogv")
+	if not FileAccess.file_exists(ogv): return
+	var ogg := dir.path_join(game_id + ".ogg")
+	if not FileAccess.file_exists(ogg) or FileAccess.get_modified_time(ogg) < FileAccess.get_modified_time(ogv):
+		_sound_out_of(ogv, ogg)
+	var stream := VideoStreamTheora.new()
+	stream.file = ogv
+	film = VideoStreamPlayer.new()
+	film.stream = stream
+	film.loop = true
+	film.visible = false            # (its picture is the screen's, not a rectangle on the glass)
+	film.volume_db = -80.0          # (its sound comes from `sound`, in the room)
+	add_child(film)
+	film.play()
+	filming = true
+	if FileAccess.file_exists(ogg):
+		var s := AudioStreamOggVorbis.load_from_file(ogg)
+		if s != null:
+			s.loop = true
+			length = s.get_length()
+			sound = AudioStreamPlayer3D.new()
+			sound.stream = s
+			sound.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+			sound.unit_size = 14.0 if big else 4.0
+			sound.max_distance = 70.0 if big else 30.0
+			sound.panning_strength = 1.4
+			add_child(sound)
+			sound.play()
+
+
+# The film's sound into a file of its own: the Vorbis stream's Ogg pages, copied as they are.
+func _sound_out_of(ogv: String, ogg: String) -> void:
+	var d := FileAccess.get_file_as_bytes(ogv)
+	var out := PackedByteArray()
+	var serial := -1
+	var i := 0
+	while i + 27 <= d.size() and d.decode_u32(i) == 0x5367674F:
+		var segs := d[i + 26]
+		var n := 0
+		for k in segs: n += d[i + 27 + k]
+		var end := i + 27 + segs + n
+		if end > d.size(): break
+		var s := d.decode_u32(i + 14)
+		if serial < 0 and n >= 7 and d[i + 27 + segs] == 1 and d.slice(i + 28 + segs, i + 34 + segs).get_string_from_ascii() == "vorbis":
+			serial = s
+		if s == serial: out.append_array(d.slice(i, end))
+		i = end
+	if out.size() == 0: return
+	var f := FileAccess.open(ogg, FileAccess.WRITE)
+	if f == null: return
+	f.store_buffer(out)
+	f.close()
+
+
+func centre() -> Vector3:
+	return global_position
+
+
+func normal() -> Vector3:
+	return global_transform.basis.z
+
+
+# Where the visitor stands to play (on the floor).
+func spot() -> Vector3:
+	var p := global_position + normal() * spot_off
+	return Vector3(p.x, 0, p.z)
+
+
+func start_live() -> void:
+	if exhibit.asleep: exhibit.wake()
+
+
+# The visitor wants this game started: by its mark long enough.
+func wants_waking() -> bool:
+	return exhibit.asleep and (always_live or near_for >= (0.0 if big else WAKE_DWELL))
+
+
+# Once a frame. `near`: the visitor's distance from the mark; `film_ok`: its film may play (main.gd's pick);
+# `playing`: this game is being played; `may_wake`: the hall has a game to spare; `hush`: another game is being played.
+func upkeep(delta: float, near: float, film_ok: bool, playing: bool, may_wake: bool, hush: bool) -> void:
+	near_for = near_for + delta if near < wake_at else -0.001
+	if exhibit.asleep:
+		if wants_waking() and may_wake: exhibit.wake()
+	elif not live:
+		if exhibit.taken > 6:   # (the game is up: its picture for the film's)
+			live = true
+			if film != null: film.paused = true
+			filming = false
+			if sound != null: sound.stream_paused = true
+			_show(exhibit.picture)
+	else:
+		away = away + delta if not playing and near > sleep_at and not always_live else 0.0
+		if away > SLEEP_AFTER and (film != null or not big):
+			sleep()
+	if live or film == null:
+		if not live and exhibit.asleep and film == null: _show(exhibit.picture)
+		return
+	# the film: only while main.gd says so (and its first pictures, for a still to stand there); the sound is put
+	# in step with it (moving the sound's place costs nothing, moving a film's means decoding up to a second of it)
+	var want := film_ok or big or film.stream_position < 0.4
+	if want != filming:
+		filming = want
+		film.paused = not want
+		if want and sound != null: sound.seek(fposmod(film.stream_position, maxf(0.1, length)))
+	if filming:
+		var tex := film.get_video_texture()
+		if tex != null: _show(tex)
+		if sound != null and length > 1.0:
+			var off := fposmod(film.stream_position - sound.get_playback_position() + length / 2.0, length) - length / 2.0
+			if absf(off) > 0.25: sound.seek(fposmod(film.stream_position, length))
+	if sound != null:
+		sound.volume_db = -9.0 if hush else 0.0
+
+
+func sleep() -> void:
+	away = 0.0
+	exhibit.sleep()
+	live = false
+	if sound != null:
+		sound.stream_paused = false
+	if film != null:
+		filming = false             # (upkeep starts it again, in step)
+		film.paused = true
+
+
+func _show(tex: Texture2D) -> void:
+	if tex == shown: return
+	shown = tex
+	material.set_shader_parameter("picture", tex)
+
+
+func state_text() -> String:
+	return "its game" if live else "the game starting" if not exhibit.asleep else "dark" if film == null else "the film" if filming else "its sound"

@@ -1,6 +1,8 @@
-# The museum (spikes, 2026-12-15): a white hall with two exhibits, each a game played by retro8.exe (exhibit.gd,
+# The museum (spikes, 2026-12-15): a white hall of exhibits, each a game played by retro8.exe (exhibit.gd,
 # src/exhibit.h):
-# - THE WALL: a 50-foot screen with Gridrunner on it - its picture lights the room;
+# - THE SCREENS (screen.gd; the list `screens`): THE WALL, a 50-foot screen with Gridrunner on it - its picture
+#   lights the room - and the room's games on medium screens along the west flowing wall (ROOM), each with its
+#   mark on the floor: stand on it a moment and its game starts, A / E = pick up the pad;
 # - THE LAWN: Hover Bovver as the floor, in voxels (lawn.gd) - you mow it in first person.
 # Everything is built here in code for now (the hall's shapes become scenes to edit once the ideas hold).
 #
@@ -15,13 +17,15 @@
 # nobody mowing the game loops that scene there; while mowing, the view turns to it whenever the game goes there
 # (a mower lost, the next lawn).
 # F3 = the links' figures. Esc = leave.
-# Tests (after "--"): --wall=<retro8 id> --auto-play --auto-lawn --seat=N --lawn-view=N --pos=x,z[,yaw]
-#   --shot=<file.png> --shot-frame=N --quit-after=N --userdata=<dir>
+# Tests (after "--"; with --quit-after or --shot no pad, key or mouse of the owner's is read):
+#   --wall=<retro8 id> --auto-play --play=N (screen N of the list played) --auto-lawn --seat=N --lawn-view=N --pos=x,z[,yaw]
+#   --shot=<file.png> --shot-frame=N --quit-after=N --userdata=<dir> --x=noroom,noloops,allfilms,lawnawake,...
 extends Node3D
 
 # (loaded by path: the project runs without Godot's editor ever having indexed it)
 const Exhibit := preload("res://exhibit.gd")
 const Lawn := preload("res://lawn.gd")
+const Screen := preload("res://screen.gd")
 
 const WALL_PORT := 47800
 const LAWN_PORT := 47801
@@ -41,7 +45,7 @@ const GRID_X := 4               # the screen's light: one lamp per cell of the p
 const GRID_Y := 3
 const INVERT_LOOK := true       # the pad's look up / down (owner 2026-12-15: "I play invert")
 
-enum Play { NONE, WALL, LAWN }
+enum Play { NONE, SCREEN, LAWN }
 
 var wall_game := "gridrunner_c64_native"
 var userdata := ""
@@ -79,10 +83,33 @@ var house_keep: Image               # the house's picture for the sleeping lawn:
 var house_most := 0                 # ... the most house cells seen, and for how many frames
 var house_most_frames := 0
 var lawn_screen_keep: Image         # the lawn's screen for it: the start lawn
-var wall_loop: VideoStreamPlayer
-var wall_live := true               # the wall shows the game itself (not the loop)
-var wall_away := 0.0
+# THE EXHIBITS LIST (2026-12-15): every game on a screen is a Screen (screen.gd) in `screens` - the big wall first,
+# then the room's screens on the west side (six along the flowing wall, two on the outer wall at each end of it), in the order of their years (ROOM). The hall carries
+# LIVE_MAX running games (the lawn's among them): a screen is woken at its mark only while there is one to spare -
+# the furthest idle one is closed to make room.
+const LIVE_MAX := 3
+const FILMS_MAX := 6                 # the room's films playing at once: the nearest in front of the visitor
+const SCREEN_PORT := 47830          # the medium screens' links: this + their place in ROOM
+const ROOM := [                     # year, title, retro8's id, the picture's black left to the wall
+	["1982", "SUPER DEFLEX", "super_deflex_zx_native", false],
+	["1982", "ABDUCTOR", "abductor_vic20_native", false],
+	["1982", "DEFENDA", "defenda_vic20_native", false],
+	["1983", "HEADBANGERS HEAVEN", "headbangers_heaven_zx_native", true],
+	["1983", "LASER ZONE", "laser_zone_c64_native", false],
+	["1983", "ATTACK OF THE MUTANT CAMELS", "amc_c64_native", false],
+	["1983", "ROX 64", "rox_64_c64_native", false],
+	["1984", "METAGALACTIC LLAMAS BATTLE AT THE EDGE OF TIME", "metagalactic_llamas_c64_native", false],
+	["1984", "REVENGE OF THE MUTANT CAMELS", "rmc_c64_native", false],
+	["1984", "HELLGATE", "hellgate_c64_native", false],
+]
+var screens: Array = []             # of Screen
+var wall_screen: Screen             # screens[0]: the big wall
+var play_screen: Screen             # the one being played (play == Play.SCREEN)
+var play_index := 0                 # (tests: --play=N, the screen --auto-play plays)
+var floor_shows: Texture2D
 var tries := PackedStringArray()    # (measuring: parts switched off - --x=notrees,noshadow,...)
+var hands_off := false              # a test run (--quit-after / --shot): no pad, keys or mouse of the owner's are read
+var since_600 := 0                  # (measuring: the clock at frame 600, when everything is up)
 var gpu_ms := 0.0
 var cpu_ms := 0.0
 var shot_file := ""
@@ -114,7 +141,6 @@ var lawn_moves := 0
 var lawn_view := 0                  # 0 the rider's eyes, 1 from above
 var lawn_hud: TextureRect
 var lawn_hud_region: AtlasTexture
-var picture_material: ShaderMaterial
 var floor_material: ShaderMaterial
 var frame_count := 0
 var show_stats := false
@@ -163,6 +189,9 @@ func _ready() -> void:
 		elif a.begins_with("--game="): wall_game = a.trim_prefix("--game=")
 		elif a.begins_with("--userdata="): userdata = a.trim_prefix("--userdata=")
 		elif a == "--auto-play": auto_play = true
+		elif a.begins_with("--play="):
+			auto_play = true
+			play_index = int(a.substr(7))
 		elif a == "--auto-lawn": auto_lawn = true
 		elif a.begins_with("--stress="): stress_n = int(a.substr(9))
 		elif a.begins_with("--stress-size="): stress_size = a.substr(14)
@@ -177,14 +206,14 @@ func _ready() -> void:
 			var p := a.trim_prefix("--pos=").split(",")
 			player_pos = Vector3(float(p[0]), 0, float(p[1]))
 			if p.size() > 2: yaw = deg_to_rad(float(p[2]))
+	hands_off = quit_after > 0 or shot_file != ""
 	var root := ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
 	var ud := userdata if userdata != "" else root.path_join("userdata/museum")
-	wall = Exhibit.new(wall_game, WALL_PORT, ud.path_join(wall_game))
 	# (its intros never skipped: the house scene is an exhibit here)
 	lawn_game = Exhibit.new("hover_bovver_c64_native", LAWN_PORT, ud.path_join("hover_bovver_lawn"), "640x480",
 		PackedStringArray(["--set=skip_intros=off"]))
 	_build_hall()
-	_build_screen()
+	_build_screens(ud)
 	_build_lawn()
 	_build_house()
 	_build_lawn_music()
@@ -205,27 +234,14 @@ func _ready() -> void:
 		add_child(mi)
 	_build_player()
 	_build_hud()
-	# (with a loop to show, the wall's game sleeps until somebody comes)
-	var loop_file := ProjectSettings.globalize_path("res://").path_join("../../Museum/loops/%s.ogv" % wall_game).simplify_path()
-	if FileAccess.file_exists(loop_file) and not auto_play and not tries.has("noloops"):
-		var stream := VideoStreamTheora.new()
-		stream.file = loop_file
-		wall_loop = VideoStreamPlayer.new()
-		wall_loop.stream = stream
-		wall_loop.loop = true
-		wall_loop.visible = false       # (its picture is the wall's, not a rectangle on the glass)
-		add_child(wall_loop)
-		wall_loop.play()
-		wall_live = false
-		wall.asleep = true
-	else:
-		wall.start_process()
 	_lawn_wake_or_sleep_at_start()
-	if not auto_play and not auto_lawn and shot_file == "":
+	if not auto_play and not auto_lawn and not hands_off:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if auto_play:
-		player_pos = PLAY_SPOT
-		_set_play(Play.WALL)
+		play_screen = screens[clampi(play_index, 0, screens.size() - 1)]
+		play_screen.always_live = true
+		player_pos = play_screen.spot()
+		_set_play(Play.SCREEN)
 
 
 # ---------------------------------------------------------------------------------------------------- the hall
@@ -456,20 +472,29 @@ func _screen_centre() -> Vector3:
 	return Vector3(0, SCREEN_BOTTOM + SCREEN_H / 2, SCREEN_Z)
 
 
-func _build_screen() -> void:
-	var shader := load("res://screen.gdshader") as Shader
-	picture_material = ShaderMaterial.new()
-	picture_material.shader = shader
-	picture_material.set_shader_parameter("picture", wall.picture)
+func _build_screens(ud: String) -> void:
+	var root := ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
+	var loops := "" if auto_play or tries.has("noloops") else root.path_join("Museum/loops")
+	# the wall
+	wall_screen = Screen.new()
+	wall_screen.big = true
+	wall_screen.w = SCREEN_W
+	wall_screen.h = SCREEN_H
+	wall_screen.wake_at = WAKE_AT
+	wall_screen.sleep_at = SLEEP_AT
+	wall_screen.spot_off = PLAY_SPOT.z - SCREEN_Z
+	if wall_game.begins_with("gridrunner"):
+		wall_screen.year = "1982"
+		wall_screen.title = "GRIDRUNNER"
+	wall_screen.position = _screen_centre()
+	add_child(wall_screen)
+	wall_screen.setup(wall_game, WALL_PORT, ud.path_join(wall_game), loops)
+	wall_screen.always_live = wall_screen.film == null   # (no film yet: its game runs all the time)
+	wall = wall_screen.exhibit
+	screens.append(wall_screen)
+	floor_material.set_shader_parameter("picture", wall_screen.shown)
+	floor_shows = wall_screen.shown
 	var centre := _screen_centre()
-	var quad := QuadMesh.new()
-	quad.size = Vector2(SCREEN_W, SCREEN_H)
-	var mi := MeshInstance3D.new()
-	mi.mesh = quad
-	mi.material_override = picture_material
-	mi.position = centre
-	add_child(mi)
-	floor_material.set_shader_parameter("picture", wall.picture)
 	# the screen's light: a lamp in front of each cell of the picture, the colour of that cell
 	for gy in GRID_Y:
 		for gx in GRID_X:
@@ -486,16 +511,36 @@ func _build_screen() -> void:
 			add_child(o)
 			glow_lamps.append(o)
 			glow_now.append(Color(0, 0, 0))
-	# the mark on the floor where the pad is
-	var mark := MeshInstance3D.new()
-	var disc := CylinderMesh.new()
-	disc.top_radius = 1.1
-	disc.bottom_radius = 1.1
-	disc.height = 0.02
-	mark.mesh = disc
-	mark.material_override = _mat(Color(0.05, 0.05, 0.055), 0.6)
-	mark.position = PLAY_SPOT + Vector3(0, 0.011, 0)
-	add_child(mark)
+	# the room's games, in the order of their years from the big wall's end (owner 2026-12-15: ten on the flowing
+	# wall were a lot - four go to the outer wall beside it, and all are bigger): the first two on the outer west
+	# wall before the flowing wall begins, six along the flowing wall (hung a little off it, turned as it turns),
+	# the last two on the outer wall past its end
+	if tries.has("noroom"): return
+	const OUTER_Z := [-29.4, -24.6, 23.2, 28.6]
+	for i in ROOM.size():
+		var s := Screen.new()
+		s.w = 4.4
+		s.h = 3.3
+		s.spot_off = 4.4
+		s.year = ROOM[i][0]
+		s.title = ROOM[i][1]
+		s.cut_black = ROOM[i][3]
+		var outer := i < 2 or i >= ROOM.size() - 2
+		if outer:
+			s.position = Vector3(-HALL_W / 2 + 0.1, 0.95 + s.h / 2.0, OUTER_Z[i if i < 2 else i - (ROOM.size() - 4)])
+			s.rotation.y = PI / 2.0
+		else:
+			var t := lerpf(0.09, 0.91, float(i - 2) / maxf(1.0, ROOM.size() - 5.0))
+			var z := lerpf(WEST_WALL[1], WEST_WALL[2], t)
+			var x := _wall_x(WEST_WALL[0], WEST_WALL[3], t)
+			var dx := (_wall_x(WEST_WALL[0], WEST_WALL[3], t + 0.01) - _wall_x(WEST_WALL[0], WEST_WALL[3], t - 0.01))
+			var dz := (WEST_WALL[2] - WEST_WALL[1]) * 0.02
+			var n := Vector3(dz, 0, -dx).normalized()   # (out of the wall, into the hall)
+			s.position = Vector3(x, 0.95 + s.h / 2.0, z) + n * 0.6
+			s.rotation.y = atan2(n.x, n.z)
+		add_child(s)
+		s.setup(ROOM[i][2], SCREEN_PORT + i, ud.path_join(ROOM[i][2]), loops)
+		screens.append(s)
 
 
 # The room's light from the wall's picture: each cell's average colour to its lamp.
@@ -871,7 +916,7 @@ func _lawn_pad(d: int) -> Array:
 func _wall_pad(d: int) -> Array:
 	var buttons := 0
 	var axes := [0, 0, 0, 0, 0, 0]
-	if play != Play.WALL:
+	if play != Play.SCREEN:
 		return [buttons, axes]
 	if d >= 0:
 		for b in 15:
@@ -895,56 +940,90 @@ func _wall_pad(d: int) -> Array:
 
 
 # How loud a game is: the one being played in full, the other hushed; nobody playing, by how near the visitor is.
-func _volume(mine: Play, at: Vector3) -> int:
-	if play == mine: return 255
+func _volume(mine: bool, at: Vector3) -> int:
+	if mine: return 255
 	if play != Play.NONE: return 30
 	var d := Vector2(player_pos.x - at.x, player_pos.z - at.z).length()
 	return int(lerpf(255.0, 45.0, clampf((d - 6.0) / 30.0, 0.0, 1.0)))
 
 
-# The wall asleep and awake (see WAKE_AT).
-func _wall_upkeep(delta: float) -> void:
-	if wall_loop == null: return
-	var d := Vector2(player_pos.x - PLAY_SPOT.x, player_pos.z - PLAY_SPOT.z).length()
-	if wall.asleep:
-		if d < WAKE_AT: wall.wake()
-	elif not wall_live:
-		if wall.taken > 6:   # (the game is up: its picture for the loop's)
-			wall_live = true
-			wall_loop.paused = true
-			picture_material.set_shader_parameter("picture", wall.picture)
-			floor_material.set_shader_parameter("picture", wall.picture)
-	else:
-		wall_away = wall_away + delta if play == Play.NONE and d > SLEEP_AT else 0.0
-		if wall_away > SLEEP_AFTER:
-			wall_away = 0.0
-			wall.sleep()
-			wall_live = false
-			wall_loop.paused = false
-			wall_loop.stream_position = 0.0
-	if not wall_live:
-		var tex := wall_loop.get_video_texture()
-		if tex != null:
-			picture_material.set_shader_parameter("picture", tex)
-			floor_material.set_shader_parameter("picture", tex)
-			if frame_count % 6 == 0:   # (the room's light from the loop: its picture read back now and then)
-				var img := tex.get_image()
+# The screens, once a frame: asleep and awake by where the visitor is and what the hall can carry, their links,
+# their pads and pictures.
+func _screens_exchange(delta: float, d: int, hz: float) -> void:
+	var awake := 0 if lawn_game.asleep else 1
+	for s in screens:
+		if not s.exhibit.asleep: awake += 1
+	var woke := false
+	# which films play: the nearest FILMS_MAX of the screens in front of the visitor
+	var ahead := -camera.global_transform.basis.z
+	var by_far: Array = []
+	for s in screens:
+		var to: Vector3 = s.centre() - camera.global_position
+		if not s.big and not s.live and to.length() < s.film_at and to.normalized().dot(ahead) > 0.15:
+			by_far.append([to.length(), s])
+	by_far.sort_custom(func(a, b): return a[0] < b[0])
+	var film_ok := {}
+	for i in mini(99 if tries.has("allfilms") else FILMS_MAX, by_far.size()): film_ok[by_far[i][1]] = true   # (allfilms: measuring)
+	for s in screens:
+		var mine: bool = play == Play.SCREEN and play_screen == s
+		var sp: Vector3 = s.spot()
+		var near := Vector2(player_pos.x - sp.x, player_pos.z - sp.z).length()
+		var wants: bool = s.wants_waking()
+		if wants and awake >= LIVE_MAX and not woke: awake -= _make_room(s)
+		var may := awake < LIVE_MAX and not woke
+		s.upkeep(delta, near, film_ok.has(s), mine, may, play != Play.NONE and not mine)
+		if wants and not s.exhibit.asleep:
+			woke = true
+			awake += 1
+		var e: Exhibit = s.exhibit
+		e.poll()
+		if e.lost:
+			# The game is gone - quit from its own menu, most likely. The exhibit carries on: the pad goes down, the
+			# hall's lights come back and the game starts again (Exhibit.poll).
+			e.lost = false
+			if mine: _set_play(Play.NONE)
+			_say("The game was closed - starting it again", 4.0)
+		e.volume = _volume(mine, sp)
+		var pad := _wall_pad(d) if mine else [0, [0, 0, 0, 0, 0, 0]]
+		e.send_tick(pad[0], pad[1], mine, hz)
+		# the game being played is waited for; the others' pictures are taken as they come (nobody playing: no
+		# waiting at all - a late picture shows a frame later, and nobody's hands can tell. Waiting cost the walking
+		# view its frame rate whenever the wall's game ran slow: Gridrunner's title.)
+		var got: bool = e.receive(WAIT_USEC if mine else 0)
+		if s.big:
+			if got and s.live:
+				_light_from(e.pixels, e.pic_w, e.pic_h)
+			elif not s.live and s.filming and frame_count % 6 == 0:   # (the room's light from the film: read back now and then)
+				var tex: Texture2D = s.film.get_video_texture()
+				var img := tex.get_image() if tex != null else null
 				if img != null and img.get_width() > 0:
 					if img.get_format() != Image.FORMAT_RGBA8: img.convert(Image.FORMAT_RGBA8)
 					_light_from(img.get_data(), img.get_width(), img.get_height())
-		wall_loop.volume_db = linear_to_db(_volume(Play.WALL, PLAY_SPOT) / 255.0)
+	if wall_screen.shown != floor_shows:
+		floor_shows = wall_screen.shown
+		floor_material.set_shader_parameter("picture", floor_shows)
+
+
+# The hall is full and `for_screen` wants its game: the idle screen furthest from the visitor is closed. 1 if one was.
+func _make_room(for_screen: Screen) -> int:
+	var best: Screen = null
+	var best_d := 0.0
+	for s in screens:
+		if s == for_screen or s.exhibit.asleep or s.always_live: continue
+		if play == Play.SCREEN and play_screen == s: continue
+		var sp: Vector3 = s.spot()
+		var dd := Vector2(player_pos.x - sp.x, player_pos.z - sp.z).length()
+		if dd < s.wake_at: continue
+		if dd > best_d:
+			best_d = dd
+			best = s
+	if best == null: return 0
+	best.sleep()
+	return 1
 
 
 func _exchange(delta: float) -> void:
-	_wall_upkeep(delta)
-	wall.poll()
 	lawn_game.poll()
-	if wall.lost:
-		# The game is gone - quit from its own menu, most likely. The exhibit carries on: the pad goes down, the
-		# hall's lights come back and the game starts again (Exhibit.poll).
-		wall.lost = false
-		if play == Play.WALL: _set_play(Play.NONE)
-		_say("The game was closed - starting it again", 4.0)
 	_lawn_upkeep()
 	if frame_count == 900:   # (counted once they are all up)
 		stress_from_frame = frame_count
@@ -955,24 +1034,14 @@ func _exchange(delta: float) -> void:
 		stress[i].send_tick(0, [0, 0, 0, 0, 0, 0], false, DisplayServer.screen_get_refresh_rate())
 		if stress[i].receive(0): stress_got[i] += 1
 	var pads := Input.get_connected_joypads()
-	var d: int = pads[0] if pads.size() > 0 else -1
+	var d: int = pads[0] if pads.size() > 0 and not hands_off else -1
 	var hz := DisplayServer.screen_get_refresh_rate()
 	if hz < 1.0: hz = 60.0
-	wall.volume = _volume(Play.WALL, PLAY_SPOT)
-	lawn_game.volume = 0 if lawn_setup == 1 else _volume(Play.LAWN, LAWN_AT)
-	var wp := _wall_pad(d)
+	lawn_game.volume = 0 if lawn_setup == 1 else _volume(play == Play.LAWN, LAWN_AT)
 	var lp := _lawn_pad(d)
-	wall.send_tick(wp[0], wp[1], play == Play.WALL, hz)
 	lawn_game.send_tick(lp[0], lp[1], play == Play.LAWN or lawn_setup == 1, hz)
-	# the game being played is waited for; the other's pictures are taken as they come
-	if play == Play.LAWN:
-		lawn_game.receive(WAIT_USEC)
-		if wall.receive(0): _light_from(wall.pixels, wall.pic_w, wall.pic_h)
-	else:
-		# (nobody playing: no waiting at all - a late picture shows a frame later, and nobody's hands can tell.
-		# Waiting cost the walking view its frame rate whenever the wall's game ran slow: Gridrunner's title.)
-		if wall.receive(WAIT_USEC if play == Play.WALL else 0): _light_from(wall.pixels, wall.pic_w, wall.pic_h)
-		lawn_game.receive(0)
+	lawn_game.receive(WAIT_USEC if play == Play.LAWN else 0)
+	_screens_exchange(delta, d, hz)
 	lawn.hide_rider = play == Play.LAWN and lawn_view == 0 and pose_t >= 0.6
 	lawn.show_figures = play == Play.LAWN or lawn_game_on
 	var t_take := Time.get_ticks_usec()
@@ -1040,18 +1109,23 @@ func _fill_distance(fill: float) -> float:
 	var t := tan(deg_to_rad(camera.fov) / 2.0)
 	var vs := get_viewport().get_visible_rect().size
 	var aspect := vs.x / maxf(1.0, vs.y)
-	return maxf(SCREEN_H / (2.0 * fill * t), SCREEN_W / (2.0 * fill * t * aspect))
+	var s: Screen = play_screen if play_screen != null else wall_screen
+	return maxf(s.h / (2.0 * fill * t), s.w / (2.0 * fill * t * aspect))
 
 
 # Where the view belongs now: [position, yaw, pitch] - a seat, the mower, else the visitor's own eyes.
 func _target_pose() -> Array:
-	var c := _screen_centre()
-	if play == Play.WALL:
+	if play == Play.SCREEN:
+		var c: Vector3 = play_screen.centre()
+		var n: Vector3 = play_screen.normal()
+		var to := play_screen.global_rotation.y
 		match seat:
-			0: return [c + Vector3(0, 0, _fill_distance(0.72)), 0.0, 0.0]
-			1: return [c + Vector3(0, 0, _fill_distance(1.0 - 2.0 * ROOM_MARGIN)), 0.0, 0.0]
-			2: return [c + Vector3(0, 0, _fill_distance(1.0)), 0.0, 0.0]
+			0: return [c + n * _fill_distance(0.72), to, 0.0]
+			1: return [c + n * _fill_distance(1.0 - 2.0 * ROOM_MARGIN), to, 0.0]
+			2: return [c + n * _fill_distance(1.0), to, 0.0]
 			3:
+				if not play_screen.big:   # (no balcony for a hung screen: a few steps back)
+					return [c + n * _fill_distance(0.4), to, 0.0]
 				var p := Vector3(0, 11.5, HALL_L / 2 - 6.0)
 				return [p, 0.0, atan2(c.y - p.y, p.z - c.z)]
 	elif play == Play.LAWN:
@@ -1077,7 +1151,7 @@ func _place_camera(delta: float) -> void:
 	var to := _target_pose()
 	camera.position = pose_from_pos.lerp(to[0], s)
 	camera.rotation = Vector3(lerp_angle(pose_from_pitch, to[2], s), lerp_angle(pose_from_yaw, to[1], s), 0)
-	room_level = move_toward(room_level, 0.0 if play == Play.WALL and seat == 2 else 1.0, delta / 1.4)
+	room_level = move_toward(room_level, 0.0 if play == Play.SCREEN and seat == 2 else 1.0, delta / 1.4)
 
 
 func _next_seat() -> void:
@@ -1102,9 +1176,11 @@ func _set_play(to: Play) -> void:
 		lawn_elsewhere = 0
 		lawn_game.hold = false
 	play = to
-	_begin_move(2.2 if to == Play.WALL else 1.3)
+	var big: bool = to == Play.SCREEN and play_screen.big
+	_begin_move(2.2 if big else 1.3)
 	var tw := create_tween()
-	tw.tween_property(self, "light_level", 0.0 if to == Play.WALL else 1.0, 1.6 if to == Play.WALL else 0.9).set_trans(Tween.TRANS_SINE)
+	# (the hall's lights go down for the wall; half down for a hung screen)
+	tw.tween_property(self, "light_level", 0.0 if big else 0.4 if to == Play.SCREEN else 1.0, 1.6 if big else 0.9).set_trans(Tween.TRANS_SINE)
 
 
 func _pressed(name: String, now: bool) -> bool:
@@ -1138,6 +1214,9 @@ func _look(d: int, delta: float) -> void:
 
 
 func _walk(delta: float) -> void:
+	if hands_off:
+		lawn_hud.visible = play == Play.LAWN
+		return
 	var pads := Input.get_connected_joypads()
 	var d: int = pads[0] if pads.size() > 0 else -1
 	var showing := Time.get_ticks_msec() / 1000.0 < notice_until
@@ -1147,7 +1226,7 @@ func _walk(delta: float) -> void:
 	var left_click := _pressed("down", d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_LEFT_STICK))
 	lawn_hud.visible = play == Play.LAWN
 	prompt.position.y = get_viewport().get_visible_rect().size.y * (0.875 if play == Play.LAWN else 1.0) - 80.0
-	if play == Play.WALL:
+	if play == Play.SCREEN:
 		if right_click: _next_seat()
 		if left_click or use:
 			_set_play(Play.NONE)
@@ -1171,10 +1250,15 @@ func _walk(delta: float) -> void:
 		return
 	prompt.modulate.a = 1.0
 	var a_now := _pressed("a", d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_A))
-	var at_wall := Vector2(player_pos.x - PLAY_SPOT.x, player_pos.z - PLAY_SPOT.z).length() < 2.5
+	var at_screen: Screen = null   # the screen whose mark the visitor is on
+	for s in screens:
+		var sp: Vector3 = s.spot()
+		if Vector2(player_pos.x - sp.x, player_pos.z - sp.z).length() < (2.5 if s.big else 1.5): at_screen = s
+	var at_wall := at_screen != null and at_screen.live
 	var on_lawn := lawn.holds(player_pos, 0.3) and lawn_setup == 2
-	if at_wall and wall_live and (a_now or use):
-		_set_play(Play.WALL)
+	if at_wall and (a_now or use):
+		play_screen = at_screen
+		_set_play(Play.SCREEN)
 		return
 	var x_now := _pressed("x", (d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_X)) or Input.is_key_pressed(KEY_F))
 	if on_lawn and lawn_game_on and x_now:
@@ -1185,6 +1269,7 @@ func _walk(delta: float) -> void:
 		_set_play(Play.LAWN)
 		return
 	prompt.text = "A (or E): pick up the pad" if at_wall else "" if not on_lawn else "A (or E): carry on mowing      X (or F): a fresh lawn" if lawn_game_on else "A (or E): mow the lawn"
+	if at_screen != null and not at_screen.live: prompt.text = "The game is starting..."
 	if lawn.holds(player_pos, 0.3) and lawn_setup != 2: prompt.text = "The lawn is being laid (a minute, the first time)..."
 	if showing: prompt.text = notice
 	var move := Vector2.ZERO
@@ -1216,6 +1301,7 @@ func _process(delta: float) -> void:
 		player_pos = LAWN_AT
 		_set_play(Play.LAWN)
 	var vp := get_viewport().get_viewport_rid()
+	if frame_count == 600: since_600 = Time.get_ticks_usec()
 	gpu_ms = lerpf(gpu_ms, RenderingServer.viewport_get_measured_render_time_gpu(vp), 0.02)
 	cpu_ms = lerpf(cpu_ms, RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu(), 0.02)
 	_walk(delta)
@@ -1266,13 +1352,23 @@ func _stress_text() -> String:
 
 
 func _stats_text() -> String:
-	return _stress_text() + ("at %.1f, %.1f   the lawn: %s   the wall: %s\n" % [player_pos.x, player_pos.z, "asleep" if lawn_game.asleep else "awake", "no loop" if wall_loop == null else "its game" if wall_live else "the loop, the game starting" if not wall.asleep else "the loop at %.2f s (the hall %.2f s up)" % [wall_loop.stream_position, Time.get_ticks_msec() / 1000.0]]) + "%d fps   render: gpu %.2f ms, cpu %.2f ms   lawn music %s   lawn setup %d   lawn take peak %.0f us, glyphs %d, sprite shapes %d, draw calls %d, primitives %d\n%s\n%s" % [
-		Engine.get_frames_per_second(), gpu_ms, cpu_ms, ("playing" if lawn_music.playing else "stopped") if lawn_music != null else "none", lawn_setup, dbg_take, lawn.glyphs.size(), lawn.sprite_meshes.size(),
+	return _stress_text() + ("at %.1f, %.1f   the lawn: %s   the wall: %s\n" % [player_pos.x, player_pos.z, "asleep" if lawn_game.asleep else "awake", _screens_text()]) + "%d fps (%.1f since frame 600)   render: gpu %.2f ms, cpu %.2f ms   lawn music %s   lawn setup %d   lawn take peak %.0f us, glyphs %d, sprite shapes %d, draw calls %d, primitives %d\n%s\n%s" % [
+		Engine.get_frames_per_second(), (frame_count - 600) * 1e6 / maxf(1.0, Time.get_ticks_usec() - since_600) if frame_count > 600 else 0.0, gpu_ms, cpu_ms, ("playing" if lawn_music.playing else "stopped") if lawn_music != null else "none", lawn_setup, dbg_take, lawn.glyphs.size(), lawn.sprite_meshes.size(),
 		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
 		wall.stats_text(), lawn_game.stats_text()]
 
 
+func _screens_text() -> String:
+	var t := wall_screen.state_text()
+	var n := {}
+	for i in range(1, screens.size()):
+		var st: String = screens[i].state_text()
+		n[st] = n.get(st, 0) + 1
+	for k in n: t += "   %d x %s" % [n[k], k]
+	return t
+
+
 func _exit_tree() -> void:
-	wall.close()
+	for s in screens: s.exhibit.close()
 	lawn_game.close()
 	for e in stress: e.close()

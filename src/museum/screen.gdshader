@@ -12,6 +12,8 @@ uniform bool cut_out = false;
 uniform sampler2D cells : filter_nearest;   // 40 x 25, red = drawn
 uniform float cells_top = 0.0;              // the screen's 25 rows in the picture: from this v ...
 uniform float cells_height = 1.0;           // ... this tall
+// The picture's black left to the wall behind (Headbangers Heaven's figures on the white wall).
+uniform bool cut_black = false;
 void fragment() {
 	vec2 uv = uv_at + (flip_v ? vec2(UV.x, 1.0 - UV.y) : UV) * uv_size;
 	vec3 c = texture(picture, uv).rgb;
@@ -20,5 +22,6 @@ void fragment() {
 		bool drawn = cell.y >= 0.0 && cell.y < 1.0 && texture(cells, cell).r > 0.5;
 		if (!drawn && max(c.r, max(c.g, c.b)) < 0.22) discard;
 	}
+	if (cut_black && max(c.r, max(c.g, c.b)) < 0.1) discard;
 	ALBEDO = c * gain;
 }

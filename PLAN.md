@@ -106,6 +106,36 @@
     the loop turns back - it is drawn over ~10 game frames), the house a second after its scene is whole (not the
     last picture: that one is mid-wipe). Tests: --x=lawnawake starts it awake; the stats line says asleep / awake.
     Both asleep, a far corner of the hall runs no game at all.
+- THE FIRST ROOM, owner's design 2026-12-15 ("8-bit early years"; his text in the session of that date): in through
+  3D Labyrinth (the original's slow drawing, then ours, then "Push Right!" into a real 3D corridor and a door); the
+  hall as it is - the big Gridrunner wall, the Hover Bovver floor (its screen up only while mowing), the house on
+  one wall, on the other medium screens of the early games in the order of their years, each with a panel (year,
+  title; a click = controls, instructions, history); every game's sound from its place, fading with distance
+  ("busy areas should sound like an arcade"; faked displays are fine as long as the sound is the game's; screens
+  can wake for video as one comes near); low light, the games lighting the room; hardware on plinths (VIC-20, C64,
+  tapes, disks - an assets pass later); out by an arch left of the wall into a dark vaulted corridor with Sheep in
+  Space projected round the vault (a flat view as one of its seats); then the next room (the remaining 8-bit games).
+  Games: Super Deflex, Abductor, Headbangers Heaven (its black left out), Defenda, Laser Zone C64, Metagalactic
+  Llamas C64, Attack of the Mutant Camels, Rox 64, Revenge of the Mutant Camels, Hellgate (the list may change).
+- THE EXHIBITS LIST (2026-12-15, the first step; owner to walk it): src/museum/screen.gd = one game on a screen (its
+  place, its Exhibit, its film, its sound, its panel, its mark); main.gd keeps `screens` - the wall first, then ROOM's
+  ten on the west side, 4.4 x 3.3 m (owner 2026-12-15: ten on the flowing wall were a lot - four to the outer
+  wall, all bigger): the first two on the outer wall before the flowing wall begins, six along the flowing wall
+  (hung off it, turned as it turns), the last two on the outer wall past its end (OUTER_Z). A screen is: its SOUND alone (the
+  film's Vorbis stream copied into Museum\loops\<id>.ogg the first time; an AudioStreamPlayer3D at the screen - so
+  the room mixes as one walks, and a game being played hushes the rest by 9 dB), its FILM (the nearest FILMS_MAX = 6
+  in front of the visitor within 26 m; the sound is put in step with the film, not the film with the sound: seeking
+  a film decodes up to a second of it), or LIVE (half a second on its mark starts the game - walking along the row
+  starts none; LIVE_MAX = 3 running games, the lawn's among them: the furthest idle one is closed to make room).
+  Played like the wall: A / E, the seats, the hall's lights half down.
+  FILM SIZE: `record.bat <id> 640 480` for a room screen (override.cfg carries it to Godot's movie writer). Measured
+  (4K, facing the row; no picture saved during the run - saving one costs a second): no room 119.8 fps; seven
+  960 x 720 films 103.7; ten 640 x 480 films 118.2; six 118.9. All eleven films now are 30 s PLACEHOLDERS by the
+  scripted player.
+  Test runs (--quit-after / --shot) read no pad, key or mouse: a pad on the desk had been walking the view.
+  Not done: the panels' click (more about the game); a live game's sound still comes from retro8's own output
+  (loudness by distance, no direction); light from the room's screens (the wall's only); the lawn's screen raised
+  only while mowing; the screens are not solid; Label3D text is Godot's default font.
 - Not yet: the game's sound comes from retro8 itself (not from the screen's place); no VR; walls are not solid beyond
   the hall's bounds, columns and the flowing walls; shared memory / in-process hosting instead of TCP; the screen's
   own CRT look. Found: Gridrunner C64 native takes ~7 ms a frame on its TITLE screen (1.5 ms in play) - pictures
