@@ -8,7 +8,7 @@
 
 namespace games8 {
 
-enum class System { C64, Vic20, C16, Atari8, Spectrum, Amiga };
+enum class System { C64, Vic20, C16, Atari8, Spectrum };
 
 struct Version {
   const char* id;        // gridrunner_c64 ...: --game=, the save-state / settings prefix
@@ -39,6 +39,9 @@ const std::vector<Version>& All();
 const Version* Find(const std::string& id);
 const char* CoreDll(System s);        // the libretro core in cores\ next to the program
 const char* SystemName(System s);     // "Commodore 64"
+// The launcher tile a game's versions are on: its own id, or the tile it shares (owner 2026-12-15: Defenda on Andes
+// Attack's, Torus Two on Torus's, Rox 64 on Rox III's). Saves, settings and per-game rules keep the game's own id.
+const char* TileOf(const char* game);
 
 // Zoom (fill the screen): the part of the version's borderless picture (pic_w x pic_h) its game ever draws in - the
 // rows below the bottom zapper and the like are never used, so zoom leaves them out. The box may reach past the

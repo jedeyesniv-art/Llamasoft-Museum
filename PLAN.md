@@ -13,6 +13,14 @@
 - Found on the way: retro8's sgr_amiga row needed the PUAE core, not built here (the tile runs sgr.exe): dropped
   (owner 2026-12-15). Next for the kit (when worth it): D2K's menu (an older copy of src/menu) onto the shared one; llamatron's crt has
   per-game looks the shared crt lacks.
+- Cleanup DONE 2026-12-15 (owner): no orphan sources (every file built or included); clang's unused check and a
+  reference count over the launcher / retro8 found only A8Start, FloorDiv8, an unused colour and a constant: gone.
+  retro8's Amiga (PUAE) support removed (nothing left to run on it). The launcher's header brought up to date (the
+  "unused Gridrunner code" is the Gridrunner fold's, in use). Gridrunner's views are live (its games), not templates.
+  Left for packaging: tools/package_collection.ps1 / steam_art.py still name grios\. Spectrum (Fuse) support:
+  dormant (no Spectrum version) - owner's call.
+- Release decisions (owner 2026-12-15, CLAUDE.md): next master volume, DualSense, self-update, credits page, one
+  roms / bios folder + the bring-your-own pack tool, packaging; high scores later; the name still open.
 
 ## Where we are (2026-12-06)
 - Project set up: decisions in CLAUDE.md, local git initialised (nothing committed yet - owner asks).

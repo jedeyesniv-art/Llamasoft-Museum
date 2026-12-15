@@ -31,7 +31,7 @@ namespace {
 constexpr uint16_t kMainLoop = 0x1E00;
 constexpr int kCols = 22, kRows = 23, kField = 20, kCells = kCols * kRows;
 constexpr uint16_t kScreen = 0x1000, kColour = 0x9400, kMap = 0x3200, kMapStride = 0xB0;
-constexpr int kWinLo = 0x41, kWinN = 0xD9 - 0x41 + 1;   // the window's columns (153), wrapping
+constexpr int kWinN = 0xD9 - 0x41 + 1;   // the window's columns ($41-$D9: 153), wrapping
 // The aliens (and llamas): slots of 4 at $227A (x: the map column less $40, y: the row, state, the character under
 // it), $17 of them; each written into the map ($3240 + x + y * $B0: s_22E0) and so onto the screen by the copy.
 constexpr uint16_t kSlots = 0x227A;

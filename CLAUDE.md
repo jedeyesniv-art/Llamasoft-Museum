@@ -109,6 +109,22 @@ Llamasoft Steam library. Name chosen to set it apart from official releases ("a 
 - A fix made here to a Tempest / Lightsynth / Gridrunner-PC program does not reach its original: port it back by hand
   (or make it there first).
 
+## Owner decisions 2026-12-15: release scope (after the polish passes)
+- AN ARCHIVAL PROJECT: everything old and rare goes in. SHIP: Minotaur Rescue VR (CC BY-NC-ND: the game's files as
+  they are, our helper beside them), every Atari ST image and the Defender 2000 cartridge, all nine Minotaur IPAs,
+  Hover Bovver C64 as it is (no clean tape needed), the Pocket PC games and anything else rare.
+- Game files: ONE folder of roms and bios ("dump everything there"); the launcher finds what it needs. A tool makes a
+  clean bring-your-own folder from the owner's files (for the owner to give friends).
+- A CREDITS page in the launcher: history and context, a full accounting of where everything comes from.
+- Next: master volume (every game), a cleanup now (step 4's dormant code), DualSense support where we can, a launcher
+  that checks for updates and updates itself. Later: high scores for all / most games. Steam: all tiles stay.
+  Deck testing once the build is cleaner. No save import from the older collections. No flash warning (yet).
+- Name: still open (wanted: complete and comprehensive, clearly not an official Llamasoft release).
+- Tiles (owner 2026-12-15): ONE TILE for near-twins - Defenda on Andes Attack's, Torus Two on Torus's, Rox 64 on
+  Rox III's (games8::TileOf; versions on X, each with its own cover) - and three games added: Blitzkrieg (VIC-20),
+  Superdeflex and Headbangers Heaven (Jeff's own Spectrum games; not taken: his Spectrum Rox III and Psychedelia -
+  here on other machines - and the coverdisc's conversions by others). Spectrum: emulated for now.
+
 ## Shipping rules
 - The 8-bit images: shipped in the release (the 1996 Llamasoft readme in each zip: "considered by Llamasoft to be in the
   public domain"; and the owner has Llamasoft's blessing). Never in git.
@@ -138,6 +154,9 @@ Llamasoft Steam library. Name chosen to set it apart from official releases ("a 
 | Vic/abductor-vic20.prg | abductor.prg (owner's download 2026-12-13) | unexpanded; emulated |
 | Vic/traxx-vic20.prg | traxx.prg (owner's download 2026-12-13) | 8K; emulated |
 | Vic/roxiii-vic20.prg | Llamasoft's own 1996 image (Retro Gamer 12 coverdisc; owner 2026-12-14) | 8K; starts itself; the same game as J. A. Maestre's transfer we had (quarantine\roxiii-vic20-maestre.prg) |
+| Vic/blitzkrieg-vic20.tap | Blitzkrieg (owner's download 2026-12-13): Llamasoft's three-file tape | in VICE its loader runs, ~4 min |
+| Vic/blitzkrieg-vic20.prg | the game off that tape by tools/blitzkrieg_extract.py (+ the loader's POKEs as line 0) | used (emulated + native) |
+| ZX/superdeflex-zx.z80, ZX/headbangersheaven-zx.z80 | Superdeflex (1982), Headbangers Heaven (1983): Jeff's own Spectrum games (Retro Gamer 12 coverdisc = Llamasoft's 1996 set) | added 2026-12-15 (owner); emulated (Fuse) |
 | Vic/metagalacticllamas-vic20.prg | mets.prg = mwenge's metallama/orig | unexpanded; emulated |
 | C64/amc-c64.zip | AMC | Attack of the Mutant Camels |
 | C64/rmc-c64.zip | RevOTMC | Revenge of the Mutant Camels |

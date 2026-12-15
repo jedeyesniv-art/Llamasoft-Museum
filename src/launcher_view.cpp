@@ -59,8 +59,6 @@ const Style kStyles[] = {
     {"deflex_v", {170 / 255.f, 160 / 255.f, 1.f}, 0.4f},       // its blue text on white
     {"3d_labyrinth", {1.f, 240 / 255.f, 230 / 255.f}, 0.5f},   // the maze's white bricks
     {"ratman", {1.f, 230 / 255.f, 150 / 255.f}, 0.5f},         // his yellow floor
-    {"defenda", {150 / 255.f, 1.f, 220 / 255.f}, 0.5f},        // the landers' cyan
-    {"rox_64", {200 / 255.f, 220 / 255.f, 110 / 255.f}, 0.5f},   // the moon's yellow-green
     // Llamasoft on the Atari (the collection menu's accents match: src/atari/settings_menu.cpp BootlegAccent)
     {"andes_attack_st", {100 / 255.f, 215 / 255.f, 1.f}, 0.5f},     // the box's Andes sky
     {"trip_a_tron", {1.f, 210 / 255.f, 60 / 255.f}, 0.6f},          // the Lightsynth gold
@@ -896,7 +894,7 @@ void GridBody(int sel, float dt, const std::string& message) {
   const float w = W(), h = H(), u = std::max(1.5f, h / 330.f);
   const int n = int(g_entries.size());
   const Entry& e = g_entries[sel];
-  const Col ac = StyleOf(e.id).accent, dim{0.7f, 0.72f, 0.8f}, gold{1, 190 / 255.f, 60 / 255.f};
+  const Col ac = StyleOf(e.id).accent, gold{1, 190 / 255.f, 60 / 255.f};
   auto fit = [&](const std::string& str, float size, float width) {
     return std::min(size, width / std::max(1.f, float(str.size()) * 6.f));
   };

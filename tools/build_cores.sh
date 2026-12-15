@@ -13,7 +13,7 @@ SB="${STRAWBERRY:-$ROOT/third_party/strawberry/c/bin}"
 export PATH="$SB:$PATH"
 mkdir -p "$ROOT/build/cores"
 targets=("$@")
-[ ${#targets[@]} -eq 0 ] && targets=(x64sc xvic xplus4 atari800 x64)   # (fuse: no Spectrum version yet - still builds by name)
+[ ${#targets[@]} -eq 0 ] && targets=(x64sc xvic xplus4 atari800 x64 fuse)   # (fuse: Superdeflex, Headbangers Heaven)
 for t in "${targets[@]}"; do
   if [ "$t" = fuse ]; then   # ZX Spectrum (third_party/fuse-libretro; its ROMs are built in)
     (cd "$ROOT/third_party/fuse-libretro" && LDFLAGS=-static mingw32-make -f Makefile.libretro platform=win CC=gcc CXX=g++ \

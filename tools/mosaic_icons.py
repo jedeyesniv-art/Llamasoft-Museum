@@ -50,13 +50,16 @@ SPRITES = {
     # (owner 2026-12-14: an orb from the demo going over some of the squares - a crop of the screen, its background kept)
     'syncro_ii': ('syncro_ii_c64', 1100, [], None, dict(crop=(146, 34, 202, 90))),
     'torus': ('torus_c64', 600, [], (99, 53), dict(box=(86, 44, 113, 62))),
-    'torus_two': ('torus_c64', 600, [], (99, 53), dict(box=(86, 44, 113, 62))),
     # The coverdisc's early games (owner 2026-12-14): the player where there is one - Ratman with his hammer, Defenda's
     # ship, Rox 64's lunar module; Deflex V's ball beside a bat; 3D Labyrinth (no player seen) its corridor
     # (Ratman: black - with his cream floor behind him, his hammer in)
     'ratman': ('ratman_vic20', 700, ['--key=400:p:8'], None, dict(crop=(6, 136, 54, 182))),
-    'defenda': ('defenda_vic20', 1000, ['--fn=300:start:8', '--fn=600:start:8'], (32, 89), dict(box=(10, 78, 64, 96))),
-    'rox_64': ('rox_64_c64', 2600, ['--fn=800:start:8'], (154, 152), dict(box=(138, 128, 172, 154))),
+    # (Defenda, Rox 64 and Torus Two share Andes Attack's, Rox III's and Torus's tiles - and icons: owner 2026-12-15)
+    'blitzkrieg': ('blitzkrieg_vic20_native', 2000, ['--padbtn=1050:a:4', '--padbtn=1200:a:4'], (150, 52),
+                   dict(same=True, box=(124, 44, 180, 60))),   # the Vulcan bomber
+    # (Sid: black - with his grey screen behind him, as Ratman's floor)
+    'super_deflex': ('super_deflex_zx', 1500, ['--padbtn=600:a:4'], None, dict(crop=(188, 84, 204, 100))),
+    'headbangers_heaven': ('headbangers_heaven_zx', 900, [], (212, 138), dict(box=(194, 124, 230, 151))),   # Chico
     '3d_labyrinth': ('3d_labyrinth_vic20', 1350, ['--padbtn=200:a:8', '--padbtn=330:a:8', '--padbtn=500:a:8',
                                                  '--dpad=1150:0,-1:8'], None, dict(crop=(88, 8, 264, 176))),
 }

@@ -1,11 +1,10 @@
 // launcher.cpp - The Bootleg Llamasoft Collection: the game picker (llamasoft.exe = collection::kExe in the play
 // folder). Copied 2026-12-06 from the Gridrunner Collection's launcher (C:\Gridrunner src/launcher.cpp, itself from the
-// Tempest Collection's). For now one row of panels: our 8-bit games, the PC games (Deflex, Hover Bovver 2), then every
-// Llamasoft game on Steam (2026-12-08) - to become shelves by era / machine with the other collections (bundled in
-// collections\<name>\; PLAN.md). The Steam games with helpers (Space Giraffe, Tempest 4000: the Tempest Collection's;
-// Gridrunner Revolution, Gridrunner 2018: the Gridrunner Collection's) are started here with those collections' helper
-// DLLs (kSteamHelpers, HelperDir; owner 2026-12-08). Gridrunner-only code (Gridrunner++, iOS, Super Gridrunner) is
-// still here, unused - remove it with the shelves rewrite.
+// Tempest Collection's); now the home of every folded-in collection (CLAUDE.md): the 8-bit games (retro8.exe), the
+// Atari games (llamatron.exe, d2k.exe), the Gridrunner Collection's (sgr.exe, Gridrunner++), the Minotaur Project's
+// (touchHLE), the Lightsynth and Tempest Collections' programs (ls_tiles, tempest_tiles), Deflex / Hover Bovver 2
+// (pcvm) and every Llamasoft game on Steam (some with their collections' helper DLLs: kSteamHelpers). Views: grid,
+// mosaic, list, strip (launcher_view.cpp); what is known about each game: catalogue.cpp.
 //
 // The Gridrunner Collection's notes follow:
 //
@@ -178,6 +177,19 @@ std::string Machine(const games8::Version& v) {
   if (a != std::string::npos && b != std::string::npos && b > a) n = n.substr(a + 1, b - a - 1);
   for (char& c : n) c = char(std::toupper(static_cast<unsigned char>(c)));
   return n;
+}
+
+// A version's name on its tile: the machine ("VIC-20"); on a tile holding more than one game (games8::TileOf: Andes
+// Attack + Defenda, the two Torus demos, Rox III + Rox 64) the game's name before it ("DEFENDA - VIC-20").
+std::string VersionLabel(const std::vector<const games8::Version*>& versions, const games8::Version& v) {
+  const bool mixed = std::any_of(versions.begin(), versions.end(),
+                                 [&](const games8::Version* w) { return std::strcmp(w->game, v.game) != 0; });
+  if (!mixed) return Machine(v);
+  std::string n = v.name;
+  n = n.substr(0, n.find(" ("));
+  for (char& c : n) c = char(std::toupper(static_cast<unsigned char>(c)));
+  if (n.rfind("TAURUS / ", 0) == 0) n = n.substr(9);   // ("TORUS", "TORUS TWO")
+  return n + " - " + Machine(v);
 }
 
 fs::path AtariDir(const fs::path& base);
@@ -768,14 +780,15 @@ std::vector<Game> MakeGames(const fs::path& base) {
       {"deflex_v", "DEFLEX V", "JEFF MINTER", Kind::Versions},
       {"3d_labyrinth", "3D LABYRINTH", "LLAMASOFT", Kind::Versions},
       {"ratman", "RATMAN", "LLAMASOFT", Kind::Versions},
-      {"defenda", "DEFENDA", "LLAMASOFT", Kind::Versions},
-      {"rox_64", "ROX 64", "LLAMASOFT", Kind::Versions},
+      {"super_deflex", "SUPERDEFLEX", "LLAMASOFT", Kind::Versions},
+      {"blitzkrieg", "BLITZKRIEG", "LLAMASOFT", Kind::Versions},
+      {"headbangers_heaven", "HEADBANGERS HEAVEN", "LLAMASOFT", Kind::Versions},
       {"andes_attack", "ANDES ATTACK", "LLAMASOFT", Kind::Versions},
       {"abductor", "ABDUCTOR", "LLAMASOFT", Kind::Versions},
       {"laser_zone", "LASER ZONE", "LLAMASOFT", Kind::Versions},
       {"amc", "ATTACK OF THE MUTANT CAMELS", "LLAMASOFT", Kind::Versions},
       {"traxx", "TRAXX", "LLAMASOFT", Kind::Versions},
-      {"rox_iii", "ROX III", "LLAMASOFT", Kind::Versions},
+      {"rox_iii", "ROX III / ROX 64", "LLAMASOFT", Kind::Versions},
       // (the Gridrunner Collection's, folded in 2026-12-14)
       {"gridrunner", "GRIDRUNNER", "LLAMASOFT", Kind::Versions},
       {"matrix", "MATRIX", "LLAMASOFT", Kind::Versions},
@@ -794,7 +807,6 @@ std::vector<Game> MakeGames(const fs::path& base) {
       {"syncro", "SYNCRO", "LLAMASOFT", Kind::Versions},
       {"syncro_ii", "SYNCRO II", "LLAMASOFT", Kind::Versions},
       {"torus", "TAURUS / TORUS", "LLAMASOFT", Kind::Versions},
-      {"torus_two", "TAURUS / TORUS TWO", "LLAMASOFT", Kind::Versions},
       {"romc", "RETURN OF THE MUTANT CAMELS", "LLAMASOFT - MASTERTRONIC",
        Kind::Versions},
       // Llamasoft on the Atari (kAtariGames: llamatron.exe / d2k.exe), in order of release.
@@ -880,13 +892,13 @@ std::vector<Game> MakeGames(const fs::path& base) {
       x.status = "coming soon";
     } else if (x.kind == Kind::Versions) {
       for (const games8::Version& v : games8::All())
-        if (std::strcmp(v.game, x.id) == 0) x.versions.push_back(&v);
+        if (std::strcmp(games8::TileOf(v.game), x.id) == 0) x.versions.push_back(&v);
       // an emulated version with our own machine's twin (same game, same machine) isn't offered: the native one is it,
       // its menu's Enhanced mode off the original as it was (retro8 --game=<id> still runs the emulated one)
       std::erase_if(x.versions, [&](const games8::Version* v) {
         if (v->native) return false;
         for (const games8::Version* w : x.versions)
-          if (w->native && w->system == v->system) return true;
+          if (w->native && w->system == v->system && std::strcmp(w->game, v->game) == 0) return true;
         return false;
       });
       // our remasters first (VIC-20 / C16, then C64), then any emulated ones in the table's order
@@ -1106,7 +1118,6 @@ int MachineOf(games8::System s) {
     case games8::System::C16: return int(M::C16);
     case games8::System::Atari8: return int(M::Atari8);
     case games8::System::Spectrum: return int(M::Spectrum);
-    case games8::System::Amiga: return int(M::Amiga);
   }
   return -1;
 }
@@ -1139,7 +1150,7 @@ std::vector<lview::Entry> ViewEntries(const std::vector<Game>& games, const fs::
       std::string name;
       if (g.kind == Kind::Versions) {
         const games8::Version& v = *g.versions[k];
-        name = Machine(v);
+        name = VersionLabel(g.versions, v);
         if (FindImage(v, base).empty()) e.status = std::string("game file missing: ") + v.files[0];
       } else {
         name = g.editions[k].name;
@@ -1516,7 +1527,7 @@ int main(int argc, char** argv) {
     }
     settings::Save(std::string("ver_") + games[i].id, v.id);
     lview::SetEntries(ViewEntries(games, base));
-    starting = std::string("STARTING ") + games[i].title + " - " + Machine(v) + "...";
+    starting = std::string("STARTING ") + games[i].title + " - " + VersionLabel(games[i].versions, v) + "...";
     draw_starting();
     child = StartProgram(base / "retro8.exe", L"--game=" + Widen(v.id));
     Note("started retro8.exe --game=%s: %s\n", v.id, child ? "ok" : "failed");

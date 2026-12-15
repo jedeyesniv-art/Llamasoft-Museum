@@ -231,8 +231,6 @@ bool ScrollRow(int py, int row) {
   return line >= sd.line_lo && line < sd.line_hi && (c64lite::RowReg(py, 0) & 7) == g_shown_xs;
 }
 
-int FloorDiv8(int v) { return v >= 0 ? v / 8 : -((-v + 7) / 8); }
-
 bool Row(int py, int row, int* xs, uint8_t* ch, uint8_t* cl) {
   if (!ScrollRow(py, row)) return false;
   const uint8_t* m = c64lite::Ram();

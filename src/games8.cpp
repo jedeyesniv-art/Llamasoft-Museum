@@ -241,6 +241,24 @@ const std::vector<Version>& All() {
        {"Vic/3dlabyrinth-vic20.prg"}, kVic8K},
       {"3d_labyrinth_vic20_native", "3d_labyrinth", "3D Labyrinth (VIC-20)", System::Vic20,
        {"Vic/3dlabyrinth-vic20.prg"}, {}, false, {}, true, 1},
+      // Blitzkrieg (1982, VIC-20, unexpanded; added 2026-12-15, owner): the owner's download (2026-12-13,
+      // Vic/blitzkrieg-vic20.tap, md5 f29543ce...), a plain three-file ROM-loader tape - "BLITZKREIG BY LLAMASOFT
+      // SOFTWARE (C) JEFF MINTER 1982" (the tape's spelling; once Bomb Buenos Aires). All BASIC. Played from the game
+      // off the tape as one program (tools/blitzkrieg_extract.py -> Vic/blitzkrieg-vic20.prg: a line 0 does the
+      // loader's POKEs, the characters at $1C00), as Iridis Alpha's: the tape in VICE runs its loader and title, then
+      // loads the rest at the tape's speed (VICE warps only the first file) - about 4 minutes.
+      {"blitzkrieg_vic20", "blitzkrieg", "Blitzkrieg (VIC-20, emulated)", System::Vic20, {"Vic/blitzkrieg-vic20.prg"},
+       kVicBare},
+      {"blitzkrieg_vic20_native", "blitzkrieg", "Blitzkrieg (VIC-20)", System::Vic20, {"Vic/blitzkrieg-vic20.prg"}, {},
+       false, {}, true, 1},
+      // ---- ZX Spectrum (Fuse, 48K): Jeff's own Spectrum games (Retro Gamer 12's coverdisc = Llamasoft's 1996 set;
+      // added 2026-12-15, owner). Snapshots (.z80, version 1: a 48K machine). Emulated. ----
+      // Super Deflex (1982): "Super Deflex.z80", md5 1dc0eb1f...
+      {"super_deflex_zx", "super_deflex", "Super Deflex (ZX Spectrum, emulated)", System::Spectrum,
+       {"ZX/superdeflex-zx.z80"}, {{"fuse_machine", "Spectrum 48K"}}},
+      // Headbangers Heaven (1983): "Headbangers Heaven.z80", md5 5e4b3e98...
+      {"headbangers_heaven_zx", "headbangers_heaven", "Headbangers Heaven (ZX Spectrum, emulated)", System::Spectrum,
+       {"ZX/headbangersheaven-zx.z80"}, {{"fuse_machine", "Spectrum 48K"}}},
       // Defenda (1982, VIC-20, 8K): "Defenda.prg", 11776 bytes at $1201-$3FFF, md5 2746c049...; a BASIC title
       // ("DEFENDA IS NOW LOADING", the points table), then SYS 7424. Andes Attack's earlier form.
       {"defenda_vic20", "defenda", "Defenda (VIC-20, emulated)", System::Vic20, {"Vic/defenda-vic20.prg"}, kVic8K},
@@ -307,7 +325,7 @@ const std::vector<Version>& All() {
       {"voidrunner_c64_native", "voidrunner", "Voidrunner (Commodore 64)", System::C64,
        {"Gridrunner/Voidrunner_C64_EN.zip"}, {}, false, {}, true, 2, /*pal_only*/ true},
       // (sgr_amiga, Super Gridrunner on PUAE, dropped 2026-12-15 (owner): the core isn't built here and the tile runs
-      // sgr.exe's own Amiga. The System::Amiga support stays for now.)
+      // sgr.exe's own Amiga. retro8's Amiga support went with it in the 2026-12-15 cleanup.)
   };
   return v;
 }
@@ -318,6 +336,14 @@ const Version* Find(const std::string& id) {
   return nullptr;
 }
 
+const char* TileOf(const char* game) {
+  static const std::pair<const char*, const char*> kShared[] = {
+      {"defenda", "andes_attack"}, {"torus_two", "torus"}, {"rox_64", "rox_iii"}};
+  for (const auto& [g, t] : kShared)
+    if (std::strcmp(game, g) == 0) return t;
+  return game;
+}
+
 const char* CoreDll(System s) {
   switch (s) {
     case System::C64: return "vice_x64sc_libretro.dll";
@@ -325,7 +351,6 @@ const char* CoreDll(System s) {
     case System::C16: return "vice_xplus4_libretro.dll";
     case System::Atari8: return "atari800_libretro.dll";
     case System::Spectrum: return "fuse_libretro.dll";
-    case System::Amiga: return "puae_libretro.dll";
   }
   return "";
 }
@@ -333,7 +358,6 @@ const char* CoreDll(System s) {
 std::vector<std::string> ImageExts(System s) {
   if (s == System::Atari8) return {".atr", ".xex", ".atx", ".cas"};
   if (s == System::Spectrum) return {".tzx", ".tap", ".z80", ".sna"};
-  if (s == System::Amiga) return {".adf", ".ipf", ".dms"};
   return {".prg", ".t64", ".d64", ".tap", ""};
 }
 
@@ -770,9 +794,16 @@ std::vector<RamFix> NtscBugFixes(const Version& v) {
       {0x298A, "39", "26"}, {0x299E, "38", "25"}, {0x3079, "37", "24"}, {0x30CF, "38", "25"},
       {0x312E, "37", "24"}, {0x3184, "38", "25"}, {0x31E9, "37", "24"}, {0x323F, "38", "25"}};
   static const Poke kRatman[] = {{0x26A0, "28", "15"}, {0x2BFE, "38", "25"}, {0x2D5C, "28", "15"}, {0x314C, "38", "25"}};
+  // Blitzkrieg (2026-12-15) the same: its crash shakes the screen with POKE36865,38 / 37 (line 5000): PAL's - on NTSC
+  // the picture dropped 13 lines and stayed there. The tape's program (emulated) and ours (native: line 0 before it,
+  // 34 bytes on) - whichever is in RAM matches.
+  static const Poke kBlitz[] = {{0x1516, "38", "25"}, {0x1539, "37", "24"}, {0x1538, "38", "25"}, {0x155B, "37", "24"}};
   const std::string game = v.game;
-  const Poke* pokes = game == "rox_iii" ? kRox : game == "ratman" ? kRatman : nullptr;
-  const size_t n = game == "rox_iii" ? std::size(kRox) : game == "ratman" ? std::size(kRatman) : 0;
+  const Poke* pokes = game == "rox_iii" ? kRox : game == "ratman" ? kRatman : game == "blitzkrieg" ? kBlitz : nullptr;
+  const size_t n = game == "rox_iii"      ? std::size(kRox)
+                   : game == "ratman"     ? std::size(kRatman)
+                   : game == "blitzkrieg" ? std::size(kBlitz)
+                                          : 0;
   if (pokes) {
     std::vector<RamFix> out;
     for (size_t k = 0; k < n; ++k) {
@@ -1046,7 +1077,6 @@ const char* SystemName(System s) {
     case System::C16: return "Commodore 16";
     case System::Atari8: return "Atari 8-bit";
     case System::Spectrum: return "ZX Spectrum";
-    case System::Amiga: return "Amiga";
   }
   return "";
 }

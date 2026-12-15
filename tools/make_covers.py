@@ -25,7 +25,6 @@ COVERS = {
     # Gridrunner++'s other edition (launcher: the cover while ARSE ON FIRE is chosen)
     "grpp_aof": dict(src="gr++ arse.png", mode="crop", centre=(0.5, 0.5)),
     "grrev": dict(src="GR Rev.jpg", mode="crop", centre=(0.5, 0.35)),
-    "grios": dict(src="grios.jpg", mode="crop", centre=(0.5, 0.5)),
     # Gridrunner 2018 (Minotaur Arcade): no box art - composed from the owner's 4K capture of its title screen (Game
     # Bar's PNG; the .jxr HDR original tone-maps wrong): its wide curved logo split into GRID / RUNNER and stacked, the
     # subtitle, the minotaur scaled up as pixel art, on the screen's own starfield (compose_gr2018)

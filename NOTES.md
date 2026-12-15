@@ -1838,6 +1838,51 @@ module, Deflex V's bat and ball, 3D Labyrinth's corridor.
   - Pictures: Ratman's box holds play's 28 rows and the title's 23 (native {416, 248, 32, 12, 352, 224}; VICE given
     its whole picture, FillBorder disabled: NTSC {400, 234, 32, 2}, PAL {448, 284, 48, 28}). Checked in window shots.
 
+## Three tiles merged, three games added (owner 2026-12-15: "make the list square again, and get us closer to complete")
+- MERGED (one tile, the versions on X): Defenda on Andes Attack's tile, Taurus / Torus Two on Torus's, Rox 64 on Rox
+  III's ("ROX III / ROX 64"). games8::TileOf maps a game to the tile it shares; its version ids, saves, settings and
+  per-game rules are unchanged. A tile holding more than one game names each version "DEFENDA - VIC-20" (launcher.cpp
+  VersionLabel); each keeps its own cover (art/panels/<version id>.png: defenda_vic20, rox_64_c64, torus_two_c64).
+  Their icons and catalogue rows went (the tile's own stay; Rox III's row gained the C64, 1983).
+- Blitzkrieg (VIC-20, 1982; Spectrum Computing: first Bomb Buenos Aires, renamed Blitzkrieg; City Bomb on the
+  Spectrum). The owner's download of 2026-12-13 (quarantine\new2026-12-13\blitzkrieg-vic20: blitzkreig.tap, md5
+  f29543ce...) -> Vic/blitzkrieg-vic20.tap. Three files, every one with a good copy, both passes the same: BLITZKREIG
+  ($1001-$115D, the BASIC loader: POKE56,28:CLR - BASIC's top under the characters -, POKE788,194 / POKE37150,2 - STOP
+  and RESTORE off -, its title "BY LLAMASOFT SOFTWARE (C) JEFF MINTER 1982", POKE36869,255, LOAD"",1,1, then LOAD /
+  RUN typed into the keyboard buffer), BLITZKREIG 2 ($1C00-$1DFE, the characters), B 3 ($1001-$19CB, the game).
+  (The headers' end addresses are one past the last byte.) In VICE the tape runs its loader and title, but VICE warps
+  only the first file: ~4 minutes. Played from tools/blitzkrieg_extract.py's one program (Vic/blitzkrieg-vic20.prg,
+  md5 649f19d1...): the game with a line 0 "POKE56,28:POKE45,238:POKE46,25:CLR:PRINTCHR$(8)" (the loader's top of
+  BASIC; its end of program as LOAD leaves it - our loaders set it to the file's end, $1E00, the screen), relinked,
+  the characters at $1C00. Both versions play from it (emulated = VICE autostart, native = vic20lite).
+  - The game (disasm\blitzkrieg_vic20.bas): the bomber crosses and drops a row each pass; any key drops a bomb
+    (PEEK(197), one at a time); flatten the city to land; crash into a building = game over. Two questions first
+    (line 6100's GET, 1-5): difficulty (D2 = 7 - n: how many floors a bomb takes, at most) and entry level (the
+    buildings' height). Pad (retro8 CurrentScreenPad / PickDigit): the questions - up / down step a digit shown at
+    the cursor (written into screen RAM; GET shows nothing till a key), A types it (each keeps its last); play - A /
+    B / X = Space; game over (5150) - A = RETURN, Y = R (the rules). Start = RETURN.
+  - NTSC (video auto = NTSC on the VIC-20): the crash's shake POKE36865,38 / 37 is PAL's (as Rox III's and Ratman's)
+    - on NTSC 25 / 24 (games8::NtscBugFixes, at the tape's addresses and ours: line 0 moves it 34 bytes).
+- Superdeflex and Headbangers Heaven (ZX Spectrum 48K, Jeff's own; World of Spectrum's "original releases" of
+  Llamasoft: Bomber, Headbangers Heaven, Psychedelia, Rox III, Superdeflex + two graphics utilities). From the
+  coverdisc's 1996 set (quarantine\rg12\spectrum): Super_Deflex.z80 (md5 1dc0eb1f...) -> ZX/superdeflex-zx.z80,
+  Headbangers_Heaven.z80 (md5 5e4b3e98...) -> ZX/headbangersheaven-zx.z80. Version-1 snapshots (48K), clean titles
+  ("LLAMASOFT PRESENTS... SUPERDEFLEX (C) JEFF MINTER 1982"; "JEFF MINTER PRESENTS... A GAME FOR THE HEAVY METAL
+  FIEND"). Both BASIC (disasm\*_zx.bas by tools/basic_list.py); emulated (Fuse: tools/build_cores.sh builds it by default
+  again from 2026-12-15). The pad goes by PPC (23621, the line running):
+  - Superdeflex: guide Sid the Silly Space Invader to the prizes by putting bats in his path - N a "/", M a "\"
+    (line 510's INKEY$, 1000-1020) - nine levels, Grud the droid, lasers, land mines, the llama after 10 bats with
+    no hit. Its title and "WHICH LEVEL ... 1 TO 9" both wait in GOSUB 2500 (a tune: INKEY$ read once a note, 0.2-0.4
+    s): A types ENTER then 1, each held 30 frames - from the title straight into level 1 (the keyboard picks 2-9).
+    Play (lines 200-2499): "\" (M) on A / X / LB / left, "/" (N) on B / RB / right (Deflex V's). Its INPUT pages,
+    "PRESS ENTER" (7720), a name for the table (3720): A = ENTER. Start = ENTER.
+  - Headbangers Heaven: Chico carries money bags from the right of the screen to a stack on the left (N / M, line
+    600's INKEY$ each pass) under falling heavy metal hammers; head blows score, body blows knock him out, the red
+    hammers (aspirin) ease the pain. Left / right hold N / M while held (PadKey cap -1: a held key, new 2026-12-15).
+    Title (6510): A = B (begin), Y = I (the story). Initials (1850): A = Space. Start = B.
+- Covers: tools/demo_covers.py (Blitzkrieg's from play: its title is a page of text; the Spectrum's framed red).
+  Icons: tools/mosaic_icons.py (the bomber; Sid on his grey, as Ratman on his floor; Chico).
+
 ## The Lightsynth Collection folded in (2026-12-14; C:\Lightsynth at f5ea498, owner's choices in CLAUDE.md)
 - Copied as the other folds (tracked files, no history): src/ -> src/lightsynth (tripatron/, neon/, neonrev/ under it),
   res/ -> res/lightsynth, tools/ -> tools/lightsynth, Art/ -> art/lightsynth, licenses/ -> licenses/lightsynth, its

@@ -787,6 +787,15 @@ void SlowFrameHook() {
   c16lite::SetUndoFrame(!keep);
 }
 
+// The machine's RAM to write: the native machine's, or the core's system RAM (*n: its size; xvic's is the low 32K,
+// mapped straight). nullptr: none (yet).
+uint8_t* MachineRam(size_t* n) {
+  *n = 0x10000;
+  if (emu::g_native) return emu::g_m->ops && emu::g_m->ops->ram_w ? emu::g_m->ops->ram_w() : nullptr;
+  uint8_t* ram = lr::SystemRam(n);
+  return *n < 0x2000 ? nullptr : ram;
+}
+
 // The games' bug fixes (games8::BugFixes; setting bug_fixes: on / off - whatever Enhanced is): in the native
 // machine's RAM or VICE's (the core's system RAM, 64K).
 void ApplyBugFixes() {
@@ -799,14 +808,8 @@ void ApplyBugFixes() {
     return f;
   }();
   if (fixes.empty()) return;
-  uint8_t* ram = nullptr;
-  size_t n = 0x10000;   // (the RAM's size: xvic's is the low 32K, mapped straight - Rox III's fixes are in it)
-  if (emu::g_native) {
-    if (emu::g_m->ops && emu::g_m->ops->ram_w) ram = emu::g_m->ops->ram_w();
-  } else {
-    ram = lr::SystemRam(&n);
-    if (n < 0x2000) ram = nullptr;
-  }
+  size_t n = 0;   // (Rox III's fixes are in xvic's low 32K)
+  uint8_t* ram = MachineRam(&n);
   if (!ram) return;
   // (Ratman unpacks itself - SYS 4621 at line 239, an LZ unpacker copying back from what it has written: a fix made
   // mid-unpack is copied on into other lines. Only once its BASIC runs.)
@@ -1203,6 +1206,8 @@ bool DefendaLoadingShown() {
 }
 unsigned StartKey() {
   if (!g_ver) return RETROK_F1;
+  if (std::string(g_ver->game) == "super_deflex") return RETROK_RETURN;   // (its title: "OR ELSE PRESS ENTER")
+  if (std::string(g_ver->game) == "headbangers_heaven") return RETROK_b;   // ("PRESS B TO BEGIN")
   if (g_ver->system == games8::System::Spectrum) return RETROK_SPACE;
   const bool c64 = g_ver->system == games8::System::C64;
   if (c64 && std::string(g_ver->game) == "hover_bovver") return RETROK_F7;   // (its options screen: F7 starts the lawn)
@@ -1215,6 +1220,7 @@ unsigned StartKey() {
   if (std::string(g_ver->game) == "3d_labyrinth") return RETROK_b;
   if (std::string(g_ver->game) == "rox_64") return RETROK_s;
   if (std::string(g_ver->game) == "deflex_v") return RETROK_SPACE;
+  if (std::string(g_ver->game) == "blitzkrieg") return RETROK_RETURN;   // (game over: "PRESS RETURN TO PLAY AGAIN")
   if (std::string(g_ver->game) == "defenda") return DefendaLoadingShown() ? RETROK_SPACE : RETROK_UNKNOWN;
   if (std::string(g_ver->game) == "sheep_in_space") return RETROK_F7;   // (the attract screens start on F1 / F7 / Space, but F1 on the options screen is the players)
   if (g_ver->system == games8::System::Atari8) return emu::g_native ? RETROK_F2 : RETROK_F4;
@@ -1539,79 +1545,6 @@ void LogInput(float sx, float sy, int pdx, int pdy, uint16_t b) {
   if (g_frame_now % 60 == 0) std::fflush(g_input_log);
 }
 
-// The Amiga disk's startup-sequence without the crackers' intro (Super Gridrunner's Oracle disk: "type s/oracool",
-// "intro", "s-gridrunner"): the intro jumps into Kickstart 1.3's ROM and crashes on PUAE's AROS (an illegal
-// instruction, then a reset - over and over). A copy of the unpacked .adf next to it with that line made a comment
-// ("intro" -> ";ntro", the same length; the OFS data block's checksum made good again); the zip is untouched.
-// Returns the copy, or `adf` if there's no such line.
-std::string AmigaWithoutIntro(const std::string& adf) {
-  std::ifstream in(adf, std::ios::binary);
-  std::vector<uint8_t> d((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-  if (d.size() != 901120) return adf;
-  auto be = [&](size_t at) { return uint32_t(d[at]) << 24 | d[at + 1] << 16 | d[at + 2] << 8 | d[at + 3]; };
-  static const char kLine[] = "\nintro\n";
-  for (size_t blk = 2; blk < 1760; ++blk) {
-    const size_t b = blk * 512;
-    if (be(b) != 8) continue;   // OFS data block (T_DATA): its data from byte 24, size at 12
-    const size_t n = std::min<size_t>(be(b + 12), 488);
-    for (size_t i = 0; i + 7 <= n; ++i) {
-      if (std::memcmp(&d[b + 24 + i], kLine, 7) != 0) continue;
-      d[b + 24 + i + 1] = ';';
-      d[b + 20] = d[b + 21] = d[b + 22] = d[b + 23] = 0;
-      uint32_t sum = 0;
-      for (size_t k = 0; k < 512; k += 4) sum += be(b + k);
-      const uint32_t c = 0u - sum;
-      d[b + 20] = uint8_t(c >> 24), d[b + 21] = uint8_t(c >> 16), d[b + 22] = uint8_t(c >> 8), d[b + 23] = uint8_t(c);
-      const fs::path out = fs::path(adf).parent_path() / (fs::path(adf).stem().string() + " (no intro).adf");
-      std::ofstream o(out, std::ios::binary);
-      o.write(reinterpret_cast<const char*>(d.data()), std::streamsize(d.size()));
-      return o ? out.string() : adf;
-    }
-  }
-  return adf;
-}
-
-// The Amiga (PUAE): its game is mouse-driven, as the ST's - the left stick moves the mouse (Super Gridrunner ST's
-// tuning, sgr gridrunner.cpp: 6.5 pixels a frame at full push, curve 2, dead zone 0.15; the d-pad 1 a frame),
-// fire = the left button, Start = the right. No RetroPad buttons (0).
-uint16_t AmigaMouse(SDL_Gamepad* pad) {
-  const uint32_t pad_held = controls::Held(pad);
-  auto fn_held = [&](int f) {
-    if (controls::FnHeld(pad_held, f)) return true;
-    for (auto& t : g_fns)
-      if (t.what == f && g_frame_now >= t.frame && g_frame_now < t.frame + t.len) return true;
-    return false;
-  };
-  float x = 0, y = 0;
-  if (pad) {
-    x = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTX) / 32767.f;
-    y = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTY) / 32767.f;
-  }
-  for (const auto& s : g_sticks)
-    if (g_frame_now >= s.frame && g_frame_now < s.frame + s.len) x = s.x, y = s.y;
-  int dx = 0, dy = 0;
-  if (pad) {
-    dy = SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_UP) ? -1 : SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_DOWN) ? 1 : 0;
-    dx = SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_LEFT) ? -1 : SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_RIGHT) ? 1 : 0;
-  }
-  for (const auto& d : g_dpads)
-    if (g_frame_now >= d.frame && g_frame_now < d.frame + d.len) dx = d.dx, dy = d.dy;
-  static float acc_x = 0, acc_y = 0;
-  const float mag = std::hypot(x, y);
-  constexpr float kSpeed = 6.5f, kCurve = 2.f, kDead = 0.15f;
-  if (mag > kDead) {
-    const float t = std::min(1.f, (mag - kDead) / (1.f - kDead));
-    const float v = kSpeed * std::pow(t, kCurve) / mag;
-    acc_x += x * v, acc_y += y * v;
-  }
-  acc_x += float(dx), acc_y += float(dy);
-  const int mx = int(acc_x), my = int(acc_y);
-  acc_x -= float(mx), acc_y -= float(my);
-  lr::SetMouse(mx, my);
-  lr::SetMouseButtons(fn_held(kFire), fn_held(kStartKey));
-  return 0;
-}
-
 // Laser Zone, Enhanced (owner 2026-12-08; NOTES.md "Laser Zone: the pad's help"). The game's own rules, unchanged:
 // a gun locks into its diagonal when the stick read sees fire + up + right (the bottom gun) or fire + down + left (the
 // side gun) together; VIC-20: the guns move in half cells and a gun left half-way can't fire (its turn goes by).
@@ -1922,7 +1855,6 @@ void TraxxOptionsText() {
 
 // The Atari's console keys: atarilite has START / SELECT / OPTION on F2 / F3 / F4, the atari800 core OPTION / SELECT /
 // START (its libretro platform.c).
-unsigned A8Start() { return emu::g_native ? RETROK_F2 : RETROK_F4; }
 unsigned A8Select() { return RETROK_F3; }
 unsigned A8Option() { return emu::g_native ? RETROK_F4 : RETROK_F2; }
 uint8_t* A8Ram() {   // (the machine's 64K to write: native or the core's)
@@ -2004,6 +1936,9 @@ void MllTitleText() {
 // not_fire: buttons that aren't fire on that screen (fire is the screen's own action there).
 // A pad button typing a key on a game's screen (held until `watch` changes or `cap` frames pass), or - `text` set -
 // typing that string once ('\r' RETURN, '?' shifted '/'), for a BASIC game's INPUT (Deflex V's skill level).
+// A pad button's key on a screen: held until the byte at `watch` changes (0: none) or `cap` frames (-1: for as long as
+// the button is held). `text`: a string typed instead, a key every 8 frames each held 5 (with a cap: each held cap
+// frames, the next 10 after - for a game that reads its keys seldom).
 struct PadKey { uint32_t button; unsigned key; uint16_t watch; int cap; const char* text = nullptr; };
 
 // Mama Llama's title settings (s5756 draws them, s5889 steps them; decode sheet 5): each a byte per play mode
@@ -2286,6 +2221,59 @@ ScreenPad CurrentScreenPad() {
                                {kPadRight, RETROK_m, 0, 6}};
     return {k, 7, kPadA | kPadB | kPadX | kPadLB | kPadRB};
   }
+  if (game == "super_deflex" || game == "headbangers_heaven") {
+    // Jeff's Spectrum games (BASIC: disasm\super_deflex_zx.bas, disasm\headbangers_heaven_zx.bas by
+    // tools/basic_list.py; the line running is PPC, system variable 23621). Neither reads a joystick.
+    const int line = emu::Peek(23621) | emu::Peek(23622) << 8;
+    if (game == "super_deflex") {
+      // Its title and level question both wait in GOSUB 2500 (music: a key read once a note, 0.2-0.4 s): A = ENTER
+      // then 1 - from the title, past it to level 1; at the question ENTER is passed over (the keyboard's 1-9 pick
+      // others). In play (from line 200; 510 reads the key): N puts a "/" in front of Sid, M a "\" - "\" on LB / A /
+      // X / left, "/" on RB / B / right, as Deflex V's. Its INPUT pages, "PRESS ENTER" (7720) and a name for the
+      // table (3720: letters on the keyboard): A = ENTER.
+      if (line >= 2500 && line < 3000) {
+        static const PadKey k[] = {{kPadA, 0, 0, 30, "\r1"}};
+        return {k, 1, kPadA};
+      }
+      if (line >= 200 && line < 2500) {
+        static const PadKey k[] = {{kPadA, RETROK_m, 0, 8},    {kPadX, RETROK_m, 0, 8},  {kPadLB, RETROK_m, 0, 8},
+                                   {kPadLeft, RETROK_m, 0, 8}, {kPadB, RETROK_n, 0, 8},  {kPadRB, RETROK_n, 0, 8},
+                                   {kPadRight, RETROK_n, 0, 8}};
+        return {k, 7, kPadA | kPadB | kPadX | kPadLB | kPadRB};
+      }
+      static const PadKey k[] = {{kPadA, RETROK_RETURN, 0, 10}};
+      return {k, 1, kPadA};
+    }
+    // Headbangers Heaven: in play (line 600: INKEY$ each pass, N left / M right) the stick or d-pad holds them. Its
+    // title (6510): A = B (begin), Y = I (the story). The high score's three initials (1850: letters on the keyboard):
+    // A = Space (its "@").
+    if (line == 6510) {
+      static const PadKey k[] = {{kPadA, RETROK_b, 0, 10}, {kPadY, RETROK_i, 0, 10}};
+      return {k, 2, kPadA | kPadY};
+    }
+    if (line == 1850) {
+      static const PadKey k[] = {{kPadA, RETROK_SPACE, 0, 10}};
+      return {k, 1, kPadA};
+    }
+    static const PadKey k[] = {{kPadLeft, RETROK_n, 0, -1}, {kPadRight, RETROK_m, 0, -1}};
+    return {k, 2, 0};
+  }
+  if (game == "blitzkrieg") {
+    // (all BASIC: disasm\blitzkrieg_vic20.bas, tools/basic_list.py) In play (line 250) any key drops a bomb -
+    // PEEK(197) - one in the air at a time: A / B / X = Space. The two questions (line 6100's GET, 1-5): PickDigit. Game over (5150):
+    // A = RETURN (again), Y = R (the rules, then its title).
+    const int line = emu::Peek(0x39) | emu::Peek(0x3A) << 8;
+    if (line == 6100) {   // (PickDigit does this screen's keys)
+      static const PadKey k[] = {{0, 0, 0, 0}};
+      return {k, 0, kPadA | kPadUp | kPadDown};
+    }
+    if (line == 5150) {
+      static const PadKey k[] = {{kPadA, RETROK_RETURN, 0, 6}, {kPadY, RETROK_r, 0, 6}};
+      return {k, 2, kPadA | kPadY};
+    }
+    static const PadKey k[] = {{kPadA, RETROK_SPACE, 0, 6}, {kPadB, RETROK_SPACE, 0, 6}, {kPadX, RETROK_SPACE, 0, 6}};
+    return {k, 3, kPadA | kPadB | kPadX};
+  }
   if (game == "defenda") {
     // (Andes Attack's code: disasm\andesattack_vic20.asm) $C5 read at three places: the title's F1 steps the skill
     // level ($10EC, waiting for the release), F7 in play a smart bomb ($305F: one of those on the status line, then
@@ -2476,36 +2464,79 @@ void PickNumbers(uint32_t pad_held) {
   }
 }
 
+// Blitzkrieg's two questions (line 6100: GET A$, 1-5 - a digit is the answer at once, nothing shown till then): up /
+// down step a number shown at the cursor (ours, in screen RAM; the game prints its own answer over it), A types it.
+// Which question: they come in turn (line 10's GOSUB 6000: the difficulty, then the entry level - every game). Each
+// keeps its last number for next time.
+void PickDigit(uint32_t pad_held) {
+  static int n[2] = {1, 1}, typed_at = -1, q = 1;
+  static bool was_here = false;
+  static uint32_t last = 0;
+  const bool here = g_ver && std::string(g_ver->game) == "blitzkrieg" && emu::CanPeek() &&
+                    (emu::Peek(0x39) | emu::Peek(0x3A) << 8) == 6100;
+  const uint32_t pressed = pad_held & ~last;
+  last = pad_held;
+  if (!here) {
+    typed_at = -1;
+    was_here = false;
+    return;
+  }
+  if (!was_here) q ^= 1, was_here = true;   // (the next question)
+  size_t size = 0;
+  uint8_t* ram = emu::MachineRam(&size);
+  const int at = (emu::Peek(0xD1) | emu::Peek(0xD2) << 8) + emu::Peek(0xD3);
+  if (!ram || at < 0x1E00 || at >= 0x1E00 + 22 * 23 || size_t(at) >= size) return;
+  if (typed_at >= 0 && g_frame_now < typed_at + 30) return;   // (typed: until BASIC has taken it)
+  int& k = n[q];
+  if (pressed & kPadUp) k = std::min(5, k + 1);
+  if (pressed & kPadDown) k = std::max(1, k - 1);
+  ram[at] = uint8_t(0x30 + k);   // (the digit's screen code)
+  if (pressed & kPadA) {
+    g_keys.push_back({g_frame_now + 1, int('0' + k), 2});
+    typed_at = g_frame_now;
+  }
+}
+
 uint32_t PadKeyPresses(uint32_t pad_held) {
   PickNumbers(pad_held);
+  PickDigit(pad_held);
   static const PadKey* table = nullptr;
   static unsigned key = 0;
   static uint16_t addr = 0;
   static uint8_t was = 0;
   static int until = -1;
-  static uint32_t last = 0;
+  static uint32_t last = 0, held = 0;   // (held: the button a cap -1 key is held for)
   const ScreenPad sp = CurrentScreenPad();
-  if (sp.keys != table) table = sp.keys, key = 0, last = pad_held;   // (another screen: presses from here on)
+  if (sp.keys != table) table = sp.keys, key = 0, held = 0, last = pad_held;   // (another screen: presses from here on)
   const uint32_t pressed = pad_held & ~last;
   last = pad_held;
   if (key && ((addr && emu::Peek(addr) != was) || g_frame_now >= until)) key = 0;
+  if (key && held) {   // (let go - or another of the screen's buttons pressed: that one now)
+    uint32_t others = 0;
+    for (int i = 0; i < sp.n; ++i) others |= sp.keys[i].button;
+    if (!(pad_held & held) || (pressed & others & ~held)) key = 0;
+  }
+  if (!key) held = 0;
   if (!key)
     for (int i = 0; i < sp.n; ++i)
       if (pressed & sp.keys[i].button) {
-        if (sp.keys[i].text) {   // a string, typed a key every 8 frames (each held 5)
+        if (sp.keys[i].text) {   // a string, typed a key every 8 frames (each held 5; with a cap, each cap + 10)
           int at = g_frame_now + 1;
-          for (const char* t = sp.keys[i].text; *t; ++t, at += 8) {
+          const int hold = sp.keys[i].cap > 0 ? sp.keys[i].cap : 5, step = sp.keys[i].cap > 0 ? hold + 10 : 8;
+          for (const char* t = sp.keys[i].text; *t; ++t, at += step) {
             if (*t == '?') {
               g_keys.push_back({at, int(RETROK_LSHIFT), 5});
               g_keys.push_back({at, int('/'), 5});
               continue;
             }
             const unsigned k = *t == '\r' ? unsigned(RETROK_RETURN) : RetroKByName(std::string(1, *t));
-            if (k) g_keys.push_back({at, int(k), 5});
+            if (k) g_keys.push_back({at, int(k), hold});
           }
           break;
         }
-        key = sp.keys[i].key, addr = sp.keys[i].watch, until = g_frame_now + sp.keys[i].cap;
+        key = sp.keys[i].key, addr = sp.keys[i].watch;
+        until = sp.keys[i].cap < 0 ? INT_MAX : g_frame_now + sp.keys[i].cap;
+        held = sp.keys[i].cap < 0 ? sp.keys[i].button : 0;
         was = addr ? emu::Peek(addr) : 0;
         break;
       }
@@ -2924,15 +2955,16 @@ uint16_t TraxxEarlyTurn(uint16_t b) {
 
 uint16_t ReadPad(SDL_Gamepad* pad, const bool* keys) {
   uint16_t b = 0;
-  if (g_ver->system == games8::System::Amiga) return AmigaMouse(pad);
   uint32_t pad_held = controls::Held(pad);
   for (auto& t : g_padbtns)
     if (g_frame_now >= t.frame && g_frame_now < t.frame + t.len) pad_held |= 1u << t.what;
   const uint32_t raw_held = pad_held;
   emu::g_pad_raw = raw_held;
-  {   // the directions as keys (the Torus demos', 3D Labyrinth's and Deflex V's tables: none reads the joystick)
+  {   // the directions as keys (the Torus demos', 3D Labyrinth's, Deflex V's and Blitzkrieg's tables: none reads the
+      // joystick)
     const std::string game = g_ver->game;
-    if (game == "torus" || game == "torus_two" || game == "3d_labyrinth" || game == "deflex_v")
+    if (game == "torus" || game == "torus_two" || game == "3d_labyrinth" || game == "deflex_v" || game == "blitzkrieg" ||
+        game == "super_deflex" || game == "headbangers_heaven")
       pad_held |= PadDirections(pad);
   }
   pad_held = PadKeyPresses(pad_held);
@@ -3255,16 +3287,6 @@ void SetCoreOptions() {
     lr::SetPortDevices({joy, RETRO_DEVICE_NONE, RETRO_DEVICE_SUBCLASS(RETRO_DEVICE_KEYBOARD, 0)});
   } else if (g_ver->system == System::Atari8) {
     lr::SetOption("atari800_resolution", "336x240");
-  } else if (g_ver->system == System::Amiga) {
-    // PUAE: our pad drives the Amiga mouse (ReadPad: lr::SetMouse / SetMouseButtons), so its own stick-mouse and
-    // RetroPad hotkeys are off; the low-res picture (320 wide), its borders kept (fill / zoom crops)
-    lr::SetOption("puae_analogmouse", "disabled");
-    lr::SetOption("puae_physicalmouse", "enabled");
-    lr::SetOption("puae_video_resolution", "lores");
-    lr::SetOption("puae_crop", "disabled");
-    lr::SetOption("puae_floppy_speed", "100");   // (the real drive's speed: a reference)
-    lr::SetOption("puae_statusbar", "bottom_minimal");
-    lr::SetPortDevices({RETRO_DEVICE_JOYPAD, RETRO_DEVICE_JOYPAD});
   } else {
     lr::SetOption("vice_autostart", "enabled");
     lr::SetOption("vice_autoloadwarp", "enabled");        // fast tape / disk loading (silent while it warps)
@@ -3624,7 +3646,6 @@ int main(int argc, char** argv) {
       return 1;
     }
     image = unpacked;
-    if (g_ver->system == games8::System::Amiga) image = AmigaWithoutIntro(image);
     if (g_ver->tape && fs::path(image).extension() == ".prg") {
       const fs::path t64 = udir / "cache" / g_ver->id / (fs::path(image).stem().string() + ".t64");
       if (!WriteT64(image, t64)) {

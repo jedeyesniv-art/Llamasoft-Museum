@@ -28,19 +28,29 @@ std::vector<Entry> MakeTable() {
       // (3D Labyrinth: The Jeff Minter Story lists "3D" first of all, before Deflex [1981]; Wikipedia 1982)
       {"3d_labyrinth", {{M::Vic20, "VIC-20", {1982}, "Wikipedia, List of maze video games"}}},
       {"ratman", {{M::Vic20, "VIC-20", {1982}, "its own title: (C) JEFF MINTER 1982"}}},
+      // (ZX Spectrum, Jeff's own: its title "(C) JEFF MINTER 1982"; spectrumcomputing.co.uk entry 5063, Llamasoft 48K;
+      // The Jeff Minter Story's order: Rat Man, Superdeflex, Bomber. Added 2026-12-15, owner)
+      {"super_deflex", {{M::Spectrum, "ZX SPECTRUM", {1982}, "its own title: (C) JEFF MINTER 1982"}}, 0,
+       "SID THE SILLY SPACE INVADER"},
+      // (The Jeff Minter Story's "Bomber" - after Rat Man and Superdeflex; first Bomb Buenos Aires, renamed
+      // Blitzkrieg, City Bomb on the Spectrum: spectrumcomputing.co.uk entry 972. Added 2026-12-15, owner)
+      {"blitzkrieg", {{M::Vic20, "VIC-20", {1982}, "its tape: (C) JEFF MINTER 1982"}}, 0, "ONCE BOMB BUENOS AIRES"},
       // (Wikipedia: Rox III 1982; the launcher had 1983)
-      {"rox_iii", {{M::Vic20, "VIC-20", {1982}, kWp}}},
+      // (one tile with Rox 64, owner 2026-12-15; Rox 64: gamescrobbler.com, Llamasoft 1983)
+      {"rox_iii", {{M::Vic20, "VIC-20", {1982}, kWp}, {M::C64, "C64", {1983}, "gamescrobbler.com (Llamasoft 1983)"}},
+       0, "ROX III - ROX 64"},
       {"abductor", {{M::Vic20, "VIC-20", {1982}, "Wikipedia; eHive (Llamasoft 1982)"}}},
       // (the Gridrunner Collection's, folded in 2026-12-14; the VIC-20 cartridge says "(C) 1982 H.E.S.")
       {"gridrunner", {{M::Vic20, "VIC-20", {1982}, kWp}, {M::C64, "C64", {1983}, kWp},
                       {M::Atari8, "ATARI 8-BIT", {1983}, kWp}}, kGridrunner},
-      // (Defenda: Andes Attack's earlier form - the same code to 98%, its own title "by Jeff Minter")
-      {"defenda", {{M::Vic20, "VIC-20", {1982}, "Andes Attack's earlier form (Andes Attack 1982, Wikipedia)"}},
-       kDefender},
-      {"andes_attack", {{M::Vic20, "VIC-20", {1982}, kWp}}, kDefender},
+      // (with Defenda, its earlier form - the same code to 98%, its own title "by Jeff Minter": one tile, owner
+      // 2026-12-15)
+      {"andes_attack", {{M::Vic20, "VIC-20", {1982}, kWp}}, kDefender, "AND DEFENDA, ITS EARLIER FORM"},
       // 1983
-      // (Rox 64: The Jeff Minter Story's "ROX" comes between Andes Attack and AMC)
-      {"rox_64", {{M::C64, "C64", {1983}, "gamescrobbler.com (Llamasoft 1983)"}}},
+      // (ZX Spectrum, Jeff's own: spectrumcomputing.co.uk entry 2263, Llamasoft 1983, 48K; reviewed in Crash 1,
+      // February 1984. Added 2026-12-15, owner)
+      {"headbangers_heaven", {{M::Spectrum, "ZX SPECTRUM", {1983}, "spectrumcomputing.co.uk (Llamasoft 1983)"}}, 0,
+       "A GAME FOR THE HEAVY METAL FIEND"},
       {"amc", {{M::C64, "C64", {1983}, kWp}, {M::Atari8, "ATARI 8-BIT", {1983}, kWp}}, kCamels | kDefender},
       {"laser_zone", {{M::Vic20, "VIC-20", {1983}, kWp}, {M::C64, "C64", {1983}, kWp}}},
       {"traxx", {{M::Vic20, "VIC-20", {1983}, kWp}}},
@@ -73,9 +83,9 @@ std::vector<Entry> MakeTable() {
        "LIGHT SYNTHESIZER"},
       {"batalyx", {{M::C64, "C64", {1985}, kWp}}},
       {"iridis_alpha", {{M::C64, "C64", {1986}, kWp}}},
+      // (Torus Two on the same tile, owner 2026-12-15: its own text "after Taurus / Torus", 1986)
       {"torus", {{M::C64, "C64", {1986}, "its own text: a fractal sound demo from Iridis Alpha (1986)"}}, kLightSynth,
-       "DEMO"},
-      {"torus_two", {{M::C64, "C64", {1986}, "its own text: after Taurus / Torus"}}, kLightSynth, "DEMO"},
+       "DEMOS ONE AND TWO"},
       {"colourspace_st", {{M::AtariST, "ATARI ST", {1986}, "its readme: one of the first ST products, 1986"}},
        kLightSynth, "LIGHT SYNTHESIZER"},
       {"romc", {{M::C64, "C64", {1987}, kWp}}, kCamels, "MUTANT CAMELS 2"},
