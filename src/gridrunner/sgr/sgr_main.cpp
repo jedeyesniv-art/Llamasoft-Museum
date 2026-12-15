@@ -65,6 +65,7 @@
 #include "savestate.h"
 #include "sgr_pad.h"
 #include "../../exhibit.h"
+#include "../../exhibit_pad.h"
 
 namespace fs = std::filesystem;
 
@@ -781,13 +782,16 @@ int Play(Host& h, Game& game) {
 
   exhibit::Tick ex_tick;
   uint32_t ex_buttons = 0;
+  exhibit::VirtualPad ex_vpad;
   while (running) {
     SDL_Event e;
     if (exhibit::On()) {   // the museum's tick: this frame's vsync, and its pad
       if (!exhibit::WaitTick(&ex_tick)) break;
-      const uint32_t held = (ex_tick.flags & 1) ? ex_tick.buttons & ~(1u << SDL_GAMEPAD_BUTTON_BACK |
-                                                                      1u << SDL_GAMEPAD_BUTTON_GUIDE |
-                                                                      1u << SDL_GAMEPAD_BUTTON_LEFT_STICK) : 0;
+      // (Back is the game's: its settings menu, drawn in its picture - read from the museum's pad as a controller;
+      // the game itself is not shown Back, nor any press while the menu is open)
+      const uint32_t all = (ex_tick.flags & 1) ? ex_tick.buttons & ~(1u << SDL_GAMEPAD_BUTTON_GUIDE | 1u << SDL_GAMEPAD_BUTTON_LEFT_STICK) : 0;
+      ex_vpad.Set(all, ex_tick.axes, ex_tick.flags & 1);
+      const uint32_t held = menu::IsOpen() ? 0 : all & ~(1u << SDL_GAMEPAD_BUTTON_BACK);
       for (int b = 0; b < SDL_GAMEPAD_BUTTON_COUNT && b < 32; ++b) {
         if (((held ^ ex_buttons) >> b & 1) == 0) continue;
         SDL_Event be{};
@@ -820,12 +824,13 @@ int Play(Host& h, Game& game) {
     pad = exhibit::On() ? nullptr : pads::Current();
     if (frame % 50 == 0 && settings::Reload()) apply_settings();
     // Back opens the menu (its edge: held state, as retro8).
-    const bool back = pad && SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_BACK);
+    SDL_Gamepad* const menu_pad = exhibit::On() ? ex_vpad.pad : pad;   // (the museum's pad works the menu)
+    const bool back = menu_pad && SDL_GetGamepadButton(menu_pad, SDL_GAMEPAD_BUTTON_BACK);
     if (!menu::IsOpen() && back && !prev_back) menu::Open();
     prev_back = back;
     if (menu::IsOpen()) {
-      if (window) SDL_SetWindowRelativeMouseMode(window, false);
-      menu::Nav nav = menu::ReadNav(pad, SDL_GetKeyboardState(nullptr));
+      if (window && !exhibit::On()) SDL_SetWindowRelativeMouseMode(window, false);
+      menu::Nav nav = menu::ReadNav(menu_pad, SDL_GetKeyboardState(nullptr));
       const uint64_t now = SDL_GetTicksNS();
       switch (menu::Update(nav, now)) {
         case menu::kQuit: running = false; break;

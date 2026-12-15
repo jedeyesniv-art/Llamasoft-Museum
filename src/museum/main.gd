@@ -748,6 +748,7 @@ func _build_screens(ud: String) -> void:
 	room3.setup(self, room2, ud, SCREEN_PORT + 40)
 	for x in tries:
 		if x in ["sit", "box", "robe"] or (x.begins_with("st") and x.length() == 3): room3.auto = x
+		if x == "stmenu": room3.auto_menu = true
 
 
 # The room's light from the wall's picture: each cell's average colour to its lamp.
@@ -1141,9 +1142,10 @@ func _wall_pad(d: int) -> Array:
 	if Input.is_key_pressed(KEY_X): buttons |= 1 << JOY_BUTTON_B
 	if Input.is_key_pressed(KEY_ENTER): buttons |= 1 << JOY_BUTTON_START
 	if Input.is_key_pressed(KEY_BACKSPACE): buttons |= 1 << JOY_BUTTON_BACK
-	if auto_play:   # (tests: fire now and then, a little to the right)
+	if auto_play and not tries.has("back"):   # (tests: fire now and then, a little to the right)
 		if (frame_count / 20) % 2 == 0: buttons |= 1 << JOY_BUTTON_A
 		axes[0] = 14000 if (frame_count / 90) % 2 == 0 else -14000
+	if tries.has("back") and frame_count >= 700 and frame_count < 760: buttons |= 1 << JOY_BUTTON_BACK   # (tests: the game's menu)
 	return [buttons, axes]
 
 

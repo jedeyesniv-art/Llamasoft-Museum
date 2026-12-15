@@ -47,6 +47,7 @@
 #include "show_pad.h"
 #include "tripatron.h"
 #include "../../../exhibit.h"
+#include "../../../exhibit_pad.h"
 
 namespace fs = std::filesystem;
 
@@ -512,13 +513,14 @@ void RunTrip(Context& c, const std::string& program_name) {
   const uint32_t* shown_px = machine.Frame();
   exhibit::Tick ex_tick;
   uint32_t ex_buttons = 0;
+  exhibit::VirtualPad ex_vpad;
   while (running) {
     SDL_Event e;
     if (exhibit::On()) {   // the museum's tick: this frame's vsync, and its pad
       if (!exhibit::WaitTick(&ex_tick)) break;
-      const uint32_t held = (ex_tick.flags & 1) ? ex_tick.buttons & ~(1u << SDL_GAMEPAD_BUTTON_BACK |
-                                                                      1u << SDL_GAMEPAD_BUTTON_GUIDE |
-                                                                      1u << SDL_GAMEPAD_BUTTON_LEFT_STICK) : 0;
+      // (Back is the program's: its settings menu, drawn in its picture; the left stick's click is the museum's)
+      const uint32_t held = (ex_tick.flags & 1) ? ex_tick.buttons & ~(1u << SDL_GAMEPAD_BUTTON_GUIDE | 1u << SDL_GAMEPAD_BUTTON_LEFT_STICK) : 0;
+      ex_vpad.Set(held, ex_tick.axes, ex_tick.flags & 1);   // (what the menu reads: menu::Update polls a controller)
       for (int b = 0; b < SDL_GAMEPAD_BUTTON_COUNT && b < 32; ++b) {
         if (((held ^ ex_buttons) >> b & 1) == 0) continue;
         SDL_Event be{};
@@ -553,7 +555,7 @@ void RunTrip(Context& c, const std::string& program_name) {
     }
     if (menu::IsOpen()) {  // the menu's own frame: it reads the pad / keys
       ++menu_ticks;
-      menu::Update(input::FirstPad());
+      menu::Update(exhibit::On() ? ex_vpad.pad : input::FirstPad());
       menu_result(menu::TakeResult());
     }
     if (menu::StateRequest req; menu::TakeStateRequest(&req) && do_state(req.save, req.slot) && !req.save) {
@@ -660,7 +662,7 @@ void RunTrip(Context& c, const std::string& program_name) {
           tp.lx = ex_tick.axes[0] / 32767.0f, tp.ly = ex_tick.axes[1] / 32767.0f;
           tp.rx = ex_tick.axes[2] / 32767.0f, tp.ry = ex_tick.axes[3] / 32767.0f;
           tp.lt = ex_tick.axes[4] / 32767.0f, tp.rt = ex_tick.axes[5] / 32767.0f;
-          tp.buttons = ex_buttons;
+          tp.buttons = ex_buttons & ~(1u << SDL_GAMEPAD_BUTTON_BACK);
         }
         buttons = 0;
         test_pad = true;

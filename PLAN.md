@@ -208,6 +208,14 @@
   WALL_GAMES - Gridrunner VIC-20 (first), C64, Atari 8-bit, Matrix VIC-20, C64, C16 - through Screen's versions
   (links on 47810 +; _wall_changed after each X: the link, the crop, the floor's mirror). Each has its measured crop (WALL_CROPS, from the game's own pictures: --x=walldump with --auto-play --wall=<id>); the five others use their picture edge to edge, so a thin black band stays at the sides. Films: 30 s scripted placeholders; Matrix C16's sound ran dry 79 times while recording (to look at). The panel
   years for the Atari and the Matrix versions are guesses. Checked in pictures (--x=nextver at the wall's mark).
+- EVERY GAME'S BACK MENU in the museum (owner 2026-12-15): Back (Backspace) while playing opens the game's own settings
+  menu in its picture, worked with the museum's pad. retro8 had it already (its virtual pad; the whole window is sent).
+  llamatron / sgr / tripatron: src/exhibit_pad.h (exhibit::VirtualPad - an SDL virtual pad fed from the tick, for menus
+  that poll an SDL_Gamepad; it sets SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS: a hidden window gets no pad input
+  otherwise - Super Gridrunner's menu stayed shut until then). Back no longer stripped in their links. sgr / tripatron:
+  THE MUSEUM marks, not in their originals - keep through a sync. The bedroom: a game that quits from its menu gives
+  its disk back (st.lost). Tests: --x=stN,stmenu (the bedroom), --play=N --x=back (a hall screen; the scripted player
+  is switched off then - its A closed the menu and looked like a fault).
 - THE SECOND ROOM, "Yak's Peruvian years", a block-out (owner's design 2026-12-15; owner to walk and play it):
   src/museum/room2.gd (+ sprite.gdshader), joined to main.gd by setup / allowed / use / update /
   pose. Past the Sheep in Space corridor (its end wall gone) the way BENDS LEFT a quarter turn (radius 4 to 12 m

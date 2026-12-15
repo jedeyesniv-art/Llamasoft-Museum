@@ -43,6 +43,7 @@
 #include "log.h"
 #include "machine.h"
 #include "../exhibit.h"
+#include "../exhibit_pad.h"
 
 namespace fs = std::filesystem;
 
@@ -741,6 +742,8 @@ GameEnd RunGame(Context& c, const std::string& program_name, bool direct, input:
   if (window && !llamatron) SDL_SetWindowRelativeMouseMode(window, true);
   float exhibit_volume = 1, exhibit_hz = 60;
   uint32_t exhibit_buttons = 0;
+  exhibit::VirtualPad exhibit_vpad;
+  auto menu_pad = [&]() { return exhibit::On() ? exhibit_vpad.pad : input::FirstPad(); };
   while (running) {
     SDL_Event e;
     // The museum: its tick is this frame's vsync and its pad is pad 1 (the buttons also as the events a real pad
@@ -760,10 +763,12 @@ GameEnd RunGame(Context& c, const std::string& program_name, bool direct, input:
         ps.lx = t.axes[0] / 32767.0f, ps.ly = t.axes[1] / 32767.0f;
         ps.rx = t.axes[2] / 32767.0f, ps.ry = t.axes[3] / 32767.0f;
         ps.lt = t.axes[4] / 32767.0f, ps.rt = t.axes[5] / 32767.0f;
-        held = t.buttons & ~(1u << SDL_GAMEPAD_BUTTON_BACK | 1u << SDL_GAMEPAD_BUTTON_GUIDE |
-                             1u << SDL_GAMEPAD_BUTTON_LEFT_STICK);
+        // (Back is the game's: its settings menu, drawn in its picture - owner 2026-12-15: "all games should have a
+        // back menu we can get to"; the left stick's click is the museum's: the pad put down)
+        held = t.buttons & ~(1u << SDL_GAMEPAD_BUTTON_GUIDE | 1u << SDL_GAMEPAD_BUTTON_LEFT_STICK);
       }
-      ps.buttons = held;
+      exhibit_vpad.Set(held, t.axes, t.flags & 1);   // (what the menu reads: menu::Update polls a controller)
+      ps.buttons = held & ~(1u << SDL_GAMEPAD_BUTTON_BACK);
       remap::Apply(&ps.buttons, &ps.lt, &ps.rt);
       pad::Override(ps);
       for (int b = 0; b < SDL_GAMEPAD_BUTTON_COUNT && b < 32; ++b) {
@@ -821,7 +826,7 @@ GameEnd RunGame(Context& c, const std::string& program_name, bool direct, input:
     if (menu::IsOpen()) {  // the panel's own frame: the pad held, scripted presses (tests)
       ++menu_ticks;
       uint64_t now = SDL_GetTicksNS();
-      menu::Update(input::FirstPad(), std::min(0.1, double(now - menu_last) / 1e9));
+      menu::Update(menu_pad(), std::min(0.1, double(now - menu_last) / 1e9));
       menu_last = now;
       menu_result(menu::TakeResult());  // (the Lightsynth menu's outcome)
       for (const auto& p : opt.mpresses) {

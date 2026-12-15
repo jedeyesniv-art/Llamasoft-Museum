@@ -88,6 +88,7 @@ var at := At.WALK
 var t := 0.0
 var sel := 0                        # the disk the box shows
 var hand := -1                      # the disk in the visitor's hand (or in the drive)
+var auto_menu := false              # (tests: --x=stmenu - Back pressed in the game)
 var was := 0                        # the pad's buttons last frame
 var stick_was := 0
 var prompt := ""
@@ -812,7 +813,7 @@ func update(delta: float, p: Vector3, yaw: float, pitch: float, pad: Array, hz: 
 				st.wake()
 			if not st.asleep and st.taken > 4: at = At.PLAY
 		At.PLAY:
-			prompt = DISKS[hand][0] + "      Click the left stick (E): stop, and take the disk out"
+			prompt = DISKS[hand][0] + "      Back (Backspace): its menu      Click the left stick (E): stop, and take the disk out"
 		At.EJECT:
 			if t > 0.8: at = At.SEATED
 	_place_disks(delta)
@@ -822,7 +823,14 @@ func update(delta: float, p: Vector3, yaw: float, pitch: float, pad: Array, hz: 
 		var playing := at == At.PLAY
 		st.poll()
 		st.volume = 255
-		st.send_tick(buttons if playing else 0, pad[1] if playing else [0, 0, 0, 0, 0, 0], playing, hz)
+		var sent := buttons if playing else 0
+		if auto_menu and playing:   # (tests: Back at 1300, down twice, into the picture at 1500)
+			if frames >= 1300 and frames < 1310: sent |= 1 << JOY_BUTTON_BACK
+			if (frames >= 1380 and frames < 1388) or (frames >= 1420 and frames < 1428): sent |= 1 << JOY_BUTTON_DPAD_DOWN
+		st.send_tick(sent, pad[1] if playing else [0, 0, 0, 0, 0, 0], playing, hz)
+		if st.lost:   # (the program has gone - "quit" in its own menu: the disk comes out, as on L3)
+			st.lost = false
+			if at == At.PLAY or at == At.INSERT: put_down()
 		st.receive(6500 if playing else 0)
 
 
