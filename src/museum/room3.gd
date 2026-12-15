@@ -21,16 +21,20 @@ const Exhibit := preload("res://exhibit.gd")
 
 const LAYER := 4                    # render layer 3, as a mask
 const H := 2.4                      # the ceilings
-const DISKS := [                    # title, the cover (art/panels/<this>.png), llamatron.exe's --program=
-	["ANDES ATTACK", "andes_attack_st", "ANDES.BOY"],
-	["DEFENDER II", "defender_2", "DEFENDR2.PRG"],
-	["PHOTON STORM", "photon_storm", "PHOTON.YAK"],
-	["LLAMATRON", "llamatron", "TRON1MEG.PRG"],
-	["REVENGE OF THE MUTANT CAMELS", "rmc_st", "REVSTE1M.TOS"],
-	["HARDCORE", "hardcore", "HARDCORE.PRG"],
-	["LLAMAZAP", "llamazap", "LLAMAZAP.PRG"],
+const LLAMATRON := "llamatron.exe"   # Llamasoft on the Atari's program; sgr.exe and tripatron.exe have the same link
+const DISKS := [                    # title, the cover (art/panels/<this>.png), the program in build\, its arguments
+	["COLOURSPACE", "colourspace_st", "lightsynth/Trip-A-Tron/tripatron.exe", ["--program=YAK.PRG", "--from-launcher=lightsynth", "--window-size=1280x868"]],
+	["TRIP-A-TRON", "trip_a_tron", "lightsynth/Trip-A-Tron/tripatron.exe", ["--program=TRIP.PRG", "--from-launcher=lightsynth", "--window-size=1280x868"]],
+	["ANDES ATTACK", "andes_attack_st", LLAMATRON, ["--program=ANDES.BOY", "--from-launcher", "--window-size=1280x868"]],
+	["SUPER GRIDRUNNER", "super_gridrunner", "sgr.exe", ["--from-launcher", "--window=1280x868"]],
+	["DEFENDER II", "defender_2", LLAMATRON, ["--program=DEFENDR2.PRG", "--from-launcher", "--window-size=1280x868"]],
+	["PHOTON STORM", "photon_storm", LLAMATRON, ["--program=PHOTON.YAK", "--from-launcher", "--window-size=1280x868"]],
+	["LLAMATRON", "llamatron", LLAMATRON, ["--program=TRON1MEG.PRG", "--from-launcher", "--window-size=1280x868"]],
+	["REVENGE OF THE MUTANT CAMELS", "rmc_st", LLAMATRON, ["--program=REVSTE1M.TOS", "--from-launcher", "--window-size=1280x868"]],
+	["HARDCORE", "hardcore", LLAMATRON, ["--program=HARDCORE.PRG", "--from-launcher", "--window-size=1280x868"]],
+	["LLAMAZAP", "llamazap", LLAMATRON, ["--program=LLAMAZAP.PRG", "--from-launcher", "--window-size=1280x868"]],
 ]
-const POSTERS := ["gridrunner", "amc", "sheep_in_space", "iridis_alpha", "llamatron", "batalyx"]
+const POSTERS := ["gridrunner", "amc", "sheep_in_space", "iridis_alpha", "llamatron", "hover_bovver"]   # (Batalyx is the last room's)
 const LLAMA := [                    # the bedspread's llama, 16 x 14 (drawn for this room)
 	"..............#.",
 	".............###",
@@ -64,7 +68,8 @@ var seat := Vector3.ZERO            # where the visitor sits (the floor under th
 var caddy_at := Vector3.ZERO
 var slot_at := Vector3.ZERO         # the ST's drive
 var screen_at := Vector3.ZERO       # the monitor's glass
-var screen_size := Vector2(0.30, 0.203)
+var screen_size := Vector2(0.26, 0.176)   # (the glass: the picture's own shape inside 0.26 x 0.205)
+var glass: MeshInstance3D
 var st: Exhibit
 var st_mat: ShaderMaterial
 var door: Node3D                    # the bedroom door (opens as the visitor comes)
@@ -92,15 +97,15 @@ func setup(main_: Node, room2: Node, ud: String, port: int) -> void:
 	root = ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
 	w_x = room2.east - room2.SIZE
 	mz = room2.mid_z
-	x0 = w_x - 9.2
 	x1 = w_x - 4.8
+	x0 = x1 - 3.52                   # (owner 2026-12-15: 20% smaller than the first 4.4 x 4.8 m)
 	z0 = mz + 5.8
-	z1 = mz + 10.6
+	z1 = z0 + 3.84
 	door_x = w_x - 6.2
 	desk = Vector3(x0 + 0.95, 0.74, z1 - 0.42)
-	seat = Vector3(desk.x, 0, z1 - 1.2)
+	seat = Vector3(desk.x, 0, z1 - 1.32)
 	st = Exhibit.new("atari_st", port, ud.path_join("room3_st"), "")
-	st.program = "llamatron.exe"
+	st.program = LLAMATRON
 	st.asleep = true
 	_build()
 	_build_desk()
@@ -142,6 +147,33 @@ func _lamp(pos: Vector3, colour: Color, energy: float, reach: float, parent: Nod
 	return o
 
 
+# One of the museum's models (Museum\models\<name>.glb: tools/museum_model.py makes them - its middle at the
+# origin, standing on y = 0, in metres), set down at a place; null where the museum has not got it.
+func _model(model: String, at: Vector3, yaw: float) -> Node3D:
+	var path := root.path_join("Museum/models/" + model + ".glb")
+	if not FileAccess.file_exists(path): return null
+	var doc := GLTFDocument.new()
+	var state := GLTFState.new()
+	if doc.append_from_file(path, state) != OK: return null
+	var made := doc.generate_scene(state) as Node3D
+	if made == null: return null
+	made.position = at
+	made.rotation.y = yaw
+	add_child(made)
+	for n in made.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		mi.layers = LAYER
+		for k in mi.mesh.get_surface_count():   # (a little of its own colour as light: the room is dark)
+			var m := mi.mesh.surface_get_material(k) as BaseMaterial3D
+			if m == null: continue
+			if m.emission_enabled: continue   # (a bulb, a light of its own)
+			m.emission_enabled = true
+			if m.albedo_texture != null: m.emission_texture = m.albedo_texture
+			else: m.emission = m.albedo_color
+			m.emission_energy_multiplier = 0.22
+	return made
+
+
 func _texture(path: String) -> ImageTexture:
 	if not FileAccess.file_exists(path): return null
 	var img := Image.load_from_file(path)
@@ -154,7 +186,8 @@ func _texture(path: String) -> ImageTexture:
 func _picture(tex: Texture2D, width: float, pos: Vector3, turn_y: float, glow := 0.0, parent: Node3D = null) -> Vector2:
 	var size := Vector2(width, width * 1.4)
 	var m := StandardMaterial3D.new()
-	m.roughness = 0.8
+	m.roughness = 1.0
+	m.metallic_specular = 0.0
 	if tex != null:
 		size.y = width * tex.get_height() / float(tex.get_width())
 		m.albedo_texture = tex
@@ -184,17 +217,19 @@ func _build() -> void:
 	# the corridor: 5 m west, the corner, 5 m south
 	_slab(Vector3(w - 6.6, -0.2, mz - 0.8), Vector3(w + 0.4, 0, mz + 0.8), floor_mat)
 	_slab(Vector3(w - 6.6, H, mz - 0.8), Vector3(w, H + 0.2, mz + 0.8), ceil_mat)
-	_slab(Vector3(w - 6.6, -0.2, mz + 0.8), Vector3(w - 5.0, 0, z0), floor_mat)
-	_slab(Vector3(w - 6.6, H, mz + 0.8), Vector3(w - 5.0, H + 0.2, z0), ceil_mat)
+	var end := z0 - 0.2              # (the corridor stops at the bedroom wall's outer face: no brush runs into it)
+	_slab(Vector3(w - 6.6, -0.2, mz + 0.8), Vector3(w - 5.0, 0, end), floor_mat)
+	_slab(Vector3(w - 6.6, H, mz + 0.8), Vector3(w - 5.0, H + 0.2, end), ceil_mat)
 	_slab(Vector3(w - 6.8, 0, mz - 1.0), Vector3(w, H, mz - 0.8), wall)             # north
 	_slab(Vector3(w - 5.0, 0, mz + 0.8), Vector3(w, H, mz + 1.0), wall)             # south, to the corner
-	_slab(Vector3(w - 6.8, 0, mz - 0.8), Vector3(w - 6.6, H, z0), wall)             # west
-	_slab(Vector3(w - 5.0, 0, mz + 1.0), Vector3(w - 4.8, H, z0), wall)             # east, after the corner
+	_slab(Vector3(w - 6.8, 0, mz - 0.8), Vector3(w - 6.6, H, end), wall)            # west
+	_slab(Vector3(w - 5.0, 0, mz + 1.0), Vector3(w - 4.8, H, end), wall)            # east, after the corner
 	_lamp(Vector3(w - 2.6, 2.1, mz), Color(0.5, 0.5, 0.9), 0.35, 5.0)
 	_lamp(Vector3(w - 5.8, 2.1, mz + 2.6), Color(0.5, 0.45, 0.8), 0.25, 4.5)
 	# the bedroom: carpet, wallpaper, the door in its north wall, the way on in its east wall (ajar)
 	var paper := _mat(Color(0.36, 0.38, 0.5))
 	_slab(Vector3(x0, -0.2, z0), Vector3(x1, 0, z1), _mat(Color(0.2, 0.13, 0.1)))
+	_slab(Vector3(door_x - 0.45, -0.2, z0 - 0.2), Vector3(door_x + 0.45, 0, z0), _mat(Color(0.2, 0.13, 0.1)))   # (the doorway's floor)
 	_slab(Vector3(x0, H, z0), Vector3(x1, H + 0.2, z1), ceil_mat)
 	_slab(Vector3(x0 - 0.2, 0, z0), Vector3(x0, H, z1), paper)                      # west
 	_slab(Vector3(x0 - 0.2, 0, z1), Vector3(x1 + 0.2, H, z1 + 0.2), paper)          # south
@@ -227,9 +262,10 @@ func _build() -> void:
 
 func _build_desk() -> void:
 	var wood := _mat(Color(0.42, 0.3, 0.2), 0.6)
-	_slab(Vector3(desk.x - 0.8, desk.y - 0.04, z1 - 0.78), Vector3(desk.x + 0.8, desk.y, z1 - 0.04), wood)
+	# (owner 2026-12-15: a bigger desk - the real monitor is 44 cm deep; 86 cm of desk now, it was 74)
+	_slab(Vector3(desk.x - 0.8, desk.y - 0.04, z1 - 0.9), Vector3(desk.x + 0.8, desk.y, z1 - 0.04), wood)
 	for sx in [-0.76, 0.72]:
-		_slab(Vector3(desk.x + sx, 0, z1 - 0.76), Vector3(desk.x + sx + 0.04, desk.y - 0.04, z1 - 0.06), wood)
+		_slab(Vector3(desk.x + sx, 0, z1 - 0.88), Vector3(desk.x + sx + 0.04, desk.y - 0.04, z1 - 0.06), wood)
 	# the chair (the visitor sits facing the desk: south)
 	var cloth := _mat(Color(0.25, 0.3, 0.42))
 	_slab(Vector3(seat.x - 0.22, 0.42, seat.z - 0.22), Vector3(seat.x + 0.22, 0.47, seat.z + 0.22), cloth)
@@ -239,87 +275,160 @@ func _build_desk() -> void:
 			_slab(Vector3(seat.x + sx, 0, seat.z + sz), Vector3(seat.x + sx + 0.03, 0.42, seat.z + sz + 0.03), _mat(Color(0.1, 0.1, 0.1), 0.4))
 	# the Atari ST: the grey wedge, its keys, the drive's slot on its right side (the west, as the visitor sits)
 	var grey := _mat(Color(0.62, 0.62, 0.6), 0.7)
-	var st_z := z1 - 0.56
-	var body := _slab(Vector3(desk.x - 0.235, desk.y, st_z - 0.12), Vector3(desk.x + 0.235, desk.y + 0.06, st_z + 0.12), grey)
-	body.rotation.x = -0.07
-	var keys := _slab(Vector3(desk.x - 0.2, desk.y + 0.058, st_z - 0.1), Vector3(desk.x + 0.2, desk.y + 0.068, st_z + 0.02), _mat(Color(0.82, 0.82, 0.8), 0.6))
-	keys.rotation.x = -0.07
+	var st_z := z1 - 0.665
 	slot_at = Vector3(desk.x - 0.236, desk.y + 0.035, st_z + 0.03)
-	_slab(slot_at + Vector3(-0.002, -0.004, -0.05), slot_at + Vector3(0.002, 0.004, 0.05), _mat(Color(0.02, 0.02, 0.02)))
+	# (a real one where the museum has its model: Museum\models\atari_1040_ste.glb, made by tools/museum_model.py
+	# from comPVter's scan - its keys to the visitor, its drive on their right; boxes where it has not)
+	if _model("atari_1040_ste", Vector3(desk.x, desk.y, st_z), PI) == null:
+		var body := _slab(Vector3(desk.x - 0.235, desk.y, st_z - 0.12), Vector3(desk.x + 0.235, desk.y + 0.06, st_z + 0.12), grey)
+		body.rotation.x = -0.07
+		var keys := _slab(Vector3(desk.x - 0.2, desk.y + 0.058, st_z - 0.1), Vector3(desk.x + 0.2, desk.y + 0.068, st_z + 0.02), _mat(Color(0.82, 0.82, 0.8), 0.6))
+		keys.rotation.x = -0.07
+		_slab(slot_at + Vector3(-0.002, -0.004, -0.05), slot_at + Vector3(0.002, 0.004, 0.05), _mat(Color(0.02, 0.02, 0.02)))
 	# the monitor, its screen the game's picture
-	var mon_z := z1 - 0.22
-	_slab(Vector3(desk.x - 0.19, desk.y + 0.03, mon_z - 0.02), Vector3(desk.x + 0.19, desk.y + 0.33, mon_z + 0.17), grey)
-	_slab(Vector3(desk.x - 0.1, desk.y, mon_z), Vector3(desk.x + 0.1, desk.y + 0.03, mon_z + 0.14), grey)
-	screen_at = Vector3(desk.x, desk.y + 0.185, mon_z - 0.022)
-	_slab(screen_at + Vector3(-0.165, -0.115, 0.0), screen_at + Vector3(0.165, 0.115, 0.004), _mat(Color(0.02, 0.02, 0.025), 0.3))
+	# (a real one where the museum has its model: Museum\models\crt_monitor.glb, Moomo0802's ViewSonic 15" - its back
+	# to the wall, its face to the chair; its glass is 26 x 21.7 cm, 21 cm above the desk, the picture just proud
+	# of it. Boxes where it has not.)
+	var mon_z := z1 - 0.26
+	if _model("crt_monitor", Vector3(desk.x, desk.y, mon_z), PI) != null:
+		screen_at = Vector3(desk.x, desk.y + 0.2095, mon_z - 0.2085)
+	else:
+		_slab(Vector3(desk.x - 0.19, desk.y + 0.03, mon_z - 0.2), Vector3(desk.x + 0.19, desk.y + 0.33, mon_z + 0.17), grey)
+		_slab(Vector3(desk.x - 0.1, desk.y, mon_z - 0.1), Vector3(desk.x + 0.1, desk.y + 0.03, mon_z + 0.14), grey)
+		screen_at = Vector3(desk.x, desk.y + 0.185, mon_z - 0.202)
+		_slab(screen_at + Vector3(-0.14, -0.108, 0.0), screen_at + Vector3(0.14, 0.108, 0.004), _mat(Color(0.02, 0.02, 0.025), 0.3))
 	st_mat = ShaderMaterial.new()
 	st_mat.shader = load("res://screen.gdshader") as Shader
 	st_mat.set_shader_parameter("picture", st.picture)
 	st_mat.set_shader_parameter("gain", 1.3)
 	var quad := QuadMesh.new()
-	quad.size = screen_size
-	var glass := MeshInstance3D.new()
+	quad.size = Vector2(1, 1)
+	glass = MeshInstance3D.new()
+	glass.scale = Vector3(screen_size.x, screen_size.y, 1)
 	glass.mesh = quad
 	glass.material_override = st_mat
 	glass.position = screen_at + Vector3(0, 0, -0.002)
 	glass.rotation.y = PI            # (facing north, to the chair)
 	glass.layers = LAYER
 	add_child(glass)
-	# the lamp: on the visitor's left (the east end of the desk), the room's light
-	var lx := desk.x + 0.6
-	_slab(Vector3(lx - 0.06, desk.y, z1 - 0.3), Vector3(lx + 0.06, desk.y + 0.02, z1 - 0.18), _mat(Color(0.1, 0.1, 0.1), 0.4))
-	_slab(Vector3(lx - 0.008, desk.y, z1 - 0.248), Vector3(lx + 0.008, desk.y + 0.3, z1 - 0.232), _mat(Color(0.1, 0.1, 0.1), 0.4))
-	var shade := StandardMaterial3D.new()
-	shade.albedo_color = Color(0.9, 0.3, 0.2)
-	shade.emission_enabled = true
-	shade.emission = Color(1.0, 0.55, 0.3)
-	shade.emission_energy_multiplier = 1.2
-	_slab(Vector3(lx - 0.09, desk.y + 0.28, z1 - 0.34), Vector3(lx + 0.09, desk.y + 0.38, z1 - 0.16), shade)
-	_lamp(Vector3(lx - 0.05, desk.y + 0.3, z1 - 0.42), Color(1.0, 0.75, 0.5), 1.1, 3.4)
+	# the lamp: on the visitor's left, pushed back into the corner of the desk by the wall (owner 2026-12-15: it
+	# was too bright and shone off the disks' labels - half the light, no shine, and behind where the disks are held)
+	var lx := desk.x + 0.62
+	var lamp_at := Vector3(lx, desk.y, z1 - 0.24)
+	var lamp_yaw := PI + 0.55        # (its shade leans over the desk, towards the chair)
+	var bulb_at := lamp_at + Vector3(0, 0.26, -0.14)
+	# (a real one where the museum has its model: Museum\models\desk_lamp.glb, PremModel's gooseneck lamp, 38 cm;
+	# the light at its bulb. Boxes where it has not.)
+	if _model("desk_lamp", lamp_at, lamp_yaw) != null:
+		bulb_at = lamp_at + Vector3(0, 0.2, 0) + Vector3(sin(lamp_yaw), 0, cos(lamp_yaw)) * 0.05
+	else:
+		_slab(Vector3(lx - 0.06, desk.y, z1 - 0.3), Vector3(lx + 0.06, desk.y + 0.02, z1 - 0.18), _mat(Color(0.1, 0.1, 0.1), 0.4))
+		_slab(Vector3(lx - 0.008, desk.y, z1 - 0.248), Vector3(lx + 0.008, desk.y + 0.3, z1 - 0.232), _mat(Color(0.1, 0.1, 0.1), 0.4))
+		var shade := StandardMaterial3D.new()
+		shade.albedo_color = Color(0.9, 0.3, 0.2)
+		shade.emission_enabled = true
+		shade.emission = Color(1.0, 0.55, 0.3)
+		shade.emission_energy_multiplier = 0.8
+		_slab(Vector3(lx - 0.09, desk.y + 0.28, z1 - 0.33), Vector3(lx + 0.09, desk.y + 0.38, z1 - 0.15), shade)
+	var bulb := _lamp(bulb_at, Color(1.0, 0.72, 0.46), 0.5, 3.2)
+	bulb.light_specular = 0.0
 	# the disk box: on the visitor's right (the west end), smoky plastic, its lid back
-	caddy_at = Vector3(desk.x - 0.58, desk.y, z1 - 0.4)
+	caddy_at = Vector3(desk.x - 0.58, desk.y, z1 - 0.55)
 	var smoke := StandardMaterial3D.new()
 	smoke.albedo_color = Color(0.35, 0.28, 0.2, 0.45)
 	smoke.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	smoke.roughness = 0.2
-	_slab(caddy_at + Vector3(-0.06, 0, -0.14), caddy_at + Vector3(0.06, 0.07, 0.14), smoke)
-	_slab(caddy_at + Vector3(-0.062, 0, -0.142), caddy_at + Vector3(0.062, 0.006, 0.142), _mat(Color(0.15, 0.12, 0.1), 0.4))
+	_slab(caddy_at + Vector3(-0.06, 0, -0.165), caddy_at + Vector3(0.06, 0.07, 0.165), smoke)
+	_slab(caddy_at + Vector3(-0.062, 0, -0.167), caddy_at + Vector3(0.062, 0.006, 0.167), _mat(Color(0.15, 0.12, 0.1), 0.4))
 	fan_light = _lamp(Vector3.ZERO, Color(1.0, 0.9, 0.8), 0.0, 1.2)
+	fan_light.light_specular = 0.0
+
+
+# A flat piece by its four corners (in order round it) and their places in a picture.
+func _piece(p: Array, uv: Array, normal: Vector3, mat: Material) -> void:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array(p)
+	arrays[Mesh.ARRAY_TEX_UV] = PackedVector2Array(uv)
+	arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array([normal, normal, normal, normal])
+	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3])
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.layers = LAYER
+	add_child(mi)
 
 
 func _build_room_things() -> void:
-	# the bed, along the east wall: its spread a field of pixel llamas
-	var bx := x1 - 0.5
-	_slab(Vector3(bx - 0.47, 0, z1 - 2.1), Vector3(bx + 0.47, 0.3, z1 - 0.12), _mat(Color(0.3, 0.22, 0.15)))
-	_slab(Vector3(bx - 0.45, 0.3, z1 - 0.6), Vector3(bx + 0.45, 0.42, z1 - 0.16), _mat(Color(0.85, 0.85, 0.8)))   # the pillow
-	var spread := Image.create(64, 60, false, Image.FORMAT_RGBA8)
-	spread.fill(Color(0.1, 0.16, 0.5))
-	for ty in 3:
-		for tx in 4:
-			var ink: Color = [Color(1.0, 0.85, 0.2), Color(0.95, 0.3, 0.5), Color(0.3, 0.9, 0.6)][(tx + ty) % 3]
-			for y in 14:
-				for x in 16:
-					if LLAMA[y][x] == "#": spread.set_pixel(tx * 16 + (x if (tx + ty) % 2 == 0 else 15 - x), ty * 20 + 3 + y, ink)
+	# the bed, along the east wall, its head to the south
+	var bw := x1 - 0.97
+	var be := x1 - 0.03
+	var zn := z1 - 2.1
+	_slab(Vector3(bw, 0, zn), Vector3(be, 0.28, z1 - 0.12), _mat(Color(0.3, 0.22, 0.15)))
+	_slab(Vector3(bw + 0.02, 0.28, zn + 0.02), Vector3(be - 0.02, 0.44, z1 - 0.14), _mat(Color(0.8, 0.8, 0.76)))    # the mattress
+	_slab(Vector3(bw + 0.1, 0.44, z1 - 0.58), Vector3(be - 0.1, 0.54, z1 - 0.18), _mat(Color(0.85, 0.85, 0.8)))     # the pillow
+	# THE BEDSPREAD (owner 2026-12-15: the llama easier to see; its edge hanging about 10 inches over the side):
+	# one picture laid over the top and down the open side and the foot - three big llamas in a row down the bed,
+	# plain yellow on deep blue, their heads to the pillow; a border of two stripes where it hangs. 1.5 cm a pixel.
+	const PX := 0.015
+	const HANG := 0.25
+	var top_w := be - bw + 0.02       # (it stands a little proud of the bed's side)
+	var top_l := (z1 - 0.62) - (zn - 0.01)
+	var tw := int(ceil((top_w + HANG) / PX))
+	var th := int(ceil((top_l + HANG) / PX))
+	var edge_u := int(top_w / PX)     # (the pixels where the top ends and the hang begins)
+	var edge_v := int(top_l / PX)
+	var spread := Image.create(tw, th, false, Image.FORMAT_RGBA8)
+	spread.fill(Color(0.07, 0.11, 0.4))
+	for y in th:
+		for x in tw:
+			var down := maxi(x - edge_u, y - edge_v)   # (how far down the hang)
+			if down >= 4 and down < 7: spread.set_pixel(x, y, Color(0.85, 0.15, 0.12))
+			elif down >= 9 and down < 11: spread.set_pixel(x, y, Color(0.95, 0.9, 0.8))
+	for n in 3:
+		var left := (edge_u - 32) / 2
+		var from := 4 + n * ((edge_v - 8) / 3)
+		for y in 14:
+			for x in 16:
+				if LLAMA[y][x] != "#": continue
+				for sy in 2:
+					for sx in 2:
+						spread.set_pixel(left + x * 2 + sx, from + y * 2 + sy, Color(1.0, 0.82, 0.15))
 	var sm := StandardMaterial3D.new()
 	sm.albedo_texture = ImageTexture.create_from_image(spread)
 	sm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	sm.cull_mode = BaseMaterial3D.CULL_DISABLED
 	sm.roughness = 1.0
-	_slab(Vector3(bx - 0.5, 0.3, z1 - 2.12), Vector3(bx + 0.5, 0.36, z1 - 0.62), sm)
-	# the wardrobe, in the north-west corner: A opens it - Peruvian jumpers, wall to wall
+	sm.metallic_specular = 0.0
+	var y_top := 0.452
+	var xw := be - top_w              # the picture: u from the wall (east) to the open side and down it,
+	var zs := z1 - 0.62               # v from the pillow (south) to the foot and down it
+	var zf := zs - top_l
+	var u1 := float(edge_u) / tw
+	var v1 := float(edge_v) / th
+	_piece([Vector3(be, y_top, zs), Vector3(xw, y_top, zs), Vector3(xw, y_top, zf), Vector3(be, y_top, zf)],
+		[Vector2(0, 0), Vector2(u1, 0), Vector2(u1, v1), Vector2(0, v1)], Vector3.UP, sm)
+	_piece([Vector3(xw, y_top, zs), Vector3(xw, y_top - HANG, zs), Vector3(xw, y_top - HANG, zf), Vector3(xw, y_top, zf)],
+		[Vector2(u1, 0), Vector2(1, 0), Vector2(1, v1), Vector2(u1, v1)], Vector3.LEFT, sm)
+	_piece([Vector3(be, y_top, zf), Vector3(xw, y_top, zf), Vector3(xw, y_top - HANG, zf), Vector3(be, y_top - HANG, zf)],
+		[Vector2(0, v1), Vector2(u1, v1), Vector2(u1, 1), Vector2(0, 1)], Vector3.FORWARD, sm)
+	# the wardrobe, in the north-west corner: A opens it - Peruvian jumpers on the rail
 	wardrobe_at = Vector3(x0 + 0.3, 0, z0 + 0.85)
 	var wood := _mat(Color(0.33, 0.22, 0.14), 0.6)
 	_slab(Vector3(x0, 0, z0 + 0.2), Vector3(x0 + 0.04, 2.0, z0 + 1.5), wood)
-	_slab(Vector3(x0, 0, z0 + 0.2), Vector3(x0 + 0.6, 2.0, z0 + 0.24), wood)
-	_slab(Vector3(x0, 0, z0 + 1.46), Vector3(x0 + 0.6, 2.0, z0 + 1.5), wood)
-	_slab(Vector3(x0, 1.96, z0 + 0.2), Vector3(x0 + 0.6, 2.0, z0 + 1.5), wood)
+	_slab(Vector3(x0 + 0.04, 0, z0 + 0.2), Vector3(x0 + 0.6, 2.0, z0 + 0.24), wood)
+	_slab(Vector3(x0 + 0.04, 0, z0 + 1.46), Vector3(x0 + 0.6, 2.0, z0 + 1.5), wood)
+	_slab(Vector3(x0 + 0.04, 1.96, z0 + 0.24), Vector3(x0 + 0.6, 2.0, z0 + 1.46), wood)
 	_slab(Vector3(x0 + 0.28, 1.8, z0 + 0.24), Vector3(x0 + 0.3, 1.82, z0 + 1.46), _mat(Color(0.6, 0.6, 0.6), 0.3))   # the rail
 	for k in 2:   # its two doors, hinged at the sides
 		var d := Node3D.new()
-		d.position = Vector3(x0 + 0.6, 0, z0 + 0.24 if k == 0 else z0 + 1.46)
+		d.position = Vector3(x0 + 0.62, 0, z0 + 0.24 if k == 0 else z0 + 1.46)
 		add_child(d)
-		_slab(Vector3(-0.02, 0.05, 0), Vector3(0.02, 1.95, 0.61 if k == 0 else -0.61), wood, d)
+		_slab(Vector3(-0.02, 0.05, 0), Vector3(0.02, 1.95, 0.605 if k == 0 else -0.605), wood, d)
 		wardrobe_doors.append(d)
-	for j in 9:   # the jumpers, on the rail
+	for j in 7:   # the jumpers (owner 2026-12-15: seven, one turned a little so its front shows)
 		var tex := ImageTexture.create_from_image(_jumper(j))
 		var jm := StandardMaterial3D.new()
 		jm.albedo_texture = tex
@@ -328,40 +437,49 @@ func _build_room_things() -> void:
 		jm.emission_texture = tex
 		jm.emission_energy_multiplier = 0.25
 		jm.roughness = 1.0
-		_slab(Vector3(x0 + 0.06, 1.05, z0 + 0.3 + j * 0.127), Vector3(x0 + 0.54, 1.78, z0 + 0.3 + j * 0.127 + 0.1), jm)
-	# the bin by the desk, Zzap! 64s sticking out
-	var bin := Vector3(desk.x + 1.15, 0, z1 - 0.32)
+		var zj := z0 + 0.36 + j * 0.165
+		var knit := _slab(Vector3(x0 + 0.06, 1.05, zj), Vector3(x0 + 0.54, 1.78, zj + 0.07), jm)
+		if j == 3:
+			knit.rotation.y = 1.0
+			knit.position += Vector3(0.1, 0, 0)
+	# the bin by the desk, three Zzap! 64s standing in it (owner 2026-12-15: they cut through everything - now an
+	# open bin, the magazines side by side and leaning the same way, clear of each other and of its sides)
+	var bin := Vector3(desk.x + 1.12, 0, z1 - 0.34)
 	var can := CylinderMesh.new()
-	can.top_radius = 0.15
-	can.bottom_radius = 0.12
-	can.height = 0.32
+	can.top_radius = 0.16
+	can.bottom_radius = 0.13
+	can.height = 0.24
+	can.cap_top = false
+	var canm := _mat(Color(0.25, 0.3, 0.25), 0.5)
+	canm.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var cm := MeshInstance3D.new()
 	cm.mesh = can
-	cm.material_override = _mat(Color(0.25, 0.3, 0.25), 0.5)
-	cm.position = bin + Vector3(0, 0.16, 0)
+	cm.material_override = canm
+	cm.position = bin + Vector3(0, 0.12, 0)
 	cm.layers = LAYER
 	add_child(cm)
 	for k in 3:
-		var mag := Node3D.new()
-		mag.position = bin + Vector3(-0.05 + k * 0.05, 0.3, 0.02 - k * 0.03)
-		mag.rotation = Vector3(0.25 - k * 0.2, PI + 0.4 * (k - 1), 0.3 * (k - 1))
+		var mag := Node3D.new()   # (its foot on the bin's floor, leaning back to the wall)
+		mag.position = bin + Vector3(0.0, 0.012, 0.045 - k * 0.04)
+		mag.rotation = Vector3(-0.16, PI, 0)
 		add_child(mag)
-		_slab(Vector3(-0.105, -0.15, -0.004), Vector3(0.105, 0.15, 0.004), _mat([Color(0.85, 0.15, 0.1), Color(0.95, 0.8, 0.1), Color(0.15, 0.3, 0.8)][k], 0.5), mag)
+		_slab(Vector3(-0.1, 0, -0.003), Vector3(0.1, 0.297 - k * 0.012, 0.003), _mat([Color(0.85, 0.15, 0.1), Color(0.95, 0.8, 0.1), Color(0.15, 0.3, 0.8)][k], 0.5), mag)
 		var cover := Label3D.new()
 		cover.text = "ZZAP! 64"
 		cover.font_size = 48
-		cover.pixel_size = 0.0009
+		cover.pixel_size = 0.0008
 		cover.modulate = [Color(1, 0.9, 0.2), Color(0.8, 0.1, 0.1), Color(1, 1, 1)][k]
 		cover.outline_size = 8
-		cover.position = Vector3(0, 0.11, 0.006)
+		cover.position = Vector3(0, 0.262 - k * 0.012, 0.0045)
 		cover.layers = LAYER
 		mag.add_child(cover)
-	# Llamasoft art as posters
-	var places := [[Vector3(x0 + 0.01, 1.45, z0 + 2.3), PI / 2.0], [Vector3(x0 + 0.01, 1.45, z0 + 3.2), PI / 2.0],
-		[Vector3(x1 - 0.01, 1.5, z1 - 1.5), -PI / 2.0], [Vector3(x1 - 0.01, 1.5, z1 - 0.7), -PI / 2.0],
-		[Vector3(x0 + 0.9, 1.45, z0 + 0.01), 0.0], [Vector3(desk.x + 1.3, 1.5, z1 - 0.01), PI]]
+	# Llamasoft art as posters (owner 2026-12-15: bigger): one on the west wall, two over the bed, one by the door,
+	# one over the desk, one by it
+	var places := [[Vector3(x0 + 0.01, 1.4, z0 + 2.28), PI / 2.0, 0.9], [Vector3(x1 - 0.01, 1.5, z1 - 1.62), -PI / 2.0, 0.9],
+		[Vector3(x1 - 0.01, 1.5, z1 - 0.62), -PI / 2.0, 0.9], [Vector3(x0 + 1.13, 1.4, z0 + 0.01), 0.0, 0.9],
+		[Vector3(desk.x - 0.1, 1.72, z1 - 0.01), PI, 0.84], [Vector3(desk.x + 1.3, 1.35, z1 - 0.01), PI, 0.9]]
 	for k in places.size():
-		_picture(_texture(root.path_join("art/panels/" + POSTERS[k] + ".png")), 0.62, places[k][0], places[k][1])
+		_picture(_texture(root.path_join("art/panels/" + POSTERS[k] + ".png")), places[k][2], places[k][0], places[k][1])
 
 
 # A jumper's wool: bands of zigzags, diamonds and steps in Andean colours, 24 x 36.
@@ -399,19 +517,21 @@ func _build_disks() -> void:
 		var shell: Color = [Color(0.1, 0.15, 0.45), Color(0.08, 0.08, 0.09), Color(0.55, 0.1, 0.1), Color(0.1, 0.35, 0.2), Color(0.45, 0.45, 0.48)][i % 5]
 		_slab(Vector3(-0.045, -0.047, -0.0017), Vector3(0.045, 0.047, 0.0017), _mat(shell, 0.5), d)
 		_slab(Vector3(-0.03, 0.017, -0.002), Vector3(0.016, 0.047, 0.002), _mat(Color(0.7, 0.7, 0.72), 0.25), d)   # the shutter
-		_slab(Vector3(-0.037, -0.045, 0.0017), Vector3(0.037, 0.012, 0.0019), _mat(Color(0.92, 0.9, 0.84), 0.8), d)   # the label
+		var paper := _mat(Color(0.78, 0.76, 0.7), 1.0)
+		paper.metallic_specular = 0.0
+		_slab(Vector3(-0.037, -0.045, 0.0017), Vector3(0.037, 0.012, 0.0019), paper, d)   # the label
 		var tex := _texture(root.path_join("art/panels/" + DISKS[i][1] + ".png"))
 		if tex != null:
 			var room := Vector2(0.07, 0.053)
 			var width := minf(room.x, room.y * tex.get_width() / float(tex.get_height()))
-			_picture(tex, width, Vector3(0, -0.0165, 0.0021), 0.0, 0.18, d)
+			_picture(tex, width, Vector3(0, -0.0165, 0.0021), 0.0, 0.1, d)
 		d.transform = _home(i)
 		disks.append(d)
 
 
 # A disk's place in the box: on its edge, one behind another.
 func _home(i: int) -> Transform3D:
-	return Transform3D(Basis.from_euler(Vector3(-0.12, 0, 0)), caddy_at + Vector3(0, 0.055, -0.1 + i * 0.03))
+	return Transform3D(Basis.from_euler(Vector3(-0.12, 0, 0)), caddy_at + Vector3(0, 0.055, -0.135 + i * 0.03))
 
 
 # ---------------------------------------------------------------------------------------------- walking, sitting
@@ -423,9 +543,9 @@ func allowed(p: Vector3) -> bool:
 	if p.x <= w - 5.3 and p.x >= w - 6.3 and p.z >= mz - 0.5 and p.z <= z0 - 0.4: return true          # ... south
 	if absf(p.x - door_x) < 0.28 and p.z > z0 - 0.5 and p.z < z0 + 0.4: return door_open > 0.6         # the bedroom door
 	if p.x > x0 + 0.3 and p.x < x1 - 0.3 and p.z >= z0 + 0.3 and p.z < z1 - 0.3:                       # the bedroom
-		if p.x < desk.x + 1.05 and p.z > z1 - 1.0: return false                                       # (the desk)
+		if p.x < desk.x + 1.05 and p.z > z1 - 1.12: return false                                      # (the desk)
 		if Vector2(p.x - seat.x, p.z - seat.z).length() < 0.4: return false                           # (the chair)
-		if p.x > x1 - 1.2 and p.z > z1 - 2.35: return false                                           # (the bed)
+		if p.x > x1 - 1.45 and p.z > z1 - 2.6: return false                                           # (the bed and its spread)
 		if p.x < x0 + 0.85 and p.z < z0 + 1.7: return false                                           # (the wardrobe)
 		return true
 	return false
@@ -433,6 +553,11 @@ func allowed(p: Vector3) -> bool:
 
 func contains(p: Vector3) -> bool:
 	return p.x < w_x - 0.2 and p.x > x0 - 1.0 and p.z > mz - 1.2 and p.z < z1 + 1.0
+
+
+# The visitor is in the bedroom (past its door): main.gd shuts every sound of the museum out - only the ST is heard.
+func inside(p: Vector3) -> bool:
+	return at != At.WALK or (p.z > z0 + 0.1 and p.z < z1 + 0.5 and p.x > x0 - 0.5 and p.x < x1 + 0.5)
 
 
 func busy() -> bool:   # the pad is ours (the disk box, the game)
@@ -471,7 +596,7 @@ func use(p: Vector3, yaw: float, pitch: float) -> bool:
 			main.pitch = -0.3
 			main._begin_move(0.9)
 			return true
-		if Vector2(p.x - wardrobe_at.x, p.z - wardrobe_at.z).length() < 1.9:
+		if Vector2(p.x - wardrobe_at.x, p.z - wardrobe_at.z).length() < 1.6:
 			wardrobe_open = not wardrobe_open
 			return true
 		return false
@@ -521,7 +646,7 @@ func pose(yaw: float, pitch: float) -> Array:
 		At.BROWSE:
 			return [eye(), PI - 0.55, -0.42]   # (towards the box: the visitor's right)
 		At.INSERT, At.PLAY:
-			var far := screen_size.y / (2.0 * tan(deg_to_rad(72.0) / 2.0)) / 0.86
+			var far := 0.205 / (2.0 * tan(deg_to_rad(72.0) / 2.0)) / 0.86
 			return [screen_at + Vector3(0, 0, -far), PI, 0.0]
 	return [eye(), yaw, pitch]
 
@@ -555,8 +680,8 @@ func update(delta: float, p: Vector3, yaw: float, pitch: float, pad: Array, hz: 
 		At.WALK:
 			if not here: pass
 			elif Vector2(p.x - seat.x, p.z - seat.z).length() < 1.3: prompt = "A (or E): sit at the desk"
-			elif Vector2(p.x - wardrobe_at.x, p.z - wardrobe_at.z).length() < 1.9: prompt = "A (or E): %s the wardrobe" % ("close" if wardrobe_open else "open")
-			elif p.x > x1 - 1.3 and p.z < z0 + 1.6: prompt = "The way on: to come"
+			elif Vector2(p.x - wardrobe_at.x, p.z - wardrobe_at.z).length() < 1.6: prompt = "A (or E): %s the wardrobe" % ("close" if wardrobe_open else "open")
+			elif p.x > x1 - 1.0 and p.z < z0 + 1.5: prompt = "The way on: to come"
 		At.SEATED:
 			var held := "      (in your hand: %s)" % DISKS[hand][0] if hand >= 0 else ""
 			match _looked(yaw, pitch):
@@ -576,7 +701,8 @@ func update(delta: float, p: Vector3, yaw: float, pitch: float, pad: Array, hz: 
 		At.INSERT:
 			prompt = DISKS[hand][0] + " is loading..."
 			if t > 1.3 and st.asleep:   # (the disk is in: the machine starts)
-				st.program_args = PackedStringArray(["--program=" + DISKS[hand][2], "--from-launcher", "--window-size=1280x868"])
+				st.program = DISKS[hand][2]
+				st.program_args = PackedStringArray(DISKS[hand][3])
 				st_mat.set_shader_parameter("gain", 1.3)
 				st.wake()
 			if not st.asleep and st.taken > 4: at = At.PLAY
@@ -585,6 +711,9 @@ func update(delta: float, p: Vector3, yaw: float, pitch: float, pad: Array, hz: 
 		At.EJECT:
 			if t > 0.8: at = At.SEATED
 	_place_disks(delta)
+	if st.pic_w > 0 and st.pic_h > 0:   # the glass takes the picture's own shape (never stretched), inside the tube's face
+		var shape := float(st.pic_w) / st.pic_h
+		glass.scale = Vector3(minf(0.26, 0.205 * shape), minf(0.205, 0.26 / shape), 1)
 	if not st.asleep:
 		var playing := at == At.PLAY
 		st.poll()
@@ -641,7 +770,7 @@ func _tests() -> void:
 				hand = sel
 				at = At.SEATED
 			if frames == 400: _insert()
-			if frames == 1300: put_down()
+			if frames == 3200: put_down()
 
 
 func close() -> void:

@@ -140,6 +140,56 @@
   (tripatron.exe) - each needs the same link in its program; RMC's other versions. Checked in pictures: the door,
   the corridor, the room, the wardrobe open, sitting, the fan, a disk going in, Llamatron's and Defender II's
   pictures on the monitor, the disk back in hand. Not checked: playing one (the pad), the sound.
+  Owner's first walk of the bedroom (2026-12-15), done: THE ROOM 20% SMALLER (3.52 x 3.84 m); the LAMP at half
+  the light, no shine, pushed back into the desk's corner (it burnt out the disks' labels; the disks' materials
+  have no shine either); POSTERS 0.9 m wide, Hover Bovver in Batalyx's place; SEVEN JUMPERS, the fourth turned to
+  show its front; THE BEDSPREAD one picture over the top and 25 cm down the open side and the foot (three big
+  yellow llamas on blue, heads to the pillow, two stripes on the hang) - the first was a box's six-face texture;
+  THE BIN open, its three Zzap! 64s side by side leaning one way; THE CORRIDOR'S brushes stop at the bedroom
+  wall's outer face (their ends lay in its face). THE SOUND: past the bedroom door every sound of the museum
+  fades out in 1.2 s (the Hall bus, and the live games' volumes: main.gd bedroom_quiet) - only the ST is heard, at
+  full volume from the speakers (the visitor sits at it). GRIDRUNNER 20% QUIETER: Screen.loudness = 0.8 on the
+  wall (all six of its games, film and live).
+  THREE MORE DISKS (owner: "we need them as ST games"): Super Gridrunner (sgr.exe), Trip-A-Tron and Colourspace
+  (tripatron.exe: TRIP.PRG / YAK.PRG) - the same --exhibit=PORT link added to both programs (sgr_main.cpp, the
+  tripatron main.cpp + cmake/lightsynth.cmake). BOTH ARE SYNCED FROM THEIR ORIGINALS (C:\Gridrunner,
+  C:\Lightsynth): the link is this repo's addition, marked "THE MUSEUM" in each file - keep it through a sync
+  (tools/sync_from.py merges; a conflict there is this). Ten disks now, by year as far as known. The monitor's
+  glass takes each picture's own shape. Checked in pictures: Super Gridrunner's start screen, Trip-A-Tron's
+  title, Colourspace's title on the monitor. Trip-A-Tron and Colourspace are mouse programs: the museum sends
+  the pad only (their own pad controls), no mouse.
+- THE MUSEUM'S MODELS (owner 2026-12-15: "models of all the main systems in the museum ... accurate but low poly
+  versions of these from reference"): THE WORKFLOW - the owner downloads a reference (.glb, Sketchfab: CC BY is
+  fine, NC / ND / Standard / Editorial are not) into Museum\models\src\; Blender 5.3 (installed) run without its
+  window by tools/museum_model.py -- IN.glb OUT.glb --width <the real machine's long side, m> makes
+  Museum\models\<name>.glb: the reference set level and square, THE SIDE PROFILE measured and pulled across the
+  width (the low-poly shape: these machines are pulled profiles), the reference's colours and a normal map baked
+  onto it. See it: tools/museum_model_view.gd (three pictures). The museum loads it at run time (room3.gd _model;
+  boxes where the file is missing: Museum\ is not in git). Each one's author goes in res/credits.txt.
+  FIRST: the ATARI 1040 STE on the bedroom's desk, from comPVter's scan (CC BY 4.0; 1,005,716 triangles, 110 MB ->
+  92 faces, 586 KB). Why not just fewer triangles: that scan gives every triangle its own patch of the picture,
+  so merging triangles breaks it (tried: Godot's LOD maker left 898,000; our own clustering left dark seams) -
+  the picture has to be baked anew. The scan's own flaws stay (dark streaks by the keypad). A machine that is not
+  a pulled profile (a monitor, a joystick) needs a shape of its own in the tool. To come: the monitor, C64,
+  VIC-20, C16, Atari 8-bit, Spectrum, Jaguar ... as the owner finds references.
+  MORE MODELS, processed for later (owner 2026-12-15; none placed yet): these five are modellers' models, not
+  scans, so they KEEP their shape, materials and pictures (tools/museum_model.py --keep 1 --size <longest side>
+  [--turn] [--triangles]): only set down, scaled to the real machine, their fronts to +z. Museum\models\
+  vic20.glb (jaggelidakis; 0.404 m, 1,894 triangles; --turn 270), c64.glb (hoschu; 0.404 m, 2,276), crt_monitor.glb
+  (Moomo0802's ViewSonic 15"; 0.34 wide x 0.355 high x 0.437 DEEP, thinned 88,105 -> 20,000; no pictures, plain
+  materials - its glass is one of the black ones; for the ST's desk: deeper than the 0.37 m behind the ST there,
+  so the desk or the ST moves when it is placed), ps_vita.glb (mxiv; 0.182 m, 9,942; lying, screen up; its screen
+  = material inner_screen_MAT, for TxK), ipad_2.glb (medamayakineko3; 0.241 m tall, 462; standing, its screen's
+  picture is iOS's home screen - to replace with the game's; the iOS room's iPad). All CC BY 4.0, in res/credits.txt.
+  THE MONITOR PLACED (owner 2026-12-15: "maybe make the desk bigger?"): crt_monitor.glb on the bedroom's desk, its
+  back to the wall, the game's picture just proud of its glass (26 x 20.5 cm at most, the picture's own shape);
+  the desk 86 cm deep (was 74), the ST, the chair and the disk box moved forward with it. Boxes where the model
+  is missing. Checked in pictures: seated, the disk box, a disk going in, Llamatron on the glass.
+  THE DESK LAMP (owner's find 2026-12-15): desk_lamp.glb, PremModel's blue gooseneck lamp (CC BY 4.0; 38 cm,
+  thinned 55,938 -> 20,000), in the boxes' place at the desk's back left, its shade leaning to the chair, the
+  room's lamp light at its bulb (the same strength); a model's own glowing material (the bulb) is left as it is.
+  The edges of the ST scan's black streaks are filled in by the tool (--clean, on by default: the faces that look
+  up and the low front edge only).
 - THE WALL'S VERSIONS (owner 2026-12-15: "any of the Gridrunner or Matrix games ... cycle them on X"): main.gd
   WALL_GAMES - Gridrunner VIC-20 (first), C64, Atari 8-bit, Matrix VIC-20, C64, C16 - through Screen's versions
   (links on 47810 +; _wall_changed after each X: the link, the crop, the floor's mirror). Each has its measured crop (WALL_CROPS, from the game's own pictures: --x=walldump with --auto-play --wall=<id>); the five others use their picture edge to edge, so a thin black band stays at the sides. Films: 30 s scripted placeholders; Matrix C16's sound ran dry 79 times while recording (to look at). The panel

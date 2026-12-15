@@ -93,6 +93,7 @@ string(REPLACE "@CMAKE_SOURCE_DIR@" "${TRIP_DIR}" TRIP_RC_TEXT "${TRIP_RC_TEXT}"
 string(CONFIGURE "${TRIP_RC_TEXT}" TRIP_RC_TEXT @ONLY)
 file(WRITE ${CMAKE_BINARY_DIR}/tripatron.rc "${TRIP_RC_TEXT}")
 add_executable(tripatron WIN32 ${CMAKE_BINARY_DIR}/tripatron.rc
+  ${CMAKE_SOURCE_DIR}/src/exhibit.cpp   # (the museum's link: --exhibit=PORT; this repo's addition)
   ${TRIP_DIR}/src/main.cpp ${TRIP_DIR}/src/machine.cpp ${TRIP_DIR}/src/cpu_musashi.cpp ${TRIP_DIR}/src/ym2149.cpp
   ${TRIP_DIR}/src/disk.cpp ${TRIP_DIR}/src/input.cpp ${TRIP_DIR}/src/tripatron.cpp ${TRIP_DIR}/src/music.cpp
   ${TRIP_DIR}/src/motion.cpp ${TRIP_DIR}/src/flash_guard.cpp ${TRIP_DIR}/src/cspace.cpp ${TRIP_DIR}/src/kml.cpp
@@ -101,6 +102,9 @@ add_executable(tripatron WIN32 ${CMAKE_BINARY_DIR}/tripatron.rc
   ${TRIP_DIR}/src/lsmenu.cpp ${TRIP_DIR}/src/d2k/pixfont.cpp ${TRIP_DIR}/src/glyphs.cpp ${TRIP_DIR}/src/log.cpp
   ${TRIP_DIR}/src/crash.cpp)
 target_link_libraries(tripatron PRIVATE SDL3::SDL3-static trip_musashi)
+if(WIN32)
+  target_link_libraries(tripatron PRIVATE ws2_32)   # (src/exhibit.cpp)
+endif()
 target_include_directories(tripatron PRIVATE ${CMAKE_SOURCE_DIR}/third_party/miniaudio)
 set_source_files_properties(${TRIP_DIR}/src/miniaudio_impl.cpp PROPERTIES COMPILE_OPTIONS "-w")
 target_compile_definitions(tripatron PRIVATE _CRT_SECURE_NO_WARNINGS)

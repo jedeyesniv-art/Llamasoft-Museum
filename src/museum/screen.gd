@@ -30,6 +30,7 @@ var film_at := 26.0                 # the film can play within this of the scree
 var asked := false                  # the visitor has asked for the game (A on its mark): main.gd picks the pad up when it is on
 var idle := 0.0                     # seconds the game has been on with nobody playing it
 var spot_off := 3.5                 # the mark where the pad is: this far in front
+var loudness := 1.0                 # its sound's level, the film's and the game's (the wall: 0.8 - owner: "so loud")
 var cut_black := false              # the picture's black left to the wall (Headbangers Heaven on the white wall)
 
 var exhibit: Exhibit
@@ -336,7 +337,7 @@ func upkeep(delta: float, film_ok: bool, playing: bool, may_wake: bool, hush: bo
 			var off := fposmod(film.stream_position - sound.get_playback_position() + length / 2.0, length) - length / 2.0
 			if absf(off) > 0.25: sound.seek(fposmod(film.stream_position, length))
 	if sound != null:
-		sound.volume_db = -9.0 if hush else 0.0
+		sound.volume_db = (-9.0 if hush else 0.0) + linear_to_db(loudness)
 
 
 func sleep() -> void:

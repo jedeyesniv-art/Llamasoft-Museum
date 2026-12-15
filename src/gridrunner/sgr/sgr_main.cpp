@@ -64,6 +64,7 @@
 #include "rumble.h"
 #include "savestate.h"
 #include "sgr_pad.h"
+#include "../../exhibit.h"
 
 namespace fs = std::filesystem;
 
@@ -165,6 +166,10 @@ struct Options {
   bool from_launcher = false, headless = false, amiga = false;
   std::string userdata, disk, log;
   int win_w = 0, win_h = 0;
+  // THE MUSEUM (this repo's addition 2026-12-15, not in the original collection - keep it through a sync):
+  // --exhibit=PORT: the museum (src/museum) is the display and the pad (src/exhibit.h): no window shown, the
+  // frames paced by its ticks, the window's picture sent there, nothing from this PC's own pad / keys / mouse.
+  int exhibit_port = 0;
   int frames = 0;
   int cpu = 8;
   int menu_test = 0;
@@ -195,6 +200,7 @@ Options ParseArgs(int argc, char** argv) {
     else if (const char* v = val("--disk=")) o.disk = v;
     else if (const char* v = val("--log=")) o.log = v;
     else if (const char* v = val("--frames=")) o.frames = std::atoi(v);
+    else if (const char* v = val("--exhibit=")) o.exhibit_port = std::atoi(v);
     else if (const char* v = val("--cpu=")) o.cpu = std::max(1, std::atoi(v));
     else if (const char* v = val("--save-state=")) o.save_at = std::atoi(v);
     else if (const char* v = val("--load-state=")) o.load_at = std::atoi(v);
@@ -773,9 +779,29 @@ int Play(Host& h, Game& game) {
     }
   };
 
+  exhibit::Tick ex_tick;
+  uint32_t ex_buttons = 0;
   while (running) {
     SDL_Event e;
+    if (exhibit::On()) {   // the museum's tick: this frame's vsync, and its pad
+      if (!exhibit::WaitTick(&ex_tick)) break;
+      const uint32_t held = (ex_tick.flags & 1) ? ex_tick.buttons & ~(1u << SDL_GAMEPAD_BUTTON_BACK |
+                                                                      1u << SDL_GAMEPAD_BUTTON_GUIDE |
+                                                                      1u << SDL_GAMEPAD_BUTTON_LEFT_STICK) : 0;
+      for (int b = 0; b < SDL_GAMEPAD_BUTTON_COUNT && b < 32; ++b) {
+        if (((held ^ ex_buttons) >> b & 1) == 0) continue;
+        SDL_Event be{};
+        be.type = (held >> b & 1) ? SDL_EVENT_GAMEPAD_BUTTON_DOWN : SDL_EVENT_GAMEPAD_BUTTON_UP;
+        be.gbutton.button = uint8_t(b);
+        grid::HandleEvent(be, machine.get());
+      }
+      ex_buttons = held;
+    }
     while (SDL_PollEvent(&e)) {
+      if (exhibit::On()) {
+        if (e.type == SDL_EVENT_QUIT) running = false;
+        continue;
+      }
       pads::HandleEvent(e);
       if (e.type == SDL_EVENT_QUIT) running = false;
       else if (e.type == SDL_EVENT_GAMEPAD_ADDED) SDL_OpenGamepad(e.gdevice.which);
@@ -791,7 +817,7 @@ int Play(Host& h, Game& game) {
         game_event(e);
       }
     }
-    pad = pads::Current();
+    pad = exhibit::On() ? nullptr : pads::Current();
     if (frame % 50 == 0 && settings::Reload()) apply_settings();
     // Back opens the menu (its edge: held state, as retro8).
     const bool back = pad && SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_BACK);
@@ -830,7 +856,7 @@ int Play(Host& h, Game& game) {
       run = 0;
     } else if (!opt.headless) {
       const double hz = machine->FrameHz();
-      const double refresh = DisplayRefresh(window);
+      const double refresh = exhibit::On() ? double(ex_tick.hz > 1 ? ex_tick.hz : 60) : DisplayRefresh(window);
       int k = refresh > 0 ? int(std::lround(refresh / hz)) : 0;
       if (k < 1 || std::fabs(refresh / k - hz) > hz * 0.005) k = 0;
       const double t = double(SDL_GetTicksNS() - start) / 1e9;
@@ -897,6 +923,16 @@ int Play(Host& h, Game& game) {
           ke.key.scancode = SDL_GetScancodeFromName(w.c_str());
           game_event(ke);
         }
+      }
+      if (exhibit::On()) {   // (the museum's pad, as the scripted one)
+        if (ex_tick.flags & 1) {
+          tp.lx = ex_tick.axes[0] / 32767.0f, tp.ly = ex_tick.axes[1] / 32767.0f;
+          tp.rx = ex_tick.axes[2] / 32767.0f, tp.ry = ex_tick.axes[3] / 32767.0f;
+          tp.lt = ex_tick.axes[4] / 32767.0f, tp.rt = ex_tick.axes[5] / 32767.0f;
+          tp.buttons = ex_buttons;
+        }
+        buttons = 0;
+        test_pad = true;
       }
       if (test_pad) grid::SetTestPad(tp);
       const int dx = int(mouse_x), dy = int(mouse_y);
@@ -995,11 +1031,23 @@ int Play(Host& h, Game& game) {
       if (!menu::IsOpen()) {
         const char* message = nullptr;
         message = remaster::Message();
-        DrawHint(renderer, message ? message : grid::Hint(machine.get(), pad != nullptr), ww, wh);
+        DrawHint(renderer, message ? message : grid::Hint(machine.get(), pad != nullptr || exhibit::On()), ww, wh);
       }
       if (menu::Shown()) menu::Draw(renderer, ww, wh);
       menu::DrawToast(renderer, ww, wh, SDL_GetTicksNS());
       if (auto s = opt.rshots.find(presents); s != opt.rshots.end()) SaveRenderShot(renderer, s->second);
+      if (exhibit::On()) {   // the museum is the display
+        SDL_Surface* got = SDL_RenderReadPixels(renderer, nullptr);
+        if (got && got->format != SDL_PIXELFORMAT_RGBA32) {
+          SDL_Surface* conv = SDL_ConvertSurface(got, SDL_PIXELFORMAT_RGBA32);
+          SDL_DestroySurface(got);
+          got = conv;
+        }
+        if (got) {
+          exhibit::SendFrame(got->pixels, got->w, got->h, got->pitch, 0);
+          SDL_DestroySurface(got);
+        }
+      }
       SDL_RenderPresent(renderer);
       ++presents;
       if (!opt.rshots.empty() && presents > opt.rshots.rbegin()->first && opt.frames == 0) running = false;
@@ -1065,10 +1113,15 @@ int main(int argc, char** argv) {
   LOG("disk %s", disk_path.c_str());
 
   const int win_w = amiga ? AmigaGame::kW : StGame::kW, win_h = amiga ? AmigaGame::kH : StGame::kH;
+  if (opt.exhibit_port > 0 && !exhibit::Open(opt.exhibit_port)) {
+    LOG("exhibit: nobody came to port %d", opt.exhibit_port);
+    return 1;
+  }
   if (!opt.headless) {
     h.window = SDL_CreateWindow("Super Gridrunner", opt.win_w > 0 ? opt.win_w : win_w * 4,
                                 opt.win_h > 0 ? opt.win_h : win_h * 4,
-                                SDL_WINDOW_RESIZABLE | (opt.win_w > 0 ? 0 : SDL_WINDOW_HIGH_PIXEL_DENSITY));
+                                SDL_WINDOW_RESIZABLE | (opt.win_w > 0 ? 0 : SDL_WINDOW_HIGH_PIXEL_DENSITY) |
+                                    (exhibit::On() ? SDL_WINDOW_HIDDEN : 0));
     h.renderer = h.window ? crt::CreateRenderer(h.window) : nullptr;
     if (!h.renderer) {
       LOG("window: %s", SDL_GetError());
@@ -1076,8 +1129,8 @@ int main(int argc, char** argv) {
     }
     crt::SetModeDefault(2, 2);
     if (!crt::Init(h.renderer)) LOG("crt: unavailable on renderer %s", SDL_GetRendererName(h.renderer));
-    SDL_SetRenderVSync(h.renderer, 1);
-    if (settings::Num("fullscreen", 1) != 0 && opt.win_w <= 0) SDL_SetWindowFullscreen(h.window, true);
+    SDL_SetRenderVSync(h.renderer, exhibit::On() ? 0 : 1);   // (the museum's ticks are the vsync)
+    if (settings::Num("fullscreen", 1) != 0 && opt.win_w <= 0 && !exhibit::On()) SDL_SetWindowFullscreen(h.window, true);
     SDL_AudioSpec spec{SDL_AUDIO_S16, 2, kRate};
     h.audio = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
     if (h.audio) SDL_ResumeAudioStreamDevice(h.audio);

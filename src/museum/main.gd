@@ -141,6 +141,7 @@ var tries := PackedStringArray()    # (measuring: parts switched off - --x=notre
 var lab: Labyrinth                  # the way in (3D Labyrinth, then its corridor and door)
 var auto_intro := false             # (tests: --auto-intro, the way in walked by itself)
 var pos_given := false
+var bedroom_quiet := 0.0            # 0..1: the visitor is in the bedroom - every sound but its ST faded out
 var hall_bus := -1                  # the hall's sound (the screens' films, the lawn's music): shut out during the way in
 var hands_off := false              # a test run (--quit-after / --shot): no pad, keys or mouse of the owner's are read
 var since_600 := 0                  # (measuring: the clock at frame 600, when everything is up)
@@ -679,6 +680,7 @@ func _build_screens(ud: String) -> void:
 	else:   # (--wall= some other game: that one alone)
 		wall_screen.setup(wall_game, WALL_PORT, ud.path_join(wall_game), loops)
 	screens.append(wall_screen)
+	wall_screen.loudness = 0.8   # (owner 2026-12-15: Gridrunner's sound down by a fifth - every game on the wall)
 	_wall_changed()
 	var centre := _screen_centre()
 	# the screen's light: a lamp in front of each cell of the picture, the colour of that cell
@@ -1148,6 +1150,11 @@ func _wall_pad(d: int) -> Array:
 # How loud a game is: the one being played in full, the other hushed; nobody playing, by how near the visitor is.
 func _volume(mine: bool, at: Vector3) -> int:
 	if mine: return 255
+	if bedroom_quiet > 0.0: return int(lerpf(_volume_out(at), 0.0, bedroom_quiet))   # (in the bedroom: only its ST)
+	return _volume_out(at)
+
+
+func _volume_out(at: Vector3) -> int:
 	if play != Play.NONE: return 30
 	var d := Vector2(player_pos.x - at.x, player_pos.z - at.z).length()
 	return int(lerpf(255.0, 45.0, clampf((d - 6.0) / 30.0, 0.0, 1.0)))
@@ -1190,7 +1197,7 @@ func _screens_exchange(delta: float, d: int, hz: float) -> void:
 			e.lost = false
 			if mine: _set_play(Play.NONE)
 			_say("The game was closed - starting it again", 4.0)
-		e.volume = _volume(mine, sp)
+		e.volume = int(_volume(mine, sp) * s.loudness)
 		var pad := _wall_pad(d) if mine else [0, [0, 0, 0, 0, 0, 0]]
 		e.send_tick(pad[0], pad[1], mine, hz)
 		# the game being played is waited for; the others' pictures are taken as they come (nobody playing: no
@@ -1692,7 +1699,9 @@ func _way_in(delta: float) -> void:
 func _way_in_view() -> void:
 	camera.position = lab.view_pos
 	camera.rotation = Vector3(0, lab.view_yaw, 0)
-	AudioServer.set_bus_volume_db(hall_bus, lab.hall_db)
+	# in the bedroom nothing of the museum is heard (owner 2026-12-15): the hall's sound fades out past its door
+	bedroom_quiet = move_toward(bedroom_quiet, 1.0 if room3 != null and room3.inside(player_pos) else 0.0, get_process_delta_time() / 1.2)
+	AudioServer.set_bus_volume_db(hall_bus, minf(lab.hall_db, linear_to_db(maxf(0.0001, 1.0 - bedroom_quiet))))
 	prompt.text = lab.prompt
 	prompt.modulate.a = 1.0
 	lawn_hud.visible = false

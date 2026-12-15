@@ -46,6 +46,7 @@
 #include "settings_menu.h"
 #include "show_pad.h"
 #include "tripatron.h"
+#include "../../../exhibit.h"
 
 namespace fs = std::filesystem;
 
@@ -59,6 +60,10 @@ struct Options {
   bool trace_tos = false;  // --trace-tos
   bool fullscreen = true;  // --window / --fullscreen
   int window_w = 0, window_h = 0;  // --window-size=WxH
+  // THE MUSEUM (this repo's addition 2026-12-15, not in the original collection - keep it through a sync):
+  // --exhibit=PORT: the museum (src/museum) is the display and the pad (src/exhibit.h): no window shown, the
+  // frames paced by its ticks, the window's picture sent there, nothing from this PC's own pad / keys / mouse.
+  int exhibit_port = 0;
   bool match_refresh = true;  // --refresh=desktop: keep the desktop's refresh rate in fullscreen
   int cpu_speed = 8;        // --cpu=N: CPU speed multiple while performing (1 = the ST's 8 MHz)
   int cpu_all = 0;          // --cpu-all=N: this CPU speed all the time (tests)
@@ -185,6 +190,7 @@ Options ParseArgs(int argc, char** argv) {
     else if (Arg(a, "show-frames", &v)) show_frames::Open(v);
 #endif
     else if (Arg(a, "program", &v)) o.program = v;
+    else if (Arg(a, "exhibit", &v)) o.exhibit_port = std::atoi(v.c_str());
     else if (Arg(a, "aspect", &v)) o.pal_aspect = v != "square";
     else if (Arg(a, "window-size", &v)) std::sscanf(v.c_str(), "%dx%d", &o.window_w, &o.window_h);
     else if (Arg(a, "cpu", &v)) o.cpu_speed = std::max(1, std::atoi(v.c_str()));
@@ -504,10 +510,27 @@ void RunTrip(Context& c, const std::string& program_name) {
   // calm settings). shown_px = the last frame's picture as shown.
   FlashGuard flash_guard;
   const uint32_t* shown_px = machine.Frame();
+  exhibit::Tick ex_tick;
+  uint32_t ex_buttons = 0;
   while (running) {
     SDL_Event e;
+    if (exhibit::On()) {   // the museum's tick: this frame's vsync, and its pad
+      if (!exhibit::WaitTick(&ex_tick)) break;
+      const uint32_t held = (ex_tick.flags & 1) ? ex_tick.buttons & ~(1u << SDL_GAMEPAD_BUTTON_BACK |
+                                                                      1u << SDL_GAMEPAD_BUTTON_GUIDE |
+                                                                      1u << SDL_GAMEPAD_BUTTON_LEFT_STICK) : 0;
+      for (int b = 0; b < SDL_GAMEPAD_BUTTON_COUNT && b < 32; ++b) {
+        if (((held ^ ex_buttons) >> b & 1) == 0) continue;
+        SDL_Event be{};
+        be.type = (held >> b & 1) ? SDL_EVENT_GAMEPAD_BUTTON_DOWN : SDL_EVENT_GAMEPAD_BUTTON_UP;
+        be.gbutton.button = uint8_t(b);
+        dispatch(be);
+      }
+      ex_buttons = held;
+    }
     while (SDL_PollEvent(&e)) {
       if (e.type == SDL_EVENT_QUIT) running = false;
+      if (exhibit::On()) continue;   // (nothing from this PC's own pad, keys or mouse)
       if (opt.showcase && (e.type == SDL_EVENT_KEY_DOWN || e.type == SDL_EVENT_KEY_UP ||
                            e.type == SDL_EVENT_MOUSE_MOTION || e.type == SDL_EVENT_MOUSE_BUTTON_DOWN ||
                            e.type == SDL_EVENT_MOUSE_BUTTON_UP || e.type == SDL_EVENT_MOUSE_WHEEL))
@@ -554,7 +577,7 @@ void RunTrip(Context& c, const std::string& program_name) {
         ChooseFullscreenMode(window, hz);
         c.mode_hz = hz;
       }
-      double refresh = DisplayRefresh(window);
+      double refresh = exhibit::On() ? double(ex_tick.hz > 1 ? ex_tick.hz : 60) : DisplayRefresh(window);
       int k = refresh > 0 ? int(std::lround(refresh / hz)) : 0;
       if (k < 1 || std::fabs(refresh / k - hz) > hz * 0.005) k = 0;
       double t = double(SDL_GetTicksNS() - start) / 1e9;
@@ -630,6 +653,17 @@ void RunTrip(Context& c, const std::string& program_name) {
         if (p.what == "mright") buttons |= 1;
         if (p.what.rfind("mx", 0) == 0) mouse_x += float(std::atof(p.what.c_str() + 2));
         if (p.what.rfind("my", 0) == 0) mouse_y += float(std::atof(p.what.c_str() + 2));
+      }
+      if (exhibit::On()) {   // (the museum's pad, as the scripted one)
+        tp = trip::TestPad{};
+        if (ex_tick.flags & 1) {
+          tp.lx = ex_tick.axes[0] / 32767.0f, tp.ly = ex_tick.axes[1] / 32767.0f;
+          tp.rx = ex_tick.axes[2] / 32767.0f, tp.ry = ex_tick.axes[3] / 32767.0f;
+          tp.lt = ex_tick.axes[4] / 32767.0f, tp.rt = ex_tick.axes[5] / 32767.0f;
+          tp.buttons = ex_buttons;
+        }
+        buttons = 0;
+        test_pad = true;
       }
       if (test_pad) {
         pad::SetTest({true, tp.lx, tp.ly, tp.rx, tp.ry, tp.lt, tp.rt, tp.buttons});
@@ -807,6 +841,23 @@ void RunTrip(Context& c, const std::string& program_name) {
 #ifndef _WIN32
       show_frames::Publish(renderer);   // (the macOS Lightshow: none without --show-frames)
 #endif
+      if (exhibit::On()) {   // the museum is the display
+        int lw = 0, lh = 0;
+        SDL_RendererLogicalPresentation lmode = SDL_LOGICAL_PRESENTATION_DISABLED;
+        SDL_GetRenderLogicalPresentation(renderer, &lw, &lh, &lmode);
+        SDL_SetRenderLogicalPresentation(renderer, 0, 0, SDL_LOGICAL_PRESENTATION_DISABLED);
+        SDL_Surface* got = SDL_RenderReadPixels(renderer, nullptr);
+        SDL_SetRenderLogicalPresentation(renderer, lw, lh, lmode);
+        if (got && got->format != SDL_PIXELFORMAT_RGBA32) {
+          SDL_Surface* conv = SDL_ConvertSurface(got, SDL_PIXELFORMAT_RGBA32);
+          SDL_DestroySurface(got);
+          got = conv;
+        }
+        if (got) {
+          exhibit::SendFrame(got->pixels, got->w, got->h, got->pitch, 0);
+          SDL_DestroySurface(got);
+        }
+      }
       SDL_RenderPresent(renderer);
       uint64_t now = SDL_GetTicksNS();
       if (last_present) worst_gap = std::max(worst_gap, now - last_present);
@@ -933,10 +984,15 @@ int main(int argc, char** argv) {
 
   // Picture height in a 320-wide space: PAL pixel aspect (14.75 / 8) / 2 = 0.92 -> 200 / 0.92 = 217.
   c.view_h = opt.pal_aspect ? int(std::lround(st::kScreenH * 2.0 * 8.0 / 14.75)) : st::kScreenH;
+  if (opt.exhibit_port > 0 && !exhibit::Open(opt.exhibit_port)) {
+    LOG("exhibit: nobody came to port %d", opt.exhibit_port);
+    return 1;
+  }
   if (!opt.headless) {
     c.window = SDL_CreateWindow(c.title.c_str(), opt.window_w > 0 ? opt.window_w : st::kScreenW * 4,
                                 opt.window_h > 0 ? opt.window_h : st::kScreenH * 4,
                                 SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY |
+                                    (exhibit::On() ? SDL_WINDOW_HIDDEN : 0) |
                                     (opt.show_x != INT_MIN ? SDL_WINDOW_HIDDEN | SDL_WINDOW_NOT_FOCUSABLE | LS_SHOWCASE_WINDOW_EXTRA : 0));
     if (c.window && opt.show_x != INT_MIN) {   // the Lightshow: off-screen from the start (the launcher never moves it)
       // a tool window (no taskbar button), set while hidden, in our own process - not SDL's UTILITY flag: that makes
@@ -951,9 +1007,9 @@ int main(int argc, char** argv) {
     }
     c.renderer = crt::CreateRenderer(c.window);
     if (c.renderer) crt::Init(c.renderer);
-    SDL_SetRenderVSync(c.renderer, 1);
+    SDL_SetRenderVSync(c.renderer, exhibit::On() ? 0 : 1);   // (the museum's ticks are the vsync)
     if (opt.match_refresh) ChooseFullscreenMode(c.window, 50.0);
-    if (opt.fullscreen) SDL_SetWindowFullscreen(c.window, true);
+    if (opt.fullscreen && !exhibit::On()) SDL_SetWindowFullscreen(c.window, true);
     menu::SetWindow(c.window);
     c.texture = SDL_CreateTexture(c.renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, st::kScreenW,
                                   st::kScreenH);

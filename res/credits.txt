@@ -104,6 +104,11 @@ Each machine here runs either the game's own code on our own small machine (the 
 - touchHLE by hikari_no_yume and its contributors (MPL 2.0), with dynarmic: the iPhone and iPad games.
 - miniaudio, miniz, zlib, libsndfile (LGPL 2.1), stb_vorbis and stb_image, Project Nayuki's QR Code generator, the
   ReXGlue SDK, the libretro API.
+- The museum's Atari 1040 STe: our low-poly model, shaped and coloured from comPVter's 3D scan "Atari 1040 STe"
+  (sketchfab.com/comPVter), Creative Commons Attribution 4.0.
+- The museum's other machines, 3D models from Sketchfab under Creative Commons Attribution 4.0, set down and scaled
+  by us: "Vic20" by jaggelidakis, "C64" by hoschu, "Viewsonic 15 1546 CRT Monitor" by Moomo0802 (thinned to
+  20,000 triangles), "PS Vita" by mxiv, "Ipad2" by medamayakineko3, "Desk Lamp" by PremModel (thinned).
 - The full licence texts and where each part's source is are in the licences folder.
 
 ## THIS COLLECTION
