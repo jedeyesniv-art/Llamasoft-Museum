@@ -121,7 +121,7 @@ func setup_versions(list: Array, port: int, userdata_root: String, loops_dir: St
 	title = list[0][1]
 	setup(list[0][2], port, userdata_root.path_join(list[0][2]), loops_dir)
 	for k in range(1, list.size()):
-		var e := Exhibit.new(list[k][2], port + k, userdata_root.path_join(list[k][2]), "960x720")
+		var e := Exhibit.new(list[k][2], port + k, userdata_root.path_join(list[k][2]), "" if big else "960x720")
 		e.asleep = true
 		exhibits.append(e)
 

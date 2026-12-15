@@ -33,6 +33,12 @@ const Labyrinth := preload("res://labyrinth.gd")
 const Room2 := preload("res://room2.gd")
 
 const WALL_PORT := 47800
+const WALL_VERSIONS_PORT := 47810   # the wall's versions' links: this + their place in WALL_GAMES
+# THE WALL'S GAMES (owner 2026-12-15: "any of the Gridrunner or Matrix games ... cycle them on X"): year, title, id.
+# The one the museum starts with (wall_game) comes first, the rest follow in this order.
+const WALL_GAMES := [["1982", "GRIDRUNNER  (VIC-20)", "gridrunner_vic20_native"], ["1982", "GRIDRUNNER  (Commodore 64)", "gridrunner_c64_native"],
+	["1983", "GRIDRUNNER  (Atari 8-bit)", "gridrunner_a8_native"], ["1983", "MATRIX  (VIC-20)", "matrix_vic20_native"],
+	["1983", "MATRIX  (Commodore 64)", "matrix_c64_native"], ["1986", "MATRIX  (C16 / Plus/4)", "matrix_c16_native"]]
 const LAWN_PORT := 47801
 const LAB_PORT := 47802
 const DOOR_W := 1.5                # the door in the back wall (the way in: labyrinth.gd)
@@ -61,6 +67,17 @@ const INVERT_LOOK := true       # the pad's look up / down (owner 2026-12-15: "I
 
 enum Play { NONE, SCREEN, LAWN }
 
+# The other wall games' parts (measured 2026-12-15 from each game's own pictures, --x=walldump with --auto-play:
+# the used part + a little margin, grown to the screen's shape - never stretched). Their pictures are used
+# edge to edge, so the screen's shape leaves a thin black band at the sides.
+const WALL_CROPS := {
+	"gridrunner_vic20_native": WALL_CROP,
+	"gridrunner_c64_native": Rect2(-0.012, 0.077, 1.019, 0.844),   # used: x 0.000-0.995, y 0.090-0.908
+	"gridrunner_a8_native": Rect2(-0.012, 0.077, 1.019, 0.844),    # used: x 0.000-0.995, y 0.147-0.851
+	"matrix_vic20_native": Rect2(-0.020, 0.069, 1.039, 0.860),     # used: x 0.000-0.998, y 0.081-0.918
+	"matrix_c64_native": Rect2(-0.016, 0.078, 1.017, 0.843),       # used: x 0.001-0.984, y 0.090-0.908
+	"matrix_c16_native": Rect2(-0.054, 0.043, 1.102, 0.913),       # used: x 0.001-0.994, y 0.055-0.944
+}
 var wall_game := "gridrunner_vic20_native"
 var userdata := ""
 var auto_play := false
@@ -623,6 +640,23 @@ func _screen_centre() -> Vector3:
 	return Vector3(0, SCREEN_BOTTOM + SCREEN_H / 2, SCREEN_Z)
 
 
+# The wall has a game (at the start, and after X picked its next version): its link, the part of its picture
+# shown (WALL_CROPS: each game's measured part; a game not there shows its whole picture, its shape kept, black
+# either side) - and the floor's mirror with it.
+func _wall_changed() -> void:
+	wall = wall_screen.exhibit
+	wall_screen.always_live = wall_screen.film == null   # (no film yet: its game runs all the time)
+	wall_crop = WALL_CROPS.get(wall_screen.game_id, Rect2())
+	if wall_crop.size.x <= 0.0:   # (a game with no measured part: its whole picture)
+		var wide := (SCREEN_W / SCREEN_H) / (4.0 / 3.0)
+		wall_crop = Rect2(-(wide - 1.0) / 2.0, 0.0, wide, 1.0)
+	floor_material.set_shader_parameter("picture", wall_screen.shown)
+	floor_shows = wall_screen.shown
+	for m in [wall_screen.material, floor_material]:
+		m.set_shader_parameter("uv_at", wall_crop.position)
+		m.set_shader_parameter("uv_size", wall_crop.size)
+
+
 func _build_screens(ud: String) -> void:
 	var root := ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
 	var loops := "" if auto_play or tries.has("noloops") else root.path_join("Museum/loops")
@@ -632,25 +666,18 @@ func _build_screens(ud: String) -> void:
 	wall_screen.w = SCREEN_W
 	wall_screen.h = SCREEN_H
 	wall_screen.spot_off = PLAY_SPOT.z - SCREEN_Z
-	if wall_game.begins_with("gridrunner"):
-		wall_screen.year = "1982"
-		wall_screen.title = "GRIDRUNNER"
 	wall_screen.position = _screen_centre()
-	var crop := WALL_CROP
-	if wall_game != "gridrunner_vic20_native":   # (the whole picture, its shape kept)
-		var wide := (SCREEN_W / SCREEN_H) / (4.0 / 3.0)
-		crop = Rect2(-(wide - 1.0) / 2.0, 0.0, wide, 1.0)
-	wall_crop = crop
 	add_child(wall_screen)
-	wall_screen.setup(wall_game, WALL_PORT, ud.path_join(wall_game), loops)
-	wall_screen.always_live = wall_screen.film == null   # (no film yet: its game runs all the time)
-	wall = wall_screen.exhibit
+	var list := []
+	for g in WALL_GAMES:
+		if g[2] == wall_game: list.push_front(g)
+		else: list.append(g)
+	if list[0][2] == wall_game:
+		wall_screen.setup_versions(list, WALL_VERSIONS_PORT, ud, loops)
+	else:   # (--wall= some other game: that one alone)
+		wall_screen.setup(wall_game, WALL_PORT, ud.path_join(wall_game), loops)
 	screens.append(wall_screen)
-	floor_material.set_shader_parameter("picture", wall_screen.shown)
-	floor_shows = wall_screen.shown
-	for m in [wall_screen.material, floor_material]:
-		m.set_shader_parameter("uv_at", wall_crop.position)
-		m.set_shader_parameter("uv_size", wall_crop.size)
+	_wall_changed()
 	var centre := _screen_centre()
 	# the screen's light: a lamp in front of each cell of the picture, the colour of that cell
 	for gy in GRID_Y:
@@ -1504,6 +1531,7 @@ func _walk(delta: float) -> void:
 	var x_now := _pressed("x", (d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_X)) or Input.is_key_pressed(KEY_F))
 	if at_screen != null and x_now and at_screen.versions.size() > 1 and asked_screen == null:   # the next version
 		at_screen.next_version()
+		if at_screen == wall_screen: _wall_changed()
 	if on_lawn and lawn_game_on and x_now:
 		lawn_game_on = false
 		_set_play(Play.LAWN)
@@ -1556,10 +1584,14 @@ func _process(delta: float) -> void:
 		_exchange(delta)
 		_way_in_view()
 		return
+	if tries.has("walldump") and frame_count % 150 == 0 and wall.pic_w > 0:   # (tests: the wall game's own picture, to measure its crop)
+		wall.picture_image.save_png(userdata.path_join("walldump_%s_%05d.png" % [wall_screen.game_id, frame_count]))
 	if tries.has("nextver") and frame_count in [200, 500]:   # (tests: X on the mark the visitor stands on)
 		for s in screens:
 			var sp: Vector3 = s.spot()
-			if Vector2(player_pos.x - sp.x, player_pos.z - sp.z).length() < 1.5: s.next_version()
+			if Vector2(player_pos.x - sp.x, player_pos.z - sp.z).length() < 1.5:
+				s.next_version()
+				if s == wall_screen: _wall_changed()
 	if tries.has("ask") and frame_count == 300:   # (tests: A on the mark the visitor stands on)
 		for s in screens:
 			var sp: Vector3 = s.spot()
