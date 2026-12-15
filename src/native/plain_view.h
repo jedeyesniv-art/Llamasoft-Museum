@@ -27,6 +27,16 @@ void SetShipFrom(const std::vector<uint8_t>* state, double frames_back);
 void Render(lr::Frame& out, double clock);
 }  // namespace plaina8view
 
+namespace plainzxview {   // (zxlite)
+void Install();
+void Reset();
+void Snapshot(std::vector<uint8_t>& out);
+void Restore(const std::vector<uint8_t>& in);
+void Reconcile(const std::vector<uint8_t>& old_state);
+void SetShipFrom(const std::vector<uint8_t>* state, double frames_back);
+void Render(lr::Frame& out, double clock);
+}  // namespace plainzxview
+
 namespace plain64view {
 void Install();
 void Reset();

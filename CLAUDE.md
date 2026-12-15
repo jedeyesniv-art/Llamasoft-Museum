@@ -123,7 +123,8 @@ Llamasoft Steam library. Name chosen to set it apart from official releases ("a 
 - Tiles (owner 2026-12-15): ONE TILE for near-twins - Defenda on Andes Attack's, Torus Two on Torus's, Rox 64 on
   Rox III's (games8::TileOf; versions on X, each with its own cover) - and three games added: Blitzkrieg (VIC-20),
   Superdeflex and Headbangers Heaven (Jeff's own Spectrum games; not taken: his Spectrum Rox III and Psychedelia -
-  here on other machines - and the coverdisc's conversions by others). Spectrum: emulated for now.
+  here on other machines - and the coverdisc's conversions by others). All three native too (owner 2026-12-15): the
+  Spectrum ones on zxlite (src/native: our 48K Spectrum, floooh/chips' Z80), Fuse for the emulated versions.
 
 ## Shipping rules
 - The 8-bit images: shipped in the release (the 1996 Llamasoft readme in each zip: "considered by Llamasoft to be in the
@@ -156,7 +157,7 @@ Llamasoft Steam library. Name chosen to set it apart from official releases ("a 
 | Vic/roxiii-vic20.prg | Llamasoft's own 1996 image (Retro Gamer 12 coverdisc; owner 2026-12-14) | 8K; starts itself; the same game as J. A. Maestre's transfer we had (quarantine\roxiii-vic20-maestre.prg) |
 | Vic/blitzkrieg-vic20.tap | Blitzkrieg (owner's download 2026-12-13): Llamasoft's three-file tape | in VICE its loader runs, ~4 min |
 | Vic/blitzkrieg-vic20.prg | the game off that tape by tools/blitzkrieg_extract.py (+ the loader's POKEs as line 0) | used (emulated + native) |
-| ZX/superdeflex-zx.z80, ZX/headbangersheaven-zx.z80 | Superdeflex (1982), Headbangers Heaven (1983): Jeff's own Spectrum games (Retro Gamer 12 coverdisc = Llamasoft's 1996 set) | added 2026-12-15 (owner); emulated (Fuse) |
+| ZX/superdeflex-zx.z80, ZX/headbangersheaven-zx.z80 | Superdeflex (1982), Headbangers Heaven (1983): Jeff's own Spectrum games (Retro Gamer 12 coverdisc = Llamasoft's 1996 set) | added 2026-12-15 (owner); emulated (Fuse) + native (zxlite, our 48K Spectrum) |
 | Vic/metagalacticllamas-vic20.prg | mets.prg = mwenge's metallama/orig | unexpanded; emulated |
 | C64/amc-c64.zip | AMC | Attack of the Mutant Camels |
 | C64/rmc-c64.zip | RevOTMC | Revenge of the Mutant Camels |
@@ -191,7 +192,7 @@ Psychedelia and Colourspace came with the Lightsynth Collection (folded in 2026-
 - src/pcvm (Deflex / Hover Bovver 2: our OpenPTC ptc.dll, 32-bit, tools/build_pcvm.bat from build.bat ->
   build\pcvm\ptc.dll; NOTES.md "Deflex and Hover Bovver 2").
 - src/collection.h (the name), src/games8.cpp (the version table + per-version rules), src/retro8_main.cpp,
-  src/launcher*.cpp, src/native/ (m6502, c64lite, vic20lite, c16lite, atarilite + Gridrunner's views as templates).
+  src/launcher*.cpp, src/native/ (m6502, c64lite, vic20lite, c16lite, atarilite, zxlite + Gridrunner's views as templates).
 - The Gridrunner Collection (folded in 2026-12-14): src/gridrunner (sgr = sgr.exe, Super Gridrunner ST + Amiga, on the
   Atari fold's musashi library; ma = GR2018's d3d11 / opengl32 -> build\ma; grrev = Revolution's d3d9 -> build\grrev),
   cmake/gridrunner.cmake, tools/gridrunner (build_grpp.bat -> build\grpp; build_grrev_helper.bat; both from

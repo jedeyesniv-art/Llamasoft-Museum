@@ -1883,6 +1883,65 @@ module, Deflex V's bat and ball, 3D Labyrinth's corridor.
 - Covers: tools/demo_covers.py (Blitzkrieg's from play: its title is a page of text; the Spectrum's framed red).
   Icons: tools/mosaic_icons.py (the bomber; Sid on his grey, as Ratman on his floor; Chico).
 
+## The new games native (2026-12-15, owner: "give these new games native versions to make them as smooth as possible")
+
+### Blitzkrieg (VIC-20): blitz20_view
+- Pass clock at line 200 (the bomber's loop, 200-300; the mean of the last 64 passes, starting at 60000 cycles): the
+  pass had its own delay (line 270) and, with a bomb falling, two GOSUB 2000s - it hitched while a bomb fell.
+- blitz20_view (cell_view): the bomber's three pieces (cells P+1..P+3, characters 60-62) and the bomb (PB, 46), read
+  from BASIC's variables; all `always` (BASIC erases, then draws). Step times guessed 12 / 6 frames until measured (a
+  glide only learns from gaps under 2.5 x its guess). The bomb's two uneven moves a pass still show as a short hold
+  every 16 px (a lead in the cell view could take it out).
+- Space held 24 frames for A / B / X in play (6 was shorter than a pass: taps missed). A skips the title's wait (8040-8060).
+
+### zxlite: a 48K Spectrum of our own (src/native/zxlite.*)
+- Z80: floooh/chips' z80.h (zlib licence; tools/get_third_party.sh fetches third_party/chips @ 7ef8776f). Fuse's z80
+  is GPL: not linked into retro8 (Fuse stays a DLL core for the emulated versions).
+- The ROM: Fuse's copy of the 48K ROM (Amstrad: free to distribute with emulators), copied to build\roms\zx by CMake.
+- The machine: 69888 T-states a frame (50.08 Hz), the interrupt held 32 T-states at the frame's start (IM 1), memory
+  contention (6,5,4,3,2,1,0,0 from T 14335, 128 T of each 224-T line, 192 lines) and the ULA port's; keyboard on port
+  $FE (8 half-rows; PC cursor keys / backspace = CAPS SHIFT + 5-8 / 0), the border, the beeper (bit 4, integrated over
+  each 48 kHz sample, a DC-blocking high-pass), Kempston on $1F. Fuse's palette (normal 0xC6, bright 0xFF). The picture:
+  256 x 192 in a 32 / 24 border (320 x 240).
+- .z80 snapshots v1 / v2 / v3 (48K pages 8, 4, 5; ED ED n b runs).
+- Checked against Fuse: the titles the same, Superdeflex's steps at the same frames (gaps 1/7/2/7 both), the beeper's
+  peaks the same (rms ~35% higher: our high-pass).
+- Its pass clock is a BASIC line's, as vic20lite's (PPC, 23621): the ROM's BEEPER ($03B5-$03F7) runs in real time
+  outside the shares, so a tone keeps its pitch and length.
+- For views: NumVar (BASIC's variables: one-letter / long names, FOR loops; strings and arrays skipped), CellShows /
+  CellInk / RenderScreen / DrawGlyph (the cell view's screen: a cell "shows" a character when its 8 bytes are the
+  character's in the game's font (CHARS) or UDGs), TimeNow (the observer's clock), SetMarkPc / MarkTime (the clock at a
+  routine's opcode fetch).
+- A string's change moves BASIC's variables (the interpreter deletes and re-makes it at the end): for a moment one
+  isn't found. Views keep the last values read.
+
+### The cell view on two machines
+- cellview::Screen (cell_view.h): the machine's text screen as function pointers; nullptr in a Def = the VIC-20's
+  (every VIC-20 view unchanged: the smoke run's pictures the same), cellview::kZxScreen (zx_screen.cpp) the Spectrum's.
+- Glyph.ink (a piece's own colour: Chico's head vanished a frame while the game's PRINT had set the cell's character
+  but not its colour) and Glyph.hide_only / Obj::Hide (cells hidden where the screen shows them, never drawn: a thing's
+  old cells the game hasn't erased yet).
+
+### Superdeflex native: sdfx_view
+- Pass clock at line 300 (Sid's loop, 300-700; ~9 frames a pass on level 1).
+- Sid (the ball, "O" in the game's font, OVER 1): at (by, bx), glided a cell a pass; his old cell (oy, ox) hidden
+  until line 500 erases it. He blinked off a frame or two every step (erased at 500, drawn at 600); now he glides
+  about 1 px a frame. A bounce (two cells, an L) glides straight. Only in play's lines (300-960, 1000-1020, 4000-4520,
+  7000-7150).
+
+### Headbangers Heaven native: hbh_view
+- Pass clock at line 600 (where it reads N / M), not 500: from 500 the work before 600 varies (hammers printed at
+  random), so Chico's steps came 9.5 and 14.5 frames apart in turn; from 600 every step is a pass apart.
+- Chico: 3 x 3 cells at rows 16-18 from px, two poses by st (2: a / bcd / hgf, 1: a / ecf / egi), the bag "+" at px+3
+  while cash; each piece in its colour (INK 6 / 5 / 3 / 4); his hidden cells show "*" in black ink (as the game
+  erases him); his old cells (ox) hidden, either pose, until line 1050 redraws him.
+- The hammers: BRIGHT attributes (the screen is all "*", black on black). The routine at USR "a" + 46 ($FF86: clear
+  row 20's attributes, then rows 0-19 each moved down a row where bright - one landing on a coloured cell clears both)
+  runs once a pass at line 510. Drawn here above their cells, coming down to them: the lift starts at 8 px (plus what
+  was left) at the routine's start (SetMarkPc) and falls to 0 over the measured time between moves (a slow average) -
+  no jump when a move comes early or late; a long pass shows as a short hold.
+- Only in play's lines (500-700, 1000-1190, 2000-2020, 3500, 5000-5030).
+
 ## The Lightsynth Collection folded in (2026-12-14; C:\Lightsynth at f5ea498, owner's choices in CLAUDE.md)
 - Copied as the other folds (tracked files, no history): src/ -> src/lightsynth (tripatron/, neon/, neonrev/ under it),
   res/ -> res/lightsynth, tools/ -> tools/lightsynth, Art/ -> art/lightsynth, licenses/ -> licenses/lightsynth, its

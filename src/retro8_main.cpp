@@ -87,6 +87,7 @@
 #include "native/vr16_view.h"
 #include "native/vr64_view.h"
 #include "native/vic20lite.h"
+#include "native/zxlite.h"
 #include "menu.h"
 #include "radial.h"
 #include "pads.h"
@@ -520,6 +521,7 @@ VIC20_CELLVIEW(kVic20Abductor, abd20view)
 VIC20_CELLVIEW(kVic20Rox, rox20view)
 VIC20_CELLVIEW(kVic20Ratman, rat20view)
 VIC20_CELLVIEW(kVic20DeflexV, dfx20view)
+VIC20_CELLVIEW(kVic20Blitzkrieg, blitz20view)
 // (Traxx: 25 x 30 characters at origin 9 / 26 on a PAL VIC-20 - the picture's (8, 8), 400 x 240)
 VIC20_CELLVIEW_BOX(kVic20Traxx, trx20view, vic20lite::kScreenX - 24, vic20lite::kScreenY - 24, 25 * 16, 30 * 8)
 // A game's first native version (no renderer of its own yet): the machine's picture.
@@ -531,6 +533,25 @@ const Native kVic20Plain{
     plain20view::Install, plain20view::Reset, plain20view::Render, vic20lite::Snapshot, vic20lite::Restore,
     vic20lite::SetQuiet, plain20view::Snapshot, plain20view::Restore, plain20view::Reconcile, plain20view::SetShipFrom,
     &kOpsVic20};
+// The Spectrum (zxlite): one timing (PAL), no NTSC; its pass clock is set by line (below), not by pc.
+const Ops kOpsZx{[](uint16_t, int, bool, double) {}, [](uint16_t) {}, [] { return uint32_t(0); }, [] {}, zxlite::RamW,
+                 0xFFFF, [](uint16_t, void (*)(uint32_t, uint32_t)) {}};
+const Native kZxPlain{
+    [](bool) {}, zxlite::Load, zxlite::Fps, zxlite::AspectRatio(), zxlite::SetJoystick, zxlite::SetKeyboard,
+    zxlite::RunFrame, zxlite::Audio, zxlite::LastFrame, zxlite::SaveState, zxlite::LoadState, zxlite::Peek,
+    zxlite::Clock, zxlite::kPicW, zxlite::kPicH,
+    {zxlite::kScreenX, zxlite::kScreenY, zxlite::kScreenW, zxlite::kScreenH}, plainzxview::Install, plainzxview::Reset,
+    plainzxview::Render, zxlite::Snapshot, zxlite::Restore, zxlite::SetQuiet, plainzxview::Snapshot,
+    plainzxview::Restore, plainzxview::Reconcile, plainzxview::SetShipFrom, &kOpsZx};
+#define ZX_CELLVIEW(name, ns)                                                                                \
+  const Native name{[](bool) {}, zxlite::Load, zxlite::Fps, zxlite::AspectRatio(), zxlite::SetJoystick,          \
+                    zxlite::SetKeyboard, zxlite::RunFrame, zxlite::Audio, zxlite::LastFrame, zxlite::SaveState,   \
+                    zxlite::LoadState, zxlite::Peek, zxlite::Clock, zxlite::kPicW, zxlite::kPicH,                 \
+                    {zxlite::kScreenX, zxlite::kScreenY, zxlite::kScreenW, zxlite::kScreenH}, ns::Install,        \
+                    ns::Reset, ns::Render, zxlite::Snapshot, zxlite::Restore, zxlite::SetQuiet, ns::Snapshot,    \
+                    ns::Restore, ns::Reconcile, ns::SetShipFrom, &kOpsZx};
+ZX_CELLVIEW(kZxSuperDeflex, sdfxview)
+ZX_CELLVIEW(kZxHeadbangers, hbhview)
 const Native kC64Plain{
     c64lite::SetNtsc, [](const std::string& i, std::string* e) { return c64lite::Load(i, 0, e); },
     [] { return c64lite::Time().Fps(); }, 384.0 * 0.936 / 272.0,
@@ -558,6 +579,10 @@ const Native* MachineFor(const games8::Version& v) {
   const std::string game = v.game;
   switch (v.system) {
     case games8::System::Atari8: return game == "gridrunner" ? &kA8Gridrunner : &kA8Plain;
+    case games8::System::Spectrum:
+      if (game == "super_deflex") return &kZxSuperDeflex;
+      if (game == "headbangers_heaven") return &kZxHeadbangers;
+      return &kZxPlain;
     case games8::System::C16: return game == "matrix" ? &kC16Matrix : &kC16Voidrunner;
     case games8::System::Vic20:
       if (game == "laser_zone") return &kVic20LaserZone;
@@ -565,6 +590,7 @@ const Native* MachineFor(const games8::Version& v) {
                                                                                      // same code and layout)
       if (game == "ratman") return &kVic20Ratman;
       if (game == "deflex_v") return &kVic20DeflexV;
+      if (game == "blitzkrieg") return &kVic20Blitzkrieg;
       if (game == "hellgate") return &kVic20Hellgate;
       if (game == "gridrunner") return &kVic20;
       if (game == "matrix") return &kVic20Matrix;
@@ -979,6 +1005,13 @@ void RunFrame() {
       const bool by_line = Enhanced() && settings::Str("pace", "even") != "original" &&
                            games8::NativePassLine(*g_ver, &line, &line_cycles);
       c64lite::SetPassLine(by_line ? line : 0, line_cycles, 1.0 / GameSpeed());
+    }
+    if (g_m && g_ver && g_ver->system == games8::System::Spectrum) {   // (the Spectrum's BASIC games: their line)
+      uint16_t line = 0;
+      int line_t = 0;
+      const bool by_line = Enhanced() && settings::Str("pace", "even") != "original" &&
+                           games8::NativePassLine(*g_ver, &line, &line_t);
+      zxlite::SetPassLine(by_line ? line : 0, line_t, 1.0 / GameSpeed());
     }
     if (g_m->ops->set_pass_irq_free) g_m->ops->set_pass_irq_free(even && games8::NativePassIrqFree(*g_ver));
     if (g_m->ops->set_pass_exit) g_m->ops->set_pass_exit(even ? exit : 0);
@@ -2271,7 +2304,9 @@ ScreenPad CurrentScreenPad() {
       static const PadKey k[] = {{kPadA, RETROK_RETURN, 0, 6}, {kPadY, RETROK_r, 0, 6}};
       return {k, 2, kPadA | kPadY};
     }
-    static const PadKey k[] = {{kPadA, RETROK_SPACE, 0, 6}, {kPadB, RETROK_SPACE, 0, 6}, {kPadX, RETROK_SPACE, 0, 6}};
+    // (Space held 24 frames: the key is read once a pass, ~13 frames on the first wave - a tap was often missed; one
+    // bomb at a time, so a long hold can't drop two)
+    static const PadKey k[] = {{kPadA, RETROK_SPACE, 0, 24}, {kPadB, RETROK_SPACE, 0, 24}, {kPadX, RETROK_SPACE, 0, 24}};
     return {k, 3, kPadA | kPadB | kPadX};
   }
   if (game == "defenda") {
@@ -3402,7 +3437,7 @@ void InstallMenu(bool from_launcher) {
   p.Header("PICTURE");
   p.Button("Fullscreen", menu::kToggleFullscreen);
   p.Choice("Scaling", "picture_filter", {"sharp", "smooth"}, {"Sharp pixels", "Smooth (bilinear)"});
-  if (g_ver->system == games8::System::Spectrum)
+  if (g_ver->system == games8::System::Spectrum && !g_ver->native)   // (Fuse's; zxlite: Kempston, unread by both games)
     p.Choice("Spectrum joystick (on restart)", "zx_joystick", {"kempston", "cursor", "sinclair1", "sinclair2"},
              {"Kempston", "Cursor", "Sinclair 1", "Sinclair 2"});
   if (g_ver->system != games8::System::Spectrum && !g_ver->pal_only)
@@ -3672,6 +3707,7 @@ int main(int argc, char** argv) {
     emu::g_m = emu::MachineFor(*g_ver);
     vic20lite::SetRomDir((base / "roms" / "vic20").string());
     c64lite::SetRomDir((base / "roms" / "c64").string());
+    zxlite::SetRomDir((base / "roms" / "zx").string());
     // (rows the raster has passed keep their codes for the frame: the games that rewrite them behind the raster)
     // (Iridis Alpha: its frame work rewrites the planet rows from line ~181, after they're shown - else the picture
     // had the next frame's characters at this frame's fine scroll)

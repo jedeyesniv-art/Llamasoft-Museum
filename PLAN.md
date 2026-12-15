@@ -17,8 +17,11 @@
   reference count over the launcher / retro8 found only A8Start, FloorDiv8, an unused colour and a constant: gone.
   retro8's Amiga (PUAE) support removed (nothing left to run on it). The launcher's header brought up to date (the
   "unused Gridrunner code" is the Gridrunner fold's, in use). Gridrunner's views are live (its games), not templates.
-  Left for packaging: tools/package_collection.ps1 / steam_art.py still name grios\. Spectrum (Fuse) support:
-  dormant (no Spectrum version) - owner's call.
+  Left for packaging: tools/package_collection.ps1 / steam_art.py still name grios\.
+- Tiles 2026-12-15 (owner): Defenda / Torus Two / Rox 64 on their twins' tiles; Blitzkrieg, Superdeflex, Headbangers
+  Heaven added - and all three native (owner: "as smooth as possible"): Blitzkrieg on vic20lite (pass clock, glides),
+  the two Spectrum games on zxlite, our own 48K Spectrum (floooh/chips' Z80; NOTES.md "The new games native"):
+  Superdeflex's Sid glides (no blink), Headbangers' Chico and hammers glide. Owner's pad test next.
 - Release decisions (owner 2026-12-15, CLAUDE.md): next master volume, DualSense, self-update, credits page, one
   roms / bios folder + the bring-your-own pack tool, packaging; high scores later; the name still open.
 

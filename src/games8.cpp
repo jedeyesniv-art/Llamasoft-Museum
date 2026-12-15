@@ -256,9 +256,13 @@ const std::vector<Version>& All() {
       // Super Deflex (1982): "Super Deflex.z80", md5 1dc0eb1f...
       {"super_deflex_zx", "super_deflex", "Super Deflex (ZX Spectrum, emulated)", System::Spectrum,
        {"ZX/superdeflex-zx.z80"}, {{"fuse_machine", "Spectrum 48K"}}},
+      {"super_deflex_zx_native", "super_deflex", "Super Deflex (ZX Spectrum)", System::Spectrum,
+       {"ZX/superdeflex-zx.z80"}, {}, false, {}, true, 1},
       // Headbangers Heaven (1983): "Headbangers Heaven.z80", md5 5e4b3e98...
       {"headbangers_heaven_zx", "headbangers_heaven", "Headbangers Heaven (ZX Spectrum, emulated)", System::Spectrum,
        {"ZX/headbangersheaven-zx.z80"}, {{"fuse_machine", "Spectrum 48K"}}},
+      {"headbangers_heaven_zx_native", "headbangers_heaven", "Headbangers Heaven (ZX Spectrum)", System::Spectrum,
+       {"ZX/headbangersheaven-zx.z80"}, {}, false, {}, true, 1},
       // Defenda (1982, VIC-20, 8K): "Defenda.prg", 11776 bytes at $1201-$3FFF, md5 2746c049...; a BASIC title
       // ("DEFENDA IS NOW LOADING", the points table), then SYS 7424. Andes Attack's earlier form.
       {"defenda_vic20", "defenda", "Defenda (VIC-20, emulated)", System::Vic20, {"Vic/defenda-vic20.prg"}, kVic8K},
@@ -437,6 +441,26 @@ bool NativePassLine(const Version& v, uint16_t* line, int* cycles) {
   if (std::string(v.id) == "deflex_v_vic20_native") {
     *line = 200;
     *cycles = 20000;
+    return true;
+  }
+  // Blitzkrieg (2026-12-15): the bomber steps a cell a pass of lines 200-300 - its own delay loop (line 270, shorter
+  // each wave) and, with a bomb in the air, GOSUB 2000 twice (two rows of the bomb, its hits) - so it hitched while a
+  // bomb fell. Paced at line 200, each pass the mean of the last 64.
+  if (std::string(v.id) == "blitzkrieg_vic20_native") {
+    *line = 200;
+    *cycles = 60000;
+    return true;
+  }
+  // The Spectrum's (zxlite: T-states; the ROM's BEEP keeps its own time): Superdeflex's play loop (lines 300-700, Sid a
+  // cell a pass - longer passes where a bat or the laser BEEPs), Headbangers Heaven's (500-700: the hammers and Chico).
+  if (std::string(v.id) == "super_deflex_zx_native") {
+    *line = 300;
+    *cycles = 600000;
+    return true;
+  }
+  if (std::string(v.id) == "headbangers_heaven_zx_native") {   // (from line 600, where it reads N / M: Chico's steps
+    *line = 600;                                                 // even - from 500 the work before 600 varies)
+    *cycles = 750000;
     return true;
   }
   if (std::string(v.id) == "rox_64_c64_native") {   // (its play loop, lines 300-500: owner 2026-12-14, "not smooth")
@@ -680,6 +704,13 @@ bool SceneSkipLines(const Version& v, uint16_t* lo, uint16_t* hi) {
   if (std::string(v.id) == "rox_64_c64_native") {
     *lo = 5000;
     *hi = 5510;
+    return true;
+  }
+  // Blitzkrieg's title (GOSUB 8000: the rules, then FORDL=1TO6000 - ~6 s - and a siren sweep; again after each game's
+  // "R"): A skips the wait.
+  if (std::string(v.id) == "blitzkrieg_vic20_native") {
+    *lo = 8040;
+    *hi = 8060;
     return true;
   }
   return false;

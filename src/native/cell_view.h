@@ -19,6 +19,8 @@ struct Glyph {
   uint8_t ch = 0;
   int16_t under = -1;      // the character its cell shows while it's drawn elsewhere (-1: the Def's blank)
   int16_t under_col = -1;  // ... and its colour (-1: the cell's)
+  int16_t ink = -1;        // drawn in this colour (-1: the Obj's col)
+  bool hide_only = false;  // hidden where the screen shows it, never drawn (the thing's old cells, not yet erased)
 };
 struct Obj {
   bool live = false;
@@ -36,10 +38,27 @@ struct Obj {
   // a game whose in-between frame is a different drawing of the same thing (Abductor's half-step ship: the same ship
   // 3 pixels over, not 4), drawn the one way at the place the glide puts it
   int draw_ch = -1, draw_dx = 0;
-  void Add(int dx, int dy, uint8_t ch, int under = -1, int under_col = -1) {
-    if (n < 24) g[n++] = Glyph{int8_t(dx), int8_t(dy), ch, int16_t(under), int16_t(under_col)};
+  void Add(int dx, int dy, uint8_t ch, int under = -1, int under_col = -1, int ink = -1) {
+    if (n < 24) g[n++] = Glyph{int8_t(dx), int8_t(dy), ch, int16_t(under), int16_t(under_col), int16_t(ink)};
+  }
+  void Hide(int dx, int dy, uint8_t ch, int under = -1, int under_col = -1) {
+    if (n < 24) g[n++] = Glyph{int8_t(dx), int8_t(dy), ch, int16_t(under), int16_t(under_col), -1, true};
   }
 };
+
+// The machine's text screen as the cell view sees it (nullptr in a Def: the VIC-20's, vic20lite). A cell's character:
+// its code on the VIC-20; on the Spectrum (zxlite, a bitmap) the character whose 8 bytes the cell shows.
+using SwapFn = bool (*)(int cell, uint8_t* ch, uint8_t* col);
+struct Screen {
+  int (*cols)();
+  int (*rows)();
+  bool (*shows)(int cell, uint8_t ch);                        // the cell shows character ch
+  uint8_t (*color)(int cell);                                 // its colour (the machine's index)
+  void (*render)(lr::Frame& out, SwapFn swap);                // the screen, some cells swapped (true: *ch / *col)
+  void (*draw)(lr::Frame& out, int x, int y, uint8_t ch, uint8_t col);   // one character anywhere (set pixels)
+  void (*observe)(void (*fn)(double clock), uint16_t pc);    // the sampling (pc: at that address; 0: every slice)
+};
+extern const Screen kZxScreen;   // (zx_screen.cpp)
 
 struct Def {
   uint16_t main_loop;                 // sampled at each pass (the CPU reaching it)
@@ -53,6 +72,7 @@ struct Def {
   bool (*playing)();                  // nullptr: the main loop ran in the last half frame
   bool ship_glides = false;           // the player's thing glides whatever setting ship_motion says (Abductor's: a
                                       // step every ~3.6 frames, too coarse to keep as steps - owner 2026-12-14)
+  const Screen* screen = nullptr;     // the machine's (nullptr: the VIC-20)
 };
 constexpr int kMaxTracks = 96;
 
@@ -98,4 +118,7 @@ CELLVIEW_DECLARE(trx20view)
 CELLVIEW_DECLARE(rox20view)
 CELLVIEW_DECLARE(rat20view)
 CELLVIEW_DECLARE(dfx20view)
+CELLVIEW_DECLARE(blitz20view)
+CELLVIEW_DECLARE(sdfxview)   // (the Spectrum's: zxlite)
+CELLVIEW_DECLARE(hbhview)
 double dfx20view_PassStretch();   // (Deflex V: a step across gets more time - dfx20_view.cpp)

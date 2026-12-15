@@ -49,6 +49,8 @@ add_executable(retro8 WIN32 src/retro8_main.cpp src/games8.cpp src/stick.cpp src
   src/native/atarilite.cpp src/native/gra8_view.cpp src/native/lz20_view.cpp
   src/native/lz64_view.cpp src/native/plain_view.cpp src/native/aa20_view.cpp src/native/hg_view.cpp
   src/native/cell_view.cpp src/native/mll20_view.cpp src/native/abd20_view.cpp src/native/trx20_view.cpp src/native/rox20_view.cpp src/native/rat20_view.cpp src/native/dfx20_view.cpp
+  src/native/blitz20_view.cpp src/native/zxlite.cpp src/native/zx_screen.cpp
+  src/native/sdfx_view.cpp src/native/hbh_view.cpp
   src/native/amc_view.cpp src/native/hb_view.cpp src/native/anc_view.cpp src/native/rmc_view.cpp src/native/sis_view.cpp src/native/romc_view.cpp src/native/mll_view.cpp src/native/rox64_view.cpp
   src/native/ml_view.cpp src/native/bx_view.cpp
   src/native/ia_view.cpp res/utf8.manifest)
@@ -71,6 +73,10 @@ file(COPY third_party/vice-libretro/vice/data/PLUS4/kernal-318004-05.bin
           third_party/vice-libretro/vice/data/PLUS4/kernal-318005-05.bin
           third_party/vice-libretro/vice/data/PLUS4/basic-318006-01.bin
      DESTINATION ${CMAKE_BINARY_DIR}/roms/c16)
+# zxlite (the Spectrum's 48K ROM: Amstrad's, free to distribute with emulators - Fuse's copy): roms/zx. Its Z80 is
+# floooh/chips' z80.h (zlib licence; fetched to third_party/chips).
+file(COPY third_party/fuse-libretro/fuse/roms/48.rom DESTINATION ${CMAKE_BINARY_DIR}/roms/zx)
+target_include_directories(retro8 PRIVATE third_party/chips)
 target_link_libraries(retro8 PRIVATE common zlib_inflate m6502 resid altirraos opengl32 winmm)
 
 # llamasoft.exe (the collection's exe in the play folder, named in src/collection.h): the launcher - picks a game

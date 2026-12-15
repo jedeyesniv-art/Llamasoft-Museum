@@ -34,8 +34,14 @@ bool g_swap[kMaxCells];
 uint8_t g_under[kMaxCells];
 int16_t g_under_col[kMaxCells];
 
-int Cols() { return std::max(1, vic20lite::ScreenCols()); }
-int Rows() { return std::max(1, vic20lite::ScreenRows()); }
+const Screen kVicScreen{
+    vic20lite::ScreenCols, vic20lite::ScreenRows,
+    [](int cell, uint8_t ch) { return vic20lite::ScreenChar(cell) == ch; }, vic20lite::ScreenColor,
+    vic20lite::RenderScreen, vic20lite::DrawGlyph,
+    [](void (*fn)(double), uint16_t pc) { vic20lite::SetObserver(fn, pc); }};
+const Screen& Scr() { return g_d && g_d->screen ? *g_d->screen : kVicScreen; }
+int Cols() { return std::max(1, Scr().cols()); }
+int Rows() { return std::max(1, Scr().rows()); }
 
 double FirstStep(int i) { return g_d->first_step ? g_d->first_step(i) : 2.0; }
 double KnownStep(int i) { return g_d->known_step ? g_d->known_step(i) : 0.0; }
@@ -70,7 +76,7 @@ double PassFrames() { return g_s.pass_dt; }
 void Install(const Def* d) {
   g_d = d;
   Reset();
-  vic20lite::SetObserver(Observe, d->main_loop);
+  Scr().observe(Observe, d->main_loop);
 }
 
 void Reset() {
@@ -106,7 +112,7 @@ void SetShipFrom(const std::vector<uint8_t>* state, double frames_back) {
 }
 
 void Render(lr::Frame& out, double clock) {
-  if (!g_d) { vic20lite::RenderScreen(out, nullptr); return; }
+  if (!g_d) { kVicScreen.render(out, nullptr); return; }
   if (g_shown_clock >= 0)
     for (glide::Shown& s : g_shown) glide::Decay(s, clock - g_shown_clock);
   g_shown_clock = clock;
@@ -124,17 +130,19 @@ void Render(lr::Frame& out, double clock) {
     bool in = true, shown = true, blank = true;
     for (int k = 0; k < o.n; ++k) {
       const int cx = o.x + o.g[k].dx, cy = o.y + o.g[k].dy;
+      if (o.g[k].hide_only) continue;   // (not part of the thing's look)
       if (cx < 0 || cx >= cols || cy < 0 || cy >= rows) { in = false; break; }
-      const uint8_t ch = vic20lite::ScreenChar(cy * cols + cx);
-      if (ch != o.g[k].ch) shown = false;
-      if (ch != (o.g[k].under >= 0 ? uint8_t(o.g[k].under) : g_d->blank)) blank = false;
+      if (!Scr().shows(cy * cols + cx, o.g[k].ch)) shown = false;
+      if (!Scr().shows(cy * cols + cx, o.g[k].under >= 0 ? uint8_t(o.g[k].under) : g_d->blank)) blank = false;
     }
     if (!in) continue;
     // (blank all over for a frame after we showed it: the game erasing it to redraw - drawn on)
     if (!shown && !(blank && g_shown_last[i]) && !o.always) continue;
     for (int k = 0; k < o.n; ++k) {
-      const int c = (o.y + o.g[k].dy) * cols + o.x + o.g[k].dx;
-      if (o.always && vic20lite::ScreenChar(c) != o.g[k].ch) continue;
+      const int cx = o.x + o.g[k].dx, cy = o.y + o.g[k].dy;
+      if (cx < 0 || cx >= cols || cy < 0 || cy >= rows) continue;
+      const int c = cy * cols + cx;
+      if ((o.always || o.g[k].hide_only) && !Scr().shows(c, o.g[k].ch)) continue;
       g_swap[c] = true;
       g_under[c] = o.g[k].under >= 0 ? uint8_t(o.g[k].under) : g_d->blank;
       g_under_col[c] = o.g[k].under_col;
@@ -143,7 +151,7 @@ void Render(lr::Frame& out, double clock) {
   }
   std::fill(std::begin(g_shown_last), std::end(g_shown_last), false);
   for (int k = 0; k < nd; ++k) g_shown_last[draws[k].track] = draws[k].shown;
-  vic20lite::RenderScreen(out, SwapCell);
+  Scr().render(out, SwapCell);
   // the others first, the player's on top
   for (int pass = 0; pass < 2; ++pass)
     for (int k = 0; k < nd; ++k) {
@@ -170,14 +178,17 @@ void Render(lr::Frame& out, double clock) {
       const int px = int(std::lround(ox)), py = int(std::lround(oy));
       if (d.o.draw_ch >= 0) {
         const int c0 = (d.o.y + d.o.g[0].dy) * cols + d.o.x + d.o.g[0].dx;
-        vic20lite::DrawGlyph(out, d.o.x * 8 + d.o.draw_dx + px, d.o.y * 8 + py, uint8_t(d.o.draw_ch),
-                             d.o.col >= 0 ? uint8_t(d.o.col & 15) : vic20lite::ScreenColor(c0) & 15);
+        Scr().draw(out, d.o.x * 8 + d.o.draw_dx + px, d.o.y * 8 + py, uint8_t(d.o.draw_ch),
+                   d.o.col >= 0 ? uint8_t(d.o.col & 15) : Scr().color(c0) & 15);
         continue;
       }
       for (int g = 0; g < d.o.n; ++g) {
+        if (d.o.g[g].hide_only) continue;
         const int cx = d.o.x + d.o.g[g].dx, cy = d.o.y + d.o.g[g].dy;
-        vic20lite::DrawGlyph(out, cx * 8 + px, cy * 8 + py, d.o.g[g].ch,
-                             d.o.col >= 0 ? uint8_t(d.o.col & 15) : vic20lite::ScreenColor(cy * cols + cx) & 15);
+        Scr().draw(out, cx * 8 + px, cy * 8 + py, d.o.g[g].ch,
+                   d.o.g[g].ink >= 0 ? uint8_t(d.o.g[g].ink & 15)
+                   : d.o.col >= 0    ? uint8_t(d.o.col & 15)
+                                     : Scr().color(cy * cols + cx) & 15);
       }
     }
 }
