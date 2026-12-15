@@ -117,6 +117,19 @@
   Space projected round the vault (a flat view as one of its seats); then the next room (the remaining 8-bit games).
   Games: Super Deflex, Abductor, Headbangers Heaven (its black left out), Defenda, Laser Zone C64, Metagalactic
   Llamas C64, Attack of the Mutant Camels, Rox 64, Revenge of the Mutant Camels, Hellgate (the list may change).
+- THE HALL'S LIGHT, a first pass (owner 2026-12-15: "an arcade ambience. Classy, restrained but colourful" - green
+  round Hover Bovver, red round Gridrunner, low light elsewhere; owner to judge): main.gd _build_accents. The
+  truss spots low and warm (0.85, were 3.2), the ambient low and cool (0.07, was 0.3). RED: four lamps washing
+  the wall beside the big screen, neon lines up each side of the screen and along the wall's foot. GREEN: THE
+  TREES' CROWNS ARE THE LAMPS (owner: "the green on the trees ... the light source for the green ambience") -
+  their leaves glow (tree.gdshader: the vertex colour's alpha marks a leaf) and a lamp in each crown throws the
+  green round; a neon line round the lawn's edge. The accents go down to 30% with the lamps for a game, and out
+  for "only the game". --x=plainlights: the gallery's light as it was.
+  Second pass (owner): the room another 10% down (spots 0.765, ambient 0.063). THE ROOM SCREENS LIGHT THE ROOM:
+  each has a lamp before it in its picture's average colour (Screen.read_light: one screen's picture read back
+  every sixth frame, in turn; 119 fps held), and a film is shown brighter (gain 2.1; 1.5 once played). The trees
+  darker and a rich green: the mint was tree.gdshader reading the sRGB vertex colours as light, and the crown's
+  own lamp lighting its leaves (the trees are on layer 2, which the crown lamps leave alone).
 - THE WAY IN, a spike (2026-12-15; owner to walk it): src/museum/labyrinth.gd + brick.gdshader. The museum starts
   inside 3D Labyrinth: the real game (native, the exhibit link, port 47802) over the whole view; the first step
   forward drawn at the original's pace (the tick's flags bit 6 -> retro8 g_original_pace: no free lines), the next

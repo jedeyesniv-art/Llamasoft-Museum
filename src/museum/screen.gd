@@ -39,6 +39,10 @@ var sound: AudioStreamPlayer3D      # the loop's sound, here in the room
 var live := false                   # the game's own picture is on the screen
 var always_live := false
 var filming := false
+var lamp: OmniLight3D               # its light on the room
+var lamp_colour := Color(0, 0, 0)   # ... the picture's average, as light
+var lamp_now := Color(0, 0, 0)
+var light_scale := 1.0              # (main.gd: down with the room's lamps)
 var length := 0.0                   # the loop's, seconds
 var shown: Texture2D                # what the screen shows now (the mirror in the floor follows the wall's)
 
@@ -52,6 +56,16 @@ func setup(game: String, port: int, userdata: String, loops_dir: String, more :=
 	material.set_shader_parameter("picture", exhibit.picture)
 	material.set_shader_parameter("cut_black", cut_black)
 	shown = exhibit.picture
+	if not big:
+		# the screen's own light on the room (owner 2026-12-15: "more visually enticing"): a lamp before it in
+		# its picture's colour (read_light), and the film a little brighter than a game being played
+		lamp = OmniLight3D.new()
+		lamp.position = Vector3(0, 0, 1.6)
+		lamp.omni_range = 9.0
+		lamp.omni_attenuation = 1.4
+		lamp.light_specular = 0.0
+		lamp.light_energy = 0.0
+		add_child(lamp)
 	var quad := QuadMesh.new()
 	quad.size = Vector2(w, h)
 	var mi := MeshInstance3D.new()
@@ -187,7 +201,36 @@ func wants_waking() -> bool:
 
 # Once a frame. `film_ok`: its film may play (main.gd's pick); `playing`: this game is being played; `may_wake`:
 # the hall has a game to spare; `hush`: another game is being played.
+# The picture's average colour, for the lamp (main.gd: one screen every few frames - reading a picture back from
+# the graphics card takes a moment).
+func read_light() -> void:
+	if lamp == null or shown == null: return
+	var img := shown.get_image()
+	if img == null or img.is_empty(): return
+	img.resize(16, 12, Image.INTERPOLATE_BILINEAR)
+	var sum := Color(0, 0, 0)
+	for y in 12:
+		for x in 16:
+			var c := img.get_pixel(x, y)
+			sum += Color(pow(c.r, 2.2), pow(c.g, 2.2), pow(c.b, 2.2))
+	lamp_colour = sum / 192.0
+
+
+func _light(delta: float) -> void:
+	if lamp == null: return
+	lamp_now = lamp_now.lerp(lamp_colour, minf(1.0, delta * 1.5))
+	var peak := maxf(lamp_now.r, maxf(lamp_now.g, lamp_now.b))
+	if peak < 0.002:
+		lamp.light_energy = 0.0
+	else:
+		# (a dark picture still gives a little of its colour: the square root)
+		lamp.light_color = lamp_now / peak
+		lamp.light_energy = sqrt(peak) * 3.4 * light_scale
+	material.set_shader_parameter("gain", 1.5 if live else 2.1)
+
+
 func upkeep(delta: float, film_ok: bool, playing: bool, may_wake: bool, hush: bool) -> void:
+	_light(delta)
 	if exhibit.asleep:
 		if wants_waking() and may_wake: exhibit.wake()
 	elif not live:

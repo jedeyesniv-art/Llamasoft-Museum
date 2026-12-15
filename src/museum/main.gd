@@ -164,6 +164,12 @@ var camera: Camera3D
 var play := Play.NONE
 var light_level := 1.0              # the hall's lamps: 1 = gallery, towards 0 while the wall's game is played
 var hall_lamps: Array[Light3D] = []
+var accent_lamps: Array[Light3D] = []        # the coloured accents: red by the big wall, green round the lawn
+var accent_energy: Array[float] = []
+var accent_neon: Array[StandardMaterial3D] = []
+var tree_mats: Array[ShaderMaterial] = []
+var accent_now := 1.0
+var light_turn := 0                 # the room screen whose lamp colour is read next
 var hall_lamp_energy: Array[float] = []
 var glow_lamps: Array[OmniLight3D] = []
 var glow_now: Array[Color] = []
@@ -229,6 +235,7 @@ func _ready() -> void:
 	AudioServer.set_bus_name(hall_bus, "Hall")
 	AudioServer.set_bus_send(hall_bus, "Master")
 	_build_hall()
+	if not tries.has("plainlights"): _build_accents()
 	_build_screens(ud)
 	_build_lawn()
 	_build_house()
@@ -270,6 +277,54 @@ func _ready() -> void:
 
 
 # ---------------------------------------------------------------------------------------------------- the hall
+
+# THE ACCENTS (owner 2026-12-15: "classy, restrained but colourful" - green round Hover Bovver, red round
+# Gridrunner, low light elsewhere): coloured washes up the white walls and trees, and thin lines of neon.
+const RED := Color(1.0, 0.08, 0.1)
+const GREEN := Color(0.15, 1.0, 0.25)
+
+func _accent(at: Vector3, colour: Color, energy: float, reach: float) -> void:
+	var o := OmniLight3D.new()
+	o.position = at
+	o.light_color = colour
+	o.light_energy = energy
+	o.omni_range = reach
+	o.omni_attenuation = 1.6
+	o.light_specular = 0.0   # (a wash, no glints on the polished floor)
+	add_child(o)
+	accent_lamps.append(o)
+	accent_energy.append(energy)
+
+
+func _neon(size: Vector3, at: Vector3, colour: Color) -> void:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = colour
+	m.emission_enabled = true
+	m.emission = colour
+	m.emission_energy_multiplier = 2.6
+	accent_neon.append(m)
+	_box(size, at, m)
+
+
+func _build_accents() -> void:
+	# red: washes up the wall each side of the big screen and under it, a line of neon along the wall's foot and
+	# up each side of the screen
+	var c := _screen_centre()
+	var half := SCREEN_W / 2.0
+	for sx in [-1.0, 1.0]:
+		_accent(Vector3(sx * (half + 4.5), 2.0, SCREEN_Z + 5.0), RED, 5.0, 22.0)
+		_accent(Vector3(sx * (half + 3.0), c.y + 4.0, SCREEN_Z + 5.0), RED, 3.0, 22.0)
+		_neon(Vector3(0.07, SCREEN_H, 0.07), Vector3(sx * (half + 0.5), c.y, SCREEN_Z + 0.1), RED)
+	_neon(Vector3(HALL_W - 1.0, 0.07, 0.07), Vector3(0, 0.12, SCREEN_Z + 0.1), RED)
+	# green: the trees' crowns are its lamps (_tree); a line of neon round the lawn's edge
+	var w := Lawn.COLS * LAWN_CELL + 0.5
+	var l := Lawn.ROWS * LAWN_CELL + 0.5
+	for sz in [-1.0, 1.0]:
+		_neon(Vector3(w, 0.05, 0.06), LAWN_AT + Vector3(0, 0.03, sz * l / 2.0), GREEN)
+	for sx in [-1.0, 1.0]:
+		_neon(Vector3(0.06, 0.05, l), LAWN_AT + Vector3(sx * w / 2.0, 0.03, 0), GREEN)
+
 
 func _mat(colour: Color, rough: float, metal := 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -334,6 +389,7 @@ func _build_hall() -> void:
 		duct.position = Vector3(dx, HALL_H - 2.4, 0)
 		add_child(duct)
 	# gallery lamps: warm-white spots from the trusses
+	var plain := tries.has("plainlights")   # (the gallery's light as it was, to compare)
 	var lz := -HALL_L / 2 + 8.0
 	while lz < HALL_L / 2:
 		for lx in [-14.0, 0.0, 14.0]:
@@ -343,8 +399,9 @@ func _build_hall() -> void:
 			s.spot_range = HALL_H + 4.0
 			s.spot_angle = 58.0
 			s.spot_attenuation = 0.6
-			s.light_color = Color(1.0, 0.96, 0.9)
-			s.light_energy = 3.2
+			# (owner 2026-12-15: an arcade's ambience - low and warm, the colour from the accents and the games)
+			s.light_color = Color(1.0, 0.96, 0.9) if plain else Color(1.0, 0.84, 0.66)
+			s.light_energy = 3.2 if plain else 0.765
 			add_child(s)
 			hall_lamps.append(s)
 			hall_lamp_energy.append(s.light_energy)
@@ -366,7 +423,7 @@ func _build_hall() -> void:
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0, 0, 0)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(1.0, 0.98, 0.95)
+	env.ambient_light_color = Color(1.0, 0.98, 0.95) if tries.has("plainlights") else Color(0.8, 0.84, 1.0)
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled = true
 	env.glow_intensity = 0.7
@@ -448,18 +505,22 @@ func _tree(at: Vector3, radius: float) -> void:
 					var q := [c + (n - u - w) * V / 2.0, c + (n + u - w) * V / 2.0, c + (n + u + w) * V / 2.0, c + (n - u + w) * V / 2.0]
 					for i in [0, 2, 1, 0, 3, 2]:
 						st.set_normal(n)
-						st.set_color(shade)
+						st.set_color(Color(shade.r, shade.g, shade.b, 1.0 if kind >= 4 else 0.0))   # (alpha: a leaf - it glows)
 						st.add_vertex(q[i])
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.roughness = 0.95
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://tree.gdshader") as Shader
+	tree_mats.append(mat)
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
 	mi.material_override = mat
 	mi.position = at
+	mi.layers = 2   # (the crown's own lamp leaves the tree alone: lit from inside it went pale)
 	add_child(mi)
+	# the crown is the lawn's green light (owner 2026-12-15: "the green on the trees ... the light source for the
+	# green ambience there"): its leaves glow, a lamp in its middle throws their colour down and round
+	if not tries.has("plainlights"):
+		_accent(at + Vector3(0, CROWN_Y - 0.5, 0), GREEN, 5.0, 17.0)
+		accent_lamps[-1].light_cull_mask = 0xFFFFF & ~2
 
 
 # A flowing wall's line: its x at t (0..1 along it).
@@ -999,6 +1060,7 @@ func _screens_exchange(delta: float, d: int, hz: float) -> void:
 		var wants: bool = s.wants_waking()
 		if wants and awake >= LIVE_MAX and not woke: awake -= _make_room(s)
 		var may := awake < LIVE_MAX and not woke
+		s.light_scale = accent_now
 		s.upkeep(delta, film_ok.has(s), mine, may, play != Play.NONE and not mine)
 		if wants and not s.exhibit.asleep:
 			woke = true
@@ -1375,7 +1437,20 @@ func _process(delta: float) -> void:
 	var level := lerpf(0.035, 1.0, light_level)
 	for i in hall_lamps.size():
 		hall_lamps[i].light_energy = hall_lamp_energy[i] * level * room_level
-	env.ambient_light_energy = 0.3 * level * room_level
+	env.ambient_light_energy = (0.3 if tries.has("plainlights") else 0.063) * level * room_level
+	# (the accents stay a little when the lamps go down for a game, and go with the room for "only the game")
+	var accent := lerpf(0.3, 1.0, light_level) * room_level
+	accent_now = accent
+	# the room screens' lamps: one picture read every sixth frame, each screen in its turn
+	if frame_count % 6 == 0 and screens.size() > 1 and not tries.has("plainlights"):
+		light_turn = (light_turn + 1) % screens.size()
+		screens[light_turn].read_light()
+	for i in accent_lamps.size():
+		accent_lamps[i].light_energy = accent_energy[i] * accent
+	for m in tree_mats:
+		m.set_shader_parameter("glow", 0.0 if tries.has("plainlights") else 0.55 * accent)
+	for m in accent_neon:
+		m.emission_energy_multiplier = 2.6 * accent
 	env.glow_intensity = 0.7 * room_level
 	stats.visible = show_stats
 	if show_stats:
