@@ -226,9 +226,11 @@ Psychedelia and Colourspace came with the Lightsynth Collection (folded in 2026-
 - reference\<game> = mwenge's disassemblies (gitignored, references only). quarantine\ = downloads before checking.
 - Testing: as Gridrunner's (retro8 --game=<id> --headless --frames=N --userdata=logs\x --shot=F:f.bmp; launcher
   --select=N --shot=f.bmp). Run exes from Python subprocess (GUI programs); edit scripts via Write in the scratchpad.
-- THE SMOKE RUN (owner 2026-12-15): `python -I tools/smoke_all.py` (every game headless, ~2 min; --windows adds the
-  window checks; --only a,b; --bless [names] approves the last run's pictures; --twice finds checks that don't
-  repeat). Pictures compared with the approved ones in tests\golden\ (git-ignored): SAME / CHANGED (+ a diff
+- THE SMOKE RUN (owner 2026-12-15): `python -I tools/smoke_all.py` runs the checks of the programs the uncommitted
+  changes touch (git; the map: CHANGED_FILES in it - a retro8 change runs only the 8-bit games, T2K only after a Tempest
+  change; their window checks only when their program is touched: windows stop the owner working). --since REV: the
+  changes since a commit; --all: every game headless (~2 min), --all --windows: the window checks too; --only a,b;
+  --bless [names] approves the last run's pictures; --twice finds checks that don't repeat. Pictures compared with the approved ones in tests\golden\ (git-ignored): SAME / CHANGED (+ a diff
   picture) / NEW. Run it after any change to shared code, and before a commit. A new game or tile needs a check
   there (or a SKIP reason): the run reports UNCOVERED tiles (llamasoft.exe --list-tiles). Real pads are switched off
   for tests (a plugged-in pad played Defender 2 once).

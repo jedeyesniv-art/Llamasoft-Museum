@@ -1,9 +1,13 @@
 """The smoke run: every game in the collection started the way a test can start it, its pictures saved and compared
 with the approved ones (owner 2026-12-15: the safety net for the shared-code clean-up and every polish pass after).
 
-  python -I tools/smoke_all.py                 run everything that can run without a window
+  python -I tools/smoke_all.py                 the checks of the programs the uncommitted changes touch (git: changed
+                                               and new files; CHANGED_FILES below) - window checks included when
+                                               their program is touched (the launcher, a Tempest program)
+  python -I tools/smoke_all.py --since REV     ... the changes since that commit (e.g. HEAD~1) and uncommitted ones
+  python -I tools/smoke_all.py --all           everything that can run without a window
+  python -I tools/smoke_all.py --all --windows also the checks that need a window (they take the screen a moment)
   python -I tools/smoke_all.py --only amc,lz    only checks whose name contains one of these
-  python -I tools/smoke_all.py --windows       also the checks that need a window (they take the screen a moment)
   python -I tools/smoke_all.py --bless [names] the pictures of the last run become the approved ones (all, or these)
   python -I tools/smoke_all.py --twice         run each check twice: says which ones don't repeat themselves
 
@@ -52,6 +56,68 @@ SKIP = {
     'mino_rescue_vr': 'VR',
 }
 SKIP_PREFIX = {'mino_': 'touchHLE: no headless mode', 'more_': 'a link'}
+
+
+# Which programs a changed file can affect (owner 2026-12-15: "why test T2K when changing a retro8 game?"): the first
+# rule whose prefix the path starts with; ALL = every program (the build, the smoke run itself, an unknown source).
+# Programs are the checks' executables. The shared kit (src/ menu, pixfont, ...) is built into these five.
+KIT = {'retro8', 'llamasoft', 'sgr', 'llamatron', 'd2k'}
+TEMPEST = {'t2k', 'txk', 't2k_native', 't3k'}
+SYNTHS = {'psychedelia', 'colourspace', 'vlm', 'vlm2', 'tripatron'}
+ALL = 'ALL'
+CHANGED_FILES = [
+    # (the launcher's own tables in the folds' folders, before the folds)
+    ('src/tempest/tempest_tiles.cpp', {'llamasoft'}), ('src/lightsynth/ls_tiles.cpp', {'llamasoft'}),
+    ('src/tempest/t3k_compress', {'llamasoft', 't3k'}),
+    ('src/tempest/', TEMPEST), ('third_party/tempest/', TEMPEST), ('cmake/tempest', TEMPEST), ('res/tempest/', TEMPEST),
+    ('src/lightsynth/tripatron/', {'tripatron'}), ('src/lightsynth/', SYNTHS), ('cmake/lightsynth', SYNTHS),
+    ('res/lightsynth/', SYNTHS),
+    ('src/atari/d2k/', {'d2k'}), ('src/atari/', {'llamatron'}), ('cmake/atari', {'llamatron', 'd2k'}),
+    ('res/atari/', {'llamatron', 'd2k'}), ('third_party/virtualjaguar/', {'d2k'}),
+    ('third_party/musashi/', {'llamatron', 'sgr', 'tripatron'}),
+    ('src/gridrunner/sgr/', {'sgr'}), ('cmake/gridrunner', {'sgr'}), ('src/gridrunner/', set()),
+    ('src/games8.', {'retro8', 'llamasoft'}), ('src/unzip.', {'retro8', 'llamasoft', 'sgr'}),
+    ('src/native/', {'retro8'}), ('src/retro8_main.cpp', {'retro8'}), ('src/lr_host.', {'retro8'}),
+    ('src/stick.', {'retro8'}), ('src/libretro.h', {'retro8'}), ('third_party/chips/', {'retro8'}),
+    ('src/launcher', {'llamasoft'}), ('src/catalogue.', {'llamasoft'}), ('src/gamefiles.', {'llamasoft'}),
+    ('src/steam_shortcut.', {'llamasoft'}), ('src/minotaur/', {'llamasoft'}), ('res/credits.txt', {'llamasoft'}),
+    ('res/gamefiles.tsv', {'llamasoft'}), ('res/collection.rc', {'llamasoft'}), ('art/', {'llamasoft'}),
+    ('src/menu.', KIT), ('src/pixfont.', KIT), ('src/controls.', KIT), ('src/pads', KIT), ('src/padnames.', KIT),
+    ('src/settings.', KIT), ('src/runlog.', KIT), ('src/crt', KIT), ('src/volume.', KIT), ('src/radial.', KIT),
+    ('src/exhibit.', {'retro8'}), ('src/collection.h', KIT), ('src/shaders/', KIT),
+    ('src/pcvm/', set()), ('src/museum/', set()), ('src/pshid.h', set()),   # (no checks: the pcvm games, VR, the museum)
+    ('tools/smoke_all.py', ALL), ('CMakeLists.txt', ALL), ('build.bat', ALL), ('cmake/', ALL),
+    ('third_party/patches/sdl', ALL), ('third_party/SDL', ALL),
+    ('third_party/', {'retro8'}),   # (the rest: the emulator cores, their libraries)
+    ('src/', ALL),                  # (a source not listed: everything, to be safe)
+]
+
+
+def program_of(check):
+    return os.path.splitext(os.path.basename(check.cmd[0]))[0].lower()
+
+
+def changed_files(since):
+    def git(*args):
+        r = subprocess.run(['git', *args], cwd=ROOT, capture_output=True, text=True)
+        return [x.strip().replace('\\', '/') for x in r.stdout.splitlines() if x.strip()]
+    files = set(git('diff', '--name-only', since or 'HEAD')) | set(git('ls-files', '--others', '--exclude-standard'))
+    return sorted(files)
+
+
+def affected(files):
+    """The programs these files can affect, and why (file -> programs); ALL for everything."""
+    progs, why = set(), []
+    for f in files:
+        for prefix, ps in CHANGED_FILES:
+            if f.startswith(prefix):
+                if ps == ALL:
+                    return ALL, [f'{f}: everything']
+                progs |= ps
+                if ps:
+                    why.append(f'{f}: {", ".join(sorted(ps))}')
+                break
+    return progs, why
 
 
 class Check:
@@ -365,6 +431,8 @@ def bless(names):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--only', default='')
+    ap.add_argument('--all', action='store_true')
+    ap.add_argument('--since', default='')
     ap.add_argument('--windows', action='store_true')
     ap.add_argument('--bless', nargs='*')
     ap.add_argument('--twice', action='store_true')
@@ -373,6 +441,22 @@ def main():
     if a.bless is not None:
         bless(a.bless)
         return 0
+    progs = ALL
+    if not a.all and not a.only:   # (the programs the changes touch)
+        files = changed_files(a.since)
+        progs, why = affected(files)
+        if not files:
+            print('nothing changed' + (f' since {a.since}' if a.since else ' since the last commit') +
+                  ' (--since REV: changes since a commit; --all: everything)')
+            return 0
+        if progs != ALL and not progs:
+            print(f'{len(files)} changed files, none a program with a check - nothing to run (--all: everything)')
+            return 0
+        print('changes touch: ' + ('everything' if progs == ALL else ', '.join(sorted(progs))))
+        for w in why[:12]:
+            print('  ' + w)
+        if len(why) > 12:
+            print(f'  ... and {len(why) - 12} more')
     if os.path.isdir(OUT):
         shutil.rmtree(OUT)
     for d in ('ud', 'shots', 'logs'):
@@ -404,8 +488,11 @@ def main():
     if a.only:
         want = a.only.split(',')
         checks = [c for c in checks if any(w in c.name for w in want)]
-    if not a.windows:
+    if progs != ALL:   # (only the touched programs' checks - their window checks too: nothing else tests them)
+        checks = [c for c in checks if program_of(c) in progs]
+    elif not a.windows:
         checks = [c for c in checks if not c.window]
+    sub = progs != ALL or a.only   # (part of the collection: the coverage report is the full run's)
     print(f'{len(checks)} checks, {a.jobs} at a time', flush=True)
 
     results = []
@@ -447,8 +534,9 @@ def main():
         report += ['not the same twice (compare loosely):'] + ['  ' + x for x in flaky]
     report += ['', f'coverage: {len(tile_list)} tiles, {len(versions)} retro8 versions']
     report += ['UNCOVERED: ' + x for x in uncovered] or ['every tile has a check or a reason']
-    report += ['skipped: ' + x for x in skipped]
-    report += [f'skipped: {v} (retro8): {why}' for v, why in SKIP_VERSION.items()]
+    if not sub:
+        report += ['skipped: ' + x for x in skipped]
+        report += [f'skipped: {v} (retro8): {why}' for v, why in SKIP_VERSION.items()]
     open(o('report.txt'), 'w').write('\n'.join(report) + '\n')
     print('\n'.join(report[len(results):]))
     print(f'(report: logs\\smokeall\\report.txt, pictures: logs\\smokeall\\sheet.png)')
