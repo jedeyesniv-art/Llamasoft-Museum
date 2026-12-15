@@ -188,6 +188,20 @@
   THE DESK LAMP (owner's find 2026-12-15): desk_lamp.glb, PremModel's blue gooseneck lamp (CC BY 4.0; 38 cm,
   thinned 55,938 -> 20,000), in the boxes' place at the desk's back left, its shade leaning to the chair, the
   room's lamp light at its bulb (the same strength); a model's own glowing material (the bulb) is left as it is.
+  THE MONITOR CHANGED (owner 2026-12-15: "not keen on that monitor ... the width of our overlayed screen has to
+  match the width exactly or it looks terrible"): crt_monitor.glb is now JAMPRE'S plain CRT (CC BY 4.0; 504
+  triangles, 36 cm wide; the ViewSonic's source kept in Museum\models\src as ..._unused, out of the credits).
+  THE PICTURE IS DRAWN ON THE MODEL'S OWN GLASS (tube.gdshader; room3.gd _find_glass: the black surface, measured
+  from the model): the glass's width exactly, its height by the picture's shape, black above and below (this
+  glass is squarer than the ST's picture: 3 cm bands). Any monitor model with a black glass surface works the
+  same way. Checked in pictures: seated, Llamatron on the glass. Also fixed: the A that opened the disk box took
+  a disk at once (the box ignores A until it is let go).
+  Owner 2026-12-15, done: THE DISKS CARRY LLAMASOFT ON THE ATARI'S PERIOD LABELS (res/atari/labels/<name>.png, the
+  label's whole paper; DISKS' fifth entry) - all but COLOURSPACE, which has none drawn (its cover, small, on a
+  blank label: a label to make). THE GLASS IS SMOOTH: the model's faceted glass hidden, a 24 x 24 patch of ours in
+  its place (room3.gd _bulge: the same edges, a gentle bulge), the picture on it. THE LLAMATRON POSTER is cut to
+  its title (the cover's lower half is a photograph of a disk), landscape, over the desk's middle; every poster's
+  top is level at 2.05 m.
   The edges of the ST scan's black streaks are filled in by the tool (--clean, on by default: the faces that look
   up and the low front edge only).
 - THE WALL'S VERSIONS (owner 2026-12-15: "any of the Gridrunner or Matrix games ... cycle them on X"): main.gd

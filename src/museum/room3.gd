@@ -22,17 +22,19 @@ const Exhibit := preload("res://exhibit.gd")
 const LAYER := 4                    # render layer 3, as a mask
 const H := 2.4                      # the ceilings
 const LLAMATRON := "llamatron.exe"   # Llamasoft on the Atari's program; sgr.exe and tripatron.exe have the same link
-const DISKS := [                    # title, the cover (art/panels/<this>.png), the program in build\, its arguments
-	["COLOURSPACE", "colourspace_st", "lightsynth/Trip-A-Tron/tripatron.exe", ["--program=YAK.PRG", "--from-launcher=lightsynth", "--window-size=1280x868"]],
-	["TRIP-A-TRON", "trip_a_tron", "lightsynth/Trip-A-Tron/tripatron.exe", ["--program=TRIP.PRG", "--from-launcher=lightsynth", "--window-size=1280x868"]],
-	["ANDES ATTACK", "andes_attack_st", LLAMATRON, ["--program=ANDES.BOY", "--from-launcher", "--window-size=1280x868"]],
-	["SUPER GRIDRUNNER", "super_gridrunner", "sgr.exe", ["--from-launcher", "--window=1280x868"]],
-	["DEFENDER II", "defender_2", LLAMATRON, ["--program=DEFENDR2.PRG", "--from-launcher", "--window-size=1280x868"]],
-	["PHOTON STORM", "photon_storm", LLAMATRON, ["--program=PHOTON.YAK", "--from-launcher", "--window-size=1280x868"]],
-	["LLAMATRON", "llamatron", LLAMATRON, ["--program=TRON1MEG.PRG", "--from-launcher", "--window-size=1280x868"]],
-	["REVENGE OF THE MUTANT CAMELS", "rmc_st", LLAMATRON, ["--program=REVSTE1M.TOS", "--from-launcher", "--window-size=1280x868"]],
-	["HARDCORE", "hardcore", LLAMATRON, ["--program=HARDCORE.PRG", "--from-launcher", "--window-size=1280x868"]],
-	["LLAMAZAP", "llamazap", LLAMATRON, ["--program=LLAMAZAP.PRG", "--from-launcher", "--window-size=1280x868"]],
+const DISKS := [                    # title, the cover (art/panels/<this>.png), the program in build\, its arguments,
+	# its LABEL (res/atari/labels/<this>.png: Llamasoft on the Atari's period labels, 76 x 58 mm - owner 2026-12-15:
+	# "we should use them here"; "" = none drawn yet: the cover, small, on a blank label)
+	["COLOURSPACE", "colourspace_st", "lightsynth/Trip-A-Tron/tripatron.exe", ["--program=YAK.PRG", "--from-launcher=lightsynth", "--window-size=1280x868"], ""],
+	["TRIP-A-TRON", "trip_a_tron", "lightsynth/Trip-A-Tron/tripatron.exe", ["--program=TRIP.PRG", "--from-launcher=lightsynth", "--window-size=1280x868"], "tripatron"],
+	["ANDES ATTACK", "andes_attack_st", LLAMATRON, ["--program=ANDES.BOY", "--from-launcher", "--window-size=1280x868"], "andes"],
+	["SUPER GRIDRUNNER", "super_gridrunner", "sgr.exe", ["--from-launcher", "--window=1280x868"], "gridrunner"],
+	["DEFENDER II", "defender_2", LLAMATRON, ["--program=DEFENDR2.PRG", "--from-launcher", "--window-size=1280x868"], "defender2"],
+	["PHOTON STORM", "photon_storm", LLAMATRON, ["--program=PHOTON.YAK", "--from-launcher", "--window-size=1280x868"], "photonstorm"],
+	["LLAMATRON", "llamatron", LLAMATRON, ["--program=TRON1MEG.PRG", "--from-launcher", "--window-size=1280x868"], "llamatron"],
+	["REVENGE OF THE MUTANT CAMELS", "rmc_st", LLAMATRON, ["--program=REVSTE1M.TOS", "--from-launcher", "--window-size=1280x868"], "rmc"],
+	["HARDCORE", "hardcore", LLAMATRON, ["--program=HARDCORE.PRG", "--from-launcher", "--window-size=1280x868"], "hardcore"],
+	["LLAMAZAP", "llamazap", LLAMATRON, ["--program=LLAMAZAP.PRG", "--from-launcher", "--window-size=1280x868"], "llamazap"],
 ]
 const POSTERS := ["gridrunner", "amc", "sheep_in_space", "iridis_alpha", "llamatron", "hover_bovver"]   # (Batalyx is the last room's)
 const LLAMA := [                    # the bedspread's llama, 16 x 14 (drawn for this room)
@@ -69,7 +71,9 @@ var caddy_at := Vector3.ZERO
 var slot_at := Vector3.ZERO         # the ST's drive
 var screen_at := Vector3.ZERO       # the monitor's glass
 var screen_size := Vector2(0.26, 0.176)   # (the glass: the picture's own shape inside 0.26 x 0.205)
-var glass: MeshInstance3D
+var glass: MeshInstance3D            # (the flat picture, where the monitor is boxes)
+var tube_size := Vector2.ZERO       # the monitor model's glass, m
+var picture_h := 0.2                # the picture's height on the monitor, m
 var st: Exhibit
 var st_mat: ShaderMaterial
 var door: Node3D                    # the bedroom door (opens as the visitor comes)
@@ -174,10 +178,76 @@ func _model(model: String, at: Vector3, yaw: float) -> Node3D:
 	return made
 
 
-func _texture(path: String) -> ImageTexture:
+# A monitor model's glass: [its MeshInstance3D, the surface, the glass's box, the whole model's box] (the model's
+# own space) - the surface whose material is black, the biggest such; [] where there is none.
+func _find_glass(model: Node3D) -> Array:
+	if model == null: return []
+	var found := []
+	var best := 0.0
+	var whole := AABB()
+	var first := true
+	for n in model.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		for k in mi.mesh.get_surface_count():
+			var pts: PackedVector3Array = mi.mesh.surface_get_arrays(k)[Mesh.ARRAY_VERTEX]
+			if pts.is_empty(): continue
+			var box := AABB(pts[0], Vector3.ZERO)
+			for q in pts: box = box.expand(q)
+			whole = box if first else whole.merge(box)
+			first = false
+			var m := mi.mesh.surface_get_material(k) as BaseMaterial3D
+			if m == null or m.albedo_texture != null or m.albedo_color.v > 0.08: continue
+			if box.size.x * box.size.y > best:
+				best = box.size.x * box.size.y
+				found = [mi, k, box]
+	if found.is_empty(): return []
+	found.append(whole)
+	return found
+
+
+# A tube's glass: a smooth patch over a box's front (its edges on the box's back plane - where the bezel is - its
+# middle `deep` further out, to +z), 24 x 24 squares.
+func _bulge(box: AABB, deep: float) -> ArrayMesh:
+	const N := 24
+	var pts := PackedVector3Array()
+	var idx := PackedInt32Array()
+	for j in N + 1:
+		for i in N + 1:
+			var u := i / float(N) * 2.0 - 1.0
+			var v := j / float(N) * 2.0 - 1.0
+			pts.append(Vector3(box.position.x + box.size.x * (u + 1.0) / 2.0, box.position.y + box.size.y * (v + 1.0) / 2.0,
+				box.position.z + deep * (1.0 - u * u) * (1.0 - v * v)))
+	for j in N:
+		for i in N:
+			var a := j * (N + 1) + i
+			idx.append_array([a, a + N + 1, a + 1, a + 1, a + N + 1, a + N + 2])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = pts
+	arrays[Mesh.ARRAY_INDEX] = idx
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+# The picture's shape (width / height) on the monitor: the glass's whole width, its height by the shape (the tube);
+# the flat picture of the boxes: inside 0.26 x 0.205.
+func _fit_picture(shape: float) -> void:
+	if glass != null:
+		glass.scale = Vector3(minf(0.26, 0.205 * shape), minf(0.205, 0.26 / shape), 1)
+		picture_h = glass.scale.y
+	else:
+		picture_h = tube_size.x / shape
+		st_mat.set_shader_parameter("height", picture_h)
+
+
+func _texture(path: String, part := Rect2()) -> ImageTexture:   # (part: only this much of it, in fractions)
 	if not FileAccess.file_exists(path): return null
 	var img := Image.load_from_file(path)
 	if img == null: return null
+	if part.size.x > 0.0:
+		img = img.get_region(Rect2i(int(part.position.x * img.get_width()), int(part.position.y * img.get_height()),
+			int(part.size.x * img.get_width()), int(part.size.y * img.get_height())))
 	if img.get_width() > 512: img.resize(512, int(512.0 * img.get_height() / img.get_width()), Image.INTERPOLATE_LANCZOS)
 	return ImageTexture.create_from_image(img)
 
@@ -286,31 +356,56 @@ func _build_desk() -> void:
 		keys.rotation.x = -0.07
 		_slab(slot_at + Vector3(-0.002, -0.004, -0.05), slot_at + Vector3(0.002, 0.004, 0.05), _mat(Color(0.02, 0.02, 0.02)))
 	# the monitor, its screen the game's picture
-	# (a real one where the museum has its model: Museum\models\crt_monitor.glb, Moomo0802's ViewSonic 15" - its back
-	# to the wall, its face to the chair; its glass is 26 x 21.7 cm, 21 cm above the desk, the picture just proud
-	# of it. Boxes where it has not.)
-	var mon_z := z1 - 0.26
-	if _model("crt_monitor", Vector3(desk.x, desk.y, mon_z), PI) != null:
-		screen_at = Vector3(desk.x, desk.y + 0.2095, mon_z - 0.2085)
+	# (a real one where the museum has its model: Museum\models\crt_monitor.glb, Jampre's plain CRT - its back to
+	# the wall, its face to the chair. THE GAME'S PICTURE IS ON ITS OWN GLASS (tube.gdshader: the glass's width
+	# exactly - owner 2026-12-15 - its height by the picture's shape), the glass found by its black material and
+	# measured from the model. Boxes and a flat picture where the museum has not got it.)
+	var monitor := _model("crt_monitor", Vector3(desk.x, desk.y, z1 - 0.04), PI)
+	var tube := _find_glass(monitor)
+	if not tube.is_empty():
+		var box: AABB = tube[2]
+		var whole: AABB = tube[3]
+		monitor.position.z = z1 - 0.04 + whole.position.z          # (its back, the model's lowest z, on the wall)
+		st_mat = ShaderMaterial.new()
+		st_mat.shader = load("res://tube.gdshader") as Shader
+		st_mat.set_shader_parameter("x0", box.position.x)
+		st_mat.set_shader_parameter("width", box.size.x)
+		st_mat.set_shader_parameter("y_mid", box.position.y + box.size.y / 2.0)
+		tube_size = Vector2(box.size.x, box.size.y)
+		# (owner 2026-12-15: the model's glass is a few flat facets and the picture bent at each - so the picture is on
+		# a SMOOTH glass of ours in its place: the same edges, a gentle bulge, 24 x 24 squares; the model's is hidden)
+		var gone := StandardMaterial3D.new()
+		gone.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		gone.albedo_color = Color(0, 0, 0, 0)
+		(tube[0] as MeshInstance3D).set_surface_override_material(tube[1], gone)
+		var smooth := MeshInstance3D.new()
+		smooth.mesh = _bulge(box, 0.6 * box.size.z)
+		smooth.material_override = st_mat
+		smooth.layers = LAYER
+		monitor.add_child(smooth)
+		screen_at = monitor.position + Vector3(0, box.position.y + box.size.y / 2.0, -(box.position.z + 0.6 * box.size.z))
 	else:
+		if monitor != null: monitor.queue_free()
+		var mon_z := z1 - 0.26
 		_slab(Vector3(desk.x - 0.19, desk.y + 0.03, mon_z - 0.2), Vector3(desk.x + 0.19, desk.y + 0.33, mon_z + 0.17), grey)
 		_slab(Vector3(desk.x - 0.1, desk.y, mon_z - 0.1), Vector3(desk.x + 0.1, desk.y + 0.03, mon_z + 0.14), grey)
 		screen_at = Vector3(desk.x, desk.y + 0.185, mon_z - 0.202)
 		_slab(screen_at + Vector3(-0.14, -0.108, 0.0), screen_at + Vector3(0.14, 0.108, 0.004), _mat(Color(0.02, 0.02, 0.025), 0.3))
-	st_mat = ShaderMaterial.new()
-	st_mat.shader = load("res://screen.gdshader") as Shader
+		st_mat = ShaderMaterial.new()
+		st_mat.shader = load("res://screen.gdshader") as Shader
+		var quad := QuadMesh.new()
+		quad.size = Vector2(1, 1)
+		glass = MeshInstance3D.new()
+		glass.scale = Vector3(screen_size.x, screen_size.y, 1)
+		glass.mesh = quad
+		glass.material_override = st_mat
+		glass.position = screen_at + Vector3(0, 0, -0.002)
+		glass.rotation.y = PI            # (facing north, to the chair)
+		glass.layers = LAYER
+		add_child(glass)
 	st_mat.set_shader_parameter("picture", st.picture)
 	st_mat.set_shader_parameter("gain", 1.3)
-	var quad := QuadMesh.new()
-	quad.size = Vector2(1, 1)
-	glass = MeshInstance3D.new()
-	glass.scale = Vector3(screen_size.x, screen_size.y, 1)
-	glass.mesh = quad
-	glass.material_override = st_mat
-	glass.position = screen_at + Vector3(0, 0, -0.002)
-	glass.rotation.y = PI            # (facing north, to the chair)
-	glass.layers = LAYER
-	add_child(glass)
+	_fit_picture(1280.0 / 868.0)
 	# the lamp: on the visitor's left, pushed back into the corner of the desk by the wall (owner 2026-12-15: it
 	# was too bright and shone off the disks' labels - half the light, no shine, and behind where the disks are held)
 	var lx := desk.x + 0.62
@@ -475,11 +570,16 @@ func _build_room_things() -> void:
 		mag.add_child(cover)
 	# Llamasoft art as posters (owner 2026-12-15: bigger): one on the west wall, two over the bed, one by the door,
 	# one over the desk, one by it
-	var places := [[Vector3(x0 + 0.01, 1.4, z0 + 2.28), PI / 2.0, 0.9], [Vector3(x1 - 0.01, 1.5, z1 - 1.62), -PI / 2.0, 0.9],
-		[Vector3(x1 - 0.01, 1.5, z1 - 0.62), -PI / 2.0, 0.9], [Vector3(x0 + 1.13, 1.4, z0 + 0.01), 0.0, 0.9],
-		[Vector3(desk.x - 0.1, 1.72, z1 - 0.01), PI, 0.84], [Vector3(desk.x + 1.3, 1.35, z1 - 0.01), PI, 0.9]]
+	# (owner 2026-12-15: Llamatron's cover is its title over a photograph of a disk - over the desk it is cut to the
+	# title, a landscape poster; every poster's top is level, 2.05 m)
+	const TOP := 2.05
+	var places := [[Vector3(x0 + 0.01, 0, z0 + 2.28), PI / 2.0], [Vector3(x1 - 0.01, 0, z1 - 1.62), -PI / 2.0],
+		[Vector3(x1 - 0.01, 0, z1 - 0.62), -PI / 2.0], [Vector3(x0 + 1.13, 0, z0 + 0.01), 0.0],
+		[Vector3(desk.x, 0, z1 - 0.01), PI], [Vector3(desk.x + 1.3, 0, z1 - 0.01), PI]]
 	for k in places.size():
-		_picture(_texture(root.path_join("art/panels/" + POSTERS[k] + ".png")), places[k][2], places[k][0], places[k][1])
+		var art := _texture(root.path_join("art/panels/" + POSTERS[k] + ".png"), Rect2(0.03, 0.035, 0.94, 0.385) if POSTERS[k] == "llamatron" else Rect2())
+		var tall := 0.9 * (art.get_height() / float(art.get_width()) if art != null else 1.4)
+		_picture(art, 0.9, places[k][0] + Vector3(0, TOP - tall / 2.0, 0), places[k][1])
 
 
 # A jumper's wool: bands of zigzags, diamonds and steps in Andean colours, 24 x 36.
@@ -520,11 +620,15 @@ func _build_disks() -> void:
 		var paper := _mat(Color(0.78, 0.76, 0.7), 1.0)
 		paper.metallic_specular = 0.0
 		_slab(Vector3(-0.037, -0.045, 0.0017), Vector3(0.037, 0.012, 0.0019), paper, d)   # the label
-		var tex := _texture(root.path_join("art/panels/" + DISKS[i][1] + ".png"))
-		if tex != null:
-			var room := Vector2(0.07, 0.053)
-			var width := minf(room.x, room.y * tex.get_width() / float(tex.get_height()))
-			_picture(tex, width, Vector3(0, -0.0165, 0.0021), 0.0, 0.1, d)
+		var label := _texture(root.path_join("res/atari/labels/" + DISKS[i][4] + ".png")) if DISKS[i][4] != "" else null
+		if label != null:   # (the label's own shape is the paper's: the whole of it)
+			_picture(label, 0.074, Vector3(0, -0.0165, 0.0021), 0.0, 0.1, d)
+		else:
+			var tex := _texture(root.path_join("art/panels/" + DISKS[i][1] + ".png"))
+			if tex != null:
+				var room := Vector2(0.07, 0.053)
+				var width := minf(room.x, room.y * tex.get_width() / float(tex.get_height()))
+				_picture(tex, width, Vector3(0, -0.0165, 0.0021), 0.0, 0.1, d)
 		d.transform = _home(i)
 		disks.append(d)
 
@@ -607,7 +711,8 @@ func use(p: Vector3, yaw: float, pitch: float) -> bool:
 				sel = hand
 				hand = -1
 			at = At.BROWSE
-			main._begin_move(0.5)
+			was = -1   # (the A that opened the box is still down: it must not also take a disk - it did, at once,
+			main._begin_move(0.5)   # so the disks were never seen and a disk could not be put back; owner 2026-12-15)
 		2:
 			if hand >= 0: _insert()
 	return true
@@ -646,7 +751,7 @@ func pose(yaw: float, pitch: float) -> Array:
 		At.BROWSE:
 			return [eye(), PI - 0.55, -0.42]   # (towards the box: the visitor's right)
 		At.INSERT, At.PLAY:
-			var far := 0.205 / (2.0 * tan(deg_to_rad(72.0) / 2.0)) / 0.86
+			var far := maxf(picture_h, 0.18) / (2.0 * tan(deg_to_rad(72.0) / 2.0)) / 0.86
 			return [screen_at + Vector3(0, 0, -far), PI, 0.0]
 	return [eye(), yaw, pitch]
 
@@ -690,7 +795,7 @@ func update(delta: float, p: Vector3, yaw: float, pitch: float, pad: Array, hz: 
 				_: prompt = "Look at the disk box or the computer      Click the left stick: get up" + held
 		At.BROWSE:
 			if flip != 0: sel = clampi(sel + flip, 0, DISKS.size() - 1)
-			prompt = "%s      Left / right: flip      A: take it      B: put the box back" % DISKS[sel][0]
+			prompt = "%s      Left / right: flip      A (Space): take it      B (E): put the box back" % DISKS[sel][0]
 			if pressed & (1 << JOY_BUTTON_A):
 				hand = sel
 				at = At.SEATED
@@ -712,8 +817,7 @@ func update(delta: float, p: Vector3, yaw: float, pitch: float, pad: Array, hz: 
 			if t > 0.8: at = At.SEATED
 	_place_disks(delta)
 	if st.pic_w > 0 and st.pic_h > 0:   # the glass takes the picture's own shape (never stretched), inside the tube's face
-		var shape := float(st.pic_w) / st.pic_h
-		glass.scale = Vector3(minf(0.26, 0.205 * shape), minf(0.205, 0.26 / shape), 1)
+		_fit_picture(float(st.pic_w) / st.pic_h)
 	if not st.asleep:
 		var playing := at == At.PLAY
 		st.poll()
