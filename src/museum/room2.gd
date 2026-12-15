@@ -24,6 +24,8 @@ const Screen := preload("res://screen.gd")
 const BEND_H := 9.0                 # the bend's walls
 const WALL_H := 20.0                # the room's
 const SIZE := 40.0                  # the room, square
+const DOOR_W := 1.2                  # the small door in the middle of the Psychedelia wall (room3.gd: the way on)
+const DOOR_H := 2.15
 const BOX := 12.0                   # the Panopticon: this square, BOX_H high (its walls 4 : 3)
 const BOX_H := 9.0
 const RISE := 3.5                   # seconds up, and down
@@ -140,6 +142,7 @@ func _lamp(at: Vector3, colour: Color, energy: float, reach: float) -> OmniLight
 	o.omni_attenuation = 1.3
 	o.light_specular = 0.1
 	add_child(o)
+	o.light_cull_mask = 0xFFFFF & ~4   # (not the bedroom's things, render layer 3: room3.gd - lamps shine through walls)
 	return o
 
 
@@ -178,7 +181,11 @@ func _build(vault_x: float, ze: float) -> void:
 	_box(Vector3(SIZE, 0.2, SIZE), Vector3(middle.x, -0.1, mid_z), floor_mat)
 	_box(Vector3(SIZE + 0.8, WALL_H, 0.4), Vector3(middle.x, WALL_H / 2.0, mid_z - SIZE / 2.0 - 0.2), wall)
 	_box(Vector3(SIZE + 0.8, WALL_H, 0.4), Vector3(middle.x, WALL_H / 2.0, mid_z + SIZE / 2.0 + 0.2), wall)
-	_box(Vector3(0.4, WALL_H, SIZE), Vector3(east - SIZE - 0.2, WALL_H / 2.0, mid_z), wall)
+	# (the far wall, a small door in its middle)
+	var half := (SIZE - DOOR_W) / 2.0
+	for sgn in [-1.0, 1.0]:
+		_box(Vector3(0.4, WALL_H, half), Vector3(east - SIZE - 0.2, WALL_H / 2.0, mid_z + sgn * (DOOR_W / 2.0 + half / 2.0)), wall)
+	_box(Vector3(0.4, WALL_H - DOOR_H, DOOR_W), Vector3(east - SIZE - 0.2, DOOR_H + (WALL_H - DOOR_H) / 2.0, mid_z), wall)
 	var side := (SIZE - r_in * 2.0) / 2.0
 	for s in [-1.0, 1.0]:
 		_box(Vector3(0.4, WALL_H, side), Vector3(east + 0.2, WALL_H / 2.0, mid_z + s * (r_in + side / 2.0)), wall)
@@ -271,15 +278,36 @@ func _build_psychedelia(ud: String, port: int) -> void:
 	psy_mat.set_shader_parameter("uv_at", Vector2(0, 0.15))
 	psy_mat.set_shader_parameter("uv_size", Vector2(1, 0.7))
 	psy_mat.set_shader_parameter("gain", 1.8)
-	var quad := QuadMesh.new()
+	# the picture in three parts round the door (each its own part of the picture; psy_mat is the first's)
 	var w := SIZE - 2.0
-	quad.size = Vector2(w, w * 0.75 * 0.7)
-	var mi := MeshInstance3D.new()
-	mi.mesh = quad
-	mi.material_override = psy_mat
-	mi.position = Vector3(east - SIZE + 0.05, 0.05 + quad.size.y / 2.0, mid_z)
-	mi.rotation.y = PI / 2.0
-	add_child(mi)
+	var h := w * 0.75 * 0.7
+	var top := 0.05 + h
+	var frame := 0.12   # (the door's dark frame, in the picture's place)
+	var parts := [[mid_z + DOOR_W / 2.0 + frame, mid_z + w / 2.0, 0.05, top], [mid_z - w / 2.0, mid_z - DOOR_W / 2.0 - frame, 0.05, top],
+		[mid_z - DOOR_W / 2.0 - frame, mid_z + DOOR_W / 2.0 + frame, DOOR_H + frame, top]]
+	for k in parts.size():
+		var z0: float = parts[k][0]
+		var z1: float = parts[k][1]
+		var y0: float = parts[k][2]
+		var y1: float = parts[k][3]
+		var m := psy_mat if k == 0 else psy_mat.duplicate() as ShaderMaterial
+		# (the wall faces east: the picture's left is at the south end, z = mid_z + w / 2 ... its right at the north)
+		var u0 := (mid_z + w / 2.0 - z1) / w
+		var v0 := (top - y1) / h
+		m.set_shader_parameter("uv_at", Vector2(u0, 0.15 + 0.7 * v0))
+		m.set_shader_parameter("uv_size", Vector2((z1 - z0) / w, 0.7 * (y1 - y0) / h))
+		var quad := QuadMesh.new()
+		quad.size = Vector2(z1 - z0, y1 - y0)
+		var mi := MeshInstance3D.new()
+		mi.mesh = quad
+		mi.material_override = m
+		mi.position = Vector3(east - SIZE + 0.05, (y0 + y1) / 2.0, (z0 + z1) / 2.0)
+		mi.rotation.y = PI / 2.0
+		add_child(mi)
+	var dark := _mat(Color(0.02, 0.02, 0.03), 0.6)
+	for sgn in [-1.0, 1.0]:
+		_box(Vector3(0.5, DOOR_H + frame, frame), Vector3(east - SIZE - 0.16, (DOOR_H + frame) / 2.0, mid_z + sgn * (DOOR_W / 2.0 + frame / 2.0)), dark)
+	_box(Vector3(0.5, frame, DOOR_W), Vector3(east - SIZE - 0.16, DOOR_H + frame / 2.0, mid_z), dark)
 
 
 func _build_games(ud: String, loops: String, port: int) -> void:
@@ -414,6 +442,7 @@ func allowed(p: Vector3) -> bool:
 	var d := Vector2(p.x - c.x, p.z - c.y)
 	if d.x >= 0.0 and d.y <= 0.3 and d.length() > r_in + 0.6 and d.length() < r_out - 0.6: return true   # the bend
 	if p.x <= c.x + 0.3 and p.x >= east - 0.7 and absf(p.z - mid_z) < r_in - 0.6: return true          # the throat
+	if p.x <= east - SIZE + 0.8 and p.x >= east - SIZE - 0.6 and absf(p.z - mid_z) < DOOR_W / 2.0 - 0.25: return true   # the far wall's door
 	if p.x < east - 0.6 and p.x > east - SIZE + 0.7 and absf(p.z - mid_z) < SIZE / 2.0 - 0.7:           # the room
 		return Vector2(p.x - middle.x, p.z - middle.z).length() > 1.5   # (round the artwork)
 	return false

@@ -38,6 +38,7 @@ endif()
 configure_file(res/atari/llamatron.rc.in ${CMAKE_BINARY_DIR}/llamatron.rc @ONLY)
 add_executable(llamatron WIN32
   ${CMAKE_BINARY_DIR}/llamatron.rc
+  src/exhibit.cpp                # (the museum's link: --exhibit=PORT)
   src/atari/main.cpp
   src/atari/machine.cpp
   src/atari/cpu_musashi.cpp
@@ -77,6 +78,9 @@ add_executable(llamatron WIN32
   src/atari/log.cpp
   src/atari/crash.cpp)
 target_link_libraries(llamatron PRIVATE SDL3::SDL3-static musashi)
+if(WIN32)
+  target_link_libraries(llamatron PRIVATE ws2_32)   # (src/exhibit.cpp)
+endif()
 # miniaudio 0.11.21 (public domain / MIT-0), as in our Neon port: loopback capture of the PC's sound.
 target_include_directories(llamatron PRIVATE ${CMAKE_SOURCE_DIR}/third_party/miniaudio)
 set_source_files_properties(src/miniaudio_impl.cpp PROPERTIES COMPILE_OPTIONS "-w")

@@ -62,8 +62,22 @@ func state_file(n: int) -> String:
 	return userdata.path_join("exhibit_start.state" if n == 0 else "exhibit_state%d.state" % n)
 
 
+# Another program than retro8 (room3.gd: llamatron.exe, the Atari ST games): its name in build\, and its own
+# arguments in place of --game= (the link's port and the userdata folder are added).
+var program := ""
+var program_args := PackedStringArray()
+
+
 func start_process() -> void:
 	var root := ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
+	if program != "":
+		var other := root.path_join("build").path_join(program)
+		if not FileAccess.file_exists(other): other = OS.get_executable_path().get_base_dir().path_join(program)
+		var a := PackedStringArray(program_args)
+		a.append("--exhibit=%d" % port)
+		a.append("--userdata=" + userdata.replace("/", "\\"))
+		if OS.create_process(other.replace("/", "\\"), a) <= 0: push_error("couldn't start " + other)
+		return
 	var exe := root.path_join("build/retro8.exe")
 	if not FileAccess.file_exists(exe):
 		exe = OS.get_executable_path().get_base_dir().path_join("retro8.exe")

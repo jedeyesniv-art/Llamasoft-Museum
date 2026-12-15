@@ -10,12 +10,17 @@ namespace {
 
 State g_now, g_prev, g_test;
 bool g_have_test = false;
+State g_over;
+bool g_have_over = false;
 
 }  // namespace
 
 const State& Poll(SDL_Gamepad* real) {
   g_prev = g_now;
-  if (g_have_test) {
+  if (g_have_over) {
+    g_now = g_over;
+    g_now.connected = true;
+  } else if (g_have_test) {
     g_now = g_test;
     g_now.connected = true;
     g_have_test = false;
@@ -46,6 +51,11 @@ bool LtPressed() { return g_now.lt > 0.5f && g_prev.lt <= 0.5f; }
 void SetTest(const State& s) {
   g_test = s;
   g_have_test = true;
+}
+
+void Override(const State& s) {
+  g_over = s;
+  g_have_over = true;
 }
 
 void Reset() {

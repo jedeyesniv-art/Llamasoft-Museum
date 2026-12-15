@@ -117,6 +117,29 @@
   Space projected round the vault (a flat view as one of its seats); then the next room (the remaining 8-bit games).
   Games: Super Deflex, Abductor, Headbangers Heaven (its black left out), Defenda, Laser Zone C64, Metagalactic
   Llamas C64, Attack of the Mutant Camels, Rox 64, Revenge of the Mutant Camels, Hellgate (the list may change).
+- THE BEDROOM, a block-out (owner's design 2026-12-15; owner to walk and play it): src/museum/room3.gd. A small
+  door (1.2 x 2.15 m) cut in the middle of the Psychedelia wall (room2.gd: the wall in three boxes, the picture in
+  three parts round a dark frame), a corridor 5 m west, a left turn, 5 m south, the bedroom door (opens as the
+  visitor comes), a bedroom 4.4 x 4.8 m at night: the desk in the south-west corner (Atari ST, monitor, a lamp,
+  the disk box), a bed with a pixel llama spread, six posters (art/panels), a bin with three Zzap! 64s, a wardrobe
+  of nine Peruvian jumpers (A opens it), the way on a door ajar in the east wall with light behind it (nothing
+  beyond yet). All boxes; the llama and the jumpers' patterns are drawn in code. Its things are on render layer 3,
+  its lamps light only that; room2's lamps skip it (no shadows: they shone through the walls).
+  AT THE DESK: A at the chair sits (the view free); looking at the box, A fans the disks out before the eyes -
+  left / right flips, A takes one, B puts the box back; looking at the computer with a disk in hand, A floats it
+  into the drive and the game starts on the monitor, the view pulled to the screen; L3 closes the game and the
+  disk comes back to the hand; A at the box puts it back; L3 gets up. Tests: --x=sit, box, st0..6 (disk N taken,
+  put in at frame 400, stopped at 1300), robe.
+  THE ATARI PROGRAM AS AN EXHIBIT: llamatron.exe --exhibit=PORT (src/atari/main.cpp + pad::Override; builds
+  src/exhibit.cpp) - no window shown, its frames paced by the museum's ticks, the window's picture read back and
+  sent, the museum's pad as pad 1 (and as button events), nothing from this PC's own pad / keys / mouse. exhibit.gd
+  can start another program than retro8 (program, program_args). A spike: its sound still goes to the speakers
+  (at the museum's volume: not from the room), Back is not passed on (no menu), no hold / states.
+  Disks: Andes Attack, Defender II, Photon Storm, Llamatron, Revenge of the Mutant Camels (1 MB STE), Hardcore,
+  Llamazap (a Falcon game). NOT in the box yet: Super Gridrunner (sgr.exe), Trip-A-Tron and Colourspace ST
+  (tripatron.exe) - each needs the same link in its program; RMC's other versions. Checked in pictures: the door,
+  the corridor, the room, the wardrobe open, sitting, the fan, a disk going in, Llamatron's and Defender II's
+  pictures on the monitor, the disk back in hand. Not checked: playing one (the pad), the sound.
 - THE WALL'S VERSIONS (owner 2026-12-15: "any of the Gridrunner or Matrix games ... cycle them on X"): main.gd
   WALL_GAMES - Gridrunner VIC-20 (first), C64, Atari 8-bit, Matrix VIC-20, C64, C16 - through Screen's versions
   (links on 47810 +; _wall_changed after each X: the link, the crop, the floor's mirror). Each has its measured crop (WALL_CROPS, from the game's own pictures: --x=walldump with --auto-play --wall=<id>); the five others use their picture edge to edge, so a thin black band stays at the sides. Films: 30 s scripted placeholders; Matrix C16's sound ran dry 79 times while recording (to look at). The panel

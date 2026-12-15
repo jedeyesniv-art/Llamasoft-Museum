@@ -42,6 +42,7 @@
 #include "external.h"
 #include "log.h"
 #include "machine.h"
+#include "../exhibit.h"
 
 namespace fs = std::filesystem;
 
@@ -54,6 +55,10 @@ struct Options {
   bool trace_tos = false;  // --trace-tos
   bool fullscreen = true;  // --window / --fullscreen
   int window_w = 0, window_h = 0;
+  // --exhibit=PORT: the museum (src/museum) is the display and the pad (src/exhibit.h): no window shown, a game
+  // frame's pacing on the museum's ticks, the picture sent there. A spike, 2026-12-15: the sound still goes to the
+  // speakers (at the museum's volume), the menu is not offered (Back is not passed on).
+  int exhibit_port = 0;
   bool steam_add = false;
   std::string preview_test;  // --preview-test=<game id>: its preview's frames to logs\preview, then quit  // --steam-add: ADD TO STEAM once, then quit (tests: with LLAMATRON_STEAM_ROOT)  // --window-size=WxH (screenshots for art; default 1280 x 800)
   bool match_refresh = true;  // --refresh=desktop: keep the desktop's refresh rate in fullscreen
@@ -235,6 +240,7 @@ Options ParseArgs(int argc, char** argv) {
     else if (a == "--aim=analog") o.aim = 1;
     else if (Arg(a, "cpu", &v)) o.cpu_speed = std::max(1, std::atoi(v.c_str()));
     else if (Arg(a, "refresh", &v)) o.match_refresh = v != "desktop";
+    else if (Arg(a, "exhibit", &v)) o.exhibit_port = std::atoi(v.c_str());
     else if (a == "--headless") o.headless = true;
     else LOG("unknown option %s", a.c_str());
   }
@@ -733,10 +739,45 @@ GameEnd RunGame(Context& c, const std::string& program_name, bool direct, input:
   uint64_t last_mouse_ms = 0;  // the game doesn't use the mouse: its cursor is hidden
   float mouse_x = 0, mouse_y = 0;  // ST mouse movement not sent yet (other programs)
   if (window && !llamatron) SDL_SetWindowRelativeMouseMode(window, true);
+  float exhibit_volume = 1, exhibit_hz = 60;
+  uint32_t exhibit_buttons = 0;
   while (running) {
     SDL_Event e;
+    // The museum: its tick is this frame's vsync and its pad is pad 1 (the buttons also as the events a real pad
+    // would make); when it goes, so do we.
+    if (exhibit::On()) {
+      exhibit::Tick t;
+      if (!exhibit::WaitTick(&t)) {
+        running = false, end = GameEnd::kQuitApp;
+        break;
+      }
+      exhibit_hz = t.hz > 1 ? t.hz : 60;
+      exhibit_volume = t.volume / 255.0f;
+      pad::State ps;
+      ps.connected = true;
+      uint32_t held = 0;
+      if (t.flags & 1) {
+        ps.lx = t.axes[0] / 32767.0f, ps.ly = t.axes[1] / 32767.0f;
+        ps.rx = t.axes[2] / 32767.0f, ps.ry = t.axes[3] / 32767.0f;
+        ps.lt = t.axes[4] / 32767.0f, ps.rt = t.axes[5] / 32767.0f;
+        held = t.buttons & ~(1u << SDL_GAMEPAD_BUTTON_BACK | 1u << SDL_GAMEPAD_BUTTON_GUIDE |
+                             1u << SDL_GAMEPAD_BUTTON_LEFT_STICK);
+      }
+      ps.buttons = held;
+      remap::Apply(&ps.buttons, &ps.lt, &ps.rt);
+      pad::Override(ps);
+      for (int b = 0; b < SDL_GAMEPAD_BUTTON_COUNT && b < 32; ++b) {
+        if (((held ^ exhibit_buttons) >> b & 1) == 0) continue;
+        SDL_Event be{};
+        be.type = (held >> b & 1) ? SDL_EVENT_GAMEPAD_BUTTON_DOWN : SDL_EVENT_GAMEPAD_BUTTON_UP;
+        be.gbutton.button = uint8_t(b);
+        if (remap::TranslateTest(&be)) dispatch(be);
+      }
+      exhibit_buttons = held;
+    }
     while (SDL_PollEvent(&e)) {
       if (e.type == SDL_EVENT_QUIT) running = false, end = GameEnd::kQuitApp;
+      if (exhibit::On() && e.type != SDL_EVENT_QUIT) continue;  // (nothing from this PC's own pad, keys or mouse)
       if (opt.showcase && (e.type == SDL_EVENT_KEY_DOWN || e.type == SDL_EVENT_KEY_UP ||
                            e.type == SDL_EVENT_MOUSE_MOTION || e.type == SDL_EVENT_MOUSE_BUTTON_DOWN ||
                            e.type == SDL_EVENT_MOUSE_BUTTON_UP || e.type == SDL_EVENT_MOUSE_WHEEL))
@@ -832,7 +873,7 @@ GameEnd RunGame(Context& c, const std::string& program_name, bool direct, input:
         ChooseFullscreenMode(window, hz);
         c.mode_hz = hz;
       }
-      double refresh = DisplayRefresh(window);
+      double refresh = exhibit::On() ? double(exhibit_hz) : DisplayRefresh(window);
       int k = refresh > 0 ? int(std::lround(refresh / hz)) : 0;
       if (k < 1 || std::fabs(refresh / k - hz) > hz * 0.005) k = 0;
       double t = double(SDL_GetTicksNS() - start) / 1e9;
@@ -1147,7 +1188,7 @@ GameEnd RunGame(Context& c, const std::string& program_name, bool direct, input:
       double v = std::clamp(settings::Get("volume", 1.0), 0.0, 1.0);
       const bool even = opt.even >= 0 ? opt.even != 0 : settings::Get("volume_normalise", 1) != 0;
       double db = c.game && even ? games::NormalGainDb(*c.game) : 0;
-      float gain = float(v * v * opt.master * std::pow(10.0, db / 20));
+      float gain = float(v * v * opt.master * std::pow(10.0, db / 20)) * exhibit_volume;
       if (gain != 1.0f) {
         for (float& x : samples) x = std::clamp(x * gain, -1.0f, 1.0f);
         for (float& x : side) x *= gain;
@@ -1256,6 +1297,23 @@ GameEnd RunGame(Context& c, const std::string& program_name, bool direct, input:
       auto rshot = opt.rshots.find(frame);
       if (rshot != opt.rshots.end() && !menu::IsOpen()) SaveRenderShot(renderer, rshot->second);
       uint64_t t_present = SDL_GetTicksNS();
+      if (exhibit::On()) {  // the museum is the display: the whole window's picture goes there
+        int lw = 0, lh = 0;
+        SDL_RendererLogicalPresentation lmode = SDL_LOGICAL_PRESENTATION_DISABLED;
+        SDL_GetRenderLogicalPresentation(renderer, &lw, &lh, &lmode);
+        SDL_SetRenderLogicalPresentation(renderer, 0, 0, SDL_LOGICAL_PRESENTATION_DISABLED);
+        SDL_Surface* got = SDL_RenderReadPixels(renderer, nullptr);
+        SDL_SetRenderLogicalPresentation(renderer, lw, lh, lmode);
+        if (got && got->format != SDL_PIXELFORMAT_RGBA32) {
+          SDL_Surface* conv = SDL_ConvertSurface(got, SDL_PIXELFORMAT_RGBA32);
+          SDL_DestroySurface(got);
+          got = conv;
+        }
+        if (got) {
+          exhibit::SendFrame(got->pixels, got->w, got->h, got->pitch, uint32_t((SDL_GetTicksNS() - t_present) / 1000));
+          SDL_DestroySurface(got);
+        }
+      }
       SDL_RenderPresent(renderer);
       uint64_t now = SDL_GetTicksNS();
       if (last_present) worst_gap = std::max(worst_gap, now - last_present);
@@ -1637,13 +1695,18 @@ int main(int argc, char** argv) {
 
   // Picture height in a 320-wide space: PAL pixel aspect (14.75 / 8) / 2 = 0.92 -> 200 / 0.92 = 217.
   c.view_h = opt.pal_aspect ? int(std::lround(st::kScreenH * 2.0 * 8.0 / 14.75)) : st::kScreenH;
+  if (opt.exhibit_port > 0 && !exhibit::Open(opt.exhibit_port)) {
+    LOG("exhibit: nobody came to port %d", opt.exhibit_port);
+    return 1;
+  }
   if (!opt.headless) {
     c.window = SDL_CreateWindow("Llamasoft on the Atari", opt.window_w > 0 ? opt.window_w : st::kScreenW * 4,
                                 opt.window_h > 0 ? opt.window_h : st::kScreenH * 4,
-                                SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+                                SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY |
+                                    (exhibit::On() ? SDL_WINDOW_HIDDEN : 0));
     c.renderer = crt::CreateRenderer(c.window);
     if (c.renderer) crt::Init(c.renderer);
-    SDL_SetRenderVSync(c.renderer, 1);
+    SDL_SetRenderVSync(c.renderer, exhibit::On() ? 0 : 1);  // (the museum's ticks are the vsync)
     if (opt.match_refresh) ChooseFullscreenMode(c.window, 50.0);
     if (opt.fullscreen) SDL_SetWindowFullscreen(c.window, true);
     menu::SetWindow(c.window);

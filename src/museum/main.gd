@@ -31,6 +31,7 @@ const Lawn := preload("res://lawn.gd")
 const Screen := preload("res://screen.gd")
 const Labyrinth := preload("res://labyrinth.gd")
 const Room2 := preload("res://room2.gd")
+const Room3 := preload("res://room3.gd")
 
 const WALL_PORT := 47800
 const WALL_VERSIONS_PORT := 47810   # the wall's versions' links: this + their place in WALL_GAMES
@@ -225,6 +226,7 @@ var vault_floor: MeshInstance3D     # (hidden while the view is under it)
 var vault_shroud: MeshInstance3D    # ... and black under the hall's floor then, so its underside does not show
 var vault: Screen
 var wall_crop := Rect2(0, 0, 1, 1)
+var room3: Room3                    # the bedroom, through the Psychedelia wall's door (room3.gd)
 var room2: Room2                    # the second room, past the corridor (room2.gd)
 var flat_view: TextureRect          # the "Flat" seat: the game's picture as it is
 const ROOM_MARGIN := 0.035
@@ -739,6 +741,11 @@ func _build_screens(ud: String) -> void:
 	room2.setup(self, VAULT_X, VAULT_R, -HALL_L / 2 - VAULT_L, ud, loops, SCREEN_PORT + 20)
 	for x in tries:
 		if x == "pano" or x == "leave" or x.begins_with("face"): room2.auto = x
+	room3 = Room3.new()
+	add_child(room3)
+	room3.setup(self, room2, ud, SCREEN_PORT + 40)
+	for x in tries:
+		if x in ["sit", "box", "robe"] or (x.begins_with("st") and x.length() == 3): room3.auto = x
 
 
 # The room's light from the wall's picture: each cell's average colour to its lamp.
@@ -1115,7 +1122,7 @@ func _lawn_pad(d: int) -> Array:
 func _wall_pad(d: int) -> Array:
 	var buttons := 0
 	var axes := [0, 0, 0, 0, 0, 0]
-	if play != Play.SCREEN and not (room2 != null and room2.busy()):
+	if play != Play.SCREEN and not (room2 != null and room2.busy()) and not (room3 != null and room3.busy()):
 		return [buttons, axes]
 	if d >= 0:
 		for b in 15:
@@ -1243,6 +1250,7 @@ func _exchange(delta: float) -> void:
 	lawn_game.receive(WAIT_USEC if play == Play.LAWN else 0)
 	_screens_exchange(delta, d, hz)
 	room2.update(delta, player_pos, yaw, pitch, _wall_pad(d), hz)
+	room3.update(delta, player_pos, yaw, pitch, _wall_pad(d), hz)
 	lawn.hide_rider = play == Play.LAWN and lawn_view == 0 and pose_t >= 0.6
 	lawn.show_figures = play == Play.LAWN or lawn_game_on
 	var t_take := Time.get_ticks_usec()
@@ -1330,6 +1338,7 @@ func _fill_distance(fill: float) -> float:
 # Where the view belongs now: [position, yaw, pitch] - a seat, the mower, else the visitor's own eyes.
 func _target_pose() -> Array:
 	if play == Play.NONE and room2.busy(): return room2.pose()
+	if play == Play.NONE and room3.seated(): return room3.pose(yaw, pitch)   # (at the desk: sitting, the disk box, the ST)
 	if play == Play.SCREEN and play_screen == vault:
 		var mid := vault.global_position
 		match seat % VAULT_SEATS.size():
@@ -1394,7 +1403,8 @@ func _place_camera(delta: float) -> void:
 func _allowed(p: Vector3) -> bool:
 	if absf(p.x) <= HALL_W / 2 - 0.6 and p.z >= SCREEN_Z + 1.0 and p.z <= HALL_L / 2 - 0.6: return true
 	if absf(p.x - VAULT_X) <= 3.0 and p.z <= SCREEN_Z + 1.2 and p.z >= -HALL_L / 2 - VAULT_L - 0.4: return true
-	return room2 != null and room2.allowed(p)
+	if room3 != null and room3.allowed(p): return true
+	return room2 != null and room2.allowed(p) and not (room3 != null and room3.seated())
 
 
 func _next_seat() -> void:
@@ -1475,6 +1485,11 @@ func _walk(delta: float) -> void:
 	var left_click := _pressed("down", d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_LEFT_STICK))
 	lawn_hud.visible = play == Play.LAWN
 	prompt.position.y = get_viewport().get_visible_rect().size.y * (0.875 if play == Play.LAWN else 1.0) - 80.0
+	if play == Play.NONE and room3.busy():   # (the bedroom's disk box or its ST: L3 / E puts it down)
+		if left_click or use: room3.put_down()
+		prompt.text = room3.prompt
+		prompt.modulate.a = 1.0
+		return
 	if play == Play.NONE and room2.busy():   # (a face of the Panopticon is played: L3 / E pauses and steps back)
 		if left_click or use: room2.put_down()
 		prompt.text = room2.prompt
@@ -1506,6 +1521,8 @@ func _walk(delta: float) -> void:
 	var a_now := _pressed("a", d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_A))
 	if (a_now or use) and room2.use(player_pos, yaw, pitch): return   # (the Panopticon: its artwork, its faces)
 	if left_click: room2.left_click()
+	if (a_now or use) and room3.use(player_pos, yaw, pitch): return   # (the bedroom: the chair, the wardrobe, the desk)
+	if left_click: room3.left_click()
 	var at_screen: Screen = null   # the screen whose mark the visitor is on
 	for s in screens:
 		var sp: Vector3 = s.spot()
@@ -1542,6 +1559,7 @@ func _walk(delta: float) -> void:
 	prompt.text = ("The game is starting..." if asked_screen != null else "A (or E): play" + ("      X (or F): the next version" if at_screen.versions.size() > 1 else "")) if at_screen != null else "" if not on_lawn else "A (or E): carry on mowing      X (or F): a fresh lawn" if lawn_game_on else "A (or E): mow the lawn"
 	if lawn.holds(player_pos, 0.3) and lawn_setup != 2: prompt.text = "The lawn is being laid (a minute, the first time)..."
 	if prompt.text == "" and room2.prompt != "": prompt.text = room2.prompt
+	if prompt.text == "" and room3.prompt != "": prompt.text = room3.prompt
 	if showing: prompt.text = notice
 	var move := Vector2.ZERO
 	if d >= 0:
@@ -1707,7 +1725,7 @@ func _stats_text() -> String:
 	return _stress_text() + ("at %.1f, %.1f   the lawn: %s   the wall: %s\n" % [player_pos.x, player_pos.z, "asleep" if lawn_game.asleep else "awake", _screens_text()]) + "%d fps (%.1f since frame 600)   render: gpu %.2f ms, cpu %.2f ms   lawn music %s   lawn setup %d   lawn take peak %.0f us, glyphs %d, sprite shapes %d, draw calls %d, primitives %d\n%s\n%s" % [
 		Engine.get_frames_per_second(), (frame_count - 600) * 1e6 / maxf(1.0, Time.get_ticks_usec() - since_600) if frame_count > 600 else 0.0, gpu_ms, cpu_ms, ("playing" if lawn_music.playing else "stopped") if lawn_music != null else "none", lawn_setup, dbg_take, lawn.glyphs.size(), lawn.sprite_meshes.size(),
 		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
-		wall.stats_text(), lawn_game.stats_text()] + "\n" + lab.state_text() + "\n" + room2.state_text()
+		wall.stats_text(), lawn_game.stats_text()] + "\n" + lab.state_text() + "\n" + room2.state_text() + "\n" + room3.state_text()
 
 
 func _screens_text() -> String:
@@ -1724,5 +1742,6 @@ func _exit_tree() -> void:
 	for s in screens: s.close()
 	if lab != null: lab.exhibit.close()
 	if room2 != null: room2.close()
+	if room3 != null: room3.close()
 	lawn_game.close()
 	for e in stress: e.close()
