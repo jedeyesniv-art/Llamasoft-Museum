@@ -18,6 +18,7 @@ struct Tick {
   uint16_t flags = 0;     // bit 0: a visitor is playing (else the pad is at rest); bit 1: hold (no frames run);
                           // bits 2-4: the C64's voices 1-3 not heard; bit 5: the sound goes to the museum with
                           // the pictures (SendFrame's sound), not to the speakers - the museum's recorder;
+                          // bit 6: the original's own pace (3D Labyrinth: its view drawn line by line);
                           // bits 8-11 / 12-15: counters - when one changes, load / save the exhibit's start state
   uint8_t volume = 255;   // the game's sound, 0..255 (the museum: by how near the visitor is)
   uint8_t slot = 0;       // which state a load / save means: 0 the start (level 1, ready), 1.. the exhibit's others

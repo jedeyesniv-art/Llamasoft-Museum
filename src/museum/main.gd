@@ -6,6 +6,8 @@
 # - THE LAWN: Hover Bovver as the floor, in voxels (lawn.gd) - you mow it in first person.
 # Everything is built here in code for now (the hall's shapes become scenes to edit once the ideas hold).
 #
+# - THE WAY IN (labyrinth.gd): the museum begins inside 3D Labyrinth - the game itself, then its corridor in real
+#   3D and a door into the hall's back wall. Esc / Start skips it; a test that places the visitor has none.
 # Walk: left stick / WASD, look: right stick / mouse (the stick's up / down inverted: INVERT_LOOK - the owner's way;
 # an option once there are menus).
 # The wall - at its mark: A / E = pick up the pad (the hall's lights go down, the view drifts in to a seat). Playing:
@@ -19,6 +21,7 @@
 # F3 = the links' figures. Esc = leave.
 # Tests (after "--"; with --quit-after or --shot no pad, key or mouse of the owner's is read):
 #   --wall=<retro8 id> --auto-play --play=N (screen N of the list played) --auto-lawn --seat=N --lawn-view=N --pos=x,z[,yaw]
+#   --auto-intro (the way in walked by itself) --x=nointro
 #   --shot=<file.png> --shot-frame=N --quit-after=N --userdata=<dir> --x=noroom,noloops,allfilms,lawnawake,...
 extends Node3D
 
@@ -26,9 +29,13 @@ extends Node3D
 const Exhibit := preload("res://exhibit.gd")
 const Lawn := preload("res://lawn.gd")
 const Screen := preload("res://screen.gd")
+const Labyrinth := preload("res://labyrinth.gd")
 
 const WALL_PORT := 47800
 const LAWN_PORT := 47801
+const LAB_PORT := 47802
+const DOOR_W := 1.5                # the door in the back wall (the way in: labyrinth.gd)
+const DOOR_H := 2.3
 const HALL_W := 44.0            # metres, across (x)
 const HALL_L := 64.0            # along (z): the screen's wall at -32
 const HALL_H := 16.0
@@ -40,6 +47,7 @@ const PLAY_SPOT := Vector3(0, 0, SCREEN_Z + 17.0)
 const LAWN_AT := Vector3(0, 0, 11.4)   # the lawn's middle
 const LAWN_CELL := 0.48         # metres a screen character: the figures a little larger than life
 const EYE := 1.7
+const ENTER_AT := Vector3(0, 0, HALL_L / 2.0 - 4.5)   # where the way in leaves the visitor
 const WAIT_USEC := 6500         # how long a frame waits for its picture before showing the last one
 const GRID_X := 4               # the screen's light: one lamp per cell of the picture
 const GRID_Y := 3
@@ -60,12 +68,9 @@ var stress: Array = []
 var stress_got := PackedInt32Array()
 var stress_from_frame := 0
 var stress_from_usec := 0
-# A SLEEPING SCREEN (owner 2026-12-15: two or three live games are the hall's limit): with nobody near, the wall shows
-# a recorded loop of its game (Museum\loops\<game id>.ogv, made by record.bat - the CRT look and the sound in it)
-# and no game runs. Coming near starts the game; its first pictures take the loop's place. Left alone, it sleeps again.
-const WAKE_AT := 13.0               # metres from the wall's mark: nearer, the real game is started
-const SLEEP_AT := 18.0              # ... further for SLEEP_AFTER seconds (nobody playing): the loop again
-const SLEEP_AFTER := 20.0
+# SLEEPING SCREENS (owner 2026-12-15: two or three live games are the hall's limit): a screen shows a recorded loop
+# of its game (Museum\loops\<game id>.ogv, made by record.bat - the CRT look and the sound in it) and no game runs,
+# until the visitor starts it with A on its mark (screen.gd has the rule).
 # The lawn sleeps too: its floor is drawn from a kept copy of the game's state (the start lawn - or, with a game left
 # paused, that game as it stood), the house and the lawn's screen from kept pictures; no game runs. Within
 # LAWN_WAKE_AT of the lawn's middle the game is started (and loops its house scene, as before); LAWN_SLEEP_AFTER
@@ -105,9 +110,14 @@ const ROOM := [                     # year, title, retro8's id, the picture's bl
 var screens: Array = []             # of Screen
 var wall_screen: Screen             # screens[0]: the big wall
 var play_screen: Screen             # the one being played (play == Play.SCREEN)
+var asked_screen: Screen            # A pressed on its mark: its game is starting - the pad is picked up when it is on
 var play_index := 0                 # (tests: --play=N, the screen --auto-play plays)
 var floor_shows: Texture2D
 var tries := PackedStringArray()    # (measuring: parts switched off - --x=notrees,noshadow,...)
+var lab: Labyrinth                  # the way in (3D Labyrinth, then its corridor and door)
+var auto_intro := false             # (tests: --auto-intro, the way in walked by itself)
+var pos_given := false
+var hall_bus := -1                  # the hall's sound (the screens' films, the lawn's music): shut out during the way in
 var hands_off := false              # a test run (--quit-after / --shot): no pad, keys or mouse of the owner's are read
 var since_600 := 0                  # (measuring: the clock at frame 600, when everything is up)
 var gpu_ms := 0.0
@@ -193,6 +203,7 @@ func _ready() -> void:
 			auto_play = true
 			play_index = int(a.substr(7))
 		elif a == "--auto-lawn": auto_lawn = true
+		elif a == "--auto-intro": auto_intro = true
 		elif a.begins_with("--stress="): stress_n = int(a.substr(9))
 		elif a.begins_with("--stress-size="): stress_size = a.substr(14)
 		elif a.begins_with("--stress-game="): stress_game = a.substr(14)
@@ -203,6 +214,7 @@ func _ready() -> void:
 		elif a.begins_with("--shot-frame="): shot_frame = int(a.trim_prefix("--shot-frame="))
 		elif a.begins_with("--quit-after="): quit_after = int(a.trim_prefix("--quit-after="))
 		elif a.begins_with("--pos="):
+			pos_given = true
 			var p := a.trim_prefix("--pos=").split(",")
 			player_pos = Vector3(float(p[0]), 0, float(p[1]))
 			if p.size() > 2: yaw = deg_to_rad(float(p[2]))
@@ -212,6 +224,10 @@ func _ready() -> void:
 	# (its intros never skipped: the house scene is an exhibit here)
 	lawn_game = Exhibit.new("hover_bovver_c64_native", LAWN_PORT, ud.path_join("hover_bovver_lawn"), "640x480",
 		PackedStringArray(["--set=skip_intros=off"]))
+	AudioServer.add_bus()
+	hall_bus = AudioServer.bus_count - 1
+	AudioServer.set_bus_name(hall_bus, "Hall")
+	AudioServer.set_bus_send(hall_bus, "Master")
 	_build_hall()
 	_build_screens(ud)
 	_build_lawn()
@@ -234,6 +250,15 @@ func _ready() -> void:
 		add_child(mi)
 	_build_player()
 	_build_hud()
+	# the way in: unless a test put the visitor somewhere (--x=nointro: never)
+	lab = Labyrinth.new()
+	lab.position = Vector3(0, 0, HALL_L / 2.0 + 0.4)
+	add_child(lab)
+	lab.setup(LAB_PORT, ud.path_join("3d_labyrinth_way_in"))
+	lab.into = ENTER_AT
+	lab.auto = auto_intro
+	if not tries.has("nointro") and (auto_intro or not (hands_off or auto_play or auto_lawn or pos_given)):
+		lab.begin()
 	_lawn_wake_or_sleep_at_start()
 	if not auto_play and not auto_lawn and not hands_off:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -276,7 +301,11 @@ func _build_hall() -> void:
 	_box(Vector3(HALL_W, 0.2, HALL_L), Vector3(0, -0.1, 0), floor_material)
 	# white walls
 	_box(Vector3(HALL_W, HALL_H, 0.4), Vector3(0, HALL_H / 2, -HALL_L / 2 - 0.2), white)
-	_box(Vector3(HALL_W, HALL_H, 0.4), Vector3(0, HALL_H / 2, HALL_L / 2 + 0.2), white)
+	# (the back wall, round the door of the way in)
+	var beside := (HALL_W - DOOR_W) / 2.0
+	for sx in [-1.0, 1.0]:
+		_box(Vector3(beside, HALL_H, 0.4), Vector3(sx * (DOOR_W / 2.0 + beside / 2.0), HALL_H / 2, HALL_L / 2 + 0.2), white)
+	_box(Vector3(DOOR_W, HALL_H - DOOR_H, 0.4), Vector3(0, DOOR_H + (HALL_H - DOOR_H) / 2.0, HALL_L / 2 + 0.2), white)
 	_box(Vector3(0.4, HALL_H, HALL_L), Vector3(-HALL_W / 2 - 0.2, HALL_H / 2, 0), white)
 	_box(Vector3(0.4, HALL_H, HALL_L), Vector3(HALL_W / 2 + 0.2, HALL_H / 2, 0), white)
 	# the industrial ceiling: a dark deck, trusses across, ducts along, lamps on tracks
@@ -480,8 +509,6 @@ func _build_screens(ud: String) -> void:
 	wall_screen.big = true
 	wall_screen.w = SCREEN_W
 	wall_screen.h = SCREEN_H
-	wall_screen.wake_at = WAKE_AT
-	wall_screen.sleep_at = SLEEP_AT
 	wall_screen.spot_off = PLAY_SPOT.z - SCREEN_Z
 	if wall_game.begins_with("gridrunner"):
 		wall_screen.year = "1982"
@@ -697,6 +724,7 @@ func _build_lawn_music() -> void:
 	lawn_music.max_distance = 45.0
 	lawn_music.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
 	lawn_music.volume_db = -3.0
+	lawn_music.bus = "Hall"
 	add_child(lawn_music)
 	lawn_music.play()
 	lawn_game.mute_voices = 3
@@ -971,7 +999,7 @@ func _screens_exchange(delta: float, d: int, hz: float) -> void:
 		var wants: bool = s.wants_waking()
 		if wants and awake >= LIVE_MAX and not woke: awake -= _make_room(s)
 		var may := awake < LIVE_MAX and not woke
-		s.upkeep(delta, near, film_ok.has(s), mine, may, play != Play.NONE and not mine)
+		s.upkeep(delta, film_ok.has(s), mine, may, play != Play.NONE and not mine)
 		if wants and not s.exhibit.asleep:
 			woke = true
 			awake += 1
@@ -1013,7 +1041,7 @@ func _make_room(for_screen: Screen) -> int:
 		if play == Play.SCREEN and play_screen == s: continue
 		var sp: Vector3 = s.spot()
 		var dd := Vector2(player_pos.x - sp.x, player_pos.z - sp.z).length()
-		if dd < s.wake_at: continue
+		if s.asked: continue
 		if dd > best_d:
 			best_d = dd
 			best = s
@@ -1195,7 +1223,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		pitch = clampf(pitch - e.relative.y * 0.0022, -1.4, 1.4)
 	elif e is InputEventKey and e.pressed and not e.echo:
 		if e.keycode == KEY_ESCAPE:
-			if play != Play.NONE: _set_play(Play.NONE)
+			if lab.active(): lab.skip()   # (the way in skipped: straight into the hall)
+			elif play != Play.NONE: _set_play(Play.NONE)
 			else: get_tree().quit()
 		elif e.keycode == KEY_F3:
 			show_stats = not show_stats
@@ -1254,12 +1283,24 @@ func _walk(delta: float) -> void:
 	for s in screens:
 		var sp: Vector3 = s.spot()
 		if Vector2(player_pos.x - sp.x, player_pos.z - sp.z).length() < (2.5 if s.big else 1.5): at_screen = s
-	var at_wall := at_screen != null and at_screen.live
 	var on_lawn := lawn.holds(player_pos, 0.3) and lawn_setup == 2
-	if at_wall and (a_now or use):
-		play_screen = at_screen
+	# A on a mark: the game picked up if it is on (within 5 s of the pad being put down), else started - and picked
+	# up when its first pictures come, if the visitor is still there
+	if asked_screen != null and (asked_screen != at_screen or not asked_screen.asked):
+		asked_screen = null
+	if asked_screen != null and asked_screen.live:
+		play_screen = asked_screen
+		asked_screen.asked = false
+		asked_screen = null
 		_set_play(Play.SCREEN)
 		return
+	if at_screen != null and asked_screen == null and (a_now or use):
+		if at_screen.live:
+			play_screen = at_screen
+			_set_play(Play.SCREEN)
+			return
+		at_screen.asked = true
+		asked_screen = at_screen
 	var x_now := _pressed("x", (d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_X)) or Input.is_key_pressed(KEY_F))
 	if on_lawn and lawn_game_on and x_now:
 		lawn_game_on = false
@@ -1268,8 +1309,7 @@ func _walk(delta: float) -> void:
 	if on_lawn and (a_now or use):
 		_set_play(Play.LAWN)
 		return
-	prompt.text = "A (or E): pick up the pad" if at_wall else "" if not on_lawn else "A (or E): carry on mowing      X (or F): a fresh lawn" if lawn_game_on else "A (or E): mow the lawn"
-	if at_screen != null and not at_screen.live: prompt.text = "The game is starting..."
+	prompt.text = ("The game is starting..." if asked_screen != null else "A (or E): play") if at_screen != null else "" if not on_lawn else "A (or E): carry on mowing      X (or F): a fresh lawn" if lawn_game_on else "A (or E): mow the lawn"
 	if lawn.holds(player_pos, 0.3) and lawn_setup != 2: prompt.text = "The lawn is being laid (a minute, the first time)..."
 	if showing: prompt.text = notice
 	var move := Vector2.ZERO
@@ -1304,6 +1344,18 @@ func _process(delta: float) -> void:
 	if frame_count == 600: since_600 = Time.get_ticks_usec()
 	gpu_ms = lerpf(gpu_ms, RenderingServer.viewport_get_measured_render_time_gpu(vp), 0.02)
 	cpu_ms = lerpf(cpu_ms, RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu(), 0.02)
+	if lab.active():
+		_way_in(delta)
+		_exchange(delta)
+		_way_in_view()
+		return
+	if tries.has("ask") and frame_count == 300:   # (tests: A on the mark the visitor stands on)
+		for s in screens:
+			var sp: Vector3 = s.spot()
+			if Vector2(player_pos.x - sp.x, player_pos.z - sp.z).length() < 1.5: s.asked = true
+	if tries.has("putdown") and frame_count == 600 and play == Play.SCREEN:   # (tests: the pad put down - the game closes in 5 s)
+		play_screen.always_live = false
+		_set_play(Play.NONE)
 	_walk(delta)
 	_exchange(delta)
 	if play == Play.LAWN and lawn.scene_lawn != lawn_scene_was and lawn.have_state:
@@ -1337,6 +1389,50 @@ func _process(delta: float) -> void:
 		get_tree().quit()
 
 
+# The way in (labyrinth.gd): its pushes from the pad and keys, the view where it says, the hall's sound behind the door.
+func _way_in(delta: float) -> void:
+	var pads := Input.get_connected_joypads()
+	var d: int = pads[0] if pads.size() > 0 and not hands_off else -1
+	var fwd := Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)
+	var right := Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)
+	var a_now := Input.is_key_pressed(KEY_E) or Input.is_key_pressed(KEY_SPACE)
+	if d >= 0:
+		fwd = fwd or Input.get_joy_axis(d, JOY_AXIS_LEFT_Y) < -0.5 or Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_UP)
+		right = right or Input.get_joy_axis(d, JOY_AXIS_LEFT_X) > 0.5 or Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_RIGHT)
+		a_now = a_now or Input.is_joy_button_pressed(d, JOY_BUTTON_A)
+		if _pressed("skip", Input.is_joy_button_pressed(d, JOY_BUTTON_START)): lab.skip()
+	if hands_off and not auto_intro:
+		fwd = false
+		right = false
+		a_now = false
+	var hz := DisplayServer.screen_get_refresh_rate()
+	lab.step(delta, fwd, right, _pressed("way_in_a", a_now), hz if hz >= 1.0 else 60.0)
+	player_pos = Vector3(lab.view_pos.x, 0, lab.view_pos.z)
+	if not lab.active():   # through the door: the visitor's own feet from here
+		player_pos = ENTER_AT
+		yaw = 0.0
+		pitch = 0.0
+		_begin_move(0.01)
+
+
+func _way_in_view() -> void:
+	camera.position = lab.view_pos
+	camera.rotation = Vector3(0, lab.view_yaw, 0)
+	AudioServer.set_bus_volume_db(hall_bus, lab.hall_db)
+	prompt.text = lab.prompt
+	prompt.modulate.a = 1.0
+	lawn_hud.visible = false
+	stats.visible = show_stats
+	if show_stats: stats.text = _stats_text()
+	frame_count += 1
+	if shot_file != "" and frame_count == shot_frame:
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(shot_file)
+	if quit_after > 0 and frame_count >= quit_after:
+		print(_stats_text())
+		get_tree().quit()
+
+
 func _stress_text() -> String:
 	if stress.size() == 0 or stress_from_usec == 0: return ""
 	var secs := (Time.get_ticks_usec() - stress_from_usec) / 1e6
@@ -1355,7 +1451,7 @@ func _stats_text() -> String:
 	return _stress_text() + ("at %.1f, %.1f   the lawn: %s   the wall: %s\n" % [player_pos.x, player_pos.z, "asleep" if lawn_game.asleep else "awake", _screens_text()]) + "%d fps (%.1f since frame 600)   render: gpu %.2f ms, cpu %.2f ms   lawn music %s   lawn setup %d   lawn take peak %.0f us, glyphs %d, sprite shapes %d, draw calls %d, primitives %d\n%s\n%s" % [
 		Engine.get_frames_per_second(), (frame_count - 600) * 1e6 / maxf(1.0, Time.get_ticks_usec() - since_600) if frame_count > 600 else 0.0, gpu_ms, cpu_ms, ("playing" if lawn_music.playing else "stopped") if lawn_music != null else "none", lawn_setup, dbg_take, lawn.glyphs.size(), lawn.sprite_meshes.size(),
 		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
-		wall.stats_text(), lawn_game.stats_text()]
+		wall.stats_text(), lawn_game.stats_text()] + "\n" + lab.state_text()
 
 
 func _screens_text() -> String:
@@ -1370,5 +1466,6 @@ func _screens_text() -> String:
 
 func _exit_tree() -> void:
 	for s in screens: s.exhibit.close()
+	if lab != null: lab.exhibit.close()
 	lawn_game.close()
 	for e in stress: e.close()

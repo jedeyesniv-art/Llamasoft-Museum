@@ -1,14 +1,16 @@
 # One game on a screen in the hall (2026-12-15: the exhibits list - main.gd keeps them in `screens`): the screen's
 # place, the game program behind it (exhibit.gd), its recorded loop, its sound and its panel.
 #
-# The hall carries two or three running games, so a screen is one of three things:
+# The hall carries two or three running games, so a screen is one of three things (owner's rule, 2026-12-15):
 #   SOUND   nobody near: the loop's SOUND alone, from the screen's place (an arcade's noise as you walk), the
 #           picture standing still where the film was left
 #   FILM    the loop's film plays, its sound put in step with it: only for the few screens main.gd picks (near,
 #           and in front of the visitor - a film costs the hall's frame rate: ten at once, even small, lost a
-#           frame in ten)
-#   LIVE    the visitor at the screen (and the hall has a game to spare - main.gd's say): the real game is started,
-#           its first pictures take the film's place; left alone for SLEEP_AFTER seconds it is closed again
+#           frame in ten). ALWAYS THE FILM, however near, until the visitor starts the game
+#   LIVE    A on the screen's mark (main.gd sets `asked`; standing there starts nothing - walking round the room
+#           would start them all): the real game is started, its first pictures take the film's place and the
+#           pad is picked up. The pad put down (L3): the game is kept STOP_AFTER seconds, for A to pick it
+#           straight up again, then closed - the film again
 # A loop is Museum\loops\<game id>.ogv (record.bat); its sound is taken out of it into <game id>.ogg the first time
 # (Ogg pages copied as they are), so it can play from a point in the room without the film being decoded.
 # A screen without a loop is dark until woken - except one made `always_live` (the big wall with no film yet).
@@ -16,8 +18,7 @@ extends Node3D
 
 const Exhibit := preload("res://exhibit.gd")
 
-const SLEEP_AFTER := 20.0
-const WAKE_DWELL := 0.5             # (walking along a row of screens starts none of them)
+const STOP_AFTER := 5.0              # the pad put down: the game is kept this long, then closed
 
 var game_id := ""
 var title := ""
@@ -25,11 +26,9 @@ var year := ""
 var w := 3.2                        # metres
 var h := 2.4
 var big := false                    # the wall: seats, the room's light, the floor's mirror
-var wake_at := 2.2                  # metres from its mark: nearer for WAKE_DWELL seconds (the big wall: at once),
-                                    # the real game is started (if the hall allows)
-var sleep_at := 7.0                 # ... further than this, nobody playing: it is closed after SLEEP_AFTER
 var film_at := 26.0                 # the film can play within this of the screen (the sound always does)
-var near_for := 0.0                 # seconds the visitor has stood by the mark
+var asked := false                  # the visitor has asked for the game (A on its mark): main.gd picks the pad up when it is on
+var idle := 0.0                     # seconds the game has been on with nobody playing it
 var spot_off := 3.5                 # the mark where the pad is: this far in front
 var cut_black := false              # the picture's black left to the wall (Headbangers Heaven on the white wall)
 
@@ -40,7 +39,6 @@ var sound: AudioStreamPlayer3D      # the loop's sound, here in the room
 var live := false                   # the game's own picture is on the screen
 var always_live := false
 var filming := false
-var away := 0.0
 var length := 0.0                   # the loop's, seconds
 var shown: Texture2D                # what the screen shows now (the mirror in the floor follows the wall's)
 
@@ -135,6 +133,7 @@ func _loop(dir: String) -> void:
 			sound.unit_size = 14.0 if big else 4.0
 			sound.max_distance = 70.0 if big else 30.0
 			sound.panning_strength = 1.4
+			sound.bus = "Hall"         # (main.gd's: the hall's sound, shut behind the door during the way in)
 			add_child(sound)
 			sound.play()
 
@@ -181,28 +180,27 @@ func start_live() -> void:
 	if exhibit.asleep: exhibit.wake()
 
 
-# The visitor wants this game started: by its mark long enough.
+# The visitor wants this game started.
 func wants_waking() -> bool:
-	return exhibit.asleep and (always_live or near_for >= (0.0 if big else WAKE_DWELL))
+	return exhibit.asleep and (always_live or asked)
 
 
-# Once a frame. `near`: the visitor's distance from the mark; `film_ok`: its film may play (main.gd's pick);
-# `playing`: this game is being played; `may_wake`: the hall has a game to spare; `hush`: another game is being played.
-func upkeep(delta: float, near: float, film_ok: bool, playing: bool, may_wake: bool, hush: bool) -> void:
-	near_for = near_for + delta if near < wake_at else -0.001
+# Once a frame. `film_ok`: its film may play (main.gd's pick); `playing`: this game is being played; `may_wake`:
+# the hall has a game to spare; `hush`: another game is being played.
+func upkeep(delta: float, film_ok: bool, playing: bool, may_wake: bool, hush: bool) -> void:
 	if exhibit.asleep:
 		if wants_waking() and may_wake: exhibit.wake()
 	elif not live:
 		if exhibit.taken > 6:   # (the game is up: its picture for the film's)
 			live = true
+			idle = 0.0
 			if film != null: film.paused = true
 			filming = false
 			if sound != null: sound.stream_paused = true
 			_show(exhibit.picture)
 	else:
-		away = away + delta if not playing and near > sleep_at and not always_live else 0.0
-		if away > SLEEP_AFTER and (film != null or not big):
-			sleep()
+		idle = 0.0 if playing or always_live else idle + delta
+		if idle > STOP_AFTER: sleep()
 	if live or film == null:
 		if not live and exhibit.asleep and film == null: _show(exhibit.picture)
 		return
@@ -224,7 +222,8 @@ func upkeep(delta: float, near: float, film_ok: bool, playing: bool, may_wake: b
 
 
 func sleep() -> void:
-	away = 0.0
+	asked = false
+	idle = 0.0
 	exhibit.sleep()
 	live = false
 	if sound != null:

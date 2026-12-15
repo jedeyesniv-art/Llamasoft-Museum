@@ -637,6 +637,8 @@ void SetButtons2(uint16_t b) {
 // Enhanced mode (setting enhanced, the menu's ENHANCED section): off = every addition of ours off - the original look
 // and pace, the laser's slowdown, no run-ahead, the original ship control, no intro skip, the status line cycling,
 // normal input lag, a plain 8-way stick. (The emulated versions: our controls as before.)
+// The museum asks for the original's own pace (the tick's flags bit 6): 3D Labyrinth's view drawn line by line.
+bool g_original_pace = false;
 bool Enhanced() { return !g_ver || !g_ver->native || settings::Str("enhanced", "on") != "off"; }
 bool LowLag() { return Enhanced() && settings::Str("input_lag", "low") != "normal"; }
 // Direct ship control (games8::NativePilot, setting ship_control): the stick's speeds this frame (ReadPad), the
@@ -998,7 +1000,7 @@ void RunFrame() {
       // maze's making (85-98) in no machine time - each view shows whole, at once; the map (99-106, its delays the
       // game's "maps take up time!") and the waits for keys as they were.
       static const std::vector<std::pair<uint16_t, uint16_t>> kLabFree{{2, 26}, {28, 78}, {85, 98}}, kNone;
-      vic20lite::SetFreeLines(Enhanced() && std::string(g_ver->game) == "3d_labyrinth" ? kLabFree : kNone);
+      vic20lite::SetFreeLines(Enhanced() && !g_original_pace && std::string(g_ver->game) == "3d_labyrinth" ? kLabFree : kNone);
     }
     if (g_m && g_ver && g_ver->system == games8::System::C64) {   // (a BASIC game's pass clock: its line - Rox 64)
       uint16_t line = 0;
@@ -3343,9 +3345,32 @@ std::string SlotInfo(const fs::path& dir) {
 //   "C64S", the main loop's pass count (u32: it moves while the game is played), the VIC's registers $D000-$D02F,
 //   the screen's 1000 characters, their 1000 colours, the character set in use (256 x 8 bytes) and the eight
 //   sprites' shapes (64 bytes each) - all as the VIC reads them.
+// A native VIC-20: "V20S", the BASIC line being run (u16; 0xFFxx: none) and three of the program's variables as
+// bytes - PX, PY, DI: 3D Labyrinth's place in its maze and the way it faces (1-4: north, east, south, west; 0: no
+// such variable). The game waits for its keys at line 27: with these the museum knows a step was taken and its
+// view is drawn.
 // Other machines: nothing yet (the picture only).
 void ExhibitState(std::vector<uint8_t>& out) {
   out.clear();
+  if (emu::g_native && emu::IsVic20() && emu::CanPeek()) {
+    const uint32_t magic = 0x53303256;   // "V20S"
+    const uint16_t line = uint16_t(emu::Peek(0x39) | emu::Peek(0x3A) << 8);
+    out.resize(9, 0);
+    std::memcpy(&out[0], &magic, 4);
+    std::memcpy(&out[4], &line, 2);
+    // BASIC's simple variables: 7 bytes each from VARTAB ($2D) to ARYTAB ($2F) - two name bytes, a 5-byte float
+    const uint16_t vars = uint16_t(emu::Peek(0x2D) | emu::Peek(0x2E) << 8), arrays = uint16_t(emu::Peek(0x2F) | emu::Peek(0x30) << 8);
+    static const char kNames[3][3] = {"PX", "PY", "DI"};
+    if (arrays > vars && arrays - vars < 0x2000)
+      for (uint16_t at = vars; at + 7 <= arrays; at = uint16_t(at + 7))
+        for (int k = 0; k < 3; ++k)
+          if (emu::Peek(at) == uint8_t(kNames[k][0]) && emu::Peek(uint16_t(at + 1)) == uint8_t(kNames[k][1])) {
+            const int e = emu::Peek(uint16_t(at + 2));
+            const uint32_t m = uint32_t(emu::Peek(uint16_t(at + 3)) | 0x80) << 24 | uint32_t(emu::Peek(uint16_t(at + 4))) << 16;
+            out[6 + k] = e > 0x80 && e <= 0x88 && !(emu::Peek(uint16_t(at + 3)) & 0x80) ? uint8_t(m >> (32 - (e - 0x80))) : 0;
+          }
+    return;
+  }
   if (!emu::g_native || !emu::g_m || emu::g_m->ops != &emu::kOpsC64) return;
   out.reserve(8 + 0x30 + 2000 + 2048 + 512);
   const uint32_t magic = 0x53343643, passes = c64lite::SyncCount();   // "C64S"
@@ -4073,6 +4098,7 @@ int main(int argc, char** argv) {
     fake_hz = t.hz > 1 ? t.hz : 60;
     exhibit_hold = t.flags & 2;
     exhibit_sound = t.flags & 32;
+    emu::g_original_pace = t.flags & 64;
     if (emu::g_native && emu::g_m->ops == &emu::kOpsC64) c64lite::MuteVoices(uint8_t(t.flags >> 2 & 7));
     const int lc = t.flags >> 8 & 15, sc = t.flags >> 12 & 15;
     if (exhibit_load >= 0 && lc != exhibit_load) exhibit_do = 1;

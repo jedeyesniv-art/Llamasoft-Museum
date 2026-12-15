@@ -117,6 +117,25 @@
   Space projected round the vault (a flat view as one of its seats); then the next room (the remaining 8-bit games).
   Games: Super Deflex, Abductor, Headbangers Heaven (its black left out), Defenda, Laser Zone C64, Metagalactic
   Llamas C64, Attack of the Mutant Camels, Rox 64, Revenge of the Mutant Camels, Hellgate (the list may change).
+- THE WAY IN, a spike (2026-12-15; owner to walk it): src/museum/labyrinth.gd + brick.gdshader. The museum starts
+  inside 3D Labyrinth: the real game (native, the exhibit link, port 47802) over the whole view; the first step
+  forward drawn at the original's pace (the tick's flags bit 6 -> retro8 g_original_pace: no free lines), the next
+  three at once; at the dead end PUSH RIGHT! flashes, and on the push the picture fades into the same corner built
+  in 3D (the game's brown, white lines along the edges and up the walls at each cell, white brick end walls), the
+  view turning right; four smooth steps (one a push) to a door; A opens it and the view goes through into the
+  hall (the back wall has the door's hole; the hall's sound - bus "Hall": the films' sound, the lawn's music - is
+  shut out until the door opens). Esc / Start skips; --auto-intro walks it; a test that places the visitor has none.
+  The game's place: MAZE 11, at 8,4 facing west - four cells to a dead end at 4,4 whose only way on is right
+  (north), a corridor four cells long (found by reading all 18 mazes out of the game's memory: BASIC's M% array).
+  The start is a saved state made the first time by retro8 without a window, its keys by script (START_KEYS).
+  retro8 tells the museum the BASIC line and PX / PY / DI ("V20S" in ExhibitState): a step is counted when the
+  place changes and the game is back at line 27 (its key wait); a held key is one press to the game, so the museum
+  lets it go between steps.
+  Rough / not done: the turn is a cross-fade (the game's perspective is not a real one: each cell a character
+  narrower); the 3D walls carry no graffiti (the game's last view may: the llama); the game's picture has black
+  round it (retro8 shows the screen without its border); the door stays open behind the visitor and the corridor
+  can't be walked back into; "PUSH RIGHT!" and the prompts are in Godot's font, not the VIC's; no sound of our
+  own (the game has none); the first-step drawing takes ~3.5 s and can't be hurried.
 - THE EXHIBITS LIST (2026-12-15, the first step; owner to walk it): src/museum/screen.gd = one game on a screen (its
   place, its Exhibit, its film, its sound, its panel, its mark); main.gd keeps `screens` - the wall first, then ROOM's
   ten on the west side, 4.4 x 3.3 m (owner 2026-12-15: ten on the flowing wall were a lot - four to the outer
@@ -128,6 +147,14 @@
   a film decodes up to a second of it), or LIVE (half a second on its mark starts the game - walking along the row
   starts none; LIVE_MAX = 3 running games, the lawn's among them: the furthest idle one is closed to make room).
   Played like the wall: A / E, the seats, the hall's lights half down.
+  THE RULE (owner 2026-12-15, replacing "half a second on its mark starts the game"): ALWAYS THE FILM, however
+  near, until the visitor presses A on the mark - standing there starts nothing ("you can accidentally start all
+  of them while walking around"); then the real game, the pad picked up when its first pictures come. The pad
+  put down (L3): the game is kept 5 s (Screen.STOP_AFTER) for A to pick it straight up again, then closed - the
+  film again. The big wall the same. The lawn keeps its own rule. Tests: --x=ask (A at frame 300 on the mark
+  stood on), --play=N --x=putdown.
+  A SCRIPT THAT DOES NOT PARSE leaves Godot a blank grey window that never quits: check first, with no window -
+  Godot_..._console.exe --headless --path src/museum --check-only --script res://main.gd.
   FILM SIZE: `record.bat <id> 640 480` for a room screen (override.cfg carries it to Godot's movie writer). Measured
   (4K, facing the row; no picture saved during the run - saving one costs a second): no room 119.8 fps; seven
   960 x 720 films 103.7; ten 640 x 480 films 118.2; six 118.9. All eleven films now are 30 s PLACEHOLDERS by the
