@@ -18,9 +18,9 @@ extends Node3D
 
 const Exhibit := preload("res://exhibit.gd")
 
-# (the game's screen colour as its picture shows it here - the CRT look's richer brown - through the hall's tone
-# mapping: the VIC's own is 107, 56, 27)
-const BROWN := Color8(112, 36, 5)
+# (the game's screen colour: tuned so that, through the hall's tone mapping and crtpp.gdshader, the corridor comes
+# out as the game's own picture shows its brown; the VIC's own is 107, 56, 27)
+const BROWN := Color8(75, 38, 3)
 const CELL := 3.0                    # a maze cell: along the corridor ...
 const WIDE := 3.0                    # ... across it
 const HIGH := 2.7
@@ -45,6 +45,8 @@ var hall_db := 0.0                  # the hall's sound: shut out behind the door
 var into := Vector3.ZERO            # where the view ends up, in the hall (the hall's coordinates)
 
 var layer: CanvasLayer
+var tube: ColorRect                 # our CRT++ look over the 3D corridor, until the door is passed
+var tube_mat: ShaderMaterial
 var over: Control                   # the game's picture over the view
 var push_label: Label
 var door: Node3D
@@ -142,6 +144,18 @@ func _build() -> void:
 	for y in [lw / 2.0, DOOR_H - lw / 2.0, DOOR_H * 0.55]:
 		_box(Vector3(DOOR_W, lw, 0.07), Vector3(-DOOR_W / 2.0, y, 0), white, door)
 	_box(Vector3(0.09, 0.09, 0.16), Vector3(-DOOR_W + 0.2, 1.05, 0), white, door)   # the handle
+	# our CRT++ look over the 3D view (crtpp.gdshader), under the game's picture (which has it already)
+	var tube_layer := CanvasLayer.new()
+	tube_layer.layer = 4
+	add_child(tube_layer)
+	tube = ColorRect.new()
+	tube.set_anchors_preset(Control.PRESET_FULL_RECT)
+	tube.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tube_mat = ShaderMaterial.new()
+	tube_mat.shader = load("res://crtpp.gdshader") as Shader
+	tube.material = tube_mat
+	tube.visible = false
+	tube_layer.add_child(tube)
 	# the game's picture over the view: its border's colour to the edges, the picture whole in the middle
 	layer = CanvasLayer.new()
 	layer.layer = 5
@@ -198,6 +212,8 @@ func begin() -> void:
 	_go(Phase.WAIT)
 	over.visible = true
 	over.modulate.a = 1.0
+	tube.visible = true
+	tube_mat.set_shader_parameter("amount", 1.0)
 	hall_db = -60.0
 
 
@@ -214,6 +230,7 @@ func _go(to: Phase) -> void:
 func _finish() -> void:
 	phase = Phase.DONE
 	over.visible = false
+	tube.visible = false
 	push_label.visible = false
 	prompt = ""
 	hall_db = 0.0
@@ -316,6 +333,8 @@ func step(delta: float, fwd: bool, right: bool, a: bool, hz: float) -> void:
 			var k := smoothstep(0.0, 1.0, clampf(t / 2.6, 0.0, 1.0))
 			var a0 := to_global(Vector3(0, EYE, from_z))
 			view_pos = a0.lerp(into + Vector3(0, 1.7, 0), k)
+			# (the tube's look left behind at the door: gone a metre and a half inside the hall)
+			tube_mat.set_shader_parameter("amount", smoothstep(-1.5, 0.3, to_local(view_pos).z))
 			hall_db = lerpf(-8.0, 0.0, k)
 			if t > 2.6:
 				_finish()

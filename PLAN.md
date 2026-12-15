@@ -131,6 +131,13 @@
   retro8 tells the museum the BASIC line and PX / PY / DI ("V20S" in ExhibitState): a step is counted when the
   place changes and the game is back at line 27 (its key wait); a held key is one press to the game, so the museum
   lets it go between steps.
+  OUR CRT++ LOOK OVER THE 3D CORRIDOR (owner 2026-12-15: "to keep it consistent", until the door):
+  src/museum/crtpp.gdshader, one pass over the finished view (a ColorRect on canvas layer 4, under the game's
+  picture) - src/shaders/crt.frag.hlsl + psy_mix's colour bleed with src/crt.cpp's defaults: 220 scanlines (the
+  VIC's 184 over the picture's share of the height), the grille, halation from the view's own mipmaps, the colour;
+  no trails (they show only where the picture is dark, and it nowhere is). Its `amount` fades to 0 from the door to
+  1.5 m inside the hall. BROWN (75, 38, 3) is tuned so the corridor comes out of the pass as the game's picture
+  shows its brown (146, 46, 5 there; 145, 46, 8 here). A change to the shared CRT defaults needs copying here.
   Rough / not done: the turn is a cross-fade (the game's perspective is not a real one: each cell a character
   narrower); the 3D walls carry no graffiti (the game's last view may: the llama); the game's picture has black
   round it (retro8 shows the screen without its border); the door stays open behind the visitor and the corridor
