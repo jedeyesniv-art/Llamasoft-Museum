@@ -76,3 +76,6 @@ reference/
 /tests/golden/
 /third_party/chips/
 /Game Files/
+
+# The museum spike: Godot itself (4.8, fetched; src/museum is the project)
+/third_party/godot/

@@ -1,5 +1,35 @@
 # The Bootleg Llamasoft Collection - plan
 
+## The museum (owner's idea 2026-12-15) - first spike done, owner to walk it
+- The idea: a 3D museum as a fourth way in (beside Grid / Mosaic / List): a white minimalist hall (Taikang-like:
+  white surfaces, industrial ceiling, flowing walls and columns), the games as giant moving paintings that light the
+  room, exhibits made from the native ports' live state (Hover Bovver's lawn as a floor), a lightsynth wall, VR later.
+  Engine: Godot 4.8 (text scenes, MIT, OpenXR). Order: (1) Gridrunner on a 50-foot screen - DONE; (2) the Hover
+  Bovver floor (live game state); (3) one Neon Rev effect to walk through (uncertain: its feedback layer is flat).
+- Spike 1 (2026-12-15): `museum.bat` -> src/museum (main.gd builds the hall in code for now). retro8 --exhibit=<port>
+  (src/exhibit.*): no window, the museum is its display and pad - a tick per museum refresh (rate + pad, played as an
+  SDL virtual controller: menus and all work), the picture back over local TCP, at first drawn on the CPU (SDL's software
+  renderer; no CRT look). Measured at 120 Hz, 1280x960: the game's work ~0.7 ms, pad to picture ~3.5 ms median, 100%
+  of pictures in the same museum frame while playing. The room's light: 4x3 lamps coloured by the picture's cells;
+  the hall's lamps dim when the pad is picked up.
+- Seats + drift (owner 2026-12-15): picking up the pad drifts the view to a seat, putting it down drifts back. Seats
+  (right stick click / Tab = next; left stick click / E = pad down): Close, Full height (3.5% of the view above and below the
+  picture stays room - the owner's figure), Only the game (the room dark), Balcony, Where you stand. A game that
+  quits (its menu's Quit) is started again by the museum. Owner's pad test to come.
+- CRT++ on the wall (owner 2026-12-15): the exhibit now draws in its hidden window with the CRT shaders (default
+  CRT++ for exhibits; the game's own menu changes it) and the picture is read back from the graphics card, the
+  window never presented (presenting cost a fixed ~3 ms more). At 1280x960: the game's work ~2.7 ms, pad to picture
+  ~5.9 ms median, 97-98% of pictures in the same 120 Hz frame (plain CPU drawing: --exhibit-cpu, ~0.7 ms, 100%).
+  1920x1440 costs ~5.8 ms: too slow this way - a sharper CRT picture needs a shared GPU texture, or the shaders in Godot.
+- The floor (owner 2026-12-15): treated concrete (src/museum/floor.gdshader: grey mottling, trowel streaks, roughness
+  varying; no joints and darker - owner) and half a mirror - the shader bounces the eye's ray to the screen's wall and
+  blurs the picture by roughness and distance (no twin under the floor any more; holds in VR). Only the screen is
+  mirrored, not the walls or columns. To tune: reflect_gain and the albedo's two greys.
+- Not yet: the game's sound comes from retro8 itself (not from the screen's place); no VR; walls are not solid beyond
+  the hall's bounds, columns and the flowing walls; shared memory / in-process hosting instead of TCP; the screen's
+  own CRT look. Found: Gridrunner C64 native takes ~7 ms a frame on its TITLE screen (1.5 ms in play) - pictures
+  there come a museum frame late ~40% of the time; to look at in retro8 (it is the same without the museum).
+
 ## Robustness first, then polish, then porting (owner 2026-12-15)
 - Taken stock 2026-12-15: ~290k lines of our own code, ~15 programs started by the launcher, the shared files copied
   up to 6 times across the folds, little test coverage. Owner's order: (1) the smoke run + the shared kit NOW, (2) back

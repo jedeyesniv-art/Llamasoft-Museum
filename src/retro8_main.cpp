@@ -54,6 +54,7 @@
 #include <vector>
 
 #include "controls.h"
+#include "exhibit.h"
 #include "crt.h"
 #include "crt_menu.h"
 #include "games8.h"
@@ -3463,6 +3464,8 @@ int main(int argc, char** argv) {
   bool headless = false, from_launcher = false;
   int frames = -1, menu_test = 0, winshot_at = -1, win_w = 0, win_h = 0;
   double fake_hz = 0;   // --fake-hz (tests)
+  bool exhibit_cpu = false;   // --exhibit-cpu: the exhibit's picture drawn in memory (no CRT look; no graphics card)
+  int exhibit_port = 0;  // --exhibit=<port>: an exhibit in the museum (exhibit.h) - no window, the museum shows the picture
   struct Shot { int frame; std::string path; };
   int glide_frame = -1, glide_n = 0;
   int pdump0 = -1, pdump1 = -1, pdump_n = 0;   // --picdump
@@ -3521,6 +3524,8 @@ int main(int argc, char** argv) {
     else if (a.rfind("--replay=", 0) == 0) { if (!LoadReplay(val("--replay="))) std::fprintf(stderr, "replay: can't read it\n"); }
     else if (a.rfind("--userdata=", 0) == 0) userdata = val("--userdata=");
     else if (a.rfind("--fake-hz=", 0) == 0) fake_hz = std::atof(val("--fake-hz=").c_str());
+    else if (a == "--exhibit-cpu") exhibit_cpu = true;
+    else if (a.rfind("--exhibit=", 0) == 0) exhibit_port = std::atoi(val("--exhibit=").c_str());
     else if (a.rfind("--winsize=", 0) == 0) std::sscanf(val("--winsize=").c_str(), "%dx%d", &win_w, &win_h);
     else if (a.rfind("--winshot=", 0) == 0) { auto s = frame_file("--winshot="); winshot_at = s.frame; winshot_file = s.path; }
     else if (a.rfind("--shot=", 0) == 0) shots.push_back(frame_file("--shot="));
@@ -3637,6 +3642,8 @@ int main(int argc, char** argv) {
   SDL_SetHint(SDL_HINT_JOYSTICK_ENHANCED_REPORTS, "auto");   // (a Bluetooth DualSense left in its DirectInput
   // mode: SDL's enhanced reports break DirectInput for games without SDL - Gridrunner Revolution - until the
   // pad is switched off; "auto" switches only when rumble etc. is used)
+  // (an exhibit's window is hidden, never focused: its pad - the museum's, a virtual one - counts all the same)
+  if (exhibit_port > 0) SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
   if (!SDL_Init(SDL_INIT_VIDEO | (headless ? 0 : SDL_INIT_AUDIO | SDL_INIT_GAMEPAD))) {
     std::fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
     return 1;
@@ -3879,15 +3886,23 @@ int main(int argc, char** argv) {
     return 0;
   }
 
+  if (exhibit_port > 0 && win_w <= 0) win_w = 1280, win_h = 960;   // (the picture's size on the museum's screen)
   SDL_Window* win = SDL_CreateWindow(g_ver->name, win_w > 0 ? win_w : 1280, win_h > 0 ? win_h : 960,
-                                     SDL_WINDOW_RESIZABLE | (win_w > 0 ? 0 : SDL_WINDOW_HIGH_PIXEL_DENSITY));
-  SDL_Renderer* ren = win ? crt::CreateRenderer(win) : nullptr;
+                                     SDL_WINDOW_RESIZABLE | (win_w > 0 ? 0 : SDL_WINDOW_HIGH_PIXEL_DENSITY) |
+                                         (exhibit_port > 0 ? SDL_WINDOW_HIDDEN : 0));
+  // An exhibit draws in its hidden window as any game does - the CRT looks and all - and the picture is read back
+  // from the graphics card for the museum. --exhibit-cpu: on a surface in memory instead (SDL's software renderer;
+  // no CRT look).
+  SDL_Surface* exhibit_surface =
+      exhibit_port > 0 && exhibit_cpu ? SDL_CreateSurface(win_w, win_h, SDL_PIXELFORMAT_RGBA32) : nullptr;
+  SDL_Renderer* ren = exhibit_surface ? SDL_CreateSoftwareRenderer(exhibit_surface) : win ? crt::CreateRenderer(win) : nullptr;
   if (!ren) { std::fprintf(stderr, "window: %s\n", SDL_GetError()); return 1; }
-  crt::SetModeDefault(1, 2);
-  if (!crt::Init(ren)) std::fprintf(stderr, "crt: unavailable on renderer %s\n", SDL_GetRendererName(ren));
+  crt::SetModeDefault(exhibit_port > 0 ? 2 : 1, 2);   // (the museum's screens: CRT++ unless set otherwise - owner 2026-12-15)
+  if (exhibit_surface) {}
+  else if (!crt::Init(ren)) std::fprintf(stderr, "crt: unavailable on renderer %s\n", SDL_GetRendererName(ren));
   SDL_Texture* crt_scene = nullptr;
   if (settings::Num("fullscreen", 1) != 0 && win_w <= 0) SDL_SetWindowFullscreen(win, true);
-  SDL_SetRenderVSync(ren, settings::Num("vsync", 1) != 0 && fake_hz <= 0 ? 1 : 0);
+  SDL_SetRenderVSync(ren, settings::Num("vsync", 1) != 0 && fake_hz <= 0 && exhibit_port <= 0 ? 1 : 0);
   SDL_HideCursor();
   SDL_Texture* tex = nullptr;
   unsigned tw = 0, th = 0;
@@ -3896,6 +3911,39 @@ int main(int argc, char** argv) {
   if (audio) SDL_ResumeAudioStreamDevice(audio);
   SDL_Gamepad* pad = nullptr;
   bool running = true, prev_back = false;
+  // An exhibit: the museum's pad arrives with its ticks and is played here as a virtual controller - the only one
+  // listened to (the real pad is the museum's: the visitor may be walking with it).
+  SDL_JoystickID exhibit_pad_id = 0;
+  SDL_Joystick* exhibit_pad = nullptr;
+  auto exhibit_tick = [&]() {   // waits for the museum's next refresh; false: the museum is gone
+    exhibit::Tick t;
+    if (!exhibit::WaitTick(&t)) return false;
+    fake_hz = t.hz > 1 ? t.hz : 60;
+    if (exhibit_pad) {
+      const bool playing = t.flags & 1;
+      for (int b = 0; b < SDL_GAMEPAD_BUTTON_COUNT; ++b)
+        SDL_SetJoystickVirtualButton(exhibit_pad, b, playing && (t.buttons >> b & 1));
+      for (int a = 0; a < 6; ++a) {
+        int v = playing ? t.axes[a] : 0;
+        if (a >= SDL_GAMEPAD_AXIS_LEFT_TRIGGER) v = v * 2 - 32768;   // (a virtual trigger rests at the axis's low end)
+        SDL_SetJoystickVirtualAxis(exhibit_pad, a, Sint16(std::clamp(v, -32768, 32767)));
+      }
+    }
+    return true;
+  };
+  if (exhibit_port > 0) {
+    if (!exhibit::Open(exhibit_port)) return 1;
+    SDL_VirtualJoystickDesc desc;
+    SDL_INIT_INTERFACE(&desc);
+    desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+    desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
+    desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+    desc.name = "The museum's controller";
+    exhibit_pad_id = SDL_AttachVirtualJoystick(&desc);
+    exhibit_pad = exhibit_pad_id ? SDL_OpenJoystick(exhibit_pad_id) : nullptr;
+    if (!exhibit_pad) std::fprintf(stderr, "exhibit: no virtual controller (%s)\n", SDL_GetError());
+    if (!exhibit_tick()) running = false;
+  }
   double frame_ns = 1e9 / emu::Fps();   // (again each frame: a restart may change the machine's video standard)
   uint64_t next = SDL_GetTicksNS();
   int frame = 0, presents = 0;
@@ -3910,6 +3958,7 @@ int main(int argc, char** argv) {
   double refresh_hz = 0;
   uint64_t last_present = 0;
   auto set_fullscreen = [&](bool on) {
+    if (exhibit_port > 0) return;
     SDL_SetWindowFullscreen(win, on);
     settings::Save("fullscreen", on ? "1" : "0");
   };
@@ -3933,7 +3982,8 @@ int main(int argc, char** argv) {
     }
     late_waited = false;
     // (the timer's pacing too - 90 Hz, 144 Hz, PAL: with vsync the present still returns at the refresh)
-    if (low_lag && (fake_hz > 0 || settings::Num("vsync", 1) != 0) && refresh_hz > 0 &&
+    // (an exhibit: the museum's tick has just come - nothing to wait for)
+    if (low_lag && !exhibit::On() && (fake_hz > 0 || settings::Num("vsync", 1) != 0) && refresh_hz > 0 &&
         t_presented && !menu::IsOpen()) {
       const double period_ns = 1e9 / refresh_hz;
       const double wait = period_ns - work_ns - late_margin_ns - double(SDL_GetTicksNS() - t_presented);
@@ -3951,6 +4001,8 @@ int main(int argc, char** argv) {
         set_fullscreen(!(SDL_GetWindowFlags(win) & SDL_WINDOW_FULLSCREEN));
       else if (e.type == SDL_EVENT_WINDOW_FOCUS_GAINED) SDL_HideCursor();
       else if (e.type == SDL_EVENT_WINDOW_FOCUS_LOST) SDL_ShowCursor();
+      else if (exhibit_port > 0 && e.type >= SDL_EVENT_JOYSTICK_AXIS_MOTION && e.type < SDL_EVENT_FINGER_DOWN &&
+               e.jdevice.which != exhibit_pad_id) {}   // (an exhibit: only the museum's controller)
       else pads::HandleEvent(e);
     }
     pad = pads::Current();
@@ -4171,7 +4223,7 @@ int main(int argc, char** argv) {
     int ww = 0, wh = 0;
     SDL_GetRenderOutputSize(ren, &ww, &wh);
     crt::LoadSettings();
-    const bool use_crt = crt::Mode() > 0 && ww > 0 && wh > 0 && tex;
+    const bool use_crt = crt::Mode() > 0 && ww > 0 && wh > 0 && tex && !exhibit_surface;
     SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
     SDL_RenderClear(ren);
     if (tex) {
@@ -4223,8 +4275,23 @@ int main(int argc, char** argv) {
     // (the work: a slow one counts at once, a quick one eases the estimate down)
     const double work = double(t_present0 - t_work0);
     work_ns = work > work_ns ? work : work_ns * 0.98 + work * 0.02;
-    SDL_RenderPresent(ren);
-    if (fake_hz > 0) {   // (a display of that refresh: the present returns at its next refresh)
+    if (exhibit::On() && !exhibit_surface) {   // (the museum is the display: the picture goes there)
+      if (SDL_Surface* sf = SDL_RenderReadPixels(ren, nullptr)) {
+        SDL_Surface* out = sf->format == SDL_PIXELFORMAT_RGBA32 ? sf : SDL_ConvertSurface(sf, SDL_PIXELFORMAT_RGBA32);
+        if (out) exhibit::SendFrame(out->pixels, out->w, out->h, out->pitch, uint32_t((SDL_GetTicksNS() - t_work0) / 1000));
+        if (out && out != sf) SDL_DestroySurface(out);
+        SDL_DestroySurface(sf);
+      }
+    }
+    // (an exhibit's hidden window is never shown: reading the picture back has already sent the frame's drawing to
+    // the graphics card - presenting it as well only waits)
+    if (exhibit_port <= 0 || exhibit_surface) SDL_RenderPresent(ren);
+    if (exhibit::On() && exhibit_surface)
+      exhibit::SendFrame(exhibit_surface->pixels, exhibit_surface->w, exhibit_surface->h, exhibit_surface->pitch,
+                         uint32_t((SDL_GetTicksNS() - t_work0) / 1000));
+    if (exhibit_port > 0) {   // (its next refresh: the next tick)
+      if (!exhibit_tick()) running = false;
+    } else if (fake_hz > 0) {   // (a display of that refresh: the present returns at its next refresh)
       static uint64_t fake_next = 0;
       const uint64_t period = uint64_t(1e9 / fake_hz), t = SDL_GetTicksNS();
       if (!fake_next || t > fake_next + period) fake_next = t;

@@ -80,6 +80,18 @@ if [ ! -e "$TP/touchhle/vendor/boost/boost/version.hpp" ]; then   # (dynarmic's;
   rm -rf "$tmp"
 fi
 
+# Godot 4.8 (the museum spike, src/museum): the official Windows build, checked against the release's SHA-512 list
+if [ ! -f "$TP/godot/Godot_v4.8-stable_win64.exe" ]; then
+  mkdir -p "$TP/godot"
+  GD=https://github.com/godotengine/godot/releases/download/4.8-stable
+  curl -sSL -o "$TP/godot/godot.zip" "$GD/Godot_v4.8-stable_win64.exe.zip"
+  curl -sSL -o "$TP/godot/SHA512-SUMS.txt" "$GD/SHA512-SUMS.txt"
+  want="$(grep 'Godot_v4.8-stable_win64.exe.zip' "$TP/godot/SHA512-SUMS.txt" | cut -d' ' -f1)"
+  have="$(sha512sum "$TP/godot/godot.zip" | cut -d' ' -f1)"
+  if [ -n "$want" ] && [ "$want" = "$have" ]; then (cd "$TP/godot" && unzip -o -q godot.zip); else echo "godot: checksum mismatch"; fi
+  rm -f "$TP/godot/godot.zip"
+fi
+
 # mwenge's disassemblies of the games here (and of ones we may add)
 REF="$ROOT/reference"
 fetch_at "$REF/ancipital"                https://github.com/mwenge/ancipital                a357791f483df460425be7996dd0adc3bd5ef442

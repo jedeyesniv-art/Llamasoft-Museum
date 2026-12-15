@@ -234,6 +234,9 @@ Psychedelia and Colourspace came with the Lightsynth Collection (folded in 2026-
   for tests (a plugged-in pad played Defender 2 once).
 - CREDITS (owner 2026-12-15): res/credits.txt is the launcher's credits page (Back > Credits) - a new source, person
   or third-party part goes in it too.
+- THE MUSEUM (owner 2026-12-15, a spike; PLAN.md's top): src/museum = a Godot 4.8 project (third_party/godot, fetched;
+  `museum.bat [game id]`), a game program its exhibit through src/exhibit.* (retro8 --exhibit=<port>). Tests:
+  Godot_..._console.exe --path src/museum -- --auto-play --shot=F.png --shot-frame=N --quit-after=N --userdata=logs\x.
 - GAME FILES (owner 2026-12-15): one folder, "Game Files" (or the setting game_files): the launcher knows each file by
   size + CRC-32 (res/gamefiles.tsv) and hard-links it where its program looks (src/gamefiles.cpp). A new or changed
   game file: `python -I tools/gamefiles.py table` (remakes the table). `tools/gamefiles.py byo OUT`: the

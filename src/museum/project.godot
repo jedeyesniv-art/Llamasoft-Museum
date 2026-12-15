@@ -1,0 +1,24 @@
+; The museum (a spike, 2026-12-15): a hall, one giant screen, a game from retro8.exe on it (src/exhibit.h).
+; Opened with Godot 4.8 (third_party/godot, fetched - not in git).
+
+config_version=5
+
+[application]
+
+config/name="The Llamasoft Museum (spike)"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.8", "Forward Plus")
+run/max_fps=0
+
+[display]
+
+window/size/viewport_width=1920
+window/size/viewport_height=1080
+window/size/mode=3
+window/vsync/vsync_mode=1
+
+[rendering]
+
+renderer/rendering_method="forward_plus"
+anti_aliasing/quality/msaa_3d=2
+lights_and_shadows/positional_shadow/atlas_size=4096

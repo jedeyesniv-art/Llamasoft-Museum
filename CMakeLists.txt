@@ -19,9 +19,12 @@ add_subdirectory("${CMAKE_SOURCE_DIR}/third_party/SDL" "${CMAKE_BINARY_DIR}/sdl"
 # res/utf8.manifest (in a program's sources, merged into its manifest by the linker): its narrow code page is UTF-8 -
 # paths with accents or non-Latin letters work (the Gridrunner Collection's fix, 2026-12-06: a player's report).
 add_library(common STATIC src/menu.cpp src/pixfont.cpp src/controls.cpp src/pads.cpp src/padnames.cpp src/settings.cpp src/volume.cpp
-            src/runlog.cpp src/crt.cpp src/crt_menu.cpp src/radial.cpp)
+            src/runlog.cpp src/crt.cpp src/crt_menu.cpp src/radial.cpp src/exhibit.cpp)
 target_include_directories(common PUBLIC src)
 target_link_libraries(common PUBLIC SDL3::SDL3-static)
+if(WIN32)
+  target_link_libraries(common PUBLIC ws2_32)   # (src/exhibit.cpp: the museum's link)
+endif()
 target_compile_definitions(common PUBLIC _CRT_SECURE_NO_WARNINGS _USE_MATH_DEFINES)
 
 # The native 8-bit ports: our 6502 core (src/native) and its test (Klaus Dormann's functional test, fetched to logs\).
