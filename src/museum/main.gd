@@ -62,6 +62,23 @@ var stress_from_usec := 0
 const WAKE_AT := 13.0               # metres from the wall's mark: nearer, the real game is started
 const SLEEP_AT := 18.0              # ... further for SLEEP_AFTER seconds (nobody playing): the loop again
 const SLEEP_AFTER := 20.0
+# The lawn sleeps too: its floor is drawn from a kept copy of the game's state (the start lawn - or, with a game left
+# paused, that game as it stood), the house and the lawn's screen from kept pictures; no game runs. Within
+# LAWN_WAKE_AT of the lawn's middle the game is started (and loops its house scene, as before); LAWN_SLEEP_AFTER
+# seconds beyond LAWN_SLEEP_AT with nobody mowing it is closed - a paused game saved first (state 2) and loaded
+# again at the next waking. The kept copies are made the first time the lawn is up (the game's userdata folder).
+const LAWN_WAKE_AT := 15.0
+const LAWN_SLEEP_AT := 20.0
+const LAWN_SLEEP_AFTER := 20.0
+var lawn_kept := PackedByteArray()  # the state the sleeping lawn is drawn from
+var lawn_start_kept := PackedByteArray()   # ... the start lawn's
+var lawn_away := 0.0
+var lawn_fresh := false             # the start state just loaded: its lawn is the one to keep
+var lawn_sleep_in := -1             # frames to the sleep (a paused game's save going out first)
+var house_keep: Image               # the house's picture for the sleeping lawn: the scene whole and settled
+var house_most := 0                 # ... the most house cells seen, and for how many frames
+var house_most_frames := 0
+var lawn_screen_keep: Image         # the lawn's screen for it: the start lawn
 var wall_loop: VideoStreamPlayer
 var wall_live := true               # the wall shows the game itself (not the loop)
 var wall_away := 0.0
@@ -203,7 +220,7 @@ func _ready() -> void:
 		wall.asleep = true
 	else:
 		wall.start_process()
-	lawn_game.start_process()
+	_lawn_wake_or_sleep_at_start()
 	if not auto_play and not auto_lawn and shot_file == "":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if auto_play:
@@ -651,7 +668,90 @@ func _lawn_loop_restart() -> void:
 # to the lawn's first moment, which keeps the floor's lawn fresh. A visitor gets state 0: level 1, ready.
 # The first time (no states yet) the museum plays the game there itself: fire until the house shows (saved as
 # state 1) and on until the main loop runs on the lawn (state 0). A minute, once.
+func _lawn_file(name: String) -> String:
+	return lawn_game.userdata.path_join(name)
+
+
+# With the kept copies there, the lawn starts asleep.
+func _lawn_wake_or_sleep_at_start() -> void:
+	var ready := not auto_lawn and not tries.has("noloops") and not tries.has("lawnawake")   # (lawnawake: tests of the going to sleep)
+	for f in ["lawn_start.c64s", "lawn_house.png", "lawn_house.cells", "lawn_screen.png"]:
+		if not FileAccess.file_exists(_lawn_file(f)): ready = false
+	if not FileAccess.file_exists(lawn_game.state_file(0)) or not FileAccess.file_exists(lawn_game.state_file(1)): ready = false
+	if not ready:
+		lawn_game.start_process()
+		return
+	lawn_start_kept = FileAccess.get_file_as_bytes(_lawn_file("lawn_start.c64s"))
+	lawn_kept = lawn_start_kept
+	lawn.set_house_cells(FileAccess.get_file_as_bytes(_lawn_file("lawn_house.cells")))
+	house_keep = Image.load_from_file(_lawn_file("lawn_house.png"))
+	if house_keep != null:
+		house_keep.convert(Image.FORMAT_RGBA8)
+		house_picture.set_image(house_keep)
+	lawn_screen_keep = Image.load_from_file(_lawn_file("lawn_screen.png"))
+	if lawn_screen_keep != null:
+		lawn_screen_keep.convert(Image.FORMAT_RGBA8)
+		lawn_game.picture.set_image(lawn_screen_keep)
+	_house_crop()
+	lawn_game.asleep = true
+
+
+# The kept copies: the start lawn (state 0 as loaded at each waking, before the loop takes the game to the house) and
+# the house (its scene whole and settled); the files written once, while one is missing.
+func _lawn_keep() -> void:
+	# (only from the start state just loaded - that lawn is whole; the loop's own is still being drawn at this frame)
+	if lawn_fresh:
+		lawn_fresh = false
+		lawn_start_kept = lawn_game.state.duplicate()
+		lawn_screen_keep = lawn_game.picture_image.duplicate()
+	if lawn_start_kept.size() == 0 or lawn_screen_keep == null: return
+	if FileAccess.file_exists(_lawn_file("lawn_screen.png")) or lawn.house_cells.size() != 1000 or house_keep == null:
+		return
+	var f := FileAccess.open(_lawn_file("lawn_start.c64s"), FileAccess.WRITE)
+	if f == null: return
+	f.store_buffer(lawn_start_kept)
+	f.close()
+	f = FileAccess.open(_lawn_file("lawn_house.cells"), FileAccess.WRITE)
+	f.store_buffer(lawn.house_cells)
+	f.close()
+	house_keep.save_png(_lawn_file("lawn_house.png"))
+	lawn_screen_keep.save_png(_lawn_file("lawn_screen.png"))
+
+
+# Asleep and awake by where the visitor is.
+func _lawn_sleep_upkeep(delta: float) -> void:
+	var d := Vector2(player_pos.x - LAWN_AT.x, player_pos.z - LAWN_AT.z).length()
+	if lawn_game.asleep:
+		if d < LAWN_WAKE_AT or auto_lawn:
+			lawn_game.wake()
+			lawn_setup = 0
+		return
+	if lawn_sleep_in >= 0:
+		lawn_sleep_in -= 1
+		if lawn_sleep_in < 0:
+			lawn_kept = lawn_game.state.duplicate() if lawn_game_on and lawn_game.state.size() > 0 else lawn_start_kept
+			# (the house whole, not as the loop left it; the screen the start lawn's, or the paused game's as it is)
+			if house_keep != null: house_picture.set_image(house_keep)
+			if not lawn_game_on and lawn_screen_keep != null: lawn_game.picture.set_image(lawn_screen_keep)
+			lawn_game.pic_w = 0
+			lawn_game.sleep()
+			lawn_setup = 0
+		return
+	var can := lawn_setup == 2 and play == Play.NONE and lawn_start_kept.size() > 0 and FileAccess.file_exists(_lawn_file("lawn_screen.png"))
+	lawn_away = lawn_away + delta if can and d > LAWN_SLEEP_AT else 0.0
+	if lawn_away > LAWN_SLEEP_AFTER:
+		lawn_away = 0.0
+		if lawn_game_on:   # (a game left paused: kept for the next waking)
+			lawn_game.slot = 2
+			lawn_game.save_count += 1
+			lawn_sleep_in = 12
+		else:
+			lawn_sleep_in = 0
+
+
 func _lawn_upkeep() -> void:
+	_lawn_sleep_upkeep(get_process_delta_time())
+	if lawn_game.asleep: return
 	if lawn_game.lost:
 		lawn_game.lost = false
 		lawn_setup = 0
@@ -666,6 +766,13 @@ func _lawn_upkeep() -> void:
 			house_picture.set_image(lawn_game.picture_image)
 		else:
 			house_picture.update(lawn_game.picture_image)
+		# (for the sleeping lawn: the scene a second after it is whole)
+		if lawn.n_house_cells > house_most:
+			house_most = lawn.n_house_cells
+			house_most_frames = 0
+		elif lawn.n_house_cells == house_most:
+			house_most_frames += 1
+			if house_most_frames == 120: house_keep = lawn_game.picture_image.duplicate()
 	match lawn_setup:
 		0:
 			lawn_passes = -1
@@ -673,12 +780,18 @@ func _lawn_upkeep() -> void:
 			intro_saved = false
 			setup_wait = 0
 			if lawn_game.seq < 10: return   # (the game takes the counters' first values as they are: a change counts)
-			if FileAccess.file_exists(lawn_game.state_file(0)) and FileAccess.file_exists(lawn_game.state_file(1)):
+			if lawn_game_on and FileAccess.file_exists(lawn_game.state_file(2)):   # (woken with a game paused: it again)
+				lawn_setup = 2
+				lawn_game.slot = 2
+				lawn_game.load_count += 1
+				lawn_game.hold = true
+			elif FileAccess.file_exists(lawn_game.state_file(0)) and FileAccess.file_exists(lawn_game.state_file(1)):
 				lawn_setup = 2
 				lawn_game.slot = 0   # (the lawn first, for the floor; the loop goes to the house from it)
 				lawn_game.load_count += 1
 				lawn_game.hold = false
 				lawn_loop_frames = 0
+				lawn_fresh = true
 			else:
 				lawn_game.hold = false
 				lawn_setup = 1
@@ -711,6 +824,7 @@ func _lawn_upkeep() -> void:
 					_say("A fresh lawn", 3.0)
 			elif not lawn_game_on:
 				lawn_loop_frames = lawn_loop_frames + 1 if lawn.scene_lawn else 0
+				if lawn_loop_frames == 12: _lawn_keep()
 				if lawn_loop_frames > 12: _lawn_loop_restart()
 
 
@@ -862,7 +976,8 @@ func _exchange(delta: float) -> void:
 	lawn.hide_rider = play == Play.LAWN and lawn_view == 0 and pose_t >= 0.6
 	lawn.show_figures = play == Play.LAWN or lawn_game_on
 	var t_take := Time.get_ticks_usec()
-	lawn.take(lawn_game.state, delta)
+	# (asleep, or just woken with no state of its own yet: the kept one)
+	lawn.take(lawn_game.state if lawn_game.state.size() > 0 else lawn_kept, delta)
 	dbg_take = maxf(dbg_take * 0.99, float(Time.get_ticks_usec() - t_take))
 
 
@@ -1151,7 +1266,7 @@ func _stress_text() -> String:
 
 
 func _stats_text() -> String:
-	return _stress_text() + ("at %.1f, %.1f   the wall: %s\n" % [player_pos.x, player_pos.z, "no loop" if wall_loop == null else "its game" if wall_live else "the loop, the game starting" if not wall.asleep else "the loop"]) + "%d fps   render: gpu %.2f ms, cpu %.2f ms   lawn music %s   lawn setup %d   lawn take peak %.0f us, glyphs %d, sprite shapes %d, draw calls %d, primitives %d\n%s\n%s" % [
+	return _stress_text() + ("at %.1f, %.1f   the lawn: %s   the wall: %s\n" % [player_pos.x, player_pos.z, "asleep" if lawn_game.asleep else "awake", "no loop" if wall_loop == null else "its game" if wall_live else "the loop, the game starting" if not wall.asleep else "the loop at %.2f s (the hall %.2f s up)" % [wall_loop.stream_position, Time.get_ticks_msec() / 1000.0]]) + "%d fps   render: gpu %.2f ms, cpu %.2f ms   lawn music %s   lawn setup %d   lawn take peak %.0f us, glyphs %d, sprite shapes %d, draw calls %d, primitives %d\n%s\n%s" % [
 		Engine.get_frames_per_second(), gpu_ms, cpu_ms, ("playing" if lawn_music.playing else "stopped") if lawn_music != null else "none", lawn_setup, dbg_take, lawn.glyphs.size(), lawn.sprite_meshes.size(),
 		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
 		wall.stats_text(), lawn_game.stats_text()]

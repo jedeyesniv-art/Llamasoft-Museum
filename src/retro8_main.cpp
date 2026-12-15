@@ -4276,6 +4276,16 @@ int main(int argc, char** argv) {
         if (now > next + uint64_t(frame_ns * 8)) next = now;
       }
     }
+    // The museum's recorder (the sound going with the pictures): the game's time is the film's, a tick = one film
+    // frame - not this computer's clock (the film is written faster or slower than it plays: the game ran slow in
+    // it, and its sound came short).
+    if (exhibit_sound && fake_hz > 0 && !menu::IsOpen() && !bx_paused && !ml_paused) {
+      static double film_phase = 0;
+      film_phase += emu::Fps() / fake_hz;
+      todo = 0;
+      while (film_phase >= 1.0 && todo < 4) { film_phase -= 1.0; ++todo; }
+      next = now + uint64_t(frame_ns), lock_phase = 0;
+    }
     if (exhibit_hold) todo = 0, next = now, lock_phase = 0;
     g_window_keys = !menu::IsOpen();
     const uint64_t t_emu0 = SDL_GetTicksNS();

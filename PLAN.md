@@ -86,9 +86,26 @@
     in the room, its sound by distance), no game running; within WAKE_AT (13 m) of the mark the game is started
     and its first pictures take the loop's place; SLEEP_AFTER (20 s) beyond SLEEP_AT (18 m) with nobody playing,
     the game is closed and the loop returns. Exhibit.sleep / wake. --x=noloops: no loops.
+  - Owner 2026-12-15: the loop "glitchy, too slow, the sound distorted". The film itself was wrong, not the hall's
+    playing of it: the recorded game kept time by the computer's clock (retro8's timer path: a 50 Hz game on a
+    60 Hz "display") while the film was written at 130% of real time - the game ran slow in it, its sound came
+    short (114 gaps in 25 s). Now a recording's game time is the film's (retro8: with the tick's sound flag, game
+    frames = ticks x game rate / film rate), the film's sound has two frames in hand, and the recorder reports
+    "ran dry N times". The placeholder remade: 2 gaps (the game's own silences). Owner to look and listen.
+    Seen once in the smoke run after: laser_zone_c64@1490 CHANGED (1.67%), SAME when run again alone.
   - Now in Museum\loops: gridrunner_c64_native.ogv, a 30 s PLACEHOLDER by the scripted player (not title to
     title). Not done: the swap at the loop's end (it swaps as soon as the game is up); more than one screen (the
-    wall only - main.gd is still written round one wall and one lawn); the lawn's game still runs all the time.
+    wall only - main.gd is still written round one wall and one lawn).
+  - THE LAWN SLEEPS TOO (2026-12-15; owner's test to come): no game running, the floor drawn from a kept copy of
+    the game's state (the start lawn), the house and the lawn's screen from kept pictures. Within LAWN_WAKE_AT
+    (15 m) of the lawn's middle the game is started (state 0, then the house loop as before); LAWN_SLEEP_AFTER
+    (20 s) beyond LAWN_SLEEP_AT (20 m) with nobody mowing it is closed. A game left paused is saved first (state 2),
+    the floor keeps it as it stood, and the next waking loads it - NOT TESTED (needs the pad). The kept copies
+    (lawn_start.c64s, lawn_house.png / .cells, lawn_screen.png in the lawn game's userdata folder) are made the
+    first time the lawn is up: the lawn from state 0 just loaded (the loop's own lawn is still being drawn when
+    the loop turns back - it is drawn over ~10 game frames), the house a second after its scene is whole (not the
+    last picture: that one is mid-wipe). Tests: --x=lawnawake starts it awake; the stats line says asleep / awake.
+    Both asleep, a far corner of the hall runs no game at all.
 - Not yet: the game's sound comes from retro8 itself (not from the screen's place); no VR; walls are not solid beyond
   the hall's bounds, columns and the flowing walls; shared memory / in-process hosting instead of TCP; the screen's
   own CRT look. Found: Gridrunner C64 native takes ~7 ms a frame on its TITLE screen (1.5 ms in play) - pictures

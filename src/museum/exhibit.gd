@@ -77,6 +77,7 @@ func start_process() -> void:
 func sleep() -> void:
 	asleep = true
 	connected = false
+	state = PackedByteArray()
 	restart_at = -1.0
 	tcp.disconnect_from_host()
 

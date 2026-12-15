@@ -21,6 +21,7 @@ var count := 0
 var t_start := 0
 var step_us := 0
 var due := 0
+var sound_lost := 0
 
 
 func _ready() -> void:
@@ -43,7 +44,7 @@ func _ready() -> void:
 	add_child(view)
 	var gen := AudioStreamGenerator.new()
 	gen.mix_rate = 48000.0
-	gen.buffer_length = 0.25
+	gen.buffer_length = 1.0
 	var player := AudioStreamPlayer.new()
 	player.stream = gen
 	add_child(player)
@@ -54,6 +55,11 @@ func _ready() -> void:
 	while exhibit.pic_w == 0 and Time.get_ticks_msec() < until:
 		_step(20000)
 	exhibit.sound.clear()
+	# two film frames of silence ahead of the game's sound: it comes in the game's frames (50 a second for a PAL
+	# game), the film takes it in its own (60) - with nothing in hand the film ran dry and the sound broke up
+	var lead := PackedVector2Array()
+	lead.resize(1600)
+	playback.push_buffer(lead)
 	t_start = Time.get_ticks_msec()
 
 
@@ -105,11 +111,12 @@ func _process(_delta: float) -> void:
 		frames.resize(n)
 		for i in n:
 			frames[i] = Vector2(s.decode_s16(i * 4) / 32768.0, s.decode_s16(i * 4 + 2) / 32768.0)
-		playback.push_buffer(frames)
+		if not playback.push_buffer(frames): sound_lost += 1
 		s.clear()
 	count += 1
 	if Input.is_key_pressed(KEY_ESCAPE) or (frames_max > 0 and count >= frames_max):
 		print("recorded %d frames in %.1f s (%.0f a second)" % [count, (Time.get_ticks_msec() - t_start) / 1000.0, count * 1000.0 / maxf(1.0, Time.get_ticks_msec() - t_start)])
+		print("the sound: ran dry %d times, %d pieces not taken" % [playback.get_skips(), sound_lost])
 		print("the link: %.2f ms a frame   %s" % [step_us / 1000.0 / count, exhibit.stats_text()])
 		exhibit.close()
 		get_tree().quit()

@@ -52,6 +52,8 @@ var sprite_seen: Array[bool] = []
 var material: StandardMaterial3D
 var hide_rider := false             # first person: the visitor is the rider
 var show_figures := true            # (off while nobody plays: the lawn waits empty)
+var n_house_cells := 0
+var n_lawn_cells := 0
 var scene_lawn := false             # the game is showing a lawn
 var scene_house := false            # ... or the house (the mower being borrowed)
 var figures := {}                   # sprite number -> its block figure
@@ -253,6 +255,8 @@ func take(state: PackedByteArray, delta: float) -> void:
 		var c := state[S_SCREEN + i]
 		if c == 0x73 or c == 0x76 or c == 0x77 or c == 0x7B or c == 0x7C or c == 0x7D: n_lawn += 1
 		elif c >= 0x5A and c <= 0x66: n_house += 1
+	n_house_cells = n_house
+	n_lawn_cells = n_lawn
 	scene_lawn = n_lawn > 60
 	scene_house = n_house > 25
 	if scene_house:
@@ -316,6 +320,19 @@ func take(state: PackedByteArray, delta: float) -> void:
 			if sprite_meshes.size() > 400: sprite_meshes.clear()
 			sprite_meshes[key2] = _sprite_mesh(state, n)
 		sprites[n].mesh = sprite_meshes[key2]
+
+
+# The house scene's cells from a file (the lawn asleep: no game to say).
+func set_house_cells(cells_in: PackedByteArray) -> void:
+	if cells_in.size() != COLS * 25: return
+	house_cells = cells_in
+	house_cells_changed = true
+	house_box = Rect2i()
+	for r in ROWS:
+		for c in COLS:
+			if house_cells[r * COLS + c] != 0:
+				var cell := Rect2i(c, r, 1, 1)
+				house_box = cell if house_box.size.x == 0 else house_box.merge(cell)
 
 
 # Where the rider sits (the hall's coordinates, on the ground): the middle of sprite 0.
