@@ -19,6 +19,8 @@
 #include <cstring>
 #include <string>
 
+#include "../../pshid.h"   // (a PlayStation pad: XInput never sees one)
+
 namespace {
 
 // ---- log ----
@@ -220,12 +222,12 @@ void ReadPad() {
     HMODULE x = LoadLibraryW(L"xinput1_4.dll");
     if (!x) x = LoadLibraryW(L"xinput9_1_0.dll");
     if (x) g_xget = reinterpret_cast<XGetFn>(GetProcAddress(x, "XInputGetState"));
-    if (!g_xget) return;
   }
   g_have_pad = false;
   g_buttons = 0;
   g_lt = g_rt = 0;
-  for (DWORD i = 0; i < 4; ++i) {
+  bool in_use = false;
+  for (DWORD i = 0; g_xget && i < 4; ++i) {
     XPad st{};
     if (g_xget(i, &st) != 0) continue;
     g_have_pad = true;
@@ -233,7 +235,19 @@ void ReadPad() {
     g_rx = st.rx / 32767.f; g_ry = st.ry / 32767.f;
     g_buttons = st.buttons;
     g_lt = st.lt / 255.f; g_rt = st.rt / 255.f;
-    if (std::fabs(g_lx) > 0.3f || std::fabs(g_ly) > 0.3f || st.buttons) break;   // the first pad in use
+    in_use = std::fabs(g_lx) > 0.3f || std::fabs(g_ly) > 0.3f || st.buttons;
+    if (in_use) break;   // the first pad in use
+  }
+  // A PlayStation pad (XInput never sees one: src/pshid.h), when no XInput pad is in use.
+  pshid::Pad ps{};
+  if (!in_use && pshid::Read(&ps) && (!g_have_pad || pshid::InUse(ps))) {
+    static bool said = false;
+    if (!said) said = true, Log("PlayStation pad (HID)\n");
+    g_have_pad = true;
+    g_lx = ps.lx / 32767.f; g_ly = ps.ly / 32767.f;
+    g_rx = ps.rx / 32767.f; g_ry = ps.ry / 32767.f;
+    g_buttons = ps.buttons;
+    g_lt = ps.lt / 255.f; g_rt = ps.rt / 255.f;
   }
 }
 

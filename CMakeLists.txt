@@ -18,7 +18,7 @@ add_subdirectory("${CMAKE_SOURCE_DIR}/third_party/SDL" "${CMAKE_BINARY_DIR}/sdl"
 # The shared pieces every game program uses (from the Tempest Collection).
 # res/utf8.manifest (in a program's sources, merged into its manifest by the linker): its narrow code page is UTF-8 -
 # paths with accents or non-Latin letters work (the Gridrunner Collection's fix, 2026-12-06: a player's report).
-add_library(common STATIC src/menu.cpp src/pixfont.cpp src/controls.cpp src/pads.cpp src/settings.cpp src/volume.cpp
+add_library(common STATIC src/menu.cpp src/pixfont.cpp src/controls.cpp src/pads.cpp src/padnames.cpp src/settings.cpp src/volume.cpp
             src/runlog.cpp src/crt.cpp src/crt_menu.cpp src/radial.cpp)
 target_include_directories(common PUBLIC src)
 target_link_libraries(common PUBLIC SDL3::SDL3-static)

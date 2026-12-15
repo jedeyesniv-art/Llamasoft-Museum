@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "controls.h"
+#include "pads.h"
 #include "pixfont.h"
 #include "settings.h"
 
@@ -377,11 +378,11 @@ void Draw(SDL_Renderer* ren, int w, int h) {
 
   // Help at the bottom (wrapped), under its own faint rule.
   const Kind sel_kind = items[g_sel].kind;
-  const std::string help = g_capture != 0
-      ? "Press the button to bind (Back cancels). A bound button pressed again is removed."
+  const std::string help = pads::Say(g_capture != 0   // (the names on the pad in use: src/padnames.cpp)
+      ? "Press the button to bind ({Back} cancels). A bound button pressed again is removed."
       : sel_kind == Kind::Bind
-      ? "A, then press a button to bind it to this (pressing a bound one again removes it). B / Back closes."
-      : "Up / Down choose. Left / Right change, or fold / open a section. A selects. B / Back closes.";
+      ? "{A}, then press a button to bind it to this (pressing a bound one again removes it). {B} / {Back} closes."
+      : "Up / Down choose. Left / Right change, or fold / open a section. {A} selects. {B} / {Back} closes.");
   auto help_lines = Wrap(help, cols);
   const float help_top = h - pad - float(help_lines.size()) * lh + 2 * u;
   for (size_t k = 0; k < help_lines.size(); ++k)

@@ -18,6 +18,8 @@
 #include <mmsystem.h>
 #include <d2d1.h>
 #include <xinput.h>
+
+#include "../pshid.h"   // (a PlayStation pad: XInput never sees one)
 #include <intrin.h>
 
 #include <algorithm>
@@ -652,6 +654,20 @@ void PollPad() {
       if (g_xinput(i, &st) == ERROR_SUCCESS) got = true, slot = int(i);
   }
   if (!got) slot = -1;
+  // A PlayStation pad (XInput never sees one: src/pshid.h), when no XInput pad is in use.
+  {
+    pshid::Pad ps{};
+    const XINPUT_GAMEPAD& x = st.Gamepad;
+    const bool x_in_use = got && pshid::InUse({x.wButtons, x.bLeftTrigger, x.bRightTrigger, x.sThumbLX, x.sThumbLY,
+                                               x.sThumbRX, x.sThumbRY});
+    if (!x_in_use && pshid::Read(&ps) && (!got || pshid::InUse(ps))) {
+      std::memset(&st, 0, sizeof(st));
+      st.Gamepad.wButtons = ps.buttons;
+      st.Gamepad.bLeftTrigger = ps.lt, st.Gamepad.bRightTrigger = ps.rt;
+      st.Gamepad.sThumbLX = ps.lx, st.Gamepad.sThumbLY = ps.ly, st.Gamepad.sThumbRX = ps.rx, st.Gamepad.sThumbRY = ps.ry;
+      got = true;
+    }
+  }
   // (the pad is for the game in front)
   if (got && (S.hidden || GetForegroundWindow() == g_hwnd)) {
     const XINPUT_GAMEPAD& p = st.Gamepad;

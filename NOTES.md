@@ -1883,6 +1883,30 @@ module, Deflex V's bat and ball, 3D Labyrinth's corridor.
 - Covers: tools/demo_covers.py (Blitzkrieg's from play: its title is a page of text; the Spectrum's framed red).
   Icons: tools/mosaic_icons.py (the bomber; Sid on his grey, as Ratman on his floor; Chico).
 
+## DualSense support (2026-12-15, owner: "DualSense where we can")
+- Reading: every SDL program of ours (launcher, retro8, sgr, llamatron, D2K) already read a DualSense / DualShock 4
+  through SDL (Cross = south = our A, and so on; rumble where a program has it: llamatron, sgr). The two that read
+  XInput only never saw one: pcvm (Deflex / Hover Bovver 2's ptc.dll) and mrvr_helper (Minotaur Rescue VR). Both now
+  read a PlayStation pad straight from HID: src/pshid.h (header only, Windows only; hid.dll / setupapi.dll loaded at
+  run time; a thread reads the reports; DualSense, Edge, DualShock 4, USB and Bluetooth - full and short reports, as
+  SDL's HIDAPI drivers lay them out), used when no XInput pad is in use (a DualSense that Steam Input also shows as
+  an XInput pad is read once). The touchpad's click is Back there too. Decoding checked against made-up reports of
+  each layout (no PlayStation pad here): the owner's test with a real one to come.
+- The names shown: src/padnames.cpp (in `common`; D2K builds it too): pads::Say fills {A} {B} {X} {Y} {LB} {RB} {LT}
+  {RT} {LS} {RS} {START} / {Start} {BACK} / {Back} with the names on the pad used last (pads::Track; HandleEvent
+  calls it): PlayStation - the face symbols (pixfont \x03..\x06: cross, circle, square, triangle), L1 R1 L2 R2 L3
+  R3, OPTIONS, CREATE; Nintendo - by what is printed (south is B), L R ZL ZR + -; else Xbox's. Setting button_names
+  (auto | xbox | playstation | nintendo) forces one (tests: --set=button_names=playstation). Through it: the menu's
+  help, labels, values, titles and Buttons rows (controls::ButtonName / ButtonsFor), the launcher's hint line,
+  shelf bar, version line and messages, retro8's Deflex side helpers, pause line and Batalyx ring, D2K's menu help.
+  llamatron's blmenu (make_blmenu.py) takes its names from its own remap::UiText through blmenu::SetSay - and its
+  PlayStation glyphs (glyphs.h \x01..\x06) are now turned into pixfont's: they were drawn as the menu's section
+  arrows before.
+- Not changed: the game screens we rewrite in the machines' own fonts (Hover Bovver's "X OR F1", Batalyx's rows,
+  Metagalactic Llamas', Mama Llama's tips) keep Xbox letters - those fonts have no PlayStation symbols. The Tempest /
+  Lightsynth / Gridrunner-PC programs (their originals; GR2018's mods already read a DualSense: dualsense_glfw.h),
+  touchHLE (SDL2 reads it), the Steam games (Steam Input).
+
 ## Master volume for every game (2026-12-15, owner: "yes let's do master volume now")
 - One source: the launcher's menu, SOUND: "Master volume (every game)" (master_volume, 0-150%) and "Even out the
   games' loudness" (even_loudness), in userdata\launcher_settings.txt. How each program gets them:

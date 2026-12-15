@@ -32,18 +32,22 @@ h = must(h, "void SetSlotInfo(std::function<std::string()> f);",
          "  std::function<void(int, int)> assign;\n"
          "  std::function<void()> reset;\n"
          "};\n"
-         "void SetBinds(BindsApi api);")
+         "void SetBinds(BindsApi api);\n"
+         "// (llamatron) The buttons' names in texts ({A}, {LB}, ...: src/pads.h Say), as its remap names them.\n"
+         "void SetSay(std::function<std::string(const std::string&)> say);")
 
 # --- implementation
 c = must(c, "// menu.cpp - see menu.h.", "// blmenu.cpp - see blmenu.h (src/menu.cpp for llamatron.exe; KEEP ALIKE). menu.cpp:")
 c = must(c, '#include "menu.h"', '#include "blmenu.h"')
-c = must(c, '#include "controls.h"\n#include "pixfont.h"\n#include "settings.h"\n',
+c = must(c, '#include "controls.h"\n#include "pads.h"\n#include "pixfont.h"\n#include "settings.h"\n',
          '#include <functional>\n#include <string>\n\n#include "../pixfont.h"   // (src/pixfont: the shared kit)\n')
 c = must(c, "namespace menu {\nnamespace {\n", """namespace blmenu {
 namespace {
 // (llamatron) the settings store and the Buttons rows, set by the panel (settings_menu.cpp)
 std::function<std::string(const std::string&)> g_get;
 std::function<void(const std::string&, const std::string&)> g_set;
+std::function<std::string(const std::string&)> g_say;   // {A} and the like: its remap's names
+std::string Say(const std::string& s) { return g_say ? g_say(s) : s; }
 BindsApi g_binds;
 std::string SStr(const std::string& key, const std::string& def) {
   const std::string v = g_get ? g_get(key) : std::string();
@@ -84,7 +88,9 @@ c = must(c, "void Page::Sub(const std::string& label) {", """Item* Page::Info(co
 }
 
 void Page::Sub(const std::string& label) {""")
-c = must(c, "}  // namespace menu", "}  // namespace blmenu")
+c = c.replace("pads::Say(", "Say(")
+assert "pads::" not in c
+c = must(c, "}  // namespace menu", "void SetSay(std::function<std::string(const std::string&)> say) { g_say = std::move(say); }   // (llamatron)\n\n}  // namespace blmenu")
 open(root + "/src/atari/blmenu.h", "w", encoding="utf-8").write(h)
 open(root + "/src/atari/blmenu.cpp", "w", encoding="utf-8").write(c)
 print("ok")

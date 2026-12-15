@@ -22,7 +22,7 @@ void Setup(const std::vector<FnDef>& fns, const int (&defaults)[kButtonCount]);
 int FnCount();                     // including "none"
 
 const char* FnName(int f);
-const char* ButtonName(int b);     // shown name ("RT")
+std::string ButtonName(int b);     // shown name, as printed on the pad in use ("RT", "R2")
 int FnOf(int button);
 std::string ButtonsFor(int f);     // "X, LT, RT" or "-"
 uint32_t Held(SDL_Gamepad* pad);   // bit per button

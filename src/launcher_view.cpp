@@ -6,6 +6,7 @@
 #include "launcher_view.h"
 #include "collection.h"
 
+#include "pads.h"
 #include "pixfont.h"
 
 #include <algorithm>
@@ -325,9 +326,10 @@ void Glow(float x0, float y0, float x1, float y1, float width, Col c, float a, f
 }
 
 // Pixel text (pixfont); unit = one font pixel.
-float TextWidth(const std::string& s, float unit) { return pixfont::TextWidth(s, unit); }
+// {A}, {LB} and the like: the buttons' names on the pad in use (pads::Say).
+float TextWidth(const std::string& s, float unit) { return pixfont::TextWidth(pads::Say(s), unit); }
 void Text(const std::string& str, float x, float y, float unit, Col c, float a, int align = 0, float glow = 1.f) {
-  pixfont::Text(g_ren, str, x, y, unit, {c.r, c.g, c.b}, a, align, glow);
+  pixfont::Text(g_ren, pads::Say(str), x, y, unit, {c.r, c.g, c.b}, a, align, glow);
 }
 
 // ---- backgrounds ----
@@ -589,7 +591,7 @@ static std::string g_filter_note;
 void SetFilterNote(const std::string& note) { g_filter_note = note; }
 static bool g_b_clears = false;
 void SetBClears(bool clears) { g_b_clears = clears; }
-static const char* BHint() { return g_b_clears ? "B  ALL GAMES" : "B  QUIT"; }
+static const char* BHint() { return g_b_clears ? "{B}  ALL GAMES" : "{B}  QUIT"; }
 static std::string g_jump_hint = "YEAR";
 void SetJumpHint(const std::string& what) { g_jump_hint = what; }
 void SetMotion(float k) { g_motion = std::clamp(k, 0.f, 1.f); }
@@ -625,8 +627,8 @@ void ShelfBar(float y, Col ac) {
   }
   const Col hint{120 / 255.f, 200 / 255.f, 1};
   if (x_min > x_max) return;
-  Text("LB", x_min - u * 8, y, su, hint, 0.8f, 1, 0.3f);
-  Text("RB", x_max + u * 8, y, su, hint, 0.8f, -1, 0.3f);
+  Text("{LB}", x_min - u * 8, y, su, hint, 0.8f, 1, 0.3f);
+  Text("{RB}", x_max + u * 8, y, su, hint, 0.8f, -1, 0.3f);
 }
 
 // The list view: the titles down the left under their year headings, the game in focus on the right - its cover,
@@ -757,7 +759,7 @@ void ListBody(int sel, float dt, const std::string& message) {
   }
   if (!e.variant_name.empty()) {   // the version A starts (X: the next)
     ty += iu * 4;
-    const std::string v = "X  " + e.variant_name;
+    const std::string v = "{X}  " + e.variant_name;
     Text(v, ix, ty, fit(v, u * 0.9f, iw), {1, 1, 1}, 1, -1, 0.8f);
     ty += u * 0.9f * 10;
     Text(e.variant_count, ix, ty, iu * 0.85f, dim, 0.8f, -1, 0.2f);
@@ -831,10 +833,10 @@ void ListBody(int sel, float dt, const std::string& message) {
   Text(collection::kNameUpper, w / 2, h * 0.03f, u * 1.2f, gold, 1);
   ShelfBar(h * 0.078f, ac);
   std::string hints = "^ v  CHOOSE     < >  " + g_jump_hint;
-  if (!e.variant_name.empty()) hints += "     X  VERSION";
-  hints += "     A  " + e.action;
-  if (e.can_favourite) hints += e.favourite ? "     Y  UNFAVOURITE" : "     Y  FAVOURITE";
-  hints += "     LB RB  SHELF     LT RT  VIEW     START  FILTER     BACK  SETTINGS     ";
+  if (!e.variant_name.empty()) hints += "     {X}  VERSION";
+  hints += "     {A}  " + e.action;
+  if (e.can_favourite) hints += e.favourite ? "     {Y}  UNFAVOURITE" : "     {Y}  FAVOURITE";
+  hints += "     {LB} {RB}  SHELF     {LT} {RT}  VIEW     {START}  FILTER     {BACK}  SETTINGS     ";
   hints += BHint();
   Text(hints, w / 2, h - h * 0.035f, fit(hints, u * 0.8f, w * 0.96f), hint_col, 0.8f);
 }
@@ -862,7 +864,7 @@ void InfoBand(int sel, const std::string& message) {
   // right: the version (X), the status, the setup help
   float ry = by + u * 2;
   if (!e.variant_name.empty()) {
-    const std::string v = "X  " + e.variant_name;
+    const std::string v = "{X}  " + e.variant_name;
     Text(v, bx1, ry, fit(v, u * 1.0f, (bx1 - bx0) * 0.38f), {1, 1, 1}, 1, 1, 0.8f);
     ry += u * 11;
     Text(e.variant_count, bx1, ry, u * 0.6f, dim, 0.8f, 1, 0.2f);
@@ -969,10 +971,10 @@ void GridBody(int sel, float dt, const std::string& message) {
 
   InfoBand(sel, message);
   std::string hints = "^ v < >  CHOOSE";
-  if (!e.variant_name.empty()) hints += "     X  VERSION";
-  hints += "     A  " + e.action;
-  if (e.can_favourite) hints += e.favourite ? "     Y  UNFAVOURITE" : "     Y  FAVOURITE";
-  hints += "     LB RB  SHELF     LT RT  VIEW     START  FILTER     BACK  SETTINGS     ";
+  if (!e.variant_name.empty()) hints += "     {X}  VERSION";
+  hints += "     {A}  " + e.action;
+  if (e.can_favourite) hints += e.favourite ? "     {Y}  UNFAVOURITE" : "     {Y}  FAVOURITE";
+  hints += "     {LB} {RB}  SHELF     {LT} {RT}  VIEW     {START}  FILTER     {BACK}  SETTINGS     ";
   hints += BHint();
   Text(hints, w / 2, h - h * 0.035f, fit(hints, u * 0.8f, w * 0.96f), {120 / 255.f, 200 / 255.f, 1}, 0.8f);
 }
@@ -1072,10 +1074,10 @@ void MosaicBody(int sel, float dt, const std::string& message) {
   }
   InfoBand(sel, message);
   std::string hints = "^ v < >  CHOOSE";
-  if (!e.variant_name.empty()) hints += "     X  VERSION";
-  hints += "     A  " + e.action;
-  if (e.can_favourite) hints += e.favourite ? "     Y  UNFAVOURITE" : "     Y  FAVOURITE";
-  hints += "     LB RB  SHELF     LT RT  VIEW     START  FILTER     BACK  SETTINGS     ";
+  if (!e.variant_name.empty()) hints += "     {X}  VERSION";
+  hints += "     {A}  " + e.action;
+  if (e.can_favourite) hints += e.favourite ? "     {Y}  UNFAVOURITE" : "     {Y}  FAVOURITE";
+  hints += "     {LB} {RB}  SHELF     {LT} {RT}  VIEW     {START}  FILTER     {BACK}  SETTINGS     ";
   hints += BHint();
   Text(hints, w / 2, h - h * 0.035f, fit(hints, u * 0.8f, w * 0.96f), {120 / 255.f, 200 / 255.f, 1}, 0.8f);
 }
@@ -1178,10 +1180,10 @@ void StripBody(int sel, const std::string& message) {
     Fill(w / 2 + (i - (n - 1) / 2.f) * u * 7 - s / 2, h * 0.11f - s / 2, s, s,
          i == sel ? StyleOf(g_entries[i].id).accent : Col{1, 1, 1}, i == sel ? 1.f : 0.25f);
   }
-  std::string hints = e.variant.empty() ? "< >  CHOOSE     A  " + e.action
-                                         : "< >  CHOOSE     X  VERSION     A  " + e.action;
-  if (e.can_favourite) hints += e.favourite ? "     Y  UNFAVOURITE" : "     Y  FAVOURITE";
-  hints += "     LT RT  VIEW     START  FILTER     BACK  SETTINGS     ";
+  std::string hints = e.variant.empty() ? "< >  CHOOSE     {A}  " + e.action
+                                         : "< >  CHOOSE     {X}  VERSION     {A}  " + e.action;
+  if (e.can_favourite) hints += e.favourite ? "     {Y}  UNFAVOURITE" : "     {Y}  FAVOURITE";
+  hints += "     {LT} {RT}  VIEW     {START}  FILTER     {BACK}  SETTINGS     ";
   hints += BHint();
   Text(hints,
        w / 2, h - h * 0.04f, u * 0.8f, {120 / 255.f, 200 / 255.f, 1}, 0.8f);

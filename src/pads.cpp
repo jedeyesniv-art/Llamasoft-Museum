@@ -33,6 +33,7 @@ SDL_Gamepad* ById(SDL_JoystickID id) {
 }  // namespace
 
 void HandleEvent(const SDL_Event& e) {
+  Track(e);   // (padnames.cpp: the names shown follow the pad used last too)
   switch (e.type) {
     case SDL_EVENT_GAMEPAD_ADDED:
       if (!ById(e.gdevice.which))
@@ -42,6 +43,7 @@ void HandleEvent(const SDL_Event& e) {
         }
       break;
     case SDL_EVENT_GAMEPAD_REMOVED:
+      if (g_active == e.gdevice.which) g_active = 0;
       for (size_t k = 0; k < g_open.size(); ++k)
         if (SDL_GetGamepadID(g_open[k]) == e.gdevice.which) {
           std::fprintf(stderr, "controller disconnected: %s\n", Name(g_open[k]).c_str());
@@ -49,7 +51,6 @@ void HandleEvent(const SDL_Event& e) {
           g_open.erase(g_open.begin() + k);
           break;
         }
-      if (g_active == e.gdevice.which) g_active = 0;
       break;
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
       if (!g_hold || !g_active) g_active = e.gbutton.which;
@@ -116,3 +117,4 @@ void FillChoice(menu::Item& item) {
 }
 
 }  // namespace pads
+

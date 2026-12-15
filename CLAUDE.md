@@ -232,8 +232,9 @@ Psychedelia and Colourspace came with the Lightsynth Collection (folded in 2026-
   picture) / NEW. Run it after any change to shared code, and before a commit. A new game or tile needs a check
   there (or a SKIP reason): the run reports UNCOVERED tiles (llamasoft.exe --list-tiles). Real pads are switched off
   for tests (a plugged-in pad played Defender 2 once).
-- THE SHARED KIT (owner 2026-12-15): src/ settings, runlog, pixfont, controls, pads, crt, crt_menu, menu, volume (the
-  `common` library). Code maintained here uses it, not copies: D2K now builds src/settings, runlog, pixfont, controls,
+- THE SHARED KIT (owner 2026-12-15): src/ settings, runlog, pixfont, controls, pads (+ padnames: pads::Say, the button
+  names on the pad in use - write {A} / {LB} / {START} in on-screen text), crt, crt_menu, menu, volume (the
+  `common` library). src/pshid.h: a PlayStation pad from HID for our XInput-only Windows helpers. Code maintained here uses it, not copies: D2K now builds src/settings, runlog, pixfont, controls,
   crt (its own menu, crt_menu and volume still: they differ); llamatron builds src/pixfont, and blmenu is made from
   src/menu by tools/atari/make_blmenu.py. Tempest / Lightsynth / Gridrunner-PC keep their own copies (synced from
   their originals). New code: no new copies of these; keep it portable (no new windows.h outside Windows-only

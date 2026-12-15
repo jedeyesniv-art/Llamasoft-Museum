@@ -1,6 +1,7 @@
 // controls.cpp - see controls.h.
 #include "controls.h"
 
+#include "pads.h"
 #include "settings.h"
 
 namespace controls {
@@ -12,8 +13,9 @@ struct Button {
 };
 
 const Button kButtons[kButtonCount] = {
-    {"a", "A"},   {"b", "B"},   {"x", "X"},   {"y", "Y"},         {"lb", "LB"},           {"rb", "RB"},
-    {"lt", "LT"}, {"rt", "RT"}, {"start", "Start"}, {"ls", "L-stick click"}, {"rs", "R-stick click"},
+    // (names as pads::Say tokens: as printed on the pad in use)
+    {"a", "{A}"},   {"b", "{B}"},   {"x", "{X}"},   {"y", "{Y}"},         {"lb", "{LB}"},           {"rb", "{RB}"},
+    {"lt", "{LT}"}, {"rt", "{RT}"}, {"start", "{Start}"}, {"ls", "{Ls}"}, {"rs", "{Rs}"},
 };
 
 std::vector<FnDef> g_fns = {{"none", "None"}};
@@ -31,7 +33,7 @@ void Setup(const std::vector<FnDef>& fns, const int (&defaults)[kButtonCount]) {
 
 int FnCount() { return int(g_fns.size()); }
 const char* FnName(int f) { return f >= 0 && f < FnCount() ? g_fns[f].name : "?"; }
-const char* ButtonName(int b) { return kButtons[b].name; }
+std::string ButtonName(int b) { return pads::Say(kButtons[b].name); }
 
 int FnOf(int b) {
   std::string v = settings::Str(Key(b), g_fns[g_defaults[b]].key);
@@ -44,7 +46,7 @@ std::string ButtonsFor(int f) {
   std::string out;
   for (int b = 0; b < kButtonCount; ++b)
     if (FnOf(b) == f) out += (out.empty() ? "" : ", ") + std::string(kButtons[b].name);
-  return out.empty() ? "-" : out;
+  return out.empty() ? "-" : pads::Say(out);
 }
 
 uint32_t Held(SDL_Gamepad* pad) {

@@ -107,6 +107,8 @@ struct BindsApi {
   std::function<void()> reset;
 };
 void SetBinds(BindsApi api);
+// (llamatron) The buttons' names in texts ({A}, {LB}, ...: src/pads.h Say), as its remap names them.
+void SetSay(std::function<std::string(const std::string&)> say);
 
 // A short message drawn over the game for a moment (e.g. "Camera: fixed").
 void Toast(const std::string& text, uint64_t now_ns);

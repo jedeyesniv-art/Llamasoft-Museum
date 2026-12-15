@@ -61,6 +61,7 @@
 #include "launcher_sound.h"
 #include "launcher_view.h"
 #include "menu.h"
+#include "pads.h"
 #include "minotaur/minotaur.h"
 #include "minotaur/mrvr/mrvr.h"
 #include "lightsynth/ls_tiles.h"
@@ -1011,7 +1012,7 @@ std::vector<Game> MakeGames(const fs::path& base) {
       if (gone) {
         x.status = "program not found";
         x.help = {"The program chosen for it is gone:", "    " + PathUtf8(own),
-                  "Choose it again (or use Steam again) in the settings: Back."};
+                  "Choose it again (or use Steam again) in the settings: {Back}."};
       } else if (!own.empty()) {   // from elsewhere: the launcher runs it itself
         x.exe = own;
         x.detail = catalogue::Detail(x.id);   // (not through Steam)
@@ -1025,7 +1026,7 @@ std::vector<Game> MakeGames(const fs::path& base) {
         x.help = {std::string("Buy and install it in Steam (A opens its store page)."),
                   h ? "Then come back here: the launcher sets it up each time it starts it."
                     : "Then come back here: the launcher starts it through Steam."};
-        if (h) x.help.push_back("Have it from elsewhere? Back > settings > choose its program.");
+        if (h) x.help.push_back("Have it from elsewhere? {Back} > settings > choose its program.");
       } else if (h && !HaveHelpers(*h, base)) {
         x.status = "helper missing";
         x.help = HelperMissing(*h);
@@ -1240,7 +1241,7 @@ std::vector<lview::Entry> ViewEntries(const std::vector<Game>& games, const fs::
     }
     if (g.kind == Kind::Link) {
       e.machines = "GITHUB";
-      e.info = {"", "FREE ON GITHUB", "A OPENS THE PAGE"};
+      e.info = {"", "FREE ON GITHUB", "{A} OPENS THE PAGE"};
     }
     out.push_back(e);
   }
@@ -1771,8 +1772,8 @@ int main(int argc, char** argv) {
     shortcut = steamsc::Find(lwin::SteamRoots(), self_exe.filename().wstring());
     std::string hint;
     if (!shortcut.config.empty() && fs::exists(steam_art)) {
-      if (shortcut.found) hint = "Y  STEAM ART";
-      else if (!lwin::UnderWine()) hint = "Y  ADD TO STEAM";
+      if (shortcut.found) hint = "{Y}  STEAM ART";
+      else if (!lwin::UnderWine()) hint = "{Y}  ADD TO STEAM";
     }
     (void)hint;   // (Add to Steam is in the Back menu now: no hint on the picker)
     lview::SetExtraHint("");
@@ -1799,7 +1800,7 @@ int main(int argc, char** argv) {
       const uint64_t now = SDL_GetTicksNS();
       if (now > steam_confirm_until) {
         steam_confirm_until = now + 6000000000ull;
-        message = "Steam closes for a moment to add it - choose Add to Steam again (Back)";
+        message = "Steam closes for a moment to add it - choose Add to Steam again ({Back})";
         return;
       }
       steam_confirm_until = 0;
@@ -1994,7 +1995,7 @@ int main(int argc, char** argv) {
         ->def_value = "1";
     p.Header("LAUNCHER");
     p.Button("Fullscreen", menu::kToggleFullscreen);
-    p.Choice("View (LT / RT)", "view", {"grid", "mosaic", "list", "strip"}, {"Grid", "Mosaic", "List", "Strip of covers"});
+    p.Choice("View ({LT} / {RT})", "view", {"grid", "mosaic", "list", "strip"}, {"Grid", "Mosaic", "List", "Strip of covers"});
     // Add to Steam (was Y; owner 2026-12-14: used once, so here): this program as a non-Steam game, or its art again
     if (!shortcut.config.empty() && fs::exists(steam_art) && (shortcut.found || !lwin::UnderWine()))
       p.Button(shortcut.found ? "Steam library art again" : "Add the collection to Steam", kAddToSteam, true);
@@ -2025,13 +2026,13 @@ int main(int argc, char** argv) {
     menu::SetAccent(1.f, 190 / 255.f, 60 / 255.f);
     menu::SetPausedNote(false);
     menu::Page p;
-    p.Button("Done (Start)", menu::kClose, true);
+    p.Button("Done ({Start})", menu::kClose, true);
     p.Header("SHOW");
     {
       std::vector<std::string> v, n;
       for (const Shelf& s : shelves)
         if (s.key != "fav" || !Favourites().empty()) v.push_back(s.key), n.push_back(s.name);
-      p.Choice("Shelf (LB / RB)", "shelf", v, n);
+      p.Choice("Shelf ({LB} / {RB})", "shelf", v, n);
     }
     {   // the series and decades the catalogue has
       std::vector<std::string> v{""}, n{"Any"};
@@ -2052,10 +2053,10 @@ int main(int argc, char** argv) {
     p.Choice("Hide games that can't start here", "hide_missing", {"0", "1"}, {"Off", "On"});
     p.Header("ORDER");
     p.Choice("Sort by", "sort", {std::begin(kSorts), std::end(kSorts)}, {std::begin(kSortNames), std::end(kSortNames)});
-    p.Choice("View (LT / RT)", "view", {"grid", "mosaic", "list", "strip"}, {"Grid", "Mosaic", "List", "Strip of covers"});
+    p.Choice("View ({LT} / {RT})", "view", {"grid", "mosaic", "list", "strip"}, {"Grid", "Mosaic", "List", "Strip of covers"});
     p.Header("");
     p.Button("Clear the filter and sort", kClearFilter);
-    menu::SetPage("FILTER AND SORT - START CLOSES", std::move(p));
+    menu::SetPage("FILTER AND SORT - {START} CLOSES", std::move(p));
   };
   auto open_filter = [&] {
     install_filter_menu();
@@ -2071,7 +2072,7 @@ int main(int argc, char** argv) {
     p.Button("Resume", menu::kClose, true);
     if (const minotaur::Game* m = minotaur::Find(g.id)) {   // (touchHLE --launcher-menu: Back is ours; F7 is the game's)
       menu::SetAccent(1.f, 170 / 255.f, 60 / 255.f);
-      p.Button("The game's Back (pause: exit - title: quit)", kGameBack, true);
+      p.Button("The game's {Back} (pause: exit - title: quit)", kGameBack, true);
       p.Button("Restart the game (applies the settings)", kGameRestart, true);
       minotaur::AddSettings(p, *m);
       p.Header("");
@@ -2491,6 +2492,7 @@ int main(int argc, char** argv) {
     };
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
+      pads::Track(e);   // (the button names shown: the pad used last)
       const bool live = SDL_GetTicksNS() >= ignore_until && (e.type == SDL_EVENT_KEY_DOWN ? focused : pad_ours);
       const bool key = e.type == SDL_EVENT_KEY_DOWN && live, btn = e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && live;
       const SDL_Scancode sc = key ? e.key.scancode : SDL_SCANCODE_UNKNOWN;

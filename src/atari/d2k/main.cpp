@@ -39,6 +39,7 @@
 #include "host.h"
 #include "jagsurvey.h"
 #include "menu.h"
+#include "pads.h"
 #include "perf.h"
 #include "sampler.h"
 #include "runlog.h"
@@ -555,6 +556,7 @@ int main(int argc, char** argv) {
     }
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
+      pads::Track(e);   // (the button names shown: the pad used last)
       if (e.type == SDL_EVENT_QUIT) running = false;
       else if (e.type == SDL_EVENT_WINDOW_FOCUS_GAINED) SDL_HideCursor();   // no mouse use: keep it out of view
       else if (e.type == SDL_EVENT_WINDOW_FOCUS_LOST) SDL_ShowCursor();

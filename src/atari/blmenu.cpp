@@ -18,6 +18,8 @@ namespace {
 // (llamatron) the settings store and the Buttons rows, set by the panel (settings_menu.cpp)
 std::function<std::string(const std::string&)> g_get;
 std::function<void(const std::string&, const std::string&)> g_set;
+std::function<std::string(const std::string&)> g_say;   // {A} and the like: its remap's names
+std::string Say(const std::string& s) { return g_say ? g_say(s) : s; }
 BindsApi g_binds;
 std::string SStr(const std::string& key, const std::string& def) {
   const std::string v = g_get ? g_get(key) : std::string();
@@ -528,8 +530,9 @@ void Draw(SDL_Renderer* ren, int w, int h) {
   pixfont::Glow(ren, edge, 0, edge, float(h), u * 0.5f, g_accent, 0.9f, 6.f);
 
   // Title: the game (big) and "settings - game paused" under it; a glowing rule.
-  std::string name = g_title, sub = "SETTINGS";
-  if (size_t d = g_title.find(" - "); d != std::string::npos) name = g_title.substr(0, d), sub = g_title.substr(d + 3);
+  const std::string title = Say(g_title);
+  std::string name = title, sub = "SETTINGS";
+  if (size_t d = title.find(" - "); d != std::string::npos) name = title.substr(0, d), sub = title.substr(d + 3);
   float tu = u * 1.5f;
   if (pixfont::TextWidth(name, tu) > pw - 2 * pad) tu = u;
   pixfont::Text(ren, name, x0, pad, tu, g_accent, 1.f, -1, 1.3f);
@@ -540,15 +543,15 @@ void Draw(SDL_Renderer* ren, int w, int h) {
 
   // Help at the bottom (wrapped), under its own faint rule.
   const Kind sel_kind = items[g_sel].kind;
-  const std::string help = g_edit >= 0
-      ? "Up / Down change the letter, Left / Right move, Y deletes - or type. A / Enter saves, B / Esc cancels."
+  const std::string help = Say(g_edit >= 0
+      ? "Up / Down change the letter, Left / Right move, {Y} deletes - or type. {A} / Enter saves, {B} / Esc cancels."
       : sel_kind == Kind::Text
-      ? "A: change it (pad or keyboard). B / Back closes."
+      ? "{A}: change it (pad or keyboard). {B} / {Back} closes."
       : g_capture != 0
-      ? "Press the button to bind (Back cancels). A bound button pressed again is removed."
+      ? "Press the button to bind ({Back} cancels). A bound button pressed again is removed."
       : sel_kind == Kind::Bind
-      ? "A, then press a button to bind it to this (pressing a bound one again removes it). B / Back closes."
-      : "Up / Down choose. Left / Right change, or fold / open a section. A selects. B / Back closes.";
+      ? "{A}, then press a button to bind it to this (pressing a bound one again removes it). {B} / {Back} closes."
+      : "Up / Down choose. Left / Right change, or fold / open a section. {A} selects. {B} / {Back} closes.");
   auto help_lines = Wrap(help, cols);
   const float help_top = h - pad - float(help_lines.size()) * lh + 2 * u;
   for (size_t k = 0; k < help_lines.size(); ++k)
@@ -568,14 +571,14 @@ void Draw(SDL_Renderer* ren, int w, int h) {
     bool sel = int(k) == g_sel;
     // a label's own leading spaces indent it further (an option that belongs to the one above it)
     const size_t lead = std::min(it.label.find_first_not_of(' '), it.label.size());
-    const std::string text = it.label.substr(lead);
+    const std::string text = Say(it.label.substr(lead));   // ({LB} and the like: the pad in use)
     const int indent = Indent(it) + int(lead);
     r.indent = indent;
     if (Folds(it)) {
       r.label = Wrap(std::string(1, g_open_sections[k] ? pixfont::kOpen : pixfont::kFolded) + " " + text,
                      cols - indent);
     } else {
-      r.value = ValueText(it);
+      r.value = Say(ValueText(it));
       if (sel && !r.value.empty() && (it.kind == Kind::Choice || it.kind == Kind::Number || IsFullscreenItem(it)))
         r.value = "< " + r.value + " >";
       int vcols = int(r.value.size());
@@ -643,5 +646,7 @@ void DrawToast(SDL_Renderer* ren, int w, int h, uint64_t now) {
   pixfont::Glow(ren, bx, by + bh, bx + bw, by + bh, u * 0.3f, g_accent, 0.6f, 4.f);
   pixfont::Text(ren, g_toast, w / 2.f, by + 5 * u, u, g_accent, 1.f, 0, 1.f);
 }
+
+void SetSay(std::function<std::string(const std::string&)> say) { g_say = std::move(say); }   // (llamatron)
 
 }  // namespace blmenu

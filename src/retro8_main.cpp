@@ -2419,11 +2419,11 @@ void DeflexHelpers(SDL_Renderer* ren, const SDL_FRect& pic, int ww, int wh) {
   // it the moment it lands, and that flip is the bounce the player is choosing)
   static const uint8_t kBats[2][8] = {{0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80},    // 78 "/" (LB / A)
                                       {0x80, 0x40, 0x20, 0x10, 0x08, 0x04, 0x02, 0x01}};   // 77 "\" (RB / B)
-  const char* labels[2] = {"LB / A", "RB / B"};
+  const std::string labels[2] = {pads::Say("{LB} / {A}"), pads::Say("{RB} / {B}")};   // (the pad in use)
   const float px = std::floor(std::min(side * 0.6f, wh * 0.3f) / 8.f);   // (a whole number of screen pixels a dot)
   if (px < 1) return;
   // the buttons above the bat, as big as the bar allows
-  const float unit = std::max(1.f, std::floor(std::min(wh / 110.f, side * 0.85f / pixfont::TextWidth("LB / A", 1.f))));
+  const float unit = std::max(1.f, std::floor(std::min(wh / 110.f, side * 0.85f / pixfont::TextWidth(labels[0], 1.f))));
   SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
   for (int s = 0; s < 2; ++s) {
     const float cx = s == 0 ? side / 2.f : ww - side / 2.f, cy = wh / 2.f;
@@ -3387,7 +3387,7 @@ void InstallMenu(bool from_launcher) {
                {"Right stick, analog", "Right stick, 8-way", "Original (hold fire, left stick)"});
     if (std::string(g_ver->game) == "mama_llama")
       p.Choice("Map: pick a square", "ml_pick", {"on", "off"},
-               {"On (d-pad: a highlight, A: bring it home)", "Off (the arrows only)"});
+               {"On (d-pad: a highlight, {A}: bring it home)", "Off (the arrows only)"});
     if (std::string(g_ver->game) == "iridis_alpha")
       p.Choice("Energy warning", "ia_energy_warning", {"on", "off"},
                {"On (the border pulses red near either limit)", "Off"});
@@ -4198,7 +4198,7 @@ int main(int argc, char** argv) {
       const SDL_FRect band{0, wh / 2.f - unit * 14, float(ww), unit * 33};
       SDL_RenderFillRect(ren, &band);
       pixfont::Text(ren, "PAUSED", ww / 2.f, wh / 2.f - unit * 10, unit * 1.6f, pixfont::Col{1.f, 1.f, 1.f}, 1.f);
-      pixfont::Text(ren, "START TO CARRY ON", ww / 2.f, wh / 2.f + unit * 4, unit * 0.8f,
+      pixfont::Text(ren, pads::Say("{START} TO CARRY ON"), ww / 2.f, wh / 2.f + unit * 4, unit * 0.8f,
                     pixfont::Col{0.7f, 0.7f, 0.7f}, 1.f);
       if (emu::g_native)   // (the wave's hint: its aliens' shortest way to a ZAP - mlview::HintFor)
         if (const mlview::WaveHint h = mlview::HintFor(99); h.ok)
@@ -4207,7 +4207,7 @@ int main(int argc, char** argv) {
     }
     if (bx_paused)
       radial::Draw(ren, ww, wh, kBxNames, g_bx.hi, g_bx.cur, pixfont::Col{90 / 255.f, 1.f, 120 / 255.f},
-                   "STICK TO CHOOSE - LET GO OF RB");
+                   pads::Say("STICK TO CHOOSE - LET GO OF {RB}"));
     if (menu::Shown()) menu::Draw(ren, ww, wh);
     menu::DrawToast(ren, ww, wh, SDL_GetTicksNS());
     if (menu_test && presents == 0) menu::Open(menu_test == 2);

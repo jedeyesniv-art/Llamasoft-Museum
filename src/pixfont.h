@@ -13,6 +13,8 @@ struct Col { float r, g, b; };
 // Characters beyond ASCII in the font: section chevrons.
 constexpr char kFolded = '\x01';   // a small triangle pointing right
 constexpr char kOpen = '\x02';     // pointing down
+// PlayStation's face buttons (pads::Say gives them for a PlayStation pad): cross, circle, square, triangle.
+constexpr char kCross = '\x03', kCircle = '\x04', kSquare = '\x05', kTriangle = '\x06';
 
 bool HasGlyph(char c);
 // Width of s in pixels; unit = one font pixel (a character is 6 units wide with its gap, 7 tall; g p q y reach

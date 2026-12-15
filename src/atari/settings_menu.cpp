@@ -14,6 +14,7 @@
 #include "lsmenu.h"
 #include "log.h"
 #include "glyphs.h"
+#include "../pixfont.h"
 #include "remap.h"
 #include "savestate.h"
 #include "settings.h"
@@ -802,9 +803,28 @@ std::string BootlegSlotInfo() {
 
 }  // namespace
 
+// remap's names drawn in our menu's font (src/pixfont): its PlayStation glyphs (glyphs.h, \x01..\x06) are other codes
+// there (\x01 / \x02 are the sections' arrows) - before this a PlayStation pad's Buttons rows showed arrows.
+std::string BlGlyphs(std::string s) {
+  std::string out;
+  for (char c : s) {
+    switch (c) {
+      case glyphs::kCross: out += pixfont::kCross; break;
+      case glyphs::kCircle: out += pixfont::kCircle; break;
+      case glyphs::kSquare: out += pixfont::kSquare; break;
+      case glyphs::kTriangle: out += pixfont::kTriangle; break;
+      case glyphs::kOptions: out += "OPTIONS"; break;
+      case glyphs::kShare: out += "CREATE"; break;
+      default: out += c;
+    }
+  }
+  return out;
+}
+
 void UseBootleg(bool on) {
   g_bl = on;
   blmenu::SetStore(BlGet, BlSet);
+  blmenu::SetSay([](const std::string& s) { return BlGlyphs(remap::UiText(s)); });
   blmenu::SetSlotInfo(BootlegSlotInfo);
   blmenu::SetBinds({[] { return int(remap::Functions().size()); },
                     [](int f) {
@@ -815,7 +835,7 @@ void UseBootleg(bool on) {
                       const auto& fns = remap::Functions();
                       if (f < 0 || f >= int(fns.size())) return std::string("-");
                       const std::string s = remap::MaskNames(remap::Attached(size_t(f)));
-                      return s.empty() ? std::string("-") : s;
+                      return s.empty() ? std::string("-") : BlGlyphs(s);
                     },
                     [](int f, int input) {
                       if (f >= 0 && f < int(remap::Functions().size())) remap::Toggle(size_t(f), input);
