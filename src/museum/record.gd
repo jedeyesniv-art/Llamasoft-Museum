@@ -11,7 +11,7 @@ extends Control
 
 const Exhibit := preload("res://exhibit.gd")
 
-var game := "gridrunner_c64_native"
+var game := "gridrunner_vic20_native"
 var userdata := ""
 var frames_max := -1
 var auto := false

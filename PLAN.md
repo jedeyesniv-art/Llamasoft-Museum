@@ -117,6 +117,23 @@
   Space projected round the vault (a flat view as one of its seats); then the next room (the remaining 8-bit games).
   Games: Super Deflex, Abductor, Headbangers Heaven (its black left out), Defenda, Laser Zone C64, Metagalactic
   Llamas C64, Attack of the Mutant Camels, Rox 64, Revenge of the Mutant Camels, Hellgate (the list may change).
+- THE BIG WALL IS GRIDRUNNER VIC-20 (owner 2026-12-15: "much better" than the C64's): gridrunner_vic20_native,
+  the default of main.gd, record.gd, record.bat and museum.bat; its film a 30 s placeholder
+  (Museum\loops\gridrunner_vic20_native.ogv; the C64 one is still there, unused).
+  CROPPED to what the game uses (main.gd WALL_CROP, measured from a picture: the content is the picture's x 0-0.96,
+  y 0.08-0.85) and the screen has that shape, 16.6 x 10.3 m (was 15.24 x 11.43), never stretched; the floor's
+  mirror takes the same crop. Another --wall game: its whole picture with black beside it. The room's light from
+  the wall still reads the whole picture (its four columns a little off).
+- THE SHEEP IN SPACE CORRIDOR, a spike (owner 2026-12-15; owner to walk and play it): an arch (radius 4 m) in the
+  screen's wall left of Gridrunner (VAULT_X -14.8), a dark corridor 16.8 m long whose VAULT IS THE SCREEN - a
+  Screen with vault_r / vault_len (screen.gd _vault_mesh: half a cylinder, the picture's top row at the west
+  wall's foot, its bottom row at the east's, its columns along the corridor, the left one at the far end). So the
+  game's two planet surfaces stand at the feet of the two walls with space over the ceiling; the top surface and
+  the score rows are upside down on the west wall (the wrap's nature). It is one more of the hall's screens
+  (screens[11], --play=11): its film (a placeholder, 960 x 720) and sound when nobody plays, A on its mark (a few
+  steps in) starts the game. SEATS there (VAULT_SEATS; the view goes wide): "Under the floor" (owner: "looking through it so we get a better view" - 6 m under the middle, straight up, the floor hidden: the whole picture the right way up), "Along the corridor" (from under its hall end, looking along and up), "Flat" (the game's picture as it is, over the view), "Where you
+  stand". The end wall says the next room is to come. Walking: through the arch, 3 m each side of its middle.
+  Not done: the floor mark is black on a dark floor; the hall's lamps reach into the corridor (no shadows).
 - THE HALL'S LIGHT, a first pass (owner 2026-12-15: "an arcade ambience. Classy, restrained but colourful" - green
   round Hover Bovver, red round Gridrunner, low light elsewhere; owner to judge): main.gd _build_accents. The
   truss spots low and warm (0.85, were 3.2), the ambient low and cool (0.07, was 0.3). RED: four lamps washing

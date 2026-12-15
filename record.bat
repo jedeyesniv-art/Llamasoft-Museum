@@ -7,7 +7,7 @@ rem once in the hall at its full frame rate, seven of the larger did not (the si
 rem Start and end on the game's title screen: the hall swaps the loop for the real game, which starts on its title.
 setlocal
 set GAME=%1
-if "%GAME%"=="" set GAME=gridrunner_c64_native
+if "%GAME%"=="" set GAME=gridrunner_vic20_native
 if not exist "%~dp0Museum\loops" mkdir "%~dp0Museum\loops"
 if not "%3"=="" (
   echo [display]> "%~dp0src\museum\override.cfg"

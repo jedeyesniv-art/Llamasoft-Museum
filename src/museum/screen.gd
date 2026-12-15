@@ -39,6 +39,8 @@ var sound: AudioStreamPlayer3D      # the loop's sound, here in the room
 var live := false                   # the game's own picture is on the screen
 var always_live := false
 var filming := false
+var vault_r := 0.0                   # > 0: not a flat screen but a VAULT - the picture wrapped over a corridor's arch
+var vault_len := 0.0                # (its top row at the west wall's foot, its bottom row at the east's; along z)
 var lamp: OmniLight3D               # its light on the room
 var lamp_colour := Color(0, 0, 0)   # ... the picture's average, as light
 var lamp_now := Color(0, 0, 0)
@@ -60,19 +62,22 @@ func setup(game: String, port: int, userdata: String, loops_dir: String, more :=
 		# the screen's own light on the room (owner 2026-12-15: "more visually enticing"): a lamp before it in
 		# its picture's colour (read_light), and the film a little brighter than a game being played
 		lamp = OmniLight3D.new()
-		lamp.position = Vector3(0, 0, 1.6)
-		lamp.omni_range = 9.0
+		lamp.position = Vector3(0, 0, 1.6) if vault_r <= 0.0 else Vector3(0, vault_r * 0.45, 0)
+		lamp.omni_range = 9.0 if vault_r <= 0.0 else vault_len
 		lamp.omni_attenuation = 1.4
 		lamp.light_specular = 0.0
 		lamp.light_energy = 0.0
 		add_child(lamp)
-	var quad := QuadMesh.new()
-	quad.size = Vector2(w, h)
 	var mi := MeshInstance3D.new()
-	mi.mesh = quad
+	if vault_r > 0.0:
+		mi.mesh = _vault_mesh()
+	else:
+		var quad := QuadMesh.new()
+		quad.size = Vector2(w, h)
+		mi.mesh = quad
 	mi.material_override = material
 	add_child(mi)
-	if not big and not cut_black:   # a dark frame behind a hung screen
+	if not big and not cut_black and vault_r <= 0.0:   # a dark frame behind a hung screen
 		var frame := MeshInstance3D.new()
 		var box := BoxMesh.new()
 		box.size = Vector3(w + 0.12, h + 0.12, 0.08)
@@ -100,9 +105,26 @@ func setup(game: String, port: int, userdata: String, loops_dir: String, more :=
 	_loop(loops_dir)
 
 
+# The vault: half a cylinder seen from inside, its axis along z, the floor at y = 0. The picture's columns run
+# along it (the left one at the far, -z end), its rows over it from the west wall's foot to the east's.
+func _vault_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const N := 48
+	for i in N:
+		var q: Array = []
+		for k in [[i, -0.5], [i + 1, -0.5], [i + 1, 0.5], [i, 0.5]]:
+			var a: float = PI * float(k[0]) / N
+			q.append([Vector3(-vault_r * cos(a), vault_r * sin(a), k[1] * vault_len), Vector2(k[1] + 0.5, float(k[0]) / N)])
+		for j in [0, 1, 2, 0, 2, 3]:
+			st.set_uv(q[j][1])
+			st.add_vertex(q[j][0])
+	return st.commit()
+
+
 # The panel beside the screen: the year and the title.
 func _panel() -> void:
-	if title == "": return
+	if title == "" or vault_r > 0.0: return
 	var label := Label3D.new()
 	label.text = (year + "\n" if year != "" else "") + title
 	label.font_size = 96 if big else 44

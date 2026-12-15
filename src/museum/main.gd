@@ -39,8 +39,13 @@ const DOOR_H := 2.3
 const HALL_W := 44.0            # metres, across (x)
 const HALL_L := 64.0            # along (z): the screen's wall at -32
 const HALL_H := 16.0
-const SCREEN_W := 15.24         # 50 feet
-const SCREEN_H := SCREEN_W * 3.0 / 4.0
+# The wall shows the part of its game's picture the game uses (owner 2026-12-15: "a better crop ... off centre
+# with lots of wasted black space at the bottom" - Gridrunner VIC-20 leaves the picture's right 4% and a fifth of
+# its height empty), and has that part's shape; never stretched. Another game (--wall): its whole picture, black
+# beside it.
+const WALL_CROP := Rect2(-0.012, 0.058, 0.985, 0.816)   # of gridrunner_vic20_native's picture: from, size
+const SCREEN_W := 16.6
+const SCREEN_H := SCREEN_W * 3.0 / 4.0 * 0.816 / 0.985
 const SCREEN_BOTTOM := 0.9
 const SCREEN_Z := -HALL_L / 2.0 + 0.06
 const PLAY_SPOT := Vector3(0, 0, SCREEN_Z + 17.0)
@@ -55,7 +60,7 @@ const INVERT_LOOK := true       # the pad's look up / down (owner 2026-12-15: "I
 
 enum Play { NONE, SCREEN, LAWN }
 
-var wall_game := "gridrunner_c64_native"
+var wall_game := "gridrunner_vic20_native"
 var userdata := ""
 var auto_play := false
 var auto_lawn := false
@@ -189,6 +194,21 @@ var dbg_take := 0.0
 #   Balcony         high at the back of the hall
 #   Where you stand no move at all
 const SEATS := ["Close", "Full height", "Only the game", "Balcony", "Where you stand"]
+# THE SHEEP IN SPACE CORRIDOR (owner 2026-12-15): out of the hall by an arch left of the Gridrunner screen, a dark
+# corridor whose vault IS the game's screen - its two planet surfaces at the feet of the two walls, space over the
+# ceiling. Played from the floor (the view pulled down so the whole vault shows), or flat.
+const VAULT_GAME := "sheep_in_space_c64_native"
+const VAULT_X := -14.8              # the arch's middle in the north wall
+const VAULT_R := 4.0
+const VAULT_DEEP := 6.0             # the "Under the floor" seat: this far down
+const VAULT_L := PI * VAULT_R * 4.0 / 3.0   # (the picture's shape, laid over the half circle)
+const VAULT_SEATS := ["Under the floor", "Along the corridor", "Flat", "Where you stand"]
+var vault_floor: MeshInstance3D     # (hidden while the view is under it)
+var vault_shroud: MeshInstance3D    # ... and black under the hall's floor then, so its underside does not show
+var vault: Screen
+var wall_crop := Rect2(0, 0, 1, 1)
+var flat_view: TextureRect          # the "Flat" seat: the game's picture as it is
+var in_vault := false               # the visitor is in the corridor
 const ROOM_MARGIN := 0.035
 var seat := 0
 var pose_from_pos := Vector3.ZERO   # the view's move: from here ...
@@ -355,7 +375,55 @@ func _build_hall() -> void:
 	floor_material.set_shader_parameter("screen_size", Vector2(SCREEN_W, SCREEN_H))
 	_box(Vector3(HALL_W, 0.2, HALL_L), Vector3(0, -0.1, 0), floor_material)
 	# white walls
-	_box(Vector3(HALL_W, HALL_H, 0.4), Vector3(0, HALL_H / 2, -HALL_L / 2 - 0.2), white)
+	# (the screen's wall, round the arch of the Sheep in Space corridor)
+	var a0 := VAULT_X - VAULT_R
+	var a1 := VAULT_X + VAULT_R
+	var nz := -HALL_L / 2 - 0.2
+	_box(Vector3(a0 + HALL_W / 2, HALL_H, 0.4), Vector3((a0 - HALL_W / 2) / 2.0, HALL_H / 2, nz), white)
+	_box(Vector3(HALL_W / 2 - a1, HALL_H, 0.4), Vector3((a1 + HALL_W / 2) / 2.0, HALL_H / 2, nz), white)
+	_box(Vector3(VAULT_R * 2.0, HALL_H - VAULT_R, 0.4), Vector3(VAULT_X, VAULT_R + (HALL_H - VAULT_R) / 2.0, nz), white)
+	var arch := SurfaceTool.new()   # (between the arch's curve and the square it is cut from)
+	arch.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const ARCH_N := 48
+	for i in ARCH_N:
+		var q: Array = []
+		for k in [i, i + 1]:
+			var ang: float = PI * float(k) / ARCH_N
+			q.append(Vector3(VAULT_X - VAULT_R * cos(ang), VAULT_R * sin(ang), -HALL_L / 2))
+		var pts := [q[0], q[1], Vector3(q[1].x, VAULT_R, q[1].z), Vector3(q[0].x, VAULT_R, q[0].z)]
+		for j in [0, 2, 1, 0, 3, 2]:
+			arch.set_normal(Vector3(0, 0, 1))
+			arch.add_vertex(pts[j])
+	var arch_mi := MeshInstance3D.new()
+	arch_mi.mesh = arch.commit()
+	var arch_mat := _mat(Color(0.94, 0.94, 0.93), 0.75)
+	arch_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	arch_mi.material_override = arch_mat
+	add_child(arch_mi)
+	# the corridor: a dark floor, a dark wall at its end (the next room, to come)
+	var dark := _mat(Color(0.03, 0.03, 0.035), 0.35)
+	vault_floor = _box(Vector3(VAULT_R * 2.0, 0.2, VAULT_L + 0.4), Vector3(VAULT_X, -0.1, -HALL_L / 2 - (VAULT_L + 0.4) / 2.0), dark)
+	_box(Vector3(VAULT_R * 2.0, VAULT_R, 0.3), Vector3(VAULT_X, VAULT_R / 2.0, -HALL_L / 2 - VAULT_L - 0.15), dark)
+	var black := StandardMaterial3D.new()
+	black.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	black.albedo_color = Color(0, 0, 0)
+	vault_shroud = _box(Vector3(HALL_W + 40.0, 0.05, 40.5), Vector3(0, -0.3, -HALL_L / 2 + 19.75), black)
+	# (... and the back of the screen's wall beside and over the arch, seen from below past the vault's feet)
+	for part in [[a0 + HALL_W / 2 + 20.0, (a0 - HALL_W / 2 - 20.0) / 2.0, HALL_H / 2, HALL_H],
+			[HALL_W / 2 - a1 + 20.0, (a1 + HALL_W / 2 + 20.0) / 2.0, HALL_H / 2, HALL_H],
+			[VAULT_R * 2.0, VAULT_X, VAULT_R + (HALL_H - VAULT_R) / 2.0, HALL_H - VAULT_R]]:
+		var back := _box(Vector3(part[0], part[3], 0.05), Vector3(part[1], part[2], -HALL_L / 2 - 0.45), black)
+		remove_child(back)
+		vault_shroud.add_child(back)
+		back.position -= vault_shroud.position
+	vault_shroud.visible = false
+	var next := Label3D.new()
+	next.text = "YAK'S PERUVIAN YEARS\nto come"
+	next.font_size = 96
+	next.pixel_size = 0.004
+	next.modulate = Color(0.75, 0.75, 0.8)
+	next.position = Vector3(VAULT_X, 1.7, -HALL_L / 2 - VAULT_L + 0.02)
+	add_child(next)
 	# (the back wall, round the door of the way in)
 	var beside := (HALL_W - DOOR_W) / 2.0
 	for sx in [-1.0, 1.0]:
@@ -575,6 +643,11 @@ func _build_screens(ud: String) -> void:
 		wall_screen.year = "1982"
 		wall_screen.title = "GRIDRUNNER"
 	wall_screen.position = _screen_centre()
+	var crop := WALL_CROP
+	if wall_game != "gridrunner_vic20_native":   # (the whole picture, its shape kept)
+		var wide := (SCREEN_W / SCREEN_H) / (4.0 / 3.0)
+		crop = Rect2(-(wide - 1.0) / 2.0, 0.0, wide, 1.0)
+	wall_crop = crop
 	add_child(wall_screen)
 	wall_screen.setup(wall_game, WALL_PORT, ud.path_join(wall_game), loops)
 	wall_screen.always_live = wall_screen.film == null   # (no film yet: its game runs all the time)
@@ -582,6 +655,9 @@ func _build_screens(ud: String) -> void:
 	screens.append(wall_screen)
 	floor_material.set_shader_parameter("picture", wall_screen.shown)
 	floor_shows = wall_screen.shown
+	for m in [wall_screen.material, floor_material]:
+		m.set_shader_parameter("uv_at", wall_crop.position)
+		m.set_shader_parameter("uv_size", wall_crop.size)
 	var centre := _screen_centre()
 	# the screen's light: a lamp in front of each cell of the picture, the colour of that cell
 	for gy in GRID_Y:
@@ -629,6 +705,15 @@ func _build_screens(ud: String) -> void:
 		add_child(s)
 		s.setup(ROOM[i][2], SCREEN_PORT + i, ud.path_join(ROOM[i][2]), loops)
 		screens.append(s)
+	vault = Screen.new()
+	vault.vault_r = VAULT_R
+	vault.vault_len = VAULT_L
+	vault.film_at = 60.0
+	vault.spot_off = VAULT_L / 2.0 - 3.5   # (its mark: a few steps in from the hall)
+	vault.position = Vector3(VAULT_X, 0, -HALL_L / 2 - VAULT_L / 2.0)
+	add_child(vault)
+	vault.setup(VAULT_GAME, SCREEN_PORT + ROOM.size(), ud.path_join(VAULT_GAME), loops)
+	screens.append(vault)
 
 
 # The room's light from the wall's picture: each cell's average colour to its lamp.
@@ -1156,6 +1241,19 @@ func _build_player() -> void:
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
+	# the corridor's "Flat" seat: the game's picture as it is, on black
+	flat_view = TextureRect.new()
+	flat_view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	flat_view.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	flat_view.set_anchors_preset(Control.PRESET_FULL_RECT)
+	flat_view.modulate.a = 0.0
+	flat_view.visible = false
+	var flat_back := ColorRect.new()
+	flat_back.color = Color(0, 0, 0)
+	flat_back.set_anchors_preset(Control.PRESET_FULL_RECT)
+	flat_back.show_behind_parent = true
+	flat_view.add_child(flat_back)
+	layer.add_child(flat_view)
 	# the lawn's gauges (the game's last four rows, from its picture) along the bottom while mowing
 	lawn_hud_region = AtlasTexture.new()
 	lawn_hud_region.atlas = lawn_game.picture
@@ -1205,6 +1303,16 @@ func _fill_distance(fill: float) -> float:
 
 # Where the view belongs now: [position, yaw, pitch] - a seat, the mower, else the visitor's own eyes.
 func _target_pose() -> Array:
+	if play == Play.SCREEN and play_screen == vault:
+		var mid := vault.global_position
+		match seat % VAULT_SEATS.size():
+			# (owner 2026-12-15: "from under the floor, looking through it so we get a better view")
+			# from well under the middle, straight up, the head to the west: the whole picture, the right way up
+			0: return [mid + Vector3(0, -VAULT_DEEP, 0), -PI / 2.0, PI / 2.0 - 0.001]
+			# from under the hall's end of the corridor, looking along it and up
+			1: return [mid + Vector3(0, -1.6, VAULT_L / 2.0 - 0.4), 0.0, 0.42]
+			2: return [mid + Vector3(0, -VAULT_DEEP, 0), -PI / 2.0, PI / 2.0 - 0.001]
+		return [player_pos + Vector3(0, EYE, 0), yaw, pitch]
 	if play == Play.SCREEN:
 		var c: Vector3 = play_screen.centre()
 		var n: Vector3 = play_screen.normal()
@@ -1242,9 +1350,24 @@ func _place_camera(delta: float) -> void:
 	camera.position = pose_from_pos.lerp(to[0], s)
 	camera.rotation = Vector3(lerp_angle(pose_from_pitch, to[2], s), lerp_angle(pose_from_yaw, to[1], s), 0)
 	room_level = move_toward(room_level, 0.0 if play == Play.SCREEN and seat == 2 else 1.0, delta / 1.4)
+	# the corridor's seats see wide (the vault is all round); "Flat" lays the game's picture over the view
+	var on_vault := play == Play.SCREEN and play_screen == vault
+	var vs := seat % VAULT_SEATS.size()
+	camera.fov = move_toward(camera.fov, (80.0 if vs == 0 else 100.0 if vs == 1 else 72.0) if on_vault else 72.0, delta * 60.0)
+	vault_floor.visible = not (on_vault and vs < 3) and camera.position.y > 0.0
+	vault_shroud.visible = not vault_floor.visible
+	var flat_on := on_vault and vs == 2
+	flat_view.modulate.a = move_toward(flat_view.modulate.a, 1.0 if flat_on else 0.0, delta * 1.5)
+	flat_view.visible = flat_view.modulate.a > 0.0
+	if flat_view.visible: flat_view.texture = vault.shown
 
 
 func _next_seat() -> void:
+	if play_screen == vault:
+		seat = (seat + 1) % VAULT_SEATS.size()
+		_begin_move(1.3)
+		_say(VAULT_SEATS[seat], 2.0)
+		return
 	seat = (seat + 1) % SEATS.size()
 	_begin_move(1.3)
 	_say(SEATS[seat], 2.0)
@@ -1388,7 +1511,15 @@ func _walk(delta: float) -> void:
 	var step := Vector3(move.x, 0, move.y).rotated(Vector3.UP, yaw) * speed * delta
 	player_pos += step
 	player_pos.x = clampf(player_pos.x, -HALL_W / 2 + 0.6, HALL_W / 2 - 0.6)
-	player_pos.z = clampf(player_pos.z, SCREEN_Z + 1.0, HALL_L / 2 - 0.6)
+	# (through the arch into the corridor: its width where a head fits under the vault)
+	const VAULT_WALK := 3.0
+	if player_pos.z < SCREEN_Z + 1.0 and (in_vault or absf(player_pos.x - VAULT_X) <= VAULT_WALK):
+		in_vault = true
+		player_pos.x = clampf(player_pos.x, VAULT_X - VAULT_WALK, VAULT_X + VAULT_WALK)
+		player_pos.z = maxf(player_pos.z, -HALL_L / 2 - VAULT_L + 0.8)
+	else:
+		in_vault = false
+	if not in_vault: player_pos.z = clampf(player_pos.z, SCREEN_Z + 1.0, HALL_L / 2 - 0.6)
 	for c in columns:   # (round things: pushed out of them)
 		var off := Vector2(player_pos.x - c.x, player_pos.z - c.z)
 		var min_d: float = c.y + 0.4

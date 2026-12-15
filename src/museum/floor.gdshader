@@ -7,6 +7,8 @@ shader_type spatial;
 uniform sampler2D picture : source_color, filter_linear, repeat_disable;
 uniform vec3 screen_centre;
 uniform vec2 screen_size;
+uniform vec2 uv_at = vec2(0.0);       // the part of the picture the screen shows (screen.gdshader's)
+uniform vec2 uv_size = vec2(1.0);
 uniform float screen_gain = 1.5;      // the screen's own brightness (screen.gdshader's gain)
 uniform float reflect_gain = 0.55;
 
@@ -74,7 +76,9 @@ void fragment() {
 			float a = float(k) * 2.39996 + turn;
 			vec2 q = uv + vec2(cos(a), sin(a)) * r * blur;
 			vec2 inside = step(vec2(0.0), q) * step(q, vec2(1.0));
-			sum += texture(picture, q).rgb * inside.x * inside.y;
+			vec2 pq = uv_at + q * uv_size;
+			vec2 in_pic = step(vec2(0.0), pq) * step(pq, vec2(1.0));
+			sum += texture(picture, pq).rgb * inside.x * inside.y * in_pic.x * in_pic.y;
 		}
 		float graze = 1.0 - clamp(dot(-ray, vec3(0.0, 1.0, 0.0)), 0.0, 1.0);
 		float fresnel = mix(0.10, 1.0, pow(graze, 3.0));

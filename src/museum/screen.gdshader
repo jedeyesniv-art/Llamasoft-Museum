@@ -17,6 +17,7 @@ uniform bool cut_black = false;
 void fragment() {
 	vec2 uv = uv_at + (flip_v ? vec2(UV.x, 1.0 - UV.y) : UV) * uv_size;
 	vec3 c = texture(picture, uv).rgb;
+	if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) c = vec3(0.0);   // (beside the picture: black)
 	if (cut_out) {
 		vec2 cell = vec2(uv.x, (uv.y - cells_top) / cells_height);
 		bool drawn = cell.y >= 0.0 && cell.y < 1.0 && texture(cells, cell).r > 0.5;
