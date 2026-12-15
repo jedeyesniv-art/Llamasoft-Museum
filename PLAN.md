@@ -22,6 +22,9 @@
   Heaven added - and all three native (owner: "as smooth as possible"): Blitzkrieg on vic20lite (pass clock, glides),
   the two Spectrum games on zxlite, our own 48K Spectrum (floooh/chips' Z80; NOTES.md "The new games native"):
   Superdeflex's Sid glides (no blink), Headbangers' Chico and hammers glide. Owner's pad test next.
+- The game files folder DONE 2026-12-15 (NOTES.md "The game files folder"): "Game Files" beside the launcher, any names
+  - sorted by content into the library; tools/gamefiles.py byo makes the bring-your-own folder. Later: files inside
+  zips. For the Lightsynth Collection: Colourspace ST's blank starting presets.
 - DualSense DONE 2026-12-15 (owner's test with one to come): Deflex / Hover Bovver 2 and Minotaur Rescue VR read
   PlayStation pads (src/pshid.h); the names on screen follow the pad in use (pads::Say). NOTES.md "DualSense support".
 - Master volume DONE 2026-12-15: every program the launcher starts follows it except Trip-A-Tron / Colourspace ST and

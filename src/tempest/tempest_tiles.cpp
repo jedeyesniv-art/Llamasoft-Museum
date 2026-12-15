@@ -295,7 +295,7 @@ std::string Missing(const fs::path& base, const char* id, const char* version, s
   std::string g = id, v = version ? version : "";
   SpaceHorse(g, v);
   const fs::path t = TempestDir(base);
-  const std::string where = "    " + Utf8(Root(base) / "Tempest");
+  const std::string where = "    the Game Files folder (beside the launcher, or the one in its settings)";
   std::error_code ec;
   if (g == "txk" && (v == "pc" || v == "vr")) {
     const fs::path dir = FindTxkPc(base);

@@ -1,0 +1,207 @@
+// gamefiles.cpp - see gamefiles.h.
+#include "gamefiles.h"
+
+#include <cstdint>
+#include <cstdio>
+#include <fstream>
+#include <map>
+#include <set>
+#include <sstream>
+#include <vector>
+
+#include "settings.h"
+
+namespace fs = std::filesystem;
+
+namespace gamefiles {
+namespace {
+
+struct Entry {
+  std::string kind, path;   // path: from the library's root, / separated
+};
+using Key = std::pair<uint64_t, uint32_t>;   // size, CRC-32
+
+uint32_t Crc32(const fs::path& p) {
+  static uint32_t table[256];
+  static bool made = false;
+  if (!made) {
+    for (uint32_t i = 0; i < 256; ++i) {
+      uint32_t c = i;
+      for (int k = 0; k < 8; ++k) c = c & 1 ? 0xEDB88320u ^ (c >> 1) : c >> 1;
+      table[i] = c;
+    }
+    made = true;
+  }
+  std::ifstream f(p, std::ios::binary);
+  std::vector<char> buf(1 << 20);
+  uint32_t c = 0xFFFFFFFFu;
+  while (f) {
+    f.read(buf.data(), std::streamsize(buf.size()));
+    const std::streamsize n = f.gcount();
+    for (std::streamsize i = 0; i < n; ++i) c = table[(c ^ uint8_t(buf[size_t(i)])) & 0xFF] ^ (c >> 8);
+  }
+  return c ^ 0xFFFFFFFFu;
+}
+
+// res/gamefiles.tsv beside the launcher (the build copies it there): kind, size, crc, path.
+std::multimap<Key, Entry> ReadTable(const fs::path& base, bool* ok) {
+  std::multimap<Key, Entry> t;
+  std::ifstream f(base / "gamefiles.tsv");
+  *ok = bool(f);
+  std::string line;
+  while (std::getline(f, line)) {
+    if (line.empty() || line[0] == '#') continue;
+    if (!line.empty() && line.back() == '\r') line.pop_back();
+    std::istringstream s(line);
+    std::string kind, size, crc, path;
+    if (!std::getline(s, kind, '\t') || !std::getline(s, size, '\t') || !std::getline(s, crc, '\t') ||
+        !std::getline(s, path))
+      continue;
+    t.insert({{std::stoull(size), uint32_t(std::stoul(crc, nullptr, 16))}, {kind, path}});
+  }
+  return t;
+}
+
+// The cache: a file's path, size and time -> its CRC-32 (so a later start reads only new or changed files).
+struct Cached {
+  uint64_t size;
+  int64_t time;
+  uint32_t crc;
+};
+
+std::map<std::string, Cached> ReadCache(const fs::path& file) {
+  std::map<std::string, Cached> c;
+  std::ifstream f(file);
+  std::string line;
+  while (std::getline(f, line)) {
+    std::istringstream s(line);
+    std::string size, time, crc, path;
+    if (std::getline(s, size, '\t') && std::getline(s, time, '\t') && std::getline(s, crc, '\t') &&
+        std::getline(s, path))
+      c[path] = {std::stoull(size), std::stoll(time), uint32_t(std::stoul(crc, nullptr, 16))};
+  }
+  return c;
+}
+
+void WriteCache(const fs::path& file, const std::map<std::string, Cached>& c) {
+  std::ofstream f(file, std::ios::trunc);
+  for (const auto& [path, v] : c) {
+    char head[64];
+    std::snprintf(head, sizeof(head), "%llu\t%lld\t%08x\t", static_cast<unsigned long long>(v.size),
+                  static_cast<long long>(v.time), v.crc);
+    f << head << path << "\n";
+  }
+}
+
+std::string U8(const fs::path& p) {
+  const std::u8string s = p.generic_u8string();
+  return std::string(s.begin(), s.end());
+}
+fs::path FromU8(const std::string& s) { return fs::path(std::u8string(s.begin(), s.end())); }
+
+}  // namespace
+
+fs::path LibraryRoot(const fs::path& base) {
+  const fs::path b = base.has_filename() ? base : base.parent_path();
+  std::error_code ec;
+  if (b.filename() == "build" && fs::exists(b.parent_path() / "CLAUDE.md", ec)) return b.parent_path();   // (a build)
+  return b;
+}
+
+fs::path Folder(const fs::path& base) {
+  const std::string s = settings::Str("game_files", "");
+  if (!s.empty()) return FromU8(s);
+  return LibraryRoot(base) / "Game Files";
+}
+
+Report Sort(const fs::path& base, const fs::path& userdata, const fs::path& folder) {
+  Report r;
+  bool ok = false;
+  const std::multimap<Key, Entry> table = ReadTable(base, &ok);
+  if (!ok) {
+    r.no_table = true;
+    return r;
+  }
+  std::set<uint64_t> sizes;
+  for (const auto& [k, e] : table) sizes.insert(k.first);
+  const fs::path root = LibraryRoot(base);
+  std::error_code ec;
+  const fs::path cache_file = userdata / "gamefiles_cache.tsv";
+  std::map<std::string, Cached> cache = ReadCache(cache_file), seen_cache;
+  if (!fs::is_directory(folder, ec)) {
+    r.no_folder = true;
+    if (folder == root / "Game Files" && fs::create_directories(folder, ec)) {   // (the first start: where to put them)
+      std::ofstream f(folder / "README.txt");
+      f << "Put your game files in here - any names, any folders inside - and start the collection again\n"
+           "(or choose \"Look through the game files folder now\" in its settings: Back > Game files).\n"
+           "Each file is known by its contents and put where its game looks for it.\n";
+    }
+  } else {
+    for (fs::recursive_directory_iterator it(folder, fs::directory_options::skip_permission_denied, ec), end;
+         it != end; it.increment(ec)) {
+      if (ec) break;
+      if (!it->is_regular_file(ec)) continue;
+      ++r.seen;
+      const fs::path p = it->path();
+      const uint64_t size = it->file_size(ec);
+      if (ec || !sizes.count(size)) continue;   // (no game file of ours is that size: not read)
+      const int64_t time = int64_t(it->last_write_time(ec).time_since_epoch().count());
+      const std::string key = U8(p);
+      uint32_t crc;
+      if (auto c = cache.find(key); c != cache.end() && c->second.size == size && c->second.time == time)
+        crc = c->second.crc;
+      else
+        crc = Crc32(p);
+      seen_cache[key] = {size, time, crc};
+      auto [a, b] = table.equal_range({size, crc});
+      if (a == b) continue;
+      ++r.known;
+      for (auto e = a; e != b; ++e) {   // (the same file may be wanted in more than one place)
+        const fs::path dst = root / FromU8(e->second.path);
+        if (fs::exists(dst, ec)) {
+          if (fs::file_size(dst, ec) != size || Crc32(dst) != crc) {
+            ++r.clashes;
+            std::fprintf(stderr, "game files: %s is already there (another file): left alone\n", e->second.path.c_str());
+          }
+          continue;
+        }
+        fs::create_directories(dst.parent_path(), ec);
+        fs::create_hard_link(p, dst, ec);   // (no second copy on the disk)
+        if (ec) {
+          ec.clear();
+          fs::copy_file(p, dst, ec);   // (another drive)
+        }
+        if (!ec) {
+          ++r.placed;
+          std::fprintf(stderr, "game files: %s <- %s\n", e->second.path.c_str(), key.c_str());
+        } else {
+          std::fprintf(stderr, "game files: %s not placed (%s)\n", e->second.path.c_str(), ec.message().c_str());
+        }
+      }
+    }
+    WriteCache(cache_file, seen_cache);
+  }
+  std::set<std::string> counted;
+  for (const auto& [k, e] : table)
+    if (counted.insert(e.path).second && !fs::exists(root / FromU8(e.path), ec)) ++r.needed;
+  std::fprintf(stderr, "game files: %s - %d files, %d known, %d placed, %d clashes; %d of the collection's not here\n",
+               U8(folder).c_str(), r.seen, r.known, r.placed, r.clashes, r.needed);
+  return r;
+}
+
+Sorter::~Sorter() {
+  if (worker_.joinable()) worker_.join();
+}
+
+void Sorter::Start(const fs::path& base, const fs::path& userdata) {
+  if (state_ == 1) return;
+  if (worker_.joinable()) worker_.join();
+  state_ = 1;
+  const fs::path folder = Folder(base);   // (the setting read here, not on the worker)
+  worker_ = std::thread([this, base, userdata, folder] {
+    report_ = Sort(base, userdata, folder);
+    state_ = 2;
+  });
+}
+
+}  // namespace gamefiles

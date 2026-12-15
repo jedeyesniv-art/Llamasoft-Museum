@@ -60,6 +60,7 @@
 #include "unzip.h"
 #include "launcher_sound.h"
 #include "launcher_view.h"
+#include "gamefiles.h"
 #include "menu.h"
 #include "pads.h"
 #include "minotaur/minotaur.h"
@@ -379,7 +380,9 @@ void SDLCALL OnExePicked(void*, const char* const* files, int) {
 // The launcher menu's own actions (menu::Update returns them).
 // kPickOwn + k: choose kSteamHelpers[k]'s program from elsewhere; kSteamAgain + k: Steam's again.
 enum LauncherAction : int { kPickOwn = menu::kGameAction + 10, kSteamAgain = menu::kGameAction + 30,
-                            kAddToSteam = menu::kGameAction + 50, kCompressT3k = menu::kGameAction + 70 };
+                            kAddToSteam = menu::kGameAction + 50, kCompressT3k = menu::kGameAction + 70,
+                            kSortGameFiles = menu::kGameAction + 71, kPickGameFiles = menu::kGameAction + 72,
+                            kDefaultGameFiles = menu::kGameAction + 73 };
 
 // The folders a helper goes into: the game's program folder - Tempest 4000's two (Steam's install has Win10 and
 // Win7-8, each with Tempest4000.exe; a copy from elsewhere is laid out the same way when its program's folder is one
@@ -950,7 +953,7 @@ std::vector<Game> MakeGames(const fs::path& base) {
         x.status = "retro8.exe not found";
       } else if (have == 0) {
         x.status = "game files needed";
-        x.help = {"Put the game files in the game folder next to the launcher:"};
+        x.help = {"Put the game file in the Game Files folder (beside the launcher, or the one chosen in its settings) - any name:"};
         for (const auto* v : x.versions) x.help.push_back(std::string("    ") + v->files[0]);
       }
     } else if (x.kind == Kind::Program) {
@@ -976,7 +979,7 @@ std::vector<Game> MakeGames(const fs::path& base) {
           x.status = std::string(x.target) + " not found";
         } else if (dir.empty() || (!fs::exists(dir / a->file, ec) && !(x.missing.size() == 2 && x.missing[1].empty()))) {
           x.status = "game files needed";
-          x.help = {"Put the game's disk in the Atari folder next to the launcher:", std::string("    ") + a->file};
+          x.help = {"Put the game's disk in the Game Files folder (beside the launcher, or the one chosen in its settings) - any name:", std::string("    ") + a->file};
         }
       } else if (const minotaur::Game* m = minotaur::Find(x.id)) {
         std::string help;
@@ -989,7 +992,7 @@ std::vector<Game> MakeGames(const fs::path& base) {
       } else if (IsPcvm(x.id)) {
         if (PcvmZip(x, base).empty()) {
           x.status = "game files needed";
-          x.help = {"Put the game's zip in the game folder next to the launcher:", std::string("    ") + x.target};
+          x.help = {"Put the game's zip in the Game Files folder (beside the launcher, or the one chosen in its settings) - any name:", std::string("    ") + x.target};
         } else if (!fs::exists(base / "pcvm" / "ptc.dll", ec)) {
           x.status = "pcvm\\ptc.dll not found";
           x.help = {"Build it: tools\\build_pcvm.bat (build.bat runs it)."};
@@ -999,8 +1002,9 @@ std::vector<Game> MakeGames(const fs::path& base) {
         if (std::strcmp(x.id, "grpp") == 0) x.help = {"Build it: tools\\gridrunner\\build_grpp.bat (after tools/get_third_party.sh)."};
       } else if (std::strcmp(x.id, "super_gridrunner") == 0 && !x.missing[0].empty() && !x.missing[1].empty()) {
         x.status = "game files needed";
-        x.help = {"Put the Llamatron disk (Llamatron ST.msa - Super Gridrunner is on it) or the Amiga disk (an",
-                  ".adf, or a .zip holding one) in the game folder next to the launcher."};
+        x.help = {"Put the Llamatron disk (Llamatron ST.msa - Super Gridrunner is on it) or the Amiga disk",
+                  "(super-gridrunner-amiga.zip) in the Game Files folder (beside the launcher, or the one chosen",
+                  "in its settings) - any name."};
       }
     } else if (x.kind == Kind::Steam) {
       x.host_menu = std::strcmp(x.id, "gr2018") == 0 || std::strcmp(x.id, "grrev") == 0;   // (our menu over them)
@@ -1311,6 +1315,7 @@ bool SDLCALL MessageHook(void*, MSG* msg) {
 
 int main(int argc, char** argv) {
   std::string shot, autostart, disc_test, disc_shots, list_tiles;
+  bool sort_test = false;
   bool disc_testing = false;
   std::vector<std::string> sets;
   int select_arg = -1, menu_test = 0;
@@ -1331,6 +1336,7 @@ int main(int argc, char** argv) {
     else if (a == "--steam-button") steam_button_arg = true;
     else if (a.rfind("--set=", 0) == 0) sets.push_back(a.substr(6));   // key=value, in memory only (tests)
     else if (a.rfind("--list-tiles=", 0) == 0) list_tiles = a.substr(13);
+    else if (a == "--sort-game-files") sort_test = true;   // (tests: look through the game files folder, then quit)
     else if (a.rfind("--catalogue=", 0) == 0) {   // the catalogue and its problems to a file, then quit (checks)
       std::ofstream(fs::path(a.substr(12)), std::ios::binary) << catalogue::Dump();
       return catalogue::Check().empty() ? 0 : 2;
@@ -1352,12 +1358,16 @@ int main(int argc, char** argv) {
   fs::create_directories(udir);
   // A log (userdata/logs/launcher.log; the last run's kept): what happened around a game - found, its menu, ended.
   // Not in tests (--autostart / --shot read stderr themselves).
-  if (autostart.empty() && shot.empty() && disc_test.empty() && list_tiles.empty()) runlog::Start(udir, "launcher");
+  if (autostart.empty() && shot.empty() && disc_test.empty() && list_tiles.empty() && !sort_test) runlog::Start(udir, "launcher");
   settings::SetDefaultText(kDefaults);
   settings::Load((udir / "launcher_settings.txt").string());
   SeedCollectionSettings(base);
   for (const std::string& kv : sets)
     if (const size_t eq = kv.find('='); eq != std::string::npos) settings::Set(kv.substr(0, eq), kv.substr(eq + 1));
+  if (sort_test) {   // the game files folder looked through once (stderr says what happened), then quit
+    const gamefiles::Report r = gamefiles::Sort(base, udir, gamefiles::Folder(base));
+    return r.no_table ? 2 : 0;
+  }
   if (!list_tiles.empty()) {   // every tile and its versions / editions, then quit (tools/smoke_all.py's coverage)
     static const char* const kKind[] = {"versions", "program", "steam", "notyet", "link"};
     std::ofstream f(fs::path(list_tiles), std::ios::binary);
@@ -1528,6 +1538,12 @@ int main(int argc, char** argv) {
   if (select_arg >= 0 && select_arg < int(games.size())) sel = select_arg;
   std::string message;
   lstiles::Drop ls_drop;   // a file dropped on the window (the Lightsynth fold)
+  // The game files folder (src/gamefiles.h): looked through at every start; its files put where their games look.
+  gamefiles::Sorter game_files;
+  game_files.Start(base, udir);
+  std::mutex picked_mutex;   // (the folder picker answers on another thread)
+  std::string picked_folder;
+  std::pair<std::mutex*, std::string*> picked_user{&picked_mutex, &picked_folder};
   HANDLE child = nullptr;
   uint64_t child_started = 0, child_first_push = 0, last_push = 0;
   int child_pushed = 0;
@@ -2002,6 +2018,12 @@ int main(int argc, char** argv) {
     p.Button("Compress the Tempest 3000 disc", kCompressT3k, true)->when = [&] { return disc_offer.CanCompress(base); };
     p.Choice("Background motion", "motion", {"full", "reduced", "still"}, {"Full", "Reduced", "Still"});
     p.Choice("Hide games that can't start here", "hide_missing", {"0", "1"}, {"Off", "On"});
+    p.Header("GAME FILES");   // (the one folder: src/gamefiles.h)
+    p.Button("Look through the game files folder now", kSortGameFiles, true);
+    p.Button("Choose the game files folder", kPickGameFiles, true);
+    p.Button("  Use \"Game Files\" beside the launcher again", kDefaultGameFiles, true)->when = [] {
+      return !settings::Str("game_files", "").empty();
+    };
     AddGr2018Settings(p);   // (the Gridrunner Collection's sections: its Steam games' helper settings)
     AddGrrevSettings(p);
     minotaur::AddCommonSettings(p);
@@ -2580,6 +2602,27 @@ int main(int argc, char** argv) {
         case menu::kQuit: running = false; break;
         case menu::kToggleFullscreen: toggle_fullscreen(); break;
         case kAddToSteam: steam_button(); break;
+        case kSortGameFiles:
+          game_files.Start(base, udir);
+          message = "LOOKING THROUGH THE GAME FILES...";
+          break;
+        case kPickGameFiles: {
+          const std::u8string now8 = gamefiles::Folder(base).u8string();
+          const std::string now(now8.begin(), now8.end());
+          SDL_ShowOpenFolderDialog(
+              [](void* user, const char* const* list, int) {
+                auto* out = static_cast<std::pair<std::mutex*, std::string*>*>(user);
+                std::lock_guard<std::mutex> lock(*out->first);
+                *out->second = list && list[0] ? list[0] : "";
+              },
+              &picked_user, win, now.c_str(), false);
+          break;
+        }
+        case kDefaultGameFiles:
+          settings::Save("game_files", "");
+          game_files.Start(base, udir);
+          menu::Toast("Game files: the \"Game Files\" folder beside the launcher", SDL_GetTicksNS());
+          break;
         case kCompressT3k:
           menu::Close();
           disc_game = t3k_tile();
@@ -2688,6 +2731,32 @@ int main(int argc, char** argv) {
     if (SDL_Gamepad* pad = FirstPad(); pad && !menu::IsOpen() && (SDL_GetWindowFlags(win) & SDL_WINDOW_INPUT_FOCUS)) {
       const float ry = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_RIGHTY) / 32767.f;   // the list's notes: the right stick
       if (std::fabs(ry) > 0.25f) lview::ScrollNotes(float(ry * std::fabs(ry) * dt * 40));
+    }
+    if (game_files.State() == 2) {   // the game files folder looked through: anything new can start now
+      const gamefiles::Report r = game_files.Result();
+      game_files.Clear();
+      if (r.placed > 0) {
+        char m[96];
+        std::snprintf(m, sizeof(m), "GAME FILES: %d PUT IN PLACE", r.placed);
+        message = m;
+        reload_games();
+      } else if (message == "LOOKING THROUGH THE GAME FILES...") {
+        char m[96];
+        std::snprintf(m, sizeof(m), r.no_folder ? "NO GAME FILES FOLDER" : "GAME FILES: NOTHING NEW (%d KNOWN)", r.known);
+        message = m;
+      }
+    }
+    {
+      std::string got;
+      {
+        std::lock_guard<std::mutex> lock(picked_mutex);
+        got.swap(picked_folder);
+      }
+      if (!got.empty()) {   // a game files folder chosen: look through it
+        settings::Save("game_files", got);
+        game_files.Start(base, udir);
+        message = "LOOKING THROUGH THE GAME FILES...";
+      }
     }
     if (ls_drop.State() >= 2) {   // a dropped file taken in (or not): say so, and look again at what can start
       message = ls_drop.State() == 2 ? (ls_drop.Took() == "neon" ? "NEON'S DASHBOARD INSTALLED" : "VLM-2'S FIRMWARE INSTALLED")

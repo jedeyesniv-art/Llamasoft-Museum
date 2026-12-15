@@ -146,7 +146,7 @@ std::string Missing(const fs::path& base, const Tile& t, bool have_revolution, s
     return fs::path(t.exe).filename().string() + " not found";
   }
   auto files = [&](const std::string& what) {
-    *help = {"Put it in Lightsynth\\ (the game files) beside the launcher:", "    " + what};
+    *help = {"Put it in the Game Files folder (beside the launcher, or the one chosen in its settings) - any name:", "    " + what};
     return std::string("game files needed");
   };
   if (p == "psy" && !Have(base, {"Psychedelia (1984)(Llamasoft).d64", "psychedelia.d64", "psychedelia.prg"}, {}))

@@ -1883,6 +1883,31 @@ module, Deflex V's bat and ball, 3D Labyrinth's corridor.
 - Covers: tools/demo_covers.py (Blitzkrieg's from play: its title is a page of text; the Spectrum's framed red).
   Icons: tools/mosaic_icons.py (the bomber; Sid on his grey, as Ratman on his floor; Chico).
 
+## The game files folder (2026-12-15, owner: "one folder with all roms and bios, dump and the launcher deals with them")
+- res/gamefiles.tsv (tools/gamefiles.py table; copied beside the launcher by the build): every file a tile needs -
+  kind (ship / byo / bios), size, CRC-32, and its place in the library (the layout the programs already search: Vic\,
+  C64\, ZX\, Atari8\, Gridrunner\, Atari\, Lightsynth\, Minotaur\, Tempest\, the two PC zips - from the repo's
+  root here, the release's folder there). 980 files: ship 797, byo 176 (Tempest 2000 / 3000, TxK Vita, the VLM),
+  bios 7 (Vita firmware, the Jaguar CD's VLM, VLM-2's nuon.zip, Neon's dashboard). The 8-bit images: those retro8's
+  versions use (retro8 --list). Not in it: development leftovers (VLM2\'s extraction, Atari\Trip-A-Tron, the seeds).
+  Remake it after adding or changing a game file.
+- The launcher (src/gamefiles.cpp): at every start, in the background, it looks through the game files folder ("Game
+  Files" in the library's root - made with a README on the first start - or the setting game_files, chosen with
+  SDL's folder picker: Back > Game files), knows each file by size + CRC-32 (only files of a size in the table are
+  read; a cache in userdata\gamefiles_cache.tsv), and puts a hard link where the table says (a copy across drives). A
+  file already there is left alone (a different one: logged, counted as a clash). New ones: "GAME FILES: N PUT IN
+  PLACE" and the tiles looked at again. The missing-file help on the tiles now names the Game Files folder.
+  --sort-game-files: once, then quit (tests). Checked: renamed files in odd folders (a .jag as t2k.bin, an .msa two
+  folders down) land under their right names as hard links; the bring-your-own folder (183 files, 517 MB) sorts into
+  an empty release in 2 s (258 places: some files are wanted in two), again in 0.35 s from the cache.
+- tools/gamefiles.py byo OUT: the bring-your-own files (byo + bios) copied into OUT with a README, for the owner to
+  zip for friends (--all: every file). check DIR: what the launcher would find there.
+- Not yet: files inside a zip in the folder (only whole files are known: a zip is known as itself); other dumps of a
+  game than ours (another T3K disc image, another ST disk) - the table knows our files only.
+- Smoke run: Colourspace ST starts on a random preset; some (preset 7, symmetry V, shape A) draw nothing for 20 s and
+  more while its performer plays on - about one run in four. FOR THE LIGHTSYNTH COLLECTION (its program). The check
+  now runs 3500 frames with four pictures and passes a blank run if it ended cleanly.
+
 ## DualSense support (2026-12-15, owner: "DualSense where we can")
 - Reading: every SDL program of ours (launcher, retro8, sgr, llamatron, D2K) already read a DualSense / DualShock 4
   through SDL (Cross = south = our A, and so on; rumble where a program has it: llamatron, sgr). The two that read

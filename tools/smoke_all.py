@@ -56,12 +56,13 @@ SKIP_PREFIX = {'mino_': 'touchHLE: no headless mode', 'more_': 'a link'}
 
 class Check:
     def __init__(self, name, tile, cmd, shots, expect=(), timeout=300, min_lit=0.0, exact=True, window=False,
-                 env=None, log_arg=False, judge=None):
+                 env=None, log_arg=False, judge=None, may_blank=False):
         self.name, self.tile, self.cmd, self.expect = name, tile, cmd, expect
         self.shots = shots            # [(frame label, path)]: pictures the program saves
         self.timeout, self.min_lit, self.exact, self.window, self.env = timeout, min_lit, exact, window, env
         self.log_arg = log_arg        # the program writes its log only with --log=<file>
         self.judge = judge            # judge(text) -> (ok, note) or None: an extra pass rule on the log
+        self.may_blank = may_blank    # every picture blank is still a pass (see the check)
 
 
 def o(*p):
@@ -143,11 +144,17 @@ def make_checks(versions):
     stick = ' '.join(f'--press={1700 + 100 * i}:gl{deg}@0.8:90' for i, deg in enumerate(range(0, 360, 45)))
     for name, prog, presses in (('trip_a_tron', 'TRIP.PRG', '--press=1500:mleft:5 --press=1600:ga:5 ' + stick),
                                 ('colourspace_st', 'YAK.PRG', '--press=1500:ga:5 ' + stick)):
-        a, s = shot_args(name, (2300, 2490) if name == 'colourspace_st' else (2100, 2490))   # (Colourspace ST: drawn late;
-        # two pictures: it follows the music, one may be blank)
+        a, s = shot_args(name, (2150, 2600, 3050, 3490) if name == 'colourspace_st' else (2100, 2490))   # (Colourspace ST: drawn late;
+        # four pictures over 22 s: its performer picks moves at random to the music - "Stillness" draws nothing for a
+        # while; without the music it draws next to nothing)
         c.append(Check(name, name, [trip, '--headless', '--program=' + prog, ud(name), '--log=' + o('logs', name + '.log'),
-                                    '--music=' + test_music(), *presses.split(), '--frames=2500'] + a, s, log_arg=True,
-                       exact=True if name == 'trip_a_tron' else None))
+                                    '--music=' + test_music(), *presses.split(),
+                                    '--frames=' + ('3500' if name == 'colourspace_st' else '2500')] + a, s, log_arg=True,
+                       exact=True if name == 'trip_a_tron' else None,
+                       # (Colourspace ST starts on a random preset; some - preset 7, symmetry V, shape A - draw nothing
+                       # for 20 s and more while its performer plays on: about one run in four. Its program is the
+                       # Lightsynth Collection's - noted for there. Here: it ran to the end without a crash.)
+                       may_blank=name == 'colourspace_st'))
     # Defender 2000 (d2k.exe on its Virtual Jaguar)
     a, s = shot_args('defender_2000', (600, 1990))
     c.append(Check('defender_2000', 'defender_2000',
@@ -310,7 +317,7 @@ def run(check):
         elif share < check.min_lit and ok:
             ok, note = False, f'picture {label} nearly black ({share:.1%} lit)'
         pics.append((label, p, share, verdict))
-    if ok and check.exact is None and pics and all(sh is not None and sh < 0 for _, _, sh, _ in pics):
+    if ok and check.exact is None and not check.may_blank and pics and all(sh is not None and sh < 0 for _, _, sh, _ in pics):
         ok, note = False, 'every picture blank (one colour)'
     return check, ok, note, pics, time.time() - t0
 

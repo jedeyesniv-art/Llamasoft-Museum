@@ -232,6 +232,10 @@ Psychedelia and Colourspace came with the Lightsynth Collection (folded in 2026-
   picture) / NEW. Run it after any change to shared code, and before a commit. A new game or tile needs a check
   there (or a SKIP reason): the run reports UNCOVERED tiles (llamasoft.exe --list-tiles). Real pads are switched off
   for tests (a plugged-in pad played Defender 2 once).
+- GAME FILES (owner 2026-12-15): one folder, "Game Files" (or the setting game_files): the launcher knows each file by
+  size + CRC-32 (res/gamefiles.tsv) and hard-links it where its program looks (src/gamefiles.cpp). A new or changed
+  game file: `python -I tools/gamefiles.py table` (remakes the table). `tools/gamefiles.py byo OUT`: the
+  bring-your-own folder for friends.
 - THE SHARED KIT (owner 2026-12-15): src/ settings, runlog, pixfont, controls, pads (+ padnames: pads::Say, the button
   names on the pad in use - write {A} / {LB} / {START} in on-screen text), crt, crt_menu, menu, volume (the
   `common` library). src/pshid.h: a PlayStation pad from HID for our XInput-only Windows helpers. Code maintained here uses it, not copies: D2K now builds src/settings, runlog, pixfont, controls,
