@@ -117,6 +117,58 @@
   Space projected round the vault (a flat view as one of its seats); then the next room (the remaining 8-bit games).
   Games: Super Deflex, Abductor, Headbangers Heaven (its black left out), Defenda, Laser Zone C64, Metagalactic
   Llamas C64, Attack of the Mutant Camels, Rox 64, Revenge of the Mutant Camels, Hellgate (the list may change).
+- THE SECOND ROOM, "Yak's Peruvian years", a block-out (owner's design 2026-12-15; owner to walk and play it):
+  src/museum/room2.gd (+ sprite.gdshader), joined to main.gd by setup / allowed / use / update /
+  pose. Past the Sheep in Space corridor (its end wall gone) the way BENDS LEFT a quarter turn (radius 4 to 12 m
+  about a centre west of the corridor's end), CIPPY 5 m high on the outer wall turning through the rainbow and
+  lighting the bend (Museum\cippy.png, by tools/museum_cippy.py out of Batalyx's Cippy on the Run), into a room
+  40 m square, walls 20 m, NO ROOF: stars. Blue and purple lamps.
+  THE FAR WALL: PSYCHEDELIA itself (owner: "the main full-fat psych with the cool pixels", not Batalyx's) - a new
+  retro8 version psychedelia_c64_native (games8: no tile takes it; C64\psychedelia-c64.prg off the Lightsynth
+  disk by tools/psychedelia_extract.py), live while the visitor is in the room, the stick moved for it (two sines,
+  fire held); the picture's middle 70% band over the wall, 38 x 20 m.
+  THE WALLS: Ancipital and Iridis Alpha (north), Return of the Mutant Camels and Mama Llama (south; "Camels c64"
+  in the design read as Return - ask), ordinary Screens 8 x 6 m with placeholder films; Mama Llama has two blank
+  cards beside it for the Zzap! review and Jeff's answer (to come: pictures and text).
+  THE BATALYX PANOPTICON (owner: "a big swing"): the artwork (art/panels/batalyx.png) in the middle; A there and
+  it goes, four walls rise from the floor and a ceiling comes down on wires (3.5 s) - a box 12 x 12 x 9 m, every
+  face a screen: Hallucin-O-Bomblets north, AMC II east, Iridis Base south, Cippy on the Run west, Syncro II
+  overhead, Psychedelia underfoot (its pattern's middle square). ONE GAME (owner 2026-12-15: not saved states - a
+  playthrough is all of them at once): one Batalyx runs; A looking at a face = the game's own switch to that
+  sub-game (the key our RB ring types: the tick's flags bit 7 + slot 1-6 -> retro8 BxType; retro8 says which
+  screen is up: ExhibitState "BXS1"), the view pulled to that face; L3 = the pause (the game held), the face
+  keeping its LAST PICTURE; L3 twice more = leave (the box goes back, the game is closed - its progress with it).
+  Coming up, the game visits each sub-game once (24 frames) for the faces' first pictures. The far wall's
+  Psychedelia is off while the box is up. Tests: --x=pano (the box up), --x=face1..6 (that face played).
+  WALKING is now by places, not clamps (main.gd _allowed: the hall, the corridor, room2.allowed), a step out of
+  them sliding along the wall.
+  Owner's first walk (2026-12-15), fixed: Cippy the right way up (sprite.gdshader flips v); the joins (the bend's
+  floor and throat walls shared planes with the corridor's and the room's); THE STARS at every height, 60 m to
+  1300 m (a MultiMesh of 3600 billboards about the room's middle, the view's far plane 1600 m; the hall hidden
+  behind a black wall north of the bend - it stood as a shape against them); MORE TRAILS on the Psychedelia wall
+  (its program started with --set=crt_psy_length=0.75, crt_psy_trails=0.85; the stills show them, the amount is
+  the owner's to judge); VOIDRUNNER C16 (1987) on the wall we come in by, south of the way in.
+  Owner's second walk (2026-12-15): leaving the box left the visitor inside the artwork's place, stuck - with
+  the box down anyone within 1.7 m of the middle is pushed out (room2.update); the ARTWORK SLIDES DOWN into the
+  floor as the walls come up (and back up after); a WALL or the CEILING with no picture yet THROBS - the whole face one colour, swelling and fading together, each face its own hue (the floor stays dark; owner: a throb, not a ripple) (a 1 x 24
+  texture per face, redrawn each frame). VERSIONS ON X (owner: "we might use that to play alternate versions of
+  other games"): screen.gd setup_versions(list of [year, title, id], port ...) + next_version() - one screen,
+  each version its own link (ports in a row) and film; X (F) on the mark, the panel says "1 of 3". First use: the
+  DEMOS screen on the wall we come in by, north of the way in: Syncro, Taurus / Torus, Taurus / Torus Two (their
+  panel years, 1986, are a guess - to check). Tests: --x=nextver (X at frames 200 and 500), --x=leave (the box
+  up, then left at frame 500).
+  Not done / to judge: nothing here walked or played with a pad; the box's faces show Batalyx's own bottom rows
+  (score, icons) on every face; leaving the Panopticon loses the game (no state kept); RB / LB do nothing in the
+  box; the films are scripted placeholders; the smoke run has two new pictures for psychedelia_c64_native to
+  approve (--bless); C64\psychedelia-c64.prg is not in res/gamefiles.tsv yet; the museum finds Cippy and the
+  artwork by repo paths (a release needs them packed).
+- THE iOS ROOM, the plan (owner 2026-12-15, for later in the list): "literally just an iPad on a table". The nine
+  Minotaur games play on an iPad MODEL: picked up, it goes into the visitor's inventory, to be pulled out anywhere
+  and played in the hands. Controls: the STICK (these games are tuned for stick control already - touch was added
+  late), and the real phone as its touchscreen as now (--touch-remote, port 8765). To build: a picture link out of
+  our touchHLE (a new patch, sending frames as src/exhibit does - the main job), the held iPad (a screen on a
+  model fixed to the view, turning for portrait / landscape games), an iOS game counting as one of the running
+  games. Spike order: the picture link with one game on a flat test screen, the held iPad, then the table.
 - THE BIG WALL IS GRIDRUNNER VIC-20 (owner 2026-12-15: "much better" than the C64's): gridrunner_vic20_native,
   the default of main.gd, record.gd, record.bat and museum.bat; its film a 30 s placeholder
   (Museum\loops\gridrunner_vic20_native.ogv; the C64 one is still there, unused).

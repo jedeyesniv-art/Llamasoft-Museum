@@ -3371,6 +3371,15 @@ void ExhibitState(std::vector<uint8_t>& out) {
           }
     return;
   }
+  // Batalyx (the museum's Panopticon: its six faces are the six sub-games of ONE game): which screen is up -
+  // "BXS1", then 0-5 the sub-game, 6 the title, 255 none of them (loading, game over)
+  if (g_ver && std::string(g_ver->game) == "batalyx") {
+    const uint32_t magic = 0x31535842;
+    out.resize(5);
+    std::memcpy(&out[0], &magic, 4);
+    out[4] = uint8_t(BxScreen());
+    return;
+  }
   if (!emu::g_native || !emu::g_m || emu::g_m->ops != &emu::kOpsC64) return;
   out.reserve(8 + 0x30 + 2000 + 2048 + 512);
   const uint32_t magic = 0x53343643, passes = c64lite::SyncCount();   // "C64S"
@@ -4105,6 +4114,11 @@ int main(int argc, char** argv) {
     else if (exhibit_save >= 0 && sc != exhibit_save) exhibit_do = 2;
     exhibit_load = lc, exhibit_save = sc;
     if (exhibit_do) exhibit_slot = t.slot;
+    // (bit 7: the slot is Batalyx's sub-game to go to, 1-6 - the museum's face picked, as our RB ring types it)
+    if ((t.flags & 128) && t.slot >= 1 && t.slot <= 6 && !g_switch_key) {
+      const int scr = BxScreen();
+      if (scr >= 0 && scr != t.slot - 1) BxType(t.slot - 1);
+    }
     if (audio) SDL_SetAudioStreamGain(audio, t.volume / 255.f);
     if (exhibit_pad) {
       const bool playing = t.flags & 1;

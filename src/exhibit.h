@@ -19,6 +19,7 @@ struct Tick {
                           // bits 2-4: the C64's voices 1-3 not heard; bit 5: the sound goes to the museum with
                           // the pictures (SendFrame's sound), not to the speakers - the museum's recorder;
                           // bit 6: the original's own pace (3D Labyrinth: its view drawn line by line);
+                          // bit 7: `slot` is Batalyx's sub-game to switch to (1-6), not a state;
                           // bits 8-11 / 12-15: counters - when one changes, load / save the exhibit's start state
   uint8_t volume = 255;   // the game's sound, 0..255 (the museum: by how near the visitor is)
   uint8_t slot = 0;       // which state a load / save means: 0 the start (level 1, ready), 1.. the exhibit's others

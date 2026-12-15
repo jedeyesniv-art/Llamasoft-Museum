@@ -46,6 +46,13 @@ var lamp_colour := Color(0, 0, 0)   # ... the picture's average, as light
 var lamp_now := Color(0, 0, 0)
 var light_scale := 1.0              # (main.gd: down with the room's lamps)
 var length := 0.0                   # the loop's, seconds
+# VERSIONS (owner 2026-12-15: "choose a version with X on the pad"): one screen, several games - each its own
+# program link and film, one of them the screen's at a time (setup_versions, next_version).
+var versions: Array = []            # of [year, title, retro8's id]
+var version := 0
+var exhibits: Array = []            # each version's link (one: the screen's own)
+var loops_at := ""
+var label: Label3D
 var shown: Texture2D                # what the screen shows now (the mirror in the floor follows the wall's)
 
 
@@ -101,8 +108,54 @@ func setup(game: String, port: int, userdata: String, loops_dir: String, more :=
 	mark.material_override = mm
 	mark.position = Vector3(0, -position.y + 0.011, spot_off)
 	add_child(mark)
+	exhibits = [exhibit]
+	loops_at = loops_dir
 	_panel()
 	_loop(loops_dir)
+
+
+# A screen of several games: `list` of [year, title, id], the first shown; their links on port, port + 1 ...
+func setup_versions(list: Array, port: int, userdata_root: String, loops_dir: String) -> void:
+	versions = list
+	year = list[0][0]
+	title = list[0][1]
+	setup(list[0][2], port, userdata_root.path_join(list[0][2]), loops_dir)
+	for k in range(1, list.size()):
+		var e := Exhibit.new(list[k][2], port + k, userdata_root.path_join(list[k][2]), "960x720")
+		e.asleep = true
+		exhibits.append(e)
+
+
+# X on its mark: the next game. The one that was on is closed; the film and the panel change.
+func next_version() -> void:
+	if versions.size() < 2: return
+	sleep()
+	for n in [film, sound]:
+		if n != null:
+			remove_child(n)
+			n.queue_free()
+	film = null
+	sound = null
+	filming = false
+	length = 0.0
+	version = (version + 1) % versions.size()
+	exhibit = exhibits[version]
+	year = versions[version][0]
+	title = versions[version][1]
+	game_id = versions[version][2]
+	if label != null: label.text = _panel_text()
+	_show(exhibit.picture)
+	_loop(loops_at)
+
+
+func _panel_text() -> String:
+	var text := (year + "\n" if year != "" else "") + title
+	if versions.size() > 1: text += "\n%d of %d" % [version + 1, versions.size()]
+	return text
+
+
+func close() -> void:
+	for e in exhibits: e.close()
 
 
 # The vault: half a cylinder seen from inside, its axis along z, the floor at y = 0. The picture's columns run
@@ -125,8 +178,8 @@ func _vault_mesh() -> ArrayMesh:
 # The panel beside the screen: the year and the title.
 func _panel() -> void:
 	if title == "" or vault_r > 0.0: return
-	var label := Label3D.new()
-	label.text = (year + "\n" if year != "" else "") + title
+	label = Label3D.new()
+	label.text = _panel_text()
 	label.font_size = 96 if big else 44
 	label.pixel_size = 0.0025
 	label.modulate = Color(0.1, 0.1, 0.11)

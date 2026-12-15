@@ -223,6 +223,11 @@ const std::vector<Version>& All() {
        {"C64/torus-demo2-c64.prg"}, kC64},
       {"torus_two_c64_native", "torus_two", "Taurus / Torus Two (Commodore 64)", System::C64,
        {"C64/torus-demo2-c64.prg"}, {}, false, {}, true, 2},
+      // Psychedelia (1984, C64) on our own machine, for THE MUSEUM's far wall (owner 2026-12-15: "the main full-fat
+      // psych with the cool pixels", not Batalyx's). Its tile is still the Lightsynth Collection's psychedelia.exe:
+      // no tile takes this row. The program off the collection's disk by tools/psychedelia_extract.py.
+      {"psychedelia_c64_native", "psychedelia_museum", "Psychedelia (Commodore 64)", System::C64,
+       {"C64/psychedelia-c64.prg"}, {}, false, {}, true, 2},
       // ---- Retro Gamer 12's coverdisc (2004: Llamasoft's own 1996 images; added 2026-12-14, owner) ----
       // Deflex V (1981, VIC-20, unexpanded): "Deflex V.prg", 3172 bytes at $1001, md5 3c80ad06...; all BASIC,
       // "(C) JEFF MINTER 1981".

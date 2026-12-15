@@ -30,6 +30,7 @@ const Exhibit := preload("res://exhibit.gd")
 const Lawn := preload("res://lawn.gd")
 const Screen := preload("res://screen.gd")
 const Labyrinth := preload("res://labyrinth.gd")
+const Room2 := preload("res://room2.gd")
 
 const WALL_PORT := 47800
 const LAWN_PORT := 47801
@@ -207,8 +208,8 @@ var vault_floor: MeshInstance3D     # (hidden while the view is under it)
 var vault_shroud: MeshInstance3D    # ... and black under the hall's floor then, so its underside does not show
 var vault: Screen
 var wall_crop := Rect2(0, 0, 1, 1)
+var room2: Room2                    # the second room, past the corridor (room2.gd)
 var flat_view: TextureRect          # the "Flat" seat: the game's picture as it is
-var in_vault := false               # the visitor is in the corridor
 const ROOM_MARGIN := 0.035
 var seat := 0
 var pose_from_pos := Vector3.ZERO   # the view's move: from here ...
@@ -403,7 +404,6 @@ func _build_hall() -> void:
 	# the corridor: a dark floor, a dark wall at its end (the next room, to come)
 	var dark := _mat(Color(0.03, 0.03, 0.035), 0.35)
 	vault_floor = _box(Vector3(VAULT_R * 2.0, 0.2, VAULT_L + 0.4), Vector3(VAULT_X, -0.1, -HALL_L / 2 - (VAULT_L + 0.4) / 2.0), dark)
-	_box(Vector3(VAULT_R * 2.0, VAULT_R, 0.3), Vector3(VAULT_X, VAULT_R / 2.0, -HALL_L / 2 - VAULT_L - 0.15), dark)
 	var black := StandardMaterial3D.new()
 	black.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	black.albedo_color = Color(0, 0, 0)
@@ -417,13 +417,6 @@ func _build_hall() -> void:
 		vault_shroud.add_child(back)
 		back.position -= vault_shroud.position
 	vault_shroud.visible = false
-	var next := Label3D.new()
-	next.text = "YAK'S PERUVIAN YEARS\nto come"
-	next.font_size = 96
-	next.pixel_size = 0.004
-	next.modulate = Color(0.75, 0.75, 0.8)
-	next.position = Vector3(VAULT_X, 1.7, -HALL_L / 2 - VAULT_L + 0.02)
-	add_child(next)
 	# (the back wall, round the door of the way in)
 	var beside := (HALL_W - DOOR_W) / 2.0
 	for sx in [-1.0, 1.0]:
@@ -714,6 +707,11 @@ func _build_screens(ud: String) -> void:
 	add_child(vault)
 	vault.setup(VAULT_GAME, SCREEN_PORT + ROOM.size(), ud.path_join(VAULT_GAME), loops)
 	screens.append(vault)
+	room2 = Room2.new()
+	add_child(room2)
+	room2.setup(self, VAULT_X, VAULT_R, -HALL_L / 2 - VAULT_L, ud, loops, SCREEN_PORT + 20)
+	for x in tries:
+		if x == "pano" or x == "leave" or x.begins_with("face"): room2.auto = x
 
 
 # The room's light from the wall's picture: each cell's average colour to its lamp.
@@ -1090,7 +1088,7 @@ func _lawn_pad(d: int) -> Array:
 func _wall_pad(d: int) -> Array:
 	var buttons := 0
 	var axes := [0, 0, 0, 0, 0, 0]
-	if play != Play.SCREEN:
+	if play != Play.SCREEN and not (room2 != null and room2.busy()):
 		return [buttons, axes]
 	if d >= 0:
 		for b in 15:
@@ -1217,6 +1215,7 @@ func _exchange(delta: float) -> void:
 	lawn_game.send_tick(lp[0], lp[1], play == Play.LAWN or lawn_setup == 1, hz)
 	lawn_game.receive(WAIT_USEC if play == Play.LAWN else 0)
 	_screens_exchange(delta, d, hz)
+	room2.update(delta, player_pos, yaw, pitch, _wall_pad(d), hz)
 	lawn.hide_rider = play == Play.LAWN and lawn_view == 0 and pose_t >= 0.6
 	lawn.show_figures = play == Play.LAWN or lawn_game_on
 	var t_take := Time.get_ticks_usec()
@@ -1231,7 +1230,7 @@ func _build_player() -> void:
 	camera = Camera3D.new()
 	camera.fov = 72.0
 	camera.near = 0.1
-	camera.far = 200.0
+	camera.far = 1600.0   # (the second room's stars go way up)
 	add_child(camera)
 	camera.make_current()
 	camera.position = player_pos + Vector3(0, EYE, 0)
@@ -1303,6 +1302,7 @@ func _fill_distance(fill: float) -> float:
 
 # Where the view belongs now: [position, yaw, pitch] - a seat, the mower, else the visitor's own eyes.
 func _target_pose() -> Array:
+	if play == Play.NONE and room2.busy(): return room2.pose()
 	if play == Play.SCREEN and play_screen == vault:
 		var mid := vault.global_position
 		match seat % VAULT_SEATS.size():
@@ -1360,6 +1360,14 @@ func _place_camera(delta: float) -> void:
 	flat_view.modulate.a = move_toward(flat_view.modulate.a, 1.0 if flat_on else 0.0, delta * 1.5)
 	flat_view.visible = flat_view.modulate.a > 0.0
 	if flat_view.visible: flat_view.texture = vault.shown
+
+
+# May the visitor stand at p: the hall, the Sheep in Space corridor (where a head fits under its vault), the
+# second room's places.
+func _allowed(p: Vector3) -> bool:
+	if absf(p.x) <= HALL_W / 2 - 0.6 and p.z >= SCREEN_Z + 1.0 and p.z <= HALL_L / 2 - 0.6: return true
+	if absf(p.x - VAULT_X) <= 3.0 and p.z <= SCREEN_Z + 1.2 and p.z >= -HALL_L / 2 - VAULT_L - 0.4: return true
+	return room2 != null and room2.allowed(p)
 
 
 func _next_seat() -> void:
@@ -1440,6 +1448,11 @@ func _walk(delta: float) -> void:
 	var left_click := _pressed("down", d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_LEFT_STICK))
 	lawn_hud.visible = play == Play.LAWN
 	prompt.position.y = get_viewport().get_visible_rect().size.y * (0.875 if play == Play.LAWN else 1.0) - 80.0
+	if play == Play.NONE and room2.busy():   # (a face of the Panopticon is played: L3 / E pauses and steps back)
+		if left_click or use: room2.put_down()
+		prompt.text = room2.prompt
+		prompt.modulate.a = 1.0
+		return
 	if play == Play.SCREEN:
 		if right_click: _next_seat()
 		if left_click or use:
@@ -1464,6 +1477,8 @@ func _walk(delta: float) -> void:
 		return
 	prompt.modulate.a = 1.0
 	var a_now := _pressed("a", d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_A))
+	if (a_now or use) and room2.use(player_pos, yaw, pitch): return   # (the Panopticon: its artwork, its faces)
+	if left_click: room2.left_click()
 	var at_screen: Screen = null   # the screen whose mark the visitor is on
 	for s in screens:
 		var sp: Vector3 = s.spot()
@@ -1487,6 +1502,8 @@ func _walk(delta: float) -> void:
 		at_screen.asked = true
 		asked_screen = at_screen
 	var x_now := _pressed("x", (d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_X)) or Input.is_key_pressed(KEY_F))
+	if at_screen != null and x_now and at_screen.versions.size() > 1 and asked_screen == null:   # the next version
+		at_screen.next_version()
 	if on_lawn and lawn_game_on and x_now:
 		lawn_game_on = false
 		_set_play(Play.LAWN)
@@ -1494,8 +1511,9 @@ func _walk(delta: float) -> void:
 	if on_lawn and (a_now or use):
 		_set_play(Play.LAWN)
 		return
-	prompt.text = ("The game is starting..." if asked_screen != null else "A (or E): play") if at_screen != null else "" if not on_lawn else "A (or E): carry on mowing      X (or F): a fresh lawn" if lawn_game_on else "A (or E): mow the lawn"
+	prompt.text = ("The game is starting..." if asked_screen != null else "A (or E): play" + ("      X (or F): the next version" if at_screen.versions.size() > 1 else "")) if at_screen != null else "" if not on_lawn else "A (or E): carry on mowing      X (or F): a fresh lawn" if lawn_game_on else "A (or E): mow the lawn"
 	if lawn.holds(player_pos, 0.3) and lawn_setup != 2: prompt.text = "The lawn is being laid (a minute, the first time)..."
+	if prompt.text == "" and room2.prompt != "": prompt.text = room2.prompt
 	if showing: prompt.text = notice
 	var move := Vector2.ZERO
 	if d >= 0:
@@ -1510,16 +1528,12 @@ func _walk(delta: float) -> void:
 	var speed := 9.0 if Input.is_key_pressed(KEY_SHIFT) or (d >= 0 and Input.get_joy_axis(d, JOY_AXIS_TRIGGER_RIGHT) > 0.5) else 4.5
 	var step := Vector3(move.x, 0, move.y).rotated(Vector3.UP, yaw) * speed * delta
 	player_pos += step
-	player_pos.x = clampf(player_pos.x, -HALL_W / 2 + 0.6, HALL_W / 2 - 0.6)
-	# (through the arch into the corridor: its width where a head fits under the vault)
-	const VAULT_WALK := 3.0
-	if player_pos.z < SCREEN_Z + 1.0 and (in_vault or absf(player_pos.x - VAULT_X) <= VAULT_WALK):
-		in_vault = true
-		player_pos.x = clampf(player_pos.x, VAULT_X - VAULT_WALK, VAULT_X + VAULT_WALK)
-		player_pos.z = maxf(player_pos.z, -HALL_L / 2 - VAULT_L + 0.8)
-	else:
-		in_vault = false
-	if not in_vault: player_pos.z = clampf(player_pos.z, SCREEN_Z + 1.0, HALL_L / 2 - 0.6)
+	# (the museum's places: a step that leaves them slides along the wall, or is not taken)
+	if not _allowed(player_pos):
+		var from := player_pos - step
+		if _allowed(Vector3(player_pos.x, 0, from.z)): player_pos.z = from.z
+		elif _allowed(Vector3(from.x, 0, player_pos.z)): player_pos.x = from.x
+		else: player_pos = from
 	for c in columns:   # (round things: pushed out of them)
 		var off := Vector2(player_pos.x - c.x, player_pos.z - c.z)
 		var min_d: float = c.y + 0.4
@@ -1542,6 +1556,10 @@ func _process(delta: float) -> void:
 		_exchange(delta)
 		_way_in_view()
 		return
+	if tries.has("nextver") and frame_count in [200, 500]:   # (tests: X on the mark the visitor stands on)
+		for s in screens:
+			var sp: Vector3 = s.spot()
+			if Vector2(player_pos.x - sp.x, player_pos.z - sp.z).length() < 1.5: s.next_version()
 	if tries.has("ask") and frame_count == 300:   # (tests: A on the mark the visitor stands on)
 		for s in screens:
 			var sp: Vector3 = s.spot()
@@ -1657,7 +1675,7 @@ func _stats_text() -> String:
 	return _stress_text() + ("at %.1f, %.1f   the lawn: %s   the wall: %s\n" % [player_pos.x, player_pos.z, "asleep" if lawn_game.asleep else "awake", _screens_text()]) + "%d fps (%.1f since frame 600)   render: gpu %.2f ms, cpu %.2f ms   lawn music %s   lawn setup %d   lawn take peak %.0f us, glyphs %d, sprite shapes %d, draw calls %d, primitives %d\n%s\n%s" % [
 		Engine.get_frames_per_second(), (frame_count - 600) * 1e6 / maxf(1.0, Time.get_ticks_usec() - since_600) if frame_count > 600 else 0.0, gpu_ms, cpu_ms, ("playing" if lawn_music.playing else "stopped") if lawn_music != null else "none", lawn_setup, dbg_take, lawn.glyphs.size(), lawn.sprite_meshes.size(),
 		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
-		wall.stats_text(), lawn_game.stats_text()] + "\n" + lab.state_text()
+		wall.stats_text(), lawn_game.stats_text()] + "\n" + lab.state_text() + "\n" + room2.state_text()
 
 
 func _screens_text() -> String:
@@ -1671,7 +1689,8 @@ func _screens_text() -> String:
 
 
 func _exit_tree() -> void:
-	for s in screens: s.exhibit.close()
+	for s in screens: s.close()
 	if lab != null: lab.exhibit.close()
+	if room2 != null: room2.close()
 	lawn_game.close()
 	for e in stress: e.close()
