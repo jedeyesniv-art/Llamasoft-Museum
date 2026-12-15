@@ -1883,6 +1883,32 @@ module, Deflex V's bat and ball, 3D Labyrinth's corridor.
 - Covers: tools/demo_covers.py (Blitzkrieg's from play: its title is a page of text; the Spectrum's framed red).
   Icons: tools/mosaic_icons.py (the bomber; Sid on his grey, as Ratman on his floor; Chico).
 
+## Master volume for every game (2026-12-15, owner: "yes let's do master volume now")
+- One source: the launcher's menu, SOUND: "Master volume (every game)" (master_volume, 0-150%) and "Even out the
+  games' loudness" (even_loudness), in userdata\launcher_settings.txt. How each program gets them:
+  - read from that file directly (volume::Init): retro8 (every 8-bit version), sgr.exe (Super Gridrunner).
+  - on the command line, --master / --even: llamatron.exe (Llamasoft on the Atari: a gain on top of its own squared
+    "volume"; --even over its volume_normalise; passed on to d2k.exe as it was) and d2k.exe (Defender 2000).
+  - in their own folder's userdata\launcher_settings.txt, set before each start (ShareVolume: our two keys, the file's
+    other lines kept): the Tempest programs (tempest\userdata: t2k, t2k_native, t3k, txk, the TxK PC beta's helper)
+    and the Lightsynth ones (lightsynth\userdata: psychedelia, colourspace, vlm, lightsynth.exe) - their sources
+    unchanged (their volume.cpp reads those keys for their own launchers). Checked: Psychedelia logs master 0.50.
+  - Neon: --neon_audio_volume (percent, 100 at most: its own limit).
+  - the Minotaur games (touchHLE's volume) and Deflex / Hover Bovver 2 (pcvm.txt): already.
+  - Minotaur Rescue VR: mrvr_helper.txt volume=, set on FMOD's master channel group after FMOD starts
+    (FMOD_System_GetMasterChannelGroup / FMOD_ChannelGroup_SetVolume; FMOD Ex: the C++ System is the C handle).
+- Not reached (they need their originals' change first, CLAUDE.md): Trip-A-Tron and Colourspace ST (tripatron.exe:
+  only its own "volume" - C:\Lightsynth), Gridrunner++ (no volume option - a patch in C:\Gridrunner). The Steam games
+  keep their own volume. The light synths' music is the PC's own (loopback): nothing of ours to turn down.
+- Checked: llamatron at --master=0.5 records at exactly half the level (rms 1291 -> 645).
+- Evening out: src/volume.cpp had 16 of the 82 8-bit versions measured; the other 64 now too (tools/loudness_8bit.py:
+  100 s of busy random play, A every 4 s, frames 600-6000, BS.1770). All to k8Bit (-23 LUFS). Most come down (the
+  VIC-20 ones ~9-11 dB); Hover Bovver A8 comes up 7.9 dB, AMC A8 0.7, Superdeflex 0.3. 3D Labyrinth has no sound
+  (left at x1). Batalyx: random play stays on its quiet title - LB (the next sub-game) at frame 400 for the native;
+  the emulated one (never shown: the tile runs the native) takes the native's level.
+- The smoke run: the light synths' checks (pictures that follow the music) pass while at least one picture is drawn -
+  Colourspace and Colourspace ST had each failed once on a blank moment; Colourspace ST has two pictures now.
+
 ## The new games native (2026-12-15, owner: "give these new games native versions to make them as smooth as possible")
 
 ### Blitzkrieg (VIC-20): blitz20_view

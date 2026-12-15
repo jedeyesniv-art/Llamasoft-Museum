@@ -440,6 +440,41 @@ std::string PrepareT4kMusic(const std::vector<fs::path>& dirs) {
   return "";
 }
 
+// The master volume (every game) and "even out the games' loudness", for the programs that don't read our settings
+// file: on the command line (llamatron.exe / d2k.exe: --master, --even) ...
+double MasterVolume() { return std::clamp(settings::Num("master_volume", 1), 0.0, 1.5); }
+bool EvenLoudness() { return settings::Num("even_loudness", 1) != 0; }
+std::wstring VolumeArgs() {
+  char b[64];
+  std::snprintf(b, sizeof b, " --master=%.3f --even=%d", MasterVolume(), EvenLoudness() ? 1 : 0);
+  return std::wstring(b, b + std::strlen(b));
+}
+// ... or in the settings file of their own folder (userdata\launcher_settings.txt), which the Tempest and Lightsynth
+// programs read for their own launchers' master volume (their sources unchanged): our two keys there, set before
+// each start (the file's other lines kept).
+void ShareVolume(const fs::path& udir) {
+  std::error_code ec;
+  fs::create_directories(udir, ec);
+  const fs::path file = udir / "launcher_settings.txt";
+  std::vector<std::string> lines;
+  {
+    std::ifstream in(file);
+    for (std::string line; std::getline(in, line);) {
+      const size_t eq = line.find('=');
+      std::string key = eq == std::string::npos ? "" : line.substr(0, eq);
+      while (!key.empty() && std::isspace(static_cast<unsigned char>(key.back()))) key.pop_back();
+      while (!key.empty() && std::isspace(static_cast<unsigned char>(key.front()))) key.erase(0, 1);
+      if (key != "master_volume" && key != "even_loudness") lines.push_back(line);
+    }
+  }
+  char b[96];
+  std::snprintf(b, sizeof b, "master_volume = %.3f\neven_loudness = %d", MasterVolume(), EvenLoudness() ? 1 : 0);
+  lines.push_back("# (set by the Bootleg Llamasoft Collection's launcher before each start)");
+  lines.push_back(b);
+  std::ofstream out(file, std::ios::trunc);
+  for (const std::string& l : lines) out << l << "\n";
+}
+
 // Once (setting seeded_collections): the helper games' settings taken from the other collections' launchers
 // (<collection>\userdata\launcher_settings.txt, where HelperDir looks): the Gridrunner Collection's grrev_* / gr2018_*
 // (the same keys: our menu's sections are its), the Tempest Collection's sg_flavour (our ver_sg). Their settings
@@ -1555,13 +1590,20 @@ int main(int argc, char** argv) {
     // Ours take --from-launcher; Frogacuda's Gridrunner++ and touchHLE only their own arguments.
     const minotaur::Game* mino = minotaur::Find(g.id);
     const lstiles::Tile* lst = lstiles::Find(g.id);
-    if (lst) args = Widen(lst->args);   // (the Lightsynth fold: its programs' own arguments)
+    if (lst) {   // (the Lightsynth fold: its programs' own arguments; the volume in their folder's settings, Neon's on
+                 // its command line - percent, 100 at most)
+      args = Widen(lst->args);
+      ShareVolume(base / "lightsynth" / "userdata");   // (psychedelia / colourspace / vlm / lightsynth.exe's)
+      if (std::strcmp(g.id, "neon") == 0)
+        args += Widen(" --neon_audio_volume=" + std::to_string(int(std::lround(std::min(1.0, MasterVolume()) * 100))));
+    }
     ttiles::Command tc;   // (the Tempest fold: each version's own program)
     const bool tempest = ttiles::IsTile(g.id);
     if (tempest) {
       std::string err;
       ttiles::Prepare(base, g.id, k >= 0 && k < int(g.editions.size()) ? g.editions[k].id : "", &tc, &err);
       args = tc.args;
+      ShareVolume(base / "tempest" / "userdata");   // (their volume: as the Lightsynth programs')
     }
     const bool vr = std::strcmp(g.id, mrvr::kId) == 0;
     const bool ours = std::strcmp(g.id, "grpp") != 0 && !vr && !mino && !(lst && !lst->ours) && !(tempest && !tc.ours);
@@ -1585,6 +1627,7 @@ int main(int argc, char** argv) {
       } else {
         args += L" --userdata=\"" + saves.wstring() + L"\"";
       }
+      args += VolumeArgs();
     }
     starting = "STARTING " + name + "...";
     draw_starting();

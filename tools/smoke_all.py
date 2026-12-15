@@ -143,7 +143,8 @@ def make_checks(versions):
     stick = ' '.join(f'--press={1700 + 100 * i}:gl{deg}@0.8:90' for i, deg in enumerate(range(0, 360, 45)))
     for name, prog, presses in (('trip_a_tron', 'TRIP.PRG', '--press=1500:mleft:5 --press=1600:ga:5 ' + stick),
                                 ('colourspace_st', 'YAK.PRG', '--press=1500:ga:5 ' + stick)):
-        a, s = shot_args(name, (2490,) if name == 'colourspace_st' else (2100, 2490))   # (Colourspace ST: drawn late)
+        a, s = shot_args(name, (2300, 2490) if name == 'colourspace_st' else (2100, 2490))   # (Colourspace ST: drawn late;
+        # two pictures: it follows the music, one may be blank)
         c.append(Check(name, name, [trip, '--headless', '--program=' + prog, ud(name), '--log=' + o('logs', name + '.log'),
                                     '--music=' + test_music(), *presses.split(), '--frames=2500'] + a, s, log_arg=True,
                        exact=True if name == 'trip_a_tron' else None))
@@ -302,11 +303,15 @@ def run(check):
             pics.append((label, p, None, 'MISSING'))
             continue
         share, verdict = compare(check, label, p)
-        if share < 0 and ok:
+        if share < 0 and check.exact is None:
+            pass   # (a picture that follows the music may be blank at that moment: judged below, all of them)
+        elif share < 0 and ok:
             ok, note = False, f'picture {label} blank (one colour)'
         elif share < check.min_lit and ok:
             ok, note = False, f'picture {label} nearly black ({share:.1%} lit)'
         pics.append((label, p, share, verdict))
+    if ok and check.exact is None and pics and all(sh is not None and sh < 0 for _, _, sh, _ in pics):
+        ok, note = False, 'every picture blank (one colour)'
     return check, ok, note, pics, time.time() - t0
 
 

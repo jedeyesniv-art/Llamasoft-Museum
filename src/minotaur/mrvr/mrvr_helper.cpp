@@ -109,6 +109,8 @@ float g_speed = 0.5f;     // the ship's top speed, times ours (ours: 60% of the 
                           // by around 40% and then have a slider"; 0.5 the owner's choice)
 bool g_invert = false;    // the stick's up / down the other way round when it moves the view (the game's menus)
 bool g_crosshair = false; // the cursor's cross in play (off: owner)
+float g_volume = 1.0f;    // the launcher's master volume: FMOD's master channel group (ApplyVolume)
+void ApplyVolume();
 
 std::wstring SettingsPath() {
   wchar_t path[MAX_PATH];
@@ -131,11 +133,13 @@ void LoadSettings() {
     else if (sscanf(line, "speed=%f", &v) == 1 && v >= 0.2f && v <= 2) g_speed = v;
     else if (sscanf(line, "invert=%f", &v) == 1) g_invert = v != 0;
     else if (sscanf(line, "crosshair=%f", &v) == 1) g_crosshair = v != 0;
+    else if (sscanf(line, "volume=%f", &v) == 1 && v >= 0 && v <= 1.5f) g_volume = v;
     else if (!strncmp(line, "view=rift", 9)) g_flat = false;
   }
   fclose(f);
-  Log("settings: fov %.0f turn %.2f dead %.2f shot %.1f speed %.2f invert %d crosshair %d\n", g_fov_deg, g_turn, g_dead,
-      g_shot, g_speed, g_invert, g_crosshair);
+  Log("settings: fov %.0f turn %.2f dead %.2f shot %.1f speed %.2f invert %d crosshair %d volume %.2f\n", g_fov_deg,
+      g_turn, g_dead, g_shot, g_speed, g_invert, g_crosshair, g_volume);
+  ApplyVolume();
 }
 
 void ReloadSettingsIfChanged() {
@@ -403,6 +407,22 @@ void __fastcall ShipUpdate(void* ship, void*) {
 // whose channel no longer plays is freed through the game's own release.
 using FmodInitFn = int(__stdcall*)(void*, int, unsigned, void*);
 FmodInitFn g_fmod_init = nullptr;
+void* g_fmod_sys = nullptr;   // (FMOD Ex: the C++ System is the C API's FMOD_SYSTEM)
+// The master volume: FMOD's master channel group (every sound the game plays goes through it; the game's own levels
+// per channel untouched).
+void ApplyVolume() {
+  HMODULE f = GetModuleHandleW(L"fmod.dll");
+  if (!f || !g_fmod_sys) return;
+  using GetMasterFn = int(__stdcall*)(void*, void**);
+  using SetVolumeFn = int(__stdcall*)(void*, float);
+  auto get = reinterpret_cast<GetMasterFn>(GetProcAddress(f, "FMOD_System_GetMasterChannelGroup"));
+  auto set = reinterpret_cast<SetVolumeFn>(GetProcAddress(f, "FMOD_ChannelGroup_SetVolume"));
+  void* group = nullptr;
+  if (get && set && get(g_fmod_sys, &group) == 0 && group) {
+    const int r = set(group, g_volume);
+    Log("master volume %.2f (FMOD %d)\n", g_volume, r);
+  }
+}
 int __stdcall FmodInit(void* sys, int channels, unsigned flags, void* extra) {
   Log("FMOD init: %d channels -> 256\n", channels);
   // (and real voices: past FMOD's software voices - 64 by default - the quietest playing sounds go virtual, silent)
@@ -411,7 +431,10 @@ int __stdcall FmodInit(void* sys, int channels, unsigned flags, void* extra) {
     if (auto soft = reinterpret_cast<SoftFn>(GetProcAddress(f, "FMOD_System_SetSoftwareChannels")))
       Log("software voices 128: result %d\n", soft(sys, 128));
   }
-  return g_fmod_init(sys, channels < 256 ? 256 : channels, flags, extra);
+  const int r = g_fmod_init(sys, channels < 256 ? 256 : channels, flags, extra);
+  g_fmod_sys = sys;
+  ApplyVolume();
+  return r;
 }
 using IsPlayingFn = int(__stdcall*)(void*, int*);
 IsPlayingFn g_is_playing = nullptr;

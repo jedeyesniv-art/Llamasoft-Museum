@@ -34,8 +34,9 @@ const Measured kMeasured[] = {
     {"sgr_amiga", -8.36f},   // the Amiga's (2026-12-03): 61 s of play, fire held (its square-wave drone), peak -0.2
     // The 8-bit versions (retro8, by version id; 2026-12-02, owner: "normalise the volume across the 8bit games and
     // reduce the volume generally"): 90 s of busy play each (tools/busy_input.py 300 6000 11, frames 600-6000), all
-    // brought to k8Bit - our quietest one's level, so none of ours is raised (the VIC-20 ones come down ~10 dB; only
-    // the hidden emulated Atari goes up). Spread as made: 10.3 dB. (--wav records before the gain.)
+    // brought to k8Bit - then our quietest one's level, so none of those was raised (the VIC-20 ones come down ~10 dB;
+    // only the hidden emulated Atari goes up). Spread as made: 10.3 dB. (--wav records before the gain.) Of the rest
+    // (below) a few are quieter and come up: Hover Bovver A8 +7.9 dB, Superdeflex +0.3 (Fuse's: +4.6), AMC A8 +0.7.
     {"gridrunner_c64_native", -15.49f, k8Bit},   // peak -5.1
     {"gridrunner_c64", -15.25f, k8Bit},
     {"gridrunner_vic20_native", -12.69f, k8Bit},   // peak -4.6
@@ -52,6 +53,72 @@ const Measured kMeasured[] = {
     {"voidrunner_c16", -21.60f, k8Bit},
     {"voidrunner_c64_native", -14.96f, k8Bit},   // peak -3.0
     {"voidrunner_c64", -15.60f, k8Bit},
+    // The rest (2026-12-15, master volume for every game): tools/loudness_8bit.py, 100 s of busy random play each (A
+    // every 4 s too: the BASIC games' start), frames 600-6000. 3D Labyrinth has no sound (left out: x1).
+    {"andes_attack_vic20", -13.65f, k8Bit},   // peak -5.0
+    {"andes_attack_vic20_native", -13.94f, k8Bit},   // peak -4.7
+    {"abductor_vic20", -12.18f, k8Bit},   // peak -4.7
+    {"abductor_vic20_native", -12.27f, k8Bit},   // peak -4.7
+    {"traxx_vic20", -16.94f, k8Bit},   // peak -4.7
+    {"traxx_vic20_native", -17.31f, k8Bit},   // peak -6.2
+    {"rox_iii_vic20", -18.38f, k8Bit},   // peak -4.8
+    {"rox_iii_vic20_native", -18.62f, k8Bit},   // peak -4.7
+    {"laser_zone_vic20", -14.47f, k8Bit},   // peak -4.7
+    {"laser_zone_vic20_native", -13.90f, k8Bit},   // peak -4.8
+    {"laser_zone_c64", -22.46f, k8Bit},   // peak -9.7
+    {"laser_zone_c64_native", -22.62f, k8Bit},   // peak -9.5
+    {"amc_c64", -18.97f, k8Bit},   // peak -8.3
+    {"amc_c64_native", -18.78f, k8Bit},   // peak -7.7
+    {"amc_a8", -27.13f, k8Bit},   // peak -7.3
+    {"amc_a8_native", -23.66f, k8Bit},   // peak -11.8
+    {"hellgate_vic20", -14.69f, k8Bit},   // peak -3.9
+    {"hellgate_vic20_native", -14.44f, k8Bit},   // peak -4.3
+    {"hellgate_c64", -19.45f, k8Bit},   // peak -4.9
+    {"hellgate_c64_native", -19.09f, k8Bit},   // peak -4.8
+    {"hover_bovver_c64", -21.09f, k8Bit},   // peak -7.8
+    {"hover_bovver_c64_native", -17.99f, k8Bit},   // peak -6.2
+    {"hover_bovver_a8", -34.92f, k8Bit},   // peak -21.5
+    {"hover_bovver_a8_native", -30.88f, k8Bit},   // peak -21.7
+    {"rmc_c64", -20.55f, k8Bit},   // peak -6.1
+    {"rmc_c64_native", -20.41f, k8Bit},   // peak -6.3
+    {"romc_c64", -17.49f, k8Bit},   // peak -5.0
+    {"romc_c64_native", -20.12f, k8Bit},   // peak -5.3
+    {"ancipital_c64", -18.63f, k8Bit},   // peak -6.0
+    {"ancipital_c64_native", -19.08f, k8Bit},   // peak -5.2
+    {"sheep_in_space_c64", -18.73f, k8Bit},   // peak -2.3
+    {"sheep_in_space_c64_native", -18.88f, k8Bit},   // peak -2.6
+    {"metagalactic_llamas_c64", -18.74f, k8Bit},   // peak -6.2
+    {"metagalactic_llamas_c64_native", -18.49f, k8Bit},   // peak -6.4
+    {"metagalactic_llamas_vic20", -14.00f, k8Bit},   // peak -5.7
+    {"metagalactic_llamas_vic20_native", -13.89f, k8Bit},   // peak -5.4
+    {"mama_llama_c64", -19.08f, k8Bit},   // peak -4.9
+    {"mama_llama_c64_native", -18.98f, k8Bit},   // peak -8.6
+    {"batalyx_c64", -20.02f, k8Bit},   // (not measured - random play stays on its quiet title: as the native)
+    {"batalyx_c64_native", -20.02f, k8Bit},   // peak -7.5 (LB at 400: into AMC II)
+    {"iridis_alpha_c64", -17.33f, k8Bit},   // peak -6.5
+    {"iridis_alpha_c64_native", -16.56f, k8Bit},   // peak -6.4
+    {"syncro_c64", -16.22f, k8Bit},   // peak -7.4
+    {"syncro_c64_native", -16.09f, k8Bit},   // peak -7.3
+    {"syncro_ii_c64", -13.88f, k8Bit},   // peak -6.5
+    {"syncro_ii_c64_native", -13.92f, k8Bit},   // peak -6.5
+    {"torus_c64", -13.76f, k8Bit},   // peak -6.5
+    {"torus_c64_native", -13.64f, k8Bit},   // peak -6.6
+    {"torus_two_c64", -13.83f, k8Bit},   // peak -6.9
+    {"torus_two_c64_native", -13.73f, k8Bit},   // peak -6.8
+    {"deflex_v_vic20", -20.40f, k8Bit},   // peak -3.4
+    {"deflex_v_vic20_native", -22.47f, k8Bit},   // peak -3.4
+    {"ratman_vic20", -19.36f, k8Bit},   // peak -7.5
+    {"ratman_vic20_native", -19.11f, k8Bit},   // peak -8.5
+    {"blitzkrieg_vic20", -15.22f, k8Bit},   // peak -7.0
+    {"blitzkrieg_vic20_native", -15.22f, k8Bit},   // peak -5.2
+    {"super_deflex_zx", -27.57f, k8Bit},   // peak -9.1
+    {"super_deflex_zx_native", -23.27f, k8Bit},   // peak -8.7
+    {"headbangers_heaven_zx", -17.63f, k8Bit},   // peak -9.1
+    {"headbangers_heaven_zx_native", -16.48f, k8Bit},   // peak -8.7
+    {"defenda_vic20", -13.35f, k8Bit},   // peak -5.0
+    {"defenda_vic20_native", -13.73f, k8Bit},   // peak -4.7
+    {"rox_64_c64", -18.13f, k8Bit},   // peak -4.6
+    {"rox_64_c64_native", -21.72f, k8Bit},   // peak -4.2
 };
 // The owner found -16 a little hot and chose 60% master as normal (2026-11-18): -16 + 20 log10(0.6) = -20.44, so
 // master 100% is that level now and the master volume goes up to 150% from there.

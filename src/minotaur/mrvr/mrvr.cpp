@@ -1,6 +1,7 @@
 // mrvr.cpp - the Minotaur Rescue VR tile (see mrvr.h).
 #include "minotaur/mrvr/mrvr.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <system_error>
@@ -74,10 +75,11 @@ void WriteSettings(const fs::path& base) {
   if (dir.empty()) return;
   if (FILE* f = _wfopen((dir / "mrvr_helper.txt").c_str(), L"w")) {
     std::fprintf(f,
-                 "# written by the launcher from its settings (mrvr_*)\nfov=%.0f\nshot=%.1f\nspeed=%.2f\ninvert=%d\n"
-                 "crosshair=%d\n",
+                 "# written by the launcher from its settings (mrvr_*; volume: the master volume)\nfov=%.0f\nshot=%.1f\n"
+                 "speed=%.2f\ninvert=%d\ncrosshair=%d\nvolume=%.3f\n",
                  settings::Num("mrvr_fov", 80), settings::Num("mrvr_shot", 4), settings::Num("mrvr_speed", 0.5),
-                 int(settings::Num("mrvr_invert", 0)), int(settings::Num("mrvr_crosshair", 0)));
+                 int(settings::Num("mrvr_invert", 0)), int(settings::Num("mrvr_crosshair", 0)),
+                 std::clamp(settings::Num("master_volume", 1), 0.0, 1.5));
     std::fclose(f);
   }
 }

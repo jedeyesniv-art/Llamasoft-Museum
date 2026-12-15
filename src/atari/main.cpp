@@ -71,6 +71,10 @@ struct Options {
   bool program_given = false;  // --program: straight into it, no launcher
   bool bootleg = false;        // --from-launcher=bootleg: the Bootleg Llamasoft Collection's menu in every game
   bool lightsynth = false;     // --from-launcher=lightsynth: the Lightsynth Collection's menu in the game
+  // The Bootleg Llamasoft Collection's master volume (--master=0..1.5, a plain gain on top of ours) and its "even out
+  // the games' loudness" (--even=0 / 1: over our volume_normalise; -1: ours)
+  double master = 1.0;
+  int even = -1;
   int menu_at = -1;            // --menu-at=N: open the settings in the game after N frames (tests)
   // --showcase: the Lightsynth Collection's Lightshow mixes our window's picture in from the background: no pads, keys
   // or mouse reach us; Trip-A-Tron starts itself (a click on its title, Esc on the Control Panel) and the music plays it.
@@ -213,6 +217,8 @@ Options ParseArgs(int argc, char** argv) {
     else if (Arg(a, "from-launcher", &v)) o.lightsynth = v == "lightsynth", o.bootleg = v == "bootleg";
     else if (a == "--from-launcher") o.bootleg = true;   // (the Bootleg Llamasoft Collection's launcher: plain)
     else if (Arg(a, "menu-at", &v)) o.menu_at = std::atoi(v.c_str());
+    else if (Arg(a, "master", &v)) o.master = std::clamp(std::atof(v.c_str()), 0.0, 1.5);
+    else if (Arg(a, "even", &v)) o.even = std::atoi(v.c_str()) != 0 ? 1 : 0;
     else if (a == "--showcase") o.showcase = true;
     else if (Arg(a, "program", &v)) {
       o.program_given = true;
@@ -1137,9 +1143,11 @@ GameEnd RunGame(Context& c, const std::string& program_name, bool direct, input:
     // Volume: the game's normalising gain (all games equally loud) times the master volume (settings; read
     // live, squared so the slider feels even: 0.5 = -12 dB). Applied before the WAV dump (tests measure it).
     if (!samples.empty()) {
+      // (and the Bootleg Llamasoft Collection's master volume / loudness switch: --master, --even)
       double v = std::clamp(settings::Get("volume", 1.0), 0.0, 1.0);
-      double db = c.game && settings::Get("volume_normalise", 1) != 0 ? games::NormalGainDb(*c.game) : 0;
-      float gain = float(v * v * std::pow(10.0, db / 20));
+      const bool even = opt.even >= 0 ? opt.even != 0 : settings::Get("volume_normalise", 1) != 0;
+      double db = c.game && even ? games::NormalGainDb(*c.game) : 0;
+      float gain = float(v * v * opt.master * std::pow(10.0, db / 20));
       if (gain != 1.0f) {
         for (float& x : samples) x = std::clamp(x * gain, -1.0f, 1.0f);
         for (float& x : side) x *= gain;
@@ -1326,11 +1334,12 @@ bool Install(Context& c, const games::Game& g, const std::map<std::string, disk:
 GameEnd RunExternal(Context& c, const games::Game& g) {
   const fs::path exe = games::ExeDir() / g.external;
   const double v = std::clamp(settings::Get("volume", 1.0), 0.0, 1.0);
+  const bool even = c.opt->even >= 0 ? c.opt->even != 0 : settings::Get("volume_normalise", 1) != 0;
   const bool fullscreen = c.window && (SDL_GetWindowFlags(c.window) & SDL_WINDOW_FULLSCREEN);
   std::vector<std::string> args = {fs::absolute(g.source).string(), "--from-launcher",
                                    "--userdata=" + fs::absolute(games::SaveDir(g, c.save_dir)).string(),
-                                   "--master=" + std::to_string(v * v),
-                                   "--even=" + std::to_string(settings::Get("volume_normalise", 1) != 0 ? 1 : 0),
+                                   "--master=" + std::to_string(v * v * c.opt->master),
+                                   "--even=" + std::to_string(even ? 1 : 0),
                                    "--fullscreen=" + std::to_string(fullscreen ? 1 : 0)};
   if (c.audio) SDL_ClearAudioStream(c.audio);
   std::string error;
