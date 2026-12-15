@@ -1319,6 +1319,93 @@ void DrawPrompt(SDL_Renderer* ren, int i, const std::string& title, const std::v
 }
 
 
+// The credits page (res/credits.txt beside the launcher): "# " the title, "## " a heading, "### " a smaller one, "- " a bullet (lines
+// starting with spaces carry on the one above), a blank line between paragraphs; other lines join into paragraphs.
+// Wrapped to the panel; scroll in pixels from the top. Returns the furthest scroll there is.
+float DrawCredits(SDL_Renderer* ren, const std::vector<std::string>& src, float scroll) {
+  SDL_GetRenderOutputSize(ren, &g_w, &g_h);
+  const float w = W(), h = H(), u = std::max(1.5f, h / 330.f);
+  const Col gold{1.f, 0.78f, 0.25f}, ac{90 / 255.f, 1, 120 / 255.f}, body{0.86f, 0.88f, 0.96f}, dim{0.6f, 0.65f, 0.75f};
+  Fill(0, 0, w, h, {0, 0, 0}, 0.80f);
+  const float pw = std::min(w * 0.92f, u * 6 * 120), ph = h * 0.90f, x = (w - pw) / 2, y = (h - ph) / 2;
+  Fill(x, y, pw, ph, {0.02f, 0.02f, 0.05f}, 0.95f);
+  const float lw = std::max(1.f, h / 600) * 1.5f;
+  Glow(x, y, x + pw, y, lw, gold, 0.8f, 6);
+  Glow(x, y + ph, x + pw, y + ph, lw, gold, 0.8f, 6);
+  // The blocks: kind 0 text, 1 bullet, 2 heading, 3 title, 4 a gap, 5 a smaller heading.
+  struct Block { int kind; std::string text; };
+  std::vector<Block> blocks;
+  for (const std::string& raw : src) {
+    std::string l = raw;
+    while (!l.empty() && (l.back() == '\r' || l.back() == ' ')) l.pop_back();
+    if (l.empty()) { blocks.push_back({4, ""}); continue; }
+    if (l.rfind("### ", 0) == 0) { blocks.push_back({5, l.substr(4)}); continue; }
+    if (l.rfind("## ", 0) == 0) { blocks.push_back({2, l.substr(3)}); continue; }
+    if (l.rfind("# ", 0) == 0) { blocks.push_back({3, l.substr(2)}); continue; }
+    if (l.rfind("- ", 0) == 0) { blocks.push_back({1, l.substr(2)}); continue; }
+    const bool more = l[0] == ' ';
+    const size_t start = l.find_first_not_of(' ');
+    if (!blocks.empty() && (blocks.back().kind == 0 || (more && blocks.back().kind == 1)))
+      blocks.back().text += " " + l.substr(start);
+    else
+      blocks.push_back({0, l.substr(start)});
+  }
+  const float tu = u * 0.85f, lh = tu * 11.f, pad = u * 14;
+  const int cols = std::max(20, int((pw - 2 * pad) / (6 * tu)));
+  auto wrap = [](const std::string& t, int n) {
+    std::vector<std::string> out;
+    std::string line;
+    size_t i = 0;
+    while (i < t.size()) {
+      size_t j = t.find(' ', i);
+      if (j == std::string::npos) j = t.size();
+      const std::string word = t.substr(i, j - i);
+      if (!line.empty() && int(line.size() + 1 + word.size()) > n) out.push_back(line), line.clear();
+      line += (line.empty() ? "" : " ") + word;
+      i = j + 1;
+    }
+    if (!line.empty()) out.push_back(line);
+    return out;
+  };
+  const float top = y + u * 8, bottom = y + ph - u * 22;
+  float cy = top - scroll;
+  auto shown = [&](float yy, float hh) { return yy >= top - 1 && yy + hh <= bottom + 1; };
+  for (const Block& b : blocks) {
+    if (b.kind == 4) { cy += lh * 0.5f; continue; }
+    if (b.kind == 3) {
+      if (shown(cy, u * 1.6f * 9)) Text(b.text, w / 2, cy, u * 1.6f, gold, 1, 0, 1.3f);
+      cy += u * 1.6f * 7 + lh;
+      continue;
+    }
+    if (b.kind == 2) {
+      cy += lh * 0.4f;
+      if (shown(cy, u * 1.1f * 9)) Text(b.text, x + pad, cy, u * 1.1f, ac, 1, -1, 1.f);
+      cy += u * 1.1f * 7 + lh * 0.7f;
+      continue;
+    }
+    if (b.kind == 5) {
+      cy += lh * 0.25f;
+      if (shown(cy, lh)) Text(b.text, x + pad, cy, tu, gold, 1, -1, 0.5f);
+      cy += lh;
+      continue;
+    }
+    const int indent = b.kind == 1 ? 2 : 0;
+    const std::vector<std::string> lines = wrap(b.text, cols - indent);
+    for (size_t k = 0; k < lines.size(); ++k) {
+      if (shown(cy, lh)) {
+        if (b.kind == 1 && k == 0) Text("-", x + pad, cy, tu, dim, 1, -1, 0.f);
+        Text(lines[k], x + pad + indent * 6 * tu, cy, tu, body, 1, -1, 0.f);
+      }
+      cy += lh;
+    }
+  }
+  const float max_scroll = std::max(0.f, cy + scroll - bottom + lh);
+  if (scroll > 0) Text("^", x + pw - pad, top, tu, gold, 1, 1, 0.f);
+  if (scroll < max_scroll - 1) Text("v", x + pw - pad, bottom - lh, tu, gold, 1, 1, 0.f);
+  Text("^ v  SCROLL     {B}  CLOSE", w / 2, y + ph - u * 14, u * 0.85f, {120 / 255.f, 200 / 255.f, 1}, 1);
+  return max_scroll;
+}
+
 void DrawStarting(SDL_Renderer* ren, int i, const std::string& text) {
   SDL_GetRenderOutputSize(ren, &g_w, &g_h);
   SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_NONE);

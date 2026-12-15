@@ -204,6 +204,12 @@ def make_checks(versions):
         c.append(Check('launcher/' + view, None, [os.path.join(B, 'llamasoft.exe'), '--set=view=' + view,
                                                   '--set=fullscreen=0', '--shot=' + pic], [('90', pic)],
                        min_lit=0.05, exact=False, window=True))
+    # the credits page (Back > Credits; res/credits.txt), its top and its end
+    for part, at in (('top', '0'), ('end', '99999')):
+        pic = o('shots', f'launcher_credits-{part}@90.bmp')
+        c.append(Check('launcher/credits-' + part, None, [os.path.join(B, 'llamasoft.exe'), '--credits=' + at,
+                                                        '--set=fullscreen=0', '--shot=' + pic], [('90', pic)],
+                       min_lit=0.02, exact=False, window=True))
     return c
 
 

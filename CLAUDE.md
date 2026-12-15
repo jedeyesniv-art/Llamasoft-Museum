@@ -232,6 +232,8 @@ Psychedelia and Colourspace came with the Lightsynth Collection (folded in 2026-
   picture) / NEW. Run it after any change to shared code, and before a commit. A new game or tile needs a check
   there (or a SKIP reason): the run reports UNCOVERED tiles (llamasoft.exe --list-tiles). Real pads are switched off
   for tests (a plugged-in pad played Defender 2 once).
+- CREDITS (owner 2026-12-15): res/credits.txt is the launcher's credits page (Back > Credits) - a new source, person
+  or third-party part goes in it too.
 - GAME FILES (owner 2026-12-15): one folder, "Game Files" (or the setting game_files): the launcher knows each file by
   size + CRC-32 (res/gamefiles.tsv) and hard-links it where its program looks (src/gamefiles.cpp). A new or changed
   game file: `python -I tools/gamefiles.py table` (remakes the table). `tools/gamefiles.py byo OUT`: the

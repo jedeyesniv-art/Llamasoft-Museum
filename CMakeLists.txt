@@ -88,6 +88,7 @@ add_executable(llamasoft WIN32 src/launcher.cpp src/launcher_view.cpp src/launch
 target_link_libraries(llamasoft PRIVATE common zlib_inflate winmm advapi32 ws2_32)
 # The game files table (tools/gamefiles.py): beside the launcher, read by src/gamefiles.cpp.
 configure_file(res/gamefiles.tsv ${CMAKE_BINARY_DIR}/gamefiles.tsv COPYONLY)
+configure_file(res/credits.txt ${CMAKE_BINARY_DIR}/credits.txt COPYONLY)   # (the credits page: Back > Credits)
 target_include_directories(llamasoft PRIVATE src/tempest/t3k_runtime)   # stb_vorbis.c: T3K disc compression's check
 set_source_files_properties(src/tempest/t3k_runtime/stb_vorbis.c TARGET_DIRECTORY llamasoft
                             PROPERTIES COMPILE_OPTIONS "-Wno-tautological-compare")   # (stb's own code)

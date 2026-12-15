@@ -382,7 +382,7 @@ void SDLCALL OnExePicked(void*, const char* const* files, int) {
 enum LauncherAction : int { kPickOwn = menu::kGameAction + 10, kSteamAgain = menu::kGameAction + 30,
                             kAddToSteam = menu::kGameAction + 50, kCompressT3k = menu::kGameAction + 70,
                             kSortGameFiles = menu::kGameAction + 71, kPickGameFiles = menu::kGameAction + 72,
-                            kDefaultGameFiles = menu::kGameAction + 73 };
+                            kDefaultGameFiles = menu::kGameAction + 73, kCredits = menu::kGameAction + 74 };
 
 // The folders a helper goes into: the game's program folder - Tempest 4000's two (Steam's install has Win10 and
 // Win7-8, each with Tempest4000.exe; a copy from elsewhere is laid out the same way when its program's folder is one
@@ -1316,6 +1316,7 @@ bool SDLCALL MessageHook(void*, MSG* msg) {
 int main(int argc, char** argv) {
   std::string shot, autostart, disc_test, disc_shots, list_tiles;
   bool sort_test = false;
+  int credits_test = -1;
   bool disc_testing = false;
   std::vector<std::string> sets;
   int select_arg = -1, menu_test = 0;
@@ -1336,7 +1337,9 @@ int main(int argc, char** argv) {
     else if (a == "--steam-button") steam_button_arg = true;
     else if (a.rfind("--set=", 0) == 0) sets.push_back(a.substr(6));   // key=value, in memory only (tests)
     else if (a.rfind("--list-tiles=", 0) == 0) list_tiles = a.substr(13);
-    else if (a == "--sort-game-files") sort_test = true;   // (tests: look through the game files folder, then quit)
+    else if (a == "--sort-game-files") sort_test = true;
+    else if (a.rfind("--credits", 0) == 0) credits_test = a.size() > 10 ? std::atoi(a.c_str() + 10) : 0;   // (tests:
+    // the credits page open, scrolled N pixels: --credits or --credits=N)   // (tests: look through the game files folder, then quit)
     else if (a.rfind("--catalogue=", 0) == 0) {   // the catalogue and its problems to a file, then quit (checks)
       std::ofstream(fs::path(a.substr(12)), std::ios::binary) << catalogue::Dump();
       return catalogue::Check().empty() ? 0 : 2;
@@ -1544,6 +1547,20 @@ int main(int argc, char** argv) {
   std::mutex picked_mutex;   // (the folder picker answers on another thread)
   std::string picked_folder;
   std::pair<std::mutex*, std::string*> picked_user{&picked_mutex, &picked_folder};
+  // The credits page (Back > Credits): res/credits.txt beside the launcher, read when opened.
+  bool credits_open = false;
+  float credits_scroll = 0, credits_max = 0;
+  std::vector<std::string> credits_lines;
+  auto open_credits = [&] {
+    credits_lines.clear();
+    std::ifstream f(base / "credits.txt");
+    for (std::string l; std::getline(f, l);) credits_lines.push_back(l);
+    if (credits_lines.empty()) credits_lines = {"# CREDITS", "", "(credits.txt is missing beside the launcher)"};
+    credits_open = true;
+    credits_scroll = 0;
+    credits_max = 1e9f;   // (its length is known once drawn)
+  };
+  if (credits_test >= 0) open_credits(), credits_scroll = float(credits_test);
   HANDLE child = nullptr;
   uint64_t child_started = 0, child_first_push = 0, last_push = 0;
   int child_pushed = 0;
@@ -2037,6 +2054,7 @@ int main(int argc, char** argv) {
       };
     }
     p.Header("");
+    p.Button("Credits", kCredits, true);
     p.Button("Quit the collection", menu::kQuit, true);
     menu::SetPage(std::string(collection::kNameUpper) + " - SETTINGS", std::move(p));
   };
@@ -2541,6 +2559,15 @@ int main(int argc, char** argv) {
       if (e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION && e.gaxis.axis == SDL_GAMEPAD_AXIS_LEFTX && live)
         sx = stick_step(e.gaxis.value / 32767.f, stick_x);
 
+      if (credits_open && e.type != SDL_EVENT_QUIT) {   // the credits page: scroll, and B / Back / A / Start closes
+        if (cancel || ok || b == SDL_GAMEPAD_BUTTON_BACK || b == SDL_GAMEPAD_BUTTON_START) credits_open = false;
+        else if (e.type == SDL_EVENT_MOUSE_WHEEL) credits_scroll -= e.wheel.y * 60.f;
+        else if (sc == SDL_SCANCODE_PAGEDOWN) credits_scroll += 400.f;
+        else if (sc == SDL_SCANCODE_PAGEUP) credits_scroll -= 400.f;
+        else if (sc == SDL_SCANCODE_HOME) credits_scroll = 0;
+        else if (sc == SDL_SCANCODE_END) credits_scroll = credits_max;
+        continue;
+      }
       if (menu::IsOpen() && menu::HandleEvent(e)) continue;   // (a text entry's typing)
       if (e.type == SDL_EVENT_QUIT) running = false;
       else if (e.type == SDL_EVENT_DROP_FILE && e.drop.data) {   // VLM-2's firmware, Neon's dashboard (lstiles::Drop)
@@ -2602,6 +2629,9 @@ int main(int argc, char** argv) {
         case menu::kQuit: running = false; break;
         case menu::kToggleFullscreen: toggle_fullscreen(); break;
         case kAddToSteam: steam_button(); break;
+        case kCredits:
+          open_credits();
+          break;
         case kSortGameFiles:
           game_files.Start(base, udir);
           message = "LOOKING THROUGH THE GAME FILES...";
@@ -2767,6 +2797,27 @@ int main(int argc, char** argv) {
     if (disc_offer.Update() && disc_game >= 0) go(disc_game, LastChoice(games[disc_game]));   // compressed: play
     if (std::string m = disc_offer.TakeMessage(); !m.empty()) message = m, reload_games();
     lview::Draw(ren, sel, shot.empty() ? dt : 1.0 / 60, message);
+    if (credits_open) {   // held: the stick, the d-pad or the arrow keys scroll it smoothly
+      float v = 0;
+      if (SDL_Gamepad* pad = FirstPad(); pad && (SDL_GetWindowFlags(win) & SDL_WINDOW_INPUT_FOCUS)) {
+        const float ly = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTY) / 32767.f;
+        const float ry = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_RIGHTY) / 32767.f;
+        v = std::fabs(ly) > std::fabs(ry) ? ly : ry;
+        if (std::fabs(v) < 0.2f) v = 0;
+        if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_DOWN)) v = 1;
+        if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_UP)) v = -1;
+      }
+      if (SDL_GetWindowFlags(win) & SDL_WINDOW_INPUT_FOCUS) {
+        const bool* keys = SDL_GetKeyboardState(nullptr);
+        if (keys[SDL_SCANCODE_DOWN]) v = 1;
+        if (keys[SDL_SCANCODE_UP]) v = -1;
+      }
+      int oh = 0;
+      SDL_GetRenderOutputSize(ren, nullptr, &oh);
+      credits_scroll += v * std::fabs(v) * float(dt) * oh * 0.6f;
+      credits_scroll = std::clamp(credits_scroll, 0.f, credits_max);
+      credits_max = lview::DrawCredits(ren, credits_lines, credits_scroll);
+    }
     if (disc_offer.Up()) {
       std::string title, buttons;
       std::vector<std::string> lines;

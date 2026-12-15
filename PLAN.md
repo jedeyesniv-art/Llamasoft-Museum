@@ -22,6 +22,8 @@
   Heaven added - and all three native (owner: "as smooth as possible"): Blitzkrieg on vic20lite (pass clock, glides),
   the two Spectrum games on zxlite, our own 48K Spectrum (floooh/chips' Z80; NOTES.md "The new games native"):
   Superdeflex's Sid glides (no blink), Headbangers' Chico and hammers glide. Owner's pad test next.
+- The credits page DONE 2026-12-15 (Back > Credits; res/credits.txt - owner to read it through). Packaging: the
+  licences folder rebuilt for everything; Nuance's licence checked.
 - The game files folder DONE 2026-12-15 (NOTES.md "The game files folder"): "Game Files" beside the launcher, any names
   - sorted by content into the library; tools/gamefiles.py byo makes the bring-your-own folder. Later: files inside
   zips. For the Lightsynth Collection: Colourspace ST's blank starting presets.

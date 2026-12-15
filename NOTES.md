@@ -1883,6 +1883,21 @@ module, Deflex V's bat and ball, 3D Labyrinth's corridor.
 - Covers: tools/demo_covers.py (Blitzkrieg's from play: its title is a page of text; the Spectrum's framed red).
   Icons: tools/mosaic_icons.py (the bomber; Sid on his grey, as Ratman on his floor; Chico).
 
+## The credits page (2026-12-15, owner: "a credits page with history and context ... a full accounting of where
+everything comes from")
+- res/credits.txt (copied beside the launcher by the build; plain text to edit: "# " title, "## " heading, "### " a
+  smaller one, "- " bullet, indented lines carry a bullet on, blank lines between paragraphs): an unofficial-archive
+  statement, forty-five years of Llamasoft (from the catalogue's sourced dates), where each group of game files came
+  from (from this file's notes, ATARI.md, the Tempest / Lightsynth READMEs' credits), the people, the software
+  underneath (each third_party licence checked in its own file), this collection.
+- The launcher: Back > Credits (lview::DrawCredits: a panel in the launcher's look, wrapped pixfont text; the sticks,
+  d-pad, arrows, wheel, PgUp / PgDn / Home / End scroll; B / A / Back / Start / Esc close). --credits[=N]: open at
+  start, N pixels down (tests). Smoke run: launcher/credits-top and -end.
+- For packaging: the licences folder is still the Gridrunner Collection's (THIRD-PARTY-NOTICES.txt names grios and
+  only its parts): every part's licence text and source must be gathered there. Nuance (NUON, Tempest 3000) has its
+  own licence: no redistribution for profit, only the unmodified official package - to be checked against what the
+  release ships.
+
 ## The game files folder (2026-12-15, owner: "one folder with all roms and bios, dump and the launcher deals with them")
 - res/gamefiles.tsv (tools/gamefiles.py table; copied beside the launcher by the build): every file a tile needs -
   kind (ship / byo / bios), size, CRC-32, and its place in the library (the layout the programs already search: Vic\,

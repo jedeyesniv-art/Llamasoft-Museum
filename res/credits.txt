@@ -1,0 +1,114 @@
+# CREDITS
+
+The games are Jeff Minter's - Yak - and Llamasoft's. This collection is an unofficial, non-commercial archive put
+together by a fan. It is not a Llamasoft release and is not made, sold or endorsed by Jeff Minter, Llamasoft, Atari or
+anyone else named here. It exists to keep these games playable, and to say where every piece of it came from.
+
+## FORTY-FIVE YEARS OF LLAMASOFT
+
+Jeff Minter started writing games for the Commodore VIC-20 in 1981 - Deflex V carries his 1981 copyright - and Llamasoft
+was publishing them by 1982: Gridrunner, Andes Attack, Abductor, Rox III, Ratman, Blitzkrieg and a handful of
+Spectrum games such as Superdeflex. The Commodore 64 years followed - Attack of the Mutant Camels, Hover Bovver,
+Hellgate, Sheep in Space, Ancipital, Mama Llama, Batalyx, Iridis Alpha - with the first light synthesizer, Psychedelia,
+in 1984 and Colourspace on the Atari 800 a year later.
+
+On the Atari ST came Trip-A-Tron, Super Gridrunner, Defender 2, Photon Storm and Llamatron (1991), much of it
+shareware: "please spread this game everywhere". Then Llamazap on the Falcon030 (1993), Tempest 2000 (1994), the
+Virtual Light Machine (1995) and Defender 2000 (1996) on the Atari Jaguar, and Tempest 3000 and VLM-2 on NUON DVD
+players (2000).
+
+On the PC came Gridrunner++, Deflex and Hover Bovver 2 (2002); then Neon, the light synth inside the Xbox 360's dashboard
+(2005), Space Giraffe (2007) and Gridrunner Revolution (2009). The Minotaur Project brought nine games to iPhone and
+iPad between 2011 and 2013, followed by TxK (2014), Polybius (2017), Tempest 4000 and the Minotaur Arcade (2018), Moose
+Life (2020), Akka Arrh (2023), I, Robot (2025) and Digital Eclipse's Llamasoft: The Jeff Minter Story (2024), which tells
+much of this story in Jeff's own words. Every one of them is here, playable or one click from its store page.
+
+## THE GAMES AND WHERE THEY CAME FROM
+
+### Commodore VIC-20, C64, C16, Atari 8-bit and ZX Spectrum
+- Most images come from Llamasoft's own 1996 set of its 8-bit games, with Jeff's readme calling them "considered by
+  Llamasoft to be in the public domain". The same set is on Retro Gamer issue 12's coverdisc (2004).
+- Iridis Alpha (C64): the original, uncracked tape from that set, taken off the tape as one program by our own tool.
+- Return of the Mutant Camels (C64): the uncracked Mastertronic tape, from Ric64's tape archive.
+- Metagalactic Llamas (C64): GameBase's uncracked tape image.
+- Ancipital, Sheep in Space, Metagalactic Llamas (VIC-20) and Attack of the Mutant Camels (Atari 8-bit): from mwenge's
+  Llamasoft Source Code Project. Sheep in Space is HCR's 1980s crack: no clean original has turned up.
+- Hover Bovver (Atari 8-bit): the disk from Jeff's own site.
+- Blitzkrieg (VIC-20): Llamasoft's three-file tape, its game taken off as one program by our own tool.
+- Superdeflex and Headbangers Heaven (ZX Spectrum): Jeff's own Spectrum games, from the 1996 set.
+- Gridrunner, Matrix and Voidrunner: as in the Gridrunner Collection.
+
+### Atari ST, Falcon030 and Jaguar
+- The ST games come from the disks Jeff distributes on his own site; Llamatron, Trip-A-Tron and Revenge were shareware.
+  Some came on compilation disks: only Llamasoft's own files are kept.
+- Llamazap (1993, Atari Corp.) and Defender 2000 (1995 Williams Electronic Games, licensed to Atari Corporation;
+  Llamasoft's game, 1996) are long out of sale and are kept as historic artefacts.
+- Defender 2 was published by Arcadia (1990), Photon Storm by Arc (1990).
+- Disk labels: Atarimania's scans. Llamazap's manual was typed in from the original's pages for this project;
+  Trip-A-Tron's was transcribed by James "Piku" Grimwood (2003); Photon Storm's was typed in by Parasite of LSD.
+
+### The light synths
+- Psychedelia, Colourspace, Colourspace ST, Trip-A-Tron, the VLM, VLM-2 and Neon are Jeff Minter's / Llamasoft's.
+- Colourspace's manual is Jeff's own, from Antic's disk; Colourspace ST's is his readme from its shareware disk; Neon's
+  is his guide from minotaurproject.co.uk.
+- The Virtual Light Machine runs from mwenge's free build of its published source (github.com/mwenge/vlm), which you
+  download. VLM-2 lives in the Samsung DVD-N501's firmware update (from nuon-dome.com), which you bring; MoparStephen's
+  VLM2-Nuon (MIT) and its firmware research made the native VLM-2 possible.
+- Neon runs from the Xbox 360 dashboard file, which you bring (the Internet Archive has it).
+
+### Tempest
+- Tempest (1981) is Dave Theurer's, at Atari. Tempest 2000, Tempest 3000, Space Giraffe, TxK and Tempest 4000 are Jeff
+  Minter's / Llamasoft's. None of them is included: you bring your own.
+- Tempest 2000's native port and Tempest 3000's native reconstruction: Frogacuda.
+- TxK's 2015 PC beta: found, opened up to the full game and made to run in 2D and VR by Frogacuda, who gave it to the
+  project. The demo itself is Jeff Minter's / Llamasoft's, 2015.
+
+### The Minotaur Project
+- The nine iPhone and iPad games (2011-2013) are Llamasoft's, run from their original app files by touchHLE.
+- Minotaur Rescue VR (2014) is Llamasoft's, shipped as it is under its own licence (CC BY-NC-ND), with our helper beside
+  it.
+- Release dates: gingerbeardman's blog on playing Llamasoft's old iPhone and iPad games (2021).
+
+### PC and Steam
+- Deflex and Hover Bovver 2 (2002): Jeff gives them away free.
+- Gridrunner++ Enhanced Edition: Frogacuda's, with our patches.
+- The Steam games run from your own copies: nothing of theirs is included. Our helpers sit beside them while they run.
+
+### Dates and order
+- Wikipedia's list of Jeff Minter's games and the games' own articles, the games' own title screens, Atarimania,
+  spectrumcomputing.co.uk, Steam's store data, Eurogamer, and Jeff's own history of Llamasoft (via the Internet
+  Archive).
+
+## THE PEOPLE
+
+- Jeff Minter (Yak) and Llamasoft: the games, the light synths, the llamas.
+- Frogacuda: the native Tempest 2000 and Tempest 3000, TxK's PC beta, Gridrunner++ Enhanced Edition, OpenMinotaur.
+- mwenge: the Llamasoft Source Code Project - commented disassemblies of the 8-bit games and the rebuilt VLM.
+- MoparStephen: VLM2-Nuon.
+- James "Piku" Grimwood and Parasite of LSD: the manuals they typed in.
+- Atarimania, GameBase 64, Ric64's tape archive, spectrumcomputing.co.uk, the Internet Archive and Retro Gamer: for
+  keeping these games and their history where they can be found.
+
+## THE SOFTWARE UNDERNEATH
+
+Each machine here runs either the game's own code on our own small machine (the native versions), or an emulator.
+- SDL 3 (zlib licence): windows, sound and pads in every program.
+- VICE (GPL 2) with reSID by Dag Lem (GPL 2): the Commodore machines.
+- Atari800 (GPL 2), with Avery Lee's AltirraOS: the Atari 8-bit.
+- Fuse (GPL 3): the ZX Spectrum. Our own Spectrum uses floooh's chips Z80 (zlib licence).
+- Musashi by Karl Stenerud, with SoftFloat by John R. Hauser: the 68000 of our Atari ST, Falcon and Amiga.
+- Peter Sovietov's ayumi: the YM2149's volume levels.
+- Virtual Jaguar (GPL 3): Defender 2000 and Tempest 2000 on the Jaguar.
+- Vita3K (GPL 2): TxK on the PlayStation Vita.
+- Nuance (NuanceResurrection): the NUON, under its own licence.
+- touchHLE by hikari_no_yume and its contributors (MPL 2.0), with dynarmic: the iPhone and iPad games.
+- miniaudio, miniz, zlib, libsndfile (LGPL 2.1), stb_vorbis and stb_image, Project Nayuki's QR Code generator, the
+  ReXGlue SDK, the libretro API.
+- The full licence texts and where each part's source is are in the licences folder.
+
+## THIS COLLECTION
+
+Put together by jedeyesniv, made with Claude Code. Our own code is MIT No Attribution; the programs that include GPL code
+are distributed under the GPL.
+
+Thanks, Yak.
