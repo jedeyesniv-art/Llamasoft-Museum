@@ -24,7 +24,7 @@
 #                              Llamasoft material and assets reserved - see its LICENSE.txt) + our patches (--edition,
 #                              --default-fullscreen, --quit-on-close, desktop GL on Proton), branch llamasoft-grpp -
 #                              Gridrunner++ (tools/gridrunner/build_grpp.bat; the Gridrunner Collection's)
-#   third_party/touchhle       touchHLE/touchHLE @ ca1de89c (MPL-2.0) + the Minotaur Project's 64 commits (branch
+#   third_party/touchhle       touchHLE/touchHLE @ ca1de89c (MPL-2.0) + the Minotaur Project's commits and ours (branch
 #                              llamasoft-touchhle; never offered upstream: touchHLE takes no AI-written code) and its
 #                              vendor submodules (SDL 2, dynarmic, openal-soft, stb) and Boost 1.81.0 (headers, for dynarmic) - the iOS games, minotaur.exe
 #                              (tools/minotaur/build_touchhle.bat)

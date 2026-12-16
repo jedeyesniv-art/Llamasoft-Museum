@@ -1,0 +1,636 @@
+From 09267ccec6946a4c3219807cee6028392dd74119 Mon Sep 17 00:00:00 2001
+From: John <326213404+jedeyesniv-art@users.noreply.github.com>
+Date: Wed, 16 Dec 2026 10:30:42 +0000
+Subject: [PATCH] Bootleg Llamasoft Collection: --exhibit=PORT, a game as an
+ exhibit in the museum
+
+The collection's museum is the game's display, its pad and its speaker (src/exhibit.rs):
+the game listens on a local port, sends every picture it presents (the game's own
+rectangle of the window, read back before the swap) and takes the museum's pad as a
+virtual controller; real pads are ignored. The window (--window-rect) is hidden.
+The sound is rendered into memory (OpenAL Soft's loopback device) and sent with the
+pictures, so the museum plays it from the device in its room; the phone page's
+address (--touch-remote) goes with them too. touchHLE's files are looked for beside
+the program.
+---
+ src/audio/openal.rs                          |  36 +-
+ src/audio/openal_soft_wrapper/lib.rs         |   9 +
+ src/exhibit.rs                               | 327 +++++++++++++++++++
+ src/frameworks/core_animation/composition.rs |   1 +
+ src/frameworks/opengles/eagl.rs              |   1 +
+ src/gles/present.rs                          |   1 +
+ src/lib.rs                                   |   8 +
+ src/options.rs                               |   7 +
+ src/touch_remote.rs                          |   1 +
+ src/window.rs                                |  43 ++-
+ 10 files changed, 424 insertions(+), 10 deletions(-)
+ create mode 100644 src/exhibit.rs
+
+diff --git a/src/audio/openal.rs b/src/audio/openal.rs
+index e7539d4..f9e88b8 100644
+--- a/src/audio/openal.rs
++++ b/src/audio/openal.rs
+@@ -13,7 +13,33 @@ pub use al_sys::al_defines::*;
+ pub use al_sys::al_types;
+ pub use al_sys::alc_defines::*;
+ pub use al_sys::alc_types;
+-pub use al_sys::{alcCloseDevice, alcGetError, alcGetString, alcOpenDevice};
++pub use al_sys::{alcGetError, alcGetString};
++
++/// ALC_SOFT_loopback's attributes for a device that renders 48 kHz stereo
++/// 16-bit samples (ALC_FREQUENCY, ALC_FORMAT_CHANNELS_SOFT = ALC_STEREO_SOFT,
++/// ALC_FORMAT_TYPE_SOFT = ALC_SHORT_SOFT).
++const EXHIBIT_ATTRIBUTES: [ALCint; 7] = [0x1007, 48000, 0x1990, 0x1501, 0x1991, 0x1402, 0];
++
++/// Opens the sound output: the default device - or, as an exhibit in the
++/// Bootleg Llamasoft Collection's museum (`--exhibit`), a device that renders
++/// into memory, which [crate::exhibit] sends to the museum to play.
++#[allow(non_snake_case)]
++pub unsafe fn alcOpenDevice(devicename: *const al_sys::alc_types::ALCchar) -> *mut ALCdevice {
++    if crate::exhibit::on() {
++        let device = al_sys::alcLoopbackOpenDeviceSOFT(std::ptr::null());
++        if !device.is_null() {
++            crate::exhibit::sound_device(device as usize, None);
++            return device;
++        }
++    }
++    al_sys::alcOpenDevice(devicename)
++}
++
++#[allow(non_snake_case)]
++pub unsafe fn alcCloseDevice(device: *mut ALCdevice) -> al_sys::alc_types::ALCboolean {
++    crate::exhibit::sound_device_closed(device as usize);
++    al_sys::alcCloseDevice(device)
++}
+ 
+ use al_types::*;
+ 
+@@ -45,7 +71,7 @@ pub struct OpenALContext {
+ 
+ impl OpenALContext {
+     pub fn new(_manager: &mut OpenALManager) -> Result<Self, String> {
+-        let device = unsafe { al_sys::alcOpenDevice(std::ptr::null()) };
++        let device = unsafe { alcOpenDevice(std::ptr::null()) };
+         if device.is_null() {
+             return Err("Could not open OpenAL device".to_string());
+         }
+@@ -57,7 +83,13 @@ impl OpenALContext {
+         device: *mut ALCdevice,
+         attrlist: *const ALCint,
+     ) -> Result<Self, String> {
++        // (an exhibit's device renders into memory: its format is ours)
++        let ours = crate::exhibit::is_sound_device(device as usize);
++        let attrlist = if ours { EXHIBIT_ATTRIBUTES.as_ptr() } else { attrlist };
+         let context = unsafe { al_sys::alcCreateContext(device, attrlist) };
++        if ours && !context.is_null() {
++            crate::exhibit::sound_device(device as usize, Some(true));
++        }
+         if context.is_null() {
+             return Err("Could not open OpenAL context".to_string());
+         }
+diff --git a/src/audio/openal_soft_wrapper/lib.rs b/src/audio/openal_soft_wrapper/lib.rs
+index 1629017..2dd5fd6 100644
+--- a/src/audio/openal_soft_wrapper/lib.rs
++++ b/src/audio/openal_soft_wrapper/lib.rs
+@@ -71,6 +71,15 @@ extern "C" {
+     pub fn alcOpenDevice(devicename: *const ALCchar) -> *mut ALCdevice;
+     pub fn alcCloseDevice(device: *mut ALCdevice) -> ALCboolean;
+ 
++    // ALC_SOFT_loopback (the Bootleg Llamasoft Collection's --exhibit: the
++    // sound rendered into memory, for the museum to play)
++    pub fn alcLoopbackOpenDeviceSOFT(devicename: *const ALCchar) -> *mut ALCdevice;
++    pub fn alcRenderSamplesSOFT(
++        device: *mut ALCdevice,
++        buffer: *mut core::ffi::c_void,
++        samples: ALCint,
++    );
++
+     pub fn alcCreateContext(device: *mut ALCdevice, attrlist: *const ALCint) -> *mut ALCcontext;
+     pub fn alcDestroyContext(context: *mut ALCcontext);
+ 
+diff --git a/src/exhibit.rs b/src/exhibit.rs
+new file mode 100644
+index 0000000..149afeb
+--- /dev/null
++++ b/src/exhibit.rs
+@@ -0,0 +1,327 @@
++/*
++ * This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at https://mozilla.org/MPL/2.0/.
++ */
++//! The Bootleg Llamasoft Collection: `--exhibit=PORT`, this game as an exhibit
++//! in the collection's museum (its `src/exhibit.h` is the other end, and the
++//! description of what is sent). The museum is the game's display and its pad:
++//! the game listens on a local port; the museum connects, sends a 32-byte
++//! "TICK" at each of its refreshes (the pad's state), and gets every picture
++//! the game presents ("FRAM": a 24-byte header, then RGBA rows, top first,
++//! then a note - the phone page's address, "touch=http://..." - where the
++//! other programs send their state, then the sound made since the last
++//! picture: 48 kHz stereo 16-bit samples).
++//!
++//! The sound: as an exhibit the game's OpenAL devices render into memory
++//! (ALC_SOFT_loopback, `audio/openal.rs`), so the museum can play it from the
++//! device in its room; nothing comes out of this program's own speakers.
++//!
++//! The game keeps its own pace here (its timers); a tick only carries the pad.
++//! The pad arrives as a virtual controller, so every pad option works as with
++//! a real one; real pads are ignored (they are the museum's).
++
++use crate::gles::gles11_raw as gles11;
++use crate::gles::GLES;
++use std::io::{Read, Write};
++use std::net::{TcpListener, TcpStream};
++use std::sync::Mutex;
++use std::time::{Duration, Instant};
++
++/// The virtual controller's USB ids (the museum's pad in every program).
++pub const PAD_VENDOR: u16 = 0x1209;
++pub const PAD_PRODUCT: u16 = 0x4D55;
++
++const TICK_BYTES: usize = 32;
++
++struct Link {
++    stream: TcpStream,
++    lost: bool,
++    /// Bytes of a tick not yet whole.
++    pending: Vec<u8>,
++    /// The last tick's number, sent back with each picture.
++    seq: u32,
++    /// The window's size in pixels.
++    size: (u32, u32),
++    /// Where the game's picture is in the window (x, y from the bottom left,
++    /// width, height): what is sent - no bars, and its shape says which way
++    /// up the device is held.
++    viewport: Option<(u32, u32, u32, u32)>,
++    /// The virtual controller (an `SDL_Joystick*`).
++    joystick: usize,
++    pixels: Vec<u8>,
++    message: Vec<u8>,
++    /// Up to when the sound has been rendered, and what is waiting to go.
++    sound_at: Option<Instant>,
++    sound: Vec<i16>,
++    mix: Vec<i16>,
++}
++
++static LINK: Mutex<Option<Link>> = Mutex::new(None);
++/// The OpenAL devices that render into memory (an `ALCdevice*`; true once it
++/// has a context, so a format).
++static SOUND: Mutex<Vec<(usize, bool)>> = Mutex::new(Vec::new());
++/// What goes with every picture where the other programs send their state.
++static NOTE: Mutex<Vec<u8>> = Mutex::new(Vec::new());
++
++const SOUND_RATE: f64 = 48000.0;
++
++pub fn set_note(note: String) {
++    *NOTE.lock().unwrap() = note.into_bytes();
++}
++
++/// A device of ours opened (`ready` None), or given its context (Some).
++pub fn sound_device(device: usize, ready: Option<bool>) {
++    let mut devices = SOUND.lock().unwrap();
++    match devices.iter_mut().find(|d| d.0 == device) {
++        Some(d) => d.1 = ready.unwrap_or(d.1),
++        None => devices.push((device, ready.unwrap_or(false))),
++    }
++}
++
++pub fn is_sound_device(device: usize) -> bool {
++    SOUND.lock().unwrap().iter().any(|d| d.0 == device)
++}
++
++pub fn sound_device_closed(device: usize) {
++    SOUND.lock().unwrap().retain(|d| d.0 != device);
++}
++
++/// Renders the sound made since the last call into `link.sound`.
++fn pump_sound(link: &mut Link) {
++    let now = Instant::now();
++    let Some(at) = link.sound_at else {
++        link.sound_at = Some(now);
++        return;
++    };
++    let mut frames = (now.duration_since(at).as_secs_f64() * SOUND_RATE) as usize;
++    if frames == 0 {
++        return;
++    }
++    if frames > 9600 {
++        // (the game stood still, loading: no catching up)
++        frames = 9600;
++        link.sound_at = Some(now);
++    } else {
++        link.sound_at = Some(at + Duration::from_secs_f64(frames as f64 / SOUND_RATE));
++    }
++    let start = link.sound.len();
++    link.sound.resize(start + frames * 2, 0);
++    for &(device, ready) in SOUND.lock().unwrap().iter() {
++        if !ready {
++            continue;
++        }
++        link.mix.resize(frames * 2, 0);
++        unsafe {
++            touchHLE_openal_soft_wrapper::alcRenderSamplesSOFT(
++                device as *mut _,
++                link.mix.as_mut_ptr() as *mut _,
++                frames as i32,
++            );
++        }
++        for (to, from) in link.sound[start..].iter_mut().zip(link.mix.iter()) {
++            *to = to.saturating_add(*from);
++        }
++    }
++    // (nobody taking it: keep the last second)
++    let most = SOUND_RATE as usize * 2;
++    if link.sound.len() > most {
++        let cut = link.sound.len() - most;
++        link.sound.drain(..cut);
++    }
++}
++
++pub fn on() -> bool {
++    LINK.lock().unwrap().is_some()
++}
++
++/// Listens on the port and waits (15 s) for the museum. Call before the
++/// window is made. False: nobody came.
++pub fn start(port: u16) -> bool {
++    let listener = match TcpListener::bind(("127.0.0.1", port)) {
++        Ok(listener) => listener,
++        Err(e) => {
++            log!("exhibit: port {} is taken ({})", port, e);
++            return false;
++        }
++    };
++    listener.set_nonblocking(true).unwrap();
++    let until = Instant::now() + Duration::from_secs(15);
++    let stream = loop {
++        match listener.accept() {
++            Ok((stream, _)) => break stream,
++            Err(_) if Instant::now() < until => std::thread::sleep(Duration::from_millis(5)),
++            Err(_) => {
++                log!("exhibit: the museum didn't connect");
++                return false;
++            }
++        }
++    };
++    let _ = stream.set_nonblocking(false);
++    let _ = stream.set_nodelay(true);
++    *LINK.lock().unwrap() = Some(Link {
++        stream,
++        lost: false,
++        pending: Vec::new(),
++        seq: 0,
++        size: (0, 0),
++        viewport: None,
++        joystick: 0,
++        pixels: Vec::new(),
++        message: Vec::new(),
++        sound_at: None,
++        sound: Vec::new(),
++        mix: Vec::new(),
++    });
++    log!("exhibit: the museum is connected (port {})", port);
++    true
++}
++
++/// The window's size in pixels: what [send_frame] reads.
++pub fn set_size(size: (u32, u32)) {
++    if let Some(link) = LINK.lock().unwrap().as_mut() {
++        link.size = size;
++    }
++}
++
++/// The picture's place in the window, from `present_frame`.
++pub fn set_viewport(viewport: (u32, u32, u32, u32)) {
++    if let Some(link) = LINK.lock().unwrap().as_mut() {
++        link.viewport = Some(viewport);
++    }
++}
++
++/// Makes the museum's pad: a virtual game controller. Call once SDL's
++/// controller subsystem is up.
++pub fn attach_pad() {
++    let mut guard = LINK.lock().unwrap();
++    let Some(link) = guard.as_mut() else { return };
++    use sdl2_sys::*;
++    unsafe {
++        let mut desc: SDL_VirtualJoystickDesc = std::mem::zeroed();
++        desc.version = SDL_VIRTUAL_JOYSTICK_DESC_VERSION as u16;
++        desc.type_ = SDL_JoystickType::SDL_JOYSTICK_TYPE_GAMECONTROLLER as u16;
++        desc.naxes = SDL_GameControllerAxis::SDL_CONTROLLER_AXIS_MAX as u16;
++        desc.nbuttons = SDL_GameControllerButton::SDL_CONTROLLER_BUTTON_MAX as u16;
++        desc.vendor_id = PAD_VENDOR;
++        desc.product_id = PAD_PRODUCT;
++        desc.name = c"The museum's controller".as_ptr();
++        let index = SDL_JoystickAttachVirtualEx(&desc);
++        if index < 0 {
++            log!("exhibit: no virtual controller");
++            return;
++        }
++        link.joystick = SDL_JoystickOpen(index) as usize;
++    }
++}
++
++/// Takes the ticks that have come and puts the newest one's pad on the
++/// virtual controller. False: the museum is gone.
++pub fn poll() -> bool {
++    let mut guard = LINK.lock().unwrap();
++    let Some(link) = guard.as_mut() else { return true };
++    if link.lost {
++        return false;
++    }
++    pump_sound(link);
++    let _ = link.stream.set_nonblocking(true);
++    let mut chunk = [0u8; 1024];
++    loop {
++        match link.stream.read(&mut chunk) {
++            Ok(0) => link.lost = true,
++            Ok(n) => {
++                link.pending.extend_from_slice(&chunk[..n]);
++                continue;
++            }
++            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => (),
++            Err(_) => link.lost = true,
++        }
++        break;
++    }
++    let _ = link.stream.set_nonblocking(false);
++    let whole = link.pending.len() / TICK_BYTES * TICK_BYTES;
++    if whole > 0 {
++        let tick: Vec<u8> = link.pending[whole - TICK_BYTES..whole].to_vec();
++        link.pending.drain(..whole);
++        if &tick[0..4] != b"TICK" {
++            log!("exhibit: not a tick");
++            link.lost = true;
++            return false;
++        }
++        link.seq = u32::from_le_bytes(tick[4..8].try_into().unwrap());
++        let buttons = u32::from_le_bytes(tick[12..16].try_into().unwrap());
++        let playing = tick[28] & 1 != 0;
++        let joystick = link.joystick as *mut sdl2_sys::SDL_Joystick;
++        if !joystick.is_null() {
++            unsafe {
++                let count = sdl2_sys::SDL_GameControllerButton::SDL_CONTROLLER_BUTTON_MAX as i32;
++                for b in 0..count.min(32) {
++                    let down = playing && (buttons >> b) & 1 != 0;
++                    sdl2_sys::SDL_JoystickSetVirtualButton(joystick, b, down as u8);
++                }
++                for a in 0..6usize {
++                    let raw = i16::from_le_bytes(tick[16 + a * 2..18 + a * 2].try_into().unwrap());
++                    let mut v = if playing { raw as i32 } else { 0 };
++                    if a >= 4 {
++                        // (a virtual trigger rests at the axis's low end)
++                        v = v * 2 - 32768;
++                    }
++                    sdl2_sys::SDL_JoystickSetVirtualAxis(
++                        joystick,
++                        a as i32,
++                        v.clamp(-32768, 32767) as i16,
++                    );
++                }
++            }
++        }
++    }
++    !link.lost
++}
++
++/// Sends the picture just drawn (the window's back buffer; call with
++/// framebuffer 0 bound, before the swap).
++pub unsafe fn send_frame(gles: &mut dyn GLES) {
++    let mut guard = LINK.lock().unwrap();
++    let Some(link) = guard.as_mut() else { return };
++    let (mut x, mut y, mut w, mut h) = (0, 0, link.size.0, link.size.1);
++    if let Some((vx, vy, vw, vh)) = link.viewport {
++        if vx + vw <= w && vy + vh <= h {
++            (x, y, w, h) = (vx, vy, vw, vh);
++        }
++    }
++    if link.lost || w == 0 || h == 0 || w > 65535 || h > 65535 {
++        return;
++    }
++    let row = w as usize * 4;
++    link.pixels.resize(row * h as usize, 0);
++    gles.ReadPixels(
++        x as _,
++        y as _,
++        w as _,
++        h as _,
++        gles11::RGBA,
++        gles11::UNSIGNED_BYTE,
++        link.pixels.as_mut_ptr() as *mut _,
++    );
++    link.message.clear();
++    link.message.extend_from_slice(b"FRAM");
++    link.message.extend_from_slice(&(w as u16).to_le_bytes());
++    link.message.extend_from_slice(&(h as u16).to_le_bytes());
++    link.message.extend_from_slice(&0u32.to_le_bytes()); // (the work's time: not measured)
++    link.message.extend_from_slice(&link.seq.to_le_bytes());
++    pump_sound(link);
++    let note = NOTE.lock().unwrap();
++    link.message.extend_from_slice(&(note.len() as u32).to_le_bytes());
++    link.message.extend_from_slice(&(link.sound.len() as u32 * 2).to_le_bytes());
++    // OpenGL's rows start at the bottom
++    for y in (0..h as usize).rev() {
++        link.message.extend_from_slice(&link.pixels[y * row..(y + 1) * row]);
++    }
++    link.message.extend_from_slice(&note);
++    for s in link.sound.drain(..) {
++        link.message.extend_from_slice(&s.to_le_bytes());
++    }
++    if link.stream.write_all(&link.message).is_err() {
++        link.lost = true;
++    }
++}
+diff --git a/src/frameworks/core_animation/composition.rs b/src/frameworks/core_animation/composition.rs
+index 34fecc2..bf637cd 100644
+--- a/src/frameworks/core_animation/composition.rs
++++ b/src/frameworks/core_animation/composition.rs
+@@ -408,6 +408,7 @@ pub fn recomposite_if_necessary(env: &mut Environment, force: bool) -> Option<In
+             /* trim_edges: */ 0,
+         );
+     }
++    unsafe { crate::exhibit::send_frame(gles.as_mut()) };
+     std::mem::drop(gles);
+     window.swap_window();
+ 
+diff --git a/src/frameworks/opengles/eagl.rs b/src/frameworks/opengles/eagl.rs
+index 4df4e62..963ffd0 100644
+--- a/src/frameworks/opengles/eagl.rs
++++ b/src/frameworks/opengles/eagl.rs
+@@ -1056,6 +1056,7 @@ unsafe fn present_renderbuffer(env: &mut Environment, crop: [f32; 4]) {
+         old_tex_env_mode_arr.as_ptr().cast(),
+     );
+ 
++    crate::exhibit::send_frame(gles);
+     std::mem::drop(gles_boxed);
+ 
+     // SDL2's documentation warns 0 should be bound to the draw framebuffer
+diff --git a/src/gles/present.rs b/src/gles/present.rs
+index 18c7df2..f8f81bc 100644
+--- a/src/gles/present.rs
++++ b/src/gles/present.rs
+@@ -343,6 +343,7 @@ pub unsafe fn present_frame(
+ 
+     use gles11::types::*;
+ 
++    crate::exhibit::set_viewport(viewport);
+     gles.ClearColor(0.0, 0.0, 0.0, 1.0);
+     gles.Clear(gles11::COLOR_BUFFER_BIT | gles11::DEPTH_BUFFER_BIT | gles11::STENCIL_BUFFER_BIT);
+     if crate::perf_log::enabled() {
+diff --git a/src/lib.rs b/src/lib.rs
+index 6ba04f6..eb27e24 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -52,6 +52,7 @@ mod scores;
+ mod speed;
+ mod gridrunner;
+ mod touch_remote;
++mod exhibit;
+ mod image;
+ mod libc;
+ mod licenses;
+@@ -155,6 +156,13 @@ fn only_app_in_apps_dir() -> Option<PathBuf> {
+ pub fn main<T: Iterator<Item = String>>(mut args: T) -> Result<(), String> {
+     #[cfg(not(target_os = "android"))]
+     log_panics();
++    // The Bootleg Llamasoft Collection: the museum starts its exhibits from
++    // its own folder; touchHLE's files (touchHLE_dylibs, ...) are beside it.
++    if std::env::args().any(|arg| arg.starts_with("--exhibit=")) {
++        if let Some(dir) = std::env::current_exe().ok().and_then(|exe| exe.parent().map(|d| d.to_owned())) {
++            let _ = std::env::set_current_dir(dir);
++        }
++    }
+     echo!(
+         "touchHLE {}{}{} — https://touchhle.org/",
+         branding(),
+diff --git a/src/options.rs b/src/options.rs
+index 8bd6272..a94169c 100644
+--- a/src/options.rs
++++ b/src/options.rs
+@@ -166,6 +166,9 @@ pub struct Options {
+     /// a menu over the game on the pad's Back and on Esc, so the game doesn't
+     /// see them; F7 (which the launcher's menu sends) is the game's Back.
+     pub launcher_menu: bool,
++    /// The Bootleg Llamasoft Collection: `--exhibit=PORT`: the game is an
++    /// exhibit in the collection's museum (see `crate::exhibit`).
++    pub exhibit: Option<u16>,
+     /// Private fork: see `--pad=` in OPTIONS_HELP.txt: the pad slot (SDL's
+     /// player index) a --two-player game listens to, if not N-1.
+     pub pad: Option<i32>,
+@@ -266,6 +269,7 @@ impl Default for Options {
+             sharp_scaling: false,
+             exit_button: None,
+             launcher_menu: false,
++            exhibit: None,
+             record_scores: false,
+             record_achievements: false,
+             player_name: "Player".to_string(),
+@@ -385,6 +389,9 @@ impl Options {
+             }
+         } else if arg == "--launcher-menu" {
+             self.launcher_menu = true;
++        } else if let Some(value) = arg.strip_prefix("--exhibit=") {
++            self.exhibit =
++                Some(value.parse().map_err(|_| "--exhibit= needs a port number".to_string())?);
+         } else if arg.starts_with("--userdata=") {
+             // read by paths::user_data_base_path
+         } else if arg == "--windowed" {
+diff --git a/src/touch_remote.rs b/src/touch_remote.rs
+index 53184f4..81fc60c 100644
+--- a/src/touch_remote.rs
++++ b/src/touch_remote.rs
+@@ -100,6 +100,7 @@ pub fn start(port: u16) -> Option<Receiver<RemoteTouches>> {
+     match local_ip() {
+         Some(ip) => {
+             log!("Touch remote: on the phone, open http://{}:{}/", ip, port);
++            crate::exhibit::set_note(format!("touch=http://{}:{}/", ip, port));
+         }
+         None => {
+             log!("Touch remote: listening on port {} (open http://<this PC's IP>:{}/)", port, port);
+diff --git a/src/window.rs b/src/window.rs
+index 33cc3dd..1618184 100644
+--- a/src/window.rs
++++ b/src/window.rs
+@@ -449,6 +449,14 @@ impl Window {
+             // their pad though only one window has the focus.
+             sdl2::hint::set("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", "1");
+         }
++        if let Some(port) = options.exhibit {
++            // The Bootleg Llamasoft Collection: an exhibit in its museum. Its
++            // window is hidden, never in front: SDL must not drop the pad.
++            sdl2::hint::set("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", "1");
++            if !crate::exhibit::start(port) {
++                std::process::exit(1);
++            }
++        }
+         let sdl_ctx = sdl2::init().unwrap();
+         let video_ctx = sdl_ctx.video().unwrap();
+ 
+@@ -499,16 +507,17 @@ impl Window {
+                 .unwrap();
+             window
+         } else if let Some((x, y, width, height)) = options.window_rect {
+-            video_ctx
+-                .window(title, width, height)
+-                .position(x, y)
+-                .borderless()
++            let mut builder = video_ctx.window(title, width, height);
++            builder.position(x, y).borderless().opengl();
++            if options.exhibit.is_some() {
++                // the museum shows the picture
++                builder.hidden();
++            } else {
+                 // above the launcher behind it, which a click on the other
+                 // half would otherwise raise over this game
+-                .always_on_top()
+-                .opengl()
+-                .build()
+-                .unwrap()
++                builder.always_on_top();
++            }
++            builder.build().unwrap()
+         } else if fullscreen {
+             let (width, height) = video_ctx.display_bounds(0).unwrap().size();
+             let window = video_ctx
+@@ -546,6 +555,8 @@ impl Window {
+         let event_pump = sdl_ctx.event_pump().unwrap();
+ 
+         let controller_ctx = sdl_ctx.game_controller().unwrap();
++        crate::exhibit::set_size(window.drawable_size());
++        crate::exhibit::attach_pad();
+ 
+         let sensor_ctx = sdl_ctx.sensor().unwrap();
+         let mut accelerometer: Option<sdl2::sensor::Sensor> = None;
+@@ -709,6 +720,10 @@ impl Window {
+         }
+         self.last_polled = now;
+ 
++        if !crate::exhibit::poll() {
++            // the museum is gone
++            self.event_queue.push_back(Event::Quit);
++        }
+         self.poll_touch_remote();
+ 
+         // Private fork: hide the pointer once the mouse has been still a while
+@@ -1402,6 +1417,18 @@ impl Window {
+         };
+ 
+         let controller_name = controller.name();
++        if crate::exhibit::on() {
++            // An exhibit hears the museum's pad alone.
++            let ours = unsafe {
++                sdl2_sys::SDL_JoystickGetDeviceVendor(joystick_idx as _) == crate::exhibit::PAD_VENDOR
++                    && sdl2_sys::SDL_JoystickGetDeviceProduct(joystick_idx as _)
++                        == crate::exhibit::PAD_PRODUCT
++            };
++            if !ours {
++                self.ignored_pads.push(controller.instance_id());
++                return;
++            }
++        }
+         // Private fork: --two-player: only this player's pad (XInput slot).
+         if let Some(slot) = self.pad_slot {
+             let index = unsafe { sdl2_sys::SDL_JoystickGetDevicePlayerIndex(joystick_idx as _) };
+-- 
+2.55.0.windows.5
+
