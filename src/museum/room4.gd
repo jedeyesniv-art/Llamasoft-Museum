@@ -478,7 +478,14 @@ func floor_y(p: Vector3) -> float:
 
 # On the stairs or the plain: the Tempest Zone is the part of the museum that runs (main.gd zones).
 func stairs_or_up(p: Vector3) -> bool:
-	return up(p) or (absf(p.z - ez) < W / 2.0 + 0.1 and p.x >= sx0 - 0.1 and p.x <= sx1 + 1.0)
+	return up(p) or (absf(p.z - ez) < W / 2.0 + 0.1 and p.x >= sx0 - 0.1 and p.x <= sx1 + 1.0 and on_stairs(p))
+
+
+# The stairs run under the second room's floor (their walls drawn only from inside): there, only feet on the stairs'
+# slope are in here - not a visitor in the second room above or beside them (owner 2026-12-16: the second room's
+# lights and sound went off near Mama Llama; main.gd --x=zonemap).
+func on_stairs(p: Vector3) -> bool:
+	return p.y > clampf((p.x - sx0) / RUN * RISE, 0.0, TOP) - 0.6
 
 
 # Up here: the rest of the museum is hidden, and only this is walked in.
@@ -488,13 +495,13 @@ func up(p: Vector3) -> bool:
 
 func contains(p: Vector3) -> bool:
 	if up(p): return true
-	return absf(p.z - ez) < W / 2.0 + 0.3 and p.x > x1 + 0.05 and p.x < sx1 + 0.5
+	return absf(p.z - ez) < W / 2.0 + 0.3 and p.x > x1 + 0.05 and p.x < sx1 + 0.5 and on_stairs(p)
 
 
 func allowed(p: Vector3) -> bool:
 	var hz := W / 2.0 - 0.3
 	if p.x >= x1 - 0.35 and p.x <= x1 + 0.4 and absf(p.z - ez) < 0.3: return door_k > 0.6     # (the doorway)
-	if p.x > x1 + 0.4 and p.x <= sx1 + 0.6 and absf(p.z - ez) < hz:                           # the corridor, the stairs
+	if p.x > x1 + 0.4 and p.x <= sx1 + 0.6 and absf(p.z - ez) < hz and on_stairs(p):          # the corridor, the stairs
 		return p.y > TOP - 1.0 or p.x <= sx1
 	if not up(p) or p.y < TOP - 1.0: return false
 	if p.x < sx1 - 40.0 or p.x > sx1 + 100.0 or absf(p.z - ez) > 50.0: return false             # (the plain's edges)

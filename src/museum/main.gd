@@ -1466,7 +1466,7 @@ func _exchange(delta: float) -> void:
 	# THE SECOND ROOM'S FLOOR REFLECTS (owner 2026-12-16: "is the floor not reflecting?"): screen-space reflections
 	# while the visitor is past the Sheep in Space corridor - the Psychedelia wall, the screens and the stars in its
 	# polish. Not in the hall (its floor has its own mirror: floor.gdshader) nor the bedroom (nothing glossy).
-	env.ssr_enabled = effects >= 2 and not tries.has("nossr") and (room4.up(player_pos) or (player_pos.z < -HALL_L / 2 - VAULT_L + 0.5 and not room3.inside(player_pos) and not room4.contains(player_pos)))
+	env.ssr_enabled = effects >= 2 and not tries.has("nossr") and (room4.up(player_pos) or _zone_of(player_pos) == Zone.ROOM2)   # (the second room's floor - all of it: _zone_of)
 	lawn.hide_rider = play == Play.LAWN and lawn_view == 0 and pose_t >= 0.6
 	lawn.show_figures = play == Play.LAWN or lawn_game_on
 	var t_take := Time.get_ticks_usec()
@@ -1737,7 +1737,29 @@ func _zone_of(p: Vector3) -> Zone:
 	if room4 != null and (room4.stairs_or_up(p) or room4.contains(p)): return Zone.TEMPEST
 	if room3 != null and room3.inside(p): return Zone.ST
 	if p.z < -HALL_L / 2 - VAULT_L: return Zone.ROOM2   # (out of the Sheep in Space corridor; the bedroom's corridor too)
+	# (the second room's square reaches further south than the corridor's end, beside it: Mama Llama's wall - owner
+	# 2026-12-16: its lights and sound went off there; --x=zonemap shows each part over the floor plan)
+	if room2 != null and p.x > room2.east - room2.SIZE - 0.5 and p.x < room2.east + 0.5 and p.z < room2.mid_z + room2.SIZE / 2.0 + 0.5: return Zone.ROOM2
 	return Zone.HALL
+
+
+# (tests: --x=zonemap) Each part of the museum over the floor plan, 0.5 m a letter: H the hall, 2 the second room, S
+# the bedroom, T the Tempest Zone; # where one can't walk; the second room's screens as their first letter.
+func _zone_map(x0: float, x1: float, z0: float, z1: float) -> String:
+	var rows := PackedStringArray()
+	var z := z0
+	while z <= z1:
+		var row := "%7.1f " % z
+		var x := x0
+		while x <= x1:
+			var p := Vector3(x, 0, z)
+			var c: String = ["H", "2", "S", "T"][_zone_of(p)]
+			if not _allowed(p): c = "#" if c == "2" or c == "H" else c.to_lower()
+			row += c
+			x += 0.5
+		rows.append(row)
+		z += 0.5
+	return "x from %.1f to %.1f, 0.5 m a letter\n" % [x0, x1] + "\n".join(rows)
 
 
 func _zone_update(delta: float) -> void:
@@ -1995,6 +2017,15 @@ func _process(delta: float) -> void:
 	if quit_after > 0 and frame_count > 600: frame_ms.append(delta * 1000.0)   # (tests: the frames' times)
 	if quit_after > 0 and delta > 0.04 and frame_count > 5: slow_frames.append("%d:%.0fms@%.0f,%.1f" % [frame_count, delta * 1000.0, player_pos.x, player_pos.y])
 	if tries.has("throughdoor") and frame_count == 40: player_pos = Vector3(room4.x1 - 1.5, 0, room4.ez)   # (tests: in the bedroom by its other door; climb walks through it)
+	if tries.has("tomama") and frame_count >= 200 and frame_count < 900:   # (tests: the second room's middle south to Mama Llama's wall, the part logged)
+		if frame_count == 200: player_pos = Vector3(room2.east - room2.SIZE * 0.3, 0, room2.mid_z)
+		player_pos.z = minf(player_pos.z + 0.03, room2.mid_z + room2.SIZE / 2.0 - 1.0)
+		if frame_count % 100 == 0: print("tomama: z %.1f  zone %s  lights on %d" % [player_pos.z, ["HALL", "ROOM2", "ST", "TEMPEST"][zone], find_children("*", "Light3D", true, false).filter(func(l: Light3D) -> bool: return l.is_visible_in_tree()).size()])
+	if tries.has("zonemap") and frame_count == 5:
+		print("room2: east %.1f mid_z %.1f bend c %s r_out %.1f   room3: x %.1f..%.1f z %.1f..%.1f   room4: x1 %.1f ez %.1f sx1 %.1f" % [room2.east, room2.mid_z, room2.c, room2.r_out, room3.x0, room3.x1, room3.z0, room3.z1, room4.x1, room4.ez, room4.sx1])
+		for s in room2.find_children("*", "", true, false):
+			if s.has_method("setup") and "game" in s: print("screen %s at %s" % [s.game, (s as Node3D).global_position])
+		print(_zone_map(minf(room3.x0, room2.east - room2.SIZE) - 2.0, room2.c.x + room2.r_out + 2.0, room2.mid_z - room2.SIZE / 2.0 - 2.0, room2.mid_z + room2.SIZE / 2.0 + 8.0))
 	if tries.has("reclimb") and frame_count == 1000: player_pos = warp_places()[7][1]   # (tests: back to the stairs' foot, and up again)
 	if tries.has("climb") and frame_count >= 300 and room4 != null and player_pos.x < room4.sx1 + 30.0:   # (tests: up the stairs, on to the plain, at a walk)
 		player_pos.x += 1.5 * delta

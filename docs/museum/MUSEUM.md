@@ -314,6 +314,14 @@ Entries are in the order they were in PLAN.md (newest work mostly first), each a
   marks. Now it is drawn after the VLM (render_priority 100; the VLM writes no depth, so walls still hide it - from
   the stairs it shows only through the opening) and covers what is behind it: blend_mix, its alpha from its own
   brightness, so the black is still the cutout (logo_sheet.gdshader).
+- THE PARTS, TRUE TO THE ROOMS (2026-12-16, owner: "the lights and sound cutoff when I move nearer the Mama Llama
+  display"): main.gd _zone_of took the second room to be only what lies past the Sheep in Space corridor's end
+  (z < -48.75), but its 40 m square reaches on to z -36.8 beside the corridor - its southern third, Mama Llama's wall,
+  was the hall (and SSR off there too). Now the square is the second room, and the corridor's line only the bend's.
+  And the Tempest stairs run under the second room's west side (drawn only from inside): there only feet on their
+  slope count (room4.gd on_stairs) - the second room's floor above them was the Tempest Zone, and its west wall let
+  one walk in under the stairs. Tests: --x=zonemap (each part over the floor plan, 0.5 m a letter; H 2 S T, lower
+  case or # where one can't walk), --x=warp4,tomama (the walk to Mama Llama's wall, the part and lights logged).
 - THE TEMPEST ZONE'S FRAME RATE (2026-12-16, owner: "around 30 fps" coming up the stairs, "90 tops" after). Measured
   (each part of the zone's frame, --x=prof; a test walk up the stairs, --x=climb, every frame over 40 ms logged):
   THE ARRIVAL: one ~150 ms frame as the zone switched on - the first track's WAV (160 s, ~30 MB) read in one frame
