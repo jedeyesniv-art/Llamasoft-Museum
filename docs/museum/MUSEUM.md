@@ -876,6 +876,13 @@ Entries are in the order they were in PLAN.md (newest work mostly first), each a
 - NEON'S BUILD: every build copies src\lightsynth\neon\dist\Neon\ to build\ (cmake/lightsynth.cmake); dist\ held the
   12-14 Neon, without the museum link - it overwrote the hand-copied one (neon.exe "unknown option --exhibit"). Now
   dist\Neon\neon.exe = out\build\trimmed\neon_lite.exe (12-16, with the link), as package_portable.ps1 would put it.
+- (THE WAY DOWN's tunnel VLM2, 2026-12-16, owner: "it keeps resetting to 0") VLM2's own auto change "with the music"
+  picks its next effect at random from 0 up to the music's level (vlm2_control.cpp: pick(ctx, b.fast) - the
+  original's way); the tunnel's VLM2 hears a whisper (effect 91 needs it), so every pick was 0. It had been turned
+  on in its menu while played (saved in userdata\museum\room5_vlm2). The museum starts it with
+  --set=auto_change=off (this run only; the saved setting kept). --x=vlmstep: the D-pad stepped through the link.
+  Then (owner, the same day): the walls on effect 51 (room5.gd TUBE_EFFECT), chosen playing it there; the
+  yellow-and-green oils of "91" come, the owner thinks, only by playing with the stick.
 - THE FLASH (owner 2026-12-16): walking in through the room's door (not a warp; not again for 30 s) flashes the
   picture of J Allard that Space Giraffe flashes in its first level - 0.07 s, full height over the view. Read when
   the museum starts from the player's own game: chunk.chunk (u32 count; per file u32 name offset, data offset,

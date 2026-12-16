@@ -36,9 +36,10 @@ const WALL := 0.2
 const CATWALK_DOOR := 2.2                  # the Gridrunner++ room's south door (to the catwalk, room6.gd): this far from its west wall
 const GRID_SCREEN := Vector2(8.0, 4.5)     # Gridrunner++'s wall: 16:9; in portrait its middle 3:4 shows
 const T3K_TV := Vector2(0.93, 0.52)  # a 42" 16:9 TV (the Jaguar's is a 24" 4:3)
-const TUBE_EFFECT := 91             # VLM2's effect on the walls (the owner's "91": yellow and green, like oils mixing)
-# - but only on very quiet sound (loud: a blue snowflake; silence: flat green): VLM2 hears its own copy of the tunnel's
-# tune at x0.0008 (tools/museum/t3k_music.py: trackNN_vlm.wav), round (--music-loop), not the PC's sound.
+const TUBE_EFFECT := 51             # VLM2's effect on the walls (owner 2026-12-16, chosen playing it in the tunnel; the
+# yellow-and-green oils first asked for as "91" come, the owner thinks, only by playing with the stick). VLM2 hears its
+# own copy of the tunnel's tune at x0.0008 (tools/museum/t3k_music.py: trackNN_vlm.wav), round (--music-loop), not the
+# PC's sound - as it was when 51 was chosen.
 const T3K_TRACK := 1                 # Museum\audio\t3k\trackNN.ogg: the tunnel's tune
 
 var main: Node
@@ -115,7 +116,9 @@ func setup(main_: Node, room4_: Node, ud: String, port: int) -> void:
 	g1 = g0 + ROOM_G.x
 	vlm2 = Exhibit.new("vlm2", port, ud.path_join("room5_vlm2"))
 	vlm2.program = "lightsynth/vlm2.exe"
-	vlm2.program_args = PackedStringArray(["--effect=%d" % TUBE_EFFECT, "--winsize=640x480"])
+	# (auto change off, this run only: VLM2's own "with the music" picks its next effect from 0 up to the music's
+	# level - the tunnel's whisper is ~0, so every pick was effect 0: owner 2026-12-16, "it keeps resetting to 0")
+	vlm2.program_args = PackedStringArray(["--effect=%d" % TUBE_EFFECT, "--winsize=640x480", "--set=auto_change=off"])
 	var quiet := root.path_join("Museum/audio/t3k/track%02d_vlm.wav" % T3K_TRACK)
 	if FileAccess.file_exists(quiet): vlm2.program_args.append_array(["--music=" + quiet, "--music-loop"])
 	vlm2.asleep = true
@@ -561,6 +564,8 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 		vlm2.sleep()
 		vlm_played = false
 	var buttons: int = pad[0]
+	if main.tries.has("vlmstep") and vlm_played and frames >= 400 and frames % 60 < 6: buttons |= 1 << 14   # (tests: D-pad right every half second)
+	if main.tries.has("vlmstep") and frames >= 400 and frames % 60 == 30: print("vlmstep: frame %d effect %d" % [frames, vlm_effect])
 	if not vlm2.asleep:
 		vlm2.poll()
 		vlm2.send_tick(buttons if vlm_played else 0, pad[1] if vlm_played else [0, 0, 0, 0, 0, 0], vlm_played, hz_)
