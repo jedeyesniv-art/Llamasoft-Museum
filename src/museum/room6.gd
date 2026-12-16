@@ -1,0 +1,507 @@
+# THE CATWALK AND SPACE GIRAFFE (owner 2026-12-16): out of the Gridrunner++ room by its south door, a narrow catwalk
+# (railed: no falling) over a dark void where a dim Neon throbs; at its end a small, spare room - an Xbox 360 under a
+# 16:9 TV, Space Giraffe in its attract mode, an armchair and a cushion nearer the screen. Played (from the back of
+# the room by default; from the armchair or the cushion when one stands there), Neon spills out of the screen over
+# the room's walls - the room small, Neon bigger - in Space Giraffe's colours of the moment; L3 and it's sucked back
+# into the TV (GROW seconds). Space Giraffe's own backgrounds are Neon: the room shows the one inside the other.
+#
+# One Neon (neon.exe --neon_cloud, neon_cloud.gd): the void's (behind the walls, dark, tinted, throbbing) and the
+# played one (round the visitor's eye, over the walls) are the same program, moved. Neon listens to the PC: played,
+# it hears Space Giraffe.
+# Space Giraffe: the Steam game (app 27800) and our helper's museum mode (src/tempest/sg/d3d9_proxy.cpp, SG_MUSEUM):
+# started by Steam, the link's port left beside it (exhibit.gd steam_app / port_file). A scripted run (--quit-after)
+# starts it only with --x=sg (a Steam game on the owner's screen: ask first).
+extends Node3D
+
+const Exhibit := preload("res://exhibit.gd")
+const NeonCloud := preload("res://neon_cloud.gd")
+
+const LAYER := 16                     # render layer 5, as a mask (room5.gd's)
+const NEON := 7                       # main.gd's Zone value: the catwalk and the Space Giraffe room
+const GRID := 6                       # (room5.gd's Gridrunner++ room: its door looks out over the void)
+const WALL := 0.2
+const DOOR := Vector2(1.4, 2.2)
+const CAT_L := 30.0                   # the catwalk: long, wide, its rails' height
+const CAT_W := 1.6
+const RAIL_H := 1.05
+const ROOM := Vector3(5.0, 3.0, 9.0)  # the Space Giraffe room: across (x), high, along (z)
+const TV := Vector2(1.0, 0.5625)      # 16:9 (~45")
+const TV_Y := 1.05                    # the glass's middle
+# where one plays from: [its name, metres back from the glass, the eye's height]
+const SPOTS := [["the back of the room", 7.2, 1.7], ["the armchair", 3.6, 1.15], ["the cushion", 1.9, 0.9]]
+const GROW := 2.5                     # seconds: Neon out of the screen, and back into it
+const VOID_SEAT := 22.0               # metres: the void's Neon from its eye (the catwalk's middle)
+const PLAY_SEAT := 14.0               # ... the played one's, from the visitor's eye
+const VOID_BRIGHT := 0.55
+const PLAY_BRIGHT := 0.3                # (over the walls every layer adds: 1.0 blew out to magenta and white)
+const SG_APP := "27800"
+
+var main: Node
+var root := ""
+var cx := 0.0                         # the catwalk's middle (x; the room's too)
+var c0 := 0.0                         # the catwalk's start (z: the Gridrunner++ room's south wall's outside)
+var c1 := 0.0                         # its end: the Space Giraffe room's north wall
+var s1 := 0.0                         # the room's south wall (the TV's)
+var tv_at := Vector3.ZERO
+var tv_mat: StandardMaterial3D
+var sg: Exhibit
+var sg_ok := false
+var sg_missing := ""
+var sg_allowed := true
+var neon: Exhibit
+var neon_ok := false
+var cloud: NeonCloud
+var pivot: Node3D                     # the cloud's: at the TV when played (it grows out of it, and back)
+var placed_play := false
+var played := false
+var spot := 0
+var stand_at := Vector3.ZERO
+var stand_yaw := 0.0
+var grow := 0.0                       # 0: Neon in the screen; 1: all round
+var void_k := 0.0                     # the void's dark Neon shown, 0..1
+var t := 0.0
+var tint_target := Color(1, 1, 1)
+var tint_next := 0.0
+var prompt := ""
+var frames := 0
+var fade := 0.0
+var sg_tried := false
+
+
+func setup(main_: Node, room5: Node, ud: String, port: int) -> void:
+	main = main_
+	root = ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
+	cx = room5.g0 + room5.CATWALK_DOOR
+	c0 = room5.ez + room5.ROOM_G.z / 2.0 + WALL
+	c1 = c0 + CAT_L
+	s1 = c1 + WALL + ROOM.z
+	tv_at = Vector3(cx, TV_Y, s1 - 0.36)
+	neon = Exhibit.new("neon", port, ud.path_join("room6_neon"))
+	neon.program = "lightsynth/neon/neon.exe"
+	neon.program_args = PackedStringArray(["--neon_cloud=true", "--fullscreen=false", "--window_width=640",
+			"--window_height=360", "--resolution_scale=1"])
+	neon.keep_states = true
+	neon.asleep = true
+	neon_ok = FileAccess.file_exists(root.path_join("build/lightsynth/neon/neon.exe"))
+	sg = Exhibit.new("space_giraffe", port + 1, ud.path_join("room6_sg"))
+	sg.asleep = true
+	sg_allowed = main.quit_after < 0 or main.tries.has("sg")
+	var dir := _sg_dir()
+	var helper := root.path_join("build/tempest/sg/d3d9.dll")
+	if dir == "": sg_missing = "Space Giraffe isn't installed (Steam)"
+	elif not FileAccess.file_exists(helper): sg_missing = "build its helper (tools\\tempest\\build_sg_helper.bat)"
+	else:
+		sg_ok = true
+		sg.steam_app = SG_APP
+		sg.port_file = dir.path_join("sg_museum.txt")
+		# (our newest helper beside the game - as the launcher puts it there; not while the game runs: it's in use)
+		if sg_allowed and FileAccess.get_md5(helper) != FileAccess.get_md5(dir.path_join("d3d9.dll")):
+			if DirAccess.copy_absolute(helper, dir.path_join("d3d9.dll")) != OK: push_warning("couldn't put the Space Giraffe helper in " + dir)
+	pivot = Node3D.new()
+	add_child(pivot)
+	cloud = NeonCloud.new()
+	pivot.add_child(cloud)
+	cloud.picture = neon.picture
+	cloud.shown = 8
+	_place_void()
+	visible = false
+	_build()
+
+
+# Space Giraffe's folder in a Steam library ("" if it isn't there).
+func _sg_dir() -> String:
+	var steam := "C:/Program Files (x86)/Steam"
+	var roots := [steam]
+	var vdf := FileAccess.get_file_as_string(steam.path_join("steamapps/libraryfolders.vdf"))
+	for line in vdf.split("\n"):
+		var l := line.strip_edges()
+		if l.begins_with("\"path\""):
+			var parts := l.split("\"")
+			if parts.size() >= 4: roots.append(parts[3].replace("\\\\", "/"))
+	for r in roots:
+		var d: String = (r as String).path_join("steamapps/common/Space Giraffe")
+		if FileAccess.file_exists(d.path_join("SpaceGiraffePC.exe")): return d
+	return ""
+
+
+# ------------------------------------------------------------------------------------------------------- building
+
+func _mat(colour: Color, rough := 0.9, metal := 0.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = colour
+	m.roughness = rough
+	m.metallic = metal
+	return m
+
+
+func _glow(colour: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = colour
+	return m
+
+
+func _slab(a: Vector3, b: Vector3, mat: Material) -> MeshInstance3D:
+	var mesh := BoxMesh.new()
+	mesh.size = (b - a).abs()
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.position = (a + b) / 2.0
+	mi.layers = LAYER
+	add_child(mi)
+	return mi
+
+
+func _lamp(pos: Vector3, colour: Color, energy: float, reach: float) -> OmniLight3D:
+	var o := OmniLight3D.new()
+	o.position = pos
+	o.light_color = colour
+	o.light_energy = energy
+	o.omni_range = reach
+	o.omni_attenuation = 1.3
+	o.light_cull_mask = LAYER
+	add_child(o)
+	return o
+
+
+func _build() -> void:
+	_build_catwalk()
+	_build_room()
+
+
+# The catwalk: a deck over nothing, its edges a faint glow, a rail each side (posts, a bar).
+func _build_catwalk() -> void:
+	var deck := _mat(Color(0.05, 0.05, 0.07), 0.35, 0.6)
+	var rail := _mat(Color(0.12, 0.12, 0.15), 0.3, 0.8)
+	var hw := CAT_W / 2.0
+	_slab(Vector3(cx - hw, -0.12, c0), Vector3(cx + hw, 0, c1 + 0.01), deck)
+	var edge := _glow(Color(0.22, 0.1, 0.4))
+	for side in [-1.0, 1.0]:
+		var x: float = cx + side * hw
+		_slab(Vector3(x - 0.02, 0.0, c0), Vector3(x + 0.02, 0.012, c1), edge)
+		_slab(Vector3(x - 0.025, RAIL_H - 0.04, c0), Vector3(x + 0.025, RAIL_H, c1), rail)       # (the bar)
+		_slab(Vector3(x - 0.015, 0.5, c0), Vector3(x + 0.015, 0.53, c1), rail)                 # (a lower one)
+		var n := int(CAT_L / 2.0)
+		for i in n + 1:
+			var z := c0 + 0.1 + (CAT_L - 0.2) * float(i) / float(n)
+			_slab(Vector3(x - 0.025, 0, z - 0.025), Vector3(x + 0.025, RAIL_H, z + 0.025), rail)
+
+
+# The Space Giraffe room: small, spare; its door in the north wall (the catwalk's end), the TV on the south wall.
+func _build_room() -> void:
+	var wall := _mat(Color(0.16, 0.15, 0.17))
+	var floor_mat := _mat(Color(0.1, 0.09, 0.1), 0.7)
+	var hw := ROOM.x / 2.0
+	var z0 := c1 + WALL
+	_slab(Vector3(cx - hw - WALL, -0.2, c1), Vector3(cx + hw + WALL, 0, s1 + WALL), floor_mat)
+	_slab(Vector3(cx - hw - WALL, ROOM.y, c1), Vector3(cx + hw + WALL, ROOM.y + WALL, s1 + WALL), wall)
+	_slab(Vector3(cx - hw - WALL, 0, z0), Vector3(cx - hw, ROOM.y, s1), wall)
+	_slab(Vector3(cx + hw, 0, z0), Vector3(cx + hw + WALL, ROOM.y, s1), wall)
+	_slab(Vector3(cx - hw - WALL, 0, s1), Vector3(cx + hw + WALL, ROOM.y, s1 + WALL), wall)
+	# the north wall, its doorway on the catwalk
+	_slab(Vector3(cx - hw - WALL, 0, c1), Vector3(cx - DOOR.x / 2.0, ROOM.y, z0), wall)
+	_slab(Vector3(cx + DOOR.x / 2.0, 0, c1), Vector3(cx + hw + WALL, ROOM.y, z0), wall)
+	_slab(Vector3(cx - DOOR.x / 2.0, DOOR.y, c1), Vector3(cx + DOOR.x / 2.0, ROOM.y, z0), wall)
+	# the TV on a low stand, the 360 lying on it
+	var wood := _mat(Color(0.18, 0.12, 0.08), 0.6)
+	var black := _mat(Color(0.02, 0.02, 0.025), 0.3)
+	_slab(Vector3(cx - 0.7, 0, s1 - 0.45), Vector3(cx + 0.7, 0.42, s1 - 0.05), wood)
+	_slab(Vector3(cx - 0.06, 0.42, s1 - 0.3), Vector3(cx + 0.06, TV_Y - TV.y / 2.0, s1 - 0.26), black)   # (its neck)
+	_slab(tv_at + Vector3(-TV.x / 2.0 - 0.025, -TV.y / 2.0 - 0.025, 0.0), tv_at + Vector3(TV.x / 2.0 + 0.025, TV.y / 2.0 + 0.025, 0.05), black)
+	var white := _mat(Color(0.85, 0.86, 0.85), 0.35)
+	_slab(Vector3(cx + 0.18, 0.42, s1 - 0.4), Vector3(cx + 0.49, 0.5, s1 - 0.14), white)   # (the Xbox 360)
+	_slab(Vector3(cx + 0.24, 0.5, s1 - 0.33), Vector3(cx + 0.43, 0.505, s1 - 0.2), _glow(Color(0.3, 0.9, 0.3)))   # (its ring of light)
+	var glass := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = TV
+	glass.mesh = q
+	glass.position = tv_at + Vector3(0, 0, -0.006)
+	glass.rotation.y = PI
+	glass.layers = LAYER
+	tv_mat = StandardMaterial3D.new()
+	tv_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	tv_mat.albedo_texture = sg.picture
+	tv_mat.albedo_color = Color(0, 0, 0)
+	tv_mat.render_priority = 10
+	glass.material_override = tv_mat
+	add_child(glass)
+	if not sg_ok: _label("SPACE GIRAFFE\n\nnot here yet:\n" + sg_missing, tv_at + Vector3(0, 0, -0.03), PI, 28)
+	_label("SPACE GIRAFFE  (Xbox 360, 2007)", Vector3(cx, 0.3, s1 - 0.47), PI, 30)
+	# the armchair, the cushion: the near spots
+	var cloth := _mat(Color(0.28, 0.12, 0.3), 0.95)
+	var a := _spot_z(1)
+	_slab(Vector3(cx - 0.45, 0, a - 0.05), Vector3(cx + 0.45, 0.45, a + 0.65), cloth)
+	_slab(Vector3(cx - 0.45, 0.45, a - 0.2), Vector3(cx + 0.45, 1.0, a), cloth)            # (its back)
+	_slab(Vector3(cx - 0.55, 0, a - 0.2), Vector3(cx - 0.42, 0.65, a + 0.65), cloth)       # (its arms)
+	_slab(Vector3(cx + 0.42, 0, a - 0.2), Vector3(cx + 0.55, 0.65, a + 0.65), cloth)
+	var c := _spot_z(2)
+	_slab(Vector3(cx - 0.35, 0, c - 0.3), Vector3(cx + 0.35, 0.18, c + 0.4), _mat(Color(0.12, 0.2, 0.3), 0.95))
+	_lamp(Vector3(cx - hw + 0.5, 2.4, z0 + 1.2), Color(1.0, 0.75, 0.5), 0.5, 5.0)
+	_lamp(tv_at + Vector3(0, 0, -0.7), Color(0.5, 0.6, 1.0), 0.12, 2.5)   # (the TV's glow)
+
+
+func _label(text: String, at: Vector3, yaw: float, size := 48) -> Label3D:
+	var l := Label3D.new()
+	l.text = text
+	l.font_size = size
+	l.pixel_size = 0.004
+	l.modulate = Color(0.85, 0.85, 0.95)
+	l.position = at
+	l.rotation.y = yaw
+	l.layers = LAYER
+	add_child(l)
+	return l
+
+
+# A spot's z (where one stands or sits, SPOTS: metres back from the glass).
+func _spot_z(i: int) -> float:
+	return tv_at.z - float(SPOTS[i][1])
+
+
+# ------------------------------------------------------------------------------------------------ Neon's places
+
+# The void's: its eye the catwalk's middle, looking down it; behind the walls (the room stays spare).
+func _place_void() -> void:
+	placed_play = false
+	pivot.position = Vector3(cx, 1.7, (c0 + c1) / 2.0)
+	pivot.scale = Vector3.ONE
+	cloud.seat = VOID_SEAT
+	cloud.unit = VOID_SEAT / 500.0
+	cloud.rotation.y = PI                       # (its eye looks along +z: down the catwalk)
+	cloud.position = Vector3(0, 0, VOID_SEAT)
+	cloud.set_over_walls(false)
+	# (owner 2026-12-16: a beam of it comes down onto the room at the end - "aliens beaming down right where we're
+	# going" - kept, but not into the room: the room's box, from just inside its door, is cut out of it)
+	var hw := ROOM.x / 2.0 + WALL
+	cloud.cut = AABB(Vector3(cx - hw, -0.3, c1 + 0.05), Vector3(hw * 2.0, ROOM.y + WALL + 0.35, s1 + WALL - c1 + 0.1))
+	cloud.refresh()
+
+
+# The played one's: its eye the visitor's, the pivot at the TV - grown out of it (pivot scale 0 .. 1).
+func _place_play() -> void:
+	placed_play = true
+	var s: Array = SPOTS[spot]
+	var eye := Vector3(tv_at.x, float(s[2]), _spot_z(spot))
+	pivot.position = tv_at
+	pivot.scale = Vector3.ONE * 0.001
+	cloud.seat = PLAY_SEAT
+	cloud.unit = PLAY_SEAT / 500.0
+	cloud.rotation.y = PI
+	cloud.position = (eye - tv_at) + Vector3(0, 0, PLAY_SEAT)
+	cloud.set_over_walls(true)
+	cloud.cut = AABB()
+	cloud.refresh()
+
+
+# ------------------------------------------------------------------------------------------------- the visitor
+
+func zone_at(p: Vector3) -> int:
+	if p.y > 1.2: return -1
+	if absf(p.x - cx) < CAT_W / 2.0 + 0.3 and p.z >= c0 and p.z <= c1 + WALL / 2.0: return NEON
+	if absf(p.x - cx) < ROOM.x / 2.0 + 0.3 and p.z > c1 + WALL / 2.0 and p.z < s1 + 0.3: return NEON
+	return -1
+
+
+func allowed(p: Vector3) -> bool:
+	if p.y > 1.2: return false
+	var dx := absf(p.x - cx)
+	if p.z >= c0 - 0.05 and p.z <= c1 - 0.3 and dx < CAT_W / 2.0 - 0.3: return true            # the catwalk
+	if p.z > c1 - 0.35 and p.z <= c1 + WALL + 0.35 and dx < DOOR.x / 2.0 - 0.3: return true    # the doorway
+	if p.z > c1 + WALL + 0.3 and p.z < s1 - 0.6 and dx < ROOM.x / 2.0 - 0.35:                  # the room
+		var a := _spot_z(1)
+		if p.z > a - 0.45 and p.z < a + 0.9 and dx < 0.8: return false                         # (the armchair)
+		return true
+	return false
+
+
+# A light's part (main.gd _light_part): all of them this one's.
+func light_part(_l: Node3D) -> int:
+	return NEON
+
+
+func busy() -> bool:
+	return played
+
+
+func pose() -> Array:
+	var s: Array = SPOTS[spot]
+	var d: float = s[1]
+	var eye_y: float = s[2]
+	return [Vector3(tv_at.x, eye_y, _spot_z(spot)), PI, -atan2(eye_y - TV_Y, d)]
+
+
+func _in_room(p: Vector3) -> bool:
+	return p.z > c1 + WALL and p.z < s1 and absf(p.x - cx) < ROOM.x / 2.0
+
+
+# The spot nearest where one stands (the back of the room, the armchair, the cushion).
+func _nearest_spot(p: Vector3) -> int:
+	var best := 0
+	for i in SPOTS.size():
+		if absf(p.z - _spot_z(i)) < absf(p.z - _spot_z(best)): best = i
+	return best
+
+
+func use(p: Vector3, _yaw: float, _pitch: float) -> bool:
+	if not visible or played or not _in_room(p): return false
+	if not sg_ok or sg.asleep or sg.pic_w <= 0: return false
+	spot = _nearest_spot(p)
+	_play(true)
+	return true
+
+
+func put_down() -> void:
+	if played: _play(false)
+
+
+func _play(on: bool) -> void:
+	if on == played: return
+	played = on
+	if on:
+		stand_at = main.player_pos
+		stand_yaw = main.yaw
+		_place_play()
+		grow = 0.0
+		# the screen over Neon (Neon's drawn over everything): late in the see-through pass, no depth test
+		tv_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		tv_mat.no_depth_test = true
+	else:
+		main.player_pos = stand_at
+		main.yaw = stand_yaw
+		main.pitch = 0.0
+	main._begin_move(1.2)
+
+
+# ------------------------------------------------------------------------------------------------- every frame
+
+func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: float) -> void:
+	frames += 1
+	t += delta
+	fade = fade_
+	_tests()
+	var here := zone == NEON
+	var near := here or zone == GRID
+	visible = near
+	if played and not here: _play(false)
+	var buttons: int = pad[0]
+	var still := [0, 0, 0, 0, 0, 0]
+	# Neon: on from the Gridrunner++ room (its door looks out over the void) and here
+	var neon_on := neon_ok and (near or fade > 0.0)
+	if neon_on and neon.asleep: neon.wake()
+	elif not neon_on and not neon.asleep: neon.sleep()
+	if not neon.asleep:
+		cloud.beat(neon.pixels, neon.pic_w, neon.pic_h, delta)
+		neon.poll()
+		neon.volume = 0
+		neon.send_tick(0, still, false, hz_)
+		neon.receive(0)
+		for s in neon.states: cloud.feed(s)
+		neon.states.clear()
+		if neon.lost: neon.lost = false
+	# Space Giraffe: on with Neon (Steam takes its time: started from the Gridrunner++ room), silent but played
+	var sg_on := sg_ok and sg_allowed and (near or fade > 0.0)
+	if sg_on and sg.asleep: sg.wake()
+	elif not sg_on and not sg.asleep:
+		sg.sleep()
+		if played: _play(false)
+	if not sg.asleep:
+		sg.poll()
+		sg.volume = int(255.0 * fade) if played else 0
+		sg.send_tick(buttons if played else 0, pad[1] if played else still, played, hz_)
+		if sg.lost:
+			sg.lost = false
+			if played: _play(false)
+		sg.receive(0)
+		if sg.pic_w > 0: tv_mat.albedo_color = Color(1, 1, 1)
+	_moods(delta, p, near)
+	_prompt(p)
+
+
+# Neon's moods: the void's (dark, tinted, a slow throb; hidden in the room) and the played one's (out of the screen,
+# Space Giraffe's colours); back into the screen, then to the void.
+func _moods(delta: float, p: Vector3, near: bool) -> void:
+	grow = move_toward(grow, 1.0 if played else 0.0, delta / GROW)
+	if not played and grow <= 0.0 and placed_play:
+		_place_void()
+		tv_mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+		tv_mat.no_depth_test = false
+	if placed_play:
+		var e := ease(grow, -2.0)
+		pivot.scale = Vector3.ONE * maxf(0.001, e)
+		if played and sg.picture_image != null and sg.pic_w > 0 and t >= tint_next:
+			tint_next = t + 0.2
+			tint_target = _sg_colour()
+		cloud.tint = cloud.tint.lerp(tint_target, minf(1.0, delta * 2.0))
+		cloud.saturation = 1.0
+		cloud.brightness = PLAY_BRIGHT * e
+		cloud.visible = e > 0.002
+	else:
+		var want := 1.0 if near and not _in_room(p) else 0.0
+		void_k = move_toward(void_k, want, delta)
+		var throb := 0.55 + 0.45 * pow(0.5 + 0.5 * sin(t * TAU * 0.6), 3.0)
+		cloud.tint = Color(0.55, 0.32, 1.0)
+		cloud.saturation = 0.3
+		cloud.brightness = VOID_BRIGHT * throb * void_k
+		cloud.visible = void_k > 0.002
+	cloud.refresh()
+
+
+# Space Giraffe's colour of the moment (its picture's average, its brightest channel to 1; partly white).
+func _sg_colour() -> Color:
+	var img: Image = sg.picture_image
+	var w := img.get_width()
+	var h := img.get_height()
+	var sum := Color(0, 0, 0)
+	for j in 6:
+		for i in 10:
+			sum += img.get_pixel(int((i + 0.5) * w / 10.0), int((j + 0.5) * h / 6.0))
+	sum /= 60.0
+	var m := maxf(0.05, maxf(sum.r, maxf(sum.g, sum.b)))
+	return Color(1, 1, 1).lerp(Color(sum.r / m, sum.g / m, sum.b / m), 0.6)
+
+
+func _prompt(p: Vector3) -> void:
+	prompt = ""
+	if played:
+		prompt = "Space Giraffe (from %s)      Click the left stick (E): back" % SPOTS[spot][0]
+	elif _in_room(p):
+		if not sg_ok: prompt = "Space Giraffe: not here yet - " + sg_missing
+		elif not sg_allowed: prompt = "Space Giraffe: not started in a scripted run (--x=sg starts it)"
+		elif sg.pic_w <= 0: prompt = "Space Giraffe: starting (Steam)..."
+		else: prompt = "Space Giraffe on the Xbox 360      A (E, or a click): play it from %s      (nearer: the armchair, the cushion)" % SPOTS[_nearest_spot(p)][0]
+
+
+func _tests() -> void:
+	# (tests: --x=neonplay - Neon out of the screen as if played (no Space Giraffe needed), from spot N: neonplay1)
+	for i in SPOTS.size():
+		var k := "neonplay" if i == 0 else "neonplay%d" % i
+		if main.tries.has(k) and frames == 400:
+			spot = i
+			main.player_pos = Vector3(tv_at.x, 0, _spot_z(i))
+			played = true
+			stand_at = main.player_pos
+			stand_yaw = PI
+			_place_play()
+			tv_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			tv_mat.no_depth_test = true
+			main._begin_move(1.2)
+	if main.tries.has("neonback") and frames == 900: _play(false)   # (... and sucked back in)
+	if main.tries.has("sgplay") and frames >= 1200 and not played and not sg_tried and sg.pic_w > 0:   # (with --x=sg: Space Giraffe played, once its pictures come)
+		sg_tried = true
+		print("sgplay: played at frame %d" % frames)
+		spot = 0
+		main.player_pos = Vector3(tv_at.x, 0, _spot_z(0))
+		_play(true)
+
+
+func close() -> void:
+	neon.close()
+	sg.close()
+
+
+func state_text() -> String:
+	return "room 6: Neon %s   Space Giraffe %s%s   Neon grown %.2f, the void's %.2f" % [
+		"off" if neon.asleep else "on, %d pictures" % neon.taken,
+		"not here" if not sg_ok else ("off" if sg.asleep else "on, %d pictures" % sg.taken), " (played)" if played else "",
+		grow, void_k]

@@ -15,7 +15,9 @@ Space corridor -> the second room, "Yak's Peruvian years" (Psychedelia wall, the
 (Atari ST, ten disks) -> up the stairs to the Tempest Zone (the VLM huge on T2K's music; the Jaguar with T2K Original;
 A: our Remaster played on the floating sign) -> down again behind the TV: the VLM2 tunnel on T3K's music, the
 T3K room (a DVD player and its TV), the long room (Pocket PC Deflex / Hover Bovver 2, live), Gridrunner++'s wall
-(live; its sides slide out to 16:9 when played) - block-outs, 2026-12-16. Every game there has its Back menu; walking,
+(live; its sides slide out to 16:9 when played), the catwalk over the void (Neon
+throbbing; a beam onto the room ahead) to Space Giraffe's small room (played: Neon spills out of the TV over the
+walls; block-out: Space Giraffe runs in it, its pad untried) - block-outs, 2026-12-16. Every game there has its Back menu; walking,
 Back / Esc = the museum's menu (warp to any room, the stands as test areas, options). Each part's write-up:
 docs/museum/MUSEUM.md.
 

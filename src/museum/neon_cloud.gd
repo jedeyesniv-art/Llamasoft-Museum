@@ -46,6 +46,10 @@ var level_mean := 0.0
 var picture: Texture2D              # Neon's flat picture: stands in where a texture is one of Neon's own layers
 
 var shader := preload("res://neon_cloud.gdshader")
+var tint := Color(1, 1, 1)          # (room6.gd: its moods) a colour over it all
+var saturation := 1.0               # ... and how much of its own colour it keeps
+var over_walls := false             # drawn over everything (no depth test): set_over_walls()
+var cut := AABB()                   # (world space) none of it inside this box (size 0: no box)
 var textures := {}                  # Neon's texture id -> ImageTexture
 var materials := {}                 # texture id * 4 + mode -> ShaderMaterial
 var frames: Array[MeshInstance3D] = []
@@ -96,9 +100,30 @@ func _knobs_to(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("pulse_size", pulse_size)
 	m.set_shader_parameter("pulse_light", pulse_light)
 	m.set_shader_parameter("strength", layer_strength if m.get_meta("layer") else 1.0)
+	m.set_shader_parameter("tint", Vector3(tint.r, tint.g, tint.b))
+	m.set_shader_parameter("saturation", saturation)
+	m.set_shader_parameter("cut", cut.size != Vector3.ZERO)
+	m.set_shader_parameter("cut_min", cut.position)
+	m.set_shader_parameter("cut_max", cut.end)
 
 
 # The stand's knobs, after a change.
+# Drawn over the walls (room6.gd: Neon spills out of the screen - the room stays small, Neon is bigger): the same
+# shader, its depth test off - made once from its code.
+var _shader_plain: Shader = null
+var _shader_over: Shader = null
+
+func set_over_walls(on: bool) -> void:
+	if on == over_walls: return
+	over_walls = on
+	if _shader_plain == null: _shader_plain = shader
+	if on and _shader_over == null:
+		_shader_over = Shader.new()
+		_shader_over.code = _shader_plain.code.replace("render_mode unshaded,", "render_mode unshaded, depth_test_disabled,")
+	shader = _shader_over if on else _shader_plain
+	for m in materials.values(): (m as ShaderMaterial).shader = shader
+
+
 func refresh() -> void:
 	for m in materials.values(): _knobs_to(m)
 	_ages()

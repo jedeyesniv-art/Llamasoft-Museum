@@ -845,3 +845,37 @@ Entries are in the order they were in PLAN.md (newest work mostly first), each a
   the hall's bounds, columns and the flowing walls; shared memory / in-process hosting instead of TCP; the screen's
   own CRT look. Found: Gridrunner C64 native takes ~7 ms a frame on its TITLE screen (1.5 ms in play) - pictures
   there come a museum frame late ~40% of the time; to look at in retro8 (it is the same without the museum).
+
+## THE CATWALK AND SPACE GIRAFFE (room6.gd; 2026-12-16, a block-out: the owner to walk it)
+- THE WAY: the Gridrunner++ room's south door (room5.gd CATWALK_DOOR) -> a 30 m catwalk, 1.6 m wide, railed (allowed():
+  no falling), over a black void -> a small, spare room (5 x 3 x 9 m): an Xbox 360 under a 16:9 TV (~45"), an
+  armchair and a cushion nearer the screen. Part NEON (main.gd Zone 7; its lights shown from Gridrunner++'s too).
+  Warps: "The catwalk", "Space Giraffe".
+- NEON: one neon.exe --neon_cloud (port SCREEN_PORT + 60), on from the Gridrunner++ room. THE VOID'S: its eye the
+  catwalk's middle, 22 m out, depth-tested (the walls hide it), purple, greyed, a slow throb (brightness 0.55 x a
+  0.6 Hz swell); hidden in the room. A preset came down as a beam onto the room at the end (owner: "aliens beaming
+  down right where we're going") - kept; the room's box is cut out of the void's Neon (neon_cloud.gdshader cut /
+  cut_min / cut_max) so it lands on the roof, not inside. PLAYED: its eye the visitor's, 14 m out, drawn over the
+  walls (neon_cloud.gd set_over_walls: the same shader, depth test off), grown out of the TV over 2.5 s (a pivot at
+  the TV scaled 0 -> 1) and sucked back in on L3; tinted toward Space Giraffe's picture of the moment (its average,
+  5 a second); the TV's glass drawn after it (see-through pass, priority 10, no depth test). Brightness 0.3 (1.0
+  blew out: over the walls every layer adds). Neon listens to the PC: played, it hears Space Giraffe.
+- SPACE GIRAFFE: the Steam game (app 27800) with our helper (src/tempest/sg/d3d9_proxy.cpp: THE MUSEUM, built with
+  SG_MUSEUM + src/exhibit.cpp by tools/tempest/build_sg_helper.bat; copied beside the game when it differs).
+  Started by Steam (steam://rungameid/27800: no command line reaches it), so exhibit.gd steam_app / port_file leaves
+  sg_museum.txt (port, time) beside the exe; the helper reads and deletes it (over 2 minutes old: ignored), waits
+  60 s for the museum at CreateDevice (none: quits), then: 1280 x 720, its window hidden and kept "active", each
+  present waits for the tick (and at most 60 a second), the back buffer read back and sent before the present,
+  DirectInput answered with the museum's pad as a 360 pad looks there (the game's range -1000..1000, the 20%
+  deadzone; every device read in the background, shared; the mouse and keyboard still), its sound at the museum's
+  volume (waveOutSetVolume). Played from the spot nearest where one stands: the back of the room (7.2 m), the
+  armchair (3.6 m), the cushion (1.9 m). A scripted run (--quit-after) starts it only with --x=sg.
+  TRIED (2026-12-16, the owner's go-ahead; --x=warp16,sg,sgplay): Steam started it, the port file read, connected,
+  1280 x 720 at 60 a second, its title on the TV with Neon round it in its colours; it quit with the museum. Its pad
+  not yet: the test ran with the pads off, so DirectInput made no joystick (the owner's walk tries it).
+- NEON'S BUILD: every build copies src\lightsynth\neon\dist\Neon\ to build\ (cmake/lightsynth.cmake); dist\ held the
+  12-14 Neon, without the museum link - it overwrote the hand-copied one (neon.exe "unknown option --exhibit"). Now
+  dist\Neon\neon.exe = out\build\trimmed\neon_lite.exe (12-16, with the link), as package_portable.ps1 would put it.
+- Tests: --x=warp15 / warp16, neonplay (neonplay1 / neonplay2: from the armchair / the cushion), neonback, sgplay
+  (with sg).
+

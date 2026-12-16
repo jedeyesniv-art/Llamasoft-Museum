@@ -68,10 +68,24 @@ func state_file(n: int) -> String:
 # arguments in place of --game= (the link's port and the userdata folder are added).
 var program := ""
 var program_args := PackedStringArray()
+# A Steam game (room6.gd: Space Giraffe, app 27800): started by Steam (steam://rungameid/<app>), so no command line
+# reaches it - the link's port goes in port_file (next to its exe: "port = N", "time = <unix seconds>"), which its
+# helper reads and deletes.
+var steam_app := ""
+var port_file := ""
 
 
 func start_process() -> void:
 	var root := ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
+	if steam_app != "":
+		var f := FileAccess.open(port_file, FileAccess.WRITE)
+		if f == null:
+			push_error("couldn't leave the port for " + steam_app + " in " + port_file)
+			return
+		f.store_string("port = %d\ntime = %d\n" % [port, int(Time.get_unix_time_from_system())])
+		f.close()
+		OS.shell_open("steam://rungameid/" + steam_app)
+		return
 	if program != "":
 		var other := root.path_join("build").path_join(program)
 		if not FileAccess.file_exists(other): other = OS.get_executable_path().get_base_dir().path_join(program)

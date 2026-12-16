@@ -36,6 +36,13 @@ uniform float push = 0.03;              // further from the eye for each frame o
 uniform float pulse = 0.0;              // 0..1, now (neon_cloud.gd, from Neon's picture)
 uniform float pulse_size = 0.12;        // how much the cloud swells at a full pulse
 uniform float pulse_light = 0.8;        // ... and brightens
+// THE ROOM'S MOODS (room6.gd): a colour over it all, and how much of its own colour it keeps (0: grey)
+uniform vec3 tint = vec3(1.0);
+uniform float saturation = 1.0;
+// ... and a box it stays out of (world space; room6.gd: the void's Neon beams down onto the Space Giraffe room, not into it)
+uniform bool cut = false;
+uniform vec3 cut_min = vec3(0.0);
+uniform vec3 cut_max = vec3(0.0);
 
 varying float v_fade;
 varying vec4 v_col;
@@ -65,6 +72,10 @@ void vertex() {
 }
 
 void fragment() {
+	if (cut) {
+		vec3 w = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		if (all(greaterThan(w, cut_min)) && all(lessThan(w, cut_max))) discard;
+	}
 	vec4 t = no_texture ? vec4(1.0) : texture(tex, UV);
 	vec3 c = mode == 0 ? v_col.rgb * (t.g * v_col.a) : t.rgb * v_col.a;
 	// (nothing blinding right at the eye)
@@ -76,5 +87,6 @@ void fragment() {
 	// (never below nothing: along a cut edge the colour between the corners comes out a hair under 0, a power of
 	// that is no number at all, and the glow spread it into a white-hot ring - the "white ring" of preset 24)
 	c = clamp(c, vec3(0.0), vec3(1.0));
+	c = mix(vec3(dot(c, vec3(0.299, 0.587, 0.114))), c, saturation) * tint;
 	ALBEDO = pow(c, vec3(2.2)) * (brightness * exposure * strength * v_fade * near);
 }

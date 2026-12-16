@@ -33,6 +33,7 @@ const ROOM_P := Vector3(20.0, 4.0, 8.0)    # the long room (2:5, the doors at it
 const ROOM_G := Vector3(12.0, 7.0, 14.0)   # the Gridrunner++ room
 const DOOR := Vector2(1.4, 2.2)      # a doorway: width, height
 const WALL := 0.2
+const CATWALK_DOOR := 2.2                  # the Gridrunner++ room's south door (to the catwalk, room6.gd): this far from its west wall
 const GRID_SCREEN := Vector2(8.0, 4.5)     # Gridrunner++'s wall: 16:9; in portrait its middle 3:4 shows
 const T3K_TV := Vector2(0.93, 0.52)  # a 42" 16:9 TV (the Jaguar's is a 24" 4:3)
 const TUBE_EFFECT := 91             # VLM2's effect on the walls (the owner's "91": yellow and green, like oils mixing)
@@ -215,13 +216,22 @@ func _wall_x(x: float, z0: float, z1: float, h: float, mat: Material, door := tr
 	_slab(Vector3(x, DOOR.y, ez - DOOR.x / 2.0), Vector3(x + WALL, h, ez + DOOR.x / 2.0), mat)
 
 
-# A box room from x0 to x1 (z: ez +- size.z / 2), its walls along x, a floor and a ceiling (the end walls: _wall_x).
-func _room(x0: float, x1: float, size: Vector3, wall: Material, floor_mat: Material, ceiling: Material) -> void:
+# A box room from x0 to x1 (z: ez +- size.z / 2), its walls along x, a floor and a ceiling (the end walls: _wall_x);
+# south_door: a doorway in its south wall there (x), its floor through the wall (the Gridrunner++ room's: room6.gd).
+func _room(x0: float, x1: float, size: Vector3, wall: Material, floor_mat: Material, ceiling: Material, south_door := NAN) -> void:
 	var hw := size.z / 2.0
 	_slab(Vector3(x0 - WALL, -0.2, ez - hw), Vector3(x1, 0, ez + hw), floor_mat)   # (from under its west wall: the doorway's floor)
 	_slab(Vector3(x0, size.y, ez - hw - WALL), Vector3(x1, size.y + WALL, ez + hw + WALL), ceiling)
 	_slab(Vector3(x0, 0, ez - hw - WALL), Vector3(x1, size.y, ez - hw), wall)
-	_slab(Vector3(x0, 0, ez + hw), Vector3(x1, size.y, ez + hw + WALL), wall)
+	if is_nan(south_door):
+		_slab(Vector3(x0, 0, ez + hw), Vector3(x1, size.y, ez + hw + WALL), wall)
+		return
+	var a := south_door - DOOR.x / 2.0
+	var b := south_door + DOOR.x / 2.0
+	_slab(Vector3(x0, 0, ez + hw), Vector3(a, size.y, ez + hw + WALL), wall)
+	_slab(Vector3(b, 0, ez + hw), Vector3(x1, size.y, ez + hw + WALL), wall)
+	_slab(Vector3(a, DOOR.y, ez + hw), Vector3(b, size.y, ez + hw + WALL), wall)
+	_slab(Vector3(a, -0.2, ez + hw), Vector3(b, 0, ez + hw + WALL), floor_mat)
 
 
 func _build() -> void:
@@ -393,7 +403,7 @@ func _build_long_room() -> void:
 # The Gridrunner++ room: the screen on the wall ahead, 16:9, its sides shut (portrait) until the game starts.
 func _build_grid_room() -> void:
 	var wall := _mat(Color(0.06, 0.06, 0.08))
-	_room(g0, g1, ROOM_G, wall, _mat(Color(0.05, 0.05, 0.06), 0.25, 0.2), wall)
+	_room(g0, g1, ROOM_G, wall, _mat(Color(0.05, 0.05, 0.06), 0.25, 0.2), wall, g0 + CATWALK_DOOR)   # (its south door: the catwalk, room6.gd)
 	_wall_x(g1, ez - ROOM_G.z / 2.0 - WALL, ez + ROOM_G.z / 2.0 + WALL, ROOM_G.y, wall, false)
 	var sy := 3.4
 	var face := MeshInstance3D.new()
@@ -462,6 +472,7 @@ func allowed(p: Vector3) -> bool:
 		return true
 	if p.x > p0 + 0.3 and p.x < p1 - 0.3 and dz < ROOM_P.z / 2.0 - 0.4: return true                    # the long room
 	if p.x > g0 + 0.3 and p.x < g1 - 0.6 and dz < ROOM_G.z / 2.0 - 0.4: return true                    # Gridrunner++'s
+	if absf(p.x - g0 - CATWALK_DOOR) < DOOR.x / 2.0 - 0.3 and p.z > ez and p.z <= ez + ROOM_G.z / 2.0 + WALL + 0.05: return true   # (its south door: room6.gd's catwalk beyond)
 	return false
 
 
@@ -540,7 +551,7 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 	frames += 1
 	fades = fade_
 	_tests()
-	var mine := zone == TUBE or zone == POCKET or zone == GRID or zone == 3   # (3: the Tempest Zone - the stairs' top)
+	var mine := zone == TUBE or zone == POCKET or zone == GRID or zone == 3 or zone == 7   # (3: the Tempest Zone - the stairs' top; 7: room6.gd's catwalk - its door looks back)
 	visible = mine
 	# the tunnel's programs: on while its part is (or fading out)
 	var tube_on: bool = zone == TUBE or fades[0] > 0.0
