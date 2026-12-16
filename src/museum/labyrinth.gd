@@ -177,6 +177,8 @@ func _build() -> void:
 	push_label = Label.new()
 	push_label.text = "PUSH RIGHT!"
 	push_label.set_anchors_preset(Control.PRESET_FULL_RECT)
+	push_label.anchor_top = 0.6   # (lower on the screen - owner 2026-12-16: centred at three quarters down)
+	push_label.anchor_bottom = 0.9
 	push_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	push_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	push_label.add_theme_font_size_override("font_size", 110)

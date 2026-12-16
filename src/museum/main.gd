@@ -194,7 +194,12 @@ var accent_energy: Array[float] = []
 var accent_neon: Array[StandardMaterial3D] = []
 var tree_mats: Array[ShaderMaterial] = []
 var accent_now := 1.0
-var light_turn := 0                 # the room screen whose lamp colour is read next
+# THE HALL WAKES (owner 2026-12-16): seen from the way in the hall is mostly dark - a few low lights (the neon lines,
+# the trees' crowns, the screens' glow) so it isn't scary - and its own lighting comes up as the visitor comes in
+var hall_wake := 1.0                # 0 = dark (the way in), 1 = the hall's lighting
+var wake_k := 1.0                   # hall_wake eased
+const WAKE_SECS := 5.0              # dark to lit, from the step through the door
+var light_turn := 0                # the room screen whose lamp colour is read next
 var hall_lamp_energy: Array[float] = []
 var glow_lamps: Array[OmniLight3D] = []
 var glow_now: Array[Color] = []
@@ -307,6 +312,7 @@ func _ready() -> void:
 	lab.auto = auto_intro
 	if not tries.has("nointro") and (auto_intro or not (hands_off or auto_play or auto_lawn or pos_given)):
 		lab.begin()
+		if lab.active(): hall_wake = 0.0
 	_lawn_wake_or_sleep_at_start()
 	if not auto_play and not auto_lawn and not hands_off:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -779,7 +785,7 @@ func _light_from(data: PackedByteArray, w: int, h: int) -> void:
 				lamp.light_energy = 0.0
 			else:
 				lamp.light_color = Color(c2.r / peak, c2.g / peak, c2.b / peak)
-				lamp.light_energy = peak * 26.0 * room_level
+				lamp.light_energy = peak * 26.0 * room_level * lerpf(0.3, 1.0, wake_k)   # (the hall waking: _hall_lights)
 
 
 # ---------------------------------------------------------------------------------------------------- the lawn
@@ -1608,6 +1614,7 @@ func _process(delta: float) -> void:
 	cpu_ms = lerpf(cpu_ms, RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu(), 0.02)
 	if lab.active():
 		_way_in(delta)
+		_hall_lights(delta)
 		_exchange(delta)
 		_way_in_view()
 		return
@@ -1641,25 +1648,7 @@ func _process(delta: float) -> void:
 		var shown := Vector2(minf(pw, ph * aspect), minf(ph, pw / aspect))
 		var at := Vector2((pw - shown.x) / 2.0, (ph - shown.y) / 2.0)
 		lawn_hud_region.region = Rect2(at.x, at.y + shown.y * 21.0 / 25.0, shown.x, shown.y * 4.0 / 25.0)
-	# the hall's lamps follow the level; a trace of them stays so the room never quite vanishes
-	var level := lerpf(0.035, 1.0, light_level)
-	for i in hall_lamps.size():
-		hall_lamps[i].light_energy = hall_lamp_energy[i] * level * room_level
-	env.ambient_light_energy = (0.3 if tries.has("plainlights") else 0.063) * level * room_level
-	# (the accents stay a little when the lamps go down for a game, and go with the room for "only the game")
-	var accent := lerpf(0.3, 1.0, light_level) * room_level
-	accent_now = accent
-	# the room screens' lamps: one picture read every sixth frame, each screen in its turn
-	if frame_count % 6 == 0 and screens.size() > 1 and not tries.has("plainlights"):
-		light_turn = (light_turn + 1) % screens.size()
-		screens[light_turn].read_light()
-	for i in accent_lamps.size():
-		accent_lamps[i].light_energy = accent_energy[i] * accent
-	for m in tree_mats:
-		m.set_shader_parameter("glow", 0.0 if tries.has("plainlights") else 0.55 * accent)
-	for m in accent_neon:
-		m.emission_energy_multiplier = 2.6 * accent
-	env.glow_intensity = 0.7 * room_level
+	_hall_lights(delta)
 	stats.visible = show_stats
 	if show_stats:
 		stats.text = _stats_text()
@@ -1670,6 +1659,35 @@ func _process(delta: float) -> void:
 	if quit_after > 0 and frame_count >= quit_after:
 		print(_stats_text())
 		get_tree().quit()
+
+
+# The hall's light, once a frame (the way in too). The hall's lamps follow light_level (a trace of them stays so the
+# room never quite vanishes); the accents stay a little when the lamps go down for a game, and go with the room for
+# "only the game". THE HALL WAKES: from the way in it is dark but for low lights; its lighting comes up from the
+# step through the door (the way in's THROUGH; at once if it is skipped), WAKE_SECS in all.
+func _hall_lights(delta: float) -> void:
+	if not lab.active() or lab.phase == Labyrinth.Phase.THROUGH:
+		hall_wake = move_toward(hall_wake, 1.0, delta / WAKE_SECS)
+	wake_k = smoothstep(0.0, 1.0, hall_wake)
+	var level := lerpf(0.035, 1.0, light_level) * wake_k
+	for i in hall_lamps.size():
+		hall_lamps[i].light_energy = hall_lamp_energy[i] * level * room_level
+	# (dark, a little ambient stays: the white shapes are just there)
+	env.ambient_light_energy = (0.3 if tries.has("plainlights") else 0.063) * lerpf(0.035, 1.0, light_level) * room_level * lerpf(0.15, 1.0, wake_k)
+	var accent := lerpf(0.3, 1.0, light_level) * room_level
+	accent_now = accent * lerpf(0.3, 1.0, wake_k)
+	# the room screens' lamps: one picture read every sixth frame, each screen in its turn
+	if frame_count % 6 == 0 and screens.size() > 1 and not tries.has("plainlights"):
+		light_turn = (light_turn + 1) % screens.size()
+		screens[light_turn].read_light()
+	# the low lights in the dark: the neon lines and the trees' crowns, dimmed; their washes on the walls fainter
+	for i in accent_lamps.size():
+		accent_lamps[i].light_energy = accent_energy[i] * accent * lerpf(0.15, 1.0, wake_k)
+	for m in tree_mats:
+		m.set_shader_parameter("glow", 0.0 if tries.has("plainlights") else 0.55 * accent * lerpf(0.4, 1.0, wake_k))
+	for m in accent_neon:
+		m.emission_energy_multiplier = 2.6 * accent * lerpf(0.45, 1.0, wake_k)
+	env.glow_intensity = 0.7 * room_level
 
 
 # The way in (labyrinth.gd): its pushes from the pad and keys, the view where it says, the hall's sound behind the door.
