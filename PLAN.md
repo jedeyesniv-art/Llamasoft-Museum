@@ -1,6 +1,17 @@
 # The Bootleg Llamasoft Collection - plan
 
 ## The museum (owner's idea 2026-12-15) - first spike done, owner to walk it
+- WHERE WE STOPPED (2026-12-16, commit bcfacc2, nothing pushed): the walk so far = 3D Labyrinth way in -> the first
+  hall (Gridrunner wall, lawn, ten screens) -> Sheep in Space corridor -> the second room (Psychedelia wall, Batalyx
+  Panopticon) -> the bedroom (Atari ST, ten disks). Every game has its Back menu. SPIKE 1 (the shared link) is done;
+  NEXT: SPIKE 2, the VLM in depth (below: "THE NEXT SPIKES"), then Neon as a cloud, then the held iPad / Vita. The
+  owner's plan: the spikes on Fable, the rooms then built on Opus (the Jaguar hall: the VLM set piece, Tempest 2000 /
+  3000 / TxK, Defender 2000 - their links work, none has a place in a room yet).
+  Waiting on the owner's pad: the bedroom's disk box (take / put back), the three mouse-built disks (Super Gridrunner,
+  Trip-A-Tron, Colourspace), menus in the Panopticon and on the lawn, a real pad plugged in while a linked program runs.
+  Small things open: Colourspace's disk label, panel years that are guesses, the two Psychedelia smoke pictures to
+  bless, psychedelia-c64.prg into res/gamefiles.tsv, real film recordings (owner, record.bat), the tick's volume in
+  the seven newly linked programs, placing the VIC-20 / C64 / Vita / iPad models.
 - The idea: a 3D museum as a fourth way in (beside Grid / Mosaic / List): a white minimalist hall (Taikang-like:
   white surfaces, industrial ceiling, flowing walls and columns), the games as giant moving paintings that light the
   room, exhibits made from the native ports' live state (Hover Bovver's lawn as a floor), a lightsynth wall, VR later.
