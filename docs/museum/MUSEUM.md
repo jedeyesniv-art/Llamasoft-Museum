@@ -358,6 +358,37 @@ Entries are in the order they were in PLAN.md (newest work mostly first), each a
   Now t2k.exe takes it (src/tempest/volume.cpp SetMuseum, main.cpp - THE MUSEUM lines, keep them through a sync) and
   the zone sends 0 until the game is played: the stairs' tune is the only music; at A it goes in half a second and
   the game's sound takes over (the VLM is silent: its tune only feeds its line-in).
+- THE WAY DOWN (2026-12-16, a block-out; owner: "another flight of stairs going down through the floor ... a tube
+  tunnel ... a small cozy room with a DVD player ... a rectangular room around 2:5 ... Gridrunner++ ... in portrait";
+  src/museum/room5.gd, tunnel_wall.gdshader). Three new parts of the museum (main.gd Zone TUBE, POCKET, GRID; zonemap
+  letters U P G), all east of the stairs' foot at ground level, under the plain:
+  - THE STAIRS DOWN: 6 ft behind the TV's table (room4.gd dn0), the climb mirrored (40 steps, 7.6 m down, 12 m long).
+    The plain is open over their first 14 steps (a purple lip round the hole; room4.gd allowed keeps one off it), then
+    they are roofed. Their upper half is still the Tempest Zone (its sky above); below, the tunnel's part. Dim lamps
+    turning from purple to the tunnel's yellow-green on the way down.
+  - THE TUNNEL: 30 m, round walls (R 1.9 m) over a flat polished floor 3.2 m wide (SSR in it). The walls play VLM2
+    live (vlm2.exe --effect=N --winsize=640x480, port +50; it hears the PC's sound: the tunnel's tune), mirrored
+    repeats every 5.4 m along and twice round, so no seams. Five lamps along its top take the picture's colour.
+    "SCENE 91": VLM2's own effect 91 (0-based, as its toast says "Effect 91") is a blue snowflake on dark blue.
+    I rendered all 152 effects at 20 s and scored them for bright yellow-to-green (logs\vlm2fx\lurid.png): 151, a
+    tiled yellow / green / cyan pattern, is on the walls (room5.gd TUBE_EFFECT) until the owner says which they meant
+    - 115 / 117 (yellow) and 98, 145, 146 (green) are the others. VLM2's "Effect N" toast is not drawn in the museum
+    (vlm2_main.cpp, THE MUSEUM).
+  - THE MUSIC: Tempest 3000's own tracks, ripped from the owner's disc (tools/museum/t3k_music.py: the 19 Ogg streams
+    in Tempest 3000.nuz -> Museum\audio\t3k\, git-ignored, never shipped). Track 1 (room5.gd T3K_TRACK), quiet at the
+    tunnel's mouth, full 80% along (-26 dB -> 0 dB on the scripted walk), out while T3K is played.
+  - THE T3K ROOM: 5 x 5 m, 2.6 m high, warm: a rug, a sofa, a wooden stand with a DVD player and a 42" 16:9 TV (the
+    Jaguar's is a 24" 4:3). T3K (t3k.exe --winsize=1280x720, port +51) runs its attract mode on it, silent: t3k.exe now
+    takes the museum's volume (t3k_runtime/native_live_host.h, THE MUSEUM - keep it through a sync). Near the TV, A / E
+    / a click plays it: the view before the TV, filling it, the game's sound; L3 back to the sofa.
+  - THE LONG ROOM: 20 x 8 m, 4 m high (2:5, its doors at the narrow ends); two upright Pocket PC screens (2.1 x 2.8 m)
+    in the middle of the long walls, Deflex on the left, Hover Bovver 2 on the right.
+  - THE GRIDRUNNER++ ROOM: 12 x 14 m, 7 m high; an 8 x 4.5 m (16:9) screen on the wall ahead as one comes in, its sides
+    shut to a portrait band; A slides them out to the full 16:9 (1.6 s) and back.
+  - PLACEHOLDERS: Deflex, Hover Bovver 2 (pcvm, our ptc.dll) and Gridrunner++ (grpp_enhanced.exe) have no museum link
+    yet: their screens are labelled. Warps 10-14 (the stairs' top, the tunnel, T3K, the long room, Gridrunner++).
+    Tests: --x=descend (from the stairs' top to the T3K room at a walk, the part, height and tune logged), t3kplay,
+    gridopen, vlm2shot (VLM2's own picture saved every 150 frames). Frames on the walk: median 8.3 ms.
 - THE MUSEUM'S MODELS (owner 2026-12-15: "models of all the main systems in the museum ... accurate but low poly
   versions of these from reference"): THE WORKFLOW - the owner downloads a reference (.glb, Sketchfab: CC BY is
   fine, NC / ND / Standard / Editorial are not) into Museum\models\src\; Blender 5.3 (installed) run without its

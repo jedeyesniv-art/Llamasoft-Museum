@@ -1,6 +1,7 @@
 #pragma once
 #include "../../exhibit_link.h"   // (THE MUSEUM: this repo's addition, --exhibit=PORT; keep it through a sync)
 #include "../audio_pace.h"
+#include "../volume.h"   // (THE MUSEUM: the museum's level for the sound - SetMuseum; keep it through a sync)
 #include <map>
 #include "native_menu_flow.h"
 #include "native_media.h"
@@ -126,6 +127,7 @@ public:
             if(total>100*64)skip=(std::min)(pcm.size(),(total-40*64)&~size_t(1));
             if(skip&&std::getenv("T3K_AUDIO_LOG"))std::printf("audio: frame %llu, %.1f ms behind, %.1f ms dropped\n",frames_,total/64.0,skip/64.0);
         }
+        if(exhibit::TheLink().on)volume::SetMuseum(exhibit::TheLink().Volume());   // (THE MUSEUM: silent until played)
         if((!check_||timed_)&&pcm.size()>skip)audio_pace::Put(pcm.data()+skip,pcm.size()-skip);
         audio_pace::Tick();
         // Test switches: T3K_TEST_STALL=<frame>:<ms> freezes once (as a hitch would), T3K_AUDIO_LOG=1 prints the queued audio.

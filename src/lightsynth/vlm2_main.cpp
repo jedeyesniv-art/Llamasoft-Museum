@@ -598,7 +598,7 @@ int main(int argc, char** argv) {
       SDL_SetRenderScale(ren, 1, 1);
     }
     if (menu::Shown()) menu::Draw(ren, ow, oh);
-    if (!showcase) menu::DrawToast(ren, ow, oh, SDL_GetTicksNS());  // (the Lightshow: the picture only)
+    if (!showcase && !museum.on) menu::DrawToast(ren, ow, oh, SDL_GetTicksNS());  // (the Lightshow: the picture only; THE MUSEUM: its walls too)
     ++shown;
     if (shown == menu_frame) menu::Open(true);
     if (auto s = frameshots.find(shown); s != frameshots.end()) {

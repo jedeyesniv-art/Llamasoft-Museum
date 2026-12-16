@@ -66,6 +66,8 @@ var aimed := -1                     # what pressing A would play: -1 Tempest, el
 var glow: MeshInstance3D            # the CRT++ sky (vlm_glow.gdshader) and its mirror
 var glow_mirror: MeshInstance3D
 var glow_mats: Array[ShaderMaterial] = []
+var dn0 := 0.0                       # the stairs down (room5.gd): their top step's front, 6 ft behind the TV's table
+const DOWN_OPEN := 14                # ... the plain open over that many of their steps (then it is their roof)
 var round_at := Vector3.ZERO        # the round table's foot
 var vlm_k := 1.0                    # the VLM's level: down to nothing while a game is played (owner 2026-12-16)
 var stack: VlmStack
@@ -110,6 +112,7 @@ func setup(main_: Node, room3_: Node, ud: String, port: int) -> void:
 	sx1 = sx0 + STEPS * RUN
 	open_x = sx0 + ceilf((TOP - H) / RISE) * RUN
 	tv_at = Vector3(sx1 + TV_AHEAD, TOP + TV_TABLE + 0.26, ez)
+	dn0 = tv_at.x + 0.2 + 0.35 + 1.8   # (the TV's table's back, then 6 ft - owner 2026-12-16)
 	spot = Vector3(tv_at.x - 2.3, TOP, ez)
 	t2k = Exhibit.new("t2k", port, ud.path_join("room4_t2k"))
 	t2k.program = "tempest/t2k.exe"
@@ -258,10 +261,16 @@ func _build() -> void:
 	plain_mat.shader = load("res://plain.gdshader") as Shader
 	var plain := plain_mat
 	var hole := hz + 0.2
+	var rim_down := _mat(Color(0.3, 0.2, 0.45), 0.4)
 	var reach := 200.0   # (under the VLM's whole dome)
 	_slab(Vector3(sx1 + DOME_AT - reach, TOP - 0.2, ez + hole), Vector3(sx1 + DOME_AT + reach, TOP, ez + reach), plain)
 	_slab(Vector3(sx1 + DOME_AT - reach, TOP - 0.2, ez - reach), Vector3(sx1 + DOME_AT + reach, TOP, ez - hole), plain)
-	_slab(Vector3(sx1, TOP - 0.2, ez - hole), Vector3(sx1 + DOME_AT + reach, TOP, ez + hole), plain)
+	var dn_open := dn0 + DOWN_OPEN * RUN   # (the stairs down: open over their first steps - room5.gd)
+	_slab(Vector3(sx1, TOP - 0.2, ez - hole), Vector3(dn0, TOP, ez + hole), plain)
+	_slab(Vector3(dn_open, TOP - 0.2, ez - hole), Vector3(sx1 + DOME_AT + reach, TOP, ez + hole), plain)
+	_slab(Vector3(dn0, TOP, ez - hole - 0.06), Vector3(dn_open, TOP + 0.05, ez - hole), rim_down)
+	_slab(Vector3(dn0, TOP, ez + hole), Vector3(dn_open, TOP + 0.05, ez + hole + 0.06), rim_down)
+	_slab(Vector3(dn_open, TOP, ez - hole - 0.06), Vector3(dn_open + 0.06, TOP + 0.05, ez + hole + 0.06), rim_down)
 	_slab(Vector3(sx1 + DOME_AT - reach, TOP - 0.2, ez - hole), Vector3(open_x, TOP, ez + hole), plain)
 	var rim := _mat(Color(0.3, 0.2, 0.45), 0.4)   # (a low lip round the opening, so it reads in the dark)
 	_slab(Vector3(open_x, TOP, ez - hole - 0.06), Vector3(sx1, TOP + 0.05, ez - hole), rim)
@@ -509,6 +518,7 @@ func allowed(p: Vector3) -> bool:
 	if p.x > open_x - 0.6 and p.x < sx1 and absf(p.z - ez) < W / 2.0 + 0.5: return false       # (the stairwell's opening)
 	if p.x > tv_at.x - 0.15 and p.x < tv_at.x + 0.9 and absf(p.z - ez) < 0.9: return false     # (the TV's table)
 	if Vector2(p.x - round_at.x, p.z - round_at.z).length() < 0.6: return false                 # (the round table)
+	if p.x > dn0 - 0.1 and p.x < dn0 + DOWN_OPEN * RUN + 0.4 and absf(p.z - ez) < W / 2.0 + 0.5: return false   # (the stairs down: room5.gd walks them)
 	return true
 
 
