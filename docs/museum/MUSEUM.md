@@ -290,6 +290,30 @@ Entries are in the order they were in PLAN.md (newest work mostly first), each a
   plain is seen (plain.gdshader writes stencil 1, the mirror reads it, no depth test) - a true mirror, as sharp as the
   sky, faint underfoot and strong at a low angle (mirror_gain 0.4). The plain is now a plain dark sheen. Same frame
   times (median 8.3 ms at the stair top). --x=nomirror for the floor without it.
+  MORE INTENSITY, LESS DEPTH; THE CARTRIDGES (2026-12-16, owner: "some of the effects are a little intense ... dial
+  back the 3d by about 20% ... add our CRT++ with the trails"; the VLM down while a game is played; the CRT two feet
+  up with a spotlight; "a small circular table ... Defender 2000 ... Space Horse"):
+  - the shells 54..166 m (were 40..180: 20% less depth, the same middle; room4.gd SHELLS).
+  - THE CRT++ SKY (vlm_glow.gdshader): vlm.exe's own picture as it draws it with CRT++ (trails, bleed, glow: its
+    default look) on the dome's far shell behind the marks, the same mapping, added light (gain 0.7), and mirrored in
+    the floor like the marks. --x=noglow without it.
+  - while a game is played on the sign the VLM (marks, CRT++ sky, mirrors, its lamp) fades to nothing in 1.5 s and
+    back after (vlm_stack.gd level).
+  - the CRT's table 1.15 m (TV_TABLE), a spotlight on it; a round table on the visitor's left with two cartridges
+    lying on it, spotlit. Looked at (within 9 degrees) and pressed - A, E or a mouse click (main.gd: a click is E) -
+    that game plays on the sign as Tempest does: Defender 2000 (d2k.exe, its cartridge from Atari\) or Tempest 2500,
+    or Space Horse (tempest\t2k_native.exe --t2500, T2K's cartridge from Tempest\). Anything else: Tempest. Their
+    programs start only when played and stop at L3 (ports +2, +3 after the VLM's). A 4:3 game sits in the sign's
+    middle, never stretched (logo_sheet.gdshader fill_w). Tests: --x=zonetv,cart0 / cart1 (played at 240),
+    aim0 / aim1 (the view turned to a cartridge, what is aimed printed).
+  THE FLOOR, SAFER (owner: "I have clipped through the floor"): the plain lies over the closed part of the stairs, and
+  there floor_y took the stairs' slope - walking back over the stairwell dropped the visitor under the plain. Now over
+  the stairs the floor nearer the feet is taken, and floor_y never moves the feet more than 0.5 m in a frame (a jump
+  is no floor: they stay). --x=warp8,overstairs (walked back over the whole stairwell: 7.6 m all the way).
+  THE SIGN ON TOP (owner: "sometimes it gets swamped with pixels"): the sign was added light, sorted among the VLM's
+  marks. Now it is drawn after the VLM (render_priority 100; the VLM writes no depth, so walls still hide it - from
+  the stairs it shows only through the opening) and covers what is behind it: blend_mix, its alpha from its own
+  brightness, so the black is still the cutout (logo_sheet.gdshader).
 - THE TEMPEST ZONE'S FRAME RATE (2026-12-16, owner: "around 30 fps" coming up the stairs, "90 tops" after). Measured
   (each part of the zone's frame, --x=prof; a test walk up the stairs, --x=climb, every frame over 40 ms logged):
   THE ARRIVAL: one ~150 ms frame as the zone switched on - the first track's WAV (160 s, ~30 MB) read in one frame

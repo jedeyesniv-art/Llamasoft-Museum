@@ -36,6 +36,14 @@ const RISE_S := 2.5                 # seconds to float up to it, and down
 const DOME_AT := 25.0               # the VLM's dome: its middle this far past the stair top (half way to the Jaguar)
 const FIRST_TRACK := 0              # the stairs' tune: the first of the sorted tracks (owner 2026-12-16: not tune1)
 const WIN := "2048x864"             # t2k.exe's window (21:9)
+const TV_TABLE := 1.15              # the CRT's table (owner 2026-12-16: two feet higher than the first 0.55)
+const SHELLS := Vector2(54.0, 166.0) # the dome's nearest and furthest shells (owner 2026-12-16: the 3D 20% less, 40..180 before)
+# The cartridges on the round table beside the Jaguar (owner 2026-12-16): looked at and pressed (A, E or a click),
+# that game on the big sign as Tempest is; otherwise Tempest. [id, its name, the label's colour, the program, its args]
+const CARTS := [
+	["d2k", "Defender 2000", Color(0.85, 0.25, 0.1), "d2k.exe", ["Atari/Defender 2000 (1996).jag", "--winsize=1152x864"]],
+	["t2500", "Tempest 2500, or Space Horse", Color(1.0, 0.16, 0.86), "tempest/t2k_native.exe", ["Tempest/Tempest 2000 (1994).jag", "--t2500"]],
+]
 
 var main: Node
 var room3: Node
@@ -51,6 +59,15 @@ var out_door: Node3D                # the bedroom's other door (room3's)
 var door_k := 0.0
 var t2k: Exhibit
 var vlm: Exhibit
+var carts: Array[Exhibit] = []      # CARTS' programs (asleep until played)
+var cart_at: Array[Vector3] = []    # ... their cartridges on the table
+var game := -1                      # what is played on the sign: -1 Tempest (t2k), else a CARTS index
+var aimed := -1                     # what pressing A would play: -1 Tempest, else a CARTS index
+var glow: MeshInstance3D            # the CRT++ sky (vlm_glow.gdshader) and its mirror
+var glow_mirror: MeshInstance3D
+var glow_mats: Array[ShaderMaterial] = []
+var round_at := Vector3.ZERO        # the round table's foot
+var vlm_k := 1.0                    # the VLM's level: down to nothing while a game is played (owner 2026-12-16)
 var stack: VlmStack
 var crt_mat: ShaderMaterial
 var play_k := 0.0                   # 0: the sign shows the logo, 1: the game
@@ -92,7 +109,7 @@ func setup(main_: Node, room3_: Node, ud: String, port: int) -> void:
 	sx0 = x1 + 0.2 + CORR
 	sx1 = sx0 + STEPS * RUN
 	open_x = sx0 + ceilf((TOP - H) / RISE) * RUN
-	tv_at = Vector3(sx1 + TV_AHEAD, TOP + 0.55 + 0.26, ez)
+	tv_at = Vector3(sx1 + TV_AHEAD, TOP + TV_TABLE + 0.26, ez)
 	spot = Vector3(tv_at.x - 2.3, TOP, ez)
 	t2k = Exhibit.new("t2k", port, ud.path_join("room4_t2k"))
 	t2k.program = "tempest/t2k.exe"
@@ -105,6 +122,15 @@ func setup(main_: Node, room3_: Node, ud: String, port: int) -> void:
 	vlm.asleep = true
 	_find_music()
 	vlm.program_args = PackedStringArray(["--exhibit-depth", "--winsize=640x480", "--set=auto_fx=30", "--set=auto_order=random"])
+	for i in CARTS.size():
+		var c: Array = CARTS[i]
+		var ex := Exhibit.new(c[0], port + 2 + i, ud.path_join("room4_" + c[0]))
+		ex.program = c[3]
+		var args := PackedStringArray()
+		for a: String in c[4]: args.append(root.path_join(a).replace("/", "\\") if a.contains("/") else a)
+		ex.program_args = args
+		ex.asleep = true
+		carts.append(ex)
 	if tracks.size() > 0: vlm.program_args.append("--music=" + tracks[FIRST_TRACK % tracks.size()].replace("/", "\\"))
 	visible = false
 	_build()
@@ -255,12 +281,43 @@ func _build_vlm() -> void:
 	stack.dome = true
 	stack.mirror = not main.tries.has("nomirror")   # (the dome in the floor - vlm_stack.gd mirror, plain.gdshader)
 	stack.seat = 9.0
+	stack.dome_near = SHELLS.x
+	stack.dome_far = SHELLS.y
 	stack.age_step = 0.06
 	stack.position = Vector3(sx1 + DOME_AT, TOP, ez)
 	add_child(stack)
 	stack.mesh_instance.layers = LAYER
 	if stack.mirror_instance != null: stack.mirror_instance.layers = LAYER
 	vlm_lamp = _lamp(Vector3(stack.position.x, TOP + 30.0, stack.position.z), Color(0.6, 0.3, 1.0), 0.0, 260.0)
+	if main.tries.has("noglow"): return   # (tests: the dome without its CRT++ sky)
+	var sheet := PlaneMesh.new()
+	sheet.size = Vector2(1, 1)
+	sheet.subdivide_width = 47
+	sheet.subdivide_depth = 47
+	var shader := load("res://vlm_glow.gdshader") as Shader
+	for mirrored in [false, true]:
+		var m := ShaderMaterial.new()
+		if mirrored:
+			var sh := Shader.new()
+			sh.code = shader.code.replace("render_mode unshaded, cull_disabled, depth_draw_never, blend_add;",
+					"render_mode unshaded, cull_disabled, depth_draw_never, depth_test_disabled, blend_add;\nstencil_mode read, compare_equal, 1;\n#define MIRROR")
+			m.shader = sh
+		else:
+			m.shader = shader
+		m.set_shader_parameter("picture", vlm.picture)
+		m.set_shader_parameter("radius", SHELLS.y * 1.03)
+		m.set_shader_parameter("dome_height", stack.dome_height)
+		var mi := MeshInstance3D.new()
+		mi.mesh = sheet
+		mi.material_override = m
+		mi.layers = LAYER
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.custom_aabb = AABB(Vector3(-1, -1, -1) * SHELLS.y * 1.1, Vector3(2, 2, 2) * SHELLS.y * 1.1)
+		mi.position = stack.position
+		add_child(mi)
+		glow_mats.append(m)
+		if mirrored: glow_mirror = mi
+		else: glow = mi
 	vlm_lamp.omni_attenuation = 0.8
 
 
@@ -279,6 +336,7 @@ func _build_logo() -> void:
 	logo.scale.y = 0.74
 	logo_mat = ShaderMaterial.new()
 	logo_mat.shader = load("res://logo_sheet.gdshader") as Shader
+	logo_mat.render_priority = 100   # (after the VLM's marks and sky: on top - logo_sheet.gdshader)
 	logo.material_override = logo_mat
 	add_child(logo)
 	var film := root.path_join("Museum/loops/t2k_logo.ogv")
@@ -300,7 +358,7 @@ func _build_logo() -> void:
 # The 24" black CRT on a low table, the Jaguar beside it; its glass shows the Original picture's 4:3 middle.
 func _build_tv() -> void:
 	var black := _mat(Color(0.03, 0.03, 0.035), 0.5)
-	var table_top := TOP + 0.55
+	var table_top := TOP + TV_TABLE
 	var tx := tv_at.x + 0.2   # (the TV's middle, front to back)
 	_slab(Vector3(tx - 0.35, TOP, ez - 0.6), Vector3(tx + 0.35, table_top, ez + 0.6), _mat(Color(0.06, 0.05, 0.06), 0.6))
 	var tv := _model("crt_tv", Vector3(tx, table_top, ez), -PI / 2.0)
@@ -327,17 +385,95 @@ func _build_tv() -> void:
 	add_child(glass)
 	tv_at.x = glass.position.x
 	_lamp(Vector3(tv_at.x - 0.5, tv_at.y, ez), Color(0.4, 0.5, 1.0), 0.25, 3.0)   # (the glass's glow on the floor)
+	_spot(Vector3(tx - 2.2, TOP + 4.2, ez + 0.3), Vector3(tx - 0.2, table_top, ez + 0.15), 0.9)
+	# the round table beside it (the visitor's left as they face the TV), the two other cartridges on it
+	var rt := Vector3(tx - 0.3, TOP, ez - 1.45)
+	round_at = rt
+	var leg := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.05
+	cyl.bottom_radius = 0.05
+	cyl.height = 0.95
+	leg.mesh = cyl
+	leg.position = rt + Vector3(0, 0.475, 0)
+	leg.layers = LAYER
+	leg.material_override = black
+	add_child(leg)
+	var top := MeshInstance3D.new()
+	var disc := CylinderMesh.new()
+	disc.top_radius = 0.36
+	disc.bottom_radius = 0.36
+	disc.height = 0.03
+	top.mesh = disc
+	top.position = rt + Vector3(0, 0.965, 0)
+	top.layers = LAYER
+	top.material_override = _mat(Color(0.06, 0.05, 0.06), 0.4)
+	add_child(top)
+	var foot := MeshInstance3D.new()
+	var base := CylinderMesh.new()
+	base.top_radius = 0.22
+	base.bottom_radius = 0.24
+	base.height = 0.03
+	foot.mesh = base
+	foot.position = rt + Vector3(0, 0.015, 0)
+	foot.layers = LAYER
+	foot.material_override = black
+	add_child(foot)
+	for i in CARTS.size():
+		var c: Array = CARTS[i]
+		var at := rt + Vector3(-0.04, 0.98, (i - 0.5) * 0.24)
+		cart_at.append(at)
+		var body := _slab(at + Vector3(-0.08, 0.0, -0.065), at + Vector3(0.08, 0.025, 0.065), black)   # (a Jaguar cartridge, lying flat)
+		body.rotation.y = 0.15 - i * 0.3
+		var label := _slab(at + Vector3(-0.06, 0.025, -0.05), at + Vector3(0.06, 0.027, 0.05), _mat(c[2], 0.5))
+		label.rotation.y = body.rotation.y
+		var name := Label3D.new()
+		name.text = c[1].to_upper()
+		name.font_size = 22
+		name.pixel_size = 0.0012
+		name.modulate = Color(1, 1, 1)
+		name.outline_size = 0
+		name.position = at + Vector3(0, 0.03, 0)
+		name.rotation = Vector3(-PI / 2.0, -PI / 2.0 + body.rotation.y, 0)
+		name.width = 90
+		name.autowrap_mode = TextServer.AUTOWRAP_WORD
+		name.layers = LAYER
+		add_child(name)
+	_spot(rt + Vector3(-1.6, 4.0, -0.4), rt + Vector3(0, 0.98, 0), 0.8)
 
 
 # ------------------------------------------------------------------------------------------------------- where
 
+# A spotlight from above onto a thing (the CRT, the cartridges).
+func _spot(from: Vector3, to: Vector3, energy: float) -> SpotLight3D:
+	var s := SpotLight3D.new()
+	s.light_color = Color(1.0, 0.93, 0.82)
+	s.light_energy = energy * 20.0   # (strong: what it lights is near black)
+	s.spot_range = from.distance_to(to) + 2.0
+	s.spot_angle = 16.0
+	s.spot_angle_attenuation = 0.8
+	s.light_cull_mask = LAYER
+	s.shadow_enabled = true
+	add_child(s)
+	s.look_at_from_position(from, to, Vector3.UP)
+	return s
+
+
 # Where the visitor's feet are (y) at a place: the corridor and the bedroom 0, the stairs a smooth slope (the steps
 # are drawn; the view glides), the plain TOP. `y` is where they were: the plain lies over the other rooms.
+# The plain lies over the closed part of the stairs: over them, whichever floor is nearer the feet (owner
+# 2026-12-16: "I have clipped through the floor" - walking back over the stairwell, the stairs' slope was taken and
+# dropped the visitor under the plain). And never a fall: the feet move at most a step's height a frame (main.gd
+# calls this every frame), so a wrong answer can't pull anyone through a floor.
 func floor_y(p: Vector3) -> float:
+	var y := 0.0
 	if absf(p.z - ez) < W / 2.0 + 0.1 and p.x >= sx0 and p.x <= sx1:
-		return clampf((p.x - sx0) / RUN * RISE, 0.0, TOP)
-	if p.y > TOP - 1.0: return TOP
-	return 0.0
+		var stair := clampf((p.x - sx0) / RUN * RISE, 0.0, TOP)
+		y = TOP if p.y > TOP - 1.0 and absf(p.y - TOP) < absf(p.y - stair) else stair
+	elif p.y > TOP - 1.0:
+		y = TOP
+	if absf(y - p.y) > 0.5 and p.y > 0.05: return p.y   # (a jump of more than a step: not a floor - stay)
+	return y
 
 
 # On the stairs or the plain: the Tempest Zone is the part of the museum that runs (main.gd zones).
@@ -364,6 +500,7 @@ func allowed(p: Vector3) -> bool:
 	if p.x < sx1 - 40.0 or p.x > sx1 + 100.0 or absf(p.z - ez) > 50.0: return false             # (the plain's edges)
 	if p.x > open_x - 0.6 and p.x < sx1 and absf(p.z - ez) < W / 2.0 + 0.5: return false       # (the stairwell's opening)
 	if p.x > tv_at.x - 0.15 and p.x < tv_at.x + 0.9 and absf(p.z - ez) < 0.9: return false     # (the TV's table)
+	if Vector2(p.x - round_at.x, p.z - round_at.z).length() < 0.6: return false                 # (the round table)
 	return true
 
 
@@ -379,8 +516,28 @@ func pose() -> Array:
 
 func use(p: Vector3, _yaw: float, _pitch: float) -> bool:
 	if not visible or playing or not near_tv: return false
+	game = aimed
 	_play(true)
 	return true
+
+
+# What the visitor looks at by the TV: a cartridge (its CARTS index), else -1 - Tempest, the screen's own game.
+func _aim(p: Vector3) -> int:
+	var eye := p + Vector3(0, 1.7, 0)
+	var ahead := Vector3(-sin(main.yaw) * cos(main.pitch), sin(main.pitch), -cos(main.yaw) * cos(main.pitch))
+	var best := -1
+	var best_dot := cos(deg_to_rad(9.0))
+	for i in cart_at.size():
+		var d := ahead.dot((cart_at[i] - eye).normalized())
+		if d > best_dot:
+			best_dot = d
+			best = i
+	return best
+
+
+# The game being played on the sign: Tempest's program, or a cartridge's.
+func _game() -> Exhibit:
+	return t2k if game < 0 else carts[game]
 
 
 func put_down() -> void:
@@ -389,15 +546,21 @@ func put_down() -> void:
 
 func _play(on: bool) -> void:
 	playing = on
-	t2k.want_sub = 2 if on else 1
+	t2k.want_sub = 2 if on and game < 0 else 1
+	if on and game >= 0: carts[game].wake()
+	if not on:
+		for c in carts:
+			if not c.asleep: c.sleep()
 	if on:
 		main.player_pos = spot
 		main.yaw = -PI / 2.0
 		main.pitch = 0.0
 		main._begin_move(RISE_S)
 	else:
-		t2k.sleep()   # (back to its attract mode: the program starts again)
-		t2k.wake()
+		if game < 0:
+			t2k.sleep()   # (back to its attract mode: the program starts again)
+			t2k.wake()
+		game = -1
 		main.player_pos = spot
 		main.pitch = 0.15
 		main._begin_move(RISE_S)
@@ -427,10 +590,14 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, active := true) -> 
 	elif not t2k.asleep:
 		t2k.sleep()
 		vlm.sleep()
+		for c in carts:
+			if not c.asleep: c.sleep()
 	near_tv = up(p) and Vector2(p.x - tv_at.x, p.z - ez).length() < 3.2
+	aimed = _aim(p) if near_tv and not playing else -1
 	prompt = ""
-	if playing: prompt = "Tempest 2000 - our Remaster      Back (Backspace): its menu      Click the left stick (E): back to the Jaguar"
-	elif near_tv: prompt = "Tempest 2000 on the Jaguar, as it was      A (or E): play it"
+	if playing: prompt = ("Tempest 2000 - our Remaster" if game < 0 else CARTS[game][1]) + "      Back (Backspace): its menu      Click the left stick (E): back to the Jaguar"
+	elif near_tv and aimed >= 0: prompt = CARTS[aimed][1] + "      A (E, or a click): play it on the big screen"
+	elif near_tv: prompt = "Tempest 2000 on the Jaguar, as it was      A (E, or a click): play it      (look at a cartridge on the table to play that)"
 	# the music: from the stairs' middle up, louder as one climbs; down while the game is played (it has its own)
 	# (owner 2026-12-16: one track, very quietly from just through the bedroom's door, full by the top of the stairs)
 	var want := lerpf(0.03, 1.0, smoothstep(0.0, TOP, p.y)) * fade if contains(p) and active else 0.0
@@ -444,16 +611,28 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, active := true) -> 
 		t2k.poll()
 		# (owner 2026-12-16: the stairs' tune is the only music until the game is played - then the game's sound, the
 		# tune gone; t2k.exe applies this - volume.cpp SetMuseum)
-		t2k.volume = int(255.0 * fade) if playing else 0
-		t2k.send_tick(buttons if playing else 0, pad[1] if playing else [0, 0, 0, 0, 0, 0], playing, hz)
+		var mine := playing and game < 0
+		t2k.volume = int(255.0 * fade) if mine else 0
+		t2k.send_tick(buttons if mine else 0, pad[1] if mine else [0, 0, 0, 0, 0, 0], mine, hz)
 		if t2k.lost:
 			t2k.lost = false
-			if playing: _play(false)
+			if mine: _play(false)
 		# (never waited for, even while played - owner 2026-12-16, "performance is super rough": waiting for each picture
 		# held the museum ~8 ms a frame, 66 fps on average with dips to 11; taking the newest picture that has come, 109.
 		# The picture is at most one museum frame later. --x=t2kwait: the old way, to compare)
 		t2k.receive(6500 if playing and main.tries.has("t2kwait") else 0)
 	_crt_crop()
+	# a cartridge's game on the sign
+	if playing and game >= 0 and not carts[game].asleep:
+		var cx := carts[game]
+		cx.poll()
+		cx.volume = int(255.0 * fade)
+		cx.send_tick(buttons, pad[1], true, hz)
+		if cx.lost:
+			cx.lost = false
+			_play(false)
+		else:
+			cx.receive(0)
 	var t1 := Time.get_ticks_usec()
 	# the VLM: its slices to the stack, its light to the floor and the particles
 	if not vlm.asleep:
@@ -470,7 +649,18 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, active := true) -> 
 	var t2 := Time.get_ticks_usec()
 	var c: Color = stack.light
 	vlm_lamp.light_color = Color(c.r, c.g, c.b).lerp(Color(0.6, 0.3, 1.0), 0.2)
-	vlm_lamp.light_energy = lerpf(vlm_lamp.light_energy, 2.5 + 10.0 * c.get_luminance(), minf(1.0, delta * 8.0))
+	# (owner 2026-12-16: the VLM fades down to nothing while a game is played on the sign, and back after)
+	vlm_k = move_toward(vlm_k, 0.0 if playing else 1.0, delta / 1.5)
+	var vk := smoothstep(0.0, 1.0, vlm_k)
+	stack.level = vk
+	stack._param("brightness", stack.brightness * vk)
+	for m in glow_mats: m.set_shader_parameter("gain", 0.7 * vk)
+	stack.mesh_instance.visible = vk > 0.001
+	if stack.mirror_instance != null: stack.mirror_instance.visible = vk > 0.001
+	if glow != null:
+		glow.visible = vk > 0.001
+		glow_mirror.visible = vk > 0.001
+	vlm_lamp.light_energy = lerpf(vlm_lamp.light_energy, (2.5 + 10.0 * c.get_luminance()) * vk, minf(1.0, delta * 8.0))
 	# THE SIGN: the logo's film, or - while played (owner 2026-12-16) - the game itself, cut out the same way (its
 	# black left out); the logo's crop opens to the whole picture and the waving calms (it is hard to play on a flag)
 	play_k = move_toward(play_k, 1.0 if playing else 0.0, delta / 1.2)
@@ -479,14 +669,20 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, active := true) -> 
 	logo.scale.y = lerpf(0.74, 1.0, k)   # (the sheet's height)
 	logo_mat.set_shader_parameter("wave", lerpf(1.0, 0.15, k))
 	logo.visible = logo_film != null or playing
-	if playing and t2k.pic_w > 0:
-		logo_mat.set_shader_parameter("picture", t2k.picture)
+	var g := _game()
+	if playing and g.pic_w > 0:
+		logo_mat.set_shader_parameter("picture", g.picture)
 		logo_mat.set_shader_parameter("lit", 1.0)
+		logo_mat.set_shader_parameter("fill_w", clampf(float(g.pic_w) / float(g.pic_h) / (2048.0 / 864.0), 0.05, 1.0))
+	elif playing:
+		logo_mat.set_shader_parameter("lit", 0.0)   # (a cartridge's game starting: the sign dark till its first picture)
 	elif logo_film != null:
 		if active and not logo_film.is_playing(): logo_film.play()
 		elif not active and logo_film.is_playing(): logo_film.stop()
 		var tex := logo_film.get_video_texture()
 		if tex != null: logo_mat.set_shader_parameter("picture", tex)
+		logo_mat.set_shader_parameter("lit", 1.0)
+		logo_mat.set_shader_parameter("fill_w", 1.0)
 	logo_mat.set_shader_parameter("time", frames / 60.0)
 	var t3 := Time.get_ticks_usec()
 	if main.tries.has("prof") and music != null and music.playing and frames % 60 == 0: print("prof: music %.0f dB at frame %d, x %.1f y %.1f%s" % [music.volume_db, frames, p.x, p.y, " (played)" if playing else ""])
@@ -549,12 +745,28 @@ func _next_track() -> void:
 
 func _tests() -> void:
 	if main.tries.has("nexttrack") and frames == 900 and music != null: _next_track()   # (tests: a track change)
+	if main.tries.has("overstairs") and frames == 300:   # (tests: on the plain over the closed stairs, walking back over them)
+		main.player_pos = Vector3(sx1 - 1.0, TOP, ez + W)
+	if main.tries.has("overstairs") and frames >= 300 and frames < 700:
+		main.player_pos.x -= 0.05
+		main.player_pos.z = ez
+		if frames % 50 == 0: print("overstairs: x %.1f (stairs %.1f .. %.1f) y %.2f" % [main.player_pos.x - sx0, 0.0, sx1 - sx0, main.player_pos.y])
 	if auto == "": return
 	if frames == 2:
 		main.player_pos = Vector3(sx1 + 1.0, TOP, ez) if auto == "zone" else Vector3(tv_at.x - 2.5, TOP, ez)
 		main.yaw = -PI / 2.0
 		main.pitch = 0.05
 	if auto == "zoneplay" and frames == 240: _play(true)
+	for i in CARTS.size():   # (tests: --x=aim0 / aim1 - the view turned to that cartridge at 300, what is aimed at printed)
+		if main.tries.has("aim%d" % i) and frames == 300:
+			var d: Vector3 = cart_at[i] - (main.player_pos + Vector3(0, 1.7, 0))
+			main.yaw = atan2(-d.x, -d.z)
+			main.pitch = atan2(d.y, Vector2(d.x, d.z).length())
+		if main.tries.has("aim%d" % i) and frames == 310: print("aim: %d (%s)" % [aimed, "Tempest" if aimed < 0 else CARTS[aimed][1]])
+	for i in CARTS.size():   # (tests: --x=cart0 / cart1 - that cartridge played at frame 240)
+		if main.tries.has("cart%d" % i) and frames == 240:
+			game = i
+			_play(true)
 
 
 # (tests) Each part's time per frame, on average after frame 600.
@@ -568,6 +780,7 @@ func prof_text() -> String:
 func close() -> void:
 	t2k.close()
 	vlm.close()
+	for c in carts: c.close()
 
 
 func state_text() -> String:

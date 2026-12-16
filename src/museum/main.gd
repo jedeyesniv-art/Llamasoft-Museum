@@ -1873,6 +1873,7 @@ func _walk(delta: float) -> void:
 		return
 	var showing := Time.get_ticks_msec() / 1000.0 < notice_until
 	var use := _pressed("e", Input.is_key_pressed(KEY_E))
+	use = _pressed("click", Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)) or use   # (a click: the same as E)
 	# the sticks' clicks are the museum's while a game is played (owner 2026-12-15): right = the view, left = the pad down
 	var right_click := _pressed("seat", d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_RIGHT_STICK)) or _pressed("tab", Input.is_key_pressed(KEY_TAB))
 	var left_click := _pressed("down", d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_LEFT_STICK))

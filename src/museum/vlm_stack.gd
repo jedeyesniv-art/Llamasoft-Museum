@@ -21,6 +21,7 @@ var clip_window := true
 var view_only := true
 var black_hides := 0.0
 var brightness := 1.6
+var level := 1.0                    # times brightness: a fade (room4.gd: down to nothing while a game is played)
 # THE DOME (owner 2026-12-16, the Tempest Zone: "the sky a dome ... textured with VLM1 in 3d mode reaching as far to
 # the edges on the floor as possible all around"): set before add_child. The picture over a dome round the node
 # (its floor): the picture's middle at the top, its edges at the horizon all round; each slice a shell, its depth
@@ -228,7 +229,7 @@ func _push() -> void:
 	_param("clip_window", clip_window)
 	_param("view_only", view_only)
 	_param("black_hides", black_hides)
-	_param("brightness", brightness)
+	_param("brightness", brightness * level)
 
 
 # The dome's evening out: the live slices' depths (the shader's zr, as a log) - their 10th and 90th percentiles,
