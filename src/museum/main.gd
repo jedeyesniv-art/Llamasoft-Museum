@@ -2150,6 +2150,10 @@ func _process(delta: float) -> void:
 			var place: Array = warp_places()[int(x.substr(4))]
 			warp_to(place)
 			print("warp: %s - %s, may walk there: %s" % [place[0], Zone.keys()[zone], str(_allowed(player_pos))])
+		if x.begins_with("view_") and frame_count == 30:   # (tests: --x=view_X_Y_Z_YAW_PITCH - anywhere, degrees)
+			var v := x.split("_")
+			warp_to(["view", Vector3(float(v[1]), float(v[2]), float(v[3])), deg_to_rad(float(v[4])), deg_to_rad(float(v[5]))])
+			print("warp: view at %s - %s" % [str(player_pos), Zone.keys()[zone]])
 		if x.begins_with("menu") and frame_count == 60:
 			menu.open()
 			if x.length() > 4: menu._do(int(x.substr(4)))

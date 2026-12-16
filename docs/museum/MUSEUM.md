@@ -369,11 +369,21 @@ Entries are in the order they were in PLAN.md (newest work mostly first), each a
   - THE TUNNEL: 30 m, round walls (R 1.9 m) over a flat polished floor 3.2 m wide (SSR in it). The walls play VLM2
     live (vlm2.exe --effect=N --winsize=640x480, port +50; it hears the PC's sound: the tunnel's tune), mirrored
     repeats every 5.4 m along and twice round, so no seams. Five lamps along its top take the picture's colour.
-    "SCENE 91": VLM2's own effect 91 (0-based, as its toast says "Effect 91") is a blue snowflake on dark blue.
-    I rendered all 152 effects at 20 s and scored them for bright yellow-to-green (logs\vlm2fx\lurid.png): 151, a
-    tiled yellow / green / cyan pattern, is on the walls (room5.gd TUBE_EFFECT) until the owner says which they meant
-    - 115 / 117 (yellow) and 98, 145, 146 (green) are the others. VLM2's "Effect N" toast is not drawn in the museum
-    (vlm2_main.cpp, THE MUSEUM).
+    EFFECT 91 (owner: "definitely called 91 in the popup ... a pure tone of yellow and green like oils mixing"): VLM2's
+    91 follows the sound's loudness - loud, a blue snowflake on dark blue; silence, flat still green halves; the
+    yellow and green oils only at the edge between (x0.0006 flat, x0.0009 snowflake on T3K's track 1; renders in
+    logs\vlm2fx\e91, made with vlm2.exe's new --effect-at=F:E test option). So VLM2 hears its own copy of the tune at
+    x0.0008 (t3k_music.py: track01_vlm.wav, float; vlm2 --music=... --music-loop: music.cpp LoopTestFile), not the
+    PC's sound. Even so it shows the oils only now and then, the snowflake most of the time: to settle with the owner.
+    VLM2's "Effect N" toast is not drawn in the museum (vlm2_main.cpp, THE MUSEUM).
+  - THE JOINS (owner: "the wall on the other side of the VLM2 tunnel is clipping ... at the tops of the stairs ...
+    the roof of the stairs ... a flat diagonal plane"): both flights (room4.gd, room5.gd) are now whole pieces
+    (geom.gd: an outline made solid) - the steps one solid, each side wall one piece, the roof one flat slope H over
+    the steps meeting the plain's underside exactly, the opening from there (room4 open_x, dn_open). Before, each
+    step's roof slab reached inside the plain's 20 cm a few cm under its top and fought it. The tunnel's end and the
+    T3K room's west wall were two walls in one place: now one. Each doorway one wall, as high as the taller room
+    beside it (the long room saw over the T3K room's 2.6 m wall); each room's floor starts under its west wall (the
+    doorways had none); the last down step had no height. Tests: --x=view_X_Y_Z_YAW_PITCH (anywhere, degrees).
   - THE MUSIC: Tempest 3000's own tracks, ripped from the owner's disc (tools/museum/t3k_music.py: the 19 Ogg streams
     in Tempest 3000.nuz -> Museum\audio\t3k\, git-ignored, never shipped). Track 1 (room5.gd T3K_TRACK), quiet at the
     tunnel's mouth, full 80% along (-26 dB -> 0 dB on the scripted walk), out while T3K is played.

@@ -151,6 +151,7 @@ int main(int argc, char** argv) {
   int exhibit_port = 0;
   exhibit::Link museum;
   std::string firmware, music_file, userdata, v;
+  bool music_loop = false;
   bool headless = false, from_launcher = false;
   int frames = -1, effect = -1, hd_w = 0, hd_h = 0, win_w = 0, win_h = 0, menu_frame = -1;
   bool hd_cpu = false;
@@ -162,13 +163,19 @@ int main(int argc, char** argv) {
   int show_x = INT_MIN, show_y = 0;
   std::string install;  // --install=<file>: the launcher's drop - the firmware into game\ (exit 0), or why not (2)
   std::map<int, std::string> shots, frameshots;
+  std::map<int, int> effect_at;  // --effect-at=F:E (headless tests): effect E from frame F - what it inherits from the one before
   std::vector<std::pair<std::string, std::string>> sets;
   for (int i = 1; i < argc; ++i) {
     if (Arg(argv[i], "--firmware", v)) firmware = v;
+    else if (Arg(argv[i], "--music-loop", v)) music_loop = true;   // (THE MUSEUM: the tunnel's tune, round)
     else if (Arg(argv[i], "--music", v)) music_file = v;
     else if (Arg(argv[i], "--headless", v)) headless = true;
     else if (Arg(argv[i], "--exhibit", v)) exhibit_port = std::atoi(v.c_str());
     else if (Arg(argv[i], "--frames", v)) frames = atoi(v.c_str());
+    else if (Arg(argv[i], "--effect-at", v)) {
+      const size_t c = v.find(':');
+      if (c != std::string::npos) effect_at[atoi(v.substr(0, c).c_str())] = atoi(v.substr(c + 1).c_str());
+    }
     else if (Arg(argv[i], "--effect", v)) effect = atoi(v.c_str());
     else if (Arg(argv[i], "--hd-cpu", v)) hd_cpu = true;
     else if (Arg(argv[i], "--fps", v)) hd_steps = atoi(v.c_str()) == 20 ? 1 : 3;
@@ -229,7 +236,7 @@ int main(int argc, char** argv) {
   }
   eng.rate = 48000;
 
-  if (!music_file.empty()) music::StartTestFile(music_file);
+  if (!music_file.empty() && music::StartTestFile(music_file)) music::LoopTestFile(music_loop);
   else music::StartLoopback();
 
   std::vector<uint8_t> rgb(size_t(vlm2::kViewW) * vlm2::kViewH * 3);
@@ -260,6 +267,7 @@ int main(int argc, char** argv) {
       rgba.resize(size_t(hd_w) * hd_h * 4);
     }
     while (made < frames) {
+      if (auto e = effect_at.find(made); e != effect_at.end()) eng.SetEffect(e->second);
       if (!field()) continue;
       if (auto s = shots.find(made); s != shots.end()) {
         if (!rgba.empty()) {
@@ -612,7 +620,10 @@ int main(int argc, char** argv) {
 #ifndef _WIN32
     show_frames::Publish(ren);   // (the macOS Lightshow: none without --show-frames)
 #endif
-    museum.Send(ren);   // (THE MUSEUM)
+    {  // (THE MUSEUM: its state - the effect on and the beat detection, for the museum's overlay while it is played)
+      struct { char tag[4]; int32_t effect, beat; } st{{'V', 'L', 'M', '2'}, eng.Effect(), int32_t(settings::Num("beat_detect", 2))};
+      museum.Send(ren, &st, sizeof st);
+    }
     SDL_RenderPresent(ren);
   }
   if (hd_tex) SDL_DestroyTexture(hd_tex);

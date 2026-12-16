@@ -29,6 +29,7 @@ struct Frame {
 bool StartLoopback();
 // Tests: a music file fed in at the game's pace (Analyse's dt), decoded up front, not played - deterministic.
 bool StartTestFile(const std::string& path);
+void LoopTestFile(bool on);   // (the museum: the test file round again at its end, not silence after it)
 bool Active();
 
 // Once per game frame, dt = seconds since the last call.

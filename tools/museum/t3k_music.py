@@ -40,3 +40,21 @@ with open(nuz, "rb") as f:
             o.write(data)
         print("%s  %.1f MB" % (path, size / 1048576.0))
 print("%d tracks" % n)
+
+# The museum's tunnel (room5.gd): VLM2's effect 91 is the owner's yellow and green oils only on very quiet sound (loud:
+# a blue snowflake; silent: flat green) - so VLM2 hears its own copy of the tunnel's tune, at VLM_GAIN (vlm2.exe
+# --music=trackNN_vlm.wav --music-loop). Its decoder reads WAV, not Ogg: soundfile (libsndfile) makes it.
+VLM_TRACKS = (1,)
+VLM_GAIN = 0.0008   # (the edge: x0.0006 is flat green, x0.0009 the snowflake - logs\vlm2fx\e91)
+try:
+    import soundfile
+except ImportError:
+    soundfile = None
+    print("(no soundfile module: the tunnel's quiet WAV not made - pip install soundfile)")
+if soundfile is not None:
+    for t in VLM_TRACKS:
+        src = os.path.join(out, "track%02d.ogg" % t)
+        pcm, rate = soundfile.read(src, dtype="float32")
+        dst = os.path.join(out, "track%02d_vlm.wav" % t)
+        soundfile.write(dst, pcm * VLM_GAIN, rate, subtype="FLOAT")   # (float: so quiet, 16 bits would lose it)
+        print("%s  (VLM2's: x%g)" % (dst, VLM_GAIN))

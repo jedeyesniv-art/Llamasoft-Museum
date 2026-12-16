@@ -265,6 +265,9 @@ bool StartLoopback() {
 #endif
 }
 
+static bool g_test_loop = false;
+void LoopTestFile(bool on) { g_test_loop = on; }
+
 bool StartTestFile(const std::string& path) {
   ma_decoder_config config = ma_decoder_config_init(ma_format_f32, 2, 48000);
   ma_uint64 frames = 0;
@@ -293,6 +296,7 @@ Frame Analyse(double dt) {
       Push(zeros, uint32_t(std::min(960.0, dt * 48000)), 2);
     }
     g_test_pos += dt * 48000;
+    if (g_test_loop && total > 0 && g_test_pos >= double(total)) g_test_pos -= double(total);
   }
   return g_analyser.Run(dt);
 }

@@ -1,4 +1,6 @@
 extends Node3D
+
+const Geom := preload("res://geom.gd")
 # THE TEMPEST ZONE (owner's design 2026-12-16) - the Jaguar years. Out of the bedroom by its other door (the one that
 # stood ajar): a short corridor lit by a bare bulb (the light that came round that door), then stairs going straight
 # up. The bulb falls behind, the stairs darken to a low purple light, the music begins (Tempest 2000's own: Museum\
@@ -67,7 +69,7 @@ var glow: MeshInstance3D            # the CRT++ sky (vlm_glow.gdshader) and its 
 var glow_mirror: MeshInstance3D
 var glow_mats: Array[ShaderMaterial] = []
 var dn0 := 0.0                       # the stairs down (room5.gd): their top step's front, 6 ft behind the TV's table
-const DOWN_OPEN := 14                # ... the plain open over that many of their steps (then it is their roof)
+var dn_open := 0.0                    # ... the plain open over them to here (then their roof is under it)
 var round_at := Vector3.ZERO        # the round table's foot
 var vlm_k := 1.0                    # the VLM's level: down to nothing while a game is played (owner 2026-12-16)
 var stack: VlmStack
@@ -110,9 +112,10 @@ func setup(main_: Node, room3_: Node, ud: String, port: int) -> void:
 	out_door = room3.out_door
 	sx0 = x1 + 0.2 + CORR
 	sx1 = sx0 + STEPS * RUN
-	open_x = sx0 + ceilf((TOP - H) / RISE) * RUN
+	open_x = sx0 + (TOP - 0.4 - RISE - H) * RUN / RISE   # (where the roof's slope meets the plain's underside)
 	tv_at = Vector3(sx1 + TV_AHEAD, TOP + TV_TABLE + 0.26, ez)
 	dn0 = tv_at.x + 0.2 + 0.35 + 1.8   # (the TV's table's back, then 6 ft - owner 2026-12-16)
+	dn_open = dn0 + (H - RISE + 0.4) * RUN / RISE   # (where the down stairs' roof meets the plain's underside: room5.gd)
 	spot = Vector3(tv_at.x - 2.3, TOP, ez)
 	t2k = Exhibit.new("t2k", port, ud.path_join("room4_t2k"))
 	t2k.program = "tempest/t2k.exe"
@@ -240,16 +243,18 @@ func _build() -> void:
 	bulb.layers = LAYER
 	add_child(bulb)
 	_lamp(bulb_at + Vector3(0, -0.06, 0), Color(1.0, 0.8, 0.55), 0.9, 4.2, LAYER | 4)   # (the bedroom's too: round the door)
-	# the stairs: each step a block from the ground, its walls, a ceiling over it until the plain's sky
-	for i in STEPS:
-		var xa := sx0 + i * RUN
-		var top := (i + 1) * RISE
-		_slab(Vector3(xa, 0, ez - hz), Vector3(xa + RUN, top, ez + hz), tread)
-		var ceil_y := top + H
-		var wall_top := minf(ceil_y + 0.2, TOP)
-		_slab(Vector3(xa, top - RISE - 0.4, ez - hz - 0.2), Vector3(xa + RUN, wall_top, ez - hz), wall)
-		_slab(Vector3(xa, top - RISE - 0.4, ez + hz), Vector3(xa + RUN, wall_top, ez + hz + 0.2), wall)
-		if ceil_y + 0.2 < TOP: _slab(Vector3(xa, ceil_y, ez - hz - 0.2), Vector3(xa + RUN, ceil_y + 0.2, ez + hz + 0.2), wall)
+	# the stairs: the steps one solid, each wall one piece, the roof one flat slope (H over the steps' fronts) up to
+	# where it meets the plain's underside - the opening (open_x) from there (geom.gd; owner 2026-12-16: "a flat
+	# diagonal plane rather than the stair pieces")
+	Geom.solid(self, Geom.flight(sx0, 0.0, RUN, RISE, STEPS), ez - hz, ez + hz, tread, LAYER)
+	var roof0 := RISE + H
+	for side in [-1.0, 1.0]:
+		var walls := PackedVector2Array([Vector2(sx0, 0), Vector2(sx1, 0), Vector2(sx1, TOP), Vector2(open_x, TOP),
+			Vector2(open_x, TOP - 0.4), Vector2(sx0, roof0)])
+		var za: float = ez - hz - 0.2 if side < 0 else ez + hz
+		Geom.solid(self, walls, za, za + 0.2, wall, LAYER)
+	Geom.solid(self, PackedVector2Array([Vector2(sx0, roof0), Vector2(open_x, TOP - 0.4), Vector2(open_x, TOP - 0.2),
+		Vector2(sx0, roof0 + 0.2)]), ez - hz - 0.2, ez + hz + 0.2, wall, LAYER)
 	# the low purple light, fading as one climbs (the music takes over)
 	for k in 3:
 		var at := sx0 + (6 + k * 11) * RUN
@@ -265,7 +270,6 @@ func _build() -> void:
 	var reach := 200.0   # (under the VLM's whole dome)
 	_slab(Vector3(sx1 + DOME_AT - reach, TOP - 0.2, ez + hole), Vector3(sx1 + DOME_AT + reach, TOP, ez + reach), plain)
 	_slab(Vector3(sx1 + DOME_AT - reach, TOP - 0.2, ez - reach), Vector3(sx1 + DOME_AT + reach, TOP, ez - hole), plain)
-	var dn_open := dn0 + DOWN_OPEN * RUN   # (the stairs down: open over their first steps - room5.gd)
 	_slab(Vector3(sx1, TOP - 0.2, ez - hole), Vector3(dn0, TOP, ez + hole), plain)
 	_slab(Vector3(dn_open, TOP - 0.2, ez - hole), Vector3(sx1 + DOME_AT + reach, TOP, ez + hole), plain)
 	_slab(Vector3(dn0, TOP, ez - hole - 0.06), Vector3(dn_open, TOP + 0.05, ez - hole), rim_down)
@@ -518,7 +522,7 @@ func allowed(p: Vector3) -> bool:
 	if p.x > open_x - 0.6 and p.x < sx1 and absf(p.z - ez) < W / 2.0 + 0.5: return false       # (the stairwell's opening)
 	if p.x > tv_at.x - 0.15 and p.x < tv_at.x + 0.9 and absf(p.z - ez) < 0.9: return false     # (the TV's table)
 	if Vector2(p.x - round_at.x, p.z - round_at.z).length() < 0.6: return false                 # (the round table)
-	if p.x > dn0 - 0.1 and p.x < dn0 + DOWN_OPEN * RUN + 0.4 and absf(p.z - ez) < W / 2.0 + 0.5: return false   # (the stairs down: room5.gd walks them)
+	if p.x > dn0 - 0.1 and p.x < dn_open + 0.4 and absf(p.z - ez) < W / 2.0 + 0.5: return false   # (the stairs down: room5.gd walks them)
 	return true
 
 

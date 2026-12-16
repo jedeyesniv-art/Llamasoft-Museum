@@ -19,6 +19,7 @@
 extends Node3D
 
 const Exhibit := preload("res://exhibit.gd")
+const Geom := preload("res://geom.gd")
 const LAYER := 16                    # render layer 5, as a mask
 const TUBE := 4                      # main.gd's Zone values: the tunnel's part, the long room's, Gridrunner++'s
 const POCKET := 5
@@ -34,8 +35,9 @@ const DOOR := Vector2(1.4, 2.2)      # a doorway: width, height
 const WALL := 0.2
 const GRID_SCREEN := Vector2(8.0, 4.5)     # Gridrunner++'s wall: 16:9; in portrait its middle 9:16 shows
 const T3K_TV := Vector2(0.93, 0.52)  # a 42" 16:9 TV (the Jaguar's is a 24" 4:3)
-const TUBE_EFFECT := 151            # VLM2's effect on the walls (owner asked for "scene 91": VLM2's own 91 is a blue snowflake - 151, a
-#                                      lurid yellow and green tiled pattern, till the owner says which; logs\vlm2fx\lurid.png)
+const TUBE_EFFECT := 91             # VLM2's effect on the walls (the owner's "91": yellow and green, like oils mixing)
+# - but only on very quiet sound (loud: a blue snowflake; silence: flat green): VLM2 hears its own copy of the tunnel's
+# tune at x0.0008 (tools/museum/t3k_music.py: trackNN_vlm.wav), round (--music-loop), not the PC's sound.
 const T3K_TRACK := 1                 # Museum\audio\t3k\trackNN.ogg: the tunnel's tune
 
 var main: Node
@@ -49,6 +51,7 @@ var steps := 40
 var hz := 0.65                       # the stairs' half width
 var dn0 := 0.0                       # the down stairs: their top step's front, their foot
 var dn1 := 0.0
+var dn_open := 0.0                   # (room4.gd: the plain open over the stairs to here, their roof from here)
 var tx0 := 0.0                       # the tunnel
 var tx1 := 0.0
 var floor_half := 0.0                # the tunnel floor's half width
@@ -69,6 +72,11 @@ var shutters: Array[MeshInstance3D] = []
 var shutter_k := 0.0
 var grid_open := false
 var playing := false                 # T3K played (the view before its TV)
+var vlm_played := false              # the tunnel's VLM2 played: the pad is its (the owner finding the setting)
+var vlm_pose := []                   # ... the view held where it was
+var vlm_effect := -1                 # ... its effect, as it says (its state)
+var vlm_beat := 0
+var near_walls := false
 var near_tv := false
 var near_grid := false
 var prompt := ""
@@ -90,6 +98,7 @@ func setup(main_: Node, room4_: Node, ud: String, port: int) -> void:
 	hz = room4.W / 2.0
 	dn0 = room4.dn0
 	dn1 = dn0 + steps * run
+	dn_open = room4.dn_open
 	tx0 = dn1 + LANDING
 	tx1 = tx0 + TUBE_L
 	floor_half = sqrt(TUBE_R * TUBE_R - TUBE_CY * TUBE_CY)
@@ -101,7 +110,9 @@ func setup(main_: Node, room4_: Node, ud: String, port: int) -> void:
 	g1 = g0 + ROOM_G.x
 	vlm2 = Exhibit.new("vlm2", port, ud.path_join("room5_vlm2"))
 	vlm2.program = "lightsynth/vlm2.exe"
-	vlm2.program_args = PackedStringArray(["--effect=%d" % TUBE_EFFECT, "--winsize=640x480"])   # (it hears the PC's sound: the museum's tune)
+	vlm2.program_args = PackedStringArray(["--effect=%d" % TUBE_EFFECT, "--winsize=640x480"])
+	var quiet := root.path_join("Museum/audio/t3k/track%02d_vlm.wav" % T3K_TRACK)
+	if FileAccess.file_exists(quiet): vlm2.program_args.append_array(["--music=" + quiet, "--music-loop"])
 	vlm2.asleep = true
 	t3k = Exhibit.new("t3k", port + 1, ud.path_join("room5_t3k"))
 	t3k.program = "tempest/t3k.exe"
@@ -180,7 +191,7 @@ func _wall_x(x: float, z0: float, z1: float, h: float, mat: Material, door := tr
 # A box room from x0 to x1 (z: ez +- size.z / 2), its walls along x, a floor and a ceiling (the end walls: _wall_x).
 func _room(x0: float, x1: float, size: Vector3, wall: Material, floor_mat: Material, ceiling: Material) -> void:
 	var hw := size.z / 2.0
-	_slab(Vector3(x0, -0.2, ez - hw), Vector3(x1, 0, ez + hw), floor_mat)
+	_slab(Vector3(x0 - WALL, -0.2, ez - hw), Vector3(x1, 0, ez + hw), floor_mat)   # (from under its west wall: the doorway's floor)
 	_slab(Vector3(x0, size.y, ez - hw - WALL), Vector3(x1, size.y + WALL, ez + hw + WALL), ceiling)
 	_slab(Vector3(x0, 0, ez - hw - WALL), Vector3(x1, size.y, ez - hw), wall)
 	_slab(Vector3(x0, 0, ez + hw), Vector3(x1, size.y, ez + hw + WALL), wall)
@@ -194,31 +205,33 @@ func _build() -> void:
 	_build_grid_room()
 
 
-# The stairs down: each step a block, its walls, a ceiling over it once the plain's floor is out of reach overhead
-# (the plain is open over the first steps: room4.gd cuts the hole), a dim light turning from the plain's purple to
-# the tunnel's yellow-green on the way down.
+# The stairs down, the climb mirrored (geom.gd: the steps one solid, each wall one piece, the roof one flat slope H
+# over the steps' backs): open to the plain's sky to dn_open, where the roof meets the plain's underside. Dim lamps
+# turning from the plain's purple to the tunnel's yellow-green on the way down.
+func _ceiling_y(x: float) -> float:
+	return top - (x - dn0) / run * rise + room4.H - rise
+
+
 func _build_stairs() -> void:
 	var wall := _mat(Color(0.16, 0.15, 0.18))
 	var tread := _mat(Color(0.13, 0.12, 0.14), 0.7)
-	var h: float = room4.H
-	for i in steps:
-		var xa := dn0 + i * run
-		var tread_y := top - (i + 1) * rise
-		_slab(Vector3(xa, 0, ez - hz), Vector3(xa + run, tread_y, ez + hz), tread)
-		var ceil_y := tread_y + h
-		var roofed := ceil_y + 0.2 < top - 0.2
-		var wall_top := ceil_y + 0.2 if roofed else top
-		_slab(Vector3(xa, tread_y - 0.4, ez - hz - WALL), Vector3(xa + run, wall_top, ez - hz), wall)
-		_slab(Vector3(xa, tread_y - 0.4, ez + hz), Vector3(xa + run, wall_top, ez + hz + WALL), wall)
-		if roofed: _slab(Vector3(xa, ceil_y, ez - hz - WALL), Vector3(xa + run, ceil_y + 0.2, ez + hz + WALL), wall)
+	var hole := hz + WALL
+	Geom.solid(self, Geom.flight(dn0, top, run, -rise, steps), ez - hz, ez + hz, tread, LAYER)
+	var low := _ceiling_y(dn1)   # (the roof at the foot: the landing's ceiling)
+	var walls := PackedVector2Array([Vector2(dn0, 0), Vector2(dn1, 0), Vector2(dn1, low), Vector2(dn_open, top - 0.4),
+		Vector2(dn_open, top), Vector2(dn0, top)])
+	Geom.solid(self, walls, ez - hole, ez - hz, wall, LAYER)
+	Geom.solid(self, walls, ez + hz, ez + hole, wall, LAYER)
+	Geom.solid(self, PackedVector2Array([Vector2(dn_open, top - 0.4), Vector2(dn1, low), Vector2(dn1, low + WALL),
+		Vector2(dn_open, top - 0.2)]), ez - hole, ez + hole, wall, LAYER)
 	for k in 3:
 		var i := 8 + k * 12
 		_lamp(Vector3(dn0 + i * run, top - i * rise + 1.6, ez), [Color(0.5, 0.25, 0.95), Color(0.45, 0.5, 0.6), Color(0.6, 0.8, 0.2)][k], [0.1, 0.12, 0.3][k], 5.0)
-	# the landing at the foot, into the tunnel
+	# the landing at the foot, into the tunnel: its ceiling the roof's last height
 	_slab(Vector3(dn1, -0.2, ez - hz), Vector3(tx0, 0, ez + hz), tread)
-	_slab(Vector3(dn1, h, ez - hz - WALL), Vector3(tx0, h + WALL, ez + hz + WALL), wall)
-	_slab(Vector3(dn1, 0, ez - hz - WALL), Vector3(tx0, h, ez - hz), wall)
-	_slab(Vector3(dn1, 0, ez + hz), Vector3(tx0, h, ez + hz + WALL), wall)
+	_slab(Vector3(dn1, low, ez - hole), Vector3(tx0 - WALL, low + WALL, ez + hole), wall)
+	_slab(Vector3(dn1, 0, ez - hole), Vector3(tx0 - WALL, low, ez - hz), wall)
+	_slab(Vector3(dn1, 0, ez + hz), Vector3(tx0 - WALL, low, ez + hole), wall)
 
 
 # The tube: round walls over a flat floor (a chord of the circle), VLM2's picture on them; its floor polished.
@@ -272,11 +285,11 @@ func _build_t3k_room() -> void:
 	var wall := _mat(Color(0.32, 0.22, 0.16))
 	var wood := _mat(Color(0.22, 0.13, 0.07), 0.6)
 	_room(r0 + WALL, r1, ROOM_T, wall, wood, _mat(Color(0.3, 0.27, 0.24)))
-	_wall_x(r0, ez - TUBE_R - 0.2, ez + TUBE_R + 0.2, TUBE_CY + TUBE_R + 0.2, _mat(Color(0.12, 0.12, 0.1)))   # (the tunnel's end)
-	_wall_x(r0, ez - ROOM_T.z / 2.0 - WALL, ez + ROOM_T.z / 2.0 + WALL, ROOM_T.y, wall)
-	_wall_x(r1, ez - ROOM_T.z / 2.0 - WALL, ez + ROOM_T.z / 2.0 + WALL, ROOM_T.y, wall)   # (the way on)
+	# one wall between the tunnel and the room (as high as the tunnel), one to the long room (as high as it)
+	_wall_x(r0, ez - ROOM_T.z / 2.0 - WALL, ez + ROOM_T.z / 2.0 + WALL, TUBE_CY + TUBE_R + 0.2, wall)
+	_wall_x(r1, ez - ROOM_P.z / 2.0 - WALL, ez + ROOM_P.z / 2.0 + WALL, ROOM_P.y, wall)
 	var mid := (r0 + WALL + r1) / 2.0
-	_slab(Vector3(mid - 1.2, 0, ez - 1.0), Vector3(mid + 1.2, 0.01, ez + 1.0), _mat(Color(0.35, 0.12, 0.1)))   # the rug
+	_slab(Vector3(mid - 1.2, 0, ez - 1.0), Vector3(mid + 1.2, 0.015, ez + 1.0), _mat(Color(0.35, 0.12, 0.1)))   # the rug
 	var sofa := _mat(Color(0.2, 0.25, 0.32), 0.95)
 	_slab(Vector3(mid - 1.0, 0, ez + 1.6), Vector3(mid + 1.0, 0.42, ez + 2.4), sofa)
 	_slab(Vector3(mid - 1.0, 0.42, ez + 2.15), Vector3(mid + 1.0, 0.85, ez + 2.45), sofa)
@@ -291,7 +304,7 @@ func _build_t3k_room() -> void:
 	var q := QuadMesh.new()
 	q.size = T3K_TV
 	glass.mesh = q
-	glass.position = tv_at + Vector3(0, 0, 0.002)
+	glass.position = tv_at + Vector3(0, 0, 0.006)
 	glass.layers = LAYER
 	tv_mat = StandardMaterial3D.new()
 	tv_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -308,19 +321,18 @@ func _build_t3k_room() -> void:
 func _build_long_room() -> void:
 	var wall := _mat(Color(0.18, 0.2, 0.24))
 	_room(p0, p1, ROOM_P, wall, _mat(Color(0.12, 0.12, 0.14), 0.3, 0.1), _mat(Color(0.2, 0.2, 0.22)))
-	_wall_x(p1, ez - ROOM_P.z / 2.0 - WALL, ez + ROOM_P.z / 2.0 + WALL, ROOM_P.y, wall)
+	_wall_x(p1, ez - ROOM_G.z / 2.0 - WALL, ez + ROOM_G.z / 2.0 + WALL, ROOM_G.y, wall)   # (as high as Gridrunner++'s room)
 	var mid := (p0 + p1) / 2.0
 	var pocket := Vector2(2.1, 2.8)   # a Pocket PC's 240 x 320, upright
 	for k in 2:
 		var side := -1.0 if k == 0 else 1.0
-		var z := ez + side * (ROOM_P.z / 2.0 - 0.06)
-		var frame := _slab(Vector3(mid - pocket.x / 2.0 - 0.15, 0.6, z - 0.05), Vector3(mid + pocket.x / 2.0 + 0.15, 0.6 + pocket.y + 0.3, z + 0.05), _mat(Color(0.05, 0.05, 0.06), 0.4))
-		frame.position.z = z
+		var z := ez + side * (ROOM_P.z / 2.0 - 0.05)   # (the frame against the wall)
+		_slab(Vector3(mid - pocket.x / 2.0 - 0.15, 0.6, z - 0.05), Vector3(mid + pocket.x / 2.0 + 0.15, 0.6 + pocket.y + 0.3, z + 0.05), _mat(Color(0.05, 0.05, 0.06), 0.4))
 		var face := MeshInstance3D.new()
 		var q := QuadMesh.new()
 		q.size = pocket
 		face.mesh = q
-		face.position = Vector3(mid, 0.75 + pocket.y / 2.0, z - side * 0.06)
+		face.position = Vector3(mid, 0.75 + pocket.y / 2.0, z - side * 0.08)
 		face.rotation.y = 0.0 if k == 0 else PI
 		face.layers = LAYER
 		var m := StandardMaterial3D.new()
@@ -329,7 +341,7 @@ func _build_long_room() -> void:
 		face.material_override = m
 		add_child(face)
 		var title: String = ["DEFLEX\n(Pocket PC, 2000)", "HOVER BOVVER 2\n(Pocket PC, 2000)"][k]
-		_label(title + "\n\nto come: its program\nwith the museum's link", face.position + Vector3(0, 0, -side * 0.02), face.rotation.y, 40)
+		_label(title + "\n\nto come: its program\nwith the museum's link", face.position + Vector3(0, 0, -side * 0.03), face.rotation.y, 40)
 		_lamp(Vector3(mid, 3.4, z - side * 1.5), Color(0.9, 0.9, 1.0), 0.6, 5.0)
 	_lamp(Vector3(p0 + 3.0, 3.5, ez), Color(0.8, 0.85, 1.0), 0.5, 7.0)
 	_lamp(Vector3(p1 - 3.0, 3.5, ez), Color(0.8, 0.85, 1.0), 0.5, 7.0)
@@ -425,10 +437,11 @@ func light_part(l: Node3D) -> int:
 
 
 func busy() -> bool:
-	return playing
+	return playing or vlm_played
 
 
 func pose() -> Array:
+	if vlm_played: return vlm_pose
 	return [tv_at + Vector3(0, 0, 0.5), 0.0, 0.0]
 
 
@@ -440,11 +453,16 @@ func use(p: Vector3, _yaw: float, _pitch: float) -> bool:
 	if near_grid:
 		grid_open = not grid_open
 		return true
+	if near_walls and not vlm2.asleep:
+		vlm_played = true
+		vlm_pose = [main.player_pos + Vector3(0, main.EYE, 0), main.yaw, main.pitch]
+		return true
 	return false
 
 
 func put_down() -> void:
 	if playing: _play(false)
+	if vlm_played: vlm_played = false
 
 
 func _play(on: bool) -> void:
@@ -473,11 +491,17 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 		vlm2.sleep()
 		t3k.sleep()
 		if playing: _play(false)
+		vlm_played = false
 	var buttons: int = pad[0]
 	if not vlm2.asleep:
 		vlm2.poll()
-		vlm2.send_tick(0, [0, 0, 0, 0, 0, 0], false, hz_)
+		vlm2.send_tick(buttons if vlm_played else 0, pad[1] if vlm_played else [0, 0, 0, 0, 0, 0], vlm_played, hz_)
 		vlm2.receive(0)
+		if vlm2.state.size() >= 12 and vlm2.state.slice(0, 4).get_string_from_ascii() == "VLM2":
+			var e := vlm2.state.decode_s32(4)
+			vlm_beat = vlm2.state.decode_s32(8)
+			if e != vlm_effect and vlm_played: main._say("VLM2: Effect %d" % e, 2.5)
+			vlm_effect = e
 		if vlm2.pic_w > 0: wall_mat.set_shader_parameter("gain", 1.0)
 		if frames % 6 == 0 and vlm2.picture_image != null and vlm2.pic_w > 0: _tint()
 	if not t3k.asleep:
@@ -515,9 +539,12 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 		shutters[i].position.z = ez + side * (band / 2.0 + leaf / 2.0 + k * leaf)
 	near_tv = zone == TUBE and p.x > r0 and p.x < r1 and Vector2(p.x - tv_at.x, p.z - tv_at.z).length() < 2.6
 	near_grid = zone == GRID and p.x > g1 - 7.0
+	near_walls = zone == TUBE and p.x > tx0 and p.x < tx1 and p.y < 1.2
 	prompt = ""
-	if playing: prompt = "Tempest 3000      Back (Backspace): its menu      Click the left stick (E): back to the sofa"
+	if vlm_played: prompt = "VLM2: Effect %d   (beat detection: %s)      D-pad left / right: the effect -1 / +1, up / down: -10 / +10      Back (Backspace): its menu      Click the left stick (E): stop" % [vlm_effect, ["off", "RAQ 1", "RAQ 2"][clampi(vlm_beat, 0, 2)]]
+	elif playing: prompt = "Tempest 3000      Back (Backspace): its menu      Click the left stick (E): back to the sofa"
 	elif near_tv: prompt = "Tempest 3000 on the DVD player      A (E, or a click): play it"
+	elif near_walls: prompt = "VLM2 on the walls: Effect %d      A (E, or a click): play it" % vlm_effect
 	elif near_grid: prompt = "Gridrunner++ - Frogacuda's enhanced port      A (E, or a click): " + ("close it to portrait" if grid_open else "start it (the sides slide out to 16:9)") + "      (the game itself: to come)"
 
 
@@ -542,6 +569,10 @@ func _tests() -> void:
 		main.player_pos = Vector3(tv_at.x, 0, tv_at.z + 1.3)
 		_play(true)
 	if main.tries.has("gridopen") and frames == 300: grid_open = true
+	if main.tries.has("vlmplay") and frames == 300:   # (tests: the VLM2 played, the effect stepped on by the museum's pad)
+		near_walls = true
+		use(main.player_pos, 0.0, 0.0)
+	if main.tries.has("vlmplay") and frames == 700: print("vlmplay: played %s, the overlay: %s" % [str(vlm_played), prompt])
 	if main.tries.has("descend") and frames >= 300 and main.player_pos.x < r0 + 2.0:   # (tests: down the stairs and along the tunnel at a walk)
 		main.player_pos.x += 0.025
 		main.player_pos.z = ez
