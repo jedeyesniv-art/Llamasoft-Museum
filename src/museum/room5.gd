@@ -33,7 +33,7 @@ const ROOM_P := Vector3(20.0, 4.0, 8.0)    # the long room (2:5, the doors at it
 const ROOM_G := Vector3(12.0, 7.0, 14.0)   # the Gridrunner++ room
 const DOOR := Vector2(1.4, 2.2)      # a doorway: width, height
 const WALL := 0.2
-const GRID_SCREEN := Vector2(8.0, 4.5)     # Gridrunner++'s wall: 16:9; in portrait its middle 9:16 shows
+const GRID_SCREEN := Vector2(8.0, 4.5)     # Gridrunner++'s wall: 16:9; in portrait its middle 3:4 shows
 const T3K_TV := Vector2(0.93, 0.52)  # a 42" 16:9 TV (the Jaguar's is a 24" 4:3)
 const TUBE_EFFECT := 91             # VLM2's effect on the walls (the owner's "91": yellow and green, like oils mixing)
 # - but only on very quiet sound (loud: a blue snowflake; silence: flat green): VLM2 hears its own copy of the tunnel's
@@ -71,14 +71,18 @@ var music: AudioStreamPlayer
 var shutters: Array[MeshInstance3D] = []
 var shutter_k := 0.0
 var grid_open := false
-var playing := false                 # T3K played (the view before its TV)
+var games: Array[Dictionary] = []    # the games here (T3K, Deflex, Hover Bovver 2, Gridrunner++): each its program (ex),
+#                                      its part, its screen (at: the glass's middle; yaw: the view's facing it; size;
+#                                      mat), its name; played: the one played (-1: none)
+var played := -1
+var near_game := -1
+var stand_at := Vector3.ZERO         # where the visitor stood (L3: back there)
+var stand_yaw := 0.0
 var vlm_played := false              # the tunnel's VLM2 played: the pad is its (the owner finding the setting)
 var vlm_pose := []                   # ... the view held where it was
 var vlm_effect := -1                 # ... its effect, as it says (its state)
 var vlm_beat := 0
 var near_walls := false
-var near_tv := false
-var near_grid := false
 var prompt := ""
 var fades := [0.0, 0.0, 0.0]         # each part's sound level (main.gd zone_k), TUBE POCKET GRID
 var frames := 0
@@ -118,6 +122,29 @@ func setup(main_: Node, room4_: Node, ud: String, port: int) -> void:
 	t3k.program = "tempest/t3k.exe"
 	t3k.program_args = PackedStringArray(["--winsize=1280x720"])
 	t3k.asleep = true
+	# the Pocket PC games (pcvm: our ptc.dll in their folder, as the launcher sets them up - build\userdata\<id>;
+	# its museum mode: --exhibit on the exe's command line) and Gridrunner++ (grpp: patch 0004)
+	for k in 2:
+		var id: String = ["deflex", "hover_bovver_2"][k]
+		var exe: String = ["deflex.exe", "HoverBovver.exe"][k]
+		var ex := Exhibit.new(id, port + 2 + k, ud.path_join("room5_" + id))
+		ex.program = "userdata/%s/%s" % [id, exe]
+		ex.asleep = true
+		var folder := root.path_join("build/userdata/" + id)
+		var ok := FileAccess.file_exists(folder.path_join(exe))
+		if ok:   # (our newest ptc.dll there: the launcher copies it at each start too)
+			var dll := root.path_join("build/pcvm/ptc.dll")
+			if FileAccess.file_exists(dll) and FileAccess.get_modified_time(dll) != FileAccess.get_modified_time(folder.path_join("ptc.dll")):
+				DirAccess.copy_absolute(dll, folder.path_join("ptc.dll"))
+		games.append({"name": ["Deflex", "Hover Bovver 2"][k], "ex": ex, "part": POCKET, "ok": ok,
+			"missing": "play it once from the launcher: it sets the game up"})
+	var gr := Exhibit.new("grpp", port + 4, ud.path_join("room5_grpp"))
+	gr.program = "grpp/grpp_enhanced.exe"
+	gr.program_args = PackedStringArray(["--window-size", "1280", "720"])
+	gr.asleep = true
+	games.append({"name": "Gridrunner++", "ex": gr, "part": GRID, "ok": FileAccess.file_exists(root.path_join("build/grpp/grpp_enhanced.exe")),
+		"missing": "build it (build.bat)"})
+	games.push_front({"name": "Tempest 3000", "ex": t3k, "part": TUBE, "ok": true, "missing": ""})
 	var tune := root.path_join("Museum/audio/t3k/track%02d.ogg" % T3K_TRACK)
 	if FileAccess.file_exists(tune):
 		var st := AudioStreamOggVorbis.load_from_file(tune)
@@ -312,9 +339,24 @@ func _build_t3k_room() -> void:
 	tv_mat.albedo_color = Color(0, 0, 0)
 	glass.material_override = tv_mat
 	add_child(glass)
+	_screen(0, glass.position, 0.0, T3K_TV, tv_mat)
 	_lamp(Vector3(mid, ROOM_T.y - 0.4, ez + 0.3), Color(1.0, 0.72, 0.45), 1.2, 6.0)
 	_lamp(Vector3(r1 - 0.5, 1.4, ez + 2.0), Color(1.0, 0.6, 0.35), 0.5, 3.0)   # (a lamp in the corner)
 	_lamp(tv_at + Vector3(0, 0, 0.6), Color(0.4, 0.5, 1.0), 0.2, 2.5)   # (the TV's glow)
+
+
+# A game's screen (games[i]): the glass's middle, the yaw that faces it, its size, its material (the picture on it
+# once it comes; a note on it if the game's program isn't there).
+func _screen(i: int, at: Vector3, yaw: float, size: Vector2, mat: StandardMaterial3D) -> void:
+	var g := games[i]
+	g["at"] = at
+	g["yaw"] = yaw
+	g["size"] = size
+	g["mat"] = mat
+	mat.albedo_texture = (g["ex"] as Exhibit).picture
+	mat.albedo_color = Color(0, 0, 0)
+	if not g["ok"]:
+		_label("%s\n\nnot here yet:\n%s" % [g["name"], g["missing"]], at + Vector3(-sin(yaw), 0, -cos(yaw)) * -0.03, yaw, 36)
 
 
 # The long room, 2:5, the doors at its narrow ends; the two Pocket PC games in the middle of its long walls.
@@ -340,8 +382,9 @@ func _build_long_room() -> void:
 		m.albedo_color = Color(0.04, 0.05, 0.09)
 		face.material_override = m
 		add_child(face)
-		var title: String = ["DEFLEX\n(Pocket PC, 2000)", "HOVER BOVVER 2\n(Pocket PC, 2000)"][k]
-		_label(title + "\n\nto come: its program\nwith the museum's link", face.position + Vector3(0, 0, -side * 0.03), face.rotation.y, 40)
+		_screen(1 + k, face.position, face.rotation.y, pocket, m)
+		var title: String = ["DEFLEX  (Pocket PC, 2000)", "HOVER BOVVER 2: GRAND THEFT FLYMO  (Pocket PC, 2000)"][k]
+		_label(title, Vector3(mid, 0.42, z - side * 0.08), face.rotation.y, 32)
 		_lamp(Vector3(mid, 3.4, z - side * 1.5), Color(0.9, 0.9, 1.0), 0.6, 5.0)
 	_lamp(Vector3(p0 + 3.0, 3.5, ez), Color(0.8, 0.85, 1.0), 0.5, 7.0)
 	_lamp(Vector3(p1 - 3.0, 3.5, ez), Color(0.8, 0.85, 1.0), 0.5, 7.0)
@@ -365,8 +408,9 @@ func _build_grid_room() -> void:
 	m.albedo_color = Color(0.03, 0.06, 0.05)
 	face.material_override = m
 	add_child(face)
-	_label("GRIDRUNNER++\nFrogacuda's enhanced port\n\nto come: its program with the museum's link", face.position + Vector3(-0.03, 0, 0), -PI / 2.0, 56)
-	var band := GRID_SCREEN.y * 9.0 / 16.0   # (portrait: the middle 9:16)
+	_screen(3, face.position, -PI / 2.0, GRID_SCREEN, m)
+	_label("GRIDRUNNER++  -  Frogacuda's enhanced port", Vector3(g1 - 0.05, sy - GRID_SCREEN.y / 2.0 - 0.35, ez), -PI / 2.0, 64)
+	var band := GRID_SCREEN.y * 3.0 / 4.0   # (portrait: the middle 3:4 - Gridrunner++'s own upright picture, 720 x 960)
 	var leaf := (GRID_SCREEN.x - band) / 2.0
 	var shut := _mat(Color(0.1, 0.1, 0.12), 0.5, 0.4)
 	for k in 2:
@@ -437,21 +481,31 @@ func light_part(l: Node3D) -> int:
 
 
 func busy() -> bool:
-	return playing or vlm_played
+	return played >= 0 or vlm_played
 
 
+# A game played: the view before its screen, the screen ~90% of the view (its height, or its width in a narrow view).
 func pose() -> Array:
 	if vlm_played: return vlm_pose
-	return [tv_at + Vector3(0, 0, 0.5), 0.0, 0.0]
+	if played < 0: return [main.player_pos + Vector3(0, main.EYE, 0), main.yaw, main.pitch]
+	var g := games[played]
+	var size: Vector2 = g["size"]
+	if played == 3: size = GRID_SCREEN   # (Gridrunner++: its whole 16:9 once its sides are out)
+	var cam: Camera3D = main.camera
+	var t := tan(deg_to_rad(cam.fov) / 2.0)
+	var vs: Vector2 = main.get_viewport().get_visible_rect().size
+	var aspect := vs.x / maxf(1.0, vs.y)
+	var d := maxf(size.y / (2.0 * 0.9 * t), size.x / (2.0 * 0.9 * t * aspect))
+	var yaw: float = g["yaw"]
+	return [(g["at"] as Vector3) + Vector3(sin(yaw), 0, cos(yaw)) * d, yaw, 0.0]
 
 
 func use(p: Vector3, _yaw: float, _pitch: float) -> bool:
-	if not visible or playing: return false
-	if near_tv:
-		_play(true)
-		return true
-	if near_grid:
-		grid_open = not grid_open
+	if not visible or busy(): return false
+	if near_game >= 0:
+		var g := games[near_game]
+		if not g["ok"] or (g["ex"] as Exhibit).asleep: return false
+		_play(near_game)
 		return true
 	if near_walls and not vlm2.asleep:
 		vlm_played = true
@@ -461,15 +515,21 @@ func use(p: Vector3, _yaw: float, _pitch: float) -> bool:
 
 
 func put_down() -> void:
-	if playing: _play(false)
+	if played >= 0: _play(-1)
 	if vlm_played: vlm_played = false
 
 
-func _play(on: bool) -> void:
-	playing = on
-	main.player_pos = Vector3(tv_at.x, 0, tv_at.z + 1.3)
-	main.yaw = 0.0
-	main.pitch = -0.1 if not on else 0.0
+# Play games[i] (-1: stop - back where the visitor stood).
+func _play(i: int) -> void:
+	if i >= 0:
+		stand_at = main.player_pos
+		stand_yaw = main.yaw
+	played = i
+	grid_open = i == 3   # (Gridrunner++: its sides out while it's played - the 16:9)
+	if i < 0:
+		main.player_pos = stand_at
+		main.yaw = stand_yaw
+		main.pitch = 0.0
 	main._begin_move(1.2)
 
 
@@ -486,11 +546,8 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 	var tube_on: bool = zone == TUBE or fades[0] > 0.0
 	if tube_on:
 		if vlm2.asleep: vlm2.wake()
-		if t3k.asleep: t3k.wake()
 	elif not vlm2.asleep:
 		vlm2.sleep()
-		t3k.sleep()
-		if playing: _play(false)
 		vlm_played = false
 	var buttons: int = pad[0]
 	if not vlm2.asleep:
@@ -504,15 +561,26 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 			vlm_effect = e
 		if vlm2.pic_w > 0: wall_mat.set_shader_parameter("gain", 1.0)
 		if frames % 6 == 0 and vlm2.picture_image != null and vlm2.pic_w > 0: _tint()
-	if not t3k.asleep:
-		t3k.poll()
-		t3k.volume = int(255.0 * fades[0]) if playing else 0
-		t3k.send_tick(buttons if playing else 0, pad[1] if playing else [0, 0, 0, 0, 0, 0], playing, hz_)
-		if t3k.lost:
-			t3k.lost = false
-			if playing: _play(false)
-		t3k.receive(0)
-		if t3k.pic_w > 0: tv_mat.albedo_color = Color(1, 1, 1)
+	# the games: each on while its part is (or fading out), silent but while it's played
+	for i in games.size():
+		var g := games[i]
+		var ex: Exhibit = g["ex"]
+		var fade: float = fades[int(g["part"]) - TUBE]
+		var on: bool = g["ok"] and (zone == int(g["part"]) or fade > 0.0)
+		if on and ex.asleep: ex.wake()
+		elif not on and not ex.asleep:
+			ex.sleep()
+			if played == i: _play(-1)
+		if ex.asleep: continue
+		var this_one := played == i
+		ex.poll()
+		ex.volume = int(255.0 * fade) if this_one else 0
+		ex.send_tick(buttons if this_one else 0, pad[1] if this_one else [0, 0, 0, 0, 0, 0], this_one, hz_)
+		if ex.lost:
+			ex.lost = false
+			if this_one: _play(-1)
+		ex.receive(0)
+		if ex.pic_w > 0: (g["mat"] as StandardMaterial3D).albedo_color = Color(1, 1, 1)
 	for l in tube_lamps:
 		l.light_color = tint
 		l.light_energy = lerpf(l.light_energy, 0.4 + 1.6 * tint.get_luminance() if vlm2.pic_w > 0 else 0.0, minf(1.0, delta * 4.0))
@@ -520,10 +588,10 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 	if music != null:
 		var want := 0.0
 		if zone == TUBE and p.y < 1.2: want = lerpf(0.05, 1.0, smoothstep(tx0, tx0 + TUBE_L * 0.8, p.x))
-		if playing: want = 0.0
+		if played == 0: want = 0.0
 		want *= fades[0]
 		var now := db_to_linear(music.volume_db) if music.playing else 0.0
-		now = move_toward(now, want, delta * (2.0 if playing else 0.4))
+		now = move_toward(now, want, delta * (2.0 if played == 0 else 0.4))
 		if want > 0.001 and not music.playing:
 			music.volume_db = -80.0
 			music.play()
@@ -532,20 +600,31 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 	# Gridrunner++'s sides: out when started (the 16:9), in again
 	shutter_k = move_toward(shutter_k, 1.0 if grid_open else 0.0, delta / 1.6)
 	var k := smoothstep(0.0, 1.0, shutter_k)
-	var band := GRID_SCREEN.y * 9.0 / 16.0
+	var band := GRID_SCREEN.y * 3.0 / 4.0
 	var leaf := (GRID_SCREEN.x - band) / 2.0
 	for i in shutters.size():
 		var side := -1.0 if i == 0 else 1.0
 		shutters[i].position.z = ez + side * (band / 2.0 + leaf / 2.0 + k * leaf)
-	near_tv = zone == TUBE and p.x > r0 and p.x < r1 and Vector2(p.x - tv_at.x, p.z - tv_at.z).length() < 2.6
-	near_grid = zone == GRID and p.x > g1 - 7.0
+	near_game = -1
+	var best := 1e9
+	for i in games.size():
+		var g := games[i]
+		if zone != int(g["part"]) or not g.has("at"): continue
+		var reach: float = [2.6, 3.2, 3.2, 7.0][i]
+		var d := Vector2(p.x - (g["at"] as Vector3).x, p.z - (g["at"] as Vector3).z).length()
+		if d < reach and d < best:
+			best = d
+			near_game = i
 	near_walls = zone == TUBE and p.x > tx0 and p.x < tx1 and p.y < 1.2
 	prompt = ""
 	if vlm_played: prompt = "VLM2: Effect %d   (beat detection: %s)      D-pad left / right: the effect -1 / +1, up / down: -10 / +10      Back (Backspace): its menu      Click the left stick (E): stop" % [vlm_effect, ["off", "RAQ 1", "RAQ 2"][clampi(vlm_beat, 0, 2)]]
-	elif playing: prompt = "Tempest 3000      Back (Backspace): its menu      Click the left stick (E): back to the sofa"
-	elif near_tv: prompt = "Tempest 3000 on the DVD player      A (E, or a click): play it"
+	elif played >= 0: prompt = "%s      Click the left stick (E): back" % games[played]["name"]
+	elif near_game >= 0:
+		var g := games[near_game]
+		if not g["ok"]: prompt = "%s: not here yet - %s" % [g["name"], g["missing"]]
+		elif (g["ex"] as Exhibit).pic_w <= 0: prompt = "%s: starting..." % g["name"]
+		else: prompt = "%s      A (E, or a click): play it" % g["name"]
 	elif near_walls: prompt = "VLM2 on the walls: Effect %d      A (E, or a click): play it" % vlm_effect
-	elif near_grid: prompt = "Gridrunner++ - Frogacuda's enhanced port      A (E, or a click): " + ("close it to portrait" if grid_open else "start it (the sides slide out to 16:9)") + "      (the game itself: to come)"
 
 
 # The tunnel's light: the VLM2 picture's colour, a few points of it.
@@ -565,9 +644,8 @@ func _tint() -> void:
 
 
 func _tests() -> void:
-	if main.tries.has("t3kplay") and frames == 400:
-		main.player_pos = Vector3(tv_at.x, 0, tv_at.z + 1.3)
-		_play(true)
+	for i in games.size():   # (tests: --x=play0 .. play3 - that game played at frame 400 (warp to its room first))
+		if main.tries.has("play%d" % i) and frames == 400: _play(i)
 	if main.tries.has("gridopen") and frames == 300: grid_open = true
 	if main.tries.has("vlmplay") and frames == 300:   # (tests: the VLM2 played, the effect stepped on by the museum's pad)
 		near_walls = true
@@ -585,10 +663,13 @@ func _tests() -> void:
 
 func close() -> void:
 	vlm2.close()
-	t3k.close()
+	for g in games: (g["ex"] as Exhibit).close()
 
 
 func state_text() -> String:
-	return "room 5: the tunnel's VLM2 %s   T3K %s%s   music %s" % ["off" if vlm2.asleep else "on, %d pictures" % vlm2.taken,
-		"off" if t3k.asleep else "on, %d pictures" % t3k.taken, " (played)" if playing else "",
-		"none" if music == null else ("%.0f dB" % music.volume_db if music.playing else "quiet")]
+	var parts := []
+	for i in games.size():
+		var ex: Exhibit = games[i]["ex"]
+		parts.append("%s %s%s" % [games[i]["name"], "off" if ex.asleep else "on, %d pictures" % ex.taken, " (played)" if played == i else ""])
+	return "room 5: the tunnel's VLM2 %s   %s   music %s" % ["off" if vlm2.asleep else "on, %d pictures" % vlm2.taken,
+		"   ".join(parts), "none" if music == null else ("%.0f dB" % music.volume_db if music.playing else "quiet")]

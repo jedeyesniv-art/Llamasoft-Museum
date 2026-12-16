@@ -395,10 +395,24 @@ Entries are in the order they were in PLAN.md (newest work mostly first), each a
     in the middle of the long walls, Deflex on the left, Hover Bovver 2 on the right.
   - THE GRIDRUNNER++ ROOM: 12 x 14 m, 7 m high; an 8 x 4.5 m (16:9) screen on the wall ahead as one comes in, its sides
     shut to a portrait band; A slides them out to the full 16:9 (1.6 s) and back.
-  - PLACEHOLDERS: Deflex, Hover Bovver 2 (pcvm, our ptc.dll) and Gridrunner++ (grpp_enhanced.exe) have no museum link
-    yet: their screens are labelled. Warps 10-14 (the stairs' top, the tunnel, T3K, the long room, Gridrunner++).
-    Tests: --x=descend (from the stairs' top to the T3K room at a walk, the part, height and tune logged), t3kplay,
-    gridopen, vlm2shot (VLM2's own picture saved every 150 frames). Frames on the walk: median 8.3 ms.
+  - THE GAMES LIVE (2026-12-16, owner: "hook up Deflex, HB2 and GR++"): room5.gd games[] - Tempest 3000, Deflex,
+    Hover Bovver 2, Gridrunner++ - each its program running while its part is on (silent but while played), its
+    picture on its screen; near it A (E, a click) plays it: the view before the screen at ~90% of the view, the pad
+    the game's; L3 (E) back where one stood. Ports +1 (T3K) .. +4 after the VLM2's.
+    - Deflex, Hover Bovver 2: pcvm's museum mode (src/pcvm/pcvm.cpp, THE MUSEUM; exhibit.cpp built into the 32-bit
+      ptc.dll, ws2_32): --exhibit=<port> on the exe's command line -> into the game's folder (DllMain: Godot can't
+      set a started program's folder), no window (hidden), the museum's pad as an XInput pad while played, each
+      game frame one tick (their own 30 ms pace), the 240x320 picture sent (our crosshair in it where the pad points,
+      as on the desktop), PlaySound at the museum's volume (waveOutSetVolume). They run from build\userdata\<id>\ as
+      the launcher sets them up (the museum copies the newest build\pcvm\ptc.dll there; not set up: a note on the
+      screen - play it once from the launcher).
+    - Gridrunner++: third_party/patches/grpp/0004 (built with GRPP_MUSEUM_SRC = our src: tools/gridrunner/
+      build_grpp.bat): --exhibit=<port> (a hidden window; the link's virtual pad), --userdata= (its saves apart from
+      the player's), a tick before each picture, the picture read back before the swap, its sound at the museum's
+      level (Audio::setVolume). In the museum: 1280 x 720; its wall 8 x 4.5 m shut to the middle 3:4 (its own upright
+      picture) until played, then the sides slide out to the 16:9. The patch is ours, here only: a sync from the
+      Gridrunner Collection's grpp must keep it.
+    Tests: --x=warp13,play1 / play2, warp14,play3, warp12,play0.
 - THE MUSEUM'S MODELS (owner 2026-12-15: "models of all the main systems in the museum ... accurate but low poly
   versions of these from reference"): THE WORKFLOW - the owner downloads a reference (.glb, Sketchfab: CC BY is
   fine, NC / ND / Standard / Editorial are not) into Museum\models\src\; Blender 5.3 (installed) run without its

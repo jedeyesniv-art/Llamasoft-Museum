@@ -20,6 +20,7 @@
 #include <xinput.h>
 
 #include "../pshid.h"   // (a PlayStation pad: XInput never sees one)
+#include "../exhibit.h"  // (THE MUSEUM: --exhibit=<port> - no window; the pictures to the museum, its pad to the game)
 #include <intrin.h>
 
 #include <algorithm>
@@ -57,6 +58,7 @@ struct Settings {
   std::string pad[16];     // pad_<button> = key name (per-game defaults below)
   std::string stick;       // arrows / pointer
 } S;
+int g_museum_port = 0;   // THE MUSEUM: --exhibit=<port> on the exe's command line (0: none)
 
 FILE* g_log;
 void Log(const char* fmt, ...) {
@@ -144,6 +146,7 @@ void Load() {
   auto kv = ReadSettings();
   for (auto& [k, v] : kv)
     if (k == "game") S.game = v;
+  if (const char* m = std::strstr(GetCommandLineA(), "--exhibit=")) g_museum_port = std::atoi(m + 10);
   // per-game pad defaults (pcvm.txt overrides)
   if (S.game == "deflex") {
     S.stick = "pointer";   // both sticks the pointer; the D-pad nudges it (PollPad)
@@ -178,6 +181,7 @@ void Load() {
       for (int i = 0; i < kNumPad; ++i)
         if (k.substr(4) == kPadButtons[i].name) S.pad[i] = v;
   }
+  if (g_museum_port > 0) S.hidden = 1, S.quit = 0, S.fast = 0;   // (the museum: no window - it is the display)
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -244,6 +248,8 @@ const int kTitleBar = 26;           // what the games subtract from the cursor's
 // - so presenting never adds to the game's 30 ms frame (it measures its own wait from the frame's start), and the
 // pad's crosshair moves at the display's rate. The render thread polls the pad too.
 uint32_t g_frame[kW * kH];          // BGRA, the last picture (g_cs)
+exhibit::Tick g_tick;                // ... its last tick: its pad, the playing flag, the volume
+int g_museum_volume = -1;
 bool g_have_frame;
 CRITICAL_SECTION g_cs;
 HANDLE g_render;                    // the render thread (none: hidden)
@@ -647,6 +653,22 @@ void PollPad() {
   static double next_probe;
   XINPUT_STATE st;
   bool got = false;
+  if (g_museum_port > 0) {   // THE MUSEUM: its pad (SDL's buttons and axes) as an XInput pad - while it's played
+    std::memset(&st, 0, sizeof st);
+    static const WORD kBits[15] = {XINPUT_GAMEPAD_A, XINPUT_GAMEPAD_B, XINPUT_GAMEPAD_X, XINPUT_GAMEPAD_Y,
+                                   XINPUT_GAMEPAD_BACK, 0, XINPUT_GAMEPAD_START, 0, XINPUT_GAMEPAD_RIGHT_THUMB,
+                                   XINPUT_GAMEPAD_LEFT_SHOULDER, XINPUT_GAMEPAD_RIGHT_SHOULDER, XINPUT_GAMEPAD_DPAD_UP,
+                                   XINPUT_GAMEPAD_DPAD_DOWN, XINPUT_GAMEPAD_DPAD_LEFT, XINPUT_GAMEPAD_DPAD_RIGHT};
+    if (g_tick.flags & 1) {
+      for (int b = 0; b < 15; ++b)
+        if (g_tick.buttons & (1u << b)) st.Gamepad.wButtons |= kBits[b];
+      auto y = [](int16_t v) { return SHORT(v == -32768 ? 32767 : -v); };   // (SDL: down is +; XInput: up is +)
+      st.Gamepad.sThumbLX = g_tick.axes[0], st.Gamepad.sThumbLY = y(g_tick.axes[1]);
+      st.Gamepad.sThumbRX = g_tick.axes[2], st.Gamepad.sThumbRY = y(g_tick.axes[3]);
+      st.Gamepad.bLeftTrigger = BYTE(g_tick.axes[4] / 128), st.Gamepad.bRightTrigger = BYTE(g_tick.axes[5] / 128);
+      got = true;
+    }
+  } else {
   if (g_xinput && slot >= 0) got = g_xinput(DWORD(slot), &st) == ERROR_SUCCESS;
   if (g_xinput && !got && now >= next_probe) {
     next_probe = now + 1000;
@@ -667,6 +689,7 @@ void PollPad() {
       st.Gamepad.sThumbLX = ps.lx, st.Gamepad.sThumbLY = ps.ly, st.Gamepad.sThumbRX = ps.rx, st.Gamepad.sThumbRY = ps.ry;
       got = true;
     }
+  }
   }
   // (the pad is for the game in front)
   if (got && (S.hidden || GetForegroundWindow() == g_hwnd)) {
@@ -866,6 +889,38 @@ void ProbeLawn() {
       *reinterpret_cast<volatile int*>(0x4408b8), *reinterpret_cast<volatile int*>(0x4408bc), where.c_str());
 }
 
+// THE MUSEUM: the game's sound at the museum's level (PlaySound's: this program's wave volume)
+void MuseumVolume() {
+  const int v = g_tick.volume;
+  if (v == g_museum_volume) return;
+  g_museum_volume = v;
+  const DWORD w = DWORD(v * 257);
+  waveOutSetVolume(nullptr, w | (w << 16));
+}
+
+// THE MUSEUM: the last picture (RGBA), our crosshair in it where the pad points outside a level (as Draw's).
+void MuseumSend() {
+  static uint32_t rgba[kW * kH];
+  EnterCriticalSection(&g_cs);
+  for (int i = 0; i < kW * kH; ++i) {
+    const uint32_t c = g_frame[i];   // BGRA in a word: 0xAARRGGBB -> R, G, B, A in memory
+    rgba[i] = 0xFF000000u | ((c & 0xFF) << 16) | (c & 0xFF00) | ((c >> 16) & 0xFF);
+  }
+  const bool play = g_have_frame && InPlay();
+  LeaveCriticalSection(&g_cs);
+  g_in_play = play;
+  if (g_pad_pointer && !play) {
+    const int x = int(g_px), y = int(g_py);
+    auto dot = [&](int px, int py, uint32_t c) { if (px >= 0 && px < kW && py >= 0 && py < kH) rgba[py * kW + px] = c; };
+    for (int d = 2; d <= 5; ++d)
+      for (int o = -1; o <= 1; ++o) {
+        const uint32_t c = o ? 0xFF000000u : 0xFFFFFFFFu;
+        dot(x - d, y + o, c), dot(x + d, y + o, c), dot(x + o, y - d, c), dot(x + o, y + d, c);
+      }
+  }
+  exhibit::SendFrame(rgba, kW, kH, kW * 4, 0);
+}
+
 void EveryFrame() {
   ++g_frames;
   if (S.probe && S.game == "hb2" && g_frames % S.probe == 0) ProbeLawn();
@@ -884,7 +939,12 @@ void EveryFrame() {
   }
   Pump();
   RunScript();
+  if (g_museum_port > 0) {   // THE MUSEUM: its next frame (and pad), the game's picture to it
+    if (!exhibit::WaitTick(&g_tick)) ExitProcess(0);   // (the museum is gone)
+    MuseumVolume();
+  }
   if (!g_render) PollPad();   // (hidden: no render thread - the pad from here)
+  if (g_museum_port > 0) MuseumSend();
   // tests: pictures and the end
   for (size_t at = 0; at < S.shots.size();) {
     size_t e = S.shots.find(',', at);
@@ -1030,6 +1090,10 @@ void OpenConsole(const char* title, int w, int h, PTC format) {
   if (g_console_surface.f.bits == 0) g_console_surface.f = {16, 0xF800, 0x7E0, 0x1F, 0};
   g_console_surface.px.assign(size_t(w) * h * 2, 0);
   Log("console open %dx%d %d-bit \"%s\"", w, h, g_console_surface.f.bits, title ? title : "");
+  if (g_museum_port > 0 && !exhibit::On()) {   // THE MUSEUM: it is our display (none came: leave)
+    if (!exhibit::Open(g_museum_port)) ExitProcess(0);
+    Log("the museum: port %d", g_museum_port);
+  }
   OpenWindow();
 }
 PTC_API void __stdcall ptc_console_open(PTC, const char* title, int) { OpenConsole(title, kConW, kConH, nullptr); }
@@ -1076,6 +1140,11 @@ PTC_API void __stdcall ptc_console_unlock(PTC) {}
 
 BOOL WINAPI DllMain(HINSTANCE, DWORD why, LPVOID) {
   if (why != DLL_PROCESS_ATTACH) return TRUE;
+  if (std::strstr(GetCommandLineA(), "--exhibit=")) {   // THE MUSEUM starts the exe from its own folder
+    wchar_t dir[MAX_PATH] = {};
+    GetModuleFileNameW(nullptr, dir, MAX_PATH);
+    if (wchar_t* e = std::wcsrchr(dir, L'\\')) *e = 0, SetCurrentDirectoryW(dir);
+  }
   g_log = std::fopen("pcvm.log", "w");
   InitializeCriticalSection(&g_cs);
   Load();

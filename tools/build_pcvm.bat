@@ -12,5 +12,5 @@ if exist "%ProgramFiles%\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build
 set "SRC=%~dp0..\src\pcvm"
 set "OUT=%~dp0..\build\pcvm"
 if not exist "%OUT%" mkdir "%OUT%"
-cl /nologo /O2 /MT /LD /EHsc /std:c++17 /W3 /D_CRT_SECURE_NO_WARNINGS /DNOMINMAX "%SRC%\pcvm.cpp" ^
-   /Fo"%OUT%\pcvm.obj" /Fe"%OUT%\ptc.dll" /link /DEF:"%SRC%\ptc.def" user32.lib gdi32.lib winmm.lib d2d1.lib || exit /b 1
+cl /nologo /O2 /MT /LD /EHsc /std:c++17 /W3 /D_CRT_SECURE_NO_WARNINGS /DNOMINMAX "%SRC%\pcvm.cpp" "%SRC%\..\exhibit.cpp" ^
+   /Fo"%OUT%\\" /Fe"%OUT%\ptc.dll" /link /DEF:"%SRC%\ptc.def" user32.lib gdi32.lib winmm.lib d2d1.lib ws2_32.lib || exit /b 1

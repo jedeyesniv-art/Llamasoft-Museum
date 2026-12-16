@@ -8,7 +8,7 @@ call "%ProgramFiles%\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcv
 set "PATH=%ProgramFiles%\Microsoft Visual Studio\18\Community\VC\Tools\Llvm\x64\bin;%PATH%"
 for %%I in ("%~dp0..\..") do set "ROOT=%%~fI"
 set "ROOT=%ROOT:\=/%"
-if not exist "%ROOT%/build/grpp_build/build.ninja" cmake -S "%ROOT%/third_party/grpp" -B "%ROOT%/build/grpp_build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ "-DSDL3_SOURCE_DIR=%ROOT%/third_party/SDL" -DBUILD_TESTING=OFF || exit /b 1
+if not exist "%ROOT%/build/grpp_build/build.ninja" cmake -S "%ROOT%/third_party/grpp" -B "%ROOT%/build/grpp_build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ "-DSDL3_SOURCE_DIR=%ROOT%/third_party/SDL" -DBUILD_TESTING=OFF "-DGRPP_MUSEUM_SRC=%ROOT%/src" || exit /b 1
 cmake --build "%ROOT%/build/grpp_build" --target grpp_app %* || exit /b 1
 rem The play layout: build\grpp\ = grpp_enhanced.exe + SDL3.dll + assets\ + its licence files (the launcher starts
 rem grpp\grpp_enhanced.exe next to it).

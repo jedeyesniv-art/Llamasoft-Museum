@@ -1,0 +1,223 @@
+From 50e6063d6cc07c07fdbbda47cb1a205c3ad89356 Mon Sep 17 00:00:00 2001
+From: build <build@localhost>
+Date: Wed, 16 Dec 2026 17:48:41 +0000
+Subject: [PATCH] Gridrunner Collection: the museum's exhibit
+ (--exhibit=<port>: no window; its pictures, pad and volume through the
+ collection's src/exhibit_link.h - built with GRPP_MUSEUM_SRC)
+
+---
+ CMakeLists.txt        |  9 +++++++++
+ src/audio.cpp         |  3 ++-
+ src/audio.hpp         |  4 ++++
+ src/gles_renderer.cpp |  8 ++++++++
+ src/gles_renderer.hpp |  4 ++++
+ src/main.cpp          | 44 +++++++++++++++++++++++++++++++++++++++++++
+ 6 files changed, 71 insertions(+), 1 deletion(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 091c98e..43acdf3 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -175,6 +175,15 @@ if(GRPP_BUILD_APP)
+         set_target_properties(grpp_app PROPERTIES OUTPUT_NAME grpp_enhanced)
+     endif()
+     target_link_libraries(grpp_app PRIVATE grpp_presentation)
++    # Gridrunner Collection: the museum's exhibit link (the collection's src/exhibit.cpp, exhibit_link.h)
++    if(GRPP_MUSEUM_SRC)
++        target_sources(grpp_app PRIVATE "${GRPP_MUSEUM_SRC}/exhibit.cpp")
++        target_include_directories(grpp_app PRIVATE "${GRPP_MUSEUM_SRC}")
++        target_compile_definitions(grpp_app PRIVATE GRPP_MUSEUM=1)
++        if(WIN32)
++            target_link_libraries(grpp_app PRIVATE ws2_32)
++        endif()
++    endif()
+     if(BUILD_TESTING AND NOT ANDROID)
+         add_executable(grpp_replay_menu_checks tests/replay_checks.cpp)
+         target_compile_definitions(grpp_replay_menu_checks PRIVATE GRPP_REPLAY_RENDER_CHECKS=1)
+diff --git a/src/audio.cpp b/src/audio.cpp
+index 706239f..45a52e5 100644
+--- a/src/audio.cpp
++++ b/src/audio.cpp
+@@ -91,8 +91,9 @@ void Audio::feed(SDL_AudioStream *stream, int additional) {
+                 }
+             }
+         }
++        const float level = volume_.load();
+         for (int i = 0; i < count; ++i)
+-            mix[size_t(i)] = std::clamp(mix[size_t(i)], -1.f, 1.f);
++            mix[size_t(i)] = std::clamp(mix[size_t(i)] * level, -1.f, 1.f);
+         if (!SDL_PutAudioStreamData(stream, mix.data(), count * int(sizeof(float))))
+             return;
+         additional -= count * int(sizeof(float));
+diff --git a/src/audio.hpp b/src/audio.hpp
+index 68dc284..eaa31d7 100644
+--- a/src/audio.hpp
++++ b/src/audio.hpp
+@@ -1,6 +1,7 @@
+ #pragma once
+ #include <SDL3/SDL.h>
+ #include <array>
++#include <atomic>
+ #include <filesystem>
+ #include <mutex>
+ #include <vector>
+@@ -12,6 +13,8 @@ class Audio {
+     ~Audio();
+     void play(size_t index, int hundredthDecibels = -1000, bool loop = false);
+     void stop();
++    // Gridrunner Collection: everything's level (0..1) - the museum's, by how near the visitor is
++    void setVolume(float v) { volume_.store(v); }
+ 
+   private:
+     struct Voice {
+@@ -25,6 +28,7 @@ class Audio {
+     std::array<std::vector<float>, 40> samples_;
+     std::array<Voice, 40> voices_{};
+     std::mutex mutex_;
++    std::atomic<float> volume_{1};
+     SDL_AudioStream *stream_ = nullptr;
+ };
+ } // namespace grpp
+diff --git a/src/gles_renderer.cpp b/src/gles_renderer.cpp
+index 9ba194e..4c975a1 100644
+--- a/src/gles_renderer.cpp
++++ b/src/gles_renderer.cpp
+@@ -723,6 +723,14 @@ void GlesRenderer::present(const Canvas &sourceCanvas, const Assets &assets, boo
+     }
+     if (!capture.empty())
+         screenshot(capture);
++    if (grab_) { // Gridrunner Collection: the museum's picture
++        int w = 0, h = 0;
++        SDL_GetWindowSizeInPixels(window_, &w, &h);
++        grab_->resize(size_t(w) * h * 4);
++        glPixelStorei(GL_PACK_ALIGNMENT, 1);
++        glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, grab_->data());
++        grab_ = nullptr;
++    }
+ 
+     if (frameQueueLimit_) {
+         if (gpuFrames_.size() >= 128)
+diff --git a/src/gles_renderer.hpp b/src/gles_renderer.hpp
+index 7893d0e..2a00768 100644
+--- a/src/gles_renderer.hpp
++++ b/src/gles_renderer.hpp
+@@ -6,6 +6,7 @@
+ #include <deque>
+ #include <memory>
+ #include <string>
++#include <vector>
+ 
+ namespace grpp {
+ class BeamRenderer;
+@@ -29,6 +30,8 @@ class GlesRenderer {
+     bool frameReady();
+     bool windowChanged();
+     void screenshot(const std::filesystem::path &path);
++    // Gridrunner Collection: the next present's picture (RGBA, GL's rows bottom up) read into this before the swap.
++    void grab(std::vector<uint8_t> *into) { grab_ = into; }
+     const Viewport &viewport() const { return viewport_; }
+     const std::string &driver() const { return driver_; }
+     void reloadPages(const Assets &assets);
+@@ -39,6 +42,7 @@ class GlesRenderer {
+                       bool opaque, bool prescale);
+     void selectProgram(bool phosphor);
+     SDL_Window *window_ = nullptr;
++    std::vector<uint8_t> *grab_ = nullptr;
+     SDL_GLContext context_ = nullptr;
+     unsigned program_ = 0, buffer_ = 0, vao_ = 0, referenceTexture_ = 0;
+     unsigned plainProgram_ = 0, phosphorProgram_ = 0;
+diff --git a/src/main.cpp b/src/main.cpp
+index 5167b02..d26292c 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -20,6 +20,9 @@
+ #include <stdexcept>
+ #include <string>
+ #include <vector>
++#ifdef GRPP_MUSEUM
++#include "exhibit_link.h" // Gridrunner Collection: the museum's exhibit (its src/exhibit*)
++#endif
+ 
+ namespace {
+ using namespace grpp;
+@@ -50,6 +53,7 @@ struct Options {
+     bool windowed = false, hidden = false, startPaused = false, noSave = false, audio = true,
+          reference = false, help = false;
+     int frames = 0;
++    int exhibitPort = 0; // Gridrunner Collection: --exhibit=<port> - the museum is its display and pad
+     SessionMode mode = SessionMode::Frontend;
+ #ifdef GRPP_APP_CHECKS
+ #include "../tests/app_checks/fields.inc"
+@@ -128,6 +132,11 @@ Options options(int argc, char **argv) {
+             o.frames = std::stoi(value());
+         else if (arg == "--no-audio")
+             o.audio = false;
++        else if (arg.rfind("--exhibit=", 0) == 0) { // Gridrunner Collection: the museum (no window of its own)
++            o.exhibitPort = std::stoi(arg.substr(10));
++            o.hidden = true;
++        } else if (arg.rfind("--userdata=", 0) == 0) // ... its own saves, apart from the player's
++            o.saveDirectory = arg.substr(11);
+         else
+             throw std::runtime_error("Unknown argument: " + arg);
+     }
+@@ -248,8 +257,17 @@ int run(const Options &opt) {
+     // Finger input is handled directly; do not also synthesize mouse clicks.
+     SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
+     SDL_SetAppMetadata("Gridrunner++ Enhanced", "1.2.0", "org.llamasoft.grpp.enhanced");
++#ifdef GRPP_MUSEUM
++    exhibit::Link museum; // Gridrunner Collection: the museum's frames, pad and volume
++    if (!museum.Start(opt.exhibitPort))
++        return 0; // (asked for, and the museum never came)
++#endif
+     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD | (opt.audio ? SDL_INIT_AUDIO : 0)))
+         throw std::runtime_error(SDL_GetError());
++#ifdef GRPP_MUSEUM
++    museum.Ready();
++    std::vector<uint8_t> museumPicture, museumFlipped;
++#endif
+     AppLifecycle lifecycle;
+     struct SdlGuard {
+         ~SdlGuard() { SDL_Quit(); }
+@@ -1495,6 +1513,17 @@ int run(const Options &opt) {
+ #ifdef GRPP_APP_CHECKS
+         if (opt.cursorTest)
+             desktopMouse = {40, 60};
++#endif
++#ifdef GRPP_MUSEUM
++        if (museum.on) { // its next frame: the pad, the volume (the picture goes after present)
++            if (!museum.Tick()) {
++                running = false;
++                continue;
++            }
++            if (audio)
++                audio->setVolume(museum.Volume());
++            renderer.grab(&museumPicture);
++        }
+ #endif
+         s.draw();
+         const auto capture =
+@@ -1505,6 +1534,21 @@ int run(const Options &opt) {
+         renderer.present(s.canvas, s.assets, s.reference, true, s.aspect, capture, decorativeOffset,
+                          s.renderOrientation(), s.settings.expanded, s.playing(),
+                          softwareCursor ? &desktopMouse : nullptr);
++#ifdef GRPP_MUSEUM
++        if (museum.on && !museumPicture.empty()) { // the picture read before the swap: GL's rows bottom up
++            int w = 0, h = 0;
++            SDL_GetWindowSizeInPixels(window, &w, &h);
++            if (size_t(w) * h * 4 == museumPicture.size()) {
++                museumFlipped.resize(museumPicture.size());
++                for (int y = 0; y < h; ++y)
++                    std::copy_n(museumPicture.data() + size_t(h - 1 - y) * w * 4, size_t(w) * 4,
++                                museumFlipped.data() + size_t(y) * w * 4);
++                for (size_t i = 3; i < museumFlipped.size(); i += 4)
++                    museumFlipped[i] = 255;
++                exhibit::SendFrame(museumFlipped.data(), w, h, w * 4, 0);
++            }
++        }
++#endif
+         if (displayChangePending &&
+             (opt.hidden ||
+              ((SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) &&
+-- 
+2.55.0.windows.5
+
