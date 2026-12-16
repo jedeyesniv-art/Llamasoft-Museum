@@ -922,3 +922,22 @@ Entries are in the order they were in PLAN.md (newest work mostly first), each a
   screen (1.3 m). Played, R3 (Tab) goes round five views: the back of the room, the sofa, the cushion, up close with a
   rim of Neon (10% of the view's width each side), the screen alone (Neon's program asleep). --x=neonplay,viewN.
 
+## THE T3K ROOM'S 2000 MAKEOVER (2026-12-16, owner: "it's really boring right now")
+- A big widescreen CRT (a deep body, its back tapered) on a black AV stand; the silver DVD player on the shelf
+  underneath, its tray in a slot. A sofa with arms on the rug. Right of the TV a shelf of DVDs (below) and CDs
+  (above), a CD tower on the left - one MultiMesh of cases, their spines' colours. Discs lying about: two on the rug,
+  an open case, one on the side table by the sofa with Edge (on another magazine) and Tempest 3000's DVD case (its
+  cover art/panels/t3k.png). The owner: no Y2K calendar.
+- THE DISC: T3K isn't running till the disc is in - the TV shows the player's blue standby. A (by the TV): the
+  view dips to the player, the tray slides out, the disc comes up before the eyes (label to them), turns flat and
+  arcs down on to the tray, the tray takes it in - LOAD_SECONDS 2.6 (owner: no more than 3) - then Tempest 3000
+  starts and is played (the view to the screen; the standby blue till its first picture). The disc stays in: L3
+  and A again plays at once; leaving the tunnel's part takes it out (the game off).
+- Tests: --x=warp12,t3kload (the frames logged: 400 to 712 at 120 Hz).
+- THE GAME'S LIGHT (owner: "the room lights up with the game as well, but keep it on the tv"): three lamps just
+  before the screen take the colours of its picture's left, middle and right thirds (sampled 12 times a second,
+  GAME_LIGHT_GAIN 5: T3K is thin bright lines on black), eased; the room's own lamps go down to ROOM_DIM (15%) while
+  it's played and come back after. The game stays on the TV. --x=warp12,t3kload[,t3kback] logs the lamps.
+- ITS VIEWS: R3 (Tab) while Tempest 3000 is played goes round T3K_VIEWS - the screen (90% of the view, the start),
+  the screen with the room around it (68%), from the sofa, from the rug. --x=warp12,t3kload,t3kviewN.
+

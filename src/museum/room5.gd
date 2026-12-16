@@ -68,6 +68,16 @@ var vlm2: Exhibit
 var t3k: Exhibit
 var wall_mat: ShaderMaterial
 var tv_mat: StandardMaterial3D
+# The disc going in (A in the T3K room): load_t seconds into it (-1: not), the visitor's view when it began
+const LOAD_SECONDS := 2.6
+var load_t := -1.0
+var load_disc: Node3D
+var load_from := Transform3D.IDENTITY
+var tray: MeshInstance3D
+var tray_in := Vector3.ZERO           # the tray's middle, in
+var disc_in := false                  # the disc is in: Tempest 3000 runs (owner 2026-12-16: only once it has gone in -
+                                      # till then the TV shows the player's blue standby); out again on leaving the part
+const STANDBY := Color(0.03, 0.06, 0.32)
 var tube_lamps: Array[OmniLight3D] = []
 var music: AudioStreamPlayer
 var shutters: Array[MeshInstance3D] = []
@@ -89,6 +99,20 @@ var prompt := ""
 var fades := [0.0, 0.0, 0.0]         # each part's sound level (main.gd zone_k), TUBE POCKET GRID
 var frames := 0
 var tint := Color(0.5, 0.6, 0.1)     # the tunnel's light, from the VLM2's picture
+# The T3K room's light from the game: GAME_LIGHT_GAIN on the picture's thirds (mostly black, its webs bright); the
+# room's own lamps down to ROOM_DIM while it's played
+const GAME_LIGHT_GAIN := 5.0
+const ROOM_DIM := 0.15
+var room_lamps: Array[OmniLight3D] = []
+var room_lamp_energy: Array[float] = []
+var game_lamps: Array[OmniLight3D] = []
+var game_light: Array[Color] = []     # each third's light now (eased)
+var game_light_next := 0.0
+var room_k := 1.0                     # the room's lamps' level
+# Tempest 3000's views, R3 (Tab) while it's played (owner 2026-12-16; as Space Giraffe's): [name, the screen's share of
+# the view's width - or, 0, from a seat: its eye's height and its z from the room's middle]
+const T3K_VIEWS := [["the screen", 0.9], ["the screen, the room around it", 0.68], ["the sofa", 0.0, 1.1, 2.0], ["the rug", 0.0, 0.85, 0.25]]
+var t3k_view := 0
 var auto := ""
 
 
@@ -320,7 +344,10 @@ func _build_tube() -> void:
 		tube_lamps.append(_lamp(Vector3(tx0 + (k + 0.5) * TUBE_L / 5.0, TUBE_CY + TUBE_R - 0.5, ez), Color(0.6, 0.8, 0.2), 0.0, 7.0))
 
 
-# The T3K room: small and warm - a rug, a low sofa facing the TV on the north wall, the DVD player under it.
+# The T3K room (owner 2026-12-16: "a 2000 makeover"): a big widescreen CRT on an AV stand, the DVD player on its shelf
+# underneath; a sofa on a rug; a shelf of DVDs and CDs and a CD tower, some discs lying about out of their cases; a
+# side table by the sofa with Edge magazine and Tempest 3000's DVD case. A: the disc flies up in front of the
+# visitor, lands in the tray and slides in (LOAD_SECONDS), then the game is played.
 func _build_t3k_room() -> void:
 	var wall := _mat(Color(0.32, 0.22, 0.16))
 	var wood := _mat(Color(0.22, 0.13, 0.07), 0.6)
@@ -329,22 +356,42 @@ func _build_t3k_room() -> void:
 	_wall_x(r0, ez - ROOM_T.z / 2.0 - WALL, ez + ROOM_T.z / 2.0 + WALL, TUBE_CY + TUBE_R + 0.2, wall)
 	_wall_x(r1, ez - ROOM_P.z / 2.0 - WALL, ez + ROOM_P.z / 2.0 + WALL, ROOM_P.y, wall)
 	var mid := (r0 + WALL + r1) / 2.0
+	var back := ez - ROOM_T.z / 2.0
 	_slab(Vector3(mid - 1.2, 0, ez - 1.0), Vector3(mid + 1.2, 0.015, ez + 1.0), _mat(Color(0.35, 0.12, 0.1)))   # the rug
 	var sofa := _mat(Color(0.2, 0.25, 0.32), 0.95)
 	_slab(Vector3(mid - 1.0, 0, ez + 1.6), Vector3(mid + 1.0, 0.42, ez + 2.4), sofa)
 	_slab(Vector3(mid - 1.0, 0.42, ez + 2.15), Vector3(mid + 1.0, 0.85, ez + 2.45), sofa)
-	var black := _mat(Color(0.02, 0.02, 0.025), 0.4)
-	var back := ez - ROOM_T.z / 2.0
-	_slab(Vector3(mid - 0.6, 0, back + 0.05), Vector3(mid + 0.6, 0.5, back + 0.45), wood)   # the stand
-	_slab(Vector3(mid - 0.22, 0.5, back + 0.12), Vector3(mid + 0.22, 0.56, back + 0.4), black)   # the DVD player
-	_slab(Vector3(mid - 0.05, 0.5, back + 0.2), Vector3(mid + 0.05, 0.62, back + 0.26), black)   # the TV's foot
-	tv_at = Vector3(mid, 0.62 + T3K_TV.y / 2.0 + 0.04, back + 0.25)
-	_slab(tv_at + Vector3(-T3K_TV.x / 2.0 - 0.03, -T3K_TV.y / 2.0 - 0.03, -0.04), tv_at + Vector3(T3K_TV.x / 2.0 + 0.03, T3K_TV.y / 2.0 + 0.03, 0.0), black)
+	_slab(Vector3(mid - 1.15, 0, ez + 1.6), Vector3(mid - 1.0, 0.6, ez + 2.45), sofa)   # (its arms)
+	_slab(Vector3(mid + 1.0, 0, ez + 1.6), Vector3(mid + 1.15, 0.6, ez + 2.45), sofa)
+	# the AV stand: black ash, a top, a shelf low down, two sides
+	var ash := _mat(Color(0.05, 0.045, 0.045), 0.5)
+	var sd := Vector2(back + 0.03, back + 0.7)    # (its depth: z)
+	_slab(Vector3(mid - 0.65, 0.52, sd.x), Vector3(mid + 0.65, 0.56, sd.y), ash)
+	_slab(Vector3(mid - 0.65, 0.06, sd.x), Vector3(mid + 0.65, 0.09, sd.y), ash)
+	_slab(Vector3(mid - 0.65, 0, sd.x), Vector3(mid - 0.61, 0.52, sd.y), ash)
+	_slab(Vector3(mid + 0.61, 0, sd.x), Vector3(mid + 0.65, 0.52, sd.y), ash)
+	# the DVD player on the shelf: silver, a display, the tray (slides out toward the room)
+	var silver := _mat(Color(0.55, 0.56, 0.58), 0.35, 0.6)
+	var pf := sd.y - 0.08                         # (its front)
+	_slab(Vector3(mid - 0.215, 0.09, pf - 0.3), Vector3(mid + 0.215, 0.17, pf), silver)
+	_slab(Vector3(mid + 0.06, 0.12, pf), Vector3(mid + 0.18, 0.14, pf + 0.002), _mat(Color(0.1, 0.5, 0.9), 0.3))   # (the display)
+	var dark := _mat(Color(0.03, 0.03, 0.035), 0.3)
+	_slab(Vector3(mid - 0.19, 0.145, pf), Vector3(mid + 0.02, 0.158, pf + 0.002), dark)   # (the tray's slot)
+	tray_in = Vector3(mid - 0.085, 0.151, pf - 0.12)
+	tray = _slab(tray_in + Vector3(-0.1, -0.005, -0.12), tray_in + Vector3(0.1, 0.005, 0.12), dark)
+	# the CRT: a deep body, its back tapered; the glass at tv_at
+	var plastic := _mat(Color(0.07, 0.07, 0.075), 0.55)
+	var by := 0.56                                # (it stands on the top)
+	var bh := T3K_TV.y + 0.2
+	_slab(Vector3(mid - T3K_TV.x / 2.0 - 0.1, by, back + 0.33), Vector3(mid + T3K_TV.x / 2.0 + 0.1, by + bh, sd.y - 0.02), plastic)
+	_slab(Vector3(mid - T3K_TV.x / 2.0 + 0.05, by + 0.05, back + 0.06), Vector3(mid + T3K_TV.x / 2.0 - 0.05, by + bh - 0.06, back + 0.34), plastic)
+	_slab(Vector3(mid - 0.3, by + 0.02, sd.y - 0.02), Vector3(mid + 0.3, by + 0.06, sd.y - 0.01), _mat(Color(0.5, 0.5, 0.52), 0.4, 0.5))   # (its silver strip)
+	tv_at = Vector3(mid, by + 0.12 + T3K_TV.y / 2.0, sd.y - 0.012)
 	var glass := MeshInstance3D.new()
 	var q := QuadMesh.new()
 	q.size = T3K_TV
 	glass.mesh = q
-	glass.position = tv_at + Vector3(0, 0, 0.006)
+	glass.position = tv_at + Vector3(0, 0, 0.004)
 	glass.layers = LAYER
 	tv_mat = StandardMaterial3D.new()
 	tv_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -353,9 +400,180 @@ func _build_t3k_room() -> void:
 	glass.material_override = tv_mat
 	add_child(glass)
 	_screen(0, glass.position, 0.0, T3K_TV, tv_mat)
-	_lamp(Vector3(mid, ROOM_T.y - 0.4, ez + 0.3), Color(1.0, 0.72, 0.45), 1.2, 6.0)
-	_lamp(Vector3(r1 - 0.5, 1.4, ez + 2.0), Color(1.0, 0.6, 0.35), 0.5, 3.0)   # (a lamp in the corner)
-	_lamp(tv_at + Vector3(0, 0, 0.6), Color(0.4, 0.5, 1.0), 0.2, 2.5)   # (the TV's glow)
+	# the shelf of DVDs and CDs (right of the TV), a CD tower (left), discs lying about
+	_slab(Vector3(mid + 0.95, 0, back + 0.02), Vector3(mid + 2.05, 1.62, back + 0.04), wood)   # (its back)
+	for k in 5:
+		_slab(Vector3(mid + 0.95, k * 0.38 + 0.02, back + 0.02), Vector3(mid + 2.05, k * 0.38 + 0.05, back + 0.34), wood)
+	_slab(Vector3(mid + 0.93, 0, back + 0.02), Vector3(mid + 0.96, 1.62, back + 0.34), wood)
+	_slab(Vector3(mid + 2.04, 0, back + 0.02), Vector3(mid + 2.07, 1.62, back + 0.34), wood)
+	_slab(Vector3(mid - 1.75, 0, back + 0.05), Vector3(mid - 1.35, 1.15, back + 0.07), wood)   # (the tower's back)
+	_slab(Vector3(mid - 1.75, 0, back + 0.05), Vector3(mid - 1.72, 1.15, back + 0.22), wood)
+	_slab(Vector3(mid - 1.38, 0, back + 0.05), Vector3(mid - 1.35, 1.15, back + 0.22), wood)
+	_cases(mid, back)
+	# the side table by the sofa: Edge, Tempest 3000's case, a disc
+	var tx := mid - 1.5
+	var tz := ez + 1.95
+	_slab(Vector3(tx - 0.25, 0.47, tz - 0.25), Vector3(tx + 0.25, 0.5, tz + 0.25), wood)
+	_slab(Vector3(tx - 0.03, 0, tz - 0.03), Vector3(tx + 0.03, 0.47, tz + 0.03), wood)
+	_slab(Vector3(tx - 0.18, 0, tz - 0.18), Vector3(tx + 0.18, 0.02, tz + 0.18), wood)
+	var mag := _slab(Vector3(-0.115, 0, -0.15), Vector3(0.115, 0.004, 0.15), _mat(Color(0.75, 0.74, 0.7), 0.7))
+	mag.position = Vector3(tx - 0.02, 0.502, tz + 0.04)
+	mag.rotation.y = 0.35
+	var top := _slab(Vector3(-0.115, 0, -0.15), Vector3(0.115, 0.004, 0.15), _mat(Color(0.08, 0.08, 0.09), 0.6))
+	top.position = Vector3(tx + 0.03, 0.506, tz + 0.02)
+	top.rotation.y = 0.1
+	var edge := _label("EDGE", Vector3.ZERO, 0.0, 64)
+	edge.reparent(top, false)
+	edge.position = Vector3(0, 0.0025, -0.1)
+	edge.rotation = Vector3(-PI / 2.0, 0, 0)
+	edge.pixel_size = 0.0011
+	edge.modulate = Color(0.9, 0.15, 0.12)
+	edge.outline_size = 0
+	var case_ := _dvd_case(Vector3(tx + 0.08, 0.512, tz - 0.12), -0.4, true)
+	case_.rotation.x = 0.0
+	_disc(Vector3(tx - 0.16, 0.502, tz - 0.16), 0.0)
+	_disc(Vector3(mid - 0.35, 0.017, ez - 0.55), 0.0)            # (on the rug)
+	_disc(Vector3(mid + 0.5, 0.017, ez - 0.3), 0.0)
+	_open_case(Vector3(mid + 0.15, 0.016, ez - 0.75), 0.5)
+	room_lamps = [_lamp(Vector3(mid, ROOM_T.y - 0.4, ez + 0.3), Color(1.0, 0.72, 0.45), 1.2, 6.0),
+		_lamp(Vector3(r1 - 0.5, 1.4, ez + 2.0), Color(1.0, 0.6, 0.35), 0.9, 3.5),    # (a lamp in the corner)
+		_lamp(Vector3(mid - 1.7, 1.3, ez + 1.9), Color(1.0, 0.7, 0.45), 0.6, 2.5)]   # (a lamp over the side table)
+	for l in room_lamps: room_lamp_energy.append(l.light_energy)
+	_lamp(tv_at + Vector3(0, -0.5, 0.9), Color(0.4, 0.5, 1.0), 0.35, 2.5)   # (the TV's glow, on the stand and the player)
+	# the game's light (owner 2026-12-16: "the room lights up with the game ... but keep it on the tv"): the picture's
+	# left, middle and right thirds' colours, from just before the screen out into the room
+	for k in 3:
+		var l := _lamp(tv_at + Vector3((k - 1) * 0.75, 0.1, 0.55 if k == 1 else 0.35), Color(1, 1, 1), 0.0, 5.0 if k == 1 else 4.0)
+		l.omni_attenuation = 1.0
+		game_lamps.append(l)
+		game_light.append(Color(0, 0, 0))
+	# the disc that goes in (A): hidden until then
+	load_disc = _disc(Vector3.ZERO, 0.0)
+	load_disc.visible = false
+
+
+# The shelf's and the tower's cases: one MultiMesh (each a box, its colour its spine's), a few gaps and leaners.
+func _cases(mid: float, back: float) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2000
+	var xs: Array[Transform3D] = []
+	var cs: Array[Color] = []
+	var spines := [Color(0.05, 0.05, 0.06), Color(0.06, 0.06, 0.08), Color(0.7, 0.7, 0.72), Color(0.15, 0.2, 0.55),
+		Color(0.55, 0.1, 0.1), Color(0.1, 0.35, 0.15), Color(0.8, 0.6, 0.1), Color(0.35, 0.1, 0.4), Color(0.9, 0.9, 0.9)]
+	for k in 4:   # (the shelf's rows: DVDs below, CDs above)
+		var cd := k >= 2
+		var size := Vector3(0.01, 0.125, 0.142) if cd else Vector3(0.014, 0.19, 0.135)
+		var x := mid + 0.98
+		var y := k * 0.38 + 0.05
+		while x < mid + 2.0 - size.x:
+			if rng.randf() < 0.04: x += rng.randf_range(0.03, 0.12)   # (a gap)
+			var c: Color = spines[rng.randi() % spines.size()]
+			if cd: c = c.lerp(Color(0.6, 0.65, 0.7), 0.35)
+			xs.append(Transform3D(Basis.from_scale(size), Vector3(x + size.x / 2.0, y + size.y / 2.0, back + 0.05 + size.z / 2.0)))
+			cs.append(c)
+			x += size.x + 0.001
+	for k in 7:   # (the tower: CDs lying flat in its slots)
+		for n in 1:
+			if rng.randf() < 0.15: continue
+			var size := Vector3(0.142, 0.01, 0.125)
+			xs.append(Transform3D(Basis.from_scale(size), Vector3(mid - 1.55, 0.08 + k * 0.15, back + 0.07 + 0.065)))
+			cs.append((spines[rng.randi() % spines.size()] as Color).lerp(Color(0.6, 0.65, 0.7), 0.35))
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	var box := BoxMesh.new()
+	mm.mesh = box
+	mm.instance_count = xs.size()
+	for i in xs.size():
+		mm.set_instance_transform(i, xs[i])
+		mm.set_instance_color(i, cs[i])
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.roughness = 0.45
+	mi.material_override = m
+	mi.layers = LAYER
+	add_child(mi)
+
+
+# A disc (silver, its label up), lying flat at `at`.
+func _disc(at: Vector3, yaw: float) -> Node3D:
+	var n := Node3D.new()
+	n.position = at
+	n.rotation.y = yaw
+	var mi := MeshInstance3D.new()
+	var c := CylinderMesh.new()
+	c.top_radius = 0.06
+	c.bottom_radius = 0.06
+	c.height = 0.0012
+	c.radial_segments = 40
+	c.rings = 1
+	mi.mesh = c
+	mi.material_override = _mat(Color(0.8, 0.82, 0.86), 0.12, 0.9)
+	mi.position.y = 0.0006
+	mi.layers = LAYER
+	n.add_child(mi)
+	# its printed face (a rim of silver left), the silver hub, the hole
+	for ring in [[0.054, 0.0013, Color(0.55, 0.2, 0.75), 0.5, 0.0], [0.019, 0.0016, Color(0.8, 0.82, 0.86), 0.12, 0.9], [0.0075, 0.0019, Color(0.01, 0.01, 0.01), 0.9, 0.0]]:
+		var part := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = ring[0]
+		cm.bottom_radius = ring[0]
+		cm.height = 0.0004
+		cm.radial_segments = 40
+		cm.rings = 1
+		part.mesh = cm
+		part.material_override = _mat(ring[2], ring[3], ring[4])
+		part.position.y = ring[1]
+		part.layers = LAYER
+		n.add_child(part)
+	add_child(n)
+	return n
+
+
+# A DVD case lying flat (black keep case, 135 x 190 x 14 mm); `cover`: Tempest 3000's (art/panels/t3k.png) on top.
+func _dvd_case(at: Vector3, yaw: float, cover: bool) -> Node3D:
+	var n := Node3D.new()
+	n.position = at
+	n.rotation.y = yaw
+	add_child(n)
+	var body := _slab(Vector3(-0.0675, -0.007, -0.095), Vector3(0.0675, 0.007, 0.095), _mat(Color(0.03, 0.03, 0.035), 0.4))
+	body.reparent(n, false)
+	if cover:
+		var path := root.path_join("art/panels/t3k.png")
+		if FileAccess.file_exists(path):
+			var img := Image.load_from_file(path)
+			if img != null:
+				var art := MeshInstance3D.new()
+				var q := QuadMesh.new()
+				q.size = Vector2(0.13, 0.185)
+				art.mesh = q
+				var m := StandardMaterial3D.new()
+				m.albedo_texture = ImageTexture.create_from_image(img)
+				m.roughness = 0.3
+				art.material_override = m
+				art.rotation.x = -PI / 2.0
+				art.position.y = 0.0072
+				art.layers = LAYER
+				n.add_child(art)
+	return n
+
+
+# An open case on the floor (its two halves side by side, a disc in the right one).
+func _open_case(at: Vector3, yaw: float) -> void:
+	var n := Node3D.new()
+	n.position = at
+	n.rotation.y = yaw
+	add_child(n)
+	var black := _mat(Color(0.03, 0.03, 0.035), 0.4)
+	for side in [-1.0, 1.0]:
+		var h := _slab(Vector3(-0.0675, 0, -0.095), Vector3(0.0675, 0.004, 0.095), black)
+		h.reparent(n, false)
+		h.position = Vector3(side * 0.069, 0.002, 0)
+	var d := _disc(Vector3.ZERO, 0.0)
+	d.reparent(n, false)
+	d.position = Vector3(0.069, 0.004, 0)
 
 
 # A game's screen (games[i]): the glass's middle, the yaw that faces it, its size, its material (the picture on it
@@ -470,8 +688,10 @@ func allowed(p: Vector3) -> bool:
 	if p.x >= tx0 and p.x <= tx1 - 0.3 and dz < floor_half - 0.45: return true                         # the tunnel
 	if dz < DOOR.x / 2.0 - 0.3 and (absf(p.x - r0 - WALL / 2.0) < 0.6 or absf(p.x - r1 - WALL / 2.0) < 0.6 or absf(p.x - p1 - WALL / 2.0) < 0.6): return true   # the doorways
 	if p.x > r0 + WALL + 0.3 and p.x < r1 - 0.3 and dz < ROOM_T.z / 2.0 - 0.3:                          # the T3K room
-		if p.z < tv_at.z + 0.5 and absf(p.x - tv_at.x) < 0.9: return false                             # (the stand)
-		if p.z > ez + 1.4 and absf(p.x - tv_at.x) < 1.25: return false                                 # (the sofa)
+		if p.z < tv_at.z + 0.45 and absf(p.x - tv_at.x) < 0.95: return false                            # (the stand)
+		if p.z > ez + 1.35 and absf(p.x - tv_at.x) < 1.4: return false                                 # (the sofa)
+		if p.z > ez + 1.4 and absf(p.x - tv_at.x + 1.5) < 0.55: return false                           # (the side table)
+		if p.z < ez - ROOM_T.z / 2.0 + 0.7 and (p.x - tv_at.x > 0.6 or p.x - tv_at.x < -1.1): return false   # (the shelf, the tower)
 		return true
 	if p.x > p0 + 0.3 and p.x < p1 - 0.3 and dz < ROOM_P.z / 2.0 - 0.4: return true                    # the long room
 	if p.x > g0 + 0.3 and p.x < g1 - 0.6 and dz < ROOM_G.z / 2.0 - 0.4: return true                    # Gridrunner++'s
@@ -495,13 +715,28 @@ func light_part(l: Node3D) -> int:
 
 
 func busy() -> bool:
-	return played >= 0 or vlm_played
+	return played >= 0 or vlm_played or load_t >= 0.0
 
 
 # A game played: the view before its screen, the screen ~90% of the view (its height, or its width in a narrow view).
 func pose() -> Array:
 	if vlm_played: return vlm_pose
+	if load_t >= 0.0 and played < 0:   # (the disc going in: the eyes turned down to the tray - the player's on a low shelf)
+		var eye: Vector3 = main.player_pos + Vector3(0, main.EYE, 0)
+		var aim := tray_in + Vector3(0, 0.12, 0.12) - eye
+		return [eye, atan2(-aim.x, -aim.z), atan2(aim.y, Vector2(aim.x, aim.z).length())]
 	if played < 0: return [main.player_pos + Vector3(0, main.EYE, 0), main.yaw, main.pitch]
+	if played == 0 and t3k_view > 0:   # (Tempest 3000's other views)
+		var v: Array = T3K_VIEWS[t3k_view]
+		if float(v[1]) <= 0.0:
+			var eye := Vector3(tv_at.x, float(v[2]), ez + float(v[3]))
+			return [eye, 0.0, -atan2(eye.y - tv_at.y, eye.z - tv_at.z)]
+		var cam0: Camera3D = main.camera
+		var t0 := tan(deg_to_rad(cam0.fov) / 2.0)
+		var vs0: Vector2 = main.get_viewport().get_visible_rect().size
+		var fill := float(v[1])
+		var d0 := maxf(T3K_TV.y / (2.0 * fill * t0), T3K_TV.x / (2.0 * fill * t0 * vs0.x / maxf(1.0, vs0.y)))
+		return [tv_at + Vector3(0, 0, d0), 0.0, 0.0]
 	var g := games[played]
 	var size: Vector2 = g["size"]
 	if played == 3: size = GRID_SCREEN   # (Gridrunner++: its whole 16:9 once its sides are out)
@@ -518,6 +753,14 @@ func use(p: Vector3, _yaw: float, _pitch: float) -> bool:
 	if not visible or busy(): return false
 	if near_game >= 0:
 		var g := games[near_game]
+		if near_game == 0 and g["ok"] and load_disc != null and not disc_in:   # (Tempest 3000: the disc goes in first)
+			load_t = 0.0
+			load_from = main.camera.global_transform
+			stand_at = main.player_pos
+			stand_yaw = main.yaw
+			load_disc.visible = true
+			main._begin_move(0.9)
+			return true
 		if not g["ok"] or (g["ex"] as Exhibit).asleep: return false
 		_play(near_game)
 		return true
@@ -528,18 +771,28 @@ func use(p: Vector3, _yaw: float, _pitch: float) -> bool:
 	return false
 
 
+# R3 (Tab) while a game's played (main.gd): Tempest 3000's next view.
+func next_view() -> void:
+	if played != 0: return
+	t3k_view = (t3k_view + 1) % T3K_VIEWS.size()
+	main._say("Tempest 3000: " + T3K_VIEWS[t3k_view][0], 2.0)
+	main._begin_move(0.8)
+
+
 func put_down() -> void:
+	if load_t >= 0.0: return   # (the disc on its way: a moment)
 	if played >= 0: _play(-1)
 	if vlm_played: vlm_played = false
 
 
 # Play games[i] (-1: stop - back where the visitor stood).
 func _play(i: int) -> void:
-	if i >= 0:
+	if i >= 0 and load_t < 0.0:
 		stand_at = main.player_pos
 		stand_yaw = main.yaw
 	played = i
 	grid_open = i == 3   # (Gridrunner++: its sides out while it's played - the 16:9)
+	if i == 0: t3k_view = 0
 	if i < 0:
 		main.player_pos = stand_at
 		main.yaw = stand_yaw
@@ -583,12 +836,15 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 		var g := games[i]
 		var ex: Exhibit = g["ex"]
 		var fade: float = fades[int(g["part"]) - TUBE]
-		var on: bool = g["ok"] and zone == int(g["part"])
+		var on: bool = g["ok"] and zone == int(g["part"]) and (i != 0 or disc_in)
+		if i == 0 and zone != int(g["part"]): disc_in = false
 		if on and ex.asleep: ex.wake()
 		elif not on and not ex.asleep:
 			ex.sleep()
 			if played == i: _play(-1)
-		if ex.asleep: continue
+		if ex.asleep:
+			if i == 0: _standby(true)
+			continue
 		var this_one := played == i
 		ex.poll()
 		ex.volume = int(255.0 * fade) if this_one else 0
@@ -597,7 +853,8 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 			ex.lost = false
 			if this_one: _play(-1)
 		ex.receive(0)
-		if ex.pic_w > 0: (g["mat"] as StandardMaterial3D).albedo_color = Color(1, 1, 1)
+		if i == 0: _standby(ex.taken == 0)   # (the T3K TV: standby blue till the game's first picture)
+		elif ex.pic_w > 0: (g["mat"] as StandardMaterial3D).albedo_color = Color(1, 1, 1)
 	for l in tube_lamps:
 		l.light_color = tint
 		l.light_energy = lerpf(l.light_energy, 0.4 + 1.6 * tint.get_luminance() if vlm2.pic_w > 0 else 0.0, minf(1.0, delta * 4.0))
@@ -622,6 +879,8 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 	for i in shutters.size():
 		var side := -1.0 if i == 0 else 1.0
 		shutters[i].position.z = ez + side * (band / 2.0 + leaf / 2.0 + k * leaf)
+	_loading(delta)
+	_game_light(delta)
 	near_game = -1
 	var best := 1e9
 	for i in games.size():
@@ -635,13 +894,95 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 	near_walls = zone == TUBE and p.x > tx0 and p.x < tx1 and p.y < 1.2
 	prompt = ""
 	if vlm_played: prompt = "VLM2: Effect %d   (beat detection: %s)      D-pad left / right: the effect -1 / +1, up / down: -10 / +10      Back (Backspace): its menu      Click the left stick (E): stop" % [vlm_effect, ["off", "RAQ 1", "RAQ 2"][clampi(vlm_beat, 0, 2)]]
+	elif played == 0: prompt = "Tempest 3000 (%s)      Click the right stick (Tab): another view      Click the left stick (E): back" % T3K_VIEWS[t3k_view][0]
 	elif played >= 0: prompt = "%s      Click the left stick (E): back" % games[played]["name"]
 	elif near_game >= 0:
 		var g := games[near_game]
 		if not g["ok"]: prompt = "%s: not here yet - %s" % [g["name"], g["missing"]]
+		elif near_game == 0 and not disc_in: prompt = "Tempest 3000 on the Nuon (2000)      A (E, or a click): put the disc in"
 		elif (g["ex"] as Exhibit).pic_w <= 0: prompt = "%s: starting..." % g["name"]
 		else: prompt = "%s      A (E, or a click): play it" % g["name"]
 	elif near_walls: prompt = "VLM2 on the walls: Effect %d      A (E, or a click): play it" % vlm_effect
+
+
+# The disc going in (owner 2026-12-16: "a DVD smoothly flies up in front of us, lands in the DVD tray and slides into
+# the player, no more than 3 seconds"): the tray out (0 - 0.45 s); the disc from just before the eyes, label to them,
+# turning flat, over in an arc to the tray (0.1 - 1.7), down on to it (- 1.85); the tray in with it (1.85 - 2.35);
+# at LOAD_SECONDS the disc is in: Tempest 3000 starts, and is played (the view's move to the screen).
+func _loading(delta: float) -> void:
+	if load_t < 0.0: return
+	load_t += delta
+	var t := load_t
+	var out := smoothstep(0.0, 0.45, t) * (1.0 - smoothstep(1.85, 2.35, t))
+	tray.position = tray_in + Vector3(0, 0, 0.2 * out)
+	var on_tray := to_local(to_global(tray.position)) + Vector3(0, 0.006, 0)
+	var fwd := -load_from.basis.z
+	var start := to_local(load_from.origin + fwd * 0.45 - load_from.basis.y * 0.08)
+	var a := smoothstep(0.1, 1.7, t)
+	var above := on_tray + Vector3(0, 0.05, 0)
+	var ctrl := (start + above) / 2.0 + Vector3(0, 0.25, 0)
+	var pos := start.lerp(ctrl, a).lerp(ctrl.lerp(above, a), a)
+	if t > 1.7: pos = above.lerp(on_tray, smoothstep(1.7, 1.85, t))
+	if t > 1.85: pos = on_tray
+	var facing := Quaternion(Vector3.UP, (-fwd).normalized())
+	# (flat by the end of the arc: `a` runs 0 .. 1 - the old smoothstep(0.1, 1.5, a) never got there, so the disc came
+	# down tilted and its edge stood out of the player's top)
+	var q := facing.slerp(Quaternion.IDENTITY, smoothstep(0.0, 0.85, a))
+	q = q * Quaternion(Vector3.UP, (1.0 - a) * 6.0)
+	if t >= 1.7: q = Quaternion.IDENTITY
+	load_disc.position = pos
+	load_disc.quaternion = q
+	load_disc.scale = Vector3.ONE * smoothstep(0.0, 0.12, t)
+	if t >= LOAD_SECONDS:   # (in: the game starts, and is played - the view to the screen)
+		if main.tries.has("t3kload"): print("t3kload: the disc in at frame %d" % frames)
+		load_t = -1.0
+		load_disc.visible = false
+		tray.position = tray_in
+		disc_in = true
+		_play(0)
+
+
+# The game's light in the T3K room: its picture's thirds sampled ~12 times a second (a grid of points: the webs are thin
+# and bright on black, so the mean, strongly gained), eased; the room's lamps dimmed while it's played.
+func _game_light(delta: float) -> void:
+	if game_lamps.is_empty(): return
+	var ex: Exhibit = games[0]["ex"]
+	var running := not ex.asleep and ex.taken > 0 and ex.picture_image != null and ex.pic_w > 0
+	var want: Array[Color] = [Color(0, 0, 0), Color(0, 0, 0), Color(0, 0, 0)]
+	if running:
+		game_light_next -= delta
+		if game_light_next <= 0.0:
+			game_light_next = 1.0 / 12.0
+			var img: Image = ex.picture_image
+			var w := img.get_width()
+			var h := img.get_height()
+			for k in 3:
+				var sum := Color(0, 0, 0)
+				for i in 8:
+					for j in 9:
+						sum += img.get_pixel(clampi(int((k + (i + 0.5) / 8.0) * w / 3.0), 0, w - 1), clampi(int((j + 0.5) * h / 9.0), 0, h - 1))
+				want[k] = sum / 72.0
+		else:
+			want = game_light
+	for k in 3:
+		game_light[k] = game_light[k].lerp(want[k], minf(1.0, delta * 10.0))
+		var c: Color = game_light[k]
+		var m := maxf(c.r, maxf(c.g, c.b))
+		var l := game_lamps[k]
+		l.light_color = Color(c.r / m, c.g / m, c.b / m) if m > 0.004 else Color(1, 1, 1)
+		l.light_energy = minf(2.0, m * GAME_LIGHT_GAIN * (1.3 if k == 1 else 1.0))
+	room_k = move_toward(room_k, ROOM_DIM if played == 0 else 1.0, delta / 1.2)
+	for i in room_lamps.size(): room_lamps[i].light_energy = room_lamp_energy[i] * room_k
+
+
+# The T3K TV: the DVD player's blue standby (no disc, or the game not yet up), else the game's picture.
+func _standby(on: bool) -> void:
+	if on:
+		tv_mat.albedo_texture = null
+		tv_mat.albedo_color = STANDBY
+	elif tv_mat.albedo_texture == null:
+		tv_mat.albedo_texture = t3k.picture
+		tv_mat.albedo_color = Color(1, 1, 1)
 
 
 # The tunnel's light: the VLM2 picture's colour, a few points of it.
@@ -663,6 +1004,19 @@ func _tint() -> void:
 func _tests() -> void:
 	for i in games.size():   # (tests: --x=play0 .. play3 - that game played at frame 400 (warp to its room first))
 		if main.tries.has("play%d" % i) and frames == 400: _play(i)
+	if main.tries.has("t3kback") and frames == 1100: put_down()
+	for v in range(1, T3K_VIEWS.size()):   # (tests: --x=warp12,t3kload,t3kviewN - R3 N times at frame 900)
+		if main.tries.has("t3kview%d" % v) and frames == 900:
+			for k in v: next_view()   # (tests: after t3kload, back from the TV: the game's light on the room)
+	if main.tries.has("t3kload") and frames % 100 == 0 and frames > 700: print("t3kload: frame %d the game's light %s, the room's %.2f" % [frames, game_lamps.map(func(l: OmniLight3D) -> String: return "%.2f" % l.light_energy), room_k])
+	if main.tries.has("t3kload") and frames == 400:   # (tests: the disc going in, from where the visitor stands)
+		load_t = 0.0
+		load_from = main.camera.global_transform
+		stand_at = main.player_pos
+		stand_yaw = main.yaw
+		load_disc.visible = true
+		main._begin_move(0.9)
+		print("t3kload: started at frame %d" % frames)
 	if main.tries.has("gridopen") and frames == 300: grid_open = true
 	if main.tries.has("vlmplay") and frames == 300:   # (tests: the VLM2 played, the effect stepped on by the museum's pad)
 		near_walls = true
