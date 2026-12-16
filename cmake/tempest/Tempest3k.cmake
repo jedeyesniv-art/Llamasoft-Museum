@@ -1,6 +1,6 @@
 # The reconstructed game is ordinary native C++ and uses the collection's GPU
 # renderer. The disc supplies original data; no Nuance DLL or BIOS is loaded.
-add_executable(t3k WIN32 src/tempest/t3k_main.cpp
+add_executable(t3k WIN32 src/exhibit.cpp src/tempest/t3k_main.cpp
   src/tempest/t3k_runtime/native_frame_integration.cpp src/tempest/t3k_runtime/native_frame_platform.cpp
   src/tempest/t3k_runtime/native_renderer_bridge.cpp src/tempest/t3k_runtime/disc_image.cpp
   src/tempest/t3k_runtime/stb_vorbis.c
@@ -8,7 +8,7 @@ add_executable(t3k WIN32 src/tempest/t3k_main.cpp
   src/tempest/volume.cpp src/tempest/audio_pace.cpp src/tempest/runlog.cpp src/tempest/settings.cpp src/tempest/menu.cpp src/tempest/pixfont.cpp
   src/tempest/controls.cpp src/tempest/pads.cpp src/tempest/crt.cpp src/tempest/crt_menu.cpp res/tempest/t2k.rc)
 target_compile_definitions(t3k PRIVATE _CRT_SECURE_NO_WARNINGS _USE_MATH_DEFINES)
-target_link_libraries(t3k PRIVATE SDL3::SDL3-static)
+target_link_libraries(t3k PRIVATE SDL3::SDL3-static ws2_32)
 if(WIN32)
   target_link_libraries(t3k PRIVATE winmm)
 endif()

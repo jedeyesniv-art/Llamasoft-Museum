@@ -28,7 +28,7 @@ add_library(t2kn_vlm STATIC src/tempest/vlm/vlm_cart.cpp src/tempest/vlm/vlm_bet
 target_include_directories(t2kn_vlm PUBLIC "${CMAKE_SOURCE_DIR}/src/tempest/vlm")
 target_compile_definitions(t2kn_vlm PRIVATE _CRT_SECURE_NO_WARNINGS _USE_MATH_DEFINES)
 
-add_executable(t2k_native WIN32 src/tempest/t2k_runtime/app/collection/main.cpp src/tempest/t2k_runtime/app/collection/collection_menu.cpp
+add_executable(t2k_native WIN32 src/exhibit.cpp src/tempest/t2k_runtime/app/collection/main.cpp src/tempest/t2k_runtime/app/collection/collection_menu.cpp
   src/tempest/t2k_runtime/app/collection/collection_crt.cpp
   src/tempest/settings.cpp src/tempest/volume.cpp src/tempest/runlog.cpp src/tempest/menu.cpp src/tempest/pixfont.cpp src/tempest/controls.cpp src/tempest/pads.cpp
   src/tempest/crt_menu.cpp res/tempest/t2k.rc)
@@ -43,7 +43,7 @@ endif()
 target_include_directories(t2k_native PRIVATE "${CMAKE_SOURCE_DIR}/src/tempest/t2k_runtime/app/collection"
   "${CMAKE_SOURCE_DIR}/src/tempest/t2k_runtime/app" "${CMAKE_SOURCE_DIR}/src/tempest" "${CMAKE_BINARY_DIR}/t2kn_generated")
 target_compile_definitions(t2k_native PRIVATE _CRT_SECURE_NO_WARNINGS _USE_MATH_DEFINES)
-target_link_libraries(t2k_native PRIVATE t2kn_game t2kn_vlm SDL3::SDL3-static)
+target_link_libraries(t2k_native PRIVATE t2kn_game t2kn_vlm SDL3::SDL3-static ws2_32)
 if(WIN32)
   target_link_libraries(t2k_native PRIVATE d3d11 d3dcompiler winmm)
   # Microsoft's redistributable shader compiler beside the exe under its own name (app/shader_compiler.h: under

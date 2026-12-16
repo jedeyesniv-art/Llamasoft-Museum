@@ -31,6 +31,7 @@
 #include <string>
 #include <vector>
 
+#include "../../exhibit_link.h"
 #include "controls.h"
 #include "crt.h"
 #include "d2k.h"
@@ -268,6 +269,8 @@ const char* kSettingsHeader = "# Defender 2000 (d2k.exe) settings. Edit while th
 int main(int argc, char** argv) {
   std::string rom, wav, userdata;
   bool headless = false;
+  int exhibit_port = 0;   // --exhibit=PORT: the museum is the display and the pad (src/exhibit_link.h)
+  exhibit::Link museum;
   int frames = 600;
   std::vector<Shot> shots;
   std::vector<Press> presses;
@@ -295,6 +298,7 @@ int main(int argc, char** argv) {
     std::string a = argv[i];
     auto val = [&](const char* p) { return a.substr(std::strlen(p)); };
     if (a == "--headless") headless = true;
+    else if (a.rfind("--exhibit=", 0) == 0) exhibit_port = std::atoi(val("--exhibit=").c_str());
     else if (a.rfind("--frames=", 0) == 0) frames = std::atoi(val("--frames=").c_str());
     else if (a.rfind("--winsize=", 0) == 0) {
       auto v = val("--winsize="); auto c = v.find('x');
@@ -361,6 +365,10 @@ int main(int argc, char** argv) {
     } else if (a[0] != '-') rom = a;
   }
 
+  if (!museum.Start(exhibit_port)) {
+    std::fprintf(stderr, "exhibit: nobody came to port %d\n", exhibit_port);
+    return 1;
+  }
   if (!SDL_Init(headless ? 0 : (SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD))) {
     std::fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
     return 1;
@@ -477,16 +485,18 @@ int main(int argc, char** argv) {
   }
 
   // (The window's icon: the exe's own, res/d2k.rc.)
-  SDL_Window* win = SDL_CreateWindow("Defender 2000", win_w, win_h, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+  SDL_Window* win = SDL_CreateWindow("Defender 2000", win_w, win_h, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY |
+                                                                   museum.WindowFlags());
+  museum.Ready();
   // SDL's GPU renderer (D3D12) for the CRT shaders; the default renderer if it isn't available (no CRT then).
   crt::SetPsyDefaults(0.3, 0.1);   // (the owner's tuning for Defender 2000, 2026-12-14; the shared crt's otherwise)
   SDL_Renderer* ren = crt::CreateRenderer(win);
   // fullscreen once the renderer exists (owner 2026-12-14: it never started fullscreen - set before the GPU renderer
   // was made on the window, it was lost; retro8 / sgr.exe / llamatron.exe set it after)
-  if (settings::Num("fullscreen", fullscreen_default) != 0) SDL_SetWindowFullscreen(win, true);
+  if (settings::Num("fullscreen", fullscreen_default) != 0 && !museum.on) SDL_SetWindowFullscreen(win, true);
   if (ren && !crt::Init(ren)) std::fprintf(stderr, "crt: unavailable on renderer %s\n", SDL_GetRendererName(ren));
   SDL_HideCursor();
-  SDL_SetRenderVSync(ren, novsync ? 0 : 1);
+  SDL_SetRenderVSync(ren, novsync || museum.on ? 0 : 1);   // (the museum's ticks are the vsync)
   SDL_Texture* tex = nullptr;
   unsigned tw = 0, th = 0;
   // Sharp bilinear (the emulated picture): scaled up k times with nearest into `big`, then fitted with linear
@@ -519,6 +529,7 @@ int main(int argc, char** argv) {
   double pace_t = 0;
   sampler::Start();   // (test: D2K_SAMPLE=<file>)
   while (running) {
+    if (!museum.Tick()) break;   // (an exhibit: the museum's refresh and its pad; it has gone: so do we)
     // Frame rate (setting frame_cap: 0 = the display's, 60 = at most 60 pictures a second - less work, e.g. the Steam
     // Deck at 90 Hz). Slots on a fixed 60 Hz grid; each picture goes to the first refresh after its slot (on 90 Hz:
     // one, then two refreshes - 60 on average, never sliding to 45). The picture is drawn for the time it is shown
@@ -816,6 +827,7 @@ int main(int argc, char** argv) {
     perf_t2 = SDL_GetTicksNS();
     perf::Add("crt + menu", perf_t2 - perf_crt);
     perf::Add("compose", perf_t2 - perf_t1);
+    museum.Send(ren);
     SDL_RenderPresent(ren);
     {
       const uint64_t t3 = SDL_GetTicksNS();

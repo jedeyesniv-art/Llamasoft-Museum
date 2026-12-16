@@ -29,6 +29,7 @@
 #include <string>
 #include <vector>
 
+#include "../exhibit_link.h"   // (THE MUSEUM: this repo's addition)
 #include "controls.h"
 #include "crt_menu.h"
 #include "pads.h"
@@ -270,6 +271,10 @@ void RunAhead(int n, const host::Input& in, const t2k::Pad& tp) {
 }
 
 int main(int argc, char** argv) {
+  // THE MUSEUM (this repo's addition 2026-12-15, not in the original collection - keep it through a sync):
+  // --exhibit=PORT: the museum (src/museum) is the display and the pad (src/exhibit_link.h).
+  int exhibit_port = 0;
+  exhibit::Link museum;
   std::string rom, wav, userdata = "userdata";
   bool userdata_given = false;
   bool headless = false;
@@ -306,6 +311,7 @@ int main(int argc, char** argv) {
     std::string a = argv[i];
     auto val = [&](const char* p) { return a.substr(std::strlen(p)); };
     if (a == "--headless") headless = true;
+    else if (a.rfind("--exhibit=", 0) == 0) exhibit_port = std::atoi(a.c_str() + 10);
     else if (a.rfind("--frames=", 0) == 0) frames = std::atoi(val("--frames=").c_str());
     else if (a.rfind("--runahead=", 0) == 0) runahead = std::atoi(val("--runahead=").c_str());
     else if (a.rfind("--winsize=", 0) == 0) {
@@ -408,6 +414,7 @@ int main(int argc, char** argv) {
     } else if (a[0] != '-') rom = a;
   }
 
+  if (!museum.Start(exhibit_port)) return 1;   // (nobody came)
   if (!SDL_Init(headless ? 0 : (SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD))) {
     std::fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
     return 1;
@@ -571,19 +578,20 @@ int main(int argc, char** argv) {
     return 0;
   }
 
-  SDL_Window* win = SDL_CreateWindow("Tempest 2000", win_w, win_h, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+  SDL_Window* win = SDL_CreateWindow("Tempest 2000", win_w, win_h, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | museum.WindowFlags());
+  museum.Ready();
   if (win) {   // the claw-ship icon (the exe carries it too: res/t2k.rc)
     if (SDL_Surface* icon = SDL_CreateSurfaceFrom(64, 64, SDL_PIXELFORMAT_ABGR8888, (void*)k_icon_rgba, 64 * 4)) {
       SDL_SetWindowIcon(win, icon);
       SDL_DestroySurface(icon);
     }
   }
-  if (settings::Num("fullscreen", 1) != 0 && !winsize_given) SDL_SetWindowFullscreen(win, true);
+  if (settings::Num("fullscreen", 1) != 0 && !winsize_given && !museum.on) SDL_SetWindowFullscreen(win, true);
   // SDL's GPU renderer (D3D12) for the CRT shaders; the default renderer if it isn't available (no CRT then).
   SDL_Renderer* ren = crt::CreateRenderer(win);
   if (ren && !crt::Init(ren)) std::fprintf(stderr, "crt: unavailable on renderer %s\n", SDL_GetRendererName(ren));
   SDL_HideCursor();
-  SDL_SetRenderVSync(ren, novsync ? 0 : 1);
+  SDL_SetRenderVSync(ren, novsync || museum.on ? 0 : 1);
   SDL_Texture* tex = nullptr;
   unsigned tw = 0, th = 0;
   // Sharp bilinear: the picture scaled up k times with nearest into `big`, then fitted with linear filtering, so
@@ -621,6 +629,7 @@ int main(int argc, char** argv) {
   uint64_t pace_draw = 0;
   double pace_t = 0;
   while (running) {
+    if (!museum.Tick()) break;   // (THE MUSEUM: its refresh and its pad)
     // Frame rate (setting frame_cap: 0 = the display's, 60 = at most 60 pictures a second - less work, e.g. the Steam
     // Deck at 90 Hz). Slots on a fixed 60 Hz grid; each picture goes to the first refresh after its slot (on 90 Hz:
     // one, then two refreshes - 60 on average, never sliding to 45). The picture is drawn for the time it is shown
@@ -1140,6 +1149,7 @@ int main(int argc, char** argv) {
     perf_t2 = SDL_GetTicksNS();
     perf::Add("crt + menu", perf_t2 - perf_crt);
     perf::Add("compose", perf_t2 - perf_t1);
+    museum.Send(ren);   // (THE MUSEUM)
     SDL_RenderPresent(ren);
     {
       const uint64_t t3 = SDL_GetTicksNS();

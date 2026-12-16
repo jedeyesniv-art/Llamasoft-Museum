@@ -1,3 +1,4 @@
+#include "../../../../exhibit_link.h"   // (THE MUSEUM: this repo's addition, --exhibit=PORT; keep it through a sync)
 #include "collection_window.h"
 #include "../../game/level_memory.h"
 #include "runlog.h"
@@ -63,6 +64,7 @@ void do_state(menu::Action action,CartridgeRuntime& game,Collection& host,const 
 }
 }
 int main(int argc,char** argv){
+    if(!exhibit::TheLink().Start(exhibit::PortFromArgs(argc,argv)))return 1;   // (THE MUSEUM: nobody came)
     try{
         const fs::path base=fs::u8path(SDL_GetBasePath());
         fs::path file,userdata=base/"userdata";
@@ -73,6 +75,7 @@ int main(int argc,char** argv){
             if(arg=="--from-launcher")launcher=true;
             else if(arg.starts_with("--userdata="))userdata=fs::u8path(arg.substr(11));
             else if(arg.starts_with("--quit-after="))quit_after=std::atof(arg.c_str()+13);
+            else if(arg.starts_with("--exhibit=")){}   // (THE MUSEUM: read first, above)
             else if(arg=="--t2500")t2k_vlm::tempest2500=true;   // (collection) TEMPEST 2500: the light synth mode
             else if(file.empty() && !arg.starts_with("--"))file=fs::u8path(arg);
             else throw std::runtime_error("Usage: t2k [cartridge.jag] [--from-launcher] [--userdata=folder] [--t2500]");
@@ -104,9 +107,9 @@ int main(int argc,char** argv){
         Collection host;host.open(region);
         t2k_menu::Install(launcher,host.Window::enhanced_graphics(),t2k_vlm::tempest2500);
         if(t2k_vlm::tempest2500)SDL_SetWindowTitle(host.window,"Tempest 2500");
-        if(settings::Num("fullscreen",0))require(SDL_SetWindowFullscreen(host.window,true));
+        if(settings::Num("fullscreen",0)&&!exhibit::TheLink().on)require(SDL_SetWindowFullscreen(host.window,true));
         host.use_monitor_clock();
-        SDL_SetRenderVSync(host.renderer,std::getenv("T2KN_NO_VSYNC_TEST")?0:1);
+        SDL_SetRenderVSync(host.renderer,std::getenv("T2KN_NO_VSYNC_TEST")||exhibit::TheLink().on?0:1);
         // (collection) tests: T2KN_WINDOW=WxH, the window's size; T2KN_WINSHOT=N:file.bmp,...
         if(const char* s=std::getenv("T2KN_WINDOW")){
             int w=0,h=0;if(std::sscanf(s,"%dx%d",&w,&h)==2)SDL_SetWindowSize(host.window,w,h);

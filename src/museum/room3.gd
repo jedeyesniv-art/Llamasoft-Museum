@@ -809,6 +809,13 @@ func update(delta: float, p: Vector3, yaw: float, pitch: float, pad: Array, hz: 
 			if t > 1.3 and st.asleep:   # (the disk is in: the machine starts)
 				st.program = DISKS[hand][2]
 				st.program_args = PackedStringArray(DISKS[hand][3])
+				# (tests: any program on the monitor - MUSEUM_TEST_PROGRAM=tempest/t2k.exe|its argument|... - a new
+				# exhibit link tried in the museum before it has a room)
+				var other := OS.get_environment("MUSEUM_TEST_PROGRAM")
+				if other != "":
+					var parts := other.split("|")
+					st.program = parts[0]
+					st.program_args = parts.slice(1)
 				st_mat.set_shader_parameter("gain", 1.3)
 				st.wake()
 			if not st.asleep and st.taken > 4: at = At.PLAY

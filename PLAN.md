@@ -208,6 +208,43 @@
   WALL_GAMES - Gridrunner VIC-20 (first), C64, Atari 8-bit, Matrix VIC-20, C64, C16 - through Screen's versions
   (links on 47810 +; _wall_changed after each X: the link, the crop, the floor's mirror). Each has its measured crop (WALL_CROPS, from the game's own pictures: --x=walldump with --auto-play --wall=<id>); the five others use their picture edge to edge, so a thin black band stays at the sides. Films: 30 s scripted placeholders; Matrix C16's sound ran dry 79 times while recording (to look at). The panel
   years for the Atari and the Matrix versions are guesses. Checked in pictures (--x=nextver at the wall's mark).
+- SPIKE 1 DONE (2026-12-16): THE SHARED LINK, src/exhibit_link.h (header only; exhibit::Link). The museum's pad is the
+  program's ONLY controller: a virtual pad (exhibit_pad.h, VID/PID 1209/4D55) and
+  SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT for every real one - so a program needs NO input code for the museum:
+  its game and its Back menu read the pad as any pad. Per program: Start(port) before SDL_Init, Ready(), WindowFlags()
+  (hidden), vsync off, Tick() at the frame's top, Send(ren) before the present, + src/exhibit.cpp and ws2_32 in its
+  build. Where the present sits deep in classes: exhibit::TheLink(), PortFromArgs(argc, argv), AfterPresent().
+  IN: d2k.exe, tempest\t2k.exe, txk.exe, t3k.exe (its menu loop too: native_live_host.h), t2k_native.exe
+  (desktop_window.h), lightsynth\vlm.exe, vlm2.exe - all marked THE MUSEUM (Tempest / Lightsynth: not in their
+  originals, keep through a sync). Each tried with tools/exhibit_try.py (plays the museum's side without it: ticks
+  with scripted presses, pictures to PNG) - 60 pictures a second, game + Back menu seen; TxK and T3K seen on the
+  bedroom's monitor (MUSEUM_TEST_PROGRAM=tempest/txk.exe|args: any program on that monitor, room3.gd).
+  NOT DONE: Neon (its own 10-minute build: with spike 3), the three older links (llamatron, sgr, tripatron keep their
+  hand-made copies - they work), the tick's volume (these programs play at their own level; each has a volume.cpp
+  Gain() to scale), a real pad plugged in while one of these runs (the ignore hint is untested with one).
+- THE NEXT SPIKES (owner 2026-12-15: worked out on Fable, the rooms then built on Opus). Proposed order:
+  1. THE LINK FOR EVERY PROGRAM: the pattern now copied in llamatron / sgr / tripatron (tick -> virtual pad -> pace ->
+     read back -> SendFrame, hidden window) made ONE helper beside src/exhibit.* and src/exhibit_pad.h, then added to
+     t2k.exe (src/tempest/main.cpp), t3k.exe, txk.exe, t2k_native.exe, d2k.exe, vlm.exe, vlm2.exe, neon (flat). All
+     present through SDL_RenderPresent (the Lightshow's show_frames::Publish sits at the same spot in the synths).
+     Tempest / Lightsynth are synced from their originals: THE MUSEUM marks, a few lines each. Steam helpers (TxK PC,
+     Space Giraffe, T4K: Present hooks in others' programs) left for later.
+  2. THE VLM IN DEPTH (the Jaguar hall's set piece): the native VLM (vlm_frame / vlm_blit) draws each frame as echo +
+     feedback of the last picture, then the live marks. Take the live marks alone each frame (the screen after the
+     live run minus the screen before it) as a second picture on the link; the museum keeps the last ~64 as slices
+     in depth, newest nearest - the feedback's zoom becomes real distance, its turn a twist along the stack.
+     Slices as alpha textures first (cheap), points for the bright pixels if it wants more body. Open: its music
+     (the synths listen to what the PC plays: the museum's own sound would drive it).
+  3. NEON AS A CLOUD: native Neon draws through one layer (neon\NATIVE.md, GX: 32-byte vertices with 3D positions,
+     matrices, 38 textures, 27 pixel shaders, blend ONE + ONE only). Send each frame's draw list, not its picture;
+     the museum draws it additive in the room with OUR camera inside it. To solve: points and lines are widened to
+     screen-facing quads in GX (take them before that), the feedback passes are screen-space (replace with the last
+     frames' geometry fading), the shaders used by the chosen presets rewritten for Godot. Fallback: its flat picture
+     on the inside of a dome.
+  4. THE HELD DEVICE: the link out of our touchHLE (a new patch: read the frame at gles present_frame, the museum's
+     pad as a virtual pad), then the iPad in the hands (Museum\models\ipad_2.glb, turning for portrait / landscape);
+     the same code holds the Vita for TxK (ps_vita.glb, its screen = inner_screen_MAT).
+  VLM-2: flat, a big screen (step 1 covers it; needs the Nuon firmware as now).
 - EVERY GAME'S BACK MENU in the museum (owner 2026-12-15): Back (Backspace) while playing opens the game's own settings
   menu in its picture, worked with the museum's pad. retro8 had it already (its virtual pad; the whole window is sent).
   llamatron / sgr / tripatron: src/exhibit_pad.h (exhibit::VirtualPad - an SDL virtual pad fed from the tick, for menus

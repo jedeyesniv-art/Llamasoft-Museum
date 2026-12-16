@@ -35,6 +35,7 @@
 #ifndef _WIN32
 #include "show_frames.h"   // (the macOS Lightshow: our frames to the launcher)
 #endif
+#include "../exhibit_link.h"   // (THE MUSEUM: this repo's addition)
 #include "platform.h"
 #include "controls.h"
 #include "menu.h"
@@ -145,6 +146,10 @@ Look ReadLook() {
 }  // namespace
 
 int main(int argc, char** argv) {
+  // THE MUSEUM (this repo's addition 2026-12-15, not in the original collection - keep it through a sync):
+  // --exhibit=PORT: the museum (src/museum) is the display and the pad (src/exhibit_link.h).
+  int exhibit_port = 0;
+  exhibit::Link museum;
   std::string firmware, music_file, userdata, v;
   bool headless = false, from_launcher = false;
   int frames = -1, effect = -1, hd_w = 0, hd_h = 0, win_w = 0, win_h = 0, menu_frame = -1;
@@ -162,6 +167,7 @@ int main(int argc, char** argv) {
     if (Arg(argv[i], "--firmware", v)) firmware = v;
     else if (Arg(argv[i], "--music", v)) music_file = v;
     else if (Arg(argv[i], "--headless", v)) headless = true;
+    else if (Arg(argv[i], "--exhibit", v)) exhibit_port = std::atoi(v.c_str());
     else if (Arg(argv[i], "--frames", v)) frames = atoi(v.c_str());
     else if (Arg(argv[i], "--effect", v)) effect = atoi(v.c_str());
     else if (Arg(argv[i], "--hd-cpu", v)) hd_cpu = true;
@@ -300,6 +306,7 @@ int main(int argc, char** argv) {
   // SDL's own messages (the GPU's errors among them) into our stderr - the log, from the launcher
   SDL_SetLogOutputFunction(
       [](void*, int, SDL_LogPriority, const char* m) { fprintf(stderr, "SDL: %s\n", m); }, nullptr);
+  if (!museum.Start(exhibit_port)) return 1;   // (nobody came)
   if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) return 1;
   const fs::path udir = userdata.empty() ? ExeDir() / "userdata" : fs::absolute(fs::u8path(userdata));
   fs::create_directories(udir);
@@ -316,7 +323,7 @@ int main(int argc, char** argv) {
   const bool test_window = win_w > 0 && win_h > 0;
   const bool placed = show_x != INT_MIN;
   SDL_Window* win = SDL_CreateWindow("VLM-2", test_window ? win_w : 1280, test_window ? win_h : 720,
-                                     SDL_WINDOW_RESIZABLE |
+                                     SDL_WINDOW_RESIZABLE | museum.WindowFlags() |
                                          (placed ? SDL_WINDOW_HIDDEN | SDL_WINDOW_NOT_FOCUSABLE | LS_SHOWCASE_WINDOW_EXTRA : 0));
   if (win && placed) {  // the Lightshow: off-screen from the start (the launcher never moves it)
     // a tool window (no taskbar button), set while hidden, in our own process - not SDL's UTILITY flag: that makes
@@ -340,12 +347,13 @@ int main(int argc, char** argv) {
     SDL_DestroyProperties(props);
   }
   if (!ren) ren = SDL_CreateRenderer(win, nullptr);
-  SDL_SetRenderVSync(ren, settings::Num("vsync", 1) != 0 ? 1 : 0);
+  SDL_SetRenderVSync(ren, settings::Num("vsync", 1) != 0 && !museum.on ? 1 : 0);
   if (SDL_GPUDevice* dev = hd_cpu ? nullptr : SDL_GetGPURendererDevice(ren)) hd.UseGpu(dev);
   fprintf(stderr, "vlm2: renderer %s, HD picture on the %s\n", SDL_GetRendererName(ren), hd.OnGpu() ? "GPU" : "CPU");
   const int row_cap = hd.OnGpu() ? 2160 : 1080;
   vlm2_menu::Install(from_launcher, hd.OnGpu());
-  if (!test_window && !showcase && settings::Num("fullscreen", 1) != 0) SDL_SetWindowFullscreen(win, true);
+  museum.Ready();
+  if (!test_window && !showcase && !museum.on && settings::Num("fullscreen", 1) != 0) SDL_SetWindowFullscreen(win, true);
 
   // the effect: --effect, else the last one (not in the Lightshow), else at random
   if (loaded) {
@@ -445,6 +453,7 @@ int main(int argc, char** argv) {
   bool show_held = false;  // the Lightshow's viewer holds us on air: no auto change
   std::string last_mode = settings::Str("auto_change", "off");
   while (run) {
+    if (!museum.Tick()) break;   // (THE MUSEUM: its refresh and its pad)
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
       switch (e.type) {
@@ -603,6 +612,7 @@ int main(int argc, char** argv) {
 #ifndef _WIN32
     show_frames::Publish(ren);   // (the macOS Lightshow: none without --show-frames)
 #endif
+    museum.Send(ren);   // (THE MUSEUM)
     SDL_RenderPresent(ren);
   }
   if (hd_tex) SDL_DestroyTexture(hd_tex);

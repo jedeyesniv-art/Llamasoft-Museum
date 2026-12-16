@@ -1,4 +1,5 @@
 #pragma once
+#include "../../../exhibit_link.h"   // (THE MUSEUM: this repo's addition, --exhibit=PORT; keep it through a sync)
 #include "render_profile.h"
 #include "cartridge_runtime.h"
 #ifdef _WIN32
@@ -152,8 +153,8 @@ struct Window : CartridgeOutput {
     void open(VideoRegion region){
         pal=region==VideoRegion::Pal;
         width=cartridge_visible_width(pal);
-        require(SDL_Init(SDL_INIT_VIDEO|SDL_INIT_AUDIO|SDL_INIT_GAMEPAD));
-        window=SDL_CreateWindow("Tempest 2000",960,720,SDL_WINDOW_RESIZABLE|SDL_WINDOW_HIGH_PIXEL_DENSITY);
+        require(SDL_Init(SDL_INIT_VIDEO|SDL_INIT_AUDIO|SDL_INIT_GAMEPAD));exhibit::TheLink().Ready();
+        window=SDL_CreateWindow("Tempest 2000",960,720,SDL_WINDOW_RESIZABLE|SDL_WINDOW_HIGH_PIXEL_DENSITY|exhibit::TheLink().WindowFlags());
         require(window!=nullptr);
 #ifdef _WIN32
         renderer=SDL_CreateRenderer(window,"direct3d11");
@@ -225,7 +226,7 @@ struct Window : CartridgeOutput {
         require(SDL_SetRenderViewport(renderer,&overlay_area));
         overlay();
         require(SDL_SetRenderViewport(renderer,nullptr));
-        {profile::Timer timer(profile::present);GPU_TIME(present);profile::Waiting wait;require(SDL_RenderPresent(renderer));}
+        {profile::Timer timer(profile::present);GPU_TIME(present);profile::Waiting wait;exhibit::TheLink().Send(renderer);require(SDL_RenderPresent(renderer));exhibit::AfterPresent();}
 #ifdef _WIN32
         gpu_timer::EndFrame();
 #endif

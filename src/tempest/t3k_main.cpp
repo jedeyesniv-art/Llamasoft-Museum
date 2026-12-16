@@ -1,4 +1,5 @@
 #include <SDL3/SDL_main.h>
+#include "../exhibit_link.h"   // (THE MUSEUM: this repo's addition, --exhibit=PORT; keep it through a sync)
 #include "t3k_runtime/native_boot_image.h"
 #include "t3k_runtime/native_runtime_platform.h"
 #include "t3k_runtime/native_sdk_drawing.h"
@@ -132,7 +133,7 @@ int run(const char* image,const std::string& scenario){bool check=!scenario.empt
     if(!memory.begin()||!audio.begin_frame()||!media.begin_frame())return StartupFailed("boot music: frame start",check);if(!begin_boot_music(memory,music,stack))return StartupFailed("boot music",check);memory.commit();audio.commit_frame();media.commit_frame();
     auto reads=stream.take_reads();if(!memory.begin()||!stream.begin_frame()||!media.begin_frame())return StartupFailed("media: frame start",check);for(auto& read:reads)if(!media.accept(read))return StartupFailed("media: accepting a disc read",check);unsigned completed;
     if(!media.deliver(memory,stream,4096,completed))return StartupFailed("media delivery (reading the disc)",check);memory.commit();stream.commit_frame();media.commit_frame();
-    SDL_Window* window=SDL_CreateWindow("Tempest 3000",collection.width,collection.height,(check&&!SDL_getenv("T3K_CHECK_VISIBLE")?SDL_WINDOW_HIDDEN:0)|SDL_WINDOW_RESIZABLE|SDL_WINDOW_HIGH_PIXEL_DENSITY);std::unique_ptr<SDL_Window,decltype(&SDL_DestroyWindow)> windowOwner(window,SDL_DestroyWindow);
+    SDL_Window* window=SDL_CreateWindow("Tempest 3000",collection.width,collection.height,(check&&!SDL_getenv("T3K_CHECK_VISIBLE")?SDL_WINDOW_HIDDEN:0)|exhibit::TheLink().WindowFlags()|SDL_WINDOW_RESIZABLE|SDL_WINDOW_HIGH_PIXEL_DENSITY);std::unique_ptr<SDL_Window,decltype(&SDL_DestroyWindow)> windowOwner(window,SDL_DestroyWindow);
     SDL_Renderer* renderer=window?t3knative::CreateRenderer(window):nullptr;
     auto destroyRenderer=[](SDL_Renderer* value){pixfont::Shutdown();t3knative::ShutdownPipeline();SDL_DestroyRenderer(value);};
     std::unique_ptr<SDL_Renderer,decltype(destroyRenderer)> rendererOwner(renderer,destroyRenderer);
@@ -140,7 +141,7 @@ int run(const char* image,const std::string& scenario){bool check=!scenario.empt
     if(!renderer)return StartupFailed("creating the renderer",check,true);
     SDL_HideCursor();   // pad / keyboard only (shown again while the window is out of focus)
     if(!check&&settings::Num("fullscreen",1)!=0&&!collection.windowSize)SDL_SetWindowFullscreen(window,true);
-    SDL_SetRenderVSync(renderer,collection.logicHz==24&&!check&&!collection.novsync&&settings::Num("vsync",1)!=0?1:0);
+    exhibit::TheLink().Ready();SDL_SetRenderVSync(renderer,collection.logicHz==24&&!check&&!collection.novsync&&!exhibit::TheLink().on&&settings::Num("vsync",1)!=0?1:0);
     int status=1;
     {
         NativeFrameRenderer pipeline;NativeBootRenderer worker(memory,platform,pipeline,renderer);uint32_t selected;
@@ -295,6 +296,7 @@ int run(const char* image,const std::string& scenario){bool check=!scenario.empt
 }
 int main(int argc,char** argv){
     std::setvbuf(stdout,nullptr,_IONBF,0);
+    if(!exhibit::TheLink().Start(exhibit::PortFromArgs(argc,argv)))return 1;   // (THE MUSEUM: nobody came)
     if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_AUDIO|SDL_INIT_GAMEPAD)){std::fprintf(stderr,"SDL: %s\n",SDL_GetError());return 1;}
     collection.userdata=fs::path(SDL_GetBasePath())/"userdata";
     std::string disc,scenario;std::vector<std::pair<std::string,std::string>> overrides;
@@ -314,6 +316,7 @@ int main(int argc,char** argv){
         else if(arg.rfind("--statetest=",0)==0){auto v=arg.substr(12);auto colon=v.find(':');if(colon==std::string::npos)return 2;auto action=v.substr(colon+1);if(action!="save"&&action!="load")return 2;collection.stateTests.emplace_back(std::strtoull(v.c_str(),nullptr,10),action=="save"?menu::kSaveState:menu::kLoadState);}
         else if(arg.rfind("--set=",0)==0){auto v=arg.substr(6);auto eq=v.find('=');if(eq==std::string::npos)return 2;overrides.emplace_back(v.substr(0,eq),v.substr(eq+1));}
         else if(arg=="--check"||arg=="--check-two-player"||arg=="--check-level"||arg=="--check-mouse"||arg=="--check-tools"||arg=="--check-combat"||arg=="--check-warp"||arg=="--check-password"||arg=="--live-check")scenario=arg;
+        else if(arg.rfind("--exhibit=",0)==0){}   // (THE MUSEUM: read first, above)
         else if(arg.rfind("--",0)==0){std::fprintf(stderr,"Unsupported option: %s\n",arg.c_str());SDL_Quit();return 2;}
         else if(disc.empty())disc=arg;else return 2;
     }

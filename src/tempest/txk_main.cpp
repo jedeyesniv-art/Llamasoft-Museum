@@ -56,6 +56,7 @@
 #include <string>
 #include <vector>
 
+#include "../exhibit_link.h"   // (THE MUSEUM: this repo's addition)
 #include "controls.h"
 #include "pads.h"
 #include "menu.h"
@@ -628,6 +629,10 @@ void MouseClaw(double counts, int frames) {
 }  // namespace
 
 int main(int argc, char** argv) {
+  // THE MUSEUM (this repo's addition 2026-12-15, not in the original collection - keep it through a sync):
+  // --exhibit=PORT: the museum (src/museum) is the display and the pad (src/exhibit_link.h).
+  int exhibit_port = 0;
+  exhibit::Link museum;
   std::string game, wav, userdata, winshot_file, perf_file;
   bool headless = false, from_launcher = false;
   int frames = -1, menu_test = 0, winshot_at = -1;
@@ -648,6 +653,7 @@ int main(int argc, char** argv) {
     std::string a = argv[i];
     auto val = [&](const char* p) { return a.substr(std::strlen(p)); };
     if (a == "--headless") headless = true;
+    else if (a.rfind("--exhibit=", 0) == 0) exhibit_port = std::atoi(a.c_str() + 10);
     else if (a == "--from-launcher") from_launcher = true;
     else if (a == "--menu" || a == "--menu=all") menu_test = a == "--menu" ? 1 : 2;
     else if (a.rfind("--winshot=", 0) == 0) {
@@ -747,6 +753,7 @@ int main(int argc, char** argv) {
   // Touches stay touches (the touchscreen below reads fingers): not also mouse clicks, which the spinner / mouse's
   // buttons would take as theirs.
   SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
+  if (!museum.Start(exhibit_port)) return 1;   // (nobody came)
   if (!SDL_Init(SDL_INIT_VIDEO | (headless ? 0 : SDL_INIT_AUDIO | SDL_INIT_GAMEPAD))) {
     std::fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
     return 1;
@@ -956,7 +963,7 @@ int main(int argc, char** argv) {
   // present = direct: an OpenGL renderer whose context shares the emulator's, so each picture is copied on the GPU
   // into the window's texture (lr::BlitTo) instead of read back and uploaded again. Falls back to copy.
   bool direct = settings::Str("present", "direct") != "copy" && lr::MakeContextCurrent();
-  SDL_Window* win = SDL_CreateWindow("TxK", 1440, 816, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY |
+  SDL_Window* win = SDL_CreateWindow("TxK", 1440, 816, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | museum.WindowFlags() |
                                                          (direct ? SDL_WINDOW_OPENGL : 0));
   SDL_Renderer* ren = nullptr;
   if (win && direct) {
@@ -974,8 +981,9 @@ int main(int argc, char** argv) {
   if (!ren) { std::fprintf(stderr, "window: %s\n", SDL_GetError()); return 1; }
   lr::SetCpuReadback(!direct);
   std::fprintf(stderr, "present: %s (%s renderer)\n", direct ? "direct" : "copy", SDL_GetRendererName(ren));
-  if (settings::Num("fullscreen", 1) != 0) SDL_SetWindowFullscreen(win, true);
-  SDL_SetRenderVSync(ren, settings::Num("vsync", 1) != 0 ? 1 : 0);
+  museum.Ready();
+  if (settings::Num("fullscreen", 1) != 0 && !museum.on) SDL_SetWindowFullscreen(win, true);
+  SDL_SetRenderVSync(ren, settings::Num("vsync", 1) != 0 && !museum.on ? 1 : 0);
   SDL_HideCursor();
   SDL_Texture* tex = nullptr;
   SDL_FRect pic{};   // where the picture was last drawn (render output pixels): touches map onto it
@@ -1009,6 +1017,7 @@ int main(int argc, char** argv) {
   float mouse_dx = 0, finger_x = 0, finger_y = 0;
   int win_w = 1, win_h = 1;
   while (running) {
+    if (!museum.Tick()) break;   // (THE MUSEUM: its refresh and its pad)
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
       if (e.type == SDL_EVENT_QUIT) running = false;
@@ -1195,6 +1204,7 @@ int main(int argc, char** argv) {
       running = false;
     }
     ++presents;
+    museum.Send(ren);   // (THE MUSEUM)
     SDL_RenderPresent(ren);
     last_present_ns = SDL_GetTicksNS() - present_t0;
   }

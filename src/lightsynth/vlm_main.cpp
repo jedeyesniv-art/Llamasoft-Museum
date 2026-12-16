@@ -46,6 +46,7 @@
 #ifndef _WIN32
 #include "show_frames.h"   // (the macOS Lightshow: our frames to the launcher)
 #endif
+#include "../exhibit_link.h"   // (THE MUSEUM: this repo's addition)
 #include "platform.h"
 #include "controls.h"
 #include "crt.h"
@@ -202,6 +203,10 @@ void FeedLine(double fps) {
 }  // namespace
 
 int main(int argc, char** argv) {
+  // THE MUSEUM (this repo's addition 2026-12-15, not in the original collection - keep it through a sync):
+  // --exhibit=PORT: the museum (src/museum) is the display and the pad (src/exhibit_link.h).
+  int exhibit_port = 0;
+  exhibit::Link museum;
   std::string cart_path, wav, userdata, music_file;
   // --showcase: the Lightshow - no pad or keys (the window is in the background, but SDL reads pads anyway), no effect
   // names, a random effect at once and random changes every 30 s.
@@ -239,6 +244,7 @@ int main(int argc, char** argv) {
       return true;
     };
     if (a == "--headless") headless = true;
+    else if (a.rfind("--exhibit=", 0) == 0) exhibit_port = std::atoi(a.c_str() + 10);
     else if (a == "--plain-blit=0") plain_blit = false;
     else if (a == "--from-launcher") from_launcher = true;
     else if (a == "--showcase") showcase = true;
@@ -281,6 +287,7 @@ int main(int argc, char** argv) {
     else cart_path = fs::absolute(a).string();
   }
 
+  if (!museum.Start(exhibit_port)) return 1;   // (nobody came)
   if (!SDL_Init(SDL_INIT_VIDEO | (headless ? 0 : SDL_INIT_AUDIO | SDL_INIT_GAMEPAD))) {
     std::fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
     return 1;
@@ -698,7 +705,7 @@ int main(int argc, char** argv) {
   }
 
   SDL_Window* win = SDL_CreateWindow("Virtual Light Machine", win_w > 0 ? win_w : 1280, win_h > 0 ? win_h : 960,
-                                     SDL_WINDOW_RESIZABLE | (win_w > 0 ? 0 : SDL_WINDOW_HIGH_PIXEL_DENSITY) | (show_x != INT_MIN ? SDL_WINDOW_HIDDEN | SDL_WINDOW_NOT_FOCUSABLE | LS_SHOWCASE_WINDOW_EXTRA : 0));
+                                     SDL_WINDOW_RESIZABLE | museum.WindowFlags() | (win_w > 0 ? 0 : SDL_WINDOW_HIGH_PIXEL_DENSITY) | (show_x != INT_MIN ? SDL_WINDOW_HIDDEN | SDL_WINDOW_NOT_FOCUSABLE | LS_SHOWCASE_WINDOW_EXTRA : 0));
   if (win && show_x != INT_MIN) {   // the Lightshow: off-screen from the start (the launcher never moves it)
     // a tool window (no taskbar button), set while hidden, in our own process - not SDL's UTILITY flag: that makes
     // an owned window (a hidden parent), which the launcher's search for our window passes over
@@ -714,8 +721,9 @@ int main(int argc, char** argv) {
   if (!ren) { std::fprintf(stderr, "window: %s\n", SDL_GetError()); return 1; }
   crt::SetModeDefault(2, 2);   // a light synth: CRT++ (trails, glow) unless chosen otherwise
   if (!crt::Init(ren)) std::fprintf(stderr, "crt: unavailable on renderer %s\n", SDL_GetRendererName(ren));
-  if (settings::Num("fullscreen", 1) != 0 && win_w <= 0) SDL_SetWindowFullscreen(win, true);
-  SDL_SetRenderVSync(ren, settings::Num("vsync", 1) != 0 ? 1 : 0);
+  museum.Ready();
+  if (settings::Num("fullscreen", 1) != 0 && win_w <= 0 && !museum.on) SDL_SetWindowFullscreen(win, true);
+  SDL_SetRenderVSync(ren, settings::Num("vsync", 1) != 0 && !museum.on ? 1 : 0);
   SDL_HideCursor();
   SDL_Texture* tex = nullptr;
   SDL_Texture* crt_scene = nullptr;
@@ -732,6 +740,7 @@ int main(int argc, char** argv) {
     settings::Save("fullscreen", on ? "1" : "0");
   };
   while (running) {
+    if (!museum.Tick()) break;   // (THE MUSEUM: its refresh and its pad)
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
       if (e.type == SDL_EVENT_QUIT) running = false;
@@ -850,6 +859,7 @@ int main(int argc, char** argv) {
 #ifndef _WIN32
     show_frames::Publish(ren);   // (the macOS Lightshow: none without --show-frames)
 #endif
+    museum.Send(ren);   // (THE MUSEUM)
     SDL_RenderPresent(ren);
   }
   if (tex) SDL_DestroyTexture(tex);

@@ -26,6 +26,7 @@ struct VirtualPad {
     desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
     desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
     desc.name = "The museum's controller";
+    desc.vendor_id = 0x1209, desc.product_id = 0x4D55;   // (exhibit_link.h lets only this one through)
     id = SDL_AttachVirtualJoystick(&desc);
     joy = id ? SDL_OpenJoystick(id) : nullptr;
     pad = id ? SDL_OpenGamepad(id) : nullptr;

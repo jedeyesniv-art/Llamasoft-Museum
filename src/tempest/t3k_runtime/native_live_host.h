@@ -1,4 +1,5 @@
 #pragma once
+#include "../../exhibit_link.h"   // (THE MUSEUM: this repo's addition, --exhibit=PORT; keep it through a sync)
 #include "../audio_pace.h"
 #include <map>
 #include "native_menu_flow.h"
@@ -135,7 +136,7 @@ public:
         for(auto it=collection.screenshots.begin();it!=collection.screenshots.end();){
             if(it->first==frames_){auto* picture=SDL_RenderReadPixels(renderer_,nullptr);if(picture){SDL_SaveBMP(picture,it->second.c_str());SDL_DestroySurface(picture);}it=collection.screenshots.erase(it);}else ++it;
         }
-        if(presentThisFrame_){profiling::Scope profile(profiling::present);draw_overlay();if(!SDL_RenderPresent(renderer_))failed_=quit_=true;
+        if(presentThisFrame_){profiling::Scope profile(profiling::present);draw_overlay();exhibit::TheLink().Send(renderer_);if(!SDL_RenderPresent(renderer_))failed_=quit_=true;exhibit::AfterPresent();
             fake_vsync();lastPresent_=SDL_GetTicksNS();
             if(step_.divisions>1){if(!stepScene_.referenceHz)++finePresents_;
                 if(auto hz=presentation_rate()){nextFinePresent_+=1000000000ULL/hz;   // never a backlog of pictures to catch up
@@ -423,7 +424,7 @@ private:
                     // --menu tests: --winshot=N counts the menu's presents, then quits
                     if(collection.menuTest){++menuPresents_;for(auto it=collection.screenshots.begin();it!=collection.screenshots.end();){
                         if(it->first==menuPresents_){auto* picture=SDL_RenderReadPixels(renderer_,nullptr);if(picture){SDL_SaveBMP(picture,it->second.c_str());SDL_DestroySurface(picture);}it=collection.screenshots.erase(it);if(collection.screenshots.empty())quit_=true;}else ++it;}}
-                    SDL_RenderPresent(renderer_);SDL_Delay(8);
+                    exhibit::TheLink().Send(renderer_);SDL_RenderPresent(renderer_);if(exhibit::TheLink().on)exhibit::AfterPresent();else SDL_Delay(8);
                 }
                 auto paused=SDL_GetTicksNS()-start;pauseStart_=0;epoch_+=paused;due_+=paused;nextFinePresent_+=paused;if(step_.divisions>1)fineWindowStart_+=paused;SDL_ResumeAudioStreamDevice(device_);suppress_=true;mouse_.clear_motion();reseed_=true;
                 if(quit_)return false;

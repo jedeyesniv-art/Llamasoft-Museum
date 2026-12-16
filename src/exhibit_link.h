@@ -1,0 +1,95 @@
+// A program as an exhibit in the museum, the whole pattern in one place (header only; SDL3 + src/exhibit.cpp):
+// the museum is the display and the pad (src/exhibit.h). For a program that draws through an SDL_Renderer and reads
+// SDL gamepads - it then needs no input code of its own for this: the museum's pad is the ONLY controller it sees
+// (a virtual one - exhibit_pad.h; every real one is ignored), so its game and its menus read it as they read any pad.
+//
+//   exhibit::Link link;
+//   link.Start(port);                 // BEFORE SDL_Init (hints), port from --exhibit=PORT; 0 = not an exhibit
+//   SDL_Init(...);  link.Ready();     // the virtual pad
+//   SDL_CreateWindow(..., flags | link.WindowFlags());      // hidden
+//   SDL_SetRenderVSync(ren, link.On() ? 0 : ...);           // the museum's ticks are the vsync
+//   each frame, first:    if (!link.Tick()) break;          // waits for the museum's refresh; false: it has gone
+//   before the present:   link.Send(ren);                   // this frame's picture
+// Not an exhibit (Start(0)): everything here does nothing and Tick() is true.
+#pragma once
+#include <SDL3/SDL.h>
+
+#include <cstdint>
+
+#include "exhibit.h"
+#include "exhibit_pad.h"
+
+namespace exhibit {
+
+struct Link {
+  exhibit::Tick tick;
+  VirtualPad vpad;
+  bool on = false;
+  uint64_t frame_start = 0;
+
+  // Before SDL_Init. False: asked for (port > 0) and the museum never came - the program should leave.
+  bool Start(int port) {
+    if (port <= 0) return true;
+    // every controller but ours is no gamepad to this program (the museum reads the real ones)
+    SDL_SetHint(SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT, "0x1209/0x4D55");
+    SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
+    on = exhibit::Open(port);
+    return on;
+  }
+  bool On() const { return on && exhibit::On(); }
+  void Ready() { if (on) vpad.Open(); }
+  SDL_WindowFlags WindowFlags() const { return on ? SDL_WINDOW_HIDDEN : 0; }
+  double Hz(double otherwise) const { return on ? double(tick.hz > 1 ? tick.hz : 60) : otherwise; }
+  bool Playing() const { return on && (tick.flags & 1); }
+  float Volume() const { return on ? tick.volume / 255.f : 1.f; }   // the museum's: by how near the visitor is
+
+  // The frame's start: the museum's next refresh and its pad (set before the program's own SDL_PollEvent).
+  bool Tick() {
+    if (!on) return true;
+    if (!exhibit::WaitTick(&tick)) return false;
+    frame_start = SDL_GetTicksNS();
+    // Guide and the left stick's click are the museum's own (the stick's click puts the pad down).
+    const uint32_t held = tick.buttons & ~(1u << SDL_GAMEPAD_BUTTON_GUIDE | 1u << SDL_GAMEPAD_BUTTON_LEFT_STICK);
+    vpad.Set(held, tick.axes, tick.flags & 1);
+    return true;
+  }
+
+  // The picture about to be presented (the renderer's target: the window), to the museum.
+  void Send(SDL_Renderer* ren) {
+    if (!on) return;
+    SDL_Surface* got = SDL_RenderReadPixels(ren, nullptr);
+    if (got && got->format != SDL_PIXELFORMAT_RGBA32) {
+      SDL_Surface* c = SDL_ConvertSurface(got, SDL_PIXELFORMAT_RGBA32);
+      SDL_DestroySurface(got);
+      got = c;
+    }
+    if (!got) return;
+    exhibit::SendFrame(got->pixels, got->w, got->h, got->pitch, uint32_t((SDL_GetTicksNS() - frame_start) / 1000));
+    SDL_DestroySurface(got);
+  }
+};
+
+// For a program whose present sits deep in its own classes: one link for the process.
+//   main, first:              if (!exhibit::TheLink().Start(exhibit::PortFromArgs(argc, argv))) return 1;
+//   after SDL_Init:           exhibit::TheLink().Ready();
+//   round the present:        TheLink().Send(ren);  SDL_RenderPresent(ren);  TheLink().AfterPresent();
+// AfterPresent waits for the museum's next refresh (the vsync), and asks the program to quit when the museum has gone.
+inline Link& TheLink() {
+  static Link link;
+  return link;
+}
+inline int PortFromArgs(int argc, char** argv) {
+  for (int i = 1; i < argc; ++i)
+    if (SDL_strncmp(argv[i], "--exhibit=", 10) == 0) return SDL_atoi(argv[i] + 10);
+  return 0;
+}
+inline void AfterPresent() {
+  if (TheLink().on && !TheLink().Tick()) {
+    SDL_Event quit{};
+    quit.type = SDL_EVENT_QUIT;
+    SDL_PushEvent(&quit);
+    TheLink().on = false;   // (no more waiting: the program closes itself)
+  }
+}
+
+}  // namespace exhibit
