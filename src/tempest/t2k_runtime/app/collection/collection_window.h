@@ -48,7 +48,7 @@ struct Collection : Window {
     unsigned monitor_millihz=0;
     Clock::time_point last_picture{};
     bool repaint_requested=true;
-    bool remaster()const{return settings::Num("t2k_enhanced",2)==2;}
+    bool remaster()const{return settings::NumOften("t2k_enhanced",2)==2;}
     bool wide_title()const override{return remaster();}   // (collection) owner: Remaster's title wide, as ours was
     // (collection) T2.5K: the light synth shown this refresh - by the Remaster renderer or under Original's picture
     bool vlm_remaster=false,vlm_original=false;
@@ -80,7 +80,7 @@ struct Collection : Window {
         // (collection) T2.5K: the light synth (vlm_layer.h), started on first use - in place of the Remaster stars, or
         // under Original's own picture (touch_up_picture; also where there is no GPU renderer)
         vlm_remaster=vlm_original=false;
-        if(settings::Num("t2k_vlm",0)!=0 && (!enhanced_graphics() || remaster())){
+        if(settings::NumOften("t2k_vlm",0)!=0 && (!enhanced_graphics() || remaster())){
             auto& vlm=t2k_vlm::layer();
             if(!vlm.tried){   // (the smoke test reads these lines)
                 if(vlm.start())std::fprintf(stderr,"light synth: started (%s)\n",t2k_vlm::effect_name(t2k_vlm::effects()[size_t(vlm.chosen.load())]).c_str());
@@ -144,16 +144,16 @@ struct Collection : Window {
         else if(mode && mode->refresh_rate>0)hz=mode->refresh_rate;
         monitor_millihz=unsigned(std::lround(std::clamp(hz,1.,1000.)*1000));
     }
-    bool enhanced_graphics()const override{return Window::enhanced_graphics() && settings::Num("t2k_enhanced",2)!=0;}
+    bool enhanced_graphics()const override{return Window::enhanced_graphics() && settings::NumOften("t2k_enhanced",2)!=0;}
     unsigned viewport_width(unsigned base)const override{return enhanced_graphics()?Window::viewport_width(base):base;}
     FeedbackShader* menu_shader() override{return enhanced_graphics()?Window::menu_shader():nullptr;}
     FeedbackShader* feedback_shader() override{
-        return enhanced_graphics() && (remaster() || settings::Num("t2k_bicubic_feedback",1)!=0)?Window::feedback_shader():nullptr;
+        return enhanced_graphics() && (remaster() || settings::NumOften("t2k_bicubic_feedback",1)!=0)?Window::feedback_shader():nullptr;
     }
-    bool enhanced_models() const override{return enhanced_graphics() && (remaster() || settings::Num("t2k_solid_models",1)!=0);}
-    bool enhanced_web() const override{return enhanced_graphics() && (remaster() || settings::Num("t2k_vector_web",1)!=0);}
-    bool enhanced_stars() const override{return enhanced_graphics() && (remaster() || settings::Num("t2k_photon_stars",1)!=0);}
-    unsigned display_rate() const override{const auto cap=settings::Num("t2k_frame_cap",0);
+    bool enhanced_models() const override{return enhanced_graphics() && (remaster() || settings::NumOften("t2k_solid_models",1)!=0);}
+    bool enhanced_web() const override{return enhanced_graphics() && (remaster() || settings::NumOften("t2k_vector_web",1)!=0);}
+    bool enhanced_stars() const override{return enhanced_graphics() && (remaster() || settings::NumOften("t2k_photon_stars",1)!=0);}
+    unsigned display_rate() const override{const auto cap=settings::NumOften("t2k_frame_cap",0);
         return cap==30 || cap==60 || cap==120 ? std::min(monitor_millihz,unsigned(cap*1000)) : monitor_millihz;}
     Clock::time_point wall_deadline(uint64_t cycle,unsigned hz) const{
         return start+std::chrono::seconds(cycle/hz)+std::chrono::nanoseconds((cycle%hz)*1000000000/hz);
@@ -179,8 +179,37 @@ struct Collection : Window {
         }
         if(static const uint64_t stall=SDL_getenv("T2KN_TEST_STALL")?uint64_t(SDL_atoi(SDL_getenv("T2KN_TEST_STALL"))):0;stall && refreshes==stall)
             std::this_thread::sleep_for(std::chrono::milliseconds(SDL_getenv("T2KN_TEST_STALL_MS")?SDL_atoi(SDL_getenv("T2KN_TEST_STALL_MS")):400));
+        const auto before=Clock::now();
         std::this_thread::sleep_until(wall_deadline(cycle,hz));
+        logic_waited+=std::chrono::duration<double,std::milli>(Clock::now()-before).count();
     }
+    // (collection) the picture schedule (CartridgeRuntime::service_presentation). T2KN_OLD_SCHEDULE=1 (tests): 2.0.3's.
+    static bool old_schedule(){static const bool old=std::getenv("T2KN_OLD_SCHEDULE")!=nullptr;return old;}
+    uint64_t wall_cycle(unsigned hz) override{
+        if(old_schedule())return 0;
+        const auto ns=std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now()-start).count();
+        return ns<=0?0:uint64_t(ns/1000000000)*hz+uint64_t(ns%1000000000)*hz/1000000000;
+    }
+    // 34 ms = a picture for every two game steps at least: when the game step itself is what is slow, skipping
+    // pictures can't catch up (19 ms test step: 13 pictures a second at 81% speed with 50 ms here)
+    bool picture_due() override{return repaint_requested || Clock::now()-last_picture>std::chrono::milliseconds(34);}
+    double logic_waited=0,held_back=0;
+    double logic_wait_ms() override{return logic_waited;}
+    Pacing take_pacing() override{
+        Pacing p{presents_made,present_ms_sum,present_ms_worst,held_back};
+        presents_made=0;present_ms_sum=present_ms_worst=held_back=0;
+#ifdef _WIN32
+        // (collection) the main thread's time on a CPU (kernel + user): well under its busy wall time = it waits
+        FILETIME made,gone,kernel,user;
+        if(GetThreadTimes(GetCurrentThread(),&made,&gone,&kernel,&user)){
+            const auto ticks=[](const FILETIME& f){return (uint64_t(f.dwHighDateTime)<<32)|f.dwLowDateTime;};
+            const double ms=double(ticks(kernel)+ticks(user))/10000.;
+            p.thread_cpu_ms=ms-thread_cpu_seen;thread_cpu_seen=ms;
+        }
+#endif
+        return p;
+    }
+    double thread_cpu_seen=0;
     double lateness_sum=0;unsigned lateness_count=0;   // (collection) the rate watch's "ms behind"
     double take_lateness() override{const double v=lateness_count?lateness_sum/lateness_count:0;lateness_sum=0;lateness_count=0;return v;}
     bool present_at(uint64_t cycle,unsigned hz) override{
@@ -192,10 +221,12 @@ struct Collection : Window {
         // (collection) Nor fall more than a display period behind: where presenting waits for the screen (the Steam
         // Deck) pictures can't come faster than the screen to catch up, so after one slow moment the schedule stayed
         // 16-20 ms behind and 13-17 pictures a second were dropped for minutes, until a state save's stall reset it
-        // (owner, 2026-12-12). A picture more than a period late now restarts the schedule from it: the game loses
-        // that moment (as after the 100 ms stall below) instead of pictures for good. T2KN_OLD_SCHEDULE=1: as before.
-        static const bool old_schedule=std::getenv("T2KN_OLD_SCHEDULE")!=nullptr;
-        if(now-deadline>(old_schedule?std::chrono::nanoseconds(std::chrono::milliseconds(100)):period)){
+        // (owner, 2026-12-12). 2.0.3 restarted the whole schedule from a picture more than a period late - the game
+        // lost that moment each time, which in a heavy scene (the bonus tunnel on the Deck) ran it 15-25% slow and
+        // broke the music up (owner, 2026-12-15). Now CartridgeRuntime::service_presentation skips the late pictures
+        // instead and re-times the next from the wall clock; the game clock moves only after a stall over 100 ms.
+        if(now-deadline>(old_schedule()?period:std::chrono::nanoseconds(std::chrono::milliseconds(100)))){
+            held_back+=std::chrono::duration<double,std::milli>(now-deadline).count();
             start+=now-deadline;deadline=now;
         }
         lateness_sum+=std::max(0.,std::chrono::duration<double,std::milli>(now-deadline).count());++lateness_count;
@@ -207,7 +238,12 @@ struct Collection : Window {
         static const bool old_drop=std::getenv("T2KN_OLD_DROP")!=nullptr;
         const auto spacing=old_drop?std::chrono::nanoseconds(std::chrono::milliseconds(50)):period*3/4;
         if(!repaint_requested && now>deadline+period && now-last_picture<spacing)return false;
+        flush_audio();   // (collection) the sound up to this picture goes out before its present can wait for the screen
         {profile::Waiting wait;std::this_thread::sleep_until(deadline);}   // (collection) T2KN_SAMPLE
+        // (tests) T2KN_TEST_PICTURE_MS=X: X ms of busy work for every picture shown (a screen the GPU can't keep up with)
+        if(static const double busy=SDL_getenv("T2KN_TEST_PICTURE_MS")?SDL_atof(SDL_getenv("T2KN_TEST_PICTURE_MS")):0;busy>0){
+            const auto until=Clock::now()+std::chrono::microseconds(int64_t(busy*1000));while(Clock::now()<until){}
+        }
         repaint_requested=false;last_picture=Clock::now();return true;
     }
     std::vector<int16_t> interleaved;
@@ -228,12 +264,12 @@ struct Collection : Window {
     CollectionCrt crt;
     int crt_graphics=-1;
     SDL_Texture* filter_picture(SDL_Texture* picture)override{
-        int graphics=int(settings::Num("t2k_enhanced",2));
+        int graphics=int(settings::NumOften("t2k_enhanced",2));
         if(crt_graphics!=graphics){crt.reset();crt_graphics=graphics;}
-        int mode=graphics==2?int(settings::Num("crt",2)):graphics==0?int(settings::Num("t2k_original_crt",0)):0;
-        const bool layered=graphics==1 && settings::Num("t2k_enhanced_crt",0)==2;
+        int mode=graphics==2?int(settings::NumOften("crt",2)):graphics==0?int(settings::NumOften("t2k_original_crt",0)):0;
+        const bool layered=graphics==1 && settings::NumOften("t2k_enhanced_crt",0)==2;
         if(layered)mode=2;
-        const bool light_layer=graphics==2 && mode==2 && settings::Num("t2k_trail_layers",1)!=0;
+        const bool light_layer=graphics==2 && mode==2 && settings::NumOften("t2k_trail_layers",1)!=0;
         ID3D11Texture2D* lights=nullptr;
         ID3D11Texture2D *raster=nullptr,*web=nullptr,*stars=nullptr;
 #ifdef _WIN32
@@ -342,6 +378,8 @@ struct Collection : Window {
             case menu::kQuit:quit=true;break;
             case menu::kReturnToTitle:memory.write_word(0xe9b0,1);memory.write_word(0xe9b6,0);break;
             case menu::kToggleFullscreen:fullscreen();break;
+            case t2k_menu::kCheatWarp:   // (collection) warpy = -1: a warp at the end of this level (t2k.cpp CheatWarp)
+                memory.write_word(0xe8c4,0xffff);menu::Toast("Warp after this level",SDL_GetTicksNS());break;
             }
             present();
             if(!quit && menu::IsOpen()){SDL_Delay(8);pump();}
@@ -496,6 +534,17 @@ struct Collection : Window {
         // never writes, so written every frame (turning it off restores the original at once).
         const int32_t height=settings::Num("t2k_bonus_height",0)!=0?0x3C00000:0x1400000;
         memory.write_long(0x7d0c,uint32_t(height));memory.write_long(0x7d10,uint32_t(-height));
+        // (collection) CHEATS, as the emulated T2K (t2k.cpp BeforeFrame): keypad cheats (chenable: Option skips a
+        // level, 6 warps), infinite Superzapper (cleared at every game start), Beastly earned (system flags bit 2),
+        // every start level (t2k_max / trad_max; game over keeps only the level reached, end_game.cpp).
+        if(settings::Num("cheat_keys",0)!=0)memory.write_word(0xeaa4,1);
+        if(settings::Num("cheat_inf_zap",0)!=0)memory.write_word(0xe9c6,1);
+        if(settings::Num("cheat_beastly",0)!=0)memory.write_byte(0x80b0,uint8_t(memory.read_byte(0x80b0)|4));
+        if(settings::Num("cheat_levels",0)!=0){
+            if(int16_t(memory.read_word(0xe9ee))<98)memory.write_word(0xe9ee,98);
+            if(int16_t(memory.read_word(0xe9f2))<98)memory.write_word(0xe9f2,98);
+        }
+        memory.forced_bonus_round=int(std::clamp(settings::Num("cheat_bonus_round",0),0.,3.));
     }
 };
 

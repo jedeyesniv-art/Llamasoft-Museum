@@ -2,6 +2,7 @@
 #include "cartridge_runtime.h"
 #include "state_archive.h"
 #include "render_profile.h"
+#include "render_workers.h"
 #include <algorithm>
 #include <bit>
 #include <complex>
@@ -73,12 +74,17 @@ void CartridgeRuntime::scan(GameMemory& m,const JaguarPalette& palette,uint16_t 
         m.native_buffers->scan(raw,scan_sources_,width_,out,scan_mixed_);
     }else {out.rgb.clear();out.gpu.reset();}
 }
+void CartridgeRuntime::scan_own_picture(){
+    own_scan_stale_=false;
+    if(screen_.size()!=size_t(width_)*height_)screen_.resize(width_*height_);
+    if(buffers_){buffers_->finish_queued(memory_);scan(memory_,devices_.palette,devices_.background_colour,screen_,displayed_);}
+    else scan_jaguar_frame(memory_,memory_.read_long(0xef9a),uint16_t(memory_.read_word(0x18d32)+2),devices_.palette,
+                           devices_.background_colour,width_,screen_,int((width_-original_width_)/2));
+}
 void CartridgeRuntime::display_refresh(){
     width_=std::clamp(output_.viewport_width(original_width_),original_width_,unsigned(JaguarLine{}.size()));
     screen_.resize(width_*height_);
     if(buffers_)buffers_->finish_queued(memory_);
-    const auto list=memory_.read_long(0xef9a);
-    const auto first_line=uint16_t(memory_.read_word(0x18d32)+2);
     const auto rate=output_.display_rate();
     if(rate!=display_millihz_){
         // (collection) in the log: a Deck stuck at 60 after a slow moment (owner, 2026-12-12) - did the display change?
@@ -96,8 +102,18 @@ void CartridgeRuntime::display_refresh(){
             const auto list=memory_.ram_bytes(0xeb20,uint32_t(feedback_list_.size()));
             std::copy(list.begin(),list.end(),feedback_list_.begin());
         }
-        scan(memory_,devices_.palette,devices_.background_colour,screen_,displayed_);
-    }else scan_jaguar_frame(memory_,list,first_line,devices_.palette,devices_.background_colour,width_,screen_,int((width_-original_width_)/2));
+    }
+    // (collection) THE GAME'S OWN PICTURE IS SCANNED ONLY WHEN IT IS SHOWN (owner's Deck, 2026-12-16: the bonus
+    // rounds at 82 of 90 pictures a second, game step 11-12 ms). This scan ran at every one of the game's 60
+    // refreshes a second, but while in-between pictures are drawn from the scene snapshot (play, the bonus
+    // rounds, the menus with one) each of them scans its own and this one was never shown: four whole scans a
+    // game step in the bonus rounds (15 steps a second), two in play - on the main thread, with a GPU scan pass
+    // each. Now it is left out while a snapshot stands, and while the zoom screens' in-between pictures are
+    // being shown (the title, Excellent, game over: the last picture was one of them); game_updated scans it
+    // when the snapshot goes, and a picture that needs it and finds it missing scans it then.
+    // T2KN_OWN_SCAN=1 (tests): at every refresh.
+    static const bool always=std::getenv("T2KN_OWN_SCAN")!=nullptr;
+    if(!rate || always || (!scene_ && last_kind_!=0))scan_own_picture();else own_scan_stale_=true;
     if(!rate){output_.video(screen_,devices_.controllers);return;}
     capture_history();
     output_.logic_refresh(now(),master_hz_);
@@ -204,7 +220,9 @@ void CartridgeRuntime::game_updated(){
     schedule_contacts();
     last_refresh_=devices_.last_game_update();
     if(!output_.enhanced_graphics()){
+        const bool had=bool(scene_);
         scene_.reset();bonus_picture_=false;menu_picture_=0;
+        if(had && own_scan_stale_)scan_own_picture();
         return;
     }
     const bool world=memory_.read_long(0xe374)==0x80f05e && session_.scene==CartridgeScene::Playing
@@ -240,11 +258,15 @@ void CartridgeRuntime::game_updated(){
         if(buffers_)buffers_->finish_queued(memory_);
         profile::Scope capture(profile::Work::snapshot);
         if(buffers_)scene_buffers_=buffers_;
-        scene_=memory_;
+        scene_=memory_;++scene_serial_;
         scene_->native_buffers=nullptr;scene_->photons=nullptr;
         scene_->set_gpu_wait(nullptr);scene_->claw_input=nullptr;scene_->second_claw_input=nullptr;scene_->motion=nullptr;scene_motion_=motion_;
         scene_palette_=devices_.palette;scene_background_=devices_.background_colour;
-    }else scene_.reset();
+    }else{
+        const bool had=bool(scene_);
+        scene_.reset();
+        if(had && own_scan_stale_)scan_own_picture();   // (collection) shown from here on: see display_refresh
+    }
 }
 void CartridgeRuntime::rate_watch(){
     static const bool every=std::getenv("T2KN_PICTURE_KINDS")!=nullptr;
@@ -256,17 +278,61 @@ void CartridgeRuntime::rate_watch(){
     const bool slow=display>0 && shown<0.85*display;
     const bool say=every || (slow && (!watch_slow_ || std::chrono::duration<double>(now-watch_said_).count()>=10)) || (!slow && watch_slow_);
     const double behind=output_.take_lateness();
+    const auto pacing=output_.take_pacing();
+    auto& workers=profile::worker_watch;   // (the scan threads' cost to this thread: render_workers.h)
     if(say){
-        std::fprintf(stderr,"pictures: %.0f/s of %.0f Hz%s - zoom %.0f, scene %.0f, plain %.0f a second; %.0f dropped as late; %.1f ms behind; worst CPU: game step %.1f ms, picture %.1f ms\n",
-                     shown,display,!slow && watch_slow_?" (back to full rate)":"",watch_kinds_[0]/secs,watch_kinds_[1]/secs,watch_kinds_[2]/secs,watch_dropped_/secs,behind,worst_step_ms_,worst_picture_ms_);
+        // game speed = game time over wall time (100% unless the clock was held back); CPU ms without the waits for
+        // the schedule; presenting = inside the present call (it waits for the screen where the display is the limit)
+        const unsigned shown_n=watch_kinds_[0]+watch_kinds_[1]+watch_kinds_[2];
+        std::fprintf(stderr,"pictures: %.0f/s of %.0f Hz%s - zoom %.0f, scene %.0f, plain %.0f a second; %.0f skipped as late; %.1f ms behind; "
+                     "game speed %.0f%% (held back %.0f ms); CPU ms: game step %.1f (worst %.1f) x%.0f/s, picture %.1f (worst %.1f), presenting %.1f (worst %.1f); %u read-backs; "
+                     "scan threads: %.0f batches/s of %.2f ms (workers start after %.2f, worst %.1f; work %.2f each; waited for %.2f); frame scans %.0f/s, %.0f on one thread, %.0f drawn twice (%.2f ms more each); erased areas on a page %u, detail cells %u, scan extras %u words; RAM copies %.0f/s of %.0f KB; main thread on a CPU %.0f%%\n",
+                     shown,display,!slow && watch_slow_?" (back to full rate)":"",watch_kinds_[0]/secs,watch_kinds_[1]/secs,watch_kinds_[2]/secs,watch_dropped_/secs,behind,
+                     100.*double(this->now()-watch_cycle_)/master_hz_/secs,pacing.held_back_ms,
+                     steps_?step_ms_/steps_:0.,worst_step_ms_,steps_/secs,shown_n?picture_ms_/shown_n:0.,worst_picture_ms_,
+                     pacing.presents?pacing.present_ms/pacing.presents:0.,pacing.present_worst_ms,
+                     profile::gpu_reads.load()+profile::gpu_downloads.load(),
+                     workers.batches/secs,workers.batches?workers.batch_ms/workers.batches:0.,
+                     workers.batches?workers.wake_ms/(2*workers.batches):0.,workers.worst_wake_ms,
+                     workers.batches?workers.work_ms/(2*workers.batches):0.,workers.batches?workers.join_ms/workers.batches:0.,
+                     workers.scans/secs,workers.serial_scans/secs,workers.redone_scans/secs,workers.redone_scans?workers.redone_ms/workers.redone_scans:0.,workers.erased_most,workers.detail_most,workers.extras_most,
+                     ram_copies.load()/secs,ram_copies.load()?4.*ram_blocks_copied.load()/ram_copies.load():0.,
+                     pacing.thread_cpu_ms/(secs*10));
+        // (collection) the HUD page's settling (NativeBuffers::settle) and which build this is: two builds of
+        // 2026-12-16 had the same size and the Deck's copy could not be told from its log
+        std::fprintf(stderr,"HUD page (build " __DATE__ " " __TIME__ "): on the GPU %u steps, drawn on in %u, settled %u times; "
+                     "kept by open text %u, by queued draws %u steps\n",workers.hud_gpu_steps,workers.hud_draws,
+                     workers.hud_settles,workers.hud_text_steps,workers.hud_queued_steps);
         watch_said_=now;
     }
-    worst_step_ms_=worst_picture_ms_=0;
+    workers={};ram_copies=0;ram_blocks_copied=0;
+    worker_mode().turn();   // (tests) T2KN_WORKERS=cycle: the next thread mode, at a window's end so each line is of one mode
+    if(!profile::sampling){profile::gpu_reads=0;profile::gpu_downloads=0;}   // (the sampler's report keeps its own count)
+    worst_step_ms_=worst_picture_ms_=0;step_ms_=picture_ms_=0;steps_=0;watch_cycle_=this->now();
     watch_slow_=slow;watch_since_=now;watch_kinds_[0]=watch_kinds_[1]=watch_kinds_[2]=0;watch_dropped_=0;
 }
 void CartridgeRuntime::service_presentation(uint64_t cycle){
+    // (collection) a picture put off until the game has caught up (below) is shown anyway once the screen is due
+    // one: a game step that is itself too slow never catches up
+    if(picture_deferred_ && next_picture_>cycle && output_.picture_due())next_picture_=cycle;
     if(next_picture_>cycle)return;
+    picture_deferred_=false;
     profile::Scope presentation(profile::Work::presentation);
+    // (collection) LATE PICTURES ARE SKIPPED, THE GAME NEVER HELD BACK (owner, 2026-12-15, Deck: bonus tunnel at
+    // 13 ms of GPU a picture on the 11.1 ms screen - 2.0.3 restarted the whole schedule from each late picture, so
+    // the game ran 15-25% slow and the music broke up). When the wall clock is more than a display period past the
+    // next picture's time, the pictures are re-timed from the wall clock's own game time: the game step catches up
+    // without them and the next picture is of now, a period after it the next - never two in one refresh (which
+    // locked the Deck at every other picture, 2026-12-12). A stall over 100 ms still moves the game clock
+    // (present_at), and a screen 34 ms without a picture gets this one regardless. T2KN_OLD_SCHEDULE=1: as 2.0.3.
+    if(const auto wall=output_.wall_cycle(master_hz_);wall && display_millihz_){
+        const uint64_t period=uint64_t(master_hz_)*1000/display_millihz_;
+        if(wall>next_picture_+period && wall-next_picture_<master_hz_/10 && !output_.picture_due()){
+            watch_dropped_+=unsigned((wall-next_picture_)/period);
+            next_picture_=wall;display_remainder_=0;
+            if(next_picture_>cycle){picture_deferred_=true;rate_watch();return;}
+        }
+    }
     const auto deadline=next_picture_;
     const uint64_t quantum=uint64_t(master_hz_)*1000;
     do {
@@ -278,17 +344,19 @@ void CartridgeRuntime::service_presentation(uint64_t cycle){
     if(!output_.present_at(deadline,master_hz_)){++watch_dropped_;rate_watch();return;}
     struct PictureTime{CartridgeRuntime& r;std::chrono::steady_clock::time_point entered,drawn=std::chrono::steady_clock::now();
         ~PictureTime(){const auto now=std::chrono::steady_clock::now();r.pictures_in_step_+=now-entered;
-            r.worst_picture_ms_=std::max(r.worst_picture_ms_,std::chrono::duration<double,std::milli>(now-drawn).count());}
+            const double ms=std::chrono::duration<double,std::milli>(now-drawn).count();
+            r.picture_ms_+=ms;r.worst_picture_ms_=std::max(r.worst_picture_ms_,ms);}
     } picture_time{*this,entered};
     // (collection) A rate watch in the log (owner, 2026-12-12, Deck: after a failed bonus round play stayed at 60 on
     // the 90 Hz screen; not reproduced here): every 2 s the pictures shown, by kind - in-between zoom / scene (smooth
     // play) / the game's own last picture again - and the deadlines dropped as late. A line when the rate falls under
     // 85% of the display's, every 10 s while it stays there, and one when it is back. T2KN_PICTURE_KINDS=1 (tests):
     // a line every 2 s regardless.
-    const auto count_kind=[&](int k){watch_kinds_[k]++;rate_watch();};
+    const auto count_kind=[&](int k){watch_kinds_[k]++;last_kind_=k;rate_watch();};
     if(present_history(deadline)){count_kind(0);return;}
     if(!scene_){
         count_kind(2);
+        if(own_scan_stale_)scan_own_picture();
         if(!displayed_.empty())output_.display_frame(displayed_);
         else output_.display_picture(screen_);
         return;
@@ -335,21 +403,40 @@ void CartridgeRuntime::service_presentation(uint64_t cycle){
         m.write_long(0xf03ff8,m.read_long(0x7fb0));
         // A preview draws into a private snapshot. Its affine pass may use the
         // GPU, but must never publish a new interval into the live feedback history.
+        // (collection) THE TWO PAGES IT READS ARE EXPORTED ONCE A GAME STEP (owner's Deck, 2026-12-16: bonus 3, the
+        // psychedelic rings, at 86-90 of 90). The feedback is the preview's first draw (draw_gates), so both pages
+        // are still the scene snapshot's; every picture of a step exported the same two pages again (two GPU scans
+        // and their 100,000-cell maps on the main thread). Now they are kept with the snapshot's serial and the
+        // pages, size and margin, and the shader keeps them bound between pictures (begin_interval: a key with the
+        // top bit set, apart from the zoom history's game cycles). Only the map, the picture's own camera, changes.
+        // T2KN_PREVIEW_EXPORTS=1 (tests): exported for every picture, as before.
         struct PreviewFeedback final:GpuWait{
             FeedbackShader* shader=nullptr;
+            PreviewExports* cache=nullptr;
+            uint64_t scene=0;
             void completed(GameMemory&,GameAddress,uint32_t)override{}
             bool history_pass(GameMemory& m,GameAddress src,GameAddress dst,unsigned rows,const FeedbackMap& map)override{
                 if(!shader || !m.native_buffers)return false;
+                static const bool every=std::getenv("T2KN_PREVIEW_EXPORTS")!=nullptr;
                 auto& buffers=*m.native_buffers;
-                FrameImage source,prior,result;
+                auto& c=*cache;
+                FrameImage result;
                 const auto margin=buffers.feedback_margin();
-                buffers.export_picture(m,src,rows,source,margin!=0);
-                buffers.export_picture(m,dst,rows,prior,margin!=0);
+                const bool kept=!every && c.scene==scene && c.src==src && c.dst==dst && c.rows==rows
+                                && c.scale==buffers.scale() && c.margin==margin && !c.source.empty() && !c.prior.empty();
+                if(!kept){
+                    c={};
+                    buffers.export_picture(m,src,rows,c.source,margin!=0);
+                    buffers.export_picture(m,dst,rows,c.prior,margin!=0);
+                    c.scene=scene;c.src=src;c.dst=dst;c.rows=rows;c.scale=buffers.scale();c.margin=margin;
+                }
                 auto shifted=map;shifted.x+=margin*(1-map.real);shifted.y-=margin*map.imag;
-                if(!shader->begin(source,prior) || !shader->evaluate(shifted,buffers.scale(),result))return false;
+                const bool bound=every?shader->begin(c.source,c.prior):shader->begin_interval(c.source,c.prior,(uint64_t(1)<<63)|scene);
+                if(!bound || !shader->evaluate(shifted,buffers.scale(),result)){c={};return false;}
                 buffers.store_picture(dst,rows,result);return true;
             }
         } preview;
+        preview.cache=&preview_exports_;preview.scene=scene_serial_;
         if(m.read_long(0xe400)==0x806120 && m.read_word(0xe8c0)){
             preview.shader=output_.feedback_shader();
             if(preview.shader)m.set_gpu_wait(&preview);
@@ -722,6 +809,7 @@ void CartridgeRuntime::load_state(std::span<const uint8_t> data){
     reset_graphics();
     restore_hud_pyramids();
     next_picture_=now();display_remainder_=0;   // show the loaded game at once
+    watch_cycle_=now();   // (collection) the rate watch's game speed
 }
 // (collection) The HUD's earned warp pyramids are drawn once, when earned, as smooth triangles on the overlay's
 // GPU page. A state keeps only RAM, so after a load they showed as the original pixels beside a newly earned
@@ -778,8 +866,12 @@ void CartridgeRuntime::step_foreground() {
     }
     resume_cpu();
     const auto started=std::chrono::steady_clock::now();pictures_in_step_={};
+    const double waited=output_.logic_wait_ms();
     advance_cartridge_session(memory_,devices_,devices_,save_,session_);
-    worst_step_ms_=std::max(worst_step_ms_,std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-started-pictures_in_step_).count());
+    if(buffers_)buffers_->settle(memory_);   // (collection) the HUD page off the GPU once it is left alone
+    // (collection) without the pictures drawn inside it and its own wait for the next step's time
+    const double ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-started-pictures_in_step_).count()-(output_.logic_wait_ms()-waited);
+    step_ms_+=ms;++steps_;worst_step_ms_=std::max(worst_step_ms_,ms);
 }
 }
 

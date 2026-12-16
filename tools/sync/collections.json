@@ -2,7 +2,7 @@
   "_about": "The folded-in collections and where their files live here (tools/sync_from.py). 'synced' = the original's commit this repo has caught up to. 'map': [original prefix, ours] (a file name or a folder ending in /; longest match wins). 'by_hand': original prefixes whose code was merged into this repo's shared files - their changes are written out to port by hand. 'dropped': not brought over (owner's choices). Anything else is reported as not mapped.",
   "tempest": {
     "repo": "C:\\Tempest2k",
-    "synced": "fccbe2e",
+    "synced": "865a6cb",
     "map": [
       [
         "src/",

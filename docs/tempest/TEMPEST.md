@@ -85,7 +85,15 @@ next", "Collection status and open items", "Ideas from Frogacuda's native T3K").
   -Release -> dist\release + dist\TempestCollection-<date>.zip (no game files; ends with a check that refuses them).
 
 ## Where we are (2026-12-11)
-- Released: **v2.0.6 (2026-12-13)** (TxK PC beta VR: our menu in the headset on Back + the gameplay fixes in VR). Before it **v2.0.5 (2026-12-13)** (launcher INFO card on X per game / version = issue #30, no manuals (owner); players + controls icon row = #14; native T2K bonus-round stick = Jaguar acceleration = #41; #25 soundtrack player parked in PLAN.md). Before it **v2.0.4 (2026-12-13)** (TEMPEST 2500 Graphics Remaster / Original, spinner claw facing in T4K / TxK PC / Vita, T4K no lag with fire held on a key, CrossOver update in place + TxK PC beta DXMT launcher = PR #35 by memory; PR #36 (sound: own-format device, drift) reviewed, changes asked). Before it **v2.0.3 (2026-12-13)** (native T2K Deck erase / schedule fix + level select kept / fast / wrap, T3K infinite lives + game-over score, T4K mouse queue fix). Before it **v2.0.2 (2026-12-12)** (native T2K: Remaster particle / line trim, no stuck lower frame rate, bonus HUD flicker, rate log). Before it **v2.0.1 (2026-12-12)** (TxK PC beta web / enemy deaths / unlock cheats, native T2K zoom skip + hang watchdog). Before it **v2.0.0 (2026-12-12)** (native T2K default, TEMPEST 2500 "or Space Horse", spinner / mouse everywhere;
+- Released: **v2.0.8 (2026-12-16)** (native T2K Deck performance, issue #44: late pictures skipped, HUD page settles,
+  bonus draws batched, own picture scanned only when shown, RAM copies by changed blocks, preview exports once a step,
+  settings::NumOften; zip TempestCollection-v2.0.8.zip). Play folder: t2k_native = the release build (other exes = 2.0.7).
+  Before it **v2.0.7 (2026-12-15)** (native T2K CHEATS as the Jaguar's + "Bonus round played": level's own / rings /
+  tunnel / psychedelic - rounds by level 1-16 / 17-32 / 33-48 (yak.s bonies), for issue #44 (OLED Deck player: game +
+  sound slow in the tunnel at 90 Hz, fine with a 60 cap = pictures over 11.1 ms, the 2.0.3 schedule slows the game;
+  his log + settings + T2KN_GPU_TIMES asked for). Round 3 via the cheat = rings on black: not compared with a Jaguar
+  picture yet. PR #36 (sound) updated to 2431a81: built + tested here (branch test-pr36, logs\pr36), reply posted;
+  test zip attached by the owner 2026-12-15; waiting on the Mac test). Play folder = v2.0.7 (6 exes, .exe.2026-12-15.bak). Before it **v2.0.6 (2026-12-13)** (TxK PC beta VR: our menu in the headset on Back + the gameplay fixes in VR). Before it **v2.0.5 (2026-12-13)** (launcher INFO card on X per game / version = issue #30, no manuals (owner); players + controls icon row = #14; native T2K bonus-round stick = Jaguar acceleration = #41; #25 soundtrack player parked in PLAN.md). Before it **v2.0.4 (2026-12-13)** (TEMPEST 2500 Graphics Remaster / Original, spinner claw facing in T4K / TxK PC / Vita, T4K no lag with fire held on a key, CrossOver update in place + TxK PC beta DXMT launcher = PR #35 by memory; PR #36 (sound: own-format device, drift) reviewed, changes asked). Before it **v2.0.3 (2026-12-13)** (native T2K Deck erase / schedule fix + level select kept / fast / wrap, T3K infinite lives + game-over score, T4K mouse queue fix). Before it **v2.0.2 (2026-12-12)** (native T2K: Remaster particle / line trim, no stuck lower frame rate, bonus HUD flicker, rate log). Before it **v2.0.1 (2026-12-12)** (TxK PC beta web / enemy deaths / unlock cheats, native T2K zoom skip + hang watchdog). Before it **v2.0.0 (2026-12-12)** (native T2K default, TEMPEST 2500 "or Space Horse", spinner / mouse everywhere;
   README "2.0 highlights"; YouTube thumbnail art\youtube\ via tools/youtube_thumbnail.py). Before it v1.7.3 (2026-12-07).
   Was NEXT then: 2.0. Unreleased since then: native T2K (Frogacuda's port, his v3 + our
   fixes; now the launcher's DEFAULT T2K, Remaster graphics by default - t2k_version / t2k_enhanced defaults, players who
@@ -199,4 +207,62 @@ next", "Collection status and open items", "Ideas from Frogacuda's native T3K").
   its Start), LB = recentre / RB = the game's Back, rings pace = the demo's by default (vr_warp_steer). Tested with the
   VR exe run alone (no headset); NOTES.md "VR WITH THE HELPER'S WORK". Play folder refreshed (launcher + txkpc helper,
   .2026-12-13.bak); released as v2.0.6; a VR player to try.
+- 2026-12-15 (after 2.0.7, UNRELEASED): owner's Deck = issue #44's report (intro slow, music breaking up, bonus 2 / 3
+  slow, a save cures it; logs\owner_deck1215). Native T2K: (1) late pictures are SKIPPED and the picture schedule
+  re-timed from the wall clock - the game is never held back (2.0.3 restarted the schedule: game 15-25% slow, sound
+  short); T2KN_OLD_SCHEDULE=1 = 2.0.3's. (2) Bonus rounds' particle draws batched: the tunnel's ~55 GPU passes a
+  picture -> 1 (T2KN_NO_BONUS_BATCH=1 = before). (3) Rate-watch log line: game speed %, CPU ms of game step / picture /
+  presenting, read-backs; GPU totals no longer count the CRT sub-stages twice. PC: simulated slow pictures 75% -> 100%
+  game speed; ctest 6/6, smoke t2kn + t2500 pass. Play folder refreshed (t2k_native .2026-12-15b.bak; exe + pdb
+  logs\deck_sched). NOT measured on the Deck: owner to play intro / bonus 2 / bonus 3 with T2KN_GPU_TIMES=1
+  T2KN_PICTURE_KINDS=1 and send the log. Open: why bonus 3 dropped at ~5.7 ms of GPU, the title's 5 ms game step (the
+  game's own scan thrown away when in-between pictures replace it = next candidate). NOTES.md "OWNER ON THE DECK
+  2026-12-15".
+- 2026-12-16: owner's Deck, native T2K "stuck slow until a save / a wipe" - CAUSE FOUND (5 Deck logs,
+  logs\owner_deck1216 .. 1216e; NOTES.md "OWNER ON THE DECK 2026-12-16"): once the HUD page (0x50000) holds GPU ink
+  (a warp pyramid) it stays on the GPU; then (a) Page::erased grew without end - the game wipes the same HUD cells
+  every frame and no draw took the list (190,000 areas, masked every scan, copied with every picture: step 4 -> 8 ms,
+  main thread 42 -> 88%) until a whole clear ("Excellent" wipe) or a save; (b) every cell of the 48-row see-through
+  HUD strip is layered in the scan table (scan extras 73728 words), all in the top third = one thread's band (batch
+  0.55 -> 0.9 ms, bonus 3 step 11 -> 16 ms, 89 -> 72/s). Reproduced here: logs\owner_exc\exc.state, owner_pup2.
+  FIXED, UNRELEASED (committed c679842): (a) a cell / a cleared row is noted once per draw (Page::written_cells,
+  cleared_rows; erased max 805 -> 161 here); (b) scan_gpu's bands = every third row (waited 0.14 -> 0.08 ms here);
+  (c) the HUD page SETTLES: read back by itself (as a save does) once nothing was drawn on it for 45 game steps
+  (NativeBuffers::settle, T2KN_NO_SETTLE=1 = never) - extras 73728 -> 4886-9772, batch 0.30 -> 0.17 ms here, one
+  read-back a pyramid, no repeats in 4 bonus / play states. Pictures same by eye, ctest 6/6,
+  smoke t2kn + t2500 pass. Rate-watch line gained steps/s, scan threads (batches, work, waits), frame scans (one
+  thread / drawn twice), erased areas, detail cells, scan extras, main thread %; T2KN_WORKERS=0 / spin / cycle
+  (the helper threads are NOT the problem: off is worse). The 12-15 schedule + batching changes work on the Deck
+  (game speed 100%, tunnel draw x1.7; owner: speed + sound right). DECK RUN 6 (10:27, fixes a + b,
+  logs\owner_deck1216f; owner: "felt better, bonus 3 still struggles, improved when I saved"): 4 minutes at 89-90/s,
+  erased areas max 2,466 (was 191,512), batch 0.80 with the extras on (was 0.90); the log that synced stops before
+  bonus 3 and the save (complete log, logs\owner_deck1216g old.log: bonus 3 at 71-75/s, step 15.9 ms; after the
+  save 84-90/s, step 11.4, batch 0.94 -> 0.65). DECK RUN 7 (10:43, logs\owner_deck1216g): NO SETTLE seen - extras
+  73728 from the first pyramid to the end with 0 read-backs, bonus 3 at 70-73/s as before, 40 s with nothing drawn
+  on the HUD. Either the Deck still had the 10:18 build (same 6,263,296 bytes as the 10:37 one, run started 6 min
+  after it was copied) or settle is held off in real play (open text / queued draws; here it fires on loaded
+  states, a pyramid EARNED in play is not scripted). Play folder NOW = a build that says which: a "HUD page (build
+  <date time>): on the GPU N steps, drawn on in N, settled N times; kept by open text N, by queued draws N" line
+  after each rate line (6,263,808 bytes, built 10:49:55; t2k_native .2026-12-16 / b / c / d / e / f .bak; exe + pdb
+  logs\deck_hudfix). DECK RUN 8 (10:53, logs\owner_deck1216h; no "HUD page" lines = it ran the 10:37 settle
+  build, so run 7 was the 10:18 one): SETTLE WORKS ON THE DECK - one read-back a pyramid (step worst 13.5 ms, no
+  picture lost), extras 73728 -> 4886 in the next window, batch 0.75 -> 0.55; the bonus round 78-87/s (avg ~82),
+  step 11.1-12.6 ms, batch 0.60 (runs 5-7: 70-73/s, 16 ms, 0.94) = what a save gave. STILL SHORT OF 90 there: main
+  thread 70-75%, ~480 scan batches/s of 0.6 ms (4.1 scans a picture). Unexplained: the 12-15 23:40 log's old
+  wording.
+- 2026-12-16 (later), COMMITTED, UNRELEASED: THE GAME'S OWN PICTURE IS SCANNED ONLY WHEN SHOWN. display_refresh scanned
+  it at each of the game's 60 refreshes a second though in-between pictures (scene / zoom) replaced it: 4 whole
+  scans a 15/s bonus step, 2 a play step. Now skipped while a scene snapshot stands or the last picture was a zoom
+  in-between; scanned when the snapshot goes (game_updated) or when a picture needs it (CartridgeRuntime::
+  scan_own_picture, own_scan_stale_, last_kind_; T2KN_OWN_SCAN=1 = as before). Here: bonus 3 step 3.2 -> 1.9 ms,
+  title 4.5 -> 2.3, play 1.1 -> 0.9; scan batches 630 -> 510 (bonus), 360 -> 240 (play), 389 -> 269 (zoom).
+  Old / new shots the same through a bonus round's end and on the title; ctest 6/6, smoke t2kn + t2500 pass. Play
+  folder = this build (6,264,320 bytes, built 11:10:23, t2k_native .2026-12-16g.bak; exe + pdb logs\deck_ownscan).
+  OWNER'S DECK RUN 9 (21:27, logs\owner_deck1216i): bonus 3 "much improved" - 86-90/s (~89), step 7.4-8.0 ms (was
+  11-12.6, before that 16), main thread 65-70%; play 89-90 throughout. Left per bonus picture: 2 MB game-memory copy (19% of the main
+  thread's CPU here), 3 GPU scans (its own + the preview feedback's two exports), settings::Num lookups (4%).
+- 2026-12-16 (evening), COMMITTED, UNRELEASED: those three cut (NOTES.md "BONUS PICTURES' LEFTOVER COSTS CUT"):
+  RamImage stamped 4 KB blocks (copies 2048 -> ~22 KB, T2KN_FULL_COPY=1), the preview's feedback exports kept a
+  game step (T2KN_PREVIEW_EXPORTS=1), settings::NumOften for per-picture reads. Here bonus 3 main thread 26 -> 12%.
+  Play folder refreshed (t2k_native .2026-12-16h.bak; exe + pdb logs\deck_b3cost). WAITING: owner's Deck run.
 - Session-by-session history up to 2026-12-09: NOTES.md "Session history".
