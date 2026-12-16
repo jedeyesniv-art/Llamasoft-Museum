@@ -11,4 +11,4 @@ set "SRC=%~dp0..\..\src\minotaur\mrvr"
 set "OUT=%~dp0..\..\build\mrvr"
 if not exist "%OUT%" mkdir "%OUT%"
 cl /nologo /O2 /MT /LD /EHsc /D_CRT_SECURE_NO_WARNINGS "%SRC%\mrvr_helper.cpp" ^
-   /Fo"%OUT%\d3d9.obj" /Fe"%OUT%\d3d9.dll" /link /DEF:"%SRC%\mrvr_helper.def" user32.lib || exit /b 1
+   /Fo"%OUT%\d3d9.obj" /Fe"%OUT%\d3d9.dll" /link /DEF:"%SRC%\mrvr_helper.def" user32.lib ws2_32.lib winmm.lib || exit /b 1

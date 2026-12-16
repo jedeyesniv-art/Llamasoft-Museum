@@ -14,10 +14,16 @@
 //                    "state" is the 48 bytes of the head matrix the picture was drawn for)
 // Set by the museum in the game's environment: BLC_VR_EXHIBIT=port  BLC_VR_VIEW=width,height,fov_y_degrees
 // BLC_VR_LOG=file  BLC_VR_HIDE=1 (the game's own window off the screen). Without BLC_VR_EXHIBIT this is a headset nobody wears (a fixed head): the game still runs.
+// BLC_VR_FLAT=1 (owner 2026-12-16: "if we're playing flat we use the 2D version, VR only if the user is really in
+// VR"): the game's own FLAT mode as the exhibit - its launcher's "Normal" pressed, not "VR Mode"; nothing is asked of
+// OpenVR, and the picture is the game's window's, read at each SwapBuffers (the exe's import, replaced): the window
+// BLC_VR_VIEW big, off the screen, never really swapped (a window off the screen swaps at Windows' own slow pace),
+// the game held to the museum's screen's pace (TICK's hz). The mouse is left alone in both modes.
 // Every OpenVR method the game calls is noted once in the log (openvr_stubs.inc, tools/vrexhibit/make_stubs.py).
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <windows.h>
+#include <mmsystem.h>
 
 #include <atomic>
 #include <cmath>
@@ -29,8 +35,15 @@
 #include <thread>
 #include <vector>
 
+// TWO BUILDS, one for each set of interfaces a game asks for (the header decides the classes' shapes):
+//   build\vrexhibit\openvr_api.dll        v1.3.22  IVRSystem_019 IVRCompositor_022 IVRInput_005  Minotaur Arcade
+//   build\vrexhibit\1.8\openvr_api.dll    v1.8.19  IVRSystem_021 IVRCompositor_022 IVRInput_007  Polybius (BLC_OPENVR_1_8)
 #define VR_API_EXPORT 1
+#ifdef BLC_OPENVR_1_8
+#include "../../third_party/openvr/1.8.19/openvr.h"
+#else
 #include "../../third_party/openvr/openvr.h"
+#endif
 
 namespace {
 
@@ -46,10 +59,10 @@ void Log(const char* fmt, ...) {
   fputc('\n', g_log);
   fflush(g_log);
 }
-bool g_called[3][64];
+bool g_called[3][96];
 void Stub(int n, const char* name) {
   const int which = name[3] == 'S' ? 0 : name[3] == 'C' ? 1 : 2;
-  if (n < 64 && !g_called[which][n]) {
+  if (n < 96 && !g_called[which][n]) {
     g_called[which][n] = true;
     Log("called (does nothing here): %s", name);
   }
@@ -80,6 +93,7 @@ HANDLE g_view_event = nullptr;
 uint32_t g_buttons = 0;
 int16_t g_axes[6] = {};
 bool g_playing = false;
+std::atomic<float> g_hz{60};
 
 void ReadLoop(int port) {
   SOCKET listener = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
@@ -119,6 +133,9 @@ void ReadLoop(int port) {
         }
         if (pending.size() - at < size) break;
         if (size == 32) {
+          float hz;
+          memcpy(&hz, p + 8, 4);
+          if (hz >= 30 && hz <= 480) g_hz = hz;
           memcpy(&g_buttons, p + 12, 4);
           memcpy(g_axes, p + 16, 12);
           g_playing = (p[28] & 1) != 0;
@@ -380,7 +397,11 @@ void SendEye(const vr::Texture_t* tex, const vr::VRTextureBounds_t* bounds, vr::
 }
 
 using namespace vr;
+#ifdef BLC_OPENVR_1_8
+#include "openvr_stubs_1_8.inc"
+#else
 #include "openvr_stubs.inc"
+#endif
 
 void Identity(HmdMatrix34_t* m) {
   memset(m, 0, sizeof *m);
@@ -536,7 +557,174 @@ void Start() {
   }
 }
 
+// ---- the flat mode (BLC_VR_FLAT) ----
+void Start();
+bool HookImport(const char* dll, const char* name, void* hook, void** real) {
+  auto* base = reinterpret_cast<uint8_t*>(GetModuleHandleW(nullptr));
+  auto* nt = reinterpret_cast<IMAGE_NT_HEADERS*>(base + reinterpret_cast<IMAGE_DOS_HEADER*>(base)->e_lfanew);
+  const auto& dir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+  if (!dir.VirtualAddress) return false;
+  for (auto* imp = reinterpret_cast<IMAGE_IMPORT_DESCRIPTOR*>(base + dir.VirtualAddress); imp->Name; ++imp) {
+    if (_stricmp(reinterpret_cast<char*>(base + imp->Name), dll) != 0) continue;
+    auto* names = reinterpret_cast<IMAGE_THUNK_DATA*>(base + (imp->OriginalFirstThunk ? imp->OriginalFirstThunk : imp->FirstThunk));
+    auto* slots = reinterpret_cast<IMAGE_THUNK_DATA*>(base + imp->FirstThunk);
+    for (; names->u1.AddressOfData; ++names, ++slots) {
+      if (IMAGE_SNAP_BY_ORDINAL(names->u1.Ordinal)) continue;
+      if (strcmp(reinterpret_cast<IMAGE_IMPORT_BY_NAME*>(base + names->u1.AddressOfData)->Name, name) != 0) continue;
+      DWORD old = 0;
+      VirtualProtect(&slots->u1.Function, sizeof(void*), PAGE_READWRITE, &old);
+      if (real) *real = reinterpret_cast<void*>(slots->u1.Function);
+      slots->u1.Function = reinterpret_cast<ULONG_PTR>(hook);
+      VirtualProtect(&slots->u1.Function, sizeof(void*), old, &old);
+      return true;
+    }
+  }
+  return false;
+}
+BOOL WINAPI NoClipCursor(const RECT*) { return TRUE; }
+BOOL WINAPI NoSetCursorPos(int, int) { return TRUE; }
+
+bool g_flat = false;
+using SwapFn = BOOL(WINAPI*)(HDC);
+SwapFn g_swap = nullptr;
+BOOL WINAPI SwapHook(HDC dc) {
+  static bool sized, said;
+  HWND w = WindowFromDC(dc);
+  if (w && !sized) {   // the window: the view's size inside, off the screen
+    sized = true;
+    RECT r{0, 0, g_width, g_height};
+    AdjustWindowRectEx(&r, static_cast<DWORD>(GetWindowLongW(w, GWL_STYLE)), FALSE, static_cast<DWORD>(GetWindowLongW(w, GWL_EXSTYLE)));
+    SetWindowPos(w, HWND_BOTTOM, -32000, -32000, r.right - r.left, r.bottom - r.top, SWP_NOACTIVATE);
+    Log("flat: the game's window made %d x %d inside, off the screen", g_width, g_height);
+  }
+  if (!g_linked) return g_swap(dc);
+  RECT c{};
+  GetClientRect(w, &c);
+  const int pw = c.right, ph = c.bottom;
+  if (LoadGl() && pw > 0 && ph > 0) {
+    GLint was_read = 0, was_pack = 0, was_align = 4, was_row = 0;
+    gl.GetIntegerv(kReadFramebufferBinding, &was_read);
+    gl.GetIntegerv(kPixelPackBufferBinding, &was_pack);
+    gl.GetIntegerv(kPackAlignment, &was_align);
+    gl.GetIntegerv(kPackRowLength, &was_row);
+    gl.BindFramebuffer(kReadFramebuffer, 0);
+    gl.ReadBuffer(0x0405);   // GL_BACK
+    gl.PixelStorei(kPackAlignment, 1);
+    gl.PixelStorei(kPackRowLength, 0);
+    g_pixels.resize(static_cast<size_t>(pw) * ph * 4);
+    while (gl.GetError() != 0) {}
+    if (was_pack == 0) gl.ReadPixels(0, 0, pw, ph, kRgba, kUnsignedByte, g_pixels.data());
+    const bool ok = was_pack == 0 && gl.GetError() == 0;
+    gl.PixelStorei(kPackAlignment, was_align);
+    gl.PixelStorei(kPackRowLength, was_row);
+    gl.BindFramebuffer(kReadFramebuffer, was_read);
+    if (ok) {
+      const size_t row = static_cast<size_t>(pw) * 4;
+      g_message.resize(24 + row * ph);
+      uint8_t* m = g_message.data();
+      const uint16_t w16 = static_cast<uint16_t>(pw), h16 = static_cast<uint16_t>(ph);
+      const uint32_t zero = 0;
+      memcpy(m, "FRAM", 4);
+      memcpy(m + 4, &w16, 2);
+      memcpy(m + 6, &h16, 2);
+      memcpy(m + 8, &zero, 4);
+      memcpy(m + 12, &zero, 4);
+      memcpy(m + 16, &zero, 4);
+      memcpy(m + 20, &zero, 4);
+      for (int y = 0; y < ph; ++y) {
+        uint8_t* to = m + 24 + row * y;
+        memcpy(to, g_pixels.data() + row * (ph - 1 - y), row);
+        for (int x = 0; x < pw; ++x) to[x * 4 + 3] = 255;
+      }
+      SendAll(m, g_message.size());
+      if (++g_frames_sent == 1 || g_frames_sent == 300) Log("flat: pictures sent: %d (%d x %d)", g_frames_sent, pw, ph);
+    } else {
+      Once(&said, "flat: the picture could not be read (%d x %d)", pw, ph);
+    }
+  }
+  // (not swapped: nobody sees this window) - held to the museum's screen's pace
+  static LARGE_INTEGER next{};
+  LARGE_INTEGER now;
+  QueryPerformanceCounter(&now);
+  const LONGLONG step = static_cast<LONGLONG>(g_qpf.QuadPart / g_hz.load());
+  if (next.QuadPart == 0 || now.QuadPart - next.QuadPart > step * 4) next = now;
+  next.QuadPart += step;
+  while (now.QuadPart < next.QuadPart) {
+    const LONGLONG left_ms = (next.QuadPart - now.QuadPart) * 1000 / g_qpf.QuadPart;
+    if (left_ms > 2) Sleep(static_cast<DWORD>(left_ms - 1));
+    else YieldProcessor();
+    QueryPerformanceCounter(&now);
+  }
+  return TRUE;
+}
+
+// The game's own launcher (Llamasoft's dialog: Normal / VR Mode / 3DTV - Polybius shows it whatever its command
+// line says): as an exhibit its "VR Mode" button (flat: "Normal") is pressed for the visitor, the dialog never seen.
+void PressVrMode() {
+  HookImport("USER32.dll", "ClipCursor", reinterpret_cast<void*>(&NoClipCursor), nullptr);
+  HookImport("USER32.dll", "SetCursorPos", reinterpret_cast<void*>(&NoSetCursorPos), nullptr);
+  char flat[8];
+  g_flat = GetEnvironmentVariableA("BLC_VR_FLAT", flat, sizeof flat) > 0 && flat[0] == '1';
+  if (g_flat) {
+    Start();
+    timeBeginPeriod(1);
+    const bool ok = HookImport("GDI32.dll", "SwapBuffers", reinterpret_cast<void*>(&SwapHook), reinterpret_cast<void**>(&g_swap));
+    Log("flat: the game's own flat mode is the exhibit; SwapBuffers %s", ok ? "is ours" : "NOT FOUND - no pictures");
+  }
+  for (int tries = 0; tries < 300; ++tries) {
+    Sleep(100);
+    HWND button = nullptr;
+    EnumWindows([](HWND w, LPARAM out) -> BOOL {
+      DWORD p = 0;
+      GetWindowThreadProcessId(w, &p);
+      char cls[32] = "";
+      GetClassNameA(w, cls, sizeof cls);
+      if (p != GetCurrentProcessId() || strcmp(cls, "#32770") != 0) return TRUE;
+      SetWindowPos(w, HWND_BOTTOM, -32000, -32000, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+      EnumChildWindows(w, [](HWND c, LPARAM out2) -> BOOL {
+        char text[64] = "";
+        GetWindowTextA(c, text, sizeof text);
+        if (strcmp(text, g_flat ? "Normal" : "VR Mode") == 0) *reinterpret_cast<HWND*>(out2) = c;
+        return TRUE;
+      }, out);
+      return TRUE;
+    }, reinterpret_cast<LPARAM>(&button));
+    if (button) {
+      Sleep(300);
+      // (the dialog is told its button was clicked - a BM_CLICK is ignored while the dialog is not the active
+      // window, and KeepFocusAway sees that it never is)
+      PostMessageW(GetParent(button), WM_COMMAND, MAKEWPARAM(GetDlgCtrlID(button), BN_CLICKED), reinterpret_cast<LPARAM>(button));
+      Log("the game's launcher: \"%s\" pressed", g_flat ? "Normal" : "VR Mode");
+      return;
+    }
+  }
+}
+
+// The game's windows never keep the keyboard (owner 2026-12-16: "its window takes focus and I need to click the
+// museum"): whoever had it when the game started - the museum - is given it back whenever one of ours takes it,
+// for the game's first minute (its launcher, its window opening). Allowed because we are then the front program.
+void KeepFocusAway() {
+  const HWND front = GetForegroundWindow();
+  DWORD front_pid = 0;
+  GetWindowThreadProcessId(front, &front_pid);
+  if (!front || front_pid == GetCurrentProcessId()) return;
+  for (int i = 0; i < 1200; ++i) {
+    Sleep(50);
+    DWORD p = 0;
+    const HWND now = GetForegroundWindow();
+    GetWindowThreadProcessId(now, &p);
+    if (now && p == GetCurrentProcessId() && IsWindow(front)) SetForegroundWindow(front);
+  }
+}
+
 }  // namespace
+
+BOOL WINAPI DllMain(HINSTANCE, DWORD reason, LPVOID) {
+  char value[16];
+  if (reason == DLL_PROCESS_ATTACH && GetEnvironmentVariableA("BLC_VR_EXHIBIT", value, sizeof value) > 0)
+    std::thread(KeepFocusAway).detach(), std::thread(PressVrMode).detach();
+  return TRUE;
+}
 
 // ---- what the game's openvr.h calls ----
 extern "C" {

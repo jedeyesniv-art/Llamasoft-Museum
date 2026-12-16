@@ -1,16 +1,42 @@
 # The Bootleg Llamasoft Collection - plan
 
 ## The museum (owner's idea 2026-12-15) - first spike done, owner to walk it
-- WHERE WE STOPPED (2026-12-16, commit bcfacc2, nothing pushed): the walk so far = 3D Labyrinth way in -> the first
-  hall (Gridrunner wall, lawn, ten screens) -> Sheep in Space corridor -> the second room (Psychedelia wall, Batalyx
-  Panopticon) -> the bedroom (Atari ST, ten disks). Every game has its Back menu. SPIKE 1 (the shared link) is done;
-  SPIKE 2 (the VLM in depth) works, committed (94497f8), the owner to walk it: `vlm_depth.bat` with music playing on
-  the PC (below: "SPIKE 2"). SPIKE 3 (Neon as a cloud) DRAWS, NOT COMMITTED, the owner to walk it: `neon_cloud.bat`
-  (below: "SPIKE 3"; its wash-out / white-ring fixes not committed). SPIKE 4 (the iPad: home screen, games, sound, phone QR, pick up / carry / put
-  away) WORKS, NOT COMMITTED, the owner to play it: `ipad.bat` (below: "SPIKE 4"). NEXT: the Vita in the hands
-  (TxK), the iPad into the hall. The
-  owner's plan: the spikes on Fable, the rooms then built on Opus (the Jaguar hall: the VLM set piece, Tempest 2000 /
-  3000 / TxK, Defender 2000 - their links work, none has a place in a room yet).
+- HANDOVER (2026-12-16, nothing pushed): THE SPIKES ARE DONE ON FABLE - ALL COMMITTED; THE ROOMS ARE NOW BUILT ON
+  OPUS (owner's plan). Each spike is its own stand (a .bat at the top, a *_stand.gd in src/museum) with a reusable
+  part beside it; NONE HAS A PLACE IN A ROOM YET. Their write-ups are below ("SPIKE n"): read one before using it.
+    1  the shared link (src/exhibit_link.h, exhibit.gd)                    done
+    2  the VLM in depth         vlm_depth.bat   vlm_stack.gd               works; music on the PC
+    3  Neon as a cloud          neon_cloud.bat  neon_cloud.gd              "a solid spot, tweak later" (owner)
+    4  the iPad                 ipad.bat        ipad.gd, qr.gd             home screen, 9 games, sound, phone QR,
+                                                                           pick up / carry / put away
+    5  a VR game in the room    vr.bat          src/vrexhibit              Goat Up VR's tower, drawn over the room
+    6  the holodeck             holodeck.bat    takeover_stand.gd          Minotaur Rescue VR fills the view
+    7  the haunted cabinet      holodeck.bat    takeover_stand.gd          Polybius: 2D on the cabinet, a warp in
+  The walk so far (museum.bat): 3D Labyrinth way in -> the first hall (Gridrunner wall, lawn, ten screens) -> Sheep
+  in Space corridor -> the second room (Psychedelia wall, Batalyx Panopticon) -> the bedroom (Atari ST, ten disks).
+  Every game there has its Back menu.
+  NEXT (the build): the Jaguar hall (the VLM set piece, Tempest 2000 / 3000 / TxK, Defender 2000 - their links work);
+  each spike into a room (the iPad on its table with the QR display, the Goat Up tower, the holodeck ring, the
+  Polybius cabinet); the Vita in the hands for TxK (not started).
+  THE OWNER HAS PLAYED: the VR tower ("very cool"), the holodeck stand and the cabinet (the 2D version, the warp, the
+  16:9 screen, focus). NOT YET with a real pad as far as reported: vlm_depth, neon_cloud, ipad.
+  OPEN IN THE SPIKES (each one's entry has more):
+    - Polybius: stepping inside is BY HAND (R3 / T) - play is not yet told from the menus (untried: our
+      xinput1_4.dll noting the game's rumble calls; reading the picture). Its VR version (--vr) waits for the museum
+      in a real headset; its head's pitch in play is untuned.
+    - Sound from the exhibit, not the PC: Goat Up, Polybius, Minotaur Rescue (Rescue's volume follows its fade; the
+      iPad's already comes from the device).
+    - Goat Up: the picture is a frame behind the head (the head each picture was drawn for comes with it, unused);
+      why the tower's height ignores the head's is not known.
+    - Minotaur Rescue: play itself was not seen in my runs (menus, the view moving, the fades were); the camera
+      follows the ship (the owner's mod) - the visitor's look as the head is not tried.
+    - The iPad: Caverns of Minos, Five A Day, Super Ox Wars not run; the phone page not opened from a phone; Back
+      menu and scores not wired.
+    - Neon: the layer sheets show as squares (a stand-in picture); frame rate at 4K from Neon's eye.
+    - No smoke check covers any stand (they need a window). Steam games (Minotaur Arcade, Polybius): ASK THE OWNER
+      before starting one on their screen; Steam must be running; the museum's copies are made by
+      tools/vrexhibit/prepare.py [polybius] into Museum\vr (git-ignored, never shipped).
+    - Ports: 47860-47875 the iPad, 47905 Goat Up, 47906 Rescue, 47907 Polybius (47984-48010 are Sunshine's here).
   Waiting on the owner's pad: the bedroom's disk box (take / put back), the three mouse-built disks (Super Gridrunner,
   Trip-A-Tron, Colourspace), menus in the Panopticon and on the lawn, a real pad plugged in while a linked program runs.
   Small things open: Colourspace's disk label, panel years that are guesses, the two Psychedelia smoke pictures to
@@ -272,6 +298,45 @@
   UNKNOWN UNTIL IT RUNS: whether the copy starts outside Steam's folder; which methods it really calls (the log:
   userdata\museum\vrexhibit.log); where and how big its cylinder is in tracking space (the stand's size / place
   keys); the pad reaching its game select (B = Goat Up); its sound (plays from the PC, not from the exhibit).
+- SPIKES 6 + 7 (2026-12-16, owner: "like a holodeck"; committed): THE GAME TAKES OVER - `holodeck.bat`,
+  src/museum/takeover_stand.gd (one room, two exhibits; a game nobody is in closes after 45 s; L3 = out).
+  6, THE HOLODECK, WORKS IN SCRIPTED RUNS: Minotaur Rescue VR (Minotaur\MinotaurRescueVR, in place). Our helper
+  (src/minotaur/mrvr/mrvr_helper.cpp, MRVR_EXHIBIT=port, MRVR_VIEW=w,h) sends the back buffer at each Present,
+  takes the museum's pad (no real pads), keeps its window off the screen, leaves the mouse alone, takes the link's
+  volume as FMOD's master (the sound fades with the picture) and closes with the museum. A window off the screen
+  presents at 30 a second if it waits for the screen and at 300 if not: it does not wait and the helper holds it
+  to the museum's screen's pace (TICK's hz; 120 here). A on the ring: the room goes dark, the game fills the view
+  (1920 x 1080, zoomed to fill), the pad is the game's (menus: the stick moves the view, as from the launcher).
+  Seen: the menus, the stick moving the view, the fade out and back. NOT SEEN: play itself (my test press chose a
+  menu page), a real pad. The game is black for its first ~8 s (its own start). NOT DONE: the head as the look
+  (the camera follows the ship, as the owner's mod), sound from the room, into the hall.
+  7, THE HAUNTED CABINET, WORKS IN A SCRIPTED RUN (the owner's go-ahead; Steam running): the copy starts, its
+  launcher dialog (Normal / VR Mode / 3DTV, shown whatever the command line says) is pressed by our DLL (DllMain's
+  thread: "VR Mode", the dialog off the screen), it takes our 1.8 stand-in (calls: the projection, near 0.01 far
+  1e6, GetHiddenAreaMesh, WaitGetPoses, Submit of a plain 1920 x 1080 texture), 120 pictures a second; the
+  museum's pad (A) went autosave warning -> title -> level select -> PLAY; the cabinet's screen shows it; inside,
+  the picture fills the view and L3 comes back to the cabinet. NOT DONE: play told from the menus by itself
+  (nothing in the OpenVR log marks it; untried: our xinput1_4.dll noting XInputSetState - rumble - or reading
+  the picture), the head's best pitch in play (the HUD sits low with the head level), sound from the cabinet, a
+  real pad.
+  OWNER 2026-12-16: "Polybius VR on a 2d screen is underwhelming": ON A FLAT SCREEN ITS 2D VERSION, the VR version
+  only when the visitor is really in VR (until the museum has a headset: `holodeck.bat --vr`). BLC_VR_FLAT=1: the
+  launcher's "Normal" pressed, the exe's SwapBuffers import ours (the window's picture read, the window the view's
+  size and off the screen, never really swapped, held to TICK's hz); ClipCursor / SetCursorPos made harmless.
+  Ran: 1920 x 1080 at 120 a second, title -> level select -> play by the museum's pad, on the cabinet's (now
+  16:9) screen. AND A WARP stepping inside ("sucked in"): the eye rushes at the screen with a roll and the view
+  pulled wide, the game's picture swirls and streaks out from the middle (WARP_SHADER), 1.6 s; the same backwards
+  on L3. The owner has seen it ("awesome").
+  FOCUS (owner: "its window takes focus"): the stand-in and the Rescue helper give the keyboard back to whoever
+  had it whenever a window of the game takes it, for its first minute (KeepFocusAway). The launcher's button is
+  pressed by WM_COMMAND to the dialog - a BM_CLICK is ignored while the dialog is not active (that broke the start
+  once). The cabinet's screen: 16:9, clear of the body (leaning back, its top was inside the cabinet). How it was built: Polybius (906120) is 64-bit
+  OpenGL, asks IVRSystem_021 / IVRCompositor_022 / IVRInput_007 = OpenVR v1.8.19 (third_party/openvr/1.8.19;
+  openvr_api.cpp built twice - BLC_OPENVR_1_8 -> build\vrexhibit\1.8\openvr_api.dll), VR mode = "-mode 1" (Steam's
+  second launch option). tools/vrexhibit/prepare.py polybius -> Museum\vr\polybius (its 1.7 GB data hard-linked).
+  The stand: the eye picture, head held still, on the cabinet's screen (the middle 4:3 of it); R3 / T = inside
+  (the eye picture fills the view, the right stick / mouse is the head) - BY HAND until play can be told from the
+  menus (ideas: the picture, an OpenVR call that only play makes - the log notes each method's first call).
 - SPIKE 4 (2026-12-16; works, the owner to play it with a real pad; not committed): THE iPAD.
   `ipad.bat [game id]` = a stand (src/museum/ipad_stand.*): the iPad on a table, the visitor walks.
   THE DEVICE (src/museum/ipad.gd, the part the hall reuses): ITS FACE IS THE MPR LAUNCHER'S iPAD (owner

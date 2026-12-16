@@ -7,9 +7,21 @@
 //     the PC build never fills; the ship's control mode 3 (the Vita's stick: heading from the stick's vector, auto
 //     fire) reads it. We fill it from XInput and choose mode 3.
 // Findings: NOTES.md "Minotaur Rescue VR". Log: mrvr_helper.log beside the exe.
+// THE MUSEUM (2026-12-16, the holodeck: src/museum/takeover_stand.gd): with MRVR_EXHIBIT=port in the environment
+// the game is an exhibit - its picture goes down the museum's link (src/exhibit.h's FRAM, read off the back buffer
+// at each Present; its "state" one byte: 1 in play), the pad is the museum's (TICK; real pads are not read), its
+// window is MRVR_VIEW=width,height big and off the screen, the mouse is left alone, and the game closes when the
+// museum goes. The link's volume byte is FMOD's master volume (the museum fades the sound with the picture).
 #define WIN32_LEAN_AND_MEAN
+#include <winsock2.h>
+#include <ws2tcpip.h>
 #include <windows.h>
 #include <d3d9.h>
+#include <mmsystem.h>
+
+#include <atomic>
+#include <thread>
+#include <vector>
 
 #include <cmath>
 #include <cstdarg>
@@ -112,7 +124,7 @@ float g_speed = 0.5f;     // the ship's top speed, times ours (ours: 60% of the 
 bool g_invert = false;    // the stick's up / down the other way round when it moves the view (the game's menus)
 bool g_crosshair = false; // the cursor's cross in play (off: owner)
 float g_volume = 1.0f;    // the launcher's master volume: FMOD's master channel group (ApplyVolume)
-void ApplyVolume();
+void ApplyVolume(bool say = true);
 
 std::wstring SettingsPath() {
   wchar_t path[MAX_PATH];
@@ -190,6 +202,85 @@ void* WINAPI LookRH(void* out, const V3* eye, const V3* at, const V3* up) {
   return g_look_rh(out, eye, at, up);
 }
 
+// ---- the museum's link (MRVR_EXHIBIT) ----
+int g_exhibit_port = 0;
+int g_view_w = 1280, g_view_h = 720;
+SOCKET g_sock = INVALID_SOCKET;
+std::atomic<bool> g_linked{false};
+std::atomic<uint32_t> g_link_buttons{0};
+std::atomic<int> g_link_volume{255};
+std::atomic<float> g_link_hz{60};   // the museum's screen: the pace the game is held to (as its own screen's would)
+std::atomic<bool> g_link_playing{false};
+int16_t g_link_axes[6] = {};
+uint32_t g_link_seq = 0;
+HWND g_exhibit_wnd = nullptr;
+
+void LinkLoop() {
+  WSADATA wsa;
+  WSAStartup(MAKEWORD(2, 2), &wsa);
+  SOCKET listener = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+  sockaddr_in addr{};
+  addr.sin_family = AF_INET;
+  addr.sin_port = htons(static_cast<u_short>(g_exhibit_port));
+  inet_pton(AF_INET, "127.0.0.1", &addr.sin_addr);
+  if (bind(listener, reinterpret_cast<sockaddr*>(&addr), sizeof addr) != 0 || listen(listener, 1) != 0) {
+    Log("link: port %d is taken\n", g_exhibit_port);
+    return;
+  }
+  Log("link: waiting for the museum on port %d\n", g_exhibit_port);
+  SOCKET s = accept(listener, nullptr, nullptr);
+  if (s == INVALID_SOCKET) return;
+  int one = 1, big = 16 << 20;
+  setsockopt(s, IPPROTO_TCP, TCP_NODELAY, reinterpret_cast<const char*>(&one), sizeof one);
+  setsockopt(s, SOL_SOCKET, SO_SNDBUF, reinterpret_cast<const char*>(&big), sizeof big);
+  g_sock = s;
+  g_linked = true;
+  Log("link: the museum is here\n");
+  std::vector<uint8_t> pending;
+  uint8_t chunk[4096];
+  for (;;) {
+    const int n = recv(s, reinterpret_cast<char*>(chunk), sizeof chunk, 0);
+    if (n <= 0) break;
+    pending.insert(pending.end(), chunk, chunk + n);
+    size_t at = 0;
+    while (pending.size() - at >= 4) {
+      const uint8_t* p = pending.data() + at;
+      const size_t size = memcmp(p, "TICK", 4) == 0 ? 32 : memcmp(p, "VIEW", 4) == 0 ? 56 : 0;
+      if (size == 0) { at = pending.size(); break; }
+      if (pending.size() - at < size) break;
+      if (size == 32) {
+        uint32_t b;
+        memcpy(&g_link_seq, p + 4, 4);
+        float hz;
+        memcpy(&hz, p + 8, 4);
+        if (hz >= 30 && hz <= 480) g_link_hz = hz;
+        memcpy(&b, p + 12, 4);
+        memcpy(g_link_axes, p + 16, 12);
+        g_link_buttons = b;
+        g_link_playing = (p[28] & 1) != 0;
+        g_link_volume = p[30];
+      }
+      at += size;
+    }
+    pending.erase(pending.begin(), pending.begin() + at);
+  }
+  g_linked = false;
+  Log("link: the museum has gone - closing the game\n");
+  if (g_exhibit_wnd) PostMessageW(g_exhibit_wnd, WM_CLOSE, 0, 0);
+  Sleep(1500);
+  TerminateProcess(GetCurrentProcess(), 0);
+}
+
+void LinkSend(const void* data, size_t bytes) {
+  const char* p = static_cast<const char*>(data);
+  while (bytes > 0 && g_linked) {
+    const int n = send(g_sock, p, static_cast<int>(bytes), 0);
+    if (n <= 0) return;
+    p += n;
+    bytes -= n;
+  }
+}
+
 // ---- the pad (XInput) ----
 struct XPad { DWORD packet; WORD buttons; BYTE lt, rt; SHORT lx, ly, rx, ry; };
 using XGetFn = DWORD(WINAPI*)(DWORD, XPad*);
@@ -216,6 +307,28 @@ void ReadPad() {
     g_rx = g_frame % 600 < 60 ? g_test_rx : 0;   // (a roll for one second in ten)
     g_ry = g_test_rx == 7 ? (g_frame % 600 < 120 ? 1.f : g_frame % 600 < 360 ? -1.f : 0.f) : 0;   // (7: zoom in, out)
     if (g_test_rx == 7) g_rx = 0;
+    return;
+  }
+  if (g_exhibit_port) {   // the museum's pad (SDL's button bits and axes), and no other
+    const uint32_t b = g_linked && g_link_playing ? g_link_buttons.load() : 0;
+    int16_t a[6] = {};
+    if (g_linked && g_link_playing) memcpy(a, g_link_axes, sizeof a);
+    g_have_pad = g_linked;
+    g_lx = a[0] / 32767.f; g_ly = -a[1] / 32767.f;
+    g_rx = a[2] / 32767.f; g_ry = -a[3] / 32767.f;
+    g_lt = a[4] > 0 ? a[4] / 32767.f : 0; g_rt = a[5] > 0 ? a[5] / 32767.f : 0;
+    static const WORD to_xinput[15] = {0x1000, 0x2000, 0x4000, 0x8000, 0x0020, 0, 0x0010, 0x0040, 0x0080, 0x0100, 0x0200,
+                                       0x0001, 0x0002, 0x0004, 0x0008};
+    g_buttons = 0;
+    for (int i = 0; i < 15; ++i)
+      if (b & (1u << i)) g_buttons |= to_xinput[i];
+    static int volume_was = -1;   // the link's volume: the master volume (the museum fades the sound in and out)
+    const int v = g_link_volume;
+    if (g_linked && v != volume_was) {
+      volume_was = v;
+      g_volume = v / 255.f;
+      ApplyVolume(false);
+    }
     return;
   }
   if (!g_xget) {
@@ -424,7 +537,7 @@ FmodInitFn g_fmod_init = nullptr;
 void* g_fmod_sys = nullptr;   // (FMOD Ex: the C++ System is the C API's FMOD_SYSTEM)
 // The master volume: FMOD's master channel group (every sound the game plays goes through it; the game's own levels
 // per channel untouched).
-void ApplyVolume() {
+void ApplyVolume(bool say) {
   HMODULE f = GetModuleHandleW(L"fmod.dll");
   if (!f || !g_fmod_sys) return;
   using GetMasterFn = int(__stdcall*)(void*, void**);
@@ -434,7 +547,7 @@ void ApplyVolume() {
   void* group = nullptr;
   if (get && set && get(g_fmod_sys, &group) == 0 && group) {
     const int r = set(group, g_volume);
-    Log("master volume %.2f (FMOD %d)\n", g_volume, r);
+    if (say) Log("master volume %.2f (FMOD %d)\n", g_volume, r);
   }
 }
 int __stdcall FmodInit(void* sys, int channels, unsigned flags, void* extra) {
@@ -665,10 +778,51 @@ void __fastcall CursorDraw(void* cursor, void*, void* list) {
   g_cursor_draw(cursor, list);
 }
 
+// The game's windows never keep the keyboard (owner 2026-12-16: "its window takes focus and I need to click the
+// museum"): whoever had it when the game started - the museum - is given it back whenever one of ours takes it,
+// for the game's first minute (its launcher, its window opening). Allowed because we are then the front program.
+void KeepFocusAway() {
+  const HWND front = GetForegroundWindow();
+  DWORD front_pid = 0;
+  GetWindowThreadProcessId(front, &front_pid);
+  if (!front || front_pid == GetCurrentProcessId()) return;
+  for (int i = 0; i < 1200; ++i) {
+    Sleep(50);
+    DWORD p = 0;
+    const HWND now = GetForegroundWindow();
+    GetWindowThreadProcessId(now, &p);
+    if (now && p == GetCurrentProcessId() && IsWindow(front)) SetForegroundWindow(front);
+  }
+}
+
+BOOL WINAPI NoSetCursorPos(int, int) { return TRUE; }
+int WINAPI NoShowCursor(BOOL) { return 0; }
+HWND WINAPI NoSetCapture(HWND) { return nullptr; }
+
 void Install() {
   if (const char* t = getenv("MRVR_TEST")) { g_test = true; sscanf(t, "%f,%f,%f", &g_test_x, &g_test_y, &g_test_rx); }
   if (!KnownExe()) { Log("not the Minotaur Rescue VR 1.01 exe: nothing patched\n"); return; }
   LoadSettings();
+  if (const char* e = getenv("MRVR_EXHIBIT")) {
+    g_exhibit_port = atoi(e);
+    if (const char* v = getenv("MRVR_VIEW")) {
+      int w = 0, h = 0;
+      if (sscanf(v, "%d,%d", &w, &h) == 2 && w >= 320 && h >= 200 && w <= 8192 && h <= 8192) g_view_w = w, g_view_h = h;
+    }
+    if (g_exhibit_port > 0) {
+      // the mouse is the museum's: the game neither moves, hides nor takes it
+      static void* real[3];
+      HookImport("USER32.dll", "SetCursorPos", reinterpret_cast<void*>(&NoSetCursorPos), &real[0]);
+      HookImport("USER32.dll", "ShowCursor", reinterpret_cast<void*>(&NoShowCursor), &real[1]);
+      HookImport("USER32.dll", "SetCapture", reinterpret_cast<void*>(&NoSetCapture), &real[2]);
+      timeBeginPeriod(1);
+      std::thread(KeepFocusAway).detach();
+      std::thread(LinkLoop).detach();
+      Log("the museum's exhibit: port %d, view %d x %d\n", g_exhibit_port, g_view_w, g_view_h);
+    } else {
+      g_exhibit_port = 0;
+    }
+  }
   if (!HookImport("fmod.dll", "?init@System@FMOD@@QAG?AW4FMOD_RESULT@@HIPAX@Z", reinterpret_cast<void*>(&FmodInit),
                   reinterpret_cast<void**>(&g_fmod_init)))
     Log("FMOD init not hooked\n");
@@ -762,14 +916,139 @@ void Borderless(D3DPRESENT_PARAMETERS* pp, HWND focus) {
   g_aspect = float(cw) / float(ch);
 }
 
+unsigned g_interval = 0;
+// THE MUSEUM: a windowed device the size of the museum's view, its window off the screen (it goes on drawing).
+void ExhibitWindow(D3DPRESENT_PARAMETERS* pp, HWND focus) {
+  HWND w = pp->hDeviceWindow ? pp->hDeviceWindow : focus;
+  if (!w) return;
+  g_game_wnd = g_exhibit_wnd = w;
+  SetWindowLongW(w, GWL_STYLE, WS_POPUP | WS_VISIBLE);
+  SetWindowLongW(w, GWL_EXSTYLE, (GetWindowLongW(w, GWL_EXSTYLE) & ~(WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE | WS_EX_DLGMODALFRAME | WS_EX_APPWINDOW)) | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE);
+  SetWindowPos(w, HWND_BOTTOM, -32000, -32000, g_view_w, g_view_h, SWP_FRAMECHANGED | SWP_NOACTIVATE);
+  Log("the museum's window: asked %ux%u %s, multisample %d; now %dx%d windowed, off the screen\n", pp->BackBufferWidth,
+      pp->BackBufferHeight, pp->Windowed ? "windowed" : "fullscreen", static_cast<int>(pp->MultiSampleType), g_view_w, g_view_h);
+  pp->Windowed = TRUE;
+  pp->FullScreen_RefreshRateInHz = 0;
+  pp->BackBufferWidth = g_view_w;
+  pp->BackBufferHeight = g_view_h;
+  g_interval = pp->PresentationInterval;
+  pp->PresentationInterval = D3DPRESENT_INTERVAL_IMMEDIATE;   // (no screen to wait for: the game's own clock paces it)
+  g_aspect = float(g_view_w) / float(g_view_h);
+}
+
+using PresentFn = HRESULT(WINAPI*)(IDirect3DDevice9*, const RECT*, const RECT*, HWND, const RGNDATA*);
+PresentFn g_present = nullptr;
+IDirect3DSurface9* g_copy = nullptr;   // the back buffer's copy in memory
+IDirect3DSurface9* g_resolved = nullptr;   // a multisampled back buffer resolved first
+std::vector<uint8_t> g_message;
+int g_pictures = 0;
+LARGE_INTEGER g_last_present{};
+
+void SendPicture(IDirect3DDevice9* dev) {
+  static bool said_fail = false;
+  IDirect3DSurface9* back = nullptr;
+  if (FAILED(dev->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &back)) || !back) return;
+  D3DSURFACE_DESC d{};
+  back->GetDesc(&d);
+  D3DSURFACE_DESC have{};
+  if (g_copy) g_copy->GetDesc(&have);
+  if (g_copy && (have.Width != d.Width || have.Height != d.Height || have.Format != d.Format)) {
+    g_copy->Release();
+    g_copy = nullptr;
+    if (g_resolved) g_resolved->Release();
+    g_resolved = nullptr;
+  }
+  if (!g_copy) dev->CreateOffscreenPlainSurface(d.Width, d.Height, d.Format, D3DPOOL_SYSTEMMEM, &g_copy, nullptr);
+  IDirect3DSurface9* from = back;
+  if (d.MultiSampleType != D3DMULTISAMPLE_NONE) {
+    if (!g_resolved) dev->CreateRenderTarget(d.Width, d.Height, d.Format, D3DMULTISAMPLE_NONE, 0, FALSE, &g_resolved, nullptr);
+    if (g_resolved && SUCCEEDED(dev->StretchRect(back, nullptr, g_resolved, nullptr, D3DTEXF_NONE))) from = g_resolved;
+  }
+  D3DLOCKED_RECT lock{};
+  const bool four = d.Format == D3DFMT_X8R8G8B8 || d.Format == D3DFMT_A8R8G8B8;
+  HRESULT hr = E_FAIL;
+  if (g_copy && four && SUCCEEDED(hr = dev->GetRenderTargetData(from, g_copy)) &&
+      SUCCEEDED(hr = g_copy->LockRect(&lock, nullptr, D3DLOCK_READONLY))) {
+    const uint32_t w = d.Width, h = d.Height;
+    g_message.resize(24 + size_t(w) * h * 4 + 1);
+    uint8_t* m = g_message.data();
+    LARGE_INTEGER now, qpf;
+    QueryPerformanceCounter(&now);
+    QueryPerformanceFrequency(&qpf);
+    const uint32_t work_us = g_last_present.QuadPart ? static_cast<uint32_t>((now.QuadPart - g_last_present.QuadPart) * 1000000 / qpf.QuadPart) : 0;
+    g_last_present = now;
+    const uint16_t w16 = static_cast<uint16_t>(w), h16 = static_cast<uint16_t>(h);
+    const uint32_t state_bytes = 1, sound_bytes = 0, seq = g_link_seq;
+    memcpy(m, "FRAM", 4);
+    memcpy(m + 4, &w16, 2);
+    memcpy(m + 6, &h16, 2);
+    memcpy(m + 8, &work_us, 4);
+    memcpy(m + 12, &seq, 4);
+    memcpy(m + 16, &state_bytes, 4);
+    memcpy(m + 20, &sound_bytes, 4);
+    uint8_t* out = m + 24;
+    for (uint32_t y = 0; y < h; ++y) {   // B G R x -> R G B A
+      const uint8_t* in = static_cast<const uint8_t*>(lock.pBits) + size_t(lock.Pitch) * y;
+      for (uint32_t x = 0; x < w; ++x, in += 4, out += 4) {
+        out[0] = in[2];
+        out[1] = in[1];
+        out[2] = in[0];
+        out[3] = 255;
+      }
+    }
+    *out = InPlay() ? 1 : 0;
+    g_copy->UnlockRect();
+    LARGE_INTEGER read;
+    QueryPerformanceCounter(&read);
+    LinkSend(m, g_message.size());
+    LARGE_INTEGER sent;
+    QueryPerformanceCounter(&sent);
+    if (++g_pictures == 1 || g_pictures == 300)
+      Log("pictures sent: %d (%u x %u, format %d, multisample %d, %u us a frame: %u to read, %u to send; interval %u)\n", g_pictures,
+          w, h, static_cast<int>(d.Format), static_cast<int>(d.MultiSampleType), work_us,
+          static_cast<unsigned>((read.QuadPart - now.QuadPart) * 1000000 / qpf.QuadPart),
+          static_cast<unsigned>((sent.QuadPart - read.QuadPart) * 1000000 / qpf.QuadPart), g_interval);
+  } else if (!said_fail) {
+    said_fail = true;
+    Log("the picture could not be read: format %d, multisample %d, 0x%08lx\n", static_cast<int>(d.Format),
+        static_cast<int>(d.MultiSampleType), static_cast<unsigned long>(hr));
+  }
+  back->Release();
+}
+
+// A window off the screen is shown at Windows' own slow pace (30 a second here) if it waits for the screen, and the
+// game flies (300 a second) if it does not: so it does not wait, and is held here to the museum's screen's pace.
+HRESULT WINAPI PresentHook(IDirect3DDevice9* dev, const RECT* a, const RECT* b, HWND w, const RGNDATA* r) {
+  if (g_linked) SendPicture(dev);
+  const HRESULT hr = g_present(dev, a, b, w, r);
+  static LARGE_INTEGER next{}, qpf{};
+  if (!qpf.QuadPart) QueryPerformanceFrequency(&qpf);
+  LARGE_INTEGER now;
+  QueryPerformanceCounter(&now);
+  const LONGLONG step = static_cast<LONGLONG>(qpf.QuadPart / g_link_hz.load());
+  if (next.QuadPart == 0 || now.QuadPart - next.QuadPart > step * 4) next = now;
+  next.QuadPart += step;
+  while (now.QuadPart < next.QuadPart) {
+    const LONGLONG left_ms = (next.QuadPart - now.QuadPart) * 1000 / qpf.QuadPart;
+    if (left_ms > 2) Sleep(static_cast<DWORD>(left_ms - 1));
+    else YieldProcessor();
+    QueryPerformanceCounter(&now);
+  }
+  return hr;
+}
+
 HRESULT WINAPI ResetHook(IDirect3DDevice9* dev, D3DPRESENT_PARAMETERS* pp) {
-  if (pp) Borderless(pp, g_game_wnd);
+  if (g_resolved) g_resolved->Release();   // (ours, in the device's own memory: gone before a Reset)
+  g_resolved = nullptr;
+  if (pp && g_exhibit_port) ExhibitWindow(pp, g_game_wnd);
+  else if (pp) Borderless(pp, g_game_wnd);
   return g_reset(dev, pp);
 }
 
 HRESULT WINAPI CreateDevHook(IDirect3D9* d3d, UINT adapter, D3DDEVTYPE type, HWND focus, DWORD flags,
                              D3DPRESENT_PARAMETERS* pp, IDirect3DDevice9** out) {
-  if (pp && KnownExe() && !getenv("MRVR_EXCLUSIVE")) Borderless(pp, focus);
+  if (pp && KnownExe() && g_exhibit_port) ExhibitWindow(pp, focus);
+  else if (pp && KnownExe() && !getenv("MRVR_EXCLUSIVE")) Borderless(pp, focus);
   const HRESULT hr = g_create_dev(d3d, adapter, type, focus, flags, pp, out);
   if (FAILED(hr)) Log("CreateDevice failed: 0x%08lx\n", static_cast<unsigned long>(hr));
   if (SUCCEEDED(hr) && out && *out && !g_reset && !getenv("MRVR_EXCLUSIVE")) {
@@ -777,6 +1056,11 @@ HRESULT WINAPI CreateDevHook(IDirect3D9* d3d, UINT adapter, D3DDEVTYPE type, HWN
     g_reset = reinterpret_cast<ResetFn>(vt[16]);   // IDirect3DDevice9::Reset
     void* hook = reinterpret_cast<void*>(&ResetHook);
     Poke(&vt[16], &hook, sizeof hook);
+    if (g_exhibit_port) {
+      g_present = reinterpret_cast<PresentFn>(vt[17]);   // IDirect3DDevice9::Present
+      hook = reinterpret_cast<void*>(&PresentHook);
+      Poke(&vt[17], &hook, sizeof hook);
+    }
   }
   return hr;
 }
