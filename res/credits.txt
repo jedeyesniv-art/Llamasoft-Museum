@@ -104,6 +104,7 @@ Each machine here runs either the game's own code on our own small machine (the 
 - touchHLE by hikari_no_yume and its contributors (MPL 2.0), with dynarmic: the iPhone and iPad games.
 - miniaudio, miniz, zlib, libsndfile (LGPL 2.1), stb_vorbis and stb_image, Project Nayuki's QR Code generator, the
   ReXGlue SDK, the libretro API.
+- Valve's OpenVR header (BSD 3-clause): the museum as the headset of a VR game.
 - The museum's Atari 1040 STe: our low-poly model, shaped and coloured from comPVter's 3D scan "Atari 1040 STe"
   (sketchfab.com/comPVter), Creative Commons Attribution 4.0.
 - The museum's other machines, 3D models from Sketchfab under Creative Commons Attribution 4.0, set down and scaled

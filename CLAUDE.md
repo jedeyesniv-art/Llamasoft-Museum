@@ -242,7 +242,11 @@ Psychedelia and Colourspace came with the Lightsynth Collection (folded in 2026-
   games (owner 2026-12-15): a screen nobody is near shows a recorded loop (`record.bat [game id]` ->
   Museum\loops\<id>.ogv, CRT++ baked in, Godot's movie writer); Museum\ = the museum's own files (git-ignored).
   `vlm_depth.bat` = the VLM in depth's stand (vlm.exe --exhibit-depth: src/lightsynth/vlm_depth.*, src/museum/vlm_stack.*);
-  `neon_cloud.bat` = Neon as a cloud's (neon.exe --exhibit= --neon_cloud: neon/src/neon_cloud.*, src/museum/neon_cloud.*). Tests:
+  `neon_cloud.bat` = Neon as a cloud's (neon.exe --exhibit= --neon_cloud: neon/src/neon_cloud.*, src/museum/neon_cloud.*);
+  `ipad.bat [game id]` = the iPad's (touchHLE --exhibit=: patch 0066; src/museum/ipad.gd = the device, its face
+  res/minotaur/ipad_face.png by tools/minotaur/make_ipad_face.py; ipad_stand.* = its table; qr.gd);
+  `vr.bat` = a VR game in the room (Goat Up VR, Minotaur Arcade: src/vrexhibit = OUR openvr_api.dll + xinput1_4.dll
+  beside the museum's copy of the game - tools/vrexhibit/prepare.py -, the museum as its headset; src/museum/vr_stand.*). Tests:
   Godot_..._console.exe --path src/museum -- --auto-play --shot=F.png --shot-frame=N --quit-after=N --userdata=logs\x.
 - GAME FILES (owner 2026-12-15): one folder, "Game Files" (or the setting game_files): the launcher knows each file by
   size + CRC-32 (res/gamefiles.tsv) and hard-links it where its program looks (src/gamefiles.cpp). A new or changed

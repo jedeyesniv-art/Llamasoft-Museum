@@ -1,0 +1,590 @@
+// A VR GAME AS AN EXHIBIT (the museum's spike 5, 2026-12-16): OUR openvr_api.dll - a stand-in for SteamVR's, put
+// beside a COPY of a game that draws for a headset through OpenVR (Minotaur Arcade Volume 1's OpenGL version: Goat Up
+// VR; it asks for IVRSystem_019, IVRCompositor_022, IVRInput_005 = third_party/openvr/openvr.h, v1.3.22).
+// THE MUSEUM IS THE HEADSET: the visitor's eye in the museum, seen from the exhibit's place, is the head the game
+// tracks, with the museum camera's own field of view; the picture the game submits for an eye is therefore the
+// game's world AS SEEN FROM WHERE THE VISITOR STANDS, and the museum shows it inside the exhibit's volume (drawn by
+// place on the screen: a window into the game's space that is right from every side).
+// The link is the museum's usual one (src/exhibit.h), spoken here with Winsock (the game is not ours to build):
+//   museum -> game   "TICK" (32 bytes: the pad)   "VIEW" (56 bytes: u32 number, the head's 3 x 4 matrix - where the
+//                    eye is in the game's tracking space: metres, y up, -z ahead)
+// (Goat Up takes the head's place across the floor and its turn, NOT its height: its tower is always drawn with the
+// goat near eye level, wherever the head is said to be and whatever GetEyeToHeadTransform says - asked once.)
+//   game -> museum   "FRAM" (src/exhibit.h's header; the picture is the LEFT eye's, both eyes being the one eye; its
+//                    "state" is the 48 bytes of the head matrix the picture was drawn for)
+// Set by the museum in the game's environment: BLC_VR_EXHIBIT=port  BLC_VR_VIEW=width,height,fov_y_degrees
+// BLC_VR_LOG=file  BLC_VR_HIDE=1 (the game's own window off the screen). Without BLC_VR_EXHIBIT this is a headset nobody wears (a fixed head): the game still runs.
+// Every OpenVR method the game calls is noted once in the log (openvr_stubs.inc, tools/vrexhibit/make_stubs.py).
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#include <windows.h>
+
+#include <atomic>
+#include <cmath>
+#include <cstdarg>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <mutex>
+#include <thread>
+#include <vector>
+
+#define VR_API_EXPORT 1
+#include "../../third_party/openvr/openvr.h"
+
+namespace {
+
+FILE* g_log = nullptr;
+std::mutex g_log_mutex;
+void Log(const char* fmt, ...) {
+  std::lock_guard<std::mutex> lock(g_log_mutex);
+  if (!g_log) return;
+  va_list ap;
+  va_start(ap, fmt);
+  vfprintf(g_log, fmt, ap);
+  va_end(ap);
+  fputc('\n', g_log);
+  fflush(g_log);
+}
+bool g_called[3][64];
+void Stub(int n, const char* name) {
+  const int which = name[3] == 'S' ? 0 : name[3] == 'C' ? 1 : 2;
+  if (n < 64 && !g_called[which][n]) {
+    g_called[which][n] = true;
+    Log("called (does nothing here): %s", name);
+  }
+}
+void Once(bool* said, const char* fmt, ...) {
+  if (*said) return;
+  *said = true;
+  char line[512];
+  va_list ap;
+  va_start(ap, fmt);
+  vsnprintf(line, sizeof line, fmt, ap);
+  va_end(ap);
+  Log("%s", line);
+}
+
+// The view the museum looks through: the eye picture's size and the camera's field of view.
+int g_width = 1920, g_height = 1080;
+float g_tan_x = 1.0264f, g_tan_y = 0.57735f;   // 60 degrees up and down, 16:9
+
+// The link.
+SOCKET g_sock = INVALID_SOCKET;
+std::atomic<bool> g_linked{false};
+std::mutex g_view_mutex;
+float g_head[12] = {1, 0, 0, 0, 0, 1, 0, 1.6f, 0, 0, 1, 2.5f};   // (nobody there: 1.6 m up, 2.5 m back)
+uint32_t g_view_seq = 0;
+int g_eye_asks = 0;
+HANDLE g_view_event = nullptr;
+uint32_t g_buttons = 0;
+int16_t g_axes[6] = {};
+bool g_playing = false;
+
+void ReadLoop(int port) {
+  SOCKET listener = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+  sockaddr_in addr{};
+  addr.sin_family = AF_INET;
+  addr.sin_port = htons(static_cast<u_short>(port));
+  inet_pton(AF_INET, "127.0.0.1", &addr.sin_addr);
+  if (bind(listener, reinterpret_cast<sockaddr*>(&addr), sizeof addr) != 0 || listen(listener, 1) != 0) {
+    Log("link: port %d is taken", port);
+    return;
+  }
+  Log("link: waiting for the museum on port %d", port);
+  for (;;) {
+    SOCKET s = accept(listener, nullptr, nullptr);
+    if (s == INVALID_SOCKET) return;
+    int one = 1;
+    setsockopt(s, IPPROTO_TCP, TCP_NODELAY, reinterpret_cast<const char*>(&one), sizeof one);
+    int big = 8 << 20;
+    setsockopt(s, SOL_SOCKET, SO_SNDBUF, reinterpret_cast<const char*>(&big), sizeof big);
+    g_sock = s;
+    g_linked = true;
+    Log("link: the museum is here");
+    std::vector<uint8_t> pending;
+    uint8_t chunk[4096];
+    for (;;) {
+      const int n = recv(s, reinterpret_cast<char*>(chunk), sizeof chunk, 0);
+      if (n <= 0) break;
+      pending.insert(pending.end(), chunk, chunk + n);
+      size_t at = 0;
+      while (pending.size() - at >= 4) {
+        const uint8_t* p = pending.data() + at;
+        const size_t size = memcmp(p, "TICK", 4) == 0 ? 32 : memcmp(p, "VIEW", 4) == 0 ? 56 : 0;
+        if (size == 0) {
+          Log("link: out of step");
+          at = pending.size();
+          break;
+        }
+        if (pending.size() - at < size) break;
+        if (size == 32) {
+          memcpy(&g_buttons, p + 12, 4);
+          memcpy(g_axes, p + 16, 12);
+          g_playing = (p[28] & 1) != 0;
+        } else {
+          std::lock_guard<std::mutex> lock(g_view_mutex);
+          memcpy(&g_view_seq, p + 4, 4);
+          memcpy(g_head, p + 8, 48);
+          SetEvent(g_view_event);
+        }
+        at += size;
+      }
+      pending.erase(pending.begin(), pending.begin() + at);
+    }
+    g_linked = false;
+    g_sock = INVALID_SOCKET;
+    closesocket(s);
+    Log("link: the museum has gone - closing the game");
+    // (the game's own way out: its window closed)
+    DWORD pid = GetCurrentProcessId();
+    EnumWindows([](HWND w, LPARAM me) -> BOOL {
+      DWORD p = 0;
+      GetWindowThreadProcessId(w, &p);
+      if (p == static_cast<DWORD>(me) && IsWindowVisible(w)) PostMessageW(w, WM_CLOSE, 0, 0);
+      return TRUE;
+    }, pid);
+    Sleep(3000);
+    TerminateProcess(GetCurrentProcess(), 0);
+  }
+}
+
+void SendAll(const void* data, size_t bytes) {
+  const char* p = static_cast<const char*>(data);
+  while (bytes > 0 && g_linked) {
+    const int n = send(g_sock, p, static_cast<int>(bytes > (1u << 30) ? (1u << 30) : bytes), 0);
+    if (n <= 0) return;
+    p += n;
+    bytes -= n;
+  }
+}
+
+// ---- OpenGL, from the game's own context (the calling thread's) ----
+typedef unsigned int GLenum, GLuint;
+typedef int GLint, GLsizei;
+#define GLAPI_(ret) typedef ret(WINAPI*
+GLAPI_(void) GlGetIntegerv)(GLenum, GLint*);
+GLAPI_(void) GlReadPixels)(GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, void*);
+GLAPI_(void) GlBindTexture)(GLenum, GLuint);
+GLAPI_(void) GlGetTexLevelParameteriv)(GLenum, GLint, GLenum, GLint*);
+GLAPI_(void) GlPixelStorei)(GLenum, GLint);
+GLAPI_(void) GlReadBuffer)(GLenum);
+GLAPI_(GLenum) GlGetError)();
+GLAPI_(void) GlGenFramebuffers)(GLsizei, GLuint*);
+GLAPI_(void) GlBindFramebuffer)(GLenum, GLuint);
+GLAPI_(void) GlFramebufferTexture2D)(GLenum, GLenum, GLenum, GLuint, GLint);
+GLAPI_(void) GlFramebufferRenderbuffer)(GLenum, GLenum, GLenum, GLuint);
+GLAPI_(GLenum) GlCheckFramebufferStatus)(GLenum);
+GLAPI_(void) GlBlitFramebuffer)(GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLint, unsigned, GLenum);
+GLAPI_(void) GlGenTextures)(GLsizei, GLuint*);
+GLAPI_(void) GlTexImage2D)(GLenum, GLint, GLint, GLsizei, GLsizei, GLint, GLenum, GLenum, const void*);
+GLAPI_(void) GlBindRenderbuffer)(GLenum, GLuint);
+GLAPI_(void) GlGetRenderbufferParameteriv)(GLenum, GLenum, GLint*);
+struct Gl {
+  bool tried = false, ok = false;
+  GlGetIntegerv GetIntegerv;
+  GlReadPixels ReadPixels;
+  GlBindTexture BindTexture;
+  GlGetTexLevelParameteriv GetTexLevelParameteriv;
+  GlPixelStorei PixelStorei;
+  GlReadBuffer ReadBuffer;
+  GlGetError GetError;
+  GlGenFramebuffers GenFramebuffers;
+  GlBindFramebuffer BindFramebuffer;
+  GlFramebufferTexture2D FramebufferTexture2D;
+  GlFramebufferRenderbuffer FramebufferRenderbuffer;
+  GlCheckFramebufferStatus CheckFramebufferStatus;
+  GlBlitFramebuffer BlitFramebuffer;
+  GlGenTextures GenTextures;
+  GlTexImage2D TexImage2D;
+  GlBindRenderbuffer BindRenderbuffer;
+  GlGetRenderbufferParameteriv GetRenderbufferParameteriv;
+  GLuint fbo = 0, flat_fbo = 0, flat_tex = 0;
+  int flat_w = 0, flat_h = 0;
+} gl;
+bool LoadGl() {
+  if (gl.tried) return gl.ok;
+  gl.tried = true;
+  HMODULE lib = GetModuleHandleA("opengl32.dll");
+  if (!lib) return false;
+  typedef PROC(WINAPI * WglGetProcAddress)(LPCSTR);
+  WglGetProcAddress ext = reinterpret_cast<WglGetProcAddress>(GetProcAddress(lib, "wglGetProcAddress"));
+  bool all = ext != nullptr;
+#define OLD(name) all = (gl.name = reinterpret_cast<Gl##name>(GetProcAddress(lib, "gl" #name))) != nullptr && all
+#define NEW(name) all = (gl.name = reinterpret_cast<Gl##name>(ext ? ext("gl" #name) : nullptr)) != nullptr && all
+  OLD(GetIntegerv); OLD(ReadPixels); OLD(BindTexture); OLD(GetTexLevelParameteriv); OLD(PixelStorei); OLD(ReadBuffer);
+  OLD(GetError); OLD(GenTextures); OLD(TexImage2D);
+  NEW(GenFramebuffers); NEW(BindFramebuffer); NEW(FramebufferTexture2D); NEW(FramebufferRenderbuffer);
+  NEW(CheckFramebufferStatus); NEW(BlitFramebuffer); NEW(BindRenderbuffer); NEW(GetRenderbufferParameteriv);
+  gl.ok = all;
+  Log("OpenGL: %s", all ? "functions found" : "FUNCTIONS MISSING - no pictures");
+  return all;
+}
+enum : GLenum {
+  kTexture2D = 0x0DE1, kTexture2DMultisample = 0x9100, kTextureBinding2D = 0x8069, kTextureBinding2DMultisample = 0x9104,
+  kTextureWidth = 0x1000, kTextureHeight = 0x1001, kTextureInternalFormat = 0x1003, kRgba = 0x1908, kRgba8 = 0x8058,
+  kUnsignedByte = 0x1401, kPackAlignment = 0x0D05, kPackRowLength = 0x0D02, kPixelPackBufferBinding = 0x88ED,
+  kReadFramebuffer = 0x8CA8, kDrawFramebuffer = 0x8CA9, kReadFramebufferBinding = 0x8CAA, kDrawFramebufferBinding = 0x8CA6,
+  kColorAttachment0 = 0x8CE0, kFramebufferComplete = 0x8CD5, kRenderbuffer = 0x8D41, kRenderbufferBinding = 0x8CA7,
+  kRenderbufferWidth = 0x8D42, kRenderbufferHeight = 0x8D43, kRenderbufferSamples = 0x8CAB, kColorBufferBit = 0x4000,
+  kNearest = 0x2600,
+};
+
+// BLC_VR_HIDE: the game's own window (its mirror of the headset) moved off the screen - it goes on drawing.
+bool g_hide = false;
+void HideWindows() {
+  if (!g_hide) return;
+  EnumWindows([](HWND w, LPARAM me) -> BOOL {
+    DWORD p = 0;
+    GetWindowThreadProcessId(w, &p);
+    if (p == static_cast<DWORD>(me) && IsWindowVisible(w))
+      SetWindowPos(w, HWND_BOTTOM, -32000, -32000, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+    return TRUE;
+  }, GetCurrentProcessId());
+  Log("the game's window: moved off the screen");
+}
+
+std::vector<uint8_t> g_pixels, g_message;
+float g_drawn_head[12];
+uint32_t g_drawn_seq = 0;
+LARGE_INTEGER g_frame_start{}, g_qpf{};
+int g_frames_sent = 0;
+
+// The eye's picture, read out of the game's texture and sent.
+void SendEye(const vr::Texture_t* tex, const vr::VRTextureBounds_t* bounds, vr::EVRSubmitFlags flags) {
+  static bool said_kind, said_size, said_fail;
+  if (!tex) return;
+  if (tex->eType != vr::TextureType_OpenGL) {
+    Once(&said_kind, "Submit: a texture of kind %d - only OpenGL is read here", static_cast<int>(tex->eType));
+    return;
+  }
+  if (!LoadGl()) return;
+  const GLuint name = static_cast<GLuint>(reinterpret_cast<uintptr_t>(tex->handle));
+  GLint was_read = 0, was_draw = 0, w = 0, h = 0;
+  gl.GetIntegerv(kReadFramebufferBinding, &was_read);
+  gl.GetIntegerv(kDrawFramebufferBinding, &was_draw);
+  while (gl.GetError() != 0) {}
+  if (!gl.fbo) gl.GenFramebuffers(1, &gl.fbo);
+  gl.BindFramebuffer(kReadFramebuffer, gl.fbo);
+  bool multisampled = false;
+  if (flags & vr::Submit_GlRenderBuffer) {
+    GLint was_rb = 0, samples = 0;
+    gl.GetIntegerv(kRenderbufferBinding, &was_rb);
+    gl.BindRenderbuffer(kRenderbuffer, name);
+    gl.GetRenderbufferParameteriv(kRenderbuffer, kRenderbufferWidth, &w);
+    gl.GetRenderbufferParameteriv(kRenderbuffer, kRenderbufferHeight, &h);
+    gl.GetRenderbufferParameteriv(kRenderbuffer, kRenderbufferSamples, &samples);
+    gl.BindRenderbuffer(kRenderbuffer, was_rb);
+    multisampled = samples > 0;
+    gl.FramebufferRenderbuffer(kReadFramebuffer, kColorAttachment0, kRenderbuffer, name);
+  } else {
+    GLint was_tex = 0;
+    gl.GetIntegerv(kTextureBinding2D, &was_tex);
+    gl.BindTexture(kTexture2D, name);
+    const bool plain = gl.GetError() == 0;
+    if (plain) {
+      gl.GetTexLevelParameteriv(kTexture2D, 0, kTextureWidth, &w);
+      gl.GetTexLevelParameteriv(kTexture2D, 0, kTextureHeight, &h);
+    }
+    gl.BindTexture(kTexture2D, was_tex);
+    if (plain) {
+      gl.FramebufferTexture2D(kReadFramebuffer, kColorAttachment0, kTexture2D, name, 0);
+    } else {   // a multisampled texture
+      GLint was_ms = 0;
+      gl.GetIntegerv(kTextureBinding2DMultisample, &was_ms);
+      gl.BindTexture(kTexture2DMultisample, name);
+      gl.GetTexLevelParameteriv(kTexture2DMultisample, 0, kTextureWidth, &w);
+      gl.GetTexLevelParameteriv(kTexture2DMultisample, 0, kTextureHeight, &h);
+      gl.BindTexture(kTexture2DMultisample, was_ms);
+      multisampled = true;
+      gl.FramebufferTexture2D(kReadFramebuffer, kColorAttachment0, kTexture2DMultisample, name, 0);
+    }
+  }
+  Once(&said_size, "Submit: OpenGL %s %u, %d x %d%s, colour space %d, flags %d, bounds %s", (flags & vr::Submit_GlRenderBuffer)
+       ? "renderbuffer" : "texture", name, w, h, multisampled ? " (multisampled)" : "", static_cast<int>(tex->eColorSpace),
+       static_cast<int>(flags), bounds ? "given" : "none");
+  bool ok = w > 0 && h > 0 && w <= 16384 && h <= 16384 && gl.CheckFramebufferStatus(kReadFramebuffer) == kFramebufferComplete;
+  if (ok && multisampled) {   // resolved into a flat texture of ours first
+    if (!gl.flat_fbo || gl.flat_w != w || gl.flat_h != h) {
+      GLint was_tex = 0;
+      gl.GetIntegerv(kTextureBinding2D, &was_tex);
+      if (!gl.flat_tex) gl.GenTextures(1, &gl.flat_tex);
+      gl.BindTexture(kTexture2D, gl.flat_tex);
+      gl.TexImage2D(kTexture2D, 0, kRgba8, w, h, 0, kRgba, kUnsignedByte, nullptr);
+      gl.BindTexture(kTexture2D, was_tex);
+      if (!gl.flat_fbo) gl.GenFramebuffers(1, &gl.flat_fbo);
+      gl.BindFramebuffer(kDrawFramebuffer, gl.flat_fbo);
+      gl.FramebufferTexture2D(kDrawFramebuffer, kColorAttachment0, kTexture2D, gl.flat_tex, 0);
+      gl.flat_w = w;
+      gl.flat_h = h;
+    }
+    gl.BindFramebuffer(kDrawFramebuffer, gl.flat_fbo);
+    gl.BlitFramebuffer(0, 0, w, h, 0, 0, w, h, kColorBufferBit, kNearest);
+    gl.BindFramebuffer(kReadFramebuffer, gl.flat_fbo);
+  }
+  // the part of the texture that is this eye's
+  int x0 = 0, y0 = 0, pw = w, ph = h;
+  bool flip = true;   // OpenGL's rows start at the bottom
+  if (ok && bounds) {
+    const float u0 = bounds->uMin < bounds->uMax ? bounds->uMin : bounds->uMax, u1 = bounds->uMin < bounds->uMax ? bounds->uMax : bounds->uMin;
+    const float v0 = bounds->vMin < bounds->vMax ? bounds->vMin : bounds->vMax, v1 = bounds->vMin < bounds->vMax ? bounds->vMax : bounds->vMin;
+    if (bounds->vMin > bounds->vMax) flip = false;
+    x0 = static_cast<int>(u0 * w + 0.5f);
+    y0 = static_cast<int>(v0 * h + 0.5f);
+    pw = static_cast<int>((u1 - u0) * w + 0.5f);
+    ph = static_cast<int>((v1 - v0) * h + 0.5f);
+    ok = pw > 0 && ph > 0 && x0 + pw <= w && y0 + ph <= h;
+  }
+  if (ok) {
+    GLint was_pack = 0, was_align = 4, was_row = 0;
+    gl.GetIntegerv(kPixelPackBufferBinding, &was_pack);
+    gl.GetIntegerv(kPackAlignment, &was_align);
+    gl.GetIntegerv(kPackRowLength, &was_row);
+    gl.PixelStorei(kPackAlignment, 1);
+    gl.PixelStorei(kPackRowLength, 0);
+    gl.ReadBuffer(kColorAttachment0);
+    g_pixels.resize(static_cast<size_t>(pw) * ph * 4);
+    if (was_pack == 0) gl.ReadPixels(x0, y0, pw, ph, kRgba, kUnsignedByte, g_pixels.data());
+    gl.PixelStorei(kPackAlignment, was_align);
+    gl.PixelStorei(kPackRowLength, was_row);
+    ok = was_pack == 0 && gl.GetError() == 0;
+  }
+  gl.BindFramebuffer(kReadFramebuffer, was_read);
+  gl.BindFramebuffer(kDrawFramebuffer, was_draw);
+  if (!ok) {
+    Once(&said_fail, "Submit: the picture could not be read (%d x %d)", w, h);
+    return;
+  }
+  LARGE_INTEGER now;
+  QueryPerformanceCounter(&now);
+  const uint32_t work_us = g_qpf.QuadPart ? static_cast<uint32_t>((now.QuadPart - g_frame_start.QuadPart) * 1000000 / g_qpf.QuadPart) : 0;
+  const size_t row = static_cast<size_t>(pw) * 4;
+  g_message.resize(24 + row * ph + 48);
+  uint8_t* m = g_message.data();
+  memcpy(m, "FRAM", 4);
+  const uint16_t w16 = static_cast<uint16_t>(pw), h16 = static_cast<uint16_t>(ph);
+  const uint32_t state_bytes = 48, sound_bytes = 0;
+  memcpy(m + 4, &w16, 2);
+  memcpy(m + 6, &h16, 2);
+  memcpy(m + 8, &work_us, 4);
+  memcpy(m + 12, &g_drawn_seq, 4);
+  memcpy(m + 16, &state_bytes, 4);
+  memcpy(m + 20, &sound_bytes, 4);
+  for (int y = 0; y < ph; ++y)
+    memcpy(m + 24 + row * y, g_pixels.data() + row * (flip ? ph - 1 - y : y), row);
+  memcpy(m + 24 + row * ph, g_drawn_head, 48);
+  SendAll(m, g_message.size());
+  if (g_frames_sent == 0) HideWindows();
+  if (++g_frames_sent == 1 || g_frames_sent == 300)
+    Log("pictures sent: %d (%d x %d, %u us a frame; the eye's place asked %d times)", g_frames_sent, pw, ph, work_us, g_eye_asks);
+}
+
+using namespace vr;
+#include "openvr_stubs.inc"
+
+void Identity(HmdMatrix34_t* m) {
+  memset(m, 0, sizeof *m);
+  m->m[0][0] = m->m[1][1] = m->m[2][2] = 1;
+}
+
+struct System final : IVRSystemStubs {
+  void GetRecommendedRenderTargetSize(uint32_t* w, uint32_t* h) override {
+    if (w) *w = g_width;
+    if (h) *h = g_height;
+  }
+  HmdMatrix44_t GetProjectionMatrix(EVREye, float n, float f) override {
+    static bool said;
+    Once(&said, "GetProjectionMatrix: near %g far %g", n, f);
+    HmdMatrix44_t p{};   // OpenVR's: right-handed, depth 0..1
+    p.m[0][0] = 1 / g_tan_x;
+    p.m[1][1] = 1 / g_tan_y;
+    p.m[2][2] = f / (n - f);
+    p.m[2][3] = f * n / (n - f);
+    p.m[3][2] = -1;
+    return p;
+  }
+  void GetProjectionRaw(EVREye, float* l, float* r, float* t, float* b) override {
+    if (l) *l = -g_tan_x;
+    if (r) *r = g_tan_x;
+    if (t) *t = -g_tan_y;   // (OpenVR's "top" is the negative one)
+    if (b) *b = g_tan_y;
+  }
+  HmdMatrix34_t GetEyeToHeadTransform(EVREye) override {   // one eye: no distance between the two
+    HmdMatrix34_t m;
+    Identity(&m);
+    ++g_eye_asks;
+    return m;
+  }
+  bool GetTimeSinceLastVsync(float* seconds, uint64_t* frame) override {
+    if (seconds) *seconds = 0;
+    if (frame) *frame = g_frames_sent;
+    return true;
+  }
+  bool IsDisplayOnDesktop() override { return false; }
+  void GetDeviceToAbsoluteTrackingPose(ETrackingUniverseOrigin, float, TrackedDevicePose_t* poses, uint32_t count) override {
+    FillPoses(poses, count);
+  }
+  ETrackedDeviceClass GetTrackedDeviceClass(TrackedDeviceIndex_t i) override {
+    return i == 0 ? TrackedDeviceClass_HMD : TrackedDeviceClass_Invalid;
+  }
+  bool IsTrackedDeviceConnected(TrackedDeviceIndex_t i) override { return i == 0; }
+  float GetFloatTrackedDeviceProperty(TrackedDeviceIndex_t, ETrackedDeviceProperty prop, ETrackedPropertyError* e) override {
+    if (e) *e = TrackedProp_Success;
+    if (prop == Prop_DisplayFrequency_Float) return 90;
+    if (prop == Prop_UserIpdMeters_Float) return 0;
+    if (prop == Prop_SecondsFromVsyncToPhotons_Float) return 0;
+    if (e) *e = TrackedProp_UnknownProperty;
+    return 0;
+  }
+  uint32_t GetStringTrackedDeviceProperty(TrackedDeviceIndex_t, ETrackedDeviceProperty, char* out, uint32_t size, ETrackedPropertyError* e) override {
+    static const char name[] = "The museum";
+    if (e) *e = TrackedProp_Success;
+    if (out && size >= sizeof name) memcpy(out, name, sizeof name);
+    return sizeof name;
+  }
+  bool PollNextEvent(VREvent_t*, uint32_t) override { return false; }
+  bool IsInputAvailable() override { return true; }
+  bool ShouldApplicationPause() override { return false; }
+
+  static void FillPoses(TrackedDevicePose_t* poses, uint32_t count) {
+    if (!poses) return;
+    for (uint32_t i = 0; i < count; ++i) memset(&poses[i], 0, sizeof poses[i]);
+    if (count == 0) return;
+    std::lock_guard<std::mutex> lock(g_view_mutex);
+    memcpy(poses[0].mDeviceToAbsoluteTracking.m, g_head, 48);
+    poses[0].eTrackingResult = TrackingResult_Running_OK;
+    poses[0].bPoseIsValid = true;
+    poses[0].bDeviceIsConnected = true;
+  }
+};
+
+struct Compositor final : IVRCompositorStubs {
+  ETrackingUniverseOrigin space = TrackingUniverseStanding;
+  void SetTrackingSpace(ETrackingUniverseOrigin o) override {
+    Log("SetTrackingSpace: %d", static_cast<int>(o));
+    space = o;
+  }
+  ETrackingUniverseOrigin GetTrackingSpace() override { return space; }
+  // The frame's start: waits for the museum's next view (its refresh is the headset's), then that is the head.
+  EVRCompositorError WaitGetPoses(TrackedDevicePose_t* render, uint32_t render_count, TrackedDevicePose_t* game, uint32_t game_count) override {
+    static bool said;
+    Once(&said, "WaitGetPoses: the game draws for the headset");
+    if (g_linked) WaitForSingleObject(g_view_event, 50);
+    else Sleep(11);
+    System::FillPoses(render, render_count);
+    System::FillPoses(game, game_count);
+    {
+      std::lock_guard<std::mutex> lock(g_view_mutex);
+      memcpy(g_drawn_head, g_head, 48);
+      g_drawn_seq = g_view_seq;
+    }
+    QueryPerformanceCounter(&g_frame_start);
+    return VRCompositorError_None;
+  }
+  EVRCompositorError GetLastPoses(TrackedDevicePose_t* render, uint32_t render_count, TrackedDevicePose_t* game, uint32_t game_count) override {
+    System::FillPoses(render, render_count);
+    System::FillPoses(game, game_count);
+    return VRCompositorError_None;
+  }
+  EVRCompositorError Submit(EVREye eye, const Texture_t* tex, const VRTextureBounds_t* bounds, EVRSubmitFlags flags) override {
+    if (eye == Eye_Left && g_linked) SendEye(tex, bounds, flags);
+    else if (eye == Eye_Left) {
+      static bool said;
+      Once(&said, "Submit: an eye's picture came (kind %d) - no museum to send it to", tex ? static_cast<int>(tex->eType) : -1);
+    }
+    return VRCompositorError_None;
+  }
+  void PostPresentHandoff() override {}
+  bool CanRenderScene() override { return true; }
+  bool IsFullscreen() override { return true; }
+  float GetFrameTimeRemaining() override { return 0.005f; }
+  bool ShouldAppRenderWithLowResources() override { return false; }
+};
+
+System g_system;
+Compositor g_compositor;
+IVRInputStubs g_input;
+uint32_t g_token = 0;
+
+void Start() {
+  static bool started;
+  if (started) return;
+  started = true;
+  QueryPerformanceFrequency(&g_qpf);
+  char value[512];
+  if (GetEnvironmentVariableA("BLC_VR_LOG", value, sizeof value) > 0) g_log = fopen(value, "w");
+  Log("the museum's OpenVR (the Bootleg Llamasoft Collection): a VR game as an exhibit");
+  if (GetEnvironmentVariableA("BLC_VR_VIEW", value, sizeof value) > 0) {
+    int w = 0, h = 0;
+    float fov = 0;
+    if (sscanf(value, "%d,%d,%f", &w, &h, &fov) == 3 && w >= 64 && h >= 64 && fov > 5 && fov < 170) {
+      g_width = w;
+      g_height = h;
+      g_tan_y = std::tan(fov * 0.5f * 3.14159265f / 180);
+      g_tan_x = g_tan_y * w / h;
+    }
+  }
+  g_hide = GetEnvironmentVariableA("BLC_VR_HIDE", value, sizeof value) > 0 && value[0] == '1';
+  Log("the view: %d x %d, tangents %.4f x %.4f", g_width, g_height, g_tan_x, g_tan_y);
+  g_view_event = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+  if (GetEnvironmentVariableA("BLC_VR_EXHIBIT", value, sizeof value) > 0 && atoi(value) > 0) {
+    WSADATA wsa;
+    WSAStartup(MAKEWORD(2, 2), &wsa);
+    std::thread(ReadLoop, atoi(value)).detach();
+  } else {
+    Log("no BLC_VR_EXHIBIT: a headset nobody wears");
+  }
+}
+
+}  // namespace
+
+// ---- what the game's openvr.h calls ----
+extern "C" {
+
+// The museum's pad, for our xinput1_4.dll (xinput.cpp): SDL's button bits and six axes. False: nobody is playing.
+__declspec(dllexport) bool BLC_VR_Pad(uint32_t* buttons, int16_t* axes) {
+  const bool live = g_linked && g_playing;
+  *buttons = live ? g_buttons : 0;
+  for (int i = 0; i < 6; ++i) axes[i] = live ? g_axes[i] : 0;
+  return live;
+}
+
+__declspec(dllexport) uint32_t VR_InitInternal2(vr::EVRInitError* error, vr::EVRApplicationType type, const char*) {
+  Start();
+  Log("VR_InitInternal: application type %d", static_cast<int>(type));
+  if (error) *error = vr::VRInitError_None;
+  return ++g_token;
+}
+__declspec(dllexport) uint32_t VR_InitInternal(vr::EVRInitError* error, vr::EVRApplicationType type) {
+  return VR_InitInternal2(error, type, nullptr);
+}
+__declspec(dllexport) void VR_ShutdownInternal() { Log("VR_ShutdownInternal"); }
+__declspec(dllexport) bool VR_IsHmdPresent() { return true; }
+__declspec(dllexport) bool VR_IsRuntimeInstalled() { return true; }
+__declspec(dllexport) uint32_t VR_GetInitToken() { return g_token; }
+__declspec(dllexport) bool VR_IsInterfaceVersionValid(const char* version) {
+  Start();
+  const bool ok = version && (strcmp(version, vr::IVRSystem_Version) == 0 || strcmp(version, vr::IVRCompositor_Version) == 0 ||
+                              strcmp(version, vr::IVRInput_Version) == 0);
+  Log("VR_IsInterfaceVersionValid(%s): %s", version ? version : "null", ok ? "yes" : "no");
+  return ok;
+}
+__declspec(dllexport) void* VR_GetGenericInterface(const char* version, vr::EVRInitError* error) {
+  Start();
+  void* got = nullptr;
+  if (version && strcmp(version, vr::IVRSystem_Version) == 0) got = static_cast<vr::IVRSystem*>(&g_system);
+  else if (version && strcmp(version, vr::IVRCompositor_Version) == 0) got = static_cast<vr::IVRCompositor*>(&g_compositor);
+  else if (version && strcmp(version, vr::IVRInput_Version) == 0) got = static_cast<vr::IVRInput*>(&g_input);
+  Log("VR_GetGenericInterface(%s): %s", version ? version : "null", got ? "ours" : "NOT OFFERED");
+  if (error) *error = got ? vr::VRInitError_None : vr::VRInitError_Init_InterfaceNotFound;
+  return got;
+}
+__declspec(dllexport) const char* VR_GetVRInitErrorAsEnglishDescription(vr::EVRInitError error) {
+  return error == vr::VRInitError_None ? "No error" : "The museum's OpenVR does not offer this";
+}
+__declspec(dllexport) const char* VR_GetVRInitErrorAsSymbol(vr::EVRInitError error) {
+  return error == vr::VRInitError_None ? "VRInitError_None" : "VRInitError_Init_InterfaceNotFound";
+}
+__declspec(dllexport) const char* VR_RuntimePath() { return ""; }
+
+}  // extern "C"

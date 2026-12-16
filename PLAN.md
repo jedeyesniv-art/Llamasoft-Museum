@@ -6,7 +6,9 @@
   Panopticon) -> the bedroom (Atari ST, ten disks). Every game has its Back menu. SPIKE 1 (the shared link) is done;
   SPIKE 2 (the VLM in depth) works, committed (94497f8), the owner to walk it: `vlm_depth.bat` with music playing on
   the PC (below: "SPIKE 2"). SPIKE 3 (Neon as a cloud) DRAWS, NOT COMMITTED, the owner to walk it: `neon_cloud.bat`
-  (below: "SPIKE 3"). NEXT: the held iPad / Vita. The
+  (below: "SPIKE 3"; its wash-out / white-ring fixes not committed). SPIKE 4 (the iPad: home screen, games, sound, phone QR, pick up / carry / put
+  away) WORKS, NOT COMMITTED, the owner to play it: `ipad.bat` (below: "SPIKE 4"). NEXT: the Vita in the hands
+  (TxK), the iPad into the hall. The
   owner's plan: the spikes on Fable, the rooms then built on Opus (the Jaguar hall: the VLM set piece, Tempest 2000 /
   3000 / TxK, Defender 2000 - their links work, none has a place in a room yet).
   Waiting on the owner's pad: the bedroom's disk box (take / put back), the three mouse-built disks (Super Gridrunner,
@@ -235,6 +237,77 @@
   NOT DONE (Neon has it since spike 3), the three older links (llamatron, sgr, tripatron keep their
   hand-made copies - they work), the tick's volume (these programs play at their own level; each has a volume.cpp
   Gain() to scale), a real pad plugged in while one of these runs (the ignore hint is untested with one).
+- SPIKE 5 (2026-12-16; IT WORKS - first run with the game, the owner's go-ahead; not committed; the owner to walk it):
+  FIRST RUN (scripted, 40 s): the copy starts outside Steam's folder (Steam running); the game takes our headset
+  (it calls IVRSystem + IVRCompositor only: GetProjectionMatrix near 0.1 far 30, WaitGetPoses, Submit of a plain
+  1920 x 1080 OpenGL texture, no bounds); 4,394 eye pictures at the museum's 120 a second (7.7 ms a frame in the
+  game); the museum's pad through our xinput1_4.dll picked Goat Up (B) and started it (A); the TOWER STANDS IN THE
+  ROOM between the stand's four posts, on the floor, a few metres tall at size x1, and is right from in front,
+  close from the side and from behind; its star field fills the volume. The game's window was off-screen.
+  OWNER 2026-12-16: THE GAME'S PICTURE ALWAYS WINS OVER THE ROOM'S THINGS, the floor too (no depth test, drawn
+  last; key G = the other way): the tower runs down through the floor, where THE PLAYER'S GOAT is (the goat seen
+  higher up in the first pictures is not the player - so "A started a game" above is NOT shown by them). No cutout
+  to the tower's shape (tried, and wrong: a column of stars, the tower cut at the floor): the whole of the game's
+  space, 60 m round the spot. The game takes the head's place across the floor and its turn; moving the game's
+  space or the head up / down changed nothing in the pictures (why: not known). Written, parse-checked, NOT RUN.
+  NOT DONE: its sound (from the PC, not the exhibit); the picture is a frame behind the visitor's move (the head it
+  was drawn for comes with it: not used yet); the volume is a plain box; into the hall; a smoke check.
+  A VR GAME IN THE ROOM - Goat Up VR (Minotaur Arcade Volume 1, Steam 906110) playing inside the museum.
+  HOW: the game (OpenGL beta) draws for a headset through OpenVR and asks for three interfaces only (IVRSystem_019,
+  IVRCompositor_022, IVRInput_005; imports VR_InitInternal2, VR_GetGenericInterface, VR_IsInterfaceVersionValid,
+  VR_GetInitToken, VR_ShutdownInternal, VR_GetVRInitErrorAsEnglishDescription). src/vrexhibit/openvr_api.cpp = OUR
+  openvr_api.dll (cmake/vrexhibit.cmake -> build\vrexhibit; third_party/openvr/openvr.h = Valve's v1.3.22, BSD;
+  every method a logging stub by tools/vrexhibit/make_stubs.py, the ones that matter written): THE MUSEUM IS THE
+  HEADSET - the head = the visitor's eye seen from the exhibit's spot ("VIEW", 56 bytes, beside the link's TICK),
+  the projection = the museum camera's (BLC_VR_VIEW=w,h,fov), both eyes one eye; Submit's OpenGL texture is read
+  back (FBO; multisampled / renderbuffer / bounds handled, untried) and sent as the link's FRAM (+ the head it was
+  drawn for). src/museum/vr_stand.* (`vr.bat`): a volume at the exhibit's spot whose shader shows that picture BY
+  PLACE ON THE SCREEN - the game's space seen through the volume, right from every side. xinput.cpp = OUR
+  xinput1_4.dll: the museum's pad as the game's (GLFW loads XInput by name). tools/vrexhibit/prepare.py = the
+  museum's own copy of the game (Museum\vr\minotaur_arcade, + our DLLs, build\ma\opengl32.dll, start = vr); the
+  Steam install untouched. Environment: BLC_VR_EXHIBIT=port (47905: 47984-48010 are Sunshine's on this PC),
+  BLC_VR_VIEW, BLC_VR_LOG, BLC_VR_HIDE.
+  CHECKED WITHOUT THE GAME (a Python stand-in for both ends): the exports cover the imports; init, the three
+  interfaces, the projection, a VIEW sent -> WaitGetPoses gives that head.
+  UNKNOWN UNTIL IT RUNS: whether the copy starts outside Steam's folder; which methods it really calls (the log:
+  userdata\museum\vrexhibit.log); where and how big its cylinder is in tracking space (the stand's size / place
+  keys); the pad reaching its game select (B = Goat Up); its sound (plays from the PC, not from the exhibit).
+- SPIKE 4 (2026-12-16; works, the owner to play it with a real pad; not committed): THE iPAD.
+  `ipad.bat [game id]` = a stand (src/museum/ipad_stand.*): the iPad on a table, the visitor walks.
+  THE DEVICE (src/museum/ipad.gd, the part the hall reuses): ITS FACE IS THE MPR LAUNCHER'S iPAD (owner
+  2026-12-16): res/minotaur/ipad_face.png = C:\Gridios\Launcher\assets\ipad.png (tools/minotaur/make_ipad_face.py;
+  + ipad_sticker.png: the sticker's corner that lies over the screen, drawn over a game too) on ipad_2.glb widened
+  x1.17 (the model is too narrow; so it is an iPad 2's 0.186 x 0.241 m). HOME SCREEN: the nine icons, names under
+  them, a ring on the one picked (stick / d-pad), A starts it. THE GAME'S PICTURE lies IN THE SCREEN'S OWN
+  RECTANGLE of that face (154, 176, 768 x 1024 points of 1.6 px), turned with the device for a landscape game
+  (which way up = the picture's shape); only its colours are used (games leave odd alpha).
+  X = HOME (owner: "our modify button"): the game's program closes, the home screen is back; a game that quits
+  itself (its own Quit / B) goes home too. X no longer reaches a game (Gridrunner's X touch dropped: Y does it).
+  THE LINK OUT OF OUR touchHLE: patch 0066 (src/exhibit.rs there), --exhibit=PORT: sends every picture it presents
+  (the game's own rectangle, read back before the swap), takes the museum's pad as a VIRTUAL CONTROLLER (so every
+  pad option of a game works as from the launcher; real pads ignored), window hidden, its files found beside its
+  exe. SOUND FROM THE iPAD: as an exhibit touchHLE's OpenAL devices render into memory (ALC_SOFT_loopback, both
+  places a device is opened: the game's own alcOpenDevice and the audio toolbox's) and the samples go with the
+  pictures; ipad.gd plays them from a speaker at the device (3D: quieter further off, quiet in the pocket).
+  Nothing comes out of touchHLE itself. PHONE AS TOUCHSCREEN: --touch-remote on for every game; the page's
+  address comes down the link ("touch=http://..." where others send state) and the stand shows its QR CODE on a
+  small display on the table (src/museum/qr.gd: our own maker, version 3 / M; its codes are the same, module for
+  module, as third_party/qrcodegen's for two addresses).
+  PICK UP / CARRY / PUT DOWN / PUT AWAY (the stand): on the table A = pick up; in the hands (the pad is the
+  iPad's: home screen B = lower, in a game L3 = lower - the hall's way of putting a pad down - and the game goes
+  on); lowered = carried at the side, walking: A = raise, B = put away (inventory), Y = put down where the visitor
+  looks on a table; put away: Y = bring it out. A game goes on while carried or put away.
+  SEEN (scripted presses, pictures, a recording of what is heard): the home screen, the ring moving, Goat Up /
+  Minotaur Rescue / Deflex / Minotron / Goat Up 2 / Gridrunner started from it, X back to the home screen, lower,
+  put away, bring out, put down elsewhere on the table, pick up again; the picture inside the glass both ways up;
+  the QR display; Minotron's and Goat Up's sound in the recording without gaps. Goat Up 2's menu was silent in the
+  recording (thought to be the game: not confirmed). Caverns of Minos, Five A Day, Super Ox Wars not run.
+  A BUG FOUND AND FIXED: the A that picks the iPad up also started a game (the pad is the iPad's only once the
+  buttons are let go).
+  NOT DONE: a real pad (the owner's); the phone page itself not opened from a phone here; the Back menu
+  (--launcher-menu) not wired; scores / achievements not recorded from the museum (no --record-scores); the dock's
+  five icons are only a picture; the link's volume byte unused (the speaker's volume is the museum's); into the
+  hall (main.gd) - the stand is its own scene; the Vita for TxK the same way (ps_vita.glb; txk.exe has the link).
 - SPIKE 3 (2026-12-16; draws, rough, the owner to walk it; not committed): NEON AS A CLOUD. `neon_cloud.bat` = a stand
   (src/museum/neon_stand.tscn / .gd: the keys in its head and on the screen); the room's part is
   src/museum/neon_cloud.gd + .gdshader (a node: feed it the exhibit's states).
@@ -281,6 +354,20 @@
   SEEN: preset 0 from far behind is a clean curved fan; preset 24 from Neon's eye WASHES OUT near white (many
   bright layers added: brightness wants to follow the preset, or a tone curve) and ran at 29-44 fps with 12 frames
   drawn - the default is 8 now, not re-measured. The white ring at Neon's eye is still there (now a small oval).
+  THE WASH-OUT AND THE WHITE RING (owner 2026-12-16: "fix" both; done, not walked; not committed):
+  WASH-OUT: Neon adds light on 8-bit layers that stop at white; the cloud added without end. Now (a) EXPOSURE:
+  neon_cloud.cpp measures each frame's light (screens covered x brightness, in the record's header), the cloud's
+  strength follows it (target 0.06; down fast, up slowly; B / N multiplies it); (b) EVEN TRAILS: a long trail's
+  light is shared out among its frames (0.7 of the way; J); (c) the stand's tone curve rolls off later (white 4),
+  less glow. Presets 0, 24, 38 keep their colours from Neon's eye. (d) Neon's NEAR / FAR CLIP is done to the
+  geometry (as nrender's depth clip: triangles cut at the camera's near plane) - a third of preset 0's vertices
+  were things Neon never draws.
+  WHITE RING: not brightness. Along the cut edge of Neon's tunnels (pixel shader 5, round the line of sight) the
+  colour between a triangle's corners came out a hair under 0, pow() of that is no number, and the glow spread it
+  into a white ring (from behind: arches). Cure: the colour clamped to 0..1 before the power (neon_cloud.gdshader).
+  Found by leaving draws out (NEON_CLOUD_SKIP=<pixel shader>, a test switch in neon_cloud.cpp) and colouring bad
+  numbers. An edge-on fade tried on the way stays as a knob, off (Y).
+  STILL: the layer sheets' square outlines show in the middle (item 2 above); 34-100 fps at 4K from Neon's eye.
   THE OWNER'S CALLS, after walking it: is this the thing (or the fallback: the flat picture inside a dome)?; true
   camera shapes or squashed; the trails' length and strength; what to do with the layer sheets.
 - SPIKE 2 (2026-12-16; works, the owner to walk it; committed 94497f8): THE VLM IN DEPTH. `vlm_depth.bat` = a stand of its
