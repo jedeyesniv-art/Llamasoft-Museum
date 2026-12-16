@@ -11,6 +11,8 @@ uniform vec2 uv_at = vec2(0.0);       // the part of the picture the screen show
 uniform vec2 uv_size = vec2(1.0);
 uniform float screen_gain = 1.5;      // the screen's own brightness (screen.gdshader's gain)
 uniform float reflect_gain = 0.55;
+uniform float albedo_gain = 1.0;      // (room2.gd: the same concrete, darker under its stronger lamps)
+uniform float rough_gain = 1.0;       // (... and smoother, so its screens show in it)
 
 varying vec3 wpos;
 
@@ -49,8 +51,8 @@ void fragment() {
 	float grain = noise(p * 55.0);
 	vec3 base = mix(vec3(0.15, 0.15, 0.147), vec3(0.25, 0.25, 0.243), cloud);
 	base *= 0.92 + 0.14 * trowel + 0.05 * (grain - 0.5);
-	float rough = clamp(0.16 + 0.22 * trowel + 0.10 * cloud, 0.05, 1.0);
-	ALBEDO = base;
+	float rough = clamp((0.16 + 0.22 * trowel + 0.10 * cloud) * rough_gain, 0.05, 1.0);
+	ALBEDO = base * albedo_gain;
 	ROUGHNESS = rough;
 	METALLIC = 0.0;
 	SPECULAR = 0.55;
@@ -60,7 +62,7 @@ void fragment() {
 	vec3 ray = normalize(wpos - eye);
 	vec3 bounce = reflect(ray, vec3(0.0, 1.0, 0.0));
 	vec3 shine = vec3(0.0);
-	if (bounce.z < -0.0001) {
+	if (reflect_gain > 0.0 && bounce.z < -0.0001) {   // (reflect_gain 0: the concrete alone - room2.gd)
 		float t = (screen_centre.z - wpos.z) / bounce.z;
 		vec3 hit = wpos + bounce * t;
 		vec2 uv = (hit.xy - screen_centre.xy) / screen_size + 0.5;

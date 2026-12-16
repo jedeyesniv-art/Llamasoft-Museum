@@ -246,6 +246,28 @@ Entries are in the order they were in PLAN.md (newest work mostly first), each a
   scaled), the pad's and the mouse's look up / down (the pad inverted by default: the owner's way), the text size
   (75-200%, and scaled with the window's height above 1080), the stats line. QUIT. Tests: --x=menu, menuN, warpN,
   standN (the stand leaves by itself after 200 frames).
+- THE MUSEUM'S GPU (2026-12-16, owner: "high GPU numbers in the first big room, strangely high in the second";
+  "most PCs won't have nearly this level" - the 9700X + 5070 Ti is near the top). Measured at the warp places (frame
+  900, GPU time per frame): the LIGHTS were most of it - all 104 shown everywhere, the hall 5.9 ms, 1.8 with none;
+  SSAO, MSAA 2x, glow, SSR about 0.3-0.6 each. Done:
+  THE LIGHTS' KEEPER (main.gd _lamps_keep): a light is shown only in its own part (and while that part fades out; the
+  bedroom's also from the second room), never at no brightness - Forward+ pays for a light shown at 0 too. The second
+  room 5.5 -> 3.5 ms (it had paid for the hall's 54 lights).
+  THE WALL'S SHADOWS: its middle row of lamps (the columns' shadows) spots instead of omni lights - one shadow pass
+  each, not six; the picture the same.
+  THE GALLERY: 7 truss spots down the middle, not 21 - each lit a 45 m circle (14 m up, 58 degrees), so every pixel of
+  the floor paid for all of them; the same light within a few levels (x1.1 for the walls). --x=threespots: as it was.
+  Hall 5.9 -> 4.4 ms, the wall 5.2 -> 3.7, the lawn 6.6 -> 4.7, the Panopticon 5.1 -> 3.8.
+  THE MENU'S EFFECTS: High (all), Medium (no SSAO, no MSAA: the hall 4.2 -> 3.6 ms, the second room 3.4 -> 2.6), Low
+  (no glow, reflections or shadows either: 2.8 / 2.2). With the 3D resolution option that is the lever for weaker
+  PCs. Not done: DLSS (stock Godot 4.8 has FSR 1 / 2 and MetalFX only; DLSS would mean our own Godot build with
+  NVIDIA's SDK - and the GPU is not what holds the frame here: ~100 fps with 2-4 ms of GPU work, the rest the games'
+  links). Tests: --x=effectsN, alllamps, lightcount and the per-group light switches (main.gd's head).
+- THE SECOND ROOM'S FLOOR (2026-12-16, owner: "the same as in the first room"; "only the reflections from the
+  screens"): the hall's concrete (floor.gdshader) without its picture of the Gridrunner wall (reflect_gain 0), darker
+  and smoother (albedo_gain 0.3, rough_gain 0.6: this room's lamps are far stronger than the hall's, and at 1.0 it was
+  a pale lavender and khaki); its screens show through the reflections as before. Its lamps give no highlight
+  (light_specular 0): the points of light in the floor are gone.
 - THE MUSEUM'S MODELS (owner 2026-12-15: "models of all the main systems in the museum ... accurate but low poly
   versions of these from reference"): THE WORKFLOW - the owner downloads a reference (.glb, Sketchfab: CC BY is
   fine, NC / ND / Standard / Editorial are not) into Museum\models\src\; Blender 5.3 (installed) run without its

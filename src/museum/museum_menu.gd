@@ -4,7 +4,7 @@ extends Control
 #   Resume - Warp to a room (main.gd warp_places: every part, for testing) - Test areas (the stands: the iPad, Neon
 #   as a cloud, the holodeck, the VLM in depth; Esc there comes back here) - Options - Quit the museum.
 # Options are kept in <userdata>/museum_settings.cfg: the window (windowed / fullscreen, its size), the 3D picture's
-# resolution, the pad's and the mouse's look up / down, the text size, the stats line.
+# resolution, the effects (high / medium / low), the pad's and the mouse's look up / down, the text size, the stats line.
 
 const WINDOW_SIZES := [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440), Vector2i(3840, 2160)]
 const STANDS := [
@@ -25,6 +25,7 @@ var cfg_path := ""
 var fullscreen := false
 var size_i := 2
 var scale_pct := 100
+var effects := 2                    # 2 high, 1 medium, 0 low (main.gd set_effects)
 var invert_pad := true              # (the owner's way: "I play invert")
 var invert_mouse := false
 var text_pct := 100
@@ -81,6 +82,7 @@ func _load() -> void:
 	fullscreen = cfg.get_value("display", "fullscreen", fullscreen)
 	size_i = clampi(cfg.get_value("display", "window_size", size_i), 0, WINDOW_SIZES.size() - 1)
 	scale_pct = clampi(cfg.get_value("display", "resolution_3d", scale_pct), 50, 100)
+	effects = clampi(cfg.get_value("display", "effects", effects), 0, 2)
 	invert_pad = cfg.get_value("controls", "invert_pad", invert_pad)
 	invert_mouse = cfg.get_value("controls", "invert_mouse", invert_mouse)
 	text_pct = clampi(cfg.get_value("view", "text_size", text_pct), 75, 200)
@@ -91,6 +93,7 @@ func _save() -> void:
 	cfg.set_value("display", "fullscreen", fullscreen)
 	cfg.set_value("display", "window_size", size_i)
 	cfg.set_value("display", "resolution_3d", scale_pct)
+	cfg.set_value("display", "effects", effects)
 	cfg.set_value("controls", "invert_pad", invert_pad)
 	cfg.set_value("controls", "invert_mouse", invert_mouse)
 	cfg.set_value("view", "text_size", text_pct)
@@ -109,6 +112,7 @@ func apply() -> void:
 			var screen := DisplayServer.screen_get_usable_rect()
 			DisplayServer.window_set_position(screen.position + (screen.size - WINDOW_SIZES[size_i]) / 2)
 	get_viewport().scaling_3d_scale = scale_pct / 100.0
+	main.set_effects(effects)
 	main.invert_pad = invert_pad
 	main.invert_mouse = invert_mouse
 	main.show_stats = stats_on
@@ -159,6 +163,7 @@ func _items() -> Array:
 				"Display:  < %s >" % ("Fullscreen" if fullscreen else "Windowed"),
 				"Window size:  < %d x %d >%s" % [WINDOW_SIZES[size_i].x, WINDOW_SIZES[size_i].y, "  (windowed)" if fullscreen else ""],
 				"3D resolution:  < %d%% >" % scale_pct,
+				"Effects:  < %s >" % ["Low", "Medium", "High"][effects],
 				"Pad look up / down:  < %s >" % ("Inverted" if invert_pad else "Normal"),
 				"Mouse look up / down:  < %s >" % ("Inverted" if invert_mouse else "Normal"),
 				"Text size:  < %d%% >" % text_pct,
@@ -174,7 +179,7 @@ func _draw_rows() -> void:
 	for i in rows.size():
 		rows[i].visible = i < items.size()
 		if i >= items.size(): continue
-		rows[i].text = ("> " + items[i] + " <") if i == sel else items[i]
+		rows[i].text = ("> " + items[i]) if i == sel else items[i]
 		rows[i].add_theme_color_override("font_color", Color(1, 1, 1) if i == sel else Color(0.62, 0.62, 0.66))
 	hint.text = "Up / down: choose      Left / right: change      A (Enter): do it      B (Esc): back"
 
@@ -220,11 +225,12 @@ func _change(i: int, by: int) -> void:
 		0: fullscreen = not fullscreen
 		1: size_i = posmod(size_i + by, WINDOW_SIZES.size())
 		2: scale_pct = clampi(scale_pct + by * 10, 50, 100)
-		3: invert_pad = not invert_pad
-		4: invert_mouse = not invert_mouse
-		5: text_pct = clampi(text_pct + by * 25, 75, 200)
-		6: stats_on = not stats_on
-		7:
+		3: effects = clampi(effects + by, 0, 2)
+		4: invert_pad = not invert_pad
+		5: invert_mouse = not invert_mouse
+		6: text_pct = clampi(text_pct + by * 25, 75, 200)
+		7: stats_on = not stats_on
+		8:
 			if by > 0: back()
 			return
 	_save()

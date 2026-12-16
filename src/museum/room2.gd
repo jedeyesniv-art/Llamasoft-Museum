@@ -147,7 +147,7 @@ func _lamp(at: Vector3, colour: Color, energy: float, reach: float) -> OmniLight
 	o.light_energy = energy
 	o.omni_range = reach
 	o.omni_attenuation = 1.3
-	o.light_specular = 0.1
+	o.light_specular = 0.0   # (no lamp as a point in the polished floor: only the screens show there - owner 2026-12-16)
 	add_child(o)
 	o.light_cull_mask = 0xFFFFF & ~4   # (not the bedroom's things, render layer 3: room3.gd - lamps shine through walls)
 	return o
@@ -158,9 +158,14 @@ func _build(vault_x: float, ze: float) -> void:
 	wall.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var deep := _mat(Color(0.1, 0.12, 0.3))           # the bend: a deeper blue
 	deep.cull_mode = BaseMaterial3D.CULL_DISABLED
-	# (owner 2026-12-16: the floor showed no light from the screens - it was near black; now a dark blue-grey polish
-	# that takes their colours and, with main.gd's reflections, mirrors them)
-	var floor_mat := _mat(Color(0.09, 0.09, 0.15), 0.14)
+	# (owner 2026-12-16: the floor showed no light from the screens - it was near black; then a dark blue-grey polish;
+	# now the hall's concrete (owner 2026-12-16: "the same as in the first room") - floor.gdshader without its picture
+	# of the Gridrunner wall; the screens show in it through main.gd's reflections)
+	var floor_mat := ShaderMaterial.new()
+	floor_mat.shader = load("res://floor.gdshader") as Shader
+	floor_mat.set_shader_parameter("reflect_gain", 0.0)
+	floor_mat.set_shader_parameter("albedo_gain", 0.3)   # (this room's lamps are far stronger than the hall's)
+	floor_mat.set_shader_parameter("rough_gain", 0.6)
 	# the bend and the throat into the room
 	# (the joins: the bend's floor from the corridor's floor's end to the room's floor's edge, nothing sharing a plane)
 	_box(Vector3(r_out + 2.0, 0.2, r_out - 0.2), Vector3(c.x - 2.0 + (r_out + 2.0) / 2.0, -0.1, ze - 0.4 - (r_out - 0.2) / 2.0), floor_mat)

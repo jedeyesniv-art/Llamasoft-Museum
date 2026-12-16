@@ -25,6 +25,8 @@
 #   --auto-intro (the way in walked by itself) --x=nointro
 #   --shot=<file.png> --shot-frame=N --quit-after=N --userdata=<dir> --x=noroom,noloops,allfilms,lawnawake,...
 #   --x=menu (the menu open), menuN (on its Nth page), warpN (to the Nth warp place), standN (the Nth stand, back by itself)
+#   --x=effectsN (0 low, 1 medium, 2 high), alllamps (no lights' keeper), threespots (the gallery as it was),
+#   nolamps / noshadow / nowalllamps / noscreenlamps / nohalllamps / noaccentspots / nowashes / lightcount (what lights cost)
 extends Node3D
 
 # (loaded by path: the project runs without Godot's editor ever having indexed it)
@@ -191,6 +193,8 @@ var frame_count := 0
 var show_stats := false
 var invert_pad := true              # the pad's look up / down (owner 2026-12-15: "I play invert"; the menu's Options)
 var invert_mouse := false
+var effects := 2                    # the menu's Effects: 2 high (all), 1 medium (no SSAO, no MSAA), 0 low (no glow, reflections or shadows either)
+var lamps: Array = []               # [light, its part, hidden by _lamps_keep] (THE LIGHTS' KEEPER)
 var menu: MuseumMenu                # Back / Esc while walking (museum_menu.gd)
 var notice := ""                    # a line for the visitor, until notice_until
 var notice_until := 0.0
@@ -214,7 +218,7 @@ var wake_k := 1.0                   # hall_wake eased
 const WAKE_SECS := 5.0              # dark to lit, from the step through the door
 var light_turn := 0                # the room screen whose lamp colour is read next
 var hall_lamp_energy: Array[float] = []
-var glow_lamps: Array[OmniLight3D] = []
+var glow_lamps: Array[Light3D] = []
 var glow_now: Array[Color] = []
 var env: Environment
 var columns: Array[Vector3] = []    # (x, radius, z): what the visitor can't walk through
@@ -630,7 +634,10 @@ func _build_hall() -> void:
 	var plain := tries.has("plainlights")   # (the gallery's light as it was, to compare)
 	var lz := -HALL_L / 2 + 8.0
 	while lz < HALL_L / 2:
-		for lx in [-14.0, 0.0, 14.0]:
+		# (one spot down the middle a row, not three: each lit a 45 m circle - the whole hall - so the floor paid for
+		# all 21; seven give the same light within a few levels, 1.3 ms -> 0.5 - owner 2026-12-16, "be efficient".
+		# --x=threespots: as it was)
+		for lx in ([-14.0, 0.0, 14.0] if tries.has("threespots") else [0.0]):
 			var s := SpotLight3D.new()
 			s.position = Vector3(lx, HALL_H - 1.8, lz)
 			s.rotation.x = -PI / 2
@@ -640,6 +647,7 @@ func _build_hall() -> void:
 			# (owner 2026-12-15: an arcade's ambience - low and warm, the colour from the accents and the games)
 			s.light_color = Color(1.0, 0.96, 0.9) if plain else Color(1.0, 0.84, 0.66)
 			s.light_energy = 3.2 if plain else 0.765
+			if not tries.has("threespots"): s.light_energy *= 1.1   # (the walls: the side spots' share)
 			add_child(s)
 			hall_lamps.append(s)
 			hall_lamp_energy.append(s.light_energy)
@@ -847,13 +855,26 @@ func _build_screens(ud: String) -> void:
 	# the screen's light: a lamp in front of each cell of the picture, the colour of that cell
 	for gy in GRID_Y:
 		for gx in GRID_X:
-			var o := OmniLight3D.new()
+			# (the middle row casts the columns' shadows: spots facing into the hall, one shadow pass each - an omni
+			# light's shadow is six; owner 2026-12-16, "be efficient": 0.9 ms -> a quarter of it)
+			var o: Light3D
+			if gy == 1:
+				var sp := SpotLight3D.new()
+				sp.spot_range = 60.0
+				sp.spot_angle = 80.0
+				sp.spot_attenuation = 1.3
+				sp.spot_angle_attenuation = 0.3
+				sp.rotation.y = PI   # (out of the wall, down the hall: +z)
+				o = sp
+			else:
+				var om := OmniLight3D.new()
+				om.omni_range = 60.0
+				om.omni_attenuation = 1.3
+				o = om
 			o.position = Vector3(
 				centre.x + (float(gx) + 0.5 - GRID_X / 2.0) * SCREEN_W / GRID_X,
 				centre.y + (GRID_Y / 2.0 - float(gy) - 0.5) * SCREEN_H / GRID_Y,
 				SCREEN_Z + 2.2)
-			o.omni_range = 60.0
-			o.omni_attenuation = 1.3
 			o.light_energy = 0.0
 			o.light_specular = 0.0   # (no lamp-shaped glints on the polished floor: its shader shows the screen itself)
 			o.shadow_enabled = gy == 1   # (the middle row casts the columns' shadows)
@@ -1442,7 +1463,7 @@ func _exchange(delta: float) -> void:
 	# THE SECOND ROOM'S FLOOR REFLECTS (owner 2026-12-16: "is the floor not reflecting?"): screen-space reflections
 	# while the visitor is past the Sheep in Space corridor - the Psychedelia wall, the screens and the stars in its
 	# polish. Not in the hall (its floor has its own mirror: floor.gdshader) nor the bedroom (nothing glossy).
-	env.ssr_enabled = not tries.has("nossr") and (room4.up(player_pos) or (player_pos.z < -HALL_L / 2 - VAULT_L + 0.5 and not room3.inside(player_pos) and not room4.contains(player_pos)))
+	env.ssr_enabled = effects >= 2 and not tries.has("nossr") and (room4.up(player_pos) or (player_pos.z < -HALL_L / 2 - VAULT_L + 0.5 and not room3.inside(player_pos) and not room4.contains(player_pos)))
 	lawn.hide_rider = play == Play.LAWN and lawn_view == 0 and pose_t >= 0.6
 	lawn.show_figures = play == Play.LAWN or lawn_game_on
 	var t_take := Time.get_ticks_usec()
@@ -1598,6 +1619,17 @@ func _pad_ours() -> bool:
 	return lab.active() or play != Play.NONE or room2.busy() or room3.busy() or room4.busy()
 
 
+# The menu's Effects (owner 2026-12-16: "most PCs won't have nearly this level of performance"). On the 5070 Ti each
+# costs about half a millisecond of the hall's GPU time: SSAO 0.5, MSAA 2x 0.6, glow 0.4, the wall's shadows 0.2-0.4.
+func set_effects(level: int) -> void:
+	effects = level
+	env.ssao_enabled = level >= 2 and not tries.has("nossao")
+	get_viewport().msaa_3d = Viewport.MSAA_2X if level >= 2 and not tries.has("nomsaa") else Viewport.MSAA_DISABLED
+	env.glow_enabled = level >= 1 and not tries.has("noglow")
+	for l in glow_lamps:
+		if l is SpotLight3D: l.shadow_enabled = level >= 1
+
+
 # The text's size (the menu's Options): the prompt and the stats line.
 func set_text_scale(k: float) -> void:
 	k *= maxf(1.0, get_viewport().get_visible_rect().size.y / 1080.0)   # (the window's height: 4K reads as 1080p)
@@ -1621,6 +1653,45 @@ func warp_places() -> Array:
 		["The Tempest Zone: the top of the stairs", Vector3(room4.sx1 + 1.0, room4.TOP, room4.ez), -PI / 2.0, 0.05],
 		["The Tempest Zone: the Jaguar", room4.spot, -PI / 2.0, 0.0],
 	]
+
+
+# THE LIGHTS' KEEPER (owner 2026-12-16: "high GPU numbers in the first big room, strangely high in the second"):
+# Forward+ pays for every light shown, lit or not, wherever its reach overlaps the view - the lights were most of the
+# rooms' GPU time (hall 5.9 ms, 1.8 with none). Shown: the lights of the visitor's part (and of a part still fading
+# out), the bedroom's from the second room (seen through its door), the bedroom's and the zone's from either; never
+# one at no brightness. Lights the rooms hide themselves are left alone. --x=alllamps: every light as before.
+const LAMP_SEEN := [[0], [1, 2], [2, 3], [3, 2]]   # per part: the parts whose lights are shown
+
+
+func _lamps_keep() -> void:
+	if tries.has("alllamps"): return
+	if lamps.is_empty():
+		for l in find_children("*", "Light3D", true, false):
+			if l is DirectionalLight3D: continue
+			lamps.append([l, _light_part(l), false])
+	for e in lamps:
+		var l: Light3D = e[0]
+		var part: int = e[1]
+		var show: bool = l.light_energy > 0.02 and (part in LAMP_SEEN[zone] or zone_k[part] > 0.0)
+		if not show and l.visible:
+			l.visible = false
+			e[2] = true
+		elif show and e[2]:
+			l.visible = true
+			e[2] = false
+
+
+# Which part of the museum a light belongs to: its room's, its screen's, or (the hall's own) the floor's under it.
+func _light_part(l: Node) -> int:
+	var n := l.get_parent()
+	while n != null and n != self:
+		if n == room2: return Zone.ROOM2
+		if n == room3: return Zone.ST
+		if n == room4: return Zone.TEMPEST
+		if n is Screen: return Zone.HALL if n.zone == 0 else Zone.ROOM2
+		n = n.get_parent()
+	var p := (l as Node3D).global_position
+	return _zone_of(Vector3(p.x, 0, p.z))
 
 
 # The yaw that looks from a to b.
@@ -1912,10 +1983,44 @@ func _process(delta: float) -> void:
 		_hall_lights(delta)
 		_zone_update(delta)
 		_zone_fades(delta)
+		_lamps_keep()
 		_exchange(delta)
 		_way_in_view()
 		return
+	if frame_count == 30 and tries.has("nowalllamps"):   # (tests: what the wall's lamps / the screens' lamps cost)
+		for l in glow_lamps: l.visible = false
+	if frame_count == 30 and tries.has("nohalllamps"):
+		for l in hall_lamps: l.visible = false
+		print("lights: %d gallery spots" % hall_lamps.size())
+	if frame_count == 30 and tries.has("noaccentspots"):
+		for l in accent_lamps: l.visible = false
+		print("lights: %d accent spots" % accent_lamps.size())
+	if frame_count == 30 and tries.has("nowashes"):
+		var n := 0
+		for l in get_children():
+			if l is OmniLight3D and not glow_lamps.has(l):
+				l.visible = false
+				n += 1
+		print("lights: %d washes" % n)
+	if frame_count == 30 and tries.has("noscreenlamps"):
+		for sc in screens:
+			for l in sc.find_children("*", "Light3D", true, false): l.visible = false
+	if frame_count == 600 and tries.has("lightcount"):
+		var by := {}
+		for l in find_children("*", "Light3D", true, false):
+			var k := "%s %s %s" % [Zone.keys()[_light_part(l)], "dark" if l.light_energy < 0.02 else "lit", "shown" if l.is_visible_in_tree() else "hidden"]
+			by[k] = by.get(k, 0) + 1
+		print("lights: " + str(by))
+	if frame_count == 30 and (tries.has("noshadow") or tries.has("nolamps")):   # (tests: what the lights cost)
+		var n := [0, 0]
+		for l in find_children("*", "Light3D", true, false):
+			if l.shadow_enabled: n[1] += 1
+			n[0] += 1
+			if tries.has("noshadow"): l.shadow_enabled = false
+			if tries.has("nolamps"): l.visible = false
+		print("lights: %d, %d with shadows" % n)
 	for x in tries:   # (tests: --x=menu the museum's menu open, menuN on its Nth page; warpN to the menu's Nth place)
+		if x.begins_with("effects") and frame_count == 30: set_effects(int(x.substr(7)))
 		if x.begins_with("warp") and frame_count == 30:
 			var place: Array = warp_places()[int(x.substr(4))]
 			warp_to(place)
@@ -1944,6 +2049,7 @@ func _process(delta: float) -> void:
 	_walk(delta)
 	_zone_update(delta)
 	_zone_fades(delta)
+	_lamps_keep()
 	_exchange(delta)
 	if play == Play.LAWN and lawn.scene_lawn != lawn_scene_was and lawn.have_state:
 		lawn_scene_was = lawn.scene_lawn
