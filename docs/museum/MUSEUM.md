@@ -320,8 +320,12 @@ Entries are in the order they were in PLAN.md (newest work mostly first), each a
   was the hall (and SSR off there too). Now the square is the second room, and the corridor's line only the bend's.
   And the Tempest stairs run under the second room's west side (drawn only from inside): there only feet on their
   slope count (room4.gd on_stairs) - the second room's floor above them was the Tempest Zone, and its west wall let
-  one walk in under the stairs. Tests: --x=zonemap (each part over the floor plan, 0.5 m a letter; H 2 S T, lower
-  case or # where one can't walk), --x=warp4,tomama (the walk to Mama Llama's wall, the part and lights logged).
+  one walk in under the stairs. Tests: --x=zonemap (each part over the whole floor plan, a metre a letter; H 2 S T,
+  lower case or # where one can't walk; then every light, the part it is kept with and the part of the floor under
+  it), --x=warp4,tomama (the walk to Mama Llama's wall, the part and lights logged). Checked with it (owner: "check
+  the hall and bedroom too"): the hall, the corridor, the bedroom and the zone each as they are built; every light in
+  its own room's part, but for the bedroom's two in its corridor from the second room (the second room's floor) -
+  kept with the bedroom, which is lit from the second room and from the bedroom: on wherever they can be seen.
 - THE TEMPEST ZONE'S FRAME RATE (2026-12-16, owner: "around 30 fps" coming up the stairs, "90 tops" after). Measured
   (each part of the zone's frame, --x=prof; a test walk up the stairs, --x=climb, every frame over 40 ms logged):
   THE ARRIVAL: one ~150 ms frame as the zone switched on - the first track's WAV (160 s, ~30 MB) read in one frame

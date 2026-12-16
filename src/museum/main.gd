@@ -1743,23 +1743,24 @@ func _zone_of(p: Vector3) -> Zone:
 	return Zone.HALL
 
 
-# (tests: --x=zonemap) Each part of the museum over the floor plan, 0.5 m a letter: H the hall, 2 the second room, S
+# (tests: --x=zonemap) Each part of the museum over the floor plan, a metre a letter: H the hall, 2 the second room, S
 # the bedroom, T the Tempest Zone; # where one can't walk; the second room's screens as their first letter.
-func _zone_map(x0: float, x1: float, z0: float, z1: float) -> String:
+func _zone_map(x0: float, x1: float, z0: float, z1: float, step := 1.0) -> String:
 	var rows := PackedStringArray()
 	var z := z0
 	while z <= z1:
 		var row := "%7.1f " % z
+		if step > 0.6: row = "%6.0f " % z
 		var x := x0
 		while x <= x1:
 			var p := Vector3(x, 0, z)
 			var c: String = ["H", "2", "S", "T"][_zone_of(p)]
 			if not _allowed(p): c = "#" if c == "2" or c == "H" else c.to_lower()
 			row += c
-			x += 0.5
+			x += step
 		rows.append(row)
-		z += 0.5
-	return "x from %.1f to %.1f, 0.5 m a letter\n" % [x0, x1] + "\n".join(rows)
+		z += step
+	return "x from %.1f to %.1f, %.1f m a letter\n" % [x0, x1, step] + "\n".join(rows)
 
 
 func _zone_update(delta: float) -> void:
@@ -2025,7 +2026,11 @@ func _process(delta: float) -> void:
 		print("room2: east %.1f mid_z %.1f bend c %s r_out %.1f   room3: x %.1f..%.1f z %.1f..%.1f   room4: x1 %.1f ez %.1f sx1 %.1f" % [room2.east, room2.mid_z, room2.c, room2.r_out, room3.x0, room3.x1, room3.z0, room3.z1, room4.x1, room4.ez, room4.sx1])
 		for s in room2.find_children("*", "", true, false):
 			if s.has_method("setup") and "game" in s: print("screen %s at %s" % [s.game, (s as Node3D).global_position])
-		print(_zone_map(minf(room3.x0, room2.east - room2.SIZE) - 2.0, room2.c.x + room2.r_out + 2.0, room2.mid_z - room2.SIZE / 2.0 - 2.0, room2.mid_z + room2.SIZE / 2.0 + 8.0))
+		print(_zone_map(minf(room3.x0, room2.east - room2.SIZE) - 2.0, HALL_W / 2.0 + 2.0, room2.mid_z - room2.SIZE / 2.0 - 2.0, HALL_L / 2.0 + 2.0))
+		for l in find_children("*", "Light3D", true, false):   # each light: the part it is kept with, and where it is
+			if l is DirectionalLight3D: continue
+			var at: Vector3 = (l as Node3D).global_position
+			print("light %s %s at %.1f %.1f %.1f: part %s, its floor's part %s, energy %.2f" % [l.get_class(), l.name, at.x, at.y, at.z, ["HALL", "ROOM2", "ST", "TEMPEST"][_light_part(l)], ["HALL", "ROOM2", "ST", "TEMPEST"][_zone_of(Vector3(at.x, room4.TOP if (l as Node).get_parent() == room4 or room4.is_ancestor_of(l) else 0.0, at.z))], l.light_energy])
 	if tries.has("reclimb") and frame_count == 1000: player_pos = warp_places()[7][1]   # (tests: back to the stairs' foot, and up again)
 	if tries.has("climb") and frame_count >= 300 and room4 != null and player_pos.x < room4.sx1 + 30.0:   # (tests: up the stairs, on to the plain, at a walk)
 		player_pos.x += 1.5 * delta
