@@ -34,6 +34,7 @@ const BANNER_W := 45.0              # the floating sign: the logo's film, and th
 const PLAY_FROM := 12.5             # the view while playing: this far in front of the sign (it nearly fills the view)
 const RISE_S := 2.5                 # seconds to float up to it, and down
 const DOME_AT := 25.0               # the VLM's dome: its middle this far past the stair top (half way to the Jaguar)
+const FIRST_TRACK := 0              # the stairs' tune: the first of the sorted tracks (owner 2026-12-16: not tune1)
 const WIN := "2048x864"             # t2k.exe's window (21:9)
 
 var main: Node
@@ -59,9 +60,18 @@ var logo_film: VideoStreamPlayer
 var music: AudioStreamPlayer
 var tracks: Array[String] = []
 var track := -1
+# (the tracks load off the main thread - a 160 s WAV is ~30 MB, 156 ms read in one frame: the zone's arrival hitch,
+# owner 2026-12-16. The first loads when the museum opens, the next while one plays)
+var load_task := -1
+var load_index := -1
+var load_stream: AudioStream        # (written by the worker; read once its task is done)
+var ready_index := -1
+var ready_stream: AudioStream
+var want_next := false              # a track is wanted and not loaded yet
 var vlm_lamp: OmniLight3D
 var playing := false
 var dome_log_effect := -1          # (tests: --x=domelog)
+var prof := {}                      # (tests: --x=prof - each part's time, us, summed: prof_text)
 var plain_mat: ShaderMaterial       # the plain's floor (plain.gdshader: the dome in it and its light on it)
 var fade := 1.0                     # this part's sound level (main.gd zone_k): fading out as the visitor leaves
 var here := false                   # in the corridor, on the stairs or on the plain
@@ -95,7 +105,7 @@ func setup(main_: Node, room3_: Node, ud: String, port: int) -> void:
 	vlm.asleep = true
 	_find_music()
 	vlm.program_args = PackedStringArray(["--exhibit-depth", "--winsize=640x480", "--set=auto_fx=30", "--set=auto_order=random"])
-	if tracks.size() > 0: vlm.program_args.append("--music=" + tracks[0].replace("/", "\\"))
+	if tracks.size() > 0: vlm.program_args.append("--music=" + tracks[FIRST_TRACK % tracks.size()].replace("/", "\\"))
 	visible = false
 	_build()
 
@@ -151,6 +161,26 @@ func _find_music() -> void:
 	for f in DirAccess.get_files_at(dir):
 		if f.get_extension().to_lower() in ["wav", "ogg"]: tracks.append(dir.path_join(f))
 	tracks.sort()
+	if tracks.size() > 0: _load_track(FIRST_TRACK % tracks.size())
+
+
+func _load_track(i: int) -> void:
+	if load_task >= 0 or i == ready_index: return
+	load_index = i
+	var path := tracks[i]
+	load_task = WorkerThreadPool.add_task(func() -> void:
+		load_stream = AudioStreamOggVorbis.load_from_file(path) if path.get_extension().to_lower() == "ogg" else AudioStreamWAV.load_from_file(path))
+
+
+# Each frame: a finished load is taken; a track waiting for it starts.
+func _music_loads() -> void:
+	if load_task >= 0 and WorkerThreadPool.is_task_completed(load_task):
+		WorkerThreadPool.wait_for_task_completion(load_task)
+		load_task = -1
+		ready_index = load_index
+		ready_stream = load_stream
+		load_stream = null
+		if want_next: _next_track()
 
 
 # ------------------------------------------------------------------------------------------------------ building
@@ -292,8 +322,8 @@ func _build_tv() -> void:
 	crt_mat = ShaderMaterial.new()
 	crt_mat.shader = load("res://crt_glass.gdshader") as Shader
 	crt_mat.set_shader_parameter("picture", t2k.picture)
-	crt_mat.set_shader_parameter("u0", 0.21875)   # (the 4:3 middle of the 21:9 window: 1152 of 2048)
-	crt_mat.set_shader_parameter("u1", 0.78125)
+	crt_mat.set_shader_parameter("u0", 0.0)   # (t2k.exe sends the CRT only the Original's 4:3 middle - _crt_crop)
+	crt_mat.set_shader_parameter("u1", 1.0)
 	glass.material_override = crt_mat
 	add_child(glass)
 	tv_at.x = glass.position.x
@@ -387,8 +417,14 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, active := true) -> 
 	out_door.rotation.y = -PI / 2.0 + lerpf(0.32, 1.65, smoothstep(0.0, 1.0, door_k))
 	# the programs: on only while this is the museum's running part (main.gd zones: from the stairs up)
 	if active:
-		if t2k.asleep: t2k.wake()
-		if vlm.asleep and tracks.size() > 0: vlm.wake()
+		var tw := Time.get_ticks_usec()
+		if t2k.asleep:
+			t2k.wake()
+			if main.tries.has("prof"): print("prof: t2k wake %.1f ms" % ((Time.get_ticks_usec() - tw) / 1000.0))
+		tw = Time.get_ticks_usec()
+		if vlm.asleep and tracks.size() > 0:
+			vlm.wake()
+			if main.tries.has("prof"): print("prof: vlm wake %.1f ms" % ((Time.get_ticks_usec() - tw) / 1000.0))
 	elif not t2k.asleep:
 		t2k.sleep()
 		vlm.sleep()
@@ -397,16 +433,19 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, active := true) -> 
 	if playing: prompt = "Tempest 2000 - our Remaster      Back (Backspace): its menu      Click the left stick (E): back to the Jaguar"
 	elif near_tv: prompt = "Tempest 2000 on the Jaguar, as it was      A (or E): play it"
 	# the music: from the stairs' middle up, louder as one climbs; down while the game is played (it has its own)
-	var want := smoothstep(TOP * 0.25, TOP, p.y) * fade if here and active else 0.0
+	# (owner 2026-12-16: one track, very quietly from just through the bedroom's door, full by the top of the stairs)
+	var want := lerpf(0.03, 1.0, smoothstep(0.0, TOP, p.y)) * fade if contains(p) and active else 0.0
 	if playing: want *= 0.0
 	_music(delta, want)
 	# the Jaguar's program
+	var t0 := Time.get_ticks_usec()
 	var buttons: int = pad[0]
 	was = buttons
 	if not t2k.asleep:
 		t2k.poll()
-		var d := Vector2(p.x - tv_at.x, p.z - ez).length()
-		t2k.volume = int((255.0 if playing else 255.0 * clampf(1.0 - (d - 2.0) / 18.0, 0.0, 1.0) * (1.0 if up(p) else 0.0)) * fade)
+		# (owner 2026-12-16: the stairs' tune is the only music until the game is played - then the game's sound, the
+		# tune gone; t2k.exe applies this - volume.cpp SetMuseum)
+		t2k.volume = int(255.0 * fade) if playing else 0
 		t2k.send_tick(buttons if playing else 0, pad[1] if playing else [0, 0, 0, 0, 0, 0], playing, hz)
 		if t2k.lost:
 			t2k.lost = false
@@ -415,16 +454,21 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, active := true) -> 
 		# held the museum ~8 ms a frame, 66 fps on average with dips to 11; taking the newest picture that has come, 109.
 		# The picture is at most one museum frame later. --x=t2kwait: the old way, to compare)
 		t2k.receive(6500 if playing and main.tries.has("t2kwait") else 0)
+	_crt_crop()
+	var t1 := Time.get_ticks_usec()
 	# the VLM: its slices to the stack, its light to the floor and the particles
 	if not vlm.asleep:
 		vlm.poll()
 		vlm.send_tick(0, [0, 0, 0, 0, 0, 0], false, hz)
 		vlm.receive(0)
+		var tf := Time.get_ticks_usec()
 		for st in vlm.states: stack.feed(st)
+		prof.feed = prof.get("feed", 0) + Time.get_ticks_usec() - tf
 		vlm.states.clear()
 		if main.tries.has("domelog") and not stack.last.is_empty() and (stack.fed % 90 == 0 or stack.last.effect != dome_log_effect):   # (tests: the dome's evening out)
 			dome_log_effect = stack.last.effect
 			print("dome: effect %d bank %d  its depth %.2f .. %.2f (spread %.2f) -> near .. far" % [stack.last.effect, stack.last.bank, stack.dome_lo, stack.dome_hi, stack.dome_hi - stack.dome_lo])
+	var t2 := Time.get_ticks_usec()
 	var c: Color = stack.light
 	vlm_lamp.light_color = Color(c.r, c.g, c.b).lerp(Color(0.6, 0.3, 1.0), 0.2)
 	vlm_lamp.light_energy = lerpf(vlm_lamp.light_energy, 2.5 + 10.0 * c.get_luminance(), minf(1.0, delta * 8.0))
@@ -445,27 +489,59 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, active := true) -> 
 		var tex := logo_film.get_video_texture()
 		if tex != null: logo_mat.set_shader_parameter("picture", tex)
 	logo_mat.set_shader_parameter("time", frames / 60.0)
+	var t3 := Time.get_ticks_usec()
+	if main.tries.has("prof") and music != null and music.playing and frames % 60 == 0: print("prof: music %.0f dB at frame %d, x %.1f y %.1f%s" % [music.volume_db, frames, p.x, p.y, " (played)" if playing else ""])
+	if frames > 600:
+		prof.t2k = prof.get("t2k", 0) + t1 - t0
+		prof.vlm = prof.get("vlm", 0) + t2 - t1
+		prof.sign = prof.get("sign", 0) + t3 - t2
+		prof.n = prof.get("n", 0) + 1
+
+
+# The CRT shows the Original's 4:3: t2k.exe sends just that, at half size, while the game is on the CRT (main.cpp,
+# THE MUSEUM: 1 MB a frame, not 7); a wide picture (Remaster, while played or for a moment after) its 4:3 middle.
+func _crt_crop() -> void:
+	if t2k.pic_w <= 0: return
+	var f := clampf(float(t2k.pic_h) * 4.0 / 3.0 / float(t2k.pic_w), 0.0, 1.0)
+	crt_mat.set_shader_parameter("u0", 0.5 - f / 2.0)
+	crt_mat.set_shader_parameter("u1", 0.5 + f / 2.0)
 
 
 func _music(delta: float, want: float) -> void:
 	if tracks.is_empty(): return
+	_music_loads()
 	if music == null:
 		music = AudioStreamPlayer.new()
 		add_child(music)
-		music.finished.connect(_next_track)
-	if want > 0.001 and not music.playing: _next_track()
+		music.finished.connect(func() -> void:
+			if main.tries.has("prof"): print("prof: track finished at frame %d" % frames)
+			_next_track())
+	if want > 0.001 and not music.playing and not want_next:
+		if track >= 0 and music.stream != null:   # (back again: the same track from its start, not the next)
+			music.volume_db = -80.0   # (from silence: _music brings it up)
+			music.play()
+		else: _next_track()
 	var now := db_to_linear(music.volume_db) if music.playing else 0.0
-	now = move_toward(now, want, delta * 0.5)
+	now = move_toward(now, want, delta * (2.0 if playing else 0.5))   # (out in half a second when the game starts)
 	music.volume_db = linear_to_db(maxf(now, 0.0001))
 	if want <= 0.001 and now <= 0.001 and music.playing: music.stop()
 
 
 func _next_track() -> void:
-	track = 0 if tracks.size() == 1 else (track + 1) % tracks.size()
+	var next := (FIRST_TRACK % tracks.size()) if track < 0 else (track + 1) % tracks.size()
+	if ready_index != next:   # (not loaded yet: it starts when it is - _music_loads)
+		want_next = true
+		_load_track(next)
+		return
+	want_next = false
+	track = next
+	if main.tries.has("prof"): print("prof: track %d starts at frame %d, x %.2f (the door %.2f), y %.2f" % [next, frames, main.player_pos.x, x1, main.player_pos.y])
 	var path := tracks[track]
-	var s: AudioStream = AudioStreamOggVorbis.load_from_file(path) if path.get_extension().to_lower() == "ogg" else AudioStreamWAV.load_from_file(path)
-	music.stream = s
+	music.stream = ready_stream
+	if not music.playing: music.volume_db = -80.0   # (from silence, not a loud first frame: _music brings it up)
 	music.play()
+	if tracks.size() > 1:   # (the one after, while this plays)
+		_load_track((track + 1) % tracks.size())
 	if vlm != null and not vlm.asleep:   # (the VLM listens to the same tune: started again on it)
 		vlm.program_args = PackedStringArray(["--exhibit-depth", "--winsize=640x480", "--set=auto_fx=30", "--set=auto_order=random", "--music=" + path.replace("/", "\\")])
 		vlm.sleep()
@@ -473,12 +549,21 @@ func _next_track() -> void:
 
 
 func _tests() -> void:
+	if main.tries.has("nexttrack") and frames == 900 and music != null: _next_track()   # (tests: a track change)
 	if auto == "": return
 	if frames == 2:
 		main.player_pos = Vector3(sx1 + 1.0, TOP, ez) if auto == "zone" else Vector3(tv_at.x - 2.5, TOP, ez)
 		main.yaw = -PI / 2.0
 		main.pitch = 0.05
 	if auto == "zoneplay" and frames == 240: _play(true)
+
+
+# (tests) Each part's time per frame, on average after frame 600.
+func prof_text() -> String:
+	var n: int = maxi(1, prof.get("n", 0))
+	var t := "zone parts (ms a frame):"
+	for k in ["t2k", "vlm", "feed", "sign"]: t += " %s %.2f" % [k, prof.get(k, 0) / 1000.0 / n]
+	return t
 
 
 func close() -> void:

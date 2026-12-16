@@ -83,8 +83,11 @@ void Init(const std::filesystem::path& udir, const char* game) {
                g_even ? "evened" : "as made", g_game, settings::Num("volume", 1.0), Gain());
 }
 
+static float g_museum = 1.f;   // (THE MUSEUM: SetMuseum)
+void SetMuseum(float g) { g_museum = std::fmin(1.f, std::fmax(0.f, g)); }
+
 float Gain() {
-  return g_master * (g_even ? g_game : 1.f) * float(std::fmax(0.0, settings::Num("volume", 1.0)));
+  return g_master * (g_even ? g_game : 1.f) * float(std::fmax(0.0, settings::Num("volume", 1.0))) * g_museum;
 }
 
 void Put(SDL_AudioStream* s, const int16_t* d, size_t n) {

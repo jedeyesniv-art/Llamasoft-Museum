@@ -16,8 +16,12 @@ namespace volume {
 // launcher can only change them while no game runs.
 void Init(const std::filesystem::path& udir, const char* game);
 
-// The gain now: master x (even_loudness ? the game's measured gain : 1) x settings "volume" (the game's own, 0..1.5).
+// The gain now: master x (even_loudness ? the game's measured gain : 1) x settings "volume" (the game's own, 0..1.5)
+// x the museum's (SetMuseum).
 float Gain();
+// THE MUSEUM (this repo's addition 2026-12-16 - keep it through a sync): the museum's level for the game, 0..1 (its
+// tick's volume: the Tempest Zone keeps the Jaguar silent until it is played). 1 outside the museum.
+void SetMuseum(float g);
 
 // Queues n interleaved 16-bit samples on the stream at Gain() (ramped from the last buffer's gain: no clicks when it
 // changes), through a soft limiter above -3 dBFS (a raised game can't clip on its loudest moments).

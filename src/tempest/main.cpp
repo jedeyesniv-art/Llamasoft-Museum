@@ -630,6 +630,7 @@ int main(int argc, char** argv) {
   double pace_t = 0;
   while (running) {
     if (!museum.Tick()) break;   // (THE MUSEUM: its refresh and its pad)
+    if (museum.on) volume::SetMuseum(museum.Volume());   // (THE MUSEUM: the museum's level for the game's sound)
     if (const int m = museum.Mode()) settings::Set("native", m == 1 ? "1" : "0");   // (THE MUSEUM: the Tempest Zone's CRT
                                                                                    // shows Original, its big screen Remaster)
     // Frame rate (setting frame_cap: 0 = the display's, 60 = at most 60 pictures a second - less work, e.g. the Steam
@@ -1158,7 +1159,14 @@ int main(int argc, char** argv) {
     perf_t2 = SDL_GetTicksNS();
     perf::Add("crt + menu", perf_t2 - perf_crt);
     perf::Add("compose", perf_t2 - perf_t1);
-    museum.Send(ren);   // (THE MUSEUM)
+    if (museum.Mode() == 1) {   // (THE MUSEUM: the CRT's Original - only its 4:3 middle, at half size: 1 MB a frame to
+                                // the museum, not 7; owner 2026-12-16, the Tempest Zone's frame rate)
+      const int pw = wh * 4 / 3;
+      const SDL_Rect mid{(ww - pw) / 2, 0, pw, wh};
+      museum.Send(ren, nullptr, 0, &mid, 2);
+    } else {
+      museum.Send(ren);   // (THE MUSEUM)
+    }
     SDL_RenderPresent(ren);
     {
       const uint64_t t3 = SDL_GetTicksNS();

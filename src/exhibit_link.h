@@ -15,6 +15,7 @@
 #include <SDL3/SDL.h>
 
 #include <cstdint>
+#include <vector>
 
 #include "exhibit.h"
 #include "exhibit_pad.h"
@@ -58,20 +59,37 @@ struct Link {
   }
 
   // The picture about to be presented (the renderer's target: the window), to the museum; state: the program's
-  // own state for the museum's 3D exhibits (exhibit.h SendFrame), null: none.
-  void Send(SDL_Renderer* ren, const void* state = nullptr, uint32_t state_bytes = 0) {
+  // own state for the museum's 3D exhibits (exhibit.h SendFrame), null: none. part: only that part of the window;
+  // shrink 2: at half size (each pixel the mean of four) - for a small screen far off in the museum, whose picture
+  // would cost the museum's frame more than it shows.
+  void Send(SDL_Renderer* ren, const void* state = nullptr, uint32_t state_bytes = 0, const SDL_Rect* part = nullptr,
+            int shrink = 1) {
     if (!on) return;
-    SDL_Surface* got = SDL_RenderReadPixels(ren, nullptr);
+    SDL_Surface* got = SDL_RenderReadPixels(ren, part);
     if (got && got->format != SDL_PIXELFORMAT_RGBA32) {
       SDL_Surface* c = SDL_ConvertSurface(got, SDL_PIXELFORMAT_RGBA32);
       SDL_DestroySurface(got);
       got = c;
     }
     if (!got) return;
-    exhibit::SendFrame(got->pixels, got->w, got->h, got->pitch, uint32_t((SDL_GetTicksNS() - frame_start) / 1000),
-                       state, state_bytes);
+    const uint32_t work = uint32_t((SDL_GetTicksNS() - frame_start) / 1000);
+    if (shrink == 2 && got->w >= 2 && got->h >= 2) {
+      const int w = got->w / 2, h = got->h / 2;
+      half.resize(size_t(w) * h * 4);
+      for (int y = 0; y < h; ++y) {
+        const uint8_t* a = (const uint8_t*)got->pixels + size_t(y) * 2 * got->pitch;
+        const uint8_t* b = a + got->pitch;
+        uint8_t* o = half.data() + size_t(y) * w * 4;
+        for (int x = 0; x < w; ++x, a += 8, b += 8, o += 4)
+          for (int c = 0; c < 4; ++c) o[c] = uint8_t((a[c] + a[c + 4] + b[c] + b[c + 4] + 2) >> 2);
+      }
+      exhibit::SendFrame(half.data(), w, h, w * 4, work, state, state_bytes);
+    } else {
+      exhibit::SendFrame(got->pixels, got->w, got->h, got->pitch, work, state, state_bytes);
+    }
     SDL_DestroySurface(got);
   }
+  std::vector<uint8_t> half;   // (Send's half-size picture)
 };
 
 // For a program whose present sits deep in its own classes: one link for the process.

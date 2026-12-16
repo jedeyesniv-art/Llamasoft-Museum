@@ -26,6 +26,7 @@
 #   --shot=<file.png> --shot-frame=N --quit-after=N --userdata=<dir> --x=noroom,noloops,allfilms,lawnawake,...
 #   --x=menu (the menu open), menuN (on its Nth page), warpN (to the Nth warp place), standN (the Nth stand, back by itself)
 #   --x=effectsN (0 low, 1 medium, 2 high), alllamps (no lights' keeper), threespots (the gallery as it was),
+#   climb (up the stairs at a walk from frame 300), prof (the zone's parts' times), nexttrack (room4.gd: a track change)
 #   nolamps / noshadow / nowalllamps / noscreenlamps / nohalllamps / noaccentspots / nowashes / lightcount (what lights cost)
 extends Node3D
 
@@ -194,6 +195,7 @@ var show_stats := false
 var invert_pad := true              # the pad's look up / down (owner 2026-12-15: "I play invert"; the menu's Options)
 var invert_mouse := false
 var effects := 2                    # the menu's Effects: 2 high (all), 1 medium (no SSAO, no MSAA), 0 low (no glow, reflections or shadows either)
+var slow_frames: Array[String] = []   # (tests: frames over 40 ms - frame:time@x,y)
 var frame_ms := PackedFloat32Array()   # (tests: each frame's time after frame 600 - _print_frame_times)
 var lamps: Array = []               # [light, its part, hidden by _lamps_keep] (THE LIGHTS' KEEPER)
 var menu: MuseumMenu                # Back / Esc while walking (museum_menu.gd)
@@ -1697,6 +1699,7 @@ func _light_part(l: Node) -> int:
 
 # (tests) The frames' times after frame 600: the middle one, the slowest 5% and 1%, the worst.
 func _print_frame_times() -> void:
+	if not slow_frames.is_empty(): print("slow: " + " ".join(slow_frames))
 	if frame_ms.size() < 20: return
 	var t := frame_ms.duplicate()
 	t.sort()
@@ -1730,8 +1733,9 @@ func go_stand(scene: String) -> void:
 
 # Which part of the museum the visitor is in (enum Zone); a new one holds ZONE_SETTLE seconds before the switch.
 func _zone_of(p: Vector3) -> Zone:
-	if room4 != null and room4.stairs_or_up(p): return Zone.TEMPEST
-	if room3 != null and (room3.inside(p) or room4.contains(p)): return Zone.ST
+	# (the Tempest Zone from just through the bedroom's other door: its music starts there - owner 2026-12-16)
+	if room4 != null and (room4.stairs_or_up(p) or room4.contains(p)): return Zone.TEMPEST
+	if room3 != null and room3.inside(p): return Zone.ST
 	if p.z < -HALL_L / 2 - VAULT_L: return Zone.ROOM2   # (out of the Sheep in Space corridor; the bedroom's corridor too)
 	return Zone.HALL
 
@@ -1765,6 +1769,12 @@ func _zone_fades(delta: float) -> void:
 # and the zone is hidden.
 func _hide_hall(up: bool) -> void:
 	if up == hall_hidden: return
+	var th := Time.get_ticks_usec()
+	_hide_hall_now(up)
+	if tries.has("prof"): print("prof: hide hall %.1f ms" % ((Time.get_ticks_usec() - th) / 1000.0))
+
+
+func _hide_hall_now(up: bool) -> void:
 	hall_hidden = up
 	for c in get_children():
 		if c == room3 or c == room4 or c == camera or not (c is Node3D): continue
@@ -1982,6 +1992,13 @@ func _walk(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	if quit_after > 0 and frame_count > 600: frame_ms.append(delta * 1000.0)   # (tests: the frames' times)
+	if quit_after > 0 and delta > 0.04 and frame_count > 5: slow_frames.append("%d:%.0fms@%.0f,%.1f" % [frame_count, delta * 1000.0, player_pos.x, player_pos.y])
+	if tries.has("throughdoor") and frame_count == 40: player_pos = Vector3(room4.x1 - 1.5, 0, room4.ez)   # (tests: in the bedroom by its other door; climb walks through it)
+	if tries.has("reclimb") and frame_count == 1000: player_pos = warp_places()[7][1]   # (tests: back to the stairs' foot, and up again)
+	if tries.has("climb") and frame_count >= 300 and room4 != null and player_pos.x < room4.sx1 + 30.0:   # (tests: up the stairs, on to the plain, at a walk)
+		player_pos.x += 1.5 * delta
+		player_pos.y = room4.floor_y(player_pos)
+		yaw = -PI / 2.0
 	if auto_lawn and play == Play.NONE and lawn_setup == 2 and frame_count > 30:
 		player_pos = LAWN_AT
 		_set_play(Play.LAWN)
@@ -2085,6 +2102,8 @@ func _process(delta: float) -> void:
 		get_viewport().get_texture().get_image().save_png(shot_file)
 	if quit_after > 0 and frame_count >= quit_after:
 		_print_frame_times()
+		if room4 != null and room4.prof.has("n"): print(room4.prof_text())
+		print("godot: process %.2f ms, physics %.2f, nav %.2f" % [Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_NAVIGATION_PROCESS) * 1000.0])
 		print(_stats_text())
 		get_tree().quit()
 
@@ -2161,6 +2180,8 @@ func _way_in_view() -> void:
 		get_viewport().get_texture().get_image().save_png(shot_file)
 	if quit_after > 0 and frame_count >= quit_after:
 		_print_frame_times()
+		if room4 != null and room4.prof.has("n"): print(room4.prof_text())
+		print("godot: process %.2f ms, physics %.2f, nav %.2f" % [Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_NAVIGATION_PROCESS) * 1000.0])
 		print(_stats_text())
 		get_tree().quit()
 

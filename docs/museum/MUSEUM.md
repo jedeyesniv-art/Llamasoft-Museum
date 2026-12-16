@@ -283,6 +283,31 @@ Entries are in the order they were in PLAN.md (newest work mostly first), each a
   underfoot, strong at a low angle; and a glow in the colours of the dome's low ring on that side, more toward the
   edge. Cost: frame times at the stair top as before (median 10.4 ms; the zone's ~130 ms hitches were there before -
   the next look). Tests: --x=domelog (each effect's spread), main.gd's frame times on --quit-after ("frames: ...").
+- THE TEMPEST ZONE'S FRAME RATE (2026-12-16, owner: "around 30 fps" coming up the stairs, "90 tops" after). Measured
+  (each part of the zone's frame, --x=prof; a test walk up the stairs, --x=climb, every frame over 40 ms logged):
+  THE ARRIVAL: one ~150 ms frame as the zone switched on - the first track's WAV (160 s, ~30 MB) read in one frame
+  (156 ms; the programs' starts 4 ms each, hiding the hall 0.4). Now the tracks load on a worker thread: the first
+  when the museum opens, the next while one plays (room4.gd _load_track / _music_loads); a track not loaded yet
+  starts when it is. The climb and a track change: no slow frame.
+  THE FRAME: T2K was 3.4 ms of it - its 2048 x 864 picture (7 MB) taken and put on the GPU every frame for a small CRT
+  50 m off. Now in Original (the CRT) t2k.exe sends only the 4:3 middle at half size, 576 x 432 (1 MB; exhibit_link.h
+  Send's part and shrink; THE MUSEUM lines in src/tempest/main.cpp - keep them through a sync); in Remaster (played
+  on the sign) the whole picture as before; the CRT's crop follows the picture's shape. 0.3-0.5 ms. (Resizing
+  t2k.exe's window instead crashed it on growing back - SDL's readback right after; not pursued.)
+  At the stair top: median 11.1 -> 8.3 ms a frame (the test window's 120 Hz), the slowest 5% 13.4 -> 9.8 ms. Left: the
+  VLM ~0.9 ms (its slices into the dome's texture). Tests: --x=climb, prof, nexttrack.
+  THE STAIRS' MUSIC (owner 2026-12-16: "one track starts ... then by the top another"): a restart always took the next
+  track, so the music fading out near a quarter of the way up and coming back changed the tune. Now one track - the
+  first of the sorted ones (FIRST_TRACK: rave4 - owner: "I don't like that music" of tune1, "tripping over itself"),
+  the VLM on it too - starts very quietly just through the bedroom's other door (the corridor is now the Tempest
+  Zone's: main.gd _zone_of; its programs start there too) and is full by the top; it starts from silence (it had a
+  loud first frame); coming back plays the same track again; only a track's end moves on. Tests:
+  --x=throughdoor,climb,reclimb,prof (the music's level logged).
+  THE SECOND TUNE (owner: "it starts playing tune1 as well as we climb"): T2K's own attract-mode music - t2k.exe
+  played its sound out of its own speakers at full level; the museum's volume in each tick was read by no program.
+  Now t2k.exe takes it (src/tempest/volume.cpp SetMuseum, main.cpp - THE MUSEUM lines, keep them through a sync) and
+  the zone sends 0 until the game is played: the stairs' tune is the only music; at A it goes in half a second and
+  the game's sound takes over (the VLM is silent: its tune only feeds its line-in).
 - THE MUSEUM'S MODELS (owner 2026-12-15: "models of all the main systems in the museum ... accurate but low poly
   versions of these from reference"): THE WORKFLOW - the owner downloads a reference (.glb, Sketchfab: CC BY is
   fine, NC / ND / Standard / Editorial are not) into Museum\models\src\; Blender 5.3 (installed) run without its
