@@ -3,6 +3,47 @@
 The machinery (retro8, the native machines, glide, run-ahead, the pass clock, the launcher) comes from the Gridrunner
 Collection: C:\Gridrunner\NOTES.md explains it. This file holds what is new here.
 
+## The game files in the repo's folders (not in git; moved here from CLAUDE.md 2026-12-16)
+Where each 8-bit / PC image came from. The release finds them by content (res/gamefiles.tsv, "The game files folder").
+| File | Contents | Notes |
+|---|---|---|
+| Vic/andesattack-vic20.zip | andesatk.prg | |
+| Vic/hellgate-vic20.zip | hellgate.prg | |
+| Vic/laserzone-vic20.zip | lzrzone.prg | first native port |
+| Vic/abductor-vic20.prg | abductor.prg (owner's download 2026-12-13) | unexpanded |
+| Vic/traxx-vic20.prg | traxx.prg (owner's download 2026-12-13) | 8K |
+| Vic/roxiii-vic20.prg | Llamasoft's own 1996 image (Retro Gamer 12 coverdisc; owner 2026-12-14) | 8K; starts itself; the same game as J. A. Maestre's transfer we had (quarantine\roxiii-vic20-maestre.prg) |
+| Vic/blitzkrieg-vic20.tap | Blitzkrieg (owner's download 2026-12-13): Llamasoft's three-file tape | in VICE its loader runs, ~4 min |
+| Vic/blitzkrieg-vic20.prg | the game off that tape by tools/blitzkrieg_extract.py (+ the loader's POKEs as line 0) | used (emulated + native) |
+| ZX/superdeflex-zx.z80, ZX/headbangersheaven-zx.z80 | Superdeflex (1982), Headbangers Heaven (1983): Jeff's own Spectrum games (Retro Gamer 12 coverdisc = Llamasoft's 1996 set) | added 2026-12-15 (owner); emulated (Fuse) + native (zxlite) |
+| Vic/metagalacticllamas-vic20.prg | mets.prg = mwenge's metallama/orig | unexpanded |
+| C64/amc-c64.zip | AMC | Attack of the Mutant Camels |
+| C64/rmc-c64.zip | RevOTMC | Revenge of the Mutant Camels |
+| C64/ancipital-c64.zip | ancipital.d64 | a compilation disk (Dropzone first): not used |
+| C64/ancipital-c64.prg | mwenge's orig/ancipital.prg | used |
+| C64/sheepinspace-c64.prg | mwenge's orig/sheepinspace.prg | used: HCR's crack (no clean original found; owner 2026-12-10) |
+| C64/metagalacticllamas-c64.prg | MLLAMAS.T64's program (GameBase, uncracked) | Metagalactic Llamas C64 |
+| C64/romc-c64.tap | Return of the Mutant Camels ("Mutant Camels 2", "Revenge II"), Ric64's tape archive | uncracked Mastertronic tape ("Mutant Camels 2" below) |
+| C64/romc-c64.prg | the same game taken off that tape by tools/romc_extract.py | used (the tape takes ~5 minutes to load) |
+| C64/syncro-demo1-c64.prg, syncro-demo2-c64.prg, torus-demo1-c64.prg, torus-demo2-c64.prg (each off its one-file disk) | Jeff's Syncro and Taurus / Torus demos (Retro Gamer 12 coverdisc) | added 2026-12-14 (owner); native (c64lite) |
+| Vic/deflexv-vic20.prg, 3dlabyrinth-vic20.prg, ratman-vic20.prg, defenda-vic20.prg; C64/rox64-c64.prg | Deflex V (1981), 3D Labyrinth, Ratman (1982), Defenda (Andes Attack's earlier form), Rox 64 (Retro Gamer 12 coverdisc) | added 2026-12-14 (owner); native; Space Zap left out (no credit) |
+| C64/iridisalpha-c64.tap | Iridis Alpha's whole original tape (Retro Gamer 12 coverdisc) | uncracked |
+| C64/iridisalpha-c64.prg | the same game taken off that tape by tools/iridis_extract.py | used (owner 2026-12-14; the 1995 crack kept as quarantine\iridisalpha-c64-1995crack.prg) |
+| C64/batalyx-c64.zip | Batalyx + batalyx.txt (manual) | |
+| C64/hellgate-c64.zip | Hellgate, Hellgate_T | which is clean: to check |
+| C64/hoverbovver-c64.zip | Hover_Bovver | |
+| C64/iridisalpha-c64.zip | iridis-alpha.tap | TRUNCATED (95 KB of ~155 KB): not used |
+| C64/laserzone-c64.zip | Laser_Zone | |
+| C64/mamallama-c64.zip | Mama_Llama | |
+| C64/mamallama-manual.pdf | the instruction book (gamesdatabase.org's scan, 6 pages) | read for docs/howto/mama_llama.md |
+| Atari8/amc-atari8.xex | mwenge's orig/aomc.xex | Attack of the Mutant Camels, Atari 8-bit (its own game; emulated) |
+| Atari8/hoverbovver-atari8.atr | "Hover Bovver.atr" from Jeff's site (owner 2026-12-13: his approval) | JRPA's crack title kept; emulated |
+| deflex-windows.zip | Deflex (PC, OpenPTC) | ships; iOS Deflex is in the Minotaur Project |
+| hover-bovver-2-...-windows.zip | Hover Bovver 2 (PC, OpenPTC) | ships |
+| Gridrunner/ (from C:\Gridrunner) | gridrunner-c64.zip / .prg, gridrunner-vic20-cart.prg, gridrunner-atari8.zip, matrix-c64.prg, matrix-vic20.zip, matrix-c16.zip, voidrunner-c16.zip, Voidrunner_C64_EN.zip, super-gridrunner-amiga.zip | as there (docs/gridrunner/GRIDRUNNER.md); Super Gridrunner ST reads Atari\Llamatron ST.msa |
+
+Psychedelia and Colourspace came with the Lightsynth Collection (their files in Lightsynth\).
+
 ## Images (2026-12-06)
 - mwenge's reference/<game>/orig/ files equal our images byte for byte for AMC, Hellgate VIC-20, Mama Llama and Revenge
   of the Mutant Camels. Hover Bovver differs (ours 11238 bytes, his 16449).
