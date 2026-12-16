@@ -84,7 +84,7 @@ var userdata := ""
 var auto_play := false
 var auto_lawn := false
 # The stress test (--stress=N [--stress-size=WxH] [--stress-game=id]): N more games, each on a screen of its own in
-# the middle of the hall, none played - how many the hall carries (PLAN.md has the figures).
+# the middle of the hall, none played - how many the hall carries (docs/museum/MUSEUM.md has the figures).
 var stress_n := 0
 var stress_size := ""
 var stress_game := "gridrunner_c64_native"
@@ -888,7 +888,7 @@ func _house_pose() -> Array:
 
 # The lawn's music: the game's tune ("Country Gardens", round and round on the SID's voices 1 and 2) gives way to a
 # recording of it played over the lawn (owner 2026-12-15) - Museum\country-gardens.mp3, when it is there (not in
-# git; PLAN.md says which recording). The game's effects (voice 3) stay.
+# git; docs/museum/MUSEUM.md says which recording). The game's effects (voice 3) stay.
 func _build_lawn_music() -> void:
 	var root := ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
 	var file := root.path_join("Museum/country-gardens.mp3")

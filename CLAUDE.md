@@ -9,10 +9,11 @@ clearly not an official Llamasoft release. Name still open (wanted: complete and
 ## The two arms
 1. THE COLLECTION - nearly finished; final polish. Open: the owner's pad tests, a launcher that checks for updates and
    updates itself, packaging (tools/package_collection.ps1 / steam_art.py still name grios\), the name. Later: high
-   scores for all / most games, Deck testing, porting (Linux, then Android; PLAN.md "Robustness first"). Not doing: save
+   scores for all / most games, Deck testing, porting (Linux, then Android; PLAN.md "Later"). Not doing: save
    import from the older collections, a flash warning (yet).
 2. THE MUSEUM - a 3D museum as a fourth way in, about half blocked out: the spikes are done and committed; the rooms
-   are being built now (PLAN.md's top: the walk so far, what's next, what's open in each spike).
+   are being built now (PLAN.md's top: the walk so far, what's next, what's open; docs/museum/MUSEUM.md: the
+   write-up of each room, spike and part).
 
 ## Working rules
 - Commit / push / release only when the owner asks (and no push until the owner says the collection is done).
@@ -27,6 +28,7 @@ clearly not an official Llamasoft release. Name still open (wanted: complete and
   adapter; don't spread one collection's code into the shared files.
 - New code: use the shared kit (below), no new copies of it; keep it portable (no new windows.h outside Windows-only
   helpers; shaders written to cross-compile later).
+- Keep PLAN.md short: status and what's next. Detail goes to NOTES.md (the collection) or docs/museum/MUSEUM.md.
 - A new source, person or third-party part goes into res/credits.txt (the launcher's Back > Credits).
 - Keep sessions separate: work on another collection happens in its own project, not from here.
 
@@ -116,7 +118,7 @@ clearly not an official Llamasoft release. Name still open (wanted: complete and
   (retro8 --exhibit=<port>: no window, the museum is its display and pad; exhibit.gd on the Godot side).
 - The hall carries 2-3 live games at most: a screen nobody is near shows a recorded loop (`record.bat [game id]` ->
   Museum\loops\<id>.ogv, CRT++ baked in). Museum\ = the museum's own files (git-ignored, never shipped as-is).
-- The stands (spikes; each a .bat + a *_stand.gd, none placed in a room yet - PLAN.md has each one's write-up):
+- The stands (spikes; each a .bat + a *_stand.gd, none placed in a room yet - docs/museum/MUSEUM.md has each one's write-up):
   `vlm_depth.bat` (vlm.exe --exhibit-depth; vlm_stack.gd), `neon_cloud.bat` (neon.exe --neon_cloud; neon_cloud.gd),
   `ipad.bat [game id]` (touchHLE --exhibit=, patch 0066; ipad.gd, qr.gd, ipad_stand.*), `vr.bat` (Goat Up VR /
   Minotaur Arcade through src/vrexhibit: our openvr_api.dll + xinput1_4.dll beside the museum's copy made by
