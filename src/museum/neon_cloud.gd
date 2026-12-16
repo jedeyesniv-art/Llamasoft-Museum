@@ -1,0 +1,163 @@
+# NEON AS A CLOUD (2026-12-16, a spike): Neon's geometry in the room. neon.exe --neon_cloud sends, with each
+# picture, that frame's draw list (src/lightsynth/neon/src/neon_cloud.h): every strip, sprite and solid Neon drew,
+# where it stands before Neon's eye, its texture and colours - without the flat "feedback" quads that smear a layer's
+# last picture into its next. Here a frame is a mesh, drawn as light; the last HISTORY frames are kept and take the
+# feedback's place: older = dimmer (by how much of its layer Neon keeps each frame) and nearer or further (by how
+# much Neon grows or shrinks it). Neon's eye is `seat` metres in front of this node, looking at it; the visitor's
+# own eye is wherever they walk - inside it.
+#
+#   var cloud := NeonCloud.new();  add_child(cloud);  cloud.picture = exhibit.picture
+#   exhibit.keep_states = true;  each frame:  for s in exhibit.states: cloud.feed(s);  exhibit.states.clear()
+extends Node3D
+
+const HISTORY := 24
+
+var seat := 9.0
+var unit := 0.018                   # metres for one of Neon's units: its flat things (500 away) at the node
+var squash := 0.0
+var stretch := 1.0
+var grow_gain := 1.0
+var trail := 1.0
+var brightness := 0.35
+var layer_strength := 0.15          # the surfaces Neon textures with its own layers (big sheets carrying a layer's
+                                    # whole picture; here Neon's flat picture stands in for the layer): this much
+var shown := 8                      # how many of the kept frames are drawn (at 4K, an RTX 5070 Ti: 12 hold 120
+                                    # frames a second, 16 give 87, 24 under 45 - the sheets cover the view)
+var dome := 1.0                     # 1: bent round Neon's eye (owner 2026-12-16); 0: the flat pictures (the box)
+var span := 1.35                    # radians from straight ahead at a picture's edge
+var oval := Vector2(1.0, 0.72)
+var edge := 0.35
+var push := 0.03
+var pulse_size := 0.12
+var pulse_light := 0.8
+var pulse := 0.0                    # now, 0..1: how far Neon's picture is above its own usual brightness
+var level_mean := 0.0
+var picture: Texture2D              # Neon's flat picture: stands in where a texture is one of Neon's own layers
+
+var shader := preload("res://neon_cloud.gdshader")
+var textures := {}                  # Neon's texture id -> ImageTexture
+var materials := {}                 # texture id * 4 + mode -> ShaderMaterial
+var frames: Array[MeshInstance3D] = []
+var head := -1
+var fed := 0
+var last := {}
+
+
+func _ready() -> void:
+	for i in HISTORY:
+		var mi := MeshInstance3D.new()
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.custom_aabb = AABB(Vector3(-500, -500, -500), Vector3(1000, 1000, 1000))
+		mi.visible = false
+		add_child(mi)
+		frames.append(mi)
+
+
+func _material(tex_id: int, mode: int) -> ShaderMaterial:
+	var key := tex_id * 4 + mode
+	if materials.has(key): return materials[key]
+	var m := ShaderMaterial.new()
+	m.shader = shader
+	m.set_shader_parameter("mode", mode)
+	m.set_meta("layer", tex_id == 0)
+	materials[key] = m
+	_knobs_to(m)
+	return m
+
+
+func _knobs_to(m: ShaderMaterial) -> void:
+	m.set_shader_parameter("unit", unit)
+	m.set_shader_parameter("seat", seat)
+	m.set_shader_parameter("squash", squash)
+	m.set_shader_parameter("stretch", stretch)
+	m.set_shader_parameter("grow_gain", grow_gain)
+	m.set_shader_parameter("trail", trail)
+	m.set_shader_parameter("brightness", brightness)
+	m.set_shader_parameter("dome", dome)
+	m.set_shader_parameter("span", span)
+	m.set_shader_parameter("oval", oval)
+	m.set_shader_parameter("edge", edge)
+	m.set_shader_parameter("push", push)
+	m.set_shader_parameter("pulse_size", pulse_size)
+	m.set_shader_parameter("pulse_light", pulse_light)
+	m.set_shader_parameter("strength", layer_strength if m.get_meta("layer") else 1.0)
+
+
+# The stand's knobs, after a change.
+func refresh() -> void:
+	for m in materials.values(): _knobs_to(m)
+	_ages()
+
+
+func _ages() -> void:
+	for i in HISTORY:
+		var age := posmod(head - i, HISTORY)
+		frames[i].set_instance_shader_parameter("age", float(age))
+		frames[i].visible = frames[i].mesh != null and age < shown
+
+
+# THE PULSE, once a frame: Neon's flat picture (its bytes, RGBA) is how loud the show is - a few hundred of its
+# pixels' brightness against their own slow mean; quick up, slower down.
+func beat(pixels: PackedByteArray, w: int, h: int, delta: float) -> void:
+	if w <= 0 or pixels.size() < w * h * 4: return
+	var sum := 0.0
+	var n := 0
+	for y in range(h / 16, h, h / 8):
+		for x in range(w / 32, w, w / 16):
+			var o := (y * w + x) * 4
+			sum += pixels[o] + pixels[o + 1] + pixels[o + 2]
+			n += 1
+	var level := sum / (n * 765.0)
+	level_mean = lerpf(level_mean, level, clampf(delta * 0.8, 0.0, 1.0))
+	var over := clampf((level - level_mean) / maxf(0.04, level_mean) * 1.6, 0.0, 1.0)
+	pulse = maxf(over, pulse - delta * 2.5)
+	for m in materials.values(): m.set_shader_parameter("pulse", pulse)
+
+
+# What came with a picture: one or more records (neon_cloud.h).
+func feed(state: PackedByteArray) -> void:
+	var at := 0
+	while at + 32 <= state.size() and state.decode_u32(at) == 0x434F454E:   # "NEOC"
+		var n_tex := state.decode_u32(at + 8)
+		var n_surf := state.decode_u32(at + 12)
+		last = {"frame": state.decode_u32(at + 4), "vertices": state.decode_u32(at + 16),
+				"preset": state.decode_s32(at + 20), "surfaces": n_surf}
+		at += 32
+		for t in n_tex:
+			var id := state.decode_u32(at)
+			var w := state.decode_u16(at + 4)
+			var h := state.decode_u16(at + 6)
+			var img := Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, state.slice(at + 8, at + 8 + w * h * 4))
+			textures[id] = ImageTexture.create_from_image(img)
+			for mode in 2:
+				if materials.has(id * 4 + mode): materials[id * 4 + mode].set_shader_parameter("tex", textures[id])
+			at += 8 + w * h * 4
+		var mesh := ArrayMesh.new()
+		var flags := (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
+		for s in n_surf:
+			var tex_id := state.decode_u32(at)
+			var mode := state.decode_u32(at + 4)
+			var n := state.decode_u32(at + 8)
+			at += 12
+			var arrays := []
+			arrays.resize(Mesh.ARRAY_MAX)
+			arrays[Mesh.ARRAY_VERTEX] = state.slice(at, at + n * 12).to_vector3_array()
+			at += n * 12
+			arrays[Mesh.ARRAY_TEX_UV] = state.slice(at, at + n * 8).to_vector2_array()
+			at += n * 8
+			arrays[Mesh.ARRAY_CUSTOM0] = state.slice(at, at + n * 16).to_float32_array()
+			at += n * 16
+			arrays[Mesh.ARRAY_CUSTOM1] = state.slice(at, at + n * 4)
+			at += n * 4
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)
+			var m := _material(tex_id, mode)
+			if tex_id == 0:
+				m.set_shader_parameter("no_texture", picture == null)
+				if picture != null: m.set_shader_parameter("tex", picture)
+			elif textures.has(tex_id):
+				m.set_shader_parameter("tex", textures[tex_id])
+			mesh.surface_set_material(mesh.get_surface_count() - 1, m)
+		head = (head + 1) % HISTORY
+		frames[head].mesh = mesh if n_surf > 0 else null
+		fed += 1
+	_ages()

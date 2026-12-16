@@ -107,6 +107,8 @@ if(TARGET neon_recomp AND NOT NEON_LITE_ONLY)
         src/native_driver.cpp
         src/nd3d.cpp
         src/nrender.cpp
+        src/neon_cloud.cpp                       # (THE MUSEUM: the Bootleg Llamasoft Collection's addition)
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../exhibit.cpp
         src/audio.cpp
         src/miniaudio_impl.cpp
         src/show_pad.cpp
@@ -140,7 +142,7 @@ if(TARGET neon_recomp AND NOT NEON_LITE_ONLY)
         message(WARNING "neon_native needs the collection's SDL: run the repo's build.bat first (${NEON_SDL_LIB})")
     endif()
     target_include_directories(neon_native BEFORE PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../../third_party/SDL/include)
-    target_link_libraries(neon_native PRIVATE neon_recomp neon_rex_runtime "${NEON_SDL_LIB}" bcrypt ole32 dwmapi
+    target_link_libraries(neon_native PRIVATE neon_recomp neon_rex_runtime "${NEON_SDL_LIB}" bcrypt ole32 dwmapi ws2_32
                           setupapi winmm imm32 version oleaut32 uuid cfgmgr32 advapi32 shell32 user32 gdi32)
     target_compile_definitions(neon_native PRIVATE NEON_VERSION="${PROJECT_VERSION}")
     if(NEON_TRIMMED)
@@ -180,6 +182,8 @@ if(NEON_TRIMMED AND (TARGET neon_native OR NEON_LITE_ONLY) AND EXISTS "${CMAKE_C
         src/native_driver.cpp
         src/nd3d.cpp
         src/nrender.cpp
+        src/neon_cloud.cpp                       # (THE MUSEUM: the Bootleg Llamasoft Collection's addition)
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../exhibit.cpp
         src/audio.cpp
         src/miniaudio_impl.cpp
         src/show_pad.cpp
@@ -203,7 +207,7 @@ if(NEON_TRIMMED AND (TARGET neon_native OR NEON_LITE_ONLY) AND EXISTS "${CMAKE_C
         ${CMAKE_CURRENT_SOURCE_DIR}/third_party/miniaudio
         ${CMAKE_CURRENT_SOURCE_DIR}/third_party/stb)
     if(WIN32)
-        target_link_libraries(neon_lite PRIVATE neon_lite_recomp neon_lite_sdk "${NEON_SDL_LIB}" bcrypt ole32 dwmapi
+        target_link_libraries(neon_lite PRIVATE neon_lite_recomp neon_lite_sdk "${NEON_SDL_LIB}" bcrypt ole32 dwmapi ws2_32
                               setupapi winmm imm32 version oleaut32 uuid cfgmgr32 advapi32 shell32 user32 gdi32)
     elseif(APPLE)
         # the macOS port: the collection's static SDL (tools/build_mac.sh first), the Core Audio system audio tap

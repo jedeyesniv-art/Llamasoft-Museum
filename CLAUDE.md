@@ -241,7 +241,8 @@ Psychedelia and Colourspace came with the Lightsynth Collection (folded in 2026-
   (a giant screen) and the Hover Bovver floor (lawn.gd: voxels from the C64's state). The hall carries 2-3 live
   games (owner 2026-12-15): a screen nobody is near shows a recorded loop (`record.bat [game id]` ->
   Museum\loops\<id>.ogv, CRT++ baked in, Godot's movie writer); Museum\ = the museum's own files (git-ignored).
-  `vlm_depth.bat` = the VLM in depth's stand (vlm.exe --exhibit-depth: src/lightsynth/vlm_depth.*, src/museum/vlm_stack.*). Tests:
+  `vlm_depth.bat` = the VLM in depth's stand (vlm.exe --exhibit-depth: src/lightsynth/vlm_depth.*, src/museum/vlm_stack.*);
+  `neon_cloud.bat` = Neon as a cloud's (neon.exe --exhibit= --neon_cloud: neon/src/neon_cloud.*, src/museum/neon_cloud.*). Tests:
   Godot_..._console.exe --path src/museum -- --auto-play --shot=F.png --shot-frame=N --quit-after=N --userdata=logs\x.
 - GAME FILES (owner 2026-12-15): one folder, "Game Files" (or the setting game_files): the launcher knows each file by
   size + CRC-32 (res/gamefiles.tsv) and hard-links it where its program looks (src/gamefiles.cpp). A new or changed

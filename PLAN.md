@@ -4,8 +4,9 @@
 - WHERE WE STOPPED (2026-12-16, commit bcfacc2, nothing pushed): the walk so far = 3D Labyrinth way in -> the first
   hall (Gridrunner wall, lawn, ten screens) -> Sheep in Space corridor -> the second room (Psychedelia wall, Batalyx
   Panopticon) -> the bedroom (Atari ST, ten disks). Every game has its Back menu. SPIKE 1 (the shared link) is done;
-  SPIKE 2 (the VLM in depth) WORKS, NOT COMMITTED, the owner to walk it: `vlm_depth.bat` with music playing on the PC
-  (below: "SPIKE 2"). NEXT: Neon as a cloud, then the held iPad / Vita. The
+  SPIKE 2 (the VLM in depth) works, committed (94497f8), the owner to walk it: `vlm_depth.bat` with music playing on
+  the PC (below: "SPIKE 2"). SPIKE 3 (Neon as a cloud) DRAWS, NOT COMMITTED, the owner to walk it: `neon_cloud.bat`
+  (below: "SPIKE 3"). NEXT: the held iPad / Vita. The
   owner's plan: the spikes on Fable, the rooms then built on Opus (the Jaguar hall: the VLM set piece, Tempest 2000 /
   3000 / TxK, Defender 2000 - their links work, none has a place in a room yet).
   Waiting on the owner's pad: the bedroom's disk box (take / put back), the three mouse-built disks (Super Gridrunner,
@@ -231,10 +232,58 @@
   originals, keep through a sync). Each tried with tools/exhibit_try.py (plays the museum's side without it: ticks
   with scripted presses, pictures to PNG) - 60 pictures a second, game + Back menu seen; TxK and T3K seen on the
   bedroom's monitor (MUSEUM_TEST_PROGRAM=tempest/txk.exe|args: any program on that monitor, room3.gd).
-  NOT DONE: Neon (its own 10-minute build: with spike 3), the three older links (llamatron, sgr, tripatron keep their
+  NOT DONE (Neon has it since spike 3), the three older links (llamatron, sgr, tripatron keep their
   hand-made copies - they work), the tick's volume (these programs play at their own level; each has a volume.cpp
   Gain() to scale), a real pad plugged in while one of these runs (the ignore hint is untested with one).
-- SPIKE 2 (2026-12-16; works, the owner to walk it; not committed): THE VLM IN DEPTH. `vlm_depth.bat` = a stand of its
+- SPIKE 3 (2026-12-16; draws, rough, the owner to walk it; not committed): NEON AS A CLOUD. `neon_cloud.bat` = a stand
+  (src/museum/neon_stand.tscn / .gd: the keys in its head and on the screen); the room's part is
+  src/museum/neon_cloud.gd + .gdshader (a node: feed it the exhibit's states).
+  NEON HAS THE LINK NOW: neon.exe --exhibit=PORT (src/lightsynth/neon/src/neon_native.cpp: exhibit::Link, THE MUSEUM
+  marks; CMakeLists: src/exhibit.cpp + ws2_32) - its flat picture, the museum's pad. BUILD: Neon's own
+  (src\lightsynth\neon\out\build\trimmed, target neon_lite), the exe copied by hand to build\lightsynth\neon\
+  neon.exe this time; package_portable.ps1 does it properly (not run).
+  HOW: neon.exe --neon_cloud (src/neon_cloud.h / .cpp) sends each frame's DRAW LIST with the picture: every draw
+  nd3d recorded except the whole-screen quads, its vertices put before Neon's eye from the draw's own matrix (view
+  space; a layer's flat things are 500 units away), texture coordinates, colours, the textures Neon uploaded (by
+  id), and for each vertex what its layer's own feedback quad does a frame (how much stays = the quad's alpha, how
+  much it grows = its texture matrix). The museum makes a mesh a frame (the bytes go straight into Godot's arrays -
+  no loop in the script), draws it as light (added), Neon's eye 9 m in front of the node (0.018 m a unit), and
+  KEEPS THE LAST FRAMES IN THE FEEDBACK'S PLACE: an old frame is dimmer (stays ^ age) and nearer / further
+  (grows ^ age) - trails with depth where Neon smears flat.
+  WHAT NEON DRAWS (all 100 presets, --neon_cloud_log, 2 s each): 2,000 to 85,000 vertices a frame (median 42,000);
+  every preset has draws through a camera of its own (14 have nothing else); 82% of the geometry draws are pixel
+  shader 0 (colour x the texture's green: sprites and strips), then 4, 5, 1; 264 layers carry a feedback of their
+  own (keeping 0-98% a frame, median 57%; growing x0.66 to x2), two presets have none. Cameras differ a lot (preset
+  0: one of 65 degrees, one of ~150): in their own true shape the wide ones wrap round the visitor (G squashes all
+  into the plain camera, as they lie over each other in Neon's picture).
+  ROUGH / NOT DONE: (1) PIXEL SHADERS: two kinds only (shader 0; all others = texture x alpha) - the 25 others'
+  displacing and blending is not done, nor the hue cycling (constants c3 / c4). (2) SURFACES TEXTURED WITH NEON'S OWN
+  LAYERS (big sheets carrying a layer's picture - preset 38 is mostly these) get Neon's flat picture as a stand-in,
+  at 0.15 strength (O / P): wrong picture, and they wall the place in. Right would be the layers themselves over
+  the link (7 x 512 x 512 a frame), or leaving them out. (3) POINTS AND LINES arrive already widened to quads by
+  Neon's GX layer (flat cards in the layer's plane, not facing the visitor) - PLAN's "take them before that" not
+  done. (4) LAYERS WITH NO FEEDBACK OF THEIR OWN take the frame's longest. (5) A white arch of something right at
+  Neon's eye in preset 0 (seen from behind) - not looked into. (6) No check from Neon's eye against the flat
+  picture as the VLM had: the layers' mixing (shaders 6, 23, 26 ...) is not reproduced, so it would not match.
+  MEASURED (4K, RTX 5070 Ti): the link and the meshes are cheap (120 fps with 1 or 8 frames drawn); the cost is
+  covering the view again and again - 12 frames 120 fps at Neon's eye in preset 0, 16 = 87, 24 = under 45; preset
+  38 from the side 64-93 with 12. Default 12 drawn (Z / X), 24 kept. ~2 MB a frame over the link.
+  OWNER 2026-12-16, after walking it: "very interesting and evocative of the original", but "on a box which feels
+  wrong ... a sphere or oval", and "automate the effects ... have them push and pulse". DONE, not walked yet:
+  THE DOME (neon_cloud.gdshader): each camera's picture bent round Neon's eye (a point's place in its picture
+  becomes an angle from straight ahead, 77 degrees at the edge: K / L; its distance stays), flattened to an oval
+  (x0.72 up and down: , / .), the picture's rim faded so no square edge is left; F = back to the box.
+  PUSH: old frames drift outward 3% a frame of age ([ / ]). PULSE: from Neon's flat picture (its brightness against
+  its own slow mean: no new link data) the cloud swells 12% (- / =) and brightens. THE AUTOPILOT (neon_stand.gd,
+  U): nobody at the pad, the stand plays Neon - a preset every 18 s (d-pad right, one in five a bank down), the
+  sticks on slow loops that widen with the pulse, a ramp (A / B) on a strong pulse; LT held = the visitor's.
+  Checked: a 100 s run to the test beat went through presets 0, 1, 9, 16, 24, 31, the pulse over half 67 times.
+  SEEN: preset 0 from far behind is a clean curved fan; preset 24 from Neon's eye WASHES OUT near white (many
+  bright layers added: brightness wants to follow the preset, or a tone curve) and ran at 29-44 fps with 12 frames
+  drawn - the default is 8 now, not re-measured. The white ring at Neon's eye is still there (now a small oval).
+  THE OWNER'S CALLS, after walking it: is this the thing (or the fallback: the flat picture inside a dome)?; true
+  camera shapes or squashed; the trails' length and strength; what to do with the layer sheets.
+- SPIKE 2 (2026-12-16; works, the owner to walk it; committed 94497f8): THE VLM IN DEPTH. `vlm_depth.bat` = a stand of its
   own (src/museum/vlm_depth.tscn / .gd: a dark floor, the stack, the flat picture beside it, the keys in the
   script's head and on the screen), not a room yet. The room's part is src/museum/vlm_stack.gd + .gdshader (a node:
   feed it the exhibit's states).

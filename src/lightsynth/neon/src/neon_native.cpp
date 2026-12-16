@@ -41,8 +41,10 @@ REX_EXTERN(sub_920A5210);   // the dashboard's main(): our hook (native_driver.c
 #include "../../show_frames.h"   // (the collection's: the macOS Lightshow's frames)
 #endif
 
+#include "../../../exhibit_link.h"   // (THE MUSEUM: the Bootleg Llamasoft Collection's addition)
 #include "audio.h"
 #include "native.h"
+#include "neon_cloud.h"              // (THE MUSEUM)
 #include "native_ui.h"
 #include "neon_core.h"
 #include "nrender.h"
@@ -63,6 +65,11 @@ REXCVAR_DEFINE_INT32(neon_menu_frame, -1, "Neon", "Tests: open the settings menu
 #ifndef _WIN32
 REXCVAR_DEFINE_STRING(neon_show_frames, "", "Neon", "macOS: the Lightshow's shared memory block for this window's frames (show_frames.h); empty = none");
 #endif
+// THE MUSEUM (the Bootleg Llamasoft Collection's addition 2026-12-16, not in the original collection - keep it
+// through a sync): the museum (src/museum) is the display and the pad (src/exhibit_link.h).
+REXCVAR_DEFINE_INT32(exhibit, 0, "Neon", "The museum's port: Neon as an exhibit (no window shown; the museum is the display and the pad)");
+REXCVAR_DEFINE_BOOL(neon_cloud, false, "Neon", "The museum: each frame's geometry goes with the picture (neon_cloud.h)");
+REXCVAR_DEFINE_BOOL(neon_cloud_log, false, "Neon", "Tests: neon_cloud's figures into the log, every 60 frames");
 REXCVAR_DEFINE_STRING(neon_shot, "", "Neon", "Tests: F:<file.bmp>[,F:<file.bmp>...] - the window after Neon's frame F, saved; quits after the last");
 
 namespace {
@@ -239,7 +246,11 @@ int main(int argc, char** argv) {
     if (std::strncmp(argv[i], "--fullscreen", 12) == 0) fullscreen = rex::cvar::Query<bool>("fullscreen");
 
   SDL_SetLogOutputFunction([](void*, int, SDL_LogPriority, const char* m) { REXLOG_INFO("SDL: {}", m); }, nullptr);
+  exhibit::Link museum;   // (THE MUSEUM)
+  if (!museum.Start(REXCVAR_GET(exhibit))) return 1;   // (nobody came)
+  neon_cloud::Enable(museum.on && REXCVAR_GET(neon_cloud), REXCVAR_GET(neon_cloud_log));
   if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) Fail(std::string("SDL: ") + SDL_GetError());
+  museum.Ready();
 
   // The window, and SDL's GPU renderer (D3D12; DXIL shaders) whose device nrender draws on.
   int show_x = INT_MIN, show_y = 0;
@@ -248,7 +259,7 @@ int main(int argc, char** argv) {
 #ifdef _WIN32
   SDL_Window* win = SDL_CreateWindow("Neon", std::max(320, REXCVAR_GET(window_width)),
                                      std::max(180, REXCVAR_GET(window_height)),
-                                     SDL_WINDOW_RESIZABLE | (placed ? SDL_WINDOW_HIDDEN | SDL_WINDOW_NOT_FOCUSABLE : 0));
+                                     SDL_WINDOW_RESIZABLE | museum.WindowFlags() | (placed ? SDL_WINDOW_HIDDEN | SDL_WINDOW_NOT_FOCUSABLE : 0));
   if (!win) Fail(std::string("SDL window: ") + SDL_GetError());
   if (placed) {
     if (HWND h = static_cast<HWND>(
@@ -289,7 +300,7 @@ int main(int argc, char** argv) {
 #else
   if (!ren) Fail(std::string("Neon needs Direct3D 12 (SDL's GPU renderer): ") + SDL_GetError());
 #endif
-  SDL_SetRenderVSync(ren, native_ui::Vsync() ? 1 : 0);
+  SDL_SetRenderVSync(ren, native_ui::Vsync() && !museum.on ? 1 : 0);
   nrender::Renderer neon;
 #ifdef __APPLE__
   if (!neon.Create(SDL_GetGPURendererDevice(ren))) Fail("Neon's renderer couldn't start (MSL shaders on Metal)");
@@ -306,7 +317,7 @@ int main(int argc, char** argv) {
   neon.SetFillScreen(REXCVAR_GET(neon_fill_screen));
   REXLOG_INFO("neon: renderer {}, render resolution {}x ({}x{})", SDL_GetRendererName(ren), neon.Scale(),
               neon.BackbufferWidth(), neon.BackbufferHeight());
-  if (!placed && fullscreen) SDL_SetWindowFullscreen(win, true);
+  if (!placed && fullscreen && !museum.on) SDL_SetWindowFullscreen(win, true);
   native_ui::Start({win, ren, REXCVAR_GET(neon_from_launcher)});
 
 #ifdef NEON_LITE
@@ -365,6 +376,7 @@ int main(int argc, char** argv) {
   int exit_code = 0;
   bool run = true;
   while (run) {
+    if (!museum.Tick()) break;   // (THE MUSEUM: its refresh and its pad)
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
       switch (e.type) {
@@ -415,6 +427,7 @@ int main(int argc, char** argv) {
       const bool dump = int32_t(played) == REXCVAR_GET(neon_dump_frame);
       if (dump) DumpFrame(frame), neon.DumpResolves((ExeDir() / "logs").string());
       neon.Play(frame);
+      neon_cloud::Add(frame, native::GetInfo().preset);   // (THE MUSEUM)
       if (dump) neon.DumpResolves({});
       if (dump) {   // the layers it resolved into and the backbuffer, as BMPs (logs\layer_<id>.bmp)
         std::set<uint32_t> ids = {nd3d::kBackbufferId};
@@ -466,6 +479,8 @@ int main(int argc, char** argv) {
 #ifndef _WIN32
     if (show_frames::Active()) show_frames::Publish(ren);   // (the Lightshow: this frame to the launcher)
 #endif
+    museum.Send(ren, neon_cloud::Blob().data(), uint32_t(neon_cloud::Blob().size()));   // (THE MUSEUM)
+    neon_cloud::Blob().clear();
     SDL_RenderPresent(ren);
   }
 
