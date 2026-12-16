@@ -6,7 +6,38 @@ extends RefCounted
 
 var game_id := ""
 var port := 0
-var userdata := ""                  # its own folder (settings, saves, the start state)
+var userdata := ""                  # its own folder (settings, saves, the start state) - or, when the museum shares the
+                                    # launcher's saves (below), only the museum's own states (retro8 --exhibit-states)
+
+# THE LAUNCHER'S SAVES (owner 2026-12-16: "share saves with the launcher" - the museum is the launcher's companion):
+# a game played here has the saves, high scores and settings it has from the launcher. Each program gets the folder
+# the launcher gives it (src/launcher.cpp start_program): most none - their own default (retro8: build\userdata; the
+# Tempest and Lightsynth programs: their collection's userdata) - the rest from this table (under build\). The
+# museum's own states stay in `userdata`. A run given --userdata (tests) keeps everything there instead (main.gd).
+static var shared := false
+const LAUNCHER_SAVES := {
+	"llamatron.exe": "userdata/atari",
+	"d2k.exe": "userdata/atari/defender2000",
+	"grpp/grpp_enhanced.exe": "userdata/grpp",
+	"touchhle/touchHLE.exe": "userdata/minotaur",
+}
+
+
+# Where the launcher and its programs are: build\ (the source tree) or beside the museum's program (a release).
+static func base_dir() -> String:
+	var root := ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
+	if DirAccess.dir_exists_absolute(root.path_join("build")): return root.path_join("build")
+	return OS.get_executable_path().get_base_dir()
+
+
+# The --userdata to give this program ("" = none: its own default).
+func _saves_arg() -> String:
+	if not shared: return "--userdata=" + userdata.replace("/", "\\")
+	if LAUNCHER_SAVES.has(program):
+		var d: String = base_dir().path_join(LAUNCHER_SAVES[program])
+		DirAccess.make_dir_recursive_absolute(d)
+		return "--userdata=" + d.replace("/", "\\")
+	return ""
 var winsize := ""                   # the picture's size ("" = retro8's exhibit default, 1280x960)
 var more_args := PackedStringArray()   # more for retro8's command line
 
@@ -91,13 +122,16 @@ func start_process() -> void:
 		if not FileAccess.file_exists(other): other = OS.get_executable_path().get_base_dir().path_join(program)
 		var a := PackedStringArray(program_args)
 		a.append("--exhibit=%d" % port)
-		a.append("--userdata=" + userdata.replace("/", "\\"))
+		var saves := _saves_arg()
+		if saves != "": a.append(saves)
 		if OS.create_process(other.replace("/", "\\"), a) <= 0: push_error("couldn't start " + other)
 		return
 	var exe := root.path_join("build/retro8.exe")
 	if not FileAccess.file_exists(exe):
 		exe = OS.get_executable_path().get_base_dir().path_join("retro8.exe")
-	var args := PackedStringArray(["--game=" + game_id, "--exhibit=%d" % port, "--userdata=" + userdata.replace("/", "\\")])
+	var args := PackedStringArray(["--game=" + game_id, "--exhibit=%d" % port])
+	if shared: args.append("--exhibit-states=" + userdata.replace("/", "\\"))   # (the launcher's saves: retro8's own default)
+	else: args.append("--userdata=" + userdata.replace("/", "\\"))
 	if winsize != "": args.append("--winsize=" + winsize)
 	args.append_array(more_args)
 	if OS.create_process(exe.replace("/", "\\"), args) <= 0:

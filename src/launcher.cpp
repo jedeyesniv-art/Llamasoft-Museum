@@ -25,7 +25,8 @@
 // once (logs the focus hand-over; a program's edition: <game>/<edition>, e.g. grpp/aof). LAUNCHER_DRY_URL=1: print
 // steam:// links instead of opening them. --game-menu-at=S: a hosted game's menu (Gridrunner iOS) opens S seconds
 // after it starts; with --shot the menu is saved after 60 frames and "Return to launcher" chosen (environment
-// LAUNCHER_GAME_MENU_ACTION=resume / restart: that instead).
+// LAUNCHER_GAME_MENU_ACTION=resume / restart: that instead). --autostart=museum: the museum (more of its arguments in
+// LAUNCHER_MUSEUM_ARGS, e.g. -- --quit-after=600).
 // --disc-test=<answers> (Tempest 3000's disc offer): starts the selected game; each question is answered after 30
 // frames by the next letter (y = A, n = B, c = B two seconds into the compression), a shot of each saved first
 // (--disc-shots=<prefix>: <prefix>N.bmp); exits instead of starting the game, saying what happened on stderr.
@@ -61,6 +62,7 @@
 #include "launcher_sound.h"
 #include "launcher_view.h"
 #include "gamefiles.h"
+#include "museum_start.h"
 #include "menu.h"
 #include "pads.h"
 #include "minotaur/minotaur.h"
@@ -382,7 +384,8 @@ void SDLCALL OnExePicked(void*, const char* const* files, int) {
 enum LauncherAction : int { kPickOwn = menu::kGameAction + 10, kSteamAgain = menu::kGameAction + 30,
                             kAddToSteam = menu::kGameAction + 50, kCompressT3k = menu::kGameAction + 70,
                             kSortGameFiles = menu::kGameAction + 71, kPickGameFiles = menu::kGameAction + 72,
-                            kDefaultGameFiles = menu::kGameAction + 73, kCredits = menu::kGameAction + 74 };
+                            kDefaultGameFiles = menu::kGameAction + 73, kCredits = menu::kGameAction + 74,
+                            kMuseum = menu::kGameAction + 75 };
 
 // The folders a helper goes into: the game's program folder - Tempest 4000's two (Steam's install has Win10 and
 // Win7-8, each with Tempest4000.exe; a copy from elsewhere is laid out the same way when its program's folder is one
@@ -1566,6 +1569,7 @@ int main(int argc, char** argv) {
   int child_pushed = 0;
   std::string starting;
   int starting_i = -1;
+  bool museum_on = false;   // (the museum is the program running: its own Back menu, not ours over it)
   uint64_t ignore_until = 0;
   const wchar_t* steam_wait = nullptr;
   uint64_t steam_wait_start = 0;
@@ -1686,6 +1690,39 @@ int main(int argc, char** argv) {
       message = std::string("could not start ") + g.target;
       return;
     }
+    child_started = SDL_GetTicksNS();
+    child_pushed = 0;
+  };
+  // The museum (src/museum_start.h; owner 2026-12-16: "let the launcher start the museum"): its games share our saves
+  // (src/museum/exhibit.gd); what we set up when a game is first played is set up first (the Pocket PC games).
+  auto start_museum = [&] {
+    message.clear();
+    const museum_start::Command mc = museum_start::Find(base);
+    if (mc.exe.empty()) {
+      Note("museum: not found beside %s\n", PathUtf8(base).c_str());
+      message = "the museum isn't here";
+      return;
+    }
+    for (const char* id : museum_start::kSetUp)
+      for (const Game& g : games)
+        if (std::strcmp(g.id, id) == 0) {
+          std::string err;
+          if (PreparePcvm(g, base, &err).empty()) Note("museum: %s not set up: %s\n", id, err.c_str());
+        }
+    starting = "STARTING THE MUSEUM...";
+    draw_starting();
+    std::error_code lec;
+    fs::create_directories(base / "userdata" / "logs", lec);
+    std::wstring args = mc.args;
+    if (const char* more = std::getenv("LAUNCHER_MUSEUM_ARGS")) args += L" " + Widen(more);
+    child = StartProgram(mc.exe, args, false, base / "userdata" / "logs" / "museum.log");
+    Note("started the museum (%s): %s\n", PathUtf8(mc.exe.filename()).c_str(), child ? "ok" : "failed");
+    if (!child) {
+      starting.clear();
+      message = "could not start the museum";
+      return;
+    }
+    museum_on = true;
     child_started = SDL_GetTicksNS();
     child_pushed = 0;
   };
@@ -2018,6 +2055,7 @@ int main(int argc, char** argv) {
     menu::SetPausedNote(false);
     menu::Page p;
     p.Button("Resume", menu::kClose, true);
+    p.Button("Walk the museum", kMuseum, true)->when = [&] { return !museum_start::Find(base).exe.empty(); };
     p.Header("SOUND");
     p.Choice("Master volume (every game)", "master_volume",
              {"0", "0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "1", "1.1", "1.2", "1.3", "1.4", "1.5"},
@@ -2167,6 +2205,7 @@ int main(int argc, char** argv) {
   };
   if (menu_test == 3) open_filter();
   else if (menu_test) install_launcher_menu(), menu::Open(menu_test == 2);
+  if (autostart == "museum") start_museum();
   if (!autostart.empty()) {
     for (int i = 0; i < int(games.size()); ++i) {
       for (const auto* v : games[i].versions)
@@ -2434,6 +2473,7 @@ int main(int argc, char** argv) {
         Note("the game ended (process %lu, exit code %lu)\n", GetProcessId(child), code);
         CloseHandle(child);
         child = nullptr;
+        museum_on = false;
         set_hotkey(false);
         game_closing_until = 0;
         back_pressed = g_hotkey = false;   // (nothing carried over to the next game)
@@ -2454,7 +2494,7 @@ int main(int argc, char** argv) {
         }
       } else {
         const Game& hosted = games[std::clamp(starting_i, 0, int(games.size()) - 1)];
-        if (hosted.host_menu) {
+        if (hosted.host_menu && !museum_on) {
           set_hotkey(minotaur::Find(hosted.id) != nullptr);   // (Esc: the Steam game's own)
           const double secs = (SDL_GetTicksNS() - child_started) / 1e9;
           if (g_hotkey || back_pressed || (game_menu_at >= 0 && secs >= game_menu_at && !game_menu_tested)) {
@@ -2631,6 +2671,9 @@ int main(int argc, char** argv) {
         case kAddToSteam: steam_button(); break;
         case kCredits:
           open_credits();
+          break;
+        case kMuseum:
+          start_museum();
           break;
         case kSortGameFiles:
           game_files.Start(base, udir);

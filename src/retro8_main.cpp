@@ -32,6 +32,8 @@
 //   --poke=F:<hex addr>:<hex value>        (headless; native, or VICE's system RAM) write a RAM byte before frame F runs (tests)
 //   --wav=<file.wav>                  (headless) dump the audio
 //   --userdata=<dir>                      save folder (default userdata next to the program)
+//   --exhibit-states=<dir>                the museum's own states (exhibit_start.state, exhibit_stateN.state) there,
+//                                         not in the save folder: the museum shares the launcher's (owner 2026-12-16)
 //   --from-launcher                       started by the launcher ("Return to launcher"; log in userdata\logs)
 //   --winsize=WxH, --menu[=all], --winshot=N:<file.bmp>   (tests)
 //   --fake-hz=N                           (window, tests) pace as a display of N Hz (vsync off, the present held to
@@ -3639,7 +3641,7 @@ void InstallMenu(bool from_launcher) {
 }  // namespace
 
 int main(int argc, char** argv) {
-  std::string image, wav, userdata, winshot_file, game_id;
+  std::string image, wav, userdata, winshot_file, game_id, exhibit_states;
   bool headless = false, from_launcher = false;
   int frames = -1, menu_test = 0, winshot_at = -1, win_w = 0, win_h = 0;
   double fake_hz = 0;   // --fake-hz (tests)
@@ -3702,6 +3704,7 @@ int main(int argc, char** argv) {
     else if (a.rfind("--wav=", 0) == 0) wav = val("--wav=");
     else if (a.rfind("--replay=", 0) == 0) { if (!LoadReplay(val("--replay="))) std::fprintf(stderr, "replay: can't read it\n"); }
     else if (a.rfind("--userdata=", 0) == 0) userdata = val("--userdata=");
+    else if (a.rfind("--exhibit-states=", 0) == 0) exhibit_states = val("--exhibit-states=");
     else if (a.rfind("--fake-hz=", 0) == 0) fake_hz = std::atof(val("--fake-hz=").c_str());
     else if (a == "--exhibit-cpu") exhibit_cpu = true;
     else if (a.rfind("--exhibit=", 0) == 0) exhibit_port = std::atoi(val("--exhibit=").c_str());
@@ -4195,8 +4198,11 @@ int main(int argc, char** argv) {
     }
     const uint64_t t_work0 = SDL_GetTicksNS();
     if (exhibit_do) {   // (the museum: the exhibit's start state - the lawn at level 1, ready for a visitor)
+      const fs::path sdir = exhibit_states.empty() ? udir : fs::absolute(exhibit_states);
+      std::error_code sec;
+      if (!exhibit_states.empty()) fs::create_directories(sdir, sec);
       const fs::path start =
-          udir / (exhibit_slot == 0 ? std::string("exhibit_start.state") : "exhibit_state" + std::to_string(exhibit_slot) + ".state");
+          sdir / (exhibit_slot == 0 ? std::string("exhibit_start.state") : "exhibit_state" + std::to_string(exhibit_slot) + ".state");
       if (exhibit_do == 1 ? !LoadStateFile(start) : !SaveStateFile(start))
         std::fprintf(stderr, "exhibit: start state %s failed\n", exhibit_do == 1 ? "load" : "save");
       if (exhibit_do == 1) emu::Audio().clear();

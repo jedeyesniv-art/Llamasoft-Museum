@@ -891,3 +891,24 @@ Entries are in the order they were in PLAN.md (newest work mostly first), each a
 - Tests: --x=warp15 / warp16, neonplay (neonplay1 / neonplay2: from the armchair / the cushion), neonback, sgplay
   (with sg), allard (walked in; allardhold keeps it up 2 s).
 
+## THE MUSEUM AND THE LAUNCHER (2026-12-16; owner: the museum is the launcher's companion - "share saves with the
+## launcher, and let the launcher start the museum"; the whole project perhaps "the Llamasoft Museum")
+- NO SECOND COPY OF A GAME: the museum runs the launcher's programs (build\) on the launcher's game files; Deflex /
+  Hover Bovver 2 from the folders the launcher sets up; Space Giraffe from Steam. Its own (Museum\, not shipped):
+  the recorded loops, the T2K / T3K music made from the player's files, the VR stands' copies (they need our
+  openvr_api.dll beside the game - Polybius hard-linked), models.
+- SAVES SHARED (exhibit.gd): each program gets the save folder the launcher gives it (launcher.cpp start_program):
+  none for most (their own default: retro8 build\userdata; the Tempest / Lightsynth programs their collection's),
+  LAUNCHER_SAVES for the rest (llamatron userdata\atari, d2k userdata\atari\defender2000, Gridrunner++
+  userdata\grpp - its high scores - touchHLE userdata\minotaur). retro8 --exhibit-states=<dir> (new) keeps the
+  museum's own states (the lawn's paused game, the slots) in userdata\museum\<exhibit>, not among the player's.
+  The museum's own folder is the launcher's userdata\museum (museum_settings.cfg carried over once from the tree's
+  userdata\museum). A run given --userdata (tests) keeps everything there (Exhibit.shared off). Run-only settings
+  (--set=..., T2K's mode from the link) are never written to the shared files (settings::Set: an override).
+- THE LAUNCHER STARTS IT: Back > "Walk the museum" (src/museum_start.h / .cpp: a release's museum\museum.exe, else
+  the source tree's Godot with src\museum); first the Pocket PC games set up (PreparePcvm); the launcher waits for
+  it as for a game (the front given; not our game menu over it - it has its own), then comes back. Log:
+  userdata\logs\museum.log. Test: LAUNCHER_MUSEUM_ARGS="-- --quit-after=600" llamasoft.exe --autostart=museum.
+- Still to come: the music / loops made on a player's PC from their own files (a first-run step); the museum
+  exported for a release (museum\museum.exe); the master volume (Godot takes none yet).
+

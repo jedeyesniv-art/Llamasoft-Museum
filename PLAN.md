@@ -9,7 +9,7 @@ A 3D museum as a fourth way in (beside Grid / Mosaic / List): a white minimalist
 pictures that light the room, exhibits made from the native ports' live state, VR later. Godot 4.8 (src/museum).
 Spikes worked out on Fable; THE ROOMS ARE NOW BUILT ON OPUS (owner's plan). Everything below is committed.
 
-### The walk so far (`museum.bat`)
+### The walk so far (`museum.bat`, or the launcher's Back > "Walk the museum"; its games share the launcher's saves)
 3D Labyrinth way in -> the first hall (Gridrunner VIC-20 wall, the Hover Bovver lawn, ten screens) -> the Sheep in
 Space corridor -> the second room, "Yak's Peruvian years" (Psychedelia wall, the Batalyx Panopticon) -> the bedroom
 (Atari ST, ten disks) -> up the stairs to the Tempest Zone (the VLM huge on T2K's music; the Jaguar with T2K Original;

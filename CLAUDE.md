@@ -114,7 +114,9 @@ clearly not an official Llamasoft release. Name still open (wanted: complete and
   check (or a SKIP reason): UNCOVERED tiles are reported (llamasoft.exe --list-tiles).
 
 ## The museum (src/museum: Godot 4.8, third_party/godot, fetched)
-- `museum.bat [wall game id]` = the walk. A game program becomes an exhibit through src/exhibit.* + src/exhibit_link.h
+- `museum.bat [wall game id]` = the walk; the launcher starts it too (Back > "Walk the museum": src/museum_start.*,
+  the Pocket PC games set up first). Its games share the launcher's saves and settings (exhibit.gd; tests given
+  --userdata keep theirs apart). A game program becomes an exhibit through src/exhibit.* + src/exhibit_link.h
   (retro8 --exhibit=<port>: no window, the museum is its display and pad; exhibit.gd on the Godot side).
 - The hall carries 2-3 live games at most: a screen nobody is near shows a recorded loop (`record.bat [game id]` ->
   Museum\loops\<id>.ogv, CRT++ baked in). Museum\ = the museum's own files (git-ignored, never shipped as-is).

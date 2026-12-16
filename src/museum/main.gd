@@ -303,7 +303,15 @@ func _ready() -> void:
 			if p.size() > 2: yaw = deg_to_rad(float(p[2]))
 	hands_off = quit_after > 0 or shot_file != ""
 	var root := ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
-	var ud := userdata if userdata != "" else root.path_join("userdata/museum")
+	# The museum's own folder (its settings, the exhibits' own states): the launcher's userdata\museum. Its games share
+	# the launcher's saves (exhibit.gd: owner 2026-12-16) - but not in a run given --userdata (tests: all kept there).
+	var ud := userdata if userdata != "" else Exhibit.base_dir().path_join("userdata/museum")
+	Exhibit.shared = userdata == ""
+	if userdata == "":   # (once: the settings from where the museum kept them before, userdata\museum in the tree)
+		var was := root.path_join("userdata/museum/museum_settings.cfg")
+		DirAccess.make_dir_recursive_absolute(ud)
+		if FileAccess.file_exists(was) and not FileAccess.file_exists(ud.path_join("museum_settings.cfg")):
+			DirAccess.copy_absolute(was, ud.path_join("museum_settings.cfg"))
 	# (its intros never skipped: the house scene is an exhibit here)
 	lawn_game = Exhibit.new("hover_bovver_c64_native", LAWN_PORT, ud.path_join("hover_bovver_lawn"), "640x480",
 		PackedStringArray(["--set=skip_intros=off"]))
@@ -348,7 +356,7 @@ func _ready() -> void:
 	add_child(menu_layer)
 	menu = MuseumMenu.new()
 	menu_layer.add_child(menu)
-	menu.setup(self, userdata if userdata != "" else ProjectSettings.globalize_path("res://").path_join("../../userdata/museum").simplify_path())
+	menu.setup(self, ud)
 	# the way in: unless a test put the visitor somewhere (--x=nointro: never)
 	lab = Labyrinth.new()
 	lab.position = Vector3(0, 0, HALL_L / 2.0 + 0.4)
