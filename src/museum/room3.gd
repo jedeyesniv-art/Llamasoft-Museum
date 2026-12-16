@@ -331,6 +331,48 @@ func _build() -> void:
 	_lamp(Vector3(x1 - 0.25, 1.3, ez + 0.3), Color(1.0, 0.8, 0.55), 0.5, 3.6)
 
 
+# The monitor's books (owner 2026-12-16: "1980s programming books"), bottom first: title on the spine, cover
+# colour, the spine's colour, size (across, thick, deep - m), a small turn so the pile isn't too neat.
+const BOOKS := [
+	["ATARI ST INTERNALS", Color(0.72, 0.1, 0.08), Color(0.95, 0.92, 0.85), Vector3(0.32, 0.042, 0.25), 0.03],
+	["68000 ASSEMBLY LANGUAGE PROGRAMMING", Color(0.08, 0.12, 0.3), Color(0.92, 0.85, 0.4), Vector3(0.29, 0.036, 0.23), -0.05],
+	["PROGRAMMING THE 6502", Color(0.88, 0.82, 0.62), Color(0.15, 0.12, 0.1), Vector3(0.3, 0.032, 0.225), 0.02],
+]
+
+
+# The pile of books, their middle at `at` (on the desk), spines to the chair; its height.
+func _books(at: Vector3) -> float:
+	var y := at.y
+	for b in BOOKS:
+		var size: Vector3 = b[3]
+		# a book: two boards and a spine in its colour, the pages' block set in between them (a pale edge on the sides)
+		var book := Node3D.new()
+		book.position = Vector3(at.x, y + size.y / 2.0, at.z)
+		book.rotation.y = PI + b[4]   # (the spine to the chair: north)
+		add_child(book)
+		var cover := _mat(b[1], 0.75)
+		var hx := size.x / 2.0
+		var hy := size.y / 2.0
+		var hz := size.z / 2.0
+		_slab(Vector3(-hx, -hy, -hz), Vector3(hx, -hy + 0.003, hz), cover, book)
+		_slab(Vector3(-hx, hy - 0.003, -hz), Vector3(hx, hy, hz), cover, book)
+		_slab(Vector3(-hx, -hy, hz - 0.004), Vector3(hx, hy, hz), cover, book)
+		_slab(Vector3(-hx + 0.003, -hy + 0.003, -hz + 0.003), Vector3(hx - 0.003, hy - 0.003, hz - 0.004), _mat(Color(0.9, 0.87, 0.78), 0.95), book)
+		var title := Label3D.new()
+		title.text = b[0]
+		title.font_size = 36
+		title.pixel_size = 0.0003
+		title.modulate = b[2]
+		title.outline_size = 0
+		title.shaded = true
+		title.double_sided = false
+		title.layers = LAYER
+		title.position = Vector3(0, 0, size.z / 2.0 + 0.0015)
+		book.add_child(title)
+		y += size.y
+	return y - at.y
+
+
 func _build_desk() -> void:
 	var wood := _mat(Color(0.42, 0.3, 0.2), 0.6)
 	# (owner 2026-12-15: a bigger desk - the real monitor is 44 cm deep; 86 cm of desk now, it was 74)
@@ -361,7 +403,9 @@ func _build_desk() -> void:
 	# the wall, its face to the chair. THE GAME'S PICTURE IS ON ITS OWN GLASS (tube.gdshader: the glass's width
 	# exactly - owner 2026-12-15 - its height by the picture's shape), the glass found by its black material and
 	# measured from the model. Boxes and a flat picture where the museum has not got it.)
-	var monitor := _model("crt_monitor", Vector3(desk.x, desk.y, z1 - 0.04), PI)
+	# (owner 2026-12-16: the monitor sat a little low - it stands on a pile of 1980s programming books)
+	var lift := _books(Vector3(desk.x, desk.y, z1 - 0.26))
+	var monitor := _model("crt_monitor", Vector3(desk.x, desk.y + lift, z1 - 0.04), PI)
 	var tube := _find_glass(monitor)
 	if not tube.is_empty():
 		var box: AABB = tube[2]
@@ -388,9 +432,10 @@ func _build_desk() -> void:
 	else:
 		if monitor != null: monitor.queue_free()
 		var mon_z := z1 - 0.26
-		_slab(Vector3(desk.x - 0.19, desk.y + 0.03, mon_z - 0.2), Vector3(desk.x + 0.19, desk.y + 0.33, mon_z + 0.17), grey)
-		_slab(Vector3(desk.x - 0.1, desk.y, mon_z - 0.1), Vector3(desk.x + 0.1, desk.y + 0.03, mon_z + 0.14), grey)
-		screen_at = Vector3(desk.x, desk.y + 0.185, mon_z - 0.202)
+		var my := desk.y + lift
+		_slab(Vector3(desk.x - 0.19, my + 0.03, mon_z - 0.2), Vector3(desk.x + 0.19, my + 0.33, mon_z + 0.17), grey)
+		_slab(Vector3(desk.x - 0.1, my, mon_z - 0.1), Vector3(desk.x + 0.1, my + 0.03, mon_z + 0.14), grey)
+		screen_at = Vector3(desk.x, my + 0.185, mon_z - 0.202)
 		_slab(screen_at + Vector3(-0.14, -0.108, 0.0), screen_at + Vector3(0.14, 0.108, 0.004), _mat(Color(0.02, 0.02, 0.025), 0.3))
 		st_mat = ShaderMaterial.new()
 		st_mat.shader = load("res://screen.gdshader") as Shader

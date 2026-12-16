@@ -379,9 +379,11 @@ func _build_accents() -> void:
 # Museum\models\<name>.glb (res/credits.txt names their makers); a plain box where one is missing. Walked round, not
 # through (solid).
 const MACHINES := [
-	["vic20", 12.4, "COMMODORE VIC-20", "1981", "Commodore's first colour home computer: a 6502 at 1 MHz, 5 KB of memory, 22 characters across the screen and a price that made it the first computer to sell a million. Jeff Minter's Llamasoft began here - Andes Attack, Abductor, Laser Zone, Hellgate, Matrix and Gridrunner, the game that put Llamasoft on the map."],
-	["c64", 17.4, "COMMODORE 64", "1982", "64 KB, the VIC-II's sprites and smooth scrolling, the SID's three voices: the best-selling home computer model there has been. On it Jeff's games grew - Attack of the Mutant Camels, Hover Bovver, Ancipital, Mama Llama, Batalyx, Iridis Alpha - and Psychedelia, the first light synthesizer."],
+	["vic20", 12.4, false, "COMMODORE VIC-20", "1981", "Commodore's first colour home computer: a 6502 at 1 MHz, 5 KB of memory, 22 characters across the screen and a price that made it the first computer to sell a million. Jeff Minter's Llamasoft began here - Andes Attack, Abductor, Laser Zone, Hellgate, Matrix and Gridrunner, the game that put Llamasoft on the map."],
+	["c64", 17.4, true, "COMMODORE 64", "1982", "64 KB, the VIC-II's sprites and smooth scrolling, the SID's three voices: the best-selling home computer model there has been. On it Jeff's games grew - Attack of the Mutant Camels, Hover Bovver, Ancipital, Mama Llama, Batalyx, Iridis Alpha - and Psychedelia, the first light synthesizer."],
 ]
+# (each: its model, x, turned round - the C64's model file faces away: its badge read upside down (owner 2026-12-16) -,
+# name, year, history)
 const PLINTH := Vector3(0.75, 1.0, 0.6)       # w, h (the top's middle), d
 const PLINTH_TILT := 20.0                      # degrees: the top slopes down to the front, the machine shown to the visitor
 const MACHINES_Z := SCREEN_Z + 1.9             # the plinths' middles
@@ -396,14 +398,16 @@ func _build_machines(root: String) -> void:
 		_plinth(Vector3(x, 0, MACHINES_Z), PLINTH.y - rise / 2.0, PLINTH.y + rise / 2.0, white)
 		solid.append(Rect2(x - PLINTH.x / 2.0 - 0.35, MACHINES_Z - PLINTH.z / 2.0 - 0.35, PLINTH.x + 0.7, PLINTH.z + 0.7))
 		var top := Vector3(x, PLINTH.y, MACHINES_Z)
-		var shown := _hall_model(root, m[0], top)
-		if shown == null:
-			shown = Node3D.new()   # (a plain box, standing on the slope as a model would)
-			shown.position = top
-			add_child(shown)
+		var shown := Node3D.new()   # (on the slope: its front down, its keys to the visitor)
+		shown.position = top
+		shown.rotation.x = deg_to_rad(PLINTH_TILT)
+		add_child(shown)
+		var made := _hall_model(root, m[0], shown)
+		if made == null:   # (a plain box where the museum has not got the model)
 			var stand_in := _box(Vector3(0.404, 0.07, 0.2), Vector3(0, 0.035, 0), _mat(Color(0.55, 0.5, 0.42), 0.7))
 			stand_in.reparent(shown, false)
-		shown.rotation.x = deg_to_rad(PLINTH_TILT)   # (on the slope: its front down, its keys to the visitor)
+		elif m[2]:
+			made.rotation.y = PI
 		# a spot from above, the machine in its own colours (the red wash is strong in this corner)
 		var s := SpotLight3D.new()
 		s.position = top + Vector3(0, 3.4, 0.7)
@@ -417,7 +421,7 @@ func _build_machines(root: String) -> void:
 		s.light_energy = 4.0
 		# the wall's text behind it: the name, the year, a paragraph
 		var head := Label3D.new()
-		head.text = "%s    %s" % [m[2], m[3]]
+		head.text = "%s    %s" % [m[3], m[4]]
 		head.font_size = 88
 		head.pixel_size = 0.0025
 		head.modulate = Color(0.1, 0.1, 0.11)
@@ -428,7 +432,7 @@ func _build_machines(root: String) -> void:
 		head.position = Vector3(x - 1.4, 3.1, SCREEN_Z + 0.02)
 		add_child(head)
 		var text := Label3D.new()
-		text.text = m[4]
+		text.text = m[5]
 		text.font_size = 54
 		text.pixel_size = 0.0025
 		text.modulate = Color(0.1, 0.1, 0.11)
@@ -473,8 +477,8 @@ func _plinth(at: Vector3, front: float, back: float, mat: Material) -> MeshInsta
 
 
 # One of the museum's models (Museum\models\<name>.glb: tools/museum_model.py - its middle at the origin, standing on
-# y = 0, in metres, its front to +z), set down in the hall; null where the museum has not got it.
-func _hall_model(root: String, model: String, at: Vector3) -> Node3D:
+# y = 0, in metres, its front to +z), put under `parent`; null where the museum has not got it.
+func _hall_model(root: String, model: String, parent: Node3D) -> Node3D:
 	var path := root.path_join("Museum/models/" + model + ".glb")
 	if not FileAccess.file_exists(path): return null
 	var doc := GLTFDocument.new()
@@ -482,9 +486,9 @@ func _hall_model(root: String, model: String, at: Vector3) -> Node3D:
 	if doc.append_from_file(path, state) != OK: return null
 	var made := doc.generate_scene(state) as Node3D
 	if made == null: return null
-	made.position = at
-	add_child(made)
+	parent.add_child(made)
 	return made
+
 
 
 func _mat(colour: Color, rough: float, metal := 0.0) -> StandardMaterial3D:
@@ -630,6 +634,10 @@ func _build_hall() -> void:
 	env.glow_intensity = 0.7
 	env.glow_bloom = 0.05
 	env.ssao_enabled = not tries.has("nossao")
+	env.ssr_max_steps = 64
+	env.ssr_fade_in = 0.15
+	env.ssr_fade_out = 2.0
+	env.ssr_depth_tolerance = 0.3
 	if tries.has("noglow"): env.glow_enabled = false
 	if tries.has("nomsaa"): get_viewport().msaa_3d = Viewport.MSAA_DISABLED
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
@@ -1380,6 +1388,10 @@ func _exchange(delta: float) -> void:
 	_screens_exchange(delta, d, hz)
 	room2.update(delta, player_pos, yaw, pitch, _wall_pad(d), hz)
 	room3.update(delta, player_pos, yaw, pitch, _wall_pad(d), hz)
+	# THE SECOND ROOM'S FLOOR REFLECTS (owner 2026-12-16: "is the floor not reflecting?"): screen-space reflections
+	# while the visitor is past the Sheep in Space corridor - the Psychedelia wall, the screens and the stars in its
+	# polish. Not in the hall (its floor has its own mirror: floor.gdshader) nor the bedroom (nothing glossy).
+	env.ssr_enabled = not tries.has("nossr") and player_pos.z < -HALL_L / 2 - VAULT_L + 0.5 and not room3.inside(player_pos)
 	lawn.hide_rider = play == Play.LAWN and lawn_view == 0 and pose_t >= 0.6
 	lawn.show_figures = play == Play.LAWN or lawn_game_on
 	var t_take := Time.get_ticks_usec()

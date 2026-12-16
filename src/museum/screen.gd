@@ -42,9 +42,14 @@ var always_live := false
 var filming := false
 var vault_r := 0.0                   # > 0: not a flat screen but a VAULT - the picture wrapped over a corridor's arch
 var vault_len := 0.0                # (its top row at the west wall's foot, its bottom row at the east's; along z)
-var lamp: OmniLight3D               # its light on the room
-var lamp_colour := Color(0, 0, 0)   # ... the picture's average, as light
-var lamp_now := Color(0, 0, 0)
+# ITS LIGHT ON THE ROOM: lamps before it, each the colour of its part of the picture (owner 2026-12-16: the screens
+# should light the room, "emissive") - one for a small screen, 2 x 2 for a big one; LAMP_POWER per square metre
+var lamps: Array[OmniLight3D] = []
+var lamp_grid := Vector2i(1, 1)
+var lamp_colour: Array[Color] = []  # ... each part's average, as light (read_light)
+var lamp_now: Array[Color] = []
+var lamp_energy := 0.0              # a lamp's strength for a white picture
+const LAMP_POWER := 0.35
 var light_scale := 1.0              # (main.gd: down with the room's lamps)
 var length := 0.0                   # the loop's, seconds
 # VERSIONS (owner 2026-12-15: "choose a version with X on the pad"): one screen, several games - each its own
@@ -69,13 +74,26 @@ func setup(game: String, port: int, userdata: String, loops_dir: String, more :=
 	if not big:
 		# the screen's own light on the room (owner 2026-12-15: "more visually enticing"): a lamp before it in
 		# its picture's colour (read_light), and the film a little brighter than a game being played
-		lamp = OmniLight3D.new()
-		lamp.position = Vector3(0, 0, 1.6) if vault_r <= 0.0 else Vector3(0, vault_r * 0.45, 0)
-		lamp.omni_range = 9.0 if vault_r <= 0.0 else vault_len
-		lamp.omni_attenuation = 1.4
-		lamp.light_specular = 0.0
-		lamp.light_energy = 0.0
-		add_child(lamp)
+		lamp_grid = Vector2i(2, 2) if vault_r <= 0.0 and w >= 6.0 else Vector2i(1, 1)
+		var area := w * h if vault_r <= 0.0 else vault_len * vault_r * 2.0
+		lamp_energy = clampf(area * LAMP_POWER / float(lamp_grid.x * lamp_grid.y), 3.0, 7.0)
+		for gy in lamp_grid.y:
+			for gx in lamp_grid.x:
+				var o := OmniLight3D.new()
+				if vault_r > 0.0:
+					o.position = Vector3(0, vault_r * 0.45, 0)
+					o.omni_range = vault_len
+				else:
+					o.position = Vector3((float(gx) + 0.5 - lamp_grid.x / 2.0) * w / lamp_grid.x,
+						(lamp_grid.y / 2.0 - float(gy) - 0.5) * h / lamp_grid.y, 1.2 + 0.08 * w)
+					o.omni_range = maxf(9.0, w * 1.9)
+				o.omni_attenuation = 1.3
+				o.light_specular = 0.0
+				o.light_energy = 0.0
+				add_child(o)
+				lamps.append(o)
+				lamp_colour.append(Color(0, 0, 0))
+				lamp_now.append(Color(0, 0, 0))
 	var mi := MeshInstance3D.new()
 	if vault_r > 0.0:
 		mi.mesh = _vault_mesh()
@@ -280,28 +298,33 @@ func wants_waking() -> bool:
 # The picture's average colour, for the lamp (main.gd: one screen every few frames - reading a picture back from
 # the graphics card takes a moment).
 func read_light() -> void:
-	if lamp == null or shown == null: return
+	if lamps.is_empty() or shown == null: return
 	var img := shown.get_image()
 	if img == null or img.is_empty(): return
 	img.resize(16, 12, Image.INTERPOLATE_BILINEAR)
-	var sum := Color(0, 0, 0)
-	for y in 12:
-		for x in 16:
-			var c := img.get_pixel(x, y)
-			sum += Color(pow(c.r, 2.2), pow(c.g, 2.2), pow(c.b, 2.2))
-	lamp_colour = sum / 192.0
+	var cw := 16 / lamp_grid.x
+	var ch := 12 / lamp_grid.y
+	for gy in lamp_grid.y:
+		for gx in lamp_grid.x:
+			var sum := Color(0, 0, 0)
+			for y in range(gy * ch, (gy + 1) * ch):
+				for x in range(gx * cw, (gx + 1) * cw):
+					var c := img.get_pixel(x, y)
+					sum += Color(pow(c.r, 2.2), pow(c.g, 2.2), pow(c.b, 2.2))
+			lamp_colour[gy * lamp_grid.x + gx] = sum / float(cw * ch)
 
 
 func _light(delta: float) -> void:
-	if lamp == null: return
-	lamp_now = lamp_now.lerp(lamp_colour, minf(1.0, delta * 1.5))
-	var peak := maxf(lamp_now.r, maxf(lamp_now.g, lamp_now.b))
-	if peak < 0.002:
-		lamp.light_energy = 0.0
-	else:
-		# (a dark picture still gives a little of its colour: the square root)
-		lamp.light_color = lamp_now / peak
-		lamp.light_energy = sqrt(peak) * 3.4 * light_scale
+	for i in lamps.size():
+		lamp_now[i] = lamp_now[i].lerp(lamp_colour[i], minf(1.0, delta * 1.5))
+		var c := lamp_now[i]
+		var peak := maxf(c.r, maxf(c.g, c.b))
+		if peak < 0.002:
+			lamps[i].light_energy = 0.0
+		else:
+			# (a dark picture still gives a little of its colour: the square root)
+			lamps[i].light_color = c / peak
+			lamps[i].light_energy = sqrt(peak) * lamp_energy * light_scale
 	material.set_shader_parameter("gain", 1.5 if live else 2.1)
 
 

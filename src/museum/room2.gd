@@ -55,6 +55,13 @@ var cippy_lamp: OmniLight3D
 var psy: Exhibit                    # the far wall's Psychedelia
 var psy_mat: ShaderMaterial
 var psy_away := 0.0
+# THE WALL'S LIGHT (owner 2026-12-16: the Psychedelia wall should light the room): PSY_GRID lamps before it, each the
+# colour of its part of the picture, read every few frames while the program runs; out with it
+const PSY_GRID := Vector2i(4, 2)
+const PSY_POWER := 60.0
+var psy_lamps: Array[OmniLight3D] = []
+var psy_cells: Array[Vector2] = []    # each lamp's place in the picture (u, v)
+var psy_now: Array[Color] = []
 var bx: Exhibit                     # the Panopticon's Batalyx
 var portrait: Node3D
 var box: Node3D
@@ -151,7 +158,9 @@ func _build(vault_x: float, ze: float) -> void:
 	wall.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var deep := _mat(Color(0.1, 0.12, 0.3))           # the bend: a deeper blue
 	deep.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var floor_mat := _mat(Color(0.035, 0.04, 0.09), 0.3)
+	# (owner 2026-12-16: the floor showed no light from the screens - it was near black; now a dark blue-grey polish
+	# that takes their colours and, with main.gd's reflections, mirrors them)
+	var floor_mat := _mat(Color(0.09, 0.09, 0.15), 0.14)
 	# the bend and the throat into the room
 	# (the joins: the bend's floor from the corridor's floor's end to the room's floor's edge, nothing sharing a plane)
 	_box(Vector3(r_out + 2.0, 0.2, r_out - 0.2), Vector3(c.x - 2.0 + (r_out + 2.0) / 2.0, -0.1, ze - 0.4 - (r_out - 0.2) / 2.0), floor_mat)
@@ -304,6 +313,15 @@ func _build_psychedelia(ud: String, port: int) -> void:
 		mi.position = Vector3(east - SIZE + 0.05, (y0 + y1) / 2.0, (z0 + z1) / 2.0)
 		mi.rotation.y = PI / 2.0
 		add_child(mi)
+	for gy in PSY_GRID.y:
+		for gx in PSY_GRID.x:
+			var u := (float(gx) + 0.5) / PSY_GRID.x
+			var fy := (float(gy) + 0.5) / PSY_GRID.y
+			var o := _lamp(Vector3(east - SIZE + 3.5, top - fy * h, mid_z + w / 2.0 - u * w), Color(1, 1, 1), 0.0, 26.0)
+			o.light_specular = 0.0
+			psy_lamps.append(o)
+			psy_cells.append(Vector2(u, 0.15 + 0.7 * fy))
+			psy_now.append(Color(0, 0, 0))
 	var dark := _mat(Color(0.02, 0.02, 0.03), 0.6)
 	for sgn in [-1.0, 1.0]:
 		_box(Vector3(0.5, DOOR_H + frame, frame), Vector3(east - SIZE - 0.16, (DOOR_H + frame) / 2.0, mid_z + sgn * (DOOR_W / 2.0 + frame / 2.0)), dark)
@@ -578,6 +596,7 @@ func update(delta: float, p: Vector3, yaw: float, pitch: float, pad: Array, hz: 
 		psy.volume = 0
 		psy.send_tick(1 << JOY_BUTTON_A, axes, true, hz)   # (the stick moved for it, fire held: the pattern draws itself)
 		psy.receive(0)
+	_psy_light(delta)
 	# the box
 	prompt = ""
 	match pano:
@@ -631,6 +650,38 @@ func update(delta: float, p: Vector3, yaw: float, pitch: float, pad: Array, hz: 
 		bx.volume = 255 if cur > 0 else 0
 		bx.send_tick(buttons, pad[1] if cur > 0 else [0, 0, 0, 0, 0, 0], cur > 0, hz)
 		bx.receive(6500 if cur > 0 else 0)
+
+
+# The wall's lamps from its picture: each part's average colour (a few samples of the picture), eased.
+func _psy_light(delta: float) -> void:
+	var on := not psy.asleep and psy.pic_w > 0 and psy.picture_image != null
+	if on and frames % 4 != 0:
+		for i in psy_lamps.size(): _psy_lamp(i, psy_now[i])   # (between reads: as it was)
+		return
+	const S := 6
+	for i in psy_lamps.size():
+		var c := Color(0, 0, 0)
+		if on:
+			var img := psy.picture_image
+			var cell := psy_cells[i]
+			for sy in S:
+				for sx in S:
+					var px := clampi(int((cell.x + ((sx + 0.5) / S - 0.5) / PSY_GRID.x) * img.get_width()), 0, img.get_width() - 1)
+					var py := clampi(int((cell.y + ((sy + 0.5) / S - 0.5) * 0.7 / PSY_GRID.y) * img.get_height()), 0, img.get_height() - 1)
+					var p := img.get_pixel(px, py)
+					c += Color(pow(p.r, 2.2), pow(p.g, 2.2), pow(p.b, 2.2))
+			c = c / float(S * S)
+		psy_now[i] = psy_now[i].lerp(c, minf(1.0, delta * 6.0))
+		_psy_lamp(i, psy_now[i])
+
+
+func _psy_lamp(i: int, c: Color) -> void:
+	var peak := maxf(c.r, maxf(c.g, c.b))
+	if peak < 0.001:
+		psy_lamps[i].light_energy = 0.0
+		return
+	psy_lamps[i].light_color = c / peak
+	psy_lamps[i].light_energy = sqrt(peak) * PSY_POWER / float(PSY_GRID.x * PSY_GRID.y)
 
 
 func close() -> void:
