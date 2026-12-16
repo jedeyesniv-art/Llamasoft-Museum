@@ -876,6 +876,11 @@ Entries are in the order they were in PLAN.md (newest work mostly first), each a
 - NEON'S BUILD: every build copies src\lightsynth\neon\dist\Neon\ to build\ (cmake/lightsynth.cmake); dist\ held the
   12-14 Neon, without the museum link - it overwrote the hand-copied one (neon.exe "unknown option --exhibit"). Now
   dist\Neon\neon.exe = out\build\trimmed\neon_lite.exe (12-16, with the link), as package_portable.ps1 would put it.
+- THE FLASH (owner 2026-12-16): walking in through the room's door (not a warp; not again for 30 s) flashes the
+  picture of J Allard that Space Giraffe flashes in its first level - 0.07 s, full height over the view. Read when
+  the museum starts from the player's own game: chunk.chunk (u32 count; per file u32 name offset, data offset,
+  packed size, size; names NUL-ended; data zlib) -> Media/literals/default/lit_13.jpg (512 x 512; the literals are
+  the pictures the game flashes). Never saved anywhere. No game: no flash.
 - Tests: --x=warp15 / warp16, neonplay (neonplay1 / neonplay2: from the armchair / the cushion), neonback, sgplay
-  (with sg).
+  (with sg), allard (walked in; allardhold keeps it up 2 s).
 

@@ -35,6 +35,12 @@ const PLAY_SEAT := 14.0               # ... the played one's, from the visitor's
 const VOID_BRIGHT := 0.55
 const PLAY_BRIGHT := 0.3                # (over the walls every layer adds: 1.0 blew out to magenta and white)
 const SG_APP := "27800"
+# THE FLASH (owner 2026-12-16): Space Giraffe flashes a picture of J Allard (Xbox) in its first level; walking into
+# its room does too. Read from the player's own game (chunk.chunk: a count, then name / data offsets, packed / plain
+# sizes, zlib) when the museum starts - never saved anywhere.
+const FLASH_PICTURE := "Media/literals/default/lit_13.jpg"
+const FLASH_SECONDS := 0.07
+const FLASH_AGAIN := 30.0             # (not again for this long)
 
 var main: Node
 var root := ""
@@ -66,6 +72,11 @@ var prompt := ""
 var frames := 0
 var fade := 0.0
 var sg_tried := false
+var flash: TextureRect = null
+var flash_until := -1.0
+var flash_next := 0.0
+var was_in_room := false
+var last_p := Vector3.ZERO
 
 
 func setup(main_: Node, room5: Node, ud: String, port: int) -> void:
@@ -104,8 +115,57 @@ func setup(main_: Node, room5: Node, ud: String, port: int) -> void:
 	cloud.picture = neon.picture
 	cloud.shown = 8
 	_place_void()
+	if dir != "": _make_flash(dir.path_join("chunk.chunk"))
 	visible = false
 	_build()
+
+
+# The flash's picture out of the game's chunk, on a layer over the view (hidden till it flashes).
+func _make_flash(chunk: String) -> void:
+	var f := FileAccess.open(chunk, FileAccess.READ)
+	if f == null: return
+	var n := f.get_32()
+	for i in n:
+		f.seek(4 + i * 16)
+		var name_at := f.get_32()
+		var at := f.get_32()
+		var packed := f.get_32()
+		var size := f.get_32()
+		f.seek(name_at)
+		var name := ""
+		while true:
+			var c := f.get_8()
+			if c == 0 or f.eof_reached(): break
+			name += char(c)
+		if name != FLASH_PICTURE: continue
+		f.seek(at)
+		var jpg := f.get_buffer(packed).decompress(size, FileAccess.COMPRESSION_DEFLATE)
+		var img := Image.new()
+		if jpg.size() != size or img.load_jpg_from_buffer(jpg) != OK: return
+		var layer := CanvasLayer.new()
+		layer.layer = 90
+		add_child(layer)
+		flash = TextureRect.new()
+		flash.texture = ImageTexture.create_from_image(img)
+		flash.set_anchors_preset(Control.PRESET_FULL_RECT)
+		flash.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		flash.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		flash.visible = false
+		layer.add_child(flash)
+		return
+
+
+# Walked in through the door (not warped): the flash.
+func _flash_check(p: Vector3) -> void:
+	var now_in := _in_room(p)
+	if now_in and not was_in_room and last_p.z < c1 + WALL + 0.05 and absf(last_p.z - p.z) < 0.5 and t >= flash_next and flash != null:
+		flash_until = t + FLASH_SECONDS * (30.0 if main.tries.has("allardhold") else 1.0)
+		flash_next = t + FLASH_AGAIN
+		if main.tries.has("allard"): print("allard: flashed at frame %d" % frames)
+	was_in_room = now_in
+	last_p = p
+	if flash != null: flash.visible = t < flash_until
 
 
 # Space Giraffe's folder in a Steam library ("" if it isn't there).
@@ -415,6 +475,7 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 		sg.receive(0)
 		if sg.pic_w > 0: tv_mat.albedo_color = Color(1, 1, 1)
 	_moods(delta, p, near)
+	_flash_check(p)
 	_prompt(p)
 
 
@@ -487,6 +548,9 @@ func _tests() -> void:
 			tv_mat.no_depth_test = true
 			main._begin_move(1.2)
 	if main.tries.has("neonback") and frames == 900: _play(false)   # (... and sucked back in)
+	if main.tries.has("allard") and frames >= 300 and frames < 380:   # (tests: walked in through the door: the flash)
+		main.player_pos = Vector3(cx, 0, c1 - 1.0 + (frames - 300) * 0.03)
+		main.yaw = PI
 	if main.tries.has("sgplay") and frames >= 1200 and not played and not sg_tried and sg.pic_w > 0:   # (with --x=sg: Space Giraffe played, once its pictures come)
 		sg_tried = true
 		print("sgplay: played at frame %d" % frames)
