@@ -77,6 +77,8 @@ var picture_h := 0.2                # the picture's height on the monitor, m
 var st: Exhibit
 var st_mat: ShaderMaterial
 var door: Node3D                    # the bedroom door (opens as the visitor comes)
+var out_door: Node3D                # the other door, in the east wall: the way on to the Tempest Zone (room4.gd turns it)
+var out_z := 0.0                    # ... its middle (z)
 var door_open := 0.0
 var wardrobe_doors: Array[Node3D] = []
 var wardrobe_open := false
@@ -307,7 +309,8 @@ func _build() -> void:
 	_slab(Vector3(x0 - 0.2, 0, z0 - 0.2), Vector3(door_x - 0.45, H, z0), paper)     # north, either side of the door
 	_slab(Vector3(door_x + 0.45, 0, z0 - 0.2), Vector3(x1 + 0.2, H, z0), paper)
 	_slab(Vector3(door_x - 0.45, 2.0, z0 - 0.2), Vector3(door_x + 0.45, H, z0), paper)
-	var ez := z0 + 0.85              # the way on: a door in the east wall, ajar
+	var ez := z0 + 0.85              # the way on: a door in the east wall, ajar (room4.gd: the Tempest Zone)
+	out_z = ez
 	_slab(Vector3(x1, 0, z0), Vector3(x1 + 0.2, H, ez - 0.45), paper)
 	_slab(Vector3(x1, 0, ez + 0.45), Vector3(x1 + 0.2, H, z1), paper)
 	_slab(Vector3(x1, 2.0, ez - 0.45), Vector3(x1 + 0.2, H, ez + 0.45), paper)
@@ -318,17 +321,14 @@ func _build() -> void:
 	add_child(door)
 	_slab(Vector3(0, 0, -0.02), Vector3(0.9, 2.0, 0.02), wood, door)
 	_slab(Vector3(0.78, 0.98, -0.06), Vector3(0.84, 1.02, 0.06), _mat(Color(0.7, 0.6, 0.2), 0.3), door)
-	# the way on: its door a hand's width open, the landing light behind it
-	var out := Node3D.new()
-	out.position = Vector3(x1 + 0.1, 0, ez - 0.45)
-	out.rotation.y = -PI / 2.0 + 0.32
-	add_child(out)
-	_slab(Vector3(0, 0, -0.02), Vector3(0.9, 2.0, 0.02), wood, out)
-	var bright := StandardMaterial3D.new()
-	bright.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	bright.albedo_color = Color(1.0, 0.82, 0.55) * 1.6
-	_slab(Vector3(x1 + 0.7, 0, ez - 0.7), Vector3(x1 + 0.75, 2.2, ez + 0.7), bright)
-	_lamp(Vector3(x1 - 0.25, 1.3, ez + 0.3), Color(1.0, 0.8, 0.55), 0.5, 3.6)
+	# the way on: its door a hand's width open, the corridor's bulb behind it (room4.gd: it opens as the visitor comes)
+	out_door = Node3D.new()
+	out_door.position = Vector3(x1 + 0.1, 0, ez - 0.45)
+	out_door.rotation.y = -PI / 2.0 + 0.32
+	add_child(out_door)
+	_slab(Vector3(0, 0, -0.02), Vector3(0.9, 2.0, 0.02), wood, out_door)
+	_slab(Vector3(0.78, 0.98, -0.06), Vector3(0.84, 1.02, 0.06), _mat(Color(0.7, 0.6, 0.2), 0.3), out_door)
+	_lamp(Vector3(x1 - 0.25, 1.3, ez + 0.3), Color(1.0, 0.8, 0.55), 0.3, 3.6)
 
 
 # The monitor's books (owner 2026-12-16: "1980s programming books"), bottom first: title on the spine, cover
@@ -832,7 +832,6 @@ func update(delta: float, p: Vector3, yaw: float, pitch: float, pad: Array, hz: 
 			if not here: pass
 			elif Vector2(p.x - seat.x, p.z - seat.z).length() < 1.3: prompt = "A (or E): sit at the desk"
 			elif Vector2(p.x - wardrobe_at.x, p.z - wardrobe_at.z).length() < 1.6: prompt = "A (or E): %s the wardrobe" % ("close" if wardrobe_open else "open")
-			elif p.x > x1 - 1.0 and p.z < z0 + 1.5: prompt = "The way on: to come"
 		At.SEATED:
 			var held := "      (in your hand: %s)" % DISKS[hand][0] if hand >= 0 else ""
 			match _looked(yaw, pitch):

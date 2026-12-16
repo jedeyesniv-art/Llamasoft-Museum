@@ -161,6 +161,79 @@ Entries are in the order they were in PLAN.md (newest work mostly first), each a
   glass takes each picture's own shape. Checked in pictures: Super Gridrunner's start screen, Trip-A-Tron's
   title, Colourspace's title on the monitor. Trip-A-Tron and Colourspace are mouse programs: the museum sends
   the pad only (their own pad controls), no mouse.
+- THE TEMPEST ZONE, a block-out (owner's design 2026-12-16; owner to walk and play it): src/museum/room4.gd. Out of
+  the bedroom by its east door (it stood ajar; now it opens as the visitor comes): a 2.4 m corridor with a bare bulb
+  (its light reaches round the door into the bedroom), then 40 steps straight up (0.19 x 0.3 m: 7.6 m), the bulb
+  behind, three purple lamps fading as one climbs, the stairwell's ceiling ending where the plain's sky begins. THE
+  PLAIN: a dark floor with a sheen (screen-space reflections on up here), darkness all round, 140 x 100 m walkable.
+  It lies over the other rooms: main.gd hides the rest of the museum while the visitor is up (_hide_hall), the zone
+  is hidden unless the visitor is in the bedroom or in it, and _allowed asks only the zone up there. The visitor has
+  a height now: main.gd sets player_pos.y from room4.floor_y (the stairs a smooth slope; the steps are drawn).
+  THE VLM: vlm.exe --exhibit-depth as an exhibit (port 47876) into a VlmStack 48 x 36 m, its seat at the stair top
+  (from there the sheets line up into the flat picture), ahead-left; a lamp of its colour over the floor; 6,000 Godot
+  particles thrown out of it in its colour (no trails yet).
+  THE MUSIC: Tempest 2000's own tunes (the seven ProTracker modules in the Tempest Collection's reference/tempest2k/
+  src/sounds) rendered to WAV by tools/museum/mod2wav.c (libretro-common's rmodtracker, vendored with vice-libretro;
+  build: clang ... -o build\mod2wav.exe, the line is in the file's head) into Museum\audio\t2k\ - git-ignored, NEVER
+  SHIPPED (T2K is not ours to ship: a release renders them from the visitor's own copy, or goes without). Played in
+  turn from the stairs' middle up, louder as one climbs, silent while the game is played; the VLM listens to the same
+  tune (--music=; it is started again on each new tune). rmodtracker is a plain ProTracker player, not the Jaguar's
+  Imagitec synth: how near it sounds is the owner's call (the other way: record the game's own sound, t2k.exe --wav).
+  THE JAGUAR: 50 m ahead, a 24" black CRT (boxes; Museum\models\crt_tv.glb if it exists) on a low table, a Jaguar
+  beside it (boxes; jaguar.glb). tempest\t2k.exe as an exhibit (port 47875) in a 2048 x 864 (21:9) window; THE
+  LINK'S MODE (exhibit_link.h Mode(): tick flag bit 7 + slot, as Batalyx's sub-game) - 1 Original, 2 Remaster -
+  sets t2k's `native` setting live (src/tempest/main.cpp, a THE MUSEUM line: keep through a sync). The CRT shows the
+  4:3 middle of the Original picture (crt_glass.gdshader). A (E) by it: Remaster, and the picture flies in 0.8 s to
+  an 80" ultrawide (1.87 x 0.80 m, 1.8 m curve) before the visitor, the view pulled in front of it. L3 (E): back;
+  the program is started again so the CRT returns to its attract mode. tools/exhibit_try.py has --mode M and
+  --mode-at M@F (checked: Original -> Remaster live, the picture right).
+  THE LOGO (retaken 2026-12-16, owner: "too short ... the zoom happens right away ... use the remaster mode"): a
+  sheet 45 x 14.3 m over the TV that waves (logo_sheet.gdshader: black left out, the film's top 74% - "Developed by
+  Llamasoft", TEMPEST, 2000; not the copyright lines) showing a film of THE GAME'S OWN TITLE in REMASTER, 21:9:
+  Museum\loops\t2k_logo.ogv (git-ignored, never shipped; 2016 x 864, 584 frames, 9.7 s). Made by record.gd, which
+  can start another program (--program= --args=a|b --mode=N --skip=N --still --hz=N; the command is in its head).
+  HOW WIDE: the Remaster's swirl reaches ~2.2 : 1 (measured over the title's frames at 32:9: lit from ~x 0.19 to 0.81,
+  leaning right of the middle) - 21:9 holds all of it, wider only adds black sides.
+  HOW LONG (a finding): the game holds its title for 250 passes of its attract loop (yak.s versionscreen: attime 250).
+  Our Virtual Jaguar does one pass a frame - 4.2 s; the owner remembers ~10 s on a real Jaguar, i.e. ~2.4 frames a
+  pass (the swirl's GPU drawing, most likely, takes longer on the real machine - so the swirl also moves slower there,
+  in steps). The film matches the real pace: --hz=144 while filming (the game told the display runs at 144: it runs
+  at 60 / 144 of its speed - one swirl step every ~2.4 film frames) - title frames 12 .. ~255. The emulator's own
+  timing here is NOT fixed (it is the Tempest Collection's: C:\Tempest2k - the live CRT's attract has the same
+  fast title). To look at there.
+  T2K'S CLOCK UNDER THE MUSEUM (fixed 2026-12-16, src/tempest/main.cpp, THE MUSEUM lines: keep through a sync): it ran
+  by the wall clock, so ticks slower than real time (a recording at 38-48 a second, exhibit_try) sped the game up. Now
+  each tick is one refresh of the museum's display (its hz): slower ticks slow the game, a stall never jumps it.
+  The VLM moved back to the left (40 degrees) to clear the wider banner.
+  Checked in pictures (--pos=X,Z,YAW, --x=zone / zonetv / zoneplay): the door open with the bulb and the stairs, the
+  stair top (the VLM lit by the music, its colour on the floor), the CRT with the Original title, the big screen with
+  the Remaster. Not checked: walking up (the pad), the sound, the play itself.
+- THE MUSEUM IN PARTS (owner 2026-12-16: "only the room we're in has the videos / machines / sound playing, everything
+  else is switched off"): main.gd enum Zone - HALL (the way in, the hall, the Sheep in Space corridor), ROOM2 (out of
+  the Sheep corridor: the second room, the corridor to the bedroom), ST (the bedroom, the corridor to the stairs),
+  TEMPEST (from the first step up: room4.stairs_or_up). A new part holds 0.3 s before the switch (_zone_update). Only
+  the visitor's part runs: each Screen has a zone (main's own HALL, room2's ROOM2) and outside it is switched off
+  (Screen.switch_off: its game closed, its film and the film's sound paused; upkeep starts them again, the sound in
+  step); the lawn sleeps outside HALL (kept first when it can, as its own sleep does; else closed and set up again on
+  return) and its music pauses; room4's programs, logo film, particles and music run only in TEMPEST (were: from the
+  bedroom). In ST and TEMPEST the hall and the second room are hidden too (_hide_hall). room2's Psychedelia and
+  Batalyx already ran only with the visitor in the room; the bedroom's ST only while seated.
+  MEASURED (scripted, frame 1500): the stair top 37 fps (58 on average since frame 600) -> 96 (92); the bedroom 113;
+  the second room 118; the hall 113 (as before - everything there is its own part).
+- THE TEMPEST ZONE, the owner's second walk (2026-12-16), done: THE FADES - a part of the museum left fades its
+  sound out in 1 s (main.gd zone_k, ZONE_FADE) and only then is switched off (its screens' films and games, the lawn,
+  the lawn's music, the zone's music and the Jaguar's sound); a part come into fades in. THE VLM THREE TIMES THE SIZE
+  (144 x 108 m, its seat 210 m, age step 1.8 m, its lamp's reach 260 m). THE "STARFIELD" was our 6,000 particles (white
+  with no colour yet, spread over 80 m): gone. T2K IS PLAYED ON THE FLOATING SIGN (the curved 80" is gone - "washed
+  out"): A at the Jaguar floats the view up in 2.5 s to 12.5 m before the sign (it nearly fills the view; the
+  ultrawide's edges are cut); the sign shows the game's picture, its black left out as the logo's is, its crop opened
+  to the whole picture (logo 74% -> 1.0, the sheet's height with it), its waving calmed to 15%. L3: back down, the
+  program started again for the CRT's attract mode.
+  PLAYING IT WAS SLOW (owner: "super rough"): the museum waited for each of t2k.exe's pictures (emulate, draw, read
+  back, send 2048 x 864: ~8 ms) while doing nothing - 66 fps on average, dips to 11. Now the newest picture that has
+  come is taken (the game works while the museum draws): 109 fps on average, the picture at most one museum frame
+  later. A smaller window (1536 x 648) gained nothing. --x=t2kwait: the old way. Next if needed: the picture through
+  shared GPU memory instead of a read back and a TCP copy (PLAN.md "Not yet").
 - THE MUSEUM'S MODELS (owner 2026-12-15: "models of all the main systems in the museum ... accurate but low poly
   versions of these from reference"): THE WORKFLOW - the owner downloads a reference (.glb, Sketchfab: CC BY is
   fine, NC / ND / Standard / Editorial are not) into Museum\models\src\; Blender 5.3 (installed) run without its

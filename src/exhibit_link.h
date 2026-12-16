@@ -42,6 +42,9 @@ struct Link {
   double Hz(double otherwise) const { return on ? double(tick.hz > 1 ? tick.hz : 60) : otherwise; }
   bool Playing() const { return on && (tick.flags & 1); }
   float Volume() const { return on ? tick.volume / 255.f : 1.f; }   // the museum's: by how near the visitor is
+  // The mode the museum asks for (tick flag bit 7 + slot: Batalyx's sub-game, Tempest 2000's 1 Original / 2 Remaster);
+  // 0: none asked.
+  int Mode() const { return on && (tick.flags & 128) ? tick.slot : 0; }
 
   // The frame's start: the museum's next refresh and its pad (set before the program's own SDL_PollEvent).
   bool Tick() {

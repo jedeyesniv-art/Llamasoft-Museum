@@ -1,7 +1,7 @@
 """A program's museum link tried without the museum: this plays the museum's side of src/exhibit.h - starts the
 program with --exhibit=PORT, sends it ticks (a pad that can press buttons at chosen frames) and takes its pictures.
 
-  python -I tools/exhibit_try.py OUT_PREFIX [--frames N] [--shot F[,F..]] [--press BUTTON@FROM-TO ..] [--port P]
+  python -I tools/exhibit_try.py OUT_PREFIX [--frames N] [--shot F[,F..]] [--press BUTTON@FROM-TO ..] [--port P] [--mode M] [--mode-at M@F]
          -- PROGRAM [its arguments]
 
 BUTTON: an SDL gamepad button number or a name (a b x y back guide start ls rs lb rb up down left right).
@@ -26,7 +26,7 @@ def main():
     args = sys.argv[1:]
     cut = args.index("--")
     mine, program = args[:cut], args[cut + 1:]
-    out, frames, shots, presses, port, hz = mine[0], 600, [], [], 47900, 60.0
+    out, frames, shots, presses, port, hz, mode, switch = mine[0], 600, [], [], 47900, 60.0, 0, None
     i = 1
     while i < len(mine):
         k, v = mine[i], mine[i + 1]
@@ -34,6 +34,8 @@ def main():
         elif k == "--shot": shots = [int(x) for x in v.split(",")]
         elif k == "--port": port = int(v)
         elif k == "--hz": hz = float(v)
+        elif k == "--mode": mode = int(v)
+        elif k == "--mode-at": switch = tuple(int(x) for x in v.split("@"))   # M@F: mode M from frame F on   # the link's mode (exhibit_link.h Mode(): T2K 1 Original, 2 Remaster)
         elif k == "--press":
             b, span = v.split("@")
             lo, hi = span.split("-")
@@ -60,10 +62,11 @@ def main():
     count, size, start = 0, None, time.time()
     try:
         for f in range(frames):
+            if switch and f == switch[1]: mode = switch[0]
             buttons = 0
             for b, lo, hi in presses:
                 if lo <= f < hi: buttons |= 1 << b
-            sock.sendall(struct.pack("<IIfI6hHBB", 0x4B434954, f, hz, buttons, 0, 0, 0, 0, 0, 0, 1, 255, 0))
+            sock.sendall(struct.pack("<IIfI6hHBB", 0x4B434954, f, hz, buttons, 0, 0, 0, 0, 0, 0, 1 | (128 if mode else 0), 255, mode))
             head = take(sock, 24)
             magic, w, h, work, seq, state, sound = struct.unpack("<IHHIIII", head)
             if magic != 0x4D415246:

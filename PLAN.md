@@ -12,7 +12,9 @@ Spikes worked out on Fable; THE ROOMS ARE NOW BUILT ON OPUS (owner's plan). Ever
 ### The walk so far (`museum.bat`)
 3D Labyrinth way in -> the first hall (Gridrunner VIC-20 wall, the Hover Bovver lawn, ten screens) -> the Sheep in
 Space corridor -> the second room, "Yak's Peruvian years" (Psychedelia wall, the Batalyx Panopticon) -> the bedroom
-(Atari ST, ten disks). Every game there has its Back menu. Each part's write-up: docs/museum/MUSEUM.md.
+(Atari ST, ten disks) -> up the stairs to the Tempest Zone (the VLM huge on T2K's music; the Jaguar with T2K Original;
+A: our Remaster on a curved 80" ultrawide - a block-out, 2026-12-16). Every game there has its Back menu. Each part's
+write-up: docs/museum/MUSEUM.md.
 
 ### The spikes (each a stand: a .bat at the top + a *_stand.gd; NONE HAS A PLACE IN A ROOM YET)
     1  the shared link (src/exhibit_link.h, exhibit.gd)                    done
@@ -26,9 +28,14 @@ Space corridor -> the second room, "Yak's Peruvian years" (Psychedelia wall, the
 The owner has played the VR tower ("very cool"), the holodeck and the cabinet (2D, the warp: "awesome"). Not yet with
 a real pad: vlm_depth, neon_cloud, ipad.
 
+The museum runs in parts (2026-12-16): only the visitor's part - the hall, the second room, the bedroom, the
+Tempest Zone - has its games, films and sound on (MUSEUM.md "THE MUSEUM IN PARTS").
+
 ### Next (the build)
-1. The Jaguar hall: the VLM set piece, Tempest 2000 / 3000 / TxK, Defender 2000 (their links work); VLM-2 flat on a
-   big screen.
+1. The Tempest Zone (room4.gd, blocked out): the owner's walk; the logo film (retaken: Remaster 21:9, ~10 s) - its loop seam,
+   T2K's title too fast in our emulator (MUSEUM.md); the tunes
+   by ear (rmodtracker vs the Jaguar's synth); particle trails; models (crt_tv, jaguar). Then T3K / TxK, Defender 2000
+   (their links work), VLM-2 flat on a big screen.
 2. Each spike into a room: the iPad on its table with the QR display (the iOS room: "literally just an iPad on a
    table"), the Goat Up tower, the holodeck ring, the Polybius cabinet.
 3. The Vita in the hands for TxK (ps_vita.glb, its screen = inner_screen_MAT; txk.exe has the link) - not started.

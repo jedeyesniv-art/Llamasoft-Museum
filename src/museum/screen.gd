@@ -31,6 +31,9 @@ var asked := false                  # the visitor has asked for the game (A on i
 var idle := 0.0                     # seconds the game has been on with nobody playing it
 var spot_off := 3.5                 # the mark where the pad is: this far in front
 var loudness := 1.0                 # its sound's level, the film's and the game's (the wall: 0.8 - owner: "so loud")
+var zone := 0                       # the museum's part it belongs to (main.gd Zone): off - no game, no film, no sound - elsewhere
+var off := false
+var fade := 1.0                     # its sound's level while its part of the museum fades in or out (main.gd zone_k)
 var cut_black := false              # the picture's black left to the wall (Headbangers Heaven on the white wall)
 
 var exhibit: Exhibit
@@ -329,6 +332,11 @@ func _light(delta: float) -> void:
 
 
 func upkeep(delta: float, film_ok: bool, playing: bool, may_wake: bool, hush: bool) -> void:
+	if off:   # (back in its part of the museum: its sound again, in step with the film)
+		off = false
+		if sound != null:
+			sound.stream_paused = false
+			if film != null and length > 1.0: sound.seek(fposmod(film.stream_position, length))
 	_light(delta)
 	if exhibit.asleep:
 		if wants_waking() and may_wake: exhibit.wake()
@@ -360,7 +368,16 @@ func upkeep(delta: float, film_ok: bool, playing: bool, may_wake: bool, hush: bo
 			var off := fposmod(film.stream_position - sound.get_playback_position() + length / 2.0, length) - length / 2.0
 			if absf(off) > 0.25: sound.seek(fposmod(film.stream_position, length))
 	if sound != null:
-		sound.volume_db = (-9.0 if hush else 0.0) + linear_to_db(loudness)
+		sound.volume_db = (-9.0 if hush else 0.0) + linear_to_db(loudness) + linear_to_db(maxf(fade, 0.0001))
+
+
+# The visitor is in another part of the museum (main.gd zones, owner 2026-12-16): the game closed, the film and its
+# sound stopped. upkeep turns them on again.
+func switch_off() -> void:
+	if off: return
+	sleep()
+	off = true
+	if sound != null: sound.stream_paused = true
 
 
 func sleep() -> void:
@@ -382,4 +399,5 @@ func _show(tex: Texture2D) -> void:
 
 
 func state_text() -> String:
+	if off: return "off"
 	return "its game" if live else "the game starting" if not exhibit.asleep else "dark" if film == null else "the film" if filming else "its sound"

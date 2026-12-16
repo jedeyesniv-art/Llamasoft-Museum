@@ -630,6 +630,8 @@ int main(int argc, char** argv) {
   double pace_t = 0;
   while (running) {
     if (!museum.Tick()) break;   // (THE MUSEUM: its refresh and its pad)
+    if (const int m = museum.Mode()) settings::Set("native", m == 1 ? "1" : "0");   // (THE MUSEUM: the Tempest Zone's CRT
+                                                                                   // shows Original, its big screen Remaster)
     // Frame rate (setting frame_cap: 0 = the display's, 60 = at most 60 pictures a second - less work, e.g. the Steam
     // Deck at 90 Hz). Slots on a fixed 60 Hz grid; each picture goes to the first refresh after its slot (on 90 Hz:
     // one, then two refreshes - 60 on average, never sliding to 45). The picture is drawn for the time it is shown
@@ -643,12 +645,19 @@ int main(int argc, char** argv) {
       cap_slot = 0;
     }
     uint64_t now = SDL_GetTicksNS();
+    // (THE MUSEUM: the museum's ticks are the clock - each one refresh of its display, whatever the wall clock says:
+    // a recording made slower than real time is not sped up, and a stall slows the game rather than jumping it)
+    if (museum.On()) {
+      static uint64_t ticks_time = now;
+      ticks_time += uint64_t(1e9 / museum.Hz(60));
+      now = ticks_time;
+    }
     // The blend's time (see the remaster blend below): the loop starts just after the last present returned, so on
     // the display's refresh grid - give or take the return's own jitter (~1 ms) and a stall now and then. A model of
     // the grid (period from the display, phase pulled 10% towards each measurement, k refreshes since the last one)
     // gives even steps; a measurement far off the grid restarts it (no vsync, a long stall, another display).
     uint64_t blend_now = now;
-    if (!novsync) {
+    if (!novsync && !museum.On()) {
       static double grid = 0, period = 0;
       if (period == 0) {
         const SDL_DisplayMode* dm = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(win));

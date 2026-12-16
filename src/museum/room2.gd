@@ -346,6 +346,7 @@ func _build_games(ud: String, loops: String, port: int) -> void:
 		add_child(s)
 		if g[3] == 3: s.setup_versions(DEMOS, port + i, ud, loops)   # (the last of GAMES: its versions' links after it)
 		else: s.setup(g[2], port + i, ud.path_join(g[2]), loops)
+		s.zone = 1   # (main.gd Zone.ROOM2)
 		main.screens.append(s)
 		if g[2] == "mama_llama_c64_native":   # its special exhibit: room either side for the Zzap! review and the answer
 			for k in 2:

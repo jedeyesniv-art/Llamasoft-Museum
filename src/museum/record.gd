@@ -7,6 +7,15 @@
 # Start and end on the game's title screen: the hall swaps a loop for the real game at the loop's end, and the real
 # game starts on its title. Godot runs this at 60 pictures a second (--fixed-fps 60): the game is told its display
 # is a 60 Hz one. Tests: -- --game=<id> --frames=N [--auto] [--userdata=dir].
+#
+# Another program than retro8 (2026-12-16; the Tempest Zone's logo, room4.gd): --program=<its name in build\>
+# --args=<its arguments, | between them> --mode=N (the link's mode: T2K 1 Original, 2 Remaster) --skip=N (the game's
+# first N frames run before filming starts: nothing filmed) --still (no pad, no keys: the game left alone).
+#   Godot --path src\museum res://record.tscn --write-movie Museum\loops\t2k_logo.ogv --fixed-fps 60 -- --game=t2k_logo
+#     --program=tempest/t2k.exe --args=--winsize=2016x864 --mode=2 --skip=12 --hz=144 --frames=584 --still
+# --hz=N: the game is told the display runs at N a second while filming - a program paced by the ticks (t2k.exe)
+# then runs at 60 / N of its speed in the 60 a second film (T2K's title: 250 passes of its loop; one a frame in our
+# emulator, ~10 s on a real Jaguar by the owner's memory - 144 gives that).
 extends Control
 
 const Exhibit := preload("res://exhibit.gd")
@@ -15,6 +24,12 @@ var game := "gridrunner_vic20_native"
 var userdata := ""
 var frames_max := -1
 var auto := false
+var program := ""
+var program_args := PackedStringArray()
+var mode := 0
+var skip := 0
+var still := false
+var hz := 60.0                      # the refresh rate the game is told while filming (t2k.exe: its clock is the ticks)
 var exhibit
 var playback: AudioStreamGeneratorPlayback
 var count := 0
@@ -30,11 +45,20 @@ func _ready() -> void:
 		elif a.begins_with("--userdata="): userdata = a.substr(11)
 		elif a.begins_with("--frames="): frames_max = int(a.substr(9))
 		elif a == "--auto": auto = true
+		elif a.begins_with("--program="): program = a.substr(10)
+		elif a.begins_with("--args="): program_args = a.substr(7).split("|")
+		elif a.begins_with("--mode="): mode = int(a.substr(7))
+		elif a.begins_with("--skip="): skip = int(a.substr(7))
+		elif a == "--still": still = true
+		elif a.begins_with("--hz="): hz = float(a.substr(5))
 	var root := ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
 	if userdata == "": userdata = root.path_join("userdata/museum/record")
 	var size := get_viewport().get_visible_rect().size
 	exhibit = Exhibit.new(game, 47820, userdata.path_join(game), "%dx%d" % [int(size.x), int(size.y)])
 	exhibit.send_sound = true
+	exhibit.program = program
+	exhibit.program_args = program_args
+	exhibit.want_sub = mode
 	exhibit.start_process()
 	var view := TextureRect.new()
 	view.texture = exhibit.picture
@@ -54,6 +78,7 @@ func _ready() -> void:
 	var until := Time.get_ticks_msec() + 20000
 	while exhibit.pic_w == 0 and Time.get_ticks_msec() < until:
 		_step(20000)
+	for i in skip: _step(20000, 60.0)   # (--skip: the game's first frames at its own pace, not filmed)
 	exhibit.sound.clear()
 	# two film frames of silence ahead of the game's sound: it comes in the game's frames (50 a second for a PAL
 	# game), the film takes it in its own (60) - with nothing in hand the film ran dry and the sound broke up
@@ -66,6 +91,7 @@ func _ready() -> void:
 func _pad() -> Array:
 	var buttons := 0
 	var axes := [0, 0, 0, 0, 0, 0]
+	if still: return [buttons, axes]
 	var pads := Input.get_connected_joypads()
 	if pads.size() > 0 and not auto:
 		var d: int = pads[0]
@@ -86,10 +112,10 @@ func _pad() -> Array:
 	return [buttons, axes]
 
 
-func _step(wait_usec: int) -> void:
+func _step(wait_usec: int, tick_hz := -1.0) -> void:
 	exhibit.poll()
 	var pad := _pad()
-	exhibit.send_tick(pad[0], pad[1], true, 60.0)
+	exhibit.send_tick(pad[0], pad[1], true, hz if tick_hz < 0.0 else tick_hz)
 	exhibit.receive(wait_usec)
 
 
