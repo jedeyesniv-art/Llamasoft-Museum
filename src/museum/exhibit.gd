@@ -26,6 +26,8 @@ var pixels := PackedByteArray()     # the last picture's bytes (RGBA)
 var pic_w := 0
 var pic_h := 0
 var state := PackedByteArray()      # the game's state ("C64S": retro8's ExhibitState), empty if none
+var keep_states := false            # every state that comes is kept in `states` (the VLM's slices: none may be
+var states: Array[PackedByteArray] = []   # missed) - the museum takes them and clears the list
 
 # the commands that go with each tick
 var hold := false                   # the game stands still
@@ -171,6 +173,7 @@ func _take_frame() -> int:
 		var sb: Array = tcp.get_data(state_bytes)
 		if sb[0] != OK: return -1
 		state = sb[1]
+		if keep_states: states.append(state)
 	else:
 		state = PackedByteArray()
 	var sound_bytes := hb.decode_u32(20)

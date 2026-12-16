@@ -52,6 +52,7 @@ uint8_t Machine::R8(uint32_t a) {
 
 void Machine::W8(uint32_t a, uint8_t v) {
   a &= 0xFFFFFF;
+  if (a - watch_base < watch_size) watch[(a - watch_base) >> 1] = 1;   // (THE MUSEUM: vlm_depth)
   if (a < kRamSize) ram[a] = v;
   else if (a >= 0xF03000 && a < 0xF04000) gpu[a - 0xF03000] = v;
   else if (a - kWideBase < wide.size()) wide[a - kWideBase] = v;

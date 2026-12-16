@@ -54,8 +54,9 @@ struct Link {
     return true;
   }
 
-  // The picture about to be presented (the renderer's target: the window), to the museum.
-  void Send(SDL_Renderer* ren) {
+  // The picture about to be presented (the renderer's target: the window), to the museum; state: the program's
+  // own state for the museum's 3D exhibits (exhibit.h SendFrame), null: none.
+  void Send(SDL_Renderer* ren, const void* state = nullptr, uint32_t state_bytes = 0) {
     if (!on) return;
     SDL_Surface* got = SDL_RenderReadPixels(ren, nullptr);
     if (got && got->format != SDL_PIXELFORMAT_RGBA32) {
@@ -64,7 +65,8 @@ struct Link {
       got = c;
     }
     if (!got) return;
-    exhibit::SendFrame(got->pixels, got->w, got->h, got->pitch, uint32_t((SDL_GetTicksNS() - frame_start) / 1000));
+    exhibit::SendFrame(got->pixels, got->w, got->h, got->pitch, uint32_t((SDL_GetTicksNS() - frame_start) / 1000),
+                       state, state_bytes);
     SDL_DestroySurface(got);
   }
 };

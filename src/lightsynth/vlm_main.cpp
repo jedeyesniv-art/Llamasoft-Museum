@@ -47,6 +47,7 @@
 #include "show_frames.h"   // (the macOS Lightshow: our frames to the launcher)
 #endif
 #include "../exhibit_link.h"   // (THE MUSEUM: this repo's addition)
+#include "vlm_depth.h"         // (THE MUSEUM)
 #include "platform.h"
 #include "controls.h"
 #include "crt.h"
@@ -205,7 +206,10 @@ void FeedLine(double fps) {
 int main(int argc, char** argv) {
   // THE MUSEUM (this repo's addition 2026-12-15, not in the original collection - keep it through a sync):
   // --exhibit=PORT: the museum (src/museum) is the display and the pad (src/exhibit_link.h).
+  // --exhibit-depth: each frame's live marks and the feedback's map go with the picture (vlm_depth: the museum
+  // stacks them in depth).
   int exhibit_port = 0;
+  bool exhibit_depth = false;
   exhibit::Link museum;
   std::string cart_path, wav, userdata, music_file;
   // --showcase: the Lightshow - no pad or keys (the window is in the background, but SDL reads pads anyway), no effect
@@ -245,6 +249,7 @@ int main(int argc, char** argv) {
     };
     if (a == "--headless") headless = true;
     else if (a.rfind("--exhibit=", 0) == 0) exhibit_port = std::atoi(a.c_str() + 10);
+    else if (a == "--exhibit-depth") exhibit_depth = true;
     else if (a == "--plain-blit=0") plain_blit = false;
     else if (a == "--from-launcher") from_launcher = true;
     else if (a == "--showcase") showcase = true;
@@ -352,6 +357,7 @@ int main(int argc, char** argv) {
     return 1;
   }
   if (native) std::fprintf(stderr, "loaded: the native engine\n");
+  if (native && ((exhibit_depth && museum.on) || std::getenv("VLM_DEPTHLOG"))) vlm_depth::Attach(&engine.Machine());   // (THE MUSEUM)
   if (native && test_aspect > 0) engine.SetWide(SideFor(test_aspect));   // (tests: headless widescreen)
 #ifdef VLM_WITH_EMULATOR
   if (!native) std::fprintf(stderr, "loaded: %.3f fps, %.0f Hz audio\n", host::Fps(), host::SampleRate());
@@ -512,7 +518,9 @@ int main(int argc, char** argv) {
                     (on(host::DOWN) ? vlm_pad::kDown : 0) | (on(host::LEFT) ? vlm_pad::kLeft : 0) |
                     (on(host::RIGHT) ? vlm_pad::kRight : 0));
       std::string why;
+      vlm_depth::Begin();   // (THE MUSEUM)
       if (!engine.Frame(&why)) std::fprintf(stderr, "native: %s\n", why.c_str());
+      vlm_depth::End(engine.Bank(), engine.Effect());
       if (std::getenv("VLM_DEBUG") && frame % 60 == 0) {
         vlm_machine::Machine& m = engine.Machine();
         std::fprintf(stderr, "f%d native: pixcon %08X piycon %08X px %08X py %08X mode %04X env a/b/c %04X %04X %04X\n",
@@ -859,7 +867,8 @@ int main(int argc, char** argv) {
 #ifndef _WIN32
     show_frames::Publish(ren);   // (the macOS Lightshow: none without --show-frames)
 #endif
-    museum.Send(ren);   // (THE MUSEUM)
+    museum.Send(ren, vlm_depth::Blob().data(), uint32_t(vlm_depth::Blob().size()));   // (THE MUSEUM)
+    vlm_depth::Clear();
     SDL_RenderPresent(ren);
   }
   if (tex) SDL_DestroyTexture(tex);

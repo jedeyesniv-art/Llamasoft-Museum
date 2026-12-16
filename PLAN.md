@@ -4,7 +4,8 @@
 - WHERE WE STOPPED (2026-12-16, commit bcfacc2, nothing pushed): the walk so far = 3D Labyrinth way in -> the first
   hall (Gridrunner wall, lawn, ten screens) -> Sheep in Space corridor -> the second room (Psychedelia wall, Batalyx
   Panopticon) -> the bedroom (Atari ST, ten disks). Every game has its Back menu. SPIKE 1 (the shared link) is done;
-  NEXT: SPIKE 2, the VLM in depth (below: "THE NEXT SPIKES"), then Neon as a cloud, then the held iPad / Vita. The
+  SPIKE 2 (the VLM in depth) WORKS, NOT COMMITTED, the owner to walk it: `vlm_depth.bat` with music playing on the PC
+  (below: "SPIKE 2"). NEXT: Neon as a cloud, then the held iPad / Vita. The
   owner's plan: the spikes on Fable, the rooms then built on Opus (the Jaguar hall: the VLM set piece, Tempest 2000 /
   3000 / TxK, Defender 2000 - their links work, none has a place in a room yet).
   Waiting on the owner's pad: the bedroom's disk box (take / put back), the three mouse-built disks (Super Gridrunner,
@@ -233,6 +234,32 @@
   NOT DONE: Neon (its own 10-minute build: with spike 3), the three older links (llamatron, sgr, tripatron keep their
   hand-made copies - they work), the tick's volume (these programs play at their own level; each has a volume.cpp
   Gain() to scale), a real pad plugged in while one of these runs (the ignore hint is untested with one).
+- SPIKE 2 (2026-12-16; works, the owner to walk it; not committed): THE VLM IN DEPTH. `vlm_depth.bat` = a stand of its
+  own (src/museum/vlm_depth.tscn / .gd: a dark floor, the stack, the flat picture beside it, the keys in the
+  script's head and on the screen), not a room yet. The room's part is src/museum/vlm_stack.gd + .gdshader (a node:
+  feed it the exhibit's states).
+  HOW: vlm.exe --exhibit-depth (src/lightsynth/vlm_depth.h / .cpp, THE MUSEUM marks in vlm_machine / vlm_frame /
+  vlm_main - keep through a sync) sends with each picture, for each VLM frame, (a) the pixels written AFTER the
+  feedback module - the live marks alone (Machine::W8 flags the writes to the screen being drawn; cleared when beta
+  runs), colour at full intensity + the intensity, the whole 384 x 384 canvas, and (b) the feedback's map of that
+  frame as numbers (new = L old + t, from beta's blit registers; its dimming; its window). The museum keeps 96
+  slices in a texture array and runs every later map on each (so nothing is resampled: sharper than the VLM's own
+  smear), all drawn in one mesh, oldest first. A slice's place: its distance from THE SEAT (9 m in front of the
+  plane) = seat x zoom^-gain + age x step, its size scaled by the same ratio - so FROM THE SEAT THE SHEETS LINE UP
+  INTO THE FLAT VLM'S PICTURE whatever the knobs say (checked in pictures against the flat one), and from anywhere
+  else the feedback has depth: zoomed in = towards the seat, zoomed out = away behind the plane, a turn = a twist.
+  WHAT THE 90 EFFECTS DO (looked at headless: VLM_DEPTHLOG=1 prints each frame's feedback): 48 are "straight" - no
+  zoom, no turn, only dimmer by 3 to 55 a frame and a move up / down; 34 zoom and / or turn (x0.54 to x3.3 a frame,
+  up to 168 degrees); 8 have no feedback at all (5-1, 7-9, 8-1..4, 8-7, 8-8: the picture cleared each frame). So zoom
+  alone gives most effects no depth: hence "depth per frame of age" (now 0.06 m; C / V). No effect draws before
+  its feedback. Three drew nothing to the test beat (3-1, 3-7, 8-5: they wait for a trigger or louder music?).
+  MEASURED: 120 fps at 4K on the stand, ~590 KB a slice over the link. vlm's smoke pictures SAME.
+  THE OWNER'S CALLS, after walking it: the two depths (zoom gain 1.0, age step 0.06 m), whether the picture's edges
+  stay cut (N: the canvas is 384 rows, the Jaguar showed 240 - there is more picture than anyone saw), the size
+  (8 x 6 m, the seat at 9 m), whether the 8 effects without feedback should leave a wake of their own.
+  OPEN: the music (vlm.exe listens to what the PC plays - in the hall that is the museum's own sound, every game
+  in it; a tune of the hall's own sent down the link would be steadier); the link's volume; sheets are flat
+  ("points for the bright pixels" not tried); no smoke check for the stand (it needs a window).
 - THE NEXT SPIKES (owner 2026-12-15: worked out on Fable, the rooms then built on Opus). Proposed order:
   1. THE LINK FOR EVERY PROGRAM: the pattern now copied in llamatron / sgr / tripatron (tick -> virtual pad -> pace ->
      read back -> SendFrame, hidden window) made ONE helper beside src/exhibit.* and src/exhibit_pad.h, then added to

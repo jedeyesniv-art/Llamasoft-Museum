@@ -38,6 +38,11 @@ class Machine : public vlm_params::Bus {
   std::vector<uint8_t> gpu = std::vector<uint8_t>(0x1000);     // GPU RAM, $F03000
   std::vector<uint8_t> wide;                                    // widescreen canvases, $400000 (SetGeometry)
 
+  // THE MUSEUM (this repo's addition 2026-12-16, not in the original collection - keep it through a sync): the
+  // pixels written to the canvas at watch_base (watch_size bytes; 0 = no watch), one flag each (vlm_depth).
+  uint32_t watch_base = 0, watch_size = 0;
+  std::vector<uint8_t> watch;
+
  private:
   void NewFxobj(uint32_t at);
   void Unpack(int bank);

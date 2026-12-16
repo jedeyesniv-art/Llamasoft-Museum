@@ -6,6 +6,7 @@
 #include "vlm_beta.h"
 #include "vlm_blit.h"
 #include "vlm_delta.h"
+#include "vlm_depth.h"   // (THE MUSEUM: this repo's addition)
 #include "vlm_epsilon.h"
 #include "vlm_gamma.h"
 #include "vlm_sigma.h"
@@ -34,7 +35,9 @@ bool RunModule(vlm_params::Bus& m, uint32_t fx, std::string* why) {
       in.screen_f44 = m.R32(kCscreen), in.screen_f54 = m.R32(kDrawScreen);
       in.read_byte = [&m](uint32_t a) { return m.R8(a); };
       m.W16(m.R32(m.R32(kInBuf) + 4), uint16_t(in.fx[0x98 / 4] >> 16));   // the scale, for the 68K
-      for (const vlm_beta::Blit& b : vlm_beta::Run(in)) vlm_blit::Execute(m, b);
+      const std::vector<vlm_beta::Blit> blits = vlm_beta::Run(in);
+      for (const vlm_beta::Blit& b : blits) vlm_blit::Execute(m, b);
+      vlm_depth::Feedback(blits);   // (THE MUSEUM)
       return true;
     }
     case 2:   // gamma

@@ -20,7 +20,7 @@ add_library(vlmnative STATIC ${LS_DIR}/vlm_cart.cpp ${LS_DIR}/vlm_beta.cpp ${LS_
             ${LS_DIR}/vlm_alpha.cpp ${LS_DIR}/vlm_delta.cpp ${LS_DIR}/vlm_sigma.cpp ${LS_DIR}/vlm_epsilon.cpp
             ${LS_DIR}/vlm_theta.cpp ${LS_DIR}/vlm_gamma.cpp ${LS_DIR}/vlm_fft.cpp ${LS_DIR}/vlm_machine.cpp
             ${LS_DIR}/vlm_picture.cpp ${LS_DIR}/vlm_pad.cpp ${LS_DIR}/vlm_engine.cpp ${LS_DIR}/vlm_blit.cpp
-            ${LS_DIR}/vlm_frame.cpp)
+            ${LS_DIR}/vlm_frame.cpp ${LS_DIR}/vlm_depth.cpp)
 target_include_directories(vlmnative PUBLIC ${LS_DIR})
 target_compile_definitions(vlmnative PUBLIC _CRT_SECURE_NO_WARNINGS _USE_MATH_DEFINES)
 add_executable(vlm WIN32 ${CMAKE_SOURCE_DIR}/src/exhibit.cpp ${LS_DIR}/vlm_main.cpp ${LS_DIR}/vlm_menu.cpp ${LS_DIR}/vlm_fx.cpp

@@ -1,0 +1,65 @@
+// The VLM in depth (vlm_stack.gd): every slice of the stack in one mesh, oldest first. A quad's corner is a corner
+// of the VLM's canvas; the slice's own map (every feedback since it was drawn) puts it where the VLM has it now, and
+// the map's zoom is turned into distance from the seat - with the slice's size changed to match, so that from the
+// seat every slice sits exactly where the flat VLM draws it.
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
+
+const int N = 96;                       // (vlm_stack.gd SLICES)
+uniform sampler2DArray slices : filter_nearest, repeat_disable;
+uniform float xf[768];                  // a quad: l00, l01, l10, l11, tx, ty, shade, layer (-1: none)
+uniform vec2 canvas = vec2(384.0);      // the canvas, pixels
+uniform vec2 origin = vec2(0.0);        // the screen's (0, 0) in it
+uniform vec4 view = vec4(24.0, 69.0, 326.0, 240.0);     // the picture's part of the screen (x, y, w, h)
+uniform vec4 window = vec4(0.0, 0.0, 384.0, 384.0);     // the feedback's window (x, y, w, h)
+uniform vec2 size = vec2(8.0, 6.0);     // the picture at the plane, metres
+uniform float seat = 9.0;               // the seat's distance from the plane
+uniform float depth_gain = 1.0;         // 0: flat; 1: the zoom is distance
+uniform float age_step = 0.0;           // metres further for each frame of age
+uniform float brightness = 1.0;
+uniform float black_hides = 0.0;        // marks drawn black hide what is behind them (as on the flat VLM)
+uniform bool clip_window = true;
+uniform bool view_only = true;
+
+varying flat float v_layer;
+varying flat float v_shade;
+varying flat float v_fade;
+varying vec2 v_q;
+varying vec2 v_v;
+
+void vertex() {
+	int quad = int(UV2.x + 0.5);
+	int j = quad * 8;
+	float age = float(N - 1 - quad);
+	v_layer = xf[j + 7];
+	v_shade = xf[j + 6];
+	vec2 p = UV * canvas - origin;
+	vec2 q = vec2(xf[j] * p.x + xf[j + 1] * p.y + xf[j + 4], xf[j + 2] * p.x + xf[j + 3] * p.y + xf[j + 5]);
+	float s = sqrt(abs(xf[j] * xf[j + 3] - xf[j + 1] * xf[j + 2]));
+	vec2 v = (q - view.xy) / view.zw - 0.5;
+	// how far from the seat, as a part of the seat's distance from the plane
+	float zr = pow(max(s, 0.0005), -depth_gain) + age_step * age / seat;
+	v_q = q;
+	v_v = v;
+	v_fade = smoothstep(float(N - 1), float(N - 10), age) * smoothstep(0.004, 0.02, zr);
+	if (v_layer < 0.0) {
+		VERTEX = vec3(0.0);
+	} else {
+		VERTEX = vec3(v.x * size.x * zr, -v.y * size.y * zr, seat * (1.0 - zr));
+	}
+}
+
+void fragment() {
+	if (v_layer < 0.0) discard;
+	vec4 t = texture(slices, vec3(UV, v_layer));
+	if (t.a == 0.0) discard;
+	if (clip_window && (v_q.x < window.x || v_q.y < window.y || v_q.x >= window.x + window.z || v_q.y >= window.y + window.w)) discard;
+	if (view_only && (abs(v_v.x) > 0.5 || abs(v_v.y) > 0.5)) discard;
+	float drawn = t.a * 255.0;
+	float now = clamp(drawn + v_shade, 0.0, 255.0);
+	// the Jaguar's colour: the colour at full intensity times the intensity (as numbers on the screen), then to light
+	vec3 c = pow(t.rgb * now / 255.0, vec3(2.2));
+	float a = drawn < 1.5 ? black_hides : smoothstep(0.0, 20.0, now);
+	ALBEDO = c * brightness;
+	ALPHA = a * v_fade;
+}
