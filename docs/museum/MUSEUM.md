@@ -283,6 +283,13 @@ Entries are in the order they were in PLAN.md (newest work mostly first), each a
   underfoot, strong at a low angle; and a glow in the colours of the dome's low ring on that side, more toward the
   edge. Cost: frame times at the stair top as before (median 10.4 ms; the zone's ~130 ms hitches were there before -
   the next look). Tests: --x=domelog (each effect's spread), main.gd's frame times on --quit-after ("frames: ...").
+  THE MIRROR (2026-12-16, owner: the floor's reflection "a pinched effect that spreads a smear of pixels from the
+  centre out to the edges"): that floor reflection was a guess - one flat picture read along each bounced ray, and a
+  glow by direction round the dome's middle, both smeared into spokes from the centre. Gone: the dome is now drawn a
+  second time upside down below the floor (vlm_stack.gd mirror; the same shader with MIRROR defined), only where the
+  plain is seen (plain.gdshader writes stencil 1, the mirror reads it, no depth test) - a true mirror, as sharp as the
+  sky, faint underfoot and strong at a low angle (mirror_gain 0.4). The plain is now a plain dark sheen. Same frame
+  times (median 8.3 ms at the stair top). --x=nomirror for the floor without it.
 - THE TEMPEST ZONE'S FRAME RATE (2026-12-16, owner: "around 30 fps" coming up the stairs, "90 tops" after). Measured
   (each part of the zone's frame, --x=prof; a test walk up the stairs, --x=climb, every frame over 40 ms logged):
   THE ARRIVAL: one ~150 ms frame as the zone switched on - the first track's WAV (160 s, ~30 MB) read in one frame

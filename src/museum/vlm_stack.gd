@@ -32,6 +32,12 @@ var dome_far := 180.0               # ... the furthest
 var dome_height := 0.65             # the dome's height for its width (1: a half sphere)
 var dome_lo := 0.0                  # the eased spread (log of the depth) - dome_spread()
 var dome_hi := 1.0
+# THE MIRROR (owner 2026-12-16: the floor's reflection "pinched ... a smear from the centre out" - the floor shader's
+# own guess at it): the dome drawn again, upside down below the floor, only where the floor is seen (its stencil:
+# plain.gdshader), fainter, the more the lower the angle - a true mirror, sharp. Set with dome before add_child.
+var mirror := false
+var mirror_instance: MeshInstance3D
+var mirror_mat: ShaderMaterial
 const DOME_GRID := Vector2i(24, 18) # a slice's sheet in cells (bent by the shader)
 
 var tex: Texture2DArray
@@ -82,11 +88,24 @@ func _ready() -> void:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	mesh.custom_aabb = AABB(Vector3(-200, -200, -400), Vector3(400, 400, 800))   # (the shader places them)
-	if dome: mesh.custom_aabb = AABB(Vector3(-dome_far, -1, -dome_far) * 1.1, Vector3(dome_far * 2.2, dome_far * 1.1, dome_far * 2.2))
+	if dome: mesh.custom_aabb = AABB(Vector3(-dome_far, -dome_far, -dome_far) * 1.1, Vector3(dome_far, dome_far, dome_far) * 2.2)   # (the mirror's below)
 	mesh_instance.mesh = mesh
 	mesh_instance.material_override = mat
 	mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mesh_instance)
+	if dome and mirror:
+		var sh := Shader.new()
+		var code := (mat.shader as Shader).code
+		code = code.replace("render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;",
+				"render_mode unshaded, cull_disabled, depth_draw_never, depth_test_disabled, blend_mix;\nstencil_mode read, compare_equal, 1;\n#define MIRROR")
+		sh.code = code
+		mirror_mat = ShaderMaterial.new()
+		mirror_mat.shader = sh
+		mirror_instance = MeshInstance3D.new()
+		mirror_instance.mesh = mesh
+		mirror_instance.material_override = mirror_mat
+		mirror_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mirror_instance)
 	_clear()
 	_push()
 
@@ -98,6 +117,12 @@ func _clear() -> void:
 		shades[i] = 0
 
 
+# A setting to the shader (and to the mirror's).
+func _param(name: StringName, value: Variant) -> void:
+	mat.set_shader_parameter(name, value)
+	if mirror_mat != null: mirror_mat.set_shader_parameter(name, value)
+
+
 # A new canvas size: the sheets' pictures made anew.
 func _canvas(w: int, h: int) -> void:
 	cw = w
@@ -107,7 +132,7 @@ func _canvas(w: int, h: int) -> void:
 	for i in SLICES: images.append(blank)
 	tex = Texture2DArray.new()
 	tex.create_from_images(images)
-	mat.set_shader_parameter("slices", tex)
+	_param("slices", tex)
 	_clear()
 
 
@@ -147,10 +172,10 @@ func feed(state: PackedByteArray) -> void:
 			"bank": state.decode_u8(at + 52), "effect": state.decode_u8(at + 53), "marks": state.decode_u32(at + 56),
 		}
 		var k := float(1 << skale)
-		mat.set_shader_parameter("canvas", Vector2(w, h))
-		mat.set_shader_parameter("origin", Vector2(state.decode_s16(at + 12), state.decode_s16(at + 14)))
-		mat.set_shader_parameter("view", Vector4(24.0 / k, (70.0 if skale > 0 else 69.0) / k, 326.0 / k, 240.0 / k))
-		mat.set_shader_parameter("window", Vector4(state.decode_s16(at + 44), state.decode_s16(at + 46),
+		_param("canvas", Vector2(w, h))
+		_param("origin", Vector2(state.decode_s16(at + 12), state.decode_s16(at + 14)))
+		_param("view", Vector4(24.0 / k, (70.0 if skale > 0 else 69.0) / k, 326.0 / k, 240.0 / k))
+		_param("window", Vector4(state.decode_s16(at + 44), state.decode_s16(at + 46),
 				state.decode_s16(at + 48), state.decode_s16(at + 50)))
 		_light(state, at + 64, w, h)
 		fed += 1
@@ -189,21 +214,21 @@ func _push() -> void:
 		xf[o + 6] = shades[layer]
 		xf[o + 7] = layer
 	if dome: _dome_spread()
-	mat.set_shader_parameter("xf", xf)
-	mat.set_shader_parameter("dome", dome)
-	mat.set_shader_parameter("dome_near", dome_near)
-	mat.set_shader_parameter("dome_far", dome_far)
-	mat.set_shader_parameter("dome_height", dome_height)
-	mat.set_shader_parameter("dome_lo", dome_lo)
-	mat.set_shader_parameter("dome_hi", dome_hi)
-	mat.set_shader_parameter("size", size)
-	mat.set_shader_parameter("seat", seat)
-	mat.set_shader_parameter("depth_gain", depth_gain)
-	mat.set_shader_parameter("age_step", age_step)
-	mat.set_shader_parameter("clip_window", clip_window)
-	mat.set_shader_parameter("view_only", view_only)
-	mat.set_shader_parameter("black_hides", black_hides)
-	mat.set_shader_parameter("brightness", brightness)
+	_param("xf", xf)
+	_param("dome", dome)
+	_param("dome_near", dome_near)
+	_param("dome_far", dome_far)
+	_param("dome_height", dome_height)
+	_param("dome_lo", dome_lo)
+	_param("dome_hi", dome_hi)
+	_param("size", size)
+	_param("seat", seat)
+	_param("depth_gain", depth_gain)
+	_param("age_step", age_step)
+	_param("clip_window", clip_window)
+	_param("view_only", view_only)
+	_param("black_hides", black_hides)
+	_param("brightness", brightness)
 
 
 # The dome's evening out: the live slices' depths (the shader's zr, as a log) - their 10th and 90th percentiles,

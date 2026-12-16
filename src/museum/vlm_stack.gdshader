@@ -26,6 +26,7 @@ uniform float dome_far = 180.0;
 uniform float dome_height = 0.65;
 uniform float dome_lo = 0.0;            // the depth (log zr) at the near shell ... at the far one
 uniform float dome_hi = 1.0;
+uniform float mirror_gain = 0.4;        // (MIRROR - vlm_stack.gd's mirror: the dome in the floor, this strong at a low angle)
 
 varying flat float v_layer;
 varying flat float v_shade;
@@ -59,6 +60,9 @@ void vertex() {
 		float theta = out_ * 1.5708;
 		float phi = atan(u.y, u.x);
 		VERTEX = r * vec3(sin(theta) * cos(phi), cos(theta) * dome_height, sin(theta) * sin(phi));
+#ifdef MIRROR
+		VERTEX.y = -VERTEX.y;   // (below the floor: the node is at the floor)
+#endif
 	} else {
 		VERTEX = vec3(v.x * size.x * zr, -v.y * size.y * zr, seat * (1.0 - zr));
 	}
@@ -77,4 +81,9 @@ void fragment() {
 	float a = drawn < 1.5 ? black_hides : smoothstep(0.0, 20.0, now);
 	ALBEDO = c * brightness;
 	ALPHA = a * v_fade;
+#ifdef MIRROR
+	// the floor's polish: weak looking down at one's feet, strong at a low angle (the ray's slope through the floor)
+	float slope = abs((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).y);
+	ALPHA *= mirror_gain * mix(0.08, 1.0, pow(1.0 - slope, 4.0));
+#endif
 }

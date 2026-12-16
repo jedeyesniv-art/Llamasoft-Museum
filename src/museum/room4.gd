@@ -230,9 +230,6 @@ func _build() -> void:
 	# (owner 2026-12-16: the VLM's dome in it, like fireworks reflected, and its light on it - plain.gdshader)
 	plain_mat = ShaderMaterial.new()
 	plain_mat.shader = load("res://plain.gdshader") as Shader
-	plain_mat.set_shader_parameter("picture", vlm.picture)
-	plain_mat.set_shader_parameter("dome_centre", Vector3(sx1 + DOME_AT, TOP, ez))
-	plain_mat.set_shader_parameter("dome_r", sqrt(stack.dome_near * stack.dome_far) if stack != null else 85.0)
 	var plain := plain_mat
 	var hole := hz + 0.2
 	var reach := 200.0   # (under the VLM's whole dome)
@@ -256,11 +253,13 @@ func _build_vlm() -> void:
 	# 144 x 108 m, 210 m off)
 	stack = VlmStack.new()
 	stack.dome = true
+	stack.mirror = not main.tries.has("nomirror")   # (the dome in the floor - vlm_stack.gd mirror, plain.gdshader)
 	stack.seat = 9.0
 	stack.age_step = 0.06
 	stack.position = Vector3(sx1 + DOME_AT, TOP, ez)
 	add_child(stack)
 	stack.mesh_instance.layers = LAYER
+	if stack.mirror_instance != null: stack.mirror_instance.layers = LAYER
 	vlm_lamp = _lamp(Vector3(stack.position.x, TOP + 30.0, stack.position.z), Color(0.6, 0.3, 1.0), 0.0, 260.0)
 	vlm_lamp.omni_attenuation = 0.8
 
