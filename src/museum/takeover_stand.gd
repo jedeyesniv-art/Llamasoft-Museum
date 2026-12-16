@@ -341,6 +341,7 @@ func _act(action: String) -> void:
 
 func _process(delta: float) -> void:
 	frame_count += 1
+	preload("res://museum_back.gd").test_leave(get_tree(), frame_count)   # (tests only: the museum's --x=standN)
 	for s in script_at:
 		if s[0] == frame_count: _act(s[1])
 	var pads := Input.get_connected_joypads()
@@ -362,7 +363,7 @@ func _process(delta: float) -> void:
 	if not hands_off:
 		if _pressed("esc", Input.is_key_pressed(KEY_ESCAPE)):
 			for b in booths: _stop(b)
-			get_tree().quit()
+			preload("res://museum_back.gd").leave(get_tree())   # (back to the museum when opened from its menu)
 			return
 		if _pressed("h", Input.is_key_pressed(KEY_H)): words.visible = not words.visible
 		key_in = _pressed("e", Input.is_key_pressed(KEY_E))

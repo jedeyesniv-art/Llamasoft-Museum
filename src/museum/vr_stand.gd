@@ -245,7 +245,7 @@ func _process(delta: float) -> void:
 	if not hands_off:
 		if _pressed("esc", Input.is_key_pressed(KEY_ESCAPE)):
 			exhibit.close()
-			get_tree().quit()
+			preload("res://museum_back.gd").leave(get_tree())   # (back to the museum when opened from its menu)
 			return
 		if _pressed("h", Input.is_key_pressed(KEY_H)): words.visible = not words.visible
 		for k in ["b", "v", "p", "g"]:

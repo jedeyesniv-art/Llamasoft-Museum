@@ -194,6 +194,7 @@ func _unhandled_input(e: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	frame_count += 1
+	preload("res://museum_back.gd").test_leave(get_tree(), frame_count)   # (tests only: the museum's --x=standN)
 	var pads := Input.get_connected_joypads()
 	var d: int = pads[0] if pads.size() > 0 and not hands_off else -1
 	var buttons := 0
@@ -247,7 +248,7 @@ func _process(delta: float) -> void:
 func _knobs(d: int) -> void:
 	if _pressed("esc", Input.is_key_pressed(KEY_ESCAPE)):
 		exhibit.close()
-		get_tree().quit()
+		preload("res://museum_back.gd").leave(get_tree())   # (back to the museum when opened from its menu)
 		return
 	var changed := false
 	var rate := 0.02

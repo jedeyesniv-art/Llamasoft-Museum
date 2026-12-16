@@ -13,8 +13,9 @@ Spikes worked out on Fable; THE ROOMS ARE NOW BUILT ON OPUS (owner's plan). Ever
 3D Labyrinth way in -> the first hall (Gridrunner VIC-20 wall, the Hover Bovver lawn, ten screens) -> the Sheep in
 Space corridor -> the second room, "Yak's Peruvian years" (Psychedelia wall, the Batalyx Panopticon) -> the bedroom
 (Atari ST, ten disks) -> up the stairs to the Tempest Zone (the VLM huge on T2K's music; the Jaguar with T2K Original;
-A: our Remaster on a curved 80" ultrawide - a block-out, 2026-12-16). Every game there has its Back menu. Each part's
-write-up: docs/museum/MUSEUM.md.
+A: our Remaster played on the floating sign - a block-out, 2026-12-16). Every game there has its Back menu; walking,
+Back / Esc = the museum's menu (warp to any room, the stands as test areas, options). Each part's write-up:
+docs/museum/MUSEUM.md.
 
 ### The spikes (each a stand: a .bat at the top + a *_stand.gd; NONE HAS A PLACE IN A ROOM YET)
     1  the shared link (src/exhibit_link.h, exhibit.gd)                    done

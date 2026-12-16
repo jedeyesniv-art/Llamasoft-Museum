@@ -8,7 +8,7 @@
 #
 # - THE WAY IN (labyrinth.gd): the museum begins inside 3D Labyrinth - the game itself, then its corridor in real
 #   3D and a door into the hall's back wall. Esc / Start skips it; a test that places the visitor has none.
-# Walk: left stick / WASD, look: right stick / mouse (the stick's up / down inverted: INVERT_LOOK - the owner's way;
+# Walk: left stick / WASD, look: right stick / mouse (the stick's up / down inverted: invert_pad - the owner's way;
 # an option once there are menus).
 # The wall - at its mark: A / E = pick up the pad (the hall's lights go down, the view drifts in to a seat). Playing:
 # click the right stick / Tab = the next seat (SEATS), click the left stick / E = put the pad down.
@@ -18,11 +18,13 @@
 # The house (the game's scene where the mower is borrowed) is a picture on the flowing wall beside the lawn: with
 # nobody mowing the game loops that scene there; while mowing, the view turns to it whenever the game goes there
 # (a mower lost, the next lawn).
-# F3 = the links' figures. Esc = leave.
+# F3 = the links' figures. Back (pad) / Esc = the museum's menu (museum_menu.gd: resume, warp to a room, the test
+# areas - the stands, their Esc back here - options, quit).
 # Tests (after "--"; with --quit-after or --shot no pad, key or mouse of the owner's is read):
 #   --wall=<retro8 id> --auto-play --play=N (screen N of the list played) --auto-lawn --seat=N --lawn-view=N --pos=x,z[,yaw]
 #   --auto-intro (the way in walked by itself) --x=nointro
 #   --shot=<file.png> --shot-frame=N --quit-after=N --userdata=<dir> --x=noroom,noloops,allfilms,lawnawake,...
+#   --x=menu (the menu open), menuN (on its Nth page), warpN (to the Nth warp place), standN (the Nth stand, back by itself)
 extends Node3D
 
 # (loaded by path: the project runs without Godot's editor ever having indexed it)
@@ -33,6 +35,7 @@ const Labyrinth := preload("res://labyrinth.gd")
 const Room2 := preload("res://room2.gd")
 const Room3 := preload("res://room3.gd")
 const Room4 := preload("res://room4.gd")
+const MuseumMenu := preload("res://museum_menu.gd")
 
 const WALL_PORT := 47800
 const WALL_VERSIONS_PORT := 47810   # the wall's versions' links: this + their place in WALL_GAMES
@@ -65,7 +68,6 @@ const ENTER_AT := Vector3(0, 0, HALL_L / 2.0 - 4.5)   # where the way in leaves 
 const WAIT_USEC := 6500         # how long a frame waits for its picture before showing the last one
 const GRID_X := 4               # the screen's light: one lamp per cell of the picture
 const GRID_Y := 3
-const INVERT_LOOK := true       # the pad's look up / down (owner 2026-12-15: "I play invert")
 
 enum Play { NONE, SCREEN, LAWN }
 # THE MUSEUM IN PARTS (owner 2026-12-16: "only the room we're in has the videos / machines / sound playing, everything
@@ -187,6 +189,9 @@ var lawn_hud_region: AtlasTexture
 var floor_material: ShaderMaterial
 var frame_count := 0
 var show_stats := false
+var invert_pad := true              # the pad's look up / down (owner 2026-12-15: "I play invert"; the menu's Options)
+var invert_mouse := false
+var menu: MuseumMenu                # Back / Esc while walking (museum_menu.gd)
 var notice := ""                    # a line for the visitor, until notice_until
 var notice_until := 0.0
 
@@ -317,7 +322,21 @@ func _ready() -> void:
 		mi.position = Vector3(-12.6 + (i % 6) * 5.04, 2.0 + (i / 6) * 3.3, -8.0)
 		add_child(mi)
 	_build_player()
+	if Engine.has_meta("museum_return"):   # (back from a stand: the visitor where they left)
+		var r: Array = Engine.get_meta("museum_return")
+		Engine.remove_meta("museum_return")
+		print("museum: back from a stand at %.1f, %.1f" % [r[0].x, r[0].z])
+		player_pos = r[0]
+		yaw = r[1]
+		pitch = r[2]
+		pos_given = true
 	_build_hud()
+	var menu_layer := CanvasLayer.new()
+	menu_layer.layer = 10
+	add_child(menu_layer)
+	menu = MuseumMenu.new()
+	menu_layer.add_child(menu)
+	menu.setup(self, userdata if userdata != "" else ProjectSettings.globalize_path("res://").path_join("../../userdata/museum").simplify_path())
 	# the way in: unless a test put the visitor somewhere (--x=nointro: never)
 	lab = Labyrinth.new()
 	lab.position = Vector3(0, 0, HALL_L / 2.0 + 0.4)
@@ -1574,6 +1593,60 @@ func _place_camera(delta: float) -> void:
 
 # May the visitor stand at p: the hall, the Sheep in Space corridor (where a head fits under its vault), the
 # second room's places.
+# A game or a room's thing has the pad (its Back is the game's): the museum's menu does not open.
+func _pad_ours() -> bool:
+	return lab.active() or play != Play.NONE or room2.busy() or room3.busy() or room4.busy()
+
+
+# The text's size (the menu's Options): the prompt and the stats line.
+func set_text_scale(k: float) -> void:
+	k *= maxf(1.0, get_viewport().get_visible_rect().size.y / 1080.0)   # (the window's height: 4K reads as 1080p)
+	prompt.add_theme_font_size_override("font_size", int(22 * k))
+	stats.add_theme_font_size_override("font_size", int(16 * k))
+
+
+# The menu's "Warp to a room" (for testing): [name, the feet, yaw, pitch] for every part of the museum.
+func warp_places() -> Array:
+	var w: Vector3 = wall_screen.spot()
+	var vault_end := -HALL_L / 2 - VAULT_L
+	return [
+		["The hall, as you come in", ENTER_AT, 0.0, 0.0],
+		["The hall: the Gridrunner wall", Vector3(w.x, 0, w.z), 0.0, 0.1],
+		["The hall: the Hover Bovver lawn", LAWN_AT + Vector3(0, 0, 5.0), 0.0, -0.2],
+		["The Sheep in Space corridor", Vector3(VAULT_X, 0, -HALL_L / 2 - VAULT_L / 2.0), 0.0, 0.0],
+		["The second room", Vector3(VAULT_X, 0, vault_end - 2.5), _yaw_to(Vector3(VAULT_X, 0, vault_end - 2.5), room2.middle), 0.0],
+		["The second room: the Batalyx Panopticon", Vector3(room2.middle.x, 0, room2.middle.z + 5.0), 0.0, 0.0],
+		["The bedroom", Vector3(room3.door_x, 0, room3.z0 + 1.0), PI, -0.1],
+		["The Tempest Zone: the foot of the stairs", Vector3(room4.sx0 - 1.2, 0, room4.ez), -PI / 2.0, 0.2],
+		["The Tempest Zone: the top of the stairs", Vector3(room4.sx1 + 1.0, room4.TOP, room4.ez), -PI / 2.0, 0.05],
+		["The Tempest Zone: the Jaguar", room4.spot, -PI / 2.0, 0.0],
+	]
+
+
+# The yaw that looks from a to b.
+func _yaw_to(a: Vector3, b: Vector3) -> float:
+	return atan2(-(b.x - a.x), -(b.z - a.z))
+
+
+func warp_to(place: Array) -> void:
+	player_pos = place[1]
+	yaw = place[2]
+	pitch = place[3]
+	zone = _zone_of(player_pos)   # (straight into its part: no fade)
+	zone_next = zone
+	for z in zone_k.size(): zone_k[z] = 1.0 if z == zone else 0.0
+	camera.position = player_pos + Vector3(0, EYE, 0)
+	camera.rotation = Vector3(pitch, yaw, 0)
+	_begin_move(0.01)
+	_say(place[0], 2.0)
+
+
+# The menu's "Test areas": a stand's own scene; its Esc comes back here, to this place (museum_back.gd).
+func go_stand(scene: String) -> void:
+	Engine.set_meta("museum_return", [player_pos, yaw, pitch])
+	get_tree().change_scene_to_file.call_deferred(scene)   # (after this frame: the swap takes the museum out of the scene at once)
+
+
 # Which part of the museum the visitor is in (enum Zone); a new one holds ZONE_SETTLE seconds before the switch.
 func _zone_of(p: Vector3) -> Zone:
 	if room4 != null and room4.stairs_or_up(p): return Zone.TEMPEST
@@ -1671,12 +1744,13 @@ func _pressed(name: String, now: bool) -> bool:
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		yaw -= e.relative.x * 0.0022
-		pitch = clampf(pitch - e.relative.y * 0.0022, -1.4, 1.4)
+		pitch = clampf(pitch - e.relative.y * 0.0022 * (-1.0 if invert_mouse else 1.0), -1.4, 1.4)
 	elif e is InputEventKey and e.pressed and not e.echo:
 		if e.keycode == KEY_ESCAPE:
 			if lab.active(): lab.skip()   # (the way in skipped: straight into the hall)
 			elif play != Play.NONE: _set_play(Play.NONE)
-			else: get_tree().quit()
+			elif menu.is_open: menu.back()
+			elif not _pad_ours(): menu.open()
 		elif e.keycode == KEY_F3:
 			show_stats = not show_stats
 		elif e.keycode == KEY_F11:
@@ -1684,13 +1758,13 @@ func _unhandled_input(e: InputEvent) -> void:
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
 
 
-# The right stick's look (up / down the owner's way round when INVERT_LOOK).
+# The right stick's look (up / down the owner's way round when invert_pad: the menu's Options).
 func _look(d: int, delta: float) -> void:
 	if d < 0: return
 	var look := Vector2(Input.get_joy_axis(d, JOY_AXIS_RIGHT_X), Input.get_joy_axis(d, JOY_AXIS_RIGHT_Y))
 	if look.length() < 0.15: return
 	yaw -= look.x * 2.4 * delta
-	pitch = clampf(pitch + look.y * 1.8 * delta * (1.0 if INVERT_LOOK else -1.0), -1.4, 1.4)
+	pitch = clampf(pitch + look.y * 1.8 * delta * (1.0 if invert_pad else -1.0), -1.4, 1.4)
 
 
 func _walk(delta: float) -> void:
@@ -1699,6 +1773,13 @@ func _walk(delta: float) -> void:
 		return
 	var pads := Input.get_connected_joypads()
 	var d: int = pads[0] if pads.size() > 0 else -1
+	if menu.is_open:   # (the museum's menu has the pad: nobody walks)
+		menu.update(d)
+		prompt.text = ""
+		return
+	if _pressed("menu", (d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_BACK))) and not _pad_ours() and play == Play.NONE:
+		menu.open()
+		return
 	var showing := Time.get_ticks_msec() / 1000.0 < notice_until
 	var use := _pressed("e", Input.is_key_pressed(KEY_E))
 	# the sticks' clicks are the museum's while a game is played (owner 2026-12-15): right = the view, left = the pad down
@@ -1834,6 +1915,17 @@ func _process(delta: float) -> void:
 		_exchange(delta)
 		_way_in_view()
 		return
+	for x in tries:   # (tests: --x=menu the museum's menu open, menuN on its Nth page; warpN to the menu's Nth place)
+		if x.begins_with("warp") and frame_count == 30:
+			var place: Array = warp_places()[int(x.substr(4))]
+			warp_to(place)
+			print("warp: %s - %s, may walk there: %s" % [place[0], Zone.keys()[zone], str(_allowed(player_pos))])
+		if x.begins_with("menu") and frame_count == 60:
+			menu.open()
+			if x.length() > 4: menu._do(int(x.substr(4)))
+		if x.begins_with("stand") and frame_count == 90 and not Engine.has_meta("museum_was_away"):
+			Engine.set_meta("museum_was_away", true)
+			go_stand(MuseumMenu.STANDS[int(x.substr(5))][1])
 	if tries.has("walldump") and frame_count % 150 == 0 and wall.pic_w > 0:   # (tests: the wall game's own picture, to measure its crop)
 		wall.picture_image.save_png(userdata.path_join("walldump_%s_%05d.png" % [wall_screen.game_id, frame_count]))
 	if tries.has("nextver") and frame_count in [200, 500]:   # (tests: X on the mark the visitor stands on)

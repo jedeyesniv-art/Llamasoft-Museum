@@ -234,6 +234,18 @@ Entries are in the order they were in PLAN.md (newest work mostly first), each a
   come is taken (the game works while the museum draws): 109 fps on average, the picture at most one museum frame
   later. A smaller window (1536 x 648) gained nothing. --x=t2kwait: the old way. Next if needed: the picture through
   shared GPU memory instead of a read back and a TCP copy (PLAN.md "Not yet").
+- THE MUSEUM'S MENU (2026-12-16, owner: "a back menu with options"; src/museum/museum_menu.gd): Back on the pad or
+  Esc while walking (not while a game or a room's thing has the pad: their Back stays theirs). Up / down, left / right
+  to change, A to do, B / Esc back. RESUME. WARP TO A ROOM (for testing; main.gd warp_places): the hall's way in, the
+  Gridrunner wall, the lawn, the Sheep corridor, the second room, the Panopticon, the bedroom, the stairs' foot, the
+  stairs' top, the Jaguar - straight into that part (no fade). TEST AREAS: the stands - the iPad, Neon as a cloud, the
+  holodeck (Polybius needs Steam running), the VLM in depth - each its own scene; Esc there comes back to the museum
+  where the visitor left (museum_back.gd; started from its .bat a stand quits as before). The museum's programs close
+  on the way out and start again on the way back. OPTIONS, kept in <userdata>/museum_settings.cfg: windowed /
+  fullscreen, the window's size (1280 x 720 to 3840 x 2160), the 3D resolution (50-100%: the picture drawn smaller and
+  scaled), the pad's and the mouse's look up / down (the pad inverted by default: the owner's way), the text size
+  (75-200%, and scaled with the window's height above 1080), the stats line. QUIT. Tests: --x=menu, menuN, warpN,
+  standN (the stand leaves by itself after 200 frames).
 - THE MUSEUM'S MODELS (owner 2026-12-15: "models of all the main systems in the museum ... accurate but low poly
   versions of these from reference"): THE WORKFLOW - the owner downloads a reference (.glb, Sketchfab: CC BY is
   fine, NC / ND / Standard / Editorial are not) into Museum\models\src\; Blender 5.3 (installed) run without its
