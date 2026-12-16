@@ -590,7 +590,9 @@ func _play(on: bool) -> void:
 
 # ------------------------------------------------------------------------------------------------- every frame
 
-func update(delta: float, p: Vector3, pad: Array, hz: float, active := true) -> void:
+# active: the zone's part is the museum's (or fading out: the VLM and the music go with it); in_part: the visitor is in
+# it - the games run only then (owner 2026-12-16: "as soon as we leave a room those games should stop").
+func update(delta: float, p: Vector3, pad: Array, hz: float, active := true, in_part := true) -> void:
 	frames += 1
 	_tests()
 	here = contains(p)
@@ -600,17 +602,21 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, active := true) -> 
 	door_k = move_toward(door_k, 1.0 if near_door else 0.0, delta * 1.6)
 	out_door.rotation.y = -PI / 2.0 + lerpf(0.32, 1.65, smoothstep(0.0, 1.0, door_k))
 	# the programs: on only while this is the museum's running part (main.gd zones: from the stairs up)
+	if active and not in_part and not t2k.asleep:   # (left: the games off at once; they're silent unless played)
+		t2k.sleep()
+		for c in carts:
+			if not c.asleep: c.sleep()
 	if active:
 		var tw := Time.get_ticks_usec()
-		if t2k.asleep:
+		if t2k.asleep and in_part:
 			t2k.wake()
 			if main.tries.has("prof"): print("prof: t2k wake %.1f ms" % ((Time.get_ticks_usec() - tw) / 1000.0))
 		tw = Time.get_ticks_usec()
 		if vlm.asleep and tracks.size() > 0:
 			vlm.wake()
 			if main.tries.has("prof"): print("prof: vlm wake %.1f ms" % ((Time.get_ticks_usec() - tw) / 1000.0))
-	elif not t2k.asleep:
-		t2k.sleep()
+	elif not t2k.asleep or not vlm.asleep:
+		if not t2k.asleep: t2k.sleep()
 		vlm.sleep()
 		for c in carts:
 			if not c.asleep: c.sleep()

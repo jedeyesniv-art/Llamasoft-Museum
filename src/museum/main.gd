@@ -1480,7 +1480,7 @@ func _exchange(delta: float) -> void:
 	room2.update(delta, player_pos, yaw, pitch, _wall_pad(d), hz)
 	room3.update(delta, player_pos, yaw, pitch, _wall_pad(d), hz)
 	room4.fade = zone_k[Zone.TEMPEST]
-	room4.update(delta, player_pos, _wall_pad(d), hz, zone == Zone.TEMPEST or zone_k[Zone.TEMPEST] > 0.0)
+	room4.update(delta, player_pos, _wall_pad(d), hz, zone == Zone.TEMPEST or zone_k[Zone.TEMPEST] > 0.0, zone == Zone.TEMPEST)
 	room5.update(delta, player_pos, _wall_pad(d), hz, zone, [zone_k[Zone.TUBE], zone_k[Zone.POCKET], zone_k[Zone.GRID]])
 	room6.update(delta, player_pos, _wall_pad(d), hz, zone, zone_k[Zone.NEON])
 	_hide_hall(zone >= Zone.ST)
@@ -1987,8 +1987,9 @@ func _walk(delta: float) -> void:
 		prompt.text = room4.prompt
 		prompt.modulate.a = 1.0
 		return
-	if play == Play.NONE and room6.busy():   # (Space Giraffe: L3 / E back)
+	if play == Play.NONE and room6.busy():   # (Space Giraffe: L3 / E back; R3 / Tab another view)
 		if left_click or use: room6.put_down()
+		elif right_click: room6.next_view()
 		prompt.text = room6.prompt
 		prompt.modulate.a = 1.0
 		return
@@ -2120,6 +2121,18 @@ func _process(delta: float) -> void:
 			if l is DirectionalLight3D: continue
 			var at: Vector3 = (l as Node3D).global_position
 			print("light %s %s at %.1f %.1f %.1f: part %s, its floor's part %s, energy %.2f" % [l.get_class(), l.name, at.x, at.y, at.z, ["HALL", "ROOM2", "ST", "TEMPEST", "TUBE", "POCKET", "GRID"][_light_part(l)], ["HALL", "ROOM2", "ST", "TEMPEST", "TUBE", "POCKET", "GRID"][_zone_of(Vector3(at.x, room4.TOP if (l as Node).get_parent() == room4 or room4.is_ancestor_of(l) else 0.0, at.z))], l.light_energy])
+	if tries.has("walkdown") and frame_count >= 200 and room5 != null:   # (tests: the long room to the Gridrunner++ room, then the catwalk; who's awake)
+		if frame_count == 200: player_pos = Vector3(room5.p0 + 1.0, 0, room5.ez)
+		var door := Vector3(room6.cx, 0, room5.ez + room5.ROOM_G.z / 2.0 - 0.6)
+		if player_pos.x < door.x - 0.05: player_pos.x = minf(player_pos.x + 0.05, door.x)
+		elif player_pos.z < room6.c0 + 6.0: player_pos.z += 0.05
+		if frame_count % 120 == 0:
+			var awake := []
+			for g in room5.games: if not (g["ex"] as Exhibit).asleep: awake.append(g["name"])
+			if not room5.vlm2.asleep: awake.append("VLM2")
+			if not room6.neon.asleep: awake.append("Neon")
+			if not room6.sg.asleep: awake.append("SG")
+			print("walkdown: frame %d at %.1f,%.1f zone %d awake %s" % [frame_count, player_pos.x, player_pos.z, zone, awake])
 	if tries.has("reclimb") and frame_count == 1000: player_pos = warp_places()[7][1]   # (tests: back to the stairs' foot, and up again)
 	if tries.has("climb") and frame_count >= 300 and room4 != null and player_pos.x < room4.sx1 + 30.0:   # (tests: up the stairs, on to the plain, at a walk)
 		player_pos.x += 1.5 * delta

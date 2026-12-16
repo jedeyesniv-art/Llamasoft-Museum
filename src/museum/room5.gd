@@ -577,12 +577,13 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 			vlm_effect = e
 		if vlm2.pic_w > 0: wall_mat.set_shader_parameter("gain", 1.0)
 		if frames % 6 == 0 and vlm2.picture_image != null and vlm2.pic_w > 0: _tint()
-	# the games: each on while its part is (or fading out), silent but while it's played
+	# the games: each on only while the visitor is in its part (owner 2026-12-16: "as soon as we leave a room those games
+	# should stop"; silent but while played, so no fade to wait for)
 	for i in games.size():
 		var g := games[i]
 		var ex: Exhibit = g["ex"]
 		var fade: float = fades[int(g["part"]) - TUBE]
-		var on: bool = g["ok"] and (zone == int(g["part"]) or fade > 0.0)
+		var on: bool = g["ok"] and zone == int(g["part"])
 		if on and ex.asleep: ex.wake()
 		elif not on and not ex.asleep:
 			ex.sleep()

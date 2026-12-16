@@ -25,10 +25,15 @@ const CAT_L := 30.0                   # the catwalk: long, wide, its rails' heig
 const CAT_W := 1.6
 const RAIL_H := 1.05
 const ROOM := Vector3(5.0, 3.0, 9.0)  # the Space Giraffe room: across (x), high, along (z)
-const TV := Vector2(1.0, 0.5625)      # 16:9 (~45")
+const TV := Vector2(1.25, 0.703125)   # 16:9 (~57"; owner 2026-12-16: 25% bigger)
 const TV_Y := 1.05                    # the glass's middle
-# where one plays from: [its name, metres back from the glass, the eye's height]
-const SPOTS := [["the back of the room", 7.2, 1.7], ["the armchair", 3.6, 1.15], ["the cushion", 1.9, 0.9]]
+# where one plays from: [its name, metres back from the glass, the eye's height] (owner 2026-12-16: the sofa 30%
+# closer - 3.6 m to 2.5 - and between it and the screen, where the cushion is)
+const SPOTS := [["the back of the room", 7.2, 1.7], ["the sofa", 2.52, 1.15], ["the cushion", 1.3, 0.9]]
+# While played, R3 (Tab) goes round the views (owner 2026-12-16): the spots, then up close - the screen with a rim of
+# Neon (10% of the view's width each side), then the screen alone (Neon off: its program asleep, to save power).
+const CLOSE_RIM := 0.1
+const VIEWS := 5                      # SPOTS' 3, the rim, the screen alone
 const GROW := 2.5                     # seconds: Neon out of the screen, and back into it
 const VOID_SEAT := 22.0               # metres: the void's Neon from its eye (the catwalk's middle)
 const PLAY_SEAT := 14.0               # ... the played one's, from the visitor's eye
@@ -288,7 +293,7 @@ func _build_room() -> void:
 	add_child(glass)
 	if not sg_ok: _label("SPACE GIRAFFE\n\nnot here yet:\n" + sg_missing, tv_at + Vector3(0, 0, -0.03), PI, 28)
 	_label("SPACE GIRAFFE  (Xbox 360, 2007)", Vector3(cx, 0.3, s1 - 0.47), PI, 30)
-	# the armchair, the cushion: the near spots
+	# the sofa (an armchair for now), the cushion: the near spots
 	var cloth := _mat(Color(0.28, 0.12, 0.3), 0.95)
 	var a := _spot_z(1)
 	_slab(Vector3(cx - 0.45, 0, a - 0.05), Vector3(cx + 0.45, 0.45, a + 0.65), cloth)
@@ -341,8 +346,7 @@ func _place_void() -> void:
 # The played one's: its eye the visitor's, the pivot at the TV - grown out of it (pivot scale 0 .. 1).
 func _place_play() -> void:
 	placed_play = true
-	var s: Array = SPOTS[spot]
-	var eye := Vector3(tv_at.x, float(s[2]), _spot_z(spot))
+	var eye: Vector3 = pose()[0]
 	pivot.position = tv_at
 	pivot.scale = Vector3.ONE * 0.001
 	cloud.seat = PLAY_SEAT
@@ -385,17 +389,44 @@ func busy() -> bool:
 
 
 func pose() -> Array:
+	if spot >= SPOTS.size():   # (up close: the screen filling the view's width, less the rim; eye level with it)
+		var fill := 1.0 - 2.0 * CLOSE_RIM if spot == SPOTS.size() else 1.0
+		return [Vector3(tv_at.x, TV_Y, tv_at.z - _width_distance(fill)), PI, 0.0]
 	var s: Array = SPOTS[spot]
 	var d: float = s[1]
 	var eye_y: float = s[2]
 	return [Vector3(tv_at.x, eye_y, _spot_z(spot)), PI, -atan2(eye_y - TV_Y, d)]
 
 
+# How far from the glass the TV takes `fill` of the view's width (or its whole height, in a narrow view).
+func _width_distance(fill: float) -> float:
+	var cam: Camera3D = main.camera
+	var t := tan(deg_to_rad(cam.fov) / 2.0)
+	var vs: Vector2 = main.get_viewport().get_visible_rect().size
+	var aspect := vs.x / maxf(1.0, vs.y)
+	return maxf(TV.x / (2.0 * fill * t * aspect), TV.y / (2.0 * t))
+
+
+# R3 (Tab) while played: the next view (main.gd).
+func next_view() -> void:
+	if not played: return
+	spot = (spot + 1) % VIEWS
+	_place_play()
+	grow = minf(grow, 1.0)
+	main._say("Space Giraffe: " + view_name(), 2.0)
+	main._begin_move(0.8)
+
+
+func view_name() -> String:
+	if spot < SPOTS.size(): return "from " + SPOTS[spot][0]
+	return "up close, a rim of Neon" if spot == SPOTS.size() else "the screen alone (Neon off)"
+
+
 func _in_room(p: Vector3) -> bool:
 	return p.z > c1 + WALL and p.z < s1 and absf(p.x - cx) < ROOM.x / 2.0
 
 
-# The spot nearest where one stands (the back of the room, the armchair, the cushion).
+# The spot nearest where one stands (the back of the room, the sofa, the cushion).
 func _nearest_spot(p: Vector3) -> int:
 	var best := 0
 	for i in SPOTS.size():
@@ -446,8 +477,8 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 	if played and not here: _play(false)
 	var buttons: int = pad[0]
 	var still := [0, 0, 0, 0, 0, 0]
-	# Neon: on from the Gridrunner++ room (its door looks out over the void) and here
-	var neon_on := neon_ok and (near or fade > 0.0)
+	# Neon: on from the Gridrunner++ room (its door looks out over the void) and here - but not behind the screen alone
+	var neon_on := neon_ok and (near or fade > 0.0) and not (played and spot == VIEWS - 1)
 	if neon_on and neon.asleep: neon.wake()
 	elif not neon_on and not neon.asleep: neon.sleep()
 	if not neon.asleep:
@@ -459,8 +490,9 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 		for s in neon.states: cloud.feed(s)
 		neon.states.clear()
 		if neon.lost: neon.lost = false
-	# Space Giraffe: on with Neon (Steam takes its time: started from the Gridrunner++ room), silent but played
-	var sg_on := sg_ok and sg_allowed and (near or fade > 0.0)
+	# Space Giraffe: on from the catwalk (owner 2026-12-16: not from the Gridrunner++ room - Steam's "launching" note
+	# came up there, too soon; the catwalk's walk gives Steam its time), off at once when left
+	var sg_on := sg_ok and sg_allowed and here
 	if sg_on and sg.asleep: sg.wake()
 	elif not sg_on and not sg.asleep:
 		sg.sleep()
@@ -496,7 +528,7 @@ func _moods(delta: float, p: Vector3, near: bool) -> void:
 		cloud.tint = cloud.tint.lerp(tint_target, minf(1.0, delta * 2.0))
 		cloud.saturation = 1.0
 		cloud.brightness = PLAY_BRIGHT * e
-		cloud.visible = e > 0.002
+		cloud.visible = e > 0.002 and not neon.asleep
 	else:
 		var want := 1.0 if near and not _in_room(p) else 0.0
 		void_k = move_toward(void_k, want, delta)
@@ -525,12 +557,12 @@ func _sg_colour() -> Color:
 func _prompt(p: Vector3) -> void:
 	prompt = ""
 	if played:
-		prompt = "Space Giraffe (from %s)      Click the left stick (E): back" % SPOTS[spot][0]
+		prompt = "Space Giraffe (%s)      Click the right stick (Tab): another view      Click the left stick (E): back" % view_name()
 	elif _in_room(p):
 		if not sg_ok: prompt = "Space Giraffe: not here yet - " + sg_missing
 		elif not sg_allowed: prompt = "Space Giraffe: not started in a scripted run (--x=sg starts it)"
 		elif sg.pic_w <= 0: prompt = "Space Giraffe: starting (Steam)..."
-		else: prompt = "Space Giraffe on the Xbox 360      A (E, or a click): play it from %s      (nearer: the armchair, the cushion)" % SPOTS[_nearest_spot(p)][0]
+		else: prompt = "Space Giraffe on the Xbox 360      A (E, or a click): play it from %s      (nearer: the sofa, the cushion)" % SPOTS[_nearest_spot(p)][0]
 
 
 func _tests() -> void:
@@ -548,6 +580,9 @@ func _tests() -> void:
 			tv_mat.no_depth_test = true
 			main._begin_move(1.2)
 	if main.tries.has("neonback") and frames == 900: _play(false)   # (... and sucked back in)
+	for v in range(1, VIEWS):   # (tests: --x=neonplay,viewN - R3 pressed N times, at frame 700)
+		if main.tries.has("view%d" % v) and frames == 700:
+			for k in v: next_view()
 	if main.tries.has("allard") and frames >= 300 and frames < 380:   # (tests: walked in through the door: the flash)
 		main.player_pos = Vector3(cx, 0, c1 - 1.0 + (frames - 300) * 0.03)
 		main.yaw = PI

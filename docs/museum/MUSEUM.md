@@ -912,3 +912,13 @@ Entries are in the order they were in PLAN.md (newest work mostly first), each a
 - Still to come: the music / loops made on a player's PC from their own files (a first-run step); the museum
   exported for a release (museum\museum.exe); the master volume (Godot takes none yet).
 
+## GAMES OFF AS SOON AS ONE LEAVES; SPACE GIRAFFE'S VIEWS (2026-12-16, owner)
+- A game runs only while the visitor is in its room's part (room4 in_part: T2K and the cartridges; room5: T3K, Deflex,
+  Hover Bovver 2, Gridrunner++): off at once on leaving, not after the sound's fade (they're silent unless played).
+  The VLMs and the music still fade. --x=walkdown (the long room to the catwalk, who's awake logged): Deflex and HB2
+  off on entering the Gridrunner++ room, Gridrunner++ off on the catwalk.
+- Space Giraffe starts only from the catwalk (was: from the Gridrunner++ room - Steam's "launching" note came up there).
+- Its TV 25% bigger (1.25 m: ~57"); the armchair ("the sofa") 30% nearer (2.52 m), the cushion between it and the
+  screen (1.3 m). Played, R3 (Tab) goes round five views: the back of the room, the sofa, the cushion, up close with a
+  rim of Neon (10% of the view's width each side), the screen alone (Neon's program asleep). --x=neonplay,viewN.
+
