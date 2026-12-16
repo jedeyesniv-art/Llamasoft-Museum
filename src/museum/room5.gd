@@ -29,11 +29,12 @@ const TUBE_CY := 1.0                 # its middle's height (the floor a chord: 3
 const TUBE_L := 30.0                 # its length
 const LANDING := 0.8                 # from the stairs' foot to the tunnel
 const ROOM_T := Vector3(5.0, 2.6, 5.0)     # the T3K room: x, height, z
-const ROOM_P := Vector3(20.0, 4.0, 8.0)    # the long room (2:5, the doors at its narrow ends)
+const ROOM_P := Vector3(20.0, 4.5, 8.0)    # the long room (2:5, the doors at its narrow ends)
 const ROOM_G := Vector3(12.0, 7.0, 14.0)   # the Gridrunner++ room
 const DOOR := Vector2(1.4, 2.2)      # a doorway: width, height
 const WALL := 0.2
 const CATWALK_DOOR := 2.2                  # the Gridrunner++ room's south door (to the catwalk, room6.gd): this far from its west wall
+const GRID_Y := 3.4                  # its middle's height
 const GRID_SCREEN := Vector2(8.0, 4.5)     # Gridrunner++'s wall: 16:9; in portrait its middle 3:4 shows
 const T3K_TV := Vector2(0.93, 0.52)  # a 42" 16:9 TV (the Jaguar's is a 24" 4:3)
 const TUBE_EFFECT := 51             # VLM2's effect on the walls (owner 2026-12-16, chosen playing it in the tunnel; the
@@ -233,14 +234,28 @@ func _label(text: String, at: Vector3, yaw: float, size := 48) -> Label3D:
 	return l
 
 
-# A wall across the way (at x, from z0 to z1, h high), with a doorway in its middle (ez) if door.
-func _wall_x(x: float, z0: float, z1: float, h: float, mat: Material, door := true) -> void:
+# A wall across the way (at x, from z0 to z1, h high), with a doorway in its middle (ez) if door (its size: DOOR, or
+# door_size; thick: the wall's thickness - a facing is thin).
+func _wall_x(x: float, z0: float, z1: float, h: float, mat: Material, door := true, door_size := DOOR, thick := WALL) -> void:
 	if not door:
-		_slab(Vector3(x, 0, z0), Vector3(x + WALL, h, z1), mat)
+		_slab(Vector3(x, 0, z0), Vector3(x + thick, h, z1), mat)
 		return
-	_slab(Vector3(x, 0, z0), Vector3(x + WALL, h, ez - DOOR.x / 2.0), mat)
-	_slab(Vector3(x, 0, ez + DOOR.x / 2.0), Vector3(x + WALL, h, z1), mat)
-	_slab(Vector3(x, DOOR.y, ez - DOOR.x / 2.0), Vector3(x + WALL, h, ez + DOOR.x / 2.0), mat)
+	_slab(Vector3(x, 0, z0), Vector3(x + thick, h, ez - door_size.x / 2.0), mat)
+	_slab(Vector3(x, 0, ez + door_size.x / 2.0), Vector3(x + thick, h, z1), mat)
+	_slab(Vector3(x, door_size.y, ez - door_size.x / 2.0), Vector3(x + thick, h, ez + door_size.x / 2.0), mat)
+
+
+# The Gridrunner++ room's doorway (owner 2026-12-16: "a tall doorway that frames the screen"): tall and narrow, sized
+# so that from the long room's middle, standing, the portrait screen fills it - its sides and its top at the
+# doorway's (the bottom can't be: the doorway starts at the floor, the eye doesn't; the screen's foot shows above the
+# floor beyond).
+func grid_door() -> Vector2:
+	var eye := 1.7
+	var x := p1 - (p0 + p1) / 2.0                     # the eye to the doorway
+	var d := (g1 - 0.02) - (p0 + p1) / 2.0           # ... to the screen
+	var k := x / d
+	var band := GRID_SCREEN.y * 3.0 / 4.0
+	return Vector2(band * k, eye + (GRID_Y + GRID_SCREEN.y / 2.0 - eye) * k)
 
 
 # A box room from x0 to x1 (z: ez +- size.z / 2), its walls along x, a floor and a ceiling (the end walls: _wall_x);
@@ -586,27 +601,55 @@ func _screen(i: int, at: Vector3, yaw: float, size: Vector2, mat: StandardMateri
 	g["mat"] = mat
 	mat.albedo_texture = (g["ex"] as Exhibit).picture
 	mat.albedo_color = Color(0, 0, 0)
+	# its still, for when it isn't live (owner 2026-12-16: "a screenshot while they're not live"): saved from its own
+	# picture the first time it runs (SHOT_AFTER pictures in) to Museum\shots\<id>.png - the player's own game, never
+	# in git - and shown till its next live picture
+	if i > 0:
+		g["shot_file"] = root.path_join("Museum/shots/%s.png" % (g["ex"] as Exhibit).game_id)
+		if FileAccess.file_exists(g["shot_file"]):
+			var img := Image.load_from_file(g["shot_file"])
+			if img != null:
+				g["shot"] = ImageTexture.create_from_image(img)
+				mat.albedo_texture = g["shot"]
+				mat.albedo_color = Color(1, 1, 1)
 	if not g["ok"]:
 		_label("%s\n\nnot here yet:\n%s" % [g["name"], g["missing"]], at + Vector3(-sin(yaw), 0, -cos(yaw)) * -0.03, yaw, 36)
 
 
-# The long room, 2:5, the doors at its narrow ends; the two Pocket PC games in the middle of its long walls.
+# The long room, 2:5, the doors at its narrow ends (owner 2026-12-16: "a quiet room in a gallery ... like a portrait
+# gallery because the games' orientation"): warm white walls, a pale floor, calm even light from ceiling panels; the
+# two Pocket PC games framed as portraits in the middle of its long walls, a caption beside each; potted plants in
+# the corners; a flat backless bench of light wood in the middle.
 func _build_long_room() -> void:
-	var wall := _mat(Color(0.18, 0.2, 0.24))
-	_room(p0, p1, ROOM_P, wall, _mat(Color(0.12, 0.12, 0.14), 0.3, 0.1), _mat(Color(0.2, 0.2, 0.22)))
-	_wall_x(p1, ez - ROOM_G.z / 2.0 - WALL, ez + ROOM_G.z / 2.0 + WALL, ROOM_G.y, wall)   # (as high as Gridrunner++'s room)
+	var wall := _mat(Color(0.78, 0.76, 0.72), 0.95)
+	var floor_mat := _mat(Color(0.62, 0.55, 0.45), 0.55)
+	_room(p0, p1, ROOM_P, wall, floor_mat, _mat(Color(0.85, 0.84, 0.82), 0.95))
+	# (the wall to Gridrunner++'s room: as high as it, its dark side there, a facing of this room's white on this side)
+	_wall_x(p1, ez - ROOM_G.z / 2.0 - WALL, ez + ROOM_G.z / 2.0 + WALL, ROOM_G.y, _mat(Color(0.06, 0.06, 0.08)), true, grid_door())
+	_wall_x(p1 - 0.01, ez - ROOM_P.z / 2.0, ez + ROOM_P.z / 2.0, ROOM_P.y, wall, true, grid_door(), 0.01)
+	_wall_x(p0, ez - ROOM_P.z / 2.0, ez + ROOM_P.z / 2.0, ROOM_P.y, wall, true, DOOR, 0.01)   # (the T3K room's wall: white on this side)
 	var mid := (p0 + p1) / 2.0
+	var hw := ROOM_P.z / 2.0
+	# a skirting, dark, all round (the walls read as walls)
+	var skirt := _mat(Color(0.3, 0.27, 0.24), 0.6)
+	for side in [-1.0, 1.0]:
+		_slab(Vector3(p0, 0, ez + side * hw - 0.02 * (1.0 + side)), Vector3(p1, 0.12, ez + side * hw + 0.02 * (1.0 - side)), skirt)
 	var pocket := Vector2(2.1, 2.8)   # a Pocket PC's 240 x 320, upright
+	var frame := _mat(Color(0.42, 0.3, 0.16), 0.45, 0.15)   # (a warm wooden frame)
+	var mount := _mat(Color(0.93, 0.92, 0.88), 0.9)
 	for k in 2:
 		var side := -1.0 if k == 0 else 1.0
-		var z := ez + side * (ROOM_P.z / 2.0 - 0.05)   # (the frame against the wall)
-		_slab(Vector3(mid - pocket.x / 2.0 - 0.15, 0.6, z - 0.05), Vector3(mid + pocket.x / 2.0 + 0.15, 0.6 + pocket.y + 0.3, z + 0.05), _mat(Color(0.05, 0.05, 0.06), 0.4))
+		var z := ez + side * (hw - 0.05)   # (the frame against the wall)
+		var yaw := 0.0 if k == 0 else PI
+		var cy := 0.85 + pocket.y / 2.0
+		_slab(Vector3(mid - pocket.x / 2.0 - 0.3, cy - pocket.y / 2.0 - 0.3, z - 0.06), Vector3(mid + pocket.x / 2.0 + 0.3, cy + pocket.y / 2.0 + 0.3, z + 0.06), frame)
+		_slab(Vector3(mid - pocket.x / 2.0 - 0.18, cy - pocket.y / 2.0 - 0.18, z - side * 0.065 - 0.005), Vector3(mid + pocket.x / 2.0 + 0.18, cy + pocket.y / 2.0 + 0.18, z - side * 0.065 + 0.005), mount)
 		var face := MeshInstance3D.new()
 		var q := QuadMesh.new()
 		q.size = pocket
 		face.mesh = q
-		face.position = Vector3(mid, 0.75 + pocket.y / 2.0, z - side * 0.08)
-		face.rotation.y = 0.0 if k == 0 else PI
+		face.position = Vector3(mid, cy, z - side * 0.075)
+		face.rotation.y = yaw
 		face.layers = LAYER
 		var m := StandardMaterial3D.new()
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -614,11 +657,69 @@ func _build_long_room() -> void:
 		face.material_override = m
 		add_child(face)
 		_screen(1 + k, face.position, face.rotation.y, pocket, m)
-		var title: String = ["DEFLEX  (Pocket PC, 2000)", "HOVER BOVVER 2: GRAND THEFT FLYMO  (Pocket PC, 2000)"][k]
-		_label(title, Vector3(mid, 0.42, z - side * 0.08), face.rotation.y, 32)
-		_lamp(Vector3(mid, 3.4, z - side * 1.5), Color(0.9, 0.9, 1.0), 0.6, 5.0)
-	_lamp(Vector3(p0 + 3.0, 3.5, ez), Color(0.8, 0.85, 1.0), 0.5, 7.0)
-	_lamp(Vector3(p1 - 3.0, 3.5, ez), Color(0.8, 0.85, 1.0), 0.5, 7.0)
+		# its caption, beside it at eye height, as a gallery's
+		var cap_x := mid + (pocket.x / 2.0 + 0.75) * (1.0 if k == 0 else -1.0)
+		_slab(Vector3(cap_x - 0.25, 1.35, z - side * 0.06 - 0.005), Vector3(cap_x + 0.25, 1.65, z - side * 0.06 + 0.005), mount)
+		var cap: String = ["DEFLEX\nPocket PC, 2002\n\nLlamasoft", "HOVER BOVVER 2:\nGRAND THEFT FLYMO\nPocket PC, 2002\n\nLlamasoft"][k]
+		var l := _label(cap, Vector3(cap_x, 1.5, z - side * 0.072), yaw, 22)
+		l.modulate = Color(0.12, 0.1, 0.09)
+		l.outline_size = 0
+		l.pixel_size = 0.0016
+		l.width = 280
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD
+		# a picture light over it
+		_slab(Vector3(mid - 0.5, cy + pocket.y / 2.0 + 0.4, z - side * 0.06), Vector3(mid + 0.5, cy + pocket.y / 2.0 + 0.45, z - side * 0.2), _mat(Color(0.7, 0.6, 0.4), 0.3, 0.8))
+	# calm, even light: ceiling panels (lit) and soft lamps under them
+	var glow := StandardMaterial3D.new()
+	glow.albedo_color = Color(1.0, 0.97, 0.9)
+	glow.emission_enabled = true
+	glow.emission = Color(1.0, 0.96, 0.88)
+	glow.emission_energy_multiplier = 1.4
+	for k in 4:
+		var x := p0 + (k + 0.5) * ROOM_P.x / 4.0
+		_slab(Vector3(x - 1.2, ROOM_P.y - 0.03, ez - 1.6), Vector3(x + 1.2, ROOM_P.y, ez + 1.6), glow)
+		var lamp := _lamp(Vector3(x, ROOM_P.y - 0.5, ez), Color(1.0, 0.95, 0.86), 0.55, 8.0)
+		lamp.omni_attenuation = 0.8
+	# the bench: a flat, backless slab of pale wood on two blocks, along the room
+	var birch := _mat(Color(0.86, 0.75, 0.56), 0.6)
+	_slab(Vector3(mid - 1.3, 0.4, ez - 0.25), Vector3(mid + 1.3, 0.46, ez + 0.25), birch)
+	for side in [-1.0, 1.0]:
+		_slab(Vector3(mid + side * 1.0 - 0.06, 0, ez - 0.2), Vector3(mid + side * 1.0 + 0.06, 0.4, ez + 0.2), birch)
+	# potted plants, one in each corner
+	for cx in [p0 + 0.7, p1 - 0.7]:
+		for cz in [ez - hw + 0.7, ez + hw - 0.7]:
+			_plant(Vector3(cx, 0, cz))
+
+
+# A potted plant: a pot, soil, a few leafy clumps.
+func _plant(at: Vector3) -> void:
+	var pot := MeshInstance3D.new()
+	var c := CylinderMesh.new()
+	c.top_radius = 0.26
+	c.bottom_radius = 0.2
+	c.height = 0.55
+	pot.mesh = c
+	pot.material_override = _mat(Color(0.88, 0.86, 0.82), 0.5)
+	pot.position = at + Vector3(0, 0.275, 0)
+	pot.layers = LAYER
+	add_child(pot)
+	var leaf := _mat(Color(0.16, 0.36, 0.14), 0.8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(at.x * 10.0 + at.z * 7.0)
+	for k in 7:
+		var b := MeshInstance3D.new()
+		var sp := SphereMesh.new()
+		var r := rng.randf_range(0.18, 0.3)
+		sp.radius = r
+		sp.height = r * rng.randf_range(1.6, 2.6)
+		b.mesh = sp
+		b.material_override = leaf
+		var ang := k * TAU / 7.0 + rng.randf() * 0.5
+		var out := 0.0 if k == 0 else rng.randf_range(0.12, 0.26)
+		b.position = at + Vector3(cos(ang) * out, 0.75 + rng.randf_range(0.0, 0.55) + (0.35 if k == 0 else 0.0), sin(ang) * out)
+		b.rotation = Vector3(rng.randf_range(-0.3, 0.3), 0, rng.randf_range(-0.3, 0.3))
+		b.layers = LAYER
+		add_child(b)
 
 
 # The Gridrunner++ room: the screen on the wall ahead, 16:9, its sides shut (portrait) until the game starts.
@@ -626,7 +727,7 @@ func _build_grid_room() -> void:
 	var wall := _mat(Color(0.06, 0.06, 0.08))
 	_room(g0, g1, ROOM_G, wall, _mat(Color(0.05, 0.05, 0.06), 0.25, 0.2), wall, g0 + CATWALK_DOOR)   # (its south door: the catwalk, room6.gd)
 	_wall_x(g1, ez - ROOM_G.z / 2.0 - WALL, ez + ROOM_G.z / 2.0 + WALL, ROOM_G.y, wall, false)
-	var sy := 3.4
+	var sy := GRID_Y
 	var face := MeshInstance3D.new()
 	var q := QuadMesh.new()
 	q.size = GRID_SCREEN
@@ -651,6 +752,65 @@ func _build_grid_room() -> void:
 		shutters.append(s)
 	_lamp(Vector3(g1 - 4.0, 5.5, ez), Color(0.5, 0.9, 0.6), 0.6, 10.0)
 	_lamp(Vector3(g0 + 2.0, 3.0, ez), Color(0.7, 0.7, 0.8), 0.3, 6.0)
+	_between_the_consoles()
+
+
+# The Gridrunner++ room's north side (on the left coming in; owner 2026-12-16: "a section about the Pocket PC and
+# Llamasoft's struggles in this period"): panels along the north wall, a NUON player and a Pocket PC on plinths before
+# them. The words: from the collection's own notes (catalogue.cpp, NOTES.md) - BETWEEN's text, to be the owner's.
+const BETWEEN_TITLE := "BETWEEN THE CONSOLES   2000 - 2005"
+const BETWEEN := [
+	["NUON, 2000", "VM Labs' NUON chip went inside DVD players. Llamasoft made two things for it: VLM-2, the light synth that played along with your CDs, and Tempest 3000. Few games were ever made for it."],
+	["THE POCKET PC", "Then a handheld: a 240 x 320 colour screen in your pocket. Jeff wrote a thin layer for it, the Llamasoft Virtual Machine, and two games on top of it: Deflex and Hover Bovver 2: Grand Theft Flymo."],
+	["AND THE PC, 2002", "Both came to the PC the same year, in a small window: the Pocket PC's screen, doubled. Jeff gives them away now. In the room behind you they run whole."],
+	["GRIDRUNNER++, 2002", "Built on the same framework, but too slow for the Pocket PC: Gridrunner++ was finished for the PC alone. On the wall ahead, in Frogacuda's enhanced port."],
+	["WHAT CAME NEXT", "Neon, the light synth in the Xbox 360's dashboard (2005); then Space Giraffe (Xbox 360, 2007). Across the catwalk."],
+]
+
+
+func _between_the_consoles() -> void:
+	var wz := ez - ROOM_G.z / 2.0           # (the north wall's face)
+	var board := _mat(Color(0.3, 0.31, 0.34), 0.8)
+	var n := BETWEEN.size()
+	var x0 := g0 + 1.4
+	var step := (ROOM_G.x - 2.8 - 1.0) / float(n - 1)   # (the last clear of the screen's wall)
+	var title := _label(BETWEEN_TITLE, Vector3(x0 + step * (n - 1) / 2.0, 2.75, wz + 0.03), 0.0, 56)
+	title.modulate = Color(0.85, 0.88, 0.95)
+	for i in n:
+		var x := x0 + step * i
+		_slab(Vector3(x - 0.8, 0.95, wz), Vector3(x + 0.8, 2.25, wz + 0.04), board)
+		var head := _label(BETWEEN[i][0], Vector3(x, 2.08, wz + 0.05), 0.0, 30)
+		head.modulate = Color(0.6, 0.95, 0.7)
+		var body := _label(BETWEEN[i][1], Vector3(x - 0.7, 1.92, wz + 0.05), 0.0, 22)   # (a wrapped Label3D: its box starts at its position)
+		body.width = 560
+		body.autowrap_mode = TextServer.AUTOWRAP_WORD
+		body.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		body.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		body.pixel_size = 0.0025
+		body.modulate = Color(0.85, 0.85, 0.88)
+		var spot := _lamp(Vector3(x, 2.9, wz + 0.9), Color(0.95, 0.95, 1.0), 0.7, 2.8)
+		spot.omni_attenuation = 1.6
+	# the plinths: a NUON DVD player, a Pocket PC on its stand
+	var plinth := _mat(Color(0.85, 0.85, 0.83), 0.7)
+	var black := _mat(Color(0.05, 0.05, 0.06), 0.4)
+	var silver := _mat(Color(0.6, 0.62, 0.65), 0.35, 0.6)
+	for k in 2:
+		var at := Vector3(x0 + step * (0.5 + k), 0, wz + 1.6)
+		_slab(at + Vector3(-0.3, 0, -0.3), at + Vector3(0.3, 1.0, 0.3), plinth)
+		if k == 0:   # (a DVD player)
+			_slab(at + Vector3(-0.22, 1.0, -0.15), at + Vector3(0.22, 1.07, 0.15), black)
+			_slab(at + Vector3(0.05, 1.03, 0.15), at + Vector3(0.17, 1.05, 0.152), _mat(Color(0.2, 0.6, 1.0), 0.3))
+			_label("NUON DVD PLAYER", at + Vector3(0, 0.9, 0.305), 0.0, 20).modulate = Color(0.2, 0.2, 0.22)
+		else:        # (a Pocket PC, leaning back on a stand, its screen lit)
+			var dev := Node3D.new()
+			dev.position = at + Vector3(0, 1.0, 0)
+			dev.rotation.x = -1.0
+			add_child(dev)
+			var body := _slab(Vector3(-0.042, 0, -0.012), Vector3(0.042, 0.135, 0.0), silver)
+			body.reparent(dev, false)
+			var scr := _slab(Vector3(-0.031, 0.04, 0.0), Vector3(0.031, 0.123, 0.002), _mat(Color(0.25, 0.4, 0.55), 0.2))
+			scr.reparent(dev, false)
+			_label("POCKET PC", at + Vector3(0, 0.9, 0.305), 0.0, 20).modulate = Color(0.2, 0.2, 0.22)
 
 
 # ------------------------------------------------------------------------------------------------------- where
@@ -686,15 +846,26 @@ func allowed(p: Vector3) -> bool:
 	if p.y > 1.2: return false
 	if p.x >= dn1 - 0.1 and p.x <= tx0 + 0.3 and dz < hz - 0.3: return true                         # the landing
 	if p.x >= tx0 and p.x <= tx1 - 0.3 and dz < floor_half - 0.45: return true                         # the tunnel
-	if dz < DOOR.x / 2.0 - 0.3 and (absf(p.x - r0 - WALL / 2.0) < 0.6 or absf(p.x - r1 - WALL / 2.0) < 0.6 or absf(p.x - p1 - WALL / 2.0) < 0.6): return true   # the doorways
+	if dz < DOOR.x / 2.0 - 0.3 and (absf(p.x - r0 - WALL / 2.0) < 0.6 or absf(p.x - r1 - WALL / 2.0) < 0.6): return true   # the doorways
+	if dz < grid_door().x / 2.0 - 0.3 and absf(p.x - p1 - WALL / 2.0) < 0.6: return true             # (Gridrunner++'s, tall)
 	if p.x > r0 + WALL + 0.3 and p.x < r1 - 0.3 and dz < ROOM_T.z / 2.0 - 0.3:                          # the T3K room
 		if p.z < tv_at.z + 0.45 and absf(p.x - tv_at.x) < 0.95: return false                            # (the stand)
 		if p.z > ez + 1.35 and absf(p.x - tv_at.x) < 1.4: return false                                 # (the sofa)
 		if p.z > ez + 1.4 and absf(p.x - tv_at.x + 1.5) < 0.55: return false                           # (the side table)
 		if p.z < ez - ROOM_T.z / 2.0 + 0.7 and (p.x - tv_at.x > 0.6 or p.x - tv_at.x < -1.1): return false   # (the shelf, the tower)
 		return true
-	if p.x > p0 + 0.3 and p.x < p1 - 0.3 and dz < ROOM_P.z / 2.0 - 0.4: return true                    # the long room
-	if p.x > g0 + 0.3 and p.x < g1 - 0.6 and dz < ROOM_G.z / 2.0 - 0.4: return true                    # Gridrunner++'s
+	if p.x > p0 + 0.3 and p.x < p1 - 0.3 and dz < ROOM_P.z / 2.0 - 0.4:                               # the long room
+		var lm := (p0 + p1) / 2.0
+		if absf(p.x - lm) < 1.6 and dz < 0.55: return false                                            # (the bench)
+		if (p.x < p0 + 1.3 or p.x > p1 - 1.3) and dz > ROOM_P.z / 2.0 - 1.3: return false              # (the plants)
+		return true
+	if p.x > g0 + 0.3 and p.x < g1 - 0.6 and dz < ROOM_G.z / 2.0 - 0.4:                               # Gridrunner++'s
+		var pz := ez - ROOM_G.z / 2.0 + 1.6
+		var px := g0 + 1.4
+		var st := (ROOM_G.x - 3.8) / float(BETWEEN.size() - 1)
+		for k in 2:
+			if absf(p.x - (px + st * (0.5 + k))) < 0.65 and absf(p.z - pz) < 0.65: return false       # (the plinths)
+		return true
 	if absf(p.x - g0 - CATWALK_DOOR) < DOOR.x / 2.0 - 0.3 and p.z > ez and p.z <= ez + ROOM_G.z / 2.0 + WALL + 0.05: return true   # (its south door: room6.gd's catwalk beyond)
 	return false
 
@@ -844,6 +1015,7 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 			if played == i: _play(-1)
 		if ex.asleep:
 			if i == 0: _standby(true)
+			elif g.has("shot"): _show_shot(g, true)
 			continue
 		var this_one := played == i
 		ex.poll()
@@ -854,7 +1026,10 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 			if this_one: _play(-1)
 		ex.receive(0)
 		if i == 0: _standby(ex.taken == 0)   # (the T3K TV: standby blue till the game's first picture)
-		elif ex.pic_w > 0: (g["mat"] as StandardMaterial3D).albedo_color = Color(1, 1, 1)
+		elif g.has("shot") and ex.taken == 0: _show_shot(g, true)
+		elif ex.pic_w > 0:
+			_show_shot(g, false)
+			if ex.taken >= SHOT_AFTER and not g.has("shot") and g.has("shot_file"): _save_shot(g, ex)
 	for l in tube_lamps:
 		l.light_color = tint
 		l.light_energy = lerpf(l.light_energy, 0.4 + 1.6 * tint.get_luminance() if vlm2.pic_w > 0 else 0.0, minf(1.0, delta * 4.0))
@@ -973,6 +1148,25 @@ func _game_light(delta: float) -> void:
 		l.light_energy = minf(2.0, m * GAME_LIGHT_GAIN * (1.3 if k == 1 else 1.0))
 	room_k = move_toward(room_k, ROOM_DIM if played == 0 else 1.0, delta / 1.2)
 	for i in room_lamps.size(): room_lamps[i].light_energy = room_lamp_energy[i] * room_k
+
+
+const SHOT_AFTER := 900                # pictures in (Deflex / HB2 ~33 a second: ~27 s; past their title screens)
+
+
+# A game's screen: its still (on), or its live picture.
+func _show_shot(g: Dictionary, on: bool) -> void:
+	var m: StandardMaterial3D = g["mat"]
+	var want: Texture2D = g["shot"] if on and g.has("shot") else (g["ex"] as Exhibit).picture
+	if m.albedo_texture != want: m.albedo_texture = want
+	m.albedo_color = Color(1, 1, 1)
+
+
+func _save_shot(g: Dictionary, ex: Exhibit) -> void:
+	var img: Image = ex.picture_image.duplicate()
+	DirAccess.make_dir_recursive_absolute((g["shot_file"] as String).get_base_dir())
+	if img.save_png(g["shot_file"]) == OK:
+		g["shot"] = ImageTexture.create_from_image(img)
+		print("room 5: %s's still saved" % g["name"])
 
 
 # The T3K TV: the DVD player's blue standby (no disc, or the game not yet up), else the game's picture.

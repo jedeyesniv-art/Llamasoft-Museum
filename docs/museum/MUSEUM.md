@@ -941,3 +941,23 @@ Entries are in the order they were in PLAN.md (newest work mostly first), each a
 - ITS VIEWS: R3 (Tab) while Tempest 3000 is played goes round T3K_VIEWS - the screen (90% of the view, the start),
   the screen with the room around it (68%), from the sofa, from the rug. --x=warp12,t3kload,t3kviewN.
 
+## THE LONG ROOM AS A QUIET GALLERY; BETWEEN THE CONSOLES; THE STILLS (2026-12-16, owner)
+- The long room ("a quiet room in a gallery ... a portrait gallery because the games' orientation"): warm white walls,
+  a dark skirting, a pale floor; four lit ceiling panels and soft lamps under them (calm, even light); Deflex and
+  Hover Bovver 2 in warm wooden frames on a white mount, a gallery caption beside each (Pocket PC, 2002 - the
+  collection's date; the old labels said 2000), a picture light over each; a potted plant in each corner; a flat,
+  backless bench of pale wood in the middle (walked round).
+- BETWEEN THE CONSOLES 2000 - 2005: the Gridrunner++ room's north side (on the left coming in): five panels on the
+  north wall (NUON; the Pocket PC; and the PC, 2002; Gridrunner++, 2002; what came next), each lit; a NUON DVD player
+  and a Pocket PC on plinths before them. The words (room5.gd BETWEEN) come only from the collection's own notes
+  (catalogue.cpp, NOTES.md); the owner's to rewrite - Llamasoft's struggles in those years aren't in our notes.
+- THE STILLS ("a screenshot while they're not live"): Deflex, Hover Bovver 2 and Gridrunner++ save a still from
+  their own picture the first time they run (SHOT_AFTER 900 pictures in, past their title screens) to
+  Museum\shots\<id>.png (the player's own game; never in git), and show it whenever they aren't live - before the
+  visitor comes, and till the first live picture after waking.
+- THE TALL DOORWAY (owner: "a tall doorway that frames the screen"): the way into the Gridrunner++ room is tall and
+  narrow (room5.gd grid_door(): ~1.5 x 3.5 m), sized so that from the long room's middle, standing, the portrait
+  screen's sides and top meet its frame (its foot can't: a doorway starts at the floor). The wall is the Gridrunner++
+  room's dark on its side, with a facing of the gallery's white on the long room's (and the T3K room's wall too).
+- The long room 4.5 m high (was 4): the frames' clearance even above and below (0.55 m).
+
