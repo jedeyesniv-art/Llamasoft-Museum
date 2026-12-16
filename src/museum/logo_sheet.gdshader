@@ -4,7 +4,7 @@ shader_type spatial;
 // Always on top of the VLM (owner 2026-12-16: "sometimes it gets swamped with pixels"): drawn after it (room4.gd
 // render_priority; the VLM writes no depth, walls still hide the sign), and what it shows covers what is behind -
 // only its black is see-through.
-render_mode unshaded, cull_disabled, blend_mix, depth_draw_never;
+render_mode unshaded, cull_disabled, blend_mix, depth_draw_never, fog_disabled;   // (the zone's fog: not on the sign)
 uniform sampler2D picture : source_color, filter_linear, repeat_disable;
 uniform float lit = 0.0;
 uniform float time = 0.0;

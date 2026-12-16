@@ -78,6 +78,7 @@ enum Play { NONE, SCREEN, LAWN }
 # corridor to the bedroom); ST = the bedroom (and the corridor to the stairs); TEMPEST = from the stairs up. Only the
 # visitor's part runs its games, films, lawn and music; in ST and TEMPEST the hall and the second room are hidden too.
 enum Zone { HALL, ROOM2, ST, TEMPEST }
+const FOG_DENSITY := 0.015          # the Tempest Zone's volumetric fog (_fog)
 const ZONE_SETTLE := 0.3            # seconds a new part must hold before the switch (no flapping on a doorstep)
 const ZONE_FADE := 1.0              # seconds a part's sound takes to fade out (then it is switched off) and back in
 
@@ -1467,6 +1468,7 @@ func _exchange(delta: float) -> void:
 	# while the visitor is past the Sheep in Space corridor - the Psychedelia wall, the screens and the stars in its
 	# polish. Not in the hall (its floor has its own mirror: floor.gdshader) nor the bedroom (nothing glossy).
 	env.ssr_enabled = effects >= 2 and not tries.has("nossr") and (room4.up(player_pos) or _zone_of(player_pos) == Zone.ROOM2)   # (the second room's floor - all of it: _zone_of)
+	_fog(delta)
 	lawn.hide_rider = play == Play.LAWN and lawn_view == 0 and pose_t >= 0.6
 	lawn.show_figures = play == Play.LAWN or lawn_game_on
 	var t_take := Time.get_ticks_usec()
@@ -1631,6 +1633,40 @@ func set_effects(level: int) -> void:
 	env.glow_enabled = level >= 1 and not tries.has("noglow")
 	for l in glow_lamps:
 		if l is SpotLight3D: l.shadow_enabled = level >= 1
+
+
+# THE TEMPEST ZONE'S FOG (owner 2026-12-16: "some light fog ... for atmospherics"): thickening up the stairs, full on
+# the plain, none anywhere else. High effects: volumetric - it catches the lights, so the CRT's and the cartridges'
+# spots stand as beams and the VLM's lamp (the colours it draws) tints the haze; the sign stays out of it
+# (logo_sheet.gdshader fog_disabled). Medium and low: a plain depth haze (almost free). --x=nofog: none.
+var fog_k := 0.0
+
+func _fog(delta: float) -> void:
+	var want := 0.0
+	if room4 != null and zone == Zone.TEMPEST and not tries.has("nofog"):
+		want = smoothstep(room4.TOP * 0.4, room4.TOP, player_pos.y)
+	fog_k = move_toward(fog_k, want, delta / 1.5)
+	var vol := effects >= 2 and fog_k > 0.001
+	env.volumetric_fog_enabled = vol
+	env.fog_enabled = effects < 2 and fog_k > 0.001
+	if vol:
+		env.volumetric_fog_density = FOG_DENSITY * fog_k
+		env.volumetric_fog_albedo = Color(0.75, 0.65, 0.95)
+		env.volumetric_fog_emission = Color(0.02, 0.01, 0.04) * fog_k
+		env.volumetric_fog_emission_energy = 1.0
+		env.volumetric_fog_length = 96.0
+		env.volumetric_fog_detail_spread = 2.0
+		env.volumetric_fog_anisotropy = 0.3
+		env.volumetric_fog_gi_inject = 0.0
+		env.volumetric_fog_ambient_inject = 0.0
+		env.volumetric_fog_sky_affect = 0.0
+	elif env.fog_enabled:
+		env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
+		env.fog_light_color = Color(0.09, 0.05, 0.16)
+		env.fog_light_energy = 1.0
+		env.fog_density = 0.003 * fog_k
+		env.fog_sky_affect = 0.0
+		env.fog_height_density = 0.0
 
 
 # The text's size (the menu's Options): the prompt and the stats line.

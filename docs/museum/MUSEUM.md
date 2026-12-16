@@ -326,6 +326,13 @@ Entries are in the order they were in PLAN.md (newest work mostly first), each a
   the hall and bedroom too"): the hall, the corridor, the bedroom and the zone each as they are built; every light in
   its own room's part, but for the bedroom's two in its corridor from the second room (the second room's floor) -
   kept with the bedroom, which is lit from the second room and from the bedroom: on wherever they can be seen.
+- THE TEMPEST ZONE'S FOG (2026-12-16, owner: "some light fog ... for atmospherics"; main.gd _fog): thickening up the
+  stairs' upper half, full on the plain, nowhere else. High effects: volumetric (density 0.015, lit by the zone's
+  lamps - the VLM's lamp with 3x fog energy, so its colours tint the haze; a faint purple glow of its own). Medium and
+  low: a depth haze (exponential 0.003, dark purple). Measured in the dark between the dome's halves: 1 with none,
+  ~22 (blue) volumetric, ~28 the depth haze. The sign is out of it (logo_sheet.gdshader fog_disabled). Frame times
+  the same (median 8.3 ms). The spots on the CRT and the cartridges light the haze round them, no hard beams.
+  --x=nofog.
 - THE TEMPEST ZONE'S FRAME RATE (2026-12-16, owner: "around 30 fps" coming up the stairs, "90 tops" after). Measured
   (each part of the zone's frame, --x=prof; a test walk up the stairs, --x=climb, every frame over 40 ms logged):
   THE ARRIVAL: one ~150 ms frame as the zone switched on - the first track's WAV (160 s, ~30 MB) read in one frame

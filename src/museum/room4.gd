@@ -319,6 +319,7 @@ func _build_vlm() -> void:
 		if mirrored: glow_mirror = mi
 		else: glow = mi
 	vlm_lamp.omni_attenuation = 0.8
+	vlm_lamp.light_volumetric_fog_energy = 3.0   # (the zone's fog - main.gd _fog: the VLM's colours in the haze)
 
 
 # The logo: Tempest 2000's own intro, filmed from the game (Museum\loops\t2k_logo.ogv), on a sheet that waves.
