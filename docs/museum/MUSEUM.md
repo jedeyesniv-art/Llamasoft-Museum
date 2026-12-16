@@ -268,6 +268,21 @@ Entries are in the order they were in PLAN.md (newest work mostly first), each a
   and smoother (albedo_gain 0.3, rough_gain 0.6: this room's lamps are far stronger than the hall's, and at 1.0 it was
   a pale lavender and khaki); its screens show through the reflections as before. Its lamps give no highlight
   (light_specular 0): the points of light in the floor are gone.
+- THE TEMPEST ZONE'S SKY (2026-12-16, owner: "the sky a dome ... textured with VLM1 in 3d mode reaching as far to
+  the edges on the floor as possible all around"; "some are more 3d than others ... boost the ones with a low 3d
+  response and rein in the ones with too much"; "the VLM particles lighting the floor, like reflections of
+  fireworks"). THE DOME (vlm_stack.gd dome, vlm_stack.gdshader): the VLM in depth over a dome round the plain, its
+  middle 25 m past the stair top - the picture's middle overhead, the edge of its view (every way out) at the horizon
+  all round; each slice a shell, sheets of 24 x 18 cells bent by the shader, 40 m (new marks) to 180 m (old), 65% as
+  high as wide. THE EVENING OUT: the live slices' depths (log of the zoom-and-age depth) - their 10th to 90th
+  percentiles, eased - are stretched or squashed to fill 40-180 m; measured, a flat effect's spread 0.05 and a deep
+  one's 1.5-1.9 fill the same room (a flat one by age: a tunnel of time). The VLM in the zone now changes effect by
+  itself every 30 s in a random order (--set=auto_fx=30, auto_order=random). THE FLOOR (plain.gdshader; the plain
+  now 400 m across, under the whole dome): SSR never sees a see-through dome, so the floor bounces the eye's ray out
+  to the dome's middle shell and reads the flat VLM picture (vlm.exe's own) there - 7 taps of blur, hardly any
+  underfoot, strong at a low angle; and a glow in the colours of the dome's low ring on that side, more toward the
+  edge. Cost: frame times at the stair top as before (median 10.4 ms; the zone's ~130 ms hitches were there before -
+  the next look). Tests: --x=domelog (each effect's spread), main.gd's frame times on --quit-after ("frames: ...").
 - THE MUSEUM'S MODELS (owner 2026-12-15: "models of all the main systems in the museum ... accurate but low poly
   versions of these from reference"): THE WORKFLOW - the owner downloads a reference (.glb, Sketchfab: CC BY is
   fine, NC / ND / Standard / Editorial are not) into Museum\models\src\; Blender 5.3 (installed) run without its

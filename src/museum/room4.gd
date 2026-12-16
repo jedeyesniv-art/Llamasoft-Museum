@@ -33,6 +33,7 @@ const TV_AHEAD := 50.0              # the television, this far ahead of the stai
 const BANNER_W := 45.0              # the floating sign: the logo's film, and the game while it is played
 const PLAY_FROM := 12.5             # the view while playing: this far in front of the sign (it nearly fills the view)
 const RISE_S := 2.5                 # seconds to float up to it, and down
+const DOME_AT := 25.0               # the VLM's dome: its middle this far past the stair top (half way to the Jaguar)
 const WIN := "2048x864"             # t2k.exe's window (21:9)
 
 var main: Node
@@ -60,6 +61,8 @@ var tracks: Array[String] = []
 var track := -1
 var vlm_lamp: OmniLight3D
 var playing := false
+var dome_log_effect := -1          # (tests: --x=domelog)
+var plain_mat: ShaderMaterial       # the plain's floor (plain.gdshader: the dome in it and its light on it)
 var fade := 1.0                     # this part's sound level (main.gd zone_k): fading out as the visitor leaves
 var here := false                   # in the corridor, on the stairs or on the plain
 var near_tv := false
@@ -91,7 +94,7 @@ func setup(main_: Node, room3_: Node, ud: String, port: int) -> void:
 	vlm.keep_states = true
 	vlm.asleep = true
 	_find_music()
-	vlm.program_args = PackedStringArray(["--exhibit-depth", "--winsize=640x480"])
+	vlm.program_args = PackedStringArray(["--exhibit-depth", "--winsize=640x480", "--set=auto_fx=30", "--set=auto_order=random"])
 	if tracks.size() > 0: vlm.program_args.append("--music=" + tracks[0].replace("/", "\\"))
 	visible = false
 	_build()
@@ -192,14 +195,21 @@ func _build() -> void:
 	for k in 3:
 		var at := sx0 + (6 + k * 11) * RUN
 		_lamp(Vector3(at, (6 + k * 11) * RISE + 2.0, ez), Color(0.5, 0.25, 0.95), [0.3, 0.16, 0.08][k], 5.0)
-	# THE PLAIN: a dark floor with a sheen (main.gd turns screen-space reflections on up here), round the stairwell
-	var plain := _mat(Color(0.025, 0.022, 0.03), 0.22)
-	plain.metallic = 0.3
+	# THE PLAIN: a dark floor with a sheen round the stairwell, under the whole dome (main.gd turns screen-space
+	# reflections on up here for the sign and the Jaguar; the dome is see-through, so plain.gdshader reflects it itself)
+	# (owner 2026-12-16: the VLM's dome in it, like fireworks reflected, and its light on it - plain.gdshader)
+	plain_mat = ShaderMaterial.new()
+	plain_mat.shader = load("res://plain.gdshader") as Shader
+	plain_mat.set_shader_parameter("picture", vlm.picture)
+	plain_mat.set_shader_parameter("dome_centre", Vector3(sx1 + DOME_AT, TOP, ez))
+	plain_mat.set_shader_parameter("dome_r", sqrt(stack.dome_near * stack.dome_far) if stack != null else 85.0)
+	var plain := plain_mat
 	var hole := hz + 0.2
-	_slab(Vector3(sx1 - 60, TOP - 0.2, ez + hole), Vector3(sx1 + 110, TOP, ez + 70), plain)
-	_slab(Vector3(sx1 - 60, TOP - 0.2, ez - 70), Vector3(sx1 + 110, TOP, ez - hole), plain)
-	_slab(Vector3(sx1, TOP - 0.2, ez - hole), Vector3(sx1 + 110, TOP, ez + hole), plain)
-	_slab(Vector3(sx1 - 60, TOP - 0.2, ez - hole), Vector3(open_x, TOP, ez + hole), plain)
+	var reach := 200.0   # (under the VLM's whole dome)
+	_slab(Vector3(sx1 + DOME_AT - reach, TOP - 0.2, ez + hole), Vector3(sx1 + DOME_AT + reach, TOP, ez + reach), plain)
+	_slab(Vector3(sx1 + DOME_AT - reach, TOP - 0.2, ez - reach), Vector3(sx1 + DOME_AT + reach, TOP, ez - hole), plain)
+	_slab(Vector3(sx1, TOP - 0.2, ez - hole), Vector3(sx1 + DOME_AT + reach, TOP, ez + hole), plain)
+	_slab(Vector3(sx1 + DOME_AT - reach, TOP - 0.2, ez - hole), Vector3(open_x, TOP, ez + hole), plain)
 	var rim := _mat(Color(0.3, 0.2, 0.45), 0.4)   # (a low lip round the opening, so it reads in the dark)
 	_slab(Vector3(open_x, TOP, ez - hole - 0.06), Vector3(sx1, TOP + 0.05, ez - hole), rim)
 	_slab(Vector3(open_x, TOP, ez + hole), Vector3(sx1, TOP + 0.05, ez + hole + 0.06), rim)
@@ -209,20 +219,19 @@ func _build() -> void:
 	_build_tv()
 
 
-# The VLM, enormous: its plane ahead and to the left, its seat (where its sheets line up into the flat picture) at
-# the stair top - from the stairs it is a picture; walking on, it comes apart into depth.
+# The VLM, the sky: a dome over the plain (vlm_stack.gd's dome), its middle half way to the Jaguar - the picture's
+# middle overhead, its edges at the horizon all round, its slices shells from 40 to 180 m.
 func _build_vlm() -> void:
+	# (owner 2026-12-16: the sky a dome, the VLM over all of it in depth - vlm_stack.gd's dome; before, a sheet
+	# 144 x 108 m, 210 m off)
 	stack = VlmStack.new()
-	stack.size = Vector2(144.0, 108.0)   # (owner 2026-12-16: three times the first 48 x 36)
-	stack.seat = 210.0
-	stack.age_step = 1.8
-	var from := Vector3(sx1 + 1.0, TOP + 1.7, ez)
-	var dir := Vector3(1, 0, -0.85).normalized()   # (clear of the logo banner on the left)
-	var plane := from + dir * stack.seat + Vector3(0, 48.0, 0)
+	stack.dome = true
+	stack.seat = 9.0
+	stack.age_step = 0.06
+	stack.position = Vector3(sx1 + DOME_AT, TOP, ez)
 	add_child(stack)
 	stack.mesh_instance.layers = LAYER
-	stack.look_at_from_position(plane, plane + (plane - from), Vector3.UP)   # (its +z to the seat)
-	vlm_lamp = _lamp(Vector3(plane.x, TOP + 18.0, plane.z), Color(0.6, 0.3, 1.0), 0.0, 260.0)
+	vlm_lamp = _lamp(Vector3(stack.position.x, TOP + 30.0, stack.position.z), Color(0.6, 0.3, 1.0), 0.0, 260.0)
 	vlm_lamp.omni_attenuation = 0.8
 
 
@@ -413,6 +422,9 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, active := true) -> 
 		vlm.receive(0)
 		for st in vlm.states: stack.feed(st)
 		vlm.states.clear()
+		if main.tries.has("domelog") and not stack.last.is_empty() and (stack.fed % 90 == 0 or stack.last.effect != dome_log_effect):   # (tests: the dome's evening out)
+			dome_log_effect = stack.last.effect
+			print("dome: effect %d bank %d  its depth %.2f .. %.2f (spread %.2f) -> near .. far" % [stack.last.effect, stack.last.bank, stack.dome_lo, stack.dome_hi, stack.dome_hi - stack.dome_lo])
 	var c: Color = stack.light
 	vlm_lamp.light_color = Color(c.r, c.g, c.b).lerp(Color(0.6, 0.3, 1.0), 0.2)
 	vlm_lamp.light_energy = lerpf(vlm_lamp.light_energy, 2.5 + 10.0 * c.get_luminance(), minf(1.0, delta * 8.0))
@@ -455,7 +467,7 @@ func _next_track() -> void:
 	music.stream = s
 	music.play()
 	if vlm != null and not vlm.asleep:   # (the VLM listens to the same tune: started again on it)
-		vlm.program_args = PackedStringArray(["--exhibit-depth", "--winsize=640x480", "--music=" + path.replace("/", "\\")])
+		vlm.program_args = PackedStringArray(["--exhibit-depth", "--winsize=640x480", "--set=auto_fx=30", "--set=auto_order=random", "--music=" + path.replace("/", "\\")])
 		vlm.sleep()
 		vlm.wake()
 

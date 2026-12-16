@@ -21,6 +21,18 @@ var clip_window := true
 var view_only := true
 var black_hides := 0.0
 var brightness := 1.6
+# THE DOME (owner 2026-12-16, the Tempest Zone: "the sky a dome ... textured with VLM1 in 3d mode reaching as far to
+# the edges on the floor as possible all around"): set before add_child. The picture over a dome round the node
+# (its floor): the picture's middle at the top, its edges at the horizon all round; each slice a shell, its depth
+# (zoom and age, as on the plane) from near to far. EVENED OUT ("some are more 3d than others"): the slices' spread
+# of depth is measured each frame and stretched or squashed to fill near .. far, eased so an effect's change glides.
+var dome := false
+var dome_near := 40.0               # metres: the nearest shell
+var dome_far := 180.0               # ... the furthest
+var dome_height := 0.65             # the dome's height for its width (1: a half sphere)
+var dome_lo := 0.0                  # the eased spread (log of the depth) - dome_spread()
+var dome_hi := 1.0
+const DOME_GRID := Vector2i(24, 18) # a slice's sheet in cells (bent by the shader)
 
 var tex: Texture2DArray
 var cw := 0
@@ -48,12 +60,19 @@ func _ready() -> void:
 	var uv := PackedVector2Array()
 	var uv2 := PackedVector2Array()
 	var idx := PackedInt32Array()
+	var g := DOME_GRID if dome else Vector2i(1, 1)
+	var per := (g.x + 1) * (g.y + 1)
 	for q in SLICES:
-		for c in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
-			pos.append(Vector3(c.x, c.y, 0))
-			uv.append(c)
-			uv2.append(Vector2(q, 0))
-		for k in [0, 1, 2, 0, 2, 3]: idx.append(q * 4 + k)
+		for y in g.y + 1:
+			for x in g.x + 1:
+				var c := Vector2(float(x) / g.x, float(y) / g.y)
+				pos.append(Vector3(c.x, c.y, 0))
+				uv.append(c)
+				uv2.append(Vector2(q, 0))
+		for y in g.y:
+			for x in g.x:
+				var a := q * per + y * (g.x + 1) + x
+				for k in [a, a + 1, a + g.x + 2, a, a + g.x + 2, a + g.x + 1]: idx.append(k)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = pos
@@ -63,6 +82,7 @@ func _ready() -> void:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	mesh.custom_aabb = AABB(Vector3(-200, -200, -400), Vector3(400, 400, 800))   # (the shader places them)
+	if dome: mesh.custom_aabb = AABB(Vector3(-dome_far, -1, -dome_far) * 1.1, Vector3(dome_far * 2.2, dome_far * 1.1, dome_far * 2.2))
 	mesh_instance.mesh = mesh
 	mesh_instance.material_override = mat
 	mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -168,7 +188,14 @@ func _push() -> void:
 		xf[o + 5] = m.origin.y
 		xf[o + 6] = shades[layer]
 		xf[o + 7] = layer
+	if dome: _dome_spread()
 	mat.set_shader_parameter("xf", xf)
+	mat.set_shader_parameter("dome", dome)
+	mat.set_shader_parameter("dome_near", dome_near)
+	mat.set_shader_parameter("dome_far", dome_far)
+	mat.set_shader_parameter("dome_height", dome_height)
+	mat.set_shader_parameter("dome_lo", dome_lo)
+	mat.set_shader_parameter("dome_hi", dome_hi)
 	mat.set_shader_parameter("size", size)
 	mat.set_shader_parameter("seat", seat)
 	mat.set_shader_parameter("depth_gain", depth_gain)
@@ -177,6 +204,29 @@ func _push() -> void:
 	mat.set_shader_parameter("view_only", view_only)
 	mat.set_shader_parameter("black_hides", black_hides)
 	mat.set_shader_parameter("brightness", brightness)
+
+
+# The dome's evening out: the live slices' depths (the shader's zr, as a log) - their 10th and 90th percentiles,
+# eased - become the shader's near and far: an effect with little depth is stretched to fill it, one with much
+# squashed into it.
+func _dome_spread() -> void:
+	var ds := PackedFloat32Array()
+	for q in SLICES:
+		var o := q * 8
+		if xf[o + 7] < 0.0: continue
+		var s := sqrt(absf(xf[o] * xf[o + 3] - xf[o + 1] * xf[o + 2]))
+		var age := float(SLICES - 1 - q)
+		ds.append(log(pow(maxf(s, 0.0005), -depth_gain) + age_step * age / seat))
+	if ds.size() < 4: return
+	ds.sort()
+	var lo := ds[int(ds.size() * 0.1)]
+	var hi := ds[int(ds.size() * 0.9)]
+	if hi - lo < 0.02:   # (only a spread of nothing is held: the stretch keeps the slices' order, so a flat effect fills it all)
+		var mid := (lo + hi) * 0.5
+		lo = mid - 0.01
+		hi = mid + 0.01
+	dome_lo = lerpf(dome_lo, lo, 0.06)
+	dome_hi = lerpf(dome_hi, hi, 0.06)
 
 
 # The stand's knobs: the settings again without a new slice.

@@ -194,6 +194,7 @@ var show_stats := false
 var invert_pad := true              # the pad's look up / down (owner 2026-12-15: "I play invert"; the menu's Options)
 var invert_mouse := false
 var effects := 2                    # the menu's Effects: 2 high (all), 1 medium (no SSAO, no MSAA), 0 low (no glow, reflections or shadows either)
+var frame_ms := PackedFloat32Array()   # (tests: each frame's time after frame 600 - _print_frame_times)
 var lamps: Array = []               # [light, its part, hidden by _lamps_keep] (THE LIGHTS' KEEPER)
 var menu: MuseumMenu                # Back / Esc while walking (museum_menu.gd)
 var notice := ""                    # a line for the visitor, until notice_until
@@ -1694,6 +1695,15 @@ func _light_part(l: Node) -> int:
 	return _zone_of(Vector3(p.x, 0, p.z))
 
 
+# (tests) The frames' times after frame 600: the middle one, the slowest 5% and 1%, the worst.
+func _print_frame_times() -> void:
+	if frame_ms.size() < 20: return
+	var t := frame_ms.duplicate()
+	t.sort()
+	var at := func(f: float) -> float: return t[mini(t.size() - 1, int(t.size() * f))]
+	print("frames: median %.1f ms, 95%% %.1f, 99%% %.1f, worst %.1f (%d frames)" % [at.call(0.5), at.call(0.95), at.call(0.99), t[t.size() - 1], t.size()])
+
+
 # The yaw that looks from a to b.
 func _yaw_to(a: Vector3, b: Vector3) -> float:
 	return atan2(-(b.x - a.x), -(b.z - a.z))
@@ -1971,6 +1981,7 @@ func _walk(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	if quit_after > 0 and frame_count > 600: frame_ms.append(delta * 1000.0)   # (tests: the frames' times)
 	if auto_lawn and play == Play.NONE and lawn_setup == 2 and frame_count > 30:
 		player_pos = LAWN_AT
 		_set_play(Play.LAWN)
@@ -2073,6 +2084,7 @@ func _process(delta: float) -> void:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(shot_file)
 	if quit_after > 0 and frame_count >= quit_after:
+		_print_frame_times()
 		print(_stats_text())
 		get_tree().quit()
 
@@ -2148,6 +2160,7 @@ func _way_in_view() -> void:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(shot_file)
 	if quit_after > 0 and frame_count >= quit_after:
+		_print_frame_times()
 		print(_stats_text())
 		get_tree().quit()
 

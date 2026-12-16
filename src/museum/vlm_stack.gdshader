@@ -20,6 +20,12 @@ uniform float brightness = 1.0;
 uniform float black_hides = 0.0;        // marks drawn black hide what is behind them (as on the flat VLM)
 uniform bool clip_window = true;
 uniform bool view_only = true;
+uniform bool dome = false;              // (vlm_stack.gd's dome: the picture over a dome, its slices shells)
+uniform float dome_near = 40.0;
+uniform float dome_far = 180.0;
+uniform float dome_height = 0.65;
+uniform float dome_lo = 0.0;            // the depth (log zr) at the near shell ... at the far one
+uniform float dome_hi = 1.0;
 
 varying flat float v_layer;
 varying flat float v_shade;
@@ -44,6 +50,15 @@ void vertex() {
 	v_fade = smoothstep(float(N - 1), float(N - 10), age) * smoothstep(0.004, 0.02, zr);
 	if (v_layer < 0.0) {
 		VERTEX = vec3(0.0);
+	} else if (dome) {
+		// the picture's middle at the top; the edge of its view (the square's edge: every way out) at the horizon
+		float t = clamp((log(max(zr, 1e-4)) - dome_lo) / max(dome_hi - dome_lo, 1e-3), -0.15, 1.15);
+		float r = mix(dome_near, dome_far, t);
+		vec2 u = v * 2.0;
+		float out_ = max(abs(u.x), abs(u.y));
+		float theta = out_ * 1.5708;
+		float phi = atan(u.y, u.x);
+		VERTEX = r * vec3(sin(theta) * cos(phi), cos(theta) * dome_height, sin(theta) * sin(phi));
 	} else {
 		VERTEX = vec3(v.x * size.x * zr, -v.y * size.y * zr, seat * (1.0 - zr));
 	}
