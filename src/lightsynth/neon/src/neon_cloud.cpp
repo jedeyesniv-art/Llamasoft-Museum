@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <map>
 #include <set>
@@ -41,6 +42,20 @@ struct Surface {
   std::vector<float> pos, uv, nums;
   std::vector<uint8_t> col;
 };
+
+// A vertex on its way: before Neon's eye (p), its texture coordinate, colour, and Neon's own clip depth (zc: under
+// 0 is nearer than the camera's near plane - Neon does not draw it).
+struct Corner {
+  float p[3], uv[2], col[4], zc, w, nx, ny;
+};
+Corner Between(const Corner& a, const Corner& b, float t) {
+  Corner o;
+  const float* fa = a.p;
+  const float* fb = b.p;
+  float* fo = o.p;
+  for (size_t i = 0; i < sizeof(Corner) / sizeof(float); ++i) fo[i] = fa[i] + (fb[i] - fa[i]) * t;
+  return o;
+}
 
 }  // namespace
 
@@ -101,7 +116,8 @@ void Add(const nd3d::Frame& f, int preset) {
 
   // The geometry, by texture and kind.
   std::map<uint64_t, Surface> surfaces;
-  uint32_t total = 0, draws = 0, deep = 0, quads = 0;
+  uint32_t total = 0, draws = 0, deep = 0, quads = 0, cut = 0;
+  float light[2] = {0, 0};   // how much light the frame is: screens covered x brightness; [1] = the layer sheets'
   std::map<int, uint32_t> by_shader;
   for (size_t i = 0; i < f.cmds.size(); ++i) {
     const nd3d::Cmd& c = f.cmds[i];
@@ -109,6 +125,10 @@ void Add(const nd3d::Frame& f, int preset) {
     if (WholeScreen(f, c)) { ++quads; continue; }
     if (total + c.b > kMaxVertices) continue;
     const nd3d::DrawState& s = f.states[c.c];
+    {   // (a test: NEON_CLOUD_SKIP=<pixel shader> leaves those draws out)
+      static const char* skip = std::getenv("NEON_CLOUD_SKIP");
+      if (skip && std::atoi(skip) == int(s.pixel_shader)) continue;
+    }
     const float* r0 = s.vs[0];
     const float* r1 = s.vs[1];
     const float* r3 = s.vs[3];
@@ -123,18 +143,68 @@ void Add(const nd3d::Frame& f, int preset) {
     Surface& out = surfaces[uint64_t(tex) << 8 | mode];
     Layer l = layer_of[i];
     if (l.stays < 0) l.stays = most, l.grows = 1;
-    for (uint32_t k = 0; k < c.b; ++k) {
-      const nd3d::Vertex& v = f.vertices[c.a + k];
-      auto dot = [&](const float* r) { return r[0] * v.x + r[1] * v.y + r[2] * v.z + r[3]; };
-      out.pos.push_back(dot(r0) / px), out.pos.push_back(dot(r1) / py), out.pos.push_back(dot(r3));
-      out.uv.push_back(s.vs[4][0] * v.s0 + s.vs[4][1] * v.t0 + s.vs[4][3]);
-      out.uv.push_back(s.vs[5][0] * v.s0 + s.vs[5][1] * v.t0 + s.vs[5][3]);
+    const float* r2 = s.vs[2];
+    uint32_t made = 0;
+    auto put = [&](const Corner& k) {
+      out.pos.insert(out.pos.end(), k.p, k.p + 3);
+      out.uv.insert(out.uv.end(), k.uv, k.uv + 2);
       out.nums.push_back(px / kPlain), out.nums.push_back(py / kPlain);
       out.nums.push_back(l.stays), out.nums.push_back(l.grows);
-      out.col.push_back(uint8_t(v.argb >> 16)), out.col.push_back(uint8_t(v.argb >> 8));
-      out.col.push_back(uint8_t(v.argb)), out.col.push_back(uint8_t(v.argb >> 24));
+      for (float ch : k.col) out.col.push_back(uint8_t(std::clamp(ch, 0.0f, 255.0f)));
+      ++made;
+    };
+    for (uint32_t t = 0; t + 2 < c.b; t += 3) {
+      Corner in[3];
+      for (int k = 0; k < 3; ++k) {
+        const nd3d::Vertex& v = f.vertices[c.a + t + k];
+        auto dot = [&](const float* r) { return r[0] * v.x + r[1] * v.y + r[2] * v.z + r[3]; };
+        Corner& o = in[k];
+        o.w = dot(r3), o.zc = dot(r2);
+        o.nx = dot(r0), o.ny = dot(r1);
+        o.p[0] = o.nx / px, o.p[1] = o.ny / py, o.p[2] = o.w;
+        o.uv[0] = s.vs[4][0] * v.s0 + s.vs[4][1] * v.t0 + s.vs[4][3];
+        o.uv[1] = s.vs[5][0] * v.s0 + s.vs[5][1] * v.t0 + s.vs[5][3];
+        o.col[0] = float(v.argb >> 16 & 255), o.col[1] = float(v.argb >> 8 & 255);
+        o.col[2] = float(v.argb & 255), o.col[3] = float(v.argb >> 24);
+      }
+      // As Neon's renderer clips (nrender.cpp: enable_depth_clip): nothing nearer than the camera's near plane -
+      // unclipped, what passes right by Neon's eye stood here as a white knot at the eye - nor beyond its far one.
+      if (in[0].zc > in[0].w && in[1].zc > in[1].w && in[2].zc > in[2].w) { ++cut; continue; }
+      Corner poly[4];
+      int n = 0;
+      for (int k = 0; k < 3; ++k) {
+        const Corner& a = in[k];
+        const Corner& b = in[(k + 1) % 3];
+        if (a.zc >= 0) poly[n++] = a;
+        if ((a.zc >= 0) != (b.zc >= 0)) poly[n++] = Between(a, b, a.zc / (a.zc - b.zc));
+      }
+      if (n < 3) { ++cut; continue; }
+      if (n != 3 || in[0].zc < 0 || in[1].zc < 0 || in[2].zc < 0) ++cut;
+      for (int k = 1; k + 1 < n; ++k) {
+        const Corner* tri[3] = {&poly[0], &poly[k], &poly[k + 1]};
+        float x[3], y[3], lum = 0;
+        for (int j = 0; j < 3; ++j) {
+          put(*tri[j]);
+          const float w = std::max(tri[j]->w, 1e-3f);
+          x[j] = std::clamp(tri[j]->nx / w, -1.0f, 1.0f), y[j] = std::clamp(tri[j]->ny / w, -1.0f, 1.0f);
+          const float* cl = tri[j]->col;
+          const float a = cl[3] / 255.0f;
+          lum += mode == 0 ? (0.3f * cl[0] + 0.59f * cl[1] + 0.11f * cl[2]) / 255.0f * a : a;
+        }
+        const float area = std::fabs((x[1] - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (y[1] - y[0])) / 8.0f;
+        light[tex ? 0 : 1] += area * std::pow(lum / 3.0f * 0.5f, 2.2f);   // (0.5: a texture's usual level)
+      }
     }
-    total += c.b, ++draws;
+    if (g_log && f.number % 60 == 30 && made) {
+      float lo[3] = {1e30f, 1e30f, 1e30f}, hi[3] = {-1e30f, -1e30f, -1e30f};
+      for (size_t k = out.pos.size() - size_t(made) * 3; k < out.pos.size(); ++k)
+        lo[k % 3] = std::min(lo[k % 3], out.pos[k]), hi[k % 3] = std::max(hi[k % 3], out.pos[k]);
+      // (k % 3 is right only while pos holds whole vertices, which it does)
+      REXLOG_INFO("cloud:   draw {} verts ps {} tex {:X}: x {:.0f}..{:.0f} y {:.0f}..{:.0f} ahead {:.0f}..{:.0f}, zoom "
+                  "{:.2f} {:.2f}, r2 [{:.3g} {:.3g} {:.3g} {:.3g}]", made, s.pixel_shader, s.texture[0], lo[0], hi[0],
+                  lo[1], hi[1], lo[2], hi[2], px, py, r2[0], r2[1], r2[2], r2[3]);
+    }
+    total += made, ++draws;
     ++by_shader[s.pixel_shader];
     if (std::fabs(r3[0]) > 1e-4f || std::fabs(r3[1]) > 1e-4f || std::fabs(px - kPlain) > 0.01f) ++deep;
   }
@@ -155,6 +225,7 @@ void Add(const nd3d::Frame& f, int preset) {
   std::memcpy(&g_blob[head + 8], &textures, 4);
   std::memcpy(&g_blob[head + 12], &count, 4);
   std::memcpy(&g_blob[head + 16], &total, 4);
+  std::memcpy(&g_blob[head + 24], light, 8);
 
   if (g_log && f.number % 60 == 30) {
     std::string shaders;
@@ -164,8 +235,9 @@ void Add(const nd3d::Frame& f, int preset) {
       if (f.cmds[i].op == nd3d::Op::kResolve)
         stays += " " + std::to_string(int(layer_of[i].stays * 100)) + "/" + std::to_string(int(layer_of[i].grows * 100));
     REXLOG_INFO("cloud: preset {} frame {}: {} draws ({} with a camera of their own), {} vertices, {} surfaces, {} "
-                "whole-screen quads left out, {} textures;{}; layers stay/grow %:{}", preset, f.number, draws, deep,
-                total, count, quads, textures, shaders, stays);
+                "whole-screen quads left out, {} textures, {} triangles cut by the near / far plane, light {:.4f} + {:.4f};"
+                "{}; layers stay/grow %:{}", preset, f.number, draws, deep, total, count, quads, textures, cut,
+                light[0], light[1], shaders, stays);
   }
 }
 

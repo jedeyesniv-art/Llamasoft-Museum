@@ -18,7 +18,18 @@ var squash := 0.0
 var stretch := 1.0
 var grow_gain := 1.0
 var trail := 1.0
-var brightness := 0.35
+var brightness := 1.0               # over the exposure below
+# THE EXPOSURE (the wash-out's cure): Neon adds its light on 8-bit layers, which stop at white; here it adds without
+# end. Each frame says how much light it is (neon_cloud.cpp: screens covered x brightness) and the cloud's
+# strength follows it, slowly: a preset of many bright layers is turned down, a sparse one up.
+var light_target := 0.06
+var exposure := 1.0
+var exposure_min := 0.03
+var exposure_max := 3.0
+var light := 0.0
+var hide := 0
+var trail_even := 0.7
+var graze := 0.0                    # (the stand's Y: surfaces fade as they turn edge-on)
 var layer_strength := 0.15          # the surfaces Neon textures with its own layers (big sheets carrying a layer's
                                     # whole picture; here Neon's flat picture stands in for the layer): this much
 var shown := 8                      # how many of the kept frames are drawn (at 4K, an RTX 5070 Ti: 12 hold 120
@@ -73,6 +84,10 @@ func _knobs_to(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("grow_gain", grow_gain)
 	m.set_shader_parameter("trail", trail)
 	m.set_shader_parameter("brightness", brightness)
+	m.set_shader_parameter("exposure", exposure)
+	m.set_shader_parameter("shown", float(shown))
+	m.set_shader_parameter("trail_even", trail_even)
+	m.set_shader_parameter("graze", graze)
 	m.set_shader_parameter("dome", dome)
 	m.set_shader_parameter("span", span)
 	m.set_shader_parameter("oval", oval)
@@ -111,7 +126,12 @@ func beat(pixels: PackedByteArray, w: int, h: int, delta: float) -> void:
 	level_mean = lerpf(level_mean, level, clampf(delta * 0.8, 0.0, 1.0))
 	var over := clampf((level - level_mean) / maxf(0.04, level_mean) * 1.6, 0.0, 1.0)
 	pulse = maxf(over, pulse - delta * 2.5)
-	for m in materials.values(): m.set_shader_parameter("pulse", pulse)
+	var want := clampf(light_target / maxf(light, 0.0001), exposure_min, exposure_max)
+	# (down quickly - a flash of white is what this is for - up slowly)
+	exposure = lerpf(exposure, want, clampf(delta * (6.0 if want < exposure else 1.2), 0.0, 1.0))
+	for m in materials.values():
+		m.set_shader_parameter("pulse", pulse)
+		m.set_shader_parameter("exposure", exposure)
 
 
 # What came with a picture: one or more records (neon_cloud.h).
@@ -122,6 +142,7 @@ func feed(state: PackedByteArray) -> void:
 		var n_surf := state.decode_u32(at + 12)
 		last = {"frame": state.decode_u32(at + 4), "vertices": state.decode_u32(at + 16),
 				"preset": state.decode_s32(at + 20), "surfaces": n_surf}
+		light = state.decode_float(at + 24) + state.decode_float(at + 28) * layer_strength
 		at += 32
 		for t in n_tex:
 			var id := state.decode_u32(at)
@@ -150,6 +171,8 @@ func feed(state: PackedByteArray) -> void:
 			arrays[Mesh.ARRAY_CUSTOM1] = state.slice(at, at + n * 4)
 			at += n * 4
 			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)
+			if (hide == 1 and tex_id == 0) or (hide == 2 and tex_id != 0):   # (a test: one kind alone)
+				continue
 			var m := _material(tex_id, mode)
 			if tex_id == 0:
 				m.set_shader_parameter("no_texture", picture == null)

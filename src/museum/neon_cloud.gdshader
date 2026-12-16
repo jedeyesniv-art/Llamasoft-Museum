@@ -18,6 +18,12 @@ uniform float stretch = 1.0;            // across (Neon stretches its square lay
 uniform float grow_gain = 1.0;          // how much of the layers' growing is done to the old geometry
 uniform float trail = 1.0;              // the old frames' strength
 uniform float brightness = 1.0;
+// EDGE-ON (a knob, off: tried against the white ring, which was something else - see the fragment's end): a
+// surface of light fades as it turns its edge to the visitor.
+uniform float graze = 0.0;              // faded below this much facing (0..1: the cosine); 0 = no fading
+uniform float exposure = 1.0;           // (neon_cloud.gd: follows how much light the frame is)
+uniform float shown = 8.0;              // frames drawn
+uniform float trail_even = 0.7;         // 1: a long trail is no brighter in all than a short one (its light shared out)
 // THE DOME (owner 2026-12-16: "this is on a box which feels wrong ... a sphere or oval"): each camera's picture is
 // bent round Neon's eye - a point's place in its own camera's picture (-1..1) becomes an angle from straight
 // ahead, its distance stays - and its square edge is faded to an oval, so no layer ends in a straight line.
@@ -41,7 +47,9 @@ void vertex() {
 	p.xy *= mix(vec2(1.0), n.xy, squash);
 	p.x *= stretch;
 	p /= pow(max(n.w, 0.01), age * grow_gain);
-	v_fade = age > 0.5 ? pow(clamp(n.z, 0.0, 0.99), age) * trail : 1.0;
+	float st = clamp(n.z, 0.0, 0.99);
+	v_fade = age > 0.5 ? pow(st, age) * trail : 1.0;
+	v_fade *= pow((1.0 - pow(st, shown)) / (1.0 - st), -trail_even);
 	v_col = CUSTOM1;
 	// where it is in its own camera's picture (the camera's zoom: n.xy x the plain 1.5625)
 	v_ndc = VERTEX.xy / max(VERTEX.z, 1.0) * n.xy * 1.5625;
@@ -62,5 +70,11 @@ void fragment() {
 	// (nothing blinding right at the eye)
 	float near = smoothstep(0.15, 1.2, length(VERTEX));
 	near *= 1.0 - smoothstep(1.0 - edge, 1.0, length(v_ndc)) * step(0.001, edge);
-	ALBEDO = pow(c, vec3(2.2)) * (brightness * strength * v_fade * near);
+	vec3 nrm = cross(dFdx(VERTEX), dFdy(VERTEX));
+	float nl = length(nrm);
+	if (graze > 0.0 && nl > 0.0) near *= smoothstep(0.0, graze, abs(dot(nrm / nl, normalize(VERTEX))));
+	// (never below nothing: along a cut edge the colour between the corners comes out a hair under 0, a power of
+	// that is no number at all, and the glow spread it into a white-hot ring - the "white ring" of preset 24)
+	c = clamp(c, vec3(0.0), vec3(1.0));
+	ALBEDO = pow(c, vec3(2.2)) * (brightness * exposure * strength * v_fade * near);
 }

@@ -8,7 +8,8 @@
 // geometry and fades / moves it by that instead.
 //
 // A record, little-endian:
-//    0  "NEOC", u32 frame, u32 textures, u32 surfaces, u32 vertices in all, i32 preset, u32 0, u32 0   (32 bytes)
+//    0  "NEOC", u32 frame, u32 textures, u32 surfaces, u32 vertices in all, i32 preset, f32 light, f32 light of
+//       the layer sheets (screens covered x brightness: for the museum's exposure)   (32 bytes)
 //   textures (the ones Neon uploaded this frame): u32 id, u16 width, u16 height, width x height x 4 RGBA
 //   surfaces: u32 texture id (0: one of Neon's own layers - no picture of it here), u32 mode (0: the colour times
 //             the texture's green; 1: the texture, the colour's alpha its strength), u32 vertices (triangles), then

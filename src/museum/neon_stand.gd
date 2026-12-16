@@ -84,8 +84,9 @@ func _ready() -> void:
 	env.ambient_light_color = Color(0.5, 0.55, 0.7)
 	env.ambient_light_energy = 0.08
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_white = 4.0             # (light piled up rolls off late, keeping its colour)
 	env.glow_enabled = true
-	env.glow_intensity = 0.6
+	env.glow_intensity = 0.35
 	env.glow_bloom = 0.05
 	var we := WorldEnvironment.new()
 	we.environment = env
@@ -133,6 +134,9 @@ func _ready() -> void:
 	if tries.has("wide"): cloud.stretch = 16.0 / 9.0
 	if tries.has("nogrow"): cloud.grow_gain = 0.0
 	if tries.has("box"): cloud.dome = 0.0
+	if tries.has("nograze"): cloud.graze = 0.0
+	if tries.has("nolayer"): cloud.hide = 1
+	if tries.has("onlylayer"): cloud.hide = 2
 	if tries.has("noauto"): auto = false
 	for t in tries:
 		if t.begins_with("shown"): cloud.shown = clampi(int(t.substr(5)), 1, cloud.HISTORY)
@@ -242,8 +246,8 @@ func _process(delta: float) -> void:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(shot_file)
 	if quit_after > 0 and frame_count >= quit_after:
-		print("neon_stand: %d frames fed, %s, %d fps; presets seen %s; pulse max %.2f, %d times over half" % [cloud.fed,
-				str(cloud.last), Engine.get_frames_per_second(), str(seen_presets.keys()), pulse_max, pulse_beats])
+		print("neon_stand: %d frames fed, %s, %d fps; presets seen %s; pulse max %.2f, %d times over half; light %.4f, exposure %.2f" % [cloud.fed,
+				str(cloud.last), Engine.get_frames_per_second(), str(seen_presets.keys()), pulse_max, pulse_beats, cloud.light, cloud.exposure])
 		exhibit.close()
 		get_tree().quit()
 
@@ -275,6 +279,8 @@ func _knobs(d: int, neons: bool) -> void:
 	if Input.is_key_pressed(KEY_C): cloud.trail = maxf(0.0, cloud.trail - 0.01); changed = true
 	if Input.is_key_pressed(KEY_V): cloud.trail = minf(2.0, cloud.trail + 0.01); changed = true
 	if Input.is_key_pressed(KEY_B): cloud.brightness = maxf(0.05, cloud.brightness - 0.01); changed = true
+	if _pressed("y", Input.is_key_pressed(KEY_Y)): cloud.graze = 0.35 if cloud.graze < 0.01 else 0.0; changed = true
+	if _pressed("j", Input.is_key_pressed(KEY_J)): cloud.trail_even = 0.7 if cloud.trail_even < 0.1 else 0.0; changed = true
 	if Input.is_key_pressed(KEY_N): cloud.brightness = minf(4.0, cloud.brightness + 0.01); changed = true
 	if _pressed("g", Input.is_key_pressed(KEY_G)): cloud.squash = 1.0 - cloud.squash; changed = true
 	if _pressed("t", Input.is_key_pressed(KEY_T)): cloud.stretch = 1.0 if cloud.stretch > 1.0 else 16.0 / 9.0; changed = true
@@ -329,8 +335,8 @@ func _words() -> void:
 	var t := "NEON AS A CLOUD   %s" % ("linked" if exhibit.connected else "waiting for neon.exe")
 	if not l.is_empty():
 		t += "\npreset %d   this frame: %d vertices in %d surfaces" % [l.preset, l.vertices, l.surfaces]
-	t += "\nold frames drawn %d (Z / X), their strength %.2f (C / V)   brightness %.2f (B / N), of the layer sheets %.2f (O / P)   cameras %s (G)   across %s (T)   old frames %s (R)" % [
-		cloud.shown - 1, cloud.trail, cloud.brightness, cloud.layer_strength, "all through the plain one" if cloud.squash > 0.5 else "their own shape",
+	t += "\nold frames drawn %d (Z / X), their strength %.2f (C / V)   brightness %.2f x exposure %.2f (B / N), of the layer sheets %.2f (O / P)   cameras %s (G)   across %s (T)   old frames %s (R)" % [
+		cloud.shown - 1, cloud.trail, cloud.brightness, cloud.exposure, cloud.layer_strength, "all through the plain one" if cloud.squash > 0.5 else "their own shape",
 		"stretched 16:9" if cloud.stretch > 1.0 else "as it is", "grow as the feedback" if cloud.grow_gain > 0.5 else "stay"]
 	t += "\n%s (F), reaching %d degrees (K / L), up and down x%.2f (, / .)   push %.3f a frame ([ / ])   pulse %.2f, swelling x%.2f (- / =)   autopilot %s (U)" % [
 		"round Neon's eye" if cloud.dome > 0.5 else "flat pictures (the box)", int(rad_to_deg(cloud.span)), cloud.oval.y, cloud.push,
