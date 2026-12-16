@@ -282,6 +282,7 @@ func _ready() -> void:
 	AudioServer.set_bus_send(hall_bus, "Master")
 	_build_hall()
 	if not tries.has("plainlights"): _build_accents()
+	_build_machines(root)
 	_build_screens(ud)
 	_build_lawn()
 	_build_house()
@@ -371,6 +372,119 @@ func _build_accents() -> void:
 		_neon(Vector3(w, 0.05, 0.06), LAWN_AT + Vector3(0, 0.03, sz * l / 2.0), GREEN)
 	for sx in [-1.0, 1.0]:
 		_neon(Vector3(0.06, 0.05, l), LAWN_AT + Vector3(sx * w / 2.0, 0.03, 0), GREEN)
+
+
+# THE MACHINES (owner 2026-12-16): the VIC-20 and the C64 on plinths in the corner right of the Gridrunner wall, each
+# with its name and a little history on the wall behind it, a spot of white light on each. The models are
+# Museum\models\<name>.glb (res/credits.txt names their makers); a plain box where one is missing. Walked round, not
+# through (solid).
+const MACHINES := [
+	["vic20", 12.4, "COMMODORE VIC-20", "1981", "Commodore's first colour home computer: a 6502 at 1 MHz, 5 KB of memory, 22 characters across the screen and a price that made it the first computer to sell a million. Jeff Minter's Llamasoft began here - Andes Attack, Abductor, Laser Zone, Hellgate, Matrix and Gridrunner, the game that put Llamasoft on the map."],
+	["c64", 17.4, "COMMODORE 64", "1982", "64 KB, the VIC-II's sprites and smooth scrolling, the SID's three voices: the best-selling home computer model there has been. On it Jeff's games grew - Attack of the Mutant Camels, Hover Bovver, Ancipital, Mama Llama, Batalyx, Iridis Alpha - and Psychedelia, the first light synthesizer."],
+]
+const PLINTH := Vector3(0.75, 1.0, 0.6)       # w, h (the top's middle), d
+const PLINTH_TILT := 20.0                      # degrees: the top slopes down to the front, the machine shown to the visitor
+const MACHINES_Z := SCREEN_Z + 1.9             # the plinths' middles
+var solid: Array[Rect2] = []                   # places the visitor walks round (x, z)
+
+
+func _build_machines(root: String) -> void:
+	var white := _mat(Color(0.95, 0.95, 0.94), 0.6)
+	for m in MACHINES:
+		var x: float = m[1]
+		var rise := PLINTH.z * tan(deg_to_rad(PLINTH_TILT))
+		_plinth(Vector3(x, 0, MACHINES_Z), PLINTH.y - rise / 2.0, PLINTH.y + rise / 2.0, white)
+		solid.append(Rect2(x - PLINTH.x / 2.0 - 0.35, MACHINES_Z - PLINTH.z / 2.0 - 0.35, PLINTH.x + 0.7, PLINTH.z + 0.7))
+		var top := Vector3(x, PLINTH.y, MACHINES_Z)
+		var shown := _hall_model(root, m[0], top)
+		if shown == null:
+			shown = Node3D.new()   # (a plain box, standing on the slope as a model would)
+			shown.position = top
+			add_child(shown)
+			var stand_in := _box(Vector3(0.404, 0.07, 0.2), Vector3(0, 0.035, 0), _mat(Color(0.55, 0.5, 0.42), 0.7))
+			stand_in.reparent(shown, false)
+		shown.rotation.x = deg_to_rad(PLINTH_TILT)   # (on the slope: its front down, its keys to the visitor)
+		# a spot from above, the machine in its own colours (the red wash is strong in this corner)
+		var s := SpotLight3D.new()
+		s.position = top + Vector3(0, 3.4, 0.7)
+		s.look_at_from_position(s.position, top + Vector3(0, 0.05, 0))
+		s.spot_angle = 8.0
+		s.spot_range = 6.0
+		s.light_color = Color(1.0, 0.95, 0.88)
+		add_child(s)
+		accent_lamps.append(s)
+		accent_energy.append(4.0)
+		s.light_energy = 4.0
+		# the wall's text behind it: the name, the year, a paragraph
+		var head := Label3D.new()
+		head.text = "%s    %s" % [m[2], m[3]]
+		head.font_size = 88
+		head.pixel_size = 0.0025
+		head.modulate = Color(0.1, 0.1, 0.11)
+		head.outline_size = 0
+		head.shaded = true
+		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		head.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		head.position = Vector3(x - 1.4, 3.1, SCREEN_Z + 0.02)
+		add_child(head)
+		var text := Label3D.new()
+		text.text = m[4]
+		text.font_size = 54
+		text.pixel_size = 0.0025
+		text.modulate = Color(0.1, 0.1, 0.11)
+		text.outline_size = 0
+		text.shaded = true
+		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		text.width = 2.8 / text.pixel_size
+		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		text.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		text.position = Vector3(x - 1.4, 2.82, SCREEN_Z + 0.02)
+		add_child(text)
+
+
+# A plinth whose top slopes: front edge at y = front, back edge at y = back (its middle at `at`, its foot on the floor).
+func _plinth(at: Vector3, front: float, back: float, mat: Material) -> MeshInstance3D:
+	var hw := PLINTH.x / 2.0
+	var hd := PLINTH.z / 2.0
+	var c := [Vector3(-hw, 0, hd), Vector3(hw, 0, hd), Vector3(hw, 0, -hd), Vector3(-hw, 0, -hd),
+		Vector3(-hw, front, hd), Vector3(hw, front, hd), Vector3(hw, back, -hd), Vector3(-hw, back, -hd)]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for f in [[4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]]:   # top, front, right, back, left
+		var a: Vector3 = c[f[0]]
+		var b: Vector3 = c[f[1]]
+		var e: Vector3 = c[f[2]]
+		var out := (a + e) / 2.0 - Vector3(0, (front + back) / 4.0, 0)   # (the face's middle from the plinth's)
+		var n := (b - a).cross(e - a).normalized()
+		var order := [0, 1, 2, 0, 2, 3]
+		# Godot's front faces wind clockwise seen from outside: (b - a) x (c - a) then points in
+		if n.dot(out) > 0.0:
+			order = [0, 2, 1, 0, 3, 2]
+			n = -n
+		for k in order:
+			st.set_normal(-n)
+			st.add_vertex(c[f[k]])
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	mi.position = at
+	add_child(mi)
+	return mi
+
+
+# One of the museum's models (Museum\models\<name>.glb: tools/museum_model.py - its middle at the origin, standing on
+# y = 0, in metres, its front to +z), set down in the hall; null where the museum has not got it.
+func _hall_model(root: String, model: String, at: Vector3) -> Node3D:
+	var path := root.path_join("Museum/models/" + model + ".glb")
+	if not FileAccess.file_exists(path): return null
+	var doc := GLTFDocument.new()
+	var state := GLTFState.new()
+	if doc.append_from_file(path, state) != OK: return null
+	var made := doc.generate_scene(state) as Node3D
+	if made == null: return null
+	made.position = at
+	add_child(made)
+	return made
 
 
 func _mat(colour: Color, rough: float, metal := 0.0) -> StandardMaterial3D:
@@ -1416,6 +1530,8 @@ func _place_camera(delta: float) -> void:
 # May the visitor stand at p: the hall, the Sheep in Space corridor (where a head fits under its vault), the
 # second room's places.
 func _allowed(p: Vector3) -> bool:
+	for r in solid:
+		if r.has_point(Vector2(p.x, p.z)): return false
 	if absf(p.x) <= HALL_W / 2 - 0.6 and p.z >= SCREEN_Z + 1.0 and p.z <= HALL_L / 2 - 0.6: return true
 	if absf(p.x - VAULT_X) <= 3.0 and p.z <= SCREEN_Z + 1.2 and p.z >= -HALL_L / 2 - VAULT_L - 0.4: return true
 	if room3 != null and room3.allowed(p): return true
