@@ -1,0 +1,231 @@
+# THE VITA (owner 2026-12-17): TxK on a PlayStation Vita, carried like the iPad (room7.gd) - the inventory's second
+# item (inventory.gd: Y goes iPad, Vita, empty hands). It lies on the round table beside the Jaguar in the Tempest
+# Zone (room4.gd), screen up, between the two cartridges' places; looked at there, A (E, or a click) picks it up and
+# TxK starts on it (txk.exe --exhibit=PORT: the museum is its display and its pad - src/tempest/txk_main.cpp). In the
+# hands the pad is the game's but for Y (away: the inventory), the left stick's click (put down: on its table if
+# there, else away) and the right stick's (VIEWS). Put down or away, its game goes on unheard for KEEP s (as the
+# iPad's), then closes; taken out again, it starts again.
+# The model: Museum\models\ps_vita.glb (mxiv; 0.182 x 0.085 m, lying, its screen up at y 0.0168, its top -z). Its
+# screen's own material (inner_screen_MAT) is the glass round the picture: the game's picture is a quad of the
+# Vita's 960:544 over its middle.
+extends Node3D
+
+const Exhibit := preload("res://exhibit.gd")
+const KEEP := 60.0                    # put down or away, the game stays on this long
+const KEPT := 1 << 3 | 1 << 7 | 1 << 8   # not the game's: Y (the inventory), the sticks' clicks (put down, the view)
+const SCREEN := Vector2(0.1078, 0.0611)  # the picture on the glass (the glass is 0.108 across; 960:544)
+const SCREEN_Y := 0.0176              # (just above the face: the body's front reaches 0.0172 over the screen, the glass 0.0168)
+const SCREEN_Z := 0.0006              # (the glass's middle)
+const BODY_W := 0.182
+# In the hands it is scaled up and held further off by the same factor - the same to the eye - so the closest view
+# stays outside the camera's near plane (main.gd camera.near 0.1; the whole Vita across the view is ~7 cm off).
+const BIG := 3.0
+const VIEWS := ["Held", "Closer", "Filling the view"]
+const SHADER := "shader_type spatial;\nrender_mode unshaded, fog_disabled;\nuniform sampler2D pic : source_color, filter_linear;\nuniform float lit = 0.0;\nvoid fragment() {\n\tALBEDO = texture(pic, UV).rgb * lit;\n}\n"
+
+var main: Node
+var room4: Node
+var exhibit: Exhibit
+var rest := Transform3D.IDENTITY       # on its table
+var hold := Node3D.new()               # the model and its picture (moved: on the table, in the hands)
+var pic := MeshInstance3D.new()
+var pic_mat := ShaderMaterial.new()
+var held := false
+var stowed := false                    # carried, out of the hands (the inventory)
+var let_go := false                    # (the A that picked it up: not the game's till the buttons are let go)
+var idle := 0.0
+var view := 0
+var lit := 0.0
+var prompt := ""
+var frames := 0
+var room_layer := 1
+
+
+func setup(main_: Node, room4_: Node, root: String, ud: String, port: int, at: Vector3, yaw: float) -> void:
+	main = main_
+	room4 = room4_
+	room_layer = room4.LAYER
+	rest = Transform3D(Basis(Vector3.UP, yaw), at)
+	exhibit = Exhibit.new("txk", port, ud.path_join("vita_txk"))
+	exhibit.program = "tempest/txk.exe"
+	exhibit.asleep = true   # (an exhibit is made awake: TxK starts only when the Vita is first picked up - wake())
+	add_child(hold)
+	var path := root.path_join("Museum/models/ps_vita.glb")
+	if FileAccess.file_exists(path):
+		var doc := GLTFDocument.new()
+		var state := GLTFState.new()
+		if doc.append_from_file(path, state) == OK:
+			var made := doc.generate_scene(state) as Node3D
+			if made != null: hold.add_child(made)
+	if hold.get_child_count() == 0:   # (no model: a black slab of its size)
+		var slab := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(BODY_W, 0.017, 0.085)
+		slab.mesh = bm
+		slab.position.y = 0.0085
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.03, 0.03, 0.035)
+		slab.material_override = m
+		hold.add_child(slab)
+	var q := QuadMesh.new()
+	q.size = SCREEN
+	pic.mesh = q
+	pic.rotation.x = -PI / 2.0   # (facing up, its top to -z: the Vita's top)
+	pic.position = Vector3(0, SCREEN_Y, SCREEN_Z)
+	pic_mat.shader = Shader.new()
+	pic_mat.shader.code = SHADER
+	pic.material_override = pic_mat
+	pic.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	hold.add_child(pic)
+	hold.transform = rest
+	_layers(hold, room_layer)
+
+
+func _layers(n: Node, mask: int) -> void:
+	if n is VisualInstance3D and not n is Light3D: (n as VisualInstance3D).layers = mask
+	for c in n.get_children(): _layers(c, mask)
+
+
+func busy() -> bool:
+	return held
+
+
+# Looked at on its table, near enough (the Jaguar's cartridges' way: within 9 degrees of the view's middle).
+func _aimed(p: Vector3) -> bool:
+	if held or stowed or not room4.visible: return false
+	var eye := p + Vector3(0, 1.7, 0)
+	var to := rest.origin - eye
+	if to.length() > 2.2: return false
+	var ahead := Vector3(-sin(main.yaw) * cos(main.pitch), sin(main.pitch), -cos(main.yaw) * cos(main.pitch))
+	return ahead.dot(to.normalized()) > cos(deg_to_rad(9.0))
+
+
+# A on its table: picked up (carried from now on), and TxK starts.
+func use(p: Vector3, _yaw: float, _pitch: float) -> bool:
+	if not _aimed(p): return false
+	main.inventory.carry(self)
+	_take(true)
+	return true
+
+
+func _take(on: bool) -> void:
+	held = on
+	if on:
+		stowed = false
+		let_go = true
+		idle = 0.0
+		if exhibit.asleep: exhibit.wake()
+		_layers(hold, room_layer | 1)
+	main._begin_move(0.6)
+
+
+# L3 / E in the hands: back on its table if there, else away.
+func put_down() -> void:
+	if not held: return
+	if room4.visible and Vector2(main.player_pos.x - rest.origin.x, main.player_pos.z - rest.origin.z).length() < 2.2:
+		held = false
+		main.inventory.drop(self)
+		_layers(hold, room_layer)
+		main._begin_move(0.6)
+	else:
+		main.inventory.put_away(self)
+
+
+# The inventory's (inventory.gd): into the hands where the visitor stands, coming up from below the view.
+func inv_take_out() -> bool:
+	var cam: Camera3D = main.camera
+	hold.global_transform = Transform3D(cam.global_transform.basis.scaled(Vector3.ONE * BIG),
+			cam.global_position + cam.global_transform.basis * Vector3(0, -0.6 * BIG, -0.3 * BIG))
+	hold.visible = true
+	_take(true)
+	return true
+
+
+func inv_put_away() -> void:
+	held = false
+	stowed = true
+	hold.visible = false
+	main._begin_move(0.6)
+
+
+func inv_icon() -> String:
+	return "vita"
+
+
+func next_view() -> void:
+	view = (view + 1) % VIEWS.size()
+	main._say(VIEWS[view], 1.5)
+
+
+# Where it is held, in the camera's space (screen to the eye, its top up), BIG times as far and as big.
+func _hold_at() -> Transform3D:
+	var face := Basis(Vector3.RIGHT, PI / 2.0)   # (its screen, +y, to the eye; its top, -z, up)
+	var at := Vector3(0, -0.02, -0.26)
+	match view:
+		0: face = Basis(Vector3.RIGHT, deg_to_rad(-10)) * face
+		1: at = Vector3(0, 0.0, -0.19)
+		2:   # (the whole Vita the view's width)
+			var cam: Camera3D = main.camera
+			var vs: Vector2 = main.get_viewport().get_visible_rect().size
+			var t := tan(deg_to_rad(cam.fov) / 2.0) * vs.x / maxf(1.0, vs.y)
+			at = Vector3(0, 0, -(BODY_W / 2.0) / t - 0.02)
+	return Transform3D(face.scaled(Vector3.ONE * BIG), at * BIG)
+
+
+func update(delta: float, pad: Array, hz: float) -> void:
+	frames += 1
+	_tests()
+	# on its table, it is seen with its room; in the hands, everywhere
+	hold.visible = held or (not stowed and room4.visible)
+	var target := rest
+	if held: target = (main.camera as Camera3D).global_transform * _hold_at()
+	if held or not stowed:
+		hold.global_transform = hold.global_transform.interpolate_with(target, 1.0 - exp(-12.0 * delta))
+	if not held and not stowed and hold.global_transform.origin.distance_to(rest.origin) < 0.003: hold.global_transform = rest
+	# its game: on while held, then KEEP s more; unheard when not in the hands
+	idle = 0.0 if held else idle + delta
+	if not exhibit.asleep and not held and idle > KEEP: exhibit.sleep()
+	var buttons: int = pad[0]
+	if buttons == 0: let_go = false
+	var its := held and not let_go
+	if not exhibit.asleep:
+		exhibit.poll()
+		exhibit.volume = 1.0 if held else 0
+		exhibit.send_tick((buttons & ~KEPT) if its else 0, pad[1] if its else [0, 0, 0, 0, 0, 0], its, hz)
+		exhibit.take(held)
+	var showing: bool = not exhibit.asleep and exhibit.pic_w > 0
+	lit = move_toward(lit, 1.0 if showing else 0.0, delta * 3.0)
+	if showing: pic_mat.set_shader_parameter("pic", exhibit.picture)
+	pic_mat.set_shader_parameter("lit", lit)
+	pic.visible = lit > 0.001
+	# the prompts
+	prompt = ""
+	if held:
+		var what := "TxK on the PlayStation Vita" if showing else "TxK is starting..."
+		prompt = what + "      Y (I): away      Click the right stick (Tab): %s      Click the left stick (E): put it down" % VIEWS[(view + 1) % VIEWS.size()].to_lower()
+	elif _aimed(main.player_pos):
+		prompt = "TxK on the PlayStation Vita      A (E, or a click): pick it up"
+
+
+func _tests() -> void:
+	var tries: PackedStringArray = main.tries
+	if tries.has("vitatake") and frames == 300:   # (tests: --x=vitatake - picked up at frame 300, as if A at its table)
+		main.inventory.carry(self)
+		_take(true)
+	if tries.has("vitastow") and frames == 1500 and held: main.inventory.cycle()   # (... and away at 1500)
+	if tries.has("vitalook") and frames == 120:   # (tests: --x=vitalook - stood 0.9 m from its table, looking down at it ...)
+		main.player_pos = Vector3(rest.origin.x - 0.9, room4.TOP, rest.origin.z)
+		main.yaw = -PI / 2.0
+		main.pitch = atan2(rest.origin.y - (room4.TOP + 1.7), 0.9)
+	if tries.has("vitalook") and frames == 700:   # (... and A at 700, through the aim: use())
+		print("vita: aimed %s, picked up %s, prompt '%s'" % [str(_aimed(main.player_pos)), str(use(main.player_pos, main.yaw, main.pitch)), prompt])
+	if tries.has("vitaback") and frames == 1800 and stowed: main.inventory.cycle()   # (... and out again at 1800)
+	for v in range(1, VIEWS.size()):   # (tests: vitaviewN - R3 N times at frame 1200)
+		if tries.has("vitaview%d" % v) and frames == 1200:
+			for i in v: next_view()
+	if tries.has("vitalog") and frames == 1200 and exhibit.picture_image != null:   # (the game's own picture)
+		exhibit.picture_image.save_png(str(main.userdata).path_join("vita_1200.png"))
+	if tries.has("vitalog") and frames % 300 == 0:
+		print("vita: frame %d held %s stowed %s asleep %s picture %dx%d taken %d lit %.2f" % [frames, str(held), str(stowed), str(exhibit.asleep), exhibit.pic_w, exhibit.pic_h, exhibit.taken, lit])
+		var cam: Camera3D = main.camera
+		print("vita: at %s (camera %s, %.2f m) visible: hold %s, vita %s, parent %s (%s)" % [str(hold.global_position), str(cam.global_position), hold.global_position.distance_to(cam.global_position), str(hold.visible), str(visible), str(get_parent().name), get_parent().get_class()])

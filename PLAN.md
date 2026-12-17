@@ -23,7 +23,7 @@ spotlit plinth, picked up and played) - block-outs, 2026-12-16. Every game there
 Back / Esc = the museum's menu (warp to any room, the stands as test areas, options). Each part's write-up:
 docs/museum/MUSEUM.md.
 NEXT (owner, 2026-12-17): more iPad ideas (the phone QR, its Back menu, ...; carried with Y and its R3 views done,
-the owner to try them: MUSEUM.md "THE INVENTORY"; later the Vita for TxK in the same Y cycle); the T2K screens' deeper problems (then their colours: MUSEUM.md "TRUE COLOURS, TRIED AND UNDONE").
+the owner to try them: MUSEUM.md "THE INVENTORY"; the Vita for TxK in the same Y cycle done, to try: "THE VITA"); the T2K screens' deeper problems (then their colours: MUSEUM.md "TRUE COLOURS, TRIED AND UNDONE").
 Done 2026-12-17: the Tempest Zone crash (MUSEUM.md "THE ZONE'S CRASH"; owner: "looks good now"); Revolution's
 gameplay glow and its sound left at 0 (MUSEUM.md "REVOLUTION'S GLOWING GAMEPLAY", "THE LEVEL LEFT AT 0").
 
@@ -49,7 +49,7 @@ Tempest Zone - has its games, films and sound on (MUSEUM.md "THE MUSEUM IN PARTS
    (their links work), VLM-2 flat on a big screen.
 2. Each spike into a room: the iPad on its table with the QR display (the iOS room: "literally just an iPad on a
    table"), the Goat Up tower, the holodeck ring, the Polybius cabinet.
-3. The Vita in the hands for TxK (ps_vita.glb, its screen = inner_screen_MAT; txk.exe has the link) - not started.
+3. The Vita in the hands for TxK - done 2026-12-17 (vita.gd; on the round table by the Jaguar): the owner's pad to try.
 4. More than one big wall: main.gd is still written round one wall and one lawn.
 
 ### Waiting on the owner

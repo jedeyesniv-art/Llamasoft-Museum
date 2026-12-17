@@ -41,6 +41,7 @@ const Room4 := preload("res://room4.gd")
 const Room5 := preload("res://room5.gd")
 const Room6 := preload("res://room6.gd")
 const Room7 := preload("res://room7.gd")
+const Vita := preload("res://vita.gd")
 const Inventory := preload("res://inventory.gd")
 const MuseumMenu := preload("res://museum_menu.gd")
 
@@ -263,6 +264,7 @@ var room4: Room4                    # the Tempest Zone, through the bedroom's ot
 var room5: Room5                    # the way down from it: the tunnel, Tempest 3000, the long room, Gridrunner++ (room5.gd)
 var room6: Room6                    # the catwalk over the void, Space Giraffe in Neon (room6.gd)
 var room7: Room7                    # out of Space Giraffe's side door: Gridrunner Revolution's hall, the iPad in the drum (room7.gd)
+var vita: Vita                      # TxK on a Vita, on the round table by the Jaguar (room4.gd): carried, the inventory's second (vita.gd)
 var hall_hidden := false            # the hall and the second room hidden (the visitor is in the bedroom or the Tempest Zone)
 var zone := Zone.HALL
 var zone_next := Zone.HALL
@@ -960,6 +962,10 @@ func _build_screens(ud: String) -> void:
 	room7 = Room7.new()
 	add_child(room7)
 	room7.setup(self, room6, ud, SCREEN_PORT + 62)   # (Gridrunner Revolution; the iPad: its own ports, ipad.gd)
+	vita = Vita.new()
+	add_child(vita)
+	vita.setup(self, room4, ProjectSettings.globalize_path("res://").path_join("../..").simplify_path(), ud,
+			SCREEN_PORT + 70, room4.round_at + Vector3(-0.2, 0.98, 0), -PI / 2.0)   # (on the round table, its top away from the stairs)
 	for x in tries:
 		if x in ["zone", "zonetv", "zoneplay"]: room4.auto = x
 	for x in tries:
@@ -1493,6 +1499,7 @@ func _exchange(delta: float) -> void:
 	room5.update(delta, player_pos, _wall_pad(d), hz, zone, [zone_k[Zone.TUBE], zone_k[Zone.POCKET], zone_k[Zone.GRID]])
 	room6.update(delta, player_pos, _wall_pad(d), hz, zone, zone_k[Zone.NEON])
 	room7.update(delta, player_pos, _wall_pad(d), zone, zone_k[Zone.REV])
+	vita.update(delta, _wall_pad(d), hz)
 	_hide_hall(zone >= Zone.ST)
 	# THE SECOND ROOM'S FLOOR REFLECTS (owner 2026-12-16: "is the floor not reflecting?"): screen-space reflections
 	# while the visitor is past the Sheep in Space corridor - the Psychedelia wall, the screens and the stars in its
@@ -1894,7 +1901,7 @@ func _hide_hall(up: bool) -> void:
 func _hide_hall_now(up: bool) -> void:
 	hall_hidden = up
 	for c in get_children():
-		if c == room3 or c == room4 or c == room5 or c == room6 or c == room7 or c == camera or not (c is Node3D): continue
+		if c == room3 or c == room4 or c == room5 or c == room6 or c == room7 or c == vita or c == camera or not (c is Node3D): continue
 		(c as Node3D).visible = not up
 
 
@@ -2021,6 +2028,13 @@ func _walk(delta: float) -> void:
 		prompt.text = room7.prompt
 		prompt.modulate.a = 1.0
 		return
+	if play == Play.NONE and vita.busy():   # (the Vita in the hands: Y away; L3 / E put down - on its table if there; R3 / Tab a view)
+		if y_now: inventory.cycle()
+		elif left_click or use: vita.put_down()
+		elif right_click: vita.next_view()
+		prompt.text = vita.prompt
+		prompt.modulate.a = 1.0
+		return
 	if play == Play.NONE and room6.busy():   # (Space Giraffe: L3 / E back; R3 / Tab another view)
 		if left_click or use: room6.put_down()
 		elif right_click: room6.next_view()
@@ -2067,6 +2081,7 @@ func _walk(delta: float) -> void:
 	if left_click: room2.left_click()
 	if (a_now or use) and room3.use(player_pos, yaw, pitch): return   # (the bedroom: the chair, the wardrobe, the desk)
 	if left_click: room3.left_click()
+	if (a_now or use) and vita.use(player_pos, yaw, pitch): return   # (the Vita on the round table: picked up)
 	if (a_now or use) and room4.use(player_pos, yaw, pitch): return   # (the Tempest Zone: the Jaguar)
 	if (a_now or use) and room5.use(player_pos, yaw, pitch): return   # (the way down: Tempest 3000, Gridrunner++'s wall)
 	if (a_now or use) and room6.use(player_pos, yaw, pitch): return   # (Space Giraffe)
@@ -2108,6 +2123,7 @@ func _walk(delta: float) -> void:
 	if lawn.holds(player_pos, 0.3) and lawn_setup != 2: prompt.text = "The lawn is being laid (a minute, the first time)..."
 	if prompt.text == "" and room2.prompt != "": prompt.text = room2.prompt
 	if prompt.text == "" and room3.prompt != "": prompt.text = room3.prompt
+	if prompt.text == "" and vita.prompt != "": prompt.text = vita.prompt
 	if prompt.text == "" and room4.prompt != "": prompt.text = room4.prompt
 	if prompt.text == "" and room5.prompt != "": prompt.text = room5.prompt
 	if prompt.text == "" and room6.prompt != "": prompt.text = room6.prompt

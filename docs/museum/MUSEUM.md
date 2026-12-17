@@ -1165,6 +1165,24 @@ Entries are in the order they were in PLAN.md (newest work mostly first), each a
   as ROOM_LAYER (the catwalk's view drops that one). Y cycles: each item in turn, then empty hands - the Vita for TxK
   will be the second (owner: "Ipad, vita, empty"). Y is not the iPad games' any more (ipad.gd KEPT); Gridrunner's
   middle touch is B in the museum (Y in the launcher). Per walk: not saved.
+- THE VITA (owner 2026-12-17: "add the Vita for TxK to the Y cycle"): vita.gd, a node of main's (main.gd `vita`).
+  It lies on the round table by the Jaguar (room4.gd round_at), screen up, between the cartridges' places; looked at
+  (within 9 degrees, 2.2 m) A / E / a click picks it up and TxK starts on it (tempest/txk.exe --exhibit=SCREEN_PORT +
+  70: pictures in ~4 s, 1440 x 816, one a tick). The picture: a quad of the Vita's 960:544 over the glass, 0.4 mm
+  above the face (the body's front reaches y 0.0172 over the screen - at 0.0171 it covered the picture's top). In
+  the hands: Y away (the inventory: inventory.gd ORDER keeps iPad, Vita, empty whichever was picked up first; its icon
+  a small Vita, landscape), L3 / E on its table if within 2.2 m of it, else away; R3 / Tab its VIEWS - Held (0.26 m,
+  tilted 10 degrees), Closer (0.19 m, higher), Filling the view (the whole Vita the view's width). Held it is BIG (3)
+  times its size and 3 times as far off - the same to the eye - so Filling the view (~7 cm) stays outside the
+  camera's near plane (0.1 m). The pad is TxK's but for Y and the sticks' clicks (KEPT). Its game goes on, unheard,
+  KEEP (60 s) after it is put down or away, then closes; taken out again it starts again. Not saved per walk.
+  Found on the way: an exhibit is made awake (asleep = false), so wake() started nothing - the Vita's starts asleep;
+  main.gd's _hide_hall_now hid every node of main's outside the hall but the rooms - the Vita is one of the rooms
+  there now; the iPad's ports (47860 + launches % 16) reached 47875, T2K's - now % 12 (ipad.gd PORTS).
+  Tests: --x=vitatake (picked up at 300), vitastow (away at 1500), vitaback (out at 1800), vitaviewN (R3 N times at
+  1200), vitalook (stood by its table looking at it at 120, A through the aim at 700), vitalog (every 300 frames;
+  the game's own picture at 1200: <userdata>\vita_1200.png). Not done: the pad (the owner's); TxK's sound from the
+  Vita (txk.exe plays its own - the exhibit's volume: 1 in the hands, 0 away); TxK past its title.
 - ITS VIEWS (owner 2026-12-17): R3 / Tab in the hands - Held (as it was: 0.34 m, tilted 8 degrees), Closer (0.27 m,
   a little higher, 4 degrees), Filling the view (straight on, the whole iPad the view's height: 0.17 m at the 72
   degree view). Turned for a landscape game each comes tighter: Held 14% nearer, Closer 0.235 m, Filling the view by

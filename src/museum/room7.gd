@@ -704,6 +704,7 @@ func update(delta: float, p: Vector3, pad: Array, zone: int, fade: float) -> voi
 func _playing_elsewhere() -> bool:
 	if played: return true
 	if main.play != main.Play.NONE: return true
+	if main.vita != null and main.vita.busy(): return true
 	for r in [main.room2, main.room3, main.room4, main.room5, main.room6]:
 		if r != null and r.busy(): return true
 	return false

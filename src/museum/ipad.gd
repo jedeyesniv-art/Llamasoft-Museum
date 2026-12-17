@@ -47,6 +47,7 @@ const PAD_LEFT := 1 << 13
 const PAD_RIGHT := 1 << 14
 const KEPT := PAD_X | 1 << 3 | 1 << 7   # not the game's: X = Home, Y = put away (the inventory), the left stick's click = put down
 const FIRST_PORT := 47860
+const PORTS := 12                     # (47860-47871: 47875 on is the Tempest Zone's - main.gd SCREEN_PORT + 45; 16 reached it)
 
 var root := ""
 var userdata := ""
@@ -245,7 +246,7 @@ func start(i: int) -> void:
 	sel = game
 	var info: Array = GAMES[game]
 	# (a port of its own each time: the game before may still be closing on the last one)
-	exhibit = Exhibit.new(info[0], FIRST_PORT + launches % 16, userdata.path_join("minotaur"))
+	exhibit = Exhibit.new(info[0], FIRST_PORT + launches % PORTS, userdata.path_join("minotaur"))
 	launches += 1
 	exhibit.program = "touchhle/touchHLE.exe"
 	var args := PackedStringArray([root.path_join("Minotaur").path_join(info[2]).replace("/", "\\")])

@@ -6,12 +6,13 @@
 # An item is the node that owns it; it has
 #   inv_take_out() -> bool   into the hands where the visitor stands (false: not now)
 #   inv_put_away()           out of the hands, into the inventory (it disappears)
-#   inv_icon() -> String     which icon to draw: "ipad" (later "vita")
+#   inv_icon() -> String     which icon to draw: "ipad", "vita" (ORDER: Y's order, whichever was picked up first)
 # and tells the inventory when it changes hands itself: carry() when picked up, put_away() when put away by other
 # means, drop() when put back where it came from (no longer carried).
 extends Control
 
-var items: Array = []                # the items carried, in the order first picked up
+const ORDER := ["ipad", "vita"]       # (owner 2026-12-17: "Ipad, vita, empty")
+var items: Array = []                # the items carried, in ORDER
 var current := -1                    # the one in the hands (-1: none)
 
 
@@ -24,8 +25,11 @@ func _ready() -> void:
 func carry(item: Object) -> void:
 	var i := items.find(item)
 	if i < 0:
-		items.append(item)
-		i = items.size() - 1
+		var rank := ORDER.find(item.inv_icon())
+		i = 0
+		while i < items.size() and ORDER.find(items[i].inv_icon()) <= rank: i += 1
+		items.insert(i, item)
+	if current >= 0 and items[current] != item: items[current].inv_put_away()   # (another one in the hands: away first)
 	current = i
 	queue_redraw()
 
@@ -82,6 +86,7 @@ func _draw() -> void:
 		if i == current: continue
 		match items[i].inv_icon():
 			"ipad": x -= _ipad(Vector2(x, y), unit) + 16.0 * unit
+			"vita": x -= _vita(Vector2(x, y), unit) + 16.0 * unit
 
 
 # A small iPad, upright, its bottom right corner at `at`: returns its width.
@@ -101,4 +106,28 @@ func _ipad(at: Vector2, unit: float) -> float:
 			var c := glass.position + Vector2((j + 0.5) * glass.size.x / 3.0, (k + 0.5) * glass.size.y / 3.0)
 			draw_rect(Rect2(c - Vector2(3, 3) * unit, Vector2(6, 6) * unit), Color(1, 1, 1, 0.75))
 	draw_arc(Vector2(r.get_center().x, r.end.y - 6.0 * unit), 2.6 * unit, 0, TAU, 16, Color(0.78, 0.8, 0.84, 0.95), maxf(1.0, unit))
+	return s.x
+
+
+# A small Vita, lying landscape, its bottom right corner at `at`: returns its width.
+func _vita(at: Vector2, unit: float) -> float:
+	var s := Vector2(86, 40) * unit
+	var r := Rect2(at - s, s)
+	var body := StyleBoxFlat.new()
+	body.bg_color = Color(0.06, 0.06, 0.07, 0.9)
+	body.border_color = Color(0.78, 0.8, 0.84, 0.95)
+	body.set_border_width_all(maxi(1, int(round(2.0 * unit))))
+	body.set_corner_radius_all(int(round(18.0 * unit)))   # (its rounded ends)
+	draw_style_box(body, r)
+	var glass := Rect2(r.position + Vector2(22, 7) * unit, Vector2(42, 26) * unit)
+	draw_rect(glass, Color(0.1, 0.55, 0.85, 0.95))
+	for k in 3:   # (a web, TxK's way)
+		var c := glass.get_center()
+		draw_arc(c, (4.0 + k * 4.0) * unit, 0, TAU, 6, Color(0.6, 1.0, 1.0, 0.8), maxf(1.0, unit))
+	var stick := Color(0.78, 0.8, 0.84, 0.95)
+	draw_circle(r.position + Vector2(12, 26) * unit, 3.0 * unit, stick)   # (the sticks)
+	draw_circle(r.position + Vector2(74, 26) * unit, 3.0 * unit, stick)
+	draw_rect(Rect2(r.position + Vector2(8, 11) * unit, Vector2(8, 3) * unit), stick)    # (the d-pad, the buttons)
+	draw_rect(Rect2(r.position + Vector2(10.5, 8.5) * unit, Vector2(3, 8) * unit), stick)
+	for o in [Vector2(74, 8), Vector2(70, 12), Vector2(78, 12), Vector2(74, 16)]: draw_circle(r.position + o * unit, 1.6 * unit, stick)
 	return s.x
