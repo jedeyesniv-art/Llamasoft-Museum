@@ -13,8 +13,8 @@ Spikes worked out on Fable; THE ROOMS ARE NOW BUILT ON OPUS (owner's plan). Ever
 3D Labyrinth way in -> the first hall (Gridrunner VIC-20 wall, the Hover Bovver lawn, ten screens) -> the Sheep in
 Space corridor -> the second room, "Yak's Peruvian years" (Psychedelia wall, the Batalyx Panopticon) -> the bedroom
 (Atari ST, ten disks) -> up the stairs to the Tempest Zone (the VLM huge on T2K's music; the Jaguar with T2K Original;
-A: our Remaster played on the floating sign) -> down again behind the TV: the VLM2 tunnel on T3K's music, the
-T3K room (a DVD player and its TV), the long room (Pocket PC Deflex / Hover Bovver 2, live), Gridrunner++'s wall
+A: our Remaster played on the floating sign; Tempest 3000 left and Tempest 4000 right, each with its own sign; the Vita
+for TxK on a plinth) -> down again behind the TV: the VLM2 tunnel on T3K's music, the long room (Pocket PC Deflex / Hover Bovver 2, live), Gridrunner++'s wall
 (live; its sides slide out to 16:9 when played), the catwalk over the void (Neon
 throbbing; a beam onto the room ahead) to Space Giraffe's small room (played: Neon spills out of the TV over the
 walls; block-out: Space Giraffe runs in it, its pad untried), its dark side door to Gridrunner Revolution's hall
@@ -22,7 +22,8 @@ walls; block-out: Space Giraffe runs in it, its pad untried), its dark side door
 spotlit plinth, picked up and played) - block-outs, 2026-12-16. Every game there has its Back menu; walking,
 Back / Esc = the museum's menu (warp to any room, the stands as test areas, options). Each part's write-up:
 docs/museum/MUSEUM.md.
-NEXT (owner, 2026-12-17): more iPad ideas (the phone QR, its Back menu, ...; carried with Y and its R3 views done,
+NEXT (owner, 2026-12-17): ALL THE TEMPESTS in the zone - built, for the owner's walk (MUSEUM.md "ALL THE TEMPESTS":
+T3K and T4K stations, their films, the dome to VLM-2 at T3K's, the Vita's plinth, the T3K room gone); then more iPad ideas (the phone QR, its Back menu, ...; carried with Y and its R3 views done,
 the owner to try them: MUSEUM.md "THE INVENTORY"; the Vita for TxK in the same Y cycle done, to try: "THE VITA"); the T2K screens' deeper problems (then their colours: MUSEUM.md "TRUE COLOURS, TRIED AND UNDONE").
 Done 2026-12-17: the Tempest Zone crash (MUSEUM.md "THE ZONE'S CRASH"; owner: "looks good now"); Revolution's
 gameplay glow and its sound left at 0 (MUSEUM.md "REVOLUTION'S GLOWING GAMEPLAY", "THE LEVEL LEFT AT 0").

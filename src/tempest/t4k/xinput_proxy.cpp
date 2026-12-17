@@ -14,6 +14,23 @@
 // t4k_helper.txt beside the exe, written by the launcher).
 #define NOMINMAX
 #include <windows.h>
+#ifdef T4K_MUSEUM
+// THE MUSEUM (the Bootleg Llamasoft Collection's addition, built only with T4K_MUSEUM: keep it through a sync): the
+// museum (src/museum/station.gd, the Tempest Zone's right-hand station) starts the game through Steam (no command line
+// reaches it), so it leaves t4k_museum.txt next to the exe - "port = N", "time = <unix seconds>" - read and deleted at
+// load (one over two minutes old is ignored). Then: the mode dialog answered with 1280 x 720; the swap chain windowed
+// at that size (CreateSwapChain - the factory's, and D3D11CreateDeviceAndSwapChain's - and SetFullscreenState held
+// windowed); no window shown; no Atari video; each Present waits for the museum's ticks (a frame every hz / 60 of
+// them), the picture read back and sent before it's presented; the pad is the museum's (XInputGetState answered from
+// its tick); the sound at the museum's volume, the level found put back when the museum goes (Revolution's lesson:
+// Windows keeps a game's level between runs).
+#include <d3d11.h>
+#include <dxgi.h>
+#include <ctime>
+#include <string>
+#include <vector>
+#include "../../exhibit.h"
+#endif
 
 #include <algorithm>
 #include <cstdio>
@@ -32,6 +49,9 @@ DLGPROC g_orig_proc = nullptr;
 decltype(&DialogBoxParamW) g_real_dialog = nullptr;
 decltype(&CreateWindowExA) g_real_create = nullptr;
 FILE* g_log = nullptr;
+#ifdef T4K_MUSEUM
+int g_museum_port = 0;   // (THE MUSEUM) > 0: run as the museum's exhibit
+#endif
 
 void Log(const char* fmt, ...) {
   if (!g_log) return;
@@ -94,6 +114,9 @@ bool StartWithDesktopMode(HWND dlg) {
   dm.dmSize = sizeof(dm);
   EnumDisplaySettingsW(nullptr, ENUM_CURRENT_SETTINGS, &dm);
   int want_w = int(dm.dmPelsWidth), want_h = int(dm.dmPelsHeight), want_r = int(dm.dmDisplayFrequency);
+#ifdef T4K_MUSEUM
+  if (g_museum_port > 0) { want_w = 1280; want_h = 720; want_r = 60; }   // (THE MUSEUM: its picture's size)
+#endif
   // Test: T4K_TEST_MODE=1280x800 starts at that size instead of the desktop's (e.g. a Steam Deck's screen in a window).
   if (const char* m = std::getenv("T4K_TEST_MODE")) {
     int w = 0, h = 0;
@@ -145,6 +168,322 @@ bool StartWithDesktopMode(HWND dlg) {
   return true;
 }
 
+#ifdef T4K_MUSEUM
+// ---- THE MUSEUM ----
+exhibit::Tick g_tick{};
+int g_museum_volume = -1;
+DWORD g_volume_before = 0;
+bool g_volume_taken = false;
+WNDPROC g_museum_proc = nullptr;
+HWND g_museum_window = nullptr;
+
+std::wstring MuseumExeDir() {
+  wchar_t path[MAX_PATH];
+  GetModuleFileNameW(nullptr, path, MAX_PATH);
+  if (wchar_t* slash = wcsrchr(path, L'\\')) slash[1] = 0;
+  return path;
+}
+
+// t4k_museum.txt: the museum's port, when it was left; read and deleted. In the game's own folder (above its Win10 and
+// Win7-8 builds: Steam may start either), else beside the exe.
+void ReadMuseumFile() {
+  std::wstring path = MuseumExeDir() + L"..\\t4k_museum.txt";
+  FILE* f = _wfopen(path.c_str(), L"r");
+  if (!f) {
+    path = MuseumExeDir() + L"t4k_museum.txt";
+    f = _wfopen(path.c_str(), L"r");
+  }
+  if (!f) return;
+  long long port = 0, when = 0, v = 0;
+  char line[128];
+  while (std::fgets(line, sizeof line, f)) {
+    if (std::sscanf(line, " port = %lld", &v) == 1) port = v;
+    else if (std::sscanf(line, " time = %lld", &v) == 1) when = v;
+  }
+  std::fclose(f);
+  _wremove(path.c_str());
+  const long long age = (long long)std::time(nullptr) - when;
+  if (port > 0 && port < 65536 && age >= 0 && age < 120) g_museum_port = int(port);
+  Log("the museum: port %lld, left %lld s ago -> %s\n", port, age, g_museum_port ? "an exhibit" : "ignored");
+}
+
+// The game's window stays "active" while hidden (a game may pause when it loses the front).
+LRESULT CALLBACK MuseumProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
+  if (msg == WM_ACTIVATEAPP) wp = TRUE;
+  else if (msg == WM_ACTIVATE) wp = WA_ACTIVE;
+  else if (msg == WM_KILLFOCUS) return 0;
+  return CallWindowProcW(g_museum_proc, w, msg, wp, lp);
+}
+
+void MuseumHide(HWND w) {
+  if (!w) return;
+  if (w != g_museum_window) {
+    g_museum_window = w;
+    g_museum_proc = reinterpret_cast<WNDPROC>(SetWindowLongPtrW(w, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(&MuseumProc)));
+  }
+  if (IsWindowVisible(w)) ShowWindow(w, SW_HIDE);
+}
+
+// The museum's sound level for the whole game; the level found first is put back when the museum goes.
+void MuseumVolume() {
+  const int v = g_tick.volume;
+  if (v == g_museum_volume) return;
+  if (!g_volume_taken) {
+    g_volume_taken = true;
+    if (waveOutGetVolume(nullptr, &g_volume_before) != MMSYSERR_NOERROR || g_volume_before == 0) g_volume_before = 0xFFFFFFFF;
+    Log("the museum: the level found %08lx\n", g_volume_before);
+  }
+  g_museum_volume = v;
+  const DWORD w = DWORD(v * 257);
+  waveOutSetVolume(nullptr, w | (w << 16));
+}
+
+void MuseumGone() {
+  if (g_volume_taken) waveOutSetVolume(nullptr, g_volume_before);
+  Log("the museum has gone: the level put back, quitting\n");
+  ExitProcess(0);
+}
+
+void PatchVtbl(void* obj, int index, void* hook, void** orig) {
+  void** vt = *reinterpret_cast<void***>(obj);
+  if (vt[index] == hook) return;
+  DWORD old = 0;
+  VirtualProtect(&vt[index], sizeof(void*), PAGE_EXECUTE_READWRITE, &old);
+  if (orig && !*orig) *orig = vt[index];
+  vt[index] = hook;
+  VirtualProtect(&vt[index], sizeof(void*), old, &old);
+}
+
+// The picture before it's presented: the back buffer copied to a staging texture (resolved first if multisampled),
+// read, sent as RGBA.
+void MuseumSend(IDXGISwapChain* sc) {
+  static ID3D11Texture2D* staging = nullptr;
+  static ID3D11Texture2D* resolved = nullptr;
+  static D3D11_TEXTURE2D_DESC have{};
+  static std::vector<uint8_t> rgba;
+  ID3D11Device* dev = nullptr;
+  ID3D11Texture2D* bb = nullptr;
+  if (FAILED(sc->GetDevice(__uuidof(ID3D11Device), reinterpret_cast<void**>(&dev))) || !dev) return;
+  if (FAILED(sc->GetBuffer(0, __uuidof(ID3D11Texture2D), reinterpret_cast<void**>(&bb))) || !bb) { dev->Release(); return; }
+  ID3D11DeviceContext* ctx = nullptr;
+  dev->GetImmediateContext(&ctx);
+  D3D11_TEXTURE2D_DESC d;
+  bb->GetDesc(&d);
+  if (!staging || d.Width != have.Width || d.Height != have.Height || d.Format != have.Format || d.SampleDesc.Count != have.SampleDesc.Count) {
+    if (staging) staging->Release();
+    if (resolved) resolved->Release();
+    staging = resolved = nullptr;
+    have = d;
+    D3D11_TEXTURE2D_DESC sd = d;
+    sd.SampleDesc.Count = 1;
+    sd.SampleDesc.Quality = 0;
+    sd.MipLevels = 1;
+    sd.ArraySize = 1;
+    sd.MiscFlags = 0;
+    if (d.SampleDesc.Count > 1) {
+      D3D11_TEXTURE2D_DESC rd = sd;
+      rd.Usage = D3D11_USAGE_DEFAULT;
+      rd.BindFlags = 0;
+      rd.CPUAccessFlags = 0;
+      if (FAILED(dev->CreateTexture2D(&rd, nullptr, &resolved))) resolved = nullptr;
+    }
+    sd.Usage = D3D11_USAGE_STAGING;
+    sd.BindFlags = 0;
+    sd.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+    if (FAILED(dev->CreateTexture2D(&sd, nullptr, &staging))) staging = nullptr;
+    Log("the museum: pictures %ux%u format %d samples %u\n", d.Width, d.Height, int(d.Format), d.SampleDesc.Count);
+  }
+  if (staging && ctx) {
+    if (d.SampleDesc.Count > 1 && resolved) {
+      ctx->ResolveSubresource(resolved, 0, bb, 0, d.Format);
+      ctx->CopyResource(staging, resolved);
+    } else {
+      ctx->CopyResource(staging, bb);
+    }
+    D3D11_MAPPED_SUBRESOURCE m;
+    if (SUCCEEDED(ctx->Map(staging, 0, D3D11_MAP_READ, 0, &m))) {
+      const UINT w = d.Width, h = d.Height;
+      rgba.resize(size_t(w) * h * 4);
+      const DXGI_FORMAT f = d.Format;
+      const bool bgr = f == DXGI_FORMAT_B8G8R8A8_UNORM || f == DXGI_FORMAT_B8G8R8A8_UNORM_SRGB || f == DXGI_FORMAT_B8G8R8X8_UNORM;
+      const bool rgb = f == DXGI_FORMAT_R8G8B8A8_UNORM || f == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
+      const bool r10 = f == DXGI_FORMAT_R10G10B10A2_UNORM;
+      for (UINT y = 0; y < h; ++y) {
+        const uint8_t* s8 = static_cast<const uint8_t*>(m.pData) + size_t(y) * m.RowPitch;
+        uint8_t* o = rgba.data() + size_t(y) * w * 4;
+        for (UINT x = 0; x < w; ++x, s8 += 4, o += 4) {
+          if (bgr) { o[0] = s8[2]; o[1] = s8[1]; o[2] = s8[0]; }
+          else if (rgb) { o[0] = s8[0]; o[1] = s8[1]; o[2] = s8[2]; }
+          else if (r10) {
+            uint32_t v; std::memcpy(&v, s8, 4);
+            o[0] = uint8_t((v & 1023) >> 2); o[1] = uint8_t(((v >> 10) & 1023) >> 2); o[2] = uint8_t(((v >> 20) & 1023) >> 2);
+          } else { o[0] = o[1] = o[2] = 0; }
+          o[3] = 255;
+        }
+      }
+      ctx->Unmap(staging, 0);
+      static bool told = false;
+      if (!bgr && !rgb && !r10 && !told) { told = true; Log("the museum: format %d not read (black pictures)\n", int(f)); }
+      exhibit::SendFrame(rgba.data(), int(w), int(h), int(w) * 4, 0);
+    }
+  }
+  if (ctx) ctx->Release();
+  bb->Release();
+  dev->Release();
+}
+
+using PresentFn = HRESULT(STDMETHODCALLTYPE*)(IDXGISwapChain*, UINT, UINT);
+using FullscreenFn = HRESULT(STDMETHODCALLTYPE*)(IDXGISwapChain*, BOOL, IDXGIOutput*);
+using CreateSwapFn = HRESULT(STDMETHODCALLTYPE*)(IDXGIFactory*, IUnknown*, DXGI_SWAP_CHAIN_DESC*, IDXGISwapChain**);
+using CreateDevSwapFn = HRESULT(WINAPI*)(IDXGIAdapter*, D3D_DRIVER_TYPE, HMODULE, UINT, const D3D_FEATURE_LEVEL*, UINT,
+                                         UINT, const DXGI_SWAP_CHAIN_DESC*, IDXGISwapChain**, ID3D11Device**,
+                                         D3D_FEATURE_LEVEL*, ID3D11DeviceContext**);
+PresentFn g_present = nullptr;
+FullscreenFn g_fullscreen = nullptr;
+CreateSwapFn g_create_swap = nullptr;
+CreateDevSwapFn g_create_dev_swap = nullptr;
+
+HRESULT STDMETHODCALLTYPE HookPresent(IDXGISwapChain* sc, UINT sync, UINT flags) {
+  if (g_museum_port > 0 && exhibit::On()) {
+    // The museum's ticks alone are the clock (as Space Giraffe's and Revolution's helpers): a frame every hz / 60.
+    int ticks = 0;
+    for (;;) {
+      int missed = 0;
+      if (!exhibit::WaitTick(&g_tick, &missed)) MuseumGone();
+      ticks += 1 + (missed > 0 ? missed : 0);
+      if (ticks >= (std::max)(1, int(double(g_tick.hz) / 60.0 + 0.5))) break;
+    }
+    MuseumVolume();
+    DXGI_SWAP_CHAIN_DESC sd{};
+    if (SUCCEEDED(sc->GetDesc(&sd))) MuseumHide(sd.OutputWindow);
+    MuseumSend(sc);
+    sync = 0;
+  }
+  return g_present(sc, sync, flags);
+}
+
+HRESULT STDMETHODCALLTYPE HookSetFullscreenState(IDXGISwapChain* sc, BOOL full, IDXGIOutput* out) {
+  if (g_museum_port > 0 && full) { Log("the museum: fullscreen refused\n"); full = FALSE; out = nullptr; }
+  return g_fullscreen(sc, full, out);
+}
+
+void MuseumDesc(DXGI_SWAP_CHAIN_DESC* d) {
+  if (!d) return;
+  Log("swap chain (game): %ux%u windowed %d format %d\n", d->BufferDesc.Width, d->BufferDesc.Height, int(d->Windowed), int(d->BufferDesc.Format));
+  d->Windowed = TRUE;
+  d->BufferDesc.Width = 1280;
+  d->BufferDesc.Height = 720;
+  d->BufferDesc.RefreshRate.Numerator = 0;
+  d->BufferDesc.RefreshRate.Denominator = 0;
+  d->Flags &= ~UINT(DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH);
+}
+
+void MuseumConnect() {
+  if (exhibit::On()) return;
+  if (!exhibit::Open(g_museum_port, 60000)) {
+    Log("the museum didn't connect: quitting\n");
+    ExitProcess(0);
+  }
+  Log("the museum: connected\n");
+}
+
+void MuseumPatchSwap(IDXGISwapChain* sc) {
+  PatchVtbl(sc, 8, reinterpret_cast<void*>(&HookPresent), reinterpret_cast<void**>(&g_present));
+  PatchVtbl(sc, 10, reinterpret_cast<void*>(&HookSetFullscreenState), reinterpret_cast<void**>(&g_fullscreen));
+}
+
+HRESULT STDMETHODCALLTYPE HookCreateSwapChain(IDXGIFactory* f, IUnknown* dev, DXGI_SWAP_CHAIN_DESC* d, IDXGISwapChain** out) {
+  MuseumConnect();
+  DXGI_SWAP_CHAIN_DESC mine = d ? *d : DXGI_SWAP_CHAIN_DESC{};
+  MuseumDesc(&mine);
+  const HRESULT hr = g_create_swap(f, dev, d ? &mine : d, out);
+  Log("CreateSwapChain -> %08lx\n", hr);
+  if (SUCCEEDED(hr) && out && *out) MuseumPatchSwap(*out);
+  return hr;
+}
+
+HRESULT WINAPI HookD3D11CreateDeviceAndSwapChain(IDXGIAdapter* a, D3D_DRIVER_TYPE t, HMODULE sw, UINT flags,
+                                                 const D3D_FEATURE_LEVEL* fl, UINT nfl, UINT sdk,
+                                                 const DXGI_SWAP_CHAIN_DESC* d, IDXGISwapChain** sc, ID3D11Device** dev,
+                                                 D3D_FEATURE_LEVEL* got, ID3D11DeviceContext** ctx) {
+  MuseumConnect();
+  DXGI_SWAP_CHAIN_DESC mine = d ? *d : DXGI_SWAP_CHAIN_DESC{};
+  if (d) MuseumDesc(&mine);
+  const HRESULT hr = g_create_dev_swap(a, t, sw, flags, fl, nfl, sdk, d ? &mine : d, sc, dev, got, ctx);
+  Log("D3D11CreateDeviceAndSwapChain -> %08lx\n", hr);
+  if (SUCCEEDED(hr) && sc && *sc) MuseumPatchSwap(*sc);
+  return hr;
+}
+
+// Before the game makes its device (from the mode dialog, on its main thread - not in DllMain): its import of
+// D3D11CreateDeviceAndSwapChain to ours, and DXGI's factories' CreateSwapChain (one class: a factory of our own shows
+// where it is).
+void MuseumInstall() {
+  static bool done = false;
+  if (done || g_museum_port <= 0) return;
+  done = true;
+  auto* base = reinterpret_cast<BYTE*>(GetModuleHandleW(nullptr));
+  auto* nt = reinterpret_cast<IMAGE_NT_HEADERS*>(base + reinterpret_cast<IMAGE_DOS_HEADER*>(base)->e_lfanew);
+  const auto& dir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+  for (auto* imp = reinterpret_cast<IMAGE_IMPORT_DESCRIPTOR*>(base + dir.VirtualAddress); imp->Name; ++imp) {
+    if (_stricmp(reinterpret_cast<char*>(base + imp->Name), "d3d11.dll") != 0) continue;
+    auto* names = reinterpret_cast<IMAGE_THUNK_DATA*>(base + (imp->OriginalFirstThunk ? imp->OriginalFirstThunk : imp->FirstThunk));
+    auto* slots = reinterpret_cast<IMAGE_THUNK_DATA*>(base + imp->FirstThunk);
+    for (; names->u1.AddressOfData; ++names, ++slots) {
+      if (IMAGE_SNAP_BY_ORDINAL(names->u1.Ordinal)) continue;
+      const char* fn = reinterpret_cast<IMAGE_IMPORT_BY_NAME*>(base + names->u1.AddressOfData)->Name;
+      if (std::strcmp(fn, "D3D11CreateDeviceAndSwapChain") != 0) continue;
+      g_create_dev_swap = reinterpret_cast<CreateDevSwapFn>(slots->u1.Function);
+      DWORD old = 0;
+      VirtualProtect(&slots->u1.Function, sizeof(slots->u1.Function), PAGE_READWRITE, &old);
+      slots->u1.Function = reinterpret_cast<ULONG_PTR>(&HookD3D11CreateDeviceAndSwapChain);
+      VirtualProtect(&slots->u1.Function, sizeof(slots->u1.Function), old, &old);
+      Log("the museum: D3D11CreateDeviceAndSwapChain hooked\n");
+    }
+  }
+  HMODULE dxgi = LoadLibraryW(L"dxgi.dll");
+  using CreateFactoryFn = HRESULT(WINAPI*)(REFIID, void**);
+  auto create = dxgi ? reinterpret_cast<CreateFactoryFn>(GetProcAddress(dxgi, "CreateDXGIFactory1")) : nullptr;
+  IDXGIFactory* f = nullptr;
+  if (create && SUCCEEDED(create(__uuidof(IDXGIFactory1), reinterpret_cast<void**>(&f))) && f) {
+    PatchVtbl(f, 10, reinterpret_cast<void*>(&HookCreateSwapChain), reinterpret_cast<void**>(&g_create_swap));
+    f->Release();
+    Log("the museum: IDXGIFactory::CreateSwapChain hooked\n");
+  }
+}
+
+// The museum's pad as the game's (user 0): its tick's buttons and sticks, an XINPUT_STATE.
+DWORD MuseumPadState(DWORD user, void* state) {
+  if (user != 0 || !state) return ERROR_DEVICE_NOT_CONNECTED;
+  static DWORD packet = 0;
+  const exhibit::Tick t = g_tick;
+  const bool live = (t.flags & 1) != 0;
+  const uint32_t b = live ? t.buttons : 0;
+  WORD w = 0;
+  const struct { int sdl; WORD xi; } map[] = {{0, 0x1000}, {1, 0x2000}, {2, 0x4000}, {3, 0x8000}, {4, 0x0020}, {6, 0x0010},
+                                              {7, 0x0040}, {8, 0x0080}, {9, 0x0100}, {10, 0x0200}, {11, 0x0001},
+                                              {12, 0x0002}, {13, 0x0004}, {14, 0x0008}};
+  for (const auto& m : map) if (b & (1u << m.sdl)) w |= m.xi;
+  auto axis = [&](int i, bool flip) -> SHORT {
+    int v = live ? t.axes[i] : 0;
+    if (flip) v = -v;
+    return SHORT(std::clamp(v, -32768, 32767));
+  };
+  BYTE* p = static_cast<BYTE*>(state);
+  ++packet;
+  std::memcpy(p, &packet, 4);
+  std::memcpy(p + 4, &w, 2);
+  p[6] = BYTE(live ? std::clamp(int(t.axes[4]) / 128, 0, 255) : 0);
+  p[7] = BYTE(live ? std::clamp(int(t.axes[5]) / 128, 0, 255) : 0);
+  const SHORT lx = axis(0, false), ly = axis(1, true), rx = axis(2, false), ry = axis(3, true);
+  std::memcpy(p + 8, &lx, 2);
+  std::memcpy(p + 10, &ly, 2);
+  std::memcpy(p + 12, &rx, 2);
+  std::memcpy(p + 14, &ry, 2);
+  return ERROR_SUCCESS;
+}
+#endif
+
 INT_PTR CALLBACK WrapperProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
   const INT_PTR r = g_orig_proc(dlg, msg, wp, lp);
   if (msg == WM_INITDIALOG) {
@@ -164,6 +503,9 @@ INT_PTR WINAPI HookDialogBoxParamW(HINSTANCE inst, LPCWSTR tmpl, HWND parent, DL
     return g_real_dialog(inst, tmpl, parent, proc, lp);
   }
   g_orig_proc = proc;
+#ifdef T4K_MUSEUM
+  MuseumInstall();   // (THE MUSEUM: its hooks, before the game makes its device)
+#endif
   return g_real_dialog(inst, tmpl, parent, WrapperProc, lp);
 }
 
@@ -593,7 +935,11 @@ double g_claw_add = 0;
 HWND g_game_window = nullptr;
 LONG g_raw_events = 0;
 
+#ifdef T4K_MUSEUM
+bool g_skip_intro_setting() { return g_skip_intro || g_museum_port > 0; }   // (THE MUSEUM: no Atari video)
+#else
 bool g_skip_intro_setting() { return g_skip_intro; }
+#endif
 
 // Mouse input routes (2026-12-13: a player's spinner lagged while its fire button - the keyboard's X - was held).
 // The game handles one window message a frame; a held key's auto-repeat (~30 a second) and WM_MOUSEMOVE kept the raw
@@ -1046,6 +1392,9 @@ DWORD WINAPI GameGetState(DWORD user, void* state) {
           GetWindowThreadProcessId(GetForegroundWindow(), nullptr), GetWindowThreadProcessId(g_game_window, nullptr));
     }
   }
+#ifdef T4K_MUSEUM
+  if (g_museum_port > 0) return MuseumPadState(user, state);   // (THE MUSEUM: its pad)
+#endif
   DWORD r;
   if (g_test_pad) {
     r = ERROR_DEVICE_NOT_CONNECTED;
@@ -1154,6 +1503,9 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID) {
     g_start_ms = GetTickCount64();
     ParseTestSwitches();
     ReadHelperSettings();
+#ifdef T4K_MUSEUM
+    ReadMuseumFile();
+#endif
     InitializeCriticalSection(&g_lag.cs);
     ReadTestSettings();
     if (g_mouse_route == kRouteThread && g_mouse_rate > 0)

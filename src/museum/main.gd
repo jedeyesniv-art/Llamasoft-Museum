@@ -965,7 +965,7 @@ func _build_screens(ud: String) -> void:
 	vita = Vita.new()
 	add_child(vita)
 	vita.setup(self, room4, ProjectSettings.globalize_path("res://").path_join("../..").simplify_path(), ud,
-			SCREEN_PORT + 70, room4.round_at + Vector3(-0.2, 0.98, 0), -PI / 2.0)   # (on the round table, its top away from the stairs)
+			SCREEN_PORT + 70, room4.plinth_top, -PI / 2.0)   # (on its plinth in the middle of the Tempest Zone's plain - room4.gd)
 	for x in tries:
 		if x in ["zone", "zonetv", "zoneplay"]: room4.auto = x
 	for x in tries:
@@ -1737,13 +1737,14 @@ func warp_places() -> Array:
 		["The Tempest Zone: the Jaguar", room4.spot, -PI / 2.0, 0.0],
 		["The way down: the stairs' top", Vector3(room5.dn0 - 0.8, room4.TOP, room5.ez), -PI / 2.0, -0.2],
 		["The way down: the VLM2 tunnel", Vector3(room5.tx0 + 1.0, 0, room5.ez), -PI / 2.0, 0.0],
-		["The way down: Tempest 3000", Vector3(room5.tv_at.x, 0, room5.tv_at.z + 1.6), 0.0, -0.1],
+		["The Tempest Zone: Tempest 3000", room4.stations[0].front, -PI / 2.0, 0.0],
 		["The way down: the long room", Vector3(room5.p0 + 1.0, 0, room5.ez), -PI / 2.0, 0.0],
 		["The way down: Gridrunner++", Vector3(room5.g0 + 1.5, 0, room5.ez), -PI / 2.0, 0.05],
 		["The catwalk", Vector3(room6.cx, 0, room6.c0 + 1.0), PI, 0.0],
 		["Space Giraffe", Vector3(room6.cx, 0, room6.c1 + 1.2), PI, 0.0],
 		["Gridrunner Revolution: the hall", Vector3(room7.hx0 + 1.0, 0, room7.zd), -PI / 2.0, 0.05],
 		["Gridrunner Revolution: the iPad", room7.drum - Vector3(2.0, 0, 0), -PI / 2.0, -0.1],
+		["The Tempest Zone: Tempest 4000", room4.stations[1].front, -PI / 2.0, 0.0],   # (warp19: kept last, the others' numbers as they were)
 	]
 
 

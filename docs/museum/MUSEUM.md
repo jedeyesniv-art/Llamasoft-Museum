@@ -973,7 +973,9 @@ Entries are in the order they were in PLAN.md (newest work mostly first), each a
   same way: 120 throughout (one dip: the test's 4K --shot being saved), GPU 5.2 ms, 41,000 primitives. Gameplay
   itself not reached by a test yet: the owner to judge it with a pad.
 
-## THE T3K ROOM'S 2000 MAKEOVER (2026-12-16, owner: "it's really boring right now")
+## THE T3K ROOM'S 2000 MAKEOVER (2026-12-16, owner: "it's really boring right now") - THE ROOM REMOVED 2026-12-17
+(Tempest 3000 moved up to the Tempest Zone: "ALL THE TEMPESTS" below. Its TV, AV stand, DVD player and the disc's
+loading went with it to its station - station.gd; the sofa, shelves, discs and the game's lamps went.)
 - A big widescreen CRT (a deep body, its back tapered) on a black AV stand; the silver DVD player on the shelf
   underneath, its tray in a slot. A sofa with arms on the rug. Right of the TV a shelf of DVDs (below) and CDs
   (above), a CD tower on the left - one MultiMesh of cases, their spines' colours. Discs lying about: two on the rug,
@@ -1191,3 +1193,58 @@ Entries are in the order they were in PLAN.md (newest work mostly first), each a
   ipadstow (up at 400, Y at 520, walked up the hall, Y at 760 - logged), ipadviewN (R3 N times at 500), ipadgameG
   (game G started at 450; 0 = Minotaur Rescue, landscape).
   NOT --auto-play: with it every shot from the way down on (warp11 ..) came out black (seen at HEAD too, 2026-12-16).
+
+## ALL THE TEMPESTS (owner 2026-12-17: "Since this is the Tempest Zone, why not make it run all the Tempests here?")
+- The plan (the owner's option 1, with theming): T2K in the middle as it was; Tempest 3000 to the LEFT, Tempest 4000
+  to the RIGHT, each a machine of its own with its own big sign above it doing T2K's trick (the game takes its sign
+  when played). The Vita for TxK on a plinth in the middle (its spawn). TxK PC's VR: the holodeck, later.
+- STATIONS (station.gd, a node each, made by room4 _build_stations): at (the CRT's x - 3, ez -/+ 30) facing back down
+  the zone; T3K: the widescreen CRT on its AV stand, the DVD player and tray (the disc load as before); T4K: a desk
+  and a 27" monitor. Each: the glass (standby blue, the game's picture when it runs), a glow, a spotlight.
+- THE SIGNS: the T2K sheet (logo_sheet.gdshader), 21:9, at (the logo's x - 6, its height, ez -/+ 40), turned in.
+  Small (60%) when not leading, 85% when the visitor heads for it (nearer its front than the CRT: it LEADS), full
+  size when played - its bottom kept. Not leading: dimmer (logo_sheet's new `gain`: the side signs dim; before, its
+  `lit` was only on/off). Played: the game's picture, the black backing behind it (from into the plain to past the
+  sign's top as it is - it grows), the views on R3 (room4's three: close / the whole screen / from the ground).
+- THE FILMS (Museum\loops, git-ignored, never shipped; made by record.gd from the owner's own copies):
+  t3k_logo.ogv - T3K's own spinning intro (the dot spins up into TEMPEST 3000, frames 0-310, before the zoom
+  through it), filmed at --fixed-fps 30: the game runs a frame a tick, so it plays at HALF SPEED in real frames
+  (10.3 s, looped; the owner: "slowed down and looped"). (--hz=120 does not slow T3K: it ignores the rate.)
+  t4k_logo.ogv - T4K's title screen (the splash is a still with the copyright lines), 10 s from 40 s in (its
+  shapes moving behind the logo loop seamlessly); the sign shows its top 75% (film_v1: the logo, not "Press A ...",
+  the width from that shape - never stretched) at gain x2.4 (the title is dark in the game itself). record.gd can now
+  film a Steam game through its helper: --steam=688140 --port-file=<Steam>\Tempest 4000\t4k_museum.txt.
+  Until a film is there, a sign shows its game's name.
+- ONLY THE NEAR STATION RUNS: a station's game wakes within LIVE (16 m) or played, sleeps after; the zone's music
+  is off while a station is played.
+- T3K'S FRAME RATE (owner 2026-12-17: "around 90 here", fine in its old room; T4K good). Godot's own work was small
+  (gpu ~2 ms, room4 ~4 ms a frame): the graphics card was shared - T3K (120 a second), VLM-2 for the dome, the zone's
+  VLM drawing on unseen (faded out, its slices thrown away) and T2K on the CRT behind the visitor at 120. --x=prof
+  (now with vlm2 / stations in room4's parts) at warp12,t3kgo: 94.5 fps; the dome kept off (--x=novlm2) 112.7.
+  Now: a program nobody sees gets NO TICKS (it waits for the next and draws nothing - exhibit.cpp's WaitTick has no
+  timeout): the VLM while faded to nothing (stack.level 0: a game on a sign, or the VLM-2 dome in); T2K while a side
+  station is busy (the CRT keeps its last picture); and VLM-2 ticks at 60 (every other tick) while T3K is played (the
+  dome at a quarter then; as Neon behind Space Giraffe). Measured: 119.1 fps, frames median 8.3 ms, 99% 11.1.
+  T2K after the pause (--x=warp12,t3kgo,t3kstop,t2klog,cadence: played to frame 2100, then back): its pictures even
+  again within 5 s, its sound never ran dry (t2k.log: no growth of its cushion).
+- THE DOME, HANDED OVER: VLM-2 (its own program, port +11, effect 51 on T3K's tune, quiet) on a hemisphere of its
+  own round the plain; it comes in (and the VLM goes out) while T3K's station leads or is played, sleeps 5 s after.
+  Effect 51 is the tunnel's (the owner's pick there); on the dome it reads as a flat magenta - for the owner to judge.
+- THE VITA'S PLINTH: a dark cylinder (r 0.32 / 0.38, 1 m) at (the stair top + 22, ez) with its own spotlight; the
+  Vita's rest (main.gd: room4.plinth_top). --x=vitalook: aimed, picked up, TxK's pictures from ~4 s.
+- TEMPEST 4000 IN THE MUSEUM (src/tempest/t4k/xinput_proxy.cpp, T4K_MUSEUM blocks - "THE MUSEUM ... keep it through
+  a sync"; tools/tempest/build_t4k_helper.bat defines it and links exhibit.cpp): Steam's game (bring your own), the
+  port left in t4k_museum.txt in the GAME'S OWN FOLDER (Steam started the Win7-8 build, not Win10: the helper reads
+  ..\t4k_museum.txt first; room4 puts xinput1_4 + xinput1_3 in both builds, as the launcher does). The mode dialog
+  answered 1280 x 720; DXGI's CreateSwapChain (and D3D11CreateDeviceAndSwapChain's) made windowed at that size,
+  SetFullscreenState held windowed; the window hidden (kept "active"); no Atari video; each Present waits for the
+  museum's ticks (a frame every hz / 60), the back buffer copied to a staging texture and sent; the pad is the
+  museum's (XInputGetState from its tick); the sound at the museum's level, the level found put back when it goes.
+  Checked (Steam, 2026-12-17): pictures 1280 x 720, 150 a 300 museum frames; --x=cadence: 2 x 300 (all even), 1 tick
+  behind; the level put back each run. Not checked: playing it with the pad (the owner's walk).
+- THE WAY DOWN: the T3K room is gone; the VLM2 tunnel runs on (TUBE_L + the room's length) to the long room's
+  west wall and its door (room5.gd: tx1 = tx0 + TUBE_L + ROOM_T.x).
+- Warps: warp12 = T3K's station (was the T3K room), warp19 = T4K's station (last: the others kept their numbers).
+- Tests: --x=warp12,t3kgo (A at its machine from frame 300 till it takes), t3kviewN / t4kviewN (view N once
+  played), t3klog / t4klog (logged; t3klog also saves the dome's pictures), t4k (scripted: put the helper beside the
+  game). Steam for T4K: the owner's leave for this work (2026-12-17).

@@ -10,6 +10,7 @@ uniform float lit = 0.0;
 uniform float time = 0.0;
 uniform float wave = 1.0;      // how much it waves (room4.gd: calmer while the game is played on it)
 uniform float fill_w = 1.0;   // the picture's share of the sheet's width, in its middle (a 4:3 game on the 21:9 sheet: never stretched)
+uniform float gain = 1.6;      // its brightness (the zone's side signs: dimmer when not leading; Tempest 4000's dark title lifted)
 uniform float v1 = 0.74;      // the film's top part only: the logo ("Developed by Llamasoft", TEMPEST, 2000), not the lines below
 
 void vertex() {
@@ -20,7 +21,7 @@ void vertex() {
 
 void fragment() {
 	float u = (UV.x - 0.5) / fill_w + 0.5;
-	vec3 c = lit > 0.5 ? texture(picture, vec2(u, UV.y * v1)).rgb * 1.6 : vec3(0.03, 0.015, 0.05);
+	vec3 c = lit > 0.5 ? texture(picture, vec2(u, UV.y * v1)).rgb * gain : vec3(0.03, 0.015, 0.05);
 	if (u < 0.0 || u > 1.0) c = vec3(0.0);
 	ALBEDO = c;
 	ALPHA = smoothstep(0.015, 0.12, max(c.r, max(c.g, c.b)));   // (the cutout: black lets the dark through, the rest covers)

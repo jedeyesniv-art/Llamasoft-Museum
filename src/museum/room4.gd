@@ -23,6 +23,17 @@ const Geom := preload("res://geom.gd")
 
 const Exhibit := preload("res://exhibit.gd")
 const VlmStack := preload("res://vlm_stack.gd")
+const Station := preload("res://station.gd")
+# ALL THE TEMPESTS (owner 2026-12-17): Tempest 2000 in the middle as it was; Tempest 3000 to the left (up from room5.gd's
+# T3K room) and Tempest 4000 to the right, each its machine on the plain and its own sign above (station.gd); TxK's
+# Vita on a plinth in the middle of the plain, on the way to the Jaguar (vita.gd). The dome is the VLM's; at Tempest
+# 3000's station its cousin VLM2 takes it over.
+const SIDE_Z := 30.0                # the side stations: this far either side of the middle
+const SIDE_BACK := 3.0              # ... this much nearer the stair top than the Jaguar's TV
+const SIGN_Z := 40.0                # their signs' middles
+const SIGN_BACK := 6.0              # ... this much nearer than the middle's sign
+const PLINTH_AHEAD := 22.0          # the Vita's plinth: this far from the stair top
+const T4K_APP := "688140"
 const LAYER := 8                    # render layer 4, as a mask (the bedroom is 3)
 const H := 2.4                      # the corridor's ceiling
 const CORR := 2.4                   # the corridor, door to first step (m)
@@ -104,6 +115,28 @@ var playing := false
 var view := 0                       # (VIEWS)
 var backing: MeshInstance3D
 var backing_mat: ShaderMaterial
+var stations: Array = []            # station.gd: Tempest 3000 (left), Tempest 4000 (right)
+var plinth_top := Vector3.ZERO      # the Vita's place (vita.gd)
+var vlm2: Exhibit                   # THE DOME AT TEMPEST 3000 (owner 2026-12-17: "T3K could take over the dome with its VLM2
+var vlm2_dome: MeshInstance3D       # cousin"): VLM2's picture on a hemisphere round the plain, in while T3K's station
+var vlm2_mat: ShaderMaterial        # leads (the VLM out), its effect the tunnel's (room5.gd TUBE_EFFECT)
+var vlm2_k := 0.0
+var vlm2_idle := 0.0
+const VLM2_R := 95.0
+const VLM2_SHADER := """shader_type spatial;
+render_mode unshaded, blend_add, cull_front, depth_draw_never, fog_disabled, shadows_disabled;
+uniform sampler2D picture : source_color, filter_linear;
+uniform float gain = 0.0;
+varying vec3 dir;
+void vertex() { dir = normalize(VERTEX); }
+void fragment() {
+	float u = atan(dir.z, dir.x) / 6.2831853 * 3.0;           // (three times round)
+	float elev = asin(clamp(dir.y, 0.0, 1.0)) / 1.5707963;    // 0 at the horizon, 1 overhead
+	vec2 uv = vec2(abs(fract(u * 0.5) * 2.0 - 1.0), 1.0 - elev);   // (mirrored: no seams)
+	vec3 c = texture(picture, uv * vec2(0.86, 0.86) + vec2(0.07)).rgb;   // (the picture's middle: its edges are dark)
+	ALBEDO = c * gain * smoothstep(0.0, 0.12, elev) * (1.0 - 0.5 * smoothstep(0.7, 1.0, elev));
+}
+"""
 var dome_log_effect := -1          # (tests: --x=domelog)
 var prof := {}                      # (tests: --x=prof - each part's time, us, summed: prof_text)
 var plain_mat: ShaderMaterial       # the plain's floor (plain.gdshader: the dome in it and its light on it)
@@ -154,6 +187,7 @@ func setup(main_: Node, room3_: Node, ud: String, port: int) -> void:
 	if tracks.size() > 0: vlm.program_args.append("--music=" + tracks[FIRST_TRACK % tracks.size()].replace("/", "\\"))
 	visible = false
 	_build()
+	_build_stations(ud, port)
 
 
 func _mat(colour: Color, rough := 0.9) -> StandardMaterial3D:
@@ -491,6 +525,139 @@ func _build_tv() -> void:
 	_spot(rt + Vector3(-1.6, 4.0, -0.4), rt + Vector3(0, 0.98, 0), 0.8)
 
 
+# The side stations (station.gd) and the Vita's plinth.
+func _build_stations(ud: String, port: int) -> void:
+	var t3k := Exhibit.new("t3k", port + 4, ud.path_join("room4_t3k"))
+	t3k.program = "tempest/t3k.exe"
+	t3k.program_args = PackedStringArray(["--winsize=1280x720"])
+	t3k.asleep = true
+	var t4k := Exhibit.new("t4k", port + 10, ud.path_join("room4_t4k"))
+	t4k.asleep = true
+	for i in 2:
+		var side := -1.0 if i == 0 else 1.0
+		var st := Station.new()
+		st.film_gain = [1.0, 2.4][i]
+		st.film_v1 = [1.0, 0.75][i]   # (Tempest 4000's title film: its logo, not the "Press A" lines below it)
+		add_child(st)
+		st.setup(self, ["t3k", "t4k"][i], ["Tempest 3000", "Tempest 4000"][i], [t3k, t4k][i],
+				Vector3(tv_at.x - SIDE_BACK, TOP, ez + side * SIDE_Z), side,
+				Vector3(logo.position.x - SIGN_BACK, logo.position.y, ez + side * SIGN_Z))
+		stations.append(st)
+	# Tempest 4000: Steam's (bring your own), its helper beside it - xinput1_4.dll (src/tempest/t4k), which reads the
+	# museum's port from t4k_museum.txt there
+	var t4 = stations[1]
+	var dir := _steam_dir("Tempest 4000", "Win10/Tempest4000.exe")
+	var helper := root.path_join("build/tempest/t4k/xinput1_4.dll")
+	if dir == "": t4.missing = "Tempest 4000 isn't installed (Steam)"
+	elif not FileAccess.file_exists(helper): t4.missing = "build its helper (tools\\tempest\\build_t4k_helper.bat)"
+	elif FileAccess.get_file_as_string(root.path_join("src/tempest/t4k/xinput_proxy.cpp")).find("THE MUSEUM") < 0:
+		t4.missing = "its helper's museum link (to come)"
+	else:
+		t4.missing = ""
+		t4k.steam_app = T4K_APP
+		# (Steam may start either of its builds - Win10 or Win7-8 - so the port is left in the game's own folder, above
+		# both, and the helper goes into both as the launcher puts it: xinput1_4 and xinput1_3)
+		t4k.port_file = dir.path_join("t4k_museum.txt")
+		if main.quit_after < 0 or main.tries.has("t4k"):
+			for build in ["Win10", "Win7-8"]:
+				for dll in ["xinput1_4.dll", "xinput1_3.dll"]:
+					var ours := root.path_join("build/tempest/t4k/" + dll)
+					var theirs := dir.path_join(build + "/" + dll)
+					if FileAccess.file_exists(ours) and FileAccess.get_md5(ours) != FileAccess.get_md5(theirs):
+						if DirAccess.copy_absolute(ours, theirs) != OK: push_warning("couldn't put the Tempest 4000 helper in " + theirs)
+		else:
+			t4.missing = "a scripted run (--x=t4k to start it)"
+	t4.ok = t4.missing == ""
+	# the VLM2 dome
+	vlm2 = Exhibit.new("vlm2", port + 11, ud.path_join("room4_vlm2"))
+	vlm2.program = "lightsynth/vlm2.exe"
+	vlm2.program_args = PackedStringArray(["--effect=51", "--winsize=640x480", "--set=auto_change=off"])
+	var quiet := root.path_join("Museum/audio/t3k/track01_vlm.wav")
+	if FileAccess.file_exists(quiet): vlm2.program_args.append_array(["--music=" + quiet, "--music-loop"])
+	vlm2.asleep = true
+	var sph := SphereMesh.new()
+	sph.radius = VLM2_R
+	sph.height = VLM2_R * 2.0
+	sph.is_hemisphere = true
+	sph.radial_segments = 64
+	sph.rings = 24
+	vlm2_dome = MeshInstance3D.new()
+	vlm2_dome.mesh = sph
+	vlm2_dome.position = Vector3(sx1 + DOME_AT, TOP, ez)
+	vlm2_dome.layers = LAYER
+	vlm2_dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	vlm2_mat = ShaderMaterial.new()
+	vlm2_mat.shader = Shader.new()
+	vlm2_mat.shader.code = VLM2_SHADER
+	vlm2_mat.set_shader_parameter("picture", vlm2.picture)
+	vlm2_dome.material_override = vlm2_mat
+	vlm2_dome.visible = false
+	add_child(vlm2_dome)
+	# the Vita's plinth: on the way from the stairs to the Jaguar
+	var at := Vector3(sx1 + PLINTH_AHEAD, TOP, ez)
+	var col := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.32
+	cyl.bottom_radius = 0.38
+	cyl.height = 1.0
+	col.mesh = cyl
+	col.position = at + Vector3(0, 0.5, 0)
+	col.layers = LAYER
+	col.material_override = _mat(Color(0.07, 0.06, 0.08), 0.35)
+	add_child(col)
+	plinth_top = at + Vector3(0, 1.0, 0)
+	_spot(at + Vector3(-1.2, 4.5, 0.4), plinth_top, 0.6)
+
+
+func _steam_dir(folder: String, exe: String) -> String:
+	var steam := "C:/Program Files (x86)/Steam"
+	var roots := [steam]
+	var vdf := FileAccess.get_file_as_string(steam.path_join("steamapps/libraryfolders.vdf"))
+	for line in vdf.split("\n"):
+		var l := line.strip_edges()
+		if l.begins_with("\"path\""):
+			var parts := l.split("\"")
+			if parts.size() >= 4: roots.append(parts[3].replace("\\\\", "/"))
+	for r in roots:
+		var d: String = (r as String).path_join("steamapps/common").path_join(folder)
+		if FileAccess.file_exists(d.path_join(exe)): return d
+	return ""
+
+
+# The VLM2 dome: in as Tempest 3000's station leads (or is played - dimmed then, as the VLM is for Tempest 2000), the
+# VLM out; its program woken as it begins to lead, put to sleep 5 s after it has gone.
+func _vlm2_dome(delta: float, hz: float, on: bool) -> void:
+	var t3: Node = stations[0] if stations.size() > 0 else null
+	var want: bool = on and t3 != null and (t3.leads or t3.playing) and not main.tries.has("novlm2")   # (tests: novlm2 - kept off)
+	if want and vlm2.asleep: vlm2.wake()
+	vlm2_idle = 0.0 if want else vlm2_idle + delta
+	if not vlm2.asleep and (not on or vlm2_idle > 5.0): vlm2.sleep()
+	if not vlm2.asleep:
+		vlm2.poll()
+		vlm2.volume = 0
+		# (while Tempest 3000 is played - the dome at a quarter - VLM-2 runs at 60, every other tick at 120 Hz: the
+		# graphics card shared by T3K, VLM-2 and the museum held T3K's play to ~94 fps; as Neon behind Space Giraffe)
+		var half: bool = t3 != null and t3.playing and hz > 90.0
+		if not half or frames % 2 == 0:
+			vlm2.send_tick(0, [0, 0, 0, 0, 0, 0], false, hz / 2.0 if half else hz)
+			vlm2.take(false)
+		if vlm2.pic_w > 0: vlm2_mat.set_shader_parameter("picture", vlm2.picture)
+		if main.tries.has("t3klog") and frames % 300 == 0 and vlm2.picture_image != null and vlm2.pic_w > 0:   # (tests: its own picture)
+			vlm2.picture_image.save_png(str(main.userdata).path_join("vlm2_dome_%d.png" % frames))
+			print("vlm2 dome: frame %d picture %dx%d taken %d k %.2f" % [frames, vlm2.pic_w, vlm2.pic_h, vlm2.taken, vlm2_k])
+	vlm2_k = move_toward(vlm2_k, 1.0 if want and vlm2.pic_w > 0 else 0.0, delta / 2.0)
+	var dimmed := 0.25 if t3 != null and t3.playing else 1.0
+	vlm2_dome.visible = vlm2_k > 0.001
+	vlm2_mat.set_shader_parameter("gain", 1.6 * smoothstep(0.0, 1.0, vlm2_k) * dimmed)
+
+
+# A station played or busy (the disc going in), or -1.
+func _station_busy() -> int:
+	for i in stations.size():
+		if stations[i].busy(): return i
+	return -1
+
+
 # ------------------------------------------------------------------------------------------------------- where
 
 # A spotlight from above onto a thing (the CRT, the cartridges).
@@ -557,17 +724,23 @@ func allowed(p: Vector3) -> bool:
 	if p.x > open_x - 0.6 and p.x < sx1 and absf(p.z - ez) < W / 2.0 + 0.5: return false       # (the stairwell's opening)
 	if p.x > tv_at.x - 0.15 and p.x < tv_at.x + 0.9 and absf(p.z - ez) < 0.9: return false     # (the TV's table)
 	if Vector2(p.x - round_at.x, p.z - round_at.z).length() < 0.6: return false                 # (the round table)
+	if Vector2(p.x - plinth_top.x, p.z - plinth_top.z).length() < 0.65: return false             # (the Vita's plinth)
+	for st in stations:   # (a side station's machine: 1.4 m across, 0.7 deep, its front to -x)
+		var at: Vector3 = st.rig.position
+		if p.x > at.x - 0.25 and p.x < at.x + 0.95 and absf(p.z - at.z) < 0.95: return false
 	if p.x > dn0 - 0.1 and p.x < dn_open + 0.4 and absf(p.z - ez) < W / 2.0 + 0.5: return false   # (the stairs down: room5.gd walks them)
 	return true
 
 
 func busy() -> bool:
-	return playing
+	return playing or _station_busy() >= 0
 
 
 # Where the view belongs while playing: [position, yaw, pitch] - up in the air before the sign (main.gd floats it
 # there in RISE_S). The camera's spot, not the feet's: main.gd adds no eye height to a pose.
 func pose() -> Array:
+	var sb := _station_busy()
+	if sb >= 0: return stations[sb].pose()
 	if view == 0: return [logo.position + Vector3(-PLAY_FROM, 0, 0), -PI / 2.0, 0.0]
 	var cam: Camera3D = main.camera
 	var vs: Vector2 = main.get_viewport().get_visible_rect().size
@@ -585,6 +758,10 @@ func pose() -> Array:
 
 # R3 / Tab while played: the next view.
 func next_view() -> void:
+	var sb := _station_busy()
+	if sb >= 0:
+		stations[sb].next_view()
+		return
 	if not playing: return
 	view = (view + 1) % VIEWS.size()
 	main._say(VIEWS[view], 1.5)
@@ -592,7 +769,10 @@ func next_view() -> void:
 
 
 func use(p: Vector3, _yaw: float, _pitch: float) -> bool:
-	if not visible or playing or not near_tv: return false
+	if not visible or busy(): return false
+	for st in stations:
+		if st.near: return st.use(p)
+	if not near_tv: return false
 	game = aimed
 	_play(true)
 	return true
@@ -618,6 +798,8 @@ func _game() -> Exhibit:
 
 
 func put_down() -> void:
+	var sb := _station_busy()
+	if sb >= 0: stations[sb].put_down()
 	if playing: _play(false)
 
 
@@ -675,16 +857,25 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, active := true, in_
 		vlm.sleep()
 		for c in carts:
 			if not c.asleep: c.sleep()
-	near_tv = up(p) and Vector2(p.x - tv_at.x, p.z - ez).length() < 3.2
+	near_tv = up(p) and Vector2(p.x - tv_at.x, p.z - ez).length() < 3.2 and _station_busy() < 0
 	aimed = _aim(p) if near_tv and not playing else -1
+	# the side stations: the one the visitor is nearer than to the Jaguar leads (its sign grows)
+	var to_mid := Vector2(p.x - tv_at.x, p.z - ez).length()
+	var ts := Time.get_ticks_usec()
+	for st in stations:
+		var lead: bool = up(p) and not playing and Vector2(p.x - st.front.x, p.z - st.front.z).length() < to_mid
+		st.update(delta, p, pad, hz, lead, active and in_part)
+	if frames > 600: prof.stations = prof.get("stations", 0) + Time.get_ticks_usec() - ts
 	prompt = ""
 	if playing: prompt = ("Tempest 2000 - our Remaster" if game < 0 else CARTS[game][1]) + "      Back (Backspace): its menu      Click the right stick (Tab): %s      Click the left stick (E): back to the Jaguar" % VIEWS[(view + 1) % VIEWS.size()].to_lower()
 	elif near_tv and aimed >= 0: prompt = CARTS[aimed][1] + "      A (E, or a click): play it on the big screen"
 	elif near_tv: prompt = "Tempest 2000 on the Jaguar, as it was      A (E, or a click): play it      (look at a cartridge on the table to play that)"
+	for st in stations:
+		if st.prompt != "": prompt = st.prompt
 	# the music: from the stairs' middle up, louder as one climbs; down while the game is played (it has its own)
 	# (owner 2026-12-16: one track, very quietly from just through the bedroom's door, full by the top of the stairs)
 	var want := lerpf(0.03, 1.0, smoothstep(0.0, TOP, p.y)) * fade if contains(p) and active else 0.0
-	if playing: want *= 0.0
+	if playing or _station_busy() >= 0: want *= 0.0
 	_music(delta, want)
 	# the Jaguar's program
 	var t0 := Time.get_ticks_usec()
@@ -696,14 +887,17 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, active := true, in_
 		# tune gone; t2k.exe applies this - volume.cpp SetMuseum)
 		var mine := playing and game < 0
 		t2k.volume = int(255.0 * fade) if mine else 0
-		t2k.send_tick(buttons if mine else 0, pad[1] if mine else [0, 0, 0, 0, 0, 0], mine, hz)
+		# (a side station played: no ticks - t2k.exe waits, the CRT keeps its last picture; it ran on at 120 a second
+		# behind the visitor, 2026-12-17)
+		if _station_busy() < 0:
+			t2k.send_tick(buttons if mine else 0, pad[1] if mine else [0, 0, 0, 0, 0, 0], mine, hz)
 		if t2k.lost:
 			t2k.lost = false
 			if mine: _play(false)
 		# (never waited for a whole frame, even while played - owner 2026-12-16, "performance is super rough": waiting
 		# for each picture held the museum ~8 ms a frame, 66 fps on average with dips to 11. Now exhibit.gd's take():
 		# played, steady 1 with a short wait for a straggler; else steady 2)
-		t2k.take(playing and game < 0)
+		if _station_busy() < 0: t2k.take(playing and game < 0)
 	_crt_crop()
 	# a cartridge's game on the sign
 	if playing and game >= 0 and not carts[game].asleep:
@@ -718,8 +912,11 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, active := true, in_
 			cx.take(true)
 	var t1 := Time.get_ticks_usec()
 	# the VLM: its slices to the stack, its light to the floor and the particles
+	# (faded out to nothing - a game on a sign, or the VLM-2 dome in: no ticks, so vlm.exe waits and draws nothing;
+	# it ran on unseen before, its pictures and slices thrown away - 2026-12-17, T3K's station at ~94 fps)
 	if not vlm.asleep:
 		vlm.poll()
+	if not vlm.asleep and stack.level > 0.0:
 		vlm.send_tick(0, [0, 0, 0, 0, 0, 0], false, hz)
 		vlm.take(false)
 		var tf := Time.get_ticks_usec()
@@ -733,8 +930,11 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, active := true, in_
 	var c: Color = stack.light
 	vlm_lamp.light_color = Color(c.r, c.g, c.b).lerp(Color(0.6, 0.3, 1.0), 0.2)
 	# (owner 2026-12-16: the VLM fades down to nothing while a game is played on the sign, and back after)
-	vlm_k = move_toward(vlm_k, 0.0 if playing else 1.0, delta / 1.5)
-	var vk := smoothstep(0.0, 1.0, vlm_k)
+	vlm_k = move_toward(vlm_k, 0.0 if playing or _station_busy() >= 0 else 1.0, delta / 1.5)
+	var td := Time.get_ticks_usec()
+	_vlm2_dome(delta, hz, active and in_part)
+	if frames > 600: prof.vlm2 = prof.get("vlm2", 0) + Time.get_ticks_usec() - td
+	var vk := smoothstep(0.0, 1.0, vlm_k) * (1.0 - smoothstep(0.0, 1.0, vlm2_k))
 	stack.level = vk
 	stack._param("brightness", stack.brightness * vk)
 	for m in glow_mats: m.set_shader_parameter("gain", 0.7 * vk)
@@ -866,7 +1066,7 @@ func _tests() -> void:
 func prof_text() -> String:
 	var n: int = maxi(1, prof.get("n", 0))
 	var t := "zone parts (ms a frame):"
-	for k in ["t2k", "vlm", "feed", "sign"]: t += " %s %.2f" % [k, prof.get(k, 0) / 1000.0 / n]
+	for k in ["t2k", "vlm", "feed", "vlm2", "stations", "sign"]: t += " %s %.2f" % [k, prof.get(k, 0) / 1000.0 / n]
 	return t
 
 
@@ -874,6 +1074,8 @@ func close() -> void:
 	t2k.close()
 	vlm.close()
 	for c in carts: c.close()
+	for st in stations: st.close()
+	vlm2.close()
 
 
 func state_text() -> String:

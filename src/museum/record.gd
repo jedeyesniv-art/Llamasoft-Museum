@@ -13,6 +13,8 @@
 # first N frames run before filming starts: nothing filmed) --still (no pad, no keys: the game left alone).
 #   Godot --path src\museum res://record.tscn --write-movie Museum\loops\t2k_logo.ogv --fixed-fps 60 -- --game=t2k_logo
 #     --program=tempest/t2k.exe --args=--winsize=2016x864 --mode=2 --skip=12 --hz=144 --frames=584 --still
+# A Steam game with our museum helper (2026-12-17, Tempest 4000's sign): --steam=<app id> --port-file=<where its helper
+# looks> (room4.gd's T4K lines; Steam running, the helper beside the game - a museum walk past its station puts it).
 # --hz=N: the game is told the display runs at N a second while filming - a program paced by the ticks (t2k.exe)
 # then runs at 60 / N of its speed in the 60 a second film (T2K's title: 250 passes of its loop; one a frame in our
 # emulator, ~10 s on a real Jaguar by the owner's memory - 144 gives that).
@@ -29,6 +31,8 @@ var program_args := PackedStringArray()
 var mode := 0
 var skip := 0
 var still := false
+var steam_app := ""                 # --steam=<app id> --port-file=<path>: a Steam game with our helper (T4K's logo)
+var port_file := ""
 var hz := 60.0                      # the refresh rate the game is told while filming (t2k.exe: its clock is the ticks)
 var exhibit
 var playback: AudioStreamGeneratorPlayback
@@ -51,6 +55,8 @@ func _ready() -> void:
 		elif a.begins_with("--skip="): skip = int(a.substr(7))
 		elif a == "--still": still = true
 		elif a.begins_with("--hz="): hz = float(a.substr(5))
+		elif a.begins_with("--steam="): steam_app = a.substr(8)
+		elif a.begins_with("--port-file="): port_file = a.substr(12)
 	var root := ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
 	if userdata == "": userdata = root.path_join("userdata/museum/record")
 	var size := get_viewport().get_visible_rect().size
@@ -59,6 +65,8 @@ func _ready() -> void:
 	exhibit.program = program
 	exhibit.program_args = program_args
 	exhibit.want_sub = mode
+	exhibit.steam_app = steam_app
+	exhibit.port_file = port_file
 	exhibit.start_process()
 	var view := TextureRect.new()
 	view.texture = exhibit.picture
