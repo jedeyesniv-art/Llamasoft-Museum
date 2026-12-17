@@ -41,6 +41,7 @@ const Room4 := preload("res://room4.gd")
 const Room5 := preload("res://room5.gd")
 const Room6 := preload("res://room6.gd")
 const Room7 := preload("res://room7.gd")
+const Inventory := preload("res://inventory.gd")
 const MuseumMenu := preload("res://museum_menu.gd")
 
 const WALL_PORT := 47800
@@ -192,6 +193,7 @@ var lawn_passes := -1
 var lawn_moves := 0
 var lawn_view := 0                  # 0 the rider's eyes, 1 from above
 var lawn_hud: TextureRect
+var inventory: Inventory             # what the visitor carries (the iPad, later the Vita): Y goes round them (inventory.gd)
 var lawn_hud_region: AtlasTexture
 var floor_material: ShaderMaterial
 var frame_count := 0
@@ -1546,6 +1548,8 @@ func _build_hud() -> void:
 	lawn_hud.offset_bottom = 0
 	lawn_hud.visible = false
 	layer.add_child(lawn_hud)
+	inventory = Inventory.new()
+	layer.add_child(inventory)
 	prompt = Label.new()
 	prompt.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	prompt.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -1991,6 +1995,9 @@ func _walk(delta: float) -> void:
 	# the sticks' clicks are the museum's while a game is played (owner 2026-12-15): right = the view, left = the pad down
 	var right_click := _pressed("seat", d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_RIGHT_STICK)) or _pressed("tab", Input.is_key_pressed(KEY_TAB))
 	var left_click := _pressed("down", d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_LEFT_STICK))
+	# Y (I): the inventory - the next thing carried into the hands, then empty hands (owner 2026-12-17)
+	var y_now := _pressed("y", d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_Y))
+	y_now = _pressed("i", Input.is_key_pressed(KEY_I)) or y_now
 	lawn_hud.visible = play == Play.LAWN
 	prompt.position.y = get_viewport().get_visible_rect().size.y * (0.875 if play == Play.LAWN else 1.0) - 80.0
 	if play == Play.NONE and room3.busy():   # (the bedroom's disk box or its ST: L3 / E puts it down)
@@ -2003,8 +2010,11 @@ func _walk(delta: float) -> void:
 		prompt.text = room4.prompt
 		prompt.modulate.a = 1.0
 		return
-	if play == Play.NONE and room7.busy():   # (the iPad in the hands: L3 / E puts it back on its plinth)
-		if left_click or use: room7.put_down()
+	if play == Play.NONE and room7.busy():   # (the iPad in the hands: L3 / E puts it down - on its plinth if there, else away;
+		# Y away (the inventory's next); R3 / Tab another view)
+		if y_now and room7.held: inventory.cycle()
+		elif left_click or use: room7.put_down()
+		elif right_click and room7.held: room7.next_view()
 		prompt.text = room7.prompt
 		prompt.modulate.a = 1.0
 		return
@@ -2048,6 +2058,7 @@ func _walk(delta: float) -> void:
 		prompt.modulate.a = 1.0 if showing else move_toward(prompt.modulate.a, 0.0, delta * 0.25)
 		return
 	prompt.modulate.a = 1.0
+	if y_now and inventory.cycle(): return   # (Y walking: what is carried into the hands, here)
 	var a_now := _pressed("a", d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_A))
 	if (a_now or use) and room2.use(player_pos, yaw, pitch): return   # (the Panopticon: its artwork, its faces)
 	if left_click: room2.left_click()

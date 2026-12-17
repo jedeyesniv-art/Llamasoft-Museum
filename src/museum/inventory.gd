@@ -1,0 +1,104 @@
+# THE INVENTORY (owner 2026-12-17): what the visitor carries - the iPad once it has been picked up off its plinth
+# (room7.gd), later the Vita for TxK. Y (I on the keyboard) goes round them: each one in the hands in turn, then the
+# hands empty - iPad, Vita, empty. What is carried but not in the hands shows as a small icon in the screen's bottom
+# right corner.
+#
+# An item is the node that owns it; it has
+#   inv_take_out() -> bool   into the hands where the visitor stands (false: not now)
+#   inv_put_away()           out of the hands, into the inventory (it disappears)
+#   inv_icon() -> String     which icon to draw: "ipad" (later "vita")
+# and tells the inventory when it changes hands itself: carry() when picked up, put_away() when put away by other
+# means, drop() when put back where it came from (no longer carried).
+extends Control
+
+var items: Array = []                # the items carried, in the order first picked up
+var current := -1                    # the one in the hands (-1: none)
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+# Picked up (from where it was left): carried from now on, and in the hands.
+func carry(item: Object) -> void:
+	var i := items.find(item)
+	if i < 0:
+		items.append(item)
+		i = items.size() - 1
+	current = i
+	queue_redraw()
+
+
+# Put back where it came from: no longer carried (Y doesn't bring it back; picking it up again does).
+func drop(item: Object) -> void:
+	var i := items.find(item)
+	if i < 0: return
+	items.remove_at(i)
+	if current == i: current = -1
+	elif current > i: current -= 1
+	queue_redraw()
+
+
+# Put away by the item itself (L3 away from its plinth, say): still carried, out of the hands.
+func put_away(item: Object) -> void:
+	if current >= 0 and items[current] == item:
+		item.inv_put_away()
+		current = -1
+		queue_redraw()
+
+
+# Y: the next one into the hands (the one there put away first); after the last, empty hands. False: nothing carried.
+func cycle() -> bool:
+	if items.is_empty(): return false
+	var from := current
+	if current >= 0: items[current].inv_put_away()
+	current = -1
+	var i := from + 1
+	while i < items.size():
+		if items[i].inv_take_out():
+			current = i
+			break
+		i += 1
+	queue_redraw()
+	return true
+
+
+func holding() -> bool:
+	return current >= 0
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED: queue_redraw()
+
+
+# The icons, right to left from the bottom right corner: each item carried but not in the hands.
+func _draw() -> void:
+	var h := get_viewport_rect().size.y
+	var unit := h / 1080.0
+	var x := size.x - 40.0 * unit
+	var y := size.y - 40.0 * unit
+	for i in range(items.size() - 1, -1, -1):
+		if i == current: continue
+		match items[i].inv_icon():
+			"ipad": x -= _ipad(Vector2(x, y), unit) + 16.0 * unit
+
+
+# A small iPad, upright, its bottom right corner at `at`: returns its width.
+func _ipad(at: Vector2, unit: float) -> float:
+	var s := Vector2(46, 60) * unit
+	var r := Rect2(at - s, s)
+	var body := StyleBoxFlat.new()
+	body.bg_color = Color(0.08, 0.08, 0.09, 0.9)
+	body.border_color = Color(0.78, 0.8, 0.84, 0.95)
+	body.set_border_width_all(maxi(1, int(round(2.0 * unit))))
+	body.set_corner_radius_all(int(round(7.0 * unit)))
+	draw_style_box(body, r)
+	var glass := Rect2(r.position + Vector2(6, 7) * unit, r.size - Vector2(12, 19) * unit)
+	draw_rect(glass, Color(0.22, 0.42, 0.78, 0.95))
+	for k in 3:   # (three rows of app icons)
+		for j in 3:
+			var c := glass.position + Vector2((j + 0.5) * glass.size.x / 3.0, (k + 0.5) * glass.size.y / 3.0)
+			draw_rect(Rect2(c - Vector2(3, 3) * unit, Vector2(6, 6) * unit), Color(1, 1, 1, 0.75))
+	draw_arc(Vector2(r.get_center().x, r.end.y - 6.0 * unit), 2.6 * unit, 0, TAU, 16, Color(0.78, 0.8, 0.84, 0.95), maxf(1.0, unit))
+	return s.x

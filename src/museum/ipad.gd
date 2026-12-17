@@ -15,7 +15,7 @@ const Exhibit := preload("res://exhibit.gd")
 const COMMON := "--alloc-padding=16 --device-family=ipad --dpi-aware --sharp-scaling --plain-bars --touch-remote"
 const GAMES := [
 	["mino_rescue", "Minotaur Rescue", "minotaurrescue.ipa", "--fake-classes=OF --audio-resampler=bsinc24 --rescue-pad --rescue-turn-fix --disable-analog-stick-tilt-controls --rescue-direct-stick --rescue-keep-speed --rescue-turn-speed=1.75"],
-	["mino_gridrunner", "Gridrunner", "gridrunner.ipa", "--disable-analog-stick-tilt-controls --stick-to-icade --icade-analog=0.12,1.782 --mouse-to-swipe=1 --swipe-origin=384,620 --button-to-touch=A,384,800 --button-to-touch=Y,384,432 --button-to-touch=DPadLeft,58,432 --button-to-touch=DPadRight,710,432 --button-to-touch=Start,384,307 --button-to-rotate=RightShoulder --rotate-three-ways --upright-landscape-right --exit-button=Back --landscape-button-to-touch=Start,512,285 --nearest-present --nearest-textures --smooth-render-textures --quit-button=B --speed-adjust --deadzone=0.18"],
+	["mino_gridrunner", "Gridrunner", "gridrunner.ipa", "--disable-analog-stick-tilt-controls --stick-to-icade --icade-analog=0.12,1.782 --mouse-to-swipe=1 --swipe-origin=384,620 --button-to-touch=A,384,800 --button-to-touch=B,384,432 --button-to-touch=DPadLeft,58,432 --button-to-touch=DPadRight,710,432 --button-to-touch=Start,384,307 --button-to-rotate=RightShoulder --rotate-three-ways --upright-landscape-right --exit-button=Back --landscape-button-to-touch=Start,512,285 --nearest-present --nearest-textures --smooth-render-textures --quit-button=B --speed-adjust --deadzone=0.18"],
 	["mino_minotron", "Minotron: 2112", "minotron2112.ipa", "--fake-classes=OF --audio-resampler=bsinc24 --minotron-pad --disable-analog-stick-tilt-controls --speed-adjust"],
 	["mino_deflex", "Deflex", "deflex.ipa", "--deflex-pad --disable-analog-stick-tilt-controls --fake-classes=OF"],
 	["mino_goatup", "GoatUp", "goatup.ipa", "--fake-classes=OF --goat-pad --deadzone=0.12 --left-stick-tilt=20"],
@@ -24,6 +24,7 @@ const GAMES := [
 	["mino_superoxwars", "Super Ox Wars", "superoxwars.ipa", "--stick-to-icade --icade-analog=0.18,1.2 --button-to-touch=A,384,748 --button-to-touch=Start,384,135 --exit-button=Back --audio-resampler=bsinc24 --quit-button=B --speed-adjust --deadzone=0.18"],
 	["mino_goatup2", "GoatUp 2", "goatup2.ipa", "--audio-resampler=bsinc24 --goat2-pad --trim-edges=2 --deadzone=0.12 --left-stick-tilt=20"],
 ]
+# (Gridrunner's middle touch is B here, not Y as in the launcher: Y puts the iPad away - room7.gd, inventory.gd)
 # The device: an iPad 2 is 0.186 x 0.241 m. The model (Museum\models\ipad_2.glb: 0.159 x 0.241 x 0.009 m, standing
 # on y = 0) is too narrow: widened by WIDER it is right, and the face's picture (1540 x 2000) fits it.
 const BODY := Vector2(0.186, 0.241)
@@ -44,7 +45,7 @@ const PAD_UP := 1 << 11
 const PAD_DOWN := 1 << 12
 const PAD_LEFT := 1 << 13
 const PAD_RIGHT := 1 << 14
-const KEPT := PAD_X | 1 << 7        # not the game's: X = Home, the left stick's click = the iPad lowered (the holder's)
+const KEPT := PAD_X | 1 << 3 | 1 << 7   # not the game's: X = Home, Y = put away (the inventory), the left stick's click = put down
 const FIRST_PORT := 47860
 
 var root := ""

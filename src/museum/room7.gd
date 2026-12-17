@@ -103,6 +103,15 @@ var hold := Node3D.new()
 var rest := Transform3D.IDENTITY
 var held := false
 var let_go := false
+# CARRIED (owner 2026-12-17): once picked up, the iPad is the visitor's (main.gd's inventory, inventory.gd): Y puts it
+# away - it disappears, a small iPad in the screen's corner - and Y brings it back into the hands wherever one is.
+# Put down (L3 / E) at its plinth it goes back there (no longer carried); anywhere else, away. Carried, it hangs off
+# main (this room is hidden away from it), drawn on layer 1 as well (the catwalk's view leaves ROOM_LAYER out).
+var stowed := false
+# R3 / Tab in the hands: how it is held (owner 2026-12-17) - as it was, a little closer and higher, the whole iPad the
+# view's height; turned for a landscape game a little tighter.
+const VIEWS := ["Held", "Closer", "Filling the view"]
+var view := 0
 const IPAD_KEEP := 60.0               # put down, the iPad's game stays on this long
 var ipad_idle := 0.0
 var stand_at := Vector3.ZERO
@@ -534,7 +543,7 @@ func _at_screen(p: Vector3, yaw: float) -> bool:
 
 # A at the plinth, facing it: the iPad picked up; A facing Revolution's screen: played.
 func use(p: Vector3, yaw: float, _pitch: float) -> bool:
-	if not visible or held or played: return false
+	if not visible or held or played or stowed: return false
 	if _at_screen(p, yaw) and grr_ok and not grr.asleep and grr.pic_w > 0:
 		_play(true)
 		return true
@@ -543,11 +552,13 @@ func use(p: Vector3, yaw: float, _pitch: float) -> bool:
 	let_go = true
 	stand_at = p
 	stand_yaw = yaw
+	main.inventory.carry(self)
 	main._begin_move(0.6)
 	return true
 
 
 func _can_pick_up(p: Vector3, yaw: float) -> bool:
+	if stowed or held: return false
 	var to := Vector2(drum.x - p.x, drum.z - p.z)
 	if to.length() > 1.9: return false
 	var facing := Vector2(-sin(yaw), -cos(yaw))
@@ -559,8 +570,74 @@ func put_down() -> void:
 	if played:
 		_play(false)
 		return
-	held = false
+	if main.zone == REV and Vector2(stand_at.x - drum.x, stand_at.z - drum.z).length() < 2.2:
+		held = false                        # (back on its plinth: no longer carried)
+		main.inventory.drop(self)
+		main._begin_move(0.6)
+	else:
+		main.inventory.put_away(self)       # (anywhere else: away)
+
+
+# The inventory's (inventory.gd): into the hands where the visitor stands - coming up from below the view.
+func inv_take_out() -> bool:
+	if played: return false
+	held = true
+	stowed = false
+	let_go = true
+	stand_at = main.player_pos
+	stand_yaw = main.yaw
+	_carry(true)
+	hold.global_transform = Transform3D(Basis(Vector3.UP, stand_yaw) * Basis(Vector3.RIGHT, -1.2),
+			stand_at + Vector3(0, main.EYE - 0.55, 0) + Basis(Vector3.UP, stand_yaw) * Vector3(0, 0, -0.3))
+	hold.visible = true
 	main._begin_move(0.6)
+	return true
+
+
+# Out of the hands, into the inventory: it disappears (a game on it goes on, unheard, as one put down: IPAD_KEEP).
+func inv_put_away() -> void:
+	held = false
+	stowed = true
+	hold.visible = false
+	main._begin_move(0.6)
+
+
+func inv_icon() -> String:
+	return "ipad"
+
+
+# R3 / Tab in the hands: the next way of holding it.
+func next_view() -> void:
+	view = (view + 1) % VIEWS.size()
+	main._say(VIEWS[view], 1.5)
+
+
+# Where it is held, in the camera's space (VIEWS): portrait, or turned for a landscape game (ipad.turn, 0..1).
+func _hold_at() -> Transform3D:
+	var lk := smoothstep(0.0, 1.0, ipad.turn)
+	match view:
+		1:
+			return Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-4)), Vector3(0, 0.01, lerpf(-0.27, -0.235, lk)))
+		2:   # (the whole iPad the view's height: its long side, or turned its short one - nearer still)
+			var t := tan(deg_to_rad((main.camera as Camera3D).fov) / 2.0)
+			var h := lerpf(Ipad.BODY.y, Ipad.BODY.x, lk)
+			return Transform3D(Basis.IDENTITY, Vector3(0, 0, -(h / 2.0) / t - Ipad.THICK))
+	return Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-8)), HOLD * Vector3(1, 1, lerpf(1.0, 0.86, lk)))
+
+
+# Carried: hung off main and drawn on layer 1 too (see `stowed`); else back in this room, its own layer.
+func _carry(on: bool) -> void:
+	if on and hold.get_parent() == self:
+		hold.reparent(main, true)
+		_carry_layers(hold, ROOM_LAYER | 1)
+	elif not on and hold.get_parent() != self:
+		hold.reparent(self, true)
+		_carry_layers(hold, ROOM_LAYER)
+
+
+func _carry_layers(n: Node, mask: int) -> void:
+	if n is VisualInstance3D and not n is Light3D: (n as VisualInstance3D).layers = mask
+	for c in n.get_children(): _carry_layers(c, mask)
 
 
 func _play(on: bool) -> void:
@@ -595,15 +672,16 @@ func update(delta: float, p: Vector3, pad: Array, zone: int, fade: float) -> voi
 	_films(e > 0.0 and visible)
 	_glow_step(delta, e)
 	_grr(delta, here and not in_drum(p), pad, fade, e)   # (owner 2026-12-16: on over the threshold, off in the drum)
-	# the iPad: before the eyes when held, else on its plinth; its game closes when the part is left
-	if not here and held: held = false
+	# the iPad: before the eyes when held, away (unseen) when stowed, else on its plinth
+	_carry(held or stowed)
 	# put down, its game stays on for IPAD_KEEP s, or until another game is played (owner 2026-12-16); then the home
 	# screen (the picture), waiting for a pick
 	if held or not ipad.playing(): ipad_idle = 0.0
 	else: ipad_idle += delta
 	if ipad.playing() and not held and (ipad_idle > IPAD_KEEP or _playing_elsewhere()): ipad.home()
 	var target := rest
-	if held: target = (main.camera as Camera3D).global_transform * Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-8)), HOLD)
+	if held: target = (main.camera as Camera3D).global_transform * _hold_at()
+	elif stowed: target = hold.global_transform
 	var k := 1.0 - exp(-10.0 * delta)
 	var t := hold.global_transform.interpolate_with(target, k)
 	hold.global_transform = Transform3D(t.basis.orthonormalized(), t.origin)
@@ -614,8 +692,8 @@ func update(delta: float, p: Vector3, pad: Array, zone: int, fade: float) -> voi
 	var b: bool = its and not ipad.playing() and (buttons & 2) != 0
 	if b and not was_b: put_down()
 	was_b = b
-	ipad.volume = fade
-	if visible: ipad.step(delta, buttons if its else 0, pad[1] if its else [0, 0, 0, 0, 0, 0], held)
+	ipad.volume = 1.0 if held else 0.0 if stowed else fade
+	if visible or held or stowed: ipad.step(delta, buttons if its else 0, pad[1] if its else [0, 0, 0, 0, 0, 0], held)
 	_prompt(p)
 
 
@@ -694,8 +772,9 @@ func _prompt(p: Vector3) -> void:
 		else: prompt = "Gridrunner Revolution      A (E, or a click): play it"
 		return
 	if held:
-		if ipad.playing(): prompt = "The iPad: %s      X: Home      Click the left stick (E): put it down" % ipad.title()
-		else: prompt = "The iPad      Stick / d-pad: pick a game      A: start      B or click the left stick (E): put it down"
+		var down := "put it down" if main.zone == REV and Vector2(stand_at.x - drum.x, stand_at.z - drum.z).length() < 2.2 else "put it away"
+		if ipad.playing(): prompt = "The iPad: %s      X: Home      Y (I): put it away      Click the right stick (Tab): %s      Click the left stick (E): %s" % [ipad.title(), VIEWS[(view + 1) % VIEWS.size()].to_lower(), down]
+		else: prompt = "The iPad      Stick / d-pad: pick a game      A: start      Y (I): put it away      Click the right stick (Tab): %s      B or click the left stick (E): %s" % [VIEWS[(view + 1) % VIEWS.size()].to_lower(), down]
 	elif visible and _can_pick_up(p, main.yaw):
 		prompt = "The iPad      A (E, or a click): pick it up" + ("  (%s is on)" % ipad.title() if ipad.playing() else "")
 
@@ -729,10 +808,22 @@ func _tests() -> void:
 		var path: String = str(main.userdata).path_join("grr_%d.png" % frames)
 		grr.picture_image.save_png(path)
 		print("grrpics: %dx%d -> %s" % [grr.pic_w, grr.pic_h, path])
-	if main.tries.has("ipadup") and frames == 400:   # (tests: picked up at the plinth)
+	if (main.tries.has("ipadup") or main.tries.has("ipadstow")) and frames == 400:   # (tests: picked up at the plinth)
 		main.player_pos = drum - Vector3(1.3, 0, 0)
 		main.yaw = -PI / 2.0
 		print("ipadup: picked up %s" % str(use(main.player_pos, main.yaw, 0.0)))
+	for v in range(1, VIEWS.size()):   # (tests: --x=ipadup,ipadviewN - R3 N times at 500; with ipadgameG game G started at 450)
+		if main.tries.has("ipadview%d" % v) and frames == 500:
+			for k in v: next_view()
+			print("ipadview: %s" % VIEWS[view])
+	for g in 9:
+		if main.tries.has("ipadgame%d" % g) and frames == 450: ipad.start(g)
+	# (tests: --x=ipadstow - picked up at 400, Y at 520: away; walked back up the hall; Y at 760: in the hands there)
+	if main.tries.has("ipadstow"):
+		if frames == 520: print("ipadstow: away %s, held %s stowed %s" % [str(main.inventory.cycle()), str(held), str(stowed)])
+		if frames > 540 and frames < 700: main.player_pos = (drum - Vector3(1.3, 0, 0)).lerp(Vector3(hx0 + 3.0, 0, zd), float(frames - 540) / 160.0)
+		if frames == 640: print("ipadstow: inventory %s at %s, %d carried, in the hands %d, shown %s; prompt '%s'" % [str(main.inventory.size), str(main.inventory.position), main.inventory.items.size(), main.inventory.current, str(main.inventory.is_visible_in_tree()), main.prompt.text])
+		if frames == 760: print("ipadstow: out %s, held %s stowed %s at %s" % [str(main.inventory.cycle()), str(held), str(stowed), str(main.player_pos)])
 
 
 

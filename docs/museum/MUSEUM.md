@@ -1107,7 +1107,23 @@ Entries are in the order they were in PLAN.md (newest work mostly first), each a
 - THE iPAD on it (spike 4 in a room: ipad.gd as the stand uses it): Gridrunner picked first. A (E, a click) facing it
   within 1.9 m: picked up - before the eyes, the pad the iPad's once the A that raised it is let go (home screen:
   stick / d-pad, A starts, B puts it down; in a game X = Home). L3 / E: back on the plinth (a game goes on, as a pad
-  put down in the hall); its game closes when the part is left. Not yet: carrying it about, the QR display (phone as
-  touchscreen), its Back menu.
-- Tests: --x=warp17 (the hall), warp18 (the drum), revwalk (the Space Giraffe room to the plinth, logged), ipadup.
+  put down in the hall); its game closes when the part is left. Not yet: the QR display (phone as touchscreen), its
+  Back menu.
+- THE INVENTORY (owner 2026-12-17): once picked up off its plinth the iPad is carried (inventory.gd, main.gd's
+  `inventory`). Y (I) in the hands: away - it disappears, and a small iPad (drawn: body, blue glass, 3 x 3 icons,
+  home button; ~60 px high at 1080p) sits in the screen's bottom right corner. Y walking, anywhere: back in the hands
+  there (coming up from below the view), the visitor standing still as at the plinth. L3 / E in the hands: on its
+  plinth if taken there (within 2.2 m of it, in the drum's part), else away. Back on the plinth it is no longer
+  carried (no icon; Y doesn't bring it; picking it up again does). A game goes on while it is away, unheard, as one
+  put down (IPAD_KEEP, 60 s). Carried it hangs off main (room7 is hidden elsewhere) and is drawn on layer 1 as well
+  as ROOM_LAYER (the catwalk's view drops that one). Y cycles: each item in turn, then empty hands - the Vita for TxK
+  will be the second (owner: "Ipad, vita, empty"). Y is not the iPad games' any more (ipad.gd KEPT); Gridrunner's
+  middle touch is B in the museum (Y in the launcher). Per walk: not saved.
+- ITS VIEWS (owner 2026-12-17): R3 / Tab in the hands - Held (as it was: 0.34 m, tilted 8 degrees), Closer (0.27 m,
+  a little higher, 4 degrees), Filling the view (straight on, the whole iPad the view's height: 0.17 m at the 72
+  degree view). Turned for a landscape game each comes tighter: Held 14% nearer, Closer 0.235 m, Filling the view by
+  its short side (0.13 m). room7.gd _hold_at().
+- Tests: --x=warp17 (the hall), warp18 (the drum), revwalk (the Space Giraffe room to the plinth, logged), ipadup,
+  ipadstow (up at 400, Y at 520, walked up the hall, Y at 760 - logged), ipadviewN (R3 N times at 500), ipadgameG
+  (game G started at 450; 0 = Minotaur Rescue, landscape).
   NOT --auto-play: with it every shot from the way down on (warp11 ..) came out black (seen at HEAD too, 2026-12-16).
