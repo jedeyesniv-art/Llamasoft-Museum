@@ -701,8 +701,10 @@ func allowed(p: Vector3) -> bool:
 	return false
 
 
+# (on its own floor: the Tempest Zone's plain lies over it - its desk's and wardrobe's prompts, and A, reached up
+# there; 2026-12-17)
 func contains(p: Vector3) -> bool:
-	return p.x < w_x - 0.2 and p.x > x0 - 1.0 and p.z > mz - 1.2 and p.z < z1 + 1.0
+	return p.y < 3.0 and p.x < w_x - 0.2 and p.x > x0 - 1.0 and p.z > mz - 1.2 and p.z < z1 + 1.0
 
 
 # The visitor is in the bedroom (past its door): main.gd shuts every sound of the museum out - only the ST is heard.

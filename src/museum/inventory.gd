@@ -1,6 +1,6 @@
 # THE INVENTORY (owner 2026-12-17): what the visitor carries - the iPad once it has been picked up off its plinth
-# (room7.gd), later the Vita for TxK. Y (I on the keyboard) goes round them: each one in the hands in turn, then the
-# hands empty - iPad, Vita, empty. What is carried but not in the hands shows as a small icon in the screen's bottom
+# (room7.gd), and the Vita for TxK (vita.gd). Walking, LB brings the Vita into the hands, RB the iPad (take(); owner
+# 2026-12-17 - Y went round them first); I on the keyboard still goes round: iPad, Vita, empty. What is carried but not in the hands shows as a small icon in the screen's bottom
 # right corner.
 #
 # An item is the node that owns it; it has
@@ -66,6 +66,20 @@ func cycle() -> bool:
 		i += 1
 	queue_redraw()
 	return true
+
+
+# LB / RB walking (owner 2026-12-17): that one into the hands (the one there put away first). False: not carried, or
+# already in the hands.
+func take(icon: String) -> bool:
+	for i in items.size():
+		if items[i].inv_icon() != icon: continue
+		if i == current: return false
+		if current >= 0: items[current].inv_put_away()
+		current = -1
+		if items[i].inv_take_out(): current = i
+		queue_redraw()
+		return true
+	return false
 
 
 func holding() -> bool:

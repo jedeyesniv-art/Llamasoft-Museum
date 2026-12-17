@@ -17,7 +17,6 @@ const LIVE := 16.0                  # the game runs while the visitor is this ne
 const REACH := 2.6                  # A: this near the machine's front
 const SMALL := 0.6                  # a side sign's size while it doesn't lead
 const LEAD := 0.85                  # ... while it does; 1 while played
-const TURN := 0.45                  # turned in towards the stair top (radians)
 const LOAD_SECONDS := 2.6           # Tempest 3000's disc going in
 const T3K_TV := Vector2(0.93, 0.52) # a 42" 16:9 widescreen CRT
 const MONITOR := Vector2(0.6, 0.34) # a 27" 16:9 monitor (Tempest 4000, 2018)
@@ -32,6 +31,7 @@ var ex: Exhibit
 var ok := true                      # its program (or its Steam game) is there
 var missing := ""
 var side := -1.0                    # -1 left (-z), 1 right (+z)
+var angle := 0.0                    # its line out from the dome's middle (radians from +x towards +z)
 var rig := Node3D.new()             # the machine, built facing +z, turned to face the stair top (-x)
 var glass_mat: StandardMaterial3D
 var tv_at := Vector3.ZERO           # its glass's middle
@@ -64,17 +64,20 @@ var frames := 0
 var went := false                   # (tests: kind + "go" has pressed A)
 
 
-func setup(room4_: Node, kind_: String, title_: String, exhibit: Exhibit, at: Vector3, side_: float, sign_middle: Vector3) -> void:
+# at / sign_middle: on a line out from the dome's middle at angle (radians from +x towards +z); the machine's front and
+# the sign's face turned to that middle - played, the visitor looks out at the dome's edge (owner 2026-12-17).
+func setup(room4_: Node, kind_: String, title_: String, exhibit: Exhibit, at: Vector3, angle_: float, sign_middle: Vector3) -> void:
 	room4 = room4_
 	main = room4.main
 	kind = kind_
 	id = exhibit.game_id
 	title = title_
 	ex = exhibit
-	side = side_
+	angle = angle_
+	side = signf(angle)
 	add_child(rig)
 	rig.position = at
-	rig.rotation.y = -PI / 2.0   # (+z, its front, to -x: the stair top)
+	rig.rotation.y = atan2(-cos(angle), -sin(angle))   # (+z, its front, to the dome's middle)
 	if kind == "t3k": _build_t3k()
 	else: _build_t4k()
 	tv_at = rig.to_global(tv_at)
@@ -219,7 +222,7 @@ func _build_sign() -> void:
 	sheet.orientation = PlaneMesh.FACE_X
 	sign = MeshInstance3D.new()
 	sign.mesh = sheet
-	sign.rotation.y = PI - side * TURN   # (its face to -x, turned in)
+	sign.rotation.y = PI - angle   # (its face to the dome's middle)
 	sign_mat = ShaderMaterial.new()
 	sign_mat.shader = load("res://logo_sheet.gdshader") as Shader
 	sign_mat.render_priority = 100

@@ -49,7 +49,7 @@ target_include_directories(vlm2core PUBLIC ${LS_DIR} ${LS_MINIZ})
 target_compile_definitions(vlm2core PRIVATE MINIZ_NO_TIME _CRT_SECURE_NO_WARNINGS)
 target_link_libraries(vlm2core PUBLIC SDL3::SDL3-static)
 set_source_files_properties(${LS_MINIZ}/miniz.c PROPERTIES COMPILE_OPTIONS -w)
-add_executable(vlm2 WIN32 ${CMAKE_SOURCE_DIR}/src/exhibit.cpp ${LS_DIR}/vlm2_main.cpp ${LS_DIR}/vlm2_menu.cpp ${CMAKE_SOURCE_DIR}/res/lightsynth/vlm2.rc)
+add_executable(vlm2 WIN32 ${CMAKE_SOURCE_DIR}/src/exhibit.cpp ${LS_DIR}/vlm2_main.cpp ${LS_DIR}/vlm2_depth.cpp ${LS_DIR}/vlm2_menu.cpp ${CMAKE_SOURCE_DIR}/res/lightsynth/vlm2.rc)
 target_link_libraries(vlm2 PRIVATE vlm2core lscommon ws2_32)
 
 set_target_properties(vlm psychedelia colourspace lightsynth vlm2 PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${LS_OUT})

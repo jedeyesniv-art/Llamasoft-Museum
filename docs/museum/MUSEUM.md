@@ -1271,3 +1271,66 @@ loading went with it to its station - station.gd; the sofa, shelves, discs and t
   51 -> 52 -> random; tempest_zone.cfg sky = 1; the next walk opens on VLM-2. Not checked: the pad itself (a scripted
   run reads no pad: main.gd's _synth_pad - the owner's walk).
 
+## THE OWNER'S FIRST WALK OF ALL THE TEMPESTS (2026-12-17) - changed
+- EACH LIGHTSYNTH ITS OWN LOOK ("the override ... only sets the new look for that VLM, so when triggered by machine
+  proximity your favourite comes up, but they're not playing over each other"): no "sky" choice any more. The mode
+  (X) still switches with LB / RB and shows the one being set; on X, each one the pad moved keeps its look
+  (tempest_zone.cfg vlm_chosen / vlm2_chosen; the first file's sky / chosen read as the one it named). Which is up is
+  the place's alone: VLM-2 while Tempest 3000's station leads or is played, the VLM everywhere else, one fading as
+  the other comes. The mode opens on the one up where the visitor stands.
+- THE STATIONS 80 DEGREES ROUND (SIDE_ANGLE; "more separation of lightsynth triggers"): on lines out from the dome's
+  middle (the stair top + DOME_AT) at -/+80 degrees from Tempest 2000's, the machines as far out as the Jaguar's TV
+  (25 m), the signs as far as its sign (39 m), both FACING THE MIDDLE - played, the visitor looks out at the dome's
+  edge ("facing the outside of the dome rather than forwards"). station.gd setup takes the angle; the machines'
+  footprint (room4 allowed) is in their own turn; warps 12 / 19 face them.
+- THE VITA ("TxK ... was not able to read pads"): main.gd's _wall_pad gave a game the pad only while a room said it
+  was busy - the Vita was not among them, so TxK got an empty pad (and Back opened the museum's menu: _pad_ours).
+  Now in the hands the pad is TxK's but for L3 (away - into the inventory) and R3 (the views): Y and Back are its
+  (Back: txk.exe's menu). Put away, TxK is closed at once (no 60 s); taken out, it starts again. WALKING: LB = the
+  Vita, RB = the iPad into the hands (inventory.take); Y no longer goes round them (the I key still does). The
+  iPad in the hands: Y puts it away (no longer brings the Vita out next).
+  Checked: --x=vitalook,vitapad,vitalog (A through _wall_pad from frame 1000: TxK from its title into level 1);
+  vitalook,vitastow,vitaback (away at 1500: closed; out at 1800: started again, pictures from ~2 s).
+
+## VLM-2 IN DEPTH (2026-12-17; owner: "give VLM2 a 3d effect in the dome as well ... the real depth, like the VLM")
+- vlm2.exe --exhibit-depth (src/lightsynth/vlm2_depth.*, THE MUSEUM blocks in vlm2_main / vlm2_engine - keep
+  through a sync): each N501 frame's HD command list (vlm2_hd.h) taken apart - the main move (the biggest feedback /
+  layer copy / warp: its affine map, in a 384 x 288 canvas of the view; the warp no move) and its fade (the
+  feedback's decay, the copy's k, the warp's 1 - k), and the paint alone (lines, discs, fills, textures) drawn on
+  black by a CPU HdRenderer of its own. Sent as the VLM's "VLMD" packets (vlm_depth.h) with byte 54 = 1 (VLM-2: the
+  canvas is the view), a float gain at 60 and flags 8 (no slice: a part of the move).
+- SMOOTH AT 60: the N501's 20 frames a second; each frame's move goes in three parts, one a 60 Hz field (the map's
+  cube root about its fixed point - polar turn / stretch - and the gain's; the third the exact rest), its marks with
+  the third, as the HD preview shows the frame two fields on.
+- The museum: vlm_stack.gd takes the gain (gains[] times each frame; the shader's xg - the VLM's are 1) and the
+  smooth sampling (smooth: VLM-2's HD marks; the VLM's stay sharp pixels). room4: stack2, the same dome as the VLM's,
+  age_step 0.18 (20 slices a second); its own CRT++ glow behind (vlm_glow, VLM-2's picture, gain 1.2: the effects'
+  ground - the feedback's fade colour, 51's magenta - is no mark, only there). The flat dome only till the first slice
+  (--x=flatvlm2: flat throughout). Cleared when VLM-2 sleeps.
+- CHECKED: --x=flatdepth2 (its slices at no depth) rebuilds VLM-2's own picture (t3klog's vlm2_dome_N.png); effects
+  51, 52, 75 in depth (vlm2fxN, pitchN - new test switches: an effect; the eyes N degrees up after a warp).
+  T3K played at its station: 119.1 fps (flat 119.2), the museum's GPU +0.8 ms; at the station not playing 119.2.
+- FOUND ON THE WAY: room 2 (the Panopticon) took the visitor at Tempest 3000's new place, 80 degrees round and above
+  it, as in the room - its Psychedelia wall ran unseen and T3K played at ~90. contains() checks the floor now.
+
+## WHAT LIES UNDER THE TEMPEST ZONE (2026-12-17; owner: "are there any other areas affected by height aware issues?")
+The plain (room4 allowed: x sx1-40 .. sx1+100, z +-50 round the stairs) lies over the bedroom, much of the hall, the
+second room and the Pocket PC gallery. Every check of "the visitor is here" gone through for one that looks at the
+floor plan only:
+- FIXED: room 2's contains (its Psychedelia wall woke under T3K's station - the frame rate), its _at_box (the Batalyx
+  prompt, earlier today); room 3's contains (the desk's and wardrobe's prompts and A); main.gd's screens' marks (A:
+  play), the lawn's (mow), the round columns (pushed out of them, invisible on the plain) - now the ground floor's
+  only (y < 3).
+- ALREADY HEIGHT-AWARE: _zone_of (room 5, 6, 7's zone_at: y > 1.2 none of theirs; room4 first: up = the zone), the
+  rooms' allowed, room4's own; room 6 and 7 lie east of the plain's edge. room3.inside only counts below room4 in
+  _zone_of, and the bedroom's quiet takes the zone in on purpose.
+- main.gd _zone_map's letters: 8 for 9 parts since Revolution's (an error: --x=zonemap printed nothing) - fixed, with
+  R. New test: --x=galwalk (the gallery walked on three lines: the zone, the lights shown by part, room 6's void).
+- REVOLUTION'S BLACKOUT (owner: "walking to the wall will cause a blackout there, and in the cylinder next door"):
+  room 7 is drawn on room 6's ROOM_LAYER (seen from the catwalk only through Space Giraffe's door), and room 6's
+  portal took the visitor's eye for the catwalk's side by z alone (z < c1). The hall and the drum reach ~1 m north of
+  that line: there the camera left ROOM_LAYER out - room 7 not drawn round the visitor. Now the catwalk's side is the
+  Gridrunner++ room (z < c0) or the strip west of the hall (x < room7.hx0). Checked with --x=view_80_0_-13.6_180_0
+  (the hall's north wall) and view_106_0_-14.5_180_0 (the drum's north half): black before, the rooms after; the
+  catwalk's view of the door as it was.
+

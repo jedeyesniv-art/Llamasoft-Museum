@@ -123,7 +123,7 @@ bool Engine::Field() {
   job.dst = Frame{fb_[dst].data(), kFbW};
   std::swap(prev_list_, list_);  // previews go from the last frame's commands to these
   list_.Clear();
-  ctx_.hd = hd_ ? &list_ : nullptr;
+  ctx_.hd = hd_ || keep_list_ ? &list_ : nullptr;   // (THE MUSEUM: keep_list_)
   RunJob(ctx_, job);
   ctx_.hd = nullptr;
   if (hd_) {

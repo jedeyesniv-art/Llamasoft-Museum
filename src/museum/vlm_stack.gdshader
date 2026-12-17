@@ -8,6 +8,7 @@ render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
 const int N = 96;                       // (vlm_stack.gd SLICES)
 uniform sampler2DArray slices : filter_nearest, repeat_disable;
 uniform float xf[768];                  // a quad: l00, l01, l10, l11, tx, ty, shade, layer (-1: none)
+uniform float xg[96];                   // ... and its gain (VLM-2's fade by a factor; the VLM's 1)
 uniform vec2 canvas = vec2(384.0);      // the canvas, pixels
 uniform vec2 origin = vec2(0.0);        // the screen's (0, 0) in it
 uniform vec4 view = vec4(24.0, 69.0, 326.0, 240.0);     // the picture's part of the screen (x, y, w, h)
@@ -30,6 +31,7 @@ uniform float mirror_gain = 0.4;        // (MIRROR - vlm_stack.gd's mirror: the 
 
 varying flat float v_layer;
 varying flat float v_shade;
+varying flat float v_gain;
 varying flat float v_fade;
 varying vec2 v_q;
 varying vec2 v_v;
@@ -41,6 +43,7 @@ void vertex() {
 	float age = float(N - 1 - quad);
 	v_layer = xf[j + 7];
 	v_shade = xf[j + 6];
+	v_gain = xg[quad];
 	vec2 p = UV * canvas - origin;
 	vec2 q = vec2(xf[j] * p.x + xf[j + 1] * p.y + xf[j + 4], xf[j + 2] * p.x + xf[j + 3] * p.y + xf[j + 5]);
 	float s = sqrt(abs(xf[j] * xf[j + 3] - xf[j + 1] * xf[j + 2]));
@@ -100,7 +103,7 @@ void fragment() {
 	if (clip_window && (v_q.x < window.x || v_q.y < window.y || v_q.x >= window.x + window.z || v_q.y >= window.y + window.w)) discard;
 	if (view_only && (abs(v_v.x) > 0.5 || abs(v_v.y) > 0.5)) discard;
 	float drawn = t.a * 255.0;
-	float now = clamp(drawn + v_shade, 0.0, 255.0);
+	float now = clamp(drawn * v_gain + v_shade, 0.0, 255.0);
 	// the Jaguar's colour: the colour at full intensity times the intensity (as numbers on the screen), then to light
 	vec3 c = pow(t.rgb * now / 255.0, vec3(2.2));
 	float a = drawn < 1.5 ? black_hides : smoothstep(0.0, 20.0, now);

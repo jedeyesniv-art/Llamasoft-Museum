@@ -1353,7 +1353,7 @@ func _lawn_pad(d: int) -> Array:
 func _wall_pad(d: int) -> Array:
 	var buttons := 0
 	var axes := [0, 0, 0, 0, 0, 0]
-	if play != Play.SCREEN and not (room2 != null and room2.busy()) and not (room3 != null and room3.busy()) and not (room4 != null and room4.busy()) and not (room5 != null and room5.busy()) and not (room6 != null and room6.busy()) and not (room7 != null and room7.busy()):
+	if play != Play.SCREEN and not (room2 != null and room2.busy()) and not (room3 != null and room3.busy()) and not (room4 != null and room4.busy()) and not (room5 != null and room5.busy()) and not (room6 != null and room6.busy()) and not (room7 != null and room7.busy()) and not (vita != null and vita.busy()):
 		return [buttons, axes]
 	if d >= 0:
 		for b in 15:
@@ -1374,6 +1374,7 @@ func _wall_pad(d: int) -> Array:
 		if (frame_count / 20) % 2 == 0: buttons |= 1 << JOY_BUTTON_A
 		axes[0] = 14000 if (frame_count / 90) % 2 == 0 else -14000
 	if tries.has("back") and frame_count >= 700 and frame_count < 760: buttons |= 1 << JOY_BUTTON_BACK   # (tests: the game's menu)
+	if tries.has("vitapad") and frame_count >= 1000 and (frame_count / 30) % 2 == 0: buttons |= 1 << JOY_BUTTON_A   # (tests: A through this, the way the pad goes - the Vita's)
 	return [buttons, axes]
 
 
@@ -1663,7 +1664,7 @@ func _place_camera(delta: float) -> void:
 # second room's places.
 # A game or a room's thing has the pad (its Back is the game's): the museum's menu does not open.
 func _pad_ours() -> bool:
-	return lab.active() or play != Play.NONE or room2.busy() or room3.busy() or room4.busy() or room5.busy() or room6.busy() or room7.busy()
+	return lab.active() or play != Play.NONE or room2.busy() or room3.busy() or room4.busy() or room5.busy() or room6.busy() or room7.busy() or vita.busy()
 
 
 # The menu's Effects (owner 2026-12-16: "most PCs won't have nearly this level of performance"). On the 5070 Ti each
@@ -1737,14 +1738,14 @@ func warp_places() -> Array:
 		["The Tempest Zone: the Jaguar", room4.spot, -PI / 2.0, 0.0],
 		["The way down: the stairs' top", Vector3(room5.dn0 - 0.8, room4.TOP, room5.ez), -PI / 2.0, -0.2],
 		["The way down: the VLM2 tunnel", Vector3(room5.tx0 + 1.0, 0, room5.ez), -PI / 2.0, 0.0],
-		["The Tempest Zone: Tempest 3000", room4.stations[0].front, -PI / 2.0, 0.0],
+		["The Tempest Zone: Tempest 3000", room4.stations[0].front, room4.stations[0].rig.rotation.y, 0.0],
 		["The way down: the long room", Vector3(room5.p0 + 1.0, 0, room5.ez), -PI / 2.0, 0.0],
 		["The way down: Gridrunner++", Vector3(room5.g0 + 1.5, 0, room5.ez), -PI / 2.0, 0.05],
 		["The catwalk", Vector3(room6.cx, 0, room6.c0 + 1.0), PI, 0.0],
 		["Space Giraffe", Vector3(room6.cx, 0, room6.c1 + 1.2), PI, 0.0],
 		["Gridrunner Revolution: the hall", Vector3(room7.hx0 + 1.0, 0, room7.zd), -PI / 2.0, 0.05],
 		["Gridrunner Revolution: the iPad", room7.drum - Vector3(2.0, 0, 0), -PI / 2.0, -0.1],
-		["The Tempest Zone: Tempest 4000", room4.stations[1].front, -PI / 2.0, 0.0],   # (warp19: kept last, the others' numbers as they were)
+		["The Tempest Zone: Tempest 4000", room4.stations[1].front, room4.stations[1].rig.rotation.y, 0.0],   # (warp19: kept last, the others' numbers as they were)
 	]
 
 
@@ -1846,7 +1847,8 @@ func _zone_of(p: Vector3) -> Zone:
 
 
 # (tests: --x=zonemap) Each part of the museum over the floor plan, a metre a letter: H the hall, 2 the second room, S
-# the bedroom, T the Tempest Zone; # where one can't walk; the second room's screens as their first letter.
+# the bedroom, T the Tempest Zone, U the tunnel, P the Pocket PC gallery, G Gridrunner++, N Neon, R Revolution; # where
+# one can't walk; the second room's screens as their first letter.
 func _zone_map(x0: float, x1: float, z0: float, z1: float, step := 1.0) -> String:
 	var rows := PackedStringArray()
 	var z := z0
@@ -1856,7 +1858,7 @@ func _zone_map(x0: float, x1: float, z0: float, z1: float, step := 1.0) -> Strin
 		var x := x0
 		while x <= x1:
 			var p := Vector3(x, 0, z)
-			var c: String = ["H", "2", "S", "T", "U", "P", "G", "N"][_zone_of(p)]
+			var c: String = ["H", "2", "S", "T", "U", "P", "G", "N", "R"][_zone_of(p)]
 			if not _allowed(p): c = "#" if c == "2" or c == "H" else c.to_lower()
 			row += c
 			x += step
@@ -2036,7 +2038,6 @@ func _walk(delta: float) -> void:
 	var left_click := _pressed("down", d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_LEFT_STICK))
 	# Y (I): the inventory - the next thing carried into the hands, then empty hands (owner 2026-12-17)
 	var y_now := _pressed("y", d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_Y))
-	y_now = _pressed("i", Input.is_key_pressed(KEY_I)) or y_now
 	lawn_hud.visible = play == Play.LAWN
 	prompt.position.y = get_viewport().get_visible_rect().size.y * (0.875 if play == Play.LAWN else 1.0) - 80.0
 	if play == Play.NONE and room3.busy():   # (the bedroom's disk box or its ST: L3 / E puts it down)
@@ -2057,15 +2058,15 @@ func _walk(delta: float) -> void:
 		return
 	if play == Play.NONE and room7.busy():   # (the iPad in the hands: L3 / E puts it down - on its plinth if there, else away;
 		# Y away (the inventory's next); R3 / Tab another view)
-		if y_now and room7.held: inventory.cycle()
+		if y_now and room7.held: inventory.put_away(room7)   # (away: LB / RB walking bring the Vita / the iPad out)
 		elif left_click or use: room7.put_down()
 		elif right_click and room7.held: room7.next_view()
 		prompt.text = room7.prompt
 		prompt.modulate.a = 1.0
 		return
-	if play == Play.NONE and vita.busy():   # (the Vita in the hands: Y away; L3 / E put down - on its table if there; R3 / Tab a view)
-		if y_now: inventory.cycle()
-		elif left_click or use: vita.put_down()
+	if play == Play.NONE and vita.busy():   # (the Vita in the hands: the pad is TxK's - Back its menu - but L3 / E away
+		# (the inventory: TxK closed) and R3 / Tab a view; owner 2026-12-17)
+		if left_click or use: inventory.put_away(vita)
 		elif right_click: vita.next_view()
 		prompt.text = vita.prompt
 		prompt.modulate.a = 1.0
@@ -2110,7 +2111,12 @@ func _walk(delta: float) -> void:
 		prompt.modulate.a = 1.0 if showing else move_toward(prompt.modulate.a, 0.0, delta * 0.25)
 		return
 	prompt.modulate.a = 1.0
-	if y_now and inventory.cycle(): return   # (Y walking: what is carried into the hands, here)
+	# Walking: LB the Vita, RB the iPad into the hands, here (owner 2026-12-17 - Y went round them; the I key still does)
+	var lb_now := _pressed("lb_walk", d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_LEFT_SHOULDER))
+	var rb_now := _pressed("rb_walk", d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_RIGHT_SHOULDER))
+	if lb_now and inventory.take("vita"): return
+	if rb_now and inventory.take("ipad"): return
+	if _pressed("i", Input.is_key_pressed(KEY_I)) and inventory.cycle(): return
 	var a_now := _pressed("a", d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_A))
 	if (a_now or use) and room2.use(player_pos, yaw, pitch): return   # (the Panopticon: its artwork, its faces)
 	if left_click: room2.left_click()
@@ -2122,10 +2128,13 @@ func _walk(delta: float) -> void:
 	if (a_now or use) and room6.use(player_pos, yaw, pitch): return   # (Space Giraffe)
 	if (a_now or use) and room7.use(player_pos, yaw, pitch): return   # (the iPad on its plinth)
 	var at_screen: Screen = null   # the screen whose mark the visitor is on
+	# (on the ground floor: the Tempest Zone's plain lies over the hall and the second room - their marks and the lawn
+	# reached up there, 2026-12-17)
+	var ground := player_pos.y < 3.0
 	for s in screens:
 		var sp: Vector3 = s.spot()
-		if Vector2(player_pos.x - sp.x, player_pos.z - sp.z).length() < (2.5 if s.big else 1.5): at_screen = s
-	var on_lawn := lawn.holds(player_pos, 0.3) and lawn_setup == 2
+		if ground and Vector2(player_pos.x - sp.x, player_pos.z - sp.z).length() < (2.5 if s.big else 1.5): at_screen = s
+	var on_lawn := ground and lawn.holds(player_pos, 0.3) and lawn_setup == 2
 	# A on a mark: the game picked up if it is on (within 5 s of the pad being put down), else started - and picked
 	# up when its first pictures come, if the visitor is still there
 	if asked_screen != null and (asked_screen != at_screen or not asked_screen.asked):
@@ -2186,7 +2195,7 @@ func _walk(delta: float) -> void:
 		elif _allowed(Vector3(from.x, player_pos.y, player_pos.z)): player_pos.x = from.x
 		else: player_pos = from
 	player_pos.y = room5.floor_y(player_pos) if room5.on_stairs(player_pos) else room4.floor_y(player_pos)   # (the Tempest Zone's stairs and plain; the stairs down)
-	for c in columns:   # (round things: pushed out of them)
+	for c in columns if player_pos.y < 3.0 else []:   # (round things: pushed out of them - the ground floor's: not up on the plain)
 		var off := Vector2(player_pos.x - c.x, player_pos.z - c.z)
 		var min_d: float = c.y + 0.4
 		if off.length() < min_d and off.length() > 0.001:
@@ -2208,6 +2217,7 @@ func _process(delta: float) -> void:
 		for s in room2.find_children("*", "", true, false):
 			if s.has_method("setup") and "game" in s: print("screen %s at %s" % [s.game, (s as Node3D).global_position])
 		print(_zone_map(minf(room3.x0, room2.east - room2.SIZE) - 2.0, room5.g1 + 2.0, room2.mid_z - room2.SIZE / 2.0 - 2.0, HALL_L / 2.0 + 2.0))
+		print(_zone_map(room6.cx - 8.0, room7.drum.x + room7.DRUM_R + 3.0, room6.c1 - 6.0, room6.s1 + 4.0, 0.5))   # (Neon's room, Revolution's hall and the drum)
 		for l in find_children("*", "Light3D", true, false):   # each light: the part it is kept with, and where it is
 			if l is DirectionalLight3D: continue
 			var at: Vector3 = (l as Node3D).global_position
@@ -2287,6 +2297,22 @@ func _process(delta: float) -> void:
 			var place: Array = warp_places()[int(x.substr(4))]
 			warp_to(place)
 			print("warp: %s - %s, may walk there: %s" % [place[0], Zone.keys()[zone], str(_allowed(player_pos))])
+		if x == "galwalk" and frame_count >= 100 and frame_count % 40 == 0:   # (tests: the Pocket PC gallery walked, three lines)
+			var i := (frame_count - 100) / 40
+			var xs: float = room5.tx1 - 2.0
+			var n := int(room5.g0 + 3.0 - xs)
+			if i < n * 3:
+				var at := Vector3(xs + float(i % n), 0.0, room5.ez + [0.0, 3.0, -3.0][i / n])
+				if i % n == 0: warp_to(["gal", at, -PI / 2.0, 0.0])
+				else: player_pos = at
+				var shown := {}
+				for e in lamps:
+					if (e[0] as Light3D).visible and (e[0] as Light3D).light_energy > 0.02:
+						var k: String = Zone.keys()[e[1]]
+						shown[k] = shown.get(k, 0) + 1
+				print("galwalk: x %.1f z %+.1f  zone %s  lamps %s  room6 %s void %.2f" % [at.x, at.z - room5.ez, Zone.keys()[zone], str(shown), str(room6.visible), room6.void_k])
+		if x.begins_with("pitch") and frame_count >= 40:   # (tests: --x=pitchN - after a warp, the eyes N degrees up)
+			pitch = deg_to_rad(float(x.substr(5)))
 		if x.begins_with("view_") and frame_count == 30:   # (tests: --x=view_X_Y_Z_YAW_PITCH - anywhere, degrees)
 			var v := x.split("_")
 			warp_to(["view", Vector3(float(v[1]), float(v[2]), float(v[3])), deg_to_rad(float(v[4])), deg_to_rad(float(v[5]))])

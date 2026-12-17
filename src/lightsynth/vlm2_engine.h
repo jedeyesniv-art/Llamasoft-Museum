@@ -45,6 +45,9 @@ class Engine {
   }
   // Tests: a second HD renderer given the same calls (vlm2test --gpu: the GPU's against the CPU's).
   void SetHdMirror(HdRenderer* r) { mirror_ = r; }
+  // THE MUSEUM (this repo's addition 2026-12-17 - keep it through a sync): each frame's commands noted even with no HD
+  // renderer (vlm2_depth: the museum's sky in depth takes them).
+  void KeepCommands(bool on) { keep_list_ = on; }
   bool HdFresh() const { return hd_fresh_; }
   int HdSteps() const { return hd_steps_; }
   const HdList& Commands() const { return list_; }  // the last frame's, when an HD renderer is set
@@ -73,6 +76,7 @@ class Engine {
   HdList list_, prev_list_;
   int hd_steps_ = 1, phase_ = 0;
   bool hd_fresh_ = false;
+  bool keep_list_ = false;   // (THE MUSEUM)
   std::vector<uint8_t> fb_[3];
   int shown_ = 0, effect_ = 0, stick_x_ = 0, stick_y_ = 0;
   uint32_t field_ = 0, frame_ = 0, rng_ = 0x2545F491;

@@ -28,10 +28,9 @@ const Station := preload("res://station.gd")
 # T3K room) and Tempest 4000 to the right, each its machine on the plain and its own sign above (station.gd); TxK's
 # Vita on a plinth in the middle of the plain, on the way to the Jaguar (vita.gd). The dome is the VLM's; at Tempest
 # 3000's station its cousin VLM2 takes it over.
-const SIDE_Z := 30.0                # the side stations: this far either side of the middle
-const SIDE_BACK := 3.0              # ... this much nearer the stair top than the Jaguar's TV
-const SIGN_Z := 40.0                # their signs' middles
-const SIGN_BACK := 6.0              # ... this much nearer than the middle's sign
+const SIDE_ANGLE := 80.0            # the side stations: this far round the dome's middle from Tempest 2000 (degrees;
+# owner 2026-12-17 - was 30 m either side, the lightsynths' hand-over too near): as far out as the Jaguar's TV, their
+# signs as far as its sign, both facing the middle
 const PLINTH_AHEAD := 22.0          # the Vita's plinth: this far from the stair top
 const T4K_APP := "688140"
 const LAYER := 8                    # render layer 4, as a mask (the bedroom is 3)
@@ -119,20 +118,28 @@ var stations: Array = []            # station.gd: Tempest 3000 (left), Tempest 4
 var plinth_top := Vector3.ZERO      # the Vita's place (vita.gd)
 var vlm2: Exhibit                   # THE DOME AT TEMPEST 3000 (owner 2026-12-17: "T3K could take over the dome with its VLM2
 var vlm2_dome: MeshInstance3D       # cousin"): VLM2's picture on a hemisphere round the plain, in while T3K's station
-var vlm2_mat: ShaderMaterial        # leads (the VLM out), its effect the tunnel's (room5.gd TUBE_EFFECT)
+var stack2: VlmStack                # VLM-2 IN DEPTH (owner 2026-12-17: "give VLM2 a 3d effect in the dome as well"): its
+# slices (vlm2.exe --exhibit-depth, vlm2_depth.h) as the VLM's sky's, the same dome; its CRT++ glow behind them
+var glow2: Array[MeshInstance3D] = []
+var glow2_mats: Array[ShaderMaterial] = []
+var vlm2_mat: ShaderMaterial        # (the flat dome: till its first slice comes, or --x=flatvlm2)
+# leads (the VLM out), its effect the tunnel's (room5.gd TUBE_EFFECT)
 var vlm2_k := 0.0
 var vlm2_idle := 0.0
 # THE LIGHTSYNTHS' CONTROL (owner 2026-12-17: "a general control on X anywhere in the room"): X on the plain (1 m past
 # the stairs' top) - the visitor stands still (the right stick still looks); the d-pad steps the lightsynth's effects,
-# LB / RB which one (the VLM / VLM-2 - the dome shows it), the left stick plays it, Y an effect at random; X again
-# leaves, and that lightsynth stays the zone's own (zone.cfg: sky) - no more changes by itself - till changed here.
+# LB / RB which one (the VLM / VLM-2 - the dome shows it while it is set), the left stick plays it, Y an effect at
+# random; X again leaves. What was set is that lightsynth's own look from then on (tempest_zone.cfg: vlm / vlm2 chosen -
+# no more changes by itself), but WHICH one is up is the place's (owner 2026-12-17: "each machine gets its look"):
+# VLM-2 while Tempest 3000's station leads, the VLM everywhere else - never both at once.
 # The pad goes to the lightsynth's own controls (vlm_menu.cpp / vlm2_menu.cpp: d-pad, Y = random, the left stick =
 # the VLM's interactor / VLM-2's joystick); the right stick is kept from it (VLM-2 adds both sticks).
 var synth := false                  # the mode is on
 var synth_sel := 0                  # 0 the VLM, 1 VLM-2
 var synth_pad: Array = [0, [0, 0, 0, 0, 0, 0]]   # (main.gd: the visitor's d-pad, Y and left stick, while on)
-var sky := 0                        # the zone's own lightsynth (0 the VLM, 1 VLM-2), the visitor's choice
-var sky_chosen := false             # chosen here once: the VLM no longer changes by itself; VLM-2 from its last effect
+var vlm_chosen := false             # the VLM's look set here: it no longer changes by itself (its saved effect)
+var vlm2_chosen := false            # VLM-2's set here: it starts on its own last effect, not the tunnel's 51
+var synth_touched := [false, false] # (this time in the mode: the pad has moved that one)
 var museum_dir := ""                # the museum's own folder (main.gd's ud: userdata\museum, or a test's --userdata)
 var vlm_music := ""                 # the tune the VLM hears (its arguments made again when it starts again)
 const VLM2_R := 95.0
@@ -366,11 +373,22 @@ func _build_vlm() -> void:
 	if stack.mirror_instance != null: stack.mirror_instance.layers = LAYER
 	vlm_lamp = _lamp(Vector3(stack.position.x, TOP + 30.0, stack.position.z), Color(0.6, 0.3, 1.0), 0.0, 260.0)
 	if main.tries.has("noglow"): return   # (tests: the dome without its CRT++ sky)
+	var made := _glow(vlm.picture, glow_mats)
+	glow = made[0]
+	glow_mirror = made[1]
+	vlm_lamp.omni_attenuation = 0.8
+	vlm_lamp.light_volumetric_fog_energy = 3.0   # (the zone's fog - main.gd _fog: the VLM's colours in the haze)
+
+
+# A lightsynth's CRT++ sky (vlm_glow.gdshader): its own picture over the dome's far shell, and in the floor. Its
+# materials go into mats; returns [the dome's, the mirror's].
+func _glow(picture: Texture2D, mats: Array[ShaderMaterial]) -> Array[MeshInstance3D]:
 	var sheet := PlaneMesh.new()
 	sheet.size = Vector2(1, 1)
 	sheet.subdivide_width = 47
 	sheet.subdivide_depth = 47
 	var shader := load("res://vlm_glow.gdshader") as Shader
+	var out: Array[MeshInstance3D] = []
 	for mirrored in [false, true]:
 		var m := ShaderMaterial.new()
 		if mirrored:
@@ -380,7 +398,7 @@ func _build_vlm() -> void:
 			m.shader = sh
 		else:
 			m.shader = shader
-		m.set_shader_parameter("picture", vlm.picture)
+		m.set_shader_parameter("picture", picture)
 		m.set_shader_parameter("radius", SHELLS.y * 1.03)
 		m.set_shader_parameter("dome_height", stack.dome_height)
 		var mi := MeshInstance3D.new()
@@ -391,11 +409,9 @@ func _build_vlm() -> void:
 		mi.custom_aabb = AABB(Vector3(-1, -1, -1) * SHELLS.y * 1.1, Vector3(2, 2, 2) * SHELLS.y * 1.1)
 		mi.position = stack.position
 		add_child(mi)
-		glow_mats.append(m)
-		if mirrored: glow_mirror = mi
-		else: glow = mi
-	vlm_lamp.omni_attenuation = 0.8
-	vlm_lamp.light_volumetric_fog_energy = 3.0   # (the zone's fog - main.gd _fog: the VLM's colours in the haze)
+		mats.append(m)
+		out.append(mi)
+	return out
 
 
 # The logo: Tempest 2000's own intro, filmed from the game (Museum\loops\t2k_logo.ogv), on a sheet that waves.
@@ -554,9 +570,13 @@ func _build_stations(ud: String, port: int) -> void:
 		st.film_gain = [1.0, 2.4][i]
 		st.film_v1 = [1.0, 0.75][i]   # (Tempest 4000's title film: its logo, not the "Press A" lines below it)
 		add_child(st)
+		var a := deg_to_rad(SIDE_ANGLE) * side
+		var mid := Vector3(sx1 + DOME_AT, TOP, ez)
+		var out := Vector3(cos(a), 0, sin(a))
+		var sign_mid := mid + out * (logo.position.x - mid.x)
+		sign_mid.y = logo.position.y
 		st.setup(self, ["t3k", "t4k"][i], ["Tempest 3000", "Tempest 4000"][i], [t3k, t4k][i],
-				Vector3(tv_at.x - SIDE_BACK, TOP, ez + side * SIDE_Z), side,
-				Vector3(logo.position.x - SIGN_BACK, logo.position.y, ez + side * SIGN_Z))
+				mid + out * (tv_at.x - mid.x), a, sign_mid)
 		stations.append(st)
 	# Tempest 4000: Steam's (bring your own), its helper beside it - xinput1_4.dll (src/tempest/t4k), which reads the
 	# museum's port from t4k_museum.txt there
@@ -606,6 +626,27 @@ func _build_stations(ud: String, port: int) -> void:
 	vlm2_dome.material_override = vlm2_mat
 	vlm2_dome.visible = false
 	add_child(vlm2_dome)
+	vlm2.keep_states = true
+	stack2 = VlmStack.new()
+	stack2.dome = true
+	stack2.smooth = true
+	stack2.mirror = not main.tries.has("nomirror")
+	stack2.seat = 9.0
+	stack2.dome_near = SHELLS.x
+	stack2.dome_far = SHELLS.y
+	stack2.age_step = 0.18   # (20 slices a second, the VLM's 60: the same depth for the same age in seconds)
+	if main.tries.has("flatdepth2"):   # (tests: its slices at no depth - they should make its own picture again)
+		stack2.depth_gain = 0.0
+		stack2.age_step = 0.0
+	stack2.position = stack.position
+	add_child(stack2)
+	stack2.mesh_instance.layers = LAYER
+	if stack2.mirror_instance != null: stack2.mirror_instance.layers = LAYER
+	stack2.mesh_instance.visible = false
+	if stack2.mirror_instance != null: stack2.mirror_instance.visible = false
+	if not main.tries.has("noglow"):
+		glow2 = _glow(vlm2.picture, glow2_mats)
+		for g in glow2: g.visible = false
 	# the Vita's plinth: on the way from the stairs to the Jaguar
 	var at := Vector3(sx1 + PLINTH_AHEAD, TOP, ez)
 	var col := MeshInstance3D.new()
@@ -641,14 +682,18 @@ func _steam_dir(folder: String, exe: String) -> String:
 # VLM out; its program woken as it begins to lead, put to sleep 5 s after it has gone.
 func _vlm2_dome(delta: float, hz: float, on: bool) -> void:
 	var t3: Node = stations[0] if stations.size() > 0 else null
-	# VLM-2 on the dome: the visitor's own choice (sky, or picked in the lightsynths' mode), else while Tempest 3000's
-	# station leads or is played (its cousin). Out while Tempest 2000 or 4000 is played (as the VLM goes).
-	var mine2: bool = synth_sel == 1 if synth else (sky == 1 or (t3 != null and (t3.leads or t3.playing)))
+	# VLM-2 on the dome: while it is being set in the lightsynths' mode, else while Tempest 3000's station leads or is
+	# played (its cousin) - never with the VLM (it fades as this comes). Out while Tempest 2000 or 4000 is played (as the VLM goes).
+	var mine2: bool = synth_sel == 1 if synth else (t3 != null and (t3.leads or t3.playing))
 	var busy := _station_busy()
 	var want: bool = on and t3 != null and mine2 and not playing and (busy < 0 or busy == 0) and not main.tries.has("novlm2")   # (tests: novlm2 - kept off)
 	if want and vlm2.asleep: vlm2.wake()
 	vlm2_idle = 0.0 if want else vlm2_idle + delta
-	if not vlm2.asleep and (not on or vlm2_idle > 5.0): vlm2.sleep()
+	if not vlm2.asleep and (not on or vlm2_idle > 5.0):
+		vlm2.sleep()
+		stack2._clear()   # (woken again: no frozen sky from last time)
+		stack2.fed = 0
+		stack2._push()
 	if not vlm2.asleep:
 		vlm2.poll()
 		vlm2.volume = 0
@@ -658,16 +703,31 @@ func _vlm2_dome(delta: float, hz: float, on: bool) -> void:
 		if not half or frames % 2 == 0:
 			var mine := synth and synth_sel == 1
 			var b2: int = int(synth_pad[0]) | (synth_test_buttons(frames) if main.tries.has("synthgo") else 0)
+			if mine and (b2 != 0 or synth_pad[1] != [0, 0, 0, 0, 0, 0]): synth_touched[1] = true
 			vlm2.send_tick(b2 if mine else 0, synth_pad[1] if mine else [0, 0, 0, 0, 0, 0], mine, hz / 2.0 if half else hz)
 			vlm2.take(false)
-		if vlm2.pic_w > 0: vlm2_mat.set_shader_parameter("picture", vlm2.picture)
+		for st in vlm2.states: stack2.feed(st)
+		vlm2.states.clear()
+		if vlm2.pic_w > 0:
+			vlm2_mat.set_shader_parameter("picture", vlm2.picture)
+			for m in glow2_mats: m.set_shader_parameter("picture", vlm2.picture)
+		if main.tries.has("domelog") and frames % 120 == 0 and not stack2.last.is_empty():
+			print("dome2: fed %d effect %d scale %.4f turn %.2f  depth %.2f .. %.2f" % [stack2.fed, stack2.last.effect, stack2.last.scale, stack2.last.turn, stack2.dome_lo, stack2.dome_hi])
 		if main.tries.has("t3klog") and frames % 300 == 0 and vlm2.picture_image != null and vlm2.pic_w > 0:   # (tests: its own picture)
 			vlm2.picture_image.save_png(str(main.userdata).path_join("vlm2_dome_%d.png" % frames))
 			print("vlm2 dome: frame %d picture %dx%d taken %d k %.2f" % [frames, vlm2.pic_w, vlm2.pic_h, vlm2.taken, vlm2_k])
 	vlm2_k = move_toward(vlm2_k, 1.0 if want and vlm2.pic_w > 0 else 0.0, delta / 2.0)
 	var dimmed := 0.25 if t3 != null and t3.playing else 1.0
-	vlm2_dome.visible = vlm2_k > 0.001
-	vlm2_mat.set_shader_parameter("gain", 1.6 * smoothstep(0.0, 1.0, vlm2_k) * dimmed)
+	var k2 := smoothstep(0.0, 1.0, vlm2_k) * dimmed
+	var deep := stack2.fed > 0   # (in depth once its slices come; the flat dome till then)
+	vlm2_dome.visible = vlm2_k > 0.001 and not deep
+	vlm2_mat.set_shader_parameter("gain", 1.6 * k2)
+	stack2.level = k2
+	stack2._param("brightness", stack2.brightness * k2)
+	stack2.mesh_instance.visible = vlm2_k > 0.001 and deep
+	if stack2.mirror_instance != null: stack2.mirror_instance.visible = vlm2_k > 0.001 and deep
+	for g in glow2: g.visible = vlm2_k > 0.001 and deep
+	for m in glow2_mats: m.set_shader_parameter("gain", 1.2 * k2)   # (its ground - the feedback's fade colour, no mark - is only here)
 
 
 # A station played or busy (the disc going in), or -1.
@@ -744,9 +804,9 @@ func allowed(p: Vector3) -> bool:
 	if p.x > tv_at.x - 0.15 and p.x < tv_at.x + 0.9 and absf(p.z - ez) < 0.9: return false     # (the TV's table)
 	if Vector2(p.x - round_at.x, p.z - round_at.z).length() < 0.6: return false                 # (the round table)
 	if Vector2(p.x - plinth_top.x, p.z - plinth_top.z).length() < 0.65: return false             # (the Vita's plinth)
-	for st in stations:   # (a side station's machine: 1.4 m across, 0.7 deep, its front to -x)
-		var at: Vector3 = st.rig.position
-		if p.x > at.x - 0.25 and p.x < at.x + 0.95 and absf(p.z - at.z) < 0.95: return false
+	for st in stations:   # (a side station's machine: 1.4 m across, 0.7 deep, in its own turn - its front +z)
+		var q: Vector3 = st.rig.global_transform.affine_inverse() * p
+		if absf(q.x) < 0.95 and q.z > -0.95 and q.z < 0.25: return false
 	if p.x > dn0 - 0.1 and p.x < dn_open + 0.4 and absf(p.z - ez) < W / 2.0 + 0.5: return false   # (the stairs down: room5.gd walks them)
 	return true
 
@@ -938,6 +998,7 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, active := true, in_
 	if not vlm.asleep and stack.level > 0.0:
 		var mine := synth and synth_sel == 0
 		var b1: int = int(synth_pad[0]) | (synth_test_buttons(frames) if main.tries.has("synthgo") else 0)
+		if mine and (b1 != 0 or synth_pad[1] != [0, 0, 0, 0, 0, 0]): synth_touched[0] = true
 		vlm.send_tick(b1 if mine else 0, synth_pad[1] if mine else [0, 0, 0, 0, 0, 0], mine, hz)
 		vlm.take(false)
 		var tf := Time.get_ticks_usec()
@@ -1103,7 +1164,7 @@ func prof_text() -> String:
 func _vlm_args() -> PackedStringArray:
 	var a := PackedStringArray(["--exhibit-depth", "--winsize=640x480"])
 	# (the museum's own changes, every 30 s at random - till the visitor chooses one here: then it stays)
-	a.append_array(["--set=auto_fx=0"] if sky_chosen else ["--set=auto_fx=30", "--set=auto_order=random"])
+	a.append_array(["--set=auto_fx=0"] if vlm_chosen else ["--set=auto_fx=30", "--set=auto_order=random"])
 	if vlm_music != "": a.append("--music=" + vlm_music.replace("/", "\\"))
 	if main.tries.has("synthlog"): a.append("--from-launcher")   # (tests: its log - "effect: ..." - in its userdata)
 	return a
@@ -1111,7 +1172,10 @@ func _vlm_args() -> PackedStringArray:
 
 func _vlm2_args() -> PackedStringArray:
 	var a := PackedStringArray(["--winsize=640x480", "--set=auto_change=off"])
-	if not sky_chosen: a.append("--effect=51")   # (the tunnel's; chosen here: VLM-2 starts on its own last effect)
+	if not main.tries.has("flatvlm2"): a.append("--exhibit-depth")   # (its slices: the sky in depth - tests: flatvlm2, the flat dome)
+	if not vlm2_chosen: a.append("--effect=51")   # (the tunnel's; chosen here: VLM-2 starts on its own last effect)
+	for x in main.tries:   # (tests: vlm2fxN - that effect)
+		if (x as String).begins_with("vlm2fx"): a.append("--effect=" + (x as String).substr(6))
 	var quiet := root.path_join("Museum/audio/t3k/track01_vlm.wav")
 	if FileAccess.file_exists(quiet): a.append_array(["--music=" + quiet, "--music-loop"])
 	if main.tries.has("synthlog"): a.append("--from-launcher")
@@ -1125,8 +1189,11 @@ func _sky_path() -> String:
 func _load_sky() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(_sky_path()) != OK: return
-	sky = clampi(int(cfg.get_value("lightsynths", "sky", 0)), 0, 1)
-	sky_chosen = bool(cfg.get_value("lightsynths", "chosen", false))
+	vlm_chosen = bool(cfg.get_value("lightsynths", "vlm_chosen", false))
+	vlm2_chosen = bool(cfg.get_value("lightsynths", "vlm2_chosen", false))
+	if bool(cfg.get_value("lightsynths", "chosen", false)):   # (the first way, 2026-12-17: one "sky" chosen)
+		if int(cfg.get_value("lightsynths", "sky", 0)) == 1: vlm2_chosen = true
+		else: vlm_chosen = true
 
 
 # X here: on the plain, a step past the stairs' top, nothing played.
@@ -1136,7 +1203,9 @@ func synth_can(p: Vector3) -> bool:
 
 func synth_begin() -> void:
 	synth = true
-	synth_sel = sky
+	synth_touched = [false, false]
+	var t3: Node = stations[0] if stations.size() > 0 else null
+	synth_sel = 1 if t3 != null and t3.leads else 0   # (the one up here now)
 	main._say(["The VLM", "VLM-2"][synth_sel], 1.5)
 
 
@@ -1145,24 +1214,25 @@ func synth_switch(step: int) -> void:
 	main._say(["The VLM", "VLM-2"][synth_sel], 1.5)
 
 
-# X again: this lightsynth, as it is now, the zone's own from here on.
+# X again: each lightsynth the pad moved keeps its look from here on (the place still says which one is up).
 func synth_end() -> void:
 	synth = false
 	synth_pad = [0, [0, 0, 0, 0, 0, 0]]
-	var was_chosen := sky_chosen
-	sky = synth_sel
-	sky_chosen = true
+	var newly_vlm: bool = synth_touched[0] and not vlm_chosen
+	if synth_touched[0]: vlm_chosen = true
+	if synth_touched[1]: vlm2_chosen = true
 	var cfg := ConfigFile.new()
-	cfg.set_value("lightsynths", "sky", sky)
-	cfg.set_value("lightsynths", "chosen", true)
+	cfg.set_value("lightsynths", "vlm_chosen", vlm_chosen)
+	cfg.set_value("lightsynths", "vlm2_chosen", vlm2_chosen)
 	cfg.save(_sky_path())
-	main._say("The VLM stays" if sky == 0 else "VLM-2 stays", 1.5)
-	if not was_chosen:   # (the VLM made again without its own changes: it starts on the effect it has saved)
-		vlm.program_args = _vlm_args()
-		vlm2.program_args = _vlm2_args()
-		if not vlm.asleep:
-			vlm.sleep()
-			vlm.wake()
+	if synth_touched[0] and synth_touched[1]: main._say("The VLM's and VLM-2's looks kept", 1.5)
+	elif synth_touched[0]: main._say("The VLM's look kept", 1.5)
+	elif synth_touched[1]: main._say("VLM-2's look kept (at Tempest 3000)", 1.5)
+	vlm.program_args = _vlm_args()
+	vlm2.program_args = _vlm2_args()
+	if newly_vlm and not vlm.asleep:   # (made again without its own changes: it starts on the effect it has saved)
+		vlm.sleep()
+		vlm.wake()
 
 
 # (tests: --x=warp9,synthgo - the mode on at 300; the VLM: d-pad right at 420 and 540, down at 660; LB/RB to VLM-2 at
@@ -1181,7 +1251,7 @@ func _synth_tests() -> void:
 	if frames == 780 and synth: synth_switch(1)
 	if frames == 1200 and synth: synth_end()
 	if frames % 60 == 0 and frames >= 240 and frames <= 1500:
-		print("synth: frame %d on %s sel %d sky %d chosen %s  vlm %s  vlm2 asleep %s k %.2f  vk %.2f  prompt '%s'" % [frames, str(synth), synth_sel, sky, str(sky_chosen), ("%d-%d" % [int(stack.last.bank) + 1, int(stack.last.effect)]) if not stack.last.is_empty() else "-", str(vlm2.asleep), vlm2_k, stack.level, prompt])
+		print("synth: frame %d on %s sel %d chosen %s %s  vlm %s  vlm2 asleep %s k %.2f  vk %.2f  prompt '%s'" % [frames, str(synth), synth_sel, str(vlm_chosen), str(vlm2_chosen), ("%d-%d" % [int(stack.last.bank) + 1, int(stack.last.effect)]) if not stack.last.is_empty() else "-", str(vlm2.asleep), vlm2_k, stack.level, prompt])
 
 
 func synth_prompt() -> String:

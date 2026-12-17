@@ -12,7 +12,7 @@ extends Node3D
 
 const Exhibit := preload("res://exhibit.gd")
 const KEEP := 60.0                    # put down or away, the game stays on this long
-const KEPT := 1 << 3 | 1 << 7 | 1 << 8   # not the game's: Y (the inventory), the sticks' clicks (put down, the view)
+const KEPT := 1 << 7 | 1 << 8   # not the game's: the sticks' clicks (away, the view) - the rest is TxK's, Back its menu
 const SCREEN := Vector2(0.1078, 0.0611)  # the picture on the glass (the glass is 0.108 across; 960:544)
 const SCREEN_Y := 0.0176              # (just above the face: the body's front reaches 0.0172 over the screen, the glass 0.0168)
 const SCREEN_Z := 0.0006              # (the glass's middle)
@@ -145,6 +145,7 @@ func inv_put_away() -> void:
 	held = false
 	stowed = true
 	hold.visible = false
+	if not exhibit.asleep: exhibit.sleep()   # (owner 2026-12-17: put away, TxK is off - taken out, it starts again)
 	main._begin_move(0.6)
 
 
@@ -212,19 +213,19 @@ func _tests() -> void:
 	if tries.has("vitatake") and frames == 300:   # (tests: --x=vitatake - picked up at frame 300, as if A at its table)
 		main.inventory.carry(self)
 		_take(true)
-	if tries.has("vitastow") and frames == 1500 and held: main.inventory.cycle()   # (... and away at 1500)
+	if tries.has("vitastow") and frames == 1500 and held: main.inventory.put_away(self)   # (... and away at 1500, as L3)
 	if tries.has("vitalook") and frames == 120:   # (tests: --x=vitalook - stood 0.9 m from its table, looking down at it ...)
 		main.player_pos = Vector3(rest.origin.x - 0.9, room4.TOP, rest.origin.z)
 		main.yaw = -PI / 2.0
 		main.pitch = atan2(rest.origin.y - (room4.TOP + 1.7), 0.9)
 	if tries.has("vitalook") and frames == 700:   # (... and A at 700, through the aim: use())
 		print("vita: aimed %s, picked up %s, prompt '%s'" % [str(_aimed(main.player_pos)), str(use(main.player_pos, main.yaw, main.pitch)), prompt])
-	if tries.has("vitaback") and frames == 1800 and stowed: main.inventory.cycle()   # (... and out again at 1800)
+	if tries.has("vitaback") and frames == 1800 and stowed: main.inventory.take("vita")   # (... and out again at 1800, as LB)
 	for v in range(1, VIEWS.size()):   # (tests: vitaviewN - R3 N times at frame 1200)
 		if tries.has("vitaview%d" % v) and frames == 1200:
 			for i in v: next_view()
-	if tries.has("vitalog") and frames == 1200 and exhibit.picture_image != null:   # (the game's own picture)
-		exhibit.picture_image.save_png(str(main.userdata).path_join("vita_1200.png"))
+	if tries.has("vitalog") and frames in [900, 1200, 1500, 1800] and exhibit.picture_image != null:   # (the game's own picture)
+		exhibit.picture_image.save_png(str(main.userdata).path_join("vita_%d.png" % frames))
 	if tries.has("vitalog") and frames % 300 == 0:
 		print("vita: frame %d held %s stowed %s asleep %s picture %dx%d taken %d lit %.2f" % [frames, str(held), str(stowed), str(exhibit.asleep), exhibit.pic_w, exhibit.pic_h, exhibit.taken, lit])
 		var cam: Camera3D = main.camera

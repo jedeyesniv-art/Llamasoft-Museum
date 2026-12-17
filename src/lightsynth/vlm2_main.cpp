@@ -36,6 +36,7 @@
 #include "show_frames.h"   // (the macOS Lightshow: our frames to the launcher)
 #endif
 #include "../exhibit_link.h"   // (THE MUSEUM: this repo's addition)
+#include "vlm2_depth.h"         // (THE MUSEUM)
 #include "platform.h"
 #include "controls.h"
 #include "menu.h"
@@ -150,6 +151,7 @@ int main(int argc, char** argv) {
   // --exhibit=PORT: the museum (src/museum) is the display and the pad (src/exhibit_link.h).
   int exhibit_port = 0;
   exhibit::Link museum;
+  bool exhibit_depth = false;   // --exhibit-depth: each frame's move and marks go with the picture (vlm2_depth)
   std::string firmware, music_file, userdata, v;
   bool music_loop = false;
   bool headless = false, from_launcher = false;
@@ -171,6 +173,7 @@ int main(int argc, char** argv) {
     else if (Arg(argv[i], "--music", v)) music_file = v;
     else if (Arg(argv[i], "--headless", v)) headless = true;
     else if (Arg(argv[i], "--exhibit", v)) exhibit_port = std::atoi(v.c_str());
+    else if (Arg(argv[i], "--exhibit-depth", v)) exhibit_depth = true;   // (THE MUSEUM)
     else if (Arg(argv[i], "--frames", v)) frames = atoi(v.c_str());
     else if (Arg(argv[i], "--effect-at", v)) {
       const size_t c = v.find(':');
@@ -250,11 +253,14 @@ int main(int argc, char** argv) {
     buf.resize(800 * 2);
     music::PullStereo(buf.data(), 800, 48000);
     eng.Push(buf.data(), 800);
-    if (!eng.Field()) return false;
+    const bool made_one = eng.Field();
+    if (exhibit_depth) vlm2_depth::Field(made_one ? &eng.Commands() : nullptr, eng.Effect());   // (THE MUSEUM)
+    if (!made_one) return false;
     ++made;
     return true;
   };
 
+  eng.KeepCommands(exhibit_depth);   // (THE MUSEUM)
   if (headless) {
     if (effect >= 0) eng.SetEffect(effect);
     else eng.SetEffect(int(SDL_rand(eng.EffectCount())));
@@ -622,7 +628,16 @@ int main(int argc, char** argv) {
 #endif
     {  // (THE MUSEUM: its state - the effect on and the beat detection, for the museum's overlay while it is played)
       struct { char tag[4]; int32_t effect, beat; } st{{'V', 'L', 'M', '2'}, eng.Effect(), int32_t(settings::Num("beat_detect", 2))};
-      museum.Send(ren, &st, sizeof st);
+      if (exhibit_depth) {   // (the slices first: vlm_stack.gd reads "VLMD" packets till the first that isn't)
+        static std::vector<uint8_t> out;
+        out.assign(vlm2_depth::Blob().begin(), vlm2_depth::Blob().end());
+        const auto* b = reinterpret_cast<const uint8_t*>(&st);
+        out.insert(out.end(), b, b + sizeof st);
+        museum.Send(ren, out.data(), uint32_t(out.size()));
+        vlm2_depth::Clear();
+      } else {
+        museum.Send(ren, &st, sizeof st);
+      }
     }
     SDL_RenderPresent(ren);
   }

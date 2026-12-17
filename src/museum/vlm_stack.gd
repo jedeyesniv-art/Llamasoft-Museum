@@ -44,6 +44,7 @@ var dome_hi := 1.0
 # plain.gdshader), fainter, the more the lower the angle - a true mirror, sharp. Set with dome before add_child.
 var mirror := false
 var mirror_instance: MeshInstance3D
+var smooth := false                 # the slices sampled smoothly (VLM-2's HD marks; the VLM's: its pixels, sharp) - set before add_child
 var mirror_mat: ShaderMaterial
 const DOME_GRID := Vector2i(24, 18) # a slice's sheet in cells (bent by the shader)
 
@@ -53,6 +54,8 @@ var ch := 0
 var head := -1                      # the newest slice's layer
 var maps: Array[Transform2D] = []   # by layer: where its marks are in the picture now
 var shades := PackedInt32Array()    # ... how much dimmer
+var gains := PackedFloat32Array()   # ... times this (VLM-2's feedback fades by a factor - vlm2_depth.h; the VLM's: 1)
+var xg := PackedFloat32Array()      # (the gains by quad, to the shader)
 var alive := PackedByteArray()
 var xf := PackedFloat32Array()
 var mat := ShaderMaterial.new()
@@ -65,9 +68,15 @@ var light := Color(0, 0, 0)         # the newest marks' mean colour (a lamp for 
 func _ready() -> void:
 	maps.resize(SLICES)
 	shades.resize(SLICES)
+	gains.resize(SLICES)
+	xg.resize(SLICES)
 	alive.resize(SLICES)
 	xf.resize(SLICES * 8)
 	mat.shader = preload("res://vlm_stack.gdshader")
+	if smooth:
+		var sm := Shader.new()
+		sm.code = (mat.shader as Shader).code.replace("filter_nearest", "filter_linear")
+		mat.shader = sm
 	# the quads: oldest first (the newest is drawn last, over the rest - as the VLM draws)
 	var pos := PackedVector3Array()
 	var uv := PackedVector2Array()
@@ -122,6 +131,7 @@ func _clear() -> void:
 		alive[i] = 0
 		maps[i] = Transform2D.IDENTITY
 		shades[i] = 0
+		gains[i] = 1.0
 
 
 # A setting to the shader (and to the mirror's).
@@ -151,9 +161,10 @@ func feed(state: PackedByteArray) -> void:
 		var h := state.decode_u16(at + 10)
 		var bytes := w * h * 4
 		if at + 64 + bytes > state.size(): break
-		if w != cw or h != ch: _canvas(w, h)
 		var flags := state.decode_u8(at + 17)
 		var shade := state.decode_s16(at + 18)
+		# VLM-2's (vlm2_depth.h: byte 54 = 1): its feedback's fade, a factor (0 from the VLM: none)
+		var gain := state.decode_float(at + 60) if state.decode_u8(at + 54) == 1 else 1.0
 		var l := Transform2D(
 				Vector2(state.decode_float(at + 20), state.decode_float(at + 28)),
 				Vector2(state.decode_float(at + 24), state.decode_float(at + 32)),
@@ -165,11 +176,17 @@ func feed(state: PackedByteArray) -> void:
 				if alive[i] == 0: continue
 				maps[i] = l * maps[i]
 				shades[i] += shade
-				if shades[i] <= -255 or absf(maps[i].determinant()) > ZOOM_GONE * ZOOM_GONE: alive[i] = 0
+				gains[i] *= gain
+				if shades[i] <= -255 or gains[i] < 0.006 or absf(maps[i].determinant()) > ZOOM_GONE * ZOOM_GONE: alive[i] = 0
+		if flags & 8:      # (VLM-2's fields between its frames: a part of the move, no slice - vlm2_depth.h)
+			at += 64
+			continue
+		if w != cw or h != ch: _canvas(w, h)
 		head = (head + 1) % SLICES
 		alive[head] = 1
 		maps[head] = Transform2D.IDENTITY
 		shades[head] = 0
+		gains[head] = 1.0
 		var img := Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, state.slice(at + 64, at + 64 + bytes))
 		tex.update_layer(img, head)
 		var skale := state.decode_u8(at + 16)
@@ -181,7 +198,8 @@ func feed(state: PackedByteArray) -> void:
 		var k := float(1 << skale)
 		_param("canvas", Vector2(w, h))
 		_param("origin", Vector2(state.decode_s16(at + 12), state.decode_s16(at + 14)))
-		_param("view", Vector4(24.0 / k, (70.0 if skale > 0 else 69.0) / k, 326.0 / k, 240.0 / k))
+		if state.decode_u8(at + 54) == 1: _param("view", Vector4(0, 0, w, h))   # (VLM-2: the canvas is its view)
+		else: _param("view", Vector4(24.0 / k, (70.0 if skale > 0 else 69.0) / k, 326.0 / k, 240.0 / k))
 		_param("window", Vector4(state.decode_s16(at + 44), state.decode_s16(at + 46),
 				state.decode_s16(at + 48), state.decode_s16(at + 50)))
 		_light(state, at + 64, w, h)
@@ -208,6 +226,7 @@ func _push() -> void:
 		var age := SLICES - 1 - q
 		var layer := posmod(head - age, SLICES) if head >= 0 else 0
 		var o := q * 8
+		xg[q] = gains[layer]
 		if head < 0 or alive[layer] == 0:
 			xf[o + 7] = -1.0
 			continue
@@ -222,6 +241,7 @@ func _push() -> void:
 		xf[o + 7] = layer
 	if dome: _dome_spread()
 	_param("xf", xf)
+	_param("xg", xg)
 	_param("dome", dome)
 	_param("dome_near", dome_near)
 	_param("dome_far", dome_far)

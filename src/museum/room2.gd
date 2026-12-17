@@ -472,8 +472,10 @@ func allowed(p: Vector3) -> bool:
 	return false
 
 
+# (on its own floor: the Tempest Zone lies over it - Tempest 3000's station, 80 degrees round, stands above it, and
+# its Psychedelia wall ran there unseen: T3K played at ~90 fps, 2026-12-17)
 func contains(p: Vector3) -> bool:
-	return p.x < c.x + r_out and p.z < c.y + 0.5 and p.z > mid_z - SIZE / 2.0 - 1.0 and p.x > east - SIZE - 1.0
+	return absf(p.y - middle.y) < 3.0 and p.x < c.x + r_out and p.z < c.y + 0.5 and p.z > mid_z - SIZE / 2.0 - 1.0 and p.x > east - SIZE - 1.0
 
 
 func busy() -> bool:

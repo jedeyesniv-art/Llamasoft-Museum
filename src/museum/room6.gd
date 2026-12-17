@@ -296,7 +296,12 @@ func _build_portal() -> void:
 # room out and the portal draws it in the doorway, from the same view.
 func _portal() -> void:
 	var cam: Camera3D = main.camera
-	var on := visible and cam.global_position.z < c1 - 0.06
+	# (the catwalk's side: the Gridrunner++ room, or north of the door's line WEST of Revolution's hall - the hall and
+	# the drum, on ROOM_LAYER too, reach north of that line; walked to their north walls, they went black - owner
+	# 2026-12-17: "walking to the wall will cause a blackout there, and in the cylinder next door")
+	var c := cam.global_position
+	var east: float = main.room7.hx0 - 0.05 if main.room7 != null else INF
+	var on := visible and c.z < c1 - 0.06 and (c.z < c0 or c.x < east)
 	if on != outside or frames <= 2:
 		outside = on
 		cam.cull_mask = (cam.cull_mask & ~ROOM_LAYER) if on else (cam.cull_mask | ROOM_LAYER)
