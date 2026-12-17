@@ -44,6 +44,7 @@ const GROW := 2.5                     # seconds: Neon out of the screen, and bac
 const VOID_SEAT := 22.0               # metres: the void's Neon from its eye (the catwalk's middle)
 const PLAY_SEAT := 14.0               # ... the played one's, from the visitor's eye
 const VOID_BRIGHT := 0.55
+const NEON_PLAY_SHOWN := 4              # the cloud's frames drawn while Space Giraffe is played (else 8)
 const PLAY_BRIGHT := 0.3                # (over the walls every layer adds: 1.0 blew out to magenta and white)
 const SG_APP := "27800"
 # THE FLASH (owner 2026-12-16): Space Giraffe flashes a picture of J Allard (Xbox) in its first level; walking into
@@ -73,6 +74,7 @@ var pivot: Node3D                     # the cloud's: at the TV when played (it g
 var placed_play := false
 var played := false
 var spot := 0
+var neon_odd := false
 var stand_at := Vector3.ZERO
 var stand_yaw := 0.0
 var grow := 0.0                       # 0: Neon in the screen; 1: all round
@@ -562,13 +564,18 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 	var still := [0, 0, 0, 0, 0, 0]
 	# Neon: on from the Gridrunner++ room (its door looks out over the void) and here - but not behind the screen alone
 	var neon_on := neon_ok and (near or fade > 0.0) and not (played and spot == VIEWS - 1)
+	if main.tries.has("noneon"): neon_on = false   # (tests: Neon kept off - what it costs, measured)
 	if neon_on and neon.asleep: neon.wake()
 	elif not neon_on and not neon.asleep: neon.sleep()
-	if not neon.asleep:
-		cloud.beat(neon.pixels, neon.pic_w, neon.pic_h, delta)
+	# (THE CHEAPER CLOUD while Space Giraffe is played - owner 2026-12-17: the cloud kept, the museum at 120: Neon ticked
+	# every other frame - 60 of its pictures a second - and the cloud's frames drawn halved, NEON_PLAY_SHOWN: over the
+	# walls each one covers the view. Measured: MUSEUM.md "SPACE GIRAFFE AT 90".)
+	neon_odd = not neon_odd
+	if not neon.asleep and (not played or neon_odd):
+		cloud.beat(neon.pixels, neon.pic_w, neon.pic_h, delta * (2.0 if played else 1.0))
 		neon.poll()
 		neon.volume = 0
-		neon.send_tick(0, still, false, hz_)
+		neon.send_tick(0, still, false, hz_ / 2.0 if played else hz_)
 		neon.receive(0)
 		for s in neon.states: cloud.feed(s)
 		neon.states.clear()
@@ -620,6 +627,7 @@ func _moods(delta: float, p: Vector3, near: bool) -> void:
 		cloud.saturation = 0.3
 		cloud.brightness = VOID_BRIGHT * throb * void_k
 		cloud.visible = void_k > 0.002
+	cloud.shown = NEON_PLAY_SHOWN if played else 8
 	cloud.refresh()
 
 

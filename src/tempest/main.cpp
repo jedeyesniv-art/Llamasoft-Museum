@@ -646,9 +646,12 @@ int main(int argc, char** argv) {
       cap_slot = 0;
     }
     uint64_t now = SDL_GetTicksNS();
-    // (THE MUSEUM: the museum's ticks are the clock - each one refresh of its display, whatever the wall clock says:
-    // a recording made slower than real time is not sped up, and a stall slows the game rather than jumping it)
-    if (museum.On()) {
+    // (THE MUSEUM: while the museum's recorder runs - tick flag 32 - its ticks are the clock: each one refresh of its
+    // display, whatever the wall clock says, so a recording made slower than real time is not sped up. Live, the wall
+    // clock, as Defender 2000 has it: the ticks counted as time ran the game slower than the sound whenever the museum
+    // gave fewer than its stated rate - even 119 of a rounded "120" - and the sound ran dry: owner 2026-12-17, played on
+    // the sign "the audio stutters and it's sluggish in play".)
+    if (museum.On() && (museum.tick.flags & 32)) {
       static uint64_t ticks_time = now;
       ticks_time += uint64_t(1e9 / museum.Hz(60));
       now = ticks_time;

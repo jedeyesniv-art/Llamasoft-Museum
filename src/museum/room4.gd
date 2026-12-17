@@ -120,6 +120,7 @@ func setup(main_: Node, room3_: Node, ud: String, port: int) -> void:
 	t2k = Exhibit.new("t2k", port, ud.path_join("room4_t2k"))
 	t2k.program = "tempest/t2k.exe"
 	t2k.program_args = PackedStringArray(["--winsize=" + WIN])
+	if main.tries.has("t2klog"): t2k.program_args.append("--from-launcher")   # (tests: its stderr to <its userdata>\logs\)
 	t2k.want_sub = 1
 	t2k.asleep = true
 	vlm = Exhibit.new("vlm", port + 1, ud.path_join("room4_vlm"))

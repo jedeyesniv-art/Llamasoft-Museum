@@ -366,6 +366,15 @@ Entries are in the order they were in PLAN.md (newest work mostly first), each a
   --quit-after=620; logs\zt's room4_vlm starts on 3-8, logs\zt14's on 1-4): 3-8 106-109 fps, 1-4 105-120. TESTS OF THIS:
   keep them short (--quit-after <= 900, a timeout), and check vlm.exe / retro8.exe are gone after (they outlived the
   test runs here).
+  T2K ON THE SIGN, STUTTERING (owner 2026-12-17: "it reports quite a high frame rate but the audio stutters and it's
+  sluggish in play", Defender 2000 "fairly normal"): t2k.exe took the museum's ticks as its clock (each one 1/hz s),
+  d2k.exe the wall clock. Ticks counted as time run the game slower than the sound card whenever the museum gives
+  fewer than its stated rate (119 of a rounded 120, any slow frame), so the sound ran dry and its cushion grew (each
+  time +10 ms: more lag). Now the wall clock live, the ticks only while the recorder runs (tick flag 32, send_sound:
+  record.gd, so a recording slower than real time still isn't sped up). Measured, T2K played on the sign 12 s
+  (SOUND_LOG=1, --x=zoneplay,t2klog - t2klog gives it --from-launcher so its stderr goes to <its userdata>\logs\
+  t2k.log): before, ran dry 3 times, cushion 30 -> 60 ms; now none, 30 ms held. Its frame rate was never the problem
+  (117-120 both ways).
   THE STAIRS' MUSIC (owner 2026-12-16: "one track starts ... then by the top another"): a restart always took the next
   track, so the music fading out near a quarter of the way up and coming back changed the tune. Now one track - the
   first of the sorted ones (FIRST_TRACK: rave4 - owner: "I don't like that music" of tune1, "tripping over itself"),
@@ -941,6 +950,15 @@ Entries are in the order they were in PLAN.md (newest work mostly first), each a
 - Its TV 25% bigger (1.25 m: ~57"); the armchair ("the sofa") 30% nearer (2.52 m), the cushion between it and the
   screen (1.3 m). Played, R3 (Tab) goes round five views: the back of the room, the sofa, the cushion, up close with a
   rim of Neon (10% of the view's width each side), the screen alone (Neon's program asleep). --x=neonplay,viewN.
+  SPACE GIRAFFE AT 90 (owner 2026-12-17: "can't keep 120 at all, we're at around 90 when playing"): the cloud, not
+  the game (its helper: ~60 presents a second all along, so a 60 cap changes nothing). Played from the back of the
+  room 30 s (--x=warp16,sg,sgplay,fpslog,prof; it stays on its title screen - sgplay presses no A): Neon on 89-105
+  fps, the museum's GPU 9.4 ms a frame, 84,000 primitives; Neon kept off (--x=noneon) a solid 120, GPU 1.8 ms. Played,
+  the cloud is drawn over the walls with no depth test, so each of its 8 frames covers the view. THE CHEAPER CLOUD
+  (owner's choice, over Neon off): while played, NEON_PLAY_SHOWN = 4 frames drawn (the shader shares the light out by
+  `shown`: about as bright) and neon.exe ticked every other frame (60 pictures a second, told hz / 2). Measured the
+  same way: 120 throughout (one dip: the test's 4K --shot being saved), GPU 5.2 ms, 41,000 primitives. Gameplay
+  itself not reached by a test yet: the owner to judge it with a pad.
 
 ## THE T3K ROOM'S 2000 MAKEOVER (2026-12-16, owner: "it's really boring right now")
 - A big widescreen CRT (a deep body, its back tapered) on a black AV stand; the silver DVD player on the shelf
