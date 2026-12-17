@@ -780,6 +780,8 @@ Entries are in the order they were in PLAN.md (newest work mostly first), each a
   box; the films are scripted placeholders; the smoke run has two new pictures for psychedelia_c64_native to
   approve (--bless); C64\psychedelia-c64.prg is not in res/gamefiles.tsv yet; the museum finds Cippy and the
   artwork by repo paths (a release needs them packed).
+  The box's prompt and A (owner 2026-12-17: the prompt showed in the Tempest Zone above): within 4 m of the box AND
+  on this room's floor (room2.gd _at_box - the floor's distance alone was checked). Test: --x=boxprompt (or --pos).
 - THE iOS ROOM, the plan (owner 2026-12-15, for later in the list): "literally just an iPad on a table". The nine
   Minotaur games play on an iPad MODEL: picked up, it goes into the visitor's inventory, to be pulled out anywhere
   and played in the hands. Controls: the STICK (these games are tuned for stick control already - touch was added
@@ -1110,6 +1112,29 @@ Entries are in the order they were in PLAN.md (newest work mostly first), each a
   STEADY: steady_ticks = 2 for Revolution - each picture shown 2 ticks after the tick it answers (its fseq), whenever
   it came (one frame later on average, ~8 ms). Measured after: 2x300 in every 5 s of play (one 3: the test's 4K shot
   being saved). Only Revolution has it so far; other screens could, if they stutter the same way.
+- EVERY SCREEN EVEN, THE LEAST LAG WHERE IT IS FELT (owner 2026-12-17: "would this fix help our other screens", then
+  the four steps and the frame queue). Measured first (--x=cadence: every live screen, every 600 frames - how many
+  frames each picture was on screen, how many ticks after its own it came, ticks with no picture): screens answering
+  every tick (120 a second) missed their frame on 2-4 (VLM-2) to ~100 (Psychedelia) of 600; T2K 67-95; the iPad
+  (~60 a second) held 1 to 4, its own timers choosing the ticks. Now exhibit.gd take(playing), one call per room:
+  played and same_frame (the light ones that already waited: the hall's screens, the lawn, the Batalyx faces, the
+  bedroom's ST) - waits for this very frame's picture (6.5 ms at most): no lag added (a played Gridrunner VIC-20: 600
+  of 600, 0 ticks late); played, heavy (T2K, the cartridges, T3K, VLM-2 played, Space Giraffe, Revolution, the iPad;
+  a whole-frame wait for T2K was the owner's "super rough", 2026-12-16) - steady 1 and a 2 ms wait for a straggler;
+  not played - steady 2. The delay finds its level: more than 3 misses in 120 due frames, a tick more (up to 4); 2
+  clean windows, a tick less (misses counted only while pictures come - loading isn't missing). Each game's lag is the
+  larger of that and its own: Defender 2000 and T3K's pictures come 2 ticks after theirs, shown on arrival. After:
+  every screen not played 600 of 600 even; T2K and T3K played 598 / 600 at 1 tick; the iPad (touchHLE now paced
+  by the ticks, patch 0066: a picture `hz / 60` ticks after the last) 300 of 300 held 2; Defender 2000 played 600
+  even. Space Giraffe's helper paced by the ticks as Revolution's (SG_MUSEUM; Cap only outside). The museum's frame
+  times unchanged (the zone with Defender 2000 on the sign dips - T2K, D2K and the VLM all running - as at HEAD).
+  THE FRAME QUEUE: Godot's frame_queue_size is already its least (2); swapchain_image_count 3 -> 2 (project.godot):
+  a frame less between the museum's drawing and the screen, everywhere; frame times the same in the hall, the
+  Panopticon, the zone, T3K, Gridrunner++ and the busy zone. Tests: --x=cadence (exhibit.gd cadence_text).
+  With Steam: Revolution played (in play, --x=warp17,grr,grrplay,grrgo,cadence) 300 of 300 held 2, 1 tick after
+  its own (it was 2); Space Giraffe played (its new helper) 300 of 300 held 2, settled at 2 ticks (a fifth of its
+  pictures come 2 after theirs), Neon behind it even; the museum at 120 in both. (Now and then a run ends "4
+  ObjectDB instances were leaked at exit" - seen before this work too, 2026-12-17 10:19 and 11:05; not found yet.)
 - The drum: radius 6.5 m, 11 m high, white; the way in (2.6 x 3.6 m) on the doors' line, so door, hall, way in and
   plinth line up. Eight spotlights high round its sides (none over the way in), narrow (5 degrees), on the plinth's
   top; the volumetric fog comes up as one walks in (main.gd _fog: white, not the Tempest Zone's purple); a soft fill

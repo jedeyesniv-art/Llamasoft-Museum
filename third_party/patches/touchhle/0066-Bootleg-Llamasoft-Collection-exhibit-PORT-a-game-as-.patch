@@ -1,4 +1,4 @@
-From 09267ccec6946a4c3219807cee6028392dd74119 Mon Sep 17 00:00:00 2001
+From 4642f1eed8108162c7e30a1deea3141fad587dda Mon Sep 17 00:00:00 2001
 From: John <326213404+jedeyesniv-art@users.noreply.github.com>
 Date: Wed, 16 Dec 2026 10:30:42 +0000
 Subject: [PATCH] Bootleg Llamasoft Collection: --exhibit=PORT, a game as an
@@ -15,7 +15,7 @@ the program.
 ---
  src/audio/openal.rs                          |  36 +-
  src/audio/openal_soft_wrapper/lib.rs         |   9 +
- src/exhibit.rs                               | 327 +++++++++++++++++++
+ src/exhibit.rs                               | 359 +++++++++++++++++++
  src/frameworks/core_animation/composition.rs |   1 +
  src/frameworks/opengles/eagl.rs              |   1 +
  src/gles/present.rs                          |   1 +
@@ -23,7 +23,7 @@ the program.
  src/options.rs                               |   7 +
  src/touch_remote.rs                          |   1 +
  src/window.rs                                |  43 ++-
- 10 files changed, 424 insertions(+), 10 deletions(-)
+ 10 files changed, 456 insertions(+), 10 deletions(-)
  create mode 100644 src/exhibit.rs
 
 diff --git a/src/audio/openal.rs b/src/audio/openal.rs
@@ -110,10 +110,10 @@ index 1629017..2dd5fd6 100644
  
 diff --git a/src/exhibit.rs b/src/exhibit.rs
 new file mode 100644
-index 0000000..149afeb
+index 0000000..a073759
 --- /dev/null
 +++ b/src/exhibit.rs
-@@ -0,0 +1,327 @@
+@@ -0,0 +1,359 @@
 +/*
 + * This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -133,7 +133,12 @@ index 0000000..149afeb
 +//! (ALC_SOFT_loopback, `audio/openal.rs`), so the museum can play it from the
 +//! device in its room; nothing comes out of this program's own speakers.
 +//!
-+//! The game keeps its own pace here (its timers); a tick only carries the pad.
++//! The game keeps its own pace here (its timers); a tick carries the pad, and
++//! a picture waits for its tick: each one goes `hz / 60` of the museum's
++//! ticks after the one before (two at 120 Hz), so the pictures' tick numbers
++//! are even and the museum can show them steadily (its `exhibit.gd`). Before,
++//! a picture went whenever the game drew it, its tick whichever came last -
++//! the game's timers and the museum's refresh beating: held 1 to 4 refreshes.
 +//! The pad arrives as a virtual controller, so every pad option works as with
 +//! a real one; real pads are ignored (they are the museum's).
 +
@@ -157,6 +162,10 @@ index 0000000..149afeb
 +    pending: Vec<u8>,
 +    /// The last tick's number, sent back with each picture.
 +    seq: u32,
++    /// The museum's refresh rate (the last tick's).
++    hz: f32,
++    /// The tick the last picture went with (0: none yet).
++    answered: u32,
 +    /// The window's size in pixels.
 +    size: (u32, u32),
 +    /// Where the game's picture is in the window (x, y from the bottom left,
@@ -280,6 +289,8 @@ index 0000000..149afeb
 +        lost: false,
 +        pending: Vec::new(),
 +        seq: 0,
++        hz: 60.0,
++        answered: 0,
 +        size: (0, 0),
 +        viewport: None,
 +        joystick: 0,
@@ -340,6 +351,12 @@ index 0000000..149afeb
 +        return false;
 +    }
 +    pump_sound(link);
++    take_ticks(link)
++}
++
++/// Reads the ticks that have come; the newest one's pad on the virtual
++/// controller. False: the museum is gone.
++fn take_ticks(link: &mut Link) -> bool {
 +    let _ = link.stream.set_nonblocking(true);
 +    let mut chunk = [0u8; 1024];
 +    loop {
@@ -365,6 +382,7 @@ index 0000000..149afeb
 +            return false;
 +        }
 +        link.seq = u32::from_le_bytes(tick[4..8].try_into().unwrap());
++        link.hz = f32::from_le_bytes(tick[8..12].try_into().unwrap());
 +        let buttons = u32::from_le_bytes(tick[12..16].try_into().unwrap());
 +        let playing = tick[28] & 1 != 0;
 +        let joystick = link.joystick as *mut sdl2_sys::SDL_Joystick;
@@ -408,6 +426,20 @@ index 0000000..149afeb
 +    if link.lost || w == 0 || h == 0 || w > 65535 || h > 65535 {
 +        return;
 +    }
++    // its tick: `hz / 60` after the last picture's (a late one slips a tick,
++    // never catches up; at most 50 ms - the museum may be loading)
++    if link.answered > 0 {
++        let need = ((link.hz / 60.0).round() as u32).max(1);
++        let target = link.answered.wrapping_add(need);
++        let start = Instant::now();
++        while link.seq < target && !link.lost && start.elapsed() < Duration::from_millis(50) {
++            take_ticks(link);
++            if link.seq < target {
++                std::thread::sleep(Duration::from_micros(200));
++            }
++        }
++    }
++    link.answered = link.seq.max(1);
 +    let row = w as usize * 4;
 +    link.pixels.resize(row * h as usize, 0);
 +    gles.ReadPixels(

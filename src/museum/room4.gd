@@ -646,10 +646,10 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, active := true, in_
 		if t2k.lost:
 			t2k.lost = false
 			if mine: _play(false)
-		# (never waited for, even while played - owner 2026-12-16, "performance is super rough": waiting for each picture
-		# held the museum ~8 ms a frame, 66 fps on average with dips to 11; taking the newest picture that has come, 109.
-		# The picture is at most one museum frame later. --x=t2kwait: the old way, to compare)
-		t2k.receive(6500 if playing and main.tries.has("t2kwait") else 0)
+		# (never waited for a whole frame, even while played - owner 2026-12-16, "performance is super rough": waiting
+		# for each picture held the museum ~8 ms a frame, 66 fps on average with dips to 11. Now exhibit.gd's take():
+		# played, steady 1 with a short wait for a straggler; else steady 2)
+		t2k.take(playing and game < 0)
 	_crt_crop()
 	# a cartridge's game on the sign
 	if playing and game >= 0 and not carts[game].asleep:
@@ -661,13 +661,13 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, active := true, in_
 			cx.lost = false
 			_play(false)
 		else:
-			cx.receive(0)
+			cx.take(true)
 	var t1 := Time.get_ticks_usec()
 	# the VLM: its slices to the stack, its light to the floor and the particles
 	if not vlm.asleep:
 		vlm.poll()
 		vlm.send_tick(0, [0, 0, 0, 0, 0, 0], false, hz)
-		vlm.receive(0)
+		vlm.take(false)
 		var tf := Time.get_ticks_usec()
 		for st in vlm.states: stack.feed(st)
 		prof.feed = prof.get("feed", 0) + Time.get_ticks_usec() - tf

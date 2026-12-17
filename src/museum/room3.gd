@@ -882,7 +882,8 @@ func update(delta: float, p: Vector3, yaw: float, pitch: float, pad: Array, hz: 
 		if st.lost:   # (the program has gone - "quit" in its own menu: the disk comes out, as on L3)
 			st.lost = false
 			if at == At.PLAY or at == At.INSERT: put_down()
-		st.receive(6500 if playing else 0)
+		st.same_frame = true
+		st.take(playing)
 
 
 # Every disk to where it belongs now: its place in the box, the fan before the visitor's eyes, the hand, the drive.

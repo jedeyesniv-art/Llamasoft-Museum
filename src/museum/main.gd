@@ -1431,7 +1431,8 @@ func _screens_exchange(delta: float, d: int, hz: float) -> void:
 		# the game being played is waited for; the others' pictures are taken as they come (nobody playing: no
 		# waiting at all - a late picture shows a frame later, and nobody's hands can tell. Waiting cost the walking
 		# view its frame rate whenever the wall's game ran slow: Gridrunner's title.)
-		var got: bool = e.receive(WAIT_USEC if mine else 0)
+		e.same_frame = true
+		var got: bool = e.take(mine)
 		if s.big:
 			if got and s.live:
 				_light_from(e.pixels, e.pic_w, e.pic_h)
@@ -1482,7 +1483,8 @@ func _exchange(delta: float) -> void:
 	lawn_game.volume = 0 if lawn_setup == 1 else int(_volume(play == Play.LAWN, LAWN_AT) * zone_k[Zone.HALL])
 	var lp := _lawn_pad(d)
 	lawn_game.send_tick(lp[0], lp[1], play == Play.LAWN or lawn_setup == 1, hz)
-	lawn_game.receive(WAIT_USEC if play == Play.LAWN else 0)
+	lawn_game.same_frame = true
+	lawn_game.take(play == Play.LAWN)
 	_screens_exchange(delta, d, hz)
 	room2.update(delta, player_pos, yaw, pitch, _wall_pad(d), hz)
 	room3.update(delta, player_pos, yaw, pitch, _wall_pad(d), hz)
@@ -2278,6 +2280,11 @@ func _process(delta: float) -> void:
 	if show_stats:
 		stats.text = _stats_text()
 	frame_count += 1
+	if tries.has("cadence"):   # (tests: every live screen's pictures - how many frames each was on screen)
+		Exhibit.cadence = true
+		if frame_count % 600 == 0:
+			var ct := Exhibit.cadence_text()
+			if ct != "": print("cadence: frame %d%s" % [frame_count, ct])
 	if shot_file != "" and frame_count == shot_frame:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(shot_file)

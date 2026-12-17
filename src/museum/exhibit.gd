@@ -15,6 +15,14 @@ var userdata := ""                  # its own folder (settings, saves, the start
 # Tempest and Lightsynth programs: their collection's userdata) - the rest from this table (under build\). The
 # museum's own states stay in `userdata`. A run given --userdata (tests) keeps everything there instead (main.gd).
 static var shared := false
+# (tests: --x=cadence) every exhibit's pictures: how many museum frames each was on screen, printed by main every 600
+static var cadence := false
+static var everyone: Array = []
+var _cad_frame := -1
+var _cad_hist := {}
+var _cad_late := {}                  # (cadence) ticks between a picture's own tick and the museum's at its coming
+var _cad_skip := 0                   # (cadence) ticks no picture was made for
+var _cad_fseq := -1
 const LAUNCHER_SAVES := {
 	"llamatron.exe": "userdata/atari",
 	"d2k.exe": "userdata/atari/defender2000",
@@ -55,6 +63,28 @@ var asleep := false                 # no game running (the museum shows a record
 # after the tick it answers, not when it comes: its copy back from the GPU takes a varying time, and one a little late
 # missed its frame (shown 3 refreshes, the next 1). A frame later on average, every picture held alike.
 var steady_ticks := 0
+# HOW A PICTURE IS TAKEN (owner 2026-12-17: even pictures, and the least lag where it is felt) - take(playing):
+#   played, same_frame (a light game: an 8-bit / Atari machine) - the museum waits (PLAY_WAIT_USEC) for the picture
+#     made from this very frame's pad: no frame of lag, and even;
+#   played, else (a heavy one - T2K, T3K, Revolution, Space Giraffe, the iPad ...: waiting for each held the museum,
+#     66 fps, owner 2026-12-16) - steady 1: shown the tick after its own, a straggler waited for (STRAGGLER_WAIT_USEC);
+#   not played - steady 2, never waited for: even, a frame later (nobody's hands on it).
+const PLAY_WAIT_USEC := 6500
+const STRAGGLER_WAIT_USEC := 2000
+var same_frame := false
+# (take) the delay finds its level: from the least (1 played, 2 not), a tick more when the picture due is missing in
+# more than 3 of 120 frames it is due in (a busy GPU makes some games' pictures come 3 ticks after theirs), a tick
+# less after 2 such windows without a miss
+const STEADY_MOST := 4
+var _due := false                    # (receive) a picture was due this frame ...
+var _missed := false                 # ... and wasn't there
+var _due_n := 0
+var _miss_n := 0
+var _clean := 0
+var _base := -1
+var _last_fseq := -1                 # the newest picture's own tick
+var _deltas: Array[int] = []         # the last few gaps between pictures' ticks: how many ticks a picture is (1: every one)
+var period := 1
 var _steady: Array = []              # [tick number, pixels, w, h] come, not yet shown
 var shown_count := 0                 # pictures put on the screen (with steady_ticks: later than `taken`)
 var taken := 0                      # pictures taken since the link came up
@@ -96,6 +126,7 @@ func _init(game: String, tcp_port: int, userdata_dir: String, size := "", more :
 	more_args = more
 	game_id = game
 	port = tcp_port
+	everyone.append(weakref(self))   # (weak: a list of the exhibits must not keep them past their rooms)
 	userdata = userdata_dir
 	winsize = size
 	tick.resize(32)
@@ -275,6 +306,18 @@ func _take_frame() -> int:
 		if ab[0] != OK: return -1
 		sound.append_array(ab[1])
 	taken += 1
+	if _last_fseq >= 0 and fseq > _last_fseq:
+		_deltas.append(mini(fseq - _last_fseq, 8))
+		if _deltas.size() > 9: _deltas.pop_front()
+		var sorted := _deltas.duplicate()
+		sorted.sort()
+		period = sorted[sorted.size() / 2]
+	_last_fseq = fseq
+	if cadence:
+		var late := mini(seq - fseq, 9)
+		_cad_late[late] = int(_cad_late.get(late, 0)) + 1
+		if _cad_fseq >= 0 and fseq > _cad_fseq + 1: _cad_skip += fseq - _cad_fseq - 1
+		_cad_fseq = fseq
 	if steady_ticks > 0:
 		_steady.append([fseq, pixels, w, h])
 		return fseq
@@ -284,6 +327,12 @@ func _take_frame() -> int:
 
 func _show(px: PackedByteArray, w: int, h: int) -> void:
 	shown_count += 1
+	if cadence:
+		var f := Engine.get_process_frames()
+		if _cad_frame >= 0 and f > _cad_frame:
+			var gap := mini(f - _cad_frame, 9)   # (9: nine or more - a pause, a load)
+			_cad_hist[gap] = int(_cad_hist.get(gap, 0)) + 1
+		_cad_frame = f
 	picture_image.set_data(w, h, false, Image.FORMAT_RGBA8, px)
 	if pic_w != w or pic_h != h:
 		picture.set_image(picture_image)
@@ -291,6 +340,30 @@ func _show(px: PackedByteArray, w: int, h: int) -> void:
 		pic_h = h
 	else:
 		picture.update(picture_image)
+
+
+# (tests: --x=cadence) Each exhibit shown since the last call: "<id>: <frames>x<count> ..." (9 = nine or more).
+static func cadence_text() -> String:
+	var out := ""
+	for w in everyone:
+		var e = w.get_ref()
+		if e == null or e._cad_hist.is_empty(): continue
+		var keys: Array = e._cad_hist.keys()
+		keys.sort()
+		var n := 0
+		var t := ""
+		for k in keys:
+			t += " %dx%d" % [k, e._cad_hist[k]]
+			n += int(e._cad_hist[k])
+		var lk: Array = e._cad_late.keys()
+		lk.sort()
+		var lt := ""
+		for k in lk: lt += " %dx%d" % [k, e._cad_late[k]]
+		out += "\n  %s (%s%s):%s   come, ticks after their own:%s   ticks without a picture: %d" % [e.game_id, "steady %d, " % e.steady_ticks if e.steady_ticks > 0 else "", "%d pictures" % n, t, lt, e._cad_skip]
+		e._cad_hist.clear()
+		e._cad_late.clear()
+		e._cad_skip = 0
+	return out
 
 
 # (steady_ticks) The newest picture come whose time is here; the ones before it never shown.
@@ -305,20 +378,63 @@ func _steady_show() -> void:
 	_show(f[1], f[2], f[3])
 
 
+# The pictures that have come, taken the way that suits (HOW A PICTURE IS TAKEN): `playing` - a visitor's hands on it.
+func take(playing: bool) -> bool:
+	if playing and same_frame and period <= 1:
+		steady_ticks = 0
+		_base = 0
+		return receive(PLAY_WAIT_USEC)
+	var base := 1 if playing else 2
+	if base != _base or steady_ticks < base:   # (played / put down: from the least again)
+		_base = base
+		steady_ticks = base
+		_due_n = 0
+		_miss_n = 0
+		_clean = 0
+	var any := receive(STRAGGLER_WAIT_USEC if playing else 0)
+	if _due:
+		_due_n += 1
+		if _missed: _miss_n += 1
+		if _due_n >= 120:
+			if _miss_n > 3 and steady_ticks < STEADY_MOST:
+				steady_ticks += 1
+				_clean = 0
+			elif _miss_n == 0:
+				_clean += 1
+				if _clean >= 2 and steady_ticks > base:
+					steady_ticks -= 1
+					_clean = 0
+			else:
+				_clean = 0
+			_due_n = 0
+			_miss_n = 0
+	return any
+
+
 # Takes the pictures that have come; with wait_usec > 0 waits that long for the one made from the last tick.
 # True: a new picture (and state) is here.
 func receive(wait_usec: int) -> bool:
 	if not connected: return false
+	if steady_ticks == 0 and not _steady.is_empty():   # (steady just turned off: the newest waiting shown now)
+		var f: Array = _steady.back()
+		_steady.clear()
+		_show(f[1], f[2], f[3])
 	var t0 := Time.get_ticks_usec()
 	var got := false
 	var any := false
+	# steady with a wait: the picture due now (the one after the last come, `period` ticks on) - waited for if its
+	# time is here and it hasn't come; nothing due, no wait
+	var want := seq if steady_ticks == 0 else (_last_fseq + period if _last_fseq + period <= seq - steady_ticks else -1)
+	# (a miss counts only while pictures are coming: not before the first, nor across a load or a pause)
+	_due = steady_ticks > 0 and want >= 0 and _last_fseq >= 0 and seq - _last_fseq <= 8
 	while true:
 		tcp.poll()
 		var fseq := _take_frame()
 		if fseq >= 0: any = true
-		if fseq == seq:
+		if want >= 0 and fseq >= want:
 			got = true
 			break
+		if steady_ticks > 0 and want < 0: wait_usec = 0
 		if fseq < 0:
 			if tcp.get_status() != StreamPeerTCP.STATUS_CONNECTED: break
 			if wait_usec <= 0 or Time.get_ticks_usec() - t0 > wait_usec: break
@@ -330,6 +446,7 @@ func receive(wait_usec: int) -> bool:
 			if stat_rt.size() > 600: stat_rt.pop_front()
 		else:
 			stat_late += 1
+	_missed = _due and not got
 	if steady_ticks > 0: _steady_show()
 	return any
 

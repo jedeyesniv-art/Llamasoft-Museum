@@ -286,7 +286,7 @@ func step(delta: float, buttons: int, axes: Array, in_hands: bool) -> void:
 		else:
 			exhibit.poll()
 			exhibit.send_tick(buttons & ~KEPT, axes, in_hands, maxf(60.0, DisplayServer.screen_get_refresh_rate()))
-			exhibit.receive(0)
+			exhibit.take(in_hands)
 			pictures = exhibit.taken
 			if exhibit.lost:                    # the game closed itself (its own Quit): home
 				home()

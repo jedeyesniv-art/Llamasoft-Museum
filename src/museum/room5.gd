@@ -993,7 +993,7 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 	if not vlm2.asleep:
 		vlm2.poll()
 		vlm2.send_tick(buttons if vlm_played else 0, pad[1] if vlm_played else [0, 0, 0, 0, 0, 0], vlm_played, hz_)
-		vlm2.receive(0)
+		vlm2.take(vlm_played)
 		if vlm2.state.size() >= 12 and vlm2.state.slice(0, 4).get_string_from_ascii() == "VLM2":
 			var e := vlm2.state.decode_s32(4)
 			vlm_beat = vlm2.state.decode_s32(8)
@@ -1024,7 +1024,7 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 		if ex.lost:
 			ex.lost = false
 			if this_one: _play(-1)
-		ex.receive(0)
+		ex.take(this_one)
 		if i == 0: _standby(ex.taken == 0)   # (the T3K TV: standby blue till the game's first picture)
 		elif g.has("shot") and ex.taken == 0: _show_shot(g, true)
 		elif ex.pic_w > 0:

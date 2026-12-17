@@ -36,6 +36,7 @@
 #include "../../exhibit.h"
 #endif
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -407,15 +408,27 @@ HRESULT STDMETHODCALLTYPE HookPresent(IDirect3DDevice9* dev, const RECT* src, co
     frames = 0;
     t0 = now;
   }
+  bool museum_paced = false;   // (THE MUSEUM: its ticks pace the frames, not Cap)
 #ifdef SG_MUSEUM
-  if (g_museum_port > 0 && exhibit::On()) {   // (THE MUSEUM: its tick, then the picture to it)
-    if (!exhibit::WaitTick(&g_tick)) ExitProcess(0);   // (the museum has gone: so does the game)
+  if (g_museum_port > 0 && exhibit::On()) {   // (THE MUSEUM: its ticks, then the picture to it)
+    // The museum's ticks alone are the clock (as Revolution's helper, 2026-12-17): a frame every hz / max_fps of them
+    // (max_fps 60: two at 120 Hz), each picture's tick even - the museum shows them steadily (exhibit.gd). A late
+    // frame slips a tick rather than catching up. (Before: one tick, then Cap's own timer - two clocks beating.)
+    museum_paced = true;
+    int ticks = 0;
+    for (;;) {
+      int missed = 0;
+      if (!exhibit::WaitTick(&g_tick, &missed)) ExitProcess(0);   // (the museum has gone: so does the game)
+      ticks += 1 + (missed > 0 ? missed : 0);
+      const int need = g_max_fps > 0 ? (std::max)(1, int(double(g_tick.hz) / g_max_fps + 0.5)) : 1;
+      if (ticks >= need) break;
+    }
     MuseumVolume();
     MuseumHide();
     MuseumSend(dev);
   }
 #endif
-  Cap();
+  if (!museum_paced) Cap();
   return g_present(dev, src, dst, w, rgn);
 }
 

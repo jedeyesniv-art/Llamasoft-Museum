@@ -130,7 +130,6 @@ func setup(main_: Node, room6_: Node, ud: String, port: int) -> void:
 	root = ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
 	grr = Exhibit.new("gridrunner_revolution", port, ud.path_join("room7_grr"))
 	grr.asleep = true
-	grr.steady_ticks = 2                 # (shown two ticks after its own: exhibit.gd STEADY)
 	grr_allowed = main.quit_after < 0 or main.tries.has("grr")
 	var dir := _steam_dir("GridRunner Revolution", "GridRunnerRev_PC.exe")
 	var helper := root.path_join("build/grrev/d3d9.dll")
@@ -748,7 +747,7 @@ func _grr(_delta: float, here: bool, pad: Array, fade: float, e: float) -> void:
 	if grr.lost:
 		grr.lost = false
 		if played: _play(false)
-	grr.receive(0)
+	grr.take(played)
 	if grr.pic_w > 0:
 		screen_mat.albedo_texture = grr.picture
 		screen_mat.albedo_color = Color(e, e, e)

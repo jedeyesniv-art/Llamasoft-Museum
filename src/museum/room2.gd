@@ -480,6 +480,12 @@ func busy() -> bool:
 	return cur > 0
 
 
+# Near the Panopticon's box, on this room's floor (owner 2026-12-17: its prompt showed up in the Tempest Zone above -
+# the floor's distance alone was checked).
+func _at_box(p: Vector3) -> bool:
+	return Vector2(p.x - middle.x, p.z - middle.z).length() < 4.0 and absf(p.y - middle.y) < 1.0
+
+
 # ----------------------------------------------------------------------------------------------- the Panopticon
 
 # The face the visitor looks at (1-6), by the view's turn and tilt.
@@ -493,7 +499,7 @@ func _looked(yaw: float, pitch: float) -> int:
 # A (or E), walking: starts the Panopticon at the artwork, or picks the face looked at. True: taken.
 func use(p: Vector3, yaw: float, pitch: float) -> bool:
 	if pano == Pano.DOWN:
-		if Vector2(p.x - middle.x, p.z - middle.z).length() > 4.0 or not contains(p): return false
+		if not _at_box(p) or not contains(p): return false
 		open()
 		return true
 	if pano != Pano.UP or tour > 0: return pano != Pano.DOWN
@@ -601,13 +607,14 @@ func update(delta: float, p: Vector3, yaw: float, pitch: float, pad: Array, hz: 
 		psy.poll()
 		psy.volume = 0
 		psy.send_tick(1 << JOY_BUTTON_A, axes, true, hz)   # (the stick moved for it, fire held: the pattern draws itself)
-		psy.receive(0)
+		psy.take(false)
 	_psy_light(delta)
 	# the box
 	prompt = ""
 	match pano:
 		Pano.DOWN:
-			if here and Vector2(p.x - middle.x, p.z - middle.z).length() < 4.0: prompt = "A (or E): the Batalyx Panopticon"
+			if here and _at_box(p): prompt = "A (or E): the Batalyx Panopticon"
+			if main.tries.has("boxprompt") and Engine.get_process_frames() % 120 == 0: print("boxprompt: at %s (the box %s, %.1f m) here %s -> '%s'" % [str(p), str(middle), Vector2(p.x - middle.x, p.z - middle.z).length(), str(here), prompt])   # (tests: the box's prompt, where one stands)
 		Pano.RISING:
 			_place_box(clampf(t / RISE, 0.0, 1.0))
 			if t >= RISE: pano = Pano.UP
@@ -655,7 +662,8 @@ func update(delta: float, p: Vector3, yaw: float, pitch: float, pad: Array, hz: 
 		bx.poll()
 		bx.volume = 255 if cur > 0 else 0
 		bx.send_tick(buttons, pad[1] if cur > 0 else [0, 0, 0, 0, 0, 0], cur > 0, hz)
-		bx.receive(6500 if cur > 0 else 0)
+		bx.same_frame = true
+		bx.take(cur > 0)
 
 
 # The wall's lamps from its picture: each part's average colour (a few samples of the picture), eased.

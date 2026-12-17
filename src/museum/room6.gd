@@ -576,7 +576,7 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 		neon.poll()
 		neon.volume = 0
 		neon.send_tick(0, still, false, hz_ / 2.0 if played else hz_)
-		neon.receive(0)
+		neon.take(false)
 		for s in neon.states: cloud.feed(s)
 		neon.states.clear()
 		if neon.lost: neon.lost = false
@@ -594,7 +594,7 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 		if sg.lost:
 			sg.lost = false
 			if played: _play(false)
-		sg.receive(0)
+		sg.take(played)
 		if sg.pic_w > 0: tv_mat.albedo_color = Color(1, 1, 1)
 	_moods(delta, p, near)
 	_flash_check(p)
