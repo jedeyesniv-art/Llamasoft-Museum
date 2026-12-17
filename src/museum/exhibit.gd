@@ -51,6 +51,12 @@ var more_args := PackedStringArray()   # more for retro8's command line
 var tcp := StreamPeerTCP.new()
 var connected := false
 var asleep := false                 # no game running (the museum shows a recorded loop in its place): sleep / wake
+# STEADY (owner 2026-12-17, Revolution "framey" at the museum's 120 fps): > 0 - each picture shown this many ticks
+# after the tick it answers, not when it comes: its copy back from the GPU takes a varying time, and one a little late
+# missed its frame (shown 3 refreshes, the next 1). A frame later on average, every picture held alike.
+var steady_ticks := 0
+var _steady: Array = []              # [tick number, pixels, w, h] come, not yet shown
+var shown_count := 0                 # pictures put on the screen (with steady_ticks: later than `taken`)
 var taken := 0                      # pictures taken since the link came up
 var lost := false                   # the link has just gone (the game quit): read and cleared by the museum
 var next_try := 0.0
@@ -166,6 +172,7 @@ func sleep() -> void:
 func wake() -> void:
 	if not asleep: return
 	asleep = false
+	_steady.clear()
 	taken = 0
 	start_process()
 
@@ -268,14 +275,34 @@ func _take_frame() -> int:
 		if ab[0] != OK: return -1
 		sound.append_array(ab[1])
 	taken += 1
-	picture_image.set_data(w, h, false, Image.FORMAT_RGBA8, pixels)
+	if steady_ticks > 0:
+		_steady.append([fseq, pixels, w, h])
+		return fseq
+	_show(pixels, w, h)
+	return fseq
+
+
+func _show(px: PackedByteArray, w: int, h: int) -> void:
+	shown_count += 1
+	picture_image.set_data(w, h, false, Image.FORMAT_RGBA8, px)
 	if pic_w != w or pic_h != h:
 		picture.set_image(picture_image)
 		pic_w = w
 		pic_h = h
 	else:
 		picture.update(picture_image)
-	return fseq
+
+
+# (steady_ticks) The newest picture come whose time is here; the ones before it never shown.
+func _steady_show() -> void:
+	var pick := -1
+	for i in _steady.size():
+		if int(_steady[i][0]) <= seq - steady_ticks: pick = i
+	if pick < 0 and _steady.size() > 6: pick = _steady.size() - 1   # (never due - the numbers out of step: shown anyway)
+	if pick < 0: return
+	var f: Array = _steady[pick]
+	_steady = _steady.slice(pick + 1)
+	_show(f[1], f[2], f[3])
 
 
 # Takes the pictures that have come; with wait_usec > 0 waits that long for the one made from the last tick.
@@ -303,6 +330,7 @@ func receive(wait_usec: int) -> bool:
 			if stat_rt.size() > 600: stat_rt.pop_front()
 		else:
 			stat_late += 1
+	if steady_ticks > 0: _steady_show()
 	return any
 
 

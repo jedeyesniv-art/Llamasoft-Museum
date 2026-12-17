@@ -1100,6 +1100,16 @@ Entries are in the order they were in PLAN.md (newest work mostly first), each a
   menus into level 1; grrlevelN - A five times to the level select, right N - 1 along the sheep, A (grrlevel5: the
   last green sheep); grrpics - the game's own pictures every 300 frames. A run to level 5: --x=warp17,grr,grrplay,
   grrlevel5,grrpics --quit-after=6000 (~50 s; Steam running).
+- REVOLUTION'S STEPS, EVEN (owner 2026-12-17: at the museum's 120 fps, gameplay "didn't appear smooth ... below 60
+  even, quite noticably framey"): measured with --x=grrcadence (how many museum frames each of its pictures was on
+  screen; smooth at 120 Hz: all 2s), in play: about one in ten held 1 or 3, always in pairs - 3 to 5 stutters a
+  second. Two causes. The helper's own 60 Hz timer (Cap) after each tick - two clocks beating: now the museum's ticks
+  alone pace it in the museum (a frame every hz / max_fps ticks, a late one slips a tick; Cap as before outside the
+  museum). That alone changed nothing measured: each picture's copy back from the GPU (after drawing at 4K) takes a
+  varying time, and the museum showed a picture when it came - a little late, it missed its frame. Now exhibit.gd
+  STEADY: steady_ticks = 2 for Revolution - each picture shown 2 ticks after the tick it answers (its fseq), whenever
+  it came (one frame later on average, ~8 ms). Measured after: 2x300 in every 5 s of play (one 3: the test's 4K shot
+  being saved). Only Revolution has it so far; other screens could, if they stutter the same way.
 - The drum: radius 6.5 m, 11 m high, white; the way in (2.6 x 3.6 m) on the doors' line, so door, hall, way in and
   plinth line up. Eight spotlights high round its sides (none over the way in), narrow (5 degrees), on the plinth's
   top; the volumetric fog comes up as one walks in (main.gd _fog: white, not the Tempest Zone's purple); a soft fill

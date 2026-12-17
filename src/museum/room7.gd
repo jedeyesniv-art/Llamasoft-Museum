@@ -94,6 +94,9 @@ var grr_allowed := true
 var grr_label: Label3D
 var played := false
 var grr_tried := false
+var cad_taken := -1                   # (tests: grrcadence)
+var cad_at := 0
+var cad_hist := {}
 var grr_played_at := -1               # (tests: the frame it was played - grrgo's A presses count from it)
 var spots: Array[SpotLight3D] = []
 var lamps: Array[Light3D] = []        # [light, its full energy] pairs below
@@ -127,6 +130,7 @@ func setup(main_: Node, room6_: Node, ud: String, port: int) -> void:
 	root = ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
 	grr = Exhibit.new("gridrunner_revolution", port, ud.path_join("room7_grr"))
 	grr.asleep = true
+	grr.steady_ticks = 2                 # (shown two ticks after its own: exhibit.gd STEADY)
 	grr_allowed = main.quit_after < 0 or main.tries.has("grr")
 	var dir := _steam_dir("GridRunner Revolution", "GridRunnerRev_PC.exe")
 	var helper := root.path_join("build/grrev/d3d9.dll")
@@ -804,6 +808,20 @@ func _tests() -> void:
 		main.player_pos = Vector3((hx0 + hx1) / 2.0, 0, zn + 4.0)
 		main.yaw = 0.0
 		_play(true)
+	if main.tries.has("grrcadence") and grr.pic_w > 0:   # (tests: how many museum frames each of Revolution's pictures was on screen - smooth at 120 Hz: all 2s)
+		if grr.shown_count != cad_taken:
+			if cad_taken >= 0:
+				var gap := frames - cad_at
+				cad_hist[gap] = int(cad_hist.get(gap, 0)) + 1
+			cad_taken = grr.shown_count
+			cad_at = frames
+		if frames % 600 == 0 and not cad_hist.is_empty():
+			var keys := cad_hist.keys()
+			keys.sort()
+			var txt := ""
+			for k in keys: txt += " %dx%d" % [k, cad_hist[k]]
+			print("grrcadence: frame %d, pictures held for (frames x count):%s" % [frames, txt])
+			cad_hist.clear()
 	if main.tries.has("grrpics") and grr.pic_w > 0 and frames % 300 == 0:   # (tests: Revolution's own pictures as they come)
 		var path: String = str(main.userdata).path_join("grr_%d.png" % frames)
 		grr.picture_image.save_png(path)

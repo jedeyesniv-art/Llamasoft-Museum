@@ -1193,11 +1193,24 @@ HRESULT STDMETHODCALLTYPE HookPresent(IDirect3DDevice9* dev, const RECT* src, co
     g_cap_bytes = 0, g_cap_peak = 0, g_cap_sumsq = 0, g_cap_samples = 0, g_fails_new = 0;
     t0 = now;
   }
+  bool museum_paced = false;   // (THE MUSEUM: its ticks pace the frames, not Cap)
 #ifdef GRREV_MUSEUM
-  if (g_museum_port > 0 && exhibit::On()) {   // (THE MUSEUM: its tick, then the picture to it)
-    if (!exhibit::WaitTick(&g_tick)) {   // (the museum has gone: so does the game, its own level back)
-      PutVolumeBack();
-      ExitProcess(0);
+  if (g_museum_port > 0 && exhibit::On()) {   // (THE MUSEUM: its ticks, then the picture to it)
+    // The museum's ticks alone are the clock: a frame every hz / max_fps of them (two at 120 Hz), the picture shown
+    // for exactly that many of its refreshes. (Before, 2026-12-17: one tick, then Cap's own 60 Hz timer - two clocks
+    // beating, the pictures held 1, 2 or 3 refreshes: the owner saw it "framey", "below 60 even", at 120 fps.) A late
+    // frame slips a tick rather than catching up with a short one (slower, never jerkier).
+    museum_paced = true;
+    int ticks = 0;
+    for (;;) {
+      int missed = 0;
+      if (!exhibit::WaitTick(&g_tick, &missed)) {   // (the museum has gone: so does the game, its own level back)
+        PutVolumeBack();
+        ExitProcess(0);
+      }
+      ticks += 1 + std::max(0, missed);
+      const int need = g_max_fps > 0 ? std::max(1, int(std::lround(double(g_tick.hz) / g_max_fps))) : 1;
+      if (ticks >= need) break;
     }
     MuseumVolume();
     MuseumHide();
@@ -1210,7 +1223,7 @@ HRESULT STDMETHODCALLTYPE HookPresent(IDirect3DDevice9* dev, const RECT* src, co
     }
   }
 #endif
-  Cap();
+  if (!museum_paced) Cap();
   const HRESULT hr = g_present(dev, src, dst, w, rgn);
   QueryPerformanceCounter(&last_end);
   return hr;
