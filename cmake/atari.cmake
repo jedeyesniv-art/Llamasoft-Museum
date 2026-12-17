@@ -106,7 +106,7 @@ add_executable(d2k WIN32
   ${CMAKE_BINARY_DIR}/d2k.rc
   src/atari/d2k/main.cpp src/atari/d2k/host.cpp src/atari/d2k/volume.cpp src/atari/d2k/menu.cpp
   src/atari/d2k/d2k_menu.cpp src/atari/d2k/traps.cpp src/atari/d2k/gpulog.cpp
-  src/atari/d2k/jagsurvey.cpp src/atari/d2k/d2k.cpp src/atari/d2k/d2k_bonus.cpp src/atari/d2k/d2k_stars.cpp src/atari/d2k/perf.cpp src/atari/d2k/sampler.cpp src/atari/d2k/xbr.cpp
+  src/atari/d2k/jagsurvey.cpp src/atari/d2k/d2k.cpp src/atari/d2k/d2k_bonus.cpp src/atari/d2k/d2k_pong.cpp src/atari/d2k/d2k_stars.cpp src/atari/d2k/perf.cpp src/atari/d2k/sampler.cpp src/atari/d2k/xbr.cpp
   src/atari/d2k/crt_menu.cpp
   src/exhibit.cpp   # (the museum's link: --exhibit=PORT, src/exhibit_link.h)
   # the shared kit (src/): the same files the launcher and retro8 use. D2K keeps its own menu, crt_menu (on that

@@ -12,7 +12,10 @@ generic arcade_machine.glb to be our Akka cab. I'd like to have the others as no
 
 The models themselves (Museum\\models\\arcade\\*.glb) are the owner's downloads, as they are; never in git.
 
-    python -I tools/museum/cab_models.py
+    python -I tools/museum/cab_models.py              the arcade's
+    python -I tools/museum/cab_models.py sg pocketpc  (2026-12-17) other rooms' downloads, their pictures shrunk the
+                                                      same way: Museum\\models\\<folder>\\*.glb -> <folder>\\museum\\
+                                                      (sg: Space Giraffe's room, room6.gd; pocketpc: room5.gd)
 """
 import io, json, os, struct, sys
 import numpy as np
@@ -210,8 +213,8 @@ def akka(j, bin_):
 
 # ------------------------------------------------------------------------------------------------ each model
 
-def make(name):
-    j, bin_ = load(os.path.join(SRC, name))
+def make(name, src=SRC, out=OUT):
+    j, bin_ = load(os.path.join(src, name))
     views = [view_bytes(j, bin_, i) for i in range(len(j['bufferViews']))]
     new = akka(j, bin_) if name == 'arcade_machine.glb' else {}
     before = after = 0
@@ -233,13 +236,22 @@ def make(name):
             im['mimeType'] = 'image/jpeg'
         views[vi] = buf.getvalue()
         after += len(views[vi])
-    save(os.path.join(OUT, name), j, views)
+    save(os.path.join(out, name), j, views)
     ex = j.get('asset', {}).get('extras', {})
     print('%-36s pictures %5.1f -> %4.1f MB%s   %s, %s' % (name, before / 1e6, after / 1e6, ' (Akka Arrh)' if new else '',
                                                           ex.get('author', '?'), ex.get('license', '?').split(' ')[0]))
 
 
 if __name__ == '__main__':
+    if len(sys.argv) > 1:
+        for folder in sys.argv[1:]:
+            src = os.path.join(ROOT, 'Museum', 'models', folder)
+            out = os.path.join(src, 'museum')
+            os.makedirs(out, exist_ok=True)
+            for f in sorted(os.listdir(src)):
+                if f.endswith('.glb'): make(f, src, out)
+            print('->', out)
+        sys.exit(0)
     os.makedirs(OUT, exist_ok=True)
     if not os.path.exists(os.path.join(ART, 'akka_side.png')):
         sys.exit('no Akka Arrh art yet: python -I tools/museum/cab_art.py first')

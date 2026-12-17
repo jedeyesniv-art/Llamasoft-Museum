@@ -546,11 +546,41 @@ func _between_the_consoles() -> void:
 			dev.position = at + Vector3(0, 1.0, 0)
 			dev.rotation.x = -1.0
 			add_child(dev)
-			var body := _slab(Vector3(-0.042, 0, -0.012), Vector3(0.042, 0.135, 0.0), silver)
-			body.reparent(dev, false)
-			var scr := _slab(Vector3(-0.031, 0.04, 0.0), Vector3(0.031, 0.123, 0.002), _mat(Color(0.25, 0.4, 0.55), 0.2))
-			scr.reparent(dev, false)
+			if not _pocket_pc(dev):
+				var body := _slab(Vector3(-0.042, 0, -0.012), Vector3(0.042, 0.135, 0.0), silver)
+				body.reparent(dev, false)
+				var scr := _slab(Vector3(-0.031, 0.04, 0.0), Vector3(0.031, 0.123, 0.002), _mat(Color(0.25, 0.4, 0.55), 0.2))
+				scr.reparent(dev, false)
 			_label("POCKET PC", at + Vector3(0, 0.9, 0.305), 0.0, 20).modulate = Color(0.2, 0.2, 0.22)
+
+
+# THE POCKET PC (owner 2026-12-17: "I've also downloaded a PocketPC model"): tomkranis's "KPK" (Sketchfab, CC BY
+# 4.0: res/credits.txt), made ready by tools/museum/cab_models.py pocketpc. An iPAQ's size (84 mm wide), its foot at
+# the stand's, its back on it; on its screen Deflex - the long room's own (its still, or live while it plays: the
+# same material). False where the model is missing (the block-out then).
+const POCKET_MODEL := "Museum/models/pocketpc/museum/kpk_3d_models_of_high_class.glb"
+const POCKET_W := 0.084
+
+
+func _pocket_pc(dev: Node3D) -> bool:
+	var path := root.path_join(POCKET_MODEL)
+	if not FileAccess.file_exists(path): return false
+	var doc := GLTFDocument.new()
+	var state := GLTFState.new()
+	if doc.append_from_file(path, state) != OK: return false
+	var made := doc.generate_scene(state) as Node3D
+	if made == null: return false
+	# (the model: 20 wide, its foot at y = -10, its back at z = -0.9, its front 2.76 - the screen at z = 0.81)
+	var k := POCKET_W / 20.0
+	made.scale = Vector3(k, k, k)
+	made.position = Vector3(0, 10.0 * k, -2.761 * k)
+	dev.add_child(made)
+	for n in made.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		mi.layers = LAYER
+		if games.size() > 0 and games[0].has("mat") and mi.get_aabb().size.z < 0.01:   # (the screen: a flat quad)
+			mi.material_override = games[0]["mat"]
+	return true
 
 
 # ------------------------------------------------------------------------------------------------------- where

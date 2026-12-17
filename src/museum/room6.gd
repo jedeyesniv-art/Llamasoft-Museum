@@ -68,10 +68,12 @@ const PLAY_BRIGHT := 0.3                # (over the walls every layer adds: 1.0 
 const SG_APP := "27800"
 # The sofa (round SPOTS[1]: the eye over its seat, a little before the back cushions) and the side table at its right
 # arm (-x: the right, facing the TV), the iPad on it (ipad_carry.gd).
-const SOFA_HALF := 1.05               # the sofa's half width, arms in
-const SOFA_BACK := 0.42               # its back's back: this far behind the eye (z)
-const SOFA_FRONT := 0.5               # its seat's front: this far before the eye
-const TABLE_X := 1.38                 # the side table's middle: this far right of the room's middle
+# (owner 2026-12-17: "the new sofa model is to replace the current sofa ... I like the single seater in the room. Make
+# it 30% bigger": the armchair model in the sofa's place - these its size; the block-out sofa only if it is missing)
+const SOFA_HALF := 0.6                # the armchair's half width (CHAIR_W / 2)
+const SOFA_BACK := 0.55               # its back's back: this far behind the eye (z)
+const SOFA_FRONT := 0.72              # its seat's front: this far before the eye
+const TABLE_X := 0.95                 # the side table's middle: this far right of the room's middle (by the chair's arm)
 const TABLE_R := 0.25
 const TABLE_TOP := 0.565
 const TABLE_GLOW := 0.35              # the iPad's screen's light on its table (in the dark room)
@@ -499,9 +501,7 @@ func _build_room() -> void:
 	_slab(Vector3(cx - 0.9, 0, s1 - 0.45), Vector3(cx + 0.9, 0.42, s1 - 0.05), wood)
 	_slab(Vector3(cx - 0.06, 0.42, s1 - 0.3), Vector3(cx + 0.06, TV_Y - TV.y / 2.0, s1 - 0.26), black)   # (its neck)
 	_slab(tv_at + Vector3(-TV.x / 2.0 - 0.025, -TV.y / 2.0 - 0.025, 0.0), tv_at + Vector3(TV.x / 2.0 + 0.025, TV.y / 2.0 + 0.025, 0.05), black)
-	var white := _mat(Color(0.85, 0.86, 0.85), 0.35)
-	_slab(Vector3(cx + 0.18, 0.42, s1 - 0.4), Vector3(cx + 0.49, 0.5, s1 - 0.14), white)   # (the Xbox 360)
-	_slab(Vector3(cx + 0.24, 0.5, s1 - 0.33), Vector3(cx + 0.43, 0.505, s1 - 0.2), _glow(Color(0.3, 0.9, 0.3)))   # (its ring of light)
+	_build_xbox()
 	var glass := MeshInstance3D.new()
 	var q := QuadMesh.new()
 	q.size = TV
@@ -518,7 +518,8 @@ func _build_room() -> void:
 	add_child(glass)
 	if not sg_ok: _label("SPACE GIRAFFE\n\nnot here yet:\n" + sg_missing, tv_at + Vector3(0, 0, -0.03), PI, 28)
 	_label("SPACE GIRAFFE  (Xbox 360, 2007)", Vector3(cx, 0.3, s1 - 0.47), PI, 30)
-	_build_sofa(wood)
+	if not _build_chair(): _build_sofa(wood)
+	_build_table(wood)
 	var c := _spot_z(2)
 	_slab(Vector3(cx - 0.35, 0, c - 0.3), Vector3(cx + 0.35, 0.18, c + 0.4), _mat(Color(0.12, 0.2, 0.3), 0.95))
 	_lamp(Vector3(cx - hw + 0.5, 2.4, z0 + 1.2), Color(1.0, 0.75, 0.5), 0.5, 5.0)
@@ -589,8 +590,11 @@ func _build_sofa(wood: Material) -> void:
 	throw.rotation = Vector3(-0.35, 0.25, 0.0)
 	throw.layers = LAYER
 	add_child(throw)
-	# the side table: round, on a stem; the iPad lies on it
-	var t := Vector3(cx - TABLE_X, 0, a + 0.05)
+
+
+# The side table: round, on a stem, at the seat's right arm; the iPad lies on it.
+func _build_table(wood: Material) -> void:
+	var t := Vector3(cx - TABLE_X, 0, _spot_z(1) + 0.05)
 	var top := CylinderMesh.new()
 	top.top_radius = TABLE_R
 	top.bottom_radius = TABLE_R - 0.01
@@ -611,6 +615,90 @@ func _build_sofa(wood: Material) -> void:
 		mi.layers = LAYER
 		add_child(mi)
 	table_glow = _lamp(t + Vector3(0, TABLE_TOP + 0.12, 0), HOME_COLOUR, TABLE_GLOW, 1.4)
+
+
+# THE OWNER'S MODELS (2026-12-17: "These two are for the Space Giraffe room - a comfy old chair and an xbox 360"):
+# Sketchfab, CC BY 4.0 (res/credits.txt), their pictures made smaller by tools/museum/cab_models.py sg ->
+# Museum\models\sg\museum\. Missing, the room keeps its block-outs (the 360 a white box; no chair).
+const MODELS := "Museum/models/sg/museum/"
+const XBOX_H := 0.309                 # the 360 standing: 309 mm (lying here: its width)
+const CHAIR_W := 1.2                  # the armchair's width (a real one's 0.92, 30% bigger: the owner's)
+
+
+func _glb(file: String) -> Node3D:
+	var path := root.path_join(MODELS + file)
+	if not FileAccess.file_exists(path): return null
+	var doc := GLTFDocument.new()
+	var state := GLTFState.new()
+	if doc.append_from_file(path, state) != OK: return null
+	var made := doc.generate_scene(state) as Node3D
+	if made == null: return null
+	for n in made.find_children("*", "MeshInstance3D", true, false): (n as MeshInstance3D).layers = LAYER
+	return made
+
+
+# A node's transform in `top`'s space (not in the tree yet: by its parents).
+func _rel(n: Node3D, top: Node3D) -> Transform3D:
+	var t := Transform3D.IDENTITY
+	while n != null and n != top:
+		t = n.transform * t
+		n = n.get_parent() as Node3D
+	return t
+
+
+# The box round `top`'s meshes, in its own space.
+func _box_of(top: Node3D) -> AABB:
+	var box := AABB()
+	var first := true
+	for n in top.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		var b := _rel(mi, top) * mi.get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+	return box
+
+
+# `top` under a holder: turned by `basis`, scaled by k, its foot's middle at `foot` (in the room).
+func _set_down(top: Node3D, basis: Basis, k: float, foot: Vector3) -> Node3D:
+	var holder := Node3D.new()
+	add_child(holder)
+	holder.add_child(top)
+	top.transform = Transform3D(basis.scaled(Vector3(k, k, k)), Vector3.ZERO)
+	var b := top.transform * _box_of(top)
+	top.position = foot - Vector3(b.get_center().x, b.position.y, b.get_center().z)
+	return holder
+
+
+# The Xbox 360 lying on the TV's stand, its front to the room (the model stands it up, its front to -x: turned to
+# face -z, then laid on its side, the ring of light to the right) - and its pad, taken off the model (its meshes are
+# the ones at -z), on the low cushion before the seat.
+func _build_xbox() -> void:
+	var made := _glb("xbox_360_fat_low_poly.glb")
+	if made == null:
+		_slab(Vector3(cx + 0.18, 0.42, s1 - 0.4), Vector3(cx + 0.49, 0.5, s1 - 0.14), _mat(Color(0.85, 0.86, 0.85), 0.35))
+		return
+	var pad := Node3D.new()
+	for n in made.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		var t := _rel(mi, made)
+		if (t * mi.get_aabb()).get_center().z < 0.0:
+			mi.get_parent().remove_child(mi)
+			pad.add_child(mi)
+			mi.transform = t
+	var k := XBOX_H / _box_of(made).size.y
+	_set_down(made, Basis(Vector3.BACK, PI / 2.0) * Basis(Vector3.UP, -PI / 2.0), k, Vector3(cx + 0.36, 0.42, s1 - 0.25))
+	_set_down(pad, Basis(Vector3.UP, PI / 2.0 + 0.5), k, Vector3(cx + 0.1, 0.18, _spot_z(2) + 0.05))
+
+
+# The armchair (the owner's "comfy old chair", brown leather), the seat: where the sofa was, facing the TV, its seat
+# under the sitting eye. False if the model is missing (the block-out sofa then).
+func _build_chair() -> bool:
+	var made := _glb("sofa.glb")
+	if made == null: return false
+	var a := _spot_z(1)
+	var k := CHAIR_W / _box_of(made).size.x
+	_set_down(made, Basis.IDENTITY, k, Vector3(cx, 0, a + (SOFA_FRONT - SOFA_BACK) / 2.0))
+	return true
 
 
 # Where the iPad lies (ipad_carry.gd): the table's top under its middle.

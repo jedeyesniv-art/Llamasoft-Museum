@@ -60,7 +60,8 @@ const MODELS := {
 		"screen": [Vector3(-0.3035, 88.122, -134.76), Vector3(0, 0.9888, -0.1496), Vector3(0, 0.1496, 0.9888), 8.75, Vector2(8.9, 9.2)]},
 	"polybius": {"file": "polybius_arcade_cabinet.glb", "front": "+x", "height": 1.83, "hide": ["surfaceShader4SG"],
 		"screen": [Vector3(0.362, 0.414, 0), Vector3(-0.1045, 0.9945, 0), Vector3(0.9945, 0.1045, 0), 0.5, Vector2(0.66, 0.3)]},
-	"pong": {"file": "pong_arcade_cabin.glb", "front": "-x", "height": 1.7, "hide": []},
+	"pong": {"file": "pong_arcade_cabin.glb", "front": "-x", "height": 1.7, "hide": [], "aspect": 4.0 / 3.0,
+		"screen": [Vector3(177.1, 184.3, -327.15), Vector3(-0.211, 0.977, 0), Vector3(-0.977, -0.211, 0), 430.0, Vector2(460, 448)]},
 	"defender": {"file": "defender_arcade.glb", "front": "+x", "height": 1.78, "hide": []},
 	"asteroids": {"file": "asteroids_arcade.glb", "front": "+x", "height": 1.8, "hide": []},
 	"rusty": {"file": "rusty_japanese_arcade.glb", "front": "+z", "height": 1.68, "hide": []},
@@ -80,6 +81,7 @@ class Cab:
 	var retry_at := 0.0
 	var screen := Transform3D()      # the screen's middle and way (its face +z), in the room
 	var screen_w := 0.62
+	var aspect := 16.0 / 9.0
 	var film: VideoStreamPlayer      # its attract mode's film, while the game isn't on (none: its marquee's art, dim)
 	var sound: AudioStreamPlayer3D   # ... and the film's sound, from its screen
 
@@ -122,14 +124,19 @@ func setup(r8: Node3D, ud: String, port: int, room_x0: float, room_mid_z: float,
 	var poly_at := Vector3(x0 + 6.2, 0, zn - 1.3)
 	var aim := Vector3(x0 + 2.5, 0, pz) - poly_at
 	_working("polybius", "Polybius", poly_at, atan2(aim.x, aim.z), "stick", port + 2, ud, false)
+	# PLAZMA PONG on the Pong cabinet (owner 2026-12-17: "there's a secret version of Pong Jeff made inside Defender
+	# 2000 ... Can we made a hook to load right into that mode and have it on the pong machine?"): d2k.exe --plazma-pong
+	# (src/atari/d2k/d2k_pong.cpp: the name NOLAN's flag set, the title's selector driven to it) - first along the north
+	# wall, by the doorway; its own saves (the flag reaches the game's EEPROM: never the player's Defender 2000)
+	_working("pong", "Plazma Pong", Vector3(x0 + 1.3, 0, zs), 0.0, "own", port + 3, ud)
 	# THE OTHERS: a row along the north wall (their backs to it; Pong first, by the doorway, nothing in front of it), two
 	# along the east wall north of Akka, two pushed out into the floor - the south half left empty round Polybius
-	var row := [["pong", 1.3, 0.0], ["defender", 2.6, 0.0], ["asteroids", 3.45, 0.0], ["rusty", 4.4, 0.05],
+	var row := [["defender", 2.6, 0.0], ["asteroids", 3.45, 0.0], ["rusty", 4.4, 0.05],
 			["sheet", 5.35, 0.0], ["rusty", 6.3, -0.04], ["sheet", 7.2, 0.0], ["defender", 8.05, 0.0]]
 	for r in row: _other(r[0], Vector3(x0 + r[1], 0, zs), r[2], true)
 	_other("sheet", Vector3(x1, 0, pz - 1.75), face_door, true)
 	_other("rusty", Vector3(x1, 0, pz - 2.75), face_door, true)
-	_other("sheet", Vector3(x0 + 3.6, 0, pz - 2.2), 0.5)
+	_other("sheet", Vector3(x0 + 7.0, 0, pz - 2.0), 0.5)   # (east of the middle: Pong in sight from the doorway and the room)
 	_other("asteroids", Vector3(x0 + 5.4, 0, pz - 2.6), -0.35)
 	# THE LIGHT: the room dark - a soft pool over Akka and I, Robot; Polybius in a cold spot of its own; a faint fill
 	var s := SpotLight3D.new()
@@ -319,6 +326,7 @@ func _working(id: String, title: String, at: Vector3, yaw: float, controls: Stri
 		face = (inner.basis * (sc[2] as Vector3)).normalized()
 		w = sc[3] * k
 		back = (sc[4] as Vector2) * k
+		c.aspect = MODELS[id].get("aspect", 16.0 / 9.0)
 	else:
 		_blockout(rig, controls)
 	var right := up.cross(face).normalized()
@@ -333,7 +341,7 @@ func _working(id: String, title: String, at: Vector3, yaw: float, controls: Stri
 	c.mat.shader = sh
 	var idle: StandardMaterial3D = _art(id + "_marquee.png")
 	if idle.albedo_texture != null: c.mat.set_shader_parameter("idle", idle.albedo_texture)
-	_quad(holder, Vector2(w, w * 9.0 / 16.0), Vector3(0, 0, 0.006), c.mat)
+	_quad(holder, Vector2(w, w / c.aspect), Vector3(0, 0, 0.006), c.mat)
 	c.screen = Transform3D(rig.basis, rig.position) * at_face
 	c.screen_w = w
 	_film(c)
@@ -344,7 +352,10 @@ func _working(id: String, title: String, at: Vector3, yaw: float, controls: Stri
 	c.exhibit.asleep = true
 	c.exhibit.start_fn = _start.bind(c)
 	var dir := _dir(c)
-	if not FileAccess.file_exists(dir.path_join(_exe(c))):
+	if id == "pong":
+		if not FileAccess.file_exists(dir.path_join(_exe(c))): c.note = "no d2k.exe (build.bat)"
+		elif not FileAccess.file_exists(root.path_join(D2K_CART)): c.note = "no Defender 2000 cartridge (" + D2K_CART + ")"
+	elif not FileAccess.file_exists(dir.path_join(_exe(c))):
 		c.note = "no copy of the game: python -I tools/vrexhibit/prepare.py " + {"akka": "akka_arrh", "irobot": "i_robot", "polybius": "polybius"}[id]
 	cabs.append(c)
 
@@ -463,16 +474,26 @@ func _other(kind: String, at: Vector3, yaw: float, to_wall := false) -> void:
 
 
 func _dir(c: Cab) -> String:
+	if c.id == "pong": return Exhibit.base_dir()
 	return root.path_join("Museum/vr").path_join({"akka": "akka_arrh", "irobot": "i_robot", "polybius": "polybius"}[c.id])
 
 
 func _exe(c: Cab) -> String:
-	return {"akka": "Project-A.exe", "irobot": "Project-I.exe", "polybius": "Polybius.exe"}[c.id]
+	return {"akka": "Project-A.exe", "irobot": "Project-I.exe", "polybius": "Polybius.exe", "pong": "d2k.exe"}[c.id]
+
+
+const D2K_CART := "Atari/Defender 2000 (1996).jag"
 
 
 # The game started: its copy's own folder, the museum in its environment (the stand-in's flat mode).
 func _start(c: Cab) -> void:
 	if c.note != "": return
+	if c.id == "pong":   # (Defender 2000 straight into Plazma Pong, its picture 4:3)
+		DirAccess.make_dir_recursive_absolute(c.exhibit.userdata)
+		OS.create_process(_dir(c).path_join("d2k.exe").replace("/", "\\"), PackedStringArray([
+				root.path_join(D2K_CART).replace("/", "\\"), "--winsize=1152x864", "--plazma-pong",
+				"--exhibit=%d" % c.exhibit.port, "--userdata=" + c.exhibit.userdata.replace("/", "\\")]))
+		return
 	var dir := _dir(c).replace("/", "\\")
 	DirAccess.make_dir_recursive_absolute(c.exhibit.userdata)
 	OS.set_environment("BLC_VR_EXHIBIT", str(c.exhibit.port))
@@ -522,7 +543,7 @@ const FILL := 0.8
 func pose() -> Array:
 	var c := played
 	var n := c.screen.basis.z
-	var h := c.screen_w * 9.0 / 16.0
+	var h := c.screen_w / c.aspect
 	var d := h / 2.0 / tan(deg_to_rad(main.camera.fov) / 2.0) / FILL
 	return [c.screen.origin + n * d, atan2(n.x, n.z), -asin(clampf(n.y, -1.0, 1.0))]
 
@@ -594,7 +615,7 @@ const FILM_FPS := 30
 # (each game's stretch of its attract mode, s from its first picture [from, how long] - where it plays by itself, with
 # its sound: Akka Arrh's menu and score tables are silent, its demo from 84 s; I, Robot's title, its level and its
 # demo; Polybius's title and its music; --x=arcprobe: the first 150 s, to see)
-const FILM_WINDOW := {"akka": [84.0, 45.0], "irobot": [76.0, 48.0], "polybius": [20.0, 40.0]}
+const FILM_WINDOW := {"akka": [84.0, 45.0], "irobot": [76.0, 48.0], "polybius": [20.0, 40.0], "pong": [22.0, 40.0]}
 var film_cab: Cab = null
 var film_t0 := 0.0
 var film_slot := 0

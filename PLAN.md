@@ -54,7 +54,7 @@ Tempest Zone - has its games, films and sound on (MUSEUM.md "THE MUSEUM IN PARTS
    by ear (rmodtracker vs the Jaguar's synth); particle trails; models (crt_tv, jaguar). Then T3K / TxK, Defender 2000
    (their links work), VLM-2 flat on a big screen.
 2. Each spike into a room: the iPad on its table with the QR display (the iOS room: "literally just an iPad on a
-   table"), the Goat Up tower (in the drum, 2026-12-17), the holodeck (blocked out: Rescue, Gridrunner VR, TxK VR), the arcade (the owner's seven cabinet models, Akka Arrh's repainted; Akka Arrh, I, Robot, Polybius playing on their screens; attract films with sound: tools/museum/film_arcade.py).
+   table"), the Goat Up tower (in the drum, 2026-12-17), the holodeck (blocked out: Rescue, Gridrunner VR, TxK VR), the arcade (the owner's seven cabinet models, Akka Arrh's repainted; Akka Arrh, I, Robot, Polybius playing on their screens, Plazma Pong (Defender 2000's hidden game, d2k --plazma-pong) on the Pong cabinet; attract films with sound: tools/museum/film_arcade.py).
 3. The Vita in the hands for TxK - done 2026-12-17 (vita.gd; on the round table by the Jaguar): the owner's pad to try.
 4. More than one big wall: main.gd is still written round one wall and one lawn.
 

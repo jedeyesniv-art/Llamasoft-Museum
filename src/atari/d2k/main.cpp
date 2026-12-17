@@ -37,6 +37,7 @@
 #include "d2k.h"
 #include "d2k_menu.h"
 #include "gpulog.h"
+#include "d2k_pong.h"
 #include "host.h"
 #include "jagsurvey.h"
 #include "menu.h"
@@ -299,6 +300,7 @@ int main(int argc, char** argv) {
     auto val = [&](const char* p) { return a.substr(std::strlen(p)); };
     if (a == "--headless") headless = true;
     else if (a.rfind("--exhibit=", 0) == 0) exhibit_port = std::atoi(val("--exhibit=").c_str());
+    else if (a == "--plazma-pong") d2k_pong::Enable();   // (straight into the hidden Plazma Pong: d2k_pong.cpp)
     else if (a.rfind("--frames=", 0) == 0) frames = std::atoi(val("--frames=").c_str());
     else if (a.rfind("--winsize=", 0) == 0) {
       auto v = val("--winsize="); auto c = v.find('x');
@@ -436,6 +438,7 @@ int main(int argc, char** argv) {
       if (const int dir = d2k::Arcade(thrust, reverse)) in.buttons |= uint16_t(1u << (dir < 0 ? host::LEFT : host::RIGHT));
       const bool b = in.buttons & (1u << host::B);   // (Classic auto fire, as from the pad)
       in.buttons = uint16_t((in.buttons & ~(1u << host::B)) | (d2k::AutoFire(b) ? 1u << host::B : 0u));
+      in.buttons |= d2k_pong::Buttons(jagMemSpace);
       host::SetInput(0, in);
       if (f == reset_at) host::Reset();
       gpulog::SetFrame(f);
@@ -671,6 +674,8 @@ int main(int argc, char** argv) {
       for (auto& p : presses)
         if (p.btn >= 0 && p.btn < 100 && int(frame_count) >= p.frame && int(frame_count) < p.frame + p.len)
           in.buttons |= uint16_t(1u << p.btn);
+      if (d2k_pong::On()) in = host::Input{};   // (the pad the player's once Plazma Pong runs)
+      in.buttons |= d2k_pong::Buttons(jagMemSpace);
       host::SetInput(0, in);
       host::SetVideoEnabled(i == todo - 1);   // (catch-up frames: unseen)
       d2k::BeforeFrame();

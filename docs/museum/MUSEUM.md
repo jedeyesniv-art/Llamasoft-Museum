@@ -1004,6 +1004,12 @@ loading went with it to its station - station.gd; the sofa, shelves, discs and t
   north wall (NUON; the Pocket PC; and the PC, 2002; Gridrunner++, 2002; what came next), each lit; a NUON DVD player
   and a Pocket PC on plinths before them. The words (room5.gd BETWEEN) come only from the collection's own notes
   (catalogue.cpp, NOTES.md); the owner's to rewrite - Llamasoft's struggles in those years aren't in our notes.
+  - THE POCKET PC MODEL (2026-12-17, owner: "I've also downloaded a PocketPC model"): tomkranis's "KPK" (Sketchfab, CC
+    BY 4.0; cab_models.py pocketpc) on its plinth in place of the block-out (room5.gd _pocket_pc): 84 mm wide, leaning
+    back as before; its screen given Deflex's own material from the long room (its still, or live while it plays).
+  - THE HOLODECK HAD TAKEN THIS ROOM'S EAST HALF (found 2026-12-17 looking at the Pocket PC): room8.gd _in_holo
+    reached HOLO_REACH + 5 m each way across (35 m: x > 69.5, the Pocket PC's plinth at 70), so there the museum
+    counted one in the holodeck (its lights and screens). Now HOLO_REACH / 2 + 5 (its floor's reach and a margin).
 - THE STILLS ("a screenshot while they're not live"): Deflex, Hover Bovver 2 and Gridrunner++ save a still from
   their own picture the first time they run (SHOT_AFTER 900 pictures in, past their title screens) to
   Museum\shots\<id>.png (the player's own game; never in git), and show it whenever they aren't live - before the
@@ -1389,6 +1395,19 @@ floor plan only:
   start included), 1280 x 720, 30 s at 30 a second, 34 MB; its title screen over its Neon backgrounds, "Press A to
   start". Seen on the TV behind the iPad held in the room (a scripted run).
 - Untried: the owner's pad (sit, RB, pocketing); Space Giraffe waiting and coming back live (Steam).
+- THE OWNER'S MODELS (2026-12-17: "These two are for the Space Giraffe room - a comfy old chair and an xbox 360"; then
+  "the new sofa model is to replace the current sofa ... I like the single seater in the room. Make it 30% bigger"):
+  Sketchfab, CC BY 4.0 (res/credits.txt); their pictures shrunk by tools/museum/cab_models.py sg (13.4 -> 0.2 MB) ->
+  Museum\models\sg\museum\. room6.gd:
+  - THE ARMCHAIR (rorototo's "Sofa": a brown leather lounge chair) is the seat now, in the sofa's place, facing the
+    TV: 1.2 m wide (a real one's 0.92, 30% bigger). SOFA_HALF / BACK / FRONT its size (sitting, the walk round it);
+    the side table moved in to its right arm (TABLE_X 0.95). The block-out sofa (_build_sofa) only if the model is
+    missing.
+  - THE XBOX 360 (Senkinsky's): lying on the TV's stand where the white box was, its front to the room, its ring of
+    light lit (the model stands it up: turned, then laid on its side; 309 mm). Its pad taken off the model (its
+    meshes at -z) and put on the low cushion before the seat.
+  - Seen: the chair from behind with the iPad's table at its arm; from the TV side; seated (the TV ahead, the 360 on
+    its stand, the pad on the cushion).
 
 ## THE VOID, FRONT AND BACK, AND ITS MUSIC (2026-12-17)
 - Four Neons round the catwalk were overkill (owner): room6.gd VOID_TURNS = [PI] - the one before its eye and one
@@ -1559,8 +1578,17 @@ Explorer pop up over the museum")
     others' films on.
   - THE GAMES' SOUND: the stand-in now sets the game's own audio session to the museum's volume (TICK's byte 30, every
     link's games: a holodeck game too) - the arcade's: all of it played, up to 40% by how near while it only runs.
-  - Untried with the pad: the three games played; their sound levels; the films' sound in the room.
-  - Tests: --x=warp24,arcadeN (N 0 Akka Arrh, 1 I, Robot, 2 Polybius: played from frame 60), arclookN (0 to Akka / I,
+  - PLAZMA PONG ON THE PONG CABINET (owner 2026-12-17: "I heard there's a secret version of Pong Jeff made inside
+    Defender 2000 ... Can we made a hook to load right into that mode and have it on the pong machine?"): the fourth
+    working cabinet (link port + 19): d2k.exe --plazma-pong (docs/atari/D2K.md: the name NOLAN's flag, the title's
+    selector driven to it), the Defender 2000 cartridge from Atari\, its own saves (userdata arcade_pong: the flag
+    never reaches the player's Defender 2000). Its screen 4:3 (the game's picture: its playfield wide, black above and
+    below, as Defender 2000 draws it) on the Pong model's glass (measured from the glass mesh: it leans 12 degrees
+    face-down). Its film: film_arcade.py pong (22 s on, 40 s; 480 x 360). The loose dust sheet moved east: Pong in
+    sight from the doorway and the room. Seen: Plazma Pong played on it; its film from the room.
+  - Untried with the pad: the four games played; their sound levels; the films' sound in the room; Plazma Pong's
+    controls.
+  - Tests: --x=warp24,arcadeN (N 0 Akka Arrh, 1 I, Robot, 2 Polybius, 3 Plazma Pong: played from frame 60), arclookN (0 to Akka / I,
     Robot, 1 the north row, 2 Polybius), arcfilmN (+ arcprobe: its first 150 s).
 - Tests: --x=warp21 (Goat Up's column), warp22 (the corridor), warp23 (the holodeck), warp24 (the arcade); goat
   (Goat Up starts in a scripted run), holo0 / holo1 / holo2 / holo3 (Rescue / Gridrunner / TxK / Moose Life loaded at frame 400), holopause, holoturn, holoback, doorlook.

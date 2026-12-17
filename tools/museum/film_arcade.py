@@ -12,15 +12,16 @@ the wall clock of each) -> Museum\\loops\\arcade_<id>.wav, and Godot writes the 
 The films are 640 x 360 (seen across the room; played, the game's own picture is on the screen): three of them at
 1280 x 720 cost the museum's frames (Theora decoding: 95% of frames 14.7 ms, not 8.3).
 
-    python -I tools/museum/film_arcade.py [akka] [irobot] [polybius] [--encode-only]   (none: all three)
+    python -I tools/museum/film_arcade.py [akka] [irobot] [polybius] [pong] [--encode-only]   (none: all four)
 """
 import os, subprocess, sys, time, wave
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
 GODOT = os.path.join(ROOT, 'third_party', 'godot', 'Godot_v4.8-stable_win64_console.exe')
-GAMES = {'akka': (0, 'Project-A.exe'), 'irobot': (1, 'Project-I.exe'), 'polybius': (2, 'Polybius.exe')}
+GAMES = {'akka': (0, 'Project-A.exe'), 'irobot': (1, 'Project-I.exe'), 'polybius': (2, 'Polybius.exe'),
+         'pong': (3, 'd2k.exe')}   # (Plazma Pong: Defender 2000's, d2k.exe --plazma-pong - not a Steam game)
 FPS = 30
-W, H = 640, 360
+SIZE = {'pong': (480, 360)}   # (the films' size: 640 x 360, Plazma Pong's 4:3 picture 480 x 360 - never stretched)
 
 
 def film(gid, encode_only):
@@ -54,6 +55,7 @@ def record(gid, n, exe, frames, raw):
 
 
 def encode(gid, frames, raw, loops):
+    W, H = SIZE.get(gid, (640, 360))
     log = open(os.path.join(ROOT, 'logs', 'film_arcade_%s_encode.txt' % gid), 'w')
     shots = sorted(f for f in os.listdir(frames) if f.startswith('film_'))
     # the sound cut to the pictures

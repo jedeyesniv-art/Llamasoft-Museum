@@ -118,7 +118,7 @@ func setup(main_: Node, room7_: Node, ud: String, port: int) -> void:
 	_build_arcade()
 	arcade = Arcade.new()
 	add_child(arcade)
-	arcade.setup(self, ud, port + 16, px0, pz, P_ROOM)   # (its three games' links: port + 16 .. 18)
+	arcade.setup(self, ud, port + 16, px0, pz, P_ROOM)   # (its four games' links: port + 16 .. 19)
 	_build_door()
 	_build_holodeck()
 	gridrunner = VrGame.new(main, "gridrunner_vr", port, ud.path_join("room8_gridrunner"), 0, true)
@@ -401,8 +401,10 @@ func _in_polybius(p: Vector3) -> bool:
 	return p.x > px0 - WALL and p.x < px0 + P_ROOM.x and absf(p.z - pz) < P_ROOM.z / 2.0
 
 
+# (its floor's reach and a margin - 2026-12-17: HOLO_REACH + 5 each way across had taken in the Gridrunner++ room's
+# east half, 27 m off: walked to its Pocket PC, the museum thought one in the holodeck)
 func _in_holo(p: Vector3) -> bool:
-	return p.z < z1 - 0.05 and absf(p.x - cx) < HOLO_REACH + 5.0 and p.z > z1 - HOLO_REACH - 5.0
+	return p.z < z1 - 0.05 and absf(p.x - cx) < HOLO_REACH / 2.0 + 5.0 and p.z > z1 - HOLO_REACH - 5.0
 
 
 func zone_at(p: Vector3) -> int:
@@ -647,7 +649,7 @@ func _prompt() -> void:
 
 
 func _tests() -> void:
-	for n in 3:   # (tests: arcadeN - at frame 60 the visitor at the working cabinet N (0 Akka Arrh, 1 I, Robot, 2 Polybius), playing it)
+	for n in 4:   # (tests: arcadeN - at frame 60 the visitor at the working cabinet N (0 Akka Arrh, 1 I, Robot, 2 Polybius, 3 Plazma Pong), playing it)
 		if main.tries.has("arcade%d" % n) and frames == 60:
 			var c = arcade.cabs[n]
 			main.player_pos = c.at + c.front() * 0.75
@@ -656,7 +658,7 @@ func _tests() -> void:
 		if main.tries.has("arcade%d" % n) and frames % 600 == 0: print(arcade.state_text())
 		if main.tries.has("arcade%d" % n) and frames in [600, 1200] and arcade.cabs[n].exhibit.taken > 0:   # (its own picture)
 			arcade.cabs[n].exhibit.picture.get_image().save_png(main.userdata.path_join("arcade_%d.png" % frames))
-	for n in 3:   # (--x=arcfilmN: cabinet N's attract mode filmed - arcade.gd film_tick)
+	for n in 4:   # (--x=arcfilmN: cabinet N's attract mode filmed - arcade.gd film_tick)
 		if main.tries.has("arcfilm%d" % n) and frames >= 30: arcade.film_tick(n)
 	for n in 3:   # (tests: arclookN - the arcade looked at: 0 from its middle to Akka / I, Robot, 1 the north row, 2 Polybius)
 		if main.tries.has("arclook%d" % n) and frames >= 30 and frames < 200:

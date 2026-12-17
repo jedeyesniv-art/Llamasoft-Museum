@@ -401,3 +401,13 @@ Tooling pitfalls (cost time today)
 - Inline python / heredocs mangle backslashes (\n): write edit scripts with Write and run python -I <file>.
 - From bash give the exe forward-slash paths; check file times when a fix "shows no change" (stale screenshots).
 - Headless runs keep only the LAST --savestate; window runs over ~100 s need the timeout raised.
+- PLAZMA PONG, the hidden game (2026-12-17, for the museum's Pong cabinet; owner: "there's a secret version of Pong
+  Jeff made inside Defender 2000 ... Can we made a hook to load right into that mode"). Found in the game's RAM (the
+  cartridge's text is packed; a title state's RAM is unpacked - state offset = address + $10): the high-score name is
+  checked at $09E342 against "NOLAN" / "OVINE" / "BEEST" ($0B50C3 / C9 / CF): NOLAN sets bit 2 of the byte $B4C00 (OVINE
+  bit 1, BEEST bit 0; the word is kept in the EEPROM, after the tables). With bit 2, the title's selector ($09FF28:
+  its item count 3 -> 4) has "Plazma Pong" one down from Defender 2000. $18CD4A = the game type (0 Classic, 1 Plus, 2
+  Defender 2000, 3 Plazma Pong; $FFFF while the selector is up). d2k.exe --plazma-pong (src/atari/d2k/d2k_pong.cpp):
+  the bit kept set, and the pad driven by that word - B until the selector, DOWN to Plazma Pong, B, B through its play
+  options until the type is 3 (about frame 900 from boot); the pad is the player's then. The bit reaches the EEPROM if
+  the game saves: the museum's Pong cabinet has saves of its own (userdata arcade_pong). OVINE / BEEST not looked at.

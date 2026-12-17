@@ -108,7 +108,9 @@ Each machine here runs either the game's own code on our own small machine (the 
 - The museum's Atari 1040 STe: our low-poly model, shaped and coloured from comPVter's 3D scan "Atari 1040 STe"
   (sketchfab.com/comPVter), Creative Commons Attribution 4.0.
 - The museum's other machines, 3D models from Sketchfab under Creative Commons Attribution 4.0, set down and scaled
-  by us: "Vic20" by jaggelidakis, "C64" by hoschu, "Crt Monitor" by Jampre, "PS Vita" by mxiv, "Ipad2" by medamayakineko3, "Desk Lamp" by PremModel (thinned).
+  by us: "Vic20" by jaggelidakis, "C64" by hoschu, "Crt Monitor" by Jampre, "PS Vita" by mxiv, "Ipad2" by medamayakineko3, "Desk Lamp" by PremModel (thinned);
+  their pictures made smaller: "Sofa" by rorototo (an armchair), "Xbox 360 FAT (low poly)" by Senkinsky, "KPK: 3d
+  models of high class" by tomkranis (a Pocket PC).
 - The museum's arcade cabinets, 3D models from Sketchfab under Creative Commons Attribution 4.0, set down and scaled
   by us, their pictures made smaller: "I, Robot - Atari arcade machine" by Big Jojo, "Polybius Arcade Cabinet" by
   Playblast, "Arcade Machine" by Bruno Macena (repainted by us as Akka Arrh's, its controls replaced), "Pong Arcade
