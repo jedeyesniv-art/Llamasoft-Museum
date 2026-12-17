@@ -18,7 +18,7 @@ window/size/viewport_height=1080
 window/size/viewport_width.movie=960
 window/size/viewport_height.movie=720
 window/size/mode.movie=0
-window/size/mode=3
+window/size/mode=4
 window/vsync/vsync_mode=1
 
 [rendering]

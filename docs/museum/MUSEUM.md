@@ -961,3 +961,86 @@ Entries are in the order they were in PLAN.md (newest work mostly first), each a
   room's dark on its side, with a facing of the gallery's white on the long room's (and the T3K room's wall too).
 - The long room 4.5 m high (was 4): the frames' clearance even above and below (0.55 m).
 
+## THE DOOR IN THE VOID (2026-12-16, owner: "can we not render the outside of the room, so we only see the door in,
+## floating in space at the end of this catwalk?")
+- The Space Giraffe room's own things (walls, floor, ceiling, furniture, TV; room6.gd ROOM_LAYER, render layer 10)
+  are left out of the visitor's camera while the eye is on the catwalk's side of the doorway. A second camera (a
+  SubViewport, the same view, only that layer; its ambient light kept the museum's, tone-mapped once) draws the room,
+  and a quad filling the doorway shows its picture at the same place on the screen (portal.gdshader, SCREEN_UV) - so
+  the room is seen only through its door. The door's frame glows like the catwalk's edges; the beam lands on it.
+- Past the doorway's face (the eye within 6 cm) the room is drawn as ever and the second camera stops.
+- The void Neon's cut box (the room's) stays: Neon is never inside the room, unseen or not.
+
+
+## GRIDRUNNER REVOLUTION: THE HALL AND THE DRUM (2026-12-16, owner; a block-out - room7.gd, main.gd Zone REV)
+- Out of the Space Giraffe room by a side door in its east wall (left, coming in; room6.gd SIDE_DOOR, 3 m in from the
+  north wall), dark at first so it isn't noticed before Space Giraffe. The way on lights (2 s) once the visitor heads
+  for the sofa (within 1 m of it, or nearer the TV) or straight for the side door; dark again from the catwalk.
+- The hall: 12 m across (1.5 x the long room's 8), its left (north) wall 7.5 m high, its right side a quarter-ellipse
+  curving from the floor over to the left wall's top - the video wall. Its length is the curve's length x 16:9
+  (15.5 m -> 27.6 m), so one 16:9 film covers it unstretched. The floor dark and shiny (the curve in it, SSR).
+  Gridrunner Revolution's screen (7.2 x 4.05 m) halfway along the left wall.
+- WHY A FILM FOR NEON: Neon Rev runs INSIDE the player's own Revolution (src/lightsynth/neonrev: our d3d9.dll in the
+  game's folder) - one game, one process. Scene 25 can't run live on the curve while Revolution plays on the screen,
+  so the curve is a film: Museum\loops\neonrev_25.ogv (the owner's copy; never shipped), filmed forwards then backwards
+  in the one file so a plain loop has no seam. Godot decodes Theora on the CPU: the films play only while the way on
+  is lit and in view. Until filmed: a stand-in pattern (slow purple bands) on the curve.
+- THE FILM (2026-12-16, the owner's go-ahead): `tools/museum/film_neonrev.ps1 [-Scene 25] [-Frames 240] [-Step 2]
+  [-EncodeOnly]`. Neon Rev's DLL has a film mode for it (src/lightsynth/neonrev d3d9_proxy.cpp film_scene / film_frames
+  / film_step / film_dir - THE MUSEUM's addition, keep it through a sync): "Scene N" as the screen numbers it (index
+  N - 1: the first take was the scene after 25) picked at 10 s, every 2nd frame from 16 s saved halved from 4K to
+  1920 x 1080 (Neon steps once a frame, so a slow capture is still smooth: 240 frames = 8 s at its own speed). The
+  tool swaps the DLL in and back (the Gridrunner helper kept), turns the BMPs into PNGs (Godot refuses top-down BMPs)
+  under Museum\film\neonrev_25\, and film.tscn writes them forwards then backwards (16 s, 30 fps). Quality: a
+  temporary src/museum/override.cfg for the encode - the writer at the frames' size (project.godot's .movie size is
+  the hall loops' 960 x 720: the first encode was squeezed to it), video quality 1, the slowest Theora encoding, a
+  keyframe a second: 6.1 MB (was 1.7).
+- OPEN: the colours. Filmed in silence the iris is blue / violet with a dark red rim; the owner remembers it amber on
+  teal - Neon's colour gains follow the PC's music (loopback), so a take with music playing may be the one.
+- THE CURVE'S LIGHT (owner 2026-12-16: the video wall gave no light): six lamps along the hall, halfway up the
+  curve and 1.6 m in from it, each the colour of its sixth of the film as it plays (eased). The colours come from
+  Museum\loops\neonrev_25.light.json - tools/museum/film_light.py: each frame's average per band, in the film's
+  ping-pong order, made by film_neonrev.ps1 after its encode - and the player's time picks the frame, so nothing is
+  read back from the GPU. Energy 9 x the band's brightest channel; no glints of their own (specular 0: the curve
+  is the light). The hall's floor is the first rooms' concrete again ("back in museum space": floor.gdshader without
+  its picture, rough 0.6, as room2.gd's) - the curve's colours wash over it.
+- STEAM'S NOTES (owner 2026-12-16: the walk mustn't be broken): exhibit.gd keeps the museum's window always on top,
+  and brings it back to the front if it loses it, from asking Steam until 3 s after the game's first picture (30 s
+  at most) - Space Giraffe and Revolution alike. The owner's walk (2026-12-17): the museum stayed on top, but its
+  window once drew an old-style border - Godot's plain fullscreen keeps a 1-pixel border (multi-window), drawn
+  unthemed when always-on-top is switched. --x=topflip (switches it every 3 s) showed it in plain fullscreen, not in
+  exclusive: the museum's fullscreen is now EXCLUSIVE (project.godot mode 4, museum_menu.gd, F11).
+- WHO RUNS WHEN (owner 2026-12-16): Space Giraffe off once its room is left; Revolution on over the hall's threshold
+  (Steam's "launching" note comes while the visitor walks the hall), off in the drum (in_drum) and back in Space
+  Giraffe's room. THE IPAD: its home screen is a picture (res/minotaur/ipad_face.png) whenever no game runs; a game
+  put down stays on for a minute (IPAD_KEEP), or until another game is played anywhere (Revolution here, a screen,
+  a seat: _playing_elsewhere) - then the home screen again, waiting for a pick.
+- REVOLUTION LIVE (2026-12-16): the Steam game (27810) through the Gridrunner Collection's helper built with
+  GRREV_MUSEUM (src/gridrunner/grrev/d3d9_proxy.cpp - THE MUSEUM's addition, keep it through a sync, as SG_MUSEUM;
+  tools/gridrunner/build_grrev_helper.bat builds it in, with src/exhibit.cpp). The museum leaves grrev_museum.txt
+  (port, time) beside GridRunnerRev_PC.exe and asks Steam; the helper: no window shown, 1280 x 720, paced by the
+  museum's tick, the picture sent before each present; the first pad the museum's (the game's Xbox profile,
+  -1000..1000; the PlayStation rearranging skipped), B also Esc through the keyboard's state (the game is never in
+  front, so the launcher's SendInput Esc can't be used), mouse / keyboard otherwise silent; its sound at the museum's
+  volume. Without the museum's file the helper is as before (the launcher's runs).
+  In room7.gd: started once the visitor is in this part (main.gd REV - Space Giraffe stops on leaving its room: one
+  Steam game at a time), off at once when the part is left; our newest helper copied beside the game when it
+  differs (as room6.gd does Space Giraffe's). A facing the screen within 3 m of its ends: played, the view before it
+  (92% of the view); L3 / E back where one stood. Silent unless played (as Space Giraffe). --x=grr starts it in a
+  scripted run, grrplay plays it once its pictures come.
+  KNOWN: with no pad plugged in the game makes no joystick - the museum's pad then reaches nothing (the same holds
+  for Space Giraffe). Steam must be running.
+  TRIED LIVE (2026-12-16, scripted, real pads off): the port read, connected 0.5 s after start, 1280 x 720 pictures;
+  the intro, then the title at a steady 60 presents/s (frame work 0.2 ms); no window seen; the game closed itself
+  when the museum quit; the port file gone. Not tried: the pad (needs a real pad plugged in), B as Esc, the volume.
+- The drum: radius 6.5 m, 11 m high, white; the way in (2.6 x 3.6 m) on the doors' line, so door, hall, way in and
+  plinth line up. Eight spotlights high round its sides (none over the way in), narrow (5 degrees), on the plinth's
+  top; the volumetric fog comes up as one walks in (main.gd _fog: white, not the Tempest Zone's purple); a soft fill
+  for the walls. The plinth: a white cylinder, 1 m.
+- THE iPAD on it (spike 4 in a room: ipad.gd as the stand uses it): Gridrunner picked first. A (E, a click) facing it
+  within 1.9 m: picked up - before the eyes, the pad the iPad's once the A that raised it is let go (home screen:
+  stick / d-pad, A starts, B puts it down; in a game X = Home). L3 / E: back on the plinth (a game goes on, as a pad
+  put down in the hall); its game closes when the part is left. Not yet: carrying it about, the QR display (phone as
+  touchscreen), its Back menu.
+- Tests: --x=warp17 (the hall), warp18 (the drum), revwalk (the Space Giraffe room to the plinth, logged), ipadup.
+  NOT --auto-play: with it every shot from the way down on (warp11 ..) came out black (seen at HEAD too, 2026-12-16).

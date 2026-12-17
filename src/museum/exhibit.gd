@@ -104,6 +104,12 @@ var program_args := PackedStringArray()
 # helper reads and deletes.
 var steam_app := ""
 var port_file := ""
+# While Steam starts it, the museum's window stays on top and in front (owner 2026-12-16: Steam's "launching" note
+# must not come up over the walk): from the ask until a moment after the game's first pictures (or STEAM_GUARD s).
+const STEAM_GUARD := 30.0
+const STEAM_AFTER := 3.0
+var guard_until := -1.0
+var guard_pics_at := -1.0
 
 
 func start_process() -> void:
@@ -115,6 +121,7 @@ func start_process() -> void:
 			return
 		f.store_string("port = %d\ntime = %d\n" % [port, int(Time.get_unix_time_from_system())])
 		f.close()
+		_guard(true)
 		OS.shell_open("steam://rungameid/" + steam_app)
 		return
 	if program != "":
@@ -141,6 +148,7 @@ func start_process() -> void:
 # The link's upkeep, once a frame: connects, and starts the game again when it has gone.
 # The game put away (its program closes when the link goes) and started again.
 func sleep() -> void:
+	_guard(false)
 	asleep = true
 	connected = false
 	state = PackedByteArray()
@@ -155,7 +163,28 @@ func wake() -> void:
 	start_process()
 
 
+# The museum's window over Steam's notes while a Steam game starts (on: from now; off: as it was).
+func _guard(on: bool) -> void:
+	if on:
+		guard_until = Time.get_ticks_msec() / 1000.0 + STEAM_GUARD
+		guard_pics_at = -1.0
+	elif guard_until < 0.0: return
+	else: guard_until = -1.0
+	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, on)
+
+
+func _guard_step() -> void:
+	if guard_until < 0.0: return
+	var now := Time.get_ticks_msec() / 1000.0
+	if taken > 0 and guard_pics_at < 0.0: guard_pics_at = now
+	if now > guard_until or (guard_pics_at >= 0.0 and now > guard_pics_at + STEAM_AFTER):
+		_guard(false)
+		return
+	if not DisplayServer.window_is_focused(): DisplayServer.window_move_to_foreground()   # (a note took the front)
+
+
 func poll() -> void:
+	_guard_step()
 	if asleep: return
 	tcp.poll()
 	var st := tcp.get_status()

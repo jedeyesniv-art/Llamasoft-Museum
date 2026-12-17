@@ -105,7 +105,9 @@ func _save() -> void:
 # The settings into the museum (at start, and after each change).
 func apply() -> void:
 	if not main.hands_off:   # (a test run keeps its window as it was started)
-		var want := DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
+		# (exclusive: owner 2026-12-17 - the plain fullscreen's 1-pixel border drew old-style when exhibit.gd's guard
+		# switched always-on-top; exclusive has none)
+		var want := DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
 		if DisplayServer.window_get_mode() != want: DisplayServer.window_set_mode(want)
 		if not fullscreen and DisplayServer.window_get_size() != WINDOW_SIZES[size_i]:
 			DisplayServer.window_set_size(WINDOW_SIZES[size_i])

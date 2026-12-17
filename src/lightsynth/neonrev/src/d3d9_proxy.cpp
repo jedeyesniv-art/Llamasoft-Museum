@@ -96,6 +96,14 @@ int g_view_test = 0;    // (tests: the 3D turned in phases by time, no pad)
 int g_test_scene = 5;   // (tests: dump_image 10's scene)
 int g_menu_at = 0;      // (tests: open the menu, every section, this many seconds after the first frame)
 int g_show_probe = 0;    // (tests: every N s the back buffer saved as grrev_shot_*.bmp, the scene and the steering logged)
+// (THE MUSEUM - the Bootleg Llamasoft Collection's addition, keep it through a sync: tools/museum/film_neonrev.ps1)
+// film_scene = N: the scene shown as "Scene N" (index N - 1) picked at 10 s; from 16 s every film_step-th frame (the engine steps once a frame, so a
+// slow capture is still smooth) saved into film_dir as film_NNNN.bmp, halved if 2560 wide or more, film_frames of
+// them; then film_dir\done.txt.
+int g_film_scene = -1;
+int g_film_frames = 240;
+int g_film_step = 2;
+char g_film_dir[260] = "";
 
 HWND g_window = nullptr;
 
@@ -186,6 +194,10 @@ void LoadSettings() {
       else if (!std::strcmp(key, "test_scene")) g_test_scene = std::atoi(val);
       else if (!std::strcmp(key, "view_test")) g_view_test = std::atoi(val);
       else if (!std::strcmp(key, "show_probe")) g_show_probe = std::atoi(val);
+      else if (!std::strcmp(key, "film_scene")) g_film_scene = std::atoi(val);   // (THE MUSEUM)
+      else if (!std::strcmp(key, "film_frames")) g_film_frames = std::max(1, std::atoi(val));
+      else if (!std::strcmp(key, "film_step")) g_film_step = std::max(1, std::atoi(val));
+      else if (!std::strcmp(key, "film_dir")) std::snprintf(g_film_dir, sizeof g_film_dir, "%s", val);
     }
     std::fclose(f);
   }
@@ -1515,6 +1527,60 @@ void SaveBackBufferSmall(IDirect3DDevice9* dev, int n) {
   bb->Release();
 }
 
+// (THE MUSEUM: film_scene) One frame of the film: the back buffer, halved (2 x 2 averaged) when 2560 wide or more,
+// as a 24-bit BMP in film_dir.
+void FilmFrame(IDirect3DDevice9* dev, int n) {
+  IDirect3DSurface9* bb = nullptr;
+  if (FAILED(dev->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &bb)) || !bb) return;
+  D3DSURFACE_DESC d{};
+  bb->GetDesc(&d);
+  IDirect3DSurface9* sys = nullptr;
+  if ((d.Format == D3DFMT_X8R8G8B8 || d.Format == D3DFMT_A8R8G8B8) &&
+      SUCCEEDED(dev->CreateOffscreenPlainSurface(d.Width, d.Height, d.Format, D3DPOOL_SYSTEMMEM, &sys, nullptr)) &&
+      SUCCEEDED(dev->GetRenderTargetData(bb, sys))) {
+    D3DLOCKED_RECT lr{};
+    if (SUCCEEDED(sys->LockRect(&lr, nullptr, D3DLOCK_READONLY))) {
+      const UINT k = d.Width >= 2560 ? 2 : 1;
+      const UINT w = d.Width / k, h = d.Height / k;
+      const UINT row = (w * 3 + 3) & ~3u;
+      std::vector<BYTE> px(size_t(row) * h);
+      for (UINT y = 0; y < h; ++y)
+        for (UINT x = 0; x < w; ++x) {
+          UINT sum[3] = {};
+          for (UINT j = 0; j < k; ++j) {
+            const BYTE* s = static_cast<const BYTE*>(lr.pBits) + (y * k + j) * lr.Pitch + x * k * 4;
+            for (UINT i = 0; i < k; ++i)
+              for (int c = 0; c < 3; ++c) sum[c] += s[i * 4 + c];
+          }
+          for (int c = 0; c < 3; ++c) px[size_t(y) * row + x * 3 + c] = BYTE(sum[c] / (k * k));
+        }
+      char name[300];
+      std::snprintf(name, sizeof name, "%s\\film_%04d.bmp", g_film_dir, n);
+      if (FILE* f = std::fopen(name, "wb")) {
+        BITMAPFILEHEADER fh{};
+        BITMAPINFOHEADER ih{};
+        fh.bfType = 0x4d42;
+        fh.bfOffBits = sizeof fh + sizeof ih;
+        fh.bfSize = fh.bfOffBits + DWORD(px.size());
+        ih.biSize = sizeof ih;
+        ih.biWidth = LONG(w);
+        ih.biHeight = -LONG(h);
+        ih.biPlanes = 1;
+        ih.biBitCount = 24;
+        std::fwrite(&fh, sizeof fh, 1, f);
+        std::fwrite(&ih, sizeof ih, 1, f);
+        std::fwrite(px.data(), 1, px.size(), f);
+        std::fclose(f);
+      }
+      sys->UnlockRect();
+    }
+  } else {
+    Log("film: back buffer format %d not taken\n", int(d.Format));
+  }
+  if (sys) sys->Release();
+  bb->Release();
+}
+
 void DumpImage();
 // Neon PC: the music in Revolution's own scenes. Their routing barely reads the music (see NOTES.md: TEXCON's two
 // music routes sit on group-4 layers, which the runner skips; the rest is oscillators and play), so the helper drives
@@ -1932,6 +1998,27 @@ void MenuFrame(IDirect3DDevice9* dev) {
 }
 
 HRESULT STDMETHODCALLTYPE HookPresent(IDirect3DDevice9* dev, const RECT* src, const RECT* dst, HWND w, const RGNDATA* rgn) {
+  if (g_film_scene >= 0 && g_film_dir[0]) {   // (THE MUSEUM: the film - its scene at 10 s, its frames from 16 s)
+    static ULONGLONG first = 0;
+    static int presents = 0, saved = 0;
+    static bool picked = false;
+    if (!first) first = GetTickCount64();
+    const ULONGLONG ms = GetTickCount64() - first;
+    if (!picked && ms > 10000 && *reinterpret_cast<BYTE**>(0x54d54c)) {
+      picked = true;
+      SelectScene(std::max(0, g_film_scene - 1));   // ("Scene N" on screen is index N - 1)
+      Log("film: scene %d, %d frames, every %d\n", g_film_scene, g_film_frames, g_film_step);
+    }
+    if (picked && ms > 16000 && saved < g_film_frames && presents++ % g_film_step == 0) {
+      FilmFrame(dev, saved++);
+      if (saved == g_film_frames) {
+        char name[300];
+        std::snprintf(name, sizeof name, "%s\\done.txt", g_film_dir);
+        if (FILE* f = std::fopen(name, "w")) { std::fprintf(f, "%d\n", saved); std::fclose(f); }
+        Log("film: done, %d frames\n", saved);
+      }
+    }
+  }
   {
     static bool f10 = false;
     // (dump_image 13: one frame captured 15 s in, without a key - Neon PC's composite draws)

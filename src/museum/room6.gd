@@ -17,10 +17,16 @@ const Exhibit := preload("res://exhibit.gd")
 const NeonCloud := preload("res://neon_cloud.gd")
 
 const LAYER := 16                     # render layer 5, as a mask (room5.gd's)
+# The room itself (its walls, its things, its lamps' reach): render layer 10. From the catwalk the visitor's camera
+# leaves it out and sees it only through the doorway, drawn there by a second camera (owner 2026-12-16: "can we not
+# render the outside of the room, so we only see the door in, floating in space").
+const ROOM_LAYER := 512
 const NEON := 7                       # main.gd's Zone value: the catwalk and the Space Giraffe room
 const GRID := 6                       # (room5.gd's Gridrunner++ room: its door looks out over the void)
 const WALL := 0.2
 const DOOR := Vector2(1.4, 2.2)
+const SIDE_DOOR := 3.0                # the side door to Gridrunner Revolution (room7.gd): this far in from the north wall
+const REV := 8                        # (main.gd's Zone: room7.gd's part - the room stays seen from it, through the door)
 const CAT_L := 30.0                   # the catwalk: long, wide, its rails' height
 const CAT_W := 1.6
 const RAIL_H := 1.05
@@ -53,6 +59,7 @@ var cx := 0.0                         # the catwalk's middle (x; the room's too)
 var c0 := 0.0                         # the catwalk's start (z: the Gridrunner++ room's south wall's outside)
 var c1 := 0.0                         # its end: the Space Giraffe room's north wall
 var s1 := 0.0                         # the room's south wall (the TV's)
+var side_z := 0.0                     # the side door's middle (z; in the east wall)
 var tv_at := Vector3.ZERO
 var tv_mat: StandardMaterial3D
 var sg: Exhibit
@@ -91,6 +98,7 @@ func setup(main_: Node, room5: Node, ud: String, port: int) -> void:
 	c0 = room5.ez + room5.ROOM_G.z / 2.0 + WALL
 	c1 = c0 + CAT_L
 	s1 = c1 + WALL + ROOM.z
+	side_z = c1 + WALL + SIDE_DOOR
 	tv_at = Vector3(cx, TV_Y, s1 - 0.36)
 	neon = Exhibit.new("neon", port, ud.path_join("room6_neon"))
 	neon.program = "lightsynth/neon/neon.exe"
@@ -232,7 +240,78 @@ func _lamp(pos: Vector3, colour: Color, energy: float, reach: float) -> OmniLigh
 
 func _build() -> void:
 	_build_catwalk()
+	var before := get_child_count()
 	_build_room()
+	for i in range(before, get_child_count()):   # (the room's own: its layer; its lamps reach it)
+		var n := get_child(i)
+		if n is VisualInstance3D and not n is Light3D: (n as VisualInstance3D).layers = ROOM_LAYER
+		if n is Light3D: (n as Light3D).light_cull_mask = LAYER | ROOM_LAYER
+	_build_portal()
+
+
+var portal_vp: SubViewport
+var portal_cam: Camera3D
+var portal_quad: MeshInstance3D
+var outside := true                   # the visitor's eye on the catwalk's side of the doorway
+
+
+# The doorway's frame (always seen) and the portal: a quad filling the doorway, its picture the second camera's.
+func _build_portal() -> void:
+	var trim := _glow(Color(0.22, 0.1, 0.4))   # (the catwalk's edges' glow: the door hangs lit in the void)
+	var fw := 0.06
+	var z := c1 - 0.02
+	_slab(Vector3(cx - DOOR.x / 2.0 - fw, 0, z - 0.03), Vector3(cx - DOOR.x / 2.0, DOOR.y + fw, c1 + WALL), trim)
+	_slab(Vector3(cx + DOOR.x / 2.0, 0, z - 0.03), Vector3(cx + DOOR.x / 2.0 + fw, DOOR.y + fw, c1 + WALL), trim)
+	_slab(Vector3(cx - DOOR.x / 2.0 - fw, DOOR.y, z - 0.03), Vector3(cx + DOOR.x / 2.0 + fw, DOOR.y + fw, c1 + WALL), trim)
+	portal_vp = SubViewport.new()
+	portal_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	portal_vp.size = Vector2i(640, 360)
+	add_child(portal_vp)
+	portal_cam = Camera3D.new()
+	portal_cam.cull_mask = ROOM_LAYER
+	var env: Environment = main.env.duplicate() if main.env != null else Environment.new()
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR   # (tone-mapped once, by the visitor's camera)
+	env.glow_enabled = false
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0, 0, 0)
+	portal_cam.environment = env
+	portal_vp.add_child(portal_cam)
+	portal_quad = MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = DOOR
+	portal_quad.mesh = q
+	portal_quad.position = Vector3(cx, DOOR.y / 2.0, c1 - 0.001)
+	portal_quad.rotation.y = PI   # (facing the catwalk)
+	portal_quad.layers = LAYER
+	var m := ShaderMaterial.new()
+	m.shader = load("res://portal.gdshader")
+	m.set_shader_parameter("view", portal_vp.get_texture())
+	portal_quad.material_override = m
+	add_child(portal_quad)
+
+
+# Each frame: inside (the eye past the doorway's face), the room as it is; outside, the visitor's camera leaves the
+# room out and the portal draws it in the doorway, from the same view.
+func _portal() -> void:
+	var cam: Camera3D = main.camera
+	var on := visible and cam.global_position.z < c1 - 0.06
+	if on != outside or frames <= 2:
+		outside = on
+		cam.cull_mask = (cam.cull_mask & ~ROOM_LAYER) if on else (cam.cull_mask | ROOM_LAYER)
+		portal_quad.visible = on
+		portal_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+	if not on: return
+	var size := Vector2i(main.get_viewport().get_visible_rect().size)
+	if portal_vp.size != size: portal_vp.size = size
+	var e: Environment = portal_cam.environment
+	if main.env != null:   # (the museum's ambient light changes as one goes: kept the same)
+		e.ambient_light_energy = main.env.ambient_light_energy
+		e.ambient_light_color = main.env.ambient_light_color
+		e.ssao_enabled = main.env.ssao_enabled
+	portal_cam.global_transform = cam.global_transform
+	portal_cam.fov = cam.fov
+	portal_cam.near = cam.near
+	portal_cam.far = cam.far
 
 
 # The catwalk: a deck over nothing, its edges a faint glow, a rail each side (posts, a bar).
@@ -262,7 +341,10 @@ func _build_room() -> void:
 	_slab(Vector3(cx - hw - WALL, -0.2, c1), Vector3(cx + hw + WALL, 0, s1 + WALL), floor_mat)
 	_slab(Vector3(cx - hw - WALL, ROOM.y, c1), Vector3(cx + hw + WALL, ROOM.y + WALL, s1 + WALL), wall)
 	_slab(Vector3(cx - hw - WALL, 0, z0), Vector3(cx - hw, ROOM.y, s1), wall)
-	_slab(Vector3(cx + hw, 0, z0), Vector3(cx + hw + WALL, ROOM.y, s1), wall)
+	# the east wall (left, coming in): its side door to Gridrunner Revolution (room7.gd), dark till one heads for it
+	_slab(Vector3(cx + hw, 0, z0), Vector3(cx + hw + WALL, ROOM.y, side_z - DOOR.x / 2.0), wall)
+	_slab(Vector3(cx + hw, 0, side_z + DOOR.x / 2.0), Vector3(cx + hw + WALL, ROOM.y, s1), wall)
+	_slab(Vector3(cx + hw, DOOR.y, side_z - DOOR.x / 2.0), Vector3(cx + hw + WALL, ROOM.y, side_z + DOOR.x / 2.0), wall)
 	_slab(Vector3(cx - hw - WALL, 0, s1), Vector3(cx + hw + WALL, ROOM.y, s1 + WALL), wall)
 	# the north wall, its doorway on the catwalk
 	_slab(Vector3(cx - hw - WALL, 0, c1), Vector3(cx - DOOR.x / 2.0, ROOM.y, z0), wall)
@@ -473,7 +555,8 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 	_tests()
 	var here := zone == NEON
 	var near := here or zone == GRID
-	visible = near
+	visible = near or zone == REV
+	_portal()
 	if played and not here: _play(false)
 	var buttons: int = pad[0]
 	var still := [0, 0, 0, 0, 0, 0]

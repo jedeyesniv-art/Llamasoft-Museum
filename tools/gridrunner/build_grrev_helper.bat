@@ -10,5 +10,6 @@ if exist "%ProgramFiles%\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build
 set "SRC=%~dp0..\..\src\gridrunner\grrev"
 set "OUT=%~dp0..\..\build\grrev"
 if not exist "%OUT%" mkdir "%OUT%"
-cl /nologo /O2 /MT /LD /EHsc /D_CRT_SECURE_NO_WARNINGS "%SRC%\d3d9_proxy.cpp" ^
-   /Fo"%OUT%\d3d9.obj" /Fe"%OUT%\d3d9.dll" /link /DEF:"%SRC%\d3d9_proxy.def" user32.lib winmm.lib ole32.lib || exit /b 1
+rem (THE MUSEUM: GRREV_MUSEUM + the museum's link, src\exhibit.cpp - the Bootleg Llamasoft Collection's build only)
+cl /nologo /O2 /MT /LD /EHsc /D_CRT_SECURE_NO_WARNINGS /DGRREV_MUSEUM "%SRC%\d3d9_proxy.cpp" "%SRC%\..\..\exhibit.cpp" ^
+   /Fo"%OUT%\\" /Fe"%OUT%\d3d9.dll" /link /DEF:"%SRC%\d3d9_proxy.def" user32.lib winmm.lib ole32.lib ws2_32.lib || exit /b 1
