@@ -9,7 +9,15 @@
       openvr_api.dll                 (build\\vrexhibit\\1.8: it asks for OpenVR 1.8's interfaces), xinput1_4.dll
       (its 1.7 GB of data is hard-linked, not copied, where the disk allows)
 
-    python -I tools/vrexhibit/prepare.py [minotaur_arcade | polybius] [the game's folder]
+  moose_life        Moose Life                              -> Museum\\vr\\moose_life
+      openvr_api.dll                 (build\\vrexhibit\\1.8: the same interfaces as Polybius; its launcher is Polybius's
+                                      dialog - the stand-in presses its "VR Mode"), xinput1_4.dll
+      (its 800 MB 001.larch hard-linked, not copied, where the disk allows)
+  txk               TxK's 2015 VR demo (Tempest\\TxK VR Demo)  -> Museum\\vr\\txk\\txk_pc\\Game
+      made by Frogacuda's TxKLauncher (--launch vr: it writes the patched copy, TxK-Stereo-Capture.exe, before it looks
+      for a headset - with none it then stops); our TxK helper (build\\tempest\\txkpc\\xinput1_3.dll) put beside it
+
+    python -I tools/vrexhibit/prepare.py [minotaur_arcade | polybius | moose_life | txk] [the game's folder]
 """
 import os, shutil, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -22,8 +30,25 @@ GAMES = {
     'polybius': dict(src='POLYBIUS', exe='Polybius.exe',
                      ours=(('vrexhibit/1.8', 'openvr_api.dll'), ('vrexhibit', 'xinput1_4.dll')),
                      skip={'openvr_api.dll.sig', 'steam_api.lib', 'steam_api64.lib'}),
+    'moose_life': dict(src='MLBeta01', exe='MooselifeGL.exe',
+                       ours=(('vrexhibit/1.8', 'openvr_api.dll'), ('vrexhibit', 'xinput1_4.dll')),
+                       skip={'openvr_api.dll.sig', 'debug_log.txt'}),
 }
 game = sys.argv[1] if len(sys.argv) > 1 else 'minotaur_arcade'
+if game == 'txk':
+    import subprocess
+    src = sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, 'Tempest', 'TxK VR Demo')
+    data = os.path.join(ROOT, 'Museum', 'vr', 'txk', 'txk_pc')
+    launcher = os.path.join(src, 'TxKLauncher.exe')
+    if not os.path.isfile(launcher): sys.exit('no TxKLauncher.exe in ' + src)
+    subprocess.run([launcher, '--launch', 'vr', '--source', src, '--data-dir', data], timeout=300)
+    exe = os.path.join(data, 'Game', 'TxK-Stereo-Capture.exe')
+    if not os.path.isfile(exe): sys.exit('TxKLauncher made no ' + exe)
+    helper = os.path.join(ROOT, 'build', 'tempest', 'txkpc', 'xinput1_3.dll')
+    if not os.path.isfile(helper): sys.exit('not built: ' + helper)
+    shutil.copy2(helper, os.path.join(data, 'Game', 'xinput1_3.dll'))
+    print("the museum's copy:", os.path.dirname(exe))
+    sys.exit(0)
 if game not in GAMES: sys.exit('which game: ' + ' | '.join(GAMES))
 G = GAMES[game]
 SRC = sys.argv[2] if len(sys.argv) > 2 else os.path.join(STEAM, G['src'])

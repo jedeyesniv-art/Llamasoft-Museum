@@ -4,8 +4,12 @@
 # (room5.gd ROOM_P), its right wall not flat but a quarter-pipe curving from the floor over to the top of the left
 # wall - a video wall showing Neon Rev's scene 25 (sedate: filmed forwards then backwards, so it loops without a
 # seam). Halfway along on the left wall a big screen plays Gridrunner Revolution. At its end a large white drum, high
-# spotlights round its sides pointing down at a white plinth - empty now: the iPad that lay on it moved to the side
-# table by Space Giraffe's sofa (owner 2026-12-17; ipad_carry.gd).
+# spotlights round its sides. ITS PLINTH IS GONE (owner 2026-12-17: the iPad moved to Space Giraffe's sofa,
+# ipad_carry.gd): THE DRUM HOUSES GOAT UP VR's TOWER - built into its wall on the left (ahead-left coming in), a
+# half-column of the game's space from the floor to the ceiling (vr_game.gd: the museum is the game's headset; the
+# tower's back half is inside the wall). It starts once the visitor is in Revolution's hall (seen through the way in),
+# off in Space Giraffe's room or the holodeck. A facing it: played. On the drum's left too (straight left coming in)
+# the corridor to the holodeck (room8.gd).
 #
 # Why a film for Neon: Neon Rev runs INSIDE the player's own Gridrunner Revolution (one game, one process, our
 # d3d9.dll) - it can't be on the curve while Revolution itself runs on the screen. So the curve is a film
@@ -28,6 +32,7 @@ const LAYER := 16                     # render layer 5 (the lights reach it too)
 const ROOM_LAYER := 512               # room6.gd's: hidden from the catwalk, but through the door
 const REV := 8                        # main.gd's Zone value
 const NEON := 7
+const HOLO := 9                       # (room8.gd: the corridor, Polybius's room, the holodeck)
 const WALL := 0.2
 const DOOR := Vector2(1.4, 2.2)       # (room6.gd's side door)
 const HALL_W := 12.0                  # 1.5 x the long room's 8 m
@@ -41,7 +46,13 @@ const OPEN := Vector2(2.6, 3.6)       # the way into the drum
 const DRUM_R := 6.5
 const DRUM_H := 11.0
 const SPOTS := 8
-const PLINTH := Vector2(0.42, 1.0)    # radius, height
+const COR := Vector2(3.0, 3.2)       # the corridor out of the drum to the holodeck (room8.gd): width, height
+const COR_A := -PI / 2.0              # its place round the drum (straight left, coming in)
+const GOAT_A := -0.61                 # Goat Up's half-column round the drum (35 degrees left of straight ahead)
+const GOAT_R := 1.9                   # its radius (the game's tower ~1.45 m: room for the goats' leaps)
+const GOAT_PANEL := 4.4               # the wall it is built into: flat, this wide
+const GOAT_LIFT := 3.1                # the game's floor this far up: the tower's foot on the drum's floor
+const GOAT_VIEW := 5.5                # played: from this far in front
 const LIGHT_UP := 2.0                 # seconds: the hall coming on
 
 const PIPE_SHADER := """shader_type spatial;
@@ -99,6 +110,10 @@ var grr_played_at := -1               # (tests: the frame it was played - grrgo'
 var spots: Array[SpotLight3D] = []
 var lamps: Array[Light3D] = []        # [light, its full energy] pairs below
 var lamp_energy: Array[float] = []
+var goat: RefCounted                  # Goat Up VR (vr_game.gd)
+var goat_at := Vector3.ZERO           # its axis on the floor (on the flat wall's line)
+var goat_out := Vector3.ZERO          # its front (into the drum)
+var goat_played := false
 var stand_at := Vector3.ZERO
 var stand_yaw := 0.0
 var prompt := ""
@@ -131,6 +146,7 @@ func setup(main_: Node, room6_: Node, ud: String, port: int) -> void:
 	drum = Vector3(hx1 + DRUM_R, 0, zd)
 	_build_hall()
 	_build_drum()
+	_build_goat(ud, port + 1)
 	visible = false
 
 
@@ -382,14 +398,17 @@ func _build_drum() -> void:
 	var white := _mat(Color(0.92, 0.92, 0.93), 0.8)
 	var floor_white := _mat(Color(0.7, 0.7, 0.72), 0.5)
 	var n := 64
-	var gap := asin((OPEN.x / 2.0 + 0.05) / DRUM_R)   # (the way in: the segments within this of -x start above it)
+	var gaps := [[PI, asin((OPEN.x / 2.0 + 0.05) / DRUM_R), OPEN.y], [COR_A, asin((COR.x / 2.0 + 0.05) / DRUM_R), COR.y]]   # (the way in, the
+	# corridor: the segments within this of their angle start above them)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in n:
 		var a0 := TAU * float(i) / n
 		var a1 := TAU * float(i + 1) / n
 		var mid := (a0 + a1) / 2.0
-		var y0 := OPEN.y if absf(angle_difference(mid, PI)) < gap else 0.0
+		var y0 := 0.0
+		for g in gaps:
+			if absf(angle_difference(mid, g[0])) < g[1]: y0 = g[2]
 		var p0 := drum + Vector3(cos(a0), 0, sin(a0)) * DRUM_R
 		var p1 := drum + Vector3(cos(a1), 0, sin(a1)) * DRUM_R
 		var nm := -Vector3(cos(mid), 0, sin(mid))
@@ -419,22 +438,12 @@ func _build_drum() -> void:
 		var z: float = zd + s * OPEN.x / 2.0
 		_slab(Vector3(hx1 - 0.01, 0, z - 0.02 + s * 0.02), Vector3(x1, OPEN.y, z + 0.02 + s * 0.02), white)
 	_slab(Vector3(hx1 - 0.01, OPEN.y, zd - OPEN.x / 2.0), Vector3(drum.x - DRUM_R + 0.3, OPEN.y + 0.04, zd + OPEN.x / 2.0), white)
-	# the plinth
-	var pl := MeshInstance3D.new()
-	var pc := CylinderMesh.new()
-	pc.top_radius = PLINTH.x
-	pc.bottom_radius = PLINTH.x
-	pc.height = PLINTH.y
-	pc.radial_segments = 48
-	pl.mesh = pc
-	pl.material_override = _mat(Color(0.95, 0.95, 0.96), 0.5)
-	pl.position = drum + Vector3(0, PLINTH.y / 2.0, 0)
-	_add(pl)
-	# the spotlights: high round the sides (none over the way in), each on the plinth's top
-	var aim := drum + Vector3(0, PLINTH.y, 0)
+	# the spotlights: high round the sides, each on the floor's middle (the plinth that was there gone)
+	var aim := drum
 	var housing := _mat(Color(0.05, 0.05, 0.06), 0.4, 0.6)
 	for i in SPOTS:
 		var a := TAU * (float(i) + 0.5) / SPOTS
+		if absf(angle_difference(a, GOAT_A)) < 0.5: continue   # (none over Goat Up's column: its light is its own)
 		var at := drum + Vector3(cos(a) * (DRUM_R - 0.5), DRUM_H - 1.0, sin(a) * (DRUM_R - 0.5))
 		var l := SpotLight3D.new()
 		l.light_color = Color(1.0, 0.97, 0.92)
@@ -459,6 +468,82 @@ func _build_drum() -> void:
 		can.rotate_object_local(Vector3.RIGHT, -PI / 2.0)   # (the can's axis along the beam)
 	# a soft fill: the white walls read
 	_lamp(_omni(drum + Vector3(0, 6.0, 0), Color(0.9, 0.92, 1.0), DRUM_R * 1.6), 0.3)
+
+
+# Goat Up VR's half-column, built into the drum's wall: a flat stretch of wall (the tower's back half is inside it),
+# the game's space in a half-cylinder before it from the floor to the ceiling.
+func _build_goat(ud: String, port: int) -> void:
+	var out := Vector3(cos(GOAT_A), 0, sin(GOAT_A))   # (from the middle to the wall)
+	var back := sqrt(DRUM_R * DRUM_R - GOAT_PANEL * GOAT_PANEL / 4.0)
+	goat_at = drum + out * back
+	goat_out = -out
+	var basis := Basis.looking_at(out, Vector3.UP)   # (+z: the column's front, into the drum)
+	# the flat wall: dark, a little proud of the drum's (its ends meet the curve)
+	var wall := MeshInstance3D.new()
+	var wb := BoxMesh.new()
+	wb.size = Vector3(GOAT_PANEL, DRUM_H, 0.1)
+	wall.mesh = wb
+	wall.material_override = _mat(Color(0.03, 0.03, 0.04), 0.6)
+	wall.transform = Transform3D(basis, goat_at + Vector3(0, DRUM_H / 2.0, 0) - goat_out * 0.06)
+	_add(wall)
+	# a thin white lip round the column's foot and head (where it meets the floor and the ceiling)
+	for y in [0.0, DRUM_H - 0.04]:
+		var lip := MeshInstance3D.new()
+		lip.mesh = _half_ring(GOAT_R, GOAT_R + 0.12, 0.04)
+		lip.material_override = _mat(Color(0.92, 0.92, 0.93), 0.5)
+		lip.transform = Transform3D(basis, goat_at + Vector3(0, y, 0))
+		_add(lip)
+	var VrGame := load("res://vr_game.gd")
+	goat = VrGame.new(main, "goatup_vr", port, ud.path_join("room7_goatup"), 1, false)
+	goat.mat.set_shader_parameter("see_through", 0.0)   # (opaque: a column of the game's night, its stars, in the wall)
+	var vol := MeshInstance3D.new()
+	vol.mesh = _half_column(GOAT_R, DRUM_H - 0.05)
+	vol.material_override = goat.mat
+	vol.transform = Transform3D(basis, goat_at + Vector3(0, 0.003, 0))
+	_add(vol)
+	vol.layers = ROOM_LAYER
+	goat.game_space = Transform3D(basis, goat_at + Vector3(0, GOAT_LIFT, 0))
+	_label("GOAT UP VR  (2018)", goat_at + goat_out * (GOAT_R + 0.35) + Vector3(0, 0.12, 0), atan2(goat_out.x, goat_out.z), 32).rotation.x = -PI / 2.0
+
+
+# A half-cylinder, its flat side on z = 0, its round side towards +z: sides, the flat back, the caps (all faces out).
+func _half_column(r: float, h: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 32
+	var tri := func(a: Vector3, b: Vector3, c: Vector3) -> void:
+		var nm := (b - a).cross(c - a).normalized()
+		for v in [a, b, c]:
+			st.set_normal(nm)
+			st.add_vertex(v)
+	for i in n:
+		var a0 := PI * float(i) / n
+		var a1 := PI * float(i + 1) / n
+		var p0 := Vector3(cos(a0) * r, 0, sin(a0) * r)
+		var p1 := Vector3(cos(a1) * r, 0, sin(a1) * r)
+		var up := Vector3(0, h, 0)
+		tri.call(p0, p0 + up, p1 + up)   # (the round side, facing out)
+		tri.call(p0, p1 + up, p1)
+		tri.call(Vector3(0, h, 0), p1 + up, p0 + up)   # (the top, facing up)
+		tri.call(Vector3.ZERO, p0, p1)   # (the foot, facing down)
+	tri.call(Vector3(-r, 0, 0), Vector3(r, h, 0), Vector3(r, 0, 0))   # (the flat back, facing -z)
+	tri.call(Vector3(-r, 0, 0), Vector3(-r, h, 0), Vector3(r, h, 0))
+	return st.commit()
+
+
+# A flat half-ring (r0..r1, its round side towards +z), t thick.
+func _half_ring(r0: float, r1: float, t: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 32
+	for i in n:
+		var a0 := PI * float(i) / n
+		var a1 := PI * float(i + 1) / n
+		var q := [Vector3(cos(a0) * r0, t, sin(a0) * r0), Vector3(cos(a0) * r1, t, sin(a0) * r1), Vector3(cos(a1) * r1, t, sin(a1) * r1), Vector3(cos(a1) * r0, t, sin(a1) * r0)]
+		for k in [0, 2, 1, 0, 3, 2]:
+			st.set_normal(Vector3.UP)
+			st.add_vertex(q[k])
+	return st.commit()
 
 
 # ------------------------------------------------------------------------------------------------- the visitor
@@ -486,7 +571,8 @@ func allowed(p: Vector3) -> bool:
 	if p.x > hx0 + 0.3 and p.x < hx1 - 0.3 and p.z > zn + 0.4 and p.z < zn + head: return true   # the hallway
 	if p.x >= hx1 - 0.45 and p.x < drum.x - DRUM_R + 0.6 and dz < OPEN.x / 2.0 - 0.3: return true # the way in
 	var r := Vector2(p.x - drum.x, p.z - drum.z).length()
-	return r < DRUM_R - 0.4 and r > PLINTH.x + 0.35                                             # the drum
+	if Vector2(p.x - goat_at.x, p.z - goat_at.z).length() < GOAT_R + 0.35: return false        # Goat Up's column
+	return r < DRUM_R - 0.4                                                                     # the drum
 
 
 func light_part(_l: Node3D) -> int:
@@ -494,10 +580,12 @@ func light_part(_l: Node3D) -> int:
 
 
 func busy() -> bool:
-	return played
+	return played or goat_played
 
 
 func pose() -> Array:
+	if goat_played:   # (before Goat Up's column, looking a little up it)
+		return [goat_at + goat_out * GOAT_VIEW + Vector3(0, main.EYE, 0), atan2(goat_out.x, goat_out.z), 0.12]
 	if played:   # (before Revolution's screen, filling SCREEN_FILL of the view)
 		var cam: Camera3D = main.camera
 		var t := tan(deg_to_rad(cam.fov) / 2.0)
@@ -517,7 +605,14 @@ func _at_screen(p: Vector3, yaw: float) -> bool:
 
 # A facing Revolution's screen: played.
 func use(p: Vector3, yaw: float, _pitch: float) -> bool:
-	if not visible or played: return false
+	if not visible or played or goat_played: return false
+	if _at_goat(p, yaw) and goat.on and goat.exhibit.taken > 0:
+		goat_played = true
+		goat.played = true
+		stand_at = main.player_pos
+		stand_yaw = main.yaw
+		main._begin_move(1.0)
+		return true
 	if _at_screen(p, yaw) and grr_ok and not grr.asleep and grr.pic_w > 0:
 		_play(true)
 		return true
@@ -527,6 +622,20 @@ func use(p: Vector3, yaw: float, _pitch: float) -> bool:
 # Revolution left: back where one stood.
 func put_down() -> void:
 	if played: _play(false)
+	if goat_played:
+		goat_played = false
+		goat.played = false
+		main.player_pos = stand_at
+		main.yaw = stand_yaw
+		main.pitch = 0.0
+		main._begin_move(1.0)
+
+
+# Facing Goat Up's column, in the drum, within reach.
+func _at_goat(p: Vector3, yaw: float) -> bool:
+	var to := Vector2(goat_at.x - p.x, goat_at.z - p.z)
+	if not in_drum(p) or to.length() > 7.5: return false
+	return absf(Vector2(-sin(yaw), -cos(yaw)).angle_to(to)) < deg_to_rad(35.0)
 
 
 func _play(on: bool) -> void:
@@ -548,9 +657,9 @@ func update(delta: float, p: Vector3, pad: Array, zone: int, fade: float) -> voi
 	frames += 1
 	_tests()
 	var here := zone == REV
-	visible = here or zone == NEON
+	visible = here or zone == NEON or zone == HOLO
 	# lit once the visitor heads this way: the sofa (or nearer the TV), or the side door; dark again from the catwalk
-	if here: lit = true
+	if here or zone == HOLO: lit = true   # (from the corridor beyond the drum too: Goat Up is seen from it)
 	elif zone == NEON and room6._in_room(p):
 		if p.z > room6._spot_z(1) - 1.0 or (p.x > room6.cx + 0.9 and absf(p.z - zd) < 2.5): lit = true
 	elif zone != NEON or p.z < room6.c1: lit = false
@@ -561,6 +670,13 @@ func update(delta: float, p: Vector3, pad: Array, zone: int, fade: float) -> voi
 	_films(e > 0.0 and visible)
 	_glow_step(delta, e)
 	_grr(delta, here and not in_drum(p), pad, fade, e)   # (owner 2026-12-16: on over the threshold, off in the drum)
+	# Goat Up: on from Revolution's hall (seen through the way in) and in the corridor beyond the drum; off in Space
+	# Giraffe's room and in the holodeck (room8.gd: its own VR games)
+	var holo: Node = main.get("room8")
+	var goat_on: bool = here or (zone == HOLO and holo != null and not holo.in_holodeck())
+	goat.fade = e
+	goat.update(delta, goat_on and (main.quit_after < 0 or main.tries.has("goat")), pad)
+	if goat_played and not goat.on: put_down()
 	_prompt(p)
 
 
@@ -624,6 +740,15 @@ func _prompt(p: Vector3) -> void:
 	if played:
 		prompt = "Gridrunner Revolution      Click the left stick (E): step back"
 		return
+	if goat_played:
+		prompt = "Goat Up VR      Click the left stick (E): step back"
+		return
+	if visible and _at_goat(p, main.yaw):
+		if goat.note != "": prompt = "Goat Up VR: " + goat.note
+		elif not goat.on: prompt = "Goat Up VR: not started in a scripted run (--x=goat starts it)" if main.quit_after >= 0 else "Goat Up VR"
+		elif goat.exhibit.taken <= 0: prompt = "Goat Up VR: starting..."
+		else: prompt = "Goat Up VR      A (E, or a click): play it"
+		return
 	if visible and grr_ok and _at_screen(p, main.yaw):
 		if not grr_allowed: prompt = "Gridrunner Revolution: not started in a scripted run (--x=grr starts it)"
 		elif grr.pic_w <= 0: prompt = "Gridrunner Revolution: starting (Steam)..."
@@ -684,9 +809,10 @@ func _grr_level() -> int:
 
 func close() -> void:
 	grr.close()
+	goat.close()
 
 
 func state_text() -> String:
 	return "room 7: lit %.2f   Neon's film %s   Revolution %s%s" % [lit_k,
 		"none yet" if neon_film == null else ("playing" if neon_film.is_playing() and not neon_film.paused else "paused"),
-		"not here" if not grr_ok else ("off" if grr.asleep else "on, %d pictures" % grr.taken), " (played)" if played else ""]
+		"not here" if not grr_ok else ("off" if grr.asleep else "on, %d pictures" % grr.taken), " (played)" if played else ""] + "   " + goat.state_text()

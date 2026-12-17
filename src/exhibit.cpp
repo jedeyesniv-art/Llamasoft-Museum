@@ -32,6 +32,10 @@ uint32_t g_seq = 0;   // the last tick's number
 const uint32_t kTickMagic = 0x4B434954;    // "TICK"
 const uint32_t kFrameMagic = 0x4D415246;   // "FRAM"
 const int kTickBytes = 32;
+const uint32_t kViewMagic = 0x57454956;    // "VIEW" (a VR game's head: 56 bytes - see View)
+const int kViewBytes = 56;
+float g_view[12] = {1, 0, 0, 0, 0, 1, 0, 1.6f, 0, 0, 1, 0};
+uint32_t g_view_seq = 0;
 
 bool SendAll(const char* p, size_t n) {
   while (n > 0) {
@@ -136,13 +140,24 @@ bool WaitTick(Tick* tick, int* missed) {
   if (!On()) return false;
   if (missed) *missed = -1;
   char b[kTickBytes];
-  do {
-    if (!RecvAll(b, kTickBytes)) { Close(); return false; }
+  bool have = false;
+  // (the ticks, the newest kept; a VIEW between them - a VR game's head, the museum's addition 2026-12-17 - kept too)
+  while (!have || Waiting() >= 4) {
+    uint32_t magic = 0;
+    if (!RecvAll(reinterpret_cast<char*>(&magic), 4)) { Close(); return false; }
+    if (magic == kViewMagic) {
+      char v[kViewBytes - 4];
+      if (!RecvAll(v, kViewBytes - 4)) { Close(); return false; }
+      std::memcpy(&g_view_seq, v, 4);
+      std::memcpy(g_view, v + 4, sizeof g_view);
+      continue;
+    }
+    if (magic != kTickMagic) { std::fprintf(stderr, "exhibit: not a tick\n"); Close(); return false; }
+    std::memcpy(b, &magic, 4);
+    if (!RecvAll(b + 4, kTickBytes - 4)) { Close(); return false; }
+    have = true;
     if (missed) ++*missed;
-  } while (Waiting() >= kTickBytes);
-  uint32_t magic = 0;
-  std::memcpy(&magic, &b[0], 4);
-  if (magic != kTickMagic) { std::fprintf(stderr, "exhibit: not a tick\n"); Close(); return false; }
+  }
   std::memcpy(&tick->seq, &b[4], 4);
   std::memcpy(&tick->hz, &b[8], 4);
   std::memcpy(&tick->buttons, &b[12], 4);
@@ -152,6 +167,11 @@ bool WaitTick(Tick* tick, int* missed) {
   tick->slot = uint8_t(b[31]);
   g_seq = tick->seq;
   return true;
+}
+
+uint32_t View(float m[12]) {
+  std::memcpy(m, g_view, sizeof g_view);
+  return g_view_seq;
 }
 
 }  // namespace exhibit

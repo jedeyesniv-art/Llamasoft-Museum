@@ -2616,3 +2616,8 @@ t2k_settings.txt); `cmd //c build.bat` from bash silently builds nothing (use Po
 - Done 2026-11-27: T3K nudge assist (a tap = one lane, hold 0.08 s to sweep; owner: "perfect"); the launcher runs
   Space Giraffe / Tempest 4000 copies from outside Steam (Amazon / GOG; untested with a real copy - wait for reports).
 - Next (PLAN.md "Native T3K: next"): general performance; the Deck still to update.
+- THE MUSEUM (the Bootleg Llamasoft Collection's addition, 2026-12-17 - not in C:\Tempest2k: keep it through a sync):
+  the helper's museum mode, TXKPC_EXHIBIT=port (+ TXKPC_VIEW=w,h,fov_y) - the VR exe as an exhibit of the museum's
+  holodeck: the bridge's TxkEyePoses / TxkTrackingState / TxkCreateHmd hooked (the museum's head and field of view),
+  the left eye's picture over the museum's link (src/exhibit.cpp, now in this build with ws2_32), its pad, its volume.
+  Without TXKPC_EXHIBIT nothing changes. docs/museum/MUSEUM.md "GOAT UP IN THE DRUM ..." has the rest.

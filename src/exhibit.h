@@ -39,5 +39,8 @@ bool SendFrame(const void* rgba, int w, int h, int pitch, uint32_t work_us, cons
 // Waits for the next tick (the newest, when several are waiting: *missed = how many were passed over).
 // False: the museum is gone.
 bool WaitTick(Tick* tick, int* missed = nullptr);
+// A VR game's head (the museum's "VIEW", 2026-12-17: the visitor's eye in the game's space - metres, y up, -z ahead):
+// the newest, as a 3 x 4 matrix by rows (rotation | position). Returns its number (0: none came yet).
+uint32_t View(float m[12]);
 
 }  // namespace exhibit

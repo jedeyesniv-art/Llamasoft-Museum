@@ -19,6 +19,11 @@
 // Tests: TXKPC_TEST="<present>:<button>[:<presents held>],..." presses pad buttons (a b x y lb rb lt rt start back ls
 // rs up down left right; stl / str the left stick left / right) at that Present count (counting the menu's frames too); TXKPC_SHOT="<present>:<file.bmp>,..."
 // saves the picture as presented then.
+// THE MUSEUM (the Bootleg Llamasoft Collection's addition, 2026-12-17 - keep it through a sync): TXKPC_EXHIBIT=port
+// makes the VR exe (TxK-Stereo-Capture.exe, run alone: the bridge's simulated headset) an exhibit of the museum's
+// holodeck (src/museum/room8.gd): the museum's head is the game's (the bridge's TxkEyePoses / TxkTrackingState), its
+// field of view the eyes' (TXKPC_VIEW=w,h,fov_y), the left eye's picture goes over the link (src/exhibit.cpp), the
+// link's pad is the game's, its volume FMOD's; the game's window off the screen; the museum gone, the game ends.
 #define NOMINMAX
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -59,6 +64,7 @@
 #include "../menu.h"
 #include "../settings.h"
 #include "../volume.h"
+#include "../../exhibit.h"   // (THE MUSEUM: the VR exe as an exhibit - see "THE MUSEUM" below)
 #include "overlay_ps.h"
 #include "overlay_vs.h"
 
@@ -123,6 +129,10 @@ const char kDefaults[] =
     "state_slot = 1\n";
 
 FILE* g_log = nullptr;
+int g_museum_port = 0;                 // THE MUSEUM: the link's port (TXKPC_EXHIBIT), 0: not an exhibit
+volatile bool g_museum_linked = false;
+float g_museum_gain = 1.0f;            // the link's volume
+exhibit::Tick g_museum_tick;           // the newest tick
 void Log(const char* fmt, ...) {
   if (!g_log) return;
   va_list ap;
@@ -341,6 +351,26 @@ bool ReadSdlPad(XINPUT_GAMEPAD* g) {
 bool ReadPad(XINPUT_STATE* st) {
   std::memset(st, 0, sizeof(*st));
   bool ok = false;
+  if (g_museum_port) {   // THE MUSEUM: its pad only (SDL's buttons, at rest unless a visitor plays)
+    static const WORD map[15] = {XINPUT_GAMEPAD_A, XINPUT_GAMEPAD_B, XINPUT_GAMEPAD_X, XINPUT_GAMEPAD_Y,
+                                 XINPUT_GAMEPAD_BACK, 0, XINPUT_GAMEPAD_START, XINPUT_GAMEPAD_LEFT_THUMB,
+                                 XINPUT_GAMEPAD_RIGHT_THUMB, XINPUT_GAMEPAD_LEFT_SHOULDER, XINPUT_GAMEPAD_RIGHT_SHOULDER,
+                                 XINPUT_GAMEPAD_DPAD_UP, XINPUT_GAMEPAD_DPAD_DOWN, XINPUT_GAMEPAD_DPAD_LEFT,
+                                 XINPUT_GAMEPAD_DPAD_RIGHT};
+    const exhibit::Tick t = g_museum_tick;
+    if (!(t.flags & 1)) return true;
+    for (int i = 0; i < 15; ++i)
+      if (t.buttons >> i & 1) st->Gamepad.wButtons |= map[i];
+    auto up = [](int16_t v) { return SHORT(v == -32768 ? 32767 : -v); };
+    st->Gamepad.sThumbLX = t.axes[0];
+    st->Gamepad.sThumbLY = up(t.axes[1]);
+    st->Gamepad.sThumbRX = t.axes[2];
+    st->Gamepad.sThumbRY = up(t.axes[3]);
+    st->Gamepad.bLeftTrigger = BYTE(std::max<int>(t.axes[4], 0) >> 7);
+    st->Gamepad.bRightTrigger = BYTE(std::max<int>(t.axes[5], 0) >> 7);
+    st->dwPacketNumber = t.seq;
+    return true;
+  }
   if (GetStateFn f = RealGetState())
     for (DWORD i = 0; i < 4 && !ok; ++i)
       if ((ok = f(i, st) == ERROR_SUCCESS)) {
@@ -2054,7 +2084,7 @@ int WINAPI HookSysCreate(void** sys) {
 float g_applied_gain = -1.f;
 void ApplyGain() {
   if (!g_fmod_system) return;
-  const float gain = volume::Gain();
+  const float gain = volume::Gain() * g_museum_gain;
   if (gain == g_applied_gain) return;
   HMODULE fmod = GetModuleHandleW(L"fmod.dll");
   auto get_master = reinterpret_cast<int(WINAPI*)(void*, void**)>(GetProcAddress(fmod, "FMOD_System_GetMasterChannelGroup"));
@@ -2834,6 +2864,205 @@ void VrDrawMenu(const VrEyeTexture* eyes) {
   Release(prev);
 }
 
+// ---- THE MUSEUM (see the top): the head, the field of view, the picture, the pacing.
+struct VrPose { float q[4]; float p[3]; };   // (the bridge's Pose: quaternion x y z w, position in metres)
+using VrEyePosesFn = void(__cdecl*)(const void*, unsigned, const float*, VrPose*, void*);
+using VrTrackingFn = void*(__cdecl*)(void*, const void*, double);
+using VrCreateHmdFn = const BYTE*(__cdecl*)(int);
+VrEyePosesFn g_real_eye_poses = nullptr;
+VrTrackingFn g_real_tracking = nullptr;
+VrCreateHmdFn g_real_create_hmd = nullptr;
+float g_museum_tan_x = 0.9f, g_museum_tan_y = 0.9f;
+HWND g_museum_front = nullptr;         // the window in front when the game started (the museum's): kept there
+
+// The museum's head (exhibit::View: rows of a 3 x 4 matrix) as the bridge's pose.
+VrPose MuseumHead() {
+  float m[12];
+  exhibit::View(m);
+  const float r00 = m[0], r01 = m[1], r02 = m[2], r10 = m[4], r11 = m[5], r12 = m[6], r20 = m[8], r21 = m[9], r22 = m[10];
+  VrPose p{};
+  const float tr = r00 + r11 + r22;
+  if (tr > 0) {
+    const float s = std::sqrt(tr + 1.0f) * 2;
+    p.q[3] = 0.25f * s, p.q[0] = (r21 - r12) / s, p.q[1] = (r02 - r20) / s, p.q[2] = (r10 - r01) / s;
+  } else if (r00 > r11 && r00 > r22) {
+    const float s = std::sqrt(1.0f + r00 - r11 - r22) * 2;
+    p.q[3] = (r21 - r12) / s, p.q[0] = 0.25f * s, p.q[1] = (r01 + r10) / s, p.q[2] = (r02 + r20) / s;
+  } else if (r11 > r22) {
+    const float s = std::sqrt(1.0f + r11 - r00 - r22) * 2;
+    p.q[3] = (r02 - r20) / s, p.q[0] = (r01 + r10) / s, p.q[1] = 0.25f * s, p.q[2] = (r12 + r21) / s;
+  } else {
+    const float s = std::sqrt(1.0f + r22 - r00 - r11) * 2;
+    p.q[3] = (r10 - r01) / s, p.q[0] = (r02 + r20) / s, p.q[1] = (r12 + r21) / s, p.q[2] = 0.25f * s;
+  }
+  p.p[0] = m[3], p.p[1] = m[7], p.p[2] = m[11];
+  return p;
+}
+
+void __cdecl HookEyePoses(const void* hmd, unsigned frame, const float* offsets, VrPose* out, void* ts) {
+  g_real_eye_poses(hmd, frame, offsets, out, ts);
+  if (!g_museum_linked) return;
+  const VrPose h = MuseumHead();
+  out[0] = out[1] = h;   // (one eye: the museum shows one picture)
+}
+
+void* __cdecl HookTracking(void* out, const void* hmd, double t) {
+  void* r = g_real_tracking(out, hmd, t);
+  if (g_museum_linked && out) {
+    const VrPose h = MuseumHead();
+    std::memcpy(out, &h, sizeof h);
+  }
+  return r;
+}
+
+// The headset's description: its fields of view the museum camera's.
+const BYTE* __cdecl HookCreateHmd(int index) {
+  const BYTE* d = g_real_create_hmd(index);
+  if (d) {
+    float* fov = reinterpret_cast<float*>(const_cast<BYTE*>(d) + 0x4c);   // (defaultFov[2], maxFov[2]: up down left right)
+    DWORD old;
+    if (VirtualProtect(fov, 64, PAGE_READWRITE, &old)) {
+      for (int i = 0; i < 4; ++i)
+        fov[i * 4 + 0] = fov[i * 4 + 1] = g_museum_tan_y, fov[i * 4 + 2] = fov[i * 4 + 3] = g_museum_tan_x;
+      VirtualProtect(fov, 64, old, &old);
+      Log("museum: the headset's view %.3f x %.3f (tangents)\n", g_museum_tan_x, g_museum_tan_y);
+    }
+  }
+  return d;
+}
+
+// The game's windows off the screen, the museum's window kept in front (the game's first minute).
+BOOL CALLBACK MuseumHideWindow(HWND w, LPARAM) {
+  DWORD pid = 0;
+  GetWindowThreadProcessId(w, &pid);
+  if (pid == GetCurrentProcessId() && IsWindowVisible(w)) {
+    RECT r;
+    GetWindowRect(w, &r);
+    if (r.left > -20000)
+      SetWindowPos(w, nullptr, -32000, -32000, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+  }
+  return TRUE;
+}
+void MuseumKeepAway() {
+  static const ULONGLONG until = GetTickCount64() + 60000;
+  if (GetTickCount64() > until) return;
+  EnumWindows(MuseumHideWindow, 0);
+  const HWND f = GetForegroundWindow();
+  DWORD pid = 0;
+  GetWindowThreadProcessId(f, &pid);
+  if (pid == GetCurrentProcessId() && g_museum_front && IsWindow(g_museum_front)) SetForegroundWindow(g_museum_front);
+}
+
+// The left eye's picture over the link.
+void MuseumSend(const VrEyeTexture* eyes) {
+  static ID3D11Texture2D* stage = nullptr;
+  static ID3D11Texture2D* resolved = nullptr;
+  static int sw = 0, sh = 0;
+  ID3D11Texture2D* tex = eyes[0].texture;
+  if (!tex || eyes[0].vw <= 0 || eyes[0].vh <= 0) return;
+  ID3D11Device* dev = nullptr;
+  tex->GetDevice(&dev);
+  ID3D11DeviceContext* ctx = nullptr;
+  dev->GetImmediateContext(&ctx);
+  D3D11_TEXTURE2D_DESC d;
+  tex->GetDesc(&d);
+  const int w = eyes[0].vw, h = eyes[0].vh;
+  if (!stage || w != sw || h != sh) {
+    Release(stage);
+    Release(resolved);
+    D3D11_TEXTURE2D_DESC sd{};
+    sd.Width = UINT(w);
+    sd.Height = UINT(h);
+    sd.MipLevels = sd.ArraySize = 1;
+    sd.Format = d.Format;
+    sd.SampleDesc = {1, 0};
+    sd.Usage = D3D11_USAGE_STAGING;
+    sd.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+    dev->CreateTexture2D(&sd, nullptr, &stage);
+    if (d.SampleDesc.Count > 1) {
+      D3D11_TEXTURE2D_DESC rd = d;
+      rd.SampleDesc = {1, 0};
+      rd.Usage = D3D11_USAGE_DEFAULT;
+      rd.BindFlags = 0;
+      rd.CPUAccessFlags = 0;
+      rd.MiscFlags = 0;
+      dev->CreateTexture2D(&rd, nullptr, &resolved);
+    }
+    sw = w, sh = h;
+    Log("museum: the eye's picture %dx%d of %ux%u, format %d, %u samples\n", w, h, d.Width, d.Height, int(d.Format),
+        d.SampleDesc.Count);
+  }
+  ID3D11Texture2D* src = tex;
+  if (d.SampleDesc.Count > 1 && resolved) {
+    ctx->ResolveSubresource(resolved, 0, tex, 0, d.Format);
+    src = resolved;
+  }
+  if (stage) {
+    const D3D11_BOX box{UINT(eyes[0].vx), UINT(eyes[0].vy), 0, UINT(eyes[0].vx + w), UINT(eyes[0].vy + h), 1};
+    ctx->CopySubresourceRegion(stage, 0, 0, 0, 0, src, 0, &box);
+    D3D11_MAPPED_SUBRESOURCE m;
+    if (SUCCEEDED(ctx->Map(stage, 0, D3D11_MAP_READ, 0, &m))) {
+      const bool bgra = d.Format == DXGI_FORMAT_B8G8R8A8_UNORM || d.Format == DXGI_FORMAT_B8G8R8A8_UNORM_SRGB;
+      if (bgra) {   // (the link's pictures are R G B A)
+        static std::vector<uint8_t> rgba;
+        rgba.resize(size_t(w) * h * 4);
+        for (int y = 0; y < h; ++y) {
+          const uint8_t* a = static_cast<const uint8_t*>(m.pData) + size_t(y) * m.RowPitch;
+          uint8_t* b = rgba.data() + size_t(y) * w * 4;
+          for (int x = 0; x < w; ++x) b[x * 4] = a[x * 4 + 2], b[x * 4 + 1] = a[x * 4 + 1], b[x * 4 + 2] = a[x * 4], b[x * 4 + 3] = 255;
+        }
+        exhibit::SendFrame(rgba.data(), w, h, w * 4, 0);
+      } else {
+        exhibit::SendFrame(m.pData, w, h, int(m.RowPitch), 0);
+      }
+      ctx->Unmap(stage, 0);
+    }
+  }
+  ctx->Release();
+  dev->Release();
+}
+
+// After each frame: the picture sent, then the museum's next tick waited for (its pace); the museum gone: the end.
+void MuseumFrame(const VrEyeTexture* eyes) {
+  if (!g_museum_linked) return;
+  MuseumKeepAway();
+  if (eyes) MuseumSend(eyes);
+  exhibit::Tick t;
+  if (!exhibit::WaitTick(&t)) {
+    Log("museum: the museum has gone - the game ends\n");
+    ExitProcess(0);
+  }
+  g_museum_tick = t;
+  g_museum_gain = t.volume / 255.0f;
+}
+
+void MuseumInstall() {
+  const char* port = std::getenv("TXKPC_EXHIBIT");
+  if (!port || std::atoi(port) <= 0) return;
+  g_museum_port = std::atoi(port);
+  g_museum_front = GetForegroundWindow();
+  int w = 0, h = 0;
+  float fov = 0;
+  if (const char* v = std::getenv("TXKPC_VIEW"); v && std::sscanf(v, "%d,%d,%f", &w, &h, &fov) == 3 && w > 0 && h > 0) {
+    g_museum_tan_y = std::tan(fov * 3.14159265f / 360.0f);
+    g_museum_tan_x = g_museum_tan_y * float(w) / float(h);
+  }
+  if (HookImport("txk_game_capture.dll", "TxkEyePoses", reinterpret_cast<void*>(&HookEyePoses), reinterpret_cast<void**>(&g_real_eye_poses)) &&
+      HookImport("txk_game_capture.dll", "TxkTrackingState", reinterpret_cast<void*>(&HookTracking), reinterpret_cast<void**>(&g_real_tracking)))
+    Log("museum: the head hooked\n");
+  else
+    Log("museum: TxkEyePoses / TxkTrackingState NOT found\n");
+  if (HookImport("txk_game_capture.dll", "TxkCreateHmd", reinterpret_cast<void*>(&HookCreateHmd), reinterpret_cast<void**>(&g_real_create_hmd)))
+    Log("museum: the headset's view hooked\n");
+  Log("museum: waiting for it on port %d\n", g_museum_port);
+  CreateThread(nullptr, 0, [](LPVOID) -> DWORD {
+    g_museum_linked = exhibit::Open(g_museum_port, 60000);
+    Log(g_museum_linked ? "museum: linked\n" : "museum: it didn't come\n");
+    if (!g_museum_linked) ExitProcess(0);
+    return 0;
+  }, nullptr, 0, nullptr);
+}
+
 void __cdecl HookSubmit(const void* hmd, const void* poses, const VrEyeTexture* eyes) {
   ++g_presents;
   static bool first = true;
@@ -2865,6 +3094,7 @@ void __cdecl HookSubmit(const void* hmd, const void* poses, const VrEyeTexture* 
     }
   }
   g_real_submit(hmd, poses, eyes);
+  if (g_museum_port) MuseumFrame(eyes);
 }
 
 void InstallVr() {
@@ -2876,6 +3106,7 @@ void InstallVr() {
   if (HookImport("txk_game_capture.dll", "TxkConfigure", reinterpret_cast<void*>(&HookConfigure),
                  reinterpret_cast<void**>(&g_real_configure)))
     Log("VR: TxkConfigure hooked\n");
+  MuseumInstall();
 }
 
 HRESULT STDMETHODCALLTYPE HookPresent(IDXGISwapChain* sc, UINT sync, UINT flags) {

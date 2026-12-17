@@ -1414,3 +1414,87 @@ Explorer pop up over the museum")
   fullscreen) and takes it back to the front if it lost it. Built (tools\gridrunner\build_grrev_helper.bat); the
   museum puts the new helper beside the game. Space Giraffe's helper not changed (no pop-up seen with it).
 - Untried: needs Revolution started through Steam - the owner's walk.
+
+## GOAT UP IN THE DRUM, THE CORRIDOR, POLYBIUS'S ROOM, THE HOLODECK (2026-12-17, owner; a block-out - room7.gd, room8.gd, vr_game.gd)
+- THE DRUM keeps its white walls and spotlights (now on the floor's middle); its plinth is gone. GOAT UP VR's TOWER is
+  built into its wall ahead-left (room7.gd GOAT_A, 35 degrees left of straight ahead coming in): a flat dark stretch of
+  wall (GOAT_PANEL 4.4 m), and before it a half-cylinder (GOAT_R 1.9 m, floor to ceiling) that shows the game's space by
+  place on the screen, opaque - a column of the game's night built into the wall, the tower's back half inside it.
+  Hidden by what is nearer (the depth-tested way), not over the floor: plan B (the floor as glass) not needed.
+  THE FOOT ON THE FLOOR: the game's space is lifted GOAT_LIFT 3.1 m - the tower's foot sits on the drum's floor
+  (seen 2026-12-17). Goat Up DOES follow the head's height (spike 5's note said not; its pictures then were the game
+  select's) - so does Gridrunner 2018.
+  ON from Revolution's hall (it is seen through the way in) and in the corridor; off in Space Giraffe's room and in
+  the holodeck. Both Steam games (Revolution, Goat Up's copy) run at once in the hall - untried with a real pad.
+  THE GAME SELECT (owner: "B on the pad starts Goat Up, A Gridrunner"): our openvr_api.dll passes the pad to the game
+  only while the tick says played - the spike's B never reached it, its later A picked Gridrunner. vr_game.gd presses
+  the pick (B) once a second from 2 s to 14 s after the first picture, sent as played. A facing the column (within
+  7.5 m): played, the view 5.5 m before it; L3 / E back.
+  Scripted (--x=warp21,goat): Goat Up picked by itself, the tower in its column, 2,862 pictures in 30 s, the museum
+  8.3 ms a frame (median). The pad itself: the owner's.
+- THE CORRIDOR (room8.gd): out of the drum on its left (straight left coming in; a second opening in the drum, COR 3 x
+  3.2 m), 24 m long, dark grey, a dim strip down its ceiling. Halfway on the right, POLYBIUS'S ROOM: black, 8 x 8 m,
+  one spotlight on a block-out cabinet facing the door (the game later - takeover_stand.gd has it). At the end a
+  SLIDING DOOR (two leaves, a green glowing frame) that opens with the visitor within 3.2 m.
+- THE HOLODECK: render layer 13 (HOLO_LAYER) - a grid of green lines on black below and above (1 m cells, fading to the
+  horizon); the door stands alone in it, the corridor through it, the grid going on behind it. From the corridor the
+  visitor's camera never draws that layer: a second camera does, shown in the open doorway (portal.gdshader, as Space
+  Giraffe's room from the catwalk); inside, the camera draws only it, and the doorway shows the corridor by a camera of
+  its own. 4 m in, A PANEL: the games as rows, the one looked at lit, A loads it; loaded, the panel hides, the pad is
+  the game's, the look (right stick) the head, L3 / E leaves it.
+  - Minotaur Rescue VR: our helper (build\mrvr\d3d9.dll); its picture fills the view. Scripted: its menu, 2,566
+    pictures in 25 s.
+  - Gridrunner 2018 VR: the same Minotaur Arcade copy as Goat Up (A picked), the museum its headset - its cylinder
+    stands on the grid 5 m off, the grid seen through the game's black. Scripted: into play by itself (the pick's A
+    presses start a game), ~80 pictures a second, 8.3 ms a frame.
+  - TxK PC VR (linked 2026-12-17, owner: "link TxK's VR to the museum next"): the demo's VR exe
+    (TxK-Stereo-Capture.exe) run alone on its bridge's simulated headset - no OpenXR runtime needed. THE COPY:
+    `python -I tools/vrexhibit/prepare.py txk` runs Frogacuda's TxKLauncher --launch vr --data-dir
+    Museum\vr\txk\txk_pc: it writes the patched copy, then stops at "no OpenXR runtime"; our helper goes beside it
+    (the museum puts its newest there at each start). THE HELPER'S MUSEUM MODE (src/tempest/txkpc, TXKPC_EXHIBIT=port,
+    TXKPC_VIEW=w,h,fov; the bridge's own TXK_CAPTURE_EYE_SIZE=WxH the eye's size): TxkEyePoses / TxkTrackingState
+    hooked - the museum's head (its VIEW, now read by the shared link: src/exhibit.cpp View()) as both eyes' pose
+    (the bridge's Pose: quaternion x y z w, metres); TxkCreateHmd hooked - the headset's view the museum camera's;
+    after each TxkSubmit the left eye's picture (a staging copy of its viewport) goes over the link, then the museum's
+    next tick is waited for; the pad the link's; the volume FMOD's master x the link's; the game's windows off the
+    screen and the museum's window kept in front for its first minute; the museum gone, the game ends.
+    In the holodeck its space's origin is the visitor's eye where they stood when it loaded, ahead where they looked;
+    its black see-through (the grid stays). Scripted (--x=warp23,holo2,holoturn): linked at once, 1920 x 1080
+    eye pictures, ~55 a second (the bridge's own 11 ms sleep per frame, and the read back); the title stands ahead in
+    the holodeck; the look turned 34 degrees left and 14 up - its world stayed put (the head works). The museum 8.3 ms
+    a frame. NOT TRIED: play (the pad - Start, the claw), its sound's level, the menu (Back) in the museum.
+  - PAUSE TO WALK ROUND IT (owner 2026-12-17: "L3 should pause the game as is and let us walk around the image and
+    look at it. Then pressing A will resume play from wherever we have set the view"): in play, L3 / E presses the
+    game's OWN pause - Y for Minotaur Arcade's engine (Gridrunner, Goat Up; Moose Life the same: its text "PRESS 'Y'
+    FOR PAUSE"), Start for TxK - and the pad is the visitor's again: they walk the holodeck, the game still drawing
+    its frozen world from wherever they are; A (E) presses it again and play goes on from there (its space stays
+    put: the head is simply elsewhere); L3 while paused leaves the game; walking out of the holodeck ends it.
+    Minotaur Rescue VR (its view follows its ship) has no such pause: L3 leaves it. TRIED FIRST: Start (not the
+    engine's pause - play went on) and a headset's pause told by our stand-in (the dashboard up, the input focus
+    taken, ShouldApplicationPause): the engine polls the events but ignores them - taken out again.
+    Scripted (--x=warp23,holo1,holopause: paused at 2600, walked 2.9 m aside, A at 3600; the game's own pictures
+    saved at 2500 / 3100 / 3500 / 4000): at 3100 and 3500 the same frozen moment (the centipede still, the sparks
+    stopped) seen from the side; at 4000 play going on. NOT TRIED: Moose Life's and TxK's pause in play (a scripted
+    run doesn't get past their titles).
+  - GRIDRUNNER CLOSER (owner 2026-12-17: "a little far back, let's bring it a lot closer on spawn"): its space now
+    starts where the visitor stands when it loads, turned to where they look (as TxK and Moose Life), its floor 1.2 m
+    up - the cylinder where the game puts it for a player in VR; it was 3 m beyond the panel. Seen: the cylinder fills
+    the middle of the view, the ship near its foot.
+  - THE GRID'S LOOK (owner 2026-12-17: "less vivid and glowing ... like the 90s holodeck, a little more muted"; "when
+    a VR game is in play ... dim the grid ... around 90%"): a muted grey-green (0.2, 0.46, 0.27; was a vivid 0.15, 1,
+    0.35 that bloomed), and at a tenth while a game is in play - then "really dim ... just a hint": 3% (fading with the game's light; Rescue, which fills the
+    view, still takes it to nothing). Seen: the empty holodeck, and Gridrunner in play over the dimmed grid.
+  - Akka Arrh, I, Robot: NO VR ON THE PC - their Steam builds (Project-A.exe, Project-I.exe) are OpenGL with no
+    OpenVR / OpenXR in them, nothing VR in their strings or data. OFF THE PANEL (owner 2026-12-17).
+  - Moose Life VR (owner 2026-12-17: "I forgot Moose Life and I believe that does have VR"): Steam 1342740, folder
+    MLBeta01, MooselifeGL.exe - 64-bit OpenGL, Polybius's engine: OpenVR 1.8's interfaces (IVRSystem_021 /
+    IVRCompositor_022 / IVRInput_007) and Polybius's launcher dialog (its template still says "Llamasoft - Polybius -
+    DEBUG TEST": Normal / VR Mode / 3DTV / Play ARCADE mode / Start FullScreen), XINPUT1_4 imported. So no new helper:
+    the 1.8 stand-in presses "VR Mode" and is its headset, our xinput1_4.dll its pad (as Polybius). The copy:
+    `python -I tools/vrexhibit/prepare.py moose_life` -> Museum\vr\moose_life (001.larch, 800 MB, hard-linked).
+    In the holodeck: vr_game.gd kind "moose", shown all round like TxK (its space where the visitor stood, its black
+    see-through). Scripted (--x=warp23,holo3): linked in ~5 s, 1920 x 1080 at ~120 a second (under 1 ms a picture),
+    its title ("SUPER MOOSE SHOOTER", two moose, its red-tiled floor) standing in the holodeck; the museum 8.3 ms a
+    frame; the game closed with the museum. NOT TRIED: play (the pad), its sound.
+- Tests: --x=warp21 (Goat Up's column), warp22 (the corridor), warp23 (the holodeck), warp24 (Polybius's room); goat
+  (Goat Up starts in a scripted run), holo0 / holo1 / holo2 / holo3 (Rescue / Gridrunner / TxK / Moose Life loaded at frame 400), holopause, holoturn, holoback, doorlook.

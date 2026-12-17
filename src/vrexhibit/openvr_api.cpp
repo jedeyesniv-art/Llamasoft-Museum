@@ -8,8 +8,8 @@
 // The link is the museum's usual one (src/exhibit.h), spoken here with Winsock (the game is not ours to build):
 //   museum -> game   "TICK" (32 bytes: the pad)   "VIEW" (56 bytes: u32 number, the head's 3 x 4 matrix - where the
 //                    eye is in the game's tracking space: metres, y up, -z ahead)
-// (Goat Up takes the head's place across the floor and its turn, NOT its height: its tower is always drawn with the
-// goat near eye level, wherever the head is said to be and whatever GetEyeToHeadTransform says - asked once.)
+// (Goat Up takes the head's place, its turn AND its height - the spike's first note said not its height, wrongly:
+// moving the game's space up lifts its tower, museum 2026-12-17. GetEyeToHeadTransform is asked once.)
 //   game -> museum   "FRAM" (src/exhibit.h's header; the picture is the LEFT eye's, both eyes being the one eye; its
 //                    "state" is the 48 bytes of the head matrix the picture was drawn for)
 // Set by the museum in the game's environment: BLC_VR_EXHIBIT=port  BLC_VR_VIEW=width,height,fov_y_degrees
@@ -463,7 +463,9 @@ struct System final : IVRSystemStubs {
     if (out && size >= sizeof name) memcpy(out, name, sizeof name);
     return sizeof name;
   }
-  bool PollNextEvent(VREvent_t*, uint32_t) override { return false; }
+  bool PollNextEvent(VREvent_t*, uint32_t) override { return false; }   // (a headset's pause - the dashboard up, the input
+  // focus taken - was tried for the museum's pause, 2026-12-17: Minotaur Arcade's engine polls but ignores it; it has
+  // its own pause, Y)
   bool IsInputAvailable() override { return true; }
   bool ShouldApplicationPause() override { return false; }
 

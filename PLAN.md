@@ -21,8 +21,10 @@ walls; block-out: Space Giraffe runs in it, its pad untried; a sofa to sit on, t
 here, Space Giraffe and Neon wait and the TV plays its film (made: tools\museum\film_sg.ps1): MUSEUM.md
 "THE SOFA, THE SIDE TABLE, THE iPAD"; the void front and back, TxK's menu theme in it; Revolution's Explorer pop-up fixed
 by reading - all the owner's to try), its dark side door to Gridrunner Revolution's hall
-(a quarter-pipe video wall - Neon Rev scene 25, filmed; its colours open - Revolution live on its screen (its helper's museum mode; tried live 2026-12-16, the pad not yet), a white drum: a spotlit
-plinth, empty now) - block-outs, 2026-12-16. Every game there has its Back menu; walking,
+(a quarter-pipe video wall - Neon Rev scene 25, filmed; its colours open - Revolution live on its screen (its helper's museum mode; tried live 2026-12-16, the pad not yet), a white drum
+with GOAT UP VR's tower built into its wall, live) -> a corridor (Polybius's dark room halfway, its cabinet a block-out)
+-> a sliding door -> THE HOLODECK (the green grid; a panel: Minotaur Rescue VR, Gridrunner 2018 VR, TxK's VR demo
+and Moose Life VR load, the last three head-tracked; Akka Arrh / I, Robot off it: no PC VR) - block-outs, 2026-12-16/17 (MUSEUM.md "GOAT UP IN THE DRUM ..."). Every game there has its Back menu; walking,
 Back / Esc = the museum's menu (warp to any room, the stands as test areas, options). Each part's write-up:
 docs/museum/MUSEUM.md.
 NEXT (owner, 2026-12-17): ALL THE TEMPESTS in the zone - built, for the owner's walk (MUSEUM.md "ALL THE TEMPESTS":
@@ -52,7 +54,7 @@ Tempest Zone - has its games, films and sound on (MUSEUM.md "THE MUSEUM IN PARTS
    by ear (rmodtracker vs the Jaguar's synth); particle trails; models (crt_tv, jaguar). Then T3K / TxK, Defender 2000
    (their links work), VLM-2 flat on a big screen.
 2. Each spike into a room: the iPad on its table with the QR display (the iOS room: "literally just an iPad on a
-   table"), the Goat Up tower, the holodeck ring, the Polybius cabinet.
+   table"), the Goat Up tower (in the drum, 2026-12-17), the holodeck (blocked out: Rescue, Gridrunner VR, TxK VR), the Polybius cabinet (its room blocked out; the game next).
 3. The Vita in the hands for TxK - done 2026-12-17 (vita.gd; on the round table by the Jaguar): the owner's pad to try.
 4. More than one big wall: main.gd is still written round one wall and one lawn.
 

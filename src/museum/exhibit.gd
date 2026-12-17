@@ -163,7 +163,14 @@ static var front_until := -1.0
 static var guards := 0                # (Steam games starting: their guards hold the window on top too)
 
 
+# Started some other way (vr_game.gd: a VR game's copy, its environment set first): called in place of the above.
+var start_fn := Callable()
+
+
 func start_process() -> void:
+	if start_fn.is_valid():
+		start_fn.call()
+		return
 	var root := ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
 	if steam_app != "":
 		var f := FileAccess.open(port_file, FileAccess.WRITE)
