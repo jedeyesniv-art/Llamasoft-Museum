@@ -1,5 +1,5 @@
-# THE INVENTORY (owner 2026-12-17): what the visitor carries - the iPad once it has been picked up off its plinth
-# (room7.gd), and the Vita for TxK (vita.gd). Walking, LB brings the Vita into the hands, RB the iPad (take(); owner
+# THE INVENTORY (owner 2026-12-17): what the visitor carries - the iPad once it has been picked up off its side
+# table by Space Giraffe's sofa (ipad_carry.gd), and the Vita for TxK (vita.gd). Walking, LB brings the Vita into the hands, RB the iPad (take(); owner
 # 2026-12-17 - Y went round them first); I on the keyboard still goes round: iPad, Vita, empty. What is carried but not in the hands shows as a small icon in the screen's bottom
 # right corner.
 #

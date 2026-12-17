@@ -1173,7 +1173,8 @@ loading went with it to its station - station.gd; the sofa, shelves, discs and t
   plinth line up. Eight spotlights high round its sides (none over the way in), narrow (5 degrees), on the plinth's
   top; the volumetric fog comes up as one walks in (main.gd _fog: white, not the Tempest Zone's purple); a soft fill
   for the walls. The plinth: a white cylinder, 1 m.
-- THE iPAD on it (spike 4 in a room: ipad.gd as the stand uses it): Gridrunner picked first. A (E, a click) facing it
+- (MOVED 2026-12-17 to Space Giraffe's room: "THE SOFA, THE SIDE TABLE, THE iPAD". The plinth stays, empty.)
+- THE iPAD that was on it (spike 4 in a room: ipad.gd as the stand uses it): Gridrunner picked first. A (E, a click) facing it
   within 1.9 m: picked up - before the eyes, the pad the iPad's once the A that raised it is let go (home screen:
   stick / d-pad, A starts, B puts it down; in a game X = Home). L3 / E: back on the plinth (a game goes on, as a pad
   put down in the hall); its game closes when the part is left. Not yet: the QR display (phone as touchscreen), its
@@ -1355,3 +1356,61 @@ floor plan only:
   (the hall's north wall) and view_106_0_-14.5_180_0 (the drum's north half): black before, the rooms after; the
   catwalk's view of the door as it was.
 
+## THE SOFA, THE SIDE TABLE, THE iPAD (2026-12-17; owner: "move ... the ipad from the cylinder room to the Space Giraffe room")
+- THE iPAD MOVED: out of room7.gd (the drum's plinth stays, empty, its spotlights on it) into its own node,
+  ipad_carry.gd (a child of main, as vita.gd is): it lies screen up on a round walnut side table at the sofa's RIGHT arm
+  (-x, the right facing the TV), its top to the TV so it reads upright from the sofa. The room is dark: a small lamp
+  over it (room6.gd table_glow: 0.35, 1.4 m, iOS's blue - a game on it, that game's colour) lights the table while it
+  lies there. Drawn on ROOM_LAYER (from the catwalk only through the doorway), on layer 1 too once picked up.
+- ONCE PICKED UP, THE VISITOR'S (owner, later that day: back on the table "is confusing"): L3 / E, Y, or B on the home
+  screen put it in the pocket (the inventory); RB brings it out; never back on the table (its lamp off for good).
+- THE SOFA ("a little nicer"): the armchair is a three-seater, 2.1 m, plum velvet (rim light), walnut feet, two seat
+  cushions, three plump back cushions (flattened capsules leaning back), rolled arms, a mustard cushion in the left
+  corner. Its eye is SPOTS[1]'s, as before (2.52 m from the glass, 1.15 high).
+- SITTING: A (E) beside the sofa sits (room6.gd sit(): free look, no walking - allowed() refuses everything; main.gd
+  _target_pose: room6.seat_pose). Sitting: A plays Space Giraffe from the sofa; RB (I) takes the iPad off the table
+  (ipad_carry.take_from_table), LB the Vita if carried; L3 gets up, back where one stood. Standing, A looking at the
+  iPad on its table (within 12 degrees, 1.9 m) picks it up.
+- A HANDHELD HERE: Neon spilled out of the iPad / the Vita for an afternoon; taken out (owner: "TouchHLE, Neon and SG
+  in the same space is too heavy"). Now, the iPad or the Vita in the hands in this room: Space Giraffe and Neon WAIT -
+  their ticks held back; each helper blocks on its next tick (src/exhibit.cpp WaitTick: no timeout), so the programs
+  cost nothing and are back at once (no Steam relaunch) - and the TV plays Museum\loops\space_giraffe.ogv, Space
+  Giraffe's attract mode (room6.gd _tv_film). Until that film is made the TV keeps Space Giraffe's last picture.
+  THE FILM: tools\museum\film_sg.ps1 (STARTS SPACE GIRAFFE THROUGH STEAM: ask the owner) - the museum in the room with
+  --x=warp16,sg,sgfilm,nointro saves every 2nd picture from 10 s on (900: 30 s) into Museum\film\space_giraffe, then
+  film.tscn --forward (new: no backwards half) writes it. Measured, the iPad held (Gridrunner): 103 fps, GPU 2.2 ms;
+  Neon's pictures stop (250 at the end vs 461 with the iPad pocketed).
+- THE TV 25% BIGGER again: 1.5625 x 0.879 m (~71"); its stand 1.8 m wide.
+- Tests: --x=warp20 (new: before the sofa, the iPad's table on the left), sofa (sat at frame 300), ipadup (sat, the
+  iPad off the table at 400; with ipadgameG, ipadviewN as before), ipaddown (L3 at 900: in the pocket, not on the
+  table), ipadstow, sgfilm (with sg). Scripted shots: warp20,nointro - no --auto-play (it seats the visitor at a hall
+  screen and the warp is lost: black shots).
+- THE FILM MADE 2026-12-17 (owner: "yes, record the Space Giraffe film"): film_sg.ps1 - 900 frames in 209 s (Steam's
+  start included), 1280 x 720, 30 s at 30 a second, 34 MB; its title screen over its Neon backgrounds, "Press A to
+  start". Seen on the TV behind the iPad held in the room (a scripted run).
+- Untried: the owner's pad (sit, RB, pocketing); Space Giraffe waiting and coming back live (Steam).
+
+## THE VOID, FRONT AND BACK, AND ITS MUSIC (2026-12-17)
+- Four Neons round the catwalk were overkill (owner): room6.gd VOID_TURNS = [PI] - the one before its eye and one
+  turned to behind; the sides gone. Seen: the catwalk looks as before ahead.
+- MUSIC (owner: "the TxK menu theme with a tiny bit of reverb"): Tempest\TxK VR Demo\Assets\sounds\tracks\cleaned\
+  TAM.ogg (Jamie Hamshere - Junosix - by its tags), looped, -10 dB, on its own bus "Void" with an AudioEffectReverb
+  (room 0.6, damping 0.5, wet 0.12, dry 1). On the catwalk and in Space Giraffe's room (the part's fade); quiet while
+  Space Giraffe is played or a handheld is held there (their own sound). Neon hears the PC, so the void moves to it.
+  WHICH TRACK IS THE MENU THEME is a guess: the beta's executable names no track for its menu; its credits roll lists
+  the level tunes, and of the four tracks it leaves out (TAM, Flossie's Frolic, the two T2K bonus remixes) TAM
+  ("Tempest Attract Music"?) is the likeliest - the owner to confirm by ear (room6.gd MUSIC). --x=nomusic: off.
+- Owed in res/credits.txt when the museum ships: the tune's composer.
+
+## REVOLUTION LEFT: EXPLORER OVER THE MUSEUM (2026-12-17; owner: "when we leave the room windows always makes Windows
+Explorer pop up over the museum")
+- Why (by reading, not yet seen): the museum lets Revolution go (exhibit.sleep: the link closed); its helper quits at
+  once (ExitProcess). Its hidden window can hold the front - its device's Reset comes after the museum's start guard
+  has ended - and Windows hands the front of a quitting program to the next window in line: an Explorer window.
+- Fixed twice over: (1) the helper (src/gridrunner/grrev/d3d9_proxy.cpp MuseumGiveFront, GRREV_MUSEUM) gives the front
+  back to the museum's window (class "Engine", title "The Llamasoft Museum...") while it is still its to give, just
+  before it quits - logged in grrev_helper.log ("the museum let go: ..."); (2) the museum (exhibit.gd STEAM_GONE,
+  front_step from main.gd) for 5 s after any Steam game is put away keeps its window on top (not in borderless
+  fullscreen) and takes it back to the front if it lost it. Built (tools\gridrunner\build_grrev_helper.bat); the
+  museum puts the new helper beside the game. Space Giraffe's helper not changed (no pop-up seen with it).
+- Untried: needs Revolution started through Steam - the owner's walk.

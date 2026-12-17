@@ -154,6 +154,13 @@ const STEAM_GUARD := 30.0
 const STEAM_AFTER := 3.0
 var guard_until := -1.0
 var guard_pics_at := -1.0
+# AND WHILE IT QUITS (owner 2026-12-17: "when we leave the room windows always makes Windows Explorer pop up over the
+# museum"): put away, a Steam game's helper ends its process at once; Windows then gives the front to the next window
+# in line - an Explorer window over the museum. For STEAM_GONE s after, the museum's window is kept on top and taken
+# back to the front (main.gd calls front_step() each frame).
+const STEAM_GONE := 5.0
+static var front_until := -1.0
+static var guards := 0                # (Steam games starting: their guards hold the window on top too)
 
 
 func start_process() -> void:
@@ -193,6 +200,11 @@ func start_process() -> void:
 # The game put away (its program closes when the link goes) and started again.
 func sleep() -> void:
 	_guard(false)
+	if steam_app != "" and not asleep:
+		front_until = Time.get_ticks_msec() / 1000.0 + STEAM_GONE
+		# (on top too - not in borderless fullscreen: switching it drew its border old-style; brought to the front only)
+		if DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_FULLSCREEN:
+			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, true)
 	asleep = true
 	connected = false
 	state = PackedByteArray()
@@ -213,11 +225,25 @@ func _guard(on: bool) -> void:
 	# (borderless fullscreen - the menu's choice - is left as it is: switching on top drew its border old-style)
 	if on and DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN: return
 	if on:
+		if guard_until < 0.0: guards += 1
 		guard_until = Time.get_ticks_msec() / 1000.0 + STEAM_GUARD
 		guard_pics_at = -1.0
 	elif guard_until < 0.0: return
-	else: guard_until = -1.0
-	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, on)
+	else:
+		guard_until = -1.0
+		guards -= 1
+	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, on or guards > 0 or front_until >= 0.0)
+
+
+# (main.gd, each frame) After a Steam game is put away: the museum's window kept in front, then left as it was.
+static func front_step() -> void:
+	if front_until < 0.0: return
+	if Time.get_ticks_msec() / 1000.0 > front_until:
+		front_until = -1.0
+		if guards <= 0 and DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_FULLSCREEN:
+			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, false)
+		return
+	if not DisplayServer.window_is_focused(): DisplayServer.window_move_to_foreground()
 
 
 func _guard_step() -> void:

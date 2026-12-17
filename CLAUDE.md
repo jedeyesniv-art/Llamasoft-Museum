@@ -131,7 +131,8 @@ Labyrinth's Llamasoft flag).
   tools/vrexhibit/prepare.py), `holodeck.bat` (takeover_stand.*: Minotaur Rescue VR, Polybius on a cabinet).
 - Tests: Godot_..._console.exe --path src/museum -- --auto-play --shot=F.png --shot-frame=N --quit-after=N
   --userdata=logs\x. Parse-check the scripts headless first: a broken script opens grey windows that never quit.
-- Owed in res/credits.txt when the museum ships: Godot, the lawn's recording (which one: the owner's call).
+- Owed in res/credits.txt when the museum ships: Godot, the lawn's recording (which one: the owner's call), the
+  void's music (TxK's TAM.ogg: Jamie Hamshere / Junosix, by its tags).
 
 ## Related projects
 C:\Gridrunner, C:\Tempest2k, C:\LlamatronRecomp, C:\Gridios, C:\Lightsynth (the originals; see the table above).

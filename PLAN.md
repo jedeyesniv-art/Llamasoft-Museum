@@ -17,9 +17,12 @@ A: our Remaster played on the floating sign; Tempest 3000 left and Tempest 4000 
 for TxK on a plinth) -> down again behind the TV: the VLM2 tunnel on T3K's music, the long room (Pocket PC Deflex / Hover Bovver 2, live), Gridrunner++'s wall
 (live; its sides slide out to 16:9 when played), the catwalk over the void (Neon
 throbbing; a beam onto the room ahead) to Space Giraffe's small room (played: Neon spills out of the TV over the
-walls; block-out: Space Giraffe runs in it, its pad untried), its dark side door to Gridrunner Revolution's hall
-(a quarter-pipe video wall - Neon Rev scene 25, filmed; its colours open - Revolution live on its screen (its helper's museum mode; tried live 2026-12-16, the pad not yet), a white drum: the iPad on a
-spotlit plinth, picked up and played) - block-outs, 2026-12-16. Every game there has its Back menu; walking,
+walls; block-out: Space Giraffe runs in it, its pad untried; a sofa to sit on, the iPad on its side table - held
+here, Space Giraffe and Neon wait and the TV plays its film (made: tools\museum\film_sg.ps1): MUSEUM.md
+"THE SOFA, THE SIDE TABLE, THE iPAD"; the void front and back, TxK's menu theme in it; Revolution's Explorer pop-up fixed
+by reading - all the owner's to try), its dark side door to Gridrunner Revolution's hall
+(a quarter-pipe video wall - Neon Rev scene 25, filmed; its colours open - Revolution live on its screen (its helper's museum mode; tried live 2026-12-16, the pad not yet), a white drum: a spotlit
+plinth, empty now) - block-outs, 2026-12-16. Every game there has its Back menu; walking,
 Back / Esc = the museum's menu (warp to any room, the stands as test areas, options). Each part's write-up:
 docs/museum/MUSEUM.md.
 NEXT (owner, 2026-12-17): ALL THE TEMPESTS in the zone - built, for the owner's walk (MUSEUM.md "ALL THE TEMPESTS":

@@ -4,8 +4,8 @@
 # (room5.gd ROOM_P), its right wall not flat but a quarter-pipe curving from the floor over to the top of the left
 # wall - a video wall showing Neon Rev's scene 25 (sedate: filmed forwards then backwards, so it loops without a
 # seam). Halfway along on the left wall a big screen plays Gridrunner Revolution. At its end a large white drum, high
-# spotlights round its sides pointing down at a white plinth: on it the iPad (ipad.gd, the museum's spike 4), to
-# pick up and play.
+# spotlights round its sides pointing down at a white plinth - empty now: the iPad that lay on it moved to the side
+# table by Space Giraffe's sofa (owner 2026-12-17; ipad_carry.gd).
 #
 # Why a film for Neon: Neon Rev runs INSIDE the player's own Gridrunner Revolution (one game, one process, our
 # d3d9.dll) - it can't be on the curve while Revolution itself runs on the screen. So the curve is a film
@@ -17,10 +17,9 @@
 # A facing its screen: played, the view before it. A scripted run (--quit-after) starts it only with --x=grr.
 #
 # Its own part of the museum (main.gd Zone REV); everything on room6.gd's ROOM_LAYER, so from the catwalk it is seen
-# only through Space Giraffe's doorway (and then its side door). Tests: --x=warp17 / warp18, revwalk, ipadup.
+# only through Space Giraffe's doorway (and then its side door). Tests: --x=warp17 / warp18, revwalk.
 extends Node3D
 
-const Ipad := preload("res://ipad.gd")
 const Exhibit := preload("res://exhibit.gd")
 const GRR_APP := "27810"
 const SCREEN_FILL := 0.92             # played: the screen this much of the view
@@ -44,7 +43,6 @@ const DRUM_H := 11.0
 const SPOTS := 8
 const PLINTH := Vector2(0.42, 1.0)    # radius, height
 const LIGHT_UP := 2.0                 # seconds: the hall coming on
-const HOLD := Vector3(0, -0.015, -0.34)   # the iPad before the eyes (ipad_stand.gd's)
 
 const PIPE_SHADER := """shader_type spatial;
 render_mode unshaded, cull_disabled;
@@ -101,27 +99,10 @@ var grr_played_at := -1               # (tests: the frame it was played - grrgo'
 var spots: Array[SpotLight3D] = []
 var lamps: Array[Light3D] = []        # [light, its full energy] pairs below
 var lamp_energy: Array[float] = []
-var ipad
-var hold := Node3D.new()
-var rest := Transform3D.IDENTITY
-var held := false
-var let_go := false
-# CARRIED (owner 2026-12-17): once picked up, the iPad is the visitor's (main.gd's inventory, inventory.gd): Y puts it
-# away - it disappears, a small iPad in the screen's corner - and Y brings it back into the hands wherever one is.
-# Put down (L3 / E) at its plinth it goes back there (no longer carried); anywhere else, away. Carried, it hangs off
-# main (this room is hidden away from it), drawn on layer 1 as well (the catwalk's view leaves ROOM_LAYER out).
-var stowed := false
-# R3 / Tab in the hands: how it is held (owner 2026-12-17) - as it was, a little closer and higher, the whole iPad the
-# view's height; turned for a landscape game a little tighter.
-const VIEWS := ["Held", "Closer", "Filling the view"]
-var view := 0
-const IPAD_KEEP := 60.0               # put down, the iPad's game stays on this long
-var ipad_idle := 0.0
 var stand_at := Vector3.ZERO
 var stand_yaw := 0.0
 var prompt := ""
 var frames := 0
-var was_b := false
 
 
 func setup(main_: Node, room6_: Node, ud: String, port: int) -> void:
@@ -150,16 +131,6 @@ func setup(main_: Node, room6_: Node, ud: String, port: int) -> void:
 	drum = Vector3(hx1 + DRUM_R, 0, zd)
 	_build_hall()
 	_build_drum()
-	add_child(hold)
-	ipad = Ipad.new()
-	hold.add_child(ipad)
-	ipad.setup(root, ud)
-	ipad.sel = 1                      # (Gridrunner picked first: Revolution's successor on the iPad)
-	ipad._place_ring()
-	_set_layers(ipad)
-	rest = Transform3D(Basis(Vector3.UP, -PI / 2.0) * Basis(Vector3.RIGHT, -PI / 2.0),
-			drum + Vector3(0, PLINTH.y + Ipad.THICK * 0.5, 0))
-	hold.transform = rest
 	visible = false
 
 
@@ -523,7 +494,7 @@ func light_part(_l: Node3D) -> int:
 
 
 func busy() -> bool:
-	return held or played
+	return played
 
 
 func pose() -> Array:
@@ -534,7 +505,7 @@ func pose() -> Array:
 		var aspect := vs.x / maxf(1.0, vs.y)
 		var d := maxf(SCREEN.y / (2.0 * SCREEN_FILL * t), SCREEN.x / (2.0 * SCREEN_FILL * t * aspect))
 		return [Vector3((hx0 + hx1) / 2.0, SCREEN_Y, zn + 0.085 + d), 0.0, 0.0]
-	return [stand_at + Vector3(0, main.EYE, 0), stand_yaw, -0.12]
+	return [stand_at + Vector3(0, main.EYE, 0), stand_yaw, 0.0]
 
 
 # Facing Revolution's screen, in the hall, within reach of it (along the hall).
@@ -544,103 +515,18 @@ func _at_screen(p: Vector3, yaw: float) -> bool:
 	return absf(Vector2(-sin(yaw), -cos(yaw)).angle_to(to)) < deg_to_rad(50.0)
 
 
-# A at the plinth, facing it: the iPad picked up; A facing Revolution's screen: played.
+# A facing Revolution's screen: played.
 func use(p: Vector3, yaw: float, _pitch: float) -> bool:
-	if not visible or held or played or stowed: return false
+	if not visible or played: return false
 	if _at_screen(p, yaw) and grr_ok and not grr.asleep and grr.pic_w > 0:
 		_play(true)
 		return true
-	if not _can_pick_up(p, yaw): return false
-	held = true
-	let_go = true
-	stand_at = p
-	stand_yaw = yaw
-	main.inventory.carry(self)
-	main._begin_move(0.6)
-	return true
+	return false
 
 
-func _can_pick_up(p: Vector3, yaw: float) -> bool:
-	if stowed or held: return false
-	var to := Vector2(drum.x - p.x, drum.z - p.z)
-	if to.length() > 1.9: return false
-	var facing := Vector2(-sin(yaw), -cos(yaw))
-	return absf(facing.angle_to(to)) < deg_to_rad(40.0)
-
-
-# Back on the plinth (a game goes on, as a pad put down in the hall); or Revolution left, back where one stood.
+# Revolution left: back where one stood.
 func put_down() -> void:
-	if played:
-		_play(false)
-		return
-	if main.zone == REV and Vector2(stand_at.x - drum.x, stand_at.z - drum.z).length() < 2.2:
-		held = false                        # (back on its plinth: no longer carried)
-		main.inventory.drop(self)
-		main._begin_move(0.6)
-	else:
-		main.inventory.put_away(self)       # (anywhere else: away)
-
-
-# The inventory's (inventory.gd): into the hands where the visitor stands - coming up from below the view.
-func inv_take_out() -> bool:
-	if played: return false
-	held = true
-	stowed = false
-	let_go = true
-	stand_at = main.player_pos
-	stand_yaw = main.yaw
-	_carry(true)
-	hold.global_transform = Transform3D(Basis(Vector3.UP, stand_yaw) * Basis(Vector3.RIGHT, -1.2),
-			stand_at + Vector3(0, main.EYE - 0.55, 0) + Basis(Vector3.UP, stand_yaw) * Vector3(0, 0, -0.3))
-	hold.visible = true
-	main._begin_move(0.6)
-	return true
-
-
-# Out of the hands, into the inventory: it disappears (a game on it goes on, unheard, as one put down: IPAD_KEEP).
-func inv_put_away() -> void:
-	held = false
-	stowed = true
-	hold.visible = false
-	main._begin_move(0.6)
-
-
-func inv_icon() -> String:
-	return "ipad"
-
-
-# R3 / Tab in the hands: the next way of holding it.
-func next_view() -> void:
-	view = (view + 1) % VIEWS.size()
-	main._say(VIEWS[view], 1.5)
-
-
-# Where it is held, in the camera's space (VIEWS): portrait, or turned for a landscape game (ipad.turn, 0..1).
-func _hold_at() -> Transform3D:
-	var lk := smoothstep(0.0, 1.0, ipad.turn)
-	match view:
-		1:
-			return Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-4)), Vector3(0, 0.01, lerpf(-0.27, -0.235, lk)))
-		2:   # (the whole iPad the view's height: its long side, or turned its short one - nearer still)
-			var t := tan(deg_to_rad((main.camera as Camera3D).fov) / 2.0)
-			var h := lerpf(Ipad.BODY.y, Ipad.BODY.x, lk)
-			return Transform3D(Basis.IDENTITY, Vector3(0, 0, -(h / 2.0) / t - Ipad.THICK))
-	return Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-8)), HOLD * Vector3(1, 1, lerpf(1.0, 0.86, lk)))
-
-
-# Carried: hung off main and drawn on layer 1 too (see `stowed`); else back in this room, its own layer.
-func _carry(on: bool) -> void:
-	if on and hold.get_parent() == self:
-		hold.reparent(main, true)
-		_carry_layers(hold, ROOM_LAYER | 1)
-	elif not on and hold.get_parent() != self:
-		hold.reparent(self, true)
-		_carry_layers(hold, ROOM_LAYER)
-
-
-func _carry_layers(n: Node, mask: int) -> void:
-	if n is VisualInstance3D and not n is Light3D: (n as VisualInstance3D).layers = mask
-	for c in n.get_children(): _carry_layers(c, mask)
+	if played: _play(false)
 
 
 func _play(on: bool) -> void:
@@ -675,39 +561,7 @@ func update(delta: float, p: Vector3, pad: Array, zone: int, fade: float) -> voi
 	_films(e > 0.0 and visible)
 	_glow_step(delta, e)
 	_grr(delta, here and not in_drum(p), pad, fade, e)   # (owner 2026-12-16: on over the threshold, off in the drum)
-	# the iPad: before the eyes when held, away (unseen) when stowed, else on its plinth
-	_carry(held or stowed)
-	# put down, its game stays on for IPAD_KEEP s, or until another game is played (owner 2026-12-16); then the home
-	# screen (the picture), waiting for a pick
-	if held or not ipad.playing(): ipad_idle = 0.0
-	else: ipad_idle += delta
-	if ipad.playing() and not held and (ipad_idle > IPAD_KEEP or _playing_elsewhere()): ipad.home()
-	var target := rest
-	if held: target = (main.camera as Camera3D).global_transform * _hold_at()
-	elif stowed: target = hold.global_transform
-	var k := 1.0 - exp(-10.0 * delta)
-	var t := hold.global_transform.interpolate_with(target, k)
-	hold.global_transform = Transform3D(t.basis.orthonormalized(), t.origin)
-	var buttons: int = pad[0]
-	if buttons == 0: let_go = false
-	var its := held and not let_go and not played
-	# B on the home screen: put it down (in a game B is the game's)
-	var b: bool = its and not ipad.playing() and (buttons & 2) != 0
-	if b and not was_b: put_down()
-	was_b = b
-	ipad.volume = 1.0 if held else 0.0 if stowed else fade
-	if visible or held or stowed: ipad.step(delta, buttons if its else 0, pad[1] if its else [0, 0, 0, 0, 0, 0], held)
 	_prompt(p)
-
-
-# Another game played in the museum (a screen, a pad, a seat) - Revolution here included.
-func _playing_elsewhere() -> bool:
-	if played: return true
-	if main.play != main.Play.NONE: return true
-	if main.vita != null and main.vita.busy(): return true
-	for r in [main.room2, main.room3, main.room4, main.room5, main.room6]:
-		if r != null and r.busy(): return true
-	return false
 
 
 # Gridrunner Revolution: on in the hall (off at once in the drum, or back in Space Giraffe's room), its pictures on the screen; played, the pad its.
@@ -775,12 +629,6 @@ func _prompt(p: Vector3) -> void:
 		elif grr.pic_w <= 0: prompt = "Gridrunner Revolution: starting (Steam)..."
 		else: prompt = "Gridrunner Revolution      A (E, or a click): play it"
 		return
-	if held:
-		var down := "put it down" if main.zone == REV and Vector2(stand_at.x - drum.x, stand_at.z - drum.z).length() < 2.2 else "put it away"
-		if ipad.playing(): prompt = "The iPad: %s      X: Home      Y (I): put it away      Click the right stick (Tab): %s      Click the left stick (E): %s" % [ipad.title(), VIEWS[(view + 1) % VIEWS.size()].to_lower(), down]
-		else: prompt = "The iPad      Stick / d-pad: pick a game      A: start      Y (I): put it away      Click the right stick (Tab): %s      B or click the left stick (E): %s" % [VIEWS[(view + 1) % VIEWS.size()].to_lower(), down]
-	elif visible and _can_pick_up(p, main.yaw):
-		prompt = "The iPad      A (E, or a click): pick it up" + ("  (%s is on)" % ipad.title() if ipad.playing() else "")
 
 
 # (main.gd's fog: the drum's beams) 0..1 by how far into the drum the visitor is.
@@ -826,23 +674,6 @@ func _tests() -> void:
 		var path: String = str(main.userdata).path_join("grr_%d.png" % frames)
 		grr.picture_image.save_png(path)
 		print("grrpics: %dx%d -> %s" % [grr.pic_w, grr.pic_h, path])
-	if (main.tries.has("ipadup") or main.tries.has("ipadstow")) and frames == 400:   # (tests: picked up at the plinth)
-		main.player_pos = drum - Vector3(1.3, 0, 0)
-		main.yaw = -PI / 2.0
-		print("ipadup: picked up %s" % str(use(main.player_pos, main.yaw, 0.0)))
-	for v in range(1, VIEWS.size()):   # (tests: --x=ipadup,ipadviewN - R3 N times at 500; with ipadgameG game G started at 450)
-		if main.tries.has("ipadview%d" % v) and frames == 500:
-			for k in v: next_view()
-			print("ipadview: %s" % VIEWS[view])
-	for g in 9:
-		if main.tries.has("ipadgame%d" % g) and frames == 450: ipad.start(g)
-	# (tests: --x=ipadstow - picked up at 400, Y at 520: away; walked back up the hall; Y at 760: in the hands there)
-	if main.tries.has("ipadstow"):
-		if frames == 520: print("ipadstow: away %s, held %s stowed %s" % [str(main.inventory.cycle()), str(held), str(stowed)])
-		if frames > 540 and frames < 700: main.player_pos = (drum - Vector3(1.3, 0, 0)).lerp(Vector3(hx0 + 3.0, 0, zd), float(frames - 540) / 160.0)
-		if frames == 640: print("ipadstow: inventory %s at %s, %d carried, in the hands %d, shown %s; prompt '%s'" % [str(main.inventory.size), str(main.inventory.position), main.inventory.items.size(), main.inventory.current, str(main.inventory.is_visible_in_tree()), main.prompt.text])
-		if frames == 760: print("ipadstow: out %s, held %s stowed %s at %s" % [str(main.inventory.cycle()), str(held), str(stowed), str(main.player_pos)])
-
 
 
 # (tests) --x=grrlevelN: the level to play (0: none)
@@ -852,12 +683,10 @@ func _grr_level() -> int:
 	return 0
 
 func close() -> void:
-	ipad.close()
 	grr.close()
 
 
 func state_text() -> String:
-	return "room 7: lit %.2f   Neon's film %s   Revolution %s%s   iPad %s%s" % [lit_k,
+	return "room 7: lit %.2f   Neon's film %s   Revolution %s%s" % [lit_k,
 		"none yet" if neon_film == null else ("playing" if neon_film.is_playing() and not neon_film.paused else "paused"),
-		"not here" if not grr_ok else ("off" if grr.asleep else "on, %d pictures" % grr.taken), " (played)" if played else "",
-		ipad.title(), " (held)" if held else ""]
+		"not here" if not grr_ok else ("off" if grr.asleep else "on, %d pictures" % grr.taken), " (played)" if played else ""]

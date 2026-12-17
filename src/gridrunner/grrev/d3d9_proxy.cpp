@@ -279,6 +279,34 @@ void MuseumHide() {
   if (IsWindowVisible(g_window)) ShowWindow(g_window, SW_HIDE);
 }
 
+// THE FRONT GIVEN BACK (2026-12-17, owner: "when we leave the room windows always makes Windows Explorer pop up over
+// the museum"): the game's hidden window can hold the front (its device's Reset, after the museum's own guard has
+// ended); quitting as the museum lets go, Windows then hands the front to the next window in line - an Explorer
+// window, over the museum. While the front is still ours, it goes back to the museum's window (Godot's class "Engine",
+// its title "The Llamasoft Museum...") first.
+BOOL CALLBACK FindMuseum(HWND w, LPARAM out) {
+  wchar_t cls[32] = {}, title[64] = {};
+  GetClassNameW(w, cls, 32);
+  GetWindowTextW(w, title, 64);
+  if (wcscmp(cls, L"Engine") == 0 && wcsncmp(title, L"The Llamasoft Museum", 20) == 0 && IsWindowVisible(w)) {
+    *reinterpret_cast<HWND*>(out) = w;
+    return FALSE;
+  }
+  return TRUE;
+}
+
+void MuseumGiveFront() {
+  HWND front = GetForegroundWindow();
+  DWORD pid = 0;
+  if (front) GetWindowThreadProcessId(front, &pid);
+  HWND museum = nullptr;
+  EnumWindows(&FindMuseum, reinterpret_cast<LPARAM>(&museum));
+  const bool ours = pid == GetCurrentProcessId();
+  const BOOL given = museum && (ours || !front) ? SetForegroundWindow(museum) : FALSE;
+  Log("the museum let go: the front %s, the museum's window %s, given back %d\n", ours ? "ours" : front ? "not ours" : "nobody's",
+      museum ? "found" : "not found", given);
+}
+
 // THE LEVEL PUT BACK (2026-12-17): Windows keeps a program's session volume between runs, so the museum's level (0
 // while the game isn't played) outlasted it - Revolution then started silent from the launcher. The level from before
 // the museum's is kept in grrev_volume.txt beside the game: put back when the museum lets the game go, or by the next
@@ -1206,6 +1234,7 @@ HRESULT STDMETHODCALLTYPE HookPresent(IDirect3DDevice9* dev, const RECT* src, co
       int missed = 0;
       if (!exhibit::WaitTick(&g_tick, &missed)) {   // (the museum has gone: so does the game, its own level back)
         PutVolumeBack();
+        MuseumGiveFront();
         ExitProcess(0);
       }
       ticks += 1 + std::max(0, missed);
