@@ -11,6 +11,12 @@
 extends Node3D
 
 const SLICES := 96                  # (the shader's N)
+# A slice zoomed in this much is gone (2026-12-17, the Tempest Zone's crash): its pixels are a fifth of the picture
+# wide by then, and past it the map's numbers run out of float precision. The effects that zoom in every frame (3-8
+# Psychedelic Vortex: x1.0-1.66 a frame) had their oldest slices zoomed ~1e12 times; bent over the dome by their
+# canvas grid, each triangle wrapped round it thousands of times - single-digit frames, a PC hard-locked in a test.
+# The dome's grid is now laid in the view instead (vlm_stack.gdshader "THE DOME'S GRID IS IN THE VIEW").
+const ZOOM_GONE := 64.0
 
 var size := Vector2(8.0, 6.0)       # the picture at the plane, metres (4:3)
 var seat := 9.0                     # the seat's distance
@@ -159,7 +165,7 @@ func feed(state: PackedByteArray) -> void:
 				if alive[i] == 0: continue
 				maps[i] = l * maps[i]
 				shades[i] += shade
-				if shades[i] <= -255: alive[i] = 0
+				if shades[i] <= -255 or absf(maps[i].determinant()) > ZOOM_GONE * ZOOM_GONE: alive[i] = 0
 		head = (head + 1) % SLICES
 		alive[head] = 1
 		maps[head] = Transform2D.IDENTITY

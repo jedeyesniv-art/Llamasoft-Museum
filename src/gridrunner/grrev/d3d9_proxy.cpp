@@ -66,6 +66,7 @@
 #include <windows.h>
 #include <d3d9.h>
 #ifdef GRREV_MUSEUM
+#include <algorithm>
 #include <ctime>
 #include <vector>
 #include "../../exhibit.h"
@@ -278,18 +279,77 @@ void MuseumHide() {
   if (IsWindowVisible(g_window)) ShowWindow(g_window, SW_HIDE);
 }
 
+// THE LEVEL PUT BACK (2026-12-17): Windows keeps a program's session volume between runs, so the museum's level (0
+// while the game isn't played) outlasted it - Revolution then started silent from the launcher. The level from before
+// the museum's is kept in grrev_volume.txt beside the game: put back when the museum lets the game go, or by the next
+// run of any kind that finds the file (the game stopped some other way). A level of 0 found there at the start is an
+// older helper's leftover: full instead.
+std::wstring VolumeFile() { return ExeDir() + L"grrev_volume.txt"; }
+
+void KeepVolume() {
+  if (FILE* f = _wfopen(VolumeFile().c_str(), L"r")) {   // (a run that never put it back: that level stands)
+    std::fclose(f);
+    return;
+  }
+  DWORD v = 0;
+  if (waveOutGetVolume(nullptr, &v) != MMSYSERR_NOERROR) return;
+  if (v == 0) v = 0xFFFFFFFF;
+  if (FILE* f = _wfopen(VolumeFile().c_str(), L"w")) {
+    std::fprintf(f, "%lu\n", static_cast<unsigned long>(v));
+    std::fclose(f);
+  }
+  Log("the museum: the game's own level %08lx kept\n", v);
+}
+
+void PutVolumeBack() {
+  FILE* f = _wfopen(VolumeFile().c_str(), L"r");
+  if (!f) return;
+  unsigned long v = 0xFFFFFFFF;
+  if (std::fscanf(f, "%lu", &v) != 1) v = 0xFFFFFFFF;
+  std::fclose(f);
+  waveOutSetVolume(nullptr, DWORD(v));
+  _wremove(VolumeFile().c_str());
+  Log("the game's own level put back: %08lx\n", v);
+}
+
 // The museum's sound level for the whole game (its session's volume).
 void MuseumVolume() {
   const int v = g_tick.volume;
   if (v == g_museum_volume) return;
+  if (g_museum_volume < 0) KeepVolume();
   g_museum_volume = v;
   const DWORD w = DWORD(v * 257);
   waveOutSetVolume(nullptr, w | (w << 16));
 }
 
-// The picture before it's presented (swap DISCARD: afterwards it's gone): the back buffer read back, sent as RGBA.
+// The picture before it's presented (swap DISCARD: afterwards it's gone): the back buffer - the game's own size -
+// shrunk on the GPU to at most 1280 x 720 (halved while over twice that: each half a 2 x 2 average, no shimmer; then
+// one smooth step), read back, sent as RGBA.
+constexpr UINT kMuseumW = 1280, kMuseumH = 720;
+
+IDirect3DSurface9* g_ms_sys = nullptr;      // (the chain: kept between frames, let go before a Reset - D3D9 refuses
+IDirect3DSurface9* g_ms_steps[8] = {};      // a Reset while render targets of our own are alive)
+int g_ms_nsteps = 0;
+UINT g_ms_bw = 0, g_ms_bh = 0;
+
+void MuseumRelease(IDirect3DSurface9*& s) {
+  if (s) s->Release();
+  s = nullptr;
+}
+
+void MuseumFree() {
+  MuseumRelease(g_ms_sys);
+  for (auto*& st : g_ms_steps) MuseumRelease(st);
+  g_ms_nsteps = 0;
+  g_ms_bw = g_ms_bh = 0;
+}
+
 void MuseumSend(IDirect3DDevice9* dev) {
-  static IDirect3DSurface9* sys = nullptr;
+  IDirect3DSurface9*& sys = g_ms_sys;
+  IDirect3DSurface9** steps = g_ms_steps;
+  int& nsteps = g_ms_nsteps;
+  UINT& bw = g_ms_bw;
+  UINT& bh = g_ms_bh;
   static UINT sw = 0, sh = 0;
   static D3DFORMAT sf = D3DFMT_UNKNOWN;
   static std::vector<uint8_t> rgba;
@@ -297,14 +357,31 @@ void MuseumSend(IDirect3DDevice9* dev) {
   if (FAILED(dev->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &bb)) || !bb) return;
   D3DSURFACE_DESC d;
   bb->GetDesc(&d);
-  if (!sys || d.Width != sw || d.Height != sh || d.Format != sf) {
-    if (sys) sys->Release();
-    sys = nullptr;
-    if (FAILED(dev->CreateOffscreenPlainSurface(d.Width, d.Height, d.Format, D3DPOOL_SYSTEMMEM, &sys, nullptr))) sys = nullptr;
-    sw = d.Width, sh = d.Height, sf = d.Format;
-    Log("the museum: pictures %ux%u fmt %d\n", sw, sh, int(sf));
+  if (!sys || d.Width != bw || d.Height != bh || d.Format != sf) {   // (the chain made again for a new size)
+    MuseumFree();
+    bw = d.Width, bh = d.Height, sf = d.Format;
+    UINT w = bw, h = bh;
+    while (w >= kMuseumW * 2 && h >= kMuseumH * 2 && nsteps < 7) {
+      w /= 2, h /= 2;
+      if (FAILED(dev->CreateRenderTarget(w, h, sf, D3DMULTISAMPLE_NONE, 0, FALSE, &steps[nsteps], nullptr))) break;
+      ++nsteps;
+    }
+    if (w > kMuseumW || h > kMuseumH) {   // (the last step: to fit 1280 x 720, its shape kept)
+      const float k = std::min(float(kMuseumW) / w, float(kMuseumH) / h);
+      w = std::max(1u, UINT(w * k + 0.5f)), h = std::max(1u, UINT(h * k + 0.5f));
+      if (SUCCEEDED(dev->CreateRenderTarget(w, h, sf, D3DMULTISAMPLE_NONE, 0, FALSE, &steps[nsteps], nullptr))) ++nsteps;
+      else w = nsteps ? w : bw, h = nsteps ? h : bh;
+    }
+    sw = w, sh = h;
+    if (FAILED(dev->CreateOffscreenPlainSurface(sw, sh, sf, D3DPOOL_SYSTEMMEM, &sys, nullptr))) sys = nullptr;
+    Log("the museum: the game draws %ux%u, pictures %ux%u (%d steps) fmt %d\n", bw, bh, sw, sh, nsteps, int(sf));
   }
-  if (sys && (sf == D3DFMT_X8R8G8B8 || sf == D3DFMT_A8R8G8B8) && SUCCEEDED(dev->GetRenderTargetData(bb, sys))) {
+  IDirect3DSurface9* from = bb;
+  for (int i = 0; i < nsteps; ++i) {
+    if (FAILED(dev->StretchRect(from, nullptr, steps[i], nullptr, D3DTEXF_LINEAR))) break;
+    from = steps[i];
+  }
+  if (sys && (sf == D3DFMT_X8R8G8B8 || sf == D3DFMT_A8R8G8B8) && SUCCEEDED(dev->GetRenderTargetData(from, sys))) {
     D3DLOCKED_RECT r;
     if (SUCCEEDED(sys->LockRect(&r, nullptr, D3DLOCK_READONLY))) {
       rgba.resize(size_t(sw) * sh * 4);
@@ -395,11 +472,12 @@ void Adjust(D3DPRESENT_PARAMETERS* p, HWND focus) {
   }
   if (g_vsync >= 0) p->PresentationInterval = g_vsync ? D3DPRESENT_INTERVAL_ONE : D3DPRESENT_INTERVAL_IMMEDIATE;
 #ifdef GRREV_MUSEUM
-  if (g_museum_port > 0) {   // (THE MUSEUM: its own size, the window hidden)
+  if (g_museum_port > 0) {   // (THE MUSEUM: the window hidden; the game's own size - MuseumSend shrinks it)
+    // (Not 1280 x 720 here any more, 2026-12-17, owner: in play "your ship, powerup sheep, shots and enemies are
+    // overbright", words and score popups not: the game sizes its point sprites in pixels for the size it asked
+    // for - the desktop's - so in a 720p picture they were 3x too big for it, piled into glow.)
     p->Windowed = TRUE;
     p->FullScreen_RefreshRateInHz = 0;
-    p->BackBufferWidth = 1280;
-    p->BackBufferHeight = 720;
     MuseumHide();
   }
 #endif
@@ -997,6 +1075,9 @@ HRESULT STDMETHODCALLTYPE HookReset(IDirect3DDevice9* dev, D3DPRESENT_PARAMETERS
   LogParams("Reset (game)", p);
   Adjust(p, nullptr);
   LogParams("Reset (used)", p);
+#ifdef GRREV_MUSEUM
+  MuseumFree();   // (THE MUSEUM: our render targets let go first, or the Reset fails)
+#endif
   const HRESULT hr = g_reset(dev, p);
   Log("Reset -> %08lx\n", hr);
   return hr;
@@ -1114,10 +1195,19 @@ HRESULT STDMETHODCALLTYPE HookPresent(IDirect3DDevice9* dev, const RECT* src, co
   }
 #ifdef GRREV_MUSEUM
   if (g_museum_port > 0 && exhibit::On()) {   // (THE MUSEUM: its tick, then the picture to it)
-    if (!exhibit::WaitTick(&g_tick)) ExitProcess(0);   // (the museum has gone: so does the game)
+    if (!exhibit::WaitTick(&g_tick)) {   // (the museum has gone: so does the game, its own level back)
+      PutVolumeBack();
+      ExitProcess(0);
+    }
     MuseumVolume();
     MuseumHide();
     MuseumSend(dev);
+  } else if (g_museum_port == 0) {   // (not the museum's: a level it left behind put back, once)
+    static bool checked = false;
+    if (!checked) {
+      checked = true;
+      PutVolumeBack();
+    }
   }
 #endif
   Cap();

@@ -22,8 +22,10 @@ walls; block-out: Space Giraffe runs in it, its pad untried), its dark side door
 spotlit plinth, picked up and played) - block-outs, 2026-12-16. Every game there has its Back menu; walking,
 Back / Esc = the museum's menu (warp to any room, the stands as test areas, options). Each part's write-up:
 docs/museum/MUSEUM.md.
-NEXT (owner, 2026-12-17): the Tempest Zone crash (left when the owner's PC crashed during its test - to look at
-again), then more iPad ideas (the drum's iPad is a special case: carrying it, the phone QR, its Back menu, ...).
+NEXT (owner, 2026-12-17): more iPad ideas (the drum's iPad is a special case: carrying it, the phone QR, its Back
+menu, ...); the T2K screens' deeper problems (then their colours: MUSEUM.md "TRUE COLOURS, TRIED AND UNDONE").
+Done 2026-12-17: the Tempest Zone crash (MUSEUM.md "THE ZONE'S CRASH"; owner: "looks good now"); Revolution's
+gameplay glow and its sound left at 0 (MUSEUM.md "REVOLUTION'S GLOWING GAMEPLAY", "THE LEVEL LEFT AT 0").
 
 ### The spikes (each a stand: a .bat at the top + a *_stand.gd; NONE HAS A PLACE IN A ROOM YET)
     1  the shared link (src/exhibit_link.h, exhibit.gd)                    done

@@ -94,6 +94,7 @@ var grr_allowed := true
 var grr_label: Label3D
 var played := false
 var grr_tried := false
+var grr_played_at := -1               # (tests: the frame it was played - grrgo's A presses count from it)
 var spots: Array[SpotLight3D] = []
 var lamps: Array[Light3D] = []        # [light, its full energy] pairs below
 var lamp_energy: Array[float] = []
@@ -640,7 +641,28 @@ func _grr(_delta: float, here: bool, pad: Array, fade: float, e: float) -> void:
 	grr.poll()
 	grr.volume = int(255.0 * fade) if played else 0
 	var still := [0, 0, 0, 0, 0, 0]
-	grr.send_tick(pad[0] if played else 0, pad[1] if played else still, played, maxf(60.0, DisplayServer.screen_get_refresh_rate()))
+	var buttons: int = pad[0] if played else 0
+	if played and (main.tries.has("grrgo") or _grr_level() > 0):   # (tests: into gameplay, past the long load; each press
+		# 2 s apart, held 0.2 s. grrgo: A eight times (level 1). grrlevelN: A five times to the level select (logo,
+		# Play Game, Press to begin ...), right N - 1 times along the sheep, A - the owner's level 5 is the last green
+		# sheep.)
+		if grr_played_at < 0: grr_played_at = frames
+		var t := frames - grr_played_at - 600
+		var hz := maxf(60.0, DisplayServer.screen_get_refresh_rate())
+		var step := int(2.0 * hz)
+		var lv := _grr_level()
+		var presses: Array[int] = []
+		if lv > 0:
+			for k in 5: presses.append(1)            # (A)
+			for k in lv - 1: presses.append(1 << 14)   # (d-pad right)
+			presses.append(1)
+		else:
+			for k in 8: presses.append(1)
+		var n := t / step if t >= 0 else -1
+		if n >= 0 and n < presses.size() and t % step < int(0.2 * hz):
+			buttons |= presses[n]
+			if t % step == 0: print("grrgo: %s at frame %d" % ["A" if presses[n] == 1 else "right", frames])
+	grr.send_tick(buttons, pad[1] if played else still, played, maxf(60.0, DisplayServer.screen_get_refresh_rate()))
 	if grr.lost:
 		grr.lost = false
 		if played: _play(false)
@@ -703,11 +725,22 @@ func _tests() -> void:
 		main.player_pos = Vector3((hx0 + hx1) / 2.0, 0, zn + 4.0)
 		main.yaw = 0.0
 		_play(true)
+	if main.tries.has("grrpics") and grr.pic_w > 0 and frames % 300 == 0:   # (tests: Revolution's own pictures as they come)
+		var path: String = str(main.userdata).path_join("grr_%d.png" % frames)
+		grr.picture_image.save_png(path)
+		print("grrpics: %dx%d -> %s" % [grr.pic_w, grr.pic_h, path])
 	if main.tries.has("ipadup") and frames == 400:   # (tests: picked up at the plinth)
 		main.player_pos = drum - Vector3(1.3, 0, 0)
 		main.yaw = -PI / 2.0
 		print("ipadup: picked up %s" % str(use(main.player_pos, main.yaw, 0.0)))
 
+
+
+# (tests) --x=grrlevelN: the level to play (0: none)
+func _grr_level() -> int:
+	for t in main.tries:
+		if str(t).begins_with("grrlevel"): return int(str(t).trim_prefix("grrlevel"))
+	return 0
 
 func close() -> void:
 	ipad.close()

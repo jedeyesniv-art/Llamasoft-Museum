@@ -30,9 +30,16 @@ static func base_dir() -> String:
 	return OS.get_executable_path().get_base_dir()
 
 
+# THE LIGHT SYNTHS KEEP THE MUSEUM'S OWN (2026-12-17): they have no saves to share, only settings - and the
+# collection's settings broke the Tempest Zone (its VLM started on the owner's last effect, 3-8, the one that brought
+# the dome down - vlm_stack.gd ZOOM_GONE), while the museum's auto changes saved over the owner's choice. So these
+# always get the museum's folder.
+const OWN_SETTINGS := ["lightsynth/vlm.exe", "lightsynth/vlm2.exe"]
+
+
 # The --userdata to give this program ("" = none: its own default).
 func _saves_arg() -> String:
-	if not shared: return "--userdata=" + userdata.replace("/", "\\")
+	if not shared or program in OWN_SETTINGS: return "--userdata=" + userdata.replace("/", "\\")
 	if LAUNCHER_SAVES.has(program):
 		var d: String = base_dir().path_join(LAUNCHER_SAVES[program])
 		DirAccess.make_dir_recursive_absolute(d)

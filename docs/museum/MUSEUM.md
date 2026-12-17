@@ -346,6 +346,26 @@ Entries are in the order they were in PLAN.md (newest work mostly first), each a
   t2k.exe's window instead crashed it on growing back - SDL's readback right after; not pursued.)
   At the stair top: median 11.1 -> 8.3 ms a frame (the test window's 120 Hz), the slowest 5% 13.4 -> 9.8 ms. Left: the
   VLM ~0.9 ms (its slices into the dome's texture). Tests: --x=climb, prof, nexttrack.
+  THE ZONE'S CRASH (2026-12-16 / 17, owner: walking across the zone, "within around 10 seconds", the VLM glitched and
+  the frame rate fell to single digits; a test of it hard-locked the owner's PC): the VLM's effect, not the zone.
+  vlm.exe read the Lightsynth Collection's vlm_settings.txt and so started on the last effect saved there, 3-8
+  Psychedelic Vortex (T2K with the owner's settings: 114 fps; only fx_bank = 2 differed). 3-8 zooms its feedback in
+  every frame (x1.0-1.66; measured headless: VLM_DEPTHLOG=1 vlm.exe --headless --set=auto_fx=0), so the dome's oldest
+  slices had been zoomed ~1e12 times (60 of 96 past 64x; a still effect such as 1-4: none). The dome bends a slice
+  by how far out it is (vlm_stack.gdshader: out_ -> theta), so each of their triangles wrapped round the sphere
+  thousands of times - 96 shells and their mirror covering the screen over and over: the GPU swamped. And the
+  museum's auto changes saved each effect back over the owner's. NOW: THE DOME'S GRID IS IN THE VIEW
+  (vlm_stack.gdshader): each slice's grid covers the part of the view it reaches (its canvas corners' box, held to
+  the view) and each point works back through the slice's map to its canvas texel - cells are never more than 1/24
+  of the view, however zoomed. (A first try held the shells at the horizon instead: the owner saw "bright exploded
+  vertices everywhere" - a zoomed cell's corners pinned to the ring, stretched across the sky. Gone.) A slice zoomed
+  past 64x is dropped (vlm_stack.gd ZOOM_GONE: past that the map runs out of float precision). vlm.exe and vlm2.exe
+  always get the museum's own folder (exhibit.gd OWN_SETTINGS); Neon reads only its own folder beside it - not
+  changed. 3-8 in the dome now: the sky a field of big yellow / pink blocks - as the flat VLM's 3-8 is (headless
+  --shot: chunky yellow and pink in its hexagon); 1-4 as before. Measured at the stair top (--x=warp8,fpslog
+  --quit-after=620; logs\zt's room4_vlm starts on 3-8, logs\zt14's on 1-4): 3-8 106-109 fps, 1-4 105-120. TESTS OF THIS:
+  keep them short (--quit-after <= 900, a timeout), and check vlm.exe / retro8.exe are gone after (they outlived the
+  test runs here).
   THE STAIRS' MUSIC (owner 2026-12-16: "one track starts ... then by the top another"): a restart always took the next
   track, so the music fading out near a quarter of the way up and coming back changed the tune. Now one track - the
   first of the sorted ones (FIRST_TRACK: rave4 - owner: "I don't like that music" of tune1, "tripping over itself"),
@@ -1036,6 +1056,32 @@ Entries are in the order they were in PLAN.md (newest work mostly first), each a
   TRIED LIVE (2026-12-16, scripted, real pads off): the port read, connected 0.5 s after start, 1280 x 720 pictures;
   the intro, then the title at a steady 60 presents/s (frame work 0.2 ms); no window seen; the game closed itself
   when the museum quit; the port file gone. Not tried: the pad (needs a real pad plugged in), B as Esc, the volume.
+  THE LEVEL LEFT AT 0 (owner 2026-12-17: Revolution from the Gridrunner Collection's launcher "had no sound"): the
+  helper sets the museum's level with waveOutSetVolume - the game's session volume, which Windows keeps per program
+  between runs (HKCU\Software\Microsoft\Internet Explorer\LowRegistry\Audio\PolicyConfig\PropertyStore: its entry
+  for GridRunnerRev_PC.exe on the HDMI output read 0.0, not muted). The museum holds it at 0 unless played, so it
+  was 0 when the game closed, and the next start of the game anywhere was silent. Now the helper keeps the level it
+  found in grrev_volume.txt beside the game (a 0 found: an older helper's leftover, full) and puts it back when the
+  museum lets the game go - or the next run of our helper that finds the file. (The Gridrunner Collection's own
+  helper doesn't know the file: one walk through the hall with ours puts the level back.)
+- TRUE COLOURS, TRIED AND UNDONE (2026-12-17): every game screen through the exact inverse of the museum's Filmic
+  tone mapping, gains 1, the glow off while a game filled the view - measured, Revolution's title then matched the
+  game's own frame within 1.3 levels (before: black 1 -> 40, middle tones +20-35). The owner: "I liked the blown out
+  8bit screens more, they had personality" - undone. The T2K screens looked good with it, but they have deeper
+  problems to look at first; redo it there then. And it never touched what the owner saw on Revolution (below).
+- REVOLUTION'S GLOWING GAMEPLAY (2026-12-17, owner: in play "your ship, powerup sheep, shots and enemies are
+  overbright"; menus, Neon scenes, words and score popups normal): the helper gave the game a 1280 x 720 picture in
+  museum mode, but the game had asked for the desktop's size (3840 x 2160) and draws its moving things as point
+  sprites sized in pixels for it - 3x too big for a 720p picture, overlapping into glow. Now the game draws at the
+  size it asked for (as from the launcher), and MuseumSend shrinks each frame on the GPU (StretchRect: halved while
+  over twice 1280 x 720 - a 2 x 2 average each - then one smooth step), reading back only 1280 x 720; the chain is let
+  go before each Reset (D3D9 refuses a Reset while our render targets live; the game resets ~10 s in). Tried live:
+  "draws 3840x2160, pictures 1280x720 (2 steps)", the Reset fine; level 1 (owner: "that looked normal this time")
+  and level 5, Arc Break (the owner's test level), played on the screen.
+  Tests: grrgo (room7.gd) - A eight times, 2 s apart, from 600 frames after it is played: past the long load and the
+  menus into level 1; grrlevelN - A five times to the level select, right N - 1 along the sheep, A (grrlevel5: the
+  last green sheep); grrpics - the game's own pictures every 300 frames. A run to level 5: --x=warp17,grr,grrplay,
+  grrlevel5,grrpics --quit-after=6000 (~50 s; Steam running).
 - The drum: radius 6.5 m, 11 m high, white; the way in (2.6 x 3.6 m) on the doors' line, so door, hall, way in and
   plinth line up. Eight spotlights high round its sides (none over the way in), narrow (5 degrees), on the plinth's
   top; the volumetric fog comes up as one walks in (main.gd _fog: white, not the Tempest Zone's purple); a soft fill

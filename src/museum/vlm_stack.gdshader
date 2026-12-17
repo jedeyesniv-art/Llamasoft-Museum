@@ -33,6 +33,7 @@ varying flat float v_shade;
 varying flat float v_fade;
 varying vec2 v_q;
 varying vec2 v_v;
+varying vec2 v_uv;                      // the canvas texel (the dome: worked back from the view)
 
 void vertex() {
 	int quad = int(UV2.x + 0.5);
@@ -48,10 +49,33 @@ void vertex() {
 	float zr = pow(max(s, 0.0005), -depth_gain) + age_step * age / seat;
 	v_q = q;
 	v_v = v;
+	v_uv = UV;
 	v_fade = smoothstep(float(N - 1), float(N - 10), age) * smoothstep(0.004, 0.02, zr);
 	if (v_layer < 0.0) {
 		VERTEX = vec3(0.0);
 	} else if (dome) {
+		// THE DOME'S GRID IS IN THE VIEW (2026-12-17): the slice's canvas grid, bent over the sphere, broke up once a
+		// slice was zoomed (a cell several views wide: triangles round the sphere, exploded). Now the grid covers the
+		// part of the view the slice reaches (its canvas corners' box, held to the view) and each point works back
+		// through the slice's map to its canvas texel - the map is affine, so the texel interpolates exactly.
+		mat2 m = mat2(vec2(xf[j], xf[j + 2]), vec2(xf[j + 1], xf[j + 3]));
+		vec2 tr = vec2(xf[j + 4], xf[j + 5]);
+		vec2 lo = vec2(1e9), hi = vec2(-1e9);
+		for (int k = 0; k < 4; k++) {
+			vec2 c = vec2(float(k & 1), float(k >> 1)) * canvas - origin;
+			vec2 cv = (m * c + tr - view.xy) / view.zw - 0.5;
+			lo = min(lo, cv);
+			hi = max(hi, cv);
+		}
+		lo = max(lo, vec2(-0.5));
+		hi = min(hi, vec2(0.5));
+		float det = m[0][0] * m[1][1] - m[1][0] * m[0][1];
+		bool none = any(greaterThanEqual(lo, hi)) || abs(det) < 1e-12;   // (nothing of it in view)
+		v = mix(lo, hi, UV);
+		q = view.xy + (v + 0.5) * view.zw;
+		v_q = q;
+		v_v = v;
+		v_uv = none ? vec2(-1.0) : (inverse(m) * (q - tr) + origin) / canvas;
 		// the picture's middle at the top; the edge of its view (the square's edge: every way out) at the horizon
 		float t = clamp((log(max(zr, 1e-4)) - dome_lo) / max(dome_hi - dome_lo, 1e-3), -0.15, 1.15);
 		float r = mix(dome_near, dome_far, t);
@@ -70,7 +94,8 @@ void vertex() {
 
 void fragment() {
 	if (v_layer < 0.0) discard;
-	vec4 t = texture(slices, vec3(UV, v_layer));
+	if (any(lessThan(v_uv, vec2(0.0))) || any(greaterThanEqual(v_uv, vec2(1.0)))) discard;   // (the dome: off its canvas)
+	vec4 t = texture(slices, vec3(v_uv, v_layer));
 	if (t.a == 0.0) discard;
 	if (clip_window && (v_q.x < window.x || v_q.y < window.y || v_q.x >= window.x + window.z || v_q.y >= window.y + window.w)) discard;
 	if (view_only && (abs(v_v.x) > 0.5 || abs(v_v.y) > 0.5)) discard;
