@@ -101,17 +101,25 @@ fs::path FromU8(const std::string& s) { return fs::path(std::u8string(s.begin(),
 
 }  // namespace
 
-fs::path LibraryRoot(const fs::path& base) {
+// The top: the launcher's folder (a play folder / release), or the repo's root (a build).
+fs::path Top(const fs::path& base) {
   const fs::path b = base.has_filename() ? base : base.parent_path();
   std::error_code ec;
   if (b.filename() == "build" && fs::exists(b.parent_path() / "CLAUDE.md", ec)) return b.parent_path();   // (a build)
   return b;
 }
 
+// The library: the repo's root in a build; library\ beside the launcher in a play folder (owner 2026-12-17: the
+// game files in one folder of their own, not among the programs).
+fs::path LibraryRoot(const fs::path& base) {
+  const fs::path t = Top(base);
+  return t == (base.has_filename() ? base : base.parent_path()) ? t / "library" : t;
+}
+
 fs::path Folder(const fs::path& base) {
   const std::string s = settings::Str("game_files", "");
   if (!s.empty()) return FromU8(s);
-  return LibraryRoot(base) / "Game Files";
+  return Top(base) / "Game Files";
 }
 
 Report Sort(const fs::path& base, const fs::path& userdata, const fs::path& folder) {
@@ -130,7 +138,7 @@ Report Sort(const fs::path& base, const fs::path& userdata, const fs::path& fold
   std::map<std::string, Cached> cache = ReadCache(cache_file), seen_cache;
   if (!fs::is_directory(folder, ec)) {
     r.no_folder = true;
-    if (folder == root / "Game Files" && fs::create_directories(folder, ec)) {   // (the first start: where to put them)
+    if (folder == Top(base) / "Game Files" && fs::create_directories(folder, ec)) {   // (the first start: where to put them)
       std::ofstream f(folder / "README.txt");
       f << "Put your game files in here - any names, any folders inside - and start the collection again\n"
            "(or choose \"Look through the game files folder now\" in its settings: Back > Game files).\n"

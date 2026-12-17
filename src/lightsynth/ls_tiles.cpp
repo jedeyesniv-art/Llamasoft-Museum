@@ -121,6 +121,8 @@ bool Have(const fs::path& base, const std::vector<std::string>& names, const std
   for (fs::path d = base; d.has_relative_path(); d = d.parent_path()) {
     dirs.push_back(d / "Lightsynth");
     for (const std::string& s : subs) dirs.push_back(d / "Lightsynth" / s);
+    dirs.push_back(d / "library" / "Lightsynth");   // (a play folder's)
+    for (const std::string& s : subs) dirs.push_back(d / "library" / "Lightsynth" / s);
     if (d == d.parent_path()) break;
   }
   for (const fs::path& d : dirs)
@@ -205,6 +207,7 @@ const std::vector<std::string>& Manual(const fs::path& base, const char* id) {
   fs::path file = base / "lightsynth" / "manuals" / (std::string(t->prog) + ".txt");
   for (fs::path d = base; !fs::exists(file, ec) && d.has_relative_path(); d = d.parent_path()) {
     file = d / "Lightsynth" / "manuals" / (std::string(t->prog) + ".txt");
+    if (!fs::exists(file, ec)) file = d / "library" / "Lightsynth" / "manuals" / (std::string(t->prog) + ".txt");
     if (d == d.parent_path()) break;
   }
   std::ifstream f(file, std::ios::binary);

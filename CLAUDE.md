@@ -1,14 +1,18 @@
-# The Bootleg Llamasoft Collection (working name)
+# The Llamasoft Museum (was "The Bootleg Llamasoft Collection", the working name)
 
 The owner's project (c:\therest, started 2026-12-06): every Llamasoft game in one place - the games no collection had,
 the other collections folded in, and tiles for the Llamasoft Steam library - with one launcher. An archival project,
-clearly not an official Llamasoft release. Name still open (wanted: complete and comprehensive, a little cheeky).
+clearly not an official Llamasoft release. NAME (owner 2026-12-17): "The Llamasoft Museum" the umbrella; the launcher
+is its Collection, the 3D walk its museum. Two editions ship: the Collection alone, and the Collection + the museum.
+Art: minimalist - our own llama on a dark orange field with scanlines (tools/steam_art.py; in the spirit of 3D
+Labyrinth's Llamasoft flag).
 - PLAN.md = where we are, what's next. READ ITS TOP FIRST. NOTES.md = findings, measurements, why things are as they
   are (incl. where every game file came from).
 
 ## The two arms
-1. THE COLLECTION - nearly finished; final polish. Open: the owner's pad tests, a launcher that checks for updates and
-   updates itself, packaging (tools/package_collection.ps1 / steam_art.py still name grios\), the name. Later: high
+1. THE COLLECTION - nearly finished; final polish. Open: packaging (tools/package_collection.ps1 -Edition collection |
+   museum: a play folder for the Deck works; the museum's Godot export and the release's notices to do), a launcher that
+   checks for updates and updates itself. Pad feel: good unless the owner says otherwise. Later: high
    scores for all / most games, Deck testing, porting (Linux, then Android; PLAN.md "Later"). Not doing: save
    import from the older collections, a flash warning (yet).
 2. THE MUSEUM - a 3D museum as a fourth way in, about half blocked out: the spikes are done and committed; the rooms

@@ -114,7 +114,7 @@ fs::path FindFirmware() {
   }
   for (fs::path d = exe; !d.empty(); d = d.parent_path()) {
     for (const char* n : names)
-      for (const char* top : {"Private", "Lightsynth"})   // (Lightsynth\: the Bootleg Llamasoft Collection's game files)
+      for (const char* top : {"Private", "Lightsynth", "library/Lightsynth"})   // (Lightsynth\: the Bootleg Llamasoft Collection's game files)
         if (fs::exists(d / top / "VLM2" / n)) return d / top / "VLM2" / n;
     if (d == d.parent_path()) break;
   }

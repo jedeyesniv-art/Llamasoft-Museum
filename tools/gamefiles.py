@@ -123,10 +123,10 @@ def read_table():
     return rows
 
 
-README = """GAME FILES FOR THE BOOTLEG LLAMASOFT COLLECTION
+README = """GAME FILES FOR THE LLAMASOFT MUSEUM
 (the ones the release can't include: games still sold, and other people's firmware)
 
-Put everything in here - folders and all, or just the files - into the "Game Files" folder beside llamasoft.exe
+Put everything in here - folders and all, or just the files - into the "Game Files" folder beside LlamasoftMuseum.exe
 (or the folder chosen in the launcher's settings: Back > Game files > Choose the game files folder). The launcher knows each file
 by its contents, whatever it is called or wherever it sits, and puts it where its game looks.
 

@@ -1,4 +1,4 @@
-# The Bootleg Llamasoft Collection - notes (findings, measurements, why things are as they are)
+# The Llamasoft Museum - notes (findings, measurements, why things are as they are)
 
 The machinery (retro8, the native machines, glide, run-ahead, the pass clock, the launcher) comes from the Gridrunner
 Collection: C:\Gridrunner\NOTES.md explains it. This file holds what is new here.
@@ -1639,6 +1639,11 @@ lwin::FindProcess skips our own process), Project-I (I, Robot); Moose Life unkno
   short last row: the last tile); held: repeats after 0.4 s, every 0.12 s. LT / RT (key V) = Grid -> List -> Strip
   (round; setting view = grid | list | strip, default grid; also in the Back menu).
 
+- 2026-12-17 (owner): the band at the bottom (InfoBand, shared with the mosaic) half its height ("dead space"):
+  BandTop = 0.868 h, title u * 1.4, the version's count beside it; a game with setup help grows the band upward over
+  the tiles. The covers come down to the band: two full rows and the top of a third (15% of a cover; the cap
+  th = (view - 2.6 gap) / 2.15), scrolled a whole row at a time (the selection's row first or second on screen).
+
 ## The mosaic and its icons (2026-12-14; launcher_view.cpp MosaicBody, tools/mosaic_icons.py, owner's idea 2)
 - Square tiles, columns = the window's shape x 5.6 (10 on 16:9), five rows on screen: 46 games at once today. Each
   tile: art\icons\<id>.png fitted with a margin (128 px or less = pixel art: scaled sharp, NEAREST; bigger = smooth),
@@ -1694,6 +1699,9 @@ lwin::FindProcess skips our own process), Project-I (I, Robot); Moose Life unkno
   runs 17 bytes above the file's addresses): Space, Z X C V, F1 and "no key". The joystick isn't read, so the d-pad
   and both sticks step the oscillators too (owner: "map to the sticks"): up 1, right 2, down 3, left 4 (retro8
   PadDirections -> kPadUp..kPadLeft in their ScreenPadFor table). Checked: each push one step.
+
+- 2026-12-17 (owner: "recentre the icons so there is good space around them"): the six rows are sized from 90% of the
+  space between the shelves (0.11 h) and the band, and centred in it - an even margin above and below.
 
 ## The filter and sort (2026-12-14; launcher.cpp install_filter_menu / reload_games, owner's pad map: Start)
 - Start (Tab on the keyboard) opens FILTER AND SORT, our menu's panel (gold): SHOW - Shelf (the LB / RB shelves),
@@ -2313,3 +2321,48 @@ everything comes from")
   sends the game its Q (it ignores WM_CLOSE): it quits in about a second.
 - Checked by script (MRVR_TEST): the ship within ~10 px of the middle flying sideways, up over a pole and on sideways
   past it; the speed cap (0.012); the menu over the game (--autostart=mino_rescue_vr --game-menu-at=12).
+
+## Packaging (2026-12-17)
+- The name (owner): THE LLAMASOFT MUSEUM - the umbrella; the launcher = its Collection, the 3D walk = its museum.
+  src/collection.h (kName, kExe = LlamasoftMuseum.exe). Two editions: `tools/package_collection.ps1 -Edition
+  collection` (C:\JohnGames\LlamasoftMuseumCollection) and `-Edition museum` (C:\JohnGames\LlamasoftMuseum; needs
+  build\museum\museum.exe - the Godot export, not made yet). -Release: dist\release\<name>\ + a dated zip, only the
+  "ship" game files; refuses owner files / other game files.
+- The play folder mirrors build\ (the launcher finds every program beside itself): the top exes, then cores system
+  roms d2k_art grpp grrev ma touchhle mrvr lightsynth tempest pcvm, less build leftovers (*.pdb *.obj *.lib *.exp
+  *.res *_test.exe), logs, every userdata\ (programs make their own), tempest\system (txk.exe links the Vita firmware
+  in from Tempest\vita_firmware at start), tempest\build_txkpc, lightsynth\Neon\game (Neon's core: taken from the
+  dashboard at start) and puae. Game files: each ONCE, a hard link to the repo's, in library\ (owner 2026-12-17: "tidy it into a library
+  folder") at the table's paths (library\Vic\, Atari\, Tempest\, Lightsynth\, Minotaur\ ...). The first version put
+  them in Game Files\ too, and at the top among the programs (Tempest\ = tempest\ on Windows): each file twice once
+  copied to the Deck, owner: "over 2gb ... messy". Game Files\ (top) is empty, for files added later; the launcher
+  sorts them into library\ (src/gamefiles.cpp: Top() = the play folder / the repo root; LibraryRoot() = Top\library
+  in a play folder, the repo root in a build). Every program looks in library\ beside its own search places (retro8
+  FindImage, llamatron / sgr / the launcher's AtariDir + SgrDirs + PcvmZip, minotaur::Dir, each Lightsynth and
+  Tempest program, tempest_tiles / ls_tiles); the repo build is unchanged. A rerun keeps the play folder's userdata
+  folders and Game Files\. Explorer counts a hard link's size at each name: on this disk the folder adds only its
+  programs. THE MUSEUM still finds its files from the repo root (exhibit.gd / main.gd / ipad.gd / room4.gd:
+  res://../..): the museum edition needs library\ there.
+- Checked from the play folder (2026-12-17, library\): 1.3 GB as copied; --sort-game-files: nothing missing; retro8
+  (VIC-20, Atari 8-bit, Spectrum), llamatron, sgr (ST, Amiga), psychedelia, vlm, vlm2, tripatron, t2k, txk each found
+  its file in library\ and ran; the smoke run (the repo build) 102 ok.
+- The play folder is synced with the Deck by Syncthing (owner 2026-12-17): a refresh deleted the whole folder and so
+  its .stfolder (Syncthing's marker; put back). package_collection.ps1 now removes only what it makes (the exes, the
+  programs' folders, art\ sounds\ steam_art\ library\ licences\ README.txt); everything else at the top stays -
+  .stfolder / .stignore / .stversions, Game Files\, userdata\ - and the userdata\ folders inside the programs'
+  folders are set aside and put back as before.
+- The Deck (owner 2026-12-17): T2K ran 4:3 - t2k_native.exe reads fullscreen from tempest\userdata\settings.txt with 0
+  as its default; the Tempest Collection's own launcher writes that file with fullscreen = 1, but folded in it never
+  runs, so a fresh play folder started T2K as its 960 x 720 window (the Deck scaled it to fit). tempest_tiles Prepare
+  now adds fullscreen = 1 when the file has no fullscreen line (a choice made with F11 is kept). Our fold's gap, not
+  the original's: nothing to port back.
+- Missed at first (owner's test: "game files needed for many games"): the launcher's own FindImage (its 8-bit tiles'
+  check, a twin of retro8's) - library\ added. llamasoft.exe --list-tiles=F now writes each tile's status (5th column:
+  "" = ready, + [missing ...]): the play folder's check - 0 not ready (an empty folder: 63 "game files needed").
+- The art: tools/steam_art.py (was Gridrunner's): our own llama (a solid silhouette, 24 x 22 cells) and 5 x 7 letters on
+  a dark orange field (170, 70, 20), each cell row with a scanline (its lower 40% at 70%) - the owner's brief: minimalist,
+  in the spirit of 3D Labyrinth's Llamasoft flag. Steam tiles, flag_1600x1000.png, res/collection.ico. --edition=
+  collection adds THE COLLECTION.
+- Open: the release's licences\ (THIRD-PARTY-NOTICES.txt is still the Gridrunner Collection's: Fuse, Virtual Jaguar,
+  Vita3K, Godot, the folds' parts to add); github_art.py / more_art.py still Gridrunner's; the museum's export (its
+  repo paths - Cippy, the artwork - packed).

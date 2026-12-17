@@ -90,6 +90,7 @@ const Game* Find(const char* id) {
 fs::path Dir(const fs::path& base) {
   std::error_code ec;
   for (fs::path p = base; !p.empty(); p = p.parent_path()) {
+    if (fs::is_directory(p / "library" / "Minotaur", ec)) return p / "library" / "Minotaur";   // (a play folder's)
     if (fs::is_directory(p / "Minotaur", ec)) return p / "Minotaur";
     if (p == p.parent_path()) break;
   }

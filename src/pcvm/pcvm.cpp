@@ -1119,7 +1119,7 @@ PTC_API int __stdcall ptc_console_pages(PTC) { return 2; }
 PTC_API PTC __stdcall ptc_console_format(PTC) { return &g_console_surface.f; }
 PTC_API const char* __stdcall ptc_console_name(PTC) { return "pcvm"; }
 PTC_API const char* __stdcall ptc_console_title(PTC) { return g_title.c_str(); }
-PTC_API const char* __stdcall ptc_console_information(PTC) { return "pcvm: the Bootleg Llamasoft Collection's OpenPTC"; }
+PTC_API const char* __stdcall ptc_console_information(PTC) { return "pcvm: the Llamasoft Museum's OpenPTC"; }
 PTC_API void* __stdcall ptc_console_lock(PTC) { return g_console_surface.px.data(); }
 PTC_API void __stdcall ptc_console_unlock(PTC) {}
 

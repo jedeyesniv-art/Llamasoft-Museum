@@ -30,7 +30,8 @@ std::string FindDisc(const std::string& given) {
   if (!given.empty()) return given;
   fs::path base(SDL_GetBasePath());
   std::vector<fs::path> dirs = {base, base / "game", fs::current_path(), fs::current_path() / "Nuance_067",
-                                base.parent_path().parent_path() / "Nuance_067", base.parent_path().parent_path().parent_path() / "Tempest"};   // (Tempest\: the Bootleg Llamasoft Collection's game files)
+                                base.parent_path().parent_path() / "Nuance_067", base.parent_path().parent_path().parent_path() / "Tempest",
+                                base.parent_path().parent_path() / "library" / "Tempest"};   // (a play folder's)   // (Tempest\: the Bootleg Llamasoft Collection's game files)
   // the compressed image (tools/t3k_compress.py) wins over an .iso / .mdf in the same folder
   for (auto& d : dirs) {
     std::error_code ec;

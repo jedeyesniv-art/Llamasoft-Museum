@@ -104,7 +104,7 @@ namespace fs = std::filesystem;
 
 namespace {
 
-const char* kDefaults = R"(# The Bootleg Llamasoft Collection - 8-bit versions (retro8.exe) settings.
+const char* kDefaults = R"(# The Llamasoft Museum - 8-bit versions (retro8.exe) settings.
 
 # 1 = start fullscreen (F11 toggles and saves it).
 fullscreen = 1
@@ -3293,7 +3293,7 @@ std::string FindImage(const std::string& given) {
   if (!given.empty()) return given;
   const fs::path base(SDL_GetBasePath());
   for (const char* file : g_ver->files)
-    for (const fs::path& d : {base / "game", base, base.parent_path().parent_path()})
+    for (const fs::path& d : {base / "game", base / "library", base, base.parent_path().parent_path()})   // (library\: a play folder's)
       if (fs::exists(d / file)) return (d / file).string();
   return {};
 }

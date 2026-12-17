@@ -447,7 +447,8 @@ std::string FindGame(const std::string& given) {
   if (!given.empty()) return given;
   const fs::path base(SDL_GetBasePath());
   const std::vector<fs::path> dirs = {base, base / "game", base.parent_path().parent_path(),
-                                     base.parent_path().parent_path().parent_path() / "Tempest"};   // (Tempest\: the Bootleg Llamasoft Collection's game files)
+                                     base.parent_path().parent_path().parent_path() / "Tempest",
+                                     base.parent_path().parent_path() / "library" / "Tempest"};   // (a play folder's)   // (Tempest\: the Bootleg Llamasoft Collection's game files)
   for (const fs::path& d : dirs) {
     std::error_code ec;
     for (auto& e : fs::directory_iterator(d, ec)) {
@@ -465,7 +466,8 @@ void PlaceFirmware(const fs::path& vita_dir) {
   const fs::path base(SDL_GetBasePath());
   fs::path src;
   for (const fs::path& d : {base / "vita_firmware", base.parent_path().parent_path() / "vita_firmware",
-                            base.parent_path().parent_path().parent_path() / "Tempest" / "vita_firmware"})   // (Tempest\: the Bootleg Llamasoft Collection's game files)
+                            base.parent_path().parent_path().parent_path() / "Tempest" / "vita_firmware",
+                            base.parent_path().parent_path() / "library" / "Tempest" / "vita_firmware"})   // (Tempest\: the Bootleg Llamasoft Collection's game files)
     if (fs::exists(d / "PSVUPDAT.PUP")) { src = d; break; }
   if (src.empty()) return;
   fs::create_directories(vita_dir);

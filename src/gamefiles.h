@@ -14,7 +14,7 @@
 
 namespace gamefiles {
 
-// Where the programs look: base (the launcher's folder), or the repo's root when base is its build\ folder.
+// Where the programs look: library\ in the launcher's folder, or the repo's root when base is its build\ folder.
 std::filesystem::path LibraryRoot(const std::filesystem::path& base);
 // The folder looked through: the setting game_files, else "Game Files" in the library's root.
 std::filesystem::path Folder(const std::filesystem::path& base);

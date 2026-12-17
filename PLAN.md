@@ -1,4 +1,4 @@
-# The Bootleg Llamasoft Collection - plan
+# The Llamasoft Museum - plan
 
 Two arms: THE COLLECTION (nearly finished: final polish, packaging) and THE MUSEUM (about half blocked out: spikes
 done, rooms being built). Findings are in NOTES.md; the museum's write-ups in docs/museum/MUSEUM.md; how things got
@@ -99,17 +99,20 @@ Minotaur, Gridrunner, Lightsynth, Tempest), the Steam tiles, Deflex / Hover Bovv
 list views with shelves, favourites, filter + sort, the credits page, the game files folder + bring-your-own tool,
 DualSense, master volume, the smoke run and the shared kit. NOTES.md has a section for each.
 
+THE NAME (owner 2026-12-17): THE LLAMASOFT MUSEUM - the launcher is its Collection, the 3D walk its museum; two
+editions ship (the Collection alone; the Collection + the museum). Pad feel: good unless the owner says otherwise.
+
 ### Next
-1. Pad tests: the owner plays as we go and reports what isn't good (no separate test pass). Still to hear on: the
-   new games' natives (Blitzkrieg, Superdeflex, Headbangers Heaven), the coverdisc's early games, Mama Llama's
-   "finally playable" set, the folds' tiles, DualSense with a real one; the owner to read res/credits.txt through.
+1. Packaging (NOTES.md "Packaging"). Done 2026-12-17: the name in the programs (src/collection.h:
+   LlamasoftMuseum.exe), the art (tools/steam_art.py: our llama on dark orange with scanlines - Steam tiles, flag,
+   res/collection.ico), tools/package_collection.ps1 -Edition collection -> C:\JohnGames\LlamasoftMuseumCollection
+   (1.3 GB; the game files once each in library\, Game Files\ empty for additions; every kind of program checked
+   from it). NEXT: the
+   owner's Deck test of that folder; the museum edition (Godot export of src/museum into build\museum\museum.exe +
+   its paths - Cippy, the artwork, the game files in library\ - packed); the release's licences\ (still Gridrunner's notices); github_art.py,
+   more_art.py; then (owner's word) the first push.
 2. A launcher that checks for updates and updates itself.
-3. Packaging: tools/package_collection.ps1 is still Gridrunner's - adapt (Gridrunner\ files, sgr.exe, grpp\, ma\,
-   grrev\ now ours; no grios\; the Atari release's Atari\ and d2k_art; play folder
-   C:\JohnGames\BootlegLlamasoftCollection; ONE bundle). Also tools/steam_art.py (still names grios\), github_art.py,
-   more_art.py, launcher_sounds.py, README / licences (rebuilt 2026-12-15). Add to Steam stays hidden until art\steam
-   exists. Then (owner's word) the first push.
-4. The name (wanted: complete and comprehensive, clearly not an official Llamasoft release).
+3. The owner's art call: the flag / tiles (art\steam\flag_1600x1000.png) - a start to build on.
 
 ### Small things open
 - Master volume misses Trip-A-Tron / Colourspace ST and Gridrunner++ (their originals' change first) and the Steam

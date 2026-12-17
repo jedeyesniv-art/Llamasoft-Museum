@@ -116,7 +116,8 @@ std::string FindRom(const std::string& given, const char* title_word) {
   // (Also the folder above the exe's: the repo root for build\t2k.exe started from the launcher.)
   std::vector<fs::path> dirs = {fs::path(SDL_GetBasePath()), fs::path(SDL_GetBasePath()) / "game",
                                 fs::current_path(), fs::path(SDL_GetBasePath()).parent_path().parent_path(),
-                                fs::path(SDL_GetBasePath()).parent_path().parent_path().parent_path() / "Tempest"};   // (Tempest\: the Bootleg Llamasoft Collection's game files)
+                                fs::path(SDL_GetBasePath()).parent_path().parent_path().parent_path() / "Tempest",
+                                fs::path(SDL_GetBasePath()).parent_path().parent_path() / "library" / "Tempest"};   // (a play folder's)   // (Tempest\: the Bootleg Llamasoft Collection's game files)
   for (auto& d : dirs) {
     std::error_code ec;
     for (auto& e : fs::directory_iterator(d, ec)) {

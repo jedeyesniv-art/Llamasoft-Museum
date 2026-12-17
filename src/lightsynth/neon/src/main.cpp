@@ -156,6 +156,7 @@ class NeonApp : public rex::ReXApp {
       dirs.push_back(dir / "Private" / "Neon");
       dirs.push_back(dir / "Lightsynth");   // (Lightsynth\: the Bootleg Llamasoft Collection's game files)
       dirs.push_back(dir / "Lightsynth" / "Neon");
+      dirs.push_back(dir / "library" / "Lightsynth" / "Neon");   // (a play folder's library)
       if (dir == dir.parent_path()) break;
     }
     if (paths.game_data_root.empty())

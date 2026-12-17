@@ -163,7 +163,7 @@ std::string FindCart(const std::string& given) {
   fs::path d(SDL_GetBasePath());
   for (int up = 0; up < 4 && !d.empty(); ++up, d = d.parent_path()) {
     for (const fs::path& p : {d / "VirtualLightMachine.jag", d / "game" / "VirtualLightMachine.jag",
-                              d / "Lightsynth" / "VirtualLightMachine.jag"})   // (the Bootleg Llamasoft Collection's)
+                              d / "Lightsynth" / "VirtualLightMachine.jag", d / "library" / "Lightsynth" / "VirtualLightMachine.jag"})   // (the Bootleg Llamasoft Collection's)
       if (fs::exists(p)) return p.string();
     if (d == d.parent_path()) break;
   }

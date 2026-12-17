@@ -1,362 +1,218 @@
-"""Steam library art for the Gridrunner Collection shortcut (GridrunnerCollection.exe added to Steam as a non-Steam game,
-the launcher's Y button), made from the launcher's covers (art\\panels\\) with their glowing edges in each game's colour,
-and the GRIDRUNNER title treatment of Gridrunner iOS's title screen (owner's pick, 2026-12-03).
+"""The Llamasoft Museum's own art (owner 2026-12-17: "quite minimalist", in the spirit of 3D Labyrinth's Llamasoft flag
+- a dark orange field, a white llama, scanlines). A fresh drawing: our own llama and lettering, drawn on a coarse
+"machine" grid and shown with a scanline in every grid row.
 
-python -I tools/steam_art.py [out dir]      (default art\\steam\\ - not in git: made from the covers)
+python -I tools/steam_art.py [out dir]      (default art\\steam\\ - not in git: made by this script)
 
   capsule_600x900.png      library grid (portrait; the Deck's main view)
   wide_capsule_920x430.png the "recent games" row
   hero_1920x620.png        the banner at the top of the game's page (no text: Steam puts the logo over it)
   logo.png                 transparent, over the hero
-  icon_256.png             the VIC-20 Gridrunner's ship
-  preview_title.png        the title alone (to look at)
+  icon_256.png             the llama on its field
+  flag_1600x1000.png       the flag itself (to look at; also the README's / a release page's picture)
+and, in the repo: res/collection.ico (the launcher's program icon: 16 / 24 / 32 / 48 / 64 / 128 / 256).
 
-The title: Gridrunner iOS (Minotaur Project Remastered) draws GRID in cyan and RUNNER in purple, chunky letters on a
-9-row grid of tall pixels (1 : 1.346), each with a yellow left edge, a yellow band through the third row and a yellow
-base. TITLE below is that grid read back from a 4K capture of its title screen (the owner's, 2026-12-01): each cell's
-centre at the measured pitch (9.87 x 13.29 px), snapped to the four colours. COLLECTION's C, O, L and T aren't in it:
-made the same way from the title's own letters (C = G without its bar; O = G's top and base, D's sides; L = U's stem,
-E's base; T = I's top bar over its stem). R as the title's last R (the first purple R read a blur pixel more).
+Edition: --edition=collection adds "THE COLLECTION" under the name (the Collection alone); the default is the plain
+name (the Collection + the museum).
 """
 import os
 import sys
 
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
-PANELS = os.path.join(ROOT, 'art', 'panels')
-SHIPS = os.path.join(ROOT, 'art', 'ships')   # each game's player ship, its own pixels (see art/ships/README.txt)
-ORDER = ['gridrunner', 'matrix', 'voidrunner', 'sgr', 'grpp', 'grrev', 'grios', 'gr2018']
-ACCENT = {'gridrunner': (90, 255, 120), 'matrix': (170, 120, 255), 'voidrunner': (255, 150, 60),
-          'sgr': (255, 220, 70), 'grpp': (255, 90, 170), 'grrev': (80, 200, 255), 'grios': (120, 255, 230),
-          'gr2018': (255, 80, 80)}   # (src/launcher_view.cpp kStyles)
 
-# The title's colours, as captured: X = the letter's own colour (cyan GRID, purple RUNNER), Y = its yellow.
-CYAN, PURPLE, YELLOW = (58, 171, 185), (136, 14, 201), (208, 186, 34)
-RED = (225, 30, 30)   # (the title screen's red text)
-PIXEL_ASPECT = 13.29 / 9.87
+FIELD = (170, 70, 20)      # the dark orange
+INK = (250, 238, 214)      # the llama and the letters: a warm white
+SCAN = 0.70                # the dark half of each grid row, as a fraction of its colour
 
-GLYPHS = {
-    'G': ['..YXXXXXXXXXX..', 'YXXXXXXXXXXXXXX', '.YYYYYYYYYYYYYY', 'YXXXX..........', 'YXXXX.YXXXXXXXX',
-          'YXXXX..YYYYXXXX', 'YXXXX......XXXX', '.YYXXXXXXXXXXYY', '...YYYYYYYYYY..'],
-    'R': ['YXXXXXXXXXXXX..', 'YXXXXXXXXXXXXXX', '.YYYYYYYYYYYYYY', 'YXXXX.....YXXXX', 'YXXXXXXXXXXXXYY',
-          'YXXXXYYXXYYYY..', 'YXXXX..YYXX....', 'YXXXX....YYXXXX', '.YYYY......YYYY'],
-    'I': ['YXXXXXXXXXXXX', 'YXXXXXXXXXXXX', '.YYYYYYYYYYYY', '....YXXXX....', '....YXXXX....', '....YXXXX....',
-          'YXXXXXXXXXXXX', 'YXXXXXXXXXXXX', '.YYYYYYYYYYYY'],
-    'D': ['YXXXXXXXXXXXX..', 'YXXXXXXXXXXXXXX', '.YYYYYYYYYYYYYY', 'YXXXX.....YXXXX', 'YXXXX.....YXXXX',
-          'YXXXX.....YXXXX', 'YXXXXXXXXXXXXXX', 'YXXXXXXXXXXXXYY', '.YYYYYYYYYYYY..'],
-    'U': ['YXXXX.....YXXXX', 'YXXXX.....YXXXX', '.YYYY......YYYY', 'YXXXX.....YXXXX', 'YXXXX.....YXXXX',
-          'YXXXX.....YXXXX', 'YXXXXXXXXXXXXXX', '.YYXXXXXXXXXXYY', '...YYYYYYYYYY..'],
-    'N': ['YXXXX.....YXXXX', 'YXXXX.....YXXXX', '.YYYY......YYYY', 'YXXXXXX...YXXXX', 'YXXXXXXXX.YXXXX',
-          'YXXXXYYXXXXXXXX', 'YXXXX..YYXXXXXX', 'YXXXX....YYXXXX', '.YYYY......YYYY'],
-    'E': ['YXXXXXXXXXXXXXX', 'YXXXXXXXXXXXXXX', '.YYYYYYYYYYYYYY', 'YXXXXXXXX......', 'YXXXXXXXX......',
-          'YXXXXYYYY......', 'YXXXXXXXXXXXXXX', 'YXXXXXXXXXXXXXX', '.YYYYYYYYYYYYYY'],
-    # made in the same construction (not in the title)
-    'C': ['..YXXXXXXXXXX..', 'YXXXXXXXXXXXXXX', '.YYYYYYYYYYYYYY', 'YXXXX..........', 'YXXXX..........',
-          'YXXXX..........', 'YXXXX..........', '.YYXXXXXXXXXXYY', '...YYYYYYYYYY..'],
-    'O': ['..YXXXXXXXXXX..', 'YXXXXXXXXXXXXXX', '.YYYYYYYYYYYYYY', 'YXXXX.....YXXXX', 'YXXXX.....YXXXX',
-          'YXXXX.....YXXXX', 'YXXXX.....YXXXX', '.YYXXXXXXXXXXYY', '...YYYYYYYYYY..'],
-    'L': ['YXXXX..........', 'YXXXX..........', '.YYYY..........', 'YXXXX..........', 'YXXXX..........',
-          'YXXXX..........', 'YXXXXXXXXXXXXXX', 'YXXXXXXXXXXXXXX', '.YYYYYYYYYYYYYY'],
-    'T': ['YXXXXXXXXXXXX', 'YXXXXXXXXXXXX', '.YYYYYYYYYYYY', '....YXXXX....', '....YXXXX....', '....YXXXX....',
-          '....YXXXX....', '....YXXXX....', '.....YYYY....'],
+# Our llama, standing, facing right (X = ink). 24 x 22 cells.
+LLAMA = [
+    '..................X.X...',
+    '..................XXX...',
+    '.................XXXXX..',
+    '.................XXXXXXX',
+    '.................XXXX...',
+    '.................XXX....',
+    '.................XXX....',
+    '.................XXX....',
+    '.................XXX....',
+    '.................XXX....',
+    '.XX..............XXX....',
+    '..XXXXXXXXXXXXXXXXXX....',
+    '..XXXXXXXXXXXXXXXXXX....',
+    '...XXXXXXXXXXXXXXXXX....',
+    '...XXXXXXXXXXXXXXXX.....',
+    '....XXXXXXXXXXXXXX......',
+    '....XX.XX.....XX.XX.....',
+    '....XX.XX.....XX.XX.....',
+    '....XX.XX.....XX.XX.....',
+    '....XX.XX.....XX.XX.....',
+    '....XX.XX.....XX.XX.....',
+    '...XXX.XXX...XXX.XXX....',
+]
+
+# Our letters: 5 x 7, square-cornered.
+FONT = {
+    'A': ['.XXX.', 'X...X', 'X...X', 'XXXXX', 'X...X', 'X...X', 'X...X'],
+    'C': ['.XXXX', 'X....', 'X....', 'X....', 'X....', 'X....', '.XXXX'],
+    'E': ['XXXXX', 'X....', 'X....', 'XXXX.', 'X....', 'X....', 'XXXXX'],
+    'F': ['XXXXX', 'X....', 'X....', 'XXXX.', 'X....', 'X....', 'X....'],
+    'H': ['X...X', 'X...X', 'X...X', 'XXXXX', 'X...X', 'X...X', 'X...X'],
+    'I': ['XXXXX', '..X..', '..X..', '..X..', '..X..', '..X..', 'XXXXX'],
+    'L': ['X....', 'X....', 'X....', 'X....', 'X....', 'X....', 'XXXXX'],
+    'M': ['X...X', 'XX.XX', 'X.X.X', 'X.X.X', 'X...X', 'X...X', 'X...X'],
+    'N': ['X...X', 'XX..X', 'X.X.X', 'X..XX', 'X...X', 'X...X', 'X...X'],
+    'O': ['.XXX.', 'X...X', 'X...X', 'X...X', 'X...X', 'X...X', '.XXX.'],
+    'S': ['.XXXX', 'X....', 'X....', '.XXX.', '....X', '....X', 'XXXX.'],
+    'T': ['XXXXX', '..X..', '..X..', '..X..', '..X..', '..X..', '..X..'],
+    'U': ['X...X', 'X...X', 'X...X', 'X...X', 'X...X', 'X...X', '.XXX.'],
+    ' ': ['...'] * 7,
 }
-LETTER_GAP, WORD_GAP = 1, 4   # cells (as the title: GRID and RUNNER 4 apart)
 
 
-def word_cells(parts):
-    """[(text, colour), ...] -> a list of 9 rows of (colour or None) cells."""
-    rows = [[] for _ in range(9)]
-    for n, (text, col) in enumerate(parts):
-        if n:
-            for r in rows:
-                r.extend([None] * WORD_GAP)
-        for i, ch in enumerate(text):
-            if i:
-                for r in rows:
-                    r.extend([None] * LETTER_GAP)
-            for r, line in zip(rows, GLYPHS[ch]):
-                r.extend({'X': col, 'Y': YELLOW, '.': None}[c] for c in line)
+def text_cells(s, gap=1):
+    rows = [''] * 7
+    for i, ch in enumerate(s):
+        g = FONT[ch]
+        for r in range(7):
+            rows[r] += g[r] + ('.' * gap if i < len(s) - 1 else '')
     return rows
 
 
-def render_cells(rows, unit):
-    """Cells as crisp blocks: unit px wide, unit x PIXEL_ASPECT tall (RGBA, transparent around)."""
-    cols = len(rows[0])
-    ys = [round(r * unit * PIXEL_ASPECT) for r in range(len(rows) + 1)]
-    xs = [round(c * unit) for c in range(cols + 1)]
-    img = Image.new('RGBA', (xs[-1], ys[-1]), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    for r, row in enumerate(rows):
-        for c, col in enumerate(row):
-            if col:
-                d.rectangle([xs[c], ys[r], xs[c + 1] - 1, ys[r + 1] - 1], fill=col + (255,))
-    return img
+class Grid:
+    """A coarse canvas of cells: None = the field (or clear), else ink."""
+
+    def __init__(self, w, h):
+        self.w, self.h = w, h
+        self.cells = [[False] * w for _ in range(h)]
+
+    def put(self, sprite, x, y, k=1):
+        for r, line in enumerate(sprite):
+            for c, ch in enumerate(line):
+                if ch == 'X':
+                    for dy in range(k):
+                        for dx in range(k):
+                            yy, xx = y + r * k + dy, x + c * k + dx
+                            if 0 <= yy < self.h and 0 <= xx < self.w:
+                                self.cells[yy][xx] = True
+
+    def put_centred(self, sprite, cx, y, k=1):
+        self.put(sprite, cx - len(sprite[0]) * k // 2, y, k)
+
+    def render(self, px, field=True, out_w=None, out_h=None):
+        """Each cell px x px; the lower part of each cell row dimmed (the scanline). field=False: clear background."""
+        W, H = self.w * px, self.h * px
+        img = Image.new('RGBA', (W, H), FIELD + (255,) if field else (0, 0, 0, 0))
+        pix = img.load()
+        dark_from = max(1, round(px * 0.6))
+        for y in range(H):
+            dim = (y % px) >= dark_from
+            cy = y // px
+            for x in range(W):
+                if self.cells[cy][x // px]:
+                    c = INK
+                elif field:
+                    c = FIELD
+                else:
+                    continue
+                if dim:
+                    c = tuple(int(v * SCAN) for v in c)
+                pix[x, y] = c + (255,)
+        if out_w and (out_w, out_h) != (W, H):   # centre on a field of the exact size (cells stay square)
+            full = Image.new('RGBA', (out_w, out_h), (0, 0, 0, 0))
+            if field:
+                full = Grid.field(out_w, out_h, px)
+            full.alpha_composite(img, ((out_w - W) // 2, (out_h - H) // 2))
+            img = full
+        return img
+
+    @staticmethod
+    def field(w, h, px):
+        img = Image.new('RGBA', (w, h), FIELD + (255,))
+        dark = tuple(int(v * SCAN) for v in FIELD) + (255,)
+        dark_from = max(1, round(px * 0.6))
+        for y in range(h):
+            if (y % px) >= dark_from:
+                img.paste(dark, (0, y, w, y + 1))
+        return img
 
 
-def title(width, collection=RED, sub=0.56, gap=0.9):
-    """GRIDRUNNER (the iOS title) with COLLECTION under it, sub x its size, `width` px wide; transparent."""
-    top = word_cells([('GRID', CYAN), ('RUNNER', PURPLE)])
-    bot = word_cells([('COLLECTION', collection)])
-    unit = width / len(top[0])
-    a = render_cells(top, unit)
-    b = render_cells(bot, unit * sub)
-    g = round(unit * PIXEL_ASPECT * gap)
-    img = Image.new('RGBA', (a.width, a.height + g + b.height), (0, 0, 0, 0))
-    img.alpha_composite(a, (0, 0))
-    img.alpha_composite(b, ((a.width - b.width) // 2, a.height + g))
-    return img
+def lockup(edition, k_llama=2):
+    """The llama over the name: cell rows, centred on a common axis. Returns (sprites with offsets, w, h)."""
+    name = [text_cells('LLAMASOFT'), text_cells('MUSEUM')]
+    sub = text_cells('THE COLLECTION') if edition == 'collection' else None
+    return name, sub
 
 
-def with_shadow(img, r):
-    """A soft black shadow around (legible over any picture)."""
-    pad = r * 3
-    out = Image.new('RGBA', (img.width + 2 * pad, img.height + 2 * pad), (0, 0, 0, 0))
-    a = Image.new('L', out.size, 0)
-    a.paste(img.getchannel('A'), (pad, pad))
-    a = a.filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(r)).point(lambda v: min(255, int(v * 1.6)))
-    sh = Image.new('RGBA', out.size, (0, 0, 0, 0))
-    sh.putalpha(a)
-    out.alpha_composite(sh)
-    out.alpha_composite(img, (pad, pad))
-    return out
+def compose(w_cells, h_cells, edition, k_llama, k_text, top=None, field=True):
+    g = Grid(w_cells, h_cells)
+    name, sub = lockup(edition)
+    lh = len(LLAMA) * k_llama
+    th = 7 * k_text
+    block = lh + 4 * k_text + th + 2 * k_text + th + (4 * k_text + 7 if sub else 0)
+    y = top if top is not None else (h_cells - block) // 2
+    g.put_centred(LLAMA, w_cells // 2, y, k_llama)
+    y += lh + 4 * k_text
+    g.put_centred(name[0], w_cells // 2, y, k_text)
+    y += th + 2 * k_text
+    g.put_centred(name[1], w_cells // 2, y, k_text)
+    if sub:
+        y += th + 4 * k_text
+        g.put_centred(sub, w_cells // 2, y, 1)
+    return g
 
 
-def place_title(img, cx, y, width, **kw):
-    t = with_shadow(title(width, **kw), max(2, width // 120))
-    img.alpha_composite(t, (int(cx - t.width / 2), int(y)))
-    return int(y) + t.height
-
-
-def cover(gid, w, h):
-    return Image.open(os.path.join(PANELS, gid + '.png')).convert('RGBA').resize((w, h), Image.LANCZOS)
-
-
-def framed(img, gid, x, y, w, h, edge=None, glow=1.0):
-    """A cover with the launcher's glowing edge in its game's colour."""
-    col = ACCENT[gid]
-    e = edge or max(2, w // 90)
-    halo = Image.new('L', (w + 8 * e, h + 8 * e), 0)
-    ImageDraw.Draw(halo).rectangle([4 * e, 4 * e, 4 * e + w - 1, 4 * e + h - 1], outline=255, width=e * 2)
-    halo = halo.filter(ImageFilter.GaussianBlur(e * 2.2)).point(lambda v: min(255, int(v * 1.8 * glow)))
-    layer = Image.new('RGBA', halo.size, col + (0,))
-    layer.putalpha(halo)
-    img.alpha_composite(layer, (x - 4 * e, y - 4 * e))
-    img.alpha_composite(cover(gid, w, h), (x, y))
-    ImageDraw.Draw(img).rectangle([x, y, x + w - 1, y + h - 1], outline=tuple(min(255, c // 2 + 128) for c in col) + (255,),
-                                  width=max(1, e // 2))
-
-
-def grid_backdrop(w, h, horizon=0.42, col=(40, 200, 90)):
-    """Black with a green perspective grid below the horizon (the title screen's floor) and faint stars above."""
-    img = Image.new('RGBA', (w, h), (0, 0, 0, 255))
-    lines = Image.new('L', (w, h), 0)
-    d = ImageDraw.Draw(lines)
-    hy = h * horizon
-    vx = w / 2
-    for k in range(-24, 25):   # lines to the vanishing point
-        x = vx + k * w / 10
-        d.line([(vx + (x - vx) * 0.02, hy), (x, h)], fill=110, width=max(1, w // 900))
-    for k in range(1, 22):     # cross lines, closer together toward the horizon
-        t = (k / 21) ** 2.2
-        y = hy + (h - hy) * t
-        d.line([(0, y), (w, y)], fill=int(60 + 70 * t), width=max(1, w // 900))
-    fade = Image.linear_gradient('L').resize((w, h)).point(lambda v: v)
-    lines = Image.composite(lines, Image.new('L', (w, h), 0), fade)
-    layer = Image.new('RGBA', (w, h), col + (0,))
-    layer.putalpha(lines)
-    img.alpha_composite(layer)
-    import random
-    rnd = random.Random(7)
-    st = ImageDraw.Draw(img)
-    palette = [(255, 60, 60), (255, 230, 60), (200, 60, 255), (60, 80, 255), (60, 220, 230)]
-    for _ in range(int(w * h / 9000)):
-        x, y = rnd.randrange(w), rnd.randrange(int(hy))
-        s = max(1, w // 700)
-        st.rectangle([x, y, x + s, y + s], fill=rnd.choice(palette) + (255,))
-    return img
-
-
-def reflection(img, gid, x, y, w, h, frac=0.3, alpha=0.22):
-    from PIL import ImageChops
-    c = cover(gid, w, h).transpose(Image.FLIP_TOP_BOTTOM).crop((0, 0, w, int(h * frac)))
-    grad = Image.linear_gradient('L').resize((w, int(h * frac))).point(lambda v: int((255 - v) * alpha))
-    c.putalpha(ImageChops.multiply(c.getchannel('A'), grad))
-    img.alpha_composite(c, (x, y + h + max(2, w // 90)))
-
-
-def capsule(out):
-    w, h = 600, 900
-    img = grid_backdrop(w, h, horizon=0.3)
-    bottom = place_title(img, w // 2, 34, 540)
-    # the eight covers, 3 + 3 + 2, under the title
-    cw, ch, gap = 162, 216, 18
-    y0 = bottom + 26
-    for i, gid in enumerate(ORDER):
-        row, col = divmod(i, 3)
-        n = 3 if row < 2 else 2
-        x0 = (w - n * cw - (n - 1) * gap) // 2
-        framed(img, gid, x0 + col * (cw + gap), y0 + row * (ch + gap), cw, ch)
-    img.convert('RGB').save(os.path.join(out, 'capsule_600x900.png'))
-
-
-SHIP_TINT = {'grios': (70, 235, 90)}   # the iOS sprite is white; the game draws it green
-SMOOTH_SHIPS = {'grrev'}
-# Voidrunner's C64 green and brown read dull beside the others: brighter and more saturated (hue kept) to match the
-# Gridrunner ship's pop (owner, 2026-12-03). (saturation, value) each colour is lifted to at least.
-SHIP_POP = {'voidrunner': (0.68, 0.88)}
-
-
-def pop(s, sat, val):
-    """Lift each colour of s (in place) to at least this saturation and value, its hue kept."""
-    import colorsys
-    px = s.load()
-    for y in range(s.height):
-        for x in range(s.width):
-            r, g, b, a = px[x, y]
-            h, sv, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
-            r, g, b = colorsys.hsv_to_rgb(h, max(sv, sat), max(v, val))
-            px[x, y] = (round(r * 255), round(g * 255), round(b * 255), a)
-    return s
-
-
-def ship(gid, box_w, box_h):
-    """art/ships/<gid>.png (the game's own sprite) as crisp blocks filling box_w x box_h, or None if missing."""
-    p = os.path.join(SHIPS, gid + '.png')
-    if not os.path.exists(p):
-        return None
-    s = Image.open(p).convert('RGBA')
-    if gid in SHIP_TINT:
-        t = SHIP_TINT[gid]
-        s = Image.merge('RGBA', [b.point(lambda v, k=k: v * k // 255) for b, k in zip(s.split()[:3], t)] + [s.getchannel('A')])
-    if gid in SHIP_POP:
-        pop(s, *SHIP_POP[gid])
-    unit = min(box_w / s.width, box_h / s.height)
-    if gid in SMOOTH_SHIPS:   # a 3D game's ship (a capture, not pixels): scaled smoothly
-        return s.resize((max(1, round(s.width * unit)), max(1, round(s.height * unit))), Image.LANCZOS)
-    xs = [round(c * unit) for c in range(s.width + 1)]
-    ys = [round(r * unit) for r in range(s.height + 1)]
-    img = Image.new('RGBA', (xs[-1], ys[-1]), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    for y in range(s.height):
-        for x in range(s.width):
-            c = s.getpixel((x, y))
-            if c[3] > 127:
-                d.rectangle([xs[x], ys[y], xs[x + 1] - 1, ys[y + 1] - 1], fill=c[:3] + (255,))
-    return img
-
-
-def glowing(img, col, r):
-    """img with a soft glow in col around it."""
-    pad = r * 3
-    out = Image.new('RGBA', (img.width + 2 * pad, img.height + 2 * pad), col + (0,))
-    a = Image.new('L', out.size, 0)
-    a.paste(img.getchannel('A'), (pad, pad))
-    out.putalpha(a.filter(ImageFilter.GaussianBlur(r)).point(lambda v: int(v * 0.8)))
-    out.alpha_composite(img, (pad, pad))
-    return out
-
-
-def wide(out):
-    w, h = 920, 430
-    img = grid_backdrop(w, h, horizon=0.35)
-    bottom = place_title(img, w // 2, 16, 600)
-    cw, ch, gap = 100, 133, 11
-    x0 = (w - 8 * cw - 7 * gap) // 2
-    y0 = max(bottom + 18, h - ch - 30)
-    for i, gid in enumerate(ORDER):
-        framed(img, gid, x0 + i * (cw + gap), y0, cw, ch)
-        # each game's ship over its cover, in the space between the title and the covers
-        s = ship(gid, 84, 58)
-        if s:
-            g = glowing(s, ACCENT[gid], 4)
-            img.alpha_composite(g, (x0 + i * (cw + gap) + (cw - g.width) // 2, y0 - 22 - s.height - (g.height - s.height) // 2))
-    img.convert('RGB').save(os.path.join(out, 'wide_capsule_920x430.png'))
-
-
-def hero(out):
-    """The launcher's carousel as a banner: eight covers, the middle two largest, reflections; no text."""
-    w, h = 1920, 620
-    img = grid_backdrop(w, h, horizon=0.38)
-    slots = []
-    n = len(ORDER)
-    for i, gid in enumerate(ORDER):
-        d = abs(i - (n - 1) / 2)          # 0.5 .. 3.5
-        sc = 1 - (d - 0.5) * 0.1
-        ch = int(300 * sc)
-        cw = int(ch * 0.75)
-        cx = w / 2 + (i - (n - 1) / 2) * 236
-        slots.append((d, gid, int(cx - cw / 2), int(230 - ch / 2 + 40), cw, ch))
-    for d, gid, x, y, cw, ch in sorted(slots, reverse=True):
-        reflection(img, gid, x, y, cw, ch)
-        framed(img, gid, x, y, cw, ch, glow=1.0 - (d - 0.5) * 0.15)
-        dim = Image.new('RGBA', (cw, ch), (0, 0, 0, int(255 * min(0.5, (d - 0.5) * 0.17))))
-        img.alpha_composite(dim, (x, y))
-    img.convert('RGB').save(os.path.join(out, 'hero_1920x620.png'))
-
-
-def logo(out):
-    t = with_shadow(title(1280), 10)
-    t.save(os.path.join(out, 'logo.png'))
-    prev = Image.new('RGBA', (t.width + 80, t.height + 80), (0, 0, 0, 255))
-    prev.alpha_composite(t, (40, 40))
-    prev.convert('RGB').save(os.path.join(out, 'preview_title.png'))
-
-
-def vic20_ship(width):
-    """The VIC-20 Gridrunner's ship, popped, as crisp blocks about `width` px wide (RGBA). Its pixels as the VIC-20
-    shows them: art/ships/gridrunner_vic20.png is retro8's picture (each VIC pixel 2 wide), drawn at vic20lite's PAL
-    pixel shape (0.833 wide : 1 tall per picture pixel)."""
-    s = pop(Image.open(os.path.join(SHIPS, 'gridrunner_vic20.png')).convert('RGBA'), 0.62, 0.95)   # (owner: pop)
-    aspect = 1.593 * 184.0 / 352.0   # (src/native/vic20lite.h kPixelAspect)
-    u = width / (s.width * aspect)
-    xs = [round(c * u * aspect) for c in range(s.width + 1)]
-    ys = [round(r * u) for r in range(s.height + 1)]
-    sh = Image.new('RGBA', (xs[-1], ys[-1]), (0, 0, 0, 0))
-    d = ImageDraw.Draw(sh)
-    for y in range(s.height):
-        for x in range(s.width):
-            c = s.getpixel((x, y))
-            if c[3] > 127:
-                d.rectangle([xs[x], ys[y], xs[x + 1] - 1, ys[y + 1] - 1], fill=c[:3] + (255,))
-    return sh
-
-
-def icon_image(size):
-    """The icon at `size`: 256 / 128 / 64 the ship glowing over the grid floor; smaller ones the ship alone on black
-    (crisp, every pixel readable)."""
-    img = Image.new('RGBA', (size, size), (0, 0, 0, 255))
-    if size >= 64:
-        img.alpha_composite(grid_backdrop(size, size, horizon=0.55))
-        sh = vic20_ship(size * 212 / 256)
-        g = glowing(sh, (60, 255, 200), max(2, round(size * 7 / 256)))
-        img.alpha_composite(g, ((size - g.width) // 2, (size - g.height) // 2 + round(size * 10 / 256)))
-    else:
-        sh = vic20_ship(size)
-        img.alpha_composite(sh, ((size - sh.width) // 2, (size - sh.height) // 2))
-    return img
-
-
-def icon(out):
-    """The VIC-20 Gridrunner's ship (owner's pick, 2026-12-03): icon_256.png (Steam's), and res/gridrunner.ico (the
-    launcher's program icon, res/gridrunner.rc - in git: the build needs it), 16 to 256 px."""
-    icon_image(256).convert('RGB').save(os.path.join(out, 'icon_256.png'))
-    sizes = [256, 128, 64, 48, 32, 24, 16]
-    ims = [icon_image(n) for n in sizes]
-    ims[0].save(os.path.join(ROOT, 'res', 'gridrunner.ico'), format='ICO', sizes=[(n, n) for n in sizes],
-                append_images=ims[1:])
+def save(img, out, name):
+    img.convert('RGBA' if img.mode == 'RGBA' and name == 'logo.png' else 'RGB').save(os.path.join(out, name))
 
 
 def main():
-    out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, 'art', 'steam')
+    args = [a for a in sys.argv[1:] if not a.startswith('--')]
+    edition = 'museum'
+    for a in sys.argv[1:]:
+        if a.startswith('--edition='):
+            edition = a.split('=', 1)[1]
+    out = args[0] if args else os.path.join(ROOT, 'art', 'steam')
     os.makedirs(out, exist_ok=True)
-    missing = [g for g in ORDER if not os.path.exists(os.path.join(PANELS, g + '.png'))]
-    if missing:
-        sys.exit('no panels for %s (tools/make_covers.py)' % ', '.join(missing))
-    for f in (capsule, wide, hero, logo, icon):
-        f(out)
-        print('made', f.__name__)
-    print('->', out)
+
+    px = 6   # the hero's cell, in output pixels
+    # capsule 600 x 900: 150 x 225 cells of 4 px
+    save(compose(150, 225, edition, 4, 2, top=40).render(4), out, 'capsule_600x900.png')
+    # the flag 1600 x 1000 (to look at): cells of 8 px
+    save(compose(200, 125, edition, 3, 2).render(8), out, 'flag_1600x1000.png')
+    # wide 920 x 430: llama left, name right
+    g = Grid(230, 107)   # cells of 4 px
+    g.put(LLAMA, 14, (107 - len(LLAMA) * 3) // 2, 3)
+    ty = 30 if edition == 'collection' else 36
+    g.put(text_cells('LLAMASOFT'), 102, ty, 2)
+    g.put(text_cells('MUSEUM'), 102, ty + 20, 2)
+    if edition == 'collection':
+        g.put(text_cells('THE COLLECTION'), 102, ty + 40, 1)
+    save(g.render(4, out_w=920, out_h=430), out, 'wide_capsule_920x430.png')
+    # hero 1920 x 620: the field, a big llama low on the right, no text (Steam lays the logo on the left)
+    g = Grid(320, 104)
+    g.put(LLAMA, 196, (104 - len(LLAMA) * 4) // 2, 4)
+    save(g.render(px, out_w=1920, out_h=620), out, 'hero_1920x620.png')
+    # logo (transparent): the lockup alone, cells of 8 px
+    lg = compose(84, 84 if edition == 'collection' else 76, edition, 2, 1, top=1)
+    lg.render(8, field=False).save(os.path.join(out, 'logo.png'))
+    # icon: the llama on its field (cells of 8 in 256: the llama 24 x 22 in a 32 x 32 grid)
+    ic = Grid(32, 32)
+    ic.put(LLAMA, 4, 5, 1)
+    icon = ic.render(8)
+    save(icon, out, 'icon_256.png')
+    # res/collection.ico: big sizes from the scanlined icon; small ones plain (scanlines turn to mush below 48)
+    plain = Image.new('RGBA', (32, 32), FIELD + (255,))
+    for r, line in enumerate(LLAMA):
+        for c, ch in enumerate(line):
+            if ch == 'X':
+                plain.putpixel((4 + c, 5 + r), INK + (255,))
+    sizes = [(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)]
+    ico_path = os.path.join(ROOT, 'res', 'collection.ico')
+    icon.save(ico_path, sizes=sizes, append_images=[plain.resize((s, s), Image.NEAREST) for s, _ in sizes[:3]])
+    print('made capsule, flag, wide, hero, logo, icon ->', out)
+    print('made', ico_path)
 
 
 if __name__ == '__main__':

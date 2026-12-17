@@ -1,36 +1,42 @@
-# Builds and refreshes the owner's Gridrunner Collection play folder: C:\JohnGames\GridrunnerCollection (the owner's
-# own copy, for their own devices - it holds the games: never publish it). The owner copies it to the Steam Deck.
+# Builds and refreshes a play folder of The Llamasoft Museum (src/collection.h; owner 2026-12-17). Two editions:
+#   -Edition collection   the Collection alone: the launcher and every game     C:\JohnGames\LlamasoftMuseumCollection
+#   -Edition museum       the Collection + the museum (Back > Walk the museum)  C:\JohnGames\LlamasoftMuseum
+# A play folder is the owner's own copy, for their own devices (the Steam Deck): it holds every game file - never
+# publish it. -Release makes the PUBLIC package instead (dist\release\<name>\ + a dated zip): only the "ship" game
+# files (res/gamefiles.tsv), no userdata; it refuses to finish if anything else got in.
 #
-#   GridrunnerCollection.exe   the launcher (build\gridrunner.exe)
-#   retro8.exe                 the 8-bit versions (emulated + our native remasters)
-#   sgr.exe                    Super Gridrunner (Atari ST)
-#   cores\                     the libretro cores retro8 runs (VICE x64sc / xvic / xplus4, Atari800)
-#   system\                    the cores' own files (VICE)
-#   roms\                      the C64 / VIC-20 ROMs our native machines boot
-#   grpp\                      Frogacuda's Gridrunner++ Enhanced Edition (with its licences)
-#   grios\                     Gridrunner iOS (Minotaur Project Remastered's touchHLE exe; writes its saves beside it)
-#   ma\  grrev\                the Steam helpers the launcher copies next to Gridrunner 2018 / Gridrunner Revolution
-#   art\                       the launcher's covers and MORE LLAMASOFT pictures
-#   steam_art\                 the Steam library art the launcher's Y (add to Steam) uses (tools\steam_art.py)
-#   game\                      the game images (hard links to the repo's: no second copy on this disk)
-#   userdata\                  settings, saves and save states - the play folder's OWN, never overwritten: only files
-#                              it lacks come from build\userdata (settings ones start fullscreen)
+# The layout is build\'s (the launcher finds every program by its path beside itself):
+#   LlamasoftMuseum.exe        the launcher (build\llamasoft.exe)
+#   retro8.exe                 the 8-bit games (emulated + native); cores\ system\ roms\ its cores, their files, ROMs
+#   llamatron.exe d2k.exe      Llamasoft on the Atari (ST / STE / TT / Falcon; Defender 2000) + d2k_art\
+#   sgr.exe                    Super Gridrunner (ST + Amiga)
+#   grpp\ grrev\ ma\           Gridrunner++, the Revolution / Gridrunner 2018 helpers (copied beside the Steam games)
+#   touchhle\ mrvr\            the Minotaur Project (touchHLE), Minotaur Rescue VR's helper
+#   lightsynth\                the Lightsynth Collection's programs (Neon's core is taken from the dashboard at start)
+#   tempest\                   the Tempest Collection's programs (the Vita's firmware is linked in at start)
+#   pcvm\                      Deflex / Hover Bovver 2's OpenPTC
+#   museum\ vrexhibit\         (museum edition) the museum exported from Godot, the VR games' exhibit helpers
+#   art\ sounds\ steam_art\    covers + mosaic icons, the launcher's sounds, the Steam library art (tools\steam_art.py)
+#   credits.txt gamefiles.tsv  the credits page; the game files table
+#   library\                   the game files, each ONCE, where the programs look (owner 2026-12-17: one folder of
+#                              their own): library\Vic\, C64\, Atari\, Tempest\, Lightsynth\, Minotaur\ ... (the table's
+#                              paths). Hard links to the repo's (no second copy on this disk; a copy to the Deck copies
+#                              each once).
+#   Game Files\                empty: for files added later (the launcher sorts them into library\ at each start)
+#   userdata\ ...              the play folder's own saves and settings: kept from the last run, never overwritten
+#                              (each program writes its defaults on first start; the launcher starts fullscreen)
 #   README.txt                 Steam Deck steps
 #
-# -Release: the PUBLIC package instead - dist\release\GridrunnerCollection\ + dist\GridrunnerCollection-<date>.zip:
-#   every game but the two Steam ones (owner 2026-12-05: "we will ship all the games except the steam ones"): the
-#   game images the launcher's versions use in game\ (not gridrunner-c64.zip: only the hidden emulated C64 one reads
-#   it) and Gridrunner iOS (its exe with the IPA built in), an empty userdata\ (each program writes its defaults on
-#   first start), licences\ with the licence texts and where the source is. Ends with a check that refuses the
-#   owner's files (saves, states, settings) and any game file not on the list.
-#
-# Usage: powershell -ExecutionPolicy Bypass -File tools\package_collection.ps1 [-SkipBuild] [-Dest <folder>] [-Release]
-param([switch]$SkipBuild, [string]$Dest = "C:\JohnGames\GridrunnerCollection", [switch]$Release)
+# Usage: powershell -ExecutionPolicy Bypass -File tools\package_collection.ps1 [-Edition collection|museum]
+#          [-SkipBuild] [-Dest <folder>] [-Release]
+param([ValidateSet("collection", "museum")][string]$Edition = "collection", [switch]$SkipBuild, [string]$Dest = "",
+      [switch]$Release)
 
 $ErrorActionPreference = "Stop"
 $repo = Split-Path -Parent $PSScriptRoot
 $build = Join-Path $repo "build"
-$dist = if ($Release) { Join-Path $repo "dist\release\GridrunnerCollection" } else { $Dest }
+$folderName = if ($Edition -eq "museum") { "LlamasoftMuseum" } else { "LlamasoftMuseumCollection" }
+$dist = if ($Release) { Join-Path $repo "dist\release\$folderName" } elseif ($Dest) { $Dest } else { "C:\JohnGames\$folderName" }
 
 if (-not $SkipBuild) {
     $log = Join-Path $build "package_build.log"
@@ -39,204 +45,161 @@ if (-not $SkipBuild) {
         Write-Error "build failed: see $log"
     }
 }
-$needed = @("gridrunner.exe", "retro8.exe", "sgr.exe", "grpp\grpp_enhanced.exe", "grios\Gridrunner.exe", "ma\d3d11.dll",
-            "ma\opengl32.dll", "grrev\d3d9.dll", "roms\c64", "roms\vic20", "roms\c16", "system")
+
+# What comes from build\ (files at the top; folders whole, less what the filter below drops).
+$topFiles = @("retro8.exe", "llamatron.exe", "d2k.exe", "sgr.exe", "credits.txt", "gamefiles.tsv")
+$folders = @("cores", "system", "roms", "d2k_art", "grpp", "grrev", "ma", "touchhle", "mrvr", "lightsynth", "tempest",
+             "pcvm")
+if ($Edition -eq "museum") { $folders += @("vrexhibit", "museum") }
+$needed = @("llamasoft.exe") + $topFiles + @("grpp\grpp_enhanced.exe", "touchhle\touchHLE.exe", "lightsynth\lightsynth.exe",
+            "tempest\t2k_native.exe", "pcvm\ptc.dll", "roms\c64", "roms\vic20", "d2k_art\pack.txt")
+if ($Edition -eq "museum") { $needed += "museum\museum.exe" }
 foreach ($f in $needed) {
-    if (-not (Test-Path (Join-Path $build $f))) { Write-Error "build\$f missing (build.bat, tools\get_grios.sh)" }
-}
-
-# userdata is set aside and put back; everything else is made afresh. If a run stopped between the two, the set-aside
-# copy is still in build\ and is used.
-$kept = Join-Path $build "userdata_play_kept"
-$distUd = Join-Path $dist "userdata"
-if (-not $Release -and (Test-Path $distUd)) {
-    if (Test-Path $kept) { Remove-Item -Recurse -Force $kept }
-    Move-Item $distUd $kept
-}
-if (Test-Path $dist) { Remove-Item -Recurse -Force $dist }
-foreach ($d in @("", "game", "cores", "art", "ma", "grrev", "grios")) {
-    New-Item -ItemType Directory -Force (Join-Path $dist $d) | Out-Null
-}
-
-# Programs, cores and their files.
-Copy-Item (Join-Path $build "gridrunner.exe") (Join-Path $dist "GridrunnerCollection.exe")
-Copy-Item (Join-Path $build "retro8.exe") $dist
-Copy-Item (Join-Path $build "sgr.exe") $dist
-Copy-Item (Join-Path $build "cores\*.dll") (Join-Path $dist "cores") -Exclude "fuse_libretro.dll", "puae_libretro.dll"
-# (not packaged: fuse - Voidrunner ZX, removed; puae - only the reference for our own Amiga: build\ keeps it)
-Copy-Item -Recurse (Join-Path $build "system") (Join-Path $dist "system")
-Copy-Item -Recurse (Join-Path $build "roms") (Join-Path $dist "roms")
-Copy-Item -Recurse (Join-Path $build "grpp") (Join-Path $dist "grpp")
-# Gridrunner iOS: the exe only (it writes its options, log and saves beside itself on first start). In a release too:
-# the owner has permission to distribute it with the IPA.
-Copy-Item (Join-Path $build "grios\Gridrunner.exe") (Join-Path $dist "grios")
-Copy-Item (Join-Path $build "ma\d3d11.dll"), (Join-Path $build "ma\opengl32.dll") (Join-Path $dist "ma")
-Copy-Item (Join-Path $build "grrev\d3d9.dll") (Join-Path $dist "grrev")
-
-# The launcher's art: covers (tools\make_covers.py) + MORE LLAMASOFT (tools\more_art.py).
-Get-ChildItem (Join-Path $repo "art\panels") -Filter "*.png" | Copy-Item -Destination (Join-Path $dist "art")
-# Steam library art for the launcher's "add to Steam" (tools\steam_art.py -> art\steam\, not in git).
-$steamart = Join-Path $repo "art\steam"
-if (-not (Test-Path $steamart)) { & python -I (Join-Path $repo "tools\steam_art.py") | Out-Null }
-if (Test-Path $steamart) {
-    New-Item -ItemType Directory -Force (Join-Path $dist "steam_art") | Out-Null
-    Get-ChildItem $steamart -Filter "*.png" | Where-Object { $_.Name -ne "preview_title.png" } |
-        Copy-Item -Destination (Join-Path $dist "steam_art")
-} else {
-    Write-Warning "no art\steam (run tools\steam_art.py): no Steam library art in the package"
-}
-
-# The launcher's sounds (tools\launcher_sounds.py -> art\sounds\, not in git: Gridrunner iOS's shot and power-up
-# collect - shipped with the iOS game, as it is).
-$sounds = Join-Path $repo "art\sounds"
-if (-not (Test-Path (Join-Path $sounds "move.wav"))) { & python -I (Join-Path $repo "tools\launcher_sounds.py") | Out-Null }
-if (Test-Path (Join-Path $sounds "move.wav")) {
-    New-Item -ItemType Directory -Force (Join-Path $dist "sounds") | Out-Null
-    Get-ChildItem $sounds -Filter "*.wav" | Copy-Item -Destination (Join-Path $dist "sounds")
-} else {
-    Write-Warning "no art\sounds (run tools\launcher_sounds.py with the Gridrunner IPA): the launcher is silent"
-}
-
-# The games (hard links: same disk, no second copy; copying the folder elsewhere copies them).
-$games = @("gridrunner-c64.zip", "gridrunner-c64.prg", "gridrunner-vic20-cart.prg", "gridrunner-atari8.zip",
-           "matrix-c64.prg", "matrix-vic20.zip", "matrix-c16.zip", "voidrunner-c16.zip", "Voidrunner_C64_EN.zip",
-           "Llamatron ST.msa", "super-gridrunner-amiga.zip")
-# The release's: each one a version the launcher offers reads (owner 2026-12-05: every game but the Steam ones).
-$releaseGames = @($games | Where-Object { $_ -ne "gridrunner-c64.zip" })
-if ($Release) { $games = $releaseGames }
-foreach ($g in $games) {
-    $src = Join-Path $repo $g
-    if (-not (Test-Path -LiteralPath $src)) {
-        if ($Release) { Write-Error "game file missing for the release: $g" }
-        Write-Warning "missing: $g"; continue
+    if (-not (Test-Path (Join-Path $build $f))) {
+        if ($f -eq "museum\museum.exe") { Write-Error "build\museum\museum.exe missing: the museum isn't exported yet (Godot export: still to do)" }
+        Write-Error "build\$f missing (build.bat; tools/get_third_party.sh; bash tools/build_cores.sh)"
     }
-    New-Item -ItemType HardLink -Path (Join-Path $dist "game\$g") -Target $src | Out-Null
 }
+# Left out of every folder: build leftovers, tests, logs and the owner's state (userdata: the programs make their
+# own), what a program makes at start from the game files (Neon's core, the Vita's firmware links), and the cores
+# nothing here runs (PUAE: the Amiga is sgr.exe's own).
+$dropDirs = @("userdata", "logs", "Game", "game", "CMakeFiles")
+$dropDirPaths = @("tempest\system", "tempest\build_txkpc", "lightsynth\Neon\game")
+$dropFiles = @("*.pdb", "*.obj", "*.lib", "*.exp", "*.res", "*.ilk", "*.log", "*_test.exe", "*.bak", "puae_libretro.dll",
+               "d3d9.exe")
 
-# userdata: the play folder's own (kept above); then any file it lacks from build\userdata (settings, states, saves) -
-# not the unpacked-zip cache, logs or *.bak. Settings files copied from build\ start fullscreen.
-if ($Release) {
-    New-Item -ItemType Directory -Force $distUd | Out-Null
-} elseif (Test-Path $kept) {
-    Move-Item $kept $distUd
-    Write-Host "userdata: the play folder's own kept (files it lacks added from build\userdata)"
-} else {
-    New-Item -ItemType Directory -Force $distUd | Out-Null
-}
-$srcUd = Join-Path $build "userdata"
-if (-not $Release -and (Test-Path $srcUd)) {
-    $srcUd = (Resolve-Path $srcUd).Path
-    Get-ChildItem $srcUd -Recurse -File | Where-Object {
-        $rel = $_.FullName.Substring($srcUd.Length + 1)
-        $_.Name -notlike "*.bak" -and -not ($rel -like "cache\*") -and -not ($rel -like "logs\*")
-    } | ForEach-Object {
-        $dst = Join-Path $distUd $_.FullName.Substring($srcUd.Length + 1)
-        if (-not (Test-Path -LiteralPath $dst)) {
-            New-Item -ItemType Directory -Force (Split-Path $dst) | Out-Null
-            Copy-Item -LiteralPath $_.FullName $dst
-            if ($_.Name -like "*settings.txt") {
-                $t = (Get-Content -LiteralPath $dst) -replace '^fullscreen\s*=.*$', 'fullscreen = 1'
-                Set-Content -Encoding ascii -LiteralPath $dst $t
-            }
+function Copy-Filtered([string]$from, [string]$to, [string]$rel) {
+    New-Item -ItemType Directory -Force $to | Out-Null
+    foreach ($e in Get-ChildItem -LiteralPath $from -Force) {
+        $r = if ($rel) { "$rel\$($e.Name)" } else { $e.Name }
+        if ($e.PSIsContainer) {
+            if ($dropDirs -contains $e.Name -or $dropDirPaths -contains $r) { continue }
+            Copy-Filtered $e.FullName (Join-Path $to $e.Name) $r
+        } else {
+            $skip = $false
+            foreach ($p in $dropFiles) { if ($e.Name -like $p) { $skip = $true; break } }
+            if (-not $skip) { Copy-Item -LiteralPath $e.FullName (Join-Path $to $e.Name) }
         }
     }
 }
 
-# Licences: the notices (licences\THIRD-PARTY-NOTICES.txt in the repo), each licence text, and where the source is.
+# The play folder's own state is set aside and put back while the programs' folders are made afresh: every userdata\
+# folder anywhere in it (the launcher's, the Atari's, Lightsynth's, Neon's, Tempest's). If a run stopped between the
+# two, the set-aside folder is still there and is used.
+$kept = "$dist.kept"
+$keepNames = @("userdata")
+$library = @()   # (Game Files\ is no longer removed: left where it is)
+if (-not $Release -and (Test-Path $dist) -and -not (Test-Path $kept)) {
+    New-Item -ItemType Directory -Force $kept | Out-Null
+    $distFull = (Resolve-Path $dist).Path
+    $toKeep = @(Get-ChildItem $dist -Recurse -Directory -Filter "userdata" | Where-Object {
+                    $_.FullName.Substring($distFull.Length + 1) -notmatch '\\userdata\\' })
+    $toKeep += @($library | ForEach-Object { Get-Item -LiteralPath (Join-Path $dist $_) -ErrorAction SilentlyContinue })
+    foreach ($d in $toKeep) {
+        $rel = $d.FullName.Substring($distFull.Length + 1)
+        $dst = Join-Path $kept $rel
+        New-Item -ItemType Directory -Force (Split-Path $dst) | Out-Null
+        Move-Item -LiteralPath $d.FullName $dst
+    }
+}
+# Only what this script makes is replaced: the folder itself and anything else in it stay - Game Files\, and the
+# owner's own (owner 2026-12-17: Syncthing's .stfolder was deleted with the folder; .stignore, .stversions ...).
+$made = @("LlamasoftMuseum.exe", "README.txt", "art", "sounds", "steam_art", "library", "licences") + $topFiles + $folders
+foreach ($m in $made) {
+    $p = Join-Path $dist $m
+    if (Test-Path -LiteralPath $p) { Remove-Item -Recurse -Force -LiteralPath $p }
+}
+New-Item -ItemType Directory -Force $dist | Out-Null
+
+# Programs and their folders.
+Copy-Item (Join-Path $build "llamasoft.exe") (Join-Path $dist "LlamasoftMuseum.exe")
+foreach ($f in $topFiles) { Copy-Item (Join-Path $build $f) $dist }
+foreach ($d in $folders) { Copy-Filtered (Join-Path $build $d) (Join-Path $dist $d) $d }
+
+# The launcher's art: covers and mosaic icons (art\panels: tools\make_covers.py, mosaic_icons.py, more_art.py).
+Copy-Filtered (Join-Path $repo "art\panels") (Join-Path $dist "art") ""
+# Steam library art for the launcher's "Add to Steam" (tools\steam_art.py, made for this edition).
+$steamArt = Join-Path $dist "steam_art"
+& python -I (Join-Path $repo "tools\steam_art.py") $steamArt "--edition=$Edition" | Out-Null
+if ($LASTEXITCODE -ne 0) { Write-Error "tools\steam_art.py failed" }
+Remove-Item (Join-Path $steamArt "flag_1600x1000.png")
+# The launcher's sounds (tools\launcher_sounds.py -> art\sounds\, not in git: from Gridrunner iOS's IPA).
+$sounds = Join-Path $repo "art\sounds"
+if (-not (Test-Path (Join-Path $sounds "move.wav"))) { & python -I (Join-Path $repo "tools\launcher_sounds.py") | Out-Null }
+if (Test-Path (Join-Path $sounds "move.wav")) {
+    Copy-Filtered $sounds (Join-Path $dist "sounds") ""
+} else {
+    Write-Warning "no art\sounds (run tools\launcher_sounds.py with the Gridrunner IPA): the launcher is silent"
+}
+
+# The game files: every file of the table (the release: only "ship" ones), each once, in library\.
+$gf = Join-Path $dist "library"
+$rows = Get-Content (Join-Path $repo "res\gamefiles.tsv") | Where-Object { $_ -and -not $_.StartsWith("#") } |
+    ForEach-Object { $k, $s, $c, $p = $_ -split "`t"; [pscustomobject]@{ Kind = $k; Path = $p } }
+$missing = @(); $linked = 0
+foreach ($row in $rows) {
+    if ($Release -and $row.Kind -ne "ship") { continue }
+    $src = Join-Path $repo ($row.Path -replace '/', '\')
+    if (-not (Test-Path -LiteralPath $src)) { $missing += $row.Path; continue }
+    $dst = Join-Path $gf ($row.Path -replace '/', '\')
+    New-Item -ItemType Directory -Force (Split-Path $dst) | Out-Null
+    New-Item -ItemType HardLink -Path $dst -Target $src | Out-Null
+    $linked++
+}
+if ($missing) {
+    if ($Release) { $missing | ForEach-Object { Write-Host "  missing: $_" }; Write-Error "game files missing for the release" }
+    Write-Warning ("{0} game files of the table aren't here (first: {1})" -f $missing.Count, $missing[0])
+}
+
+# Put the play folder's own state back.
+if (Test-Path $kept) {
+    $keptFull = (Resolve-Path $kept).Path
+    Get-ChildItem $kept -Recurse -Directory | Where-Object {
+        $keepNames -contains $_.Name -or ($library -contains $_.Name -and $_.Parent.FullName -eq $keptFull) } |
+        Sort-Object { $_.FullName.Length } | ForEach-Object {
+            if (-not (Test-Path -LiteralPath $_.FullName)) { return }   # (inside one already moved)
+            $dst = Join-Path $dist $_.FullName.Substring($keptFull.Length + 1)
+            if (Test-Path -LiteralPath $dst) { Remove-Item -Recurse -Force -LiteralPath $dst }
+            New-Item -ItemType Directory -Force (Split-Path $dst) | Out-Null
+            Move-Item -LiteralPath $_.FullName $dst
+        }
+    Remove-Item -Recurse -Force $kept
+    Write-Host "kept: the play folder's own userdata (and everything the script doesn't make)"
+}
+
+# Licences and where the source is. (NOT YET RIGHT FOR A RELEASE: licences\THIRD-PARTY-NOTICES.txt is still the
+# Gridrunner Collection's - the folds' parts, Fuse, Virtual Jaguar, Vita3K, Godot, ... to add.)
 $lic = Join-Path $dist "licences"
 New-Item -ItemType Directory -Force $lic | Out-Null
-Copy-Item (Join-Path $repo "LICENSE") (Join-Path $lic "Gridrunner Collection - LICENSE.txt")
-Copy-Item (Join-Path $repo "licences\THIRD-PARTY-NOTICES.txt") $lic
+Copy-Item (Join-Path $repo "LICENSE") (Join-Path $lic "The Llamasoft Museum - LICENSE.txt")
+Copy-Item (Join-Path $repo "licences\*.txt") $lic
 $tp = Join-Path $repo "third_party"
-$texts = @(
-    @("reSID - COPYING.txt", "resid\COPYING"),
-    @("VICE - COPYING.txt", "vice-libretro\COPYING"),
-    @("Atari800 - COPYING.txt", "atari800\atari800\COPYING"),
-    @("SDL 3 - LICENSE.txt", "SDL\LICENSE.txt"),
-    @("touchHLE - LICENSE (MPL-2.0).txt", "touchhle\LICENSE")
-)
-foreach ($t in $texts) {
+foreach ($t in @(@("reSID - COPYING.txt", "resid\COPYING"), @("VICE - COPYING.txt", "vice-libretro\COPYING"),
+                 @("Atari800 - COPYING.txt", "atari800\atari800\COPYING"), @("SDL 3 - LICENSE.txt", "SDL\LICENSE.txt"),
+                 @("touchHLE - LICENSE (MPL-2.0).txt", "touchhle\LICENSE"))) {
     $from = Join-Path $tp $t[1]
-    if (-not (Test-Path $from)) { Write-Error "third_party\$($t[1]) missing (tools/get_third_party.sh)" }
-    Copy-Item $from (Join-Path $lic $t[0])
+    if (Test-Path $from) { Copy-Item $from (Join-Path $lic $t[0]) } else { Write-Warning "third_party\$($t[1]) missing" }
 }
-foreach ($core in @("vice-libretro", "grpp")) {
-    $pd = Join-Path $lic "patches\$core"
-    New-Item -ItemType Directory -Force $pd | Out-Null
-    Copy-Item (Join-Path $tp "patches\$core\*.patch") $pd
-}
+if ($Release) { Write-Warning "licences\: the third-party notices are still the Gridrunner Collection's - fix before publishing" }
+
+$museumLine = if ($Edition -eq "museum") { "`r`nTHE MUSEUM: Back > Walk the museum - the games in a 3D hall (its games share the Collection's saves).`r`n" } else { "" }
+$privateLine = if ($Release) { "Licences and where the source is: licences\. The games are (c) Jeff Minter / Llamasoft." } else {
+    "This folder is a private copy (it holds every game file and your saves): do not share it." }
 @"
-SOURCE
-======
-
-The complete source of this collection - our programs and every change we made to the code of others - is in the
-Gridrunner Collection's repository on GitHub. Our own code is MIT No Attribution (LICENSE); retro8.exe contains
-reSID and is distributed under the GNU GPL, version 2 or later.
-
-  src\                            the launcher, retro8 (the 8-bit versions and our native machines), sgr (Super
-                                  Gridrunner), the Steam games' helpers (ma, grrev)
-  third_party\resid\              reSID (GPL-2+), unchanged
-  third_party\zlib\               zlib 1.2.7 inflate, unchanged
-  third_party\patches\            our changes to the cores (also in patches\ here), applied by
-                                  tools/get_third_party.sh to the exact upstream commits:
-                                    VICE (libretro)      https://github.com/libretro/vice-libretro at 9dba3735
-                                    Atari800 (libretro)  https://github.com/libretro/libretro-atari800 at 87ed799f
-                                    Gridrunner++ Enhanced https://github.com/Frogacuda/Gridrunner-Enhanced-Edition
-                                                         at 5e7a8f98
-                                    Musashi              https://github.com/kstenerud/Musashi at 313ebf1b
-                                    touchHLE (MPR fork)  https://github.com/jedeyesniv-art/MinotaurProjectRemastered-touchHLE
-                                                         at 92fe9f2a (Gridrunner iOS's exe)
-  SDL 3.4.16 is used unmodified.
-"@ | Set-Content -Encoding ascii (Join-Path $lic "SOURCE.txt")
-
-if ($Release) {
-$gamesText = @"
-  GRIDRUNNER / MATRIX / VOIDRUNNER   retro8.exe (VIC-20, C64, C16, Atari 8-bit)   game\
-  SUPER GRIDRUNNER (Atari ST, Amiga) sgr.exe                                      game\
-  GRIDRUNNER++                       grpp\ (Frogacuda's Enhanced Edition; UP / DOWN: Arse on Fire)
-  GRIDRUNNER iOS                     grios\Gridrunner.exe (touchHLE, the game included; its saves beside it)
-  GRIDRUNNER REVOLUTION              your Steam copy; the launcher puts grrev\d3d9.dll next to it
-                                     (borderless, 60 fps, B backs out of menus, the visualiser hears the music)
-  GRIDRUNNER 2018                    your Steam copy (Minotaur Arcade Volume 1); the launcher puts ma\d3d11.dll and
-                                     ma\opengl32.dll next to it (display modes, graphics fix, no mouse pointer)
-
-Every game is included except the two Steam ones: Gridrunner Revolution and Gridrunner 2018 (Minotaur Arcade
-Volume 1) - buy and install them in Steam, or use a copy from another store (the launcher's settings: Back > Games
-from outside Steam).
-
-Settings, saves and save states live in userdata\ (made on first start).
-Licences and where the source is: licences\. The games are (c) Jeff Minter / Llamasoft.
-"@
-} else {
-$gamesText = @"
-  GRIDRUNNER / MATRIX / VOIDRUNNER   retro8.exe (C64, VIC-20, C16, Atari 8-bit)   game\
-  SUPER GRIDRUNNER (Atari ST)        sgr.exe                                      game\Llamatron ST.msa
-  SUPER GRIDRUNNER (Amiga)           sgr.exe --amiga (UP / DOWN on its panel)     game\super-gridrunner-amiga.zip
-  GRIDRUNNER++                       grpp\ (Frogacuda's Enhanced Edition; UP / DOWN: Arse on Fire)
-  GRIDRUNNER iOS                     grios\Gridrunner.exe (touchHLE; its saves beside it)
-  GRIDRUNNER REVOLUTION              your Steam copy; the launcher puts grrev\d3d9.dll next to it
-                                     (borderless, 60 fps, B backs out of menus, the visualiser hears the music)
-  GRIDRUNNER 2018                    your Steam copy (Minotaur Arcade Volume 1); the launcher puts ma\d3d11.dll and
-                                     ma\opengl32.dll next to it (display modes, graphics fix, no mouse pointer)
-
-Settings, saves and save states live in userdata\. This folder is a private copy: do not share it.
-"@
-}
-
-@"
-GRIDRUNNER COLLECTION
-=====================
-Run GridrunnerCollection.exe. LEFT / RIGHT picks a game; UP / DOWN picks its version (VIC-20 / C16, C64, Atari);
-A starts it. The 8-bit games' menus have an ENHANCED section: Enhanced mode off plays the original as it was.
-Each game runs fullscreen and comes back to the launcher when you quit. Back (View) opens the game's menu (settings,
-save states, quit to the launcher) - in every game here, also the Steam ones and Gridrunner++ / iOS (the game pauses under it).
-
-$gamesText
+THE LLAMASOFT MUSEUM$(if ($Edition -eq "collection") { " - THE COLLECTION" })
+====================
+An unofficial archive of Llamasoft's games, made with love. Run LlamasoftMuseum.exe.
+LEFT / RIGHT picks a game, X its version, A starts it; LT / RT the view, Start filter and sort, Back the menu.
+Every game comes back to the launcher when you quit; Back in a game opens its menu (settings, save states, quit).
+$museumLine
+The game files are in library\. To add more, drop them in "Game Files" (any layout: the launcher knows each file
+by its contents and sorts it into library\ at every start). Settings and saves live in the userdata folders (made on first start).
+$privateLine
 
 STEAM DECK (desktop mode, then play in game mode):
- 1. Copy this whole folder to the Deck, e.g. /home/deck/Games/GridrunnerCollection
-    (when updating: copy over the old one - keep the Deck's userdata\ if you want its saves and settings).
- 2. Steam (desktop mode) > Games > Add a Non-Steam Game > Browse > pick GridrunnerCollection.exe
+ 1. Copy this whole folder to the Deck, e.g. /home/deck/Games/$folderName
+    (when updating: copy over the old one - the Deck's userdata folders keep its saves and settings).
+ 2. Steam (desktop mode) > Games > Add a Non-Steam Game > Browse > pick LlamasoftMuseum.exe
     (set the file type filter to All Files to see .exe files).
  3. In the new entry: Properties > Compatibility > Force the use of a specific Steam Play compatibility tool
     > Proton Experimental (or the newest Proton).
@@ -244,27 +207,26 @@ STEAM DECK (desktop mode, then play in game mode):
     Properties > General > Launch options (the launcher says "setup needed" on its panel until it's there):
       Minotaur Arcade Volume 1 (Gridrunner 2018):  WINEDLLOVERRIDES="d3d11,opengl32=n,b" %command%
       Gridrunner Revolution:                      WINEDLLOVERRIDES="d3d9=n,b" %command%
- 5. Back in game mode, launch it from your library.
+      Space Giraffe:                              WINEDLLOVERRIDES="d3d9=n,b" %command%
+      Tempest 4000:                               WINEDLLOVERRIDES="xinput1_4,xinput1_3=n,b" %command%
+ 5. Back in game mode, launch it from your library. The launcher's Back > Add to Steam gives it its library art.
 "@ | Set-Content -Encoding ascii (Join-Path $dist "README.txt")
 
 $files = Get-ChildItem $dist -Recurse -File
 $size = ($files | Measure-Object Length -Sum).Sum / 1MB
-Write-Host ("{0}: {1} ({2:N0} MB)" -f $(if ($Release) { "release folder" } else { "play folder" }), $dist, $size)
+Write-Host ("{0} ({1}): {2} - {3:N0} MB, {4} game files linked" -f $(if ($Release) { "release folder" } else { "play folder" }),
+            $Edition, $dist, $size, $linked)
 
 if ($Release) {
-    # Safety: nothing of the owner's may be in a public package - no saves, states or settings - and no game file but
-    # the release's list in game\ (and grios\Gridrunner.exe, the iOS game).
-    $gameDir = Join-Path $dist "game"
+    # Safety: nothing of the owner's (saves, states, settings, logs) and no game file but the table's ship list.
+    $shipList = @{}
+    $rows | Where-Object { $_.Kind -eq "ship" } | ForEach-Object { $shipList[(Join-Path $gf ($_.Path -replace '/', '\'))] = $true }
     $bad = $files | Where-Object {
-        $listed = $_.DirectoryName -eq $gameDir -and $releaseGames -contains $_.Name
-        $_.Extension -in @(".ipa", ".state", ".bak") -or
-        (-not $listed -and $_.Extension -in @(".prg", ".t64", ".d64", ".tap", ".atr", ".xex", ".msa", ".st", ".adf",
-                                              ".zip")) -or
-        ($_.FullName -match "\\grios\\" -and $_.Name -ne "Gridrunner.exe") -or
-        ($_.FullName -match "\\game\\" -and -not $listed) -or
-        ($_.FullName -match "\\userdata\\") }
+        $_.FullName -match '\\userdata\\' -or $_.Extension -in @(".state", ".bak", ".eeprom", ".log") -or
+        (-not $shipList.ContainsKey($_.FullName) -and $_.Extension -in @(".ipa", ".prg", ".t64", ".d64", ".tap", ".atr",
+            ".xex", ".msa", ".st", ".adf", ".z80", ".pup", ".jag", ".j64", ".cdi", ".vpk")) }
     if ($bad) { $bad | ForEach-Object { Write-Host "  NOT ALLOWED: $($_.FullName)" }; Write-Error "game or owner files in the release" }
-    $zip = Join-Path $repo ("dist\GridrunnerCollection-{0}.zip" -f (Get-Date -Format "yyyy-MM-dd"))
+    $zip = Join-Path $repo ("dist\{0}-{1}.zip" -f $folderName, (Get-Date -Format "yyyy-MM-dd"))
     . (Join-Path $PSScriptRoot "zip_folder.ps1")
     Write-ZipFolder $dist $zip
     Write-Host ("release zip: {0} ({1:N1} MB)" -f $zip, ((Get-Item $zip).Length / 1MB))

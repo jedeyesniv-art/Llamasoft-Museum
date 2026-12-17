@@ -82,7 +82,7 @@ int main(int argc,char** argv){
         }
         std::vector<uint8_t> rom;
         if(!file.empty())rom=cartridge(file);
-        else for(auto dir:{base/"game",base,base.parent_path().parent_path().parent_path()/"Tempest"}){   // (collection) Tempest\: the Bootleg Llamasoft Collection's game files
+        else for(auto dir:{base/"game",base,base.parent_path().parent_path().parent_path()/"Tempest",base.parent_path().parent_path()/"library"/"Tempest"}){   // (collection) Tempest\: the Bootleg Llamasoft Collection's game files
             std::error_code ec;
             for(auto& e:fs::directory_iterator(dir,ec)){
                 if(!e.is_regular_file())continue;
@@ -92,7 +92,7 @@ int main(int argc,char** argv){
             if(!rom.empty())break;
         }
         if(rom.empty())throw std::runtime_error("Put the 1994 Jaguar Tempest 2000 cartridge in the collection's game folder.");
-        t2k_vlm::layer().search={base/"game",base,base.parent_path().parent_path().parent_path()/"Tempest"};   // (collection) T2.5K: VirtualLightMachine.jag
+        t2k_vlm::layer().search={base/"game",base,base.parent_path().parent_path().parent_path()/"Tempest",base.parent_path().parent_path()/"library"/"Tempest"};   // (collection) T2.5K: VirtualLightMachine.jag
         if(!file.empty())t2k_vlm::layer().search.push_back(fs::absolute(file).parent_path());
         fs::create_directories(userdata);
         if(launcher)runlog::Start(fs::absolute(userdata),"t2k_native"); // (collection) userdata\logs\t2k_native.log

@@ -255,7 +255,8 @@ std::string FindContent(const std::string& given) {
   for (int up = 0; up < 4; ++up, d = d.parent_path()) {
     for (const char* n : g_title->content)
       for (const fs::path& p : {d / n, d / "game" / n, d / "Private" / n, d / "Private" / "Antic Colourspace" / n,
-                                d / "Lightsynth" / n, d / "Lightsynth" / "Antic Colourspace" / n})   // (Lightsynth\: the Bootleg Llamasoft Collection's game files)
+                                d / "Lightsynth" / n, d / "Lightsynth" / "Antic Colourspace" / n,
+                                d / "library" / "Lightsynth" / n, d / "library" / "Lightsynth" / "Antic Colourspace" / n})   // (Lightsynth\: the Bootleg Llamasoft Collection's game files)
         if (fs::exists(p)) return p.string();
     if (d == d.parent_path()) break;
   }

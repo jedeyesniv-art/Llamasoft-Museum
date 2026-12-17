@@ -10,6 +10,7 @@
 #include <cstdio>
 #include <cstring>
 #include <fstream>
+#include <sstream>
 
 #include "../launcher_win.h"
 #include "../settings.h"
@@ -38,7 +39,7 @@ fs::path TempestDir(const fs::path& base) { return Root(base) / "tempest"; }
 // Where the game files are looked for, as the programs search: beside them, their game\, and the repo's Tempest\.
 std::vector<fs::path> GameDirs(const fs::path& base) {
   const fs::path t = TempestDir(base);
-  return {t, t / "game", Root(base) / "Tempest", Root(base).parent_path() / "Tempest"};
+  return {t, t / "game", Root(base) / "library" / "Tempest", Root(base) / "Tempest", Root(base).parent_path() / "Tempest"};
 }
 
 const std::vector<Version> kT2k = {{"native", "NATIVE", "t2k"}, {"jaguar", "JAGUAR", "t2k"}};
@@ -420,11 +421,35 @@ std::vector<std::string> Notes(const char* id, const char* version) {
   return out.size() > 1 ? out : std::vector<std::string>{};
 }
 
+// The Tempest programs' shared settings (userdata\settings.txt): the Tempest Collection's own launcher writes it with
+// fullscreen = 1 on its first start, and t2k_native.exe reads fullscreen from it with 0 as its default. Folded in, that
+// launcher never runs: a fresh play folder had no line, so T2K opened as a 960 x 720 window - 4:3 on the Steam Deck,
+// the window scaled to fit (owner 2026-12-17). The line is added when there isn't one; a choice made (F11) is kept.
+void SeedFullscreen(const fs::path& udir) {
+  std::error_code ec;
+  const fs::path file = udir / "settings.txt";
+  std::string text;
+  if (std::ifstream f(file, std::ios::binary); f) text.assign(std::istreambuf_iterator<char>(f), {});
+  std::istringstream lines(text);
+  for (std::string line; std::getline(lines, line);) {
+    const size_t k = line.find_first_not_of(" \t");
+    if (k != std::string::npos && line.compare(k, 10, "fullscreen") == 0 &&
+        line.find_first_not_of(" \t", k + 10) != std::string::npos && line[line.find_first_not_of(" \t", k + 10)] == '=')
+      return;
+  }
+  fs::create_directories(udir, ec);
+  std::ofstream f(file, std::ios::binary | std::ios::app);
+  if (!text.empty() && text.back() != '\n') f << "\n";
+  f << "\n# 1 = start fullscreen (F11 toggles and remembers). (added by the launcher: the Tempest launcher's default)\n"
+       "fullscreen = 1\n";
+}
+
 bool Prepare(const fs::path& base, const char* id, const char* version, Command* out, std::string* error) {
   std::string g = id, v = version ? version : "";
   SpaceHorse(g, v);
   const fs::path t = TempestDir(base);
   *out = {};
+  SeedFullscreen(t / "userdata");
   if (!(g == "txk" && (v == "pc" || v == "vr"))) {
     out->exe = Exe(base, g.c_str(), v.c_str());
     out->dir = t;

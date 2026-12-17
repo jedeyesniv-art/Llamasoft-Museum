@@ -98,6 +98,7 @@ std::filesystem::path FindGameData() {
     dirs.push_back(d / "Private" / "Neon");
     dirs.push_back(d / "Lightsynth");   // (Lightsynth\: the Bootleg Llamasoft Collection's game files)
     dirs.push_back(d / "Lightsynth" / "Neon");
+    dirs.push_back(d / "library" / "Lightsynth" / "Neon");   // (a play folder's library)
     if (d == d.parent_path()) break;
   }
   for (const auto& d : dirs)

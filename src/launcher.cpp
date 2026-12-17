@@ -1,4 +1,4 @@
-// launcher.cpp - The Bootleg Llamasoft Collection: the game picker (llamasoft.exe = collection::kExe in the play
+// launcher.cpp - The Llamasoft Museum's Collection: the game picker (llamasoft.exe = collection::kExe in the play
 // folder). Copied 2026-12-06 from the Gridrunner Collection's launcher (C:\Gridrunner src/launcher.cpp, itself from the
 // Tempest Collection's); now the home of every folded-in collection (CLAUDE.md): the 8-bit games (retro8.exe), the
 // Atari games (llamatron.exe, d2k.exe), the Gridrunner Collection's (sgr.exe, Gridrunner++), the Minotaur Project's
@@ -77,7 +77,7 @@ namespace fs = std::filesystem;
 namespace {
 
 const char kDefaults[] =
-    "# The Bootleg Llamasoft Collection launcher settings (key = value; '#' starts a comment).\n"
+    "# The Llamasoft Museum - the Collection launcher settings (key = value; '#' starts a comment).\n"
     "\n"
     "# 1 = start fullscreen (F11 toggles and remembers).\n"
     "fullscreen = 1\n"
@@ -169,7 +169,7 @@ const MoreGame kMore[] = {
 fs::path FindImage(const games8::Version& v, const fs::path& base) {
   std::error_code ec;
   for (const char* file : v.files)
-    for (const fs::path& d : {base / "game", base, base.parent_path().parent_path()})   // (base ends in a slash)
+    for (const fs::path& d : {base / "game", base / "library", base, base.parent_path().parent_path()})   // (base ends in a slash; library\: a play folder's, as retro8 looks)
       if (fs::exists(d / file, ec)) return d / file;
   return {};
 }
@@ -201,7 +201,8 @@ fs::path AtariDir(const fs::path& base);
 // Gridrunner\ and root, the Atari folder (the Llamatron disk).
 std::vector<fs::path> SgrDirs(const fs::path& base) {
   const fs::path root = base.parent_path().parent_path();
-  std::vector<fs::path> d = {base / "game" / "Gridrunner", base / "game", base, root / "Gridrunner", root};
+  std::vector<fs::path> d = {base / "game" / "Gridrunner", base / "game", base / "library" / "Gridrunner", base,
+                             root / "Gridrunner", root};   // (library\: a play folder's)
   if (const fs::path a = AtariDir(base); !a.empty()) d.push_back(a);
   return d;
 }
@@ -476,7 +477,7 @@ void ShareVolume(const fs::path& udir) {
   }
   char b[96];
   std::snprintf(b, sizeof b, "master_volume = %.3f\neven_loudness = %d", MasterVolume(), EvenLoudness() ? 1 : 0);
-  lines.push_back("# (set by the Bootleg Llamasoft Collection's launcher before each start)");
+  lines.push_back("# (set by the Llamasoft Museum's launcher before each start)");
   lines.push_back(b);
   std::ofstream out(file, std::ios::trunc);
   for (const std::string& l : lines) out << l << "\n";
@@ -735,6 +736,7 @@ const Game::Edition kRmcStEditions[] = {
 fs::path AtariDir(const fs::path& base) {
   std::error_code ec;
   for (fs::path p = base; !p.empty(); p = p.parent_path()) {
+    if (fs::is_directory(p / "library" / "Atari", ec)) return p / "library" / "Atari";   // (a play folder's)
     if (fs::is_directory(p / "Atari", ec)) return p / "Atari";
     if (p == p.parent_path()) break;
   }
@@ -743,7 +745,7 @@ fs::path AtariDir(const fs::path& base) {
 
 fs::path PcvmZip(const Game& g, const fs::path& base) {
   std::error_code ec;
-  for (const fs::path& d : {base / "game", base, base.parent_path().parent_path()})
+  for (const fs::path& d : {base / "game", base / "library", base, base.parent_path().parent_path()})
     if (fs::exists(d / g.target, ec)) return d / g.target;
   return {};
 }
@@ -1374,13 +1376,15 @@ int main(int argc, char** argv) {
     const gamefiles::Report r = gamefiles::Sort(base, udir, gamefiles::Folder(base));
     return r.no_table ? 2 : 0;
   }
-  if (!list_tiles.empty()) {   // every tile and its versions / editions, then quit (tools/smoke_all.py's coverage)
+  if (!list_tiles.empty()) {   // every tile, its versions / editions and status, then quit (tools/smoke_all.py's coverage)
     static const char* const kKind[] = {"versions", "program", "steam", "notyet", "link"};
     std::ofstream f(fs::path(list_tiles), std::ios::binary);
     for (const Game& g : MakeGames(base)) {
       f << g.id << '\t' << kKind[int(g.kind)] << '\t' << g.target << '\t';
       for (const auto* v : g.versions) f << v->id << ' ';
       for (const Game::Edition& e : g.editions) f << e.id << ' ';
+      f << '\t' << g.status;   // (its status: "" = ready; e.g. "game files needed" - a play folder's check)
+      for (const std::string& m : g.missing) if (!m.empty()) f << " [missing " << m << "]";
       f << '\n';
     }
     return 0;

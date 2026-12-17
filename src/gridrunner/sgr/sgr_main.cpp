@@ -292,9 +292,11 @@ uint8_t StScancode(SDL_Scancode k) {
 // Atari's: the Llamatron disk is there).
 std::vector<fs::path> SearchDirs(const fs::path& base) {
   const fs::path root = base.parent_path().parent_path();
-  std::vector<fs::path> d = {base / "game" / "Gridrunner", base / "game", base, root / "Gridrunner", root};
+  std::vector<fs::path> d = {base / "game" / "Gridrunner", base / "game", base / "library" / "Gridrunner", base,
+                             root / "Gridrunner", root};   // (library\: a play folder's)
   std::error_code ec;
   for (fs::path p = base; !p.empty(); p = p.parent_path()) {
+    if (fs::is_directory(p / "library" / "Atari", ec)) { d.push_back(p / "library" / "Atari"); break; }
     if (fs::is_directory(p / "Atari", ec)) { d.push_back(p / "Atari"); break; }
     if (p == p.parent_path()) break;
   }

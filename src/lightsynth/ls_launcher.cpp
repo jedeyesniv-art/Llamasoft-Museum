@@ -581,7 +581,8 @@ bool FindUp(const fs::path& base, const std::vector<std::string>& names) {
     for (const std::string& name : names)
       for (const fs::path n = NativeName(name);   // ("Colourspace ST\\x.msa": a folder on macOS too)
            const fs::path& p : {d / n, d / "game" / n, d / "Private" / n, d / "Private" / "Antic Colourspace" / n,
-                                d / "Lightsynth" / n, d / "Lightsynth" / "Antic Colourspace" / n})   // (Lightsynth\: the Bootleg Llamasoft Collection's game files)
+                                d / "Lightsynth" / n, d / "Lightsynth" / "Antic Colourspace" / n,
+                                d / "library" / "Lightsynth" / n, d / "library" / "Lightsynth" / "Antic Colourspace" / n})   // (Lightsynth\: the Bootleg Llamasoft Collection's game files)
         if (fs::exists(p, ec)) return true;
     if (d == d.parent_path()) break;
   }
@@ -602,6 +603,7 @@ bool NeonDataFound(const fs::path& exe) {
     dirs.push_back(d / "Private" / "Neon");
     dirs.push_back(d / "Lightsynth");   // (Lightsynth\: the Bootleg Llamasoft Collection's game files)
     dirs.push_back(d / "Lightsynth" / "Neon");
+    dirs.push_back(d / "library" / "Lightsynth" / "Neon");   // (a play folder's)
   }
   for (const fs::path& d : dirs)
     if ((trimmed && fs::exists(d / "neon_core.xex", ec)) || fs::exists(d / "dash.xex", ec)) return true;
@@ -904,6 +906,7 @@ void LoadManuals(const fs::path& base) {
   fs::path dir = fs::exists(base / "manuals", ec) ? base / "manuals" : base / ".." / "Private" / "manuals";
   for (fs::path d = base; !fs::exists(dir, ec) && d.has_relative_path(); d = d.parent_path())   // (Lightsynth\: the Bootleg Llamasoft Collection's game files)
     if (fs::exists(d / "Lightsynth" / "manuals", ec)) dir = d / "Lightsynth" / "manuals";
+    else if (fs::exists(d / "library" / "Lightsynth" / "manuals", ec)) dir = d / "library" / "Lightsynth" / "manuals";
   for (const Prog& p : Progs()) {
     std::ifstream f(dir / (std::string(p.id) + ".txt"), std::ios::binary);
     if (!f) continue;

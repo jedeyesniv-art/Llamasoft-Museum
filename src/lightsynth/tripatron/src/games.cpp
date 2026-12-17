@@ -50,6 +50,7 @@ std::vector<fs::path> SearchRoots() {
     // (Lightsynth\: the Bootleg Llamasoft Collection's game files - only that one, with its Trip-A-Tron\: another
     // folder of the name, e.g. the Lightsynth Collection's own repository, is walked otherwise, file names and all)
     if (std::error_code ec; fs::is_directory(p / "Lightsynth" / "Trip-A-Tron", ec)) roots.push_back(p / "Lightsynth");
+    if (std::error_code ec; fs::is_directory(p / "library" / "Lightsynth" / "Trip-A-Tron", ec)) roots.push_back(p / "library" / "Lightsynth");   // (a play folder's)
     if (p == p.parent_path()) break;
   }
   return roots;

@@ -842,7 +842,9 @@ void ListBody(int sel, float dt, const std::string& message) {
 }
 
 // The band along the bottom of the grid and the mosaic: the game in focus - title, info line, maker; at the right
-// its version (X), status, setup help. Also the header, the shelves and the count.
+// its version (X), status, setup help. Also the header, the shelves and the count. Half the height it was (owner
+// 2026-12-17: "dead space in there"); a game with setup help to show grows it upward, over the tiles.
+float BandTop(float h) { return h * 0.868f; }
 void InfoBand(int sel, const std::string& message) {
   const float w = W(), h = H(), u = std::max(1.5f, h / 330.f);
   const int n = int(g_entries.size());
@@ -852,42 +854,47 @@ void InfoBand(int sel, const std::string& message) {
     return std::min(size, width / std::max(1.f, float(str.size()) * 6.f));
   };
   // ---- the band: the game in focus ----
-  const float by = h * 0.80f, bx0 = w * 0.04f, bx1 = w * 0.96f;
-  Fill(0, by - u * 3, w, h * 0.155f, {0, 0, 0}, 0.55f);
-  Fill(bx0, by - u * 3, bx1 - bx0, std::max(1.f, u * 0.4f), ac, 0.4f);
-  const float tu = fit(e.title, u * 1.7f, (bx1 - bx0) * 0.55f);
-  Text(e.title, bx0, by + u * 2, tu, ac, 1, -1, 1.3f);
-  if (e.favourite) Text("*", bx0 + TextWidth(e.title, tu) + u * 6, by + u * 2, tu, gold, 1, -1, 1.2f);
-  float ly = by + u * 2 + tu * 7 + u * 5;
+  const float bx0 = w * 0.04f, bx1 = w * 0.96f, bend = h * 0.9455f;
+  // the right column's height: the version + its count on one line, the status, the setup help
+  const float hl = u * 0.55f * 11;
+  const float need = u * 2 + (e.variant_name.empty() ? 0 : u * 10) + (e.status.empty() ? 0 : u * 9) +
+                     e.help.size() * hl + u * 2;
+  const float by = std::min(BandTop(h), bend - need);
+  Fill(0, by, w, bend - by, {0, 0, 0}, 0.55f);
+  Fill(bx0, by, bx1 - bx0, std::max(1.f, u * 0.4f), ac, 0.4f);
+  const float tu = fit(e.title, u * 1.4f, (bx1 - bx0) * 0.55f);
+  const float ty = BandTop(h) + u * 3;   // (the title and its line stay put when the band grows)
+  Text(e.title, bx0, ty, tu, ac, 1, -1, 1.3f);
+  if (e.favourite) Text("*", bx0 + TextWidth(e.title, tu) + u * 6, ty, tu, gold, 1, -1, 1.2f);
   const std::string sub = e.line1 + (e.line2.empty() ? "" : "   -   " + e.line2);
-  Text(sub, bx0, ly, fit(sub, u * 0.8f, (bx1 - bx0) * 0.6f), dim, 0.95f, -1, 0.3f);
-  // right: the version (X), the status, the setup help
-  float ry = by + u * 2;
+  Text(sub, bx0, ty + tu * 7 + u * 3, fit(sub, u * 0.75f, (bx1 - bx0) * 0.6f), dim, 0.95f, -1, 0.3f);
+  // right: the version (X) and its count, the status, the setup help
+  float ry = by + u * 3;
   if (!e.variant_name.empty()) {
     const std::string v = "{X}  " + e.variant_name;
-    Text(v, bx1, ry, fit(v, u * 1.0f, (bx1 - bx0) * 0.38f), {1, 1, 1}, 1, 1, 0.8f);
-    ry += u * 11;
-    Text(e.variant_count, bx1, ry, u * 0.6f, dim, 0.8f, 1, 0.2f);
-    ry += u * 8;
+    const float vu = fit(v, u * 1.0f, (bx1 - bx0) * 0.3f);
+    Text(v, bx1, ry, vu, {1, 1, 1}, 1, 1, 0.8f);
+    Text(e.variant_count, bx1 - TextWidth(v, vu) - u * 6, ry + (vu - u * 0.6f) * 3.5f, u * 0.6f, dim, 0.8f, 1, 0.2f);
+    ry += u * 10;
   }
   if (!e.status.empty()) {
     Text(e.status, bx1, ry, fit(e.status, u * 0.8f, (bx1 - bx0) * 0.38f), {1, 160 / 255.f, 60 / 255.f}, 1, 1, 0.5f);
-    ry += u * 10;
+    ry += u * 9;
   }
   for (const std::string& line : e.help) {
-    if (ry > h * 0.94f) break;
     Text(line, bx1, ry, fit(line, u * 0.55f, (bx1 - bx0) * 0.45f), {1, 190 / 255.f, 110 / 255.f}, 1, 1, 0.3f);
-    ry += u * 0.55f * 11;
+    ry += hl;
   }
-  if (!message.empty()) Text(message, w / 2, by - u * 12, u * 0.8f, {1, 1, 0.3f}, 1);
+  if (!message.empty()) Text(message, w / 2, by - u * 10, u * 0.8f, {1, 1, 0.3f}, 1);
 
   Text(collection::kNameUpper, w / 2, h * 0.03f, u * 1.2f, gold, 1);
   ShelfBar(h * 0.078f, ac);
   Text(std::to_string(sel + 1) + " OF " + std::to_string(n), bx0, h * 0.03f + u * 2, u * 0.7f, dim, 0.8f, -1, 0.2f);
 }
 
-// The grid view (Steam-like): 3:4 cover tiles, 6 across on 16:9 (5 on 16:10, more on wider), two full rows on screen,
-// scrolled to keep the selection's row in view; the game in focus in a band along the bottom.
+// The grid view (Steam-like): 3:4 cover tiles, 6 across on 16:9 (5 on 16:10, more on wider), two full rows on screen
+// and the top of a third (owner 2026-12-17), scrolled a row at a time to keep the selection's row in view with the
+// next row peeking; the game in focus in a band along the bottom.
 int g_grid_cols = 6;
 float g_grid_scroll = 0.f, g_grid_target = 0.f;
 bool g_grid_snap = true;
@@ -903,16 +910,17 @@ void GridBody(int sel, float dt, const std::string& message) {
   // columns by the width as on 16:9 - a 16:10 (or 4:3) screen is deeper, not narrower (owner 2026-12-14)
   const int cols = std::clamp(int(std::lround(std::max(w / h, 16.f / 9) * 3.4f)), 4, 8);
   g_grid_cols = cols;
-  const float top = h * 0.135f, bottom = h * 0.775f, view = bottom - top;
   const float gap = w * 0.017f;
+  const float top = h * 0.135f, bottom = BandTop(h) - gap * 0.7f, view = bottom - top;
   float tw = (w * 0.92f - gap * (cols - 1)) / cols, th = tw * 4 / 3;
-  if (th * 2 + gap * 1.3f > view) th = (view - gap * 1.3f) / 2, tw = th * 3 / 4;
+  const float peek = 0.15f;   // the third row: this much of a cover shows
+  if (th * (2 + peek) + gap * 2.6f > view) th = (view - gap * 2.6f) / (2 + peek), tw = th * 3 / 4;
   const float pitch = th + gap * 1.3f, x0 = (w - (cols * tw + (cols - 1) * gap)) / 2;
   const int rows = (n + cols - 1) / cols, srow = sel / cols;
   const float total = rows * pitch - gap * 1.3f;
-  // scroll only as far as needed to show the selection's whole row
-  if (srow * pitch < g_grid_target) g_grid_target = srow * pitch;
-  if (srow * pitch + th > g_grid_target + view) g_grid_target = srow * pitch + th - view;
+  // whole rows: the selection's row the first or second on screen (the next one peeking below)
+  if (srow * pitch < g_grid_target - 1) g_grid_target = srow * pitch;
+  if (srow * pitch + th > g_grid_target + view) g_grid_target = (srow - 1) * pitch;
   g_grid_target = std::clamp(g_grid_target, 0.f, std::max(0.f, total - view));
   if (g_grid_snap) g_grid_scroll = g_grid_target, g_grid_snap = false;
   g_grid_scroll += (g_grid_target - g_grid_scroll) * (1 - std::pow(0.0005f, dt));
@@ -1010,10 +1018,11 @@ void MosaicBody(int sel, float dt, const std::string& message) {
   // same columns (deeper, not narrower) and its extra depth as rows
   const int cols = std::clamp(int(std::lround(std::max(w / h, 16.f / 9) * 6.75f)), 8, 16);
   g_mosaic_cols = cols;
-  const float top = h * 0.135f, bottom = h * 0.775f, view = bottom - top;
+  // six rows, centred in the space between the shelves and the band, with a margin round them (owner 2026-12-17)
   const int vis_rows = 6;
-  const float gap = h * 0.016f;
-  const float ts = std::min((view - gap * (vis_rows - 1)) / vis_rows, (w * 0.92f - gap * (cols - 1)) / cols);
+  const float gap = h * 0.016f, span_top = h * 0.11f, span = BandTop(h) - h * 0.012f - span_top;
+  const float ts = std::min((span * 0.9f - gap * (vis_rows - 1)) / vis_rows, (w * 0.92f - gap * (cols - 1)) / cols);
+  const float view = vis_rows * ts + (vis_rows - 1) * gap, top = span_top + (span - view) / 2, bottom = top + view;
   const float pitch = ts + gap, x0 = (w - (cols * ts + (cols - 1) * gap)) / 2;
   const int rows = (n + cols - 1) / cols, srow = sel / cols;
   const float total = rows * pitch - gap;
