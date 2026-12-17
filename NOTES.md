@@ -3,6 +3,32 @@
 The machinery (retro8, the native machines, glide, run-ahead, the pass clock, the launcher) comes from the Gridrunner
 Collection: C:\Gridrunner\NOTES.md explains it. This file holds what is new here.
 
+## Contents (2026-12-17; the sections in order - search for one by its name)
+The game files in the repo's folders; Images; vic20lite additions; Native Laser Zone VIC-20; c64lite additions;
+Native Laser Zone C64; Laser Zone C64: the title's options on the pad;
+Laser Zone: the pad's help, the C64 guns' glide; Native Andes Attack VIC-20; Native Hellgate VIC-20 and C64;
+Native Attack of the Mutant Camels; AMC: the ship's glide; c64lite: fine X scroll, 38 columns, row latch;
+Native Revenge of the Mutant Camels; Revenge of the Mutant Camels: sprites glide; Native Hover Bovver;
+Hover Bovver: the options screen's pad keys, the mower scene's skip; Native Ancipital;
+Ancipital: in-between pictures; Ancipital: pad keys and the music switch; Ancipital: a margin in zoom;
+lr_host: the core's keyboard callback; c64lite: the rest of the VIC's per-line picture; Native Mama Llama;
+Mama Llama: the purple title was a start-up race; Mama Llama on the pad; Mama Llama: the title's settings on the pad;
+Mama Llama: the wave's picture; screen, enemy and llamas appear to move at a low frame rate"); Mama Llama: music off;
+New C64 images; "Revenge of the Mutant Camels 2"; "Mutant Camels 2" = Return of the Mutant Camels;
+The 8-bit games' covers; Per-game CRT settings, 8-bit games; Native Return of the Mutant Camels;
+Native Sheep in Space; Native Metagalactic Llamas; Native Batalyx; Native Iridis Alpha;
+Owner decisions after batch 2; Deflex and Hover Bovver 2; The Steam games; The Minotaur Project, folded in;
+Llamasoft on the Atari, folded in; Attack of the Mutant Camels, Atari 8-bit; Mama Llama: the twin-stick droid;
+Mama Llama: pick a square; Mama Llama: the map's readout; Joystick ports in play; Mama Llama: the devices made clear;
+Mama Llama: the map's clock and penalties; Mama Llama: the droid's input made analog; Mama Llama: a real pause;
+Mama Llama: the wave hints; Return of the Mutant Camels: its cover; The owner's downloads of 2026-12-13;
+Native versions of the 2026-12-13 games; The catalogue; The list view; Favourites and shelves; The grid view;
+The mosaic and its icons; The filter and sort; The Gridrunner Collection folded in; The Retro Gamer 12 coverdisc;
+The coverdisc's early games, native; Three tiles merged, three games added; Superdeflex: the pad and the intro;
+The credits page; The game files folder; DualSense support; Master volume for every game; The new games native;
+The Lightsynth Collection folded in; The Tempest Collection folded in; Syncing from the original collections;
+Minotaur Rescue VR; Packaging
+
 ## The game files in the repo's folders (not in git; moved here from CLAUDE.md 2026-12-16)
 Where each 8-bit / PC image came from. The release finds them by content (res/gamefiles.tsv, "The game files folder").
 | File | Contents | Notes |

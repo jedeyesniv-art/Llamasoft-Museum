@@ -1,9 +1,56 @@
-# The museum - the write-ups (moved from PLAN.md 2026-12-16)
+# The museum - the write-ups, by place
 
-Each room, spike and piece of machinery as it was built: how it works, the owner's calls, what was tried, test
-switches. PLAN.md has the short status and what's next; read the entry here before using or changing a part.
-Entries are in the order they were in PLAN.md (newest work mostly first), each a bullet starting with its name.
+Regrouped by place 2026-12-17 (owner: "yes to restructuring the museum.md"; it had been one list in the order the
+work was done). Each place: NOW - what is there, how it is played, its tests, what is open - then its HISTORY, the
+entries as they were written (word for word; owner quotes are the record of each decision). PLAN.md has the status
+and what's next; read a place's Now before changing it, its History for why it is so.
 
+Everything is built in code (main.gd and a script per room); the owner's models load at run time from Museum\
+(git-ignored, never shipped as-is: models, films, music, the VR games' copies). A visual overhaul may come next
+(owner 2026-12-17): most rooms are still block-outs.
+
+THE WALK, IN ORDER (the sections' numbers): 2 the way in (3D Labyrinth) -> 3 the first hall -> 4 the Sheep in Space
+corridor -> 5 the second room -> 6 the bedroom -> up the stairs: 7 the Tempest Zone -> down behind the TV: 8 the VLM-2
+tunnel, the long room, the Gridrunner++ room -> 9 the catwalk over the void -> 10 Space Giraffe's room -> its side
+door: 11 Revolution's hall, the drum (Goat Up) -> 12 the corridor, the arcade halfway -> 13 the holodeck. The
+handhelds (14) are carried anywhere; 1 is what the whole museum shares, 15 the spikes it grew from.
+Warps (the museum's menu, or --x=warpN in tests): 0 the way in .. 24 the arcade (main.gd warp_places).
+
+## 1. THE MUSEUM AS A WHOLE: the link, parts, menu, sound, frame rate, saves, models
+
+### Now
+- THE LINK (src/exhibit_link.h, exhibit.cpp; exhibit.gd on Godot's side): a program run with --exhibit=PORT has no
+  window; the museum's TICK paces it (one per museum frame: rate, pad, volume, mode, flags), its picture comes back
+  over local TCP. The museum's pad is the program's only pad (a virtual pad); its Back menu works. In: retro8, llamatron,
+  sgr, tripatron, t2k, t2k_native, t3k, txk, d2k, vlm, vlm2, neon, pcvm (Deflex, HB2), grpp, our touchHLE (patch 0066);
+  the Steam games through our helpers (Space Giraffe, Revolution, T4K, TxK PC); the VR games through our OpenVR
+  stand-in (src/vrexhibit) and Minotaur Rescue's helper. Tempest / Lightsynth / Gridrunner-PC additions are marked THE
+  MUSEUM: keep them through a sync.
+- THE MUSEUM IN PARTS (main.gd Zone, _zone_of; each room's zone_at): only the visitor's part has its games, films,
+  lights and sound on; a part left fades out in 1 s, then switches off. --x=zonemap prints the floor plan by part.
+  A program nobody sees gets no ticks (it waits, costing nothing).
+- EVENNESS (exhibit.gd take / steady): a played light game shows this frame's picture; heavy ones 1-2 ticks behind,
+  even. --x=cadence measures it.
+- THE MENU (museum_menu.gd: Back / Esc while walking): resume, warp, test areas (the stands), options (display mode,
+  size, 3D resolution, effects High / Medium / Low, look inversion, text size, stats), quit.
+- SAVES (exhibit.gd LAUNCHER_SAVES): the games share the launcher's saves; the museum's own states and settings in
+  userdata\museum. The launcher starts the museum (Back > "Walk the museum": src/museum_start.*).
+- STEAM GAMES (Space Giraffe, Revolution, T4K, Goat Up / Gridrunner 2018 / Polybius / Moose Life / Akka Arrh / I,
+  Robot copies): ASK THE OWNER before a test starts one; Steam must be running; the museum's window is guarded on top
+  while they start and for 5 s after one goes.
+- MODELS: tools/museum_model.py (Blender: scans and modellers' models into museum models); tools/museum/cab_models.py
+  (the owner's downloads, pictures shrunk: arcade, sg, pocketpc). Every model's author in res/credits.txt.
+- FRAME RATE: ~120 fps everywhere measured on the owner's PC (9700X + 5070 Ti, 4K); the lights' keeper and the
+  effects levels are the levers for weaker PCs.
+- TESTS: parse-check first (Godot_..._console.exe --headless --path src/museum --check-only --script res://X.gd: a
+  broken script opens grey windows that never quit); runs with --userdata=<absolute path under logs\> (a relative one
+  lands in src\museum\logs), --x=nointro,warpN / view_X_Y_Z_YAW_PITCH, --shot / --shot-frame / --quit-after; no
+  --auto-play past the hall (it seats the visitor at a hall screen). Each place's own switches are in its Now.
+- OPEN: the panels' click; the screens are not solid; Label3D in Godot's default font; a release's paths (Cippy, the
+  artwork, the music made from the player's files); the master volume (Godot takes none yet); "4 ObjectDB instances
+  leaked at exit" now and then.
+
+### History (the entries as they were written, in the old file's order; #### = the section they came from)
 - The idea: a 3D museum as a fourth way in (beside Grid / Mosaic / List): a white minimalist hall (Taikang-like:
   white surfaces, industrial ceiling, flowing walls and columns), the games as giant moving paintings that light the
   room, exhibits made from the native ports' live state (Hover Bovver's lawn as a floor), a lightsynth wall, VR later.
@@ -15,6 +62,258 @@ Entries are in the order they were in PLAN.md (newest work mostly first), each a
   renderer; no CRT look). Measured at 120 Hz, 1280x960: the game's work ~0.7 ms, pad to picture ~3.5 ms median, 100%
   of pictures in the same museum frame while playing. The room's light: 4x3 lamps coloured by the picture's cells;
   the hall's lamps dim when the pad is picked up.
+- THE MUSEUM IN PARTS (owner 2026-12-16: "only the room we're in has the videos / machines / sound playing, everything
+  else is switched off"): main.gd enum Zone - HALL (the way in, the hall, the Sheep in Space corridor), ROOM2 (out of
+  the Sheep corridor: the second room, the corridor to the bedroom), ST (the bedroom, the corridor to the stairs),
+  TEMPEST (from the first step up: room4.stairs_or_up). A new part holds 0.3 s before the switch (_zone_update). Only
+  the visitor's part runs: each Screen has a zone (main's own HALL, room2's ROOM2) and outside it is switched off
+  (Screen.switch_off: its game closed, its film and the film's sound paused; upkeep starts them again, the sound in
+  step); the lawn sleeps outside HALL (kept first when it can, as its own sleep does; else closed and set up again on
+  return) and its music pauses; room4's programs, logo film, particles and music run only in TEMPEST (were: from the
+  bedroom). In ST and TEMPEST the hall and the second room are hidden too (_hide_hall). room2's Psychedelia and
+  Batalyx already ran only with the visitor in the room; the bedroom's ST only while seated.
+  MEASURED (scripted, frame 1500): the stair top 37 fps (58 on average since frame 600) -> 96 (92); the bedroom 113;
+  the second room 118; the hall 113 (as before - everything there is its own part).
+- THE MUSEUM'S MENU (2026-12-16, owner: "a back menu with options"; src/museum/museum_menu.gd): Back on the pad or
+  Esc while walking (not while a game or a room's thing has the pad: their Back stays theirs). Up / down, left / right
+  to change, A to do, B / Esc back. RESUME. WARP TO A ROOM (for testing; main.gd warp_places): the hall's way in, the
+  Gridrunner wall, the lawn, the Sheep corridor, the second room, the Panopticon, the bedroom, the stairs' foot, the
+  stairs' top, the Jaguar - straight into that part (no fade). TEST AREAS: the stands - the iPad, Neon as a cloud, the
+  holodeck (Polybius needs Steam running), the VLM in depth - each its own scene; Esc there comes back to the museum
+  where the visitor left (museum_back.gd; started from its .bat a stand quits as before). The museum's programs close
+  on the way out and start again on the way back. OPTIONS, kept in <userdata>/museum_settings.cfg: windowed /
+  fullscreen, the window's size (1280 x 720 to 3840 x 2160), the 3D resolution (50-100%: the picture drawn smaller and
+  scaled), the pad's and the mouse's look up / down (the pad inverted by default: the owner's way), the text size
+  (75-200%, and scaled with the window's height above 1080), the stats line. QUIT. Tests: --x=menu, menuN, warpN,
+  standN (the stand leaves by itself after 200 frames).
+- THE MUSEUM'S GPU (2026-12-16, owner: "high GPU numbers in the first big room, strangely high in the second";
+  "most PCs won't have nearly this level" - the 9700X + 5070 Ti is near the top). Measured at the warp places (frame
+  900, GPU time per frame): the LIGHTS were most of it - all 104 shown everywhere, the hall 5.9 ms, 1.8 with none;
+  SSAO, MSAA 2x, glow, SSR about 0.3-0.6 each. Done:
+  THE LIGHTS' KEEPER (main.gd _lamps_keep): a light is shown only in its own part (and while that part fades out; the
+  bedroom's also from the second room), never at no brightness - Forward+ pays for a light shown at 0 too. The second
+  room 5.5 -> 3.5 ms (it had paid for the hall's 54 lights).
+  THE WALL'S SHADOWS: its middle row of lamps (the columns' shadows) spots instead of omni lights - one shadow pass
+  each, not six; the picture the same.
+  THE GALLERY: 7 truss spots down the middle, not 21 - each lit a 45 m circle (14 m up, 58 degrees), so every pixel of
+  the floor paid for all of them; the same light within a few levels (x1.1 for the walls). --x=threespots: as it was.
+  Hall 5.9 -> 4.4 ms, the wall 5.2 -> 3.7, the lawn 6.6 -> 4.7, the Panopticon 5.1 -> 3.8.
+  THE MENU'S EFFECTS: High (all), Medium (no SSAO, no MSAA: the hall 4.2 -> 3.6 ms, the second room 3.4 -> 2.6), Low
+  (no glow, reflections or shadows either: 2.8 / 2.2). With the 3D resolution option that is the lever for weaker
+  PCs. Not done: DLSS (stock Godot 4.8 has FSR 1 / 2 and MetalFX only; DLSS would mean our own Godot build with
+  NVIDIA's SDK - and the GPU is not what holds the frame here: ~100 fps with 2-4 ms of GPU work, the rest the games'
+  links). Tests: --x=effectsN, alllamps, lightcount and the per-group light switches (main.gd's head).
+- THE PARTS, TRUE TO THE ROOMS (2026-12-16, owner: "the lights and sound cutoff when I move nearer the Mama Llama
+  display"): main.gd _zone_of took the second room to be only what lies past the Sheep in Space corridor's end
+  (z < -48.75), but its 40 m square reaches on to z -36.8 beside the corridor - its southern third, Mama Llama's wall,
+  was the hall (and SSR off there too). Now the square is the second room, and the corridor's line only the bend's.
+  And the Tempest stairs run under the second room's west side (drawn only from inside): there only feet on their
+  slope count (room4.gd on_stairs) - the second room's floor above them was the Tempest Zone, and its west wall let
+  one walk in under the stairs. Tests: --x=zonemap (each part over the whole floor plan, a metre a letter; H 2 S T,
+  lower case or # where one can't walk; then every light, the part it is kept with and the part of the floor under
+  it), --x=warp4,tomama (the walk to Mama Llama's wall, the part and lights logged). Checked with it (owner: "check
+  the hall and bedroom too"): the hall, the corridor, the bedroom and the zone each as they are built; every light in
+  its own room's part, but for the bedroom's two in its corridor from the second room (the second room's floor) -
+  kept with the bedroom, which is lit from the second room and from the bedroom: on wherever they can be seen.
+- THE MUSEUM'S MODELS (owner 2026-12-15: "models of all the main systems in the museum ... accurate but low poly
+  versions of these from reference"): THE WORKFLOW - the owner downloads a reference (.glb, Sketchfab: CC BY is
+  fine, NC / ND / Standard / Editorial are not) into Museum\models\src\; Blender 5.3 (installed) run without its
+  window by tools/museum_model.py -- IN.glb OUT.glb --width <the real machine's long side, m> makes
+  Museum\models\<name>.glb: the reference set level and square, THE SIDE PROFILE measured and pulled across the
+  width (the low-poly shape: these machines are pulled profiles), the reference's colours and a normal map baked
+  onto it. See it: tools/museum_model_view.gd (three pictures). The museum loads it at run time (room3.gd _model;
+  boxes where the file is missing: Museum\ is not in git). Each one's author goes in res/credits.txt.
+  FIRST: the ATARI 1040 STE on the bedroom's desk, from comPVter's scan (CC BY 4.0; 1,005,716 triangles, 110 MB ->
+  92 faces, 586 KB). Why not just fewer triangles: that scan gives every triangle its own patch of the picture,
+  so merging triangles breaks it (tried: Godot's LOD maker left 898,000; our own clustering left dark seams) -
+  the picture has to be baked anew. The scan's own flaws stay (dark streaks by the keypad). A machine that is not
+  a pulled profile (a monitor, a joystick) needs a shape of its own in the tool. To come: the monitor, C64,
+  VIC-20, C16, Atari 8-bit, Spectrum, Jaguar ... as the owner finds references.
+  MORE MODELS, processed for later (owner 2026-12-15; none placed yet): these five are modellers' models, not
+  scans, so they KEEP their shape, materials and pictures (tools/museum_model.py --keep 1 --size <longest side>
+  [--turn] [--triangles]): only set down, scaled to the real machine, their fronts to +z. Museum\models\
+  vic20.glb (jaggelidakis; 0.404 m, 1,894 triangles; --turn 270), c64.glb (hoschu; 0.404 m, 2,276), crt_monitor.glb
+  (Moomo0802's ViewSonic 15"; 0.34 wide x 0.355 high x 0.437 DEEP, thinned 88,105 -> 20,000; no pictures, plain
+  materials - its glass is one of the black ones; for the ST's desk: deeper than the 0.37 m behind the ST there,
+  so the desk or the ST moves when it is placed), ps_vita.glb (mxiv; 0.182 m, 9,942; lying, screen up; its screen
+  = material inner_screen_MAT, for TxK), ipad_2.glb (medamayakineko3; 0.241 m tall, 462; standing, its screen's
+  picture is iOS's home screen - to replace with the game's; the iOS room's iPad). All CC BY 4.0, in res/credits.txt.
+  THE MONITOR PLACED (owner 2026-12-15: "maybe make the desk bigger?"): crt_monitor.glb on the bedroom's desk, its
+  back to the wall, the game's picture just proud of its glass (26 x 20.5 cm at most, the picture's own shape);
+  the desk 86 cm deep (was 74), the ST, the chair and the disk box moved forward with it. Boxes where the model
+  is missing. Checked in pictures: seated, the disk box, a disk going in, Llamatron on the glass.
+  THE DESK LAMP (owner's find 2026-12-15): desk_lamp.glb, PremModel's blue gooseneck lamp (CC BY 4.0; 38 cm,
+  thinned 55,938 -> 20,000), in the boxes' place at the desk's back left, its shade leaning to the chair, the
+  room's lamp light at its bulb (the same strength); a model's own glowing material (the bulb) is left as it is.
+  THE MONITOR CHANGED (owner 2026-12-15: "not keen on that monitor ... the width of our overlayed screen has to
+  match the width exactly or it looks terrible"): crt_monitor.glb is now JAMPRE'S plain CRT (CC BY 4.0; 504
+  triangles, 36 cm wide; the ViewSonic's source kept in Museum\models\src as ..._unused, out of the credits).
+  THE PICTURE IS DRAWN ON THE MODEL'S OWN GLASS (tube.gdshader; room3.gd _find_glass: the black surface, measured
+  from the model): the glass's width exactly, its height by the picture's shape, black above and below (this
+  glass is squarer than the ST's picture: 3 cm bands). Any monitor model with a black glass surface works the
+  same way. Checked in pictures: seated, Llamatron on the glass. Also fixed: the A that opened the disk box took
+  a disk at once (the box ignores A until it is let go).
+  Owner 2026-12-15, done: THE DISKS CARRY LLAMASOFT ON THE ATARI'S PERIOD LABELS (res/atari/labels/<name>.png, the
+  label's whole paper; DISKS' fifth entry) - all but COLOURSPACE, which has none drawn (its cover, small, on a
+  blank label: a label to make). THE GLASS IS SMOOTH: the model's faceted glass hidden, a 24 x 24 patch of ours in
+  its place (room3.gd _bulge: the same edges, a gentle bulge), the picture on it. THE LLAMATRON POSTER is cut to
+  its title (the cover's lower half is a photograph of a disk), landscape, over the desk's middle; every poster's
+  top is level at 2.05 m.
+  The edges of the ST scan's black streaks are filled in by the tool (--clean, on by default: the faces that look
+  up and the low front edge only).
+- SPIKE 1 DONE (2026-12-16): THE SHARED LINK, src/exhibit_link.h (header only; exhibit::Link). The museum's pad is the
+  program's ONLY controller: a virtual pad (exhibit_pad.h, VID/PID 1209/4D55) and
+  SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT for every real one - so a program needs NO input code for the museum:
+  its game and its Back menu read the pad as any pad. Per program: Start(port) before SDL_Init, Ready(), WindowFlags()
+  (hidden), vsync off, Tick() at the frame's top, Send(ren) before the present, + src/exhibit.cpp and ws2_32 in its
+  build. Where the present sits deep in classes: exhibit::TheLink(), PortFromArgs(argc, argv), AfterPresent().
+  IN: d2k.exe, tempest\t2k.exe, txk.exe, t3k.exe (its menu loop too: native_live_host.h), t2k_native.exe
+  (desktop_window.h), lightsynth\vlm.exe, vlm2.exe - all marked THE MUSEUM (Tempest / Lightsynth: not in their
+  originals, keep through a sync). Each tried with tools/exhibit_try.py (plays the museum's side without it: ticks
+  with scripted presses, pictures to PNG) - 60 pictures a second, game + Back menu seen; TxK and T3K seen on the
+  bedroom's monitor (MUSEUM_TEST_PROGRAM=tempest/txk.exe|args: any program on that monitor, room3.gd).
+  NOT DONE (Neon has it since spike 3), the three older links (llamatron, sgr, tripatron keep their
+  hand-made copies - they work), the tick's volume (these programs play at their own level; each has a volume.cpp
+  Gain() to scale), a real pad plugged in while one of these runs (the ignore hint is untested with one).
+- EVERY GAME'S BACK MENU in the museum (owner 2026-12-15): Back (Backspace) while playing opens the game's own settings
+  menu in its picture, worked with the museum's pad. retro8 had it already (its virtual pad; the whole window is sent).
+  llamatron / sgr / tripatron: src/exhibit_pad.h (exhibit::VirtualPad - an SDL virtual pad fed from the tick, for menus
+  that poll an SDL_Gamepad; it sets SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS: a hidden window gets no pad input
+  otherwise - Super Gridrunner's menu stayed shut until then). Back no longer stripped in their links. sgr / tripatron:
+  THE MUSEUM marks, not in their originals - keep through a sync. The bedroom: a game that quits from its menu gives
+  its disk back (st.lost). Tests: --x=stN,stmenu (the bedroom), --play=N --x=back (a hall screen; the scripted player
+  is switched off then - its A closed the menu and looked like a fault).
+- Not yet: the game's sound comes from retro8 itself (not from the screen's place); no VR; walls are not solid beyond
+  the hall's bounds, columns and the flowing walls; shared memory / in-process hosting instead of TCP; the screen's
+  own CRT look. Found: Gridrunner C64 native takes ~7 ms a frame on its TITLE screen (1.5 ms in play) - pictures
+  there come a museum frame late ~40% of the time; to look at in retro8 (it is the same without the museum).
+#### THE MUSEUM AND THE LAUNCHER (2026-12-16; owner: the museum is the launcher's companion - "share saves with the launcher, and let the launcher start the museum"; the whole project perhaps "the Llamasoft Museum")
+- NO SECOND COPY OF A GAME: the museum runs the launcher's programs (build\) on the launcher's game files; Deflex /
+  Hover Bovver 2 from the folders the launcher sets up; Space Giraffe from Steam. Its own (Museum\, not shipped):
+  the recorded loops, the T2K / T3K music made from the player's files, the VR stands' copies (they need our
+  openvr_api.dll beside the game - Polybius hard-linked), models.
+- SAVES SHARED (exhibit.gd): each program gets the save folder the launcher gives it (launcher.cpp start_program):
+  none for most (their own default: retro8 build\userdata; the Tempest / Lightsynth programs their collection's),
+  LAUNCHER_SAVES for the rest (llamatron userdata\atari, d2k userdata\atari\defender2000, Gridrunner++
+  userdata\grpp - its high scores - touchHLE userdata\minotaur). retro8 --exhibit-states=<dir> (new) keeps the
+  museum's own states (the lawn's paused game, the slots) in userdata\museum\<exhibit>, not among the player's.
+  The museum's own folder is the launcher's userdata\museum (museum_settings.cfg carried over once from the tree's
+  userdata\museum). A run given --userdata (tests) keeps everything there (Exhibit.shared off). Run-only settings
+  (--set=..., T2K's mode from the link) are never written to the shared files (settings::Set: an override).
+- THE LAUNCHER STARTS IT: Back > "Walk the museum" (src/museum_start.h / .cpp: a release's museum\museum.exe, else
+  the source tree's Godot with src\museum); first the Pocket PC games set up (PreparePcvm); the launcher waits for
+  it as for a game (the front given; not our game menu over it - it has its own), then comes back. Log:
+  userdata\logs\museum.log. Test: LAUNCHER_MUSEUM_ARGS="-- --quit-after=600" llamasoft.exe --autostart=museum.
+- Still to come: the music / loops made on a player's PC from their own files (a first-run step); the museum
+  exported for a release (museum\museum.exe); the master volume (Godot takes none yet).
+#### GAMES OFF AS SOON AS ONE LEAVES; SPACE GIRAFFE'S VIEWS (2026-12-16, owner)
+- A game runs only while the visitor is in its room's part (room4 in_part: T2K and the cartridges; room5: T3K, Deflex,
+  Hover Bovver 2, Gridrunner++): off at once on leaving, not after the sound's fade (they're silent unless played).
+  The VLMs and the music still fade. --x=walkdown (the long room to the catwalk, who's awake logged): Deflex and HB2
+  off on entering the Gridrunner++ room, Gridrunner++ off on the catwalk.
+#### GRIDRUNNER REVOLUTION: THE HALL AND THE DRUM (2026-12-16, owner; a block-out - room7.gd, main.gd Zone REV) (part)
+- STEAM'S NOTES (owner 2026-12-16: the walk mustn't be broken): exhibit.gd keeps the museum's window always on top,
+  and brings it back to the front if it loses it, from asking Steam until 3 s after the game's first picture (30 s
+  at most) - Space Giraffe and Revolution alike. The owner's walk (2026-12-17): the museum stayed on top, but its
+  window once drew an old-style border - Godot's plain fullscreen keeps a 1-pixel border (multi-window), drawn
+  unthemed when always-on-top is switched. --x=topflip (switches it every 3 s) showed it in plain fullscreen, not in
+  exclusive: the museum's fullscreen is now EXCLUSIVE (project.godot mode 4, museum_menu.gd, F11).
+  Options > Display: Windowed / Fullscreen (exclusive, guarded) / Borderless fullscreen (Godot's plain fullscreen,
+  as it first was: no guard, and the menu's hint line says gently that Steam's note may show over the museum now
+  and then). Kept as display_mode in museum_settings.cfg (the old fullscreen = true reads as Fullscreen).
+- TRUE COLOURS, TRIED AND UNDONE (2026-12-17): every game screen through the exact inverse of the museum's Filmic
+  tone mapping, gains 1, the glow off while a game filled the view - measured, Revolution's title then matched the
+  game's own frame within 1.3 levels (before: black 1 -> 40, middle tones +20-35). The owner: "I liked the blown out
+  8bit screens more, they had personality" - undone. The T2K screens looked good with it, but they have deeper
+  problems to look at first; redo it there then. And it never touched what the owner saw on Revolution (below).
+- EVERY SCREEN EVEN, THE LEAST LAG WHERE IT IS FELT (owner 2026-12-17: "would this fix help our other screens", then
+  the four steps and the frame queue). Measured first (--x=cadence: every live screen, every 600 frames - how many
+  frames each picture was on screen, how many ticks after its own it came, ticks with no picture): screens answering
+  every tick (120 a second) missed their frame on 2-4 (VLM-2) to ~100 (Psychedelia) of 600; T2K 67-95; the iPad
+  (~60 a second) held 1 to 4, its own timers choosing the ticks. Now exhibit.gd take(playing), one call per room:
+  played and same_frame (the light ones that already waited: the hall's screens, the lawn, the Batalyx faces, the
+  bedroom's ST) - waits for this very frame's picture (6.5 ms at most): no lag added (a played Gridrunner VIC-20: 600
+  of 600, 0 ticks late); played, heavy (T2K, the cartridges, T3K, VLM-2 played, Space Giraffe, Revolution, the iPad;
+  a whole-frame wait for T2K was the owner's "super rough", 2026-12-16) - steady 1 and a 2 ms wait for a straggler;
+  not played - steady 2. The delay finds its level: more than 3 misses in 120 due frames, a tick more (up to 4); 2
+  clean windows, a tick less (misses counted only while pictures come - loading isn't missing). Each game's lag is the
+  larger of that and its own: Defender 2000 and T3K's pictures come 2 ticks after theirs, shown on arrival. After:
+  every screen not played 600 of 600 even; T2K and T3K played 598 / 600 at 1 tick; the iPad (touchHLE now paced
+  by the ticks, patch 0066: a picture `hz / 60` ticks after the last) 300 of 300 held 2; Defender 2000 played 600
+  even. Space Giraffe's helper paced by the ticks as Revolution's (SG_MUSEUM; Cap only outside). The museum's frame
+  times unchanged (the zone with Defender 2000 on the sign dips - T2K, D2K and the VLM all running - as at HEAD).
+  THE FRAME QUEUE: Godot's frame_queue_size is already its least (2); swapchain_image_count 3 -> 2 (project.godot):
+  a frame less between the museum's drawing and the screen, everywhere; frame times the same in the hall, the
+  Panopticon, the zone, T3K, Gridrunner++ and the busy zone. Tests: --x=cadence (exhibit.gd cadence_text).
+  With Steam: Revolution played (in play, --x=warp17,grr,grrplay,grrgo,cadence) 300 of 300 held 2, 1 tick after
+  its own (it was 2); Space Giraffe played (its new helper) 300 of 300 held 2, settled at 2 ticks (a fifth of its
+  pictures come 2 after theirs), Neon behind it even; the museum at 120 in both. (Now and then a run ends "4
+  ObjectDB instances were leaked at exit" - seen before this work too, 2026-12-17 10:19 and 11:05; not found yet.)
+#### WHAT LIES UNDER THE TEMPEST ZONE (2026-12-17; owner: "are there any other areas affected by height aware issues?")
+The plain (room4 allowed: x sx1-40 .. sx1+100, z +-50 round the stairs) lies over the bedroom, much of the hall, the
+second room and the Pocket PC gallery. Every check of "the visitor is here" gone through for one that looks at the
+floor plan only:
+- FIXED: room 2's contains (its Psychedelia wall woke under T3K's station - the frame rate), its _at_box (the Batalyx
+  prompt, earlier today); room 3's contains (the desk's and wardrobe's prompts and A); main.gd's screens' marks (A:
+  play), the lawn's (mow), the round columns (pushed out of them, invisible on the plain) - now the ground floor's
+  only (y < 3).
+- ALREADY HEIGHT-AWARE: _zone_of (room 5, 6, 7's zone_at: y > 1.2 none of theirs; room4 first: up = the zone), the
+  rooms' allowed, room4's own; room 6 and 7 lie east of the plain's edge. room3.inside only counts below room4 in
+  _zone_of, and the bedroom's quiet takes the zone in on purpose.
+- main.gd _zone_map's letters: 8 for 9 parts since Revolution's (an error: --x=zonemap printed nothing) - fixed, with
+  R. New test: --x=galwalk (the gallery walked on three lines: the zone, the lights shown by part, room 6's void).
+
+## 2. THE WAY IN: 3D LABYRINTH (labyrinth.gd)
+
+### Now
+- The museum starts inside 3D Labyrinth (retro8, port 47802): the real game's first step at the original's pace, then
+  at the dead end PUSH RIGHT! - the picture fades into the same corner built in 3D under our CRT++ pass
+  (crtpp.gdshader), four steps to a door, A, the hall. Esc / Start skips; --x=nointro in tests; --auto-intro walks it.
+- Open: the turn is a cross-fade; prompts in Godot's font; can't walk back into it.
+
+### History (the entries as they were written, in the old file's order; #### = the section they came from)
+- THE WAY IN, a spike (2026-12-15; owner to walk it): src/museum/labyrinth.gd + brick.gdshader. The museum starts
+  inside 3D Labyrinth: the real game (native, the exhibit link, port 47802) over the whole view; the first step
+  forward drawn at the original's pace (the tick's flags bit 6 -> retro8 g_original_pace: no free lines), the next
+  three at once; at the dead end PUSH RIGHT! flashes, and on the push the picture fades into the same corner built
+  in 3D (the game's brown, white lines along the edges and up the walls at each cell, white brick end walls), the
+  view turning right; four smooth steps (one a push) to a door; A opens it and the view goes through into the
+  hall (the back wall has the door's hole; the hall's sound - bus "Hall": the films' sound, the lawn's music - is
+  shut out until the door opens). Esc / Start skips; --auto-intro walks it; a test that places the visitor has none.
+  The game's place: MAZE 11, at 8,4 facing west - four cells to a dead end at 4,4 whose only way on is right
+  (north), a corridor four cells long (found by reading all 18 mazes out of the game's memory: BASIC's M% array).
+  The start is a saved state made the first time by retro8 without a window, its keys by script (START_KEYS).
+  retro8 tells the museum the BASIC line and PX / PY / DI ("V20S" in ExhibitState): a step is counted when the
+  place changes and the game is back at line 27 (its key wait); a held key is one press to the game, so the museum
+  lets it go between steps.
+  OUR CRT++ LOOK OVER THE 3D CORRIDOR (owner 2026-12-15: "to keep it consistent", until the door):
+  src/museum/crtpp.gdshader, one pass over the finished view (a ColorRect on canvas layer 4, under the game's
+  picture) - src/shaders/crt.frag.hlsl + psy_mix's colour bleed with src/crt.cpp's defaults: 220 scanlines (the
+  VIC's 184 over the picture's share of the height), the grille, halation from the view's own mipmaps, the colour;
+  no trails (they show only where the picture is dark, and it nowhere is). Its `amount` fades to 0 from the door to
+  1.5 m inside the hall. BROWN (75, 38, 3) is tuned so the corridor comes out of the pass as the game's picture
+  shows its brown (146, 46, 5 there; 145, 46, 8 here). A change to the shared CRT defaults needs copying here.
+  Rough / not done: the turn is a cross-fade (the game's perspective is not a real one: each cell a character
+  narrower); the 3D walls carry no graffiti (the game's last view may: the llama); the game's picture has black
+  round it (retro8 shows the screen without its border); the door stays open behind the visitor and the corridor
+  can't be walked back into; "PUSH RIGHT!" and the prompts are in Godot's font, not the VIC's; no sound of our
+  own (the game has none); the first-step drawing takes ~3.5 s and can't be hurried.
+
+## 3. THE FIRST HALL: THE GRIDRUNNER WALL, THE LAWN, THE TEN SCREENS (main.gd, screen.gd, lawn.gd)
+
+### Now
+- THE GRIDRUNNER WALL: Gridrunner VIC-20 (cropped, 16.6 x 10.3 m), X cycles six versions (Gridrunner VIC-20 / C64 /
+  Atari 8-bit, Matrix VIC-20 / C64 / C16); asleep as a film (Museum\loops), live within WAKE_AT. A on its mark plays;
+  seats on R3 (Close, Full height, Only the game, Balcony, Where you stand).
+- THE TEN SCREENS on the west side (screen.gd: film always, live only on A at the mark; LIVE_MAX 3 games).
+- THE HOVER BOVVER LAWN: the game's state as a voxel floor, mown in first person (A on it; L3 pauses; X a fresh lawn);
+  the house scene cut out on the east wall; its music a recording (Country Gardens: which ships is the owner's call).
+- THE LIGHT: low and warm, red round the wall, green from the voxel trees' crowns; each screen lights the room in its
+  picture's colour. The floor: concrete, half a mirror of the wall.
+- Tests: --play=N, --x=ask, putdown, nextver, walldump, lawnawake, plainlights. Open: the films are 30 s placeholders
+  (record.bat, title to title, to come); the lawn's paused-game wake untested; sound from retro8, not the screen.
+
+### History (the entries as they were written, in the old file's order; #### = the section they came from)
 - Seats + drift (owner 2026-12-15): picking up the pad drifts the view to a seat, putting it down drifts back. Seats
   (right stick click / Tab = next; left stick click / E = pad down): Close, Full height (3.5% of the view above and below the
   picture stays room - the owner's figure), Only the game (the room dark), Balcony, Where you stand. A game that
@@ -120,6 +419,151 @@ Entries are in the order they were in PLAN.md (newest work mostly first), each a
   Space projected round the vault (a flat view as one of its seats); then the next room (the remaining 8-bit games).
   Games: Super Deflex, Abductor, Headbangers Heaven (its black left out), Defenda, Laser Zone C64, Metagalactic
   Llamas C64, Attack of the Mutant Camels, Rox 64, Revenge of the Mutant Camels, Hellgate (the list may change).
+- THE WALL'S VERSIONS (owner 2026-12-15: "any of the Gridrunner or Matrix games ... cycle them on X"): main.gd
+  WALL_GAMES - Gridrunner VIC-20 (first), C64, Atari 8-bit, Matrix VIC-20, C64, C16 - through Screen's versions
+  (links on 47810 +; _wall_changed after each X: the link, the crop, the floor's mirror). Each has its measured crop (WALL_CROPS, from the game's own pictures: --x=walldump with --auto-play --wall=<id>); the five others use their picture edge to edge, so a thin black band stays at the sides. Films: 30 s scripted placeholders; Matrix C16's sound ran dry 79 times while recording (to look at). The panel
+  years for the Atari and the Matrix versions are guesses. Checked in pictures (--x=nextver at the wall's mark).
+- THE BIG WALL IS GRIDRUNNER VIC-20 (owner 2026-12-15: "much better" than the C64's): gridrunner_vic20_native,
+  the default of main.gd, record.gd, record.bat and museum.bat; its film a 30 s placeholder
+  (Museum\loops\gridrunner_vic20_native.ogv; the C64 one is still there, unused).
+  CROPPED to what the game uses (main.gd WALL_CROP, measured from a picture: the content is the picture's x 0-0.96,
+  y 0.08-0.85) and the screen has that shape, 16.6 x 10.3 m (was 15.24 x 11.43), never stretched; the floor's
+  mirror takes the same crop. Another --wall game: its whole picture with black beside it. The room's light from
+  the wall still reads the whole picture (its four columns a little off).
+- THE HALL'S LIGHT, a first pass (owner 2026-12-15: "an arcade ambience. Classy, restrained but colourful" - green
+  round Hover Bovver, red round Gridrunner, low light elsewhere; owner to judge): main.gd _build_accents. The
+  truss spots low and warm (0.85, were 3.2), the ambient low and cool (0.07, was 0.3). RED: four lamps washing
+  the wall beside the big screen, neon lines up each side of the screen and along the wall's foot. GREEN: THE
+  TREES' CROWNS ARE THE LAMPS (owner: "the green on the trees ... the light source for the green ambience") -
+  their leaves glow (tree.gdshader: the vertex colour's alpha marks a leaf) and a lamp in each crown throws the
+  green round; a neon line round the lawn's edge. The accents go down to 30% with the lamps for a game, and out
+  for "only the game". --x=plainlights: the gallery's light as it was.
+  Second pass (owner): the room another 10% down (spots 0.765, ambient 0.063). THE ROOM SCREENS LIGHT THE ROOM:
+  each has a lamp before it in its picture's average colour (Screen.read_light: one screen's picture read back
+  every sixth frame, in turn; 119 fps held), and a film is shown brighter (gain 2.1; 1.5 once played). The trees
+  darker and a rich green: the mint was tree.gdshader reading the sRGB vertex colours as light, and the crown's
+  own lamp lighting its leaves (the trees are on layer 2, which the crown lamps leave alone).
+- THE EXHIBITS LIST (2026-12-15, the first step; owner to walk it): src/museum/screen.gd = one game on a screen (its
+  place, its Exhibit, its film, its sound, its panel, its mark); main.gd keeps `screens` - the wall first, then ROOM's
+  ten on the west side, 4.4 x 3.3 m (owner 2026-12-15: ten on the flowing wall were a lot - four to the outer
+  wall, all bigger): the first two on the outer wall before the flowing wall begins, six along the flowing wall
+  (hung off it, turned as it turns), the last two on the outer wall past its end (OUTER_Z). A screen is: its SOUND alone (the
+  film's Vorbis stream copied into Museum\loops\<id>.ogg the first time; an AudioStreamPlayer3D at the screen - so
+  the room mixes as one walks, and a game being played hushes the rest by 9 dB), its FILM (the nearest FILMS_MAX = 6
+  in front of the visitor within 26 m; the sound is put in step with the film, not the film with the sound: seeking
+  a film decodes up to a second of it), or LIVE (half a second on its mark starts the game - walking along the row
+  starts none; LIVE_MAX = 3 running games, the lawn's among them: the furthest idle one is closed to make room).
+  Played like the wall: A / E, the seats, the hall's lights half down.
+  THE RULE (owner 2026-12-15, replacing "half a second on its mark starts the game"): ALWAYS THE FILM, however
+  near, until the visitor presses A on the mark - standing there starts nothing ("you can accidentally start all
+  of them while walking around"); then the real game, the pad picked up when its first pictures come. The pad
+  put down (L3): the game is kept 5 s (Screen.STOP_AFTER) for A to pick it straight up again, then closed - the
+  film again. The big wall the same. The lawn keeps its own rule. Tests: --x=ask (A at frame 300 on the mark
+  stood on), --play=N --x=putdown.
+  A SCRIPT THAT DOES NOT PARSE leaves Godot a blank grey window that never quits: check first, with no window -
+  Godot_..._console.exe --headless --path src/museum --check-only --script res://main.gd.
+  FILM SIZE: `record.bat <id> 640 480` for a room screen (override.cfg carries it to Godot's movie writer). Measured
+  (4K, facing the row; no picture saved during the run - saving one costs a second): no room 119.8 fps; seven
+  960 x 720 films 103.7; ten 640 x 480 films 118.2; six 118.9. All eleven films now are 30 s PLACEHOLDERS by the
+  scripted player.
+  Test runs (--quit-after / --shot) read no pad, key or mouse: a pad on the desk had been walking the view.
+  Not done: the panels' click (more about the game); a live game's sound still comes from retro8's own output
+  (loudness by distance, no direction); light from the room's screens (the wall's only); the lawn's screen raised
+  only while mowing; the screens are not solid; Label3D text is Godot's default font.
+
+## 4. THE SHEEP IN SPACE CORRIDOR (main.gd, screen.gd vault)
+
+### Now
+- An arch left of the wall into a 16.8 m corridor whose vault IS Sheep in Space's screen (screen.gd _vault_mesh).
+  A on its mark plays; seats: under the floor, along the corridor, flat, where you stand.
+
+### History (the entries as they were written, in the old file's order; #### = the section they came from)
+- THE SHEEP IN SPACE CORRIDOR, a spike (owner 2026-12-15; owner to walk and play it): an arch (radius 4 m) in the
+  screen's wall left of Gridrunner (VAULT_X -14.8), a dark corridor 16.8 m long whose VAULT IS THE SCREEN - a
+  Screen with vault_r / vault_len (screen.gd _vault_mesh: half a cylinder, the picture's top row at the west
+  wall's foot, its bottom row at the east's, its columns along the corridor, the left one at the far end). So the
+  game's two planet surfaces stand at the feet of the two walls with space over the ceiling; the top surface and
+  the score rows are upside down on the west wall (the wrap's nature). It is one more of the hall's screens
+  (screens[11], --play=11): its film (a placeholder, 960 x 720) and sound when nobody plays, A on its mark (a few
+  steps in) starts the game. SEATS there (VAULT_SEATS; the view goes wide): "Under the floor" (owner: "looking through it so we get a better view" - 6 m under the middle, straight up, the floor hidden: the whole picture the right way up), "Along the corridor" (from under its hall end, looking along and up), "Flat" (the game's picture as it is, over the view), "Where you
+  stand". The end wall says the next room is to come. Walking: through the arch, 3 m each side of its middle.
+  Not done: the floor mark is black on a dark floor; the hall's lamps reach into the corridor (no shadows).
+
+## 5. THE SECOND ROOM: YAK'S PERUVIAN YEARS, THE BATALYX PANOPTICON (room2.gd)
+
+### Now
+- Through the bend (Cippy on the outer wall) into a 40 m square, no roof (stars): PSYCHEDELIA live on the far wall
+  (psychedelia_c64_native), screens of Ancipital, Iridis Alpha, Return of the Mutant Camels, Mama Llama, Voidrunner,
+  the demos (X: three versions).
+- THE BATALYX PANOPTICON: A at the artwork raises a 12 m box, every face one of Batalyx's sub-games, one Batalyx
+  running; A on a face switches to it; L3 pauses, twice more leaves (the game lost).
+- Tests: --x=pano, face1..6, leave, boxprompt. Open: the faces show Batalyx's bottom rows; Mama Llama's review cards
+  empty; psychedelia's smoke pictures to bless; C64\psychedelia-c64.prg not in res/gamefiles.tsv.
+
+### History (the entries as they were written, in the old file's order; #### = the section they came from)
+- THE SECOND ROOM'S FLOOR (2026-12-16, owner: "the same as in the first room"; "only the reflections from the
+  screens"): the hall's concrete (floor.gdshader) without its picture of the Gridrunner wall (reflect_gain 0), darker
+  and smoother (albedo_gain 0.3, rough_gain 0.6: this room's lamps are far stronger than the hall's, and at 1.0 it was
+  a pale lavender and khaki); its screens show through the reflections as before. Its lamps give no highlight
+  (light_specular 0): the points of light in the floor are gone.
+- THE SECOND ROOM, "Yak's Peruvian years", a block-out (owner's design 2026-12-15; owner to walk and play it):
+  src/museum/room2.gd (+ sprite.gdshader), joined to main.gd by setup / allowed / use / update /
+  pose. Past the Sheep in Space corridor (its end wall gone) the way BENDS LEFT a quarter turn (radius 4 to 12 m
+  about a centre west of the corridor's end), CIPPY 5 m high on the outer wall turning through the rainbow and
+  lighting the bend (Museum\cippy.png, by tools/museum_cippy.py out of Batalyx's Cippy on the Run), into a room
+  40 m square, walls 20 m, NO ROOF: stars. Blue and purple lamps.
+  THE FAR WALL: PSYCHEDELIA itself (owner: "the main full-fat psych with the cool pixels", not Batalyx's) - a new
+  retro8 version psychedelia_c64_native (games8: no tile takes it; C64\psychedelia-c64.prg off the Lightsynth
+  disk by tools/psychedelia_extract.py), live while the visitor is in the room, the stick moved for it (two sines,
+  fire held); the picture's middle 70% band over the wall, 38 x 20 m.
+  THE WALLS: Ancipital and Iridis Alpha (north), Return of the Mutant Camels and Mama Llama (south; "Camels c64"
+  in the design read as Return - ask), ordinary Screens 8 x 6 m with placeholder films; Mama Llama has two blank
+  cards beside it for the Zzap! review and Jeff's answer (to come: pictures and text).
+  THE BATALYX PANOPTICON (owner: "a big swing"): the artwork (art/panels/batalyx.png) in the middle; A there and
+  it goes, four walls rise from the floor and a ceiling comes down on wires (3.5 s) - a box 12 x 12 x 9 m, every
+  face a screen: Hallucin-O-Bomblets north, AMC II east, Iridis Base south, Cippy on the Run west, Syncro II
+  overhead, Psychedelia underfoot (its pattern's middle square). ONE GAME (owner 2026-12-15: not saved states - a
+  playthrough is all of them at once): one Batalyx runs; A looking at a face = the game's own switch to that
+  sub-game (the key our RB ring types: the tick's flags bit 7 + slot 1-6 -> retro8 BxType; retro8 says which
+  screen is up: ExhibitState "BXS1"), the view pulled to that face; L3 = the pause (the game held), the face
+  keeping its LAST PICTURE; L3 twice more = leave (the box goes back, the game is closed - its progress with it).
+  Coming up, the game visits each sub-game once (24 frames) for the faces' first pictures. The far wall's
+  Psychedelia is off while the box is up. Tests: --x=pano (the box up), --x=face1..6 (that face played).
+  WALKING is now by places, not clamps (main.gd _allowed: the hall, the corridor, room2.allowed), a step out of
+  them sliding along the wall.
+  Owner's first walk (2026-12-15), fixed: Cippy the right way up (sprite.gdshader flips v); the joins (the bend's
+  floor and throat walls shared planes with the corridor's and the room's); THE STARS at every height, 60 m to
+  1300 m (a MultiMesh of 3600 billboards about the room's middle, the view's far plane 1600 m; the hall hidden
+  behind a black wall north of the bend - it stood as a shape against them); MORE TRAILS on the Psychedelia wall
+  (its program started with --set=crt_psy_length=0.75, crt_psy_trails=0.85; the stills show them, the amount is
+  the owner's to judge); VOIDRUNNER C16 (1987) on the wall we come in by, south of the way in.
+  Owner's second walk (2026-12-15): leaving the box left the visitor inside the artwork's place, stuck - with
+  the box down anyone within 1.7 m of the middle is pushed out (room2.update); the ARTWORK SLIDES DOWN into the
+  floor as the walls come up (and back up after); a WALL or the CEILING with no picture yet THROBS - the whole face one colour, swelling and fading together, each face its own hue (the floor stays dark; owner: a throb, not a ripple) (a 1 x 24
+  texture per face, redrawn each frame). VERSIONS ON X (owner: "we might use that to play alternate versions of
+  other games"): screen.gd setup_versions(list of [year, title, id], port ...) + next_version() - one screen,
+  each version its own link (ports in a row) and film; X (F) on the mark, the panel says "1 of 3". First use: the
+  DEMOS screen on the wall we come in by, north of the way in: Syncro, Taurus / Torus, Taurus / Torus Two (their
+  panel years, 1986, are a guess - to check). Tests: --x=nextver (X at frames 200 and 500), --x=leave (the box
+  up, then left at frame 500).
+  Not done / to judge: nothing here walked or played with a pad; the box's faces show Batalyx's own bottom rows
+  (score, icons) on every face; leaving the Panopticon loses the game (no state kept); RB / LB do nothing in the
+  box; the films are scripted placeholders; the smoke run has two new pictures for psychedelia_c64_native to
+  approve (--bless); C64\psychedelia-c64.prg is not in res/gamefiles.tsv yet; the museum finds Cippy and the
+  artwork by repo paths (a release needs them packed).
+  The box's prompt and A (owner 2026-12-17: the prompt showed in the Tempest Zone above): within 4 m of the box AND
+  on this room's floor (room2.gd _at_box - the floor's distance alone was checked). Test: --x=boxprompt (or --pos).
+
+## 6. THE BEDROOM: THE ATARI ST AND ITS DISKS (room3.gd)
+
+### Now
+- A door in the Psychedelia wall, a corridor, the bedroom at night: the desk with the Atari 1040 STe model, Jampre's
+  CRT (the picture on its own glass), the desk lamp, the disk box of ten disks on period labels; bed, posters, bin,
+  wardrobe of jumpers. A at the chair sits; A at the box fans the disks; a disk into the drive starts its game
+  (llamatron / sgr / tripatron) on the monitor; L3 gives the disk back. Past its door only the ST is heard.
+- Tests: --x=sit, box, st0..9, stmenu, robe. Open: played with a pad; Colourspace's label.
+
+### History (the entries as they were written, in the old file's order; #### = the section they came from)
 - THE BEDROOM, a block-out (owner's design 2026-12-15; owner to walk and play it): src/museum/room3.gd. A small
   door (1.2 x 2.15 m) cut in the middle of the Psychedelia wall (room2.gd: the wall in three boxes, the picture in
   three parts round a dark frame), a corridor 5 m west, a left turn, 5 m south, the bedroom door (opens as the
@@ -161,6 +605,22 @@ Entries are in the order they were in PLAN.md (newest work mostly first), each a
   glass takes each picture's own shape. Checked in pictures: Super Gridrunner's start screen, Trip-A-Tron's
   title, Colourspace's title on the monitor. Trip-A-Tron and Colourspace are mouse programs: the museum sends
   the pad only (their own pad controls), no mouse.
+
+## 7. THE TEMPEST ZONE: THE VLMS, ALL THE TEMPESTS (room4.gd, station.gd, vlm_stack.gd)
+
+### Now
+- Up 40 steps from the bedroom's other door: a dark plain under a dome of the VLM in depth (vlm.exe --exhibit-depth,
+  vlm_stack.gd), mirrored in the floor, fog; Tempest 2000's own tunes (Museum\audio\t2k) on the stairs.
+- TEMPEST 2000 at the Jaguar (CRT, Original); A plays the Remaster on the floating sign (views on R3). The round table:
+  Defender 2000, Tempest 2500 / Space Horse cartridges; the Vita (TxK) on its plinth.
+- ALL THE TEMPESTS: Tempest 3000's station (left, 80 degrees round; its DVD loading; VLM-2 in depth takes the dome
+  while it leads) and Tempest 4000's (right; Steam, our helper); each a sign that the game takes when played; only the
+  near station runs.
+- X on the plain: the lightsynths' own controls (LB / RB between the VLM and VLM-2; each keeps the look chosen).
+- Tests: --x=warp7..9, 12, 19, zonetv, zoneplay, cart0 / cart1, t3kgo, synthgo, climb, prof. Open: T2K's title too fast
+  in our emulator; the logo film's seam; models (crt_tv, jaguar); the T2K screens' colours.
+
+### History (the entries as they were written, in the old file's order; #### = the section they came from)
 - THE TEMPEST ZONE, a block-out (owner's design 2026-12-16; owner to walk and play it): src/museum/room4.gd. Out of
   the bedroom by its east door (it stood ajar; now it opens as the visitor comes): a 2.4 m corridor with a bare bulb
   (its light reaches round the door into the bedroom), then 40 steps straight up (0.19 x 0.3 m: 7.6 m), the bulb
@@ -208,18 +668,6 @@ Entries are in the order they were in PLAN.md (newest work mostly first), each a
   Checked in pictures (--pos=X,Z,YAW, --x=zone / zonetv / zoneplay): the door open with the bulb and the stairs, the
   stair top (the VLM lit by the music, its colour on the floor), the CRT with the Original title, the big screen with
   the Remaster. Not checked: walking up (the pad), the sound, the play itself.
-- THE MUSEUM IN PARTS (owner 2026-12-16: "only the room we're in has the videos / machines / sound playing, everything
-  else is switched off"): main.gd enum Zone - HALL (the way in, the hall, the Sheep in Space corridor), ROOM2 (out of
-  the Sheep corridor: the second room, the corridor to the bedroom), ST (the bedroom, the corridor to the stairs),
-  TEMPEST (from the first step up: room4.stairs_or_up). A new part holds 0.3 s before the switch (_zone_update). Only
-  the visitor's part runs: each Screen has a zone (main's own HALL, room2's ROOM2) and outside it is switched off
-  (Screen.switch_off: its game closed, its film and the film's sound paused; upkeep starts them again, the sound in
-  step); the lawn sleeps outside HALL (kept first when it can, as its own sleep does; else closed and set up again on
-  return) and its music pauses; room4's programs, logo film, particles and music run only in TEMPEST (were: from the
-  bedroom). In ST and TEMPEST the hall and the second room are hidden too (_hide_hall). room2's Psychedelia and
-  Batalyx already ran only with the visitor in the room; the bedroom's ST only while seated.
-  MEASURED (scripted, frame 1500): the stair top 37 fps (58 on average since frame 600) -> 96 (92); the bedroom 113;
-  the second room 118; the hall 113 (as before - everything there is its own part).
 - THE TEMPEST ZONE, the owner's second walk (2026-12-16), done: THE FADES - a part of the museum left fades its
   sound out in 1 s (main.gd zone_k, ZONE_FADE) and only then is switched off (its screens' films and games, the lawn,
   the lawn's music, the zone's music and the Jaguar's sound); a part come into fades in. THE VLM THREE TIMES THE SIZE
@@ -234,40 +682,6 @@ Entries are in the order they were in PLAN.md (newest work mostly first), each a
   come is taken (the game works while the museum draws): 109 fps on average, the picture at most one museum frame
   later. A smaller window (1536 x 648) gained nothing. --x=t2kwait: the old way. Next if needed: the picture through
   shared GPU memory instead of a read back and a TCP copy (PLAN.md "Not yet").
-- THE MUSEUM'S MENU (2026-12-16, owner: "a back menu with options"; src/museum/museum_menu.gd): Back on the pad or
-  Esc while walking (not while a game or a room's thing has the pad: their Back stays theirs). Up / down, left / right
-  to change, A to do, B / Esc back. RESUME. WARP TO A ROOM (for testing; main.gd warp_places): the hall's way in, the
-  Gridrunner wall, the lawn, the Sheep corridor, the second room, the Panopticon, the bedroom, the stairs' foot, the
-  stairs' top, the Jaguar - straight into that part (no fade). TEST AREAS: the stands - the iPad, Neon as a cloud, the
-  holodeck (Polybius needs Steam running), the VLM in depth - each its own scene; Esc there comes back to the museum
-  where the visitor left (museum_back.gd; started from its .bat a stand quits as before). The museum's programs close
-  on the way out and start again on the way back. OPTIONS, kept in <userdata>/museum_settings.cfg: windowed /
-  fullscreen, the window's size (1280 x 720 to 3840 x 2160), the 3D resolution (50-100%: the picture drawn smaller and
-  scaled), the pad's and the mouse's look up / down (the pad inverted by default: the owner's way), the text size
-  (75-200%, and scaled with the window's height above 1080), the stats line. QUIT. Tests: --x=menu, menuN, warpN,
-  standN (the stand leaves by itself after 200 frames).
-- THE MUSEUM'S GPU (2026-12-16, owner: "high GPU numbers in the first big room, strangely high in the second";
-  "most PCs won't have nearly this level" - the 9700X + 5070 Ti is near the top). Measured at the warp places (frame
-  900, GPU time per frame): the LIGHTS were most of it - all 104 shown everywhere, the hall 5.9 ms, 1.8 with none;
-  SSAO, MSAA 2x, glow, SSR about 0.3-0.6 each. Done:
-  THE LIGHTS' KEEPER (main.gd _lamps_keep): a light is shown only in its own part (and while that part fades out; the
-  bedroom's also from the second room), never at no brightness - Forward+ pays for a light shown at 0 too. The second
-  room 5.5 -> 3.5 ms (it had paid for the hall's 54 lights).
-  THE WALL'S SHADOWS: its middle row of lamps (the columns' shadows) spots instead of omni lights - one shadow pass
-  each, not six; the picture the same.
-  THE GALLERY: 7 truss spots down the middle, not 21 - each lit a 45 m circle (14 m up, 58 degrees), so every pixel of
-  the floor paid for all of them; the same light within a few levels (x1.1 for the walls). --x=threespots: as it was.
-  Hall 5.9 -> 4.4 ms, the wall 5.2 -> 3.7, the lawn 6.6 -> 4.7, the Panopticon 5.1 -> 3.8.
-  THE MENU'S EFFECTS: High (all), Medium (no SSAO, no MSAA: the hall 4.2 -> 3.6 ms, the second room 3.4 -> 2.6), Low
-  (no glow, reflections or shadows either: 2.8 / 2.2). With the 3D resolution option that is the lever for weaker
-  PCs. Not done: DLSS (stock Godot 4.8 has FSR 1 / 2 and MetalFX only; DLSS would mean our own Godot build with
-  NVIDIA's SDK - and the GPU is not what holds the frame here: ~100 fps with 2-4 ms of GPU work, the rest the games'
-  links). Tests: --x=effectsN, alllamps, lightcount and the per-group light switches (main.gd's head).
-- THE SECOND ROOM'S FLOOR (2026-12-16, owner: "the same as in the first room"; "only the reflections from the
-  screens"): the hall's concrete (floor.gdshader) without its picture of the Gridrunner wall (reflect_gain 0), darker
-  and smoother (albedo_gain 0.3, rough_gain 0.6: this room's lamps are far stronger than the hall's, and at 1.0 it was
-  a pale lavender and khaki); its screens show through the reflections as before. Its lamps give no highlight
-  (light_specular 0): the points of light in the floor are gone.
 - THE TEMPEST ZONE'S SKY (2026-12-16, owner: "the sky a dome ... textured with VLM1 in 3d mode reaching as far to
   the edges on the floor as possible all around"; "some are more 3d than others ... boost the ones with a low 3d
   response and rein in the ones with too much"; "the VLM particles lighting the floor, like reflections of
@@ -314,18 +728,6 @@ Entries are in the order they were in PLAN.md (newest work mostly first), each a
   marks. Now it is drawn after the VLM (render_priority 100; the VLM writes no depth, so walls still hide it - from
   the stairs it shows only through the opening) and covers what is behind it: blend_mix, its alpha from its own
   brightness, so the black is still the cutout (logo_sheet.gdshader).
-- THE PARTS, TRUE TO THE ROOMS (2026-12-16, owner: "the lights and sound cutoff when I move nearer the Mama Llama
-  display"): main.gd _zone_of took the second room to be only what lies past the Sheep in Space corridor's end
-  (z < -48.75), but its 40 m square reaches on to z -36.8 beside the corridor - its southern third, Mama Llama's wall,
-  was the hall (and SSR off there too). Now the square is the second room, and the corridor's line only the bend's.
-  And the Tempest stairs run under the second room's west side (drawn only from inside): there only feet on their
-  slope count (room4.gd on_stairs) - the second room's floor above them was the Tempest Zone, and its west wall let
-  one walk in under the stairs. Tests: --x=zonemap (each part over the whole floor plan, a metre a letter; H 2 S T,
-  lower case or # where one can't walk; then every light, the part it is kept with and the part of the floor under
-  it), --x=warp4,tomama (the walk to Mama Llama's wall, the part and lights logged). Checked with it (owner: "check
-  the hall and bedroom too"): the hall, the corridor, the bedroom and the zone each as they are built; every light in
-  its own room's part, but for the bedroom's two in its corridor from the second room (the second room's floor) -
-  kept with the bedroom, which is lit from the second room and from the bedroom: on wherever they can be seen.
 - THE TEMPEST ZONE'S FOG (2026-12-16, owner: "some light fog ... for atmospherics"; main.gd _fog): thickening up the
   stairs' upper half, full on the plain, nowhere else. High effects: volumetric (density 0.015, lit by the zone's
   lamps - the VLM's lamp with 3x fog energy, so its colours tint the haze; a faint purple glow of its own). Medium and
@@ -398,6 +800,169 @@ Entries are in the order they were in PLAN.md (newest work mostly first), each a
   Now t2k.exe takes it (src/tempest/volume.cpp SetMuseum, main.cpp - THE MUSEUM lines, keep them through a sync) and
   the zone sends 0 until the game is played: the stairs' tune is the only music; at A it goes in half a second and
   the game's sound takes over (the VLM is silent: its tune only feeds its line-in).
+- SPIKE 2 (2026-12-16; works, the owner to walk it; committed 94497f8): THE VLM IN DEPTH. `vlm_depth.bat` = a stand of its
+  own (src/museum/vlm_depth.tscn / .gd: a dark floor, the stack, the flat picture beside it, the keys in the
+  script's head and on the screen), not a room yet. The room's part is src/museum/vlm_stack.gd + .gdshader (a node:
+  feed it the exhibit's states).
+  HOW: vlm.exe --exhibit-depth (src/lightsynth/vlm_depth.h / .cpp, THE MUSEUM marks in vlm_machine / vlm_frame /
+  vlm_main - keep through a sync) sends with each picture, for each VLM frame, (a) the pixels written AFTER the
+  feedback module - the live marks alone (Machine::W8 flags the writes to the screen being drawn; cleared when beta
+  runs), colour at full intensity + the intensity, the whole 384 x 384 canvas, and (b) the feedback's map of that
+  frame as numbers (new = L old + t, from beta's blit registers; its dimming; its window). The museum keeps 96
+  slices in a texture array and runs every later map on each (so nothing is resampled: sharper than the VLM's own
+  smear), all drawn in one mesh, oldest first. A slice's place: its distance from THE SEAT (9 m in front of the
+  plane) = seat x zoom^-gain + age x step, its size scaled by the same ratio - so FROM THE SEAT THE SHEETS LINE UP
+  INTO THE FLAT VLM'S PICTURE whatever the knobs say (checked in pictures against the flat one), and from anywhere
+  else the feedback has depth: zoomed in = towards the seat, zoomed out = away behind the plane, a turn = a twist.
+  WHAT THE 90 EFFECTS DO (looked at headless: VLM_DEPTHLOG=1 prints each frame's feedback): 48 are "straight" - no
+  zoom, no turn, only dimmer by 3 to 55 a frame and a move up / down; 34 zoom and / or turn (x0.54 to x3.3 a frame,
+  up to 168 degrees); 8 have no feedback at all (5-1, 7-9, 8-1..4, 8-7, 8-8: the picture cleared each frame). So zoom
+  alone gives most effects no depth: hence "depth per frame of age" (now 0.06 m; C / V). No effect draws before
+  its feedback. Three drew nothing to the test beat (3-1, 3-7, 8-5: they wait for a trigger or louder music?).
+  MEASURED: 120 fps at 4K on the stand, ~590 KB a slice over the link. vlm's smoke pictures SAME.
+  THE OWNER'S CALLS, after walking it: the two depths (zoom gain 1.0, age step 0.06 m), whether the picture's edges
+  stay cut (N: the canvas is 384 rows, the Jaguar showed 240 - there is more picture than anyone saw), the size
+  (8 x 6 m, the seat at 9 m), whether the 8 effects without feedback should leave a wake of their own.
+  OPEN: the music (vlm.exe listens to what the PC plays - in the hall that is the museum's own sound, every game
+  in it; a tune of the hall's own sent down the link would be steadier); the link's volume; sheets are flat
+  ("points for the bright pixels" not tried); no smoke check for the stand (it needs a window).
+#### THE T3K ROOM'S 2000 MAKEOVER (2026-12-16, owner: "it's really boring right now") - THE ROOM REMOVED 2026-12-17
+(Tempest 3000 moved up to the Tempest Zone: "ALL THE TEMPESTS" below. Its TV, AV stand, DVD player and the disc's
+loading went with it to its station - station.gd; the sofa, shelves, discs and the game's lamps went.)
+- A big widescreen CRT (a deep body, its back tapered) on a black AV stand; the silver DVD player on the shelf
+  underneath, its tray in a slot. A sofa with arms on the rug. Right of the TV a shelf of DVDs (below) and CDs
+  (above), a CD tower on the left - one MultiMesh of cases, their spines' colours. Discs lying about: two on the rug,
+  an open case, one on the side table by the sofa with Edge (on another magazine) and Tempest 3000's DVD case (its
+  cover art/panels/t3k.png). The owner: no Y2K calendar.
+- THE DISC: T3K isn't running till the disc is in - the TV shows the player's blue standby. A (by the TV): the
+  view dips to the player, the tray slides out, the disc comes up before the eyes (label to them), turns flat and
+  arcs down on to the tray, the tray takes it in - LOAD_SECONDS 2.6 (owner: no more than 3) - then Tempest 3000
+  starts and is played (the view to the screen; the standby blue till its first picture). The disc stays in: L3
+  and A again plays at once; leaving the tunnel's part takes it out (the game off).
+- Tests: --x=warp12,t3kload (the frames logged: 400 to 712 at 120 Hz).
+- THE GAME'S LIGHT (owner: "the room lights up with the game as well, but keep it on the tv"): three lamps just
+  before the screen take the colours of its picture's left, middle and right thirds (sampled 12 times a second,
+  GAME_LIGHT_GAIN 5: T3K is thin bright lines on black), eased; the room's own lamps go down to ROOM_DIM (15%) while
+  it's played and come back after. The game stays on the TV. --x=warp12,t3kload[,t3kback] logs the lamps.
+- ITS VIEWS: R3 (Tab) while Tempest 3000 is played goes round T3K_VIEWS - the screen (90% of the view, the start),
+  the screen with the room around it (68%), from the sofa, from the rug. --x=warp12,t3kload,t3kviewN.
+#### ALL THE TEMPESTS (owner 2026-12-17: "Since this is the Tempest Zone, why not make it run all the Tempests here?")
+- The plan (the owner's option 1, with theming): T2K in the middle as it was; Tempest 3000 to the LEFT, Tempest 4000
+  to the RIGHT, each a machine of its own with its own big sign above it doing T2K's trick (the game takes its sign
+  when played). The Vita for TxK on a plinth in the middle (its spawn). TxK PC's VR: the holodeck, later.
+- STATIONS (station.gd, a node each, made by room4 _build_stations): at (the CRT's x - 3, ez -/+ 30) facing back down
+  the zone; T3K: the widescreen CRT on its AV stand, the DVD player and tray (the disc load as before); T4K: a desk
+  and a 27" monitor. Each: the glass (standby blue, the game's picture when it runs), a glow, a spotlight.
+- THE SIGNS: the T2K sheet (logo_sheet.gdshader), 21:9, at (the logo's x - 6, its height, ez -/+ 40), turned in.
+  Small (60%) when not leading, 85% when the visitor heads for it (nearer its front than the CRT: it LEADS), full
+  size when played - its bottom kept. Not leading: dimmer (logo_sheet's new `gain`: the side signs dim; before, its
+  `lit` was only on/off). Played: the game's picture, the black backing behind it (from into the plain to past the
+  sign's top as it is - it grows), the views on R3 (room4's three: close / the whole screen / from the ground).
+- THE FILMS (Museum\loops, git-ignored, never shipped; made by record.gd from the owner's own copies):
+  t3k_logo.ogv - T3K's own spinning intro (the dot spins up into TEMPEST 3000, frames 0-310, before the zoom
+  through it), filmed at --fixed-fps 30: the game runs a frame a tick, so it plays at HALF SPEED in real frames
+  (10.3 s, looped; the owner: "slowed down and looped"). (--hz=120 does not slow T3K: it ignores the rate.)
+  t4k_logo.ogv - T4K's title screen (the splash is a still with the copyright lines), 10 s from 40 s in (its
+  shapes moving behind the logo loop seamlessly); the sign shows its top 75% (film_v1: the logo, not "Press A ...",
+  the width from that shape - never stretched) at gain x2.4 (the title is dark in the game itself). record.gd can now
+  film a Steam game through its helper: --steam=688140 --port-file=<Steam>\Tempest 4000\t4k_museum.txt.
+  Until a film is there, a sign shows its game's name.
+- ONLY THE NEAR STATION RUNS: a station's game wakes within LIVE (16 m) or played, sleeps after; the zone's music
+  is off while a station is played.
+- T3K'S FRAME RATE (owner 2026-12-17: "around 90 here", fine in its old room; T4K good). Godot's own work was small
+  (gpu ~2 ms, room4 ~4 ms a frame): the graphics card was shared - T3K (120 a second), VLM-2 for the dome, the zone's
+  VLM drawing on unseen (faded out, its slices thrown away) and T2K on the CRT behind the visitor at 120. --x=prof
+  (now with vlm2 / stations in room4's parts) at warp12,t3kgo: 94.5 fps; the dome kept off (--x=novlm2) 112.7.
+  Now: a program nobody sees gets NO TICKS (it waits for the next and draws nothing - exhibit.cpp's WaitTick has no
+  timeout): the VLM while faded to nothing (stack.level 0: a game on a sign, or the VLM-2 dome in); T2K while a side
+  station is busy (the CRT keeps its last picture); and VLM-2 ticks at 60 (every other tick) while T3K is played (the
+  dome at a quarter then; as Neon behind Space Giraffe). Measured: 119.1 fps, frames median 8.3 ms, 99% 11.1.
+  T2K after the pause (--x=warp12,t3kgo,t3kstop,t2klog,cadence: played to frame 2100, then back): its pictures even
+  again within 5 s, its sound never ran dry (t2k.log: no growth of its cushion).
+- THE DOME, HANDED OVER: VLM-2 (its own program, port +11, effect 51 on T3K's tune, quiet) on a hemisphere of its
+  own round the plain; it comes in (and the VLM goes out) while T3K's station leads or is played, sleeps 5 s after.
+  Effect 51 is the tunnel's (the owner's pick there); on the dome it reads as a flat magenta - for the owner to judge.
+- THE VITA'S PLINTH: a dark cylinder (r 0.32 / 0.38, 1 m) at (the stair top + 22, ez) with its own spotlight; the
+  Vita's rest (main.gd: room4.plinth_top). --x=vitalook: aimed, picked up, TxK's pictures from ~4 s.
+- TEMPEST 4000 IN THE MUSEUM (src/tempest/t4k/xinput_proxy.cpp, T4K_MUSEUM blocks - "THE MUSEUM ... keep it through
+  a sync"; tools/tempest/build_t4k_helper.bat defines it and links exhibit.cpp): Steam's game (bring your own), the
+  port left in t4k_museum.txt in the GAME'S OWN FOLDER (Steam started the Win7-8 build, not Win10: the helper reads
+  ..\t4k_museum.txt first; room4 puts xinput1_4 + xinput1_3 in both builds, as the launcher does). The mode dialog
+  answered 1280 x 720; DXGI's CreateSwapChain (and D3D11CreateDeviceAndSwapChain's) made windowed at that size,
+  SetFullscreenState held windowed; the window hidden (kept "active"); no Atari video; each Present waits for the
+  museum's ticks (a frame every hz / 60), the back buffer copied to a staging texture and sent; the pad is the
+  museum's (XInputGetState from its tick); the sound at the museum's level, the level found put back when it goes.
+  Checked (Steam, 2026-12-17): pictures 1280 x 720, 150 a 300 museum frames; --x=cadence: 2 x 300 (all even), 1 tick
+  behind; the level put back each run. Not checked: playing it with the pad (the owner's walk).
+- THE WAY DOWN: the T3K room is gone; the VLM2 tunnel runs on (TUBE_L + the room's length) to the long room's
+  west wall and its door (room5.gd: tx1 = tx0 + TUBE_L + ROOM_T.x).
+- Warps: warp12 = T3K's station (was the T3K room), warp19 = T4K's station (last: the others kept their numbers).
+- Tests: --x=warp12,t3kgo (A at its machine from frame 300 till it takes), t3kviewN / t4kviewN (view N once
+  played), t3klog / t4klog (logged; t3klog also saves the dome's pictures), t4k (scripted: put the helper beside the
+  game). Steam for T4K: the owner's leave for this work (2026-12-17).
+#### THE LIGHTSYNTHS' CONTROL (owner 2026-12-17: "a general control on X anywhere in the room")
+- X (F) on the Tempest Zone's plain, 1 m past the stairs' top, nothing played (room4 synth_can): the visitor stands
+  still - the right stick still looks round - and the pad goes to a lightsynth: the d-pad steps its effects (the VLM:
+  left / right an effect, up / down a bank; VLM-2: +-1 / +-10), the left stick plays it (the VLM's interactor, VLM-2's
+  joystick - the right stick is kept from it: VLM-2 adds both), Y an effect at random. LB / RB (Q / E) switch
+  between the VLM and VLM-2 - the dome shows the one chosen (the other fades). X again: done - that lightsynth, on
+  the effect it has now, stays the zone's own (userdata\museum\tempest_zone.cfg: sky, chosen) till changed here.
+  Keys: arrows = the d-pad, WASD = the left stick, R = Y. The prompt names the lightsynth (the VLM's "bank-effect").
+- These are the lightsynths' OWN controls (vlm_menu.cpp, vlm2_menu.cpp - their default binds: Y = random): the
+  museum passes only the d-pad, Y and the left stick, with "a visitor is playing" set (exhibit_link: the virtual pad).
+- Once chosen: the VLM starts with --set=auto_fx=0 (no more changes every 30 s; restarted once at "done" for that -
+  it starts on its saved effect: fx_bank / fx_effect in its own settings), VLM-2 without --effect=51 (its own last).
+  VLM-2 chosen: it is the dome wherever the visitor is up there (out while T2K or T4K is played, a quarter while T3K
+  is); the VLM chosen: T3K's station still hands the dome to VLM-2 while it leads (its cousin).
+- Warped away mid-mode (the menu): the mode is left, nothing kept.
+- Found on the way: the zone started vlm.exe twice, 4 ms apart (the first track's start restarted it on the same
+  tune) - the first one lingered a few seconds after many test runs. Now it restarts only for a new tune.
+- Tests: --x=warp9,synthgo[,synthlog] (on at 300; the VLM right, right, down; VLM-2 at 780, right, Y; done at 1200 -
+  logged; synthlog: both programs' logs with their "effect" lines). Checked: the VLM 1-4 -> 1-5 -> 1-6 -> 2-6, VLM-2
+  51 -> 52 -> random; tempest_zone.cfg sky = 1; the next walk opens on VLM-2. Not checked: the pad itself (a scripted
+  run reads no pad: main.gd's _synth_pad - the owner's walk).
+#### THE OWNER'S FIRST WALK OF ALL THE TEMPESTS (2026-12-17) - changed
+- EACH LIGHTSYNTH ITS OWN LOOK ("the override ... only sets the new look for that VLM, so when triggered by machine
+  proximity your favourite comes up, but they're not playing over each other"): no "sky" choice any more. The mode
+  (X) still switches with LB / RB and shows the one being set; on X, each one the pad moved keeps its look
+  (tempest_zone.cfg vlm_chosen / vlm2_chosen; the first file's sky / chosen read as the one it named). Which is up is
+  the place's alone: VLM-2 while Tempest 3000's station leads or is played, the VLM everywhere else, one fading as
+  the other comes. The mode opens on the one up where the visitor stands.
+- THE STATIONS 80 DEGREES ROUND (SIDE_ANGLE; "more separation of lightsynth triggers"): on lines out from the dome's
+  middle (the stair top + DOME_AT) at -/+80 degrees from Tempest 2000's, the machines as far out as the Jaguar's TV
+  (25 m), the signs as far as its sign (39 m), both FACING THE MIDDLE - played, the visitor looks out at the dome's
+  edge ("facing the outside of the dome rather than forwards"). station.gd setup takes the angle; the machines'
+  footprint (room4 allowed) is in their own turn; warps 12 / 19 face them.
+#### VLM-2 IN DEPTH (2026-12-17; owner: "give VLM2 a 3d effect in the dome as well ... the real depth, like the VLM")
+- vlm2.exe --exhibit-depth (src/lightsynth/vlm2_depth.*, THE MUSEUM blocks in vlm2_main / vlm2_engine - keep
+  through a sync): each N501 frame's HD command list (vlm2_hd.h) taken apart - the main move (the biggest feedback /
+  layer copy / warp: its affine map, in a 384 x 288 canvas of the view; the warp no move) and its fade (the
+  feedback's decay, the copy's k, the warp's 1 - k), and the paint alone (lines, discs, fills, textures) drawn on
+  black by a CPU HdRenderer of its own. Sent as the VLM's "VLMD" packets (vlm_depth.h) with byte 54 = 1 (VLM-2: the
+  canvas is the view), a float gain at 60 and flags 8 (no slice: a part of the move).
+- SMOOTH AT 60: the N501's 20 frames a second; each frame's move goes in three parts, one a 60 Hz field (the map's
+  cube root about its fixed point - polar turn / stretch - and the gain's; the third the exact rest), its marks with
+  the third, as the HD preview shows the frame two fields on.
+- The museum: vlm_stack.gd takes the gain (gains[] times each frame; the shader's xg - the VLM's are 1) and the
+  smooth sampling (smooth: VLM-2's HD marks; the VLM's stay sharp pixels). room4: stack2, the same dome as the VLM's,
+  age_step 0.18 (20 slices a second); its own CRT++ glow behind (vlm_glow, VLM-2's picture, gain 1.2: the effects'
+  ground - the feedback's fade colour, 51's magenta - is no mark, only there). The flat dome only till the first slice
+  (--x=flatvlm2: flat throughout). Cleared when VLM-2 sleeps.
+- CHECKED: --x=flatdepth2 (its slices at no depth) rebuilds VLM-2's own picture (t3klog's vlm2_dome_N.png); effects
+  51, 52, 75 in depth (vlm2fxN, pitchN - new test switches: an effect; the eyes N degrees up after a warp).
+  T3K played at its station: 119.1 fps (flat 119.2), the museum's GPU +0.8 ms; at the station not playing 119.2.
+- FOUND ON THE WAY: room 2 (the Panopticon) took the visitor at Tempest 3000's new place, 80 degrees round and above
+  it, as in the room - its Psychedelia wall ran unseen and T3K played at ~90. contains() checks the floor now.
+
+## 8. THE WAY DOWN: THE VLM-2 TUNNEL, THE LONG ROOM, THE GRIDRUNNER++ ROOM (room5.gd)
+
+### Now
+- Down behind the TV: the VLM-2 tunnel (effect 51 on T3K's track 1), the long room (a quiet gallery: Deflex and Hover
+  Bovver 2 live in portrait frames, stills when not live), the Gridrunner++ room (its screen's sides slide out to 16:9
+  when played; "Between the consoles" panels; a NUON player and the Pocket PC model on plinths, Deflex on its screen).
+- Tests: --x=warp10, 11, 13, 14, play1..3, walkdown, galwalk. Open: the panels' words are the owner's to rewrite.
+
+### History (the entries as they were written, in the old file's order; #### = the section they came from)
 - THE WAY DOWN (2026-12-16, a block-out; owner: "another flight of stairs going down through the floor ... a tube
   tunnel ... a small cozy room with a DVD player ... a rectangular room around 2:5 ... Gridrunner++ ... in portrait";
   src/museum/room5.gd, tunnel_wall.gdshader). Three new parts of the museum (main.gd Zone TUBE, POCKET, GRID; zonemap
@@ -453,180 +1018,50 @@ Entries are in the order they were in PLAN.md (newest work mostly first), each a
       picture) until played, then the sides slide out to the 16:9. The patch is ours, here only: a sync from the
       Gridrunner Collection's grpp must keep it.
     Tests: --x=warp13,play1 / play2, warp14,play3, warp12,play0.
-- THE MUSEUM'S MODELS (owner 2026-12-15: "models of all the main systems in the museum ... accurate but low poly
-  versions of these from reference"): THE WORKFLOW - the owner downloads a reference (.glb, Sketchfab: CC BY is
-  fine, NC / ND / Standard / Editorial are not) into Museum\models\src\; Blender 5.3 (installed) run without its
-  window by tools/museum_model.py -- IN.glb OUT.glb --width <the real machine's long side, m> makes
-  Museum\models\<name>.glb: the reference set level and square, THE SIDE PROFILE measured and pulled across the
-  width (the low-poly shape: these machines are pulled profiles), the reference's colours and a normal map baked
-  onto it. See it: tools/museum_model_view.gd (three pictures). The museum loads it at run time (room3.gd _model;
-  boxes where the file is missing: Museum\ is not in git). Each one's author goes in res/credits.txt.
-  FIRST: the ATARI 1040 STE on the bedroom's desk, from comPVter's scan (CC BY 4.0; 1,005,716 triangles, 110 MB ->
-  92 faces, 586 KB). Why not just fewer triangles: that scan gives every triangle its own patch of the picture,
-  so merging triangles breaks it (tried: Godot's LOD maker left 898,000; our own clustering left dark seams) -
-  the picture has to be baked anew. The scan's own flaws stay (dark streaks by the keypad). A machine that is not
-  a pulled profile (a monitor, a joystick) needs a shape of its own in the tool. To come: the monitor, C64,
-  VIC-20, C16, Atari 8-bit, Spectrum, Jaguar ... as the owner finds references.
-  MORE MODELS, processed for later (owner 2026-12-15; none placed yet): these five are modellers' models, not
-  scans, so they KEEP their shape, materials and pictures (tools/museum_model.py --keep 1 --size <longest side>
-  [--turn] [--triangles]): only set down, scaled to the real machine, their fronts to +z. Museum\models\
-  vic20.glb (jaggelidakis; 0.404 m, 1,894 triangles; --turn 270), c64.glb (hoschu; 0.404 m, 2,276), crt_monitor.glb
-  (Moomo0802's ViewSonic 15"; 0.34 wide x 0.355 high x 0.437 DEEP, thinned 88,105 -> 20,000; no pictures, plain
-  materials - its glass is one of the black ones; for the ST's desk: deeper than the 0.37 m behind the ST there,
-  so the desk or the ST moves when it is placed), ps_vita.glb (mxiv; 0.182 m, 9,942; lying, screen up; its screen
-  = material inner_screen_MAT, for TxK), ipad_2.glb (medamayakineko3; 0.241 m tall, 462; standing, its screen's
-  picture is iOS's home screen - to replace with the game's; the iOS room's iPad). All CC BY 4.0, in res/credits.txt.
-  THE MONITOR PLACED (owner 2026-12-15: "maybe make the desk bigger?"): crt_monitor.glb on the bedroom's desk, its
-  back to the wall, the game's picture just proud of its glass (26 x 20.5 cm at most, the picture's own shape);
-  the desk 86 cm deep (was 74), the ST, the chair and the disk box moved forward with it. Boxes where the model
-  is missing. Checked in pictures: seated, the disk box, a disk going in, Llamatron on the glass.
-  THE DESK LAMP (owner's find 2026-12-15): desk_lamp.glb, PremModel's blue gooseneck lamp (CC BY 4.0; 38 cm,
-  thinned 55,938 -> 20,000), in the boxes' place at the desk's back left, its shade leaning to the chair, the
-  room's lamp light at its bulb (the same strength); a model's own glowing material (the bulb) is left as it is.
-  THE MONITOR CHANGED (owner 2026-12-15: "not keen on that monitor ... the width of our overlayed screen has to
-  match the width exactly or it looks terrible"): crt_monitor.glb is now JAMPRE'S plain CRT (CC BY 4.0; 504
-  triangles, 36 cm wide; the ViewSonic's source kept in Museum\models\src as ..._unused, out of the credits).
-  THE PICTURE IS DRAWN ON THE MODEL'S OWN GLASS (tube.gdshader; room3.gd _find_glass: the black surface, measured
-  from the model): the glass's width exactly, its height by the picture's shape, black above and below (this
-  glass is squarer than the ST's picture: 3 cm bands). Any monitor model with a black glass surface works the
-  same way. Checked in pictures: seated, Llamatron on the glass. Also fixed: the A that opened the disk box took
-  a disk at once (the box ignores A until it is let go).
-  Owner 2026-12-15, done: THE DISKS CARRY LLAMASOFT ON THE ATARI'S PERIOD LABELS (res/atari/labels/<name>.png, the
-  label's whole paper; DISKS' fifth entry) - all but COLOURSPACE, which has none drawn (its cover, small, on a
-  blank label: a label to make). THE GLASS IS SMOOTH: the model's faceted glass hidden, a 24 x 24 patch of ours in
-  its place (room3.gd _bulge: the same edges, a gentle bulge), the picture on it. THE LLAMATRON POSTER is cut to
-  its title (the cover's lower half is a photograph of a disk), landscape, over the desk's middle; every poster's
-  top is level at 2.05 m.
-  The edges of the ST scan's black streaks are filled in by the tool (--clean, on by default: the faces that look
-  up and the low front edge only).
-- THE WALL'S VERSIONS (owner 2026-12-15: "any of the Gridrunner or Matrix games ... cycle them on X"): main.gd
-  WALL_GAMES - Gridrunner VIC-20 (first), C64, Atari 8-bit, Matrix VIC-20, C64, C16 - through Screen's versions
-  (links on 47810 +; _wall_changed after each X: the link, the crop, the floor's mirror). Each has its measured crop (WALL_CROPS, from the game's own pictures: --x=walldump with --auto-play --wall=<id>); the five others use their picture edge to edge, so a thin black band stays at the sides. Films: 30 s scripted placeholders; Matrix C16's sound ran dry 79 times while recording (to look at). The panel
-  years for the Atari and the Matrix versions are guesses. Checked in pictures (--x=nextver at the wall's mark).
-- SPIKE 1 DONE (2026-12-16): THE SHARED LINK, src/exhibit_link.h (header only; exhibit::Link). The museum's pad is the
-  program's ONLY controller: a virtual pad (exhibit_pad.h, VID/PID 1209/4D55) and
-  SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT for every real one - so a program needs NO input code for the museum:
-  its game and its Back menu read the pad as any pad. Per program: Start(port) before SDL_Init, Ready(), WindowFlags()
-  (hidden), vsync off, Tick() at the frame's top, Send(ren) before the present, + src/exhibit.cpp and ws2_32 in its
-  build. Where the present sits deep in classes: exhibit::TheLink(), PortFromArgs(argc, argv), AfterPresent().
-  IN: d2k.exe, tempest\t2k.exe, txk.exe, t3k.exe (its menu loop too: native_live_host.h), t2k_native.exe
-  (desktop_window.h), lightsynth\vlm.exe, vlm2.exe - all marked THE MUSEUM (Tempest / Lightsynth: not in their
-  originals, keep through a sync). Each tried with tools/exhibit_try.py (plays the museum's side without it: ticks
-  with scripted presses, pictures to PNG) - 60 pictures a second, game + Back menu seen; TxK and T3K seen on the
-  bedroom's monitor (MUSEUM_TEST_PROGRAM=tempest/txk.exe|args: any program on that monitor, room3.gd).
-  NOT DONE (Neon has it since spike 3), the three older links (llamatron, sgr, tripatron keep their
-  hand-made copies - they work), the tick's volume (these programs play at their own level; each has a volume.cpp
-  Gain() to scale), a real pad plugged in while one of these runs (the ignore hint is untested with one).
-- SPIKE 5 (2026-12-16; IT WORKS - first run with the game, the owner's go-ahead; not committed; the owner to walk it):
-  FIRST RUN (scripted, 40 s): the copy starts outside Steam's folder (Steam running); the game takes our headset
-  (it calls IVRSystem + IVRCompositor only: GetProjectionMatrix near 0.1 far 30, WaitGetPoses, Submit of a plain
-  1920 x 1080 OpenGL texture, no bounds); 4,394 eye pictures at the museum's 120 a second (7.7 ms a frame in the
-  game); the museum's pad through our xinput1_4.dll picked Goat Up (B) and started it (A); the TOWER STANDS IN THE
-  ROOM between the stand's four posts, on the floor, a few metres tall at size x1, and is right from in front,
-  close from the side and from behind; its star field fills the volume. The game's window was off-screen.
-  OWNER 2026-12-16: THE GAME'S PICTURE ALWAYS WINS OVER THE ROOM'S THINGS, the floor too (no depth test, drawn
-  last; key G = the other way): the tower runs down through the floor, where THE PLAYER'S GOAT is (the goat seen
-  higher up in the first pictures is not the player - so "A started a game" above is NOT shown by them). No cutout
-  to the tower's shape (tried, and wrong: a column of stars, the tower cut at the floor): the whole of the game's
-  space, 60 m round the spot. The game takes the head's place across the floor and its turn; moving the game's
-  space or the head up / down changed nothing in the pictures (why: not known). Written, parse-checked, NOT RUN.
-  NOT DONE: its sound (from the PC, not the exhibit); the picture is a frame behind the visitor's move (the head it
-  was drawn for comes with it: not used yet); the volume is a plain box; into the hall; a smoke check.
-  A VR GAME IN THE ROOM - Goat Up VR (Minotaur Arcade Volume 1, Steam 906110) playing inside the museum.
-  HOW: the game (OpenGL beta) draws for a headset through OpenVR and asks for three interfaces only (IVRSystem_019,
-  IVRCompositor_022, IVRInput_005; imports VR_InitInternal2, VR_GetGenericInterface, VR_IsInterfaceVersionValid,
-  VR_GetInitToken, VR_ShutdownInternal, VR_GetVRInitErrorAsEnglishDescription). src/vrexhibit/openvr_api.cpp = OUR
-  openvr_api.dll (cmake/vrexhibit.cmake -> build\vrexhibit; third_party/openvr/openvr.h = Valve's v1.3.22, BSD;
-  every method a logging stub by tools/vrexhibit/make_stubs.py, the ones that matter written): THE MUSEUM IS THE
-  HEADSET - the head = the visitor's eye seen from the exhibit's spot ("VIEW", 56 bytes, beside the link's TICK),
-  the projection = the museum camera's (BLC_VR_VIEW=w,h,fov), both eyes one eye; Submit's OpenGL texture is read
-  back (FBO; multisampled / renderbuffer / bounds handled, untried) and sent as the link's FRAM (+ the head it was
-  drawn for). src/museum/vr_stand.* (`vr.bat`): a volume at the exhibit's spot whose shader shows that picture BY
-  PLACE ON THE SCREEN - the game's space seen through the volume, right from every side. xinput.cpp = OUR
-  xinput1_4.dll: the museum's pad as the game's (GLFW loads XInput by name). tools/vrexhibit/prepare.py = the
-  museum's own copy of the game (Museum\vr\minotaur_arcade, + our DLLs, build\ma\opengl32.dll, start = vr); the
-  Steam install untouched. Environment: BLC_VR_EXHIBIT=port (47905: 47984-48010 are Sunshine's on this PC),
-  BLC_VR_VIEW, BLC_VR_LOG, BLC_VR_HIDE.
-  CHECKED WITHOUT THE GAME (a Python stand-in for both ends): the exports cover the imports; init, the three
-  interfaces, the projection, a VIEW sent -> WaitGetPoses gives that head.
-  UNKNOWN UNTIL IT RUNS: whether the copy starts outside Steam's folder; which methods it really calls (the log:
-  userdata\museum\vrexhibit.log); where and how big its cylinder is in tracking space (the stand's size / place
-  keys); the pad reaching its game select (B = Goat Up); its sound (plays from the PC, not from the exhibit).
-- SPIKES 6 + 7 (2026-12-16, owner: "like a holodeck"; committed): THE GAME TAKES OVER - `holodeck.bat`,
-  src/museum/takeover_stand.gd (one room, two exhibits; a game nobody is in closes after 45 s; L3 = out).
-  6, THE HOLODECK, WORKS IN SCRIPTED RUNS: Minotaur Rescue VR (Minotaur\MinotaurRescueVR, in place). Our helper
-  (src/minotaur/mrvr/mrvr_helper.cpp, MRVR_EXHIBIT=port, MRVR_VIEW=w,h) sends the back buffer at each Present,
-  takes the museum's pad (no real pads), keeps its window off the screen, leaves the mouse alone, takes the link's
-  volume as FMOD's master (the sound fades with the picture) and closes with the museum. A window off the screen
-  presents at 30 a second if it waits for the screen and at 300 if not: it does not wait and the helper holds it
-  to the museum's screen's pace (TICK's hz; 120 here). A on the ring: the room goes dark, the game fills the view
-  (1920 x 1080, zoomed to fill), the pad is the game's (menus: the stick moves the view, as from the launcher).
-  Seen: the menus, the stick moving the view, the fade out and back. NOT SEEN: play itself (my test press chose a
-  menu page), a real pad. The game is black for its first ~8 s (its own start). NOT DONE: the head as the look
-  (the camera follows the ship, as the owner's mod), sound from the room, into the hall.
-  7, THE HAUNTED CABINET, WORKS IN A SCRIPTED RUN (the owner's go-ahead; Steam running): the copy starts, its
-  launcher dialog (Normal / VR Mode / 3DTV, shown whatever the command line says) is pressed by our DLL (DllMain's
-  thread: "VR Mode", the dialog off the screen), it takes our 1.8 stand-in (calls: the projection, near 0.01 far
-  1e6, GetHiddenAreaMesh, WaitGetPoses, Submit of a plain 1920 x 1080 texture), 120 pictures a second; the
-  museum's pad (A) went autosave warning -> title -> level select -> PLAY; the cabinet's screen shows it; inside,
-  the picture fills the view and L3 comes back to the cabinet. NOT DONE: play told from the menus by itself
-  (nothing in the OpenVR log marks it; untried: our xinput1_4.dll noting XInputSetState - rumble - or reading
-  the picture), the head's best pitch in play (the HUD sits low with the head level), sound from the cabinet, a
-  real pad.
-  OWNER 2026-12-16: "Polybius VR on a 2d screen is underwhelming": ON A FLAT SCREEN ITS 2D VERSION, the VR version
-  only when the visitor is really in VR (until the museum has a headset: `holodeck.bat --vr`). BLC_VR_FLAT=1: the
-  launcher's "Normal" pressed, the exe's SwapBuffers import ours (the window's picture read, the window the view's
-  size and off the screen, never really swapped, held to TICK's hz); ClipCursor / SetCursorPos made harmless.
-  Ran: 1920 x 1080 at 120 a second, title -> level select -> play by the museum's pad, on the cabinet's (now
-  16:9) screen. AND A WARP stepping inside ("sucked in"): the eye rushes at the screen with a roll and the view
-  pulled wide, the game's picture swirls and streaks out from the middle (WARP_SHADER), 1.6 s; the same backwards
-  on L3. The owner has seen it ("awesome").
-  FOCUS (owner: "its window takes focus"): the stand-in and the Rescue helper give the keyboard back to whoever
-  had it whenever a window of the game takes it, for its first minute (KeepFocusAway). The launcher's button is
-  pressed by WM_COMMAND to the dialog - a BM_CLICK is ignored while the dialog is not active (that broke the start
-  once). The cabinet's screen: 16:9, clear of the body (leaning back, its top was inside the cabinet). How it was built: Polybius (906120) is 64-bit
-  OpenGL, asks IVRSystem_021 / IVRCompositor_022 / IVRInput_007 = OpenVR v1.8.19 (third_party/openvr/1.8.19;
-  openvr_api.cpp built twice - BLC_OPENVR_1_8 -> build\vrexhibit\1.8\openvr_api.dll), VR mode = "-mode 1" (Steam's
-  second launch option). tools/vrexhibit/prepare.py polybius -> Museum\vr\polybius (its 1.7 GB data hard-linked).
-  The stand: the eye picture, head held still, on the cabinet's screen (the middle 4:3 of it); R3 / T = inside
-  (the eye picture fills the view, the right stick / mouse is the head) - BY HAND until play can be told from the
-  menus (ideas: the picture, an OpenVR call that only play makes - the log notes each method's first call).
-- SPIKE 4 (2026-12-16; works, the owner to play it with a real pad; not committed): THE iPAD.
-  `ipad.bat [game id]` = a stand (src/museum/ipad_stand.*): the iPad on a table, the visitor walks.
-  THE DEVICE (src/museum/ipad.gd, the part the hall reuses): ITS FACE IS THE MPR LAUNCHER'S iPAD (owner
-  2026-12-16): res/minotaur/ipad_face.png = C:\Gridios\Launcher\assets\ipad.png (tools/minotaur/make_ipad_face.py;
-  + ipad_sticker.png: the sticker's corner that lies over the screen, drawn over a game too) on ipad_2.glb widened
-  x1.17 (the model is too narrow; so it is an iPad 2's 0.186 x 0.241 m). HOME SCREEN: the nine icons, names under
-  them, a ring on the one picked (stick / d-pad), A starts it. THE GAME'S PICTURE lies IN THE SCREEN'S OWN
-  RECTANGLE of that face (154, 176, 768 x 1024 points of 1.6 px), turned with the device for a landscape game
-  (which way up = the picture's shape); only its colours are used (games leave odd alpha).
-  X = HOME (owner: "our modify button"): the game's program closes, the home screen is back; a game that quits
-  itself (its own Quit / B) goes home too. X no longer reaches a game (Gridrunner's X touch dropped: Y does it).
-  THE LINK OUT OF OUR touchHLE: patch 0066 (src/exhibit.rs there), --exhibit=PORT: sends every picture it presents
-  (the game's own rectangle, read back before the swap), takes the museum's pad as a VIRTUAL CONTROLLER (so every
-  pad option of a game works as from the launcher; real pads ignored), window hidden, its files found beside its
-  exe. SOUND FROM THE iPAD: as an exhibit touchHLE's OpenAL devices render into memory (ALC_SOFT_loopback, both
-  places a device is opened: the game's own alcOpenDevice and the audio toolbox's) and the samples go with the
-  pictures; ipad.gd plays them from a speaker at the device (3D: quieter further off, quiet in the pocket).
-  Nothing comes out of touchHLE itself. PHONE AS TOUCHSCREEN: --touch-remote on for every game; the page's
-  address comes down the link ("touch=http://..." where others send state) and the stand shows its QR CODE on a
-  small display on the table (src/museum/qr.gd: our own maker, version 3 / M; its codes are the same, module for
-  module, as third_party/qrcodegen's for two addresses).
-  PICK UP / CARRY / PUT DOWN / PUT AWAY (the stand): on the table A = pick up; in the hands (the pad is the
-  iPad's: home screen B = lower, in a game L3 = lower - the hall's way of putting a pad down - and the game goes
-  on); lowered = carried at the side, walking: A = raise, B = put away (inventory), Y = put down where the visitor
-  looks on a table; put away: Y = bring it out. A game goes on while carried or put away.
-  SEEN (scripted presses, pictures, a recording of what is heard): the home screen, the ring moving, Goat Up /
-  Minotaur Rescue / Deflex / Minotron / Goat Up 2 / Gridrunner started from it, X back to the home screen, lower,
-  put away, bring out, put down elsewhere on the table, pick up again; the picture inside the glass both ways up;
-  the QR display; Minotron's and Goat Up's sound in the recording without gaps. Goat Up 2's menu was silent in the
-  recording (thought to be the game: not confirmed). Caverns of Minos, Five A Day, Super Ox Wars not run.
-  A BUG FOUND AND FIXED: the A that picks the iPad up also started a game (the pad is the iPad's only once the
-  buttons are let go).
-  NOT DONE: a real pad (the owner's); the phone page itself not opened from a phone here; the Back menu
-  (--launcher-menu) not wired; scores / achievements not recorded from the museum (no --record-scores); the dock's
-  five icons are only a picture; the link's volume byte unused (the speaker's volume is the museum's); into the
-  hall (main.gd) - the stand is its own scene; the Vita for TxK the same way (ps_vita.glb; txk.exe has the link).
+#### THE CATWALK AND SPACE GIRAFFE (room6.gd; 2026-12-16, a block-out: the owner to walk it) (part)
+- (THE WAY DOWN's tunnel VLM2, 2026-12-16, owner: "it keeps resetting to 0") VLM2's own auto change "with the music"
+  picks its next effect at random from 0 up to the music's level (vlm2_control.cpp: pick(ctx, b.fast) - the
+  original's way); the tunnel's VLM2 hears a whisper (effect 91 needs it), so every pick was 0. It had been turned
+  on in its menu while played (saved in userdata\museum\room5_vlm2). The museum starts it with
+  --set=auto_change=off (this run only; the saved setting kept). --x=vlmstep: the D-pad stepped through the link.
+  Then (owner, the same day): the walls on effect 51 (room5.gd TUBE_EFFECT), chosen playing it there; the
+  yellow-and-green oils of "91" come, the owner thinks, only by playing with the stick.
+#### THE LONG ROOM AS A QUIET GALLERY; BETWEEN THE CONSOLES; THE STILLS (2026-12-16, owner)
+- The long room ("a quiet room in a gallery ... a portrait gallery because the games' orientation"): warm white walls,
+  a dark skirting, a pale floor; four lit ceiling panels and soft lamps under them (calm, even light); Deflex and
+  Hover Bovver 2 in warm wooden frames on a white mount, a gallery caption beside each (Pocket PC, 2002 - the
+  collection's date; the old labels said 2000), a picture light over each; a potted plant in each corner; a flat,
+  backless bench of pale wood in the middle (walked round).
+- BETWEEN THE CONSOLES 2000 - 2005: the Gridrunner++ room's north side (on the left coming in): five panels on the
+  north wall (NUON; the Pocket PC; and the PC, 2002; Gridrunner++, 2002; what came next), each lit; a NUON DVD player
+  and a Pocket PC on plinths before them. The words (room5.gd BETWEEN) come only from the collection's own notes
+  (catalogue.cpp, NOTES.md); the owner's to rewrite - Llamasoft's struggles in those years aren't in our notes.
+  - THE POCKET PC MODEL (2026-12-17, owner: "I've also downloaded a PocketPC model"): tomkranis's "KPK" (Sketchfab, CC
+    BY 4.0; cab_models.py pocketpc) on its plinth in place of the block-out (room5.gd _pocket_pc): 84 mm wide, leaning
+    back as before; its screen given Deflex's own material from the long room (its still, or live while it plays).
+  - THE HOLODECK HAD TAKEN THIS ROOM'S EAST HALF (found 2026-12-17 looking at the Pocket PC): room8.gd _in_holo
+    reached HOLO_REACH + 5 m each way across (35 m: x > 69.5, the Pocket PC's plinth at 70), so there the museum
+    counted one in the holodeck (its lights and screens). Now HOLO_REACH / 2 + 5 (its floor's reach and a margin).
+- THE STILLS ("a screenshot while they're not live"): Deflex, Hover Bovver 2 and Gridrunner++ save a still from
+  their own picture the first time they run (SHOT_AFTER 900 pictures in, past their title screens) to
+  Museum\shots\<id>.png (the player's own game; never in git), and show it whenever they aren't live - before the
+  visitor comes, and till the first live picture after waking.
+- THE TALL DOORWAY (owner: "a tall doorway that frames the screen"): the way into the Gridrunner++ room is tall and
+  narrow (room5.gd grid_door(): ~1.5 x 3.5 m), sized so that from the long room's middle, standing, the portrait
+  screen's sides and top meet its frame (its foot can't: a doorway starts at the floor). The wall is the Gridrunner++
+  room's dark on its side, with a facing of the gallery's white on the long room's (and the T3K room's wall too).
+- The long room 4.5 m high (was 4): the frames' clearance even above and below (0.55 m).
+
+## 9. THE CATWALK AND THE VOID: NEON (room6.gd, neon_cloud.gd)
+
+### Now
+- A 30 m railed catwalk over a black void from the Gridrunner++ room's south door to Space Giraffe's: only the catwalk,
+  its doors (portals: the rooms seen only through them) and Neon are drawn there. NEON (neon.exe --neon_cloud,
+  neon_cloud.gd): before and behind (VOID_TURNS), purple, throbbing; X gives the pad to Neon's own controls (L3 back).
+  TxK's TAM.ogg with a little reverb (which track is the menu theme: the owner's ear).
+- Tests: --x=warp15, neonpad, neonfront, backstage, nomusic. Open: Neon's layer sheets show as squares.
+
+### History (the entries as they were written, in the old file's order; #### = the section they came from)
 - SPIKE 3 (2026-12-16; draws, rough, the owner to walk it; not committed): NEON AS A CLOUD. `neon_cloud.bat` = a stand
   (src/museum/neon_stand.tscn / .gd: the keys in its head and on the screen); the room's part is
   src/museum/neon_cloud.gd + .gdshader (a node: feed it the exhibit's states).
@@ -689,206 +1124,7 @@ Entries are in the order they were in PLAN.md (newest work mostly first), each a
   STILL: the layer sheets' square outlines show in the middle (item 2 above); 34-100 fps at 4K from Neon's eye.
   THE OWNER'S CALLS, after walking it: is this the thing (or the fallback: the flat picture inside a dome)?; true
   camera shapes or squashed; the trails' length and strength; what to do with the layer sheets.
-- SPIKE 2 (2026-12-16; works, the owner to walk it; committed 94497f8): THE VLM IN DEPTH. `vlm_depth.bat` = a stand of its
-  own (src/museum/vlm_depth.tscn / .gd: a dark floor, the stack, the flat picture beside it, the keys in the
-  script's head and on the screen), not a room yet. The room's part is src/museum/vlm_stack.gd + .gdshader (a node:
-  feed it the exhibit's states).
-  HOW: vlm.exe --exhibit-depth (src/lightsynth/vlm_depth.h / .cpp, THE MUSEUM marks in vlm_machine / vlm_frame /
-  vlm_main - keep through a sync) sends with each picture, for each VLM frame, (a) the pixels written AFTER the
-  feedback module - the live marks alone (Machine::W8 flags the writes to the screen being drawn; cleared when beta
-  runs), colour at full intensity + the intensity, the whole 384 x 384 canvas, and (b) the feedback's map of that
-  frame as numbers (new = L old + t, from beta's blit registers; its dimming; its window). The museum keeps 96
-  slices in a texture array and runs every later map on each (so nothing is resampled: sharper than the VLM's own
-  smear), all drawn in one mesh, oldest first. A slice's place: its distance from THE SEAT (9 m in front of the
-  plane) = seat x zoom^-gain + age x step, its size scaled by the same ratio - so FROM THE SEAT THE SHEETS LINE UP
-  INTO THE FLAT VLM'S PICTURE whatever the knobs say (checked in pictures against the flat one), and from anywhere
-  else the feedback has depth: zoomed in = towards the seat, zoomed out = away behind the plane, a turn = a twist.
-  WHAT THE 90 EFFECTS DO (looked at headless: VLM_DEPTHLOG=1 prints each frame's feedback): 48 are "straight" - no
-  zoom, no turn, only dimmer by 3 to 55 a frame and a move up / down; 34 zoom and / or turn (x0.54 to x3.3 a frame,
-  up to 168 degrees); 8 have no feedback at all (5-1, 7-9, 8-1..4, 8-7, 8-8: the picture cleared each frame). So zoom
-  alone gives most effects no depth: hence "depth per frame of age" (now 0.06 m; C / V). No effect draws before
-  its feedback. Three drew nothing to the test beat (3-1, 3-7, 8-5: they wait for a trigger or louder music?).
-  MEASURED: 120 fps at 4K on the stand, ~590 KB a slice over the link. vlm's smoke pictures SAME.
-  THE OWNER'S CALLS, after walking it: the two depths (zoom gain 1.0, age step 0.06 m), whether the picture's edges
-  stay cut (N: the canvas is 384 rows, the Jaguar showed 240 - there is more picture than anyone saw), the size
-  (8 x 6 m, the seat at 9 m), whether the 8 effects without feedback should leave a wake of their own.
-  OPEN: the music (vlm.exe listens to what the PC plays - in the hall that is the museum's own sound, every game
-  in it; a tune of the hall's own sent down the link would be steadier); the link's volume; sheets are flat
-  ("points for the bright pixels" not tried); no smoke check for the stand (it needs a window).
-- THE NEXT SPIKES (owner 2026-12-15: worked out on Fable, the rooms then built on Opus). Proposed order:
-  1. THE LINK FOR EVERY PROGRAM: the pattern now copied in llamatron / sgr / tripatron (tick -> virtual pad -> pace ->
-     read back -> SendFrame, hidden window) made ONE helper beside src/exhibit.* and src/exhibit_pad.h, then added to
-     t2k.exe (src/tempest/main.cpp), t3k.exe, txk.exe, t2k_native.exe, d2k.exe, vlm.exe, vlm2.exe, neon (flat). All
-     present through SDL_RenderPresent (the Lightshow's show_frames::Publish sits at the same spot in the synths).
-     Tempest / Lightsynth are synced from their originals: THE MUSEUM marks, a few lines each. Steam helpers (TxK PC,
-     Space Giraffe, T4K: Present hooks in others' programs) left for later.
-  2. THE VLM IN DEPTH (the Jaguar hall's set piece): the native VLM (vlm_frame / vlm_blit) draws each frame as echo +
-     feedback of the last picture, then the live marks. Take the live marks alone each frame (the screen after the
-     live run minus the screen before it) as a second picture on the link; the museum keeps the last ~64 as slices
-     in depth, newest nearest - the feedback's zoom becomes real distance, its turn a twist along the stack.
-     Slices as alpha textures first (cheap), points for the bright pixels if it wants more body. Open: its music
-     (the synths listen to what the PC plays: the museum's own sound would drive it).
-  3. NEON AS A CLOUD: native Neon draws through one layer (neon\NATIVE.md, GX: 32-byte vertices with 3D positions,
-     matrices, 38 textures, 27 pixel shaders, blend ONE + ONE only). Send each frame's draw list, not its picture;
-     the museum draws it additive in the room with OUR camera inside it. To solve: points and lines are widened to
-     screen-facing quads in GX (take them before that), the feedback passes are screen-space (replace with the last
-     frames' geometry fading), the shaders used by the chosen presets rewritten for Godot. Fallback: its flat picture
-     on the inside of a dome.
-  4. THE HELD DEVICE: the link out of our touchHLE (a new patch: read the frame at gles present_frame, the museum's
-     pad as a virtual pad), then the iPad in the hands (Museum\models\ipad_2.glb, turning for portrait / landscape);
-     the same code holds the Vita for TxK (ps_vita.glb, its screen = inner_screen_MAT).
-  VLM-2: flat, a big screen (step 1 covers it; needs the Nuon firmware as now).
-- EVERY GAME'S BACK MENU in the museum (owner 2026-12-15): Back (Backspace) while playing opens the game's own settings
-  menu in its picture, worked with the museum's pad. retro8 had it already (its virtual pad; the whole window is sent).
-  llamatron / sgr / tripatron: src/exhibit_pad.h (exhibit::VirtualPad - an SDL virtual pad fed from the tick, for menus
-  that poll an SDL_Gamepad; it sets SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS: a hidden window gets no pad input
-  otherwise - Super Gridrunner's menu stayed shut until then). Back no longer stripped in their links. sgr / tripatron:
-  THE MUSEUM marks, not in their originals - keep through a sync. The bedroom: a game that quits from its menu gives
-  its disk back (st.lost). Tests: --x=stN,stmenu (the bedroom), --play=N --x=back (a hall screen; the scripted player
-  is switched off then - its A closed the menu and looked like a fault).
-- THE SECOND ROOM, "Yak's Peruvian years", a block-out (owner's design 2026-12-15; owner to walk and play it):
-  src/museum/room2.gd (+ sprite.gdshader), joined to main.gd by setup / allowed / use / update /
-  pose. Past the Sheep in Space corridor (its end wall gone) the way BENDS LEFT a quarter turn (radius 4 to 12 m
-  about a centre west of the corridor's end), CIPPY 5 m high on the outer wall turning through the rainbow and
-  lighting the bend (Museum\cippy.png, by tools/museum_cippy.py out of Batalyx's Cippy on the Run), into a room
-  40 m square, walls 20 m, NO ROOF: stars. Blue and purple lamps.
-  THE FAR WALL: PSYCHEDELIA itself (owner: "the main full-fat psych with the cool pixels", not Batalyx's) - a new
-  retro8 version psychedelia_c64_native (games8: no tile takes it; C64\psychedelia-c64.prg off the Lightsynth
-  disk by tools/psychedelia_extract.py), live while the visitor is in the room, the stick moved for it (two sines,
-  fire held); the picture's middle 70% band over the wall, 38 x 20 m.
-  THE WALLS: Ancipital and Iridis Alpha (north), Return of the Mutant Camels and Mama Llama (south; "Camels c64"
-  in the design read as Return - ask), ordinary Screens 8 x 6 m with placeholder films; Mama Llama has two blank
-  cards beside it for the Zzap! review and Jeff's answer (to come: pictures and text).
-  THE BATALYX PANOPTICON (owner: "a big swing"): the artwork (art/panels/batalyx.png) in the middle; A there and
-  it goes, four walls rise from the floor and a ceiling comes down on wires (3.5 s) - a box 12 x 12 x 9 m, every
-  face a screen: Hallucin-O-Bomblets north, AMC II east, Iridis Base south, Cippy on the Run west, Syncro II
-  overhead, Psychedelia underfoot (its pattern's middle square). ONE GAME (owner 2026-12-15: not saved states - a
-  playthrough is all of them at once): one Batalyx runs; A looking at a face = the game's own switch to that
-  sub-game (the key our RB ring types: the tick's flags bit 7 + slot 1-6 -> retro8 BxType; retro8 says which
-  screen is up: ExhibitState "BXS1"), the view pulled to that face; L3 = the pause (the game held), the face
-  keeping its LAST PICTURE; L3 twice more = leave (the box goes back, the game is closed - its progress with it).
-  Coming up, the game visits each sub-game once (24 frames) for the faces' first pictures. The far wall's
-  Psychedelia is off while the box is up. Tests: --x=pano (the box up), --x=face1..6 (that face played).
-  WALKING is now by places, not clamps (main.gd _allowed: the hall, the corridor, room2.allowed), a step out of
-  them sliding along the wall.
-  Owner's first walk (2026-12-15), fixed: Cippy the right way up (sprite.gdshader flips v); the joins (the bend's
-  floor and throat walls shared planes with the corridor's and the room's); THE STARS at every height, 60 m to
-  1300 m (a MultiMesh of 3600 billboards about the room's middle, the view's far plane 1600 m; the hall hidden
-  behind a black wall north of the bend - it stood as a shape against them); MORE TRAILS on the Psychedelia wall
-  (its program started with --set=crt_psy_length=0.75, crt_psy_trails=0.85; the stills show them, the amount is
-  the owner's to judge); VOIDRUNNER C16 (1987) on the wall we come in by, south of the way in.
-  Owner's second walk (2026-12-15): leaving the box left the visitor inside the artwork's place, stuck - with
-  the box down anyone within 1.7 m of the middle is pushed out (room2.update); the ARTWORK SLIDES DOWN into the
-  floor as the walls come up (and back up after); a WALL or the CEILING with no picture yet THROBS - the whole face one colour, swelling and fading together, each face its own hue (the floor stays dark; owner: a throb, not a ripple) (a 1 x 24
-  texture per face, redrawn each frame). VERSIONS ON X (owner: "we might use that to play alternate versions of
-  other games"): screen.gd setup_versions(list of [year, title, id], port ...) + next_version() - one screen,
-  each version its own link (ports in a row) and film; X (F) on the mark, the panel says "1 of 3". First use: the
-  DEMOS screen on the wall we come in by, north of the way in: Syncro, Taurus / Torus, Taurus / Torus Two (their
-  panel years, 1986, are a guess - to check). Tests: --x=nextver (X at frames 200 and 500), --x=leave (the box
-  up, then left at frame 500).
-  Not done / to judge: nothing here walked or played with a pad; the box's faces show Batalyx's own bottom rows
-  (score, icons) on every face; leaving the Panopticon loses the game (no state kept); RB / LB do nothing in the
-  box; the films are scripted placeholders; the smoke run has two new pictures for psychedelia_c64_native to
-  approve (--bless); C64\psychedelia-c64.prg is not in res/gamefiles.tsv yet; the museum finds Cippy and the
-  artwork by repo paths (a release needs them packed).
-  The box's prompt and A (owner 2026-12-17: the prompt showed in the Tempest Zone above): within 4 m of the box AND
-  on this room's floor (room2.gd _at_box - the floor's distance alone was checked). Test: --x=boxprompt (or --pos).
-- THE iOS ROOM, the plan (owner 2026-12-15, for later in the list): "literally just an iPad on a table". The nine
-  Minotaur games play on an iPad MODEL: picked up, it goes into the visitor's inventory, to be pulled out anywhere
-  and played in the hands. Controls: the STICK (these games are tuned for stick control already - touch was added
-  late), and the real phone as its touchscreen as now (--touch-remote, port 8765). To build: a picture link out of
-  our touchHLE (a new patch, sending frames as src/exhibit does - the main job), the held iPad (a screen on a
-  model fixed to the view, turning for portrait / landscape games), an iOS game counting as one of the running
-  games. Spike order: the picture link with one game on a flat test screen, the held iPad, then the table.
-- THE BIG WALL IS GRIDRUNNER VIC-20 (owner 2026-12-15: "much better" than the C64's): gridrunner_vic20_native,
-  the default of main.gd, record.gd, record.bat and museum.bat; its film a 30 s placeholder
-  (Museum\loops\gridrunner_vic20_native.ogv; the C64 one is still there, unused).
-  CROPPED to what the game uses (main.gd WALL_CROP, measured from a picture: the content is the picture's x 0-0.96,
-  y 0.08-0.85) and the screen has that shape, 16.6 x 10.3 m (was 15.24 x 11.43), never stretched; the floor's
-  mirror takes the same crop. Another --wall game: its whole picture with black beside it. The room's light from
-  the wall still reads the whole picture (its four columns a little off).
-- THE SHEEP IN SPACE CORRIDOR, a spike (owner 2026-12-15; owner to walk and play it): an arch (radius 4 m) in the
-  screen's wall left of Gridrunner (VAULT_X -14.8), a dark corridor 16.8 m long whose VAULT IS THE SCREEN - a
-  Screen with vault_r / vault_len (screen.gd _vault_mesh: half a cylinder, the picture's top row at the west
-  wall's foot, its bottom row at the east's, its columns along the corridor, the left one at the far end). So the
-  game's two planet surfaces stand at the feet of the two walls with space over the ceiling; the top surface and
-  the score rows are upside down on the west wall (the wrap's nature). It is one more of the hall's screens
-  (screens[11], --play=11): its film (a placeholder, 960 x 720) and sound when nobody plays, A on its mark (a few
-  steps in) starts the game. SEATS there (VAULT_SEATS; the view goes wide): "Under the floor" (owner: "looking through it so we get a better view" - 6 m under the middle, straight up, the floor hidden: the whole picture the right way up), "Along the corridor" (from under its hall end, looking along and up), "Flat" (the game's picture as it is, over the view), "Where you
-  stand". The end wall says the next room is to come. Walking: through the arch, 3 m each side of its middle.
-  Not done: the floor mark is black on a dark floor; the hall's lamps reach into the corridor (no shadows).
-- THE HALL'S LIGHT, a first pass (owner 2026-12-15: "an arcade ambience. Classy, restrained but colourful" - green
-  round Hover Bovver, red round Gridrunner, low light elsewhere; owner to judge): main.gd _build_accents. The
-  truss spots low and warm (0.85, were 3.2), the ambient low and cool (0.07, was 0.3). RED: four lamps washing
-  the wall beside the big screen, neon lines up each side of the screen and along the wall's foot. GREEN: THE
-  TREES' CROWNS ARE THE LAMPS (owner: "the green on the trees ... the light source for the green ambience") -
-  their leaves glow (tree.gdshader: the vertex colour's alpha marks a leaf) and a lamp in each crown throws the
-  green round; a neon line round the lawn's edge. The accents go down to 30% with the lamps for a game, and out
-  for "only the game". --x=plainlights: the gallery's light as it was.
-  Second pass (owner): the room another 10% down (spots 0.765, ambient 0.063). THE ROOM SCREENS LIGHT THE ROOM:
-  each has a lamp before it in its picture's average colour (Screen.read_light: one screen's picture read back
-  every sixth frame, in turn; 119 fps held), and a film is shown brighter (gain 2.1; 1.5 once played). The trees
-  darker and a rich green: the mint was tree.gdshader reading the sRGB vertex colours as light, and the crown's
-  own lamp lighting its leaves (the trees are on layer 2, which the crown lamps leave alone).
-- THE WAY IN, a spike (2026-12-15; owner to walk it): src/museum/labyrinth.gd + brick.gdshader. The museum starts
-  inside 3D Labyrinth: the real game (native, the exhibit link, port 47802) over the whole view; the first step
-  forward drawn at the original's pace (the tick's flags bit 6 -> retro8 g_original_pace: no free lines), the next
-  three at once; at the dead end PUSH RIGHT! flashes, and on the push the picture fades into the same corner built
-  in 3D (the game's brown, white lines along the edges and up the walls at each cell, white brick end walls), the
-  view turning right; four smooth steps (one a push) to a door; A opens it and the view goes through into the
-  hall (the back wall has the door's hole; the hall's sound - bus "Hall": the films' sound, the lawn's music - is
-  shut out until the door opens). Esc / Start skips; --auto-intro walks it; a test that places the visitor has none.
-  The game's place: MAZE 11, at 8,4 facing west - four cells to a dead end at 4,4 whose only way on is right
-  (north), a corridor four cells long (found by reading all 18 mazes out of the game's memory: BASIC's M% array).
-  The start is a saved state made the first time by retro8 without a window, its keys by script (START_KEYS).
-  retro8 tells the museum the BASIC line and PX / PY / DI ("V20S" in ExhibitState): a step is counted when the
-  place changes and the game is back at line 27 (its key wait); a held key is one press to the game, so the museum
-  lets it go between steps.
-  OUR CRT++ LOOK OVER THE 3D CORRIDOR (owner 2026-12-15: "to keep it consistent", until the door):
-  src/museum/crtpp.gdshader, one pass over the finished view (a ColorRect on canvas layer 4, under the game's
-  picture) - src/shaders/crt.frag.hlsl + psy_mix's colour bleed with src/crt.cpp's defaults: 220 scanlines (the
-  VIC's 184 over the picture's share of the height), the grille, halation from the view's own mipmaps, the colour;
-  no trails (they show only where the picture is dark, and it nowhere is). Its `amount` fades to 0 from the door to
-  1.5 m inside the hall. BROWN (75, 38, 3) is tuned so the corridor comes out of the pass as the game's picture
-  shows its brown (146, 46, 5 there; 145, 46, 8 here). A change to the shared CRT defaults needs copying here.
-  Rough / not done: the turn is a cross-fade (the game's perspective is not a real one: each cell a character
-  narrower); the 3D walls carry no graffiti (the game's last view may: the llama); the game's picture has black
-  round it (retro8 shows the screen without its border); the door stays open behind the visitor and the corridor
-  can't be walked back into; "PUSH RIGHT!" and the prompts are in Godot's font, not the VIC's; no sound of our
-  own (the game has none); the first-step drawing takes ~3.5 s and can't be hurried.
-- THE EXHIBITS LIST (2026-12-15, the first step; owner to walk it): src/museum/screen.gd = one game on a screen (its
-  place, its Exhibit, its film, its sound, its panel, its mark); main.gd keeps `screens` - the wall first, then ROOM's
-  ten on the west side, 4.4 x 3.3 m (owner 2026-12-15: ten on the flowing wall were a lot - four to the outer
-  wall, all bigger): the first two on the outer wall before the flowing wall begins, six along the flowing wall
-  (hung off it, turned as it turns), the last two on the outer wall past its end (OUTER_Z). A screen is: its SOUND alone (the
-  film's Vorbis stream copied into Museum\loops\<id>.ogg the first time; an AudioStreamPlayer3D at the screen - so
-  the room mixes as one walks, and a game being played hushes the rest by 9 dB), its FILM (the nearest FILMS_MAX = 6
-  in front of the visitor within 26 m; the sound is put in step with the film, not the film with the sound: seeking
-  a film decodes up to a second of it), or LIVE (half a second on its mark starts the game - walking along the row
-  starts none; LIVE_MAX = 3 running games, the lawn's among them: the furthest idle one is closed to make room).
-  Played like the wall: A / E, the seats, the hall's lights half down.
-  THE RULE (owner 2026-12-15, replacing "half a second on its mark starts the game"): ALWAYS THE FILM, however
-  near, until the visitor presses A on the mark - standing there starts nothing ("you can accidentally start all
-  of them while walking around"); then the real game, the pad picked up when its first pictures come. The pad
-  put down (L3): the game is kept 5 s (Screen.STOP_AFTER) for A to pick it straight up again, then closed - the
-  film again. The big wall the same. The lawn keeps its own rule. Tests: --x=ask (A at frame 300 on the mark
-  stood on), --play=N --x=putdown.
-  A SCRIPT THAT DOES NOT PARSE leaves Godot a blank grey window that never quits: check first, with no window -
-  Godot_..._console.exe --headless --path src/museum --check-only --script res://main.gd.
-  FILM SIZE: `record.bat <id> 640 480` for a room screen (override.cfg carries it to Godot's movie writer). Measured
-  (4K, facing the row; no picture saved during the run - saving one costs a second): no room 119.8 fps; seven
-  960 x 720 films 103.7; ten 640 x 480 films 118.2; six 118.9. All eleven films now are 30 s PLACEHOLDERS by the
-  scripted player.
-  Test runs (--quit-after / --shot) read no pad, key or mouse: a pad on the desk had been walking the view.
-  Not done: the panels' click (more about the game); a live game's sound still comes from retro8's own output
-  (loudness by distance, no direction); light from the room's screens (the wall's only); the lawn's screen raised
-  only while mowing; the screens are not solid; Label3D text is Godot's default font.
-- Not yet: the game's sound comes from retro8 itself (not from the screen's place); no VR; walls are not solid beyond
-  the hall's bounds, columns and the flowing walls; shared memory / in-process hosting instead of TCP; the screen's
-  own CRT look. Found: Gridrunner C64 native takes ~7 ms a frame on its TITLE screen (1.5 ms in play) - pictures
-  there come a museum frame late ~40% of the time; to look at in retro8 (it is the same without the museum).
-
-## THE CATWALK AND SPACE GIRAFFE (room6.gd; 2026-12-16, a block-out: the owner to walk it)
+#### THE CATWALK AND SPACE GIRAFFE (room6.gd; 2026-12-16, a block-out: the owner to walk it)
 - THE WAY: the Gridrunner++ room's south door (room5.gd CATWALK_DOOR) -> a 30 m catwalk, 1.6 m wide, railed (allowed():
   no falling), over a black void -> a small, spare room (5 x 3 x 9 m): an Xbox 360 under a 16:9 TV (~45"), an
   armchair and a cushion nearer the screen. Part NEON (main.gd Zone 7; its lights shown from Gridrunner++'s too).
@@ -902,126 +1138,10 @@ Entries are in the order they were in PLAN.md (newest work mostly first), each a
   the TV scaled 0 -> 1) and sucked back in on L3; tinted toward Space Giraffe's picture of the moment (its average,
   5 a second); the TV's glass drawn after it (see-through pass, priority 10, no depth test). Brightness 0.3 (1.0
   blew out: over the walls every layer adds). Neon listens to the PC: played, it hears Space Giraffe.
-- SPACE GIRAFFE: the Steam game (app 27800) with our helper (src/tempest/sg/d3d9_proxy.cpp: THE MUSEUM, built with
-  SG_MUSEUM + src/exhibit.cpp by tools/tempest/build_sg_helper.bat; copied beside the game when it differs).
-  Started by Steam (steam://rungameid/27800: no command line reaches it), so exhibit.gd steam_app / port_file leaves
-  sg_museum.txt (port, time) beside the exe; the helper reads and deletes it (over 2 minutes old: ignored), waits
-  60 s for the museum at CreateDevice (none: quits), then: 1280 x 720, its window hidden and kept "active", each
-  present waits for the tick (and at most 60 a second), the back buffer read back and sent before the present,
-  DirectInput answered with the museum's pad as a 360 pad looks there (the game's range -1000..1000, the 20%
-  deadzone; every device read in the background, shared; the mouse and keyboard still), its sound at the museum's
-  volume (waveOutSetVolume). Played from the spot nearest where one stands: the back of the room (7.2 m), the
-  armchair (3.6 m), the cushion (1.9 m). A scripted run (--quit-after) starts it only with --x=sg.
-  TRIED (2026-12-16, the owner's go-ahead; --x=warp16,sg,sgplay): Steam started it, the port file read, connected,
-  1280 x 720 at 60 a second, its title on the TV with Neon round it in its colours; it quit with the museum. Its pad
-  not yet: the test ran with the pads off, so DirectInput made no joystick (the owner's walk tries it).
 - NEON'S BUILD: every build copies src\lightsynth\neon\dist\Neon\ to build\ (cmake/lightsynth.cmake); dist\ held the
   12-14 Neon, without the museum link - it overwrote the hand-copied one (neon.exe "unknown option --exhibit"). Now
   dist\Neon\neon.exe = out\build\trimmed\neon_lite.exe (12-16, with the link), as package_portable.ps1 would put it.
-- (THE WAY DOWN's tunnel VLM2, 2026-12-16, owner: "it keeps resetting to 0") VLM2's own auto change "with the music"
-  picks its next effect at random from 0 up to the music's level (vlm2_control.cpp: pick(ctx, b.fast) - the
-  original's way); the tunnel's VLM2 hears a whisper (effect 91 needs it), so every pick was 0. It had been turned
-  on in its menu while played (saved in userdata\museum\room5_vlm2). The museum starts it with
-  --set=auto_change=off (this run only; the saved setting kept). --x=vlmstep: the D-pad stepped through the link.
-  Then (owner, the same day): the walls on effect 51 (room5.gd TUBE_EFFECT), chosen playing it there; the
-  yellow-and-green oils of "91" come, the owner thinks, only by playing with the stick.
-- THE FLASH (owner 2026-12-16): walking in through the room's door (not a warp; not again for 30 s) flashes the
-  picture of J Allard that Space Giraffe flashes in its first level - 0.07 s, full height over the view. Read when
-  the museum starts from the player's own game: chunk.chunk (u32 count; per file u32 name offset, data offset,
-  packed size, size; names NUL-ended; data zlib) -> Media/literals/default/lit_13.jpg (512 x 512; the literals are
-  the pictures the game flashes). Never saved anywhere. No game: no flash.
-- Tests: --x=warp15 / warp16, neonplay (neonplay1 / neonplay2: from the armchair / the cushion), neonback, sgplay
-  (with sg), allard (walked in; allardhold keeps it up 2 s).
-
-## THE MUSEUM AND THE LAUNCHER (2026-12-16; owner: the museum is the launcher's companion - "share saves with the
-## launcher, and let the launcher start the museum"; the whole project perhaps "the Llamasoft Museum")
-- NO SECOND COPY OF A GAME: the museum runs the launcher's programs (build\) on the launcher's game files; Deflex /
-  Hover Bovver 2 from the folders the launcher sets up; Space Giraffe from Steam. Its own (Museum\, not shipped):
-  the recorded loops, the T2K / T3K music made from the player's files, the VR stands' copies (they need our
-  openvr_api.dll beside the game - Polybius hard-linked), models.
-- SAVES SHARED (exhibit.gd): each program gets the save folder the launcher gives it (launcher.cpp start_program):
-  none for most (their own default: retro8 build\userdata; the Tempest / Lightsynth programs their collection's),
-  LAUNCHER_SAVES for the rest (llamatron userdata\atari, d2k userdata\atari\defender2000, Gridrunner++
-  userdata\grpp - its high scores - touchHLE userdata\minotaur). retro8 --exhibit-states=<dir> (new) keeps the
-  museum's own states (the lawn's paused game, the slots) in userdata\museum\<exhibit>, not among the player's.
-  The museum's own folder is the launcher's userdata\museum (museum_settings.cfg carried over once from the tree's
-  userdata\museum). A run given --userdata (tests) keeps everything there (Exhibit.shared off). Run-only settings
-  (--set=..., T2K's mode from the link) are never written to the shared files (settings::Set: an override).
-- THE LAUNCHER STARTS IT: Back > "Walk the museum" (src/museum_start.h / .cpp: a release's museum\museum.exe, else
-  the source tree's Godot with src\museum); first the Pocket PC games set up (PreparePcvm); the launcher waits for
-  it as for a game (the front given; not our game menu over it - it has its own), then comes back. Log:
-  userdata\logs\museum.log. Test: LAUNCHER_MUSEUM_ARGS="-- --quit-after=600" llamasoft.exe --autostart=museum.
-- Still to come: the music / loops made on a player's PC from their own files (a first-run step); the museum
-  exported for a release (museum\museum.exe); the master volume (Godot takes none yet).
-
-## GAMES OFF AS SOON AS ONE LEAVES; SPACE GIRAFFE'S VIEWS (2026-12-16, owner)
-- A game runs only while the visitor is in its room's part (room4 in_part: T2K and the cartridges; room5: T3K, Deflex,
-  Hover Bovver 2, Gridrunner++): off at once on leaving, not after the sound's fade (they're silent unless played).
-  The VLMs and the music still fade. --x=walkdown (the long room to the catwalk, who's awake logged): Deflex and HB2
-  off on entering the Gridrunner++ room, Gridrunner++ off on the catwalk.
-- Space Giraffe starts only from the catwalk (was: from the Gridrunner++ room - Steam's "launching" note came up there).
-- Its TV 25% bigger (1.25 m: ~57"); the armchair ("the sofa") 30% nearer (2.52 m), the cushion between it and the
-  screen (1.3 m). Played, R3 (Tab) goes round five views: the back of the room, the sofa, the cushion, up close with a
-  rim of Neon (10% of the view's width each side), the screen alone (Neon's program asleep). --x=neonplay,viewN.
-  SPACE GIRAFFE AT 90 (owner 2026-12-17: "can't keep 120 at all, we're at around 90 when playing"): the cloud, not
-  the game (its helper: ~60 presents a second all along, so a 60 cap changes nothing). Played from the back of the
-  room 30 s (--x=warp16,sg,sgplay,fpslog,prof; it stays on its title screen - sgplay presses no A): Neon on 89-105
-  fps, the museum's GPU 9.4 ms a frame, 84,000 primitives; Neon kept off (--x=noneon) a solid 120, GPU 1.8 ms. Played,
-  the cloud is drawn over the walls with no depth test, so each of its 8 frames covers the view. THE CHEAPER CLOUD
-  (owner's choice, over Neon off): while played, NEON_PLAY_SHOWN = 4 frames drawn (the shader shares the light out by
-  `shown`: about as bright) and neon.exe ticked every other frame (60 pictures a second, told hz / 2). Measured the
-  same way: 120 throughout (one dip: the test's 4K --shot being saved), GPU 5.2 ms, 41,000 primitives. Gameplay
-  itself not reached by a test yet: the owner to judge it with a pad.
-
-## THE T3K ROOM'S 2000 MAKEOVER (2026-12-16, owner: "it's really boring right now") - THE ROOM REMOVED 2026-12-17
-(Tempest 3000 moved up to the Tempest Zone: "ALL THE TEMPESTS" below. Its TV, AV stand, DVD player and the disc's
-loading went with it to its station - station.gd; the sofa, shelves, discs and the game's lamps went.)
-- A big widescreen CRT (a deep body, its back tapered) on a black AV stand; the silver DVD player on the shelf
-  underneath, its tray in a slot. A sofa with arms on the rug. Right of the TV a shelf of DVDs (below) and CDs
-  (above), a CD tower on the left - one MultiMesh of cases, their spines' colours. Discs lying about: two on the rug,
-  an open case, one on the side table by the sofa with Edge (on another magazine) and Tempest 3000's DVD case (its
-  cover art/panels/t3k.png). The owner: no Y2K calendar.
-- THE DISC: T3K isn't running till the disc is in - the TV shows the player's blue standby. A (by the TV): the
-  view dips to the player, the tray slides out, the disc comes up before the eyes (label to them), turns flat and
-  arcs down on to the tray, the tray takes it in - LOAD_SECONDS 2.6 (owner: no more than 3) - then Tempest 3000
-  starts and is played (the view to the screen; the standby blue till its first picture). The disc stays in: L3
-  and A again plays at once; leaving the tunnel's part takes it out (the game off).
-- Tests: --x=warp12,t3kload (the frames logged: 400 to 712 at 120 Hz).
-- THE GAME'S LIGHT (owner: "the room lights up with the game as well, but keep it on the tv"): three lamps just
-  before the screen take the colours of its picture's left, middle and right thirds (sampled 12 times a second,
-  GAME_LIGHT_GAIN 5: T3K is thin bright lines on black), eased; the room's own lamps go down to ROOM_DIM (15%) while
-  it's played and come back after. The game stays on the TV. --x=warp12,t3kload[,t3kback] logs the lamps.
-- ITS VIEWS: R3 (Tab) while Tempest 3000 is played goes round T3K_VIEWS - the screen (90% of the view, the start),
-  the screen with the room around it (68%), from the sofa, from the rug. --x=warp12,t3kload,t3kviewN.
-
-## THE LONG ROOM AS A QUIET GALLERY; BETWEEN THE CONSOLES; THE STILLS (2026-12-16, owner)
-- The long room ("a quiet room in a gallery ... a portrait gallery because the games' orientation"): warm white walls,
-  a dark skirting, a pale floor; four lit ceiling panels and soft lamps under them (calm, even light); Deflex and
-  Hover Bovver 2 in warm wooden frames on a white mount, a gallery caption beside each (Pocket PC, 2002 - the
-  collection's date; the old labels said 2000), a picture light over each; a potted plant in each corner; a flat,
-  backless bench of pale wood in the middle (walked round).
-- BETWEEN THE CONSOLES 2000 - 2005: the Gridrunner++ room's north side (on the left coming in): five panels on the
-  north wall (NUON; the Pocket PC; and the PC, 2002; Gridrunner++, 2002; what came next), each lit; a NUON DVD player
-  and a Pocket PC on plinths before them. The words (room5.gd BETWEEN) come only from the collection's own notes
-  (catalogue.cpp, NOTES.md); the owner's to rewrite - Llamasoft's struggles in those years aren't in our notes.
-  - THE POCKET PC MODEL (2026-12-17, owner: "I've also downloaded a PocketPC model"): tomkranis's "KPK" (Sketchfab, CC
-    BY 4.0; cab_models.py pocketpc) on its plinth in place of the block-out (room5.gd _pocket_pc): 84 mm wide, leaning
-    back as before; its screen given Deflex's own material from the long room (its still, or live while it plays).
-  - THE HOLODECK HAD TAKEN THIS ROOM'S EAST HALF (found 2026-12-17 looking at the Pocket PC): room8.gd _in_holo
-    reached HOLO_REACH + 5 m each way across (35 m: x > 69.5, the Pocket PC's plinth at 70), so there the museum
-    counted one in the holodeck (its lights and screens). Now HOLO_REACH / 2 + 5 (its floor's reach and a margin).
-- THE STILLS ("a screenshot while they're not live"): Deflex, Hover Bovver 2 and Gridrunner++ save a still from
-  their own picture the first time they run (SHOT_AFTER 900 pictures in, past their title screens) to
-  Museum\shots\<id>.png (the player's own game; never in git), and show it whenever they aren't live - before the
-  visitor comes, and till the first live picture after waking.
-- THE TALL DOORWAY (owner: "a tall doorway that frames the screen"): the way into the Gridrunner++ room is tall and
-  narrow (room5.gd grid_door(): ~1.5 x 3.5 m), sized so that from the long room's middle, standing, the portrait
-  screen's sides and top meet its frame (its foot can't: a doorway starts at the floor). The wall is the Gridrunner++
-  room's dark on its side, with a facing of the gallery's white on the long room's (and the T3K room's wall too).
-- The long room 4.5 m high (was 4): the frames' clearance even above and below (0.55 m).
-
-## THE DOOR IN THE VOID (2026-12-16, owner: "can we not render the outside of the room, so we only see the door in,
-## floating in space at the end of this catwalk?")
+#### THE DOOR IN THE VOID (2026-12-16, owner: "can we not render the outside of the room, so we only see the door in, floating in space at the end of this catwalk?")
 - The Space Giraffe room's own things (walls, floor, ceiling, furniture, TV; room6.gd ROOM_LAYER, render layer 10)
   are left out of the visitor's camera while the eye is on the catwalk's side of the doorway. A second camera (a
   SubViewport, the same view, only that layer; its ambient light kept the museum's, tone-mapped once) draws the room,
@@ -1029,10 +1149,7 @@ loading went with it to its station - station.gd; the sofa, shelves, discs and t
   the room is seen only through its door. The door's frame glows like the catwalk's edges; the beam lands on it.
 - Past the doorway's face (the eye within 6 cm) the room is drawn as ever and the second camera stops.
 - The void Neon's cut box (the room's) stays: Neon is never inside the room, unseen or not.
-
-## THE CATWALK ALONE, NEON ALL ROUND, NEON'S OWN CONTROLS (2026-12-17, owner: "behind us is exposed backstage
-## elements ... a pure black environment apart from Neon ... can this be 360? ... with X ... Neon's own controls,
-## returning to our pad with L3"; then: "you can still see through the doors at either end")
+#### THE CATWALK ALONE, NEON ALL ROUND, NEON'S OWN CONTROLS (2026-12-17, owner: "behind us is exposed backstage elements ... a pure black environment apart from Neon ... can this be 360? ... with X ... Neon's own controls, returning to our pad with L3"; then: "you can still see through the doors at either end")
 - THE CATWALK ALONE: its deck, rails, edges, both door frames, both portals and Neon carry render layer 11
   (room6.gd CAT_LAYER). Out on the catwalk itself (past the Gridrunner++ room's door, over the deck) the visitor's
   camera draws that layer only: black all round but the catwalk, Neon and the two doors. Before: looking back showed
@@ -1050,319 +1167,66 @@ loading went with it to its station - station.gd; the sofa, shelves, discs and t
   Back) - the view held where it was, and the void's dark purple wash fades to Neon's own colours (own_k, 1 s). L3 (E)
   gives the pad back; so does leaving the zone. Tested (--x=neonpad: X at frame 400, A / d-pad right sent, L3 at 1500):
   Neon's preset went 0 -> 8 -> 15 -> 23 -> 30 -> 37 -> 43, the prompt and busy() followed, walking came back.
+#### THE VOID, FRONT AND BACK, AND ITS MUSIC (2026-12-17)
+- Four Neons round the catwalk were overkill (owner): room6.gd VOID_TURNS = [PI] - the one before its eye and one
+  turned to behind; the sides gone. Seen: the catwalk looks as before ahead.
+- MUSIC (owner: "the TxK menu theme with a tiny bit of reverb"): Tempest\TxK VR Demo\Assets\sounds\tracks\cleaned\
+  TAM.ogg (Jamie Hamshere - Junosix - by its tags), looped, -10 dB, on its own bus "Void" with an AudioEffectReverb
+  (room 0.6, damping 0.5, wet 0.12, dry 1). On the catwalk and in Space Giraffe's room (the part's fade); quiet while
+  Space Giraffe is played or a handheld is held there (their own sound). Neon hears the PC, so the void moves to it.
+  WHICH TRACK IS THE MENU THEME is a guess: the beta's executable names no track for its menu; its credits roll lists
+  the level tunes, and of the four tracks it leaves out (TAM, Flossie's Frolic, the two T2K bonus remixes) TAM
+  ("Tempest Attract Music"?) is the likeliest - the owner to confirm by ear (room6.gd MUSIC). --x=nomusic: off.
+- Owed in res/credits.txt when the museum ships: the tune's composer.
 
+## 10. SPACE GIRAFFE'S ROOM (room6.gd)
 
-## GRIDRUNNER REVOLUTION: THE HALL AND THE DRUM (2026-12-16, owner; a block-out - room7.gd, main.gd Zone REV)
-- Out of the Space Giraffe room by a side door in its east wall (left, coming in; room6.gd SIDE_DOOR, 3 m in from the
-  north wall), dark at first so it isn't noticed before Space Giraffe. The way on lights (2 s) once the visitor heads
-  for the sofa (within 1 m of it, or nearer the TV) or straight for the side door; dark again from the catwalk.
-- The hall: 12 m across (1.5 x the long room's 8), its left (north) wall 7.5 m high, its right side a quarter-ellipse
-  curving from the floor over to the left wall's top - the video wall. Its length is the curve's length x 16:9
-  (15.5 m -> 27.6 m), so one 16:9 film covers it unstretched. The floor dark and shiny (the curve in it, SSR).
-  Gridrunner Revolution's screen (7.2 x 4.05 m) halfway along the left wall.
-- WHY A FILM FOR NEON: Neon Rev runs INSIDE the player's own Revolution (src/lightsynth/neonrev: our d3d9.dll in the
-  game's folder) - one game, one process. Scene 25 can't run live on the curve while Revolution plays on the screen,
-  so the curve is a film: Museum\loops\neonrev_25.ogv (the owner's copy; never shipped), filmed forwards then backwards
-  in the one file so a plain loop has no seam. Godot decodes Theora on the CPU: the films play only while the way on
-  is lit and in view. Until filmed: a stand-in pattern (slow purple bands) on the curve.
-- THE FILM (2026-12-16, the owner's go-ahead): `tools/museum/film_neonrev.ps1 [-Scene 25] [-Frames 240] [-Step 2]
-  [-EncodeOnly]`. Neon Rev's DLL has a film mode for it (src/lightsynth/neonrev d3d9_proxy.cpp film_scene / film_frames
-  / film_step / film_dir - THE MUSEUM's addition, keep it through a sync): "Scene N" as the screen numbers it (index
-  N - 1: the first take was the scene after 25) picked at 10 s, every 2nd frame from 16 s saved halved from 4K to
-  1920 x 1080 (Neon steps once a frame, so a slow capture is still smooth: 240 frames = 8 s at its own speed). The
-  tool swaps the DLL in and back (the Gridrunner helper kept), turns the BMPs into PNGs (Godot refuses top-down BMPs)
-  under Museum\film\neonrev_25\, and film.tscn writes them forwards then backwards (16 s, 30 fps). Quality: a
-  temporary src/museum/override.cfg for the encode - the writer at the frames' size (project.godot's .movie size is
-  the hall loops' 960 x 720: the first encode was squeezed to it), video quality 1, the slowest Theora encoding, a
-  keyframe a second: 6.1 MB (was 1.7).
-- OPEN: the colours. Filmed in silence the iris is blue / violet with a dark red rim; the owner remembers it amber on
-  teal - Neon's colour gains follow the PC's music (loopback), so a take with music playing may be the one.
-- THE CURVE'S LIGHT (owner 2026-12-16: the video wall gave no light): six lamps along the hall, halfway up the
-  curve and 1.6 m in from it, each the colour of its sixth of the film as it plays (eased). The colours come from
-  Museum\loops\neonrev_25.light.json - tools/museum/film_light.py: each frame's average per band, in the film's
-  ping-pong order, made by film_neonrev.ps1 after its encode - and the player's time picks the frame, so nothing is
-  read back from the GPU. Energy 9 x the band's brightest channel; no glints of their own (specular 0: the curve
-  is the light). The hall's floor is the first rooms' concrete again ("back in museum space": floor.gdshader without
-  its picture, rough 0.6, as room2.gd's) - the curve's colours wash over it.
-- STEAM'S NOTES (owner 2026-12-16: the walk mustn't be broken): exhibit.gd keeps the museum's window always on top,
-  and brings it back to the front if it loses it, from asking Steam until 3 s after the game's first picture (30 s
-  at most) - Space Giraffe and Revolution alike. The owner's walk (2026-12-17): the museum stayed on top, but its
-  window once drew an old-style border - Godot's plain fullscreen keeps a 1-pixel border (multi-window), drawn
-  unthemed when always-on-top is switched. --x=topflip (switches it every 3 s) showed it in plain fullscreen, not in
-  exclusive: the museum's fullscreen is now EXCLUSIVE (project.godot mode 4, museum_menu.gd, F11).
-  Options > Display: Windowed / Fullscreen (exclusive, guarded) / Borderless fullscreen (Godot's plain fullscreen,
-  as it first was: no guard, and the menu's hint line says gently that Steam's note may show over the museum now
-  and then). Kept as display_mode in museum_settings.cfg (the old fullscreen = true reads as Fullscreen).
-- WHO RUNS WHEN (owner 2026-12-16): Space Giraffe off once its room is left; Revolution on over the hall's threshold
-  (Steam's "launching" note comes while the visitor walks the hall), off in the drum (in_drum) and back in Space
-  Giraffe's room. THE IPAD: its home screen is a picture (res/minotaur/ipad_face.png) whenever no game runs; a game
-  put down stays on for a minute (IPAD_KEEP), or until another game is played anywhere (Revolution here, a screen,
-  a seat: _playing_elsewhere) - then the home screen again, waiting for a pick.
-- REVOLUTION LIVE (2026-12-16): the Steam game (27810) through the Gridrunner Collection's helper built with
-  GRREV_MUSEUM (src/gridrunner/grrev/d3d9_proxy.cpp - THE MUSEUM's addition, keep it through a sync, as SG_MUSEUM;
-  tools/gridrunner/build_grrev_helper.bat builds it in, with src/exhibit.cpp). The museum leaves grrev_museum.txt
-  (port, time) beside GridRunnerRev_PC.exe and asks Steam; the helper: no window shown, 1280 x 720, paced by the
-  museum's tick, the picture sent before each present; the first pad the museum's (the game's Xbox profile,
-  -1000..1000; the PlayStation rearranging skipped), B also Esc through the keyboard's state (the game is never in
-  front, so the launcher's SendInput Esc can't be used), mouse / keyboard otherwise silent; its sound at the museum's
-  volume. Without the museum's file the helper is as before (the launcher's runs).
-  In room7.gd: started once the visitor is in this part (main.gd REV - Space Giraffe stops on leaving its room: one
-  Steam game at a time), off at once when the part is left; our newest helper copied beside the game when it
-  differs (as room6.gd does Space Giraffe's). A facing the screen within 3 m of its ends: played, the view before it
-  (92% of the view); L3 / E back where one stood. Silent unless played (as Space Giraffe). --x=grr starts it in a
-  scripted run, grrplay plays it once its pictures come.
-  KNOWN: with no pad plugged in the game makes no joystick - the museum's pad then reaches nothing (the same holds
-  for Space Giraffe). Steam must be running.
-  TRIED LIVE (2026-12-16, scripted, real pads off): the port read, connected 0.5 s after start, 1280 x 720 pictures;
-  the intro, then the title at a steady 60 presents/s (frame work 0.2 ms); no window seen; the game closed itself
-  when the museum quit; the port file gone. Not tried: the pad (needs a real pad plugged in), B as Esc, the volume.
-  THE LEVEL LEFT AT 0 (owner 2026-12-17: Revolution from the Gridrunner Collection's launcher "had no sound"): the
-  helper sets the museum's level with waveOutSetVolume - the game's session volume, which Windows keeps per program
-  between runs (HKCU\Software\Microsoft\Internet Explorer\LowRegistry\Audio\PolicyConfig\PropertyStore: its entry
-  for GridRunnerRev_PC.exe on the HDMI output read 0.0, not muted). The museum holds it at 0 unless played, so it
-  was 0 when the game closed, and the next start of the game anywhere was silent. Now the helper keeps the level it
-  found in grrev_volume.txt beside the game (a 0 found: an older helper's leftover, full) and puts it back when the
-  museum lets the game go - or the next run of our helper that finds the file. (The Gridrunner Collection's own
-  helper doesn't know the file: one walk through the hall with ours puts the level back.)
-- TRUE COLOURS, TRIED AND UNDONE (2026-12-17): every game screen through the exact inverse of the museum's Filmic
-  tone mapping, gains 1, the glow off while a game filled the view - measured, Revolution's title then matched the
-  game's own frame within 1.3 levels (before: black 1 -> 40, middle tones +20-35). The owner: "I liked the blown out
-  8bit screens more, they had personality" - undone. The T2K screens looked good with it, but they have deeper
-  problems to look at first; redo it there then. And it never touched what the owner saw on Revolution (below).
-- REVOLUTION'S GLOWING GAMEPLAY (2026-12-17, owner: in play "your ship, powerup sheep, shots and enemies are
-  overbright"; menus, Neon scenes, words and score popups normal): the helper gave the game a 1280 x 720 picture in
-  museum mode, but the game had asked for the desktop's size (3840 x 2160) and draws its moving things as point
-  sprites sized in pixels for it - 3x too big for a 720p picture, overlapping into glow. Now the game draws at the
-  size it asked for (as from the launcher), and MuseumSend shrinks each frame on the GPU (StretchRect: halved while
-  over twice 1280 x 720 - a 2 x 2 average each - then one smooth step), reading back only 1280 x 720; the chain is let
-  go before each Reset (D3D9 refuses a Reset while our render targets live; the game resets ~10 s in). Tried live:
-  "draws 3840x2160, pictures 1280x720 (2 steps)", the Reset fine; level 1 (owner: "that looked normal this time")
-  and level 5, Arc Break (the owner's test level), played on the screen.
-  Tests: grrgo (room7.gd) - A eight times, 2 s apart, from 600 frames after it is played: past the long load and the
-  menus into level 1; grrlevelN - A five times to the level select, right N - 1 along the sheep, A (grrlevel5: the
-  last green sheep); grrpics - the game's own pictures every 300 frames. A run to level 5: --x=warp17,grr,grrplay,
-  grrlevel5,grrpics --quit-after=6000 (~50 s; Steam running).
-- REVOLUTION'S STEPS, EVEN (owner 2026-12-17: at the museum's 120 fps, gameplay "didn't appear smooth ... below 60
-  even, quite noticably framey"): measured with --x=grrcadence (how many museum frames each of its pictures was on
-  screen; smooth at 120 Hz: all 2s), in play: about one in ten held 1 or 3, always in pairs - 3 to 5 stutters a
-  second. Two causes. The helper's own 60 Hz timer (Cap) after each tick - two clocks beating: now the museum's ticks
-  alone pace it in the museum (a frame every hz / max_fps ticks, a late one slips a tick; Cap as before outside the
-  museum). That alone changed nothing measured: each picture's copy back from the GPU (after drawing at 4K) takes a
-  varying time, and the museum showed a picture when it came - a little late, it missed its frame. Now exhibit.gd
-  STEADY: steady_ticks = 2 for Revolution - each picture shown 2 ticks after the tick it answers (its fseq), whenever
-  it came (one frame later on average, ~8 ms). Measured after: 2x300 in every 5 s of play (one 3: the test's 4K shot
-  being saved). Only Revolution has it so far; other screens could, if they stutter the same way.
-- EVERY SCREEN EVEN, THE LEAST LAG WHERE IT IS FELT (owner 2026-12-17: "would this fix help our other screens", then
-  the four steps and the frame queue). Measured first (--x=cadence: every live screen, every 600 frames - how many
-  frames each picture was on screen, how many ticks after its own it came, ticks with no picture): screens answering
-  every tick (120 a second) missed their frame on 2-4 (VLM-2) to ~100 (Psychedelia) of 600; T2K 67-95; the iPad
-  (~60 a second) held 1 to 4, its own timers choosing the ticks. Now exhibit.gd take(playing), one call per room:
-  played and same_frame (the light ones that already waited: the hall's screens, the lawn, the Batalyx faces, the
-  bedroom's ST) - waits for this very frame's picture (6.5 ms at most): no lag added (a played Gridrunner VIC-20: 600
-  of 600, 0 ticks late); played, heavy (T2K, the cartridges, T3K, VLM-2 played, Space Giraffe, Revolution, the iPad;
-  a whole-frame wait for T2K was the owner's "super rough", 2026-12-16) - steady 1 and a 2 ms wait for a straggler;
-  not played - steady 2. The delay finds its level: more than 3 misses in 120 due frames, a tick more (up to 4); 2
-  clean windows, a tick less (misses counted only while pictures come - loading isn't missing). Each game's lag is the
-  larger of that and its own: Defender 2000 and T3K's pictures come 2 ticks after theirs, shown on arrival. After:
-  every screen not played 600 of 600 even; T2K and T3K played 598 / 600 at 1 tick; the iPad (touchHLE now paced
-  by the ticks, patch 0066: a picture `hz / 60` ticks after the last) 300 of 300 held 2; Defender 2000 played 600
-  even. Space Giraffe's helper paced by the ticks as Revolution's (SG_MUSEUM; Cap only outside). The museum's frame
-  times unchanged (the zone with Defender 2000 on the sign dips - T2K, D2K and the VLM all running - as at HEAD).
-  THE FRAME QUEUE: Godot's frame_queue_size is already its least (2); swapchain_image_count 3 -> 2 (project.godot):
-  a frame less between the museum's drawing and the screen, everywhere; frame times the same in the hall, the
-  Panopticon, the zone, T3K, Gridrunner++ and the busy zone. Tests: --x=cadence (exhibit.gd cadence_text).
-  With Steam: Revolution played (in play, --x=warp17,grr,grrplay,grrgo,cadence) 300 of 300 held 2, 1 tick after
-  its own (it was 2); Space Giraffe played (its new helper) 300 of 300 held 2, settled at 2 ticks (a fifth of its
-  pictures come 2 after theirs), Neon behind it even; the museum at 120 in both. (Now and then a run ends "4
-  ObjectDB instances were leaked at exit" - seen before this work too, 2026-12-17 10:19 and 11:05; not found yet.)
-- The drum: radius 6.5 m, 11 m high, white; the way in (2.6 x 3.6 m) on the doors' line, so door, hall, way in and
-  plinth line up. Eight spotlights high round its sides (none over the way in), narrow (5 degrees), on the plinth's
-  top; the volumetric fog comes up as one walks in (main.gd _fog: white, not the Tempest Zone's purple); a soft fill
-  for the walls. The plinth: a white cylinder, 1 m.
-- (MOVED 2026-12-17 to Space Giraffe's room: "THE SOFA, THE SIDE TABLE, THE iPAD". The plinth stays, empty.)
-- THE iPAD that was on it (spike 4 in a room: ipad.gd as the stand uses it): Gridrunner picked first. A (E, a click) facing it
-  within 1.9 m: picked up - before the eyes, the pad the iPad's once the A that raised it is let go (home screen:
-  stick / d-pad, A starts, B puts it down; in a game X = Home). L3 / E: back on the plinth (a game goes on, as a pad
-  put down in the hall); its game closes when the part is left. Not yet: the QR display (phone as touchscreen), its
-  Back menu.
-- THE INVENTORY (owner 2026-12-17): once picked up off its plinth the iPad is carried (inventory.gd, main.gd's
-  `inventory`). Y (I) in the hands: away - it disappears, and a small iPad (drawn: body, blue glass, 3 x 3 icons,
-  home button; ~60 px high at 1080p) sits in the screen's bottom right corner. Y walking, anywhere: back in the hands
-  there (coming up from below the view), the visitor standing still as at the plinth. L3 / E in the hands: on its
-  plinth if taken there (within 2.2 m of it, in the drum's part), else away. Back on the plinth it is no longer
-  carried (no icon; Y doesn't bring it; picking it up again does). A game goes on while it is away, unheard, as one
-  put down (IPAD_KEEP, 60 s). Carried it hangs off main (room7 is hidden elsewhere) and is drawn on layer 1 as well
-  as ROOM_LAYER (the catwalk's view drops that one). Y cycles: each item in turn, then empty hands - the Vita for TxK
-  will be the second (owner: "Ipad, vita, empty"). Y is not the iPad games' any more (ipad.gd KEPT); Gridrunner's
-  middle touch is B in the museum (Y in the launcher). Per walk: not saved.
-- THE VITA (owner 2026-12-17: "add the Vita for TxK to the Y cycle"): vita.gd, a node of main's (main.gd `vita`).
-  It lies on the round table by the Jaguar (room4.gd round_at), screen up, between the cartridges' places; looked at
-  (within 9 degrees, 2.2 m) A / E / a click picks it up and TxK starts on it (tempest/txk.exe --exhibit=SCREEN_PORT +
-  70: pictures in ~4 s, 1440 x 816, one a tick). The picture: a quad of the Vita's 960:544 over the glass, 0.4 mm
-  above the face (the body's front reaches y 0.0172 over the screen - at 0.0171 it covered the picture's top). In
-  the hands: Y away (the inventory: inventory.gd ORDER keeps iPad, Vita, empty whichever was picked up first; its icon
-  a small Vita, landscape), L3 / E on its table if within 2.2 m of it, else away; R3 / Tab its VIEWS - Held (0.26 m,
-  tilted 10 degrees), Closer (0.19 m, higher), Filling the view (the whole Vita the view's width). Held it is BIG (3)
-  times its size and 3 times as far off - the same to the eye - so Filling the view (~7 cm) stays outside the
-  camera's near plane (0.1 m). The pad is TxK's but for Y and the sticks' clicks (KEPT). Its game goes on, unheard,
-  KEEP (60 s) after it is put down or away, then closes; taken out again it starts again. Not saved per walk.
-  Found on the way: an exhibit is made awake (asleep = false), so wake() started nothing - the Vita's starts asleep;
-  main.gd's _hide_hall_now hid every node of main's outside the hall but the rooms - the Vita is one of the rooms
-  there now; the iPad's ports (47860 + launches % 16) reached 47875, T2K's - now % 12 (ipad.gd PORTS).
-  Tests: --x=vitatake (picked up at 300), vitastow (away at 1500), vitaback (out at 1800), vitaviewN (R3 N times at
-  1200), vitalook (stood by its table looking at it at 120, A through the aim at 700), vitalog (every 300 frames;
-  the game's own picture at 1200: <userdata>\vita_1200.png). Not done: the pad (the owner's); TxK's sound from the
-  Vita (txk.exe plays its own - the exhibit's volume: 1 in the hands, 0 away); TxK past its title.
-- ITS VIEWS (owner 2026-12-17): R3 / Tab in the hands - Held (as it was: 0.34 m, tilted 8 degrees), Closer (0.27 m,
-  a little higher, 4 degrees), Filling the view (straight on, the whole iPad the view's height: 0.17 m at the 72
-  degree view). Turned for a landscape game each comes tighter: Held 14% nearer, Closer 0.235 m, Filling the view by
-  its short side (0.13 m). room7.gd _hold_at().
-- Tests: --x=warp17 (the hall), warp18 (the drum), revwalk (the Space Giraffe room to the plinth, logged), ipadup,
-  ipadstow (up at 400, Y at 520, walked up the hall, Y at 760 - logged), ipadviewN (R3 N times at 500), ipadgameG
-  (game G started at 450; 0 = Minotaur Rescue, landscape).
-  NOT --auto-play: with it every shot from the way down on (warp11 ..) came out black (seen at HEAD too, 2026-12-16).
+### Now
+- A small dark room: Space Giraffe (Steam 27800, our helper) on a 71" TV, the Xbox 360 model lying on its stand; the
+  owner's armchair model (1.2 m) to sit in (A beside it; L3 up), the side table at its right arm with the iPad
+  (lit, until taken), the 360 pad on the cushion before it. Played from where one stands (R3: five views), Neon grows
+  out of the TV over the walls. The iPad or the Vita in hand here: Space Giraffe and Neon wait, the TV plays its film
+  (Museum\loops\space_giraffe.ogv). Walking in flashes J Allard (from the player's own game).
+- Tests: --x=warp16, warp20, sofa, sg, sgplay, neonplay, ipadup, ipaddown, allard. Open: Space Giraffe's pad (with a
+  real pad plugged in), the views and the spill with the pad.
 
-## ALL THE TEMPESTS (owner 2026-12-17: "Since this is the Tempest Zone, why not make it run all the Tempests here?")
-- The plan (the owner's option 1, with theming): T2K in the middle as it was; Tempest 3000 to the LEFT, Tempest 4000
-  to the RIGHT, each a machine of its own with its own big sign above it doing T2K's trick (the game takes its sign
-  when played). The Vita for TxK on a plinth in the middle (its spawn). TxK PC's VR: the holodeck, later.
-- STATIONS (station.gd, a node each, made by room4 _build_stations): at (the CRT's x - 3, ez -/+ 30) facing back down
-  the zone; T3K: the widescreen CRT on its AV stand, the DVD player and tray (the disc load as before); T4K: a desk
-  and a 27" monitor. Each: the glass (standby blue, the game's picture when it runs), a glow, a spotlight.
-- THE SIGNS: the T2K sheet (logo_sheet.gdshader), 21:9, at (the logo's x - 6, its height, ez -/+ 40), turned in.
-  Small (60%) when not leading, 85% when the visitor heads for it (nearer its front than the CRT: it LEADS), full
-  size when played - its bottom kept. Not leading: dimmer (logo_sheet's new `gain`: the side signs dim; before, its
-  `lit` was only on/off). Played: the game's picture, the black backing behind it (from into the plain to past the
-  sign's top as it is - it grows), the views on R3 (room4's three: close / the whole screen / from the ground).
-- THE FILMS (Museum\loops, git-ignored, never shipped; made by record.gd from the owner's own copies):
-  t3k_logo.ogv - T3K's own spinning intro (the dot spins up into TEMPEST 3000, frames 0-310, before the zoom
-  through it), filmed at --fixed-fps 30: the game runs a frame a tick, so it plays at HALF SPEED in real frames
-  (10.3 s, looped; the owner: "slowed down and looped"). (--hz=120 does not slow T3K: it ignores the rate.)
-  t4k_logo.ogv - T4K's title screen (the splash is a still with the copyright lines), 10 s from 40 s in (its
-  shapes moving behind the logo loop seamlessly); the sign shows its top 75% (film_v1: the logo, not "Press A ...",
-  the width from that shape - never stretched) at gain x2.4 (the title is dark in the game itself). record.gd can now
-  film a Steam game through its helper: --steam=688140 --port-file=<Steam>\Tempest 4000\t4k_museum.txt.
-  Until a film is there, a sign shows its game's name.
-- ONLY THE NEAR STATION RUNS: a station's game wakes within LIVE (16 m) or played, sleeps after; the zone's music
-  is off while a station is played.
-- T3K'S FRAME RATE (owner 2026-12-17: "around 90 here", fine in its old room; T4K good). Godot's own work was small
-  (gpu ~2 ms, room4 ~4 ms a frame): the graphics card was shared - T3K (120 a second), VLM-2 for the dome, the zone's
-  VLM drawing on unseen (faded out, its slices thrown away) and T2K on the CRT behind the visitor at 120. --x=prof
-  (now with vlm2 / stations in room4's parts) at warp12,t3kgo: 94.5 fps; the dome kept off (--x=novlm2) 112.7.
-  Now: a program nobody sees gets NO TICKS (it waits for the next and draws nothing - exhibit.cpp's WaitTick has no
-  timeout): the VLM while faded to nothing (stack.level 0: a game on a sign, or the VLM-2 dome in); T2K while a side
-  station is busy (the CRT keeps its last picture); and VLM-2 ticks at 60 (every other tick) while T3K is played (the
-  dome at a quarter then; as Neon behind Space Giraffe). Measured: 119.1 fps, frames median 8.3 ms, 99% 11.1.
-  T2K after the pause (--x=warp12,t3kgo,t3kstop,t2klog,cadence: played to frame 2100, then back): its pictures even
-  again within 5 s, its sound never ran dry (t2k.log: no growth of its cushion).
-- THE DOME, HANDED OVER: VLM-2 (its own program, port +11, effect 51 on T3K's tune, quiet) on a hemisphere of its
-  own round the plain; it comes in (and the VLM goes out) while T3K's station leads or is played, sleeps 5 s after.
-  Effect 51 is the tunnel's (the owner's pick there); on the dome it reads as a flat magenta - for the owner to judge.
-- THE VITA'S PLINTH: a dark cylinder (r 0.32 / 0.38, 1 m) at (the stair top + 22, ez) with its own spotlight; the
-  Vita's rest (main.gd: room4.plinth_top). --x=vitalook: aimed, picked up, TxK's pictures from ~4 s.
-- TEMPEST 4000 IN THE MUSEUM (src/tempest/t4k/xinput_proxy.cpp, T4K_MUSEUM blocks - "THE MUSEUM ... keep it through
-  a sync"; tools/tempest/build_t4k_helper.bat defines it and links exhibit.cpp): Steam's game (bring your own), the
-  port left in t4k_museum.txt in the GAME'S OWN FOLDER (Steam started the Win7-8 build, not Win10: the helper reads
-  ..\t4k_museum.txt first; room4 puts xinput1_4 + xinput1_3 in both builds, as the launcher does). The mode dialog
-  answered 1280 x 720; DXGI's CreateSwapChain (and D3D11CreateDeviceAndSwapChain's) made windowed at that size,
-  SetFullscreenState held windowed; the window hidden (kept "active"); no Atari video; each Present waits for the
-  museum's ticks (a frame every hz / 60), the back buffer copied to a staging texture and sent; the pad is the
-  museum's (XInputGetState from its tick); the sound at the museum's level, the level found put back when it goes.
-  Checked (Steam, 2026-12-17): pictures 1280 x 720, 150 a 300 museum frames; --x=cadence: 2 x 300 (all even), 1 tick
-  behind; the level put back each run. Not checked: playing it with the pad (the owner's walk).
-- THE WAY DOWN: the T3K room is gone; the VLM2 tunnel runs on (TUBE_L + the room's length) to the long room's
-  west wall and its door (room5.gd: tx1 = tx0 + TUBE_L + ROOM_T.x).
-- Warps: warp12 = T3K's station (was the T3K room), warp19 = T4K's station (last: the others kept their numbers).
-- Tests: --x=warp12,t3kgo (A at its machine from frame 300 till it takes), t3kviewN / t4kviewN (view N once
-  played), t3klog / t4klog (logged; t3klog also saves the dome's pictures), t4k (scripted: put the helper beside the
-  game). Steam for T4K: the owner's leave for this work (2026-12-17).
-
-## THE LIGHTSYNTHS' CONTROL (owner 2026-12-17: "a general control on X anywhere in the room")
-- X (F) on the Tempest Zone's plain, 1 m past the stairs' top, nothing played (room4 synth_can): the visitor stands
-  still - the right stick still looks round - and the pad goes to a lightsynth: the d-pad steps its effects (the VLM:
-  left / right an effect, up / down a bank; VLM-2: +-1 / +-10), the left stick plays it (the VLM's interactor, VLM-2's
-  joystick - the right stick is kept from it: VLM-2 adds both), Y an effect at random. LB / RB (Q / E) switch
-  between the VLM and VLM-2 - the dome shows the one chosen (the other fades). X again: done - that lightsynth, on
-  the effect it has now, stays the zone's own (userdata\museum\tempest_zone.cfg: sky, chosen) till changed here.
-  Keys: arrows = the d-pad, WASD = the left stick, R = Y. The prompt names the lightsynth (the VLM's "bank-effect").
-- These are the lightsynths' OWN controls (vlm_menu.cpp, vlm2_menu.cpp - their default binds: Y = random): the
-  museum passes only the d-pad, Y and the left stick, with "a visitor is playing" set (exhibit_link: the virtual pad).
-- Once chosen: the VLM starts with --set=auto_fx=0 (no more changes every 30 s; restarted once at "done" for that -
-  it starts on its saved effect: fx_bank / fx_effect in its own settings), VLM-2 without --effect=51 (its own last).
-  VLM-2 chosen: it is the dome wherever the visitor is up there (out while T2K or T4K is played, a quarter while T3K
-  is); the VLM chosen: T3K's station still hands the dome to VLM-2 while it leads (its cousin).
-- Warped away mid-mode (the menu): the mode is left, nothing kept.
-- Found on the way: the zone started vlm.exe twice, 4 ms apart (the first track's start restarted it on the same
-  tune) - the first one lingered a few seconds after many test runs. Now it restarts only for a new tune.
-- Tests: --x=warp9,synthgo[,synthlog] (on at 300; the VLM right, right, down; VLM-2 at 780, right, Y; done at 1200 -
-  logged; synthlog: both programs' logs with their "effect" lines). Checked: the VLM 1-4 -> 1-5 -> 1-6 -> 2-6, VLM-2
-  51 -> 52 -> random; tempest_zone.cfg sky = 1; the next walk opens on VLM-2. Not checked: the pad itself (a scripted
-  run reads no pad: main.gd's _synth_pad - the owner's walk).
-
-## THE OWNER'S FIRST WALK OF ALL THE TEMPESTS (2026-12-17) - changed
-- EACH LIGHTSYNTH ITS OWN LOOK ("the override ... only sets the new look for that VLM, so when triggered by machine
-  proximity your favourite comes up, but they're not playing over each other"): no "sky" choice any more. The mode
-  (X) still switches with LB / RB and shows the one being set; on X, each one the pad moved keeps its look
-  (tempest_zone.cfg vlm_chosen / vlm2_chosen; the first file's sky / chosen read as the one it named). Which is up is
-  the place's alone: VLM-2 while Tempest 3000's station leads or is played, the VLM everywhere else, one fading as
-  the other comes. The mode opens on the one up where the visitor stands.
-- THE STATIONS 80 DEGREES ROUND (SIDE_ANGLE; "more separation of lightsynth triggers"): on lines out from the dome's
-  middle (the stair top + DOME_AT) at -/+80 degrees from Tempest 2000's, the machines as far out as the Jaguar's TV
-  (25 m), the signs as far as its sign (39 m), both FACING THE MIDDLE - played, the visitor looks out at the dome's
-  edge ("facing the outside of the dome rather than forwards"). station.gd setup takes the angle; the machines'
-  footprint (room4 allowed) is in their own turn; warps 12 / 19 face them.
-- THE VITA ("TxK ... was not able to read pads"): main.gd's _wall_pad gave a game the pad only while a room said it
-  was busy - the Vita was not among them, so TxK got an empty pad (and Back opened the museum's menu: _pad_ours).
-  Now in the hands the pad is TxK's but for L3 (away - into the inventory) and R3 (the views): Y and Back are its
-  (Back: txk.exe's menu). Put away, TxK is closed at once (no 60 s); taken out, it starts again. WALKING: LB = the
-  Vita, RB = the iPad into the hands (inventory.take); Y no longer goes round them (the I key still does). The
-  iPad in the hands: Y puts it away (no longer brings the Vita out next).
-  Checked: --x=vitalook,vitapad,vitalog (A through _wall_pad from frame 1000: TxK from its title into level 1);
-  vitalook,vitastow,vitaback (away at 1500: closed; out at 1800: started again, pictures from ~2 s).
-
-## VLM-2 IN DEPTH (2026-12-17; owner: "give VLM2 a 3d effect in the dome as well ... the real depth, like the VLM")
-- vlm2.exe --exhibit-depth (src/lightsynth/vlm2_depth.*, THE MUSEUM blocks in vlm2_main / vlm2_engine - keep
-  through a sync): each N501 frame's HD command list (vlm2_hd.h) taken apart - the main move (the biggest feedback /
-  layer copy / warp: its affine map, in a 384 x 288 canvas of the view; the warp no move) and its fade (the
-  feedback's decay, the copy's k, the warp's 1 - k), and the paint alone (lines, discs, fills, textures) drawn on
-  black by a CPU HdRenderer of its own. Sent as the VLM's "VLMD" packets (vlm_depth.h) with byte 54 = 1 (VLM-2: the
-  canvas is the view), a float gain at 60 and flags 8 (no slice: a part of the move).
-- SMOOTH AT 60: the N501's 20 frames a second; each frame's move goes in three parts, one a 60 Hz field (the map's
-  cube root about its fixed point - polar turn / stretch - and the gain's; the third the exact rest), its marks with
-  the third, as the HD preview shows the frame two fields on.
-- The museum: vlm_stack.gd takes the gain (gains[] times each frame; the shader's xg - the VLM's are 1) and the
-  smooth sampling (smooth: VLM-2's HD marks; the VLM's stay sharp pixels). room4: stack2, the same dome as the VLM's,
-  age_step 0.18 (20 slices a second); its own CRT++ glow behind (vlm_glow, VLM-2's picture, gain 1.2: the effects'
-  ground - the feedback's fade colour, 51's magenta - is no mark, only there). The flat dome only till the first slice
-  (--x=flatvlm2: flat throughout). Cleared when VLM-2 sleeps.
-- CHECKED: --x=flatdepth2 (its slices at no depth) rebuilds VLM-2's own picture (t3klog's vlm2_dome_N.png); effects
-  51, 52, 75 in depth (vlm2fxN, pitchN - new test switches: an effect; the eyes N degrees up after a warp).
-  T3K played at its station: 119.1 fps (flat 119.2), the museum's GPU +0.8 ms; at the station not playing 119.2.
-- FOUND ON THE WAY: room 2 (the Panopticon) took the visitor at Tempest 3000's new place, 80 degrees round and above
-  it, as in the room - its Psychedelia wall ran unseen and T3K played at ~90. contains() checks the floor now.
-
-## WHAT LIES UNDER THE TEMPEST ZONE (2026-12-17; owner: "are there any other areas affected by height aware issues?")
-The plain (room4 allowed: x sx1-40 .. sx1+100, z +-50 round the stairs) lies over the bedroom, much of the hall, the
-second room and the Pocket PC gallery. Every check of "the visitor is here" gone through for one that looks at the
-floor plan only:
-- FIXED: room 2's contains (its Psychedelia wall woke under T3K's station - the frame rate), its _at_box (the Batalyx
-  prompt, earlier today); room 3's contains (the desk's and wardrobe's prompts and A); main.gd's screens' marks (A:
-  play), the lawn's (mow), the round columns (pushed out of them, invisible on the plain) - now the ground floor's
-  only (y < 3).
-- ALREADY HEIGHT-AWARE: _zone_of (room 5, 6, 7's zone_at: y > 1.2 none of theirs; room4 first: up = the zone), the
-  rooms' allowed, room4's own; room 6 and 7 lie east of the plain's edge. room3.inside only counts below room4 in
-  _zone_of, and the bedroom's quiet takes the zone in on purpose.
-- main.gd _zone_map's letters: 8 for 9 parts since Revolution's (an error: --x=zonemap printed nothing) - fixed, with
-  R. New test: --x=galwalk (the gallery walked on three lines: the zone, the lights shown by part, room 6's void).
-- REVOLUTION'S BLACKOUT (owner: "walking to the wall will cause a blackout there, and in the cylinder next door"):
-  room 7 is drawn on room 6's ROOM_LAYER (seen from the catwalk only through Space Giraffe's door), and room 6's
-  portal took the visitor's eye for the catwalk's side by z alone (z < c1). The hall and the drum reach ~1 m north of
-  that line: there the camera left ROOM_LAYER out - room 7 not drawn round the visitor. Now the catwalk's side is the
-  Gridrunner++ room (z < c0) or the strip west of the hall (x < room7.hx0). Checked with --x=view_80_0_-13.6_180_0
-  (the hall's north wall) and view_106_0_-14.5_180_0 (the drum's north half): black before, the rooms after; the
-  catwalk's view of the door as it was.
-
-## THE SOFA, THE SIDE TABLE, THE iPAD (2026-12-17; owner: "move ... the ipad from the cylinder room to the Space Giraffe room")
+### History (the entries as they were written, in the old file's order; #### = the section they came from)
+#### THE CATWALK AND SPACE GIRAFFE (room6.gd; 2026-12-16, a block-out: the owner to walk it) (part)
+- SPACE GIRAFFE: the Steam game (app 27800) with our helper (src/tempest/sg/d3d9_proxy.cpp: THE MUSEUM, built with
+  SG_MUSEUM + src/exhibit.cpp by tools/tempest/build_sg_helper.bat; copied beside the game when it differs).
+  Started by Steam (steam://rungameid/27800: no command line reaches it), so exhibit.gd steam_app / port_file leaves
+  sg_museum.txt (port, time) beside the exe; the helper reads and deletes it (over 2 minutes old: ignored), waits
+  60 s for the museum at CreateDevice (none: quits), then: 1280 x 720, its window hidden and kept "active", each
+  present waits for the tick (and at most 60 a second), the back buffer read back and sent before the present,
+  DirectInput answered with the museum's pad as a 360 pad looks there (the game's range -1000..1000, the 20%
+  deadzone; every device read in the background, shared; the mouse and keyboard still), its sound at the museum's
+  volume (waveOutSetVolume). Played from the spot nearest where one stands: the back of the room (7.2 m), the
+  armchair (3.6 m), the cushion (1.9 m). A scripted run (--quit-after) starts it only with --x=sg.
+  TRIED (2026-12-16, the owner's go-ahead; --x=warp16,sg,sgplay): Steam started it, the port file read, connected,
+  1280 x 720 at 60 a second, its title on the TV with Neon round it in its colours; it quit with the museum. Its pad
+  not yet: the test ran with the pads off, so DirectInput made no joystick (the owner's walk tries it).
+- THE FLASH (owner 2026-12-16): walking in through the room's door (not a warp; not again for 30 s) flashes the
+  picture of J Allard that Space Giraffe flashes in its first level - 0.07 s, full height over the view. Read when
+  the museum starts from the player's own game: chunk.chunk (u32 count; per file u32 name offset, data offset,
+  packed size, size; names NUL-ended; data zlib) -> Media/literals/default/lit_13.jpg (512 x 512; the literals are
+  the pictures the game flashes). Never saved anywhere. No game: no flash.
+- Tests: --x=warp15 / warp16, neonplay (neonplay1 / neonplay2: from the armchair / the cushion), neonback, sgplay
+  (with sg), allard (walked in; allardhold keeps it up 2 s).
+#### GAMES OFF AS SOON AS ONE LEAVES; SPACE GIRAFFE'S VIEWS (2026-12-16, owner) (part)
+- Space Giraffe starts only from the catwalk (was: from the Gridrunner++ room - Steam's "launching" note came up there).
+- Its TV 25% bigger (1.25 m: ~57"); the armchair ("the sofa") 30% nearer (2.52 m), the cushion between it and the
+  screen (1.3 m). Played, R3 (Tab) goes round five views: the back of the room, the sofa, the cushion, up close with a
+  rim of Neon (10% of the view's width each side), the screen alone (Neon's program asleep). --x=neonplay,viewN.
+  SPACE GIRAFFE AT 90 (owner 2026-12-17: "can't keep 120 at all, we're at around 90 when playing"): the cloud, not
+  the game (its helper: ~60 presents a second all along, so a 60 cap changes nothing). Played from the back of the
+  room 30 s (--x=warp16,sg,sgplay,fpslog,prof; it stays on its title screen - sgplay presses no A): Neon on 89-105
+  fps, the museum's GPU 9.4 ms a frame, 84,000 primitives; Neon kept off (--x=noneon) a solid 120, GPU 1.8 ms. Played,
+  the cloud is drawn over the walls with no depth test, so each of its 8 frames covers the view. THE CHEAPER CLOUD
+  (owner's choice, over Neon off): while played, NEON_PLAY_SHOWN = 4 frames drawn (the shader shares the light out by
+  `shown`: about as bright) and neon.exe ticked every other frame (60 pictures a second, told hz / 2). Measured the
+  same way: 120 throughout (one dip: the test's 4K --shot being saved), GPU 5.2 ms, 41,000 primitives. Gameplay
+  itself not reached by a test yet: the owner to judge it with a pad.
+#### THE SOFA, THE SIDE TABLE, THE iPAD (2026-12-17; owner: "move ... the ipad from the cylinder room to the Space Giraffe room")
 - THE iPAD MOVED: out of room7.gd (the drum's plinth stays, empty, its spotlights on it) into its own node,
   ipad_carry.gd (a child of main, as vita.gd is): it lies screen up on a round walnut side table at the sofa's RIGHT arm
   (-x, the right facing the TV), its top to the TV so it reads upright from the sofa. The room is dark: a small lamp
@@ -1409,19 +1273,121 @@ floor plan only:
   - Seen: the chair from behind with the iPad's table at its arm; from the TV side; seated (the TV ahead, the 360 on
     its stand, the pad on the cushion).
 
-## THE VOID, FRONT AND BACK, AND ITS MUSIC (2026-12-17)
-- Four Neons round the catwalk were overkill (owner): room6.gd VOID_TURNS = [PI] - the one before its eye and one
-  turned to behind; the sides gone. Seen: the catwalk looks as before ahead.
-- MUSIC (owner: "the TxK menu theme with a tiny bit of reverb"): Tempest\TxK VR Demo\Assets\sounds\tracks\cleaned\
-  TAM.ogg (Jamie Hamshere - Junosix - by its tags), looped, -10 dB, on its own bus "Void" with an AudioEffectReverb
-  (room 0.6, damping 0.5, wet 0.12, dry 1). On the catwalk and in Space Giraffe's room (the part's fade); quiet while
-  Space Giraffe is played or a handheld is held there (their own sound). Neon hears the PC, so the void moves to it.
-  WHICH TRACK IS THE MENU THEME is a guess: the beta's executable names no track for its menu; its credits roll lists
-  the level tunes, and of the four tracks it leaves out (TAM, Flossie's Frolic, the two T2K bonus remixes) TAM
-  ("Tempest Attract Music"?) is the likeliest - the owner to confirm by ear (room6.gd MUSIC). --x=nomusic: off.
-- Owed in res/credits.txt when the museum ships: the tune's composer.
+## 11. GRIDRUNNER REVOLUTION'S HALL AND THE DRUM: GOAT UP VR (room7.gd)
 
-## REVOLUTION LEFT: EXPLORER OVER THE MUSEUM (2026-12-17; owner: "when we leave the room windows always makes Windows
+### Now
+- Space Giraffe's side door -> Revolution's hall (a quarter-pipe video wall: Neon Rev scene 25 filmed, lamps in its
+  colours) with Gridrunner Revolution live on its screen (Steam 27810, our helper: drawn at the game's size, shrunk on
+  the GPU, even steps). A plays it. Leaving gives the front back (no Explorer over the museum).
+- THE DRUM: white, spotlit, fogged; GOAT UP VR's tower in a half-column built into its wall (the game's space by place
+  on the screen, its foot on the floor); vr_game.gd picks Goat Up (B) by itself; A plays it from 5.5 m.
+- Tests: --x=warp17, warp18, warp21, grr, grrplay, grrgo, grrlevelN, goat. Open: both Steam games at once with a pad;
+  the Neon Rev film's colours (filmed in silence).
+
+### History (the entries as they were written, in the old file's order; #### = the section they came from)
+#### GRIDRUNNER REVOLUTION: THE HALL AND THE DRUM (2026-12-16, owner; a block-out - room7.gd, main.gd Zone REV)
+- Out of the Space Giraffe room by a side door in its east wall (left, coming in; room6.gd SIDE_DOOR, 3 m in from the
+  north wall), dark at first so it isn't noticed before Space Giraffe. The way on lights (2 s) once the visitor heads
+  for the sofa (within 1 m of it, or nearer the TV) or straight for the side door; dark again from the catwalk.
+- The hall: 12 m across (1.5 x the long room's 8), its left (north) wall 7.5 m high, its right side a quarter-ellipse
+  curving from the floor over to the left wall's top - the video wall. Its length is the curve's length x 16:9
+  (15.5 m -> 27.6 m), so one 16:9 film covers it unstretched. The floor dark and shiny (the curve in it, SSR).
+  Gridrunner Revolution's screen (7.2 x 4.05 m) halfway along the left wall.
+- WHY A FILM FOR NEON: Neon Rev runs INSIDE the player's own Revolution (src/lightsynth/neonrev: our d3d9.dll in the
+  game's folder) - one game, one process. Scene 25 can't run live on the curve while Revolution plays on the screen,
+  so the curve is a film: Museum\loops\neonrev_25.ogv (the owner's copy; never shipped), filmed forwards then backwards
+  in the one file so a plain loop has no seam. Godot decodes Theora on the CPU: the films play only while the way on
+  is lit and in view. Until filmed: a stand-in pattern (slow purple bands) on the curve.
+- THE FILM (2026-12-16, the owner's go-ahead): `tools/museum/film_neonrev.ps1 [-Scene 25] [-Frames 240] [-Step 2]
+  [-EncodeOnly]`. Neon Rev's DLL has a film mode for it (src/lightsynth/neonrev d3d9_proxy.cpp film_scene / film_frames
+  / film_step / film_dir - THE MUSEUM's addition, keep it through a sync): "Scene N" as the screen numbers it (index
+  N - 1: the first take was the scene after 25) picked at 10 s, every 2nd frame from 16 s saved halved from 4K to
+  1920 x 1080 (Neon steps once a frame, so a slow capture is still smooth: 240 frames = 8 s at its own speed). The
+  tool swaps the DLL in and back (the Gridrunner helper kept), turns the BMPs into PNGs (Godot refuses top-down BMPs)
+  under Museum\film\neonrev_25\, and film.tscn writes them forwards then backwards (16 s, 30 fps). Quality: a
+  temporary src/museum/override.cfg for the encode - the writer at the frames' size (project.godot's .movie size is
+  the hall loops' 960 x 720: the first encode was squeezed to it), video quality 1, the slowest Theora encoding, a
+  keyframe a second: 6.1 MB (was 1.7).
+- OPEN: the colours. Filmed in silence the iris is blue / violet with a dark red rim; the owner remembers it amber on
+  teal - Neon's colour gains follow the PC's music (loopback), so a take with music playing may be the one.
+- THE CURVE'S LIGHT (owner 2026-12-16: the video wall gave no light): six lamps along the hall, halfway up the
+  curve and 1.6 m in from it, each the colour of its sixth of the film as it plays (eased). The colours come from
+  Museum\loops\neonrev_25.light.json - tools/museum/film_light.py: each frame's average per band, in the film's
+  ping-pong order, made by film_neonrev.ps1 after its encode - and the player's time picks the frame, so nothing is
+  read back from the GPU. Energy 9 x the band's brightest channel; no glints of their own (specular 0: the curve
+  is the light). The hall's floor is the first rooms' concrete again ("back in museum space": floor.gdshader without
+  its picture, rough 0.6, as room2.gd's) - the curve's colours wash over it.
+- WHO RUNS WHEN (owner 2026-12-16): Space Giraffe off once its room is left; Revolution on over the hall's threshold
+  (Steam's "launching" note comes while the visitor walks the hall), off in the drum (in_drum) and back in Space
+  Giraffe's room. THE IPAD: its home screen is a picture (res/minotaur/ipad_face.png) whenever no game runs; a game
+  put down stays on for a minute (IPAD_KEEP), or until another game is played anywhere (Revolution here, a screen,
+  a seat: _playing_elsewhere) - then the home screen again, waiting for a pick.
+- REVOLUTION LIVE (2026-12-16): the Steam game (27810) through the Gridrunner Collection's helper built with
+  GRREV_MUSEUM (src/gridrunner/grrev/d3d9_proxy.cpp - THE MUSEUM's addition, keep it through a sync, as SG_MUSEUM;
+  tools/gridrunner/build_grrev_helper.bat builds it in, with src/exhibit.cpp). The museum leaves grrev_museum.txt
+  (port, time) beside GridRunnerRev_PC.exe and asks Steam; the helper: no window shown, 1280 x 720, paced by the
+  museum's tick, the picture sent before each present; the first pad the museum's (the game's Xbox profile,
+  -1000..1000; the PlayStation rearranging skipped), B also Esc through the keyboard's state (the game is never in
+  front, so the launcher's SendInput Esc can't be used), mouse / keyboard otherwise silent; its sound at the museum's
+  volume. Without the museum's file the helper is as before (the launcher's runs).
+  In room7.gd: started once the visitor is in this part (main.gd REV - Space Giraffe stops on leaving its room: one
+  Steam game at a time), off at once when the part is left; our newest helper copied beside the game when it
+  differs (as room6.gd does Space Giraffe's). A facing the screen within 3 m of its ends: played, the view before it
+  (92% of the view); L3 / E back where one stood. Silent unless played (as Space Giraffe). --x=grr starts it in a
+  scripted run, grrplay plays it once its pictures come.
+  KNOWN: with no pad plugged in the game makes no joystick - the museum's pad then reaches nothing (the same holds
+  for Space Giraffe). Steam must be running.
+  TRIED LIVE (2026-12-16, scripted, real pads off): the port read, connected 0.5 s after start, 1280 x 720 pictures;
+  the intro, then the title at a steady 60 presents/s (frame work 0.2 ms); no window seen; the game closed itself
+  when the museum quit; the port file gone. Not tried: the pad (needs a real pad plugged in), B as Esc, the volume.
+  THE LEVEL LEFT AT 0 (owner 2026-12-17: Revolution from the Gridrunner Collection's launcher "had no sound"): the
+  helper sets the museum's level with waveOutSetVolume - the game's session volume, which Windows keeps per program
+  between runs (HKCU\Software\Microsoft\Internet Explorer\LowRegistry\Audio\PolicyConfig\PropertyStore: its entry
+  for GridRunnerRev_PC.exe on the HDMI output read 0.0, not muted). The museum holds it at 0 unless played, so it
+  was 0 when the game closed, and the next start of the game anywhere was silent. Now the helper keeps the level it
+  found in grrev_volume.txt beside the game (a 0 found: an older helper's leftover, full) and puts it back when the
+  museum lets the game go - or the next run of our helper that finds the file. (The Gridrunner Collection's own
+  helper doesn't know the file: one walk through the hall with ours puts the level back.)
+- REVOLUTION'S GLOWING GAMEPLAY (2026-12-17, owner: in play "your ship, powerup sheep, shots and enemies are
+  overbright"; menus, Neon scenes, words and score popups normal): the helper gave the game a 1280 x 720 picture in
+  museum mode, but the game had asked for the desktop's size (3840 x 2160) and draws its moving things as point
+  sprites sized in pixels for it - 3x too big for a 720p picture, overlapping into glow. Now the game draws at the
+  size it asked for (as from the launcher), and MuseumSend shrinks each frame on the GPU (StretchRect: halved while
+  over twice 1280 x 720 - a 2 x 2 average each - then one smooth step), reading back only 1280 x 720; the chain is let
+  go before each Reset (D3D9 refuses a Reset while our render targets live; the game resets ~10 s in). Tried live:
+  "draws 3840x2160, pictures 1280x720 (2 steps)", the Reset fine; level 1 (owner: "that looked normal this time")
+  and level 5, Arc Break (the owner's test level), played on the screen.
+  Tests: grrgo (room7.gd) - A eight times, 2 s apart, from 600 frames after it is played: past the long load and the
+  menus into level 1; grrlevelN - A five times to the level select, right N - 1 along the sheep, A (grrlevel5: the
+  last green sheep); grrpics - the game's own pictures every 300 frames. A run to level 5: --x=warp17,grr,grrplay,
+  grrlevel5,grrpics --quit-after=6000 (~50 s; Steam running).
+- REVOLUTION'S STEPS, EVEN (owner 2026-12-17: at the museum's 120 fps, gameplay "didn't appear smooth ... below 60
+  even, quite noticably framey"): measured with --x=grrcadence (how many museum frames each of its pictures was on
+  screen; smooth at 120 Hz: all 2s), in play: about one in ten held 1 or 3, always in pairs - 3 to 5 stutters a
+  second. Two causes. The helper's own 60 Hz timer (Cap) after each tick - two clocks beating: now the museum's ticks
+  alone pace it in the museum (a frame every hz / max_fps ticks, a late one slips a tick; Cap as before outside the
+  museum). That alone changed nothing measured: each picture's copy back from the GPU (after drawing at 4K) takes a
+  varying time, and the museum showed a picture when it came - a little late, it missed its frame. Now exhibit.gd
+  STEADY: steady_ticks = 2 for Revolution - each picture shown 2 ticks after the tick it answers (its fseq), whenever
+  it came (one frame later on average, ~8 ms). Measured after: 2x300 in every 5 s of play (one 3: the test's 4K shot
+  being saved). Only Revolution has it so far; other screens could, if they stutter the same way.
+- The drum: radius 6.5 m, 11 m high, white; the way in (2.6 x 3.6 m) on the doors' line, so door, hall, way in and
+  plinth line up. Eight spotlights high round its sides (none over the way in), narrow (5 degrees), on the plinth's
+  top; the volumetric fog comes up as one walks in (main.gd _fog: white, not the Tempest Zone's purple); a soft fill
+  for the walls. The plinth: a white cylinder, 1 m.
+- Tests: --x=warp17 (the hall), warp18 (the drum), revwalk (the Space Giraffe room to the plinth, logged), ipadup,
+  ipadstow (up at 400, Y at 520, walked up the hall, Y at 760 - logged), ipadviewN (R3 N times at 500), ipadgameG
+  (game G started at 450; 0 = Minotaur Rescue, landscape).
+  NOT --auto-play: with it every shot from the way down on (warp11 ..) came out black (seen at HEAD too, 2026-12-16).
+#### WHAT LIES UNDER THE TEMPEST ZONE (2026-12-17; owner: "are there any other areas affected by height aware issues?") (part)
+- REVOLUTION'S BLACKOUT (owner: "walking to the wall will cause a blackout there, and in the cylinder next door"):
+  room 7 is drawn on room 6's ROOM_LAYER (seen from the catwalk only through Space Giraffe's door), and room 6's
+  portal took the visitor's eye for the catwalk's side by z alone (z < c1). The hall and the drum reach ~1 m north of
+  that line: there the camera left ROOM_LAYER out - room 7 not drawn round the visitor. Now the catwalk's side is the
+  Gridrunner++ room (z < c0) or the strip west of the hall (x < room7.hx0). Checked with --x=view_80_0_-13.6_180_0
+  (the hall's north wall) and view_106_0_-14.5_180_0 (the drum's north half): black before, the rooms after; the
+  catwalk's view of the door as it was.
+#### REVOLUTION LEFT: EXPLORER OVER THE MUSEUM (2026-12-17; owner: "when we leave the room windows always makes Windows
 Explorer pop up over the museum")
 - Why (by reading, not yet seen): the museum lets Revolution go (exhibit.sleep: the link closed); its helper quits at
   once (ExitProcess). Its hidden window can hold the front - its device's Reset comes after the museum's start guard
@@ -1433,8 +1399,7 @@ Explorer pop up over the museum")
   fullscreen) and takes it back to the front if it lost it. Built (tools\gridrunner\build_grrev_helper.bat); the
   museum puts the new helper beside the game. Space Giraffe's helper not changed (no pop-up seen with it).
 - Untried: needs Revolution started through Steam - the owner's walk.
-
-## GOAT UP IN THE DRUM, THE CORRIDOR, POLYBIUS'S ROOM, THE HOLODECK (2026-12-17, owner; a block-out - room7.gd, room8.gd, vr_game.gd)
+#### GOAT UP IN THE DRUM, THE CORRIDOR, POLYBIUS'S ROOM, THE HOLODECK (2026-12-17, owner; a block-out - room7.gd, room8.gd, vr_game.gd)
 - THE DRUM keeps its white walls and spotlights (now on the floor's middle); its plinth is gone. GOAT UP VR's TOWER is
   built into its wall ahead-left (room7.gd GOAT_A, 35 degrees left of straight ahead coming in): a flat dark stretch of
   wall (GOAT_PANEL 4.4 m), and before it a half-cylinder (GOAT_R 1.9 m, floor to ceiling) that shows the game's space by
@@ -1451,70 +1416,24 @@ Explorer pop up over the museum")
   7.5 m): played, the view 5.5 m before it; L3 / E back.
   Scripted (--x=warp21,goat): Goat Up picked by itself, the tower in its column, 2,862 pictures in 30 s, the museum
   8.3 ms a frame (median). The pad itself: the owner's.
+
+## 12. THE CORRIDOR AND THE ARCADE (room8.gd, arcade.gd)
+
+### Now
+- Out of the drum on its left: a 24 m corridor, a sliding door to the holodeck at its end; halfway on the right THE
+  ARCADE (10 x 10 m, dark): the owner's seven cabinet models - Akka Arrh (repainted arcade_machine.glb) and I, Robot
+  ahead, Polybius alone to the right, Pong by the doorway playing PLAZMA PONG (d2k.exe --plazma-pong), Defender,
+  Asteroids, the rusty Japanese ones and dust sheets round them. The one walked up to runs (our OpenVR stand-in's flat
+  mode for the three Steam games); attract films with sound on the others; A plays, L3 steps back.
+- Tests: --x=warp22, warp24, arcadeN (0 Akka, 1 I, Robot, 2 Polybius, 3 Plazma Pong), arclookN, arcfilmN. Films:
+  tools/museum/film_arcade.py (starts the games: ask). Open: played with a pad; sound levels.
+
+### History (the entries as they were written, in the old file's order; #### = the section they came from)
+#### GOAT UP IN THE DRUM, THE CORRIDOR, POLYBIUS'S ROOM, THE HOLODECK (2026-12-17, owner; a block-out - room7.gd, room8.gd, vr_game.gd) (part)
 - THE CORRIDOR (room8.gd): out of the drum on its left (straight left coming in; a second opening in the drum, COR 3 x
   3.2 m), 24 m long, dark grey, a dim strip down its ceiling. Halfway on the right, THE ARCADE (was Polybius's
   room: below). At the end a
   SLIDING DOOR (two leaves, a green glowing frame) that opens with the visitor within 3.2 m.
-- THE HOLODECK: render layer 13 (HOLO_LAYER) - a grid of green lines on black below and above (1 m cells, fading to the
-  horizon); the door stands alone in it, the corridor through it, the grid going on behind it. From the corridor the
-  visitor's camera never draws that layer: a second camera does, shown in the open doorway (portal.gdshader, as Space
-  Giraffe's room from the catwalk); inside, the camera draws only it, and the doorway shows the corridor by a camera of
-  its own. 4 m in, A PANEL: the games as rows, the one looked at lit, A loads it; loaded, the panel hides, the pad is
-  the game's, the look (right stick) the head, L3 / E leaves it.
-  - Minotaur Rescue VR: our helper (build\mrvr\d3d9.dll); its picture fills the view. Scripted: its menu, 2,566
-    pictures in 25 s.
-  - Gridrunner 2018 VR: the same Minotaur Arcade copy as Goat Up (A picked), the museum its headset - its cylinder
-    stands on the grid 5 m off, the grid seen through the game's black. Scripted: into play by itself (the pick's A
-    presses start a game), ~80 pictures a second, 8.3 ms a frame.
-  - TxK PC VR (linked 2026-12-17, owner: "link TxK's VR to the museum next"): the demo's VR exe
-    (TxK-Stereo-Capture.exe) run alone on its bridge's simulated headset - no OpenXR runtime needed. THE COPY:
-    `python -I tools/vrexhibit/prepare.py txk` runs Frogacuda's TxKLauncher --launch vr --data-dir
-    Museum\vr\txk\txk_pc: it writes the patched copy, then stops at "no OpenXR runtime"; our helper goes beside it
-    (the museum puts its newest there at each start). THE HELPER'S MUSEUM MODE (src/tempest/txkpc, TXKPC_EXHIBIT=port,
-    TXKPC_VIEW=w,h,fov; the bridge's own TXK_CAPTURE_EYE_SIZE=WxH the eye's size): TxkEyePoses / TxkTrackingState
-    hooked - the museum's head (its VIEW, now read by the shared link: src/exhibit.cpp View()) as both eyes' pose
-    (the bridge's Pose: quaternion x y z w, metres); TxkCreateHmd hooked - the headset's view the museum camera's;
-    after each TxkSubmit the left eye's picture (a staging copy of its viewport) goes over the link, then the museum's
-    next tick is waited for; the pad the link's; the volume FMOD's master x the link's; the game's windows off the
-    screen and the museum's window kept in front for its first minute; the museum gone, the game ends.
-    In the holodeck its space's origin is the visitor's eye where they stood when it loaded, ahead where they looked;
-    its black see-through (the grid stays). Scripted (--x=warp23,holo2,holoturn): linked at once, 1920 x 1080
-    eye pictures, ~55 a second (the bridge's own 11 ms sleep per frame, and the read back); the title stands ahead in
-    the holodeck; the look turned 34 degrees left and 14 up - its world stayed put (the head works). The museum 8.3 ms
-    a frame. NOT TRIED: play (the pad - Start, the claw), its sound's level, the menu (Back) in the museum.
-  - PAUSE TO WALK ROUND IT (owner 2026-12-17: "L3 should pause the game as is and let us walk around the image and
-    look at it. Then pressing A will resume play from wherever we have set the view"): in play, L3 / E presses the
-    game's OWN pause - Y for Minotaur Arcade's engine (Gridrunner, Goat Up; Moose Life the same: its text "PRESS 'Y'
-    FOR PAUSE"), Start for TxK - and the pad is the visitor's again: they walk the holodeck, the game still drawing
-    its frozen world from wherever they are; A (E) presses it again and play goes on from there (its space stays
-    put: the head is simply elsewhere); L3 while paused leaves the game; walking out of the holodeck ends it.
-    Minotaur Rescue VR (its view follows its ship) has no such pause: L3 leaves it. TRIED FIRST: Start (not the
-    engine's pause - play went on) and a headset's pause told by our stand-in (the dashboard up, the input focus
-    taken, ShouldApplicationPause): the engine polls the events but ignores them - taken out again.
-    Scripted (--x=warp23,holo1,holopause: paused at 2600, walked 2.9 m aside, A at 3600; the game's own pictures
-    saved at 2500 / 3100 / 3500 / 4000): at 3100 and 3500 the same frozen moment (the centipede still, the sparks
-    stopped) seen from the side; at 4000 play going on. NOT TRIED: Moose Life's and TxK's pause in play (a scripted
-    run doesn't get past their titles).
-  - GRIDRUNNER CLOSER (owner 2026-12-17: "a little far back, let's bring it a lot closer on spawn"): its space now
-    starts where the visitor stands when it loads, turned to where they look (as TxK and Moose Life), its floor 1.2 m
-    up - the cylinder where the game puts it for a player in VR; it was 3 m beyond the panel. Seen: the cylinder fills
-    the middle of the view, the ship near its foot.
-  - THE GRID'S LOOK (owner 2026-12-17: "less vivid and glowing ... like the 90s holodeck, a little more muted"; "when
-    a VR game is in play ... dim the grid ... around 90%"): a muted grey-green (0.2, 0.46, 0.27; was a vivid 0.15, 1,
-    0.35 that bloomed), and at a tenth while a game is in play - then "really dim ... just a hint": 3% (fading with the game's light; Rescue, which fills the
-    view, still takes it to nothing). Seen: the empty holodeck, and Gridrunner in play over the dimmed grid.
-  - Akka Arrh, I, Robot: NO VR ON THE PC - their Steam builds (Project-A.exe, Project-I.exe) are OpenGL with no
-    OpenVR / OpenXR in them, nothing VR in their strings or data. OFF THE PANEL (owner 2026-12-17).
-  - Moose Life VR (owner 2026-12-17: "I forgot Moose Life and I believe that does have VR"): Steam 1342740, folder
-    MLBeta01, MooselifeGL.exe - 64-bit OpenGL, Polybius's engine: OpenVR 1.8's interfaces (IVRSystem_021 /
-    IVRCompositor_022 / IVRInput_007) and Polybius's launcher dialog (its template still says "Llamasoft - Polybius -
-    DEBUG TEST": Normal / VR Mode / 3DTV / Play ARCADE mode / Start FullScreen), XINPUT1_4 imported. So no new helper:
-    the 1.8 stand-in presses "VR Mode" and is its headset, our xinput1_4.dll its pad (as Polybius). The copy:
-    `python -I tools/vrexhibit/prepare.py moose_life` -> Museum\vr\moose_life (001.larch, 800 MB, hard-linked).
-    In the holodeck: vr_game.gd kind "moose", shown all round like TxK (its space where the visitor stood, its black
-    see-through). Scripted (--x=warp23,holo3): linked in ~5 s, 1920 x 1080 at ~120 a second (under 1 ms a picture),
-    its title ("SUPER MOOSE SHOOTER", two moose, its red-tiled floor) standing in the holodeck; the museum 8.3 ms a
-    frame; the game closed with the museum. NOT TRIED: play (the pad), its sound.
 - THE ARCADE (2026-12-17, owner: "akka and robot not being VR has thrown a wrench in my plans ... Maybe its room
   could become a more general purpose arcade also hosting machines for Akka and Robot ... Akka and Robot directly in
   front of us when we enter that room, and then Polybius conspicuously by itself to the right ... other arcade
@@ -1590,5 +1509,289 @@ Explorer pop up over the museum")
     controls.
   - Tests: --x=warp24,arcadeN (N 0 Akka Arrh, 1 I, Robot, 2 Polybius, 3 Plazma Pong: played from frame 60), arclookN (0 to Akka / I,
     Robot, 1 the north row, 2 Polybius), arcfilmN (+ arcprobe: its first 150 s).
+
+## 13. THE HOLODECK (room8.gd, vr_game.gd)
+
+### Now
+- Through the sliding door: a muted green grid on black, the door floating in it (a portal each way). A panel 4 m in:
+  Minotaur Rescue VR (fills the view), Gridrunner 2018 VR, TxK PC's VR demo, Moose Life VR - the museum their headset,
+  the look their head; the grid dims to a hint in play. L3 pauses Minotaur Arcade's engine (Y) or TxK (Start) to walk
+  round the frozen world; A resumes; L3 again leaves.
+- Tests: --x=warp23, holo0..3, holopause, holoturn, holoback, doorlook. Copies: tools/vrexhibit/prepare.py (txk,
+  moose_life, ...). Open: Moose Life's and TxK's play and pause with a pad; their sound.
+
+### History (the entries as they were written, in the old file's order; #### = the section they came from)
+#### GOAT UP IN THE DRUM, THE CORRIDOR, POLYBIUS'S ROOM, THE HOLODECK (2026-12-17, owner; a block-out - room7.gd, room8.gd, vr_game.gd) (part)
+- THE HOLODECK: render layer 13 (HOLO_LAYER) - a grid of green lines on black below and above (1 m cells, fading to the
+  horizon); the door stands alone in it, the corridor through it, the grid going on behind it. From the corridor the
+  visitor's camera never draws that layer: a second camera does, shown in the open doorway (portal.gdshader, as Space
+  Giraffe's room from the catwalk); inside, the camera draws only it, and the doorway shows the corridor by a camera of
+  its own. 4 m in, A PANEL: the games as rows, the one looked at lit, A loads it; loaded, the panel hides, the pad is
+  the game's, the look (right stick) the head, L3 / E leaves it.
+  - Minotaur Rescue VR: our helper (build\mrvr\d3d9.dll); its picture fills the view. Scripted: its menu, 2,566
+    pictures in 25 s.
+  - Gridrunner 2018 VR: the same Minotaur Arcade copy as Goat Up (A picked), the museum its headset - its cylinder
+    stands on the grid 5 m off, the grid seen through the game's black. Scripted: into play by itself (the pick's A
+    presses start a game), ~80 pictures a second, 8.3 ms a frame.
+  - TxK PC VR (linked 2026-12-17, owner: "link TxK's VR to the museum next"): the demo's VR exe
+    (TxK-Stereo-Capture.exe) run alone on its bridge's simulated headset - no OpenXR runtime needed. THE COPY:
+    `python -I tools/vrexhibit/prepare.py txk` runs Frogacuda's TxKLauncher --launch vr --data-dir
+    Museum\vr\txk\txk_pc: it writes the patched copy, then stops at "no OpenXR runtime"; our helper goes beside it
+    (the museum puts its newest there at each start). THE HELPER'S MUSEUM MODE (src/tempest/txkpc, TXKPC_EXHIBIT=port,
+    TXKPC_VIEW=w,h,fov; the bridge's own TXK_CAPTURE_EYE_SIZE=WxH the eye's size): TxkEyePoses / TxkTrackingState
+    hooked - the museum's head (its VIEW, now read by the shared link: src/exhibit.cpp View()) as both eyes' pose
+    (the bridge's Pose: quaternion x y z w, metres); TxkCreateHmd hooked - the headset's view the museum camera's;
+    after each TxkSubmit the left eye's picture (a staging copy of its viewport) goes over the link, then the museum's
+    next tick is waited for; the pad the link's; the volume FMOD's master x the link's; the game's windows off the
+    screen and the museum's window kept in front for its first minute; the museum gone, the game ends.
+    In the holodeck its space's origin is the visitor's eye where they stood when it loaded, ahead where they looked;
+    its black see-through (the grid stays). Scripted (--x=warp23,holo2,holoturn): linked at once, 1920 x 1080
+    eye pictures, ~55 a second (the bridge's own 11 ms sleep per frame, and the read back); the title stands ahead in
+    the holodeck; the look turned 34 degrees left and 14 up - its world stayed put (the head works). The museum 8.3 ms
+    a frame. NOT TRIED: play (the pad - Start, the claw), its sound's level, the menu (Back) in the museum.
+  - PAUSE TO WALK ROUND IT (owner 2026-12-17: "L3 should pause the game as is and let us walk around the image and
+    look at it. Then pressing A will resume play from wherever we have set the view"): in play, L3 / E presses the
+    game's OWN pause - Y for Minotaur Arcade's engine (Gridrunner, Goat Up; Moose Life the same: its text "PRESS 'Y'
+    FOR PAUSE"), Start for TxK - and the pad is the visitor's again: they walk the holodeck, the game still drawing
+    its frozen world from wherever they are; A (E) presses it again and play goes on from there (its space stays
+    put: the head is simply elsewhere); L3 while paused leaves the game; walking out of the holodeck ends it.
+    Minotaur Rescue VR (its view follows its ship) has no such pause: L3 leaves it. TRIED FIRST: Start (not the
+    engine's pause - play went on) and a headset's pause told by our stand-in (the dashboard up, the input focus
+    taken, ShouldApplicationPause): the engine polls the events but ignores them - taken out again.
+    Scripted (--x=warp23,holo1,holopause: paused at 2600, walked 2.9 m aside, A at 3600; the game's own pictures
+    saved at 2500 / 3100 / 3500 / 4000): at 3100 and 3500 the same frozen moment (the centipede still, the sparks
+    stopped) seen from the side; at 4000 play going on. NOT TRIED: Moose Life's and TxK's pause in play (a scripted
+    run doesn't get past their titles).
+  - GRIDRUNNER CLOSER (owner 2026-12-17: "a little far back, let's bring it a lot closer on spawn"): its space now
+    starts where the visitor stands when it loads, turned to where they look (as TxK and Moose Life), its floor 1.2 m
+    up - the cylinder where the game puts it for a player in VR; it was 3 m beyond the panel. Seen: the cylinder fills
+    the middle of the view, the ship near its foot.
+  - THE GRID'S LOOK (owner 2026-12-17: "less vivid and glowing ... like the 90s holodeck, a little more muted"; "when
+    a VR game is in play ... dim the grid ... around 90%"): a muted grey-green (0.2, 0.46, 0.27; was a vivid 0.15, 1,
+    0.35 that bloomed), and at a tenth while a game is in play - then "really dim ... just a hint": 3% (fading with the game's light; Rescue, which fills the
+    view, still takes it to nothing). Seen: the empty holodeck, and Gridrunner in play over the dimmed grid.
+  - Akka Arrh, I, Robot: NO VR ON THE PC - their Steam builds (Project-A.exe, Project-I.exe) are OpenGL with no
+    OpenVR / OpenXR in them, nothing VR in their strings or data. OFF THE PANEL (owner 2026-12-17).
+  - Moose Life VR (owner 2026-12-17: "I forgot Moose Life and I believe that does have VR"): Steam 1342740, folder
+    MLBeta01, MooselifeGL.exe - 64-bit OpenGL, Polybius's engine: OpenVR 1.8's interfaces (IVRSystem_021 /
+    IVRCompositor_022 / IVRInput_007) and Polybius's launcher dialog (its template still says "Llamasoft - Polybius -
+    DEBUG TEST": Normal / VR Mode / 3DTV / Play ARCADE mode / Start FullScreen), XINPUT1_4 imported. So no new helper:
+    the 1.8 stand-in presses "VR Mode" and is its headset, our xinput1_4.dll its pad (as Polybius). The copy:
+    `python -I tools/vrexhibit/prepare.py moose_life` -> Museum\vr\moose_life (001.larch, 800 MB, hard-linked).
+    In the holodeck: vr_game.gd kind "moose", shown all round like TxK (its space where the visitor stood, its black
+    see-through). Scripted (--x=warp23,holo3): linked in ~5 s, 1920 x 1080 at ~120 a second (under 1 ms a picture),
+    its title ("SUPER MOOSE SHOOTER", two moose, its red-tiled floor) standing in the holodeck; the museum 8.3 ms a
+    frame; the game closed with the museum. NOT TRIED: play (the pad), its sound.
 - Tests: --x=warp21 (Goat Up's column), warp22 (the corridor), warp23 (the holodeck), warp24 (the arcade); goat
   (Goat Up starts in a scripted run), holo0 / holo1 / holo2 / holo3 (Rescue / Gridrunner / TxK / Moose Life loaded at frame 400), holopause, holoturn, holoback, doorlook.
+
+## 14. THE HANDHELDS: THE iPAD, THE VITA, THE INVENTORY (ipad.gd, ipad_carry.gd, vita.gd, inventory.gd)
+
+### Now
+- THE iPAD (ipad.gd: the MPR launcher's face on ipad_2.glb; our touchHLE, patch 0066; nine games, sound from the
+  device): on Space Giraffe's side table; once picked up it is the visitor's (L3 / E, or B on its home screen: into
+  the pocket; RB brings it out); X = home; R3 its views.
+- THE VITA (vita.gd: TxK, txk.exe): on its plinth in the Tempest Zone; LB brings it out; L3 away (TxK closed).
+- THE INVENTORY (inventory.gd): the icons in the corner.
+- Tests: --x=ipadup, ipadstow, ipadviewN, ipadgameG, vitalook, vitapad, vitastow, vitaback, vitaviewN. Open: the
+  phone page from a real phone; the iPad's Back menu and scores; Caverns of Minos, Five A Day, Super Ox Wars not run.
+
+### History (the entries as they were written, in the old file's order; #### = the section they came from)
+- SPIKE 4 (2026-12-16; works, the owner to play it with a real pad; not committed): THE iPAD.
+  `ipad.bat [game id]` = a stand (src/museum/ipad_stand.*): the iPad on a table, the visitor walks.
+  THE DEVICE (src/museum/ipad.gd, the part the hall reuses): ITS FACE IS THE MPR LAUNCHER'S iPAD (owner
+  2026-12-16): res/minotaur/ipad_face.png = C:\Gridios\Launcher\assets\ipad.png (tools/minotaur/make_ipad_face.py;
+  + ipad_sticker.png: the sticker's corner that lies over the screen, drawn over a game too) on ipad_2.glb widened
+  x1.17 (the model is too narrow; so it is an iPad 2's 0.186 x 0.241 m). HOME SCREEN: the nine icons, names under
+  them, a ring on the one picked (stick / d-pad), A starts it. THE GAME'S PICTURE lies IN THE SCREEN'S OWN
+  RECTANGLE of that face (154, 176, 768 x 1024 points of 1.6 px), turned with the device for a landscape game
+  (which way up = the picture's shape); only its colours are used (games leave odd alpha).
+  X = HOME (owner: "our modify button"): the game's program closes, the home screen is back; a game that quits
+  itself (its own Quit / B) goes home too. X no longer reaches a game (Gridrunner's X touch dropped: Y does it).
+  THE LINK OUT OF OUR touchHLE: patch 0066 (src/exhibit.rs there), --exhibit=PORT: sends every picture it presents
+  (the game's own rectangle, read back before the swap), takes the museum's pad as a VIRTUAL CONTROLLER (so every
+  pad option of a game works as from the launcher; real pads ignored), window hidden, its files found beside its
+  exe. SOUND FROM THE iPAD: as an exhibit touchHLE's OpenAL devices render into memory (ALC_SOFT_loopback, both
+  places a device is opened: the game's own alcOpenDevice and the audio toolbox's) and the samples go with the
+  pictures; ipad.gd plays them from a speaker at the device (3D: quieter further off, quiet in the pocket).
+  Nothing comes out of touchHLE itself. PHONE AS TOUCHSCREEN: --touch-remote on for every game; the page's
+  address comes down the link ("touch=http://..." where others send state) and the stand shows its QR CODE on a
+  small display on the table (src/museum/qr.gd: our own maker, version 3 / M; its codes are the same, module for
+  module, as third_party/qrcodegen's for two addresses).
+  PICK UP / CARRY / PUT DOWN / PUT AWAY (the stand): on the table A = pick up; in the hands (the pad is the
+  iPad's: home screen B = lower, in a game L3 = lower - the hall's way of putting a pad down - and the game goes
+  on); lowered = carried at the side, walking: A = raise, B = put away (inventory), Y = put down where the visitor
+  looks on a table; put away: Y = bring it out. A game goes on while carried or put away.
+  SEEN (scripted presses, pictures, a recording of what is heard): the home screen, the ring moving, Goat Up /
+  Minotaur Rescue / Deflex / Minotron / Goat Up 2 / Gridrunner started from it, X back to the home screen, lower,
+  put away, bring out, put down elsewhere on the table, pick up again; the picture inside the glass both ways up;
+  the QR display; Minotron's and Goat Up's sound in the recording without gaps. Goat Up 2's menu was silent in the
+  recording (thought to be the game: not confirmed). Caverns of Minos, Five A Day, Super Ox Wars not run.
+  A BUG FOUND AND FIXED: the A that picks the iPad up also started a game (the pad is the iPad's only once the
+  buttons are let go).
+  NOT DONE: a real pad (the owner's); the phone page itself not opened from a phone here; the Back menu
+  (--launcher-menu) not wired; scores / achievements not recorded from the museum (no --record-scores); the dock's
+  five icons are only a picture; the link's volume byte unused (the speaker's volume is the museum's); into the
+  hall (main.gd) - the stand is its own scene; the Vita for TxK the same way (ps_vita.glb; txk.exe has the link).
+- THE iOS ROOM, the plan (owner 2026-12-15, for later in the list): "literally just an iPad on a table". The nine
+  Minotaur games play on an iPad MODEL: picked up, it goes into the visitor's inventory, to be pulled out anywhere
+  and played in the hands. Controls: the STICK (these games are tuned for stick control already - touch was added
+  late), and the real phone as its touchscreen as now (--touch-remote, port 8765). To build: a picture link out of
+  our touchHLE (a new patch, sending frames as src/exhibit does - the main job), the held iPad (a screen on a
+  model fixed to the view, turning for portrait / landscape games), an iOS game counting as one of the running
+  games. Spike order: the picture link with one game on a flat test screen, the held iPad, then the table.
+#### GRIDRUNNER REVOLUTION: THE HALL AND THE DRUM (2026-12-16, owner; a block-out - room7.gd, main.gd Zone REV) (part)
+- (MOVED 2026-12-17 to Space Giraffe's room: "THE SOFA, THE SIDE TABLE, THE iPAD". The plinth stays, empty.)
+- THE iPAD that was on it (spike 4 in a room: ipad.gd as the stand uses it): Gridrunner picked first. A (E, a click) facing it
+  within 1.9 m: picked up - before the eyes, the pad the iPad's once the A that raised it is let go (home screen:
+  stick / d-pad, A starts, B puts it down; in a game X = Home). L3 / E: back on the plinth (a game goes on, as a pad
+  put down in the hall); its game closes when the part is left. Not yet: the QR display (phone as touchscreen), its
+  Back menu.
+- THE INVENTORY (owner 2026-12-17): once picked up off its plinth the iPad is carried (inventory.gd, main.gd's
+  `inventory`). Y (I) in the hands: away - it disappears, and a small iPad (drawn: body, blue glass, 3 x 3 icons,
+  home button; ~60 px high at 1080p) sits in the screen's bottom right corner. Y walking, anywhere: back in the hands
+  there (coming up from below the view), the visitor standing still as at the plinth. L3 / E in the hands: on its
+  plinth if taken there (within 2.2 m of it, in the drum's part), else away. Back on the plinth it is no longer
+  carried (no icon; Y doesn't bring it; picking it up again does). A game goes on while it is away, unheard, as one
+  put down (IPAD_KEEP, 60 s). Carried it hangs off main (room7 is hidden elsewhere) and is drawn on layer 1 as well
+  as ROOM_LAYER (the catwalk's view drops that one). Y cycles: each item in turn, then empty hands - the Vita for TxK
+  will be the second (owner: "Ipad, vita, empty"). Y is not the iPad games' any more (ipad.gd KEPT); Gridrunner's
+  middle touch is B in the museum (Y in the launcher). Per walk: not saved.
+- THE VITA (owner 2026-12-17: "add the Vita for TxK to the Y cycle"): vita.gd, a node of main's (main.gd `vita`).
+  It lies on the round table by the Jaguar (room4.gd round_at), screen up, between the cartridges' places; looked at
+  (within 9 degrees, 2.2 m) A / E / a click picks it up and TxK starts on it (tempest/txk.exe --exhibit=SCREEN_PORT +
+  70: pictures in ~4 s, 1440 x 816, one a tick). The picture: a quad of the Vita's 960:544 over the glass, 0.4 mm
+  above the face (the body's front reaches y 0.0172 over the screen - at 0.0171 it covered the picture's top). In
+  the hands: Y away (the inventory: inventory.gd ORDER keeps iPad, Vita, empty whichever was picked up first; its icon
+  a small Vita, landscape), L3 / E on its table if within 2.2 m of it, else away; R3 / Tab its VIEWS - Held (0.26 m,
+  tilted 10 degrees), Closer (0.19 m, higher), Filling the view (the whole Vita the view's width). Held it is BIG (3)
+  times its size and 3 times as far off - the same to the eye - so Filling the view (~7 cm) stays outside the
+  camera's near plane (0.1 m). The pad is TxK's but for Y and the sticks' clicks (KEPT). Its game goes on, unheard,
+  KEEP (60 s) after it is put down or away, then closes; taken out again it starts again. Not saved per walk.
+  Found on the way: an exhibit is made awake (asleep = false), so wake() started nothing - the Vita's starts asleep;
+  main.gd's _hide_hall_now hid every node of main's outside the hall but the rooms - the Vita is one of the rooms
+  there now; the iPad's ports (47860 + launches % 16) reached 47875, T2K's - now % 12 (ipad.gd PORTS).
+  Tests: --x=vitatake (picked up at 300), vitastow (away at 1500), vitaback (out at 1800), vitaviewN (R3 N times at
+  1200), vitalook (stood by its table looking at it at 120, A through the aim at 700), vitalog (every 300 frames;
+  the game's own picture at 1200: <userdata>\vita_1200.png). Not done: the pad (the owner's); TxK's sound from the
+  Vita (txk.exe plays its own - the exhibit's volume: 1 in the hands, 0 away); TxK past its title.
+- ITS VIEWS (owner 2026-12-17): R3 / Tab in the hands - Held (as it was: 0.34 m, tilted 8 degrees), Closer (0.27 m,
+  a little higher, 4 degrees), Filling the view (straight on, the whole iPad the view's height: 0.17 m at the 72
+  degree view). Turned for a landscape game each comes tighter: Held 14% nearer, Closer 0.235 m, Filling the view by
+  its short side (0.13 m). room7.gd _hold_at().
+#### THE OWNER'S FIRST WALK OF ALL THE TEMPESTS (2026-12-17) - changed (part)
+- THE VITA ("TxK ... was not able to read pads"): main.gd's _wall_pad gave a game the pad only while a room said it
+  was busy - the Vita was not among them, so TxK got an empty pad (and Back opened the museum's menu: _pad_ours).
+  Now in the hands the pad is TxK's but for L3 (away - into the inventory) and R3 (the views): Y and Back are its
+  (Back: txk.exe's menu). Put away, TxK is closed at once (no 60 s); taken out, it starts again. WALKING: LB = the
+  Vita, RB = the iPad into the hands (inventory.take); Y no longer goes round them (the I key still does). The
+  iPad in the hands: Y puts it away (no longer brings the Vita out next).
+  Checked: --x=vitalook,vitapad,vitalog (A through _wall_pad from frame 1000: TxK from its title into level 1);
+  vitalook,vitastow,vitaback (away at 1500: closed; out at 1800: started again, pictures from ~2 s).
+
+## 15. THE SPIKES THAT BECAME ROOMS (their stands still run: vr.bat, holodeck.bat)
+
+### Now
+- The spikes worked out how each kind of exhibit is done; each is now in a room (2 the VLM -> the Tempest Zone, 3
+  Neon -> the void, 4 the iPad -> the handhelds, 5 the VR tower -> the drum, 6 the holodeck -> the holodeck, 7 the
+  haunted cabinet -> the arcade). Their stands still run as test areas (the menu; vr.bat, holodeck.bat,
+  vlm_depth.bat, neon_cloud.bat, ipad.bat). Polybius's VR version waits for a real headset (holodeck.bat --vr).
+
+### History (the entries as they were written, in the old file's order; #### = the section they came from)
+- SPIKE 5 (2026-12-16; IT WORKS - first run with the game, the owner's go-ahead; not committed; the owner to walk it):
+  FIRST RUN (scripted, 40 s): the copy starts outside Steam's folder (Steam running); the game takes our headset
+  (it calls IVRSystem + IVRCompositor only: GetProjectionMatrix near 0.1 far 30, WaitGetPoses, Submit of a plain
+  1920 x 1080 OpenGL texture, no bounds); 4,394 eye pictures at the museum's 120 a second (7.7 ms a frame in the
+  game); the museum's pad through our xinput1_4.dll picked Goat Up (B) and started it (A); the TOWER STANDS IN THE
+  ROOM between the stand's four posts, on the floor, a few metres tall at size x1, and is right from in front,
+  close from the side and from behind; its star field fills the volume. The game's window was off-screen.
+  OWNER 2026-12-16: THE GAME'S PICTURE ALWAYS WINS OVER THE ROOM'S THINGS, the floor too (no depth test, drawn
+  last; key G = the other way): the tower runs down through the floor, where THE PLAYER'S GOAT is (the goat seen
+  higher up in the first pictures is not the player - so "A started a game" above is NOT shown by them). No cutout
+  to the tower's shape (tried, and wrong: a column of stars, the tower cut at the floor): the whole of the game's
+  space, 60 m round the spot. The game takes the head's place across the floor and its turn; moving the game's
+  space or the head up / down changed nothing in the pictures (why: not known). Written, parse-checked, NOT RUN.
+  NOT DONE: its sound (from the PC, not the exhibit); the picture is a frame behind the visitor's move (the head it
+  was drawn for comes with it: not used yet); the volume is a plain box; into the hall; a smoke check.
+  A VR GAME IN THE ROOM - Goat Up VR (Minotaur Arcade Volume 1, Steam 906110) playing inside the museum.
+  HOW: the game (OpenGL beta) draws for a headset through OpenVR and asks for three interfaces only (IVRSystem_019,
+  IVRCompositor_022, IVRInput_005; imports VR_InitInternal2, VR_GetGenericInterface, VR_IsInterfaceVersionValid,
+  VR_GetInitToken, VR_ShutdownInternal, VR_GetVRInitErrorAsEnglishDescription). src/vrexhibit/openvr_api.cpp = OUR
+  openvr_api.dll (cmake/vrexhibit.cmake -> build\vrexhibit; third_party/openvr/openvr.h = Valve's v1.3.22, BSD;
+  every method a logging stub by tools/vrexhibit/make_stubs.py, the ones that matter written): THE MUSEUM IS THE
+  HEADSET - the head = the visitor's eye seen from the exhibit's spot ("VIEW", 56 bytes, beside the link's TICK),
+  the projection = the museum camera's (BLC_VR_VIEW=w,h,fov), both eyes one eye; Submit's OpenGL texture is read
+  back (FBO; multisampled / renderbuffer / bounds handled, untried) and sent as the link's FRAM (+ the head it was
+  drawn for). src/museum/vr_stand.* (`vr.bat`): a volume at the exhibit's spot whose shader shows that picture BY
+  PLACE ON THE SCREEN - the game's space seen through the volume, right from every side. xinput.cpp = OUR
+  xinput1_4.dll: the museum's pad as the game's (GLFW loads XInput by name). tools/vrexhibit/prepare.py = the
+  museum's own copy of the game (Museum\vr\minotaur_arcade, + our DLLs, build\ma\opengl32.dll, start = vr); the
+  Steam install untouched. Environment: BLC_VR_EXHIBIT=port (47905: 47984-48010 are Sunshine's on this PC),
+  BLC_VR_VIEW, BLC_VR_LOG, BLC_VR_HIDE.
+  CHECKED WITHOUT THE GAME (a Python stand-in for both ends): the exports cover the imports; init, the three
+  interfaces, the projection, a VIEW sent -> WaitGetPoses gives that head.
+  UNKNOWN UNTIL IT RUNS: whether the copy starts outside Steam's folder; which methods it really calls (the log:
+  userdata\museum\vrexhibit.log); where and how big its cylinder is in tracking space (the stand's size / place
+  keys); the pad reaching its game select (B = Goat Up); its sound (plays from the PC, not from the exhibit).
+- SPIKES 6 + 7 (2026-12-16, owner: "like a holodeck"; committed): THE GAME TAKES OVER - `holodeck.bat`,
+  src/museum/takeover_stand.gd (one room, two exhibits; a game nobody is in closes after 45 s; L3 = out).
+  6, THE HOLODECK, WORKS IN SCRIPTED RUNS: Minotaur Rescue VR (Minotaur\MinotaurRescueVR, in place). Our helper
+  (src/minotaur/mrvr/mrvr_helper.cpp, MRVR_EXHIBIT=port, MRVR_VIEW=w,h) sends the back buffer at each Present,
+  takes the museum's pad (no real pads), keeps its window off the screen, leaves the mouse alone, takes the link's
+  volume as FMOD's master (the sound fades with the picture) and closes with the museum. A window off the screen
+  presents at 30 a second if it waits for the screen and at 300 if not: it does not wait and the helper holds it
+  to the museum's screen's pace (TICK's hz; 120 here). A on the ring: the room goes dark, the game fills the view
+  (1920 x 1080, zoomed to fill), the pad is the game's (menus: the stick moves the view, as from the launcher).
+  Seen: the menus, the stick moving the view, the fade out and back. NOT SEEN: play itself (my test press chose a
+  menu page), a real pad. The game is black for its first ~8 s (its own start). NOT DONE: the head as the look
+  (the camera follows the ship, as the owner's mod), sound from the room, into the hall.
+  7, THE HAUNTED CABINET, WORKS IN A SCRIPTED RUN (the owner's go-ahead; Steam running): the copy starts, its
+  launcher dialog (Normal / VR Mode / 3DTV, shown whatever the command line says) is pressed by our DLL (DllMain's
+  thread: "VR Mode", the dialog off the screen), it takes our 1.8 stand-in (calls: the projection, near 0.01 far
+  1e6, GetHiddenAreaMesh, WaitGetPoses, Submit of a plain 1920 x 1080 texture), 120 pictures a second; the
+  museum's pad (A) went autosave warning -> title -> level select -> PLAY; the cabinet's screen shows it; inside,
+  the picture fills the view and L3 comes back to the cabinet. NOT DONE: play told from the menus by itself
+  (nothing in the OpenVR log marks it; untried: our xinput1_4.dll noting XInputSetState - rumble - or reading
+  the picture), the head's best pitch in play (the HUD sits low with the head level), sound from the cabinet, a
+  real pad.
+  OWNER 2026-12-16: "Polybius VR on a 2d screen is underwhelming": ON A FLAT SCREEN ITS 2D VERSION, the VR version
+  only when the visitor is really in VR (until the museum has a headset: `holodeck.bat --vr`). BLC_VR_FLAT=1: the
+  launcher's "Normal" pressed, the exe's SwapBuffers import ours (the window's picture read, the window the view's
+  size and off the screen, never really swapped, held to TICK's hz); ClipCursor / SetCursorPos made harmless.
+  Ran: 1920 x 1080 at 120 a second, title -> level select -> play by the museum's pad, on the cabinet's (now
+  16:9) screen. AND A WARP stepping inside ("sucked in"): the eye rushes at the screen with a roll and the view
+  pulled wide, the game's picture swirls and streaks out from the middle (WARP_SHADER), 1.6 s; the same backwards
+  on L3. The owner has seen it ("awesome").
+  FOCUS (owner: "its window takes focus"): the stand-in and the Rescue helper give the keyboard back to whoever
+  had it whenever a window of the game takes it, for its first minute (KeepFocusAway). The launcher's button is
+  pressed by WM_COMMAND to the dialog - a BM_CLICK is ignored while the dialog is not active (that broke the start
+  once). The cabinet's screen: 16:9, clear of the body (leaning back, its top was inside the cabinet). How it was built: Polybius (906120) is 64-bit
+  OpenGL, asks IVRSystem_021 / IVRCompositor_022 / IVRInput_007 = OpenVR v1.8.19 (third_party/openvr/1.8.19;
+  openvr_api.cpp built twice - BLC_OPENVR_1_8 -> build\vrexhibit\1.8\openvr_api.dll), VR mode = "-mode 1" (Steam's
+  second launch option). tools/vrexhibit/prepare.py polybius -> Museum\vr\polybius (its 1.7 GB data hard-linked).
+  The stand: the eye picture, head held still, on the cabinet's screen (the middle 4:3 of it); R3 / T = inside
+  (the eye picture fills the view, the right stick / mouse is the head) - BY HAND until play can be told from the
+  menus (ideas: the picture, an OpenVR call that only play makes - the log notes each method's first call).
+- THE NEXT SPIKES (owner 2026-12-15: worked out on Fable, the rooms then built on Opus). Proposed order:
+  1. THE LINK FOR EVERY PROGRAM: the pattern now copied in llamatron / sgr / tripatron (tick -> virtual pad -> pace ->
+     read back -> SendFrame, hidden window) made ONE helper beside src/exhibit.* and src/exhibit_pad.h, then added to
+     t2k.exe (src/tempest/main.cpp), t3k.exe, txk.exe, t2k_native.exe, d2k.exe, vlm.exe, vlm2.exe, neon (flat). All
+     present through SDL_RenderPresent (the Lightshow's show_frames::Publish sits at the same spot in the synths).
+     Tempest / Lightsynth are synced from their originals: THE MUSEUM marks, a few lines each. Steam helpers (TxK PC,
+     Space Giraffe, T4K: Present hooks in others' programs) left for later.
+  2. THE VLM IN DEPTH (the Jaguar hall's set piece): the native VLM (vlm_frame / vlm_blit) draws each frame as echo +
+     feedback of the last picture, then the live marks. Take the live marks alone each frame (the screen after the
+     live run minus the screen before it) as a second picture on the link; the museum keeps the last ~64 as slices
+     in depth, newest nearest - the feedback's zoom becomes real distance, its turn a twist along the stack.
+     Slices as alpha textures first (cheap), points for the bright pixels if it wants more body. Open: its music
+     (the synths listen to what the PC plays: the museum's own sound would drive it).
+  3. NEON AS A CLOUD: native Neon draws through one layer (neon\NATIVE.md, GX: 32-byte vertices with 3D positions,
+     matrices, 38 textures, 27 pixel shaders, blend ONE + ONE only). Send each frame's draw list, not its picture;
+     the museum draws it additive in the room with OUR camera inside it. To solve: points and lines are widened to
+     screen-facing quads in GX (take them before that), the feedback passes are screen-space (replace with the last
+     frames' geometry fading), the shaders used by the chosen presets rewritten for Godot. Fallback: its flat picture
+     on the inside of a dome.
+  4. THE HELD DEVICE: the link out of our touchHLE (a new patch: read the frame at gles present_frame, the museum's
+     pad as a virtual pad), then the iPad in the hands (Museum\models\ipad_2.glb, turning for portrait / landscape);
+     the same code holds the Vita for TxK (ps_vita.glb, its screen = inner_screen_MAT).
+  VLM-2: flat, a big screen (step 1 covers it; needs the Nuon firmware as now).

@@ -15,9 +15,9 @@ Labyrinth's Llamasoft flag).
    checks for updates and updates itself. Pad feel: good unless the owner says otherwise. Later: high
    scores for all / most games, Deck testing, porting (Linux, then Android; PLAN.md "Later"). Not doing: save
    import from the older collections, a flash warning (yet).
-2. THE MUSEUM - a 3D museum as a fourth way in, about half blocked out: the spikes are done and committed; the rooms
-   are being built now (PLAN.md's top: the walk so far, what's next, what's open; docs/museum/MUSEUM.md: the
-   write-up of each room, spike and part).
+2. THE MUSEUM - a 3D museum as a fourth way in: every area blocked in and working (2026-12-17); a visual overhaul
+   may come next. PLAN.md's museum part: the map, what the owner is to try, the calls, what's next;
+   docs/museum/MUSEUM.md: BY PLACE - each one's Now (what is there, its tests, what's open), then its history.
 
 ## Working rules
 - Commit / push / release only when the owner asks (and no push until the owner says the collection is done).
@@ -124,13 +124,17 @@ Labyrinth's Llamasoft flag).
   (retro8 --exhibit=<port>: no window, the museum is its display and pad; exhibit.gd on the Godot side).
 - The hall carries 2-3 live games at most: a screen nobody is near shows a recorded loop (`record.bat [game id]` ->
   Museum\loops\<id>.ogv, CRT++ baked in). Museum\ = the museum's own files (git-ignored, never shipped as-is).
-- The stands (spikes; each a .bat + a *_stand.gd, none placed in a room yet - docs/museum/MUSEUM.md has each one's write-up):
+- The rooms: main.gd (the way in, the hall, the Sheep corridor), room2 (the second room), room3 (the bedroom), room4
+  + station.gd (the Tempest Zone), room5 (the way down), room6 (the catwalk, Space Giraffe's room), room7
+  (Revolution's hall, the drum), room8 + arcade.gd + vr_game.gd (the corridor, the arcade, the holodeck); the
+  handhelds ipad_carry.gd, vita.gd, inventory.gd. Test a place with --x=nointro,warpN (no --auto-play past the hall).
+- The stands (the spikes, each now in a room; still test areas - MUSEUM.md section 15):
   `vlm_depth.bat` (vlm.exe --exhibit-depth; vlm_stack.gd), `neon_cloud.bat` (neon.exe --neon_cloud; neon_cloud.gd),
   `ipad.bat [game id]` (touchHLE --exhibit=, patch 0066; ipad.gd, qr.gd, ipad_stand.*), `vr.bat` (Goat Up VR /
   Minotaur Arcade through src/vrexhibit: our openvr_api.dll + xinput1_4.dll beside the museum's copy made by
   tools/vrexhibit/prepare.py), `holodeck.bat` (takeover_stand.*: Minotaur Rescue VR, Polybius on a cabinet).
-- Tests: Godot_..._console.exe --path src/museum -- --auto-play --shot=F.png --shot-frame=N --quit-after=N
-  --userdata=logs\x. Parse-check the scripts headless first: a broken script opens grey windows that never quit.
+- Tests: Godot_..._console.exe --path src/museum -- --x=nointro,warpN --shot=F.png --shot-frame=N --quit-after=N
+  --userdata=<absolute path under logs\> (a relative one lands in src\museum\logs). Parse-check the scripts headless first: a broken script opens grey windows that never quit.
 - Owed in res/credits.txt when the museum ships: Godot, the lawn's recording (which one: the owner's call), the
   void's music (TxK's TAM.ogg: Jamie Hamshere / Junosix, by its tags).
 
