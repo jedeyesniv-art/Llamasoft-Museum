@@ -375,6 +375,17 @@ Entries are in the order they were in PLAN.md (newest work mostly first), each a
   (SOUND_LOG=1, --x=zoneplay,t2klog - t2klog gives it --from-launcher so its stderr goes to <its userdata>\logs\
   t2k.log): before, ran dry 3 times, cushion 30 -> 60 ms; now none, 30 ms held. Its frame rate was never the problem
   (117-120 both ways).
+  THE SIGN PLAYED: ITS VIEWS AND ITS BACKING (owner 2026-12-17, the T2K screens' "deeper problems"). R3 / Tab while
+  played (room4.gd VIEWS, pose()): Close - the first view a metre further back (PLAY_FROM 13.5, was 12.5: the sign
+  45 x 19 m, the 72 degree view takes in 18 m of its height there, ~32 m of its width at 16:9); The whole screen -
+  back till the 45 m fit the view's width (x WHOLE_MARGIN 1.04: ~18 m at 16:9, worked out from the window's shape);
+  From the ground - GROUND_BACK 1.5 m further, the eye 0.45 m off the plain, tilted up to the middle of the sign's
+  span (the Jaguar's table and stool before it). THE BACKING: the VLM is off while played, which left the dome's edge
+  on the floor as a line behind the game - now a pure black sheet (unshaded, out of the fog, no shadows; drawn just
+  before the sign, render_priority 99) 1.5 m behind it, 18% wider, 15% taller above, down into the plain, fading in
+  and out with the play. Tests: --x=zoneplay,zoneviewN (R3 N times at 600; zoneview alone logs the view and saves the
+  game's own picture every 600 frames), noback (the backing left out). T2K's attract goes dark now and then (frame
+  900 of a run: its picture all but black) - a shot to judge the sign wants a frame like 1200.
   THE STAIRS' MUSIC (owner 2026-12-16: "one track starts ... then by the top another"): a restart always took the next
   track, so the music fading out near a quarter of the way up and coming back changed the tune. Now one track - the
   first of the sorted ones (FIRST_TRACK: rave4 - owner: "I don't like that music" of tune1, "tripping over itself"),

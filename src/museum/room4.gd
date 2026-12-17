@@ -33,7 +33,17 @@ const TOP := STEPS * RISE           # the plain's floor (7.6 m)
 const W := 1.3                      # the stairs' width
 const TV_AHEAD := 50.0              # the television, this far ahead of the stair top
 const BANNER_W := 45.0              # the floating sign: the logo's film, and the game while it is played
-const PLAY_FROM := 12.5             # the view while playing: this far in front of the sign (it nearly fills the view)
+const PLAY_FROM := 13.5             # the view while playing: this far in front of the sign (it nearly fills the view;
+                                    # owner 2026-12-17: a metre further back than the first 12.5)
+# R3 / Tab while played (owner 2026-12-17): the first view; back to take in the whole 21:9 sign; from the ground,
+# a little further back still, looking up at it
+const VIEWS := ["Close", "The whole screen", "From the ground"]
+const WHOLE_MARGIN := 1.04          # (the whole screen: this much more than its width in the view)
+const GROUND_BACK := 1.5            # (from the ground: this much further back than the whole screen's view ...)
+const GROUND_EYE := 0.45            # (... the eye this high off the plain)
+const BACKING := Vector2(1.18, 1.15) # THE BACKING while played (owner 2026-12-17): pure black behind the sign, this much
+                                    # wider and taller than it - and down to the plain (no gap under it): the game against
+                                    # black, not the dome's edge on the floor
 const RISE_S := 2.5                 # seconds to float up to it, and down
 const DOME_AT := 25.0               # the VLM's dome: its middle this far past the stair top (half way to the Jaguar)
 const FIRST_TRACK := 0              # the stairs' tune: the first of the sorted tracks (owner 2026-12-16: not tune1)
@@ -91,6 +101,9 @@ var ready_stream: AudioStream
 var want_next := false              # a track is wanted and not loaded yet
 var vlm_lamp: OmniLight3D
 var playing := false
+var view := 0                       # (VIEWS)
+var backing: MeshInstance3D
+var backing_mat: ShaderMaterial
 var dome_log_effect := -1          # (tests: --x=domelog)
 var prof := {}                      # (tests: --x=prof - each part's time, us, summed: prof_text)
 var plain_mat: ShaderMaterial       # the plain's floor (plain.gdshader: the dome in it and its light on it)
@@ -354,6 +367,27 @@ func _build_logo() -> void:
 	logo_mat.render_priority = 100   # (after the VLM's marks and sky: on top - logo_sheet.gdshader)
 	logo.material_override = logo_mat
 	add_child(logo)
+	# the backing: pure black, unlit and out of the fog, a little behind the sign; seen only while played
+	var bq := PlaneMesh.new()
+	var sign_h := BANNER_W * 864.0 / 2048.0
+	var b_top := logo.position.y + sign_h * BACKING.y / 2.0
+	var b_bottom := TOP - 0.05   # (into the plain: no gap under it)
+	bq.size = Vector2(BANNER_W * BACKING.x, b_top - b_bottom)
+	bq.orientation = PlaneMesh.FACE_X
+	backing = MeshInstance3D.new()
+	backing.mesh = bq
+	backing.layers = LAYER
+	backing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	backing.position = Vector3(logo.position.x + 1.5, (b_top + b_bottom) / 2.0, logo.position.z)
+	backing.rotation.y = PI
+	backing_mat = ShaderMaterial.new()
+	var bs := Shader.new()
+	bs.code = "shader_type spatial;\nrender_mode unshaded, fog_disabled, cull_disabled, shadows_disabled;\nuniform float shown = 0.0;\nvoid fragment() {\n\tALBEDO = vec3(0.0);\n\tALPHA = shown;\n}\n"
+	backing_mat.shader = bs
+	backing_mat.render_priority = 99   # (before the sign: logo_mat's 100)
+	backing.material_override = backing_mat
+	backing.visible = false
+	add_child(backing)
 	var film := root.path_join("Museum/loops/t2k_logo.ogv")
 	if FileAccess.file_exists(film):
 		logo_film = VideoStreamPlayer.new()
@@ -534,7 +568,27 @@ func busy() -> bool:
 # Where the view belongs while playing: [position, yaw, pitch] - up in the air before the sign (main.gd floats it
 # there in RISE_S). The camera's spot, not the feet's: main.gd adds no eye height to a pose.
 func pose() -> Array:
-	return [logo.position + Vector3(-PLAY_FROM, 0, 0), -PI / 2.0, 0.0]
+	if view == 0: return [logo.position + Vector3(-PLAY_FROM, 0, 0), -PI / 2.0, 0.0]
+	var cam: Camera3D = main.camera
+	var vs: Vector2 = main.get_viewport().get_visible_rect().size
+	var aspect := vs.x / maxf(1.0, vs.y)
+	var whole := (BANNER_W * WHOLE_MARGIN / 2.0) / (tan(deg_to_rad(cam.fov) / 2.0) * aspect)
+	if view == 1: return [logo.position + Vector3(-whole, 0, 0), -PI / 2.0, 0.0]
+	# from the ground: the eye low on the plain, tilted up to the middle of the sign's span (its top and bottom edges)
+	var d := whole + GROUND_BACK
+	var eye := Vector3(logo.position.x - d, TOP + GROUND_EYE, logo.position.z)
+	var half_h := BANNER_W * 864.0 / 2048.0 / 2.0
+	var top := atan2(logo.position.y + half_h - eye.y, d)
+	var bottom := atan2(logo.position.y - half_h - eye.y, d)
+	return [eye, -PI / 2.0, (top + bottom) / 2.0]
+
+
+# R3 / Tab while played: the next view.
+func next_view() -> void:
+	if not playing: return
+	view = (view + 1) % VIEWS.size()
+	main._say(VIEWS[view], 1.5)
+	main._begin_move(1.2)
 
 
 func use(p: Vector3, _yaw: float, _pitch: float) -> bool:
@@ -624,7 +678,7 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, active := true, in_
 	near_tv = up(p) and Vector2(p.x - tv_at.x, p.z - ez).length() < 3.2
 	aimed = _aim(p) if near_tv and not playing else -1
 	prompt = ""
-	if playing: prompt = ("Tempest 2000 - our Remaster" if game < 0 else CARTS[game][1]) + "      Back (Backspace): its menu      Click the left stick (E): back to the Jaguar"
+	if playing: prompt = ("Tempest 2000 - our Remaster" if game < 0 else CARTS[game][1]) + "      Back (Backspace): its menu      Click the right stick (Tab): %s      Click the left stick (E): back to the Jaguar" % VIEWS[(view + 1) % VIEWS.size()].to_lower()
 	elif near_tv and aimed >= 0: prompt = CARTS[aimed][1] + "      A (E, or a click): play it on the big screen"
 	elif near_tv: prompt = "Tempest 2000 on the Jaguar, as it was      A (E, or a click): play it      (look at a cartridge on the table to play that)"
 	# the music: from the stairs' middle up, louder as one climbs; down while the game is played (it has its own)
@@ -694,6 +748,8 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, active := true, in_
 	# black left out); the logo's crop opens to the whole picture and the waving calms (it is hard to play on a flag)
 	play_k = move_toward(play_k, 1.0 if playing else 0.0, delta / 1.2)
 	var k := smoothstep(0.0, 1.0, play_k)
+	backing.visible = k > 0.001 and not main.tries.has("noback")   # (tests: --x=noback, the backing left out)
+	backing_mat.set_shader_parameter("shown", k)
 	logo_mat.set_shader_parameter("v1", lerpf(0.74, 1.0, k))
 	logo.scale.y = lerpf(0.74, 1.0, k)   # (the sheet's height)
 	logo_mat.set_shader_parameter("wave", lerpf(1.0, 0.15, k))
@@ -786,6 +842,14 @@ func _tests() -> void:
 		main.yaw = -PI / 2.0
 		main.pitch = 0.05
 	if auto == "zoneplay" and frames == 240: _play(true)
+	if main.tries.has("zoneview") and frames % 600 == 0 and _game().picture_image != null:   # (tests: the game's own picture)
+		_game().picture_image.save_png(str(main.userdata).path_join("t2k_%d.png" % frames))
+	if main.tries.has("zoneview") and frames % 150 == 0 and frames >= 300:   # (tests: where the view is while played)
+		var cam: Camera3D = main.camera
+		print("zoneview: frame %d playing %s view %d  camera %s yaw %.2f pitch %.2f  pose %s  sign at %s  picture %dx%d  play_k %.2f" % [frames, str(playing), view, str(cam.global_position), main.yaw, main.pitch, str(pose()), str(logo.global_position), _game().pic_w, _game().pic_h, play_k])
+	for v in range(1, VIEWS.size()):   # (tests: --x=zoneplay,zoneviewN - R3 N times at frame 600)
+		if main.tries.has("zoneview%d" % v) and frames == 600:
+			for i in v: next_view()
 	for i in CARTS.size():   # (tests: --x=aim0 / aim1 - the view turned to that cartridge at 300, what is aimed at printed)
 		if main.tries.has("aim%d" % i) and frames == 300:
 			var d: Vector3 = cart_at[i] - (main.player_pos + Vector3(0, 1.7, 0))

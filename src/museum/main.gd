@@ -2007,8 +2007,9 @@ func _walk(delta: float) -> void:
 		prompt.text = room3.prompt
 		prompt.modulate.a = 1.0
 		return
-	if play == Play.NONE and room4.busy():   # (the Tempest Zone's big screen: L3 / E back to the Jaguar)
+	if play == Play.NONE and room4.busy():   # (the Tempest Zone's big screen: L3 / E back to the Jaguar; R3 / Tab its views)
 		if left_click or use: room4.put_down()
+		elif right_click: room4.next_view()
 		prompt.text = room4.prompt
 		prompt.modulate.a = 1.0
 		return
