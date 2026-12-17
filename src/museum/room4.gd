@@ -133,6 +133,7 @@ var synth_sel := 0                  # 0 the VLM, 1 VLM-2
 var synth_pad: Array = [0, [0, 0, 0, 0, 0, 0]]   # (main.gd: the visitor's d-pad, Y and left stick, while on)
 var sky := 0                        # the zone's own lightsynth (0 the VLM, 1 VLM-2), the visitor's choice
 var sky_chosen := false             # chosen here once: the VLM no longer changes by itself; VLM-2 from its last effect
+var museum_dir := ""                # the museum's own folder (main.gd's ud: userdata\museum, or a test's --userdata)
 var vlm_music := ""                 # the tune the VLM hears (its arguments made again when it starts again)
 const VLM2_R := 95.0
 const VLM2_SHADER := """shader_type spatial;
@@ -164,6 +165,7 @@ var was := 0
 func setup(main_: Node, room3_: Node, ud: String, port: int) -> void:
 	main = main_
 	room3 = room3_
+	museum_dir = ud
 	root = ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
 	x1 = room3.x1
 	ez = room3.out_z
@@ -1117,7 +1119,7 @@ func _vlm2_args() -> PackedStringArray:
 
 
 func _sky_path() -> String:
-	return str(main.userdata).path_join("tempest_zone.cfg")
+	return museum_dir.path_join("tempest_zone.cfg")   # (the museum's own folder: userdata\museum, or a test's --userdata)
 
 
 func _load_sky() -> void:
