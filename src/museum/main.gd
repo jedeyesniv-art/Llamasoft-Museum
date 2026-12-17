@@ -1960,7 +1960,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			show_stats = not show_stats
 		elif e.keycode == KEY_F11:
 			var full := DisplayServer.window_get_mode() >= DisplayServer.WINDOW_MODE_FULLSCREEN
-			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else menu.full_mode())
 
 
 # The right stick's look (up / down the owner's way round when invert_pad: the menu's Options).

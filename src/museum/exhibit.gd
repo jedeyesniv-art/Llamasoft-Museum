@@ -165,6 +165,8 @@ func wake() -> void:
 
 # The museum's window over Steam's notes while a Steam game starts (on: from now; off: as it was).
 func _guard(on: bool) -> void:
+	# (borderless fullscreen - the menu's choice - is left as it is: switching on top drew its border old-style)
+	if on and DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN: return
 	if on:
 		guard_until = Time.get_ticks_msec() / 1000.0 + STEAM_GUARD
 		guard_pics_at = -1.0

@@ -1010,6 +1010,9 @@ Entries are in the order they were in PLAN.md (newest work mostly first), each a
   window once drew an old-style border - Godot's plain fullscreen keeps a 1-pixel border (multi-window), drawn
   unthemed when always-on-top is switched. --x=topflip (switches it every 3 s) showed it in plain fullscreen, not in
   exclusive: the museum's fullscreen is now EXCLUSIVE (project.godot mode 4, museum_menu.gd, F11).
+  Options > Display: Windowed / Fullscreen (exclusive, guarded) / Borderless fullscreen (Godot's plain fullscreen,
+  as it first was: no guard, and the menu's hint line says gently that Steam's note may show over the museum now
+  and then). Kept as display_mode in museum_settings.cfg (the old fullscreen = true reads as Fullscreen).
 - WHO RUNS WHEN (owner 2026-12-16): Space Giraffe off once its room is left; Revolution on over the hall's threshold
   (Steam's "launching" note comes while the visitor walks the hall), off in the drum (in_drum) and back in Space
   Giraffe's room. THE IPAD: its home screen is a picture (res/minotaur/ipad_face.png) whenever no game runs; a game

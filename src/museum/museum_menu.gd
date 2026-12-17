@@ -3,7 +3,8 @@ extends Control
 # changes a setting, A (Enter, Space) does it, B (Backspace, Esc) goes back a page / closes.
 #   Resume - Warp to a room (main.gd warp_places: every part, for testing) - Test areas (the stands: the iPad, Neon
 #   as a cloud, the holodeck, the VLM in depth; Esc there comes back here) - Options - Quit the museum.
-# Options are kept in <userdata>/museum_settings.cfg: the window (windowed / fullscreen, its size), the 3D picture's
+# Options are kept in <userdata>/museum_settings.cfg: the window (windowed / fullscreen / borderless fullscreen, its
+# size), the 3D picture's
 # resolution, the effects (high / medium / low), the pad's and the mouse's look up / down, the text size, the stats line.
 
 const WINDOW_SIZES := [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440), Vector2i(3840, 2160)]
@@ -22,7 +23,13 @@ var places: Array = []              # [name, feet, yaw, pitch]
 var cfg := ConfigFile.new()
 var cfg_path := ""
 # the settings
-var fullscreen := false
+var fullscreen := false              # (not windowed: display_mode 1 or 2)
+# The window: 0 windowed, 1 fullscreen (Godot's exclusive: the museum kept over Steam's notes, owner 2026-12-17),
+# 2 borderless fullscreen (Godot's plain fullscreen, as it first was: no keeping on top - its border drew old-style
+# when that switched - so Steam's "launching" note may come up over the walk now and then: the menu says so)
+var display_mode := 0
+const DISPLAY_NAMES := ["Windowed", "Fullscreen", "Borderless fullscreen"]
+const BORDERLESS_NOTE := "Borderless: Steam's \"launching\" note may now and then show over the museum as a game starts"
 var size_i := 2
 var scale_pct := 100
 var effects := 2                    # 2 high, 1 medium, 0 low (main.gd set_effects)
@@ -80,6 +87,8 @@ func _label(colour: Color) -> Label:
 func _load() -> void:
 	if cfg.load(cfg_path) != OK: return
 	fullscreen = cfg.get_value("display", "fullscreen", fullscreen)
+	display_mode = clampi(cfg.get_value("display", "display_mode", 1 if fullscreen else 0), 0, 2)
+	fullscreen = display_mode != 0
 	size_i = clampi(cfg.get_value("display", "window_size", size_i), 0, WINDOW_SIZES.size() - 1)
 	scale_pct = clampi(cfg.get_value("display", "resolution_3d", scale_pct), 50, 100)
 	effects = clampi(cfg.get_value("display", "effects", effects), 0, 2)
@@ -91,6 +100,7 @@ func _load() -> void:
 
 func _save() -> void:
 	cfg.set_value("display", "fullscreen", fullscreen)
+	cfg.set_value("display", "display_mode", display_mode)
 	cfg.set_value("display", "window_size", size_i)
 	cfg.set_value("display", "resolution_3d", scale_pct)
 	cfg.set_value("display", "effects", effects)
@@ -105,9 +115,7 @@ func _save() -> void:
 # The settings into the museum (at start, and after each change).
 func apply() -> void:
 	if not main.hands_off:   # (a test run keeps its window as it was started)
-		# (exclusive: owner 2026-12-17 - the plain fullscreen's 1-pixel border drew old-style when exhibit.gd's guard
-		# switched always-on-top; exclusive has none)
-		var want := DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
+		var want := full_mode() if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
 		if DisplayServer.window_get_mode() != want: DisplayServer.window_set_mode(want)
 		if not fullscreen and DisplayServer.window_get_size() != WINDOW_SIZES[size_i]:
 			DisplayServer.window_set_size(WINDOW_SIZES[size_i])
@@ -150,6 +158,11 @@ func back() -> void:
 		_draw_rows()
 
 
+# The fullscreen this menu means (F11 too): exclusive, or the plain (borderless) one.
+func full_mode() -> int:
+	return DisplayServer.WINDOW_MODE_FULLSCREEN if display_mode == 2 else DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
+
+
 func _items() -> Array:
 	match page:
 		"warp":
@@ -162,7 +175,7 @@ func _items() -> Array:
 			return list + ["Back"]
 		"options":
 			return [
-				"Display:  < %s >" % ("Fullscreen" if fullscreen else "Windowed"),
+				"Display:  < %s >" % DISPLAY_NAMES[display_mode],
 				"Window size:  < %d x %d >%s" % [WINDOW_SIZES[size_i].x, WINDOW_SIZES[size_i].y, "  (windowed)" if fullscreen else ""],
 				"3D resolution:  < %d%% >" % scale_pct,
 				"Effects:  < %s >" % ["Low", "Medium", "High"][effects],
@@ -184,6 +197,7 @@ func _draw_rows() -> void:
 		rows[i].text = ("> " + items[i]) if i == sel else items[i]
 		rows[i].add_theme_color_override("font_color", Color(1, 1, 1) if i == sel else Color(0.62, 0.62, 0.66))
 	hint.text = "Up / down: choose      Left / right: change      A (Enter): do it      B (Esc): back"
+	if page == "options" and sel == 0 and display_mode == 2: hint.text = BORDERLESS_NOTE
 
 
 # A button's press, once (held: no repeat); up / down / left / right repeat while held.
@@ -224,7 +238,9 @@ func update(d: int) -> void:
 
 func _change(i: int, by: int) -> void:
 	match i:
-		0: fullscreen = not fullscreen
+		0:
+			display_mode = posmod(display_mode + by, 3)
+			fullscreen = display_mode != 0
 		1: size_i = posmod(size_i + by, WINDOW_SIZES.size())
 		2: scale_pct = clampi(scale_pct + by * 10, 50, 100)
 		3: effects = clampi(effects + by, 0, 2)
