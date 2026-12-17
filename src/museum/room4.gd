@@ -122,6 +122,18 @@ var vlm2_dome: MeshInstance3D       # cousin"): VLM2's picture on a hemisphere r
 var vlm2_mat: ShaderMaterial        # leads (the VLM out), its effect the tunnel's (room5.gd TUBE_EFFECT)
 var vlm2_k := 0.0
 var vlm2_idle := 0.0
+# THE LIGHTSYNTHS' CONTROL (owner 2026-12-17: "a general control on X anywhere in the room"): X on the plain (1 m past
+# the stairs' top) - the visitor stands still (the right stick still looks); the d-pad steps the lightsynth's effects,
+# LB / RB which one (the VLM / VLM-2 - the dome shows it), the left stick plays it, Y an effect at random; X again
+# leaves, and that lightsynth stays the zone's own (zone.cfg: sky) - no more changes by itself - till changed here.
+# The pad goes to the lightsynth's own controls (vlm_menu.cpp / vlm2_menu.cpp: d-pad, Y = random, the left stick =
+# the VLM's interactor / VLM-2's joystick); the right stick is kept from it (VLM-2 adds both sticks).
+var synth := false                  # the mode is on
+var synth_sel := 0                  # 0 the VLM, 1 VLM-2
+var synth_pad: Array = [0, [0, 0, 0, 0, 0, 0]]   # (main.gd: the visitor's d-pad, Y and left stick, while on)
+var sky := 0                        # the zone's own lightsynth (0 the VLM, 1 VLM-2), the visitor's choice
+var sky_chosen := false             # chosen here once: the VLM no longer changes by itself; VLM-2 from its last effect
+var vlm_music := ""                 # the tune the VLM hears (its arguments made again when it starts again)
 const VLM2_R := 95.0
 const VLM2_SHADER := """shader_type spatial;
 render_mode unshaded, blend_add, cull_front, depth_draw_never, fog_disabled, shadows_disabled;
@@ -174,7 +186,7 @@ func setup(main_: Node, room3_: Node, ud: String, port: int) -> void:
 	vlm.keep_states = true
 	vlm.asleep = true
 	_find_music()
-	vlm.program_args = PackedStringArray(["--exhibit-depth", "--winsize=640x480", "--set=auto_fx=30", "--set=auto_order=random"])
+	_load_sky()
 	for i in CARTS.size():
 		var c: Array = CARTS[i]
 		var ex := Exhibit.new(c[0], port + 2 + i, ud.path_join("room4_" + c[0]))
@@ -184,7 +196,8 @@ func setup(main_: Node, room3_: Node, ud: String, port: int) -> void:
 		ex.program_args = args
 		ex.asleep = true
 		carts.append(ex)
-	if tracks.size() > 0: vlm.program_args.append("--music=" + tracks[FIRST_TRACK % tracks.size()].replace("/", "\\"))
+	if tracks.size() > 0: vlm_music = tracks[FIRST_TRACK % tracks.size()]
+	vlm.program_args = _vlm_args()
 	visible = false
 	_build()
 	_build_stations(ud, port)
@@ -571,9 +584,7 @@ func _build_stations(ud: String, port: int) -> void:
 	# the VLM2 dome
 	vlm2 = Exhibit.new("vlm2", port + 11, ud.path_join("room4_vlm2"))
 	vlm2.program = "lightsynth/vlm2.exe"
-	vlm2.program_args = PackedStringArray(["--effect=51", "--winsize=640x480", "--set=auto_change=off"])
-	var quiet := root.path_join("Museum/audio/t3k/track01_vlm.wav")
-	if FileAccess.file_exists(quiet): vlm2.program_args.append_array(["--music=" + quiet, "--music-loop"])
+	vlm2.program_args = _vlm2_args()
 	vlm2.asleep = true
 	var sph := SphereMesh.new()
 	sph.radius = VLM2_R
@@ -628,7 +639,11 @@ func _steam_dir(folder: String, exe: String) -> String:
 # VLM out; its program woken as it begins to lead, put to sleep 5 s after it has gone.
 func _vlm2_dome(delta: float, hz: float, on: bool) -> void:
 	var t3: Node = stations[0] if stations.size() > 0 else null
-	var want: bool = on and t3 != null and (t3.leads or t3.playing) and not main.tries.has("novlm2")   # (tests: novlm2 - kept off)
+	# VLM-2 on the dome: the visitor's own choice (sky, or picked in the lightsynths' mode), else while Tempest 3000's
+	# station leads or is played (its cousin). Out while Tempest 2000 or 4000 is played (as the VLM goes).
+	var mine2: bool = synth_sel == 1 if synth else (sky == 1 or (t3 != null and (t3.leads or t3.playing)))
+	var busy := _station_busy()
+	var want: bool = on and t3 != null and mine2 and not playing and (busy < 0 or busy == 0) and not main.tries.has("novlm2")   # (tests: novlm2 - kept off)
 	if want and vlm2.asleep: vlm2.wake()
 	vlm2_idle = 0.0 if want else vlm2_idle + delta
 	if not vlm2.asleep and (not on or vlm2_idle > 5.0): vlm2.sleep()
@@ -639,7 +654,9 @@ func _vlm2_dome(delta: float, hz: float, on: bool) -> void:
 		# graphics card shared by T3K, VLM-2 and the museum held T3K's play to ~94 fps; as Neon behind Space Giraffe)
 		var half: bool = t3 != null and t3.playing and hz > 90.0
 		if not half or frames % 2 == 0:
-			vlm2.send_tick(0, [0, 0, 0, 0, 0, 0], false, hz / 2.0 if half else hz)
+			var mine := synth and synth_sel == 1
+			var b2: int = int(synth_pad[0]) | (synth_test_buttons(frames) if main.tries.has("synthgo") else 0)
+			vlm2.send_tick(b2 if mine else 0, synth_pad[1] if mine else [0, 0, 0, 0, 0, 0], mine, hz / 2.0 if half else hz)
 			vlm2.take(false)
 		if vlm2.pic_w > 0: vlm2_mat.set_shader_parameter("picture", vlm2.picture)
 		if main.tries.has("t3klog") and frames % 300 == 0 and vlm2.picture_image != null and vlm2.pic_w > 0:   # (tests: its own picture)
@@ -917,7 +934,9 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, active := true, in_
 	if not vlm.asleep:
 		vlm.poll()
 	if not vlm.asleep and stack.level > 0.0:
-		vlm.send_tick(0, [0, 0, 0, 0, 0, 0], false, hz)
+		var mine := synth and synth_sel == 0
+		var b1: int = int(synth_pad[0]) | (synth_test_buttons(frames) if main.tries.has("synthgo") else 0)
+		vlm.send_tick(b1 if mine else 0, synth_pad[1] if mine else [0, 0, 0, 0, 0, 0], mine, hz)
 		vlm.take(false)
 		var tf := Time.get_ticks_usec()
 		for st in vlm.states: stack.feed(st)
@@ -930,7 +949,7 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, active := true, in_
 	var c: Color = stack.light
 	vlm_lamp.light_color = Color(c.r, c.g, c.b).lerp(Color(0.6, 0.3, 1.0), 0.2)
 	# (owner 2026-12-16: the VLM fades down to nothing while a game is played on the sign, and back after)
-	vlm_k = move_toward(vlm_k, 0.0 if playing or _station_busy() >= 0 else 1.0, delta / 1.5)
+	vlm_k = move_toward(vlm_k, 0.0 if playing or _station_busy() >= 0 or (synth and synth_sel == 1) else 1.0, delta / 1.5)
 	var td := Time.get_ticks_usec()
 	_vlm2_dome(delta, hz, active and in_part)
 	if frames > 600: prof.vlm2 = prof.get("vlm2", 0) + Time.get_ticks_usec() - td
@@ -969,6 +988,10 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, active := true, in_
 		logo_mat.set_shader_parameter("lit", 1.0)
 		logo_mat.set_shader_parameter("fill_w", 1.0)
 	logo_mat.set_shader_parameter("time", frames / 60.0)
+	if synth and not (active and in_part): synth = false   # (gone from the zone - the menu's warp: the mode left, nothing kept)
+	if synth: prompt = synth_prompt()
+	elif prompt == "" and active and in_part and synth_can(p): prompt = "X (F): the lightsynths"
+	_synth_tests()
 	var t3 := Time.get_ticks_usec()
 	if main.tries.has("prof") and music != null and music.playing and frames % 60 == 0: print("prof: music %.0f dB at frame %d, x %.1f y %.1f%s" % [music.volume_db, frames, p.x, p.y, " (played)" if playing else ""])
 	if frames > 600:
@@ -1022,8 +1045,11 @@ func _next_track() -> void:
 	music.play()
 	if tracks.size() > 1:   # (the one after, while this plays)
 		_load_track((track + 1) % tracks.size())
-	if vlm != null and not vlm.asleep:   # (the VLM listens to the same tune: started again on it)
-		vlm.program_args = PackedStringArray(["--exhibit-depth", "--winsize=640x480", "--set=auto_fx=30", "--set=auto_order=random", "--music=" + path.replace("/", "\\")])
+	if vlm != null and not vlm.asleep and path != vlm_music:   # (the VLM listens to the same tune: started again on it -
+		# not when it already hears this one: the first track's start made a second vlm.exe 4 ms after the first, which
+		# lingered a few seconds after a run - 2026-12-17)
+		vlm_music = path
+		vlm.program_args = _vlm_args()
 		vlm.sleep()
 		vlm.wake()
 
@@ -1068,6 +1094,99 @@ func prof_text() -> String:
 	var t := "zone parts (ms a frame):"
 	for k in ["t2k", "vlm", "feed", "vlm2", "stations", "sign"]: t += " %s %.2f" % [k, prof.get(k, 0) / 1000.0 / n]
 	return t
+
+
+# ------------------------------------------------------------------------------------------------- the lightsynths
+
+func _vlm_args() -> PackedStringArray:
+	var a := PackedStringArray(["--exhibit-depth", "--winsize=640x480"])
+	# (the museum's own changes, every 30 s at random - till the visitor chooses one here: then it stays)
+	a.append_array(["--set=auto_fx=0"] if sky_chosen else ["--set=auto_fx=30", "--set=auto_order=random"])
+	if vlm_music != "": a.append("--music=" + vlm_music.replace("/", "\\"))
+	if main.tries.has("synthlog"): a.append("--from-launcher")   # (tests: its log - "effect: ..." - in its userdata)
+	return a
+
+
+func _vlm2_args() -> PackedStringArray:
+	var a := PackedStringArray(["--winsize=640x480", "--set=auto_change=off"])
+	if not sky_chosen: a.append("--effect=51")   # (the tunnel's; chosen here: VLM-2 starts on its own last effect)
+	var quiet := root.path_join("Museum/audio/t3k/track01_vlm.wav")
+	if FileAccess.file_exists(quiet): a.append_array(["--music=" + quiet, "--music-loop"])
+	if main.tries.has("synthlog"): a.append("--from-launcher")
+	return a
+
+
+func _sky_path() -> String:
+	return str(main.userdata).path_join("tempest_zone.cfg")
+
+
+func _load_sky() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(_sky_path()) != OK: return
+	sky = clampi(int(cfg.get_value("lightsynths", "sky", 0)), 0, 1)
+	sky_chosen = bool(cfg.get_value("lightsynths", "chosen", false))
+
+
+# X here: on the plain, a step past the stairs' top, nothing played.
+func synth_can(p: Vector3) -> bool:
+	return up(p) and p.y >= TOP - 0.05 and p.x > sx1 + 1.0 and not playing and _station_busy() < 0
+
+
+func synth_begin() -> void:
+	synth = true
+	synth_sel = sky
+	main._say(["The VLM", "VLM-2"][synth_sel], 1.5)
+
+
+func synth_switch(step: int) -> void:
+	synth_sel = (synth_sel + step + 2) % 2
+	main._say(["The VLM", "VLM-2"][synth_sel], 1.5)
+
+
+# X again: this lightsynth, as it is now, the zone's own from here on.
+func synth_end() -> void:
+	synth = false
+	synth_pad = [0, [0, 0, 0, 0, 0, 0]]
+	var was_chosen := sky_chosen
+	sky = synth_sel
+	sky_chosen = true
+	var cfg := ConfigFile.new()
+	cfg.set_value("lightsynths", "sky", sky)
+	cfg.set_value("lightsynths", "chosen", true)
+	cfg.save(_sky_path())
+	main._say("The VLM stays" if sky == 0 else "VLM-2 stays", 1.5)
+	if not was_chosen:   # (the VLM made again without its own changes: it starts on the effect it has saved)
+		vlm.program_args = _vlm_args()
+		vlm2.program_args = _vlm2_args()
+		if not vlm.asleep:
+			vlm.sleep()
+			vlm.wake()
+
+
+# (tests: --x=warp9,synthgo - the mode on at 300; the VLM: d-pad right at 420 and 540, down at 660; LB/RB to VLM-2 at
+# 780, d-pad right at 900, Y at 1020; done at 1200 (logged, zone.cfg written). A second run starts on VLM-2.)
+func synth_test_buttons(f: int) -> int:
+	var b := 0
+	if f in range(420, 426) or f in range(540, 546) or f in range(900, 906): b |= 1 << JOY_BUTTON_DPAD_RIGHT
+	if f in range(660, 666): b |= 1 << JOY_BUTTON_DPAD_DOWN
+	if f in range(1020, 1026): b |= 1 << JOY_BUTTON_Y
+	return b
+
+
+func _synth_tests() -> void:
+	if not main.tries.has("synthgo"): return
+	if frames == 300 and synth_can(main.player_pos): synth_begin()
+	if frames == 780 and synth: synth_switch(1)
+	if frames == 1200 and synth: synth_end()
+	if frames % 60 == 0 and frames >= 240 and frames <= 1500:
+		print("synth: frame %d on %s sel %d sky %d chosen %s  vlm %s  vlm2 asleep %s k %.2f  vk %.2f  prompt '%s'" % [frames, str(synth), synth_sel, sky, str(sky_chosen), ("%d-%d" % [int(stack.last.bank) + 1, int(stack.last.effect)]) if not stack.last.is_empty() else "-", str(vlm2.asleep), vlm2_k, stack.level, prompt])
+
+
+func synth_prompt() -> String:
+	var which := "The VLM"
+	if synth_sel == 0 and not stack.last.is_empty(): which += " %d-%d" % [int(stack.last.bank) + 1, int(stack.last.effect)]
+	if synth_sel == 1: which = "VLM-2"
+	return which + "      D-pad: effects      Left stick: play it      Y: at random      LB / RB: " + ("VLM-2" if synth_sel == 0 else "the VLM") + "      X (F): done"
 
 
 func close() -> void:

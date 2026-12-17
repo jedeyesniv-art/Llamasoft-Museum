@@ -1986,6 +1986,35 @@ func _look(d: int, delta: float) -> void:
 	pitch = clampf(pitch + look.y * 1.8 * delta * (1.0 if invert_pad else -1.0), -1.4, 1.4)
 
 
+# The lightsynths' control (room4.gd synth): the visitor stands still and looks round (the right stick, the mouse);
+# the d-pad, Y and the left stick go to the lightsynth (keys: the arrows, R, WASD); LB / RB (Q / E) the other one;
+# X (F) done.
+func _synth_pad(d: int, delta: float) -> void:
+	if _pressed("x", (d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_X)) or Input.is_key_pressed(KEY_F)):
+		room4.synth_end()
+		return
+	var lb := _pressed("lb", (d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_LEFT_SHOULDER)) or Input.is_key_pressed(KEY_Q))
+	var rb := _pressed("rb", (d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_RIGHT_SHOULDER)) or Input.is_key_pressed(KEY_E))
+	if lb: room4.synth_switch(-1)
+	elif rb: room4.synth_switch(1)
+	var buttons := 0
+	var stick := Vector2.ZERO
+	if d >= 0:
+		for b in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_Y]:
+			if Input.is_joy_button_pressed(d, b): buttons |= 1 << b
+		stick = Vector2(Input.get_joy_axis(d, JOY_AXIS_LEFT_X), Input.get_joy_axis(d, JOY_AXIS_LEFT_Y))
+	for k in [[KEY_UP, JOY_BUTTON_DPAD_UP], [KEY_DOWN, JOY_BUTTON_DPAD_DOWN], [KEY_LEFT, JOY_BUTTON_DPAD_LEFT],
+			[KEY_RIGHT, JOY_BUTTON_DPAD_RIGHT], [KEY_R, JOY_BUTTON_Y]]:
+		if Input.is_key_pressed(k[0]): buttons |= 1 << k[1]
+	if Input.is_key_pressed(KEY_W): stick.y -= 1
+	if Input.is_key_pressed(KEY_S): stick.y += 1
+	if Input.is_key_pressed(KEY_A): stick.x -= 1
+	if Input.is_key_pressed(KEY_D): stick.x += 1
+	stick = stick.limit_length(1.0)
+	room4.synth_pad = [buttons, [int(stick.x * 32767.0), int(stick.y * 32767.0), 0, 0, 0, 0]]
+	_look(d, delta)
+
+
 func _walk(delta: float) -> void:
 	if hands_off:
 		lawn_hud.visible = play == Play.LAWN
@@ -2013,6 +2042,11 @@ func _walk(delta: float) -> void:
 	if play == Play.NONE and room3.busy():   # (the bedroom's disk box or its ST: L3 / E puts it down)
 		if left_click or use: room3.put_down()
 		prompt.text = room3.prompt
+		prompt.modulate.a = 1.0
+		return
+	if play == Play.NONE and room4.synth:   # (the Tempest Zone's lightsynths: standing still, the pad theirs - room4.gd)
+		_synth_pad(d, delta)
+		prompt.text = notice if showing else room4.prompt
 		prompt.modulate.a = 1.0
 		return
 	if play == Play.NONE and room4.busy():   # (the Tempest Zone's big screen: L3 / E back to the Jaguar; R3 / Tab its views)
@@ -2110,6 +2144,9 @@ func _walk(delta: float) -> void:
 		at_screen.asked = true
 		asked_screen = at_screen
 	var x_now := _pressed("x", (d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_X)) or Input.is_key_pressed(KEY_F))
+	if x_now and room4.synth_can(player_pos):   # (the Tempest Zone: the lightsynths' control)
+		room4.synth_begin()
+		return
 	if at_screen != null and x_now and at_screen.versions.size() > 1 and asked_screen == null:   # the next version
 		at_screen.next_version()
 		if at_screen == wall_screen: _wall_changed()

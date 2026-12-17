@@ -1248,3 +1248,26 @@ loading went with it to its station - station.gd; the sofa, shelves, discs and t
 - Tests: --x=warp12,t3kgo (A at its machine from frame 300 till it takes), t3kviewN / t4kviewN (view N once
   played), t3klog / t4klog (logged; t3klog also saves the dome's pictures), t4k (scripted: put the helper beside the
   game). Steam for T4K: the owner's leave for this work (2026-12-17).
+
+## THE LIGHTSYNTHS' CONTROL (owner 2026-12-17: "a general control on X anywhere in the room")
+- X (F) on the Tempest Zone's plain, 1 m past the stairs' top, nothing played (room4 synth_can): the visitor stands
+  still - the right stick still looks round - and the pad goes to a lightsynth: the d-pad steps its effects (the VLM:
+  left / right an effect, up / down a bank; VLM-2: +-1 / +-10), the left stick plays it (the VLM's interactor, VLM-2's
+  joystick - the right stick is kept from it: VLM-2 adds both), Y an effect at random. LB / RB (Q / E) switch
+  between the VLM and VLM-2 - the dome shows the one chosen (the other fades). X again: done - that lightsynth, on
+  the effect it has now, stays the zone's own (userdata\museum\tempest_zone.cfg: sky, chosen) till changed here.
+  Keys: arrows = the d-pad, WASD = the left stick, R = Y. The prompt names the lightsynth (the VLM's "bank-effect").
+- These are the lightsynths' OWN controls (vlm_menu.cpp, vlm2_menu.cpp - their default binds: Y = random): the
+  museum passes only the d-pad, Y and the left stick, with "a visitor is playing" set (exhibit_link: the virtual pad).
+- Once chosen: the VLM starts with --set=auto_fx=0 (no more changes every 30 s; restarted once at "done" for that -
+  it starts on its saved effect: fx_bank / fx_effect in its own settings), VLM-2 without --effect=51 (its own last).
+  VLM-2 chosen: it is the dome wherever the visitor is up there (out while T2K or T4K is played, a quarter while T3K
+  is); the VLM chosen: T3K's station still hands the dome to VLM-2 while it leads (its cousin).
+- Warped away mid-mode (the menu): the mode is left, nothing kept.
+- Found on the way: the zone started vlm.exe twice, 4 ms apart (the first track's start restarted it on the same
+  tune) - the first one lingered a few seconds after many test runs. Now it restarts only for a new tune.
+- Tests: --x=warp9,synthgo[,synthlog] (on at 300; the VLM right, right, down; VLM-2 at 780, right, Y; done at 1200 -
+  logged; synthlog: both programs' logs with their "effect" lines). Checked: the VLM 1-4 -> 1-5 -> 1-6 -> 2-6, VLM-2
+  51 -> 52 -> random; tempest_zone.cfg sky = 1; the next walk opens on VLM-2. Not checked: the pad itself (a scripted
+  run reads no pad: main.gd's _synth_pad - the owner's walk).
+
