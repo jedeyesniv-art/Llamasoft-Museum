@@ -21,6 +21,13 @@ const LAYER := 16                     # render layer 5, as a mask (room5.gd's)
 # leaves it out and sees it only through the doorway, drawn there by a second camera (owner 2026-12-16: "can we not
 # render the outside of the room, so we only see the door in, floating in space").
 const ROOM_LAYER := 512
+# THE CATWALK ALONE (owner 2026-12-17: "behind us is exposed backstage elements ... a pure black environment apart from
+# Neon"): its deck, rails, door frames, both portals and Neon on render layer 11 too; out on the catwalk the visitor's
+# camera draws that layer only, and the way back - the Gridrunner++ room's door - is a portal as the room's is.
+const CAT_LAYER := 1024
+const CLOUD_LAYER := 2048             # Neon (render layer 12): not in the way back's portal (it drew the cloud again)
+# ALL ROUND (owner 2026-12-17: "can this be 360?"): the void's Neon drawn again turned about its eye (neon_cloud.gd turns)
+const VOID_TURNS: Array[float] = [PI / 2.0, PI, -PI / 2.0]
 const NEON := 7                       # main.gd's Zone value: the catwalk and the Space Giraffe room
 const GRID := 6                       # (room5.gd's Gridrunner++ room: its door looks out over the void)
 const WALL := 0.2
@@ -91,6 +98,16 @@ var flash_until := -1.0
 var flash_next := 0.0
 var was_in_room := false
 var last_p := Vector3.ZERO
+var back_vp: SubViewport              # the way back: the Gridrunner++ room through its door, from the catwalk
+var back_cam: Camera3D
+var back_quad: MeshInstance3D
+var cam_mode := -1                    # the visitor's camera: 0 in the room, 1 outside it, 2 out on the catwalk
+var full_mask := -1                   # its layers as main made them
+# NEON'S OWN CONTROLS (owner 2026-12-17: "on the catwalk ... with X the ability to use Neon's own controls, returning
+# to our pad with L3"): the whole pad Neon's but L3; the view held where it was; Neon in its own colours.
+var neon_pad := false
+var neon_eye: Array = []
+var own_k := 0.0                      # Neon's own colours, 0..1
 
 
 func setup(main_: Node, room5: Node, ud: String, port: int) -> void:
@@ -129,6 +146,7 @@ func setup(main_: Node, room5: Node, ud: String, port: int) -> void:
 	pivot.add_child(cloud)
 	cloud.picture = neon.picture
 	cloud.shown = 8
+	cloud.set_layers(CLOUD_LAYER | CAT_LAYER)
 	_place_void()
 	if dir != "": _make_flash(dir.path_join("chunk.chunk"))
 	visible = false
@@ -241,14 +259,25 @@ func _lamp(pos: Vector3, colour: Color, energy: float, reach: float) -> OmniLigh
 
 
 func _build() -> void:
+	var cat_from := get_child_count()
 	_build_catwalk()
+	_cat_layer(cat_from)
 	var before := get_child_count()
 	_build_room()
 	for i in range(before, get_child_count()):   # (the room's own: its layer; its lamps reach it)
 		var n := get_child(i)
 		if n is VisualInstance3D and not n is Light3D: (n as VisualInstance3D).layers = ROOM_LAYER
 		if n is Light3D: (n as Light3D).light_cull_mask = LAYER | ROOM_LAYER
+	var portal_from := get_child_count()
 	_build_portal()
+	_cat_layer(portal_from)
+
+
+# What was made from child `from` on: on the catwalk's layer too.
+func _cat_layer(from: int) -> void:
+	for i in range(from, get_child_count()):
+		var n := get_child(i)
+		if n is VisualInstance3D and not n is Light3D: (n as VisualInstance3D).layers |= CAT_LAYER
 
 
 var portal_vp: SubViewport
@@ -290,6 +319,31 @@ func _build_portal() -> void:
 	m.set_shader_parameter("view", portal_vp.get_texture())
 	portal_quad.material_override = m
 	add_child(portal_quad)
+	# the way back: the Gridrunner++ room's door, framed as this one is, the room through it by a camera of its own
+	var zb := c0 + 0.02
+	_slab(Vector3(cx - DOOR.x / 2.0 - fw, 0, zb - 0.02), Vector3(cx - DOOR.x / 2.0, DOOR.y + fw, zb + 0.03), trim)
+	_slab(Vector3(cx + DOOR.x / 2.0, 0, zb - 0.02), Vector3(cx + DOOR.x / 2.0 + fw, DOOR.y + fw, zb + 0.03), trim)
+	_slab(Vector3(cx - DOOR.x / 2.0 - fw, DOOR.y, zb - 0.02), Vector3(cx + DOOR.x / 2.0 + fw, DOOR.y + fw, zb + 0.03), trim)
+	back_vp = SubViewport.new()
+	back_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	back_vp.size = Vector2i(640, 360)
+	add_child(back_vp)
+	back_cam = Camera3D.new()
+	back_cam.cull_mask = LAYER | 1   # (room5.gd's rooms, and layer 1: their lamps - the room's walls hide the rest; not Neon's)
+	back_cam.environment = env
+	back_vp.add_child(back_cam)
+	back_quad = MeshInstance3D.new()
+	var qb := QuadMesh.new()
+	qb.size = DOOR
+	back_quad.mesh = qb
+	back_quad.position = Vector3(cx, DOOR.y / 2.0, c0 + 0.001)   # (facing +z: the catwalk)
+	back_quad.layers = CAT_LAYER
+	var mb := ShaderMaterial.new()
+	mb.shader = m.shader
+	mb.set_shader_parameter("view", back_vp.get_texture())
+	back_quad.material_override = mb
+	back_quad.visible = false
+	add_child(back_quad)
 
 
 # Each frame: inside (the eye past the doorway's face), the room as it is; outside, the visitor's camera leaves the
@@ -302,23 +356,34 @@ func _portal() -> void:
 	var c := cam.global_position
 	var east: float = main.room7.hx0 - 0.05 if main.room7 != null else INF
 	var on := visible and c.z < c1 - 0.06 and (c.z < c0 or c.x < east)
-	if on != outside or frames <= 2:
+	# out on the catwalk itself (past the Gridrunner++ room's door, by the deck): only its own layer drawn
+	var cat: bool = on and c.z > c0 + 0.03 and absf(c.x - cx) < CAT_W / 2.0 + 0.5 and not main.tries.has("backstage")   # (tests: backstage - as it was)
+	var mode: int = 2 if cat else 1 if on else 0
+	if full_mask < 0: full_mask = cam.cull_mask | ROOM_LAYER
+	if mode != cam_mode or frames <= 2:
+		cam_mode = mode
 		outside = on
-		cam.cull_mask = (cam.cull_mask & ~ROOM_LAYER) if on else (cam.cull_mask | ROOM_LAYER)
+		cam.cull_mask = CAT_LAYER if cat else (full_mask & ~ROOM_LAYER) if on else full_mask
 		portal_quad.visible = on
 		portal_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+		back_quad.visible = cat
+		back_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if cat else SubViewport.UPDATE_DISABLED
 	if not on: return
 	var size := Vector2i(main.get_viewport().get_visible_rect().size)
-	if portal_vp.size != size: portal_vp.size = size
 	var e: Environment = portal_cam.environment
 	if main.env != null:   # (the museum's ambient light changes as one goes: kept the same)
 		e.ambient_light_energy = main.env.ambient_light_energy
 		e.ambient_light_color = main.env.ambient_light_color
 		e.ssao_enabled = main.env.ssao_enabled
-	portal_cam.global_transform = cam.global_transform
-	portal_cam.fov = cam.fov
-	portal_cam.near = cam.near
-	portal_cam.far = cam.far
+	for pair in [[portal_vp, portal_cam], [back_vp, back_cam]]:
+		var vp: SubViewport = pair[0]
+		var pc: Camera3D = pair[1]
+		if vp == back_vp and not cat: continue
+		if vp.size != size: vp.size = size
+		pc.global_transform = cam.global_transform
+		pc.fov = cam.fov
+		pc.near = cam.near
+		pc.far = cam.far
 
 
 # The catwalk: a deck over nothing, its edges a faint glow, a rail each side (posts, a bar).
@@ -425,6 +490,7 @@ func _place_void() -> void:
 	cloud.rotation.y = PI                       # (its eye looks along +z: down the catwalk)
 	cloud.position = Vector3(0, 0, VOID_SEAT)
 	cloud.set_over_walls(false)
+	cloud.set_turns([] as Array[float] if main.tries.has("neonfront") else VOID_TURNS)   # (tests: neonfront - only before its eye)
 	# (owner 2026-12-16: a beam of it comes down onto the room at the end - "aliens beaming down right where we're
 	# going" - kept, but not into the room: the room's box, from just inside its door, is cut out of it)
 	var hw := ROOM.x / 2.0 + WALL
@@ -444,6 +510,7 @@ func _place_play() -> void:
 	cloud.position = (eye - tv_at) + Vector3(0, 0, PLAY_SEAT)
 	cloud.set_over_walls(true)
 	cloud.cut = AABB()
+	cloud.set_turns([] as Array[float])   # (grown out of the screen: before the visitor only)
 	cloud.refresh()
 
 
@@ -474,10 +541,22 @@ func light_part(_l: Node3D) -> int:
 
 
 func busy() -> bool:
-	return played
+	return played or neon_pad
+
+
+# X on the catwalk: Neon's own controls (main.gd _walk).
+func neon_can(p: Vector3) -> bool:
+	return visible and not played and not neon_pad and not neon.asleep and main.zone == NEON \
+			and p.z > c0 and p.z < c1 and absf(p.x - cx) < CAT_W / 2.0 + 0.3
+
+
+func neon_begin(eye: Vector3, yaw: float, pitch: float) -> void:
+	neon_pad = true
+	neon_eye = [eye, yaw, pitch]
 
 
 func pose() -> Array:
+	if neon_pad: return neon_eye
 	if spot >= SPOTS.size():   # (up close: the screen filling the view's width, less the rim; eye level with it)
 		var fill := 1.0 - 2.0 * CLOSE_RIM if spot == SPOTS.size() else 1.0
 		return [Vector3(tv_at.x, TV_Y, tv_at.z - _width_distance(fill)), PI, 0.0]
@@ -498,7 +577,7 @@ func _width_distance(fill: float) -> float:
 
 # R3 (Tab) while played: the next view (main.gd).
 func next_view() -> void:
-	if not played: return
+	if not played: return   # (Neon's own controls: R3 is Neon's)
 	spot = (spot + 1) % VIEWS
 	_place_play()
 	grow = minf(grow, 1.0)
@@ -532,6 +611,9 @@ func use(p: Vector3, _yaw: float, _pitch: float) -> bool:
 
 
 func put_down() -> void:
+	if neon_pad:
+		neon_pad = false
+		return
 	if played: _play(false)
 
 
@@ -580,7 +662,9 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 		cloud.beat(neon.pixels, neon.pic_w, neon.pic_h, delta * (2.0 if played else 1.0))
 		neon.poll()
 		neon.volume = 0
-		neon.send_tick(0, still, false, hz_ / 2.0 if played else hz_)
+		if neon_pad and zone != NEON: neon_pad = false
+		var tb: int = buttons | (_neon_test_buttons() if main.tries.has("neonpad") else 0)
+		neon.send_tick(tb if neon_pad else 0, pad[1] if neon_pad else still, neon_pad, hz_ / 2.0 if played else hz_)
 		neon.take(false)
 		for s in neon.states: cloud.feed(s)
 		neon.states.clear()
@@ -628,9 +712,10 @@ func _moods(delta: float, p: Vector3, near: bool) -> void:
 		var want := 1.0 if near and not _in_room(p) else 0.0
 		void_k = move_toward(void_k, want, delta)
 		var throb := 0.55 + 0.45 * pow(0.5 + 0.5 * sin(t * TAU * 0.6), 3.0)
-		cloud.tint = Color(0.55, 0.32, 1.0)
-		cloud.saturation = 0.3
-		cloud.brightness = VOID_BRIGHT * throb * void_k
+		own_k = move_toward(own_k, 1.0 if neon_pad else 0.0, delta)
+		cloud.tint = Color(0.55, 0.32, 1.0).lerp(Color(1, 1, 1), own_k)   # (Neon's own colours while it is played)
+		cloud.saturation = lerpf(0.3, 1.0, own_k)
+		cloud.brightness = VOID_BRIGHT * lerpf(throb, 1.2, own_k) * void_k
 		cloud.visible = void_k > 0.002
 	cloud.shown = NEON_PLAY_SHOWN if played else 8
 	cloud.refresh()
@@ -652,13 +737,26 @@ func _sg_colour() -> Color:
 
 func _prompt(p: Vector3) -> void:
 	prompt = ""
-	if played:
+	if neon_pad:
+		prompt = "Neon's own controls      Click the left stick (E): back to walking"
+	elif neon_can(p):
+		prompt = "X (F): Neon's own controls"
+	elif played:
 		prompt = "Space Giraffe (%s)      Click the right stick (Tab): another view      Click the left stick (E): back" % view_name()
 	elif _in_room(p):
 		if not sg_ok: prompt = "Space Giraffe: not here yet - " + sg_missing
 		elif not sg_allowed: prompt = "Space Giraffe: not started in a scripted run (--x=sg starts it)"
 		elif sg.pic_w <= 0: prompt = "Space Giraffe: starting (Steam)..."
 		else: prompt = "Space Giraffe on the Xbox 360      A (E, or a click): play it from %s      (nearer: the sofa, the cushion)" % SPOTS[_nearest_spot(p)][0]
+
+
+# (tests: --x=neonpad - X at frame 400 on the catwalk; then A, a stick and a trigger now and then for Neon; L3 at 1500)
+func _neon_test_buttons() -> int:
+	if frames == 400 and neon_can(main.player_pos): neon_begin(main.camera.global_position, main.yaw, main.pitch)
+	if frames == 1500 and neon_pad: put_down()
+	if frames % 150 == 0: print("neonpad: frame %d own %s preset %s prompt '%s' busy %s" % [frames, str(neon_pad), str(cloud.last.get("preset", "?")), prompt, str(busy())])
+	if not neon_pad: return 0
+	return (1 << JOY_BUTTON_A) if (frames / 45) % 4 == 0 else (1 << JOY_BUTTON_DPAD_RIGHT) if (frames / 45) % 4 == 2 else 0
 
 
 func _tests() -> void:

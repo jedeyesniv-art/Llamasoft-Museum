@@ -1357,7 +1357,8 @@ func _wall_pad(d: int) -> Array:
 		return [buttons, axes]
 	if d >= 0:
 		for b in 15:
-			if b == JOY_BUTTON_RIGHT_STICK or b == JOY_BUTTON_LEFT_STICK: continue   # (ours: the seats, the pad down)
+			if b == JOY_BUTTON_LEFT_STICK: continue   # (ours: the seats, the pad down)
+			if b == JOY_BUTTON_RIGHT_STICK and not (room6 != null and room6.neon_pad): continue   # (ours: the views - Neon's in its own controls)
 			if Input.is_joy_button_pressed(d, b): buttons |= 1 << b
 		for a in 6:
 			axes[a] = int(clampf(Input.get_joy_axis(d, a), -1.0, 1.0) * 32767.0)
@@ -2153,6 +2154,9 @@ func _walk(delta: float) -> void:
 		at_screen.asked = true
 		asked_screen = at_screen
 	var x_now := _pressed("x", (d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_X)) or Input.is_key_pressed(KEY_F))
+	if x_now and room6.neon_can(player_pos):   # (the catwalk: Neon's own controls - L3 back)
+		room6.neon_begin(camera.global_position, yaw, pitch)
+		return
 	if x_now and room4.synth_can(player_pos):   # (the Tempest Zone: the lightsynths' control)
 		room4.synth_begin()
 		return

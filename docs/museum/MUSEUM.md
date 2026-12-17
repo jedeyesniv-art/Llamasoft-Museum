@@ -1024,6 +1024,27 @@ loading went with it to its station - station.gd; the sofa, shelves, discs and t
 - Past the doorway's face (the eye within 6 cm) the room is drawn as ever and the second camera stops.
 - The void Neon's cut box (the room's) stays: Neon is never inside the room, unseen or not.
 
+## THE CATWALK ALONE, NEON ALL ROUND, NEON'S OWN CONTROLS (2026-12-17, owner: "behind us is exposed backstage
+## elements ... a pure black environment apart from Neon ... can this be 360? ... with X ... Neon's own controls,
+## returning to our pad with L3"; then: "you can still see through the doors at either end")
+- THE CATWALK ALONE: its deck, rails, edges, both door frames, both portals and Neon carry render layer 11
+  (room6.gd CAT_LAYER). Out on the catwalk itself (past the Gridrunner++ room's door, over the deck) the visitor's
+  camera draws that layer only: black all round but the catwalk, Neon and the two doors. Before: looking back showed
+  the VLM-2 tunnel's walls and the other rooms' backs (--x=backstage = as it was).
+- THE WAY BACK: the Gridrunner++ room's door is a portal too, as the Space Giraffe room's is - its own camera
+  (room5.gd's LAYER + layer 1, the rooms' lamps; the walls hide the rest), its frame glowing like the other's. Neon has
+  its own layer 12 (CLOUD_LAYER) so that camera doesn't draw it a second time. Space Giraffe still loads as it did.
+- ALL ROUND: Neon draws what is before its eye; neon_cloud.gd set_turns draws the same frames again turned about the
+  eye (90, 180, 270 degrees; VOID_TURNS), sharing the meshes. The copies draw only the newest 3 frames (turns_shown;
+  the front keeps its 8) and their bounds sit before the eye, so a copy behind the visitor is culled. Not while Space
+  Giraffe is played (Neon grows out of the TV: before the visitor only). --x=neonfront = the front only.
+  First try, all 8 frames in every copy: 66 fps. Now (60 s capped runs, mid-catwalk): forward 120 fps (GPU 5.5 ms;
+  4.4 without the copies), back 120 (3.5 ms).
+- NEON'S OWN CONTROLS: X (F) on the catwalk, Neon running: the whole pad is Neon's (its buttons, both sticks, R3,
+  Back) - the view held where it was, and the void's dark purple wash fades to Neon's own colours (own_k, 1 s). L3 (E)
+  gives the pad back; so does leaving the zone. Tested (--x=neonpad: X at frame 400, A / d-pad right sent, L3 at 1500):
+  Neon's preset went 0 -> 8 -> 15 -> 23 -> 30 -> 37 -> 43, the prompt and busy() followed, walking came back.
+
 
 ## GRIDRUNNER REVOLUTION: THE HALL AND THE DRUM (2026-12-16, owner; a block-out - room7.gd, main.gd Zone REV)
 - Out of the Space Giraffe room by a side door in its east wall (left, coming in; room6.gd SIDE_DOOR, 3 m in from the

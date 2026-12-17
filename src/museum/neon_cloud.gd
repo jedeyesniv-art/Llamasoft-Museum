@@ -53,6 +53,12 @@ var cut := AABB()                   # (world space) none of it inside this box (
 var textures := {}                  # Neon's texture id -> ImageTexture
 var materials := {}                 # texture id * 4 + mode -> ShaderMaterial
 var frames: Array[MeshInstance3D] = []
+# ALL ROUND (owner 2026-12-17, the catwalk: "The Neon effects appear only in front of us, can this be 360?"): Neon
+# draws what is before its eye; the same frames drawn again, turned about the eye by each of `turns` (radians) - set_turns.
+var turns: Array[float] = []
+var echoes: Array = []              # per turn: its HISTORY mesh instances
+var layer_mask := 1                 # the render layers the frames are drawn on (set_layers)
+var turns_shown := 3                # the copies' frames drawn (the newest; the front draws `shown`: the copies cost)
 var head := -1
 var fed := 0
 var last := {}
@@ -134,6 +140,12 @@ func _ages() -> void:
 		var age := posmod(head - i, HISTORY)
 		frames[i].set_instance_shader_parameter("age", float(age))
 		frames[i].visible = frames[i].mesh != null and age < shown
+		for r in echoes.size():
+			var mi: MeshInstance3D = echoes[r][i]
+			mi.set_instance_shader_parameter("age", float(age))
+			mi.visible = frames[i].mesh != null and age < mini(shown, turns_shown)
+			# (turned about Neon's eye: (0, 0, seat) here)
+			mi.transform = Transform3D(Basis.IDENTITY, Vector3(0, 0, seat)) * Transform3D(Basis(Vector3.UP, turns[r]), Vector3.ZERO) * Transform3D(Basis.IDENTITY, Vector3(0, 0, -seat))
 
 
 # THE PULSE, once a frame: Neon's flat picture (its bytes, RGBA) is how loud the show is - a few hundred of its
@@ -207,5 +219,35 @@ func feed(state: PackedByteArray) -> void:
 			mesh.surface_set_material(mesh.get_surface_count() - 1, m)
 		head = (head + 1) % HISTORY
 		frames[head].mesh = mesh if n_surf > 0 else null
+		for ring in echoes: (ring[head] as MeshInstance3D).mesh = frames[head].mesh
 		fed += 1
 	_ages()
+
+
+# The copies all round (see turns): one ring of HISTORY instances a turn, sharing the frames' meshes.
+func set_turns(t: Array[float]) -> void:
+	for ring in echoes:
+		for mi in ring: (mi as MeshInstance3D).queue_free()
+	echoes.clear()
+	turns = t
+	for a in turns:
+		var ring: Array[MeshInstance3D] = []
+		for i in HISTORY:
+			var mi := MeshInstance3D.new()
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			# (only before its eye - local z under seat: a copy behind the visitor is culled)
+			mi.custom_aabb = AABB(Vector3(-300, -300, seat - 300), Vector3(600, 600, 300))
+			mi.layers = layer_mask
+			mi.mesh = frames[i].mesh
+			add_child(mi)
+			ring.append(mi)
+		echoes.append(ring)
+	_ages()
+
+
+func set_layers(mask: int) -> void:
+	layer_mask = mask
+	for mi in frames: mi.layers = mask
+	for ring in echoes:
+		for mi in ring: (mi as MeshInstance3D).layers = mask
+
