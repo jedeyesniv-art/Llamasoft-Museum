@@ -13,11 +13,15 @@
       openvr_api.dll                 (build\\vrexhibit\\1.8: the same interfaces as Polybius; its launcher is Polybius's
                                       dialog - the stand-in presses its "VR Mode"), xinput1_4.dll
       (its 800 MB 001.larch hard-linked, not copied, where the disk allows)
+  akka_arrh, i_robot  Akka Arrh, I, Robot (flat games: no VR on the PC)  -> Museum\\vr\\akka_arrh, i_robot
+      xinput1_4.dll  (GLFW loads it: with the museum in its environment it loads openvr_api.dll beside it, whose flat
+      mode is the exhibit - the arcade room's cabinets), openvr_api.dll, steam_appid.txt (run from the copy, not
+      through Steam: Steam itself must be running)
   txk               TxK's 2015 VR demo (Tempest\\TxK VR Demo)  -> Museum\\vr\\txk\\txk_pc\\Game
       made by Frogacuda's TxKLauncher (--launch vr: it writes the patched copy, TxK-Stereo-Capture.exe, before it looks
       for a headset - with none it then stops); our TxK helper (build\\tempest\\txkpc\\xinput1_3.dll) put beside it
 
-    python -I tools/vrexhibit/prepare.py [minotaur_arcade | polybius | moose_life | txk] [the game's folder]
+    python -I tools/vrexhibit/prepare.py [minotaur_arcade | polybius | moose_life | akka_arrh | i_robot | txk] [the game's folder]
 """
 import os, shutil, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -30,6 +34,10 @@ GAMES = {
     'polybius': dict(src='POLYBIUS', exe='Polybius.exe',
                      ours=(('vrexhibit/1.8', 'openvr_api.dll'), ('vrexhibit', 'xinput1_4.dll')),
                      skip={'openvr_api.dll.sig', 'steam_api.lib', 'steam_api64.lib'}),
+    'akka_arrh': dict(src='Akka Arrh', exe='Project-A.exe', appid='2005680',
+                      ours=(('vrexhibit', 'openvr_api.dll'), ('vrexhibit', 'xinput1_4.dll')), skip=set()),
+    'i_robot': dict(src='I_Robot', exe='Project-I.exe', appid='2932910',
+                    ours=(('vrexhibit', 'openvr_api.dll'), ('vrexhibit', 'xinput1_4.dll')), skip=set()),
     'moose_life': dict(src='MLBeta01', exe='MooselifeGL.exe',
                        ours=(('vrexhibit/1.8', 'openvr_api.dll'), ('vrexhibit', 'xinput1_4.dll')),
                        skip={'openvr_api.dll.sig', 'debug_log.txt'}),
@@ -57,10 +65,15 @@ ours = {name.lower() for _, name in G['ours']} | G['skip']
 if not os.path.isfile(os.path.join(SRC, G['exe'])):
     sys.exit('no %s in %s' % (G['exe'], SRC))
 os.makedirs(OUT, exist_ok=True)
-for name in os.listdir(SRC):
+names = []   # (the game's files, its folders' too - Akka Arrh's and I, Robot's Assets)
+for d, _, fs in os.walk(SRC):
+    for f in fs:
+        names.append(os.path.relpath(os.path.join(d, f), SRC))
+for name in names:
     a = os.path.join(SRC, name)
-    if os.path.isfile(a) and name.lower() not in ours:
+    if name.lower() not in ours:
         b = os.path.join(OUT, name)
+        os.makedirs(os.path.dirname(b), exist_ok=True)
         if not os.path.isfile(b) or os.path.getsize(a) != os.path.getsize(b) or os.path.getmtime(a) > os.path.getmtime(b):
             if os.path.isfile(b): os.remove(b)
             if os.path.getsize(a) > 64 << 20:
@@ -75,9 +88,13 @@ for folder, name in G['ours']:
     a = os.path.join(ROOT, 'build', folder, name)
     if not os.path.isfile(a): sys.exit('not built: ' + a)
     shutil.copy2(a, os.path.join(OUT, name))
+if G.get('appid'):
+    with open(os.path.join(OUT, 'steam_appid.txt'), 'w', newline='\n') as f: f.write(G['appid'])
 if game == 'minotaur_arcade':
     with open(os.path.join(OUT, 'gr2018_launch.txt'), 'w', newline='\n') as f:
         f.write('# The museum\'s copy (tools/vrexhibit/prepare.py): straight into VR mode, in a window.\n'
                 'mode = last\nfullscreen = 0\nstart = vr\n')
 print('the museum\'s copy:', OUT)
-for name in sorted(os.listdir(OUT)): print('  %-22s %10d' % (name, os.path.getsize(os.path.join(OUT, name))))
+for name in sorted(os.listdir(OUT)):
+    if os.path.isdir(os.path.join(OUT, name)): print('  %-22s (a folder)' % name); continue
+    print('  %-22s %10d' % (name, os.path.getsize(os.path.join(OUT, name))))

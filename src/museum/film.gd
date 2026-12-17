@@ -17,7 +17,7 @@ func _ready() -> void:
 		if a.begins_with("--frames="): dir = a.trim_prefix("--frames=")
 		if a == "--forward": both = false
 	for f in DirAccess.get_files_at(dir):
-		if f.begins_with("film_") and f.ends_with(".png"): files.append(dir.path_join(f))
+		if f.begins_with("film_") and (f.ends_with(".png") or f.ends_with(".jpg")): files.append(dir.path_join(f))
 	files.sort()
 	for i in files.size(): order.append(i)
 	if both:

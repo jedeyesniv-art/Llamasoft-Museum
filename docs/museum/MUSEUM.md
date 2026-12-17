@@ -1433,8 +1433,8 @@ Explorer pop up over the museum")
   Scripted (--x=warp21,goat): Goat Up picked by itself, the tower in its column, 2,862 pictures in 30 s, the museum
   8.3 ms a frame (median). The pad itself: the owner's.
 - THE CORRIDOR (room8.gd): out of the drum on its left (straight left coming in; a second opening in the drum, COR 3 x
-  3.2 m), 24 m long, dark grey, a dim strip down its ceiling. Halfway on the right, POLYBIUS'S ROOM: black, 8 x 8 m,
-  one spotlight on a block-out cabinet facing the door (the game later - takeover_stand.gd has it). At the end a
+  3.2 m), 24 m long, dark grey, a dim strip down its ceiling. Halfway on the right, THE ARCADE (was Polybius's
+  room: below). At the end a
   SLIDING DOOR (two leaves, a green glowing frame) that opens with the visitor within 3.2 m.
 - THE HOLODECK: render layer 13 (HOLO_LAYER) - a grid of green lines on black below and above (1 m cells, fading to the
   horizon); the door stands alone in it, the corridor through it, the grid going on behind it. From the corridor the
@@ -1496,5 +1496,71 @@ Explorer pop up over the museum")
     see-through). Scripted (--x=warp23,holo3): linked in ~5 s, 1920 x 1080 at ~120 a second (under 1 ms a picture),
     its title ("SUPER MOOSE SHOOTER", two moose, its red-tiled floor) standing in the holodeck; the museum 8.3 ms a
     frame; the game closed with the museum. NOT TRIED: play (the pad), its sound.
-- Tests: --x=warp21 (Goat Up's column), warp22 (the corridor), warp23 (the holodeck), warp24 (Polybius's room); goat
+- THE ARCADE (2026-12-17, owner: "akka and robot not being VR has thrown a wrench in my plans ... Maybe its room
+  could become a more general purpose arcade also hosting machines for Akka and Robot ... Akka and Robot directly in
+  front of us when we enter that room, and then Polybius conspicuously by itself to the right ... other arcade
+  cabinets in here, some covered in a sheet, some gutted and without a screen. The only working machines will be these
+  three ... 16:9 screens. Akka should have a trackball and two buttons, Robot and Poly just have one stick and two
+  buttons ... cabinet art out of the Steam art"). src/museum/arcade.gd (room8.gd builds the shell, 10 x 10 m, black;
+  the doorway's sign ARCADE). A block-out; an art pass later.
+  - Akka Arrh (left) and I, Robot (right) side by side against the far wall, straight ahead of the doorway, in a
+    warm pool of light; Polybius alone in the south half (the visitor's right), turned to the room, in a cold spot of
+    its own. Standard uprights (0.7 m wide, 1.9 m): a 16:9 screen (0.62 x 0.35 m) leaning back in its bezel, the
+    marquee lit from inside, the side art; Akka Arrh a trackball and two buttons, the others a stick and two.
+  - The rest: a row of dead cabinets along the north wall, two along the east wall north of Akka, two pushed out into
+    the floor - under dust sheets, or gutted (a black hole for a screen, the panel stripped, some without a marquee).
+  - THE ART: tools/museum/cab_art.py -> Museum\art\cabs (bring-your-own, never shipped): the marquee from the game's
+    Steam hero picture with its logo over it (Polybius: its header picture, its title in it), the side from its tall
+    library picture.
+  - THE GAMES: each its own flat picture (1280 x 720) on its screen, through our VR stand-in's flat mode
+    (BLC_VR_FLAT: the picture off SwapBuffers, the window off the screen, the museum's pad). Akka Arrh and I, Robot are
+    GLFW games of the same engine with no VR at all - they never load openvr_api.dll; GLFW loads xinput1_4.dll, so
+    OUR xinput1_4.dll (with the museum in the environment) now loads our openvr_api.dll from beside itself, and its
+    flat mode is the exhibit. Copies: `python -I tools/vrexhibit/prepare.py akka_arrh` / `i_robot` (now with the
+    games' folders - their Assets - and a steam_appid.txt; Steam must be running). Polybius: as the holodeck spike's
+    cabinet (Museum\vr\polybius, -mode 1, "Normal" pressed). ONE RUNS AT A TIME: the one the visitor comes within
+    2.6 m of the front of (kept as they step back, until another); the others show their marquee art, dimmed. A within
+    1.6 m plays (the view held on the screen, the pad the game's); L3 / E steps back. Links: SCREEN_PORT + 80 .. 82.
+  - THE GAMES RUN (the owner said yes, 2026-12-17). Akka Arrh and I, Robot open at the screen's size (3840 x 2160)
+    and keep drawing at it whatever their window becomes, and they pause without the focus (GLFW minimises a
+    fullscreen window that loses it; the museum has it at once - one picture, then nothing). BLC_VR_FLAT=2 (now all
+    three, Polybius too: it drew at 1920 x 1080 into a 1280 x 720 window - cut off): the window keeps its size, moved
+    off the screen; its picture scaled down on the GPU (a blit into a 1280 x 720 target, then read); GetActiveWindow /
+    ShowWindow / IsIconic hooked and the focus messages swallowed (the game always has the focus). Seen: all three
+    play on their cabinets (about 100 pictures a second each), the view filling 80% of its height with the screen.
+  - THE CABINETS (owner: "I've found some arcade machine assets ... I have a polybius and I Robot machine, and maybe we
+    could adapt the generic arcade_machine.glb to be our Akka cab. I'd like to have the others as nods to Jeff's
+    history too and I have a plan for the Pong one so keep that accessible too. Place these instead of our bad cabs,
+    add the screens so they're as well placed as possible given the machine size"): seven Sketchfab models (CC BY 4.0,
+    res/credits.txt), the owner's downloads in Museum\models\arcade. `python -I tools/museum/cab_models.py` ->
+    Museum\models\arcade\museum: their pictures at most 1024 px (Polybius's twelve 4096s would be 800 MB of video
+    memory); arcade_machine.glb REPAINTED as Akka Arrh's (it carried another game's characters): each texel of its
+    two textures given a colour by where it lands on the cabinet (the sides the tall art, the marquee the marquee art,
+    the panel the hero picture darkened, the screen's face black, the rest black). arcade.gd loads them at run time
+    (GLTFDocument; mipmaps made; ~1.1 s for the room), turns each to face +z, scales it to its height (Akka 1.85, I,
+    Robot 1.83, Polybius 1.83, Pong 1.7, Defender 1.78, Asteroids 1.8, the rusty one 1.68 m), its base on the floor,
+    its back to its wall. MODELS has each one's screen, measured from orthographic front and side views of the model
+    (I, Robot: its CRT glass's own corners): the 16:9 screen the widest that fits (Akka 0.55 m, I, Robot 0.48,
+    Polybius 0.45), a black plate over the old picture (I, Robot's Robotron picture hidden). Hidden: Akka's two
+    players' sticks and buttons (ours: a trackball, two buttons), Polybius's floor disc. Without the models: the
+    block-outs. The others: Pong first along the north wall by the doorway (nothing in front of it, a brighter wash
+    over it), Defender, Asteroids, the rusty ones, two dust sheets; two along the east wall; a sheet and an Asteroids
+    loose on the floor. A dim wash along the north row; the room's fill a little up.
+  - THE ATTRACT FILMS (owner: "Let's also make a video for them to play as an attract mode so it's lively when we go
+    in, with sound too"): `python -I tools/museum/film_arcade.py` (STARTS THE GAMES: ask) - build\vrexhibit\
+    proc_audio.exe (ours: Windows' process loopback - one program's sound, its silences kept by the clock) records the
+    game while the museum (--x=arcfilmN) saves its pictures 30 a second by the clock over its stretch (arcade.gd
+    FILM_WINDOW: Akka Arrh 84 s on for 45 s - its menu and score tables are silent, its demo isn't; I, Robot 76 s on for
+    48 s - title, level, demo; Polybius 20 s on for 40 s - its title and music); the sound cut to the pictures by the
+    two clocks -> Museum\loops\arcade_<id>.ogv (640 x 360: at 1280 x 720 three of them cost the frames, 95% at
+    14.7 ms; now 8.3) + .wav. Played while the visitor is in the room and the game's own picture isn't: the film and
+    its sound (from the screen, -7 dB) started together each time round; the sound fades as the game's picture comes,
+    and drops 9 dB while another cabinet is played. Seen: the films on the screens from the room; a game played, the
+    others' films on.
+  - THE GAMES' SOUND: the stand-in now sets the game's own audio session to the museum's volume (TICK's byte 30, every
+    link's games: a holodeck game too) - the arcade's: all of it played, up to 40% by how near while it only runs.
+  - Untried with the pad: the three games played; their sound levels; the films' sound in the room.
+  - Tests: --x=warp24,arcadeN (N 0 Akka Arrh, 1 I, Robot, 2 Polybius: played from frame 60), arclookN (0 to Akka / I,
+    Robot, 1 the north row, 2 Polybius), arcfilmN (+ arcprobe: its first 150 s).
+- Tests: --x=warp21 (Goat Up's column), warp22 (the corridor), warp23 (the holodeck), warp24 (the arcade); goat
   (Goat Up starts in a scripted run), holo0 / holo1 / holo2 / holo3 (Rescue / Gridrunner / TxK / Moose Life loaded at frame 400), holopause, holoturn, holoback, doorlook.

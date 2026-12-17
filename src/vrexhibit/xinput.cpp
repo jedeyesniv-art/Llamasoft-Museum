@@ -1,6 +1,9 @@
 // A VR game as an exhibit (see openvr_api.cpp): OUR xinput1_4.dll beside the game's copy - the game reads its pad
 // through XInput (GLFW loads the DLL by name: ours is found first), and the pad it gets is THE MUSEUM'S, from the
 // link's ticks (openvr_api.dll's BLC_VR_Pad). Pad 0 is always there; no real pad reaches the game.
+// A FLAT game of the same engine that never loads OpenVR (Akka Arrh, I, Robot - the arcade room, 2026-12-17): with the
+// museum in its environment (BLC_VR_EXHIBIT) this DLL loads our openvr_api.dll from beside itself, whose flat mode
+// (BLC_VR_FLAT=1) is then the exhibit - the picture off SwapBuffers, the link, the window off the screen, the pad.
 #include <windows.h>
 
 #include <cstdint>
@@ -64,3 +67,18 @@ __declspec(dllexport) DWORD WINAPI XInputGetKeystroke(DWORD, DWORD, void*) { ret
 __declspec(dllexport) DWORD WINAPI XInputGetAudioDeviceIds(DWORD, void*, UINT*, void*, UINT*) { return ERROR_DEVICE_NOT_CONNECTED; }
 
 }  // extern "C"
+
+BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, LPVOID) {
+  char v[16];
+  if (reason == DLL_PROCESS_ATTACH && GetEnvironmentVariableA("BLC_VR_EXHIBIT", v, sizeof v) > 0 &&
+      !GetModuleHandleA("openvr_api.dll")) {
+    static wchar_t path[MAX_PATH];
+    GetModuleFileNameW(self, path, MAX_PATH);
+    if (wchar_t* slash = wcsrchr(path, L'\\')) wcscpy(slash + 1, L"openvr_api.dll");
+    // (not under the loader's lock: a thread of its own)
+    if (HANDLE t = CreateThread(nullptr, 0, [](LPVOID p) -> DWORD { LoadLibraryW(static_cast<wchar_t*>(p)); return 0; },
+                                path, 0, nullptr))
+      CloseHandle(t);
+  }
+  return TRUE;
+}

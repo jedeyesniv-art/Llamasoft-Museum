@@ -1767,7 +1767,7 @@ func warp_places() -> Array:
 		["Goat Up VR: its column in the drum", room7.goat_at + room7.goat_out * 6.0, atan2(room7.goat_out.x, room7.goat_out.z), 0.1],   # (warp21)
 		["The corridor to the holodeck", Vector3(room8.cx, 0, room8.z0 - 1.0), 0.0, 0.0],   # (warp22)
 		["The holodeck", Vector3(room8.cx, 0, room8.z1 - 1.5), 0.0, 0.0],   # (warp23)
-		["Polybius's room", Vector3(room8.px0 + 1.0, 0, room8.pz), -PI / 2.0, -0.05],   # (warp24)
+		["The arcade (Akka Arrh, I, Robot, Polybius)", Vector3(room8.px0 + 1.0, 0, room8.pz), -PI / 2.0, -0.05],   # (warp24)
 	]
 
 

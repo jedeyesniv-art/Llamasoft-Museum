@@ -1,0 +1,636 @@
+# THE ARCADE (2026-12-17, owner: "akka and robot not being VR has thrown a wrench in my plans ... Maybe its room could
+# become a more general purpose arcade also hosting machines for Akka and Robot ... now three arcade machines in
+# there. we should have Akka and Robot directly in front of us when we enter that room, and then Polybius
+# conspicuously by itself to the right. We could have other arcade cabinets in here, some covered in a sheet, some
+# gutted and without a screen. The only working machines will be these three ... The cabs should have 16:9 screens.
+# Akka should have a trackball and two buttons, Robot and Poly just have one stick and two buttons on the cab. We can
+# make cabinet art out of the Steam art for them"). The room off the corridor to the holodeck (room8.gd builds the
+# room's shell and owns this node). A block-out: an art pass later.
+#
+# THE WORKING THREE - each its game's own flat picture on a 16:9 screen, through our VR stand-in's flat mode
+# (src/vrexhibit: the picture off SwapBuffers, the window off the screen, the museum's pad):
+#   Akka Arrh, I, Robot   flat games of Minotaur Arcade's engine (GLFW, OpenGL; no VR on the PC): our xinput1_4.dll
+#                         beside the museum's copy loads our openvr_api.dll, whose flat mode is the exhibit
+#                         (tools/vrexhibit/prepare.py akka_arrh / i_robot)
+#   Polybius              its own flat version (its launcher's "Normal" pressed by the stand-in, as the holodeck
+#                         spike's cabinet: takeover_stand.gd) - the museum's copy, Museum\vr\polybius
+# One runs at a time: the one the visitor stands at (started as they come near; the others show their marquee's art,
+# dimmed). A in front of it plays (the pad the game's, the view held on its screen); L3 / E steps back.
+# Their art: tools/museum/cab_art.py (from the games' Steam library art: Museum\art\cabs - never shipped).
+# THE CABINETS (owner 2026-12-17: "I've found some arcade machine assets we can use ... I have a polybius and I Robot
+# machine, and maybe we could adapt the generic arcade_machine.glb to be our Akka cab. I'd like to have the others as
+# nods to Jeff's history too and I have a plan for the Pong one so keep that accessible too. Place these instead of our
+# bad cabs, add the screens so they're as well placed as possible given the machine size"): the owner's downloaded
+# models (Sketchfab, CC BY 4.0 - their authors in res/credits.txt), made ready by tools/museum/cab_models.py ->
+# Museum\models\arcade\museum (pictures made smaller; the generic cabinet repainted as Akka Arrh's), loaded at run
+# time. MODELS: each one's front, height and screen, measured from front and side views of it (in its own units).
+# Akka Arrh's cabinet keeps no controls of its own (its two players' sticks and buttons hidden): a trackball and two
+# buttons of ours. Without the models: the block-outs. The others - Pong (by the doorway, free to walk up to), Defender,
+# Asteroids, rusty Japanese cabinets, two under dust sheets - are scenery.
+extends Node3D
+
+const Exhibit := preload("res://exhibit.gd")
+const ROOM_LAYER := 512
+const PIC := Vector2i(1280, 720)       # the games' pictures (16:9: the screens')
+const SCREEN := Vector2(0.62, 0.35)    # the screen (16:9), in the cabinet's face
+const NEAR := 2.6                      # a working cabinet starts with the visitor this near its front
+const REACH := 1.6                     # ... and is played from this near
+const SCREEN_SHADER := """shader_type spatial;
+render_mode unshaded;
+uniform sampler2D pic : source_color, filter_linear;
+uniform sampler2D idle : source_color, filter_linear;
+uniform float lit = 0.0;
+uniform float idle_k = 0.3;
+void fragment() {
+	vec2 uv = UV;
+	vec3 a = texture(idle, uv).rgb * idle_k;
+	vec3 b = texture(pic, uv).rgb;
+	ALBEDO = mix(a, b, lit);
+}
+"""
+
+# Each model: its file; its front's way in its own space; its height (m); its meshes hidden (by their materials'
+# names); its screen in its own space [the middle, up, the face's normal, the 16:9 screen's width, the black behind
+# it (w, h): the old picture covered]. The screen's place: from orthographic views of the model (front and side).
+const MODEL_DIR := "Museum/models/arcade/museum"
+const MODELS := {
+	"akka": {"file": "arcade_machine.glb", "front": "+z", "height": 1.85, "hide": ["palanque", "buttons"],
+		"screen": [Vector3(-0.14, 4.992, 0.11), Vector3(0, 0.828, -0.560), Vector3(0, 0.560, 0.828), 2.05, Vector2(2.24, 2.1)]},
+	"irobot": {"file": "i_robot_-_atari_arcade_machine.glb", "front": "+z", "height": 1.83, "hide": ["Robotron-CRT"],
+		"screen": [Vector3(-0.3035, 88.122, -134.76), Vector3(0, 0.9888, -0.1496), Vector3(0, 0.1496, 0.9888), 8.75, Vector2(8.9, 9.2)]},
+	"polybius": {"file": "polybius_arcade_cabinet.glb", "front": "+x", "height": 1.83, "hide": ["surfaceShader4SG"],
+		"screen": [Vector3(0.362, 0.414, 0), Vector3(-0.1045, 0.9945, 0), Vector3(0.9945, 0.1045, 0), 0.5, Vector2(0.66, 0.3)]},
+	"pong": {"file": "pong_arcade_cabin.glb", "front": "-x", "height": 1.7, "hide": []},
+	"defender": {"file": "defender_arcade.glb", "front": "+x", "height": 1.78, "hide": []},
+	"asteroids": {"file": "asteroids_arcade.glb", "front": "+x", "height": 1.8, "hide": []},
+	"rusty": {"file": "rusty_japanese_arcade.glb", "front": "+z", "height": 1.68, "hide": []},
+}
+const FRONTS := {"+z": 0.0, "-z": PI, "+x": -PI / 2.0, "-x": PI / 2.0}   # (the turn that brings it to +z)
+
+class Cab:
+	var id := ""
+	var title := ""
+	var at := Vector3.ZERO           # its foot (the middle of its base)
+	var yaw := 0.0                   # its front's way (the front: +z turned by yaw)
+	var controls := "stick"          # "stick" | "trackball"
+	var exhibit: Exhibit
+	var mat: ShaderMaterial
+	var lit := 0.0
+	var note := ""
+	var retry_at := 0.0
+	var screen := Transform3D()      # the screen's middle and way (its face +z), in the room
+	var screen_w := 0.62
+	var film: VideoStreamPlayer      # its attract mode's film, while the game isn't on (none: its marquee's art, dim)
+	var sound: AudioStreamPlayer3D   # ... and the film's sound, from its screen
+
+	func front() -> Vector3:
+		return Vector3(sin(yaw), 0, cos(yaw))
+
+var room8: Node3D
+var main: Node
+var root := ""
+var cabs: Array[Cab] = []
+var feet: Array = []                 # every cabinet's footprint [at, yaw, half its width, its front, its back]
+var played: Cab = null
+var near: Cab = null                 # the working cabinet the visitor is at (the one running)
+var lamps: Array[Light3D] = []
+var x0 := 0.0
+var x1 := 0.0
+var zs := 0.0
+var zn := 0.0
+var cloth: StandardMaterial3D
+var body: StandardMaterial3D
+
+
+func setup(r8: Node3D, ud: String, port: int, room_x0: float, room_mid_z: float, size: Vector3) -> void:
+	room8 = r8
+	main = r8.main
+	root = r8.root
+	x0 = room_x0
+	x1 = room_x0 + size.x
+	zs = room_mid_z - size.z / 2.0
+	zn = room_mid_z + size.z / 2.0
+	var t0 := Time.get_ticks_msec()
+	body = r8._mat(Color(0.035, 0.035, 0.04), 0.55)
+	cloth = r8._mat(Color(0.42, 0.41, 0.38), 1.0)
+	var pz := room_mid_z
+	# THE WORKING THREE: Akka Arrh and I, Robot ahead of the doorway, against the far (east) wall, side by side (Akka on
+	# the left); Polybius by itself to the right (south), turned toward the room - its own light.
+	var face_door := -PI / 2.0   # (facing -x: back toward the doorway; their backs to the wall)
+	_working("akka", "Akka Arrh", Vector3(x1, 0, pz - 0.5), face_door, "trackball", port, ud)
+	_working("irobot", "I, Robot", Vector3(x1, 0, pz + 0.5), face_door, "stick", port + 1, ud)
+	var poly_at := Vector3(x0 + 6.2, 0, zn - 1.3)
+	var aim := Vector3(x0 + 2.5, 0, pz) - poly_at
+	_working("polybius", "Polybius", poly_at, atan2(aim.x, aim.z), "stick", port + 2, ud, false)
+	# THE OTHERS: a row along the north wall (their backs to it; Pong first, by the doorway, nothing in front of it), two
+	# along the east wall north of Akka, two pushed out into the floor - the south half left empty round Polybius
+	var row := [["pong", 1.3, 0.0], ["defender", 2.6, 0.0], ["asteroids", 3.45, 0.0], ["rusty", 4.4, 0.05],
+			["sheet", 5.35, 0.0], ["rusty", 6.3, -0.04], ["sheet", 7.2, 0.0], ["defender", 8.05, 0.0]]
+	for r in row: _other(r[0], Vector3(x0 + r[1], 0, zs), r[2], true)
+	_other("sheet", Vector3(x1, 0, pz - 1.75), face_door, true)
+	_other("rusty", Vector3(x1, 0, pz - 2.75), face_door, true)
+	_other("sheet", Vector3(x0 + 3.6, 0, pz - 2.2), 0.5)
+	_other("asteroids", Vector3(x0 + 5.4, 0, pz - 2.6), -0.35)
+	# THE LIGHT: the room dark - a soft pool over Akka and I, Robot; Polybius in a cold spot of its own; a faint fill
+	var s := SpotLight3D.new()
+	s.light_color = Color(1.0, 0.9, 0.8)
+	s.spot_range = 7.0
+	s.spot_angle = 30.0
+	s.spot_angle_attenuation = 1.2
+	_lamp(s, 4.0)
+	s.look_at_from_position(Vector3(x1 - 2.2, size.y - 0.15, pz), Vector3(x1 - 0.6, 0.9, pz))
+	var p := SpotLight3D.new()
+	p.light_color = Color(0.8, 1.0, 0.88)
+	p.spot_range = 7.0
+	p.spot_angle = 14.0
+	p.spot_angle_attenuation = 0.9
+	p.light_volumetric_fog_energy = 1.5
+	_lamp(p, 5.0)
+	p.look_at_from_position(poly_at + Vector3(0.3, size.y - 0.1, -0.4), poly_at + Vector3(0, 0.9, 0))
+	var f := OmniLight3D.new()
+	f.light_color = Color(0.6, 0.65, 0.8)
+	f.omni_range = 9.0
+	f.omni_attenuation = 1.5
+	f.position = Vector3((x0 + x1) / 2.0, size.y - 0.4, zs + 3.0)
+	_lamp(f, 0.8)
+	# (the north row: a dim wash along it - Pong, by the doorway, a little brighter)
+	for wx in [x0 + 1.3, x0 + 4.4, x0 + 7.2]:
+		var w := SpotLight3D.new()
+		w.light_color = Color(0.85, 0.82, 0.95)
+		w.spot_range = 5.0
+		w.spot_angle = 32.0
+		w.spot_angle_attenuation = 1.4
+		_lamp(w, 2.2 if wx < x0 + 2.0 else 1.2)
+		w.look_at_from_position(Vector3(wx, size.y - 0.15, zs + 1.6), Vector3(wx, 0.9, zs + 0.3))
+	print("arcade: the cabinets in %d ms%s" % [Time.get_ticks_msec() - t0, "" if _missing.is_empty() else
+			" - no models (block-outs instead): %s - python -I tools/museum/cab_models.py" % ", ".join(_missing)])
+
+
+func _lamp(l: Light3D, energy: float) -> void:
+	l.light_energy = energy
+	add_child(l)
+	lamps.append(l)
+
+
+func _box(parent: Node3D, size: Vector3, at: Vector3, mat: Material, tilt := 0.0) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	var b := BoxMesh.new()
+	b.size = size
+	m.mesh = b
+	m.material_override = mat
+	m.position = at
+	m.rotation.x = tilt
+	m.layers = ROOM_LAYER
+	parent.add_child(m)
+	return m
+
+
+func _quad(parent: Node3D, size: Vector2, at: Vector3, mat: Material, yaw := 0.0, tilt := 0.0) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = size
+	m.mesh = q
+	m.material_override = mat
+	m.position = at
+	m.rotation = Vector3(tilt, yaw, 0)
+	m.layers = ROOM_LAYER
+	parent.add_child(m)
+	return m
+
+
+func _art(file: String, energy := 0.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	var path := root.path_join("Museum/art/cabs").path_join(file)
+	if FileAccess.file_exists(path):
+		var img := Image.load_from_file(path)
+		if img != null: m.albedo_texture = ImageTexture.create_from_image(img)
+	else:
+		m.albedo_color = Color(0.2, 0.2, 0.22)
+	m.roughness = 0.6
+	if energy > 0.0:   # (lit from inside: the marquee - its own picture at this brightness, not the room's light)
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.albedo_color = Color(energy, energy, energy)
+	return m
+
+
+# A model, its foot (the middle of its base) at `at`, its front +z turned by yaw - or with `to_wall`, `at` is on the
+# wall behind it (its back to the wall). Returns {rig, inner (the model's own space -> the rig's), k (its scale), size
+# (its box, in metres)}; no rig's "inner" without the model (the block-out instead).
+var _missing := PackedStringArray()
+func _model(id: String, at: Vector3, yaw: float, to_wall := false) -> Dictionary:
+	var spec: Dictionary = MODELS[id]
+	var rig := Node3D.new()
+	rig.rotation.y = yaw
+	add_child(rig)
+	var path := root.path_join(MODEL_DIR).path_join(spec.file)
+	var doc := GLTFDocument.new()
+	var st := GLTFState.new()
+	if not FileAccess.file_exists(path) or doc.append_from_file(path, st) != OK:
+		if not _missing.has(spec.file): _missing.append(spec.file)
+		var size := Vector3(0.7, 1.9, 0.78)
+		rig.position = at + Vector3(sin(yaw), 0, cos(yaw)) * (size.z / 2.0 if to_wall else 0.0)
+		return {"rig": rig, "size": size}
+	var scene: Node3D = doc.generate_scene(st)
+	var inner := Node3D.new()
+	rig.add_child(inner)
+	inner.add_child(scene)
+	var turn := Basis(Vector3.UP, FRONTS[spec.front])
+	var box := AABB()
+	var first := true
+	var mips := {}
+	for n in scene.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		mi.layers = ROOM_LAYER
+		var hide := false
+		for k in mi.mesh.get_surface_count():
+			var m := mi.get_active_material(k)
+			if m != null and (spec.hide as Array).has(m.resource_name): hide = true
+			if m is BaseMaterial3D: _mipmaps(m, mips)
+		if hide:
+			mi.visible = false
+			continue
+		var t := Transform3D(turn) * _within(mi, scene)
+		var b := t * mi.get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+	var k: float = spec.height / box.size.y
+	inner.transform = Transform3D(turn.scaled(Vector3(k, k, k)),
+			-Vector3(box.get_center().x, box.position.y, box.get_center().z) * k)
+	var size := box.size * k
+	rig.position = at + Vector3(sin(yaw), 0, cos(yaw)) * (size.z / 2.0 + 0.04 if to_wall else 0.0)
+	return {"rig": rig, "inner": inner, "k": k, "size": size}
+
+
+# (a node's transform within the model, before it is in the tree)
+func _within(n: Node3D, top: Node) -> Transform3D:
+	var t := Transform3D()
+	var c: Node = n
+	while c != null and c != top.get_parent():
+		if c is Node3D: t = (c as Node3D).transform * t
+		c = c.get_parent()
+	return t
+
+
+# (pictures loaded at run time have no mipmaps: shimmering at a distance - made once per picture)
+func _mipmaps(m: BaseMaterial3D, done: Dictionary) -> void:
+	for i in BaseMaterial3D.TEXTURE_MAX:
+		var t := m.get_texture(i)
+		if t == null or not (t is ImageTexture): continue
+		if done.has(t):
+			m.set_texture(i, done[t])
+			continue
+		var img := t.get_image()
+		if img == null: continue
+		if not img.has_mipmaps():
+			if img.is_compressed(): img.decompress()
+			img.generate_mipmaps()
+		var nt := ImageTexture.create_from_image(img)
+		done[t] = nt
+		m.set_texture(i, nt)
+
+
+func _foot_of(rig: Node3D, size: Vector3) -> void:
+	feet.append([rig.position, rig.rotation.y, size.x / 2.0, size.z / 2.0, size.z / 2.0])
+
+
+func _working(id: String, title: String, at: Vector3, yaw: float, controls: String, port: int, ud: String,
+		to_wall := true) -> void:
+	var c := Cab.new()
+	c.id = id
+	c.title = title
+	c.controls = controls
+	var md := _model(id, at, yaw, to_wall)
+	var rig: Node3D = md.rig
+	c.at = rig.position
+	c.yaw = yaw
+	_foot_of(rig, md.size)
+	# the screen (16:9) where the cabinet's own was: its old picture covered in black
+	var mid := Vector3(0, 1.37, 0.085)
+	var up := Vector3(0, cos(deg_to_rad(10.0)), -sin(deg_to_rad(10.0)))
+	var face := Vector3(0, sin(deg_to_rad(10.0)), cos(deg_to_rad(10.0)))
+	var w := 0.62
+	var back := Vector2(0.68, 0.41)
+	if md.has("inner"):
+		var inner: Node3D = md.inner
+		var k: float = md.k
+		var sc: Array = MODELS[id].screen
+		mid = inner.transform * (sc[0] as Vector3)
+		up = (inner.basis * (sc[1] as Vector3)).normalized()
+		face = (inner.basis * (sc[2] as Vector3)).normalized()
+		w = sc[3] * k
+		back = (sc[4] as Vector2) * k
+	else:
+		_blockout(rig, controls)
+	var right := up.cross(face).normalized()
+	var at_face := Transform3D(Basis(right, up, face), mid)
+	var holder := Node3D.new()
+	holder.transform = at_face
+	rig.add_child(holder)
+	_quad(holder, back, Vector3(0, 0, 0.003), room8._mat(Color(0.004, 0.004, 0.005), 0.35))
+	c.mat = ShaderMaterial.new()
+	var sh := Shader.new()
+	sh.code = SCREEN_SHADER
+	c.mat.shader = sh
+	var idle: StandardMaterial3D = _art(id + "_marquee.png")
+	if idle.albedo_texture != null: c.mat.set_shader_parameter("idle", idle.albedo_texture)
+	_quad(holder, Vector2(w, w * 9.0 / 16.0), Vector3(0, 0, 0.006), c.mat)
+	c.screen = Transform3D(rig.basis, rig.position) * at_face
+	c.screen_w = w
+	_film(c)
+	if controls == "trackball" and md.has("inner"):   # (Akka Arrh's: on its cabinet's panel, in its own units)
+		var inner: Node3D = md.inner
+		_controls(rig, inner.transform * Vector3(-0.45, 4.13, 1.15), inner.transform * Vector3(0.3, 4.12, 1.2), controls)
+	c.exhibit = Exhibit.new(id + "_arcade", port, ud.path_join("arcade_" + id))
+	c.exhibit.asleep = true
+	c.exhibit.start_fn = _start.bind(c)
+	var dir := _dir(c)
+	if not FileAccess.file_exists(dir.path_join(_exe(c))):
+		c.note = "no copy of the game: python -I tools/vrexhibit/prepare.py " + {"akka": "akka_arrh", "irobot": "i_robot", "polybius": "polybius"}[id]
+	cabs.append(c)
+
+
+# THE ATTRACT FILMS (owner 2026-12-17: "Let's also make a video for them to play as an attract mode so it's lively
+# when we go in, with sound too"): Museum\loops\arcade_<id>.ogv + .wav (tools/museum/film_arcade.py: the game's own
+# attract mode, its pictures and its sound recorded together) - on the screen while the visitor is in the room and the
+# game's own picture isn't (the film fades into the game's as it comes), its sound from the screen; the film and the
+# sound started together each time round (no drift between them).
+const FILM_DB := -7.0
+func _film(c: Cab) -> void:
+	var file := root.path_join("Museum/loops/arcade_%s" % c.id)
+	if not FileAccess.file_exists(file + ".ogv"): return
+	c.film = VideoStreamPlayer.new()
+	var vs := VideoStreamTheora.new()
+	vs.file = file + ".ogv"
+	c.film.stream = vs
+	c.film.volume_db = -80.0
+	c.film.visible = false
+	add_child(c.film)
+	if FileAccess.file_exists(file + ".wav"):
+		c.sound = AudioStreamPlayer3D.new()
+		c.sound.stream = AudioStreamWAV.load_from_file(file + ".wav")
+		c.sound.position = c.screen.origin
+		c.sound.unit_size = 2.0
+		c.sound.max_distance = 14.0
+		c.sound.attenuation_filter_cutoff_hz = 20500.0
+		c.sound.volume_db = FILM_DB
+		add_child(c.sound)
+	c.film.finished.connect(func() -> void:   # (round again: both from the start)
+		c.film.play()
+		if c.sound != null: c.sound.play())
+
+
+func _film_update(c: Cab, in_room: bool) -> void:
+	if c.film == null: return
+	if in_room and c.lit < 0.999:
+		if not c.film.is_playing():
+			c.film.play()
+			if c.sound != null: c.sound.play()
+			c.mat.set_shader_parameter("idle", c.film.get_video_texture())
+			c.mat.set_shader_parameter("idle_k", 0.95)
+		if c.film.paused:
+			c.film.paused = false
+			if c.sound != null: c.sound.stream_paused = false
+		if c.sound != null:   # (quieter as the game's own picture comes, and while another is played)
+			var k := (1.0 - c.lit) * (0.35 if played != null and played != c else 1.0)
+			c.sound.volume_db = FILM_DB + linear_to_db(maxf(k, 0.001))
+	elif c.film.is_playing() and not c.film.paused:
+		c.film.paused = true
+		if c.sound != null: c.sound.stream_paused = true
+
+
+# A trackball (or a stick) at `main_at`, two buttons from `buttons_at` (to its right), on a panel.
+func _controls(rig: Node3D, main_at: Vector3, buttons_at: Vector3, controls: String) -> void:
+	var red: StandardMaterial3D = room8._mat(Color(0.75, 0.08, 0.06), 0.35)
+	var yellow: StandardMaterial3D = room8._mat(Color(0.85, 0.7, 0.1), 0.35)
+	if controls == "trackball":
+		var ball := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.04
+		sm.height = 0.08
+		ball.mesh = sm
+		ball.material_override = room8._mat(Color(0.15, 0.2, 0.55), 0.15, 0.2)
+		ball.position = main_at + Vector3(0, 0.012, 0)
+		ball.layers = ROOM_LAYER
+		rig.add_child(ball)
+	else:
+		_box(rig, Vector3(0.016, 0.09, 0.016), main_at + Vector3(0, 0.045, 0), room8._mat(Color(0.6, 0.6, 0.62), 0.3, 0.8))
+		var knob := MeshInstance3D.new()
+		var km := SphereMesh.new()
+		km.radius = 0.024
+		km.height = 0.048
+		knob.mesh = km
+		knob.material_override = red
+		knob.position = main_at + Vector3(0, 0.1, 0)
+		knob.layers = ROOM_LAYER
+		rig.add_child(knob)
+	for b in [[0.0, red], [0.09, yellow]]:
+		var btn := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.022
+		cm.bottom_radius = 0.022
+		cm.height = 0.02
+		btn.mesh = cm
+		btn.material_override = b[1]
+		btn.position = buttons_at + Vector3(b[0], 0.006, 0)
+		btn.layers = ROOM_LAYER
+		rig.add_child(btn)
+
+
+# (the block-out cabinet, with no model: its body, its panel and controls, its marquee and sides)
+func _blockout(rig: Node3D, controls: String) -> void:
+	_box(rig, Vector3(0.7, 0.95, 0.72), Vector3(0, 0.475, -0.06), body)
+	_box(rig, Vector3(0.7, 0.8, 0.5), Vector3(0, 1.35, -0.17), body)
+	_box(rig, Vector3(0.7, 0.26, 0.52), Vector3(0, 1.88, -0.12), body)
+	_box(rig, Vector3(0.7, 0.06, 0.34), Vector3(0, 0.98, 0.22), body)
+	_controls(rig, Vector3(-0.1, 1.02, 0.22), Vector3(0.08, 1.02, 0.24), controls)
+
+
+func _other(kind: String, at: Vector3, yaw: float, to_wall := false) -> void:
+	if kind == "sheet":   # (under a dust sheet: the shape softened, the cloth hanging to the floor)
+		var rig := Node3D.new()
+		rig.rotation.y = yaw
+		rig.position = at + Vector3(sin(yaw), 0, cos(yaw)) * (0.45 if to_wall else 0.0)
+		add_child(rig)
+		_box(rig, Vector3(0.76, 1.02, 0.8), Vector3(0, 0.51, -0.05), cloth)
+		_box(rig, Vector3(0.76, 0.95, 0.6), Vector3(0, 1.45, -0.13), cloth, deg_to_rad(-6.0))
+		_box(rig, Vector3(0.8, 0.06, 0.66), Vector3(0, 1.95, -0.1), cloth, deg_to_rad(4.0))
+		_foot_of(rig, Vector3(0.8, 2.0, 0.9))
+		return
+	var md := _model(kind, at, yaw, to_wall)
+	if not md.has("inner"):
+		_box(md.rig, Vector3(0.7, 1.9, 0.75), Vector3(0, 0.95, 0), body)
+	_foot_of(md.rig, md.size)
+
+
+func _dir(c: Cab) -> String:
+	return root.path_join("Museum/vr").path_join({"akka": "akka_arrh", "irobot": "i_robot", "polybius": "polybius"}[c.id])
+
+
+func _exe(c: Cab) -> String:
+	return {"akka": "Project-A.exe", "irobot": "Project-I.exe", "polybius": "Polybius.exe"}[c.id]
+
+
+# The game started: its copy's own folder, the museum in its environment (the stand-in's flat mode).
+func _start(c: Cab) -> void:
+	if c.note != "": return
+	var dir := _dir(c).replace("/", "\\")
+	DirAccess.make_dir_recursive_absolute(c.exhibit.userdata)
+	OS.set_environment("BLC_VR_EXHIBIT", str(c.exhibit.port))
+	OS.set_environment("BLC_VR_VIEW", "%d,%d,60" % [PIC.x, PIC.y])
+	OS.set_environment("BLC_VR_LOG", c.exhibit.userdata.path_join("vrexhibit.log").replace("/", "\\"))
+	OS.set_environment("BLC_VR_HIDE", "1")
+	OS.set_environment("BLC_VR_FLAT", "2")   # (the game's own size kept, its picture scaled: they draw at the screen's)
+	var a := PackedStringArray(["/c", "start", "", "/d", dir, dir.path_join(_exe(c))])
+	if c.id == "polybius": a.append_array(PackedStringArray(["-mode", "1"]))
+	OS.create_process("cmd.exe", a)
+
+
+# ------------------------------------------------------------------------------------------------- the visitor
+
+func inside(p: Vector3) -> bool:
+	return p.x > x0 and p.x < x1 and p.z > zs and p.z < zn
+
+
+# Cabinets in the way (the working ones and the others).
+func blocked(p: Vector3) -> bool:
+	for f in feet:
+		var d := Basis(Vector3.UP, -(f[1] as float)) * (p - (f[0] as Vector3))
+		if absf(d.x) < f[2] + 0.25 and d.z > -(f[4] as float) - 0.25 and d.z < f[3] + 0.25: return true
+	return false
+
+
+# The working cabinet in front of the visitor, within `reach` (null: none).
+func _at(p: Vector3, reach: float) -> Cab:
+	var best: Cab = null
+	var best_d := reach
+	for c in cabs:
+		var v := p - c.at
+		v.y = 0.0
+		if v.dot(c.front()) < 0.2: continue   # (in front of it, not behind or beside)
+		if v.length() < best_d:
+			best_d = v.length()
+			best = c
+	return best
+
+
+func busy() -> bool:
+	return played != null
+
+
+# Played: the eye on the screen's own axis, as far out as fills FILL of the view's height with it, looking at it.
+const FILL := 0.8
+func pose() -> Array:
+	var c := played
+	var n := c.screen.basis.z
+	var h := c.screen_w * 9.0 / 16.0
+	var d := h / 2.0 / tan(deg_to_rad(main.camera.fov) / 2.0) / FILL
+	return [c.screen.origin + n * d, atan2(n.x, n.z), -asin(clampf(n.y, -1.0, 1.0))]
+
+
+func use(p: Vector3) -> bool:
+	if played != null: return false
+	var c := _at(p, REACH)
+	if c == null: return false
+	if c.note != "":
+		room8._say(c.title + ": " + c.note)
+		return true
+	played = c
+	return true
+
+
+func step_back() -> void:
+	played = null
+
+
+func prompt(p: Vector3) -> String:
+	if played != null:
+		return played.title + ("" if played.exhibit.taken > 0 else ": starting...") + "      Click the left stick (E): step back"
+	var c := _at(p, REACH)
+	if c == null: return ""
+	if c.note != "": return c.title + "      " + c.note
+	return c.title + "      A (E, or a click): play"
+
+
+func update(delta: float, p: Vector3, pad: Array, here: bool) -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	var in_room := here and inside(p)
+	if not in_room: played = null
+	if played != null: near = played
+	elif in_room:
+		var c := _at(p, NEAR)
+		if c != null: near = c   # (kept running as the visitor steps back, until another is come to)
+	else:
+		near = null
+	for c in cabs:
+		var want := c == near and c.note == "" and now >= c.retry_at
+		if want and c.exhibit.asleep: c.exhibit.wake()
+		elif not want and not c.exhibit.asleep: c.exhibit.sleep()   # (the link gone: the game closes itself)
+		if not c.exhibit.asleep:
+			c.exhibit.poll()
+			if c.exhibit.lost:   # (it went by itself: tried again in a while)
+				c.exhibit.lost = false
+				c.exhibit.sleep()
+				c.retry_at = now + 10.0
+				if played == c: played = null
+			elif c.exhibit.connected:
+				var mine := played == c
+				c.exhibit.send_tick(pad[0] & ~(1 << 7) if mine else 0, pad[1] if mine else [0, 0, 0, 0, 0, 0], mine,
+						maxf(60.0, DisplayServer.screen_get_refresh_rate()))
+				c.exhibit.take(true)
+				if c.exhibit.taken > 0: c.mat.set_shader_parameter("pic", c.exhibit.picture)
+		c.lit = move_toward(c.lit, 1.0 if not c.exhibit.asleep and c.exhibit.taken > 0 else 0.0, delta / 0.6)
+		c.mat.set_shader_parameter("lit", c.lit)
+		# (the game's own sound: all of it played; a little, by how near, while it only runs - the stand-in sets it)
+		var d := Vector2(p.x - c.at.x, p.z - c.at.z).length()
+		c.exhibit.volume = 255 if played == c else int(255.0 * 0.4 * clampf((NEAR + 1.0 - d) / (NEAR + 1.0), 0.0, 1.0))
+		_film_update(c, in_room)
+
+
+# THE FILMS (--x=arcfilmN, tools/museum/film_arcade.ps1): the visitor by cabinet N (not playing: its attract mode
+# runs), its pictures saved FILM_FPS a second by the clock (each slot the newest picture: in step with the sound
+# recorded beside it) for FILM_SECONDS from its first picture -> Museum\film\arcade_<id>\film_NNNN.jpg, start.txt
+# (the wall clock of slot 0, ms), done.txt.
+const FILM_FPS := 30
+# (each game's stretch of its attract mode, s from its first picture [from, how long] - where it plays by itself, with
+# its sound: Akka Arrh's menu and score tables are silent, its demo from 84 s; I, Robot's title, its level and its
+# demo; Polybius's title and its music; --x=arcprobe: the first 150 s, to see)
+const FILM_WINDOW := {"akka": [84.0, 45.0], "irobot": [76.0, 48.0], "polybius": [20.0, 40.0]}
+var film_cab: Cab = null
+var film_t0 := 0.0
+var film_slot := 0
+var film_dir := ""
+func film_tick(n: int) -> void:
+	var c := cabs[n]
+	if film_cab == null:
+		film_cab = c
+		film_dir = root.path_join("Museum/film/arcade_" + c.id)
+		DirAccess.make_dir_recursive_absolute(film_dir)
+		for f in DirAccess.get_files_at(film_dir): DirAccess.remove_absolute(film_dir.path_join(f))
+	if film_t0 == 0.0: main.player_pos = c.at + c.front() * 1.3   # (held there: the warp puts the visitor at the door)
+	if film_slot < 0 or c.exhibit.asleep or c.exhibit.taken == 0: return
+	var now := Time.get_unix_time_from_system()
+	var win: Array = [0.0, 150.0] if main.tries.has("arcprobe") else FILM_WINDOW[c.id]
+	if film_t0 == 0.0:
+		film_t0 = now + win[0]
+		FileAccess.open(film_dir.path_join("start.txt"), FileAccess.WRITE).store_string("%d\n" % int(film_t0 * 1000.0))
+		print("arcfilm: %s - its first picture: %d s of it, from %d s" % [c.title, win[1], win[0]])
+	var total := int(win[1] * FILM_FPS)
+	while film_slot < total and now >= film_t0 + float(film_slot) / FILM_FPS:
+		c.exhibit.picture_image.save_jpg(film_dir.path_join("film_%05d.jpg" % film_slot), 0.92)
+		film_slot += 1
+		if film_slot % 300 == 0: print("arcfilm: %d of %d" % [film_slot, total])
+	if film_slot >= total:
+		FileAccess.open(film_dir.path_join("done.txt"), FileAccess.WRITE).store_string("done\n")
+		film_slot = -1
+
+
+func close() -> void:
+	for c in cabs: c.exhibit.close()
+
+
+func state_text() -> String:
+	var t := PackedStringArray()
+	for c in cabs:
+		t.append("%s %s" % [c.title, c.note if c.note != "" else ("off" if c.exhibit.asleep else "%d pictures%s" % [c.exhibit.taken, " (played)" if played == c else ""])])
+		if c.film != null: t[t.size() - 1] += " [film %s%s]" % ["playing" if c.film.is_playing() and not c.film.paused else "paused", ", sound %.0f dB" % c.sound.volume_db if c.sound != null and c.sound.playing else ""]
+	return "arcade: " + ",  ".join(t)
