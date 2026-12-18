@@ -1,7 +1,7 @@
 # THE POCKET PC (owner 2026-12-18: "we could make the Pocket PC model we have into a third handheld device. GR++
 # could do a trick where it expands to widescreen when playing it"): the third thing carried, with the iPad
 # (ipad_carry.gd) and the Vita (vita.gd) - the handhelds' table on the void's landing (room6.gd) is its place; A
-# looking at it there picks it up, and it is the visitor's from then on (the inventory: Y brings it out walking).
+# looking at it there picks it up, and it is the visitor's from then on (the inventory: RB / LB walking go round).
 # ITS HOME SCREEN lists its three games - Deflex and Hover Bovver 2 (pcvm: our ptc.dll in their folders, as the
 # launcher sets them up - build\userdata\<id>) and Gridrunner++ (grpp_enhanced.exe, Frogacuda's enhanced port: patch
 # 0004's museum link): stick / d-pad picks, A starts. In a game the pad is the game's but X (home), the left
@@ -82,7 +82,7 @@ func setup(main_: Node, home_: Node, root_: String, ud: String, port: int, at: V
 	home = home_
 	root = root_
 	room_layer = home.VIS
-	rest = Transform3D(Basis(Vector3.UP, yaw), at)
+	rest = Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * home.HAND_SCALE), at)   # (bigger on the table: room6.gd)
 	for i in GAMES.size():
 		var ex := Exhibit.new(IDS[i], port + i, ud.path_join("pocketpc_" + IDS[i]))
 		ex.program = GAMES[i][2]
@@ -382,8 +382,10 @@ func update(delta: float, pad: Array, hz: float) -> void:
 	if game < 0 and its:   # the home screen: stick / d-pad picks, A starts, B away
 		var axes: Array = pad[1]
 		var dir := 0
-		if (buttons & (1 << 11)) != 0 or float(axes[1]) < -0.6: dir = -1
-		elif (buttons & (1 << 12)) != 0 or float(axes[1]) > 0.6: dir = 1
+		# (the axes come as the link's, -32767 .. 32767: read as -1 .. 1 any drift of the stick held the pick, and the
+		# d-pad's presses were never seen - owner 2026-12-18: "the dpad does not work on the menu")
+		if (buttons & (1 << 11)) != 0 or int(axes[1]) < -20000: dir = -1
+		elif (buttons & (1 << 12)) != 0 or int(axes[1]) > 20000: dir = 1
 		if dir != 0 and stick_was == 0:
 			sel = posmod(sel + dir, GAMES.size())
 			_home_pick()

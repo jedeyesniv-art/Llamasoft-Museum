@@ -1,8 +1,10 @@
 # THE INVENTORY (owner 2026-12-17; the Pocket PC 2026-12-18): what the visitor carries - the three handhelds, each
 # once it has been picked up off the handhelds' table on the void's landing (room6.gd): the Pocket PC (pocketpc.gd),
-# the iPad (ipad_carry.gd), the Vita for TxK (vita.gd). Walking, Y brings the Pocket PC into the hands, RB the iPad,
-# LB the Vita (take()); I on the keyboard goes round: Pocket PC, iPad, Vita, empty. What is carried but not in the
-# hands shows as a small icon in the screen's bottom right corner.
+# the iPad (ipad_carry.gd), the Vita for TxK (vita.gd). THE SAME FOR ALL THREE (owner 2026-12-18: "let's make how we
+# deal with the handhelds more consistent"): in the hands, L3 puts it away; walking, RB brings out the next one
+# carried and LB the one before (step(): from the one last in the hands; none yet, RB the first, LB the last); I on
+# the keyboard goes round: Pocket PC, iPad, Vita, empty. What is carried but not in the hands shows as a small icon
+# in the screen's bottom right corner.
 #
 # An item is the node that owns it; it has
 #   inv_take_out() -> bool   into the hands where the visitor stands (false: not now)
@@ -15,6 +17,7 @@ extends Control
 const ORDER := ["pocketpc", "ipad", "vita"]   # (as they came: 2002, 2011, 2014)
 var items: Array = []                # the items carried, in ORDER
 var current := -1                    # the one in the hands (-1: none)
+var last := -1                       # the one last in the hands (RB / LB go on from it)
 
 
 func _ready() -> void:
@@ -32,6 +35,7 @@ func carry(item: Object) -> void:
 		items.insert(i, item)
 	if current >= 0 and items[current] != item: items[current].inv_put_away()   # (another one in the hands: away first)
 	current = i
+	last = i
 	queue_redraw()
 
 
@@ -42,6 +46,7 @@ func drop(item: Object) -> void:
 	items.remove_at(i)
 	if current == i: current = -1
 	elif current > i: current -= 1
+	last = -1
 	queue_redraw()
 
 
@@ -49,6 +54,7 @@ func drop(item: Object) -> void:
 func put_away(item: Object) -> void:
 	if current >= 0 and items[current] == item:
 		item.inv_put_away()
+		last = current
 		current = -1
 		queue_redraw()
 
@@ -63,13 +69,34 @@ func cycle() -> bool:
 	while i < items.size():
 		if items[i].inv_take_out():
 			current = i
+			last = i
 			break
 		i += 1
 	queue_redraw()
 	return true
 
 
-# LB / RB walking (owner 2026-12-17): that one into the hands (the one there put away first). False: not carried, or
+# RB (dir 1) / LB (-1) walking: the next one carried into the hands (the one there put away first), from the one last
+# in the hands, round and round. False: nothing carried.
+func step(dir: int) -> bool:
+	if items.is_empty(): return false
+	var from := current if current >= 0 else last
+	if current >= 0:
+		items[current].inv_put_away()
+		current = -1
+	var n := items.size()
+	var i := posmod(from + dir, n) if from >= 0 else (0 if dir > 0 else n - 1)
+	for k in n:   # (one that can't come out now: the next)
+		if items[i].inv_take_out():
+			current = i
+			last = i
+			break
+		i = posmod(i + dir, n)
+	queue_redraw()
+	return true
+
+
+# That one into the hands (tests; owner 2026-12-17 had LB / RB each bring one) (the one there put away first). False: not carried, or
 # already in the hands.
 func take(icon: String) -> bool:
 	for i in items.size():
@@ -77,7 +104,9 @@ func take(icon: String) -> bool:
 		if i == current: return false
 		if current >= 0: items[current].inv_put_away()
 		current = -1
-		if items[i].inv_take_out(): current = i
+		if items[i].inv_take_out():
+			current = i
+			last = i
 		queue_redraw()
 		return true
 	return false

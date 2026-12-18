@@ -7,14 +7,23 @@
 #                      there and carried from then on; "Between the consoles" boards and the NUON player beside it.
 #   THE LIVING ROOM    south down a catwalk: Space Giraffe's room without its walls - the Xbox 360 under a 16:9 TV, the
 #                      armchair, a cushion nearer the screen - Neon its wallpaper, as it was the 360's.
-#   THE FAR SHORE      east from the living room down a second catwalk: Gridrunner Revolution before its curved video
-#                      wall (room7.gd), and through it the Tower.
-# Space Giraffe is the Steam game (app 27800) and our helper's museum mode (src/tempest/sg/d3d9_proxy.cpp, SG_MUSEUM).
-# IT STARTS ONLY WHEN PLAYED (as the Tempest Zone's games): till then the TV plays its film (Museum\loops\
-# space_giraffe.ogv); A starts it (Steam: a few seconds), and it is played once its pictures come; it stops when the
-# living room is left. A scripted run (--quit-after) starts it only with --x=sg (a Steam game on the owner's screen:
-# ask first). Played, Neon spills out of the screen all round - Space Giraffe's colours of the moment; L3 and it's
-# sucked back into the TV (GROW seconds).
+#   THE TOWER          east from the living room down a second catwalk: its door (room7.gd).
+# THE TWO GAMES ON THE ONE SCREEN (owner 2026-12-18: "move GRR to the same screen as SG - when the screen starts it can
+# have two icons on them, we could use the windows icons for SG and GRR. When we play the screen, left or right could
+# highlight an icon to play it. In play, L3 will move focus away from the game. After 10 seconds leaving the game
+# running, quit back to the icons to choose a game. A double tap of L3 could quit the game right away"): the TV shows
+# both games' Windows icons (the launcher's, art/panels/icons) over Space Giraffe's film, dimmed. A in the living room
+# takes the screen: left / right pick, A starts the one picked (a Steam game: a few seconds), and it is played once
+# its pictures come; B or L3 gives the screen back. Played, L3 steps back - the game left running LEAVE_KEEP s (A in
+# the room: back in it), then closed and the icons back; L3 twice within DOUBLE_TAP s: closed at once. Leaving the
+# living room closes it too.
+# Space Giraffe: the Steam game (app 27800) and our helper's museum mode (src/tempest/sg/d3d9_proxy.cpp, SG_MUSEUM).
+# Gridrunner Revolution: the Steam game (app 27810) and the Gridrunner Collection's helper in its museum mode
+# (src/gridrunner/grrev/d3d9_proxy.cpp, GRREV_MUSEUM). A scripted run (--quit-after) starts them only with --x=sg /
+# --x=grr (a Steam game on the owner's screen: ask first). Played, Neon spills out of the screen all round - the
+# game's colours of the moment; L3 and it's sucked back into the TV (GROW seconds). THE SCREEN OVER NEON (owner
+# 2026-12-18: "when ... changing camera angles, Neon can display over the screen"): played, the TV's picture is drawn
+# last of all, no depth test, never see-through (TV_SHADER's over copy).
 #
 # One Neon (neon.exe --neon_cloud, neon_cloud.gd): the void's (dark, tinted, throbbing) and the played one (round the
 # visitor's eye) are the same program, moved. Neon listens to the PC: played, it hears Space Giraffe.
@@ -28,12 +37,13 @@
 # THE VOID'S MUSIC (owner 2026-12-17): TxK's menu theme (the TxK PC beta's TAM.ogg), a little reverb; Neon hears the
 # PC, so it moves to it. Quiet while anything is played here (its own sound).
 # Tests: --x=warp15 (the landing), warp16 (the living room), warp20 (its armchair), voidwalk, neonpad, neonfront,
-# nomusic, noneon, sofa, sg, sgplay, neonplay, allard.
+# nomusic, noneon, sofa, sg, sgplay, grr, grrplay, grrgo, grrlevelN, grrpics, tvmenu, neonplay, allard.
 extends Node3D
 
 const Exhibit := preload("res://exhibit.gd")
 const NeonCloud := preload("res://neon_cloud.gd")
 const Look := preload("res://look.gd")
+const Ui := preload("res://ui.gd")
 
 const LAYER := 16                     # render layer 5, as a mask (room5.gd's)
 const ROOM_LAYER := 512               # render layer 10: the back half's own (the lamps' reach)
@@ -49,7 +59,7 @@ const REV := 8                        # (room7.gd's part: the far shore, the Tow
 const WALL := 0.2
 const DOOR := Vector2(1.4, 2.2)
 const SIDE_DOOR := 3.0                # the catwalk east to the far shore: this far in from the living room's north edge
-const SHORE_GAP := 7.0                # ... and this long
+const SHORE_GAP := 10.0               # ... and this long (to the Tower's door)
 const CAT_L := 14.0                   # the catwalk from the landing to the living room: long, wide, its rails' height
 const CAT_W := 1.6
 const RAIL_H := 1.05
@@ -72,6 +82,21 @@ const HAND_SHOWN := 3                 # ... and with a handheld in the hands (TH
 const HAND_EVERY := 4                 # ... Neon ticked one frame in this many
 const PLAY_BRIGHT := 0.3              # (over the walls every layer adds: 1.0 blew out to magenta and white)
 const SG_APP := "27800"
+const GRR_APP := "27810"
+# THE TWO GAMES ON THE ONE SCREEN: [its name, what and when, its icon]
+const GAMES := [["SPACE GIRAFFE", "Xbox 360, 2007", "art/panels/icons/sg.png"],
+		["GRIDRUNNER REVOLUTION", "PC, 2009", "art/panels/icons/grrev.png"]]
+const LEAVE_KEEP := 10.0              # a game left running (L3): closed after this long
+const DOUBLE_TAP := 0.5               # L3 again within this: closed at once
+const MENU_SIZE := Vector2i(1280, 720)
+const TV_SHADER := """shader_type spatial;
+render_mode unshaded, cull_back, fog_disabled;
+uniform sampler2D pic : source_color, filter_linear;
+uniform vec3 col = vec3(1.0);
+void fragment() {
+	ALBEDO = texture(pic, UV).rgb * col;
+}
+"""
 # The armchair (round SPOTS[1]: the eye over its seat) and the side table at its right arm (-x: the right, facing
 # the TV). (owner 2026-12-17: "the new sofa model is to replace the current sofa ... I like the single seater in the
 # room. Make it 30% bigger": these its size; the block-out sofa only if it is missing)
@@ -83,7 +108,10 @@ const TABLE_R := 0.25
 const TABLE_TOP := 0.565
 # THE HANDHELDS' TABLE on the landing: straight ahead out of the tunnel, along z; the three lie on it left to right
 # as they came - the Pocket PC (2002), the iPad (2011), the Vita (2014).
-const HAND_TABLE := Vector3(0.7, 0.92, 2.8)   # across (x), its top's height, along (z)
+const HAND_TABLE := Vector3(1.0, 0.92, 2.8)   # across (x), its top's height, along (z)
+# On the table each is shown HAND_SCALE times its size (owner 2026-12-18: "the models for our handhelds are tiny, let's
+# make them bigger on the table"); in the hands, their own size again.
+const HAND_SCALE := 2.5
 const HAND_AHEAD := 1.9               # its middle: this far east of the landing's
 const HAND_PLACES := [-0.9, 0.0, 0.9] # each one's place along it (z from its middle)
 const HAND_NAMES := ["POCKET PC  2002\nDeflex, Hover Bovver 2,\nGridrunner++", "iPAD  2011\nThe Minotaur Project", "PLAYSTATION VITA  2014\nTxK"]
@@ -124,13 +152,32 @@ var east_x := 0.0                     # ... its start (the living room's east ed
 var shore_x := 0.0                    # ... its end: the far shore (room7.gd's hall starts here)
 var door_x := 0.0                     # the tunnel's door's outside (x): east of it is out here
 var tv_at := Vector3.ZERO
-var tv_mat: StandardMaterial3D
+var tv_mat: ShaderMaterial
+var tv_plain: Shader                  # (TV_SHADER; and its copy drawn over everything while played: THE SCREEN OVER NEON)
+var tv_over: Shader
 var sg: Exhibit
 var sg_ok := false
 var sg_missing := ""
 var sg_allowed := true
-var sg_want := false                  # asked for (A): started, on while the visitor stays in the living room
-var play_wait := false                # ... and played once its pictures come
+var grr: Exhibit
+var grr_ok := false
+var grr_missing := ""
+var grr_allowed := true
+var game := -1                        # the game on the screen (0 Space Giraffe, 1 Revolution; -1: the icons)
+var pick := 0                         # the icons' pick
+var menu := false                     # the screen taken (A): the icons' pick is the pad's - and stays so while played
+var menu_let_go := false              # (the A that took it: not a pick till the buttons are let go)
+var menu_was := 0                     # (last frame's buttons and stick: presses)
+var play_wait := false                # a game started from the screen: played once its pictures come
+var left_at := -1.0                   # a game left running (L3): when (closed LEAVE_KEEP s later)
+var l3_at := -10.0                    # (the L3 that left it: a second soon after closes it)
+var auto_tried := false               # (tests: --x=sg / grr started it once)
+var menu_vp: SubViewport              # the icons' picture
+var menu_film: TextureRect
+var menu_rings: Array[Panel] = []
+var menu_notes: Array[Label] = []
+var menu_hint: Label
+var grr_played_at := -1               # (tests: grrgo's presses count from it)
 var neon: Exhibit
 var neon_ok := false
 var cloud: NeonCloud
@@ -204,7 +251,7 @@ func setup(main_: Node, room5_: Node, ud: String, port: int) -> void:
 	sg = Exhibit.new("space_giraffe", port + 1, ud.path_join("room6_sg"))
 	sg.asleep = true
 	sg_allowed = main.quit_after < 0 or main.tries.has("sg")
-	var dir := _sg_dir()
+	var dir := _steam_dir("Space Giraffe", "SpaceGiraffePC.exe")
 	var helper := root.path_join("build/tempest/sg/d3d9.dll")
 	if dir == "": sg_missing = "Space Giraffe isn't installed (Steam)"
 	elif not FileAccess.file_exists(helper): sg_missing = "build its helper (tools\\tempest\\build_sg_helper.bat)"
@@ -215,6 +262,20 @@ func setup(main_: Node, room5_: Node, ud: String, port: int) -> void:
 		# (our newest helper beside the game - as the launcher puts it there; not while the game runs: it's in use)
 		if sg_allowed and FileAccess.get_md5(helper) != FileAccess.get_md5(dir.path_join("d3d9.dll")):
 			if DirAccess.copy_absolute(helper, dir.path_join("d3d9.dll")) != OK: push_warning("couldn't put the Space Giraffe helper in " + dir)
+	grr = Exhibit.new("gridrunner_revolution", port + 2, ud.path_join("room7_grr"))
+	grr.asleep = true
+	grr_allowed = main.quit_after < 0 or main.tries.has("grr")
+	var gdir := _steam_dir("GridRunner Revolution", "GridRunnerRev_PC.exe")
+	var ghelper := root.path_join("build/grrev/d3d9.dll")
+	if gdir == "": grr_missing = "Gridrunner Revolution isn't installed (Steam)"
+	elif not FileAccess.file_exists(ghelper): grr_missing = "build its helper (tools\\gridrunner\\build_grrev_helper.bat)"
+	else:
+		grr_ok = true
+		grr.steam_app = GRR_APP
+		grr.port_file = gdir.path_join("grrev_museum.txt")
+		# (our newest helper beside the game - as the launcher puts it there; not while the game runs: it's in use)
+		if grr_allowed and FileAccess.get_md5(ghelper) != FileAccess.get_md5(gdir.path_join("d3d9.dll")):
+			if DirAccess.copy_absolute(ghelper, gdir.path_join("d3d9.dll")) != OK: push_warning("couldn't put the Revolution helper in " + gdir)
 	pivot = Node3D.new()
 	add_child(pivot)
 	cloud = NeonCloud.new()
@@ -311,8 +372,8 @@ func _flash_check(p: Vector3) -> void:
 	if flash != null: flash.visible = t < flash_until
 
 
-# Space Giraffe's folder in a Steam library ("" if it isn't there).
-func _sg_dir() -> String:
+# A Steam game's folder: the default library, then those libraryfolders.vdf names ("" if it isn't there).
+func _steam_dir(folder: String, exe: String) -> String:
 	var steam := "C:/Program Files (x86)/Steam"
 	var roots := [steam]
 	var vdf := FileAccess.get_file_as_string(steam.path_join("steamapps/libraryfolders.vdf"))
@@ -322,8 +383,8 @@ func _sg_dir() -> String:
 			var parts := l.split("\"")
 			if parts.size() >= 4: roots.append(parts[3].replace("\\\\", "/"))
 	for r in roots:
-		var d: String = (r as String).path_join("steamapps/common/Space Giraffe")
-		if FileAccess.file_exists(d.path_join("SpaceGiraffePC.exe")): return d
+		var d: String = (r as String).path_join("steamapps/common").path_join(folder)
+		if FileAccess.file_exists(d.path_join(exe)): return d
 	return ""
 
 
@@ -586,15 +647,18 @@ func _build_room() -> void:
 	glass.mesh = q
 	glass.position = tv_at + Vector3(0, 0, -0.006)
 	glass.rotation.y = PI
-	tv_mat = StandardMaterial3D.new()
-	tv_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	tv_mat.albedo_texture = sg.picture
-	tv_mat.albedo_color = Color(0, 0, 0)
-	tv_mat.render_priority = 10
+	tv_plain = Shader.new()
+	tv_plain.code = TV_SHADER
+	tv_over = Shader.new()   # (over everything, never see-through: THE SCREEN OVER NEON)
+	tv_over.code = TV_SHADER.replace("render_mode unshaded,", "render_mode unshaded, depth_test_disabled, blend_mix,").replace("* col;", "* col;\n\tALPHA = 1.0;")
+	tv_mat = ShaderMaterial.new()
+	tv_mat.shader = tv_plain
+	tv_mat.render_priority = 127
+	_build_menu()
+	_tv(menu_vp.get_texture(), Color(1, 1, 1))
 	glass.material_override = tv_mat
 	add_child(glass)
-	if not sg_ok: _label("SPACE GIRAFFE\n\nnot here yet:\n" + sg_missing, tv_at + Vector3(0, 0, -0.03), PI, 28)
-	_label("SPACE GIRAFFE  (Xbox 360, 2007)", Vector3(cx, 0.3, s1 - 0.47), PI, 30)
+	_label("SPACE GIRAFFE  (Xbox 360, 2007)   -   GRIDRUNNER REVOLUTION  (PC, 2009)", Vector3(cx, 0.3, s1 - 0.47), PI, 30)
 	if not _build_chair(): _build_sofa(wood)
 	_build_table(wood)
 	var c := _spot_z(2)
@@ -616,6 +680,108 @@ func _build_room() -> void:
 	add_child(shade)
 	Look.omni(self, lamp_at + Vector3(0, 1.3, 0), Color(1.0, 0.75, 0.5), 0.9, 5.5, LAYER | VIS)
 	_lamp(tv_at + Vector3(0, 0, -0.7), Color(0.5, 0.6, 1.0), 0.12, 2.5)   # (the TV's glow)
+
+
+# The TV's icons: Space Giraffe's film (dimmed) behind the two games' icons, a ring round the one picked while the
+# screen is taken, a word under each (what it is; "starting..."), the pad's hint along the bottom. Drawn when it
+# changes, or every frame while the film plays behind it.
+func _build_menu() -> void:
+	menu_vp = SubViewport.new()
+	menu_vp.size = MENU_SIZE
+	menu_vp.disable_3d = true
+	menu_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	add_child(menu_vp)
+	var bg := ColorRect.new()
+	bg.color = Color(0.02, 0.02, 0.04)
+	bg.size = Vector2(MENU_SIZE)
+	menu_vp.add_child(bg)
+	menu_film = TextureRect.new()
+	menu_film.size = Vector2(MENU_SIZE)
+	menu_film.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	menu_film.stretch_mode = TextureRect.STRETCH_SCALE
+	menu_film.modulate = Color(0.3, 0.3, 0.34)
+	menu_vp.add_child(menu_film)
+	for i in GAMES.size():
+		var mid := Vector2(MENU_SIZE.x * (0.3 + 0.4 * i), 300)
+		var ring := Panel.new()
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0, 0, 0, 0.45)
+		sb.border_color = Ui.ACCENT
+		sb.set_border_width_all(8)
+		sb.set_corner_radius_all(28)
+		ring.add_theme_stylebox_override("panel", sb)
+		ring.size = Vector2(300, 300)
+		ring.position = mid - ring.size / 2.0
+		menu_vp.add_child(ring)
+		menu_rings.append(ring)
+		var icon := TextureRect.new()
+		var img := Image.load_from_file(root.path_join(GAMES[i][2]))
+		if img != null: icon.texture = ImageTexture.create_from_image(img)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		icon.size = Vector2(240, 240)
+		icon.position = mid - icon.size / 2.0
+		menu_vp.add_child(icon)
+		var name_l := _menu_text(GAMES[i][0], 34, Ui.TEXT, mid + Vector2(0, 190), 700)
+		name_l.name = "name%d" % i
+		menu_notes.append(_menu_text(GAMES[i][1], 26, Ui.DIM, mid + Vector2(0, 236), 500))
+	menu_hint = _menu_text("", 28, Ui.DIM, Vector2(MENU_SIZE.x / 2.0, MENU_SIZE.y - 56), 500)
+	_menu_draw()
+
+
+func _menu_text(text: String, size: int, colour: Color, centre: Vector2, w: int) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_override("font", Ui.weight(w))
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", colour)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.size = Vector2(620, size * 1.4)
+	l.position = centre - Vector2(310, 0)
+	menu_vp.add_child(l)
+	return l
+
+
+# The icons' picture now: the ring on the pick while the screen is taken, each one's note, the hint.
+func _menu_draw() -> void:
+	for i in GAMES.size():
+		menu_rings[i].visible = menu and i == pick
+		var note: String = GAMES[i][1]
+		if not _ok(i): note = "not here yet - " + _missing(i)
+		elif not _allowed(i): note = "not started in a scripted run (--x=%s)" % ["sg", "grr"][i]
+		elif game == i and play_wait: note = "starting (Steam)..."
+		menu_notes[i].text = note
+		menu_notes[i].add_theme_color_override("font_color", Ui.ACCENT if game == i and play_wait else Ui.DIM)
+	menu_hint.text = "Left / right: pick      A: play      B: back" if menu else "A: choose a game"
+	menu_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+# The TV's picture and its colour.
+func _tv(tex: Texture2D, colour: Color) -> void:
+	tv_mat.set_shader_parameter("pic", tex)
+	tv_mat.set_shader_parameter("col", Vector3(colour.r, colour.g, colour.b))
+
+
+# The TV drawn over everything (played: Neon all round), or as the room's other things.
+func _tv_on_top(on: bool) -> void:
+	tv_mat.shader = tv_over if on else tv_plain
+
+
+func _ex(i: int) -> Exhibit:
+	return sg if i == 0 else grr
+
+
+func _ok(i: int) -> bool:
+	return sg_ok if i == 0 else grr_ok
+
+
+func _allowed(i: int) -> bool:
+	return sg_allowed if i == 0 else grr_allowed
+
+
+func _missing(i: int) -> String:
+	return sg_missing if i == 0 else grr_missing
 
 
 # The sofa (owner 2026-12-17: "make the sofa a little nicer"): a three-seater in plum velvet on low walnut feet -
@@ -873,7 +1039,7 @@ func light_part(_l: Node3D) -> int:
 
 
 func busy() -> bool:
-	return played or neon_pad
+	return played or menu or neon_pad
 
 
 func seated() -> bool:
@@ -906,8 +1072,13 @@ func sit() -> void:
 	main._begin_move(0.9)
 
 
-# L3 sitting (the pad not a game's): up, back where one stood.
+# L3 walking: a game just left (put_down) - again within DOUBLE_TAP: closed at once; sitting (the pad not a game's):
+# up, back where one stood.
 func left_click() -> void:
+	if game >= 0 and left_at >= 0.0 and Time.get_ticks_msec() / 1000.0 - l3_at < DOUBLE_TAP:
+		main._say("%s closed" % _title(game), 2.0)
+		_stop()
+		return
 	if not sitting or busy(): return
 	sitting = false
 	main.player_pos = sat_from
@@ -946,11 +1117,11 @@ func _width_distance(fill: float) -> float:
 
 # R3 (Tab) while played: the next view (main.gd).
 func next_view() -> void:
-	if not played: return   # (Neon's own controls: R3 is Neon's)
+	if not played: return   # (Neon's own controls: R3 is Neon's; the icons: no views)
 	spot = (spot + 1) % VIEWS
 	_place_play()
 	grow = minf(grow, 1.0)
-	main._say("Space Giraffe: " + view_name(), 2.0)
+	main._say("%s: %s" % [_title(game), view_name()], 2.0)
 	main._begin_move(0.8)
 
 
@@ -973,28 +1144,85 @@ func _nearest_spot(p: Vector3) -> int:
 	return best
 
 
-# A in the living room: beside the sofa, sat on it; else Space Giraffe - started if it isn't on (played once its
-# pictures come), played if it is.
+# A in the living room: beside the armchair, sat in it; else the screen - a game left running: back in it; else the
+# icons (THE TWO GAMES ON THE ONE SCREEN).
 func use(p: Vector3, _yaw: float, _pitch: float) -> bool:
-	if not visible or played or not _in_room(p): return false
+	if not visible or played or menu or not _in_room(p): return false
 	if _by_sofa(p):
 		sit()
 		return true
-	if not sg_ok or not sg_allowed: return sitting
 	spot = _nearest_spot(p)
-	if sg.asleep or sg.pic_w <= 0:
-		sg_want = true
-		play_wait = true
-		return true
-	_play(true)
+	_take_screen()
+	if game >= 0 and left_at >= 0.0 and _ex(game).pic_w > 0: _play(true)
 	return true
 
 
+# The screen taken: the view on it from the spot nearest where one stands; the pad the icons'.
+func _take_screen() -> void:
+	menu = true
+	menu_let_go = true
+	stand_at = main.player_pos
+	stand_yaw = main.yaw
+	_menu_draw()
+	main._begin_move(1.2)
+
+
+# Given back: where one stood.
+func _give_screen() -> void:
+	menu = false
+	main.player_pos = stand_at
+	main.yaw = stand_yaw
+	main.pitch = 0.0
+	_menu_draw()
+	main._begin_move(1.2)
+
+
+# A game started on the screen (it takes the place of the other); played once its pictures come.
+func _start(i: int) -> void:
+	if not _ok(i) or not _allowed(i):
+		main._say("%s: %s" % [_title(i), _missing(i) if not _ok(i) else "not started in a scripted run"], 3.0)
+		return
+	if game >= 0 and game != i: _stop()
+	game = i
+	left_at = -1.0
+	if _ex(i).asleep: _ex(i).wake()
+	play_wait = menu
+	_menu_draw()
+
+
+# The game closed: the icons back.
+func _stop() -> void:
+	if game < 0: return
+	if played: _play(false)
+	if not _ex(game).asleep: _ex(game).sleep()
+	game = -1
+	play_wait = false
+	left_at = -1.0
+	grr_played_at = -1
+	_menu_draw()
+
+
+func _title(i: int) -> String:
+	return "Space Giraffe" if i == 0 else "Gridrunner Revolution"
+
+
+# L3 / E (main.gd, the screen ours): Neon's own controls left; a game played left running (LEAVE_KEEP s; L3 again at
+# once: closed - left_click); the icons given back (a game starting goes on starting, left running).
 func put_down() -> void:
 	if neon_pad:
 		neon_pad = false
 		return
-	if played: _play(false)
+	if played:
+		_play(false)
+		left_at = t
+		l3_at = Time.get_ticks_msec() / 1000.0
+		main._say("%s left running: A here to go back to it, L3 again to close it" % _title(game), 3.0)
+		return
+	if menu:
+		if game >= 0 and play_wait:
+			play_wait = false
+			left_at = t
+		_give_screen()
 
 
 func _play(on: bool) -> void:
@@ -1002,18 +1230,12 @@ func _play(on: bool) -> void:
 	played = on
 	play_wait = false
 	if on:
-		stand_at = main.player_pos
-		stand_yaw = main.yaw
+		left_at = -1.0
 		_place_play()
 		grow = 0.0
-		# the screen over Neon (Neon's drawn over everything): late in the see-through pass, no depth test
-		tv_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		tv_mat.no_depth_test = true
-	else:
-		main.player_pos = stand_at
-		main.yaw = stand_yaw
-		main.pitch = 0.0
-	main._begin_move(1.2)
+		_tv_on_top(true)   # (THE SCREEN OVER NEON)
+		_menu_draw()
+	else: _give_screen()
 
 
 # ------------------------------------------------------------------------------------------------- every frame
@@ -1030,11 +1252,13 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 	visible = near or zone == REV
 	_portal(zone)
 	var in_room := here and _in_room(p)
-	if played and not in_room: _play(false)
-	if not in_room:   # (Space Giraffe: off once its room is left)
-		sg_want = false
-		play_wait = false
-	elif main.tries.has("sg"): sg_want = true
+	if (played or menu) and not in_room:
+		if played: _play(false)
+		menu = false
+	if not in_room and game >= 0: _stop()   # (the screen's game: closed once its room is left)
+	elif in_room and game < 0 and not auto_tried and (main.tries.has("sg") or main.tries.has("grr")):   # (tests: started by itself)
+		auto_tried = true
+		_start(0 if main.tries.has("sg") else 1)
 	if sitting and (not here or Vector2(main.player_pos.x - cx, main.player_pos.z - _spot_z(1)).length() > 0.3): sitting = false   # (warped away)
 	hand = _handheld(near)
 	if hand != hand_was and not placed_play:   # (THE CHEAP VOID: no copy behind)
@@ -1066,27 +1290,80 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 		for s in neon.states: cloud.feed(s)
 		neon.states.clear()
 		if neon.lost: neon.lost = false
-	# Space Giraffe: started by A in its room (Steam), off at once when the room is left
-	var sg_on := sg_ok and sg_allowed and sg_want and in_room
-	if sg_on and sg.asleep: sg.wake()
-	elif not sg_on and not sg.asleep:
-		sg.sleep()
-		if played: _play(false)
-	if not sg.asleep and not hand:   # (a handheld here: Space Giraffe waits, no ticks - its film on the TV)
-		sg.poll()
-		sg.volume = int(255.0 * fade) if played else 0
-		sg.send_tick(buttons if played else 0, pad[1] if played else still, played, hz_)
-		if sg.lost:
-			sg.lost = false
-			if played: _play(false)
-		sg.take(played)
-		if sg.pic_w > 0: tv_mat.albedo_color = Color(1, 1, 1)
-		if play_wait and sg.pic_w > 0 and sg.taken > 30: _play(true)
-		_film_frames()
+	_screen(delta, buttons, pad, hz_, still)
 	_tv_film(here and p.z > c0)
 	_moods(delta, p, near, spill)
 	_flash_check(p)
 	_prompt(p)
+
+
+# The screen, once a frame: the icons' pick while it is taken; the game on it (held while a handheld is out: THE
+# CHEAP VOID) - its pad while played, its pictures; a game left running closed after LEAVE_KEEP s.
+func _screen(_delta: float, buttons: int, pad: Array, hz_: float, still: Array) -> void:
+	for i in GAMES.size():   # (only the one on the screen runs)
+		if i != game and not _ex(i).asleep: _ex(i).sleep()
+	if menu and not played:
+		if buttons == 0: menu_let_go = false
+		var axes: Array = pad[1]
+		var dir := 0
+		if (buttons & (1 << JOY_BUTTON_DPAD_LEFT)) != 0 or int(axes[0]) < -20000: dir = -1
+		elif (buttons & (1 << JOY_BUTTON_DPAD_RIGHT)) != 0 or int(axes[0]) > 20000: dir = 1
+		var now := buttons | ((dir + 2) << 20)
+		var pressed := (buttons & ~menu_was) if not menu_let_go else 0
+		if dir != 0 and (menu_was >> 20) != dir + 2 and not play_wait:
+			pick = posmod(pick + dir, GAMES.size())
+			_menu_draw()
+		menu_was = now
+		if (pressed & (1 << JOY_BUTTON_A)) != 0 and not play_wait: _start(pick)
+		elif (pressed & (1 << JOY_BUTTON_B)) != 0: put_down()
+	if game >= 0 and left_at >= 0.0 and not played and t - left_at > LEAVE_KEEP:
+		_stop()
+	if game >= 0 and not hand:
+		var ex := _ex(game)
+		ex.poll()
+		ex.volume = int(255.0 * fade) if played else 0
+		var b: int = buttons if played else 0
+		if game == 1 and played: b |= _grr_presses()
+		ex.send_tick(b, pad[1] if played else still, played, hz_)
+		if ex.lost:
+			ex.lost = false
+			_stop()
+			return
+		ex.take(played)
+		if play_wait and ex.pic_w > 0 and ex.taken > 30: _play(true)
+		if game == 0: _film_frames()
+		if game == 1 and main.tries.has("grrpics") and ex.pic_w > 0 and frames % 300 == 0:   # (tests: Revolution's own pictures)
+			var path: String = str(main.userdata).path_join("grr_%d.png" % frames)
+			ex.picture_image.save_png(path)
+			print("grrpics: %dx%d -> %s" % [ex.pic_w, ex.pic_h, path])
+	if menu_film.visible and sg_film != null and sg_film.is_playing() and not sg_film.paused:
+		menu_vp.render_target_update_mode = SubViewport.UPDATE_ONCE   # (the film behind the icons moves)
+
+
+# (tests: --x=grr,grrplay with grrgo / grrlevelN - into gameplay past the long load: each press 2 s apart, held 0.2 s.
+# grrgo: A eight times (level 1). grrlevelN: A five times to the level select (logo, Play Game, Press to begin ...),
+# right N - 1 times along the sheep, A - the owner's level 5 is the last green sheep.)
+func _grr_presses() -> int:
+	var lv := 0
+	for k in main.tries:
+		if str(k).begins_with("grrlevel"): lv = int(str(k).trim_prefix("grrlevel"))
+	if not main.tries.has("grrgo") and lv <= 0: return 0
+	if grr_played_at < 0: grr_played_at = frames
+	var at := frames - grr_played_at - 600
+	var hz := maxf(60.0, DisplayServer.screen_get_refresh_rate())
+	var step := int(2.0 * hz)
+	var presses: Array[int] = []
+	if lv > 0:
+		for k in 5: presses.append(1)            # (A)
+		for k in lv - 1: presses.append(1 << 14)   # (d-pad right)
+		presses.append(1)
+	else:
+		for k in 8: presses.append(1)
+	var n := at / step if at >= 0 else -1
+	if n >= 0 and n < presses.size() and at % step < int(0.2 * hz):
+		if at % step == 0: print("grrgo: %s at frame %d" % ["A" if presses[n] == 1 else "right", frames])
+		return presses[n]
+	return 0
 
 
 # Neon's moods: the void's (dark, tinted, a slow throb) and the played one's (out of the screen, Space Giraffe's
@@ -1095,14 +1372,13 @@ func _moods(delta: float, _p: Vector3, near: bool, spill: bool) -> void:
 	grow = move_toward(grow, 1.0 if spill else 0.0, delta / GROW)
 	if not spill and grow <= 0.0 and placed_play:
 		_place_void()
-		tv_mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
-		tv_mat.no_depth_test = false
+		_tv_on_top(false)
 	if placed_play:
 		var e := ease(grow, -2.0)
 		pivot.scale = Vector3.ONE * maxf(0.001, e)
-		if played and sg.picture_image != null and sg.pic_w > 0 and t >= tint_next:
+		if played and game >= 0 and _ex(game).picture_image != null and _ex(game).pic_w > 0 and t >= tint_next:
 			tint_next = t + 0.2
-			tint_target = _colour_of(sg.picture_image)
+			tint_target = _colour_of(_ex(game).picture_image)
 		cloud.tint = cloud.tint.lerp(tint_target, minf(1.0, delta * 2.0))
 		cloud.saturation = 1.0
 		cloud.brightness = PLAY_BRIGHT * e
@@ -1137,20 +1413,16 @@ func _prompt(p: Vector3) -> void:
 	if neon_pad:
 		prompt = "Neon's own controls      Click the left stick (E): back to walking"
 	elif played:
-		prompt = "Space Giraffe (%s)      Click the right stick (Tab): another view      Click the left stick (E): back" % view_name()
-	elif play_wait:
-		prompt = "Space Giraffe: starting (Steam)..."
+		prompt = "%s (%s)      Click the right stick (Tab): another view      Click the left stick (E): step back (twice: close it)" % [_title(game), view_name()]
+	elif menu:
+		prompt = ("%s is starting (Steam)...      Click the left stick (E): step back" % _title(game)) if play_wait else "The screen      Left / right: pick a game      A: play it      B or click the left stick (E): step back"
 	elif sitting:
-		var parts := ["In the armchair"]
-		if sg_ok and sg_allowed: parts.append("A (E): play Space Giraffe")
-		parts.append("Click the left stick: get up")
-		prompt = "      ".join(parts)
+		prompt = "In the armchair      A (E): the screen      Click the left stick: get up"
 	elif _by_sofa(p):
 		prompt = "The armchair      A (E, or a click): sit down"
 	elif _in_room(p) and visible:
-		if not sg_ok: prompt = "Space Giraffe: not here yet - " + sg_missing
-		elif not sg_allowed: prompt = "Space Giraffe: not started in a scripted run (--x=sg starts it)"
-		else: prompt = "Space Giraffe on the Xbox 360      A (E, or a click): play it from %s      (nearer: the armchair, the cushion)" % SPOTS[_nearest_spot(p)][0]
+		if game >= 0 and left_at >= 0.0: prompt = "%s is still running      A (E, or a click): back to it      (closed in %d s)" % [_title(game), int(ceil(LEAVE_KEEP - (t - left_at)))]
+		else: prompt = "The screen: Space Giraffe, Gridrunner Revolution      A (E, or a click): choose one, from %s      (nearer: the armchair, the cushion)" % SPOTS[_nearest_spot(p)][0]
 	elif neon_can(p):
 		prompt = "X (F): Neon's own controls"
 
@@ -1163,19 +1435,19 @@ func _handheld(near: bool) -> bool:
 	return false
 
 
-# The TV while Space Giraffe isn't on (or waits): its film (if made), else its last picture held. The film plays only
-# while the visitor is out past the landing (Theora is decoded on the CPU) and no handheld is out.
+# The TV: the game's pictures once they come; till then (and with a handheld out: the game held) the icons, Space
+# Giraffe's film dimmed behind them. The film plays only while the visitor is out past the landing (Theora is decoded
+# on the CPU) and no handheld is out.
 func _tv_film(in_view: bool) -> void:
+	var showing := game >= 0 and _ex(game).pic_w > 0 and not hand and not play_wait or played
+	if showing: _tv(_ex(game).picture, Color(1, 1, 1))
+	else: _tv(menu_vp.get_texture(), Color(1, 1, 1))
+	menu_film.visible = sg_film != null
 	if sg_film == null: return
-	var on := (sg.asleep or sg.pic_w <= 0 or hand) and visible
-	var run := on and in_view and not hand
+	var run := not showing and visible and in_view and not hand
 	if run and not sg_film.is_playing(): sg_film.play()
 	if sg_film.is_playing(): sg_film.paused = not run
-	if on and sg_film.is_playing():
-		tv_mat.albedo_texture = sg_film.get_video_texture()
-		tv_mat.albedo_color = Color(1, 1, 1)
-	elif not on and tv_mat.albedo_texture != sg.picture:
-		tv_mat.albedo_texture = sg.picture
+	if sg_film.is_playing() and menu_film.texture != sg_film.get_video_texture(): menu_film.texture = sg_film.get_video_texture()
 
 
 # (--x=sg,sgfilm) Space Giraffe's pictures saved for its film: every 2nd new one, from 10 s after they come, into
@@ -1233,8 +1505,7 @@ func _tests() -> void:
 			stand_at = main.player_pos
 			stand_yaw = PI
 			_place_play()
-			tv_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			tv_mat.no_depth_test = true
+			_tv_on_top(true)
 			main._begin_move(1.2)
 	if main.tries.has("neonback") and frames == 900: _play(false)   # (... and sucked back in)
 	if main.tries.has("sofa") and frames == 300: sit()   # (tests: --x=warp20,sofa - sat on the sofa at frame 300)
@@ -1244,12 +1515,21 @@ func _tests() -> void:
 	if main.tries.has("allard") and frames >= 300 and frames < 380:   # (tests: walked in off the catwalk: the flash)
 		main.player_pos = Vector3(cx, 0, c1 - 1.0 + (frames - 300) * 0.03)
 		main.yaw = PI
-	if main.tries.has("sgplay") and frames >= 1200 and not played and not sg_tried and sg.pic_w > 0:   # (with --x=sg: Space Giraffe played, once its pictures come)
-		sg_tried = true
-		print("sgplay: played at frame %d" % frames)
-		spot = 0
-		main.player_pos = Vector3(tv_at.x, 0, _spot_z(0))
-		_play(true)
+	for k in ["sgplay", "grrplay"]:   # (with --x=sg / grr: the game played, once its pictures come)
+		if main.tries.has(k) and frames >= 900 and not played and not sg_tried and game >= 0 and _ex(game).pic_w > 0:
+			sg_tried = true
+			print("%s: played at frame %d" % [k, frames])
+			spot = 0
+			main.player_pos = Vector3(tv_at.x, 0, _spot_z(0))
+			_take_screen()
+			_play(true)
+	if main.tries.has("tvmenu"):   # (tests: --x=warp16,tvmenu - the screen taken at 300, right at 420 (Revolution picked);
+		# with grr: A at 540 (started from the icons))
+		if frames == 300: use(main.player_pos, main.yaw, main.pitch)
+		if frames == 420: pick = 1
+		if frames == 420: _menu_draw()
+		if frames == 540 and main.tries.has("grr"): _start(pick)
+		if frames % 120 == 0: print("tvmenu: frame %d menu %s pick %d game %d wait %s played %s left %.1f prompt '%s'" % [frames, str(menu), pick, game, str(play_wait), str(played), left_at, prompt])
 	if main.tries.has("voidwalk") and frames >= 200:   # (tests: the whole walk - the landing, the catwalk, the living room, east to the shore; 3 m a second)
 		var path := [Vector3(door_x + 0.6, 0, ez), Vector3(cx, 0, ez), Vector3(cx, 0, side_z), Vector3(shore_x + 2.0, 0, side_z)]
 		var d := (frames - 200) * 0.05
@@ -1266,11 +1546,12 @@ func _tests() -> void:
 func close() -> void:
 	neon.close()
 	sg.close()
+	grr.close()
 
 
 func state_text() -> String:
 	return "room 6: Neon %s   Space Giraffe %s%s   Neon grown %.2f, the void's %.2f%s%s   music %s" % [
 		"off" if neon.asleep else "on, %d pictures" % neon.taken,
-		"not here" if not sg_ok else ("off" if sg.asleep else "on, %d pictures" % sg.taken), " (played)" if played else "",
+		"not here" if not sg_ok else ("off" if sg.asleep else "on, %d pictures" % sg.taken) + ("   Revolution off" if grr.asleep else "   Revolution on, %d pictures" % grr.taken), " (played)" if played else "",
 		grow, void_k, "   sitting" if sitting else "", "   a handheld: the cheap void" if hand else "",
 		"none" if music == null else ("%.0f dB" % music.volume_db if music.playing else "quiet")]

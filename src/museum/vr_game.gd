@@ -93,6 +93,12 @@ var root := ""
 var repro := false                  # REPROJECTION (reproject())
 var sky_mat: ShaderMaterial         # ... the stars' shell's
 var eye_tans := Vector2.ONE         # the picture's half field of view as started (tangents)
+# (tests: PROBES - fixed heads in the game's space instead of the visitor's, each held PROBE_HOLD s from PROBE_FROM s
+# after the first picture, its picture saved as probe_<name>.png: where the game's own things stand in its space)
+const PROBE_FROM := 20.0
+const PROBE_HOLD := 3.0
+var probes: Array = []              # [name, Transform3D in the game's space]
+var probe_saved := {}
 var exhibit: Exhibit
 var pick := 1                       # the game select's button (SDL's: 1 B = Goat Up, 0 A = Gridrunner; -1 none)
 var kind := "minotaur"              # "minotaur": Minotaur Arcade's VR; "txk": TxK's VR demo; "moose": Moose Life
@@ -213,6 +219,7 @@ func _start() -> void:
 		pics_at = -1.0
 		return
 	OS.set_environment("BLC_VR_EXHIBIT", str(exhibit.port))
+	OS.set_environment("BLC_VR_FRONT", str(DisplayServer.window_get_native_handle(DisplayServer.WINDOW_HANDLE)))   # (the keyboard back to the museum: src/vrexhibit KeepFocusAway)
 	OS.set_environment("BLC_VR_VIEW", "%d,%d,%.3f" % [eye.x, eye.y, fov])
 	OS.set_environment("BLC_VR_LOG", exhibit.userdata.path_join("vrexhibit.log").replace("/", "\\"))
 	OS.set_environment("BLC_VR_HIDE", "1")
@@ -258,6 +265,16 @@ func update(delta: float, want: bool, pad: Array) -> void:
 	# the head: the visitor's eye in the game's space
 	var cam: Camera3D = main.camera
 	var head := game_space.affine_inverse() * cam.global_transform
+	if not probes.is_empty() and pics_at >= 0.0 and now - pics_at > PROBE_FROM:
+		var k := int((now - pics_at - PROBE_FROM) / PROBE_HOLD)
+		if k < probes.size():
+			head = probes[k][1]
+			var into := fmod(now - pics_at - PROBE_FROM, PROBE_HOLD)
+			if into > PROBE_HOLD * 0.8 and not probe_saved.has(k) and exhibit.picture_image != null:
+				probe_saved[k] = true
+				var path: String = str(main.userdata).path_join("probe_%s.png" % probes[k][0])
+				exhibit.picture_image.save_png(path)
+				print("probe: %s at %s -> %s (fov tans %s)" % [probes[k][0], str(head.origin), path, str(eye_tans)])
 	var b := head.basis.orthonormalized()
 	view_seq += 1
 	view.encode_u32(0, 0x57454956)   # "VIEW"

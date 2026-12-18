@@ -59,6 +59,7 @@ var floor_half := 0.0                # the tunnel floor's half width
 var void_x := 0.0                    # THE VOID's landing: its middle (x; its z is ez) - room6.gd starts from it
 var vlm2: Exhibit
 var wall_mat: ShaderMaterial
+var floor_mat: ShaderMaterial          # (the floor: a mirror of the walls - their knobs set on both: _wall_param)
 var tube_lamps: Array[OmniLight3D] = []
 var music: AudioStreamPlayer
 var stand_at := Vector3.ZERO
@@ -231,6 +232,12 @@ func _aside(p: Vector3) -> float:
 	return absf(p.z - (l[0] as Vector3).z) * along.x   # (the line's slope: across it, not along z)
 
 
+# One of the walls' knobs, on the walls and the floor that mirrors them.
+func _wall_param(k: String, v: Variant) -> void:
+	wall_mat.set_shader_parameter(k, v)
+	if floor_mat != null: floor_mat.set_shader_parameter(k, v)
+
+
 # The tube: round walls over a flat floor (a chord of the circle), VLM2's picture on them; its floor polished. Rings
 # across the snake's middle line, three a metre; u: metres along the line (the picture repeats by it).
 func _build_tube() -> void:
@@ -267,8 +274,12 @@ func _build_tube() -> void:
 		for c in [[i, -1.0], [i + 1, -1.0], [i + 1, 1.0], [i, 1.0]]:
 			var ring: Array = at[c[0]]
 			f.append((ring[0] as Vector3) + (ring[1] as Vector3) * float(c[1]) * (floor_half + 0.1))
-		for k in [0, 2, 1, 0, 3, 2]:
+		for k in [0, 2, 1, 0, 3, 2]:   # (its place in the tunnel for its mirror: tunnel_floor.gdshader)
+			var fr: Array = at[i if k == 0 or k == 3 else i + 1]
+			var ac: Vector3 = fr[1]
 			fl.set_normal(Vector3.UP)
+			fl.set_uv(Vector2(fr[2], (-1.0 if k < 2 else 1.0) * (floor_half + 0.1)))
+			fl.set_color(Color(ac.x * 0.5 + 0.5, 0.5, ac.z * 0.5 + 0.5))
 			fl.add_vertex(f[k])
 	var tube := MeshInstance3D.new()
 	tube.mesh = st.commit()
@@ -282,11 +293,20 @@ func _build_tube() -> void:
 	wall_mat.set_shader_parameter("gain", 0.0)
 	tube.material_override = wall_mat
 	add_child(tube)
-	# the floor: dark and polished - the walls' colours in it
+	# the floor: a dark mirror - the walls' colours in it (owner 2026-12-18: "the floor ... should be reflective"; it was
+	# a dark plastic left to the screen-space reflections: black. Now it works its mirror out: tunnel_floor.gdshader.)
 	var floor_mi := MeshInstance3D.new()
 	floor_mi.mesh = fl.commit()
 	floor_mi.layers = LAYER
-	floor_mi.material_override = _mat(Color(0.03, 0.03, 0.035), 0.06, 0.3)
+	floor_mat = ShaderMaterial.new()
+	floor_mat.shader = load("res://tunnel_floor.gdshader") as Shader
+	for k in ["picture", "before"]: floor_mat.set_shader_parameter(k, vlm2.picture)
+	floor_mat.set_shader_parameter("gain", 0.0)
+	floor_mat.set_shader_parameter("tube_r", TUBE_R)
+	floor_mat.set_shader_parameter("tube_cy", TUBE_CY)
+	floor_mat.set_shader_parameter("t0", t0)
+	floor_mat.set_shader_parameter("t1", t1)
+	floor_mi.material_override = floor_mat
 	add_child(floor_mi)
 	# the tunnel's two ends: a wall each with its doorway (the stairs' landing; the void's landing - black, its
 	# other side is the void's)
@@ -402,10 +422,10 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 			vlm_beat = vlm2.state.decode_s32(8)
 			if e != vlm_effect and vlm_played: main._say("VLM2: Effect %d" % e, 2.5)
 			vlm_effect = e
-		if vlm2.pic_w > 0: wall_mat.set_shader_parameter("gain", 1.0)
+		if vlm2.pic_w > 0: _wall_param("gain", 1.0)
 		if frames % 6 == 0 and vlm2.picture_image != null and vlm2.pic_w > 0: _tint()
 	blend = move_toward(blend, 1.0, delta / BLEND)
-	wall_mat.set_shader_parameter("blend", smoothstep(0.0, 1.0, blend))
+	_wall_param("blend", smoothstep(0.0, 1.0, blend))
 	for l in tube_lamps:
 		l.light_color = tint
 		l.light_energy = lerpf(l.light_energy, 0.4 + 1.6 * tint.get_luminance() if vlm2.pic_w > 0 else 0.0, minf(1.0, delta * 4.0))
@@ -436,7 +456,7 @@ func _stretch(p: Vector3) -> void:
 	var want := clampi(int(s), 0, n - 1)
 	if want == stretch or absf(s - maxf(want, stretch)) < 1.0 / (tx1 - tx0) * n: return
 	if vlm2.picture_image != null:
-		wall_mat.set_shader_parameter("before", ImageTexture.create_from_image(vlm2.picture_image))
+		_wall_param("before", ImageTexture.create_from_image(vlm2.picture_image))
 		blend = 0.0
 	stretch = want
 	vlm2.command(1, EFFECTS[stretch])

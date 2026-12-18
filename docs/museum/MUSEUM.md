@@ -1133,6 +1133,11 @@ loading went with it to its station - station.gd; the sofa, shelves, discs and t
 - Tests: --x=warp11 (the tunnel), warp13 (its far end), tubewalk, walkdown (out onto the landing, who's awake),
   descend, vlmstep, vlm2shot. Seen 2026-12-18: the walk changes effect twice (logs: stretch 0/1/2, blend 0..1).
 - Open: the effects are the owner's to pick; the floor strip is plain black.
+- THE FLOOR A MIRROR (owner 2026-12-18: "the floor of the VLM2 tunnel should be reflective"): screen-space
+  reflections left it black (at the tunnel's grazing angles the rays leave the screen). tunnel_floor.gdshader works
+  the mirror out itself: each floor point knows its place (UV: metres along the snake and across; COLOR: the across
+  direction), the eye's ray bounced off it is followed to the round wall in the cross-section, and the wall's picture
+  is read there (the blend between effects too: room5.gd _wall_param sets both). Seen: --x=warp11.
 
 ### History (the entries as they were written, in the old file's order; #### = the section they came from)
 #### Now, as it stood before the back half was rebuilt (2026-12-18)
@@ -1248,6 +1253,8 @@ loading went with it to its station - station.gd; the sofa, shelves, discs and t
 - Neon's own controls on X, TxK's TAM as the void's music: as before.
 - Tests: --x=warp14 (the landing), warp15 (the catwalk), voidwalk (the whole walk to the shore), neonpad, neonfront,
   nomusic, noneon. Seen 2026-12-18 in pictures: the landing, the table, the boards.
+- 2026-12-18, the owner's first walk: the far shore's hall is gone ("the walls look incongruous") - the catwalk east
+  from the living room (SHORE_GAP 10 m) ends at the Tower's door; Revolution is on the living room's TV (section 10).
 
 ### History (the entries as they were written, in the old file's order; #### = the section they came from)
 #### Now, as it stood before the back half was rebuilt (2026-12-18)
@@ -1384,6 +1391,20 @@ loading went with it to its station - station.gd; the sofa, shelves, discs and t
   seconds), played once its pictures come, off when the island is left. Scripted runs: only with --x=sg.
 - Tests: --x=warp16, warp20 (the armchair), sofa, sg, sgplay, neonplay, allard. Seen 2026-12-18: the room, the film.
   NOT TRIED since the rebuild: Space Giraffe itself (Steam), the spill of Neon out of the screen.
+- THE TWO GAMES ON THE ONE SCREEN (owner 2026-12-18): Revolution joins Space Giraffe on the TV. Idle, the TV shows
+  both games' Windows icons (art/panels/icons sg.png, grrev.png) over Space Giraffe's film, dimmed. A in the room
+  takes the screen (the view from the nearest spot): left / right (d-pad or stick) picks - an orange ring - A starts
+  it (Steam; "starting (Steam)..." under its icon), played once its pictures come; B or L3 gives the screen back.
+  Played, L3 steps back and LEAVES IT RUNNING for LEAVE_KEEP 10 s (A in the room: straight back in), then it is
+  closed and the icons come back; L3 twice within 0.5 s closes it at once. Leaving the room closes it. Only the game
+  on the screen runs. Revolution's exhibit is room6.gd's now (port SCREEN_PORT + 62; Goat Up keeps + 63).
+- THE SCREEN OVER NEON (owner: "when playing Space Giraffe and changing camera angles, Neon can display over the
+  screen"): the TV is a shader of its own (TV_SHADER); played, its copy with no depth test, blend_mix, ALPHA 1 and
+  render_priority 127 - drawn last, never see-through (the game's picture's alpha was being used before). NOT SEEN
+  with the game played (Steam: the owner's to try).
+- Tests: --x=warp16,tvmenu (the screen taken at 300, Revolution picked at 420; with grr: started at 540), sg /
+  grr (started by themselves in the room), sgplay / grrplay, grrgo, grrlevelN, grrpics. Seen: the icons, the ring
+  on Revolution.
 
 ### History (the entries as they were written, in the old file's order; #### = the section they came from)
 #### Now, as it stood before the back half was rebuilt (2026-12-18)
@@ -1499,6 +1520,18 @@ loading went with it to its station - station.gd; the sofa, shelves, discs and t
   pictures; the tower on the column, the stars over the walls, no black round it).
 - NOT VERIFIED: the anchoring while walking (a still picture can't show it: the owner's to judge), Goat Up from the
   ramp's heights, Revolution (Steam), the Tower's outside seen from the void. Open: the Tower is dim without the game.
+- GOAT UP MEASURED (owner 2026-12-18: "the goatup pillar itself sits much further back"): --x=warp21,goat,goatprobe
+  puts the game's head at six fixed places (vr_game.gd PROBES: 20 m in front / right / behind / left, at its origin,
+  40 m up) and saves each picture (probe_<name>.png); from their silhouettes the game's tower stands 7.45 m in front
+  of the game's own origin and is ~5.7 m across with its ledges (radius ~2.85; the column ~2.5). room7.gd now puts
+  the game's origin GOAT_BACK 7.45 m out from the tower's axis, the axis GOAT_IN 1.6 m in from the Tower's wall (its
+  unbuilt back inside the wall), a real column of radius 2.2, the volume a whole cylinder of radius 3.2, the
+  reprojection's tower radius 2.5. Seen: the tower on its column, its ledges all round, its foot on the plinth.
+- THE KEYBOARD STAYS THE MUSEUM'S (owner: a screenshot with Goat Up running caught the terminal, not the museum):
+  our openvr_api.dll gave the keyboard back to whichever window was in front when the game started, and only for a
+  minute. Now vr_game.gd tells it the museum's own window (BLC_VR_FRONT, its handle) and it gives it back to that one
+  for the game's whole run (src/vrexhibit/openvr_api.cpp KeepFocusAway). NOT TRIED by the owner.
+- The first frame's head is all noughts (no pose yet): skipped (it logged a basis-inverse error).
 
 ### History (the entries as they were written, in the old file's order; #### = the section they came from)
 #### Now, as it stood before the back half was rebuilt (2026-12-18)
@@ -1838,6 +1871,17 @@ Explorer pop up over the museum")
   vitalook, vitatake. Seen 2026-12-18: the home screen in the hands, Gridrunner++ running and opened out (330
   pictures). NOT TRIED: Deflex and Hover Bovver 2 on it, the Vita and the iPad picked up from the new table, any of
   it with a real pad. Open: the model's screen is 75 x 102 mm of an 84 mm body (as the model has it).
+- THE SAME FOR ALL THREE (owner 2026-12-18: "make how we deal with the handhelds more consistent"): in the hands L3
+  puts it away (the iPad's Y no longer does); walking, RB brings out the next one carried and LB the one before
+  (inventory.gd step: on from the one last in the hands; none yet - RB the first, LB the last). Y walking no longer
+  brings the Pocket PC (I on the keyboard still goes round). B on the Pocket PC's / iPad's home screen also puts it away.
+- THE POCKET PC'S D-PAD (owner: "the dpad does not work on the menu"): its home screen read the stick as -1 .. 1, but
+  the pad's axes come as -32767 .. 32767 - any drift held a pick and the d-pad's presses were never seen. Fixed.
+- BIGGER ON THE TABLE (owner: "the models for our handhelds are tiny"): each lies there HAND_SCALE 2.5 times its
+  size (room6.gd; the table 1 m across now); in the hands their own size. The iPad's easing keeps the scale.
+- THE VITA "POSITIONED POORLY AGAIN AND TOO GREY" (owner): its fixes of 2026-12-18 (the picture in the model's
+  opening, the darker materials) are all still in vita.gd; held on the landing (--x=warp14,vitatake) the picture sits
+  in the opening and is not grey. NOT FOUND: a screenshot of what was seen is wanted.
 
 ### History (the entries as they were written, in the old file's order; #### = the section they came from)
 #### Now, as it stood before the back half was rebuilt (2026-12-18)

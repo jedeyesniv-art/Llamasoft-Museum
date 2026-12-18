@@ -79,7 +79,7 @@ func setup(main_: Node, home_: Node, root: String, ud: String, port: int, at: Ve
 	main = main_
 	home = home_
 	room_layer = home.VIS
-	rest = Transform3D(Basis(Vector3.UP, yaw), at)
+	rest = Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * home.HAND_SCALE), at)   # (bigger on the table: room6.gd)
 	exhibit = Exhibit.new("txk", port, ud.path_join("vita_txk"))
 	exhibit.program = "tempest/txk.exe"
 	exhibit.asleep = true   # (an exhibit is made awake: TxK starts only when the Vita is first picked up - wake())

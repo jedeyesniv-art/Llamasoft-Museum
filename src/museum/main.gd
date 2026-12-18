@@ -276,7 +276,7 @@ var room3: Room3                    # the bedroom, through the Psychedelia wall'
 var room4: Room4                    # the Tempest Zone, through the bedroom's other door: up the stairs (room4.gd)
 var room5: Room5                    # the way down from it: the stairs, the VLM2 tunnel - a snake (room5.gd)
 var room6: Room6                    # THE VOID: the landing and its handhelds' table, the catwalks, Space Giraffe's living room, Neon all round (room6.gd)
-var room7: Room7                    # the far shore: Gridrunner Revolution's hall; THE TOWER: Goat Up VR, the ramp (room7.gd)
+var room7: Room7                    # THE TOWER: Goat Up VR, the ramp (room7.gd)
 var room8: Room8                    # off the ramp's top: the corridor, the arcade, the holodeck (room8.gd)
 var ipad_carry: IpadCarry           # the iPad, on the handhelds' table (room6.gd): carried once picked up (ipad_carry.gd)
 var vita: Vita                      # TxK on a Vita, on the handhelds' table: carried (vita.gd)
@@ -1206,10 +1206,10 @@ func _build_screens(ud: String) -> void:
 	room5.setup(self, room4, ud, SCREEN_PORT + 50)   # (the tunnel's VLM2)
 	room6 = Room6.new()
 	add_child(room6)
-	room6.setup(self, room5, ud, SCREEN_PORT + 60)   # (Neon; + 61: Space Giraffe)
+	room6.setup(self, room5, ud, SCREEN_PORT + 60)   # (Neon; + 61: Space Giraffe; + 62: Gridrunner Revolution)
 	room7 = Room7.new()
 	add_child(room7)
-	room7.setup(self, room6, ud, SCREEN_PORT + 62)   # (Gridrunner Revolution; + 63: Goat Up VR)
+	room7.setup(self, room6, ud, SCREEN_PORT + 62)   # (+ 63: Goat Up VR; + 62: Gridrunner Revolution, room6.gd's screen)
 	room8 = Room8.new()
 	add_child(room8)
 	room8.setup(self, room7, ud, SCREEN_PORT + 64)   # (the holodeck: Gridrunner 2018 VR; + 65: Minotaur Rescue VR)
@@ -1880,7 +1880,7 @@ func _target_pose() -> Array:
 	if play == Play.NONE and room4.busy(): return room4.pose()   # (the Tempest Zone: before the big screen)
 	if play == Play.NONE and room5.busy(): return room5.pose()   # (Tempest 3000: before its TV)
 	if play == Play.NONE and room6.busy(): return room6.pose()   # (Space Giraffe: from a spot in its room)
-	if play == Play.NONE and room7.busy(): return room7.pose()   # (Gridrunner Revolution: before its screen)
+	if play == Play.NONE and room7.busy(): return room7.pose()   # (Goat Up VR played)
 	if play == Play.NONE and room8.busy(): return room8.pose(yaw, pitch)   # (a game in the holodeck: one's look its head)
 	if play == Play.NONE and ipad_carry.busy(): return ipad_carry.pose()   # (the iPad in the hands)
 	if play == Play.NONE and room3.seated(): return room3.pose(yaw, pitch)   # (at the desk: sitting, the disk box, the ST)
@@ -2049,7 +2049,7 @@ func warp_places() -> Array:
 		["The void: the landing, the handhelds' table", Vector3(room6.door_x + 1.2, 0, room6.ez), -PI / 2.0, -0.1],   # (warp14)
 		["The void: the catwalk", Vector3(room6.cx, 0, room6.c0 + 1.0), PI, 0.0],
 		["The void: Space Giraffe's living room", Vector3(room6.cx, 0, room6.c1 + 1.2), PI, 0.0],
-		["The far shore: Gridrunner Revolution", Vector3(room7.hx0 + 1.0, 0, room7.zd), -PI / 2.0, 0.05],
+		["The void: the Tower's door", Vector3(room7.hx0 - 3.0, 0, room7.zd), -PI / 2.0, 0.15],   # (warp17: the far shore's hall was here)
 		["The Tower", room7.drum - Vector3(room7.DRUM_R - 1.5, 0, 0), -PI / 2.0, 0.1],
 		["The Tempest Zone: Tempest 4000", room4.stations[1].front, room4.stations[1].rig.rotation.y, 0.0],   # (warp19: kept last, the others' numbers as they were)
 		["Space Giraffe: the armchair", Vector3(room6.cx + 0.4, 0, room6._spot_z(1) - 1.6), PI, -0.2],   # (warp20)
@@ -2333,8 +2333,6 @@ func _walk(delta: float) -> void:
 	# the sticks' clicks are the museum's while a game is played (owner 2026-12-15): right = the view, left = the pad down
 	var right_click := _pressed("seat", d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_RIGHT_STICK)) or _pressed("tab", Input.is_key_pressed(KEY_TAB))
 	var left_click := _pressed("down", d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_LEFT_STICK))
-	# Y (I): the inventory - the next thing carried into the hands, then empty hands (owner 2026-12-17)
-	var y_now := _pressed("y", d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_Y))
 	lawn_hud.visible = play == Play.LAWN
 	prompt.position.y = get_viewport().get_visible_rect().size.y * (0.875 if play == Play.LAWN else 1.0) - 80.0
 	if play == Play.NONE and room3.busy():   # (the bedroom's disk box or its ST: L3 / E puts it down)
@@ -2353,7 +2351,7 @@ func _walk(delta: float) -> void:
 		prompt.text = room4.prompt
 		prompt.modulate.a = 1.0
 		return
-	if play == Play.NONE and room7.busy():   # (Gridrunner Revolution: L3 / E steps back)
+	if play == Play.NONE and room7.busy():   # (Goat Up VR: L3 / E steps back)
 		if left_click or use: room7.put_down()
 		prompt.text = room7.prompt
 		prompt.modulate.a = 1.0
@@ -2367,8 +2365,7 @@ func _walk(delta: float) -> void:
 		return
 	if play == Play.NONE and ipad_carry.busy():   # (the iPad in the hands: L3 / E puts it down - on its table if there,
 		# else away; Y away (the inventory's next); R3 / Tab another view)
-		if y_now: inventory.put_away(ipad_carry)   # (away: LB / RB walking bring the Vita / the iPad out)
-		elif left_click or use: ipad_carry.put_down()
+		if left_click or use: ipad_carry.put_down()
 		elif right_click: ipad_carry.next_view()
 		prompt.text = ipad_carry.prompt
 		prompt.modulate.a = 1.0
@@ -2387,7 +2384,7 @@ func _walk(delta: float) -> void:
 		prompt.text = pocketpc.prompt
 		prompt.modulate.a = 1.0
 		return
-	if play == Play.NONE and room6.busy():   # (Space Giraffe: L3 / E back; R3 / Tab another view)
+	if play == Play.NONE and room6.busy():   # (the screen - Space Giraffe, Revolution: L3 / E back; R3 / Tab another view)
 		if left_click or use: room6.put_down()
 		elif right_click: room6.next_view()
 		prompt.text = room6.prompt
@@ -2427,14 +2424,13 @@ func _walk(delta: float) -> void:
 		prompt.modulate.a = 1.0 if showing else move_toward(prompt.modulate.a, 0.0, delta * 0.25)
 		return
 	prompt.modulate.a = 1.0
-	# Walking: Y the Pocket PC, RB the iPad, LB the Vita into the hands, here (owner 2026-12-17 - Y went round them; the
-	# I key still does; the Pocket PC 2026-12-18)
+	# Walking: RB the next handheld carried into the hands, LB the one before (owner 2026-12-18: "RB and LB will now
+	# cycle through all handhelds"; inventory.gd step); the I key goes round them too
 	var lb_now := _pressed("lb_walk", d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_LEFT_SHOULDER))
 	var rb_now := _pressed("rb_walk", d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_RIGHT_SHOULDER))
-	if lb_now and inventory.take("vita"): return
+	if lb_now and inventory.step(-1): return
+	if rb_now and inventory.step(1): return
 	var i_now := _pressed("i", Input.is_key_pressed(KEY_I))
-	if y_now and inventory.take("pocketpc"): return
-	if rb_now and inventory.take("ipad"): return
 	if i_now and inventory.cycle(): return
 	var a_now := _pressed("a", d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_A))
 	if (a_now or use) and room2.use(player_pos, yaw, pitch): return   # (the Panopticon: its artwork, its faces)
@@ -2448,8 +2444,8 @@ func _walk(delta: float) -> void:
 	if (a_now or use) and room4.use(player_pos, yaw, pitch): return   # (the Tempest Zone: the Jaguar)
 	if (a_now or use) and room5.use(player_pos, yaw, pitch): return   # (the way down: Tempest 3000, Gridrunner++'s wall)
 	if (a_now or use) and ipad_carry.use(player_pos, yaw, pitch): return   # (the iPad on its side table)
-	if (a_now or use) and room6.use(player_pos, yaw, pitch): return   # (Space Giraffe, its sofa)
-	if (a_now or use) and room7.use(player_pos, yaw, pitch): return   # (Gridrunner Revolution, Goat Up VR)
+	if (a_now or use) and room6.use(player_pos, yaw, pitch): return   # (the screen: Space Giraffe, Revolution; the armchair)
+	if (a_now or use) and room7.use(player_pos, yaw, pitch): return   # (Goat Up VR)
 	if (a_now or use) and room8.use(player_pos, yaw, pitch): return   # (the holodeck's panel)
 	var at_screen: Screen = null   # the screen whose mark the visitor is on
 	# (on the ground floor: the Tempest Zone's plain lies over the hall and the second room - their marks and the lawn

@@ -54,15 +54,17 @@ OWNER 2026-12-18 on stage 0: "that looks excellent indeed, we will keep that" - 
   WALK - seen in scripted pictures only; nothing tried with a pad:
 - 8 The way down: the stairs, the VLM-2 tunnel as a snake that changes effect in thirds (room5.gd). Works.
 - 9 THE VOID (2002 - 2014): the landing with the handhelds' table, catwalks, Neon all round (room6.gd). Works.
-- 10 Space Giraffe's living room: an island without walls; the game starts when played (room6.gd). Film seen; Steam untried.
-- 11 The far shore (Revolution: starts when played, the Neon Rev wall) and THE TOWER (2017 - now): Goat Up VR on a
-  column, anchored in space, its stars over the walls; a ramp round to 5 m (room7.gd, vr_game.gd). Goat Up seen live.
+- 10 The living room: an island without walls; ONE SCREEN, TWO GAMES - Space Giraffe and Gridrunner Revolution as
+  icons, left / right picks, A plays; L3 leaves it running 10 s, twice closes it (room6.gd). Icons seen; Steam untried.
+- 11 THE TOWER (2017 - now), at the catwalk's end (the far shore's hall gone, 2026-12-18): Goat Up VR on a column
+  where the game's tower really stands (measured), its stars over the walls; a ramp round to 5 m (room7.gd,
+  vr_game.gd). Goat Up seen live.
 - 12 Off the ramp's top: the corridor and the arcade (room8.gd, arcade.gd). Works.
 - 13 The holodeck at the corridor's end (vr_game.gd). Works; no game loaded since the move.
-- 14 The handhelds: the Pocket PC (new: Deflex, Hover Bovver 2, Gridrunner++ opening out to widescreen), the iPad,
-  the Vita - one table, Y / RB / LB (pocketpc.gd). Gridrunner++ seen on it.
-  CALLS: the tunnel's effects (23 and 77 are a first pick); a film for Revolution's screen (needs a Steam run);
-  the Tower's light level; the arcade at the ramp's top or partway up. TO MEASURE: the void with a handheld's game on.
+- 14 The handhelds: the Pocket PC (Deflex, Hover Bovver 2, Gridrunner++ opening out to widescreen), the iPad, the
+  Vita - one table, 2.5 x size there; L3 away, RB / LB walking go round them (pocketpc.gd, inventory.gd).
+  CALLS: the tunnel's effects (23 and 77 are a first pick); the Tower's light level; the arcade at the ramp's top
+  or partway up; the Vita's screen (not reproduced: a screenshot wanted). The tunnel's floor is a mirror now. TO MEASURE: the void with a handheld's game on.
 
 ### For the owner to try with the pad (scripted runs only so far)
 - The bedroom's disk box and the three mouse-built disks; the Panopticon's menus; the lawn (sleep / wake with a

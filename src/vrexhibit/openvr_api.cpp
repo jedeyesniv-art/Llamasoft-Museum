@@ -851,19 +851,25 @@ void PressVrMode() {
 }
 
 // The game's windows never keep the keyboard (owner 2026-12-16: "its window takes focus and I need to click the
-// museum"): whoever had it when the game started - the museum - is given it back whenever one of ours takes it,
-// for the game's first minute (its launcher, its window opening). Allowed because we are then the front program.
+// museum"): the museum's window (BLC_VR_FRONT, its handle - else whoever had the keyboard when the game started) is
+// given it back whenever one of ours takes it, for as long as the game runs. Allowed because we are then the front
+// program. (Owner 2026-12-18: a screenshot taken with Goat Up running caught the terminal - the window that had been
+// in front when the game started was given the keyboard back, not the museum; and only for the first minute.)
 void KeepFocusAway() {
-  const HWND front = GetForegroundWindow();
+  HWND front = nullptr;
+  char value[32];
+  if (GetEnvironmentVariableA("BLC_VR_FRONT", value, sizeof value) > 0)
+    front = reinterpret_cast<HWND>(static_cast<uintptr_t>(_strtoui64(value, nullptr, 10)));
+  if (!front || !IsWindow(front)) front = GetForegroundWindow();
   DWORD front_pid = 0;
   GetWindowThreadProcessId(front, &front_pid);
   if (!front || front_pid == GetCurrentProcessId()) return;
-  for (int i = 0; i < 1200; ++i) {
+  while (IsWindow(front)) {
     Sleep(50);
     DWORD p = 0;
     const HWND now = GetForegroundWindow();
     GetWindowThreadProcessId(now, &p);
-    if (now && p == GetCurrentProcessId() && IsWindow(front)) SetForegroundWindow(front);
+    if (now && p == GetCurrentProcessId()) SetForegroundWindow(front);
   }
 }
 

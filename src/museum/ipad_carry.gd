@@ -44,7 +44,8 @@ func setup(main_: Node, room6_: Node, root: String, ud: String, at: Vector3, yaw
 	ipad.setup(root, ud)
 	ipad.sel = 1                      # (Gridrunner picked first)
 	ipad._place_ring()
-	rest = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -PI / 2.0), at + Vector3(0, Ipad.THICK * 0.5, 0))
+	var k: float = room6.HAND_SCALE   # (bigger on the table: room6.gd)
+	rest = Transform3D((Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -PI / 2.0)).scaled(Vector3.ONE * k), at + Vector3(0, Ipad.THICK * 0.5 * k, 0))
 	hold.transform = rest
 	_layers(hold, room_layer)
 
@@ -168,11 +169,9 @@ func update(delta: float, pad: Array, fade: float) -> void:
 	if ipad.playing() and not held and (idle > KEEP or _playing_elsewhere()): ipad.home()
 	if held:
 		var target: Transform3D = (main.camera as Camera3D).global_transform * _hold_at()
-		var t := hold.global_transform.interpolate_with(target, 1.0 - exp(-10.0 * delta))
-		hold.global_transform = Transform3D(t.basis.orthonormalized(), t.origin)
+		hold.global_transform = _ease_to(target, delta)
 	elif not stowed:
-		var t := hold.global_transform.interpolate_with(rest, 1.0 - exp(-10.0 * delta))
-		hold.global_transform = Transform3D(t.basis.orthonormalized(), t.origin)
+		hold.global_transform = _ease_to(rest, delta)
 		if hold.global_transform.origin.distance_to(rest.origin) < 0.002: hold.global_transform = rest
 	var buttons: int = pad[0]
 	if buttons == 0: let_go = false
@@ -184,6 +183,12 @@ func update(delta: float, pad: Array, fade: float) -> void:
 	ipad.volume = 1.0 if held else 0.0 if stowed else fade
 	if hold.visible or held or stowed: ipad.step(delta, buttons if its else 0, pad[1] if its else [0, 0, 0, 0, 0, 0], held)
 	_prompt()
+
+
+# A step of the way to `to` (its size too: the table shows it bigger - room6.gd HAND_SCALE).
+func _ease_to(to: Transform3D, delta: float) -> Transform3D:
+	var t := hold.global_transform.interpolate_with(to, 1.0 - exp(-10.0 * delta))
+	return Transform3D(Basis(t.basis.get_rotation_quaternion()).scaled(t.basis.get_scale()), t.origin)
 
 
 # Another game played in the museum (a screen, a pad, a seat).
