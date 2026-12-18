@@ -11,6 +11,7 @@
 #   llamatron.exe d2k.exe      Llamasoft on the Atari (ST / STE / TT / Falcon; Defender 2000) + d2k_art\
 #   sgr.exe                    Super Gridrunner (ST + Amiga)
 #   grpp\ grrev\ ma\           Gridrunner++, the Revolution / Gridrunner 2018 helpers (copied beside the Steam games)
+#   introskip\                 Akka Arrh's and I, Robot's helper (their intros run through fast; beside the Steam games)
 #   touchhle\ mrvr\            the Minotaur Project (touchHLE), Minotaur Rescue VR's helper
 #   lightsynth\                the Lightsynth Collection's programs (Neon's core is taken from the dashboard at start)
 #   tempest\                   the Tempest Collection's programs (the Vita's firmware is linked in at start)
@@ -48,8 +49,8 @@ if (-not $SkipBuild) {
 
 # What comes from build\ (files at the top; folders whole, less what the filter below drops).
 $topFiles = @("retro8.exe", "llamatron.exe", "d2k.exe", "sgr.exe", "credits.txt", "gamefiles.tsv")
-$folders = @("cores", "system", "roms", "d2k_art", "grpp", "grrev", "ma", "touchhle", "mrvr", "lightsynth", "tempest",
-             "pcvm")
+$folders = @("cores", "system", "roms", "d2k_art", "grpp", "grrev", "ma", "introskip", "touchhle", "mrvr", "lightsynth",
+             "tempest", "pcvm")
 if ($Edition -eq "museum") { $folders += @("vrexhibit", "museum") }
 $needed = @("llamasoft.exe") + $topFiles + @("grpp\grpp_enhanced.exe", "touchhle\touchHLE.exe", "lightsynth\lightsynth.exe",
             "tempest\t2k_native.exe", "pcvm\ptc.dll", "roms\c64", "roms\vic20", "d2k_art\pack.txt")

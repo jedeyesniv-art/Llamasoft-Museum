@@ -278,6 +278,14 @@ const SteamHelper kSteamHelpers[] = {
     // rate, not 60).
     {"27810", "Gridrunner Revolution", "", "grrev", {"d3d9.dll"},
      "WINEDLLOVERRIDES=\"d3d9=n,b\" %command%", "d3d9", L"GridRunnerRev_PC.exe", L"d3d9=n,b", "grrev_exe", "grrev"},
+    // Akka Arrh, I, Robot (ours, 2026-12-18: src/introskip): xinput1_4.dll - the pad passed through, their warnings and
+    // logos run through fast to the title (src/intro_skip.h; the setting skip_intros -> introskip.txt beside it).
+    {"2005680", "Akka Arrh", "", "introskip", {"xinput1_4.dll"},
+     "WINEDLLOVERRIDES=\"xinput1_4=n,b\" %command%", "xinput1_4", L"Project-A.exe", L"xinput1_4=n,b", "akka_exe",
+     "akka_arrh"},
+    {"2932910", "I, Robot", "", "introskip", {"xinput1_4.dll"},
+     "WINEDLLOVERRIDES=\"xinput1_4=n,b\" %command%", "xinput1_4", L"Project-I.exe", L"xinput1_4=n,b", "irobot_exe",
+     "i_robot"},
 };
 const SteamHelper* HelperFor(const char* app) {
   for (const SteamHelper& h : kSteamHelpers)
@@ -545,6 +553,15 @@ std::string PrepareHelpers(const SteamHelper& h, const fs::path& base) {
         return std::string("could not copy ") + dll + " into " + h.name + "'s folder";
   if (std::strcmp(h.app, "27800") == 0) return WriteSgFlavour(dirs[0]);
   if (std::strcmp(h.app, "688140") == 0) return PrepareT4kMusic(dirs);
+  if (std::strcmp(h.folder, "introskip") == 0) {   // (src/introskip: the setting skip_intros, on unless set off)
+    const std::string text = std::string("# written by the launcher (its setting skip_intros)\nskip_intros = ") +
+                             (settings::Str("skip_intros", "on") == "off" ? "0" : "1") + "\n";
+    for (const fs::path& dir : dirs)
+      if (FILE* f = _wfopen((dir / "introskip.txt").c_str(), L"wb")) {
+        std::fwrite(text.data(), 1, text.size(), f);
+        std::fclose(f);
+      }
+  }
   return "";
 }
 
@@ -2085,6 +2102,8 @@ int main(int argc, char** argv) {
     };
     AddGr2018Settings(p);   // (the Gridrunner Collection's sections: its Steam games' helper settings)
     AddGrrevSettings(p);
+    p.Header("AKKA ARRH, I, ROBOT");   // (src/introskip: written to introskip.txt beside them before each start)
+    p.Choice("Warnings and logos at the start", "skip_intros", {"on", "off"}, {"Run through fast", "As they are"});
     minotaur::AddCommonSettings(p);
     p.Header("GAMES FROM OUTSIDE STEAM");   // (another store, a backup: the launcher runs the program itself)
     for (int k = 0; k < int(std::size(kSteamHelpers)); ++k) {

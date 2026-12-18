@@ -155,6 +155,7 @@ var tv_at := Vector3.ZERO
 var tv_mat: ShaderMaterial
 var tv_plain: Shader                  # (TV_SHADER; and its copy drawn over everything while played: THE SCREEN OVER NEON)
 var tv_over: Shader
+var bezel_front: MeshInstance3D       # the bezel's face over Neon while played (_tv_on_top)
 var sg: Exhibit
 var sg_ok := false
 var sg_missing := ""
@@ -658,6 +659,22 @@ func _build_room() -> void:
 	_tv(menu_vp.get_texture(), Color(1, 1, 1))
 	glass.material_override = tv_mat
 	add_child(glass)
+	# the bezel's face drawn over Neon too while played (owner 2026-12-18: "Neon is still overlapping the screen ...
+	# when I change camera angles" - only the glass was over it: Neon ate the frame up to the picture's edge); drawn
+	# just before the glass (priority 126)
+	bezel_front = MeshInstance3D.new()
+	var bq := QuadMesh.new()
+	bq.size = TV + Vector2(0.05, 0.05)
+	bezel_front.mesh = bq
+	bezel_front.position = tv_at + Vector3(0, 0, -0.003)
+	bezel_front.rotation.y = PI
+	var bm := ShaderMaterial.new()
+	bm.shader = Shader.new()
+	bm.shader.code = "shader_type spatial;\nrender_mode unshaded, cull_back, fog_disabled, depth_test_disabled, blend_mix;\nvoid fragment() {\n\tALBEDO = vec3(0.02, 0.02, 0.025);\n\tALPHA = 1.0;\n}\n"
+	bm.render_priority = 126
+	bezel_front.material_override = bm
+	bezel_front.visible = false
+	add_child(bezel_front)
 	_label("SPACE GIRAFFE  (Xbox 360, 2007)   -   GRIDRUNNER REVOLUTION  (PC, 2009)", Vector3(cx, 0.3, s1 - 0.47), PI, 30)
 	if not _build_chair(): _build_sofa(wood)
 	_build_table(wood)
@@ -766,6 +783,7 @@ func _tv(tex: Texture2D, colour: Color) -> void:
 # The TV drawn over everything (played: Neon all round), or as the room's other things.
 func _tv_on_top(on: bool) -> void:
 	tv_mat.shader = tv_over if on else tv_plain
+	if bezel_front != null: bezel_front.visible = on
 
 
 func _ex(i: int) -> Exhibit:
@@ -1003,6 +1021,13 @@ func _place_play() -> void:
 func _on_landing(p: Vector3, margin := 0.0) -> bool:
 	var h: float = room5.ISLAND / 2.0 + margin
 	return absf(p.x - cx) < h and absf(p.z - ez) < h
+
+
+# On the bridge east to the Tower (the living room's edge left behind), up to the Tower's door and through it:
+# room7.gd starts Goat Up from here. (It ended half a metre past the shore, before the Tower counted as entered: Goat
+# Up was put away there and started again 10 s later - 2026-12-18's walk test.)
+func on_bridge(p: Vector3) -> bool:
+	return p.y < 1.2 and p.x >= east_x + 0.3 and p.x < shore_x + 6.0 and absf(p.z - side_z) < CAT_W / 2.0 + 0.3
 
 
 func zone_at(p: Vector3) -> int:

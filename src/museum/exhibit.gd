@@ -82,6 +82,11 @@ var _due_n := 0
 var _miss_n := 0
 var _clean := 0
 var _base := -1
+# (the way down, 2026-12-18: Polybius's pictures came 2 ticks after theirs, shown 3 after - once a picture is never due
+# and missing, the windows above never fill, so a delay put up once stayed up. Counted by pictures as well: a tick less
+# when, of 120 come, at most one came too late for it.)
+var _late_n := 0
+var _late_slow := 0
 var _last_fseq := -1                 # the newest picture's own tick
 var _deltas: Array[int] = []         # the last few gaps between pictures' ticks: how many ticks a picture is (1: every one)
 var period := 1
@@ -368,19 +373,22 @@ func _take_frame() -> int:
 	var body: Array = tcp.get_data(w * h * 4)
 	if body[0] != OK: return -1
 	pixels = body[1]
+	var st := PackedByteArray()
 	if state_bytes > 0:
 		var sb: Array = tcp.get_data(state_bytes)
 		if sb[0] != OK: return -1
-		state = sb[1]
-		if keep_states: states.append(state)
-	else:
-		state = PackedByteArray()
+		st = sb[1]
+		if keep_states: states.append(st)
+	if not hold_pictures: state = st
 	var sound_bytes := hb.decode_u32(20)
 	if sound_bytes > 0:
 		var ab: Array = tcp.get_data(sound_bytes)
 		if ab[0] != OK: return -1
 		sound.append_array(ab[1])
 	taken += 1
+	if steady_ticks > 0:
+		_late_n += 1
+		if seq - fseq >= steady_ticks: _late_slow += 1   # (too late for a tick less)
 	if _last_fseq >= 0 and fseq > _last_fseq:
 		_deltas.append(mini(fseq - _last_fseq, 8))
 		if _deltas.size() > 9: _deltas.pop_front()
@@ -393,6 +401,9 @@ func _take_frame() -> int:
 		_cad_late[late] = int(_cad_late.get(late, 0)) + 1
 		if _cad_fseq >= 0 and fseq > _cad_fseq + 1: _cad_skip += fseq - _cad_fseq - 1
 		_cad_fseq = fseq
+	if hold_pictures:   # (kept, not shown: show_held)
+		_held = [fseq, pixels, w, h, st]
+		return fseq
 	if steady_ticks > 0:
 		_steady.append([fseq, pixels, w, h])
 		return fseq
@@ -441,6 +452,24 @@ static func cadence_text() -> String:
 	return out
 
 
+# HELD PICTURES (vr_game.gd's even pace, 2026-12-18): with hold_pictures on, the newest picture come (and the state
+# it came with) is kept, not shown, until show_held() - its owner shows one on each of its beats.
+var hold_pictures := false
+var _held: Array = []                # [tick number, pixels, w, h, state]
+
+
+func has_held() -> bool:
+	return not _held.is_empty()
+
+
+func show_held() -> void:
+	if _held.is_empty(): return
+	var f: Array = _held
+	_held = []
+	state = f[4]
+	_show(f[1], f[2], f[3])
+
+
 # (steady_ticks) The newest picture come whose time is here; the ones before it never shown.
 func _steady_show() -> void:
 	var pick := -1
@@ -466,7 +495,17 @@ func take(playing: bool) -> bool:
 		_due_n = 0
 		_miss_n = 0
 		_clean = 0
+		_late_n = 0
+		_late_slow = 0
 	var any := receive(STRAGGLER_WAIT_USEC if playing else 0)
+	if _late_n >= 120:
+		if _late_slow <= 1 and steady_ticks > base:
+			steady_ticks -= 1
+			_due_n = 0
+			_miss_n = 0
+			_clean = 0
+		_late_n = 0
+		_late_slow = 0
 	if _due:
 		_due_n += 1
 		if _missed: _miss_n += 1
@@ -500,6 +539,7 @@ func receive(wait_usec: int) -> bool:
 	# steady with a wait: the picture due now (the one after the last come, `period` ticks on) - waited for if its
 	# time is here and it hasn't come; nothing due, no wait
 	var want := seq if steady_ticks == 0 else (_last_fseq + period if _last_fseq + period <= seq - steady_ticks else -1)
+	if hold_pictures: want = -1   # (held: everything come taken, the newest kept)
 	# (a miss counts only while pictures are coming: not before the first, nor across a load or a pause)
 	_due = steady_ticks > 0 and want >= 0 and _last_fseq >= 0 and seq - _last_fseq <= 8
 	while true:

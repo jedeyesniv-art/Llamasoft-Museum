@@ -79,6 +79,19 @@ OWNER 2026-12-18 on stage 0: "that looks excellent indeed, we will keep that" - 
 - THE FIRST HALF'S WALK FIXES (2026-12-18, MUSEUM.md "THE MUSEUM'S OWN THREAD"): T3K / T2K played and the climb into
   the Tempest Zone at full rate; the second room's screens lit from the Sheep corridor; the bedroom's door frames; no
   Trip-A-Tron through the zone's floor.
+- THE QUICKER ONES (2026-12-18, MUSEUM.md "QUICKER ONES"): LT zoom walking; Space Giraffe's frame over Neon on view
+  changes; Goat Up starting from the bridge, its tower 2 m up, played from anywhere in the Tower, the head slowly following
+  the goat up and down; the doorway's floor;
+  Gridrunner++ opened out; the handhelds' yellow highlight (LB / RB, Y out, L3 away).
+- THE VR GAMES' EVEN PACE (2026-12-18): Goat Up at an even 60 (every second frame), lighter ones every frame; Goat Up
+  ready ~1.5 s after the bridge; no more "already running" boxes. Feel Goat Up, then the holodeck's (the arcade's
+  three are flat games: their own steady pace - below).
+- THE ARCADE: its games start only when played (A), their films until then; stepping back closes them. Polybius's
+  screen now lies in its cabinet's well. Their pace: the museum 120 and a new picture every frame (Polybius was ~100);
+  every take() game's delay can come down again now (T2K, T3K, Revolution, Space Giraffe: feel them).
+- AKKA ARRH, I, ROBOT: their warnings and logos run through fast (title in 2-4 s), in the arcade AND from the
+  launcher (our xinput1_4.dll helper beside the Steam games; settings: "AKKA ARRH, I, ROBOT"). Start each from the
+  launcher (not yet seen through Steam), and check the pad in play.
 - The arcade's four games and their sound; the holodeck's Moose Life and TxK in play, their pause, their sound.
 - A real pad plugged in while a linked program runs (the ignore hint is untested with one).
 

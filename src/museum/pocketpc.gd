@@ -1,7 +1,7 @@
 # THE POCKET PC (owner 2026-12-18: "we could make the Pocket PC model we have into a third handheld device. GR++
 # could do a trick where it expands to widescreen when playing it"): the third thing carried, with the iPad
 # (ipad_carry.gd) and the Vita (vita.gd) - the handhelds' table on the void's landing (room6.gd) is its place; A
-# looking at it there picks it up, and it is the visitor's from then on (the inventory: RB / LB walking go round).
+# looking at it there picks it up, and it is the visitor's from then on (the inventory: LB / RB walking move its highlight, Y brings it out).
 # ITS HOME SCREEN lists its three games - Deflex and Hover Bovver 2 (pcvm: our ptc.dll in their folders, as the
 # launcher sets them up - build\userdata\<id>) and Gridrunner++ (grpp_enhanced.exe, Frogacuda's enhanced port: patch
 # 0004's museum link): stick / d-pad picks, A starts. In a game the pad is the game's but X (home), the left
@@ -57,6 +57,8 @@ var pic_mat := ShaderMaterial.new()
 var screen_mid := Vector3(0, 0.012, 0) # the screen in the device's space (lying: +y its face, -z its top)
 var screen_size := Vector2(0.058, 0.077)
 var body_len := 0.135
+var body: Node3D                       # the device's model (hidden while Gridrunner++ is opened out)
+var body_top := 0.012                 # the model's highest point over its back (its edges stand over the screen)
 var home_vp: SubViewport
 var rows: Array[Label] = []
 var bar: ColorRect
@@ -154,9 +156,11 @@ func _build_body() -> void:
 		m.roughness = 0.35
 		slab.material_override = m
 		hold.add_child(slab)
+		body = slab
 		return
 	var lie := Node3D.new()
 	hold.add_child(lie)
+	body = lie
 	lie.add_child(made)
 	lie.basis = Basis(Vector3.RIGHT, -PI / 2.0)
 	var box := AABB()
@@ -174,6 +178,7 @@ func _build_body() -> void:
 	made.scale = Vector3(k, k, k)
 	made.position = -Vector3(box.get_center().x, box.get_center().y, box.position.z) * k   # (its back on the lying plane)
 	body_len = box.size.y * k
+	body_top = box.size.z * k
 	if screen.size.x > 0.0:
 		var c := (screen.get_center() - Vector3(box.get_center().x, box.get_center().y, box.position.z)) * k
 		screen_mid = Vector3(c.x, c.z + 0.0004, -c.y)   # (stood up -> lying: its y to -z, its z to y)
@@ -243,10 +248,14 @@ func _shape_screen() -> void:
 	var k := smoothstep(0.0, 1.0, wide)
 	var w := lerpf(screen_size.x, screen_size.y * 16.0 / 9.0, k)
 	pic.scale = Vector3(w, screen_size.y, 1.0)
-	pic.position = screen_mid + Vector3(0, 0.0006, 0)
+	# (opening out, the wide glass rises over the device's highest point - its sides stood through the picture,
+	# owner 2026-12-18: "the sides of the device overlap the image, let's hide them")
+	var lift := maxf(0.0, body_top + 0.0008 - screen_mid.y) * smoothstep(0.0, 0.15, k)
+	pic.position = screen_mid + Vector3(0, 0.0006 + lift, 0)
 	glass.scale = Vector3(w + 0.004 * k, screen_size.y + 0.004 * k, 1.0)
-	glass.position = screen_mid + Vector3(0, 0.0003, 0)
+	glass.position = screen_mid + Vector3(0, 0.0003 + lift, 0)
 	glass.visible = k > 0.0
+	if body != null: body.visible = k < 0.3   # (opened out: the device under it hidden - only the wide screen held)
 	# (Gridrunner++'s picture: how much of its width shows - the screen's own shape of it, out to all of it)
 	var own := (screen_size.x / screen_size.y) / (16.0 / 9.0)
 	pic_mat.set_shader_parameter("crop", lerpf(own, 1.0, k) if game == 2 else 1.0)

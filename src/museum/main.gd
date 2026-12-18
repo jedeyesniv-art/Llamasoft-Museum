@@ -172,7 +172,9 @@ var auto_intro := false             # (tests: --auto-intro, the way in walked by
 var pos_given := false
 var bedroom_quiet := 0.0            # 0..1: the visitor is in the bedroom - every sound but its ST faded out
 var hall_bus := -1                  # the hall's sound (the screens' films, the lawn's music): shut out during the way in
-var hands_off := false              # a test run (--quit-after / --shot): no pad, keys or mouse of the owner's are read
+var zoom := 1.0                     # LT's zoom while walking (1 .. 2: _place_camera)
+var fov_base := 72.0                # the view's width before the zoom
+var hands_off := false             # a test run (--quit-after / --shot): no pad, keys or mouse of the owner's are read
 var since_600 := 0                  # (measuring: the clock at frame 600, when everything is up)
 var gpu_ms := 0.0
 var cpu_ms := 0.0
@@ -1996,7 +1998,17 @@ func _place_camera(delta: float) -> void:
 	# the corridor's seats see wide (the vault is all round); "Flat" lays the game's picture over the view
 	var on_vault := play == Play.SCREEN and play_screen == vault
 	var vs := seat % VAULT_SEATS.size()
-	camera.fov = move_toward(camera.fov, (80.0 if vs == 0 else 100.0 if vs == 1 else 72.0) if on_vault else 72.0, delta * 60.0)
+	fov_base = move_toward(fov_base, (80.0 if vs == 0 else 100.0 if vs == 1 else 72.0) if on_vault else 72.0, delta * 60.0)
+	# THE ZOOM (owner 2026-12-18: "a 2x analog camera zoom on the LT so we can look at things more closely"): while
+	# walking, LT's pull is the zoom - 1x to 2x, eased (the right mouse button: 2x); a game being played keeps its LT
+	var pull := 0.0
+	var pads := Input.get_connected_joypads()
+	if not hands_off and not _pad_ours() and not menu.is_open:
+		if pads.size() > 0: pull = clampf((Input.get_joy_axis(pads[0], JOY_AXIS_TRIGGER_LEFT) - 0.05) / 0.9, 0.0, 1.0)
+		if Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT): pull = 1.0
+	if tries.has("zoom"): pull = 1.0   # (tests)
+	zoom = lerpf(zoom, 1.0 + pull, minf(1.0, delta * 12.0))
+	camera.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(fov_base) / 2.0) / zoom))
 	vault_floor.visible = not (on_vault and vs < 3) and camera.position.y > 0.0
 	vault_shroud.visible = not vault_floor.visible
 	var flat_on := on_vault and vs == 2
@@ -2347,8 +2359,8 @@ func _pressed(name: String, now: bool) -> bool:
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		yaw -= e.relative.x * 0.0022
-		pitch = clampf(pitch - e.relative.y * 0.0022 * (-1.0 if invert_mouse else 1.0), -1.4, 1.4)
+		yaw -= e.relative.x * 0.0022 / zoom
+		pitch = clampf(pitch - e.relative.y * 0.0022 * (-1.0 if invert_mouse else 1.0) / zoom, -1.4, 1.4)
 	elif e is InputEventKey and e.pressed and not e.echo:
 		if e.keycode == KEY_ESCAPE:
 			if lab.active(): lab.skip()   # (the way in skipped: straight into the hall)
@@ -2367,8 +2379,8 @@ func _look(d: int, delta: float) -> void:
 	if d < 0: return
 	var look := Vector2(Input.get_joy_axis(d, JOY_AXIS_RIGHT_X), Input.get_joy_axis(d, JOY_AXIS_RIGHT_Y))
 	if look.length() < 0.15: return
-	yaw -= look.x * 2.4 * delta
-	pitch = clampf(pitch + look.y * 1.8 * delta * (1.0 if invert_pad else -1.0), -1.4, 1.4)
+	yaw -= look.x * 2.4 * delta / zoom   # (zoomed in: the look slower alike)
+	pitch = clampf(pitch + look.y * 1.8 * delta * (1.0 if invert_pad else -1.0) / zoom, -1.4, 1.4)
 
 
 # The lightsynths' panel (room4.gd synth, zone_panel.gd): the visitor stands still and looks round (the right stick,
@@ -2490,14 +2502,16 @@ func _walk(delta: float) -> void:
 		prompt.modulate.a = 1.0 if showing else move_toward(prompt.modulate.a, 0.0, delta * 0.25)
 		return
 	prompt.modulate.a = 1.0
-	# Walking: RB the next handheld carried into the hands, LB the one before (owner 2026-12-18: "RB and LB will now
-	# cycle through all handhelds"; inventory.gd step); the I key goes round them too
+	# Walking: LB / RB move the yellow highlight along the handhelds carried, Y brings the highlighted one out (owner
+	# 2026-12-18; inventory.gd select / take_out); the keyboard's I moves it, its Y takes it out
 	var lb_now := _pressed("lb_walk", d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_LEFT_SHOULDER))
 	var rb_now := _pressed("rb_walk", d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_RIGHT_SHOULDER))
-	if lb_now and inventory.step(-1): return
-	if rb_now and inventory.step(1): return
+	if lb_now and inventory.select(-1): return
+	if rb_now and inventory.select(1): return
 	var i_now := _pressed("i", Input.is_key_pressed(KEY_I))
-	if i_now and inventory.cycle(): return
+	if i_now and inventory.select(1): return
+	var y_now := _pressed("y_walk", (d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_Y)) or Input.is_key_pressed(KEY_Y))
+	if y_now and inventory.take_out(): return
 	var a_now := _pressed("a", d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_A))
 	if (a_now or use) and room2.use(player_pos, yaw, pitch): return   # (the Panopticon: its artwork, its faces)
 	if left_click: room2.left_click()

@@ -14,8 +14,9 @@
 #                         (tools/vrexhibit/prepare.py akka_arrh / i_robot)
 #   Polybius              its own flat version (its launcher's "Normal" pressed by the stand-in, as the holodeck
 #                         spike's cabinet: takeover_stand.gd) - the museum's copy, Museum\vr\polybius
-# One runs at a time: the one the visitor stands at (started as they come near; the others show their marquee's art,
-# dimmed). A in front of it plays (the pad the game's, the view held on its screen); L3 / E steps back.
+# One runs at a time: the one played - A in front of it starts it (the pad the game's, the view held on its screen;
+# its attract film on the screen until its picture comes); L3 / E steps back and puts it away. (Until 2026-12-18
+# each started as the visitor came near: owner, the slowdown of games starting and closing along the row.)
 # Their art: tools/museum/cab_art.py (from the games' Steam library art: Museum\art\cabs - never shipped).
 # THE CABINETS (owner 2026-12-17: "I've found some arcade machine assets we can use ... I have a polybius and I Robot
 # machine, and maybe we could adapt the generic arcade_machine.glb to be our Akka cab. I'd like to have the others as
@@ -33,8 +34,9 @@ const Exhibit := preload("res://exhibit.gd")
 const ROOM_LAYER := 512 | 1024        # (room8.gd's)
 const PIC := Vector2i(1280, 720)       # the games' pictures (16:9: the screens')
 const SCREEN := Vector2(0.62, 0.35)    # the screen (16:9), in the cabinet's face
-const NEAR := 2.6                      # a working cabinet starts with the visitor this near its front
-const REACH := 1.6                     # ... and is played from this near
+const NEAR := 2.6                      # (its game's own sound while it runs: louder this near)
+const REACH := 1.6                     # a working cabinet is played (its game started) from this near
+const REST := 4.0                      # a game put away: not started again for this long (s)
 const SCREEN_SHADER := """shader_type spatial;
 render_mode unshaded;
 uniform sampler2D pic : source_color, filter_linear;
@@ -58,8 +60,12 @@ const MODELS := {
 		"screen": [Vector3(-0.14, 4.992, 0.11), Vector3(0, 0.828, -0.560), Vector3(0, 0.560, 0.828), 2.05, Vector2(2.24, 2.1)]},
 	"irobot": {"file": "i_robot_-_atari_arcade_machine.glb", "front": "+z", "height": 1.83, "hide": ["Robotron-CRT"],
 		"screen": [Vector3(-0.3035, 88.122, -134.76), Vector3(0, 0.9888, -0.1496), Vector3(0, 0.1496, 0.9888), 8.75, Vector2(8.9, 9.2)]},
-	"polybius": {"file": "polybius_arcade_cabinet.glb", "front": "+x", "height": 1.83, "hide": ["surfaceShader4SG"],
-		"screen": [Vector3(0.362, 0.414, 0), Vector3(-0.1045, 0.9945, 0), Vector3(0.9945, 0.1045, 0), 0.5, Vector2(0.66, 0.3)]},
+	# (Polybius's screen lies nearly flat, set into the cabinet - owner 2026-12-18: "The model's screen is actually
+	# almost horizontal, set into the machine"; it stood upright before, in front of it. Measured from the model's own
+	# faces: its glass a portrait 0.35 x 0.475 in a bevelled well 0.047 under the panel, the panel tipped 14.5 degrees
+	# to the front (normal 0.25, 0.97). The game's 16:9 across its width, its top to the back; the rest of the glass black.)
+	"polybius": {"file": "polybius_arcade_cabinet.glb", "front": "+x", "height": 1.83, "hide": ["surfaceShader4SG"], "over_glass": true,
+		"screen": [Vector3(0.0527, 0.1666, 0), Vector3(-0.9684, 0.2495, 0), Vector3(0.2495, 0.9684, 0), 0.345, Vector2(0.352, 0.476)]},   # (the middle just over its glass's bulge, 0.1733 along the normal)
 	"pong": {"file": "pong_arcade_cabin.glb", "front": "-x", "height": 1.7, "hide": [], "aspect": 4.0 / 3.0,
 		"screen": [Vector3(177.1, 184.3, -327.15), Vector3(-0.211, 0.977, 0), Vector3(-0.977, -0.211, 0), 430.0, Vector2(460, 448)]},
 	"defender": {"file": "defender_arcade.glb", "front": "+x", "height": 1.78, "hide": []},
@@ -335,11 +341,19 @@ func _working(id: String, title: String, at: Vector3, yaw: float, controls: Stri
 	var holder := Node3D.new()
 	holder.transform = at_face
 	rig.add_child(holder)
-	_quad(holder, back, Vector3(0, 0, 0.003), room8._mat(Color(0.004, 0.004, 0.005), 0.35))
+	# (over_glass: the model's own screen is see-through and drawn after everything solid - Polybius's glass and marquee
+	# are one blended, glowing material - so ours go in that pass too, after it, or its glass washes them out)
+	var over: bool = md.has("inner") and MODELS[id].get("over_glass", false)
+	var back_mat: StandardMaterial3D = room8._mat(Color(0.004, 0.004, 0.005), 0.35)
+	if over:
+		back_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		back_mat.render_priority = 9
+	_quad(holder, back, Vector3(0, 0, 0.003), back_mat)
 	c.mat = ShaderMaterial.new()
 	var sh := Shader.new()
-	sh.code = SCREEN_SHADER
+	sh.code = SCREEN_SHADER.replace("ALBEDO = mix(a, b, lit);", "ALBEDO = mix(a, b, lit);\n\tALPHA = 1.0;") if over else SCREEN_SHADER
 	c.mat.shader = sh
+	if over: c.mat.render_priority = 10
 	var idle: StandardMaterial3D = _art(id + "_marquee.png")
 	if idle.albedo_texture != null: c.mat.set_shader_parameter("idle", idle.albedo_texture)
 	_quad(holder, Vector2(w, w / c.aspect), Vector3(0, 0, 0.006), c.mat)
@@ -498,6 +512,7 @@ func _start(c: Cab) -> void:
 	var dir := _dir(c).replace("/", "\\")
 	DirAccess.make_dir_recursive_absolute(c.exhibit.userdata)
 	OS.set_environment("BLC_VR_EXHIBIT", str(c.exhibit.port))
+	OS.set_environment("BLC_VR_FRONT", str(DisplayServer.window_get_native_handle(DisplayServer.WINDOW_HANDLE)))   # (the museum keeps the keyboard: src/exhibit_front.h)
 	OS.set_environment("BLC_VR_VIEW", "%d,%d,60" % [PIC.x, PIC.y])
 	OS.set_environment("BLC_VR_LOG", c.exhibit.userdata.path_join("vrexhibit.log").replace("/", "\\"))
 	OS.set_environment("BLC_VR_HIDE", "1")
@@ -577,16 +592,19 @@ func update(delta: float, p: Vector3, pad: Array, here: bool) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	var in_room := here and inside(p)
 	if not in_room: played = null
-	if played != null: near = played
-	elif in_room:
-		var c := _at(p, NEAR)
-		if c != null: near = c   # (kept running as the visitor steps back, until another is come to)
-	else:
-		near = null
+	# ONLY THE ONE PLAYED RUNS (owner 2026-12-18: "a lot of steam games in a small space ... when I go near them the
+	# game launches background processes it can't close so we get a lot of slowdown. We should only run video on the
+	# screens of the arcade games until we start them"): each screen shows its attract film until A starts its game;
+	# stepping back puts it away (it was started by coming within NEAR, so walking the row started and closed them in
+	# turn). Put away, not started again for REST s - the stand-in takes up to 3 to close it, and its engine allows one
+	# copy at a time.
+	near = played
 	for c in cabs:
-		var want := c == near and c.note == "" and now >= c.retry_at
+		var want := c == played and c.note == "" and now >= c.retry_at
 		if want and c.exhibit.asleep: c.exhibit.wake()
-		elif not want and not c.exhibit.asleep: c.exhibit.sleep()   # (the link gone: the game closes itself)
+		elif not want and not c.exhibit.asleep:
+			c.exhibit.sleep()   # (the link gone: the game closes itself)
+			c.retry_at = maxf(c.retry_at, now + REST)
 		if not c.exhibit.asleep:
 			c.exhibit.poll()
 			if c.exhibit.lost:   # (it went by itself: tried again in a while)
@@ -600,12 +618,30 @@ func update(delta: float, p: Vector3, pad: Array, here: bool) -> void:
 						maxf(60.0, DisplayServer.screen_get_refresh_rate()))
 				c.exhibit.take(true)
 				if c.exhibit.taken > 0: c.mat.set_shader_parameter("pic", c.exhibit.picture)
+				if mine and c.exhibit.taken > 0 and main.tries.has("arcsave"): _save_start(c)
 		c.lit = move_toward(c.lit, 1.0 if not c.exhibit.asleep and c.exhibit.taken > 0 else 0.0, delta / 0.6)
 		c.mat.set_shader_parameter("lit", c.lit)
 		# (the game's own sound: all of it played; a little, by how near, while it only runs - the stand-in sets it)
 		var d := Vector2(p.x - c.at.x, p.z - c.at.z).length()
 		c.exhibit.volume = 255 if played == c else int(255.0 * 0.4 * clampf((NEAR + 1.0 - d) / (NEAR + 1.0), 0.0, 1.0))
 		_film_update(c, in_room)
+
+
+# (tests: --x=arcadeN,arcsave) The played game's start: its picture every half second for its first 40 s, from its
+# first picture -> logs\shots\arcsave_<id>\t_NNN.jpg (NNN: tenths of a second).
+var _save_t0 := 0.0
+var _save_next := 0.0
+func _save_start(c: Cab) -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	if _save_t0 == 0.0: _save_t0 = now
+	var t := now - _save_t0
+	if t > 40.0 or t < _save_next: return
+	_save_next += 0.5
+	var dir := root.path_join("logs/shots/arcsave_" + c.id)
+	DirAccess.make_dir_recursive_absolute(dir)
+	var img: Image = c.exhibit.picture_image.duplicate()
+	img.resize(480, 270)
+	img.save_jpg(dir.path_join("t_%03d.jpg" % int(t * 10.0)), 0.8)
 
 
 # THE FILMS (--x=arcfilmN, tools/museum/film_arcade.ps1): the visitor by cabinet N (not playing: its attract mode

@@ -206,26 +206,82 @@ func _start() -> void:
 	if repro: fov = minf(cam.fov * OVERSCAN, 120.0)
 	eye_tans.y = tan(deg_to_rad(fov) / 2.0)
 	eye_tans.x = eye_tans.y * float(eye.x) / float(eye.y)
-	var dir := _dir().replace("/", "\\")
 	DirAccess.make_dir_recursive_absolute(exhibit.userdata)
+	launch_env = {}
 	if kind == "txk":
 		var helper := root.path_join("build/tempest/txkpc/xinput1_3.dll")   # (our newest helper beside the game)
 		if FileAccess.get_md5(helper) != FileAccess.get_md5(_dir().path_join("xinput1_3.dll")):
 			DirAccess.copy_absolute(helper, _dir().path_join("xinput1_3.dll"))
-		OS.set_environment("TXKPC_EXHIBIT", str(exhibit.port))
-		OS.set_environment("TXKPC_VIEW", "%d,%d,%.3f" % [eye.x, eye.y, cam.fov])
-		OS.set_environment("TXK_CAPTURE_EYE_SIZE", "%dx%d" % [eye.x, eye.y])
-		OS.create_process("cmd.exe", PackedStringArray(["/c", "start", "", "/d", dir, dir.path_join(_exe())]))
-		pics_at = -1.0
-		return
-	OS.set_environment("BLC_VR_EXHIBIT", str(exhibit.port))
-	OS.set_environment("BLC_VR_FRONT", str(DisplayServer.window_get_native_handle(DisplayServer.WINDOW_HANDLE)))   # (the museum keeps the keyboard: src/exhibit_front.h)
-	OS.set_environment("BLC_VR_VIEW", "%d,%d,%.3f" % [eye.x, eye.y, fov])
-	OS.set_environment("BLC_VR_LOG", exhibit.userdata.path_join("vrexhibit.log").replace("/", "\\"))
-	OS.set_environment("BLC_VR_HIDE", "1")
-	OS.set_environment("BLC_VR_FLAT", "0")
-	OS.create_process("cmd.exe", PackedStringArray(["/c", "start", "", "/d", dir, dir.path_join(_exe())]))
+		launch_env["TXKPC_EXHIBIT"] = str(exhibit.port)
+		launch_env["TXKPC_VIEW"] = "%d,%d,%.3f" % [eye.x, eye.y, cam.fov]
+		launch_env["TXK_CAPTURE_EYE_SIZE"] = "%dx%d" % [eye.x, eye.y]
+	else:
+		launch_env["BLC_VR_EXHIBIT"] = str(exhibit.port)
+		launch_env["BLC_VR_FRONT"] = str(DisplayServer.window_get_native_handle(DisplayServer.WINDOW_HANDLE))   # (the museum keeps the keyboard: src/exhibit_front.h)
+		launch_env["BLC_VR_VIEW"] = "%d,%d,%.3f" % [eye.x, eye.y, fov]
+		launch_env["BLC_VR_LOG"] = exhibit.userdata.path_join("vrexhibit.log").replace("/", "\\")
+		launch_env["BLC_VR_HIDE"] = "1"
+		launch_env["BLC_VR_FLAT"] = "0"
 	pics_at = -1.0
+	launch_wait = true   # (started by _launch_step once no copy of it runs)
+	launch_asked = Time.get_ticks_msec() / 1000.0
+	check_next = 0.0
+	wait_said = false
+
+
+# ONE COPY AT A TIME (2026-12-18: eleven "Minotaur Arcade already running" boxes left after test runs stopped
+# part-way - the engine allows one copy; started while the last was still up or closing, each new one put up that box
+# and stayed). Before a start, tasklist (on a worker thread) lists the program's copies: its "already running" boxes
+# are closed; any other copy (the last one closing, or one the owner runs from Steam: never ended by us) is waited
+# for, every half second. Then it starts, its environment set just then.
+var launch_wait := false
+var launch_env := {}
+var launch_asked := 0.0
+var check_next := 0.0
+var check_task := -1
+var check_rows: Array = []          # [pid, window title] of each copy running (_scan)
+var wait_said := false
+var fails := 0                      # starts in a row that went before a picture: 3 = given up (note)
+const FAILS_MAX := 3
+
+
+func _scan() -> void:
+	var out := []
+	OS.execute("tasklist", PackedStringArray(["/FI", "IMAGENAME eq " + _exe(), "/V", "/FO", "CSV", "/NH"]), out)
+	var rows: Array = []
+	for line in "\n".join(out).split("\n"):
+		var t := line.strip_edges()
+		if not t.begins_with("\""): continue
+		var f := t.trim_prefix("\"").trim_suffix("\"").split("\",\"")
+		if f.size() >= 9: rows.append([int(f[1]), f[8]])
+	check_rows = rows
+
+
+func _launch_step(now: float) -> void:
+	if not launch_wait: return
+	if check_task >= 0:
+		if not WorkerThreadPool.is_task_completed(check_task): return
+		WorkerThreadPool.wait_for_task_completion(check_task)
+		check_task = -1
+		var others: Array = []
+		for r in check_rows:
+			if str(r[1]).to_lower().contains("already running"):
+				OS.kill(r[0])
+				print("vr_game: %s - closed a leftover \"already running\" box (pid %d)" % [title, r[0]])
+			else: others.append(r)
+		if others.is_empty():
+			for k in launch_env: OS.set_environment(k, launch_env[k])
+			var dir := _dir().replace("/", "\\")
+			OS.create_process("cmd.exe", PackedStringArray(["/c", "start", "", "/d", dir, dir.path_join(_exe())]))
+			launch_wait = false
+			print("vr_game: %s started%s" % [title, (" after waiting %.1f s for the last copy to close" % (now - launch_asked)) if wait_said else ""])
+			return
+		if not wait_said:
+			wait_said = true
+			print("vr_game: %s - a copy of %s is still running (pid %s): waiting for it to close" % [title, _exe(), str(others[0][0])])
+		check_next = now + 0.5
+		return
+	if now >= check_next: check_task = WorkerThreadPool.add_task(_scan)
 
 
 # Each frame: on / off, the head sent, the pad (played: the visitor's; before that the game select's press), the picture.
@@ -242,14 +298,21 @@ func update(delta: float, want: bool, pad: Array) -> void:
 	lit = move_toward(lit, 1.0 if on and exhibit.taken > 0 else 0.0, delta / 0.8)
 	mat.set_shader_parameter("lit", lit * fade)
 	if sky_mat != null: sky_mat.set_shader_parameter("lit", lit * fade)
-	if exhibit.asleep: return
+	if exhibit.asleep:
+		launch_wait = false
+		return
+	_launch_step(now)
 	exhibit.poll()
-	if exhibit.lost:   # (it went by itself: tried again in a while)
+	if exhibit.lost:   # (it went by itself: tried again in a while - three times running before a picture: given up)
 		exhibit.lost = false
 		exhibit.sleep()
 		on = false
 		played = false
 		retry_at = now + 10.0
+		fails = fails + 1 if pics_at < 0.0 else 0
+		if fails >= FAILS_MAX:
+			note = "didn't start (%d tries) - its log: %s" % [fails, exhibit.userdata.path_join("vrexhibit.log")]
+			print("vr_game: %s gave up: %s" % [title, note])
 		return
 	if not exhibit.connected: return
 	if exhibit.taken > 0 and pics_at < 0.0: pics_at = now
@@ -275,6 +338,20 @@ func update(delta: float, want: bool, pad: Array) -> void:
 				var path: String = str(main.userdata).path_join("probe_%s.png" % probes[k][0])
 				exhibit.picture_image.save_png(path)
 				print("probe: %s at %s -> %s (fov tans %s)" % [probes[k][0], str(head.origin), path, str(eye_tans)])
+	# THE EVEN PACE (owner 2026-12-18, Goat Up: "I could feel skips"): its pictures were shown as they came, and they
+	# came now one frame, now two apart (the game ~8.5 ms a picture against a 120 Hz frame's 8.3). Now held
+	# (exhibit.gd HELD PICTURES) and shown on a BEAT, one picture each: every frame (the picture of the head sent the
+	# frame before), or every second frame when the game can't keep that (the misses) - each picture on screen as long
+	# as the last. The head goes on the beat too. Back to every frame when its pictures come well inside one.
+	exhibit.hold_pictures = true
+	exhibit.receive(0)
+	beat_at += 1
+	if beat_at < beat_every: return
+	beat_at = 0
+	if exhibit.has_held(): exhibit.show_held()
+	elif pics_at >= 0.0: beat_missed += 1
+	beat_count += 1
+	if beat_count >= 240: _pace_step()
 	var b := head.basis.orthonormalized()
 	view_seq += 1
 	view.encode_u32(0, 0x57454956)   # "VIEW"
@@ -282,7 +359,6 @@ func update(delta: float, want: bool, pad: Array) -> void:
 	var rows := [b.x.x, b.y.x, b.z.x, head.origin.x, b.x.y, b.y.y, b.z.y, head.origin.y, b.x.z, b.y.z, b.z.z, head.origin.z]
 	for i in 12: view.encode_float(8 + i * 4, rows[i])
 	exhibit.tcp.put_data(view)
-	exhibit.receive(0)
 	if exhibit.taken > 0: mat.set_shader_parameter("eye", exhibit.picture)
 	if repro and exhibit.taken > 0:   # the head this picture was drawn for (its state; none: the one just sent)
 		var was := head
@@ -296,6 +372,34 @@ func update(delta: float, want: bool, pad: Array) -> void:
 			m.set_shader_parameter("eye", exhibit.picture)
 			m.set_shader_parameter("drawn", to_head)
 			m.set_shader_parameter("tans", eye_tans)
+
+
+var beat_every := 1                 # THE EVEN PACE: a picture shown (and a head sent) every this many frames
+var beat_at := 0
+var beat_count := 0
+var beat_missed := 0
+var beat_spare := 0                 # windows in a row with time to spare at every second frame
+
+
+# Every 240 beats: more than 2% missed - every second frame; at every second frame with the game's own work (its
+# drawing and our read, exhibit.stat_work_us) under 70% of a frame twice running - every frame again.
+func _pace_step() -> void:
+	var frame_ms := 1000.0 / maxf(30.0, DisplayServer.screen_get_refresh_rate())
+	var work_ms := exhibit.stat_work_us / 1000.0
+	var was := beat_every
+	if main.tries.has("beat1"): pass   # (tests: held at every frame, its misses seen)
+	elif beat_every == 1 and beat_missed > beat_count / 50:
+		beat_every = 2
+		beat_spare = 0
+	elif beat_every == 2:
+		beat_spare = beat_spare + 1 if work_ms < frame_ms * 0.7 else 0
+		if beat_spare >= 2:
+			beat_every = 1
+			beat_spare = 0
+	if beat_every != was or main.tries.has("cadence"):
+		print("vr_game: %s - %d of %d beats without a new picture, the game's work %.1f ms (a frame %.1f): a picture every %d frame%s" % [title, beat_missed, beat_count, work_ms, frame_ms, beat_every, "" if beat_every == 1 else "s"])
+	beat_count = 0
+	beat_missed = 0
 
 
 func close() -> void:

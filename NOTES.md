@@ -1158,6 +1158,19 @@ lwin::FindProcess skips our own process), Project-I (I, Robot); Moose Life unkno
   collections\<Collection>\<folder>, else the collection's play folder beside ours, else \JohnGames\<Collection>
   (development). Copied only when missing in the game's folder or OLDER there (CopyIfNewer: the other launchers -
   or their dev builds - may have put a newer one; the owner's Revolution had a newer d3d9.dll than its play folder's).
+- AKKA ARRH AND I, ROBOT: OUR HELPER (2026-12-18; owner: their intro videos and warnings skipped, "one of the many
+  enhancements this whole megaproject can give" - the museum's arcade uses the same): build\introskip\xinput1_4.dll
+  (src/introskip, cmake/introskip.cmake), a kSteamHelpers row each - GLFW loads xinput1_4.dll by name, ours is found
+  beside the program first; the pad goes straight to System32's. Their starts are their own code (TIMED screens from
+  Assets\Literals\*.dds - Epilepsy_*, Atari, Atari 50, the Llamasoft logos; no video files, no switch), so
+  src/intro_skip.h (the shared kit; the museum's stand-in includes it too) runs the game's CLOCK fast: its
+  QueryPerformanceCounter import x12 from its load until 24 / 13.5 s of its own time after its first SwapBuffers,
+  then the normal rate (the time gained kept); its sound muted meanwhile. Museum runs: Akka Arrh's title at 4 s (was
+  22), I, Robot's at 2.5 (was 13). Setting skip_intros (the launcher's settings: "AKKA ARRH, I, ROBOT") ->
+  introskip.txt beside the program before each start ("skip_intros = 0": as they are; no file - started from Steam
+  itself - skipped). Tried first: keys posted to the window (their keyboard is DirectInput's: never seen) and the
+  pad's A (skips the logos, not the warnings; one press too many starts play). Polybius left as it is (owner: "very
+  short"; it times its start by no clock it imports). NOT YET SEEN started from the launcher through Steam.
 - Ported from the Tempest launcher: Space Giraffe's flavour (Acid / Nuxx on Up / Down: ver_sg -> sg_helper.txt),
   Tempest 4000 under Proton (Tracks_xwma renamed away: its WAV music; a copy from elsewhere run from Win7-8).
 - Settings files in the game folders (grrev_helper.txt, gr2018_launch.txt, sg_helper.txt) are written by whichever

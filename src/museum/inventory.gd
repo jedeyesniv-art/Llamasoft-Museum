@@ -1,10 +1,11 @@
 # THE INVENTORY (owner 2026-12-17; the Pocket PC 2026-12-18): what the visitor carries - the three handhelds, each
 # once it has been picked up off the handhelds' table on the void's landing (room6.gd): the Pocket PC (pocketpc.gd),
 # the iPad (ipad_carry.gd), the Vita for TxK (vita.gd). THE SAME FOR ALL THREE (owner 2026-12-18: "let's make how we
-# deal with the handhelds more consistent"): in the hands, L3 puts it away; walking, RB brings out the next one
-# carried and LB the one before (step(): from the one last in the hands; none yet, RB the first, LB the last); I on
-# the keyboard goes round: Pocket PC, iPad, Vita, empty. What is carried but not in the hands shows as a small icon
-# in the screen's bottom right corner.
+# deal with the handhelds more consistent"): in the hands, L3 puts it away. What is carried but not in the hands shows
+# as a small icon in the screen's bottom right corner. CHOSEN THERE (owner 2026-12-18: "a yellow lighting highlight
+# around the handheld we want to select, and LB/RB move this left and right (it can loop back around too). Then Y can
+# pull out the selected handheld"): walking, LB / RB move the highlight (select()), Y brings that one out (take_out());
+# on the keyboard I moves it, Y takes it out. Put away, a handheld is the one highlighted.
 #
 # An item is the node that owns it; it has
 #   inv_take_out() -> bool   into the hands where the visitor stands (false: not now)
@@ -17,7 +18,10 @@ extends Control
 const ORDER := ["pocketpc", "ipad", "vita"]   # (as they came: 2002, 2011, 2014)
 var items: Array = []                # the items carried, in ORDER
 var current := -1                    # the one in the hands (-1: none)
-var last := -1                       # the one last in the hands (RB / LB go on from it)
+var last := -1                       # the one last in the hands
+var sel := -1                        # the one highlighted (Y brings it out)
+var icon_rects: Array = []           # (_draw) each item's icon on the screen, by index (Rect2; none: in the hands)
+var _glow_t := 0.0
 
 
 func _ready() -> void:
@@ -36,6 +40,7 @@ func carry(item: Object) -> void:
 	if current >= 0 and items[current] != item: items[current].inv_put_away()   # (another one in the hands: away first)
 	current = i
 	last = i
+	sel = i
 	queue_redraw()
 
 
@@ -47,6 +52,7 @@ func drop(item: Object) -> void:
 	if current == i: current = -1
 	elif current > i: current -= 1
 	last = -1
+	sel = -1 if items.is_empty() else clampi(sel - (1 if sel > i else 0), 0, items.size() - 1)
 	queue_redraw()
 
 
@@ -55,8 +61,32 @@ func put_away(item: Object) -> void:
 	if current >= 0 and items[current] == item:
 		item.inv_put_away()
 		last = current
+		sel = current
 		current = -1
 		queue_redraw()
+
+
+# LB (dir -1) / RB (1) walking: the highlight to the one left / right of it, round and round. False: nothing carried.
+func select(dir: int) -> bool:
+	if items.is_empty(): return false
+	sel = posmod(sel + dir, items.size()) if sel >= 0 else (0 if dir > 0 else items.size() - 1)
+	_glow_t = 0.0
+	queue_redraw()
+	return true
+
+
+# Y walking: the highlighted one into the hands (one there put away first). False: nothing carried.
+func take_out() -> bool:
+	if items.is_empty(): return false
+	if sel < 0 or sel >= items.size(): sel = clampi(last, 0, items.size() - 1)
+	if sel == current: return true
+	if current >= 0: items[current].inv_put_away()
+	current = -1
+	if items[sel].inv_take_out():
+		current = sel
+		last = sel
+	queue_redraw()
+	return true
 
 
 # Y: the next one into the hands (the one there put away first); after the last, empty hands. False: nothing carried.
@@ -107,6 +137,7 @@ func take(icon: String) -> bool:
 		if items[i].inv_take_out():
 			current = i
 			last = i
+			sel = i
 		queue_redraw()
 		return true
 	return false
@@ -120,18 +151,42 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED: queue_redraw()
 
 
-# The icons, right to left from the bottom right corner: each item carried but not in the hands.
+func _process(delta: float) -> void:
+	if sel >= 0 and sel != current and not items.is_empty():   # (the highlight breathes)
+		_glow_t += delta
+		queue_redraw()
+
+
+# The icons, right to left from the bottom right corner: each item carried but not in the hands; the highlighted one
+# in a yellow glow.
 func _draw() -> void:
 	var h := get_viewport_rect().size.y
 	var unit := h / 1080.0
 	var x := size.x - 40.0 * unit
 	var y := size.y - 40.0 * unit
+	icon_rects.resize(items.size())
+	icon_rects.fill(null)
 	for i in range(items.size() - 1, -1, -1):
 		if i == current: continue
+		var w := 0.0
 		match items[i].inv_icon():
-			"pocketpc": x -= _pocketpc(Vector2(x, y), unit) + 16.0 * unit
-			"ipad": x -= _ipad(Vector2(x, y), unit) + 16.0 * unit
-			"vita": x -= _vita(Vector2(x, y), unit) + 16.0 * unit
+			"pocketpc": w = _pocketpc(Vector2(x, y), unit)
+			"ipad": w = _ipad(Vector2(x, y), unit)
+			"vita": w = _vita(Vector2(x, y), unit)
+		var hgt := 40.0 * unit if items[i].inv_icon() == "vita" else 60.0 * unit
+		icon_rects[i] = Rect2(x - w, y - hgt, w, hgt)
+		x -= w + 16.0 * unit
+	if sel >= 0 and sel < icon_rects.size() and icon_rects[sel] is Rect2:
+		var r: Rect2 = icon_rects[sel]
+		var breathe := 0.75 + 0.25 * sin(_glow_t * 4.0)
+		for k in 4:   # (a soft glow: wider, fainter rings out from a bright one)
+			var grow := (4.0 + k * 3.0) * unit
+			var ring := StyleBoxFlat.new()
+			ring.draw_center = false
+			ring.border_color = Color(1.0, 0.82, 0.15, (0.9 if k == 0 else 0.35 / k) * breathe)
+			ring.set_border_width_all(maxi(1, int(round((2.5 if k == 0 else 3.0) * unit))))
+			ring.set_corner_radius_all(int(round((8.0 + k * 3.0) * unit)))
+			draw_style_box(ring, r.grow(grow))
 
 
 # A small iPad, upright, its bottom right corner at `at`: returns its width.

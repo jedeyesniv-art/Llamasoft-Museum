@@ -273,6 +273,88 @@ Warps (the museum's menu, or --x=warpN in tests): 0 the way in .. 24 the arcade 
   wake only in the room); the doors' frames stand 4 mm into the opening (look.gd frame: jambs' faces were in the
   wall's reveals, the lintel's in the soffit - z-fighting, the bedroom's doors); the bedroom's sky screen 5 m out
   (was 7) and nothing of it drawn above the Tempest Zone's floor (sky.gdshader clip_y, faded over its last half metre).
+  QUICKER ONES (2026-12-18, the owner's next list):
+  - THE ZOOM: LT while walking (main.gd _place_camera) - 1x to 2x by its pull, eased; the right mouse button 2x; the
+    look slows alike (_look, the mouse); off while anything else has the pad. Test --x=zoom. Seen: 2x at the Tower.
+  - SPACE GIRAFFE'S BEZEL over Neon too (room6.gd bezel_front, priority 126 under the glass's 127): settled views were
+    already clean (--x=warp20,neonplay,viewN), but Neon was drawn over the 2.5 cm frame up to the picture. Not seen
+    with the game played (Steam).
+  - GOAT UP from the bridge out of Space Giraffe's room (room6.gd on_bridge -> room7.gd goat_on); its tower 2 m higher
+    (GOAT_LIFT 3.1 -> 5.1); played from anywhere in the Tower, whichever way one faces (_at_goat: in_drum); played,
+    the head tilted up (GOAT_PITCH 0.22, then following the goat). THE HEAD FOLLOWS THE GOAT (room7.gd _follow /
+    _goat_y): the game sends no goat, but its pictures show it - in play the tower turns to keep the goat at one place
+    across (x ~1008 of 1920 in every picture) and only its height moves (y 275 .. 776 of 1080). Every 0.1 s a 48 px
+    column there, shrunk to 12 x a third, gives the goat's white; a tenth of the picture round its middle is left be,
+    else the tilt eases (1.6 s) to put it there, 0.05 .. 0.6; odd jumps need 3 sightings; unseen 2 s: back to 0.22.
+    Seen (--x=warp18,goat,goatpics, Steam): the tilt drifting 0.05 .. 0.38 over seconds with the goat's climb.
+    PLAYING IT IN A TEST: the intro is a scroll round the level (its goats are PICKUPS); A starts play, but only after
+    the game select's B (A there = Gridrunner); in play the screen scrolls up and the goat must jump or die - goatpics
+    holds A 0.6 s every 1.25 s (a long A = two floors).
+  - GOAT UP'S LOAD: from the bridge's first step its first picture comes in ~1.5 s (--x=goat,goatwalk). The "too
+    long" was the bridge's test ending half a metre before the Tower counted as entered: put away there, started
+    again 10 s later. Now on_bridge runs through the door, and Goat Up is put away only after 2 s out of range.
+  - ONE COPY AT A TIME (vr_game.gd _launch_step): eleven "Minotaur Arcade already running" boxes were left by
+    stopped test runs. A start now waits (tasklist on a worker thread) for any copy of the program to go - never
+    ending one (it may be the owner's, from Steam) - closes "already running" boxes, and gives up after 3 failed
+    starts in a row (the prompt says so, with its log).
+  - THE EVEN PACE (the VR games through vr_game.gd: Goat Up, the holodeck's Gridrunner 2018, Moose Life, TxK - not
+    the arcade's Akka Arrh / I, Robot / Polybius, flat games through the stand-in's flat mode and exhibit.take's own
+    steady pace, nor Minotaur Rescue VR's own helper; owner: "I could feel skips"). Measured (src/vrexhibit "the frame's parts", logged
+    every 300 pictures; --x=cadence): Goat Up drew in 6.3 ms, our read 1.1, our copy + send 1-2 (the 8 MB socket
+    buffer smaller than a 8.3 MB picture: every send waited for the museum's next read) - ~8.5 ms against a 120 Hz
+    frame's 8.3, so pictures came 1, 2, 3 frames apart: 1x 20%, 2x 70%, 3-5x 10%. Now: the copy + send on our own
+    thread with a 64 MB buffer (~0 ms on the game's thread); the museum HOLDS pictures (exhibit.gd hold_pictures) and
+    shows one on each BEAT - every frame, or every second frame when more than 2% of beats come up empty; back to
+    every frame when the game's work is under 70% of a frame twice running (vr_game.gd _pace_step). Goat Up: every
+    second frame (forced to every frame, --x=beat1: its drawing rises to 7.9 ms beside the museum's and 55% miss);
+    98-99% of its pictures 2 frames each, the rest the game's own stalls (its worst drawing 33 ms). Moose Life
+    (1 ms a picture): every frame once it has loaded. The head reprojects every museum frame either way.
+    (The goatpics test saves PNGs only with goatsave now: two every half second held the museum up.)
+  - THE ARCADE'S GAMES START ONLY WHEN PLAYED (arcade.gd; owner: "only run video on the screens of the arcade games
+    until we start them"): each started as the visitor came within 2.6 m, so walking the row started and closed them
+    in turn (the slowdown). Now A starts the cabinet's game (its film on the screen until its picture comes), stepping
+    back puts it away, and it isn't started again for 4 s (the stand-in's close takes up to 3; one copy at a time). Its
+    start now gives the stand-in the museum's window (BLC_VR_FRONT), as vr_game.gd's do. Seen: --x=warp24,arclook0 all
+    off with their films; --x=warp24,arcade0 Akka Arrh started and played, nothing left after.
+  - POLYBIUS'S SCREEN IN ITS WELL (arcade.gd MODELS polybius; owner: "the model's screen is actually almost
+    horizontal, set into the machine"): it stood upright in front of the cabinet. Measured from the model's faces
+    (scratchpad glb scripts: its panel tipped 14.5 degrees to the front, normal 0.25, 0.97; its glass a portrait
+    0.35 x 0.475 in a bevelled well, bulging to 0.1733 along the normal): the game's 16:9 across its width (0.345), its
+    top to the back, the rest of the glass black, just over the bulge. The model's glass and marquee are one BLENDED,
+    glowing material (surfaceShader2SG): drawn after everything solid it washed ours out, so the screen and its black
+    go in the see-through pass after it (over_glass: render_priority 9 / 10). Seen: --x=warp24,arclook2 (the film in
+    the well), --x=warp24,arcade2 (played: the view square over it).
+  - THE ARCADE'S PACE (owner: Polybius "around 100 again ... how the museum and game are interacting"). Measured
+    (--x=mainprof,cadence; the stand-in's flat "the frame's parts", every 300 pictures): the museum's arcade cost 4 ms a
+    frame - the flat pictures went out NUMBERED 0, so exhibit.take's steady 1 waited its 2 ms straggler wait in every
+    frame for one numbered after it, and showed them as they came (23% held 2 frames); the stand-in paced the game by
+    its own clock, copied and sent on the game's thread. Now (src/vrexhibit SwapHook): each picture carries the
+    museum's tick its frame began at; handed to the sender thread (as SendEye's); the game PACED BY THE MUSEUM'S TICKS
+    (TICK sets g_tick_event: the next frame begun when the next tick has come, at once if it came during this one).
+    And exhibit.gd's steady delay can come DOWN again (_late_n / _late_slow): it went up on misses, but once a picture
+    was never due-and-missing the windows that bring it down never filled - Polybius's came 2 ticks after theirs and
+    were shown 3 after, for good (every take() game had this: T2K, T3K, Revolution, Space Giraffe, the iPad ...). Now a
+    tick less when, of 120 pictures come, at most one came too late for it. Results (120 Hz): Polybius 120 fps, a new
+    picture every frame (598 of 599 held 1 frame), shown 2 ticks after its own (its frame is 5.8 ms + 2.5 read, a whole
+    tick: the least); I, Robot and Akka Arrh likewise, the museum's arcade 1.2 ms a frame. Polybius's own drawing is
+    the limit (the museum's graphics on low halved the museum's GPU time and changed nothing for it). Tried and
+    dropped: the read into a pixel-pack buffer taken after the next tick (the light games' pictures a frame later,
+    Polybius's no sooner). Not done: the games drawing at 1280 x 720 (they choose their own size - Polybius 1920 x
+    1080, Akka Arrh the screen's 3840 x 2160 - and keep no settings file: only by faking the screen's size to them).
+  - THE ARCADE'S INTROS (owner: "skip their intro videos and warnings", the launcher's too - NOTES.md "AKKA ARRH AND
+    I, ROBOT: OUR HELPER"): src/intro_skip.h, installed by the stand-in's DllMain (a table by exe: Akka Arrh, I,
+    Robot) - the game's clock x12 to its title, its frames unpaced and its sound off meanwhile (intro_skip::Fast()).
+    Seen (--x=warp24,arcadeN,arcsave: the played game's picture every half second for 40 s -> logs\shots\arcsave_<id>):
+    Akka Arrh's title at 4 s (was 22), I, Robot's at 2.5 (was 13). Their starts measured first: Akka Arrh - the
+    photosensitivity warning 1-4, Atari, Atari 50, Llamasoft, its logo 6-21, the title 22; I, Robot - the warning 1-3,
+    Atari, Llamasoft, its splash 4-12, the title 13; Polybius - its splash 1, the autosave warning 2-4, "Llamasoft
+    presents" 6-14, the title 15 (left as it is, owner: "polybius is very short"; no clock it imports times it).
+  - THE TOWER'S DOORWAY: its floor disc's rim (out under the wall) was at y 0 in the catwalk's deck - now 5 mm down.
+  - GRIDRUNNER++ OPENED OUT: the wide glass rises over the model's highest point and the model is hidden while it is
+    out (pocketpc.gd body / body_top) - its sides stood through the picture.
+  - THE HANDHELDS CHOSEN (inventory.gd select / take_out): walking, LB / RB move a yellow glow round the carried icons
+    (bottom right; wraps), Y (keys: I moves, Y takes) brings the highlighted one out; L3 puts away (it stays
+    highlighted). Seen: the glow round the Pocket PC (--x=warp14,ppctake,ppcstow).
 #### WHAT LIES UNDER THE TEMPEST ZONE (2026-12-17; owner: "are there any other areas affected by height aware issues?")
 The plain (room4 allowed: x sx1-40 .. sx1+100, z +-50 round the stairs) lies over the bedroom, much of the hall, the
 second room and the Pocket PC gallery. Every check of "the visitor is here" gone through for one that looks at the

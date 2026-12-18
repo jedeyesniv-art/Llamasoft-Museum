@@ -90,10 +90,11 @@ Labyrinth's Llamasoft flag).
 - THE SHARED KIT (the `common` library): src/ settings, runlog, pixfont, controls, pads (+ padnames: pads::Say - write
   {A} / {LB} / {START} in on-screen text), crt, crt_menu, menu, volume; src/pshid.h (a PlayStation pad from HID for our
   XInput-only helpers); src/exhibit_front.h (every helper that shows another program's game in the museum: its
-  windows never take the keyboard from the museum - use it in a new one). D2K builds settings / runlog / pixfont /
-  controls / crt; llamatron builds pixfont, and its blmenu is made from src/menu by tools/atari/make_blmenu.py
-  (remake it after changing src/menu.cpp). Tempest / Lightsynth / Gridrunner-PC keep their own copies (synced from
-  their originals).
+  windows never take the keyboard from the museum - use it in a new one); src/intro_skip.h (a helper inside a game:
+  its clock run fast through its timed warnings and logos - the launcher's introskip helper and the museum's
+  stand-in). D2K builds settings / runlog / pixfont / controls / crt; llamatron builds pixfont, and its blmenu is
+  made from src/menu by tools/atari/make_blmenu.py (remake it after changing src/menu.cpp). Tempest / Lightsynth /
+  Gridrunner-PC keep their own copies (synced from their originals).
 - GAME FILES: one folder, "Game Files" (or the setting game_files): the launcher knows each file by size + CRC-32
   (res/gamefiles.tsv) and hard-links it where its program looks (src/gamefiles.cpp). A new or changed game file:
   `python -I tools/gamefiles.py table`. `tools/gamefiles.py byo OUT` = the bring-your-own folder for friends.

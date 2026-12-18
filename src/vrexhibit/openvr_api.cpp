@@ -32,12 +32,14 @@
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
+#include <condition_variable>
 #include <cstring>
 #include <mutex>
 #include <thread>
 #include <vector>
 
 #include "../exhibit_front.h"   // (the museum keeps the keyboard: the game's windows never take it)
+#include "../intro_skip.h"      // (the arcade's games: their intros and warnings run through fast, as from the launcher)
 
 // TWO BUILDS, one for each set of interfaces a game asks for (the header decides the classes' shapes):
 //   build\vrexhibit\openvr_api.dll        v1.3.22  IVRSystem_019 IVRCompositor_022 IVRInput_005  Minotaur Arcade
@@ -94,6 +96,9 @@ float g_head[12] = {1, 0, 0, 0, 0, 1, 0, 1.6f, 0, 0, 1, 2.5f};   // (nobody ther
 uint32_t g_view_seq = 0;
 int g_eye_asks = 0;
 HANDLE g_view_event = nullptr;
+HANDLE g_tick_event = nullptr;          // (each TICK: the museum's frame - the flat games' clock)
+std::atomic<uint32_t> g_tick_seq{0};    // (its number: a flat picture carries the one its frame began at)
+uint32_t g_flat_tick = 0;
 uint32_t g_buttons = 0;
 int16_t g_axes[6] = {};
 bool g_playing = false;
@@ -109,7 +114,7 @@ void VolumeLoop() {
   DWORD last = 0;
   for (;;) {
     Sleep(50);
-    const int v = g_volume;
+    const int v = intro_skip::Fast() ? 0 : g_volume.load();   // (its intros running fast: silent)
     if (v == set && GetTickCount() - last < 3000) continue;
     IMMDeviceEnumerator* en = nullptr;
     IMMDevice* dev = nullptr;
@@ -148,7 +153,7 @@ void ReadLoop(int port) {
     if (s == INVALID_SOCKET) return;
     int one = 1;
     setsockopt(s, IPPROTO_TCP, TCP_NODELAY, reinterpret_cast<const char*>(&one), sizeof one);
-    int big = 8 << 20;
+    int big = 64 << 20;   // (a picture is 8.3 MB at 1920 x 1080: room for several, so a send never waits for the museum's next read - 8 MB made every one wait, 2026-12-18)
     setsockopt(s, SOL_SOCKET, SO_SNDBUF, reinterpret_cast<const char*>(&big), sizeof big);
     g_sock = s;
     g_linked = true;
@@ -173,6 +178,10 @@ void ReadLoop(int port) {
           float hz;
           memcpy(&hz, p + 8, 4);
           if (hz >= 30 && hz <= 480) g_hz = hz;
+          uint32_t tseq;
+          memcpy(&tseq, p + 4, 4);
+          g_tick_seq = tseq;
+          if (g_tick_event) SetEvent(g_tick_event);
           memcpy(&g_buttons, p + 12, 4);
           memcpy(g_axes, p + 16, 12);
           g_playing = (p[28] & 1) != 0;
@@ -203,6 +212,79 @@ void ReadLoop(int port) {
     Sleep(3000);
     exhibit_front::GiveBack();
     TerminateProcess(GetCurrentProcess(), 0);
+  }
+}
+
+// THE FRAME'S PARTS (2026-12-18, Goat Up's pace): each part's time, summed and its worst, logged every 300
+// pictures - waiting for the museum's head, the game's own drawing, the picture read back, sent, and the rest (from
+// the picture sent to the next WaitGetPoses: the game's swap and whatever else it does).
+enum Part { kWait, kDraw, kRead, kSend, kAfter, kParts };
+struct Parts {
+  double sum[kParts] = {}, most[kParts] = {};
+  int n = 0, ready = 0;   // ready: the head was already there at WaitGetPoses (the game behind)
+  LARGE_INTEGER mark{};
+};
+Parts g_parts;
+LARGE_INTEGER g_qpf_parts{};
+double PartMs(const LARGE_INTEGER& from, const LARGE_INTEGER& to) {
+  if (!g_qpf_parts.QuadPart) QueryPerformanceFrequency(&g_qpf_parts);
+  return (to.QuadPart - from.QuadPart) * 1000.0 / g_qpf_parts.QuadPart;
+}
+void PartAdd(Part p, double ms) {
+  g_parts.sum[p] += ms;
+  if (ms > g_parts.most[p]) g_parts.most[p] = ms;
+}
+
+void SendAll(const void* data, size_t bytes);
+
+// (THE SENDER: SendEye's picture, made into its message and sent on this thread)
+std::mutex g_send_mutex;
+std::condition_variable g_send_cv;
+bool g_send_job = false;
+bool g_sender_on = false;
+std::vector<uint8_t> g_send_pixels, g_send_message;
+int g_send_w = 0, g_send_h = 0;
+bool g_send_flip = true, g_send_flat = false;
+uint32_t g_send_work_us = 0, g_send_seq = 0;
+float g_send_head[12] = {};
+std::atomic<double> g_sender_sum{0}, g_sender_most{0};
+
+void SenderLoop() {
+  for (;;) {
+    std::unique_lock<std::mutex> lock(g_send_mutex);
+    g_send_cv.wait(lock, [] { return g_send_job; });
+    lock.unlock();   // (the job's buffers are the sender's until g_send_job is cleared)
+    LARGE_INTEGER t0, t1;
+    QueryPerformanceCounter(&t0);
+    const int pw = g_send_w, ph = g_send_h;
+    const bool flat = g_send_flat;   // (flat: no head after it, its alpha made whole)
+    const size_t row = static_cast<size_t>(pw) * 4;
+    g_send_message.resize(24 + row * ph + (flat ? 0 : 48));
+    uint8_t* m = g_send_message.data();
+    memcpy(m, "FRAM", 4);
+    const uint16_t w16 = static_cast<uint16_t>(pw), h16 = static_cast<uint16_t>(ph);
+    const uint32_t state_bytes = flat ? 0 : 48, sound_bytes = 0;
+    memcpy(m + 4, &w16, 2);
+    memcpy(m + 6, &h16, 2);
+    memcpy(m + 8, &g_send_work_us, 4);
+    memcpy(m + 12, &g_send_seq, 4);
+    memcpy(m + 16, &state_bytes, 4);
+    memcpy(m + 20, &sound_bytes, 4);
+    for (int y = 0; y < ph; ++y) {
+      uint8_t* to = m + 24 + row * y;
+      memcpy(to, g_send_pixels.data() + row * (g_send_flip ? ph - 1 - y : y), row);
+      if (flat) for (int x = 0; x < pw; ++x) to[x * 4 + 3] = 255;
+    }
+    if (!flat) memcpy(m + 24 + row * ph, g_send_head, 48);
+    SendAll(m, g_send_message.size());
+    QueryPerformanceCounter(&t1);
+    const double ms = PartMs(t0, t1);
+    g_sender_sum = g_sender_sum.load() + ms;
+    if (ms > g_sender_most.load()) g_sender_most = ms;
+    lock.lock();
+    g_send_job = false;
+    lock.unlock();
+    g_send_cv.notify_all();
   }
 }
 
@@ -404,7 +486,12 @@ void SendEye(const vr::Texture_t* tex, const vr::VRTextureBounds_t* bounds, vr::
     gl.PixelStorei(kPackRowLength, 0);
     gl.ReadBuffer(kColorAttachment0);
     g_pixels.resize(static_cast<size_t>(pw) * ph * 4);
+    LARGE_INTEGER r0, r1;
+    QueryPerformanceCounter(&r0);
+    PartAdd(kDraw, PartMs(g_frame_start, r0));
     if (was_pack == 0) gl.ReadPixels(x0, y0, pw, ph, kRgba, kUnsignedByte, g_pixels.data());
+    QueryPerformanceCounter(&r1);
+    PartAdd(kRead, PartMs(r0, r1));
     gl.PixelStorei(kPackAlignment, was_align);
     gl.PixelStorei(kPackRowLength, was_row);
     ok = was_pack == 0 && gl.GetError() == 0;
@@ -418,22 +505,40 @@ void SendEye(const vr::Texture_t* tex, const vr::VRTextureBounds_t* bounds, vr::
   LARGE_INTEGER now;
   QueryPerformanceCounter(&now);
   const uint32_t work_us = g_qpf.QuadPart ? static_cast<uint32_t>((now.QuadPart - g_frame_start.QuadPart) * 1000000 / g_qpf.QuadPart) : 0;
-  const size_t row = static_cast<size_t>(pw) * 4;
-  g_message.resize(24 + row * ph + 48);
-  uint8_t* m = g_message.data();
-  memcpy(m, "FRAM", 4);
-  const uint16_t w16 = static_cast<uint16_t>(pw), h16 = static_cast<uint16_t>(ph);
-  const uint32_t state_bytes = 48, sound_bytes = 0;
-  memcpy(m + 4, &w16, 2);
-  memcpy(m + 6, &h16, 2);
-  memcpy(m + 8, &work_us, 4);
-  memcpy(m + 12, &g_drawn_seq, 4);
-  memcpy(m + 16, &state_bytes, 4);
-  memcpy(m + 20, &sound_bytes, 4);
-  for (int y = 0; y < ph; ++y)
-    memcpy(m + 24 + row * y, g_pixels.data() + row * (flip ? ph - 1 - y : y), row);
-  memcpy(m + 24 + row * ph, g_drawn_head, 48);
-  SendAll(m, g_message.size());
+  // THE SENDER (2026-12-18, Goat Up's pace: the game 6.3 ms, our read 1.1, our copy + send 1-2 more - over a 120 Hz
+  // frame, so its pictures came now one frame, now two apart): the picture handed to our own thread, which turns it
+  // the right way up and sends it while the game draws the next. (The one before still going: waited for here.)
+  QueryPerformanceCounter(&g_parts.mark);
+  {
+    std::unique_lock<std::mutex> lock(g_send_mutex);
+    g_send_cv.wait(lock, [] { return !g_send_job; });
+    std::swap(g_pixels, g_send_pixels);
+    g_send_w = pw, g_send_h = ph, g_send_flip = flip, g_send_flat = false, g_send_work_us = work_us, g_send_seq = g_drawn_seq;
+    memcpy(g_send_head, g_drawn_head, 48);
+    g_send_job = true;
+    if (!g_sender_on) {   // (detached: never joined - the process ends round it)
+      g_sender_on = true;
+      std::thread(SenderLoop).detach();
+    }
+  }
+  g_send_cv.notify_all();
+  LARGE_INTEGER handed;
+  QueryPerformanceCounter(&handed);
+  PartAdd(kSend, PartMs(g_parts.mark, handed));
+  g_parts.mark = handed;
+  if (++g_parts.n == 300) {
+    const char* names[kParts] = {"waiting for the head", "the game drawing", "read back", "handed to the sender", "the rest (its swap...)"};
+    char line[700];
+    int at = snprintf(line, sizeof line, "the frame's parts, 300 pictures (head there already: %d):", g_parts.ready);
+    for (int p = 0; p < kParts; ++p)
+      at += snprintf(line + at, sizeof line - at, "  %s %.2f ms (worst %.2f)", names[p], g_parts.sum[p] / 300.0, g_parts.most[p]);
+    snprintf(line + at, sizeof line - at, "  [the sender: %.2f ms, worst %.2f]", g_sender_sum.load() / 300.0, g_sender_most.load());
+    g_sender_sum = 0, g_sender_most = 0;
+    Log("%s", line);
+    const LARGE_INTEGER keep = g_parts.mark;
+    g_parts = Parts{};
+    g_parts.mark = keep;
+  }
   if (g_frames_sent == 0) HideWindows();
   if (++g_frames_sent == 1 || g_frames_sent == 300)
     Log("pictures sent: %d (%d x %d, %u us a frame; the eye's place asked %d times)", g_frames_sent, pw, ph, work_us, g_eye_asks);
@@ -535,8 +640,15 @@ struct Compositor final : IVRCompositorStubs {
   EVRCompositorError WaitGetPoses(TrackedDevicePose_t* render, uint32_t render_count, TrackedDevicePose_t* game, uint32_t game_count) override {
     static bool said;
     Once(&said, "WaitGetPoses: the game draws for the headset");
-    if (g_linked) WaitForSingleObject(g_view_event, 50);
-    else Sleep(11);
+    LARGE_INTEGER w0, w1;
+    QueryPerformanceCounter(&w0);
+    if (g_parts.mark.QuadPart) PartAdd(kAfter, PartMs(g_parts.mark, w0));
+    if (g_linked) {
+      if (WaitForSingleObject(g_view_event, 0) == WAIT_OBJECT_0) ++g_parts.ready;
+      else WaitForSingleObject(g_view_event, 50);
+    } else Sleep(11);
+    QueryPerformanceCounter(&w1);
+    PartAdd(kWait, PartMs(w0, w1));
     System::FillPoses(render, render_count);
     System::FillPoses(game, game_count);
     {
@@ -593,6 +705,7 @@ void Start() {
   g_hide = GetEnvironmentVariableA("BLC_VR_HIDE", value, sizeof value) > 0 && value[0] == '1';
   Log("the view: %d x %d, tangents %.4f x %.4f", g_width, g_height, g_tan_x, g_tan_y);
   g_view_event = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+  g_tick_event = CreateEventW(nullptr, FALSE, FALSE, nullptr);
   if (GetEnvironmentVariableA("BLC_VR_EXHIBIT", value, sizeof value) > 0 && atoi(value) > 0) {
     WSADATA wsa;
     WSAStartup(MAKEWORD(2, 2), &wsa);
@@ -677,6 +790,10 @@ BOOL WINAPI SwapHook(HDC dc) {
     }
   }
   if (!g_linked) return g_swap(dc);
+  // (THE FRAME'S PARTS, flat: the game's own work = from our last return to this swap; then ours)
+  LARGE_INTEGER f0;
+  QueryPerformanceCounter(&f0);
+  if (g_parts.mark.QuadPart) PartAdd(kDraw, PartMs(g_parts.mark, f0));
   RECT c{};
   GetClientRect(w, &c);
   int pw = c.right, ph = c.bottom;
@@ -748,6 +865,12 @@ BOOL WINAPI SwapHook(HDC dc) {
       gl.ReadBuffer(kColorAttachment0);
       pw = g_width, ph = g_height;
     }
+    // THE FLAT GAMES' PACE (2026-12-18, Polybius ~100 of the museum's 120): each picture went out numbered 0 - the
+    // museum's steady take waited 2 ms in every frame for one numbered after it, and showed them as they came - and was
+    // copied and sent on the game's own thread. Now numbered with the museum's tick the frame began at, and handed to
+    // the sender, as SendEye's are; the game paced by the museum's ticks (below). (Tried: the read started into a
+    // pixel-pack buffer and taken after the next tick - the light games' pictures came a frame later, Polybius's no
+    // sooner: its GPU work is its own, the museum's on low made no difference.)
     gl.PixelStorei(kPackAlignment, 1);
     gl.PixelStorei(kPackRowLength, 0);
     g_pixels.resize(static_cast<size_t>(pw) * ph * 4);
@@ -757,25 +880,28 @@ BOOL WINAPI SwapHook(HDC dc) {
     gl.PixelStorei(kPackAlignment, was_align);
     gl.PixelStorei(kPackRowLength, was_row);
     gl.BindFramebuffer(kReadFramebuffer, was_read);
+    LARGE_INTEGER f1;
+    QueryPerformanceCounter(&f1);
+    PartAdd(kRead, PartMs(f0, f1));
+    const uint32_t own_tick = g_flat_tick;
     if (ok) {
-      const size_t row = static_cast<size_t>(pw) * 4;
-      g_message.resize(24 + row * ph);
-      uint8_t* m = g_message.data();
-      const uint16_t w16 = static_cast<uint16_t>(pw), h16 = static_cast<uint16_t>(ph);
-      const uint32_t zero = 0;
-      memcpy(m, "FRAM", 4);
-      memcpy(m + 4, &w16, 2);
-      memcpy(m + 6, &h16, 2);
-      memcpy(m + 8, &zero, 4);
-      memcpy(m + 12, &zero, 4);
-      memcpy(m + 16, &zero, 4);
-      memcpy(m + 20, &zero, 4);
-      for (int y = 0; y < ph; ++y) {
-        uint8_t* to = m + 24 + row * y;
-        memcpy(to, g_pixels.data() + row * (ph - 1 - y), row);
-        for (int x = 0; x < pw; ++x) to[x * 4 + 3] = 255;
+      {
+        std::unique_lock<std::mutex> lock(g_send_mutex);
+        g_send_cv.wait(lock, [] { return !g_send_job; });
+        std::swap(g_pixels, g_send_pixels);
+        g_send_w = pw, g_send_h = ph, g_send_flip = true, g_send_flat = true;
+        g_send_work_us = static_cast<uint32_t>(PartMs(g_parts.mark.QuadPart ? g_parts.mark : f0, f1) * 1000);
+        g_send_seq = own_tick;
+        g_send_job = true;
+        if (!g_sender_on) {
+          g_sender_on = true;
+          std::thread(SenderLoop).detach();
+        }
       }
-      SendAll(m, g_message.size());
+      g_send_cv.notify_all();
+      LARGE_INTEGER f2;
+      QueryPerformanceCounter(&f2);
+      PartAdd(kSend, PartMs(f1, f2));
       if (++g_frames_sent == 1 || g_frames_sent % 300 == 0) {
         GLint vp[4] = {};
         gl.GetIntegerv(0x0BA2, vp);
@@ -785,18 +911,31 @@ BOOL WINAPI SwapHook(HDC dc) {
       Once(&said, "flat: the picture could not be read (%d x %d)", pw, ph);
     }
   }
-  // (not swapped: nobody sees this window) - held to the museum's screen's pace
-  static LARGE_INTEGER next{};
-  LARGE_INTEGER now;
+  // (not swapped: nobody sees this window) - held to the museum's frames: the next frame begun when its next tick has
+  // come (at once if one came while this one was drawn - it is late), so one picture a museum frame, made from the pad
+  // that tick brought. (No tick for 50 ms - the museum paused or loading: on, at that pace.)
+  LARGE_INTEGER s1, now;
+  QueryPerformanceCounter(&s1);
+  intro_skip::Pictured();
+  // (its intros running fast: unpaced, sooner still - paced, as from the launcher, Akka Arrh's title came at 3 s and
+  // I, Robot's at 4; unpaced 2-3 and 1.5)
+  if (!intro_skip::Fast()) WaitForSingleObject(g_tick_event, 50);
+  g_flat_tick = g_tick_seq.load();
   QueryPerformanceCounter(&now);
-  const LONGLONG step = static_cast<LONGLONG>(g_qpf.QuadPart / g_hz.load());
-  if (next.QuadPart == 0 || now.QuadPart - next.QuadPart > step * 4) next = now;
-  next.QuadPart += step;
-  while (now.QuadPart < next.QuadPart) {
-    const LONGLONG left_ms = (next.QuadPart - now.QuadPart) * 1000 / g_qpf.QuadPart;
-    if (left_ms > 2) Sleep(static_cast<DWORD>(left_ms - 1));
-    else YieldProcessor();
-    QueryPerformanceCounter(&now);
+  PartAdd(kWait, PartMs(s1, now));
+  g_parts.mark = now;
+  if (++g_parts.n == 300) {
+    const char* names[kParts] = {"waiting for the museum's tick", "the game's own work", "scaled + read back", "handed to the sender", "-"};
+    char line[700];
+    int at = snprintf(line, sizeof line, "flat: the frame's parts, 300 pictures:");
+    for (int p = 0; p < kAfter; ++p)
+      at += snprintf(line + at, sizeof line - at, "  %s %.2f ms (worst %.2f)", names[p], g_parts.sum[p] / 300.0, g_parts.most[p]);
+    snprintf(line + at, sizeof line - at, "  [the sender: %.2f ms, worst %.2f]", g_sender_sum.load() / 300.0, g_sender_most.load());
+    g_sender_sum = 0, g_sender_most = 0;
+    Log("%s", line);
+    const LARGE_INTEGER keep = g_parts.mark;
+    g_parts = Parts{};
+    g_parts.mark = keep;
   }
   return TRUE;
 }
@@ -811,6 +950,7 @@ void PressVrMode() {
   g_keep_size = g_flat && flat[0] == '2';
   if (g_flat) {
     Start();
+    Log("%s", intro_skip::Said());
     timeBeginPeriod(1);
     if (g_keep_size) {   // (GetActiveWindow and ShowWindow: exhibit_front.h's, for every game)
       const bool c = HookImport("USER32.dll", "IsIconic", reinterpret_cast<void*>(&IsIconicHook), nullptr);
@@ -858,6 +998,7 @@ BOOL WINAPI DllMain(HINSTANCE, DWORD reason, LPVOID) {
   char value[16];
   if (reason == DLL_PROCESS_ATTACH && GetEnvironmentVariableA("BLC_VR_EXHIBIT", value, sizeof value) > 0) {
     exhibit_front::Install([](const char* s) { Log("%s", s); });
+    intro_skip::Install([](const char* s) { Log("%s", s); });   // (its intros and warnings: src/intro_skip.h)
     std::thread(PressVrMode).detach();
   }
   return TRUE;

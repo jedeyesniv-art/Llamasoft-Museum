@@ -49,8 +49,9 @@ const GOAT_IN := 1.6                  # the axis: this far in from the Tower's w
 const GOAT_R := 3.2                   # its space's radius round the axis (the ledges ~2.85: room for the goats' leaps)
 const GOAT_TOWER := 2.5               # the tower's own radius (the pictures are put back on it)
 const GOAT_COLUMN := 2.2              # the real column inside it (its dark blocks are see-through: the column shows)
-const GOAT_LIFT := 3.1                # the game's floor this far up: the tower's foot on the Tower's floor
-const GOAT_REACH := 12.0              # played from within this of it, facing it
+const GOAT_LIFT := 5.1                # the game's floor this far up (3.1 put the tower's foot on the Tower's floor; owner
+                                     # 2026-12-18: "in the exact right spot but a little too low, let's raise it by 2 metres")
+const GOAT_PITCH := 0.22              # played: the head this far up (radians; "head tilted slightly up")
 
 var main: Node
 var room6: Node
@@ -208,13 +209,15 @@ func _build_tower() -> void:
 	for k in 2:   # the floor, the roof
 		var disc := MeshInstance3D.new()
 		var c := CylinderMesh.new()
+		# (the floor: its top 5 mm down - at y 0 its rim under the wall lay in the catwalk's deck across the doorway,
+		# fighting it: owner 2026-12-18, "another vertex fight in the doorway in the floor"; the deck now covers it)
 		c.top_radius = DRUM_R + 0.25
 		c.bottom_radius = DRUM_R + 0.25
 		c.height = 0.2
 		c.radial_segments = n
 		disc.mesh = c
 		disc.material_override = _mat(Color(0.1, 0.1, 0.13), 0.18, 0.3) if k == 0 else night
-		disc.position = drum + Vector3(0, -0.1 if k == 0 else DRUM_H + 0.1, 0)
+		disc.position = drum + Vector3(0, -0.105 if k == 0 else DRUM_H + 0.1, 0)
 		_add(disc)
 	# the way in's sides (the end wall to the Tower's) and its lintel, a glowing line round its mouth
 	var dark := _mat(Color(0.04, 0.04, 0.05), 0.7)
@@ -544,8 +547,8 @@ func busy() -> bool:
 
 
 func pose() -> Array:
-	if goat_played:   # (where one stood, turned to the tower, looking a little up it)
-		return [stand_at + Vector3(0, main.EYE, 0), main._yaw_to(stand_at, goat_at), 0.1]
+	if goat_played:   # (where one stood, turned to the tower, the head following the goat up and down it: _follow)
+		return [stand_at + Vector3(0, main.EYE, 0), main._yaw_to(stand_at, goat_at), tilt]
 	return [stand_at + Vector3(0, main.EYE, 0), stand_yaw, 0.0]
 
 
@@ -572,11 +575,11 @@ func put_down() -> void:
 		main._begin_move(0.6)
 
 
-# Facing Goat Up's tower, in the Tower (the floor, the ramp), within reach.
-func _at_goat(p: Vector3, yaw: float) -> bool:
-	var to := Vector2(goat_at.x - p.x, goat_at.z - p.z)
-	if not in_drum(p) or to.length() > GOAT_REACH: return false
-	return absf(Vector2(-sin(yaw), -cos(yaw)).angle_to(to)) < deg_to_rad(35.0)
+# Anywhere in the Tower (the floor, the ramp, its landing), whichever way one faces (owner 2026-12-18: "allow the
+# player to start or resume play from anywhere in this Drum"; it was within 12 m, facing it): played, the view turns
+# to the tower from there.
+func _at_goat(p: Vector3, _yaw: float) -> bool:
+	return in_drum(p)
 
 
 # ------------------------------------------------------------------------------------------------- every frame
@@ -589,15 +592,84 @@ func update(delta: float, p: Vector3, pad: Array, zone: int, fade: float) -> voi
 	lit_k = move_toward(lit_k, 1.0 if visible else 0.0, delta / 2.0)
 	var e := smoothstep(0.0, 1.0, lit_k)
 	for i in lamps.size(): lamps[i].light_energy = lamp_energy[i] * e
-	# Goat Up: on from the Tower's door (it takes a while: there inside) and in the corridor beyond; off out in the void
-	# and in the holodeck (room8.gd: its own VR games)
+	# Goat Up: on from the bridge out of Space Giraffe's room (owner 2026-12-18: "the trigger for goatupVR to start as
+	# when the player starts on the bridge to the GoatDrum, leaving the sofa area. That should be enough time to prime
+	# that game"), in the Tower and in the corridor beyond; off out in the void and in the holodeck (room8.gd: its own
+	# VR games)
 	var holo: Node = main.get("room8")
-	var goat_on: bool = here or (zone == HOLO and holo != null and not holo.in_holodeck())
+	var goat_on: bool = here or room6.on_bridge(p) or (zone == HOLO and holo != null and not holo.in_holodeck())
+	# (and kept on until out of all that for 2 s: a seam between places, a step back, never closes it - a start costs
+	# its loading, and closing then starting again waits for the last copy to go: vr_game.gd ONE COPY AT A TIME)
+	goat_off_t = 0.0 if goat_on else goat_off_t + delta
 	goat.fade = e
 	stars_mat.set_shader_parameter("lit", e * (1.0 - goat.lit))
-	goat.update(delta, goat_on and (main.quit_after < 0 or main.tries.has("goat")), pad)
+	goat.update(delta, goat_off_t < 2.0 and (main.quit_after < 0 or main.tries.has("goat")), pad)
 	if goat_played and not goat.on: put_down()
+	_follow(delta)
 	_prompt(p)
+
+
+# THE HEAD FOLLOWS THE GOAT (owner 2026-12-18: "have the player head track the goat with a slow follow ... head tilted
+# slightly up"). The game tells us nothing of it, but its pictures do (goatpics, 2026-12-18): in play the game turns
+# its tower to keep the goat at one place across (x ~1008 of 1920, every picture) and the screen scrolls up, the goat
+# jumping to keep on it - only its height moves (y 275 .. 776 of 1080: the 6-8 floors it ranges over). So every
+# 0.1 s one narrow column of the game's picture there (48 px, shrunk to 12 x a third) is read: the white of the goat,
+# its middle row -> how far above / below the picture's middle, by the game's own field of view (eye_tans) -> the tilt
+# it wants; eased there slowly. A jump of more than a quarter of the picture is taken only when seen 3 times running
+# (something else white in the column); nothing seen for 2 s (a death, the restart): back to GOAT_PITCH.
+var goat_off_t := 9.0                 # how long Goat Up has not been wanted (s): put away after 2
+var tilt := GOAT_PITCH
+var tilt_want := GOAT_PITCH
+var _look_t := 0.0
+var _seen_y := -1.0
+var _odd := 0
+var _lost_t := 0.0
+
+func _follow(delta: float) -> void:
+	if not goat_played or goat.looking:
+		tilt = GOAT_PITCH
+		tilt_want = GOAT_PITCH
+		_seen_y = -1.0
+		return
+	_look_t += delta
+	_lost_t += delta
+	if _look_t >= 0.1:
+		_look_t = 0.0
+		var y := _goat_y()
+		if y >= 0.0:
+			if _seen_y < 0.0 or absf(y - _seen_y) < 0.25: _odd = 0
+			else: _odd += 1
+			if _odd == 0 or _odd >= 3:
+				_odd = 0
+				_seen_y = y
+				_lost_t = 0.0
+				# (within a tenth of the picture of its middle: left be - the head doesn't chase every hop)
+				var off := 0.5 - y
+				off = signf(off) * maxf(0.0, absf(off) - 0.1)
+				var tans: float = goat.eye_tans.y
+				tilt_want = clampf(tilt + atan(off * 2.0 * tans), 0.05, 0.6)
+	if _lost_t > 2.0: tilt_want = GOAT_PITCH
+	tilt = lerpf(tilt, tilt_want, 1.0 - exp(-delta / 1.6))   # (slow: ~2 s to most of the way)
+
+
+# The goat's height in the game's last picture (0 top .. 1 bottom); -1: not seen.
+func _goat_y() -> float:
+	var img: Image = goat.exhibit.picture_image
+	var w: int = goat.exhibit.pic_w
+	var h: int = goat.exhibit.pic_h
+	if img == null or w < 64 or h < 64 or img.get_width() != w: return -1.0
+	var col := img.get_region(Rect2i(int(w * 984.0 / 1920.0), 0, maxi(4, int(w * 48.0 / 1920.0)), h))
+	var rows := h / 3
+	col.resize(12, rows, Image.INTERPOLATE_BILINEAR)
+	var data := col.get_data()   # (RGBA8)
+	var ys: Array[int] = []
+	for y in rows:
+		var at := y * 48
+		for x in 12:
+			var i := at + x * 4
+			if data[i + 3] > 150 and data[i] > 175 and data[i + 1] > 175 and data[i + 2] > 175: ys.append(y)
+	if ys.size() < 3: return -1.0
+	return (ys[ys.size() / 2] + 0.5) / float(rows)
 
 
 func _prompt(p: Vector3) -> void:
@@ -637,6 +709,42 @@ func _tests() -> void:
 			main.player_pos = _round(RAMP_FROM + deg, mid_r, _ramp_y(deg))
 			main.yaw = main._yaw_to(main.player_pos, _round(RAMP_FROM + deg + 6.0, mid_r, 0))
 		if frames % 120 == 0: print("rampwalk: frame %d at %s  zone %d  allowed %s  on the ramp %s" % [frames, str(main.player_pos), main.zone, str(allowed(main.player_pos)), str(on_ramp(main.player_pos))])
+	# (tests: --x=goat,goatpics - played once its pictures come; then the game's own picture, and a view of the room,
+	# saved every 2 s into the userdata - to find the goat in them)
+	if main.tries.has("goatpics"):
+		if not goat_played and goat.on and goat.exhibit.taken > 30 and frames % 60 == 0:
+			print("goatpics: played at frame %d -> %s" % [frames, str(use(main.player_pos, main.yaw, main.pitch))])
+		# (its intro is a scroll round the level - the goats there are pickups; A gets into play: owner 2026-12-18. Only
+		# once the game select is over: there A is Gridrunner - vr_game.gd presses B until PICK_TILL)
+		var since: float = Time.get_ticks_msec() / 1000.0 - goat.pics_at if goat.pics_at >= 0.0 else -1.0
+		# In play the screen scrolls up and the goat must jump to stay on it: a long A jumps two floors (owner) - held 0.45 s
+		# every 1.25 s from then on; every press 0.6 s (owner: "make the taps 4x longer")
+		var now_s := Time.get_ticks_msec() / 1000.0
+		if goat_played and since > 16.0 and since < 22.0 and now_s > goat.tap_until + 1.5:
+			goat._tap(0)
+			goat.tap_until = now_s + 0.6
+			print("goatpics: A pressed %.1f s after the first picture" % since)
+		elif goat_played and since >= 22.0 and now_s > goat.tap_until + 0.65:
+			goat._tap(0)
+			goat.tap_until = now_s + 0.6
+		# (pictures saved only with goatsave: two 1920 x 1080 PNGs every half second hold the museum up - its pace
+		# tests ran with it on at first and blamed the game)
+		if goat_played and since > 22.0 and frames % 60 == 0 and goat.exhibit.picture_image != null and goat.exhibit.pic_w > 0 and not main.tries.has("goatsave"):
+			if frames % 600 == 0: print("goatpics: frame %d  goat at %.2f  tilt %.2f -> %.2f" % [frames, _seen_y, tilt, tilt_want])
+		elif goat_played and since > 22.0 and frames % 60 == 0 and goat.exhibit.picture_image != null and goat.exhibit.pic_w > 0:
+			goat.exhibit.picture_image.save_png(str(main.userdata).path_join("goat_%05d.png" % frames))
+			main.get_viewport().get_texture().get_image().save_png(str(main.userdata).path_join("room_%05d.png" % frames))
+			print("goatpics: frame %d picture %dx%d  goat at %.2f  tilt %.2f -> %.2f" % [frames, goat.exhibit.pic_w, goat.exhibit.pic_h, _seen_y, tilt, tilt_want])
+	# (tests: --x=goat,goatwalk - from the living room's side door east over the bridge into the Tower at a walk,
+	# 4.5 m/s; then stood 20 s: when Goat Up wakes, its first picture, ready to play)
+	if main.tries.has("goatwalk") and frames >= 120:
+		var t := (frames - 120) / 120.0
+		var from := Vector3(room6.east_x - 2.0, 0, room6.side_z)
+		var to := drum - Vector3(DRUM_R - 2.0, 0, 0)
+		main.player_pos = from.lerp(to, minf(1.0, t * 4.5 / from.distance_to(to)))
+		main.yaw = -PI / 2.0
+		if frames % 30 == 0:
+			print("goatwalk: %.2f s  x %.1f  bridge %s  drum %s  zone %d  goat on %s  connected %s  pictures %d" % [t, main.player_pos.x, str(room6.on_bridge(main.player_pos)), str(in_drum(main.player_pos)), main.zone, str(goat.on), str(goat.exhibit.connected), goat.exhibit.taken])
 	if main.tries.has("goatlook") and frames == 200:   # (tests: on the landing, looking at Goat Up's tower)
 		main.player_pos = _round(RAMP_FROM + RAMP_RISE + 6.0, DRUM_R - RAMP_OUT - RAMP_W / 2.0, LEVEL)
 		main.yaw = main._yaw_to(main.player_pos, goat_at)

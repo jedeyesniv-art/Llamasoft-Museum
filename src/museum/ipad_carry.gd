@@ -3,7 +3,7 @@
 # before that): the iPad (ipad.gd, the museum's spike 4) lying on the table, its screen up, lighting its place
 # softly (room6.gd's table lamp: on while it lies there). A (E, or a click) looking at it picks it up. Once picked
 # up it is the visitor's for good (owner 2026-12-17: back on the table was confusing): L3 / E or B on the home screen
-# put it in the pocket (the inventory, inventory.gd - a small iPad in the screen's corner), RB brings it back into
+# put it in the pocket (the inventory, inventory.gd - a small iPad in the screen's corner), Y (highlighted there: LB / RB) brings it back into
 # the hands wherever one is. Held out in the void, the void goes cheap (room6.gd THE CHEAP VOID). Its own node, a
 # child of main: drawn on room6.gd's layers on its table, on layer 1 as well once picked up.
 extends Node3D
