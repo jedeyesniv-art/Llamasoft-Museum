@@ -16,7 +16,12 @@ OWNER 2026-12-18 on stage 0: "that looks excellent indeed, we will keep that" - 
 - 2 THE HALL - DONE FOR NOW (owner 2026-12-18, walked and tuned; its cost down a quarter): an arcade cathedral - a nave from the door to
   the Gridrunner wall under a neon grid, the ten screens big in the aisles, the lawn in a daylight crossing under a
   pixel sky with the house on the right, a parade of giant sprites, deep teal walls (MUSEUM.md section 3).
-  NEXT ROOM: the Sheep corridor and the second room.
+  NEXT ROOM: the bedroom's corridor on, then the Tempest Zone.
+- 2 THE SHEEP CORRIDOR AND THE SECOND ROOM - BUILT 2026-12-18, the owner's first notes done, TO WALK AGAIN: the tunnel
+  6 m (a new film, flown one way); Colourspace as a film flowing left round the bend behind Cippy; the room an Andean
+  plaza at night - stone terraces, niches, a dusty slate court, four carved Warp Gate heads, Psychedelia as its main
+  light; the doorway in stone; the board the whole inlay front under a leaning shaft; the Panopticon's rise staged,
+  its games loading as the walls come up (MUSEUM.md sections 4, 5).
 - 0 THE LOOK PROVED - DONE AND KEPT: global illumination (SDFGI), real surfaces, shadowed lamps. The
   bedroom rebuilt as a real 1980s room (warp "The bedroom"); the house's paper and carpet up the Tempest stairs.
 - 6 THE BACK MENU - DONE, the owner to try: the new look (Inter, the pad's glyphs), Options in sections, Graphics
@@ -34,7 +39,7 @@ OWNER 2026-12-18 on stage 0: "that looks excellent indeed, we will keep that" - 
 - 3 The first hall: the Gridrunner VIC-20 wall (six versions on X), ten screens, the Hover Bovver lawn (main.gd,
   screen.gd, lawn.gd). Works; its films are 30 s placeholders.
 - 4 The Sheep in Space corridor: its vault the screen. Works.
-- 5 The second room: Psychedelia live, five screens, the Batalyx Panopticon (room2.gd). Works.
+- 5 The second room: Colourspace round the bend, Psychedelia live, six screens, the Batalyx Panopticon (room2.gd). Works.
 - 6 The bedroom: the ST, ten disks, the CRT model (room3.gd). Works.
 - 7 The Tempest Zone: the VLM / VLM-2 dome in depth, T2K at the Jaguar and on the sign, T3K and T4K stations, the
   cartridges (Defender 2000, T2500 / Space Horse), the Vita (room4.gd, station.gd). Works.

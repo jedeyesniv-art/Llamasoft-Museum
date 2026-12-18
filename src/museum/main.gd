@@ -262,9 +262,9 @@ const SEATS := ["Close", "Full height", "Only the game", "Balcony", "Where you s
 # corridor whose vault IS the game's screen - its two planet surfaces at the feet of the two walls, space over the
 # ceiling. Played from the floor (the view pulled down so the whole vault shows), or flat.
 const VAULT_GAME := "sheep_in_space_c64_native"
-const VAULT_X := -14.8              # the arch's middle in the north wall
-const VAULT_R := 4.0
-const VAULT_DEEP := 6.0             # the "Under the floor" seat: this far down
+const VAULT_X := -16.0              # the arch's middle in the north wall (its west foot at the hall's west wall)
+const VAULT_R := 6.0                # (owner 2026-12-18: bigger - it was 4)
+const VAULT_DEEP := 9.0             # the "Under the floor" seat: this far down
 const VAULT_L := PI * VAULT_R * 4.0 / 3.0   # (the picture's shape, laid over the half circle)
 const VAULT_SEATS := ["Under the floor", "Along the corridor", "Flat", "Where you stand"]
 var vault_floor: MeshInstance3D     # (hidden while the view is under it)
@@ -647,7 +647,7 @@ func _build_hall() -> void:
 	arch_mi.material_override = arch_mat
 	add_child(arch_mi)
 	# the corridor: a dark floor, a dark wall at its end (the next room, to come)
-	var dark := _mat(Color(0.03, 0.03, 0.035), 0.35)
+	var dark := _mat(Color(0.03, 0.03, 0.035), 0.12)   # (polished: the vault shows in it - screen-space reflections past the arch)
 	vault_floor = _box(Vector3(VAULT_R * 2.0, 0.2, VAULT_L + 0.4), Vector3(VAULT_X, -0.1, -HALL_L / 2 - (VAULT_L + 0.4) / 2.0), dark)
 	var black := StandardMaterial3D.new()
 	black.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -1182,6 +1182,7 @@ func _build_screens(ud: String) -> void:
 	vault.vault_r = VAULT_R
 	vault.vault_len = VAULT_L
 	vault.film_at = 60.0
+	vault.res = "1920x1440"   # (owner 2026-12-18: we stand right under it)
 	vault.spot_off = VAULT_L / 2.0 - 3.5   # (its mark: a few steps in from the hall)
 	vault.position = Vector3(VAULT_X, 0, -HALL_L / 2 - VAULT_L / 2.0)
 	add_child(vault)
@@ -1772,11 +1773,11 @@ func _exchange(delta: float) -> void:
 	room8.update(delta, player_pos, _wall_pad(d), zone, zone_k[Zone.HOLO])
 	vita.update(delta, _wall_pad(d), hz)
 	ipad_carry.update(delta, _wall_pad(d), zone_k[Zone.NEON])
-	_hide_hall(zone >= Zone.ST)
+	_hide_hall(zone >= Zone.ST and not room2.in_sight(player_pos))   # (not from just behind the plaza's doorway: room2.gd in_sight)
 	# THE SECOND ROOM'S FLOOR REFLECTS (owner 2026-12-16: "is the floor not reflecting?"): screen-space reflections
 	# while the visitor is past the Sheep in Space corridor - the Psychedelia wall, the screens and the stars in its
 	# polish. Not in the hall (its floor has its own mirror: floor.gdshader) nor the bedroom (nothing glossy).
-	env.ssr_enabled = gfx.get("reflections", true) and not tries.has("nossr") and (room4.up(player_pos) or _zone_of(player_pos) == Zone.ROOM2 or zone >= Zone.TUBE)   # (the second room's floor - all of it: _zone_of)
+	env.ssr_enabled = gfx.get("reflections", true) and not tries.has("nossr") and (room4.up(player_pos) or _zone_of(player_pos) == Zone.ROOM2 or zone >= Zone.TUBE or (player_pos.z < -HALL_L / 2 and player_pos.y < 1.0))   # (the second room's floor - all of it: _zone_of)
 	_fog(delta)
 	lawn.hide_rider = play == Play.LAWN and lawn_view == 0 and pose_t >= 0.6
 	for part in lawn_lamp_parts: part.visible = not (play == Play.LAWN and lawn_view == 1)   # (their light stays)
@@ -2225,7 +2226,7 @@ func _allowed(p: Vector3) -> bool:
 	for r in solid:
 		if r.has_point(Vector2(p.x, p.z)): return false
 	if absf(p.x) <= HALL_W / 2 - 0.6 and p.z >= SCREEN_Z + 1.0 and p.z <= HALL_L / 2 - 0.6: return true
-	if absf(p.x - VAULT_X) <= 3.0 and p.z <= SCREEN_Z + 1.2 and p.z >= -HALL_L / 2 - VAULT_L - 0.4: return true
+	if absf(p.x - VAULT_X) <= VAULT_R - 1.0 and p.z <= SCREEN_Z + 1.2 and p.z >= -HALL_L / 2 - VAULT_L - 0.4: return true
 	if room3 != null and room3.allowed(p): return true
 	return room2 != null and room2.allowed(p) and not (room3 != null and room3.seated())
 

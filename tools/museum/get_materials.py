@@ -33,6 +33,13 @@ SETS = [
     ("parquet", "ph", "herringbone_parquet", "1k"), ("concrete_smooth", "ph", "smooth_concrete_floor", "1k"),
     ("concrete_wall", "ph", "concrete_wall_008", "1k"), ("concrete_painted", "ph", "painted_concrete", "1k"),
     ("garage_floor", "ph", "garage_floor", "1k"), ("concrete_brushed", "ph", "brushed_concrete", "1k"),
+    # the second room's plaza (2026-12-18): dressed stone walls, paving, a dark polished court
+    ("stone_blocks", "ph", "large_sandstone_blocks", "1k"), ("stone_wall", "ph", "stone_wall", "1k"),
+    ("stone_slates", "ph", "castle_wall_slates", "1k"), ("stone_medieval", "ph", "medieval_blocks_02", "1k"),
+    ("paving_cobble", "ph", "cobblestone_floor_08", "1k"), ("paving_slate", "ph", "slate_floor", "1k"),
+    ("paving_stones", "acg", "PavingStones070", "1K"), ("rock", "acg", "Rock030", "1K"),
+    # the plaza's carved heads: old weathered timber
+    ("wood_weathered", "ph", "weathered_brown_planks", "1k"),
 ]
 
 

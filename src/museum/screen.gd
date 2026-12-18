@@ -37,6 +37,7 @@ var off := false
 var fade := 1.0                     # its sound's level while its part of the museum fades in or out (main.gd zone_k)
 var cut_black := false              # the picture's black left to the wall (Headbangers Heaven on the white wall)
 var deep := 0.08                    # its housing's depth behind the glass (a screen hung off a curved wall: back to the wall)
+var res := "960x720"                # the game's picture, when it runs (the big wall: retro8's own size)
 var cased := false                  # the overhaul's housing: a dark case round the glass, its caption on a strip under it
 
 var exhibit: Exhibit
@@ -72,7 +73,7 @@ var shown: Texture2D                # what the screen shows now (the mirror in t
 
 func setup(game: String, port: int, userdata: String, loops_dir: String, more := PackedStringArray()) -> void:
 	game_id = game
-	exhibit = Exhibit.new(game, port, userdata, "" if big else "960x720", more)
+	exhibit = Exhibit.new(game, port, userdata, "" if big else res, more)
 	exhibit.asleep = true
 	material = ShaderMaterial.new()
 	material.shader = load("res://screen.gdshader") as Shader

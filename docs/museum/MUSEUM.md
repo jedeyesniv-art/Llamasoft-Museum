@@ -504,8 +504,15 @@ floor plan only:
 ## 4. THE SHEEP IN SPACE CORRIDOR (main.gd, screen.gd vault)
 
 ### Now
-- An arch left of the wall into a 16.8 m corridor whose vault IS Sheep in Space's screen (screen.gd _vault_mesh).
+- An arch left of the wall into a corridor whose vault IS Sheep in Space's screen (screen.gd _vault_mesh).
   A on its mark plays; seats: under the floor, along the corridor, flat, where you stand.
+- THE OVERHAUL (owner 2026-12-18: "could it be bigger? ... a higher resolution video ... just travel forwards and
+  shoot, that way it's all going one direction"): radius 6 m (was 4), 25.1 m long, the arch's middle at x -16 (its west
+  foot at the hall's west wall, its east foot 1.5 m into the nave's end wall, under the soffit); the game live at
+  1920 x 1440 (Screen.res); the floor polished black, the vault in it (screen-space reflections from the arch on).
+  THE FILM: a minute at 1440 x 1080, flown left (the way we walk) with fire tapped, never the title - record.gd
+  --hold=left --skip=330 --frames=3600 (override.cfg sets the movie's size, as record.bat does). The old film:
+  logs\overhaul\room2\film\sheep_old.ogv. 120 fps in it, GPU 2.6 ms.
 
 ### History (the entries as they were written, in the old file's order; #### = the section they came from)
 - THE SHEEP IN SPACE CORRIDOR, a spike (owner 2026-12-15; owner to walk and play it): an arch (radius 4 m) in the
@@ -522,13 +529,57 @@ floor plan only:
 ## 5. THE SECOND ROOM: YAK'S PERUVIAN YEARS, THE BATALYX PANOPTICON (room2.gd)
 
 ### Now
-- Through the bend (Cippy on the outer wall) into a 40 m square, no roof (stars): PSYCHEDELIA live on the far wall
-  (psychedelia_c64_native), screens of Ancipital, Iridis Alpha, Return of the Mutant Camels, Mama Llama, Voidrunner,
-  the demos (X: three versions).
-- THE BATALYX PANOPTICON: A at the artwork raises a 12 m box, every face one of Batalyx's sub-games, one Batalyx
-  running; A on a face switches to it; L3 pauses, twice more leaves (the game lost).
-- Tests: --x=pano, face1..6, leave, boxprompt. Open: the faces show Batalyx's bottom rows; Mama Llama's review cards
-  empty; psychedelia's smoke pictures to bless; C64\psychedelia-c64.prg not in res/gamefiles.tsv.
+- REBUILT 2026-12-18 (the overhaul; the owner's picks: "Altiplano at night", the staged rise, Colourspace on the outer
+  curve with Cippy over it, the 6 m tunnel). Kept as they were: the left bend, Cippy, Psychedelia as the far wall, the
+  artwork like an advert, the box closing round the visitor, the stars.
+- THE BEND (radius 6 to 18 m, 9 m walls of dressed stone; THE TUNNEL'S FLOOR - the same black polish - all the way to
+  the room: owner 2026-12-18): its OUTER WALL IS COLOURSPACE (Atari 8-bit), A FILM (the owner: the live one, its stick
+  moved about, "is random and doesn't fit ... record a short, high resolution video where we hold to the left"):
+  `python -I tools/museum/colourspace_wall.py` -> Museum\loops\colourspace_wall.ogv + .txt (each frame's colour, for
+  the bend's three lamps). The Lightsynth Collection's colourspace.exe plays it headless - one step of symmetry (no
+  left-right mirror), the stick held left with fire down, nudged down now and then; every frame shot, cut to the
+  drawing (the 80 cells the light wraps in: side by side round the 28 m curve with no seam, colourspace_wall.gdshader),
+  the loop's end faded into its start, 4x with hard pixels (1280 x 720), filmed by Godot (film_from_frames.gd), 27 s.
+  It runs while the visitor is within 14 m of the bend. (retro8's Atari row for it is gone again: the core takes no
+  symmetry key or memory write from retro8.) CIPPY (5.6 m) before it, his shape in black behind him.
+- THE PLAZA (40 m square, no roof): setts; a slate court (16 m) with a kerb - ALL MATT, DUSTY (owner 2026-12-18: "much
+  less shiny ... a bit dusty": the sets' roughness maps are not used); NORTH AND SOUTH THE WALLS CLIMB AWAY IN FOUR
+  STONE TERRACES (8 / 12 / 16 / 20 m, 2.2 m back each), game sprites as figures of light on their steps; the six
+  screens (8 x 6 m, cased) each in a stone niche; Mama Llama's two tablets.
+- FOUR CARVED HEADS at the court's corners (owner 2026-12-18: no fire; "In Iridis Alpha, the Warp Gate is ... the
+  Batalyx head. Could we turn that into a voxel model ... aged, weathered ... wooden carved"): planet one's Warp Gate
+  as the game draws it (sixteen characters, mwenge's planet1Charset $30-$3F: room2.gd GATE), each pixel a block of old
+  timber (Museum\materials wood_weathered, CC0, new in get_materials.py), prouder towards the shape's middle, on its
+  post on a stone block, 4.5 m, facing the board; the eyes glow red, slowly, a small red lamp before each. One
+  can't walk through them.
+- THE LIGHT: no fire; PSYCHEDELIA'S WALL IS THE ROOM'S MAIN LIGHT ("really OTT": its picture brighter, its eight
+  lamps five times stronger, and two shadowed beams across the plaza in each half's colour - the heads and the board
+  throw shadows from it); the screens; the shaft on the board; the moon only faintly (terraces' form).
+- THE DOORWAY to the bedroom (owner: "the join through the wall is messy ... will move you to dead space"): a stone
+  frame standing 0.7 m proud of the Psychedelia picture (jambs, lintel, threshold), the picture's three parts ending
+  behind it, a small warm lamp over it; walking: between the jambs only, the plaza a metre clear of the wall. THE
+  DEAD SPACE was the museum hiding the plaza a step through the doorway (the bedroom's zone): from the corridor's
+  first leg the plaza stays shown and Psychedelia stays on (room2.in_sight / contains; main.gd _hide_hall).
+- THE ARTWORK: THE INLAY'S WHOLE FRONT now (owner: "cropped at the side"; `python -I tools/museum/batalyx_board.py`
+  -> Museum\batalyx_front.png, from art/scans8), 4.3 m, near square, the board its shape, on both faces, on a stone
+  foot; it breathes. THE SHAFT leans (from 30 m up, 9 m east: the way we come in): a shadowed lamp makes a bright
+  pool on the slate and the board's shadow lies behind it; the cone of light (shaft.gdshader) fades out towards the
+  floor and close to the eye; dust drifts in it; standing in it, it brightens round the visitor. Walking: round the
+  board as a slab (0.9 m from its faces), not a circle.
+- THE BATALYX PANOPTICON, THE STAGED RISE (8.6 s, room2.gd _rise): 0-1.5 s the plaza's lights die (the heads' eyes, moon,
+  figures, the screens, Psychedelia); 0.8-1.9 a square of light opens in the slate; 1.4-4.4 the artwork goes down, its
+  light with it; from 2.0 the four walls come up one after another (north, east, south, west, 0.9 s apart, 2.3 s
+  each), each throbbing its colour and landing with a thud; 6.3-8.4 the ceiling falls out of the stars. BATALYX LOADS
+  FROM THE START (owner 2026-12-18): it visits its sub-games while the walls come up and the faces light one by one
+  as it goes - the throb is only a face's moment before its picture. A rumble under it all (both sounds made in code: _build_sound).
+  The visitor is no longer moved to the middle. Leaving: 3.5 s, all together, the lights back. A on a face switches
+  to it; L3 pauses, twice more leaves (the game lost).
+- THE COST (4K, default preset): the plaza 5.4 ms GPU, the bend 6.0, the far corner 5.6; ~120 fps.
+- Tests: --x=pano, face1..6, leave (3 s after the box is up), boxprompt; pictures logs\overhaul\room2 (a_ before,
+  b_ .. f_ after). Open: THE OWNER'S WALK (the rise's timing and sound by ear, Colourspace's flow, Psychedelia's light,
+  the heads, walking round the niches, the heads and the board); the faces show Batalyx's bottom rows; Mama Llama's tablets
+  empty; the smoke run's new pictures (psychedelia_c64_native) to bless; its file not in
+  res/gamefiles.tsv; the corridor side of the doorway has no architrave.
 
 ### History (the entries as they were written, in the old file's order; #### = the section they came from)
 - THE SECOND ROOM'S FLOOR (2026-12-16, owner: "the same as in the first room"; "only the reflections from the

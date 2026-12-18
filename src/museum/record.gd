@@ -11,6 +11,8 @@
 # Another program than retro8 (2026-12-16; the Tempest Zone's logo, room4.gd): --program=<its name in build\>
 # --args=<its arguments, | between them> --mode=N (the link's mode: T2K 1 Original, 2 Remaster) --skip=N (the game's
 # first N frames run before filming starts: nothing filmed) --still (no pad, no keys: the game left alone).
+# --hold=left|right (2026-12-18, the Sheep in Space vault: "just travel forwards and shoot, that way it's all going one
+# direction"): the game played by itself - fire tapped all the time (it starts the game too), that way held.
 #   Godot --path src\museum res://record.tscn --write-movie Museum\loops\t2k_logo.ogv --fixed-fps 60 -- --game=t2k_logo
 #     --program=tempest/t2k.exe --args=--winsize=2016x864 --mode=2 --skip=12 --hz=144 --frames=584 --still
 # A Steam game with our museum helper (2026-12-17, Tempest 4000's sign): --steam=<app id> --port-file=<where its helper
@@ -33,6 +35,9 @@ var skip := 0
 var still := false
 var steam_app := ""                 # --steam=<app id> --port-file=<path>: a Steam game with our helper (T4K's logo)
 var port_file := ""
+var hold := ""                       # --hold=left|right: flown that way by itself, firing
+var fire_held := false              # --fire-held: with --hold, fire kept down, not tapped (the light synthesizers)
+var ticks := 0
 var hz := 60.0                      # the refresh rate the game is told while filming (t2k.exe: its clock is the ticks)
 var exhibit
 var playback: AudioStreamGeneratorPlayback
@@ -54,6 +59,8 @@ func _ready() -> void:
 		elif a.begins_with("--mode="): mode = int(a.substr(7))
 		elif a.begins_with("--skip="): skip = int(a.substr(7))
 		elif a == "--still": still = true
+		elif a.begins_with("--hold="): hold = a.substr(7)
+		elif a == "--fire-held": fire_held = true
 		elif a.begins_with("--hz="): hz = float(a.substr(5))
 		elif a.begins_with("--steam="): steam_app = a.substr(8)
 		elif a.begins_with("--port-file="): port_file = a.substr(12)
@@ -100,6 +107,11 @@ func _pad() -> Array:
 	var buttons := 0
 	var axes := [0, 0, 0, 0, 0, 0]
 	if still: return [buttons, axes]
+	if hold != "":
+		ticks += 1
+		if fire_held or (ticks / 5) % 2 == 0: buttons |= 1 << JOY_BUTTON_A
+		if ticks > 150: buttons |= 1 << (JOY_BUTTON_DPAD_LEFT if hold == "left" else JOY_BUTTON_DPAD_RIGHT)
+		return [buttons, axes]
 	var pads := Input.get_connected_joypads()
 	if pads.size() > 0 and not auto:
 		var d: int = pads[0]
@@ -130,7 +142,7 @@ func _step(wait_usec: int, tick_hz := -1.0) -> void:
 func _process(_delta: float) -> void:
 	# played by hand: no faster than the film runs (the movie writer itself goes as fast as it can)
 	var t0 := Time.get_ticks_usec()
-	if not auto:
+	if not auto and hold == "":
 		if due == 0 or t0 > due + 200000: due = t0
 		while Time.get_ticks_usec() < due: OS.delay_usec(200)
 		due += 16667

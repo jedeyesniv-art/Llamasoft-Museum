@@ -22,6 +22,7 @@ const Look := preload("res://look.gd")
 
 const LAYER := 4                    # render layer 3, as a mask
 const H := 2.4                      # the ceilings
+const LAND_H := 2.75                # ... the landing's (the corridor from the second room): a little higher
 const CHAIR_YAW := 0.0               # the chair model's turn (its seat to the desk)
 const LLAMATRON := "llamatron.exe"   # Llamasoft on the Atari's program; sgr.exe and tripatron.exe have the same link
 const DISKS := [                    # title, the cover (art/panels/<this>.png), the program in build\, its arguments,
@@ -299,22 +300,24 @@ func _build() -> void:
 	var w := w_x - 0.4               # the Psychedelia wall's far face
 	# the landing: 5 m west, the corner, 5 m south
 	_slab(Vector3(w - 6.6, -0.2, mz - 0.8), Vector3(w + 0.4, 0, mz + 0.8), carpet)
-	_slab(Vector3(w - 6.6, H, mz - 0.8), Vector3(w, H + 0.2, mz + 0.8), ceil_mat)
+	_slab(Vector3(w - 6.6, LAND_H, mz - 0.8), Vector3(w, LAND_H + 0.2, mz + 0.8), ceil_mat)
 	var end := z0 - 0.2              # (the corridor stops at the bedroom wall's outer face: no brush runs into it)
 	_slab(Vector3(w - 6.6, -0.2, mz + 0.8), Vector3(w - 5.0, 0, end), carpet)
-	_slab(Vector3(w - 6.6, H, mz + 0.8), Vector3(w - 5.0, H + 0.2, end), ceil_mat)
-	_slab(Vector3(w - 6.8, 0, mz - 1.0), Vector3(w, H, mz - 0.8), paper)             # north
-	_slab(Vector3(w - 5.0, 0, mz + 0.8), Vector3(w, H, mz + 1.0), paper)             # south, to the corner
-	_slab(Vector3(w - 6.8, 0, mz - 0.8), Vector3(w - 6.6, H, end), paper)            # west
-	_slab(Vector3(w - 5.0, 0, mz + 1.0), Vector3(w - 4.8, H, end), paper)            # east, after the corner
+	_slab(Vector3(w - 6.6, LAND_H, mz + 0.8), Vector3(w - 5.0, LAND_H + 0.2, end), ceil_mat)
+	_slab(Vector3(w - 6.8, 0, mz - 1.0), Vector3(w, LAND_H, mz - 0.8), paper)             # north
+	_slab(Vector3(w - 5.0, 0, mz + 0.8), Vector3(w, LAND_H, mz + 1.0), paper)             # south, to the corner
+	_slab(Vector3(w - 6.8, 0, mz - 0.8), Vector3(w - 6.6, LAND_H, end), paper)            # west
+	_slab(Vector3(w - 5.0, 0, mz + 1.0), Vector3(w - 4.8, LAND_H, end), paper)            # east, after the corner
+	_slab(Vector3(w - 6.6, H, end), Vector3(w - 5.0, LAND_H, end + 0.18), paper)   # (over the bedroom's wall, up to the landing's higher ceiling)
 	const SK := 0.11                 # the skirting: 11 cm tall, 15 mm proud
 	Look.trim(self, Vector3(w - 6.6, 0, mz - 0.8), Vector3(w, 0, mz - 0.8), Vector3(0, 0, 1), SK, 0.015, gloss, LAYER)
 	Look.trim(self, Vector3(w - 5.0, 0, mz + 0.8), Vector3(w, 0, mz + 0.8), Vector3(0, 0, -1), SK, 0.015, gloss, LAYER)
 	Look.trim(self, Vector3(w - 6.6, 0, mz - 0.8), Vector3(w - 6.6, 0, end), Vector3(1, 0, 0), SK, 0.015, gloss, LAYER)
 	Look.trim(self, Vector3(w - 5.0, 0, mz + 0.8), Vector3(w - 5.0, 0, end), Vector3(-1, 0, 0), SK, 0.015, gloss, LAYER)
 	# the landing's lights: two bare pendant bulbs under paper shades, dim and warm
-	for at in [Vector3(w - 2.6, H, mz), Vector3(w - 5.8, H, mz + 2.6)]:
-		_pendant(at, 0.5, Color(1.0, 0.74, 0.48), 0.6, 4.5)
+	# (owner 2026-12-18: "the lightbulbs hang too low, let's raise the ceiling a little there and make the bulbs smaller")
+	for at in [Vector3(w - 2.6, LAND_H, mz), Vector3(w - 5.8, LAND_H, mz + 2.6)]:
+		_pendant(at, 0.3, Color(1.0, 0.74, 0.48), 0.6, 4.5, 0.065)
 	# the bedroom: carpet, paper, the door in its north wall, the way on in its east wall (ajar), the window west
 	_slab(Vector3(x0, -0.2, z0), Vector3(x1, 0, z1), carpet)
 	_slab(Vector3(door_x - 0.45, -0.2, z0 - 0.2), Vector3(door_x + 0.45, 0, z0), carpet)   # (the doorway's floor)
@@ -394,11 +397,11 @@ func _door_leaf(hinge: Node3D, veneer: Material, brass: Material) -> void:
 
 
 # A pendant from the ceiling at `at`: a flex, a paper ball shade, and (energy > 0) its bulb's light.
-func _pendant(at: Vector3, drop: float, colour: Color, energy: float, reach: float) -> void:
-	_slab(at + Vector3(-0.004, -drop + 0.14, -0.004), at + Vector3(0.004, 0, 0.004), Look.paint(Color(0.85, 0.85, 0.8), 0.5))
+func _pendant(at: Vector3, drop: float, colour: Color, energy: float, reach: float, radius := 0.11) -> void:
+	_slab(at + Vector3(-0.004, -drop + radius * 0.9, -0.004), at + Vector3(0.004, 0, 0.004), Look.paint(Color(0.85, 0.85, 0.8), 0.5))
 	var ball := SphereMesh.new()
-	ball.radius = 0.11
-	ball.height = 0.2
+	ball.radius = radius
+	ball.height = radius * 1.82
 	var shade := StandardMaterial3D.new()
 	shade.albedo_color = Color(0.9, 0.86, 0.76)
 	shade.roughness = 1.0
