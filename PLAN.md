@@ -10,6 +10,22 @@ programs on their saves, each linked as an exhibit. Everything below is committe
 a possible visual overhaul - most rooms are still block-outs). The write-ups: docs/museum/MUSEUM.md, BY PLACE (its
 section numbers below): each place's Now, then its history.
 
+### THE OVERHAUL (owner 2026-12-17: "it looks like a 90s videogame and not a real space"; branch museum-overhaul)
+The plan in full: docs/museum/OVERHAUL.md (MUSEUM.md section 16 has the kit, the numbers and each stage's notes).
+OWNER 2026-12-18 on stage 0: "that looks excellent indeed, we will keep that" - the bedroom is the model; resume at
+stage 2, the hall.
+- 0 THE LOOK PROVED - DONE AND KEPT: global illumination (SDFGI), real surfaces, shadowed lamps. The
+  bedroom rebuilt as a real 1980s room (warp "The bedroom"); the house's paper and carpet up the Tempest stairs.
+- 6 THE BACK MENU - DONE, the owner to try: the new look (Inter, the pad's glyphs), Options in sections, Graphics
+  item by item (GI, shadows, AA, FSR 1 / 2, 3D resolution), frame limit, vsync, master volume, eleven warps.
+- NEXT, in order: 1 the kit on every room (the hall first: it is the most "videogame"); 2 the rooms one by one (the
+  2007 living room, the arcade's dust and grime + cloth dust sheets, the galleries); 3 art from the games on the
+  walls; 4 the words (res/museum/texts, the owner's to edit); 5 prompts with glyphs, the lightsynths' control panels;
+  7 sound.
+- For the owner to judge on the walk: the bedroom's light level and the streetlamp's strip; the tone curve (Filmic
+  kept: AgX washed the signs out); the Tempest Zone with music (scripted runs show the dome as a flat wash, so its
+  balance is untouched); a frame limit of 30 with a game playing; FSR 2 on the CRT pictures and the lightsynths.
+
 ### The map (`museum.bat`, or the launcher's Back > "Walk the museum"; warps in the museum's menu)
 - 2 The way in: 3D Labyrinth, live, into its corner in 3D (labyrinth.gd). Works.
 - 3 The first hall: the Gridrunner VIC-20 wall (six versions on X), ten screens, the Hover Bovver lawn (main.gd,

@@ -561,7 +561,15 @@ floor plan only:
   CRT (the picture on its own glass), the desk lamp, the disk box of ten disks on period labels; bed, posters, bin,
   wardrobe of jumpers. A at the chair sits; A at the box fans the disks; a disk into the drive starts its game
   (llamatron / sgr / tripatron) on the monitor; L3 gives the disk back. Past its door only the ST is heard.
-- Tests: --x=sit, box, st0..9, stmenu, robe. Open: played with a pad; Colourspace's label.
+- THE OVERHAUL (2026-12-17, section 16's kit): a real house's upstairs - woodchip paper painted magnolia, brown
+  carpet, an Artex ceiling, gloss skirting and door frames, flush veneer doors with brass handles, pendant shades. A
+  WINDOW in the west wall (the Gridrunner poster moved to the north wall): curtains in folds, nearly drawn, the
+  street's sodium lamp through the gap as a strip across the carpet and the bed (a shadowed spot outside). The desk
+  lamp throws shadows. The duvet is cloth (tools/museum/cloth.py -> Museum\models\bed_duvet.glb, the llama picture on
+  it; room3.gd has the command), the pillow Look.cushion; Poly Haven's school chair, boombox, cassette player,
+  football, alarm clock, a box on the wardrobe.
+- Tests: --x=sit, box, st0..9, stmenu, robe. Open: played with a pad; Colourspace's label; the owner's verdict on the
+  light; the monitor's glow as a light; the desk, wardrobe and bin are still boxes (now veneered).
 
 ### History (the entries as they were written, in the old file's order; #### = the section they came from)
 - THE BEDROOM, a block-out (owner's design 2026-12-15; owner to walk and play it): src/museum/room3.gd. A small
@@ -1688,6 +1696,35 @@ Explorer pop up over the museum")
   iPad in the hands: Y puts it away (no longer brings the Vita out next).
   Checked: --x=vitalook,vitapad,vitalog (A through _wall_pad from frame 1000: TxK from its title into level 1);
   vitalook,vitastow,vitaback (away at 1500: closed; out at 1800: started again, pictures from ~2 s).
+
+## 16. THE OVERHAUL: THE LOOK, THE KIT, THE MENU (look.gd, ui.gd, museum_menu.gd; branch museum-overhaul)
+
+### Now
+- WHY (owner 2026-12-17): "it looks like a 90s videogame and not a real space ... global illumination, better
+  materials ... lighting especially is key ... a degree under photoreal". Stages: PLAN.md.
+- GLOBAL ILLUMINATION: SDFGI (the rooms are made in code at run time: nothing can be baked), 0.1 m cells, 3 cascades
+  (High) or 4 + SSIL (Ultra). Measured at 4K on the owner's PC, the bedroom: before 1.8 ms GPU; Low 1.4, High 4.1,
+  Ultra 5.0, High + FSR 2 at 67% 3.1. The hall 5.6, the second room 5.1, the catwalk 5.4 - all still 120 fps.
+  A lamp without shadows lights the next room through the wall once light bounces: new lamps are Look.omni / spot
+  (shadows on). Tone curve: Filmic kept (AgX desaturated the Tempest signs); --x=agx tries it.
+- THE KIT (look.gd): surface(name, tint, metres, world) = a real surface from Museum\materials\<name> laid by the
+  metre (triplanar: boxes have no UVs); paint(), glow(); box(), trim() (skirting), frame() (a door's architrave);
+  omni(), spot(); model() / prop() (Museum\models, Poly Haven's under ph\); meshes(); cushion() (a pillow).
+- THE FILES (git-ignored, under Museum\): materials\ by `python -I tools/museum/get_materials.py` (36 CC0 sets from
+  ambientCG and Poly Haven; --sheet F = a contact sheet); models\ph\ by `python -I tools/museum/get_models.py [id]`
+  (Poly Haven glTF); cloth by Blender: tools/museum/cloth.py (a sheet dropped over boxes or a model, --pin edges,
+  --thick for a duvet) - the bedroom's duvet now, the arcade's dust sheets next.
+- THE UI KIT (ui.gd): Inter (res/museum/fonts, OFL) as every Label's and Label3D's font; the accent orange; glyph()
+  = a pad button drawn (letters in rings, PlayStation shapes by the pad's name, pills for LB / START ...); hints().
+- THE MENU (museum_menu.gd, drawn by hand): a column down the left; Resume, Warp (WARPS: one per major area, eleven),
+  Options (Display: mode, size, vsync, frame limit Off / 30 .. 240; Graphics: Quality Low / Medium / High / Ultra /
+  Custom, GI, shadows, AO, glow, reflections, haze, AA, upscaling Off / FSR 1 / FSR 2, 3D resolution; Controls;
+  Sound: master volume - Godot's bus and every exhibit's tick; Interface: text size, prompts, stats), Quit. Test
+  areas only with --x=stands. main.gd apply_graphics(g) takes the items; set_effects(N) = a preset (tests).
+- TESTS: --x=menu, menu_graphics (a page), effects0..3, fsr2_67, pitch_DEG, coords (the bedroom's corners, for
+  view_...), nogi, agx. The scripted runner used: parse-check EVERY script first (one broken script hung a run).
+- OPEN: the museum has no smoke check; old rooms keep their unshadowed lamps (leaks to watch for as each is redone);
+  the prompts still plain text; FSR 2 on CRT patterns unjudged; the menu's Credits page.
 
 ## 15. THE SPIKES THAT BECAME ROOMS (their stands still run: vr.bat, holodeck.bat)
 

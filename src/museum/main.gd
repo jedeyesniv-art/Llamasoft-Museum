@@ -31,6 +31,8 @@
 extends Node3D
 
 # (loaded by path: the project runs without Godot's editor ever having indexed it)
+const Look := preload("res://look.gd")
+const Ui := preload("res://ui.gd")
 const Exhibit := preload("res://exhibit.gd")
 const Lawn := preload("res://lawn.gd")
 const Screen := preload("res://screen.gd")
@@ -705,6 +707,10 @@ func _build_hall() -> void:
 	env.ssr_fade_in = 0.15
 	env.ssr_fade_out = 2.0
 	env.ssr_depth_tolerance = 0.3
+	Look.root = ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
+	Look.filmic = not tries.has("agx")
+	Look.environment(env, 0 if tries.has("nogi") else 1, not tries.has("nossao"))
+	Ui.setup(Look.root)
 	if tries.has("noglow"): env.glow_enabled = false
 	if tries.has("nomsaa"): get_viewport().msaa_3d = Viewport.MSAA_DISABLED
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
@@ -1519,7 +1525,7 @@ func _exchange(delta: float) -> void:
 	# THE SECOND ROOM'S FLOOR REFLECTS (owner 2026-12-16: "is the floor not reflecting?"): screen-space reflections
 	# while the visitor is past the Sheep in Space corridor - the Psychedelia wall, the screens and the stars in its
 	# polish. Not in the hall (its floor has its own mirror: floor.gdshader) nor the bedroom (nothing glossy).
-	env.ssr_enabled = effects >= 2 and not tries.has("nossr") and (room4.up(player_pos) or _zone_of(player_pos) == Zone.ROOM2 or zone >= Zone.TUBE)   # (the second room's floor - all of it: _zone_of)
+	env.ssr_enabled = gfx.get("reflections", true) and not tries.has("nossr") and (room4.up(player_pos) or _zone_of(player_pos) == Zone.ROOM2 or zone >= Zone.TUBE)   # (the second room's floor - all of it: _zone_of)
 	_fog(delta)
 	lawn.hide_rider = play == Play.LAWN and lawn_view == 0 and pose_t >= 0.6
 	lawn.show_figures = play == Play.LAWN or lawn_game_on
@@ -1686,13 +1692,37 @@ func _pad_ours() -> bool:
 
 # The menu's Effects (owner 2026-12-16: "most PCs won't have nearly this level of performance"). On the 5070 Ti each
 # costs about half a millisecond of the hall's GPU time: SSAO 0.5, MSAA 2x 0.6, glow 0.4, the wall's shadows 0.2-0.4.
-func set_effects(level: int) -> void:
-	effects = level
-	env.ssao_enabled = level >= 2 and not tries.has("nossao")
-	get_viewport().msaa_3d = Viewport.MSAA_2X if level >= 2 and not tries.has("nomsaa") else Viewport.MSAA_DISABLED
-	env.glow_enabled = level >= 1 and not tries.has("noglow")
+func set_effects(level: int) -> void:   # (tests: --x=effectsN - a preset, 0 low .. 3 ultra)
+	apply_graphics(MuseumMenu.preset(level))
+
+
+# THE MENU'S GRAPHICS (museum_menu.gd, the overhaul): each item on its own - gi (0 off, 1 on, 2 high), ao, glow, haze
+# (the volumetric fog), shadows, reflections, aa (0 off, 1 MSAA 2x, 2 MSAA 4x, 3 TAA, 4 FXAA), upscale (0 off, 1 FSR 1,
+# 2 FSR 2 - which is its own anti-aliasing), scale (the 3D picture's size, %).
+var gfx := {}
+
+func apply_graphics(g: Dictionary) -> void:
+	gfx = g
+	effects = 2 if g.haze else (1 if g.glow else 0)
+	Look.environment(env, 0 if tries.has("nogi") else int(g.gi), g.ao and not tries.has("nossao"))
+	env.glow_enabled = g.glow and not tries.has("noglow")
+	var vp := get_viewport()
+	var fsr2: bool = g.upscale == 2
+	var msaa := Viewport.MSAA_DISABLED
+	if not fsr2 and not tries.has("nomsaa"):
+		if g.aa == 1: msaa = Viewport.MSAA_2X
+		elif g.aa == 2: msaa = Viewport.MSAA_4X
+	vp.msaa_3d = msaa
+	vp.use_taa = g.aa == 3 and not fsr2
+	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if g.aa == 4 and not fsr2 else Viewport.SCREEN_SPACE_AA_DISABLED
+	vp.scaling_3d_mode = [Viewport.SCALING_3D_MODE_BILINEAR, Viewport.SCALING_3D_MODE_FSR, Viewport.SCALING_3D_MODE_FSR2][g.upscale]
+	vp.scaling_3d_scale = g.scale / 100.0
+	vp.fsr_sharpness = 0.2
 	for l in glow_lamps:
-		if l is SpotLight3D: l.shadow_enabled = level >= 1
+		if l is SpotLight3D: l.set_meta("shadow_wanted", true)
+	for l in find_children("*", "Light3D", true, false):
+		if not l.has_meta("shadow_wanted"): l.set_meta("shadow_wanted", l.shadow_enabled)
+		l.shadow_enabled = l.get_meta("shadow_wanted") and g.shadows
 
 
 # THE TEMPEST ZONE'S FOG (owner 2026-12-16: "some light fog ... for atmospherics"): thickening up the stairs, full on
@@ -1708,9 +1738,9 @@ func _fog(delta: float) -> void:
 	var drum := room7 != null and zone == Zone.REV and not tries.has("nofog")   # (the drum: its spotlights' beams)
 	if drum: want = room7.fog_want(player_pos)
 	fog_k = move_toward(fog_k, want, delta / 1.5)
-	var vol := effects >= 2 and fog_k > 0.001
+	var vol: bool = gfx.get("haze", true) and fog_k > 0.001
 	env.volumetric_fog_enabled = vol
-	env.fog_enabled = effects < 2 and fog_k > 0.001
+	env.fog_enabled = not vol and fog_k > 0.001
 	if vol:
 		env.volumetric_fog_density = FOG_DENSITY * fog_k
 		env.volumetric_fog_albedo = Color(0.9, 0.9, 0.92) if drum else Color(0.75, 0.65, 0.95)
@@ -2344,6 +2374,11 @@ func _process(delta: float) -> void:
 		print("lights: %d, %d with shadows" % n)
 	for x in tries:   # (tests: --x=menu the museum's menu open, menuN on its Nth page; warpN to the menu's Nth place)
 		if x.begins_with("effects") and frame_count == 30: set_effects(int(x.substr(7)))
+		if x.begins_with("fsr") and frame_count == 32:   # (tests: --x=fsr2_67 - FSR 1 / 2 at a 3D resolution, %)
+			var g := gfx.duplicate()
+			g.upscale = int(x.substr(3, 1))
+			g.scale = int(x.get_slice("_", 1)) if x.contains("_") else 100
+			apply_graphics(g)
 		if x.begins_with("warp") and frame_count == 30:
 			var place: Array = warp_places()[int(x.substr(4))]
 			warp_to(place)
@@ -2368,9 +2403,11 @@ func _process(delta: float) -> void:
 			var v := x.split("_")
 			warp_to(["view", Vector3(float(v[1]), float(v[2]), float(v[3])), deg_to_rad(float(v[4])), deg_to_rad(float(v[5]))])
 			print("warp: view at %s - %s" % [str(player_pos), Zone.keys()[zone]])
+		if x.begins_with("pitch_") and frame_count == 45: pitch = deg_to_rad(float(x.substr(6)))   # (tests: --x=warpN,pitch_DEG - look up / down from a warp)
 		if x.begins_with("menu") and frame_count == 60:
 			menu.open()
-			if x.length() > 4: menu._do(int(x.substr(4)))
+			if x.contains("_"): menu._go(x.get_slice("_", 1))   # (tests: --x=menu_graphics - a page of it)
+			elif x.length() > 4: menu._do(int(x.substr(4)))
 		if x.begins_with("stand") and frame_count == 90 and not Engine.has_meta("museum_was_away"):
 			Engine.set_meta("museum_was_away", true)
 			go_stand(MuseumMenu.STANDS[int(x.substr(5))][1])

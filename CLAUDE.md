@@ -133,6 +133,10 @@ Labyrinth's Llamasoft flag).
   `ipad.bat [game id]` (touchHLE --exhibit=, patch 0066; ipad.gd, qr.gd, ipad_stand.*), `vr.bat` (Goat Up VR /
   Minotaur Arcade through src/vrexhibit: our openvr_api.dll + xinput1_4.dll beside the museum's copy made by
   tools/vrexhibit/prepare.py), `holodeck.bat` (takeover_stand.*: Minotaur Rescue VR, Polybius on a cabinet).
+- THE OVERHAUL (branch museum-overhaul; PLAN.md has the stages, MUSEUM.md section 16 the kit): new room work uses
+  look.gd (real surfaces from Museum\materials, trims, shadowed lamps, models, GI settings) and ui.gd (Inter, the
+  accent, pad glyphs) - no new copies of _mat / plain Labels. Files: tools/museum/get_materials.py, get_models.py
+  (CC0, ambientCG / Poly Haven), cloth.py (Blender). Lamps need shadows now (bounced light leaks through walls).
 - Tests: Godot_..._console.exe --path src/museum -- --x=nointro,warpN --shot=F.png --shot-frame=N --quit-after=N
   --userdata=<absolute path under logs\> (a relative one lands in src\museum\logs). Parse-check the scripts headless first: a broken script opens grey windows that never quit.
 - Owed in res/credits.txt when the museum ships: Godot, the lawn's recording (which one: the owner's call), the

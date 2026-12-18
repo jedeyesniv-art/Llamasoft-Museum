@@ -1,6 +1,7 @@
 extends Node3D
 
 const Geom := preload("res://geom.gd")
+const Look := preload("res://look.gd")
 # THE TEMPEST ZONE (owner's design 2026-12-16) - the Jaguar years. Out of the bedroom by its other door (the one that
 # stood ajar): a short corridor lit by a bare bulb (the light that came round that door), then stairs going straight
 # up. The bulb falls behind, the stairs darken to a low purple light, the music begins (Tempest 2000's own: Museum\
@@ -288,9 +289,11 @@ func _music_loads() -> void:
 # ------------------------------------------------------------------------------------------------------ building
 
 func _build() -> void:
-	var wall := _mat(Color(0.2, 0.19, 0.22))
-	var floor_mat := _mat(Color(0.11, 0.1, 0.1))
-	var tread := _mat(Color(0.14, 0.12, 0.15), 0.7)
+	# (the overhaul: the house goes on - the bedroom's paper and carpet along the landing and up the stairs, where
+	# the bulb's light gives out and the purple takes over)
+	var wall := Look.surface("wallpaper_a", Color(0.84, 0.78, 0.64), 1.2, true, 1.0, 1.6)
+	var floor_mat := Look.surface("carpet_16", Color(0.5, 0.36, 0.27), 0.9)
+	var tread := floor_mat
 	var hz := W / 2.0
 	# the corridor: from the door to the first step, a bare bulb in its ceiling
 	_slab(Vector3(x1, -0.2, ez - hz), Vector3(sx0, 0, ez + hz), floor_mat)
@@ -312,7 +315,7 @@ func _build() -> void:
 	bulb.position = bulb_at
 	bulb.layers = LAYER
 	add_child(bulb)
-	_lamp(bulb_at + Vector3(0, -0.06, 0), Color(1.0, 0.8, 0.55), 0.9, 4.2, LAYER | 4)   # (the bedroom's too: round the door)
+	Look.omni(self, bulb_at + Vector3(0, -0.06, 0), Color(1.0, 0.8, 0.55), 1.4, 6.0, LAYER | 4)   # (the bedroom's too: round the door; shadows - the door's edge cuts it)
 	# the stairs: the steps one solid, each wall one piece, the roof one flat slope (H over the steps' fronts) up to
 	# where it meets the plain's underside - the opening (open_x) from there (geom.gd; owner 2026-12-16: "a flat
 	# diagonal plane rather than the stair pieces")

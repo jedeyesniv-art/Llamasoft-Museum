@@ -116,6 +116,9 @@ Each machine here runs either the game's own code on our own small machine (the 
   Playblast, "Arcade Machine" by Bruno Macena (repainted by us as Akka Arrh's, its controls replaced), "Pong Arcade
   Cabin" by Batuhan13, "Defender Arcade" and "Asteroids Arcade" by Delinx, "Rusty Japanese Arcade" by Toni Garcia
   Vilche.
+- The museum's walls, floors and cloth: CC0 surface textures from ambientCG (ambientcg.com) and Poly Haven
+  (polyhaven.com); its furniture and props: CC0 models from Poly Haven.
+- Inter, the museum's typeface, by Rasmus Andersson (SIL Open Font Licence 1.1).
 - The full licence texts and where each part's source is are in the licences folder.
 
 ## THIS COLLECTION

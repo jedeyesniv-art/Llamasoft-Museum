@@ -108,6 +108,7 @@ var hold := false                   # the game stands still
 var load_count := 0                 # +1: load the start state (userdata/exhibit_start.state)
 var save_count := 0                 # +1: save it
 var volume := 255
+static var master := 1.0           # the menu's master volume (museum_menu.gd), over every exhibit's own
 var send_sound := false             # the game's sound comes here with the pictures (`sound`), not out of its speakers
 var sound := PackedByteArray()      # ... the samples that came with the last picture taken (stereo int16, 48 kHz)
 var mute_voices := 0                # the C64's voices not heard (bit 0: voice 1 ...): a tune replaced by a recording
@@ -302,7 +303,7 @@ func send_tick(buttons: int, axes: Array, playing: bool, hz: float) -> void:
 	for a in 6:
 		tick.encode_s16(16 + a * 2, axes[a])
 	tick.encode_u16(28, (1 if playing else 0) | (2 if hold else 0) | (mute_voices & 7) << 2 | (32 if send_sound else 0) | (64 if original_pace else 0) | (128 if want_sub > 0 else 0) | (load_count & 15) << 8 | (save_count & 15) << 12)
-	tick.encode_u8(30, clampi(volume, 0, 255))
+	tick.encode_u8(30, clampi(int(volume * master), 0, 255))
 	tick.encode_u8(31, want_sub if want_sub > 0 else slot)
 	tcp.put_data(tick)   # (a failure shows in the link's status: poll sees to it)
 

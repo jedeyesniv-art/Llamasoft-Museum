@@ -18,9 +18,11 @@ extends Node3D
 # (lamps without shadows shine through walls).
 
 const Exhibit := preload("res://exhibit.gd")
+const Look := preload("res://look.gd")
 
 const LAYER := 4                    # render layer 3, as a mask
 const H := 2.4                      # the ceilings
+const CHAIR_YAW := 0.0               # the chair model's turn (its seat to the desk)
 const LLAMATRON := "llamatron.exe"   # Llamasoft on the Atari's program; sgr.exe and tripatron.exe have the same link
 const DISKS := [                    # title, the cover (art/panels/<this>.png), the program in build\, its arguments,
 	# its LABEL (res/atari/labels/<this>.png: Llamasoft on the Atari's period labels, 76 x 58 mm - owner 2026-12-15:
@@ -86,6 +88,7 @@ var wardrobe_k := 0.0
 var wardrobe_at := Vector3.ZERO
 var disks: Array[Node3D] = []
 var fan_light: OmniLight3D
+var street: SpotLight3D              # the street's sodium lamp through the curtains' gap
 var at := At.WALK
 var t := 0.0
 var sel := 0                        # the disk the box shows
@@ -114,6 +117,7 @@ func setup(main_: Node, room2: Node, ud: String, port: int) -> void:
 	st = Exhibit.new("atari_st", port, ud.path_join("room3_st"), "")
 	st.program = LLAMATRON
 	st.asleep = true
+	if main.tries.has("coords"): print("room3 x0 %.2f x1 %.2f z0 %.2f z1 %.2f" % [x0, x1, z0, z1])   # (tests: for --x=view_...)
 	_build()
 	_build_desk()
 	_build_room_things()
@@ -283,28 +287,46 @@ func _picture(tex: Texture2D, width: float, pos: Vector3, turn_y: float, glow :=
 
 
 func _build() -> void:
-	var wall := _mat(Color(0.32, 0.3, 0.36))
-	var floor_mat := _mat(Color(0.12, 0.1, 0.1))
-	var ceil_mat := _mat(Color(0.2, 0.2, 0.22))
+	# THE OVERHAUL (owner 2026-12-17: "the 1980s bedroom ... could look very real"): a real house's upstairs - woodchip
+	# paper painted magnolia, a brown carpet, an Artex ceiling, gloss-white skirting and door frames, flush veneer
+	# doors with brass handles, a window with its curtains nearly drawn and the street's sodium lamp through the gap.
+	var paper := Look.surface("wallpaper_a", Color(0.84, 0.78, 0.64), 1.2, true, 1.0, 1.6)
+	var carpet := Look.surface("carpet_16", Color(0.5, 0.36, 0.27), 0.9)
+	var ceil_mat := Look.surface("plaster_white", Color(0.92, 0.91, 0.88), 1.4, true, 1.0, 1.5)
+	var gloss := Look.paint(Color(0.86, 0.85, 0.8), 0.3)
+	var veneer := Look.surface("wood_26", Color(0.9, 0.8, 0.7), 1.0, false, 0.55)
+	var brass := Look.paint(Color(0.8, 0.62, 0.25), 0.3, 1.0)
 	var w := w_x - 0.4               # the Psychedelia wall's far face
-	# the corridor: 5 m west, the corner, 5 m south
-	_slab(Vector3(w - 6.6, -0.2, mz - 0.8), Vector3(w + 0.4, 0, mz + 0.8), floor_mat)
+	# the landing: 5 m west, the corner, 5 m south
+	_slab(Vector3(w - 6.6, -0.2, mz - 0.8), Vector3(w + 0.4, 0, mz + 0.8), carpet)
 	_slab(Vector3(w - 6.6, H, mz - 0.8), Vector3(w, H + 0.2, mz + 0.8), ceil_mat)
 	var end := z0 - 0.2              # (the corridor stops at the bedroom wall's outer face: no brush runs into it)
-	_slab(Vector3(w - 6.6, -0.2, mz + 0.8), Vector3(w - 5.0, 0, end), floor_mat)
+	_slab(Vector3(w - 6.6, -0.2, mz + 0.8), Vector3(w - 5.0, 0, end), carpet)
 	_slab(Vector3(w - 6.6, H, mz + 0.8), Vector3(w - 5.0, H + 0.2, end), ceil_mat)
-	_slab(Vector3(w - 6.8, 0, mz - 1.0), Vector3(w, H, mz - 0.8), wall)             # north
-	_slab(Vector3(w - 5.0, 0, mz + 0.8), Vector3(w, H, mz + 1.0), wall)             # south, to the corner
-	_slab(Vector3(w - 6.8, 0, mz - 0.8), Vector3(w - 6.6, H, end), wall)            # west
-	_slab(Vector3(w - 5.0, 0, mz + 1.0), Vector3(w - 4.8, H, end), wall)            # east, after the corner
-	_lamp(Vector3(w - 2.6, 2.1, mz), Color(0.5, 0.5, 0.9), 0.35, 5.0)
-	_lamp(Vector3(w - 5.8, 2.1, mz + 2.6), Color(0.5, 0.45, 0.8), 0.25, 4.5)
-	# the bedroom: carpet, wallpaper, the door in its north wall, the way on in its east wall (ajar)
-	var paper := _mat(Color(0.36, 0.38, 0.5))
-	_slab(Vector3(x0, -0.2, z0), Vector3(x1, 0, z1), _mat(Color(0.2, 0.13, 0.1)))
-	_slab(Vector3(door_x - 0.45, -0.2, z0 - 0.2), Vector3(door_x + 0.45, 0, z0), _mat(Color(0.2, 0.13, 0.1)))   # (the doorway's floor)
+	_slab(Vector3(w - 6.8, 0, mz - 1.0), Vector3(w, H, mz - 0.8), paper)             # north
+	_slab(Vector3(w - 5.0, 0, mz + 0.8), Vector3(w, H, mz + 1.0), paper)             # south, to the corner
+	_slab(Vector3(w - 6.8, 0, mz - 0.8), Vector3(w - 6.6, H, end), paper)            # west
+	_slab(Vector3(w - 5.0, 0, mz + 1.0), Vector3(w - 4.8, H, end), paper)            # east, after the corner
+	const SK := 0.11                 # the skirting: 11 cm tall, 15 mm proud
+	Look.trim(self, Vector3(w - 6.6, 0, mz - 0.8), Vector3(w, 0, mz - 0.8), Vector3(0, 0, 1), SK, 0.015, gloss, LAYER)
+	Look.trim(self, Vector3(w - 5.0, 0, mz + 0.8), Vector3(w, 0, mz + 0.8), Vector3(0, 0, -1), SK, 0.015, gloss, LAYER)
+	Look.trim(self, Vector3(w - 6.6, 0, mz - 0.8), Vector3(w - 6.6, 0, end), Vector3(1, 0, 0), SK, 0.015, gloss, LAYER)
+	Look.trim(self, Vector3(w - 5.0, 0, mz + 0.8), Vector3(w - 5.0, 0, end), Vector3(-1, 0, 0), SK, 0.015, gloss, LAYER)
+	# the landing's lights: two bare pendant bulbs under paper shades, dim and warm
+	for at in [Vector3(w - 2.6, H, mz), Vector3(w - 5.8, H, mz + 2.6)]:
+		_pendant(at, 0.5, Color(1.0, 0.74, 0.48), 0.6, 4.5)
+	# the bedroom: carpet, paper, the door in its north wall, the way on in its east wall (ajar), the window west
+	_slab(Vector3(x0, -0.2, z0), Vector3(x1, 0, z1), carpet)
+	_slab(Vector3(door_x - 0.45, -0.2, z0 - 0.2), Vector3(door_x + 0.45, 0, z0), carpet)   # (the doorway's floor)
 	_slab(Vector3(x0, H, z0), Vector3(x1, H + 0.2, z1), ceil_mat)
-	_slab(Vector3(x0 - 0.2, 0, z0), Vector3(x0, H, z1), paper)                      # west
+	var wz0 := z0 + 1.72             # the window: 1.1 m wide, its sill at 0.95 m, its head at 2.05
+	var wz1 := z0 + 2.82
+	const SILL := 0.95
+	const HEAD := 2.05
+	_slab(Vector3(x0 - 0.2, 0, z0), Vector3(x0, H, wz0), paper)                     # west, round the window
+	_slab(Vector3(x0 - 0.2, 0, wz1), Vector3(x0, H, z1), paper)
+	_slab(Vector3(x0 - 0.2, 0, wz0), Vector3(x0, SILL, wz1), paper)
+	_slab(Vector3(x0 - 0.2, HEAD, wz0), Vector3(x0, H, wz1), paper)
 	_slab(Vector3(x0 - 0.2, 0, z1), Vector3(x1 + 0.2, H, z1 + 0.2), paper)          # south
 	_slab(Vector3(x0 - 0.2, 0, z0 - 0.2), Vector3(door_x - 0.45, H, z0), paper)     # north, either side of the door
 	_slab(Vector3(door_x + 0.45, 0, z0 - 0.2), Vector3(x1 + 0.2, H, z0), paper)
@@ -314,21 +336,117 @@ func _build() -> void:
 	_slab(Vector3(x1, 0, z0), Vector3(x1 + 0.2, H, ez - 0.45), paper)
 	_slab(Vector3(x1, 0, ez + 0.45), Vector3(x1 + 0.2, H, z1), paper)
 	_slab(Vector3(x1, 2.0, ez - 0.45), Vector3(x1 + 0.2, H, ez + 0.45), paper)
-	var wood := _mat(Color(0.75, 0.72, 0.66), 0.6)
+	# skirting round the room, the two door frames
+	Look.trim(self, Vector3(x0, 0, z0), Vector3(x0, 0, z1), Vector3(1, 0, 0), SK, 0.015, gloss, LAYER)
+	Look.trim(self, Vector3(x0, 0, z1), Vector3(x1, 0, z1), Vector3(0, 0, -1), SK, 0.015, gloss, LAYER)
+	Look.trim(self, Vector3(x0, 0, z0), Vector3(door_x - 0.52, 0, z0), Vector3(0, 0, 1), SK, 0.015, gloss, LAYER)
+	Look.trim(self, Vector3(door_x + 0.52, 0, z0), Vector3(x1, 0, z0), Vector3(0, 0, 1), SK, 0.015, gloss, LAYER)
+	Look.trim(self, Vector3(x1, 0, z0), Vector3(x1, 0, ez - 0.52), Vector3(-1, 0, 0), SK, 0.015, gloss, LAYER)
+	Look.trim(self, Vector3(x1, 0, ez + 0.52), Vector3(x1, 0, z1), Vector3(-1, 0, 0), SK, 0.015, gloss, LAYER)
+	Look.frame(self, Vector3(door_x, 0, z0 - 0.1), 0.9, 2.0, 0.2, true, gloss, LAYER)
+	Look.frame(self, Vector3(x1 + 0.1, 0, ez), 0.9, 2.0, 0.2, false, gloss, LAYER)
 	# the bedroom door: hinged at its west side, swinging into the room (update turns it)
 	door = Node3D.new()
 	door.position = Vector3(door_x - 0.45, 0, z0 - 0.1)
 	add_child(door)
-	_slab(Vector3(0, 0, -0.02), Vector3(0.9, 2.0, 0.02), wood, door)
-	_slab(Vector3(0.78, 0.98, -0.06), Vector3(0.84, 1.02, 0.06), _mat(Color(0.7, 0.6, 0.2), 0.3), door)
+	_door_leaf(door, veneer, brass)
 	# the way on: its door a hand's width open, the corridor's bulb behind it (room4.gd: it opens as the visitor comes)
 	out_door = Node3D.new()
 	out_door.position = Vector3(x1 + 0.1, 0, ez - 0.45)
 	out_door.rotation.y = -PI / 2.0 + 0.32
 	add_child(out_door)
-	_slab(Vector3(0, 0, -0.02), Vector3(0.9, 2.0, 0.02), wood, out_door)
-	_slab(Vector3(0.78, 0.98, -0.06), Vector3(0.84, 1.02, 0.06), _mat(Color(0.7, 0.6, 0.2), 0.3), out_door)
+	_door_leaf(out_door, veneer, brass)
 	_lamp(Vector3(x1 - 0.25, 1.3, ez + 0.3), Color(1.0, 0.8, 0.55), 0.3, 3.6)
+	# THE WINDOW: a white frame and sill, a pane of night, the curtains on their rail with a gap between them
+	var wm := (wz0 + wz1) / 2.0
+	_slab(Vector3(x0 - 0.2, SILL - 0.03, wz0 - 0.03), Vector3(x0 + 0.025, SILL, wz1 + 0.03), gloss)        # the sill board
+	for z in [wz0, wm - 0.02, wz1 - 0.04]:                                                                # the frame's uprights
+		_slab(Vector3(x0 - 0.16, SILL, z), Vector3(x0 - 0.11, HEAD, z + 0.04), gloss)
+	for y in [SILL, HEAD - 0.04]:
+		_slab(Vector3(x0 - 0.16, y, wz0), Vector3(x0 - 0.11, y + 0.04, wz1), gloss)
+	var pane := StandardMaterial3D.new()
+	pane.albedo_color = Color(0.01, 0.012, 0.02)
+	pane.roughness = 0.05
+	pane.emission_enabled = true
+	pane.emission = Color(0.9, 0.45, 0.15)       # (the street's lamp on the glass)
+	pane.emission_energy_multiplier = 0.05
+	_slab(Vector3(x0 - 0.14, SILL, wz0), Vector3(x0 - 0.13, HEAD, wz1), pane).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_slab(Vector3(x0 + 0.04, HEAD + 0.1, wz0 - 0.2), Vector3(x0 + 0.09, HEAD + 0.13, wz1 + 0.2), Look.paint(Color(0.75, 0.7, 0.6), 0.4))   # the rail
+	var cloth := Look.surface("fabric_61", Color(0.2, 0.26, 0.42), 0.25, false)
+	cloth.cull_mode = BaseMaterial3D.CULL_DISABLED
+	cloth.backlight_enabled = true                # (the street's lamp glows through the cloth)
+	cloth.backlight = Color(0.5, 0.3, 0.15)
+	_curtain(Vector3(x0 + 0.065, 0.8, wz0 - 0.16), wm - 0.07 - (wz0 - 0.16), HEAD + 0.1 - 0.8, cloth)
+	_curtain(Vector3(x0 + 0.065, 0.8, wm + 0.07), wz1 + 0.16 - (wm + 0.07), HEAD + 0.1 - 0.8, cloth)
+	# the street's sodium lamp, through the gap: a strip of orange across the carpet and up the bed
+	street = Look.spot(self, Vector3(x0 - 2.6, 3.3, wm + 0.25), Vector3(x1 - 0.6, 0.3, wm - 0.2), Color(1.0, 0.56, 0.2), 9.0, 9.0, 16.0, LAYER)
+	# the ceiling's pendant, off: the room is lit by the desk
+	_pendant(Vector3((x0 + x1) / 2.0, H, (z0 + z1) / 2.0), 0.3, Color(1, 1, 1), 0.0, 0.0)
+
+
+# A flush door's leaf in its hinge's frame: veneer, a brass handle on a backplate each side.
+func _door_leaf(hinge: Node3D, veneer: Material, brass: Material) -> void:
+	_slab(Vector3(0, 0.005, -0.02), Vector3(0.9, 2.0, 0.02), veneer, hinge)
+	for s in [-1.0, 1.0]:
+		_slab(Vector3(0.79, 0.93, 0.02 * s), Vector3(0.84, 1.09, 0.026 * s), brass, hinge)          # the backplate
+		_slab(Vector3(0.805, 1.0, 0.026 * s), Vector3(0.825, 1.02, 0.065 * s), brass, hinge)        # the handle's neck
+		_slab(Vector3(0.7, 1.0, 0.05 * s), Vector3(0.825, 1.02, 0.065 * s), brass, hinge)           # the lever
+
+
+# A pendant from the ceiling at `at`: a flex, a paper ball shade, and (energy > 0) its bulb's light.
+func _pendant(at: Vector3, drop: float, colour: Color, energy: float, reach: float) -> void:
+	_slab(at + Vector3(-0.004, -drop + 0.14, -0.004), at + Vector3(0.004, 0, 0.004), Look.paint(Color(0.85, 0.85, 0.8), 0.5))
+	var ball := SphereMesh.new()
+	ball.radius = 0.11
+	ball.height = 0.2
+	var shade := StandardMaterial3D.new()
+	shade.albedo_color = Color(0.9, 0.86, 0.76)
+	shade.roughness = 1.0
+	if energy > 0.0:
+		shade.emission_enabled = true
+		shade.emission = colour
+		shade.emission_energy_multiplier = 1.2 * energy
+	var mi := MeshInstance3D.new()
+	mi.mesh = ball
+	mi.material_override = shade
+	mi.position = at + Vector3(0, -drop, 0)
+	mi.layers = LAYER
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	if energy > 0.0:
+		Look.omni(self, at + Vector3(0, -drop, 0), colour, energy, reach, LAYER)
+
+
+# A curtain hanging in folds: from `at` (its foot, at the wall end) `wide` along z and `tall` up, the folds 3 cm deep.
+func _curtain(at: Vector3, wide: float, tall: float, mat: Material) -> void:
+	var st_ := SurfaceTool.new()
+	st_.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := int(wide / 0.012)
+	var pts: Array[Vector3] = []
+	for i in n + 1:
+		var z := wide * i / n
+		pts.append(Vector3(0.022 * sin(z * 52.0) + 0.008 * sin(z * 131.0 + 1.0), 0, z))
+	for i in n:
+		var a := pts[i]
+		var b := pts[i + 1]
+		var nrm := Vector3(b.z - a.z, 0, -(b.x - a.x)).normalized()
+		var u0 := a.z / 0.25
+		var u1 := b.z / 0.25
+		var quad := [[a, Vector2(u0, tall / 0.25)], [b, Vector2(u1, tall / 0.25)], [b + Vector3(0, tall, 0), Vector2(u1, 0)],
+			[a, Vector2(u0, tall / 0.25)], [b + Vector3(0, tall, 0), Vector2(u1, 0)], [a + Vector3(0, tall, 0), Vector2(u0, 0)]]
+		for q in quad:
+			st_.set_normal(nrm)
+			st_.set_uv(q[1])
+			st_.add_vertex(q[0])
+	var mi := MeshInstance3D.new()
+	mi.mesh = st_.commit()
+	var m := (mat as StandardMaterial3D).duplicate() as StandardMaterial3D
+	m.uv1_triplanar = false          # (its own UVs: the weave follows the folds)
+	m.uv1_scale = Vector3.ONE
+	mi.material_override = m
+	mi.position = at
+	mi.layers = LAYER
+	add_child(mi)
 
 
 # The monitor's books (owner 2026-12-16: "1980s programming books"), bottom first: title on the spine, cover
@@ -374,18 +492,19 @@ func _books(at: Vector3) -> float:
 
 
 func _build_desk() -> void:
-	var wood := _mat(Color(0.42, 0.3, 0.2), 0.6)
+	var wood := Look.surface("wood_66", Color(0.95, 0.85, 0.75), 0.8, true, 0.5)
 	# (owner 2026-12-15: a bigger desk - the real monitor is 44 cm deep; 86 cm of desk now, it was 74)
 	_slab(Vector3(desk.x - 0.8, desk.y - 0.04, z1 - 0.9), Vector3(desk.x + 0.8, desk.y, z1 - 0.04), wood)
 	for sx in [-0.76, 0.72]:
 		_slab(Vector3(desk.x + sx, 0, z1 - 0.88), Vector3(desk.x + sx + 0.04, desk.y - 0.04, z1 - 0.06), wood)
 	# the chair (the visitor sits facing the desk: south)
-	var cloth := _mat(Color(0.25, 0.3, 0.42))
-	_slab(Vector3(seat.x - 0.22, 0.42, seat.z - 0.22), Vector3(seat.x + 0.22, 0.47, seat.z + 0.22), cloth)
-	_slab(Vector3(seat.x - 0.22, 0.47, seat.z - 0.24), Vector3(seat.x + 0.22, 0.92, seat.z - 0.2), cloth)
-	for sx in [-0.2, 0.17]:
-		for sz in [-0.2, 0.17]:
-			_slab(Vector3(seat.x + sx, 0, seat.z + sz), Vector3(seat.x + sx + 0.03, 0.42, seat.z + sz + 0.03), _mat(Color(0.1, 0.1, 0.1), 0.4))
+	if Look.prop(self, "SchoolChair_01", Vector3(seat.x, 0, seat.z + 0.05), CHAIR_YAW, LAYER) == null:
+		var cloth := _mat(Color(0.25, 0.3, 0.42))
+		_slab(Vector3(seat.x - 0.22, 0.42, seat.z - 0.22), Vector3(seat.x + 0.22, 0.47, seat.z + 0.22), cloth)
+		_slab(Vector3(seat.x - 0.22, 0.47, seat.z - 0.24), Vector3(seat.x + 0.22, 0.92, seat.z - 0.2), cloth)
+		for sx in [-0.2, 0.17]:
+			for sz in [-0.2, 0.17]:
+				_slab(Vector3(seat.x + sx, 0, seat.z + sz), Vector3(seat.x + sx + 0.03, 0.42, seat.z + sz + 0.03), _mat(Color(0.1, 0.1, 0.1), 0.4))
 	# the Atari ST: the grey wedge, its keys, the drive's slot on its right side (the west, as the visitor sits)
 	var grey := _mat(Color(0.62, 0.62, 0.6), 0.7)
 	var st_z := z1 - 0.665
@@ -471,7 +590,7 @@ func _build_desk() -> void:
 		shade.emission = Color(1.0, 0.55, 0.3)
 		shade.emission_energy_multiplier = 0.8
 		_slab(Vector3(lx - 0.09, desk.y + 0.28, z1 - 0.33), Vector3(lx + 0.09, desk.y + 0.38, z1 - 0.15), shade)
-	var bulb := _lamp(bulb_at, Color(1.0, 0.72, 0.46), 0.5, 3.2)
+	var bulb := Look.omni(self, bulb_at, Color(1.0, 0.72, 0.46), 1.6, 4.0, LAYER)   # (shadows: the monitor's on the wall, the chair's on the carpet)
 	bulb.light_specular = 0.0
 	# the disk box: on the visitor's right (the west end), smoky plastic, its lid back
 	caddy_at = Vector3(desk.x - 0.58, desk.y, z1 - 0.55)
@@ -507,9 +626,15 @@ func _build_room_things() -> void:
 	var bw := x1 - 0.97
 	var be := x1 - 0.03
 	var zn := z1 - 2.1
-	_slab(Vector3(bw, 0, zn), Vector3(be, 0.28, z1 - 0.12), _mat(Color(0.3, 0.22, 0.15)))
-	_slab(Vector3(bw + 0.02, 0.28, zn + 0.02), Vector3(be - 0.02, 0.44, z1 - 0.14), _mat(Color(0.8, 0.8, 0.76)))    # the mattress
-	_slab(Vector3(bw + 0.1, 0.44, z1 - 0.58), Vector3(be - 0.1, 0.54, z1 - 0.18), _mat(Color(0.85, 0.85, 0.8)))     # the pillow
+	var bed_wood := Look.surface("wood_66", Color(0.8, 0.7, 0.6), 0.8, true, 0.6)
+	var linen := Look.surface("fabric_61", Color(0.82, 0.82, 0.78), 0.2)
+	_slab(Vector3(bw, 0.06, zn), Vector3(be, 0.28, z1 - 0.12), bed_wood)                                            # the divan
+	_slab(Vector3(bw, 0, z1 - 0.12), Vector3(be, 0.85, z1 - 0.08), bed_wood)                                        # the headboard
+	_slab(Vector3(bw + 0.02, 0.28, zn + 0.02), Vector3(be - 0.02, 0.44, z1 - 0.14), linen)                          # the mattress
+	var pillow := Look.cushion(Vector3(0.7, 0.15, 0.42), linen, LAYER)
+	pillow.position = Vector3((bw + be) / 2.0, 0.5, z1 - 0.37)
+	pillow.rotation = Vector3(0.05, 0.06, 0)
+	add_child(pillow)
 	# THE BEDSPREAD (owner 2026-12-15: the llama easier to see; its edge hanging about 10 inches over the side):
 	# one picture laid over the top and down the open side and the foot - three big llamas in a row down the bed,
 	# plain yellow on deep blue, their heads to the pillow; a border of two stripes where it hangs. 1.5 cm a pixel.
@@ -549,15 +674,26 @@ func _build_room_things() -> void:
 	var zf := zs - top_l
 	var u1 := float(edge_u) / tw
 	var v1 := float(edge_v) / th
-	_piece([Vector3(be, y_top, zs), Vector3(xw, y_top, zs), Vector3(xw, y_top, zf), Vector3(be, y_top, zf)],
-		[Vector2(0, 0), Vector2(u1, 0), Vector2(u1, v1), Vector2(0, v1)], Vector3.UP, sm)
-	_piece([Vector3(xw, y_top, zs), Vector3(xw, y_top - HANG, zs), Vector3(xw, y_top - HANG, zf), Vector3(xw, y_top, zf)],
-		[Vector2(u1, 0), Vector2(1, 0), Vector2(1, v1), Vector2(u1, v1)], Vector3.LEFT, sm)
-	_piece([Vector3(be, y_top, zf), Vector3(xw, y_top, zf), Vector3(xw, y_top - HANG, zf), Vector3(be, y_top - HANG, zf)],
-		[Vector2(0, v1), Vector2(u1, v1), Vector2(u1, 1), Vector2(0, 1)], Vector3.FORWARD, sm)
+	# (the overhaul: a real duvet - the same picture on a sheet draped over the bed in Blender's cloth simulation:
+	# tools/museum/cloth.py OUT --sheet 1.21 1.74 --boxes "0,0,-0.17,0.94,-1.48,0;-0.2,0.3,-0.6,-0.02,-2,0.4" --floor -0.45 --drop 0.02 --pin v0
+	# --thick 0.03 --bend 3 --stiff 15 --mass 0.4 -> Museum\models\bed_duvet.glb; the flat pieces where it is missing)
+	var duvet := Look.model("bed_duvet.glb", LAYER)
+	if duvet != null:
+		sm.cull_mode = BaseMaterial3D.CULL_BACK
+		for mi in Look.meshes(duvet): mi.material_override = sm
+		duvet.position = Vector3(be, 0.445, zs)
+		duvet.rotation.y = PI            # (its u from the wall to the open side, its v from the pillow to the foot)
+		add_child(duvet)
+	else:
+		_piece([Vector3(be, y_top, zs), Vector3(xw, y_top, zs), Vector3(xw, y_top, zf), Vector3(be, y_top, zf)],
+			[Vector2(0, 0), Vector2(u1, 0), Vector2(u1, v1), Vector2(0, v1)], Vector3.UP, sm)
+		_piece([Vector3(xw, y_top, zs), Vector3(xw, y_top - HANG, zs), Vector3(xw, y_top - HANG, zf), Vector3(xw, y_top, zf)],
+			[Vector2(u1, 0), Vector2(1, 0), Vector2(1, v1), Vector2(u1, v1)], Vector3.LEFT, sm)
+		_piece([Vector3(be, y_top, zf), Vector3(xw, y_top, zf), Vector3(xw, y_top - HANG, zf), Vector3(be, y_top - HANG, zf)],
+			[Vector2(0, v1), Vector2(u1, v1), Vector2(u1, 1), Vector2(0, 1)], Vector3.FORWARD, sm)
 	# the wardrobe, in the north-west corner: A opens it - Peruvian jumpers on the rail
 	wardrobe_at = Vector3(x0 + 0.3, 0, z0 + 0.85)
-	var wood := _mat(Color(0.33, 0.22, 0.14), 0.6)
+	var wood := Look.surface("wood_51", Color(1.0, 0.85, 0.7), 0.9, false, 0.6)
 	_slab(Vector3(x0, 0, z0 + 0.2), Vector3(x0 + 0.04, 2.0, z0 + 1.5), wood)
 	_slab(Vector3(x0 + 0.04, 0, z0 + 0.2), Vector3(x0 + 0.6, 2.0, z0 + 0.24), wood)
 	_slab(Vector3(x0 + 0.04, 0, z0 + 1.46), Vector3(x0 + 0.6, 2.0, z0 + 1.5), wood)
@@ -583,6 +719,14 @@ func _build_room_things() -> void:
 		if j == 3:
 			knit.rotation.y = 1.0
 			knit.position += Vector3(0.1, 0, 0)
+	# the things of a boy's room (Poly Haven's models): a boombox and a cassette player under the window, a football
+	# by the wardrobe, a box of tapes on top of it, an alarm clock and the desk's clutter
+	Look.prop(self, "boombox", Vector3(x0 + 0.22, 0, z0 + 2.3), PI / 2.0, LAYER)
+	Look.prop(self, "cassette_player", Vector3(x0 + 0.5, 0, z0 + 1.95), 1.2, LAYER)
+	Look.prop(self, "dirty_football", Vector3(x0 + 0.78, 0, z0 + 1.62), 0.7, LAYER)
+	Look.prop(self, "cardboard_box_01", Vector3(x0 + 0.3, 2.0, z0 + 0.8), 0.2, LAYER)
+	Look.prop(self, "alarm_clock_01", Vector3(desk.x + 0.4, desk.y, z1 - 0.2), PI + 0.3, LAYER)
+	Look.prop(self, "stationery_supplies", Vector3(desk.x - 0.35, desk.y, z1 - 0.2), PI, LAYER)
 	# the bin by the desk, three Zzap! 64s standing in it (owner 2026-12-15: they cut through everything - now an
 	# open bin, the magazines side by side and leaning the same way, clear of each other and of its sides)
 	var bin := Vector3(desk.x + 1.12, 0, z1 - 0.34)
@@ -619,7 +763,7 @@ func _build_room_things() -> void:
 	# (owner 2026-12-15: Llamatron's cover is its title over a photograph of a disk - over the desk it is cut to the
 	# title, a landscape poster; every poster's top is level, 2.05 m)
 	const TOP := 2.05
-	var places := [[Vector3(x0 + 0.01, 0, z0 + 2.28), PI / 2.0], [Vector3(x1 - 0.01, 0, z1 - 1.62), -PI / 2.0],
+	var places := [[Vector3(x0 + 3.02, 0, z0 + 0.01), 0.0], [Vector3(x1 - 0.01, 0, z1 - 1.62), -PI / 2.0],
 		[Vector3(x1 - 0.01, 0, z1 - 0.62), -PI / 2.0], [Vector3(x0 + 1.13, 0, z0 + 0.01), 0.0],
 		[Vector3(desk.x, 0, z1 - 0.01), PI], [Vector3(desk.x + 1.3, 0, z1 - 0.01), PI]]
 	for k in places.size():

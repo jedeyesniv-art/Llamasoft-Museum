@@ -1,0 +1,244 @@
+# THE LOOK (the overhaul, owner 2026-12-17: "it looks like a 90s videogame and not a real space ... global
+# illumination, better materials ... lighting especially is key"): what every room shares.
+#   surface(name, ...)   a real surface from Museum\materials\<name> (tools/museum/get_materials.py fetches them: CC0
+#                        sets from ambientCG and Poly Haven) - colour, relief, roughness, laid by the METRE over
+#                        whatever shape it is on (triplanar: the rooms are boxes made in code, with no UVs of their
+#                        own). A plain colour where the museum has not got the set.
+#   paint(colour, ...)   a plain painted / plastic / metal surface.
+#   environment(...)     the light of the place: global illumination (SDFGI: the rooms are made at run time, so
+#                        nothing can be baked), screen-space bounce and shade, the tone curve, by the menu's level.
+#   trims: skirting(), frame(), the things that make a box a room.
+extends RefCounted
+
+static var root := ""               # the repo / release folder (main.gd sets it)
+static var _tex := {}
+static var _mats := {}
+
+
+static func _texture(path: String) -> ImageTexture:
+	if _tex.has(path): return _tex[path]
+	var t: ImageTexture = null
+	if FileAccess.file_exists(path):
+		var im := Image.load_from_file(path)
+		if im != null:
+			im.generate_mipmaps()
+			t = ImageTexture.create_from_image(im)
+	_tex[path] = t
+	return t
+
+
+# A real surface. tint multiplies its colour (the white woodchip paper painted magnolia); metres = how much of
+# the world one tile covers; world = laid in the world's own squares (walls and floors: neighbours join up) or the
+# object's (anything that moves: a door, a drawer); rough scales its roughness; relief its normal map's depth.
+static func surface(name: String, tint := Color(1, 1, 1), metres := 1.0, world := true, rough := 1.0, relief := 1.0) -> StandardMaterial3D:
+	var key := "%s|%s|%s|%s|%s|%s" % [name, tint, metres, world, rough, relief]
+	if _mats.has(key): return _mats[key]
+	var m := StandardMaterial3D.new()
+	var dir := root.path_join("Museum/materials/" + name)
+	var colour := _texture(dir.path_join("color.jpg"))
+	m.albedo_color = tint
+	m.roughness = rough
+	if colour != null:
+		m.albedo_texture = colour
+		var normal := _texture(dir.path_join("normal.jpg"))
+		if normal != null and relief > 0.0:
+			m.normal_enabled = true
+			m.normal_texture = normal
+			m.normal_scale = relief
+		var r := _texture(dir.path_join("rough.jpg"))
+		if r != null:
+			m.roughness_texture = r
+			m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+		var ao := _texture(dir.path_join("ao.jpg"))
+		if ao != null:
+			m.ao_enabled = true
+			m.ao_texture = ao
+			m.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+		m.uv1_triplanar = true
+		m.uv1_world_triplanar = world
+		m.uv1_scale = Vector3.ONE / metres
+		m.uv1_triplanar_sharpness = 8.0
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	else:
+		m.albedo_color = tint * 0.6   # (no set: a plain colour, about as dark as the surface would be)
+	_mats[key] = m
+	return m
+
+
+# Paint, plastic, metal: a plain surface.
+static func paint(colour: Color, rough := 0.6, metal := 0.0) -> StandardMaterial3D:
+	var key := "paint|%s|%s|%s" % [colour, rough, metal]
+	if _mats.has(key): return _mats[key]
+	var m := StandardMaterial3D.new()
+	m.albedo_color = colour
+	m.roughness = rough
+	m.metallic = metal
+	_mats[key] = m
+	return m
+
+
+# Something that glows (a bulb, a tube, a window's net curtain): seen bright, and its light bounces (the GI takes it).
+static func glow(colour: Color, energy: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0, 0, 0)
+	m.emission_enabled = true
+	m.emission = colour
+	m.emission_energy_multiplier = energy
+	return m
+
+
+# A box by its corners.
+static func box(parent: Node3D, a: Vector3, b: Vector3, mat: Material, layers := 1) -> MeshInstance3D:
+	var mesh := BoxMesh.new()
+	mesh.size = (b - a).abs()
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.position = (a + b) / 2.0
+	mi.layers = layers
+	parent.add_child(mi)
+	return mi
+
+
+# A run of trim along a wall's foot (skirting) or head (coving / picture rail): from a to b (the wall's line at the
+# floor, y the trim's foot), standing `out` proud of the wall on the side `side` (a unit vector across the wall).
+static func trim(parent: Node3D, a: Vector3, b: Vector3, side: Vector3, tall: float, out: float, mat: Material, layers := 1) -> MeshInstance3D:
+	var lo := Vector3(minf(a.x, b.x), a.y, minf(a.z, b.z))
+	var hi := Vector3(maxf(a.x, b.x), a.y + tall, maxf(a.z, b.z))
+	if side.x > 0.0: hi.x += out
+	elif side.x < 0.0: lo.x -= out
+	if side.z > 0.0: hi.z += out
+	elif side.z < 0.0: lo.z -= out
+	return box(parent, lo, hi, mat, layers)
+
+
+# A door's frame (architrave) round an opening in a wall along x (along_x) or z: its middle at the floor, the
+# opening's width and height, the wall's thickness; the frame stands 15 mm proud on both faces.
+static func frame(parent: Node3D, mid: Vector3, wide: float, tall: float, thick: float, along_x: bool, mat: Material, layers := 1) -> void:
+	const W := 0.07
+	var t := thick / 2.0 + 0.015
+	for s in [-1.0, 1.0]:
+		var c: float = s * (wide / 2.0 + W / 2.0)
+		if along_x: box(parent, mid + Vector3(c - W / 2.0, 0, -t), mid + Vector3(c + W / 2.0, tall + W, t), mat, layers)
+		else: box(parent, mid + Vector3(-t, 0, c - W / 2.0), mid + Vector3(t, tall + W, c + W / 2.0), mat, layers)
+	if along_x: box(parent, mid + Vector3(-wide / 2.0, tall, -t), mid + Vector3(wide / 2.0, tall + W, t), mat, layers)
+	else: box(parent, mid + Vector3(-t, tall, -wide / 2.0), mid + Vector3(t, tall + W, wide / 2.0), mat, layers)
+
+
+# A lamp that throws shadows (with global illumination a lamp without them lights the next room through the wall).
+static func spot(parent: Node3D, at: Vector3, aim: Vector3, colour: Color, energy: float, reach: float, angle: float, mask := 0xFFFFF, shadows := true) -> SpotLight3D:
+	var s := SpotLight3D.new()
+	parent.add_child(s)
+	s.position = at
+	var up := Vector3.UP if absf((aim - at).normalized().y) < 0.99 else Vector3.RIGHT
+	s.look_at_from_position(at, aim, up)
+	s.light_color = colour
+	s.light_energy = energy
+	s.spot_range = reach
+	s.spot_angle = angle
+	s.spot_angle_attenuation = 0.6
+	s.light_cull_mask = mask
+	s.shadow_enabled = shadows
+	s.shadow_blur = 2.0
+	s.shadow_bias = 0.03
+	return s
+
+
+static func omni(parent: Node3D, at: Vector3, colour: Color, energy: float, reach: float, mask := 0xFFFFF, shadows := true) -> OmniLight3D:
+	var o := OmniLight3D.new()
+	parent.add_child(o)
+	o.position = at
+	o.light_color = colour
+	o.light_energy = energy
+	o.omni_range = reach
+	o.omni_attenuation = 1.5
+	o.light_cull_mask = mask
+	o.shadow_enabled = shadows
+	o.shadow_blur = 2.0
+	o.shadow_bias = 0.03
+	return o
+
+
+# THE LIGHT OF THE PLACE, by the menu's Graphics settings (museum_menu.gd; main.gd apply_graphics):
+#   gi   0 off: the ambient colour only; 1 on: global illumination (SDFGI) - light bounces, a lamp on a desk warms
+#        the wall, a screen its room; 2 high: a further cascade, and screen-space bounce (SSIL) for the small things
+#   ao   screen-space shade in the corners
+static var filmic := true           # the tone curve: Filmic (the lightsynths and the signs keep their full colour); --x=agx tries AgX
+
+static func environment(env: Environment, gi: int, ao: bool) -> void:
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC if filmic else Environment.TONE_MAPPER_AGX
+	env.tonemap_white = 6.0
+	env.sdfgi_enabled = gi >= 1
+	env.sdfgi_cascades = 4 if gi >= 2 else 3
+	env.sdfgi_min_cell_size = 0.1
+	env.sdfgi_use_occlusion = true
+	env.sdfgi_read_sky_light = false
+	env.sdfgi_bounce_feedback = 0.4
+	env.sdfgi_energy = 1.0
+	env.ssil_enabled = gi >= 2
+	env.ssil_radius = 3.0
+	env.ssao_enabled = ao
+	env.ssao_radius = 0.6
+	env.ssao_intensity = 2.0
+	env.ssao_power = 1.3
+
+
+# One of the museum's models, by its path under Museum\models (a .glb of ours, or "ph/<id>/<id>.gltf": Poly Haven's,
+# tools/museum/get_models.py); null where the museum has not got it. Its meshes on the given layers.
+static func model(rel: String, layers := 1) -> Node3D:
+	var path := root.path_join("Museum/models/" + rel)
+	if not FileAccess.file_exists(path): return null
+	var doc := GLTFDocument.new()
+	var state := GLTFState.new()
+	if doc.append_from_file(path, state) != OK: return null
+	var scene := doc.generate_scene(state) as Node3D
+	if scene == null: return null
+	for mi in meshes(scene): mi.layers = layers
+	return scene
+
+
+# A Poly Haven prop set down at a place; null where the museum has not got it.
+static func prop(parent: Node3D, id: String, at: Vector3, yaw := 0.0, layers := 1, scale := 1.0) -> Node3D:
+	var m := model("ph/%s/%s.gltf" % [id, id], layers)
+	if m == null: return null
+	parent.add_child(m)
+	m.position = at
+	m.rotation.y = yaw
+	m.scale = Vector3.ONE * scale
+	return m
+
+
+static func meshes(n: Node) -> Array[MeshInstance3D]:
+	var out: Array[MeshInstance3D] = []
+	if n is MeshInstance3D: out.append(n)
+	for c in n.get_children(): out.append_array(meshes(c))
+	return out
+
+
+# A cushion or pillow: soft, fat in the middle, pinched at its seams. size = across (x), thick (y), deep (z);
+# its middle at the origin.
+static func cushion(size: Vector3, mat: Material, layers := 1) -> MeshInstance3D:
+	const N := 20
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(0)
+	for side in [1.0, -1.0]:
+		for j in N:
+			for i in N:
+				var q := []
+				for c in [[0, 0], [1, 0], [1, 1], [0, 1]]:
+					var u: float = (i + c[0]) / float(N) * 2.0 - 1.0
+					var v: float = (j + c[1]) / float(N) * 2.0 - 1.0
+					var fat := pow(maxf(0.0, (1.0 - u * u) * (1.0 - v * v)), 0.3)
+					var pinch := 1.0 - 0.06 * (1.0 - fat)          # (the corners draw in a little)
+					q.append([Vector3(u * size.x / 2.0 * pinch, side * fat * size.y / 2.0, v * size.z / 2.0 * pinch), Vector2(u * 0.5 + 0.5, v * 0.5 + 0.5)])
+				var order := [0, 1, 2, 0, 2, 3] if side < 0.0 else [0, 2, 1, 0, 3, 2]
+				for k in order:
+					st.set_uv(q[k][1])
+					st.add_vertex(q[k][0])
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	mi.layers = layers
+	return mi
