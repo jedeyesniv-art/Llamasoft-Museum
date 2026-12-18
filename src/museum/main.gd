@@ -63,6 +63,11 @@ const DOOR_H := 2.3
 const HALL_W := 44.0            # metres, across (x)
 const HALL_L := 64.0            # along (z): the screen's wall at -32
 const HALL_H := 16.0
+const NAVE := 11.5              # the nave's half width: the piers' line (the overhaul's plan: _build_hall)
+const AISLE_H := 7.5            # the aisles' soffit
+const CROSS_Z0 := 1.0           # the crossing (the lawn's): from wall to wall, the full height
+const CROSS_Z1 := 23.0
+const GRID_ORANGE := Color(1.0, 0.3, 0.06)   # the roof grid's neon: Gridrunner's grid ...
 # The wall shows the part of its game's picture the game uses (owner 2026-12-15: "a better crop ... off centre
 # with lots of wasted black space at the bottom" - Gridrunner VIC-20 leaves the picture's right 4% and a fifth of
 # its height empty), and has that part's shape; never stretched. Another game (--wall): its whole picture, black
@@ -190,9 +195,8 @@ var house_picture: ImageTexture     # the lawn game's picture, kept from its hou
 const HOUSE_Z0 := 2.25              # the house picture along the flowing wall: from here (its left edge) ...
 const HOUSE_Z1 := 21.75             # ... to here, as seen from the lawn
 const HOUSE_BOTTOM := 0.0            # (it stands on the floor, half as big again - owner 2026-12-15)
-const WEST_WALL := [-15.5, -22.0, 20.0, 3.0]   # the flowing walls: x, z from / to, the sway
 # (the house is on the east one - owner 2026-12-15: the lawn's right, "the direction they take the mower in")
-const EAST_WALL := [16.5, -8.0, 26.0, -2.4]
+const EAST_WALL := [16.5, -8.0, 26.0, 0.0]   # (the overhaul: flat - the crossing's east wall, the house on it)
 var lawn_music: AudioStreamPlayer3D   # the recording played over the lawn in place of the game's tune
 var lawn_passes := -1
 var lawn_moves := 0
@@ -220,9 +224,11 @@ var camera: Camera3D
 var play := Play.NONE
 var light_level := 1.0              # the hall's lamps: 1 = gallery, towards 0 while the wall's game is played
 var hall_lamps: Array[Light3D] = []
+var lamp_glass: Array[StandardMaterial3D] = []   # the hall lamps' lit glasses: dimmed with them (_hall_lights)
 var accent_lamps: Array[Light3D] = []        # the coloured accents: red by the big wall, green round the lawn
 var accent_energy: Array[float] = []
 var accent_neon: Array[StandardMaterial3D] = []
+var accent_neon_base: Array[float] = []      # ... each one's full glow (the neon lines 2.6, the machines' light boxes less)
 var tree_mats: Array[ShaderMaterial] = []
 var accent_now := 1.0
 # THE HALL WAKES (owner 2026-12-16): seen from the way in the hall is mostly dark - a few low lights (the neon lines,
@@ -417,6 +423,7 @@ func _neon(size: Vector3, at: Vector3, colour: Color) -> void:
 	m.emission = colour
 	m.emission_energy_multiplier = 2.6
 	accent_neon.append(m)
+	accent_neon_base.append(2.6)
 	_box(size, at, m)
 
 
@@ -429,7 +436,7 @@ func _build_accents() -> void:
 		_accent(Vector3(sx * (half + 4.5), 2.0, SCREEN_Z + 5.0), RED, 5.0, 22.0)
 		_accent(Vector3(sx * (half + 3.0), c.y + 4.0, SCREEN_Z + 5.0), RED, 3.0, 22.0)
 		_neon(Vector3(0.07, SCREEN_H, 0.07), Vector3(sx * (half + 0.5), c.y, SCREEN_Z + 0.1), RED)
-	_neon(Vector3(HALL_W - 1.0, 0.07, 0.07), Vector3(0, 0.12, SCREEN_Z + 0.1), RED)
+	_neon(Vector3(HALL_W / 2 + half, 0.07, 0.07), Vector3((HALL_W / 2 - half - 1.0) / 2.0, 0.12, SCREEN_Z + 0.1), RED)   # (from the screen's left strip to the east wall)
 	# green: the trees' crowns are its lamps (_tree); a line of neon round the lawn's edge
 	var w := Lawn.COLS * LAWN_CELL + 0.5
 	var l := Lawn.ROWS * LAWN_CELL + 0.5
@@ -444,8 +451,8 @@ func _build_accents() -> void:
 # Museum\models\<name>.glb (res/credits.txt names their makers); a plain box where one is missing. Walked round, not
 # through (solid).
 const MACHINES := [
-	["vic20", 12.4, false, "COMMODORE VIC-20", "1981", "Commodore's first colour home computer: a 6502 at 1 MHz, 5 KB of memory, 22 characters across the screen and a price that made it the first computer to sell a million. Jeff Minter's Llamasoft began here - Andes Attack, Abductor, Laser Zone, Hellgate, Matrix and Gridrunner, the game that put Llamasoft on the map."],
-	["c64", 17.4, true, "COMMODORE 64", "1982", "64 KB, the VIC-II's sprites and smooth scrolling, the SID's three voices: the best-selling home computer model there has been. On it Jeff's games grew - Attack of the Mutant Camels, Hover Bovver, Ancipital, Mama Llama, Batalyx, Iridis Alpha - and Psychedelia, the first light synthesizer."],
+	["vic20", 14.4, false, "COMMODORE VIC-20", "1981", "Commodore's first colour home computer: a 6502 at 1 MHz, 5 KB of memory, 22 characters across the screen and a price that made it the first computer to sell a million. Jeff Minter's Llamasoft began here - Andes Attack, Abductor, Laser Zone, Hellgate, Matrix and Gridrunner, the game that put Llamasoft on the map."],
+	["c64", 19.2, true, "COMMODORE 64", "1982", "64 KB, the VIC-II's sprites and smooth scrolling, the SID's three voices: the best-selling home computer model there has been. On it Jeff's games grew - Attack of the Mutant Camels, Hover Bovver, Ancipital, Mama Llama, Batalyx, Iridis Alpha - and Psychedelia, the first light synthesizer."],
 ]
 # (each: its model, x, turned round - the C64's model file faces away: its badge read upside down (owner 2026-12-16) -,
 # name, year, history)
@@ -456,7 +463,7 @@ var solid: Array[Rect2] = []                   # places the visitor walks round 
 
 
 func _build_machines(root: String) -> void:
-	var white := _mat(Color(0.95, 0.95, 0.94), 0.6)
+	var white := Look.paint(Color(0.9, 0.9, 0.88), 0.55)
 	for m in MACHINES:
 		var x: float = m[1]
 		var rise := PLINTH.z * tan(deg_to_rad(PLINTH_TILT))
@@ -477,24 +484,34 @@ func _build_machines(root: String) -> void:
 		var s := SpotLight3D.new()
 		s.position = top + Vector3(0, 3.4, 0.7)
 		s.look_at_from_position(s.position, top + Vector3(0, 0.05, 0))
-		s.spot_angle = 8.0
+		s.spot_angle = 16.0   # (the plinth whole; the machine's shadow on it)
+		s.spot_angle_attenuation = 0.5
 		s.spot_range = 6.0
 		s.light_color = Color(1.0, 0.95, 0.88)
+		s.shadow_enabled = true
+		s.shadow_blur = 2.0
 		add_child(s)
 		accent_lamps.append(s)
 		accent_energy.append(4.0)
 		s.light_energy = 4.0
-		# the wall's text behind it: the name, the year, a paragraph
+		# the wall's text behind it: the name, the year, a paragraph - on a light box (the card lit from behind, a dark
+		# rim: read from across the hall, whatever the wash - black words on the red-washed wall were lost)
+		const card_z := 0.035
+		Look.box(self, Vector3(x - 1.64, 1.06, SCREEN_Z - 0.05), Vector3(x + 1.64, 3.34, SCREEN_Z + 0.015), Look.paint(Color(0.035, 0.035, 0.04), 0.45))
+		var card := Look.glow(Color(1.0, 0.95, 0.86), 0.55)
+		Look.box(self, Vector3(x - 1.6, 1.1, SCREEN_Z - 0.05), Vector3(x + 1.6, 3.3, SCREEN_Z + 0.025), card)
+		accent_neon_base.append(0.55)
+		accent_neon.append(card)
 		var head := Label3D.new()
 		head.text = "%s    %s" % [m[3], m[4]]
 		head.font_size = 88
 		head.pixel_size = 0.0025
 		head.modulate = Color(0.1, 0.1, 0.11)
 		head.outline_size = 0
-		head.shaded = true
+		head.shaded = false
 		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		head.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-		head.position = Vector3(x - 1.4, 3.1, SCREEN_Z + 0.02)
+		head.position = Vector3(x - 1.4, 3.1, SCREEN_Z + card_z)
 		add_child(head)
 		var text := Label3D.new()
 		text.text = m[5]
@@ -502,12 +519,12 @@ func _build_machines(root: String) -> void:
 		text.pixel_size = 0.0025
 		text.modulate = Color(0.1, 0.1, 0.11)
 		text.outline_size = 0
-		text.shaded = true
+		text.shaded = false
 		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		text.width = 2.8 / text.pixel_size
 		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		text.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-		text.position = Vector3(x - 1.4, 2.82, SCREEN_Z + 0.02)
+		text.position = Vector3(x - 1.4, 2.82, SCREEN_Z + card_z)
 		add_child(text)
 
 
@@ -576,22 +593,39 @@ func _box(size: Vector3, at: Vector3, mat: Material) -> MeshInstance3D:
 
 
 func _build_hall() -> void:
-	var white := _mat(Color(0.93, 0.93, 0.92), 0.92)
-	var steel := _mat(Color(0.07, 0.07, 0.08), 0.55, 0.6)
+	# THE HALL REBUILT (the overhaul, stage 2; owner 2026-12-18: "completely reconceptualise the space ... a wow moment
+	# ... a cross between a museum, an arcade and a celebration ... the Gridrunner screen and the HB floor are the
+	# stars"): AN ARCADE CATHEDRAL.
+	#   THE NAVE     x +-NAVE, the full 16 m, from the door of the way in straight to the Gridrunner wall - nothing
+	#                stands between them; a grid of neon under its roof runs to the screen (inside Gridrunner's grid)
+	#   THE AISLES   beyond the piers, under a low white soffit (AISLE_H): the room's games on big screens along the
+	#                dark outer walls, each lighting its bay; the west aisle ends at the Sheep in Space corridor, the
+	#                east one at the machines
+	#   THE CROSSING z CROSS_Z0 .. CROSS_Z1, the full height from wall to wall: the Hover Bovver lawn fills it, the
+	#                house on its east wall (the right, as in the game's own space), the game as it was on the west
+	#                one, the four trees at its corners
+	# Dark walls (the pictures and their light are the colour), white structure (it takes every screen's colour),
+	# the polished concrete floor with the big screen in it (owner 2026-12-18: the concrete, not boards).
+	Look.root = ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
+	var hw := HALL_W / 2
+	var hl := HALL_L / 2
+	var wall_tint := Color(0.06, 0.22, 0.25)   # (deep teal - owner 2026-12-18: black swallowed the black-backed games)
+	var wall_dark := Look.surface("plaster_white", wall_tint, 3.0, true, 1.0, 0.8)
+	var white := Look.surface("wallpaper_a", Color(1.0, 0.99, 0.97), 2.5, true, 1.0, 0.7)
+	var steel := Look.paint(Color(0.085, 0.085, 0.095), 0.5, 0.5)
 	# the floor: treated concrete, half a mirror for the screen (floor.gdshader; owner 2026-12-15)
 	floor_material = ShaderMaterial.new()
 	floor_material.shader = load("res://floor.gdshader") as Shader
 	floor_material.set_shader_parameter("screen_centre", _screen_centre())
 	floor_material.set_shader_parameter("screen_size", Vector2(SCREEN_W, SCREEN_H))
 	_box(Vector3(HALL_W, 0.2, HALL_L), Vector3(0, -0.1, 0), floor_material)
-	# white walls
-	# (the screen's wall, round the arch of the Sheep in Space corridor)
+	# the Gridrunner wall, round the arch of the Sheep in Space corridor (the pieces lapped: a hairline between boxes
+	# let the corridor's light through)
 	var a0 := VAULT_X - VAULT_R
 	var a1 := VAULT_X + VAULT_R
-	var nz := -HALL_L / 2 - 0.2
-	_box(Vector3(a0 + HALL_W / 2, HALL_H, 0.4), Vector3((a0 - HALL_W / 2) / 2.0, HALL_H / 2, nz), white)
-	_box(Vector3(HALL_W / 2 - a1, HALL_H, 0.4), Vector3((a1 + HALL_W / 2) / 2.0, HALL_H / 2, nz), white)
-	_box(Vector3(VAULT_R * 2.0, HALL_H - VAULT_R, 0.4), Vector3(VAULT_X, VAULT_R + (HALL_H - VAULT_R) / 2.0, nz), white)
+	Look.box(self, Vector3(-hw - 0.4, 0, -hl - 0.4), Vector3(a0, HALL_H, -hl), wall_dark)
+	Look.box(self, Vector3(a1, 0, -hl - 0.4), Vector3(hw + 0.4, HALL_H, -hl), wall_dark)
+	Look.box(self, Vector3(a0 - 0.02, VAULT_R, -hl - 0.4), Vector3(a1 + 0.02, HALL_H, -hl), wall_dark)
 	var arch := SurfaceTool.new()   # (between the arch's curve and the square it is cut from)
 	arch.begin(Mesh.PRIMITIVE_TRIANGLES)
 	const ARCH_N := 48
@@ -606,7 +640,7 @@ func _build_hall() -> void:
 			arch.add_vertex(pts[j])
 	var arch_mi := MeshInstance3D.new()
 	arch_mi.mesh = arch.commit()
-	var arch_mat := _mat(Color(0.94, 0.94, 0.93), 0.75)
+	var arch_mat := wall_dark.duplicate() as StandardMaterial3D
 	arch_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	arch_mi.material_override = arch_mat
 	add_child(arch_mi)
@@ -626,72 +660,147 @@ func _build_hall() -> void:
 		vault_shroud.add_child(back)
 		back.position -= vault_shroud.position
 	vault_shroud.visible = false
-	# (the back wall, round the door of the way in)
-	var beside := (HALL_W - DOOR_W) / 2.0
+	# the wall of the way in, round its door; the outer walls
 	for sx in [-1.0, 1.0]:
-		_box(Vector3(beside, HALL_H, 0.4), Vector3(sx * (DOOR_W / 2.0 + beside / 2.0), HALL_H / 2, HALL_L / 2 + 0.2), white)
-	_box(Vector3(DOOR_W, HALL_H - DOOR_H, 0.4), Vector3(0, DOOR_H + (HALL_H - DOOR_H) / 2.0, HALL_L / 2 + 0.2), white)
-	_box(Vector3(0.4, HALL_H, HALL_L), Vector3(-HALL_W / 2 - 0.2, HALL_H / 2, 0), white)
-	_box(Vector3(0.4, HALL_H, HALL_L), Vector3(HALL_W / 2 + 0.2, HALL_H / 2, 0), white)
-	# the industrial ceiling: a dark deck, trusses across, ducts along, lamps on tracks
-	_box(Vector3(HALL_W, 0.3, HALL_L), Vector3(0, HALL_H + 0.15, 0), _mat(Color(0.05, 0.05, 0.055), 0.9))
-	var z := -HALL_L / 2 + 4.0
-	while z < HALL_L / 2:
+		Look.box(self, Vector3(sx * DOOR_W / 2.0, 0, hl), Vector3(sx * (hw + 0.4), HALL_H, hl + 0.4), wall_dark)
+		Look.box(self, Vector3(sx * hw, 0, -hl), Vector3(sx * (hw + 0.4), HALL_H, hl), wall_dark)
+	Look.box(self, Vector3(-DOOR_W / 2.0 - 0.02, DOOR_H, hl), Vector3(DOOR_W / 2.0 + 0.02, HALL_H, hl + 0.4), wall_dark)
+	Look.frame(self, Vector3(0, 0, hl + 0.2), DOOR_W, DOOR_H, 0.4, true, Look.paint(Color(0.05, 0.05, 0.055), 0.5))
+	# the house's wall: the crossing's east end (the block behind it closed: walked round, _allowed)
+	Look.box(self, Vector3(EAST_WALL[0], 0, CROSS_Z0), Vector3(hw, HALL_H, CROSS_Z1), wall_dark)
+	solid.append(Rect2(EAST_WALL[0] - 0.6, CROSS_Z0 - 0.6, hw - EAST_WALL[0] + 1.2, CROSS_Z1 - CROSS_Z0 + 1.2))
+	# over the aisles: the upper walls of the nave, dark - THE PARADE on them, the games' own sprites as giant
+	# figures of light (the launcher's mosaic icons, pixel for pixel); under them the aisles' white soffits
+	const PARADE := [   # side, z, the icon
+		[-1, -27.5, "sheep_in_space"], [-1, -19.5, "rmc"], [-1, -11.5, "metagalactic_llamas"], [-1, -3.5, "amc"],
+		[1, -27.5, "gridrunner"], [1, -19.5, "abductor"], [1, -11.5, "laser_zone"], [1, -3.5, "matrix"],
+		[-1, 27.5, "headbangers_heaven"], [1, 27.5, "hover_bovver"]]
+	for sx in [-1.0, 1.0]:
+		for part in [[-hl, CROSS_Z0], [CROSS_Z1, hl]]:
+			Look.box(self, Vector3(sx * NAVE, AISLE_H, part[0]), Vector3(sx * hw, HALL_H, part[1]), wall_dark)
+			Look.box(self, Vector3(sx * (NAVE - 0.03), AISLE_H - 0.12, part[0] - 0.03), Vector3(sx * hw, AISLE_H + 0.02, part[1] + 0.03), white)
+	for pf in PARADE:
+		_figure(pf[2], Vector3(pf[0] * (NAVE - 0.03), (AISLE_H + HALL_H - 1.66) / 2.0, pf[1]), -pf[0] * PI / 2.0, 6.0, 5.2)
+	# the roof: a dark deck, steel trusses across, purlins along
+	_box(Vector3(HALL_W, 0.3, HALL_L), Vector3(0, HALL_H + 0.15, 0), Look.surface("concrete_wall", Color(0.3, 0.3, 0.32), 4.0))
+	var z := -hl + 4.0
+	while z < hl:
+		if z > CROSS_Z0 and z < CROSS_Z1:   # (none over the crossing: the sky is flush with the deck, clear but for its bars)
+			z += 8.0
+			continue
 		_box(Vector3(HALL_W, 0.25, 0.25), Vector3(0, HALL_H - 0.4, z), steel)
 		_box(Vector3(HALL_W, 0.18, 0.18), Vector3(0, HALL_H - 1.5, z), steel)
-		var x := -HALL_W / 2 + 1.0
+		var x := -hw + 1.0
 		var up := true
-		while x < HALL_W / 2 - 1.0:   # the truss's diagonals
+		while x < hw - 1.0:   # the truss's diagonals
 			var d := _box(Vector3(0.1, 1.5, 0.1), Vector3(x + 1.0, HALL_H - 0.95, z), steel)
 			d.rotation.z = deg_to_rad(52.0 if up else -52.0)
 			up = not up
 			x += 2.0
 		z += 8.0
-	for dx in [-13.0, 9.0]:
-		var duct := MeshInstance3D.new()
-		var c := CylinderMesh.new()
-		c.top_radius = 0.55
-		c.bottom_radius = 0.55
-		c.height = HALL_L - 2.0
-		duct.mesh = c
-		duct.material_override = _mat(Color(0.32, 0.33, 0.35), 0.35, 0.9)
-		duct.rotation.x = PI / 2
-		duct.position = Vector3(dx, HALL_H - 2.4, 0)
-		add_child(duct)
-	# gallery lamps: warm-white spots from the trusses
+	var px := -hw + 2.0
+	while px < hw:
+		_box(Vector3(0.12, 0.2, HALL_L), Vector3(px, HALL_H - 0.1, 0), steel)
+		px += 4.0
+	# THE GRID under the roof: neon along the nave and across it at every truss, in the colour of what is under it -
+	# Gridrunner's orange towards its screen, the lawn's green over the crossing, warm white over the way in
+	const GRID_Y := HALL_H - 1.66
+	# - Gridrunner's orange towards its screen, warm white over the way in. Over the crossing no neon: THE SKY, a
+	# ceiling of light in the game's own blocks (blue, square clouds), flush with the roof's deck, the purlins and
+	# bars across them its glazing bars - and the same sky down the house's wall behind the house: the lawn is a
+	# garden in daylight in the middle of the arcade's night
+	for zn in [[-hl + 0.3, CROSS_Z0, GRID_ORANGE]]:   # (none over the way in: owner 2026-12-18)
+		for gx in range(-9, 10, 3):
+			_neon(Vector3(0.05, 0.05, zn[1] - zn[0] - 0.1), Vector3(gx, GRID_Y, (zn[0] + zn[1]) / 2.0), zn[2])
+		var gz := -hl + 4.0
+		while gz < hl:
+			if gz > zn[0] and gz <= zn[1]: _neon(Vector3(NAVE * 2.0 - 0.6, 0.05, 0.05), Vector3(0.0, GRID_Y, gz), zn[2])
+			gz += 8.0
+	var bz := CROSS_Z0 + 3.0
+	while bz < CROSS_Z1:
+		_box(Vector3(hw + EAST_WALL[0], 0.2, 0.12), Vector3((EAST_WALL[0] - hw) / 2.0, HALL_H - 0.1, bz), steel).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		bz += 4.0
+	_sky(Vector3((EAST_WALL[0] - hw) / 2.0, HALL_H - 0.006, (CROSS_Z0 + CROSS_Z1) / 2.0), Vector2(hw + EAST_WALL[0], CROSS_Z1 - CROSS_Z0), false)
+	_sky(Vector3(EAST_WALL[0] - 0.02, HALL_H / 2, (CROSS_Z0 + CROSS_Z1) / 2.0), Vector2(CROSS_Z1 - CROSS_Z0, HALL_H), true)
+	# the lamps down the nave: warm-white spots from the trusses (one a row: owner 2026-12-16, "be efficient"), each
+	# seen - a spun shade on a rod, its glass alight - and throwing the piers' and the trees' shadows
 	var plain := tries.has("plainlights")   # (the gallery's light as it was, to compare)
-	var lz := -HALL_L / 2 + 8.0
-	while lz < HALL_L / 2:
-		# (one spot down the middle a row, not three: each lit a 45 m circle - the whole hall - so the floor paid for
-		# all 21; seven give the same light within a few levels, 1.3 ms -> 0.5 - owner 2026-12-16, "be efficient".
-		# --x=threespots: as it was)
-		for lx in ([-14.0, 0.0, 14.0] if tries.has("threespots") else [0.0]):
-			var s := SpotLight3D.new()
-			s.position = Vector3(lx, HALL_H - 1.8, lz)
-			s.rotation.x = -PI / 2
-			s.spot_range = HALL_H + 4.0
-			s.spot_angle = 58.0
-			s.spot_attenuation = 0.6
-			# (owner 2026-12-15: an arcade's ambience - low and warm, the colour from the accents and the games)
-			s.light_color = Color(1.0, 0.96, 0.9) if plain else Color(1.0, 0.84, 0.66)
-			s.light_energy = 3.2 if plain else 0.765
-			if not tries.has("threespots"): s.light_energy *= 1.1   # (the walls: the side spots' share)
-			add_child(s)
-			hall_lamps.append(s)
-			hall_lamp_energy.append(s.light_energy)
-			_box(Vector3(0.35, 0.5, 0.35), Vector3(lx, HALL_H - 1.75, lz), steel)
+	var lz := -hl + 8.0
+	while lz < hl:
+		var s := SpotLight3D.new()
+		s.position = Vector3(0, HALL_H - 2.45, lz)
+		s.rotation.x = -PI / 2
+		s.spot_range = HALL_H + 4.0
+		s.spot_angle = 58.0
+		s.spot_attenuation = 0.6
+		# (owner 2026-12-15: an arcade's ambience - low and warm, the colour from the accents and the games)
+		s.light_color = Color(1.0, 0.96, 0.9) if plain else Color(1.0, 0.84, 0.66)
+		s.light_energy = 3.2 if plain else 1.4
+		s.shadow_enabled = true
+		s.shadow_blur = 3.0
+		s.shadow_bias = 0.05
+		add_child(s)
+		hall_lamps.append(s)
+		hall_lamp_energy.append(s.light_energy)
+		_box(Vector3(0.05, 2.25, 0.05), Vector3(0, HALL_H - 1.15, lz), steel)   # (its rod, from the deck)
+		var shade := MeshInstance3D.new()
+		var cone := CylinderMesh.new()
+		cone.top_radius = 0.12
+		cone.bottom_radius = 0.42
+		cone.height = 0.4
+		cone.cap_bottom = false
+		shade.mesh = cone
+		var shade_mat := Look.paint(Color(0.12, 0.12, 0.13), 0.4, 0.8).duplicate() as StandardMaterial3D
+		shade_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		shade.material_override = shade_mat
+		shade.position = Vector3(0, HALL_H - 2.4, lz)
+		shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(shade)
+		var glass := MeshInstance3D.new()
+		var disc := CylinderMesh.new()
+		disc.top_radius = 0.3
+		disc.bottom_radius = 0.3
+		disc.height = 0.02
+		glass.mesh = disc
+		var lit := Look.glow(Color(1.0, 0.84, 0.66), 3.0)
+		glass.material_override = lit
+		glass.position = Vector3(0, HALL_H - 2.38, lz)
+		glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(glass)
+		lamp_glass.append(lit)
 		lz += 8.0
-	# smooth white columns, two rows down the hall
-	for cz in [-14.0, 2.0, 18.0]:
-		for cx in [-9.5, 9.5]:
-			_column(Vector3(cx, 0, cz), 0.6)
-			if cz > 0.0 and not tries.has("notrees"):   # (the four round the lawn: dressed as trees - owner 2026-12-15)
-				_tree(Vector3(cx, 0, cz), 0.6)
+	# the aisles' own light: a warm line let into each soffit over its screens, and a soft lamp or two under it
+	for sx in [-1.0, 1.0]:
+		for part in [[-hl, CROSS_Z0, [-24.0, -8.0]], [CROSS_Z1, hl, [27.5]]]:
+			var cove := Look.glow(Color(1.0, 0.8, 0.58), 3.0)
+			Look.box(self, Vector3(sx * (hw - 1.3), AISLE_H - 0.03, part[0] + 0.5), Vector3(sx * (hw - 1.22), AISLE_H + 0.01, part[1] - 0.5), cove)
+			lamp_glass.append(cove)
+			for az in part[2]:
+				var soft := Look.omni(self, Vector3(sx * (NAVE + hw) / 2.0, AISLE_H - 1.2, az), Color(1.0, 0.8, 0.58), 0.7, 13.0, 0xFFFFF, false)
+				soft.light_specular = 0.0
+				hall_lamps.append(soft)
+				hall_lamp_energy.append(soft.light_energy)
+	# the wall of the way in, washed in pools from a track: a gallery wall waiting for its pictures (stage 3)
+	_box(Vector3(NAVE * 2.0 - 2.0, 0.06, 0.06), Vector3(0, 9.0, hl - 4.2), steel).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for rx in [-8.0, 0.0, 8.0]: _box(Vector3(0.025, HALL_H - 1.5 - 9.0, 0.025), Vector3(rx, (HALL_H - 1.5 + 9.0) / 2.0, hl - 4.2), steel)
+	for wx in [-7.5, -3.5, 3.5, 7.5]:
+		var wash := Look.spot(self, Vector3(wx, 8.9, hl - 4.2), Vector3(wx, 3.0, hl), Color(1.0, 0.9, 0.76), 1.5, 14.0, 36.0, 0xFFFFF, false)
+		wash.spot_angle_attenuation = 2.2   # (a soft pool, no edge)
+		hall_lamps.append(wash)
+		hall_lamp_energy.append(wash.light_energy)
+		var can := _box(Vector3(0.12, 0.12, 0.28), Vector3(wx, 8.86, hl - 4.2), steel)
+		can.look_at_from_position(can.position, Vector3(wx, 3.0, hl))
+		can.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# the piers between nave and aisles; the four at the crossing's corners dressed as trees (owner 2026-12-15)
+	# (owner 2026-12-18: their nave side flush with the upper walls' face, none across the parade; one pier a side
+	# under the north upper wall, to its soffit; the trees' go on up to the sky)
+	for sx in [-1.0, 1.0]:
+		_column(Vector3(sx * (NAVE + 0.6), 0, -20.0), 0.6, AISLE_H - 0.12)
+		for cz in [CROSS_Z0 + 0.6, CROSS_Z1 - 0.6]:
+			_column(Vector3(sx * (NAVE + 0.6), 0, cz), 0.6)
+			if not tries.has("notrees"):
+				_tree(Vector3(sx * (NAVE + 0.6), 0, cz), 0.6)
 				columns[-1].y = 1.0
-	# a flowing wall on each side
-	# (the east one tall enough for the house's picture - owner 2026-12-15)
-	_flowing_wall(WEST_WALL[0], WEST_WALL[1], WEST_WALL[2], WEST_WALL[3], 9.0, white)
-	_flowing_wall(EAST_WALL[0], EAST_WALL[1], EAST_WALL[2], EAST_WALL[3], 11.5, white)
 	# the light of the place
 	env = Environment.new()
 	env.background_mode = Environment.BG_COLOR
@@ -707,7 +816,6 @@ func _build_hall() -> void:
 	env.ssr_fade_in = 0.15
 	env.ssr_fade_out = 2.0
 	env.ssr_depth_tolerance = 0.3
-	Look.root = ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
 	Look.filmic = not tries.has("agx")
 	Look.environment(env, 0 if tries.has("nogi") else 1, not tries.has("nossao"))
 	Ui.setup(Look.root)
@@ -719,18 +827,112 @@ func _build_hall() -> void:
 	add_child(we)
 
 
-func _column(at: Vector3, radius: float) -> void:
+# One of the parade: a game's sprite (art/panels/icons/<icon>.png) as a figure of light on a wall, fitted into w x h
+# metres, each of its pixels a square. Dims with the hall's accents.
+func _figure(icon: String, at: Vector3, yaw: float, w: float, h: float) -> void:
+	var file := Look.root.path_join("art/panels/icons/%s.png" % icon)
+	if not FileAccess.file_exists(file): return
+	var src := Image.load_from_file(file)
+	if src == null: return
+	src.convert(Image.FORMAT_RGBA8)
+	# (a clear pixel all round and no wrapping: the far edge's pixels showed as specks along the cut)
+	var img := Image.create(src.get_width() + 2, src.get_height() + 2, false, Image.FORMAT_RGBA8)
+	img.blit_rect(src, Rect2i(Vector2i.ZERO, src.get_size()), Vector2i(1, 1))
+	var k := minf(w / src.get_width(), h / src.get_height())
+	var m := StandardMaterial3D.new()
+	var tex := ImageTexture.create_from_image(img)
+	m.albedo_color = Color(0, 0, 0)
+	m.albedo_texture = tex
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	m.texture_repeat = false
+	m.emission_enabled = true
+	m.emission = Color(1, 1, 1)
+	m.emission_texture = tex
+	m.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	m.emission_energy_multiplier = 1.5
+	accent_neon.append(m)
+	accent_neon_base.append(1.5)
+	var mi := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(img.get_width() * k, img.get_height() * k)
+	mi.mesh = q
+	mi.material_override = m
+	mi.position = at
+	mi.rotation.y = yaw
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+
+
+# The lawn's sky: a sheet of light, blue with square clouds, half a metre to the block - a ceiling seen from below
+# (size: x by z) or a wall facing west (size: z by y), its middle at `at`. Dims with the hall's accents.
+func _sky(at: Vector3, size: Vector2, wall: bool) -> void:
+	var w := int(ceil(size.x * 2.0))
+	var h := int(ceil(size.y * 2.0))
+	var img := Image.create(w, h, false, Image.FORMAT_RGB8)
+	img.fill(Color(0.32, 0.6, 1.0))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1984 + int(wall)
+	for c in w * h / 210:   # (a cloud: a few rows of blocks, each row shorter than the one under it)
+		var cx := rng.randi_range(2, w - 14)
+		var cy := rng.randi_range(2, h - 8)
+		var n := rng.randi_range(7, 13)
+		for row in 4:
+			var cut := row * rng.randi_range(1, 2)
+			for i in range(cut, n - cut):
+				img.set_pixel(mini(cx + i, w - 1), cy + 3 - row, Color(1.0, 1.0, 1.0) if row > 0 else Color(0.86, 0.92, 1.0))
+	var tex := ImageTexture.create_from_image(img)
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0, 0, 0)
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	m.emission_enabled = true
+	m.emission = Color(1, 1, 1)
+	m.emission_texture = tex
+	m.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	m.emission_energy_multiplier = 1.3
+	accent_neon.append(m)
+	accent_neon_base.append(1.3)
+	var mi := MeshInstance3D.new()
+	if wall:
+		var q := QuadMesh.new()
+		q.size = size
+		mi.mesh = q
+		mi.rotation.y = -PI / 2.0
+	else:
+		var q := PlaneMesh.new()
+		q.size = size
+		q.flip_faces = true
+		mi.mesh = q
+	mi.material_override = m
+	mi.position = at
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+
+
+func _column(at: Vector3, radius: float, top := HALL_H) -> void:
 	var mi := MeshInstance3D.new()
 	var c := CylinderMesh.new()
 	c.top_radius = radius
 	c.bottom_radius = radius
-	c.height = HALL_H
+	c.height = top
 	c.radial_segments = 48
 	mi.mesh = c
-	mi.material_override = _mat(Color(0.94, 0.94, 0.93), 0.75)
-	mi.position = at + Vector3(0, HALL_H / 2, 0)
+	mi.material_override = Look.surface("wallpaper_a", Color(1.0, 0.99, 0.97), 2.5, true, 1.0, 0.7)
+	mi.position = at + Vector3(0, top / 2, 0)
 	add_child(mi)
 	columns.append(Vector3(at.x, radius, at.z))
+	# (a steel shoe at its foot, a collar under what it carries)
+	for part in [[0.11, 0.22, 0.11], [0.06, 0.35, top - 0.175]]:
+		var ring := MeshInstance3D.new()
+		var rc := CylinderMesh.new()
+		rc.top_radius = radius + part[0]
+		rc.bottom_radius = radius + part[0]
+		rc.height = part[1]
+		rc.radial_segments = 48
+		ring.mesh = rc
+		ring.material_override = Look.paint(Color(0.085, 0.085, 0.095), 0.5, 0.5)
+		ring.position = at + Vector3(0, part[2], 0)
+		add_child(ring)
 
 
 # A column dressed as a tree, in the lawn's voxels: bark round it from the floor, a crown of leaves, and the white
@@ -810,34 +1012,6 @@ func _wall_x(x0: float, sway: float, t: float) -> float:
 	return x0 + sway * sin(t * TAU * 0.75) * (0.35 + 0.65 * t)
 
 
-# A ribbon of wall along z from z0 to z1 around x0, swaying by `sway` metres, `height` tall.
-func _flowing_wall(x0: float, z0: float, z1: float, sway: float, height: float, mat: StandardMaterial3D) -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	const N := 96
-	for i in N + 1:
-		var t := float(i) / N
-		var zz := lerpf(z0, z1, t)
-		var xx := _wall_x(x0, sway, t)
-		st.set_uv(Vector2(t, 1))
-		st.add_vertex(Vector3(xx, 0, zz))
-		st.set_uv(Vector2(t, 0))
-		st.add_vertex(Vector3(xx, height, zz))
-		if i % 2 == 0:
-			columns.append(Vector3(xx, 0.45, zz))
-	for i in N:
-		var a := i * 2
-		st.add_index(a); st.add_index(a + 1); st.add_index(a + 2)
-		st.add_index(a + 1); st.add_index(a + 3); st.add_index(a + 2)
-	st.generate_normals()
-	var mi := MeshInstance3D.new()
-	mi.mesh = st.commit()
-	var m := mat.duplicate() as StandardMaterial3D
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mi.material_override = m
-	add_child(mi)
-
-
 # ---------------------------------------------------------------------------------------------------- the wall
 
 func _screen_centre() -> Vector3:
@@ -870,6 +1044,8 @@ func _build_screens(ud: String) -> void:
 	wall_screen.w = SCREEN_W
 	wall_screen.h = SCREEN_H
 	wall_screen.spot_off = PLAY_SPOT.z - SCREEN_Z
+	wall_screen.cased = true
+	wall_screen.deep = 0.058
 	wall_screen.position = _screen_centre()
 	add_child(wall_screen)
 	var list := []
@@ -918,29 +1094,33 @@ func _build_screens(ud: String) -> void:
 	# wall before the flowing wall begins, six along the flowing wall (hung a little off it, turned as it turns),
 	# the last two on the outer wall past its end
 	if tries.has("noroom"): return
-	const OUTER_Z := [-29.4, -24.6, 23.2, 28.6]
+	# (the overhaul: BIG - 5.9 m across, on the dark outer walls under the aisles' soffits. The three earliest in the
+	# east aisle, by the machines; then round from the way in, in the order of their years: the west bay by the door,
+	# the crossing's west wall either side of Hover Bovver's own screen, the west aisle up to the Sheep in Space
+	# corridor; the last in the east bay by the door)
+	const PLACE := [[1, -24.5], [1, -15.5], [1, -6.5], [-1, 27.5], [-1, 20.0], [-1, 2.8], [-1, -6.5], [-1, -15.5], [-1, -24.5], [1, 27.5]]
 	for i in ROOM.size():
 		var s := Screen.new()
-		s.w = 4.4
-		s.h = 3.3
-		s.spot_off = 4.4
+		s.w = 5.9
+		s.h = 5.9 * 0.75
+		s.spot_off = 5.6
 		s.year = ROOM[i][0]
 		s.title = ROOM[i][1]
 		s.cut_black = ROOM[i][3]
-		var outer := i < 2 or i >= ROOM.size() - 2
-		if outer:
-			s.position = Vector3(-HALL_W / 2 + 0.1, 0.95 + s.h / 2.0, OUTER_Z[i if i < 2 else i - (ROOM.size() - 4)])
-			s.rotation.y = PI / 2.0
-		else:
-			var t := lerpf(0.09, 0.91, float(i - 2) / maxf(1.0, ROOM.size() - 5.0))
-			var z := lerpf(WEST_WALL[1], WEST_WALL[2], t)
-			var x := _wall_x(WEST_WALL[0], WEST_WALL[3], t)
-			var dx := (_wall_x(WEST_WALL[0], WEST_WALL[3], t + 0.01) - _wall_x(WEST_WALL[0], WEST_WALL[3], t - 0.01))
-			var dz := (WEST_WALL[2] - WEST_WALL[1]) * 0.02
-			var n := Vector3(dz, 0, -dx).normalized()   # (out of the wall, into the hall)
-			s.position = Vector3(x, 0.95 + s.h / 2.0, z) + n * 0.6
-			s.rotation.y = atan2(n.x, n.z)
+		var side: float = PLACE[i][0]
+		s.position = Vector3(side * (HALL_W / 2 - 0.1), 0.9 + s.h / 2.0, PLACE[i][1])
+		s.rotation.y = -side * PI / 2.0
+		s.deep = 0.098
+		s.cased = true
+		s.lamp_boost = 2.4   # (owner 2026-12-18: the screens to really light the place)
+		if ROOM[i][2] == "super_deflex_zx_native": s.dim = 0.45   # (its white page was harsh: owner 2026-12-18)
 		add_child(s)
+		# the wall round it washed in warm white (owner 2026-12-18: on a lit wall a black-backed game is a picture, not a hole)
+		var wash := Look.spot(self, Vector3(side * (HALL_W / 2 - 3.4), AISLE_H - 0.3, PLACE[i][1]), Vector3(side * HALL_W / 2, 3.4, PLACE[i][1]), Color(1.0, 0.93, 0.82), 4.5, 12.0, 62.0, 0xFFFFF, false)
+		wash.spot_angle_attenuation = 1.6
+		wash.light_specular = 0.0
+		hall_lamps.append(wash)
+		hall_lamp_energy.append(wash.light_energy)
 		s.setup(ROOM[i][2], SCREEN_PORT + i, ud.path_join(ROOM[i][2]), loops)
 		screens.append(s)
 	vault = Screen.new()
@@ -1018,7 +1198,7 @@ func _light_from(data: PackedByteArray, w: int, h: int) -> void:
 				lamp.light_energy = 0.0
 			else:
 				lamp.light_color = Color(c2.r / peak, c2.g / peak, c2.b / peak)
-				lamp.light_energy = peak * 26.0 * room_level * lerpf(0.3, 1.0, wake_k)   # (the hall waking: _hall_lights)
+				lamp.light_energy = peak * 40.0 * room_level * lerpf(0.3, 1.0, wake_k)   # (the hall waking: _hall_lights)
 
 
 # ---------------------------------------------------------------------------------------------------- the lawn
@@ -1029,23 +1209,37 @@ func _build_lawn() -> void:
 	add_child(lawn)
 	# the soil it grows from: a dark bed a hand's width proud of the concrete, a pale kerb round it
 	var sz := lawn.size()
-	_box(Vector3(sz.x + 0.5, 0.05, sz.y + 0.5), LAWN_AT + Vector3(0, 0.02, 0), _mat(Color(0.82, 0.82, 0.8), 0.8))
-	_box(Vector3(sz.x, 0.02, sz.y), LAWN_AT + Vector3(0, 0.05, 0), _mat(Color(0.06, 0.045, 0.03), 0.95))
+	_box(Vector3(sz.x + 0.5, 0.05, sz.y + 0.5), LAWN_AT + Vector3(0, 0.02, 0), Look.surface("concrete_wall", Color(0.9, 0.89, 0.86), 2.0))
+	_box(Vector3(sz.x, 0.02, sz.y), LAWN_AT + Vector3(0, 0.05, 0), Look.surface("garage_floor", Color(0.22, 0.17, 0.12), 1.5))
+	# THE LAWN AS A LIT DIORAMA: daylight from a lamp over it (the trees' crowns shade its corners), green from them
+	var sun := Look.spot(self, LAWN_AT + Vector3(-5.0, HALL_H - 2.6, 4.0), LAWN_AT, Color(1.0, 0.95, 0.82), 5.0, HALL_H + 6.0, 46.0)   # (from over the left shoulder as one comes in: the hedges' shadows fall towards the house)
+	sun.shadow_blur = 3.0
+	hall_lamps.append(sun)
+	hall_lamp_energy.append(sun.light_energy)
 	lawn.position.y = 0.06
-	# the game as it was, on a screen standing past the lawn's far edge
+	# the game as it was: on the crossing's west wall, facing the lawn and the house across it (the overhaul: it stood
+	# past the lawn's far edge, in front of the Gridrunner wall)
 	var mon := ShaderMaterial.new()
 	mon.shader = load("res://screen.gdshader") as Shader
 	mon.set_shader_parameter("picture", lawn_game.picture)
 	mon.set_shader_parameter("gain", 1.25)
+	const MW := 4.8
+	const MH := 3.6
+	var holder := Node3D.new()
+	holder.position = Vector3(-HALL_W / 2 + 0.1, 0.9 + MH / 2.0, LAWN_AT.z)
+	holder.rotation.y = PI / 2.0
+	add_child(holder)
 	var quad := QuadMesh.new()
-	quad.size = Vector2(3.6, 2.7)
+	quad.size = Vector2(MW, MH)
 	var mi := MeshInstance3D.new()
 	mi.mesh = quad
 	mi.material_override = mon
-	mi.position = LAWN_AT + Vector3(0, 0.7 + 1.35, -sz.y / 2.0 - 2.4)
-	add_child(mi)
-	_box(Vector3(3.8, 2.9, 0.12), mi.position + Vector3(0, 0, -0.07), _mat(Color(0.04, 0.04, 0.045), 0.5))
-	_box(Vector3(0.25, 0.7, 0.25), Vector3(mi.position.x, 0.35, mi.position.z - 0.07), _mat(Color(0.04, 0.04, 0.045), 0.5))
+	holder.add_child(mi)
+	var case_mat := Look.paint(Color(0.035, 0.035, 0.04), 0.45)
+	Look.box(holder, Vector3(-MW / 2.0 - 0.07, -MH / 2.0 - 0.07, -0.098), Vector3(MW / 2.0 + 0.07, MH / 2.0 + 0.07, -0.004), case_mat)
+	for side in [-1.0, 1.0]:
+		Look.box(holder, Vector3(side * MW / 2.0, -MH / 2.0 - 0.07, -0.004), Vector3(side * (MW / 2.0 + 0.07), MH / 2.0 + 0.07, 0.03), case_mat)
+		Look.box(holder, Vector3(-MW / 2.0, side * MH / 2.0, -0.004), Vector3(MW / 2.0, side * (MH / 2.0 + 0.07), 0.03), case_mat)
 
 
 # The house scene's picture, following the flowing wall's curve: the lawn game's picture (its gauges cut off) as it
@@ -1128,6 +1322,7 @@ func _house_pose() -> Array:
 # The lawn's music: the game's tune ("Country Gardens", round and round on the SID's voices 1 and 2) gives way to a
 # recording of it played over the lawn (owner 2026-12-15) - Museum\country-gardens.mp3, when it is there (not in
 # git; docs/museum/MUSEUM.md says which recording). The game's effects (voice 3) stay.
+const LAWN_MUSIC_DB := -0.7         # (-3 dB, then 30% louder: owner 2026-12-18)
 func _build_lawn_music() -> void:
 	var root := ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
 	var file := root.path_join("Museum/country-gardens.mp3")
@@ -1143,7 +1338,7 @@ func _build_lawn_music() -> void:
 	lawn_music.unit_size = 9.0
 	lawn_music.max_distance = 45.0
 	lawn_music.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
-	lawn_music.volume_db = -3.0
+	lawn_music.volume_db = LAWN_MUSIC_DB
 	lawn_music.bus = "Hall"
 	add_child(lawn_music)
 	lawn_music.play()
@@ -1944,7 +2139,7 @@ func _zone_fades(delta: float) -> void:
 		zone_k[z] = move_toward(zone_k[z], 1.0 if z == zone else 0.0, delta / ZONE_FADE)
 	if lawn_music != null:
 		var k := zone_k[Zone.HALL]
-		lawn_music.volume_db = -3.0 + linear_to_db(maxf(k, 0.0001))
+		lawn_music.volume_db = LAWN_MUSIC_DB + linear_to_db(maxf(k, 0.0001))
 		lawn_music.stream_paused = k <= 0.0
 
 
@@ -2477,6 +2672,7 @@ func _hall_lights(delta: float) -> void:
 	var level := lerpf(0.035, 1.0, light_level) * wake_k
 	for i in hall_lamps.size():
 		hall_lamps[i].light_energy = hall_lamp_energy[i] * level * room_level
+	for g in lamp_glass: g.emission_energy_multiplier = 3.0 * level * room_level
 	# (dark, a little ambient stays: the white shapes are just there)
 	env.ambient_light_energy = (0.3 if tries.has("plainlights") else 0.063) * lerpf(0.035, 1.0, light_level) * room_level * lerpf(0.15, 1.0, wake_k) * (0.1 if room4.up(player_pos) or zone >= Zone.TUBE else 1.0)
 	var accent := lerpf(0.3, 1.0, light_level) * room_level
@@ -2490,8 +2686,8 @@ func _hall_lights(delta: float) -> void:
 		accent_lamps[i].light_energy = accent_energy[i] * accent * lerpf(0.15, 1.0, wake_k)
 	for m in tree_mats:
 		m.set_shader_parameter("glow", 0.0 if tries.has("plainlights") else 0.55 * accent * lerpf(0.4, 1.0, wake_k))
-	for m in accent_neon:
-		m.emission_energy_multiplier = 2.6 * accent * lerpf(0.45, 1.0, wake_k)
+	for i in accent_neon.size():
+		accent_neon[i].emission_energy_multiplier = accent_neon_base[i] * accent * lerpf(0.45, 1.0, wake_k)
 	env.glow_intensity = 0.7 * room_level
 
 

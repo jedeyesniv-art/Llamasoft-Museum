@@ -305,11 +305,33 @@ floor plan only:
 - THE GRIDRUNNER WALL: Gridrunner VIC-20 (cropped, 16.6 x 10.3 m), X cycles six versions (Gridrunner VIC-20 / C64 /
   Atari 8-bit, Matrix VIC-20 / C64 / C16); asleep as a film (Museum\loops), live within WAKE_AT. A on its mark plays;
   seats on R3 (Close, Full height, Only the game, Balcony, Where you stand).
-- THE TEN SCREENS on the west side (screen.gd: film always, live only on A at the mark; LIVE_MAX 3 games).
+- THE ROOM (rebuilt 2026-12-18, the overhaul's stage 2; owner: "completely reconceptualise the space ... a wow
+  moment ... a cross between a museum, an arcade and a celebration ... the Gridrunner screen and the HB floor are the
+  stars"): AN ARCADE CATHEDRAL in the old envelope (44 x 64 x 16 m; door, big screen, lawn, house, arch where they
+  were). THE NAVE (x +-NAVE 11.5, full height): from the door straight to the Gridrunner wall, nothing between; a
+  grid of orange neon under its roof. THE AISLES (beyond the piers, white soffit at AISLE_H 7.5): the ten screens,
+  now 5.9 x 4.4 m in black cases (screen.gd cased / deep), on the dark outer walls - east aisle Super Deflex,
+  Abductor, Defenda and the two machines on their plinths with light-box cards at its north end; the crossing's west
+  wall Laser Zone, HB's own screen, AMC; west aisle Rox 64, Metagalactic Llamas, RMC up to the Sheep corridor's arch
+  (the exit); Headbangers Heaven and Hellgate in the bays by the door. THE CROSSING (z 1..23, wall to wall): the
+  lawn, the house on its flat east wall (x 16.5; the block behind it closed), four voxel trees on its corner piers,
+  and THE SKY over it - a sheet of light, blue with square clouds (_sky), flush with the roof's deck and down the
+  house's wall behind the house; a slanted sun lamp: a garden in daylight in the arcade's night. Piers (owner
+  2026-12-18): nave side flush with the upper walls, none across the parade - the four trees' and one a side at z -20.
+  WALLS deep teal (owner 2026-12-18: black swallowed the black-backed games), each screen's wall washed by a warm
+  spot from the soffit; the screens' own lamps 2.4x (Screen.lamp_boost), the big wall's 40 (was 26). No grid over the
+  way in. The lawn's music 30% louder (LAWN_MUSIC_DB).
+  package must carry them) as 6 m figures of light on the nave's upper walls (_figure).
+- THE TEN SCREENS (screen.gd: film always, live only on A at the mark; LIVE_MAX 3 games).
 - THE HOVER BOVVER LAWN: the game's state as a voxel floor, mown in first person (A on it; L3 pauses; X a fresh lawn);
   the house scene cut out on the east wall; its music a recording (Country Gardens: which ships is the owner's call).
-- THE LIGHT: low and warm, red round the wall, green from the voxel trees' crowns; each screen lights the room in its
-  picture's colour. The floor: concrete, half a mirror of the wall.
+- THE LIGHT: dark walls, low warm spots down the nave (shadowed), a warm cove and soft lamps per aisle, red round
+  the wall, the sky and sun over the lawn; each screen lights its bay in its picture's colour. The neon, the sky, the
+  parade and the lamps' glasses dim with the room (accent_neon + accent_neon_base, lamp_glass). The floor: concrete,
+  half a mirror of the wall (owner 2026-12-18: the concrete, not boards). 4K, all effects: GPU 6-7.5 ms; effects0 3.
+- Tests of the look: logs\overhaul\hall (k_in, k_lawn, k_back, j_nave, i_mach, i_exit). A scripted run with a fresh
+  --userdata never lays the lawn (setup 1): copy userdata\museum\hover_bovver_lawn's kept files into it first.
+  Open: the owner's walk (pad feel, walking round the piers and the house's block); the stale --x=noroom switch errors.
 - Tests: --play=N, --x=ask, putdown, nextver, walldump, lawnawake, plainlights. Open: the films are 30 s placeholders
   (record.bat, title to title, to come); the lawn's paused-game wake untested; sound from retro8, not the screen.
 

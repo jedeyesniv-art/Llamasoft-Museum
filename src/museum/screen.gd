@@ -17,6 +17,7 @@
 extends Node3D
 
 const Exhibit := preload("res://exhibit.gd")
+const Look := preload("res://look.gd")
 
 const STOP_AFTER := 5.0              # the pad put down: the game is kept this long, then closed
 
@@ -35,6 +36,8 @@ var zone := 0                       # the museum's part it belongs to (main.gd Z
 var off := false
 var fade := 1.0                     # its sound's level while its part of the museum fades in or out (main.gd zone_k)
 var cut_black := false              # the picture's black left to the wall (Headbangers Heaven on the white wall)
+var deep := 0.08                    # its housing's depth behind the glass (a screen hung off a curved wall: back to the wall)
+var cased := false                  # the overhaul's housing: a dark case round the glass, its caption on a strip under it
 
 var exhibit: Exhibit
 var material: ShaderMaterial
@@ -53,6 +56,8 @@ var lamp_colour: Array[Color] = []  # ... each part's average, as light (read_li
 var lamp_now: Array[Color] = []
 var lamp_energy := 0.0              # a lamp's strength for a white picture
 const LAMP_POWER := 0.35
+var lamp_boost := 1.0               # (set before setup: a room that wants its screens to light it more)
+var dim := 1.0                      # (set before setup: a picture that is mostly white, turned down - glass and lamps)
 var light_scale := 1.0              # (main.gd: down with the room's lamps)
 var length := 0.0                   # the loop's, seconds
 # VERSIONS (owner 2026-12-15: "choose a version with X on the pad"): one screen, several games - each its own
@@ -79,7 +84,7 @@ func setup(game: String, port: int, userdata: String, loops_dir: String, more :=
 		# its picture's colour (read_light), and the film a little brighter than a game being played
 		lamp_grid = Vector2i(2, 2) if vault_r <= 0.0 and w >= 6.0 else Vector2i(1, 1)
 		var area := w * h if vault_r <= 0.0 else vault_len * vault_r * 2.0
-		lamp_energy = clampf(area * LAMP_POWER / float(lamp_grid.x * lamp_grid.y), 3.0, 7.0)
+		lamp_energy = clampf(area * LAMP_POWER / float(lamp_grid.x * lamp_grid.y), 3.0, 7.0) * lamp_boost
 		for gy in lamp_grid.y:
 			for gx in lamp_grid.x:
 				var o := OmniLight3D.new()
@@ -106,7 +111,17 @@ func setup(game: String, port: int, userdata: String, loops_dir: String, more :=
 		mi.mesh = quad
 	mi.material_override = material
 	add_child(mi)
-	if not big and not cut_black and vault_r <= 0.0:   # a dark frame behind a hung screen
+	if cased and not cut_black and vault_r <= 0.0:
+		# THE OVERHAUL: a case round the glass - satin black, a lip standing proud of the picture, the caption's strip
+		# under it (a small screen), back to the wall it hangs on
+		var case_mat := Look.paint(Color(0.035, 0.035, 0.04), 0.45)
+		const B := 0.07                                    # the bezel's width
+		var strip := 0.0 if big else 0.36                  # the caption's strip
+		Look.box(self, Vector3(-w / 2.0 - B, -h / 2.0 - B - strip, -deep), Vector3(w / 2.0 + B, h / 2.0 + B, -0.004), case_mat)
+		for side in [-1.0, 1.0]:                           # (the lip: 3 cm proud)
+			Look.box(self, Vector3(side * w / 2.0, -h / 2.0 - B, -0.004), Vector3(side * (w / 2.0 + B), h / 2.0 + B, 0.03), case_mat)
+			Look.box(self, Vector3(-w / 2.0, side * h / 2.0, -0.004), Vector3(w / 2.0, side * (h / 2.0 + B), 0.03), case_mat)
+	elif not big and not cut_black and vault_r <= 0.0:   # a dark frame behind a hung screen
 		var frame := MeshInstance3D.new()
 		var box := BoxMesh.new()
 		box.size = Vector3(w + 0.12, h + 0.12, 0.08)
@@ -130,6 +145,19 @@ func setup(game: String, port: int, userdata: String, loops_dir: String, more :=
 	mark.material_override = mm
 	mark.position = Vector3(0, -position.y + 0.011, spot_off)
 	add_child(mark)
+	if cased:   # (a brass ring let into the boards, dark rubber inside it)
+		disc.height = 0.012
+		mark.position.y = -position.y + 0.006
+		mark.material_override = Look.paint(Color(0.78, 0.6, 0.3), 0.35, 1.0)
+		var pad := MeshInstance3D.new()
+		var inner := CylinderMesh.new()
+		inner.top_radius = disc.top_radius - 0.035
+		inner.bottom_radius = inner.top_radius
+		inner.height = 0.014
+		pad.mesh = inner
+		pad.material_override = Look.paint(Color(0.045, 0.045, 0.05), 0.85)
+		pad.position = Vector3(0, -position.y + 0.007, spot_off)
+		add_child(pad)
 	exhibits = [exhibit]
 	loops_at = loops_dir
 	_panel()
@@ -202,7 +230,7 @@ func _panel() -> void:
 	if title == "" or vault_r > 0.0: return
 	label = Label3D.new()
 	label.text = _panel_text()
-	label.font_size = 96 if big else 44
+	label.font_size = 64 if big else 44   # (the wall's three lines - year, title, "1 of 6" - clear of the floor and its red line)
 	label.pixel_size = 0.0025
 	label.modulate = Color(0.1, 0.1, 0.11)
 	label.outline_size = 0
@@ -213,6 +241,10 @@ func _panel() -> void:
 	label.shaded = true
 	# under the screen's left corner, at reading height
 	label.position = Vector3(-w / 2.0, -h / 2.0 - 0.12, 0.01)
+	if cased and not cut_black:   # (pale, and its own light: on the case's strip - the big wall's on its red-washed wall)
+		label.modulate = Color(0.86, 0.86, 0.84)
+		label.shaded = false
+		if not big: label.position = Vector3(-w / 2.0, -h / 2.0 - 0.1, 0.0)
 	label.offset = Vector2(0, 0)
 	add_child(label)
 
@@ -327,8 +359,8 @@ func _light(delta: float) -> void:
 		else:
 			# (a dark picture still gives a little of its colour: the square root)
 			lamps[i].light_color = c / peak
-			lamps[i].light_energy = sqrt(peak) * lamp_energy * light_scale
-	material.set_shader_parameter("gain", 1.5 if live else 2.1)
+			lamps[i].light_energy = sqrt(peak) * lamp_energy * light_scale * dim
+	material.set_shader_parameter("gain", (1.5 if live else 2.1) * dim)
 
 
 func upkeep(delta: float, film_ok: bool, playing: bool, may_wake: bool, hush: bool) -> void:
