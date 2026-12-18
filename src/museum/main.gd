@@ -45,6 +45,7 @@ const Room6 := preload("res://room6.gd")
 const Room7 := preload("res://room7.gd")
 const Room8 := preload("res://room8.gd")
 const Vita := preload("res://vita.gd")
+const PocketPc := preload("res://pocketpc.gd")
 const IpadCarry := preload("res://ipad_carry.gd")
 const Inventory := preload("res://inventory.gd")
 const MuseumMenu := preload("res://museum_menu.gd")
@@ -91,7 +92,7 @@ enum Play { NONE, SCREEN, LAWN }
 # else is switched off"): HALL = the way in, the hall and the Sheep in Space corridor; ROOM2 = the second room (and the
 # corridor to the bedroom); ST = the bedroom (and the corridor to the stairs); TEMPEST = from the stairs up. Only the
 # visitor's part runs its games, films, lawn and music; in ST and TEMPEST the hall and the second room are hidden too.
-enum Zone { HALL, ROOM2, ST, TEMPEST, TUBE, POCKET, GRID, NEON, REV, HOLO }   # (HOLO room8.gd: the corridor, Polybius, the holodeck) (TUBE.. room5.gd: the way down from the Tempest Zone; NEON room6.gd: the catwalk, Space Giraffe; REV room7.gd: Gridrunner Revolution, the drum)
+enum Zone { HALL, ROOM2, ST, TEMPEST, TUBE, POCKET, GRID, NEON, REV, HOLO }   # (TUBE room5.gd: the way down from the Tempest Zone; POCKET, GRID: no longer used (the long room, the Gridrunner++ room - 2026-12-18); NEON room6.gd: the void; REV room7.gd: the far shore, the Tower; HOLO room8.gd: the corridor, the arcade, the holodeck)
 const FOG_DENSITY := 0.015          # the Tempest Zone's volumetric fog (_fog)
 const ZONE_SETTLE := 0.3            # seconds a new part must hold before the switch (no flapping on a doorstep)
 const ZONE_FADE := 1.0              # seconds a part's sound takes to fade out (then it is switched off) and back in
@@ -273,12 +274,13 @@ var vault: Screen
 var wall_crop := Rect2(0, 0, 1, 1)
 var room3: Room3                    # the bedroom, through the Psychedelia wall's door (room3.gd)
 var room4: Room4                    # the Tempest Zone, through the bedroom's other door: up the stairs (room4.gd)
-var room5: Room5                    # the way down from it: the tunnel, Tempest 3000, the long room, Gridrunner++ (room5.gd)
-var room6: Room6                    # the catwalk over the void, Space Giraffe in Neon (room6.gd)
-var room7: Room7                    # out of Space Giraffe's side door: Gridrunner Revolution's hall, the drum (room7.gd)
-var room8: Room8                    # out of the drum: the corridor, Polybius's room, the holodeck (room8.gd)
-var ipad_carry: IpadCarry           # the iPad, on the side table by Space Giraffe's sofa: carried, the inventory's first (ipad_carry.gd)
-var vita: Vita                      # TxK on a Vita, on the round table by the Jaguar (room4.gd): carried, the inventory's second (vita.gd)
+var room5: Room5                    # the way down from it: the stairs, the VLM2 tunnel - a snake (room5.gd)
+var room6: Room6                    # THE VOID: the landing and its handhelds' table, the catwalks, Space Giraffe's living room, Neon all round (room6.gd)
+var room7: Room7                    # the far shore: Gridrunner Revolution's hall; THE TOWER: Goat Up VR, the ramp (room7.gd)
+var room8: Room8                    # off the ramp's top: the corridor, the arcade, the holodeck (room8.gd)
+var ipad_carry: IpadCarry           # the iPad, on the handhelds' table (room6.gd): carried once picked up (ipad_carry.gd)
+var vita: Vita                      # TxK on a Vita, on the handhelds' table: carried (vita.gd)
+var pocketpc: PocketPc              # the Pocket PC (Deflex, Hover Bovver 2, Gridrunner++), on the handhelds' table: carried (pocketpc.gd)
 var hall_hidden := false            # the hall and the second room hidden (the visitor is in the bedroom or the Tempest Zone)
 var zone := Zone.HALL
 var zone_next := Zone.HALL
@@ -1201,7 +1203,7 @@ func _build_screens(ud: String) -> void:
 	room4.setup(self, room3, ud, SCREEN_PORT + 45)   # (and + 46: the VLM; + 47, 48: the cartridges)
 	room5 = Room5.new()
 	add_child(room5)
-	room5.setup(self, room4, ud, SCREEN_PORT + 50)   # (the tunnel's VLM2; + 51: Tempest 3000)
+	room5.setup(self, room4, ud, SCREEN_PORT + 50)   # (the tunnel's VLM2)
 	room6 = Room6.new()
 	add_child(room6)
 	room6.setup(self, room5, ud, SCREEN_PORT + 60)   # (Neon; + 61: Space Giraffe)
@@ -1211,14 +1213,19 @@ func _build_screens(ud: String) -> void:
 	room8 = Room8.new()
 	add_child(room8)
 	room8.setup(self, room7, ud, SCREEN_PORT + 64)   # (the holodeck: Gridrunner 2018 VR; + 65: Minotaur Rescue VR)
+	room4.not_up = func(p: Vector3) -> bool: return room7.owns(p) or room8.owns(p)   # (the Tower's ramp, the holodeck's level: not the plain)
+	# the three handhelds on their table on the void's landing (room6.gd table_at: 0 the Pocket PC, 1 the iPad, 2 the
+	# Vita), their tops away from the tunnel's door
+	var project := ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
+	pocketpc = PocketPc.new()
+	add_child(pocketpc)
+	pocketpc.setup(self, room6, project, ud, SCREEN_PORT + 52, room6.table_at(0), -PI / 2.0)   # (+ 52 .. 54: its three games)
 	ipad_carry = IpadCarry.new()
 	add_child(ipad_carry)
-	ipad_carry.setup(self, room6, ProjectSettings.globalize_path("res://").path_join("../..").simplify_path(), ud,
-			room6.table_at(), PI)   # (its top to the TV: upright from the sofa; its own ports, ipad.gd)
+	ipad_carry.setup(self, room6, project, ud, room6.table_at(1), -PI / 2.0)   # (its own ports, ipad.gd)
 	vita = Vita.new()
 	add_child(vita)
-	vita.setup(self, room4, ProjectSettings.globalize_path("res://").path_join("../..").simplify_path(), ud,
-			SCREEN_PORT + 70, room4.plinth_top, -PI / 2.0)   # (on its plinth in the middle of the Tempest Zone's plain - room4.gd)
+	vita.setup(self, room6, project, ud, SCREEN_PORT + 70, room6.table_at(2), -PI / 2.0)
 	for x in tries:
 		if x in ["zone", "zonetv", "zoneplay"]: room4.auto = x
 	for x in tries:
@@ -1622,7 +1629,7 @@ func _lawn_pad(d: int) -> Array:
 func _wall_pad(d: int) -> Array:
 	var buttons := 0
 	var axes := [0, 0, 0, 0, 0, 0]
-	if play != Play.SCREEN and not (room2 != null and room2.busy()) and not (room3 != null and room3.busy()) and not (room4 != null and room4.busy()) and not (room5 != null and room5.busy()) and not (room6 != null and room6.busy()) and not (room7 != null and room7.busy()) and not (room8 != null and room8.busy()) and not (vita != null and vita.busy()) and not (ipad_carry != null and ipad_carry.busy()):
+	if play != Play.SCREEN and not (room2 != null and room2.busy()) and not (room3 != null and room3.busy()) and not (room4 != null and room4.busy()) and not (room5 != null and room5.busy()) and not (room6 != null and room6.busy()) and not (room7 != null and room7.busy()) and not (room8 != null and room8.busy()) and not (vita != null and vita.busy()) and not (ipad_carry != null and ipad_carry.busy()) and not (pocketpc != null and pocketpc.busy()):
 		return [buttons, axes]
 	if d >= 0:
 		for b in 15:
@@ -1767,11 +1774,12 @@ func _exchange(delta: float) -> void:
 	room3.update(delta, player_pos, yaw, pitch, _wall_pad(d), hz)
 	room4.fade = zone_k[Zone.TEMPEST]
 	room4.update(delta, player_pos, _wall_pad(d), hz, zone == Zone.TEMPEST or zone_k[Zone.TEMPEST] > 0.0, zone == Zone.TEMPEST)
-	room5.update(delta, player_pos, _wall_pad(d), hz, zone, [zone_k[Zone.TUBE], zone_k[Zone.POCKET], zone_k[Zone.GRID]])
+	room5.update(delta, player_pos, _wall_pad(d), hz, zone, zone_k[Zone.TUBE])
 	room6.update(delta, player_pos, _wall_pad(d), hz, zone, zone_k[Zone.NEON])
 	room7.update(delta, player_pos, _wall_pad(d), zone, zone_k[Zone.REV])
 	room8.update(delta, player_pos, _wall_pad(d), zone, zone_k[Zone.HOLO])
 	vita.update(delta, _wall_pad(d), hz)
+	pocketpc.update(delta, _wall_pad(d), hz)
 	ipad_carry.update(delta, _wall_pad(d), zone_k[Zone.NEON])
 	_hide_hall(zone >= Zone.ST and not room2.in_sight(player_pos))   # (not from just behind the plaza's doorway: room2.gd in_sight)
 	# THE SECOND ROOM'S FLOOR REFLECTS (owner 2026-12-16: "is the floor not reflecting?"): screen-space reflections
@@ -1940,7 +1948,7 @@ func _place_camera(delta: float) -> void:
 # second room's places.
 # A game or a room's thing has the pad (its Back is the game's): the museum's menu does not open.
 func _pad_ours() -> bool:
-	return lab.active() or play != Play.NONE or room2.busy() or room3.busy() or room4.busy() or room5.busy() or room6.busy() or room7.busy() or room8.busy() or vita.busy() or ipad_carry.busy()
+	return lab.active() or play != Play.NONE or room2.busy() or room3.busy() or room4.busy() or room5.busy() or room6.busy() or room7.busy() or room8.busy() or vita.busy() or ipad_carry.busy() or pocketpc.busy()
 
 
 # The menu's Effects (owner 2026-12-16: "most PCs won't have nearly this level of performance"). On the 5070 Ti each
@@ -1987,8 +1995,7 @@ func _fog(delta: float) -> void:
 	var want := 0.0
 	if room4 != null and zone == Zone.TEMPEST and not tries.has("nofog"):
 		want = smoothstep(room4.TOP * 0.4, room4.TOP, player_pos.y)
-	var drum := room7 != null and zone == Zone.REV and not tries.has("nofog")   # (the drum: its spotlights' beams)
-	if drum: want = room7.fog_want(player_pos)
+	var drum := false   # (the drum's white beams went with it: the Tower is dark - owner 2026-12-18)
 	fog_k = move_toward(fog_k, want, delta / 1.5)
 	var vol: bool = gfx.get("haze", true) and fog_k > 0.001
 	env.volumetric_fog_enabled = vol
@@ -2038,18 +2045,19 @@ func warp_places() -> Array:
 		["The way down: the stairs' top", Vector3(room5.dn0 - 0.8, room4.TOP, room5.ez), -PI / 2.0, -0.2],
 		["The way down: the VLM2 tunnel", Vector3(room5.tx0 + 1.0, 0, room5.ez), -PI / 2.0, 0.0],
 		["The Tempest Zone: Tempest 3000", room4.stations[0].front, room4.stations[0].rig.rotation.y, 0.0],
-		["The way down: the long room", Vector3(room5.p0 + 1.0, 0, room5.ez), -PI / 2.0, 0.0],
-		["The way down: Gridrunner++", Vector3(room5.g0 + 1.5, 0, room5.ez), -PI / 2.0, 0.05],
-		["The catwalk", Vector3(room6.cx, 0, room6.c0 + 1.0), PI, 0.0],
-		["Space Giraffe", Vector3(room6.cx, 0, room6.c1 + 1.2), PI, 0.0],
-		["Gridrunner Revolution: the hall", Vector3(room7.hx0 + 1.0, 0, room7.zd), -PI / 2.0, 0.05],
-		["Gridrunner Revolution: the drum", room7.drum - Vector3(2.0, 0, 0), -PI / 2.0, -0.1],
+		["The way down: the tunnel's far end", Vector3(room5.tx1 - 5.0, 0, room5.ez), -PI / 2.0, 0.0],   # (warp13)
+		["The void: the landing, the handhelds' table", Vector3(room6.door_x + 1.2, 0, room6.ez), -PI / 2.0, -0.1],   # (warp14)
+		["The void: the catwalk", Vector3(room6.cx, 0, room6.c0 + 1.0), PI, 0.0],
+		["The void: Space Giraffe's living room", Vector3(room6.cx, 0, room6.c1 + 1.2), PI, 0.0],
+		["The far shore: Gridrunner Revolution", Vector3(room7.hx0 + 1.0, 0, room7.zd), -PI / 2.0, 0.05],
+		["The Tower", room7.drum - Vector3(room7.DRUM_R - 1.5, 0, 0), -PI / 2.0, 0.1],
 		["The Tempest Zone: Tempest 4000", room4.stations[1].front, room4.stations[1].rig.rotation.y, 0.0],   # (warp19: kept last, the others' numbers as they were)
-		["Space Giraffe: the sofa and the iPad", Vector3(room6.cx + 0.4, 0, room6._spot_z(1) + 1.1), 0.0, -0.3],   # (warp20)
-		["Goat Up VR: its column in the drum", room7.goat_at + room7.goat_out * 6.0, atan2(room7.goat_out.x, room7.goat_out.z), 0.1],   # (warp21)
-		["The corridor to the holodeck", Vector3(room8.cx, 0, room8.z0 - 1.0), 0.0, 0.0],   # (warp22)
-		["The holodeck", Vector3(room8.cx, 0, room8.z1 - 1.5), 0.0, 0.0],   # (warp23)
-		["The arcade (Akka Arrh, I, Robot, Polybius)", Vector3(room8.px0 + 1.0, 0, room8.pz), -PI / 2.0, -0.05],   # (warp24)
+		["Space Giraffe: the armchair", Vector3(room6.cx + 0.4, 0, room6._spot_z(1) - 1.6), PI, -0.2],   # (warp20)
+		["Goat Up VR: its tower in the Tower", room7.goat_at + room7.goat_out * 6.0, atan2(room7.goat_out.x, room7.goat_out.z), 0.1],   # (warp21)
+		["The corridor to the holodeck", Vector3(room8.cx, room8.lv, room8.z0 - 1.0), 0.0, 0.0],   # (warp22)
+		["The holodeck", Vector3(room8.cx, room8.lv, room8.z1 - 1.5), 0.0, 0.0],   # (warp23)
+		["The arcade (Akka Arrh, I, Robot, Polybius)", Vector3(room8.px0 + 1.0, room8.lv, room8.pz), -PI / 2.0, -0.05],   # (warp24)
+		["The Tower: the top of the ramp", room7.landing(), room7.landing_yaw(), -0.1],   # (warp25)
 	]
 
 
@@ -2058,7 +2066,7 @@ func warp_places() -> Array:
 # rooms' GPU time (hall 5.9 ms, 1.8 with none). Shown: the lights of the visitor's part (and of a part still fading
 # out), the bedroom's from the second room (seen through its door), the bedroom's and the zone's from either; never
 # one at no brightness. Lights the rooms hide themselves are left alone. --x=alllamps: every light as before.
-const LAMP_SEEN := [[0], [1, 2], [2, 3], [3, 2, 4], [4, 3, 5], [5, 4, 6], [6, 5, 7], [7, 6, 8], [8, 7, 9], [9, 8]]   # per part: the parts whose lights are shown
+const LAMP_SEEN := [[0], [1, 2], [2, 3], [3, 2, 4], [4, 3, 7], [5], [6], [7, 4, 8], [8, 7, 9], [9, 8]]   # per part: the parts whose lights are shown
 
 
 func _lamps_keep() -> void:
@@ -2212,7 +2220,7 @@ func _hide_hall(up: bool) -> void:
 func _hide_hall_now(up: bool) -> void:
 	hall_hidden = up
 	for c in get_children():
-		if c == room3 or c == room4 or c == room5 or c == room6 or c == room7 or c == room8 or c == vita or c == ipad_carry or c == camera or not (c is Node3D): continue
+		if c == room3 or c == room4 or c == room5 or c == room6 or c == room7 or c == room8 or c == vita or c == ipad_carry or c == pocketpc or c == camera or not (c is Node3D): continue
 		(c as Node3D).visible = not up
 
 
@@ -2372,6 +2380,13 @@ func _walk(delta: float) -> void:
 		prompt.text = vita.prompt
 		prompt.modulate.a = 1.0
 		return
+	if play == Play.NONE and pocketpc.busy():   # (the Pocket PC in the hands: the pad its home screen's or its game's but
+		# L3 / E (away) and R3 / Tab (a view); X in a game is its home - pocketpc.gd)
+		if left_click or use: pocketpc.put_down()
+		elif right_click: pocketpc.next_view()
+		prompt.text = pocketpc.prompt
+		prompt.modulate.a = 1.0
+		return
 	if play == Play.NONE and room6.busy():   # (Space Giraffe: L3 / E back; R3 / Tab another view)
 		if left_click or use: room6.put_down()
 		elif right_click: room6.next_view()
@@ -2412,12 +2427,13 @@ func _walk(delta: float) -> void:
 		prompt.modulate.a = 1.0 if showing else move_toward(prompt.modulate.a, 0.0, delta * 0.25)
 		return
 	prompt.modulate.a = 1.0
-	# Walking: LB the Vita, RB the iPad into the hands, here (owner 2026-12-17 - Y went round them; the I key still does)
+	# Walking: Y the Pocket PC, RB the iPad, LB the Vita into the hands, here (owner 2026-12-17 - Y went round them; the
+	# I key still does; the Pocket PC 2026-12-18)
 	var lb_now := _pressed("lb_walk", d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_LEFT_SHOULDER))
 	var rb_now := _pressed("rb_walk", d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_RIGHT_SHOULDER))
 	if lb_now and inventory.take("vita"): return
 	var i_now := _pressed("i", Input.is_key_pressed(KEY_I))
-	if (rb_now or i_now) and ipad_carry.take_from_table(): return   # (on Space Giraffe's sofa: off the side table)
+	if y_now and inventory.take("pocketpc"): return
 	if rb_now and inventory.take("ipad"): return
 	if i_now and inventory.cycle(): return
 	var a_now := _pressed("a", d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_A))
@@ -2427,7 +2443,8 @@ func _walk(delta: float) -> void:
 	if left_click: room3.left_click()
 	if left_click: room6.left_click()   # (up from Space Giraffe's sofa)
 	if left_click: room8.left_click()   # (the holodeck: a paused VR game left)
-	if (a_now or use) and vita.use(player_pos, yaw, pitch): return   # (the Vita on the round table: picked up)
+	if (a_now or use) and vita.use(player_pos, yaw, pitch): return   # (the handhelds' table: the Vita picked up,
+	if (a_now or use) and pocketpc.use(player_pos, yaw, pitch): return   # ... the Pocket PC)
 	if (a_now or use) and room4.use(player_pos, yaw, pitch): return   # (the Tempest Zone: the Jaguar)
 	if (a_now or use) and room5.use(player_pos, yaw, pitch): return   # (the way down: Tempest 3000, Gridrunner++'s wall)
 	if (a_now or use) and ipad_carry.use(player_pos, yaw, pitch): return   # (the iPad on its side table)
@@ -2481,6 +2498,7 @@ func _walk(delta: float) -> void:
 	if prompt.text == "" and room2.prompt != "": prompt.text = room2.prompt
 	if prompt.text == "" and room3.prompt != "": prompt.text = room3.prompt
 	if prompt.text == "" and vita.prompt != "": prompt.text = vita.prompt
+	if prompt.text == "" and pocketpc.prompt != "": prompt.text = pocketpc.prompt
 	if prompt.text == "" and room4.prompt != "": prompt.text = room4.prompt
 	if prompt.text == "" and room5.prompt != "": prompt.text = room5.prompt
 	if prompt.text == "" and ipad_carry.prompt != "": prompt.text = ipad_carry.prompt
@@ -2507,7 +2525,10 @@ func _walk(delta: float) -> void:
 		if _allowed(Vector3(player_pos.x, player_pos.y, from.z)): player_pos.z = from.z
 		elif _allowed(Vector3(from.x, player_pos.y, player_pos.z)): player_pos.x = from.x
 		else: player_pos = from
-	player_pos.y = room5.floor_y(player_pos) if room5.on_stairs(player_pos) else room4.floor_y(player_pos)   # (the Tempest Zone's stairs and plain; the stairs down)
+	var high: float = room7.floor_y(player_pos)   # (the Tower: its floor, its ramp; then room8.gd's level off the ramp's top)
+	if is_nan(high): high = room8.floor_y(player_pos)
+	if not is_nan(high): player_pos.y = high
+	else: player_pos.y = room5.floor_y(player_pos) if room5.on_stairs(player_pos) else room4.floor_y(player_pos)   # (the Tempest Zone's stairs and plain; the stairs down)
 	for c in columns if player_pos.y < 3.0 else []:   # (round things: pushed out of them - the ground floor's: not up on the plain)
 		var off := Vector2(player_pos.x - c.x, player_pos.z - c.z)
 		var min_d: float = c.y + 0.4
@@ -2529,8 +2550,8 @@ func _process(delta: float) -> void:
 		print("room2: east %.1f mid_z %.1f bend c %s r_out %.1f   room3: x %.1f..%.1f z %.1f..%.1f   room4: x1 %.1f ez %.1f sx1 %.1f" % [room2.east, room2.mid_z, room2.c, room2.r_out, room3.x0, room3.x1, room3.z0, room3.z1, room4.x1, room4.ez, room4.sx1])
 		for s in room2.find_children("*", "", true, false):
 			if s.has_method("setup") and "game" in s: print("screen %s at %s" % [s.game, (s as Node3D).global_position])
-		print(_zone_map(minf(room3.x0, room2.east - room2.SIZE) - 2.0, room5.g1 + 2.0, room2.mid_z - room2.SIZE / 2.0 - 2.0, HALL_L / 2.0 + 2.0))
-		print(_zone_map(room6.cx - 8.0, room7.drum.x + room7.DRUM_R + 3.0, room6.c1 - 6.0, room6.s1 + 4.0, 0.5))   # (Neon's room, Revolution's hall and the drum)
+		print(_zone_map(minf(room3.x0, room2.east - room2.SIZE) - 2.0, room6.cx + 6.0, room2.mid_z - room2.SIZE / 2.0 - 2.0, HALL_L / 2.0 + 2.0))
+		print(_zone_map(room6.door_x - 4.0, room7.drum.x + room7.DRUM_R + 3.0, room8.z1 - 4.0, room6.s1 + 4.0, 0.5))   # (the void, the far shore and the Tower: their ground floor)
 		for l in find_children("*", "Light3D", true, false):   # each light: the part it is kept with, and where it is
 			if l is DirectionalLight3D: continue
 			var at: Vector3 = (l as Node3D).global_position
@@ -2539,14 +2560,12 @@ func _process(delta: float) -> void:
 	if tries.has("pingpong") and frame_count >= 200 and frame_count % 240 == 0:   # (tests: in and out of the Tempest Zone every 2 s, the frame rate logged)
 		warp_to(warp_places()[9 if (frame_count / 240) % 2 == 0 else 10])
 		print("pingpong: frame %d  %.0f fps  zone %s" % [frame_count, Engine.get_frames_per_second(), Zone.keys()[zone]])
-	if tries.has("walkdown") and frame_count >= 200 and room5 != null:   # (tests: the long room to the Gridrunner++ room, then the catwalk; who's awake)
-		if frame_count == 200: player_pos = Vector3(room5.p0 + 1.0, 0, room5.ez)
-		var door := Vector3(room6.cx, 0, room5.ez + room5.ROOM_G.z / 2.0 - 0.6)
-		if player_pos.x < door.x - 0.05: player_pos.x = minf(player_pos.x + 0.05, door.x)
+	if tries.has("walkdown") and frame_count >= 200 and room5 != null:   # (tests: the tunnel's last metres out onto the landing and down the catwalk; who's awake)
+		if frame_count == 200: player_pos = Vector3(room5.tx1 - 6.0, 0, room5.ez)
+		if player_pos.x < room6.cx - 0.05: player_pos = Vector3(minf(player_pos.x + 0.05, room6.cx), 0, room5.ez + (room5.snake(player_pos.x) if player_pos.x < room5.tx1 else 0.0))
 		elif player_pos.z < room6.c0 + 6.0: player_pos.z += 0.05
 		if frame_count % 120 == 0:
 			var awake := []
-			for g in room5.games: if not (g["ex"] as Exhibit).asleep: awake.append(g["name"])
 			if not room5.vlm2.asleep: awake.append("VLM2")
 			if not room6.neon.asleep: awake.append("Neon")
 			if not room6.sg.asleep: awake.append("SG")
@@ -2621,20 +2640,6 @@ func _process(delta: float) -> void:
 			var place: Array = warp_places()[int(x.substr(4))]
 			warp_to(place)
 			print("warp: %s - %s, may walk there: %s" % [place[0], Zone.keys()[zone], str(_allowed(player_pos))])
-		if x == "galwalk" and frame_count >= 100 and frame_count % 40 == 0:   # (tests: the Pocket PC gallery walked, three lines)
-			var i := (frame_count - 100) / 40
-			var xs: float = room5.tx1 - 2.0
-			var n := int(room5.g0 + 3.0 - xs)
-			if i < n * 3:
-				var at := Vector3(xs + float(i % n), 0.0, room5.ez + [0.0, 3.0, -3.0][i / n])
-				if i % n == 0: warp_to(["gal", at, -PI / 2.0, 0.0])
-				else: player_pos = at
-				var shown := {}
-				for e in lamps:
-					if (e[0] as Light3D).visible and (e[0] as Light3D).light_energy > 0.02:
-						var k: String = Zone.keys()[e[1]]
-						shown[k] = shown.get(k, 0) + 1
-				print("galwalk: x %.1f z %+.1f  zone %s  lamps %s  room6 %s void %.2f" % [at.x, at.z - room5.ez, Zone.keys()[zone], str(shown), str(room6.visible), room6.void_k])
 		if x.begins_with("pitch") and frame_count >= 40:   # (tests: --x=pitchN - after a warp, the eyes N degrees up)
 			pitch = deg_to_rad(float(x.substr(5)))
 		if x.begins_with("view_") and frame_count == 30:   # (tests: --x=view_X_Y_Z_YAW_PITCH - anywhere, degrees)
@@ -2801,7 +2806,7 @@ func _stats_text() -> String:
 	return _stress_text() + ("at %.1f, %.1f (%s)   the lawn: %s   the wall: %s\n" % [player_pos.x, player_pos.z, Zone.keys()[zone], "asleep" if lawn_game.asleep else "awake", _screens_text()]) + "%d fps (%.1f since frame 600)   render: gpu %.2f ms, cpu %.2f ms   lawn music %s   lawn setup %d   lawn take peak %.0f us, glyphs %d, sprite shapes %d, draw calls %d, primitives %d\n%s\n%s" % [
 		Engine.get_frames_per_second(), (frame_count - 600) * 1e6 / maxf(1.0, Time.get_ticks_usec() - since_600) if frame_count > 600 else 0.0, gpu_ms, cpu_ms, ("playing" if lawn_music.playing else "stopped") if lawn_music != null else "none", lawn_setup, dbg_take, lawn.glyphs.size(), lawn.sprite_meshes.size(),
 		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
-		wall.stats_text(), lawn_game.stats_text()] + "\n" + lab.state_text() + "\n" + room2.state_text() + "\n" + room3.state_text() + "\n" + room4.state_text() + "\n" + room5.state_text() + "\n" + room6.state_text() + "\n" + room7.state_text() + "\n" + room8.state_text() + "\n" + ipad_carry.state_text()
+		wall.stats_text(), lawn_game.stats_text()] + "\n" + lab.state_text() + "\n" + room2.state_text() + "\n" + room3.state_text() + "\n" + room4.state_text() + "\n" + room5.state_text() + "\n" + room6.state_text() + "\n" + room7.state_text() + "\n" + room8.state_text() + "\n" + ipad_carry.state_text() + "   " + pocketpc.state_text()
 
 
 func _screens_text() -> String:
@@ -2825,5 +2830,7 @@ func _exit_tree() -> void:
 	if room7 != null: room7.close()
 	if room8 != null: room8.close()
 	if ipad_carry != null: ipad_carry.close()
+	if vita != null: vita.exhibit.close()
+	if pocketpc != null: pocketpc.close()
 	lawn_game.close()
 	for e in stress: e.close()

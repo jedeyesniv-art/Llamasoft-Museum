@@ -1,10 +1,11 @@
-# THE VITA (owner 2026-12-17): TxK on a PlayStation Vita, carried like the iPad (room7.gd) - the inventory's second
-# item (inventory.gd: Y goes iPad, Vita, empty hands). It lies on the round table beside the Jaguar in the Tempest
-# Zone (room4.gd), screen up, between the two cartridges' places; looked at there, A (E, or a click) picks it up and
+# THE VITA (owner 2026-12-17): TxK on a PlayStation Vita, carried like the iPad (ipad_carry.gd) - one of the
+# inventory's three (inventory.gd). It lies on the handhelds' table on the void's landing (room6.gd; owner
+# 2026-12-18: "Vita should move to a handheld table ... remove it fully from the tempest zone (legally not tempest
+# lol)" - it lay beside the Jaguar there), screen up; looked at there, A (E, or a click) picks it up and
 # TxK starts on it (txk.exe --exhibit=PORT: the museum is its display and its pad - src/tempest/txk_main.cpp). In the
-# hands the pad is the game's but for Y (away: the inventory), the left stick's click (put down: on its table if
-# there, else away) and the right stick's (VIEWS). Put down or away, its game goes on unheard for KEEP s (as the
-# iPad's), then closes; taken out again, it starts again.
+# hands the pad is the game's but for the left stick's click (away: the inventory - its for good once picked up, as
+# the iPad) and the right stick's (VIEWS). Away, its game goes on unheard for KEEP s (as the iPad's), then closes;
+# taken out again, it starts again.
 # The model: Museum\models\ps_vita.glb (mxiv; 0.182 x 0.085 m, lying, its screen up at y 0.0168, its top -z). Its
 # screen's own material (inner_screen_MAT) is the glass round the picture: the game's picture is a quad of the
 # Vita's 960:544 in the body's opening over it.
@@ -35,7 +36,7 @@ const VIEWS := ["Held", "Closer", "Filling the view"]
 const SHADER := "shader_type spatial;\nrender_mode unshaded, fog_disabled;\nuniform sampler2D pic : source_color, filter_linear;\nuniform float lit = 0.0;\nvoid fragment() {\n\tALBEDO = texture(pic, UV).rgb * lit;\n}\n"
 
 var main: Node
-var room4: Node
+var home: Node                        # the room its table is in (room6.gd)
 var exhibit: Exhibit
 var rest := Transform3D.IDENTITY       # on its table
 var hold := Node3D.new()               # the model and its picture (moved: on the table, in the hands)
@@ -74,10 +75,10 @@ func _darken(n: Node) -> void:
 	for c in n.get_children(): _darken(c)
 
 
-func setup(main_: Node, room4_: Node, root: String, ud: String, port: int, at: Vector3, yaw: float) -> void:
+func setup(main_: Node, home_: Node, root: String, ud: String, port: int, at: Vector3, yaw: float) -> void:
 	main = main_
-	room4 = room4_
-	room_layer = room4.LAYER
+	home = home_
+	room_layer = home.VIS
 	rest = Transform3D(Basis(Vector3.UP, yaw), at)
 	exhibit = Exhibit.new("txk", port, ud.path_join("vita_txk"))
 	exhibit.program = "tempest/txk.exe"
@@ -127,8 +128,8 @@ func busy() -> bool:
 
 # Looked at on its table, near enough (the Jaguar's cartridges' way: within 9 degrees of the view's middle).
 func _aimed(p: Vector3) -> bool:
-	if held or stowed or not room4.visible: return false
-	var eye := p + Vector3(0, 1.7, 0)
+	if held or stowed or not home.visible or home.busy(): return false
+	var eye := p + Vector3(0, main.EYE, 0)
 	var to := rest.origin - eye
 	if to.length() > 2.2: return false
 	var ahead := Vector3(-sin(main.yaw) * cos(main.pitch), sin(main.pitch), -cos(main.yaw) * cos(main.pitch))
@@ -154,16 +155,9 @@ func _take(on: bool) -> void:
 	main._begin_move(0.6)
 
 
-# L3 / E in the hands: back on its table if there, else away.
+# L3 / E in the hands: away (the inventory).
 func put_down() -> void:
-	if not held: return
-	if room4.visible and Vector2(main.player_pos.x - rest.origin.x, main.player_pos.z - rest.origin.z).length() < 2.2:
-		held = false
-		main.inventory.drop(self)
-		_layers(hold, room_layer)
-		main._begin_move(0.6)
-	else:
-		main.inventory.put_away(self)
+	if held: main.inventory.put_away(self)
 
 
 # The inventory's (inventory.gd): into the hands where the visitor stands, coming up from below the view.
@@ -212,7 +206,7 @@ func update(delta: float, pad: Array, hz: float) -> void:
 	frames += 1
 	_tests()
 	# on its table, it is seen with its room; in the hands, everywhere
-	hold.visible = held or (not stowed and room4.visible)
+	hold.visible = held or (not stowed and home.visible)
 	var target := rest
 	if held: target = (main.camera as Camera3D).global_transform * _hold_at()
 	if held or not stowed:
@@ -238,7 +232,7 @@ func update(delta: float, pad: Array, hz: float) -> void:
 	prompt = ""
 	if held:
 		var what := "TxK on the PlayStation Vita" if showing else "TxK is starting..."
-		prompt = what + "      Y (I): away      Click the right stick (Tab): %s      Click the left stick (E): put it down" % VIEWS[(view + 1) % VIEWS.size()].to_lower()
+		prompt = what + "      Click the right stick (Tab): %s      Click the left stick (E): in your pocket" % VIEWS[(view + 1) % VIEWS.size()].to_lower()
 	elif _aimed(main.player_pos):
 		prompt = "TxK on the PlayStation Vita      A (E, or a click): pick it up"
 
@@ -250,9 +244,9 @@ func _tests() -> void:
 		_take(true)
 	if tries.has("vitastow") and frames == 1500 and held: main.inventory.put_away(self)   # (... and away at 1500, as L3)
 	if tries.has("vitalook") and frames == 120:   # (tests: --x=vitalook - stood 0.9 m from its table, looking down at it ...)
-		main.player_pos = Vector3(rest.origin.x - 0.9, room4.TOP, rest.origin.z)
+		main.player_pos = Vector3(rest.origin.x - 0.9, 0, rest.origin.z)
 		main.yaw = -PI / 2.0
-		main.pitch = atan2(rest.origin.y - (room4.TOP + 1.7), 0.9)
+		main.pitch = atan2(rest.origin.y - main.EYE, 0.9)
 	if tries.has("vitalook") and frames == 700:   # (... and A at 700, through the aim: use())
 		print("vita: aimed %s, picked up %s, prompt '%s'" % [str(_aimed(main.player_pos)), str(use(main.player_pos, main.yaw, main.pitch)), prompt])
 	if tries.has("vitaback") and frames == 1800 and stowed: main.inventory.take("vita")   # (... and out again at 1800, as LB)

@@ -49,17 +49,20 @@ OWNER 2026-12-18 on stage 0: "that looks excellent indeed, we will keep that" - 
 - 5 The second room: Colourspace round the bend, Psychedelia live, six screens, the Batalyx Panopticon (room2.gd). Works.
 - 6 The bedroom: the ST, ten disks, the CRT model (room3.gd). Works.
 - 7 The Tempest Zone: the VLM / VLM-2 dome in depth, T2K at the Jaguar and on the sign, T3K and T4K stations, the
-  cartridges (Defender 2000, T2500 / Space Horse), the Vita (room4.gd, station.gd). Works.
-- 8 The way down: the VLM-2 tunnel, the long room (Deflex, Hover Bovver 2), the Gridrunner++ room (room5.gd). Works.
-- 9 The catwalk and the void: Neon all round, its own controls on X, TxK's TAM in it (room6.gd). Works.
-- 10 Space Giraffe's room: Space Giraffe (Steam) on the TV, the armchair, the iPad's table; the film while a handheld
-  is held (room6.gd). Works; its pad untried.
-- 11 Revolution's hall (Revolution live, the Neon Rev wall) and the drum (Goat Up VR's tower) (room7.gd). Works.
-- 12 The corridor and the arcade: Akka Arrh, I, Robot, Polybius, Plazma Pong on the owner's cabinet models, attract
-  films (room8.gd, arcade.gd). Works.
-- 13 The holodeck: Minotaur Rescue VR, Gridrunner 2018 VR, TxK PC VR, Moose Life VR; pause to walk round (vr_game.gd).
-  Works.
-- 14 The handhelds: the iPad (nine games) and the Vita (TxK), carried (ipad_carry.gd, vita.gd, inventory.gd).
+  cartridges (Defender 2000, T2500 / Space Horse) (room4.gd, station.gd). Works.
+- THE BACK HALF, REBUILT 2026-12-18 AS TWO SECTIONS (owner: "condense into two stronger sections"), FOR THE OWNER TO
+  WALK - seen in scripted pictures only; nothing tried with a pad:
+- 8 The way down: the stairs, the VLM-2 tunnel as a snake that changes effect in thirds (room5.gd). Works.
+- 9 THE VOID (2002 - 2014): the landing with the handhelds' table, catwalks, Neon all round (room6.gd). Works.
+- 10 Space Giraffe's living room: an island without walls; the game starts when played (room6.gd). Film seen; Steam untried.
+- 11 The far shore (Revolution: starts when played, the Neon Rev wall) and THE TOWER (2017 - now): Goat Up VR on a
+  column, anchored in space, its stars over the walls; a ramp round to 5 m (room7.gd, vr_game.gd). Goat Up seen live.
+- 12 Off the ramp's top: the corridor and the arcade (room8.gd, arcade.gd). Works.
+- 13 The holodeck at the corridor's end (vr_game.gd). Works; no game loaded since the move.
+- 14 The handhelds: the Pocket PC (new: Deflex, Hover Bovver 2, Gridrunner++ opening out to widescreen), the iPad,
+  the Vita - one table, Y / RB / LB (pocketpc.gd). Gridrunner++ seen on it.
+  CALLS: the tunnel's effects (23 and 77 are a first pick); a film for Revolution's screen (needs a Steam run);
+  the Tower's light level; the arcade at the ramp's top or partway up. TO MEASURE: the void with a handheld's game on.
 
 ### For the owner to try with the pad (scripted runs only so far)
 - The bedroom's disk box and the three mouse-built disks; the Panopticon's menus; the lawn (sleep / wake with a

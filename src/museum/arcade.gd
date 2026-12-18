@@ -30,7 +30,7 @@
 extends Node3D
 
 const Exhibit := preload("res://exhibit.gd")
-const ROOM_LAYER := 512
+const ROOM_LAYER := 512 | 1024        # (room8.gd's)
 const PIC := Vector2i(1280, 720)       # the games' pictures (16:9: the screens')
 const SCREEN := Vector2(0.62, 0.35)    # the screen (16:9), in the cabinet's face
 const NEAR := 2.6                      # a working cabinet starts with the visitor this near its front
@@ -175,6 +175,7 @@ func setup(r8: Node3D, ud: String, port: int, room_x0: float, room_mid_z: float,
 
 func _lamp(l: Light3D, energy: float) -> void:
 	l.light_energy = energy
+	l.layers = ROOM_LAYER   # (the camera out here draws layer 11 alone: a light not on it is not there)
 	add_child(l)
 	lamps.append(l)
 
@@ -545,7 +546,7 @@ func pose() -> Array:
 	var n := c.screen.basis.z
 	var h := c.screen_w / c.aspect
 	var d := h / 2.0 / tan(deg_to_rad(main.camera.fov) / 2.0) / FILL
-	return [c.screen.origin + n * d, atan2(n.x, n.z), -asin(clampf(n.y, -1.0, 1.0))]
+	return [c.screen.origin + n * d + Vector3(0, room8.lv, 0), atan2(n.x, n.z), -asin(clampf(n.y, -1.0, 1.0))]
 
 
 func use(p: Vector3) -> bool:
@@ -627,7 +628,7 @@ func film_tick(n: int) -> void:
 		film_dir = root.path_join("Museum/film/arcade_" + c.id)
 		DirAccess.make_dir_recursive_absolute(film_dir)
 		for f in DirAccess.get_files_at(film_dir): DirAccess.remove_absolute(film_dir.path_join(f))
-	if film_t0 == 0.0: main.player_pos = c.at + c.front() * 1.3   # (held there: the warp puts the visitor at the door)
+	if film_t0 == 0.0: main.player_pos = c.at + c.front() * 1.3 + Vector3(0, room8.lv, 0)   # (held there: the warp puts the visitor at the door)
 	if film_slot < 0 or c.exhibit.asleep or c.exhibit.taken == 0: return
 	var now := Time.get_unix_time_from_system()
 	var win: Array = [0.0, 150.0] if main.tries.has("arcprobe") else FILM_WINDOW[c.id]

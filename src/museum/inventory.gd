@@ -1,17 +1,18 @@
-# THE INVENTORY (owner 2026-12-17): what the visitor carries - the iPad once it has been picked up off its side
-# table by Space Giraffe's sofa (ipad_carry.gd), and the Vita for TxK (vita.gd). Walking, LB brings the Vita into the hands, RB the iPad (take(); owner
-# 2026-12-17 - Y went round them first); I on the keyboard still goes round: iPad, Vita, empty. What is carried but not in the hands shows as a small icon in the screen's bottom
-# right corner.
+# THE INVENTORY (owner 2026-12-17; the Pocket PC 2026-12-18): what the visitor carries - the three handhelds, each
+# once it has been picked up off the handhelds' table on the void's landing (room6.gd): the Pocket PC (pocketpc.gd),
+# the iPad (ipad_carry.gd), the Vita for TxK (vita.gd). Walking, Y brings the Pocket PC into the hands, RB the iPad,
+# LB the Vita (take()); I on the keyboard goes round: Pocket PC, iPad, Vita, empty. What is carried but not in the
+# hands shows as a small icon in the screen's bottom right corner.
 #
 # An item is the node that owns it; it has
 #   inv_take_out() -> bool   into the hands where the visitor stands (false: not now)
 #   inv_put_away()           out of the hands, into the inventory (it disappears)
-#   inv_icon() -> String     which icon to draw: "ipad", "vita" (ORDER: Y's order, whichever was picked up first)
+#   inv_icon() -> String     which icon to draw: "pocketpc", "ipad", "vita" (ORDER: Y's order, whichever was picked up first)
 # and tells the inventory when it changes hands itself: carry() when picked up, put_away() when put away by other
 # means, drop() when put back where it came from (no longer carried).
 extends Control
 
-const ORDER := ["ipad", "vita"]       # (owner 2026-12-17: "Ipad, vita, empty")
+const ORDER := ["pocketpc", "ipad", "vita"]   # (as they came: 2002, 2011, 2014)
 var items: Array = []                # the items carried, in ORDER
 var current := -1                    # the one in the hands (-1: none)
 
@@ -99,6 +100,7 @@ func _draw() -> void:
 	for i in range(items.size() - 1, -1, -1):
 		if i == current: continue
 		match items[i].inv_icon():
+			"pocketpc": x -= _pocketpc(Vector2(x, y), unit) + 16.0 * unit
 			"ipad": x -= _ipad(Vector2(x, y), unit) + 16.0 * unit
 			"vita": x -= _vita(Vector2(x, y), unit) + 16.0 * unit
 
@@ -120,6 +122,26 @@ func _ipad(at: Vector2, unit: float) -> float:
 			var c := glass.position + Vector2((j + 0.5) * glass.size.x / 3.0, (k + 0.5) * glass.size.y / 3.0)
 			draw_rect(Rect2(c - Vector2(3, 3) * unit, Vector2(6, 6) * unit), Color(1, 1, 1, 0.75))
 	draw_arc(Vector2(r.get_center().x, r.end.y - 6.0 * unit), 2.6 * unit, 0, TAU, 16, Color(0.78, 0.8, 0.84, 0.95), maxf(1.0, unit))
+	return s.x
+
+
+# A small Pocket PC, upright, its bottom right corner at `at`: returns its width.
+func _pocketpc(at: Vector2, unit: float) -> float:
+	var s := Vector2(36, 60) * unit
+	var r := Rect2(at - s, s)
+	var body := StyleBoxFlat.new()
+	body.bg_color = Color(0.3, 0.31, 0.34, 0.9)
+	body.border_color = Color(0.78, 0.8, 0.84, 0.95)
+	body.set_border_width_all(maxi(1, int(round(2.0 * unit))))
+	body.set_corner_radius_all(int(round(5.0 * unit)))
+	draw_style_box(body, r)
+	var glass := Rect2(r.position + Vector2(5, 6) * unit, Vector2(26, 35) * unit)
+	draw_rect(glass, Color(0.05, 0.15, 0.4, 0.95))
+	draw_rect(Rect2(glass.position, Vector2(glass.size.x, 5.0 * unit)), Color(0.15, 0.4, 0.85, 0.95))   # (its title bar)
+	for k in 3: draw_rect(Rect2(glass.position + Vector2(3, 9 + k * 8) * unit, Vector2(16, 3) * unit), Color(1, 1, 1, 0.75))
+	var key := Color(0.78, 0.8, 0.84, 0.95)
+	draw_circle(Vector2(r.get_center().x, r.end.y - 10.0 * unit), 4.5 * unit, key)   # (its pad, a button each side)
+	for o in [-11.0, 11.0]: draw_circle(Vector2(r.get_center().x + o * unit, r.end.y - 9.0 * unit), 2.0 * unit, key)
 	return s.x
 
 

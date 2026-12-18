@@ -1,7 +1,8 @@
-# THE WAY TO THE HOLODECK (owner 2026-12-17; a block-out): out of the drum on its left (room7.gd COR_A, straight left
-# coming in from Revolution's hall) a corridor; halfway along on its right, THE ARCADE (arcade.gd: Akka Arrh, I, Robot
-# and Polybius working, the rest dead - 2026-12-17; it was Polybius's room alone); at its end a sliding door, as on a
-# starship, which opens as one comes near.
+# THE WAY TO THE HOLODECK (owner 2026-12-17; 2026-12-18: at the top of the Tower's ramp, room7.gd - the whole of this
+# file's places are LEVEL up, `lv`: the node itself is lifted, what is built is built from 0): off the ramp's landing
+# (room7.gd COR_A) a short corridor; halfway along on its right, THE ARCADE (arcade.gd: Akka Arrh, I, Robot and
+# Polybius working, the rest dead - "the disused arcade as a side attraction on the way to the holodeck"); at its end
+# a sliding door, as on a starship, which opens as one comes near.
 # THE HOLODECK: through the door a grid of green lines on black that goes on forever in every direction - the door
 # stands in it, floating in the void, and the grid goes on behind it. It is a place of its own (render layer 13,
 # HOLO_LAYER): from the corridor it is seen only through the open door (a second camera, the same view, only that
@@ -16,7 +17,7 @@
 #                        picture shown all round (vr_game.gd kind "txk"; 2026-12-17)
 #   Moose Life VR        the museum as its headset (vr_game.gd kind "moose": Polybius's engine, the 1.8 stand-in), shown
 #                        all round like TxK (2026-12-17, owner: Akka Arrh and I, Robot off the panel - no VR on the PC)
-# Tests: --x=warp21 (the corridor), warp22 (the holodeck), warp23 (Polybius's room); holoN (game N loaded at frame
+# Tests: --x=warp22 (the corridor), warp23 (the holodeck), warp24 (the arcade); holoN (game N loaded at frame
 # 400: 0 Rescue, 1 Gridrunner, 2 TxK, 3 Moose Life); a scripted run starts no game without it.
 extends Node3D
 
@@ -25,10 +26,10 @@ const VrGame := preload("res://vr_game.gd")
 const Arcade := preload("res://arcade.gd")
 const HOLO := 9                       # main.gd's Zone value
 const LAYER := 16                     # (the lights reach it)
-const ROOM_LAYER := 512               # room6.gd's: as the drum's
+const ROOM_LAYER := 512 | 1024        # room6.gd's VIS: as the Tower's (out here the visitor's camera draws layer 11 alone)
 const HOLO_LAYER := 4096              # render layer 13: the holodeck
 const WALL := 0.2
-const COR_L := 24.0                   # the corridor: its length (its width, height: room7.gd COR)
+const COR_L := 11.0                   # the corridor: its length (its width, height: room7.gd COR)
 const P_ROOM := Vector3(10.0, 4.2, 10.0)   # the arcade (was Polybius's room): across (x), high, along (z)
 const P_DOOR := Vector2(1.4, 2.2)
 const DOOR := Vector2(2.0, 2.6)       # the sliding door's opening
@@ -66,6 +67,7 @@ void fragment() {
 var main: Node
 var room7: Node
 var root := ""
+var lv := 0.0                         # the floor's height here (room7.gd LEVEL): positions that leave this file carry it
 var cx := 0.0                         # the corridor's middle line (x)
 var z0 := 0.0                         # its south end (in the drum's wall)
 var z1 := 0.0                         # its north end: the door's line
@@ -113,7 +115,8 @@ func setup(main_: Node, room7_: Node, ud: String, port: int) -> void:
 	z1 = z0 - COR_L
 	pz = (z0 + z1) / 2.0
 	px0 = cx + room7.COR.x / 2.0 + WALL
-	panel_at = Vector3(cx, 0, z1 - PANEL_IN)
+	lv = room7.LEVEL
+	panel_at = Vector3(cx, lv, z1 - PANEL_IN)
 	_build_corridor()
 	_build_arcade()
 	arcade = Arcade.new()
@@ -129,7 +132,7 @@ func setup(main_: Node, room7_: Node, ud: String, port: int) -> void:
 	gr_vol.mesh = box
 	gr_vol.material_override = gridrunner.mat
 	gr_vol.layers = HOLO_LAYER
-	gr_vol.position = panel_at
+	gr_vol.position = panel_at - Vector3(0, lv, 0)
 	gr_vol.visible = false
 	add_child(gr_vol)
 	for r in [["txk", port + 2], ["moose", port + 3]]:   # (their black see-through: the games hang in the holodeck)
@@ -157,6 +160,7 @@ func setup(main_: Node, room7_: Node, ud: String, port: int) -> void:
 	rescue_vol.layers = HOLO_LAYER
 	rescue_vol.visible = false
 	add_child(rescue_vol)
+	position.y = lv   # (lifted last: all of it was built from 0 - the lamps aimed there too)
 	visible = false
 
 
@@ -187,7 +191,9 @@ func _add(n: Node3D, layers := ROOM_LAYER) -> Node3D:
 
 func _set_layers(n: Node, layers: int) -> void:
 	if n is VisualInstance3D and not n is Light3D: (n as VisualInstance3D).layers = layers
-	if n is Light3D: (n as Light3D).light_cull_mask = LAYER | ROOM_LAYER
+	if n is Light3D:   # (a light has layers too: one not on the camera's is not there for it)
+		(n as Light3D).light_cull_mask = LAYER | ROOM_LAYER
+		(n as Light3D).layers = ROOM_LAYER
 	for c in n.get_children(): _set_layers(c, layers)
 
 
@@ -231,12 +237,13 @@ func _build_corridor() -> void:
 	floor_mat.shader = load("res://floor.gdshader") as Shader
 	floor_mat.set_shader_parameter("reflect_gain", 0.0)
 	floor_mat.set_shader_parameter("rough_gain", 0.6)
-	_slab(Vector3(cx - w / 2.0 - WALL, -0.2, z1 - WALL), Vector3(cx + w / 2.0 + WALL, 0, z0 + 0.6), floor_mat)
-	_slab(Vector3(cx - w / 2.0 - WALL, h, z1 - WALL), Vector3(cx + w / 2.0 + WALL, h + 0.2, z0 + 0.6), wall)
-	_slab(Vector3(cx - w / 2.0 - WALL, 0, z1), Vector3(cx - w / 2.0, h, z0 + 0.6), wall)   # (the left, west)
+	# (its floor a hair under the ramp's landing, which it runs under at the Tower's wall)
+	_slab(Vector3(cx - w / 2.0 - WALL, -0.2, z1 - WALL), Vector3(cx + w / 2.0 + WALL, -0.005, z0 + 0.6), floor_mat)
+	_slab(Vector3(cx - w / 2.0 - WALL, h, z1 - WALL), Vector3(cx + w / 2.0 + WALL, h + 0.2, z0 + 0.1), wall)
+	_slab(Vector3(cx - w / 2.0 - WALL, 0, z1), Vector3(cx - w / 2.0, h, z0 + 0.1), wall)   # (the left, west)
 	var e := cx + w / 2.0   # (the right, east: Polybius's doorway in it)
 	_slab(Vector3(e, 0, z1), Vector3(e + WALL, h, pz - P_DOOR.x / 2.0), wall)
-	_slab(Vector3(e, 0, pz + P_DOOR.x / 2.0), Vector3(e + WALL, h, z0 + 0.6), wall)
+	_slab(Vector3(e, 0, pz + P_DOOR.x / 2.0), Vector3(e + WALL, h, z0 + 0.1), wall)
 	_slab(Vector3(e, P_DOOR.y, pz - P_DOOR.x / 2.0), Vector3(e + WALL, h, pz + P_DOOR.x / 2.0), wall)
 	# the end wall round the sliding door (its frame: _build_door)
 	_slab(Vector3(cx - w / 2.0, 0, z1 - WALL), Vector3(cx - DOOR.x / 2.0 - 0.15, h, z1), wall)
@@ -360,15 +367,16 @@ func _build_holodeck() -> void:
 		m.material_override = gm
 		m.position = Vector3(cx, y, z1)
 		_add(m, HOLO_LAYER)
+	var pl := panel_at - Vector3(0, lv, 0)
 	# the panel: a dark slab on a stem, facing the door; the games as rows of glowing words
 	var dark := _mat(Color(0.03, 0.04, 0.04), 0.4, 0.3)
 	var from := get_child_count()
-	_slab(panel_at + Vector3(-0.06, 0, -0.06), panel_at + Vector3(0.06, 0.9, 0.06), dark, HOLO_LAYER)
-	var face := _slab(panel_at + Vector3(-0.8, 0.85, -0.04), panel_at + Vector3(0.8, 2.15, 0.04), dark, HOLO_LAYER)
+	_slab(pl + Vector3(-0.06, 0, -0.06), pl + Vector3(0.06, 0.9, 0.06), dark, HOLO_LAYER)
+	var face := _slab(pl + Vector3(-0.8, 0.85, -0.04), pl + Vector3(0.8, 2.15, 0.04), dark, HOLO_LAYER)
 	face.material_override = _mat(Color(0.02, 0.03, 0.025), 0.3, 0.2)
-	_label("THE HOLODECK", panel_at + Vector3(0, 2.0, 0.05), 0.0, 40, HOLO_LAYER, Color(0.3, 1.0, 0.5))
+	_label("THE HOLODECK", pl + Vector3(0, 2.0, 0.05), 0.0, 40, HOLO_LAYER, Color(0.3, 1.0, 0.5))
 	for i in GAMES.size():
-		rows.append(_label(GAMES[i][0], panel_at + Vector3(0, 1.75 - i * 0.18, 0.05), 0.0, 36, HOLO_LAYER, Color(0.5, 0.8, 0.6)))
+		rows.append(_label(GAMES[i][0], pl + Vector3(0, 1.75 - i * 0.18, 0.05), 0.0, 36, HOLO_LAYER, Color(0.5, 0.8, 0.6)))
 	for i in range(from, get_child_count()): panel_parts.append(get_child(i) as Node3D)
 
 
@@ -407,14 +415,23 @@ func _in_holo(p: Vector3) -> bool:
 	return p.z < z1 - 0.05 and absf(p.x - cx) < HOLO_REACH / 2.0 + 5.0 and p.z > z1 - HOLO_REACH - 5.0
 
 
+# This file's places, at their height (room4.gd up(): not the Tempest Zone's plain; main.gd: the feet's height).
+func owns(p: Vector3) -> bool:
+	return absf(p.y - lv) < 1.2 and (_in_corridor(p) or _in_polybius(p) or _in_holo(p))
+
+
+func floor_y(p: Vector3) -> float:
+	return lv if owns(p) else NAN
+
+
 func zone_at(p: Vector3) -> int:
-	if p.y > 1.2: return -1
+	if absf(p.y - lv) > 1.2: return -1
 	if _in_corridor(p) or _in_polybius(p) or _in_holo(p): return HOLO
 	return -1
 
 
 func allowed(p: Vector3) -> bool:
-	if p.y > 1.2: return false
+	if absf(p.y - lv) > 1.2: return false
 	var hw: float = room7.COR.x / 2.0 - 0.35
 	if absf(p.x - cx) < hw and p.z > z1 + 0.35 and p.z < z0 + 0.5: return true                       # the corridor
 	if absf(p.x - cx) < DOOR.x / 2.0 - 0.3 and absf(p.z - (z1 - WALL / 2.0)) < 0.5 and door_k > 0.8: return true   # the door
@@ -565,7 +582,7 @@ func update(delta: float, p: Vector3, pad: Array, zone: int, fade: float) -> voi
 		g.update(delta, g_on, pad)
 		var v: MeshInstance3D = round_vol[id]
 		v.visible = g_on or g.lit > 0.0
-		if v.visible: v.position = main.camera.global_position
+		if v.visible: v.position = main.camera.global_position - Vector3(0, lv, 0)
 		round_lit = maxf(round_lit, g.lit)
 	var rs_on: bool = loaded >= 0 and GAMES[loaded][1] == "rescue" and inside
 	if rs_on and rescue.asleep: rescue.wake()
@@ -582,7 +599,7 @@ func update(delta: float, p: Vector3, pad: Array, zone: int, fade: float) -> voi
 	rescue_lit = move_toward(rescue_lit, 1.0 if rs_on and rescue.taken > 0 else 0.0, delta / 1.2)
 	rescue_mat.set_shader_parameter("lit", rescue_lit)
 	rescue_vol.visible = rescue_lit > 0.0
-	if rescue_vol.visible: rescue_vol.position = main.camera.global_position
+	if rescue_vol.visible: rescue_vol.position = main.camera.global_position - Vector3(0, lv, 0)
 	# the grid dims under a game
 	var g := 1.0 - maxf(rescue_lit, maxf(gridrunner.lit, round_lit) * 0.97)   # (a game in play: the grid a hint, 3%)
 	for i in grid_mats.size(): grid_mats[i].set_shader_parameter("lit", g * (1.0 if i == 0 else 0.45))
@@ -598,7 +615,7 @@ func update(delta: float, p: Vector3, pad: Array, zone: int, fade: float) -> voi
 func _portals() -> void:
 	var cam: Camera3D = main.camera
 	var c := cam.global_position
-	var now := visible and c.z < z1 - WALL / 2.0 and absf(c.x - cx) < HOLO_REACH + 10.0
+	var now := visible and c.z < z1 - WALL / 2.0 and absf(c.x - cx) < HOLO_REACH + 10.0 and c.y > lv - 1.5
 	if now != inside:
 		inside = now
 		if inside:
@@ -652,7 +669,7 @@ func _tests() -> void:
 	for n in 4:   # (tests: arcadeN - at frame 60 the visitor at the working cabinet N (0 Akka Arrh, 1 I, Robot, 2 Polybius, 3 Plazma Pong), playing it)
 		if main.tries.has("arcade%d" % n) and frames == 60:
 			var c = arcade.cabs[n]
-			main.player_pos = c.at + c.front() * 0.75
+			main.player_pos = c.at + c.front() * 0.75 + Vector3(0, lv, 0)
 			arcade.use(main.player_pos)
 			print("arcade: playing %s at frame %d" % [c.title, frames])
 		if main.tries.has("arcade%d" % n) and frames % 600 == 0: print(arcade.state_text())
@@ -663,7 +680,7 @@ func _tests() -> void:
 	for n in 3:   # (tests: arclookN - the arcade looked at: 0 from its middle to Akka / I, Robot, 1 the north row, 2 Polybius)
 		if main.tries.has("arclook%d" % n) and frames >= 30 and frames < 200:
 			var mz := (arcade.zs + arcade.zn) / 2.0
-			main.player_pos = [Vector3(arcade.x0 + 4.5, 0, mz), Vector3(arcade.x0 + 4.0, 0, mz - 1.0), Vector3(arcade.x0 + 3.2, 0, mz + 1.0)][n]
+			main.player_pos = [Vector3(arcade.x0 + 4.5, lv, mz), Vector3(arcade.x0 + 4.0, lv, mz - 1.0), Vector3(arcade.x0 + 3.2, lv, mz + 1.0)][n]
 			main.yaw = [-PI / 2.0, 0.25, -2.3][n]
 			main.pitch = -0.12
 	if main.tries.has("holopause"):   # (tests: a game loaded at 400, paused at 2600, walked to one side, resumed at 3600)
@@ -681,10 +698,10 @@ func _tests() -> void:
 		main.pitch = 0.25
 		print("holodeck: the look turned at frame %d" % frames)
 	if main.tries.has("holoback") and frames == 200:   # (tests: in the holodeck, looking back at the door)
-		main.player_pos = Vector3(cx + 2.5, 0, z1 - 7.0)
+		main.player_pos = Vector3(cx + 2.5, lv, z1 - 7.0)
 		main.yaw = main._yaw_to(main.player_pos, Vector3(cx, 0, z1))
 	if main.tries.has("doorlook") and frames == 200:   # (tests: in the corridor before the door, it open)
-		main.player_pos = Vector3(cx - 0.5, 0, z1 + 2.6)
+		main.player_pos = Vector3(cx - 0.5, lv, z1 + 2.6)
 		main.yaw = 0.0
 	for t in main.tries:
 		var s := str(t)

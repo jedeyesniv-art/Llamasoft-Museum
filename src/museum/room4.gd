@@ -29,13 +29,13 @@ const Rave := preload("res://zone_rave.gd")
 const ZonePanel := preload("res://zone_panel.gd")
 const ZoneTags := preload("res://zone_tags.gd")
 # ALL THE TEMPESTS (owner 2026-12-17): Tempest 2000 in the middle as it was; Tempest 3000 to the left (up from room5.gd's
-# T3K room) and Tempest 4000 to the right, each its machine on the plain and its own sign above (station.gd); TxK's
-# Vita on a plinth in the middle of the plain, on the way to the Jaguar (vita.gd). The dome is the VLM's; at Tempest
+# T3K room) and Tempest 4000 to the right, each its machine on the plain and its own sign above (station.gd). (TxK's
+# Vita went to the handhelds' table in the void, owner 2026-12-18: "legally not tempest lol".) The dome is the VLM's; at Tempest
 # 3000's station its cousin VLM2 takes it over.
 const SIDE_ANGLE := 80.0            # the side stations: this far round the dome's middle from Tempest 2000 (degrees;
 # owner 2026-12-17 - was 30 m either side, the lightsynths' hand-over too near): as far out as the Jaguar's TV, their
 # signs as far as its sign, both facing the middle
-const PLINTH_AHEAD := 22.0          # the Vita's plinth: this far from the stair top
+const MID_SPOT := 22.0              # a pool of the light show's light on the way to the Jaguar: this far from the stair top
 const T4K_APP := "688140"
 const LAYER := 8                    # render layer 4, as a mask (the bedroom is 3)
 const H := 2.4                      # the corridor's ceiling
@@ -137,7 +137,7 @@ var view := 0                       # (VIEWS)
 var backing: MeshInstance3D
 var backing_mat: ShaderMaterial
 var stations: Array = []            # station.gd: Tempest 3000 (left), Tempest 4000 (right)
-var plinth_top := Vector3.ZERO      # the Vita's place (vita.gd)
+var not_up: Callable                # (main.gd: the back half's own high places - the Tower's ramp, room8.gd - are not up here)
 var vlm2: Exhibit                   # THE DOME AT TEMPEST 3000 (owner 2026-12-17: "T3K could take over the dome with its VLM2
 var glow2: Array[MeshInstance3D] = []   # VLM-2's sky: its own picture over the dome, its middle overhead (vlm_glow.gdshader),
 var glow2_mats: Array[ShaderMaterial] = []   # and in the floor. FLAT (owner 2026-12-18: "remove the 3d effect from VLM2,
@@ -386,7 +386,7 @@ func _build() -> void:
 	# the light show, and the lightsynths' panel
 	rave = Rave.new()
 	add_child(rave)
-	rave.setup(Vector3(sx1 + DOME_AT, TOP, ez), LAYER, [Vector3(sx1 + 2.5, TOP, ez), Vector3(sx1 + PLINTH_AHEAD, TOP, ez), Vector3(tv_at.x - 1.2, TOP, ez - 0.5)])
+	rave.setup(Vector3(sx1 + DOME_AT, TOP, ez), LAYER, [Vector3(sx1 + 2.5, TOP, ez), Vector3(sx1 + MID_SPOT, TOP, ez), Vector3(tv_at.x - 1.2, TOP, ez - 0.5)])
 	var layer := CanvasLayer.new()
 	layer.layer = 5
 	add_child(layer)
@@ -719,7 +719,7 @@ func _cart(id: String, colour: Color) -> Node3D:
 	return n
 
 
-# The side stations (station.gd) and the Vita's plinth.
+# The side stations (station.gd).
 func _build_stations(ud: String, port: int) -> void:
 	var t3k := Exhibit.new("t3k", port + 4, ud.path_join("room4_t3k"))
 	t3k.program = "tempest/t3k.exe"
@@ -775,20 +775,6 @@ func _build_stations(ud: String, port: int) -> void:
 		glow2 = _glow(vlm2.picture, glow2_mats)
 		for g in glow2: g.visible = false
 		for m in glow2_mats: m.set_shader_parameter("contrast", 0.85)
-	# the Vita's plinth: on the way from the stairs to the Jaguar
-	var at := Vector3(sx1 + PLINTH_AHEAD, TOP, ez)
-	var col := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.32
-	cyl.bottom_radius = 0.38
-	cyl.height = 1.0
-	col.mesh = cyl
-	col.position = at + Vector3(0, 0.5, 0)
-	col.layers = LAYER
-	col.material_override = _mat(Color(0.07, 0.06, 0.08), 0.35)
-	add_child(col)
-	plinth_top = at + Vector3(0, 1.0, 0)
-	_spot(at + Vector3(-1.2, 4.5, 0.4), plinth_top, 0.6)
 
 
 func _steam_dir(folder: String, exe: String) -> String:
@@ -916,7 +902,7 @@ func on_stairs(p: Vector3) -> bool:
 
 # Up here: the rest of the museum is hidden, and only this is walked in.
 func up(p: Vector3) -> bool:
-	return p.y > 1.2
+	return p.y > 1.2 and not (not_up.is_valid() and not_up.call(p))
 
 
 func contains(p: Vector3) -> bool:
@@ -935,7 +921,6 @@ func allowed(p: Vector3) -> bool:
 	if p.x > open_x - 0.6 and p.x < sx1 and absf(p.z - ez) < W / 2.0 + 0.5: return false       # (the stairwell's opening)
 	if p.x > tv_at.x - 0.15 and p.x < tv_at.x + 0.9 and absf(p.z - ez) < 0.9: return false     # (the TV's table)
 	if Vector2(p.x - round_at.x, p.z - round_at.z).length() < 0.6: return false                 # (the round table)
-	if Vector2(p.x - plinth_top.x, p.z - plinth_top.z).length() < 0.65: return false             # (the Vita's plinth)
 	for st in stations:   # (a side station's machine: 1.4 m across, 0.7 deep, in its own turn - its front +z)
 		var q: Vector3 = st.rig.global_transform.affine_inverse() * p
 		if absf(q.x) < 0.95 and q.z > -0.95 and q.z < 0.25: return false

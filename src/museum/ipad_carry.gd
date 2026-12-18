@@ -1,12 +1,11 @@
-# THE iPAD BY THE SOFA (owner 2026-12-17: moved from Gridrunner Revolution's drum to Space Giraffe's room - "a side
-# table on the right of the room that has the iPad on it"): the iPad (ipad.gd, the museum's spike 4) lying on the
-# round side table at the sofa's right arm (room6.gd), its screen up; the room is dark, so the screen lights the
-# table softly (room6.gd's table lamp: on while it lies there). Sitting on the sofa, RB (I) takes it off the table;
-# standing, A (E, or a click) looking at it. Once picked up it is the visitor's for good (owner 2026-12-17: back on
-# the table was confusing): L3 / E, Y or B on the home screen put it in the pocket (the inventory, inventory.gd - a
-# small iPad in the screen's corner), RB brings it back into the hands wherever one is. Held in Space Giraffe's room,
-# Space Giraffe and Neon wait (room6.gd). Its own node, a child of main: drawn on room6.gd's ROOM_LAYER on its table
-# (seen from the catwalk only through the doorway), on layer 1 as well once picked up.
+# THE iPAD (owner 2026-12-18: on the handhelds' table on the void's landing, room6.gd, with the Pocket PC and the
+# Vita - "an area designed just for them"; before: on a side table by Space Giraffe's sofa, and Revolution's drum
+# before that): the iPad (ipad.gd, the museum's spike 4) lying on the table, its screen up, lighting its place
+# softly (room6.gd's table lamp: on while it lies there). A (E, or a click) looking at it picks it up. Once picked
+# up it is the visitor's for good (owner 2026-12-17: back on the table was confusing): L3 / E or B on the home screen
+# put it in the pocket (the inventory, inventory.gd - a small iPad in the screen's corner), RB brings it back into
+# the hands wherever one is. Held out in the void, the void goes cheap (room6.gd THE CHEAP VOID). Its own node, a
+# child of main: drawn on room6.gd's layers on its table, on layer 1 as well once picked up.
 extends Node3D
 
 const Ipad := preload("res://ipad.gd")
@@ -38,7 +37,7 @@ var was_b := false
 func setup(main_: Node, room6_: Node, root: String, ud: String, at: Vector3, yaw: float) -> void:
 	main = main_
 	room6 = room6_
-	room_layer = room6.ROOM_LAYER
+	room_layer = room6.VIS
 	add_child(hold)
 	ipad = Ipad.new()
 	hold.add_child(ipad)
@@ -68,7 +67,7 @@ func pose() -> Array:
 	return [eye, eye_yaw, -0.12]
 
 
-# Standing (not on the sofa), near its table and looking at it (within 12 degrees of the view's middle).
+# Standing near its table and looking at it (within 12 degrees of the view's middle).
 func _aimed(p: Vector3) -> bool:
 	if not on_table() or not room6.visible or room6.seated() or room6.busy(): return false
 	var e: Vector3 = p + Vector3(0, main.EYE, 0)
@@ -81,13 +80,6 @@ func _aimed(p: Vector3) -> bool:
 # A (E, a click) looking at it on its table: picked up.
 func use(p: Vector3, _yaw: float, _pitch: float) -> bool:
 	if not _aimed(p): return false
-	_pick_up()
-	return true
-
-
-# RB (I) on the sofa: off the table at one's side.
-func take_from_table() -> bool:
-	if not on_table() or not room6.seated(): return false
 	_pick_up()
 	return true
 
@@ -198,6 +190,7 @@ func update(delta: float, pad: Array, fade: float) -> void:
 func _playing_elsewhere() -> bool:
 	if main.play != main.Play.NONE: return true
 	if main.vita != null and main.vita.busy(): return true
+	if main.pocketpc != null and main.pocketpc.busy(): return true
 	for r in [main.room2, main.room3, main.room4, main.room5, main.room6, main.room7]:
 		if r != null and r.busy(): return true
 	return false
@@ -215,9 +208,11 @@ func _prompt() -> void:
 
 func _tests() -> void:
 	var tries: PackedStringArray = main.tries
-	if (tries.has("ipadup") or tries.has("ipadstow")) and frames == 400:   # (tests: sat on the sofa, the iPad off its table)
-		room6.sit()
-		print("ipadup: picked up %s" % str(take_from_table()))
+	if (tries.has("ipadup") or tries.has("ipadstow")) and frames == 400:   # (tests: stood at the handhelds' table, the iPad picked up)
+		main.player_pos = Vector3(rest.origin.x - 0.9, 0, rest.origin.z)
+		main.yaw = -PI / 2.0
+		main.pitch = atan2(rest.origin.y - main.EYE, 0.9)
+		print("ipadup: picked up %s" % str(use(main.player_pos, main.yaw, main.pitch)))
 	for v in range(1, VIEWS.size()):   # (tests: --x=ipadup,ipadviewN - R3 N times at 500; with ipadgameG game G started at 450)
 		if tries.has("ipadview%d" % v) and frames == 500:
 			for k in v: next_view()
@@ -227,11 +222,10 @@ func _tests() -> void:
 	if tries.has("ipaddown") and frames == 900:   # (tests: L3 at 900 - in the pocket, not on the table)
 		put_down()
 		print("ipaddown: held %s, in the pocket %s, on its table %s" % [str(held), str(stowed), str(on_table())])
-	# (tests: --x=ipadstow - picked up at 400, Y at 520: away; up from the sofa, walked to the door; Y at 760: in the hands there)
+	# (tests: --x=ipadstow - picked up at 400, Y at 520: away; walked onto the catwalk; Y at 760: in the hands there)
 	if tries.has("ipadstow"):
 		if frames == 520: print("ipadstow: away %s, held %s stowed %s" % [str(main.inventory.cycle()), str(held), str(stowed)])
-		if frames == 540: room6.left_click()
-		if frames > 560 and frames < 700: main.player_pos = Vector3(room6.cx + 0.8, 0, lerpf(room6._spot_z(1) - 1.0, room6.c1 + 1.0, float(frames - 560) / 140.0))
+		if frames > 560 and frames < 700: main.player_pos = Vector3(room6.cx, 0, lerpf(room6.c0 - 1.0, room6.c0 + 5.0, float(frames - 560) / 140.0))
 		if frames == 640: print("ipadstow: inventory %s at %s, %d carried, in the hands %d, shown %s; prompt '%s'" % [str(main.inventory.size), str(main.inventory.position), main.inventory.items.size(), main.inventory.current, str(main.inventory.is_visible_in_tree()), main.prompt.text])
 		if frames == 760: print("ipadstow: out %s, held %s stowed %s at %s" % [str(main.inventory.cycle()), str(held), str(stowed), str(main.player_pos)])
 

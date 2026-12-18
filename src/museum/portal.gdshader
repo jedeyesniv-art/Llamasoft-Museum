@@ -5,7 +5,9 @@ shader_type spatial;
 render_mode unshaded, cull_back, fog_disabled;
 
 uniform sampler2D view : source_color, filter_linear;
+uniform float live = 1.0;      // (room6.gd, the way back: 0 - not drawn from so far off: `rest`, the place's glow)
+uniform vec3 rest = vec3(0.0);
 
 void fragment() {
-	ALBEDO = texture(view, SCREEN_UV).rgb;
+	ALBEDO = mix(rest, texture(view, SCREEN_UV).rgb, live);
 }

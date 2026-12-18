@@ -1,55 +1,59 @@
-# THE CATWALK AND SPACE GIRAFFE (owner 2026-12-16): out of the Gridrunner++ room by its south door, a narrow catwalk
-# (railed: no falling) over a dark void where a dim Neon throbs; at its end a small, spare room - an Xbox 360 under a
-# 16:9 TV, Space Giraffe in its attract mode, a sofa and a cushion nearer the screen. Played (from the back of
-# the room by default; from the sofa or the cushion when one is there), Neon spills out of the screen over
-# the room's walls - the room small, Neon bigger - in Space Giraffe's colours of the moment; L3 and it's sucked back
-# into the TV (GROW seconds). Space Giraffe's own backgrounds are Neon: the room shows the one inside the other.
+# THE VOID (owner 2026-12-18, the back half rebuilt: "condense into two stronger sections"; it was a 30 m catwalk
+# from the Gridrunner++ room to Space Giraffe's room, owner 2026-12-16): the VLM2 tunnel (room5.gd) opens onto a
+# black void where Neon throbs all round, and the games of 2002 - 2014 stand in it on islands joined by railed
+# catwalks (no falling):
+#   THE LANDING        the handhelds' table - the Pocket PC (Deflex, Hover Bovver 2, Gridrunner++: pocketpc.gd), the
+#                      iPad (the Minotaur Project's nine: ipad_carry.gd), the Vita (TxK: vita.gd) - each picked up
+#                      there and carried from then on; "Between the consoles" boards and the NUON player beside it.
+#   THE LIVING ROOM    south down a catwalk: Space Giraffe's room without its walls - the Xbox 360 under a 16:9 TV, the
+#                      armchair, a cushion nearer the screen - Neon its wallpaper, as it was the 360's.
+#   THE FAR SHORE      east from the living room down a second catwalk: Gridrunner Revolution before its curved video
+#                      wall (room7.gd), and through it the Tower.
+# Space Giraffe is the Steam game (app 27800) and our helper's museum mode (src/tempest/sg/d3d9_proxy.cpp, SG_MUSEUM).
+# IT STARTS ONLY WHEN PLAYED (as the Tempest Zone's games): till then the TV plays its film (Museum\loops\
+# space_giraffe.ogv); A starts it (Steam: a few seconds), and it is played once its pictures come; it stops when the
+# living room is left. A scripted run (--quit-after) starts it only with --x=sg (a Steam game on the owner's screen:
+# ask first). Played, Neon spills out of the screen all round - Space Giraffe's colours of the moment; L3 and it's
+# sucked back into the TV (GROW seconds).
 #
-# One Neon (neon.exe --neon_cloud, neon_cloud.gd): the void's (behind the walls, dark, tinted, throbbing) and the
-# played one (round the visitor's eye, over the walls) are the same program, moved. Neon listens to the PC: played,
-# it hears Space Giraffe.
-# THE SOFA (owner 2026-12-17): a three-seater; A beside it sits on it (free look, the left stick's click up again).
-# Sitting: A plays Space Giraffe from it, RB (I) takes the iPad off the side table at its right arm (ipad_carry.gd:
-# its screen lights the table softly in the dark), LB the Vita if carried. Once picked up the iPad is the
-# visitor's: never back on the table.
-# A HANDHELD IN THE HANDS HERE (owner 2026-12-17: "TouchHLE, Neon and SG in the same space is too heavy"): no Neon
-# out of it, and Space Giraffe and Neon wait - their ticks held back, so their programs stop where they are (each
-# waits for its next tick: free, and back at once) - while the TV plays a film of Space Giraffe's attract mode
-# (Museum\loops\space_giraffe.ogv: --x=sg,sgfilm makes its frames, tools/museum/film_sg.ps1 the film; until it is
-# made, Space Giraffe's last picture stays on the TV).
-# THE VOID'S MUSIC (owner 2026-12-17): TxK's menu theme (the TxK PC beta's TAM.ogg) on the catwalk and in the room,
-# a little reverb; Neon hears the PC, so it moves to it. Quiet while anything is played here (its own sound).
-# Space Giraffe: the Steam game (app 27800) and our helper's museum mode (src/tempest/sg/d3d9_proxy.cpp, SG_MUSEUM):
-# started by Steam, the link's port left beside it (exhibit.gd steam_app / port_file). A scripted run (--quit-after)
-# starts it only with --x=sg (a Steam game on the owner's screen: ask first).
+# One Neon (neon.exe --neon_cloud, neon_cloud.gd): the void's (dark, tinted, throbbing) and the played one (round the
+# visitor's eye) are the same program, moved. Neon listens to the PC: played, it hears Space Giraffe.
+# WHAT IS DRAWN: east of the tunnel's door the visitor's camera draws render layer 11 alone (CAT_LAYER: the void, the
+# far shore, the Tower - everything out here is on it), so nothing else of the museum shows in the dark; the way back
+# into the tunnel is a portal in its door (a second camera, room5.gd's layer), drawn only from near it.
+# A HANDHELD IN THE HANDS OUT HERE (owner 2026-12-17: "TouchHLE, Neon and SG in the same space is too heavy";
+# 2026-12-18: "we need to ensure we can run our handhelds in this environment"): THE CHEAP VOID - Neon ticked one
+# frame in four and only its newest HAND_SHOWN frames drawn, none behind; Space Giraffe held (its film on the TV
+# stops too); room7.gd's wall film paused. All back at once when the handheld goes away.
+# THE VOID'S MUSIC (owner 2026-12-17): TxK's menu theme (the TxK PC beta's TAM.ogg), a little reverb; Neon hears the
+# PC, so it moves to it. Quiet while anything is played here (its own sound).
+# Tests: --x=warp15 (the landing), warp16 (the living room), warp20 (its armchair), voidwalk, neonpad, neonfront,
+# nomusic, noneon, sofa, sg, sgplay, neonplay, allard.
 extends Node3D
 
 const Exhibit := preload("res://exhibit.gd")
 const NeonCloud := preload("res://neon_cloud.gd")
+const Look := preload("res://look.gd")
 
 const LAYER := 16                     # render layer 5, as a mask (room5.gd's)
-# The room itself (its walls, its things, its lamps' reach): render layer 10. From the catwalk the visitor's camera
-# leaves it out and sees it only through the doorway, drawn there by a second camera (owner 2026-12-16: "can we not
-# render the outside of the room, so we only see the door in, floating in space").
-const ROOM_LAYER := 512
-# THE CATWALK ALONE (owner 2026-12-17: "behind us is exposed backstage elements ... a pure black environment apart from
-# Neon"): its deck, rails, door frames, both portals and Neon on render layer 11 too; out on the catwalk the visitor's
-# camera draws that layer only, and the way back - the Gridrunner++ room's door - is a portal as the room's is.
-const CAT_LAYER := 1024
-const CLOUD_LAYER := 2048             # Neon (render layer 12): not in the way back's portal (it drew the cloud again)
+const ROOM_LAYER := 512               # render layer 10: the back half's own (the lamps' reach)
+const CAT_LAYER := 1024               # render layer 11: all that is drawn out here (WHAT IS DRAWN)
+const CLOUD_LAYER := 2048             # Neon (render layer 12)
+const VIS := ROOM_LAYER | CAT_LAYER   # what everything here is drawn on
 # ALL ROUND (owner 2026-12-17: "can this be 360?"): the void's Neon drawn again turned about its eye (neon_cloud.gd
 # turns) - behind only (owner, later that day: four was overkill - "just have front and back")
 const VOID_TURNS: Array[float] = [PI]
-const NEON := 7                       # main.gd's Zone value: the catwalk and the Space Giraffe room
-const GRID := 6                       # (room5.gd's Gridrunner++ room: its door looks out over the void)
+const NEON := 7                       # main.gd's Zone value: the void
+const TUBE := 4                       # (room5.gd's tunnel: its door looks out over the void)
+const REV := 8                        # (room7.gd's part: the far shore, the Tower)
 const WALL := 0.2
 const DOOR := Vector2(1.4, 2.2)
-const SIDE_DOOR := 3.0                # the side door to Gridrunner Revolution (room7.gd): this far in from the north wall
-const REV := 8                        # (main.gd's Zone: room7.gd's part - the room stays seen from it, through the door)
-const CAT_L := 30.0                   # the catwalk: long, wide, its rails' height
+const SIDE_DOOR := 3.0                # the catwalk east to the far shore: this far in from the living room's north edge
+const SHORE_GAP := 7.0                # ... and this long
+const CAT_L := 14.0                   # the catwalk from the landing to the living room: long, wide, its rails' height
 const CAT_W := 1.6
 const RAIL_H := 1.05
-const ROOM := Vector3(5.0, 3.0, 9.0)  # the Space Giraffe room: across (x), high, along (z)
+const ROOM := Vector3(5.0, 3.0, 9.0)  # the living room's island: across (x), (its Neon-free height), along (z)
 const TV := Vector2(1.5625, 0.87890625)   # 16:9 (~71"; owner 2026-12-16: 25% bigger, and 2026-12-17 25% again)
 const TV_Y := 1.05                    # the glass's middle
 # where one plays from: [its name, metres back from the glass, the eye's height] (owner 2026-12-16: the sofa 30%
@@ -63,21 +67,29 @@ const GROW := 2.5                     # seconds: Neon out of the screen, and bac
 const VOID_SEAT := 22.0               # metres: the void's Neon from its eye (the catwalk's middle)
 const PLAY_SEAT := 14.0               # ... the played one's, from the visitor's eye
 const VOID_BRIGHT := 0.55
-const NEON_PLAY_SHOWN := 4              # the cloud's frames drawn while Space Giraffe is played (else 8)
-const PLAY_BRIGHT := 0.3                # (over the walls every layer adds: 1.0 blew out to magenta and white)
+const NEON_PLAY_SHOWN := 4            # the cloud's frames drawn while Space Giraffe is played (else 8)
+const HAND_SHOWN := 3                 # ... and with a handheld in the hands (THE CHEAP VOID)
+const HAND_EVERY := 4                 # ... Neon ticked one frame in this many
+const PLAY_BRIGHT := 0.3              # (over the walls every layer adds: 1.0 blew out to magenta and white)
 const SG_APP := "27800"
-# The sofa (round SPOTS[1]: the eye over its seat, a little before the back cushions) and the side table at its right
-# arm (-x: the right, facing the TV), the iPad on it (ipad_carry.gd).
-# (owner 2026-12-17: "the new sofa model is to replace the current sofa ... I like the single seater in the room. Make
-# it 30% bigger": the armchair model in the sofa's place - these its size; the block-out sofa only if it is missing)
+# The armchair (round SPOTS[1]: the eye over its seat) and the side table at its right arm (-x: the right, facing
+# the TV). (owner 2026-12-17: "the new sofa model is to replace the current sofa ... I like the single seater in the
+# room. Make it 30% bigger": these its size; the block-out sofa only if it is missing)
 const SOFA_HALF := 0.6                # the armchair's half width (CHAIR_W / 2)
 const SOFA_BACK := 0.55               # its back's back: this far behind the eye (z)
 const SOFA_FRONT := 0.72              # its seat's front: this far before the eye
 const TABLE_X := 0.95                 # the side table's middle: this far right of the room's middle (by the chair's arm)
 const TABLE_R := 0.25
 const TABLE_TOP := 0.565
-const TABLE_GLOW := 0.35              # the iPad's screen's light on its table (in the dark room)
+# THE HANDHELDS' TABLE on the landing: straight ahead out of the tunnel, along z; the three lie on it left to right
+# as they came - the Pocket PC (2002), the iPad (2011), the Vita (2014).
+const HAND_TABLE := Vector3(0.7, 0.92, 2.8)   # across (x), its top's height, along (z)
+const HAND_AHEAD := 1.9               # its middle: this far east of the landing's
+const HAND_PLACES := [-0.9, 0.0, 0.9] # each one's place along it (z from its middle)
+const HAND_NAMES := ["POCKET PC  2002\nDeflex, Hover Bovver 2,\nGridrunner++", "iPAD  2011\nThe Minotaur Project", "PLAYSTATION VITA  2014\nTxK"]
+const TABLE_GLOW := 0.35              # the iPad's screen's light on its table
 const HOME_COLOUR := Color(0.55, 0.7, 1.0)   # (iOS's blue: the home screen's light)
+const BACK_NEAR := 14.0               # the way back's portal is drawn only within this of the tunnel's door (else its glow)
 const SG_FILM := "Museum/loops/space_giraffe.ogv"
 const SG_FILM_FRAMES := 900           # (--x=sgfilm: this many of Space Giraffe's pictures, every 2nd: 30 s at 30 a second)
 const MUSIC := "Tempest/TxK VR Demo/Assets/sounds/tracks/cleaned/TAM.ogg"   # TxK's menu theme
@@ -89,20 +101,36 @@ const MUSIC_REVERB := 0.12            # (the reverb's wet level: a tiny bit)
 const FLASH_PICTURE := "Media/literals/default/lit_13.jpg"
 const FLASH_SECONDS := 0.07
 const FLASH_AGAIN := 30.0             # (not again for this long)
+# The landing's boards (owner 2026-12-16: "a section about the Pocket PC and Llamasoft's struggles in this period";
+# they were in the Gridrunner++ room). The words: from the collection's own notes (catalogue.cpp, NOTES.md) - to be
+# the owner's.
+const BETWEEN_TITLE := "BETWEEN THE CONSOLES   2000 - 2014"
+const BETWEEN := [
+	["NUON, 2000", "VM Labs' NUON chip went inside DVD players. Llamasoft made two things for it: VLM-2, the light synth that played along with your CDs - the tunnel you came through - and Tempest 3000. Few games were ever made for it."],
+	["THE POCKET PC, 2002", "Then a handheld: a 240 x 320 colour screen in your pocket. Jeff wrote a thin layer for it, the Llamasoft Virtual Machine, and Deflex and Hover Bovver 2: Grand Theft Flymo on top of it. Gridrunner++, on the same framework, was too slow for it and was finished for the PC alone - here it runs on one anyway, and opens out to Frogacuda's widescreen when played."],
+	["IN YOUR HANDS", "Llamasoft kept coming back to the machine you hold: the iPad's Minotaur Project (2011, nine games) and TxK on the PlayStation Vita (2014). All three are on the table. Pick them up - they are yours to carry for the rest of the museum."],
+]
 
 var main: Node
+var room5: Node
 var root := ""
-var cx := 0.0                         # the catwalk's middle (x; the room's too)
-var c0 := 0.0                         # the catwalk's start (z: the Gridrunner++ room's south wall's outside)
-var c1 := 0.0                         # its end: the Space Giraffe room's north wall
-var s1 := 0.0                         # the room's south wall (the TV's)
-var side_z := 0.0                     # the side door's middle (z; in the east wall)
+var ez := 0.0                         # the landing's middle (z; room5.gd's line)
+var cx := 0.0                         # the landing's middle (x) - the catwalk's and the living room's too
+var c0 := 0.0                         # the catwalk's start (z: the landing's south edge)
+var c1 := 0.0                         # its end: the living room's north edge
+var s1 := 0.0                         # the living room's south edge (the TV's)
+var side_z := 0.0                     # the catwalk east: its middle (z)
+var east_x := 0.0                     # ... its start (the living room's east edge),
+var shore_x := 0.0                    # ... its end: the far shore (room7.gd's hall starts here)
+var door_x := 0.0                     # the tunnel's door's outside (x): east of it is out here
 var tv_at := Vector3.ZERO
 var tv_mat: StandardMaterial3D
 var sg: Exhibit
 var sg_ok := false
 var sg_missing := ""
 var sg_allowed := true
+var sg_want := false                  # asked for (A): started, on while the visitor stays in the living room
+var play_wait := false                # ... and played once its pictures come
 var neon: Exhibit
 var neon_ok := false
 var cloud: NeonCloud
@@ -110,7 +138,7 @@ var pivot: Node3D                     # the cloud's: at the TV when played (it g
 var placed_play := false
 var played := false
 var spot := 0
-var neon_odd := false
+var neon_n := 0
 var stand_at := Vector3.ZERO
 var stand_yaw := 0.0
 var grow := 0.0                       # 0: Neon in the screen; 1: all round
@@ -127,10 +155,12 @@ var flash_until := -1.0
 var flash_next := 0.0
 var was_in_room := false
 var last_p := Vector3.ZERO
-var back_vp: SubViewport              # the way back: the Gridrunner++ room through its door, from the catwalk
+var back_vp: SubViewport              # the way back: the tunnel through its door, from out here
 var back_cam: Camera3D
 var back_quad: MeshInstance3D
-var cam_mode := -1                    # the visitor's camera: 0 in the room, 1 outside it, 2 out on the catwalk
+var back_mat: ShaderMaterial
+var back_k := 0.0                     # the portal's picture, 0 (its glow alone) .. 1
+var cam_mode := -1                    # the visitor's camera: 0 as main made it, 2 out here (CAT_LAYER alone)
 var full_mask := -1                   # its layers as main made them
 # NEON'S OWN CONTROLS (owner 2026-12-17: "on the catwalk ... with X the ability to use Neon's own controls, returning
 # to our pad with L3"): the whole pad Neon's but L3; the view held where it was; Neon in its own colours.
@@ -139,23 +169,30 @@ var neon_eye: Array = []
 var own_k := 0.0                      # Neon's own colours, 0..1
 var sitting := false                  # on the sofa
 var sat_from := Vector3.ZERO          # (where one stood: back there when up)
-var hand := false                     # a handheld (the iPad, the Vita) in the hands here: Space Giraffe and Neon wait
+var hand := false                     # a handheld (the Pocket PC, the iPad, the Vita) in the hands out here: THE CHEAP VOID
+var hand_was := false
 var sg_film: VideoStreamPlayer
 var film_saved := 0                   # (--x=sgfilm: frames saved)
 var film_last := -1
 var music: AudioStreamPlayer
 var music_k := 0.0
 var table_glow: OmniLight3D
+var solid: Array[Rect2] = []          # the landing's things (x, z): not walked through
 
 
-func setup(main_: Node, room5: Node, ud: String, port: int) -> void:
+func setup(main_: Node, room5_: Node, ud: String, port: int) -> void:
 	main = main_
+	room5 = room5_
 	root = ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
-	cx = room5.g0 + room5.CATWALK_DOOR
-	c0 = room5.ez + room5.ROOM_G.z / 2.0 + WALL
+	ez = room5.ez
+	cx = room5.void_x
+	door_x = room5.tx1 + WALL
+	c0 = ez + room5.ISLAND / 2.0
 	c1 = c0 + CAT_L
 	s1 = c1 + WALL + ROOM.z
 	side_z = c1 + WALL + SIDE_DOOR
+	east_x = cx + ROOM.x / 2.0 + WALL
+	shore_x = east_x + SHORE_GAP
 	tv_at = Vector3(cx, TV_Y, s1 - 0.36)
 	neon = Exhibit.new("neon", port, ud.path_join("room6_neon"))
 	neon.program = "lightsynth/neon/neon.exe"
@@ -314,7 +351,7 @@ func _slab(a: Vector3, b: Vector3, mat: Material) -> MeshInstance3D:
 	mi.mesh = mesh
 	mi.material_override = mat
 	mi.position = (a + b) / 2.0
-	mi.layers = LAYER
+	mi.layers = VIS
 	add_child(mi)
 	return mi
 
@@ -326,175 +363,216 @@ func _lamp(pos: Vector3, colour: Color, energy: float, reach: float) -> OmniLigh
 	o.light_energy = energy
 	o.omni_range = reach
 	o.omni_attenuation = 1.3
-	o.light_cull_mask = LAYER
+	o.light_cull_mask = LAYER | VIS
+	o.layers = VIS
 	add_child(o)
 	return o
 
 
+func _label(text: String, at: Vector3, yaw: float, size := 48) -> Label3D:
+	var l := Label3D.new()
+	l.text = text
+	l.font_size = size
+	l.pixel_size = 0.004
+	l.modulate = Color(0.85, 0.85, 0.95)
+	l.position = at
+	l.rotation.y = yaw
+	l.layers = VIS
+	add_child(l)
+	return l
+
+
 func _build() -> void:
-	var cat_from := get_child_count()
-	_build_catwalk()
-	_cat_layer(cat_from)
-	var before := get_child_count()
+	var from := get_child_count()
+	_build_landing()
+	_catwalk(Vector3(cx, 0, c0), Vector3(cx, 0, c1))
 	_build_room()
-	for i in range(before, get_child_count()):   # (the room's own: its layer; its lamps reach it)
-		var n := get_child(i)
-		if n is VisualInstance3D and not n is Light3D: (n as VisualInstance3D).layers = ROOM_LAYER
-		if n is Light3D: (n as Light3D).light_cull_mask = LAYER | ROOM_LAYER
-	var portal_from := get_child_count()
+	_catwalk(Vector3(east_x, 0, side_z), Vector3(shore_x, 0, side_z))
+	for i in range(from, get_child_count()): _on_layers(get_child(i))   # (the models' meshes, the lamps: out here's layers)
 	_build_portal()
-	_cat_layer(portal_from)
 
 
-# What was made from child `from` on: on the catwalk's layer too.
-func _cat_layer(from: int) -> void:
-	for i in range(from, get_child_count()):
-		var n := get_child(i)
-		if n is VisualInstance3D and not n is Light3D: (n as VisualInstance3D).layers |= CAT_LAYER
+# Everything under n drawn on the void's layers; its lamps reach them.
+func _on_layers(n: Node) -> void:
+	if n is VisualInstance3D and not n is Light3D: (n as VisualInstance3D).layers = VIS
+	if n is Light3D:   # (a light has layers too: one not on the camera's is not there for it)
+		(n as Light3D).light_cull_mask = LAYER | VIS
+		(n as Light3D).layers = VIS
+	for c in n.get_children(): _on_layers(c)
 
 
-var portal_vp: SubViewport
-var portal_cam: Camera3D
-var portal_quad: MeshInstance3D
-var outside := true                   # the visitor's eye on the catwalk's side of the doorway
+# An island's deck from a to b (x, z; y its top), a faint glowing line round its edge.
+func _island(a: Vector3, b: Vector3) -> void:
+	_slab(Vector3(a.x, -0.12, a.z), Vector3(b.x, 0, b.z), _mat(Color(0.05, 0.05, 0.07), 0.35, 0.6))
+	var edge := _glow(Color(0.22, 0.1, 0.4))
+	_slab(Vector3(a.x, 0, a.z), Vector3(b.x, 0.012, a.z + 0.04), edge)
+	_slab(Vector3(a.x, 0, b.z - 0.04), Vector3(b.x, 0.012, b.z), edge)
+	_slab(Vector3(a.x, 0, a.z), Vector3(a.x + 0.04, 0.012, b.z), edge)
+	_slab(Vector3(b.x - 0.04, 0, a.z), Vector3(b.x, 0.012, b.z), edge)
 
 
-# The doorway's frame (always seen) and the portal: a quad filling the doorway, its picture the second camera's.
-func _build_portal() -> void:
-	var trim := _glow(Color(0.22, 0.1, 0.4))   # (the catwalk's edges' glow: the door hangs lit in the void)
+# A catwalk from a to b (along x or along z): a deck over nothing, its edges a faint glow, a rail each side (posts, two bars).
+func _catwalk(a: Vector3, b: Vector3) -> void:
+	var deck := _mat(Color(0.05, 0.05, 0.07), 0.35, 0.6)
+	var rail := _mat(Color(0.12, 0.12, 0.15), 0.3, 0.8)
+	var edge := _glow(Color(0.22, 0.1, 0.4))
+	var hw := CAT_W / 2.0
+	var along_x := absf(b.x - a.x) > absf(b.z - a.z)
+	var length := absf(b.x - a.x) if along_x else absf(b.z - a.z)
+	# (built along z from the origin, then turned and moved: one piece of code for both ways)
+	var hold := Node3D.new()
+	add_child(hold)
+	var piece := func(p: Vector3, q: Vector3, mat: Material) -> void:
+		var mi := _slab(p, q, mat)
+		mi.reparent(hold, false)
+	piece.call(Vector3(-hw, -0.12, 0), Vector3(hw, 0, length), deck)
+	for side in [-1.0, 1.0]:
+		var x: float = side * hw
+		piece.call(Vector3(x - 0.02, 0.0, 0), Vector3(x + 0.02, 0.012, length), edge)
+		piece.call(Vector3(x - 0.025, RAIL_H - 0.04, 0), Vector3(x + 0.025, RAIL_H, length), rail)     # (the bar)
+		piece.call(Vector3(x - 0.015, 0.5, 0), Vector3(x + 0.015, 0.53, length), rail)               # (a lower one)
+		var n := maxi(1, int(length / 2.0))
+		for i in n + 1:
+			var z := 0.1 + (length - 0.2) * float(i) / float(n)
+			piece.call(Vector3(x - 0.025, 0, z - 0.025), Vector3(x + 0.025, RAIL_H, z + 0.025), rail)
+	hold.position = Vector3(minf(a.x, b.x), 0, a.z) if along_x else Vector3(a.x, 0, minf(a.z, b.z))
+	if along_x: hold.rotation.y = PI / 2.0   # (its +z along +x)
+
+
+# THE LANDING: an island at the tunnel's mouth - the handhelds' table straight ahead under a lamp of its own, the
+# boards and the NUON player along its north edge.
+func _build_landing() -> void:
+	var h: float = room5.ISLAND / 2.0
+	_island(Vector3(cx - h, 0, ez - h), Vector3(cx + h, 0, ez + h))
+	# the tunnel's door from out here: a frame of the void's glow (its opening: the portal, _build_portal)
+	var trim := _glow(Color(0.22, 0.1, 0.4))
 	var fw := 0.06
-	var z := c1 - 0.02
-	_slab(Vector3(cx - DOOR.x / 2.0 - fw, 0, z - 0.03), Vector3(cx - DOOR.x / 2.0, DOOR.y + fw, c1 + WALL), trim)
-	_slab(Vector3(cx + DOOR.x / 2.0, 0, z - 0.03), Vector3(cx + DOOR.x / 2.0 + fw, DOOR.y + fw, c1 + WALL), trim)
-	_slab(Vector3(cx - DOOR.x / 2.0 - fw, DOOR.y, z - 0.03), Vector3(cx + DOOR.x / 2.0 + fw, DOOR.y + fw, c1 + WALL), trim)
-	portal_vp = SubViewport.new()
-	portal_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	portal_vp.size = Vector2i(640, 360)
-	add_child(portal_vp)
-	portal_cam = Camera3D.new()
-	portal_cam.cull_mask = ROOM_LAYER
-	var env: Environment = main.env.duplicate() if main.env != null else Environment.new()
-	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR   # (tone-mapped once, by the visitor's camera)
-	env.glow_enabled = false
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0, 0, 0)
-	portal_cam.environment = env
-	portal_vp.add_child(portal_cam)
-	portal_quad = MeshInstance3D.new()
-	var q := QuadMesh.new()
-	q.size = DOOR
-	portal_quad.mesh = q
-	portal_quad.position = Vector3(cx, DOOR.y / 2.0, c1 - 0.001)
-	portal_quad.rotation.y = PI   # (facing the catwalk)
-	portal_quad.layers = LAYER
-	var m := ShaderMaterial.new()
-	m.shader = load("res://portal.gdshader")
-	m.set_shader_parameter("view", portal_vp.get_texture())
-	portal_quad.material_override = m
-	add_child(portal_quad)
-	# the way back: the Gridrunner++ room's door, framed as this one is, the room through it by a camera of its own
-	var zb := c0 + 0.02
-	_slab(Vector3(cx - DOOR.x / 2.0 - fw, 0, zb - 0.02), Vector3(cx - DOOR.x / 2.0, DOOR.y + fw, zb + 0.03), trim)
-	_slab(Vector3(cx + DOOR.x / 2.0, 0, zb - 0.02), Vector3(cx + DOOR.x / 2.0 + fw, DOOR.y + fw, zb + 0.03), trim)
-	_slab(Vector3(cx - DOOR.x / 2.0 - fw, DOOR.y, zb - 0.02), Vector3(cx + DOOR.x / 2.0 + fw, DOOR.y + fw, zb + 0.03), trim)
+	_slab(Vector3(door_x, 0, ez - DOOR.x / 2.0 - fw), Vector3(door_x + 0.03, DOOR.y + fw, ez - DOOR.x / 2.0), trim)
+	_slab(Vector3(door_x, 0, ez + DOOR.x / 2.0), Vector3(door_x + 0.03, DOOR.y + fw, ez + DOOR.x / 2.0 + fw), trim)
+	_slab(Vector3(door_x, DOOR.y, ez - DOOR.x / 2.0 - fw), Vector3(door_x + 0.03, DOOR.y + fw, ez + DOOR.x / 2.0 + fw), trim)
+	# the handhelds' table: a dark slab on two legs, a felt runner, a caption before each place
+	var tx := cx + HAND_AHEAD
+	var hz := HAND_TABLE.z / 2.0
+	var hx := HAND_TABLE.x / 2.0
+	var top := HAND_TABLE.y
+	var steel := Look.paint(Color(0.2, 0.2, 0.23), 0.4, 0.6)
+	_slab(Vector3(tx - hx, top - 0.05, ez - hz), Vector3(tx + hx, top - 0.004, ez + hz), steel)
+	_slab(Vector3(tx - hx + 0.04, top - 0.004, ez - hz + 0.04), Vector3(tx + hx - 0.04, top, ez + hz - 0.04), _mat(Color(0.3, 0.16, 0.45), 0.95))
+	for s in [-1.0, 1.0]:
+		_slab(Vector3(tx - 0.2, 0, ez + s * (hz - 0.25) - 0.03), Vector3(tx + 0.2, top - 0.05, ez + s * (hz - 0.25) + 0.03), steel)
+	for i in HAND_PLACES.size():
+		var l := _label(HAND_NAMES[i], Vector3(tx - hx - 0.012, top - 0.2, ez + float(HAND_PLACES[i])), -PI / 2.0, 22)
+		l.pixel_size = 0.0016
+		l.modulate = Color(0.8, 0.75, 1.0)
+	var title := _label("IN YOUR HANDS", Vector3(tx + hx, 2.35, ez), -PI / 2.0, 72)
+	title.modulate = Color(0.75, 0.6, 1.0)
+	Look.spot(self, Vector3(tx - 0.6, 3.4, ez), Vector3(tx, top, ez), Color(1.0, 0.92, 0.82), 7.0, 6.0, 38.0, LAYER | VIS)
+	Look.omni(self, Vector3(cx - 1.0, 3.2, ez + 0.5), Color(0.6, 0.55, 1.0), 0.9, 8.0, LAYER | VIS, false)   # (the landing itself: its deck, the boards' feet)
+	table_glow = _lamp(table_at(1) + Vector3(0, 0.12, 0), HOME_COLOUR, 0.0, 1.4)
+	solid.append(Rect2(tx - hx, ez - hz, HAND_TABLE.x, HAND_TABLE.z))
+	# the boards along the north edge (facing the landing), a lamp over each; the NUON player on a plinth by the first
+	var board := _mat(Color(0.3, 0.31, 0.34), 0.8)
+	var bz := ez - h + 0.25
+	var n := BETWEEN.size()
+	var heading := _label(BETWEEN_TITLE, Vector3(cx, 2.62, bz + 0.03), 0.0, 44)
+	heading.modulate = Color(0.85, 0.88, 0.95)
+	for i in n:
+		var x := cx + (i - (n - 1) / 2.0) * 2.1
+		_slab(Vector3(x - 0.9, 0.9, bz - 0.04), Vector3(x + 0.9, 2.35, bz), board)
+		for s in [-0.75, 0.75]: _slab(Vector3(x + s - 0.03, 0, bz - 0.05), Vector3(x + s + 0.03, 0.9, bz - 0.01), steel)
+		var head := _label(BETWEEN[i][0], Vector3(x, 2.18, bz + 0.012), 0.0, 30)
+		head.modulate = Color(0.6, 0.95, 0.7)
+		var body := _label(BETWEEN[i][1], Vector3(x - 0.8, 2.02, bz + 0.012), 0.0, 22)   # (a wrapped Label3D: its box starts at its position)
+		body.width = 640
+		body.autowrap_mode = TextServer.AUTOWRAP_WORD
+		body.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		body.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		body.pixel_size = 0.0025
+		body.modulate = Color(0.85, 0.85, 0.88)
+		var spot_l := _lamp(Vector3(x, 2.9, bz + 0.9), Color(0.95, 0.95, 1.0), 0.7, 2.8)
+		spot_l.omni_attenuation = 1.6
+	solid.append(Rect2(cx - h, ez - h, room5.ISLAND, 0.55))
+	var at := Vector3(cx - h + 0.75, 0, ez - h + 1.35)   # (the NUON player: a DVD player on a plinth)
+	_slab(at + Vector3(-0.3, 0, -0.3), at + Vector3(0.3, 1.0, 0.3), _mat(Color(0.2, 0.2, 0.22), 0.6))
+	_slab(at + Vector3(-0.22, 1.0, -0.15), at + Vector3(0.22, 1.07, 0.15), _mat(Color(0.05, 0.05, 0.06), 0.4))
+	_slab(at + Vector3(0.05, 1.03, 0.15), at + Vector3(0.17, 1.05, 0.152), _glow(Color(0.2, 0.6, 1.0)))
+	_label("NUON DVD PLAYER", at + Vector3(0, 0.9, 0.305), 0.0, 20).modulate = Color(0.7, 0.7, 0.75)
+	solid.append(Rect2(at.x - 0.3, at.z - 0.3, 0.6, 0.6))
+
+
+# Where a handheld lies on its table (0 the Pocket PC, 1 the iPad, 2 the Vita): the table's top under its middle.
+func table_at(i: int) -> Vector3:
+	return Vector3(cx + HAND_AHEAD, HAND_TABLE.y, ez + float(HAND_PLACES[i]))
+
+
+# The way back: the tunnel's door, the tunnel through it by a camera of its own (room5.gd's layer) - drawn only from
+# near the door (BACK_NEAR); from further off the opening is the tunnel's glow.
+func _build_portal() -> void:
 	back_vp = SubViewport.new()
 	back_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	back_vp.size = Vector2i(640, 360)
 	add_child(back_vp)
 	back_cam = Camera3D.new()
-	back_cam.cull_mask = LAYER | 1   # (room5.gd's rooms, and layer 1: their lamps - the room's walls hide the rest; not Neon's)
+	back_cam.cull_mask = LAYER | 1   # (room5.gd's tunnel, and layer 1: its lamps; not Neon's)
+	var env: Environment = main.env.duplicate() if main.env != null else Environment.new()
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR   # (tone-mapped once, by the visitor's camera)
+	env.glow_enabled = false
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0, 0, 0)
 	back_cam.environment = env
 	back_vp.add_child(back_cam)
 	back_quad = MeshInstance3D.new()
 	var qb := QuadMesh.new()
 	qb.size = DOOR
 	back_quad.mesh = qb
-	back_quad.position = Vector3(cx, DOOR.y / 2.0, c0 + 0.001)   # (facing +z: the catwalk)
+	back_quad.position = Vector3(door_x + 0.001, DOOR.y / 2.0, ez)
+	back_quad.rotation.y = PI / 2.0   # (facing +x: the landing)
 	back_quad.layers = CAT_LAYER
-	var mb := ShaderMaterial.new()
-	mb.shader = m.shader
-	mb.set_shader_parameter("view", back_vp.get_texture())
-	back_quad.material_override = mb
+	back_mat = ShaderMaterial.new()
+	back_mat.shader = load("res://portal.gdshader")
+	back_mat.set_shader_parameter("view", back_vp.get_texture())
+	back_quad.material_override = back_mat
 	back_quad.visible = false
 	add_child(back_quad)
 
 
-# Each frame: inside (the eye past the doorway's face), the room as it is; outside, the visitor's camera leaves the
-# room out and the portal draws it in the doorway, from the same view.
-func _portal() -> void:
+# Each frame: east of the tunnel's door (and in one of the back half's parts) the visitor's camera draws only out
+# here's layer; the tunnel is then seen through its door's portal, from near it.
+func _portal(zone: int) -> void:
 	var cam: Camera3D = main.camera
-	# (the catwalk's side: the Gridrunner++ room, or north of the door's line WEST of Revolution's hall - the hall and
-	# the drum, on ROOM_LAYER too, reach north of that line; walked to their north walls, they went black - owner
-	# 2026-12-17: "walking to the wall will cause a blackout there, and in the cylinder next door")
 	var c := cam.global_position
-	var east: float = main.room7.hx0 - 0.05 if main.room7 != null else INF
-	var on := visible and c.z < c1 - 0.06 and (c.z < c0 or c.x < east)
-	# out on the catwalk itself (past the Gridrunner++ room's door, by the deck): only its own layer drawn
-	var cat: bool = on and c.z > c0 + 0.03 and absf(c.x - cx) < CAT_W / 2.0 + 0.5 and not main.tries.has("backstage")   # (tests: backstage - as it was)
-	var mode: int = 2 if cat else 1 if on else 0
-	if full_mask < 0: full_mask = cam.cull_mask | ROOM_LAYER
+	var out: bool = c.x > door_x and (zone == NEON or zone == REV or zone == TUBE or zone == 9) and not main.tries.has("backstage")
+	var mode: int = 2 if out else 0
+	if full_mask < 0: full_mask = cam.cull_mask | VIS
 	if mode != cam_mode or frames <= 2:
 		cam_mode = mode
-		outside = on
-		cam.cull_mask = CAT_LAYER if cat else (full_mask & ~ROOM_LAYER) if on else full_mask
-		portal_quad.visible = on
-		portal_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
-		back_quad.visible = cat
-		back_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if cat else SubViewport.UPDATE_DISABLED
-	if not on: return
+		cam.cull_mask = CAT_LAYER if out else full_mask
+	var near: bool = out and visible and Vector2(c.x - door_x, c.z - ez).length() < BACK_NEAR and c.y < 3.0
+	back_k = move_toward(back_k, 1.0 if near else 0.0, 0.05)
+	back_quad.visible = out and visible
+	back_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if back_k > 0.0 else SubViewport.UPDATE_DISABLED
+	back_mat.set_shader_parameter("live", back_k)
+	back_mat.set_shader_parameter("rest", (room5.tint as Color) * 0.35)
+	if back_k <= 0.0: return
 	var size := Vector2i(main.get_viewport().get_visible_rect().size)
-	var e: Environment = portal_cam.environment
+	var e: Environment = back_cam.environment
 	if main.env != null:   # (the museum's ambient light changes as one goes: kept the same)
 		e.ambient_light_energy = main.env.ambient_light_energy
 		e.ambient_light_color = main.env.ambient_light_color
 		e.ssao_enabled = main.env.ssao_enabled
-	for pair in [[portal_vp, portal_cam], [back_vp, back_cam]]:
-		var vp: SubViewport = pair[0]
-		var pc: Camera3D = pair[1]
-		if vp == back_vp and not cat: continue
-		if vp.size != size: vp.size = size
-		pc.global_transform = cam.global_transform
-		pc.fov = cam.fov
-		pc.near = cam.near
-		pc.far = cam.far
+	if back_vp.size != size: back_vp.size = size
+	back_cam.global_transform = cam.global_transform
+	back_cam.fov = cam.fov
+	back_cam.near = cam.near
+	back_cam.far = cam.far
 
 
-# The catwalk: a deck over nothing, its edges a faint glow, a rail each side (posts, a bar).
-func _build_catwalk() -> void:
-	var deck := _mat(Color(0.05, 0.05, 0.07), 0.35, 0.6)
-	var rail := _mat(Color(0.12, 0.12, 0.15), 0.3, 0.8)
-	var hw := CAT_W / 2.0
-	_slab(Vector3(cx - hw, -0.12, c0), Vector3(cx + hw, 0, c1 + 0.01), deck)
-	var edge := _glow(Color(0.22, 0.1, 0.4))
-	for side in [-1.0, 1.0]:
-		var x: float = cx + side * hw
-		_slab(Vector3(x - 0.02, 0.0, c0), Vector3(x + 0.02, 0.012, c1), edge)
-		_slab(Vector3(x - 0.025, RAIL_H - 0.04, c0), Vector3(x + 0.025, RAIL_H, c1), rail)       # (the bar)
-		_slab(Vector3(x - 0.015, 0.5, c0), Vector3(x + 0.015, 0.53, c1), rail)                 # (a lower one)
-		var n := int(CAT_L / 2.0)
-		for i in n + 1:
-			var z := c0 + 0.1 + (CAT_L - 0.2) * float(i) / float(n)
-			_slab(Vector3(x - 0.025, 0, z - 0.025), Vector3(x + 0.025, RAIL_H, z + 0.025), rail)
-
-
-# The Space Giraffe room: small, spare; its door in the north wall (the catwalk's end), the TV on the south wall.
+# THE LIVING ROOM: an island in the void, no walls - the TV at its south end, the armchair before it, a rug, a
+# standard lamp at the chair's left arm; Neon all round.
 func _build_room() -> void:
-	var wall := _mat(Color(0.16, 0.15, 0.17))
-	var floor_mat := _mat(Color(0.1, 0.09, 0.1), 0.7)
 	var hw := ROOM.x / 2.0
-	var z0 := c1 + WALL
-	_slab(Vector3(cx - hw - WALL, -0.2, c1), Vector3(cx + hw + WALL, 0, s1 + WALL), floor_mat)
-	_slab(Vector3(cx - hw - WALL, ROOM.y, c1), Vector3(cx + hw + WALL, ROOM.y + WALL, s1 + WALL), wall)
-	_slab(Vector3(cx - hw - WALL, 0, z0), Vector3(cx - hw, ROOM.y, s1), wall)
-	# the east wall (left, coming in): its side door to Gridrunner Revolution (room7.gd), dark till one heads for it
-	_slab(Vector3(cx + hw, 0, z0), Vector3(cx + hw + WALL, ROOM.y, side_z - DOOR.x / 2.0), wall)
-	_slab(Vector3(cx + hw, 0, side_z + DOOR.x / 2.0), Vector3(cx + hw + WALL, ROOM.y, s1), wall)
-	_slab(Vector3(cx + hw, DOOR.y, side_z - DOOR.x / 2.0), Vector3(cx + hw + WALL, ROOM.y, side_z + DOOR.x / 2.0), wall)
-	_slab(Vector3(cx - hw - WALL, 0, s1), Vector3(cx + hw + WALL, ROOM.y, s1 + WALL), wall)
-	# the north wall, its doorway on the catwalk
-	_slab(Vector3(cx - hw - WALL, 0, c1), Vector3(cx - DOOR.x / 2.0, ROOM.y, z0), wall)
-	_slab(Vector3(cx + DOOR.x / 2.0, 0, c1), Vector3(cx + hw + WALL, ROOM.y, z0), wall)
-	_slab(Vector3(cx - DOOR.x / 2.0, DOOR.y, c1), Vector3(cx + DOOR.x / 2.0, ROOM.y, z0), wall)
+	_island(Vector3(cx - hw - WALL, 0, c1), Vector3(cx + hw + WALL, 0, s1 + WALL))
+	_slab(Vector3(cx - 1.7, 0, _spot_z(1) - 1.3), Vector3(cx + 1.7, 0.012, tv_at.z - 0.5), Look.paint(Color(0.2, 0.07, 0.1), 0.98))   # (the rug)
 	# the TV on a low stand, the 360 lying on it
 	var wood := _mat(Color(0.18, 0.12, 0.08), 0.6)
 	var black := _mat(Color(0.02, 0.02, 0.025), 0.3)
@@ -508,7 +586,6 @@ func _build_room() -> void:
 	glass.mesh = q
 	glass.position = tv_at + Vector3(0, 0, -0.006)
 	glass.rotation.y = PI
-	glass.layers = LAYER
 	tv_mat = StandardMaterial3D.new()
 	tv_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	tv_mat.albedo_texture = sg.picture
@@ -521,8 +598,23 @@ func _build_room() -> void:
 	if not _build_chair(): _build_sofa(wood)
 	_build_table(wood)
 	var c := _spot_z(2)
-	_slab(Vector3(cx - 0.35, 0, c - 0.3), Vector3(cx + 0.35, 0.18, c + 0.4), _mat(Color(0.12, 0.2, 0.3), 0.95))
-	_lamp(Vector3(cx - hw + 0.5, 2.4, z0 + 1.2), Color(1.0, 0.75, 0.5), 0.5, 5.0)
+	_slab(Vector3(cx - 0.35, 0.012, c - 0.3), Vector3(cx + 0.35, 0.18, c + 0.4), _mat(Color(0.12, 0.2, 0.3), 0.95))
+	# the standard lamp: a brass stem, a linen shade, its warm light the room's own (shadowed)
+	var lamp_at := Vector3(cx + 1.35, 0, _spot_z(1) - 0.25)
+	var brass := Look.paint(Color(0.45, 0.33, 0.14), 0.35, 0.8)
+	_slab(lamp_at + Vector3(-0.14, 0, -0.14), lamp_at + Vector3(0.14, 0.03, 0.14), brass)
+	_slab(lamp_at + Vector3(-0.015, 0.03, -0.015), lamp_at + Vector3(0.015, 1.42, 0.015), brass)
+	var shade := MeshInstance3D.new()
+	var sm := CylinderMesh.new()
+	sm.top_radius = 0.15
+	sm.bottom_radius = 0.22
+	sm.height = 0.3
+	shade.mesh = sm
+	shade.material_override = Look.glow(Color(1.0, 0.78, 0.5), 1.2)
+	shade.position = lamp_at + Vector3(0, 1.55, 0)
+	shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(shade)
+	Look.omni(self, lamp_at + Vector3(0, 1.3, 0), Color(1.0, 0.75, 0.5), 0.9, 5.5, LAYER | VIS)
 	_lamp(tv_at + Vector3(0, 0, -0.7), Color(0.5, 0.6, 1.0), 0.12, 2.5)   # (the TV's glow)
 
 
@@ -592,9 +684,9 @@ func _build_sofa(wood: Material) -> void:
 	add_child(throw)
 
 
-# The side table: round, on a stem, at the seat's right arm; the iPad lies on it.
+# The side table: round, on a stem, at the seat's right arm.
 func _build_table(wood: Material) -> void:
-	var t := Vector3(cx - TABLE_X, 0, _spot_z(1) + 0.05)
+	var at := Vector3(cx - TABLE_X, 0, _spot_z(1) + 0.05)
 	var top := CylinderMesh.new()
 	top.top_radius = TABLE_R
 	top.bottom_radius = TABLE_R - 0.01
@@ -611,10 +703,8 @@ func _build_table(wood: Material) -> void:
 		var mi := MeshInstance3D.new()
 		mi.mesh = m[0]
 		mi.material_override = wood
-		mi.position = t + Vector3(0, m[1], 0)
-		mi.layers = LAYER
+		mi.position = at + Vector3(0, m[1], 0)
 		add_child(mi)
-	table_glow = _lamp(t + Vector3(0, TABLE_TOP + 0.12, 0), HOME_COLOUR, TABLE_GLOW, 1.4)
 
 
 # THE OWNER'S MODELS (2026-12-17: "These two are for the Space Giraffe room - a comfy old chair and an xbox 360"):
@@ -701,24 +791,6 @@ func _build_chair() -> bool:
 	return true
 
 
-# Where the iPad lies (ipad_carry.gd): the table's top under its middle.
-func table_at() -> Vector3:
-	return Vector3(cx - TABLE_X, TABLE_TOP, _spot_z(1) + 0.05)
-
-
-func _label(text: String, at: Vector3, yaw: float, size := 48) -> Label3D:
-	var l := Label3D.new()
-	l.text = text
-	l.font_size = size
-	l.pixel_size = 0.004
-	l.modulate = Color(0.85, 0.85, 0.95)
-	l.position = at
-	l.rotation.y = yaw
-	l.layers = LAYER
-	add_child(l)
-	return l
-
-
 # A spot's z (where one stands or sits, SPOTS: metres back from the glass).
 func _spot_z(i: int) -> float:
 	return tv_at.z - float(SPOTS[i][1])
@@ -726,7 +798,7 @@ func _spot_z(i: int) -> float:
 
 # ------------------------------------------------------------------------------------------------ Neon's places
 
-# The void's: its eye the catwalk's middle, looking down it; behind the walls (the room stays spare).
+# The void's: its eye the catwalk's middle, looking down it; none of it inside the living room's box.
 func _place_void() -> void:
 	placed_play = false
 	pivot.position = Vector3(cx, 1.7, (c0 + c1) / 2.0)
@@ -736,9 +808,9 @@ func _place_void() -> void:
 	cloud.rotation.y = PI                       # (its eye looks along +z: down the catwalk)
 	cloud.position = Vector3(0, 0, VOID_SEAT)
 	cloud.set_over_walls(false)
-	cloud.set_turns([] as Array[float] if main.tries.has("neonfront") else VOID_TURNS)   # (tests: neonfront - only before its eye)
+	cloud.set_turns([] as Array[float] if main.tries.has("neonfront") or hand else VOID_TURNS)   # (tests: neonfront - only before its eye)
 	# (owner 2026-12-16: a beam of it comes down onto the room at the end - "aliens beaming down right where we're
-	# going" - kept, but not into the room: the room's box, from just inside its door, is cut out of it)
+	# going" - kept, but not into the room: the room's box, from just inside its edge, is cut out of it)
 	var hw := ROOM.x / 2.0 + WALL
 	cloud.cut = AABB(Vector3(cx - hw, -0.3, c1 + 0.05), Vector3(hw * 2.0, ROOM.y + WALL + 0.35, s1 + WALL - c1 + 0.1))
 	cloud.refresh()
@@ -762,24 +834,36 @@ func _place_play() -> void:
 
 # ------------------------------------------------------------------------------------------------- the visitor
 
+func _on_landing(p: Vector3, margin := 0.0) -> bool:
+	var h: float = room5.ISLAND / 2.0 + margin
+	return absf(p.x - cx) < h and absf(p.z - ez) < h
+
+
 func zone_at(p: Vector3) -> int:
 	if p.y > 1.2: return -1
+	if p.x > door_x - WALL / 2.0 and _on_landing(p, 0.3): return NEON
 	if absf(p.x - cx) < CAT_W / 2.0 + 0.3 and p.z >= c0 and p.z <= c1 + WALL / 2.0: return NEON
-	if absf(p.x - cx) < ROOM.x / 2.0 + 0.3 and p.z > c1 + WALL / 2.0 and p.z < s1 + 0.3: return NEON
+	if absf(p.x - cx) < ROOM.x / 2.0 + WALL + 0.3 and p.z > c1 + WALL / 2.0 and p.z < s1 + 0.5: return NEON
+	if p.x >= east_x - 0.3 and p.x < shore_x and absf(p.z - side_z) < CAT_W / 2.0 + 0.3: return NEON
 	return -1
 
 
 func allowed(p: Vector3) -> bool:
 	if p.y > 1.2: return false
 	var dx := absf(p.x - cx)
-	if p.z >= c0 - 0.05 and p.z <= c1 - 0.3 and dx < CAT_W / 2.0 - 0.3: return true            # the catwalk
-	if p.z > c1 - 0.35 and p.z <= c1 + WALL + 0.35 and dx < DOOR.x / 2.0 - 0.3: return true    # the doorway
-	if p.z > c1 + WALL + 0.3 and p.z < s1 - 0.6 and dx < ROOM.x / 2.0 - 0.35:                  # the room
+	if _on_landing(p, -0.35) or (p.x > door_x and p.x < cx and absf(p.z - ez) < DOOR.x / 2.0 - 0.3):   # the landing (and in from the door)
+		for r in solid:
+			if r.grow(0.35).has_point(Vector2(p.x, p.z)): return false
+		return true
+	if p.z >= c0 - 0.4 and p.z <= c1 + 0.4 and dx < CAT_W / 2.0 - 0.3: return true                # the catwalk south
+	if p.z > c1 + 0.3 and p.z < s1 - 0.6 and dx < ROOM.x / 2.0 - 0.3:                             # the living room
 		if sitting: return false                                                               # (on the sofa)
 		var a := _spot_z(1)
 		if p.z > a - SOFA_BACK - 0.35 and p.z < a + SOFA_FRONT + 0.35 and dx < SOFA_HALF + 0.35: return false   # (the sofa)
 		if Vector2(p.x - (cx - TABLE_X), p.z - (a + 0.05)).length() < TABLE_R + 0.35: return false        # (its table)
+		if Vector2(p.x - (cx + 1.35), p.z - (a - 0.25)).length() < 0.45: return false                    # (the standard lamp)
 		return true
+	if p.x >= cx + ROOM.x / 2.0 - 0.4 and p.x <= shore_x + 0.4 and absf(p.z - side_z) < CAT_W / 2.0 - 0.3: return true   # the catwalk east
 	return false
 
 
@@ -798,11 +882,6 @@ func seated() -> bool:
 
 func seat_eye() -> Vector3:
 	return Vector3(cx, float(SPOTS[1][2]), _spot_z(1))
-
-
-# The visitor's eye now: on the sofa, or standing.
-func _eye_now() -> Vector3:
-	return seat_eye() if sitting else main.player_pos + Vector3(0, main.EYE, 0)
 
 
 # Sitting: the view from the sofa, looking where one likes (main.gd _target_pose).
@@ -835,10 +914,9 @@ func left_click() -> void:
 	main._begin_move(0.8)
 
 
-# X on the catwalk: Neon's own controls (main.gd _walk).
+# X out in the void (not in the living room): Neon's own controls (main.gd _walk).
 func neon_can(p: Vector3) -> bool:
-	return visible and not played and not neon_pad and not neon.asleep and main.zone == NEON \
-			and p.z > c0 and p.z < c1 and absf(p.x - cx) < CAT_W / 2.0 + 0.3
+	return visible and not played and not neon_pad and not neon.asleep and main.zone == NEON and not _in_room(p) and not hand
 
 
 func neon_begin(eye: Vector3, yaw: float, pitch: float) -> void:
@@ -860,10 +938,10 @@ func pose() -> Array:
 # How far from the glass the TV takes `fill` of the view's width (or its whole height, in a narrow view).
 func _width_distance(fill: float) -> float:
 	var cam: Camera3D = main.camera
-	var t := tan(deg_to_rad(cam.fov) / 2.0)
+	var tn := tan(deg_to_rad(cam.fov) / 2.0)
 	var vs: Vector2 = main.get_viewport().get_visible_rect().size
 	var aspect := vs.x / maxf(1.0, vs.y)
-	return maxf(TV.x / (2.0 * fill * t * aspect), TV.y / (2.0 * t))
+	return maxf(TV.x / (2.0 * fill * tn * aspect), TV.y / (2.0 * tn))
 
 
 # R3 (Tab) while played: the next view (main.gd).
@@ -881,8 +959,9 @@ func view_name() -> String:
 	return "up close, a rim of Neon" if spot == SPOTS.size() else "the screen alone (Neon off)"
 
 
+# On the living room's island.
 func _in_room(p: Vector3) -> bool:
-	return p.z > c1 + WALL and p.z < s1 and absf(p.x - cx) < ROOM.x / 2.0
+	return p.z > c1 + WALL and p.z < s1 and absf(p.x - cx) < ROOM.x / 2.0 + WALL and p.y < 1.2
 
 
 # The spot nearest where one stands (the back of the room, the sofa, the cushion); sitting, the sofa.
@@ -894,13 +973,19 @@ func _nearest_spot(p: Vector3) -> int:
 	return best
 
 
+# A in the living room: beside the sofa, sat on it; else Space Giraffe - started if it isn't on (played once its
+# pictures come), played if it is.
 func use(p: Vector3, _yaw: float, _pitch: float) -> bool:
 	if not visible or played or not _in_room(p): return false
 	if _by_sofa(p):
 		sit()
 		return true
-	if not sg_ok or sg.asleep or sg.pic_w <= 0: return sitting
+	if not sg_ok or not sg_allowed: return sitting
 	spot = _nearest_spot(p)
+	if sg.asleep or sg.pic_w <= 0:
+		sg_want = true
+		play_wait = true
+		return true
 	_play(true)
 	return true
 
@@ -915,6 +1000,7 @@ func put_down() -> void:
 func _play(on: bool) -> void:
 	if on == played: return
 	played = on
+	play_wait = false
 	if on:
 		stand_at = main.player_pos
 		stand_yaw = main.yaw
@@ -938,40 +1024,50 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 	fade = fade_
 	_tests()
 	var here := zone == NEON
-	var near := here or zone == GRID
+	var on_shore: bool = zone == REV and main.room7 != null and main.room7.in_hall(p)   # (Revolution's hall: open to the void)
+	var at_door: bool = zone == TUBE and p.x > door_x - 9.0 and p.y < 1.2                   # (the tunnel's last metres: the void through its door)
+	var near := here or on_shore or at_door
 	visible = near or zone == REV
-	_portal()
-	if played and not here: _play(false)
+	_portal(zone)
+	var in_room := here and _in_room(p)
+	if played and not in_room: _play(false)
+	if not in_room:   # (Space Giraffe: off once its room is left)
+		sg_want = false
+		play_wait = false
+	elif main.tries.has("sg"): sg_want = true
 	if sitting and (not here or Vector2(main.player_pos.x - cx, main.player_pos.z - _spot_z(1)).length() > 0.3): sitting = false   # (warped away)
-	hand = _handheld(p)
+	hand = _handheld(near)
+	if hand != hand_was and not placed_play:   # (THE CHEAP VOID: no copy behind)
+		hand_was = hand
+		cloud.set_turns([] as Array[float] if hand or main.tries.has("neonfront") else VOID_TURNS)
 	var spill := played
 	_table_glow(delta)
 	_music(delta, here)
 	var buttons: int = pad[0]
 	var still := [0, 0, 0, 0, 0, 0]
-	# Neon: on from the Gridrunner++ room (its door looks out over the void) and here - but not behind the screen alone
+	# Neon: on out here, from the tunnel's last metres and from Revolution's hall - but not behind the screen alone
 	var neon_on := neon_ok and (near or fade > 0.0) and not (played and spot == VIEWS - 1)
 	if main.tries.has("noneon"): neon_on = false   # (tests: Neon kept off - what it costs, measured)
 	if neon_on and neon.asleep: neon.wake()
 	elif not neon_on and not neon.asleep: neon.sleep()
 	# (THE CHEAPER CLOUD while Space Giraffe is played - owner 2026-12-17: the cloud kept, the museum at 120: Neon ticked
 	# every other frame - 60 of its pictures a second - and the cloud's frames drawn halved, NEON_PLAY_SHOWN: over the
-	# walls each one covers the view. Measured: MUSEUM.md "SPACE GIRAFFE AT 90".)
-	neon_odd = not neon_odd
-	if not neon.asleep and not hand and (not spill or neon_odd):   # (a handheld here: Neon waits, no ticks)
-		cloud.beat(neon.pixels, neon.pic_w, neon.pic_h, delta * (2.0 if spill else 1.0))
+	# walls each one covers the view. Measured: MUSEUM.md "SPACE GIRAFFE AT 90". With a handheld: one frame in HAND_EVERY.)
+	var every := HAND_EVERY if hand else 2 if spill or on_shore else 1
+	neon_n += 1
+	if not neon.asleep and neon_n % every == 0:
+		cloud.beat(neon.pixels, neon.pic_w, neon.pic_h, delta * every)
 		neon.poll()
 		neon.volume = 0
 		if neon_pad and zone != NEON: neon_pad = false
 		var tb: int = buttons | (_neon_test_buttons() if main.tries.has("neonpad") else 0)
-		neon.send_tick(tb if neon_pad else 0, pad[1] if neon_pad else still, neon_pad, hz_ / 2.0 if spill else hz_)
+		neon.send_tick(tb if neon_pad else 0, pad[1] if neon_pad else still, neon_pad, hz_ / every)
 		neon.take(false)
 		for s in neon.states: cloud.feed(s)
 		neon.states.clear()
 		if neon.lost: neon.lost = false
-	# Space Giraffe: on from the catwalk (owner 2026-12-16: not from the Gridrunner++ room - Steam's "launching" note
-	# came up there, too soon; the catwalk's walk gives Steam its time), off at once when left
-	var sg_on := sg_ok and sg_allowed and here
+	# Space Giraffe: started by A in its room (Steam), off at once when the room is left
+	var sg_on := sg_ok and sg_allowed and sg_want and in_room
 	if sg_on and sg.asleep: sg.wake()
 	elif not sg_on and not sg.asleep:
 		sg.sleep()
@@ -985,16 +1081,17 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 			if played: _play(false)
 		sg.take(played)
 		if sg.pic_w > 0: tv_mat.albedo_color = Color(1, 1, 1)
+		if play_wait and sg.pic_w > 0 and sg.taken > 30: _play(true)
 		_film_frames()
-	_tv_film()
+	_tv_film(here and p.z > c0)
 	_moods(delta, p, near, spill)
 	_flash_check(p)
 	_prompt(p)
 
 
-# Neon's moods: the void's (dark, tinted, a slow throb; hidden in the room) and the played one's (out of the screen,
-# Space Giraffe's colours); back into the screen, then to the void.
-func _moods(delta: float, p: Vector3, near: bool, spill: bool) -> void:
+# Neon's moods: the void's (dark, tinted, a slow throb) and the played one's (out of the screen, Space Giraffe's
+# colours); back into the screen, then to the void.
+func _moods(delta: float, _p: Vector3, near: bool, spill: bool) -> void:
 	grow = move_toward(grow, 1.0 if spill else 0.0, delta / GROW)
 	if not spill and grow <= 0.0 and placed_play:
 		_place_void()
@@ -1011,15 +1108,14 @@ func _moods(delta: float, p: Vector3, near: bool, spill: bool) -> void:
 		cloud.brightness = PLAY_BRIGHT * e
 		cloud.visible = e > 0.002 and not neon.asleep
 	else:
-		var want := 1.0 if near and not _in_room(p) else 0.0
-		void_k = move_toward(void_k, want, delta)
+		void_k = move_toward(void_k, 1.0 if near else 0.0, delta)
 		var throb := 0.55 + 0.45 * pow(0.5 + 0.5 * sin(t * TAU * 0.6), 3.0)
 		own_k = move_toward(own_k, 1.0 if neon_pad else 0.0, delta)
 		cloud.tint = Color(0.55, 0.32, 1.0).lerp(Color(1, 1, 1), own_k)   # (Neon's own colours while it is played)
 		cloud.saturation = lerpf(0.3, 1.0, own_k)
 		cloud.brightness = VOID_BRIGHT * lerpf(throb, 1.2, own_k) * void_k
 		cloud.visible = void_k > 0.002
-	cloud.shown = NEON_PLAY_SHOWN if spill else 8
+	cloud.shown = NEON_PLAY_SHOWN if spill else HAND_SHOWN if hand else 8
 	cloud.refresh()
 
 
@@ -1040,47 +1136,45 @@ func _prompt(p: Vector3) -> void:
 	prompt = ""
 	if neon_pad:
 		prompt = "Neon's own controls      Click the left stick (E): back to walking"
-	elif neon_can(p):
-		prompt = "X (F): Neon's own controls"
 	elif played:
 		prompt = "Space Giraffe (%s)      Click the right stick (Tab): another view      Click the left stick (E): back" % view_name()
+	elif play_wait:
+		prompt = "Space Giraffe: starting (Steam)..."
 	elif sitting:
-		var sg_part := "A (E): play Space Giraffe" if sg_ok and sg_allowed and sg.pic_w > 0 else "Space Giraffe: starting..." if sg_ok and sg_allowed else ""
-		var ipad_part := ""
-		var ic = main.ipad_carry
-		if ic != null and ic.on_table(): ipad_part = "RB (I): the iPad, off the table"
-		elif ic != null and ic.stowed: ipad_part = "RB (I): the iPad"
-		var vita_part := "LB: the Vita" if main.vita != null and main.vita.stowed else ""
-		var parts := ["On the sofa"]
-		for x in [sg_part, ipad_part, vita_part, "Click the left stick: get up"]:
-			if x != "": parts.append(x)
+		var parts := ["In the armchair"]
+		if sg_ok and sg_allowed: parts.append("A (E): play Space Giraffe")
+		parts.append("Click the left stick: get up")
 		prompt = "      ".join(parts)
 	elif _by_sofa(p):
-		prompt = "The sofa      A (E, or a click): sit down"
-	elif _in_room(p):
+		prompt = "The armchair      A (E, or a click): sit down"
+	elif _in_room(p) and visible:
 		if not sg_ok: prompt = "Space Giraffe: not here yet - " + sg_missing
 		elif not sg_allowed: prompt = "Space Giraffe: not started in a scripted run (--x=sg starts it)"
-		elif sg.pic_w <= 0: prompt = "Space Giraffe: starting (Steam)..."
-		else: prompt = "Space Giraffe on the Xbox 360      A (E, or a click): play it from %s      (nearer: the sofa, the cushion)" % SPOTS[_nearest_spot(p)][0]
+		else: prompt = "Space Giraffe on the Xbox 360      A (E, or a click): play it from %s      (nearer: the armchair, the cushion)" % SPOTS[_nearest_spot(p)][0]
+	elif neon_can(p):
+		prompt = "X (F): Neon's own controls"
 
 
-# A handheld (the iPad, the Vita) in the visitor's hands in this room.
-func _handheld(p: Vector3) -> bool:
-	if played or not visible or not _in_room(p): return false
-	if main.ipad_carry != null and main.ipad_carry.held: return true
-	return main.vita != null and main.vita.held
+# A handheld (the Pocket PC, the iPad, the Vita) in the visitor's hands out here.
+func _handheld(near: bool) -> bool:
+	if played or not near: return false
+	for h in [main.ipad_carry, main.vita, main.pocketpc]:
+		if h != null and h.held: return true
+	return false
 
 
-# The TV while Space Giraffe waits: its film (if made), else its last picture held.
-func _tv_film() -> void:
+# The TV while Space Giraffe isn't on (or waits): its film (if made), else its last picture held. The film plays only
+# while the visitor is out past the landing (Theora is decoded on the CPU) and no handheld is out.
+func _tv_film(in_view: bool) -> void:
 	if sg_film == null: return
-	var on := hand and sg_ok
-	if on and not sg_film.is_playing(): sg_film.play()
-	if sg_film.is_playing(): sg_film.paused = not on
-	if on:
+	var on := (sg.asleep or sg.pic_w <= 0 or hand) and visible
+	var run := on and in_view and not hand
+	if run and not sg_film.is_playing(): sg_film.play()
+	if sg_film.is_playing(): sg_film.paused = not run
+	if on and sg_film.is_playing():
 		tv_mat.albedo_texture = sg_film.get_video_texture()
 		tv_mat.albedo_color = Color(1, 1, 1)
-	elif tv_mat.albedo_texture != sg.picture:
+	elif not on and tv_mat.albedo_texture != sg.picture:
 		tv_mat.albedo_texture = sg.picture
 
 
@@ -1099,7 +1193,7 @@ func _film_frames() -> void:
 	if film_saved == SG_FILM_FRAMES: FileAccess.open(dir.path_join("done.txt"), FileAccess.WRITE).store_string("done\n")
 
 
-# The void's music: on the catwalk and in the room (the part's fade); quiet while something is played or held here.
+# The void's music: out here (the part's fade); quiet while something is played or held here.
 func _music(delta: float, here: bool) -> void:
 	if music == null: return
 	var want := fade if here and not played and not hand and not main.tries.has("nomusic") else 0.0
@@ -1109,7 +1203,7 @@ func _music(delta: float, here: bool) -> void:
 	music.volume_db = MUSIC_DB + linear_to_db(maxf(music_k, 0.0001))
 
 
-# The iPad's screen lights its table while it lies there (and is lit: a game on it, its own colours).
+# The iPad's screen lights its place on the table while it lies there (a game on it: its own colours).
 func _table_glow(delta: float) -> void:
 	var ic = main.ipad_carry
 	var on: bool = ic != null and ic.on_table() and visible
@@ -1119,7 +1213,7 @@ func _table_glow(delta: float) -> void:
 		table_glow.light_color = _colour_of(img) if img != null else HOME_COLOUR
 
 
-# (tests: --x=neonpad - X at frame 400 on the catwalk; then A, a stick and a trigger now and then for Neon; L3 at 1500)
+# (tests: --x=neonpad - X at frame 400 out in the void; then A, a stick and a trigger now and then for Neon; L3 at 1500)
 func _neon_test_buttons() -> int:
 	if frames == 400 and neon_can(main.player_pos): neon_begin(main.camera.global_position, main.yaw, main.pitch)
 	if frames == 1500 and neon_pad: put_down()
@@ -1147,7 +1241,7 @@ func _tests() -> void:
 	for v in range(1, VIEWS):   # (tests: --x=neonplay,viewN - R3 pressed N times, at frame 700)
 		if main.tries.has("view%d" % v) and frames == 700:
 			for k in v: next_view()
-	if main.tries.has("allard") and frames >= 300 and frames < 380:   # (tests: walked in through the door: the flash)
+	if main.tries.has("allard") and frames >= 300 and frames < 380:   # (tests: walked in off the catwalk: the flash)
 		main.player_pos = Vector3(cx, 0, c1 - 1.0 + (frames - 300) * 0.03)
 		main.yaw = PI
 	if main.tries.has("sgplay") and frames >= 1200 and not played and not sg_tried and sg.pic_w > 0:   # (with --x=sg: Space Giraffe played, once its pictures come)
@@ -1156,6 +1250,17 @@ func _tests() -> void:
 		spot = 0
 		main.player_pos = Vector3(tv_at.x, 0, _spot_z(0))
 		_play(true)
+	if main.tries.has("voidwalk") and frames >= 200:   # (tests: the whole walk - the landing, the catwalk, the living room, east to the shore; 3 m a second)
+		var path := [Vector3(door_x + 0.6, 0, ez), Vector3(cx, 0, ez), Vector3(cx, 0, side_z), Vector3(shore_x + 2.0, 0, side_z)]
+		var d := (frames - 200) * 0.05
+		for i in path.size() - 1:
+			var leg: float = (path[i] as Vector3).distance_to(path[i + 1])
+			if d <= leg or i == path.size() - 2:
+				main.player_pos = (path[i] as Vector3).lerp(path[i + 1], clampf(d / leg, 0.0, 1.0))
+				main.yaw = main._yaw_to(path[i], path[i + 1])
+				break
+			d -= leg
+		if frames % 120 == 0: print("voidwalk: frame %d at %s  zone %d  Neon %s  hand %s  portal %.2f" % [frames, str(main.player_pos), main.zone, "off" if neon.asleep else "on", str(hand), back_k])
 
 
 func close() -> void:
@@ -1167,5 +1272,5 @@ func state_text() -> String:
 	return "room 6: Neon %s   Space Giraffe %s%s   Neon grown %.2f, the void's %.2f%s%s   music %s" % [
 		"off" if neon.asleep else "on, %d pictures" % neon.taken,
 		"not here" if not sg_ok else ("off" if sg.asleep else "on, %d pictures" % sg.taken), " (played)" if played else "",
-		grow, void_k, "   sitting" if sitting else "", "   a handheld: Space Giraffe and Neon wait" if hand else "",
+		grow, void_k, "   sitting" if sitting else "", "   a handheld: the cheap void" if hand else "",
 		"none" if music == null else ("%.0f dB" % music.volume_db if music.playing else "quiet")]

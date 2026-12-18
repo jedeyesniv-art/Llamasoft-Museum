@@ -1119,15 +1119,28 @@ loading went with it to its station - station.gd; the sofa, shelves, discs and t
 - FOUND ON THE WAY: room 2 (the Panopticon) took the visitor at Tempest 3000's new place, 80 degrees round and above
   it, as in the room - its Psychedelia wall ran unseen and T3K played at ~90. contains() checks the floor now.
 
-## 8. THE WAY DOWN: THE VLM-2 TUNNEL, THE LONG ROOM, THE GRIDRUNNER++ ROOM (room5.gd)
+## 8. THE WAY DOWN: THE STAIRS, THE VLM-2 TUNNEL - A SNAKE (room5.gd)
 
 ### Now
+- REBUILT 2026-12-18 (owner: "condense [the back half] into two stronger sections"; "make it curvy like a snake ...
+  blend between effects as we walk through"). The stairs down from the plain as they were; the tunnel is now 34 m
+  and winds (SNAKE_A 2.4 m each way, 1.5 turns, straight at both ends), its floor with it. In thirds it changes
+  VLM-2's effect (EFFECTS 51, 23, 77 - 23 and 77 are a first pick, untuned): the wall cross-fades from a held copy
+  of the old picture to the new over BLEND 2 s (tunnel_wall.gdshader `before` / `blend`). It opens straight onto the
+  void's landing; VLM-2 stops once the visitor is out (the part's fade).
+- GONE: the long room and the Gridrunner++ room (their three games are on the Pocket PC: section 14), main.gd's
+  parts POCKET and GRID (the enum keeps them, unused).
+- Tests: --x=warp11 (the tunnel), warp13 (its far end), tubewalk, walkdown (out onto the landing, who's awake),
+  descend, vlmstep, vlm2shot. Seen 2026-12-18: the walk changes effect twice (logs: stretch 0/1/2, blend 0..1).
+- Open: the effects are the owner's to pick; the floor strip is plain black.
+
+### History (the entries as they were written, in the old file's order; #### = the section they came from)
+#### Now, as it stood before the back half was rebuilt (2026-12-18)
 - Down behind the TV: the VLM-2 tunnel (effect 51 on T3K's track 1), the long room (a quiet gallery: Deflex and Hover
   Bovver 2 live in portrait frames, stills when not live), the Gridrunner++ room (its screen's sides slide out to 16:9
   when played; "Between the consoles" panels; a NUON player and the Pocket PC model on plinths, Deflex on its screen).
 - Tests: --x=warp10, 11, 13, 14, play1..3, walkdown, galwalk. Open: the panels' words are the owner's to rewrite.
 
-### History (the entries as they were written, in the old file's order; #### = the section they came from)
 - THE WAY DOWN (2026-12-16, a block-out; owner: "another flight of stairs going down through the floor ... a tube
   tunnel ... a small cozy room with a DVD player ... a rectangular room around 2:5 ... Gridrunner++ ... in portrait";
   src/museum/room5.gd, tunnel_wall.gdshader). Three new parts of the museum (main.gd Zone TUBE, POCKET, GRID; zonemap
@@ -1217,16 +1230,33 @@ loading went with it to its station - station.gd; the sofa, shelves, discs and t
   room's dark on its side, with a facing of the gallery's white on the long room's (and the T3K room's wall too).
 - The long room 4.5 m high (was 4): the frames' clearance even above and below (0.55 m).
 
-## 9. THE CATWALK AND THE VOID: NEON (room6.gd, neon_cloud.gd)
+## 9. THE VOID: THE LANDING, THE CATWALKS, NEON (room6.gd, neon_cloud.gd)
 
 ### Now
+- REBUILT 2026-12-18 as the first of the back half's two sections (2002 - 2014). Islands in the black, Neon all
+  round, railed catwalks between: THE LANDING at the tunnel's mouth (the handhelds' table straight ahead - section
+  14 - the "Between the consoles" boards and the NUON player along its north edge), a 14 m catwalk south to THE
+  LIVING ROOM (section 10), a 7 m catwalk east from it to THE FAR SHORE (section 11).
+- WHAT IS DRAWN: east of the tunnel's door the visitor's camera draws render layer 11 alone; everything of rooms
+  6 / 7 / 8 (but the holodeck) is on VIS = layers 10 | 11. A LIGHT HAS LAYERS TOO: one not on layer 11 does not
+  exist for that camera (found 2026-12-18: the whole landing was unlit) - _on_layers / _set_layers put them there.
+  The way back is a portal in the tunnel's door, drawn only within BACK_NEAR 14 m (else the tunnel's glow colour:
+  portal.gdshader `live` / `rest`).
+- THE CHEAP VOID (owner: "we need to ensure we can run our handhelds in this environment"): a handheld in the hands
+  out here - Neon ticked 1 frame in 4, 3 of its frames drawn, none behind; Space Giraffe held; room7's wall film
+  paused. NOT MEASURED YET (frame rate with each handheld's game on).
+- Neon's own controls on X, TxK's TAM as the void's music: as before.
+- Tests: --x=warp14 (the landing), warp15 (the catwalk), voidwalk (the whole walk to the shore), neonpad, neonfront,
+  nomusic, noneon. Seen 2026-12-18 in pictures: the landing, the table, the boards.
+
+### History (the entries as they were written, in the old file's order; #### = the section they came from)
+#### Now, as it stood before the back half was rebuilt (2026-12-18)
 - A 30 m railed catwalk over a black void from the Gridrunner++ room's south door to Space Giraffe's: only the catwalk,
   its doors (portals: the rooms seen only through them) and Neon are drawn there. NEON (neon.exe --neon_cloud,
   neon_cloud.gd): before and behind (VOID_TURNS), purple, throbbing; X gives the pad to Neon's own controls (L3 back).
   TxK's TAM.ogg with a little reverb (which track is the menu theme: the owner's ear).
 - Tests: --x=warp15, neonpad, neonfront, backstage, nomusic. Open: Neon's layer sheets show as squares.
 
-### History (the entries as they were written, in the old file's order; #### = the section they came from)
 - SPIKE 3 (2026-12-16; draws, rough, the owner to walk it; not committed): NEON AS A CLOUD. `neon_cloud.bat` = a stand
   (src/museum/neon_stand.tscn / .gd: the keys in its head and on the screen); the room's part is
   src/museum/neon_cloud.gd + .gdshader (a node: feed it the exhibit's states).
@@ -1344,9 +1374,19 @@ loading went with it to its station - station.gd; the sofa, shelves, discs and t
   ("Tempest Attract Music"?) is the likeliest - the owner to confirm by ear (room6.gd MUSIC). --x=nomusic: off.
 - Owed in res/credits.txt when the museum ships: the tune's composer.
 
-## 10. SPACE GIRAFFE'S ROOM (room6.gd)
+## 10. SPACE GIRAFFE'S LIVING ROOM (room6.gd)
 
 ### Now
+- REBUILT 2026-12-18: the room without its walls - an island in the void: the TV and the 360 at its south end, the
+  armchair, the cushion, a rug, a standard lamp (the only warm light out here), Neon its wallpaper. The iPad's
+  side table is gone (the iPad is on the handhelds' table).
+- SPACE GIRAFFE STARTS ONLY WHEN PLAYED (as the Tempest Zone's games): its film on the TV until A (Steam: a few
+  seconds), played once its pictures come, off when the island is left. Scripted runs: only with --x=sg.
+- Tests: --x=warp16, warp20 (the armchair), sofa, sg, sgplay, neonplay, allard. Seen 2026-12-18: the room, the film.
+  NOT TRIED since the rebuild: Space Giraffe itself (Steam), the spill of Neon out of the screen.
+
+### History (the entries as they were written, in the old file's order; #### = the section they came from)
+#### Now, as it stood before the back half was rebuilt (2026-12-18)
 - A small dark room: Space Giraffe (Steam 27800, our helper) on a 71" TV, the Xbox 360 model lying on its stand; the
   owner's armchair model (1.2 m) to sit in (A beside it; L3 up), the side table at its right arm with the iPad
   (lit, until taken), the 360 pad on the cushion before it. Played from where one stands (R3: five views), Neon grows
@@ -1355,7 +1395,6 @@ loading went with it to its station - station.gd; the sofa, shelves, discs and t
 - Tests: --x=warp16, warp20, sofa, sg, sgplay, neonplay, ipadup, ipaddown, allard. Open: Space Giraffe's pad (with a
   real pad plugged in), the views and the spill with the pad.
 
-### History (the entries as they were written, in the old file's order; #### = the section they came from)
 #### THE CATWALK AND SPACE GIRAFFE (room6.gd; 2026-12-16, a block-out: the owner to walk it) (part)
 - SPACE GIRAFFE: the Steam game (app 27800) with our helper (src/tempest/sg/d3d9_proxy.cpp: THE MUSEUM, built with
   SG_MUSEUM + src/exhibit.cpp by tools/tempest/build_sg_helper.bat; copied beside the game when it differs).
@@ -1438,9 +1477,31 @@ loading went with it to its station - station.gd; the sofa, shelves, discs and t
   - Seen: the chair from behind with the iPad's table at its arm; from the TV side; seated (the TV ahead, the 360 on
     its stand, the pad on the cushion).
 
-## 11. GRIDRUNNER REVOLUTION'S HALL AND THE DRUM: GOAT UP VR (room7.gd)
+## 11. THE FAR SHORE (GRIDRUNNER REVOLUTION) AND THE TOWER (GOAT UP VR) (room7.gd, vr_game.gd)
 
 ### Now
+- REBUILT 2026-12-18. THE FAR SHORE: Revolution's hall, its west end open to the void (the quarter-pipe video wall
+  is seen from across it; the film pauses with a handheld out and in the Tower). REVOLUTION STARTS ONLY WHEN PLAYED
+  (owner: "saves performance"): the screen says "A: start it" - there is no film of it (one needs a Steam run).
+- THE TOWER (the second section, 2017 - now): a dark drum, 9 m radius, 16 m high, stars on its walls (its own, a
+  shader, until Goat Up's are there). GOAT UP VR against the wall on a real column (ahead-left coming in; owner:
+  "the back third is not filled in ... attach it to a column or wall"). REPROJECTION (vr_game.gd reproject(); owner:
+  "can we really anchor it in space?"): each eye picture comes back with the head it was drawn for; it is put back
+  on the game's tower (a cylinder, radius 1.45) from THAT head and seen from where the visitor is now - no swim.
+  The picture is drawn 1.3 x the view's field (a turn finds picture). Its black is see-through (key 6: "just the
+  game elements"); the game's stars go on a shell inside the walls by direction (not over the game's own space).
+- THE RAMP: from the tower's right (RAMP_FROM -10 degrees) 272 degrees round the wall, over the way in (3.3 m
+  clear), to a landing 5 m up at the tower's left; solid under its low end, walked under where it clears 2.1 m.
+  Off the landing: the corridor (section 12). HEIGHTS: room7.floor_y / owns (main.gd asks them first), room4.up()
+  excludes them (not_up) - the plain's logic took everything over 1.2 m as its own.
+- Tests: --x=warp17 (the shore), warp18 (the Tower), warp21 (before Goat Up), warp25 (the ramp's top), rampwalk,
+  goat, goatlook, grr... Seen 2026-12-18: the Tower, the ramp walked to 2.2 m, GOAT UP LIVE (--x=warp21,goat: 2300
+  pictures; the tower on the column, the stars over the walls, no black round it).
+- NOT VERIFIED: the anchoring while walking (a still picture can't show it: the owner's to judge), Goat Up from the
+  ramp's heights, Revolution (Steam), the Tower's outside seen from the void. Open: the Tower is dim without the game.
+
+### History (the entries as they were written, in the old file's order; #### = the section they came from)
+#### Now, as it stood before the back half was rebuilt (2026-12-18)
 - Space Giraffe's side door -> Revolution's hall (a quarter-pipe video wall: Neon Rev scene 25 filmed, lamps in its
   colours) with Gridrunner Revolution live on its screen (Steam 27810, our helper: drawn at the game's size, shrunk on
   the GPU, even steps). A plays it. Leaving gives the front back (no Explorer over the museum).
@@ -1449,7 +1510,6 @@ loading went with it to its station - station.gd; the sofa, shelves, discs and t
 - Tests: --x=warp17, warp18, warp21, grr, grrplay, grrgo, grrlevelN, goat. Open: both Steam games at once with a pad;
   the Neon Rev film's colours (filmed in silence).
 
-### History (the entries as they were written, in the old file's order; #### = the section they came from)
 #### GRIDRUNNER REVOLUTION: THE HALL AND THE DRUM (2026-12-16, owner; a block-out - room7.gd, main.gd Zone REV)
 - Out of the Space Giraffe room by a side door in its east wall (left, coming in; room6.gd SIDE_DOOR, 3 m in from the
   north wall), dark at first so it isn't noticed before Space Giraffe. The way on lights (2 s) once the visitor heads
@@ -1585,6 +1645,13 @@ Explorer pop up over the museum")
 ## 12. THE CORRIDOR AND THE ARCADE (room8.gd, arcade.gd)
 
 ### Now
+- MOVED 2026-12-18 to the top of the Tower's ramp, 5 m up (room8.gd `lv`: the node is lifted after it is built;
+  positions that leave the file carry lv; owns / floor_y for main.gd). The corridor is 11 m (was 24), the arcade
+  halfway along on the right as it was - "a side attraction on the way to the holodeck". On layers 10 | 11, its
+  lamps too. Tests: --x=warp22 (the corridor), warp24 (the arcade), arcadeN, arclookN. Seen 2026-12-18: both.
+
+### History (the entries as they were written, in the old file's order; #### = the section they came from)
+#### Now, as it stood before the back half was rebuilt (2026-12-18)
 - Out of the drum on its left: a 24 m corridor, a sliding door to the holodeck at its end; halfway on the right THE
   ARCADE (10 x 10 m, dark): the owner's seven cabinet models - Akka Arrh (repainted arcade_machine.glb) and I, Robot
   ahead, Polybius alone to the right, Pong by the doorway playing PLAZMA PONG (d2k.exe --plazma-pong), Defender,
@@ -1593,7 +1660,6 @@ Explorer pop up over the museum")
 - Tests: --x=warp22, warp24, arcadeN (0 Akka, 1 I, Robot, 2 Polybius, 3 Plazma Pong), arclookN, arcfilmN. Films:
   tools/museum/film_arcade.py (starts the games: ask). Open: played with a pad; sound levels.
 
-### History (the entries as they were written, in the old file's order; #### = the section they came from)
 #### GOAT UP IN THE DRUM, THE CORRIDOR, POLYBIUS'S ROOM, THE HOLODECK (2026-12-17, owner; a block-out - room7.gd, room8.gd, vr_game.gd) (part)
 - THE CORRIDOR (room8.gd): out of the drum on its left (straight left coming in; a second opening in the drum, COR 3 x
   3.2 m), 24 m long, dark grey, a dim strip down its ceiling. Halfway on the right, THE ARCADE (was Polybius's
@@ -1678,6 +1744,12 @@ Explorer pop up over the museum")
 ## 13. THE HOLODECK (room8.gd, vr_game.gd)
 
 ### Now
+- As it was, at the corridor's end, now 5 m up with it (2026-12-18); its games keep the old by-place-on-the-screen
+  picture (reprojection is Goat Up's alone so far). Tests: --x=warp23, holoN, holopause. Seen 2026-12-18: the grid
+  and the panel. NOT TRIED since the move: a game loaded.
+
+### History (the entries as they were written, in the old file's order; #### = the section they came from)
+#### Now, as it stood before the back half was rebuilt (2026-12-18)
 - Through the sliding door: a muted green grid on black, the door floating in it (a portal each way). A panel 4 m in:
   Minotaur Rescue VR (fills the view), Gridrunner 2018 VR, TxK PC's VR demo, Moose Life VR - the museum their headset,
   the look their head; the grid dims to a hint in play. L3 pauses Minotaur Arcade's engine (Y) or TxK (Start) to walk
@@ -1685,7 +1757,6 @@ Explorer pop up over the museum")
 - Tests: --x=warp23, holo0..3, holopause, holoturn, holoback, doorlook. Copies: tools/vrexhibit/prepare.py (txk,
   moose_life, ...). Open: Moose Life's and TxK's play and pause with a pad; their sound.
 
-### History (the entries as they were written, in the old file's order; #### = the section they came from)
 #### GOAT UP IN THE DRUM, THE CORRIDOR, POLYBIUS'S ROOM, THE HOLODECK (2026-12-17, owner; a block-out - room7.gd, room8.gd, vr_game.gd) (part)
 - THE HOLODECK: render layer 13 (HOLO_LAYER) - a grid of green lines on black below and above (1 m cells, fading to the
   horizon); the door stands alone in it, the corridor through it, the grid going on behind it. From the corridor the
@@ -1750,9 +1821,26 @@ Explorer pop up over the museum")
 - Tests: --x=warp21 (Goat Up's column), warp22 (the corridor), warp23 (the holodeck), warp24 (the arcade); goat
   (Goat Up starts in a scripted run), holo0 / holo1 / holo2 / holo3 (Rescue / Gridrunner / TxK / Moose Life loaded at frame 400), holopause, holoturn, holoback, doorlook.
 
-## 14. THE HANDHELDS: THE iPAD, THE VITA, THE INVENTORY (ipad.gd, ipad_carry.gd, vita.gd, inventory.gd)
+## 14. THE HANDHELDS: THE POCKET PC, THE iPAD, THE VITA, THE INVENTORY (pocketpc.gd, ipad.gd, ipad_carry.gd, vita.gd, inventory.gd)
 
 ### Now
+- 2026-12-18 (owner: "Pocket PC, iPad and Vita as a legacy of Llamasoft's handheld work"): all three lie on THE
+  HANDHELDS' TABLE on the void's landing (room6.gd table_at 0 / 1 / 2), a caption before each; A looking at one
+  picks it up, and it is carried from then on. Walking: Y the Pocket PC, RB the iPad, LB the Vita; L3 / E puts the
+  one in the hands away; icons bottom right (inventory.gd ORDER pocketpc, ipad, vita).
+- THE POCKET PC (new, pocketpc.gd): tomkranis's model at an iPAQ's size; a home screen of its own (Deflex, Hover
+  Bovver 2, Gridrunner++; stick picks, A starts, X in a game comes back); only the game on the screen runs; in the
+  pocket it goes on 60 s. GRIDRUNNER++ OPENS OUT: its sides slide out of the machine to 16:9 over 1.4 s once its
+  pictures come. A small light of its own in the hands (the void is dark). Ports SCREEN_PORT + 52..54.
+- THE VITA: off the Tempest Zone altogether (its plinth gone; owner: "legally not tempest lol"); L3 now always
+  pockets it (there is no putting it back).
+- Tests: --x=warp14 with ppclook / ppctake / ppcgameN / ppcviewN / ppcstow / ppcback / ppclog, ipadup, ipadstow,
+  vitalook, vitatake. Seen 2026-12-18: the home screen in the hands, Gridrunner++ running and opened out (330
+  pictures). NOT TRIED: Deflex and Hover Bovver 2 on it, the Vita and the iPad picked up from the new table, any of
+  it with a real pad. Open: the model's screen is 75 x 102 mm of an 84 mm body (as the model has it).
+
+### History (the entries as they were written, in the old file's order; #### = the section they came from)
+#### Now, as it stood before the back half was rebuilt (2026-12-18)
 - THE iPAD (ipad.gd: the MPR launcher's face on ipad_2.glb; our touchHLE, patch 0066; nine games, sound from the
   device): on Space Giraffe's side table; once picked up it is the visitor's (L3 / E, or B on its home screen: into
   the pocket; RB brings it out); X = home; R3 its views.
@@ -1761,7 +1849,6 @@ Explorer pop up over the museum")
 - Tests: --x=ipadup, ipadstow, ipadviewN, ipadgameG, vitalook, vitapad, vitastow, vitaback, vitaviewN. Open: the
   phone page from a real phone; the iPad's Back menu and scores; Caverns of Minos, Five A Day, Super Ox Wars not run.
 
-### History (the entries as they were written, in the old file's order; #### = the section they came from)
 - SPIKE 4 (2026-12-16; works, the owner to play it with a real pad; not committed): THE iPAD.
   `ipad.bat [game id]` = a stand (src/museum/ipad_stand.*): the iPad on a table, the visitor walks.
   THE DEVICE (src/museum/ipad.gd, the part the hall reuses): ITS FACE IS THE MPR LAUNCHER'S iPAD (owner

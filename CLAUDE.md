@@ -125,9 +125,11 @@ Labyrinth's Llamasoft flag).
 - The hall carries 2-3 live games at most: a screen nobody is near shows a recorded loop (`record.bat [game id]` ->
   Museum\loops\<id>.ogv, CRT++ baked in). Museum\ = the museum's own files (git-ignored, never shipped as-is).
 - The rooms: main.gd (the way in, the hall, the Sheep corridor), room2 (the second room), room3 (the bedroom), room4
-  + station.gd (the Tempest Zone), room5 (the way down), room6 (the catwalk, Space Giraffe's room), room7
-  (Revolution's hall, the drum), room8 + arcade.gd + vr_game.gd (the corridor, the arcade, the holodeck); the
-  handhelds ipad_carry.gd, vita.gd, inventory.gd. Test a place with --x=nointro,warpN (no --auto-play past the hall).
+  + station.gd (the Tempest Zone), room5 (the way down: the snake tunnel), room6 (THE VOID: the landing and the
+  handhelds' table, Space Giraffe's living room), room7 + vr_game.gd (the far shore: Revolution; THE TOWER: Goat Up
+  VR, the ramp), room8 + arcade.gd (off the ramp's top, 5 m up: the corridor, the arcade, the holodeck); the
+  handhelds pocketpc.gd, ipad_carry.gd, vita.gd, inventory.gd. Out there the camera draws render layer 11 alone:
+  meshes AND lamps go on room6.gd's VIS. Test a place with --x=nointro,warpN (no --auto-play past the hall).
 - The stands (the spikes, each now in a room; still test areas - MUSEUM.md section 15):
   `vlm_depth.bat` (vlm.exe --exhibit-depth; vlm_stack.gd), `neon_cloud.bat` (neon.exe --neon_cloud; neon_cloud.gd),
   `ipad.bat [game id]` (touchHLE --exhibit=, patch 0066; ipad.gd, qr.gd, ipad_stand.*), `vr.bat` (Goat Up VR /

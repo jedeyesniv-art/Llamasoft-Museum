@@ -16,6 +16,16 @@
 # kind "moose" (2026-12-17, owner: "I forgot Moose Life and I believe that does have VR"): Moose Life (the same
 # engine as Polybius: OpenVR 1.8's interfaces, Polybius's launcher dialog) - the 1.8 stand-in beside the museum's
 # copy (tools/vrexhibit/prepare.py moose_life) presses its launcher's "VR Mode" itself. No game select to press.
+# REPROJECTION (owner 2026-12-18, Goat Up in the Tower: "when approaching it, the parallax can be strange, can we
+# really anchor it in space?"; "just the game elements in the room without the black void around it"; "can we show
+# stars in the whole Tower?"): by place on the screen, a picture drawn for where the head WAS a few frames ago is
+# shown where the head is now - the game swims as one walks. reproject() instead puts each picture back in the room
+# from the head it was drawn for (the game sends that head back with every picture: the exhibit's state) - onto the
+# game's own tower (a cylinder about its axis; beside it, the plane through the axis) - and the room's camera then
+# sees it from where it is now: it stays put. The picture is drawn wider than the view (OVERSCAN), so a turn of the
+# head finds picture there. Its black is see-through (the room behind: a real column). `sky_mat`: the same picture
+# for a shell round the room - by direction alone (the stars are far away), added to the wall's dark, not where
+# the game's own space is.
 extends RefCounted
 
 const Exhibit := preload("res://exhibit.gd")
@@ -33,8 +43,56 @@ void fragment() {
 }
 """
 
+const OVERSCAN := 1.3              # reprojected: the picture's field of view, this much the camera's (120 at most)
+const REPRO := """shader_type spatial;
+render_mode unshaded, cull_disabled, %s, depth_draw_never, fog_disabled;
+uniform sampler2D eye : source_color, filter_linear, repeat_disable;
+uniform float lit = 0.0;
+uniform mat4 drawn;            // the room -> the head the picture was drawn for
+uniform vec2 tans = vec2(1.0); // that picture's half field of view (x, y), as tangents
+uniform vec3 axis;             // the game's tower: its axis (x, z) ...
+uniform float tower_r = 1.0;   // ... its radius (the picture is put back on it)
+uniform float vol_r = 2.0;     // the game's own space round it (the sky: not there)
+uniform float key = 6.0;       // see-through: this steep from black
+uniform float sky = 0.0;
+varying vec3 world;
+void vertex() {
+	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+	vec3 o = CAMERA_POSITION_WORLD;
+	vec3 d = normalize(world - o);
+	vec2 oc = o.xz - axis.xz;
+	float a = max(dot(d.xz, d.xz), 1e-5);
+	float b = dot(oc, d.xz);
+	vec3 v;
+	if (sky > 0.5) {   // by direction; not before the game's own space
+		float disc = b * b - a * (dot(oc, oc) - vol_r * vol_r);
+		if (disc > 0.0) {
+			float t = (-b - sqrt(disc)) / a;
+			if (t > 0.0 && t < length(world - o)) discard;
+		}
+		v = mat3(drawn) * d;
+	} else {           // on the tower's cylinder; beside it, the plane through its axis
+		float disc = b * b - a * (dot(oc, oc) - tower_r * tower_r);
+		float t = disc > 0.0 ? (-b - sqrt(disc)) / a : -b / a;
+		v = (drawn * vec4(o + d * max(t, 0.05), 1.0)).xyz;
+	}
+	if (v.z > -0.01) discard;
+	vec2 uv = vec2(0.5) + 0.5 * vec2(v.x / (-v.z * tans.x), -v.y / (-v.z * tans.y));
+	vec2 e = smoothstep(vec2(0.0), vec2(0.03), uv) * smoothstep(vec2(0.0), vec2(0.03), 1.0 - uv);
+	vec3 c = texture(eye, uv).rgb;
+	float k = clamp(max(c.r, max(c.g, c.b)) * key, 0.0, 1.0);
+	ALBEDO = c * (sky > 0.5 ? lit * e.x * e.y : 1.0);
+	ALPHA = sky > 0.5 ? 1.0 : k * lit * e.x * e.y;
+}
+"""
+
 var main: Node
 var root := ""
+var repro := false                  # REPROJECTION (reproject())
+var sky_mat: ShaderMaterial         # ... the stars' shell's
+var eye_tans := Vector2.ONE         # the picture's half field of view as started (tangents)
 var exhibit: Exhibit
 var pick := 1                       # the game select's button (SDL's: 1 B = Goat Up, 0 A = Gridrunner; -1 none)
 var kind := "minotaur"              # "minotaur": Minotaur Arcade's VR; "txk": TxK's VR demo; "moose": Moose Life
@@ -100,6 +158,25 @@ func _init(main_: Node, id: String, port: int, ud: String, pick_button: int, ove
 		note = "build its helper: tools\\tempest\\build_txkpc_helper.bat"
 
 
+# REPROJECTION: the picture put back on the game's tower - its axis in the room, its radius, the radius of the
+# game's own space round it. Before the first update.
+func reproject(axis: Vector3, tower_r: float, vol_r: float) -> void:
+	repro = true
+	sky_mat = ShaderMaterial.new()
+	var kinds := [[mat, "blend_mix", 0.0], [sky_mat, "blend_add", 1.0]]
+	for k in kinds:
+		var sh := Shader.new()
+		sh.code = REPRO % k[1]
+		var m: ShaderMaterial = k[0]
+		m.shader = sh
+		m.render_priority = 10 if k[2] < 0.5 else 5
+		m.set_shader_parameter("axis", axis)
+		m.set_shader_parameter("tower_r", tower_r)
+		m.set_shader_parameter("vol_r", vol_r)
+		m.set_shader_parameter("sky", k[2])
+		m.set_shader_parameter("drawn", Transform3D())
+
+
 func _dir() -> String:
 	return root.path_join({"txk": "Museum/vr/txk/txk_pc/Game", "moose": "Museum/vr/moose_life"}.get(kind, "Museum/vr/minotaur_arcade"))
 
@@ -119,6 +196,10 @@ func _start() -> void:
 	var size: Vector2 = main.get_viewport().get_visible_rect().size
 	var w := 1920
 	var eye := Vector2i(w, int(round(w * size.y / maxf(1.0, size.x) / 2.0)) * 2)
+	var fov := cam.fov
+	if repro: fov = minf(cam.fov * OVERSCAN, 120.0)
+	eye_tans.y = tan(deg_to_rad(fov) / 2.0)
+	eye_tans.x = eye_tans.y * float(eye.x) / float(eye.y)
 	var dir := _dir().replace("/", "\\")
 	DirAccess.make_dir_recursive_absolute(exhibit.userdata)
 	if kind == "txk":
@@ -132,7 +213,7 @@ func _start() -> void:
 		pics_at = -1.0
 		return
 	OS.set_environment("BLC_VR_EXHIBIT", str(exhibit.port))
-	OS.set_environment("BLC_VR_VIEW", "%d,%d,%.3f" % [eye.x, eye.y, cam.fov])
+	OS.set_environment("BLC_VR_VIEW", "%d,%d,%.3f" % [eye.x, eye.y, fov])
 	OS.set_environment("BLC_VR_LOG", exhibit.userdata.path_join("vrexhibit.log").replace("/", "\\"))
 	OS.set_environment("BLC_VR_HIDE", "1")
 	OS.set_environment("BLC_VR_FLAT", "0")
@@ -153,6 +234,7 @@ func update(delta: float, want: bool, pad: Array) -> void:
 		exhibit.sleep()   # (the link gone: the game closes itself)
 	lit = move_toward(lit, 1.0 if on and exhibit.taken > 0 else 0.0, delta / 0.8)
 	mat.set_shader_parameter("lit", lit * fade)
+	if sky_mat != null: sky_mat.set_shader_parameter("lit", lit * fade)
 	if exhibit.asleep: return
 	exhibit.poll()
 	if exhibit.lost:   # (it went by itself: tried again in a while)
@@ -185,6 +267,18 @@ func update(delta: float, want: bool, pad: Array) -> void:
 	exhibit.tcp.put_data(view)
 	exhibit.receive(0)
 	if exhibit.taken > 0: mat.set_shader_parameter("eye", exhibit.picture)
+	if repro and exhibit.taken > 0:   # the head this picture was drawn for (its state; none: the one just sent)
+		var was := head
+		var st := exhibit.state
+		if st.size() >= 48 and absf(st.decode_float(0)) + absf(st.decode_float(4)) + absf(st.decode_float(8)) > 0.001:   # (no head yet: all noughts)
+			var r: Array[float] = []
+			for i in 12: r.append(st.decode_float(i * 4))
+			was = Transform3D(Basis(Vector3(r[0], r[4], r[8]), Vector3(r[1], r[5], r[9]), Vector3(r[2], r[6], r[10])), Vector3(r[3], r[7], r[11]))
+		var to_head := (game_space * was).affine_inverse()
+		for m in [mat, sky_mat]:
+			m.set_shader_parameter("eye", exhibit.picture)
+			m.set_shader_parameter("drawn", to_head)
+			m.set_shader_parameter("tans", eye_tans)
 
 
 func close() -> void:
