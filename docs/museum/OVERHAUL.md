@@ -3,7 +3,7 @@
 STATUS (2026-12-18): Stage 0 done and KEPT (owner: "that looks excellent indeed, we will keep that") - the bedroom's
 look and light are the model for every room. Stage 6 (the Back menu) done. Stage 1's kit exists (look.gd, ui.gd, the
 fetch tools, cloth.py). Stage 2: the hall rebuilt 2026-12-18 (an arcade cathedral, not
-the gallery below: MUSEUM.md section 3), the owner to walk it; NEXT the Sheep corridor and second room, then 3, 4, 5, 7. Still for the owner's eyes: the Tempest Zone's
+the gallery below: MUSEUM.md section 3) - done for now (owner); NEXT the Sheep corridor and second room, then 3, 4, 5, 7. Still for the owner's eyes: the Tempest Zone's
 dome with music (untouched), FSR 2 on the CRT pictures, a 30 fps limit with a game playing.
 The owner's answers: CC0 / CC BY downloads into Museum\ yes (credited); the font Inter; subagents yes, sparingly;
 sound stays Stage 7. What was built, the numbers and the tests: MUSEUM.md section 16. Work is on branch

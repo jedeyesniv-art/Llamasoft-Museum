@@ -83,8 +83,8 @@ const LAWN_CELL := 0.48         # metres a screen character: the figures a littl
 const EYE := 1.7
 const ENTER_AT := Vector3(0, 0, HALL_L / 2.0 - 4.5)   # where the way in leaves the visitor
 const WAIT_USEC := 6500         # how long a frame waits for its picture before showing the last one
-const GRID_X := 4               # the screen's light: one lamp per cell of the picture
-const GRID_Y := 3
+const GRID_X := 3               # the screen's light: one lamp per cell of the picture (3 x 2 - 4 x 3, twelve lamps
+const GRID_Y := 2               # reaching the whole hall, cost 0.6 ms a frame: the performance pass, 2026-12-18)
 
 enum Play { NONE, SCREEN, LAWN }
 # THE MUSEUM IN PARTS (owner 2026-12-16: "only the room we're in has the videos / machines / sound playing, everything
@@ -197,10 +197,12 @@ const HOUSE_Z1 := 21.75             # ... to here, as seen from the lawn
 const HOUSE_BOTTOM := 0.0            # (it stands on the floor, half as big again - owner 2026-12-15)
 # (the house is on the east one - owner 2026-12-15: the lawn's right, "the direction they take the mower in")
 const EAST_WALL := [16.5, -8.0, 26.0, 0.0]   # (the overhaul: flat - the crossing's east wall, the house on it)
+var lawn_sun: SpotLight3D            # the lawn's own lamp
 var lawn_music: AudioStreamPlayer3D   # the recording played over the lawn in place of the game's tune
 var lawn_passes := -1
 var lawn_moves := 0
-var lawn_view := 0                  # 0 the rider's eyes, 1 from above
+var lawn_view := 1                  # 0 the rider's eyes, 1 from above (the default: owner 2026-12-18)
+var lawn_lamp_parts: Array[Node3D] = []   # the lamps hanging over the lawn: out of the picture while it is played from above
 var lawn_hud: TextureRect
 var inventory: Inventory             # what the visitor carries (the iPad, later the Vita): Y goes round them (inventory.gd)
 var lawn_hud_region: AtlasTexture
@@ -736,13 +738,13 @@ func _build_hall() -> void:
 		# (owner 2026-12-15: an arcade's ambience - low and warm, the colour from the accents and the games)
 		s.light_color = Color(1.0, 0.96, 0.9) if plain else Color(1.0, 0.84, 0.66)
 		s.light_energy = 3.2 if plain else 1.4
-		s.shadow_enabled = true
+		s.shadow_enabled = lz < CROSS_Z0 or lz > CROSS_Z1   # (over the lawn its sun casts the shadows: two maps a pixel less)
 		s.shadow_blur = 3.0
 		s.shadow_bias = 0.05
 		add_child(s)
 		hall_lamps.append(s)
 		hall_lamp_energy.append(s.light_energy)
-		_box(Vector3(0.05, 2.25, 0.05), Vector3(0, HALL_H - 1.15, lz), steel)   # (its rod, from the deck)
+		var rod := _box(Vector3(0.05, 2.25, 0.05), Vector3(0, HALL_H - 1.15, lz), steel)   # (its rod, from the deck)
 		var shade := MeshInstance3D.new()
 		var cone := CylinderMesh.new()
 		cone.top_radius = 0.12
@@ -768,6 +770,7 @@ func _build_hall() -> void:
 		glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(glass)
 		lamp_glass.append(lit)
+		if lz > CROSS_Z0 and lz < CROSS_Z1: lawn_lamp_parts.append_array([rod, shade, glass])
 		lz += 8.0
 	# the aisles' own light: a warm line let into each soffit over its screens, and a soft lamp or two under it
 	for sx in [-1.0, 1.0]:
@@ -825,6 +828,55 @@ func _build_hall() -> void:
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
+
+
+# A lamp one can see for a light that had none (owner 2026-12-18: "realistic sources for our lights where we can"): a
+# small black can at the light's place, turned the way it shines, its glass alight, on a stem up to `hang_y` (a
+# soffit or the roof). Casts no shadow (it sits in its own light).
+func _spot_can(at: Vector3, aim: Vector3, hang_y: float, size := 1.0) -> Node3D:
+	var steel := Look.paint(Color(0.085, 0.085, 0.095), 0.5, 0.5)
+	var holder := Node3D.new()
+	add_child(holder)
+	holder.position = at
+	var head := Node3D.new()
+	holder.add_child(head)
+	head.look_at_from_position(at, aim, Vector3.UP if absf((aim - at).normalized().y) < 0.99 else Vector3.RIGHT)   # (in the world's terms)
+	var parts: Array[MeshInstance3D] = []
+	var body := MeshInstance3D.new()
+	var c := CylinderMesh.new()
+	c.top_radius = 0.07 * size
+	c.bottom_radius = 0.09 * size
+	c.height = 0.24 * size
+	body.mesh = c
+	body.material_override = steel
+	body.rotation.x = PI / 2.0   # (its axis along the beam, the wide end forward)
+	body.position.z = 0.1 * size
+	head.add_child(body)
+	parts.append(body)
+	var glass := MeshInstance3D.new()
+	var d := CylinderMesh.new()
+	d.top_radius = 0.075 * size
+	d.bottom_radius = 0.075 * size
+	d.height = 0.01
+	glass.mesh = d
+	var lit := Look.glow(Color(1.0, 0.93, 0.82), 3.0)
+	glass.material_override = lit
+	glass.rotation.x = PI / 2.0
+	glass.position.z = -0.025 * size
+	head.add_child(glass)
+	parts.append(glass)
+	lamp_glass.append(lit)
+	if hang_y > at.y + 0.02:
+		var stem := MeshInstance3D.new()
+		var b := BoxMesh.new()
+		b.size = Vector3(0.03, hang_y - at.y, 0.03)
+		stem.mesh = b
+		stem.material_override = steel
+		stem.position.y = (hang_y - at.y) / 2.0
+		holder.add_child(stem)
+		parts.append(stem)
+	for mi in parts: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return holder
 
 
 # One of the parade: a game's sprite (art/panels/icons/<icon>.png) as a figure of light on a wall, fitted into w x h
@@ -1085,7 +1137,7 @@ func _build_screens(ud: String) -> void:
 				SCREEN_Z + 2.2)
 			o.light_energy = 0.0
 			o.light_specular = 0.0   # (no lamp-shaped glints on the polished floor: its shader shows the screen itself)
-			o.shadow_enabled = gy == 1   # (the middle row casts the columns' shadows)
+			o.shadow_enabled = gy == 1 and gx == GRID_X / 2   # (one casts the piers' shadows: three, each reaching the whole hall, cost 0.5 ms)
 			add_child(o)
 			glow_lamps.append(o)
 			glow_now.append(Color(0, 0, 0))
@@ -1118,6 +1170,9 @@ func _build_screens(ud: String) -> void:
 		# the wall round it washed in warm white (owner 2026-12-18: on a lit wall a black-backed game is a picture, not a hole)
 		var wash := Look.spot(self, Vector3(side * (HALL_W / 2 - 3.4), AISLE_H - 0.3, PLACE[i][1]), Vector3(side * HALL_W / 2, 3.4, PLACE[i][1]), Color(1.0, 0.93, 0.82), 4.5, 12.0, 62.0, 0xFFFFF, false)
 		wash.spot_angle_attenuation = 1.6
+		var over_lawn: bool = PLACE[i][1] > CROSS_Z0 and PLACE[i][1] < CROSS_Z1   # (no soffit there: it hangs from the roof)
+		var can := _spot_can(wash.position, Vector3(side * HALL_W / 2, 3.4, PLACE[i][1]), HALL_H if over_lawn else AISLE_H - 0.12, 1.5)
+		if over_lawn: lawn_lamp_parts.append(can)
 		wash.light_specular = 0.0
 		hall_lamps.append(wash)
 		hall_lamp_energy.append(wash.light_energy)
@@ -1198,7 +1253,7 @@ func _light_from(data: PackedByteArray, w: int, h: int) -> void:
 				lamp.light_energy = 0.0
 			else:
 				lamp.light_color = Color(c2.r / peak, c2.g / peak, c2.b / peak)
-				lamp.light_energy = peak * 40.0 * room_level * lerpf(0.3, 1.0, wake_k)   # (the hall waking: _hall_lights)
+				lamp.light_energy = peak * 80.0 * room_level * lerpf(0.3, 1.0, wake_k)   # (the hall waking: _hall_lights)
 
 
 # ---------------------------------------------------------------------------------------------------- the lawn
@@ -1212,10 +1267,11 @@ func _build_lawn() -> void:
 	_box(Vector3(sz.x + 0.5, 0.05, sz.y + 0.5), LAWN_AT + Vector3(0, 0.02, 0), Look.surface("concrete_wall", Color(0.9, 0.89, 0.86), 2.0))
 	_box(Vector3(sz.x, 0.02, sz.y), LAWN_AT + Vector3(0, 0.05, 0), Look.surface("garage_floor", Color(0.22, 0.17, 0.12), 1.5))
 	# THE LAWN AS A LIT DIORAMA: daylight from a lamp over it (the trees' crowns shade its corners), green from them
-	var sun := Look.spot(self, LAWN_AT + Vector3(-5.0, HALL_H - 2.6, 4.0), LAWN_AT, Color(1.0, 0.95, 0.82), 5.0, HALL_H + 6.0, 46.0)   # (from over the left shoulder as one comes in: the hedges' shadows fall towards the house)
-	sun.shadow_blur = 3.0
-	hall_lamps.append(sun)
-	hall_lamp_energy.append(sun.light_energy)
+	lawn_sun = Look.spot(self, LAWN_AT + Vector3(-5.0, HALL_H - 2.6, 4.0), LAWN_AT, Color(1.0, 0.95, 0.82), 5.0, HALL_H + 6.0, 46.0)   # (from over the left shoulder as one comes in: the hedges' shadows fall towards the house)
+	lawn_sun.shadow_blur = 3.0
+	lawn_lamp_parts.append(_spot_can(lawn_sun.position, LAWN_AT, HALL_H, 2.2))
+	hall_lamps.append(lawn_sun)
+	hall_lamp_energy.append(lawn_sun.light_energy)
 	lawn.position.y = 0.06
 	# the game as it was: on the crossing's west wall, facing the lawn and the house across it (the overhaul: it stood
 	# past the lawn's far edge, in front of the Gridrunner wall)
@@ -1723,6 +1779,7 @@ func _exchange(delta: float) -> void:
 	env.ssr_enabled = gfx.get("reflections", true) and not tries.has("nossr") and (room4.up(player_pos) or _zone_of(player_pos) == Zone.ROOM2 or zone >= Zone.TUBE)   # (the second room's floor - all of it: _zone_of)
 	_fog(delta)
 	lawn.hide_rider = play == Play.LAWN and lawn_view == 0 and pose_t >= 0.6
+	for part in lawn_lamp_parts: part.visible = not (play == Play.LAWN and lawn_view == 1)   # (their light stays)
 	lawn.show_figures = play == Play.LAWN or lawn_game_on
 	var t_take := Time.get_ticks_usec()
 	# (asleep, or just woken with no state of its own yet: the kept one)
@@ -1913,8 +1970,7 @@ func apply_graphics(g: Dictionary) -> void:
 	vp.scaling_3d_mode = [Viewport.SCALING_3D_MODE_BILINEAR, Viewport.SCALING_3D_MODE_FSR, Viewport.SCALING_3D_MODE_FSR2][g.upscale]
 	vp.scaling_3d_scale = g.scale / 100.0
 	vp.fsr_sharpness = 0.2
-	for l in glow_lamps:
-		if l is SpotLight3D: l.set_meta("shadow_wanted", true)
+	glow_lamps[GRID_X + GRID_X / 2].set_meta("shadow_wanted", true)
 	for l in find_children("*", "Light3D", true, false):
 		if not l.has_meta("shadow_wanted"): l.set_meta("shadow_wanted", l.shadow_enabled)
 		l.shadow_enabled = l.get_meta("shadow_wanted") and g.shadows

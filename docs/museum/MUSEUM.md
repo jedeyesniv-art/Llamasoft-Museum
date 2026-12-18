@@ -329,6 +329,14 @@ floor plan only:
   the wall, the sky and sun over the lawn; each screen lights its bay in its picture's colour. The neon, the sky, the
   parade and the lamps' glasses dim with the room (accent_neon + accent_neon_base, lamp_glass). The floor: concrete,
   half a mirror of the wall (owner 2026-12-18: the concrete, not boards). 4K, all effects: GPU 6-7.5 ms; effects0 3.
+- Owner 2026-12-18: the lawn is played FROM ABOVE by default (lawn_view 1; the rider's eyes the alternate), the lamps
+  hanging over it hidden meanwhile (lawn_lamp_parts; their light stays). Lights get a seen source where they can:
+  _spot_can - a small black can with a lit glass at each screen's wash and at the lawn's sun.
+- THE COST (the performance pass, 2026-12-18; 4K, the default preset): the way in 6.3 -> 4.7 ms GPU, over the lawn
+  7.8 -> 5.7, a plain wall 4.5 -> 3.2. It was full-screen work, the same wherever one looked: GI now at half
+  resolution, its lights over 4 frames (look.gd, unless gi 2); the big wall's lamps 3 x 2 (were 4 x 3, each reaching
+  the whole hall), one of them with shadows (were three); the nave lamps over the lawn without shadows (its sun's).
+  What is left: GI ~1 ms, lamps ~1, shadows ~0.6, MSAA ~0.55, glow ~0.4; 840 lawn cells = 840 draw calls (CPU).
 - Tests of the look: logs\overhaul\hall (k_in, k_lawn, k_back, j_nave, i_mach, i_exit). A scripted run with a fresh
   --userdata never lays the lawn (setup 1): copy userdata\museum\hover_bovver_lawn's kept files into it first.
   Open: the owner's walk (pad feel, walking round the piers and the house's block); the stale --x=noroom switch errors.

@@ -175,6 +175,10 @@ static func environment(env: Environment, gi: int, ao: bool) -> void:
 	env.sdfgi_read_sky_light = false
 	env.sdfgi_bounce_feedback = 0.4
 	env.sdfgi_energy = 1.0
+	# (the performance pass, 2026-12-18: GI at half resolution and its lights' bounce spread over 4 frames unless
+	# "high" - the same picture for about half the cost)
+	RenderingServer.gi_set_use_half_resolution(gi < 2)
+	RenderingServer.environment_set_sdfgi_frames_to_update_light(RenderingServer.ENV_SDFGI_UPDATE_LIGHT_IN_4_FRAMES if gi < 2 else RenderingServer.ENV_SDFGI_UPDATE_LIGHT_IN_2_FRAMES)
 	env.ssil_enabled = gi >= 2
 	env.ssil_radius = 3.0
 	env.ssao_enabled = ao

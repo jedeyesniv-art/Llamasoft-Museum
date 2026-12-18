@@ -13,10 +13,10 @@ section numbers below): each place's Now, then its history.
 ### THE OVERHAUL (owner 2026-12-17: "it looks like a 90s videogame and not a real space"; branch museum-overhaul)
 The plan in full: docs/museum/OVERHAUL.md (MUSEUM.md section 16 has the kit, the numbers and each stage's notes).
 OWNER 2026-12-18 on stage 0: "that looks excellent indeed, we will keep that" - the bedroom is the model.
-- 2 THE HALL - REBUILT 2026-12-18, the owner to walk it (uncommitted): an arcade cathedral - a nave from the door to
+- 2 THE HALL - DONE FOR NOW (owner 2026-12-18, walked and tuned; its cost down a quarter): an arcade cathedral - a nave from the door to
   the Gridrunner wall under a neon grid, the ten screens big in the aisles, the lawn in a daylight crossing under a
-  pixel sky with the house on the right, a parade of giant sprites (MUSEUM.md section 3). Next room: the Sheep
-  corridor and the second room.
+  pixel sky with the house on the right, a parade of giant sprites, deep teal walls (MUSEUM.md section 3).
+  NEXT ROOM: the Sheep corridor and the second room.
 - 0 THE LOOK PROVED - DONE AND KEPT: global illumination (SDFGI), real surfaces, shadowed lamps. The
   bedroom rebuilt as a real 1980s room (warp "The bedroom"); the house's paper and carpet up the Tempest stairs.
 - 6 THE BACK MENU - DONE, the owner to try: the new look (Inter, the pad's glyphs), Options in sections, Graphics
