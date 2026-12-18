@@ -181,6 +181,7 @@ Options ParseArgs(int argc, char** argv) {
     else if (Arg(a, "menushot", &v)) o.menushots[std::atoi(v.c_str())] = v.substr(v.find(':') + 1);
     else if (Arg(a, "music", &v)) o.music = v;
     else if (Arg(a, "trip-music", &v)) o.trip_music = std::atoi(v.c_str());
+    else if (Arg(a, "trip-lines", &v)) trip::SetLineTaste(std::atof(v.c_str()));
     else if (Arg(a, "from-launcher", &v)) {}   // (the collection's launcher: our menu says "Return to launcher")
     else if (Arg(a, "menu-at", &v)) o.menu_at = std::atoi(v.c_str());
     else if (a == "--showcase") o.showcase = true;

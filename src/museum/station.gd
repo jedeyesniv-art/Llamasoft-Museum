@@ -50,6 +50,7 @@ var play_k := 0.0
 var playing := false
 var view := 0
 var near := false
+var pending := false                # Tempest 4000 asked for: played as soon as its picture comes
 var leads := false
 var disc_in := false
 var load_t := -1.0
@@ -317,6 +318,10 @@ func use(p: Vector3) -> bool:
 		load_disc.visible = true
 		main._begin_move(0.9)
 		return true
+	if kind == "t4k" and not disc_in:   # (asked for: only now is Steam's game started - owner 2026-12-18; played when its picture comes)
+		disc_in = true
+		pending = true
+		return true
 	if ex.asleep or ex.pic_w <= 0: return false
 	_play(true)
 	return true
@@ -362,12 +367,13 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, lead: bool, in_part
 	near = in_part and room4.up(p) and dist < REACH
 	# its game: on while the visitor is at it (Tempest 3000: once its disc is in)
 	var want := ok and in_part and (playing or load_t >= 0.0 or dist < LIVE)
-	if kind == "t3k" and not disc_in: want = false
+	if not disc_in: want = false   # (neither runs until asked: Tempest 3000's disc in, Tempest 4000's A)
 	if want and ex.asleep: ex.wake()
 	elif not want and not ex.asleep:
 		ex.sleep()
 		if playing: _play(false)
 	if not in_part or dist > LIVE: disc_in = false
+	if not disc_in or not near: pending = false   # (walked off while it started: it waits, and A plays it)
 	var buttons: int = pad[0]
 	if not ex.asleep:
 		ex.poll()
@@ -377,6 +383,9 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, lead: bool, in_part
 			ex.lost = false
 			if playing: _play(false)
 		ex.take(playing)
+		if pending and ex.pic_w > 0 and not busy():
+			pending = false
+			_play(true)
 	# the glass: the game, or standby
 	if not ex.asleep and ex.pic_w > 0:
 		if glass_mat.albedo_texture != ex.picture:
@@ -442,6 +451,7 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, lead: bool, in_part
 	elif near:
 		if not ok: prompt = "%s: not here yet - %s" % [title, missing]
 		elif kind == "t3k" and not disc_in: prompt = title + " on the Nuon (2000)      A (E, or a click): put the disc in"
+		elif kind == "t4k" and not disc_in: prompt = title + "      A (E, or a click): start it and play it on the big screen"
 		elif ex.asleep or ex.pic_w <= 0: prompt = title + " is starting..."
 		else: prompt = title + "      A (E, or a click): play it on the big screen"
 

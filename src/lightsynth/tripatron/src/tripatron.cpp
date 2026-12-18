@@ -869,15 +869,22 @@ int PickFrom(const double (&w)[N], const motion::Recent& recent, int avoid = -1)
   return p < 0 ? 0 : p;
 }
 
+// --trip-lines=<0..1> (the museum's sky; this repo's addition): how much of the straight-line figures - MYSTIFY's
+// ribbon, the laser drawn as lines - the composer chooses. 1 = as the tables say; less = MYSTIFY that much rarer and
+// the laser in dots that much oftener.
+double g_line_taste = 1.0;
+
 void ChooseLine(Recipe& r, const motion::Cue& c) {
-  r.line = LineLayer(PickFrom(kLineW[c.mood], g_rec_line, r.line));
+  double lw[kLineKinds];
+  for (int i = 0; i < kLineKinds; ++i) lw[i] = kLineW[c.mood][i] * (i == kQix ? g_line_taste : 1.0);
+  r.line = LineLayer(PickFrom(lw, g_rec_line, r.line));
   g_rec_line.Use(r.line);
   if (r.line == kLaserAny) {   // its character: waves, lines or dots, trail, family
     int key;
     do r.xw = 1 + int(g_rng() % 8), r.yw = 1 + int(g_rng() % 8), key = r.xw * 8 + r.yw;
     while (g_rec_waves.Weight(key) < 1 && g_rng() % 4);
     g_rec_waves.Use(key);
-    r.dots = Rnd() < (c.mood == motion::kPeak ? 0.4 : 0.25);
+    r.dots = Rnd() < 1.0 - (1.0 - (c.mood == motion::kPeak ? 0.4 : 0.25)) * g_line_taste;
     r.trail = 1 + int(g_rng() % 4);
     double fw[kShapeKinds] = {2, 2, 1.5};
     r.fam = Shape(PickFrom(fw, g_rec_fam));
@@ -1139,6 +1146,8 @@ void Reset() {
   if (g_kml.restore > 0) g_kml.restore = 1;   // (Q gets its own back on the next frame we run)
   g_kml.queue.clear(), g_kml.alive = false, g_kml.last_gx = -1, g_kml.gx_still = 1000, g_kml.boot_tries = 0, g_kml.wait = 1000;
 }
+
+void SetLineTaste(double v) { g_line_taste = std::clamp(v, 0.0, 1.0); }
 
 void SetTestPad(const TestPad& t) {
   g_test_pad = t;

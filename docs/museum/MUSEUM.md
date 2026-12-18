@@ -649,6 +649,28 @@ floor plan only:
   lamp throws shadows. The duvet is cloth (tools/museum/cloth.py -> Museum\models\bed_duvet.glb, the llama picture on
   it; room3.gd has the command), the pillow Look.cushion; Poly Haven's school chair, boombox, cassette player,
   football, alarm clock, a box on the wardrobe.
+- THE SKY (owner 2026-12-18: "open the curtains and outside of the window in the sky have Trip-A-Tron running
+  through a selection of random modes ... cast lights into the room like echoes of fireworks"): the curtains drawn
+  back, clear glass, the streetlamp only a breath; 7 m out a screen of Trip-A-Tron (a second tripatron.exe,
+  the exhibit "atari_st_sky", port +41; sky.gdshader: edges faded, the palette flashes' flat background taken down
+  to 30%, dark through its title and panel). THE PERFORMANCE IS ITS OWN (owner: "read up on it"): my own pad playing
+  - trigger held, the light on a rose, keys by the manual - drew a few dots; the Lightsynth Collection's music mode
+  (--trip-music=2: conductor, gestures, the composer, Jeff's demo programs as guests) draws the real thing. It
+  listens to a beat nobody hears: Museum\sky_beat.wav (tools/museum/sky_beat.py: 4.6 minutes of sections - calm,
+  groove, build, peak, breakdown, drop; --music=). At the beat's end the program starts afresh (seeds from the
+  clock: another show). ON from the bedroom's corridor (the room's `here`), OFF 6 s after leaving (the stairs) and
+  at once when a disk is played (one Trip-A-Tron at a time; back when the disk comes out). ITS LIGHT: two shadowed
+  spots outside the window, each the colour of its half of the picture, swelling 2.6x for a moment when the
+  brightness leaps (the bursts). Measured: 120 fps, GPU 5.1 ms. Test: --x=skyshot saves its picture every 200
+  frames. Without the beat file it hears the PC (dark in silence).
+  ITS SIZE (owner 2026-12-18: "when we're sat in the chair looking out of the window it fills slightly more than
+  the full view"): the window's opening thrown from the seated eye onto the sky's plane, x 1.3 (SKY_OVER; 12 x 12 m:
+  the picture stretched), the shader's faded edge (8%) in the extra. FEWER STRAIGHT LINES (owner: "a lot of
+  jaggy-line box patterns"): tripatron.exe --trip-lines=0.2 (this repo's addition, for the museum: the composer
+  picks MYSTIFY's ribbon a fifth as often and draws its laser as dots 80-88% of the time; 1 = as written, the
+  default - the Lightsynth Collection's own show is unchanged).
+- THE LANDING (owner 2026-12-18: "the lightbulbs hang too low"): the corridor's ceiling 2.75 m (the bedroom keeps
+  2.4), its two bulbs 13 cm across on a 0.3 m flex.
 - Tests: --x=sit, box, st0..9, stmenu, robe. Open: played with a pad; Colourspace's label; the owner's verdict on the
   light; the monitor's glow as a light; the desk, wardrobe and bin are still boxes (now veneered).
 
@@ -708,6 +730,18 @@ floor plan only:
 - X on the plain: the lightsynths' own controls (LB / RB between the VLM and VLM-2; each keeps the look chosen).
 - Tests: --x=warp7..9, 12, 19, zonetv, zoneplay, cart0 / cart1, t3kgo, synthgo, climb, prof. Open: T2K's title too fast
   in our emulator; the logo film's seam; models (crt_tv, jaguar); the T2K screens' colours.
+- NOTHING RUNS UNTIL PLAYED (owner 2026-12-18: "fake it for all of them with video on the monitor ... this is a heavy
+  room"): the Jaguar's TV shows a film of Tempest 2000's own attract mode (Museum\loops\t2k_attract.ogv, 640 x 480,
+  70 s, 44 MB; room4.gd has the command) and t2k.exe starts only when A plays it ("is starting...", the sign dark
+  till its first picture), stopped again on L3. Tempest 3000 already waited for its disc, the cartridges for A. The
+  stairs' music is files (Museum\audio\t2k), not the game. Still live: the VLM on the dome (the room itself), VLM-2
+  while Tempest 3000 leads. MEASURED at the top of the stairs: 3.2 ms GPU with the film, 3.3 with the game live -
+  the museum's own frame gains nothing; what is saved is t2k.exe's process (the emulator's CPU cores). Without
+  the film (or --x=t2klive) the game runs on the TV as before.
+- TEMPEST 4000 STARTS ONLY WHEN ASKED (owner 2026-12-18: it opened on walking into the Zone and "took a long time to
+  close after I closed the museum"): A at its machine starts Steam's game and plays it as soon as its picture
+  comes (station.gd pending; walked off meanwhile: it waits, A plays it); closed again 16 m away. Until then its
+  title film on the sign, as before. Not tried with the real game yet (a Steam start on the owner's screen).
 
 ### History (the entries as they were written, in the old file's order; #### = the section they came from)
 - THE TEMPEST ZONE, a block-out (owner's design 2026-12-16; owner to walk and play it): src/museum/room4.gd. Out of

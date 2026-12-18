@@ -89,7 +89,27 @@ var wardrobe_k := 0.0
 var wardrobe_at := Vector3.ZERO
 var disks: Array[Node3D] = []
 var fan_light: OmniLight3D
-var street: SpotLight3D              # the street's sodium lamp through the curtains' gap
+var street: SpotLight3D              # the street's sodium lamp through the window (faint: the sky is the light now)
+# THE SKY (owner 2026-12-18: "lets open the curtains and outside of the window in the "sky" have Trip-A-Tron running
+# through a selection of random modes ... switched on as we're coming down the corridor ... switched off when we leave
+# up the stairs to Tempest or play a game on the ST. Trip-a-tron could cast lights into the room like echoes of
+# fireworks"): tripatron.exe as a second exhibit (--showcase: it clicks through its own title, no text; music off),
+# its picture a great screen in the night outside the window; the museum works its pad - the stick wanders, A
+# ("surprise me": a random effect, palette and symmetry) every so often; two shadowed lamps outside shine in through
+# the window in the picture's colours, swelling when it bursts.
+const SKY_ARGS := ["--program=TRIP.PRG", "--from-launcher=lightsynth", "--window-size=1280x868", "--showcase", "--trip-music=2", "--trip-lines=0.2"]
+const SKY_FAR := 7.0                 # the sky's screen: this far outside the window
+const SKY_OVER := 1.3                # the sky's picture: this much of what the window shows from the chair
+const SKY_POWER := 26.0
+const SKY_SHOW := 272.0              # a show's length (s): the beat's (Museum\sky_beat.wav, tools/museum/sky_beat.py)
+var sky: Exhibit
+var sky_mat: ShaderMaterial
+var sky_beams: Array[SpotLight3D] = []
+var sky_now: Array[Color] = []
+var sky_lum: Array[float] = []       # each half's brightness, slowly followed (a burst is the picture leaping past it)
+var sky_flash: Array[float] = []
+var sky_away := 0.0
+var sky_clock := 0.0
 var at := At.WALK
 var t := 0.0
 var sel := 0                        # the disk the box shows
@@ -118,6 +138,12 @@ func setup(main_: Node, room2: Node, ud: String, port: int) -> void:
 	st = Exhibit.new("atari_st", port, ud.path_join("room3_st"), "")
 	st.program = LLAMATRON
 	st.asleep = true
+	sky = Exhibit.new("atari_st_sky", port + 1, ud.path_join("room3_sky"), "")
+	sky.program = "lightsynth/Trip-A-Tron/tripatron.exe"
+	sky.program_args = PackedStringArray(SKY_ARGS)
+	var beat: String = root.path_join("Museum/sky_beat.wav")
+	if FileAccess.file_exists(beat): sky.program_args.append("--music=" + beat)   # (without it: it hears the PC, and is dark in silence)
+	sky.asleep = true
 	if main.tries.has("coords"): print("room3 x0 %.2f x1 %.2f z0 %.2f z1 %.2f" % [x0, x1, z0, z1])   # (tests: for --x=view_...)
 	_build()
 	_build_desk()
@@ -290,7 +316,7 @@ func _picture(tex: Texture2D, width: float, pos: Vector3, turn_y: float, glow :=
 func _build() -> void:
 	# THE OVERHAUL (owner 2026-12-17: "the 1980s bedroom ... could look very real"): a real house's upstairs - woodchip
 	# paper painted magnolia, a brown carpet, an Artex ceiling, gloss-white skirting and door frames, flush veneer
-	# doors with brass handles, a window with its curtains nearly drawn and the street's sodium lamp through the gap.
+	# doors with brass handles, a window with its curtains open on the night (2026-12-18: Trip-A-Tron in the sky).
 	var paper := Look.surface("wallpaper_a", Color(0.84, 0.78, 0.64), 1.2, true, 1.0, 1.6)
 	var carpet := Look.surface("carpet_16", Color(0.5, 0.36, 0.27), 0.9)
 	var ceil_mat := Look.surface("plaster_white", Color(0.92, 0.91, 0.88), 1.4, true, 1.0, 1.5)
@@ -367,22 +393,54 @@ func _build() -> void:
 		_slab(Vector3(x0 - 0.16, SILL, z), Vector3(x0 - 0.11, HEAD, z + 0.04), gloss)
 	for y in [SILL, HEAD - 0.04]:
 		_slab(Vector3(x0 - 0.16, y, wz0), Vector3(x0 - 0.11, y + 0.04, wz1), gloss)
-	var pane := StandardMaterial3D.new()
-	pane.albedo_color = Color(0.01, 0.012, 0.02)
-	pane.roughness = 0.05
-	pane.emission_enabled = true
-	pane.emission = Color(0.9, 0.45, 0.15)       # (the street's lamp on the glass)
-	pane.emission_energy_multiplier = 0.05
+	var pane := StandardMaterial3D.new()             # the glass: clear, a little of the room in it
+	pane.albedo_color = Color(0.6, 0.7, 0.8, 0.04)
+	pane.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	pane.roughness = 0.03
+	pane.metallic_specular = 0.8
 	_slab(Vector3(x0 - 0.14, SILL, wz0), Vector3(x0 - 0.13, HEAD, wz1), pane).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_slab(Vector3(x0 + 0.04, HEAD + 0.1, wz0 - 0.2), Vector3(x0 + 0.09, HEAD + 0.13, wz1 + 0.2), Look.paint(Color(0.75, 0.7, 0.6), 0.4))   # the rail
+	_slab(Vector3(x0 + 0.04, HEAD + 0.1, wz0 - 0.34), Vector3(x0 + 0.09, HEAD + 0.13, wz1 + 0.34), Look.paint(Color(0.75, 0.7, 0.6), 0.4))   # the rail
 	var cloth := Look.surface("fabric_61", Color(0.2, 0.26, 0.42), 0.25, false)
 	cloth.cull_mode = BaseMaterial3D.CULL_DISABLED
-	cloth.backlight_enabled = true                # (the street's lamp glows through the cloth)
-	cloth.backlight = Color(0.5, 0.3, 0.15)
-	_curtain(Vector3(x0 + 0.065, 0.8, wz0 - 0.16), wm - 0.07 - (wz0 - 0.16), HEAD + 0.1 - 0.8, cloth)
-	_curtain(Vector3(x0 + 0.065, 0.8, wm + 0.07), wz1 + 0.16 - (wm + 0.07), HEAD + 0.1 - 0.8, cloth)
-	# the street's sodium lamp, through the gap: a strip of orange across the carpet and up the bed
-	street = Look.spot(self, Vector3(x0 - 2.6, 3.3, wm + 0.25), Vector3(x1 - 0.6, 0.3, wm - 0.2), Color(1.0, 0.56, 0.2), 9.0, 9.0, 16.0, LAYER)
+	cloth.backlight_enabled = true                # (the sky glows through the cloth)
+	cloth.backlight = Color(0.4, 0.4, 0.45)
+	# THE CURTAINS OPEN (owner 2026-12-18): each drawn back clear of the glass, gathered beside the window
+	_curtain(Vector3(x0 + 0.065, 0.8, wz0 - 0.32), 0.3, HEAD + 0.1 - 0.8, cloth)
+	_curtain(Vector3(x0 + 0.065, 0.8, wz1 + 0.02), 0.3, HEAD + 0.1 - 0.8, cloth)
+	# the street's sodium lamp: only a breath of it now
+	street = Look.spot(self, Vector3(x0 - 2.6, 3.3, wm + 0.25), Vector3(x1 - 0.6, 0.3, wm - 0.2), Color(1.0, 0.56, 0.2), 1.2, 9.0, 24.0, LAYER)
+	# THE SKY: Trip-A-Tron's picture on a great screen out in the night (its black is the night)
+	sky_mat = ShaderMaterial.new()
+	sky_mat.shader = load("res://sky.gdshader") as Shader
+	sky_mat.set_shader_parameter("picture", sky.picture)
+	sky_mat.set_shader_parameter("gain", 0.0)
+	var sq := QuadMesh.new()
+	# its size: from the chair, looking out, the picture fills a little more than the window shows (owner 2026-12-18) -
+	# the window's opening thrown from the seated eye onto the sky's plane, and SKY_OVER of that (the picture
+	# stretched to it; the shader's faded edge lies in the extra)
+	var e := eye()
+	var sk := (e.x - (x0 - SKY_FAR)) / (e.x - x0)
+	var lo := Vector2(e.z + (wz0 - e.z) * sk, e.y + (SILL - e.y) * sk)
+	var hi := Vector2(e.z + (wz1 - e.z) * sk, e.y + (HEAD - e.y) * sk)
+	sq.size = (hi - lo).abs() * SKY_OVER
+	if main.tries.has("skyshot"): print("sky: seated eye ", e, ", window x ", x0, " z ", wz0, " .. ", wz1, ", screen ", sq.size, " from ", lo, " to ", hi)
+	var smi := MeshInstance3D.new()
+	smi.mesh = sq
+	smi.material_override = sky_mat
+	smi.position = Vector3(x0 - SKY_FAR, (lo.y + hi.y) / 2.0, (lo.x + hi.x) / 2.0)
+	smi.rotation = Vector3(0, PI / 2.0, 0)
+	smi.layers = LAYER
+	smi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(smi)
+	# its light in the room: two lamps outside, up and to each side, each its half of the picture's colour - the
+	# window's shape thrown across the carpet, the bed and the far wall, crossing
+	for k in 2:
+		var side := 1.0 if k == 0 else -1.0
+		var beam := Look.spot(self, Vector3(x0 - 2.4, 2.9, wm + side * 1.3), Vector3(x0 + 2.2, 0.6, wm - side * 0.9), Color(1, 1, 1), 0.0, 9.0, 30.0, LAYER)
+		sky_beams.append(beam)
+		sky_now.append(Color(0, 0, 0))
+		sky_lum.append(0.0)
+		sky_flash.append(0.0)
 	# the ceiling's pendant, off: the room is lit by the desk
 	_pendant(Vector3((x0 + x1) / 2.0, H, (z0 + z1) / 2.0), 0.3, Color(1, 1, 1), 0.0, 0.0)
 
@@ -1019,6 +1077,7 @@ func update(delta: float, p: Vector3, yaw: float, pitch: float, pad: Array, hz: 
 	_place_disks(delta)
 	if st.pic_w > 0 and st.pic_h > 0:   # the glass takes the picture's own shape (never stretched), inside the tube's face
 		_fit_picture(float(st.pic_w) / st.pic_h)
+	_sky(delta, hz)
 	if not st.asleep:
 		var playing := at == At.PLAY
 		st.poll()
@@ -1086,9 +1145,63 @@ func _tests() -> void:
 			if frames == 3200: put_down()
 
 
+# The sky's Trip-A-Tron: on while the visitor is on the landing or in the room and no game is on the ST; its pad
+# worked for it; its light.
+func _sky(delta: float, hz: float) -> void:
+	var want := here and st.asleep
+	sky_away = 0.0 if want else sky_away + delta
+	if want and sky.asleep:
+		sky.wake()
+		sky_clock = 0.0
+	elif not sky.asleep and (sky_away > 6.0 or not st.asleep): sky.sleep()
+	var on := not sky.asleep and sky.taken > 4 and sky_clock > 4.5   # (not its title and Control Panel: it performs from about 3 s)
+	sky_mat.set_shader_parameter("gain", move_toward(float(sky_mat.get_shader_parameter("gain")), 1.7 if on else 0.0, delta * 1.2))
+	if not sky.asleep:
+		sky_clock += delta
+		# THE PERFORMANCE is Trip-A-Tron's own: the Lightsynth Collection's music mode (its conductor, the light's
+		# gestures, the composer of lasers, starfields and patterns, Jeff's own demo programs as guests) playing to a
+		# beat only it hears (--music: Museum\sky_beat.wav). Our pad stays still - a touch would hold its changes
+		# back. When the beat ends the program is started afresh: its seeds come from the clock, so every show differs.
+		var buttons := 0
+		var axes := [0, 0, 0, 0, 0, 0]
+		if sky_clock > SKY_SHOW: sky.sleep()
+		sky.poll()
+		sky.volume = 0
+		sky.send_tick(buttons, axes, true, hz)
+		sky.take(false)
+	if main.tries.has("skyshot") and frames % 200 == 0 and sky.pic_w > 0:   # (tests: the sky's own picture, every 200 frames)
+		sky.picture_image.save_png(sky.userdata.path_join("sky_%04d.png" % frames))
+	# the beams: each half of the picture's colour, eased; a leap in brightness is a burst - the lamp swells and decays
+	var read := on and sky.picture_image != null and sky.pic_w > 0
+	for i in sky_beams.size():
+		if frames % 3 == i:
+			var col := _sky_colour(sky.picture_image, 0.08 + 0.46 * i, 0.46) if read else Color(0, 0, 0)
+			var lum := maxf(col.r, maxf(col.g, col.b))
+			if lum > sky_lum[i] * 1.5 + 0.01: sky_flash[i] = 1.0
+			sky_lum[i] = lerpf(sky_lum[i], lum, 0.08)
+			sky_now[i] = sky_now[i].lerp(col, 0.35)
+		sky_flash[i] = maxf(0.0, sky_flash[i] - delta * 1.4)
+		var c := sky_now[i]
+		var peak := maxf(c.r, maxf(c.g, c.b))
+		sky_beams[i].light_color = c / peak if peak > 0.001 else Color(1, 1, 1)
+		sky_beams[i].light_energy = (sqrt(peak) * SKY_POWER * (1.0 + 1.6 * sky_flash[i])) if peak > 0.001 else 0.0
+
+
+# A part of the sky's picture as light: from u, 0.46 wide, the middle of its height.
+func _sky_colour(img: Image, u: float, wide: float) -> Color:
+	const S := 8
+	var sum := Color(0, 0, 0)
+	for sy in S:
+		for sx in S:
+			var c := img.get_pixel(clampi(int((u + wide * (sx + 0.5) / S) * img.get_width()), 0, img.get_width() - 1), clampi(int((0.12 + 0.76 * (sy + 0.5) / S) * img.get_height()), 0, img.get_height() - 1))
+			sum += Color(pow(c.r, 2.2), pow(c.g, 2.2), pow(c.b, 2.2))
+	return sum / float(S * S)
+
+
 func close() -> void:
 	st.close()
+	sky.close()
 
 
 func state_text() -> String:
-	return "room 3: %s   %s   disk %d   the ST %s" % ["here" if here else "away", At.keys()[at], hand, "off" if st.asleep else "on, %d pictures" % st.taken]
+	return "room 3: %s   %s   disk %d   the ST %s" % ["here" if here else "away", At.keys()[at], hand, "off" if st.asleep else "on, %d pictures" % st.taken] + "   the sky %s" % ("off" if sky.asleep else "on, %d pictures" % sky.taken)

@@ -99,6 +99,7 @@ var play_k := 0.0                   # 0: the sign shows the logo, 1: the game
 var logo: MeshInstance3D
 var logo_mat: ShaderMaterial
 var logo_film: VideoStreamPlayer
+var tv_film: VideoStreamPlayer      # Tempest 2000's attract mode, filmed (Museum\loops\t2k_attract.ogv): the TV's picture until the game is played
 var music: AudioStreamPlayer
 var tracks: Array[String] = []
 var track := -1
@@ -470,6 +471,21 @@ func _build_logo() -> void:
 	else:
 		logo_mat.set_shader_parameter("lit", 0.0)
 		logo.visible = false   # (no film yet: nothing - the dark stays dark)
+	# THE TV'S FILM (owner 2026-12-18: "fake it for all of them with video on the monitor to save on performance, this
+	# is a heavy room"): the Jaguar's own attract mode, filmed - t2k.exe runs only while Tempest 2000 is played.
+	# Without the film the game runs whenever the visitor is in the zone, as it did.
+	#   Godot --path src\museum res://record.tscn --write-movie Museum\loops\t2k_attract.ogv --fixed-fps 60 -- --game=t2k_attract
+	#     --program=tempest/t2k.exe --args=--winsize=1280x960 --mode=1 --skip=12 --hz=60 --frames=4200 --still   (640 x 480: override.cfg)
+	var attract := root.path_join("Museum/loops/t2k_attract.ogv")
+	if FileAccess.file_exists(attract) and not main.tries.has("t2klive"):   # (tests: --x=t2klive - the game on the TV, as before)
+		tv_film = VideoStreamPlayer.new()
+		var tvs := VideoStreamTheora.new()
+		tvs.file = attract
+		tv_film.stream = tvs
+		tv_film.loop = true
+		tv_film.volume_db = -80.0
+		tv_film.visible = false
+		add_child(tv_film)
 
 
 # The 24" black CRT on a low table, the Jaguar beside it; its glass shows the Original picture's 4:3 middle.
@@ -899,8 +915,8 @@ func _play(on: bool) -> void:
 		main._begin_move(RISE_S)
 	else:
 		if game < 0:
-			t2k.sleep()   # (back to its attract mode: the program starts again)
-			t2k.wake()
+			t2k.sleep()   # (back to its attract mode: the film - or, without one, the program started again)
+			if tv_film == null: t2k.wake()
 		game = -1
 		main.player_pos = spot
 		main.pitch = 0.15
@@ -927,7 +943,9 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, active := true, in_
 			if not c.asleep: c.sleep()
 	if active:
 		var tw := Time.get_ticks_usec()
-		if t2k.asleep and in_part:
+		var t2k_wanted: bool = in_part and (tv_film == null or (playing and game < 0))
+		if not t2k_wanted and not t2k.asleep: t2k.sleep()
+		if t2k.asleep and t2k_wanted:
 			t2k.wake()
 			if main.tries.has("prof"): print("prof: t2k wake %.1f ms" % ((Time.get_ticks_usec() - tw) / 1000.0))
 		tw = Time.get_ticks_usec()
@@ -949,7 +967,8 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, active := true, in_
 		st.update(delta, p, pad, hz, lead, active and in_part)
 	if frames > 600: prof.stations = prof.get("stations", 0) + Time.get_ticks_usec() - ts
 	prompt = ""
-	if playing: prompt = ("Tempest 2000 - our Remaster" if game < 0 else CARTS[game][1]) + "      Back (Backspace): its menu      Click the right stick (Tab): %s      Click the left stick (E): back to the Jaguar" % VIEWS[(view + 1) % VIEWS.size()].to_lower()
+	if playing and game < 0 and tv_film != null and not _t2k_live(): prompt = "Tempest 2000 is starting..."
+	elif playing: prompt = ("Tempest 2000 - our Remaster" if game < 0 else CARTS[game][1]) + "      Back (Backspace): its menu      Click the right stick (Tab): %s      Click the left stick (E): back to the Jaguar" % VIEWS[(view + 1) % VIEWS.size()].to_lower()
 	elif near_tv and aimed >= 0: prompt = CARTS[aimed][1] + "      A (E, or a click): play it on the big screen"
 	elif near_tv: prompt = "Tempest 2000 on the Jaguar, as it was      A (E, or a click): play it      (look at a cartridge on the table to play that)"
 	for st in stations:
@@ -1040,7 +1059,7 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, active := true, in_
 	logo_mat.set_shader_parameter("wave", lerpf(1.0, 0.15, k))
 	logo.visible = logo_film != null or playing
 	var g := _game()
-	if playing and g.pic_w > 0:
+	if playing and g.pic_w > 0 and (g != t2k or tv_film == null or _t2k_live()):
 		logo_mat.set_shader_parameter("picture", g.picture)
 		logo_mat.set_shader_parameter("lit", 1.0)
 		logo_mat.set_shader_parameter("fill_w", clampf(float(g.pic_w) / float(g.pic_h) / (2048.0 / 864.0), 0.05, 1.0))
@@ -1067,9 +1086,26 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, active := true, in_
 		prof.n = prof.get("n", 0) + 1
 
 
+# The Jaguar's game is running and has sent pictures since it was started (its last picture from before stays in the
+# link while it sleeps).
+func _t2k_live() -> bool:
+	return not t2k.asleep and t2k.taken > 2
+
+
 # The CRT shows the Original's 4:3: t2k.exe sends just that, at half size, while the game is on the CRT (main.cpp,
 # THE MUSEUM: 1 MB a frame, not 7); a wide picture (Remaster, while played or for a moment after) its 4:3 middle.
 func _crt_crop() -> void:
+	if tv_film != null:
+		var film_on: bool = here and not _t2k_live()
+		if film_on and not tv_film.is_playing(): tv_film.play()
+		elif not film_on and tv_film.is_playing(): tv_film.stop()
+		if film_on:
+			var tex := tv_film.get_video_texture()
+			if tex != null: crt_mat.set_shader_parameter("picture", tex)
+			crt_mat.set_shader_parameter("u0", 0.0)
+			crt_mat.set_shader_parameter("u1", 1.0)
+			return
+		crt_mat.set_shader_parameter("picture", t2k.picture)
 	if t2k.pic_w <= 0: return
 	var f := clampf(float(t2k.pic_h) * 4.0 / 3.0 / float(t2k.pic_w), 0.0, 1.0)
 	crt_mat.set_shader_parameter("u0", 0.5 - f / 2.0)

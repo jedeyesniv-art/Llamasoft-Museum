@@ -162,6 +162,8 @@ A composer of layers (lasers, line art, starfields, the patterns, plot stages) i
   calm / breakdown at most two. A drop, a new mood, a breakdown, the start (and every 4th recipe) compose afresh,
   other sections evolve the last (one or two layers changed, always something). Size / colour speed follow the
   intensity. Without our KML (can't compile, no memory held back) the plain full mode runs. Layers off in silence.
+- --trip-lines=<0..1> (THIS REPO'S ADDITION, the museum's sky - keep it through a sync): the composer's straight-line
+  figures (MYSTIFY's weight x it; the laser as lines that much of its usual share). Default 1 = as written.
 - Guest spots (2026-12-11): Jeff's own lasers and starfields from DEMO2.KML (the user's disk: main.cpp hands the
   file to trip::SetGuestBank before the machine starts). BuildGuests keeps programs that start a starfield or set
   up a SillyScope laser, call at most #6 (his starfield reset), and have none of MACRO_LOAD / PARALLEL / STROBE /

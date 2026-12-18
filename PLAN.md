@@ -16,6 +16,8 @@ OWNER 2026-12-18 on stage 0: "that looks excellent indeed, we will keep that" - 
 - 2 THE HALL - DONE FOR NOW (owner 2026-12-18, walked and tuned; its cost down a quarter): an arcade cathedral - a nave from the door to
   the Gridrunner wall under a neon grid, the ten screens big in the aisles, the lawn in a daylight crossing under a
   pixel sky with the house on the right, a parade of giant sprites, deep teal walls (MUSEUM.md section 3).
+  The bedroom's SKY (2026-12-18): Trip-A-Tron outside the open curtains, played by its own music mode to
+  Museum\sky_beat.wav (python -I tools/museum/sky_beat.py), its light in the room. For the owner to walk.
   NEXT ROOM: the bedroom's corridor on, then the Tempest Zone.
 - 2 THE SHEEP CORRIDOR AND THE SECOND ROOM - BUILT 2026-12-18, the owner's first notes done, TO WALK AGAIN: the tunnel
   6 m (a new film, flown one way); Colourspace as a film flowing left round the bend behind Cippy; the room an Andean

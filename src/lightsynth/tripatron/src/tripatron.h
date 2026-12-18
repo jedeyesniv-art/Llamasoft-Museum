@@ -62,6 +62,7 @@ void DrawOverlay(SDL_Renderer* r, float view_h);
 // when the music stops). L3 or F12 cycles them (saved: trip_music).
 void MusicKey();
 int MusicMode();
+void SetLineTaste(double v);   // --trip-lines: 0..1, the composer's straight-line figures (1 = as written)
 void SetMusicMode(int mode);  // for this run (tests), not saved
 // Jeff's DEMO2.KML from the disk (before the machine starts): its lasers and starfields become guests of the
 // music's composer (tripatron.cpp Guests).
