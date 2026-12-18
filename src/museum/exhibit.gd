@@ -115,6 +115,18 @@ var mute_voices := 0                # the C64's voices not heard (bit 0: voice 1
 var original_pace := false          # the original's own pace (3D Labyrinth: its view drawn line by line)
 var want_sub := 0                   # Batalyx: the sub-game to be on (1-6; 0: as it is) - sent in place of the slot
 var slot := 0                       # which state a load / save means: 0 the start, 1.. the exhibit's others
+# COMMANDS (2026-12-18, the Tempest Zone's panel to vlm.exe / vlm2.exe - src/exhibit_link.h Command): command(id, a,
+# b) queues one; each goes out on CMD_TICKS ticks in a row (the program takes the newest tick waiting, so one alone
+# could be passed over): the save counter stepped once, its number in the slot, its values on the triggers' axes.
+const CMD_TICKS := 6
+var commands: Array = []
+var _cmd: Array = []
+var _cmd_left := 0
+
+
+func command(id: int, a := 0, b := 0) -> void:
+	commands.append([id, clampi(a, 0, 32767), clampi(b, 0, 32767)])
+
 
 # the link's figures
 var stat_rt: Array[float] = []      # ms from tick to picture, the same-frame ones
@@ -215,6 +227,9 @@ func sleep() -> void:
 			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, true)
 	asleep = true
 	connected = false
+	commands.clear()
+	_cmd = []
+	_cmd_left = 0
 	state = PackedByteArray()
 	restart_at = -1.0
 	tcp.disconnect_from_host()
@@ -302,9 +317,18 @@ func send_tick(buttons: int, axes: Array, playing: bool, hz: float) -> void:
 	tick.encode_u32(12, buttons)
 	for a in 6:
 		tick.encode_s16(16 + a * 2, axes[a])
+	if _cmd_left > 0: _cmd_left -= 1
+	else: _cmd = []
+	if _cmd.is_empty() and not commands.is_empty():
+		_cmd = commands.pop_front()
+		_cmd_left = CMD_TICKS - 1
+		save_count += 1
+	if not _cmd.is_empty():
+		tick.encode_s16(24, _cmd[1])
+		tick.encode_s16(26, _cmd[2])
 	tick.encode_u16(28, (1 if playing else 0) | (2 if hold else 0) | (mute_voices & 7) << 2 | (32 if send_sound else 0) | (64 if original_pace else 0) | (128 if want_sub > 0 else 0) | (load_count & 15) << 8 | (save_count & 15) << 12)
 	tick.encode_u8(30, clampi(int(volume * master), 0, 255))
-	tick.encode_u8(31, want_sub if want_sub > 0 else slot)
+	tick.encode_u8(31, int(_cmd[0]) if not _cmd.is_empty() else want_sub if want_sub > 0 else slot)
 	tcp.put_data(tick)   # (a failure shows in the link's status: poll sees to it)
 
 

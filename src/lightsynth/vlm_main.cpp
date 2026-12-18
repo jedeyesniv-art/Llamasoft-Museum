@@ -764,6 +764,15 @@ int main(int argc, char** argv) {
         pad = nullptr;
       }
     }
+    // (THE MUSEUM: the Tempest Zone's panel - src/museum/zone_panel.gd - picks an effect or sets a setting, for this
+    // run only: the museum keeps what the visitor saves and gives it again with --set)
+    if (int id = 0, a = 0, b = 0; museum.Command(&id, &a, &b)) {
+      if (id == 1) choose({std::clamp(a, 0, vlm_fx::kBanks - 1), std::clamp(b, 1, vlm_fx::kEffects)});
+      else if (id == 2) settings::Set("auto_fx", a >= 9999 ? "beats" : std::to_string(a));
+      else if (id == 3) settings::Set("auto_order", a ? "next" : "random");
+      else if (id == 4) settings::Set("music_gain", std::to_string(a / 100.0));
+      else if (id == 5) choose(vlm_fx::Random(current()));
+    }
     const uint64_t now = SDL_GetTicksNS();
     {
       const bool back = pad && SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_BACK);

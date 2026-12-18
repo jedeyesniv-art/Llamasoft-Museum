@@ -727,9 +727,51 @@ floor plan only:
 - ALL THE TEMPESTS: Tempest 3000's station (left, 80 degrees round; its DVD loading; VLM-2 in depth takes the dome
   while it leads) and Tempest 4000's (right; Steam, our helper); each a sign that the game takes when played; only the
   near station runs.
-- X on the plain: the lightsynths' own controls (LB / RB between the VLM and VLM-2; each keeps the look chosen).
-- Tests: --x=warp7..9, 12, 19, zonetv, zoneplay, cart0 / cart1, t3kgo, synthgo, climb, prof. Open: T2K's title too fast
-  in our emulator; the logo film's seam; models (crt_tv, jaguar); the T2K screens' colours.
+- Tests: --x=warp7..9, 12, 19, zonetv, zoneplay, cart0 / cart1, t3kgo, synthgo, panel0..2 (+ panelhide, panelrow),
+  zonelog (where things are: the Zone's axis is z -62.5), noshow, climb, prof. Open: T2K's title too fast in our
+  emulator; the logo film's seam; the jaguar's model; the T2K screens' colours.
+- THE OVERHAUL (2026-12-18, the owner's list; for the owner to walk):
+  - VLM-2 IS FLAT ("remove the 3d effect from VLM2, it hardly works at all. But we will keep its new position in the
+    centre of the dome"): vlm2.exe's own picture (960 x 720, no --exhibit-depth) over the dome through
+    vlm_glow.gdshader, its middle overhead, mirrored in the floor; `contrast` 0.85 sinks its effects' flat
+    backgrounds (a whole sky of one colour read as a lit ceiling), VLM2_GAIN 2.0.
+  - WHICH LIGHTSYNTH HAS THE DOME is set by places and kept between them: VLM-2 within 16 m of Tempest 3000's
+    machine; the VLM within 12 m of the stair top and 14 m of the Jaguar or Tempest 4000's machine (T3K_ZONE,
+    STAIR_ZONE, T2K_ZONE). Stairs to the Jaguar: the VLM all the way. (Before: the nearer of a side station and the
+    Jaguar "led" - Tempest 3000's already at the stair top.)
+  - THE PANEL (zone_panel.gd; X on the plain, X again hides / shows it, B done; LB / RB its tabs): THE VLM (9 x 10
+    effects by name, auto change off / 10 s .. 2 min / with the music, its order, music level), VLM-2 (its effects by
+    number, auto change, seconds, order, beat detection), THE ROOM (the dome's brightness, the light show off /
+    soft / full, SAVE, RESET). The tab says which lightsynth the dome shows; the left stick plays it; hidden, the
+    d-pad and Y are the lightsynth's own. What is set lasts until the visitor leaves the Zone; saved, it is the
+    room's (tempest_zone.cfg [look] in the museum's folder; given to the programs as --set= / --effect= when they
+    start). The first way's "look kept per lightsynth" ([lightsynths]) is gone.
+  - COMMANDS TO A PROGRAM (exhibit.gd command(id, a, b); src/exhibit_link.h Link::Command): the tick's save counter
+    stepped, the id in its slot, two values on the trigger axes, held 6 ticks. vlm.exe: 1 bank + effect, 2 auto_fx,
+    3 order, 4 music gain x 100, 5 random. vlm2.exe: 1 effect, 2 auto change, 3 seconds, 4 beat detect, 5 random,
+    6 order; its state now carries its effect count. (Museum-only blocks in the Lightsynth Collection's programs:
+    keep them through a sync.)
+  - THE LIGHT SHOW (zone_rave.gd, "it should feel like a rave"; owner: light from nowhere, no rig): ten beams out of
+    the dark in figures that change every 16 beats, four laser fans, washes with shadows through the fog, ground
+    mist (zone_mist.gdshader), motes; the floor's web (plain.gdshader: spokes and rings travelling out from under
+    the dome's middle); all to the beat of the stairs' tune (its own audio bus with a spectrum analyser). No strobe.
+    Off while a game is played. Cost at the stair top: 3.4 ms GPU (3.3 before).
+  - THE STAIRWELLS: inside, a dark rail with a line of light on each wall, a shadowed lamp per stretch (warm at the
+    house, violet at the top; purple to the tunnel's green going down - room5.gd), a nosing on every step; on the
+    plain a kerb over the walls' tops, posts and a rail of light round three sides, a threshold at the open end.
+  - THE TELEVISION: Museum\models\crt_tv.glb (the owner's download: "CRT TV" by Timothy Ahene, Sketchfab - its
+    licence is Sketchfab's Standard one by its file, NOT Creative Commons: to settle before the museum ships), the
+    picture on its own glass (crt_screen.gdshader); a black cloth over the table (zone_tv_cloth.glb: the command
+    is in room4.gd _build_tv). THE CARTRIDGES: Jaguar cartridges built in code (_cart), labels from
+    `python -I tools/museum/cart_labels.py` -> Museum\art\carts (Defender 2000's cut from the owner's photo;
+    Space Horse's made of the Tempest Collection's cover - the owner's own game: no other credit on it), 1.3 x life.
+  - THE OWNER'S FIRST WALK (2026-12-18, "that looks excellent"): WALKING BACK DOWN the stairs works (floor_y: past
+    open_x there is no plain over the stairs - feet at TOP were always "nearer the plain" and walked out over the
+    opening; allowed(): the open part only on the steps; test --x=warp8,walkback). THE CARTRIDGES' TAGS
+    (zone_tags.gd): by the Jaguar a small "A  Play Defender 2000" / "A  Play Space Horse" over each cartridge, the
+    one looked at lit (the line at the bottom of the view is left to Tempest 2000). THE VITA (vita.gd): its picture
+    in the model's opening (103.6 x 66.9 mm, 3.2 mm towards its top; it was 107.8 wide and 3.8 mm low), the glass
+    a black gloss, the body's colours x 0.4 (pale pictures: chalk under these lights).
 - NOTHING RUNS UNTIL PLAYED (owner 2026-12-18: "fake it for all of them with video on the monitor ... this is a heavy
   room"): the Jaguar's TV shows a film of Tempest 2000's own attract mode (Museum\loops\t2k_attract.ogv, 640 x 480,
   70 s, 44 MB; room4.gd has the command) and t2k.exe starts only when A plays it ("is starting...", the sign dark

@@ -7,15 +7,26 @@
 # iPad's), then closes; taken out again, it starts again.
 # The model: Museum\models\ps_vita.glb (mxiv; 0.182 x 0.085 m, lying, its screen up at y 0.0168, its top -z). Its
 # screen's own material (inner_screen_MAT) is the glass round the picture: the game's picture is a quad of the
-# Vita's 960:544 over its middle.
+# Vita's 960:544 in the body's opening over it.
+# THE OPENING (measured 2026-12-18 on a picture of the model from straight above): 103.6 x 66.9 mm, its middle at
+# x +0.7 mm, z -3.2 mm (towards the Vita's top) - less wide than the picture's 960:544 wants, so the picture is the
+# opening's width and the glass above and below it is black, as a real Vita's is round its screen. (Before: 107.8 mm
+# wide and centred on the glass's own middle - over the body's edge at the sides and 3.8 mm low; owner: "the TxK
+# screen is not attached to the model in the correct place".)
+# ITS LIGHT (owner 2026-12-18: "adjust the Vita model's light response so it doesn't become washed out in an area like
+# this"): the model's pictures are pale (the glass a flat 74% grey, the body a mid grey) - right in the dim rooms,
+# chalk under the Tempest Zone's lights. Each material is a copy with its colour brought down (BODY_DARK), the
+# glass a near-black gloss.
 extends Node3D
 
 const Exhibit := preload("res://exhibit.gd")
 const KEEP := 60.0                    # put down or away, the game stays on this long
 const KEPT := 1 << 7 | 1 << 8   # not the game's: the sticks' clicks (away, the view) - the rest is TxK's, Back its menu
-const SCREEN := Vector2(0.1078, 0.0611)  # the picture on the glass (the glass is 0.108 across; 960:544)
-const SCREEN_Y := 0.0176              # (just above the face: the body's front reaches 0.0172 over the screen, the glass 0.0168)
-const SCREEN_Z := 0.0006              # (the glass's middle)
+const SCREEN := Vector2(0.1036, 0.0587)  # the picture in the opening (THE OPENING; 960:544)
+const SCREEN_Y := 0.0174              # (just over the body's front, 0.0172, which rims the opening; lower - 0.01695, over the glass's 0.0168 - the model hid it)
+const SCREEN_X := 0.0007              # the opening's middle
+const SCREEN_Z := -0.0032
+const BODY_DARK := 0.4                # the model's colours, times this (ITS LIGHT)
 const BODY_W := 0.182
 # In the hands it is scaled up and held further off by the same factor - the same to the eye - so the closest view
 # stays outside the camera's near plane (main.gd camera.near 0.1; the whole Vita across the view is ~7 cm off).
@@ -41,6 +52,28 @@ var frames := 0
 var room_layer := 1
 
 
+# ITS LIGHT: every surface of the model on a darker copy of its material.
+func _darken(n: Node) -> void:
+	if n is MeshInstance3D:
+		var mi := n as MeshInstance3D
+		for i in mi.mesh.get_surface_count():
+			var m := mi.mesh.surface_get_material(i) as StandardMaterial3D
+			if m == null: continue
+			var d := m.duplicate() as StandardMaterial3D
+			if m.resource_name.begins_with("inner_screen"):
+				d.albedo_texture = null
+				d.albedo_color = Color(0.006, 0.006, 0.008)
+				d.roughness_texture = null
+				d.metallic_texture = null
+				d.metallic = 0.0
+				d.roughness = 0.12
+			else:
+				d.albedo_color = Color(BODY_DARK, BODY_DARK, BODY_DARK)
+				d.metallic_specular = 0.35
+			mi.set_surface_override_material(i, d)
+	for c in n.get_children(): _darken(c)
+
+
 func setup(main_: Node, room4_: Node, root: String, ud: String, port: int, at: Vector3, yaw: float) -> void:
 	main = main_
 	room4 = room4_
@@ -56,7 +89,9 @@ func setup(main_: Node, room4_: Node, root: String, ud: String, port: int, at: V
 		var state := GLTFState.new()
 		if doc.append_from_file(path, state) == OK:
 			var made := doc.generate_scene(state) as Node3D
-			if made != null: hold.add_child(made)
+			if made != null:
+				hold.add_child(made)
+				_darken(made)
 	if hold.get_child_count() == 0:   # (no model: a black slab of its size)
 		var slab := MeshInstance3D.new()
 		var bm := BoxMesh.new()
@@ -71,7 +106,7 @@ func setup(main_: Node, room4_: Node, root: String, ud: String, port: int, at: V
 	q.size = SCREEN
 	pic.mesh = q
 	pic.rotation.x = -PI / 2.0   # (facing up, its top to -z: the Vita's top)
-	pic.position = Vector3(0, SCREEN_Y, SCREEN_Z)
+	pic.position = Vector3(SCREEN_X, SCREEN_Y, SCREEN_Z)
 	pic_mat.shader = Shader.new()
 	pic_mat.shader.code = SHADER
 	pic.material_override = pic_mat

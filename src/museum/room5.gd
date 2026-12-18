@@ -19,6 +19,7 @@ extends Node3D
 
 const Exhibit := preload("res://exhibit.gd")
 const Geom := preload("res://geom.gd")
+const Look := preload("res://look.gd")
 const LAYER := 16                    # render layer 5, as a mask
 const TUBE := 4                      # main.gd's Zone values: the tunnel's part, the long room's, Gridrunner++'s
 const POCKET := 5
@@ -273,9 +274,31 @@ func _build_stairs() -> void:
 	Geom.solid(self, walls, ez + hz, ez + hole, wall, LAYER)
 	Geom.solid(self, PackedVector2Array([Vector2(dn_open, top - 0.4), Vector2(dn1, low), Vector2(dn1, low + WALL),
 		Vector2(dn_open, top - 0.2)]), ez - hole, ez + hole, wall, LAYER)
+	# THE STAIRS READ (the overhaul, owner 2026-12-18 - as the climb's, room4.gd): a rail down each wall with a strip
+	# of light along its top, the plain's purple turning to the tunnel's yellow-green; a shadowed lamp for each stretch
+	# (before: three lamps of 0.1 .. 0.3 without shadows); a steel nosing on every step
+	var rail_from: float = dn0 + (float(room4.RAIL) + 0.1) / rise * run   # (where the rail comes down below the walls' tops)
+	var dark_rail := Look.paint(Color(0.05, 0.05, 0.06), 0.5)
 	for k in 3:
-		var i := 8 + k * 12
-		_lamp(Vector3(dn0 + i * run, top - i * rise + 1.6, ez), [Color(0.5, 0.25, 0.95), Color(0.45, 0.5, 0.6), Color(0.6, 0.8, 0.2)][k], [0.1, 0.12, 0.3][k], 5.0)
+		var xa := lerpf(rail_from, dn1, k / 3.0)
+		var xb := lerpf(rail_from, dn1, (k + 1) / 3.0)
+		var ya: float = top - (xa - dn0) / run * rise + float(room4.RAIL)
+		var yb: float = top - (xb - dn0) / run * rise + float(room4.RAIL)
+		var colour: Color = [Color(0.6, 0.25, 1.0), Color(0.45, 0.5, 0.75), Color(0.6, 0.8, 0.2)][k]
+		var strip := Look.glow(colour, 1.0)
+		for side in [-1.0, 1.0]:
+			var z0: float = ez + side * (hz - 0.042)
+			var z1: float = ez + side * (hz - 0.012)
+			Geom.solid(self, PackedVector2Array([Vector2(xa, ya + 0.042), Vector2(xb, yb + 0.042), Vector2(xb, yb + 0.056), Vector2(xa, ya + 0.056)]), minf(z0, z1), maxf(z0, z1), strip, LAYER)
+			var w0: float = ez + side * (hz - 0.05)
+			var w1: float = ez + side * (hz - 0.002)
+			Geom.solid(self, PackedVector2Array([Vector2(xa, ya), Vector2(xb, yb), Vector2(xb, yb + 0.042), Vector2(xa, ya + 0.042)]), minf(w0, w1), maxf(w0, w1), dark_rail, LAYER)
+		Look.omni(self, Vector3((xa + xb) / 2.0, (ya + yb) / 2.0 + 0.8, ez), colour, [1.3, 1.2, 1.3][k], 6.0, LAYER)
+	var nosing := Look.paint(Color(0.35, 0.36, 0.4), 0.3, 0.9)
+	for i in steps:
+		var nx: float = dn0 + (i + 1) * run   # (going down: each step's edge is its far side)
+		var ny: float = top - i * rise
+		Look.box(self, Vector3(nx - 0.03, ny - 0.03, ez - hz + 0.02), Vector3(nx + 0.004, ny + 0.004, ez + hz - 0.02), nosing, LAYER)
 	# the landing at the foot, into the tunnel: its ceiling the roof's last height
 	_slab(Vector3(dn1, -0.2, ez - hz), Vector3(tx0, 0, ez + hz), tread)
 	_slab(Vector3(dn1, low, ez - hole), Vector3(tx0 - WALL, low + WALL, ez + hole), wall)

@@ -491,6 +491,16 @@ int main(int argc, char** argv) {
         default: break;
       }
     }
+    // (THE MUSEUM: the Tempest Zone's panel - src/museum/zone_panel.gd - picks an effect or sets a setting, for this
+    // run only: the museum keeps what the visitor saves and gives it again with --set / --effect)
+    if (int id = 0, a = 0, b = 0; museum.Command(&id, &a, &b)) {
+      if (id == 1 && loaded) eng.SetEffect(std::clamp(a, 0, eng.EffectCount() - 1));
+      else if (id == 2) settings::Set("auto_change", a == 1 ? "music" : a == 2 ? "timer" : "off");
+      else if (id == 3) settings::Set("auto_seconds", std::to_string(a));
+      else if (id == 4) settings::Set("beat_detect", std::to_string(std::clamp(a, 0, 2)));
+      else if (id == 5) random();
+      else if (id == 6) settings::Set("auto_order", a ? "next" : "random");
+    }
     const uint64_t now = SDL_GetTicksNS();
     {  // the menu: Back opens it; while open it has the pad and keys
       const bool back = !showcase && pad && SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_BACK);
@@ -627,7 +637,8 @@ int main(int argc, char** argv) {
     show_frames::Publish(ren);   // (the macOS Lightshow: none without --show-frames)
 #endif
     {  // (THE MUSEUM: its state - the effect on and the beat detection, for the museum's overlay while it is played)
-      struct { char tag[4]; int32_t effect, beat; } st{{'V', 'L', 'M', '2'}, eng.Effect(), int32_t(settings::Num("beat_detect", 2))};
+      struct { char tag[4]; int32_t effect, beat, count; } st{{'V', 'L', 'M', '2'}, eng.Effect(), int32_t(settings::Num("beat_detect", 2)),
+                                                               loaded ? eng.EffectCount() : 0};   // (count: how many effects it has - the panel's grid)
       if (exhibit_depth) {   // (the slices first: vlm_stack.gd reads "VLMD" packets till the first that isn't)
         static std::vector<uint8_t> out;
         out.assign(vlm2_depth::Blob().begin(), vlm2_depth::Blob().end());

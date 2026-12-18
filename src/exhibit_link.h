@@ -46,6 +46,21 @@ struct Link {
   // The mode the museum asks for (tick flag bit 7 + slot: Batalyx's sub-game, Tempest 2000's 1 Original / 2 Remaster);
   // 0: none asked.
   int Mode() const { return on && (tick.flags & 128) ? tick.slot : 0; }
+  // A COMMAND from the museum (2026-12-18, the Tempest Zone's lightsynth panel - for a program that has no states
+  // to save): the tick's save counter steps once for each; `slot` is its number (never 0), the two triggers' axes
+  // its two values (0..32767). True once per command.
+  int last_command = -1;
+  bool Command(int* id, int* a, int* b) {
+    if (!on) return false;
+    const int n = tick.flags >> 12 & 15;
+    if (last_command < 0 || n == last_command) {   // (the first tick: where the counter stands)
+      last_command = n;
+      return false;
+    }
+    last_command = n;
+    *id = tick.slot, *a = tick.axes[4], *b = tick.axes[5];
+    return tick.slot != 0;
+  }
 
   // The frame's start: the museum's next refresh and its pad (set before the program's own SDL_PollEvent).
   bool Tick() {

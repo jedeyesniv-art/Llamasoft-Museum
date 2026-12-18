@@ -2297,32 +2297,12 @@ func _look(d: int, delta: float) -> void:
 	pitch = clampf(pitch + look.y * 1.8 * delta * (1.0 if invert_pad else -1.0), -1.4, 1.4)
 
 
-# The lightsynths' control (room4.gd synth): the visitor stands still and looks round (the right stick, the mouse);
-# the d-pad, Y and the left stick go to the lightsynth (keys: the arrows, R, WASD); LB / RB (Q / E) the other one;
-# X (F) done.
+# The lightsynths' panel (room4.gd synth, zone_panel.gd): the visitor stands still and looks round (the right stick,
+# the mouse); the rest of the pad and the keys are the panel's, the left stick the lightsynth's. B (Backspace): done.
 func _synth_pad(d: int, delta: float) -> void:
-	if _pressed("x", (d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_X)) or Input.is_key_pressed(KEY_F)):
+	if not room4.panel.step(d):
 		room4.synth_end()
 		return
-	var lb := _pressed("lb", (d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_LEFT_SHOULDER)) or Input.is_key_pressed(KEY_Q))
-	var rb := _pressed("rb", (d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_RIGHT_SHOULDER)) or Input.is_key_pressed(KEY_E))
-	if lb: room4.synth_switch(-1)
-	elif rb: room4.synth_switch(1)
-	var buttons := 0
-	var stick := Vector2.ZERO
-	if d >= 0:
-		for b in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_Y]:
-			if Input.is_joy_button_pressed(d, b): buttons |= 1 << b
-		stick = Vector2(Input.get_joy_axis(d, JOY_AXIS_LEFT_X), Input.get_joy_axis(d, JOY_AXIS_LEFT_Y))
-	for k in [[KEY_UP, JOY_BUTTON_DPAD_UP], [KEY_DOWN, JOY_BUTTON_DPAD_DOWN], [KEY_LEFT, JOY_BUTTON_DPAD_LEFT],
-			[KEY_RIGHT, JOY_BUTTON_DPAD_RIGHT], [KEY_R, JOY_BUTTON_Y]]:
-		if Input.is_key_pressed(k[0]): buttons |= 1 << k[1]
-	if Input.is_key_pressed(KEY_W): stick.y -= 1
-	if Input.is_key_pressed(KEY_S): stick.y += 1
-	if Input.is_key_pressed(KEY_A): stick.x -= 1
-	if Input.is_key_pressed(KEY_D): stick.x += 1
-	stick = stick.limit_length(1.0)
-	room4.synth_pad = [buttons, [int(stick.x * 32767.0), int(stick.y * 32767.0), 0, 0, 0, 0]]
 	_look(d, delta)
 
 
@@ -2576,6 +2556,12 @@ func _process(delta: float) -> void:
 		player_pos.x += 1.5 * delta
 		player_pos.y = room4.floor_y(player_pos)
 		yaw = -PI / 2.0
+	if tries.has("walkback") and frame_count >= 300 and room4 != null and player_pos.x > room4.sx0 - 1.0:   # (tests: --x=warp8,walkback - from the plain back down the stairs, by the walk's own rules)
+		var to := player_pos + Vector3(-3.0 * delta, 0, 0)
+		if _allowed(to): player_pos = to
+		player_pos.y = room4.floor_y(player_pos)
+		yaw = PI / 2.0
+		if frame_count % 60 == 0: print("walkback: frame %d at x %.2f y %.2f" % [frame_count, player_pos.x, player_pos.y])
 	if auto_lawn and play == Play.NONE and lawn_setup == 2 and frame_count > 30:
 		player_pos = LAWN_AT
 		_set_play(Play.LAWN)
