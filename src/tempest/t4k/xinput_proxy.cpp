@@ -30,6 +30,7 @@
 #include <string>
 #include <vector>
 #include "../../exhibit.h"
+#include "../../exhibit_front.h"   // (the museum keeps the keyboard: the game's windows never take it)
 #endif
 
 #include <algorithm>
@@ -51,6 +52,7 @@ decltype(&CreateWindowExA) g_real_create = nullptr;
 FILE* g_log = nullptr;
 #ifdef T4K_MUSEUM
 int g_museum_port = 0;   // (THE MUSEUM) > 0: run as the museum's exhibit
+HWND g_museum_front = nullptr;   // (THE MUSEUM) its window (the port file's "front = "): src/exhibit_front.h
 #endif
 
 void Log(const char* fmt, ...) {
@@ -194,16 +196,20 @@ void ReadMuseumFile() {
     f = _wfopen(path.c_str(), L"r");
   }
   if (!f) return;
-  long long port = 0, when = 0, v = 0;
+  long long port = 0, when = 0, front = 0, v = 0;
   char line[128];
   while (std::fgets(line, sizeof line, f)) {
     if (std::sscanf(line, " port = %lld", &v) == 1) port = v;
     else if (std::sscanf(line, " time = %lld", &v) == 1) when = v;
+    else if (std::sscanf(line, " front = %lld", &v) == 1) front = v;
   }
   std::fclose(f);
   _wremove(path.c_str());
   const long long age = (long long)std::time(nullptr) - when;
-  if (port > 0 && port < 65536 && age >= 0 && age < 120) g_museum_port = int(port);
+  if (port > 0 && port < 65536 && age >= 0 && age < 120) {
+    g_museum_port = int(port);
+    g_museum_front = exhibit_front::HandleFrom(front);
+  }
   Log("the museum: port %lld, left %lld s ago -> %s\n", port, age, g_museum_port ? "an exhibit" : "ignored");
 }
 
@@ -241,6 +247,7 @@ void MuseumVolume() {
 void MuseumGone() {
   if (g_volume_taken) waveOutSetVolume(nullptr, g_volume_before);
   Log("the museum has gone: the level put back, quitting\n");
+  exhibit_front::GiveBack();
   ExitProcess(0);
 }
 
@@ -325,6 +332,7 @@ void MuseumSend(IDXGISwapChain* sc) {
       static bool told = false;
       if (!bgr && !rgb && !r10 && !told) { told = true; Log("the museum: format %d not read (black pictures)\n", int(f)); }
       exhibit::SendFrame(rgba.data(), int(w), int(h), int(w) * 4, 0);
+      exhibit_front::Started();
     }
   }
   if (ctx) ctx->Release();
@@ -1511,6 +1519,10 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID) {
     if (g_mouse_route == kRouteThread && g_mouse_rate > 0)
       CloseHandle(CreateThread(nullptr, 0, MouseThread, nullptr, 0, nullptr));
     HookImport();
+#ifdef T4K_MUSEUM
+    // (after HookImport: its CreateWindowExA hook is wrapped, not replaced)
+    if (g_museum_port > 0) exhibit_front::Install([](const char* s) { Log("%s\n", s); }, g_museum_front);
+#endif
     if (std::getenv("T4K_TEST_STEAM_DETOUR")) {   // (tests: see SteamLikeGetState)
       if (std::getenv("T4K_TEST_OLD_IMPORT") && g_xi_slot) {
         DWORD old;

@@ -32,6 +32,7 @@
 #include <string>
 
 #include "../../pshid.h"   // (a PlayStation pad: XInput never sees one)
+#include "../../exhibit_front.h"   // (THE MUSEUM keeps the keyboard: the game's windows never take it)
 
 namespace {
 
@@ -266,8 +267,10 @@ void LinkLoop() {
   }
   g_linked = false;
   Log("link: the museum has gone - closing the game\n");
+  exhibit_front::GiveBack();
   if (g_exhibit_wnd) PostMessageW(g_exhibit_wnd, WM_CLOSE, 0, 0);
   Sleep(1500);
+  exhibit_front::GiveBack();
   TerminateProcess(GetCurrentProcess(), 0);
 }
 
@@ -778,22 +781,8 @@ void __fastcall CursorDraw(void* cursor, void*, void* list) {
   g_cursor_draw(cursor, list);
 }
 
-// The game's windows never keep the keyboard (owner 2026-12-16: "its window takes focus and I need to click the
-// museum"): whoever had it when the game started - the museum - is given it back whenever one of ours takes it,
-// for the game's first minute (its launcher, its window opening). Allowed because we are then the front program.
-void KeepFocusAway() {
-  const HWND front = GetForegroundWindow();
-  DWORD front_pid = 0;
-  GetWindowThreadProcessId(front, &front_pid);
-  if (!front || front_pid == GetCurrentProcessId()) return;
-  for (int i = 0; i < 1200; ++i) {
-    Sleep(50);
-    DWORD p = 0;
-    const HWND now = GetForegroundWindow();
-    GetWindowThreadProcessId(now, &p);
-    if (now && p == GetCurrentProcessId() && IsWindow(front)) SetForegroundWindow(front);
-  }
-}
+// The game's windows never take the keyboard (owner 2026-12-16: "its window takes focus and I need to click the
+// museum"): src/exhibit_front.h (was: the front given back for the game's first minute, 50 ms after it went).
 
 BOOL WINAPI NoSetCursorPos(int, int) { return TRUE; }
 int WINAPI NoShowCursor(BOOL) { return 0; }
@@ -816,7 +805,7 @@ void Install() {
       HookImport("USER32.dll", "ShowCursor", reinterpret_cast<void*>(&NoShowCursor), &real[1]);
       HookImport("USER32.dll", "SetCapture", reinterpret_cast<void*>(&NoSetCapture), &real[2]);
       timeBeginPeriod(1);
-      std::thread(KeepFocusAway).detach();
+      exhibit_front::Install([](const char* s) { Log("%s\n", s); });
       std::thread(LinkLoop).detach();
       Log("the museum's exhibit: port %d, view %d x %d\n", g_exhibit_port, g_view_w, g_view_h);
     } else {
@@ -922,6 +911,7 @@ void ExhibitWindow(D3DPRESENT_PARAMETERS* pp, HWND focus) {
   HWND w = pp->hDeviceWindow ? pp->hDeviceWindow : focus;
   if (!w) return;
   g_game_wnd = g_exhibit_wnd = w;
+  exhibit_front::SetGameWindow(w);
   SetWindowLongW(w, GWL_STYLE, WS_POPUP | WS_VISIBLE);
   SetWindowLongW(w, GWL_EXSTYLE, (GetWindowLongW(w, GWL_EXSTYLE) & ~(WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE | WS_EX_DLGMODALFRAME | WS_EX_APPWINDOW)) | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE);
   SetWindowPos(w, HWND_BOTTOM, -32000, -32000, g_view_w, g_view_h, SWP_FRAMECHANGED | SWP_NOACTIVATE);
@@ -1001,6 +991,7 @@ void SendPicture(IDirect3DDevice9* dev) {
     LARGE_INTEGER read;
     QueryPerformanceCounter(&read);
     LinkSend(m, g_message.size());
+    exhibit_front::Started();
     LARGE_INTEGER sent;
     QueryPerformanceCounter(&sent);
     if (++g_pictures == 1 || g_pictures == 300)

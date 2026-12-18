@@ -65,6 +65,7 @@
 #include "../settings.h"
 #include "../volume.h"
 #include "../../exhibit.h"   // (THE MUSEUM: the VR exe as an exhibit - see "THE MUSEUM" below)
+#include "../../exhibit_front.h"   // (THE MUSEUM keeps the keyboard: the game's windows never take it)
 #include "overlay_ps.h"
 #include "overlay_vs.h"
 
@@ -2873,7 +2874,6 @@ VrEyePosesFn g_real_eye_poses = nullptr;
 VrTrackingFn g_real_tracking = nullptr;
 VrCreateHmdFn g_real_create_hmd = nullptr;
 float g_museum_tan_x = 0.9f, g_museum_tan_y = 0.9f;
-HWND g_museum_front = nullptr;         // the window in front when the game started (the museum's): kept there
 
 // The museum's head (exhibit::View: rows of a 3 x 4 matrix) as the bridge's pose.
 VrPose MuseumHead() {
@@ -2931,7 +2931,7 @@ const BYTE* __cdecl HookCreateHmd(int index) {
   return d;
 }
 
-// The game's windows off the screen, the museum's window kept in front (the game's first minute).
+// The game's windows off the screen (the game's first minute). The museum's window kept in front: exhibit_front.h.
 BOOL CALLBACK MuseumHideWindow(HWND w, LPARAM) {
   DWORD pid = 0;
   GetWindowThreadProcessId(w, &pid);
@@ -2947,10 +2947,6 @@ void MuseumKeepAway() {
   static const ULONGLONG until = GetTickCount64() + 60000;
   if (GetTickCount64() > until) return;
   EnumWindows(MuseumHideWindow, 0);
-  const HWND f = GetForegroundWindow();
-  DWORD pid = 0;
-  GetWindowThreadProcessId(f, &pid);
-  if (pid == GetCurrentProcessId() && g_museum_front && IsWindow(g_museum_front)) SetForegroundWindow(g_museum_front);
 }
 
 // The left eye's picture over the link.
@@ -3015,6 +3011,7 @@ void MuseumSend(const VrEyeTexture* eyes) {
       } else {
         exhibit::SendFrame(m.pData, w, h, int(m.RowPitch), 0);
       }
+      exhibit_front::Started();
       ctx->Unmap(stage, 0);
     }
   }
@@ -3030,6 +3027,7 @@ void MuseumFrame(const VrEyeTexture* eyes) {
   exhibit::Tick t;
   if (!exhibit::WaitTick(&t)) {
     Log("museum: the museum has gone - the game ends\n");
+    exhibit_front::GiveBack();
     ExitProcess(0);
   }
   g_museum_tick = t;
@@ -3040,7 +3038,7 @@ void MuseumInstall() {
   const char* port = std::getenv("TXKPC_EXHIBIT");
   if (!port || std::atoi(port) <= 0) return;
   g_museum_port = std::atoi(port);
-  g_museum_front = GetForegroundWindow();
+  exhibit_front::Install([](const char* s) { Log("museum: %s\n", s); });
   int w = 0, h = 0;
   float fov = 0;
   if (const char* v = std::getenv("TXKPC_VIEW"); v && std::sscanf(v, "%d,%d,%f", &w, &h, &fov) == 3 && w > 0 && h > 0) {

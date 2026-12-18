@@ -1164,6 +1164,7 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, active := true, in_
 	logo.scale.y = lerpf(0.74, 1.0, k)   # (the sheet's height)
 	logo_mat.set_shader_parameter("wave", lerpf(1.0, 0.15, k))
 	logo.visible = logo_film != null or playing
+	if logo_film != null: logo_film.paused = game_played()   # (under the game's picture, or not looked at)
 	var g := _game()
 	if playing and g.pic_w > 0 and (g != t2k or tv_film == null or _t2k_live()):
 		logo_mat.set_shader_parameter("picture", g.picture)
@@ -1192,6 +1193,14 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, active := true, in_
 		prof.n = prof.get("n", 0) + 1
 
 
+# A game is played in the zone (the Jaguar's, a cartridge's, or a side station's): the view is on it, and the zone's
+# films are paused - they are decoded on the museum's own thread, ~1.2 ms a frame each, and played T3K / T2K ran at
+# ~100 fps with the four going (owner 2026-12-18: "only getting around 100fps, but cpu and gpu are low"; the museum's
+# thread was at a whole core: --x=mainprof).
+func game_played() -> bool:
+	return playing or _station_busy() >= 0
+
+
 # The Jaguar's game is running and has sent pictures since it was started (its last picture from before stays in the
 # link while it sleeps).
 func _t2k_live() -> bool:
@@ -1205,6 +1214,9 @@ func _crt_crop() -> void:
 		var film_on: bool = here and not _t2k_live()
 		if film_on and not tv_film.is_playing(): tv_film.play()
 		elif not film_on and tv_film.is_playing(): tv_film.stop()
+		# (a station's or a cartridge's game played: the CRT not looked at, its film held; the Jaguar's own starting:
+		# the film on till its picture comes)
+		tv_film.paused = _station_busy() >= 0 or (playing and game >= 0)
 		if film_on:
 			var tex := tv_film.get_video_texture()
 			if tex != null: crt_mat.set_shader_parameter("picture", tex)

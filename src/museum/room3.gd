@@ -98,7 +98,9 @@ var street: SpotLight3D              # the street's sodium lamp through the wind
 # ("surprise me": a random effect, palette and symmetry) every so often; two shadowed lamps outside shine in through
 # the window in the picture's colours, swelling when it bursts.
 const SKY_ARGS := ["--program=TRIP.PRG", "--from-launcher=lightsynth", "--window-size=1280x868", "--showcase", "--trip-music=2", "--trip-lines=0.2"]
-const SKY_FAR := 7.0                 # the sky's screen: this far outside the window
+const SKY_FAR := 5.0                 # the sky's screen: this far outside the window (2026-12-18: was 7 - its top rose
+                                     # through the Tempest Zone's floor; at 5 the window's view of it stays under that
+                                     # floor and only its spare margin is clipped there: sky.gdshader clip_y)
 const SKY_OVER := 1.3                # the sky's picture: this much of what the window shows from the chair
 const SKY_POWER := 26.0
 const SKY_SHOW := 272.0              # a show's length (s): the beat's (Museum\sky_beat.wav, tools/museum/sky_beat.py)
@@ -414,6 +416,7 @@ func _build() -> void:
 	sky_mat.shader = load("res://sky.gdshader") as Shader
 	sky_mat.set_shader_parameter("picture", sky.picture)
 	sky_mat.set_shader_parameter("gain", 0.0)
+	sky_mat.set_shader_parameter("clip_y", preload("res://room4.gd").TOP - 0.15)   # (under the Tempest Zone's floor, upstairs)
 	var sq := QuadMesh.new()
 	# its size: from the chair, looking out, the picture fills a little more than the window shows (owner 2026-12-18) -
 	# the window's opening thrown from the seated eye onto the sky's plane, and SKY_OVER of that (the picture
@@ -1153,7 +1156,9 @@ func _sky(delta: float, hz: float) -> void:
 	if want and sky.asleep:
 		sky.wake()
 		sky_clock = 0.0
-	elif not sky.asleep and (sky_away > 6.0 or not st.asleep): sky.sleep()
+	# (6 s after the visitor goes, so a step out doesn't restart its show - but at once up the Tempest Zone's stairs: out
+	# of sight for good, and the climb ran at ~80 fps with it going, 2026-12-18)
+	elif not sky.asleep and (sky_away > 6.0 or not st.asleep or main.room4.up(main.player_pos)): sky.sleep()
 	var on := not sky.asleep and sky.taken > 4 and sky_clock > 4.5   # (not its title and Control Panel: it performs from about 3 s)
 	sky_mat.set_shader_parameter("gain", move_toward(float(sky_mat.get_shader_parameter("gain")), 1.7 if on else 0.0, delta * 1.2))
 	if not sky.asleep:

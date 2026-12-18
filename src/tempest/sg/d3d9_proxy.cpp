@@ -34,6 +34,7 @@
 #include <ctime>
 #include <vector>
 #include "../../exhibit.h"
+#include "../../exhibit_front.h"   // (the museum keeps the keyboard: the game's windows never take it)
 #endif
 
 #include <algorithm>
@@ -64,6 +65,7 @@ HWND g_window = nullptr;
 
 #ifdef SG_MUSEUM
 int g_museum_port = 0;   // (THE MUSEUM) > 0: run as the museum's exhibit
+HWND g_museum_front = nullptr;   // (THE MUSEUM) its window (the port file's "front = "): src/exhibit_front.h
 exhibit::Tick g_tick{};
 int g_museum_volume = -1;
 WNDPROC g_game_proc = nullptr;
@@ -111,17 +113,19 @@ void ReadMuseumFile() {
   const std::wstring path = ExeDir() + L"sg_museum.txt";
   FILE* f = _wfopen(path.c_str(), L"r");
   if (!f) return;
-  long long port = 0, when = 0, v = 0;
+  long long port = 0, when = 0, front = 0, v = 0;
   char line[128];
   while (std::fgets(line, sizeof line, f)) {
     if (std::sscanf(line, " port = %lld", &v) == 1) port = v;
     else if (std::sscanf(line, " time = %lld", &v) == 1) when = v;
+    else if (std::sscanf(line, " front = %lld", &v) == 1) front = v;
   }
   std::fclose(f);
   _wremove(path.c_str());
   const long long age = (long long)std::time(nullptr) - when;
   if (port > 0 && port < 65536 && age >= 0 && age < 120) {
     g_museum_port = int(port);
+    g_museum_front = exhibit_front::HandleFrom(front);
     g_borderless = 0;   // (its own size, no window shown)
     g_vsync = 0;        // (the museum's tick paces it)
     g_max_fps = 60;
@@ -181,6 +185,7 @@ void MuseumSend(IDirect3DDevice9* dev) {
       }
       sys->UnlockRect();
       exhibit::SendFrame(rgba.data(), int(sw), int(sh), int(sw) * 4, 0);
+      exhibit_front::Started();
     }
   }
   bb->Release();
@@ -418,7 +423,10 @@ HRESULT STDMETHODCALLTYPE HookPresent(IDirect3DDevice9* dev, const RECT* src, co
     int ticks = 0;
     for (;;) {
       int missed = 0;
-      if (!exhibit::WaitTick(&g_tick, &missed)) ExitProcess(0);   // (the museum has gone: so does the game)
+      if (!exhibit::WaitTick(&g_tick, &missed)) {   // (the museum has gone: so does the game)
+        exhibit_front::GiveBack();
+        ExitProcess(0);
+      }
       ticks += 1 + (missed > 0 ? missed : 0);
       const int need = g_max_fps > 0 ? (std::max)(1, int(double(g_tick.hz) / g_max_fps + 0.5)) : 1;
       if (ticks >= need) break;
@@ -679,6 +687,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID) {
     LoadSettings();
 #ifdef SG_MUSEUM
     ReadMuseumFile();
+    if (g_museum_port > 0) exhibit_front::Install([](const char* s) { Log("%s\n", s); }, g_museum_front);
 #endif
     // Not DPI aware on its own: with display scaling it would see a scaled-down desktop (see the T4K helper).
     HMODULE u32 = GetModuleHandleW(L"user32.dll");

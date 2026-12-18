@@ -249,6 +249,30 @@ Warps (the museum's menu, or --x=warpN in tests): 0 the way in .. 24 the arcade 
   its own (it was 2); Space Giraffe played (its new helper) 300 of 300 held 2, settled at 2 ticks (a fifth of its
   pictures come 2 after theirs), Neon behind it even; the museum at 120 in both. (Now and then a run ends "4
   ObjectDB instances were leaked at exit" - seen before this work too, 2026-12-17 10:19 and 11:05; not found yet.)
+  THE MUSEUM'S OWN THREAD (2026-12-18, owner: T3K / T2K played "only getting around 100fps, but cpu and gpu are low,
+  40% max"; up the Tempest Zone's stairs "a drop to around 60 fps for about 10-20 seconds"). The machine's 40% hid
+  ONE CORE FLAT OUT: Godot's main thread at 101% (T3K played: t3k.exe 41%, vlm2 16%). Found with --x=mainprof (main.gd:
+  every 240 frames each step's ms a frame and worst, Godot's own part split at frame_pre_draw / frame_post_draw, a
+  histogram of frame times, the films being decoded, the games awake; --x=filmsoff pauses every film). The costs:
+  - FILMS ARE DECODED ON THE MAIN THREAD: the zone's four (t2k_logo 2016x864 at 60, t4k_logo 1280x720 at 60,
+    t3k_logo, t2k_attract) ~5 ms a frame together. They played on while a game was played - the station's own sign
+    film and the logo film under the game's picture too. Now paused while any game in the zone is played
+    (room4.game_played; station.gd, the logo, the TV's film - which stays on while the Jaguar's own game starts).
+    T3K played: ~100 -> a steady 120 (this machine's refresh; ~6 ms a frame to spare). (A paused film counts as
+    is_playing(): look at .paused.)
+  - THE STAIRS WOKE PSYCHEDELIA: their lower half (y < 3) lies over the second room's floor plan, so room2.contains
+    said "here" and its far wall's game started, running on 8 s after - now room2.contains is false where
+    room4.contains is true. And the bedroom's sky (Trip-A-Tron) slept 6 s after the visitor left the bedroom - most
+    of the climb; now at once up the stairs (room4.up). The climb (--x=warp7,climb): 56-80 fps all the way -> 116-121
+    from 3 m up (the first metre, in sight of the bedroom with its sky playing: ~80, as in the bedroom).
+  - THE SCREENS' LAMPS read a screen's picture back from the GPU every 6th frame (~1.5 ms a frame on average, up to
+    13 at once) - the hall's, from anywhere. Now only screens not switched off (main.gd _hall_lights).
+  Swapchain 3 images tried again: no difference (not vsync quantising - the frames really took 9-12 ms).
+  ALSO FROM THE OWNER'S WALK (2026-12-18): the second room's screens play their films from the Sheep corridor
+  (main.gd _in_sheep_corridor: films allowed to film_at + the corridor's length, not switched off; their games still
+  wake only in the room); the doors' frames stand 4 mm into the opening (look.gd frame: jambs' faces were in the
+  wall's reveals, the lintel's in the soffit - z-fighting, the bedroom's doors); the bedroom's sky screen 5 m out
+  (was 7) and nothing of it drawn above the Tempest Zone's floor (sky.gdshader clip_y, faded over its last half metre).
 #### WHAT LIES UNDER THE TEMPEST ZONE (2026-12-17; owner: "are there any other areas affected by height aware issues?")
 The plain (room4 allowed: x sx1-40 .. sx1+100, z +-50 round the stairs) lies over the bedroom, much of the hall, the
 second room and the Pocket PC gallery. Every check of "the visitor is here" gone through for one that looks at the
@@ -1405,6 +1429,30 @@ loading went with it to its station - station.gd; the sofa, shelves, discs and t
 - Tests: --x=warp16,tvmenu (the screen taken at 300, Revolution picked at 420; with grr: started at 540), sg /
   grr (started by themselves in the room), sgplay / grrplay, grrgo, grrlevelN, grrpics. Seen: the icons, the ring
   on Revolution.
+- THE KEYBOARD STAYS IN THE MUSEUM (2026-12-18, owner: "When testing SG and GRR, and coming in and out of the Goatup
+  area, we get focus loss in the museum ... it was pressing buttons on this terminal window"). Why: the game's own
+  window took the front as it opened (the museum had started it, or Steam had, so Windows let it); hidden or closed
+  while it had it, Windows gave the front to the next window in line - the terminal, Explorer. Godot's "to the
+  front" is a plain SetForegroundWindow, refused from behind, so the museum could not take it back; Steam Input's
+  desktop layout then drove that window with the pad. Each helper had its own partial answer (Goat Up's: 50 ms
+  later, only while ours had it; Revolution's: only at its exit; Space Giraffe's: none).
+  Now ONE answer in every helper that shows another program's game (Space Giraffe, Revolution, Tempest 4000, the
+  VR copies through src/vrexhibit - Goat Up, Gridrunner 2018, Moose Life, Polybius, the arcade - TxK's, Minotaur
+  Rescue VR's): src/exhibit_front.h, header-only. In the game's process: its windows never take the front (the exe's
+  own CreateWindowEx / ShowWindow / SetWindowPos / SetForegroundWindow / BringWindowToTop replaced: WS_EX_NOACTIVATE,
+  shown without activating, never minimised; GetActiveWindow / GetForegroundWindow answer with its own window, so a
+  game that pauses without the focus doesn't); a watch thread (Windows' foreground events + a look every 100 ms)
+  gives the front straight back when one of ours has it anyway (a dialog Windows makes), and while the game starts
+  (until 3 s after its first picture, 30 s at most) takes it back from Steam's windows too (its launch note: joined
+  to the front window's input, allowed from behind); anything else is the visitor's doing - left alone, logged. As
+  the game ends: the front, if ours or nobody's, to the museum first (GiveBack). The museum's window: the Steam
+  games' port file has "front = <handle>" now; the rest get BLC_MUSEUM_FRONT in the environment (exhibit.gd _init);
+  failing both, Godot's class "Engine" + the title. vrexhibit's own GetActiveWindow / ShowWindow hooks (flat mode)
+  and every helper's old focus thread are gone into it. exhibit.gd: the short "kept in front after" (STEAM_GONE) now
+  for the VR copies too; front_step prints each loss / return of the keyboard with the other programs' games awake.
+  Logs: each helper's own (sg_helper.log, grrev_helper.log, t4k_autostart.log, vrexhibit.log, txkpc_helper.log,
+  mrvr_helper.log): "the front: <exe> '<title>' (<class>) took it - to the museum: given back". Built, the VR copies
+  refreshed (prepare.py), the museum runs; NOT TRIED with the games (Steam: the owner's).
 
 ### History (the entries as they were written, in the old file's order; #### = the section they came from)
 #### Now, as it stood before the back half was rebuilt (2026-12-18)

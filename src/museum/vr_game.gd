@@ -219,7 +219,7 @@ func _start() -> void:
 		pics_at = -1.0
 		return
 	OS.set_environment("BLC_VR_EXHIBIT", str(exhibit.port))
-	OS.set_environment("BLC_VR_FRONT", str(DisplayServer.window_get_native_handle(DisplayServer.WINDOW_HANDLE)))   # (the keyboard back to the museum: src/vrexhibit KeepFocusAway)
+	OS.set_environment("BLC_VR_FRONT", str(DisplayServer.window_get_native_handle(DisplayServer.WINDOW_HANDLE)))   # (the museum keeps the keyboard: src/exhibit_front.h)
 	OS.set_environment("BLC_VR_VIEW", "%d,%d,%.3f" % [eye.x, eye.y, fov])
 	OS.set_environment("BLC_VR_LOG", exhibit.userdata.path_join("vrexhibit.log").replace("/", "\\"))
 	OS.set_environment("BLC_VR_HIDE", "1")

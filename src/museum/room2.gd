@@ -964,6 +964,9 @@ func allowed(p: Vector3) -> bool:
 # behind the doorway, is in sight of the plaza: here too.
 func contains(p: Vector3) -> bool:
 	if absf(p.y - middle.y) >= 3.0: return false
+	# (not the Tempest Zone's stairs over this room's floor plan - 2026-12-18: their lower half counted as here, so
+	# Psychedelia woke on the way up and ran on 8 s after - the owner's "drop to around 60 fps for about 10-20 seconds")
+	if main.room4 != null and main.room4.contains(p): return false
 	if p.x <= east - SIZE and p.x > east - SIZE - 7.4 and absf(p.z - mid_z) < 1.0: return true
 	return p.x < c.x + r_out and p.z < c.y + 0.5 and p.z > mid_z - SIZE / 2.0 - 1.0 and p.x > east - SIZE - 1.0
 

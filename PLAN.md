@@ -72,6 +72,13 @@ OWNER 2026-12-18 on stage 0: "that looks excellent indeed, we will keep that" - 
 - The Tempest Zone: the lightsynths' controls on X, T3K / T4K played, the Vita's TxK.
 - Space Giraffe played (a real pad plugged in), sitting in the armchair, the iPad (RB, the pocket, its games).
 - Revolution played, and leaving its hall (Explorer no longer over the museum); Goat Up with Revolution both running.
+- THE KEYBOARD STAYS IN THE MUSEUM (2026-12-18, src/exhibit_front.h, every helper): Space Giraffe and Revolution
+  started and put away, in and out of Goat Up's Tower a few times - the museum keeps the front throughout, the pad
+  never reaches the window behind. If it slips: the museum's log ("the keyboard LOST at ...") and the game's helper
+  log ("the front: <who> took it") say who took it (MUSEUM.md section 10).
+- THE FIRST HALF'S WALK FIXES (2026-12-18, MUSEUM.md "THE MUSEUM'S OWN THREAD"): T3K / T2K played and the climb into
+  the Tempest Zone at full rate; the second room's screens lit from the Sheep corridor; the bedroom's door frames; no
+  Trip-A-Tron through the zone's floor.
 - The arcade's four games and their sound; the holodeck's Moose Life and TxK in play, their pause, their sound.
 - A real pad plugged in while a linked program runs (the ignore hint is untested with one).
 

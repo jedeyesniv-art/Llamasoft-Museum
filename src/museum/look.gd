@@ -114,15 +114,20 @@ static func trim(parent: Node3D, a: Vector3, b: Vector3, side: Vector3, tall: fl
 
 # A door's frame (architrave) round an opening in a wall along x (along_x) or z: its middle at the floor, the
 # opening's width and height, the wall's thickness; the frame stands 15 mm proud on both faces.
+# (2026-12-18, owner: "In the Atari ST room, the polygons around the door frame are glitching": the jambs' inner
+# faces lay in the wall's reveals and the head's underside in the soffit - two surfaces in one plane, flickering.
+# The frame now stands IN 4 mm on the opening, covering the reveal: no shared plane.)
 static func frame(parent: Node3D, mid: Vector3, wide: float, tall: float, thick: float, along_x: bool, mat: Material, layers := 1) -> void:
 	const W := 0.07
+	const IN := 0.004
 	var t := thick / 2.0 + 0.015
 	for s in [-1.0, 1.0]:
-		var c: float = s * (wide / 2.0 + W / 2.0)
-		if along_x: box(parent, mid + Vector3(c - W / 2.0, 0, -t), mid + Vector3(c + W / 2.0, tall + W, t), mat, layers)
-		else: box(parent, mid + Vector3(-t, 0, c - W / 2.0), mid + Vector3(t, tall + W, c + W / 2.0), mat, layers)
-	if along_x: box(parent, mid + Vector3(-wide / 2.0, tall, -t), mid + Vector3(wide / 2.0, tall + W, t), mat, layers)
-	else: box(parent, mid + Vector3(-t, tall, -wide / 2.0), mid + Vector3(t, tall + W, wide / 2.0), mat, layers)
+		var c: float = s * (wide / 2.0 + W / 2.0 - IN / 2.0)
+		var hw := W / 2.0 + IN / 2.0
+		if along_x: box(parent, mid + Vector3(c - hw, 0, -t), mid + Vector3(c + hw, tall + W, t), mat, layers)
+		else: box(parent, mid + Vector3(-t, 0, c - hw), mid + Vector3(t, tall + W, c + hw), mat, layers)
+	if along_x: box(parent, mid + Vector3(-wide / 2.0 + IN, tall - IN, -t), mid + Vector3(wide / 2.0 - IN, tall + W, t), mat, layers)
+	else: box(parent, mid + Vector3(-t, tall - IN, -wide / 2.0 + IN), mid + Vector3(t, tall + W, wide / 2.0 - IN), mat, layers)
 
 
 # A lamp that throws shadows (with global illumination a lamp without them lights the next room through the wall).

@@ -1675,18 +1675,26 @@ func _screens_exchange(delta: float, d: int, hz: float) -> void:
 	for s in screens:
 		if not s.exhibit.asleep: awake += 1
 	var woke := false
+	# THE SECOND ROOM FROM THE SHEEP CORRIDOR (owner 2026-12-18: "when we walk through the Sheep tunnel, we can see the
+	# video screens in Room 2 are not lit yet. Let's turn on the video screens for Room 2 when we enter the sheep
+	# tunnel"): in the corridor the second room's screens play their films too (seen down its length: further away
+	# than film_at - the corridor's length added), and are not switched off while its part is faded out. Their games
+	# still wake only in the room.
+	var corridor := _in_sheep_corridor(player_pos)
 	# which films play: the nearest FILMS_MAX of the screens in front of the visitor
 	var ahead := -camera.global_transform.basis.z
 	var by_far: Array = []
 	for s in screens:
 		var to: Vector3 = s.centre() - camera.global_position
-		if s.zone == zone and not s.big and not s.live and to.length() < s.film_at and to.normalized().dot(ahead) > 0.15:
+		var seen: bool = s.zone == zone or (corridor and s.zone == Zone.ROOM2)
+		var reach: float = s.film_at + (VAULT_L if corridor and s.zone == Zone.ROOM2 else 0.0)
+		if seen and not s.big and not s.live and to.length() < reach and to.normalized().dot(ahead) > 0.15:
 			by_far.append([to.length(), s])
 	by_far.sort_custom(func(a, b): return a[0] < b[0])
 	var film_ok := {}
 	for i in mini(99 if tries.has("allfilms") else FILMS_MAX, by_far.size()): film_ok[by_far[i][1]] = true   # (allfilms: measuring)
 	for s in screens:
-		if s.zone != zone and zone_k[s.zone] <= 0.0:   # (another part of the museum, faded out: off)
+		if s.zone != zone and zone_k[s.zone] <= 0.0 and not (corridor and s.zone == Zone.ROOM2):   # (another part of the museum, faded out: off)
 			s.switch_off()
 			continue
 		s.fade = zone_k[s.zone]
@@ -1749,7 +1757,48 @@ func _make_room(for_screen: Screen) -> int:
 	return 1
 
 
+# (tests: --x=mainprof - what each step of a frame costs: every 240 frames, each step's average and worst, the
+# heaviest first. _mp_at(name) charges the time since the last mark to `name`.)
+var _mp := {}
+var _mp_t := 0
+var _mp_on := false
+var _mp_hist := {}
+
+
+func _mp_at(label: String) -> void:
+	if not _mp_on: return
+	var now := Time.get_ticks_usec()
+	var e: Array = _mp.get(label, [0, 0])
+	var d := now - _mp_t
+	_mp[label] = [e[0] + d, maxi(e[1], d)]
+	_mp_t = now
+
+
+func _mp_draw(label: String) -> void:
+	_mp_at(label)
+
+
+func _mp_print() -> void:
+	var rows: Array = []
+	for k in _mp: rows.append([k, _mp[k][0] / 240.0 / 1000.0, _mp[k][1] / 1000.0])
+	rows.sort_custom(func(a, b): return a[1] > b[1])
+	var s := PackedStringArray()
+	for r in rows.slice(0, 10): s.append("%s %.2f (%.1f)" % r)
+	print("mainprof: frame %d  %.0f fps  ms a frame (worst): %s" % [frame_count, Engine.get_frames_per_second(), ", ".join(s)])
+	_mp.clear()
+	var films := PackedStringArray()   # (the films being decoded - on this thread, by Godot)
+	for v in find_children("*", "VideoStreamPlayer", true, false):
+		if (v as VideoStreamPlayer).is_playing() and not (v as VideoStreamPlayer).paused: films.append("%s%s" % [(v as VideoStreamPlayer).stream.file.get_file() if v.stream != null else "?", "" if v.is_visible_in_tree() else " (hidden)"])
+	print("mainprof: %d films playing: %s" % [films.size(), ", ".join(films)])
+	var awake := PackedStringArray()
+	for w in Exhibit.everyone:
+		var e = (w as WeakRef).get_ref()
+		if e != null and not e.asleep: awake.append(e.game_id)
+	print("mainprof: at %.1f, %.1f, %.1f, zone %s - games awake: %s" % [player_pos.x, player_pos.y, player_pos.z, Zone.keys()[zone], ", ".join(awake)])
+
+
 func _exchange(delta: float) -> void:
+	_mp_at("before")
 	lawn_game.poll()
 	_lawn_upkeep()
 	if frame_count == 900:   # (counted once they are all up)
@@ -1769,19 +1818,30 @@ func _exchange(delta: float) -> void:
 	lawn_game.send_tick(lp[0], lp[1], play == Play.LAWN or lawn_setup == 1, hz)
 	lawn_game.same_frame = true
 	lawn_game.take(play == Play.LAWN)
+	_mp_at("lawn, stress")
 	_screens_exchange(delta, d, hz)
+	_mp_at("screens")
 	room2.update(delta, player_pos, yaw, pitch, _wall_pad(d), hz)
+	_mp_at("room2")
 	room3.update(delta, player_pos, yaw, pitch, _wall_pad(d), hz)
+	_mp_at("room3")
 	room4.fade = zone_k[Zone.TEMPEST]
 	room4.update(delta, player_pos, _wall_pad(d), hz, zone == Zone.TEMPEST or zone_k[Zone.TEMPEST] > 0.0, zone == Zone.TEMPEST)
+	_mp_at("room4")
 	room5.update(delta, player_pos, _wall_pad(d), hz, zone, zone_k[Zone.TUBE])
+	_mp_at("room5")
 	room6.update(delta, player_pos, _wall_pad(d), hz, zone, zone_k[Zone.NEON])
+	_mp_at("room6")
 	room7.update(delta, player_pos, _wall_pad(d), zone, zone_k[Zone.REV])
+	_mp_at("room7")
 	room8.update(delta, player_pos, _wall_pad(d), zone, zone_k[Zone.HOLO])
+	_mp_at("room8")
 	vita.update(delta, _wall_pad(d), hz)
 	pocketpc.update(delta, _wall_pad(d), hz)
 	ipad_carry.update(delta, _wall_pad(d), zone_k[Zone.NEON])
+	_mp_at("handhelds")
 	_hide_hall(zone >= Zone.ST and not room2.in_sight(player_pos))   # (not from just behind the plaza's doorway: room2.gd in_sight)
+	_mp_at("hide hall")
 	# THE SECOND ROOM'S FLOOR REFLECTS (owner 2026-12-16: "is the floor not reflecting?"): screen-space reflections
 	# while the visitor is past the Sheep in Space corridor - the Psychedelia wall, the screens and the stars in its
 	# polish. Not in the hall (its floor has its own mirror: floor.gdshader) nor the bedroom (nothing glossy).
@@ -1794,6 +1854,7 @@ func _exchange(delta: float) -> void:
 	# (asleep, or just woken with no state of its own yet: the kept one)
 	lawn.take(lawn_game.state if lawn_game.state.size() > 0 else lawn_kept, delta)
 	dbg_take = maxf(dbg_take * 0.99, float(Time.get_ticks_usec() - t_take))
+	_mp_at("fog, lawn")
 
 
 # ---------------------------------------------------------------------------------------------------- the visitor
@@ -2136,6 +2197,11 @@ func warp_to(place: Array) -> void:
 func go_stand(scene: String) -> void:
 	Engine.set_meta("museum_return", [player_pos, yaw, pitch])
 	get_tree().change_scene_to_file.call_deferred(scene)   # (after this frame: the swap takes the museum out of the scene at once)
+
+
+# In the Sheep in Space corridor (between the hall's north wall and the second room).
+func _in_sheep_corridor(p: Vector3) -> bool:
+	return p.z < -HALL_L / 2 and p.z > -HALL_L / 2 - VAULT_L - 0.5 and absf(p.x - VAULT_X) < VAULT_R + 0.5 and p.y < 1.2
 
 
 # Which part of the museum the visitor is in (enum Zone); a new one holds ZONE_SETTLE seconds before the switch.
@@ -2535,6 +2601,24 @@ func _walk(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	_mp_on = tries.has("mainprof")
+	if _mp_on:
+		if tries.has("filmsoff") and frame_count % 30 == 0:   # (tests: what the films cost - every film paused)
+			for v in find_children("*", "VideoStreamPlayer", true, false): (v as VideoStreamPlayer).paused = true
+		if not RenderingServer.frame_pre_draw.is_connected(_mp_draw):   # (Godot's own part split: to its drawing, the drawing, after it)
+			RenderingServer.frame_pre_draw.connect(_mp_draw.bind("(godot: to the drawing)"))
+			RenderingServer.frame_post_draw.connect(_mp_draw.bind("(godot: the drawing)"))
+		var now := Time.get_ticks_usec()
+		if _mp_t > 0:   # (from the end of the last _process to now: Godot's own work - the drawing, the rest)
+			var e: Array = _mp.get("(godot: after the drawing)", [0, 0])
+			_mp["(godot: after the drawing)"] = [e[0] + now - _mp_t, maxi(e[1], now - _mp_t)]
+		_mp_t = now
+		var bin := "frames <7.5 ms" if delta < 0.0075 else ("frames 7.5-9" if delta < 0.009 else ("frames 9-12" if delta < 0.012 else ("frames 12-15.5" if delta < 0.0155 else ("frames 15.5-18" if delta < 0.018 else "frames >18"))))
+		_mp_hist[bin] = _mp_hist.get(bin, 0) + 1
+		if frame_count % 240 == 0 and frame_count > 0:
+			_mp_print()
+			print("mainprof: %s" % str(_mp_hist))
+			_mp_hist.clear()
 	if quit_after > 0 and frame_count > 600: frame_ms.append(delta * 1000.0)   # (tests: the frames' times)
 	if quit_after > 0 and delta > 0.04 and frame_count > 5: slow_frames.append("%d:%.0fms@%.0f,%.1f" % [frame_count, delta * 1000.0, player_pos.x, player_pos.y])
 	if tries.has("throughdoor") and frame_count == 40: player_pos = Vector3(room4.x1 - 1.5, 0, room4.ez)   # (tests: in the bedroom by its other door; climb walks through it)
@@ -2665,10 +2749,14 @@ func _process(delta: float) -> void:
 	if tries.has("putdown") and frame_count == 600 and play == Play.SCREEN:   # (tests: the pad put down - the game closes in 5 s)
 		play_screen.always_live = false
 		_set_play(Play.NONE)
+	_mp_at("tests")
 	_walk(delta)
+	_mp_at("walk")
 	_zone_update(delta)
 	_zone_fades(delta)
+	_mp_at("zones")
 	_lamps_keep()
+	_mp_at("lamps keep")
 	_exchange(delta)
 	if play == Play.LAWN and lawn.scene_lawn != lawn_scene_was and lawn.have_state:
 		lawn_scene_was = lawn.scene_lawn
@@ -2683,10 +2771,13 @@ func _process(delta: float) -> void:
 		var shown := Vector2(minf(pw, ph * aspect), minf(ph, pw / aspect))
 		var at := Vector2((pw - shown.x) / 2.0, (ph - shown.y) / 2.0)
 		lawn_hud_region.region = Rect2(at.x, at.y + shown.y * 21.0 / 25.0, shown.x, shown.y * 4.0 / 25.0)
+	_mp_at("camera, lawn hud")
 	_hall_lights(delta)
+	_mp_at("hall lights")
 	stats.visible = show_stats
 	if show_stats:
 		stats.text = _stats_text()
+	_mp_at("stats")
 	frame_count += 1
 	Exhibit.front_step()   # (a Steam game just put away: the museum's window kept in front - exhibit.gd)
 	if tries.has("cadence"):   # (tests: every live screen's pictures - how many frames each was on screen)
@@ -2722,9 +2813,14 @@ func _hall_lights(delta: float) -> void:
 	var accent := lerpf(0.3, 1.0, light_level) * room_level
 	accent_now = accent * lerpf(0.3, 1.0, wake_k)
 	# the room screens' lamps: one picture read every sixth frame, each screen in its turn
+	# (not a screen switched off - its part of the museum left: each read is a copy back from the graphics card, ~1.5 ms
+	# a frame on average and up to 13 at once; they went on upstairs in the Tempest Zone, 2026-12-18 --x=mainprof)
 	if frame_count % 6 == 0 and screens.size() > 1 and not tries.has("plainlights"):
-		light_turn = (light_turn + 1) % screens.size()
-		screens[light_turn].read_light()
+		for n in screens.size():
+			light_turn = (light_turn + 1) % screens.size()
+			if not screens[light_turn].off:
+				screens[light_turn].read_light()
+				break
 	# the low lights in the dark: the neon lines and the trees' crowns, dimmed; their washes on the walls fainter
 	for i in accent_lamps.size():
 		accent_lamps[i].light_energy = accent_energy[i] * accent * lerpf(0.15, 1.0, wake_k)

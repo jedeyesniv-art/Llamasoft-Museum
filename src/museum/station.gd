@@ -418,6 +418,7 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, lead: bool, in_part
 	sign_mat.set_shader_parameter("time", frames / 60.0)
 	var dim := lerpf(0.55, 1.0, smoothstep(0.0, 1.0, lead_k))   # (not leading: dimmer)
 	if playing and ex.pic_w > 0:
+		if film != null: film.paused = true   # (its game on the sign: the film under it not decoded)
 		sign_mat.set_shader_parameter("picture", ex.picture)
 		sign_mat.set_shader_parameter("lit", 1.0)
 		sign_mat.set_shader_parameter("fill_w", clampf(float(ex.pic_w) / float(ex.pic_h) / (2048.0 / 864.0), 0.05, 1.0))
@@ -427,6 +428,7 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, lead: bool, in_part
 	elif film != null:
 		if in_part and not film.is_playing(): film.play()
 		elif not in_part and film.is_playing(): film.stop()
+		film.paused = room4.game_played()   # (another game played in the zone: not looked at - room4.game_played)
 		var tex := film.get_video_texture()
 		if tex != null: sign_mat.set_shader_parameter("picture", tex)
 		sign_mat.set_shader_parameter("lit", dim)

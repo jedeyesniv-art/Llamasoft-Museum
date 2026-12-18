@@ -140,6 +140,9 @@ func _init(game: String, tcp_port: int, userdata_dir: String, size := "", more :
 	game_id = game
 	port = tcp_port
 	everyone.append(weakref(self))   # (weak: a list of the exhibits must not keep them past their rooms)
+	# (every program the museum starts knows its window: the game's windows never take the front from it -
+	# src/exhibit_front.h; a Steam game is told in its port file instead)
+	OS.set_environment("BLC_MUSEUM_FRONT", str(DisplayServer.window_get_native_handle(DisplayServer.WINDOW_HANDLE)))
 	userdata = userdata_dir
 	winsize = size
 	tick.resize(32)
@@ -170,10 +173,16 @@ var guard_pics_at := -1.0
 # AND WHILE IT QUITS (owner 2026-12-17: "when we leave the room windows always makes Windows Explorer pop up over the
 # museum"): put away, a Steam game's helper ends its process at once; Windows then gives the front to the next window
 # in line - an Explorer window over the museum. For STEAM_GONE s after, the museum's window is kept on top and taken
-# back to the front (main.gd calls front_step() each frame).
+# back to the front (main.gd calls front_step() each frame). The VR games' copies too (2026-12-18).
+# THE KEYBOARD STAYS HERE (2026-12-18, owner: "When testing SG and GRR, and coming in and out of the Goatup area, we
+# get focus loss in the museum ... it was pressing buttons on this terminal window"): the real answer is in the games'
+# helpers, src/exhibit_front.h - their windows never take the front, they give it back when one does, and as they end.
+# A plain "to the front" from here is often refused by Windows. Each loss and return is printed (front_step), with
+# the other programs' games awake then, so a run's log says when it happened.
 const STEAM_GONE := 5.0
 static var front_until := -1.0
 static var guards := 0                # (Steam games starting: their guards hold the window on top too)
+static var _had_front := true
 
 
 # Started some other way (vr_game.gd: a VR game's copy, its environment set first): called in place of the above.
@@ -190,7 +199,7 @@ func start_process() -> void:
 		if f == null:
 			push_error("couldn't leave the port for " + steam_app + " in " + port_file)
 			return
-		f.store_string("port = %d\ntime = %d\n" % [port, int(Time.get_unix_time_from_system())])
+		f.store_string("port = %d\ntime = %d\nfront = %d\n" % [port, int(Time.get_unix_time_from_system()), DisplayServer.window_get_native_handle(DisplayServer.WINDOW_HANDLE)])
 		f.close()
 		_guard(true)
 		OS.shell_open("steam://rungameid/" + steam_app)
@@ -220,7 +229,7 @@ func start_process() -> void:
 # The game put away (its program closes when the link goes) and started again.
 func sleep() -> void:
 	_guard(false)
-	if steam_app != "" and not asleep:
+	if (steam_app != "" or start_fn.is_valid()) and not asleep:
 		front_until = Time.get_ticks_msec() / 1000.0 + STEAM_GONE
 		# (on top too - not in borderless fullscreen: switching it drew its border old-style; brought to the front only)
 		if DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_FULLSCREEN:
@@ -260,6 +269,14 @@ func _guard(on: bool) -> void:
 
 # (main.gd, each frame) After a Steam game is put away: the museum's window kept in front, then left as it was.
 static func front_step() -> void:
+	var has := DisplayServer.window_is_focused()
+	if has != _had_front:
+		_had_front = has
+		var awake: Array[String] = []
+		for r in everyone:
+			var e = r.get_ref()
+			if e != null and (e.steam_app != "" or e.start_fn.is_valid()) and not e.asleep: awake.append(e.game_id)
+		print("museum: the keyboard %s at %.1f s (other programs' games awake: %s)" % ["back" if has else "LOST", Time.get_ticks_msec() / 1000.0, ", ".join(awake) if not awake.is_empty() else "none"])
 	if front_until < 0.0: return
 	if Time.get_ticks_msec() / 1000.0 > front_until:
 		front_until = -1.0

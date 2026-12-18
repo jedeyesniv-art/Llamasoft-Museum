@@ -70,6 +70,7 @@
 #include <ctime>
 #include <vector>
 #include "../../exhibit.h"
+#include "../../exhibit_front.h"   // (the museum keeps the keyboard: the game's windows never take it)
 #endif
 #include <mmsystem.h>
 #include <dsound.h>
@@ -118,6 +119,7 @@ int g_dump_image = 0;    // investigation: dump the decrypted exe image + log th
 HWND g_window = nullptr;
 #ifdef GRREV_MUSEUM
 int g_museum_port = 0;   // (THE MUSEUM) > 0: run as the museum's exhibit
+HWND g_museum_front = nullptr;   // (THE MUSEUM) its window (the port file's "front = "): src/exhibit_front.h
 exhibit::Tick g_tick{};
 int g_museum_volume = -1;
 WNDPROC g_game_proc = nullptr;
@@ -246,17 +248,19 @@ void ReadMuseumFile() {
   const std::wstring path = ExeDir() + L"grrev_museum.txt";
   FILE* f = _wfopen(path.c_str(), L"r");
   if (!f) return;
-  long long port = 0, when = 0, v = 0;
+  long long port = 0, when = 0, front = 0, v = 0;
   char line[128];
   while (std::fgets(line, sizeof line, f)) {
     if (std::sscanf(line, " port = %lld", &v) == 1) port = v;
     else if (std::sscanf(line, " time = %lld", &v) == 1) when = v;
+    else if (std::sscanf(line, " front = %lld", &v) == 1) front = v;
   }
   std::fclose(f);
   _wremove(path.c_str());
   const long long age = (long long)std::time(nullptr) - when;
   if (port > 0 && port < 65536 && age >= 0 && age < 120) {
     g_museum_port = int(port);
+    g_museum_front = exhibit_front::HandleFrom(front);
     g_borderless = 0;
     g_vsync = 0;
     g_max_fps = 60;
@@ -279,33 +283,9 @@ void MuseumHide() {
   if (IsWindowVisible(g_window)) ShowWindow(g_window, SW_HIDE);
 }
 
-// THE FRONT GIVEN BACK (2026-12-17, owner: "when we leave the room windows always makes Windows Explorer pop up over
-// the museum"): the game's hidden window can hold the front (its device's Reset, after the museum's own guard has
-// ended); quitting as the museum lets go, Windows then hands the front to the next window in line - an Explorer
-// window, over the museum. While the front is still ours, it goes back to the museum's window (Godot's class "Engine",
-// its title "The Llamasoft Museum...") first.
-BOOL CALLBACK FindMuseum(HWND w, LPARAM out) {
-  wchar_t cls[32] = {}, title[64] = {};
-  GetClassNameW(w, cls, 32);
-  GetWindowTextW(w, title, 64);
-  if (wcscmp(cls, L"Engine") == 0 && wcsncmp(title, L"The Llamasoft Museum", 20) == 0 && IsWindowVisible(w)) {
-    *reinterpret_cast<HWND*>(out) = w;
-    return FALSE;
-  }
-  return TRUE;
-}
-
-void MuseumGiveFront() {
-  HWND front = GetForegroundWindow();
-  DWORD pid = 0;
-  if (front) GetWindowThreadProcessId(front, &pid);
-  HWND museum = nullptr;
-  EnumWindows(&FindMuseum, reinterpret_cast<LPARAM>(&museum));
-  const bool ours = pid == GetCurrentProcessId();
-  const BOOL given = museum && (ours || !front) ? SetForegroundWindow(museum) : FALSE;
-  Log("the museum let go: the front %s, the museum's window %s, given back %d\n", ours ? "ours" : front ? "not ours" : "nobody's",
-      museum ? "found" : "not found", given);
-}
+// THE FRONT (2026-12-17, owner: "when we leave the room windows always makes Windows Explorer pop up over the
+// museum"; 2026-12-18: the museum's keyboard lost while Revolution started and stopped): src/exhibit_front.h - the
+// game's windows never take the front, and it goes back to the museum as the game ends.
 
 // THE LEVEL PUT BACK (2026-12-17): Windows keeps a program's session volume between runs, so the museum's level (0
 // while the game isn't played) outlasted it - Revolution then started silent from the launcher. The level from before
@@ -420,6 +400,7 @@ void MuseumSend(IDirect3DDevice9* dev) {
       }
       sys->UnlockRect();
       exhibit::SendFrame(rgba.data(), int(sw), int(sh), int(sw) * 4, 0);
+      exhibit_front::Started();
     }
   }
   bb->Release();
@@ -1234,7 +1215,7 @@ HRESULT STDMETHODCALLTYPE HookPresent(IDirect3DDevice9* dev, const RECT* src, co
       int missed = 0;
       if (!exhibit::WaitTick(&g_tick, &missed)) {   // (the museum has gone: so does the game, its own level back)
         PutVolumeBack();
-        MuseumGiveFront();
+        exhibit_front::GiveBack();
         ExitProcess(0);
       }
       ticks += 1 + std::max(0, missed);
@@ -2065,6 +2046,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID) {
     g_log = _wfopen((ExeDir() + L"grrev_helper.log").c_str(), L"w");
 #ifdef GRREV_MUSEUM
     ReadMuseumFile();   // (first: LoadSettings keeps the museum's display settings)
+    if (g_museum_port > 0) exhibit_front::Install([](const char* s) { Log("%s\n", s); }, g_museum_front);
 #endif
     LoadSettings();
     CloseHandle(CreateThread(nullptr, 0, &SettingsWatchThread, nullptr, 0, nullptr));

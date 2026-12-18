@@ -37,6 +37,8 @@
 #include <thread>
 #include <vector>
 
+#include "../exhibit_front.h"   // (the museum keeps the keyboard: the game's windows never take it)
+
 // TWO BUILDS, one for each set of interfaces a game asks for (the header decides the classes' shapes):
 //   build\vrexhibit\openvr_api.dll        v1.3.22  IVRSystem_019 IVRCompositor_022 IVRInput_005  Minotaur Arcade
 //   build\vrexhibit\1.8\openvr_api.dll    v1.8.19  IVRSystem_021 IVRCompositor_022 IVRInput_007  Polybius (BLC_OPENVR_1_8)
@@ -189,6 +191,7 @@ void ReadLoop(int port) {
     g_sock = INVALID_SOCKET;
     closesocket(s);
     Log("link: the museum has gone - closing the game");
+    exhibit_front::GiveBack();
     // (the game's own way out: its window closed)
     DWORD pid = GetCurrentProcessId();
     EnumWindows([](HWND w, LPARAM me) -> BOOL {
@@ -198,11 +201,13 @@ void ReadLoop(int port) {
       return TRUE;
     }, pid);
     Sleep(3000);
+    exhibit_front::GiveBack();
     TerminateProcess(GetCurrentProcess(), 0);
   }
 }
 
 void SendAll(const void* data, size_t bytes) {
+  exhibit_front::Started();   // (pictures coming: Steam's windows no longer taken back from)
   const char* p = static_cast<const char*>(data);
   while (bytes > 0 && g_linked) {
     const int n = send(g_sock, p, static_cast<int>(bytes > (1u << 30) ? (1u << 30) : bytes), 0);
@@ -632,15 +637,10 @@ bool g_flat = false;
 bool g_keep_size = false;
 HWND g_game_window = nullptr;
 // (GLFW asks GetActiveWindow whether its window has the focus - and these games pause without it; the museum keeps
-// the keyboard: the game is told its window is the active one)
-HWND WINAPI ActiveHook() { return g_game_window ? g_game_window : GetActiveWindow(); }
+// the keyboard: the game is told its window is the active one - src/exhibit_front.h, told the window here)
 // (and they open in fullscreen, where GLFW minimises its window when the focus goes - the museum has it at once: the
-// game drew one picture and stopped. Its minimising is ignored, it is told it is not minimised, and the messages of
-// the focus going are not passed on)
-BOOL WINAPI ShowWindowHook(HWND w, int cmd) {
-  if (cmd == SW_MINIMIZE || cmd == SW_SHOWMINIMIZED || cmd == SW_SHOWMINNOACTIVE || cmd == SW_FORCEMINIMIZE) return TRUE;
-  return ShowWindow(w, cmd);
-}
+// game drew one picture and stopped. Its minimising is ignored (exhibit_front.h), it is told it is not minimised, and
+// the messages of the focus going are not passed on)
 BOOL WINAPI IsIconicHook(HWND w) { return w == g_game_window ? FALSE : IsIconic(w); }
 WNDPROC g_game_proc = nullptr;
 LRESULT CALLBACK KeepFocusProc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
@@ -663,9 +663,10 @@ BOOL WINAPI SwapHook(HDC dc) {
     Log("flat: the game's window was %d x %d inside, its viewport %d,%d %d x %d", int(was.right), int(was.bottom),
         vp[0], vp[1], vp[2], vp[3]);
     g_game_window = w;
+    exhibit_front::SetGameWindow(w);
     if (g_keep_size) {
       g_game_proc = reinterpret_cast<WNDPROC>(SetWindowLongPtrW(w, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(&KeepFocusProc)));
-      ShowWindow(w, SW_RESTORE);   // (if it was minimised already)
+      ShowWindow(w, SW_SHOWNOACTIVATE);   // (if it was minimised already: restored, not activated)
       SetWindowPos(w, HWND_BOTTOM, -32000, -32000, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
       Log("flat: the game's window kept its size, off the screen; its picture scaled to %d x %d", g_width, g_height);
     } else {
@@ -811,12 +812,9 @@ void PressVrMode() {
   if (g_flat) {
     Start();
     timeBeginPeriod(1);
-    if (g_keep_size) {
-      const bool a = HookImport("USER32.dll", "GetActiveWindow", reinterpret_cast<void*>(&ActiveHook), nullptr);
-      const bool b = HookImport("USER32.dll", "ShowWindow", reinterpret_cast<void*>(&ShowWindowHook), nullptr);
+    if (g_keep_size) {   // (GetActiveWindow and ShowWindow: exhibit_front.h's, for every game)
       const bool c = HookImport("USER32.dll", "IsIconic", reinterpret_cast<void*>(&IsIconicHook), nullptr);
-      Log("flat: the game kept thinking it has the focus: GetActiveWindow %s, ShowWindow %s, IsIconic %s",
-          a ? "ours" : "NOT FOUND", b ? "ours" : "NOT FOUND", c ? "ours" : "NOT FOUND");
+      Log("flat: the game kept thinking it is not minimised: IsIconic %s", c ? "ours" : "NOT FOUND");
     }
     const bool ok = HookImport("GDI32.dll", "SwapBuffers", reinterpret_cast<void*>(&SwapHook), reinterpret_cast<void**>(&g_swap));
     Log("flat: the game's own flat mode is the exhibit; SwapBuffers %s", ok ? "is ours" : "NOT FOUND - no pictures");
@@ -842,7 +840,7 @@ void PressVrMode() {
     if (button) {
       Sleep(300);
       // (the dialog is told its button was clicked - a BM_CLICK is ignored while the dialog is not the active
-      // window, and KeepFocusAway sees that it never is)
+      // window, and exhibit_front.h sees that it never is)
       PostMessageW(GetParent(button), WM_COMMAND, MAKEWPARAM(GetDlgCtrlID(button), BN_CLICKED), reinterpret_cast<LPARAM>(button));
       Log("the game's launcher: \"%s\" pressed", g_flat ? "Normal" : "VR Mode");
       return;
@@ -850,35 +848,18 @@ void PressVrMode() {
   }
 }
 
-// The game's windows never keep the keyboard (owner 2026-12-16: "its window takes focus and I need to click the
-// museum"): the museum's window (BLC_VR_FRONT, its handle - else whoever had the keyboard when the game started) is
-// given it back whenever one of ours takes it, for as long as the game runs. Allowed because we are then the front
-// program. (Owner 2026-12-18: a screenshot taken with Goat Up running caught the terminal - the window that had been
-// in front when the game started was given the keyboard back, not the museum; and only for the first minute.)
-void KeepFocusAway() {
-  HWND front = nullptr;
-  char value[32];
-  if (GetEnvironmentVariableA("BLC_VR_FRONT", value, sizeof value) > 0)
-    front = reinterpret_cast<HWND>(static_cast<uintptr_t>(_strtoui64(value, nullptr, 10)));
-  if (!front || !IsWindow(front)) front = GetForegroundWindow();
-  DWORD front_pid = 0;
-  GetWindowThreadProcessId(front, &front_pid);
-  if (!front || front_pid == GetCurrentProcessId()) return;
-  while (IsWindow(front)) {
-    Sleep(50);
-    DWORD p = 0;
-    const HWND now = GetForegroundWindow();
-    GetWindowThreadProcessId(now, &p);
-    if (now && p == GetCurrentProcessId()) SetForegroundWindow(front);
-  }
-}
-
 }  // namespace
 
+// The game's windows never take the keyboard (owner 2026-12-16: "its window takes focus and I need to click the
+// museum"; 2026-12-18: "coming in and out of the Goatup area, we get focus loss ... it was pressing buttons on this
+// terminal window"): src/exhibit_front.h, before the game makes a window - the museum's window from BLC_VR_FRONT.
+// (Was: a thread giving the front back 50 ms after one of ours took it.)
 BOOL WINAPI DllMain(HINSTANCE, DWORD reason, LPVOID) {
   char value[16];
-  if (reason == DLL_PROCESS_ATTACH && GetEnvironmentVariableA("BLC_VR_EXHIBIT", value, sizeof value) > 0)
-    std::thread(KeepFocusAway).detach(), std::thread(PressVrMode).detach();
+  if (reason == DLL_PROCESS_ATTACH && GetEnvironmentVariableA("BLC_VR_EXHIBIT", value, sizeof value) > 0) {
+    exhibit_front::Install([](const char* s) { Log("%s", s); });
+    std::thread(PressVrMode).detach();
+  }
   return TRUE;
 }
 
