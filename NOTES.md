@@ -2217,6 +2217,11 @@ everything comes from")
   eeproms, save states, T3K progress / scores / settings, TxK (vita3k\ux0 savedata) and its PC beta (txk_pc, settings,
   states), the scores backup. Left out: arcade Tempest's settings and MAME folder, the old launcher's settings, logs,
   .bak files and the Syncthing sync-conflict copies. 170 files, 330 MB.
+  THE PLAY FOLDER had none of it (packaging gives no userdata; owner 2026-12-19: TxK PC showed levels 1-3). Copied
+  from build\tempest\userdata into C:\JohnGames\LlamasoftMuseumCollection\tempest\userdata that day, nothing
+  overwritten but TxK PC's debug_savedata.dat (the old one: logs\play_folder_before_saves_2026-12-19): the eeproms,
+  T3K progress / scores, T2K states, TxK's Vita save + scores backup + txk_settings. Not the TxK PC states (a state
+  loads only where the data folder's path is as long as the saving one's) nor the other settings.
 - T3K disc compression offer (owner 2026-12-14): the Tempest launcher's, in ttiles::DiscOffer (t3k_compress.cpp +
   stb_vorbis built into llamasoft.exe; libsndfile_x64.dll from build\tempest). Starting Tempest 3000 with an .iso /
   .mdf / .img and no .nuz (the first of the game folders with either): "compress?" (A yes, B no = never again:

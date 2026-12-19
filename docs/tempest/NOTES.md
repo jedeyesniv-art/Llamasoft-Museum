@@ -828,6 +828,19 @@ status" (end of the T3K section); per-type details in the PLAN sections above it
   compared.) FIX (arena LoadFile): chains compared as far as both go; the longer one's extra blocks must sit at the
   same places in the other session's later heap (the saved heap, or this session's live heap). Owner's state then
   loaded and played the warp into level 3 (logs\warp\load_sheet.png).
+  AGAIN ON THE DECK (2026-12-19, fixed in the museum's copy - TO PORT BACK to C:\Tempest2k src\txkpc\arena.h): a
+  Pure mode level 12 state refused in the next session, "first difference at +5856a50 after 55932 blocks". Its
+  baseline had none of the six objects, the next session's all six; the state's heap had five alive and the sixth
+  FREE (same place, class and size) - the compare wanted the same size and used / free flag from a block met in the
+  other session's LATER heap. Now such a block needs only its place and class. The Deck's state then loaded on the PC
+  (test copy with a data path as long as the Deck's, 72: logs\txkdeck_x..., TXKPC_TEST_LOAD=500: "layouts alike
+  (55927 blocks; 6 more ...)", 117 objects mapped, plays on). Seen in the same logs (cause not found): on the Deck
+  the game crashes as it quits (both sessions exit c0000005: a Release through a dead object at exe+79bcd, in
+  the game's shutdown - the renderer's destructor (run from exit()) releasing its DXGI factory, renderer +0x70, made
+  at 0x4784ee, the last COM object it lets go; the factory's memory was already freed and reused. Why it is gone
+  early under DXVK is not known (the helper never touches that factory; not tried without the helper). Windows
+  quits cleanly. Nothing is lost - the game writes debug_savedata.dat at game over, 0x401000 from 0x409d50 /
+  0x409fa6, never at exit).
   RECIPES (same day): that load also logged 9 objects with no counterpart (input layout, vertex shader, 4 pixel
   shaders, blend / depth / sampler state). Probably the Steam overlay's (play folder through Steam; it draws with
   the game's device): a fresh session through a whole warp makes NO new objects (27 at the title, 27 after). Still
