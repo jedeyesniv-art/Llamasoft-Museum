@@ -10,6 +10,22 @@ programs on their saves, each linked as an exhibit. Everything below is committe
 a possible visual overhaul - most rooms are still block-outs). The write-ups: docs/museum/MUSEUM.md, BY PLACE (its
 section numbers below): each place's Now, then its history.
 
+### WHERE WE ARE (2026-12-19, end of the session; branch museum-overhaul, all committed to deafbc0, nothing pushed)
+THE SECOND PASS, the arcade as the bar (owner: the arcade "feels genuinely real", the others must reach it), room
+by room in the order of the walk. Each was built from scripted pictures, shown to the owner, tuned, committed:
+- DONE: the hall (cbb08bd), the Sheep corridor + the bend's mirror floor (0ac548a), the second room (33bdd66), the
+  Tempest Zone's dry ice + the music box + the lightsynth panels in the tunnel and the void (260871a), the void
+  bigger (039b1b6) and its fixes (deafbc0: two Neons, 14 games' sprites adrift, the Tower only its doorway from
+  outside with the game's stars in its floor, glass catwalks, the tunnel's warps).
+- NOT YET GIVEN A SECOND PASS: the bedroom (the overhaul's model already), the VLM-2 tunnel itself, the Tower's
+  inside, the holodeck. The owner picks the next room.
+- OPEN, SMALL: the jungle recording's licence (CC BY-SA: the owner's call); musicbox.exe not in the packaging
+  script; Space Giraffe / Revolution music (xWMA) not in the music box; the Zone's desk still its own copy of
+  synth_desk.gd's steps; the Vita's glass glares in the hands; Goat Up's load on the 38 m bridge not timed; the
+  void's panel words are ours (to be read by the owner).
+- HOW A PASS GOES: parse-check (a broken script opens grey windows), scripted pictures into logs\hall2, report
+  plainly what was only seen in pictures, commit when the owner says. Each room's notes: MUSEUM.md, its section.
+
 ### THE OVERHAUL (owner 2026-12-17: "it looks like a 90s videogame and not a real space"; branch museum-overhaul)
 The plan in full: docs/museum/OVERHAUL.md (MUSEUM.md section 16 has the kit, the numbers and each stage's notes).
 OWNER 2026-12-18 on stage 0: "that looks excellent indeed, we will keep that" - the bedroom is the model.
@@ -66,7 +82,7 @@ OWNER 2026-12-18 on stage 0: "that looks excellent indeed, we will keep that" - 
 - THE BACK HALF, REBUILT 2026-12-18 AS TWO SECTIONS (owner: "condense into two stronger sections"), FOR THE OWNER TO
   WALK - seen in scripted pictures only; nothing tried with a pad:
 - 8 The way down: the stairs, the VLM-2 tunnel as a snake that changes effect in thirds (room5.gd). Works.
-- 9 THE VOID (2002 - 2014): the landing with the handhelds' table, catwalks, Neon all round (room6.gd). Works.
+- 9 THE VOID (2002 - 2014): the landing with the handhelds in columns of light, glass catwalks, Neon before and behind (room6.gd, void_set.gd). Works.
 - 10 The living room: an island without walls; ONE SCREEN, TWO GAMES - Space Giraffe and Gridrunner Revolution as
   icons, left / right picks, A plays; L3 leaves it running 10 s, twice closes it (room6.gd). Icons seen; Steam untried.
 - 11 THE TOWER (2017 - now), at the catwalk's end (the far shore's hall gone, 2026-12-18): Goat Up VR on a column
@@ -87,7 +103,7 @@ OWNER 2026-12-18 on stage 0: "that looks excellent indeed, we will keep that" - 
   live, as albums; "The PC's sound") and THE ROOM's Dry ice / Lasers / Spotlights switches. THE VOID bigger (2026-12-19, not walked): the handhelds
   hang in columns of light with panels, the living room a turned fragment of a 2008 flat, a 38 m bridge to the
   Tower; adrift far out, the sprites of the games the visitor has, as models; the Tower seen from outside only
-  through its doorway, its floor a mirror; two Neons (MUSEUM.md 9 - 11). The same panel now in
+  through its doorway, the game's stars in its floor; glass catwalks; two Neons (MUSEUM.md 9 - 11). The same panel now in
   the VLM-2 tunnel (X: THE VLM / VLM-2 / THE ROOM / MUSIC; VLM-2 still its look) and the void (X: NEON's presets /
   MUSIC) - synth_desk.gd; not walked. Next: Space Giraffe / Revolution (xWMA), musicbox.exe in the package, the
   Zone's own desk moved onto synth_desk.gd / music_player.gd (it keeps its older copy of the same steps).

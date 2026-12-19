@@ -132,7 +132,10 @@ func _pause_button() -> int:
 # itself to it but stayed as slow. So every frame shown, never stepped down by the even pace's misses - and its frames
 # on the stand-in's own clock (below).
 func _fixed_beat() -> int:
-	if kind != "polybius" and kind != "moose": return 0
+	# (GOAT UP / GRIDRUNNER 2018 TOO - owner 2026-12-19: Goat Up "reporting 120fps but the gameplay is slow and not
+	# smooth": Minotaur Arcade is the same engine, and the even pace had settled it on a head every second frame.
+	# TxK alone keeps the even pace: its own helper, not the stand-in. --x=paced: the old way, to time against.)
+	if kind == "txk" or main.tries.has("paced"): return 0
 	return 1
 # ... and so (2026-12-19, owner: "fluctuating with framerate changes ... 60 and 144 and everything else ... elastic
 # game timing is not acceptable") its frames are no longer the museum's: the stand-in starts them on its own clock at
@@ -246,6 +249,7 @@ func _start() -> void:
 		var fixed := _fixed_beat()
 		if fixed > 0:   # (THE GAME'S OWN CLOCK: its frames at GAME_HZ by the stand-in's clock, whatever the screen's)
 			beat_every = 1
+			exhibit.hold_most = 1 if main.tries.has("hold1") else 2   # (two clocks: exhibit.gd HOLD_MOST 2; --x=hold1 the old way)
 			var hz := GAME_HZ
 			for t in [90, 100, 144]:
 				if main.tries.has("ghz%d" % t): hz = t   # (tests: its speed timed at other rates)

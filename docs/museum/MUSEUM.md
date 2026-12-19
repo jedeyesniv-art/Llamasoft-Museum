@@ -395,6 +395,28 @@ Warps (the museum's menu, or --x=warpN in tests): 0 the way in .. 24 the arcade 
     (NoVsync: wglSwapIntervalEXT(0)) - it then holds itself to 120 (its own limiter); the museum shows the newest
     picture each of its frames. Seen: its intro's timing the same with the museum at 120 and held to 60 ("POLYBIUS"
     formed at 18 s, the title ~20). Moose Life (the same engine) likewise. Only a PC that can't draw it at 120 slows it.
+    GOAT UP TOO (owner 2026-12-19: "reporting 120fps but the gameplay is slow and not smooth. This was fine
+    yesterday"): Minotaur Arcade is the same engine, and THE EVEN PACE (above, 2026-12-18 late) had settled it on a
+    head every second frame - 60-70 pictures a second, so about half speed (the owner's play the day before was before
+    that: pictures as they came, 1-2 frames each - faster, with the skips). The owner's own log showed it (the
+    stand-in's "waiting for the head" 8-9 ms of every 16). Now every stand-in game is on its own clock (vr_game.gd
+    _fixed_beat: all but TxK, which has its own helper and keeps the even pace): Goat Up, Gridrunner 2018, Moose Life,
+    Polybius. It holds itself to 120 as Polybius does (8.3 ms a picture with our clock's 144 as the ceiling).
+    AND TWO PICTURES HELD (exhibit.gd hold_most 2): two clocks at nearly one rate - the game's pictures came two
+    inside one museum frame, then none (40% of the museum's frames without a new one, the rest showing the newer of
+    two: 120 made, ~85 shown, 1x 40% / 2x 58%). With the one left over kept for the next frame: 95-96% of pictures
+    one frame each, the rest two (the game a shade under 120 beside the museum: its work 8.2-8.5 ms; the museum
+    116-120 fps there); a picture is at most a frame older for it. Measured (--x=warp21,goat,goatsig,cadence
+    [,paced: the old way][,hold1: one held]; goatsig writes the game's picture as 32 x 18 greys every 0.1 s, nothing
+    pressed past the game select - how much it changes between two is its intro's speed; tools: none, a few lines of
+    numpy): paced 2.9-3.0, own clock 4.7-5.0, the same with two held. NOT TRIED with a pad; Gridrunner 2018 and
+    Moose Life not run again (the same code path); the extra frame's feel is the owner's to judge.
+    GOAT UP OFF A METRE THROUGH THE LANDING'S DOOR (owner 2026-12-19: "goatup seems to run when we're in the arcade
+    ... might be what was hogging performance in the arcade"): room7.gd kept it on all down the corridor and in the
+    arcade (zone HOLO, not in the holodeck) - a second game at 120 pictures a second beside the cabinets'. Now on in
+    the Tower, on the bridge and in the corridor's first metre only (p.z > room8.z0 - 1; closed 2 s after, as
+    before). Seen: --x=goat,warp25 (the landing) starts it; warp24 (the arcade) and warp22 (1 m in) never do. The
+    arcade's pace with it gone: not measured again.
   - THE TOWER'S DOORWAY: its floor disc's rim (out under the wall) was at y 0 in the catwalk's deck - now 5 mm down.
   - GRIDRUNNER++ OPENED OUT: the wide glass rises over the model's highest point and the model is hidden while it is
     out (pocketpc.gd body / body_top) - its sides stood through the picture.

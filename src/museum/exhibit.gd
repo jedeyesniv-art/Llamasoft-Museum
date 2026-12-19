@@ -401,8 +401,9 @@ func _take_frame() -> int:
 		_cad_late[late] = int(_cad_late.get(late, 0)) + 1
 		if _cad_fseq >= 0 and fseq > _cad_fseq + 1: _cad_skip += fseq - _cad_fseq - 1
 		_cad_fseq = fseq
-	if hold_pictures:   # (kept, not shown: show_held)
-		_held = [fseq, pixels, w, h, st]
+	if hold_pictures:   # (kept, not shown: show_held - the newest hold_most of them, the older ones never shown)
+		_held.append([fseq, pixels, w, h, st])
+		while _held.size() > hold_most: _held.pop_front()
 		return fseq
 	if steady_ticks > 0:
 		_steady.append([fseq, pixels, w, h])
@@ -454,8 +455,14 @@ static func cadence_text() -> String:
 
 # HELD PICTURES (vr_game.gd's even pace, 2026-12-18): with hold_pictures on, the newest picture come (and the state
 # it came with) is kept, not shown, until show_held() - its owner shows one on each of its beats.
+# HOLD_MOST 2 (2026-12-19, owner: Goat Up "not smooth"; the games on their own clock - vr_game.gd THE GAME'S OWN CLOCK):
+# a game making 120 pictures a second by its own clock beside a museum drawing 120 frames by the screen's sends them
+# now two inside one museum frame, now none (measured, Goat Up: of the museum's frames 40% had no new picture, the
+# rest took the newer of two - 120 made, ~85 shown, each 1 or 2 frames). With two kept, the frame with none shows the
+# one left over: a new picture every frame, at most a frame older; only a third in one frame drops the oldest.
 var hold_pictures := false
-var _held: Array = []                # [tick number, pixels, w, h, state]
+var hold_most := 1
+var _held: Array = []                # each [tick number, pixels, w, h, state], the oldest first
 
 
 func has_held() -> bool:
@@ -464,8 +471,7 @@ func has_held() -> bool:
 
 func show_held() -> void:
 	if _held.is_empty(): return
-	var f: Array = _held
-	_held = []
+	var f: Array = _held.pop_front()
 	state = f[4]
 	_show(f[1], f[2], f[3])
 

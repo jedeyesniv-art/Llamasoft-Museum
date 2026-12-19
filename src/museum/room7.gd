@@ -716,7 +716,10 @@ func update(delta: float, p: Vector3, pad: Array, zone: int, fade: float) -> voi
 	# that game"), in the Tower and in the corridor beyond; off out in the void and in the holodeck (room8.gd: its own
 	# VR games)
 	var holo: Node = main.get("room8")
-	var goat_on: bool = here or room6.on_bridge(p) or (zone == HOLO and holo != null and not holo.in_holodeck())
+	# (OFF A METRE THROUGH THE LANDING'S DOOR - owner 2026-12-19: "goatup seems to run when we're in the arcade, let's
+	# stop Goatup's processes 1 metre through the exit door from the drum": it ran all down the corridor and in the
+	# arcade, a second game drawing 120 pictures a second beside the cabinets'. Now only the corridor's first metre.)
+	var goat_on: bool = here or room6.on_bridge(p) or (zone == HOLO and holo != null and p.z > holo.z0 - 1.0)
 	# (and kept on until out of all that for 2 s: a seam between places, a step back, never closes it - a start costs
 	# its loading, and closing then starting again waits for the last copy to go: vr_game.gd ONE COPY AT A TIME)
 	goat_off_t = 0.0 if goat_on else goat_off_t + delta
@@ -736,7 +739,9 @@ func update(delta: float, p: Vector3, pad: Array, zone: int, fade: float) -> voi
 # its middle row -> how far above / below the picture's middle, by the game's own field of view (eye_tans) -> the tilt
 # it wants; eased there slowly. A jump of more than a quarter of the picture is taken only when seen 3 times running
 # (something else white in the column); nothing seen for 2 s (a death, the restart): back to GOAT_PITCH.
-var goat_off_t := 9.0                 # how long Goat Up has not been wanted (s): put away after 2
+var _sig_next := 0.0
+var _sig_file: FileAccess = null
+var goat_off_t := 9.0               # how long Goat Up has not been wanted (s): put away after 2
 var tilt := GOAT_PITCH
 var tilt_want := GOAT_PITCH
 var _look_t := 0.0
@@ -854,6 +859,22 @@ func _tests() -> void:
 			goat.exhibit.picture_image.save_png(str(main.userdata).path_join("goat_%05d.png" % frames))
 			main.get_viewport().get_texture().get_image().save_png(str(main.userdata).path_join("room_%05d.png" % frames))
 			print("goatpics: frame %d picture %dx%d  goat at %.2f  tilt %.2f -> %.2f" % [frames, goat.exhibit.pic_w, goat.exhibit.pic_h, _seen_y, tilt, tilt_want])
+	# (tests: --x=warp21,goat,goatsig[,paced] - THE GAME'S SPEED, timed: nothing pressed past the game select, its
+	# picture shrunk to 32 x 18 greys every 0.1 s of the clock into the userdata's goatsig.bin - a float of seconds
+	# since the first picture, then 576 bytes; how fast its intro moves is read from them)
+	if main.tries.has("goatsig") and goat.pics_at >= 0.0 and goat.exhibit.pic_w >= 64:
+		var now_t := Time.get_ticks_usec() / 1000000.0
+		if now_t >= _sig_next:
+			_sig_next = now_t + 0.1
+			var img: Image = goat.exhibit.picture_image
+			if img != null and img.get_width() == goat.exhibit.pic_w:
+				var small := img.duplicate() as Image
+				small.resize(32, 18, Image.INTERPOLATE_BILINEAR)
+				small.convert(Image.FORMAT_L8)
+				if _sig_file == null: _sig_file = FileAccess.open(str(main.userdata).path_join("goatsig.bin"), FileAccess.WRITE)
+				_sig_file.store_float(now_t - goat.pics_at)
+				_sig_file.store_buffer(small.get_data())
+				_sig_file.flush()
 	# (tests: --x=goat,goatwalk - from the living room's side door east over the bridge into the Tower at a walk,
 	# 4.5 m/s; then stood 20 s: when Goat Up wakes, its first picture, ready to play)
 	if main.tries.has("goatwalk") and frames >= 120 and not (main.tries.has("goatpeek") and frames >= 1900):
