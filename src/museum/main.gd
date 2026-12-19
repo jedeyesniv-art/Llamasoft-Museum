@@ -2062,7 +2062,11 @@ func apply_graphics(g: Dictionary) -> void:
 # the plain, none anywhere else. High effects: volumetric - it catches the lights, so the CRT's and the cartridges'
 # spots stand as beams and the VLM's lamp (the colours it draws) tints the haze; the sign stays out of it
 # (logo_sheet.gdshader fog_disabled). Medium and low: a plain depth haze (almost free). --x=nofog: none.
+# THE ARCADE'S DUST (2026-12-19, the run-down arcade - arcade_set.gd): a thin haze in that room alone - its lamps'
+# light hangs in it. The same switch (haze); a faint plain haze without it.
 var fog_k := 0.0
+var arcade_k := 0.0
+const ARCADE_HAZE := 0.022
 
 func _fog(delta: float) -> void:
 	var want := 0.0
@@ -2070,10 +2074,29 @@ func _fog(delta: float) -> void:
 		want = smoothstep(room4.TOP * 0.4, room4.TOP, player_pos.y)
 	var drum := false   # (the drum's white beams went with it: the Tower is dark - owner 2026-12-18)
 	fog_k = move_toward(fog_k, want, delta / 1.5)
-	var vol: bool = gfx.get("haze", true) and fog_k > 0.001
+	arcade_k = move_toward(arcade_k, room8.haze(player_pos) if room8 != null and zone == Zone.HOLO and not tries.has("nofog") else 0.0, delta / 1.5)
+	var vol: bool = gfx.get("haze", true) and (fog_k > 0.001 or arcade_k > 0.001)
 	env.volumetric_fog_enabled = vol
-	env.fog_enabled = not vol and fog_k > 0.001
-	if vol:
+	env.fog_enabled = not vol and (fog_k > 0.001 or arcade_k > 0.001)
+	if arcade_k > fog_k:
+		if vol:
+			env.volumetric_fog_density = ARCADE_HAZE * arcade_k
+			env.volumetric_fog_albedo = Color(0.8, 0.82, 0.78)
+			env.volumetric_fog_emission = Color(0, 0, 0)
+			env.volumetric_fog_length = 24.0
+			env.volumetric_fog_detail_spread = 2.0
+			env.volumetric_fog_anisotropy = 0.5
+			env.volumetric_fog_gi_inject = 0.0
+			env.volumetric_fog_ambient_inject = 0.0
+			env.volumetric_fog_sky_affect = 0.0
+		else:
+			env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
+			env.fog_light_color = Color(0.03, 0.035, 0.03)
+			env.fog_light_energy = 1.0
+			env.fog_density = 0.02 * arcade_k
+			env.fog_sky_affect = 0.0
+			env.fog_height_density = 0.0
+	elif vol:
 		env.volumetric_fog_density = FOG_DENSITY * fog_k
 		env.volumetric_fog_albedo = Color(0.9, 0.9, 0.92) if drum else Color(0.75, 0.65, 0.95)
 		env.volumetric_fog_emission = Color(0, 0, 0) if drum else Color(0.02, 0.01, 0.04) * fog_k

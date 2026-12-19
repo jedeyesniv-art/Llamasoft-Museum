@@ -8,6 +8,9 @@
 #   environment(...)     the light of the place: global illumination (SDFGI: the rooms are made at run time, so
 #                        nothing can be baked), screen-space bounce and shade, the tone curve, by the menu's level.
 #   trims: skirting(), frame(), the things that make a box a room.
+#   picture(rel)         one of the museum's own pictures (Museum\<rel>), with mipmaps, kept
+#   decal(...)           a picture laid over the surfaces under it: paint on a wall, a stain in a carpet
+#   tube(...)            a tube along a path: neon, a cable
 extends RefCounted
 
 static var root := ""               # the repo / release folder (main.gd sets it)
@@ -222,6 +225,83 @@ static func meshes(n: Node) -> Array[MeshInstance3D]:
 	if n is MeshInstance3D: out.append(n)
 	for c in n.get_children(): out.append_array(meshes(c))
 	return out
+
+
+# One of the museum's own pictures, by its path under Museum\ (null where it is not there).
+static func picture(rel: String) -> ImageTexture:
+	return _texture(root.path_join("Museum/" + rel))
+
+
+# A decal: a picture laid over whatever surfaces lie under it (a painted sign on a wall, a stain in a carpet) - it
+# takes the surface's own relief and light. at = its middle, on the surface; normal = out of the surface; right = the
+# picture's right as one faces the surface; size = across and tall, in metres; deep = how far in and out of the
+# surface it reaches (thin: a thing standing against the wall is not painted too). mask = the layers of the surfaces
+# it lies on (give the room's shell a layer of its own and nothing else takes it).
+static func decal(parent: Node3D, tex: Texture2D, at: Vector3, normal: Vector3, right: Vector3, size: Vector2, mask := 0xFFFFF, layers := 1, deep := 0.08, tint := Color(1, 1, 1, 1)) -> Decal:
+	var d := Decal.new()
+	d.texture_albedo = tex
+	d.size = Vector3(size.x, deep, size.y)
+	var y := normal.normalized()
+	var x := (right - y * right.dot(y)).normalized()
+	d.basis = Basis(x, y, x.cross(y))
+	d.position = at
+	d.modulate = tint
+	d.cull_mask = mask
+	d.layers = layers
+	d.upper_fade = 0.01
+	d.lower_fade = 0.01
+	parent.add_child(d)
+	return d
+
+
+# A tube along a path (neon, a cable, a pipe): round, `sides` round it; ref = a direction the path never runs along
+# (a sign's tubes lie in its plane: its normal). Into `st` (several tubes, one mesh), or as a mesh of its own.
+static func tube_into(st: SurfaceTool, points: PackedVector3Array, radius: float, sides := 6, ref := Vector3(0, 0, 1)) -> void:
+	var n := points.size()
+	if n < 2: return
+	var rings: Array = []
+	for i in n:
+		var t: Vector3 = (points[mini(i + 1, n - 1)] - points[maxi(i - 1, 0)]).normalized()
+		var a := ref - t * ref.dot(t)
+		if a.length() < 0.05: a = t.cross(Vector3.UP)
+		if a.length() < 0.05: a = t.cross(Vector3.RIGHT)
+		a = a.normalized()
+		var b := t.cross(a)
+		var ring: Array = []
+		for k in sides:
+			var ang := TAU * k / sides
+			ring.append(a * cos(ang) + b * sin(ang))
+		rings.append(ring)
+	for i in n - 1:
+		for k in sides:
+			var k2 := (k + 1) % sides
+			for v in [[i, k], [i + 1, k], [i + 1, k2], [i, k], [i + 1, k2], [i, k2]]:
+				var nrm: Vector3 = rings[v[0]][v[1]]
+				st.set_normal(nrm)
+				st.add_vertex(points[v[0]] + nrm * radius)
+	for e in [[0, -1.0], [n - 1, 1.0]]:      # (its ends closed)
+		var i: int = e[0]
+		var t: Vector3 = (points[mini(i + 1, n - 1)] - points[maxi(i - 1, 0)]).normalized() * float(e[1])
+		for k in sides:
+			var k2 := (k + 1) % sides
+			var order := [k2, k] if e[1] > 0.0 else [k, k2]
+			st.set_normal(t)
+			st.add_vertex(points[i] + t * radius * 0.5)
+			for o in order:
+				st.set_normal(rings[i][o])
+				st.add_vertex(points[i] + (rings[i][o] as Vector3) * radius)
+
+
+static func tube(parent: Node3D, points: PackedVector3Array, radius: float, mat: Material, layers := 1, sides := 6, ref := Vector3(0, 0, 1)) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	tube_into(st, points, radius, sides, ref)
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	mi.layers = layers
+	parent.add_child(mi)
+	return mi
 
 
 # A cushion or pillow: soft, fat in the middle, pinched at its seams. size = across (x), thick (y), deep (z);

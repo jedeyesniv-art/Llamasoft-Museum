@@ -19,6 +19,11 @@ OWNER 2026-12-18 on stage 0: "that looks excellent indeed, we will keep that" - 
   The bedroom's SKY (2026-12-18): Trip-A-Tron outside the open curtains, played by its own music mode to
   Museum\sky_beat.wav (python -I tools/museum/sky_beat.py), its light in the room. For the owner to walk.
   NEXT ROOM: the bedroom's corridor on.
+- THE ARCADE - BUILT 2026-12-19, FOR THE OWNER TO WALK (MUSEUM.md section 12; seen in scripted pictures only): a
+  run-down arcade - confetti carpet, peeling walls, a broken tile ceiling, mostly dead neon (real tubes), one sick
+  fluorescent, haze; dead cabinets under real cloth dust sheets, dust, notices, rubbish; ATARI painted over its two
+  machines; Polybius in a nook in the south-east corner with its half-scrubbed stain. CALLS: the light level; how
+  plain the stain is; the Atari mark on the wall (a trade mark) before shipping. 7.4 ms GPU at 4K (was ~3).
 - THE TEMPEST ZONE - BUILT 2026-12-18, FOR THE OWNER TO WALK (MUSEUM.md section 7): VLM-2 flat on the dome; the dome
   set by places (stairs / Jaguar / T4K the VLM, round T3K VLM-2); the lightsynths' panel on X (effects, settings, save
   / reset the room's look); a light show to the tune's beat (beams, lasers, mist, the floor's web; no strobe);

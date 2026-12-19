@@ -130,7 +130,7 @@ Labyrinth's Llamasoft flag).
 - The rooms: main.gd (the way in, the hall, the Sheep corridor), room2 (the second room), room3 (the bedroom), room4
   + station.gd (the Tempest Zone), room5 (the way down: the snake tunnel), room6 (THE VOID: the landing and the
   handhelds' table, Space Giraffe's living room), room7 + vr_game.gd (the far shore: Revolution; THE TOWER: Goat Up
-  VR, the ramp), room8 + arcade.gd (off the ramp's top, 5 m up: the corridor, the arcade, the holodeck); the
+  VR, the ramp), room8 + arcade.gd + arcade_set.gd (off the ramp's top, 5 m up: the corridor, the run-down arcade - its cabinets / its room -, the holodeck); the
   handhelds pocketpc.gd, ipad_carry.gd, vita.gd, inventory.gd. Out there the camera draws render layer 11 alone:
   meshes AND lamps go on room6.gd's VIS. Test a place with --x=nointro,warpN (no --auto-play past the hall).
 - The stands (the spikes, each now in a room; still test areas - MUSEUM.md section 15):
@@ -140,8 +140,9 @@ Labyrinth's Llamasoft flag).
   tools/vrexhibit/prepare.py), `holodeck.bat` (takeover_stand.*: Minotaur Rescue VR, Polybius on a cabinet).
 - THE OVERHAUL (branch museum-overhaul; PLAN.md has the stages, MUSEUM.md section 16 the kit): new room work uses
   look.gd (real surfaces from Museum\materials, trims, shadowed lamps, models, GI settings) and ui.gd (Inter, the
-  accent, pad glyphs) - no new copies of _mat / plain Labels. Files: tools/museum/get_materials.py, get_models.py
-  (CC0, ambientCG / Poly Haven), cloth.py (Blender). Lamps need shadows now (bounced light leaks through walls).
+  accent, pad glyphs) - no new copies of _mat / plain Labels. Files: tools/museum/get_materials.py (+ decals),
+  get_models.py (CC0, ambientCG / Poly Haven), cloth.py (Blender), arcade_art.py + arcade_sheets.py (the arcade's own
+  pictures and dust sheets). Lamps need shadows now (bounced light leaks through walls).
 - Tests: Godot_..._console.exe --path src/museum -- --x=nointro,warpN --shot=F.png --shot-frame=N --quit-after=N
   --userdata=<absolute path under logs\> (a relative one lands in src\museum\logs). Parse-check the scripts headless first: a broken script opens grey windows that never quit.
 - Owed in res/credits.txt when the museum ships: Godot, the lawn's recording (which one: the owner's call), the

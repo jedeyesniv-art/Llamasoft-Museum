@@ -28,11 +28,22 @@
 # time. MODELS: each one's front, height and screen, measured from front and side views of it (in its own units).
 # Akka Arrh's cabinet keeps no controls of its own (its two players' sticks and buttons hidden): a trackball and two
 # buttons of ours. Without the models: the block-outs. The others - Pong (by the doorway, free to walk up to), Defender,
-# Asteroids, rusty Japanese cabinets, two under dust sheets - are scenery.
+# Asteroids, rusty Japanese cabinets, some under dust sheets - are scenery.
+#
+# RUN DOWN (owner 2026-12-19: "a realistic, run down arcade ... dirty old machines. A few still work, and tucked out of
+# the way is a mysterious Polybius machine ... We have better assets with our machines now and can use real sheets on
+# the bad machines"): the room itself is arcade_set.gd (`dressing`: its shell, its light, its rubbish - and what
+# surrounds Polybius). Here: where each cabinet stands (setup()), the dead ones' state (_other's opts: a real dust
+# sheet - Blender's cloth over that very model, tools/museum/arcade_sheets.py - a notice taped to its glass, its
+# lamps out or failing, how thick its dust), dust on all of them, each working screen's light on what stands before it.
+# POLYBIUS: against the south wall in a nook behind a partition in the south-east corner - not seen from the doorway,
+# its green on the nook's walls is.
 extends Node3D
 
 const Exhibit := preload("res://exhibit.gd")
 const Haunt := preload("res://haunt.gd")
+const ArcadeSet := preload("res://arcade_set.gd")
+const Look := preload("res://look.gd")
 const ROOM_LAYER := 512 | 1024        # (room8.gd's)
 const PIC := Vector2i(1280, 720)       # the games' pictures (16:9: the screens')
 const SCREEN := Vector2(0.62, 0.35)    # the screen (16:9), in the cabinet's face
@@ -95,6 +106,7 @@ class Cab:
 	var screen := Transform3D()      # the screen's middle and way (its face +z), in the room
 	var screen_w := 0.62
 	var aspect := 16.0 / 9.0
+	var size := Vector3(0.7, 1.9, 0.78)   # its box
 	var film: VideoStreamPlayer      # its attract mode's film, while the game isn't on (none: its marquee's art, dim)
 	var sound: AudioStreamPlayer3D   # ... and the film's sound, from its screen
 	var haunt: Haunt                 # Polybius: the haunted cabinet (haunt.gd - its VR mode, the museum its headset)
@@ -109,16 +121,14 @@ var cabs: Array[Cab] = []
 var feet: Array = []                 # every cabinet's footprint [at, yaw, half its width, its front, its back]
 var played: Cab = null
 var near: Cab = null                 # the working cabinet the visitor is at (the one running)
-var lamps: Array[Light3D] = []
-var lamp_energy: Array[float] = []   # (each lamp's own: dim takes it down)
+var dressing: ArcadeSet              # the room round the cabinets (arcade_set.gd)
 var dim := 0.0                        # the room's lamps down (0 .. 1): Polybius pulling the visitor in (haunt.gd)
-var _dim_was := 0.0
 var x0 := 0.0
 var x1 := 0.0
 var zs := 0.0
 var zn := 0.0
-var cloth: StandardMaterial3D
 var body: StandardMaterial3D
+var sheet_mats: Array[StandardMaterial3D] = []
 
 
 func setup(r8: Node3D, ud: String, port: int, room_x0: float, room_mid_z: float, size: Vector3) -> void:
@@ -131,71 +141,64 @@ func setup(r8: Node3D, ud: String, port: int, room_x0: float, room_mid_z: float,
 	zn = room_mid_z + size.z / 2.0
 	var t0 := Time.get_ticks_msec()
 	body = r8._mat(Color(0.035, 0.035, 0.04), 0.55)
-	cloth = r8._mat(Color(0.42, 0.41, 0.38), 1.0)
+	dressing = ArcadeSet.new()
+	add_child(dressing)
+	dressing.setup(self, room_mid_z, r8.P_DOOR)
+	var sheet_pic := dressing._art("sheet")
+	for tint in [Color(1, 1, 1), Color(0.86, 0.84, 0.8), Color(0.95, 0.9, 0.82)]:
+		var sm := StandardMaterial3D.new()
+		sm.albedo_color = tint if sheet_pic != null else Color(0.42, 0.41, 0.38)
+		sm.albedo_texture = sheet_pic
+		sm.roughness = 0.95
+		sm.cull_mode = BaseMaterial3D.CULL_DISABLED
+		sheet_mats.append(sm)
 	var pz := room_mid_z
-	# THE WORKING THREE: Akka Arrh and I, Robot ahead of the doorway, against the far (east) wall, side by side (Akka on
-	# the left); Polybius by itself to the right (south), turned toward the room - its own light.
+	# THE WORKING FOUR. Akka Arrh and I, Robot ahead of the doorway, against the far (east) wall, side by side (Akka on
+	# the left) - Atari's two, the Atari sign painted over them. Plazma Pong first along the north wall, by the doorway.
+	# Polybius in its nook: against the south wall behind the partition, facing north.
 	var face_door := -PI / 2.0   # (facing -x: back toward the doorway; their backs to the wall)
 	_working("akka", "Akka Arrh", Vector3(x1, 0, pz - 0.5), face_door, "trackball", port, ud)
 	_working("irobot", "I, Robot", Vector3(x1, 0, pz + 0.5), face_door, "stick", port + 1, ud)
-	var poly_at := Vector3(x0 + 6.2, 0, zn - 1.3)
-	var aim := Vector3(x0 + 2.5, 0, pz) - poly_at
-	_working("polybius", "Polybius", poly_at, atan2(aim.x, aim.z), "stick", port + 2, ud, false)
+	_working("polybius", "Polybius", Vector3(x0 + 8.75, 0, zn), PI, "stick", port + 2, ud)
 	# PLAZMA PONG on the Pong cabinet (owner 2026-12-17: "there's a secret version of Pong Jeff made inside Defender
 	# 2000 ... Can we made a hook to load right into that mode and have it on the pong machine?"): d2k.exe --plazma-pong
 	# (src/atari/d2k/d2k_pong.cpp: the name NOLAN's flag set, the title's selector driven to it) - first along the north
 	# wall, by the doorway; its own saves (the flag reaches the game's EEPROM: never the player's Defender 2000)
 	_working("pong", "Plazma Pong", Vector3(x0 + 1.3, 0, zs), 0.0, "own", port + 3, ud)
-	# THE OTHERS: a row along the north wall (their backs to it; Pong first, by the doorway, nothing in front of it), two
-	# along the east wall north of Akka, two pushed out into the floor - the south half left empty round Polybius
-	var row := [["defender", 2.6, 0.0], ["asteroids", 3.45, 0.0], ["rusty", 4.4, 0.05],
-			["sheet", 5.35, 0.0], ["rusty", 6.3, -0.04], ["sheet", 7.2, 0.0], ["defender", 8.05, 0.0]]
-	for r in row: _other(r[0], Vector3(x0 + r[1], 0, zs), r[2], true)
-	_other("sheet", Vector3(x1, 0, pz - 1.75), face_door, true)
-	_other("rusty", Vector3(x1, 0, pz - 2.75), face_door, true)
-	_other("sheet", Vector3(x0 + 7.0, 0, pz - 2.0), 0.5)   # (east of the middle: Pong in sight from the doorway and the room)
-	_other("asteroids", Vector3(x0 + 5.4, 0, pz - 2.6), -0.35)
-	# THE LIGHT: the room dark - a soft pool over Akka and I, Robot; Polybius in a cold spot of its own; a faint fill
-	var s := SpotLight3D.new()
-	s.light_color = Color(1.0, 0.9, 0.8)
-	s.spot_range = 7.0
-	s.spot_angle = 30.0
-	s.spot_angle_attenuation = 1.2
-	_lamp(s, 4.0)
-	s.look_at_from_position(Vector3(x1 - 2.2, size.y - 0.15, pz), Vector3(x1 - 0.6, 0.9, pz))
-	var p := SpotLight3D.new()
-	p.light_color = Color(0.8, 1.0, 0.88)
-	p.spot_range = 7.0
-	p.spot_angle = 14.0
-	p.spot_angle_attenuation = 0.9
-	p.light_volumetric_fog_energy = 1.5
-	_lamp(p, 5.0)
-	p.look_at_from_position(poly_at + Vector3(0.3, size.y - 0.1, -0.4), poly_at + Vector3(0, 0.9, 0))
-	var f := OmniLight3D.new()
-	f.light_color = Color(0.6, 0.65, 0.8)
-	f.omni_range = 9.0
-	f.omni_attenuation = 1.5
-	f.position = Vector3((x0 + x1) / 2.0, size.y - 0.4, zs + 3.0)
-	_lamp(f, 0.8)
-	# (the north row: a dim wash along it - Pong, by the doorway, a little brighter)
-	for wx in [x0 + 1.3, x0 + 4.4, x0 + 7.2]:
-		var w := SpotLight3D.new()
-		w.light_color = Color(0.85, 0.82, 0.95)
-		w.spot_range = 5.0
-		w.spot_angle = 32.0
-		w.spot_angle_attenuation = 1.4
-		_lamp(w, 2.2 if wx < x0 + 2.0 else 1.2)
-		w.look_at_from_position(Vector3(wx, size.y - 0.15, zs + 1.6), Vector3(wx, 0.9, zs + 0.3))
-	print("arcade: the cabinets in %d ms%s" % [Time.get_ticks_msec() - t0, "" if _missing.is_empty() else
+	# THE DEAD. The north row (their backs to the wall, Pong first): two bare, a candy cabinet whose marquee still
+	# tries, three under sheets, one more bare at the end.
+	var row := [["defender", 2.5, {"notice": "notice_a", "dust": 0.75}], ["asteroids", 3.4, {"dust": 0.85}],
+			["rusty", 4.3, {"glow": ArcadeSet.DYING, "dust": 0.6}], ["defender", 5.35, {"sheet": "defender"}],
+			["rusty", 6.45, {"sheet": "rusty", "tint": 1}], ["asteroids", 7.55, {"sheet": "slipping2", "tint": 2, "dust": 0.9}],
+			["defender", 8.6, {"notice": "notice_c", "dust": 0.8}]]
+	for r in row: _other(r[0], Vector3(x0 + r[1], 0, zs), 0.0, true, r[2])
+	# the east wall: north of Akka Arrh a cabinet of its own kind under a sheet and a dead candy cabinet; south of
+	# I, Robot one with a sheet thrown over it askew
+	_other("akka", Vector3(x1, 0, pz - 1.8), face_door, true, {"sheet": "generic", "tint": 2})
+	_other("rusty", Vector3(x1, 0, pz - 2.85), face_door, true, {"dust": 0.9})
+	_other("defender", Vector3(x1, 0, pz + 1.75), face_door, true, {"sheet": "slipping", "tint": 1, "dust": 0.8})
+	# out on the floor, north: one whose sheet slid off it to the carpet
+	_other("asteroids", Vector3(x0 + 5.3, 0, zs + 2.75), -0.35, false, {"sheet": "fallen", "dust": 0.7})
+	# THE SOUTH ROW, facing the aisle: a dead candy cabinet, one under a sheet - and the third pulled out of line and
+	# turned, by the ladder: somebody was working on it
+	_other("rusty", Vector3(x0 + 3.3, 0, zs + 7.35), PI, false, {"notice": "notice_b", "dust": 0.8})
+	_other("defender", Vector3(x0 + 4.3, 0, zs + 7.35), PI + 0.06, false, {"sheet": "defender", "tint": 2})
+	_other("asteroids", Vector3(x0 + 5.55, 0, zs + 8.0), PI + 0.6, false, {"dust": 0.5})
+	# a sheet nobody put back, on the floor by the hatch
+	_other("", Vector3(x0 + 2.2, 0, zs + 8.2), 0.5, false, {"sheet": "dropped", "tint": 1})
+	solid(Vector3(x0 + 2.2, 0, zs + 8.2), 0.5, 0.2, 0.2, 0.2)
+	for ms in _masters.values():
+		if ms != null: (ms.scene as Node).free()
+	_masters.clear()
+	dressing.done()
+	print("arcade: the room and its cabinets in %d ms%s" % [Time.get_ticks_msec() - t0, "" if _missing.is_empty() else
 			" - no models (block-outs instead): %s - python -I tools/museum/cab_models.py" % ", ".join(_missing)])
 
 
-func _lamp(l: Light3D, energy: float) -> void:
-	l.light_energy = energy
-	l.layers = ROOM_LAYER   # (the camera out here draws layer 11 alone: a light not on it is not there)
-	add_child(l)
-	lamps.append(l)
-	lamp_energy.append(energy)
+# Something that stands in the way (arcade_set.gd's partition, counter, bin ...): as a cabinet's footprint - its
+# middle, the way it faces, half its width, how far it reaches to its front and its back.
+func solid(at: Vector3, yaw: float, half: float, front: float, back: float) -> void:
+	feet.append([at, yaw, half, front, back])
 
 
 func _box(parent: Node3D, size: Vector3, at: Vector3, mat: Material, tilt := 0.0) -> MeshInstance3D:
@@ -243,23 +246,35 @@ func _art(file: String, energy := 0.0) -> StandardMaterial3D:
 # wall behind it (its back to the wall). Returns {rig, inner (the model's own space -> the rig's), k (its scale), size
 # (its box, in metres)}; no rig's "inner" without the model (the block-out instead).
 var _missing := PackedStringArray()
+var _masters := {}   # id -> {scene, xf (the model's own space -> the rig's), k, size}: read once, a copy for each cabinet
 func _model(id: String, at: Vector3, yaw: float, to_wall := false) -> Dictionary:
-	var spec: Dictionary = MODELS[id]
 	var rig := Node3D.new()
 	rig.rotation.y = yaw
 	add_child(rig)
+	if not _masters.has(id): _masters[id] = _read(id)
+	var ms = _masters[id]
+	if ms == null:
+		var size := Vector3(0.7, 1.9, 0.78)
+		rig.position = at + Vector3(sin(yaw), 0, cos(yaw)) * (size.z / 2.0 if to_wall else 0.0)
+		return {"rig": rig, "size": size}
+	var inner := Node3D.new()
+	rig.add_child(inner)
+	inner.add_child((ms.scene as Node).duplicate())
+	inner.transform = ms.xf
+	var size: Vector3 = ms.size
+	rig.position = at + Vector3(sin(yaw), 0, cos(yaw)) * (size.z / 2.0 + 0.04 if to_wall else 0.0)
+	return {"rig": rig, "inner": inner, "k": ms.k, "size": size}
+
+
+func _read(id: String):
+	var spec: Dictionary = MODELS[id]
 	var path := root.path_join(MODEL_DIR).path_join(spec.file)
 	var doc := GLTFDocument.new()
 	var st := GLTFState.new()
 	if not FileAccess.file_exists(path) or doc.append_from_file(path, st) != OK:
 		if not _missing.has(spec.file): _missing.append(spec.file)
-		var size := Vector3(0.7, 1.9, 0.78)
-		rig.position = at + Vector3(sin(yaw), 0, cos(yaw)) * (size.z / 2.0 if to_wall else 0.0)
-		return {"rig": rig, "size": size}
+		return null
 	var scene: Node3D = doc.generate_scene(st)
-	var inner := Node3D.new()
-	rig.add_child(inner)
-	inner.add_child(scene)
 	var turn := Basis(Vector3.UP, FRONTS[spec.front])
 	var box := AABB()
 	var first := true
@@ -280,11 +295,8 @@ func _model(id: String, at: Vector3, yaw: float, to_wall := false) -> Dictionary
 		box = b if first else box.merge(b)
 		first = false
 	var k: float = spec.height / box.size.y
-	inner.transform = Transform3D(turn.scaled(Vector3(k, k, k)),
-			-Vector3(box.get_center().x, box.position.y, box.get_center().z) * k)
-	var size := box.size * k
-	rig.position = at + Vector3(sin(yaw), 0, cos(yaw)) * (size.z / 2.0 + 0.04 if to_wall else 0.0)
-	return {"rig": rig, "inner": inner, "k": k, "size": size}
+	return {"scene": scene, "k": k, "size": box.size * k,
+			"xf": Transform3D(turn.scaled(Vector3(k, k, k)), -Vector3(box.get_center().x, box.position.y, box.get_center().z) * k)}
 
 
 # (a node's transform within the model, before it is in the tree)
@@ -329,7 +341,9 @@ func _working(id: String, title: String, at: Vector3, yaw: float, controls: Stri
 	var rig: Node3D = md.rig
 	c.at = rig.position
 	c.yaw = yaw
+	c.size = md.size
 	_foot_of(rig, md.size)
+	if md.has("inner"): dressing.dusty(md.inner, 0.42 if id == "polybius" else 0.3)   # (they work; nobody has wiped them)
 	# the screen (16:9) where the cabinet's own was: its old picture covered in black
 	var mid := Vector3(0, 1.37, 0.085)
 	var up := Vector3(0, cos(deg_to_rad(10.0)), -sin(deg_to_rad(10.0)))
@@ -382,6 +396,8 @@ func _working(id: String, title: String, at: Vector3, yaw: float, controls: Stri
 	c.screen = Transform3D(rig.basis, rig.position) * at_face
 	c.screen_w = w
 	_film(c)
+	if id == "polybius": dressing.polybius(c.at, c.front(), c.screen.origin, c.size)
+	else: dressing.screen_glow(c.screen.origin, c.screen.basis.z, {"akka": Color(0.5, 0.45, 1.0), "irobot": Color(1.0, 0.55, 0.85), "pong": Color(0.35, 0.75, 1.0)}[id], 0.55, 80 + cabs.size())
 	if controls == "trackball" and md.has("inner"):   # (Akka Arrh's: on its cabinet's panel, in its own units)
 		var inner: Node3D = md.inner
 		_controls(rig, inner.transform * Vector3(-0.45, 4.13, 1.15), inner.transform * Vector3(0.3, 4.12, 1.2), controls)
@@ -500,21 +516,81 @@ func _blockout(rig: Node3D, controls: String) -> void:
 	_controls(rig, Vector3(-0.1, 1.02, 0.22), Vector3(0.08, 1.02, 0.24), controls)
 
 
-func _other(kind: String, at: Vector3, yaw: float, to_wall := false) -> void:
-	if kind == "sheet":   # (under a dust sheet: the shape softened, the cloth hanging to the floor)
-		var rig := Node3D.new()
+# A dead cabinet (id: MODELS'; "" - no cabinet, a sheet alone). opts: sheet = a dust sheet over it (the name of one of
+# tools/museum/arcade_sheets.py's, made over this very model), tint = which of the sheets' shades; notice = a paper
+# taped to its glass (arcade_art.py's); glow = its own lamps failing on that channel (without: out); dust = how thick.
+var _dead_mats := {}
+func _other(id: String, at: Vector3, yaw: float, to_wall := false, opts := {}) -> void:
+	var rig: Node3D
+	if id == "":
+		rig = Node3D.new()
 		rig.rotation.y = yaw
-		rig.position = at + Vector3(sin(yaw), 0, cos(yaw)) * (0.45 if to_wall else 0.0)
+		rig.position = at
 		add_child(rig)
-		_box(rig, Vector3(0.76, 1.02, 0.8), Vector3(0, 0.51, -0.05), cloth)
-		_box(rig, Vector3(0.76, 0.95, 0.6), Vector3(0, 1.45, -0.13), cloth, deg_to_rad(-6.0))
-		_box(rig, Vector3(0.8, 0.06, 0.66), Vector3(0, 1.95, -0.1), cloth, deg_to_rad(4.0))
-		_foot_of(rig, Vector3(0.8, 2.0, 0.9))
-		return
-	var md := _model(kind, at, yaw, to_wall)
-	if not md.has("inner"):
-		_box(md.rig, Vector3(0.7, 1.9, 0.75), Vector3(0, 0.95, 0), body)
-	_foot_of(md.rig, md.size)
+	else:
+		var md := _model(id, at, yaw, to_wall)
+		rig = md.rig
+		_foot_of(rig, md.size)
+		if not md.has("inner"):
+			_box(rig, Vector3(0.7, 1.9, 0.75), Vector3(0, 0.95, 0), body)
+		else:
+			_lamps_of(md.inner, opts.get("glow", -1), 200 + feet.size())
+			dressing.dusty(md.inner, opts.get("dust", 0.6))
+			if opts.has("notice"): _notice(rig, md.inner, md.size, opts.notice)
+	if opts.has("sheet"):
+		var sh := Look.model("arcade/sheets/%s.glb" % opts.sheet, ROOM_LAYER)
+		if sh == null:
+			if not _missing.has(opts.sheet + " (sheet)"): _missing.append(opts.sheet + " (sheet)")
+		else:
+			for mi in Look.meshes(sh): mi.material_override = sheet_mats[opts.get("tint", 0)]
+			rig.add_child(sh)
+
+
+# A dead cabinet's own lamps (its marquee, its coin door's): out - or failing, on a channel of the room's.
+func _lamps_of(n: Node, kind: int, seed: int) -> void:
+	for mi in Look.meshes(n):
+		for k in mi.mesh.get_surface_count():
+			var m := mi.mesh.surface_get_material(k) as BaseMaterial3D
+			if m == null or not m.emission_enabled: continue
+			var key := [m, kind, seed if kind >= 0 else 0]
+			if not _dead_mats.has(key):
+				var d := m.duplicate() as BaseMaterial3D
+				if kind < 0: d.emission_enabled = false
+				else: dressing.follow(d, d.emission_energy_multiplier, kind, seed)
+				_dead_mats[key] = d
+			mi.set_surface_override_material(k, _dead_mats[key])
+
+
+# A notice taped to a dead cabinet's glass: on whatever its front is at screen height (found by a ray into the model
+# from before it), lying as that surface lies, a little off true.
+func _notice(rig: Node3D, inner: Node3D, size: Vector3, name: String) -> void:
+	var tex := dressing._art(name)
+	if tex == null: return
+	var from := Vector3(0.02, size.y * 0.7, size.z)
+	var best := INF
+	var normal := Vector3(0, 0, 1)
+	for mi in Look.meshes(inner):
+		if not mi.visible: continue
+		var xf := Transform3D()
+		var c: Node = mi
+		while c != rig:
+			xf = (c as Node3D).transform * xf
+			c = c.get_parent()
+		var inv := xf.affine_inverse()
+		var lf := inv * from
+		var ld := inv.basis * Vector3(0, 0, -1)
+		var faces := mi.mesh.get_faces()
+		for i in range(0, faces.size(), 3):
+			var hit = Geometry3D.ray_intersects_triangle(lf, ld, faces[i], faces[i + 1], faces[i + 2])
+			if hit == null: continue
+			var d: float = from.z - (xf * (hit as Vector3)).z
+			if d < best:
+				best = d
+				normal = (xf.basis * (faces[i + 1] - faces[i]).cross(faces[i + 2] - faces[i])).normalized()
+	if best == INF: return
+	if normal.z < 0.0: normal = -normal
+	if normal.z < 0.3: normal = Vector3(0, 0, 1)   # (an edge-on face: flat to the front instead)
+	dressing.card(rig, dressing.pic_mat(tex), from + Vector3(0, 0, -best) + normal * 0.005, normal, Vector3(1, 0.07, 0), Vector2(0.3, 0.225))
 
 
 func _dir(c: Cab) -> String:
@@ -631,9 +707,8 @@ func update(delta: float, p: Vector3, pad: Array, here: bool) -> void:
 	# turn). Put away, not started again for REST s - the stand-in takes up to 3 to close it, and its engine allows one
 	# copy at a time.
 	near = played
-	if dim != _dim_was:   # (Polybius: the room going dark round its screen)
-		_dim_was = dim
-		for i in lamps.size(): lamps[i].light_energy = lamp_energy[i] * (1.0 - dim)
+	dressing.dim = dim   # (Polybius: the room going dark round its screen)
+	dressing.update(delta, here and not room8.inside)
 	var trapped := played != null and played.haunt != null and played.haunt.inside()   # (inside Polybius: the room not drawn)
 	for c in cabs:
 		if c.haunt != null:   # (Polybius: haunt.gd runs its game, its head and the way in and out)

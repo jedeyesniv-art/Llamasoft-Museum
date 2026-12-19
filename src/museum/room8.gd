@@ -24,6 +24,7 @@ extends Node3D
 const Exhibit := preload("res://exhibit.gd")
 const VrGame := preload("res://vr_game.gd")
 const Arcade := preload("res://arcade.gd")
+const Look := preload("res://look.gd")
 const HOLO := 9                       # main.gd's Zone value
 const LAYER := 16                     # (the lights reach it)
 const ROOM_LAYER := 512 | 1024        # room6.gd's VIS: as the Tower's (out here the visitor's camera draws layer 11 alone)
@@ -260,16 +261,17 @@ func _build_corridor() -> void:
 		o.omni_attenuation = 1.4
 		_lamp(o, 0.6)
 	_label("THE HOLODECK", Vector3(cx, DOOR.y + 0.4, z1 + 0.02), 0.0, 40)
-	_label("ARCADE", Vector3(e - 0.02, P_DOOR.y + 0.3, pz), -PI / 2.0, 28, ROOM_LAYER, Color(1.0, 0.45, 0.25))
+	# (ARCADE over its doorway: in neon now - arcade_set.gd)
 
 
-# The arcade's shell: black, the doorway in its west wall (its cabinets and lights: arcade.gd).
+# The arcade's shell: black, light-tight, the doorway in its west wall - and its floor, the arcade's carpet (the room
+# inside it: arcade_set.gd; its cabinets: arcade.gd).
 func _build_arcade() -> void:
 	var black := _mat(Color(0.015, 0.015, 0.02), 0.8)
 	var x1 := px0 + P_ROOM.x
 	var zs := pz - P_ROOM.z / 2.0
 	var zn := pz + P_ROOM.z / 2.0
-	_slab(Vector3(px0, -0.2, zs), Vector3(x1, 0, zn), _mat(Color(0.05, 0.05, 0.055), 0.4))
+	_slab(Vector3(px0, -0.2, zs), Vector3(x1, 0, zn), Look.surface("arcade_carpet", Color(1, 1, 1), 2.0), ROOM_LAYER | Arcade.ArcadeSet.SHELL)
 	_slab(Vector3(px0, P_ROOM.y, zs - WALL), Vector3(x1 + WALL, P_ROOM.y + 0.2, zn + WALL), black)
 	_slab(Vector3(px0, 0, zs - WALL), Vector3(x1, P_ROOM.y, zs), black)
 	_slab(Vector3(px0, 0, zn), Vector3(x1, P_ROOM.y, zn + WALL), black)
@@ -445,6 +447,11 @@ func allowed(p: Vector3) -> bool:
 
 func light_part(_l: Node3D) -> int:
 	return HOLO
+
+
+# The arcade's dust in the air (main.gd _fog): 1 in the room, 0 out of it.
+func haze(p: Vector3) -> float:
+	return 1.0 if absf(p.y - lv) < 1.2 and arcade.inside(p) else 0.0
 
 
 func busy() -> bool:
@@ -677,12 +684,23 @@ func _tests() -> void:
 			arcade.cabs[n].exhibit.picture.get_image().save_png(main.userdata.path_join("arcade_%d.png" % frames))
 	for n in 4:   # (--x=arcfilmN: cabinet N's attract mode filmed - arcade.gd film_tick)
 		if main.tries.has("arcfilm%d" % n) and frames >= 30: arcade.film_tick(n)
-	for n in 3:   # (tests: arclookN - the arcade looked at: 0 from its middle to Akka / I, Robot, 1 the north row, 2 Polybius)
-		if main.tries.has("arclook%d" % n) and frames >= 30 and frames < 200:
-			var mz := (arcade.zs + arcade.zn) / 2.0
-			main.player_pos = [Vector3(arcade.x0 + 4.5, lv, mz), Vector3(arcade.x0 + 4.0, lv, mz - 1.0), Vector3(arcade.x0 + 3.2, lv, mz + 1.0)][n]
-			main.yaw = [-PI / 2.0, 0.25, -2.3][n]
-			main.pitch = -0.12
+	# (tests: arclookN - the arcade looked at, from a place in the room's own metres (east of its west wall, south of its
+	# north wall), a turn and a tilt: 0 from the doorway, 1 the north row, 2 Polybius's nook, 3 its stain, 4 the south
+	# side, 5 back to the doorway, 6 the ceiling, 7 the Atari wall, 8 the hatch, 9 the sign from the corridor)
+	var looks := [[0.5, 5.0, -PI / 2.0, -0.04], [4.2, 4.2, 0.2, -0.02], [8.45, 6.9, PI, -0.12], [8.75, 8.05, PI, -0.95], [2.2, 5.6, -PI * 0.72, -0.08],
+			[8.6, 5.0, PI / 2.0, -0.03], [5.0, 5.4, 0.3, 0.75], [6.9, 5.0, -PI / 2.0, 0.2], [2.9, 7.0, PI * 0.82, -0.05], [-2.4, 3.2, -PI * 0.68, 0.12]]
+	for n in looks.size():
+		if main.tries.has("arclook%d" % n) and frames >= 30 and frames < 4000:
+			main.player_pos = Vector3(arcade.x0 + looks[n][0], lv, arcade.zs + looks[n][1])
+			main.yaw = looks[n][2]
+			main.pitch = looks[n][3]
+	if main.tries.has("arcmap") and frames == 40:   # (tests: where the visitor may walk in the arcade - # may not; 4 cells a metre, north at the top)
+		for j in 40:
+			var line := ""
+			for i in 40: line += "." if allowed(Vector3(arcade.x0 + (i + 0.5) * 0.25, lv, arcade.zs + (j + 0.5) * 0.25)) else "#"
+			print("arcade map: ", line)
+	if main.tries.has("arcbright"): arcade.dressing.bright = 4.0   # (tests: the room's lamps x4 - to see what is there)
+	arcade.dressing.steady = main.tries.has("arcsteady")           # (tests: no flicker)
 	if main.tries.has("holopause"):   # (tests: a game loaded at 400, paused at 2600, walked to one side, resumed at 3600)
 		if frames == 2600: step_back()
 		if frames > 2600 and frames < 3000:

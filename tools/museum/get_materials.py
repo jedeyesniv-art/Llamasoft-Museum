@@ -2,7 +2,7 @@
 Museum\\materials\\<name>\\ as color.jpg, normal.jpg (OpenGL: Godot's way), rough.jpg and, where there is one,
 ao.jpg - the names src/museum/look.gd reads. Both sites' textures are CC0 (res/credits.txt names them).
 
-    python -I tools/museum/get_materials.py            fetch what is missing
+    python -I tools/museum/get_materials.py            fetch what is missing (the surfaces, then the decals)
     python -I tools/museum/get_materials.py --sheet F  a contact sheet of the colours (to choose by eye)
 
 A new surface: a line in SETS (our name, the site, its id there, the size), then run this.
@@ -40,6 +40,24 @@ SETS = [
     ("paving_stones", "acg", "PavingStones070", "1K"), ("rock", "acg", "Rock030", "1K"),
     # the plaza's carved heads: old weathered timber
     ("wood_weathered", "ph", "weathered_brown_planks", "1k"),
+    # the arcade, run down (2026-12-19): failing plaster, old lino behind the counter, rust, a shutter, ceiling tiles
+    ("plaster_damaged", "ph", "damaged_plaster", "1k"), ("plaster_cracked", "ph", "worn_cracked_plaster", "1k"),
+    ("plaster_painted", "ph", "painted_plaster_wall", "1k"), ("plaster_broken", "ph", "rough_plaster_broken", "1k"),
+    ("lino_old", "ph", "old_linoleum_flooring_01", "1k"), ("metal_rusty", "ph", "rusty_metal_02", "1k"),
+    ("metal_painted_rusty", "ph", "rusty_painted_metal", "1k"), ("shutter", "ph", "painted_metal_shutter", "1k"),
+    ("polystyrene", "ph", "polystyrene", "1k"), ("canvas", "ph", "rough_linen", "1k"),
+    ("ceiling_tiles_b", "acg", "OfficeCeiling002", "1K"), ("ceiling_tiles_c", "acg", "OfficeCeiling005", "1K"),
+]
+
+# DECALS: ambientCG's (CC0) - a colour and an opacity, laid over a surface (Godot's Decal): Museum\decals\<name>\
+# color.png (the colour with the opacity as its alpha), normal.jpg, rough.jpg. Atlases (several pieces in one
+# picture) come the same way: the room's code takes its piece.
+DECALS = [
+    ("leak_01", "Leaking001", "1K"), ("leak_03", "Leaking003", "1K"), ("leak_04", "Leaking004", "1K"),
+    ("leak_06", "Leaking006", "1K"), ("leak_08", "Leaking008", "1K"), ("leak_10", "Leaking010A", "1K"),
+    ("leak_11", "Leaking011B", "1K"), ("gum_01", "ChewingGum001", "1K"), ("gum_02", "ChewingGum002", "1K"),
+    ("graffiti", "GraffitiSet001", "2K"), ("tape_hazard", "Tape001", "1K"), ("tape_duct", "Tape006", "1K"),
+    ("cardboard", "CardboardSet001", "1K"),
 ]
 
 
@@ -67,6 +85,22 @@ def fetch_ph(folder, ident, size):
     return "Poly Haven %s (%s), CC0 - https://polyhaven.com/a/%s" % (ident, size, ident)
 
 
+def fetch_decal(folder, ident, size):
+    from PIL import Image
+    z = zipfile.ZipFile(io.BytesIO(get("https://ambientcg.com/get?file=%s_%s-JPG.zip" % (ident, size))))
+    colour = alpha = None
+    for n in z.namelist():
+        if n.endswith("_Color.jpg"): colour = Image.open(io.BytesIO(z.read(n))).convert("RGB")
+        elif n.endswith("_Opacity.jpg"): alpha = Image.open(io.BytesIO(z.read(n))).convert("L")
+        elif n.endswith("_NormalGL.jpg"): open(os.path.join(folder, "normal.jpg"), "wb").write(z.read(n))
+        elif n.endswith("_Roughness.jpg"): open(os.path.join(folder, "rough.jpg"), "wb").write(z.read(n))
+    if colour is None: raise RuntimeError("no colour in " + ident)
+    if alpha is None: alpha = Image.new("L", colour.size, 255)
+    colour.putalpha(alpha.resize(colour.size))
+    colour.save(os.path.join(folder, "color.png"))
+    return "ambientCG %s (%s), CC0 - https://ambientcg.com/a/%s" % (ident, size, ident)
+
+
 def main():
     if len(sys.argv) > 2 and sys.argv[1] == "--sheet":
         from PIL import Image, ImageDraw
@@ -90,6 +124,16 @@ def main():
             print("got", name, sorted(os.listdir(folder)))
         except Exception as e:
             print("FAILED", name, ident, e)
+    for name, ident, size in DECALS:
+        folder = os.path.join(ROOT, "Museum", "decals", name)
+        if os.path.exists(os.path.join(folder, "color.png")): continue
+        os.makedirs(folder, exist_ok=True)
+        try:
+            src = fetch_decal(folder, ident, size)
+            open(os.path.join(folder, "source.txt"), "w").write(src + "\n")
+            print("got decal", name, sorted(os.listdir(folder)))
+        except Exception as e:
+            print("FAILED decal", name, ident, e)
 
 
 if __name__ == "__main__":

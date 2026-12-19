@@ -1851,9 +1851,59 @@ Explorer pop up over the museum")
   Scripted (--x=warp21,goat): Goat Up picked by itself, the tower in its column, 2,862 pictures in 30 s, the museum
   8.3 ms a frame (median). The pad itself: the owner's.
 
-## 12. THE CORRIDOR AND THE ARCADE (room8.gd, arcade.gd)
+## 12. THE CORRIDOR AND THE ARCADE (room8.gd, arcade.gd, arcade_set.gd)
 
 ### Now
+- THE ARCADE, RUN DOWN (2026-12-19; owner: "a realistic, run down arcade ... dingy and old but like it was once
+  shining neon and exciting. Now there is rubbish and dirty old machines. A few still work, and tucked out of the way
+  is a mysterious Polybius machine with a dubious old bloodstain ... an Atari decal for the wall ... Go all out").
+  BUILT, FOR THE OWNER TO WALK - seen in scripted pictures only, no pad yet.
+  - The room is arcade_set.gd (`arcade.dressing`), the cabinets and games stay arcade.gd's. Places in the room's own
+    metres: X east from the doorway's wall, Z south from the north wall, 10 x 10.
+  - THE SHELL inside room8's black box: a confetti carpet of ours (worn pale down the aisle and before the machines
+    that mattered, spills, gum), carpet up the walls to a rail, flaking plum paint over it with the stripes that ran
+    round the room, damp down from the ceiling; a suspended tile ceiling at 3.0 m (a MultiMesh: tiles gone, two
+    hanging, some sagging, water rings), the dark over it, a duct, cables down through the holes.
+  - THE LIGHT: one sick fluorescent over the aisle (buzzing) and one dying; neon as real tubes (Look.tube from a
+    stroke font: GAME OVER on the north wall with only OVER lit, TOKENS over the change machine with one letter left,
+    a bolt between two dead stars by the doorway, ARCADE over the doorway on the corridor's side in place of the
+    Label, two bands of pink and cyan round the walls - about one length in four lit); a work bulb on a flex by the
+    ladder; each working screen's own light; Polybius's green. Flicker by "channels" (STEADY, BUZZ, DYING, PULSE),
+    eased over 70 ms and small: no strobing, never the whole room. A thin haze in this room only (main.gd _fog: the
+    menu's Haze). `dim` (haunt.gd: Polybius pulling the visitor in) still takes the room's light down.
+  - THE MACHINES: the working four as before but Polybius (below). The dead: the north row (Defender with a notice,
+    Asteroids, a candy cabinet whose marquee still tries, three under sheets, Defender), the east wall either side of
+    Akka Arrh and I, Robot, a south row facing the aisle, one whose sheet slid to the floor, one pulled out by a ladder
+    and a toolbox. DUST SHEETS are real cloth: Blender's cloth dropped over that very cabinet model
+    (`python -I tools/museum/arcade_sheets.py`: seven, Museum\models\arcade\sheets). Dust on every cabinet (a
+    material_overlay: thick on what faces up); OUT OF ORDER notices taped to the glass (found by a ray into the model).
+  - ATARI: the Fuji and the word painted on the east wall over Atari's two machines, chipped (a decal).
+  - POLYBIUS: in a nook behind a partition in the south-east corner, against the south wall, not seen from the
+    doorway - its green on the nook's walls is. Its stain in the carpet before it: scrubbed in circles with bleach in
+    the middle, untouched at the cabinet's foot and where it was dragged off; under the green it is a dark shape with
+    rings, when the dying tube over it strikes it is brown. The wet floor sign, the bleach, the broom, a fallen DO
+    NOT SWITCH ON, hazard tape that once barred the way, a camera on it with its light still on. haunt.gd works there
+    unchanged (the scripted visit run 2026-12-19: in, pause, the presses, out, the game closed).
+  - THE REST: the token hatch with its shutter down and a cash register, the change machine (EMPTY), the high score
+    board (Polybius's row wiped), a stopped clock, bin bags, a bin, cans, boxes, crates, tokens, a rat.
+  - Everything that stands in the way is in arcade.feet (arcade.solid()); --x=arcmap prints where one may walk.
+  - Lamps without shadows light only what is in the room (layer bit 13, set on everything by dressing.done()): none
+    reaches the corridor through the wall. ARCADE's own lamp has shadows.
+  - FILES (git-ignored): `python -I tools/museum/arcade_art.py` (ours: the carpet, the stain, wear, stains, rings,
+    the Atari paint from quarantine\arcade_art\atari_alt.png, the stripes, notices, the score board, the change
+    machine's face, the ceiling tile, the sheets' cloth -> Museum\art\arcade, Museum\materials\arcade_carpet),
+    get_materials.py (10 more surfaces + DECALS: leaks, gum, tags, tape, cardboard -> Museum\decals), get_models.py
+    (30 more Poly Haven props), arcade_sheets.py. Without them: plain colours, and what is missing is left out and named.
+  - COST (4K, the owner's PC): 7.4 ms GPU from the doorway (was ~3 - the black box; the hall is 5.6), 90-100 fps in
+    scripted runs where other rooms measured 94-105 in the same hour; built in 2.3 s at start (was 1.2). No one part
+    is the cost (haze, decals, lamps, shadows, props each 0.1-0.8 ms: --x=arccostN).
+  - TESTS: --x=warp24,arclookN (0 doorway, 1 north row, 2 the nook, 3 the stain, 4 south side, 5 back to the doorway,
+    6 ceiling, 7 the Atari wall, 8 the hatch, 9 the sign from the corridor), arcsteady, arcbright, arcmap, arccostN;
+    arcadeN, haunt as before.
+  - OPEN / CALLS: the light level (dingy on purpose - is the walk readable?); the stain (how plain); the Atari mark
+    on the wall is Atari's trade mark (the owner's call before shipping); the notices and boards are drawn with
+    Windows' fonts (Ink Free, Impact, Arial) - the pictures ship, the fonts do not; the corridor itself is still the
+    block-out; no sound of the room yet (a tube's buzz, a hum); pad feel in the nook untested.
 - MOVED 2026-12-18 to the top of the Tower's ramp, 5 m up (room8.gd `lv`: the node is lifted after it is built;
   positions that leave the file carry lv; owns / floor_y for main.gd). The corridor is 11 m (was 24), the arcade
   halfway along on the right as it was - "a side attraction on the way to the holodeck". On layers 10 | 11, its
@@ -2173,11 +2223,14 @@ Explorer pop up over the museum")
   (shadows on). Tone curve: Filmic kept (AgX desaturated the Tempest signs); --x=agx tries it.
 - THE KIT (look.gd): surface(name, tint, metres, world) = a real surface from Museum\materials\<name> laid by the
   metre (triplanar: boxes have no UVs); paint(), glow(); box(), trim() (skirting), frame() (a door's architrave);
-  omni(), spot(); model() / prop() (Museum\models, Poly Haven's under ph\); meshes(); cushion() (a pillow).
+  omni(), spot(); model() / prop() (Museum\models, Poly Haven's under ph\); meshes(); cushion() (a pillow);
+  picture() (one of Museum\'s own pictures), decal() (a picture laid over the surfaces under it - give those surfaces
+  a layer of their own as its mask), tube() / tube_into() (a round tube along a path: neon, cables) - 2026-12-19.
 - THE FILES (git-ignored, under Museum\): materials\ by `python -I tools/museum/get_materials.py` (36 CC0 sets from
   ambientCG and Poly Haven; --sheet F = a contact sheet); models\ph\ by `python -I tools/museum/get_models.py [id]`
   (Poly Haven glTF); cloth by Blender: tools/museum/cloth.py (a sheet dropped over boxes or a model, --pin edges,
-  --thick for a duvet) - the bedroom's duvet now, the arcade's dust sheets next.
+  --thick for a duvet; --over-height H, --turn DEG, --preview F.png) - the bedroom's duvet, the arcade's dust
+  sheets (tools/museum/arcade_sheets.py). Decals (Museum\decals: ambientCG's, opacity as alpha) by get_materials.py.
 - THE UI KIT (ui.gd): Inter (res/museum/fonts, OFL) as every Label's and Label3D's font; the accent orange; glyph()
   = a pad button drawn (letters in rings, PlayStation shapes by the pad's name, pills for LB / START ...); hints().
 - THE MENU (museum_menu.gd, drawn by hand): a column down the left; Resume, Warp (WARPS: one per major area, eleven),

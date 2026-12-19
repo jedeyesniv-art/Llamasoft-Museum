@@ -18,6 +18,13 @@ MODELS = [
     "decorative_book_set_01", "painted_wooden_nightstand", "stationery_supplies", "office_notepads",
     # the galleries
     "hanging_picture_frame_01",
+    # the arcade, run down (2026-12-19): its lights, its rubbish, the counter's things, what the cleaner left
+    "mounted_fluorescent_lights", "trashbag", "metal_trash_can", "can_rusted", "cigarette_pack", "WetFloorSign_01",
+    "plastic_broom", "dustpan", "bleach_bottle", "all_purpose_cleaner", "plastic_bottle_gallon", "CashRegister_01",
+    "metal_stool_01", "bar_chair_round_01", "plastic_crate_01", "hand_truck", "wooden_ladder", "metal_toolbox",
+    "circuit_board", "security_camera_01", "fire_alarm", "korean_fire_extinguisher_01", "wall_clock", "power_box_01",
+    "modular_airduct_rectangular_01", "modular_electric_cables", "rollershutter_window_01", "street_rat",
+    "utility_box_01", "screwdriver",
 ]
 
 

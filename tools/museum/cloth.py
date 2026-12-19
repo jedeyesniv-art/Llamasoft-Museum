@@ -2,12 +2,17 @@
 museum model. RUN BY BLENDER:
 
     blender --background --python tools/museum/cloth.py -- OUT.glb --sheet W L [--at X Y] [--drop 0.05]
-        [--boxes "x0,y0,z0,x1,y1,z1;..."] [--over MODEL.glb [--over-scale S] [--over-turn DEG]]
+        [--boxes "x0,y0,z0,x1,y1,z1;..."] [--over MODEL.glb [--over-scale S | --over-height H] [--over-turn DEG]]
         [--floor Z] [--pin u0,v0] [--thick 0.0] [--cells 0.02] [--frames 90] [--stiff 5] [--bend 0.5] [--mass 0.3]
+        [--turn DEG] [--preview F.png]
 
   --sheet W L     the sheet, metres: W along x, L along -y, its first corner (u = 0, v = 0) at --at (default 0 0)
                   - so in the museum (glTF: y up) u runs along +x and v along +z from the model's origin
   --boxes         what it falls on (Blender's axes: z up; the sheet starts --drop over the first one's top); --over: a model to fall on (its foot on z = 0)
+                  --over-height H: the model scaled to stand H high (the arcade's cabinets: arcade.gd MODELS' heights);
+                  --over-turn: turned about the upright (the cabinet's front to -y: the museum's +z)
+  --turn DEG      the sheet itself turned about its middle before it falls (thrown on askew)
+  --preview F     a picture of the cloth on what it fell on (to judge it without the museum)
   --floor Z       the floor's height (default: none)
   --pin           edges held where they start (u0 u1 v0 v1): a tucked-in side, a sheet tacked to a wall
   --thick         a duvet's thickness (0: a sheet, one skin - draw it two-sided)
@@ -15,7 +20,7 @@ The sheet's UVs are its own 0..1 (u across W, v along L), so a picture made for 
 (the bedroom's duvet and the arcade's dust sheets: src/museum/room3.gd, arcade.gd say the numbers they use)
 """
 import math, sys
-import bpy, bmesh
+import bpy, bmesh, mathutils
 
 
 def arg(name, n=1, default=None):
@@ -54,9 +59,14 @@ def main():
         if len(meshes) > 1: bpy.ops.object.join()
         o = bpy.context.object
         bpy.ops.object.parent_clear(type="CLEAR_KEEP_TRANSFORM")
+        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)   # (the import's own turn and scale: into the mesh)
         s = float(arg("--over-scale", 1, "1"))
-        o.scale = [v * s for v in o.scale]
-        o.rotation_euler.z += math.radians(float(arg("--over-turn", 1, "0")))
+        tall = arg("--over-height")
+        if tall is not None:      # (stood this high)
+            zs0 = [v.co.z for v in o.data.vertices]
+            s = float(tall) / (max(zs0) - min(zs0))
+        o.scale = (s, s, s)
+        o.rotation_euler = (0, 0, math.radians(float(arg("--over-turn", 1, "0"))))
         bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
         zs = [v.co.z for v in o.data.vertices]
         xs = [v.co.x for v in o.data.vertices]
@@ -81,7 +91,12 @@ def main():
     mesh = bpy.data.meshes.new("sheet")
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new("UVMap")
-    grid = [[bm.verts.new((at[0] + W * i / nx, at[1] - L * j / ny, top + drop)) for i in range(nx + 1)] for j in range(ny + 1)]
+    spin = math.radians(float(arg("--turn", 1, "0")))
+    mid = (at[0] + W / 2, at[1] - L / 2)
+    def place(i, j):
+        x, y = at[0] + W * i / nx - mid[0], at[1] - L * j / ny - mid[1]
+        return (mid[0] + x * math.cos(spin) - y * math.sin(spin), mid[1] + x * math.sin(spin) + y * math.cos(spin), top + drop)
+    grid = [[bm.verts.new(place(i, j)) for i in range(nx + 1)] for j in range(ny + 1)]
     for j in range(ny):
         for i in range(nx):
             f = bm.faces.new((grid[j][i], grid[j + 1][i], grid[j + 1][i + 1], grid[j][i + 1]))
@@ -125,6 +140,27 @@ def main():
     done = bpy.data.meshes.new_from_object(sheet.evaluated_get(deps))
     final = bpy.data.objects.new("cloth", done)
     scene.collection.objects.link(final)
+    preview = arg("--preview")
+    if preview:   # (the cloth on what it fell on, from the front and one side)
+        for p in done.polygons: p.use_smooth = True
+        cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
+        scene.collection.objects.link(cam)
+        cam.location = (2.6, -3.4, 1.9)
+        cam.rotation_euler = (math.radians(76), 0, math.radians(37))
+        cam.data.lens = 48
+        scene.camera = cam
+        sheet.hide_render = True
+        scene.render.engine = "BLENDER_WORKBENCH"
+        scene.display.shading.light = "STUDIO"
+        scene.display.shading.color_type = "OBJECT"
+        scene.display.shading.show_cavity = True
+        final.color = (0.8, 0.76, 0.66, 1)
+        for o in colliders: o.color = (0.25, 0.3, 0.45, 1)
+        scene.render.resolution_x = 900
+        scene.render.resolution_y = 900
+        scene.render.filepath = preview
+        try: bpy.ops.render.render(write_still=True)
+        except Exception as e: print("preview: no picture -", e)
     for o in colliders + [sheet]: bpy.data.objects.remove(o, do_unlink=True)
     bpy.context.view_layer.objects.active = final
     final.select_set(True)
