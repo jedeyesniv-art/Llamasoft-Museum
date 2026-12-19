@@ -2,7 +2,7 @@
 // thinning upwards, fading out towards the floor (no line where it meets it: the lamp's pool is there) and close to
 // the eye (walking into it, no wall of light crosses the view).
 shader_type spatial;
-render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;   // (fog_disabled: the plaza's mist drawn onto this cone gave it a crisp edge - owner 2026-12-19)
 uniform vec3 colour : source_color = vec3(1.0);
 uniform float power = 0.1;
 varying vec3 world;

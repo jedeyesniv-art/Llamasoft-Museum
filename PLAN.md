@@ -19,6 +19,9 @@ OWNER 2026-12-18 on stage 0: "that looks excellent indeed, we will keep that" - 
   The bedroom's SKY (2026-12-18): Trip-A-Tron outside the open curtains, played by its own music mode to
   Museum\sky_beat.wav (python -I tools/museum/sky_beat.py), its light in the room. For the owner to walk.
   NEXT ROOM: the bedroom's corridor on.
+- THE SECOND ROOM'S SECOND PASS - BUILT 2026-12-19, FOR THE OWNER TO WALK (MUSEUM.md section 5): old stone
+  (great irregular flags in depth, weathered walls, dust), the dust blown into the corridor, the night's
+  mist, a Peruvian jungle dusk very quietly (CC BY-SA 4.0: the owner's call; nobody has heard it yet).
 - THE HALL'S SECOND PASS - BUILT 2026-12-19, FOR THE OWNER TO WALK (the arcade as the bar; MUSEUM.md section 3;
   seen in scripted pictures only): the sky a CRT with drifting clouds; a low sun through the opened roof - shafts
   in the air, the clouds' shadows on the lawn, long tree shadows; haze, dust; pools down the nave in place of a

@@ -38,6 +38,8 @@ SETS = [
     ("stone_slates", "ph", "castle_wall_slates", "1k"), ("stone_medieval", "ph", "medieval_blocks_02", "1k"),
     ("paving_cobble", "ph", "cobblestone_floor_08", "1k"), ("paving_slate", "ph", "slate_floor", "1k"),
     ("paving_stones", "acg", "PavingStones070", "1K"), ("rock", "acg", "Rock030", "1K"),
+    # the plaza's second pass (2026-12-19): large irregular old flags, with their height
+    ("paving_flags", "ph", "monastery_stone_floor", "2k"),
     # the plaza's carved heads: old weathered timber
     ("wood_weathered", "ph", "weathered_brown_planks", "1k"),
     # the arcade, run down (2026-12-19): failing plaster, old lino behind the counter, rust, a shutter, ceiling tiles
@@ -48,6 +50,9 @@ SETS = [
     ("polystyrene", "ph", "polystyrene", "1k"), ("canvas", "ph", "rough_linen", "1k"),
     ("ceiling_tiles_b", "acg", "OfficeCeiling002", "1K"), ("ceiling_tiles_c", "acg", "OfficeCeiling005", "1K"),
 ]
+
+# (sets fetched before height.jpg was taken, whose height is wanted now: fetched again)
+HEIGHTS = ["stone_blocks", "stone_wall", "paving_slate"]
 
 # DECALS: ambientCG's (CC0) - a colour and an opacity, laid over a surface (Godot's Decal): Museum\decals\<name>\
 # color.png (the colour with the opacity as its alpha), normal.jpg, rough.jpg. Atlases (several pieces in one
@@ -78,7 +83,8 @@ def fetch_acg(folder, ident, size):
 
 def fetch_ph(folder, ident, size):
     files = json.loads(get("https://api.polyhaven.com/files/" + ident))
-    want = {"Diffuse": "color.jpg", "nor_gl": "normal.jpg", "Rough": "rough.jpg", "AO": "ao.jpg"}
+    want = {"Diffuse": "color.jpg", "nor_gl": "normal.jpg", "Rough": "rough.jpg", "AO": "ao.jpg",
+            "Displacement": "height.jpg"}   # (height.jpg: the relief, for a floor drawn in depth - old_stone.gdshader)
     for theirs, ours in want.items():
         if theirs in files and size in files[theirs] and "jpg" in files[theirs][size]:
             open(os.path.join(folder, ours), "wb").write(get(files[theirs][size]["jpg"]["url"]))
@@ -116,7 +122,7 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     for name, site, ident, size in SETS:
         folder = os.path.join(OUT, name)
-        if os.path.exists(os.path.join(folder, "color.jpg")): continue
+        if os.path.exists(os.path.join(folder, "color.jpg")) and not (name in HEIGHTS and not os.path.exists(os.path.join(folder, "height.jpg"))): continue
         os.makedirs(folder, exist_ok=True)
         try:
             src = (fetch_acg if site == "acg" else fetch_ph)(folder, ident, size)

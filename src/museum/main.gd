@@ -1995,6 +1995,9 @@ func _exchange(delta: float) -> void:
 				vault_floor_mat.set_shader_parameter("bend_out", room2.r_out - 0.04)
 				vault_floor_mat.set_shader_parameter("bend_in", room2.r_in)
 				vault_floor_mat.set_shader_parameter("bend_h", room2.BEND_H)
+				vault_floor_mat.set_shader_parameter("noise_map", Look.slow_noise())   # (the plaza's dust, blown and trodden in)
+				vault_floor_mat.set_shader_parameter("dust_from", room2.east)
+				vault_floor_mat.set_shader_parameter("dust", 0.0 if tries.has("nodust") else 1.0)
 				vault_floor_mat.set_shader_parameter("cs_tiles", room2.cs_mat.get_shader_parameter("tiles"))
 				if room2.cippy_tex != null:
 					vault_floor_mat.set_shader_parameter("cippy", true)
@@ -2228,6 +2231,9 @@ var fog_k := 0.0
 var arcade_k := 0.0
 var hall_k := 0.0
 const ARCADE_HAZE := 0.022
+var plaza_k := 0.0
+var plaza_air := 0.0
+const PLAZA_HAZE := 0.0024
 const HALL_HAZE := 0.002
 const HALL_HAZE_GI := 0.05          # the bounced light in it (the sky's blue, the wall's orange)
 
@@ -2240,11 +2246,36 @@ func _fog(delta: float) -> void:
 	arcade_k = move_toward(arcade_k, room8.haze(player_pos) if room8 != null and zone == Zone.HOLO and not tries.has("nofog") else 0.0, delta / 1.5)
 	var in_hall: bool = zone == Zone.HALL and player_pos.z > -HALL_L / 2 - 1.0 and not tries.has("nofog") and not tries.has("nohaze") and (lab == null or not lab.active() or lab.phase == Labyrinth.Phase.THROUGH)
 	hall_k = move_toward(hall_k, 1.0 if in_hall else 0.0, delta / 1.5)
-	var any := fog_k > 0.001 or arcade_k > 0.001 or hall_k > 0.001
+	# (the second room: the night's mist is a fog volume there - room2.gd - over a thin haze everywhere)
+	var in_plaza: bool = room2 != null and zone == Zone.ROOM2 and not tries.has("nofog") and not tries.has("nomist")
+	plaza_k = move_toward(plaza_k, 1.0 if in_plaza else 0.0, delta / 1.5)
+	if room2 != null:
+		room2.mist(plaza_k if gfx.get("haze", true) else 0.0)
+		plaza_air = move_toward(plaza_air, 1.0 if zone == Zone.ROOM2 and not tries.has("nojungle") else 0.0, delta / 3.0)
+		room2.air(plaza_air)
+	var any := fog_k > 0.001 or arcade_k > 0.001 or hall_k > 0.001 or plaza_k > 0.001
 	var vol: bool = gfx.get("haze", true) and any
 	env.volumetric_fog_enabled = vol
 	env.fog_enabled = not vol and any
-	if hall_k > fog_k and hall_k > arcade_k:
+	if plaza_k > fog_k and plaza_k > arcade_k and plaza_k > hall_k:
+		if vol:
+			env.volumetric_fog_density = PLAZA_HAZE * plaza_k
+			env.volumetric_fog_albedo = Color(0.78, 0.84, 1.0)
+			env.volumetric_fog_emission = Color(0, 0, 0)
+			env.volumetric_fog_length = 72.0
+			env.volumetric_fog_detail_spread = 1.6
+			env.volumetric_fog_anisotropy = 0.5
+			env.volumetric_fog_gi_inject = 0.0
+			env.volumetric_fog_ambient_inject = 0.0
+			env.volumetric_fog_sky_affect = plaza_k   # (the night sky is behind it too: no edge along the walls' tops)
+		else:
+			env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
+			env.fog_light_color = Color(0.03, 0.035, 0.07)
+			env.fog_light_energy = 1.0
+			env.fog_density = 0.012 * plaza_k
+			env.fog_sky_affect = 0.0
+			env.fog_height_density = 0.0
+	elif hall_k > fog_k and hall_k > arcade_k:
 		if vol:
 			env.volumetric_fog_density = HALL_HAZE * hall_k
 			env.volumetric_fog_albedo = Color(0.86, 0.9, 1.0)

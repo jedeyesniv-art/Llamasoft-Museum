@@ -34,6 +34,15 @@ uniform vec3 cippy_out;               // from the bend's middle to him (a unit v
 uniform vec2 cippy_size;
 uniform vec3 cippy_colour : source_color = vec3(1.0);
 
+// THE PLAZA'S DUST (owner 2026-12-19: "some of this dust should have blown or been tracked into the shiny corridor
+// preceding it as a way to link the rooms together"): thick at the plaza's threshold, thinning round the bend in
+// wind-blown streaks, lying longest along the walls. Where dust lies there is no mirror. (No footprints: owner
+// 2026-12-19, "remove the footprints from the dust in the entrance".)
+uniform float dust = 0.0;
+uniform vec3 dust_colour : source_color = vec3(0.42, 0.39, 0.35);
+uniform float dust_from;              // the plaza's threshold (x; the way runs east from it, then round the bend)
+uniform sampler2D noise_map : filter_linear_mipmap, repeat_enable;
+
 varying vec3 wpos;
 
 float hash(vec2 p) {
@@ -118,9 +127,29 @@ vec3 seen(vec3 from, vec3 dir) {
 }
 
 void fragment() {
-	ALBEDO = base;
+	// the dust: where on the way this is - s metres from the plaza, t across (0 the middle)
+	float lies = 0.0;
+	if (bend && dust > 0.0) {
+		float mid_r = axis_at.x - bend_c.x;
+		float s;
+		float t;
+		if (wpos.z > bend_c.y) { s = (bend_c.x - dust_from) + 1.5707963 * mid_r + (wpos.z - bend_c.y); t = wpos.x - axis_at.x; }
+		else if (wpos.x < bend_c.x) { s = wpos.x - dust_from; t = (bend_c.y - wpos.z) - mid_r; }
+		else {
+			vec2 q = vec2(wpos.x - bend_c.x, bend_c.y - wpos.z);
+			s = (bend_c.x - dust_from) + (1.5707963 - atan(q.y, q.x)) * mid_r;
+			t = length(q) - mid_r;
+		}
+		vec3 streak = texture(noise_map, vec2(s * 0.045, t * 0.19)).rgb;       // (long the way the wind went)
+		vec3 fine = texture(noise_map, vec2(s, t) * 0.9).rgb;
+		float edge = smoothstep(0.45, 0.98, abs(t) / bend_in);
+		float amount = exp(-s / 6.5) * (0.55 + 1.1 * streak.r) + edge * exp(-s / 13.0) * (0.35 + 1.0 * streak.g);
+		lies = smoothstep(0.3, 0.95, amount + (fine.g - 0.5) * 0.3);
+		lies *= dust;
+	}
+	ALBEDO = mix(base, dust_colour * (0.8 + 0.4 * texture(noise_map, wpos.xz * 1.7).r), lies);
 	ROUGHNESS = 0.8;
-	SPECULAR = 0.2;
+	SPECULAR = 0.2 * (1.0 - lies);
 	vec3 eye = (INV_VIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 	vec3 ray = normalize(wpos - eye);
 	vec3 shine = vec3(0.0);
@@ -138,7 +167,7 @@ void fragment() {
 		}
 		float graze = 1.0 - clamp(-ray.y, 0.0, 1.0);
 		float fresnel = mix(0.3, 1.0, pow(graze, 3.0));
-		shine *= fresnel * reflect_gain / float(TAPS);
+		shine *= fresnel * reflect_gain / float(TAPS) * (1.0 - lies) * (1.0 - lies);
 	}
 	EMISSION = shine;
 }

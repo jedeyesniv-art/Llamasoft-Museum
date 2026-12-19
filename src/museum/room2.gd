@@ -33,6 +33,7 @@ const Ui := preload("res://ui.gd")
 
 const BEND_H := 9.0                 # the bend's walls
 const WALL_H := 20.0                # the room's
+const PSY_H := (SIZE - 2.0) * 0.75  # Psychedelia's wall: the whole 4 : 3 picture, 38 m wide (taller than the room's other walls)
 const SIZE := 40.0                  # the room, square
 const TIERS := [8.0, 12.0, 16.0, 20.0]   # the terraces north and south: each one's top ...
 const TIER_BACK := 2.2              # ... each this much further back
@@ -41,6 +42,7 @@ const DOOR_H := 2.15
 const JAMB := 0.55                  # ... its stone frame: this wide, PROUD into the room, a lintel LINTEL high
 const LINTEL := 0.6
 const PROUD := 0.7
+const DUST := 0.85                  # the plaza's floor: how dusty (old_stone.gdshader)
 const COURT := 8.0                  # the slate court's half width
 const BOX := 12.0                   # the Panopticon: this square, BOX_H high (its walls 4 : 3)
 const BOX_H := 9.0
@@ -321,6 +323,129 @@ func _museum_file(name: String) -> String:
 	return ProjectSettings.globalize_path("res://").path_join("../../Museum").simplify_path().path_join(name)
 
 
+# The room's dressed blocks, aged (one material: the walls, the frames, the niches, the heads' feet).
+var _ashlar_mat: ShaderMaterial
+
+func _ashlar() -> ShaderMaterial:
+	if _ashlar_mat == null:
+		_ashlar_mat = Look.old_stone("stone_blocks", Color(0.62, 0.62, 0.7), 3.0, {"depth": 0.0, "joints": 0.5, "age": 0.9, "streaks": 1.3, "moss": 0.65, "dust": 0.7, "joint_from_ao": true, "joint_range": Vector2(0.55, 0.9)})
+	return _ashlar_mat
+
+
+# THE NIGHT'S MIST (owner 2026-12-19: "foggier atmospherics in here to sell that we're in night time outside"): a
+# bank of mist lying in the plaza - thick at the stones, thinning upwards, uneven - that the room's lights hang in
+# (Psychedelia's colours, the shaft, the screens, the heads' red). A fog volume: it is where the plaza is, so walking
+# in from the bend it is simply there ahead; main.gd turns the renderer's fog on for this room (mist: its strength).
+const MIST := 0.023                 # (owner 2026-12-19: "great but let's turn it down a small amount": was 0.03)
+var mist_mat: FogMaterial
+
+func _build_mist() -> void:
+	var fog := FogVolume.new()
+	fog.shape = RenderingServer.FOG_VOLUME_SHAPE_BOX
+	fog.size = Vector3(SIZE + 6.0, 26.0, SIZE + 4.0 + TIER_BACK * 2.0 * TIERS.size())
+	fog.position = middle + Vector3(1.0, 13.0, 0.0)
+	mist_mat = FogMaterial.new()
+	mist_mat.density = 0.0
+	mist_mat.albedo = Color(0.78, 0.84, 1.0)
+	mist_mat.height_falloff = 0.22
+	mist_mat.edge_fade = 0.3
+	var n := FastNoiseLite.new()
+	n.seed = 1986
+	n.frequency = 0.035
+	n.fractal_octaves = 3
+	var tex := NoiseTexture3D.new()
+	tex.width = 48
+	tex.height = 24
+	tex.depth = 48
+	tex.seamless = true
+	tex.noise = n
+	mist_mat.density_texture = tex
+	fog.material = mist_mat
+	add_child(fog)
+
+
+# The mist's strength (main.gd: 0 away from here .. 1), less as the Panopticon closes (its faces are read through it).
+func mist(k: float) -> void:
+	if mist_mat != null: mist_mat.density = MIST * k * (0.25 + 0.75 * dim_k)
+
+
+# DUST IN THE AIR over the whole plaza: slow, sparse, catching whatever light it drifts through.
+func _build_air_dust() -> void:
+	var dust := CPUParticles3D.new()
+	dust.amount = 700
+	dust.lifetime = 20.0
+	dust.preprocess = 20.0
+	dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	dust.emission_box_extents = Vector3(SIZE / 2.0 - 1.0, 3.2, SIZE / 2.0 - 1.0)
+	dust.direction = Vector3(-0.6, -0.15, 0.3)
+	dust.spread = 70.0
+	dust.gravity = Vector3.ZERO
+	dust.initial_velocity_min = 0.02
+	dust.initial_velocity_max = 0.12
+	var mote := QuadMesh.new()
+	mote.size = Vector2(0.016, 0.016)
+	dust.mesh = mote
+	var mm := StandardMaterial3D.new()
+	mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mm.albedo_color = Color(0.42, 0.42, 0.55)
+	mm.disable_fog = true
+	mm.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	mm.distance_fade_min_distance = 14.0   # (near the eye only: far off they would be a shimmer)
+	mm.distance_fade_max_distance = 6.0
+	dust.material_override = mm
+	dust.position = middle + Vector3(0, 3.4, 0)
+	dust.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(dust)
+	air_dust = dust
+
+
+# THE JUNGLE, FAR OFF (owner 2026-12-19: "a subtle jungle ambience as a sound bed ... very low in the mix"): a
+# recording of dusk in the Peruvian jungle - Museum\audio\room2\atardecer_en_yamino.wav ("Atardecer en Yamino",
+# Yupanasimi, Wikimedia Commons, CC BY-SA 4.0: source.txt beside it) - its end faded into its start, round and round,
+# very quietly. Without the file: no bed.
+const JUNGLE_DB := -30.0
+var jungle: AudioStreamPlayer
+var jungle_k := 0.0
+var air_dust: CPUParticles3D
+
+func _build_jungle() -> void:
+	var file := _museum_file("audio/room2/atardecer_en_yamino.wav")
+	if not FileAccess.file_exists(file): return
+	var w := AudioStreamWAV.load_from_file(file)
+	if w == null or w.format != AudioStreamWAV.FORMAT_16_BITS: return
+	var step := 4 if w.stereo else 2
+	var data := w.data
+	var frames := data.size() / step
+	var lap := mini(int(w.mix_rate * 2.5), frames / 4)
+	for i in lap:
+		var a := float(i) / lap
+		for ch in step / 2:
+			var at := i * step + ch * 2
+			data.encode_s16(at, int(data.decode_s16(at) * a + data.decode_s16((frames - lap + i) * step + ch * 2) * (1.0 - a)))
+	data.resize((frames - lap) * step)
+	w.data = data
+	w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	w.loop_begin = 0
+	w.loop_end = frames - lap
+	jungle = AudioStreamPlayer.new()
+	jungle.stream = w
+	jungle.volume_db = -80.0
+	add_child(jungle)
+
+
+# The bed's level (main.gd: 0 away from here .. 1 in the bend and the plaza); under the Panopticon's game it sinks.
+func air(k: float) -> void:
+	if jungle == null: return
+	jungle_k = k * (0.35 + 0.65 * dim_k)
+	if jungle_k > 0.001:
+		if not jungle.playing: jungle.play()
+		jungle.volume_db = JUNGLE_DB + linear_to_db(jungle_k)
+	elif jungle.playing:
+		jungle.stop()
+
+
 # Four boxes round the middle: a square ring from `inner` to `outer` (half widths), y0 .. y1.
 func _ring(inner: float, outer: float, y0: float, y1: float, mat: Material) -> void:
 	var m := middle
@@ -346,16 +471,15 @@ func _build_room(ze: float) -> void:
 	var wx := east - SIZE            # the Psychedelia wall's face
 	var n := mid_z - SIZE / 2.0
 	var s := mid_z + SIZE / 2.0
-	var polygonal := Look.surface("stone_wall", Color(0.6, 0.6, 0.68), 4.0)     # the terraces: fitted stones
-	var ashlar := Look.surface("stone_blocks", Color(0.62, 0.62, 0.7), 3.0)     # dressed blocks: the frames, the plain walls
-	# (owner 2026-12-18: "much less shiny. Instead of a little bit wet ... a bit dusty": matt, a pale warm grey over it)
-	var setts := Look.surface("paving_stones", Color(0.56, 0.53, 0.5), 2.5, true, 1.0)
-	var slate := Look.surface("paving_slate", Color(1.75, 1.6, 1.5), 3.0, true, 1.0)
-	for m in [slate, setts]:   # (the sets' own roughness maps are a polished floor's: not used)
-		m.roughness_texture = null
-		m.roughness = 0.96
-	slate.metallic_specular = 0.25
-	setts.metallic_specular = 0.25
+	# THE SECOND PASS (owner 2026-12-19, the arcade as the bar: "dustier on the floor ... larger, less regular rocks
+	# as the tiling with slightly more pronounced occlusion mapping ... older and more weathered"): every stone here
+	# is OLD STONE (Look.old_stone, old_stone.gdshader) - the floor great irregular flags drawn in depth, dust in
+	# their joints, in drifts and piled against the walls; the walls streaked, mossed at the foot, dusty there
+	var rect := Vector4(wx, n, east, s)
+	var polygonal := Look.old_stone("stone_wall", Color(0.6, 0.6, 0.68), 4.0, {"depth": 0.08, "joints": 0.55, "age": 0.9, "streaks": 1.3, "moss": 0.8, "dust": 0.8, "height_range": Vector2(0.45, 0.93), "joint_range": Vector2(0.45, 0.75)})     # the terraces: fitted stones
+	var ashlar := _ashlar()     # dressed blocks: the frames, the plain walls
+	var setts := Look.old_stone("paving_flags", Color(0.78, 0.76, 0.76), 4.2, {"depth": 0.085, "joints": 0.7, "age": 0.6, "moss": 0.55, "dust": DUST, "room": rect, "rough_gain": 1.3, "height_range": Vector2(0.45, 0.81), "joint_range": Vector2(0.15, 0.5)})
+	var slate := Look.old_stone("paving_slate", Color(1.5, 1.4, 1.35), 3.0, {"depth": 0.025, "joints": 0.5, "age": 0.6, "moss": 0.3, "dust": DUST * 0.8, "rough_gain": 1.6, "height_range": Vector2(0.5, 0.76), "joint_range": Vector2(0.2, 0.55)})
 	# THE FLOOR: setts; in the middle the court - a kerb, slate, and in the slate the square the Panopticon's walls
 	# come out of: a seam, dark until then
 	_ring(COURT + 0.3, SIZE / 2.0, -0.2, 0.0, setts)
@@ -383,8 +507,8 @@ func _build_room(ze: float) -> void:
 	for sgn in [-1.0, 1.0]:
 		var z0: float = mid_z + sgn * DOOR_W / 2.0
 		var z1: float = mid_z + sgn * (SIZE / 2.0 + 0.4)
-		Look.box(self, Vector3(wx - 0.4, 0, minf(z0, z1)), Vector3(wx, WALL_H, maxf(z0, z1)), ashlar)
-	Look.box(self, Vector3(wx - 0.4, DOOR_H, mid_z - DOOR_W / 2.0 - 0.02), Vector3(wx, WALL_H, mid_z + DOOR_W / 2.0 + 0.02), ashlar)
+		Look.box(self, Vector3(wx - 0.4, 0, minf(z0, z1)), Vector3(wx, PSY_H + 0.15, maxf(z0, z1)), ashlar)
+	Look.box(self, Vector3(wx - 0.4, DOOR_H, mid_z - DOOR_W / 2.0 - 0.02), Vector3(wx, PSY_H + 0.15, mid_z + DOOR_W / 2.0 + 0.02), ashlar)
 	# THE DOORWAY (owner 2026-12-18: "the join through the wall is messy"): a stone frame standing proud of the picture -
 	# two jambs and a lintel, the wall's thickness lined inside it, a threshold - so the picture ends against stone
 	for sgn in [-1.0, 1.0]:
@@ -407,13 +531,18 @@ func _build_room(ze: float) -> void:
 	# (a small warm lamp over the doorway: the way on is seen from across the plaza)
 	_own(Look.spot(self, Vector3(wx + 2.6, DOOR_H + LINTEL + 1.6, mid_z), Vector3(wx + 0.3, 1.0, mid_z), Color(1.0, 0.75, 0.5), 3.0, 8.0, 34.0))
 	_stars()
+	_build_mist()
+	_build_air_dust()
+	_build_jungle()
 	# THE LIGHT (owner 2026-12-18: no fire - "our screens and the central spotlight can be our main source of light"):
 	# Psychedelia's wall above all, the screens, the shaft on the board; the moon only faintly, from high over the
 	# plaza (the terraces' form), a breath of blue to fill
 	var moon := Look.spot(self, middle + Vector3(10.0, 62.0, -14.0), middle, Color(0.5, 0.62, 1.0), 1.3, 90.0, 26.0)
+	moon.light_volumetric_fog_energy = 0.5
 	_own(moon)
 	for p in [[-0.25, -0.25], [0.25, 0.25]]:
 		var fill := _lamp(Vector3(middle.x + p[0] * SIZE, 11.0, mid_z + p[1] * SIZE), Color(0.3, 0.36, 1.0), 1.0, 34.0)
+		fill.light_volumetric_fog_energy = 0.15
 		lights.append([fill, fill.light_energy])
 	_build_heads(ashlar)
 	# FIGURES OF LIGHT on the terraces: the games' own sprites, standing on the steps
@@ -592,7 +721,7 @@ func _build_psychedelia(ud: String, port: int) -> void:
 	psy.asleep = true
 	# the picture in three parts round the doorway's stone frame (each its own part of the picture)
 	var w := SIZE - 2.0
-	var h := w * 0.75 * 0.7
+	var h := PSY_H   # (owner 2026-12-19: "looks a little short, let's have it at full height": the whole picture, not its middle 70 %)
 	var top := 0.05 + h
 	var dz := DOOR_W / 2.0 + JAMB - 0.05   # (the picture's edges run in behind the frame)
 	var dy := DOOR_H + LINTEL - 0.05
@@ -609,8 +738,8 @@ func _build_psychedelia(ud: String, port: int) -> void:
 		# (the wall faces east: the picture's left is at the south end, z = mid_z + w / 2 ... its right at the north)
 		var u0 := (mid_z + w / 2.0 - z1) / w
 		var v0 := (top - y1) / h
-		m.set_shader_parameter("uv_at", Vector2(u0, 0.15 + 0.7 * v0))
-		m.set_shader_parameter("uv_size", Vector2((z1 - z0) / w, 0.7 * (y1 - y0) / h))
+		m.set_shader_parameter("uv_at", Vector2(u0, v0))
+		m.set_shader_parameter("uv_size", Vector2((z1 - z0) / w, (y1 - y0) / h))
 		psy_mats.append(m)
 		var quad := QuadMesh.new()
 		quad.size = Vector2(z1 - z0, y1 - y0)
@@ -625,19 +754,21 @@ func _build_psychedelia(ud: String, port: int) -> void:
 			var u := (float(gx) + 0.5) / PSY_GRID.x
 			var fy := (float(gy) + 0.5) / PSY_GRID.y
 			var o := _lamp(Vector3(east - SIZE + 3.5, top - fy * h, mid_z + w / 2.0 - u * w), Color(1, 1, 1), 0.0, 36.0)
+			o.light_volumetric_fog_energy = 0.12   # (the mist takes Psychedelia's colour from the two beams: shadows in it)
 			psy_lamps.append(o)
-			psy_cells.append(Vector2(u, 0.15 + 0.7 * fy))
+			psy_cells.append(Vector2(u, fy))
 			psy_now.append(Color(0, 0, 0))
 	# two beams out of the wall across the plaza, each its half of the picture's colour: these throw the shadows
 	for k in 2:
 		var z := mid_z + (9.0 if k == 0 else -9.0)
 		var beam := Look.spot(self, Vector3(east - SIZE + 1.2, 9.0, z), Vector3(middle.x + 8.0, 0.0, z * 0.4 + mid_z * 0.6), Color(1, 1, 1), 0.0, 52.0, 62.0, 0xFFFFF & ~4)
 		beam.light_specular = 0.0
+		beam.light_volumetric_fog_energy = 1.6
 		psy_beams.append(beam)
 
 
 func _build_games(ud: String, loops: String, port: int) -> void:
-	var ashlar := Look.surface("stone_blocks", Color(0.62, 0.62, 0.7), 3.0)
+	var ashlar := _ashlar()
 	for i in GAMES.size():
 		var g: Array = GAMES[i]
 		var s := Screen.new()
@@ -774,6 +905,7 @@ func _build_panopticon(ud: String, port: int) -> void:
 	pool.spot_angle_attenuation = 0.6   # (a soft edge on the floor)
 	pool.spot_attenuation = 0.5
 	pool.set_meta("pool", true)
+	pool.light_volumetric_fog_energy = 0.0   # (the shaft is drawn - shaft.gdshader, soft edged, fading into the floor; the mist's own cone of this lamp was "too crisp": owner 2026-12-19)
 	lights.append([pool, -pool.light_energy])   # (negative: it STAYS as the plaza goes dark - _dim)
 	motes = CPUParticles3D.new()
 	motes.amount = 140
@@ -858,6 +990,7 @@ func _dim(k: float, seam: float) -> void:
 	for m in psy_mats: m.set_shader_parameter("gain", PSY_GAIN * k)
 	if shaft_mat != null: shaft_mat.set_shader_parameter("power", 0.085 * (1.0 + 0.9 * in_glow) * (1.0 - art_k))
 	if motes != null: motes.visible = art_k < 0.6
+	if air_dust != null: air_dust.visible = k > 0.5   # (none inside the Panopticon)
 	if seam_mat != null:
 		seam_mat.emission_energy_multiplier = 7.0 * seam
 		seam_mat.emission = Color.from_hsv(fposmod(Time.get_ticks_msec() / 1000.0 * 0.08, 1.0), 0.55, 1.0)
@@ -1236,7 +1369,7 @@ func _psy_light(delta: float) -> void:
 	var read := not on or frames % 4 == 0
 	for i in psy_lamps.size():
 		if read:
-			var col := _average(psy.picture_image, psy_cells[i].x, psy_cells[i].y, 1.0 / PSY_GRID.x, 0.7 / PSY_GRID.y) if on else Color(0, 0, 0)
+			var col := _average(psy.picture_image, psy_cells[i].x, psy_cells[i].y, 1.0 / PSY_GRID.x, 1.0 / PSY_GRID.y) if on else Color(0, 0, 0)
 			psy_now[i] = psy_now[i].lerp(col, minf(1.0, delta * 6.0))
 		_set_lamp(psy_lamps[i], psy_now[i], PSY_POWER / float(PSY_GRID.x * PSY_GRID.y) * dim_k)
 	for k in psy_beams.size():   # (the picture's left is the wall's south end: the first beam's)

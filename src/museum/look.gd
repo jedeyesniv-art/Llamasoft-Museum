@@ -69,6 +69,44 @@ static func surface(name: String, tint := Color(1, 1, 1), metres := 1.0, world :
 
 
 # Paint, plastic, metal: a plain surface.
+# OLD STONE (old_stone.gdshader; the second room's plaza): a surface set laid in the world's squares and aged -
+# its height map walked for depth, weathered, mossed, dusted. opts: the shader's numbers (depth, joints, age,
+# streaks, moss, dust, dust_colour, room, relief, rough_gain).
+static var _slow_noise: ImageTexture
+
+static func slow_noise() -> ImageTexture:
+	if _slow_noise != null: return _slow_noise
+	var chans: Array[Image] = []
+	for k in 3:
+		var n := FastNoiseLite.new()
+		n.seed = 1984 + k * 17
+		n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		n.frequency = 0.024
+		n.fractal_octaves = 5
+		chans.append(n.get_seamless_image(256, 256))
+	var im := Image.create(256, 256, false, Image.FORMAT_RGB8)
+	for y in 256:
+		for x in 256:
+			im.set_pixel(x, y, Color(chans[0].get_pixel(x, y).r, chans[1].get_pixel(x, y).r, chans[2].get_pixel(x, y).r))
+	im.generate_mipmaps()
+	_slow_noise = ImageTexture.create_from_image(im)
+	return _slow_noise
+
+
+static func old_stone(name: String, tint := Color(1, 1, 1), metres := 3.0, opts := {}) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://old_stone.gdshader") as Shader
+	var dir := root.path_join("Museum/materials/" + name)
+	for pair in [["colour_map", "color.jpg"], ["normal_map", "normal.jpg"], ["rough_map", "rough.jpg"], ["ao_map", "ao.jpg"], ["height_map", "height.jpg"]]:
+		var t := _texture(dir.path_join(pair[1]))
+		if t != null: m.set_shader_parameter(pair[0], t)
+	m.set_shader_parameter("noise_map", slow_noise())
+	m.set_shader_parameter("tint", tint)
+	m.set_shader_parameter("metres", metres)
+	for k in opts: m.set_shader_parameter(k, opts[k])
+	return m
+
+
 static func paint(colour: Color, rough := 0.6, metal := 0.0) -> StandardMaterial3D:
 	var key := "paint|%s|%s|%s" % [colour, rough, metal]
 	if _mats.has(key): return _mats[key]

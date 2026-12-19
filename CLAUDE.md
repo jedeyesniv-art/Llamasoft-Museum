@@ -146,6 +146,7 @@ Labyrinth's Llamasoft flag).
 - Tests: Godot_..._console.exe --path src/museum -- --x=nointro,warpN --shot=F.png --shot-frame=N --quit-after=N
   --userdata=<absolute path under logs\> (a relative one lands in src\museum\logs). Parse-check the scripts headless first: a broken script opens grey windows that never quit.
 - Owed in res/credits.txt when the museum ships: Godot, the lawn's recording (which one: the owner's call), the
+  plaza's jungle bed ("Atardecer en Yamino", Yupanasimi, CC BY-SA 4.0 - if the owner keeps it), the
   void's music (TxK's TAM.ogg: Jamie Hamshere / Junosix, by its tags).
 
 ## Related projects

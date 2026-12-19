@@ -776,7 +776,45 @@ floor plan only:
   as it goes - the throb is only a face's moment before its picture. A rumble under it all (both sounds made in code: _build_sound).
   The visitor is no longer moved to the middle. Leaving: 3.5 s, all together, the lights back. A on a face switches
   to it; L3 pauses, twice more leaves (the game lost).
-- THE COST (4K, default preset): the plaza 5.4 ms GPU, the bend 6.0, the far corner 5.6; ~120 fps.
+- THE SECOND PASS, THE ARCADE AS THE BAR (2026-12-19; owner: "the theming is good in here, we just need to increase
+  the general quality ... dustier on the floor, and some of this dust should have blown or been tracked into the
+  shiny corridor ... foggier atmospherics ... to sell that we're in night time outside. The floor texture should
+  have larger, less regular rocks as the tiling with slightly more pronounced occlusion mapping. The rocks and
+  surfaces should look older and more weathered. A subtle jungle ambience as a sound bed ... very low in the mix"):
+  - OLD STONE (Look.old_stone -> old_stone.gdshader; every stone surface of the plaza - not the bend's curved walls):
+    a surface set laid in the world's squares (a floor from above, a wall from its face) and aged in the shader -
+    DEPTH (the set's height map walked by the eye's ray, up to 22 steps, fading out by 30 m; the joints shaded
+    darker; each set's height range and where its joints lie are uniforms - stone_blocks' joints come from its
+    occlusion map), WEATHER (slow changes of tone, damp streaks down the walls with a little green, moss in the
+    joints and at the walls' feet, lichen), DUST (pale, matt: in the joints, in drifts and wisps, piled against the
+    room's walls, at a wall's foot). The noise is one small wrapping texture (Look.slow_noise).
+  - THE FLOOR: great irregular flags (Museum\materials paving_flags = Poly Haven monastery_stone_floor 2k, CC0, with
+    height.jpg - get_materials.py takes the height now, and again for stone_blocks / stone_wall / paving_slate),
+    4.2 m a tile, 8.5 cm deep; the court's slate aged the same way (2.5 cm). room2.gd DUST = how dusty.
+  - THE DUST IN THE CORRIDOR (vault_floor.gdshader: dust, dust_from): thick at the plaza's threshold, thinning round
+    the bend in streaks the way the wind went, lying longest along the walls. No mirror where dust lies.
+    --x=nodust. (Footprints in it were tried and taken out: owner 2026-12-19.)
+  - THE NIGHT'S MIST: a fog volume over the plaza (room2.gd _build_mist: thick at the stones, thinning upwards,
+    uneven; MIST its strength), over a thin haze (main.gd PLAZA_HAZE) - the renderer's fog is on in this zone, the
+    sky behind it too. It takes Psychedelia's colour from the two shadowed beams (the heads and the board cut
+    shadows in it), a little from everything else; the shaft's lamp shows in it. It thins as the Panopticon
+    closes. Haze off in the menu: a plain thin fog. --x=nomist. DUST IN THE AIR: 700 slow motes, near the eye only,
+    none inside the Panopticon.
+  - THE JUNGLE, FAR OFF: Museum\audio\room2\atardecer_en_yamino.wav - "Atardecer en Yamino" by Yupanasimi (birds
+    and insects at dusk, Yamino, Ucayali, Peru; Wikimedia Commons, CC BY-SA 4.0; source.txt beside it) - its end
+    faded into its start, at -30 dB (room2.gd JUNGLE_DB), fading in through the bend, lower under the Panopticon.
+    Without the file there is no bed. --x=nojungle. NOT HEARD BY ANYONE YET: the recording has louder moments (bird
+    calls about every 5 s; something lower at 19-20 s) - the owner's ear; and CC BY-SA in the release is the owner's
+    call (its credit is owed in res/credits.txt).
+  - THE OWNER'S EDITS (2026-12-19, after the walk): THE SHAFT soft again ("too crisp ... fade into the floor and
+    have fuzzy edges"): the mist was being drawn onto the shaft's cone (a see-through mesh takes the fog) - shaft.gdshader
+    is fog_disabled now, and the shaft's lamp gives the mist nothing; PSYCHEDELIA'S WALL AT FULL HEIGHT ("looks a
+    little short"): the whole 4 : 3 picture, 38 x 28.5 m (room2.gd PSY_H; before: its middle 70 %, 20 m), the stone
+    behind it raised - it stands 8.5 m over the terraces' tops; the mist a little down (MIST 0.03 -> 0.023, PLAZA_HAZE
+    0.003 -> 0.0024). Pictures: logs\hall2 r4_wide, r4_side.
+  - Tests: logs\hall2 r2a_ (before), r2h_floor, r2h_wall, r2g_wide, r2g_terrace, r2f_thresh, r2p_pano, r2h_low (effects0).
+- THE COST (4K, default preset) after the second pass: the plaza 6.4 ms GPU, looking down at the flags 7.2, the bend
+  6.2 (before it: 5.4 / 6.0); the arcade is 7.4.
 - Tests: --x=pano, face1..6, leave (3 s after the box is up), boxprompt; pictures logs\overhaul\room2 (a_ before,
   b_ .. f_ after). Open: THE OWNER'S WALK (the rise's timing and sound by ear, Colourspace's flow, Psychedelia's light,
   the heads, walking round the niches, the heads and the board); the faces show Batalyx's bottom rows; Mama Llama's tablets
