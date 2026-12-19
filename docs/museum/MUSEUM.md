@@ -944,8 +944,23 @@ floor plan only:
   default - the Lightsynth Collection's own show is unchanged).
 - THE LANDING (owner 2026-12-18: "the lightbulbs hang too low"): the corridor's ceiling 2.75 m (the bedroom keeps
   2.4), its two bulbs 13 cm across on a 0.3 m flex.
-- Tests: --x=sit, box, st0..9, stmenu, robe. Open: played with a pad; Colourspace's label; the owner's verdict on the
-  light; the monitor's glow as a light; the desk, wardrobe and bin are still boxes (now veneered).
+- LIVED IN (owner 2026-12-19: "make it feel more real and lived in. More clutter on the desk ... make the monitor
+  plastic the same yellowed shade as the ST"; pictures only, not walked with a pad): room3.gd _build_clutter.
+  THE MONITOR's plastic is the ST's shade (PLASTIC: its scan's commonest colour, a little yellower - the monitor's
+  face gets the sky's cold light, the ST's top the lamp's). THE DESK: the ST's mouse on a mat, a joystick, loose
+  disks, a pile of tapes, a mug, a can, an apple, a watch, a row of books, the bedspread's llama worked out on graph
+  paper with its pencil, a cork board and a calendar on the wall, a socket and leads under it. THE ROOM: a rug,
+  jeans and a T-shirt by the bed and a jumper out of the wardrobe (cloth.py: bed_heap_a / _b.glb, the numbers in
+  room3.gd), a sausage bag at the bed's foot, an open magazine, paper round the bin, tapes by the boombox, a
+  personal stereo and headphones on the bed, a dartboard on the wardrobe's side, board games on top. The pictures
+  on paper are drawn in code (rows of dashes for writing, the launcher's panels for art). Nothing is in the way.
+  THE SCREEN'S GLOW: a spot from the glass in the picture's colour (every 4th frame, no shadows, this room only).
+  New props (get_models.py): portable_cassette_player, digital_wrist_watch, binder_notebook, dartboard,
+  food_apple_01, wicker_basket_01. Measured at 4K: 4.1 ms seated, 4.5 from the door. Tried and dropped: a jumper
+  over the chair's back (the cloth balled up on it), a jumper on the bed (it hid the llamas), Poly Haven's suitcase.
+- Tests: --x=sit, box, st0..9, stmenu, robe; bedat_X_Y_Z_YAW_PITCH (the eye, metres from the west and north walls,
+  degrees, m = minus). Open: played with a pad; Colourspace's label; the owner's verdict on the light; the desk,
+  wardrobe and bin are still boxes (now veneered).
 
 ### History (the entries as they were written, in the old file's order; #### = the section they came from)
 - THE BEDROOM, a block-out (owner's design 2026-12-15; owner to walk and play it): src/museum/room3.gd. A small

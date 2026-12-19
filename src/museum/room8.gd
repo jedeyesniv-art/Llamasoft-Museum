@@ -1210,6 +1210,7 @@ func after_camera(_delta: float) -> void:
 	_hall_step()
 	_portals()
 	_hall_show()
+	if main.room3 != null: main.room3.test_eye()   # (tests: the bedroom's bedat_ view)
 	# (tests: maskflip - standing in the holodeck, the camera's layers switched every second: an unused layer added,
 	# the corridor's, the corridor's alone with the holodeck's own kept; each frame over 12 ms printed)
 	if main.tries.has("maskflip") and frames >= 600:

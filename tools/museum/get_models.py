@@ -29,6 +29,9 @@ MODELS = [
     "potted_plant_01", "potted_plant_02", "modern_coffee_table_01", "steel_frame_shelves_03", "wine_bottles_01",
     "book_encyclopedia_set_01", "classic_laptop", "gamepad", "Ottoman_01", "side_table_01", "street_lamp_01",
     "korean_public_payphone_01", "painted_wooden_bench", "Television_01", "old_bed_frame",
+    # the bedroom's clutter (2026-12-19)
+    "portable_cassette_player", "digital_wrist_watch", "binder_notebook", "dartboard",
+    "food_apple_01", "wicker_basket_01",
 ]
 
 

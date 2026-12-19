@@ -150,6 +150,7 @@ func setup(main_: Node, room2: Node, ud: String, port: int) -> void:
 	_build()
 	_build_desk()
 	_build_room_things()
+	_build_clutter()
 	_build_disks()
 
 
@@ -590,6 +591,15 @@ func _build_desk() -> void:
 	var lift := _books(Vector3(desk.x, desk.y, z1 - 0.26))
 	var monitor := _model("crt_monitor", Vector3(desk.x, desk.y + lift, z1 - 0.04), PI)
 	var tube := _find_glass(monitor)
+	# (owner 2026-12-19: "make the monitor plastic the same yellowed shade as the ST on the desk" - it was a pale cream)
+	if monitor != null:
+		for mi in Look.meshes(monitor):
+			for k in mi.mesh.get_surface_count():
+				var pm := mi.mesh.surface_get_material(k) as BaseMaterial3D
+				if pm == null or pm.albedo_color.get_luminance() < 0.2: continue   # (not its glass)
+				pm.albedo_color = PLASTIC
+				pm.emission = PLASTIC
+				pm.roughness = 0.75
 	if not tube.is_empty():
 		var box: AABB = tube[2]
 		var whole: AABB = tube[3]
@@ -834,6 +844,396 @@ func _build_room_things() -> void:
 		var art := _texture(root.path_join("art/panels/" + POSTERS[k] + ".png"), Rect2(0.03, 0.035, 0.94, 0.385) if POSTERS[k] == "llamatron" else Rect2())
 		var tall := 0.9 * (art.get_height() / float(art.get_width()) if art != null else 1.4)
 		_picture(art, 0.9, places[k][0] + Vector3(0, TOP - tall / 2.0, 0), places[k][1])
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# LIVED IN (owner 2026-12-19: "make it feel more real and lived in. More clutter on the desk would be good, and make
+# the monitor plastic the same yellowed shade as the ST on the desk. More like a real bedroom if possible"). The
+# desk: a mouse on its mat, a joystick, loose disks, tapes, a mug, a can, an apple, a watch, a row of books, a sprite
+# worked out on graph paper with its pencil, a cork board and a calendar over it, a socket and its leads under it. The
+# room: a rug, jeans and a T-shirt on the floor and a jumper by the wardrobe (Blender's cloth: tools/museum/cloth.py OUT
+# --sheet 0.62 0.7 --at -0.31 0.35 --drop 0.25 --boxes "-0.1,-0.06,0,0.08,0.1,0.11;0.12,-0.2,0,0.24,-0.08,0.06;
+# -0.25,0.12,0,-0.14,0.26,0.05" --floor 0 --bend 0.3 --stiff 4 --mass 0.3 --turn 25 -> Museum\models\bed_heap_a.glb;
+# --sheet 0.5 0.9 --at -0.25 0.45 --drop 0.3 --boxes "-0.05,-0.25,0,0.1,0.0,0.14;-0.2,0.15,0,0.0,0.3,0.07" --floor 0
+# --bend 0.6 --stiff 6 --mass 0.4 --turn -15 -> bed_heap_b.glb), a holdall, an open magazine, paper round the bin, a
+# tray of tapes by the boombox, a personal stereo and its headphones on the bed, a dartboard on the wardrobe's side,
+# board games on top of it. Nothing here is in the way: the floor's things are walked over.
+# THE SCREEN'S GLOW: the game's picture as light on the desk and the sitter (a spot from the glass, the picture's
+# colour every fourth frame; no shadows, this room's things only).
+const PLASTIC := Color(0.5, 0.435, 0.3)   # the ST's case: its scan's commonest shade (0.42 0.39 0.31), a little yellower -
+                                          # the monitor's face is lit by the sky's cold light, the ST's top by the lamp
+var screen_glow: SpotLight3D
+var glow_now := Color(0, 0, 0)
+
+
+func _cyl(at: Vector3, radius: float, tall: float, mat: Material, parent: Node3D = null, top := -1.0) -> MeshInstance3D:
+	var c := CylinderMesh.new()
+	c.bottom_radius = radius
+	c.top_radius = radius if top < 0.0 else top
+	c.height = tall
+	c.radial_segments = 20
+	c.rings = 1
+	var mi := MeshInstance3D.new()
+	mi.mesh = c
+	mi.material_override = mat
+	mi.position = at + Vector3(0, tall / 2.0, 0)
+	mi.layers = LAYER
+	(parent if parent != null else self).add_child(mi)
+	return mi
+
+
+func _group(at: Vector3, yaw: float) -> Node3D:
+	var n := Node3D.new()
+	n.position = at
+	n.rotation.y = yaw
+	add_child(n)
+	return n
+
+
+# A picture lying flat (its top to -z before the turn).
+func _flat(tex: Texture2D, size: Vector2, at: Vector3, yaw: float, parent: Node3D = null) -> MeshInstance3D:
+	var q := PlaneMesh.new()
+	q.size = size
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = tex
+	m.roughness = 0.9
+	m.metallic_specular = 0.2
+	var mi := MeshInstance3D.new()
+	mi.mesh = q
+	mi.material_override = m
+	mi.position = at
+	mi.rotation.y = yaw
+	mi.layers = LAYER
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	(parent if parent != null else self).add_child(mi)
+	return mi
+
+
+func _drawn(img: Image) -> ImageTexture:
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+
+# One of the launcher's panels (art/panels), at a size; a plain colour where it is missing.
+func _art(panel: String, w: int, h: int) -> Image:
+	var path := root.path_join("art/panels/" + panel + ".png")
+	var img: Image = Image.load_from_file(path) if FileAccess.file_exists(path) else null
+	if img == null:
+		img = Image.create(w, h, false, Image.FORMAT_RGBA8)
+		img.fill(Color(0.25, 0.2, 0.4))
+		return img
+	img.convert(Image.FORMAT_RGBA8)
+	img.resize(w, h, Image.INTERPOLATE_LANCZOS)
+	return img
+
+
+# Lines of writing: rows of dashes, ragged at the right.
+func _lines(img: Image, box: Rect2i, step: int, colour: Color, rng: RandomNumberGenerator, words := true) -> void:
+	var y := box.position.y
+	while y + 1 < box.end.y:
+		var x := box.position.x
+		var end := box.position.x + int(box.size.x * rng.randf_range(0.72, 1.0))
+		while x < end:
+			var w := mini(rng.randi_range(6, 22) if words else box.size.x, end - x)
+			img.fill_rect(Rect2i(x, y, w, maxi(1, step / 3)), colour)
+			x += w + 4
+		y += step
+
+
+func _floppy(at: Vector3, yaw: float, colour: Color, label: Color) -> void:
+	var d := _group(at, yaw)
+	_slab(Vector3(-0.045, 0, -0.047), Vector3(0.045, 0.0033, 0.047), Look.paint(colour, 0.45), d)
+	_slab(Vector3(-0.012, 0.0005, 0.02), Vector3(0.026, 0.0038, 0.0468), Look.paint(Color(0.72, 0.72, 0.74), 0.3, 0.9), d)   # the shutter
+	_slab(Vector3(-0.036, 0.0005, -0.0465), Vector3(0.036, 0.0036, 0.008), Look.paint(label, 0.8), d)                     # the label
+
+
+func _tape(at: Vector3, yaw: float, colour: Color) -> void:
+	var d := _group(at, yaw)
+	_slab(Vector3(-0.0545, 0, -0.035), Vector3(0.0545, 0.017, 0.035), Look.paint(Color(0.1, 0.1, 0.11), 0.25), d)
+	_slab(Vector3(-0.052, 0.0172, -0.033), Vector3(0.052, 0.0174, 0.033), Look.paint(Color(0.86, 0.84, 0.76), 0.7), d)    # the inlay under the lid: card,
+	_slab(Vector3(-0.052, 0.0173, -0.033), Vector3(0.052, 0.0176, -0.012), Look.paint(colour, 0.7), d)                    # a band of colour
+	_slab(Vector3(-0.03, 0.0173, 0.004), Vector3(0.03, 0.0176, 0.024), Look.paint(Color(0.12, 0.12, 0.13), 0.3), d)       # the tape's window
+	_slab(Vector3(-0.052, 0.002, -0.0352), Vector3(0.052, 0.015, -0.035), Look.paint(Color(0.92, 0.9, 0.84), 0.8), d)     # its spine, written on
+
+
+func _mug(at: Vector3, yaw: float, colour: Color, drink: Color) -> void:
+	var d := _group(at, yaw)
+	var glaze := Look.paint(colour, 0.25)
+	_cyl(Vector3.ZERO, 0.038, 0.09, glaze, d, 0.041)
+	_cyl(Vector3(0, 0.0895, 0), 0.036, 0.001, Look.paint(drink, 0.15), d)
+	var loop := PackedVector3Array()
+	for k in 9: loop.append(Vector3(0.036 + sin(PI * k / 8.0) * 0.03, 0.047 + cos(PI * k / 8.0) * 0.028, 0))
+	Look.tube(d, loop, 0.0055, glaze, LAYER, 6, Vector3(0, 0, 1))
+
+
+# A lead: a thin tube through these points (the room's own places).
+func _lead(points: Array, radius: float, colour: Color) -> void:
+	var smooth := PackedVector3Array()
+	for i in points.size() - 1:   # (each span in four, rounded a little by its neighbours)
+		var a: Vector3 = points[maxi(i - 1, 0)]
+		var b: Vector3 = points[i]
+		var c: Vector3 = points[i + 1]
+		var e: Vector3 = points[mini(i + 2, points.size() - 1)]
+		for k in 4:
+			var f := k / 4.0
+			smooth.append(0.5 * ((2.0 * b) + (c - a) * f + (2.0 * a - 5.0 * b + 4.0 * c - e) * f * f + (3.0 * b - a - 3.0 * c + e) * f * f * f))
+	smooth.append(points[points.size() - 1])
+	Look.tube(self, smooth, radius, Look.paint(colour, 0.5), LAYER, 5, Vector3(0, 1, 0))
+
+
+func _build_clutter() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1986
+	var top := desk.y
+	var plastic := Look.paint(PLASTIC, 0.75)
+	var black := Look.paint(Color(0.05, 0.05, 0.055), 0.45)
+	var red := Look.paint(Color(0.7, 0.07, 0.05), 0.35)
+	# ---- the desk (x from the desk's middle: + is the sitter's left; z from the wall)
+	# the mouse on its mat, its lead to the ST
+	_slab(Vector3(desk.x - 0.5, top, z1 - 0.85), Vector3(desk.x - 0.285, top + 0.004, z1 - 0.62), Look.paint(Color(0.2, 0.32, 0.55), 0.95)).rotation.y = 0.06
+	var mouse := _group(Vector3(desk.x - 0.39, top + 0.004, z1 - 0.73), -0.2)   # (the ST's: a plain box, two long buttons)
+	_slab(Vector3(-0.03, 0, -0.05), Vector3(0.03, 0.024, 0.05), plastic, mouse)
+	for sx in [-0.0295, 0.001]: _slab(Vector3(sx, 0.024, 0.004), Vector3(sx + 0.0285, 0.027, 0.049), Look.paint(PLASTIC.lightened(0.12), 0.6), mouse)
+	_lead([Vector3(desk.x - 0.4, top + 0.014, z1 - 0.685), Vector3(desk.x - 0.4, top + 0.004, z1 - 0.6), Vector3(desk.x - 0.33, top + 0.004, z1 - 0.55),
+		Vector3(desk.x - 0.26, top + 0.004, z1 - 0.57), Vector3(desk.x - 0.225, top + 0.012, z1 - 0.6)], 0.0025, Color(0.5, 0.48, 0.42))
+	# the joystick: a black base, a red stick and its ball, two fire buttons; its lead round the back of the ST
+	var joy := _group(Vector3(desk.x + 0.67, top, z1 - 0.62), 0.35)
+	_slab(Vector3(-0.058, 0, -0.058), Vector3(0.058, 0.03, 0.058), black, joy)
+	_cyl(Vector3(0, 0.03, 0), 0.02, 0.012, black, joy, 0.012)
+	_cyl(Vector3(0, 0.04, 0), 0.006, 0.062, Look.paint(Color(0.6, 0.6, 0.62), 0.3, 0.9), joy)
+	var ball := MeshInstance3D.new()
+	var sphere := SphereMesh.new()
+	sphere.radius = 0.017
+	sphere.height = 0.034
+	sphere.radial_segments = 16
+	sphere.rings = 8
+	ball.mesh = sphere
+	ball.material_override = red
+	ball.position = Vector3(0, 0.108, 0)
+	ball.layers = LAYER
+	joy.add_child(ball)
+	for sx in [-0.04, 0.04]: _cyl(Vector3(sx, 0.03, -0.04), 0.011, 0.006, red, joy)
+	_lead([Vector3(desk.x + 0.65, top + 0.012, z1 - 0.565), Vector3(desk.x + 0.6, top + 0.004, z1 - 0.5), Vector3(desk.x + 0.44, top + 0.004, z1 - 0.5),
+		Vector3(desk.x + 0.3, top + 0.004, z1 - 0.53), Vector3(desk.x + 0.24, top + 0.012, z1 - 0.58)], 0.003, Color(0.04, 0.04, 0.04))
+	# loose disks, a pile of tapes, a mug of tea gone cold, a can, an apple, a watch
+	var labels := [Color(0.93, 0.92, 0.86), Color(0.95, 0.85, 0.4), Color(0.9, 0.6, 0.55), Color(0.7, 0.85, 0.95)]
+	var bodies := [Color(0.08, 0.16, 0.5), Color(0.06, 0.06, 0.07), Color(0.5, 0.5, 0.52), Color(0.55, 0.08, 0.06)]
+	_floppy(Vector3(desk.x + 0.33, top, z1 - 0.6), 0.3, bodies[0], labels[0])
+	_floppy(Vector3(desk.x + 0.37, top + 0.0034, z1 - 0.63), -0.5, bodies[1], labels[1])
+	_floppy(Vector3(desk.x + 0.42, top, z1 - 0.56), 1.3, bodies[2], labels[2])
+	_floppy(Vector3(desk.x - 0.71, top, z1 - 0.82), 0.15, bodies[1], labels[3])
+	_floppy(Vector3(desk.x - 0.705, top + 0.0034, z1 - 0.815), -0.25, bodies[3], labels[0])
+	var inlays := [Color(0.8, 0.2, 0.15), Color(0.15, 0.4, 0.7), Color(0.9, 0.8, 0.25), Color(0.2, 0.55, 0.3), Color(0.55, 0.3, 0.6)]
+	for k in 4: _tape(Vector3(desk.x + 0.7 + rng.randf_range(-0.006, 0.006), top + 0.0176 * k, z1 - 0.45), PI + rng.randf_range(-0.14, 0.14), inlays[k])
+	_mug(Vector3(desk.x + 0.31, top, z1 - 0.43), 2.4, Color(0.85, 0.82, 0.72), Color(0.3, 0.17, 0.08))
+	var can := _group(Vector3(desk.x + 0.5, top, z1 - 0.41), 0.0)
+	_cyl(Vector3.ZERO, 0.0325, 0.115, Look.paint(Color(0.62, 0.05, 0.05), 0.3, 0.6), can)
+	_cyl(Vector3(0, 0.04, 0), 0.0328, 0.03, Look.paint(Color(0.9, 0.9, 0.88), 0.35, 0.3), can)
+	_cyl(Vector3(0, 0.115, 0), 0.029, 0.001, Look.paint(Color(0.75, 0.75, 0.77), 0.25, 1.0), can)
+	Look.prop(self, "food_apple_01", Vector3(desk.x + 0.72, top, z1 - 0.82), 0.8, LAYER)
+	Look.prop(self, "digital_wrist_watch", Vector3(desk.x + 0.27, top, z1 - 0.3), 1.1, LAYER)
+	# a sprite worked out on graph paper (the bedspread's llama), a second sheet under it, the pencil across them
+	var graph := Image.create(420, 594, false, Image.FORMAT_RGBA8)
+	graph.fill(Color(0.93, 0.94, 0.9))
+	for g in range(0, 594, 10):
+		graph.fill_rect(Rect2i(0, g, 420, 2 if g % 50 == 0 else 1), Color(0.6, 0.75, 0.88) if g % 50 == 0 else Color(0.78, 0.86, 0.93))
+		if g < 420: graph.fill_rect(Rect2i(g, 0, 2 if g % 50 == 0 else 1, 594), Color(0.6, 0.75, 0.88) if g % 50 == 0 else Color(0.78, 0.86, 0.93))
+	for y in 14:
+		for x in 16:
+			if LLAMA[y][x] == "#": graph.fill_rect(Rect2i(51 + x * 20, 51 + y * 20, 19, 19), Color(0.22, 0.22, 0.26))
+	graph.fill_rect(Rect2i(50, 50, 322, 1), Color(0.2, 0.2, 0.25))
+	graph.fill_rect(Rect2i(50, 331, 322, 1), Color(0.2, 0.2, 0.25))
+	graph.fill_rect(Rect2i(50, 50, 1, 282), Color(0.2, 0.2, 0.25))
+	graph.fill_rect(Rect2i(371, 50, 1, 282), Color(0.2, 0.2, 0.25))
+	_lines(graph, Rect2i(52, 362, 300, 200), 16, Color(0.25, 0.25, 0.32), rng)   # (its DATA lines, in pencil)
+	var notes := Image.create(420, 594, false, Image.FORMAT_RGBA8)
+	notes.fill(Color(0.95, 0.94, 0.88))
+	for g in range(70, 594, 18): notes.fill_rect(Rect2i(0, g, 420, 1), Color(0.7, 0.8, 0.9))
+	notes.fill_rect(Rect2i(58, 0, 1, 594), Color(0.9, 0.5, 0.5))
+	_lines(notes, Rect2i(70, 78, 320, 430), 18, Color(0.12, 0.15, 0.45), rng)
+	_flat(_drawn(notes), Vector2(0.21, 0.297), Vector3(desk.x + 0.5, top + 0.0006, z1 - 0.76), -0.5)
+	_flat(_drawn(graph), Vector2(0.21, 0.297), Vector3(desk.x + 0.46, top + 0.0012, z1 - 0.74), 0.22)
+	var pencil := _group(Vector3(desk.x + 0.5, top + 0.0052, z1 - 0.7), 1.1)
+	_cyl(Vector3(0, 0, 0), 0.0036, 0.165, Look.paint(Color(0.85, 0.65, 0.1), 0.5), pencil).rotation.x = PI / 2.0
+	_cyl(Vector3(0, 0, 0.0895), 0.0036, 0.014, Look.paint(Color(0.8, 0.7, 0.55), 0.8), pencil, 0.0006).rotation.x = PI / 2.0
+	_cyl(Vector3(0, 0, -0.088), 0.0037, 0.011, Look.paint(Color(0.8, 0.4, 0.4), 0.9), pencil).rotation.x = PI / 2.0
+	for n in pencil.get_children(): (n as Node3D).position.y = 0.0   # (the cylinders' own lift, taken back: they lie)
+	# a row of books at the back, on the sitter's right; the last leans
+	var spines := [Color(0.1, 0.25, 0.5), Color(0.75, 0.6, 0.15), Color(0.5, 0.1, 0.1), Color(0.15, 0.35, 0.2), Color(0.85, 0.82, 0.75), Color(0.2, 0.2, 0.25), Color(0.6, 0.3, 0.1)]
+	var bx := desk.x - 0.785
+	for k in spines.size():
+		var thick := rng.randf_range(0.018, 0.036)
+		var tall := rng.randf_range(0.17, 0.225)
+		var book := _group(Vector3(bx, top, z1 - 0.115), 0.0)
+		if k == spines.size() - 1: book.rotation.z = 0.22
+		_slab(Vector3(0, 0, -0.065), Vector3(thick, tall, 0.065), Look.paint(spines[k], 0.7), book)
+		_slab(Vector3(0.002, tall - 0.0005, -0.062), Vector3(thick - 0.002, tall + 0.0005, 0.062), Look.paint(Color(0.9, 0.87, 0.78), 0.95), book)
+		bx += thick + 0.001
+	# the cork board over them and the calendar by the poster (the south wall)
+	var cork := Image.create(400, 300, false, Image.FORMAT_RGBA8)
+	cork.fill(Color(0.6, 0.43, 0.26))
+	for k in 5000:
+		var shade := rng.randf_range(-0.09, 0.09)
+		cork.fill_rect(Rect2i(rng.randi_range(0, 398), rng.randi_range(0, 298), 2, 2), Color(0.6 + shade, 0.43 + shade, 0.26 + shade))
+	var pinned := [[Rect2i(18, 20, 110, 80), Color(0.95, 0.93, 0.6)], [Rect2i(150, 14, 120, 150), Color(0.94, 0.94, 0.9)], [Rect2i(290, 30, 92, 70), Color(0.95, 0.7, 0.75)],
+		[Rect2i(24, 130, 100, 140), Color(0.93, 0.93, 0.9)], [Rect2i(288, 124, 96, 62), Color(0.7, 0.88, 0.95)]]
+	for k in pinned.size():
+		var r: Rect2i = pinned[k][0]
+		cork.fill_rect(Rect2i(r.position + Vector2i(3, 3), r.size), Color(0.36, 0.25, 0.14))   # (its shadow)
+		cork.fill_rect(r, pinned[k][1])
+		if k == 3: cork.blit_rect(_art("llamatron", r.size.x - 8, r.size.y - 8), Rect2i(0, 0, r.size.x - 8, r.size.y - 8), r.position + Vector2i(4, 4))
+		else: _lines(cork, Rect2i(r.position + Vector2i(8, 18), r.size - Vector2i(16, 26)), 12, Color(0.15, 0.15, 0.3), rng)
+		cork.fill_rect(Rect2i(r.position.x + r.size.x / 2 - 4, r.position.y + 3, 8, 8), [Color(0.8, 0.1, 0.1), Color(0.1, 0.3, 0.8), Color(0.95, 0.8, 0.1)][k % 3])
+	cork.blit_rect(_art("gridrunner", 110, 82), Rect2i(0, 0, 110, 82), Vector2i(160, 200))
+	cork.fill_rect(Rect2i(211, 203, 8, 8), Color(0.8, 0.1, 0.1))
+	var cork_at := Vector3(desk.x - 0.7, 1.26, z1 - 0.012)
+	_picture(_drawn(cork), 0.4, cork_at, PI)
+	var edge := Look.surface("wood_66", Color(0.9, 0.75, 0.55), 0.6, true, 0.6)
+	_slab(cork_at + Vector3(-0.21, 0.15, -0.012), cork_at + Vector3(0.21, 0.165, 0.008), edge)
+	_slab(cork_at + Vector3(-0.21, -0.165, -0.012), cork_at + Vector3(0.21, -0.15, 0.008), edge)
+	_slab(cork_at + Vector3(-0.21, -0.15, -0.012), cork_at + Vector3(-0.2, 0.15, 0.008), edge)
+	_slab(cork_at + Vector3(0.2, -0.15, -0.012), cork_at + Vector3(0.21, 0.15, 0.008), edge)
+	var month := Image.create(300, 420, false, Image.FORMAT_RGBA8)
+	month.fill(Color(0.95, 0.94, 0.9))
+	month.blit_rect(_art("mama_llama", 300, 210), Rect2i(0, 0, 300, 210), Vector2i(0, 0))
+	month.fill_rect(Rect2i(0, 210, 300, 30), Color(0.75, 0.12, 0.1))
+	for gy in 5:
+		for gx in 7:
+			var cell := Rect2i(12 + gx * 40, 252 + gy * 32, 36, 28)
+			month.fill_rect(cell, Color(0.88, 0.87, 0.82))
+			month.fill_rect(Rect2i(cell.position + Vector2i(4, 4), Vector2i(10, 6)), Color(0.75, 0.12, 0.1) if gx == 6 else Color(0.2, 0.2, 0.25))
+			if gy * 7 + gx < 17: month.fill_rect(Rect2i(cell.position + Vector2i(8, 14), Vector2i(20, 3)), Color(0.15, 0.2, 0.55))   # (the days crossed off)
+	month.fill_rect(Rect2i(146, 0, 8, 8), Color(0.3, 0.3, 0.3))
+	_picture(_drawn(month), 0.27, Vector3(desk.x + 0.66, 1.42, z1 - 0.012), PI)
+	# under the desk: a double socket, two plugs, their leads up behind the desk's back; the lamp's lead over its edge
+	var white := Look.paint(Color(0.9, 0.89, 0.84), 0.5)
+	var sock := Vector3(desk.x + 0.3, 0.32, z1)
+	_slab(sock + Vector3(-0.073, -0.043, -0.01), sock + Vector3(0.073, 0.043, 0), white)
+	for sx in [-0.035, 0.035]:
+		_slab(sock + Vector3(sx - 0.024, -0.026, -0.04), sock + Vector3(sx + 0.024, 0.024, -0.01), white if sx < 0.0 else black)
+		_lead([sock + Vector3(sx, -0.026, -0.027), sock + Vector3(sx * 1.5, -0.14, -0.035), sock + Vector3(sx * 4.0, -0.1, -0.03), Vector3(desk.x + sx * 5.0, top - 0.3, z1 - 0.03),
+			Vector3(desk.x + sx * 3.0, top - 0.05, z1 - 0.02)], 0.0035, Color(0.85, 0.84, 0.8) if sx < 0.0 else Color(0.05, 0.05, 0.05))
+	_lead([Vector3(desk.x + 0.62, top + 0.01, z1 - 0.2), Vector3(desk.x + 0.66, top + 0.004, z1 - 0.1), Vector3(desk.x + 0.7, top + 0.004, z1 - 0.045), Vector3(desk.x + 0.7, top - 0.12, z1 - 0.02)], 0.003, Color(0.05, 0.05, 0.05))
+	# ---- the room
+	# a rug, askew, where the feet land
+	var rug := _slab(Vector3(-0.72, 0.0, -0.45), Vector3(0.72, 0.012, 0.45), Look.surface("carpet_12", Color(0.8, 0.34, 0.26), 0.7, true, 1.0))
+	rug.position = Vector3(x0 + 1.72, 0.006, z0 + 1.62)
+	rug.rotation.y = 0.07
+	# clothes where they fell: jeans and a T-shirt by the bed, a jumper out of the wardrobe
+	# (the jumper on the floor, not the bed: there it lay over the spread's llamas)
+	var cloths := [["bed_heap_b.glb", Vector3(x0 + 2.24, 0.0, z0 + 2.2), 0.4, 1.0, Color(0.16, 0.22, 0.36), -1], ["bed_heap_a.glb", Vector3(x0 + 2.2, 0.0, z0 + 1.62), 2.1, 0.8, Color(0.55, 0.16, 0.13), -1],
+		["bed_heap_a.glb", Vector3(x0 + 0.98, 0.0, z0 + 1.36), -0.5, 0.9, Color(1, 1, 1), 5]]
+	for c in cloths:
+		var heap := Look.model(c[0], LAYER)
+		if heap == null: continue
+		var wool := StandardMaterial3D.new()
+		wool.albedo_color = c[4]
+		wool.roughness = 1.0
+		wool.metallic_specular = 0.0
+		wool.cull_mode = BaseMaterial3D.CULL_DISABLED
+		if c[5] >= 0:
+			wool.albedo_texture = ImageTexture.create_from_image(_jumper(c[5]))
+			wool.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		for mi in Look.meshes(heap): mi.material_override = wool
+		heap.position = c[1]
+		heap.rotation.y = c[2]
+		heap.scale = Vector3.ONE * c[3]
+		add_child(heap)
+	# a holdall at the bed's foot
+	var bag := _group(Vector3(x1 - 0.46, 0, z1 - 2.27), 0.12)
+	var canvas := Look.paint(Color(0.1, 0.13, 0.28), 0.95)
+	var body := MeshInstance3D.new()   # (a sausage bag: a capsule on its side, sat down a little)
+	var roll := CapsuleMesh.new()
+	roll.radius = 0.135
+	roll.height = 0.56
+	roll.radial_segments = 20
+	roll.rings = 6
+	body.mesh = roll
+	body.material_override = canvas
+	body.rotation.z = PI / 2.0
+	body.scale = Vector3(0.94, 1.0, 1.0)     # (its own x is the room's upright now)
+	body.position = Vector3(0, 0.127, 0)
+	body.layers = LAYER
+	bag.add_child(body)
+	for sx in [-0.2, 0.2]: _slab(Vector3(sx - 0.012, 0.0, -0.137), Vector3(sx + 0.012, 0.256, 0.137), Look.paint(Color(0.75, 0.74, 0.7), 0.9), bag)   # its two white bands
+	_slab(Vector3(-0.19, 0.253, -0.004), Vector3(0.19, 0.257, 0.004), Look.paint(Color(0.75, 0.75, 0.7), 0.4, 0.8), bag)   # its zip
+	for sz in [-0.05, 0.05]:
+		var strap := PackedVector3Array()
+		for k in 9: strap.append(Vector3(-0.11 + 0.22 * k / 8.0, 0.235 + sin(PI * k / 8.0) * 0.07, sz + sz * 1.4 * sin(PI * k / 8.0)))
+		Look.tube(bag, strap, 0.007, black, LAYER, 5, Vector3(0, 0, 1))
+	# a magazine open on the floor by the bed
+	var pages := Image.create(840, 594, false, Image.FORMAT_RGBA8)
+	pages.fill(Color(0.92, 0.9, 0.84))
+	pages.fill_rect(Rect2i(30, 28, 360, 46), Color(0.78, 0.1, 0.08))
+	pages.blit_rect(_art("iridis_alpha", 170, 230), Rect2i(0, 0, 170, 230), Vector2i(30, 92))
+	for col in 3:
+		var left := 30 + col * 124
+		_lines(pages, Rect2i(left, 92 if col > 0 else 336, 112, 470 if col > 0 else 226), 9, Color(0.2, 0.2, 0.22), rng)
+	pages.fill_rect(Rect2i(450, 28, 360, 538), Color(0.05, 0.05, 0.08))
+	pages.blit_rect(_art("batalyx", 320, 400), Rect2i(0, 0, 320, 400), Vector2i(470, 46))
+	_lines(pages, Rect2i(480, 466, 300, 80), 14, Color(0.95, 0.85, 0.3), rng)
+	for g in 14: pages.fill_rect(Rect2i(413 + g, 0, 1, 594), Color(0.92, 0.9, 0.84).darkened(0.4 * (1.0 - absf(g - 6.5) / 7.0)))   # (the fold)
+	var mag := _group(Vector3(x0 + 2.12, 0.0, z0 + 2.82), 0.35)
+	_slab(Vector3(-0.212, 0.0, -0.15), Vector3(0.212, 0.005, 0.15), Look.paint(Color(0.88, 0.86, 0.8), 0.9), mag)
+	_flat(_drawn(pages), Vector2(0.42, 0.297), Vector3(0, 0.0056, 0), 0.0, mag)
+	# paper that missed the bin
+	var paper := Look.paint(Color(0.9, 0.89, 0.84), 1.0)
+	var bin_at := Vector3(desk.x + 1.12, 0, z1 - 0.34)
+	for off in [Vector3(-0.24, 0.028, -0.1), Vector3(0.08, 0.028, -0.27), Vector3(-0.1, 0.028, -0.34), Vector3(0.03, 0.2, 0.02)]:
+		var wad := MeshInstance3D.new()
+		var lump := SphereMesh.new()
+		lump.radius = 0.03
+		lump.height = 0.056
+		lump.radial_segments = 7
+		lump.rings = 4
+		wad.mesh = lump
+		wad.material_override = paper
+		wad.position = bin_at + off
+		wad.rotation = Vector3(rng.randf() * 3.0, rng.randf() * 3.0, rng.randf() * 3.0)
+		wad.scale = Vector3(1.0, rng.randf_range(0.75, 1.0), rng.randf_range(0.85, 1.1))
+		wad.layers = LAYER
+		add_child(wad)
+	# a tray of tapes by the boombox, two out of it; school work on the floor by the desk
+	var tray := Vector3(x0 + 0.62, 0, z0 + 2.58)
+	if Look.prop(self, "wicker_basket_01", tray, 0.3, LAYER) != null:
+		for k in 5: _tape(tray + Vector3(-0.1 + 0.05 * k, 0.03 + 0.004 * k, rng.randf_range(-0.02, 0.02)), 0.3 + PI / 2.0 + rng.randf_range(-0.1, 0.1), inlays[k])
+	_tape(Vector3(x0 + 0.5, 0, z0 + 2.28), 0.9, inlays[2])
+	_tape(Vector3(x0 + 0.86, 0, z0 + 2.42), -0.4, inlays[4])
+	Look.prop(self, "binder_notebook", Vector3(x0 + 1.5, 0, z0 + 2.9), 0.5, LAYER)
+	# on the bed: a personal stereo and its headphones (a band, two foam pads, the lead)
+	var stereo := Look.prop(self, "portable_cassette_player", Vector3(x1 - 0.2, 0.492, z1 - 0.86), 0.4, LAYER)
+	if stereo != null: stereo.rotation.x = -PI / 2.0
+	var phones := _group(Vector3(x1 - 0.26, 0.493, z1 - 1.08), 0.9)   # (the duvet's top is ~0.49 here: its model's, not the flat pieces')
+	var band := PackedVector3Array()
+	for k in 13: band.append(Vector3(cos(PI * k / 12.0) * 0.078, 0.006, sin(PI * k / 12.0) * 0.078))
+	Look.tube(phones, band, 0.0035, Look.paint(Color(0.6, 0.6, 0.62), 0.3, 0.9), LAYER, 5, Vector3(0, 1, 0))
+	for sx in [-0.078, 0.078]: _cyl(Vector3(sx, 0.0, -0.004), 0.027, 0.016, Look.paint(Color(0.85, 0.4, 0.08), 1.0), phones)
+	_lead([Vector3(x1 - 0.31, 0.499, z1 - 1.14), Vector3(x1 - 0.38, 0.495, z1 - 1.05), Vector3(x1 - 0.32, 0.495, z1 - 0.94), Vector3(x1 - 0.22, 0.5, z1 - 0.9)], 0.002, Color(0.05, 0.05, 0.05))
+	# a dartboard on the wardrobe's side, board games on top of it
+	Look.prop(self, "dartboard", Vector3(x0 + 0.32, 1.52, z0 + 1.502), 0.0, LAYER)
+	var games := [[Vector3(0.27, 0.045, 0.4), Color(0.6, 0.1, 0.08), 0.1], [Vector3(0.25, 0.04, 0.37), Color(0.1, 0.25, 0.5), -0.12], [Vector3(0.2, 0.035, 0.3), Color(0.8, 0.65, 0.15), 0.3]]
+	var gy := 2.0
+	for g in games:   # (board games, their lids a little bigger than their boxes)
+		var box := _group(Vector3(x0 + 0.3, gy, z0 + 1.22), g[2])
+		var sz: Vector3 = g[0]
+		_slab(Vector3(-sz.x / 2.0 + 0.004, 0, -sz.z / 2.0 + 0.004), Vector3(sz.x / 2.0 - 0.004, sz.y - 0.004, sz.z / 2.0 - 0.004), Look.paint(Color(0.85, 0.83, 0.76), 0.9), box)
+		_slab(Vector3(-sz.x / 2.0, sz.y * 0.35, -sz.z / 2.0), Vector3(sz.x / 2.0, sz.y, sz.z / 2.0), Look.paint(g[1], 0.6), box)
+		gy += sz.y
+	# the screen's glow
+	screen_glow = Look.spot(self, screen_at + Vector3(0, 0, -0.03), screen_at + Vector3(0, -0.25, -1.0), Color(1, 1, 1), 0.0, 1.9, 62.0, LAYER, false)
+
+
+# The screen's glow: the picture's colour, eased; dark with no game on.
+func _glow(delta: float) -> void:
+	if screen_glow == null: return
+	if frames % 4 == 0:
+		var on := not st.asleep and st.taken > 4 and st.pic_w > 0 and st.picture_image != null
+		var col := _sky_colour(st.picture_image, 0.0, 1.0) if on else Color(0, 0, 0)
+		glow_now = glow_now.lerp(col, 0.3)
+	var peak := maxf(glow_now.r, maxf(glow_now.g, glow_now.b))
+	screen_glow.light_color = glow_now / peak if peak > 0.002 else Color(1, 1, 1)
+	screen_glow.light_energy = sqrt(peak) * 2.2 if peak > 0.002 else 0.0
+	screen_glow.visible = peak > 0.002
 
 
 # A jumper's wool: bands of zigzags, diamonds and steps in Andean colours, 24 x 36.
@@ -1081,6 +1481,7 @@ func update(delta: float, p: Vector3, yaw: float, pitch: float, pad: Array, hz: 
 	if st.pic_w > 0 and st.pic_h > 0:   # the glass takes the picture's own shape (never stretched), inside the tube's face
 		_fit_picture(float(st.pic_w) / st.pic_h)
 	_sky(delta, hz)
+	_glow(delta)
 	if not st.asleep:
 		var playing := at == At.PLAY
 		st.poll()
@@ -1130,6 +1531,16 @@ func _place_disks(delta: float) -> void:
 		disks[i].visible = seen
 		var k := minf(1.0, delta * (16.0 if i == hand and at == At.SEATED else 9.0))
 		disks[i].global_transform = disks[i].global_transform.interpolate_with(want, k)
+
+
+# (tests: bedat_X_Y_Z_YAW_PITCH - the eye X east of the west wall, Y up, Z south of the north wall; degrees; m = minus.
+# main.gd's camera is placed after this room's update: room8.gd's after_camera calls this.)
+func test_eye() -> void:
+	for t in main.tries:
+		if str(t).begins_with("bedat_") and frames >= 40:
+			var v := str(t).replace("m", "-").split("_")
+			main.camera.global_position = Vector3(x0 + float(v[1]), float(v[2]), z0 + float(v[3]))
+			main.camera.rotation = Vector3(deg_to_rad(float(v[5])), deg_to_rad(float(v[4])), 0)
 
 
 func _tests() -> void:
