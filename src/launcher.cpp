@@ -4,7 +4,7 @@
 // Atari games (llamatron.exe, d2k.exe), the Gridrunner Collection's (sgr.exe, Gridrunner++), the Minotaur Project's
 // (touchHLE), the Lightsynth and Tempest Collections' programs (ls_tiles, tempest_tiles), Deflex / Hover Bovver 2
 // (pcvm) and every Llamasoft game on Steam (some with their collections' helper DLLs: kSteamHelpers). Views: grid,
-// mosaic, list, strip (launcher_view.cpp); what is known about each game: catalogue.cpp.
+// mosaic, list (launcher_view.cpp); what is known about each game: catalogue.cpp.
 //
 // The Gridrunner Collection's notes follow:
 //
@@ -27,6 +27,9 @@
 // after it starts; with --shot the menu is saved after 60 frames and "Return to launcher" chosen (environment
 // LAUNCHER_GAME_MENU_ACTION=resume / restart: that instead). --autostart=museum: the museum (more of its arguments in
 // LAUNCHER_MUSEUM_ARGS, e.g. -- --quit-after=600).
+// --script=<frame>:<what>,... (with --shot; the shot waits 30 frames past the last): up / down / left / right / a /
+// x / lb / rb / v as key presses, game<N> / shelf<N> / hint<N> a tap on that game, shelf or hint (lview::HintAct);
+// the shot's run then prints "state: sel N id ... shelf ... view ..." on stderr.
 // --disc-test=<answers> (Tempest 3000's disc offer): starts the selected game; each question is answered after 30
 // frames by the next letter (y = A, n = B, c = B two seconds into the compression), a shot of each saved first
 // (--disc-shots=<prefix>: <prefix>N.bmp); exits instead of starting the game, saying what happened on stderr.
@@ -92,9 +95,8 @@ const char kDefaults[] =
     "motion = full\n"
     "hide_missing = 0\n"
     "\n"
-    "# The games shown as: grid (cover tiles), mosaic (icons), list (titles + the one in focus) or strip (a row of\n"
-    "# covers). LT / RT.\n"
-    "view = grid\n";
+    "# The games shown as: mosaic (icons), grid (cover tiles) or list (titles + the one in focus). LT / RT.\n"
+    "view = mosaic\n";
 
 enum class Kind { Versions, Program, Steam, NotYet, Link };   // Link: a MORE LLAMASOFT page (A opens it)
 
@@ -875,7 +877,7 @@ std::vector<Game> MakeGames(const fs::path& base) {
       // (Trip-A-Tron: the Lightsynth Collection's tripatron.exe since its fold - owner 2026-12-14; below)
       // (sgr.exe: the Gridrunner Collection's, ST and Amiga - owner 2026-12-14; no longer llamatron.exe's)
       {"super_gridrunner", "SUPER GRIDRUNNER", "LLAMASOFT", Kind::Program, "sgr.exe"},
-      {"defender_2", "DEFENDER II", "LLAMASOFT - ARCADIA", Kind::Program, "llamatron.exe"},
+      {"defender_2", "DEFENDER II", "LLAMASOFT - ARC", Kind::Program, "llamatron.exe"},
       {"photon_storm", "PHOTON STORM", "LLAMASOFT - ARC", Kind::Program, "llamatron.exe"},
       {"llamatron", "LLAMATRON", "LLAMASOFT", Kind::Program, "llamatron.exe"},
       {"rmc_st", "REVENGE OF THE MUTANT CAMELS", "LLAMASOFT", Kind::Program, "llamatron.exe"},
@@ -1336,7 +1338,7 @@ bool SDLCALL MessageHook(void*, MSG* msg) {
 }  // namespace
 
 int main(int argc, char** argv) {
-  std::string shot, autostart, disc_test, disc_shots, list_tiles;
+  std::string shot, autostart, disc_test, disc_shots, list_tiles, script, userdata_arg;
   bool sort_test = false;
   int credits_test = -1;
   bool disc_testing = false;
@@ -1347,6 +1349,8 @@ int main(int argc, char** argv) {
   for (int i = 1; i < argc; ++i) {
     const std::string a = argv[i];
     if (a.rfind("--shot=", 0) == 0) shot = a.substr(7);
+    else if (a.rfind("--script=", 0) == 0) script = a.substr(9);
+    else if (a.rfind("--userdata=", 0) == 0) userdata_arg = a.substr(11);
     else if (a.rfind("--autostart=", 0) == 0) autostart = a.substr(12);
     else if (a.rfind("--disc-test=", 0) == 0) disc_test = a.substr(12), disc_testing = true;
     else if (a.rfind("--disc-shots=", 0) == 0) disc_shots = a.substr(13);
@@ -1379,7 +1383,8 @@ int main(int argc, char** argv) {
     return 1;
   }
   const fs::path base(SDL_GetBasePath());
-  const fs::path udir = base / "userdata";
+  // (--userdata=DIR, tests: the launcher's own settings and logs there - the games it starts keep theirs)
+  const fs::path udir = userdata_arg.empty() ? base / "userdata" : fs::path(userdata_arg);
   fs::create_directories(udir);
   // A log (userdata/logs/launcher.log; the last run's kept): what happened around a game - found, its menu, ended.
   // Not in tests (--autostart / --shot read stderr themselves).
@@ -1445,7 +1450,7 @@ int main(int argc, char** argv) {
   };
   // The shown shelf's games (settings: shelf). An empty one (Favourites before any Y): All.
   auto reload_games = [&] {
-    const std::string was = sel < int(games.size()) ? games[sel].id : "laser_zone";
+    const std::string was = sel < int(games.size()) ? games[sel].id : "";
     const int was_sel = sel;
     std::vector<Game> all = MakeGames(base);
     if (settings::Num("hide_missing", 0) != 0) {
@@ -1544,6 +1549,7 @@ int main(int argc, char** argv) {
     for (const std::string& n : note) note_text += (note_text.empty() ? "" : "   ") + n;
     lview::SetFilterNote(note_text);
     lview::SetBClears(filtered());
+    lview::SetMuseumDoor(!museum_start::Find(base).exe.empty());
     lview::SetJumpHint(sort == "az" ? "LETTER" : sort == "release" || sort == "newest" ? "YEAR" : "GROUP");
     filter_sig = filter_now();
     games = shown;
@@ -1562,6 +1568,10 @@ int main(int argc, char** argv) {
     for (const Game& g : MakeGames(base)) ids.push_back(g.id);   // (every shelf's)
     lsound::Init(snd, ids);
   }
+  // It opens on the game started last, on the shelf and version left (owner 2026-12-19); the first start: game 1.
+  if (const std::string last = settings::Str("last_game", ""); !last.empty())
+    for (int k = 0; k < int(games.size()); ++k)
+      if (last == games[k].id) sel = k;
   if (select_arg >= 0 && select_arg < int(games.size())) sel = select_arg;
   std::string message;
   lstiles::Drop ls_drop;   // a file dropped on the window (the Lightsynth fold)
@@ -1592,6 +1602,9 @@ int main(int argc, char** argv) {
   int starting_i = -1;
   bool museum_on = false;   // (the museum is the program running: its own Back menu, not ours over it)
   uint64_t ignore_until = 0;
+  bool tap_down = false, tap_dragged = false;   // touch / mouse: a press under way (see the event loop)
+  float tap_drag = 0, tap_moved = 0;
+  lview::Hit tap_hit;
   const wchar_t* steam_wait = nullptr;
   uint64_t steam_wait_start = 0;
   const wchar_t* deck_exe = nullptr;   // the Deck: a Steam game watched in Linux's process list
@@ -1600,7 +1613,7 @@ int main(int argc, char** argv) {
   int deck_misses = 0;
   bool running = true;
   uint64_t last_frame = 0;
-  int frames = 0;
+  int frames = 0, script_last = 0;
   float stick_x = 0.f, stick_y = 0.f, trigger_l = 0.f, trigger_r = 0.f;
   // The list / grid: a direction held on the pad repeats (after 0.4 s, every 0.07 s)
   enum { kRepNone, kRepUp, kRepDown, kRepLeft, kRepRight };
@@ -1934,6 +1947,7 @@ int main(int argc, char** argv) {
     lview::StartWarp(i);
     lsound::Launch(games[i].id);
     NotePlayed(games[i].id);
+    settings::Save("last_game", games[i].id);
   };
   auto move = [&](int d) {
     if (pending >= 0) return;
@@ -1999,16 +2013,24 @@ int main(int argc, char** argv) {
     reload_games();   // (on the Favourites shelf it goes)
     message = msg;
   };
-  auto grid_down = [&] {
+  auto grid_down = [&](bool round = false) {
     const int cols = lview::GridColumns(), n = int(games.size());
     if (sel / cols < (n - 1) / cols) move(std::min(cols, n - 1 - sel));
+    else if (round) move(sel % cols - sel);   // the last row: the top of its column
+  };
+  auto grid_up = [&](bool round = false) {
+    const int cols = lview::GridColumns(), n = int(games.size());
+    if (sel >= cols) move(-cols);
+    else if (round) move(std::min((n - 1) / cols * cols + sel, n - 1) - sel);   // the top row: its column's foot
+  };
+  // One game on / back; at the ends a fresh press goes round to the other end.
+  auto step_round = [&](int d) {
+    const int n = int(games.size());
+    if (n > 0) move((sel + d + n) % n - sel);
   };
   auto set_view = [&](lview::Layout l) {
     lview::SetLayout(l);
-    settings::Save("view", l == lview::Layout::List     ? "list"
-                           : l == lview::Layout::Strip  ? "strip"
-                           : l == lview::Layout::Mosaic ? "mosaic"
-                                                        : "grid");
+    settings::Save("view", l == lview::Layout::List ? "list" : l == lview::Layout::Mosaic ? "mosaic" : "grid");
   };
   // Up / Down on a game with several versions / editions: the next / previous one (round), remembered at once.
   auto cycle_version = [&](int d) {
@@ -2087,7 +2109,7 @@ int main(int argc, char** argv) {
         ->def_value = "1";
     p.Header("LAUNCHER");
     p.Button("Fullscreen", menu::kToggleFullscreen);
-    p.Choice("View ({LT} / {RT})", "view", {"grid", "mosaic", "list", "strip"}, {"Grid", "Mosaic", "List", "Strip of covers"});
+    p.Choice("View ({LT} / {RT})", "view", {"grid", "mosaic", "list"}, {"Grid", "Mosaic", "List"});
     // Add to Steam (was Y; owner 2026-12-14: used once, so here): this program as a non-Steam game, or its art again
     if (!shortcut.config.empty() && fs::exists(steam_art) && (shortcut.found || !lwin::UnderWine()))
       p.Button(shortcut.found ? "Steam library art again" : "Add the collection to Steam", kAddToSteam, true);
@@ -2154,7 +2176,7 @@ int main(int argc, char** argv) {
     p.Choice("Hide games that can't start here", "hide_missing", {"0", "1"}, {"Off", "On"});
     p.Header("ORDER");
     p.Choice("Sort by", "sort", {std::begin(kSorts), std::end(kSorts)}, {std::begin(kSortNames), std::end(kSortNames)});
-    p.Choice("View ({LT} / {RT})", "view", {"grid", "mosaic", "list", "strip"}, {"Grid", "Mosaic", "List", "Strip of covers"});
+    p.Choice("View ({LT} / {RT})", "view", {"grid", "mosaic", "list"}, {"Grid", "Mosaic", "List"});
     p.Header("");
     p.Button("Clear the filter and sort", kClearFilter);
     menu::SetPage("FILTER AND SORT - {START} CLOSES", std::move(p));
@@ -2206,11 +2228,8 @@ int main(int argc, char** argv) {
   auto apply_settings = [&] {
     lsound::SetVolume(float(settings::Num("sting_volume", 1) * settings::Num("master_volume", 1)));
     {
-      const std::string v = settings::Str("view", "grid");
-      lview::SetLayout(v == "strip"    ? lview::Layout::Strip
-                       : v == "list"   ? lview::Layout::List
-                       : v == "mosaic" ? lview::Layout::Mosaic
-                                       : lview::Layout::Grid);
+      const std::string v = settings::Str("view", "mosaic");   // (a saved "strip" - the view that went: the mosaic)
+      lview::SetLayout(v == "list" ? lview::Layout::List : v == "grid" ? lview::Layout::Grid : lview::Layout::Mosaic);
     }
     const std::string m = settings::Str("motion", "full");
     lview::SetMotion(m == "still" ? 0.f : m == "reduced" ? 0.35f : 1.f);
@@ -2583,7 +2602,53 @@ int main(int argc, char** argv) {
         ignore_until = std::max(ignore_until, SDL_GetTicksNS() + 300000000ull);
       }
     }
-    const bool focused = (SDL_GetWindowFlags(win) & SDL_WINDOW_INPUT_FOCUS) != 0;
+    const bool focused = (SDL_GetWindowFlags(win) & SDL_WINDOW_INPUT_FOCUS) != 0 || !script.empty();
+    for (size_t at = 0; at < script.size();) {   // (tests: --script)
+      size_t end = script.find(',', at);
+      if (end == std::string::npos) end = script.size();
+      const std::string item = script.substr(at, end - at);
+      at = end + 1;
+      const size_t colon = item.find(':');
+      if (colon == std::string::npos) continue;
+      const int when = std::atoi(item.c_str());
+      script_last = std::max(script_last, when);
+      if (when != frames) continue;
+      const std::string what = item.substr(colon + 1);
+      static const std::pair<const char*, SDL_Scancode> keys[] = {
+          {"up", SDL_SCANCODE_UP}, {"down", SDL_SCANCODE_DOWN}, {"left", SDL_SCANCODE_LEFT}, {"right", SDL_SCANCODE_RIGHT},
+          {"a", SDL_SCANCODE_RETURN}, {"x", SDL_SCANCODE_X}, {"lb", SDL_SCANCODE_PAGEUP}, {"rb", SDL_SCANCODE_PAGEDOWN},
+          {"v", SDL_SCANCODE_V}};
+      for (const auto& [name, code] : keys)
+        if (what == name) {
+          SDL_Event ev{};
+          ev.type = SDL_EVENT_KEY_DOWN;
+          ev.key.scancode = code;
+          ev.key.down = true;
+          SDL_PushEvent(&ev);
+        }
+      const lview::HitKind kind = what.rfind("game", 0) == 0    ? lview::HitKind::Game
+                                  : what.rfind("shelf", 0) == 0 ? lview::HitKind::Shelf
+                                  : what.rfind("hint", 0) == 0  ? lview::HitKind::Hint
+                                                                : lview::HitKind::None;
+      float px = 0, py = 0;
+      if (kind != lview::HitKind::None &&
+          lview::CentreOf(kind, std::atoi(what.c_str() + (kind == lview::HitKind::Shelf ? 5 : 4)), &px, &py)) {
+        int ww = 1, wh = 1, ow = 1, oh = 1;
+        SDL_GetWindowSize(win, &ww, &wh);
+        SDL_GetRenderOutputSize(ren, &ow, &oh);
+        for (const bool down : {true, false}) {
+          SDL_Event ev{};
+          ev.type = down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
+          ev.button.button = SDL_BUTTON_LEFT;
+          ev.button.down = down;
+          ev.button.x = px * ww / ow;
+          ev.button.y = py * wh / oh;
+          SDL_PushEvent(&ev);
+        }
+      } else if (kind != lview::HitKind::None) {
+        std::fprintf(stderr, "script: %s is not on screen\n", what.c_str());
+      }
+    }
     const bool pad_ours = !(deck_exe && deck_seen) && (focused || (bg_ok && lwin::UnderWine()));
     // one step per stick push past half way (x: the picker; y: the lists)
     auto stick_step = [](float v, float& was) {
@@ -2644,34 +2709,94 @@ int main(int argc, char** argv) {
       } else {
         const lview::Layout lay = lview::GetLayout();
         const uint64_t first_repeat = SDL_GetTicksNS() + 400000000ull;
+        // Touch / mouse (owner 2026-12-19, tapping icons on the Deck; a touch arrives as the mouse): a tap on a game
+        // selects it, a tap on the selected game starts it; the shelves and the hint row's parts are buttons; a drag
+        // or the wheel moves the selection by rows. Menus stay the pad's and the keys'.
+        const bool mouse_ok = focused && SDL_GetTicksNS() >= ignore_until && pending < 0 && !games.empty();
+        auto at = [&](float mx, float my) {   // window points -> picture pixels
+          int ww = 1, wh = 1, ow = 1, oh = 1;
+          SDL_GetWindowSize(win, &ww, &wh);
+          SDL_GetRenderOutputSize(ren, &ow, &oh);
+          return lview::HitAt(mx * ow / std::max(1, ww), my * oh / std::max(1, wh));
+        };
+        auto rows = [&](int d) {   // d rows down (+) / up (-), no going round
+          for (; d > 0; --d) { if (lay == lview::Layout::List) move(1); else grid_down(); }
+          for (; d < 0; ++d) { if (lay == lview::Layout::List) move(-1); else grid_up(); }
+        };
+        if (e.type == SDL_EVENT_MOUSE_MOTION && e.motion.which != SDL_TOUCH_MOUSEID) SDL_ShowCursor();
+        if (key || btn) SDL_HideCursor();
+        if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button == SDL_BUTTON_LEFT && mouse_ok) {
+          tap_down = true;
+          tap_dragged = false;
+          tap_drag = tap_moved = 0;
+          tap_hit = at(e.button.x, e.button.y);
+        } else if (e.type == SDL_EVENT_MOUSE_MOTION && tap_down) {
+          int wh = 1, oh = 1;
+          SDL_GetWindowSize(win, nullptr, &wh);
+          SDL_GetRenderOutputSize(ren, nullptr, &oh);
+          const float dy = e.motion.yrel * oh / std::max(1, wh), pitch = std::max(8.f, lview::RowPitch());
+          tap_moved += std::fabs(dy) + std::fabs(e.motion.xrel * oh / std::max(1, wh));
+          if (tap_moved > pitch * 0.3f) tap_dragged = true;
+          tap_drag += dy;
+          if (tap_dragged && mouse_ok)   // the finger pulls the page: up = further down the games
+            for (; std::fabs(tap_drag) >= pitch; tap_drag -= tap_drag > 0 ? pitch : -pitch) rows(tap_drag > 0 ? -1 : 1);
+        } else if (e.type == SDL_EVENT_MOUSE_BUTTON_UP && e.button.button == SDL_BUTTON_LEFT && tap_down) {
+          tap_down = false;
+          const lview::Hit hit = at(e.button.x, e.button.y);
+          if (!tap_dragged && mouse_ok && hit.kind == tap_hit.kind && hit.index == tap_hit.index) {
+            if (hit.kind == lview::HitKind::Game && hit.index >= 0 && hit.index < int(games.size())) {
+              if (hit.index == sel) request_start(sel);
+              else move(hit.index - sel);
+            } else if (hit.kind == lview::HitKind::Shelf) {
+              for (int tries = 0; tries < int(shelves.size()) && shelf != hit.index; ++tries) step_shelf(1);
+            } else if (hit.kind == lview::HitKind::Hint) {
+              switch (hit.index) {
+                case lview::kHintVersion: cycle_version(1); break;
+                case lview::kHintStart: request_start(sel); break;
+                case lview::kHintFavourite: toggle_favourite(); break;
+                case lview::kHintShelfPrev: step_shelf(-1); break;
+                case lview::kHintShelfNext: step_shelf(1); break;
+                case lview::kHintView: set_view(lview::Layout((int(lay) + 1) % 3)); break;
+                case lview::kHintFilter: open_filter(); break;
+                case lview::kHintMenu: install_launcher_menu(), menu::Open(); break;
+                case lview::kHintMuseum: start_museum(); break;
+                case lview::kHintB:
+                  if (filtered()) clear_filter(), menu::Toast("Filter cleared - all games", SDL_GetTicksNS());
+                  else running = false;
+                  break;
+              }
+            }
+          }
+        } else if (e.type == SDL_EVENT_MOUSE_WHEEL && mouse_ok) {
+          rows(e.wheel.y > 0 ? -1 : e.wheel.y < 0 ? 1 : 0);
+        }
         if (lay == lview::Layout::List) {   // Up / Down = the games, Left / Right = a year at a time
-          if (up || sy < 0) move(-1), repeat_dir = kRepUp, repeat_at = first_repeat;
-          if (down || sy > 0) move(1), repeat_dir = kRepDown, repeat_at = first_repeat;
+          if (up || sy < 0) step_round(-1), repeat_dir = kRepUp, repeat_at = first_repeat;
+          if (down || sy > 0) step_round(1), repeat_dir = kRepDown, repeat_at = first_repeat;
           if (left || sx < 0) jump_year(-1);
           if (right || sx > 0) jump_year(1);
         } else if (lay == lview::Layout::Grid || lay == lview::Layout::Mosaic) {   // a row up / down, a tile left / right
-          if (up || sy < 0) { if (sel >= lview::GridColumns()) move(-lview::GridColumns()); repeat_dir = kRepUp, repeat_at = first_repeat; }
-          if (down || sy > 0) { grid_down(); repeat_dir = kRepDown, repeat_at = first_repeat; }
-          if (left || sx < 0) move(-1), repeat_dir = kRepLeft, repeat_at = first_repeat;
-          if (right || sx > 0) move(1), repeat_dir = kRepRight, repeat_at = first_repeat;
-        } else {
-          if (left || sx < 0) move(-1);
-          if (right || sx > 0) move(1);
-          if (up || sy < 0) cycle_version(-1);
-          if (down || sy > 0) cycle_version(1);
+          if (up || sy < 0) { grid_up(true); repeat_dir = kRepUp, repeat_at = first_repeat; }
+          if (down || sy > 0) { grid_down(true); repeat_dir = kRepDown, repeat_at = first_repeat; }
+          if (left || sx < 0) step_round(-1), repeat_dir = kRepLeft, repeat_at = first_repeat;
+          if (right || sx > 0) step_round(1), repeat_dir = kRepRight, repeat_at = first_repeat;
         }
         if (b == SDL_GAMEPAD_BUTTON_WEST || (sc == SDL_SCANCODE_X && !e.key.repeat)) cycle_version(1);
         if (b == SDL_GAMEPAD_BUTTON_NORTH || (sc == SDL_SCANCODE_F && !e.key.repeat)) toggle_favourite();
         if (b == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER || (sc == SDL_SCANCODE_PAGEUP && !e.key.repeat)) step_shelf(-1);
         if (b == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER || (sc == SDL_SCANCODE_PAGEDOWN && !e.key.repeat)) step_shelf(1);
         if (sc == SDL_SCANCODE_V && !e.key.repeat) view_step = 1;
-        if (view_step) {   // Grid -> Mosaic -> List -> Strip, round
-          const int k = (int(lay) + view_step + 4) % 4;
+        if (view_step) {   // Grid -> Mosaic -> List, round
+          const int k = (int(lay) + view_step + 3) % 3;
           set_view(lview::Layout(k));
         }
         if (ok) request_start(sel);
         if (sc == SDL_SCANCODE_ESCAPE && !e.key.repeat && pending < 0) install_launcher_menu(), menu::Open();
         if (b == SDL_GAMEPAD_BUTTON_BACK && pending < 0) install_launcher_menu(), menu::Open();
+        // the museum's door in the header (owner 2026-12-19: on R3; M on the keyboard) - there in the museum's edition
+        if ((b == SDL_GAMEPAD_BUTTON_RIGHT_STICK || (sc == SDL_SCANCODE_M && !e.key.repeat)) && pending < 0 &&
+            !museum_start::Find(base).exe.empty())
+          start_museum();
         if ((b == SDL_GAMEPAD_BUTTON_START || (sc == SDL_SCANCODE_TAB && !e.key.repeat)) && pending < 0) open_filter();
         if (b == SDL_GAMEPAD_BUTTON_EAST) {   // B: a filter in use cleared back to All first (owner 2026-12-14), else quit
           if (filtered()) {
@@ -2811,7 +2936,7 @@ int main(int argc, char** argv) {
         case kRepLeft: dir_held = SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_LEFT) || lx < -0.5f; break;
         case kRepRight: dir_held = SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_RIGHT) || lx > 0.5f; break;
       }
-      const bool held = dir_held && focused_now && !menu::IsOpen() && lay != lview::Layout::Strip;
+      const bool held = dir_held && focused_now && !menu::IsOpen();
       if (!held) {
         repeat_dir = kRepNone;
       } else if (now_ns >= repeat_at) {
@@ -2933,7 +3058,10 @@ int main(int argc, char** argv) {
         running = false;
       }
     }
-    if (!shot.empty() && frames >= 90) {
+    if (!shot.empty() && frames >= std::max(90, script_last + 30)) {
+      if (!script.empty())
+        std::fprintf(stderr, "state: sel %d id %s shelf %s view %s\n", sel, games.empty() ? "-" : games[sel].id,
+                     settings::Str("shelf", "all").c_str(), settings::Str("view", "mosaic").c_str());
       if (SDL_Surface* img = SDL_RenderReadPixels(ren, nullptr)) {
         SDL_SaveBMP(img, shot.c_str());
         SDL_DestroySurface(img);

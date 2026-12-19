@@ -1,6 +1,5 @@
-// launcher_view.h - the Gridrunner Collection launcher's look (from the Tempest Collection's): portrait cover panels
-// scrolled horizontally, each game's own logo and moving background (grids in its colours), system text in a glowing
-// pixel font, a warp on start; Up / Down choose the version of a game with several.
+// launcher_view.h - the launcher's look (owner 2026-12-19: from the Steam key art - the rust red field with scanlines,
+// warm white, black for bars and panels, a clean sans; still and quiet): the mosaic, the grid and the list.
 // Art: <art dir>\<id>.png (3:4 cover) and <id>_logo.png (tools/launcher_art.py; the play folder's art\).
 #pragma once
 
@@ -51,11 +50,24 @@ void SetBClears(bool clears);
 // What the list's Left / Right jump to, by the sort: "YEAR", "LETTER" ... (the hint row).
 void SetJumpHint(const std::string& what);
 
-// The views (owner 2026-12-14: grid, mosaic and list - the user's choice; the strip of panels kept for now).
-enum class Layout { Grid, Mosaic, List, Strip };
+// The views (owner 2026-12-14: grid, mosaic and list - the user's choice; the strip of panels went 2026-12-19).
+enum class Layout { Grid, Mosaic, List };
 int GridColumns();   // the grid's / mosaic's tiles across (Up / Down step this many; set by the window's shape)
 void SetLayout(Layout l);
 Layout GetLayout();
+
+// Touch / mouse (owner 2026-12-19: tapping icons on the Deck): what the last Draw put at a point of the picture
+// (render output pixels) - a game (its index), a shelf (its index), or one of the hint row's buttons.
+enum class HitKind { None, Game, Shelf, Hint };
+enum HintAct { kHintVersion = 1, kHintStart, kHintFavourite, kHintShelfPrev, kHintShelfNext, kHintView, kHintFilter,
+               kHintMenu, kHintB, kHintMuseum, kHintAbout };
+// The museum's door in the header (the Collection + the museum edition: the walk is there to start).
+void SetMuseumDoor(bool there);
+struct Hit { HitKind kind = HitKind::None; int index = -1; };
+Hit HitAt(float x, float y);
+bool CentreOf(HitKind kind, int index, float* x, float* y);   // (tests) the middle of what was drawn for it
+// A drag's step: the height of a row of the view shown, in pixels (a drag this far moves the selection a row).
+float RowPitch();
 
 // Loads the art (missing files are drawn as placeholders); false only without a renderer.
 bool Init(SDL_Renderer* ren, const std::filesystem::path& art_dir);

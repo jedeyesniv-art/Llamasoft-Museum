@@ -128,7 +128,7 @@ std::vector<Known> KnownGames() {
   k.back().game.help[0] = "REVENGE OF THE MUTANT CAMELS  -  TT MEGAMIX";
   k.back().game.year = 1991;
   k.back().game.help[2] = "32 bullets, twice the camels' foes: the TT version.";
-  wip("defender2", "DEFENDER 2", "DEFENDR2.PRG", "DEFENDER 2  -  JEFF MINTER, ARCADIA 1990",
+  wip("defender2", "DEFENDER 2", "DEFENDR2.PRG", "DEFENDER 2  -  JEFF MINTER, ARC 1990",
       "Defender, Stargate and Defender II.", {0.16f, 0.16f, 0.18f, 1}, {0.30f, 0.85f, 0.30f, 1});
   // The VBL ($4AF1A) dispatches on $4B086 through the table at $212A2: 0 play, 2 title, 8 player select (and
   // other screens). 25 frames/s by design; the faster CPU in play lets stgames.cpp draw at 50 (d2_50fps).
@@ -140,7 +140,7 @@ std::vector<Known> KnownGames() {
   k.back().game.boot_60hz = true;
   k.back().game.year = 1990;
   k.back().game.docs_program = "READ_ME.PP";  // The Alien's DOC displayer: the crack's notes, the controls
-  k.back().game.help = {"DEFENDER 2  -  JEFF MINTER, ARCADIA 1990", "",
+  k.back().game.help = {"DEFENDER 2  -  JEFF MINTER, ARC 1990", "",
                         "Defender, Defender II and Stargate.", "",
                         "TITLE: D-PAD + {A}    pick a game; then {A} = 1 player",
                         "LEFT STICK UP/DOWN  climb / dive",
