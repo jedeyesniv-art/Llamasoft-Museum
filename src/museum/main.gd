@@ -302,6 +302,7 @@ var pose_from_pitch := 0.0
 var pose_t := 1.0                   # ... 0..1 through it, over pose_time seconds
 var pose_time := 1.0
 var room_level := 1.0               # 0 = the room dark (Only the game)
+var zone_also := -1                 # a second part kept awake: the one seen through an open portal (room8.gd: the hall and the holodeck)
 
 
 func _ready() -> void:
@@ -1976,7 +1977,7 @@ func _exchange(delta: float) -> void:
 	pocketpc.update(delta, _wall_pad(d), hz)
 	ipad_carry.update(delta, _wall_pad(d), zone_k[Zone.NEON])
 	_mp_at("handhelds")
-	_hide_hall(zone >= Zone.ST and not room2.in_sight(player_pos))   # (not from just behind the plaza's doorway: room2.gd in_sight)
+	_hide_hall(zone >= Zone.ST and zone_also != Zone.HALL and not room2.in_sight(player_pos))   # (not from just behind the plaza's doorway: room2.gd in_sight)
 	_mp_at("hide hall")
 	# THE SECOND ROOM'S FLOOR REFLECTS (owner 2026-12-16: "is the floor not reflecting?"): screen-space reflections
 	# while the visitor is past the Sheep in Space corridor - the Psychedelia wall, the screens and the stars in its
@@ -2366,7 +2367,7 @@ func warp_places() -> Array:
 		["Space Giraffe: the armchair", room6.room_world(Vector3(room6.cx + 0.4, 0, room6._spot_z(1) - 1.6)), PI + room6.ROOM_YAW, -0.2],   # (warp20)
 		["Goat Up VR: its tower in the Tower", room7.goat_at + room7.goat_out * 6.0, atan2(room7.goat_out.x, room7.goat_out.z), 0.1],   # (warp21)
 		["The corridor to the holodeck", Vector3(room8.cx, room8.lv, room8.z0 - 1.0), 0.0, 0.0],   # (warp22)
-		["The holodeck", Vector3(room8.cx, room8.lv, room8.z1 - 1.5), 0.0, 0.0],   # (warp23)
+		["The holodeck", Vector3(room8.cx, room8.lv, room8.z1 - 3.0), 0.0, 0.0],   # (warp23)
 		["The arcade (Akka Arrh, I, Robot, Polybius)", Vector3(room8.px0 + 1.0, room8.lv, room8.pz), -PI / 2.0, -0.05],   # (warp24)
 		["The Tower: the top of the ramp", room7.landing(), room7.landing_yaw(), -0.1],   # (warp25)
 	]
@@ -2443,6 +2444,18 @@ func warp_to(place: Array) -> void:
 	_say(place[0], 2.0)
 
 
+# Through a portal (room8.gd: the hall's front door and the holodeck's): the visitor and the eye carried by `t` at
+# once, a half turn with them; the part they come out in is theirs from this frame.
+func portal_to(t: Transform3D) -> void:
+	player_pos = t * player_pos
+	yaw = wrapf(yaw + PI, -PI, PI)
+	camera.global_transform = t * camera.global_transform
+	zone = _zone_of(player_pos)
+	zone_next = zone
+	zone_held = 0.0
+	_begin_move(0.01)
+
+
 # The menu's "Test areas": a stand's own scene; its Esc comes back here, to this place (museum_back.gd).
 func go_stand(scene: String) -> void:
 	Engine.set_meta("museum_return", [player_pos, yaw, pitch])
@@ -2517,7 +2530,7 @@ func _zone_update(delta: float) -> void:
 # the hall's, paused once silent.
 func _zone_fades(delta: float) -> void:
 	for z in zone_k.size():
-		zone_k[z] = move_toward(zone_k[z], 1.0 if z == zone else 0.0, delta / ZONE_FADE)
+		zone_k[z] = move_toward(zone_k[z], 1.0 if z == zone or z == zone_also else 0.0, delta / ZONE_FADE)
 	if lawn_music != null:
 		var k := zone_k[Zone.HALL]
 		lawn_music.volume_db = LAWN_MUSIC_DB + linear_to_db(maxf(k, 0.0001))
@@ -3026,6 +3039,7 @@ func _process(delta: float) -> void:
 		lawn_scene_was = lawn.scene_lawn
 		_begin_move(1.6)   # (to the house and back)
 	_place_camera(delta)
+	if room8 != null: room8.after_camera(delta)   # (its portals: by where the eye is NOW)
 	# the lawn's gauges: the game's rows 21-24 out of its picture - retro8 shows the 320 x 200 screen alone (its fill
 	# setting's default), as wide or as tall as the picture allows
 	if lawn_game.pic_w > 0:

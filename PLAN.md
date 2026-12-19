@@ -88,8 +88,10 @@ OWNER 2026-12-18 on stage 0: "that looks excellent indeed, we will keep that" - 
 - 11 THE TOWER (2017 - now), at the catwalk's end (the far shore's hall gone, 2026-12-18): Goat Up VR on a column
   where the game's tower really stands (measured), its stars over the walls; a ramp round to 5 m (room7.gd,
   vr_game.gd). Goat Up seen live.
-- 12 Off the ramp's top: the corridor and the arcade (room8.gd, arcade.gd). Works.
-- 13 The holodeck at the corridor's end (vr_game.gd). Works; no game loaded since the move.
+- 12 Off the ramp's top: the corridor (a gallery now: corridor_set.gd - the Neon video wall, the sci-fi door) and the
+  arcade (room8.gd, arcade.gd). Built 2026-12-19; the owner to walk it.
+- 13 The holodeck at the corridor's end (vr_game.gd, holo_panel.gd): the new panel (programs, light synths on the
+  great screen, the room, music), the play spot, L3 pause / twice to end. Built 2026-12-19; no pad yet.
 - 14 The handhelds: the Pocket PC (Deflex, Hover Bovver 2, Gridrunner++ opening out to widescreen), the iPad, the
   Vita - one table, 2.5 x size there; L3 away, RB / LB walking go round them (pocketpc.gd, inventory.gd).
   CALLS: the tunnel's effects (23 and 77 are a first pick); the Tower's light level; the arcade at the ramp's top

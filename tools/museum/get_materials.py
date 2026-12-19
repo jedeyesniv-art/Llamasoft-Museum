@@ -49,6 +49,10 @@ SETS = [
     ("metal_painted_rusty", "ph", "rusty_painted_metal", "1k"), ("shutter", "ph", "painted_metal_shutter", "1k"),
     ("polystyrene", "ph", "polystyrene", "1k"), ("canvas", "ph", "rough_linen", "1k"),
     ("ceiling_tiles_b", "acg", "OfficeCeiling002", "1K"), ("ceiling_tiles_c", "acg", "OfficeCeiling005", "1K"),
+    # the corridor to the holodeck and its door (2026-12-19): clean metal, plates, a dark rubber floor
+    ("metal_brushed", "acg", "Metal032", "1K"), ("metal_panels", "acg", "MetalPlates006", "1K"),
+    ("metal_plate", "ph", "metal_plate", "1k"), ("rubber_tiles", "ph", "rubber_tiles", "1k"),
+    ("metal_dark", "acg", "Metal038", "1K"), ("fabric_panel", "acg", "Fabric048", "1K"),
 ]
 
 # (sets fetched before height.jpg was taken, whose height is wanted now: fetched again)

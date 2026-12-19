@@ -25,22 +25,61 @@ const Exhibit := preload("res://exhibit.gd")
 const VrGame := preload("res://vr_game.gd")
 const Arcade := preload("res://arcade.gd")
 const Look := preload("res://look.gd")
+const CorridorSet := preload("res://corridor_set.gd")
+const HoloPanel := preload("res://holo_panel.gd")
+const MusicPlayer := preload("res://music_player.gd")
+const Ui := preload("res://ui.gd")
+const Labyrinth := preload("res://labyrinth.gd")
 const HOLO := 9                       # main.gd's Zone value
 const LAYER := 16                     # (the lights reach it)
 const ROOM_LAYER := 512 | 1024        # room6.gd's VIS: as the Tower's (out here the visitor's camera draws layer 11 alone)
 const HOLO_LAYER := 4096              # render layer 13: the holodeck
 const WALL := 0.2
 const COR_L := 11.0                   # the corridor: its length (its width, height: room7.gd COR)
+const ANTE_L := 3.6                   # the antechamber at its end (2026-12-19: the door's housing is wider than the corridor)
+const ANTE := Vector2(5.6, 3.6)       # ... across, high
+const DOOR_SCALE := 1.15              # the door's model (Museum\models\holodeck_door.glb), this much larger than made
+const DOOR_DEEP := 1.36               # its housing: this deep, either side of the door's plane
+const DOOR_PASS := 0.88               # ... the way through it: this far either side of the middle (the leaves' lips)
+# (owner 2026-12-19: "when opening the panels disappear, let's fix that": they went the whole way into the jambs in
+# 0.7 s. Now a lip of each stays in the doorway, and they take a second, eased.)
+const LEAF_SLIDE := 0.75              # a leaf's way into the housing (the model's own metres)
+const BAND := 0.13                    # an eye this near a portal's plane, going through, is through (the camera's near plane is 0.1: the portal's picture would be cut)
+# THE DOOR TO THE HALL (owner 2026-12-19: "can we have a door portal that leads back to the first main hall? We could
+# come back in through the front door that 3d Laby leads from. We should make it that going into the door from the
+# first hall brings us into the holodeck too"): 3D Labyrinth's door in its white brick, standing in the holodeck left
+# of the way in; the hall's front door is its other face. Each is seen through the other; the step through is at once.
+const HALL_LEAF := 1 << 16            # the hall's leaf: not drawn through the portal from the holodeck
+const HOLO_LEAF := 1 << 17            # the holodeck's: not from the hall
+const HDOOR := Vector2(1.5, 2.3)      # (main.gd DOOR_W, DOOR_H; labyrinth.gd's)
+const HALL_SIDE := 5.0                # the holodeck's: this far left of the way in ...
+const HALL_IN := 0.6                  # ... its plane this far in from the door's line
+const HALL_NEAR := 3.6                # it opens with the visitor this near
+const HALL_TIME := 1.1
 const P_ROOM := Vector3(10.0, 4.2, 10.0)   # the arcade (was Polybius's room): across (x), high, along (z)
 const P_DOOR := Vector2(1.4, 2.2)
-const DOOR := Vector2(2.0, 2.6)       # the sliding door's opening
-const DOOR_NEAR := 3.2                # it opens with the visitor this near
-const DOOR_TIME := 0.7
+const DOOR := Vector2(2.26, 2.37)     # the sliding door's leaves together (the wall's opening behind them, the portals)
+const DOOR_NEAR := 4.2                # it opens with the visitor this near
+const DOOR_TIME := 1.0
 const HOLO_REACH := 30.0              # the holodeck's floor one may walk (each way across, and in)
-const PANEL_IN := 4.0                 # the panel: this far in
+const PANEL_IN := 5.5                 # the panel: this far in
 const GAMES := [["Minotaur Rescue VR", "rescue"], ["Gridrunner (2018) VR", "gridrunner"], ["TxK  (PC VR beta)", "txk"],
 		["Moose Life VR", "moose"]]
 const NOT_YET := {}
+# THE PANEL AND THE PLAY SPOT (owner 2026-12-19): the panel stands to the right of the way in; a program picked on it
+# starts on the middle line PLAY_IN beyond it and the visitor slides there - the panel then "a little way behind us".
+const PANEL_SIDE := 1.5
+const PLAY_IN := 3.0
+const FOCUS_BACK := 1.55              # focused: the view this far before the glass
+const L3_TWICE := 0.45                # two clicks of the left stick within this: the program ended
+# THE LIGHTSYNTHS on the holodeck's great screen: the name, the machine, the id here
+const SYNTHS := [["THE VLM", "JAGUAR CD", "vlm"], ["VLM-2", "NUON", "vlm2"], ["TRIP-A-TRON", "ATARI ST", "trip"],
+		["COLOURSPACE", "ATARI ST", "cspace"], ["PSYCHEDELIA", "COMMODORE 64", "psy"], ["NEON", "XBOX 360", "neon"]]
+const SCREEN_W := 150.0               # the great screen: 150 m across (490 feet) ...
+const SCREEN_FAR := 100.0             # ... this far before the play spot, its foot SCREEN_UP over the grid
+const SCREEN_UP := 2.5
+const GRID_LEVELS := [0.0, 0.25, 0.5, 0.75, 1.0]
+const GRID_COLOURS := [["CLASSIC", Color(0.2, 0.46, 0.27)], ["AMBER", Color(0.55, 0.36, 0.1)], ["ICE", Color(0.22, 0.4, 0.6)], ["VIOLET", Color(0.4, 0.24, 0.6)]]
 const GR_LIFT := 1.2                       # Gridrunner's space: its floor this far up; its origin where the visitor stands when it
                                            # loads, ahead where they look - its cylinder where the game means it to be from
                                            # the player (owner 2026-12-17: "a little far back ... a lot closer"; it was 3 m
@@ -51,6 +90,11 @@ render_mode unshaded, cull_disabled, fog_disabled;
 uniform vec3 colour = vec3(0.2, 0.46, 0.27);   // (owner 2026-12-17: muted, "like the 90s holodeck" - no glow)
 uniform float cell = 1.0;
 uniform float lit = 1.0;
+// (the great screen in the floor: a lightsynth's picture, mirrored - its place in the world, how much of it shows)
+uniform sampler2D mirror : source_color, filter_linear, hint_default_black;
+uniform vec4 mirror_rect = vec4(0.0);   // its left, its foot, its width, its height
+uniform float mirror_z = 0.0;
+uniform float mirror_lit = 0.0;
 varying vec3 wp;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
@@ -61,7 +105,19 @@ void fragment() {
 	float far = clamp(max(w.x, w.y) * 1.6, 0.0, 1.0);          // (lines finer than a pixel: their average instead)
 	float d = length(wp.xz - CAMERA_POSITION_WORLD.xz);
 	float v = mix(line, 0.12, far) * exp(-d * 0.01);
-	ALBEDO = colour * v * lit;
+	vec3 shine = vec3(0.0);
+	if (mirror_lit > 0.0) {
+		vec3 dir = normalize(wp - CAMERA_POSITION_WORLD);
+		dir.y = -dir.y;
+		if (dir.z < -0.001) {
+			float t = (mirror_z - wp.z) / dir.z;
+			vec3 hit = wp + dir * t;
+			vec2 uv = vec2((hit.x - mirror_rect.x) / mirror_rect.z, 1.0 - (hit.y - mirror_rect.y) / mirror_rect.w);
+			if (uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0)
+				shine = texture(mirror, uv).rgb * mirror_lit * (0.07 + 0.5 * pow(1.0 - abs(dir.y), 4.0)) * smoothstep(1.0, 0.75, uv.y);
+		}
+	}
+	ALBEDO = colour * v * lit + shine;
 }
 """
 
@@ -71,7 +127,10 @@ var root := ""
 var lv := 0.0                         # the floor's height here (room7.gd LEVEL): positions that leave this file carry it
 var cx := 0.0                         # the corridor's middle line (x)
 var z0 := 0.0                         # its south end (in the drum's wall)
-var z1 := 0.0                         # its north end: the door's line
+var za := 0.0                         # where it opens into the antechamber
+var z1 := 0.0                         # the antechamber's north end: the door's plane
+var dressing: CorridorSet
+var bench := Vector2.ZERO             # the gallery's bench: its z from, to
 var pz := 0.0                         # Polybius's door's middle (z)
 var px0 := 0.0                        # Polybius's room: its west wall's inside
 var arcade: Arcade
@@ -80,6 +139,16 @@ var door_k := 0.0                     # 0 shut .. 1 open
 var leaves: Array[MeshInstance3D] = []
 var inside := false                   # the visitor's eye in the holodeck
 var saved_mask := -1
+var cam_z_was := 0.0
+var hall_k := 0.0                     # the door to the hall: 0 shut .. 1 open
+var hall_at := Vector3.ZERO           # the hall's door: its plane's middle, on the floor (the hall is before it, -z)
+var holo_at := Vector3.ZERO           # the holodeck's
+var hall_to_holo := Transform3D()
+var hall_hinges: Array[Node3D] = []
+var hall_door: Node3D                 # the hall's leaf (in place of labyrinth.gd's once the way in is over)
+var hall_quads: Array = []            # [quad, viewport, camera] - 0: in the hall (the holodeck seen), 1: in the holodeck
+var hall_d_was := 9.0
+var hall_near := false
 var in_vp: SubViewport                # the holodeck through the door, from the corridor
 var in_cam: Camera3D
 var in_quad: MeshInstance3D
@@ -87,9 +156,30 @@ var out_vp: SubViewport               # the corridor through the door, from the 
 var out_cam: Camera3D
 var out_quad: MeshInstance3D
 var grid_mats: Array[ShaderMaterial] = []
-var rows: Array[Label3D] = []
-var panel_parts: Array[Node3D] = []   # (hidden while a game is loaded)
-var aimed := -1                       # the panel's row looked at
+var panel: HoloPanel
+var play_at := Vector3.ZERO           # where a program is played from
+var focus := false                    # the panel has the pad
+var focus_side := 1.0                 # ... from this side of it (+1: the door's)
+var at_panel := 0.0                   # the visitor before the panel (its side; 0: not)
+var walk := false                     # a program running, the visitor walking (Rescue, a lightsynth: no pause of their own)
+var l3_at := -9.0
+var synth := -1                       # the lightsynth on the great screen (SYNTHS' index), -1 none
+var synths := {}                      # id -> its Exhibit (made when first asked for)
+var screen: MeshInstance3D
+var grid_over_mesh: MeshInstance3D
+var screen_mat: ShaderMaterial
+var screen_lit := 0.0
+var grid_level := 4
+var grid_colour := 0
+var grid_over := 1                    # the grid overhead: on
+var music: Node
+var music_on := false
+var album_open := ""                  # the panel's MUSIC section: inside this album
+var cfg_path := ""
+var _ud := ""
+var _port := 0
+var _panel_hash := 0
+var _panel_t := 9.0
 var loaded := -1                      # the game in the holodeck (GAMES' index), -1 none
 var note := ""
 var note_until := 0.0
@@ -104,6 +194,7 @@ var rescue_lit := 0.0
 var lamps: Array[Light3D] = []
 var prompt := ""
 var frames := 0
+var cor_k := 0.0
 
 
 func setup(main_: Node, room7_: Node, ud: String, port: int) -> void:
@@ -113,12 +204,25 @@ func setup(main_: Node, room7_: Node, ud: String, port: int) -> void:
 	var d: Vector3 = room7.drum
 	cx = d.x
 	z0 = d.z - sqrt(room7.DRUM_R * room7.DRUM_R - pow(room7.COR.x / 2.0, 2.0)) + 0.05
-	z1 = z0 - COR_L
-	pz = (z0 + z1) / 2.0
+	za = z0 - COR_L
+	z1 = za - ANTE_L
+	pz = z0 - COR_L / 2.0
+	bench = Vector2(pz - P_DOOR.x / 2.0 - 3.7, pz - P_DOOR.x / 2.0 - 1.5)
 	px0 = cx + room7.COR.x / 2.0 + WALL
 	lv = room7.LEVEL
-	panel_at = Vector3(cx, lv, z1 - PANEL_IN)
-	_build_corridor()
+	panel_at = Vector3(cx + PANEL_SIDE, lv, z1 - PANEL_IN)
+	play_at = Vector3(cx, lv, z1 - PANEL_IN - PLAY_IN)
+	_ud = ud
+	_port = port
+	cfg_path = ud.path_join("holodeck.cfg")
+	var cfg := ConfigFile.new()
+	if cfg.load(cfg_path) == OK:
+		grid_level = clampi(int(cfg.get_value("room", "grid", 4)), 0, GRID_LEVELS.size() - 1)
+		grid_colour = clampi(int(cfg.get_value("room", "colour", 0)), 0, GRID_COLOURS.size() - 1)
+		grid_over = clampi(int(cfg.get_value("room", "overhead", 1)), 0, 1)
+	dressing = CorridorSet.new()
+	add_child(dressing)
+	dressing.setup(self)
 	_build_arcade()
 	arcade = Arcade.new()
 	add_child(arcade)
@@ -133,7 +237,7 @@ func setup(main_: Node, room7_: Node, ud: String, port: int) -> void:
 	gr_vol.mesh = box
 	gr_vol.material_override = gridrunner.mat
 	gr_vol.layers = HOLO_LAYER
-	gr_vol.position = panel_at - Vector3(0, lv, 0)
+	gr_vol.position = play_at - Vector3(0, lv, 0)
 	gr_vol.visible = false
 	add_child(gr_vol)
 	for r in [["txk", port + 2], ["moose", port + 3]]:   # (their black see-through: the games hang in the holodeck)
@@ -161,6 +265,9 @@ func setup(main_: Node, room7_: Node, ud: String, port: int) -> void:
 	rescue_vol.layers = HOLO_LAYER
 	rescue_vol.visible = false
 	add_child(rescue_vol)
+	music = MusicPlayer.new()
+	music.box = main.room4.box
+	add_child(music)
 	position.y = lv   # (lifted last: all of it was built from 0 - the lamps aimed there too)
 	visible = false
 
@@ -229,41 +336,6 @@ func _label(text: String, at: Vector3, yaw: float, size := 48, layers := ROOM_LA
 	return l
 
 
-# The corridor: dark grey, a strip of cool light down its ceiling; Polybius's doorway on the right (east) halfway.
-func _build_corridor() -> void:
-	var w: float = room7.COR.x
-	var h: float = room7.COR.y
-	var wall := _mat(Color(0.1, 0.1, 0.115), 0.7)
-	var floor_mat := ShaderMaterial.new()
-	floor_mat.shader = load("res://floor.gdshader") as Shader
-	floor_mat.set_shader_parameter("reflect_gain", 0.0)
-	floor_mat.set_shader_parameter("rough_gain", 0.6)
-	# (its floor a hair under the ramp's landing, which it runs under at the Tower's wall)
-	_slab(Vector3(cx - w / 2.0 - WALL, -0.2, z1 - WALL), Vector3(cx + w / 2.0 + WALL, -0.005, z0 + 0.6), floor_mat)
-	_slab(Vector3(cx - w / 2.0 - WALL, h, z1 - WALL), Vector3(cx + w / 2.0 + WALL, h + 0.2, z0 + 0.1), wall)
-	_slab(Vector3(cx - w / 2.0 - WALL, 0, z1), Vector3(cx - w / 2.0, h, z0 + 0.1), wall)   # (the left, west)
-	var e := cx + w / 2.0   # (the right, east: Polybius's doorway in it)
-	_slab(Vector3(e, 0, z1), Vector3(e + WALL, h, pz - P_DOOR.x / 2.0), wall)
-	_slab(Vector3(e, 0, pz + P_DOOR.x / 2.0), Vector3(e + WALL, h, z0 + 0.1), wall)
-	_slab(Vector3(e, P_DOOR.y, pz - P_DOOR.x / 2.0), Vector3(e + WALL, h, pz + P_DOOR.x / 2.0), wall)
-	# the end wall round the sliding door (its frame: _build_door)
-	_slab(Vector3(cx - w / 2.0, 0, z1 - WALL), Vector3(cx - DOOR.x / 2.0 - 0.15, h, z1), wall)
-	_slab(Vector3(cx + DOOR.x / 2.0 + 0.15, 0, z1 - WALL), Vector3(cx + w / 2.0, h, z1), wall)
-	_slab(Vector3(cx - DOOR.x / 2.0 - 0.15, DOOR.y + 0.15, z1 - WALL), Vector3(cx + DOOR.x / 2.0 + 0.15, h, z1), wall)
-	# the ceiling's strip: a glowing line, lamps along it
-	_slab(Vector3(cx - 0.12, h - 0.03, z1 + 0.3), Vector3(cx + 0.12, h, z0 - 0.3), _glow(Color(0.25, 0.35, 0.5), 0.5))
-	var n := 4
-	for i in n:
-		var o := OmniLight3D.new()
-		o.position = Vector3(cx, h - 0.4, lerpf(z0 - 2.5, z1 + 2.5, float(i) / (n - 1)))
-		o.light_color = Color(0.7, 0.8, 1.0)
-		o.omni_range = 6.5
-		o.omni_attenuation = 1.4
-		_lamp(o, 0.6)
-	_label("THE HOLODECK", Vector3(cx, DOOR.y + 0.4, z1 + 0.02), 0.0, 40)
-	# (ARCADE over its doorway: in neon now - arcade_set.gd)
-
-
 # The arcade's shell: black, light-tight, the doorway in its west wall - and its floor, the arcade's carpet (the room
 # inside it: arcade_set.gd; its cabinets: arcade.gd).
 func _build_arcade() -> void:
@@ -278,37 +350,39 @@ func _build_arcade() -> void:
 	_slab(Vector3(x1, 0, zs - WALL), Vector3(x1 + WALL, P_ROOM.y, zn + WALL), black)
 	# (its west wall: the corridor's east wall, the doorway in it - and above the corridor's height, more black)
 	_slab(Vector3(px0 - WALL, room7.COR.y, zs - WALL), Vector3(px0, P_ROOM.y, zn + WALL), black)
-	_slab(Vector3(px0 - WALL, 0, zs - WALL), Vector3(px0, room7.COR.y, z1), black)
 
 
-# The sliding door: a glowing frame, two leaves that part into the walls; the portals in its opening (both ways).
+# The sliding door (2026-12-19: the owner's model - corridor_set.gd door_model): its housing in the antechamber's end
+# is the dressing's; here its leaves, a second housing back to back with the first standing alone in the holodeck
+# (the same door from the other side), its leaves too - and the portals in its opening (both ways).
 func _build_door() -> void:
-	var trim := _glow(Color(0.2, 0.9, 0.45), 2.0)
-	var fw := 0.1
-	for layers in [ROOM_LAYER, HOLO_LAYER]:   # (the frame: from the corridor, and floating in the holodeck)
-		var zz: float = z1 + 0.02 if layers == ROOM_LAYER else z1 - WALL - 0.02
-		_slab(Vector3(cx - DOOR.x / 2.0 - fw, 0, zz - 0.03), Vector3(cx - DOOR.x / 2.0, DOOR.y + fw, zz + 0.03), trim, layers)
-		_slab(Vector3(cx + DOOR.x / 2.0, 0, zz - 0.03), Vector3(cx + DOOR.x / 2.0 + fw, DOOR.y + fw, zz + 0.03), trim, layers)
-		_slab(Vector3(cx - DOOR.x / 2.0 - fw, DOOR.y, zz - 0.03), Vector3(cx + DOOR.x / 2.0 + fw, DOOR.y + fw, zz + 0.03), trim, layers)
-	# (in the holodeck the door stands alone: its frame's sides and top as a slab, the opening its own)
-	var slab := _mat(Color(0.06, 0.07, 0.08), 0.5, 0.4)
-	var side := DOOR.x / 2.0 + 0.1   # (wide enough to hide the open leaves)
-	_slab(Vector3(cx - DOOR.x / 2.0 - side, 0, z1 - WALL - 0.01), Vector3(cx - DOOR.x / 2.0, DOOR.y + 0.6, z1 + 0.01), slab, HOLO_LAYER)
-	_slab(Vector3(cx + DOOR.x / 2.0, 0, z1 - WALL - 0.01), Vector3(cx + DOOR.x / 2.0 + side, DOOR.y + 0.6, z1 + 0.01), slab, HOLO_LAYER)
-	_slab(Vector3(cx - DOOR.x / 2.0, DOOR.y, z1 - WALL - 0.01), Vector3(cx + DOOR.x / 2.0, DOOR.y + 0.6, z1 + 0.01), slab, HOLO_LAYER)
-	var leaf := _mat(Color(0.32, 0.34, 0.37), 0.35, 0.6)
-	for s in [-1.0, 1.0]:
-		var m := _slab(Vector3(-DOOR.x / 4.0, 0, -0.04), Vector3(DOOR.x / 4.0, DOOR.y, 0.04), leaf, ROOM_LAYER | HOLO_LAYER)
-		m.set_meta("side", s)
-		leaves.append(m)
-		var stripe := MeshInstance3D.new()
-		var sb := BoxMesh.new()
-		sb.size = Vector3(0.04, DOOR.y * 0.8, 0.1)
-		stripe.mesh = sb
-		stripe.material_override = trim
-		stripe.position = Vector3(-s * (DOOR.x / 4.0 - 0.06), DOOR.y / 2.0, 0)
-		m.add_child(stripe)
-		stripe.layers = ROOM_LAYER | HOLO_LAYER
+	var at := Vector3(cx, dressing.DOOR_UP, z1)
+	for side in [[0.0, ROOM_LAYER], [PI, HOLO_LAYER]]:
+		var m: Node3D = dressing.door_model(self, at, side[0], side[1], true)
+		if m == null: continue
+		for mi in Look.meshes(m):
+			if not mi.visible: continue
+			mi.set_meta("side", -1.0 if str(mi.name).begins_with("leaf_l") else 1.0)
+			leaves.append(mi)
+	var holo_housing: Node3D = dressing.door_model(self, at, PI, HOLO_LAYER)
+	if leaves.is_empty():   # (no model here: plain leaves, a plain frame in the holodeck)
+		var leaf := _mat(Color(0.32, 0.34, 0.37), 0.35, 0.6)
+		for s in [-1.0, 1.0]:
+			var m := _slab(Vector3(-DOOR.x / 4.0, 0, -0.04), Vector3(DOOR.x / 4.0, DOOR.y, 0.04), leaf, ROOM_LAYER | HOLO_LAYER)
+			m.set_meta("side", s)
+			m.set_meta("plain", true)
+			leaves.append(m)
+		var slab := _mat(Color(0.06, 0.07, 0.08), 0.5, 0.4)
+		_slab(Vector3(cx - DOOR.x, 0, z1 - 0.2), Vector3(cx - DOOR.x / 2.0, DOOR.y + 0.6, z1), slab, HOLO_LAYER)
+		_slab(Vector3(cx + DOOR.x / 2.0, 0, z1 - 0.2), Vector3(cx + DOOR.x, DOOR.y + 0.6, z1), slab, HOLO_LAYER)
+		_slab(Vector3(cx - DOOR.x / 2.0, DOOR.y, z1 - 0.2), Vector3(cx + DOOR.x / 2.0, DOOR.y + 0.6, z1), slab, HOLO_LAYER)
+	# the holodeck's side of it is lit by its own lamps (nothing else in there takes light: the grid is its own)
+	if holo_housing != null:
+		for s in [-1.0, 1.0]:
+			var l := Look.spot(self, Vector3(cx + s * 2.6, 3.6, z1 - 3.4), Vector3(cx, 1.2, z1 - 0.6), Color(1.0, 0.88, 0.7), 5.0, 9.0, 40.0, HOLO_LAYER, false)
+			l.layers = HOLO_LAYER
+		var o := Look.omni(self, Vector3(cx, 1.9, z1 - 0.7), Color(1.0, 0.88, 0.7), 0.7, 3.0, HOLO_LAYER, false)
+		o.layers = HOLO_LAYER
 	_place_leaves()
 	var env: Environment = main.env.duplicate() if main.env != null else Environment.new()
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR   # (tone-mapped once, by the visitor's camera)
@@ -316,7 +390,7 @@ func _build_door() -> void:
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0, 0, 0)
 	var made := []
-	for way in [[HOLO_LAYER, 0.0, ROOM_LAYER, z1 + 0.001], [ROOM_LAYER | LAYER | 1, PI, HOLO_LAYER, z1 - WALL - 0.001]]:
+	for way in [[HOLO_LAYER | HOLO_LEAF, 0.0, ROOM_LAYER, z1 + 0.0005], [ROOM_LAYER | LAYER | 1 | 8192, PI, HOLO_LAYER, z1 - 0.0005]]:
 		var vp := SubViewport.new()
 		vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		vp.size = Vector2i(640, 360)
@@ -329,7 +403,7 @@ func _build_door() -> void:
 		var qm := QuadMesh.new()
 		qm.size = DOOR
 		quad.mesh = qm
-		quad.position = Vector3(cx, DOOR.y / 2.0, way[3])
+		quad.position = Vector3(cx, DOOR.y / 2.0, way[3])   # (in the wall's opening, behind that side's leaves)
 		quad.rotation.y = way[1]
 		var m := ShaderMaterial.new()
 		m.shader = load("res://portal.gdshader")
@@ -345,12 +419,108 @@ func _build_door() -> void:
 	out_vp = made[1][0]
 	out_cam = made[1][1]
 	out_quad = made[1][2]
+	_build_hall_door(env)
+
+
+# A box in a node's own metres.
+func _part(parent: Node3D, a: Vector3, b: Vector3, mat: Material, layers: int) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = (b - a).abs()
+	m.mesh = bm
+	m.material_override = mat
+	m.position = (a + b) / 2.0
+	m.layers = layers
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(m)
+	return m
+
+
+# THE DOOR TO THE HALL, both its faces. Each in its own frame: the plane's middle on the floor, the side one stands
+# on before it -z, the leaf hinged at +x and swinging towards one (as labyrinth.gd's does into the hall).
+func _build_hall_door(env: Environment) -> void:
+	var lab_w: float = Labyrinth.WIDE
+	var lab_h: float = Labyrinth.HIGH
+	hall_at = Vector3(0, 0, main.HALL_L / 2.0 + 0.43)     # (behind labyrinth.gd's leaf, in its brick wall's thickness)
+	holo_at = Vector3(cx - HALL_SIDE, lv, z1 - HALL_IN)
+	hall_to_holo = Transform3D(Basis(Vector3.UP, PI), Vector3(holo_at.x + hall_at.x, lv, holo_at.z + hall_at.z))
+	var brown := StandardMaterial3D.new()
+	brown.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	brown.albedo_color = Labyrinth.BROWN
+	var white := brown.duplicate() as StandardMaterial3D
+	white.albedo_color = Color(1, 1, 1)
+	var brick := ShaderMaterial.new()
+	brick.shader = load("res://brick.gdshader") as Shader
+	brick.set_shader_parameter("brick", Color(1, 1, 1))
+	brick.set_shader_parameter("mortar", Labyrinth.BROWN)
+	var lw := 0.035
+	var places := [[hall_at - Vector3(0, lv, 0), HALL_LEAF, 1, HOLO_LAYER], [holo_at - Vector3(0, lv, 0), HOLO_LEAF, HOLO_LAYER, 0]]
+	for i in 2:
+		var n := Node3D.new()
+		n.position = places[i][0]
+		add_child(n)
+		var leaf_layer: int = places[i][1]
+		var hinge := Node3D.new()
+		hinge.position = Vector3(HDOOR.x / 2.0, 0, -0.03)
+		n.add_child(hinge)
+		_part(hinge, Vector3(-HDOOR.x, 0, -0.025), Vector3(0, HDOOR.y, 0.025), brown, leaf_layer)
+		for x in [-lw / 2.0, -HDOOR.x + lw / 2.0]:
+			_part(hinge, Vector3(x - lw / 2.0, 0, -0.035), Vector3(x + lw / 2.0, HDOOR.y, 0.035), white, leaf_layer)
+		for y in [lw / 2.0, HDOOR.y - lw / 2.0, HDOOR.y * 0.55]:
+			_part(hinge, Vector3(-HDOOR.x, y - lw / 2.0, -0.035), Vector3(0, y + lw / 2.0, 0.035), white, leaf_layer)
+		_part(hinge, Vector3(-HDOOR.x + 0.155, 1.005, -0.08), Vector3(-HDOOR.x + 0.245, 1.095, 0.08), white, leaf_layer)   # the handle
+		hall_hinges.append(hinge)
+		if i == 0: hall_door = n
+		else:
+			# the holodeck's: the door's own white brick round it, the game's white lines at its edges; MAIN HALL over it
+			for sx in [-1.0, 1.0]:
+				_part(n, Vector3(sx * (HDOOR.x / 2.0 + 0.006), 0, -0.03), Vector3(sx * lab_w / 2.0, lab_h, 0.07), brick, HOLO_LAYER)   # (a hair outside the portal's picture)
+				_part(n, Vector3(sx * lab_w / 2.0 - sx * lw, 0, -0.04), Vector3(sx * lab_w / 2.0, lab_h, -0.03), white, HOLO_LAYER)
+			_part(n, Vector3(-HDOOR.x / 2.0 - 0.006, HDOOR.y + 0.006, -0.03), Vector3(HDOOR.x / 2.0 + 0.006, lab_h, 0.07), brick, HOLO_LAYER)
+			for y in [0.0, lab_h - lw]:
+				_part(n, Vector3(-lab_w / 2.0, y, -0.04), Vector3(lab_w / 2.0, y + lw, -0.03), white, HOLO_LAYER)
+			var l := Label3D.new()
+			l.text = "MAIN HALL"
+			l.font = Ui.weight(500)
+			l.font_size = 96
+			l.pixel_size = 0.16 / 96.0
+			l.modulate = Color(1, 1, 1)
+			l.shaded = false
+			l.position = Vector3(0, lab_h + 0.22, -0.03)
+			l.rotation.y = PI
+			l.layers = HOLO_LAYER
+			n.add_child(l)
+		# the other place, seen in the doorway: a second camera where the eye would be over there
+		var vp := SubViewport.new()
+		vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		vp.size = Vector2i(640, 360)
+		add_child(vp)
+		var c := Camera3D.new()
+		c.cull_mask = (HOLO_LAYER if i == 0 else 0xFFFFF & ~(HOLO_LAYER | HOLO_LEAF | HALL_LEAF | ROOM_LAYER | 8192 | 16384 | 32768))
+		c.environment = env
+		vp.add_child(c)
+		var quad := MeshInstance3D.new()
+		var qm := QuadMesh.new()
+		qm.size = HDOOR
+		quad.mesh = qm
+		quad.position = Vector3(0, HDOOR.y / 2.0, 0)
+		quad.rotation.y = PI
+		var m := ShaderMaterial.new()
+		m.shader = load("res://portal.gdshader")
+		m.set_shader_parameter("view", vp.get_texture())
+		quad.material_override = m
+		quad.visible = false
+		quad.layers = 1 if i == 0 else HOLO_LAYER
+		n.add_child(quad)
+		hall_quads.append([quad, vp, c])
+	hall_door.visible = false
 
 
 func _place_leaves() -> void:
 	for m in leaves:
 		var s: float = m.get_meta("side")
-		m.position = Vector3(cx + s * (DOOR.x / 4.0 + door_k * DOOR.x / 2.0), 0, z1 - WALL / 2.0)
+		if m.has_meta("plain"): m.position = Vector3(cx + s * (DOOR.x / 4.0 + door_k * DOOR.x / 2.0), 0, z1)
+		else: m.position.x = s * smoothstep(0.0, 1.0, door_k) * LEAF_SLIDE   # (the model's own space: the housing turned, the leaves with it)
 
 
 # The holodeck: the grid below and above, the panel a few metres in.
@@ -369,17 +539,82 @@ func _build_holodeck() -> void:
 		m.material_override = gm
 		m.position = Vector3(cx, y, z1)
 		_add(m, HOLO_LAYER)
-	var pl := panel_at - Vector3(0, lv, 0)
-	# the panel: a dark slab on a stem, facing the door; the games as rows of glowing words
-	var dark := _mat(Color(0.03, 0.04, 0.04), 0.4, 0.3)
-	var from := get_child_count()
-	_slab(pl + Vector3(-0.06, 0, -0.06), pl + Vector3(0.06, 0.9, 0.06), dark, HOLO_LAYER)
-	var face := _slab(pl + Vector3(-0.8, 0.85, -0.04), pl + Vector3(0.8, 2.15, 0.04), dark, HOLO_LAYER)
-	face.material_override = _mat(Color(0.02, 0.03, 0.025), 0.3, 0.2)
-	_label("THE HOLODECK", pl + Vector3(0, 2.0, 0.05), 0.0, 40, HOLO_LAYER, Color(0.3, 1.0, 0.5))
-	for i in GAMES.size():
-		rows.append(_label(GAMES[i][0], pl + Vector3(0, 1.75 - i * 0.18, 0.05), 0.0, 36, HOLO_LAYER, Color(0.5, 0.8, 0.6)))
-	for i in range(from, get_child_count()): panel_parts.append(get_child(i) as Node3D)
+		if y > 0.0: grid_over_mesh = m
+	# THE PANEL (holo_panel.gd): to the right of the way in, its glass facing the door and the play spot alike
+	panel = HoloPanel.new()
+	add_child(panel)
+	panel.position = panel_at - Vector3(0, lv, 0)
+	panel.setup(HOLO_LAYER)
+	panel.set_tabs([{"title": "PROGRAMS", "name": "VR PROGRAMS", "colour": HoloPanel.PEACH}, {"title": "LIGHT SYNTHS", "name": "LIGHT SYNTHESIZERS", "colour": HoloPanel.LAVENDER},
+		{"title": "THE ROOM", "name": "THE ROOM", "colour": HoloPanel.BLUE}, {"title": "MUSIC", "name": "MUSIC", "colour": HoloPanel.SALMON}])
+	panel.on_pick = _panel_pick
+	panel.on_step = _panel_step
+	panel.on_back = _panel_back
+	panel.on_close = _unfocus
+	# THE GREAT SCREEN: a lightsynth's picture, SCREEN_W across, far off before the play spot
+	screen = MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(SCREEN_W, SCREEN_W * 0.75)
+	screen.mesh = qm
+	var ssh := Shader.new()
+	ssh.code = """shader_type spatial;
+render_mode unshaded, fog_disabled;
+uniform sampler2D view : source_color, filter_linear;
+uniform float lit = 0.0;
+void fragment() {
+	vec3 c = texture(view, UV).rgb;
+	vec2 e = min(UV, 1.0 - UV);
+	ALBEDO = c * lit * smoothstep(0.0, 0.004, min(e.x, e.y));
+}
+"""
+	screen_mat = ShaderMaterial.new()
+	screen_mat.shader = ssh
+	screen.material_override = screen_mat
+	screen.position = Vector3(play_at.x, SCREEN_UP + SCREEN_W * 0.375, play_at.z - SCREEN_FAR)
+	screen.visible = false
+	_add(screen, HOLO_LAYER)
+
+
+# A lightsynth as an exhibit, made when first asked for; null: not here (note says why).
+func _synth(id: String) -> Exhibit:
+	if synths.has(id): return synths[id]
+	var e: Exhibit = null
+	var ud := _ud.path_join("room8_synth_" + id)
+	var n := 24 + synths.size()
+	match id:
+		"vlm":
+			e = Exhibit.new("vlm", _port + n, ud)
+			e.program = "lightsynth/vlm.exe"
+			e.program_args = PackedStringArray(["--winsize=1280x960", "--set=show_names=0", "--set=auto_fx=30", "--set=auto_order=random"])
+		"vlm2":
+			e = Exhibit.new("vlm2", _port + n, ud)
+			e.program = "lightsynth/vlm2.exe"
+			e.program_args = PackedStringArray(["--winsize=1280x960", "--set=auto_change=timer", "--set=auto_seconds=60", "--set=auto_order=random", "--set=beat_detect=2"])
+		"trip":
+			e = Exhibit.new("holo_tripatron", _port + n, ud)
+			e.program = "lightsynth/Trip-A-Tron/tripatron.exe"
+			e.program_args = PackedStringArray(["--program=TRIP.PRG", "--from-launcher=lightsynth", "--window-size=1280x868", "--showcase", "--trip-music=2", "--trip-lines=0.2"])
+		"cspace":
+			e = Exhibit.new("holo_colourspace", _port + n, ud)
+			e.program = "lightsynth/Trip-A-Tron/tripatron.exe"
+			e.program_args = PackedStringArray(["--program=YAK.PRG", "--from-launcher=lightsynth", "--window-size=1280x868"])
+		"psy":
+			e = Exhibit.new("psychedelia_c64_native", _port + n, ud, "1280x960", PackedStringArray(["--set=crt_psy_length=0.75", "--set=crt_psy_trails=0.85"]))
+		"neon":
+			e = Exhibit.new("holo_neon", _port + n, ud)
+			e.program = "lightsynth/neon/neon.exe"
+			e.program_args = PackedStringArray(["--fullscreen=false", "--window_width=1280", "--window_height=720", "--resolution_scale=1"])
+	if e != null: e.asleep = true
+	synths[id] = e
+	return e
+
+
+# Why a lightsynth can't run here ("": it can).
+func _synth_note(id: String) -> String:
+	var e := _synth(id)
+	if e == null: return "NOT HERE"
+	var exe: String = "retro8.exe" if e.program == "" else e.program
+	return "" if FileAccess.file_exists(Exhibit.base_dir().path_join(exe)) else "NOT BUILT"
 
 
 func _start_rescue() -> void:
@@ -404,7 +639,8 @@ func in_holodeck() -> bool:
 
 
 func _in_corridor(p: Vector3) -> bool:
-	return absf(p.x - cx) < room7.COR.x / 2.0 + 0.1 and p.z > z1 - 0.1 and p.z < z0 + 0.3
+	if p.z <= za: return absf(p.x - cx) < ANTE.x / 2.0 + 0.1 and p.z > z1 - 0.1
+	return absf(p.x - cx) < room7.COR.x / 2.0 + 0.1 and p.z < z0 + 0.3
 
 
 func _in_polybius(p: Vector3) -> bool:
@@ -433,12 +669,21 @@ func zone_at(p: Vector3) -> int:
 
 
 func allowed(p: Vector3) -> bool:
+	# the hall's front door, open: through it (the step into the holodeck: after_camera)
+	if absf(p.y) < 1.0 and hall_k > 0.8 and absf(p.x - hall_at.x) < 0.45 and p.z > hall_at.z - 1.6 and p.z < hall_at.z + 0.9: return true
 	if absf(p.y - lv) > 1.2: return false
 	var hw: float = room7.COR.x / 2.0 - 0.35
-	if absf(p.x - cx) < hw and p.z > z1 + 0.35 and p.z < z0 + 0.5: return true                       # the corridor
-	if absf(p.x - cx) < DOOR.x / 2.0 - 0.3 and absf(p.z - (z1 - WALL / 2.0)) < 0.5 and door_k > 0.8: return true   # the door
+	if absf(p.x - cx) < hw and p.z > za - 0.4 and p.z < z0 + 0.5:                                  # the gallery
+		return not (p.x > cx + 0.72 and p.z > bench.x - 0.2 and p.z < bench.y + 0.2)                  # (its bench)
+	if absf(p.x - cx) < ANTE.x / 2.0 - 0.35 and p.z <= za - 0.35 and p.z > z1 + DOOR_DEEP + 0.3: return true   # the antechamber
+	# the way through the door's housing: its recess either side, the leaves' line only with them open
+	if absf(p.x - cx) < DOOR_PASS - 0.3 and absf(p.z - z1) < DOOR_DEEP + 0.35:
+		return door_k > 0.8 or absf(p.z - z1) > 0.45
 	if p.z < z1 - 0.35 and p.z > z1 - HOLO_REACH and absf(p.x - cx) < HOLO_REACH / 2.0:           # the holodeck
-		return Vector2(p.x - panel_at.x, p.z - panel_at.z).length() > 0.45
+		if p.z > z1 - DOOR_DEEP - 0.3 and absf(p.x - cx) < 2.35: return false                        # (the housing standing in it)
+		if p.z > holo_at.z - 0.4 and absf(p.x - holo_at.x) < 1.85:                                    # (the door to the hall: through it when open)
+			return hall_k > 0.8 and absf(p.x - holo_at.x) < 0.45
+		return not (absf(p.x - panel_at.x) < 1.25 and absf(p.z - panel_at.z) < 0.4)                  # (the panel)
 	if absf(p.z - pz) < P_DOOR.x / 2.0 - 0.3 and p.x > cx + hw and p.x < px0 + 0.4: return true    # Polybius's doorway
 	if p.x > px0 + 0.35 and p.x < px0 + P_ROOM.x - 0.35 and absf(p.z - pz) < P_ROOM.z / 2.0 - 0.35:   # the arcade
 		return not arcade.blocked(p)
@@ -454,15 +699,24 @@ func haze(p: Vector3) -> float:
 	return 1.0 if absf(p.y - lv) < 1.2 and arcade.inside(p) else 0.0
 
 
+# The pad is taken: the panel focused, a cabinet played, or a program in play (not while the visitor walks round it).
 func busy() -> bool:
-	return (loaded >= 0 and not looking()) or arcade.busy()
+	return focus or arcade.busy() or (running() and not walking())
 
 
-# Paused to look round it (owner 2026-12-17: "L3 should pause the game as is and let us walk around the image and look
-# at it. Then pressing A will resume play from wherever we have set the view"): the game's own pause pressed (Start),
-# the visitor walks the holodeck - the game still draws its world from where they are; A presses it again and play
-# goes on from there (its space stays put: the head is simply somewhere else now); L3 again leaves it. Minotaur
-# Rescue VR (its view follows its ship, not the visitor) has no such pause: L3 leaves it.
+func running() -> bool:
+	return loaded >= 0 or synth >= 0
+
+
+# A PROGRAM AND THE LEFT STICK (owner 2026-12-19: "L3 pauses the game so we can walk around and view it, double L3
+# quits. The panel should always be a little way behind us also, so we could L3, walk over and either quit the game
+# there or choose a new one to load"; 2026-12-17: "L3 should pause the game as is and let us walk around the image and
+# look at it. Then pressing A will resume play from wherever we have set the view"):
+#   one click in play: a VR game's OWN pause pressed (vr_game.gd: Y for Minotaur Arcade's engine, Start for TxK) and
+#     the pad is the visitor's - the game still draws its frozen world from wherever they walk. Minotaur Rescue VR
+#     (its view follows its ship) and the lightsynths have no such pause: they run on while the visitor walks.
+#   one click walking: play goes on from where they stand (A does the same, away from the panel)
+#   two clicks within L3_TWICE: the program ended - as END PROGRAM on the panel does.
 func _vr() -> VrGame:
 	if loaded < 0: return null
 	var id: String = GAMES[loaded][1]
@@ -475,93 +729,275 @@ func looking() -> bool:
 	return g != null and g.looking
 
 
-# L3 in play: a VR game paused to look round it; Rescue left.
-func step_back() -> void:
+func walking() -> bool:
+	return looking() or walk
+
+
+func _name() -> String:
+	if loaded >= 0: return GAMES[loaded][0]
+	if synth >= 0: return SYNTHS[synth][0]
+	return ""
+
+
+func _pause() -> void:
+	var g := _vr()
+	if g != null and g.exhibit.taken > 0: g.pause_to_look()
+	else: walk = true
+
+
+func _resume() -> void:
+	var g := _vr()
+	if g != null and g.looking: g.resume()
+	walk = false
+	if focus: _unfocus()
+
+
+func _l3() -> void:
+	if focus:
+		_unfocus()
+		return
 	if arcade.busy():
 		arcade.step_back()
 		return
-	var g := _vr()
-	if g != null and g.exhibit.taken > 0: g.pause_to_look()
-	else: put_down()
+	if not running(): return
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - l3_at < L3_TWICE:
+		l3_at = -9.0
+		put_down()
+		return
+	l3_at = now
+	if walking(): _resume()
+	else: _pause()
 
 
-# L3 walking: left, if paused.
+# (main.gd: L3 / E with the pad taken; L3 walking)
+func step_back() -> void:
+	_l3()
+
+
 func left_click() -> void:
-	if looking(): put_down()
+	if inside: _l3()
 
 
-# Played: where one stands, the look one's own (the game's head).
+# Where the view is: before the panel's glass when it is focused; else the visitor's own eyes (a game's head).
 func pose(yaw: float, pitch: float) -> Array:
 	if arcade.busy(): return arcade.pose()
+	if focus:
+		return [panel_at + Vector3(0, HoloPanel.FOOT + HoloPanel.SIZE.y * 0.5 + 0.02, focus_side * FOCUS_BACK), 0.0 if focus_side > 0.0 else PI, 0.0]
 	return [main.player_pos + Vector3(0, main.EYE, 0), yaw, pitch]
 
 
-# The panel's row the view points at (-1: none): from in front of it, within reach.
-func _aim(p: Vector3, yaw: float, pitch: float) -> int:
-	if not inside: return -1
-	var eye := p + Vector3(0, main.EYE, 0)
-	var dz := eye.z - panel_at.z
-	if dz < 0.6 or dz > 4.5: return -1
-	var dir := Basis.from_euler(Vector3(pitch, yaw, 0)) * Vector3(0, 0, -1)
-	if dir.z > -0.2: return -1
-	var t := -dz / dir.z
-	var hit := eye + dir * t
-	if absf(hit.x - panel_at.x) > 0.8: return -1
-	var i := int(round((panel_at.y + 1.75 - hit.y) / 0.18))
-	return i if i >= 0 and i < GAMES.size() else -1
+# Before the panel, turned to it: which side (+1 the door's, -1 the play spot's; 0: not).
+func _before_panel(p: Vector3, yaw: float) -> float:
+	if not inside: return 0.0
+	var d := Vector2(p.x - panel_at.x, p.z - panel_at.z)
+	if absf(d.x) > 1.6 or absf(d.y) < 0.3 or absf(d.y) > 3.0: return 0.0
+	var ahead := Vector2(-sin(yaw), -cos(yaw))
+	if ahead.dot(-d.normalized()) < 0.35: return 0.0
+	return signf(d.y)
 
 
-func use(p: Vector3, yaw: float, pitch: float) -> bool:
-	if looking():
-		_vr().resume()
+func use(p: Vector3, yaw: float, _pitch: float) -> bool:
+	if not visible: return false
+	var side := _before_panel(p, yaw)
+	if side != 0.0 and not focus and (not running() or walking()):
+		_focus(side)
 		return true
-	if not visible or loaded >= 0: return false
-	if arcade.use(p): return true
-	var i := _aim(p, yaw, pitch)
-	if i < 0: return false
-	_load(i)
-	return true
+	if running() and walking():
+		_resume()
+		return true
+	if running(): return false
+	return arcade.use(p)
+
+
+func _focus(side: float) -> void:
+	focus = true
+	focus_side = side
+	main.player_pos = Vector3(panel_at.x, lv, panel_at.z + side * FOCUS_BACK)
+	main.yaw = 0.0 if side > 0.0 else PI
+	main.pitch = 0.0
+	main._begin_move(0.7)
+	var pads := Input.get_connected_joypads()
+	panel.ps = Ui.playstation(pads[0]) if not pads.is_empty() else false
+	panel.focus(true)
+	_panel_fill(true)
+
+
+func _unfocus() -> void:
+	if not focus: return
+	focus = false
+	panel.focus(false)
+	main.yaw = 0.0 if focus_side > 0.0 else PI
+	main.pitch = 0.0
+	main._begin_move(0.5)
+
+
+# To the play spot, looking down the holodeck: the slide into place.
+func _to_play() -> void:
+	if focus:
+		focus = false
+		panel.focus(false)
+	walk = false
+	main.player_pos = play_at
+	main.yaw = 0.0
+	main.pitch = 0.0
+	main._begin_move(1.6)
+
+
+# Why a game can't be loaded ("": it can).
+func _game_note(i: int) -> String:
+	var id: String = GAMES[i][1]
+	if NOT_YET.has(id): return NOT_YET[id]
+	if id == "gridrunner" and not gridrunner.ready(): return gridrunner.note
+	if round.has(id) and not round[id].ready(): return round[id].note
+	if id == "rescue" and not FileAccess.file_exists(root.path_join("build/mrvr/d3d9.dll")): return "not built (tools\\minotaur\\build_mrvr.bat)"
+	if id == "rescue" and not FileAccess.file_exists(root.path_join("Minotaur/MinotaurRescueVR/Oculus-Minorescue.exe")): return "its files aren't here (Minotaur\\MinotaurRescueVR)"
+	return ""
 
 
 func _load(i: int) -> void:
 	var id: String = GAMES[i][1]
-	if NOT_YET.has(id):
-		_say(GAMES[i][0] + ": " + NOT_YET[id])
+	var why := _game_note(i)
+	if why != "":
+		_say(GAMES[i][0] + ": " + why)
 		return
-	if id == "gridrunner" and not gridrunner.ready():
-		_say(gridrunner.note)
-		return
-	if round.has(id) and not round[id].ready():
-		_say(GAMES[i][0] + ": " + round[id].note)
-		return
-	if id == "rescue" and not FileAccess.file_exists(root.path_join("build/mrvr/d3d9.dll")):
-		_say("Minotaur Rescue VR: not built (tools\\minotaur\\build_mrvr.bat)")
-		return
-	if id == "rescue" and not FileAccess.file_exists(root.path_join("Minotaur/MinotaurRescueVR/Oculus-Minorescue.exe")):
-		_say("Minotaur Rescue VR: its files aren't here (Minotaur\\MinotaurRescueVR)")
-		return
+	put_down()
+	_to_play()
 	loaded = i
 	if id == "gridrunner":
 		gridrunner.played = true
-		gridrunner.game_space = Transform3D(Basis(Vector3.UP, main.yaw), main.player_pos + Vector3(0, GR_LIFT, 0))
-	if round.has(id):   # (its space: its head's home where the visitor's eye is now, ahead where they look)
+		gridrunner.game_space = Transform3D(Basis(Vector3.UP, 0.0), play_at + Vector3(0, GR_LIFT, 0))
+	if round.has(id):   # (its space: its head's home at the play spot's eye, ahead down the holodeck)
 		round[id].played = true
-		round[id].game_space = Transform3D(Basis(Vector3.UP, main.yaw), main.player_pos + Vector3(0, main.EYE, 0))
+		round[id].game_space = Transform3D(Basis(Vector3.UP, 0.0), play_at + Vector3(0, main.EYE, 0))
+	_panel_fill(true)
+
+
+func _load_synth(i: int) -> void:
+	var why := _synth_note(SYNTHS[i][2])
+	if why != "":
+		_say("%s: %s" % [SYNTHS[i][0], why.to_lower()])
+		return
+	put_down()
+	_to_play()
+	synth = i
+	_panel_fill(true)
 
 
 func put_down() -> void:
-	if loaded < 0: return
+	if not running(): return
 	loaded = -1
+	synth = -1
+	walk = false
 	gridrunner.played = false
 	gridrunner.looking = false
 	for g in round.values():
 		g.played = false
 		g.looking = false
+	_panel_fill(true)
 
 
 func _say(text: String) -> void:
 	note = text
 	note_until = Time.get_ticks_msec() / 1000.0 + 3.0
+
+
+# ------------------------------------------------------------------------------------------------- the panel's rows
+
+func _save_room() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("room", "grid", grid_level)
+	cfg.set_value("room", "colour", grid_colour)
+	cfg.set_value("room", "overhead", grid_over)
+	cfg.save(cfg_path)
+
+
+func _panel_fill(now := false) -> void:
+	if not now and _panel_t < 0.5: return
+	_panel_t = 0.0
+	var prog: Array = []
+	if running():
+		prog.append({"id": "resume", "text": ("RESUME  " if walking() else "RETURN TO  ") + _name().to_upper(), "mark": true})
+		prog.append({"id": "end", "text": "END PROGRAM", "mark": true})
+	for i in GAMES.size():
+		var why := _game_note(i)
+		prog.append({"id": "game%d" % i, "text": (GAMES[i][0] as String).to_upper(), "note": "RUNNING" if i == loaded else "NOT INSTALLED" if why != "" else "", "off": why != ""})
+	var syn: Array = []
+	if synth >= 0: syn.append({"id": "end", "text": "SCREEN OFF", "mark": true})
+	for i in SYNTHS.size():
+		var why := _synth_note(SYNTHS[i][2])
+		syn.append({"id": "synth%d" % i, "text": SYNTHS[i][0], "note": "ON THE SCREEN" if i == synth else why if why != "" else SYNTHS[i][1], "off": why != ""})
+	var room: Array = [
+		{"id": "grid", "text": "GRID", "value": "OFF" if grid_level == 0 else "%d%%" % int(GRID_LEVELS[grid_level] * 100.0)},
+		{"id": "colour", "text": "GRID COLOUR", "value": GRID_COLOURS[grid_colour][0]},
+		{"id": "over", "text": "GRID OVERHEAD", "value": "ON" if grid_over == 1 else "OFF"}]
+	var mus: Array = []
+	var box: Node = music.box
+	var playing: Array = music.now() if music_on else ["", -1]
+	if not box.listed: mus.append({"id": "wait", "text": "THE MUSIC BOX IS STARTING", "off": true})
+	elif album_open == "":
+		mus.append({"id": "stop", "text": "SILENCE", "note": "" if music_on else "NOW", "mark": true})
+		for a in box.albums:
+			mus.append({"id": "album:" + str(a.id), "text": str(a.title).to_upper(), "note": "PLAYING" if music_on and str(a.id) == str(playing[0]) else "%d TRACKS" % a.tracks.size()})
+	else:
+		var a: Dictionary = box.album(album_open)
+		mus.append({"id": "up", "text": "ALL ALBUMS", "mark": true})
+		if not a.is_empty():
+			for n in a.tracks.size():
+				mus.append({"id": "track:%d" % n, "text": str(a.tracks[n].title).to_upper(), "note": "PLAYING" if music_on and album_open == str(playing[0]) and n == int(playing[1]) else ""})
+	var left := "NO PROGRAM RUNNING"
+	if running(): left = "%s  -  %s" % [_name().to_upper(), "PAUSED" if looking() else "RUNNING"]
+	var right := ""
+	if music_on:
+		var t: Array = music.title(["", ""])
+		right = ("%s  -  %s" % [t[0], t[1]]).to_upper()
+	var all := [prog, syn, room, mus, left, right]
+	var h := hash(all)
+	if h == _panel_hash: return
+	_panel_hash = h
+	for i in 4: panel.set_rows(i, all[i])
+	panel.set_status(left, right)
+
+
+func _panel_pick(tab: int, id: String) -> void:
+	if id == "resume":
+		if walking(): _resume()
+		else: _unfocus()
+	elif id == "end": put_down()
+	elif id.begins_with("game"): _load(int(id.substr(4)))
+	elif id.begins_with("synth"): _load_synth(int(id.substr(5)))
+	elif id == "stop": music_on = false
+	elif id.begins_with("album:"):
+		album_open = id.substr(6)
+		panel.row[3] = 0
+		panel.top[3] = 0
+	elif id == "up":
+		var was := album_open
+		album_open = ""
+		_panel_fill(true)
+		panel.go(3, "album:" + was)
+	elif id.begins_with("track:"):
+		music.album = album_open
+		music.first = int(id.substr(6))
+		music_on = true
+	elif tab == 2: _panel_step(tab, id, 1)
+	_panel_fill(true)
+
+
+func _panel_step(_tab: int, id: String, dir: int) -> void:
+	if id == "grid": grid_level = clampi(grid_level + dir, 0, GRID_LEVELS.size() - 1)
+	elif id == "colour": grid_colour = posmod(grid_colour + dir, GRID_COLOURS.size())
+	elif id == "over": grid_over = 1 - grid_over
+	else: return
+	_save_room()
+	_panel_fill(true)
+
+
+func _panel_back(tab: int) -> bool:
+	if tab == 3 and album_open != "":
+		_panel_pick(3, "up")
+		return true
+	return false
 
 
 # ------------------------------------------------------------------------------------------------- every frame
@@ -570,14 +1006,36 @@ func update(delta: float, p: Vector3, pad: Array, zone: int, fade: float) -> voi
 	frames += 1
 	_tests()
 	var here := zone == HOLO
-	visible = here or zone == room7.REV
+	# the door to the hall: open with the visitor near either face (the hall's, once the way in is over)
+	var lab_over: bool = main.lab != null and not main.lab.active()
+	hall_near = lab_over and absf(p.y) < 1.0 and Vector2(p.x - hall_at.x, p.z - hall_at.z).length() < HALL_NEAR and p.z < hall_at.z + 1.0
+	var near_holo := inside and Vector2(p.x - holo_at.x, p.z - holo_at.z).length() < HALL_NEAR
+	hall_k = move_toward(hall_k, 1.0 if hall_near or near_holo else 0.0, delta / HALL_TIME)
+	for hinge in hall_hinges: hinge.rotation.y = -smoothstep(0.0, 1.0, hall_k) * deg_to_rad(105.0)
+	# (the way in's own corridor and leaf: put away - the eye over there looks through where they stood; every frame:
+	# main.gd shows all its children again when it shows the hall)
+	if lab_over:
+		hall_door.visible = true
+		if main.lab.visible: main.lab.visible = false
+	visible = here or zone == room7.REV or hall_near or hall_k > 0.0
+	dressing.visible = here or zone == room7.REV
 	# the door: open with the visitor near (either side), or inside
-	var near := Vector2(p.x - cx, p.z - (z1 - WALL / 2.0)).length() < DOOR_NEAR
-	door_k = move_toward(door_k, 1.0 if visible and (near or inside) else 0.0, delta / DOOR_TIME)
+	var near := Vector2(p.x - cx, p.z - z1).length() < DOOR_NEAR
+	door_k = move_toward(door_k, 1.0 if dressing.visible and (near or inside) else 0.0, delta / DOOR_TIME)
 	_place_leaves()
-	_portals()
 	arcade.update(delta, p, pad, here)
-	if loaded >= 0 and not inside: put_down()   # (walked out while paused: the game ends)
+	cor_k = move_toward(cor_k, 1.0 if visible else 0.0, delta / 1.5)
+	dressing.steady = main.tries.has("corsteady")
+	dressing.update(delta, dressing.visible and (not inside or door_k > 0.0), cor_k)
+	if running() and not inside: put_down()   # (walked out with one running: it ends)
+	if focus and not inside: _unfocus()
+	# the panel: its rows kept up; focused, the pad is its
+	_panel_t += delta
+	if inside: _panel_fill()
+	if focus: panel.step(delta, int(pad[0]), pad[1])
+	at_panel = _before_panel(p, main.yaw) if not focus and (not running() or walking()) else 0.0
+	# (a program's pad: the visitor's in play - not while the panel has it, nor while they walk)
+	if focus or walk: pad = [0, [0, 0, 0, 0, 0, 0]]
 	# the games: one at a time, on while loaded
 	var gr_on: bool = loaded >= 0 and GAMES[loaded][1] == "gridrunner" and inside
 	gridrunner.update(delta, gr_on, pad)
@@ -607,32 +1065,49 @@ func update(delta: float, p: Vector3, pad: Array, zone: int, fade: float) -> voi
 	rescue_mat.set_shader_parameter("lit", rescue_lit)
 	rescue_vol.visible = rescue_lit > 0.0
 	if rescue_vol.visible: rescue_vol.position = main.camera.global_position - Vector3(0, lv, 0)
-	# the grid dims under a game
+	_synth_step(delta, pad)
+	# the grid: the room's level and colour (the panel's THE ROOM); it dims under a game; none overhead before the screen
 	var g := 1.0 - maxf(rescue_lit, maxf(gridrunner.lit, round_lit) * 0.97)   # (a game in play: the grid a hint, 3%)
-	for i in grid_mats.size(): grid_mats[i].set_shader_parameter("lit", g * (1.0 if i == 0 else 0.45))
-	if loaded >= 0 and not inside: put_down()
-	for n in panel_parts: n.visible = loaded < 0
-	aimed = _aim(p, main.yaw, main.pitch) if loaded < 0 else -1
-	for i in rows.size():
-		rows[i].modulate = Color(1.0, 1.0, 0.6) if i == aimed else (Color(0.3, 0.45, 0.35) if NOT_YET.has(GAMES[i][1]) else Color(0.5, 0.8, 0.6))
+	g *= GRID_LEVELS[grid_level]
+	for i in grid_mats.size():
+		grid_mats[i].set_shader_parameter("lit", g * (0.45 * (1.0 - screen_lit) if i == 1 else 1.0))
+		grid_mats[i].set_shader_parameter("colour", GRID_COLOURS[grid_colour][1])
+	grid_over_mesh.visible = grid_over == 1 and screen_lit < 0.99
+	# the music (the panel's MUSIC): heard in the holodeck
+	music.step(delta, 1.0 if music_on and inside else 0.0)
 	_prompt()
 
 
-# Inside (the eye past the door's line), only the holodeck; outside, never it - but through the open door.
+# After main.gd has put the eye where it is this frame (2026-12-19: this ran before, on last frame's eye - walking out
+# of the holodeck, one frame was drawn from the corridor with the holodeck's layers, or with every layer at once).
+func after_camera(_delta: float) -> void:
+	_hall_step()
+	_portals()
+	_hall_show()
+
+
+# Inside (the eye past the door's line), only the holodeck; outside, never it - but through the open door. The line
+# is crossed BAND early, the way the eye is going: within the camera's near plane the portal's picture is cut.
 func _portals() -> void:
 	var cam: Camera3D = main.camera
 	var c := cam.global_position
-	var now := visible and c.z < z1 - WALL / 2.0 and absf(c.x - cx) < HOLO_REACH + 10.0 and c.y > lv - 1.5
+	var line := z1
+	if c.z - cam_z_was > 0.0005: line = z1 - BAND        # (going out)
+	elif c.z - cam_z_was < -0.0005: line = z1 + BAND     # (going in)
+	elif inside: line = z1 + BAND                         # (still: as it is)
+	else: line = z1 - BAND
+	cam_z_was = c.z
+	var up_here := c.y > lv - 1.5
+	var now := visible and c.z < line and absf(c.x - cx) < HOLO_REACH + 10.0 and up_here
 	if now != inside:
 		inside = now
-		if inside:
-			saved_mask = cam.cull_mask
-		elif saved_mask >= 0:
-			cam.cull_mask = saved_mask
-			main.room6.cam_mode = -1   # (room6.gd sets the mask afresh)
-	if inside: cam.cull_mask = HOLO_LAYER
+		if not inside:   # (out: the corridor's layers - room6.gd's, set here for THIS frame; the hall's are main's own)
+			var r6: Node = main.room6
+			cam.cull_mask = (r6.CAT_LAYER | 8192) if up_here else (r6.full_mask if r6.full_mask >= 0 else 0xFFFFF)
+			r6.cam_mode = -1
+	if inside: cam.cull_mask = HOLO_LAYER | HOLO_LEAF
 	else: cam.cull_mask &= ~HOLO_LAYER
-	var show_in := not inside and visible and door_k > 0.0
+	var show_in := not inside and dressing.visible and door_k > 0.0
 	var show_out := inside and door_k > 0.0
 	in_quad.visible = show_in
 	out_quad.visible = show_out
@@ -650,26 +1125,117 @@ func _portals() -> void:
 		pc.far = cam.far
 
 
+# The door to the hall: the step through it, either way - the eye BAND before its plane and going on.
+func _hall_step() -> void:
+	var cam: Camera3D = main.camera
+	var c := cam.global_position
+	var at := holo_at if inside else hall_at
+	var d := at.z - c.z                                   # (before the plane)
+	var mine: bool = inside or hall_near
+	if mine and hall_k > 0.5 and absf(c.x - at.x) < HDOOR.x / 2.0 and c.y - at.y < HDOOR.y + 0.3 and d < BAND and hall_d_was >= BAND and d > -0.5 and not busy():
+		main.portal_to(hall_to_holo.affine_inverse() if inside else hall_to_holo)
+		visible = true
+		hall_d_was = -BAND
+		cam_z_was = cam.global_position.z
+		main.zone_also = HOLO if inside else 0
+		print("room 8: through the door to %s" % ("the hall" if inside else "the holodeck"))
+		return
+	hall_d_was = d if mine else 9.0
+
+
+# ... and what is seen through it: the other place from where the eye would be there; that part of the museum kept
+# awake (its lamps, its sound) while the door is open.
+func _hall_show() -> void:
+	var cam: Camera3D = main.camera
+	var in_hall: bool = not inside and cam.global_position.y < lv - 1.5
+	var open := hall_k > 0.0
+	main.zone_also = (0 if inside else HOLO) if open and (inside or in_hall) else -1
+	var size := Vector2i(main.get_viewport().get_visible_rect().size)
+	for i in 2:
+		var on: bool = open and (in_hall if i == 0 else inside)
+		var quad: MeshInstance3D = hall_quads[i][0]
+		var vp: SubViewport = hall_quads[i][1]
+		var pc: Camera3D = hall_quads[i][2]
+		quad.visible = on
+		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+		if not on: continue
+		if vp.size != size: vp.size = size
+		pc.global_transform = (hall_to_holo if i == 0 else hall_to_holo.affine_inverse()) * cam.global_transform
+		pc.fov = cam.fov
+		pc.near = cam.near
+		pc.far = cam.far
+
+
 func _prompt() -> void:
 	prompt = ""
 	if Time.get_ticks_msec() / 1000.0 < note_until:
 		prompt = note
 		return
 	prompt = arcade.prompt(main.player_pos)
-	if prompt != "": return
-	if loaded >= 0:
-		var id: String = GAMES[loaded][1]
-		var starting: bool = (id == "gridrunner" and gridrunner.exhibit.taken <= 0) or (id == "rescue" and rescue.taken <= 0) or (round.has(id) and round[id].exhibit.taken <= 0)
-		if looking():
-			prompt = GAMES[loaded][0] + ": paused - walk round it      A (E): play on from here      Click the left stick: leave it"
-		elif _vr() != null and not starting:
-			prompt = GAMES[loaded][0] + "      Click the left stick (E): pause, to walk round it"
-		else:
-			prompt = GAMES[loaded][0] + (": starting..." if starting else "") + "      Click the left stick (E): leave it"
+	if prompt != "" or focus: return
+	if at_panel != 0.0:
+		prompt = "The holodeck's panel      A (E, or a click): use it"
 		return
-	if aimed >= 0:
-		var id: String = GAMES[aimed][1]
-		prompt = GAMES[aimed][0] + "      " + (NOT_YET[id] if NOT_YET.has(id) else "A (E, or a click): load it")
+	if not running(): return
+	var name := _name()
+	var id: String = GAMES[loaded][1] if loaded >= 0 else ""
+	var starting: bool = (id == "gridrunner" and gridrunner.exhibit.taken <= 0) or (id == "rescue" and rescue.taken <= 0) or (round.has(id) and round[id].exhibit.taken <= 0)
+	if synth >= 0: starting = screen_lit <= 0.0
+	if walking():
+		prompt = name + (": paused" if looking() else "") + "      A (E), or a click of the left stick: play on from here      Two clicks: end it      The panel: behind the play spot"
+	else:
+		prompt = name + (": starting..." if starting else "") + "      Click the left stick (E): %s      Two clicks: end it" % ("pause, to walk round it" if _vr() != null else "walk about")
+
+
+# THE LIGHTSYNTH ON THE GREAT SCREEN: the one picked awake, the others asleep; its picture on the screen (the screen
+# its picture's shape); the pad its while the visitor is at the play spot - walking, the two that draw only when
+# played (Psychedelia, Colourspace) are played for them: the stick round a slow figure, fire held.
+var _synth_t := 0.0
+
+func _synth_step(delta: float, pad: Array) -> void:
+	_synth_t += delta
+	var cur: Exhibit = null
+	if synth >= 0 and inside: cur = _synth(SYNTHS[synth][2])
+	for e in synths.values():
+		if e != null and e != cur and not e.asleep: e.sleep()
+	var have := false
+	if cur != null:
+		if cur.asleep: cur.wake()
+		cur.poll()
+		cur.lost = false
+		var mine := not walk and not focus
+		var buttons := int(pad[0]) & ~(1 << 7)
+		var axes: Array = pad[1]
+		var id: String = SYNTHS[synth][2]
+		if not mine and (id == "psy" or id == "cspace"):
+			buttons = 1
+			axes = [int(26000.0 * sin(_synth_t * 0.83)), int(26000.0 * sin(_synth_t * 1.31 + 0.7)), 0, 0, 0, 0]
+		cur.send_tick(buttons, axes, true, maxf(60.0, DisplayServer.screen_get_refresh_rate()))
+		cur.take(mine)
+		if cur.taken > 0 and cur.pic_w > 0:
+			have = true
+			screen_mat.set_shader_parameter("view", cur.picture)
+			var hgt := SCREEN_W * float(cur.pic_h) / float(cur.pic_w)
+			var qm := screen.mesh as QuadMesh
+			if absf(qm.size.y - hgt) > 0.01:
+				qm.size = Vector2(SCREEN_W, hgt)
+				screen.position.y = SCREEN_UP + hgt / 2.0
+	screen_lit = move_toward(screen_lit, 1.0 if have else 0.0, delta / 1.5)
+	screen_mat.set_shader_parameter("lit", screen_lit)
+	screen.visible = screen_lit > 0.0
+	var floor_mat := grid_mats[0]
+	floor_mat.set_shader_parameter("mirror_lit", screen_lit)
+	if cur != null and have:
+		var size: Vector2 = (screen.mesh as QuadMesh).size
+		floor_mat.set_shader_parameter("mirror", cur.picture)
+		floor_mat.set_shader_parameter("mirror_rect", Vector4(screen.position.x - size.x / 2.0, lv + SCREEN_UP, size.x, size.y))
+		floor_mat.set_shader_parameter("mirror_z", screen.position.z)
+
+
+func _seq_save(n: int) -> void:
+	await RenderingServer.frame_post_draw
+	main.get_viewport().get_texture().get_image().save_png(_ud.path_join("seq/%04d.png" % n))
+	print("seq %d: door %.2f hall door %.2f inside %s zone %d eye %s mask %x" % [n, door_k, hall_k, inside, main.zone, main.camera.global_position, main.camera.cull_mask])
 
 
 func _tests() -> void:
@@ -702,11 +1268,11 @@ func _tests() -> void:
 	if main.tries.has("arcbright"): arcade.dressing.bright = 4.0   # (tests: the room's lamps x4 - to see what is there)
 	arcade.dressing.steady = main.tries.has("arcsteady")           # (tests: no flicker)
 	if main.tries.has("holopause"):   # (tests: a game loaded at 400, paused at 2600, walked to one side, resumed at 3600)
-		if frames == 2600: step_back()
+		if frames == 2600: _pause()
 		if frames > 2600 and frames < 3000:
 			main.player_pos += Vector3(0.006, 0, 0.004)
 			main.yaw -= 0.0016
-		if frames == 3600: use(main.player_pos, main.yaw, main.pitch)
+		if frames == 3600: _resume()
 		if frames in [2500, 3100, 3500, 4000]:
 			print("holodeck: frame %d  looking %s  at %s" % [frames, looking(), main.player_pos])
 			if _vr() != null and _vr().exhibit.picture != null:   # (the game's own eye)
@@ -718,15 +1284,85 @@ func _tests() -> void:
 	if main.tries.has("holoback") and frames == 200:   # (tests: in the holodeck, looking back at the door)
 		main.player_pos = Vector3(cx + 2.5, lv, z1 - 7.0)
 		main.yaw = main._yaw_to(main.player_pos, Vector3(cx, 0, z1))
+	# (tests: corlookN - the corridor looked at, from a place across from its middle and north of the landing's door, a
+	# turn and a tilt: 0 from the landing's door, 1 the video wall, 2 the arcade's doorway, 3 the antechamber and the
+	# door, 4 back from the door, 5 the door from close, it open)
+	var cor_looks := [[0.0, 0.2, 0.0, -0.03], [1.05, 5.6, 1.15, 0.0], [-0.95, 2.9, -0.62, -0.1], [0.0, 9.9, 0.0, 0.02], [0.3, 12.6, PI, -0.02], [0.4, 12.2, -0.1, 0.0]]
+	for n in cor_looks.size():
+		if main.tries.has("corlook%d" % n) and frames >= 30 and frames < 4000:
+			main.player_pos = Vector3(cx + cor_looks[n][0], lv, z0 - cor_looks[n][1])
+			main.yaw = cor_looks[n][2]
+			main.pitch = cor_looks[n][3]
+	# (tests: fwd_A_B - walked forward 2 m/s from frame A to B; halldoor - in the hall before its front door;
+	# holohall - in the holodeck before the door to the hall; holoexit - in the holodeck before the way out)
+	if main.tries.has("halldoor") and frames == 60:
+		main.player_pos = Vector3(hall_at.x + 0.2, 0, hall_at.z - 3.0)
+		main.yaw = PI
+		main.pitch = 0.0
+	if main.tries.has("holohall") and frames == 60:
+		main.player_pos = Vector3(holo_at.x + 0.2, lv, holo_at.z - 3.0)
+		main.yaw = PI
+		main.pitch = 0.0
+	if main.tries.has("holoexit") and frames == 60:
+		main.player_pos = Vector3(cx + 0.2, lv, z1 - 3.0)
+		main.yaw = PI
+		main.pitch = 0.0
+	for t in main.tries:
+		if str(t).begins_with("fwd_"):
+			var v := str(t).split("_")
+			if frames >= int(v[1]) and frames <= int(v[2]):
+				var to: Vector3 = main.player_pos + Vector3(-sin(main.yaw), 0, -cos(main.yaw)) * 2.0 / 120.0
+				if main._allowed(to): main.player_pos = to
+	# (tests: seq_A_B_N - the picture saved every N frames from A to B: userdata\seq\NNNN.png)
+	for t in main.tries:
+		if str(t).begins_with("seq_"):
+			var v := str(t).split("_")
+			if frames >= int(v[1]) and frames <= int(v[2]) and (frames - int(v[1])) % int(v[3]) == 0:
+				DirAccess.make_dir_recursive_absolute(_ud.path_join("seq"))
+				_seq_save.call_deferred(frames)
+	# (tests: corat_X_Z_YAW_PITCH - stood X east of the middle line and Z north of the landing's door, turned YAW and
+	# tilted PITCH degrees; m for minus: corat_m0.9_5.5_m90_m10)
+	for t in main.tries:
+		if str(t).begins_with("corat_") and frames >= 30:
+			var v := str(t).replace("m", "-").split("_")
+			main.player_pos = Vector3(cx + float(v[1]), lv, z0 - float(v[2]))
+			main.yaw = deg_to_rad(float(v[3]))
+			main.pitch = deg_to_rad(float(v[4]))
 	if main.tries.has("doorlook") and frames == 200:   # (tests: in the corridor before the door, it open)
 		main.player_pos = Vector3(cx - 0.5, lv, z1 + 2.6)
 		main.yaw = 0.0
+	# (tests: holopanelN - the panel focused at 200 on its section N, from the door's side; holopanelback: from the
+	# play spot's side; holodown: the cursor stepped down every 40 frames from 260; holosynthN - lightsynth N on the
+	# great screen at 300; holowalk - a click of the left stick at 1500, then walked back and turned to the panel;
+	# holoquit - two clicks at 1700 and 1710; holomusic - the first album's second track at 300)
+	for n in 4:
+		if main.tries.has("holopanel%d" % n) and frames == 200:
+			_focus(-1.0 if main.tries.has("holopanelback") else 1.0)
+			panel.tab = n
+			panel.redraw()
+	if main.tries.has("holodown") and focus and frames >= 260 and frames % 40 == 0: panel._move(HoloPanel.DOWN)
+	for n in SYNTHS.size():
+		if main.tries.has("holosynth%d" % n) and frames == 300:
+			_load_synth(n)
+			print("holodeck: lightsynth %d at frame %d (%s)" % [synth, frames, note])
+		if main.tries.has("holosynth%d" % n) and frames > 300 and frames % 300 == 0 and synth >= 0:
+			var e := _synth(SYNTHS[synth][2])
+			print("holodeck: frame %d  %s  %s, %d pictures %d x %d  screen %.2f" % [frames, SYNTHS[synth][0], "linked" if e.connected else "starting", e.taken, e.pic_w, e.pic_h, screen_lit])
+	if main.tries.has("holowalk"):
+		if frames == 1500: _l3()
+		if frames > 1500 and frames < 1700 and walking():
+			main.player_pos = play_at.lerp(Vector3(panel_at.x - 0.3, lv, panel_at.z - 2.3), minf(1.0, (frames - 1500) / 150.0))
+			main.yaw = lerp_angle(0.0, PI * 0.93, minf(1.0, (frames - 1500) / 150.0))
+		if frames in [1499, 1720]: print("holodeck: frame %d  running %s  walking %s  looking %s  at the panel %.0f" % [frames, running(), walking(), looking(), at_panel])
+	if main.tries.has("holoquit") and frames in [1700, 1710]: _l3()
+	if main.tries.has("holoquit") and frames == 1760: print("holodeck: frame 1760  running %s  loaded %d" % [running(), loaded])
+	if main.tries.has("holomusic") and frames == 300 and music.box.listed and not music.box.albums.is_empty():
+		music.album = str(music.box.albums[0].id)
+		music.first = 1
+		music_on = true
 	for t in main.tries:
 		var s := str(t)
 		if s.begins_with("holo") and s.length() == 5 and frames == 400:
-			main.player_pos = panel_at + Vector3(0, 0, 2.2)
-			main.yaw = 0.0
-			main.pitch = 0.0
 			_load(int(s.substr(4)))
 			print("holodeck: loaded %d at frame %d (%s)" % [loaded, frames, prompt])
 		if s.begins_with("holo") and s.length() == 5 and frames > 400 and frames % 600 == 0:
@@ -736,13 +1372,16 @@ func _tests() -> void:
 func close() -> void:
 	arcade.close()
 	gridrunner.close()
+	music.close()
+	for e in synths.values():
+		if e != null: e.close()
 	for g in round.values(): g.close()
 	rescue.close()
 
 
 func state_text() -> String:
 	return "room 8: door %.2f  %s  loaded %s   %s   Rescue %s" % [door_k, "INSIDE" if inside else "outside",
-		"-" if loaded < 0 else GAMES[loaded][0], gridrunner.state_text() + "   " + _round_text(), "off" if rescue.asleep else "%d pictures" % rescue.taken] + "\n" + arcade.state_text()
+		("-" if loaded < 0 else GAMES[loaded][0]) + ("  synth %s" % SYNTHS[synth][0] if synth >= 0 else "") + ("  PANEL" if focus else "") + ("  walking" if walking() else ""), gridrunner.state_text() + "   " + _round_text(), "off" if rescue.asleep else "%d pictures" % rescue.taken] + "\n" + arcade.state_text()
 
 
 func _round_text() -> String:

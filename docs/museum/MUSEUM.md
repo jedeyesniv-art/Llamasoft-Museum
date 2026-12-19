@@ -2106,9 +2106,50 @@ Explorer pop up over the museum")
   Scripted (--x=warp21,goat): Goat Up picked by itself, the tower in its column, 2,862 pictures in 30 s, the museum
   8.3 ms a frame (median). The pad itself: the owner's.
 
-## 12. THE CORRIDOR AND THE ARCADE (room8.gd, arcade.gd, arcade_set.gd)
+## 12. THE CORRIDOR AND THE ARCADE (room8.gd, corridor_set.gd, arcade.gd, arcade_set.gd)
 
 ### Now
+- THE CORRIDOR, A GALLERY (2026-12-19; owner: "classy and complete feeling ... the Neon Rev video wall we lost ...
+  The door to the arcade can feel messy as its vibe spills out a little ... At the Holodeck end I downloaded this
+  door"). BUILT, FOR THE OWNER TO WALK - seen in scripted pictures only, no pad yet.
+  - corridor_set.gd (`room8.dressing`, built from 0 as a child of room8) is the look; room8.gd keeps where one can
+    walk. Its own render bit COR (1 << 15) for decals and the lamps without shadows.
+  - THE GALLERY (landing's door to the antechamber): timber floor, a carpet runner with brass inlays, cloth walls over
+    a timber dado with a brass cap, a dark ceiling with a lit raft, four shadowed downlights, a bench with a cushion
+    (blocked in allowed()).
+  - THE VIDEO WALL on the west wall: Museum\loops\neonrev_25.ogv three times across, mirrored tile to tile, in a
+    black frame; its light track (neonrev_25.light.json) colours six wash lamps; a brass caption. Without the film:
+    stand-in bands. It plays while the corridor is seen (through the holodeck's open door too).
+  - THE ARCADE'S SPILL round its doorway: a peeling frame, wear / stains / gum / a leak / hazard tape as decals, a
+    rubbish bag, a can, cardboard, the nearest downlight failing, pink and orange from the arcade's neon.
+    (`--x=corsteady` holds the flicker for pictures.) Dropped: the graffiti and grime decals (they read wrong).
+  - THE ANTECHAMBER (ANTE_L 3.6 m, wider: ANTE): rubber tile floor, metal panel walls, steel ribs with cool strips,
+    and THE DOOR: Museum\models\holodeck_door.glb, made by tools/museum/holodeck_door.py (Blender) from the owner's
+    download (kept as Museum\models\src\scifi-door.glb; "Scifi-door" by Icefyre24, CC BY 4.0, in res/credits.txt):
+    a housing and two leaves that slide (LEAF_SLIDE), our surfaces by material name, HOLODECK on its brow, DOOR_SCALE
+    1.15 (the way through 0.98 m a side, 2.25 m high). A second housing stands in the holodeck round the same doorway.
+  - THE OWNER'S FIRST WALK (2026-12-19), fixed the same day - seen in scripted pictures, no pad since:
+    - faces in one plane at the doors: the arcade's doorway had two frames (this file's and arcade_set.gd's) - ours
+      now stands before the other and a hair inside it; the gallery's ceiling met the Tower's lintel and the
+      antechamber's returns in their planes (it stops short of both now, the cloth starts after the returns); the end
+      wall is 12 mm behind the housing's back; the door's model stands DOOR_UP (10 mm) over the floors (its sill was
+      in the holodeck's grid).
+    - the hazard tape on the floor: gone. The video wall: the film ONCE, in the wall's middle (TILES 1).
+    - the door's leaves went wholly into the jambs in 0.7 s: a lip of each stays in the doorway now (LEAF_SLIDE
+      0.75, DOOR_PASS 0.88), a second, eased. They are drawn only in the doorway (corridor_set.gd LEAF_SHADER: cut by
+      world x) - open, they showed beside the housing that stands free in the holodeck.
+    - the antechamber and the door are TNG's matte beige: nothing metal - cloth-panel walls, beige housing, taupe
+      ribs and jambs, a warm grey carpet, warm light, an amber panel light. (fabric_panel is used now; metal_panels,
+      metal_plate, metal_dark, rubber_tiles are not.)
+    - THE FLASH walking out of the holodeck: room8's portals ran BEFORE main.gd placed the camera (a frame late), and
+      on the way out the camera got a saved mask. Now main.gd calls room8.after_camera() after _place_camera; the
+      line is crossed BAND (0.13 m) early the way the eye is going (the camera's near plane is 0.1); out, the mask is
+      room6's CAT_LAYER + the Tower's bit at once. Checked frame by frame (`holoexit,fwd_300_520,seq_440_500_1`).
+  - New surfaces (tools/museum/get_materials.py): metal_brushed, metal_panels, metal_plate, rubber_tiles, metal_dark,
+    fabric_panel.
+  - Tests: `--x=nointro,warp22,corlookN` (0 from the landing's door, 1 the video wall, 2 the arcade's doorway, 3 the
+    antechamber and door, 4 back from the door, 5 the door close and open). OPEN: the owner's walk; whether the
+    spill is messy enough / too much; the door's speed and sound (it has none of its own).
 - THE ARCADE, RUN DOWN (2026-12-19; owner: "a realistic, run down arcade ... dingy and old but like it was once
   shining neon and exciting. Now there is rubbish and dirty old machines. A few still work, and tucked out of the way
   is a mysterious Polybius machine with a dubious old bloodstain ... an Atari decal for the wall ... Go all out").
@@ -2258,9 +2299,56 @@ Explorer pop up over the museum")
 ## 13. THE HOLODECK (room8.gd, vr_game.gd)
 
 ### Now
-- As it was, at the corridor's end, now 5 m up with it (2026-12-18); its games keep the old by-place-on-the-screen
-  picture (reprojection is Goat Up's alone so far). Tests: --x=warp23, holoN, holopause. Seen 2026-12-18: the grid
-  and the panel. NOT TRIED since the move: a game loaded.
+- THE PANEL AND THE GREAT SCREEN (2026-12-19; owner: "rework the selection panel to have a sci-fi aesthetic ...
+  sleek and Star Trek Next Generation influenced ... select our games here and also options for the room like grid
+  opacity (down to all the way off), our music player, the ability to run any lightsynth in here on a massive screen
+  ... we slide into place to play it. L3 pauses the game so we can walk around and view it, double L3 quits. The
+  panel should always be a little way behind us"). BUILT - seen in scripted runs and pictures only, NO PAD YET.
+  - holo_panel.gd: a two-faced glass panel (a SubViewport drawn by its own Control: elbows, bars, the sections down
+    the left, rows as pills, values at the right, a status line, pad hints from ui.gd), drawn over the games'
+    pictures. It knows nothing of the room: room8.gd fills its rows (_panel_fill) and takes its picks (_panel_pick,
+    _panel_step, _panel_back).
+  - It stands PANEL_SIDE 1.5 m right of the way in, PANEL_IN beyond the door; THE PLAY SPOT is on the middle line
+    PLAY_IN 3 m further on, looking down the holodeck - so the panel is behind and to the right of play.
+  - FOCUS: A / E / a click before either face (within 3 m, turned to it; with nothing running, or while walking):
+    the view eases to the glass, the pad is the panel's - d-pad or stick to choose, left / right to change a value
+    (else the next section), LB / RB sections, A select, B / L3 / E step back.
+  - SECTIONS: PROGRAMS (RESUME / END PROGRAM while one runs; the four VR games; a game that can't run says NOT
+    INSTALLED), LIGHT SYNTHS (the VLM, VLM-2, Trip-A-Tron, Colourspace, Psychedelia, Neon; SCREEN OFF), THE ROOM
+    (grid 100 / 75 / 50 / 25 / OFF, its colour of four, the grid overhead on / off - kept in userdata\holodeck.cfg),
+    MUSIC (the music box's albums, then tracks; SILENCE; heard while in the holodeck).
+  - A PICK: the running one ended, the visitor slid to the play spot (1.6 s), the program started there.
+  - THE LEFT STICK (_l3): one click in play = a VR game's own pause and the pad is the visitor's (Minotaur Rescue VR
+    and the lightsynths have no such pause: they run on while one walks); one click walking (or A away from the
+    panel) = play on from there; two clicks within 0.45 s = ended. Walking out of the door ends it too.
+  - THE GREAT SCREEN: 150 m across (its picture's shape), 100 m before the play spot, its foot 2.5 m up, mirrored in
+    the floor's grid shader; the grid overhead goes while it is lit. One lightsynth exhibit awake at a time (made
+    when first picked; ports room8's +24 on). At the play spot the pad is the synth's; walking, Psychedelia and
+    Colourspace are played for the visitor (a slow figure, fire held).
+  - THE DOOR TO THE HALL (owner 2026-12-19: "a door portal that leads back to the first main hall ... the front door
+    that 3d Laby leads from ... going into the door from the first hall brings us into the holodeck too"): 3D
+    Labyrinth's brown door in its white brick, MAIN HALL over it, stands in the holodeck HALL_SIDE 5 m left of the
+    way in; the hall's front door (under its EXIT sign) is its other face. Either opens (swings towards one) within
+    HALL_NEAR 3.6 m; each shows the other place through it (a second camera where the eye would be over there:
+    hall_to_holo, a half turn); the step is at once, BAND before the plane (main.portal_to), the view carried.
+    While it is open the other part is kept awake (main.zone_also: its lamps, its sound; the hall not hidden).
+    Once the way in is over, labyrinth.gd's corridor and leaf are hidden (room8's leaf stands in its place): the
+    camera over there looks from where they stood. The leaves are on their own layers (HALL_LEAF, HOLO_LEAF) so
+    neither is seen through the portal. Seen frame by frame both ways (`halldoor,fwd_300_560,seq_...`;
+    `warp23,holohall,fwd_300_520,seq_...`): continuous. Frames: 8.3 ms median everywhere; from the holodeck with the
+    door open (the hall drawn a second time) 95% 9.6 ms, 99% 12.4. NOT TRIED: with a pad; with a program running
+    (the step is refused while the pad is a program's); the way in walked for real, then the door.
+  - Tests (`--x=nointro,warp23,...`): halldoor (no warp), holohall, holoexit, fwd_A_B (walked forward), seq_A_B_N
+    (frames saved to userdata\seq - slow: each is a full picture read back), corat_X_Z_YAW_PITCH, holopanelN (focused on section N; + holopanelback from the play side; +
+    holodown steps the cursor), holosynthN, holoN (a game through the new load), holowalk (a click at 1500, walked
+    back to the panel), holoquit (two clicks at 1700 / 1710), holomusic, holopause, holoback.
+  - SEEN 2026-12-19: the panel's four sections; all six lightsynths linked with pictures on the screen (Neon
+    1280 x 720, Trip-A-Tron / Colourspace 1280 x 868, the rest 1280 x 960); Gridrunner VR, Moose Life and Minotaur
+    Rescue loaded through the panel's path; Gridrunner paused, walked back, the panel offering RESUME / END PROGRAM;
+    two clicks ending Moose Life; nothing left running.
+  - NOT TRIED: any of it with a pad (the focus, the slide, the click timing); TxK through the new path; the music
+    heard; a lightsynth played from the pad; the sound of a lightsynth (Neon, Trip-A-Tron) in the room; frame rate
+    with a synth on the screen. Its games keep the by-place-on-the-screen picture (reprojection is Goat Up's alone).
 
 ### History (the entries as they were written, in the old file's order; #### = the section they came from)
 #### Now, as it stood before the back half was rebuilt (2026-12-18)

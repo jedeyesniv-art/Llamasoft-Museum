@@ -116,6 +116,8 @@ Each machine here runs either the game's own code on our own small machine (the 
   Playblast, "Arcade Machine" by Bruno Macena (repainted by us as Akka Arrh's, its controls replaced), "Pong Arcade
   Cabin" by Batuhan13, "Defender Arcade" and "Asteroids Arcade" by Delinx, "Rusty Japanese Arcade" by Toni Garcia
   Vilche.
+- The holodeck's door in the museum: "Scifi-door" by Icefyre24 (Sketchfab), Creative Commons Attribution 4.0, cut
+  into a housing and two leaves, scaled and given our surfaces.
 - The museum's walls, floors and cloth: CC0 surface textures and decals from ambientCG (ambientcg.com) and Poly
   Haven (polyhaven.com); its furniture and props: CC0 models from Poly Haven.
 - The Atari mark painted on the museum's arcade wall is Atari's (George Opperman's design, 1972), drawn from the
