@@ -90,6 +90,11 @@ var east := 0.0                     # the room: its east wall's x, its middle's 
 var mid_z := 0.0
 var middle := Vector3.ZERO          # ... and the Panopticon's place
 var cippy_mat: ShaderMaterial
+var cippy_tex: ImageTexture         # (for the floor's mirror, main.gd: his picture, his middle, the way out to him, his size)
+var cippy_at := Vector3.ZERO
+var cippy_out := Vector3.ZERO
+var cippy_size := Vector2.ZERO
+var bend_floor: MeshInstance3D
 var cippy_lamp: OmniLight3D
 var cs_film: VideoStreamPlayer      # the bend's Colourspace: a film (tools/museum/colourspace_wall.py)
 var cs_colours: PackedColorArray = []   # ... each of its frames' colour as light
@@ -218,7 +223,7 @@ func _build_bend(vault_x: float, ze: float) -> void:
 	# until we enter the next room fully") - main.gd's corridor floor, the same black polish
 	var dark := Look.paint(Color(0.03, 0.03, 0.035), 0.12)
 	# (the joins: the bend's floor from the corridor's floor's end to the room's floor's edge, nothing sharing a plane)
-	Look.box(self, Vector3(c.x - 2.0, -0.2, ze - 0.4 - (r_out - 0.2)), Vector3(c.x + r_out, 0, ze - 0.4), dark)
+	bend_floor = Look.box(self, Vector3(c.x - 2.0, -0.2, ze - 0.4 - (r_out - 0.2)), Vector3(c.x + r_out, 0, ze - 0.4), dark)   # (main.gd gives it the corridor's mirror: vault_floor.gdshader)
 	_arc(r_out, BEND_H, stone)      # (behind Colourspace's picture: the wall's own back, seen from the plaza's sky)
 	_arc(r_in, BEND_H, stone)
 	for z in [ze - r_out - 0.15, ze - r_in + 0.15]:
@@ -303,7 +308,12 @@ func _build_cippy() -> void:
 		mi.position = Vector3(c.x, 4.4, c.y) + out * (r_out - (0.5 if k == 0 else 0.62))
 		mi.rotation.y = atan2(-out.x, -out.z)
 		add_child(mi)
-		if k == 1: cippy_mat = m
+		if k == 1:
+			cippy_mat = m
+			cippy_tex = tex
+			cippy_at = mi.position
+			cippy_out = out
+			cippy_size = quad.size
 	cippy_lamp = _lamp(Vector3(c.x, 4.4, c.y) + out * (r_out - 3.0), Color(1, 1, 1), 2.5, 16.0)
 
 

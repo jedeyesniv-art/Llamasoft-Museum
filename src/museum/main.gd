@@ -273,6 +273,7 @@ const VAULT_R := 6.0                # (owner 2026-12-18: bigger - it was 4)
 const VAULT_DEEP := 9.0             # the "Under the floor" seat: this far down
 const VAULT_L := PI * VAULT_R * 4.0 / 3.0   # (the picture's shape, laid over the half circle)
 const VAULT_SEATS := ["Under the floor", "Along the corridor", "Flat", "Where you stand"]
+var vault_floor_mat: ShaderMaterial  # its own mirror of the vault (vault_floor.gdshader)
 var vault_floor: MeshInstance3D     # (hidden while the view is under it)
 var vault_shroud: MeshInstance3D    # ... and black under the hall's floor then, so its underside does not show
 var vault: Screen
@@ -659,6 +660,13 @@ func _build_hall() -> void:
 	# the corridor: a dark floor, a dark wall at its end (the next room, to come)
 	var dark := _mat(Color(0.03, 0.03, 0.035), 0.12)   # (polished: the vault shows in it - screen-space reflections past the arch)
 	vault_floor = _box(Vector3(VAULT_R * 2.0, 0.2, VAULT_L + 0.4), Vector3(VAULT_X, -0.1, -HALL_L / 2 - (VAULT_L + 0.4) / 2.0), dark)
+	if not tries.has("novaultmirror"):
+		vault_floor_mat = ShaderMaterial.new()
+		vault_floor_mat.shader = load("res://vault_floor.gdshader") as Shader
+		vault_floor_mat.set_shader_parameter("axis_at", Vector3(VAULT_X, 0, -HALL_L / 2 - VAULT_L / 2.0))
+		vault_floor_mat.set_shader_parameter("radius", VAULT_R)
+		vault_floor_mat.set_shader_parameter("len", VAULT_L)
+		vault_floor.material_override = vault_floor_mat
 	var black := StandardMaterial3D.new()
 	black.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	black.albedo_color = Color(0, 0, 0)
@@ -1973,7 +1981,29 @@ func _exchange(delta: float) -> void:
 	# THE SECOND ROOM'S FLOOR REFLECTS (owner 2026-12-16: "is the floor not reflecting?"): screen-space reflections
 	# while the visitor is past the Sheep in Space corridor - the Psychedelia wall, the screens and the stars in its
 	# polish. Not in the hall (its floor has its own mirror: floor.gdshader) nor the bedroom (nothing glossy).
-	env.ssr_enabled = gfx.get("reflections", true) and not tries.has("nossr") and (room4.up(player_pos) or _zone_of(player_pos) == Zone.ROOM2 or zone >= Zone.TUBE or (player_pos.z < -HALL_L / 2 and player_pos.y < 1.0))   # (the second room's floor - all of it: _zone_of)
+	env.ssr_enabled = gfx.get("reflections", true) and not tries.has("nossr") and (room4.up(player_pos) or _zone_of(player_pos) == Zone.ROOM2 or zone >= Zone.TUBE)   # (the second room's floor - all of it: _zone_of)
+	# (the Sheep corridor's floor has its own mirror of the vault - vault_floor.gdshader - seen from the hall too: no
+	# reflections switched on at the arch any more. Its picture and brightness are the vault's of the moment.)
+	if vault_floor_mat != null and vault != null and vault.shown != null:
+		vault_floor_mat.set_shader_parameter("picture", vault.shown)
+		vault_floor_mat.set_shader_parameter("screen_gain", vault.material.get_shader_parameter("gain"))
+		if room2 != null and room2.bend_floor != null:   # (the bend's floor is the same mirror: Colourspace and Cippy in both)
+			if room2.bend_floor.material_override != vault_floor_mat:
+				room2.bend_floor.material_override = vault_floor_mat
+				vault_floor_mat.set_shader_parameter("bend", true)
+				vault_floor_mat.set_shader_parameter("bend_c", room2.c)
+				vault_floor_mat.set_shader_parameter("bend_out", room2.r_out - 0.04)
+				vault_floor_mat.set_shader_parameter("bend_in", room2.r_in)
+				vault_floor_mat.set_shader_parameter("bend_h", room2.BEND_H)
+				vault_floor_mat.set_shader_parameter("cs_tiles", room2.cs_mat.get_shader_parameter("tiles"))
+				if room2.cippy_tex != null:
+					vault_floor_mat.set_shader_parameter("cippy", true)
+					vault_floor_mat.set_shader_parameter("cippy_shape", room2.cippy_tex)
+					vault_floor_mat.set_shader_parameter("cippy_at", room2.cippy_at)
+					vault_floor_mat.set_shader_parameter("cippy_out", room2.cippy_out)
+					vault_floor_mat.set_shader_parameter("cippy_size", room2.cippy_size)
+			vault_floor_mat.set_shader_parameter("cs_picture", room2.cs_mat.get_shader_parameter("picture"))
+			if room2.cippy_mat != null: vault_floor_mat.set_shader_parameter("cippy_colour", room2.cippy_mat.get_shader_parameter("colour"))
 	_fog(delta)
 	_sky_drift(delta)
 	lawn.hide_rider = play == Play.LAWN and lawn_view == 0 and pose_t >= 0.6

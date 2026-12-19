@@ -695,6 +695,17 @@ floor plan only:
 ## 4. THE SHEEP IN SPACE CORRIDOR (main.gd, screen.gd vault)
 
 ### Now
+- THE FLOOR'S MIRROR, CORRIDOR AND BEND AS ONE (2026-12-19; owner: "the reflections only enable when we enter the
+  corridor ... fading rather than popping in", then "this also affects the bend with cippy and the lightsynth ...
+  make this whole corridor and the bend act as one area with consistent reflections"): the corridor's floor and the
+  bend's share one material (vault_floor.gdshader, set by main.gd on room2.bend_floor too) that works its own
+  mirror - the eye's ray bounced off the floor and followed to the vault (its picture), the bend's Colourspace wall
+  (its film, laid round as the wall lays it), Cippy (his black shape and himself in the colour of the moment), the
+  bend's inner wall (dark, in the way); 12 blurred taps. Seen from anywhere - the hall, the corridor, the bend -
+  nothing switched at a doorway. Screen-space reflections are no longer turned on in the corridor (they could not be
+  faded, and lit the hall's floor too when on) and leave these floors alone (rough to the renderer). Not in the
+  mirror: the plaza seen past the bend, the stars. --x=novaultmirror: the plain floors.
+  Tests: logs\hall2 t_far (across the hall), v_hall (at the arch), v_corr, v_end, v_bend, v_bend2.
 - An arch left of the wall into a corridor whose vault IS Sheep in Space's screen (screen.gd _vault_mesh).
   A on its mark plays; seats: under the floor, along the corridor, flat, where you stand.
 - THE OVERHAUL (owner 2026-12-18: "could it be bigger? ... a higher resolution video ... just travel forwards and
