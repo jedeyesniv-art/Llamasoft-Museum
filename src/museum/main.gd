@@ -35,6 +35,7 @@ const Look := preload("res://look.gd")
 const Ui := preload("res://ui.gd")
 const Exhibit := preload("res://exhibit.gd")
 const Lawn := preload("res://lawn.gd")
+const HallSet := preload("res://hall_set.gd")
 const Screen := preload("res://screen.gd")
 const Labyrinth := preload("res://labyrinth.gd")
 const Room2 := preload("res://room2.gd")
@@ -200,6 +201,7 @@ const HOUSE_Z1 := 21.75             # ... to here, as seen from the lawn
 const HOUSE_BOTTOM := 0.0            # (it stands on the floor, half as big again - owner 2026-12-15)
 # (the house is on the east one - owner 2026-12-15: the lawn's right, "the direction they take the mower in")
 const EAST_WALL := [16.5, -8.0, 26.0, 0.0]   # (the overhaul: flat - the crossing's east wall, the house on it)
+var hall_set: HallSet                # the hall as a building: structure, fittings, dust, its sound (hall_set.gd)
 var lawn_sun: SpotLight3D            # the lawn's own lamp
 var lawn_music: AudioStreamPlayer3D   # the recording played over the lawn in place of the game's tune
 var lawn_passes := -1
@@ -240,6 +242,7 @@ var accent_now := 1.0
 # the trees' crowns, the screens' glow) so it isn't scary - and its own lighting comes up as the visitor comes in
 var hall_wake := 1.0                # 0 = dark (the way in), 1 = the hall's lighting
 var wake_k := 1.0                   # hall_wake eased
+const HALL_AMBIENT := 0.022        # (2026-12-19: it was 0.063 - the hall's dark is dark, its light the lamps', the sun's and the screens')
 const WAKE_SECS := 5.0              # dark to lit, from the step through the door
 var light_turn := 0                # the room screen whose lamp colour is read next
 var hall_lamp_energy: Array[float] = []
@@ -350,6 +353,9 @@ func _ready() -> void:
 	_build_lawn()
 	_build_house()
 	_build_lawn_music()
+	if not tries.has("noset"):
+		hall_set = HallSet.new()
+		hall_set.build(self)
 	for i in stress_n:
 		var e = Exhibit.new(stress_game, 47810 + i, ProjectSettings.globalize_path("res://").path_join("../../logs/museum_stress/%d" % i).simplify_path(), stress_size)
 		e.start_process()
@@ -688,7 +694,12 @@ func _build_hall() -> void:
 	for pf in PARADE:
 		_figure(pf[2], Vector3(pf[0] * (NAVE - 0.03), (AISLE_H + HALL_H - 1.66) / 2.0, pf[1]), -pf[0] * PI / 2.0, 6.0, 5.2)
 	# the roof: a dark deck, steel trusses across, purlins along
-	_box(Vector3(HALL_W, 0.3, HALL_L), Vector3(0, HALL_H + 0.15, 0), Look.surface("concrete_wall", Color(0.3, 0.3, 0.32), 4.0))
+	# (2026-12-19: open over the crossing - the sun stands over the sky and shines down through it, _build_lawn)
+	var deck := Look.surface("concrete_wall", Color(0.3, 0.3, 0.32), 4.0)
+	Look.box(self, Vector3(-hw - 0.4, HALL_H, -hl - 0.4), Vector3(hw + 0.4, HALL_H + 0.3, CROSS_Z0), deck)
+	Look.box(self, Vector3(-hw - 0.4, HALL_H, CROSS_Z1), Vector3(hw + 0.4, HALL_H + 0.3, hl + 0.4), deck)
+	Look.box(self, Vector3(EAST_WALL[0], HALL_H, CROSS_Z0), Vector3(hw + 0.4, HALL_H + 0.3, CROSS_Z1), deck)
+	Look.box(self, Vector3(-hw - 0.4, HALL_H, CROSS_Z0), Vector3(-hw, HALL_H + 0.3, CROSS_Z1), deck)
 	var z := -hl + 4.0
 	while z < hl:
 		if z > CROSS_Z0 and z < CROSS_Z1:   # (none over the crossing: the sky is flush with the deck, clear but for its bars)
@@ -724,7 +735,7 @@ func _build_hall() -> void:
 			gz += 8.0
 	var bz := CROSS_Z0 + 3.0
 	while bz < CROSS_Z1:
-		_box(Vector3(hw + EAST_WALL[0], 0.2, 0.12), Vector3((EAST_WALL[0] - hw) / 2.0, HALL_H - 0.1, bz), steel).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_box(Vector3(hw + EAST_WALL[0], 0.2, 0.12), Vector3((EAST_WALL[0] - hw) / 2.0, HALL_H - 0.1, bz), steel)   # (the sun throws its line on the lawn)
 		bz += 4.0
 	_sky(Vector3((EAST_WALL[0] - hw) / 2.0, HALL_H - 0.006, (CROSS_Z0 + CROSS_Z1) / 2.0), Vector2(hw + EAST_WALL[0], CROSS_Z1 - CROSS_Z0), false)
 	_sky(Vector3(EAST_WALL[0] - 0.02, HALL_H / 2, (CROSS_Z0 + CROSS_Z1) / 2.0), Vector2(CROSS_Z1 - CROSS_Z0, HALL_H), true)
@@ -733,16 +744,22 @@ func _build_hall() -> void:
 	var plain := tries.has("plainlights")   # (the gallery's light as it was, to compare)
 	var lz := -hl + 8.0
 	while lz < hl:
+		if lz > CROSS_Z0 and lz < CROSS_Z1:   # (2026-12-19: none over the crossing - nothing hangs from a sky; its light is the sun's)
+			lz += 8.0
+			continue
 		var s := SpotLight3D.new()
 		s.position = Vector3(0, HALL_H - 2.45, lz)
 		s.rotation.x = -PI / 2
 		s.spot_range = HALL_H + 4.0
-		s.spot_angle = 58.0
+		# (2026-12-19, owner: "generally a little bright and too even": POOLS - each lamp a cone of 26 degrees, a pool of
+		# light on the floor under it and dusk between; it was 58, the whole nave one wash)
+		s.spot_angle = 26.0 if not plain else 58.0
+		s.spot_angle_attenuation = 1.4
 		s.spot_attenuation = 0.6
 		# (owner 2026-12-15: an arcade's ambience - low and warm, the colour from the accents and the games)
 		s.light_color = Color(1.0, 0.96, 0.9) if plain else Color(1.0, 0.84, 0.66)
-		s.light_energy = 3.2 if plain else 1.4
-		s.shadow_enabled = lz < CROSS_Z0 or lz > CROSS_Z1   # (over the lawn its sun casts the shadows: two maps a pixel less)
+		s.light_energy = 3.2 if plain else 3.4
+		s.shadow_enabled = true
 		s.shadow_blur = 3.0
 		s.shadow_bias = 0.05
 		add_child(s)
@@ -774,7 +791,6 @@ func _build_hall() -> void:
 		glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(glass)
 		lamp_glass.append(lit)
-		if lz > CROSS_Z0 and lz < CROSS_Z1: lawn_lamp_parts.append_array([rod, shade, glass])
 		lz += 8.0
 	# the aisles' own light: a warm line let into each soffit over its screens, and a soft lamp or two under it
 	for sx in [-1.0, 1.0]:
@@ -791,7 +807,7 @@ func _build_hall() -> void:
 	_box(Vector3(NAVE * 2.0 - 2.0, 0.06, 0.06), Vector3(0, 9.0, hl - 4.2), steel).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for rx in [-8.0, 0.0, 8.0]: _box(Vector3(0.025, HALL_H - 1.5 - 9.0, 0.025), Vector3(rx, (HALL_H - 1.5 + 9.0) / 2.0, hl - 4.2), steel)
 	for wx in [-7.5, -3.5, 3.5, 7.5]:
-		var wash := Look.spot(self, Vector3(wx, 8.9, hl - 4.2), Vector3(wx, 3.0, hl), Color(1.0, 0.9, 0.76), 1.5, 14.0, 36.0, 0xFFFFF, false)
+		var wash := Look.spot(self, Vector3(wx, 8.9, hl - 4.2), Vector3(wx, 3.0, hl), Color(1.0, 0.9, 0.76), 4.5, 14.0, 36.0, 0xFFFFF, false)
 		wash.spot_angle_attenuation = 2.2   # (a soft pool, no edge)
 		hall_lamps.append(wash)
 		hall_lamp_energy.append(wash.light_energy)
@@ -922,6 +938,20 @@ func _figure(icon: String, at: Vector3, yaw: float, w: float, h: float) -> void:
 
 # The lawn's sky: a sheet of light, blue with square clouds, half a metre to the block - a ceiling seen from below
 # (size: x by z) or a wall facing west (size: z by y), its middle at `at`. Dims with the hall's accents.
+# (owner 2026-12-19: "the HB sky element should have a CRT effect on it like the house sprite has": hall_sky.gdshader
+# - the same tube as the house's, a block a character cell. THE CLOUDS DRIFT, and the ceiling's throw their shadows:
+# the sun stands over the sky (_build_lawn), a box over each cloud's row shades it - _sky_drift.)
+const SKY_ENERGY := 0.9
+const CLOUD_SPEED := 0.11           # metres a second, eastwards
+var sky_mats: Array[ShaderMaterial] = []
+var sky_wide: Array[float] = []     # each sky's width in metres (its drift's period)
+var sky_shift := 0.0                # metres the clouds have gone
+var cloud_boxes: Array = []         # the ceiling's clouds' rows: [x at the start, z, long, wide] in the world
+var cloud_mm: MultiMesh
+var cloud_x0 := 0.0                 # the ceiling's west edge, and its width (the clouds come round)
+var cloud_w := 1.0
+var cloud_k := 1.0                  # 1 the shadows, 0 none (the lawn being played: nothing crosses the game's picture)
+
 func _sky(at: Vector3, size: Vector2, wall: bool) -> void:
 	var w := int(ceil(size.x * 2.0))
 	var h := int(ceil(size.y * 2.0))
@@ -929,25 +959,29 @@ func _sky(at: Vector3, size: Vector2, wall: bool) -> void:
 	img.fill(Color(0.32, 0.6, 1.0))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1984 + int(wall)
-	for c in w * h / 210:   # (a cloud: a few rows of blocks, each row shorter than the one under it)
-		var cx := rng.randi_range(2, w - 14)
+	for c in w * h / 210:   # (a cloud: a few rows of blocks, each row shorter than the one under it; round the picture's sides)
+		var cx := rng.randi_range(0, w - 1)
 		var cy := rng.randi_range(2, h - 8)
 		var n := rng.randi_range(7, 13)
 		for row in 4:
 			var cut := row * rng.randi_range(1, 2)
+			if n - 2 * cut <= 0: continue
 			for i in range(cut, n - cut):
-				img.set_pixel(mini(cx + i, w - 1), cy + 3 - row, Color(1.0, 1.0, 1.0) if row > 0 else Color(0.86, 0.92, 1.0))
+				img.set_pixel((cx + i) % w, cy + 3 - row, Color(1.0, 1.0, 1.0) if row > 0 else Color(0.86, 0.92, 1.0))
+			if not wall:
+				var bw := size.x / w
+				var bh := size.y / h
+				cloud_boxes.append([at.x - size.x / 2.0 + (cx + n / 2.0) * bw, at.z - size.y / 2.0 + (cy + 3 - row + 0.5) * bh, (n - 2 * cut) * bw, bh])
+	img.generate_mipmaps()
 	var tex := ImageTexture.create_from_image(img)
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0, 0, 0)
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	m.emission_enabled = true
-	m.emission = Color(1, 1, 1)
-	m.emission_texture = tex
-	m.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
-	m.emission_energy_multiplier = 1.3
-	accent_neon.append(m)
-	accent_neon_base.append(1.3)
+	var m := ShaderMaterial.new()
+	m.shader = load("res://hall_sky.gdshader") as Shader
+	m.set_shader_parameter("picture", tex)
+	m.set_shader_parameter("soft", tex)
+	m.set_shader_parameter("blocks", Vector2(w, h))
+	m.set_shader_parameter("energy", SKY_ENERGY)
+	sky_mats.append(m)
+	sky_wide.append(size.x)
 	var mi := MeshInstance3D.new()
 	if wall:
 		var q := QuadMesh.new()
@@ -959,10 +993,86 @@ func _sky(at: Vector3, size: Vector2, wall: bool) -> void:
 		q.size = size
 		q.flip_faces = true
 		mi.mesh = q
+		cloud_x0 = at.x - size.x / 2.0
+		cloud_w = size.x
+		# the clouds' shadows: a box over each row, seen by the sun alone
+		cloud_mm = MultiMesh.new()
+		cloud_mm.transform_format = MultiMesh.TRANSFORM_3D
+		cloud_mm.mesh = BoxMesh.new()
+		cloud_mm.instance_count = cloud_boxes.size() * 2
+		var shade := MultiMeshInstance3D.new()
+		shade.multimesh = cloud_mm
+		shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		shade.custom_aabb = AABB(Vector3(cloud_x0 - 8.0, HALL_H, at.z - size.y / 2.0 - 1.0), Vector3(size.x + 16.0, 1.0, size.y + 2.0))
+		shade.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		add_child(shade)
 	mi.material_override = m
 	mi.position = at
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
+
+
+# The sun's shafts in the hall's air (hall_shafts.gdshader): sheets through the crossing, a set across and a set along.
+var shaft_mat: ShaderMaterial
+const SHAFT_POWER := 0.034
+
+func _build_shafts() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const X0 := -18.0
+	const X1 := 16.3
+	const Z0 := -7.0
+	const Z1 := 23.0
+	const STEP := 3.0
+	var quads: Array = []
+	var z := Z0 + 1.0
+	while z < Z1:
+		quads.append([Vector3(X0, 0, z), Vector3(X1, 0, z), Vector3(X1, HALL_H, z), Vector3(X0, HALL_H, z), Vector3(0, 0, 1)])
+		z += STEP
+	var x := X0 + 1.0
+	while x < X1:
+		quads.append([Vector3(x, 0, Z0), Vector3(x, 0, Z1), Vector3(x, HALL_H, Z1), Vector3(x, HALL_H, Z0), Vector3(1, 0, 0)])
+		x += STEP
+	for q in quads:
+		for i in [0, 1, 2, 0, 2, 3]:
+			st.set_normal(q[4])
+			st.add_vertex(q[i])
+	shaft_mat = ShaderMaterial.new()
+	shaft_mat.shader = load("res://hall_shafts.gdshader") as Shader
+	shaft_mat.set_shader_parameter("picture", sky_mats[0].get_shader_parameter("picture"))
+	shaft_mat.set_shader_parameter("sun", SUN_AT)
+	shaft_mat.set_shader_parameter("axis", (SUN_AIM - SUN_AT).normalized())
+	shaft_mat.set_shader_parameter("cone_cos", cos(deg_to_rad(SUN_ANGLE)))
+	shaft_mat.set_shader_parameter("roof_y", HALL_H)
+	shaft_mat.set_shader_parameter("sky_rect", Vector4(cloud_x0, CROSS_Z0, cloud_w, CROSS_Z1 - CROSS_Z0))
+	shaft_mat.set_shader_parameter("bay_at", Vector2(-HALL_W / 2 + 2.0, CROSS_Z0 + 3.0))
+	shaft_mat.set_shader_parameter("power", SHAFT_POWER)
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = shaft_mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	add_child(mi)
+
+
+# The sky's clouds drifting east, their shadows under them (once a frame). The wall's sky is the far sky: slower.
+func _sky_drift(delta: float) -> void:
+	if tries.has("stillsky"): delta = 0.0
+	sky_shift += delta * CLOUD_SPEED
+	cloud_k = move_toward(cloud_k, 0.0 if play == Play.LAWN or tries.has("noclouds") else 1.0, delta / 2.0)
+	for i in sky_mats.size():
+		sky_mats[i].set_shader_parameter("shift", -fposmod(sky_shift * (1.0 if i == 0 else 0.35), sky_wide[i]) / sky_wide[i])
+	if shaft_mat != null:
+		shaft_mat.set_shader_parameter("shift", sky_mats[0].get_shader_parameter("shift"))
+		# (with the sun: down for a game on the wall, up as the hall wakes; no gaps while the lawn is played)
+		shaft_mat.set_shader_parameter("power", SHAFT_POWER * lawn_sun.light_energy / SUN_ENERGY * lerpf(0.2, 1.0, cloud_k) * (1.0 if gfx.get("haze", true) else 0.0))
+	if cloud_mm == null: return
+	for i in cloud_boxes.size():
+		var c: Array = cloud_boxes[i]
+		var x := cloud_x0 + fposmod(c[0] + sky_shift - cloud_x0, cloud_w)
+		var basis := Basis.from_scale(Vector3(c[2] * cloud_k, 0.1, c[3] * cloud_k))
+		cloud_mm.set_instance_transform(i * 2, Transform3D(basis, Vector3(x, HALL_H + 0.3, c[1])))
+		cloud_mm.set_instance_transform(i * 2 + 1, Transform3D(basis, Vector3(x - cloud_w if x > cloud_x0 + cloud_w / 2.0 else x + cloud_w, HALL_H + 0.3, c[1])))
 
 
 func _column(at: Vector3, radius: float, top := HALL_H) -> void:
@@ -1175,8 +1285,9 @@ func _build_screens(ud: String) -> void:
 		var wash := Look.spot(self, Vector3(side * (HALL_W / 2 - 3.4), AISLE_H - 0.3, PLACE[i][1]), Vector3(side * HALL_W / 2, 3.4, PLACE[i][1]), Color(1.0, 0.93, 0.82), 4.5, 12.0, 62.0, 0xFFFFF, false)
 		wash.spot_angle_attenuation = 1.6
 		var over_lawn: bool = PLACE[i][1] > CROSS_Z0 and PLACE[i][1] < CROSS_Z1   # (no soffit there: it hangs from the roof)
-		var can := _spot_can(wash.position, Vector3(side * HALL_W / 2, 3.4, PLACE[i][1]), HALL_H if over_lawn else AISLE_H - 0.12, 1.5)
-		if over_lawn: lawn_lamp_parts.append(can)
+		var can := _spot_can(wash.position, Vector3(side * HALL_W / 2, 3.4, PLACE[i][1]), 0.0 if over_lawn else AISLE_H - 0.12, 1.5)
+		if over_lawn:   # (2026-12-19: on an arm from the wall - it hung 8 m down from the sky)
+			Look.box(self, wash.position + Vector3(0, 0.02, -0.02), Vector3(side * HALL_W / 2, wash.position.y + 0.06, PLACE[i][1] + 0.02), Look.paint(Color(0.085, 0.085, 0.095), 0.5, 0.5)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		wash.light_specular = 0.0
 		hall_lamps.append(wash)
 		hall_lamp_energy.append(wash.light_energy)
@@ -1277,9 +1388,17 @@ func _build_lawn() -> void:
 	_box(Vector3(sz.x + 0.5, 0.05, sz.y + 0.5), LAWN_AT + Vector3(0, 0.02, 0), Look.surface("concrete_wall", Color(0.9, 0.89, 0.86), 2.0))
 	_box(Vector3(sz.x, 0.02, sz.y), LAWN_AT + Vector3(0, 0.05, 0), Look.surface("garage_floor", Color(0.22, 0.17, 0.12), 1.5))
 	# THE LAWN AS A LIT DIORAMA: daylight from a lamp over it (the trees' crowns shade its corners), green from them
-	lawn_sun = Look.spot(self, LAWN_AT + Vector3(-5.0, HALL_H - 2.6, 4.0), LAWN_AT, Color(1.0, 0.95, 0.82), 5.0, HALL_H + 6.0, 46.0)   # (from over the left shoulder as one comes in: the hedges' shadows fall towards the house)
-	lawn_sun.shadow_blur = 3.0
-	lawn_lamp_parts.append(_spot_can(lawn_sun.position, LAWN_AT, HALL_H, 2.2))
+	# (2026-12-19, owner: "make the lighting more natural ... a sense of the space as being filled with air and light":
+	# THE SUN STANDS OVER THE SKY, 30 m above the roof, and shines down through the open crossing - the glazing bars'
+	# and the purlins' lines on the lawn, the trees' shade, the clouds' shadows drifting over it (_sky_drift), and its
+	# shafts standing in the hall's air (_build_shafts).)
+	lawn_sun = Look.spot(self, SUN_AT, SUN_AIM, Color(1.0, 0.92, 0.76), SUN_ENERGY, 90.0, SUN_ANGLE)
+	lawn_sun.spot_attenuation = 0.01   # (a sun: as bright at the floor as at the roof)
+	lawn_sun.spot_angle_attenuation = 1.1   # (a soft-edged shaft: the lawn in it, the concrete round it falling away)
+	lawn_sun.shadow_blur = 1.6
+	lawn_sun.shadow_bias = 0.08
+	lawn_sun.light_volumetric_fog_energy = SUN_SHAFTS
+	if not tries.has("noshafts"): _build_shafts()
 	hall_lamps.append(lawn_sun)
 	hall_lamp_energy.append(lawn_sun.light_energy)
 	lawn.position.y = 0.06
@@ -1388,6 +1507,13 @@ func _house_pose() -> Array:
 # The lawn's music: the game's tune ("Country Gardens", round and round on the SID's voices 1 and 2) gives way to a
 # recording of it played over the lawn (owner 2026-12-15) - Museum\country-gardens.mp3, when it is there (not in
 # git; docs/museum/MUSEUM.md says which recording). The game's effects (voice 3) stay.
+# (a low afternoon sun from over the west wall, 35 degrees off the vertical: its shafts cross the hall on a slant
+# from the upper left as one comes in, the hedges' and the trees' shadows lie long towards the house)
+const SUN_AIM := Vector3(0.5, 0.0, 11.4)
+const SUN_AT := SUN_AIM + Vector3(-0.665, 1.0, 0.21) * (HALL_H + 30.0)
+const SUN_ANGLE := 13.0
+const SUN_ENERGY := 3.3
+const SUN_SHAFTS := 0.3            # how strongly its shafts stand in the haze
 const LAWN_MUSIC_DB := -0.7         # (-3 dB, then 30% louder: owner 2026-12-18)
 func _build_lawn_music() -> void:
 	var root := ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
@@ -1849,6 +1975,7 @@ func _exchange(delta: float) -> void:
 	# polish. Not in the hall (its floor has its own mirror: floor.gdshader) nor the bedroom (nothing glossy).
 	env.ssr_enabled = gfx.get("reflections", true) and not tries.has("nossr") and (room4.up(player_pos) or _zone_of(player_pos) == Zone.ROOM2 or zone >= Zone.TUBE or (player_pos.z < -HALL_L / 2 and player_pos.y < 1.0))   # (the second room's floor - all of it: _zone_of)
 	_fog(delta)
+	_sky_drift(delta)
 	lawn.hide_rider = play == Play.LAWN and lawn_view == 0 and pose_t >= 0.6
 	for part in lawn_lamp_parts: part.visible = not (play == Play.LAWN and lawn_view == 1)   # (their light stays)
 	lawn.show_figures = play == Play.LAWN or lawn_game_on
@@ -2064,9 +2191,15 @@ func apply_graphics(g: Dictionary) -> void:
 # (logo_sheet.gdshader fog_disabled). Medium and low: a plain depth haze (almost free). --x=nofog: none.
 # THE ARCADE'S DUST (2026-12-19, the run-down arcade - arcade_set.gd): a thin haze in that room alone - its lamps'
 # light hangs in it. The same switch (haze); a faint plain haze without it.
+# THE HALL'S AIR (2026-12-19, owner: "atmospherics and a sense of the space as being filled with air and light"): a
+# thin haze through the whole hall - the sun's shafts stand in it over the lawn, each lamp's cone hangs under it,
+# the big wall's orange and the screens' colours glow into the room, the far end is softer than the near.
 var fog_k := 0.0
 var arcade_k := 0.0
+var hall_k := 0.0
 const ARCADE_HAZE := 0.022
+const HALL_HAZE := 0.002
+const HALL_HAZE_GI := 0.05          # the bounced light in it (the sky's blue, the wall's orange)
 
 func _fog(delta: float) -> void:
 	var want := 0.0
@@ -2075,10 +2208,31 @@ func _fog(delta: float) -> void:
 	var drum := false   # (the drum's white beams went with it: the Tower is dark - owner 2026-12-18)
 	fog_k = move_toward(fog_k, want, delta / 1.5)
 	arcade_k = move_toward(arcade_k, room8.haze(player_pos) if room8 != null and zone == Zone.HOLO and not tries.has("nofog") else 0.0, delta / 1.5)
-	var vol: bool = gfx.get("haze", true) and (fog_k > 0.001 or arcade_k > 0.001)
+	var in_hall: bool = zone == Zone.HALL and player_pos.z > -HALL_L / 2 - 1.0 and not tries.has("nofog") and not tries.has("nohaze") and (lab == null or not lab.active() or lab.phase == Labyrinth.Phase.THROUGH)
+	hall_k = move_toward(hall_k, 1.0 if in_hall else 0.0, delta / 1.5)
+	var any := fog_k > 0.001 or arcade_k > 0.001 or hall_k > 0.001
+	var vol: bool = gfx.get("haze", true) and any
 	env.volumetric_fog_enabled = vol
-	env.fog_enabled = not vol and (fog_k > 0.001 or arcade_k > 0.001)
-	if arcade_k > fog_k:
+	env.fog_enabled = not vol and any
+	if hall_k > fog_k and hall_k > arcade_k:
+		if vol:
+			env.volumetric_fog_density = HALL_HAZE * hall_k
+			env.volumetric_fog_albedo = Color(0.86, 0.9, 1.0)
+			env.volumetric_fog_emission = Color(0, 0, 0)
+			env.volumetric_fog_length = 80.0
+			env.volumetric_fog_detail_spread = 1.6
+			env.volumetric_fog_anisotropy = 0.55
+			env.volumetric_fog_gi_inject = HALL_HAZE_GI
+			env.volumetric_fog_ambient_inject = 0.0
+			env.volumetric_fog_sky_affect = 0.0
+		else:
+			env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
+			env.fog_light_color = Color(0.035, 0.04, 0.05)
+			env.fog_light_energy = 1.0
+			env.fog_density = 0.006 * hall_k
+			env.fog_sky_affect = 0.0
+			env.fog_height_density = 0.0
+	elif arcade_k > fog_k:
 		if vol:
 			env.volumetric_fog_density = ARCADE_HAZE * arcade_k
 			env.volumetric_fog_albedo = Color(0.8, 0.82, 0.78)
@@ -2846,7 +3000,7 @@ func _hall_lights(delta: float) -> void:
 		hall_lamps[i].light_energy = hall_lamp_energy[i] * level * room_level
 	for g in lamp_glass: g.emission_energy_multiplier = 3.0 * level * room_level
 	# (dark, a little ambient stays: the white shapes are just there)
-	env.ambient_light_energy = (0.3 if tries.has("plainlights") else 0.063) * lerpf(0.035, 1.0, light_level) * room_level * lerpf(0.15, 1.0, wake_k) * (0.1 if room4.up(player_pos) or zone >= Zone.TUBE else 1.0)
+	env.ambient_light_energy = (0.3 if tries.has("plainlights") else HALL_AMBIENT) * lerpf(0.035, 1.0, light_level) * room_level * lerpf(0.15, 1.0, wake_k) * (0.1 if room4.up(player_pos) or zone >= Zone.TUBE else 1.0)
 	var accent := lerpf(0.3, 1.0, light_level) * room_level
 	accent_now = accent * lerpf(0.3, 1.0, wake_k)
 	# the room screens' lamps: one picture read every sixth frame, each screen in its turn
@@ -2865,6 +3019,8 @@ func _hall_lights(delta: float) -> void:
 		m.set_shader_parameter("glow", 0.0 if tries.has("plainlights") else 0.55 * accent * lerpf(0.4, 1.0, wake_k))
 	for i in accent_neon.size():
 		accent_neon[i].emission_energy_multiplier = accent_neon_base[i] * accent * lerpf(0.45, 1.0, wake_k)
+	for m in sky_mats: m.set_shader_parameter("energy", SKY_ENERGY * accent * lerpf(0.45, 1.0, wake_k))
+	if hall_set != null: hall_set.update(zone_k[Zone.HALL], lawn_sun.light_energy / SUN_ENERGY)
 	env.glow_intensity = 0.7 * room_level
 
 

@@ -474,6 +474,45 @@ floor plan only:
   spot from the soffit; the screens' own lamps 2.4x (Screen.lamp_boost), the big wall's 40 (was 26). No grid over the
   way in. The lawn's music 30% louder (LAWN_MUSIC_DB).
   package must carry them) as 6 m figures of light on the nave's upper walls (_figure).
+- THE SECOND PASS, THE ARCADE AS THE BAR (2026-12-19; owner: "the arcade feels genuinely real ... keep the utility
+  and general design ... the HB sky element should have a CRT effect on it like the house sprite has ... a little
+  bright and too even ... atmospherics and a sense of the space as being filled with air and light and sound ... a
+  real wow moment"). BUILT, FOR THE OWNER TO WALK - seen in scripted pictures only (logs\hall2), nothing by pad or ear.
+  - THE SKY IS A CRT (hall_sky.gdshader, both sheets): its blocks are character cells as the house's are - eight
+    scanlines to a block that thicken with brightness, the colour bled at a cloud's edge, the grille, a halo; each
+    pattern fades to its average where the view is too far to draw it. THE CLOUDS DRIFT east (CLOUD_SPEED 0.11 m/s;
+    the wall's sky a third of that).
+  - THE SUN stands over the sky (SUN_AT: 30 m above the roof, over the west wall, 35 degrees off the vertical; a
+    13-degree spot) and shines through the crossing, whose roof deck is now open: the glazing bars' and purlins'
+    lines on the floor, the trees' long shadows towards the house, THE CLOUDS' SHADOWS drifting over the lawn (a
+    shadows-only box over each cloud's row: _sky_drift; faded out while the lawn is played). The lawn lies in its
+    pool; the concrete round it falls away into the sky's blue.
+  - ITS SHAFTS (hall_shafts.gdshader, _build_shafts): sheets through the crossing, a set across and a set along; at
+    each point the light is what the sun sends there, followed back up its ray to the sky - none under a cloud, less
+    under a bar, none outside the cone. They lean as the sun does and the clouds' gaps move through them. Off with
+    the menu's Haze. (Godot's volumetric fog alone gave a grey veil, not shafts: the beam is 20 m wide.)
+  - THE AIR (_fog, hall_k): a thin volumetric haze in the hall alone (HALL_HAZE 0.002; not in the way in, not past
+    the arch) - the lamps' cones hang in it, the far end is softer. Dust drifts in the sun (hall_set.gd _motes).
+  - POOLS, NOT A WASH: the nave's pendants are 26-degree cones (were 58), none over the crossing (nothing hangs from
+    a sky; the lawn's own hanging lamp went too), the ambient a third of what it was (HALL_AMBIENT 0.022); the
+    crossing's three screen washes sit on arms from the wall; the wall of the way in is washed 3x stronger.
+  - THE HALL AS A BUILDING (hall_set.gd; --x=noset): concrete pilasters between the screens (to the soffits; to the
+    roof on the crossing's west wall), a dark skirting, a steel edge to each soffit; six oak benches (down the
+    nave's edges, two facing the lawn: in main.solid); an EXIT box over the way in, call points, extinguishers, a
+    fuse box, cameras (Poly Haven's, as the arcade's).
+  - THE SOUND: a reverb on the Hall bus (the films and the lawn's music ring in the room; wet 0.2 in the hall, 0.06
+    away - the second room's screens share the bus) and the air's own low sound (brown noise made at start, -31 dB;
+    --x=noair, noreverb). Live games' sound comes from retro8 itself: not in the reverb.
+  - COST (4K, the owner's PC): the way in 5.55 ms GPU (was 4.7), on the lawn 6.3 (6.1), the nave 5.8, an aisle 5.3;
+    CPU 0.9 -> 1.2-1.3 ms (the sun's shadow map is redrawn every frame now the clouds move: the lawn's 840 cells).
+    effects0: 3.25.
+  - TESTS: logs\hall2 (k_in, k_lawn, k_nave, k_aisle, k_low; m_intro, m_lawnplay, m_wallplay); --x=noshafts,
+    noclouds, stillsky, nohaze, noset, noair, noreverb.
+  - CALLS: the shafts' strength (SHAFT_POWER: they veil the Gridrunner wall a little from the door); the sun's
+    side and height; the bars' shadow lines across the lawn while it is played; the air's sound and the reverb by
+    ear; the EXIT box (a museum's door has one - or not here); the benches' places.
+  - OPEN: the walls are still plain teal plaster between the pilasters (art from the games: stage 3); nothing under
+    the roof but trusses (ducts would hang in front of the parade); the upper nave walls are black.
 - THE TEN SCREENS (screen.gd: film always, live only on A at the mark; LIVE_MAX 3 games).
 - THE HOVER BOVVER LAWN: the game's state as a voxel floor, mown in first person (A on it; L3 pauses; X a fresh lawn);
   the house scene cut out on the east wall; its music a recording (Country Gardens: which ships is the owner's call).
