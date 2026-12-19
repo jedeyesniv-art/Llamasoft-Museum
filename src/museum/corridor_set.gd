@@ -114,6 +114,15 @@ func _mark(n: Node) -> void:
 	for c in n.get_children(): _mark(c)
 
 
+# A surface for this set: the kit's, without its occlusion map (three more samples a pixel on every wall; the
+# screen's own ambient occlusion does it - the performance pass, 2026-12-19).
+func _surf(name: String, tint: Color, metres: float, rough := 1.0, relief := 1.0) -> StandardMaterial3D:
+	var m := Look.surface(name, tint, metres, true, rough, relief).duplicate() as StandardMaterial3D
+	m.ao_enabled = false
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	return m
+
+
 func _box(a: Vector3, b: Vector3, mat: Material) -> MeshInstance3D:
 	return Look.box(self, a, b, mat, VIS | COR)
 
@@ -161,21 +170,21 @@ func _text(text: String, at: Vector3, yaw: float, size: float, weight: int, colo
 func _gallery() -> void:
 	var l := cx - w / 2.0
 	var r := cx + w / 2.0
-	var timber := Look.surface("wood_51", Color(0.8, 0.74, 0.7), 1.4, true, 0.55)
-	var cloth := Look.surface("fabric_61", Color(0.44, 0.44, 0.5), 0.5, true, 1.0, 0.7)
+	var timber := _surf("wood_51", Color(0.8, 0.74, 0.7), 1.4, 0.55)
+	var cloth := _surf("fabric_61", Color(0.44, 0.44, 0.5), 0.5, 1.0, 0.7)
 	var brass := _metal("metal_brushed", BRASS, 0.6, 0.55)
 	var dark := Look.paint(Color(0.035, 0.035, 0.042), 0.75)
 	# the floor (a hair under the ramp's landing, which it runs under at the Tower's wall); the runner on it
-	var boards := Look.surface("wood_51", Color(0.62, 0.56, 0.54), 1.6, true, 0.42)
+	var boards := _surf("wood_51", Color(0.62, 0.56, 0.54), 1.6, 0.42)
 	_box(Vector3(l - WALL, -0.2, za), Vector3(r + WALL, -0.005, z0 + 0.02), boards)
 	_box(Vector3(l - WALL, -0.2, z0 + 0.02), Vector3(r + WALL, -0.03, z0 + 0.6), boards)   # (under the landing: well under it)
-	_box(Vector3(cx - RUNNER, -0.005, za + 0.25), Vector3(cx + RUNNER, 0.007, z0 - 0.25), Look.surface("carpet_12", Color(0.75, 0.78, 0.95), 0.8))
+	_box(Vector3(cx - RUNNER, -0.005, za + 0.25), Vector3(cx + RUNNER, 0.007, z0 - 0.25), _surf("carpet_12", Color(0.75, 0.78, 0.95), 0.8))
 	for s in [-1.0, 1.0]:
 		_box(Vector3(cx + s * (RUNNER + 0.012) - 0.012, -0.005, za + 0.25), Vector3(cx + s * (RUNNER + 0.012) + 0.012, 0.009, z0 - 0.25), brass)
 	# the ceiling: dark, a raft dropped under it with a cove of warm light either side
 	_box(Vector3(l - WALL, h, za + WALL), Vector3(r + WALL, h + 0.2, z0), dark)
 	_box(Vector3(l - WALL, h + 0.012, z0), Vector3(r + WALL, h + 0.2, z0 + 0.12), dark)   # (over the Tower's lintel, not in its plane)
-	_box(Vector3(cx - 0.95, h - 0.14, za + 0.4), Vector3(cx + 0.95, h - 0.001, z0 - 0.2), Look.surface("plaster_painted", Color(0.2, 0.2, 0.22), 2.0))
+	_box(Vector3(cx - 0.95, h - 0.14, za + 0.4), Vector3(cx + 0.95, h - 0.001, z0 - 0.2), _surf("plaster_painted", Color(0.2, 0.2, 0.22), 2.0))
 	for s in [-1.0, 1.0]:
 		_box(Vector3(cx + s * 0.955 - 0.01, h - 0.1, za + 0.45), Vector3(cx + s * 0.955 + 0.01, h - 0.035, z0 - 0.25), _glow(WARM, 5.0))
 	# the walls: cloth; a timber dado, a brass cap on it, a skirting
@@ -203,17 +212,17 @@ func _gallery() -> void:
 		var lz := lerpf(z0 - 1.6, za + 1.4, float(i) / (n - 1))
 		var near_arcade := absf(lz - pz) < 1.8
 		_box(Vector3(cx - 0.07, h - 0.15, lz - 0.07), Vector3(cx + 0.07, h - 0.139, lz + 0.07), _glow(WARM, 5.0, 1 if near_arcade else 0))
-		_lamp(Look.spot(self, Vector3(cx, h - 0.17, lz), Vector3(cx, 0, lz), WARM, 4.6, 6.5, 52.0), 1 if near_arcade else 0)
+		_lamp(Look.spot(self, Vector3(cx, h - 0.17, lz), Vector3(cx, 0, lz), WARM, 4.6, 6.5, 52.0, 0xFFFFF if near_arcade else COR, near_arcade), 1 if near_arcade else 0)
 	# the cove's fill on the cloth (no shadows: this file's things only)
-	for i in 3:
-		_lamp(Look.omni(self, Vector3(cx, h - 0.5, lerpf(z0 - 2.0, za + 2.0, i / 2.0)), WARM, 1.0, 6.0, COR, false))
+	for i in 2:   # (two, each reaching its half: three overlapped everywhere)
+		_lamp(Look.omni(self, Vector3(cx, h - 0.5, lerpf(z0 - 2.9, za + 2.9, float(i))), WARM, 1.25, 5.2, COR, false))
 	# a bench against the east wall beyond the arcade's doorway, facing the wall
 	var bz0: float = room.bench.y
 	var bz1: float = room.bench.x
 	_box(Vector3(r - 0.46, 0.34, bz1), Vector3(r - 0.03, 0.4, bz0), timber)
 	for bz in [bz0 - 0.12, bz1 + 0.12]:
 		_box(Vector3(r - 0.42, 0, bz - 0.03), Vector3(r - 0.07, 0.34, bz + 0.03), brass)
-	var pad := Look.cushion(Vector3(0.4, 0.1, 2.14), Look.surface("fabric_26", Color(0.42, 0.34, 0.5), 0.4), VIS | COR)
+	var pad := Look.cushion(Vector3(0.4, 0.1, 2.14), _surf("fabric_26", Color(0.42, 0.34, 0.5), 0.4), VIS | COR)
 	pad.position = Vector3(r - 0.245, 0.44, (bz0 + bz1) / 2.0)
 	add_child(pad)
 
@@ -275,7 +284,7 @@ func _spill() -> void:
 	var dw: float = room.P_DOOR.x
 	var dh: float = room.P_DOOR.y
 	# the doorway's frame: paint that has given up
-	Look.frame(self, Vector3(r + 0.035, 0, pz), dw - 0.014, dh - 0.007, 0.13, false, Look.surface("paint_peeling", Color(0.3, 0.22, 0.27), 0.7), VIS | COR)
+	Look.frame(self, Vector3(r + 0.035, 0, pz), dw - 0.014, dh - 0.007, 0.13, false, _surf("paint_peeling", Color(0.3, 0.22, 0.27), 0.7), VIS | COR)
 	# decals: on this file's own surfaces
 	var pics := {}
 	for name in ["leak_01", "leak_04", "gum_01", "gum_02"]:
@@ -326,12 +335,12 @@ func _antechamber() -> void:
 	var ah := ante.y
 	var l := cx - w / 2.0
 	var r := cx + w / 2.0
-	var panels := Look.surface("fabric_panel", Color(0.86, 0.76, 0.62), 1.1, true, 1.0, 0.5)
+	var panels := _surf("fabric_panel", Color(0.86, 0.76, 0.62), 1.1, 1.0, 0.5)
 	var plate := Look.paint(BEIGE, 0.82)
 	var rib := Look.paint(TAUPE, 0.7)
 	var dark := Look.paint(Color(0.1, 0.085, 0.07), 0.8)
 	# the floor: a warm grey carpet, a taupe threshold where the gallery's timber ends
-	_box(Vector3(cx - hw - WALL, -0.2, z1 - WALL), Vector3(cx + hw + WALL, -0.005, za), Look.surface("carpet_12", Color(0.62, 0.55, 0.5), 0.9))
+	_box(Vector3(cx - hw - WALL, -0.2, z1 - WALL), Vector3(cx + hw + WALL, -0.005, za), _surf("carpet_12", Color(0.62, 0.55, 0.5), 0.9))
 	_box(Vector3(l, -0.005, za - 0.06), Vector3(r, 0.008, za + 0.06), rib)
 	# the ceiling, the side walls, the end wall round the door's leaves (a hair behind the housing's back: not in its
 	# plane), the returns either side of the gallery's mouth
@@ -363,8 +372,7 @@ func _antechamber() -> void:
 	_text("HOLODECK", Vector3(cx, 2.4 * door_scale / 1.15, z1 + 1.13 * door_scale + 0.012), 0.0, 0.13, 400, Color(1.0, 0.9, 0.72), 0.05)
 	_box(Vector3(cx - 1.6, 2.5 * door_scale + 0.14, z1 + 0.012), Vector3(cx + 1.6, 2.5 * door_scale + 0.155, z1 + 0.02), _glow(WARM_LIGHT, 2.2))
 	_lamp(Look.spot(self, Vector3(cx, ah - 0.12, z1 + 3.1), Vector3(cx, 1.1, z1 + 0.9), WARM_LIGHT, 7.0, 8.0, 58.0))
-	for s in [-1.0, 1.0]:
-		_lamp(Look.omni(self, Vector3(cx + s * 1.5, ah - 0.7, (za + z1) / 2.0), WARM_LIGHT, 1.6, 6.0, COR, false))
+	_lamp(Look.omni(self, Vector3(cx, ah - 0.6, (za + z1) / 2.0), WARM_LIGHT, 2.4, 5.5, COR, false))
 	_lamp(Look.omni(self, Vector3(cx, 1.9, z1 + 0.75), WARM_LIGHT, 0.9, 2.6, COR, false))   # (in the recess)
 
 

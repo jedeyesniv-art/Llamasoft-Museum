@@ -2338,6 +2338,33 @@ Explorer pop up over the museum")
     `warp23,holohall,fwd_300_520,seq_...`): continuous. Frames: 8.3 ms median everywhere; from the holodeck with the
     door open (the hall drawn a second time) 95% 9.6 ms, 99% 12.4. NOT TRIED: with a pad; with a program running
     (the step is refused while the pad is a program's); the way in walked for real, then the door.
+  - THE OWNER'S WALK OF IT (2026-12-19, later), fixed - scripted pictures and timings only, no pad since:
+    - "the door flips locations from the right to left" / "black, but then changes to pixel look ... keep it black
+      on the main hall side": each face had its own leaf swinging towards one. Now ONE LEAF, the hall's: plain
+      black, hinged at the hall's +x, opening into the hall. The holodeck's face shows the same black leaf shut (in
+      the white brick), then the hall through it with the leaf swinging away. (HALL_LEAF / HOLO_LEAF: unused now.)
+    - THE PERFORMANCE PASS (owner: "GPU is reporting 80% ... frequent dips to 100fps and lower" from the hall through
+      the holodeck and the corridor to the drum). Measured at the owner's settings (3840 x 2160, GI 1, MSAA 2x) with
+      `--x=gpums` (the GPU's time per view drawn) and `--x=route` (that walk, scripted; frames over 9.5 ms counted):
+      | place | before | after |
+      | the gallery | 5.4 ms | 4.2 |
+      | the antechamber | 4.2 | 2.8 |
+      | the landing's door | 4.85 | 4.5 |
+      | the holodeck, the hall's door open | 6.1 | 2.65 |
+      | the hall, its door open | 4.1 | 3.7 |
+      | the route's slow frames | 36 of 1400 (worst 42 - 50 ms) | 2 - 3 (worst 16 - 33 ms over three runs, all at the step out into the corridor: the Tower and the arcade come back into the picture there - still open) |
+      What it was: (1) every portal's second camera had the visitor's whole environment at the window's size - its
+      own bounce-light (SDFGI) volumes and shadow maps made afresh each time a doorway came into view; now env_lit /
+      env_dark (no bounce, no screen-space passes, no fog volume, ambient 0 - which also matches the direct view),
+      0.75 of the size for lit places, drawn only while the doorway is on the screen (_in_view), and each warmed once
+      at frames 8 - 12. (2) the holodeck's door stood open the whole time one was inside (the corridor drawn twice,
+      always): it shuts behind one now. (3) the arcade and the Tower were drawn from everywhere in the corridor: now
+      only while their doorways are on the screen (held 1.5 s; room7.gd asks room8.sees_tower), and never through
+      the holodeck's door from inside. (4) the corridor's set: the fill lamps 3 -> 2 and 2 -> 1, three of four
+      downlights without shadows, its surfaces without their occlusion maps (corridor_set.gd _surf), no screen-space
+      reflections in this part of the museum (main.gd). The gallery's remaining cost is its surfaces and lamps at
+      4K; the hall (5.3 ms) and the drum (3.4) were not touched.
+      Tests for timing: gpums, route, spin, nodress / noarc / no7 / no6 / noshadow / nolamps / nofilm, seeall.
   - Tests (`--x=nointro,warp23,...`): halldoor (no warp), holohall, holoexit, fwd_A_B (walked forward), seq_A_B_N
     (frames saved to userdata\seq - slow: each is a full picture read back), corat_X_Z_YAW_PITCH, holopanelN (focused on section N; + holopanelback from the play side; +
     holodown steps the cursor), holosynthN, holoN (a game through the new load), holowalk (a click at 1500, walked

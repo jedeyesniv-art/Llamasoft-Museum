@@ -1982,7 +1982,7 @@ func _exchange(delta: float) -> void:
 	# THE SECOND ROOM'S FLOOR REFLECTS (owner 2026-12-16: "is the floor not reflecting?"): screen-space reflections
 	# while the visitor is past the Sheep in Space corridor - the Psychedelia wall, the screens and the stars in its
 	# polish. Not in the hall (its floor has its own mirror: floor.gdshader) nor the bedroom (nothing glossy).
-	env.ssr_enabled = gfx.get("reflections", true) and not tries.has("nossr") and (room4.up(player_pos) or _zone_of(player_pos) == Zone.ROOM2 or zone >= Zone.TUBE)   # (the second room's floor - all of it: _zone_of)
+	env.ssr_enabled = gfx.get("reflections", true) and not tries.has("nossr") and (room4.up(player_pos) or _zone_of(player_pos) == Zone.ROOM2 or (zone >= Zone.TUBE and zone != Zone.HOLO))   # (the second room's floor - all of it: _zone_of)
 	# (the Sheep corridor's floor has its own mirror of the vault - vault_floor.gdshader - seen from the hall too: no
 	# reflections switched on at the arch any more. Its picture and brightness are the vault's of the moment.)
 	if vault_floor_mat != null and vault != null and vault.shown != null:

@@ -146,9 +146,16 @@ var holo_at := Vector3.ZERO           # the holodeck's
 var hall_to_holo := Transform3D()
 var hall_hinges: Array[Node3D] = []
 var hall_door: Node3D                 # the hall's leaf (in place of labyrinth.gd's once the way in is over)
+var holo_shut: Node3D                 # the holodeck's face of it, shut
 var hall_quads: Array = []            # [quad, viewport, camera] - 0: in the hall (the holodeck seen), 1: in the holodeck
 var hall_d_was := 9.0
 var hall_near := false
+var sees_tower := true                # the Tower's doorway is in sight from here (room7.gd: else it is not drawn)
+var tower_hold := 0.0
+var arc_hold := 0.0
+var _warm := false
+var env_lit: Environment              # a portal's second camera, a lit place: no bounce pass of its own
+var env_dark: Environment             # ... the holodeck: nothing at all
 var in_vp: SubViewport                # the holodeck through the door, from the corridor
 var in_cam: Camera3D
 var in_quad: MeshInstance3D
@@ -384,11 +391,25 @@ func _build_door() -> void:
 		var o := Look.omni(self, Vector3(cx, 1.9, z1 - 0.7), Color(1.0, 0.88, 0.7), 0.7, 3.0, HOLO_LAYER, false)
 		o.layers = HOLO_LAYER
 	_place_leaves()
+	# THE PORTALS' SECOND CAMERAS, CHEAP (the performance pass, 2026-12-19): each had the visitor's whole environment
+	# at the window's full size - its own bounce-light volumes built from nothing every time a doorway came into view
+	# (frames of 30 - 50 ms, then a run of 16 ms). Now: no bounce pass, no screen-space passes, no fog volume; three
+	# quarters of the size for the lit places; and none is drawn unless its doorway is on the screen (_in_view).
 	var env: Environment = main.env.duplicate() if main.env != null else Environment.new()
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR   # (tone-mapped once, by the visitor's camera)
 	env.glow_enabled = false
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0, 0, 0)
+	env.sdfgi_enabled = false
+	env.ssao_enabled = false
+	env.ssil_enabled = false
+	env.ssr_enabled = false
+	env.volumetric_fog_enabled = false
+	env.ambient_light_energy = 0.0   # (with the bounce pass the flat ambient light is not used; without it, it washed the corridor pale - none matches)
+	env_lit = env
+	env_dark = env.duplicate()
+	env_dark.fog_enabled = false
+	env_dark.ambient_light_energy = 0.0
 	var made := []
 	for way in [[HOLO_LAYER | HOLO_LEAF, 0.0, ROOM_LAYER, z1 + 0.0005], [ROOM_LAYER | LAYER | 1 | 8192, PI, HOLO_LAYER, z1 - 0.0005]]:
 		var vp := SubViewport.new()
@@ -397,7 +418,8 @@ func _build_door() -> void:
 		add_child(vp)
 		var c := Camera3D.new()
 		c.cull_mask = way[0]
-		c.environment = env
+		c.environment = env_dark if way[0] & HOLO_LAYER else env_lit
+		if not (way[0] & HOLO_LAYER): vp.scaling_3d_scale = 0.75
 		vp.add_child(c)
 		var quad := MeshInstance3D.new()
 		var qm := QuadMesh.new()
@@ -437,11 +459,15 @@ func _part(parent: Node3D, a: Vector3, b: Vector3, mat: Material, layers: int) -
 
 
 # THE DOOR TO THE HALL, both its faces. Each in its own frame: the plane's middle on the floor, the side one stands
-# on before it -z, the leaf hinged at +x and swinging towards one (as labyrinth.gd's does into the hall).
-func _build_hall_door(env: Environment) -> void:
+# on before it -z. ONE LEAF, THE HALL'S (owner 2026-12-19: "the door flips locations from the right to left" - each
+# face had its own leaf, swinging towards one; and "it is black, but then changes to pixel look ... keep it black on
+# the main hall side"): a plain black leaf hinged at the hall's +x, opening into the hall. In the holodeck the
+# doorway shows the same black leaf shut, in 3D Labyrinth's white brick, then the hall through it - the leaf
+# swinging away, seen from behind.
+func _build_hall_door(_env: Environment) -> void:
 	var lab_w: float = Labyrinth.WIDE
 	var lab_h: float = Labyrinth.HIGH
-	hall_at = Vector3(0, 0, main.HALL_L / 2.0 + 0.43)     # (behind labyrinth.gd's leaf, in its brick wall's thickness)
+	hall_at = Vector3(0, 0, main.HALL_L / 2.0 + 0.43)     # (behind where labyrinth.gd's leaf stood, in its brick wall's thickness)
 	holo_at = Vector3(cx - HALL_SIDE, lv, z1 - HALL_IN)
 	hall_to_holo = Transform3D(Basis(Vector3.UP, PI), Vector3(holo_at.x + hall_at.x, lv, holo_at.z + hall_at.z))
 	var brown := StandardMaterial3D.new()
@@ -453,24 +479,23 @@ func _build_hall_door(env: Environment) -> void:
 	brick.shader = load("res://brick.gdshader") as Shader
 	brick.set_shader_parameter("brick", Color(1, 1, 1))
 	brick.set_shader_parameter("mortar", Labyrinth.BROWN)
+	var black := Look.paint(Color(0.03, 0.03, 0.034), 0.5)
+	var black_flat := brown.duplicate() as StandardMaterial3D   # (the holodeck has no light of its own)
+	black_flat.albedo_color = Color(0.012, 0.012, 0.014)
 	var lw := 0.035
-	var places := [[hall_at - Vector3(0, lv, 0), HALL_LEAF, 1, HOLO_LAYER], [holo_at - Vector3(0, lv, 0), HOLO_LEAF, HOLO_LAYER, 0]]
 	for i in 2:
 		var n := Node3D.new()
-		n.position = places[i][0]
+		n.position = (hall_at if i == 0 else holo_at) - Vector3(0, lv, 0)
 		add_child(n)
-		var leaf_layer: int = places[i][1]
-		var hinge := Node3D.new()
-		hinge.position = Vector3(HDOOR.x / 2.0, 0, -0.03)
-		n.add_child(hinge)
-		_part(hinge, Vector3(-HDOOR.x, 0, -0.025), Vector3(0, HDOOR.y, 0.025), brown, leaf_layer)
-		for x in [-lw / 2.0, -HDOOR.x + lw / 2.0]:
-			_part(hinge, Vector3(x - lw / 2.0, 0, -0.035), Vector3(x + lw / 2.0, HDOOR.y, 0.035), white, leaf_layer)
-		for y in [lw / 2.0, HDOOR.y - lw / 2.0, HDOOR.y * 0.55]:
-			_part(hinge, Vector3(-HDOOR.x, y - lw / 2.0, -0.035), Vector3(0, y + lw / 2.0, 0.035), white, leaf_layer)
-		_part(hinge, Vector3(-HDOOR.x + 0.155, 1.005, -0.08), Vector3(-HDOOR.x + 0.245, 1.095, 0.08), white, leaf_layer)   # the handle
-		hall_hinges.append(hinge)
-		if i == 0: hall_door = n
+		if i == 0:
+			# the hall's leaf: black, a small steel handle; hinged at +x, 3 cm before the plane
+			var hinge := Node3D.new()
+			hinge.position = Vector3(HDOOR.x / 2.0, 0, -0.03)
+			n.add_child(hinge)
+			_part(hinge, Vector3(-HDOOR.x, 0, -0.025), Vector3(0, HDOOR.y, 0.025), black, 1)
+			_part(hinge, Vector3(-HDOOR.x + 0.1, 0.98, -0.07), Vector3(-HDOOR.x + 0.13, 1.12, 0.07), Look.paint(Color(0.35, 0.35, 0.37), 0.35, 0.8), 1)
+			hall_hinges.append(hinge)
+			hall_door = n
 		else:
 			# the holodeck's: the door's own white brick round it, the game's white lines at its edges; MAIN HALL over it
 			for sx in [-1.0, 1.0]:
@@ -479,6 +504,12 @@ func _build_hall_door(env: Environment) -> void:
 			_part(n, Vector3(-HDOOR.x / 2.0 - 0.006, HDOOR.y + 0.006, -0.03), Vector3(HDOOR.x / 2.0 + 0.006, lab_h, 0.07), brick, HOLO_LAYER)
 			for y in [0.0, lab_h - lw]:
 				_part(n, Vector3(-lab_w / 2.0, y, -0.04), Vector3(lab_w / 2.0, y + lw, -0.03), white, HOLO_LAYER)
+			# the door shut, from this side: the same black leaf (it does not swing here: the hall's does, seen through)
+			holo_shut = Node3D.new()
+			n.add_child(holo_shut)
+			var hx := HDOOR.x / 2.0
+			_part(holo_shut, Vector3(-hx, 0, -0.02), Vector3(hx, HDOOR.y, 0.0), black_flat, HOLO_LAYER)
+			_part(holo_shut, Vector3(hx - 0.13, 0.98, -0.07), Vector3(hx - 0.1, 1.12, -0.02), white, HOLO_LAYER)   # the handle
 			var l := Label3D.new()
 			l.text = "MAIN HALL"
 			l.font = Ui.weight(500)
@@ -494,10 +525,11 @@ func _build_hall_door(env: Environment) -> void:
 		var vp := SubViewport.new()
 		vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		vp.size = Vector2i(640, 360)
+		if i == 1: vp.scaling_3d_scale = 0.75
 		add_child(vp)
 		var c := Camera3D.new()
 		c.cull_mask = (HOLO_LAYER if i == 0 else 0xFFFFF & ~(HOLO_LAYER | HOLO_LEAF | HALL_LEAF | ROOM_LAYER | 8192 | 16384 | 32768))
-		c.environment = env
+		c.environment = env_dark if i == 0 else env_lit
 		vp.add_child(c)
 		var quad := MeshInstance3D.new()
 		var qm := QuadMesh.new()
@@ -514,6 +546,17 @@ func _build_hall_door(env: Environment) -> void:
 		n.add_child(quad)
 		hall_quads.append([quad, vp, c])
 	hall_door.visible = false
+
+
+# Is any of this doorway on the screen (its corners, its middle; or the eye right at it)? - whether a portal's second
+# camera, or the room behind a doorway, need be drawn at all.
+func _in_view(mid: Vector3, half: Vector3) -> bool:
+	var cam: Camera3D = main.camera
+	if cam.global_position.distance_to(mid) < maxf(half.x, half.z) + 1.6: return true
+	for sx in [-1.0, 0.0, 1.0]:
+		for sy in [-1.0, 0.0, 1.0]:
+			if cam.is_position_in_frustum(mid + Vector3(half.x * sx, half.y * sy, half.z * sx)): return true
+	return false
 
 
 func _place_leaves() -> void:
@@ -1004,6 +1047,7 @@ func _panel_back(tab: int) -> bool:
 
 func update(delta: float, p: Vector3, pad: Array, zone: int, fade: float) -> void:
 	frames += 1
+	_dt = delta
 	_tests()
 	var here := zone == HOLO
 	# the door to the hall: open with the visitor near either face (the hall's, once the way in is over)
@@ -1011,22 +1055,55 @@ func update(delta: float, p: Vector3, pad: Array, zone: int, fade: float) -> voi
 	hall_near = lab_over and absf(p.y) < 1.0 and Vector2(p.x - hall_at.x, p.z - hall_at.z).length() < HALL_NEAR and p.z < hall_at.z + 1.0
 	var near_holo := inside and Vector2(p.x - holo_at.x, p.z - holo_at.z).length() < HALL_NEAR
 	hall_k = move_toward(hall_k, 1.0 if hall_near or near_holo else 0.0, delta / HALL_TIME)
-	for hinge in hall_hinges: hinge.rotation.y = -smoothstep(0.0, 1.0, hall_k) * deg_to_rad(105.0)
+	for hinge in hall_hinges: hinge.rotation.y = -smoothstep(0.0, 1.0, hall_k) * deg_to_rad(100.0)
 	# (the way in's own corridor and leaf: put away - the eye over there looks through where they stood; every frame:
 	# main.gd shows all its children again when it shows the hall)
 	if lab_over:
 		hall_door.visible = true
 		if main.lab.visible: main.lab.visible = false
-	visible = here or zone == room7.REV or hall_near or hall_k > 0.0
-	dressing.visible = here or zone == room7.REV
-	# the door: open with the visitor near (either side), or inside
+	holo_shut.visible = hall_k <= 0.0
+	# (the portals' pictures made at the window's size at the start, and each lit place drawn once through its second
+	# camera - its surfaces' programs are made for that kind of picture then, not at the first sight of the doorway:
+	# that cost a 40 ms frame and three of 16)
+	if frames == 8:
+		var full := Vector2i(main.get_viewport().get_visible_rect().size)
+		for vp in [in_vp, out_vp, hall_quads[0][1], hall_quads[1][1]]: (vp as SubViewport).size = full
+		out_cam.global_transform = Transform3D(Basis(Vector3.UP, PI), Vector3(cx, lv + 1.7, za - 1.0))
+		(hall_quads[1][2] as Camera3D).global_transform = Transform3D(Basis.IDENTITY, Vector3(0, 1.7, main.HALL_L / 2.0 - 3.0))
+		(hall_quads[0][2] as Camera3D).global_transform = Transform3D(Basis.IDENTITY, Vector3(cx, lv + 1.7, z1 - 1.0))
+		in_cam.global_transform = Transform3D(Basis.IDENTITY, Vector3(cx, lv + 1.7, z1 - 1.0))
+	_warm = frames >= 8 and frames <= 12
+	if _warm:
+		for vp in [in_vp, out_vp, hall_quads[0][1], hall_quads[1][1]]: (vp as SubViewport).render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	var around: bool = here or zone == room7.REV
+	visible = around or hall_near or hall_k > 0.0 or _warm
+	# WHAT IS DRAWN (the performance pass, 2026-12-19): the door shuts behind one (it stood open the whole time one
+	# was inside: the corridor drawn a second time, every frame); inside with it shut, nothing of the corridor;
+	# the arcade and the Tower only while their doorways are on the screen (held 1.5 s: no flapping as one turns), and
+	# never from inside the holodeck (through its door they are a few pixels; their lamps' shadows, drawn afresh for
+	# the portal's camera each time the door opened, were frames of 16 - 33 ms).
 	var near := Vector2(p.x - cx, p.z - z1).length() < DOOR_NEAR
-	door_k = move_toward(door_k, 1.0 if dressing.visible and (near or inside) else 0.0, delta / DOOR_TIME)
+	door_k = move_toward(door_k, 1.0 if around and near else 0.0, delta / DOOR_TIME)
+	dressing.visible = around or _warm   # (not hidden while one is inside: shown again, it cost a 40 ms frame - its lamps' shadows, the bounce light)
+	var in_arc := p.x > px0 - 1.0 and _in_polybius(p)
+	if in_arc or (dressing.visible and not inside and _in_view(Vector3(px0 - WALL / 2.0, lv + P_DOOR.y / 2.0, pz), Vector3(0.0, P_DOOR.y / 2.0, P_DOOR.x / 2.0))): arc_hold = 1.5
+	else: arc_hold -= delta
+	if main.tries.has("seeall"): arc_hold = 1.5
+	if arcade.visible != (around and arc_hold > 0.0): arcade.visible = around and arc_hold > 0.0
+	if dressing.visible and not inside and (p.z > z0 - 1.5 or _in_view(Vector3(cx, lv + room7.COR.y / 2.0, z0), Vector3(room7.COR.x / 2.0, room7.COR.y / 2.0, 0.0))): tower_hold = 1.5
+	else: tower_hold -= delta
+	sees_tower = tower_hold > 0.0 or main.tries.has("seeall")
+	if main.tries.has("nodress"): dressing.visible = false
+	if main.tries.has("noshadow") and frames == 50:
+		for l in find_children("*", "Light3D", true, false): (l as Light3D).shadow_enabled = false
+	if main.tries.has("nolamps") and frames == 50:
+		for l in dressing.find_children("*", "Light3D", true, false): (l as Light3D).light_energy = 0.0
+		dressing.lamps.clear()
 	_place_leaves()
 	arcade.update(delta, p, pad, here)
 	cor_k = move_toward(cor_k, 1.0 if visible else 0.0, delta / 1.5)
 	dressing.steady = main.tries.has("corsteady")
-	dressing.update(delta, dressing.visible and (not inside or door_k > 0.0), cor_k)
+	dressing.update(delta, dressing.visible and (not inside or door_k > 0.0), 1.0 if _warm else cor_k)
 	if running() and not inside: put_down()   # (walked out with one running: it ends)
 	if focus and not inside: _unfocus()
 	# the panel: its rows kept up; focused, the pad is its
@@ -1081,6 +1158,7 @@ func update(delta: float, p: Vector3, pad: Array, zone: int, fade: float) -> voi
 # After main.gd has put the eye where it is this frame (2026-12-19: this ran before, on last frame's eye - walking out
 # of the holodeck, one frame was drawn from the corridor with the holodeck's layers, or with every layer at once).
 func after_camera(_delta: float) -> void:
+	if _warm: return
 	_hall_step()
 	_portals()
 	_hall_show()
@@ -1111,6 +1189,9 @@ func _portals() -> void:
 	var show_out := inside and door_k > 0.0
 	in_quad.visible = show_in
 	out_quad.visible = show_out
+	if (show_in or show_out) and not _in_view(Vector3(cx, lv + DOOR.y / 2.0, z1), Vector3(DOOR.x / 2.0, DOOR.y / 2.0, 0.0)):   # (not on the screen: not drawn)
+		show_in = false
+		show_out = false
 	in_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if show_in else SubViewport.UPDATE_DISABLED
 	out_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if show_out else SubViewport.UPDATE_DISABLED
 	var size := Vector2i(main.get_viewport().get_visible_rect().size)
@@ -1157,6 +1238,8 @@ func _hall_show() -> void:
 		var vp: SubViewport = hall_quads[i][1]
 		var pc: Camera3D = hall_quads[i][2]
 		quad.visible = on
+		var at := hall_at if i == 0 else holo_at
+		if on and not _in_view(at + Vector3(0, HDOOR.y / 2.0, 0), Vector3(HDOOR.x / 2.0, HDOOR.y / 2.0, 0.0)): on = false
 		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
 		if not on: continue
 		if vp.size != size: vp.size = size
@@ -1232,6 +1315,14 @@ func _synth_step(delta: float, pad: Array) -> void:
 		floor_mat.set_shader_parameter("mirror_z", screen.position.z)
 
 
+var _gpu_vps: Array = []
+var _route: Array = []
+var _route_inside := false
+var _route_slow := 0
+var _spin_t := 0.0
+var _dt := 0.0
+var _gpu_sum: PackedFloat64Array = []
+
 func _seq_save(n: int) -> void:
 	await RenderingServer.frame_post_draw
 	main.get_viewport().get_texture().get_image().save_png(_ud.path_join("seq/%04d.png" % n))
@@ -1293,6 +1384,78 @@ func _tests() -> void:
 			main.player_pos = Vector3(cx + cor_looks[n][0], lv, z0 - cor_looks[n][1])
 			main.yaw = cor_looks[n][2]
 			main.pitch = cor_looks[n][3]
+	# (tests: spin - from frame 300 turned on the spot, a turn in 3 s, for 9 s; its frames over 9.5 ms counted)
+	if main.tries.has("spin") and frames > 300:
+		if _spin_t < 9.0:
+			_spin_t += _dt
+			main.yaw = wrapf(main.yaw + _dt * TAU / 3.0, -PI, PI)
+			if _dt > 0.0095:
+				_route_slow += 1
+				if _route_slow < 25: print("route: frame %d %.1f ms, yaw %.0f, arcade %s tower %s" % [frames, _dt * 1000.0, rad_to_deg(main.yaw), arcade.visible, sees_tower])
+			if _spin_t >= 9.0: print("route: done at frame %d, %d frames over 9.5 ms of %d" % [frames, _route_slow, frames - 300])
+	# (tests: route - from frame 300 walked at 3 m/s from the hall's middle through its front door into the holodeck,
+	# round to the way out, down the corridor and onto the Tower's landing; every frame over 9.5 ms printed with
+	# where it was, and how many there were)
+	if main.tries.has("route"):
+		if frames == 60:
+			main.player_pos = Vector3(0.0, 0.0, hall_at.z - 9.0)
+			main.yaw = PI
+		if frames == 300:
+			_route = [Vector3(0, 0, hall_at.z + 0.6), Vector3(cx - 1.5, lv, z1 - 5.0), Vector3(cx, lv, z1 - 2.5), Vector3(cx, lv, z1 + 2.0),
+				Vector3(cx, lv, za + 1.0), Vector3(cx, lv, z0 - 0.5), Vector3(cx, lv, z0 + 1.6)]
+		if frames > 300 and not _route.is_empty():
+			var was_inside := _route_inside
+			_route_inside = inside
+			if inside and not was_inside and _route.size() == 7: _route.pop_front()   # (through the hall's door)
+			var to: Vector3 = _route[0]
+			var d := Vector3(to.x - main.player_pos.x, 0, to.z - main.player_pos.z)
+			if d.length() < 0.2:
+				_route.pop_front()
+				print("route: reached %s at frame %d" % [to, frames])
+				if _route.is_empty(): print("route: done at frame %d, %d frames over 9.5 ms of %d" % [frames, _route_slow, frames - 300])
+			else:
+				main.yaw = lerp_angle(main.yaw, atan2(-d.x, -d.z), 0.12)
+				var step: Vector3 = main.player_pos + d.normalized() * 3.0 * minf(_dt, 0.05)
+				main.player_pos = Vector3(step.x, main.player_pos.y, step.z)
+			if _dt > 0.0095:
+				_route_slow += 1
+				if _route_slow < 60: print("route: frame %d %.1f ms at %.1f %.1f %.1f (leg %d)" % [frames, _dt * 1000.0, main.player_pos.x, main.player_pos.y, main.player_pos.z, 7 - _route.size()])
+	# (tests, for timing: novsync - frames as fast as they come; nodress / noarc / no7 / no6 - the corridor's set, the
+	# arcade, the Tower, the void not drawn; noport - no portal's second camera; holofar - at the play spot)
+	# gpums: the GPU's and CPU's time for each view drawn (the visitor's, and every second camera's), averaged over
+	# frames 700 .. 1400 and printed
+	if main.tries.has("gpums"):
+		if frames == 600:
+			_gpu_vps = [main.get_viewport()]
+			for v in main.find_children("*", "SubViewport", true, false): _gpu_vps.append(v)
+			for v in _gpu_vps: RenderingServer.viewport_set_measure_render_time((v as Viewport).get_viewport_rid(), true)
+			_gpu_sum.resize(_gpu_vps.size() * 2)
+			_gpu_sum.fill(0.0)
+		if frames > 700 and frames <= 1400:
+			for n in _gpu_vps.size():
+				var v: Viewport = _gpu_vps[n]
+				var on: bool = n == 0 or (v as SubViewport).render_target_update_mode != SubViewport.UPDATE_DISABLED
+				if not on: continue
+				_gpu_sum[n * 2] += RenderingServer.viewport_get_measured_render_time_gpu(v.get_viewport_rid())
+				_gpu_sum[n * 2 + 1] += RenderingServer.viewport_get_measured_render_time_cpu(v.get_viewport_rid())
+		if frames == 1400:
+			var total := 0.0
+			var parts: Array = []
+			for n in _gpu_vps.size():
+				var g: float = _gpu_sum[n * 2] / 700.0
+				total += g
+				if g > 0.05:
+					var v: Viewport = _gpu_vps[n]
+					parts.append("%s %dx%d %.2f (cpu %.2f)" % ["MAIN" if n == 0 else str(v.get_parent().name) + "/" + str(v.name), v.size.x if n > 0 else v.get_visible_rect().size.x, v.size.y if n > 0 else v.get_visible_rect().size.y, g, _gpu_sum[n * 2 + 1] / 700.0])
+			print("gpums: total %.2f ms | %s" % [total, " | ".join(parts)])
+	if main.tries.has("holofar") and frames == 60: main.player_pos = play_at
+	if main.tries.has("nofilm") and frames == 20 and dressing.film != null:
+		dressing.film.stop()
+		dressing.film = null
+	if main.tries.has("nolive") and frames == 20: dressing.wash.clear()
+	if main.tries.has("noarc"): arcade.visible = false
+	if main.tries.has("no7"): main.room7.visible = false
+	if main.tries.has("no6"): main.room6.visible = false
 	# (tests: fwd_A_B - walked forward 2 m/s from frame A to B; halldoor - in the hall before its front door;
 	# holohall - in the holodeck before the door to the hall; holoexit - in the holodeck before the way out)
 	if main.tries.has("halldoor") and frames == 60:

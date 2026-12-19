@@ -706,7 +706,9 @@ func update(delta: float, p: Vector3, pad: Array, zone: int, fade: float) -> voi
 	frames += 1
 	_tests()
 	var here := zone == REV
-	visible = here or zone == NEON or zone == HOLO
+	# (from the corridor and the holodeck: only while its doorway is in sight - room8.gd sees_tower, 2026-12-19)
+	var r8: Node = main.get("room8")
+	visible = here or zone == NEON or (zone == HOLO and (r8 == null or r8.sees_tower))
 	_door(zone)
 	lit_k = move_toward(lit_k, 1.0 if visible else 0.0, delta / 2.0)
 	var e := smoothstep(0.0, 1.0, lit_k)
