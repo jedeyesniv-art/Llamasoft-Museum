@@ -12,8 +12,9 @@
 #   Akka Arrh, I, Robot   flat games of Minotaur Arcade's engine (GLFW, OpenGL; no VR on the PC): our xinput1_4.dll
 #                         beside the museum's copy loads our openvr_api.dll, whose flat mode is the exhibit
 #                         (tools/vrexhibit/prepare.py akka_arrh / i_robot)
-#   Polybius              its own flat version (its launcher's "Normal" pressed by the stand-in, as the holodeck
-#                         spike's cabinet: takeover_stand.gd) - the museum's copy, Museum\vr\polybius
+#   Polybius              THE HAUNTED CABINET (haunt.gd, 2026-12-18): its VR mode, the museum its headset, the eye
+#                         picture on the screen - and after a while of play the visitor is pulled inside it (its
+#                         flat version until 2026-12-18) - the museum's copy, Museum\vr\polybius
 # One runs at a time: the one played - A in front of it starts it (the pad the game's, the view held on its screen;
 # its attract film on the screen until its picture comes); L3 / E steps back and puts it away. (Until 2026-12-18
 # each started as the visitor came near: owner, the slowdown of games starting and closing along the row.)
@@ -31,6 +32,7 @@
 extends Node3D
 
 const Exhibit := preload("res://exhibit.gd")
+const Haunt := preload("res://haunt.gd")
 const ROOM_LAYER := 512 | 1024        # (room8.gd's)
 const PIC := Vector2i(1280, 720)       # the games' pictures (16:9: the screens')
 const SCREEN := Vector2(0.62, 0.35)    # the screen (16:9), in the cabinet's face
@@ -43,10 +45,15 @@ uniform sampler2D pic : source_color, filter_linear;
 uniform sampler2D idle : source_color, filter_linear;
 uniform float lit = 0.0;
 uniform float idle_k = 0.3;
+uniform vec2 crop = vec2(1.0);       // the game's picture: this much of it across the screen (its middle)
+uniform vec2 idle_fit = vec2(1.0);   // the film: 1 / the screen's share it covers (black outside)
+uniform float portal = 0.0;          // 1: the glass a window - the picture by place on the view (haunt.gd's way in)
 void fragment() {
 	vec2 uv = UV;
-	vec3 a = texture(idle, uv).rgb * idle_k;
-	vec3 b = texture(pic, uv).rgb;
+	vec2 fu = vec2(0.5) + (uv - vec2(0.5)) * idle_fit;
+	float inside = step(0.0, fu.y) * step(fu.y, 1.0) * step(0.0, fu.x) * step(fu.x, 1.0);
+	vec3 a = texture(idle, fu).rgb * idle_k * inside;
+	vec3 b = texture(pic, mix(vec2(0.5) + (uv - vec2(0.5)) * crop, SCREEN_UV, portal)).rgb;
 	ALBEDO = mix(a, b, lit);
 }
 """
@@ -64,7 +71,7 @@ const MODELS := {
 	# almost horizontal, set into the machine"; it stood upright before, in front of it. Measured from the model's own
 	# faces: its glass a portrait 0.35 x 0.475 in a bevelled well 0.047 under the panel, the panel tipped 14.5 degrees
 	# to the front (normal 0.25, 0.97). The game's 16:9 across its width, its top to the back; the rest of the glass black.)
-	"polybius": {"file": "polybius_arcade_cabinet.glb", "front": "+x", "height": 1.83, "hide": ["surfaceShader4SG"], "over_glass": true,
+	"polybius": {"file": "polybius_arcade_cabinet.glb", "front": "+x", "height": 1.83, "hide": ["surfaceShader4SG"], "over_glass": true, "fill_glass": true,
 		"screen": [Vector3(0.0527, 0.1666, 0), Vector3(-0.9684, 0.2495, 0), Vector3(0.2495, 0.9684, 0), 0.345, Vector2(0.352, 0.476)]},   # (the middle just over its glass's bulge, 0.1733 along the normal)
 	"pong": {"file": "pong_arcade_cabin.glb", "front": "-x", "height": 1.7, "hide": [], "aspect": 4.0 / 3.0,
 		"screen": [Vector3(177.1, 184.3, -327.15), Vector3(-0.211, 0.977, 0), Vector3(-0.977, -0.211, 0), 430.0, Vector2(460, 448)]},
@@ -90,6 +97,7 @@ class Cab:
 	var aspect := 16.0 / 9.0
 	var film: VideoStreamPlayer      # its attract mode's film, while the game isn't on (none: its marquee's art, dim)
 	var sound: AudioStreamPlayer3D   # ... and the film's sound, from its screen
+	var haunt: Haunt                 # Polybius: the haunted cabinet (haunt.gd - its VR mode, the museum its headset)
 
 	func front() -> Vector3:
 		return Vector3(sin(yaw), 0, cos(yaw))
@@ -102,6 +110,9 @@ var feet: Array = []                 # every cabinet's footprint [at, yaw, half 
 var played: Cab = null
 var near: Cab = null                 # the working cabinet the visitor is at (the one running)
 var lamps: Array[Light3D] = []
+var lamp_energy: Array[float] = []   # (each lamp's own: dim takes it down)
+var dim := 0.0                        # the room's lamps down (0 .. 1): Polybius pulling the visitor in (haunt.gd)
+var _dim_was := 0.0
 var x0 := 0.0
 var x1 := 0.0
 var zs := 0.0
@@ -184,6 +195,7 @@ func _lamp(l: Light3D, energy: float) -> void:
 	l.layers = ROOM_LAYER   # (the camera out here draws layer 11 alone: a light not on it is not there)
 	add_child(l)
 	lamps.append(l)
+	lamp_energy.append(energy)
 
 
 func _box(parent: Node3D, size: Vector3, at: Vector3, mat: Material, tilt := 0.0) -> MeshInstance3D:
@@ -356,6 +368,16 @@ func _working(id: String, title: String, at: Vector3, yaw: float, controls: Stri
 	if over: c.mat.render_priority = 10
 	var idle: StandardMaterial3D = _art(id + "_marquee.png")
 	if idle.albedo_texture != null: c.mat.set_shader_parameter("idle", idle.albedo_texture)
+	if md.has("inner") and MODELS[id].get("fill_glass", false):
+		# (THE WHOLE GLASS - Polybius, owner 2026-12-19: "the screen is small and placed seemingly standing up inside the
+		# machine": a 16:9 strip across its portrait glass. Now the glass is the screen: the middle of the game's picture
+		# across it, its attract film fitted in. The view leaning in then fills with the glass - the middle of the
+		# picture, where the overlay's middle comes: haunt.gd)
+		var g := back * 0.985
+		c.mat.set_shader_parameter("crop", Vector2((g.x / g.y) / c.aspect, 1.0))
+		c.mat.set_shader_parameter("idle_fit", Vector2(1.0, g.y / (g.x / c.aspect)))
+		c.aspect = g.x / g.y
+		w = g.x
 	_quad(holder, Vector2(w, w / c.aspect), Vector3(0, 0, 0.006), c.mat)
 	c.screen = Transform3D(rig.basis, rig.position) * at_face
 	c.screen_w = w
@@ -363,6 +385,13 @@ func _working(id: String, title: String, at: Vector3, yaw: float, controls: Stri
 	if controls == "trackball" and md.has("inner"):   # (Akka Arrh's: on its cabinet's panel, in its own units)
 		var inner: Node3D = md.inner
 		_controls(rig, inner.transform * Vector3(-0.45, 4.13, 1.15), inner.transform * Vector3(0.3, 4.12, 1.2), controls)
+	if id == "polybius":   # (THE HAUNTED CABINET: its VR mode, the museum its headset - haunt.gd)
+		c.haunt = Haunt.new(self, c, port, ud.path_join("arcade_" + id))
+		add_child(c.haunt)
+		c.exhibit = c.haunt.vr.exhibit
+		c.note = c.haunt.vr.note
+		cabs.append(c)
+		return
 	c.exhibit = Exhibit.new(id + "_arcade", port, ud.path_join("arcade_" + id))
 	c.exhibit.asleep = true
 	c.exhibit.start_fn = _start.bind(c)
@@ -558,6 +587,7 @@ func busy() -> bool:
 const FILL := 0.8
 func pose() -> Array:
 	var c := played
+	if c.haunt != null: return c.haunt.pose()
 	var n := c.screen.basis.z
 	var h := c.screen_w / c.aspect
 	var d := h / 2.0 / tan(deg_to_rad(main.camera.fov) / 2.0) / FILL
@@ -576,10 +606,12 @@ func use(p: Vector3) -> bool:
 
 
 func step_back() -> void:
+	if played != null and played.haunt != null and played.haunt.step_back(): return   # (inside Polybius: its pause, its pull)
 	played = null
 
 
 func prompt(p: Vector3) -> String:
+	if played != null and played.haunt != null: return played.haunt.prompt()
 	if played != null:
 		return played.title + ("" if played.exhibit.taken > 0 else ": starting...") + "      Click the left stick (E): step back"
 	var c := _at(p, REACH)
@@ -599,7 +631,18 @@ func update(delta: float, p: Vector3, pad: Array, here: bool) -> void:
 	# turn). Put away, not started again for REST s - the stand-in takes up to 3 to close it, and its engine allows one
 	# copy at a time.
 	near = played
+	if dim != _dim_was:   # (Polybius: the room going dark round its screen)
+		_dim_was = dim
+		for i in lamps.size(): lamps[i].light_energy = lamp_energy[i] * (1.0 - dim)
+	var trapped := played != null and played.haunt != null and played.haunt.inside()   # (inside Polybius: the room not drawn)
 	for c in cabs:
+		if c.haunt != null:   # (Polybius: haunt.gd runs its game, its head and the way in and out)
+			c.haunt.update(delta, c == played and c.note == "", pad)
+			if c.exhibit.taken > 0: c.mat.set_shader_parameter("pic", c.exhibit.picture)
+			c.lit = move_toward(c.lit, 1.0 if not c.exhibit.asleep and c.exhibit.taken > 0 else 0.0, delta / 0.6)
+			c.mat.set_shader_parameter("lit", c.lit)
+			_film_update(c, in_room and not trapped)
+			continue
 		var want := c == played and c.note == "" and now >= c.retry_at
 		if want and c.exhibit.asleep: c.exhibit.wake()
 		elif not want and not c.exhibit.asleep:
@@ -624,7 +667,7 @@ func update(delta: float, p: Vector3, pad: Array, here: bool) -> void:
 		# (the game's own sound: all of it played; a little, by how near, while it only runs - the stand-in sets it)
 		var d := Vector2(p.x - c.at.x, p.z - c.at.z).length()
 		c.exhibit.volume = 255 if played == c else int(255.0 * 0.4 * clampf((NEAR + 1.0 - d) / (NEAR + 1.0), 0.0, 1.0))
-		_film_update(c, in_room)
+		_film_update(c, in_room and not trapped)
 
 
 # (tests: --x=arcadeN,arcsave) The played game's start: its picture every half second for its first 40 s, from its
@@ -683,12 +726,15 @@ func film_tick(n: int) -> void:
 
 
 func close() -> void:
-	for c in cabs: c.exhibit.close()
+	for c in cabs:
+		if c.haunt != null: c.haunt.close()
+		else: c.exhibit.close()
 
 
 func state_text() -> String:
 	var t := PackedStringArray()
 	for c in cabs:
 		t.append("%s %s" % [c.title, c.note if c.note != "" else ("off" if c.exhibit.asleep else "%d pictures%s" % [c.exhibit.taken, " (played)" if played == c else ""])])
-		if c.film != null: t[t.size() - 1] += " [film %s%s]" % ["playing" if c.film.is_playing() and not c.film.paused else "paused", ", sound %.0f dB" % c.sound.volume_db if c.sound != null and c.sound.playing else ""]
+		if c.haunt != null: t[t.size() - 1] = c.haunt.state_text()
+		if c.film != null: t[t.size() - 1] +=" [film %s%s]" % ["playing" if c.film.is_playing() and not c.film.paused else "paused", ", sound %.0f dB" % c.sound.volume_db if c.sound != null and c.sound.playing else ""]
 	return "arcade: " + ",  ".join(t)

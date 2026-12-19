@@ -89,6 +89,11 @@ OWNER 2026-12-18 on stage 0: "that looks excellent indeed, we will keep that" - 
 - THE ARCADE: its games start only when played (A), their films until then; stepping back closes them. Polybius's
   screen now lies in its cabinet's well. Their pace: the museum 120 and a new picture every frame (Polybius was ~100);
   every take() game's delay can come down again now (T2K, T3K, Revolution, Space Giraffe: feel them).
+- POLYBIUS, THE HAUNTED CABINET: play it - 5 s in (30 later) you're pulled inside; L3 pauses (fly about), A back
+  behind the ship, L3 in the pause x7 quickly breaks out. Judge: the standing view, the lean in, the head behind the
+  ship (tilt, field of view), the flight's speed, the pull-out's violence. 2026-12-19 fixes to feel: the whole glass
+  its screen, play at its true speed on any screen (its frames on its own clock, 120 a second), Start as its pause;
+  Moose Life's speed too (same engine).
 - AKKA ARRH, I, ROBOT: their warnings and logos run through fast (title in 2-4 s), in the arcade AND from the
   launcher (our xinput1_4.dll helper beside the Steam games; settings: "AKKA ARRH, I, ROBOT"). Start each from the
   launcher (not yet seen through Steam), and check the pad in play.

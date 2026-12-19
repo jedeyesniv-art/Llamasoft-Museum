@@ -386,6 +386,25 @@ void HideWindows() {
   Log("the game's window: moved off the screen");
 }
 
+int GameHz();
+// (THE GAME'S OWN CLOCK: its hidden window's swap waited for the screen - held to 120 by the owner's monitor, it would
+// be held to 60 by a 60 Hz one, and lose time again. With our clock, the window's swap never waits: swap interval 0,
+// set in the game's GL context, again every 600 pictures in case it sets it back.)
+void NoVsync() {
+  if (GameHz() <= 0) return;
+  static int n = 0;
+  if (n++ % 600 != 0) return;
+  typedef BOOL(WINAPI * SwapInterval)(int);
+  typedef PROC(WINAPI * WglGetProcAddress)(LPCSTR);
+  static SwapInterval set = [] {
+    HMODULE lib = GetModuleHandleA("opengl32.dll");
+    WglGetProcAddress ext = lib ? reinterpret_cast<WglGetProcAddress>(GetProcAddress(lib, "wglGetProcAddress")) : nullptr;
+    return ext ? reinterpret_cast<SwapInterval>(ext("wglSwapIntervalEXT")) : nullptr;
+  }();
+  const BOOL ok = set ? set(0) : FALSE;
+  if (n == 1) Log("the game's window: its swap %s", ok ? "no longer waits for the screen" : "STILL WAITS (no wglSwapIntervalEXT)");
+}
+
 std::vector<uint8_t> g_pixels, g_message;
 float g_drawn_head[12];
 uint32_t g_drawn_seq = 0;
@@ -401,6 +420,7 @@ void SendEye(const vr::Texture_t* tex, const vr::VRTextureBounds_t* bounds, vr::
     return;
   }
   if (!LoadGl()) return;
+  NoVsync();
   const GLuint name = static_cast<GLuint>(reinterpret_cast<uintptr_t>(tex->handle));
   GLint was_read = 0, was_draw = 0, w = 0, h = 0;
   gl.GetIntegerv(kReadFramebufferBinding, &was_read);
@@ -599,7 +619,19 @@ struct System final : IVRSystemStubs {
   bool IsTrackedDeviceConnected(TrackedDeviceIndex_t i) override { return i == 0; }
   float GetFloatTrackedDeviceProperty(TrackedDeviceIndex_t, ETrackedDeviceProperty prop, ETrackedPropertyError* e) override {
     if (e) *e = TrackedProp_Success;
-    if (prop == Prop_DisplayFrequency_Float) return 90;
+    static std::atomic<int> said_props{0};   // (each property's first ask logged: what a game reads)
+    if (said_props.fetch_add(1) < 24) Log("GetFloatTrackedDeviceProperty: %d", static_cast<int>(prop));
+    // THE HEADSET'S RATE (2026-12-19, owner: Polybius "play feels slow, at least 2x slow"): its engine steps its world
+    // a headset frame per picture - told 90 while the museum held it to 60 pictures a second, it ran at two thirds.
+    // BLC_VR_HZ: the rate the museum holds the game to (vr_game.gd); else 90 as before.
+    if (prop == Prop_DisplayFrequency_Float) {
+      static const float hz = [] {
+        char v[32];
+        const float f = GetEnvironmentVariableA("BLC_VR_HZ", v, sizeof v) > 0 ? static_cast<float>(atof(v)) : 90.0f;
+        return f >= 30.0f && f <= 480.0f ? f : 90.0f;
+      }();
+      return hz;
+    }
     if (prop == Prop_UserIpdMeters_Float) return 0;
     if (prop == Prop_SecondsFromVsyncToPhotons_Float) return 0;
     if (e) *e = TrackedProp_UnknownProperty;
@@ -629,6 +661,46 @@ struct System final : IVRSystemStubs {
   }
 };
 
+// THE GAME'S OWN CLOCK (2026-12-19, owner: Polybius's speed "fluctuating with framerate changes ... users playing this
+// on all sorts of refresh rates, 60 and 144 ... elastic game timing is not acceptable"): Polybius's / Moose Life's
+// engine moves by the clock but takes at most ~1/120 s of it a frame - started on the museum's heads (60 a second on
+// a 60 Hz screen, or when the museum slowed) it lost time. BLC_VR_GAME_HZ: its frames started on our own steady clock
+// at that rate instead (vr_game.gd: 144), whatever the museum's refresh, each with the newest head; the museum shows
+// the newest picture each of its frames. Timed: its intro the same with the museum at 120 or 60, and at 120 or 144.
+int GameHz() {
+  static const int hz = [] {
+    char v[32];
+    const int f = GetEnvironmentVariableA("BLC_VR_GAME_HZ", v, sizeof v) > 0 ? atoi(v) : 0;
+    if (f > 0) Log("the game's frames on our own clock: %d a second (not the museum's)", f);
+    return f >= 30 && f <= 480 ? f : 0;
+  }();
+  return hz;
+}
+
+void PaceOwnClock() {
+  static LARGE_INTEGER freq, next;
+  static bool begun;
+  LARGE_INTEGER now;
+  QueryPerformanceCounter(&now);
+  if (!begun) {
+    begun = true;
+    QueryPerformanceFrequency(&freq);
+    timeBeginPeriod(1);
+    next = now;
+  }
+  const LONGLONG period = freq.QuadPart / GameHz();
+  next.QuadPart += period;
+  if (now.QuadPart - next.QuadPart > period * 4) next = now;   // (fallen far behind - a stall: start again from now)
+  for (;;) {   // (slept to within ~1.5 ms, then spun: a steady beat)
+    QueryPerformanceCounter(&now);
+    const LONGLONG left = next.QuadPart - now.QuadPart;
+    if (left <= 0) break;
+    const double ms = 1000.0 * static_cast<double>(left) / static_cast<double>(freq.QuadPart);
+    if (ms > 1.5) Sleep(static_cast<DWORD>(ms - 1.0));
+    else YieldProcessor();
+  }
+}
+
 struct Compositor final : IVRCompositorStubs {
   ETrackingUniverseOrigin space = TrackingUniverseStanding;
   void SetTrackingSpace(ETrackingUniverseOrigin o) override {
@@ -643,7 +715,8 @@ struct Compositor final : IVRCompositorStubs {
     LARGE_INTEGER w0, w1;
     QueryPerformanceCounter(&w0);
     if (g_parts.mark.QuadPart) PartAdd(kAfter, PartMs(g_parts.mark, w0));
-    if (g_linked) {
+    if (g_linked && GameHz() > 0) PaceOwnClock();
+    else if (g_linked) {
       if (WaitForSingleObject(g_view_event, 0) == WAIT_OBJECT_0) ++g_parts.ready;
       else WaitForSingleObject(g_view_event, 50);
     } else Sleep(11);

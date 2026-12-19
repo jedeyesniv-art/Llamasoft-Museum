@@ -117,11 +117,32 @@ var retry_at := 0.0                 # (gone by itself: not started again before 
 var looking := false                # paused to look round it (owner 2026-12-17): the visitor's pad not the game's
 var tap_bit := -1                   # a button pressed for the game for a moment (the pause / resume)
 var tap_until := 0.0
+var head_override = null            # (a Transform3D: the head in the game's space, set by its owner - haunt.gd - not the camera's)
+var fov_override := 0.0             # the eye picture's field of view (degrees; 0: the camera's)
 
 # Each game's own pause (SDL's buttons): Minotaur Arcade's / Moose Life's engine Y ("PRESS 'Y' FOR PAUSE" - a
 # headset's pause events it ignores: tried 2026-12-17), TxK's Start.
 func _pause_button() -> int:
-	return 6 if kind == "txk" else 3
+	return 6 if kind == "txk" or kind == "polybius" else 3   # (Polybius: Start - owner 2026-12-19)
+
+
+# A FIXED RATE (2026-12-19, owner: Polybius "play feels slow, at least 2x slow"): Polybius's and Moose Life's engine
+# takes at most ~1/120 s of the clock a frame - held to a head every second frame (60 a second: the even pace's choice
+# for it) it ran at half speed. Told 60 Hz (BLC_VR_HZ, the stand-in's Prop_DisplayFrequency - it asks) it paced
+# itself to it but stayed as slow. So every frame shown, never stepped down by the even pace's misses - and its frames
+# on the stand-in's own clock (below).
+func _fixed_beat() -> int:
+	if kind != "polybius" and kind != "moose": return 0
+	return 1
+# ... and so (2026-12-19, owner: "fluctuating with framerate changes ... 60 and 144 and everything else ... elastic
+# game timing is not acceptable") its frames are no longer the museum's: the stand-in starts them on its own clock at
+# GAME_HZ (BLC_VR_GAME_HZ); the museum shows the newest picture each of its frames. Timed (its intro, nothing pressed,
+# --x=warp24,arcade2,arcsave,hauntlate[,ghz144]; the museum at 120, and held to 60 by --max-fps 60): the same at the
+# game's 120 with the museum at 120 or 60, and at the game's 144 - it moves by the clock but takes at most ~1/120 s a
+# frame (so at 60 a second it lost half its time; at 120 or more it runs true). With its window's swap no longer
+# waiting for the screen (the stand-in's NoVsync) it holds itself to 120 a second - its own limiter, the headset's
+# rate but 120 at most - so 144 here is only a ceiling. Seen: its intro the same with the museum held to 60.
+const GAME_HZ := 144
 
 
 # L3 in play: the game's own pause pressed, the pad then the visitor's (walk round its world - the head still follows);
@@ -148,7 +169,7 @@ func _init(main_: Node, id: String, port: int, ud: String, pick_button: int, ove
 	main = main_
 	pick = pick_button
 	kind = kind_
-	title = {"txk": "TxK (PC VR beta)", "moose": "Moose Life VR"}.get(kind, "Goat Up VR" if pick == 1 else "Gridrunner (2018) VR")
+	title = {"txk": "TxK (PC VR beta)", "moose": "Moose Life VR", "polybius": "Polybius"}.get(kind, "Goat Up VR" if pick == 1 else "Gridrunner (2018) VR")
 	root = ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
 	exhibit = Exhibit.new(id, port, ud)
 	exhibit.asleep = true
@@ -159,7 +180,7 @@ func _init(main_: Node, id: String, port: int, ud: String, pick_button: int, ove
 	mat.render_priority = 100 if over_all else 10
 	view.resize(56)
 	if not FileAccess.file_exists(_dir().path_join(_exe())):
-		note = "no copy of the game: python -I tools/vrexhibit/prepare.py " + {"txk": "txk", "moose": "moose_life"}.get(kind, "minotaur_arcade")
+		note = "no copy of the game: python -I tools/vrexhibit/prepare.py " + {"txk": "txk", "moose": "moose_life", "polybius": "polybius"}.get(kind, "minotaur_arcade")
 	elif kind == "txk" and not FileAccess.file_exists(root.path_join("build/tempest/txkpc/xinput1_3.dll")):
 		note = "build its helper: tools\\tempest\\build_txkpc_helper.bat"
 
@@ -184,11 +205,11 @@ func reproject(axis: Vector3, tower_r: float, vol_r: float) -> void:
 
 
 func _dir() -> String:
-	return root.path_join({"txk": "Museum/vr/txk/txk_pc/Game", "moose": "Museum/vr/moose_life"}.get(kind, "Museum/vr/minotaur_arcade"))
+	return root.path_join({"txk": "Museum/vr/txk/txk_pc/Game", "moose": "Museum/vr/moose_life", "polybius": "Museum/vr/polybius"}.get(kind, "Museum/vr/minotaur_arcade"))
 
 
 func _exe() -> String:
-	return {"txk": "TxK-Stereo-Capture.exe", "moose": "MooselifeGL.exe"}.get(kind, "MinotaurArcade.exe")
+	return {"txk": "TxK-Stereo-Capture.exe", "moose": "MooselifeGL.exe", "polybius": "Polybius.exe"}.get(kind, "MinotaurArcade.exe")
 
 
 func ready() -> bool:
@@ -202,7 +223,7 @@ func _start() -> void:
 	var size: Vector2 = main.get_viewport().get_visible_rect().size
 	var w := 1920
 	var eye := Vector2i(w, int(round(w * size.y / maxf(1.0, size.x) / 2.0)) * 2)
-	var fov := cam.fov
+	var fov := cam.fov if fov_override <= 0.0 else fov_override
 	if repro: fov = minf(cam.fov * OVERSCAN, 120.0)
 	eye_tans.y = tan(deg_to_rad(fov) / 2.0)
 	eye_tans.x = eye_tans.y * float(eye.x) / float(eye.y)
@@ -222,6 +243,17 @@ func _start() -> void:
 		launch_env["BLC_VR_LOG"] = exhibit.userdata.path_join("vrexhibit.log").replace("/", "\\")
 		launch_env["BLC_VR_HIDE"] = "1"
 		launch_env["BLC_VR_FLAT"] = "0"
+		var fixed := _fixed_beat()
+		if fixed > 0:   # (THE GAME'S OWN CLOCK: its frames at GAME_HZ by the stand-in's clock, whatever the screen's)
+			beat_every = 1
+			var hz := GAME_HZ
+			for t in [90, 100, 144]:
+				if main.tries.has("ghz%d" % t): hz = t   # (tests: its speed timed at other rates)
+			launch_env["BLC_VR_GAME_HZ"] = str(hz)
+			launch_env["BLC_VR_HZ"] = str(hz)
+		else:
+			launch_env["BLC_VR_GAME_HZ"] = "0"
+			launch_env["BLC_VR_HZ"] = "90"
 	pics_at = -1.0
 	launch_wait = true   # (started by _launch_step once no copy of it runs)
 	launch_asked = Time.get_ticks_msec() / 1000.0
@@ -272,7 +304,9 @@ func _launch_step(now: float) -> void:
 		if others.is_empty():
 			for k in launch_env: OS.set_environment(k, launch_env[k])
 			var dir := _dir().replace("/", "\\")
-			OS.create_process("cmd.exe", PackedStringArray(["/c", "start", "", "/d", dir, dir.path_join(_exe())]))
+			var args := PackedStringArray(["/c", "start", "", "/d", dir, dir.path_join(_exe())])
+			if kind == "polybius": args.append_array(PackedStringArray(["-mode", "1"]))   # (its VR mode: Steam's second launch option)
+			OS.create_process("cmd.exe", args)
 			launch_wait = false
 			print("vr_game: %s started%s" % [title, (" after waiting %.1f s for the last copy to close" % (now - launch_asked)) if wait_said else ""])
 			return
@@ -327,7 +361,7 @@ func update(delta: float, want: bool, pad: Array) -> void:
 	exhibit.send_tick(buttons & ~(1 << 7), axes, played or pressing, maxf(60.0, DisplayServer.screen_get_refresh_rate()))
 	# the head: the visitor's eye in the game's space
 	var cam: Camera3D = main.camera
-	var head := game_space.affine_inverse() * cam.global_transform
+	var head: Transform3D = game_space.affine_inverse() * cam.global_transform if head_override == null else head_override
 	if not probes.is_empty() and pics_at >= 0.0 and now - pics_at > PROBE_FROM:
 		var k := int((now - pics_at - PROBE_FROM) / PROBE_HOLD)
 		if k < probes.size():
@@ -387,7 +421,7 @@ func _pace_step() -> void:
 	var frame_ms := 1000.0 / maxf(30.0, DisplayServer.screen_get_refresh_rate())
 	var work_ms := exhibit.stat_work_us / 1000.0
 	var was := beat_every
-	if main.tries.has("beat1"): pass   # (tests: held at every frame, its misses seen)
+	if main.tries.has("beat1") or _fixed_beat() > 0: pass   # (tests: held at every frame, its misses seen; a fixed rate)
 	elif beat_every == 1 and beat_missed > beat_count / 50:
 		beat_every = 2
 		beat_spare = 0

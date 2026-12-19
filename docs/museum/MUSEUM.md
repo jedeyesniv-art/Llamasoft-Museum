@@ -349,6 +349,52 @@ Warps (the museum's menu, or --x=warpN in tests): 0 the way in .. 24 the arcade 
     photosensitivity warning 1-4, Atari, Atari 50, Llamasoft, its logo 6-21, the title 22; I, Robot - the warning 1-3,
     Atari, Llamasoft, its splash 4-12, the title 13; Polybius - its splash 1, the autosave warning 2-4, "Llamasoft
     presents" 6-14, the title 15 (left as it is, owner: "polybius is very short"; no clock it imports times it).
+  - THE HAUNTED CABINET (owner 2026-12-18: "Polybius is a haunted arcade game ... morph from 2D in the Arcade to be
+    fully inside the game world using its VR mode"; the owner's calls: VR mode from the start, out = back at the cabinet still
+    playing, the pause = free flight): haunt.gd, owned by arcade.gd for Polybius's cabinet; the game is a vr_game.gd
+    (kind "polybius": Museum\vr\polybius, "-mode 1", the 1.8 stand-in pressing "VR Mode"), its head set by haunt.gd
+    (head_override), its eye picture GAME_FOV high (fov_override). States: CAB (the view LEAN_OUT in front of the
+    screen, LEAN_EYE up, looking down into the well) -> after INTO_AFTER s of pictures (5: testing; the owner's 30 to
+    come) WARP_IN (the view onto the screen's axis till it fills the view, the picture swirled out over the view, the
+    head CAB -> PLAY) -> INSIDE (the viewport's disable_3d: nothing of the museum drawn; the other cabinets' films
+    paused) -> L3 PAUSE (the game's Y; flight: left stick along the look, right stick the look, LT / RT down / up) ->
+    A BACK (the head eased home, Y again) / L3 "POLYBIUS HAS YOU": the sides pulled in, a hidden bar (PRESSES 7, decays
+    after DECAY_AFTER) -> WARP_OUT (torn in and shrunk back into the screen; the game unpaused) -> CAB, free of it
+    until the cabinet is left. All from the cabinet's own screen and front: it works wherever the cabinet stands.
+    Seen (--x=warp24,arcade2,haunt[,hauntlate: A at the cabinet into a level, the warp at 30 s]; shots haunt_*.png in
+    the userdata): every stage, the flight moving the view, the escape back at the cabinet; nothing left running.
+    The play head: 1.2 up, pitched -0.4 (at -0.12 the ship sat at the view's bottom edge; at -0.4 mid-view).
+    hauntnogame: the cabinet's view, no game. arcsave (with hauntlate: 30 s at the cabinet, nothing pressed): the
+    game's own pictures of its start, every half second -> logs\shots\arcsave_polybius.
+    OWNER'S FIRST PLAY (2026-12-19): (1) "the screen is small and placed seemingly standing up inside the machine" -
+    the 16:9 strip across the portrait glass: now the glass is the screen ("fill_glass": the middle of the picture
+    across it, the film fitted in; the lean-in fills the view with the glass - the overlay's middle, no jump). (2) "play
+    feels slow, at least 2x slow": its engine moves its world a step per frame, not by the clock - held to a head every
+    second frame (the even pace's choice) its intro's "Llamasoft presents" ran 18+ s; told 60 Hz (BLC_VR_HZ -> the
+    stand-in's Prop_DisplayFrequency, which it asks: property 2002) it paced itself to 60 but stayed as slow; a head
+    every frame (vr_game.gd _fixed_beat: Polybius, Moose Life) - twice as fast, ~119 pictures a second (its frame ~8.4
+    ms of 8.3: the game the limit), the speed it has flat at 120. (3) its pause is Start, not Y (vr_game.gd
+    _pause_button). NOT SEEN: Start pausing it (the pictures can't tell).
+    THE WAY IN WITHOUT THE SWIRL (owner 2026-12-19: "I don't think we need the warp into 3d, are we able to make the
+    world just fade away as we pull into the VR play position?"): the arcade's lamps go down as the view pulls in
+    (arcade.gd dim; the screen, unshaded, stays bright), and once the glass fills the view's height the rest of the
+    picture fades in round it (its middle is the glass's). The way out keeps its tearing; the lamps come back with it.
+    THROUGH THE SCREEN (owner, the same day: "very obvious black bars at the side of the screen in the handover ...
+    pull in through the screen like an effect in an old movie, and the world beyond has been 3D all along"): the glass
+    turns into a window in the first fifth of the way in (arcade.gd portal: the picture by place on the view, as the
+    overlay has it), then the room dissolves into the game's world round it as the view pulls in (the overlay 0.22 ..
+    0.68 of the way) - no dark sides; the way out the reverse. THE LOOK: inside, the right stick turns the head
+    (LOOK_YAW 1.3, LOOK_PITCH 0.8; the game gets no right stick), drifting back behind the ship when let go.
+    Seen (haunt_window / lean / through / morph / look .png): the window, the room dissolving, the look turned right.
+    THE GAME'S OWN CLOCK (owner 2026-12-19: "I can feel it fluctuating with framerate changes ... users playing this on
+    all sorts of refresh rates, 60 and 144 ... elastic game timing is not acceptable"): timed by its intro (nothing
+    pressed; --x=warp24,arcade2,arcsave,hauntlate[,ghz90|ghz100|ghz144]; GODOT_PRE=--max-fps 60 for a 60 Hz museum),
+    the engine moves by the clock but takes at most ~1/120 s a frame (its frames at 60 a second: half speed; at 120
+    and at 144 the same). Now its frames are not the museum's: the stand-in starts them on its own clock
+    (BLC_VR_GAME_HZ, vr_game.gd GAME_HZ 144 - a ceiling) and its hidden window's swap no longer waits for the screen
+    (NoVsync: wglSwapIntervalEXT(0)) - it then holds itself to 120 (its own limiter); the museum shows the newest
+    picture each of its frames. Seen: its intro's timing the same with the museum at 120 and held to 60 ("POLYBIUS"
+    formed at 18 s, the title ~20). Moose Life (the same engine) likewise. Only a PC that can't draw it at 120 slows it.
   - THE TOWER'S DOORWAY: its floor disc's rim (out under the wall) was at y 0 in the catwalk's deck - now 5 mm down.
   - GRIDRUNNER++ OPENED OUT: the wide glass rises over the model's highest point and the model is hidden while it is
     out (pocketpc.gd body / body_top) - its sides stood through the picture.
