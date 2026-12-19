@@ -84,6 +84,7 @@ var goat_played := false
 var stand_at := Vector3.ZERO
 var stand_yaw := 0.0
 var prompt := ""
+var t_visible := 0
 var _down_d := 0.0
 var _down_slow := 0
 var _win_n := 0
@@ -716,7 +717,9 @@ func update(delta: float, p: Vector3, pad: Array, zone: int, fade: float) -> voi
 	var here := zone == REV
 	# (from the corridor and the holodeck: only while its doorway is in sight - room8.gd sees_tower, 2026-12-19)
 	var r8: Node = main.get("room8")
-	visible = here or zone == NEON or (zone == HOLO and (r8 == null or r8.sees_tower))
+	var _v0 := Time.get_ticks_usec()
+	visible = here or zone == NEON or (zone == HOLO and (r8 == null or r8.sees_tower)) or (r8 != null and r8.warming)
+	t_visible = Time.get_ticks_usec() - _v0   # (tests: what showing / hiding the Tower costs)
 	_door(zone)
 	lit_k = move_toward(lit_k, 1.0 if visible else 0.0, delta / 2.0)
 	var e := smoothstep(0.0, 1.0, lit_k)

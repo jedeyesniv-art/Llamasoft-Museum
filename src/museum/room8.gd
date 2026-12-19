@@ -154,6 +154,9 @@ var sees_tower := true                # the Tower's doorway is in sight from her
 var tower_hold := 0.0
 var arc_hold := 0.0
 var _warm := false
+var warming := false                  # ... and the visitor's own camera with them (room7.gd shows the Tower for it)
+var _warm_mask := -1
+var _warm_cover: CanvasLayer
 var env_lit: Environment              # a portal's second camera, a lit place: no bounce pass of its own
 var env_dark: Environment             # ... the holodeck: nothing at all
 var in_vp: SubViewport                # the holodeck through the door, from the corridor
@@ -553,7 +556,10 @@ func _build_hall_door(_env: Environment) -> void:
 # camera, or the room behind a doorway, need be drawn at all.
 func _in_view(mid: Vector3, half: Vector3) -> bool:
 	var cam: Camera3D = main.camera
-	if cam.global_position.distance_to(mid) < maxf(half.x, half.z) + 1.6: return true
+	# (right at it, it may fill the screen with no corner on it - but only when looked at: a doorway just stepped
+	# through is behind one, and its second camera starting on that same frame was half of a dropped frame)
+	var to := mid - cam.global_position
+	if to.length() < maxf(half.x, half.z) + 1.6 and (-cam.global_transform.basis.z).dot(to.normalized()) > -0.3: return true
 	for sx in [-1.0, 0.0, 1.0]:
 		for sy in [-1.0, 0.0, 1.0]:
 			if cam.is_position_in_frustum(mid + Vector3(half.x * sx, half.y * sy, half.z * sx)): return true
@@ -1074,6 +1080,18 @@ func update(delta: float, p: Vector3, pad: Array, zone: int, fade: float) -> voi
 		(hall_quads[0][2] as Camera3D).global_transform = Transform3D(Basis.IDENTITY, Vector3(cx, lv + 1.7, z1 - 1.0))
 		in_cam.global_transform = Transform3D(Basis.IDENTITY, Vector3(cx, lv + 1.7, z1 - 1.0))
 	_warm = frames >= 8 and frames <= 12
+	warming = _warm and not main.tries.has("nowarm")
+	if frames == 7 and not main.tries.has("nowarm"):   # (the black cover over the warming frames)
+		_warm_cover = CanvasLayer.new()
+		_warm_cover.layer = 120
+		var black := ColorRect.new()
+		black.color = Color(0, 0, 0)
+		black.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_warm_cover.add_child(black)
+		add_child(_warm_cover)
+	if frames == 14 and _warm_cover != null:
+		_warm_cover.queue_free()
+		_warm_cover = null
 	if _warm:
 		for vp in [in_vp, out_vp, hall_quads[0][1], hall_quads[1][1]]: (vp as SubViewport).render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	var around: bool = here or zone == room7.REV
@@ -1092,13 +1110,19 @@ func update(delta: float, p: Vector3, pad: Array, zone: int, fade: float) -> voi
 	if in_arc or (dressing.visible and not inside and _in_view(Vector3(px0 - WALL / 2.0, lv + P_DOOR.y / 2.0, pz), Vector3(0.0, P_DOOR.y / 2.0, P_DOOR.x / 2.0))): arc_hold = 1.5
 	else: arc_hold -= delta
 	if main.tries.has("seeall"): arc_hold = 1.5
-	if arcade.visible != (around and arc_hold > 0.0): arcade.visible = around and arc_hold > 0.0
+	var _v0 := Time.get_ticks_usec()
+	if arcade.visible != ((around and arc_hold > 0.0) or warming): arcade.visible = (around and arc_hold > 0.0) or warming
+	_t_arc = Time.get_ticks_usec() - _v0
 	if dressing.visible and not inside and (p.z > z0 - 1.5 or _in_view(Vector3(cx, lv + room7.COR.y / 2.0, z0), Vector3(room7.COR.x / 2.0, room7.COR.y / 2.0, 0.0))): tower_hold = 1.5
 	else: tower_hold -= delta
 	sees_tower = tower_hold > 0.0 or main.tries.has("seeall")
 	if main.tries.has("nodress"): dressing.visible = false
 	if main.tries.has("noshadow") and frames == 50:
 		for l in find_children("*", "Light3D", true, false): (l as Light3D).shadow_enabled = false
+	if main.tries.has("noshadow7") and frames == 50:   # (tests: the Tower's lamps without shadows)
+		for l in room7.find_children("*", "Light3D", true, false): (l as Light3D).shadow_enabled = false
+	if main.tries.has("dressnogi") and frames == 50:   # (tests: the corridor's set out of the bounce light's picture of the place)
+		for m in Look.meshes(dressing): m.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	if main.tries.has("nolamps") and frames == 50:
 		for l in dressing.find_children("*", "Light3D", true, false): (l as Light3D).light_energy = 0.0
 		dressing.lamps.clear()
@@ -1161,10 +1185,45 @@ func update(delta: float, p: Vector3, pad: Array, zone: int, fade: float) -> voi
 # After main.gd has put the eye where it is this frame (2026-12-19: this ran before, on last frame's eye - walking out
 # of the holodeck, one frame was drawn from the corridor with the holodeck's layers, or with every layer at once).
 func after_camera(_delta: float) -> void:
+	# THE WARMING FRAMES, THE VISITOR'S OWN CAMERA TOO (owner 2026-12-19: "fix the hitch stepping from the holodeck
+	# into the corridor" - a frame of 16 - 33 ms there, and only for a visitor who came in by the hall's door: the
+	# corridor, the arcade and the Tower were then drawn by this camera for the first time ever on that step, and
+	# the first drawing of a place makes its surfaces' programs - 30 ms of the drawing's own time, whatever was in
+	# it. Now, at the start, behind a black cover, five frames from five places: the corridor both ways, the arcade
+	# both ways, the Tower from the landing. --x=nowarm: without.)
+	if _warm and not main.tries.has("nowarm"):
+		var cam: Camera3D = main.camera
+		if frames == 8: _warm_mask = cam.cull_mask
+		var views := [
+			[Vector3(cx, lv + 1.7, z1 + 1.5), PI], [Vector3(cx, lv + 1.7, z0 - 1.0), 0.0],
+			[Vector3(px0 + 1.0, lv + 1.7, pz), -PI / 2.0], [Vector3(px0 + P_ROOM.x - 1.0, lv + 1.7, pz), PI / 2.0],
+			[Vector3(cx, lv + 1.7, z0 + 1.6), PI]]
+		var v: Array = views[frames - 8]
+		cam.global_transform = Transform3D(Basis(Vector3.UP, v[1]), v[0])
+		cam.cull_mask = 0xFFFFF & ~(HOLO_LAYER | HOLO_LEAF)
+		out_cam.global_transform = cam.global_transform   # (and the corridor's second camera from the same places)
 	if _warm: return
+	if frames == 13 and _warm_mask >= 0:
+		main.camera.cull_mask = _warm_mask
+		main.room6.cam_mode = -1
+		_warm_mask = -1
 	_hall_step()
 	_portals()
 	_hall_show()
+	# (tests: maskflip - standing in the holodeck, the camera's layers switched every second: an unused layer added,
+	# the corridor's, the corridor's alone with the holodeck's own kept; each frame over 12 ms printed)
+	if main.tries.has("maskflip") and frames >= 600:
+		var now_us := Time.get_ticks_usec()
+		if _flip_us > 0 and now_us - _flip_us > 12000: print("maskflip: frame %d took %.1f ms (step %d, mask %d)" % [frames, (now_us - _flip_us) / 1000.0, _flip_n, main.camera.cull_mask])
+		_flip_us = now_us
+		if frames % 120 == 0: _flip_n += 1
+		var base := HOLO_LAYER | HOLO_LEAF
+		match _flip_n % 4:
+			0: main.camera.cull_mask = base
+			1: main.camera.cull_mask = base | (1 << 18)
+			2: main.camera.cull_mask = main.room6.CAT_LAYER | 8192
+			3: main.camera.cull_mask = base | main.room6.CAT_LAYER | 8192
+		if frames % 120 == 0: print("maskflip: frame %d step %d -> mask %d" % [frames, _flip_n, main.camera.cull_mask])
 
 
 # Inside (the eye past the door's line), only the holodeck; outside, never it - but through the open door. The line
@@ -1188,6 +1247,11 @@ func _portals() -> void:
 			r6.cam_mode = -1
 	if inside: cam.cull_mask = HOLO_LAYER | HOLO_LEAF
 	else: cam.cull_mask &= ~HOLO_LAYER
+	if not inside: _out_n += 1
+	else: _out_n = 0
+	if main.tries.has("exitnomask") and not inside and frames > 900:   # (tests: the camera's layers switched 60 frames after the step out)
+		if _out_n < 60: cam.cull_mask = HOLO_LAYER | HOLO_LEAF
+		elif _out_n == 60: cam.cull_mask = main.room6.CAT_LAYER | 8192
 	var show_in := not inside and dressing.visible and door_k > 0.0
 	var show_out := inside and door_k > 0.0
 	in_quad.visible = show_in
@@ -1195,6 +1259,7 @@ func _portals() -> void:
 	if (show_in or show_out) and not _in_view(Vector3(cx, lv + DOOR.y / 2.0, z1), Vector3(DOOR.x / 2.0, DOOR.y / 2.0, 0.0)):   # (not on the screen: not drawn)
 		show_in = false
 		show_out = false
+	if main.tries.has("keepout") and not inside and _out_n < 60 and frames > 900: show_out = true   # (tests: the corridor's second camera kept on 60 frames past the step out)
 	in_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if show_in else SubViewport.UPDATE_DISABLED
 	out_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if show_out else SubViewport.UPDATE_DISABLED
 	var size := Vector2i(main.get_viewport().get_visible_rect().size)
@@ -1323,6 +1388,14 @@ var _route: Array = []
 var _route_inside := false
 var _route_slow := 0
 var _spin_t := 0.0
+var _out_n := 0
+var _flip_us := 0
+var _flip_n := 0
+var _set_was := {}
+var _t_frame_was := 0
+var _t_arc := 0
+var _t_up := 0
+var _t_frame := 0
 var _dt := 0.0
 var _gpu_sum: PackedFloat64Array = []
 
@@ -1427,6 +1500,35 @@ func _tests() -> void:
 	# arcade, the Tower, the void not drawn; noport - no portal's second camera; holofar - at the play spot)
 	# gpums: the GPU's and CPU's time for each view drawn (the visitor's, and every second camera's), averaged over
 	# frames 700 .. 1400 and printed
+	# (tests: route,frameparts - round the step out of the holodeck, each frame's parts: the scripts' time, each
+	# view's CPU and GPU time, what was switched)
+	if main.tries.has("frameparts"):
+		# (what changed since the last frame: the environment's, the camera's and the window's own settings)
+		var now_set := {}
+		for o in [main.env, main.camera, main.get_viewport(), main.camera.attributes]:
+			if o == null: continue
+			for pr in (o as Object).get_property_list():
+				if int(pr.usage) & PROPERTY_USAGE_STORAGE == 0: continue
+				var v = (o as Object).get(pr.name)
+				if v is float or v is int or v is bool or v is Color or v is Object or v == null: now_set[str(o.get_class()) + "." + str(pr.name)] = v
+		if frames > 1000 and _out_n in range(0, 5):
+			for k in now_set:
+				if _set_was.has(k) and not (_set_was[k] is Object) and str(_set_was[k]) != str(now_set[k]): print("changed: frame %d out_n %d  %s: %s -> %s" % [frames, _out_n, k, str(_set_was[k]), str(now_set[k])])
+				if _set_was.has(k) and _set_was[k] is Object and _set_was[k] != now_set[k]: print("changed: frame %d out_n %d  %s (another object)" % [frames, _out_n, k])
+		_set_was = now_set
+		_t_frame_was = _t_frame
+		if frames == 600:
+			_gpu_vps = [main.get_viewport()]
+			for v in main.find_children("*", "SubViewport", true, false): _gpu_vps.append(v)
+			for v in _gpu_vps: RenderingServer.viewport_set_measure_render_time((v as Viewport).get_viewport_rid(), true)
+		if frames > 1000 and _out_n in range(1, 7):
+			var t := "parts: frame %d dt %.1f | out_n %d | since last tests %.1f ms | arcade %s (%.2f ms to switch) tower %s (%.2f ms) |" % [frames, _dt * 1000.0, _out_n, (Time.get_ticks_usec() - _t_frame) / 1000.0, arcade.visible, _t_arc / 1000.0, sees_tower, room7.t_visible / 1000.0]
+			for n in _gpu_vps.size():
+				var v: Viewport = _gpu_vps[n]
+				if n > 0 and (v as SubViewport).render_target_update_mode == SubViewport.UPDATE_DISABLED: continue
+				t += " %s cpu %.2f gpu %.2f" % ["MAIN" if n == 0 else str(v.name).right(4), RenderingServer.viewport_get_measured_render_time_cpu(v.get_viewport_rid()), RenderingServer.viewport_get_measured_render_time_gpu(v.get_viewport_rid())]
+			print(t)
+		_t_frame = Time.get_ticks_usec()
 	if main.tries.has("gpums"):
 		if frames == 600:
 			_gpu_vps = [main.get_viewport()]

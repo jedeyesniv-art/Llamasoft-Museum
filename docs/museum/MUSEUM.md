@@ -2359,6 +2359,17 @@ Explorer pop up over the museum")
     `warp23,holohall,fwd_300_520,seq_...`): continuous. Frames: 8.3 ms median everywhere; from the holodeck with the
     door open (the hall drawn a second time) 95% 9.6 ms, 99% 12.4. NOT TRIED: with a pad; with a program running
     (the step is refused while the pad is a program's); the way in walked for real, then the door.
+  - THE HITCH AT THE STEP OUT, GONE (owner 2026-12-19: "fix the hitch stepping from the holodeck into the corridor";
+    timed walks only): it was 16 - 33 ms on that one frame, and only for a visitor who came in by the hall's door -
+    the corridor, the arcade and the Tower were then drawn by the visitor's own camera for the first time ever on that
+    step. The first drawing of a place costs ~30 ms of Godot's drawing time whatever is in it (mainprof: "the
+    drawing" worst 31.8 ms; the scripts 0.3 ms; --x=frameparts). Not the layers' switch itself (maskflip: none), not
+    shadows, not the portal's camera starting. So room8.gd's warming frames (8 - 12) now use the visitor's own camera
+    too: five frames from five places (the corridor both ways, the arcade both ways, the Tower from the landing),
+    arcade and Tower shown for them, behind a black cover (frames 7 - 14). After: the route hall -> holodeck ->
+    corridor -> landing 0 frames over 9.5 ms of 1,435, four runs (before 2 - 5). --x=nowarm: without.
+    Also: a doorway just stepped through (behind one) no longer starts its second camera (_in_view); door_model
+    (leaves) frees the model it only checked for (6 meshes leaked at exit).
   - FOUR SMALL FIXES (owner 2026-12-19, later still; pictures only):
     - THE MOUTH at the Tower ("the join from the ramp to the corridor is messy"): corridor_set.gd _mouth - a dark
       casing round it (jambs 6 cm inside the corridor's width to 30 cm outside, a lintel; z0 - 0.06 .. z0 + 0.24) that

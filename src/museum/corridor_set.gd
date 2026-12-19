@@ -446,6 +446,7 @@ func door_model(parent: Node3D, at: Vector3, yaw: float, layers: int, leaves := 
 	# they fill the space"): the model's leaves were a panel and a strip each, 5 cm short of the jambs. Now each a
 	# plain slab from the middle INTO its jamb, one piece: it slides whole, and is drawn only between the jambs.
 	if leaves:
+		m.free()   # (the model was only the sign that the museum has it: never put in the tree, it leaked at the end)
 		var set := Node3D.new()
 		for s in [-1.0, 1.0]:
 			var mi := MeshInstance3D.new()
