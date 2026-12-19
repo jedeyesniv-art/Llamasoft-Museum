@@ -2,7 +2,7 @@
 # from the Gridrunner++ room to Space Giraffe's room, owner 2026-12-16): the VLM2 tunnel (room5.gd) opens onto a
 # black void where Neon throbs all round, and the games of 2002 - 2014 stand in it on islands joined by railed
 # catwalks (no falling):
-#   THE LANDING        the handhelds' table - the Pocket PC (Deflex, Hover Bovver 2, Gridrunner++: pocketpc.gd), the
+#   THE LANDING        the handhelds, each hanging in a column of light (void_set.gd; a table till 2026-12-19) - the Pocket PC (Deflex, Hover Bovver 2, Gridrunner++: pocketpc.gd), the
 #                      iPad (the Minotaur Project's nine: ipad_carry.gd), the Vita (TxK: vita.gd) - each picked up
 #                      there and carried from then on; "Between the consoles" boards and the NUON player beside it.
 #   THE LIVING ROOM    south down a catwalk: Space Giraffe's room without its walls - the Xbox 360 under a 16:9 TV, the
@@ -36,13 +36,15 @@
 # stops too); room7.gd's wall film paused. All back at once when the handheld goes away.
 # THE VOID'S MUSIC (owner 2026-12-17): TxK's menu theme (the TxK PC beta's TAM.ogg), a little reverb; Neon hears the
 # PC, so it moves to it. Quiet while anything is played here (its own sound).
-# Tests: --x=warp15 (the landing), warp16 (the living room), warp20 (its armchair), voidwalk, neonpad, neonfront,
+# The scenery (the columns, the flat's floor, wall and clutter, the fragments far out): void_set.gd.
+# Tests: --x=warp15 (the landing), warp16 (the living room), warp20 (its armchair), voidlookN, voidwalk, neonpad, neonfront,
 # nomusic, noneon, sofa, sg, sgplay, grr, grrplay, grrgo, grrlevelN, grrpics, tvmenu, neonplay, allard.
 extends Node3D
 
 const Exhibit := preload("res://exhibit.gd")
 const NeonCloud := preload("res://neon_cloud.gd")
 const SynthDesk := preload("res://synth_desk.gd")
+const VoidSet := preload("res://void_set.gd")
 # THE VOID'S DESK (owner 2026-12-19: "The Neon Void should get this panel style to edit Neon but remove VLM1 and 2
 # there, only Neon, and then the music options"; synth_desk.gd, X out in the void): NEON - its presets as a grid
 # (Neon's own: 16 slots a bank), a change by the clock - and MUSIC. neon_preset: -1 as Neon has it; neon_auto:
@@ -59,18 +61,24 @@ const CLOUD_LAYER := 2048             # Neon (render layer 12)
 const VIS := ROOM_LAYER | CAT_LAYER   # what everything here is drawn on
 # ALL ROUND (owner 2026-12-17: "can this be 360?"): the void's Neon drawn again turned about its eye (neon_cloud.gd
 # turns) - behind only (owner, later that day: four was overkill - "just have front and back")
-const VOID_TURNS: Array[float] = [PI]
+const VOID_TURNS: Array[float] = [PI, PI / 2.0, -PI / 2.0]   # (all round: the bridge to the Tower looks east)
 const NEON := 7                       # main.gd's Zone value: the void
 const TUBE := 4                       # (room5.gd's tunnel: its door looks out over the void)
 const REV := 8                        # (room7.gd's part: the far shore, the Tower)
 const WALL := 0.2
 const DOOR := Vector2(1.4, 2.2)
-const SIDE_DOOR := 3.0                # the catwalk east to the far shore: this far in from the living room's north edge
-const SHORE_GAP := 10.0               # ... and this long (to the Tower's door)
-const CAT_L := 14.0                   # the catwalk from the landing to the living room: long, wide, its rails' height
-const CAT_W := 1.6
+const SIDE_DOOR := 3.4                # the catwalk east to the far shore: this far in from the living room's north edge
+const SHORE_GAP := 38.0               # ... and this long (to the Tower's door; owner 2026-12-19: "a longer walk to the
+                                      # Goatup drum would give us longer to load GU in when we approach on its bridge" - it was 10)
+const CAT_L := 22.0                   # the catwalk from the landing to the living room: long, wide, its rails' height
+const CAT_W := 2.0
 const RAIL_H := 1.05
-const ROOM := Vector3(5.0, 3.0, 9.0)  # the living room's island: across (x), (its Neon-free height), along (z)
+const ROOM := Vector3(7.6, 3.0, 10.6) # the living room's island: across (x), (its Neon-free height), along (z)
+# THE LIVING ROOM IS TURNED (owner 2026-12-19: "a fragment of a reality floating here in the void", "not totally square
+# on the grid"): everything of it is built square, as if ROOM_YAW were 0, under room_node - which turns it about
+# room_pivot (where the catwalk from the landing arrives). Its places in this script (tv_at, _spot_z, cx, c1, s1) are
+# the room's own; room_world / room_local go between them and the museum's.
+const ROOM_YAW := 0.14
 const TV := Vector2(1.5625, 0.87890625)   # 16:9 (~71"; owner 2026-12-16: 25% bigger, and 2026-12-17 25% again)
 const TV_Y := 1.05                    # the glass's middle
 # where one plays from: [its name, metres back from the glass, the eye's height] (owner 2026-12-16: the sofa 30%
@@ -81,7 +89,7 @@ const SPOTS := [["the back of the room", 7.2, 1.7], ["the sofa", 2.52, 1.15], ["
 const CLOSE_RIM := 0.1
 const VIEWS := 5                      # SPOTS' 3, the rim, the screen alone
 const GROW := 2.5                     # seconds: Neon out of the screen, and back into it
-const VOID_SEAT := 22.0               # metres: the void's Neon from its eye (the catwalk's middle)
+const VOID_SEAT := 30.0               # metres: the void's Neon from its eye (the catwalk's middle)
 const PLAY_SEAT := 14.0               # ... the played one's, from the visitor's eye
 const VOID_BRIGHT := 0.55
 const NEON_PLAY_SHOWN := 4            # the cloud's frames drawn while Space Giraffe is played (else 8)
@@ -115,14 +123,17 @@ const TABLE_R := 0.25
 const TABLE_TOP := 0.565
 # THE HANDHELDS' TABLE on the landing: straight ahead out of the tunnel, along z; the three lie on it left to right
 # as they came - the Pocket PC (2002), the iPad (2011), the Vita (2014).
-const HAND_TABLE := Vector3(1.0, 0.92, 2.8)   # across (x), its top's height, along (z)
+# THE HANDHELDS' COLUMNS (owner 2026-12-19: "on a table looks uninteresting ... we need to make an event of it ...
+# suspended midair in a column of a soft, subtle coloured glow with a tasteful information panel next, giving context
+# on the device and the games for it"; void_set.gd draws them): each one's place on the landing (x, z from its
+# middle), how high it hangs, how far it leans back from upright.
+const HAND_AT := [Vector2(0.4, -3.9), Vector2(2.6, 0.0), Vector2(0.4, 3.9)]
+const HAND_Y := 1.36
+const HAND_LEAN := 0.2
+const HAND_FACE := Vector2(-5.0, 0.0)  # they face this point of the landing (the way in)
 # On the table each is shown HAND_SCALE times its size (owner 2026-12-18: "the models for our handhelds are tiny, let's
 # make them bigger on the table"); in the hands, their own size again.
-const HAND_SCALE := 2.5
-const HAND_AHEAD := 1.9               # its middle: this far east of the landing's
-const HAND_PLACES := [-0.9, 0.0, 0.9] # each one's place along it (z from its middle)
-const HAND_NAMES := ["POCKET PC  2002\nDeflex, Hover Bovver 2,\nGridrunner++", "iPAD  2011\nThe Minotaur Project", "PLAYSTATION VITA  2014\nTxK"]
-const TABLE_GLOW := 0.35              # the iPad's screen's light on its table
+const HAND_SCALE := 3.2
 const HOME_COLOUR := Color(0.55, 0.7, 1.0)   # (iOS's blue: the home screen's light)
 const BACK_NEAR := 14.0               # the way back's portal is drawn only within this of the tunnel's door (else its glow)
 const SG_FILM := "Museum/loops/space_giraffe.ogv"
@@ -143,7 +154,7 @@ const BETWEEN_TITLE := "BETWEEN THE CONSOLES   2000 - 2014"
 const BETWEEN := [
 	["NUON, 2000", "VM Labs' NUON chip went inside DVD players. Llamasoft made two things for it: VLM-2, the light synth that played along with your CDs - the tunnel you came through - and Tempest 3000. Few games were ever made for it."],
 	["THE POCKET PC, 2002", "Then a handheld: a 240 x 320 colour screen in your pocket. Jeff wrote a thin layer for it, the Llamasoft Virtual Machine, and Deflex and Hover Bovver 2: Grand Theft Flymo on top of it. Gridrunner++, on the same framework, was too slow for it and was finished for the PC alone - here it runs on one anyway, and opens out to Frogacuda's widescreen when played."],
-	["IN YOUR HANDS", "Llamasoft kept coming back to the machine you hold: the iPad's Minotaur Project (2011, nine games) and TxK on the PlayStation Vita (2014). All three are on the table. Pick them up - they are yours to carry for the rest of the museum."],
+	["IN YOUR HANDS", "Llamasoft kept coming back to the machine you hold: the iPad's Minotaur Project (2011, nine games) and TxK on the PlayStation Vita (2014). All three hang in their light here. Take them - they are yours to carry for the rest of the museum."],
 ]
 
 var main: Node
@@ -234,7 +245,10 @@ var film_saved := 0                   # (--x=sgfilm: frames saved)
 var film_last := -1
 var music: AudioStreamPlayer
 var music_k := 0.0
-var table_glow: OmniLight3D
+var dress: Node3D                     # void_set.gd: the scenery
+var room_node: Node3D                 # the living room's things (THE LIVING ROOM IS TURNED)
+var room_pivot := Vector3.ZERO
+var room_solid: Array = []            # the living room's things not walked through: [x, z (the room's own), radius]
 var solid: Array[Rect2] = []          # the landing's things (x, z): not walked through
 
 
@@ -248,8 +262,10 @@ func setup(main_: Node, room5_: Node, ud: String, port: int) -> void:
 	c0 = ez + room5.ISLAND / 2.0
 	c1 = c0 + CAT_L
 	s1 = c1 + WALL + ROOM.z
-	side_z = c1 + WALL + SIDE_DOOR
-	east_x = cx + ROOM.x / 2.0 + WALL
+	room_pivot = Vector3(cx, 0, c1 + WALL)
+	var east := room_world(Vector3(cx + ROOM.x / 2.0 + WALL, 0, c1 + WALL + SIDE_DOOR))   # (where the catwalk east leaves the room)
+	side_z = east.z
+	east_x = east.x
 	shore_x = east_x + SHORE_GAP
 	tv_at = Vector3(cx, TV_Y, s1 - 0.36)
 	neon = Exhibit.new("neon", port, ud.path_join("room6_neon"))
@@ -464,11 +480,25 @@ func _label(text: String, at: Vector3, yaw: float, size := 48) -> Label3D:
 
 func _build() -> void:
 	var from := get_child_count()
+	dress = VoidSet.new()
+	dress.setup(self)
+	add_child(dress)
 	_build_landing()
-	_catwalk(Vector3(cx, 0, c0), Vector3(cx, 0, c1))
+	# (the catwalks' ends lie on the living room's floor, a gangway's thickness over it)
+	_catwalk(Vector3(cx, 0, c0), Vector3(cx, 0, c1 + 0.9), 0.015)
+	var first := get_child_count()
 	_build_room()
-	_catwalk(Vector3(east_x, 0, side_z), Vector3(shore_x, 0, side_z))
+	var kids: Array[Node] = []
+	for i in range(first, get_child_count()):
+		if get_child(i) is Node3D: kids.append(get_child(i))
+	room_node = Node3D.new()
+	room_node.transform = Transform3D(Basis(Vector3.UP, ROOM_YAW), room_pivot - room_pivot.rotated(Vector3.UP, ROOM_YAW))
+	add_child(room_node)
+	for k in kids: k.reparent(room_node, false)
+	_catwalk(Vector3(east_x - 1.3, 0, side_z), Vector3(shore_x, 0, side_z), 0.015)
 	for i in range(from, get_child_count()): _on_layers(get_child(i))   # (the models' meshes, the lamps: out here's layers)
+	dress.living(room_node)
+	dress.beyond()
 	_build_portal()
 
 
@@ -492,7 +522,7 @@ func _island(a: Vector3, b: Vector3) -> void:
 
 
 # A catwalk from a to b (along x or along z): a deck over nothing, its edges a faint glow, a rail each side (posts, two bars).
-func _catwalk(a: Vector3, b: Vector3) -> void:
+func _catwalk(a: Vector3, b: Vector3, lift := 0.0) -> void:
 	var deck := _mat(Color(0.05, 0.05, 0.07), 0.35, 0.6)
 	var rail := _mat(Color(0.12, 0.12, 0.15), 0.3, 0.8)
 	var edge := _glow(Color(0.22, 0.1, 0.4))
@@ -515,7 +545,7 @@ func _catwalk(a: Vector3, b: Vector3) -> void:
 		for i in n + 1:
 			var z := 0.1 + (length - 0.2) * float(i) / float(n)
 			piece.call(Vector3(x - 0.025, 0, z - 0.025), Vector3(x + 0.025, RAIL_H, z + 0.025), rail)
-	hold.position = Vector3(minf(a.x, b.x), 0, a.z) if along_x else Vector3(a.x, 0, minf(a.z, b.z))
+	hold.position = Vector3(minf(a.x, b.x), lift, a.z) if along_x else Vector3(a.x, lift, minf(a.z, b.z))
 	if along_x: hold.rotation.y = PI / 2.0   # (its +z along +x)
 
 
@@ -530,59 +560,44 @@ func _build_landing() -> void:
 	_slab(Vector3(door_x, 0, ez - DOOR.x / 2.0 - fw), Vector3(door_x + 0.03, DOOR.y + fw, ez - DOOR.x / 2.0), trim)
 	_slab(Vector3(door_x, 0, ez + DOOR.x / 2.0), Vector3(door_x + 0.03, DOOR.y + fw, ez + DOOR.x / 2.0 + fw), trim)
 	_slab(Vector3(door_x, DOOR.y, ez - DOOR.x / 2.0 - fw), Vector3(door_x + 0.03, DOOR.y + fw, ez + DOOR.x / 2.0 + fw), trim)
-	# the handhelds' table: a dark slab on two legs, a felt runner, a caption before each place
-	var tx := cx + HAND_AHEAD
-	var hz := HAND_TABLE.z / 2.0
-	var hx := HAND_TABLE.x / 2.0
-	var top := HAND_TABLE.y
-	var steel := Look.paint(Color(0.2, 0.2, 0.23), 0.4, 0.6)
-	_slab(Vector3(tx - hx, top - 0.05, ez - hz), Vector3(tx + hx, top - 0.004, ez + hz), steel)
-	_slab(Vector3(tx - hx + 0.04, top - 0.004, ez - hz + 0.04), Vector3(tx + hx - 0.04, top, ez + hz - 0.04), _mat(Color(0.3, 0.16, 0.45), 0.95))
-	for s in [-1.0, 1.0]:
-		_slab(Vector3(tx - 0.2, 0, ez + s * (hz - 0.25) - 0.03), Vector3(tx + 0.2, top - 0.05, ez + s * (hz - 0.25) + 0.03), steel)
-	for i in HAND_PLACES.size():
-		var l := _label(HAND_NAMES[i], Vector3(tx - hx - 0.012, top - 0.2, ez + float(HAND_PLACES[i])), -PI / 2.0, 22)
-		l.pixel_size = 0.0016
-		l.modulate = Color(0.8, 0.75, 1.0)
-	var title := _label("IN YOUR HANDS", Vector3(tx + hx, 2.35, ez), -PI / 2.0, 72)
-	title.modulate = Color(0.75, 0.6, 1.0)
-	Look.spot(self, Vector3(tx - 0.6, 3.4, ez), Vector3(tx, top, ez), Color(1.0, 0.92, 0.82), 7.0, 6.0, 38.0, LAYER | VIS)
-	Look.omni(self, Vector3(cx - 1.0, 3.2, ez + 0.5), Color(0.6, 0.55, 1.0), 0.9, 8.0, LAYER | VIS, false)   # (the landing itself: its deck, the boards' feet)
-	table_glow = _lamp(table_at(1) + Vector3(0, 0.12, 0), HOME_COLOUR, 0.0, 1.4)
-	solid.append(Rect2(tx - hx, ez - hz, HAND_TABLE.x, HAND_TABLE.z))
-	# the boards along the north edge (facing the landing), a lamp over each; the NUON player on a plinth by the first
-	var board := _mat(Color(0.3, 0.31, 0.34), 0.8)
-	var bz := ez - h + 0.25
-	var n := BETWEEN.size()
-	var heading := _label(BETWEEN_TITLE, Vector3(cx, 2.62, bz + 0.03), 0.0, 44)
-	heading.modulate = Color(0.85, 0.88, 0.95)
-	for i in n:
-		var x := cx + (i - (n - 1) / 2.0) * 2.1
-		_slab(Vector3(x - 0.9, 0.9, bz - 0.04), Vector3(x + 0.9, 2.35, bz), board)
-		for s in [-0.75, 0.75]: _slab(Vector3(x + s - 0.03, 0, bz - 0.05), Vector3(x + s + 0.03, 0.9, bz - 0.01), steel)
-		var head := _label(BETWEEN[i][0], Vector3(x, 2.18, bz + 0.012), 0.0, 30)
-		head.modulate = Color(0.6, 0.95, 0.7)
-		var body := _label(BETWEEN[i][1], Vector3(x - 0.8, 2.02, bz + 0.012), 0.0, 22)   # (a wrapped Label3D: its box starts at its position)
-		body.width = 640
-		body.autowrap_mode = TextServer.AUTOWRAP_WORD
-		body.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		body.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-		body.pixel_size = 0.0025
-		body.modulate = Color(0.85, 0.85, 0.88)
-		var spot_l := _lamp(Vector3(x, 2.9, bz + 0.9), Color(0.95, 0.95, 1.0), 0.7, 2.8)
-		spot_l.omni_attenuation = 1.6
-	solid.append(Rect2(cx - h, ez - h, room5.ISLAND, 0.55))
-	var at := Vector3(cx - h + 0.75, 0, ez - h + 1.35)   # (the NUON player: a DVD player on a plinth)
-	_slab(at + Vector3(-0.3, 0, -0.3), at + Vector3(0.3, 1.0, 0.3), _mat(Color(0.2, 0.2, 0.22), 0.6))
-	_slab(at + Vector3(-0.22, 1.0, -0.15), at + Vector3(0.22, 1.07, 0.15), _mat(Color(0.05, 0.05, 0.06), 0.4))
-	_slab(at + Vector3(0.05, 1.03, 0.15), at + Vector3(0.17, 1.05, 0.152), _glow(Color(0.2, 0.6, 1.0)))
-	_label("NUON DVD PLAYER", at + Vector3(0, 0.9, 0.305), 0.0, 20).modulate = Color(0.7, 0.7, 0.75)
-	solid.append(Rect2(at.x - 0.3, at.z - 0.3, 0.6, 0.6))
+	dress.landing()
 
 
-# Where a handheld lies on its table (0 the Pocket PC, 1 the iPad, 2 the Vita): the table's top under its middle.
+# Where a handheld hangs in its column (0 the Pocket PC, 1 the iPad, 2 the Vita): its middle. (The name is the
+# table's, which it lay on till 2026-12-19.)
 func table_at(i: int) -> Vector3:
-	return Vector3(cx + HAND_AHEAD, HAND_TABLE.y, ez + float(HAND_PLACES[i]))
+	var o: Vector2 = HAND_AT[i]
+	return Vector3(cx + o.x, HAND_Y, ez + o.y)
+
+
+# ... the way its face looks (to the way in), as a turn about the upright,
+func hand_yaw(i: int) -> float:
+	var o: Vector2 = HAND_AT[i]
+	return atan2(HAND_FACE.x - o.x, HAND_FACE.y - o.y)
+
+
+# ... where one stands to look at it: [the place, the turn, the tilt] (the handhelds' tests),
+func hand_stand(i: int) -> Array:
+	var at := table_at(i)
+	var yaw := hand_yaw(i)
+	var from := at + Vector3(sin(yaw), 0, cos(yaw)) * 1.4
+	return [Vector3(from.x, 0, from.z), atan2(-(at.x - from.x), -(at.z - from.z)), atan2(at.y - float(main.EYE), 1.4)]
+
+
+# ... and where it is this moment: it rides up and down a little and turns from side to side (the handhelds'
+# scripts ease to this).
+func afloat(rest: Transform3D, i: int) -> Transform3D:
+	var a := t * 0.55 + i * 2.1
+	return Transform3D(Basis(Vector3.UP, sin(a * 0.6) * 0.3) * rest.basis, rest.origin + Vector3(0, sin(a) * 0.035, 0))
+
+
+# The living room's own places and the museum's (THE LIVING ROOM IS TURNED).
+func room_world(p: Vector3) -> Vector3:
+	return room_pivot + (p - room_pivot).rotated(Vector3.UP, ROOM_YAW)
+
+
+func room_local(p: Vector3) -> Vector3:
+	return room_pivot + (p - room_pivot).rotated(Vector3.UP, -ROOM_YAW)
 
 
 # The way back: the tunnel's door, the tunnel through it by a camera of its own (room5.gd's layer) - drawn only from
@@ -651,8 +666,7 @@ func _portal(zone: int) -> void:
 # standard lamp at the chair's left arm; Neon all round.
 func _build_room() -> void:
 	var hw := ROOM.x / 2.0
-	_island(Vector3(cx - hw - WALL, 0, c1), Vector3(cx + hw + WALL, 0, s1 + WALL))
-	_slab(Vector3(cx - 1.7, 0, _spot_z(1) - 1.3), Vector3(cx + 1.7, 0.012, tv_at.z - 0.5), Look.paint(Color(0.2, 0.07, 0.1), 0.98))   # (the rug)
+	# (its floor, its rug, its wall, everything lying about: void_set.gd living())
 	# the TV on a low stand, the 360 lying on it
 	var wood := _mat(Color(0.18, 0.12, 0.08), 0.6)
 	var black := _mat(Color(0.02, 0.02, 0.025), 0.3)
@@ -693,11 +707,14 @@ func _build_room() -> void:
 	bezel_front.material_override = bm
 	bezel_front.visible = false
 	add_child(bezel_front)
-	_label("SPACE GIRAFFE  (Xbox 360, 2007)   -   GRIDRUNNER REVOLUTION  (PC, 2009)", Vector3(cx, 0.3, s1 - 0.47), PI, 30)
+	var plate := _label("SPACE GIRAFFE  Xbox 360, 2007      GRIDRUNNER REVOLUTION  PC, 2009", Vector3(cx, 0.36, s1 - 0.455), PI, 30)
+	plate.pixel_size = 0.0011   # (a small plate on the stand's edge: it was a banner across the room)
+	plate.font = Ui.weight(550)
+	plate.modulate = Ui.DIM
 	if not _build_chair(): _build_sofa(wood)
 	_build_table(wood)
 	var c := _spot_z(2)
-	_slab(Vector3(cx - 0.35, 0.012, c - 0.3), Vector3(cx + 0.35, 0.18, c + 0.4), _mat(Color(0.12, 0.2, 0.3), 0.95))
+	_slab(Vector3(cx - 0.35, 0.012, c - 0.3), Vector3(cx + 0.35, 0.18, c + 0.4), _mat(Color(0.12, 0.2, 0.3), 0.95)).rotation.y = 0.3
 	# the standard lamp: a brass stem, a linen shade, its warm light the room's own (shadowed)
 	var lamp_at := Vector3(cx + 1.35, 0, _spot_z(1) - 0.25)
 	var brass := Look.paint(Color(0.45, 0.33, 0.14), 0.35, 0.8)
@@ -989,7 +1006,7 @@ func _build_chair() -> bool:
 	if made == null: return false
 	var a := _spot_z(1)
 	var k := CHAIR_W / _box_of(made).size.x
-	_set_down(made, Basis.IDENTITY, k, Vector3(cx, 0, a + (SOFA_FRONT - SOFA_BACK) / 2.0))
+	_set_down(made, Basis(Vector3.UP, -0.13), k, Vector3(cx, 0, a + (SOFA_FRONT - SOFA_BACK) / 2.0))   # (not square to the screen)
 	return true
 
 
@@ -1004,6 +1021,7 @@ func _spot_z(i: int) -> float:
 func _place_void() -> void:
 	placed_play = false
 	pivot.position = Vector3(cx, 1.7, (c0 + c1) / 2.0)
+	pivot.rotation.y = 0.0
 	pivot.scale = Vector3.ONE
 	cloud.seat = VOID_SEAT
 	cloud.unit = VOID_SEAT / 500.0
@@ -1013,16 +1031,17 @@ func _place_void() -> void:
 	cloud.set_turns([] as Array[float] if main.tries.has("neonfront") or hand else VOID_TURNS)   # (tests: neonfront - only before its eye)
 	# (owner 2026-12-16: a beam of it comes down onto the room at the end - "aliens beaming down right where we're
 	# going" - kept, but not into the room: the room's box, from just inside its edge, is cut out of it)
-	var hw := ROOM.x / 2.0 + WALL
-	cloud.cut = AABB(Vector3(cx - hw, -0.3, c1 + 0.05), Vector3(hw * 2.0, ROOM.y + WALL + 0.35, s1 + WALL - c1 + 0.1))
+	var hw := ROOM.x / 2.0 + WALL + 1.6   # (turned: the box round it is wider)
+	cloud.cut = AABB(Vector3(cx - hw, -0.3, c1 + 0.05), Vector3(hw * 2.0, ROOM.y + WALL + 0.35, s1 + WALL - c1 + 0.6))
 	cloud.refresh()
 
 
 # The played one's: its eye the visitor's, the pivot at the TV - grown out of it (pivot scale 0 .. 1).
 func _place_play() -> void:
 	placed_play = true
-	var eye: Vector3 = pose()[0]
-	pivot.position = tv_at
+	var eye: Vector3 = _pose()[0]   # (the room's own places: the pivot is turned with the room)
+	pivot.position = room_world(tv_at)
+	pivot.rotation.y = ROOM_YAW
 	pivot.scale = Vector3.ONE * 0.001
 	cloud.seat = PLAY_SEAT
 	cloud.unit = PLAY_SEAT / 500.0
@@ -1051,9 +1070,10 @@ func on_bridge(p: Vector3) -> bool:
 func zone_at(p: Vector3) -> int:
 	if p.y > 1.2: return -1
 	if p.x > door_x - WALL / 2.0 and _on_landing(p, 0.3): return NEON
-	if absf(p.x - cx) < CAT_W / 2.0 + 0.3 and p.z >= c0 and p.z <= c1 + WALL / 2.0: return NEON
-	if absf(p.x - cx) < ROOM.x / 2.0 + WALL + 0.3 and p.z > c1 + WALL / 2.0 and p.z < s1 + 0.5: return NEON
-	if p.x >= east_x - 0.3 and p.x < shore_x and absf(p.z - side_z) < CAT_W / 2.0 + 0.3: return NEON
+	if absf(p.x - cx) < CAT_W / 2.0 + 0.3 and p.z >= c0 and p.z <= c1 + 1.3: return NEON
+	var q := room_local(p)
+	if absf(q.x - cx) < ROOM.x / 2.0 + WALL + 0.3 and q.z > c1 + WALL / 2.0 and q.z < s1 + 0.5: return NEON
+	if p.x >= east_x - 1.7 and p.x < shore_x and absf(p.z - side_z) < CAT_W / 2.0 + 0.3: return NEON
 	return -1
 
 
@@ -1064,15 +1084,19 @@ func allowed(p: Vector3) -> bool:
 		for r in solid:
 			if r.grow(0.35).has_point(Vector2(p.x, p.z)): return false
 		return true
-	if p.z >= c0 - 0.4 and p.z <= c1 + 0.4 and dx < CAT_W / 2.0 - 0.3: return true                # the catwalk south
-	if p.z > c1 + 0.3 and p.z < s1 - 0.6 and dx < ROOM.x / 2.0 - 0.3:                             # the living room
+	var q := room_local(p)   # (the living room's own places)
+	var qx := absf(q.x - cx)
+	if q.z > c1 + 0.3 and q.z < s1 - 0.6 and qx < ROOM.x / 2.0 - 0.3:                             # the living room
 		if sitting: return false                                                               # (on the sofa)
 		var a := _spot_z(1)
-		if p.z > a - SOFA_BACK - 0.35 and p.z < a + SOFA_FRONT + 0.35 and dx < SOFA_HALF + 0.35: return false   # (the sofa)
-		if Vector2(p.x - (cx - TABLE_X), p.z - (a + 0.05)).length() < TABLE_R + 0.35: return false        # (its table)
-		if Vector2(p.x - (cx + 1.35), p.z - (a - 0.25)).length() < 0.45: return false                    # (the standard lamp)
+		if q.z > a - SOFA_BACK - 0.35 and q.z < a + SOFA_FRONT + 0.35 and qx < SOFA_HALF + 0.35: return false   # (the sofa)
+		if Vector2(q.x - (cx - TABLE_X), q.z - (a + 0.05)).length() < TABLE_R + 0.35: return false        # (its table)
+		if Vector2(q.x - (cx + 1.35), q.z - (a - 0.25)).length() < 0.45: return false                    # (the standard lamp)
+		for r in room_solid:
+			if Vector2(q.x - float(r[0]), q.z - float(r[1])).length() < float(r[2]) + 0.3: return false
 		return true
-	if p.x >= cx + ROOM.x / 2.0 - 0.4 and p.x <= shore_x + 0.4 and absf(p.z - side_z) < CAT_W / 2.0 - 0.3: return true   # the catwalk east
+	if p.z >= c0 - 0.4 and p.z <= c1 + 1.2 and dx < CAT_W / 2.0 - 0.3: return true                # the catwalk south (its end on the room's floor)
+	if p.x >= east_x - 1.6 and p.x <= shore_x + 0.4 and absf(p.z - side_z) < CAT_W / 2.0 - 0.3: return true   # the catwalk east
 	return false
 
 
@@ -1090,7 +1114,7 @@ func seated() -> bool:
 
 
 func seat_eye() -> Vector3:
-	return Vector3(cx, float(SPOTS[1][2]), _spot_z(1))
+	return room_world(Vector3(cx, float(SPOTS[1][2]), _spot_z(1)))
 
 
 # Sitting: the view from the sofa, looking where one likes (main.gd _target_pose).
@@ -1101,6 +1125,8 @@ func seat_pose(yaw: float, pitch: float) -> Array:
 # Beside the sofa (not on it): A sits.
 func _by_sofa(p: Vector3) -> bool:
 	var a := _spot_z(1)
+	if not _in_room(p): return false
+	p = room_local(p)
 	return not sitting and _in_room(p) and p.z > a - SOFA_BACK - 0.9 and p.z < a + SOFA_FRONT + 0.45 \
 			and absf(p.x - cx) < SOFA_HALF + 0.7
 
@@ -1109,8 +1135,8 @@ func sit() -> void:
 	if sitting: return
 	sitting = true
 	sat_from = main.player_pos
-	main.player_pos = Vector3(cx, 0, _spot_z(1))
-	main.yaw = PI
+	main.player_pos = room_world(Vector3(cx, 0, _spot_z(1)))
+	main.yaw = PI + ROOM_YAW
 	main.pitch = -0.1
 	main._begin_move(0.9)
 
@@ -1140,6 +1166,12 @@ func neon_begin(eye: Vector3, yaw: float, pitch: float) -> void:
 
 func pose() -> Array:
 	if neon_pad: return neon_eye
+	var v := _pose()
+	return [room_world(v[0]), float(v[1]) + ROOM_YAW, v[2]]
+
+
+# ... in the room's own places.
+func _pose() -> Array:
 	if spot >= SPOTS.size():   # (up close: the screen filling the view's width, less the rim; eye level with it)
 		var fill := 1.0 - 2.0 * CLOSE_RIM if spot == SPOTS.size() else 1.0
 		return [Vector3(tv_at.x, TV_Y, tv_at.z - _width_distance(fill)), PI, 0.0]
@@ -1175,12 +1207,14 @@ func view_name() -> String:
 
 # On the living room's island.
 func _in_room(p: Vector3) -> bool:
+	p = room_local(p)
 	return p.z > c1 + WALL and p.z < s1 and absf(p.x - cx) < ROOM.x / 2.0 + WALL and p.y < 1.2
 
 
 # The spot nearest where one stands (the back of the room, the sofa, the cushion); sitting, the sofa.
 func _nearest_spot(p: Vector3) -> int:
 	if sitting: return 1
+	p = room_local(p)
 	var best := 0
 	for i in SPOTS.size():
 		if absf(p.z - _spot_z(i)) < absf(p.z - _spot_z(best)): best = i
@@ -1302,13 +1336,13 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 	elif in_room and game < 0 and not auto_tried and (main.tries.has("sg") or main.tries.has("grr")):   # (tests: started by itself)
 		auto_tried = true
 		_start(0 if main.tries.has("sg") else 1)
-	if sitting and (not here or Vector2(main.player_pos.x - cx, main.player_pos.z - _spot_z(1)).length() > 0.3): sitting = false   # (warped away)
+	if sitting and (not here or main.player_pos.distance_to(room_world(Vector3(cx, 0, _spot_z(1)))) > 0.3): sitting = false   # (warped away)
 	hand = _handheld(near)
 	if hand != hand_was and not placed_play:   # (THE CHEAP VOID: no copy behind)
 		hand_was = hand
 		cloud.set_turns([] as Array[float] if hand or main.tries.has("neonfront") else VOID_TURNS)
 	var spill := played
-	_table_glow(delta)
+	dress.update(delta, p, near)
 	_music(delta, here)
 	var buttons: int = pad[0]
 	var still := [0, 0, 0, 0, 0, 0]
@@ -1543,15 +1577,6 @@ func _neon_random() -> void:
 
 
 # The iPad's screen lights its place on the table while it lies there (a game on it: its own colours).
-func _table_glow(delta: float) -> void:
-	var ic = main.ipad_carry
-	var on: bool = ic != null and ic.on_table() and visible
-	table_glow.light_energy = move_toward(table_glow.light_energy, TABLE_GLOW if on else 0.0, delta * TABLE_GLOW * 2.0)
-	if on and frames % 12 == 0:   # (main.gd's lights' keeper hides it at no brightness)
-		var img: Image = ic.screen_image()
-		table_glow.light_color = _colour_of(img) if img != null else HOME_COLOUR
-
-
 # (tests: --x=neonpad - X at frame 400 out in the void; then A, a stick and a trigger now and then for Neon; L3 at 1500)
 func _neon_test_buttons() -> int:
 	if frames == 400 and neon_can(main.player_pos): neon_begin(main.camera.global_position, main.yaw, main.pitch)
@@ -1567,14 +1592,35 @@ func _tests() -> void:
 		var k := "neonplay" if i == 0 else "neonplay%d" % i
 		if main.tries.has(k) and frames == 400:
 			spot = i
-			main.player_pos = Vector3(tv_at.x, 0, _spot_z(i))
+			main.player_pos = room_world(Vector3(tv_at.x, 0, _spot_z(i)))
 			played = true
 			stand_at = main.player_pos
-			stand_yaw = PI
+			stand_yaw = PI + ROOM_YAW
 			_place_play()
 			_tv_on_top(true)
 			main._begin_move(1.2)
 	if main.tries.has("neonback") and frames == 900: _play(false)   # (... and sucked back in)
+	# (tests: --x=warp15,voidlookN - stood at a place, looking at something, from frame 200: 0 the landing from the
+	# door, 1 - 3 a column and its panel, 4 the boards, 5 down the catwalk, 6 the room from the catwalk's end, 7 the
+	# room from its north, 8 its wall from the east, 9 the games before the TV, 10 the bridge from its start, 11 the
+	# room from the bridge, 12 the room from above its north-east)
+	var tv_w := room_world(tv_at)
+	var looks := [[Vector3(door_x + 0.8, 0, ez), table_at(1)], [table_at(0) + Vector3(-2.3, 0, 0.9), table_at(0) + Vector3(0, 0, -0.5)],
+		[table_at(1) + Vector3(-2.4, 0, 0.5), table_at(1) + Vector3(0, 0, 0.5)], [table_at(2) + Vector3(-2.3, 0, -0.9), table_at(2) + Vector3(0, 0, 0.5)],
+		[Vector3(cx - 1.4, 0, ez - 3.6), Vector3(cx - 1.4, 1.3, ez - 7.0)], [Vector3(cx, 0, c0 - 1.5), Vector3(cx, 1.0, c1)],
+		[Vector3(cx, 0, c1 - 4.0), tv_w], [room_world(Vector3(cx + 0.6, 0, c1 + 1.6)), tv_w],
+		[room_world(Vector3(cx + 3.2, 0, tv_at.z - 3.4)), room_world(Vector3(cx - 3.8, 1.2, tv_at.z - 2.2))],
+		[room_world(Vector3(cx + 0.2, 0, tv_at.z - 2.3)), room_world(Vector3(cx + 0.7, 0.0, tv_at.z - 0.6))],
+		[Vector3(east_x + 0.5, 0, side_z), Vector3(shore_x, 1.5, side_z)], [Vector3(east_x + 12.0, 0, side_z), room_world(Vector3(cx, 1.0, tv_at.z - 3.0))],
+		[Vector3(east_x + 3.0, 0, side_z), Vector3(east_x + 14.0, -1.5, side_z - 6.0)]]
+	for i in looks.size():
+		if main.tries.has("voidlook%d" % i) and frames >= 200 and frames < 204:
+			var from: Vector3 = looks[i][0]
+			var to: Vector3 = looks[i][1]
+			from.y = 0.0
+			main.player_pos = from
+			main.yaw = atan2(-(to.x - from.x), -(to.z - from.z))
+			main.pitch = atan2(to.y - main.EYE, Vector2(to.x - from.x, to.z - from.z).length())
 	if main.tries.has("sofa") and frames == 300: sit()   # (tests: --x=warp20,sofa - sat on the sofa at frame 300)
 	for v in range(1, VIEWS):   # (tests: --x=neonplay,viewN - R3 pressed N times, at frame 700)
 		if main.tries.has("view%d" % v) and frames == 700:
@@ -1587,7 +1633,7 @@ func _tests() -> void:
 			sg_tried = true
 			print("%s: played at frame %d" % [k, frames])
 			spot = 0
-			main.player_pos = Vector3(tv_at.x, 0, _spot_z(0))
+			main.player_pos = room_world(Vector3(tv_at.x, 0, _spot_z(0)))
 			_take_screen()
 			_play(true)
 	if main.tries.has("tvmenu"):   # (tests: --x=warp16,tvmenu - the screen taken at 300, right at 420 (Revolution picked);
@@ -1598,7 +1644,7 @@ func _tests() -> void:
 		if frames == 540 and main.tries.has("grr"): _start(pick)
 		if frames % 120 == 0: print("tvmenu: frame %d menu %s pick %d game %d wait %s played %s left %.1f prompt '%s'" % [frames, str(menu), pick, game, str(play_wait), str(played), left_at, prompt])
 	if main.tries.has("voidwalk") and frames >= 200:   # (tests: the whole walk - the landing, the catwalk, the living room, east to the shore; 3 m a second)
-		var path := [Vector3(door_x + 0.6, 0, ez), Vector3(cx, 0, ez), Vector3(cx, 0, side_z), Vector3(shore_x + 2.0, 0, side_z)]
+		var path := [Vector3(door_x + 0.6, 0, ez), Vector3(cx, 0, ez), Vector3(cx, 0, c1 + 1.0), Vector3(east_x - 1.0, 0, side_z), Vector3(shore_x + 2.0, 0, side_z)]
 		var d := (frames - 200) * 0.05
 		for i in path.size() - 1:
 			var leg: float = (path[i] as Vector3).distance_to(path[i + 1])

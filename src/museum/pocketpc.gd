@@ -84,7 +84,8 @@ func setup(main_: Node, home_: Node, root_: String, ud: String, port: int, at: V
 	home = home_
 	root = root_
 	room_layer = home.VIS
-	rest = Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * home.HAND_SCALE), at)   # (bigger on the table: room6.gd)
+	# (hanging in its column, upright, leaning back a little, bigger than life: room6.gd THE HANDHELDS' COLUMNS)
+	rest = Transform3D((Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, PI / 2.0 - home.HAND_LEAN)).scaled(Vector3.ONE * home.HAND_SCALE), at)
 	for i in GAMES.size():
 		var ex := Exhibit.new(IDS[i], port + i, ud.path_join("pocketpc_" + IDS[i]))
 		ex.program = GAMES[i][2]
@@ -375,11 +376,11 @@ func update(delta: float, pad: Array, hz: float) -> void:
 	_tests()
 	# on its table, it is seen with its room; in the hands, everywhere
 	hold.visible = held or (not stowed and home.visible)
-	var target := rest
+	var target: Transform3D = home.afloat(rest, 0)
 	if held: target = (main.camera as Camera3D).global_transform * _hold_at()
 	if held or not stowed:
 		hold.global_transform = hold.global_transform.interpolate_with(target, 1.0 - exp(-12.0 * delta))
-	if not held and not stowed and hold.global_transform.origin.distance_to(rest.origin) < 0.003: hold.global_transform = rest
+	if not held and not stowed and hold.global_transform.origin.distance_to(target.origin) < 0.003: hold.global_transform = target
 	# its game: on while held, then KEEP s more; unheard when not in the hands
 	idle = 0.0 if held else idle + delta
 	if game >= 0 and not held and idle > KEEP: start(-1)
@@ -446,9 +447,10 @@ func _tests() -> void:
 	if tries.has("ppcstow") and frames == 1500 and held: main.inventory.put_away(self)   # (... away at 1500, as L3)
 	if tries.has("ppcback") and frames == 1800 and stowed: main.inventory.take("pocketpc")   # (... and out again at 1800, as Y)
 	if tries.has("ppclook") and frames == 120:   # (tests: stood before its table, looking down at it ...)
-		main.player_pos = Vector3(rest.origin.x - 0.9, 0, rest.origin.z)
-		main.yaw = -PI / 2.0
-		main.pitch = atan2(rest.origin.y - main.EYE, 0.9)
+		var st: Array = home.hand_stand(0)
+		main.player_pos = st[0]
+		main.yaw = st[1]
+		main.pitch = st[2]
 	if tries.has("ppclook") and frames == 700:   # (... and A at 700, through the aim: use())
 		print("pocketpc: aimed %s, picked up %s, prompt '%s'" % [str(_aimed(main.player_pos)), str(use(main.player_pos, main.yaw, main.pitch)), prompt])
 	for v in range(1, VIEWS.size()):   # (ppcviewN: R3 N times at frame 500)

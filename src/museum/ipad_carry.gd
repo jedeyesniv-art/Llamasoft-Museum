@@ -45,7 +45,8 @@ func setup(main_: Node, room6_: Node, root: String, ud: String, at: Vector3, yaw
 	ipad.sel = 1                      # (Gridrunner picked first)
 	ipad._place_ring()
 	var k: float = room6.HAND_SCALE   # (bigger on the table: room6.gd)
-	rest = Transform3D((Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -PI / 2.0)).scaled(Vector3.ONE * k), at + Vector3(0, Ipad.THICK * 0.5 * k, 0))
+	# (hanging in its column, upright, leaning back a little: room6.gd THE HANDHELDS' COLUMNS)
+	rest = Transform3D((Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -float(room6.HAND_LEAN))).scaled(Vector3.ONE * k), at)
 	hold.transform = rest
 	_layers(hold, room_layer)
 
@@ -171,8 +172,9 @@ func update(delta: float, pad: Array, fade: float) -> void:
 		var target: Transform3D = (main.camera as Camera3D).global_transform * _hold_at()
 		hold.global_transform = _ease_to(target, delta)
 	elif not stowed:
-		hold.global_transform = _ease_to(rest, delta)
-		if hold.global_transform.origin.distance_to(rest.origin) < 0.002: hold.global_transform = rest
+		var afloat: Transform3D = room6.afloat(rest, 1)
+		hold.global_transform = _ease_to(afloat, delta)
+		if hold.global_transform.origin.distance_to(afloat.origin) < 0.002: hold.global_transform = afloat
 	var buttons: int = pad[0]
 	if buttons == 0: let_go = false
 	var its := held and not let_go
@@ -214,9 +216,10 @@ func _prompt() -> void:
 func _tests() -> void:
 	var tries: PackedStringArray = main.tries
 	if (tries.has("ipadup") or tries.has("ipadstow")) and frames == 400:   # (tests: stood at the handhelds' table, the iPad picked up)
-		main.player_pos = Vector3(rest.origin.x - 0.9, 0, rest.origin.z)
-		main.yaw = -PI / 2.0
-		main.pitch = atan2(rest.origin.y - main.EYE, 0.9)
+		var st: Array = room6.hand_stand(1)
+		main.player_pos = st[0]
+		main.yaw = st[1]
+		main.pitch = st[2]
 		print("ipadup: picked up %s" % str(use(main.player_pos, main.yaw, main.pitch)))
 	for v in range(1, VIEWS.size()):   # (tests: --x=ipadup,ipadviewN - R3 N times at 500; with ipadgameG game G started at 450)
 		if tries.has("ipadview%d" % v) and frames == 500:

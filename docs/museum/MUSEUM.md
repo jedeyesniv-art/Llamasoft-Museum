@@ -1544,9 +1544,40 @@ loading went with it to its station - station.gd; the sofa, shelves, discs and t
   room's dark on its side, with a facing of the gallery's white on the long room's (and the T3K room's wall too).
 - The long room 4.5 m high (was 4): the frames' clearance even above and below (0.55 m).
 
-## 9. THE VOID: THE LANDING, THE CATWALKS, NEON (room6.gd, neon_cloud.gd)
+## 9. THE VOID: THE LANDING, THE CATWALKS, NEON (room6.gd, void_set.gd, neon_cloud.gd)
 
 ### Now
+- THE VOID, BIGGER AND STRANGER (2026-12-19; owner: "expand everything conceptually and literally - make it bigger,
+  more impressive ... more strange and immersive"). Built, seen in scripted pictures only; not walked, not heard.
+  - THE MEASURES: the landing 14 m square (room5.ISLAND; was 8), the catwalk south 22 m (14), the living room's floor
+    7.6 x 10.6 m (5 x 9), the bridge east to the Tower 38 m (10: "longer to load GU in when we approach on its
+    bridge" - at 4.5 m/s about 8 s on it, was 2), catwalks 2 m wide. Neon stands all round now (VOID_TURNS: the
+    bridge looked east into black) and 30 m off. Where one may walk: --x=zonemap (checked: one piece, no overlap).
+  - THE HANDHELDS' COLUMNS (room6.gd HAND_*, void_set.gd landing(); "on a table looks uninteresting ... suspended
+    midair in a column of a soft, subtle coloured glow with a tasteful information panel next"): the table is gone.
+    Each handheld hangs 1.36 m up in an arc across the landing, upright, leaning back, 3.2 x life, riding up and down
+    and turning a little (room6.afloat: the handhelds' scripts ease to it); a 16 m column of soft light
+    (void_column.gdshader: green the Pocket PC, ice blue the iPad, amber the Vita), a ring in the deck, motes rising,
+    a line let into the deck from the door to each. Taken, its column burns low. Beside each a panel of dark glass
+    (void_set.gd _panel: Inter, drawn once into a picture): what the device was, its games and their years (the
+    words from catalogue.cpp / BETWEEN - to be the owner's). The "Between the consoles" boards are panels of the same
+    kind along the north edge, the NUON player by them.
+  - THE LIVING ROOM IS TURNED 8 degrees (ROOM_YAW): built square under room_node, turned about where the catwalk
+    arrives; room_world / room_local between its places and the museum's (the walk, the seat, the played views and
+    Neon's pivot all go through them). Section 10 has what is in it.
+  - BEYOND (void_set.gd beyond()): twelve fragments turning slowly far out, each with one light - street lamps over
+    benches, a phone box, doors ajar in a piece of wall, a bed with its lamp on, televisions left on, stairs to
+    nothing, two house fronts with lit windows; half of them along the bridge.
+  - COST at 1080p: the scenery is ~free on the GPU (Neon is the cost, as before: the room's view 9.6 ms before and
+    after); Neon all round: 10 - 11 ms looking across the room from the bridge, 5.2 on the landing. CPU 0.7 -> 1.4 ms
+    in the room (draw calls). The props: tools/museum/get_models.py (Poly Haven); the prints:
+    tools/museum/void_art.py -> Museum\art\void (every title made up).
+  - Tests: --x=warp15,voidlookN (0 the landing, 1 - 3 the columns, 4 the boards, 5 the catwalk, 6 - 9 the room,
+    10 - 12 the bridge); ppclook / ipadup / vitalook (each picked up from its column: passes); warp20,sofa;
+    warp16,neonplay1; voidwalk (zone 7 all the way to the Tower's door); nofar, noclutter, nowall, nohum.
+    Pictures: logs\hall2\ny_sheet.jpg, nz_sheet.jpg, nx_sheetB.jpg.
+  - Open: the far fragments are block-built and plain close to (the door most); the Vita's glass takes a glare in
+    the hands; Goat Up's load on the longer bridge not timed (--x=goat,goatwalk).
 - REBUILT 2026-12-18 as the first of the back half's two sections (2002 - 2014). Islands in the black, Neon all
   round, railed catwalks between: THE LANDING at the tunnel's mouth (the handhelds' table straight ahead - section
   14 - the "Between the consoles" boards and the NUON player along its north edge), a 14 m catwalk south to THE
@@ -1690,7 +1721,20 @@ loading went with it to its station - station.gd; the sofa, shelves, discs and t
   ("Tempest Attract Music"?) is the likeliest - the owner to confirm by ear (room6.gd MUSIC). --x=nomusic: off.
 - Owed in res/credits.txt when the museum ships: the tune's composer.
 
-## 10. SPACE GIRAFFE'S LIVING ROOM (room6.gd)
+## 10. SPACE GIRAFFE'S LIVING ROOM (room6.gd, void_set.gd)
+
+- A FLAT OF 2008, TORN OUT (2026-12-19; owner: "a fragment of a reality floating here in the void ... a scattering of
+  Xbox360 games around on the floor and other items you might find in a 25 year old's apartment. Messy but not
+  dirty", "rotate the elements slightly"; void_set.gd living()): the whole room turned 8 degrees (section 9), the
+  armchair, rug and cushion each a little off again. A laminate floor ragged at its ends, boards adrift off it, the
+  screed, slab and torn steel under it. A corner of wall (west side and behind the TV's left: --x=nowall leaves it
+  out - the far shore's walls were "incongruous" once, so the owner's call) with a window on the void, a blind, a
+  radiator, skirting, posters, a calendar at June 2008, fairy lights. About: game cases before the TV and stacked on
+  its stand (green cases, made-up covers), films, a coffee table with a laptop, a pad, cans and a mug, a pizza box,
+  magazines, bottles stood in a row, a bean bag, a plant, boxes never unpacked, a bookcase of films and games with a
+  router on top, a plastic guitar, the leads to a socket. At the east edge things have begun to lift off (cases, a
+  can, a magazine, adrift). A low fan noise by the console (--x=nohum; not heard by anyone). The stand's caption is
+  a small plate now. New things not walked through: room6.room_solid.
 
 ### Now
 - REBUILT 2026-12-18: the room without its walls - an island in the void: the TV and the 360 at its south end, the

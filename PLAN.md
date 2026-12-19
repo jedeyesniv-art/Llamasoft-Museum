@@ -84,7 +84,9 @@ OWNER 2026-12-18 on stage 0: "that looks excellent indeed, we will keep that" - 
   paused game).
 - The Tempest Zone: the lightsynths' controls on X, T3K / T4K played, the Vita's TxK. NEW 2026-12-19 (not walked,
   not heard): dry ice, beams that light the fog; the panel's MUSIC tab (the music box: every game's music read
-  live, as albums; "The PC's sound") and THE ROOM's Dry ice / Lasers / Spotlights switches. The same panel now in
+  live, as albums; "The PC's sound") and THE ROOM's Dry ice / Lasers / Spotlights switches. THE VOID bigger (2026-12-19, not walked): the handhelds
+  hang in columns of light with panels, the living room a turned fragment of a 2008 flat, a 38 m bridge to the
+  Tower, fragments far out (MUSEUM.md 9, 10). The same panel now in
   the VLM-2 tunnel (X: THE VLM / VLM-2 / THE ROOM / MUSIC; VLM-2 still its look) and the void (X: NEON's presets /
   MUSIC) - synth_desk.gd; not walked. Next: Space Giraffe / Revolution (xWMA), musicbox.exe in the package, the
   Zone's own desk moved onto synth_desk.gd / music_player.gd (it keeps its older copy of the same steps).

@@ -33,7 +33,7 @@ const SNAKE_EASE := 0.18             # straight at both ends: the waves come in 
 const LANDING := 0.8                 # from the stairs' foot to the tunnel
 const DOOR := Vector2(1.4, 2.2)      # a doorway: width, height
 const WALL := 0.2
-const ISLAND := 8.0                  # THE VOID's landing beyond the tunnel's door (room6.gd builds it): this square
+const ISLAND := 14.0                  # THE VOID's landing beyond the tunnel's door (room6.gd builds it): this square
 # VLM2's effects on the walls, a stretch of the tunnel each. 51 the owner chose playing it in the tunnel (2026-12-16);
 # the others are a first pick - the owner's to change (A in the tunnel: the pad is VLM2's, the D-pad steps the effect,
 # and its number is on the screen). VLM2 hears its own copy of the tunnel's tune at x0.0008 (tools/museum/

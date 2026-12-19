@@ -1340,13 +1340,13 @@ func _build_screens(ud: String) -> void:
 	var project := ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
 	pocketpc = PocketPc.new()
 	add_child(pocketpc)
-	pocketpc.setup(self, room6, project, ud, SCREEN_PORT + 52, room6.table_at(0), -PI / 2.0)   # (+ 52 .. 54: its three games)
+	pocketpc.setup(self, room6, project, ud, SCREEN_PORT + 52, room6.table_at(0), room6.hand_yaw(0))   # (+ 52 .. 54: its three games)
 	ipad_carry = IpadCarry.new()
 	add_child(ipad_carry)
-	ipad_carry.setup(self, room6, project, ud, room6.table_at(1), -PI / 2.0)   # (its own ports, ipad.gd)
+	ipad_carry.setup(self, room6, project, ud, room6.table_at(1), room6.hand_yaw(1))   # (its own ports, ipad.gd)
 	vita = Vita.new()
 	add_child(vita)
-	vita.setup(self, room6, project, ud, SCREEN_PORT + 70, room6.table_at(2), -PI / 2.0)
+	vita.setup(self, room6, project, ud, SCREEN_PORT + 70, room6.table_at(2), room6.hand_yaw(2))
 	for x in tries:
 		if x in ["zone", "zonetv", "zoneplay"]: room4.auto = x
 	for x in tries:
@@ -2359,11 +2359,11 @@ func warp_places() -> Array:
 		["The way down: the tunnel's far end", Vector3(room5.tx1 - 5.0, 0, room5.ez), -PI / 2.0, 0.0],   # (warp13)
 		["The void: the landing, the handhelds' table", Vector3(room6.door_x + 1.2, 0, room6.ez), -PI / 2.0, -0.1],   # (warp14)
 		["The void: the catwalk", Vector3(room6.cx, 0, room6.c0 + 1.0), PI, 0.0],
-		["The void: Space Giraffe's living room", Vector3(room6.cx, 0, room6.c1 + 1.2), PI, 0.0],
+		["The void: Space Giraffe's living room", Vector3(room6.cx, 0, room6.c1 + 1.2), PI + room6.ROOM_YAW, 0.0],
 		["The void: the Tower's door", Vector3(room7.hx0 - 3.0, 0, room7.zd), -PI / 2.0, 0.15],   # (warp17: the far shore's hall was here)
 		["The Tower", room7.drum - Vector3(room7.DRUM_R - 1.5, 0, 0), -PI / 2.0, 0.1],
 		["The Tempest Zone: Tempest 4000", room4.stations[1].front, room4.stations[1].rig.rotation.y, 0.0],   # (warp19: kept last, the others' numbers as they were)
-		["Space Giraffe: the armchair", Vector3(room6.cx + 0.4, 0, room6._spot_z(1) - 1.6), PI, -0.2],   # (warp20)
+		["Space Giraffe: the armchair", room6.room_world(Vector3(room6.cx + 0.4, 0, room6._spot_z(1) - 1.6)), PI + room6.ROOM_YAW, -0.2],   # (warp20)
 		["Goat Up VR: its tower in the Tower", room7.goat_at + room7.goat_out * 6.0, atan2(room7.goat_out.x, room7.goat_out.z), 0.1],   # (warp21)
 		["The corridor to the holodeck", Vector3(room8.cx, room8.lv, room8.z0 - 1.0), 0.0, 0.0],   # (warp22)
 		["The holodeck", Vector3(room8.cx, room8.lv, room8.z1 - 1.5), 0.0, 0.0],   # (warp23)

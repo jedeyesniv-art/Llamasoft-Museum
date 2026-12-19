@@ -25,6 +25,10 @@ MODELS = [
     "circuit_board", "security_camera_01", "fire_alarm", "korean_fire_extinguisher_01", "wall_clock", "power_box_01",
     "modular_airduct_rectangular_01", "modular_electric_cables", "rollershutter_window_01", "street_rat",
     "utility_box_01", "screwdriver",
+    # the void (2026-12-19): the living room - a flat of 2008 - and the fragments drifting far off
+    "potted_plant_01", "potted_plant_02", "modern_coffee_table_01", "steel_frame_shelves_03", "wine_bottles_01",
+    "book_encyclopedia_set_01", "classic_laptop", "gamepad", "Ottoman_01", "side_table_01", "street_lamp_01",
+    "korean_public_payphone_01", "painted_wooden_bench", "Television_01", "old_bed_frame",
 ]
 
 

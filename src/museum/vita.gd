@@ -79,7 +79,8 @@ func setup(main_: Node, home_: Node, root: String, ud: String, port: int, at: Ve
 	main = main_
 	home = home_
 	room_layer = home.VIS
-	rest = Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * home.HAND_SCALE), at)   # (bigger on the table: room6.gd)
+	# (hanging in its column, upright, leaning back a little, bigger than life: room6.gd THE HANDHELDS' COLUMNS)
+	rest = Transform3D((Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, PI / 2.0 - home.HAND_LEAN)).scaled(Vector3.ONE * home.HAND_SCALE), at)
 	exhibit = Exhibit.new("txk", port, ud.path_join("vita_txk"))
 	exhibit.program = "tempest/txk.exe"
 	exhibit.asleep = true   # (an exhibit is made awake: TxK starts only when the Vita is first picked up - wake())
@@ -207,11 +208,11 @@ func update(delta: float, pad: Array, hz: float) -> void:
 	_tests()
 	# on its table, it is seen with its room; in the hands, everywhere
 	hold.visible = held or (not stowed and home.visible)
-	var target := rest
+	var target: Transform3D = home.afloat(rest, 2)
 	if held: target = (main.camera as Camera3D).global_transform * _hold_at()
 	if held or not stowed:
 		hold.global_transform = hold.global_transform.interpolate_with(target, 1.0 - exp(-12.0 * delta))
-	if not held and not stowed and hold.global_transform.origin.distance_to(rest.origin) < 0.003: hold.global_transform = rest
+	if not held and not stowed and hold.global_transform.origin.distance_to(target.origin) < 0.003: hold.global_transform = target
 	# its game: on while held, then KEEP s more; unheard when not in the hands
 	idle = 0.0 if held else idle + delta
 	if not exhibit.asleep and not held and idle > KEEP: exhibit.sleep()
@@ -244,9 +245,10 @@ func _tests() -> void:
 		_take(true)
 	if tries.has("vitastow") and frames == 1500 and held: main.inventory.put_away(self)   # (... and away at 1500, as L3)
 	if tries.has("vitalook") and frames == 120:   # (tests: --x=vitalook - stood 0.9 m from its table, looking down at it ...)
-		main.player_pos = Vector3(rest.origin.x - 0.9, 0, rest.origin.z)
-		main.yaw = -PI / 2.0
-		main.pitch = atan2(rest.origin.y - main.EYE, 0.9)
+		var st: Array = home.hand_stand(2)
+		main.player_pos = st[0]
+		main.yaw = st[1]
+		main.pitch = st[2]
 	if tries.has("vitalook") and frames == 700:   # (... and A at 700, through the aim: use())
 		print("vita: aimed %s, picked up %s, prompt '%s'" % [str(_aimed(main.player_pos)), str(use(main.player_pos, main.yaw, main.pitch)), prompt])
 	if tries.has("vitaback") and frames == 1800 and stowed: main.inventory.take("vita")   # (... and out again at 1800, as LB)
