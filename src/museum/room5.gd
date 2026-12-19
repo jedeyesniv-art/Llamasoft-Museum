@@ -534,6 +534,9 @@ func _tint() -> void:
 
 
 func _tests() -> void:
+	if main.tries.has("tubepanel") and frames % 100 == 0 and frames <= 400:   # (tests: X in the tunnel - the panel)
+		print("tubepanel: frame %d zone %d near_walls %s can %s synth %s x %.1f (%.1f..%.1f) y %.2f" % [frames, main.zone, str(near_walls), str(desk.synth_can(main.player_pos)), str(desk.synth), main.player_pos.x, tx0, tx1, main.player_pos.y])
+		if frames == 300 and desk.synth_can(main.player_pos): desk.synth_begin()
 	if main.tries.has("vlmplay") and frames == 300:   # (tests: the VLM2 played, the effect stepped on by the museum's pad)
 		near_walls = true
 		use(main.player_pos, 0.0, 0.0)

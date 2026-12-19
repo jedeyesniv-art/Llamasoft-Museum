@@ -89,6 +89,9 @@ const MODELS := {
 	"defender": {"file": "defender_arcade.glb", "front": "+x", "height": 1.78, "hide": []},
 	"asteroids": {"file": "asteroids_arcade.glb", "front": "+x", "height": 1.8, "hide": []},
 	"rusty": {"file": "rusty_japanese_arcade.glb", "front": "+z", "height": 1.68, "hide": []},
+	# (owner 2026-12-19: "some new arcade machines to add more variation to the arcade. Replace some doubles with these")
+	"cabinet": {"file": "arcade_cabinet.glb", "front": "+z", "height": 1.8, "hide": []},
+	"ticket": {"file": "ticket_machine.glb", "front": "+z", "height": 1.7, "hide": []},
 }
 const FRONTS := {"+z": 0.0, "-z": PI, "+x": -PI / 2.0, "-x": PI / 2.0}   # (the turn that brings it to +z)
 
@@ -168,15 +171,16 @@ func setup(r8: Node3D, ud: String, port: int, room_x0: float, room_mid_z: float,
 	# THE DEAD. The north row (their backs to the wall, Pong first): two bare, a candy cabinet whose marquee still
 	# tries, three under sheets, one more bare at the end.
 	var row := [["defender", 2.5, {"notice": "notice_a", "dust": 0.75}], ["asteroids", 3.4, {"dust": 0.85}],
-			["rusty", 4.3, {"glow": ArcadeSet.DYING, "dust": 0.6}], ["defender", 5.35, {"sheet": "defender"}],
-			["rusty", 6.45, {"sheet": "rusty", "tint": 1}], ["asteroids", 7.55, {"sheet": "slipping2", "tint": 2, "dust": 0.9}],
-			["defender", 8.6, {"notice": "notice_c", "dust": 0.8}]]
+			["rusty", 4.3, {"glow": ArcadeSet.DYING, "dust": 0.6}], ["defender", 5.35, {"dust": 0.85}],
+			["rusty", 6.45, {"sheet": "rusty", "tint": 1}], ["cabinet", 7.55, {"dust": 0.8}],
+			["ticket", 8.6, {"dust": 0.8}]]
 	for r in row: _other(r[0], Vector3(x0 + r[1], 0, zs), 0.0, true, r[2])
 	# the east wall: north of Akka Arrh a cabinet of its own kind under a sheet and a dead candy cabinet; south of
 	# I, Robot one with a sheet thrown over it askew
 	_other("akka", Vector3(x1, 0, pz - 1.8), face_door, true, {"sheet": "generic", "tint": 2})
 	_other("rusty", Vector3(x1, 0, pz - 2.85), face_door, true, {"dust": 0.9})
-	_other("defender", Vector3(x1, 0, pz + 1.75), face_door, true, {"sheet": "slipping", "tint": 1, "dust": 0.8})
+	# (owner 2026-12-19: the north row's Defender and Asteroids bare - their sheets cut through them; the Defender
+	# south of I, Robot, its sheet askew and through it, gone altogether)
 	# out on the floor, north: one whose sheet slid off it to the carpet
 	_other("asteroids", Vector3(x0 + 5.3, 0, zs + 2.75), -0.35, false, {"sheet": "fallen", "dust": 0.7})
 	# THE SOUTH ROW, facing the aisle: a dead candy cabinet, one under a sheet - and the third pulled out of line and

@@ -698,8 +698,7 @@ func _clutter() -> void:
 	bag.scale = Vector3(1.0, 0.52, 1.05)
 	bag.position = Vector3(cx + 2.35, 0.25, tv.z - 2.3)
 	bag.rotation.y = 0.4
-	live.add_child(bag)
-	room.room_solid.append([cx + 2.35, tv.z - 2.3, 0.5])
+	live.add_child(bag)   # (walked through: owner 2026-12-19)
 	# a plant in the corner by the TV's right; boxes never unpacked at the wall's north end
 	if _prop(live, "potted_plant_01", Vector3(cx + 3.1, 0, room.s1 - 0.75), 0.6, 1.25) != null: room.room_solid.append([cx + 3.1, room.s1 - 0.75, 0.35])
 	if _prop(live, "cardboard_box_01", Vector3(xw + 0.5, 0, room.c1 + 5.3), 0.25, 0.45) != null:
@@ -771,7 +770,7 @@ func _two_sided(m: StandardMaterial3D) -> StandardMaterial3D:
 func _guitar(foot: Vector3) -> void:
 	var hold := Node3D.new()
 	hold.position = foot
-	hold.rotation = Vector3(0.0, 0.7, 0.2)
+	hold.rotation = Vector3(-0.2, PI - 0.7, 0.0)   # (owner 2026-12-19: its face to the room - it faced the wall; its head leans back into the corner)
 	live.add_child(hold)
 	var body := Look.paint(Color(0.88, 0.88, 0.86), 0.25)
 	var black := Look.paint(Color(0.03, 0.03, 0.035), 0.35)

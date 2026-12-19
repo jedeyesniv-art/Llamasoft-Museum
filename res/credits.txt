@@ -115,7 +115,7 @@ Each machine here runs either the game's own code on our own small machine (the 
   by us, their pictures made smaller: "I, Robot - Atari arcade machine" by Big Jojo, "Polybius Arcade Cabinet" by
   Playblast, "Arcade Machine" by Bruno Macena (repainted by us as Akka Arrh's, its controls replaced), "Pong Arcade
   Cabin" by Batuhan13, "Defender Arcade" and "Asteroids Arcade" by Delinx, "Rusty Japanese Arcade" by Toni Garcia
-  Vilche.
+  Vilche, "Arcade machine" by ion_omat, "Arcade Cabinet" by Simon Babineau.
 - The holodeck's door in the museum: "Scifi-door" by Icefyre24 (Sketchfab), Creative Commons Attribution 4.0, cut
   into a housing and two leaves, scaled and given our surfaces.
 - The museum's walls, floors and cloth: CC0 surface textures and decals from ambientCG (ambientcg.com) and Poly

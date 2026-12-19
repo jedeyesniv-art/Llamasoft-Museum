@@ -1094,9 +1094,9 @@ func allowed(p: Vector3) -> bool:
 	if q.z > c1 + 0.3 and q.z < s1 - 0.6 and qx < ROOM.x / 2.0 - 0.3:                             # the living room
 		if sitting: return false                                                               # (on the sofa)
 		var a := _spot_z(1)
-		if q.z > a - SOFA_BACK - 0.35 and q.z < a + SOFA_FRONT + 0.35 and qx < SOFA_HALF + 0.35: return false   # (the sofa)
-		if Vector2(q.x - (cx - TABLE_X), q.z - (a + 0.05)).length() < TABLE_R + 0.35: return false        # (its table)
-		if Vector2(q.x - (cx + 1.35), q.z - (a - 0.25)).length() < 0.45: return false                    # (the standard lamp)
+		if q.z > a - SOFA_BACK - 0.35 and q.z < a + SOFA_FRONT + 0.35 and qx < SOFA_HALF + 0.35: return false   # (the armchair)
+		# (owner 2026-12-19: "make the ball-chair, lamp and side table have no clipping here so we don't get stuck on
+		# geometry needlessly" - the bean bag, the armchair's side table and the standard lamp are walked through)
 		for r in room_solid:
 			if Vector2(q.x - float(r[0]), q.z - float(r[1])).length() < float(r[2]) + 0.3: return false
 		return true
@@ -1617,7 +1617,8 @@ func _tests() -> void:
 		[room_world(Vector3(cx + 3.2, 0, tv_at.z - 3.4)), room_world(Vector3(cx - 3.8, 1.2, tv_at.z - 2.2))],
 		[room_world(Vector3(cx + 0.2, 0, tv_at.z - 2.3)), room_world(Vector3(cx + 0.7, 0.0, tv_at.z - 0.6))],
 		[Vector3(east_x + 0.5, 0, side_z), Vector3(shore_x, 1.5, side_z)], [Vector3(east_x + 12.0, 0, side_z), room_world(Vector3(cx, 1.0, tv_at.z - 3.0))],
-		[Vector3(east_x + 3.0, 0, side_z), Vector3(east_x + 14.0, -1.5, side_z - 6.0)]]
+		[Vector3(east_x + 3.0, 0, side_z), Vector3(east_x + 14.0, -1.5, side_z - 6.0)],
+		[room_world(Vector3(cx - ROOM.x / 2.0 + 1.9, 0, s1 - 1.8)), room_world(Vector3(cx - ROOM.x / 2.0 + 0.3, 0.7, s1 - 0.3))]]   # (13: the guitar's corner)
 	for i in looks.size():
 		if main.tries.has("voidlook%d" % i) and frames >= 200 and frames < 204:
 			var from: Vector3 = looks[i][0]

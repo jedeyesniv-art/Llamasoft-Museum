@@ -1495,6 +1495,10 @@ loading went with it to its station - station.gd; the sofa, shelves, discs and t
   the mirror out itself: each floor point knows its place (UV: metres along the snake and across; COLOR: the across
   direction), the eye's ray bounced off it is followed to the round wall in the cross-section, and the wall's picture
   is read there (the blend between effects too: room5.gd _wall_param sets both). Seen: --x=warp11.
+- THE PANEL IS THERE (owner 2026-12-19: "the VLM2 Tunnel doesn't have our new VLM/music control panel"): checked,
+  nothing changed - X anywhere along the tunnel's floor opens it (THE VLM, VLM-2, THE ROOM, MUSIC), seen in a
+  scripted run at both ends (--x=warp11,tubepanel / warp13,tubepanel). Not while VLM2 is being played (A), nor on
+  the stairs. What the owner met is not known yet.
 
 ### History (the entries as they were written, in the old file's order; #### = the section they came from)
 #### Now, as it stood before the back half was rebuilt (2026-12-18)
@@ -1845,6 +1849,9 @@ loading went with it to its station - station.gd; the sofa, shelves, discs and t
   Logs: each helper's own (sg_helper.log, grrev_helper.log, t4k_autostart.log, vrexhibit.log, txkpc_helper.log,
   mrvr_helper.log): "the front: <exe> '<title>' (<class>) took it - to the museum: given back". Built, the VR copies
   refreshed (prepare.py), the museum runs; NOT TRIED with the games (Steam: the owner's).
+- SMALL EDITS (owner 2026-12-19; pictures only): the plastic guitar's face to the room (it faced the wall). Walked
+  through now: the bean bag, the armchair's side table, the standard lamp ("so we don't get stuck on geometry
+  needlessly") - the armchair, coffee table, bookcase, plant and boxes still stop the visitor. Test: voidlook13.
 
 ### History (the entries as they were written, in the old file's order; #### = the section they came from)
 #### Now, as it stood before the back half was rebuilt (2026-12-18)
@@ -2240,6 +2247,16 @@ Explorer pop up over the museum")
   positions that leave the file carry lv; owns / floor_y for main.gd). The corridor is 11 m (was 24), the arcade
   halfway along on the right as it was - "a side attraction on the way to the holodeck". On layers 10 | 11, its
   lamps too. Tests: --x=warp22 (the corridor), warp24 (the arcade), arcadeN, arclookN. Seen 2026-12-18: both.
+- SHEETS THAT CUT THROUGH (owner 2026-12-19; pictures only): the north row's Defender (5.35) and Asteroids (7.55)
+  stand bare, dusty; the Defender south of I, Robot (the sheet askew) is gone altogether.
+- TWO MORE CABINETS (owner 2026-12-19: "new arcade machines to add more variation ... Replace some doubles";
+  pictures only): the owner's downloads -> Museum\models\arcade (arcade_cabinet.glb, ticket_machine.glb; CC BY
+  4.0: Simon Babineau, ion_omat - in credits.txt), cab_models.py's smaller pictures, arcade.gd MODELS cabinet /
+  ticket (fronts +z; 1.8, 1.7 m). In the north row, dusty, no sheets: the plain cabinet for the Asteroids at 7.55,
+  the ticket machine for the Defender at 8.6 (its notice went with it). Tests: arclook10 / 11.
+  DROPPED: the third download, Big Jojo's Tron cabinet - "Sketchfab Standard" licence, not Creative Commons, so not
+  ours to pass on (owner: "drop the tron model if we're not allowed to distribute it"); its files are out of
+  Museum\, the Defender at 5.35 is back.
 
 ### History (the entries as they were written, in the old file's order; #### = the section they came from)
 #### Now, as it stood before the back half was rebuilt (2026-12-18)

@@ -1422,7 +1422,8 @@ func _tests() -> void:
 	# north wall), a turn and a tilt: 0 from the doorway, 1 the north row, 2 Polybius's nook, 3 its stain, 4 the south
 	# side, 5 back to the doorway, 6 the ceiling, 7 the Atari wall, 8 the hatch, 9 the sign from the corridor)
 	var looks := [[0.5, 5.0, -PI / 2.0, -0.04], [4.2, 4.2, 0.2, -0.02], [8.45, 6.9, PI, -0.12], [8.75, 8.05, PI, -0.95], [2.2, 5.6, -PI * 0.72, -0.08],
-			[8.6, 5.0, PI / 2.0, -0.03], [5.0, 5.4, 0.3, 0.75], [6.9, 5.0, -PI / 2.0, 0.2], [2.9, 7.0, PI * 0.82, -0.05], [-2.4, 3.2, -PI * 0.68, 0.12]]
+			[8.6, 5.0, PI / 2.0, -0.03], [5.0, 5.4, 0.3, 0.75], [6.9, 5.0, -PI / 2.0, 0.2], [2.9, 7.0, PI * 0.82, -0.05], [-2.4, 3.2, -PI * 0.68, 0.12],
+			[7.0, 3.0, 0.0, -0.05], [8.2, 3.2, -0.9, -0.05]]   # (10, 11: the north row's east half, face on and along it)
 	for n in looks.size():
 		if main.tries.has("arclook%d" % n) and frames >= 30 and frames < 4000:
 			main.player_pos = Vector3(arcade.x0 + looks[n][0], lv, arcade.zs + looks[n][1])
