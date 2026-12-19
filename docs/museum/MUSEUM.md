@@ -407,16 +407,6 @@ Warps (the museum's menu, or --x=warpN in tests): 0 the way in .. 24 the arcade 
     two: 120 made, ~85 shown, 1x 40% / 2x 58%). With the one left over kept for the next frame: 95-96% of pictures
     one frame each, the rest two (the game a shade under 120 beside the museum: its work 8.2-8.5 ms; the museum
     116-120 fps there); a picture is at most a frame older for it. Measured (--x=warp21,goat,goatsig,cadence
-  - THE READER (2026-12-19, later; owner, the Tower with Goat Up running: "framerates around 80-90 ... walking through
-    from the corridor above into the bottom of the drum"). Not the Tower's drawing (3.4 - 3.8 ms of GPU at 4K, the walk
-    down the ramp without the game: every frame 8.3 ms): the game's pictures. Each is 1920 x 1080 (8 MB), ~1.15 a
-    frame, read off the link on the museum's own thread - 2.3 - 3.5 ms of every frame, and a wait of 20 - 60 ms
-    whenever a header had come before its body (measured: 40 - 75% of frames over 9.5 ms, mean 10 ms). Now
-    exhibit.gd read_thread (vr_game.gd turns it on for all its games): a thread reads whole pictures into an inbox;
-    the museum's thread only puts one on its texture (1.0 ms). After: 0 slow frames of 1,905 down the ramp with the
-    game running, a picture every frame; Gridrunner VR in the holodeck the same. (With the reader running the
-    museum does not poll the link: Godot's poll reads "readable, nothing to read" as the other side's goodbye.)
-    Tests: --x=warp22,corlook0,rampdown[,goat] (per 120 frames: slow frames, the exchange's time), noreader (the old way).
     [,paced: the old way][,hold1: one held]; goatsig writes the game's picture as 32 x 18 greys every 0.1 s, nothing
     pressed past the game select - how much it changes between two is its intro's speed; tools: none, a few lines of
     numpy): paced 2.9-3.0, own clock 4.7-5.0, the same with two held. NOT TRIED with a pad; Gridrunner 2018 and
@@ -1984,6 +1974,16 @@ loading went with it to its station - station.gd; the sofa, shelves, discs and t
   minute. Now vr_game.gd tells it the museum's own window (BLC_VR_FRONT, its handle) and it gives it back to that one
   for the game's whole run (src/vrexhibit/openvr_api.cpp KeepFocusAway). NOT TRIED by the owner.
 - The first frame's head is all noughts (no pose yet): skipped (it logged a basis-inverse error).
+- THE READER (2026-12-19, later; owner, the Tower with Goat Up running: "framerates around 80-90 ... walking through
+  from the corridor above into the bottom of the drum"). Not the Tower's drawing (3.4 - 3.8 ms of GPU at 4K, the walk
+  down the ramp without the game: every frame 8.3 ms): the game's pictures. Each is 1920 x 1080 (8 MB), ~1.15 a
+  frame, read off the link on the museum's own thread - 2.3 - 3.5 ms of every frame, and a wait of 20 - 60 ms
+  whenever a header had come before its body (measured: 40 - 75% of frames over 9.5 ms, mean 10 ms). Now
+  exhibit.gd read_thread (vr_game.gd turns it on for all its games): a thread reads whole pictures into an inbox;
+  the museum's thread only puts one on its texture (1.0 ms). After: 0 slow frames of 1,905 down the ramp with the
+  game running, a picture every frame; Gridrunner VR in the holodeck the same. (With the reader running the
+  museum does not poll the link: Godot's poll reads "readable, nothing to read" as the other side's goodbye.)
+  Tests: --x=warp22,corlook0,rampdown[,goat] (per 120 frames: slow frames, the exchange's time), noreader (the old way).
 
 ### History (the entries as they were written, in the old file's order; #### = the section they came from)
 #### Now, as it stood before the back half was rebuilt (2026-12-18)
