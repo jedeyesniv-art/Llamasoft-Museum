@@ -378,6 +378,10 @@ int main(int argc, char** argv) {
   bool run = true;
   while (run) {
     if (!museum.Tick()) break;   // (THE MUSEUM: its refresh and its pad)
+    // (THE MUSEUM's panel - src/museum/zone_panel.gd, the void's desk: command 1 = that preset, by its number)
+    if (int id = 0, a = 0, b = 0; museum.Command(&id, &a, &b)) {
+      if (id == 1) native::AskPreset(a);
+    }
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
       switch (e.type) {
@@ -428,7 +432,8 @@ int main(int argc, char** argv) {
       const bool dump = int32_t(played) == REXCVAR_GET(neon_dump_frame);
       if (dump) DumpFrame(frame), neon.DumpResolves((ExeDir() / "logs").string());
       neon.Play(frame);
-      neon_cloud::Add(frame, native::GetInfo().preset);   // (THE MUSEUM)
+      // (THE MUSEUM: the preset on, and - in the word's top half - how many there are, for its panel's grid)
+      neon_cloud::Add(frame, (native::GetInfo().preset & 0xffff) | (native::GetInfo().preset_count & 0x7fff) << 16);
       if (dump) neon.DumpResolves({});
       if (dump) {   // the layers it resolved into and the backbuffer, as BMPs (logs\layer_<id>.bmp)
         std::set<uint32_t> ids = {nd3d::kBackbufferId};

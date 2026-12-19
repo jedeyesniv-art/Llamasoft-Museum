@@ -14,6 +14,12 @@
 #               things and in the fog, swelling with the beat (shadows on: the overhaul's rule).
 #   THE MIST    a low drifting ground mist (a FogVolume, zone_mist.gdshader) and motes of dust in the air round the
 #               visitor, both lit by all of the above and by the VLM's own lamp.
+#   DRY ICE     (owner 2026-12-19: "this rave could use some dry ice. Can the lightsynths and lasers and spotlights
+#               actually light the fog?") a carpet on the plain: the fog volume's own low layer (what real lamps
+#               glow in) and two drawn, LIT sheets of rolling cloud over it (zone_ice.gdshader: its shape - the
+#               renderer's fog is too coarse for billows). WHAT LIGHTS THE FOG: each BEAM is a real narrow lamp now
+#               (its drawn cone stays: the crisp shaft), the wash, the lightsynth's lamp overhead; the LASERS are
+#               too thin for the renderer's fog - their haze is drawn round each ray, stronger where the smoke is.
 # room4.gd: setup() once, update() every frame with the show's level (0 while a game is played, the panel's "Light
 # show" setting) - it also reads `pulse`, `phase`, `tint` for the floor's web (plain.gdshader) and the stairwells' rails.
 extends Node3D
@@ -59,7 +65,22 @@ var _col: Array[Color] = []
 var _rays: MultiMesh
 var _ray_col := Color(0.3, 1.0, 0.3)
 var _wash: Array[SpotLight3D] = []
+var _lamps: Array[SpotLight3D] = []   # each beam's real lamp
+const BEAM_LIGHT := 16.0            # ... its strength on things, and in the fog
+const BEAM_FOG := 3.0
+const DRY_ICE := 0.18               # the carpet's thickness (zone_mist.gdshader carpet)
 var _mist: FogVolume
+var _laser_mat: ShaderMaterial
+var _ice_mats: Array[ShaderMaterial] = []
+var want_ice := 1.0                 # the panel's switches (room4.gd look: ice, lasers, beams), eased below
+var want_lasers := 1.0
+var want_beams := 1.0
+var _ice := 1.0
+var _laser := 1.0
+var _beam := 1.0
+var heard := -1.0                   # >= 0: the bass comes from outside (the PC's own sound: music.gd listen), not this bus
+var real_light := true              # (tests: --x=nobeamlight)
+var dry_ice := 1.0                  # (tests: --x=nodryice -> 0)
 var _mist_mat: ShaderMaterial
 var _motes: GPUParticles3D
 var _mote_mat: StandardMaterial3D
@@ -126,6 +147,21 @@ func setup(centre_: Vector3, layers_: int, wash_at: Array) -> void:
 		_pool.append(p)
 		_pool_mats.append(pm)
 		_aim.append(centre)
+		# THE BEAM AS A REAL LAMP (owner 2026-12-19: "can the lightsynths and lasers and spotlights actually light
+		# the fog?"): a narrow spot down the cone's own line - it lights the fog it passes through and the dry ice
+		# it lands in, and the things it crosses. (No shadows: ten more shadow maps a frame, and nothing on the
+		# plain stands in them but the visitor's things; its light is kept to this zone's layer.)
+		var lamp := SpotLight3D.new()
+		lamp.spot_range = BEAM_LONG + 8.0
+		lamp.spot_angle = 2.4
+		lamp.spot_angle_attenuation = 0.7
+		lamp.spot_attenuation = 0.0
+		lamp.light_energy = 0.0
+		lamp.light_specular = 0.0
+		lamp.light_cull_mask = layers
+		lamp.light_volumetric_fog_energy = BEAM_FOG
+		add_child(lamp)
+		_lamps.append(lamp)
 		_col.append(PALETTES[0][i % 2])
 	# the lasers: one ribbon (x across, z along, cut in pieces so each turns to the eye along its length), many times
 	var st := SurfaceTool.new()
@@ -151,6 +187,7 @@ func setup(centre_: Vector3, layers_: int, wash_at: Array) -> void:
 	var lm := ShaderMaterial.new()
 	lm.shader = load("res://zone_laser.gdshader") as Shader
 	lm.render_priority = 21
+	_laser_mat = lm
 	rm.material_override = lm
 	add_child(rm)
 	# the wash: soft lamps from high up, on the things and in the fog
@@ -184,6 +221,7 @@ func setup(centre_: Vector3, layers_: int, wash_at: Array) -> void:
 	_mist_mat.shader = load("res://zone_mist.gdshader") as Shader
 	_mist_mat.set_shader_parameter("noise", noise)
 	_mist_mat.set_shader_parameter("floor_y", centre.y)
+	_laser_mat.set_shader_parameter("noise", noise)
 	_mist = FogVolume.new()
 	_mist.shape = RenderingServer.FOG_VOLUME_SHAPE_BOX
 	_mist.size = Vector3(190.0, 3.2, 150.0)
@@ -191,6 +229,24 @@ func setup(centre_: Vector3, layers_: int, wash_at: Array) -> void:
 	_mist.material = _mist_mat
 	_mist.layers = layers
 	add_child(_mist)
+	# the dry ice's billows: two sheets of rolling cloud just over the plain (zone_ice.gdshader)
+	var sheet := PlaneMesh.new()
+	sheet.size = Vector2(190.0, 150.0)
+	for k in 2:
+		var im := ShaderMaterial.new()
+		im.shader = load("res://zone_ice.gdshader") as Shader
+		im.set_shader_parameter("noise", noise)
+		im.set_shader_parameter("slice", float(k))
+		im.set_shader_parameter("strength", [0.8, 0.6][k])
+		im.render_priority = 10 + k
+		var ice := MeshInstance3D.new()
+		ice.mesh = sheet
+		ice.material_override = im
+		ice.position = centre + Vector3(0, [0.12, 0.4][k], 0)
+		ice.layers = layers
+		ice.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(ice)
+		_ice_mats.append(im)
 	# the motes: dust in the air round the visitor, catching the colours
 	_motes = GPUParticles3D.new()
 	_motes.amount = 420
@@ -236,8 +292,10 @@ func setup(centre_: Vector3, layers_: int, wash_at: Array) -> void:
 # volume (the stairs fade it in): taken out, so a quiet tune beats as a loud one does.
 func _hear(delta: float, gain: float) -> void:
 	_since += delta
-	if _spectrum == null or gain < 0.02: return
-	var bass := _spectrum.get_magnitude_for_frequency_range(35.0, 140.0).length() / gain
+	var bass := heard
+	if heard < 0.0:
+		if _spectrum == null or gain < 0.02: return
+		bass = _spectrum.get_magnitude_for_frequency_range(35.0, 140.0).length() / gain
 	_avg = lerpf(_avg, bass, 1.0 - exp(-delta * 1.2))
 	if bass > _avg * 1.45 and bass > 0.004 and _since > 0.24:
 		_since = 0.0
@@ -258,6 +316,9 @@ func update(delta: float, want: float, music_gain: float, p: Vector3, vlm: Color
 	t += delta
 	level = move_toward(level, want, delta / 1.5)
 	visible = level > 0.001
+	_ice = move_toward(_ice, want_ice, delta / 1.2)
+	_laser = move_toward(_laser, want_lasers, delta / 0.6)
+	_beam = move_toward(_beam, want_beams, delta / 0.6)
 	_hear(delta, music_gain)
 	pulse *= exp(-delta * 5.0)
 	_fig_t += delta
@@ -293,13 +354,17 @@ func update(delta: float, want: float, music_gain: float, p: Vector3, vlm: Color
 		var up := (src - _aim[i]).normalized()
 		var side := up.cross(Vector3(0, 0, 1)).normalized()
 		_piv[i].transform = Transform3D(Basis(side, up * BEAM_LONG, side.cross(up)), src)
-		var g := level * (0.34 + 0.5 * pulse) * (0.75 + 0.25 * sin(t * 1.3 + i * 2.1))
+		var g := level * _beam * (0.34 + 0.5 * pulse) * (0.75 + 0.25 * sin(t * 1.3 + i * 2.1))
 		_beam_mats[i].set_shader_parameter("colour", _col[i])
 		_beam_mats[i].set_shader_parameter("gain", g)
 		_beam_mats[i].set_shader_parameter("time", t)
 		_pool[i].position = Vector3(_aim[i].x, centre.y + 0.03, _aim[i].z)
 		_pool_mats[i].set_shader_parameter("colour", _col[i])
 		_pool_mats[i].set_shader_parameter("gain", g * 0.3)
+		_lamps[i].look_at_from_position(src, _aim[i], Vector3(0, 0, 1))
+		_lamps[i].light_color = _col[i]
+		_lamps[i].light_energy = g * BEAM_LIGHT
+		_lamps[i].visible = real_light and _beam > 0.001
 	# the lasers: each fan's middle ray to the dome's middle, raised; the fan opens on the beat
 	var n := 0
 	for f in FANS:
@@ -315,12 +380,14 @@ func update(delta: float, want: float, music_gain: float, p: Vector3, vlm: Color
 			var dir := Vector3(cos(yaw) * cos(el), sin(el), sin(yaw) * cos(el))
 			var x := dir.cross(Vector3.UP).normalized()
 			_rays.set_instance_transform(n, Transform3D(Basis(x, x.cross(dir), dir * RAY_LONG), src))
-			_rays.set_instance_custom_data(n, Color(_ray_col.r, _ray_col.g, _ray_col.b, level * (0.5 + 0.6 * pulse)))
+			_rays.set_instance_custom_data(n, Color(_ray_col.r, _ray_col.g, _ray_col.b, level * _laser * (0.5 + 0.6 * pulse)))
 			n += 1
 	for i in _wash.size():
 		_wash[i].light_color = tint.lerp(tint2, 0.5 + 0.5 * sin(t * 0.5 + i * 2.0))
 		_wash[i].light_energy = level * (2.2 + 5.0 * pulse)
 	_mist_mat.set_shader_parameter("density", 0.05 * level)
+	_mist_mat.set_shader_parameter("carpet", DRY_ICE * level * dry_ice * _ice)
+	for im in _ice_mats: im.set_shader_parameter("level", level * dry_ice * _ice)
 	_motes.global_position = p + Vector3(0, 3.0, 0)
 	_motes.emitting = level > 0.2
 	var mc := tint.lerp(Color(vlm.r, vlm.g, vlm.b), 0.5).lerp(Color(1, 1, 1), 0.25)

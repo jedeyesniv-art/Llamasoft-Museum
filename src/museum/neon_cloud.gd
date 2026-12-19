@@ -177,8 +177,12 @@ func feed(state: PackedByteArray) -> void:
 	while at + 32 <= state.size() and state.decode_u32(at) == 0x434F454E:   # "NEOC"
 		var n_tex := state.decode_u32(at + 8)
 		var n_surf := state.decode_u32(at + 12)
+		# (the preset's word: its low half the preset - 0xffff none -, its top half how many there are; a Neon built
+		# before the panel says only the preset)
+		var pw := state.decode_u32(at + 20)
+		var count := (pw >> 16) & 0xffff
 		last = {"frame": state.decode_u32(at + 4), "vertices": state.decode_u32(at + 16),
-				"preset": state.decode_s32(at + 20), "surfaces": n_surf}
+				"preset": -1 if (pw & 0xffff) == 0xffff else int(pw & 0xffff), "count": count if count <= 1024 else 0, "surfaces": n_surf}
 		light = state.decode_float(at + 24) + state.decode_float(at + 28) * layer_strength
 		at += 32
 		for t in n_tex:

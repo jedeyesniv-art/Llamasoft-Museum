@@ -42,6 +42,13 @@ extends Node3D
 
 const Exhibit := preload("res://exhibit.gd")
 const NeonCloud := preload("res://neon_cloud.gd")
+const SynthDesk := preload("res://synth_desk.gd")
+# THE VOID'S DESK (owner 2026-12-19: "The Neon Void should get this panel style to edit Neon but remove VLM1 and 2
+# there, only Neon, and then the music options"; synth_desk.gd, X out in the void): NEON - its presets as a grid
+# (Neon's own: 16 slots a bank), a change by the clock - and MUSIC. neon_preset: -1 as Neon has it; neon_auto:
+# seconds between presets at random (0: Neon as it is). While the panel is up Neon is the visitor's (its own
+# colours, the left stick; the card hidden: the whole pad but X, B and the right stick).
+const DEFAULT_LOOK := {"neon_preset": -1, "neon_auto": 0, "music": 0, "album": "", "track": 0}
 const Look := preload("res://look.gd")
 const Ui := preload("res://ui.gd")
 
@@ -212,6 +219,9 @@ var cam_mode := -1                    # the visitor's camera: 0 as main made it,
 var full_mask := -1                   # its layers as main made them
 # NEON'S OWN CONTROLS (owner 2026-12-17: "on the catwalk ... with X the ability to use Neon's own controls, returning
 # to our pad with L3"): the whole pad Neon's but L3; the view held where it was; Neon in its own colours.
+var desk: Node                      # synth_desk.gd: the panel, the look, the music
+var neon_told := false              # (the saved preset given to this run of Neon)
+var neon_next := 0.0                # (the clock's next change, seconds of t)
 var neon_pad := false
 var neon_eye: Array = []
 var own_k := 0.0                      # Neon's own colours, 0..1
@@ -249,6 +259,23 @@ func setup(main_: Node, room5_: Node, ud: String, port: int) -> void:
 	neon.keep_states = true
 	neon.asleep = true
 	neon_ok = FileAccess.file_exists(root.path_join("build/lightsynth/neon/neon.exe"))
+	desk = SynthDesk.new()
+	add_child(desk)
+	desk.setup(main, room5.room4.box, "neon_void", ud, ["neon", "music"], DEFAULT_LOOK)
+	desk.full_pad = true
+	desk.rows = {"neon": [["neon_auto", "Change preset", [0, 30, 60, 120, 300], ["As Neon has it", "Every 30 s", "Every minute", "Every 2 minutes", "Every 5 minutes"]]]}
+	desk.own_name = ["TxK", "TAM"]
+	desk.can = func(p: Vector3) -> bool: return neon_can(p)
+	desk.on_pick = func(_which: int, cell: int) -> void:
+		desk.look.neon_preset = cell
+		neon.command(1, cell)
+	desk.now_of = func(_which: int) -> int: return int(cloud.last.get("preset", -1)) if cloud != null else -1
+	desk.on_random = func(_which: int) -> void: _neon_random()
+	desk.on_set = func(key: String, _value: int) -> void:
+		if key == "neon_auto": neon_next = t + float(int(desk.look.neon_auto))
+	desk.player.bus = "Void"
+	desk.player.base_db = MUSIC_DB
+	if FileAccess.file_exists(root.path_join(MUSIC)): desk.player.own = [root.path_join(MUSIC)] as Array[String]
 	sg = Exhibit.new("space_giraffe", port + 1, ud.path_join("room6_sg"))
 	sg.asleep = true
 	sg_allowed = main.quit_after < 0 or main.tries.has("sg")
@@ -302,11 +329,7 @@ func setup(main_: Node, room5_: Node, ud: String, port: int) -> void:
 
 # The void's music: TxK's menu theme on a bus of its own with a little reverb (Neon hears it through the PC).
 func _make_music() -> void:
-	var file := root.path_join(MUSIC)
-	if not FileAccess.file_exists(file): return
-	var st := AudioStreamOggVorbis.load_from_file(file)
-	if st == null: return
-	st.loop = true
+	# (the tune itself: the desk's player - music_player.gd - TxK's theme unless the visitor picks another)
 	AudioServer.add_bus()
 	var bus := AudioServer.bus_count - 1
 	AudioServer.set_bus_name(bus, "Void")
@@ -318,11 +341,6 @@ func _make_music() -> void:
 	rv.dry = 1.0
 	rv.wet = MUSIC_REVERB
 	AudioServer.add_bus_effect(bus, rv)
-	music = AudioStreamPlayer.new()
-	music.stream = st
-	music.bus = "Void"
-	music.volume_db = -80.0
-	add_child(music)
 
 
 # The flash's picture out of the game's chunk, on a layer over the view (hidden till it flashes).
@@ -1298,7 +1316,9 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 	var neon_on := neon_ok and (near or fade > 0.0) and not (played and spot == VIEWS - 1)
 	if main.tries.has("noneon"): neon_on = false   # (tests: Neon kept off - what it costs, measured)
 	if neon_on and neon.asleep: neon.wake()
-	elif not neon_on and not neon.asleep: neon.sleep()
+	elif not neon_on and not neon.asleep:
+		neon.sleep()
+		neon_told = false
 	# (THE CHEAPER CLOUD while Space Giraffe is played - owner 2026-12-17: the cloud kept, the museum at 120: Neon ticked
 	# every other frame - 60 of its pictures a second - and the cloud's frames drawn halved, NEON_PLAY_SHOWN: over the
 	# walls each one covers the view. Measured: MUSEUM.md "SPACE GIRAFFE AT 90". With a handheld: one frame in HAND_EVERY.)
@@ -1310,7 +1330,9 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 		neon.volume = 0
 		if neon_pad and zone != NEON: neon_pad = false
 		var tb: int = buttons | (_neon_test_buttons() if main.tries.has("neonpad") else 0)
-		neon.send_tick(tb if neon_pad else 0, pad[1] if neon_pad else still, neon_pad, hz_ / every)
+		if desk.synth: neon.send_tick(int(desk.synth_pad[0]), desk.synth_pad[1], true, hz_ / every)   # (the panel up: Neon is the visitor's)
+		else: neon.send_tick(tb if neon_pad else 0, pad[1] if neon_pad else still, neon_pad, hz_ / every)
+		_neon_presets()
 		neon.take(false)
 		for s in neon.states: cloud.feed(s)
 		neon.states.clear()
@@ -1411,7 +1433,7 @@ func _moods(delta: float, _p: Vector3, near: bool, spill: bool) -> void:
 	else:
 		void_k = move_toward(void_k, 1.0 if near else 0.0, delta)
 		var throb := 0.55 + 0.45 * pow(0.5 + 0.5 * sin(t * TAU * 0.6), 3.0)
-		own_k = move_toward(own_k, 1.0 if neon_pad else 0.0, delta)
+		own_k = move_toward(own_k, 1.0 if neon_pad or desk.synth else 0.0, delta)
 		cloud.tint = Color(0.55, 0.32, 1.0).lerp(Color(1, 1, 1), own_k)   # (Neon's own colours while it is played)
 		cloud.saturation = lerpf(0.3, 1.0, own_k)
 		cloud.brightness = VOID_BRIGHT * lerpf(throb, 1.2, own_k) * void_k
@@ -1449,7 +1471,7 @@ func _prompt(p: Vector3) -> void:
 		if game >= 0 and left_at >= 0.0: prompt = "%s is still running      A (E, or a click): back to it      (closed in %d s)" % [_title(game), int(ceil(LEAVE_KEEP - (t - left_at)))]
 		else: prompt = "The screen: Space Giraffe, Gridrunner Revolution      A (E, or a click): choose one, from %s      (nearer: the armchair, the cushion)" % SPOTS[_nearest_spot(p)][0]
 	elif neon_can(p):
-		prompt = "X (F): Neon's own controls"
+		prompt = "X (F): Neon's presets and the music"
 
 
 # A handheld (the Pocket PC, the iPad, the Vita) in the visitor's hands out here.
@@ -1492,12 +1514,32 @@ func _film_frames() -> void:
 
 # The void's music: out here (the part's fade); quiet while something is played or held here.
 func _music(delta: float, here: bool) -> void:
-	if music == null: return
 	var want := fade if here and not played and not hand and not main.tries.has("nomusic") else 0.0
-	music_k = move_toward(music_k, want, delta * 0.5)
-	if music_k > 0.001 and not music.playing: music.play()
-	elif music_k <= 0.001 and music.playing: music.stop()
-	music.volume_db = MUSIC_DB + linear_to_db(maxf(music_k, 0.0001))
+	desk.update(delta, here, want)   # (the look, the panel, the music: TxK's theme, or the visitor's pick, or the PC's sound)
+	music = desk.player.player
+	music_k = desk.player.level()
+	desk.prompt = "Neon: the left stick plays it      X (F): hide the panel - then the whole pad is Neon's"
+
+
+# Neon's presets, the desk's side: how many there are (its grid), the saved one given to each run of Neon, the
+# clock's changes.
+func _neon_presets() -> void:
+	desk.neon_count = int(cloud.last.get("count", 0))
+	if desk.neon_count <= 0: return
+	if not neon_told:
+		neon_told = true
+		neon_next = t + float(int(desk.look.neon_auto))
+		if int(desk.look.neon_preset) >= 0: neon.command(1, int(desk.look.neon_preset))
+	if int(desk.look.neon_auto) > 0 and t >= neon_next:
+		neon_next = t + float(int(desk.look.neon_auto))
+		_neon_random()
+
+
+func _neon_random() -> void:
+	if desk.neon_count <= 0: return
+	var n: int = randi() % desk.neon_count
+	if n == int(cloud.last.get("preset", -1)): n = (n + 1) % desk.neon_count
+	neon.command(1, n)
 
 
 # The iPad's screen lights its place on the table while it lies there (a game on it: its own colours).
@@ -1570,6 +1612,7 @@ func _tests() -> void:
 
 func close() -> void:
 	neon.close()
+	desk.close()
 	sg.close()
 	grr.close()
 

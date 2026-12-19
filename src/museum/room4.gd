@@ -27,6 +27,7 @@ const VlmStack := preload("res://vlm_stack.gd")
 const Station := preload("res://station.gd")
 const Rave := preload("res://zone_rave.gd")
 const ZonePanel := preload("res://zone_panel.gd")
+const MusicBox := preload("res://music.gd")
 const ZoneTags := preload("res://zone_tags.gd")
 # ALL THE TEMPESTS (owner 2026-12-17): Tempest 2000 in the middle as it was; Tempest 3000 to the left (up from room5.gd's
 # T3K room) and Tempest 4000 to the right, each its machine on the plain and its own sign above (station.gd). (TxK's
@@ -77,9 +78,14 @@ const CART_SCALE := 1.3             # the cartridges on the round table: a littl
 const RAIL := 0.95                  # the stairwells' rails: this high
 # THE ROOM'S LOOK (the panel: zone_panel.gd): what the visitor can set, as the museum has it. vlm_effect: bank * 9 +
 # effect - 1 (-1: its own last); vlm_auto: seconds (0 off, 9999 with the music); vlm_gain: percent; vlm2_auto: 0 off,
-# 1 its own with the music, 2 a timer; dome: the dome's brightness, percent; show: the light show 0 off, 1 soft, 2 full.
+# 1 its own with the music, 2 a timer; dome: the dome's brightness, percent; show: the light show 0 off, 1 soft, 2 full;
+# ice / lasers / beams: the show's dry ice, lasers and spotlights, 0 off 1 on (owner 2026-12-19: "to give the room a
+# simpler feel"); THE MUSIC (the panel's MUSIC tab, music.gd): album = a game's id in the music box ("": the Zone's
+# own tunes), track = the one it starts on; music: 0 the music plays, 1 it is silent and the lightsynths and the
+# show follow THE PC'S OWN SOUND.
 const DEFAULT_LOOK := {"vlm_effect": -1, "vlm_auto": 30, "vlm_order": 0, "vlm_gain": 100, "vlm2_effect": 51,
-	"vlm2_auto": 0, "vlm2_seconds": 60, "vlm2_order": 0, "vlm2_beat": 2, "dome": 100, "show": 2}
+	"vlm2_auto": 0, "vlm2_seconds": 60, "vlm2_order": 0, "vlm2_beat": 2, "dome": 100, "show": 2,
+	"ice": 1, "lasers": 1, "beams": 1, "music": 0, "album": "", "track": 0}
 const SHELLS := Vector2(54.0, 166.0) # the dome's nearest and furthest shells (owner 2026-12-16: the 3D 20% less, 40..180 before)
 # The cartridges on the round table beside the Jaguar (owner 2026-12-16): looked at and pressed (A, E or a click),
 # that game on the big sign as Tempest is; otherwise Tempest. [id, its name, the label's colour, the program, its args]
@@ -121,7 +127,17 @@ var logo_mat: ShaderMaterial
 var logo_film: VideoStreamPlayer
 var tv_film: VideoStreamPlayer      # Tempest 2000's attract mode, filmed (Museum\loops\t2k_attract.ogv): the TV's picture until the game is played
 var music: AudioStreamPlayer
-var tracks: Array[String] = []
+var tracks: Array[String] = []      # the playlist: files, or "box:<album>:<n>" - a track the music box reads when its turn comes
+var own_tracks: Array[String] = []  # the Zone's own tunes (Museum\audio\t2k)
+var box: Node                       # THE MUSIC BOX (music.gd): every game's music, read live
+var first_track := FIRST_TRACK      # the playlist starts here
+var playlist_key := "?"             # what the playlist was made for (look.album : look.track)
+var list_gen := 0                   # (a new playlist: a load in flight for the old one is thrown away)
+var load_gen := 0
+var load_path := ""
+var ready_path := ""
+var load_fails := 0
+var pc_was := false                 # the lightsynths were listening to the PC's own sound
 var track := -1
 # (the tracks load off the main thread - a 160 s WAV is ~30 MB, 156 ms read in one frame: the zone's arrival hitch,
 # owner 2026-12-16. The first loads when the museum opens, the next while one plays)
@@ -204,8 +220,13 @@ func setup(main_: Node, room3_: Node, ud: String, port: int) -> void:
 	vlm.program = "lightsynth/vlm.exe"
 	vlm.keep_states = true
 	vlm.asleep = true
+	box = MusicBox.new()
+	add_child(box)
+	box.setup(root, ud)
 	_find_music()
 	_load_look()
+	pc_was = int(look.music) == 1
+	_playlist()
 	for i in CARTS.size():
 		var c: Array = CARTS[i]
 		var ex := Exhibit.new(c[0], port + 2 + i, ud.path_join("room4_" + c[0]))
@@ -215,7 +236,7 @@ func setup(main_: Node, room3_: Node, ud: String, port: int) -> void:
 		ex.program_args = args
 		ex.asleep = true
 		carts.append(ex)
-	if tracks.size() > 0: vlm_music = tracks[FIRST_TRACK % tracks.size()]
+	if tracks.size() > 0 and not tracks[first_track].begins_with("box:"): vlm_music = tracks[first_track]
 	vlm.program_args = _vlm_args()
 	visible = false
 	_build()
@@ -271,17 +292,57 @@ func _model(model: String, at: Vector3, yaw: float) -> Node3D:
 func _find_music() -> void:
 	var dir := root.path_join("Museum/audio/t2k")
 	for f in DirAccess.get_files_at(dir):
-		if f.get_extension().to_lower() in ["wav", "ogg"]: tracks.append(dir.path_join(f))
-	tracks.sort()
-	if tracks.size() > 0: _load_track(FIRST_TRACK % tracks.size())
+		if f.get_extension().to_lower() in ["wav", "ogg"]: own_tracks.append(dir.path_join(f))
+	own_tracks.sort()
+
+
+# THE PLAYLIST, kept in step with the room's look (each frame): the album chosen in the panel from its chosen track
+# on, else the Zone's own tunes (without those files - a release: Tempest 2000's, read from the cartridge).
+func _playlist() -> void:
+	var id := str(look.album)
+	var key := "%s:%d" % [id, int(look.track)]
+	if key == playlist_key: return
+	if (id != "" or own_tracks.is_empty()) and not box.listed: return   # (the music box has not answered yet)
+	playlist_key = key
+	var list: Array[String] = []
+	var first := FIRST_TRACK
+	var a: Dictionary = box.album(id) if id != "" else {}
+	if not a.is_empty():
+		for i in a.tracks.size(): list.append("box:%s:%d" % [id, i])
+		first = int(look.track)
+	if list.is_empty(): list = own_tracks.duplicate()
+	if list.is_empty():
+		a = box.album("t2k")
+		if not a.is_empty():
+			for i in a.tracks.size(): list.append("box:t2k:%d" % i)
+	if list.is_empty(): return
+	first = posmod(first, list.size())
+	if list == tracks and first == first_track and track < 0: return
+	if list == tracks and first == track and music != null and music.playing: return   # (the one playing: let it play)
+	tracks = list
+	first_track = first
+	track = -1
+	ready_index = -1
+	ready_stream = null
+	load_fails = 0
+	list_gen += 1
+	want_next = music != null and music.playing   # (playing: over to the new one as soon as it is read)
+	_load_track(first_track)
 
 
 func _load_track(i: int) -> void:
 	if load_task >= 0 or i == ready_index: return
 	load_index = i
-	var path := tracks[i]
+	load_gen = list_gen
+	var entry := tracks[i]
 	load_task = WorkerThreadPool.add_task(func() -> void:
-		load_stream = AudioStreamOggVorbis.load_from_file(path) if path.get_extension().to_lower() == "ogg" else AudioStreamWAV.load_from_file(path))
+		var path := entry
+		if entry.begins_with("box:"):   # (read out of the game now: ~0.4 s, here on the worker)
+			var p := entry.split(":")
+			path = box.fetch(p[1], int(p[2]))
+		load_path = path
+		if path == "": load_stream = null
+		else: load_stream = AudioStreamOggVorbis.load_from_file(path) if path.get_extension().to_lower() == "ogg" else AudioStreamWAV.load_from_file(path))
 
 
 # Each frame: a finished load is taken; a track waiting for it starts.
@@ -289,9 +350,22 @@ func _music_loads() -> void:
 	if load_task >= 0 and WorkerThreadPool.is_task_completed(load_task):
 		WorkerThreadPool.wait_for_task_completion(load_task)
 		load_task = -1
+		if load_gen != list_gen:   # (for the playlist before this one)
+			load_stream = null
+			_load_track(first_track if track < 0 else (track + 1) % tracks.size())
+			return
 		ready_index = load_index
 		ready_stream = load_stream
+		ready_path = load_path
 		load_stream = null
+		if ready_stream == null:   # (it could not be read: the one after, unless none can)
+			load_fails += 1
+			ready_index = -1
+			if load_fails < tracks.size():
+				track = load_index
+				_load_track((load_index + 1) % tracks.size())
+			return
+		load_fails = 0
 		if want_next: _next_track()
 
 
@@ -386,6 +460,8 @@ func _build() -> void:
 	# the light show, and the lightsynths' panel
 	rave = Rave.new()
 	add_child(rave)
+	rave.real_light = not main.tries.has("nobeamlight")
+	rave.dry_ice = 0.0 if main.tries.has("nodryice") else 1.0
 	rave.setup(Vector3(sx1 + DOME_AT, TOP, ez), LAYER, [Vector3(sx1 + 2.5, TOP, ez), Vector3(sx1 + MID_SPOT, TOP, ez), Vector3(tv_at.x - 1.2, TOP, ez - 0.5)])
 	var layer := CanvasLayer.new()
 	layer.layer = 5
@@ -1083,6 +1159,17 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, active := true, in_
 	# (owner 2026-12-16: one track, very quietly from just through the bedroom's door, full by the top of the stairs)
 	var want := lerpf(0.03, 1.0, smoothstep(0.0, TOP, p.y)) * fade if contains(p) and active else 0.0
 	if playing or _station_busy() >= 0: want *= 0.0
+	# THE PC'S OWN SOUND instead (the panel's MUSIC tab): the music silent, the VLM started again without its tune (it
+	# listens to the PC then, as VLM-2 always does), the light show on the music box's ears
+	var pc := int(look.music) == 1
+	if pc: want = 0.0
+	if pc != pc_was:
+		pc_was = pc
+		vlm.program_args = _vlm_args()
+		if not vlm.asleep:
+			vlm.sleep()
+			vlm.wake()
+	box.listen(pc and active and in_part, "zone")
 	_music(delta, want)
 	# the Jaguar's program
 	var t0 := Time.get_ticks_usec()
@@ -1231,6 +1318,7 @@ func _crt_crop() -> void:
 
 
 func _music(delta: float, want: float) -> void:
+	_playlist()
 	if tracks.is_empty(): return
 	_music_loads()
 	if music == null:
@@ -1252,7 +1340,7 @@ func _music(delta: float, want: float) -> void:
 
 
 func _next_track() -> void:
-	var next := (FIRST_TRACK % tracks.size()) if track < 0 else (track + 1) % tracks.size()
+	var next := (first_track % tracks.size()) if track < 0 else (track + 1) % tracks.size()
 	if ready_index != next:   # (not loaded yet: it starts when it is - _music_loads)
 		want_next = true
 		_load_track(next)
@@ -1260,19 +1348,20 @@ func _next_track() -> void:
 	want_next = false
 	track = next
 	if main.tries.has("prof"): print("prof: track %d starts at frame %d, x %.2f (the door %.2f), y %.2f" % [next, frames, main.player_pos.x, x1, main.player_pos.y])
-	var path := tracks[track]
+	var path := ready_path
 	music.stream = ready_stream
 	if not music.playing: music.volume_db = -80.0   # (from silence, not a loud first frame: _music brings it up)
 	music.play()
 	if tracks.size() > 1:   # (the one after, while this plays)
 		_load_track((track + 1) % tracks.size())
-	if vlm != null and not vlm.asleep and path != vlm_music:   # (the VLM listens to the same tune: started again on it -
+	if vlm != null and path != vlm_music:   # (the VLM listens to the same tune: started again on it -
 		# not when it already hears this one: the first track's start made a second vlm.exe 4 ms after the first, which
 		# lingered a few seconds after a run - 2026-12-17)
 		vlm_music = path
 		vlm.program_args = _vlm_args()
-		vlm.sleep()
-		vlm.wake()
+		if not vlm.asleep and int(look.music) == 0:
+			vlm.sleep()
+			vlm.wake()
 
 
 func _tests() -> void:
@@ -1329,7 +1418,7 @@ func _vlm_args() -> PackedStringArray:
 	if int(look.vlm_effect) >= 0:   # (else: the one it was on last)
 		a.append("--set=fx_bank=%d" % (int(look.vlm_effect) / 9))
 		a.append("--set=fx_effect=%d" % (int(look.vlm_effect) % 9 + 1))
-	if vlm_music != "": a.append("--music=" + vlm_music.replace("/", "\\"))
+	if vlm_music != "" and int(look.music) == 0: a.append("--music=" + vlm_music.replace("/", "\\"))   # (else: the PC's own sound)
 	if main.tries.has("synthlog"): a.append("--from-launcher")   # (tests: its log - "effect: ..." - in its userdata)
 	return a
 
@@ -1358,7 +1447,9 @@ func _look_path() -> String:
 func _load_look() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(_look_path()) != OK or not cfg.has_section("look"): return
-	for k in DEFAULT_LOOK: look[k] = int(cfg.get_value("look", k, DEFAULT_LOOK[k]))
+	for k in DEFAULT_LOOK:
+		var v: Variant = cfg.get_value("look", k, DEFAULT_LOOK[k])
+		look[k] = str(v) if DEFAULT_LOOK[k] is String else int(v)
 	saved_look = look.duplicate()
 	look_is_saved = true
 
@@ -1414,6 +1505,65 @@ func pick(which: int, cell: int) -> void:
 		vlm2.command(1, cell)
 	vlm.program_args = _vlm_args()
 	vlm2.program_args = _vlm2_args()
+
+
+# The panel's tabs here, and THE ROOM tab's own settings (zone_panel.gd: any room's panel - synth_desk.gd is the
+# other rooms' side of it).
+var room_title := "The room"
+func panel_tabs() -> Array:
+	return ["vlm", "vlm2", "room", "music"]
+
+
+func tab_rows(kind: String) -> Array:
+	if kind != "room": return []
+	var pcts := []
+	var pct_names := []
+	for p in range(40, 170, 10):
+		pcts.append(p)
+		pct_names.append("%d%%" % p)
+	return [["dome", "The dome's brightness", pcts, pct_names], ["show", "Light show", [0, 1, 2], ["Off", "Soft", "Full"]],
+		["ice", "Dry ice", [0, 1], ["Off", "On"]], ["lasers", "Lasers", [0, 1], ["Off", "On"]], ["beams", "Spotlights", [0, 1], ["Off", "On"]]]
+
+
+# THE PANEL'S MUSIC TAB: that track of that album (the album plays on from it); the PC's own sound instead; what is
+# playing ([album id, track number]: ["", n] the Zone's own tunes); its name ([album, track]).
+func music_pick(id: String, n: int) -> void:
+	look.album = id
+	look.track = n
+	look.music = 0
+
+
+func music_pc() -> void:
+	look.music = 1
+
+
+func music_now() -> Array:
+	if track < 0 or track >= tracks.size(): return [str(look.album), int(look.track)]
+	if tracks[track].begins_with("box:"):
+		var p := tracks[track].split(":")
+		return [p[1], int(p[2])]
+	return ["", track]
+
+
+func music_title() -> Array:
+	if int(look.music) == 1: return ["The PC's sound", "Listening"]
+	var now := music_now()
+	var a: Dictionary = box.album(now[0]) if now[0] != "" else {}
+	if not a.is_empty() and int(now[1]) < a.tracks.size():
+		var waiting: bool = track < 0 or tracks[track] != "box:%s:%d" % [now[0], int(now[1])]
+		return [a.title, a.tracks[int(now[1])].title + ("  ..." if waiting else "")]
+	if int(now[1]) >= 0 and int(now[1]) < tracks.size() and now[0] == "": return ["Tempest 2000", tracks[int(now[1])].get_file().get_basename().capitalize()]
+	return ["", "..."]
+
+
+func music_random() -> void:
+	if box.albums.is_empty(): return
+	var now := music_now()
+	var a: Dictionary = box.album(now[0]) if now[0] != "" else {}
+	if a.is_empty(): a = box.albums[randi() % box.albums.size()]
+	var n: int = randi() % a.tracks.size()
+	if a.tracks.size() > 1 and a.id == now[0] and n == int(now[1]): n = (n + 1) % a.tracks.size()
+	music_pick(a.id, n)
 
 
 # Y in the panel: an effect at random on the lightsynth that has the dome.
@@ -1487,10 +1637,29 @@ func synth_end() -> void:
 # with the same --userdata opens with that look. --x=warp9,panelN: the panel on tab N from 300, left up - pictures;
 # --x=panelhide: hidden at 420.)
 func _synth_tests() -> void:
-	for t in 3:
+	for t in 4:
 		if main.tries.has("panel%d" % t) and frames == 300 and synth_can(main.player_pos):
 			synth_begin()
 			panel._go_tab(t)
+	if main.tries.has("panelalbum") and frames == 330 and synth:   # (tests: the MUSIC tab, its fourth album open)
+		panel.menu.back()
+		panel.menu.move(3)
+		panel.menu.choose()
+		panel.menu.move(4)
+	if main.tries.has("simple") and frames == 200:   # (tests: the show without its dry ice, lasers and spotlights)
+		for k in ["ice", "lasers", "beams"]: look_set(k, 0)
+	if main.tries.has("musicgo"):   # (tests: the music box - a track of one game, of another, the PC's sound, back)
+		if frames == 300 and synth_can(main.player_pos):
+			synth_begin()
+			panel._go_tab(3)
+		match frames:
+			420: music_pick("t4k", 2)
+			720: music_pick("polybius", 0)
+			1020: music_pc()
+			1320: music_pick("t2k", 3)
+		if frames % 60 == 0 and frames >= 240:
+			print("music: frame %d  albums %d  %s  track %d of %d  playing %s  %.0f dB  vlm hears '%s'%s  pc %s bass %.4f  beats %d" % [frames, box.albums.size(), str(music_title()), track, tracks.size(),
+				str(music != null and music.playing), music.volume_db if music != null else -99.0, vlm_music.get_file(), "" if int(look.music) == 0 else " (not: the PC)", str(int(look.music) == 1), box.bass, rave.beats if rave != null else 0])
 	if main.tries.has("panelhide") and frames == 420 and synth:
 		panel.shown = false
 		panel.hint_t = 5.0
@@ -1521,6 +1690,10 @@ func _show(delta: float, p: Vector3, on: bool, vlm_light: Color) -> void:
 		want = [0.0, 0.5, 1.0][clampi(int(look.show), 0, 2)] * smoothstep(0.0, 1.0, vlm_k if _sky() == 0 else maxf(vlm_k, vlm2_k))
 		if playing or _station_busy() >= 0: want = 0.0
 	var gain := db_to_linear(music.volume_db) if music != null and music.playing else 0.0
+	rave.heard = box.bass * 8.0 if int(look.music) == 1 else -1.0   # (x 8: the PC's sound comes in lower than the bus's spectrum reads)
+	rave.want_ice = float(int(look.ice))
+	rave.want_lasers = float(int(look.lasers))
+	rave.want_beams = float(int(look.beams))
 	rave.update(delta, want, gain, p, vlm_light)
 	plain_mat.set_shader_parameter("web", rave.level * (0.2 + 0.55 * rave.pulse))
 	plain_mat.set_shader_parameter("phase", rave.phase)
@@ -1532,6 +1705,7 @@ func _show(delta: float, p: Vector3, on: bool, vlm_light: Color) -> void:
 
 
 func close() -> void:
+	box.close()
 	t2k.close()
 	vlm.close()
 	for c in carts: c.close()

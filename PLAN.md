@@ -82,7 +82,12 @@ OWNER 2026-12-18 on stage 0: "that looks excellent indeed, we will keep that" - 
 ### For the owner to try with the pad (scripted runs only so far)
 - The bedroom's disk box and the three mouse-built disks; the Panopticon's menus; the lawn (sleep / wake with a
   paused game).
-- The Tempest Zone: the lightsynths' controls on X, T3K / T4K played, the Vita's TxK.
+- The Tempest Zone: the lightsynths' controls on X, T3K / T4K played, the Vita's TxK. NEW 2026-12-19 (not walked,
+  not heard): dry ice, beams that light the fog; the panel's MUSIC tab (the music box: every game's music read
+  live, as albums; "The PC's sound") and THE ROOM's Dry ice / Lasers / Spotlights switches. The same panel now in
+  the VLM-2 tunnel (X: THE VLM / VLM-2 / THE ROOM / MUSIC; VLM-2 still its look) and the void (X: NEON's presets /
+  MUSIC) - synth_desk.gd; not walked. Next: Space Giraffe / Revolution (xWMA), musicbox.exe in the package, the
+  Zone's own desk moved onto synth_desk.gd / music_player.gd (it keeps its older copy of the same steps).
 - Space Giraffe played (a real pad plugged in), sitting in the armchair, the iPad (RB, the pocket, its games).
 - Revolution played, and leaving its hall (Explorer no longer over the museum); Goat Up with Revolution both running.
 - THE KEYBOARD STAYS IN THE MUSEUM (2026-12-18, src/exhibit_front.h, every helper): Space Giraffe and Revolution

@@ -2623,11 +2623,23 @@ func _look(d: int, delta: float) -> void:
 
 # The lightsynths' panel (room4.gd synth, zone_panel.gd): the visitor stands still and looks round (the right stick,
 # the mouse); the rest of the pad and the keys are the panel's, the left stick the lightsynth's. B (Backspace): done.
-func _synth_pad(d: int, delta: float) -> void:
-	if not room4.panel.step(d):
-		room4.synth_end()
+func _synth_pad(d: int, delta: float, host: Node) -> void:
+	if not host.panel.step(d):
+		host.synth_end()
 		return
 	_look(d, delta)
+
+
+# The rooms with a lightsynth panel (zone_panel.gd): the Tempest Zone (its own desk), the VLM-2 tunnel's and the
+# void's (synth_desk.gd). X where one can open opens it; while one is on, the pad is its.
+func _synth_hosts() -> Array:
+	return [room4, room5.desk, room6.desk]
+
+
+func _synth_host() -> Node:
+	for h in _synth_hosts():
+		if h != null and h.synth: return h
+	return null
 
 
 func _walk(delta: float) -> void:
@@ -2656,9 +2668,10 @@ func _walk(delta: float) -> void:
 		prompt.text = room3.prompt
 		prompt.modulate.a = 1.0
 		return
-	if play == Play.NONE and room4.synth:   # (the Tempest Zone's lightsynths: standing still, the pad theirs - room4.gd)
-		_synth_pad(d, delta)
-		prompt.text = notice if showing else room4.prompt
+	var desk := _synth_host()
+	if play == Play.NONE and desk != null:   # (a room's lightsynths: standing still, the pad theirs - room4.gd, synth_desk.gd)
+		_synth_pad(d, delta, desk)
+		prompt.text = notice if showing else desk.prompt
 		prompt.modulate.a = 1.0
 		return
 	if play == Play.NONE and room4.busy():   # (the Tempest Zone's big screen: L3 / E back to the Jaguar; R3 / Tab its views)
@@ -2791,12 +2804,11 @@ func _walk(delta: float) -> void:
 		at_screen.asked = true
 		asked_screen = at_screen
 	var x_now := _pressed("x", (d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_X)) or Input.is_key_pressed(KEY_F))
-	if x_now and room6.neon_can(player_pos):   # (the catwalk: Neon's own controls - L3 back)
-		room6.neon_begin(camera.global_position, yaw, pitch)
-		return
-	if x_now and room4.synth_can(player_pos):   # (the Tempest Zone: the lightsynths' control)
-		room4.synth_begin()
-		return
+	if x_now:   # (the Tempest Zone, the VLM-2 tunnel, the void: the lightsynths' panel)
+		for h in _synth_hosts():
+			if h != null and h.synth_can(player_pos):
+				h.synth_begin()
+				return
 	if at_screen != null and x_now and at_screen.versions.size() > 1 and asked_screen == null:   # the next version
 		at_screen.next_version()
 		if at_screen == wall_screen: _wall_changed()

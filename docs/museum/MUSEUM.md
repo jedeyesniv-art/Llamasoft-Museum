@@ -960,6 +960,75 @@ floor plan only:
 ## 7. THE TEMPEST ZONE: THE VLMS, ALL THE TEMPESTS (room4.gd, station.gd, vlm_stack.gd)
 
 ### Now
+- THE PANEL IN THE OTHER ROOMS (2026-12-19; owner: "give these controls to our other zones - the VLM2 corridor
+  should get this exact same panel but default to a VLM2 look still. The Neon Void should get this panel style to
+  edit Neon but remove VLM1 and 2 there, only Neon, and then the music options"):
+  - THE KIT: zone_panel.gd takes its tabs from its host ("vlm", "vlm2", "neon", "room", "music"); synth_desk.gd is
+    a room's whole desk (the panel, the look with SAVE / RESET in <museum's folder>\<name>.cfg, what was set and
+    not saved gone on leaving, the music); music_player.gd a playlist from the music box (the pick, else the room's
+    own tune); ONE music box (room4.box), listening to the PC for whichever room asks. main.gd: X opens the desk
+    that can open here (_synth_hosts), the pad is its while it is on. room4 is still its own desk (older copy).
+  - THE VLM-2 TUNNEL (room5.gd, vlm2_tunnel.cfg): THE VLM / VLM-2 / THE ROOM / MUSIC. As the museum has it nothing
+    changes: VLM-2, its three effects along the way, Tempest 3000's tune, VLM-2 on its whispered copy. The tab up
+    shows on the walls; an effect picked makes that lightsynth the walls' (VLM-2: "changes along the tunnel" off).
+    THE VLM here is a second vlm.exe, flat (port + 1), awake only as the walls' or with the panel up; it does not
+    say which effect is on (the head reads "..." unless auto change is off). A picked track or the PC's sound:
+    VLM-2 started again on the PC's sound (full level - livelier than its whisper), the music at full along the
+    whole tunnel. A in the tunnel (VLM-2's own pad) is as before.
+  - THE VOID (room6.gd, neon_void.cfg): NEON / MUSIC. Neon's presets as its own grid (100 here; 16 slots a bank),
+    "Change preset" by the clock (off: as Neon has it), SAVE / RESET under the grid; the music TxK's theme unless
+    picked. X is the panel now, NOT "Neon's own controls": panel up, the left stick is Neon's; hidden (X), the pad
+    but X, B and the RIGHT STICK (the museum's look) - the old mode gave Neon the right stick too. NEON'S BUILD:
+    neon_native.cpp takes command 1 (a preset) and puts the preset count in the cloud record's preset word (top
+    half; neon_cloud.gd) - rebuilt (build_trimmed.bat), copied to dist\Neon and build\lightsynth\neon.
+  - Tests: --x=warp11,vlm2_tunnel_panelN[,vlm2_tunnel_music,vlm2_tunnel_log]; warp15,neon_void_panelN[,..._music,
+    ..._log]. Seen: the panels (logs\hall2\dk_sheet.jpg), a Polybius track picked in each, the PC's sound, the
+    Zone's own panel unchanged. a pick from each grid (..._pickN: Neon and VLM-2 report the new one back). Not walked, not heard, no pad on them.
+- THE MUSIC BOX AND THE SHOW'S SWITCHES (2026-12-19; owner: "a music picker ... tracks from any game we have access
+  to ... pull music from the games live rather than dumping ahead of time ... like albums ... a distinct module ...
+  an option to mute music and listen to the PC audio"; "toggle off the dry ice, lasers and spotlights"):
+  - THE MODULE (for any room - the Neon Void, the VLM-2 corridor next): build\musicbox.exe (src/musicbox,
+    cmake/musicbox.cmake) + src/museum/music.gd (the albums, fetch() one track, listen() the PC's levels) +
+    music_menu.gd (the list a panel shows: albums, then tracks). Nothing is ripped ahead: the track chosen is read out
+    of the game then (0.3 - 0.5 s, on a worker) into one WAV in <museum's folder>\music_box (the last 3 kept, wiped
+    at the next start), played here and given to vlm.exe (--music=).
+  - WHAT IT READS (this machine: 8 albums, 133 tracks, listed in 0.25 s): Tempest 2000 (the 7 ProTracker modules as
+    they lie in the cartridge, rmodtracker), Tempest 3000 (the .nuz's 19 Ogg streams), TxK PC beta (21 Oggs), Tempest
+    4000 (38 MS-ADPCM WAVs, Win7-8 folder; our decoder), Polybius (36) and Moose Life (7): the WAVs in 001.larch -
+    THE .LARCH: every byte XORed with one 512-byte pattern, read off the archive itself (a block that comes twice
+    running and turns the first bytes into the mark ea 4b 1f 9f and the root's name "/"); then entry after entry:
+    a name (128 UTF-16 characters), five words (length / folder flag 0x80000000), the bytes. Akka Arrh (3) and
+    I, Robot (1): only their whole recordings - those games play their music from notes and instrument samples.
+  - NOT YET: Space Giraffe and Gridrunner Revolution (xWMA wave banks: need a WMA decoder), Tempest 4000's Win10
+    xWMA, the 8-bit games, The Jeff Minter Story (assets.pie), Minotaur Arcade (no long recordings in its larch).
+  - THE PANEL: a fourth tab MUSIC (albums; A opens one; A on a track plays it and the album runs on from it; left /
+    B back; Y a random track; the last row "The PC's sound": the music silent, the VLM started again without its
+    tune - it and VLM-2 hear the PC - and the light show's beat from musicbox --listen). THE ROOM tab: Dry ice,
+    Lasers, Spotlights, each On / Off (eased). All of it in the room's look (look.album / track / music / ice /
+    lasers / beams): SAVE keeps it, leaving the Zone unsaved drops it, RESET is the Zone's own tunes again.
+  - THE ZONE'S OWN TUNES are still the files in Museum\audio\t2k; without them (a release) the playlist is the
+    cartridge's modules through the music box. OPEN: musicbox.exe into the museum edition's package; the tunes'
+    names (the modules' own: Wierd, Temp20, Floaty, Reggadelia, Tune4, Temp16, Thrash5; Polybius' file names).
+  - Tests: --x=warp9,panel3[,panelalbum] / panel2 / simple (the show bare) / musicgo (T4K at 420, Polybius 720, the
+    PC 1020, T2K 1320; "music:" lines). Seen: track changes ~1 s after the pick, the VLM on the new tune, the PC mode
+    counting beats off the PC's sound. Not heard by anyone yet; no pad on it yet. logs\hall2\mu_sheet.jpg.
+- DRY ICE, AND LIGHT IN THE FOG (2026-12-19; owner: "this rave could use some dry ice. Can the lightsynths and
+  lasers and spotlights actually light the fog?"; zone_rave.gd):
+  - THE BEAMS ARE REAL LAMPS: each of the ten has a narrow spot down its own line (2.4 degrees, no shadows, this
+    zone's layer; BEAM_LIGHT / BEAM_FOG) - it lights the fog it crosses, glows where it comes down into the dry ice,
+    and lights the floor and the things. Its drawn cone stays (the crisp shaft). --x=nobeamlight.
+  - THE LIGHTSYNTH lit the fog already (its lamp over the dome, the picture's colour): the dry ice takes it across
+    the whole plain. VLM-2 on the dome has no lamp of its own (as before).
+  - THE LASERS cannot be lamps (a ray is far thinner than the renderer's fog cells): their light in the air is
+    drawn - each ribbon nine times the ray's width, the ray its core, round it a glow that follows the zone's
+    drifting fog noise, so smoke streams through each ray (zone_laser.gdshader).
+  - THE DRY ICE: the fog volume's new low layer (zone_mist.gdshader carpet, DRY_ICE) - what the lamps glow in - and
+    two lit sheets of rolling cloud 12 and 40 cm over the plain (zone_ice.gdshader: billows with clear lanes, soft
+    against whatever stands in them, gone within 3 m of the eye and past 110 m). It follows the show's level
+    (none while a game is played). --x=nodryice.
+  - THE COST (1080p window): 3.0-3.3 ms GPU before; now 4.1 across the plain, 5.1-5.2 looking down / at the Jaguar
+    (the two sheets are ~1.5 ms). Tests: logs\hall2 tz0_ (before), tz4_mid, tz4_down, tz4_jag. Seen in stills only:
+    how it rolls and pulses with the tune is for the owner's walk.
 - Up 40 steps from the bedroom's other door: a dark plain under a dome of the VLM in depth (vlm.exe --exhibit-depth,
   vlm_stack.gd), mirrored in the floor, fog; Tempest 2000's own tunes (Museum\audio\t2k) on the stairs.
 - TEMPEST 2000 at the Jaguar (CRT, Original); A plays the Remaster on the floating sign (views on R3). The round table:

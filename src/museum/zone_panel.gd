@@ -2,13 +2,17 @@ extends Control
 # THE TEMPEST ZONE'S LIGHTSYNTH PANEL (owner 2026-12-18: "a small GUI when we access it with clean and functional
 # design. This should allow us to access all areas of the VLMs. We should also have a setting to return the room to
 # default, or to save and use our settings. The GUI should be able to be hidden and shown again inside the VLM mode
-# without leaving it."). X on the plain opens the mode (room4.gd synth) with this card at the bottom left:
+# without leaving it."). X on the plain opens the mode (host.gd synth) with this card at the bottom left:
 #   THE VLM     every effect at a touch (its ten banks of nine, the hidden Jaguar bank the tenth), auto change (off, a
 #               timer, with the music), what auto change picks, the music's level into it
 #   VLM-2       every effect (its numbers in rows of ten), auto change (off, its own with the music, a timer), beat
 #               detection
-#   THE ROOM    the dome's brightness, the light show (zone_rave.gd), SAVE (the room opens like this from now on:
-#               <museum's folder>\tempest_zone.cfg), RESET (the museum's own look again)
+#   THE ROOM    the dome's brightness, the light show (zone_rave.gd) and its dry ice, lasers and spotlights each on
+#               or off, SAVE (the room opens like this from now on: <museum's folder>\tempest_zone.cfg), RESET (the
+#               museum's own look again)
+#   MUSIC       (owner 2026-12-19) every game's music as albums, then an album's tracks (music.gd / music_menu.gd:
+#               read out of the games live) - A plays it here and the lightsynths follow it; the last row: the music
+#               silent, the lightsynths and the show on THE PC'S OWN SOUND. Left / B: back out of an album.
 # LB / RB the tabs (the dome shows that lightsynth while its tab is up), the d-pad moves, A chooses, Y an effect at
 # random, the LEFT STICK PLAYS the lightsynth all the while, the right stick looks round; X hides the card and shows
 # it again (hidden: the d-pad steps the effects as the lightsynth's own pad does); B is done.
@@ -17,7 +21,10 @@ extends Control
 # the room's until the visitor leaves the Zone - unless saved.
 
 const Ui := preload("res://ui.gd")
-const TABS := ["THE VLM", "VLM-2", "THE ROOM"]
+const MusicMenu := preload("res://music_menu.gd")
+const TAB_NAMES := {"vlm": "THE VLM", "vlm2": "VLM-2", "neon": "NEON", "room": "THE ROOM", "music": "MUSIC"}
+const WHICH := {"vlm": 0, "vlm2": 1, "neon": 2}   # (a lightsynth's tab: its number for the host)
+const LIST_ROW := 30.0              # the music list: a row's height (x the panel's unit)
 # (src/lightsynth/vlm_fx.cpp kNames: the collection's own names for the VLM's effects)
 const VLM_NAMES := [
 	["Pink Star Mandala", "Blue Flower Wheel", "Jewelled Kaleidoscope", "Violet Starburst", "Cyan Diamond Rings", "Golden Lattice", "Orange Bloom", "Green Fireflies", "Ember Pentagram"],
@@ -33,9 +40,10 @@ const VLM_NAMES := [
 ]
 const HINT_SECONDS := 5.0
 
-var room4: Node
+var host: Node                      # the room's desk: room4.gd (the Tempest Zone, its own), or a synth_desk.gd
+var kinds: Array = []               # the tabs, as the host names them: "vlm", "vlm2", "neon", "room", "music"
 var main: Node
-var on := false                     # the mode is on (room4.synth)
+var on := false                     # the mode is on (host.synth)
 var shown := true                   # the card is on screen
 var ease_k := 0.0
 var tab := 0
@@ -48,14 +56,19 @@ var note := ""
 var note_t := 0.0
 var _held := {}
 var _next := {}
+var menu: RefCounted                # the MUSIC tab's list (music_menu.gd)
 
 
-func setup(room4_: Node) -> void:
-	room4 = room4_
-	main = room4.main
+func setup(host_: Node) -> void:
+	host = host_
+	kinds = host.panel_tabs()
+	main = host.main
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
+	menu = MusicMenu.new()
+	menu.box = host.box
+	menu.extras = [["pc", "The PC's sound  (no music here)"]]
 
 
 func open(first_tab: int) -> void:
@@ -72,10 +85,21 @@ func close() -> void:
 
 # ------------------------------------------------------------------------------------------------- the rows
 
+func _kind() -> String:
+	return kinds[tab] if tab >= 0 and tab < kinds.size() else ""
+
+
+func _is_synth() -> bool:          # a lightsynth's tab: a grid of its effects, then its settings
+	return WHICH.has(_kind())
+
+
 # The settings under the grid: [key, its name, the values, their names] or ["!save" / "!reset", its words].
 func _rows() -> Array:
-	var look: Dictionary = room4.look
-	if tab == 0:
+	var look: Dictionary = host.look
+	var kind := _kind()
+	var foot := [] if kinds.has("room") else [["!save", "Save this as the room's look"], ["!reset", "Reset the room to its default"]]
+	if kind == "neon": return host.tab_rows("neon") + foot
+	if kind == "vlm":
 		var r := [["vlm_auto", "Auto change", [0, 15, 30, 60, 120, 9999], ["Off", "Every 15 s", "Every 30 s", "Every minute", "Every 2 minutes", "With the music (32 beats)"]]]
 		if int(look.vlm_auto) != 0: r.append(["vlm_order", "Auto change picks", [0, 1], ["At random", "The next one"]])
 		var gains := []
@@ -84,8 +108,8 @@ func _rows() -> Array:
 			gains.append(g)
 			gain_names.append("%.2f" % (g / 100.0))
 		r.append(["vlm_gain", "Music level into the VLM", gains, gain_names])
-		return r
-	if tab == 1:
+		return r + foot
+	if kind == "vlm2":
 		var r := [["vlm2_auto", "Auto change", [0, 1, 2], ["Off", "With the music (its own)", "On a timer"]]]
 		if int(look.vlm2_auto) == 2:
 			var secs := []
@@ -96,40 +120,46 @@ func _rows() -> Array:
 			r.append(["vlm2_seconds", "Change every", secs, sec_names])
 			r.append(["vlm2_order", "The timer picks", [0, 1], ["At random", "The next one"]])
 		r.append(["vlm2_beat", "Beat detection", [0, 1, 2], ["Off", "RAQ 1", "RAQ 2"]])
-		return r
-	var pcts := []
-	var pct_names := []
-	for p in range(40, 170, 10):
-		pcts.append(p)
-		pct_names.append("%d%%" % p)
-	return [["dome", "The dome's brightness", pcts, pct_names], ["show", "Light show", [0, 1, 2], ["Off", "Soft", "Full"]],
-		["!save", "Save this as the room's look"], ["!reset", "Reset the room to its default"]]
+		return r + foot
+	if kind == "music": return []
+	return host.tab_rows("room") + [["!save", "Save this as the room's look"], ["!reset", "Reset the room to its default"]]
 
 
 func _grid() -> Vector2i:      # columns, rows (0, 0: no grid)
-	if tab == 0: return Vector2i(9, 10)
-	if tab == 1: return Vector2i(10, int(ceil(room4.vlm2_count / 10.0))) if room4.vlm2_count > 0 else Vector2i(10, 0)
+	match _kind():
+		"vlm": return Vector2i(9, 10)
+		"vlm2": return Vector2i(10, int(ceil(host.vlm2_count / 10.0))) if host.vlm2_count > 0 else Vector2i(10, 0)
+		"neon": return Vector2i(16, int(ceil(host.neon_count / 16.0))) if host.neon_count > 0 else Vector2i(16, 0)   # (Neon's own grid: 16 slots a bank)
 	return Vector2i.ZERO
 
 
 func _cells() -> int:
-	return 90 if tab == 0 else int(room4.vlm2_count) if tab == 1 else 0
+	match _kind():
+		"vlm": return 90
+		"vlm2": return int(host.vlm2_count)
+		"neon": return int(host.neon_count)
+	return 0
 
 
 func _now() -> int:            # the effect on now, as a cell (-1: not known yet)
-	return room4.vlm_now() if tab == 0 else room4.vlm2_now() if tab == 1 else -1
+	match _kind():
+		"vlm": return host.vlm_now()
+		"vlm2": return host.vlm2_now()
+		"neon": return host.neon_now()
+	return -1
 
 
 func _cell_name(c: int) -> String:
 	if c < 0: return "..."
-	if tab == 0: return "%d-%d   %s" % [c / 9 + 1, c % 9 + 1, VLM_NAMES[c / 9][c % 9]]
+	if _kind() == "vlm": return "%d-%d   %s" % [c / 9 + 1, c % 9 + 1, VLM_NAMES[c / 9][c % 9]]
+	if _kind() == "neon": return "Preset %d   bank %d, slot %d" % [c + 1, c / 16 + 1, c % 16 + 1]
 	return "Effect %d" % c
 
 
 func _go_tab(t: int) -> void:
-	tab = posmod(t, TABS.size())
+	tab = posmod(t, kinds.size())
 	var g := _grid()
-	row = 1 if tab < 2 and g.y == 0 else 0   # (no grid yet - VLM-2 starting: the first setting)
+	row = 1 if _is_synth() and g.y == 0 else 0   # (no grid yet - VLM-2 starting: the first setting)
 	var c := _now()
 	if g.x > 0 and c >= 0:
 		gx = c % g.x
@@ -137,7 +167,19 @@ func _go_tab(t: int) -> void:
 	else:
 		gx = 0
 		gy = 0
-	room4.synth_show(tab)
+	if _kind() == "music":
+		var playing: Array = host.music_now()
+		if int(host.look.music) == 0: menu.show_track(playing[0], int(playing[1]))
+	host.synth_show(int(WHICH.get(_kind(), 9)))
+
+
+# The card hidden, LB / RB: the next lightsynth's tab (none other: nothing).
+func _next_synth(step_: int) -> void:
+	for k in range(1, kinds.size()):
+		var t := posmod(tab + step_ * k, kinds.size())
+		if WHICH.has(kinds[t]):
+			_go_tab(t)
+			return
 
 
 func _say(text: String) -> void:
@@ -167,12 +209,18 @@ func step(d: int) -> bool:
 	pad = d
 	var jb := func(b: int) -> bool: return d >= 0 and Input.is_joy_button_pressed(d, b)
 	var key := func(k: int) -> bool: return Input.is_key_pressed(k)
-	if _hit("b", jb.call(JOY_BUTTON_B) or key.call(KEY_BACKSPACE)): return false
+	if _hit("b", jb.call(JOY_BUTTON_B) or key.call(KEY_BACKSPACE)):
+		if not (shown and _kind() == "music" and menu.back()): return false   # (in an album: back to the albums first)
 	if _hit("x", jb.call(JOY_BUTTON_X) or key.call(KEY_F)):
 		shown = not shown
 		hint_t = HINT_SECONDS
-	if _hit("lb", jb.call(JOY_BUTTON_LEFT_SHOULDER) or key.call(KEY_PAGEUP)): _go_tab(tab - 1 if shown else (tab + 1) % 2)
-	if _hit("rb", jb.call(JOY_BUTTON_RIGHT_SHOULDER) or key.call(KEY_PAGEDOWN)): _go_tab(tab + 1 if shown else (tab + 1) % 2)
+	var whole: bool = "full_pad" in host and host.full_pad and not shown   # (Neon, the card hidden: the whole pad is its)
+	if _hit("lb", jb.call(JOY_BUTTON_LEFT_SHOULDER) or key.call(KEY_PAGEUP)) and not whole:
+		if shown: _go_tab(tab - 1)
+		else: _next_synth(-1)
+	if _hit("rb", jb.call(JOY_BUTTON_RIGHT_SHOULDER) or key.call(KEY_PAGEDOWN)) and not whole:
+		if shown: _go_tab(tab + 1)
+		else: _next_synth(1)
 	var up: bool = jb.call(JOY_BUTTON_DPAD_UP) or key.call(KEY_UP)
 	var down: bool = jb.call(JOY_BUTTON_DPAD_DOWN) or key.call(KEY_DOWN)
 	var left: bool = jb.call(JOY_BUTTON_DPAD_LEFT) or key.call(KEY_LEFT)
@@ -197,13 +245,24 @@ func step(d: int) -> bool:
 		for b in [[up, JOY_BUTTON_DPAD_UP], [down, JOY_BUTTON_DPAD_DOWN], [left, JOY_BUTTON_DPAD_LEFT], [right, JOY_BUTTON_DPAD_RIGHT], [y, JOY_BUTTON_Y]]:
 			if b[0]: buttons |= 1 << int(b[1])
 		for n in ["up", "down", "left", "right", "a", "y"]: _held[n] = true   # (shown again with one held: no step from it)
-	room4.synth_pad = [buttons, [int(stick.x * 32767.0), int(stick.y * 32767.0), 0, 0, 0, 0]]
+		if whole and d >= 0:   # (every button but X, B, Back, Start and the sticks' clicks; the triggers too)
+			for b in [JOY_BUTTON_A, JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
+				if Input.is_joy_button_pressed(d, b): buttons |= 1 << b
+			host.synth_pad = [buttons, [int(stick.x * 32767.0), int(stick.y * 32767.0), 0, 0,
+				int(Input.get_joy_axis(d, JOY_AXIS_TRIGGER_LEFT) * 32767.0), int(Input.get_joy_axis(d, JOY_AXIS_TRIGGER_RIGHT) * 32767.0)]]
+			return true
+	host.synth_pad = [buttons, [int(stick.x * 32767.0), int(stick.y * 32767.0), 0, 0, 0, 0]]
 	return true
 
 
 # The d-pad: in the grid from cell to cell (off its top: nothing; off its foot: to the settings); in the settings up
 # and down the rows, left and right a setting's value.
 func move(dx: int, dy: int) -> void:
+	if _kind() == "music":   # (the music list: up and down it, left out of an album, right into one)
+		if dy != 0: menu.move(dy)
+		elif dx < 0: menu.back()
+		elif menu.at_album < 0: _music_choose()
+		return
 	var g := _grid()
 	var rows := _rows()
 	var has_grid := g.x > 0 and g.y > 0
@@ -218,46 +277,61 @@ func move(dx: int, dy: int) -> void:
 			if ny * g.x + gx >= _cells(): gx = _cells() - 1 - ny * g.x   # (the last row, short)
 			gy = ny
 		return
-	var i := row - 1 if tab < 2 else row
+	var i := row - 1 if _is_synth() else row
 	if dy != 0:
 		var ni := i + dy
 		if ni < 0:
 			if has_grid: row = 0
 			return
 		if ni >= rows.size(): return
-		row = ni + (1 if tab < 2 else 0)
+		row = ni + (1 if _is_synth() else 0)
 		return
 	if dx != 0 and i >= 0 and i < rows.size() and not (rows[i][0] as String).begins_with("!"):
 		var r: Array = rows[i]
 		var values: Array = r[2]
-		var at := values.find(int(room4.look[r[0]]))
+		var at := values.find(int(host.look[r[0]]))
 		if at < 0: at = 0
 		var to := clampi(at + dx, 0, values.size() - 1)
-		if to != at: room4.look_set(r[0], values[to])
+		if to != at: host.look_set(r[0], values[to])
 
 
 # A: the grid's cell becomes the effect; SAVE and RESET do what they say.
 func choose() -> void:
+	if _kind() == "music":
+		_music_choose()
+		return
 	var g := _grid()
 	if row == 0 and g.x > 0 and g.y > 0:
 		var c := gy * g.x + gx
-		if c < _cells(): room4.pick(tab, c)
+		if c < _cells(): host.pick(int(WHICH[_kind()]), c)
 		return
 	var rows := _rows()
-	var i := row - 1 if tab < 2 else row
+	var i := row - 1 if _is_synth() else row
 	if i < 0 or i >= rows.size(): return
 	match rows[i][0]:
 		"!save":
-			room4.look_save()
+			host.look_save()
 			_say("Saved: the room opens like this from now on")
 		"!reset":
-			room4.look_reset()
+			host.look_reset()
 			_say("The room is the museum's own again")
 		_: move(1, 0)
 
 
+func _music_choose() -> void:
+	var c: Array = menu.choose()
+	if c.size() == 2: host.music_pick(c[0], int(c[1]))
+	elif c.size() == 1 and c[0] == "pc":
+		host.music_pc()
+		_say("The lightsynths follow whatever the PC plays")
+
+
 func random() -> void:
-	room4.synth_random()
+	if _kind() == "music":
+		host.music_random()
+		var playing: Array = [str(host.look.album), int(host.look.track)]
+		menu.show_track(playing[0], playing[1])
+	else: host.synth_random()
 
 
 # ------------------------------------------------------------------------------------------------- drawn
@@ -295,7 +369,9 @@ func _draw() -> void:
 	var cell_h := minf(24.0 * u, 250.0 * u / maxf(1.0, g.y))
 	var grid_h := (cell_h * maxi(g.y, 1) + 22.0 * u) if has_grid else 0.0
 	var row_h := 36.0 * u
-	var h := 62.0 * u + 52.0 * u + grid_h + rows.size() * row_h + 64.0 * u
+	var kind := _kind()
+	var list_h := (MusicMenu.SHOWN * LIST_ROW * u + 8.0 * u) if kind == "music" else 0.0
+	var h := 62.0 * u + 52.0 * u + grid_h + list_h + rows.size() * row_h + 64.0 * u
 	var x0 := 40.0 * u - (1.0 - e) * 36.0 * u
 	var y0 := view.y - h - 44.0 * u
 	var card := StyleBoxFlat.new()
@@ -307,11 +383,12 @@ func _draw() -> void:
 	# the tabs
 	var tx := x0 + inset
 	var ty := y0 + 40.0 * u
-	for i in TABS.size():
+	for i in kinds.size():
 		var f := Ui.weight(650 if i == tab else 450)
 		var fs := int(15.0 * u)
-		var tw := f.get_string_size(TABS[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		draw_string(f, Vector2(tx, ty), TABS[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, white if i == tab else faint)
+		var tname: String = TAB_NAMES.get(kinds[i], "")
+		var tw := f.get_string_size(tname, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		draw_string(f, Vector2(tx, ty), tname, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, white if i == tab else faint)
 		if i == tab: draw_rect(Rect2(tx, ty + 8.0 * u, tw, 2.0 * u), accent)
 		tx += tw + 30.0 * u
 	if pad >= 0:
@@ -322,15 +399,20 @@ func _draw() -> void:
 	# the head: what is on now; beside it, what A would choose
 	var hy := y0 + 62.0 * u + 30.0 * u
 	var now := _now()
-	if tab == 2:
-		draw_string(Ui.weight(300), Vector2(x0 + inset, hy), "The room", HORIZONTAL_ALIGNMENT_LEFT, -1, int(28.0 * u), white)
+	if kind == "room":
+		draw_string(Ui.weight(300), Vector2(x0 + inset, hy), host.room_title, HORIZONTAL_ALIGNMENT_LEFT, -1, int(28.0 * u), white)
 		var state := "the museum's own look"
-		if room4.look_dirty(): state = "changed - not saved"
-		elif room4.look_is_saved: state = "your look, saved"
+		if host.look_dirty(): state = "changed - not saved"
+		elif host.look_is_saved: state = "your look, saved"
 		var sw := Ui.weight(450).get_string_size(state, HORIZONTAL_ALIGNMENT_LEFT, -1, int(15.0 * u)).x
-		draw_string(Ui.weight(450), Vector2(x0 + w - inset - sw, hy - 3.0 * u), state, HORIZONTAL_ALIGNMENT_LEFT, -1, int(15.0 * u), accent if room4.look_dirty() else dim)
+		draw_string(Ui.weight(450), Vector2(x0 + w - inset - sw, hy - 3.0 * u), state, HORIZONTAL_ALIGNMENT_LEFT, -1, int(15.0 * u), accent if host.look_dirty() else dim)
+	elif kind == "music":
+		var names: Array = host.music_title()
+		var aw := Ui.weight(450).get_string_size(names[0], HORIZONTAL_ALIGNMENT_LEFT, -1, int(15.0 * u)).x
+		draw_string(Ui.weight(300), Vector2(x0 + inset, hy), names[1], HORIZONTAL_ALIGNMENT_LEFT, w - inset * 2.0 - aw - 16.0 * u, int(26.0 * u), white)
+		draw_string(Ui.weight(450), Vector2(x0 + w - inset - aw, hy - 3.0 * u), names[0], HORIZONTAL_ALIGNMENT_LEFT, -1, int(15.0 * u), dim)
 	else:
-		draw_string(Ui.weight(300), Vector2(x0 + inset, hy), _cell_name(now) if (tab == 0 or room4.vlm2_count > 0) else "VLM-2 is starting...", HORIZONTAL_ALIGNMENT_LEFT, w - inset * 2.0, int(28.0 * u), white)
+		draw_string(Ui.weight(300), Vector2(x0 + inset, hy), _cell_name(now) if (kind == "vlm" or _cells() > 0) else "%s is starting..." % ("Neon" if kind == "neon" else "VLM-2"), HORIZONTAL_ALIGNMENT_LEFT, w - inset * 2.0, int(28.0 * u), white)
 	var y := y0 + 62.0 * u + 52.0 * u
 	# the grid: every effect a cell - the one on filled, the cursor ringed
 	if has_grid and g.y > 0:
@@ -338,7 +420,7 @@ func _draw() -> void:
 		var cw := (w - inset * 2.0 - label_w) / g.x
 		var gx0 := x0 + inset + label_w
 		for cy in g.y:
-			var lab := str(cy + 1) if tab == 0 else str(cy * 10)
+			var lab := str(cy * 10) if kind == "vlm2" else str(cy + 1)
 			draw_string(Ui.weight(450), Vector2(x0 + inset, y + cy * cell_h + cell_h * 0.72), lab, HORIZONTAL_ALIGNMENT_LEFT, -1, int(minf(12.0 * u, cell_h * 0.62)), faint)
 			for cx in g.x:
 				var c := cy * g.x + cx
@@ -359,10 +441,15 @@ func _draw() -> void:
 			if pad >= 0: hx += Ui.glyph(self, Vector2(hx, y + 9.0 * u), 13.0 * u, "a", ps, dim) + 8.0 * u
 			draw_string(Ui.weight(450), Vector2(hx, y + 13.5 * u), _cell_name(c_at), HORIZONTAL_ALIGNMENT_LEFT, -1, int(13.0 * u), dim)
 		y += 18.0 * u
+	# the music: albums, then an album's tracks
+	if kind == "music":
+		var playing: Array = host.music_now()
+		menu.draw(self, Rect2(x0 + inset, y, w - inset * 2.0 - 16.0 * u, MusicMenu.SHOWN * LIST_ROW * u), u, e, playing[0], int(playing[1]), "pc" if int(host.look.music) == 1 else "")
+		y += list_h
 	# the settings
 	for i in rows.size():
 		var r: Array = rows[i]
-		var sel := (row - 1 if tab < 2 else row) == i and not (tab < 2 and row == 0 and g.y > 0)
+		var sel := (row - 1 if _is_synth() else row) == i and not (_is_synth() and row == 0 and g.y > 0)
 		var f := Ui.weight(600 if sel else 420)
 		var fs := int(17.0 * u)
 		var by := y + i * row_h + 24.0 * u
@@ -372,8 +459,8 @@ func _draw() -> void:
 			if sel and pad >= 0: Ui.glyph(self, Vector2(x0 + w - inset - 22.0 * u, by - 6.0 * u), 16.0 * u, "a", ps, dim)
 			continue
 		var values: Array = r[2]
-		var at := values.find(int(room4.look[r[0]]))
-		var name: String = r[3][at] if at >= 0 else str(room4.look[r[0]])
+		var at := values.find(int(host.look[r[0]]))
+		var name: String = r[3][at] if at >= 0 else str(host.look[r[0]])
 		var vw := f.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var right := x0 + w - inset - (16.0 * u if sel else 0.0)
 		draw_string(f, Vector2(right - vw, by), name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, white if sel else dim)
@@ -388,6 +475,9 @@ func _draw() -> void:
 	if note_t > 0.0:
 		draw_string(Ui.weight(500), Vector2(x0 + inset, fy + 5.0 * u), note, HORIZONTAL_ALIGNMENT_LEFT, -1, int(15.0 * u), Color(accent, e * minf(1.0, note_t)))
 	elif pad >= 0:
-		Ui.hints(self, Vector2(x0 + inset, fy), 13.5 * u, ["a", "Choose", "y", "Random", "stick", "Play it", "x", "Hide", "b", "Done"], ps, dim)
+		var back := "Albums" if kind == "music" and menu.at_album >= 0 else "Done"
+		Ui.hints(self, Vector2(x0 + inset, fy), 13.5 * u, ["a", "Play" if kind == "music" and menu.at_album >= 0 else "Choose", "y", "Random", "stick", "Play it", "x", "Hide", "b", back], ps, dim)
 	else:
-		draw_string(Ui.weight(450), Vector2(x0 + inset, fy + 5.0 * u), "Enter: choose    R: random    WASD: play it    F: hide    Backspace: done", HORIZONTAL_ALIGNMENT_LEFT, -1, int(13.5 * u), dim)
+		var keys := "Enter: choose    R: random    WASD: play it    F: hide    Backspace: done"
+		if kind == "music": keys = "Enter: play    Left: albums    R: random    F: hide    Backspace: back" if menu.at_album >= 0 else "Enter: open    R: random    F: hide    Backspace: done"
+		draw_string(Ui.weight(450), Vector2(x0 + inset, fy + 5.0 * u), keys, HORIZONTAL_ALIGNMENT_LEFT, -1, int(13.5 * u), dim)

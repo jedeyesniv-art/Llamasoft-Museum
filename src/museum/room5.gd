@@ -19,6 +19,7 @@
 extends Node3D
 
 const Exhibit := preload("res://exhibit.gd")
+const SynthDesk := preload("res://synth_desk.gd")
 const Geom := preload("res://geom.gd")
 const Look := preload("res://look.gd")
 const LAYER := 16                    # render layer 5, as a mask
@@ -40,6 +41,15 @@ const ISLAND := 8.0                  # THE VOID's landing beyond the tunnel's do
 const EFFECTS := [51, 23, 77]
 const BLEND := 2.0                   # seconds: the walls from the last stretch's effect to this one's
 const T3K_TRACK := 1                 # Museum\audio\t3k\trackNN.ogg: the tunnel's tune
+# THE TUNNEL'S DESK (owner 2026-12-19: "the VLM2 corridor should get this exact same panel but default to a VLM2 look
+# still"; synth_desk.gd, X in the tunnel): the Zone's panel - THE VLM, VLM-2, THE ROOM, MUSIC. As the museum has it
+# the walls are VLM-2's, its three effects changing along the way (tour), the tune Tempest 3000's. walls: 1 VLM-2,
+# 0 the VLM (a second program, flat, on only while it is the walls' or the panel is up); an effect picked on a
+# lightsynth's tab makes it the walls' (VLM-2: the tour off - that one effect all the way); the tab that is up
+# shows on the walls meanwhile. A track picked (or the PC's sound): VLM-2 hears the PC, not its whispered copy.
+const DEFAULT_LOOK := {"vlm_effect": -1, "vlm_auto": 30, "vlm_order": 0, "vlm_gain": 100, "vlm2_effect": -1,
+	"vlm2_auto": 0, "vlm2_seconds": 60, "vlm2_order": 0, "vlm2_beat": 2, "walls": 1, "tour": 1,
+	"music": 0, "album": "", "track": 0}
 
 var main: Node
 var room4: Node
@@ -63,6 +73,12 @@ var floor_mat: ShaderMaterial          # (the floor: a mirror of the walls - the
 var tube_lamps: Array[OmniLight3D] = []
 var music: AudioStreamPlayer
 var stand_at := Vector3.ZERO
+var desk: Node                       # synth_desk.gd: the panel, the look, the music
+var vlm: Exhibit                     # the VLM, flat, for the walls
+var shown := 1                       # on the walls now: 0 the VLM, 1 VLM-2
+var quiet := ""                      # VLM-2's whispered copy of the tunnel's own tune
+var vlm2_ear := "own"                # what VLM-2 listens to: "own" (that copy), "pc"
+var vlm_ear := ""                    # ... and the VLM: a track's file, "pc"
 var vlm_played := false              # the tunnel's VLM2 played: the pad is its (the owner finding the setting)
 var vlm_pose := []                   # ... the view held where it was
 var vlm_effect := -1                 # ... its effect, as it says (its state)
@@ -97,19 +113,32 @@ func setup(main_: Node, room4_: Node, ud: String, port: int) -> void:
 	vlm2.program = "lightsynth/vlm2.exe"
 	# (auto change off, this run only: VLM2's own "with the music" picks its next effect from 0 up to the music's
 	# level - the tunnel's whisper is ~0, so every pick was effect 0: owner 2026-12-16, "it keeps resetting to 0")
-	vlm2.program_args = PackedStringArray(["--effect=%d" % EFFECTS[0], "--winsize=640x480", "--set=auto_change=off"])
-	var quiet := root.path_join("Museum/audio/t3k/track%02d_vlm.wav" % T3K_TRACK)
-	if FileAccess.file_exists(quiet): vlm2.program_args.append_array(["--music=" + quiet, "--music-loop"])
-	vlm2.asleep = true
+	quiet = root.path_join("Museum/audio/t3k/track%02d_vlm.wav" % T3K_TRACK)
+	desk = SynthDesk.new()
+	add_child(desk)
+	desk.setup(main, room4.box, "vlm2_tunnel", ud, ["vlm", "vlm2", "room", "music"], DEFAULT_LOOK)
+	desk.room_title = "The tunnel"
+	desk.rows = {"room": [["walls", "On the walls", [1, 0], ["VLM-2", "The VLM"]],
+		["tour", "VLM-2 changes along the tunnel", [0, 1], ["Off", "On"]]]}
+	desk.own_name = ["Tempest 3000", "Track %d" % T3K_TRACK]
+	desk.can = func(_p: Vector3) -> bool: return near_walls and not vlm_played
+	desk.on_set = _look_set
+	desk.on_pick = _pick
+	desk.now_of = _now_of
+	desk.on_random = _random
+	desk.on_reset = _tell_all
+	desk.player.up = 0.4
+	desk.player.down = 0.4
 	var tune := root.path_join("Museum/audio/t3k/track%02d.ogg" % T3K_TRACK)
-	if FileAccess.file_exists(tune):
-		var st := AudioStreamOggVorbis.load_from_file(tune)
-		if st != null:
-			st.loop = true
-			music = AudioStreamPlayer.new()
-			music.stream = st
-			music.volume_db = -80.0
-			add_child(music)
+	if FileAccess.file_exists(tune): desk.player.own = [tune] as Array[String]
+	shown = int(desk.look.walls)
+	vlm2_ear = "own" if _own_ear() else "pc"
+	vlm2.program_args = _vlm2_args()
+	vlm2.asleep = true
+	vlm = Exhibit.new("vlm", port + 1, ud.path_join("room5_vlm"))
+	vlm.program = "lightsynth/vlm.exe"
+	vlm.program_args = _vlm_args()
+	vlm.asleep = true
 	visible = false
 	_build()
 
@@ -403,11 +432,31 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 	visible = zone == TUBE or zone == 3 or zone == 7   # (3: the Tempest Zone - the stairs' top; 7: the void - its door looks back)
 	# VLM2: on while the tunnel's part is (or fading out) - off soon after the visitor is out in the void
 	var tube_on: bool = zone == TUBE or fade > 0.0
-	if tube_on:
+	# the desk: the look, the music (in along the tunnel), the panel
+	var level := 0.0
+	if zone == TUBE and p.y < 1.2: level = lerpf(0.05, 1.0, smoothstep(tx0, tx0 + TUBE_L * 0.8, p.x))
+	if level > 0.0 and str(desk.look.album) != "": level = 1.0   # (a track the visitor picked: heard at once, not only at the far end)
+	if desk.update(delta, zone == TUBE, level * fade): _tell_all()
+	music = desk.player.player
+	_ears()
+	var w: int = desk.synth_sel if desk.synth and desk.synth_sel < 2 else int(desk.look.walls)
+	if w != shown: _swap(w)
+	var cur: Exhibit = vlm if shown == 0 else vlm2
+	var vlm2_on: bool = tube_on and (shown == 1 or desk.synth)
+	var vlm_on: bool = tube_on and (shown == 0 or desk.synth)
+	if vlm2_on:
 		if vlm2.asleep: vlm2.wake()
 	elif not vlm2.asleep:
 		vlm2.sleep()
 		vlm_played = false
+	if vlm_on:
+		if vlm.asleep: vlm.wake()
+	elif not vlm.asleep: vlm.sleep()
+	if not vlm.asleep:
+		var mine: bool = desk.synth and shown == 0
+		vlm.poll()
+		vlm.send_tick(int(desk.synth_pad[0]) if mine else 0, desk.synth_pad[1] if mine else [0, 0, 0, 0, 0, 0], mine, hz_)
+		vlm.take(mine)
 	var buttons: int = pad[0]
 	if main.tries.has("vlmstep") and vlm_played and frames >= 400 and frames % 60 < 6: buttons |= 1 << 14   # (tests: D-pad right every half second)
 	if main.tries.has("vlmstep") and frames >= 400 and frames % 60 == 30: print("vlmstep: frame %d effect %d" % [frames, vlm_effect])
@@ -415,35 +464,29 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 	if not vlm2.asleep:
 		vlm2.poll()
 		_stretch(p)
-		vlm2.send_tick(buttons if vlm_played else 0, pad[1] if vlm_played else [0, 0, 0, 0, 0, 0], vlm_played, hz_)
-		vlm2.take(vlm_played)
+		var mine2: bool = desk.synth and shown == 1
+		if mine2: vlm2.send_tick(int(desk.synth_pad[0]), desk.synth_pad[1], true, hz_)
+		else: vlm2.send_tick(buttons if vlm_played else 0, pad[1] if vlm_played else [0, 0, 0, 0, 0, 0], vlm_played, hz_)
+		vlm2.take(vlm_played or mine2)
 		if vlm2.state.size() >= 12 and vlm2.state.slice(0, 4).get_string_from_ascii() == "VLM2":
 			var e := vlm2.state.decode_s32(4)
 			vlm_beat = vlm2.state.decode_s32(8)
+			if vlm2.state.size() >= 16: desk.vlm2_count = vlm2.state.decode_s32(12)
 			if e != vlm_effect and vlm_played: main._say("VLM2: Effect %d" % e, 2.5)
 			vlm_effect = e
-		if vlm2.pic_w > 0: _wall_param("gain", 1.0)
-		if frames % 6 == 0 and vlm2.picture_image != null and vlm2.pic_w > 0: _tint()
+	if not cur.asleep:
+		if cur.pic_w > 0: _wall_param("gain", 1.0)
+		if frames % 6 == 0 and cur.picture_image != null and cur.pic_w > 0: _tint()
 	blend = move_toward(blend, 1.0, delta / BLEND)
 	_wall_param("blend", smoothstep(0.0, 1.0, blend))
 	for l in tube_lamps:
 		l.light_color = tint
-		l.light_energy = lerpf(l.light_energy, 0.4 + 1.6 * tint.get_luminance() if vlm2.pic_w > 0 else 0.0, minf(1.0, delta * 4.0))
-	# the tune: in along the tunnel
-	if music != null:
-		var want := 0.0
-		if zone == TUBE and p.y < 1.2: want = lerpf(0.05, 1.0, smoothstep(tx0, tx0 + TUBE_L * 0.8, p.x))
-		want *= fade
-		var now := db_to_linear(music.volume_db) if music.playing else 0.0
-		now = move_toward(now, want, delta * 0.4)
-		if want > 0.001 and not music.playing:
-			music.volume_db = -80.0
-			music.play()
-		music.volume_db = linear_to_db(maxf(now, 0.0001))
-		if want <= 0.001 and now <= 0.001 and music.playing: music.stop()
+		l.light_energy = lerpf(l.light_energy, 0.4 + 1.6 * tint.get_luminance() if cur.pic_w > 0 else 0.0, minf(1.0, delta * 4.0))
 	prompt = ""
+	desk.prompt = ""
 	if vlm_played: prompt = "VLM2: Effect %d   (beat detection: %s)      D-pad left / right: the effect -1 / +1, up / down: -10 / +10      Back (Backspace): its menu      Click the left stick (E): stop" % [vlm_effect, ["off", "RAQ 1", "RAQ 2"][clampi(vlm_beat, 0, 2)]]
-	elif near_walls: prompt = "VLM2 on the walls: Effect %d      A (E, or a click): play it" % vlm_effect
+	elif near_walls and shown == 0: prompt = "The VLM on the walls      X (F): the lightsynths and the music"
+	elif near_walls: prompt = "VLM2 on the walls: Effect %d      A (E, or a click): play it      X (F): the lightsynths and the music" % vlm_effect
 
 
 # The walls' effect by where the visitor is: into another stretch (a metre past its line, so standing on the line
@@ -451,6 +494,7 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 # Not while VLM2 is played (the owner's own choice stays).
 func _stretch(p: Vector3) -> void:
 	if vlm_played or not near_walls or vlm2.pic_w <= 0: return
+	if shown != 1 or desk.synth or int(desk.look.tour) != 1: return   # (the visitor's own choice stays)
 	var n := EFFECTS.size()
 	var s := (p.x - tx0) / (tx1 - tx0) * n
 	var want := clampi(int(s), 0, n - 1)
@@ -464,7 +508,7 @@ func _stretch(p: Vector3) -> void:
 
 # The tunnel's light: the VLM2 picture's colour, a few points of it.
 func _tint() -> void:
-	var img: Image = vlm2.picture_image
+	var img: Image = (vlm if shown == 0 else vlm2).picture_image
 	var sum := Vector3.ZERO
 	var n := 0
 	for i in 5:
@@ -498,6 +542,132 @@ func _tests() -> void:
 
 func close() -> void:
 	vlm2.close()
+	vlm.close()
+	desk.close()
+
+
+# ------------------------------------------------------------------------------------------------- the desk's side
+
+# The tunnel's own tune is on: VLM-2 hears its whispered copy, as it always did.
+func _own_ear() -> bool:
+	return str(desk.look.album) == "" and int(desk.look.music) == 0
+
+
+func _vlm2_args() -> PackedStringArray:
+	var look: Dictionary = desk.look
+	var e: int = EFFECTS[clampi(stretch, 0, EFFECTS.size() - 1)] if int(look.tour) == 1 or int(look.vlm2_effect) < 0 else int(look.vlm2_effect)
+	var a := PackedStringArray(["--effect=%d" % e, "--winsize=640x480",
+		# (auto change off as the museum has it: VLM2's own "with the music" picks its next effect from 0 up to the
+		# music's level - the tunnel's whisper is ~0, so every pick was effect 0: owner 2026-12-16)
+		"--set=auto_change=" + ["off", "music", "timer"][clampi(int(look.vlm2_auto), 0, 2)],
+		"--set=auto_seconds=%d" % int(look.vlm2_seconds),
+		"--set=auto_order=" + ("next" if int(look.vlm2_order) == 1 else "random"),
+		"--set=beat_detect=%d" % int(look.vlm2_beat)])
+	if vlm2_ear == "own" and FileAccess.file_exists(quiet): a.append_array(["--music=" + quiet, "--music-loop"])
+	return a
+
+
+func _vlm_args() -> PackedStringArray:
+	var look: Dictionary = desk.look
+	var auto := int(look.vlm_auto)
+	var a := PackedStringArray(["--winsize=640x480", "--set=show_names=0", "--set=auto_fx=" + ("beats" if auto >= 9999 else str(auto)),
+		"--set=auto_order=" + ("next" if int(look.vlm_order) == 1 else "random"),
+		"--set=music_gain=%.2f" % (int(look.vlm_gain) / 100.0)])
+	if int(look.vlm_effect) >= 0:
+		a.append("--set=fx_bank=%d" % (int(look.vlm_effect) / 9))
+		a.append("--set=fx_effect=%d" % (int(look.vlm_effect) % 9 + 1))
+	if vlm_ear != "" and vlm_ear != "pc": a.append("--music=" + vlm_ear.replace("/", "\\"))
+	return a
+
+
+# What each lightsynth listens to, kept in step with the music (each frame): started again when it changes.
+func _ears() -> void:
+	var e2 := "own" if _own_ear() else "pc"
+	if e2 != vlm2_ear:
+		vlm2_ear = e2
+		vlm2.program_args = _vlm2_args()
+		if not vlm2.asleep:
+			vlm2.sleep()
+			vlm2.wake()
+	var path: String = desk.player.path
+	var e1 := path if int(desk.look.music) == 0 and path.get_extension().to_lower() == "wav" else "pc"
+	if e1 != vlm_ear:
+		vlm_ear = e1
+		vlm.program_args = _vlm_args()
+		if not vlm.asleep:
+			vlm.sleep()
+			vlm.wake()
+
+
+# The walls over to the other lightsynth: a still of the one there now, fading to the other, live.
+func _swap(w: int) -> void:
+	var old: Exhibit = vlm if shown == 0 else vlm2
+	var new: Exhibit = vlm if w == 0 else vlm2
+	if old.picture_image != null and old.pic_w > 0:
+		_wall_param("before", ImageTexture.create_from_image(old.picture_image))
+		blend = 0.0
+	_wall_param("picture", new.picture)
+	shown = w
+
+
+func _look_set(key: String, value: int) -> void:
+	match key:
+		"vlm_auto": vlm.command(2, value)
+		"vlm_order": vlm.command(3, value)
+		"vlm_gain": vlm.command(4, value)
+		"vlm2_auto": vlm2.command(2, value)
+		"vlm2_seconds": vlm2.command(3, value)
+		"vlm2_order": vlm2.command(6, value)
+		"vlm2_beat": vlm2.command(4, value)
+		"tour":
+			if value == 1: vlm2.command(1, EFFECTS[clampi(stretch, 0, EFFECTS.size() - 1)])
+			elif int(desk.look.vlm2_effect) >= 0: vlm2.command(1, int(desk.look.vlm2_effect))
+	vlm.program_args = _vlm_args()
+	vlm2.program_args = _vlm2_args()
+
+
+# An effect picked in the panel: that lightsynth has the walls from now on.
+func _pick(which: int, cell: int) -> void:
+	if which == 0:
+		desk.look.vlm_effect = cell
+		desk.look.walls = 0
+		vlm.command(1, cell / 9, cell % 9 + 1)
+	else:
+		desk.look.vlm2_effect = cell
+		desk.look.tour = 0
+		desk.look.walls = 1
+		vlm2.command(1, cell)
+	vlm.program_args = _vlm_args()
+	vlm2.program_args = _vlm2_args()
+
+
+func _now_of(which: int) -> int:
+	if which == 0: return int(desk.look.vlm_effect) if int(desk.look.vlm_auto) == 0 else -1   # (the flat VLM says nothing of its effect)
+	return vlm_effect
+
+
+func _random(which: int) -> void:
+	if which == 0 or (which > 1 and shown == 0):
+		vlm.command(5)
+		desk.look.vlm_effect = -1
+	else:
+		vlm2.command(5)
+		desk.look.tour = 0
+
+
+# Every setting told again (RESET; the visitor left with changes unsaved).
+func _tell_all() -> void:
+	var look: Dictionary = desk.look
+	vlm.command(2, int(look.vlm_auto))
+	vlm.command(3, int(look.vlm_order))
+	vlm.command(4, int(look.vlm_gain))
+	vlm2.command(2, int(look.vlm2_auto))
+	vlm2.command(3, int(look.vlm2_seconds))
+	vlm2.command(6, int(look.vlm2_order))
+	vlm2.command(4, int(look.vlm2_beat))
+	vlm2.command(1, EFFECTS[clampi(stretch, 0, EFFECTS.size() - 1)] if int(look.tour) == 1 or int(look.vlm2_effect) < 0 else int(look.vlm2_effect))
+	vlm.program_args = _vlm_args()
+	vlm2.program_args = _vlm2_args()
 
 
 func state_text() -> String:

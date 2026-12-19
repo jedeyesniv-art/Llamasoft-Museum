@@ -86,7 +86,8 @@ Labyrinth's Llamasoft flag).
   docs/gridrunner/GRIDRUNNER.md and C:\Gridrunner\NOTES.md explain it.
 - Ours: src/collection.h (the name), src/games8.cpp (the 8-bit version table + per-version rules), src/retro8_main.cpp,
   src/launcher*.cpp, src/catalogue.cpp, src/native/ (m6502, c64lite, vic20lite, c16lite, atarilite, zxlite + each
-  game's view), src/pcvm (Deflex / Hover Bovver 2: our 32-bit OpenPTC ptc.dll).
+  game's view), src/musicbox (build\musicbox.exe: the games' own music read live for the museum's music picker -
+  src/museum/music.gd; a new game's music is a few lines in its Albums()), src/pcvm (Deflex / Hover Bovver 2: our 32-bit OpenPTC ptc.dll).
 - THE SHARED KIT (the `common` library): src/ settings, runlog, pixfont, controls, pads (+ padnames: pads::Say - write
   {A} / {LB} / {START} in on-screen text), crt, crt_menu, menu, volume; src/pshid.h (a PlayStation pad from HID for our
   XInput-only helpers); src/exhibit_front.h (every helper that shows another program's game in the museum: its
