@@ -61,7 +61,7 @@ const CLOUD_LAYER := 2048             # Neon (render layer 12)
 const VIS := ROOM_LAYER | CAT_LAYER   # what everything here is drawn on
 # ALL ROUND (owner 2026-12-17: "can this be 360?"): the void's Neon drawn again turned about its eye (neon_cloud.gd
 # turns) - behind only (owner, later that day: four was overkill - "just have front and back")
-const VOID_TURNS: Array[float] = [PI, PI / 2.0, -PI / 2.0]   # (all round: the bridge to the Tower looks east)
+const VOID_TURNS: Array[float] = [PI]   # (before and behind: two. All round - 2026-12-19, for the bridge east - was "too expensive": owner)
 const NEON := 7                       # main.gd's Zone value: the void
 const TUBE := 4                       # (room5.gd's tunnel: its door looks out over the void)
 const REV := 8                        # (room7.gd's part: the far shore, the Tower)
@@ -523,7 +523,11 @@ func _island(a: Vector3, b: Vector3) -> void:
 
 # A catwalk from a to b (along x or along z): a deck over nothing, its edges a faint glow, a rail each side (posts, two bars).
 func _catwalk(a: Vector3, b: Vector3, lift := 0.0) -> void:
-	var deck := _mat(Color(0.05, 0.05, 0.07), 0.35, 0.6)
+	var deck: Material = _mat(Color(0.05, 0.05, 0.07), 0.35, 0.6)
+	if not main.tries.has("noglass"):   # (dark glass: void_glass.gdshader; --x=noglass: the plain deck it was)
+		var gm := ShaderMaterial.new()
+		gm.shader = load("res://void_glass.gdshader")
+		deck = gm
 	var rail := _mat(Color(0.12, 0.12, 0.15), 0.3, 0.8)
 	var edge := _glow(Color(0.22, 0.1, 0.4))
 	var hw := CAT_W / 2.0
@@ -535,7 +539,8 @@ func _catwalk(a: Vector3, b: Vector3, lift := 0.0) -> void:
 	var piece := func(p: Vector3, q: Vector3, mat: Material) -> void:
 		var mi := _slab(p, q, mat)
 		mi.reparent(hold, false)
-	piece.call(Vector3(-hw, -0.12, 0), Vector3(hw, 0, length), deck)
+	piece.call(Vector3(-hw, -0.05 if deck is ShaderMaterial else -0.12, 0), Vector3(hw, 0, length), deck)
+	(hold.get_child(0) as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for side in [-1.0, 1.0]:
 		var x: float = side * hw
 		piece.call(Vector3(x - 0.02, 0.0, 0), Vector3(x + 0.02, 0.012, length), edge)

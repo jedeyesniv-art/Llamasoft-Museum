@@ -254,6 +254,17 @@ func _line(x: float) -> Array:
 	return [Vector3(x, 0, ez + snake(x)), along]
 
 
+# A warp's place in the tunnel at x: on the middle line there, facing on along it (main.gd).
+func warp_spot(x: float) -> Vector3:
+	var at: Vector3 = _line(x)[0]
+	return Vector3(x, 0, at.z)
+
+
+func warp_yaw(x: float) -> float:
+	var along: Vector3 = _line(x)[1]
+	return atan2(-along.x, -along.z)
+
+
 # How far p is to the side of the middle line (metres, across the tunnel).
 func _aside(p: Vector3) -> float:
 	var l := _line(p.x)

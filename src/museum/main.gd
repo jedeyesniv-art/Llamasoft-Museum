@@ -2354,9 +2354,9 @@ func warp_places() -> Array:
 		["The Tempest Zone: the top of the stairs", Vector3(room4.sx1 + 1.0, room4.TOP, room4.ez), -PI / 2.0, 0.05],
 		["The Tempest Zone: the Jaguar", room4.spot, -PI / 2.0, 0.0],
 		["The way down: the stairs' top", Vector3(room5.dn0 - 0.8, room4.TOP, room5.ez), -PI / 2.0, -0.2],
-		["The way down: the VLM2 tunnel", Vector3(room5.tx0 + 1.0, 0, room5.ez), -PI / 2.0, 0.0],
+		["The way down: the VLM2 tunnel", room5.warp_spot(room5.tx0 + 1.0), room5.warp_yaw(room5.tx0 + 1.0), 0.0],   # (on the snake's middle line: at the entrance's z one stood in its wall)
 		["The Tempest Zone: Tempest 3000", room4.stations[0].front, room4.stations[0].rig.rotation.y, 0.0],
-		["The way down: the tunnel's far end", Vector3(room5.tx1 - 5.0, 0, room5.ez), -PI / 2.0, 0.0],   # (warp13)
+		["The way down: the tunnel's far end", room5.warp_spot(room5.tx1 - 5.0), room5.warp_yaw(room5.tx1 - 5.0), 0.0],   # (warp13)
 		["The void: the landing, the handhelds' table", Vector3(room6.door_x + 1.2, 0, room6.ez), -PI / 2.0, -0.1],   # (warp14)
 		["The void: the catwalk", Vector3(room6.cx, 0, room6.c0 + 1.0), PI, 0.0],
 		["The void: Space Giraffe's living room", Vector3(room6.cx, 0, room6.c1 + 1.2), PI + room6.ROOM_YAW, 0.0],

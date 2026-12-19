@@ -1551,8 +1551,16 @@ loading went with it to its station - station.gd; the sofa, shelves, discs and t
   more impressive ... more strange and immersive"). Built, seen in scripted pictures only; not walked, not heard.
   - THE MEASURES: the landing 14 m square (room5.ISLAND; was 8), the catwalk south 22 m (14), the living room's floor
     7.6 x 10.6 m (5 x 9), the bridge east to the Tower 38 m (10: "longer to load GU in when we approach on its
-    bridge" - at 4.5 m/s about 8 s on it, was 2), catwalks 2 m wide. Neon stands all round now (VOID_TURNS: the
-    bridge looked east into black) and 30 m off. Where one may walk: --x=zonemap (checked: one piece, no overlap).
+    bridge" - at 4.5 m/s about 8 s on it, was 2), catwalks 2 m wide. Neon stands before and behind (VOID_TURNS [PI]: two; all
+    round, tried 2026-12-19 for the bridge east, was "too expensive" - owner, the second time: leave it at two)
+    and 30 m off. Where one may walk: --x=zonemap (checked: one piece, no overlap).
+  - THE CATWALKS ARE DARK GLASS (2026-12-19, owner, of the Tower's floor with the game's stars in it: "give the
+    catwalks in the void the same transparent and reflective qualities to make it more consistent between the
+    linked areas"; pictures only): void_glass.gdshader on both decks (room6.gd _catwalk) - 42% solid looking down,
+    93% along it, a purple sheen at low angles; Neon and what is adrift show through (Neon's column continues in
+    it like a reflection). A see-through deck takes no screen-space reflections. The landing and the living
+    room's floor are as they were. ~0.9 ms GPU looking down the catwalk. --x=noglass: the plain deck.
+    logs\hall2\g_sheet.jpg.
   - THE HANDHELDS' COLUMNS (room6.gd HAND_*, void_set.gd landing(); "on a table looks uninteresting ... suspended
     midair in a column of a soft, subtle coloured glow with a tasteful information panel next"): the table is gone.
     Each handheld hangs 1.36 m up in an arc across the landing, upright, leaning back, 3.2 x life, riding up and down
@@ -1565,18 +1573,25 @@ loading went with it to its station - station.gd; the sofa, shelves, discs and t
   - THE LIVING ROOM IS TURNED 8 degrees (ROOM_YAW): built square under room_node, turned about where the catwalk
     arrives; room_world / room_local between its places and the museum's (the walk, the seat, the played views and
     Neon's pivot all go through them). Section 10 has what is in it.
-  - BEYOND (void_set.gd beyond()): twelve fragments turning slowly far out, each with one light - street lamps over
-    benches, a phone box, doors ajar in a piece of wall, a bed with its lamp on, televisions left on, stairs to
-    nothing, two house fronts with lit windows; half of them along the bridge.
+  - BEYOND (void_set.gd beyond(), WHAT IS ADRIFT OUT THERE; owner 2026-12-19: the street lamps, phone box, bed ...
+    were "a little generic. How about we make them sprites and 3d models from all the games? ... if a user doesn't
+    have all the games then they'll not be shown any elements from those games"; then, of one for every game: "far
+    too many icons in the void, let's reduce this by around 80% and spread them out more"): 14 (ADRIFT) of the
+    games the visitor has, by lot (others each visit; tests the same), each placed furthest from those before it,
+    at most one Tempest web. Each is made from art/panels/icons/<tile>.png - a small sprite (up to 64 pixels) built as a model, a block per
+    pixel, tumbling; a larger picture a two-faced card, turning; the five Tempests add a web in lines. Which games:
+    llamasoft.exe --list-tiles (0.3 s at the museum's start; a tile whose status is not ready is left out; no
+    launcher found: all shown). Placed at random (seed 1982) clear of the walks and the Tower, larger further off.
+    Here: 14 of 71, 0 left out; --x=fewgames: 48 left out. GPU ~free. Pictures: q3_sheet.jpg.
   - COST at 1080p: the scenery is ~free on the GPU (Neon is the cost, as before: the room's view 9.6 ms before and
-    after); Neon all round: 10 - 11 ms looking across the room from the bridge, 5.2 on the landing. CPU 0.7 -> 1.4 ms
+    after); the landing 3.8 ms, the catwalk 5.7, the bridge 3.3 - 3.9 (two Neons). CPU 0.7 -> 1.4 ms
     in the room (draw calls). The props: tools/museum/get_models.py (Poly Haven); the prints:
     tools/museum/void_art.py -> Museum\art\void (every title made up).
   - Tests: --x=warp15,voidlookN (0 the landing, 1 - 3 the columns, 4 the boards, 5 the catwalk, 6 - 9 the room,
     10 - 12 the bridge); ppclook / ipadup / vitalook (each picked up from its column: passes); warp20,sofa;
-    warp16,neonplay1; voidwalk (zone 7 all the way to the Tower's door); nofar, noclutter, nowall, nohum.
-    Pictures: logs\hall2\ny_sheet.jpg, nz_sheet.jpg, nx_sheetB.jpg.
-  - Open: the far fragments are block-built and plain close to (the door most); the Vita's glass takes a glare in
+    warp16,neonplay1; voidwalk (zone 7 all the way to the Tower's door); nofar, fewgames, noclutter, nowall, nohum.
+    Pictures: logs\hall2\ny_sheet.jpg, nz_sheet.jpg, nx_sheetB.jpg; q1_sheet.jpg (what is adrift).
+  - Open: the Vita's glass takes a glare in
     the hands; Goat Up's load on the longer bridge not timed (--x=goat,goatwalk).
 - REBUILT 2026-12-18 as the first of the back half's two sections (2002 - 2014). Islands in the black, Neon all
   round, railed catwalks between: THE LANDING at the tunnel's mouth (the handhelds' table straight ahead - section
@@ -1878,6 +1893,23 @@ loading went with it to its station - station.gd; the sofa, shelves, discs and t
 ## 11. THE FAR SHORE (GRIDRUNNER REVOLUTION) AND THE TOWER (GOAT UP VR) (room7.gd, vr_game.gd)
 
 ### Now
+- THE TOWER FROM OUTSIDE IS ITS DOORWAY ALONE (2026-12-19, owner: "hide the shape from outside so it's just the
+  doorway"; pictures only, not walked): the Tower and all in it are on render layer 14 (room7.gd TOWER), drawn by
+  the visitor's camera only from inside (zones REV, HOLO); from the void the doorway is a portal (portal.gdshader,
+  as the void's way back: a second camera with the visitor's view, the Tower's layer alone; live within 34 m, its
+  night blue further off), a glowing frame round it. --x=towershape: as it was. The portal's picture is HDR
+  (use_hdr_2d, its own small shader: the museum's glow and tone once, as for the room itself), and the camera
+  takes the Tower's layer BY WHERE IT IS (0.3 m before the doorway's line, the portal filling the view), not by
+  the zone - the zone follows 0.3 s late, and for that long nothing of the Tower was drawn: "a distinct pop as we
+  load into the room" (owner).
+- THE GAME'S STARS LIE IN THE TOWER'S FLOOR (2026-12-19; owner: from the bridge "the floor inside is transparent
+  and we can see Goatup through the floor ... When we enter the room, the real floor pops in. Let's make it so the
+  floor always keeps that semi transparent look"). What it was: the stars' shell was a whole drum, so from outside
+  one looked through its near face and the stars (added, by direction) lay over the floor too; inside the shell
+  they left it. Now the shell is open at both doorways and has a floor of its own just over the real one (room7.gd
+  _build_goat). A first try - a polished mirror floor - was wrong ("still wrong but different") and is gone.
+  Tests: --x=warp15,goat,goatwalk,goatpeek,peekxm40 / peekxm4 / peekxm2 / peekx6 / peekx40 (tenths of a metre
+  before / past the doorway; m4 is the portal, m2 the room itself: the same picture) - logs\hall2\p_sheet.jpg.
 - REBUILT 2026-12-18. THE FAR SHORE: Revolution's hall, its west end open to the void (the quarter-pipe video wall
   is seen from across it; the film pauses with a handheld out and in the Tower). REVOLUTION STARTS ONLY WHEN PLAYED
   (owner: "saves performance"): the screen says "A: start it" - there is no film of it (one needs a Steam run).

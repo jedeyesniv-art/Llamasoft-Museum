@@ -21,7 +21,16 @@ extends Node3D
 const Look := preload("res://look.gd")
 
 const LAYER := 16                     # render layer 5 (the lights reach it too)
-const VIS := 512 | 1024               # room6.gd's: the back half's layers
+# ONLY ITS DOORWAY FROM OUTSIDE (owner 2026-12-19: "From outside the drum on the catwalk we can see its shape, let's
+# hide the shape from outside so it's just the doorway"): the Tower and all in it are on a render layer of their own
+# (TOWER), which the visitor's camera draws only from inside (the Tower's zone, the corridor beyond). From the void
+# the doorway is a portal (room6.gd's way back to the tunnel, the same way): a second camera with the visitor's own
+# view draws the Tower's layer alone, shown in the doorway at the same place on the screen. The doorway's own frame
+# stays on the void's layer.
+const TOWER := 8192                   # render layer 14
+const OUTSIDE := 512 | 1024           # room6.gd's VIS: the void's layers (the doorway's frame)
+const VIS := 512 | TOWER              # what everything of the Tower is drawn on
+const PORTAL_NEAR := 34.0             # the doorway shows the Tower from this near (further off: its night blue)
 const REV := 8                        # main.gd's Zone value
 const NEON := 7
 const HOLO := 9                       # (room8.gd: the corridor, the arcade, the holodeck)
@@ -57,6 +66,11 @@ var main: Node
 var room6: Node
 var root := ""
 var hx0 := 0.0                        # the void's catwalk's end: the Tower's door (x)
+var door_vp: SubViewport              # ONLY ITS DOORWAY FROM OUTSIDE: the portal's picture, its camera, its quad
+var door_cam: Camera3D
+var door_quad: MeshInstance3D
+var door_mat: ShaderMaterial
+var door_k := 0.0
 var hx1 := 0.0                        # (the same: the hall that was between them is gone)
 var zd := 0.0                         # the catwalk's line (z)
 var drum := Vector3.ZERO              # the Tower's middle (floor)
@@ -84,6 +98,7 @@ func setup(main_: Node, room6_: Node, ud: String, port: int) -> void:
 	_build_tower()
 	_build_ramp()
 	_build_goat(ud, port + 1)
+	_build_door()
 	visible = false
 
 
@@ -226,6 +241,14 @@ func _build_tower() -> void:
 		var z: float = zd + s * OPEN.x / 2.0
 		_slab(Vector3(hx1 - 0.01, 0, z - 0.02 + s * 0.02), Vector3(x1, OPEN.y, z + 0.02 + s * 0.02), dark)
 	_slab(Vector3(hx1 - 0.01, OPEN.y, zd - OPEN.x / 2.0), Vector3(drum.x - DRUM_R + 0.3, OPEN.y + 0.04, zd + OPEN.x / 2.0), dark)
+	# the doorway's frame out in the void: all of the Tower that is seen from outside
+	var frame := Look.glow(Color(0.3, 0.36, 0.9), 1.2)
+	for f in [[Vector3(hx0 - 0.04, 0, zd - OPEN.x / 2.0 - 0.05), Vector3(hx0, OPEN.y + 0.05, zd - OPEN.x / 2.0)],
+			[Vector3(hx0 - 0.04, 0, zd + OPEN.x / 2.0), Vector3(hx0, OPEN.y + 0.05, zd + OPEN.x / 2.0 + 0.05)],
+			[Vector3(hx0 - 0.04, OPEN.y, zd - OPEN.x / 2.0 - 0.05), Vector3(hx0, OPEN.y + 0.05, zd + OPEN.x / 2.0 + 0.05)]]:
+		var bar := _slab(f[0], f[1], frame)
+		bar.layers = OUTSIDE
+		bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# a soft fill, low: the floor and the ramp read, the walls stay night
 	_lamp(_omni(drum + Vector3(0, 3.0, 0), Color(0.45, 0.5, 0.9), DRUM_H), 3.0)
 	_lamp(_omni(drum + Vector3(0, DRUM_H - 4.0, 0), Color(0.4, 0.42, 0.9), DRUM_H), 1.2)
@@ -403,21 +426,116 @@ func _build_goat(ud: String, port: int) -> void:
 	vol.position = goat_at + Vector3(0, 0.07 + vm.height / 2.0, 0)
 	vol.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_add(vol)
-	# the stars' shell: a drum just inside the walls, its roof (faces in)
+	# THE GAME'S STARS: on a shell just inside the walls and roof - AND ACROSS THE FLOOR (owner 2026-12-19: from the
+	# bridge "the floor inside is transparent and we can see Goatup through the floor. It actually looks really cool
+	# and consistent. When we enter the room, the real floor pops in. Let's make it so the floor always keeps that
+	# semi transparent look"). What that was: the shell was a whole drum, so from outside one looked in through its
+	# near face - the stars (added, by direction) lay over everything seen through the doorway, the floor too; a
+	# step inside the shell they left the floor. Now the shell is open at the doorways (nothing of it between the
+	# visitor and the room, from anywhere) and has a floor of its own: the stars lie in the floor always.
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 72
+	var r := DRUM_R - 0.04
+	var gaps := [[PI, asin((OPEN.x / 2.0 + 0.3) / DRUM_R), 0.0, OPEN.y + 0.1], [COR_A, asin((COR.x / 2.0 + 0.3) / DRUM_R), LEVEL - 0.1, LEVEL + COR.y + 0.1]]
+	var top := DRUM_H - 0.03
+	for i in n:
+		var a0 := TAU * float(i) / n
+		var a1 := TAU * float(i + 1) / n
+		var mid := (a0 + a1) / 2.0
+		var spans := [[0.0, top]]
+		for g in gaps:
+			if absf(angle_difference(mid, g[0])) < g[1]: spans = [[0.0, g[2]], [g[3], top]]
+		var p0 := drum + Vector3(cos(a0), 0, sin(a0)) * r
+		var p1 := drum + Vector3(cos(a1), 0, sin(a1)) * r
+		for sp in spans:
+			if sp[1] - sp[0] < 0.01: continue
+			for v in [[p0, sp[0]], [p1, sp[0]], [p1, sp[1]], [p0, sp[0]], [p1, sp[1]], [p0, sp[1]]]:
+				st.add_vertex(Vector3(v[0].x, v[1], v[0].z))
+		for y in [0.004, top]:   # the floor (just over the real one), the roof
+			for v in [drum, p0, p1]: st.add_vertex(Vector3(v.x, y, v.z))
 	var sky := MeshInstance3D.new()
-	var sc := CylinderMesh.new()
-	sc.top_radius = DRUM_R - 0.04
-	sc.bottom_radius = DRUM_R - 0.04
-	sc.height = DRUM_H - 0.06
-	sc.radial_segments = 72
-	sc.flip_faces = true
-	sc.cap_bottom = false
-	sky.mesh = sc
+	sky.mesh = st.commit()
 	sky.material_override = goat.sky_mat
-	sky.position = drum + Vector3(0, DRUM_H / 2.0, 0)
 	sky.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sky.extra_cull_margin = 4.0
 	_add(sky)
 	_label("GOAT UP VR  (2018)", goat_at + goat_out * (GOAT_R + 0.45) + Vector3(0, 0.08, 0), atan2(goat_out.x, goat_out.z), 32).rotation.x = -PI / 2.0
+
+
+# ONLY ITS DOORWAY FROM OUTSIDE: the portal in the way in.
+func _build_door() -> void:
+	door_vp = SubViewport.new()
+	door_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	door_vp.size = Vector2i(640, 360)
+	door_vp.use_hdr_2d = true   # (the picture as the camera's own, before its glow and tone: the same light either side of the doorstep)
+	add_child(door_vp)
+	door_cam = Camera3D.new()
+	door_cam.cull_mask = TOWER
+	var env: Environment = main.env.duplicate() if main.env != null else Environment.new()
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR   # (tone-mapped once, by the visitor's camera)
+	env.glow_enabled = false
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0, 0, 0)
+	env.ssr_enabled = true                              # (the floor's mirror)
+	door_cam.environment = env
+	door_vp.add_child(door_cam)
+	door_quad = MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = OPEN
+	door_quad.mesh = q
+	door_quad.position = Vector3(hx0 - 0.02, OPEN.y / 2.0, zd)
+	door_quad.rotation.y = -PI / 2.0   # (facing -x: the bridge)
+	door_quad.layers = 1024            # (the void's camera's layer)
+	door_quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	door_mat = ShaderMaterial.new()
+	door_mat.shader = Shader.new()
+	door_mat.shader.code = """shader_type spatial;
+render_mode unshaded, cull_back, fog_disabled;
+uniform sampler2D view : filter_linear;   // (linear light: the viewport's use_hdr_2d)
+uniform float live = 1.0;
+uniform vec3 rest = vec3(0.0);
+void fragment() { ALBEDO = mix(rest, texture(view, SCREEN_UV).rgb, live); }
+"""
+	door_mat.set_shader_parameter("view", door_vp.get_texture())
+	door_mat.set_shader_parameter("rest", Color(0.012, 0.014, 0.035))
+	door_quad.material_override = door_mat
+	door_quad.visible = false
+	add_child(door_quad)
+
+
+# Each frame: inside (the Tower's zone, the corridor beyond - not the holodeck, whose camera is its own) the
+# visitor's camera draws the Tower's layer; from the void it does not, and the doorway is the portal - drawn from
+# PORTAL_NEAR, by a camera with the visitor's own view.
+func _door(zone: int) -> void:
+	var cam: Camera3D = main.camera
+	# (INSIDE BY WHERE THE CAMERA IS, not by the zone - the zone follows 0.3 s after the doorstep, and for that long
+	# the camera was past the portal with the Tower's layer still off: "a distinct pop as we load into the room",
+	# owner 2026-12-19. The switch is 0.3 m before the doorway's line, where the portal fills the view: the same
+	# picture by the other way.)
+	var c := cam.global_position
+	var in_door: bool = c.x > hx0 - 0.3 and c.x < drum.x and absf(c.z - zd) < OPEN.x / 2.0 + 0.2
+	var inside: bool = zone == HOLO or in_door or Vector2(c.x - drum.x, c.z - drum.z).length() < DRUM_R + 0.25
+	if main.tries.has("towershape"): inside = true   # (tests: the Tower's shape seen from outside, as it was)
+	if inside: cam.cull_mask |= TOWER
+	else: cam.cull_mask &= ~TOWER
+	var near: bool = not inside and visible and c.x < hx0 and c.distance_to(Vector3(hx0, 1.5, zd)) < PORTAL_NEAR
+	door_k = move_toward(door_k, 1.0 if near else 0.0, 0.04)
+	door_quad.visible = not inside and visible
+	door_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if door_k > 0.0 and not inside else SubViewport.UPDATE_DISABLED
+	door_mat.set_shader_parameter("live", door_k)
+	if door_k <= 0.0 or inside: return
+	var size := Vector2i(main.get_viewport().get_visible_rect().size)
+	var e: Environment = door_cam.environment
+	if main.env != null:   # (the museum's ambient light changes as one goes: kept the same)
+		e.ambient_light_energy = main.env.ambient_light_energy
+		e.ambient_light_color = main.env.ambient_light_color
+		e.ssao_enabled = main.env.ssao_enabled
+	if door_vp.size != size: door_vp.size = size
+	door_cam.global_transform = cam.global_transform
+	door_cam.fov = cam.fov
+	door_cam.near = cam.near
+	door_cam.far = cam.far
 
 
 # A half-cylinder, its flat side on z = 0, its round side towards +z: sides, the flat back, the caps (all faces out).
@@ -589,6 +707,7 @@ func update(delta: float, p: Vector3, pad: Array, zone: int, fade: float) -> voi
 	_tests()
 	var here := zone == REV
 	visible = here or zone == NEON or zone == HOLO
+	_door(zone)
 	lit_k = move_toward(lit_k, 1.0 if visible else 0.0, delta / 2.0)
 	var e := smoothstep(0.0, 1.0, lit_k)
 	for i in lamps.size(): lamps[i].light_energy = lamp_energy[i] * e
@@ -737,7 +856,7 @@ func _tests() -> void:
 			print("goatpics: frame %d picture %dx%d  goat at %.2f  tilt %.2f -> %.2f" % [frames, goat.exhibit.pic_w, goat.exhibit.pic_h, _seen_y, tilt, tilt_want])
 	# (tests: --x=goat,goatwalk - from the living room's side door east over the bridge into the Tower at a walk,
 	# 4.5 m/s; then stood 20 s: when Goat Up wakes, its first picture, ready to play)
-	if main.tries.has("goatwalk") and frames >= 120:
+	if main.tries.has("goatwalk") and frames >= 120 and not (main.tries.has("goatpeek") and frames >= 1900):
 		var t := (frames - 120) / 120.0
 		var from := Vector3(room6.east_x - 2.0, 0, room6.side_z)
 		var to := drum - Vector3(DRUM_R - 2.0, 0, 0)
@@ -745,6 +864,17 @@ func _tests() -> void:
 		main.yaw = -PI / 2.0
 		if frames % 30 == 0:
 			print("goatwalk: %.2f s  x %.1f  bridge %s  drum %s  zone %d  goat on %s  connected %s  pictures %d" % [t, main.player_pos.x, str(room6.on_bridge(main.player_pos)), str(in_drum(main.player_pos)), main.zone, str(goat.on), str(goat.exhibit.connected), goat.exhibit.taken])
+	# (tests: --x=goat,goatwalk,goatpeek - after the walk in: back out on the bridge 5 m before the door from frame
+	# 1900, looking in; goatpeek2: just inside the door instead)
+	if main.tries.has("goatpeek") and frames >= 1900:
+		main.player_pos = Vector3(hx0 + (1.2 if main.tries.has("goatpeek2") else -5.0), 0, zd)
+		main.yaw = -PI / 2.0
+		main.pitch = -0.12
+		for t in main.tries:   # (peekx<N> / peekxm<N>: N tenths of a metre past / before the doorway's line, looking lower)
+			if String(t).begins_with("peekx"):
+				var v := String(t).substr(5)
+				main.player_pos.x = hx0 + (-float(v.substr(1)) if v.begins_with("m") else float(v)) / 10.0
+				main.pitch = -0.3
 	if main.tries.has("goatlook") and frames == 200:   # (tests: on the landing, looking at Goat Up's tower)
 		main.player_pos = _round(RAMP_FROM + RAMP_RISE + 6.0, DRUM_R - RAMP_OUT - RAMP_W / 2.0, LEVEL)
 		main.yaw = main._yaw_to(main.player_pos, goat_at)

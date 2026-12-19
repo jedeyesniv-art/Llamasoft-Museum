@@ -11,14 +11,13 @@
 #                 lights; and what a 25 year old leaves about ("messy but not dirty"): game cases round the TV, a
 #                 plastic guitar, a pizza box, cans, bottles lined up, magazines, a bookcase of films, a bean bag, a
 #                 laptop on the coffee table, a plant. At its edges things have begun to lift off the floor.
-#   BEYOND        other fragments turning slowly far out in the dark, each with its one light: a street lamp over a
-#                 bench, a phone box, a door ajar, a bed, a television left on, a flight of stairs, the lit windows of
-#                 a house front. Several lie along the long bridge to the Tower.
+#   BEYOND        adrift all round, something from every game the visitor has: its sprite built as a model of
+#                 blocks, or its picture as a card; the Tempests' webs in lines (WHAT IS ADRIFT OUT THERE).
 # Places: landing() and beyond() are in the museum's own; living() in the living room's (room6.gd THE LIVING ROOM IS
 # TURNED) - its things go under room_node. The pictures: tools/museum/void_art.py (all made up: no real covers);
 # the props: tools/museum/get_models.py (Poly Haven, CC0). Without them: plain colours, or left out.
 # Tests: --x=warp14 (the landing), warp16 / warp20 (the living room); voidlookN (room6.gd: a place and a view);
-# nofar (BEYOND left out), noclutter (the flat bare), nowall (its wall left out), nohum (the 360's fan).
+# nofar (BEYOND left out), fewgames (as if only a third of the games were here), noclutter (the flat bare), nowall (its wall left out), nohum (the 360's fan).
 extends Node3D
 
 const Look := preload("res://look.gd")
@@ -832,128 +831,295 @@ func _hum() -> void:
 
 # ----------------------------------------------------------------------------------------------------- beyond
 
-# The other fragments, far out: each a small piece of somewhere with one light on, turning slowly.
+# WHAT IS ADRIFT OUT THERE - a few (ADRIFT) of the games the visitor has, by lot, spread wide. (owner 2026-12-19: "The things floating in the void is fun but they're a little generic.
+# How about we make them sprites and 3d models from all the games? Here we have access to the full library - if a user
+# doesn't have all the games then they'll not be shown any elements from those games"; they were a street lamp, a
+# phone box, a bed ...): one thing for every game the visitor has, made from the game's own sprite (the launcher's
+# mosaic picture, art/panels/icons/<tile>.png):
+#   a small sprite (up to SPRITE_MAX pixels) is built as a MODEL - every pixel a block of its colour, two deep, its
+#     sides shaded - and tumbles slowly;
+#   a larger picture (the iOS games' icons, the later games' art) is a card with two faces, turning;
+#   the Tempests add their webs, drawn in lines as the games draw them - a tube to fly down, turning.
+# WHICH GAMES: the launcher says (llamasoft.exe --list-tiles: each tile and whether it can be played here); a tile
+# that cannot is left out. No launcher to ask (a bare checkout): every sprite there is.
+# Scattered all round the walks, never within NEAR of them at walking height nor inside the Tower, larger the
+# further off. --x=fewgames: as if only every third game were here (tests).
+const SPRITE_MAX := 64
+const NEAR := 5.0
+const ADRIFT := 14                    # how many games' things at most
+const WEBS := {"t2k": [0, Color(0.25, 0.45, 1.0)], "t2500": [3, Color(1.0, 0.3, 0.75)], "t3k": [1, Color(0.3, 1.0, 0.55)],
+	"txk": [2, Color(1.0, 0.85, 0.2)], "t4k": [4, Color(0.3, 0.95, 1.0)]}
+var games_shown := 0
+var games_left_out := 0
+var _block_mat: StandardMaterial3D
+
+
+# The tiles that can be played here: id -> true. Empty: nobody to ask (everything is shown).
+func _owned() -> Dictionary:
+	var out := {}
+	var exe := ""
+	for e in ["build/llamasoft.exe", "llamasoft.exe"]:
+		if FileAccess.file_exists(root.path_join(e)):
+			exe = root.path_join(e)
+			break
+	if exe == "": return out
+	var ud := str(main.userdata)
+	if ud == "" or ud.is_relative_path(): ud = OS.get_user_data_dir()   # (never beside the scripts)
+	var file: String = ud.path_join("tiles.txt")
+	if FileAccess.file_exists(file): DirAccess.remove_absolute(file)
+	OS.execute(exe, PackedStringArray(["--list-tiles=" + file]))
+	var f := FileAccess.open(file, FileAccess.READ)
+	if f == null: return out
+	var n := 0
+	while not f.eof_reached():
+		var cols := f.get_line().split("\t")
+		if cols.size() < 2 or cols[0] == "": continue
+		var status := cols[4].strip_edges() if cols.size() > 4 else ""
+		# (ready, or only our helper to set up: the visitor has the game)
+		if status == "" or status.begins_with("helper missing") or status.begins_with("setup needed"):
+			if not main.tries.has("fewgames") or n % 3 == 0: out[cols[0]] = true
+		n += 1
+	out["?"] = true   # (asked: an empty answer means none, not "nobody to ask")
+	return out
+
+
 func beyond() -> void:
 	if main.tries.has("nofar"): return
-	var cx: float = room.cx
-	var bz: float = room.side_z          # the bridge to the Tower: along x at this z
-	var bx: float = room.east_x
-	var mid_z: float = (room.c0 + room.c1) / 2.0
-	var places := [
-		["lamp", Vector3(cx - 15.0, -5.0, mid_z + 2.0), 0.4], ["stairs", Vector3(cx + 13.0, 3.0, room.c0 + 5.0), -0.5],
-		["tv", Vector3(cx + 8.5, -2.6, mid_z + 6.0), 2.4], ["house", Vector3(cx - 44.0, 9.0, mid_z - 14.0), 1.2],
-		["door", Vector3(cx - 11.0, 4.5, room.s1 + 9.0), 2.6], ["bed", Vector3(cx + 6.0, -7.0, room.s1 + 12.0), 0.3],
-		# along the bridge
-		["phone", Vector3(bx + 9.0, -1.6, bz - 6.5), 0.5], ["lamp", Vector3(bx + 17.0, -4.5, bz + 8.0), 2.0],
-		["door", Vector3(bx + 23.0, 2.2, bz - 9.0), 0.4], ["tv", Vector3(bx + 28.5, -1.2, bz + 5.5), -2.2],
-		["house", Vector3(bx + 30.0, 14.0, bz + 46.0), 2.9], ["stairs", Vector3(bx + 33.0, -6.0, bz - 12.0), 1.0],
-	]
-	for i in places.size():
-		var hold := Node3D.new()
-		hold.position = places[i][1]
-		hold.rotation = Vector3(0.06 * sin(i * 1.7), places[i][2], 0.06 * cos(i * 2.3))
-		add_child(hold)
-		call("_far_" + str(places[i][0]), hold)
-		floaters.append([hold, hold.position, Vector3.UP, 0.004 + 0.002 * (i % 3), 0.35, i * 1.3, hold.basis])
-	room._on_layers(self)
-
-
-func _far_slab(hold: Node3D, size: Vector2, top: Material) -> void:
-	_box(hold, Vector3(-size.x / 2.0, -0.06, -size.y / 2.0), Vector3(size.x / 2.0, 0.0, size.y / 2.0), top)
-	_box(hold, Vector3(-size.x / 2.0 + 0.2, -0.5, -size.y / 2.0 + 0.25), Vector3(size.x / 2.0 - 0.3, -0.06, size.y / 2.0 - 0.2), Look.paint(Color(0.16, 0.15, 0.14), 0.9))
-
-
-# A street lamp over a bench, a patch of pavement.
-func _far_lamp(hold: Node3D) -> void:
-	_far_slab(hold, Vector2(4.0, 3.0), Look.surface("paving_flags", Color(0.7, 0.7, 0.7), 1.5, false))
-	var steel := Look.paint(Color(0.07, 0.08, 0.08), 0.5, 0.6)
-	_cyl(hold, Vector3(-1.2, 0, 0), 0.07, 4.6, steel, 0.045)
-	_box(hold, Vector3(-1.2, 4.55, -0.03), Vector3(-0.3, 4.62, 0.03), steel)
-	_box(hold, Vector3(-0.55, 4.48, -0.09), Vector3(-0.15, 4.56, 0.09), Look.glow(Color(1.0, 0.72, 0.38), 6.0))
-	_omni(hold, Vector3(-0.35, 4.2, 0), Color(1.0, 0.7, 0.36), 2.2, 7.5)
-	if _prop(hold, "painted_wooden_bench", Vector3(0.5, 0, 0.3), 0.15, 0.85) == null:
-		_box(hold, Vector3(-0.3, 0.4, 0.1), Vector3(1.3, 0.45, 0.5), Look.paint(Color(0.2, 0.3, 0.22), 0.6))
-
-
-# A phone box, its light on.
-func _far_phone(hold: Node3D) -> void:
-	_far_slab(hold, Vector2(2.2, 2.2), Look.surface("paving_flags", Color(0.7, 0.7, 0.7), 1.5, false))
-	if _prop(hold, "korean_public_payphone_01", Vector3.ZERO, 0.0, 2.2) == null:
-		_box(hold, Vector3(-0.45, 0, -0.45), Vector3(0.45, 2.3, 0.45), Look.paint(Color(0.5, 0.06, 0.05), 0.4))
-	_box(hold, Vector3(-0.3, 2.22, -0.3), Vector3(0.3, 2.26, 0.3), Look.glow(Color(0.85, 0.95, 1.0), 1.2))
-	_omni(hold, Vector3(0.0, 1.8, 0.7), Color(0.8, 0.92, 1.0), 1.4, 4.5)
-
-
-# A door standing in a piece of its wall, ajar: light from the room that is not behind it.
-func _far_door(hold: Node3D) -> void:
-	var wall := Look.surface("plaster_painted", Color(0.8, 0.78, 0.7), 2.0, false)
-	_box(hold, Vector3(-1.7, 0, -0.07), Vector3(-0.45, 2.6, 0.07), wall)
-	_box(hold, Vector3(0.45, 0, -0.07), Vector3(1.3, 2.2, 0.07), wall)
-	_box(hold, Vector3(-0.45, 2.05, -0.07), Vector3(0.45, 2.75, 0.07), wall)
-	_box(hold, Vector3(-1.9, -0.12, -0.8), Vector3(1.5, 0.0, 0.9), Look.surface("wood_floor", Color(0.8, 0.8, 0.8), 1.5, false))
-	var door := _box(hold, Vector3(0.0, 0.0, -0.02), Vector3(0.88, 2.03, 0.02), Look.paint(Color(0.82, 0.8, 0.76), 0.4))
-	door.position = Vector3(-0.44, 1.015, 0.0) + Vector3(0.44, 0, 0).rotated(Vector3.UP, 0.9)
-	door.rotation.y = 0.9
-	_hung(hold, Look.glow(Color(1.0, 0.8, 0.5), 0.4), Vector3(0, 1.02, -0.06), 0.0, Vector2(0.9, 2.04))
-	_omni(hold, Vector3(0.1, 1.2, 0.8), Color(1.0, 0.8, 0.5), 1.6, 5.0)
-
-
-# A bed, its lamp left on.
-func _far_bed(hold: Node3D) -> void:
-	_far_slab(hold, Vector2(3.4, 3.0), Look.surface("carpet_08", Color(0.4, 0.42, 0.5), 1.2, false))
-	if _prop(hold, "old_bed_frame", Vector3(0.2, 0, 0), 0.0, 0.95) == null:
-		_box(hold, Vector3(-0.6, 0.2, -1.0), Vector3(0.9, 0.5, 1.0), Look.paint(Color(0.7, 0.7, 0.75), 0.9))
-	_box(hold, Vector3(-0.5, 0.42, -0.95), Vector3(0.95, 0.56, 0.95), Look.surface("fabric_61", Color(0.6, 0.65, 0.8), 0.8, false))
-	_box(hold, Vector3(-1.4, 0, -0.9), Vector3(-1.0, 0.5, -0.5), Look.paint(Color(0.3, 0.2, 0.14), 0.5))
-	_cyl(hold, Vector3(-1.2, 0.5, -0.7), 0.02, 0.22, Look.paint(Color(0.3, 0.3, 0.3), 0.4))
-	_cyl(hold, Vector3(-1.2, 0.72, -0.7), 0.12, 0.16, Look.glow(Color(1.0, 0.8, 0.55), 3.0), 0.08)
-	_omni(hold, Vector3(-1.2, 0.95, -0.7), Color(1.0, 0.78, 0.5), 1.2, 4.0)
-
-
-# A television left on, on a stool: its blue on a square of carpet.
-func _far_tv(hold: Node3D) -> void:
-	_far_slab(hold, Vector2(2.4, 2.4), Look.surface("carpet_08", Color(0.45, 0.3, 0.25), 1.2, false))
-	_box(hold, Vector3(-0.3, 0, -0.25), Vector3(0.3, 0.45, 0.25), Look.paint(Color(0.25, 0.17, 0.1), 0.5))
-	if _prop(hold, "Television_01", Vector3(0, 0.45, 0), 0.0, 0.5) == null:
-		_box(hold, Vector3(-0.32, 0.45, -0.25), Vector3(0.32, 0.95, 0.25), Look.paint(Color(0.08, 0.08, 0.08), 0.4))
-	var m := Look.glow(Color(0.55, 0.7, 1.0), 2.5)
-	_hung(hold, m, Vector3(0, 0.71, 0.262), 0.0, Vector2(0.36, 0.28))
-	var l := _omni(hold, Vector3(0, 0.75, 0.9), Color(0.5, 0.65, 1.0), 1.3, 3.5)
-	tvs.append([m, l, tvs.size() * 3.1])
-
-
-var tvs: Array = []
-
-
-# A flight of stairs, to nothing.
-func _far_stairs(hold: Node3D) -> void:
-	var c := Look.surface("concrete_smooth", Color(0.7, 0.7, 0.7), 1.5, false)
-	for i in 11:
-		_box(hold, Vector3(-0.6, i * 0.18, i * 0.27), Vector3(0.6, (i + 1) * 0.18, (i + 1) * 0.27 + 0.02), c)
-		if i < 10: _box(hold, Vector3(-0.6, maxf(0.0, i * 0.18 - 0.25), (i + 1) * 0.27), Vector3(0.6, i * 0.18, 11 * 0.27), c)
-	var steel := Look.paint(Color(0.08, 0.08, 0.09), 0.4, 0.7)
-	Look.tube(hold, PackedVector3Array([Vector3(0.56, 0.95, 0.1), Vector3(0.56, 0.95 + 10 * 0.18, 10 * 0.27 + 0.1)]), 0.02, steel, VIS, 6)
-	for i in [0, 5, 10]: _cyl(hold, Vector3(0.56, (i + 1) * 0.18, i * 0.27 + 0.1), 0.015, 0.9, steel)
-	_box(hold, Vector3(-0.5, 2.6, 3.05), Vector3(-0.2, 2.68, 3.1), Look.glow(Color(0.5, 1.0, 0.6), 4.0))   # (a sign's light where its door was)
-	_omni(hold, Vector3(0.0, 2.9, 2.4), Color(0.5, 1.0, 0.65), 1.0, 5.0)
-
-
-# The front of a house, a long way off: its windows lit.
-func _far_house(hold: Node3D) -> void:
-	var brick := Look.surface("stone_blocks", Color(0.5, 0.36, 0.3), 3.0, false)
-	_box(hold, Vector3(-7, 0, -0.3), Vector3(7, 9, 0.3), brick)
-	_box(hold, Vector3(-7.4, 9, -0.6), Vector3(7.4, 9.5, 0.6), Look.paint(Color(0.12, 0.12, 0.13), 0.8))
+	var owned := _owned()
+	var ids: Array[String] = []
+	var dir := DirAccess.open(root.path_join("art/panels/icons"))
+	if dir != null:
+		for f in dir.get_files():
+			if f.get_extension().to_lower() == "png": ids.append(f.get_basename())
+	ids.sort()
 	var rng := RandomNumberGenerator.new()
-	rng.seed = int(hold.position.x)
-	for row in 3:
-		for col in 5:
-			var lit := rng.randf() < 0.6
-			var m: Material = Look.glow(Color(1.0, 0.75, 0.42) if rng.randf() < 0.8 else Color(0.6, 0.75, 1.0), 0.55) if lit else Look.paint(Color(0.02, 0.02, 0.03), 0.1)
-			_hung(hold, m, Vector3(-5.2 + col * 2.6, 1.9 + row * 2.8, 0.31), 0.0, Vector2(1.2, 1.7))
-	_box(hold, Vector3(-0.6, 0, 0.3), Vector3(0.6, 0.0 + 2.2, 0.34), Look.paint(Color(0.1, 0.2, 0.3), 0.4))
-	# a lamp over its door, enough to find the brick by
-	_box(hold, Vector3(-0.15, 2.5, 0.3), Vector3(0.15, 2.62, 0.5), Look.glow(Color(1.0, 0.8, 0.55), 2.0))
-	_omni(hold, Vector3(0, 3.2, 2.6), Color(1.0, 0.78, 0.5), 2.0, 10.0)
+	rng.seed = 1982
+	if main.quit_after < 0: rng.randomize()   # (a visit: others each time; a test: the same)
+	var have: Array[String] = []
+	for id in ids:
+		if not owned.is_empty() and not owned.has(id): games_left_out += 1
+		else: have.append(id)
+	# (A FEW, SPREAD OUT - owner 2026-12-19, of one for every game: "far too many icons in the void, let's reduce
+	# this by around 80% and spread them out more": ADRIFT of them at most, drawn by lot from the games here; at
+	# most one of the Tempests' webs)
+	for i in range(have.size() - 1, 0, -1):
+		var k := rng.randi_range(0, i)
+		var t := have[i]
+		have[i] = have[k]
+		have[k] = t
+	var things: Array = []
+	var web := false
+	for id in have:
+		if games_shown >= ADRIFT: break
+		var n := _game_thing(id)
+		if n == null: continue
+		games_shown += 1
+		things.append(n)
+		if WEBS.has(id) and not web:
+			web = true
+			things.append(_web(int(WEBS[id][0]), WEBS[id][1]))
+	# their places: of 80 clear of the walks and the Tower, each takes the one furthest from those placed before
+	for i in things.size():
+		var n: Node3D = things[i]
+		var at := Vector3.ZERO
+		var far := 0.0
+		var best := -1.0
+		var found := 0
+		for attempt in 2000:
+			if found >= 80: break
+			var c := Vector3(rng.randf_range(room.door_x - 6.0, room.shore_x + 4.0), rng.randf_range(-8.0, 12.0), rng.randf_range(room.ez - 30.0, room.s1 + 30.0))
+			var cf := _walk_distance(c)
+			var drum := Vector2(c.x - (room.shore_x + 9.0), c.z - room.side_z).length()
+			if drum < 12.5 or cf > 30.0: continue
+			if cf < NEAR + 2.0 or (cf < NEAR + 6.0 and absf(c.y - 1.0) < 2.5): continue
+			if c.x < room.door_x + 1.0 and absf(c.z - room.ez) < 6.0: continue   # (not before the tunnel's door)
+			found += 1
+			var apart := 1000.0
+			for f in floaters: apart = minf(apart, (f[1] as Vector3).distance_to(c))
+			if apart > best:
+				best = apart
+				at = c
+				far = cf
+		var is_web: bool = n.has_meta("web")
+		var size := clampf(lerpf(1.1, 4.2, (far - NEAR) / 26.0), 1.1, 4.2) * (1.6 if is_web else 1.0) * rng.randf_range(0.8, 1.2)
+		n.position = at
+		n.scale = Vector3.ONE * size
+		n.rotation = Vector3(rng.randf_range(-0.25, 0.25), rng.randf() * TAU, rng.randf_range(-0.25, 0.25))
+		add_child(n)
+		var axis := Vector3(rng.randf_range(-0.3, 0.3), 1.0, rng.randf_range(-0.3, 0.3)).normalized()
+		if n.has_meta("model") or is_web: axis = Vector3(rng.randf_range(-1, 1), rng.randf_range(0.4, 1.0), rng.randf_range(-1, 1)).normalized()
+		floaters.append([n, at, axis, rng.randf_range(0.012, 0.03) * (1.0 if rng.randf() < 0.5 else -1.0), 0.25 + size * 0.08, rng.randf() * TAU, n.basis])
+	room._on_layers(self)
+	print("void: %d games' things adrift of %d here, %d left out (not here)%s" % [games_shown, have.size(), games_left_out, "" if not owned.is_empty() else "  (no launcher to ask: all shown)"])
+
+
+# How far a place is (across the ground) from where one can walk out here: the landing, the catwalk, the living room,
+# the bridge.
+func _walk_distance(p: Vector3) -> float:
+	var q := Vector2(p.x, p.z)
+	var h: float = room.room5.ISLAND / 2.0
+	var d := Vector2(maxf(0.0, absf(p.x - room.cx) - h), maxf(0.0, absf(p.z - room.ez) - h)).length()
+	var seg := func(a: Vector2, b: Vector2) -> float:
+		var t := clampf((q - a).dot(b - a) / (b - a).length_squared(), 0.0, 1.0)
+		return q.distance_to(a + (b - a) * t)
+	d = minf(d, seg.call(Vector2(room.cx, room.c0), Vector2(room.cx, room.c1)))
+	d = minf(d, seg.call(Vector2(room.east_x, room.side_z), Vector2(room.shore_x, room.side_z)))
+	var mid: Vector3 = room.room_world(Vector3(room.cx, 0, (room.c1 + room.s1) / 2.0))
+	d = minf(d, maxf(0.0, q.distance_to(Vector2(mid.x, mid.z)) - 7.0))
+	return d
+
+
+# A game's thing, a metre across: its sprite as a model of blocks, or its picture as a card.
+func _game_thing(id: String) -> Node3D:
+	var file := root.path_join("art/panels/icons/%s.png" % id)
+	var img := Image.load_from_file(file)
+	if img == null: return null
+	img.convert(Image.FORMAT_RGBA8)
+	var w := img.get_width()
+	var h := img.get_height()
+	var hold := Node3D.new()
+	hold.name = id
+	var mi := MeshInstance3D.new()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	hold.add_child(mi)
+	if maxi(w, h) <= SPRITE_MAX:
+		var mesh := _blocks(img)
+		if mesh == null: return null
+		mi.mesh = mesh
+		if _block_mat == null:
+			_block_mat = StandardMaterial3D.new()
+			_block_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			_block_mat.vertex_color_use_as_albedo = true
+			_block_mat.vertex_color_is_srgb = true
+			_block_mat.albedo_color = Color(0.9, 0.9, 0.9)
+		mi.material_override = _block_mat
+		hold.set_meta("model", true)
+		return hold
+	# a card: the picture on both faces, a hand's breadth apart
+	img.generate_mipmaps()
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_texture = ImageTexture.create_from_image(img)
+	m.albedo_color = Color(0.8, 0.8, 0.8)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	m.alpha_scissor_threshold = 0.5
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC if maxi(w, h) > 128 else BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+	var k := 1.0 / maxi(w, h)
+	var q := QuadMesh.new()
+	q.size = Vector2(w, h) * k
+	mi.mesh = q
+	mi.material_override = m
+	mi.position.z = 0.02
+	var back := MeshInstance3D.new()
+	back.mesh = q
+	back.material_override = m
+	back.rotation.y = PI
+	back.position.z = -0.02
+	back.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	hold.add_child(back)
+	return hold
+
+
+# A sprite as a model: every pixel that is not clear a block of its colour, the whole a metre across its longer
+# side and two pixels deep; only the faces that show are made (the front, the back, the sides at its outline),
+# the sides darker.
+func _blocks(img: Image) -> ArrayMesh:
+	var w := img.get_width()
+	var h := img.get_height()
+	var u := 1.0 / maxi(w, h)
+	var d := u
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var solid := func(x: int, y: int) -> bool:
+		return x >= 0 and y >= 0 and x < w and y < h and img.get_pixel(x, y).a > 0.5
+	var quad := func(a: Vector3, b: Vector3, c: Vector3, e: Vector3, colour: Color, nm: Vector3) -> void:
+		for v in [a, b, c, a, c, e]:
+			st.set_normal(nm)
+			st.set_color(colour)
+			st.add_vertex(v)
+	var any := false
+	for y in h:
+		for x in w:
+			if not solid.call(x, y): continue
+			any = true
+			var c := img.get_pixel(x, y)
+			c.a = 1.0
+			var x0 := (x - w / 2.0) * u
+			var x1 := x0 + u
+			var y1 := (h / 2.0 - y) * u
+			var y0 := y1 - u
+			quad.call(Vector3(x0, y1, d), Vector3(x0, y0, d), Vector3(x1, y0, d), Vector3(x1, y1, d), c, Vector3.BACK)
+			quad.call(Vector3(x1, y1, -d), Vector3(x1, y0, -d), Vector3(x0, y0, -d), Vector3(x0, y1, -d), c, Vector3.FORWARD)
+			var side := c.darkened(0.45)
+			var top := c.darkened(0.2)
+			if not solid.call(x - 1, y): quad.call(Vector3(x0, y1, -d), Vector3(x0, y0, -d), Vector3(x0, y0, d), Vector3(x0, y1, d), side, Vector3.LEFT)
+			if not solid.call(x + 1, y): quad.call(Vector3(x1, y1, d), Vector3(x1, y0, d), Vector3(x1, y0, -d), Vector3(x1, y1, -d), side, Vector3.RIGHT)
+			if not solid.call(x, y - 1): quad.call(Vector3(x0, y1, -d), Vector3(x0, y1, d), Vector3(x1, y1, d), Vector3(x1, y1, -d), top, Vector3.UP)
+			if not solid.call(x, y + 1): quad.call(Vector3(x0, y0, d), Vector3(x0, y0, -d), Vector3(x1, y0, -d), Vector3(x1, y0, d), side.darkened(0.3), Vector3.DOWN)
+	if not any: return null
+	return st.commit()
+
+
+# A Tempest's web in lines: a shape near, the same shape small and far, a line from each corner to its fellow -
+# a tube to fly down (0 a circle, 1 a square, 2 a V, 3 a cross, 4 a triangle).
+func _web(shape: int, colour: Color) -> Node3D:
+	var pts := PackedVector2Array()
+	match shape:
+		0:
+			for i in 16: pts.append(Vector2(cos(i * TAU / 16.0), sin(i * TAU / 16.0)) * 0.5)
+		1:
+			for i in 16:
+				var k := i % 4 / 4.0
+				var corners := [Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(0.5, 0.5), Vector2(-0.5, 0.5)]
+				pts.append((corners[i / 4] as Vector2).lerp(corners[(i / 4 + 1) % 4], k))
+		2:
+			for i in 15: pts.append(Vector2((i - 7) / 14.0, absf(i - 7) / 7.0 * 0.6 - 0.3))
+		3:
+			for v in [Vector2(-1, -3), Vector2(1, -3), Vector2(1, -1), Vector2(3, -1), Vector2(3, 1), Vector2(1, 1), Vector2(1, 3), Vector2(-1, 3),
+					Vector2(-1, 1), Vector2(-3, 1), Vector2(-3, -1), Vector2(-1, -1)]: pts.append(v / 6.0)
+		_:
+			for i in 15:
+				var corners := [Vector2(0, 0.55), Vector2(0.5, -0.35), Vector2(-0.5, -0.35)]
+				pts.append((corners[i / 5] as Vector2).lerp(corners[(i / 5 + 1) % 3], (i % 5) / 5.0))
+	var closed := shape != 2
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := pts.size()
+	var near := func(i: int) -> Vector3: return Vector3(pts[i].x, pts[i].y, 0.6)
+	var far := func(i: int) -> Vector3: return Vector3(pts[i].x * 0.22, pts[i].y * 0.22, -1.0)
+	for i in n:
+		_line(st, near.call(i), far.call(i), 0.006)
+		if i + 1 < n or closed:
+			_line(st, near.call(i), near.call((i + 1) % n), 0.008)
+			_line(st, far.call(i), far.call((i + 1) % n), 0.004)
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = colour
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var hold := Node3D.new()
+	hold.add_child(mi)
+	hold.set_meta("web", true)
+	return hold
+
+
+# A line as a thin bar of three sides, from a to b.
+func _line(st: SurfaceTool, a: Vector3, b: Vector3, r: float) -> void:
+	var along := (b - a).normalized()
+	var ref := Vector3.UP if absf(along.y) < 0.9 else Vector3.RIGHT
+	var s := along.cross(ref).normalized()
+	var t := along.cross(s)
+	var ring: Array[Vector3] = []
+	for k in 3: ring.append((s * cos(k * TAU / 3.0) + t * sin(k * TAU / 3.0)) * r)
+	for k in 3:
+		var p := ring[k]
+		var q := ring[(k + 1) % 3]
+		for v in [a + p, a + q, b + q, a + p, b + q, b + p]:
+			st.set_normal((p + q).normalized())
+			st.add_vertex(v)
 
 
 # ----------------------------------------------------------------------------------------------- each frame
@@ -978,9 +1144,4 @@ func update(delta: float, _p: Vector3, near: bool) -> void:
 		var a: float = t * float(f[3]) * TAU + float(f[5])
 		n.basis = Basis(f[2] as Vector3, a) * (f[6] as Basis)
 		n.position = (f[1] as Vector3) + Vector3(0, sin(t * 0.21 + float(f[5])) * float(f[4]), 0)
-	# the far televisions' flicker (slow: a programme's changes of scene, not a strobe)
-	for tv in tvs:
-		var k := 0.75 + 0.25 * sin(t * 1.3 + float(tv[2])) * sin(t * 0.37 + float(tv[2]) * 2.0)
-		(tv[0] as StandardMaterial3D).emission_energy_multiplier = 2.5 * k
-		(tv[1] as OmniLight3D).light_energy = 1.3 * k
 	if hum != null and not hum.playing and room.visible: hum.play()
