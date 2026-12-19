@@ -95,6 +95,7 @@ func setup(room_: Node) -> void:
 	door_scale = room.DOOR_SCALE
 	rng.seed = 2009
 	_gallery()
+	_mouth()
 	_video_wall()
 	_spill()
 	_antechamber()
@@ -177,7 +178,7 @@ func _gallery() -> void:
 	# the floor (a hair under the ramp's landing, which it runs under at the Tower's wall); the runner on it
 	var boards := _surf("wood_51", Color(0.62, 0.56, 0.54), 1.6, 0.42)
 	_box(Vector3(l - WALL, -0.2, za), Vector3(r + WALL, -0.005, z0 + 0.02), boards)
-	_box(Vector3(l - WALL, -0.2, z0 + 0.02), Vector3(r + WALL, -0.03, z0 + 0.6), boards)   # (under the landing: well under it)
+	_box(Vector3(l, -0.2, z0 + 0.02), Vector3(r, -0.03, z0 + 0.2), boards)   # (under the threshold, inside the mouth's casing: the landing ends at the mouth's east side - further out, it stuck out past it)
 	_box(Vector3(cx - RUNNER, -0.005, za + 0.25), Vector3(cx + RUNNER, 0.007, z0 - 0.25), _surf("carpet_12", Color(0.75, 0.78, 0.95), 0.8))
 	for s in [-1.0, 1.0]:
 		_box(Vector3(cx + s * (RUNNER + 0.012) - 0.012, -0.005, za + 0.25), Vector3(cx + s * (RUNNER + 0.012) + 0.012, 0.009, z0 - 0.25), brass)
@@ -273,8 +274,28 @@ func _video_wall() -> void:
 	var brass := _metal("metal_brushed", BRASS, 0.6, 0.5)
 	var zc := (zs + zn) / 2.0
 	_box(Vector3(l + 0.022, DADO - 0.2, zc - 0.61), Vector3(l + 0.03, DADO - 0.04, zc + 0.61), brass)
-	_text("NEON", Vector3(l + 0.031, DADO - 0.085, zc), PI / 2.0, 0.05, 650, Color(0.08, 0.06, 0.03), 0.012)
+	_text("NEON REVOLUTION", Vector3(l + 0.031, DADO - 0.085, zc), PI / 2.0, 0.05, 650, Color(0.08, 0.06, 0.03), 0.012)
 	_text("Gridrunner Revolution's light synthesizer, scene 25", Vector3(l + 0.031, DADO - 0.15, zc), PI / 2.0, 0.026, 450, Color(0.1, 0.08, 0.04))
+
+
+# THE MOUTH, at the Tower (owner 2026-12-19: "the join from the ramp to the corridor is messy, let's clean up those
+# surfaces"): a straight corridor met a round wall and a curved landing - the cloth walls, the dado and the ceiling
+# ended raw a hand inside the Tower, the wall's opening (no thickness) stood 6 cm wide of them, and between the
+# boards' end and the landing's curved edge a wedge of the lower boards showed. Now a dark casing round the mouth,
+# standing proud into the Tower and a lip inside the corridor's width - every end is inside it - and a brass
+# threshold across the floor between its jambs, over the boards' end and the landing's edge.
+func _mouth() -> void:
+	var casing := Look.paint(Color(0.05, 0.05, 0.06), 0.5, 0.3)
+	var zb := z0 - 0.06          # its back, inside the corridor
+	var zf := z0 + 0.24          # its face, in the Tower
+	var lip := 0.06
+	var wide := 0.3              # past the corridor's width either side
+	for s in [-1.0, 1.0]:
+		var x0: float = cx + s * (w / 2.0 - lip)
+		var x1: float = cx + s * (w / 2.0 + wide)
+		_box(Vector3(minf(x0, x1), -0.2, zb), Vector3(maxf(x0, x1), h + 0.14, zf), casing)
+	_box(Vector3(cx - w / 2.0 + lip, h - lip, zb), Vector3(cx + w / 2.0 - lip, h + 0.14, zf), casing)
+	_box(Vector3(cx - w / 2.0 + lip, -0.03, z0 - 0.1), Vector3(cx + w / 2.0 - lip, 0.012, zf - 0.02), _metal("metal_brushed", BRASS, 0.6, 0.5))
 
 
 # THE ARCADE'S SPILL: what came out of its doorway.
@@ -383,21 +404,27 @@ const LEAF_SHADER := """shader_type spatial;
 uniform vec3 colour : source_color = vec3(0.6, 0.54, 0.44);
 uniform float centre = 0.0;        // the doorway's middle (world x)
 uniform float reach = 1.0;         // drawn this far either side of it
+instance uniform float base_y = 0.0;   // the leaf's middle over the sill (its mesh is a box about its own middle)
+instance uniform float seam_x = 0.0;   // its meeting edge (its own x)
 varying vec3 wp;
 varying vec3 lp;
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	lp = VERTEX;
+	lp = VERTEX + vec3(0.0, base_y, 0.0);
 }
 void fragment() {
 	if (abs(wp.x - centre) > reach) discard;
 	float g = max(1.0 - smoothstep(0.006, 0.012, abs(lp.y - 0.62)), 1.0 - smoothstep(0.006, 0.012, abs(lp.y - 1.52)));
 	float band = step(0.62, lp.y) * step(lp.y, 1.52);
-	ALBEDO = colour * mix(1.0, 0.86, band) * (1.0 - 0.6 * g);
+	float seam = 1.0 - smoothstep(0.004, 0.01, abs(lp.x - seam_x));   // (the line where the two meet)
+	ALBEDO = colour * mix(1.0, 0.86, band) * (1.0 - 0.6 * max(g, seam));
 	ROUGHNESS = 0.8;
 	SPECULAR = 0.3;
 }
 """
+const LEAF_W := 1.04               # a leaf: from the middle to inside its jamb (the model's own metres; the jambs' faces at 1.034)
+const LEAF_FOOT := -0.114
+const LEAF_TOP := 2.26              # (into the lintel)
 const DOOR_UP := 0.01              # the model's sill is at its 0: this far over the floors (not in the grid's plane)
 var leaf_mat: ShaderMaterial
 
@@ -413,7 +440,30 @@ func door_model(parent: Node3D, at: Vector3, yaw: float, layers: int, leaves := 
 		leaf_mat = ShaderMaterial.new()
 		leaf_mat.shader = sh
 		leaf_mat.set_shader_parameter("centre", cx)
-		leaf_mat.set_shader_parameter("reach", room.DOOR_PASS + 0.03)
+		leaf_mat.set_shader_parameter("reach", LEAF_W * door_scale)
+	# THE LEAVES, OURS (owner 2026-12-19: "two elements, a frame and the interior. When they slide out, the interior
+	# section disappears" and "a black area around the double doors before they open. Let's extend the door width so
+	# they fill the space"): the model's leaves were a panel and a strip each, 5 cm short of the jambs. Now each a
+	# plain slab from the middle INTO its jamb, one piece: it slides whole, and is drawn only between the jambs.
+	if leaves:
+		var set := Node3D.new()
+		for s in [-1.0, 1.0]:
+			var mi := MeshInstance3D.new()
+			mi.name = "leaf_l" if s < 0.0 else "leaf_r"
+			var box := BoxMesh.new()
+			box.size = Vector3(LEAF_W, LEAF_TOP - LEAF_FOOT, 0.081)
+			mi.mesh = box
+			mi.position = Vector3(s * LEAF_W / 2.0, (LEAF_TOP + LEAF_FOOT) / 2.0, 0.0405)
+			mi.material_override = leaf_mat
+			mi.set_instance_shader_parameter("base_y", mi.position.y)
+			mi.set_instance_shader_parameter("seam_x", -s * LEAF_W / 2.0)
+			mi.layers = layers
+			set.add_child(mi)
+		parent.add_child(set)
+		set.position = at
+		set.rotation.y = yaw
+		set.scale = Vector3.ONE * door_scale
+		return set
 	var mats := {
 		"body": Look.paint(BEIGE, 0.8),
 		"inner": Look.paint(TAUPE, 0.75),

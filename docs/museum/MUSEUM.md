@@ -407,6 +407,16 @@ Warps (the museum's menu, or --x=warpN in tests): 0 the way in .. 24 the arcade 
     two: 120 made, ~85 shown, 1x 40% / 2x 58%). With the one left over kept for the next frame: 95-96% of pictures
     one frame each, the rest two (the game a shade under 120 beside the museum: its work 8.2-8.5 ms; the museum
     116-120 fps there); a picture is at most a frame older for it. Measured (--x=warp21,goat,goatsig,cadence
+  - THE READER (2026-12-19, later; owner, the Tower with Goat Up running: "framerates around 80-90 ... walking through
+    from the corridor above into the bottom of the drum"). Not the Tower's drawing (3.4 - 3.8 ms of GPU at 4K, the walk
+    down the ramp without the game: every frame 8.3 ms): the game's pictures. Each is 1920 x 1080 (8 MB), ~1.15 a
+    frame, read off the link on the museum's own thread - 2.3 - 3.5 ms of every frame, and a wait of 20 - 60 ms
+    whenever a header had come before its body (measured: 40 - 75% of frames over 9.5 ms, mean 10 ms). Now
+    exhibit.gd read_thread (vr_game.gd turns it on for all its games): a thread reads whole pictures into an inbox;
+    the museum's thread only puts one on its texture (1.0 ms). After: 0 slow frames of 1,905 down the ramp with the
+    game running, a picture every frame; Gridrunner VR in the holodeck the same. (With the reader running the
+    museum does not poll the link: Godot's poll reads "readable, nothing to read" as the other side's goodbye.)
+    Tests: --x=warp22,corlook0,rampdown[,goat] (per 120 frames: slow frames, the exchange's time), noreader (the old way).
     [,paced: the old way][,hold1: one held]; goatsig writes the game's picture as 32 x 18 greys every 0.1 s, nothing
     pressed past the game select - how much it changes between two is its intro's speed; tools: none, a few lines of
     numpy): paced 2.9-3.0, own clock 4.7-5.0, the same with two held. NOT TRIED with a pad; Gridrunner 2018 and
@@ -530,6 +540,17 @@ floor plan only:
     effects0: 3.25.
   - TESTS: logs\hall2 (k_in, k_lawn, k_nave, k_aisle, k_low; m_intro, m_lawnplay, m_wallplay); --x=noshafts,
     noclouds, stillsky, nohaze, noset, noair, noreverb.
+  - THE OWNER'S LOOK (2026-12-19, later): "the sunshafts are a little strong and there are horizontal lines in it as
+    we look around. Let's reduce the strength by around 40%": SHAFT_POWER 0.034 -> 0.0204 and the sun's light in the
+    haze SUN_SHAFTS 0.3 -> 0.18. The lines: each sheet ended at the floor at 60% (a level line per sheet, one behind
+    the other) - now it fades right out over its last 1.5 m (1 m under the roof); and the glazing bars that run
+    ALONG a sheet shaded it in level stripes - a sheet now carries only the bars that cross it. Pictures only
+    (--x=view_0_0_-12_180_10, before / after); if lines remain as one turns, the haze's own slices are next to look at.
+    THEN (owner: "the stepping is still in the shafts ... a strip of individual sheets stitched together. Let's make
+    it so they tile cleanly"): NO SHEETS NOW - one box over the crossing; the shader adds the sun's light up along each
+    line of sight through it (20 steps, each pixel's start offset: a fine grain, no bands; the glass's unevenness a
+    noise picture made once - 40 steps with it worked out at each cost 3 ms of a 4K frame), as far as the first thing
+    behind (the depth picture). The same light_at() as before, both sets of bars again; / 3 keeps the sheets' strength.
   - CALLS: the shafts' strength (SHAFT_POWER: they veil the Gridrunner wall a little from the door); the sun's
     side and height; the bars' shadow lines across the lawn while it is played; the air's sound and the reverb by
     ear; the EXIT box (a museum's door has one - or not here); the benches' places.
@@ -2338,6 +2359,18 @@ Explorer pop up over the museum")
     `warp23,holohall,fwd_300_520,seq_...`): continuous. Frames: 8.3 ms median everywhere; from the holodeck with the
     door open (the hall drawn a second time) 95% 9.6 ms, 99% 12.4. NOT TRIED: with a pad; with a program running
     (the step is refused while the pad is a program's); the way in walked for real, then the door.
+  - FOUR SMALL FIXES (owner 2026-12-19, later still; pictures only):
+    - THE MOUTH at the Tower ("the join from the ramp to the corridor is messy"): corridor_set.gd _mouth - a dark
+      casing round it (jambs 6 cm inside the corridor's width to 30 cm outside, a lintel; z0 - 0.06 .. z0 + 0.24) that
+      takes in every raw end (cloth, dado, ceiling, the round wall's opening), and a brass threshold across the floor
+      over the boards' end and the landing's curved edge. The boards under the landing cut back inside the casing (the
+      landing ends at the mouth's side: they stuck out past it).
+    - The wall's caption: NEON REVOLUTION.
+    - THE DOOR'S LEAVES, OURS ("a frame and the interior. When they slide out, the interior section disappears"; "a
+      black area around the double doors ... extend the door width"): no longer the model's (a panel and a strip each,
+      5 cm short of the jambs) - door_model(leaves) makes each one slab from the middle into its jamb and up into the
+      lintel (LEAF_W 1.04, the model's metres), the seam and the grooves drawn by its shader, clipped at the jambs.
+      Test: --x=doork_N (the door held N% open).
   - THE OWNER'S WALK OF IT (2026-12-19, later), fixed - scripted pictures and timings only, no pad since:
     - "the door flips locations from the right to left" / "black, but then changes to pixel look ... keep it black
       on the main hall side": each face had its own leaf swinging towards one. Now ONE LEAF, the hall's: plain

@@ -370,6 +370,7 @@ func _build_door() -> void:
 		for mi in Look.meshes(m):
 			if not mi.visible: continue
 			mi.set_meta("side", -1.0 if str(mi.name).begins_with("leaf_l") else 1.0)
+			mi.set_meta("home", mi.position.x)
 			leaves.append(mi)
 	var holo_housing: Node3D = dressing.door_model(self, at, PI, HOLO_LAYER)
 	if leaves.is_empty():   # (no model here: plain leaves, a plain frame in the holodeck)
@@ -563,7 +564,7 @@ func _place_leaves() -> void:
 	for m in leaves:
 		var s: float = m.get_meta("side")
 		if m.has_meta("plain"): m.position = Vector3(cx + s * (DOOR.x / 4.0 + door_k * DOOR.x / 2.0), 0, z1)
-		else: m.position.x = s * smoothstep(0.0, 1.0, door_k) * LEAF_SLIDE   # (the model's own space: the housing turned, the leaves with it)
+		else: m.position.x = float(m.get_meta("home")) + s * smoothstep(0.0, 1.0, door_k) * LEAF_SLIDE   # (the model's own space: the housing turned, the leaves with it)
 
 
 # The holodeck: the grid below and above, the panel a few metres in.
@@ -1084,6 +1085,8 @@ func update(delta: float, p: Vector3, pad: Array, zone: int, fade: float) -> voi
 	# the portal's camera each time the door opened, were frames of 16 - 33 ms).
 	var near := Vector2(p.x - cx, p.z - z1).length() < DOOR_NEAR
 	door_k = move_toward(door_k, 1.0 if around and near else 0.0, delta / DOOR_TIME)
+	for t in main.tries:   # (tests: doork_N - the door held N% open)
+		if str(t).begins_with("doork_"): door_k = float(str(t).substr(6)) / 100.0
 	dressing.visible = around or _warm   # (not hidden while one is inside: shown again, it cost a 40 ms frame - its lamps' shadows, the bounce light)
 	var in_arc := p.x > px0 - 1.0 and _in_polybius(p)
 	if in_arc or (dressing.visible and not inside and _in_view(Vector3(px0 - WALL / 2.0, lv + P_DOOR.y / 2.0, pz), Vector3(0.0, P_DOOR.y / 2.0, P_DOOR.x / 2.0))): arc_hold = 1.5

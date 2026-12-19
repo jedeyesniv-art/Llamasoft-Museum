@@ -138,6 +138,8 @@ var stat_rt: Array[float] = []      # ms from tick to picture, the same-frame on
 var stat_same := 0
 var stat_late := 0
 var stat_work_us := 0
+var stat_read_us := 0
+var stat_show_us := 0
 
 
 func _init(game: String, tcp_port: int, userdata_dir: String, size := "", more := PackedStringArray()) -> void:
@@ -246,6 +248,7 @@ func sleep() -> void:
 	_cmd_left = 0
 	state = PackedByteArray()
 	restart_at = -1.0
+	_reader_end()
 	tcp.disconnect_from_host()
 
 
@@ -304,6 +307,12 @@ func _guard_step() -> void:
 func poll() -> void:
 	_guard_step()
 	if asleep: return
+	# (with the reader running the link is not polled here: the poll takes "readable, nothing to read" for the other
+	# side's goodbye - and the reader has just read it. The reader ends when the link does: that is the sign.)
+	if _reader != null:
+		if _reader.is_alive(): return
+		_reader_end()
+		tcp.disconnect_from_host()
 	tcp.poll()
 	var st := tcp.get_status()
 	if st == StreamPeerTCP.STATUS_CONNECTED:
@@ -311,11 +320,14 @@ func poll() -> void:
 			connected = true
 			taken = 0
 			tcp.set_no_delay(true)
+			_reader_end()
+			_reader_start()
 		return
 	var now := Time.get_ticks_msec() / 1000.0
 	if connected:
 		connected = false
 		lost = true
+		_reader_end()
 		tcp.disconnect_from_host()
 		restart_at = now + 0.6
 		return
@@ -354,37 +366,124 @@ func send_tick(buttons: int, axes: Array, playing: bool, hz: float) -> void:
 	tcp.put_data(tick)   # (a failure shows in the link's status: poll sees to it)
 
 
+# THE READER (read_thread; vr_game.gd's games, 2026-12-19 - owner, the Tower with Goat Up running: "framerates around
+# 80-90"): a VR game's picture is 1920 x 1080, 8 MB, and more than one a frame; read on the museum's own thread that
+# was 2.3 - 3.5 ms of every 8.3 ms frame, and a wait of 20 - 60 ms whenever a picture's header had come and its body
+# had not. With read_thread the link's reading is a thread of its own: whole pictures land in _inbox, _take_frame
+# takes them from there. (The thread only reads; sending, the link's upkeep and its closing stay with the museum.
+# It never waits inside the socket - a closed link ends it within a moment. Whoever owns the exhibit calls close()
+# or sleep() before letting it go.)
+var read_thread := false
+var _reader: Thread
+var _reader_stop := false
+var _inbox: Array = []               # each [w, h, the game's work, tick number, pixels, state, sound]
+var _inbox_lock := Mutex.new()
+
+
+func _reader_start() -> void:
+	if not read_thread or _reader != null: return
+	_reader_stop = false
+	_reader = Thread.new()
+	_reader.start(_reader_run)
+
+
+func _reader_end() -> void:
+	if _reader == null: return
+	_reader_stop = true
+	_reader.wait_to_finish()
+	_reader = null
+	_inbox.clear()
+
+
+# (the reader's) n bytes off the link; none: stopped, or the link gone.
+func _reader_get(n: int) -> PackedByteArray:
+	var out := PackedByteArray()
+	while out.size() < n:
+		if _reader_stop: return PackedByteArray()
+		var r: Array = tcp.get_partial_data(n - out.size())
+		if r[0] != OK: return PackedByteArray()
+		var got: PackedByteArray = r[1]
+		if got.is_empty(): OS.delay_usec(150)
+		elif out.is_empty() and got.size() == n: return got
+		else: out.append_array(got)
+	return out
+
+
+func _reader_run() -> void:
+	while not _reader_stop:
+		var hb := _reader_get(24)
+		if hb.size() < 24: return
+		if hb.decode_u32(0) != 0x4D415246:
+			push_error("the link is out of step")
+			return
+		var w := hb.decode_u16(4)
+		var h := hb.decode_u16(6)
+		var px := _reader_get(w * h * 4)
+		if px.size() < w * h * 4: return
+		var st := PackedByteArray()
+		if hb.decode_u32(16) > 0:
+			st = _reader_get(hb.decode_u32(16))
+			if st.is_empty(): return
+		var snd := PackedByteArray()
+		if hb.decode_u32(20) > 0:
+			snd = _reader_get(hb.decode_u32(20))
+			if snd.is_empty(): return
+		_inbox_lock.lock()
+		_inbox.append([w, h, hb.decode_u32(8), hb.decode_u32(12), px, st, snd])
+		while _inbox.size() > 4: _inbox.pop_front()   # (the museum stalled: the oldest never shown)
+		_inbox_lock.unlock()
+
+
 # One picture off the link, if a whole header is there (the rest follows at once). Returns its tick number, or -1.
 func _take_frame() -> int:
-	if tcp.get_status() != StreamPeerTCP.STATUS_CONNECTED or tcp.get_available_bytes() < 24:
-		return -1
-	var head: Array = tcp.get_data(24)
-	if head[0] != OK: return -1
-	var hb: PackedByteArray = head[1]
-	if hb.decode_u32(0) != 0x4D415246:
-		push_error("the link is out of step")
-		tcp.disconnect_from_host()
-		return -1
-	var w := hb.decode_u16(4)
-	var h := hb.decode_u16(6)
-	stat_work_us = hb.decode_u32(8)
-	var fseq := hb.decode_u32(12)
-	var state_bytes := hb.decode_u32(16)
-	var body: Array = tcp.get_data(w * h * 4)
-	if body[0] != OK: return -1
-	pixels = body[1]
+	var w := 0
+	var h := 0
+	var fseq := 0
 	var st := PackedByteArray()
-	if state_bytes > 0:
-		var sb: Array = tcp.get_data(state_bytes)
-		if sb[0] != OK: return -1
-		st = sb[1]
-		if keep_states: states.append(st)
+	if read_thread:   # (read already, by the reader: the oldest waiting)
+		_inbox_lock.lock()
+		var f: Array = _inbox.pop_front() if not _inbox.is_empty() else []
+		_inbox_lock.unlock()
+		if f.is_empty(): return -1
+		w = f[0]
+		h = f[1]
+		stat_work_us = f[2]
+		fseq = f[3]
+		pixels = f[4]
+		st = f[5]
+		if not st.is_empty() and keep_states: states.append(st)
+		if not (f[6] as PackedByteArray).is_empty(): sound.append_array(f[6])
+	else:
+		if tcp.get_status() != StreamPeerTCP.STATUS_CONNECTED or tcp.get_available_bytes() < 24:
+			return -1
+		var head: Array = tcp.get_data(24)
+		if head[0] != OK: return -1
+		var hb: PackedByteArray = head[1]
+		if hb.decode_u32(0) != 0x4D415246:
+			push_error("the link is out of step")
+			tcp.disconnect_from_host()
+			return -1
+		w = hb.decode_u16(4)
+		h = hb.decode_u16(6)
+		stat_work_us = hb.decode_u32(8)
+		fseq = hb.decode_u32(12)
+		var state_bytes := hb.decode_u32(16)
+		var _r0 := Time.get_ticks_usec()
+		var body: Array = tcp.get_data(w * h * 4)
+		stat_read_us += Time.get_ticks_usec() - _r0   # (tests: what the picture's bytes cost to read ...)
+		if body[0] != OK: return -1
+		pixels = body[1]
+		if state_bytes > 0:
+			var sb: Array = tcp.get_data(state_bytes)
+			if sb[0] != OK: return -1
+			st = sb[1]
+			if keep_states: states.append(st)
+		var sound_bytes := hb.decode_u32(20)
+		if sound_bytes > 0:
+			var ab: Array = tcp.get_data(sound_bytes)
+			if ab[0] != OK: return -1
+			sound.append_array(ab[1])
 	if not hold_pictures: state = st
-	var sound_bytes := hb.decode_u32(20)
-	if sound_bytes > 0:
-		var ab: Array = tcp.get_data(sound_bytes)
-		if ab[0] != OK: return -1
-		sound.append_array(ab[1])
 	taken += 1
 	if steady_ticks > 0:
 		_late_n += 1
@@ -420,6 +519,7 @@ func _show(px: PackedByteArray, w: int, h: int) -> void:
 			var gap := mini(f - _cad_frame, 9)   # (9: nine or more - a pause, a load)
 			_cad_hist[gap] = int(_cad_hist.get(gap, 0)) + 1
 		_cad_frame = f
+	var _s0 := Time.get_ticks_usec()
 	picture_image.set_data(w, h, false, Image.FORMAT_RGBA8, px)
 	if pic_w != w or pic_h != h:
 		picture.set_image(picture_image)
@@ -427,6 +527,7 @@ func _show(px: PackedByteArray, w: int, h: int) -> void:
 		pic_h = h
 	else:
 		picture.update(picture_image)
+	stat_show_us += Time.get_ticks_usec() - _s0   # (... and to put on its texture)
 
 
 # (tests: --x=cadence) Each exhibit shown since the last call: "<id>: <frames>x<count> ..." (9 = nine or more).
@@ -549,7 +650,7 @@ func receive(wait_usec: int) -> bool:
 	# (a miss counts only while pictures are coming: not before the first, nor across a load or a pause)
 	_due = steady_ticks > 0 and want >= 0 and _last_fseq >= 0 and seq - _last_fseq <= 8
 	while true:
-		tcp.poll()
+		if _reader == null: tcp.poll()
 		var fseq := _take_frame()
 		if fseq >= 0: any = true
 		if want >= 0 and fseq >= want:
@@ -584,4 +685,5 @@ func stats_text() -> String:
 
 
 func close() -> void:
+	_reader_end()
 	tcp.disconnect_from_host()

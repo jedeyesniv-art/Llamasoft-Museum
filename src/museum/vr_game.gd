@@ -175,6 +175,7 @@ func _init(main_: Node, id: String, port: int, ud: String, pick_button: int, ove
 	title = {"txk": "TxK (PC VR beta)", "moose": "Moose Life VR", "polybius": "Polybius"}.get(kind, "Goat Up VR" if pick == 1 else "Gridrunner (2018) VR")
 	root = ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
 	exhibit = Exhibit.new(id, port, ud)
+	exhibit.read_thread = not main_.tries.has("noreader")   # (its 8 MB pictures read off the museum's own thread: exhibit.gd THE READER; --x=noreader the old way)
 	exhibit.asleep = true
 	exhibit.start_fn = _start
 	var sh := Shader.new()

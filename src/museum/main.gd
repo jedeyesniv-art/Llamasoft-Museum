@@ -1021,31 +1021,16 @@ func _sky(at: Vector3, size: Vector2, wall: bool) -> void:
 	add_child(mi)
 
 
-# The sun's shafts in the hall's air (hall_shafts.gdshader): sheets through the crossing, a set across and a set along.
+# The sun's shafts in the hall's air (hall_shafts.gdshader): one volume over the crossing.
 var shaft_mat: ShaderMaterial
-const SHAFT_POWER := 0.034
+const SHAFT_POWER := 0.0204        # (owner 2026-12-19: "a little strong ... reduce the strength by around 40%": was 0.034)
 
 func _build_shafts() -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	const X0 := -18.0
-	const X1 := 16.3
-	const Z0 := -7.0
-	const Z1 := 23.0
-	const STEP := 3.0
-	var quads: Array = []
-	var z := Z0 + 1.0
-	while z < Z1:
-		quads.append([Vector3(X0, 0, z), Vector3(X1, 0, z), Vector3(X1, HALL_H, z), Vector3(X0, HALL_H, z), Vector3(0, 0, 1)])
-		z += STEP
-	var x := X0 + 1.0
-	while x < X1:
-		quads.append([Vector3(x, 0, Z0), Vector3(x, 0, Z1), Vector3(x, HALL_H, Z1), Vector3(x, HALL_H, Z0), Vector3(1, 0, 0)])
-		x += STEP
-	for q in quads:
-		for i in [0, 1, 2, 0, 2, 3]:
-			st.set_normal(q[4])
-			st.add_vertex(q[i])
+	# (one box over the crossing; the shader adds the light up along each line of sight through it)
+	var lo := Vector3(-18.0, 0.0, -7.0)
+	var hi := Vector3(16.3, HALL_H, 23.0)
+	var box := BoxMesh.new()
+	box.size = hi - lo
 	shaft_mat = ShaderMaterial.new()
 	shaft_mat.shader = load("res://hall_shafts.gdshader") as Shader
 	shaft_mat.set_shader_parameter("picture", sky_mats[0].get_shader_parameter("picture"))
@@ -1056,8 +1041,20 @@ func _build_shafts() -> void:
 	shaft_mat.set_shader_parameter("sky_rect", Vector4(cloud_x0, CROSS_Z0, cloud_w, CROSS_Z1 - CROSS_Z0))
 	shaft_mat.set_shader_parameter("bay_at", Vector2(-HALL_W / 2 + 2.0, CROSS_Z0 + 3.0))
 	shaft_mat.set_shader_parameter("power", SHAFT_POWER)
+	# the glass's unevenness - what makes rays of the light: a noise over the sky, made once
+	var fn := FastNoiseLite.new()
+	fn.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	fn.frequency = 0.045
+	fn.fractal_type = FastNoiseLite.FRACTAL_FBM
+	fn.fractal_octaves = 2
+	fn.fractal_lacunarity = 3.6
+	fn.fractal_gain = 0.4
+	shaft_mat.set_shader_parameter("streaks", ImageTexture.create_from_image(fn.get_seamless_image(512, 256)))
+	shaft_mat.set_shader_parameter("box_min", lo)
+	shaft_mat.set_shader_parameter("box_max", hi)
 	var mi := MeshInstance3D.new()
-	mi.mesh = st.commit()
+	mi.mesh = box
+	mi.position = (lo + hi) / 2.0
 	mi.material_override = shaft_mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
@@ -1522,7 +1519,7 @@ const SUN_AIM := Vector3(0.5, 0.0, 11.4)
 const SUN_AT := SUN_AIM + Vector3(-0.665, 1.0, 0.21) * (HALL_H + 30.0)
 const SUN_ANGLE := 13.0
 const SUN_ENERGY := 3.3
-const SUN_SHAFTS := 0.3            # how strongly its shafts stand in the haze
+const SUN_SHAFTS := 0.18           # how strongly its shafts stand in the haze
 const LAWN_MUSIC_DB := -0.7         # (-3 dB, then 30% louder: owner 2026-12-18)
 func _build_lawn_music() -> void:
 	var root := ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()

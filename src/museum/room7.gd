@@ -84,6 +84,14 @@ var goat_played := false
 var stand_at := Vector3.ZERO
 var stand_yaw := 0.0
 var prompt := ""
+var _down_d := 0.0
+var _down_slow := 0
+var _win_n := 0
+var _win_slow := 0
+var _win_worst := 0.0
+var _win_sum := 0.0
+var _goat_us := 0.0
+var _goat_worst := 0.0
 var frames := 0
 
 
@@ -727,7 +735,11 @@ func update(delta: float, p: Vector3, pad: Array, zone: int, fade: float) -> voi
 	goat_off_t = 0.0 if goat_on else goat_off_t + delta
 	goat.fade = e
 	stars_mat.set_shader_parameter("lit", e * (1.0 - goat.lit))
+	var _t0 := Time.get_ticks_usec()
 	goat.update(delta, goat_off_t < 2.0 and (main.quit_after < 0 or main.tries.has("goat")), pad)
+	var _el := float(Time.get_ticks_usec() - _t0)
+	_goat_us += _el
+	_goat_worst = maxf(_goat_worst, _el)
 	if goat_played and not goat.on: put_down()
 	_follow(delta)
 	_prompt(p)
@@ -821,6 +833,39 @@ func _tests() -> void:
 		var on := (frames / 180) % 2 == 0
 		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, on)
 		print("topflip: frame %d on %s" % [frames, on])
+	# (tests: rampdown - from frame 300: off the landing's top, down the ramp to its foot, across to the middle, 3 m a
+	# second by the clock; every frame over 9.5 ms printed. With `goat`: Goat Up running, as in a real visit.)
+	if main.tries.has("rampdown") and frames >= 300:   # (per 120 frames: how many were slow, the worst, what the exhibit's exchange took)
+		var ft: float = main.get_process_delta_time()
+		_win_n += 1
+		if ft > 0.0095: _win_slow += 1
+		_win_worst = maxf(_win_worst, ft)
+		_win_sum += ft
+		if _win_n == 120:
+			print("route: frames %d-%d: %d slow, mean %.1f ms, worst %.1f | goat update %.2f ms mean, %.1f worst | pics %d (%dx%d), read %.2f ms a frame, show %.2f" % [frames - 119, frames, _win_slow, _win_sum / 120.0 * 1000.0, _win_worst * 1000.0, _goat_us / 120.0 / 1000.0, _goat_worst / 1000.0, goat.exhibit.taken, goat.exhibit.pic_w, goat.exhibit.pic_h, goat.exhibit.stat_read_us / 120000.0, goat.exhibit.stat_show_us / 120000.0])
+			goat.exhibit.stat_read_us = 0
+			goat.exhibit.stat_show_us = 0
+			_win_n = 0; _win_slow = 0; _win_worst = 0.0; _win_sum = 0.0; _goat_us = 0.0; _goat_worst = 0.0
+	if main.tries.has("rampdown") and frames >= 300 and _down_d >= 0.0:
+		var dt: float = main.get_process_delta_time()
+		var mid_r := DRUM_R - RAMP_OUT - RAMP_W / 2.0
+		_down_d += dt * 3.0
+		var top := RAMP_RISE + RAMP_LAND - 2.0
+		var deg := top - rad_to_deg(_down_d / mid_r)
+		if deg > 2.0:
+			main.player_pos = _round(RAMP_FROM + deg, mid_r, _ramp_y(deg))
+			main.yaw = main._yaw_to(main.player_pos, _round(RAMP_FROM + deg - 6.0, mid_r, 0))
+		else:
+			var foot := _round(RAMP_FROM + 2.0, mid_r, 0)
+			var k := (_down_d - deg_to_rad(top - 2.0) * mid_r) / foot.distance_to(drum)
+			main.player_pos = foot.lerp(drum + Vector3(0, 0, 3.0), minf(k, 1.0))
+			main.yaw = main._yaw_to(foot, drum)
+			if k >= 1.0:
+				print("route: done at frame %d, %d frames over 9.5 ms of %d" % [frames, _down_slow, frames - 300])
+				_down_d = -1.0
+		if dt > 0.0095:
+			_down_slow += 1
+			if _down_slow < 12: print("route: frame %d %.1f ms at %.0f deg, y %.1f" % [frames, dt * 1000.0, deg, main.player_pos.y])
 	if main.tries.has("rampwalk") and frames >= 200:   # (tests: in by the hall's end, across to the ramp's foot, up it to the landing; 3 m a second)
 		var mid_r := DRUM_R - RAMP_OUT - RAMP_W / 2.0
 		var d := (frames - 200) * 0.05
