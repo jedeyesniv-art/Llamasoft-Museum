@@ -141,7 +141,8 @@ Labyrinth's Llamasoft flag).
   tools/vrexhibit/prepare.py), `holodeck.bat` (takeover_stand.*: Minotaur Rescue VR, Polybius on a cabinet).
 - THE OVERHAUL (branch museum-overhaul; PLAN.md has the stages, MUSEUM.md section 16 the kit): new room work uses
   look.gd (real surfaces from Museum\materials, trims, shadowed lamps, models, GI settings) and ui.gd (Inter, the
-  accent, pad glyphs) - no new copies of _mat / plain Labels. Files: tools/museum/get_materials.py (+ decals),
+  accent, pad glyphs) - no new copies of _mat / plain Labels. Any article or text hung up goes to main.reader.add()
+  (reader.gd: A reads it close - a free eye in a cone, LT / RT height, L3 back; room2.gd _press: the magazines). Files: tools/museum/get_materials.py (+ decals),
   get_models.py (CC0, ambientCG / Poly Haven), cloth.py (Blender), arcade_art.py + arcade_sheets.py (the arcade's own
   pictures and dust sheets), holodeck_door.py (Blender: the holodeck's door from its download), void_art.py (the void's flat: made-up covers, posters). Lamps need shadows now (bounced light leaks through walls).
 - Tests: Godot_..._console.exe --path src/museum -- --x=nointro,warpN --shot=F.png --shot-frame=N --quit-after=N

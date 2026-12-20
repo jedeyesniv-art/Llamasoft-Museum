@@ -125,6 +125,8 @@ Each machine here runs either the game's own code on our own small machine (the 
   copy at Wikimedia Commons ("Atari logo alt.svg"); it is there to mark Atari's two machines and claims nothing.
 - Mama Llama's pages in the museum: Zzap!64 (Newsfield) - the game's review (May 1985, p. 116) and "Slay It With
   Flowers", Gary Liddon's interview with Jeff (Christmas Special 1985, pp. 80-82), from scans of the magazine.
+- Syncro's pages in the museum: Commodore Horizons - "64 star game: Jeff Minter's Syncro" and its listing (January
+  1985, pp. 38-39 and 42-44; the listing's data by Kevin Bergin), from scans of the magazine.
 - Inter, the museum's typeface, by Rasmus Andersson (SIL Open Font Licence 1.1).
 - The full licence texts and where each part's source is are in the licences folder.
 

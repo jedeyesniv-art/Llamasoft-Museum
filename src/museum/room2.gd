@@ -10,9 +10,10 @@
 # THE ROOM (owner's pick 2026-12-18: "Altiplano at night"): an open-air plaza under the stars - no roof. North and
 # south the walls climb away in stone terraces; the paving is setts, with a court of dark polished slate in the middle;
 # braziers at the court's corners; moonlight from above. Its far wall is one screen of PSYCHEDELIA playing by itself
-# (the 1984 program), a stone doorway in its middle (room3.gd: the way on). The games stand in stone niches: Ancipital,
-# Iridis Alpha, Return of the Mutant Camels, Mama Llama (tablets beside it: the Zzap! review and Jeff's interview, _press),
-# Voidrunner and the demos either side of the way in.
+# (the 1984 program), a stone doorway in its middle (room3.gd: the way on). The games stand in stone niches: Iridis
+# Alpha and the demos (Syncro first; tablets beside it: Commodore Horizons' article and listing) on the north wall,
+# Return of the Mutant Camels and Mama Llama (tablets beside it: the Zzap! review and Jeff's interview) on the south,
+# Voidrunner and Ancipital either side of the way in. The tablets' pages are read close: _press, reader.gd.
 #
 # THE BATALYX PANOPTICON, the centrepiece. In the middle of the court stands the Batalyx artwork under a shaft of light.
 # A on it, and (owner 2026-12-18: "we need to feel them coming in and surrounding us") the plaza's lights die, a square
@@ -56,16 +57,20 @@ const LID_SECS := 2.1
 const NAMES := ["HALLUCIN-O-BOMBLETS", "AMC II", "IRIDIS BASE", "CIPPY ON THE RUN", "SYNCRO II", "PSYCHEDELIA"]
 const DEMOS := [["1986", "SYNCRO", "syncro_c64_native"], ["1986", "TAURUS / TORUS", "torus_c64_native"],
 	["1986", "TAURUS / TORUS TWO", "torus_two_c64_native"]]   # (years: to check)
-const GAMES := [                    # year, title, retro8's id, the wall (0 north, 1 south, 2 east), along it (0..1)
-	["1984", "ANCIPITAL", "ancipital_c64_native", 0, 0.3],
-	["1986", "IRIDIS ALPHA", "iridis_alpha_c64_native", 0, 0.7],
+# The places (owner 2026-12-20: "Let's put Syncro where Iridis is now. Iridis moves the left to take Ancipital's space,
+# Ancip takes Syncro's space" - the wall round Syncro's new place for its Commodore Horizons pages): north, Iridis Alpha
+# (west) and the demos' screen, Syncro first (east); Ancipital on the east wall, north of the way in. The list's
+# order is the links' (ports, saves): unchanged.
+const GAMES := [                    # year, title, retro8's id, the wall (0 north, 1 south, 2 / 3 east: south / north of the way in), along it (0..1)
+	["1984", "ANCIPITAL", "ancipital_c64_native", 3, 0.0],     # (the wall we come in by, north of the way in)
+	["1986", "IRIDIS ALPHA", "iridis_alpha_c64_native", 0, 0.3],
 	["1987", "RETURN OF THE MUTANT CAMELS", "romc_c64_native", 1, 0.25],
 	["1985", "MAMA LLAMA", "mama_llama_c64_native", 1, 0.7],
-	["1987", "VOIDRUNNER", "voidrunner_c16_native", 2, 0.0],   # (the wall we come in by, south of the way in)
-	["", "", "", 3, 0.0],                                      # (... and north of it: DEMOS, three on one screen - X)
+	["1987", "VOIDRUNNER", "voidrunner_c16_native", 2, 0.0],   # (... and south of it)
+	["", "", "", 0, 0.7],                                      # DEMOS, three on one screen (X): Syncro first - its pages beside it
 ]
 # the terraces' figures of light: a game's sprite (art/panels/icons), the wall (0 north, 1 south), along it, the tier
-const FIGURES := [["syncro", 0, 0.5, 0], ["ancipital", 0, 0.12, 1], ["iridis_alpha", 0, 0.88, 1],
+const FIGURES := [["ancipital", 0, 0.5, 0], ["iridis_alpha", 0, 0.12, 1], ["syncro", 0, 0.88, 1],   # (over their games' places)
 	["romc", 1, 0.47, 0], ["metagalactic_llamas", 1, 0.1, 1], ["voidrunner", 1, 0.9, 1]]
 const ART_W := 4.3                  # the Batalyx board's picture, this wide (the inlay's whole front: near square)
 const LIGHT_FROM := Vector3(9.0, 30.0, 0.0)   # the shaft on it comes from here (from the middle): the board throws a shadow
@@ -789,7 +794,7 @@ func _build_games(ud: String, loops: String, port: int) -> void:
 			s.position = Vector3(east - 0.25, 1.0 + s.h / 2.0, mid_z + (1.0 if g[3] == 2 else -1.0) * (r_in + (SIZE / 2.0 - r_in) / 2.0))
 			s.rotation.y = -PI / 2.0
 		add_child(s)
-		if g[3] == 3: s.setup_versions(DEMOS, port + i, ud, loops)   # (the last of GAMES: its versions' links after it)
+		if g[2] == "": s.setup_versions(DEMOS, port + i, ud, loops)   # (the last of GAMES: its versions' links after it)
 		else: main.set_up_screen(s, g[2], port + i, ud, loops)   # (its other versions, if any: main.gd VERSIONS)
 		s.zone = 1   # (main.gd Zone.ROOM2)
 		main.screens.append(s)
@@ -801,59 +806,100 @@ func _build_games(ud: String, loops: String, port: int) -> void:
 			Look.box(s, Vector3(minf(side * (hw + 0.2), side * (hw + 1.1)), -hh - 0.5, -0.25), Vector3(maxf(side * (hw + 0.2), side * (hw + 1.1)), hh + 0.3, 0.6), ashlar)
 		Look.box(s, Vector3(-hw - 1.4, hh + 0.3, -0.25), Vector3(hw + 1.4, hh + 1.3, 0.75), ashlar)
 		Look.box(s, Vector3(-hw - 1.4, -hh - 1.0, -0.25), Vector3(hw + 1.4, -hh - 0.5, 0.8), ashlar)
-		if g[2] == "mama_llama_c64_native": _press(s, ashlar)   # its special exhibit: the Zzap! review and Jeff's answer
+		if PRESS.has(g[2]): _press(s, ashlar, PRESS[g[2]])   # its magazine pages either side (Mama Llama's, Syncro's)
 
 
-# MAMA LLAMA'S TABLETS (owner 2026-12-20: "the Mama Llama review and the subsequent interview they did with Jeff ...
-# on the wall next to ML"): stone tablets either side of its niche, the magazine's own pages on them (Museum\art\press,
-# tools/museum/press_pages.py) - left the review, right the interview's three pages (its first two a spread: Jeff and
-# the llama across both). Hung low enough to read (their foot PRESS_FOOT off the floor), PRESS_H tall; the right
-# tablet reaches toward Return of the Mutant Camels' niche (0.6 m clear of it). A page not there: the panel bare.
-const PRESS := [["ZZAP! 64, MAY 1985\nTHE REVIEW", -1.0, ["zzap_mama_llama_review"]],
-	["ZZAP! 64, CHRISTMAS 1985  -  THE MINTER INTERVIEW", 1.0, ["zzap_minter_interview_1", "zzap_minter_interview_2", "zzap_minter_interview_3"]]]
-const PRESS_H := 2.6                 # a page's height (its width from the scan: 961 x 1369)
+# THE PRESS: magazine pages on stone tablets either side of a game's niche, each tablet ONE ARTICLE for the reader
+# (reader.gd: A on it reads it close). The pages' own scans (Museum\art\press, tools/museum/press_pages.py); a spread
+# is one picture, its two pages joined at the fold (owner 2026-12-20: "laid out so the two pages connect as a spread").
+#   MAMA LLAMA (owner 2026-12-20: "the Mama Llama review and the subsequent interview they did with Jeff ... on the wall
+#     next to ML"): left Zzap!'s review, right Jeff's interview - its first two pages a spread (Jeff and the llama
+#     across both), then its third.
+#   SYNCRO (the demos' screen; owner 2026-12-20: "an article that was about the original Syncro game (two pages) and
+#     its code (3 pages) ... the code could be stacked vertically for space"): Commodore Horizons, January 1985 - left
+#     the listing's three pages one over another (read up close: LT / RT the eye's height), right the article's spread.
+# A tablet: its caption (its lines short enough for the tablet: it is not wrapped), its side (-1 left, 1 right, as one faces the screen), its pages' height, its rows of pages
+# (top first; a row's pictures side by side, each as wide as its scan). A page not there: the panel bare.
+const PRESS := {
+	"mama_llama_c64_native": [
+		["ZZAP! 64, MAY 1985\nTHE REVIEW", -1.0, 2.6, [["zzap_mama_llama_review"]]],
+		["ZZAP! 64, CHRISTMAS 1985\nTHE MINTER INTERVIEW", 1.0, 2.6, [["zzap_minter_interview_spread", "zzap_minter_interview_3"]]]],
+	"": [   # (the demos' screen: Syncro first)
+		["COMMODORE\nHORIZONS\nJANUARY 1985\nTHE LISTING", -1.0, 1.9,
+			[["horizons_syncro_listing_1"], ["horizons_syncro_listing_2"], ["horizons_syncro_listing_3"]]],
+		["COMMODORE HORIZONS, JANUARY 1985\n64 STAR GAME: JEFF MINTER'S SYNCRO", 1.0, 2.6, [["horizons_syncro_spread"]]]],
+}
 const PRESS_FOOT := 0.9              # the pages' foot above the floor
-const PRESS_GAP := 0.12
+const PRESS_GAP := 0.12              # between pages not joined
 const PRESS_FROM := 5.6              # the tablets' inner edge from the screen's middle (the niche's sill reaches 5.4)
+const PAGE_ASPECT := 0.72            # a page whose scan is missing: this wide for its height
 
 
-func _press(s: Node3D, stone: Material) -> void:
-	var pw := PRESS_H * 961.0 / 1369.0
+func _press(s: Node3D, stone: Material, tablets: Array) -> void:
 	var foot := PRESS_FOOT - s.position.y   # (in the screen's own space: its middle is s.position.y up)
 	var dark := Look.paint(Color(0.05, 0.05, 0.07), 0.5)
-	for t in PRESS:
-		var pages: Array = t[2]
+	for t in tablets:
+		var ph: float = t[2]
+		var rows: Array = t[3]
+		var texs: Array = []   # per row: its pictures (null: missing)
+		var widths: Array = []
+		var span := 0.0
+		for row in rows:
+			var rt: Array = []
+			var rw: Array = []
+			var total := -PRESS_GAP
+			for name in row:
+				var tex := Look.picture("art/press/%s.jpg" % name)
+				rt.append(tex)
+				rw.append(ph * (float(tex.get_width()) / tex.get_height() if tex != null else PAGE_ASPECT))
+				total += rw[-1] + PRESS_GAP
+			texs.append(rt)
+			widths.append(rw)
+			span = maxf(span, total)
+		var tall := rows.size() * ph + (rows.size() - 1) * PRESS_GAP
 		var side: float = t[1]
-		var span := pages.size() * pw + (pages.size() - 1) * PRESS_GAP
 		var mid := side * (PRESS_FROM + 0.35 + span / 2.0)   # (0.2 of stone, 0.15 of panel, then the pages)
 		var lo := Vector3(mid - span / 2.0, foot, 0.0)
-		var hi := Vector3(mid + span / 2.0, foot + PRESS_H, 0.0)
-		Look.box(s, lo + Vector3(-0.35, -0.35, -0.25), hi + Vector3(0.35, 0.75, 0.12), stone)
-		Look.box(s, lo + Vector3(-0.15, -0.15, 0.1), hi + Vector3(0.15, 0.55, 0.16), dark)
+		var hi := Vector3(mid + span / 2.0, foot + tall, 0.0)
+		var cap := 0.2 + 0.175 * (String(t[0]).count("\n") + 1)   # (the caption's room over the pages)
+		Look.box(s, lo + Vector3(-0.35, -0.35, -0.25), hi + Vector3(0.35, cap + 0.2, 0.12), stone)
+		Look.box(s, lo + Vector3(-0.15, -0.15, 0.1), hi + Vector3(0.15, cap, 0.16), dark)
 		var card := Label3D.new()
 		card.text = t[0]
+		card.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 		if Ui.font != null: card.font = Ui.font
 		card.font_size = 48
 		card.pixel_size = 0.003
 		card.modulate = Color(0.85, 0.85, 0.9)
-		card.position = Vector3(mid, hi.y + 0.27, 0.165)
+		card.position = Vector3(mid, hi.y + 0.1, 0.165)
 		s.add_child(card)
-		for k in pages.size():
-			var tex := Look.picture("art/press/%s.jpg" % pages[k])
-			if tex == null: continue
-			var m := StandardMaterial3D.new()
-			m.albedo_texture = tex
-			m.roughness = 0.85
-			m.emission_enabled = true   # (the room is dim stone: the pages carry a little light of their own, to read by)
-			m.emission_texture = tex
-			m.emission_energy_multiplier = 0.45
-			var q := MeshInstance3D.new()
-			var quad := QuadMesh.new()
-			quad.size = Vector2(pw, PRESS_H)
-			q.mesh = quad
-			q.material_override = m
-			q.position = Vector3(lo.x + pw / 2.0 + k * (pw + PRESS_GAP), foot + PRESS_H / 2.0, 0.17)
-			s.add_child(q)
+		var article := Node3D.new()   # (the reader's: its middle, its +z out of the pages)
+		article.position = Vector3(mid, foot + tall / 2.0, 0.17)
+		s.add_child(article)
+		var mats: Array = []
+		for r in rows.size():
+			var rw: Array = widths[r]
+			var x: float = -(rw.reduce(func(a, w): return a + w, 0.0) + (rw.size() - 1) * PRESS_GAP) / 2.0
+			var y := tall / 2.0 - ph / 2.0 - r * (ph + PRESS_GAP)
+			for k in rw.size():
+				var tex: Texture2D = texs[r][k]
+				if tex != null:
+					var m := StandardMaterial3D.new()
+					m.albedo_texture = tex
+					m.roughness = 0.85
+					m.emission_enabled = true   # (the room is dim stone: the pages carry a little light of their own, to read by)
+					m.emission_texture = tex
+					m.emission_energy_multiplier = 0.45
+					var q := MeshInstance3D.new()
+					var quad := QuadMesh.new()
+					quad.size = Vector2(rw[k], ph)
+					q.mesh = quad
+					q.material_override = m
+					q.position = Vector3(x + rw[k] / 2.0, y, 0.0)
+					article.add_child(q)
+					mats.append(m)
+				x += rw[k] + PRESS_GAP
+		main.reader.add(article, Vector2(span, tall), mats)
 
 
 func _face(parent: Node3D, n: int, size: Vector2, at: Vector3, turn: Vector3, crop := Rect2(0, 0, 1, 1)) -> void:

@@ -39,6 +39,7 @@ const HallSet := preload("res://hall_set.gd")
 const Screen := preload("res://screen.gd")
 const Labyrinth := preload("res://labyrinth.gd")
 const Room2 := preload("res://room2.gd")
+const Reader := preload("res://reader.gd")
 const Room3 := preload("res://room3.gd")
 const Room4 := preload("res://room4.gd")
 const Room5 := preload("res://room5.gd")
@@ -316,6 +317,7 @@ var zone_next := Zone.HALL
 var zone_held := 0.0
 var zone_k: Array[float] = [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]   # each part's sound level: 1 in it, fading to 0 when left
 var room2: Room2                    # the second room, past the corridor (room2.gd)
+var reader: Reader                  # the magazines' pages and any text hung up: read close (reader.gd)
 var flat_view: TextureRect          # the "Flat" seat: the game's picture as it is
 const ROOM_MARGIN := 0.035
 var seat := 0
@@ -1341,6 +1343,9 @@ func _build_screens(ud: String) -> void:
 	add_child(vault)
 	vault.setup(VAULT_GAME, SCREEN_PORT + ROOM.size(), ud.path_join(VAULT_GAME), loops)
 	screens.append(vault)
+	reader = Reader.new()   # (before the rooms: they hang their articles on it)
+	reader.main = self
+	add_child(reader)
 	room2 = Room2.new()
 	add_child(room2)
 	room2.setup(self, VAULT_X, VAULT_R, -HALL_L / 2 - VAULT_L, ud, loops, SCREEN_PORT + 20)
@@ -2168,6 +2173,7 @@ func _fill_distance(fill: float) -> float:
 
 # Where the view belongs now: [position, yaw, pitch] - a seat, the mower, else the visitor's own eyes.
 func _target_pose() -> Array:
+	if play == Play.NONE and reader.busy(): return reader.pose()   # (an article read: the eye floats before it)
 	if play == Play.NONE and room2.busy(): return room2.pose()
 	if play == Play.NONE and room4.busy(): return room4.pose()   # (the Tempest Zone: before the big screen)
 	if play == Play.NONE and room5.busy(): return room5.pose()   # (Tempest 3000: before its TV)
@@ -2250,7 +2256,7 @@ func _place_camera(delta: float) -> void:
 # second room's places.
 # A game or a room's thing has the pad (its Back is the game's): the museum's menu does not open.
 func _pad_ours() -> bool:
-	return lab.active() or play != Play.NONE or room2.busy() or room3.busy() or room4.busy() or room5.busy() or room6.busy() or room7.busy() or room8.busy() or vita.busy() or ipad_carry.busy() or pocketpc.busy()
+	return lab.active() or play != Play.NONE or reader.busy() or room2.busy() or room3.busy() or room4.busy() or room5.busy() or room6.busy() or room7.busy() or room8.busy() or vita.busy() or ipad_carry.busy() or pocketpc.busy()
 
 
 # The menu's Effects (owner 2026-12-16: "most PCs won't have nearly this level of performance"). On the 5070 Ti each
@@ -2677,7 +2683,11 @@ func _pressed(name: String, now: bool) -> bool:
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and reader.busy():
+		reader.mouse_moved(e.relative)   # (reading: the look is the reader's)
+	elif e is InputEventMouseButton and e.pressed and reader.busy() and (e.button_index == MOUSE_BUTTON_WHEEL_UP or e.button_index == MOUSE_BUTTON_WHEEL_DOWN):
+		reader.wheel_turned(1.0 if e.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0)
+	elif e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		yaw -= e.relative.x * 0.0022 / zoom
 		pitch = clampf(pitch - e.relative.y * 0.0022 * (-1.0 if invert_mouse else 1.0) / zoom, -1.4, 1.4)
 	elif e is InputEventKey and e.pressed and not e.echo:
@@ -2686,6 +2696,7 @@ func _unhandled_input(e: InputEvent) -> void:
 				lab.skip()
 				_lab_lens()
 			elif play != Play.NONE: _set_play(Play.NONE)
+			elif reader.busy(): reader.close()
 			elif menu.is_open: menu.back()
 			elif not _pad_ours(): menu.open()
 		elif e.keycode == KEY_F3:
@@ -2746,6 +2757,12 @@ func _walk(delta: float) -> void:
 	var left_click := _pressed("down", d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_LEFT_STICK))
 	lawn_hud.visible = play == Play.LAWN
 	prompt.position.y = get_viewport().get_visible_rect().size.y * (0.875 if play == Play.LAWN else 1.0) - 80.0
+	if play == Play.NONE and reader.busy():   # (an article read - reader.gd: the pad floats the eye; L3 / E back)
+		if left_click or use: reader.close()
+		else: reader.step(d, delta)
+		prompt.text = reader.prompt
+		prompt.modulate.a = 1.0
+		return
 	if play == Play.NONE and room3.busy():   # (the bedroom's disk box or its ST: L3 / E puts it down)
 		if left_click or use: room3.put_down()
 		prompt.text = room3.prompt
@@ -2847,6 +2864,10 @@ func _walk(delta: float) -> void:
 	var y_now := _pressed("y_walk", (d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_Y)) or Input.is_key_pressed(KEY_Y))
 	if y_now and inventory.take_out(): return
 	var a_now := _pressed("a", d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_A))
+	var article := reader.aimed(camera.global_position, -camera.global_transform.basis.z)   # (an article looked at: A reads it)
+	if (a_now or use) and article >= 0:
+		reader.open(article)
+		return
 	if (a_now or use) and room2.use(player_pos, yaw, pitch): return   # (the Panopticon: its artwork, its faces)
 	if left_click: room2.left_click()
 	if (a_now or use) and room3.use(player_pos, yaw, pitch): return   # (the bedroom: the chair, the wardrobe, the desk)
@@ -2904,6 +2925,7 @@ func _walk(delta: float) -> void:
 		return
 	prompt.text = ("The game is starting..." if asked_screen != null else "A (or E): play" + ("      X (or F): the next version" if at_screen.versions.size() > 1 else "")) if at_screen != null else "" if not on_lawn else "A (or E): carry on mowing      X (or F): a fresh lawn" if lawn_game_on else "A (or E): mow the lawn"
 	if lawn.holds(player_pos, 0.3) and lawn_setup != 2: prompt.text = "The lawn is being laid (a minute, the first time)..."
+	if article >= 0 and asked_screen == null: prompt.text = "A (or E): read"
 	if prompt.text == "" and room2.prompt != "": prompt.text = room2.prompt
 	if prompt.text == "" and room3.prompt != "": prompt.text = room3.prompt
 	if prompt.text == "" and vita.prompt != "": prompt.text = vita.prompt
@@ -3111,6 +3133,11 @@ func _process(delta: float) -> void:
 				for k in int(nv[1]): sc.next_version()
 				if sc == wall_screen: _wall_changed()
 			print("warp: on the mark of %s (%s) at %s, the screen at %s" % [sc.title, sc.game_id, str(sc.spot()), str(sc.global_position)])
+		if x.begins_with("read") and frame_count == 60:   # (tests: --x=readN[_X_Y_Z] - article N read[, the eye at X Y Z in its space])
+			var rv := x.substr(4).split("_")
+			reader.open(clampi(int(rv[0]), 0, reader.items.size() - 1))
+			if rv.size() >= 4: reader.test_at(Vector3(float(rv[1]), float(rv[2]), float(rv[3])))
+			print("read: article %d of %d, its size %s, the eye at %s (full: %.2f m out)" % [reader.cur, reader.items.size(), str(reader.items[reader.cur].size), str(reader.off), reader.far])
 		if x.begins_with("pitch_") and frame_count == 45: pitch = deg_to_rad(float(x.substr(6)))   # (tests: --x=warpN,pitch_DEG - look up / down from a warp)
 		if x.begins_with("menu") and frame_count == 60:
 			menu.open()
@@ -3128,6 +3155,8 @@ func _process(delta: float) -> void:
 			if Vector2(player_pos.x - sp.x, player_pos.z - sp.z).length() < 1.5:
 				s.next_version()
 				if s == wall_screen: _wall_changed()
+	if tries.has("aim") and frame_count == 250:   # (tests: the article the eyes are on - A would read it)
+		print("aim: article %d" % reader.aimed(camera.global_position, -camera.global_transform.basis.z))
 	if tries.has("ask") and frame_count == 300:   # (tests: A on the mark the visitor stands on)
 		for s in screens:
 			var sp: Vector3 = s.spot()

@@ -838,15 +838,41 @@ floor plan only:
 - THE PLAZA (40 m square, no roof): setts; a slate court (16 m) with a kerb - ALL MATT, DUSTY (owner 2026-12-18: "much
   less shiny ... a bit dusty": the sets' roughness maps are not used); NORTH AND SOUTH THE WALLS CLIMB AWAY IN FOUR
   STONE TERRACES (8 / 12 / 16 / 20 m, 2.2 m back each), game sprites as figures of light on their steps; the six
-  screens (8 x 6 m, cased) each in a stone niche; Mama Llama's two tablets.
-- MAMA LLAMA'S TABLETS (owner 2026-12-20: "the Mama Llama review and the subsequent interview ... on the wall next
-  to ML"): the magazine's own pages (room2.gd _press, PRESS) - left Zzap!64's review (May 1985, p. 116), right "Slay
-  It With Flowers", Gary Liddon's interview with Jeff (three pages; their footers say Christmas Special 1985, pp.
-  80-82, the PDF's name Issue 9, Jan 1986), its first two a spread. Pages 2.6 m tall, their foot 0.9 m up (read from
-  the floor), a little light of their own (emission 0.45: dim stone); captions over them on the dark panel. The right
-  tablet runs toward Return of the Mutant Camels' niche (0.6 m clear). The scans: tools/museum/press_pages.py (the
-  PDFs in quarantine\mamallama_manual -> Museum\art\press, each page's JPEG byte for byte). Seen: logs\versions
-  ml_wide, ml_interview, ml_review2 (the review's caption on two lines: one page is narrower than it).
+  screens (8 x 6 m, cased) each in a stone niche; the magazines' tablets either side of Mama Llama and Syncro.
+- THE PLACES (owner 2026-12-20: "Let's put Syncro where Iridis is now. Iridis moves the left to take Ancipital's
+  space, Ancip takes Syncro's space"): north Iridis Alpha (west) and the demos' screen (Syncro first; east - the wall
+  round it now free for its pages), Ancipital on the east wall north of the way in (Voidrunner south of it). The
+  terraces' figures moved with them (Iridis over Iridis, Syncro's goat-man over Syncro, Ancipital's in the middle).
+  GAMES' order (the links' ports, saves) unchanged.
+- THE TABLETS (room2.gd PRESS, _press: any game's - a tablet = a caption, a side, a page height, rows of pages; ONE
+  ARTICLE for the reader): the magazines' own pages, a little light of their own (emission 0.45: dim stone), their
+  foot 0.9 m up, captions over them (not wrapped: lines short enough for the tablet).
+  MAMA LLAMA (owner 2026-12-20: "the Mama Llama review and the subsequent interview ... on the wall next to ML"):
+  left Zzap!64's review (May 1985, p. 116), right "Slay It With Flowers", Gary Liddon's interview with Jeff (three
+  pages; their footers say Christmas Special 1985, pp. 80-82, the PDF's name Issue 9, Jan 1986) - its first two
+  JOINED AS A SPREAD (owner 2026-12-20: "laid out so the two pages connect as a spread"), then the third. 2.6 m tall.
+  SYNCRO (owner 2026-12-20: "an article that was about the original Syncro game (two pages) and its code (3 pages)
+  ... the code could be stacked vertically for space"): Commodore Horizons, January 1985 - right the article's spread
+  ("64 star game: Jeff Minter's Syncro", pp. 38-39, 2.6 m tall), left the listing's three pages one over another
+  (pp. 42-44, 1.9 m each: 5.9 m tall, read close in the reader with LT / RT).
+  The scans: tools/museum/press_pages.py (quarantine\mamallama_manual, quarantine\documents\Syncro ->
+  Museum\art\press; single pages byte for byte, a spread made of its two: the left cut where the right page's scan
+  takes over, found by matching the two strips - each scan holds a little of the other side of the fold). Seen:
+  logs\reader north2, mama, aim; reading: listing_full, listing_close, article_full, interview_full.
+- THE READER (reader.gd; owner 2026-12-20: "if we click on an article, our camera zooms in to view it full size ...
+  freelook controls to push in ... LT and RT can control our height ... contained to a cone around the article ...
+  L3 will give normal control back ... keep this as a plan to view any other articles or text we add ... gently
+  increase the brightness of the page ... fade it back when leaving"). FOR ANY TEXT HUNG UP: main.reader.add(node,
+  size, materials) - node the article's middle (+z out of it, upright), size its face, materials its pages' (their
+  emission raised while read). Walking, looking at one within 9 m: "A (or E): read" - A / E / a click reads it: the
+  view goes (1 s) to where the whole article fills it, then floats: left stick / WASD the way one looks (push in,
+  pull out, sideways), the mouse wheel in / out, LT / RT (C / Space) down / up, right stick / mouse looks (at most
+  0.6 rad off straight at it); L3 / E / Esc back. The eye is held in a cone: 0.18 m to 1.15x the full view out,
+  sideways / up-down over the whole face plus 0.3 m a metre out; slower near the page (0.9 x the distance a second,
+  0.25 .. 2.5 m/s). The pages' emission +0.6 over 1.2 s, back down after. The controls' line shows 6 s, then fades.
+  Tests: --x=readN[_X_Y_Z] (article N read, the eye at X Y Z in its space; prints its size and full distance; 0 the
+  review, 1 the interview, 2 Syncro's listing, 3 its article), --x=aim (prints the article looked at, frame 250).
+  OPEN: the pad's feel (the owner's to try): speeds, cone, the look's limit, the light's lift.
 - FOUR CARVED HEADS at the court's corners (owner 2026-12-18: no fire; "In Iridis Alpha, the Warp Gate is ... the
   Batalyx head. Could we turn that into a voxel model ... aged, weathered ... wooden carved"): planet one's Warp Gate
   as the game draws it (sixteen characters, mwenge's planet1Charset $30-$3F: room2.gd GATE), each pixel a block of old
@@ -936,9 +962,10 @@ floor plan only:
   retro8 version psychedelia_c64_native (games8: no tile takes it; C64\psychedelia-c64.prg off the Lightsynth
   disk by tools/psychedelia_extract.py), live while the visitor is in the room, the stick moved for it (two sines,
   fire held); the picture's middle 70% band over the wall, 38 x 20 m.
-  THE WALLS: Ancipital and Iridis Alpha (north), Return of the Mutant Camels and Mama Llama (south; "Camels c64"
-  in the design read as Return - ask), ordinary Screens 8 x 6 m with placeholder films; Mama Llama has two tablets
-  beside it: the Zzap! review and Jeff's interview (2026-12-20, THE PLAZA's notes above).
+  THE WALLS: Ancipital and Iridis Alpha (north; since 2026-12-20 Iridis Alpha and the demos north, Ancipital east -
+  THE PLACES above), Return of the Mutant Camels and Mama Llama (south; "Camels c64" in the design read as Return -
+  ask), ordinary Screens 8 x 6 m with placeholder films; Mama Llama has two tablets beside it: the Zzap! review and
+  Jeff's interview (2026-12-20, THE PLAZA's notes above).
   THE BATALYX PANOPTICON (owner: "a big swing"): the artwork (art/panels/batalyx.png) in the middle; A there and
   it goes, four walls rise from the floor and a ceiling comes down on wires (3.5 s) - a box 12 x 12 x 9 m, every
   face a screen: Hallucin-O-Bomblets north, AMC II east, Iridis Base south, Cippy on the Run west, Syncro II
@@ -2755,6 +2782,8 @@ Explorer pop up over the museum")
   (Poly Haven glTF); cloth by Blender: tools/museum/cloth.py (a sheet dropped over boxes or a model, --pin edges,
   --thick for a duvet; --over-height H, --turn DEG, --preview F.png) - the bedroom's duvet, the arcade's dust
   sheets (tools/museum/arcade_sheets.py). Decals (Museum\decals: ambientCG's, opacity as alpha) by get_materials.py.
+- TEXT TO READ (reader.gd, 2026-12-20): any article or text hung in a room is given to main.reader.add() - A reads it
+  close (a free eye in a cone before it, the page's light raised); room2.gd _press shows how (THE PLAZA's notes).
 - THE UI KIT (ui.gd): Inter (res/museum/fonts, OFL) as every Label's and Label3D's font; the accent orange; glyph()
   = a pad button drawn (letters in rings, PlayStation shapes by the pad's name, pills for LB / START ...); hints().
 - THE MENU (museum_menu.gd, drawn by hand): a column down the left; Resume, Warp (WARPS: one per major area, eleven),
