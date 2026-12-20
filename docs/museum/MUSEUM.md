@@ -1063,12 +1063,12 @@ floor plan only:
     own tune); ONE music box (room4.box), listening to the PC for whichever room asks. main.gd: X opens the desk
     that can open here (_synth_hosts), the pad is its while it is on. room4 is still its own desk (older copy).
   - THE VLM-2 TUNNEL (room5.gd, vlm2_tunnel.cfg): THE VLM / VLM-2 / THE ROOM / MUSIC. As the museum has it nothing
-    changes: VLM-2, its three effects along the way, Tempest 3000's tune, VLM-2 on its whispered copy. The tab up
+    changes: VLM-2, its three effects along the way, Tempest 3000's tune (track 18), VLM-2 hearing its file. The tab up
     shows on the walls; an effect picked makes that lightsynth the walls' (VLM-2: "changes along the tunnel" off).
     THE VLM here is a second vlm.exe, flat (port + 1), awake only as the walls' or with the panel up; it does not
-    say which effect is on (the head reads "..." unless auto change is off). A picked track or the PC's sound:
-    VLM-2 started again on the PC's sound (full level - livelier than its whisper), the music at full along the
-    whole tunnel. A in the tunnel (VLM-2's own pad) is as before.
+    say which effect is on (the head reads "..." unless auto change is off). A picked track: VLM-2 started again on its
+    file; the PC's sound: on the PC (since 2026-12-20, section 8); either way the music at full along the whole
+    tunnel. A in the tunnel (VLM-2's own pad) is as before.
   - THE VOID (room6.gd, neon_void.cfg): NEON / MUSIC. Neon's presets as its own grid (100 here; 16 slots a bank),
     "Change preset" by the clock (off: as Neon has it), SAVE / RESET under the grid; the music TxK's theme unless
     picked. X is the panel now, NOT "Neon's own controls": panel up, the left stick is Neon's; hidden (X), the pad
@@ -1528,9 +1528,16 @@ loading went with it to its station - station.gd; the sofa, shelves, discs and t
 - REBUILT 2026-12-18 (owner: "condense [the back half] into two stronger sections"; "make it curvy like a snake ...
   blend between effects as we walk through"). The stairs down from the plain as they were; the tunnel is now 34 m
   and winds (SNAKE_A 2.4 m each way, 1.5 turns, straight at both ends), its floor with it. In thirds it changes
-  VLM-2's effect (EFFECTS 51, 23, 77 - 23 and 77 are a first pick, untuned): the wall cross-fades from a held copy
+  VLM-2's effect (EFFECTS 122, 33, 56 start to end - the owner's, 2026-12-20; before: 51, 23, 77): the wall cross-fades from a held copy
   of the old picture to the new over BLEND 2 s (tunnel_wall.gdshader `before` / `blend`). It opens straight onto the
   void's landing; VLM-2 stops once the visitor is out (the part's fade).
+- THE TUNE (owner 2026-12-20): Tempest 3000's track 18 (T3K_TRACK; was 1). WHAT VLM-2 HEARS (owner: "the t3k
+  track should be default, only listen to the PC when no music is playing"): the music's own file at its own level -
+  track18.wav (t3k_music.py FULL_TRACKS; round) or a picked track's WAV (the music box's) - and the PC only when the
+  panel's "The PC's sound" is on. No more whisper here (it was for effect 91; the Tempest Zone's VLM-2 still hears
+  track 1's). A new file restarts VLM-2: the stretch's effect waits for its first picture (a command sent while it
+  started was lost - the walls stayed on the last effect). Tests: tubewalk (logs what VLM-2 hears),
+  tubewalk,vlm2_tunnel_music (T3K -> Polybius 3 -> the PC; logs\tunnel18d).
 - GONE: the long room and the Gridrunner++ room (their three games are on the Pocket PC: section 14), main.gd's
   parts POCKET and GRID (the enum keeps them, unused).
 - Tests: --x=warp11 (the tunnel), warp13 (its far end), tubewalk, walkdown (out onto the landing, who's awake),

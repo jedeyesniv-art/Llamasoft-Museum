@@ -41,16 +41,18 @@ with open(nuz, "rb") as f:
         print("%s  %.1f MB" % (path, size / 1048576.0))
 print("%d tracks" % n)
 
-# The museum's tunnel (room5.gd): VLM2's effect 91 is the owner's yellow and green oils only on very quiet sound (loud:
-# a blue snowflake; silent: flat green) - so VLM2 hears its own copy of the tunnel's tune, at VLM_GAIN (vlm2.exe
-# --music=trackNN_vlm.wav --music-loop). Its decoder reads WAV, not Ogg: soundfile (libsndfile) makes it.
+# The Tempest Zone (room4.gd): VLM2's effect 91 is the owner's yellow and green oils only on very quiet sound (loud:
+# a blue snowflake; silent: flat green) - so its VLM2 hears its own copy of track 1, at VLM_GAIN (vlm2.exe
+# --music=trackNN_vlm.wav --music-loop). The tunnel (room5.gd, owner 2026-12-20) hears its tune at its own level:
+# FULL_TRACKS -> trackNN.wav. VLM2's decoder reads WAV, not Ogg: soundfile (libsndfile) makes them.
 VLM_TRACKS = (1,)
 VLM_GAIN = 0.0008   # (the edge: x0.0006 is flat green, x0.0009 the snowflake - logs\vlm2fx\e91)
+FULL_TRACKS = (18,)
 try:
     import soundfile
 except ImportError:
     soundfile = None
-    print("(no soundfile module: the tunnel's quiet WAV not made - pip install soundfile)")
+    print("(no soundfile module: VLM2's WAVs not made - pip install soundfile)")
 if soundfile is not None:
     for t in VLM_TRACKS:
         src = os.path.join(out, "track%02d.ogg" % t)
@@ -58,3 +60,9 @@ if soundfile is not None:
         dst = os.path.join(out, "track%02d_vlm.wav" % t)
         soundfile.write(dst, pcm * VLM_GAIN, rate, subtype="FLOAT")   # (float: so quiet, 16 bits would lose it)
         print("%s  (VLM2's: x%g)" % (dst, VLM_GAIN))
+    for t in FULL_TRACKS:
+        src = os.path.join(out, "track%02d.ogg" % t)
+        pcm, rate = soundfile.read(src, dtype="float32")
+        dst = os.path.join(out, "track%02d.wav" % t)
+        soundfile.write(dst, pcm, rate, subtype="FLOAT")   # (float: the Ogg peaks a little over 1.0)
+        print("%s  (VLM2's: as it is)" % dst)

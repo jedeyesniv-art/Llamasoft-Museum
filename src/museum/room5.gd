@@ -34,19 +34,22 @@ const LANDING := 0.8                 # from the stairs' foot to the tunnel
 const DOOR := Vector2(1.4, 2.2)      # a doorway: width, height
 const WALL := 0.2
 const ISLAND := 14.0                  # THE VOID's landing beyond the tunnel's door (room6.gd builds it): this square
-# VLM2's effects on the walls, a stretch of the tunnel each. 51 the owner chose playing it in the tunnel (2026-12-16);
-# the others are a first pick - the owner's to change (A in the tunnel: the pad is VLM2's, the D-pad steps the effect,
-# and its number is on the screen). VLM2 hears its own copy of the tunnel's tune at x0.0008 (tools/museum/
-# t3k_music.py: trackNN_vlm.wav), round (--music-loop), not the PC's sound - as it was when 51 was chosen.
-const EFFECTS := [51, 23, 77]
+# VLM2's effects on the walls, a stretch of the tunnel each (a third of its length; start to end): the owner's three
+# (2026-12-20: "122, 33 and 56 from start to end"; before: 51, 23, 77). To find others: A in the tunnel (the pad is
+# VLM2's, the D-pad steps the effect, and its number is on the screen).
+# WHAT VLM2 HEARS (owner 2026-12-20: "the t3k track should be default, only listen to the PC when no music is
+# playing"): the music's own file at its own level - the tunnel's tune (tools/museum/t3k_music.py: trackNN.wav, its
+# decoder reads WAV, not Ogg; round, --music-loop) or the track picked on the panel (the music box's WAV) - and the
+# PC's sound only when that is picked (no music). Before: a whisper of track 1 (x0.0008, for effect 91's oils).
+const EFFECTS := [122, 33, 56]
 const BLEND := 2.0                   # seconds: the walls from the last stretch's effect to this one's
-const T3K_TRACK := 1                 # Museum\audio\t3k\trackNN.ogg: the tunnel's tune
+const T3K_TRACK := 18                # Museum\audio\t3k\trackNN.ogg: the tunnel's tune (owner 2026-12-20; was 1)
 # THE TUNNEL'S DESK (owner 2026-12-19: "the VLM2 corridor should get this exact same panel but default to a VLM2 look
 # still"; synth_desk.gd, X in the tunnel): the Zone's panel - THE VLM, VLM-2, THE ROOM, MUSIC. As the museum has it
 # the walls are VLM-2's, its three effects changing along the way (tour), the tune Tempest 3000's. walls: 1 VLM-2,
 # 0 the VLM (a second program, flat, on only while it is the walls' or the panel is up); an effect picked on a
 # lightsynth's tab makes it the walls' (VLM-2: the tour off - that one effect all the way); the tab that is up
-# shows on the walls meanwhile. A track picked (or the PC's sound): VLM-2 hears the PC, not its whispered copy.
+# shows on the walls meanwhile. A track picked: VLM-2 hears its file; the PC's sound: the PC (WHAT VLM2 HEARS, above).
 const DEFAULT_LOOK := {"vlm_effect": -1, "vlm_auto": 30, "vlm_order": 0, "vlm_gain": 100, "vlm2_effect": -1,
 	"vlm2_auto": 0, "vlm2_seconds": 60, "vlm2_order": 0, "vlm2_beat": 2, "walls": 1, "tour": 1,
 	"music": 0, "album": "", "track": 0}
@@ -76,8 +79,8 @@ var stand_at := Vector3.ZERO
 var desk: Node                       # synth_desk.gd: the panel, the look, the music
 var vlm: Exhibit                     # the VLM, flat, for the walls
 var shown := 1                       # on the walls now: 0 the VLM, 1 VLM-2
-var quiet := ""                      # VLM-2's whispered copy of the tunnel's own tune
-var vlm2_ear := "own"                # what VLM-2 listens to: "own" (that copy), "pc"
+var tune_wav := ""                   # VLM-2's copy of the tunnel's own tune (WAV, full level)
+var vlm2_ear := ""                   # what VLM-2 listens to: a track's file (WAV), "pc"
 var vlm_ear := ""                    # ... and the VLM: a track's file, "pc"
 var vlm_played := false              # the tunnel's VLM2 played: the pad is its (the owner finding the setting)
 var vlm_pose := []                   # ... the view held where it was
@@ -111,9 +114,7 @@ func setup(main_: Node, room4_: Node, ud: String, port: int) -> void:
 	void_x = tx1 + WALL + ISLAND / 2.0
 	vlm2 = Exhibit.new("vlm2", port, ud.path_join("room5_vlm2"))
 	vlm2.program = "lightsynth/vlm2.exe"
-	# (auto change off, this run only: VLM2's own "with the music" picks its next effect from 0 up to the music's
-	# level - the tunnel's whisper is ~0, so every pick was effect 0: owner 2026-12-16, "it keeps resetting to 0")
-	quiet = root.path_join("Museum/audio/t3k/track%02d_vlm.wav" % T3K_TRACK)
+	tune_wav = root.path_join("Museum/audio/t3k/track%02d.wav" % T3K_TRACK)
 	desk = SynthDesk.new()
 	add_child(desk)
 	desk.setup(main, room4.box, "vlm2_tunnel", ud, ["vlm", "vlm2", "room", "music"], DEFAULT_LOOK)
@@ -132,7 +133,7 @@ func setup(main_: Node, room4_: Node, ud: String, port: int) -> void:
 	var tune := root.path_join("Museum/audio/t3k/track%02d.ogg" % T3K_TRACK)
 	if FileAccess.file_exists(tune): desk.player.own = [tune] as Array[String]
 	shown = int(desk.look.walls)
-	vlm2_ear = "own" if _own_ear() else "pc"
+	vlm2_ear = _vlm2_hears()
 	vlm2.program_args = _vlm2_args()
 	vlm2.asleep = true
 	vlm = Exhibit.new("vlm", port + 1, ud.path_join("room5_vlm"))
@@ -502,9 +503,10 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 
 # The walls' effect by where the visitor is: into another stretch (a metre past its line, so standing on the line
 # doesn't flick between two), VLM2 is told that stretch's effect and the walls fade to it from a still of the last.
-# Not while VLM2 is played (the owner's own choice stays).
+# Not while VLM2 is played (the owner's own choice stays), nor while it starts again (a new track to hear: its first
+# picture not yet in, a command now was lost - the walls stayed on the last stretch's effect).
 func _stretch(p: Vector3) -> void:
-	if vlm_played or not near_walls or vlm2.pic_w <= 0: return
+	if vlm_played or not near_walls or vlm2.pic_w <= 0 or vlm2.taken <= 0: return
 	if shown != 1 or desk.synth or int(desk.look.tour) != 1: return   # (the visitor's own choice stays)
 	var n := EFFECTS.size()
 	var s := (p.x - tx0) / (tx1 - tx0) * n
@@ -549,7 +551,7 @@ func _tests() -> void:
 		if on_stairs(main.player_pos): main.player_pos.y = floor_y(main.player_pos)
 		var along: Vector3 = _line(main.player_pos.x)[1]
 		main.yaw = atan2(-along.x, -along.z)
-		if frames % 120 == 0: print("descend: x %.1f y %.2f  zone %d  stretch %d effect %d blend %.2f  music %s  tunnel VLM2 %s" % [main.player_pos.x - dn0, main.player_pos.y, main.zone, stretch, vlm_effect, blend, "%.0f dB" % music.volume_db if music != null and music.playing else "quiet", "on" if not vlm2.asleep else "off"])
+		if frames % 120 == 0: print("descend: x %.1f y %.2f  zone %d  stretch %d effect %d blend %.2f  music %s  tunnel VLM2 %s" % [main.player_pos.x - dn0, main.player_pos.y, main.zone, stretch, vlm_effect, blend, "%.0f dB" % music.volume_db if music != null and music.playing else "quiet", ("on, hears " + vlm2_ear.get_file()) if not vlm2.asleep else "off"])
 	if main.tries.has("vlm2shot") and frames % 150 == 0 and vlm2.picture_image != null and vlm2.pic_w > 0:   # (tests: the VLM2's own picture)
 		vlm2.picture_image.save_png(main.userdata.path_join("vlm2_%d.png" % frames))
 
@@ -562,9 +564,14 @@ func close() -> void:
 
 # ------------------------------------------------------------------------------------------------- the desk's side
 
-# The tunnel's own tune is on: VLM-2 hears its whispered copy, as it always did.
-func _own_ear() -> bool:
-	return str(desk.look.album) == "" and int(desk.look.music) == 0
+# What VLM-2 hears: the music playing, from its file (the tunnel's tune, or the visitor's pick once it is a WAV on
+# the player - till then the one before); the PC's sound only when there is no music (the panel's "The PC's sound").
+func _vlm2_hears() -> String:
+	if desk.pc(): return "pc"
+	if str(desk.look.album) == "": return tune_wav if FileAccess.file_exists(tune_wav) else "pc"
+	var path: String = desk.player.path
+	if path.get_extension().to_lower() == "wav" and desk.player.now()[0] != "": return path
+	return vlm2_ear if vlm2_ear != "" else "pc"
 
 
 func _vlm2_args() -> PackedStringArray:
@@ -572,12 +579,13 @@ func _vlm2_args() -> PackedStringArray:
 	var e: int = EFFECTS[clampi(stretch, 0, EFFECTS.size() - 1)] if int(look.tour) == 1 or int(look.vlm2_effect) < 0 else int(look.vlm2_effect)
 	var a := PackedStringArray(["--effect=%d" % e, "--winsize=640x480",
 		# (auto change off as the museum has it: VLM2's own "with the music" picks its next effect from 0 up to the
-		# music's level - the tunnel's whisper is ~0, so every pick was effect 0: owner 2026-12-16)
+		# music's level - on track 1's whisper every pick was effect 0: owner 2026-12-16)
 		"--set=auto_change=" + ["off", "music", "timer"][clampi(int(look.vlm2_auto), 0, 2)],
 		"--set=auto_seconds=%d" % int(look.vlm2_seconds),
 		"--set=auto_order=" + ("next" if int(look.vlm2_order) == 1 else "random"),
 		"--set=beat_detect=%d" % int(look.vlm2_beat)])
-	if vlm2_ear == "own" and FileAccess.file_exists(quiet): a.append_array(["--music=" + quiet, "--music-loop"])
+	if vlm2_ear == tune_wav: a.append_array(["--music=" + tune_wav.replace("/", "\\"), "--music-loop"])
+	elif vlm2_ear != "pc" and vlm2_ear != "": a.append("--music=" + vlm2_ear.replace("/", "\\"))
 	return a
 
 
@@ -596,7 +604,7 @@ func _vlm_args() -> PackedStringArray:
 
 # What each lightsynth listens to, kept in step with the music (each frame): started again when it changes.
 func _ears() -> void:
-	var e2 := "own" if _own_ear() else "pc"
+	var e2 := _vlm2_hears()
 	if e2 != vlm2_ear:
 		vlm2_ear = e2
 		vlm2.program_args = _vlm2_args()
