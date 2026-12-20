@@ -1308,9 +1308,11 @@ bool BootReached() { return g_boot_reached; }
 void RenderScreen(lr::Frame& out, CellFn swap) { RenderInto(out, swap); }
 void RenderScreen(lr::Frame& out, CellFn swap, BgFn bg) { RenderInto(out, swap, bg); }
 void RenderScreen(lr::Frame& out, CellFn swap, void (*under)(lr::Frame& out)) { RenderInto(out, swap, nullptr, under); }
+int g_fine_cap = 0;
+void SetFineCap(int cap) { g_fine_cap = cap; }
 void RenderScreenFine(lr::Frame& out, CellFn swap, void (*under)(lr::Frame& out), int S, const float* dx,
                       const float* dy) {
-  S = std::clamp(S, 1, 8);
+  S = std::clamp(S, 1, g_fine_cap > 0 ? std::min(8, g_fine_cap) : 8);
   const bool by_line = g_spr_lines && g.spr_done >= 311;
   if ((g_spr_lines && !by_line) || S == 1) { RenderInto(out, swap, nullptr, under); return; }
   g_no_sprites = true;

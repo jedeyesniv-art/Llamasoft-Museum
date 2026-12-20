@@ -185,6 +185,10 @@ void SetSpriteDrawOffset(int i, int dx, int dy, int from_line = 0);
 // a fraction of a pixel a frame moves on every picture. Sprites behind the background go under the picture's
 // foreground as RenderScreen's do (the machine pixel's). With SetSpriteLines: dx / dy unused - each showing's offset
 // from SetSpriteFineOffset's fn.
+// THE FINE PICTURE'S CAP (2026-12-20): a view asks for S times the machine's pixels (4 in most); a museum exhibit sent
+// as the game's own picture (retro8 --exhibit-raw) caps it at 2 - four times as many bytes for glides finer than the
+// museum's screens show (Batalyx's box: 4 MB a picture, more than its finished 960 x 720 one). 0: no cap.
+void SetFineCap(int cap);
 void RenderScreenFine(lr::Frame& out, CellFn swap, void (*under)(lr::Frame& out), int S, const float* dx,
                       const float* dy);
 void SetPcProfile(uint64_t* counts);                  // tests: CPU cycles by instruction address (+0x10000 in an IRQ)

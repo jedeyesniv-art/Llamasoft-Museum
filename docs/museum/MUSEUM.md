@@ -3023,6 +3023,12 @@ Explorer pop up over the museum")
   asleep (_lawn_screen_kept); the kept pictures (lawn_screen.png, lawn_house.png) are read back from the GPU only
   while their files are missing. The lawn's data 147 -> 5 MB/s, the museum's scripts 1.3 -> 0.9 ms (this PC, the
   same view); about a dozen more draw calls for the CRT passes. The house came out the same (logs/look/lawn_*).
+  BATALYX'S BOX ON IT TOO (2026-12-20): room2.gd bx.use_raw_look(); a face's kept picture is a GPU copy (_keep:
+  a SubViewport per face, drawn once). Its native view draws 4 x the C64's pixels (its glides in quarter pixels), so
+  its own picture was 4 MB - more than the finished one: the museum 62 -> 75 % of a core. c64lite::SetFineCap (retro8
+  --exhibit-raw: 2) caps every fine C64 view at 2 x for the museum (half-pixel glides; the faces and screens are
+  under 1000 px wide). A face played: Batalyx's retro8 29 -> 10 % of a core, the museum 62 % as before, its data
+  270 -> 100 MB/s; Laser Zone on the wall the same way (113 MB/s). The launcher's games keep 4 x.
   LET GO, AND GONE (2026-12-20, owner from the Deck: Llamatron ran on through the tunnels after L3, and was still heard
   after the museum quit): a picture's send failing (the museum gone mid-send) closed the link at once, so the program
   took itself for a game of its own and ran on in its hidden window. src/exhibit.cpp now only marks the link broken;

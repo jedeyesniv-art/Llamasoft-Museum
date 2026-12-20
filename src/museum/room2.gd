@@ -141,7 +141,8 @@ var box: Node3D
 var walls: Array[Node3D] = []       # the four that rise
 var lid: Node3D                     # the ceiling, on its wires
 var face_mat: Array[ShaderMaterial] = []   # the six faces (the sub-game's number - 1)
-var face_tex: Array[ImageTexture] = []     # ... each one's last picture
+var face_tex: Array[ImageTexture] = []     # ... each one's last picture (before any is kept: the pulse)
+var face_keep: Array[SubViewport] = []     # ... a kept one: the game's picture copied on the GPU, once (2026-12-20)
 var face_seen: Array[bool] = []
 var pulse_tex: Array[ImageTexture] = []    # a face with no picture yet: colour pulsing up it
 var pulse_img: Image
@@ -927,6 +928,7 @@ func _face(parent: Node3D, n: int, size: Vector2, at: Vector3, turn: Vector3, cr
 
 func _build_panopticon(ud: String, port: int) -> void:
 	bx = Exhibit.new("batalyx_c64_native", port, ud.path_join("room2_batalyx"), "960x720")
+	bx.use_raw_look()   # (its CRT drawn here - crt_look.gd; a face's kept picture a GPU copy: _keep)
 	bx.asleep = true
 	face_mat.resize(6)
 	face_tex.resize(6)
@@ -1279,9 +1281,24 @@ func put_down() -> void:
 
 
 func _keep(n: int) -> void:
-	if bx.picture_image == null or bx.pic_w <= 0: return
-	face_tex[n - 1] = ImageTexture.create_from_image(bx.picture_image)
-	face_mat[n - 1].set_shader_parameter("picture", face_tex[n - 1])
+	if bx.pic_w <= 0: return
+	if face_keep.size() < 6: face_keep.resize(6)
+	var vp := face_keep[n - 1]
+	if vp == null:
+		vp = SubViewport.new()
+		vp.disable_3d = true
+		vp.transparent_bg = false
+		var copy := TextureRect.new()
+		copy.texture = bx.picture
+		copy.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		copy.stretch_mode = TextureRect.STRETCH_SCALE
+		vp.add_child(copy)
+		add_child(vp)
+		face_keep[n - 1] = vp
+	vp.size = Vector2i(bx.pic_w, bx.pic_h)
+	(vp.get_child(0) as TextureRect).size = Vector2(vp.size)
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	face_mat[n - 1].set_shader_parameter("picture", vp.get_texture())
 	face_seen[n - 1] = true
 
 
