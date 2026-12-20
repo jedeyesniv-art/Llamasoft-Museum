@@ -556,7 +556,16 @@ floor plan only:
   AMC's place on the east wall (z -15.5), "the last game" - last in ROOM, out of the years' order (screens[13]); its
   white field dimmed 0.45 (ROOM's fifth value) as Deflex V's; its film a placeholder. The parade: Ratman's figure
   over the east aisle, AMC's where Headbangers' was (Headbangers has none: its screen over the door). Seen:
-  logs\reader amc_w, ratman_e. OPEN: Headbangers' film was recorded at 640 x 480 - at this size a 960 x 720 one would be sharper
+  logs\reader amc_w, ratman_e. Then (owner, the same day): RATMAN'S FIGURE was its icon's whole tile (the game's dark
+  man on its white screen): main.gd _cut_out - an icon with no clear pixels has its ground (the corners' colour)
+  cleared and the figure drawn white. THE ANDES IN NEON ("the vector shape white mountains and stars from
+  Defenda/Andes to dress up the dark upper area between the two ceiling overhangs on the left side ... slightly
+  glowing white neon pipes and bulbs"): the crossing's west wall, over AMC, HB's screen and
+  Abductor - 58 columns of Andes Attack's own landscape map (VIC-20 $3200, row x $B0, rows 1-19, taken from a RAM dump;
+  Defenda's the same): its rising / falling line characters ($57 / $5F) one white neon tube (main.gd NEON_RANGE,
+  _neon_range: 0.36 m a cell, its foot 7.6 m - the overhangs' soffit - 0.16 m off the wall on dark clips, rounded at
+  the bends), its stars ($49) bulbs (one beside the line left out). Dims with the hall's accents. A wash lamp's rod
+  crosses it from some places. Seen: logs\reader neon_a, neon_b2, neon_l, rat_fig. OPEN: Headbangers' film was recorded at 640 x 480 - at this size a 960 x 720 one would be sharper
   (record.bat headbangers_heaven_zx_native 960 720).
 - THE PLACARDS (owner 2026-12-20: "the text formatting of the Vic and C64 info panels is poorly formatted. Let's make
   it look more like a real museum ... use that look for our info panels going forwards ... classic and clean with a

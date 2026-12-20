@@ -710,6 +710,7 @@ func _build_hall() -> void:
 			Look.box(self, Vector3(sx * (NAVE - 0.03), AISLE_H - 0.12, part[0] - 0.03), Vector3(sx * hw, AISLE_H + 0.02, part[1] + 0.03), white)
 	for pf in PARADE:
 		_figure(pf[2], Vector3(pf[0] * (NAVE - 0.03), (AISLE_H + HALL_H - 1.66) / 2.0, pf[1]), -pf[0] * PI / 2.0, 6.0, 5.2)
+	_neon_range()
 	# the roof: a dark deck, steel trusses across, purlins along
 	# (2026-12-19: open over the crossing - the sun stands over the sky and shines down through it, _build_lawn)
 	var deck := Look.surface("concrete_wall", Color(0.3, 0.3, 0.32), 4.0)
@@ -924,6 +925,7 @@ func _figure(icon: String, at: Vector3, yaw: float, w: float, h: float) -> void:
 	var src := Image.load_from_file(file)
 	if src == null: return
 	src.convert(Image.FORMAT_RGBA8)
+	_cut_out(src)
 	# (a clear pixel all round and no wrapping: the far edge's pixels showed as specks along the cut)
 	var img := Image.create(src.get_width() + 2, src.get_height() + 2, false, Image.FORMAT_RGBA8)
 	img.blit_rect(src, Rect2i(Vector2i.ZERO, src.get_size()), Vector2i(1, 1))
@@ -951,6 +953,158 @@ func _figure(icon: String, at: Vector3, yaw: float, w: float, h: float) -> void:
 	mi.rotation.y = yaw
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
+
+
+# THE ANDES IN NEON (owner 2026-12-20: "add the vector shape white mountains and stars from Defenda/Andes to dress up
+# the dark upper area between the two ceiling overhangs on the left side of the room ... slightly glowing white neon
+# pipes and bulbs"): the crossing's west wall over its screens, from overhang to overhang. The shape is the game's own -
+# 58 columns of Andes Attack's landscape map (VIC-20, $3200 + row x $B0, rows 1-19; Defenda's the same): its rising
+# and falling line characters ($57 / $5F) a white neon tube on clips off the wall, its stars ($49) bulbs. Dims with
+# the hall's accents.
+const NEON_RANGE := [
+	".........*................................................",
+	"..........................................................",
+	".......................................................*..",
+	".................*.*......................................",
+	"..........................................................",
+	"...............*......................*...................",
+	".......*...................................*..............",
+	"...*................*.....................................",
+	"*.........................................................",
+	"..................................*....*..................",
+	"..........................................................",
+	"........................*.........................*.......",
+	"..........*.....*................/\\...*......../\\.........",
+	"................................/..\\........../..\\........",
+	".............../\\............../....\\...*..../....\\.......",
+	"....../\\....../..\\....../\\..../......\\....../......\\......",
+	".*.../..\\..../....\\..../..\\../........\\/\\../........\\/\\../",
+	"/\\/\\/....\\../......\\../....\\/............\\/............\\/.",
+	"..........\\/........\\/....................................",
+]
+const NEON_CELL := 0.36            # metres a map cell
+const NEON_FOOT := 7.6             # the map's bottom edge (the overhangs' soffit)
+const NEON_TUBE := 0.032           # the tube's radius
+const NEON_OFF := 0.16             # its centre off the wall
+
+# (a star beside the line - the map's left end has one on a peak - left out: a bulb on the tube)
+func _neon_near_line(u: int, v: int) -> bool:
+	for dv in [-1, 0, 1]:
+		for du in [-1, 0, 1]:
+			var r: int = v + dv
+			var c: int = u + du
+			if r < 0 or r >= NEON_RANGE.size() or c < 0 or c >= NEON_RANGE[r].length(): continue
+			if NEON_RANGE[r][c] == "/" or NEON_RANGE[r][c] == "\\": return true
+	return false
+
+func _neon_range() -> void:
+	var cols: int = NEON_RANGE[0].length()
+	var rows := NEON_RANGE.size()
+	var x := -HALL_W / 2.0 + NEON_OFF
+	var z0 := (CROSS_Z0 + CROSS_Z1) / 2.0 + cols * NEON_CELL / 2.0   # (column 0 at the south end: the left, seen from the lawn)
+	var at := func(u: float, v: float) -> Vector3:   # a map point (columns, rows down) on the wall
+		return Vector3(x, NEON_FOOT + (rows - v) * NEON_CELL, z0 - u * NEON_CELL)
+	# the line: each character a diagonal across its cell; runs the same way joined into one straight tube
+	var segs: Array = []   # [u0, v0, u1, v1], u0 < u1
+	var stars: Array[Vector2] = []
+	for v in rows:
+		for u in cols:
+			var ch: String = NEON_RANGE[v][u]
+			if ch == "/": segs.append([u, v + 1, u + 1, v])
+			elif ch == "\\": segs.append([u, v, u + 1, v + 1])
+			elif ch == "*" and not _neon_near_line(u, v): stars.append(Vector2(u + 0.5, v + 0.5))
+	segs.sort_custom(func(a, b): return a[0] < b[0])
+	var runs: Array = []
+	for sg in segs:
+		var last: Array = runs.back() if runs.size() > 0 else []
+		if last.size() > 0 and last[2] == sg[0] and last[3] == sg[1] and sign(last[3] - last[1]) == sign(sg[3] - sg[1]):
+			last[2] = sg[2]
+			last[3] = sg[3]
+		else:
+			runs.append(sg.duplicate())
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.9, 0.94, 1.0)
+	glass.emission_enabled = true
+	glass.emission = Color(0.9, 0.95, 1.0)
+	glass.emission_energy_multiplier = 2.2
+	accent_neon.append(glass)
+	accent_neon_base.append(2.2)
+	var bulb := StandardMaterial3D.new()
+	bulb.albedo_color = Color(1, 1, 1)
+	bulb.emission_enabled = true
+	bulb.emission = Color(1.0, 0.98, 0.94)
+	bulb.emission_energy_multiplier = 3.2
+	accent_neon.append(bulb)
+	accent_neon_base.append(3.2)
+	var clip := Look.paint(Color(0.12, 0.12, 0.13), 0.4)
+	var tube := CylinderMesh.new()
+	tube.top_radius = NEON_TUBE
+	tube.bottom_radius = NEON_TUBE
+	tube.height = 1.0
+	tube.radial_segments = 10
+	tube.rings = 1
+	var bend := SphereMesh.new()   # (round at the peaks and valleys, as a bent tube)
+	bend.radius = NEON_TUBE
+	bend.height = NEON_TUBE * 2.0
+	bend.radial_segments = 10
+	bend.rings = 5
+	var tubes: Array[Transform3D] = []
+	var bends: Array[Transform3D] = []
+	var clips: Array[Transform3D] = []
+	for r in runs:
+		var a: Vector3 = at.call(float(r[0]), float(r[1]))
+		var b: Vector3 = at.call(float(r[2]), float(r[3]))
+		var d := b - a
+		var up := d.normalized()
+		var side := up.cross(Vector3.RIGHT).normalized()
+		tubes.append(Transform3D(Basis(side, up * d.length(), Vector3.RIGHT), (a + b) / 2.0))
+		bends.append(Transform3D(Basis(), a))
+		bends.append(Transform3D(Basis(), b))
+		var n := maxi(1, int(round(d.length() / 1.2)))   # a clip every metre or so
+		for k in n:
+			var p := a.lerp(b, (k + 0.5) / n)
+			clips.append(Transform3D(Basis(Vector3.UP, Vector3.RIGHT * NEON_OFF, Vector3.FORWARD), Vector3(x - NEON_OFF / 2.0, p.y, p.z)))
+	var stars_t: Array[Transform3D] = []
+	for st in stars:
+		var p: Vector3 = at.call(st.x, st.y)
+		stars_t.append(Transform3D(Basis(), p))
+		clips.append(Transform3D(Basis(Vector3.UP, Vector3.RIGHT * NEON_OFF, Vector3.FORWARD), Vector3(x - NEON_OFF / 2.0, p.y, p.z)))
+	var star := SphereMesh.new()
+	star.radius = 0.085
+	star.height = 0.17
+	var stem := CylinderMesh.new()
+	stem.top_radius = 0.014
+	stem.bottom_radius = 0.014
+	stem.height = 1.0
+	stem.radial_segments = 6
+	stem.rings = 1
+	for part in [[tube, glass, tubes], [bend, glass, bends], [star, bulb, stars_t], [stem, clip, clips]]:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = part[0]
+		var list: Array[Transform3D] = part[2]
+		mm.instance_count = list.size()
+		for i in list.size(): mm.set_instance_transform(i, list[i])
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.material_override = part[1]
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mmi)
+
+
+# An icon with no clear pixels (Ratman's: the game's dark man on its white screen, a whole tile) made a figure: its
+# ground (the corners' colour) cleared, the rest white (owner 2026-12-20: "invert the colour here and cut it out so the
+# ratman is a clean white sprite").
+func _cut_out(img: Image) -> void:
+	for y in img.get_height():
+		for x in img.get_width():
+			if img.get_pixel(x, y).a < 0.5: return   # (it has its own cut-out)
+	var ground := img.get_pixel(0, 0)
+	for y in img.get_height():
+		for x in img.get_width():
+			var c := img.get_pixel(x, y)
+			var same := absf(c.r - ground.r) + absf(c.g - ground.g) + absf(c.b - ground.b) < 0.1
+			img.set_pixel(x, y, Color(1, 1, 1, 0) if same else Color(1, 1, 1, 1))
 
 
 # The lawn's sky: a sheet of light, blue with square clouds, half a metre to the block - a ceiling seen from below
