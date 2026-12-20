@@ -28,7 +28,14 @@ namespace exhibit {
 namespace {
 
 sock_t g_sock = kNoSock;
-uint32_t g_link = 0;  // the links made so far (SendFrame: a new one gets the whole picture first)
+uint32_t g_link = 0;
+// THE MUSEUM GONE MID-SEND (owner 2026-12-20, the Steam Deck: Llamatron "did not quit and continued to run through
+// the Tempest and VLM2 tunnels. Even when I quit the museum I could still hear it"): a picture's send failing used
+// to close the link at once - On() false, so the program took itself for a game of its own and ran on in its hidden
+// window, its sound playing, never waiting for the tick that would have told it the museum was gone. Now a failed
+// send only marks the link broken; the next WaitTick closes it and says the museum is gone, and every program quits
+// as it does when that wait fails.
+bool g_broken = false;  // the links made so far (SendFrame: a new one gets the whole picture first)
 uint32_t g_seq = 0;   // the last tick's number
 const uint32_t kTickMagic = 0x4B434954;    // "TICK"
 const uint32_t kFrameMagic = 0x4D415246;   // "FRAM"
@@ -101,6 +108,7 @@ bool Open(int port, int wait_ms) {
   CloseSock(ls);
   if (g_sock == kNoSock) return false;
   ++g_link;
+  g_broken = false;
   setsockopt(g_sock, IPPROTO_TCP, TCP_NODELAY, (const char*)&yes, sizeof yes);
   int big = 16 << 20;   // (a whole picture leaves in one go)
   setsockopt(g_sock, SOL_SOCKET, SO_SNDBUF, (const char*)&big, sizeof big);
@@ -116,7 +124,7 @@ void Close() {
 
 bool SendFrame(const void* rgba, int w, int h, int pitch, uint32_t work_us, const void* state, uint32_t state_bytes,
                const void* sound, uint32_t sound_bytes) {
-  if (!On() || w <= 0 || h <= 0) return false;
+  if (!On() || g_broken || w <= 0 || h <= 0) return false;
   if (!state) state_bytes = 0;
   if (!sound) sound_bytes = 0;
   const int kHead = 24;
@@ -152,7 +160,7 @@ bool SendFrame(const void* rgba, int w, int h, int pitch, uint32_t work_us, cons
   std::memcpy(&buf[20], &sound_bytes, 4);
   if (!SendAll(buf.data(), kHead + (same ? 0 : px)) || (state_bytes && !SendAll((const char*)state, state_bytes)) ||
       (sound_bytes && !SendAll((const char*)sound, sound_bytes))) {
-    Close();
+    g_broken = true;   // (the next WaitTick: the museum gone)
     return false;
   }
   return true;
@@ -160,7 +168,7 @@ bool SendFrame(const void* rgba, int w, int h, int pitch, uint32_t work_us, cons
 
 bool SendRaw(const void* xrgb, int w, int h, int pitch, const float look[kLookFloats], uint32_t work_us,
              const void* state, uint32_t state_bytes, const void* sound, uint32_t sound_bytes) {
-  if (!On() || w <= 0 || h <= 0) return false;
+  if (!On() || g_broken || w <= 0 || h <= 0) return false;
   if (!state) state_bytes = 0;
   if (!sound) sound_bytes = 0;
   const int kHead = 24, kLook = kLookFloats * 4;
@@ -195,7 +203,7 @@ bool SendRaw(const void* xrgb, int w, int h, int pitch, const float look[kLookFl
   if (!SendAll(head, sizeof head) || (!same && !SendAll((const char*)last.data(), last.size() * 4)) ||
       (state_bytes && !SendAll((const char*)state, state_bytes)) ||
       (sound_bytes && !SendAll((const char*)sound, sound_bytes))) {
-    Close();
+    g_broken = true;   // (the next WaitTick: the museum gone)
     return false;
   }
   return true;
@@ -203,6 +211,7 @@ bool SendRaw(const void* xrgb, int w, int h, int pitch, const float look[kLookFl
 
 bool WaitTick(Tick* tick, int* missed) {
   if (!On()) return false;
+  if (g_broken) { Close(); return false; }
   if (missed) *missed = -1;
   char b[kTickBytes];
   bool have = false;

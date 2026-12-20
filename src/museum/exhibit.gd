@@ -241,7 +241,8 @@ func start_process() -> void:
 		a.append("--exhibit=%d" % port)
 		var saves := _saves_arg()
 		if saves != "": a.append(saves)
-		if OS.create_process(other.replace("/", "\\"), a) <= 0: push_error("couldn't start " + other)
+		pid = OS.create_process(other.replace("/", "\\"), a)
+		if pid <= 0: push_error("couldn't start " + other)
 		return
 	var exe := Paths.at("build/retro8.exe")
 	var args := PackedStringArray(["--game=" + game_id, "--exhibit=%d" % port])
@@ -250,7 +251,8 @@ func start_process() -> void:
 	if winsize != "": args.append("--winsize=" + winsize)
 	if raw_look: args.append("--exhibit-raw")
 	args.append_array(more_args)
-	if OS.create_process(exe.replace("/", "\\"), args) <= 0:
+	pid = OS.create_process(exe.replace("/", "\\"), args)
+	if pid <= 0:
 		push_error("couldn't start " + exe)
 
 
@@ -265,6 +267,9 @@ func sleep() -> void:
 			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, true)
 	asleep = true
 	if crt != null: crt.active = false
+	if pid > 0:   # (LET GO: it quits as its link goes - else it is ended, REAP_AFTER s on)
+		_let_go.append([pid, Time.get_ticks_msec() / 1000.0 + REAP_AFTER])
+		pid = 0
 	connected = false
 	commands.clear()
 	_cmd = []
@@ -273,6 +278,29 @@ func sleep() -> void:
 	restart_at = -1.0
 	_reader_end()
 	tcp.disconnect_from_host()
+
+
+# LET GO, AND GONE (owner 2026-12-20, the Steam Deck: Llamatron ran on, heard, after the museum had left it - and after
+# the museum had quit): a program the museum started quits when its link goes (src/exhibit.cpp THE MUSEUM GONE
+# MID-SEND); one still running REAP_AFTER seconds after it was let go is ended here. (Steam games: started by Steam,
+# no process of ours - their helpers end them.)
+const REAP_AFTER := 5.0
+var pid := 0
+static var _let_go: Array = []        # [pid, when to end it if it is still running]
+
+
+static func _reap() -> void:
+	if _let_go.is_empty(): return
+	var now := Time.get_ticks_msec() / 1000.0
+	var keep: Array = []
+	for g in _let_go:
+		if not OS.is_process_running(g[0]): continue
+		if now < g[1]:
+			keep.append(g)
+			continue
+		print("exhibit: process %d still running %.0f s after it was let go - ended" % [g[0], REAP_AFTER])
+		OS.kill(g[0])
+	_let_go = keep
 
 
 var absent := false                # its game not on this PC (have.gd - the visitor hasn't brought / bought it): never started
@@ -301,6 +329,7 @@ func _guard(on: bool) -> void:
 
 # (main.gd, each frame) After a Steam game is put away: the museum's window kept in front, then left as it was.
 static func front_step() -> void:
+	_reap()
 	var has := DisplayServer.window_is_focused()
 	if has != _had_front:
 		_had_front = has

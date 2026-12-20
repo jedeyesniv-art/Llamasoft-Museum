@@ -3017,6 +3017,13 @@ Explorer pop up over the museum")
   house is built from the finished picture), the other retro8 exhibits (Batalyx's box, the 3D Labyrinth ...), the
   VLM. Test switches: oldlook (the game draws its look, as before), lookdump (each live screen's finished picture
   every 300 frames; at 1200 the passes' numbers).
+  LET GO, AND GONE (2026-12-20, owner from the Deck: Llamatron ran on through the tunnels after L3, and was still heard
+  after the museum quit): a picture's send failing (the museum gone mid-send) closed the link at once, so the program
+  took itself for a game of its own and ran on in its hidden window. src/exhibit.cpp now only marks the link broken;
+  the next WaitTick says the museum is gone and the program quits (every program that sends also waits for ticks).
+  Reproduced here 2 in 3 with a hard close (logs: scratch drop.py); after the fix 10 of 10 quit within 0.1 s, and the
+  museum quitting with an ST disk playing took Llamatron with it 3 of 3. And a safety net: exhibit.gd ends a program it
+  started that is still running 5 s after it was let go (REAP_AFTER; printed when it happens).
 - THE STEAM GAMES RUN FROM THEIR STEAM INSTALL (owner 2026-12-20: "this should 'just work' without too much setup for
   a user"; no copies - tools/vrexhibit/prepare.py is gone): Minotaur Arcade (Goat Up VR, Gridrunner 2018 VR),
   Polybius, Moose Life, Akka Arrh, I, Robot. steam_games.gd finds each (any Steam library: its appmanifest's
