@@ -69,6 +69,7 @@ var steady_ticks := 0
 #     66 fps, owner 2026-12-16) - steady 1: shown the tick after its own, a straggler waited for (STRAGGLER_WAIT_USEC);
 #   not played - steady 2, never waited for: even, a frame later (nobody's hands on it).
 const PLAY_WAIT_USEC := 6500
+const LOOK_BYTES := 48 * 4           # (src/exhibit.h kLookFloats)
 const STRAGGLER_WAIT_USEC := 2000
 var same_frame := false
 # (take) the delay finds its level: from the least (1 played, 2 not), a tick more when the picture due is missing in
@@ -100,11 +101,20 @@ var restart_at := -1.0
 var seq := 0
 var tick := PackedByteArray()
 
-var picture: ImageTexture           # the game's picture (the same object for good: materials keep it)
-var picture_image: Image
-var pixels := PackedByteArray()     # the last picture's bytes (RGBA)
-var pic_w := 0
+var picture: Texture2D              # the game's picture (the same object for good: materials keep it) - the finished one
+var full_picture: ImageTexture      # ... a finished picture as it came (`picture` itself, unless the museum draws the look)
+var picture_image: Image            # ... its bytes (a finished picture's)
+var pixels := PackedByteArray()     # the last picture's bytes (RGBA): a finished one, or the game's own (raw_look)
+var pic_w := 0                      # the finished picture's size
 var pic_h := 0
+var px_w := 0                       # `pixels`' size
+var px_h := 0
+# THE MUSEUM DRAWS THE LOOK (use_raw_look: retro8 --exhibit-raw, 2026-12-20 - crt_look.gd): the game's own picture
+# comes, its CRT drawn here; `picture` is crt_look's finished one, `pixels` the game's own.
+const CrtLook := preload("res://crt_look.gd")
+var raw_look := false
+var crt: Node = null
+static var raw_ok := true           # (tests: --x=oldlook - the game draws its look, as before)
 var state := PackedByteArray()      # the game's state ("C64S": retro8's ExhibitState), empty if none
 var keep_states := false            # every state that comes is kept in `states` (the VLM's slices: none may be
 var states: Array[PackedByteArray] = []   # missed) - the museum takes them and clears the list
@@ -160,7 +170,17 @@ func _init(game: String, tcp_port: int, userdata_dir: String, size := "", more :
 	tick.resize(32)
 	picture_image = Image.create_empty(16, 12, false, Image.FORMAT_RGBA8)
 	picture_image.fill(Color(0, 0, 0))
-	picture = ImageTexture.create_from_image(picture_image)
+	full_picture = ImageTexture.create_from_image(picture_image)
+	picture = full_picture
+
+
+# The look drawn by the museum (retro8 only): call before anything takes `picture`.
+func use_raw_look() -> void:
+	if crt != null or not raw_ok: return
+	raw_look = true
+	crt = CrtLook.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child.call_deferred(crt)
+	picture = crt.picture
 
 
 func state_file(n: int) -> String:
@@ -228,6 +248,7 @@ func start_process() -> void:
 	if shared: args.append("--exhibit-states=" + userdata.replace("/", "\\"))   # (the launcher's saves: retro8's own default)
 	else: args.append("--userdata=" + userdata.replace("/", "\\"))
 	if winsize != "": args.append("--winsize=" + winsize)
+	if raw_look: args.append("--exhibit-raw")
 	args.append_array(more_args)
 	if OS.create_process(exe.replace("/", "\\"), args) <= 0:
 		push_error("couldn't start " + exe)
@@ -243,6 +264,7 @@ func sleep() -> void:
 		if DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_FULLSCREEN:
 			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, true)
 	asleep = true
+	if crt != null: crt.active = false
 	connected = false
 	commands.clear()
 	_cmd = []
@@ -415,12 +437,18 @@ func _reader_run() -> void:
 	while not _reader_stop:
 		var hb := _reader_get(24)
 		if hb.size() < 24: return
-		if hb.decode_u32(0) != 0x4D415246:
+		var magic := hb.decode_u32(0)
+		if magic != 0x4D415246 and magic != 0x57415246:
 			push_error("the link is out of step")
 			return
+		var lk := PackedFloat32Array()
+		if magic == 0x57415246:   # ("FRAW": the game's own picture and its look - src/exhibit.h SendRaw)
+			var lb := _reader_get(LOOK_BYTES)
+			if lb.size() < LOOK_BYTES: return
+			lk = lb.to_float32_array()
 		var w := hb.decode_u16(4)
 		var h := hb.decode_u16(6)
-		var px := _reader_get(w * h * 4)
+		var px := _reader_get(w * h * 4) if w * h > 0 else PackedByteArray()
 		if px.size() < w * h * 4: return
 		var st := PackedByteArray()
 		if hb.decode_u32(16) > 0:
@@ -431,7 +459,7 @@ func _reader_run() -> void:
 			snd = _reader_get(hb.decode_u32(20))
 			if snd.is_empty(): return
 		_inbox_lock.lock()
-		_inbox.append([w, h, hb.decode_u32(8), hb.decode_u32(12), px, st, snd])
+		_inbox.append([w, h, hb.decode_u32(8), hb.decode_u32(12), px, st, snd, lk])
 		while _inbox.size() > 4: _inbox.pop_front()   # (the museum stalled: the oldest never shown)
 		_inbox_lock.unlock()
 
@@ -442,6 +470,7 @@ func _take_frame() -> int:
 	var h := 0
 	var fseq := 0
 	var st := PackedByteArray()
+	var lk := PackedFloat32Array()      # (the game's own picture: its look - empty for a finished one)
 	if read_thread:   # (read already, by the reader: the oldest waiting)
 		_inbox_lock.lock()
 		var f: Array = _inbox.pop_front() if not _inbox.is_empty() else []
@@ -452,6 +481,7 @@ func _take_frame() -> int:
 		stat_work_us = f[2]
 		fseq = f[3]
 		if w * h > 0: pixels = f[4]   # (0 x 0: a repeat - the last picture's bytes kept)
+		lk = f[7]
 		st = f[5]
 		if not st.is_empty() and keep_states: states.append(st)
 		if not (f[6] as PackedByteArray).is_empty(): sound.append_array(f[6])
@@ -461,10 +491,15 @@ func _take_frame() -> int:
 		var head: Array = tcp.get_data(24)
 		if head[0] != OK: return -1
 		var hb: PackedByteArray = head[1]
-		if hb.decode_u32(0) != 0x4D415246:
+		var magic := hb.decode_u32(0)
+		if magic != 0x4D415246 and magic != 0x57415246:
 			push_error("the link is out of step")
 			tcp.disconnect_from_host()
 			return -1
+		if magic == 0x57415246:
+			var lb: Array = tcp.get_data(LOOK_BYTES)
+			if lb[0] != OK: return -1
+			lk = (lb[1] as PackedByteArray).to_float32_array()
 		w = hb.decode_u16(4)
 		h = hb.decode_u16(6)
 		stat_work_us = hb.decode_u32(8)
@@ -504,21 +539,34 @@ func _take_frame() -> int:
 		if _cad_fseq >= 0 and fseq > _cad_fseq + 1: _cad_skip += fseq - _cad_fseq - 1
 		_cad_fseq = fseq
 	if hold_pictures:   # (kept, not shown: show_held - the newest hold_most of them, the older ones never shown)
-		_held.append([fseq, pixels, w, h, st])
+		_held.append([fseq, pixels, w, h, st, lk])
 		while _held.size() > hold_most: _held.pop_front()
 		return fseq
 	if steady_ticks > 0:
-		_steady.append([fseq, pixels, w, h])
+		_steady.append([fseq, pixels, w, h, lk])
 		return fseq
-	_show(pixels, w, h)
+	_show(pixels, w, h, lk)
 	return fseq
 
 
-func _show(px: PackedByteArray, w: int, h: int) -> void:
+func _show(px: PackedByteArray, w: int, h: int, lk := PackedFloat32Array()) -> void:
 	shown_count += 1
+	if crt != null: crt.active = true
+	if lk.size() > 0:   # (the game's own picture: its look drawn here - crt_look.gd)
+		if w > 0 and h > 0:
+			new_pictures += 1
+			new_bytes += w * h * 4
+			px_w = w
+			px_h = h
+		if crt != null: crt.put_raw(px, w, h, lk)
+		pic_w = int(lk[0])
+		pic_h = int(lk[1])
+		return
 	if w <= 0 or h <= 0: return   # (THE SAME PICTURE AGAIN: src/exhibit.cpp sends a repeat as its header alone - kept)
 	new_pictures += 1
 	new_bytes += w * h * 4
+	px_w = w
+	px_h = h
 	if cadence:
 		var f := Engine.get_process_frames()
 		if _cad_frame >= 0 and f > _cad_frame:
@@ -526,13 +574,13 @@ func _show(px: PackedByteArray, w: int, h: int) -> void:
 			_cad_hist[gap] = int(_cad_hist.get(gap, 0)) + 1
 		_cad_frame = f
 	var _s0 := Time.get_ticks_usec()
+	var resized := picture_image.get_width() != w or picture_image.get_height() != h
 	picture_image.set_data(w, h, false, Image.FORMAT_RGBA8, px)
-	if pic_w != w or pic_h != h:
-		picture.set_image(picture_image)
-		pic_w = w
-		pic_h = h
-	else:
-		picture.update(picture_image)
+	if resized: full_picture.set_image(picture_image)
+	else: full_picture.update(picture_image)
+	pic_w = w
+	pic_h = h
+	if crt != null: crt.put_full(full_picture, w, h)
 	stat_show_us += Time.get_ticks_usec() - _s0   # (... and to put on its texture)
 
 
@@ -580,7 +628,7 @@ func show_held() -> void:
 	if _held.is_empty(): return
 	var f: Array = _held.pop_front()
 	state = f[4]
-	_show(f[1], f[2], f[3])
+	_show(f[1], f[2], f[3], f[5])
 
 
 # (steady_ticks) The newest picture come whose time is here; the ones before it never shown.
@@ -592,7 +640,7 @@ func _steady_show() -> void:
 	if pick < 0: return
 	var f: Array = _steady[pick]
 	_steady = _steady.slice(pick + 1)
-	_show(f[1], f[2], f[3])
+	_show(f[1], f[2], f[3], f[4])
 
 
 # The pictures that have come, taken the way that suits (HOW A PICTURE IS TAKEN): `playing` - a visitor's hands on it.
@@ -691,5 +739,8 @@ func stats_text() -> String:
 
 
 func close() -> void:
+	if crt != null:
+		crt.queue_free()
+		crt = null
 	_reader_end()
 	tcp.disconnect_from_host()

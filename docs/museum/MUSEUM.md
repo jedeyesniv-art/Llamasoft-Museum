@@ -3002,6 +3002,21 @@ Explorer pop up over the museum")
   picture at every refresh (Gridrunner 103-119 new of 119, the VLM all; Hover Bovver 63 of 108 at times). THE FIX is
   the small picture sent and the CRT drawn by the museum (to do). Test switches: mainprof (now with each game's
   picture size and MB/s), novsync (no effect on this PC: its driver holds 120).
+  THE CRT DRAWN BY THE MUSEUM (2026-12-20, the fix above, first for the hall's screens): screen.gd's exhibits call
+  use_raw_look() - retro8 --exhibit-raw sends the game's own picture (a C64's 384 x 272; a supersampled view's finer
+  one) with the look's floats (src/exhibit.h SendRaw, "FRAW": the window, the picture's place in it, the game's lines,
+  src/crt.h Look - the CRT's settings), skipping its own CRT, read-back and present; crt_look.gd draws src/crt.cpp's
+  passes on the museum's GPU (crt/*.gdshader: crt, blit, down, trail, mix - src/shaders ported line for line), each
+  pass a SubViewport inside the one that reads it (Godot draws children first); exhibit.picture is its finished
+  picture, the window's size as before. Something drawn over the game (its menu, a toast, a pause, Deflex V's / Super
+  Deflex's helpers) still comes finished and is shown as it is. SDL'S OWN CONVERSION KEPT: SDL's GPU renderer turns a
+  colour mod from sRGB to linear when it draws into a float texture, so the glow's 0.25 taps were 0.0508 - the look as
+  tuned (down.gdshader). Measured, Gridrunner played (1280 x 800, the Deck's settings): its data 583 -> 30 MB/s, its
+  retro8 33 -> 5 % of a core, the museum 84 -> 44 %, the museum's scripts 3.6 -> 1.5 ms a frame; pictures the same
+  (logs\look: old vs new, the grid's levels within a few units). Not yet: the lawn (Hover Bovver, 146 MB/s - its
+  house is built from the finished picture), the other retro8 exhibits (Batalyx's box, the 3D Labyrinth ...), the
+  VLM. Test switches: oldlook (the game draws its look, as before), lookdump (each live screen's finished picture
+  every 300 frames; at 1200 the passes' numbers).
 - THE STEAM GAMES RUN FROM THEIR STEAM INSTALL (owner 2026-12-20: "this should 'just work' without too much setup for
   a user"; no copies - tools/vrexhibit/prepare.py is gone): Minotaur Arcade (Goat Up VR, Gridrunner 2018 VR),
   Polybius, Moose Life, Akka Arrh, I, Robot. steam_games.gd finds each (any Steam library: its appmanifest's

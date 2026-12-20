@@ -3661,6 +3661,10 @@ int main(int argc, char** argv) {
   double fake_hz = 0;   // --fake-hz (tests)
   bool exhibit_cpu = false;   // --exhibit-cpu: the exhibit's picture drawn in memory (no CRT look; no graphics card)
   int exhibit_port = 0;  // --exhibit=<port>: an exhibit in the museum (exhibit.h) - no window, the museum shows the picture
+  // --exhibit-raw (the museum, 2026-12-20): the game's own picture and the CRT's settings sent, the museum draws the look
+  // (exhibit.h SendRaw) - the picture with the CRT drawn here and read back only while something is drawn over it (the
+  // menu, a toast, a pause, Deflex's helpers)
+  bool exhibit_raw = false;
   struct Shot { int frame; std::string path; };
   int glide_frame = -1, glide_n = 0;
   int pdump0 = -1, pdump1 = -1, pdump_n = 0;   // --picdump
@@ -3722,6 +3726,7 @@ int main(int argc, char** argv) {
     else if (a.rfind("--fake-hz=", 0) == 0) fake_hz = std::atof(val("--fake-hz=").c_str());
     else if (a == "--exhibit-cpu") exhibit_cpu = true;
     else if (a.rfind("--exhibit=", 0) == 0) exhibit_port = std::atoi(val("--exhibit=").c_str());
+    else if (a == "--exhibit-raw") exhibit_raw = true;
     else if (a.rfind("--winsize=", 0) == 0) std::sscanf(val("--winsize=").c_str(), "%dx%d", &win_w, &win_h);
     else if (a.rfind("--winshot=", 0) == 0) { auto s = frame_file("--winshot="); winshot_at = s.frame; winshot_file = s.path; }
     else if (a.rfind("--shot=", 0) == 0) shots.push_back(frame_file("--shot="));
@@ -4446,6 +4451,45 @@ int main(int argc, char** argv) {
       fp = &inverted;
     }
     const lr::Frame& f = *fp;
+    // THE MUSEUM DRAWS THE LOOK (--exhibit-raw): nothing over the picture - the frame and how to draw it go as they are
+    const std::string game_now = g_ver ? g_ver->game : "";
+    const bool raw = exhibit_raw && exhibit::On() && !exhibit_surface && f.width && !menu::Shown() &&
+                     !menu::ToastShown(SDL_GetTicksNS()) && !ml_paused && !bx_paused && game_now != "deflex_v" &&
+                     game_now != "super_deflex";
+    if (raw) {
+      int ww = 0, wh = 0;
+      SDL_GetRenderOutputSize(ren, &ww, &wh);
+      crt::LoadSettings();
+      float aspect = emu::AspectRatio() > 0 ? float(emu::AspectRatio()) : float(whole.width) / float(whole.height);
+      if (cropped) aspect *= (float(f.width) / whole.width) / (float(f.height) / whole.height);
+      const bool sharp = settings::Str("picture_filter", "sharp") == "sharp";
+      const int lines_w = int(f.width) / sc, lines_h = int(f.height) / sc;
+      float h = float(wh), w = h * aspect;
+      if (w > ww) { w = float(ww); h = w / aspect; }
+      float look[exhibit::kLookFloats] = {};
+      look[0] = float(ww), look[1] = float(wh);
+      look[2] = std::floor((ww - w) / 2), look[3] = std::floor((wh - h) / 2), look[4] = w, look[5] = h;
+      look[6] = float(lines_w), look[7] = float(lines_h), look[8] = sharp ? 1.f : 0.f;
+      crt::Look(&look[16]);   // (16 ..: mode, then the CRT's numbers - crt.h)
+      // (CRT off and sharp: a whole number of the game's lines, as drawn here)
+      if (look[16] == 0 && sharp && FillSetting() == "off" && h >= lines_h) {
+        h = std::floor(h / lines_h) * lines_h, w = h * aspect;
+        look[2] = std::floor((ww - w) / 2), look[3] = std::floor((wh - h) / 2), look[4] = w, look[5] = h;
+      }
+      ++presents;
+      const double work = double(SDL_GetTicksNS() - t_work0);
+      work_ns = work > work_ns ? work : work_ns * 0.98 + work * 0.02;
+      ExhibitState(exhibit_state);
+      exhibit::SendRaw(f.pixels.data(), int(f.width), int(f.height), int(f.width * 4), look,
+                       uint32_t((SDL_GetTicksNS() - t_work0) / 1000), exhibit_state.data(),
+                       uint32_t(exhibit_state.size()), exhibit_audio.data(),
+                       uint32_t(exhibit_audio.size() * sizeof(int16_t)));
+      exhibit_audio.clear();
+      if (!exhibit_tick()) running = false;
+      t_presented = SDL_GetTicksNS();
+      last_present = now;
+      continue;
+    }
     if (f.width) {
       if (!tex || tw != f.width || th != f.height) {
         if (tex) SDL_DestroyTexture(tex);

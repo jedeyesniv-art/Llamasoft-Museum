@@ -429,6 +429,16 @@ void SetPsyDefaults(double length, double trails) {
 }
 int Mode() { return !g_state ? 0 : g_mode == 2 && !g_mix_state ? 1 : g_mode; }
 
+void Look(float* out) {
+  const Params& p = g_params;
+  const Psy& q = g_psy;
+  const float v[kLookFloats] = {float(g_mode), p.beam[0], p.beam[1], p.beam[2], p.beam[3], p.glow[0], p.glow[1],
+                                p.glow[2], p.glow[3], p.shape[0], p.shape[2], p.shape[3], p.colour[0], p.colour[1],
+                                p.colour[2], q.length, q.trails, q.zoom, q.twist, q.hue, q.tint, q.cycle,
+                                q.threshold, q.gain, q.glow, q.bleed, q.saturation, q.keep, 0, 0};
+  std::memcpy(out, v, sizeof v);
+}
+
 // Defaults: the owner's tuning on the ST (crt.cpp defaults version 4; CRT++ version 1, the shared values).
 void LoadSettings() {
   auto get = [](const char* key, double def) { return float(settings::Num(key, def)); };

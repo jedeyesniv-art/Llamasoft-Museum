@@ -79,6 +79,7 @@ var shown: Texture2D                # what the screen shows now (the mirror in t
 func setup(game: String, port: int, userdata: String, loops_dir: String, more := PackedStringArray()) -> void:
 	game_id = game
 	exhibit = Exhibit.new(game, port, userdata, "" if big else res, more)
+	exhibit.use_raw_look()   # (the CRT drawn by the museum - crt_look.gd)
 	exhibit.asleep = true
 	material = ShaderMaterial.new()
 	material.shader = load("res://screen.gdshader") as Shader
@@ -188,6 +189,7 @@ func setup_versions(list: Array, port: int, userdata_root: String, loops_dir: St
 	setup(list[0][2], port, userdata_root.path_join(list[0][2]), loops_dir)
 	for k in range(1, list.size()):
 		var e := Exhibit.new(list[k][2], (more_port + k - 1) if more_port >= 0 else port + k, userdata_root.path_join(list[k][2]), "" if big else res)
+		e.use_raw_look()
 		e.asleep = true
 		exhibits.append(e)
 

@@ -93,5 +93,6 @@ void SetSlotInfo(std::function<std::string()> f);
 // A short message drawn over the game for a moment (e.g. "Camera: fixed").
 void Toast(const std::string& text, uint64_t now_ns);
 void DrawToast(SDL_Renderer* ren, int out_w, int out_h, uint64_t now_ns);
+bool ToastShown(uint64_t now_ns);   // (a toast up: DrawToast would draw it)
 
 }  // namespace menu

@@ -158,6 +158,49 @@ bool SendFrame(const void* rgba, int w, int h, int pitch, uint32_t work_us, cons
   return true;
 }
 
+bool SendRaw(const void* xrgb, int w, int h, int pitch, const float look[kLookFloats], uint32_t work_us,
+             const void* state, uint32_t state_bytes, const void* sound, uint32_t sound_bytes) {
+  if (!On() || w <= 0 || h <= 0) return false;
+  if (!state) state_bytes = 0;
+  if (!sound) sound_bytes = 0;
+  const int kHead = 24, kLook = kLookFloats * 4;
+  static const uint32_t kRawMagic = 0x57415246;   // "FRAW"
+  // the picture as R, G, B, A bytes (the museum's textures), compared with the last one sent (a repeat: none)
+  static std::vector<uint32_t> cur, last;
+  static int last_w = 0, last_h = 0;
+  static uint32_t last_link = 0;
+  cur.resize(size_t(w) * h);
+  for (int y = 0; y < h; ++y) {
+    const uint32_t* s = (const uint32_t*)((const char*)xrgb + size_t(y) * pitch);
+    uint32_t* d = &cur[size_t(y) * w];
+    for (int x = 0; x < w; ++x) {
+      const uint32_t c = s[x];   // 0x00RRGGBB -> bytes R, G, B, 255
+      d[x] = (c >> 16 & 0xFF) | (c & 0xFF00) | (c & 0xFF) << 16 | 0xFF000000u;
+    }
+  }
+  const bool same = w == last_w && h == last_h && g_link == last_link && last.size() == cur.size() &&
+                    std::memcmp(cur.data(), last.data(), cur.size() * 4) == 0;
+  if (!same) std::swap(cur, last);
+  last_w = w, last_h = h, last_link = g_link;
+  char head[kHead + kLook];
+  const uint16_t w16 = same ? 0 : uint16_t(w), h16 = same ? 0 : uint16_t(h);
+  std::memcpy(&head[0], &kRawMagic, 4);
+  std::memcpy(&head[4], &w16, 2);
+  std::memcpy(&head[6], &h16, 2);
+  std::memcpy(&head[8], &work_us, 4);
+  std::memcpy(&head[12], &g_seq, 4);
+  std::memcpy(&head[16], &state_bytes, 4);
+  std::memcpy(&head[20], &sound_bytes, 4);
+  std::memcpy(&head[kHead], look, kLook);
+  if (!SendAll(head, sizeof head) || (!same && !SendAll((const char*)last.data(), last.size() * 4)) ||
+      (state_bytes && !SendAll((const char*)state, state_bytes)) ||
+      (sound_bytes && !SendAll((const char*)sound, sound_bytes))) {
+    Close();
+    return false;
+  }
+  return true;
+}
+
 bool WaitTick(Tick* tick, int* missed) {
   if (!On()) return false;
   if (missed) *missed = -1;

@@ -380,6 +380,7 @@ func _ready() -> void:
 	# the launcher's saves (exhibit.gd: owner 2026-12-16) - but not in a run given --userdata (tests: all kept there).
 	var ud := userdata if userdata != "" else Exhibit.base_dir().path_join("userdata/museum")
 	Exhibit.shared = userdata == ""
+	Exhibit.raw_ok = not tries.has("oldlook")   # (tests: the games draw their CRT look, as before the museum drew it)
 	if userdata == "":   # (once: the settings from where the museum kept them before, userdata\museum in the tree)
 		var was := Paths.repo().path_join("userdata/museum/museum_settings.cfg")
 		DirAccess.make_dir_recursive_absolute(ud)
@@ -2103,7 +2104,7 @@ func _screens_exchange(delta: float, d: int, hz: float) -> void:
 		var got: bool = e.take(mine)
 		if s.big:
 			if got and s.live:
-				_light_from(e.pixels, e.pic_w, e.pic_h)
+				_light_from(e.pixels, e.px_w, e.px_h)
 			elif not s.live and s.filming and frame_count % 6 == 0:   # (the room's light from the film: read back now and then)
 				var tex: Texture2D = s.film.get_video_texture()
 				# (shrunk on the graphics card and read back without a wait - light_probe.gd: light_read below; the
@@ -3398,6 +3399,24 @@ func _process(delta: float) -> void:
 	if tries.has("probetest") and frame_count == 100: Screen.LightProbe.selftest(self)   # (tests: light_probe.gd)
 	if tries.has("walldump") and frame_count % 150 == 0 and wall.pic_w > 0:   # (tests: the wall game's own picture, to measure its crop)
 		wall.picture_image.save_png(userdata.path_join("walldump_%s_%05d.png" % [wall_screen.game_id, frame_count]))
+	if tries.has("lookdump") and frame_count % 300 == 0:   # (tests: each live screen's finished picture - crt_look.gd, or the game's own)
+		for sc in screens:
+			var e: Exhibit = sc.exhibit
+			if not e.asleep and e.pic_w > 0 and e.picture != null:
+				var im: Image = e.picture.get_image()
+				if im != null: im.save_png(userdata.path_join("look_%s_%05d.png" % [e.game_id, frame_count]))
+				if e.crt != null and frame_count == 1200:   # (and the look's passes, their numbers)
+					for pair in [["mix", e.crt._mix], ["l0", e.crt._levels[0]], ["l1", e.crt._levels[1]], ["l5", e.crt._levels[5]], ["cur", e.crt._cur]]:
+						var pi: Image = (pair[1] as SubViewport).get_texture().get_image()
+						var mx := 0.0
+						var sum := 0.0
+						for y in range(0, pi.get_height(), maxi(1, pi.get_height() / 40)):
+							for x in range(0, pi.get_width(), maxi(1, pi.get_width() / 40)):
+								var c := pi.get_pixel(x, y)
+								sum += c.r + c.g + c.b
+								mx = maxf(mx, maxf(c.r, maxf(c.g, c.b)))
+						print("lookpass %s %dx%d mean %.4f max %.3f corner %s mid %s" % [pair[0], pi.get_width(), pi.get_height(), sum / (41.0 * 41.0 * 3.0), mx, pi.get_pixel(2, pi.get_height() - 3), pi.get_pixel(pi.get_width() / 2, pi.get_height() / 2)])
+					print("lookpass look ", e.crt.look.slice(16, 44))
 	if tries.has("nextver") and frame_count in [200, 500]:   # (tests: X on the mark the visitor stands on)
 		for s in screens:
 			var sp: Vector3 = s.spot()

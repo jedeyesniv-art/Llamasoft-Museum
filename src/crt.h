@@ -39,4 +39,12 @@ void DrawScar(SDL_Renderer* renderer, SDL_Texture* src, const float corners[4][2
 // resolution when the texture is bigger (the scanlines and mask follow the game's lines); 0 = the texture's size.
 void DrawPicture(SDL_Renderer* renderer, SDL_Texture* texture, const SDL_FRect& view, float src_w = 0, float src_h = 0);
 
+// THE LOOK FOR ANOTHER TO DRAW (the museum, 2026-12-20: it draws the CRT itself from the game's own picture -
+// src/museum/crt_look.gd): the settings as LoadSettings read them, whether or not this renderer can draw them.
+// out[kLookFloats]: mode (0 / 1 / 2), beam[4], glow[4], curvature, overflow, brightness, saturation, contrast,
+// temperature, then CRT++'s length, trails, zoom, twist, hue, tint, cycle, threshold, gain, glow, bleed, saturation,
+// keep.
+constexpr int kLookFloats = 30;
+void Look(float* out);
+
 }  // namespace crt

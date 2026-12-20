@@ -36,6 +36,15 @@ void Close();
 // sound: the samples made since the last picture (stereo int16, the game's rate), after the state; null: none.
 bool SendFrame(const void* rgba, int w, int h, int pitch, uint32_t work_us, const void* state = nullptr,
                uint32_t state_bytes = 0, const void* sound = nullptr, uint32_t sound_bytes = 0);
+// THE GAME'S OWN PICTURE, THE LOOK DRAWN BY THE MUSEUM (2026-12-20, the Steam Deck: a finished CRT picture read back
+// from the GPU and sent at every refresh cost more than the museum's rooms): the picture as the game made it - w x h
+// pixels, 0x00RRGGBB each (rows `pitch` bytes apart) - and how to draw it: kLookBytes of floats (exhibit.cpp: the
+// window the picture is shown in, the picture's place in it, the game's lines, the CRT's settings - src/crt.h Look).
+// The museum draws the CRT (src/museum/crt_look.gd). Sent as "FRAW"; a repeat as its header and look alone.
+constexpr int kLookFloats = 48;
+bool SendRaw(const void* xrgb, int w, int h, int pitch, const float look[kLookFloats], uint32_t work_us,
+             const void* state = nullptr, uint32_t state_bytes = 0, const void* sound = nullptr,
+             uint32_t sound_bytes = 0);
 // Waits for the next tick (the newest, when several are waiting: *missed = how many were passed over).
 // False: the museum is gone.
 bool WaitTick(Tick* tick, int* missed = nullptr);

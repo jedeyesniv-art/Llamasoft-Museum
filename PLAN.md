@@ -151,6 +151,12 @@ OWNER 2026-12-18 on stage 0: "that looks excellent indeed, we will keep that" - 
 - The visual overhaul: its scope, room by room.
 
 ### Next
+0. THE STEAM DECK'S PERFORMANCE (owner 2026-12-20: "technically light and impressive all round"; MUSEUM.md THE
+   STEAM DECK, THE PERFORMANCE LOG, THE CRT DRAWN BY THE MUSEUM). Done: the performance log, repeats sent as a header,
+   the hall's screens' CRT drawn by the museum (Gridrunner played: the museum 84 -> 44 % of a core). To come back to:
+   the lawn's Hover Bovver (146 MB/s all the time; its house is built from the finished picture), the other retro8
+   exhibits (Batalyx's box, the 3D Labyrinth ...), the Tempest Zone (the VLM's picture, its 96-sheet sky), the hall's
+   draw calls, the native T2K's stuttering intro on the Deck, a Deck run's museum_perf.log to judge each by.
 1. The visual overhaul, if the owner calls it (MUSEUM.md has each room's Now to start from).
 2. Real film recordings (`record.bat`, title screen to title screen) for the hall's screens and the second room.
 3. The museum edition: exported and packaged (2026-12-20: tools/museum/export.ps1, paths.gd, museum\files; checked
