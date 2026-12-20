@@ -102,7 +102,7 @@ func close() -> void:
 func _fit(size: Vector2) -> float:
 	var view: Vector2 = main.get_viewport().get_visible_rect().size
 	var aspect := view.x / maxf(1.0, view.y)
-	var th := tan(deg_to_rad(main.fov_base) / 2.0)
+	var th := tan(deg_to_rad(main.view_fov()) / 2.0)
 	return maxf(size.y / 2.0 / th, size.x / 2.0 / (th * aspect)) * 1.08
 
 

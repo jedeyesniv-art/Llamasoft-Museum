@@ -18,9 +18,15 @@ const Exhibit := preload("res://exhibit.gd")
 var tiles := {}            # tile -> {kind, target, status, missing: editions lacked}
 var asked := false         # the launcher answered
 var _without := PackedStringArray()
+# THE STEAM DECK (owner 2026-12-20, from the Deck: "Steam games trigger a steam launch but keeps failing and
+# restarting"; Goat Up: "no oculus device", then a crash): a Steam game the museum starts itself hands its start back
+# to Steam under Proton, and comes up without the museum's stand-in. On the Deck every Steam game is out of order -
+# its own sign: not on the Steam Deck yet (plaques.py ooo_<name>_deck). SteamDeck=1 (Steam's note); --x=deck in tests.
+static var deck := false
 
 
 func _init(tries: PackedStringArray, userdata: String) -> void:
+	deck = OS.get_environment("SteamDeck") == "1" or tries.has("deck")
 	for t in tries:
 		if t.begins_with("without_"): _without.append(t.substr(8))
 	var exe := Paths.launcher()   # (the Collection's launcher: LlamasoftMuseum.exe in a play folder)
@@ -50,7 +56,7 @@ func _init(tries: PackedStringArray, userdata: String) -> void:
 # Can the tile (an edition of it) be played here?
 func ready(tile: String, edition := "") -> bool:
 	if _without.has(tile) or _without.has("all"): return false
-	if _without.has("steam") and steam(tile) != "": return false
+	if (_without.has("steam") or deck) and steam(tile) != "": return false
 	if _without.has("byo") and steam(tile) == "" and BYO.has(tile): return false
 	if not asked or not tiles.has(tile): return true
 	var t: Dictionary = tiles[tile]

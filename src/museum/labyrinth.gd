@@ -613,7 +613,7 @@ func step(delta: float, go: bool, hz: float, size: Vector2) -> void:
 		exhibit.poll()
 		exhibit.volume = 255
 		exhibit.send_tick(buttons, [0, 0, 0, 0, 0, 0], true, hz)
-		exhibit.receive(6500 if phase == Phase.GAME else 0)
+		exhibit.receive(6500 if phase == Phase.GAME and Exhibit.play_wait else 0)   # (the menu's Game picture)
 
 
 # ------------------------------------------------------------------------------------------------ the takeover

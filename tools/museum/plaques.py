@@ -100,7 +100,8 @@ SW, SH = 1200, 1060            # a sign: 0.6 x 0.53 m
 
 
 def sign(name):
-    games, kind, what = SIGNS[name]
+    deck = name.endswith("_deck")   # (a Steam game's sign on the Steam Deck: the museum can't start it there yet)
+    games, kind, what = SIGNS[name[:-5] if deck else name]
     img = Image.new("RGB", (SW, SH), PAPER)
     cw, ch = SW // PX, 44
     g = steam_art.Grid(cw, ch)
@@ -124,6 +125,10 @@ def sign(name):
                 "the museum does." % (names, "isn't" if len(games) == 1 else "aren't", "it" if len(games) == 1 else "them",
                                       "it" if len(games) == 1 else "them"))
         if what: body = what + ", which isn't installed on this PC. Buy it on Steam, install it, and this exhibit opens the next time the museum does."
+        if deck:
+            head = "Not on the Steam Deck yet."
+            body = ("The museum can't start Steam games on the Steam Deck yet. Play %s from your Steam library, or walk "
+                    "the museum on a Windows PC to see %s here." % (" and ".join(games), "it" if len(games) == 1 else "them"))
     else:
         head = "Add your copy of this game to the Game Files folder." if len(games) == 1 else "Add your copy to the Game Files folder."
         body = ("Bring %s: put it in the Game Files folder beside the museum, whatever it is called, and it is found "
@@ -248,7 +253,7 @@ def main():
         out = args[i + 1]
         del args[i:i + 2]
     os.makedirs(out, exist_ok=True)
-    for name in args or list(PLAQUES) + ["ooo_" + n for n in SIGNS]:
+    for name in args or list(PLAQUES) + ["ooo_" + n for n in SIGNS] + ["ooo_%s_deck" % n for n in SIGNS if SIGNS[n][1] == "steam"]:
         path = os.path.join(out, name + ".png")
         (sign(name[4:]) if name.startswith("ooo_") else plaque(PLAQUES[name])).save(path)
         print(path)

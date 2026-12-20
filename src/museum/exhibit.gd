@@ -113,6 +113,10 @@ var load_count := 0                 # +1: load the start state (userdata/exhibit
 var save_count := 0                 # +1: save it
 var volume := 255
 static var master := 1.0           # the menu's master volume (museum_menu.gd), over every exhibit's own
+# A played game's picture: waited for in the frame its pad was read (true: the least lag - the museum holds its frame
+# up to PLAY_WAIT_USEC for it), or taken as it comes, a museum frame later (false: the museum never waits - the Steam
+# Deck's default, owner 2026-12-20: its four cores shared by the museum and the game). The menu's Controls page.
+static var play_wait := true
 var send_sound := false             # the game's sound comes here with the pictures (`sound`), not out of its speakers
 var sound := PackedByteArray()      # ... the samples that came with the last picture taken (stereo int16, 48 kHz)
 var mute_voices := 0                # the C64's voices not heard (bit 0: voice 1 ...): a tune replaced by a recording
@@ -587,7 +591,7 @@ func _steady_show() -> void:
 
 # The pictures that have come, taken the way that suits (HOW A PICTURE IS TAKEN): `playing` - a visitor's hands on it.
 func take(playing: bool) -> bool:
-	if playing and same_frame and period <= 1:
+	if playing and same_frame and period <= 1 and play_wait:
 		steady_ticks = 0
 		_base = 0
 		return receive(PLAY_WAIT_USEC)

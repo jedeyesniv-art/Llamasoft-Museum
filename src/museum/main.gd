@@ -203,7 +203,7 @@ var pos_given := false
 var bedroom_quiet := 0.0            # 0..1: the visitor is in the bedroom - every sound but its ST faded out
 var hall_bus := -1                  # the hall's sound (the screens' films, the lawn's music): shut out during the way in
 var zoom := 1.0                     # LT's zoom while walking (1 .. 2: _place_camera)
-var fov_base := 72.0                # the view's width before the zoom
+var fov_base := 72.0                # the view's height before the zoom, on a 16:9 screen (view_fov: any other)
 var hands_off := false             # a test run (--quit-after / --shot): no pad, keys or mouse of the owner's are read
 var since_600 := 0                  # (measuring: the clock at frame 600, when everything is up)
 var gpu_ms := 0.0
@@ -368,7 +368,13 @@ func _ready() -> void:
 			player_pos = Vector3(float(p[0]), 0, float(p[1]))
 			if p.size() > 2: yaw = deg_to_rad(float(p[2]))
 	hands_off = quit_after > 0 or shot_file != ""
+	for x in tries:   # (tests: --x=win1280x800 - a window that size, whatever the screen: the Steam Deck's view)
+		if (x as String).begins_with("win") and (x as String).substr(3).split("x").size() == 2:
+			var wh := (x as String).substr(3).split("x")
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+			DisplayServer.window_set_size(Vector2i(int(wh[0]), int(wh[1])))
 	var root := Paths.repo()
+	load("res://arcade.gd").prefetch()   # (the arcade's cabinet models read on worker threads while the rest is built)
 	# The museum's own folder (its settings, the exhibits' own states): the launcher's userdata\museum. Its games share
 	# the launcher's saves (exhibit.gd: owner 2026-12-16) - but not in a run given --userdata (tests: all kept there).
 	var ud := userdata if userdata != "" else Exhibit.base_dir().path_join("userdata/museum")
@@ -2349,6 +2355,14 @@ func _say(text: String, seconds: float) -> void:
 	prompt.notice_until = notice_until
 
 
+# The view's height (degrees, before the zoom) on this screen: a screen narrower than 16:9 (the Steam Deck's 16:10)
+# sees TALLER, not narrower - the 16:9 view's width kept, more above and below (owner 2026-12-20). Wider: as it is.
+func view_fov() -> float:
+	var vs := get_viewport().get_visible_rect().size
+	var k := maxf(1.0, (16.0 / 9.0) / (vs.x / maxf(1.0, vs.y)))
+	return rad_to_deg(2.0 * atan(tan(deg_to_rad(fov_base) / 2.0) * k))
+
+
 # How far from the screen the picture takes `fill` of the view (of its height; of its width in a narrow view).
 func _fill_distance(fill: float) -> float:
 	var t := tan(deg_to_rad(camera.fov) / 2.0)
@@ -2430,7 +2444,7 @@ func _place_camera(delta: float) -> void:
 		if Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT): pull = 1.0
 	if tries.has("zoom"): pull = 1.0   # (tests)
 	zoom = lerpf(zoom, 1.0 + pull, minf(1.0, delta * 12.0))
-	camera.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(fov_base) / 2.0) / zoom))
+	camera.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(view_fov()) / 2.0) / zoom))
 	vault_floor.visible = not (on_vault and vs < 3) and camera.position.y > 0.0
 	vault_shroud.visible = not vault_floor.visible
 	var flat_on := on_vault and vs == 2
@@ -3503,7 +3517,7 @@ func _lab_lens() -> void:
 	if lab.frustum.size() == 4:
 		camera.set_frustum(lab.frustum[0], Vector2(lab.frustum[1], lab.frustum[2]), lab.frustum[3], camera.far)
 	elif camera.projection != Camera3D.PROJECTION_PERSPECTIVE:
-		camera.set_perspective(fov_base, 0.1, camera.far)
+		camera.set_perspective(view_fov(), 0.1, camera.far)
 	if lab.active() and lab.alone:
 		if lab_mask < 0: lab_mask = camera.cull_mask
 		camera.cull_mask = Labyrinth.LAYER

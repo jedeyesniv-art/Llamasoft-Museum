@@ -1,4 +1,5 @@
 #include "../../../../exhibit_link.h"   // (THE MUSEUM: this repo's addition, --exhibit=PORT; keep it through a sync)
+#include <cstring>   // (THE MUSEUM: --winsize)
 #include "collection_window.h"
 #include "../../game/level_memory.h"
 #include "runlog.h"
@@ -70,15 +71,17 @@ int main(int argc,char** argv){
         fs::path file,userdata=base/"userdata";
         bool launcher=false;
         double quit_after=0;   // (collection) --quit-after=S (tests): exit after S seconds of game time
+        int win_w=0,win_h=0;   // (THE MUSEUM: --winsize=WxH - the Tempest Zone's 21:9 sign; the picture widens to it)
         for(int i=1;i<argc;++i){
             const std::string arg=argv[i];
             if(arg=="--from-launcher")launcher=true;
             else if(arg.starts_with("--userdata="))userdata=fs::u8path(arg.substr(11));
             else if(arg.starts_with("--quit-after="))quit_after=std::atof(arg.c_str()+13);
             else if(arg.starts_with("--exhibit=")){}   // (THE MUSEUM: read first, above)
+            else if(arg.starts_with("--winsize=")){win_w=std::atoi(arg.c_str()+10);const char* x=std::strchr(arg.c_str()+10,'x');win_h=x?std::atoi(x+1):0;}
             else if(arg=="--t2500")t2k_vlm::tempest2500=true;   // (collection) TEMPEST 2500: the light synth mode
             else if(file.empty() && !arg.starts_with("--"))file=fs::u8path(arg);
-            else throw std::runtime_error("Usage: t2k [cartridge.jag] [--from-launcher] [--userdata=folder] [--t2500]");
+            else throw std::runtime_error("Usage: t2k [cartridge.jag] [--from-launcher] [--userdata=folder] [--t2500] [--winsize=WxH]");
         }
         std::vector<uint8_t> rom;
         if(!file.empty())rom=cartridge(file);
@@ -107,6 +110,7 @@ int main(int argc,char** argv){
         Collection host;host.open(region);
         t2k_menu::Install(launcher,host.Window::enhanced_graphics(),t2k_vlm::tempest2500);
         if(t2k_vlm::tempest2500)SDL_SetWindowTitle(host.window,"Tempest 2500");
+        if(win_w>0 && win_h>0)SDL_SetWindowSize(host.window,win_w,win_h);   // (THE MUSEUM: --winsize)
         if(settings::Num("fullscreen",0)&&!exhibit::TheLink().on)require(SDL_SetWindowFullscreen(host.window,true));
         host.use_monitor_clock();
         SDL_SetRenderVSync(host.renderer,std::getenv("T2KN_NO_VSYNC_TEST")||exhibit::TheLink().on?0:1);

@@ -2969,6 +2969,27 @@ Explorer pop up over the museum")
   18 for the tunnel - into userdata\museum\audio\t3k (the same bytes' level as t3k_music.py's: peaks 0.000749,
   0.6107; under a second each). Tempest 2000's tunes need no copy: the Zone plays them from the cartridge through the
   music box. Checked from a fresh scratch folder: both made at the first start, the tunnel and the Zone ran.
+  THE STEAM DECK (owner 2026-12-20, from the play folder: a black first start; 35 fps in the hall at High, 70 at Low /
+  720 / 65 %; playing Gridrunner 35): (1) FULLSCREEN BY DEFAULT (museum_menu.gd: the first start was a 1920 x 1080
+  window on the Deck's 1280 x 800 - black). (2) ITS OWN SETTINGS, museum_settings_deck.cfg (SteamDeck=1, Steam's own
+  note to its games; --x=deck in tests): the play folder is shared with a PC by Syncthing. Its first start: Low at 65 %
+  3D resolution and (3) GAME PICTURE "Smoothest" (Controls; Exhibit.play_wait false): a played game's picture taken
+  as it comes, a museum frame behind, never waited for - the wait for the same-frame picture held each museum frame up
+  to 6.5 ms (measured here: Gridrunner played, 106 fps -> 120 without it; the Deck shares four cores between the
+  museum and the game). 3D Labyrinth's wait follows it. (4) A 16:10 SCREEN SEES TALLER (main.gd view_fov: the 16:9
+  view's width kept, more above and below; fits by width already). Test: --x=win1280x800 (a window that size; tests
+  were fullscreen at the PC's 4K before). Still the museum's own CPU: ~65 % of a core here at 120 fps.
+  The Deck's second session (its museum.log, synced back): (5) STEAM GAMES OUT OF ORDER ON THE DECK (have.gd deck):
+  the museum found the Deck's Steam library and started Goat Up from its folder, but under Proton a Steam game hands
+  its start back to Steam and comes up without the museum's stand-in ("no oculus device", a crash; the others
+  relaunched again and again) - so on the Deck every Steam game is closed off, its sign "Not on the Steam Deck yet"
+  (plaques.py ooo_<name>_deck), the holodeck's greyed rows say so. (6) THE ARCADE'S MODELS READ AHEAD (arcade.gd
+  prefetch, from main.gd's start: each cabinet's file on a worker thread while the rest is built): 6.4 s of the
+  Deck's 20 s start; here 3.0 -> 1.8 s. (7) TEMPEST 2000 ON THE JAGUAR IS FROGACUDA'S NATIVE PORT (room4.gd; owner:
+  "We should be running the native port"): t2k_native.exe, as the launcher's, with --winsize=2048x864 (a museum
+  addition to it, as its exhibit link: the window it opens - 960 x 720 before - so the picture widens to the 21:9
+  sign); the CRT keeps its attract film, so the emulated Jaguar (t2k.exe) no longer runs in the museum. The Close
+  view crops the wide picture's sides on a 16:10 screen: the score and lives at its far left - R3 shows the whole.
 - THE STEAM GAMES RUN FROM THEIR STEAM INSTALL (owner 2026-12-20: "this should 'just work' without too much setup for
   a user"; no copies - tools/vrexhibit/prepare.py is gone): Minotaur Arcade (Goat Up VR, Gridrunner 2018 VR),
   Polybius, Moose Life, Akka Arrh, I, Robot. steam_games.gd finds each (any Steam library: its appmanifest's

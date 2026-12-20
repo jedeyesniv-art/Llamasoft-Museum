@@ -213,9 +213,11 @@ func setup(main_: Node, room3_: Node, ud: String, port: int) -> void:
 	dn_open = dn0 + (H - RISE + 0.4) * RUN / RISE   # (where the down stairs' roof meets the plain's underside: room5.gd)
 	spot = Vector3(tv_at.x - 2.3, TOP, ez)
 	t2k = Exhibit.new("t2k", port, ud.path_join("room4_t2k"))
-	t2k.program = "tempest/t2k.exe"
-	t2k.program_args = PackedStringArray(["--winsize=" + WIN])
-	if main.tries.has("t2klog"): t2k.program_args.append("--from-launcher")   # (tests: its stderr to <its userdata>\logs\)
+	# Played: FROGACUDA'S NATIVE PORT, t2k_native.exe - the Collection's own Tempest 2000 (owner 2026-12-20: "We should
+	# be running the native port"; the emulated Jaguar, t2k.exe + its Remaster, before - too heavy for the Steam Deck).
+	# The CRT shows the Jaguar's own attract mode, filmed (t2k_attract); the program runs only while played.
+	t2k.program = "tempest/t2k_native.exe"
+	t2k.program_args = PackedStringArray([Paths.at("Tempest/Tempest 2000 (1994).jag").replace("/", "\\"), "--winsize=" + WIN])
 	t2k.want_sub = 1
 	t2k.asleep = true
 	t2k.absent = not main.have.ready("t2k", "jaguar")   # (its cartridge image not brought: the Jaguar plays its other cartridges)
@@ -295,6 +297,7 @@ func _model(model: String, at: Vector3, yaw: float) -> Node3D:
 
 func _find_music() -> void:
 	var dir := Paths.at("Museum/audio/t2k")
+	if not DirAccess.dir_exists_absolute(dir): return   # (a play folder: none - the music box plays the cartridge's)
 	for f in DirAccess.get_files_at(dir):
 		if f.get_extension().to_lower() in ["wav", "ogg"]: own_tracks.append(dir.path_join(f))
 	own_tracks.sort()
@@ -1150,7 +1153,7 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, active := true, in_
 	if frames > 600: prof.stations = prof.get("stations", 0) + Time.get_ticks_usec() - ts
 	prompt = ""
 	if playing and game < 0 and tv_film != null and not _t2k_live(): prompt = "Tempest 2000 is starting..."
-	elif playing: prompt = ("Tempest 2000 - our Remaster" if game < 0 else CARTS[game][1]) + "\n{BACK} Its menu\n{R3} %s\n{L3} Back to the Jaguar" % VIEWS[(view + 1) % VIEWS.size()]
+	elif playing: prompt = ("Tempest 2000" if game < 0 else CARTS[game][1]) + "\n{BACK} Its menu\n{R3} %s\n{L3} Back to the Jaguar" % VIEWS[(view + 1) % VIEWS.size()]
 	elif near_tv and aimed >= 0: prompt = ""   # (its tag over the cartridge says it: zone_tags.gd)
 	elif near_tv and t2k.absent: prompt = "Tempest 2000 on the Jaguar: out of order\n{A} Open the Game Files folder\nAdd your copy there - or look at a cartridge on the table to play that"
 	elif near_tv: prompt = "Tempest 2000 on the Jaguar, as it was\n{A} Play it\nOr look at a cartridge on the table to play that"

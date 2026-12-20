@@ -57,11 +57,12 @@ var cfg_path := ""
 var pad := -1                       # the pad that has the menu (its glyphs)
 var shown := 0.0                    # 0 .. 1: sliding in
 # the settings
-var fullscreen := false              # (not windowed: display_mode 1 or 2)
+var fullscreen := true               # (not windowed: display_mode 1 or 2; fullscreen from the first start - owner
+                                     # 2026-12-20: a first start windowed at 1920 x 1080 was a black screen on the Deck)
 # The window: 0 windowed, 1 fullscreen (Godot's exclusive: the museum kept over Steam's notes, owner 2026-12-17),
 # 2 borderless fullscreen (Godot's plain fullscreen, as it first was: no keeping on top - its border drew old-style
 # when that switched - so Steam's "launching" note may come up over the walk now and then: the menu says so)
-var display_mode := 0
+var display_mode := 1
 var size_i := 2
 var vsync := true
 var fps_limit := 0
@@ -73,6 +74,7 @@ var master := 100
 var text_pct := 100
 var stats_on := false
 var prompts_on := true
+var play_wait := true               # (a played game's picture in the same frame: Exhibit.play_wait)
 
 var held := {}
 var repeat_at := 0.0
@@ -83,13 +85,30 @@ func setup(main_: Node, userdata: String) -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
-	cfg_path = userdata.path_join("museum_settings.cfg")
+	# (the Deck keeps its own: a play folder synced between a PC and a Deck - the owner's, by Syncthing - would else
+	# share one, the Deck's Low settings on the PC and the PC's High on the Deck)
+	cfg_path = userdata.path_join("museum_settings_deck.cfg" if on_deck(main.tries) else "museum_settings.cfg")
 	_load()
 	apply()
 
 
+# The Steam Deck (Steam tells its games: SteamDeck=1; --x=deck in tests): a first start there - no settings saved
+# yet - starts from what suits it (owner 2026-12-20): Low at 65 % 3D resolution, and a played game's picture taken as
+# it comes (the museum never waits for it). Measured on the Deck: High 35 fps in the hall, this 70; Gridrunner played
+# with the wait, 35.
+static func on_deck(tries: Array) -> bool:
+	return OS.get_environment("SteamDeck") == "1" or tries.has("deck")
+
+
 func _load() -> void:
-	if cfg.load(cfg_path) != OK: return
+	if cfg.load(cfg_path) != OK:
+		if on_deck(main.tries):
+			preset_i = 0
+			gfx = preset(0)
+			gfx.scale = 65
+			play_wait = false
+			_save()
+		return
 	fullscreen = cfg.get_value("display", "fullscreen", fullscreen)
 	display_mode = clampi(cfg.get_value("display", "display_mode", 1 if fullscreen else 0), 0, 2)
 	fullscreen = display_mode != 0
@@ -110,6 +129,7 @@ func _load() -> void:
 	text_pct = clampi(cfg.get_value("view", "text_size", text_pct), 75, 200)
 	stats_on = cfg.get_value("view", "stats", stats_on)
 	prompts_on = cfg.get_value("view", "prompts", prompts_on)
+	play_wait = cfg.get_value("controls", "play_wait", play_wait)
 
 
 func _save() -> void:
@@ -126,6 +146,7 @@ func _save() -> void:
 	cfg.set_value("view", "text_size", text_pct)
 	cfg.set_value("view", "stats", stats_on)
 	cfg.set_value("view", "prompts", prompts_on)
+	cfg.set_value("controls", "play_wait", play_wait)
 	DirAccess.make_dir_recursive_absolute(cfg_path.get_base_dir())
 	cfg.save(cfg_path)
 
@@ -150,6 +171,7 @@ func apply() -> void:
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(master / 100.0, 0.0001)))
 	AudioServer.set_bus_mute(0, master == 0)
 	Exhibit.master = master / 100.0
+	Exhibit.play_wait = play_wait
 	queue_redraw()
 
 
@@ -211,7 +233,7 @@ func _items() -> Array:
 			return [
 				["display", "Display", "", "The window, vertical sync, the frame limit."],
 				["graphics", "Graphics", "", "Lighting, shadows, anti-aliasing, upscaling."],
-				["controls", "Controls", "", "Looking up and down."],
+				["controls", "Controls", "", "Looking up and down, the game picture's lag."],
 				["sound", "Sound", "", "The master volume."],
 				["interface", "Interface", "", "Text size, prompts, the stats line."]]
 		"display":
@@ -236,7 +258,8 @@ func _items() -> Array:
 		"controls":
 			return [
 				["invert_pad", "Pad look up / down", "Inverted" if invert_pad else "Normal", "Which way the right stick looks."],
-				["invert_mouse", "Mouse look up / down", "Inverted" if invert_mouse else "Normal", "Which way the mouse looks."]]
+				["invert_mouse", "Mouse look up / down", "Inverted" if invert_mouse else "Normal", "Which way the mouse looks."],
+				["play_wait", "Game picture", "Least lag" if play_wait else "Smoothest", "Least lag: the museum waits for each picture of the game you play. Smoothest: it never waits, a frame behind - best on a Steam Deck."]]
 		"sound":
 			return [["master", "Master volume", "%d%%" % master, "The museum and every game in it."]]
 		"interface":
@@ -332,6 +355,7 @@ func _change(id: String, by: int) -> void:
 		"master": master = clampi(master + by * 5, 0, 100)
 		"text": text_pct = clampi(text_pct + by * 25, 75, 200)
 		"prompts": prompts_on = not prompts_on
+		"play_wait": play_wait = not play_wait
 		"stats": stats_on = not stats_on
 	_save()
 	apply()

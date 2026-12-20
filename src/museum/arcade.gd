@@ -253,6 +253,36 @@ func _art(file: String, energy := 0.0) -> StandardMaterial3D:
 # (its box, in metres)}; no rig's "inner" without the model (the block-out instead).
 var _missing := PackedStringArray()
 var _masters := {}   # id -> {scene, xf (the model's own space -> the rig's), k, size}: read once, a copy for each cabinet
+# THE MODELS READ AHEAD (owner 2026-12-20, the Steam Deck: the start took 20 s, the arcade 6.4 of it - its models read
+# one after another, 3 s on the PC): prefetch() at the museum's start reads every cabinet's file on its own worker
+# thread while the other rooms are built; _read takes the scene when it is done (waiting only for what isn't).
+static var _ahead := {}      # path -> [task id, the scene (or null)]
+
+
+static func prefetch() -> void:
+	var seen := {}
+	for id in MODELS:
+		var path := Paths.at(MODEL_DIR).path_join(MODELS[id].file)
+		if seen.has(path) or not FileAccess.file_exists(path): continue
+		seen[path] = true
+		var slot := [-1, null]
+		slot[0] = WorkerThreadPool.add_task(func():
+			var doc := GLTFDocument.new()
+			var st := GLTFState.new()
+			if doc.append_from_file(path, st) == OK: slot[1] = doc.generate_scene(st))
+		_ahead[path] = slot
+
+
+static func _scene_of(path: String) -> Node3D:
+	if _ahead.has(path):
+		var slot: Array = _ahead[path]
+		_ahead.erase(path)
+		WorkerThreadPool.wait_for_task_completion(slot[0])
+		return slot[1]
+	if not FileAccess.file_exists(path): return null
+	var doc := GLTFDocument.new()
+	var st := GLTFState.new()
+	return doc.generate_scene(st) if doc.append_from_file(path, st) == OK else null
 func _model(id: String, at: Vector3, yaw: float, to_wall := false) -> Dictionary:
 	var rig := Node3D.new()
 	rig.rotation.y = yaw
@@ -275,12 +305,10 @@ func _model(id: String, at: Vector3, yaw: float, to_wall := false) -> Dictionary
 func _read(id: String):
 	var spec: Dictionary = MODELS[id]
 	var path := Paths.at(MODEL_DIR).path_join(spec.file)
-	var doc := GLTFDocument.new()
-	var st := GLTFState.new()
-	if not FileAccess.file_exists(path) or doc.append_from_file(path, st) != OK:
+	var scene := _scene_of(path)
+	if scene == null:
 		if not _missing.has(spec.file): _missing.append(spec.file)
 		return null
-	var scene: Node3D = doc.generate_scene(st)
 	var turn := Basis(Vector3.UP, FRONTS[spec.front])
 	var box := AABB()
 	var first := true
