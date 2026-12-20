@@ -2960,8 +2960,15 @@ Explorer pop up over the museum")
   the store link). The Visual C++ runtime goes beside touchHLE, the Tempest programs and Neon (both editions).
   Checked from a scratch play folder: the hall (live retro8, films, models), the bedroom's ST (disk 0 played), the
   Jaguar (Tempest 2000 played from library\), the VLM2 tunnel (Tempest 3000's music), Neon in the void, Akka Arrh
-  from Steam, the launcher's "Walk the museum"; nothing written into the repo. Still for a release: the Tempest
-  2000 / 3000 music (made from game files) is left out - to be made on the player's PC through musicbox.
+  from Steam, the launcher's "Walk the museum"; nothing written into the repo.
+  ONE FOLDER (owner 2026-12-20: the museum "should be a subfolder of LlamasoftMuseumCollection - it's part of it, I
+  want the install to be clean and self contained"): both editions are C:\JohnGames\LlamasoftMuseumCollection; the
+  museum edition adds museum\, vrexhibit\ and musicbox.exe, a Collection-only refresh takes them out (saves kept).
+  THE TEMPEST MUSIC IS MADE ON THE PLAYER'S PC (never packaged - a game file's): tempest_music.gd at the start, once,
+  through musicbox (--album=t3k, new --gain / --float): Tempest 3000's track 1 at x0.0008 for the Zone's VLM2, track
+  18 for the tunnel - into userdata\museum\audio\t3k (the same bytes' level as t3k_music.py's: peaks 0.000749,
+  0.6107; under a second each). Tempest 2000's tunes need no copy: the Zone plays them from the cartridge through the
+  music box. Checked from a fresh scratch folder: both made at the first start, the tunnel and the Zone ran.
 - THE STEAM GAMES RUN FROM THEIR STEAM INSTALL (owner 2026-12-20: "this should 'just work' without too much setup for
   a user"; no copies - tools/vrexhibit/prepare.py is gone): Minotaur Arcade (Goat Up VR, Gridrunner 2018 VR),
   Polybius, Moose Life, Akka Arrh, I, Robot. steam_games.gd finds each (any Steam library: its appmanifest's

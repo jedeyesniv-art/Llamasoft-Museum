@@ -1,6 +1,8 @@
-# Builds and refreshes a play folder of The Llamasoft Museum (src/collection.h; owner 2026-12-17). Two editions:
-#   -Edition collection   the Collection alone: the launcher and every game     C:\JohnGames\LlamasoftMuseumCollection
-#   -Edition museum       the Collection + the museum (Back > Walk the museum)  C:\JohnGames\LlamasoftMuseum
+# Builds and refreshes a play folder of The Llamasoft Museum (src/collection.h; owner 2026-12-17). ONE folder,
+# C:\JohnGames\LlamasoftMuseumCollection, in either edition (owner 2026-12-20: the museum "should be a subfolder of
+# LlamasoftMuseumCollection - it's part of it, I want the install to be clean and self contained"):
+#   -Edition collection   the Collection alone: the launcher and every game (a museum there before is taken out)
+#   -Edition museum       the Collection + the museum in its museum\ folder (Back > Walk the museum)
 # A play folder is the owner's own copy, for their own devices (the Steam Deck): it holds every game file - never
 # publish it. -Release makes the PUBLIC package instead (dist\release\<name>\ + a dated zip): only the "ship" game
 # files (res/gamefiles.tsv), no userdata; it refuses to finish if anything else got in.
@@ -45,7 +47,7 @@ param([ValidateSet("collection", "museum")][string]$Edition = "collection", [swi
 $ErrorActionPreference = "Stop"
 $repo = Split-Path -Parent $PSScriptRoot
 $build = Join-Path $repo "build"
-$folderName = if ($Edition -eq "museum") { "LlamasoftMuseum" } else { "LlamasoftMuseumCollection" }
+$folderName = "LlamasoftMuseumCollection"
 $dist = if ($Release) { Join-Path $repo "dist\release\$folderName" } elseif ($Dest) { $Dest } else { "C:\JohnGames\$folderName" }
 
 if (-not $SkipBuild) {
@@ -114,7 +116,9 @@ if (-not $Release -and (Test-Path $dist) -and -not (Test-Path $kept)) {
 }
 # Only what this script makes is replaced: the folder itself and anything else in it stay - Game Files\, and the
 # owner's own (owner 2026-12-17: Syncthing's .stfolder was deleted with the folder; .stignore, .stversions ...).
-$made = @("LlamasoftMuseum.exe", "README.txt", "art", "sounds", "steam_art", "library", "licences") + $topFiles + $folders
+$made = @("LlamasoftMuseum.exe", "README.txt", "art", "sounds", "steam_art", "library", "licences", "games") + $topFiles +
+         $folders + @("museum", "vrexhibit", "musicbox.exe")   # (the museum's parts too: a Collection-only refresh takes them out)
+$made = $made | Select-Object -Unique
 foreach ($m in $made) {
     $p = Join-Path $dist $m
     if (Test-Path -LiteralPath $p) { Remove-Item -Recurse -Force -LiteralPath $p }
@@ -165,12 +169,12 @@ if ($missing) {
 }
 
 # The museum's own files (museum edition): Museum\ hard-linked into museum\files (copied when the folder is on another
-# drive), less the old VR copies and test shots; and the res\ files it reads. A release leaves out what was made from
-# a game file (the Tempest 2000 / 3000 music): not ours to give away - to be made on the player's PC (to do).
+# drive), less the old VR copies and test shots, and less what was made from a game file (the Tempest 2000 / 3000
+# music: not ours to give away - the museum makes its copies on the player's PC, src\museum\tempest_music.gd); and
+# the res\ files it reads.
 if ($Edition -eq "museum") {
     $mfiles = Join-Path $dist "museum\files"
-    $mskip = @("vr", "shots")
-    if ($Release) { $mskip += @("audio\t2k", "audio\t3k"); Write-Warning "museum: the Tempest 2000 / 3000 music left out (made from the player's own files: to do)" }
+    $mskip = @("vr", "shots", "audio\t2k", "audio\t3k")
     $msrc = Join-Path $repo "Museum"
     $mcount = 0
     foreach ($f in Get-ChildItem -LiteralPath $msrc -Recurse -File) {
@@ -289,7 +293,8 @@ if ($Release) {
         (-not $shipList.ContainsKey($_.FullName) -and $_.Extension -in @(".ipa", ".prg", ".t64", ".d64", ".tap", ".atr",
             ".xex", ".msa", ".st", ".adf", ".z80", ".pup", ".jag", ".j64", ".cdi", ".vpk")) }
     if ($bad) { $bad | ForEach-Object { Write-Host "  NOT ALLOWED: $($_.FullName)" }; Write-Error "game or owner files in the release" }
-    $zip = Join-Path $repo ("dist\{0}-{1}.zip" -f $folderName, (Get-Date -Format "yyyy-MM-dd"))
+    $zip = Join-Path $repo ("dist\{0}{1}-{2}.zip" -f $folderName, $(if ($Edition -eq "museum") { "-WithMuseum" } else { "" }),
+                                (Get-Date -Format "yyyy-MM-dd"))
     . (Join-Path $PSScriptRoot "zip_folder.ps1")
     Write-ZipFolder $dist $zip
     Write-Host ("release zip: {0} ({1:N1} MB)" -f $zip, ((Get-Item $zip).Length / 1MB))

@@ -386,6 +386,7 @@ func _ready() -> void:
 	AudioServer.set_bus_name(hall_bus, "Hall")
 	AudioServer.set_bus_send(hall_bus, "Master")
 	have = load("res://have.gd").new(tries, str(userdata))   # (before the rooms: they ask it what is here)
+	load("res://tempest_music.gd").make()   # (Tempest 3000's two copies, made from the player's own game file once)
 	reader = Reader.new()   # (before the rooms and the hall's placards: they hang their articles on it)
 	reader.main = self
 	add_child(reader)

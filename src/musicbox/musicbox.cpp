@@ -10,8 +10,10 @@
 //       the albums found on this machine, one line each, and their tracks (tab-separated, UTF-8):
 //         A <id> <title> <note>
 //         T <id> <number from 0> <title> <seconds, 0 = not known>
-//   musicbox --album=ID --track=N --out=FILE.wav [--root=DIR] [--steam=DIR ...]
-//       that track, decoded, written to FILE.wav (through FILE.wav.part: never a half-written file).
+//   musicbox --album=ID --track=N --out=FILE.wav [--gain=X] [--float] [--root=DIR] [--steam=DIR ...]
+//       that track, decoded, written to FILE.wav (through FILE.wav.part: never a half-written file). --gain: its
+//       level times X; --float: 32-bit float samples (a very quiet copy keeps its detail - the museum's Tempest Zone
+//       VLM2 hears Tempest 3000's track 1 at x0.0008: src/museum/tempest_music.gd).
 //   musicbox --listen
 //       the PC's own sound (what any program plays), as levels: a line "L <bass> <level>" sixty times a second on
 //       stdout until stdout closes (musicbox_listen.cpp; Windows: WASAPI loopback).
@@ -504,7 +506,7 @@ bool Decode(const Track& t, std::vector<int16_t>& pcm, int& rate) {
   return at > 0;
 }
 
-bool WriteWav(const fs::path& out, const std::vector<int16_t>& pcm, int rate) {
+bool WriteWav(const fs::path& out, const std::vector<int16_t>& pcm, int rate, double gain = 1.0, bool as_float = false) {
   fs::path part = out;
   part += ".part";
   std::error_code ec;
@@ -512,13 +514,25 @@ bool WriteWav(const fs::path& out, const std::vector<int16_t>& pcm, int rate) {
   {
     std::ofstream f(part, std::ios::binary);
     if (!f) return false;
-    const uint32_t bytes = uint32_t(pcm.size() * 2);
+    const int width = as_float ? 4 : 2;
+    const uint32_t bytes = uint32_t(pcm.size() * width);
     auto p32 = [&](uint32_t v) { f.write(reinterpret_cast<const char*>(&v), 4); };
     auto p16 = [&](uint16_t v) { f.write(reinterpret_cast<const char*>(&v), 2); };
     f.write("RIFF", 4); p32(36 + bytes); f.write("WAVEfmt ", 8);
-    p32(16); p16(1); p16(2); p32(uint32_t(rate)); p32(uint32_t(rate) * 4); p16(4); p16(16);
+    p32(16); p16(as_float ? 3 : 1); p16(2); p32(uint32_t(rate)); p32(uint32_t(rate) * 2 * width); p16(uint16_t(2 * width));
+    p16(uint16_t(8 * width));
     f.write("data", 4); p32(bytes);
-    f.write(reinterpret_cast<const char*>(pcm.data()), std::streamsize(bytes));
+    if (as_float) {
+      std::vector<float> fl(pcm.size());
+      for (size_t i = 0; i < pcm.size(); i++) fl[i] = float(pcm[i] / 32768.0 * gain);
+      f.write(reinterpret_cast<const char*>(fl.data()), std::streamsize(bytes));
+    } else if (gain != 1.0) {
+      std::vector<int16_t> g(pcm.size());
+      for (size_t i = 0; i < pcm.size(); i++) g[i] = int16_t(std::clamp(pcm[i] * gain, -32768.0, 32767.0));
+      f.write(reinterpret_cast<const char*>(g.data()), std::streamsize(bytes));
+    } else {
+      f.write(reinterpret_cast<const char*>(pcm.data()), std::streamsize(bytes));
+    }
     if (!f) return false;
   }
   fs::remove(out, ec);
@@ -532,6 +546,8 @@ int main(int argc, char** argv) {
   bool list = false;
   std::string album, out;
   int track = -1;
+  double gain = 1.0;
+  bool as_float = false;
   std::vector<fs::path> steam;
   g_root = fs::current_path();
   for (int i = 1; i < argc; i++) {
@@ -544,6 +560,8 @@ int main(int argc, char** argv) {
     else if (const char* v = val("--album=")) album = v;
     else if (const char* v = val("--track=")) track = atoi(v);
     else if (const char* v = val("--out=")) out = v;
+    else if (const char* v = val("--gain=")) gain = atof(v);
+    else if (a == "--float") as_float = true;
   }
   if (!list && (album.empty() || track < 0 || out.empty())) {
     fprintf(stderr, "musicbox --list | --album=ID --track=N --out=FILE.wav | --listen   [--root=DIR] [--steam=DIR]\n");
@@ -568,7 +586,7 @@ int main(int argc, char** argv) {
       fprintf(stderr, "musicbox: can't read %s track %d\n", album.c_str(), track);
       return 1;
     }
-    if (!WriteWav(fs::path(out), pcm, rate)) {
+    if (!WriteWav(fs::path(out), pcm, rate, gain, as_float)) {
       fprintf(stderr, "musicbox: can't write %s\n", out.c_str());
       return 1;
     }

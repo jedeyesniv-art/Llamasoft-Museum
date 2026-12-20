@@ -12,7 +12,9 @@
 #   userdata/X              <repo>\build\userdata\X                     <Collection>\userdata\X
 #   Museum/X                <repo>\Museum\X                             <Collection>\museum\files\X  (its own)
 #   Museum/vr/X             <repo>\Museum\vr\X                          <Collection>\userdata\museum\vr\X  (made there:
-#                                                                       TxK's copy at its first use - kept by a refresh)
+#   Museum/audio/t2k, t3k   <repo>\Museum\audio\...                     <Collection>\userdata\museum\audio\...  TxK's
+#                                                                       copy at its first use, the Tempest music made
+#                                                                       from the game files: tempest_music.gd)
 #   res/X                   <repo>\res\X                                <Collection>\museum\files\res\X
 #   logs/X                  <repo>\logs\X                               <Collection>\userdata\museum\logs\X
 #   src/X                   <repo>\src\X                                "" (not there)
@@ -83,7 +85,8 @@ static func at(rel: String) -> String:
 			return _museum.path_join("files").path_join(rel)
 		"userdata": return _collection.path_join(rel)
 		"Museum":
-			if rest.begins_with("vr/") or rest == "vr": return _collection.path_join("userdata/museum").path_join(rest)
+			for made in ["vr", "audio/t2k", "audio/t3k"]:   # (made on the player's PC from their own files)
+				if rest == made or rest.begins_with(made + "/"): return _collection.path_join("userdata/museum").path_join(rest)
 			return _museum.path_join("files").path_join(rest)
 		"res": return _museum.path_join("files").path_join(rel)
 		"logs": return _collection.path_join("userdata/museum").path_join(rel)

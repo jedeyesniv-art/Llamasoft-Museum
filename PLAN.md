@@ -154,9 +154,8 @@ OWNER 2026-12-18 on stage 0: "that looks excellent indeed, we will keep that" - 
 1. The visual overhaul, if the owner calls it (MUSEUM.md has each room's Now to start from).
 2. Real film recordings (`record.bat`, title screen to title screen) for the hall's screens and the second room.
 3. The museum edition: exported and packaged (2026-12-20: tools/museum/export.ps1, paths.gd, museum\files; checked
-   from a scratch play folder). Still: the Tempest 2000 / 3000 music made on the player's PC through musicbox (a
-   first-run step; a release leaves it out), res/credits.txt's owed lines (Godot, the lawn's recording, the void's
-   music).
+   from a scratch play folder; one play folder for both editions; the Tempest music made at the first start).
+   Still: res/credits.txt's owed lines (Godot, the lawn's recording, the void's music).
 4. Smaller: the panels' click; solid screens; a font for Label3D; the master volume in Godot; sound from each
    exhibit's place (Goat Up, Polybius, live retro8 games); Polybius's VR version for a real headset.
 

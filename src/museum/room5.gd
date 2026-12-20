@@ -133,6 +133,7 @@ func setup(main_: Node, room4_: Node, ud: String, port: int) -> void:
 	desk.player.up = 0.4
 	desk.player.down = 0.4
 	var tune := Paths.at("Museum/audio/t3k/track%02d.ogg" % T3K_TRACK)
+	if not FileAccess.file_exists(tune): tune = tune_wav   # (a play folder: only the copy made at the start - tempest_music.gd)
 	if FileAccess.file_exists(tune): desk.player.own = [tune] as Array[String]
 	shown = int(desk.look.walls)
 	vlm2_ear = _vlm2_hears()

@@ -12,8 +12,8 @@ Labyrinth's Llamasoft flag).
 ## The two arms (owner 2026-12-20: THE COLLECTION IS PRIMARY and runs alone; the museum is secondary, attached to the
 games and files the Collection has - it would have zero games without it. A release: fill "Game Files", play.)
 1. THE COLLECTION - nearly finished; final polish. Open: packaging (tools/package_collection.ps1 -Edition collection |
-   museum: both make a play folder - the museum exported by tools/museum/export.ps1 into the Collection's museum\;
-   the release's notices and the museum's music made on the player's PC to do), a launcher that
+   museum: one play folder, C:\JohnGames\LlamasoftMuseumCollection - the museum edition adds the museum in its
+   museum\ (tools/museum/export.ps1 first); the release's notices to do), a launcher that
    checks for updates and updates itself. Pad feel: good unless the owner says otherwise. Later: high
    scores for all / most games, Deck testing, porting (Linux, then Android; PLAN.md "Later"). Not doing: save
    import from the older collections, a flash warning (yet).
