@@ -3017,6 +3017,12 @@ Explorer pop up over the museum")
   house is built from the finished picture), the other retro8 exhibits (Batalyx's box, the 3D Labyrinth ...), the
   VLM. Test switches: oldlook (the game draws its look, as before), lookdump (each live screen's finished picture
   every 300 frames; at 1200 the passes' numbers).
+  THE LAWN ON IT TOO (2026-12-20): the lawn's Hover Bovver sends its own picture as well (lawn_game.use_raw_look()).
+  What used its finished picture on the CPU now works on the GPU: the house wall's live copy is a SubViewport copy
+  (house_copy, drawn only while the game shows the house, held after); the monitor shows the kept start lawn while
+  asleep (_lawn_screen_kept); the kept pictures (lawn_screen.png, lawn_house.png) are read back from the GPU only
+  while their files are missing. The lawn's data 147 -> 5 MB/s, the museum's scripts 1.3 -> 0.9 ms (this PC, the
+  same view); about a dozen more draw calls for the CRT passes. The house came out the same (logs/look/lawn_*).
   LET GO, AND GONE (2026-12-20, owner from the Deck: Llamatron ran on through the tunnels after L3, and was still heard
   after the museum quit): a picture's send failing (the museum gone mid-send) closed the link at once, so the program
   took itself for a game of its own and ran on in its hidden window. src/exhibit.cpp now only marks the link broken;

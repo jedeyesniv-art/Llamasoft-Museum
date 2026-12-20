@@ -224,7 +224,13 @@ var lawn_loop_frames := 0           # the loop: frames the lawn has been up
 var lawn_scene_was := true
 var house_mat: ShaderMaterial
 var house_cells: ImageTexture       # the cells the house scene draws in: the picture is cut out to them
-var house_picture: ImageTexture     # the lawn game's picture, kept from its house scene
+var house_picture: ImageTexture     # the lawn game's picture, kept from its house scene (the sleeping lawn's)
+# THE LAWN WITH THE MUSEUM'S CRT (2026-12-20): the lawn game's picture is crt_look.gd's, on the GPU - so the house's
+# live copy is a GPU copy (house_copy: drawn while the game shows the house, held after), and the kept pictures (the
+# start lawn's screen, the house) are read back only when their files are missing.
+var house_copy: SubViewport
+var lawn_mon: ShaderMaterial        # the lawn game's screen: the live picture, or the kept start lawn (asleep)
+var lawn_keep_tex: ImageTexture
 const HOUSE_Z0 := 2.25              # the house picture along the flowing wall: from here (its left edge) ...
 const HOUSE_Z1 := 21.75             # ... to here, as seen from the lawn
 const HOUSE_BOTTOM := 0.0            # (it stands on the floor, half as big again - owner 2026-12-15)
@@ -389,6 +395,7 @@ func _ready() -> void:
 	# (its intros never skipped: the house scene is an exhibit here)
 	lawn_game = Exhibit.new("hover_bovver_c64_native", LAWN_PORT, ud.path_join("hover_bovver_lawn"), "640x480",
 		PackedStringArray(["--set=skip_intros=off"]))
+	lawn_game.use_raw_look()   # (its CRT drawn here - crt_look.gd; the house and the kept pictures from it on the GPU)
 	AudioServer.add_bus()
 	hall_bus = AudioServer.bus_count - 1
 	AudioServer.set_bus_name(hall_bus, "Hall")
@@ -1654,6 +1661,7 @@ func _build_lawn() -> void:
 	var mon := ShaderMaterial.new()
 	mon.shader = load("res://screen.gdshader") as Shader
 	mon.set_shader_parameter("picture", lawn_game.picture)
+	lawn_mon = mon
 	mon.set_shader_parameter("gain", 1.25)
 	const MW := 4.8
 	const MH := 3.6
@@ -1678,6 +1686,18 @@ func _build_lawn() -> void:
 # was the last time the game showed the house.
 func _build_house() -> void:
 	house_picture = ImageTexture.create_from_image(lawn_game.picture_image)
+	house_copy = SubViewport.new()
+	house_copy.size = Vector2i(640, 480)
+	house_copy.disable_3d = true
+	house_copy.transparent_bg = false
+	house_copy.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	var copy := TextureRect.new()
+	copy.texture = lawn_game.picture
+	copy.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	copy.stretch_mode = TextureRect.STRETCH_SCALE
+	copy.size = Vector2(640, 480)
+	house_copy.add_child(copy)
+	add_child(house_copy)
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://screen.gdshader") as Shader
 	mat.set_shader_parameter("picture", house_picture)
@@ -1815,7 +1835,7 @@ func _lawn_wake_or_sleep_at_start() -> void:
 	lawn_screen_keep = Image.load_from_file(_lawn_file("lawn_screen.png"))
 	if lawn_screen_keep != null:
 		lawn_screen_keep.convert(Image.FORMAT_RGBA8)
-		lawn_game.picture.set_image(lawn_screen_keep)
+		_lawn_screen_kept(true)
 	_house_crop()
 	lawn_game.asleep = true
 
@@ -1827,7 +1847,7 @@ func _lawn_keep() -> void:
 	if lawn_fresh:
 		lawn_fresh = false
 		lawn_start_kept = lawn_game.state.duplicate()
-		lawn_screen_keep = lawn_game.picture_image.duplicate()
+		if lawn_screen_keep == null: lawn_screen_keep = lawn_game.picture.get_image()   # (read back: only without its file)
 	if lawn_start_kept.size() == 0 or lawn_screen_keep == null: return
 	if FileAccess.file_exists(_lawn_file("lawn_screen.png")) or lawn.house_cells.size() != 1000 or house_keep == null:
 		return
@@ -1840,6 +1860,19 @@ func _lawn_keep() -> void:
 	f.close()
 	house_keep.save_png(_lawn_file("lawn_house.png"))
 	lawn_screen_keep.save_png(_lawn_file("lawn_screen.png"))
+
+
+# The lawn game's screen: the kept start lawn (asleep, or before its pictures come) or its own live picture.
+var _lawn_showing_kept := false
+func _lawn_screen_kept(kept: bool) -> void:
+	if kept == _lawn_showing_kept: return
+	_lawn_showing_kept = kept and lawn_screen_keep != null
+	if kept and lawn_screen_keep != null:
+		if lawn_keep_tex == null: lawn_keep_tex = ImageTexture.create_from_image(lawn_screen_keep)
+		else: lawn_keep_tex.set_image(lawn_screen_keep)
+		lawn_mon.set_shader_parameter("picture", lawn_keep_tex)
+	elif not kept:
+		lawn_mon.set_shader_parameter("picture", lawn_game.picture)
 
 
 # Asleep and awake by where the visitor is.
@@ -1855,8 +1888,10 @@ func _lawn_sleep_upkeep(delta: float) -> void:
 		if lawn_sleep_in < 0:
 			lawn_kept = lawn_game.state.duplicate() if lawn_game_on and lawn_game.state.size() > 0 else lawn_start_kept
 			# (the house whole, not as the loop left it; the screen the start lawn's, or the paused game's as it is)
-			if house_keep != null: house_picture.set_image(house_keep)
-			if not lawn_game_on and lawn_screen_keep != null: lawn_game.picture.set_image(lawn_screen_keep)
+			if house_keep != null:
+				house_picture.set_image(house_keep)
+				house_mat.set_shader_parameter("picture", house_picture)
+			if not lawn_game_on and lawn_screen_keep != null: _lawn_screen_kept(true)
 			lawn_game.pic_w = 0
 			lawn_game.sleep()
 			lawn_setup = 0
@@ -1890,19 +1925,22 @@ func _lawn_upkeep() -> void:
 	if not lawn_game.connected:
 		lawn_setup = 0
 		return
+	if lawn_game.pic_w > 0: _lawn_screen_kept(false)   # (its own pictures come: the live screen)
+	house_copy.render_target_update_mode = SubViewport.UPDATE_DISABLED   # (held: the house as last shown)
 	if lawn.scene_house and lawn_game.pic_w > 0:   # (the house's picture: kept from the game's while it shows it)
 		_house_crop()
-		if house_picture.get_width() != lawn_game.pic_w or house_picture.get_height() != lawn_game.pic_h:
-			house_picture.set_image(lawn_game.picture_image)
-		else:
-			house_picture.update(lawn_game.picture_image)
+		if house_copy.size != Vector2i(lawn_game.pic_w, lawn_game.pic_h):
+			house_copy.size = Vector2i(lawn_game.pic_w, lawn_game.pic_h)
+			(house_copy.get_child(0) as TextureRect).size = Vector2(house_copy.size)
+		house_copy.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		house_mat.set_shader_parameter("picture", house_copy.get_texture())
 		# (for the sleeping lawn: the scene a second after it is whole)
 		if lawn.n_house_cells > house_most:
 			house_most = lawn.n_house_cells
 			house_most_frames = 0
 		elif lawn.n_house_cells == house_most:
 			house_most_frames += 1
-			if house_most_frames == 120: house_keep = lawn_game.picture_image.duplicate()
+			if house_most_frames == 120 and house_keep == null: house_keep = house_copy.get_texture().get_image()   # (read back: only without its file)
 	match lawn_setup:
 		0:
 			lawn_passes = -1
