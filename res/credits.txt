@@ -127,8 +127,15 @@ Each machine here runs either the game's own code on our own small machine (the 
   Flowers", Gary Liddon's interview with Jeff (Christmas Special 1985, pp. 80-82), from scans of the magazine.
 - Syncro's pages in the museum: Commodore Horizons - "64 star game: Jeff Minter's Syncro" and its listing (January
   1985, pp. 38-39 and 42-44; the listing's data by Kevin Bergin), from scans of the magazine.
-- Inter, the museum's typeface, by Rasmus Andersson (SIL Open Font Licence 1.1).
-- The full licence texts and where each part's source is are in the licences folder.
+- The museum is built with Godot Engine (godotengine.org), by Juan Linietsky, Ariel Manzur and the Godot contributors
+  (MIT licence).
+- The music over the museum's lawn: "Country Gardens", Percy Grainger's setting, played by Alta Hill (piano), Edison
+  51169, recorded 9 September 1922 - from the Internet Archive (archive.org, edison-51169_01_8585).
+- The jungle far off in the museum's second room: "Atardecer en Yamino" by Yupanasimi - birds and insects at dusk in
+  Yamino, Ucayali, Peru (commons.wikimedia.org/wiki/File:Atardecer_en_Yamino.wav), Creative Commons
+  Attribution-ShareAlike 4.0; its end faded into its start.
+- The music of the museum's void: TxK's menu theme (TAM), by Jamie Hamshere (Junosix), from the TxK PC beta.
+- The full licence texts, and where to find each part's source, are in the licences folder.
 
 ## THIS COLLECTION
 
