@@ -92,6 +92,8 @@ var period := 1
 var _steady: Array = []              # [tick number, pixels, w, h] come, not yet shown
 var shown_count := 0                 # pictures put on the screen (with steady_ticks: later than `taken`)
 var taken := 0                      # pictures taken since the link came up
+var new_pictures := 0               # of those, new ones (not repeats sent as a header alone) - the performance log
+var new_bytes := 0                  # ... and their bytes
 var lost := false                   # the link has just gone (the game quit): read and cleared by the museum
 var next_try := 0.0
 var restart_at := -1.0
@@ -449,7 +451,7 @@ func _take_frame() -> int:
 		h = f[1]
 		stat_work_us = f[2]
 		fseq = f[3]
-		pixels = f[4]
+		if w * h > 0: pixels = f[4]   # (0 x 0: a repeat - the last picture's bytes kept)
 		st = f[5]
 		if not st.is_empty() and keep_states: states.append(st)
 		if not (f[6] as PackedByteArray).is_empty(): sound.append_array(f[6])
@@ -468,11 +470,12 @@ func _take_frame() -> int:
 		stat_work_us = hb.decode_u32(8)
 		fseq = hb.decode_u32(12)
 		var state_bytes := hb.decode_u32(16)
-		var _r0 := Time.get_ticks_usec()
-		var body: Array = tcp.get_data(w * h * 4)
-		stat_read_us += Time.get_ticks_usec() - _r0   # (tests: what the picture's bytes cost to read ...)
-		if body[0] != OK: return -1
-		pixels = body[1]
+		if w * h > 0:   # (0 x 0: the same picture as the last - src/exhibit.cpp)
+			var _r0 := Time.get_ticks_usec()
+			var body: Array = tcp.get_data(w * h * 4)
+			stat_read_us += Time.get_ticks_usec() - _r0   # (tests: what the picture's bytes cost to read ...)
+			if body[0] != OK: return -1
+			pixels = body[1]
 		if state_bytes > 0:
 			var sb: Array = tcp.get_data(state_bytes)
 			if sb[0] != OK: return -1
@@ -513,6 +516,9 @@ func _take_frame() -> int:
 
 func _show(px: PackedByteArray, w: int, h: int) -> void:
 	shown_count += 1
+	if w <= 0 or h <= 0: return   # (THE SAME PICTURE AGAIN: src/exhibit.cpp sends a repeat as its header alone - kept)
+	new_pictures += 1
+	new_bytes += w * h * 4
 	if cadence:
 		var f := Engine.get_process_frames()
 		if _cad_frame >= 0 and f > _cad_frame:

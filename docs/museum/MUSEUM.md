@@ -2990,6 +2990,18 @@ Explorer pop up over the museum")
   addition to it, as its exhibit link: the window it opens - 960 x 720 before - so the picture widens to the 21:9
   sign); the CRT keeps its attract film, so the emulated Jaguar (t2k.exe) no longer runs in the museum. The Close
   view crops the wide picture's sides on a 16:10 screen: the score and lives at its far left - R3 shows the whole.
+  THE PERFORMANCE LOG (perf_log.gd, owner 2026-12-20: the hall ~40 fps on the Deck with Gridrunner, the arcade ~90,
+  the Tempest Zone ~20): every run writes userdata\logs\museum_perf.log (the run before: .old) - the machine, the
+  settings, then a line every 10 s and at each change of part: its frame rate (average, slowest 1 %, worst, frames
+  over 20 ms), the scripts' and the drawing's time, draw calls, and each live game's pictures (size, new a second of
+  those taken, MB a second). A Deck run's log comes back with the play folder. Measured here (1280 x 800, the Deck's
+  settings): THE ARCADE IS FAST BECAUSE NOTHING IN IT RUNS LIVE (films until a cabinet is played); the hall always has
+  Hover Bovver live on the lawn (640 x 480, 147 MB/s), the Zone the VLM (the same), Gridrunner played 1280 x 960 at
+  590 MB/s - each picture drawn with its CRT look on the game's GPU, read back, sent, uploaded again. Repeats now go
+  as a header alone (src/exhibit.cpp SendFrame; exhibit.gd keeps the picture): little gained - the games glide, a new
+  picture at every refresh (Gridrunner 103-119 new of 119, the VLM all; Hover Bovver 63 of 108 at times). THE FIX is
+  the small picture sent and the CRT drawn by the museum (to do). Test switches: mainprof (now with each game's
+  picture size and MB/s), novsync (no effect on this PC: its driver holds 120).
 - THE STEAM GAMES RUN FROM THEIR STEAM INSTALL (owner 2026-12-20: "this should 'just work' without too much setup for
   a user"; no copies - tools/vrexhibit/prepare.py is gone): Minotaur Arcade (Goat Up VR, Gridrunner 2018 VR),
   Polybius, Moose Life, Akka Arrh, I, Robot. steam_games.gd finds each (any Steam library: its appmanifest's

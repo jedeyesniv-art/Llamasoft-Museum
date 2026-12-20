@@ -368,6 +368,7 @@ func _ready() -> void:
 			player_pos = Vector3(float(p[0]), 0, float(p[1]))
 			if p.size() > 2: yaw = deg_to_rad(float(p[2]))
 	hands_off = quit_after > 0 or shot_file != ""
+	if tries.has("novsync"): DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)   # (tests: a frame's true cost)
 	for x in tries:   # (tests: --x=win1280x800 - a window that size, whatever the screen: the Steam Deck's view)
 		if (x as String).begins_with("win") and (x as String).substr(3).split("x").size() == 2:
 			var wh := (x as String).substr(3).split("x")
@@ -437,6 +438,17 @@ func _ready() -> void:
 	menu = MuseumMenu.new()
 	menu_layer.add_child(menu)
 	menu.setup(self, ud)
+	# THE PERFORMANCE LOG (perf_log.gd): every run's frame rates, part by part, beside the museum's own log
+	var vs := DisplayServer.screen_get_size()
+	perf = load("res://perf_log.gd").new(userdata.path_join("museum_perf.log") if userdata != "" else Paths.at("userdata/logs/museum_perf.log"), PackedStringArray([
+		"The Llamasoft Museum - performance, %s" % Time.get_datetime_string_from_system(false, true),
+		"machine: %s%s, %d threads; %s (%s); screen %dx%d at %.0f Hz; window %s" % ["Steam Deck: " if MuseumMenu.on_deck(tries) else "",
+			OS.get_processor_name(), OS.get_processor_count(), RenderingServer.get_video_adapter_name(),
+			RenderingServer.get_video_adapter_api_version(), vs.x, vs.y, DisplayServer.screen_get_refresh_rate(),
+			str(get_viewport().get_visible_rect().size)],
+		"settings: %s preset, 3D resolution %d%%, upscaling %d, vsync %s, frame limit %d, game picture %s" % [
+			MuseumMenu.PRESET_NAMES[menu.preset_i], menu.gfx.scale, menu.gfx.upscale, str(menu.vsync), menu.fps_limit,
+			"least lag" if menu.play_wait else "smoothest"]]))
 	# the way in: unless a test put the visitor somewhere (--x=nointro: never)
 	lab = Labyrinth.new()
 	lab.position = Vector3(0, 0, HALL_L / 2.0 + 0.4)
@@ -2140,7 +2152,9 @@ var _route2: Array = []
 var _route2_slow := 0
 var _mp := {}
 var _mp_t := 0
+var perf: RefCounted                # the performance log (perf_log.gd)
 var _mp_on := false
+var _mp_taken := {}   # (mainprof: each game's pictures at the last print)
 var _mp_hist := {}
 
 
@@ -2172,7 +2186,10 @@ func _mp_print() -> void:
 	var awake := PackedStringArray()
 	for w in Exhibit.everyone:
 		var e = (w as WeakRef).get_ref()
-		if e != null and not e.asleep: awake.append(e.game_id)
+		if e != null and not e.asleep:   # (its picture's size, and how many came since the last print: what the link carries)
+			var got: int = e.taken - int(_mp_taken.get(e.game_id, 0))
+			_mp_taken[e.game_id] = e.taken
+			awake.append("%s %dx%d %d/s %.0f MB/s" % [e.game_id, e.pic_w, e.pic_h, got / 2, got / 2.0 * e.pic_w * e.pic_h * 4 / 1e6])
 	print("mainprof: at %.1f, %.1f, %.1f, zone %s - games awake: %s" % [player_pos.x, player_pos.y, player_pos.z, Zone.keys()[zone], ", ".join(awake)])
 
 
@@ -3193,6 +3210,7 @@ func _walk(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	var perf_t0 := Time.get_ticks_usec()
 	_mp_on = tries.has("mainprof")
 	if _mp_on:
 		if tries.has("filmsoff") and frame_count % 30 == 0:   # (tests: what the films cost - every film paused)
@@ -3428,6 +3446,10 @@ func _process(delta: float) -> void:
 	if show_stats:
 		stats.text = _stats_text()
 	_mp_at("stats")
+	var pvp := get_viewport().get_viewport_rid()
+	perf.frame(Zone.keys()[zone], delta, Time.get_ticks_usec() - perf_t0,
+		RenderingServer.viewport_get_measured_render_time_cpu(pvp) + RenderingServer.get_frame_setup_time_cpu(),
+		RenderingServer.viewport_get_measured_render_time_gpu(pvp))
 	frame_count += 1
 	Exhibit.front_step()   # (a Steam game just put away: the museum's window kept in front - exhibit.gd)
 	if tries.has("cadence"):   # (tests: every live screen's pictures - how many frames each was on screen)
@@ -3588,6 +3610,7 @@ func _screens_text() -> String:
 
 
 func _exit_tree() -> void:
+	if perf != null: perf.close(Time.get_ticks_msec() / 1000.0)
 	for s in screens: s.close()
 	if lab != null: lab.exhibit.close()
 	if room2 != null: room2.close()

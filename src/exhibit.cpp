@@ -28,6 +28,7 @@ namespace exhibit {
 namespace {
 
 sock_t g_sock = kNoSock;
+uint32_t g_link = 0;  // the links made so far (SendFrame: a new one gets the whole picture first)
 uint32_t g_seq = 0;   // the last tick's number
 const uint32_t kTickMagic = 0x4B434954;    // "TICK"
 const uint32_t kFrameMagic = 0x4D415246;   // "FRAM"
@@ -99,6 +100,7 @@ bool Open(int port, int wait_ms) {
   g_sock = accept(ls, nullptr, nullptr);
   CloseSock(ls);
   if (g_sock == kNoSock) return false;
+  ++g_link;
   setsockopt(g_sock, IPPROTO_TCP, TCP_NODELAY, (const char*)&yes, sizeof yes);
   int big = 16 << 20;   // (a whole picture leaves in one go)
   setsockopt(g_sock, SOL_SOCKET, SO_SNDBUF, (const char*)&big, sizeof big);
@@ -118,9 +120,29 @@ bool SendFrame(const void* rgba, int w, int h, int pitch, uint32_t work_us, cons
   if (!state) state_bytes = 0;
   if (!sound) sound_bytes = 0;
   const int kHead = 24;
+  // THE SAME PICTURE AGAIN (owner 2026-12-20, the museum on the Steam Deck: every game sent its whole picture at each
+  // of the museum's refreshes - 120 a second here, half of them the same as the last; Gridrunner played 590 MB a
+  // second): a picture byte for byte the last one sent goes as its header alone, 0 x 0 - the museum keeps what it
+  // shows (exhibit.gd). buf keeps the last picture sent: each row compared as it is copied over it.
   static std::vector<char> buf;
-  buf.resize(kHead + size_t(w) * h * 4 + state_bytes + sound_bytes);
-  const uint16_t w16 = uint16_t(w), h16 = uint16_t(h);
+  static int last_w = 0, last_h = 0;
+  static uint32_t last_link = 0;   // (a new link - the museum back - always gets the whole picture first)
+  const size_t px = size_t(w) * h * 4;
+  bool same = w == last_w && h == last_h && g_link == last_link && buf.size() >= kHead + px;
+  if (!same) buf.resize(kHead + px);
+  for (int y = 0; y < h; ++y) {
+    char* row = &buf[kHead + size_t(y) * w * 4];
+    const char* src = (const char*)rgba + size_t(y) * pitch;
+    if (same && std::memcmp(row, src, size_t(w) * 4) == 0) continue;
+    if (same)   // (the rows before this one were the same: the rest copied as they come)
+      same = false;
+    std::memcpy(row, src, size_t(w) * 4);
+  }
+  last_w = w;
+  last_h = h;
+  last_link = g_link;
+  // the message: the header, the picture (unless the same), the state, the sound - each written as it is
+  const uint16_t w16 = same ? 0 : uint16_t(w), h16 = same ? 0 : uint16_t(h);
   std::memcpy(&buf[0], &kFrameMagic, 4);
   std::memcpy(&buf[4], &w16, 2);
   std::memcpy(&buf[6], &h16, 2);
@@ -128,11 +150,11 @@ bool SendFrame(const void* rgba, int w, int h, int pitch, uint32_t work_us, cons
   std::memcpy(&buf[12], &g_seq, 4);
   std::memcpy(&buf[16], &state_bytes, 4);
   std::memcpy(&buf[20], &sound_bytes, 4);
-  for (int y = 0; y < h; ++y)
-    std::memcpy(&buf[kHead + size_t(y) * w * 4], (const char*)rgba + size_t(y) * pitch, size_t(w) * 4);
-  if (state_bytes) std::memcpy(&buf[kHead + size_t(w) * h * 4], state, state_bytes);
-  if (sound_bytes) std::memcpy(&buf[kHead + size_t(w) * h * 4 + state_bytes], sound, sound_bytes);
-  if (!SendAll(buf.data(), buf.size())) { Close(); return false; }
+  if (!SendAll(buf.data(), kHead + (same ? 0 : px)) || (state_bytes && !SendAll((const char*)state, state_bytes)) ||
+      (sound_bytes && !SendAll((const char*)sound, sound_bytes))) {
+    Close();
+    return false;
+  }
   return true;
 }
 
