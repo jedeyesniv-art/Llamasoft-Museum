@@ -1602,6 +1602,23 @@ lwin::FindProcess skips our own process), Project-I (I, Robot); Moose Life unkno
     main loop $3FA9): P pauses until a key (left to our menu's pause), M flips $BB = the tune on / off (LB, as
     Ancipital's music). The key routine runs only in the play loop (a press between lawns waits for the next).
 - retro8: A8Start / A8Select / A8Option (atarilite F2 / F3 / F4, the core F4 / F3 / F2); --pcprof for atarilite.
+- AMC A8's SMOOTH LOOK (owner 2026-12-20: "It looks great but doesn't play very smoothly. Particularly movement on the
+  ship"): amca8_view (Native kA8Amc). Measured (scratchpad amca8.py / amcsmooth.py, logs\amca8): the game moves the
+  pyramids (HSCROL + the five rows' LMS, in its DLI), the camel, the shots and the jet's climb / dive (4 lines) once a
+  50 Hz frame - shown as they were, every third picture of a 150 Hz display moved 2-4 px and the others not; and the
+  jet's drift across the screen (currentXPosition $CA, HPOSP0 / HPOSM0 below the radar's DLI) 2 colour clocks every
+  256 passes of its free-running GamePlayLoop ($1DA6 UpdateShipDirectionAndSpeed: steps 1.27-1.71 frames apart, ~1.45)
+  - 2, 2, 0 a frame, lurching. (mwenge's aomc.asm addresses are where the code runs - the .xex loads at $3000 and the
+  game moves it down.) Now: atarilite keeps the frame before's scan lines (g_prev_lines: run-ahead's Snapshot carries
+  them, a save state doesn't) and RenderTween draws the last frame with each row changed; the view puts every row
+  between the two frames by the picture's place in the frame: the scrolled rows shifted back along their move (HSCROL -
+  LMS x 4, modulo the pyramids' 176-clock period), each player / missile between its two HPOS values (where drawn, a
+  move of 24 clocks or less), the jet's rows (40 on) moved up / down between its two frames' top rows and placed across
+  by a glide of its steps (glide.h, sampled each pass at $1DA6). Measured: the pyramids 1 px a picture (were 2 every
+  third), the jet's drift ~1 px a picture (was 4 px, then pauses), its climb 1-2 lines a picture (was 4 a frame); at a
+  frame's end the picture is the machine's own but the jet's glide (<= 34 px differ, 2071 frames). The Enhanced
+  switch / look = original: the machine's picture. Not smoothed: the striped ground's bands (they step a line at a
+  time anyway). The museum's screen gets it too (retro8 --exhibit draws the same picture).
 
 ## The catalogue (2026-12-14; src/catalogue.cpp, owner: release order + dates, machine / series filters)
 - One row per launcher game: its releases here (machine, label, date as precise as its source, the source), series

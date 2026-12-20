@@ -58,6 +58,25 @@ uint32_t SyncCount();
 using CellFn = bool (*)(int cell, uint8_t* ch);
 void RenderScreen(lr::Frame& out, CellFn swap);
 uint32_t Rgb(int color);   // a GTIA colour register value
+// In-between pictures (a smooth renderer drawing 50 Hz motion at the display's rate): the frame before the last one's
+// lines are kept (from-pictures); Row reads either frame's picture row py, RenderTween draws the last frame with
+// each row changed - its playfield shifted, a player's / missile's bits taken from another row (it moved up or down)
+// and placed elsewhere (in hi-res pixels: twice the colour clocks, so half a clock apart).
+struct RowInfo {
+  uint8_t mode;
+  uint16_t addr;   // its screen bytes' address (LMS)
+  int8_t hscrol;   // its fine scroll (-1: none)
+  uint8_t hpos[8];   // HPOSP0-3, HPOSM0-3
+  uint8_t graf[5];   // GRAFP0-3, GRAFM
+};
+bool Row(int py, bool before, RowInfo* out);   // false: no such row (before: no frame before - just loaded)
+struct RowTween {
+  int pf_dx = 0;                               // the playfield shifted (hi-res pixels; inside its own window)
+  int graf_from[8] = {-1, -1, -1, -1, -1, -1, -1, -1};   // P0-3, M0-3: the bits of this picture row (-1: its own;
+                                                         // off the picture: none)
+  int x2[8] = {-1, -1, -1, -1, -1, -1, -1, -1};          // P0-3, M0-3: the left edge, hi-res pixels (-1: its HPOS)
+};
+void RenderTween(lr::Frame& out, const RowTween* rows);   // kPicH rows
 // ... and one character of a 40-column row anywhere on the screen area (x, y from kScreenX / kScreenY; its set pixels
 // only), in the mode and colours of the scan lines it lands on (ANTIC 4: 4 colours; 2: hi-res).
 void DrawGlyph(lr::Frame& out, int x, int y, uint8_t ch);

@@ -65,6 +65,7 @@
 #include "native/c16lite.h"
 #include "native/atarilite.h"
 #include "native/gra8_view.h"
+#include "native/amca8_view.h"
 #include "native/c64lite.h"
 #include "native/gr64_view.h"
 #include "native/gr20_view.h"
@@ -576,12 +577,25 @@ const Native kA8Gridrunner{
     atarilite::SetQuiet, gra8view::Snapshot, gra8view::Restore, gra8view::Reconcile, gra8view::SetShipFrom,
     &kOpsAtari};
 
+// Attack of the Mutant Camels (Atari 8-bit): atarilite, its smooth look (amca8_view: the frames' motion drawn at the
+// display's rate).
+const Native kA8Amc{
+    atarilite::SetNtsc, atarilite::Load, [] { return atarilite::Time().Fps(); }, atarilite::AspectRatio(),
+    [](uint16_t b) { atarilite::SetJoystick(g_ver->joy_port, b); }, atarilite::SetKeyboard, atarilite::RunFrame,
+    atarilite::Audio, atarilite::LastFrame, atarilite::SaveState, atarilite::LoadState, atarilite::Peek,
+    atarilite::Clock, atarilite::kPicW, atarilite::kPicH, {atarilite::kScreenX, 16, 320, 208},
+    amca8view::Install, amca8view::Reset, amca8view::Render, atarilite::Snapshot, atarilite::Restore,
+    atarilite::SetQuiet, amca8view::Snapshot, amca8view::Restore, amca8view::Reconcile, amca8view::SetShipFrom,
+    &kOpsAtari};
+
 // The native machine for a version: its system, with the game's renderer (the Gridrunner Collection's three as
 // templates; a new game starts on the plain picture until it has its own).
 const Native* MachineFor(const games8::Version& v) {
   const std::string game = v.game;
   switch (v.system) {
-    case games8::System::Atari8: return game == "gridrunner" ? &kA8Gridrunner : &kA8Plain;
+    case games8::System::Atari8:
+      if (game == "amc") return &kA8Amc;
+      return game == "gridrunner" ? &kA8Gridrunner : &kA8Plain;
     case games8::System::Spectrum:
       if (game == "super_deflex") return &kZxSuperDeflex;
       if (game == "headbangers_heaven") return &kZxHeadbangers;

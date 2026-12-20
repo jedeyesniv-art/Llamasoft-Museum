@@ -49,7 +49,7 @@ target_compile_options(zlib_inflate PRIVATE -w)
 add_executable(retro8 WIN32 src/retro8_main.cpp src/games8.cpp src/stick.cpp src/lr_host.cpp src/unzip.cpp src/native/c64lite.cpp
   src/native/gr64_view.cpp src/native/vic20lite.cpp src/native/vicsound.cpp src/native/gr20_view.cpp
   src/native/mx_view.cpp src/native/vr64_view.cpp src/native/c16lite.cpp src/native/vr16_view.cpp
-  src/native/atarilite.cpp src/native/gra8_view.cpp src/native/lz20_view.cpp
+  src/native/atarilite.cpp src/native/gra8_view.cpp src/native/amca8_view.cpp src/native/lz20_view.cpp
   src/native/lz64_view.cpp src/native/plain_view.cpp src/native/aa20_view.cpp src/native/hg_view.cpp
   src/native/cell_view.cpp src/native/mll20_view.cpp src/native/abd20_view.cpp src/native/trx20_view.cpp src/native/rox20_view.cpp src/native/rat20_view.cpp src/native/dfx20_view.cpp
   src/native/blitz20_view.cpp src/native/zxlite.cpp src/native/zx_screen.cpp

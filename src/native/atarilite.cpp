@@ -95,6 +95,9 @@ struct State {
   int pass_real;
 };
 State g;
+// The frame before's lines (RenderTween's from-pictures; not in a save state: run-ahead's Snapshot carries them).
+Line g_prev_lines[kMaxLines];
+bool g_prev_ok = false;
 std::vector<uint8_t> g_disk;    // the .atr's sectors
 int g_sector_size = 128;
 // An .xex (a binary load file): booted from a one-sector disk of our own whose code at kXexTrap loops; the CPU there,
@@ -615,7 +618,7 @@ int WindowLeft(int width) { return width == 1 ? 64 : width == 3 ? 32 : 48; }   /
 int WindowCcs(int width) { return width == 1 ? 128 : width == 3 ? 192 : 160; }
 
 // The playfield's classes for line ln (swap / text_row: an enhanced renderer's cells, as before).
-void Playfield(const Line& ln, uint8_t* pf, CellFn swap, int text_row) {
+void Playfield(const Line& ln, uint8_t* pf, CellFn swap, int text_row, int dx = 0) {
   std::memset(pf, 0, kPicW);
   const int m = ln.mode;
   if (m < 2 || m > 7 || ln.width == 0) return;
@@ -638,7 +641,7 @@ void Playfield(const Line& ln, uint8_t* pf, CellFn swap, int text_row) {
     // (the machine's picture: the bytes as ANTIC read them; an enhanced one: memory now, as its tracks)
     uint8_t ch = swap ? g.ram[uint16_t((ln.addr & 0xF000) | ((ln.addr + i) & 0x0FFF))] : ln.data[i];
     if (swap && text_row >= 0 && (m == 2 || m == 4) && ln.width == 2 && ln.hscrol < 0) swap(text_row * 40 + i, &ch);
-    const int x0 = (cc0 - kCcLeft) * 2 + i * per;
+    const int x0 = (cc0 - kCcLeft) * 2 + i * per + dx;   // (dx: RenderTween's shift; the window stays)
     if (m <= 5) {
       const uint8_t bits0 = g.ram[uint16_t(((ln.chbase & 0xFC) << 8) + (ch & 0x7F) * 8 + y)];
       if (m == 2 || m == 3) {
@@ -665,31 +668,42 @@ void Playfield(const Line& ln, uint8_t* pf, CellFn swap, int text_row) {
 }
 
 // The players' and missiles' pixels on line ln: bit n of pm / mm (player / missile n). False: none on the line.
-bool PlayersMissiles(const Line& ln, uint8_t* pm, uint8_t* mm) {
+// tw (RenderTween): a player's / missile's bits from another row, its place in hi-res pixels.
+bool PlayersMissiles(const Line& ln, uint8_t* pm, uint8_t* mm, const RowTween* tw = nullptr) {
   const uint8_t* t = ln.gt;
-  if (!(t[0x0D] | t[0x0E] | t[0x0F] | t[0x10] | t[0x11])) return false;
+  uint8_t graf[4], grafm = 0;
+  for (int n = 0; n < 4; ++n) {
+    const int from = tw ? tw->graf_from[n] : -1;   // (-1: its own row; off the picture: nothing)
+    graf[n] = from == -1 ? t[0x0D + n] : from >= 0 && from < kPicH ? g.lines[from + kTopLine].gt[0x0D + n] : 0;
+    const int mfrom = tw ? tw->graf_from[4 + n] : -1;
+    const uint8_t gm = mfrom == -1 ? t[0x11] : mfrom >= 0 && mfrom < kPicH ? g.lines[mfrom + kTopLine].gt[0x11] : 0;
+    grafm = uint8_t(grafm | (gm & (3 << (n * 2))));
+  }
+  if (!(graf[0] | graf[1] | graf[2] | graf[3] | grafm)) return false;
   std::memset(pm, 0, kPicW);
   std::memset(mm, 0, kPicW);
   static const int kW[4] = {1, 2, 1, 4};
   bool any = false;
   for (int n = 0; n < 4; ++n) {
-    const uint8_t bits = t[0x0D + n];
+    const uint8_t bits = graf[n];
     if (!bits) continue;
     const int w = kW[t[0x08 + n] & 3];
+    const int x2 = tw && tw->x2[n] >= 0 ? tw->x2[n] : t[n] * 2;
     for (int b = 0; b < 8; ++b) {
       if (!(bits & (0x80 >> b))) continue;
-      const int x = (t[n] + b * w - kCcLeft) * 2;
+      const int x = x2 + (b * w - kCcLeft) * 2;
       for (int k = 0; k < w * 2; ++k)
         if (x + k >= 0 && x + k < kPicW) pm[x + k] |= uint8_t(1 << n), any = true;
     }
   }
   for (int n = 0; n < 4; ++n) {
-    const int bits = (t[0x11] >> (n * 2)) & 3;
+    const int bits = (grafm >> (n * 2)) & 3;
     if (!bits) continue;
     const int w = kW[(t[0x0C] >> (n * 2)) & 3];
+    const int x2 = tw && tw->x2[4 + n] >= 0 ? tw->x2[4 + n] : t[0x04 + n] * 2;
     for (int b = 0; b < 2; ++b) {
       if (!(bits & (2 >> b))) continue;
-      const int x = (t[0x04 + n] + b * w - kCcLeft) * 2;
+      const int x = x2 + (b * w - kCcLeft) * 2;
       for (int k = 0; k < w * 2; ++k)
         if (x + k >= 0 && x + k < kPicW) mm[x + k] |= uint8_t(1 << n), any = true;
     }
@@ -720,7 +734,7 @@ void Collide(int l) {
   }
 }
 
-void RenderInto(lr::Frame& out, CellFn swap) {
+void RenderInto(lr::Frame& out, CellFn swap, const RowTween* tween = nullptr) {
   out.width = kPicW;
   out.height = kPicH;
   out.pixels.resize(size_t(kPicW) * kPicH);
@@ -730,8 +744,9 @@ void RenderInto(lr::Frame& out, CellFn swap) {
     const Line& ln = g.lines[py + kTopLine];
     uint32_t* row = &out.pixels[size_t(py) * kPicW];
     if (ln.sub == 0 && (ln.mode == 2 || ln.mode == 4) && ln.width == 2) ++text_row;
-    Playfield(ln, pf, swap, text_row);
-    const bool pmo = PlayersMissiles(ln, pm, mm);
+    const RowTween* tw = tween ? &tween[py] : nullptr;
+    Playfield(ln, pf, swap, text_row, tw ? tw->pf_dx : 0);
+    const bool pmo = PlayersMissiles(ln, pm, mm, tw);
     const uint8_t* t = ln.gt;
     const uint8_t prior = t[0x1B];
     const uint32_t cls[5] = {Col(ln.colbk), Col(ln.colpf[0]), Col(ln.colpf[1]), Col(ln.colpf[2]), Col(ln.colpf[3])};
@@ -855,6 +870,8 @@ void SetKeyboard(bool (*held)(unsigned)) { g_keys = held; }
 
 void RunFrame() {
   PollKeys();
+  std::memcpy(g_prev_lines, g.lines, sizeof g_prev_lines);   // (the frame just shown: RenderTween's "before")
+  g_prev_ok = true;
   const int frame_ticks = g_time.FrameTicks();
   const uint64_t frame_tick0 = g.line_tick - uint64_t(g.line) * uint64_t(g_time.line_ticks);
   g.frame_mt = g.mt;
@@ -1025,6 +1042,18 @@ void SetObserver(void (*observer)(double), uint16_t sync_pc) {
   g_sync_pc = sync_pc;
 }
 void RenderScreen(lr::Frame& out, CellFn swap) { RenderInto(out, swap); }
+void RenderTween(lr::Frame& out, const RowTween* rows) { RenderInto(out, nullptr, rows); }
+bool Row(int py, bool before, RowInfo* out) {
+  if (py < 0 || py >= kPicH || (before && !g_prev_ok)) return false;
+  const Line& ln = (before ? g_prev_lines : g.lines)[py + kTopLine];
+  out->mode = ln.mode;
+  out->addr = ln.addr;
+  out->hscrol = ln.hscrol;
+  for (int n = 0; n < 8; ++n) out->hpos[n] = ln.gt[n];
+  for (int n = 0; n < 4; ++n) out->graf[n] = ln.gt[0x0D + n];
+  out->graf[4] = ln.gt[0x11];
+  return true;
+}
 uint32_t Rgb(int color) { return Col(uint8_t(color)); }
 void DrawGlyph(lr::Frame& out, int x0, int y0, uint8_t ch) {
   for (int y = 0; y < 8; ++y) {
@@ -1069,17 +1098,24 @@ bool SaveState(std::vector<uint8_t>& out) {
   return true;
 }
 // (+ the pass count, as c64lite / c16lite: a view timing steps by it sees only the real frames' passes)
+// (+ the frame before's lines: RenderTween's)
 void Snapshot(std::vector<uint8_t>& out) {
-  out.resize(sizeof g + sizeof g_clock + sizeof g_sync_count);
+  constexpr size_t kAt = sizeof g + sizeof g_clock + sizeof g_sync_count;
+  out.resize(kAt + sizeof g_prev_lines + 1);
   std::memcpy(out.data(), &g, sizeof g);
   std::memcpy(out.data() + sizeof g, &g_clock, sizeof g_clock);
   std::memcpy(out.data() + sizeof g + sizeof g_clock, &g_sync_count, sizeof g_sync_count);
+  std::memcpy(out.data() + kAt, g_prev_lines, sizeof g_prev_lines);
+  out[kAt + sizeof g_prev_lines] = g_prev_ok;
 }
 void Restore(const std::vector<uint8_t>& in) {
-  if (in.size() != sizeof g + sizeof g_clock + sizeof g_sync_count) return;
+  constexpr size_t kAt = sizeof g + sizeof g_clock + sizeof g_sync_count;
+  if (in.size() != kAt + sizeof g_prev_lines + 1) return;
   std::memcpy(&g, in.data(), sizeof g);
   std::memcpy(&g_clock, in.data() + sizeof g, sizeof g_clock);
   std::memcpy(&g_sync_count, in.data() + sizeof g + sizeof g_clock, sizeof g_sync_count);
+  std::memcpy(g_prev_lines, in.data() + kAt, sizeof g_prev_lines);
+  g_prev_ok = in[kAt + sizeof g_prev_lines] != 0;
 }
 void SetQuiet(bool quiet) { g_quiet = quiet; }
 void SetSteadyText(int lum) { g_steady_lum = lum < 0 ? -1 : lum & 0x0E; }
@@ -1090,6 +1126,7 @@ void SyncSound() {
 bool LoadState(const std::vector<uint8_t>& in) {
   if (in.size() != sizeof g) return false;
   std::memcpy(&g, in.data(), sizeof g);
+  g_prev_ok = false;   // (no frame before it: RenderTween draws it as it is)
   SndInit();
   SyncSound();
   Render();
