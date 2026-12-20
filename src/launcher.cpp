@@ -65,6 +65,7 @@
 #include "launcher_sound.h"
 #include "launcher_view.h"
 #include "gamefiles.h"
+#include "games_text.h"
 #include "museum_start.h"
 #include "menu.h"
 #include "pads.h"
@@ -1255,14 +1256,19 @@ std::vector<lview::Entry> ViewEntries(const std::vector<Game>& games, const fs::
           first = false;
         }
     }
-    if (const auto& how = catalogue::HowTo(g.id); !how.empty()) {   // how to play, where the game doesn't say
+    // The game's own text (docs/games: games_text.h) - in place of the older notes it covers: the catalogue's how
+    // to play, the Tempest and Lightsynth history cards. A Lightsynth manual still follows it.
+    const std::vector<std::string> text = games_text::Notes(base, g.id);
+    if (!text.empty()) {
+      e.notes = text;
+    } else if (const auto& how = catalogue::HowTo(g.id); !how.empty()) {   // how to play, where the game doesn't say
       e.notes.push_back("\x01HOW TO PLAY");
       for (const std::string& p : how) e.notes.push_back(p);
     }
     if (lstiles::Find(g.id)) {   // the Lightsynth fold: its history card and manual, in the list's info panel
       const auto& card = lstiles::Card(g.id);
-      if (!card.empty()) e.notes.push_back("\x01HISTORY");
-      for (const std::string& p : card) e.notes.push_back(p);
+      if (!card.empty() && text.empty()) e.notes.push_back("\x01HISTORY");
+      if (text.empty()) for (const std::string& p : card) e.notes.push_back(p);
       const auto& manual = lstiles::Manual(base, g.id);
       if (!manual.empty()) e.notes.push_back("\x01MANUAL");
       for (const std::string& l : manual) e.notes.push_back("\x02" + l);
@@ -1344,6 +1350,7 @@ int main(int argc, char** argv) {
   bool disc_testing = false;
   std::vector<std::string> sets;
   int select_arg = -1, menu_test = 0;
+  float notes_scroll_arg = 0;
   double game_menu_at = -1;   // tests: the hosted game's menu opens this many seconds after it starts
   bool steam_button_arg = false;   // --steam-button: press Y (add to Steam / its art) at start (tests)
   for (int i = 1; i < argc; ++i) {
@@ -1355,6 +1362,8 @@ int main(int argc, char** argv) {
     else if (a.rfind("--disc-test=", 0) == 0) disc_test = a.substr(12), disc_testing = true;
     else if (a.rfind("--disc-shots=", 0) == 0) disc_shots = a.substr(13);
     else if (a.rfind("--select=", 0) == 0) select_arg = std::atoi(a.c_str() + 9);
+    else if (a.rfind("--notes-scroll=", 0) == 0) notes_scroll_arg = float(std::atof(a.c_str() + 15));   // (tests: the
+    // list's notes scrolled N lines)
     else if (a == "--menu") menu_test = 1;
     else if (a == "--menu=all") menu_test = 2;
     else if (a == "--filter") menu_test = 3;
@@ -1573,6 +1582,7 @@ int main(int argc, char** argv) {
     for (int k = 0; k < int(games.size()); ++k)
       if (last == games[k].id) sel = k;
   if (select_arg >= 0 && select_arg < int(games.size())) sel = select_arg;
+  if (notes_scroll_arg > 0) lview::ScrollNotes(notes_scroll_arg);
   std::string message;
   lstiles::Drop ls_drop;   // a file dropped on the window (the Lightsynth fold)
   // The game files folder (src/gamefiles.h): looked through at every start; its files put where their games look.

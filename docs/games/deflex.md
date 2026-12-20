@@ -62,8 +62,8 @@ In a level the black bars either side of the picture show which buttons give whi
 - The year. The catalogue has 2002 (Wikipedia; the program was built on 21 April 2002; Pocket PC and PC the same
   year). The launcher's code comments and the brief for this text say 2000. Llamasoft's page says only that its
   companion was written "around the turn of the century".
-- Which slant each button gives ("/" on {A} / {LB} / {LT}, "\" on {X} / {RB} / {RT}) follows the owner's
-  correction recorded in NOTES.md for the on-screen guides - confirm on a pad.
+- Which slant each button gives ("/" on {A} / {LB} / {LT}, "\" on {X} / {RB} / {RT}) follows the correction recorded
+  in NOTES.md for the on-screen guides - confirm on a pad.
 - The origin: Llamasoft's itch.io page says the game is based on a 1978 Commodore PET game, "Target Pong";
   Wikipedia says Minter wrote Deflex for the PET in 1979. Whether "Target Pong" was his own is not clear from
   either.

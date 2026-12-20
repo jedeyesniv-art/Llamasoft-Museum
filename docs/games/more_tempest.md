@@ -45,7 +45,7 @@ Fixes to the Tempest programs are made in the Tempest Collection first and broug
 
 ## To check
 - The year and "by" lines: a link tile has no release year in the catalogue; 2026 is the Tempest Collection's first
-  release as its notes date it. Does the owner want these lines on a link tile at all?
+  release as its notes date it. Should these lines be on a link tile at all?
 - Whether the tile should say which release of the Tempest Collection the programs here match.
 
 ## Sources

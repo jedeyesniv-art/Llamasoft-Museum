@@ -75,7 +75,7 @@ flat view, not the headset's. In the museum the same game is the piece in the ho
 - "For the first time" (the plaque): a Kill Screen piece found by search calls it his first VR game demo; the page
   itself was not read.
 - The later VR work is Wikipedia's list; that this demo led to it is not claimed by any source.
-- CC BY-NC-ND and the helper: NOTES.md records the shipping as the owner's call; credits.txt says it ships as it is.
+- CC BY-NC-ND and the helper: NOTES.md records the decision to ship it; credits.txt says it ships as it is.
 - The three faults are described as the demo's; the first two were found in its code, the third (no protection on
   coming back) is this project's reading.
 

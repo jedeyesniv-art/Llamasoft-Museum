@@ -23,10 +23,10 @@ pressing space bar! Flatten the enimies capital to land your plane!"
 Two questions set the game up: the degree of difficulty, which decides how many floors a bomb can take off, and the
 entry level, which sets how tall the city starts.
 
-The game had several names. The repo's catalogue, following Spectrum Computing, records that it was first sold as
-Bomb Buenos Aires and then renamed Blitzkrieg, and that the ZX Spectrum version was called City Bomb. Wikipedia
-lists it as Bomb Buenos Aires (VIC-20, 1982), also known as Bomber and Blitzkrieg; "Llamasoft: The Jeff Minter Story"
-calls it Bomber. The tape used here announces "BLITZKREIG BY LLAMASOFT SOFTWARE (C) JEFF MINTER 1982".
+The game had several names. Spectrum Computing records that it was first sold as Bomb Buenos Aires and then renamed
+Blitzkrieg, and that the ZX Spectrum version was called City Bomb. Wikipedia lists it as Bomb Buenos Aires (VIC-20,
+1982), also known as Bomber and Blitzkrieg; "Llamasoft: The Jeff Minter Story" calls it Bomber. The tape used here
+announces "BLITZKREIG BY LLAMASOFT SOFTWARE (C) JEFF MINTER 1982".
 
 ## How to play
 - Answer the two questions: degree of difficulty (1 - 5) and entry level (1 - 5).
@@ -53,9 +53,9 @@ calls it Bomber. The tape used here announces "BLITZKREIG BY LLAMASOFT SOFTWARE 
   (VICE) is kept as the reference and is not offered on the tile.
 
 ## In this collection
-- The file comes from the owner's download of a plain three-part tape: a loader with the title, the character set,
-  and the game. Played from the tape, the game takes about four minutes to load, so both versions start from the
-  game taken off the tape as one program (tools/blitzkrieg_extract.py); the tape itself is kept beside it.
+- The file is a plain three-part tape: a loader with the title, the character set, and the game. Played from the tape,
+  the game takes about four minutes to load, so both versions start from the game taken off the tape as one program;
+  the tape itself is kept beside it.
 - A fix for everyone (setting bug_fixes): the crash shakes the screen with values meant for a British (PAL) VIC-20.
   On the NTSC machine the collection uses by default the picture dropped 13 lines and stayed there. It now shakes
   about its own place.
@@ -69,7 +69,7 @@ calls it Bomber. The tape used here announces "BLITZKREIG BY LLAMASOFT SOFTWARE 
 - Wikipedia also gives "Aggressor" as a name for this game and an Atari ST version of 1988; another page of the
   same article gives Aggressor as the US name of Andes Attack. Not resolved.
 - The spelling: the tape says BLITZKREIG; the launcher and this file use Blitzkrieg.
-- Where the owner's download came from (NOTES.md says only "the owner's download of 2026-12-13").
+- Where this copy of the tape came from (NOTES.md gives only the date it was added, 2026-12-13).
 - Keyboard: the keys listed are the VIC-20 game's own (retro8 passes the PC keyboard to the machine).
 
 ## Sources
@@ -77,7 +77,7 @@ calls it Bomber. The tape used here announces "BLITZKREIG BY LLAMASOFT SOFTWARE 
 - src/games8.cpp (the tape and the extracted program; NtscBugFixes; SceneSkipLines; the pass clock at line 200)
 - src/retro8_main.cpp (CurrentScreenPad "blitzkrieg", PickDigit, StartKey)
 - disasm/blitzkrieg_vic20.bas (the game's listing: the title's text, the two questions)
-- NOTES.md ("Three tiles merged, three games added", "Blitzkrieg (VIC-20): blitz20_view", "The owner's downloads of
+- NOTES.md ("Three tiles merged, three games added", "Blitzkrieg (VIC-20): blitz20_view", "The downloads of
   2026-12-13", "The catalogue": The Jeff Minter Story's list as IGN gives it, with "Bomber")
 - https://en.wikipedia.org/wiki/Jeff_Minter (Bomb Buenos Aires and its other names; City Bomber on the Spectrum)
 - https://en.wikipedia.org/wiki/Llamasoft:_The_Jeff_Minter_Story (City Bomb among its Spectrum games)

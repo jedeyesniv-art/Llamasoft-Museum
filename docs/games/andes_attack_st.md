@@ -59,8 +59,8 @@ The menu's CONTROL SCHEME offers the older "stick thrust" scheme instead: the st
 - The game is the original 68000 program, unchanged, running in the small Atari ST built into llamatron.exe (this
   project's "Llamasoft on the Atari"). On a real ST it drew 13 - 19 frames a second in play; here the emulated
   processor is faster during play, so it draws all 50, at the game's own speed.
-- The pad controls are ours: arcade Defender controls with analog thrust on a trigger, tuned with the owner on a
-  real pad. The altitude follows the stick directly; the thrust keeps the original's build-up and glide.
+- The pad controls are ours: arcade Defender controls with analog thrust on a trigger, tuned on a real pad. The
+  altitude follows the stick directly; the thrust keeps the original's build-up and glide.
 - The menu's STOCK ST puts the machine back to 8 MHz, the game's own frame rate and no remaster.
 - Four save-state slots.
 - The disk comes from the copies Jeff Minter distributes on Llamasoft's site. It arrived on a crack compilation disk

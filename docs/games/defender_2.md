@@ -79,7 +79,7 @@ The menu's CONTROL SCHEME offers the older "stick thrust" scheme instead: the st
 - The default buttons (thrust on {LT} and {A}, fire on {RT}): as for Andes Attack, res/atari/README.txt and
   remap.cpp agree, the how-to-play page in games.cpp differs.
 - Whether the crack's trainer options can be reached from this collection's launcher.
-- The sector code words are in docs/atari/ATARI.md; whether to print them on the codex page is the owner's call.
+- The sector code words are in docs/atari/ATARI.md; whether to print them on the codex page is still to be decided.
 - The rules given under "How to play" for humanoids and mutants are Defender's as generally described (Wikipedia,
   Defender 2000); not checked against this program.
 - The Amiga version (Wikipedia: Amiga / Atari ST, 1990) is not in this collection.

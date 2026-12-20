@@ -69,7 +69,6 @@ in Space a bit, but faster, much." mwenge, who has disassembled it and written a
   enemies reappear in the first wave of a new game.
 - PAL only.
 - The energy warning can be switched off in the ENHANCED menu.
-- The longer guide is docs/howto/iridis_alpha.md.
 
 ## To check
 - Versions: the "original" lines were corrected after the draft - the tile offers only our own machine's

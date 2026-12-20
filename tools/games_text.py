@@ -5,6 +5,9 @@ python -I tools/games_text.py check [tiles.txt]   every file's headings, Summary
 python -I tools/games_text.py join [tiles.txt]    docs/games/ALL.md: every game in one document (the tile list's order,
                                                   else by year then name), for reading in one go
 python -I tools/games_text.py tocheck             docs/games/TO-CHECK.md: every file's "To check" lines together
+python -I tools/games_text.py ship OUT            OUT/<id>.md for a play folder's games/ (the launcher's info panel):
+                                                  each file less its "To check" and "Sources" (owner 2026-12-20: the
+                                                  questions about sources stay out of the launcher)
 """
 import os
 import re
@@ -142,6 +145,33 @@ def tocheck(argv):
     return 0
 
 
+HIDDEN = ('To check', 'Sources')
+
+
+def ship(argv):
+    if not argv:
+        print('usage: games_text.py ship OUT')
+        return 2
+    out = argv[0]
+    os.makedirs(out, exist_ok=True)
+    for f in os.listdir(out):   # (a game's text gone from docs/games goes from the folder too)
+        if f.endswith('.md') and not os.path.exists(os.path.join(DIR, f)):
+            os.remove(os.path.join(out, f))
+    for i in ids():
+        keep, skip = [], False
+        for line in read(i).splitlines():
+            if line.startswith('## '):
+                skip = line[3:].strip() in HIDDEN
+            if not skip:
+                keep.append(line)
+        while keep and not keep[-1].strip():
+            keep.pop()
+        with open(os.path.join(out, i + '.md'), 'w', encoding='utf-8', newline='\n') as f:
+            f.write('\n'.join(keep) + '\n')
+    print('%s: %d games' % (out, len(ids())))
+    return 0
+
+
 if __name__ == '__main__':
     cmd = sys.argv[1] if len(sys.argv) > 1 else 'check'
-    sys.exit({'check': check, 'join': join, 'tocheck': tocheck}[cmd](sys.argv[2:]))
+    sys.exit({'check': check, 'join': join, 'tocheck': tocheck, 'ship': ship}[cmd](sys.argv[2:]))

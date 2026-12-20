@@ -65,9 +65,7 @@ year, takes up the story from there.
 - Known bugs fixed (unless switched off): a key in Syncro II that restarted it; the RESTORE key crashing the title;
   Iridis Base ignoring a change of sub-game, and the end of the clock, while its messages showed.
 - The title and Psychedelia's prompt are rewritten to name the pad's buttons.
-- The file is the owner's image; it is byte for byte the copy in Llamasoft's own 1996 emulator set, and comes with
-  the manual's text.
-- The longer guide to all six parts is docs/howto/batalyx.md.
+- The file is byte for byte the copy in Llamasoft's own 1996 emulator set, and comes with the manual's text.
 
 ## To check
 - Versions: the "original" lines were corrected after the draft - the tile offers only our own machine's

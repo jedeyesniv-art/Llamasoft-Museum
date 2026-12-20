@@ -70,7 +70,7 @@ music by Matthew Simmonds; ST Format gave it 91% in October 1993. Tempest 2000, 
 - The game's copy protection asked for a word from the manual at the start; it is answered for you.
 - START AT STAGE in the menu begins at any of the 25 stages. STOCK FALCON puts the machine back as it was: the
   68030's own 16 MHz, 25 frames a second, no remaster.
-- Its manual, typed in for this project from the scans at Atarimania, is kept in res/atari/docs/LLAMAZAP.TXT.
+- Its manual, typed in for this project from the scans at Atarimania, comes with the game.
 - Four save-state slots.
 - The disk is the retail disk as preserved ("Llamazap (Falcon030).st"); the game is long out of sale.
 

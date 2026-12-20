@@ -85,7 +85,6 @@ Everywhere:
 - The map's key lines are rewritten to name the pad's buttons ("X OR F1 ENTER CURRENT LEVEL").
 - The enhanced version's additions can each be switched off: KillDroid (analog / twin-stick / original) and "Map:
   pick a square" in the ENHANCED menu, or Enhanced mode as a whole.
-- The longer guide, with the grid's rules in full, is docs/howto/mama_llama.md.
 
 ## To check
 - Versions: the "original" lines were corrected after the draft - the tile offers only our own machine's
@@ -97,7 +96,7 @@ Everywhere:
   left out.
 - "The fullest set of player's options of any Llamasoft game of its time" is the writer's comparison, not a sourced
   claim: keep or cut.
-- The file's origin: "Mama_Llama" in the owner's zip; the same game as the copy in Llamasoft's 1996 set (packed
+- The file's origin: "Mama_Llama" in the source zip; the same game as the copy in Llamasoft's 1996 set (packed
   differently). No crack text is recorded, but NOTES.md does not say it was checked.
 - Whether the keyboard alone can play the waves (the joystick is the pad).
 

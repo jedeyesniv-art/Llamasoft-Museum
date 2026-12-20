@@ -62,9 +62,8 @@ Commodore 16 / Plus/4:
   byte, as mwenge's original and as the coverdisc's file.
 - Commodore 16: our file carries a cracker's header of 1988 ("CST"); no clean copy was found. It needs the 64K of a
   Plus/4 and runs as a PAL machine only: on NTSC, fire never leaves its title.
-- The Commodore 64 speed: at the original's speed the owner found the enemies "hard to keep up with"; measurement
-  showed ours matched the original, so the slower default is a choice, in line with the collection's "slower over
-  faster".
+- The Commodore 64 version runs a little slower than the original by default, a deliberate choice: at the original's
+  speed the enemies are hard to keep up with.
 - Video: the Commodore 64 runs as a PAL machine by default and the VIC-20 as NTSC (in each case the slower).
 
 ## To check
@@ -78,8 +77,8 @@ Commodore 16 / Plus/4:
 - How the game plays in detail - the camels, the deflexor, any other new enemy, the number of levels - is taken from
   routine names in the disassembly ("camels + laser zaps", "deflexor"). The manual or a play-through should replace
   the sketch above.
-- The notes record the owner's remark that Jeff Minter called the C16 Matrix the best version in an old newsletter:
-  which issue of the Llamasoft newsletter, and his words.
+- The notes record a remark that Jeff Minter called the C16 Matrix the best version in an old newsletter: which issue
+  of the Llamasoft newsletter, and his words.
 - An Atari 8-bit Matrix exists (HES, a translation by G. Lenard, on the coverdisc); as another hand's conversion it
   is not in the collection.
 - The disassembly lists "cheat keys" in the main loop: what they are, and whether they should be mentioned.

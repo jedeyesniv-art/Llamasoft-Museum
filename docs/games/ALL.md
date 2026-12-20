@@ -360,10 +360,10 @@ pressing space bar! Flatten the enimies capital to land your plane!"
 Two questions set the game up: the degree of difficulty, which decides how many floors a bomb can take off, and the
 entry level, which sets how tall the city starts.
 
-The game had several names. The repo's catalogue, following Spectrum Computing, records that it was first sold as
-Bomb Buenos Aires and then renamed Blitzkrieg, and that the ZX Spectrum version was called City Bomb. Wikipedia
-lists it as Bomb Buenos Aires (VIC-20, 1982), also known as Bomber and Blitzkrieg; "Llamasoft: The Jeff Minter Story"
-calls it Bomber. The tape used here announces "BLITZKREIG BY LLAMASOFT SOFTWARE (C) JEFF MINTER 1982".
+The game had several names. Spectrum Computing records that it was first sold as Bomb Buenos Aires and then renamed
+Blitzkrieg, and that the ZX Spectrum version was called City Bomb. Wikipedia lists it as Bomb Buenos Aires (VIC-20,
+1982), also known as Bomber and Blitzkrieg; "Llamasoft: The Jeff Minter Story" calls it Bomber. The tape used here
+announces "BLITZKREIG BY LLAMASOFT SOFTWARE (C) JEFF MINTER 1982".
 
 ### How to play
 - Answer the two questions: degree of difficulty (1 - 5) and entry level (1 - 5).
@@ -390,9 +390,9 @@ calls it Bomber. The tape used here announces "BLITZKREIG BY LLAMASOFT SOFTWARE 
   (VICE) is kept as the reference and is not offered on the tile.
 
 ### In this collection
-- The file comes from the owner's download of a plain three-part tape: a loader with the title, the character set,
-  and the game. Played from the tape, the game takes about four minutes to load, so both versions start from the
-  game taken off the tape as one program (tools/blitzkrieg_extract.py); the tape itself is kept beside it.
+- The file is a plain three-part tape: a loader with the title, the character set, and the game. Played from the tape,
+  the game takes about four minutes to load, so both versions start from the game taken off the tape as one program;
+  the tape itself is kept beside it.
 - A fix for everyone (setting bug_fixes): the crash shakes the screen with values meant for a British (PAL) VIC-20.
   On the NTSC machine the collection uses by default the picture dropped 13 lines and stayed there. It now shakes
   about its own place.
@@ -406,7 +406,7 @@ calls it Bomber. The tape used here announces "BLITZKREIG BY LLAMASOFT SOFTWARE 
 - Wikipedia also gives "Aggressor" as a name for this game and an Atari ST version of 1988; another page of the
   same article gives Aggressor as the US name of Andes Attack. Not resolved.
 - The spelling: the tape says BLITZKREIG; the launcher and this file use Blitzkrieg.
-- Where the owner's download came from (NOTES.md says only "the owner's download of 2026-12-13").
+- Where this copy of the tape came from (NOTES.md gives only the date it was added, 2026-12-13).
 - Keyboard: the keys listed are the VIC-20 game's own (retro8 passes the PC keyboard to the machine).
 
 ### Sources
@@ -414,7 +414,7 @@ calls it Bomber. The tape used here announces "BLITZKREIG BY LLAMASOFT SOFTWARE 
 - src/games8.cpp (the tape and the extracted program; NtscBugFixes; SceneSkipLines; the pass clock at line 200)
 - src/retro8_main.cpp (CurrentScreenPad "blitzkrieg", PickDigit, StartKey)
 - disasm/blitzkrieg_vic20.bas (the game's listing: the title's text, the two questions)
-- NOTES.md ("Three tiles merged, three games added", "Blitzkrieg (VIC-20): blitz20_view", "The owner's downloads of
+- NOTES.md ("Three tiles merged, three games added", "Blitzkrieg (VIC-20): blitz20_view", "The downloads of
   2026-12-13", "The catalogue": The Jeff Minter Story's list as IGN gives it, with "Bomber")
 - https://en.wikipedia.org/wiki/Jeff_Minter (Bomb Buenos Aires and its other names; City Bomber on the Spectrum)
 - https://en.wikipedia.org/wiki/Llamasoft:_The_Jeff_Minter_Story (City Bomb among its Spectrum games)
@@ -511,12 +511,12 @@ Rox 64 (Commodore 64):
 - Keyboard: the keys listed are the games' own (retro8 passes the PC keyboard to the machine).
 
 ### Sources
-- src/catalogue.cpp (Rox III 1982: Wikipedia; Rox 64 1983: gamescrobbler.com; one tile, owner 2026-12-15)
+- src/catalogue.cpp (Rox III 1982: Wikipedia; Rox 64 1983: gamescrobbler.com; one tile, 2026-12-15)
 - src/games8.cpp (both files; TileOf; NtscBugFixes; BugFixes "rox_64"; BootSkipLine; SceneSkipLines)
 - src/retro8_main.cpp (CurrentScreenPad "rox_iii" and "rox_64", StartKey)
 - disasm/rox_iii_vic20.bas, disasm/rox_64_c64.bas (the games' listings: Rox 64's title text, quoted above)
-- NOTES.md ("The owner's downloads of 2026-12-13", "Native versions of the 2026-12-13 games", "The Retro Gamer 12
-  coverdisc", "The coverdisc's early games, native", "The catalogue")
+- NOTES.md ("The downloads of 2026-12-13", "Native versions of the 2026-12-13 games", "The Retro Gamer 12 coverdisc",
+  "The coverdisc's early games, native", "The catalogue")
 - https://en.wikipedia.org/wiki/Jeff_Minter (Rox III, VIC-20 / ZX Spectrum, 1982; Rox 64, C64, 1983)
 - https://en.wikipedia.org/wiki/Llamasoft:_The_Jeff_Minter_Story (Rox 64 and the Spectrum Rox III in it)
 - https://dadgum.com/halcyon/BOOK/MINTER.HTM (Halcyon Days: interview with Jeff Minter)
@@ -571,8 +571,8 @@ Abductor was included in "Llamasoft: The Jeff Minter Story" in 2024.
   (VICE) is kept as the reference and is not offered on the tile.
 
 ### In this collection
-- The file is the owner's download of 2026-12-13, a clean copy with no crack text; the copy on the coverdisc of
-  Retro Gamer issue 12 (Llamasoft's own 1996 set) is the same, byte for byte.
+- The file is a clean copy with no crack text, the same byte for byte as the one in Llamasoft's own 1996 emulator set
+  (on the coverdisc of Retro Gamer issue 12).
 - A fix for everyone (setting bug_fixes): in the original a single ship could not reach the first or the last
   column, where the outermost humanoids stand, so the aliens carrying those two could never be shot; only the twin
   ship reached them. The single ship can now move one column further each way. Switch bug_fixes off for the game as
@@ -594,8 +594,8 @@ Abductor was included in "Llamasoft: The Jeff Minter Story" in 2024.
 - src/games8.cpp (the file; BugFixes "abductor": the ship's reach; the pass clock)
 - src/retro8_main.cpp (ReadPad: Abductor's autofire; InstallControls: the fire buttons)
 - disasm/abductor_vic20.asm (our disassembly)
-- NOTES.md ("The owner's downloads of 2026-12-13", "Native versions of the 2026-12-13 games", "The Retro Gamer 12
-  coverdisc", "The catalogue")
+- NOTES.md ("The downloads of 2026-12-13", "Native versions of the 2026-12-13 games", "The Retro Gamer 12 coverdisc",
+  "The catalogue")
 - https://en.wikipedia.org/wiki/Jeff_Minter (Abductor, VIC-20, 1982)
 - https://en.wikipedia.org/wiki/Llamasoft:_The_Jeff_Minter_Story (Abductor among its VIC-20 games)
 
@@ -664,12 +664,11 @@ have tiles in this collection.
   offered on the tile.
 
 ### In this collection
-- The three versions came with the Gridrunner Collection, folded into this one on 2026-12-14; its notes
-  (docs/gridrunner) explain the machinery.
-- The VIC-20 version is the HES cartridge (title: "BY JEFF MINTER! (C) 1982 H.E.S."), the owner's choice over
-  Minter's tape original because it starts at once. It is the tape program rebuilt for a cartridge, 94 % identical,
-  with its own title and a dozen small patches. The cartridge is an American (NTSC) release; one screen position is
-  corrected when it is run as a PAL machine.
+- The three versions came with the Gridrunner Collection, folded into this one in December 2026.
+- The VIC-20 version is the HES cartridge (title: "BY JEFF MINTER! (C) 1982 H.E.S."), chosen over Minter's tape
+  original because it starts at once. It is the tape program rebuilt for a cartridge, 94 % identical, with its own
+  title and a dozen small patches. The cartridge is an American (NTSC) release; one screen position is corrected when
+  it is run as a PAL machine.
 - The Commodore 64 version runs as a PAL machine and the VIC-20 as NTSC: in each case the slower of the two.
 - A fix in our Commodore 64: the original could freeze in its own pause when the joystick, which shares lines with
   the keyboard on that machine, was read mid-change as the P key. Our machine no longer lets that happen.
@@ -762,8 +761,8 @@ Defenda:
   reference and are not offered on the tile.
 
 ### In this collection
-- Andes Attack is the owner's image, the same byte for byte as the copy in Llamasoft's own emulator set of 1996.
-  Defenda comes from that set, on the coverdisc of Retro Gamer issue 12 (2004).
+- Andes Attack is the same byte for byte as the copy in Llamasoft's own emulator set of 1996. Defenda comes from that
+  set, on the coverdisc of Retro Gamer issue 12 (2004).
 - The two share one tile because they are near-twins; each keeps its own cover, saves and settings.
 - Video: NTSC VIC-20 by default (the slower of the two).
 - The Atari ST Andes Attack of 1988 is a different program and has its own tile.
@@ -821,9 +820,9 @@ blows to the head give even Chico a headache, shown on a pain meter, and too muc
 cure is to head the red hammers, which are "impregnated with asprin" - and the more pain he is in when he does, the
 bigger the bonus. Chico has three attempts.
 
-The game is written in Sinclair BASIC with a little machine code for the falling hammers, for the 48K Spectrum.
-Its title reads "JEFF MINTER PRESENTS... A GAME FOR THE HEAVY METAL FIEND". The repo's catalogue dates it to 1983
-from Spectrum Computing and notes a review in the first issue of Crash, February 1984.
+The game is written in Sinclair BASIC with a little machine code for the falling hammers, for the 48K Spectrum. Its
+title reads "JEFF MINTER PRESENTS... A GAME FOR THE HEAVY METAL FIEND". Spectrum Computing dates it to 1983 and notes
+a review in the first issue of Crash, February 1984.
 
 ### How to play
 - Walk right to pick up a money bag, then left to stack it. Each bag stacked scores.
@@ -905,9 +904,8 @@ BLAST" and offers a number of players, a difficulty and a bullet power.
 
 Reviews of the day, as quoted on Wikipedia, were warm: Commodore User called it "skilfully-designed"; Home Computing
 Weekly praised sound and graphics but found it "perhaps a little too difficult!" In 2011 it was chosen for the
-Smithsonian's exhibition "The Art of Video Games". The title was also used in the United States for an unrelated
-game from the Gridrunner series, which the repo's notes identify as Matrix. Revenge of the Mutant Camels followed in
-1984.
+Smithsonian's exhibition "The Art of Video Games". The title was also used in the United States for an unrelated game
+from the Gridrunner series, Matrix. Revenge of the Mutant Camels followed in 1984.
 
 ### How to play
 - Fly left or right to chase the camels; the radar (Atari) or the landscape tells you where they are.
@@ -940,8 +938,8 @@ Atari 8-bit, on the title:
   kept as the reference and are not offered on the tile.
 
 ### In this collection
-- Commodore 64: the owner's image, the same byte for byte as the original kept with mwenge's commented source.
-  The game reads joystick port 1.
+- Commodore 64: the original, the same byte for byte as the copy kept with mwenge's commented source. The game reads
+  joystick port 1.
 - Atari 8-bit: the original program from mwenge's repository, with no crack text in it.
 - Both run as PAL machines by default, the slower of the two standards: the Atari game scrolls 17 % slower on PAL.
 
@@ -1034,12 +1032,12 @@ Commodore 64:
   reference and are not offered on the tile.
 
 ### In this collection
-- Both files are the owner's images; the VIC-20 one is the same byte for byte as the copy in Llamasoft's own
-  emulator set of 1996, and the Commodore 64 one is the same game in other packing.
+- The VIC-20 file is the same byte for byte as the copy in Llamasoft's own emulator set of 1996, and the Commodore 64
+  one is the same game in other packing.
 - The Commodore 64 game reads player one on joystick port 1. Before our second-stick support nothing reached port
   2, so co-operative play had a dead gun; the arrow on its title is ours too, drawn in the game's own character set.
 - Video: the VIC-20 runs as an NTSC machine by default and the Commodore 64 as PAL (in each case the slower).
-- No disassembly existed for either version; ours are in disasm/ (not in git).
+- No disassembly existed for either version; the native versions are built on this collection's own.
 
 ### To check
 - The electro bolt: C64-Wiki gives it to the Commodore key. No pad button for it was found in the code read, and
@@ -1124,12 +1122,12 @@ version. Traxx is not among the games of "Llamasoft: The Jeff Minter Story".
   (VICE) is kept as the reference and is not offered on the tile.
 
 ### In this collection
-- The file is the owner's download of 2026-12-13, a clean copy; the copy in Llamasoft's own emulator set of 1996
-  (on the coverdisc of Retro Gamer issue 12, where it is misnamed "Rraxx") is the same, byte for byte.
+- The file is a clean copy, the same byte for byte as the one in Llamasoft's own emulator set of 1996 (on the
+  coverdisc of Retro Gamer issue 12, where it is misnamed "Rraxx").
 - It always runs as a PAL VIC-20: on an NTSC machine its tall screen runs off the picture. The menu offers no video
   choice for it.
 - The options screen's three rows are relabelled X, Y and B in place of F1, F3 and F5.
-- The launcher's info panel and docs/howto/traxx.md carry the same rules, worked out from the game's code.
+- The rules above were worked out from the game's code.
 
 ### To check
 - The arcade game Traxx follows: it is commonly described as an Amidar or Painter type; a library article found in
@@ -1138,8 +1136,7 @@ version. Traxx is not among the games of "Llamasoft: The Jeff Minter Story".
 - "81 skill levels" is the Centre for Computing History's record of the tape; in the game it is nine settings of
   pursuers by nine of speed.
 - What {START} does: it sends F1, which on the options screen is the number of pursuers.
-- "One of the less familiar ... one of the more thoughtful" in the plaque is the writer's judgement, for the owner to
-  keep or cut.
+- "One of the less familiar ... one of the more thoughtful" in the plaque is the writer's judgement: keep or cut.
 - A corner bonus exists in the code ("corner bonus checks" in the notes); its rule was not worked out.
 
 ### Sources
@@ -1148,8 +1145,8 @@ version. Traxx is not among the games of "Llamasoft: The Jeff Minter Story".
 - src/games8.cpp (the file; PAL only; the pass clock)
 - src/retro8_main.cpp (TraxxOptionsShown / TraxxOptionsText, TraxxEarlyTurn, CurrentScreenPad "traxx")
 - disasm/traxx_vic20.asm (our disassembly)
-- NOTES.md ("The owner's downloads of 2026-12-13", "Native versions of the 2026-12-13 games", "The Retro Gamer 12
-  coverdisc", "The catalogue": not in The Jeff Minter Story)
+- NOTES.md ("The downloads of 2026-12-13", "Native versions of the 2026-12-13 games", "The Retro Gamer 12 coverdisc",
+  "The catalogue": not in The Jeff Minter Story)
 - https://en.wikipedia.org/wiki/Jeff_Minter (Traxx, VIC-20 / ZX Spectrum, 1983)
 - https://www.computinghistory.org.uk/det/2541/Traxx/ (the tape: Llamasoft, 1983, 81 skill levels, 1 or 2 players)
 
@@ -1220,9 +1217,8 @@ Commodore 16 / Plus/4:
   byte, as mwenge's original and as the coverdisc's file.
 - Commodore 16: our file carries a cracker's header of 1988 ("CST"); no clean copy was found. It needs the 64K of a
   Plus/4 and runs as a PAL machine only: on NTSC, fire never leaves its title.
-- The Commodore 64 speed: at the original's speed the owner found the enemies "hard to keep up with"; measurement
-  showed ours matched the original, so the slower default is a choice, in line with the collection's "slower over
-  faster".
+- The Commodore 64 version runs a little slower than the original by default, a deliberate choice: at the original's
+  speed the enemies are hard to keep up with.
 - Video: the Commodore 64 runs as a PAL machine by default and the VIC-20 as NTSC (in each case the slower).
 
 ### To check
@@ -1236,8 +1232,8 @@ Commodore 16 / Plus/4:
 - How the game plays in detail - the camels, the deflexor, any other new enemy, the number of levels - is taken from
   routine names in the disassembly ("camels + laser zaps", "deflexor"). The manual or a play-through should replace
   the sketch above.
-- The notes record the owner's remark that Jeff Minter called the C16 Matrix the best version in an old newsletter:
-  which issue of the Llamasoft newsletter, and his words.
+- The notes record a remark that Jeff Minter called the C16 Matrix the best version in an old newsletter: which issue
+  of the Llamasoft newsletter, and his words.
 - An Atari 8-bit Matrix exists (HES, a translation by G. Lenard, on the coverdisc); as another hand's conversion it
   is not in the collection.
 - The disassembly lists "cheat keys" in the main loop: what they are, and whether they should be mentioned.
@@ -1324,11 +1320,11 @@ Both: Esc opens our menu, F11 switches full screen.
 - **Atari 8-bit (1984), original** - the same version with Enhanced mode switched off in its menu: the game as it was.
 
 ### In this collection
-- The C64 program is the one from the owner's set of images; unpacked, it is the same program as the one in
-  mwenge's published disassembly, and the same game as the copy in Llamasoft's own 1996 emulator set.
+- The C64 program, unpacked, is the same program as the one in mwenge's published disassembly, and the same game as
+  the copy in Llamasoft's own 1996 emulator set.
 - The Atari disk comes from Jeff Minter's own site and is byte for byte the one in Llamasoft's 1996 set. Its title
-  text was rewritten by a cracking group ("THE J.R.P.A. PRESENTS ..."); it is kept as it is (the owner's
-  decision: the disk is the one Jeff Minter gives out himself).
+  text was rewritten by a cracking group ("THE J.R.P.A. PRESENTS ..."); it is kept as it is, since the disk is the one
+  Jeff Minter gives out himself.
 - Both machines run as PAL (50 pictures a second), the slower of the two standards for this game.
 - The options screens are rewritten to name the pad's buttons beside the original keys.
 - Not included: the 2002 Windows remake published by Idigicon and the 2018 Intellivision version, neither of them
@@ -1347,8 +1343,8 @@ Both: Esc opens our menu, F11 switches full screen.
 ### Sources
 - src/catalogue.cpp (years and their sources), src/games8.cpp (versions, files, the Atari disk's title)
 - src/retro8_main.cpp (HbOptionsShown, HbOptionsText, CurrentScreenPad, StartKey, ReadPad: the controls)
-- NOTES.md: "Native Hover Bovver (C64)", "Hover Bovver: the options screen's pad keys, the mower scene's skip",
-  "The owner's downloads of 2026-12-13", "Native versions of the 2026-12-13 games", "The Retro Gamer 12 coverdisc"
+- NOTES.md: "Native Hover Bovver (C64)", "Hover Bovver: the options screen's pad keys, the mower scene's skip", "The
+  downloads of 2026-12-13", "Native versions of the 2026-12-13 games", "The Retro Gamer 12 coverdisc"
 - https://en.wikipedia.org/wiki/Hover_Bovver (the rules, the music, the Atari version, the later versions)
 - https://en.wikipedia.org/wiki/Jeff_Minter (the list of games: years and machines)
 
@@ -1440,8 +1436,8 @@ Both: Esc opens our menu, F11 switches full screen.
 ### Sources
 - src/catalogue.cpp (years, sources), src/games8.cpp (versions, files, pace), src/launcher.cpp (the tile)
 - src/retro8_main.cpp (StartKey, CurrentScreenPad, MllNameStick: the controls)
-- NOTES.md: "New C64 images", "Native Metagalactic Llamas (C64)", "The owner's downloads of 2026-12-13", "Native
-  versions of the 2026-12-13 games", "The Retro Gamer 12 coverdisc"
+- NOTES.md: "New C64 images", "Native Metagalactic Llamas (C64)", "The downloads of 2026-12-13", "Native versions of
+  the 2026-12-13 games", "The Retro Gamer 12 coverdisc"
 - https://everygamegoing.com/larticle/gameplay-vic20-metagalactic-llamas-battle-at-the-edge-of-time/4345
   (Personal Computer News 55, 31 March 1984: how it plays)
 - https://github.com/mwenge/llamaSource ("An extremely compact game")
@@ -1500,7 +1496,7 @@ a holiday in Crete. Jeff Minter returned to it twice: an enhanced version for th
 
 ### In this collection
 - PAL only: on an NTSC machine the game's display routine never draws the landscape, the camel or the sprites.
-- The file is the owner's image "RevOTMC" (38916 bytes), the program mwenge's disassembly is made from.
+- The file, "RevOTMC" (38916 bytes), is the program mwenge's disassembly is made from.
 - The Atari ST version of 1991 is a separate tile (Revenge of the Mutant Camels, Atari STE / TT).
 - Not included: the Atari 8-bit conversion by S. A. Riding, the Amiga and PC versions.
 
@@ -1672,9 +1668,9 @@ components present". The title music is an arrangement by James Lisney of Bach's
 - **C64 (1984), original** - the same version with Enhanced mode switched off in its menu: the game as it was.
 
 ### In this collection
-- No clean original of this game was found. The file is a cracked copy: "CRACKED BY .HCR." is on its opening
-  screen. It has no trainers, it is the copy mwenge's disassembly is made from, and it is also the one in
-  Llamasoft's own 1996 emulator set. It ships as it is, by the owner's decision.
+- No clean original of this game was found. The file is a cracked copy: "CRACKED BY .HCR." is on its opening screen.
+  It has no trainers, it is the copy mwenge's disassembly is made from, and it is also the one in Llamasoft's own 1996
+  emulator set. It is included as it is.
 - The options screen is rewritten to name the pad's buttons beside the function keys.
 - The series filter lists it with the Defender games.
 
@@ -1693,7 +1689,7 @@ components present". The title music is an arrangement by James Lisney of Bach's
   the crack, pace)
 - src/retro8_main.cpp (SisOptionsShown, SisOptionsText, CurrentScreenPad, StartKey: the controls)
 - reference/sheepinspace/src/sheepinspace.asm (the stomach words, the title's credits, the options' text)
-- NOTES.md: "New C64 images (owner 2026-12-10)", "Native Sheep in Space (C64)", "The Retro Gamer 12 coverdisc"
+- NOTES.md: "New C64 images (2026-12-10)", "Native Sheep in Space (C64)", "The Retro Gamer 12 coverdisc"
 - https://en.wikipedia.org/wiki/Sheep_in_Space (the game, gravity, grazing, levels, music, influences)
 - https://github.com/mwenge/llamaSource (mwenge's description)
 
@@ -1756,8 +1752,8 @@ Cippy is one.
 - **C64 (1984), original** - the same version with Enhanced mode switched off in its menu: the game as it was.
 
 ### In this collection
-- The file is the single program from mwenge's disassembly project. The owner's own disk image - and the one in
-  Llamasoft's 1996 emulator set - is a compilation disk with other publishers' games on it, so it is not used.
+- The file is the single program from mwenge's disassembly project. The other copies known, the one in Llamasoft's
+  1996 emulator set among them, are on a compilation disk with other publishers' games, so they are not used.
 - The zoomed picture keeps a margin of 8 pixels all round: the game draws its score on the screen's very first line,
   and the CRT effect's curved corners cut into it.
 - The tune can be switched off from our menu; the sound effects stay.
@@ -2030,7 +2026,7 @@ title, rounds, levels and a skill setting; inside Batalyx the same game is sub-g
 - The file is "Syncro Demo 2" (3601 bytes) from Llamasoft's 1996 emulator set, as carried on the cover disc of Retro
   Gamer issue 12 (2004).
 - Its prompt line is rewritten to name the pad's buttons: "START/F1:GO  Y/F7:SKILL".
-- In the launcher it is tagged DEMO and placed before Batalyx, as that game's preview (the owner's ordering).
+- In the launcher it is tagged DEMO and placed before Batalyx, as that game's preview.
 - Batalyx's own Syncro II has two additions that this program does not: the strobe on a halted sphere softened to a
   glow, and gliding spheres.
 
@@ -2145,7 +2141,6 @@ Everywhere:
 - The map's key lines are rewritten to name the pad's buttons ("X OR F1 ENTER CURRENT LEVEL").
 - The enhanced version's additions can each be switched off: KillDroid (analog / twin-stick / original) and "Map:
   pick a square" in the ENHANCED menu, or Enhanced mode as a whole.
-- The longer guide, with the grid's rules in full, is docs/howto/mama_llama.md.
 
 ### To check
 - Versions: the "original" lines were corrected after the draft - the tile offers only our own machine's
@@ -2157,7 +2152,7 @@ Everywhere:
   left out.
 - "The fullest set of player's options of any Llamasoft game of its time" is the writer's comparison, not a sourced
   claim: keep or cut.
-- The file's origin: "Mama_Llama" in the owner's zip; the same game as the copy in Llamasoft's 1996 set (packed
+- The file's origin: "Mama_Llama" in the source zip; the same game as the copy in Llamasoft's 1996 set (packed
   differently). No crack text is recorded, but NOTES.md does not say it was checked.
 - Whether the keyboard alone can play the waves (the joystick is the pad).
 
@@ -2342,9 +2337,7 @@ year, takes up the story from there.
 - Known bugs fixed (unless switched off): a key in Syncro II that restarted it; the RESTORE key crashing the title;
   Iridis Base ignoring a change of sub-game, and the end of the clock, while its messages showed.
 - The title and Psychedelia's prompt are rewritten to name the pad's buttons.
-- The file is the owner's image; it is byte for byte the copy in Llamasoft's own 1996 emulator set, and comes with
-  the manual's text.
-- The longer guide to all six parts is docs/howto/batalyx.md.
+- The file is byte for byte the copy in Llamasoft's own 1996 emulator set, and comes with the manual's text.
 
 ### To check
 - Versions: the "original" lines were corrected after the draft - the tile offers only our own machine's
@@ -2442,7 +2435,6 @@ in Space a bit, but faster, much." mwenge, who has disassembled it and written a
   enemies reappear in the first wave of a new game.
 - PAL only.
 - The energy warning can be switched off in the ENHANCED menu.
-- The longer guide is docs/howto/iridis_alpha.md.
 
 ### To check
 - Versions: the "original" lines were corrected after the draft - the tile offers only our own machine's
@@ -2799,7 +2791,7 @@ made by others. All came out on Mastertronic's M.A.D. label.
 - In the original the formation steps a cell at uneven intervals and answers the stick up to three frames late. The
   enhanced versions keep the game's top speed and its own steps but let the stick set the pace ("direct" ship
   control; it can be set back to the original in the menu).
-- Not included: the ZX Spectrum and MSX conversions (the owner tried both and removed them).
+- Not included: the ZX Spectrum and MSX conversions.
 
 ### To check
 - Versions: the "original" lines were corrected after the draft - the tile offers only our own machine's
@@ -2894,8 +2886,8 @@ The menu's CONTROL SCHEME offers the older "stick thrust" scheme instead: the st
 - The game is the original 68000 program, unchanged, running in the small Atari ST built into llamatron.exe (this
   project's "Llamasoft on the Atari"). On a real ST it drew 13 - 19 frames a second in play; here the emulated
   processor is faster during play, so it draws all 50, at the game's own speed.
-- The pad controls are ours: arcade Defender controls with analog thrust on a trigger, tuned with the owner on a
-  real pad. The altitude follows the stick directly; the thrust keeps the original's build-up and glide.
+- The pad controls are ours: arcade Defender controls with analog thrust on a trigger, tuned on a real pad. The
+  altitude follows the stick directly; the thrust keeps the original's build-up and glide.
 - The menu's STOCK ST puts the machine back to 8 MHz, the game's own frame rate and no remaster.
 - Four save-state slots.
 - The disk comes from the copies Jeff Minter distributes on Llamasoft's site. It arrived on a crack compilation disk
@@ -3067,9 +3059,9 @@ The game has a level select that lets a player start again from near the furthes
 high scores, and a built-in manual called GAME SECRETS. One key is "voluntary martyrdom": it costs a life, blows up
 whatever is vulnerable, and leaves a ghost ship fighting on.
 
-Sources disagree on its dates (see To check). The Atari ST copy here is the one on the Llamatron disk, where it was
-the bonus game beside Llamatron; the Amiga version is the same source code reassembled for that machine, with a
-playfield forty lines taller. After it the series rested until Gridrunner++ in 2002.
+The Atari ST copy here is the one on the Llamatron disk, where it was the bonus game beside Llamatron; the Amiga
+version is the same source code reassembled for that machine, with a playfield forty lines taller. After it the series
+rested until Gridrunner++ in 2002.
 
 ### How to play
 - Shoot the snakes as they come down the grid. They enter along the top rail, where shots cannot reach them: they
@@ -3225,7 +3217,7 @@ The menu's CONTROL SCHEME offers the older "stick thrust" scheme instead: the st
 - The default buttons (thrust on {LT} and {A}, fire on {RT}): as for Andes Attack, res/atari/README.txt and
   remap.cpp agree, the how-to-play page in games.cpp differs.
 - Whether the crack's trainer options can be reached from this collection's launcher.
-- The sector code words are in docs/atari/ATARI.md; whether to print them on the codex page is the owner's call.
+- The sector code words are in docs/atari/ATARI.md; whether to print them on the codex page is still to be decided.
 - The rules given under "How to play" for humanoids and mutants are Defender's as generally described (Wikipedia,
   Defender 2000); not checked against this program.
 - The Amiga version (Wikipedia: Amiga / Atari ST, 1990) is not in this collection.
@@ -3314,7 +3306,7 @@ engine he had made for Andes Attack.
 - One fix that cannot be switched off: the original divides by zero in the warp after a won bonus stage, about one
   time in ten, and crashes the machine. Here it does not.
 - The pause is the game's own: a fountain toy, as its manual describes.
-- Its manual, typed in by Parasite of LSD, is kept in res/atari/docs/PHOTONSTORM.TXT.
+- Its manual, typed in by Parasite of LSD, comes with the game.
 - Four save-state slots; STOCK ST in the menu puts the machine back as it was.
 - The disk: a Llamasoft compilation disk from Jeff Minter's site; this collection keeps the game's own files as
   "Photon Storm.st".
@@ -3675,7 +3667,7 @@ music by Matthew Simmonds; ST Format gave it 91% in October 1993. Tempest 2000, 
 - The game's copy protection asked for a word from the manual at the start; it is answered for you.
 - START AT STAGE in the menu begins at any of the 25 stages. STOCK FALCON puts the machine back as it was: the
   68030's own 16 MHz, 25 frames a second, no remaster.
-- Its manual, typed in for this project from the scans at Atarimania, is kept in res/atari/docs/LLAMAZAP.TXT.
+- Its manual, typed in for this project from the scans at Atarimania, comes with the game.
 - Four save-state slots.
 - The disk is the retail disk as preserved ("Llamazap (Falcon030).st"); the game is long out of sale.
 
@@ -3996,12 +3988,12 @@ fire" switches that off).
 - "Catch a falling human and set him down" is Defender's rule as generally known; not checked in this program.
 - Metropolis Digital made the graphics and the humans were motion-captured (Wikipedia) - left out of About for
   length; add if wanted.
-- Two faults the owner noted in November 2026 (flickering humanoids in 2000 mode, a black square in Classic and
-  Plus): whether they are fixed should be confirmed before the text says the picture is right.
+- Two faults noted in November 2026 (flickering humanoids in 2000 mode, a black square in Classic and Plus): whether
+  they are fixed should be confirmed before the text says the picture is right.
 
 ### Sources
 - src/catalogue.cpp (1996-02-14: Wikipedia, Defender 2000), src/launcher.cpp (tile, maker line, d2k.exe, file)
-- docs/atari/D2K.md (the program, the core, saves, the art pack, packaging, the owner's notes)
+- docs/atari/D2K.md (the program, the core, saves, the art pack, packaging, the playtest notes)
 - src/atari/d2k/d2k_menu.cpp (default buttons, menu choices), src/atari/d2k/main.cpp (keyboard, picture keys)
 - res/atari/README.txt (controls and picture keys; copyright line), docs/atari/README.md ("Defender 2000, from the
   Jaguar")
@@ -4267,8 +4259,8 @@ In a level the black bars either side of the picture show which buttons give whi
 - The year. The catalogue has 2002 (Wikipedia; the program was built on 21 April 2002; Pocket PC and PC the same
   year). The launcher's code comments and the brief for this text say 2000. Llamasoft's page says only that its
   companion was written "around the turn of the century".
-- Which slant each button gives ("/" on {A} / {LB} / {LT}, "\" on {X} / {RB} / {RT}) follows the owner's
-  correction recorded in NOTES.md for the on-screen guides - confirm on a pad.
+- Which slant each button gives ("/" on {A} / {LB} / {LT}, "\" on {X} / {RB} / {RT}) follows the correction recorded
+  in NOTES.md for the on-screen guides - confirm on a pad.
 - The origin: Llamasoft's itch.io page says the game is based on a 1978 Commodore PET game, "Target Pong";
   Wikipedia says Minter wrote Deflex for the PET in 1979. Whether "Target Pong" was his own is not clear from
   either.
@@ -4740,7 +4732,7 @@ right turns the ship, faster the further it is pushed) or the game's own.
   four.
 - The in-play buttons beyond the sticks (whether the ship fires by itself, how ships are changed on a pad): not
   in our notes; the game's readme should be read for the second draft.
-- Which of the helper's changes the owner wants named on a codex page; the list above is everything in the notes.
+- Which of the helper's changes to name on a codex page; the list above is everything in the notes.
 - The Deck: our notes say starts under Proton are untested.
 - "The light synthesiser Jeff Minter made for the Xbox 360" in the plaque: Neon is in this collection's catalogue
   as "the Xbox 360 dashboard's light synth"; its credit should match the Neon tile's text.
@@ -4749,7 +4741,7 @@ right turns the ship, faster the further it is pushed) or the game's own.
 - src/catalogue.cpp (2009-09-29: Eurogamer; Steam 2010-02-22), src/launcher.cpp (the Steam tile 27810, the helper,
   the Revolution settings, our menu over it)
 - docs/gridrunner/NOTES.md, "Gridrunner Revolution (2026-12-01): our menu over it" (every helper feature, the
-  owner's tests), docs/gridrunner/GRIDRUNNER.md
+  playtests), docs/gridrunner/GRIDRUNNER.md
 - NOTES.md, "The Steam games" (bring your own, helpers, the store page, untested starts)
 - https://en.wikipedia.org/wiki/Gridrunner_Revolution (designers, Gridrunner+++, Xbox Live Arcade, gameplay,
   difficulty levels, release dates, reviews)
@@ -4834,7 +4826,7 @@ The game itself is the Gridrunner Revolution tile.
 ### To check
 - Year: the catalogue dates this tile 29 September 2009, Gridrunner Revolution's release (Eurogamer); the Lightsynth
   Collection's own documents say 2010 (the Steam release was 22 February 2010). The scenes are the game's; the mod is
-  from December 2026. Which year the page should show is the owner's call.
+  from December 2026. Which year the page should show is still to be decided.
 - The by-line: who at Llamasoft made the 113 scenes is not stated in any source read.
 - "Much as a pad played Neon on the Xbox 360" follows the Lightsynth README's wording; the turning and stretching is
   our mod's doing (it changes the view the game draws with), not a control the game had.
@@ -5699,10 +5691,10 @@ developed and published by Llamasoft. It is a tube shooter in the line of Tempes
 enemies climbing the lanes, power-ups, a jump, warp bonus rounds. It has a 100-level campaign and a pure score
 mode, and a soundtrack of dance music. Reviews were good; Edge wrote that it might be Minter's best game.
 
-Versions for other machines were planned. Atari, the owner of Tempest, objected to the game's likeness to Tempest
-2000, and on 18 March 2015 Jeff Minter said publicly that Atari had sent legal threats and cease and desist
-letters. The other versions were not released; the Vita game stayed on sale. Llamasoft later made Tempest 4000 for
-Atari, in the same style of play.
+Versions for other machines were planned. Atari, which owns Tempest, objected to the game's likeness to Tempest 2000,
+and on 18 March 2015 Jeff Minter said publicly that Atari had sent legal threats and cease and desist letters. The
+other versions were not released; the Vita game stayed on sale. Llamasoft later made Tempest 4000 for Atari, in the
+same style of play.
 
 One piece of the PC version did get out. In January 2015 Llamasoft released a free VR demo of TxK for the Oculus
 Rift DK2. The demo turned out to hold the full game; opened up, with a launcher that runs it on an ordinary monitor
@@ -5872,7 +5864,7 @@ flat view, not the headset's. In the museum the same game is the piece in the ho
 - "For the first time" (the plaque): a Kill Screen piece found by search calls it his first VR game demo; the page
   itself was not read.
 - The later VR work is Wikipedia's list; that this demo led to it is not claimed by any source.
-- CC BY-NC-ND and the helper: NOTES.md records the shipping as the owner's call; credits.txt says it ships as it is.
+- CC BY-NC-ND and the helper: NOTES.md records the decision to ship it; credits.txt says it ships as it is.
 - The three faults are described as the demo's; the first two were found in its code, the third (no protection on
   coming back) is this project's reading.
 
@@ -6091,7 +6083,7 @@ The game's own pad controls apply; this collection adds only its menu.
   Holding Shift while the game starts brings back its own launcher.
 - The game has no way out on the pad; {BACK} opens our menu over it, with Return to launcher.
 - On the Steam Deck (Proton) the fixes need a launch option set in Steam; the launcher says which.
-- The fixes are the owner's own, made before this project, and came in with the Gridrunner Collection.
+- The fixes came in with the Gridrunner Collection, where they were first made.
 
 ### To check
 - The in-play controls (move, fire, the modes' menus): not in our notes. The game's own instructions should be read
@@ -6316,8 +6308,7 @@ the documentary presents them. Attack of the Mutant Camels '89, the Konix game, 
   it is not described by the page read.
 - "Current consoles": Wikipedia lists Switch, PS4, PS5, Xbox One and Xbox Series X/S. Atari is listed there as
   co-publisher from 2026.
-- The last paragraph of About ("where this collection is of most use") is the writer's framing, for the owner to
-  keep or cut.
+- The last paragraph of About ("where this collection is of most use") is the writer's framing: keep or cut.
 - The year order "as IGN's" list in NOTES.md: the sentence here says the documentary's order; check the note's
   exact meaning.
 
@@ -6389,8 +6380,7 @@ paste.
 - The setting's name on screen: the code's key is skip_intros, listed under "AKKA ARRH, I, ROBOT".
 - "The first": Wikipedia says "often cited as" and mentions a Guinness record; the plaque's "remembered as" follows
   that. The Summary states it flatly for want of room.
-- "The third game for Atari from Atari's own past" counts Tempest 4000, Akka Arrh and this; the owner may know of
-  others.
+- "The third game for Atari from Atari's own past" counts Tempest 4000, Akka Arrh and this; there may be others.
 - That the 2025 game's tube sections and arenas work as described: from press reports and the Steam page, not from
   play.
 - The pad's buttons in the game are not written down anywhere in this repository.
@@ -6576,8 +6566,8 @@ light synth layer by jedeyesniv.
 - The VLM-1's year: the launcher's card says the Jaguar CD of 1995, the Tempest Collection's README says 1994.
 - {Y}: in Tempest 2000 it is the Jaguar's Option button; here it is listed only as the effect swap. Does it still act
   as Option in the menus? The keyboard key for the swap was not found.
-- "By Frogacuda and jedeyesniv" is the tile's line; the card credits the light synth layer to jedeyesniv alone.
-  Which wording does the owner want on the page?
+- "By Frogacuda and jedeyesniv" is the tile's line; the card credits the light synth layer to jedeyesniv alone. Which
+  wording should the page use?
 
 ### Sources
 - src/tempest/tempest_tiles.cpp (kSpaceHorse: how it works, what it needs, credits; SpaceHorse(); Missing)
@@ -6637,7 +6627,7 @@ Fixes to the Tempest programs are made in the Tempest Collection first and broug
 
 ### To check
 - The year and "by" lines: a link tile has no release year in the catalogue; 2026 is the Tempest Collection's first
-  release as its notes date it. Does the owner want these lines on a link tile at all?
+  release as its notes date it. Should these lines be on a link tile at all?
 - Whether the tile should say which release of the Tempest Collection the programs here match.
 
 ### Sources

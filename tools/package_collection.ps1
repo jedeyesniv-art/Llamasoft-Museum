@@ -19,6 +19,8 @@
 #   museum\ vrexhibit\         (museum edition) the museum exported from Godot, the VR games' exhibit helpers
 #   art\ sounds\ steam_art\    covers + mosaic icons, the launcher's sounds, the Steam library art (tools\steam_art.py)
 #   credits.txt gamefiles.tsv  the credits page; the game files table
+#   games\                     the games' text for the launcher's info panel (docs\games less To check / Sources:
+#                              tools\games_text.py ship)
 #   library\                   the game files, each ONCE, where the programs look (owner 2026-12-17: one folder of
 #                              their own): library\Vic\, C64\, Atari\, Tempest\, Lightsynth\, Minotaur\ ... (the table's
 #                              paths). Hard links to the repo's (no second copy on this disk; a copy to the Deck copies
@@ -119,6 +121,9 @@ foreach ($d in $folders) { Copy-Filtered (Join-Path $build $d) (Join-Path $dist 
 
 # The launcher's art: covers and mosaic icons (art\panels: tools\make_covers.py, mosaic_icons.py, more_art.py).
 Copy-Filtered (Join-Path $repo "art\panels") (Join-Path $dist "art") ""
+# The games' text for the info panel: docs\games less each file's "To check" and "Sources" (tools\games_text.py).
+& python -I (Join-Path $repo "tools\games_text.py") ship (Join-Path $dist "games") | Out-Null
+if ($LASTEXITCODE -ne 0) { Write-Error "tools\games_text.py ship failed" }
 # Steam library art for the launcher's "Add to Steam" (tools\steam_art.py, made for this edition).
 $steamArt = Join-Path $dist "steam_art"
 & python -I (Join-Path $repo "tools\steam_art.py") $steamArt "--edition=$Edition" | Out-Null

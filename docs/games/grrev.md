@@ -81,7 +81,7 @@ right turns the ship, faster the further it is pushed) or the game's own.
   four.
 - The in-play buttons beyond the sticks (whether the ship fires by itself, how ships are changed on a pad): not
   in our notes; the game's readme should be read for the second draft.
-- Which of the helper's changes the owner wants named on a codex page; the list above is everything in the notes.
+- Which of the helper's changes to name on a codex page; the list above is everything in the notes.
 - The Deck: our notes say starts under Proton are untested.
 - "The light synthesiser Jeff Minter made for the Xbox 360" in the plaque: Neon is in this collection's catalogue
   as "the Xbox 360 dashboard's light synth"; its credit should match the Neon tile's text.
@@ -90,7 +90,7 @@ right turns the ship, faster the further it is pushed) or the game's own.
 - src/catalogue.cpp (2009-09-29: Eurogamer; Steam 2010-02-22), src/launcher.cpp (the Steam tile 27810, the helper,
   the Revolution settings, our menu over it)
 - docs/gridrunner/NOTES.md, "Gridrunner Revolution (2026-12-01): our menu over it" (every helper feature, the
-  owner's tests), docs/gridrunner/GRIDRUNNER.md
+  playtests), docs/gridrunner/GRIDRUNNER.md
 - NOTES.md, "The Steam games" (bring your own, helpers, the store page, untested starts)
 - https://en.wikipedia.org/wiki/Gridrunner_Revolution (designers, Gridrunner+++, Xbox Live Arcade, gameplay,
   difficulty levels, release dates, reviews)

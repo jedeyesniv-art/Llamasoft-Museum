@@ -86,12 +86,12 @@ fire" switches that off).
 - "Catch a falling human and set him down" is Defender's rule as generally known; not checked in this program.
 - Metropolis Digital made the graphics and the humans were motion-captured (Wikipedia) - left out of About for
   length; add if wanted.
-- Two faults the owner noted in November 2026 (flickering humanoids in 2000 mode, a black square in Classic and
-  Plus): whether they are fixed should be confirmed before the text says the picture is right.
+- Two faults noted in November 2026 (flickering humanoids in 2000 mode, a black square in Classic and Plus): whether
+  they are fixed should be confirmed before the text says the picture is right.
 
 ## Sources
 - src/catalogue.cpp (1996-02-14: Wikipedia, Defender 2000), src/launcher.cpp (tile, maker line, d2k.exe, file)
-- docs/atari/D2K.md (the program, the core, saves, the art pack, packaging, the owner's notes)
+- docs/atari/D2K.md (the program, the core, saves, the art pack, packaging, the playtest notes)
 - src/atari/d2k/d2k_menu.cpp (default buttons, menu choices), src/atari/d2k/main.cpp (keyboard, picture keys)
 - res/atari/README.txt (controls and picture keys; copyright line), docs/atari/README.md ("Defender 2000, from the
   Jaguar")

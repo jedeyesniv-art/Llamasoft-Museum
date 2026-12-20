@@ -57,8 +57,8 @@ Defenda:
   reference and are not offered on the tile.
 
 ## In this collection
-- Andes Attack is the owner's image, the same byte for byte as the copy in Llamasoft's own emulator set of 1996.
-  Defenda comes from that set, on the coverdisc of Retro Gamer issue 12 (2004).
+- Andes Attack is the same byte for byte as the copy in Llamasoft's own emulator set of 1996. Defenda comes from that
+  set, on the coverdisc of Retro Gamer issue 12 (2004).
 - The two share one tile because they are near-twins; each keeps its own cover, saves and settings.
 - Video: NTSC VIC-20 by default (the slower of the two).
 - The Atari ST Andes Attack of 1988 is a different program and has its own tile.

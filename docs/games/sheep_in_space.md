@@ -51,9 +51,9 @@ components present". The title music is an arrangement by James Lisney of Bach's
 - **C64 (1984), original** - the same version with Enhanced mode switched off in its menu: the game as it was.
 
 ## In this collection
-- No clean original of this game was found. The file is a cracked copy: "CRACKED BY .HCR." is on its opening
-  screen. It has no trainers, it is the copy mwenge's disassembly is made from, and it is also the one in
-  Llamasoft's own 1996 emulator set. It ships as it is, by the owner's decision.
+- No clean original of this game was found. The file is a cracked copy: "CRACKED BY .HCR." is on its opening screen.
+  It has no trainers, it is the copy mwenge's disassembly is made from, and it is also the one in Llamasoft's own 1996
+  emulator set. It is included as it is.
 - The options screen is rewritten to name the pad's buttons beside the function keys.
 - The series filter lists it with the Defender games.
 
@@ -72,6 +72,6 @@ components present". The title music is an arrangement by James Lisney of Bach's
   the crack, pace)
 - src/retro8_main.cpp (SisOptionsShown, SisOptionsText, CurrentScreenPad, StartKey: the controls)
 - reference/sheepinspace/src/sheepinspace.asm (the stomach words, the title's credits, the options' text)
-- NOTES.md: "New C64 images (owner 2026-12-10)", "Native Sheep in Space (C64)", "The Retro Gamer 12 coverdisc"
+- NOTES.md: "New C64 images (2026-12-10)", "Native Sheep in Space (C64)", "The Retro Gamer 12 coverdisc"
 - https://en.wikipedia.org/wiki/Sheep_in_Space (the game, gravity, grazing, levels, music, influences)
 - https://github.com/mwenge/llamaSource (mwenge's description)

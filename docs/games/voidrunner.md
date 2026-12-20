@@ -63,7 +63,7 @@ made by others. All came out on Mastertronic's M.A.D. label.
 - In the original the formation steps a cell at uneven intervals and answers the stick up to three frames late. The
   enhanced versions keep the game's top speed and its own steps but let the stick set the pace ("direct" ship
   control; it can be set back to the original in the menu).
-- Not included: the ZX Spectrum and MSX conversions (the owner tried both and removed them).
+- Not included: the ZX Spectrum and MSX conversions.
 
 ## To check
 - Versions: the "original" lines were corrected after the draft - the tile offers only our own machine's

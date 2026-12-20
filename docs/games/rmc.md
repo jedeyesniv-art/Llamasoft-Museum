@@ -48,7 +48,7 @@ a holiday in Crete. Jeff Minter returned to it twice: an enhanced version for th
 
 ## In this collection
 - PAL only: on an NTSC machine the game's display routine never draws the landscape, the camel or the sprites.
-- The file is the owner's image "RevOTMC" (38916 bytes), the program mwenge's disassembly is made from.
+- The file, "RevOTMC" (38916 bytes), is the program mwenge's disassembly is made from.
 - The Atari ST version of 1991 is a separate tile (Revenge of the Mutant Camels, Atari STE / TT).
 - Not included: the Atari 8-bit conversion by S. A. Riding, the Amiga and PC versions.
 

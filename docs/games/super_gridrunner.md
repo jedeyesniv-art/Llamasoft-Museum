@@ -24,9 +24,9 @@ The game has a level select that lets a player start again from near the furthes
 high scores, and a built-in manual called GAME SECRETS. One key is "voluntary martyrdom": it costs a life, blows up
 whatever is vulnerable, and leaves a ghost ship fighting on.
 
-Sources disagree on its dates (see To check). The Atari ST copy here is the one on the Llamatron disk, where it was
-the bonus game beside Llamatron; the Amiga version is the same source code reassembled for that machine, with a
-playfield forty lines taller. After it the series rested until Gridrunner++ in 2002.
+The Atari ST copy here is the one on the Llamatron disk, where it was the bonus game beside Llamatron; the Amiga
+version is the same source code reassembled for that machine, with a playfield forty lines taller. After it the series
+rested until Gridrunner++ in 2002.
 
 ## How to play
 - Shoot the snakes as they come down the grid. They enter along the top rail, where shots cannot reach them: they

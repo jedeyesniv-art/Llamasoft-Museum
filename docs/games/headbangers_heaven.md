@@ -24,9 +24,9 @@ blows to the head give even Chico a headache, shown on a pain meter, and too muc
 cure is to head the red hammers, which are "impregnated with asprin" - and the more pain he is in when he does, the
 bigger the bonus. Chico has three attempts.
 
-The game is written in Sinclair BASIC with a little machine code for the falling hammers, for the 48K Spectrum.
-Its title reads "JEFF MINTER PRESENTS... A GAME FOR THE HEAVY METAL FIEND". The repo's catalogue dates it to 1983
-from Spectrum Computing and notes a review in the first issue of Crash, February 1984.
+The game is written in Sinclair BASIC with a little machine code for the falling hammers, for the 48K Spectrum. Its
+title reads "JEFF MINTER PRESENTS... A GAME FOR THE HEAVY METAL FIEND". Spectrum Computing dates it to 1983 and notes
+a review in the first issue of Crash, February 1984.
 
 ## How to play
 - Walk right to pick up a money bag, then left to stack it. Each bag stacked scores.

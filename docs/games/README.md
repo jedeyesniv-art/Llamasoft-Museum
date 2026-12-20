@@ -4,6 +4,16 @@ One Markdown file per launcher tile: `docs/games/<tile id>.md` (the ids: `llamas
 launcher's codex page and the museum's plaques read these files; the owner edits them for the second draft.
 First draft: 2026-12-19 onward (PLAN.md "The launcher's overhaul").
 
+IN THE LAUNCHER (2026-12-20): the list view's info panel, under the cover (src/games_text.cpp), shows About, How to
+play, Controls, Versions and In this collection - in place of the older notes they cover (the catalogue's how to
+play, the Tempest and Lightsynth history cards; a Lightsynth manual still follows). NEVER SHOWN: To check and Sources
+(owner: "notes about questions on the sources, we should not include those in the launcher") - so a question belongs
+in To check, never in the shown parts. Controls: a line with a {TOKEN} shows only while a pad is connected, a
+"Keyboard:" line only while none is; a short line ending ":" is a small heading (dropped when nothing under it is
+shown). The launcher reads docs/games from the repo (an edit shows at the next start); a play folder gets games\
+from `python -I tools/games_text.py ship OUT` (tools/package_collection.ps1 runs it), the two hidden parts taken out
+of the files. Tests: llamasoft.exe --set=view=list --select=N --notes-scroll=LINES [--set=test_notes_pad=1|0].
+
 To read them all in one go: `python -I tools/games_text.py join` writes `docs/games/ALL.md` (in release order).
 
 ## The format (keep the headings exactly; a part with nothing to say keeps its heading and says "None.")
@@ -50,6 +60,10 @@ What is particular to how the game is here: the file's origin, fixes, the Enhanc
 ```
 
 ## Rules
+- A PUBLIC PROJECT (owner 2026-12-20: "natural and as authoritative as we can be"): never "the owner", "the repo" or
+  this project's working files in the text - say what a file is (a clean copy, the same byte for byte as ...), cite
+  the outside source itself (Spectrum Computing records ...), and leave out who decided what. A repo path belongs only
+  in Sources.
 - Voice: a plain museum guide. British spelling. No hype, no "legendary", no exclamation marks. Present tense for
   what the game is, past for its history. Say what is known; mark what is not (To check).
 - Controls: BOTH the pad's and the keyboard's, in their own lists - the launcher's page shows the pad's when a pad is

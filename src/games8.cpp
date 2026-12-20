@@ -16,7 +16,7 @@ namespace {
 const std::vector<std::pair<const char*, const char*>> kVic = {{"vice_vic20_model", "VIC20 PAL"},
                                                                {"vice_vic20_memory_expansions", "auto"}};
 // Unexpanded (programs at $1001): "auto" gives Metagalactic Llamas an expansion and it drops to READY (NOTES.md "The
-// owner's downloads of 2026-12-13").
+// downloads of 2026-12-13").
 const std::vector<std::pair<const char*, const char*>> kVicBare = {{"vice_vic20_model", "VIC20 PAL"},
                                                                    {"vice_vic20_memory_expansions", "none"}};
 // 8K expansion, named: Rox III's program at $1201 isn't BASIC to "auto" (its BASIC is at $2401: BasicStart).

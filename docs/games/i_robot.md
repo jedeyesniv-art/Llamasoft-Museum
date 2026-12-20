@@ -56,8 +56,7 @@ paste.
 - The setting's name on screen: the code's key is skip_intros, listed under "AKKA ARRH, I, ROBOT".
 - "The first": Wikipedia says "often cited as" and mentions a Guinness record; the plaque's "remembered as" follows
   that. The Summary states it flatly for want of room.
-- "The third game for Atari from Atari's own past" counts Tempest 4000, Akka Arrh and this; the owner may know of
-  others.
+- "The third game for Atari from Atari's own past" counts Tempest 4000, Akka Arrh and this; there may be others.
 - That the 2025 game's tube sections and arenas work as described: from press reports and the Steam page, not from
   play.
 - The pad's buttons in the game are not written down anywhere in this repository.

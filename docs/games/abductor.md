@@ -45,8 +45,8 @@ Abductor was included in "Llamasoft: The Jeff Minter Story" in 2024.
   (VICE) is kept as the reference and is not offered on the tile.
 
 ## In this collection
-- The file is the owner's download of 2026-12-13, a clean copy with no crack text; the copy on the coverdisc of
-  Retro Gamer issue 12 (Llamasoft's own 1996 set) is the same, byte for byte.
+- The file is a clean copy with no crack text, the same byte for byte as the one in Llamasoft's own 1996 emulator set
+  (on the coverdisc of Retro Gamer issue 12).
 - A fix for everyone (setting bug_fixes): in the original a single ship could not reach the first or the last
   column, where the outermost humanoids stand, so the aliens carrying those two could never be shot; only the twin
   ship reached them. The single ship can now move one column further each way. Switch bug_fixes off for the game as
@@ -68,7 +68,7 @@ Abductor was included in "Llamasoft: The Jeff Minter Story" in 2024.
 - src/games8.cpp (the file; BugFixes "abductor": the ship's reach; the pass clock)
 - src/retro8_main.cpp (ReadPad: Abductor's autofire; InstallControls: the fire buttons)
 - disasm/abductor_vic20.asm (our disassembly)
-- NOTES.md ("The owner's downloads of 2026-12-13", "Native versions of the 2026-12-13 games", "The Retro Gamer 12
-  coverdisc", "The catalogue")
+- NOTES.md ("The downloads of 2026-12-13", "Native versions of the 2026-12-13 games", "The Retro Gamer 12 coverdisc",
+  "The catalogue")
 - https://en.wikipedia.org/wiki/Jeff_Minter (Abductor, VIC-20, 1982)
 - https://en.wikipedia.org/wiki/Llamasoft:_The_Jeff_Minter_Story (Abductor among its VIC-20 games)

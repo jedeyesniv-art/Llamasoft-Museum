@@ -48,7 +48,7 @@ Made by `python -I tools/games_text.py tocheck`. Settle a point in its game's fi
 - Wikipedia also gives "Aggressor" as a name for this game and an Atari ST version of 1988; another page of the
   same article gives Aggressor as the US name of Andes Attack. Not resolved.
 - The spelling: the tape says BLITZKREIG; the launcher and this file use Blitzkrieg.
-- Where the owner's download came from (NOTES.md says only "the owner's download of 2026-12-13").
+- Where this copy of the tape came from (NOTES.md gives only the date it was added, 2026-12-13).
 - Keyboard: the keys listed are the VIC-20 game's own (retro8 passes the PC keyboard to the machine).
 
 ## Gridrunner (gridrunner.md)
@@ -148,8 +148,8 @@ Made by `python -I tools/games_text.py tocheck`. Settle a point in its game's fi
 - How the game plays in detail - the camels, the deflexor, any other new enemy, the number of levels - is taken from
   routine names in the disassembly ("camels + laser zaps", "deflexor"). The manual or a play-through should replace
   the sketch above.
-- The notes record the owner's remark that Jeff Minter called the C16 Matrix the best version in an old newsletter:
-  which issue of the Llamasoft newsletter, and his words.
+- The notes record a remark that Jeff Minter called the C16 Matrix the best version in an old newsletter: which issue
+  of the Llamasoft newsletter, and his words.
 - An Atari 8-bit Matrix exists (HES, a translation by G. Lenard, on the coverdisc); as another hand's conversion it
   is not in the collection.
 - The disassembly lists "cheat keys" in the main loop: what they are, and whether they should be mentioned.
@@ -175,8 +175,7 @@ Made by `python -I tools/games_text.py tocheck`. Settle a point in its game's fi
 - "81 skill levels" is the Centre for Computing History's record of the tape; in the game it is nine settings of
   pursuers by nine of speed.
 - What {START} does: it sends F1, which on the options screen is the number of pursuers.
-- "One of the less familiar ... one of the more thoughtful" in the plaque is the writer's judgement, for the owner to
-  keep or cut.
+- "One of the less familiar ... one of the more thoughtful" in the plaque is the writer's judgement: keep or cut.
 - A corner bonus exists in the code ("corner bonus checks" in the notes); its rule was not worked out.
 
 ## Ancipital (ancipital.md)
@@ -269,7 +268,7 @@ Made by `python -I tools/games_text.py tocheck`. Settle a point in its game's fi
   left out.
 - "The fullest set of player's options of any Llamasoft game of its time" is the writer's comparison, not a sourced
   claim: keep or cut.
-- The file's origin: "Mama_Llama" in the owner's zip; the same game as the copy in Llamasoft's 1996 set (packed
+- The file's origin: "Mama_Llama" in the source zip; the same game as the copy in Llamasoft's 1996 set (packed
   differently). No crack text is recorded, but NOTES.md does not say it was checked.
 - Whether the keyboard alone can play the waves (the joystick is the pad).
 
@@ -395,7 +394,7 @@ Made by `python -I tools/games_text.py tocheck`. Settle a point in its game's fi
 - The default buttons (thrust on {LT} and {A}, fire on {RT}): as for Andes Attack, res/atari/README.txt and
   remap.cpp agree, the how-to-play page in games.cpp differs.
 - Whether the crack's trainer options can be reached from this collection's launcher.
-- The sector code words are in docs/atari/ATARI.md; whether to print them on the codex page is the owner's call.
+- The sector code words are in docs/atari/ATARI.md; whether to print them on the codex page is still to be decided.
 - The rules given under "How to play" for humanoids and mutants are Defender's as generally described (Wikipedia,
   Defender 2000); not checked against this program.
 - The Amiga version (Wikipedia: Amiga / Atari ST, 1990) is not in this collection.
@@ -480,8 +479,8 @@ Made by `python -I tools/games_text.py tocheck`. Settle a point in its game's fi
 - "Catch a falling human and set him down" is Defender's rule as generally known; not checked in this program.
 - Metropolis Digital made the graphics and the humans were motion-captured (Wikipedia) - left out of About for
   length; add if wanted.
-- Two faults the owner noted in November 2026 (flickering humanoids in 2000 mode, a black square in Classic and
-  Plus): whether they are fixed should be confirmed before the text says the picture is right.
+- Two faults noted in November 2026 (flickering humanoids in 2000 mode, a black square in Classic and Plus): whether
+  they are fixed should be confirmed before the text says the picture is right.
 
 ## Tempest 3000 (t3k.md)
 - Publisher: the launcher's tile says "LLAMASOFT - VM LABS"; Wikipedia names Hasbro Interactive as publisher. Which
@@ -508,8 +507,8 @@ Made by `python -I tools/games_text.py tocheck`. Settle a point in its game's fi
 - The year. The catalogue has 2002 (Wikipedia; the program was built on 21 April 2002; Pocket PC and PC the same
   year). The launcher's code comments and the brief for this text say 2000. Llamasoft's page says only that its
   companion was written "around the turn of the century".
-- Which slant each button gives ("/" on {A} / {LB} / {LT}, "\" on {X} / {RB} / {RT}) follows the owner's
-  correction recorded in NOTES.md for the on-screen guides - confirm on a pad.
+- Which slant each button gives ("/" on {A} / {LB} / {LT}, "\" on {X} / {RB} / {RT}) follows the correction recorded
+  in NOTES.md for the on-screen guides - confirm on a pad.
 - The origin: Llamasoft's itch.io page says the game is based on a 1978 Commodore PET game, "Target Pong";
   Wikipedia says Minter wrote Deflex for the PET in 1979. Whether "Target Pong" was his own is not clear from
   either.
@@ -570,7 +569,7 @@ Made by `python -I tools/games_text.py tocheck`. Settle a point in its game's fi
   four.
 - The in-play buttons beyond the sticks (whether the ship fires by itself, how ships are changed on a pad): not
   in our notes; the game's readme should be read for the second draft.
-- Which of the helper's changes the owner wants named on a codex page; the list above is everything in the notes.
+- Which of the helper's changes to name on a codex page; the list above is everything in the notes.
 - The Deck: our notes say starts under Proton are untested.
 - "The light synthesiser Jeff Minter made for the Xbox 360" in the plaque: Neon is in this collection's catalogue
   as "the Xbox 360 dashboard's light synth"; its credit should match the Neon tile's text.
@@ -578,7 +577,7 @@ Made by `python -I tools/games_text.py tocheck`. Settle a point in its game's fi
 ## Neon Rev (neon_rev.md)
 - Year: the catalogue dates this tile 29 September 2009, Gridrunner Revolution's release (Eurogamer); the Lightsynth
   Collection's own documents say 2010 (the Steam release was 22 February 2010). The scenes are the game's; the mod is
-  from December 2026. Which year the page should show is the owner's call.
+  from December 2026. Which year the page should show is still to be decided.
 - The by-line: who at Llamasoft made the 113 scenes is not stated in any source read.
 - "Much as a pad played Neon on the Xbox 360" follows the Lightsynth README's wording; the turning and stretching is
   our mod's doing (it changes the view the game draws with), not a control the game had.
@@ -680,7 +679,7 @@ Made by `python -I tools/games_text.py tocheck`. Settle a point in its game's fi
 - "For the first time" (the plaque): a Kill Screen piece found by search calls it his first VR game demo; the page
   itself was not read.
 - The later VR work is Wikipedia's list; that this demo led to it is not claimed by any source.
-- CC BY-NC-ND and the helper: NOTES.md records the shipping as the owner's call; credits.txt says it ships as it is.
+- CC BY-NC-ND and the helper: NOTES.md records the decision to ship it; credits.txt says it ships as it is.
 - The three faults are described as the demo's; the first two were found in its code, the third (no protection on
   coming back) is this project's reading.
 
@@ -742,8 +741,7 @@ Made by `python -I tools/games_text.py tocheck`. Settle a point in its game's fi
   it is not described by the page read.
 - "Current consoles": Wikipedia lists Switch, PS4, PS5, Xbox One and Xbox Series X/S. Atari is listed there as
   co-publisher from 2026.
-- The last paragraph of About ("where this collection is of most use") is the writer's framing, for the owner to
-  keep or cut.
+- The last paragraph of About ("where this collection is of most use") is the writer's framing: keep or cut.
 - The year order "as IGN's" list in NOTES.md: the sentence here says the documentary's order; check the note's
   exact meaning.
 
@@ -753,8 +751,7 @@ Made by `python -I tools/games_text.py tocheck`. Settle a point in its game's fi
 - The setting's name on screen: the code's key is skip_intros, listed under "AKKA ARRH, I, ROBOT".
 - "The first": Wikipedia says "often cited as" and mentions a Guinness record; the plaque's "remembered as" follows
   that. The Summary states it flatly for want of room.
-- "The third game for Atari from Atari's own past" counts Tempest 4000, Akka Arrh and this; the owner may know of
-  others.
+- "The third game for Atari from Atari's own past" counts Tempest 4000, Akka Arrh and this; there may be others.
 - That the 2025 game's tube sections and arenas work as described: from press reports and the Steam page, not from
   play.
 - The pad's buttons in the game are not written down anywhere in this repository.
@@ -787,15 +784,15 @@ Made by `python -I tools/games_text.py tocheck`. Settle a point in its game's fi
 
 ## The Tempest Collection (more_tempest.md)
 - The year and "by" lines: a link tile has no release year in the catalogue; 2026 is the Tempest Collection's first
-  release as its notes date it. Does the owner want these lines on a link tile at all?
+  release as its notes date it. Should these lines be on a link tile at all?
 - Whether the tile should say which release of the Tempest Collection the programs here match.
 
 ## Tempest 2500: Space Horse (t2500.md)
 - The VLM-1's year: the launcher's card says the Jaguar CD of 1995, the Tempest Collection's README says 1994.
 - {Y}: in Tempest 2000 it is the Jaguar's Option button; here it is listed only as the effect swap. Does it still act
   as Option in the menus? The keyboard key for the swap was not found.
-- "By Frogacuda and jedeyesniv" is the tile's line; the card credits the light synth layer to jedeyesniv alone.
-  Which wording does the owner want on the page?
+- "By Frogacuda and jedeyesniv" is the tile's line; the card credits the light synth layer to jedeyesniv alone. Which
+  wording should the page use?
 
 ## OpenMinotaur (more_openminotaur.md)
 - The year of its first release was not found on the page.

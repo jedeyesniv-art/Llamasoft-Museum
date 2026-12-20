@@ -65,11 +65,11 @@ Both: Esc opens our menu, F11 switches full screen.
 - **Atari 8-bit (1984), original** - the same version with Enhanced mode switched off in its menu: the game as it was.
 
 ## In this collection
-- The C64 program is the one from the owner's set of images; unpacked, it is the same program as the one in
-  mwenge's published disassembly, and the same game as the copy in Llamasoft's own 1996 emulator set.
+- The C64 program, unpacked, is the same program as the one in mwenge's published disassembly, and the same game as
+  the copy in Llamasoft's own 1996 emulator set.
 - The Atari disk comes from Jeff Minter's own site and is byte for byte the one in Llamasoft's 1996 set. Its title
-  text was rewritten by a cracking group ("THE J.R.P.A. PRESENTS ..."); it is kept as it is (the owner's
-  decision: the disk is the one Jeff Minter gives out himself).
+  text was rewritten by a cracking group ("THE J.R.P.A. PRESENTS ..."); it is kept as it is, since the disk is the one
+  Jeff Minter gives out himself.
 - Both machines run as PAL (50 pictures a second), the slower of the two standards for this game.
 - The options screens are rewritten to name the pad's buttons beside the original keys.
 - Not included: the 2002 Windows remake published by Idigicon and the 2018 Intellivision version, neither of them
@@ -88,7 +88,7 @@ Both: Esc opens our menu, F11 switches full screen.
 ## Sources
 - src/catalogue.cpp (years and their sources), src/games8.cpp (versions, files, the Atari disk's title)
 - src/retro8_main.cpp (HbOptionsShown, HbOptionsText, CurrentScreenPad, StartKey, ReadPad: the controls)
-- NOTES.md: "Native Hover Bovver (C64)", "Hover Bovver: the options screen's pad keys, the mower scene's skip",
-  "The owner's downloads of 2026-12-13", "Native versions of the 2026-12-13 games", "The Retro Gamer 12 coverdisc"
+- NOTES.md: "Native Hover Bovver (C64)", "Hover Bovver: the options screen's pad keys, the mower scene's skip", "The
+  downloads of 2026-12-13", "Native versions of the 2026-12-13 games", "The Retro Gamer 12 coverdisc"
 - https://en.wikipedia.org/wiki/Hover_Bovver (the rules, the music, the Atari version, the later versions)
 - https://en.wikipedia.org/wiki/Jeff_Minter (the list of games: years and machines)

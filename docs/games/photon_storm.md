@@ -69,7 +69,7 @@ engine he had made for Andes Attack.
 - One fix that cannot be switched off: the original divides by zero in the warp after a won bonus stage, about one
   time in ten, and crashes the machine. Here it does not.
 - The pause is the game's own: a fountain toy, as its manual describes.
-- Its manual, typed in by Parasite of LSD, is kept in res/atari/docs/PHOTONSTORM.TXT.
+- Its manual, typed in by Parasite of LSD, comes with the game.
 - Four save-state slots; STOCK ST in the menu puts the machine back as it was.
 - The disk: a Llamasoft compilation disk from Jeff Minter's site; this collection keeps the game's own files as
   "Photon Storm.st".

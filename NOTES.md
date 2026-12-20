@@ -21,7 +21,7 @@ Owner decisions after batch 2; Deflex and Hover Bovver 2; The Steam games; The M
 Llamasoft on the Atari, folded in; Attack of the Mutant Camels, Atari 8-bit; Mama Llama: the twin-stick droid;
 Mama Llama: pick a square; Mama Llama: the map's readout; Joystick ports in play; Mama Llama: the devices made clear;
 Mama Llama: the map's clock and penalties; Mama Llama: the droid's input made analog; Mama Llama: a real pause;
-Mama Llama: the wave hints; Return of the Mutant Camels: its cover; The owner's downloads of 2026-12-13;
+Mama Llama: the wave hints; Return of the Mutant Camels: its cover; The downloads of 2026-12-13;
 Native versions of the 2026-12-13 games; The catalogue; The list view; Favourites and shelves; The grid view;
 The mosaic and its icons; The filter and sort; The Gridrunner Collection folded in; The Retro Gamer 12 coverdisc;
 The coverdisc's early games, native; Three tiles merged, three games added; Superdeflex: the pad and the intro;
@@ -628,7 +628,7 @@ off holds $118D at $FF each frame once the player is in memory ($64FD = LDA $118
 to the game (M works with music on). Measured (RMS): native title 4230 -> 4, a wave 2667 -> 144 (the effects); VICE
 title silent from its 2nd second (a little music gets out as it starts), effects in the waves.
 
-## New C64 images (owner 2026-12-10): Sheep in Space, Metagalactic Llamas
+## New C64 images (2026-12-10): Sheep in Space, Metagalactic Llamas
 - The owner's downloads, copied to quarantine\ and read there (never run from Downloads):
   - SHEEPINS_06760_02.zip (GameBase): SHEEPINS.T64, one 25216-byte crunched program - Airwolf Team's crack, its
     intro ("AIRWOLF TEAM PROUDLY PRESENTS SHEEP IN SPACE +3") then a trainer menu ("HIPPY TRAINER ACTIVATED"); 3
@@ -1469,7 +1469,7 @@ lwin::FindProcess skips our own process), Project-I (I, Robot); Moose Life unkno
   (its "ST Programs" badge) - the same painting as the C64 tape's. art/scans8/romc_st_front.jpg (not in git);
   tools/make_covers.py "romc" (fit) -> art/panels/romc.png. Checked in the launcher (panel 12).
 
-## The owner's downloads of 2026-12-13 (quarantine\new2026-12-13\, checked in VICE / atari800)
+## The downloads of 2026-12-13 (quarantine\new2026-12-13\, checked in VICE / atari800)
 - Booted with temporary retro8 entries (removed again), headless shots at a few frames each.
 - rmc2-st.zip: "Revenge 2/AUT_008.MSA" = LSD / WAS (Not Was) Compacted Disk No. 8, a crack compilation (Breakout,
   Gold Runner, Major Joy, Q-Ball, Backlash, Ninja Mission ...). Its REVENGE2.WAS (43991 bytes, WAS-packed) is listed

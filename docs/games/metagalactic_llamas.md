@@ -83,8 +83,8 @@ Both: Esc opens our menu, F11 switches full screen.
 ## Sources
 - src/catalogue.cpp (years, sources), src/games8.cpp (versions, files, pace), src/launcher.cpp (the tile)
 - src/retro8_main.cpp (StartKey, CurrentScreenPad, MllNameStick: the controls)
-- NOTES.md: "New C64 images", "Native Metagalactic Llamas (C64)", "The owner's downloads of 2026-12-13", "Native
-  versions of the 2026-12-13 games", "The Retro Gamer 12 coverdisc"
+- NOTES.md: "New C64 images", "Native Metagalactic Llamas (C64)", "The downloads of 2026-12-13", "Native versions of
+  the 2026-12-13 games", "The Retro Gamer 12 coverdisc"
 - https://everygamegoing.com/larticle/gameplay-vic20-metagalactic-llamas-battle-at-the-edge-of-time/4345
   (Personal Computer News 55, 31 March 1984: how it plays)
 - https://github.com/mwenge/llamaSource ("An extremely compact game")

@@ -27,9 +27,8 @@ BLAST" and offers a number of players, a difficulty and a bullet power.
 
 Reviews of the day, as quoted on Wikipedia, were warm: Commodore User called it "skilfully-designed"; Home Computing
 Weekly praised sound and graphics but found it "perhaps a little too difficult!" In 2011 it was chosen for the
-Smithsonian's exhibition "The Art of Video Games". The title was also used in the United States for an unrelated
-game from the Gridrunner series, which the repo's notes identify as Matrix. Revenge of the Mutant Camels followed in
-1984.
+Smithsonian's exhibition "The Art of Video Games". The title was also used in the United States for an unrelated game
+from the Gridrunner series, Matrix. Revenge of the Mutant Camels followed in 1984.
 
 ## How to play
 - Fly left or right to chase the camels; the radar (Atari) or the landscape tells you where they are.
@@ -62,8 +61,8 @@ Atari 8-bit, on the title:
   kept as the reference and are not offered on the tile.
 
 ## In this collection
-- Commodore 64: the owner's image, the same byte for byte as the original kept with mwenge's commented source.
-  The game reads joystick port 1.
+- Commodore 64: the original, the same byte for byte as the copy kept with mwenge's commented source. The game reads
+  joystick port 1.
 - Atari 8-bit: the original program from mwenge's repository, with no crack text in it.
 - Both run as PAL machines by default, the slower of the two standards: the Atari game scrolls 17 % slower on PAL.
 

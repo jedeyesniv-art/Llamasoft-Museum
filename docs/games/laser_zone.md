@@ -61,12 +61,12 @@ Commodore 64:
   reference and are not offered on the tile.
 
 ## In this collection
-- Both files are the owner's images; the VIC-20 one is the same byte for byte as the copy in Llamasoft's own
-  emulator set of 1996, and the Commodore 64 one is the same game in other packing.
+- The VIC-20 file is the same byte for byte as the copy in Llamasoft's own emulator set of 1996, and the Commodore 64
+  one is the same game in other packing.
 - The Commodore 64 game reads player one on joystick port 1. Before our second-stick support nothing reached port
   2, so co-operative play had a dead gun; the arrow on its title is ours too, drawn in the game's own character set.
 - Video: the VIC-20 runs as an NTSC machine by default and the Commodore 64 as PAL (in each case the slower).
-- No disassembly existed for either version; ours are in disasm/ (not in git).
+- No disassembly existed for either version; the native versions are built on this collection's own.
 
 ## To check
 - The electro bolt: C64-Wiki gives it to the Commodore key. No pad button for it was found in the code read, and

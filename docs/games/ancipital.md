@@ -54,8 +54,8 @@ Cippy is one.
 - **C64 (1984), original** - the same version with Enhanced mode switched off in its menu: the game as it was.
 
 ## In this collection
-- The file is the single program from mwenge's disassembly project. The owner's own disk image - and the one in
-  Llamasoft's 1996 emulator set - is a compilation disk with other publishers' games on it, so it is not used.
+- The file is the single program from mwenge's disassembly project. The other copies known, the one in Llamasoft's
+  1996 emulator set among them, are on a compilation disk with other publishers' games, so they are not used.
 - The zoomed picture keeps a margin of 8 pixels all round: the game draws its score on the screen's very first line,
   and the CRT effect's curved corners cut into it.
 - The tune can be switched off from our menu; the sound effects stay.

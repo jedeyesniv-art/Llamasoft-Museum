@@ -60,12 +60,11 @@ have tiles in this collection.
   offered on the tile.
 
 ## In this collection
-- The three versions came with the Gridrunner Collection, folded into this one on 2026-12-14; its notes
-  (docs/gridrunner) explain the machinery.
-- The VIC-20 version is the HES cartridge (title: "BY JEFF MINTER! (C) 1982 H.E.S."), the owner's choice over
-  Minter's tape original because it starts at once. It is the tape program rebuilt for a cartridge, 94 % identical,
-  with its own title and a dozen small patches. The cartridge is an American (NTSC) release; one screen position is
-  corrected when it is run as a PAL machine.
+- The three versions came with the Gridrunner Collection, folded into this one in December 2026.
+- The VIC-20 version is the HES cartridge (title: "BY JEFF MINTER! (C) 1982 H.E.S."), chosen over Minter's tape
+  original because it starts at once. It is the tape program rebuilt for a cartridge, 94 % identical, with its own
+  title and a dozen small patches. The cartridge is an American (NTSC) release; one screen position is corrected when
+  it is run as a PAL machine.
 - The Commodore 64 version runs as a PAL machine and the VIC-20 as NTSC: in each case the slower of the two.
 - A fix in our Commodore 64: the original could freeze in its own pause when the joystick, which shares lines with
   the keyboard on that machine, was read mid-change as the P key. Our machine no longer lets that happen.

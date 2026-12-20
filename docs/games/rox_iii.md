@@ -87,12 +87,12 @@ Rox 64 (Commodore 64):
 - Keyboard: the keys listed are the games' own (retro8 passes the PC keyboard to the machine).
 
 ## Sources
-- src/catalogue.cpp (Rox III 1982: Wikipedia; Rox 64 1983: gamescrobbler.com; one tile, owner 2026-12-15)
+- src/catalogue.cpp (Rox III 1982: Wikipedia; Rox 64 1983: gamescrobbler.com; one tile, 2026-12-15)
 - src/games8.cpp (both files; TileOf; NtscBugFixes; BugFixes "rox_64"; BootSkipLine; SceneSkipLines)
 - src/retro8_main.cpp (CurrentScreenPad "rox_iii" and "rox_64", StartKey)
 - disasm/rox_iii_vic20.bas, disasm/rox_64_c64.bas (the games' listings: Rox 64's title text, quoted above)
-- NOTES.md ("The owner's downloads of 2026-12-13", "Native versions of the 2026-12-13 games", "The Retro Gamer 12
-  coverdisc", "The coverdisc's early games, native", "The catalogue")
+- NOTES.md ("The downloads of 2026-12-13", "Native versions of the 2026-12-13 games", "The Retro Gamer 12 coverdisc",
+  "The coverdisc's early games, native", "The catalogue")
 - https://en.wikipedia.org/wiki/Jeff_Minter (Rox III, VIC-20 / ZX Spectrum, 1982; Rox 64, C64, 1983)
 - https://en.wikipedia.org/wiki/Llamasoft:_The_Jeff_Minter_Story (Rox 64 and the Spectrum Rox III in it)
 - https://dadgum.com/halcyon/BOOK/MINTER.HTM (Halcyon Days: interview with Jeff Minter)

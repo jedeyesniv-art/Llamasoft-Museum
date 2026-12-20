@@ -19,10 +19,10 @@ developed and published by Llamasoft. It is a tube shooter in the line of Tempes
 enemies climbing the lanes, power-ups, a jump, warp bonus rounds. It has a 100-level campaign and a pure score
 mode, and a soundtrack of dance music. Reviews were good; Edge wrote that it might be Minter's best game.
 
-Versions for other machines were planned. Atari, the owner of Tempest, objected to the game's likeness to Tempest
-2000, and on 18 March 2015 Jeff Minter said publicly that Atari had sent legal threats and cease and desist
-letters. The other versions were not released; the Vita game stayed on sale. Llamasoft later made Tempest 4000 for
-Atari, in the same style of play.
+Versions for other machines were planned. Atari, which owns Tempest, objected to the game's likeness to Tempest 2000,
+and on 18 March 2015 Jeff Minter said publicly that Atari had sent legal threats and cease and desist letters. The
+other versions were not released; the Vita game stayed on sale. Llamasoft later made Tempest 4000 for Atari, in the
+same style of play.
 
 One piece of the PC version did get out. In January 2015 Llamasoft released a free VR demo of TxK for the Oculus
 Rift DK2. The demo turned out to hold the full game; opened up, with a launcher that runs it on an ordinary monitor

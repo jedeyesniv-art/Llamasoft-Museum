@@ -54,7 +54,7 @@ title, rounds, levels and a skill setting; inside Batalyx the same game is sub-g
 - The file is "Syncro Demo 2" (3601 bytes) from Llamasoft's 1996 emulator set, as carried on the cover disc of Retro
   Gamer issue 12 (2004).
 - Its prompt line is rewritten to name the pad's buttons: "START/F1:GO  Y/F7:SKILL".
-- In the launcher it is tagged DEMO and placed before Batalyx, as that game's preview (the owner's ordering).
+- In the launcher it is tagged DEMO and placed before Batalyx, as that game's preview.
 - Batalyx's own Syncro II has two additions that this program does not: the strobe on a halted sphere softened to a
   glow, and gliding spheres.
 

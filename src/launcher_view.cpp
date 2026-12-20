@@ -5,6 +5,7 @@
 // The look before (neon on black, the pixel font, each game's moving background, the Strip of covers) is in git
 // history up to 2026-12-19.
 #include "launcher_view.h"
+#include "settings.h"
 #include "collection.h"
 
 #include "pads.h"
@@ -565,33 +566,84 @@ void ListBody(int sel, float dt, const std::string& message) {
     Text(Sentence(e.status), ix, ty, 22 * u, kWarn, sans::Medium);
     ty += 34 * u;
   }
-  // the notes (history, a manual's text) under the facts and the cover: paragraphs wrapped; "\x01" a heading,
-  // "\x02" a line kept as it is. The right stick scrolls them.
+  // the notes (the game's own text, history, a manual's text) under the facts and the cover: paragraphs wrapped;
+  // "\x01" a heading, "\x06" a small heading, "\x03" a bullet, "\x02" a line kept as it is; "\x04" first: only while
+  // a pad is connected, "\x05": only while none is (games_text.h). {A}-style tokens drawn as the pad's buttons. The
+  // right stick scrolls them.
   const float notes_top = std::max(ty, cy + ch) + 28 * u, notes_bottom = py + ph - pad - e.help.size() * 26 * u;
   if (!e.notes.empty() && notes_bottom - notes_top > 60 * u) {
-    const float ns = 20 * u, lh = 30 * u, nx = cx, nw = pw - 2 * pad - 20 * u;
-    struct Line { std::string text; int kind; };
-    std::vector<Line> lines;
+    const float ns = 20 * u, lh = 30 * u, nx = cx, nw = pw - 2 * pad - 20 * u, bi = 22 * u;
+    const double as = settings::Num("test_notes_pad", -1);   // (tests: --set=test_notes_pad=1 / 0)
+    const bool have_pad = as >= 0 ? as > 0 : SDL_HasGamepad();
+    // what is shown: the pad's lines or the keyboard's; a small heading with nothing left under it goes too
+    std::vector<std::string> shown;
     for (const std::string& raw : e.notes) {
-      if (!raw.empty() && raw[0] == '\x01') {
-        lines.push_back({Nice(raw.substr(1)), 1});
-      } else if (!raw.empty() && raw[0] == '\x02') {
-        lines.push_back({raw.substr(1), 0});
+      if (!raw.empty() && raw[0] == '\x04') { if (have_pad) shown.push_back(raw.substr(1)); continue; }
+      if (!raw.empty() && raw[0] == '\x05') { if (!have_pad) shown.push_back(raw.substr(1)); continue; }
+      shown.push_back(raw);
+    }
+    for (size_t i = 0; i < shown.size();) {
+      const bool small = !shown[i].empty() && shown[i][0] == '\x06';
+      const bool empty_after = i + 1 == shown.size() || (!shown[i + 1].empty() && (shown[i + 1][0] == '\x06' ||
+                                                                                 shown[i + 1][0] == '\x01'));
+      if (small && empty_after) shown.erase(shown.begin() + i);
+      else ++i;
+    }
+    auto wrap = [&](const std::string& t, float width) {   // as sans::Wrap, the pad's buttons measured as drawn
+      if (t.find('{') == std::string::npos) return sans::Wrap(t, ns, width);
+      std::vector<std::string> out;
+      std::string cur;
+      for (size_t i = 0; i <= t.size();) {
+        const size_t sp = t.find(' ', i);
+        const std::string word = t.substr(i, sp == std::string::npos ? std::string::npos : sp - i);
+        const std::string next = cur.empty() ? word : cur + " " + word;
+        if (!cur.empty() && sans::RichWidth(next, ns, sans::Regular) > width) out.push_back(cur), cur = word;
+        else cur = next;
+        if (sp == std::string::npos) break;
+        i = sp + 1;
+      }
+      if (!cur.empty()) out.push_back(cur);
+      return out;
+    };
+    struct Line { std::string text; int kind; float x; bool dot; float h; };   // kind: 0 text, 1 heading, 2 small
+    std::vector<Line> lines;
+    auto gap = [&](float hh) { if (!lines.empty() && lines.back().kind != 3) lines.push_back({"", 3, 0, false, hh}); };
+    for (size_t k = 0; k < shown.size(); ++k) {
+      const std::string& raw = shown[k];
+      const char m = raw.empty() ? 0 : raw[0];
+      if (m == '\x01') {
+        gap(lh * 0.5f);
+        lines.push_back({Nice(raw.substr(1)), 1, nx, false, lh * 1.15f});
+      } else if (m == '\x06') {
+        lines.push_back({raw.substr(1), 2, nx, false, lh});
+      } else if (m == '\x02') {
+        lines.push_back({raw.substr(1), 0, nx, false, lh});
+      } else if (m == '\x03') {
+        bool first = true;
+        for (const std::string& l : wrap(raw.substr(1), nw - bi)) lines.push_back({l, 0, nx + bi, first, lh}), first = false;
+        if (k + 1 == shown.size() || shown[k + 1].empty() || shown[k + 1][0] != '\x03') gap(lh * 0.5f);
       } else {
-        for (const std::string& l : sans::Wrap(raw, ns, nw)) lines.push_back({l, 0});
-        lines.push_back({"", 0});
+        for (const std::string& l : wrap(raw, nw)) lines.push_back({l, 0, nx, false, lh});
+        gap(lh * 0.5f);
       }
     }
+    float total = 0;
+    for (const Line& l : lines) total += l.h;
     const float nview = notes_bottom - notes_top;
-    const float most = std::max(0.f, lines.size() * lh - nview);
+    const float most = std::max(0.f, total - nview);
     g_notes_scroll = std::clamp(g_notes_scroll, 0.f, most / lh);
     const SDL_Rect nclip{int(nx), int(notes_top), int(nw + 20 * u), int(nview)};
     SDL_SetRenderClipRect(g_ren, &nclip);
     float ny = notes_top - g_notes_scroll * lh;
     for (const Line& l : lines) {
-      if (ny > notes_top - lh && ny < notes_bottom && !l.text.empty())
-        Text(l.text, nx, ny, ns, l.kind == 1 ? kInk : kSoft, l.kind == 1 ? sans::Bold : sans::Regular);
-      ny += lh;
+      if (ny > notes_top - l.h && ny < notes_bottom && !l.text.empty()) {
+        const sans::Weight wt = l.kind == 1 ? sans::Bold : l.kind == 2 ? sans::SemiBold : sans::Regular;
+        const Col ink = l.kind ? kInk : kSoft;
+        if (l.dot) Text("\xe2\x80\xa2", nx + 4 * u, ny, ns, kDim);
+        if (l.text.find('{') != std::string::npos) sans::Rich(g_ren, l.text, l.x, ny, ns, ink, kDark, 1, -1, wt);
+        else Text(l.text, l.x, ny, ns, ink, wt);
+      }
+      ny += l.h;
     }
     SDL_SetRenderClipRect(g_ren, nullptr);
     if (most > 0) {   // a thin bar: where in the notes

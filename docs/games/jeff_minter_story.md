@@ -51,8 +51,7 @@ the documentary presents them. Attack of the Mutant Camels '89, the Konix game, 
   it is not described by the page read.
 - "Current consoles": Wikipedia lists Switch, PS4, PS5, Xbox One and Xbox Series X/S. Atari is listed there as
   co-publisher from 2026.
-- The last paragraph of About ("where this collection is of most use") is the writer's framing, for the owner to
-  keep or cut.
+- The last paragraph of About ("where this collection is of most use") is the writer's framing: keep or cut.
 - The year order "as IGN's" list in NOTES.md: the sentence here says the documentary's order; check the note's
   exact meaning.
 
