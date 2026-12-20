@@ -181,6 +181,51 @@ DualSense, master volume, the smoke run and the shared kit. NOTES.md has a secti
 THE NAME (owner 2026-12-17): THE LLAMASOFT MUSEUM - the launcher is its Collection, the 3D walk its museum; two
 editions ship (the Collection alone; the Collection + the museum). Pad feel: good unless the owner says otherwise.
 
+### THE LAUNCHER'S OVERHAUL (owner 2026-12-19; branch launcher-overhaul, off museum-overhaul)
+"The main thrust of this release": the Collection as the museum's guide, a master codex - clean, readable, quick,
+restrained ("like a Nintendo product"); the neon and the rainbow go. The owner's answers (NOTES.md "The launcher's
+overhaul" has them in full):
+- LOOK: the Steam key art's rust red everywhere, cream text, scanlines on the red areas only; black / dark grey for
+  bars, panels, the selection. A clean sans throughout (Inter, as the museum's signs). Still and quiet: no moving
+  background, no glow, short crisp moves. A colourway per AREA (red = the games; others for the library, settings /
+  menus, More Llamasoft, the museum's door). Header: the llama mark + "The Llamasoft Museum", "Collection" beneath;
+  the museum's door a fixed button there (absent in the Collection-only edition). Covers kept, new frames. The old
+  look is removed, not kept as a setting.
+- VIEWS: Mosaic (the first start's), Grid, List. The Strip is gone.
+- A CODEX PAGE per game on a button: description, controls, versions (each startable), a screenshot or two, a
+  facts box, a Documents line (what we hold; not openable yet). A still starts the game from the views.
+- REACH: the launcher's menus, our shared in-game menu (src/menu), and the Tempest / Lightsynth menus through a
+  "museum" theme added in their originals (their own sessions) and passed by this launcher only.
+- TEXT: docs/games/<tile id>.md for all 72 tiles (games, synths, Steam tiles, links): a one-line summary, a plaque
+  paragraph for the museum, 2-3 paragraphs, versions inside, OUR pad + keyboard controls only, sources listed,
+  unsure facts marked. Plain curator's voice, British spelling. A script joins them into one document to read.
+- DOCUMENTS: manuals / inlays / instruction sheets and Llamasoft's own writing, from the known archives, through
+  quarantine\, into Documents\ (not in git) with a table (what, where from, whose, ship yes / no / ask). Nothing
+  ships until the owner has gone through the table. The library (launcher + museum) is later.
+- HOW: mock-up pictures first (4K and 1280x800: Mosaic, Grid, List, a codex page, a menu), code after the owner's
+  marks. Subagents allowed for the text and the document hunt (every file checked before the owner sees it).
+- ORDER: 1 the small things - DONE 2026-12-19, for the owner to try (looping in every view, touch / mouse on
+  games, shelves and the hint row, opening on the last game started, the Strip removed, Mosaic the default);
+  2 mock-ups - FIRST SET MADE 2026-12-19, FOR THE OWNER TO MARK UP (python -I tools/launcher_mockup.py ->
+  logs\launcher_mockup: mosaic / grid / list / codex / menu at 4K, 1080 and the Deck, colourways.png) - AGREED
+  2026-12-19 ("largely very good indeed"; the header the shelves' darker red, one colour to the top; black kept at
+  the bottom; the museum's door on R3 and About on a stick click are fine); 3 the restyle - STARTED 2026-12-19, FOR
+  THE OWNER TO LOOK AT: the three views, the prompts, the credits page and the starting screen (src/launcher_view.cpp,
+  rewritten), and the shared menu (src/menu.cpp -> the launcher's menus and every game of ours that uses the kit;
+  llamatron's blmenu remade). The text kit: src/sansfont (Inter built in, stb_truetype; tools/sans_font.py makes the
+  data). STILL IN THE OLD LOOK: D2K's own menu copy, llamatron's lsmenu, the Tempest / Lightsynth menus (the theme,
+  in their originals), touchHLE's menu, pixfont users inside games (toasts, CRT menus). NOT BUILT YET: the codex
+  page (About on a stick click), the colourways beyond the museum's door, the exe icon / start-up screen.
+  The text (docs/games, format in its README.md): first draft of all 76 written 2026-12-19, partly checked. The
+  documents (quarantine\documents\INDEX.tsv + REPORT.md): one agent, still running.
+- THE OWNER'S CALLS ON THE TEXT (2026-12-19): the codex page shows PAD controls when a pad is connected and KEYBOARD
+  controls when none is (the files keep both); Defender II's publisher is ARC; GoatUp 2's level editor - leave it;
+  Frogacuda is credited ONCE, on the Credits page with his GitHub link (T2K, T3K, TxK PC, Gridrunner++) - Jeff has
+  the primary credit everywhere, the rest in the notes (a file's Versions / In this collection), not in summaries,
+  plaques or by-lines.
+- TO CHECK LATER (pad buttons the text's drafting found possibly missing): Laser Zone's electro bolt, Gridrunner's
+  title-screen level select, Hellgate's player count (F3).
+
 ### Next
 1. Packaging (NOTES.md "Packaging"). Done 2026-12-17: the name in the programs (src/collection.h:
    LlamasoftMuseum.exe), the art (tools/steam_art.py: our llama on dark orange with scanlines - Steam tiles, flag,

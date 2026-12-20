@@ -59,9 +59,8 @@ much of this story in Jeff's own words. Every one of them is here, playable or o
 ### Tempest
 - Tempest (1981) is Dave Theurer's, at Atari. Tempest 2000, Tempest 3000, Space Giraffe, TxK and Tempest 4000 are Jeff
   Minter's / Llamasoft's. None of them is included: you bring your own.
-- Tempest 2000's native port and Tempest 3000's native reconstruction: Frogacuda.
-- TxK's 2015 PC beta: found, opened up to the full game and made to run in 2D and VR by Frogacuda, who gave it to the
-  project. The demo itself is Jeff Minter's / Llamasoft's, 2015.
+- TxK's 2015 PC beta is Jeff Minter's / Llamasoft's VR demo of that year, opened up to the full game: the one Tempest
+  game file included.
 
 ### The Minotaur Project
 - The nine iPhone and iPad games (2011-2013) are Llamasoft's, run from their original app files by touchHLE.
@@ -71,7 +70,7 @@ much of this story in Jeff's own words. Every one of them is here, playable or o
 
 ### PC and Steam
 - Deflex and Hover Bovver 2 (2002): Jeff gives them away free.
-- Gridrunner++ Enhanced Edition: Frogacuda's, with our patches.
+- Gridrunner++ (2002) is Jeff Minter's / Llamasoft's, shown in its Enhanced Edition with our patches.
 - The Steam games run from your own copies: nothing of theirs is included. Our helpers sit beside them while they run.
 
 ### Dates and order
@@ -82,7 +81,8 @@ much of this story in Jeff's own words. Every one of them is here, playable or o
 ## THE PEOPLE
 
 - Jeff Minter (Yak) and Llamasoft: the games, the light synths, the llamas.
-- Frogacuda: the native Tempest 2000 and Tempest 3000, TxK's PC beta, Gridrunner++ Enhanced Edition, OpenMinotaur.
+- Frogacuda (github.com/Frogacuda): the native Tempest 2000 and Tempest 3000, the work that opened up TxK's PC beta
+  and gave it to this project, and Gridrunner++ Enhanced Edition.
 - mwenge: the Llamasoft Source Code Project - commented disassemblies of the 8-bit games and the rebuilt VLM.
 - MoparStephen: VLM2-Nuon.
 - James "Piku" Grimwood and Parasite of LSD: the manuals they typed in.
@@ -102,8 +102,9 @@ Each machine here runs either the game's own code on our own small machine (the 
 - Vita3K (GPL 2): TxK on the PlayStation Vita.
 - Nuance (NuanceResurrection): the NUON, under its own licence.
 - touchHLE by hikari_no_yume and its contributors (MPL 2.0), with dynarmic: the iPhone and iPad games.
-- miniaudio, miniz, zlib, libsndfile (LGPL 2.1), stb_vorbis and stb_image, Project Nayuki's QR Code generator, the
-  ReXGlue SDK, the libretro API.
+- miniaudio, miniz, zlib, libsndfile (LGPL 2.1), stb_vorbis, stb_image and stb_truetype, Project Nayuki's QR Code
+  generator, the ReXGlue SDK, the libretro API.
+- Inter, the typeface, by Rasmus Andersson and its contributors (SIL Open Font License 1.1).
 - Valve's OpenVR header (BSD 3-clause): the museum as the headset of a VR game.
 - The museum's Atari 1040 STe: our low-poly model, shaped and coloured from comPVter's 3D scan "Atari 1040 STe"
   (sketchfab.com/comPVter), Creative Commons Attribution 4.0.

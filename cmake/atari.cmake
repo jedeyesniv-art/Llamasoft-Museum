@@ -69,6 +69,7 @@ add_executable(llamatron WIN32
   src/atari/settings_menu.cpp
   src/atari/lsmenu.cpp
   src/atari/blmenu.cpp
+  src/sansfont.cpp src/sansfont_data.cpp   # (blmenu's text: the shared kit's clean sans)
   src/pixfont.cpp
   src/atari/steam.cpp
   src/atari/external.cpp

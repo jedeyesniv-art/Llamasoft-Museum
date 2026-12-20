@@ -2410,3 +2410,85 @@ everything comes from")
 - Open: the release's licences\ (THIRD-PARTY-NOTICES.txt is still the Gridrunner Collection's: Fuse, Virtual Jaguar,
   Vita3K, Godot, the folds' parts to add); github_art.py / more_art.py still Gridrunner's; the museum's export (its
   repo paths - Cippy, the artwork - packed).
+
+## The launcher's overhaul (owner 2026-12-19; PLAN.md has the summary)
+- THE BRIEF: base the look on the Steam key art (tools/steam_art.py: the minimalist sprite llama, rust red, scanlines);
+  red / white the default, other colourways for sections, black or dark grey to break areas up; "a guide for the
+  Museum, a sort of master codex"; "clean, readable, quick to navigate"; "lose the neon and rainbow theme and go for
+  something more timeless and restrained, like a Nintendo product"; keep the icons, the Steam-like grid and the
+  directory listing, lose the wide view (= the Strip of covers).
+- THE ANSWERS (28 questions, the recommended option unless said): background rust red everywhere; clean sans
+  throughout; scanlines on the red areas only; colourways mark areas of the launcher; first view Mosaic; game text on
+  a page per game on a button; the look reaches the launcher's menus + the in-game menu of our games + Tempest /
+  Lightsynth menus (as a theme the launcher passes, made in their originals); still and quiet; tap selects, tap again
+  starts; touch on icons, shelves, footer buttons (menus stay pad / keys); all views loop both ways; reopens on the
+  same shelf, game and version last STARTED; text = one Markdown file per tile, a short line + a few paragraphs,
+  versions inside, OUR PAD AND KEYBOARD ONLY for controls (not the original machine's), plain curator with sources;
+  every tile gets text; documents = manuals / inlays / instruction sheets + Llamasoft's own writing (NOT box art /
+  adverts, NOT magazine press), from the known archives, gathered now and decided per document later; the library
+  only gets its place; codex page = versions each startable + a screenshot or two + a facts box (NOT the game's
+  settings); covers kept in new frames; old look removed; title = llama mark + "The Llamasoft Museum"; the
+  museum's door a fixed header button; the museum's plaques from the short line, wired in later; mock-ups first;
+  subagents yes for text and documents; order QoL, look, text on a new branch.
+- THE SMALL THINGS (2026-12-19, src/launcher.cpp + launcher_view.*):
+  - The Strip view removed (enum, StripBody, the settings' choice); a saved view = strip shows the Mosaic. Default
+    view mosaic (was grid).
+  - Looping: a fresh press at an edge goes round - Mosaic / Grid: Left at the first game = the last, Right at the
+    last = the first, Up in the top row = the foot of that column (the last game if the last row is short there), Down
+    in the last row = the top of its column; List: Up at the first = the last and back. A HELD direction stops at
+    the edge (no spinning round).
+  - Opens on the game started last: setting last_game (saved in go()); the shelf, filter and version were kept
+    already. No last_game (a first start), or it is not on the shelf shown: game 1. Was: Laser Zone, from the
+    Gridrunner Collection's launcher - also after every shelf change, now the shelf's first game.
+  - Touch / mouse: SDL gives a touch as the mouse. lview records what each Draw put where (AddHit: games in all
+    three views, the shelf names, LB / RB beside them, the hint row's parts - HintRow, one function for the three
+    views now); lview::HitAt. A tap (press and release on the same thing, no drag) on a game selects it, on the
+    selected game starts it; a shelf name goes to that shelf; hint parts do what their button does. A drag of a
+    row's height / the wheel moves the selection a row (the views follow the selection: no free scroll yet). The
+    mouse pointer shows when a real mouse moves and hides at a key / pad press. Menus, the filter and the credits
+    are not touched by it. NOT TRIED: a real finger on the Deck, a real mouse by hand.
+  - Tests: llamasoft.exe --userdata=DIR (new: the launcher's own settings and logs there; before, every scripted run
+    wrote build\userdata) and --script=<frame>:<what>,... (keys up / down / left / right / a / x / lb / rb / v, taps
+    game<N> / shelf<N> / hint<N>; prints "state: sel N id ... shelf ... view ..."). Checked: Mosaic up 0 -> 60,
+    left 0 -> 71 -> right 0, Grid up 0 -> 66, List up 0 -> 71 -> down 0, taps on game 5 / 7, shelf 3, the view and
+    shelf hints, last_game = traxx -> sel 12, view = strip -> Mosaic. Smoke: the launcher's pictures approved again
+    (they were from before the rename, on Laser Zone); the strip check and its pictures removed.
+- THE TEXT, FIRST DRAFT (2026-12-19): docs/games/<tile id>.md for all 76 tiles (72 + the four links), by six
+  drafting agents (8-bit A / B, Atari + PC, light synths, Tempest + Steam, Minotaur), format docs/games/README.md.
+  tools/games_text.py: check (headings, Summary <= 110, Plaque 40-60 words, pad tokens, files vs the tile list),
+  join (docs/games/ALL.md, ~69,000 words, in tile order), tocheck (docs/games/TO-CHECK.md: 407 points).
+  CHECKED BY ME: the format (all 76 pass), every tile has a file, and against the code - the 8-bit default buttons
+  (retro8 InstallControls: A / B / X / RB / RT fire, Start the start key), Andes Attack ST's thrust (remap.cpp: A /
+  LT), and five Controls sections read through. CORRECTED: the second 8-bit batch's "original" versions said "in the
+  VICE emulator" - the tile offers only the native version (launcher.cpp erases an emulated version with a native
+  twin); "original" = Enhanced off. NOT CHECKED line by line: the other 70 Controls sections, the history.
+  FOUND BY THE AGENTS: (1) the 8-bit games' keyboard is the machine's own (retro8: only Esc and F11 are ours), so
+  "our keyboard" has nothing to describe there - the pages say a pad is needed, or give the machine's keys for the
+  keyboard-only BASIC games (owner to decide the wording); (2) Jeff Minter's History of Llamasoft could not be
+  fetched by any agent (llamasoft.co.uk timed out, archive.org copies not fetchable): the history rests on
+  Wikipedia, C64-Wiki, Atarimania, the manuals we hold - no Minter quotation from the web anywhere; (3) catalogue
+  years that disagree with outside sources: Andes Attack ST 1988 / 1989, Super Gridrunner ST 1989 / 1991, RMC ST
+  1991 / 1992, Llamazap 1993 / 1995, Deflex + HB2 2002 (exe built April 2002) / 2000 (CLAUDE.md), Matrix VIC-20 and
+  Gridrunner Atari 8-bit 1983 / 1982, the VLM 1995 / 1994, Syncro 1985 / 1984?; (4) possibly no pad button for
+  Laser Zone's electro bolt, Gridrunner's title level select, Hellgate's F3 (players) - to look at in the games;
+  (5) owner's calls: a text for More Minotaur Project at all (its maker did not want it publicised), GoatUp 2's
+  level editor (untested, expected to fail: say so or hide it), Defender II's publisher (launcher "ARCADIA", ST News
+  "ARC"), whether VirtualLightMachine.jag is bring-your-own.
+
+### The restyle, first pass (2026-12-19)
+- The mock-ups agreed (the header the shelves' darker red to the top; black at the bottom; the museum's door on R3).
+- src/sansfont (shared kit): Inter built into the program (tools/sans_font.py -> src/sansfont_data.cpp, four weights
+  cut to Latin + a few symbols, ~40 KB each; needs fontTools), read by stb_truetype (src/stb_truetype.h, copied from
+  touchHLE's vendor folder), one small texture per glyph and size. Rich() draws {A} / {LB} as pills; Titled() turns
+  the old look's capitals ("ATTACK OF THE MUTANT CAMELS") into written words - the launcher's and the menus' strings
+  are still stored in capitals. No pads dependency (SetSay), so llamatron's blmenu can use it.
+- src/launcher_view.cpp rewritten (the old one is in git up to this date): Field() = the red with scanlines, the
+  header + shelves in the darker red, a black band with the game in focus and the hints; the three views, the
+  prompt, the credits page, the starting screen. SetMotion and the per-game accent no longer do anything.
+- src/menu.cpp's Draw rewritten in the same look (SetAccent kept, ignored); tools/atari/make_blmenu.py and
+  cmake/atari.cmake follow (llamatron builds sansfont). Seen: the launcher's menu and filter, retro8's menu.
+  NOT looked at yet: llamatron's and sgr's menus, the Deck's 1280x800, a PlayStation pad's glyphs.
+- Tests: tap / loop script as before (same results); smoke run 102 passed headless; the launcher's five window
+  pictures CHANGED as intended and NOT yet re-approved (the owner has not seen the look).
+- Documents: the agent finished - quarantine\documents\INDEX.tsv (289 rows; 232 files, 133 MB; hashes checked
+  against the files: no mismatch) + REPORT.md. For the owner to go through.

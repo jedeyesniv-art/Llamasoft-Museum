@@ -265,7 +265,7 @@ def make_checks(versions):
                                   ud('t3k'), '--winshot=3700:' + pic], [('win3700', pic)],
                    expect=('Native selected level',), min_lit=0.08, exact=False, window=True))
     # The launcher itself, in each view
-    for view in ('grid', 'mosaic', 'list', 'strip'):
+    for view in ('grid', 'mosaic', 'list'):
         pic = o('shots', f'launcher_{view}@90.bmp')
         c.append(Check('launcher/' + view, None, [os.path.join(B, 'llamasoft.exe'), '--set=view=' + view,
                                                   '--set=fullscreen=0', '--shot=' + pic], [('90', pic)],

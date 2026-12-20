@@ -1,8 +1,9 @@
 // menu.cpp - see menu.h. A panel sliding in from the left (half the window or more), drawn in the launcher's look
-// (the glowing pixel font, pixfont.h); sections fold (chevrons), all folded at start.
+// (the clean sans, sansfont.h); sections fold (+ / -), all folded at start.
 #include "menu.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -10,7 +11,7 @@
 
 #include "controls.h"
 #include "pads.h"
-#include "pixfont.h"
+#include "sansfont.h"
 #include "settings.h"
 
 namespace menu {
@@ -433,27 +434,29 @@ std::vector<std::string> Wrap(const std::string& text, int cols) {
   return out;
 }
 
-// The look (2026-11-17, the launcher's): the glowing 5x7 pixel font (pixfont), a dark panel with the game's launcher
-// colour (SetAccent) for its edge, title, section names, values and the selection. Sizes in font units u.
+// The look (owner 2026-12-19, the launcher's new look - the Steam key art's): a near-black panel, warm white text in
+// the clean sans (sansfont), the selection a warm white bar with rust red text; square, still, no glow. The game's
+// colour (SetAccent) is no longer shown: one look in every game. Sizes in units of a 1080-line screen.
 namespace {
-pixfont::Col g_accent{0.35f, 0.6f, 1.f};
+using sans::Col;
+constexpr Col kPanel{24 / 255.f, 20 / 255.f, 18 / 255.f}, kInk{250 / 255.f, 238 / 255.f, 214 / 255.f};
+constexpr Col kSoft{200 / 255.f, 188 / 255.f, 168 / 255.f}, kRust{170 / 255.f, 70 / 255.f, 20 / 255.f};
 bool g_paused_note = true;   // "game paused" next to the subtitle
 
-pixfont::Col Mix(pixfont::Col a, pixfont::Col b, float t) {
-  return {a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t};
-}
-void FillRect(SDL_Renderer* ren, float x, float y, float w, float h, pixfont::Col c, float a) {
+void FillRect(SDL_Renderer* ren, float x, float y, float w, float h, Col c, float a) {
   SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
   SDL_SetRenderDrawColorFloat(ren, c.r, c.g, c.b, a);
-  const SDL_FRect r{x, y, w, h};
+  const SDL_FRect r{std::round(x), std::round(y), std::round(w), std::round(h)};
   SDL_RenderFillRect(ren, &r);
 }
-float Unit(int h) { return std::max(2.f, h / 300.f); }
-// Characters in from the left: sections' items 2, a fold's items 4.
+float Unit(int h) { return std::max(0.5f, h / 1080.f); }
+// Steps in from the left: sections' items 2, a fold's items 4.
 int Indent(const Item& i) { return i.kind == Kind::Header || i.section < 0 ? 0 : i.sub >= 0 ? 4 : 2; }
+// Titles and section names arrive in capitals (the old look's): shown as "Sound", "Game Files".
+std::string Lower(const std::string& s) { return sans::Titled(s); }
 }  // namespace
 
-void SetAccent(float r, float g, float b) { g_accent = {r, g, b}; }
+void SetAccent(float, float, float) {}
 static bool g_right = false;
 void SetRightSide(bool right) { g_right = right; }
 void SetPausedNote(bool on) { g_paused_note = on; }
@@ -470,37 +473,29 @@ void Draw(SDL_Renderer* ren, int w, int h) {
   float shown = g_open ? t : 1 - t;
   shown = 1 - (1 - shown) * (1 - shown);   // ease out
   if (shown <= 0) return;
-  const float secs = float(double(now % 100000000000ull) / 1e9);
 
-  const float u = Unit(h);                    // one font pixel
-  const float cw = 6 * u, lh = 11 * u;        // character advance / line height
-  const float pad = 7 * u;
-  const float pw = std::floor(std::min(float(w), std::max(w * 0.5f, 44 * cw + 2 * pad)));   // panel width
-  const float ox = g_right ? w - pw * shown : -pw * (1 - shown);   // the slide (in from its side)
-  const float x0 = ox + pad;
-  const int cols = std::max(10, int((pw - 2 * pad) / cw));
-  const pixfont::Col white{1, 1, 1}, label_col{0.80f, 0.83f, 0.90f}, dim{0.55f, 0.58f, 0.66f};
-  const pixfont::Col value_col = Mix(g_accent, white, 0.35f);
+  const float u = Unit(h);
+  const float ts = 26 * u, lh = std::round(40 * u), step = 15 * u;   // text size / line height / one indent step
+  const float pad = 40 * u;
+  const float pw = std::floor(std::min(float(w), std::max(w * 0.46f, 880 * u)));   // panel width
+  const float ox = std::round(g_right ? w - pw * shown : -pw * (1 - shown));     // the slide (in from its side)
+  const float x0 = ox + pad, room = pw - 2 * pad;
 
-  // The panel: dark, a faint wash of the accent at the top, a glowing edge.
-  FillRect(ren, ox, 0, pw, float(h), {0.012f, 0.014f, 0.035f}, 0.90f);
-  const float band = pad + 10.5f * u + lh * 1.6f;
-  for (int k = 0; k < 8; ++k)   // the wash, fading downwards
-    FillRect(ren, ox, band * k / 8.f, pw, band / 8.f, g_accent, 0.10f * (1 - k / 8.f));
-  const float edge = g_right ? ox + u * 0.6f : ox + pw - u * 0.6f;   // (the glowing edge: the side facing the screen)
-  pixfont::Glow(ren, edge, 0, edge, float(h), u * 0.5f, g_accent, 0.9f, 6.f);
+  FillRect(ren, 0, 0, float(w), float(h), kPanel, 0.45f * shown);   // the game behind, dimmed
+  FillRect(ren, ox, 0, pw, float(h), kPanel, 0.97f);
 
-  // Title: the game (big) and "settings - game paused" under it; a glowing rule.
+  // Title: the game (big) and "Settings - game paused" under it; a rule.
   const std::string title = pads::Say(g_title);
-  std::string name = title, sub = "SETTINGS";
+  std::string name = title, sub = "Settings";
   if (size_t d = title.find(" - "); d != std::string::npos) name = title.substr(0, d), sub = title.substr(d + 3);
-  float tu = u * 1.5f;
-  if (pixfont::TextWidth(name, tu) > pw - 2 * pad) tu = u;
-  pixfont::Text(ren, name, x0, pad, tu, g_accent, 1.f, -1, 1.3f);
-  const float sub_y = pad + 7 * tu + 3.5f * u;
-  pixfont::Text(ren, g_paused_note ? sub + "  -  game paused" : sub, x0, sub_y, u, dim, 0.9f, -1, 0.f);
-  const float rule_y = sub_y + 7 * u + 5 * u;
-  pixfont::Glow(ren, x0, rule_y, ox + pw - pad, rule_y, u * 0.25f, g_accent, 0.55f, 5.f);
+  name = Lower(name), sub = Lower(sub);
+  float tu = 40 * u;
+  if (sans::Width(name, tu, sans::SemiBold) > room) tu *= room / sans::Width(name, tu, sans::SemiBold);
+  sans::Text(ren, name, x0, pad - 6 * u, tu, kInk, 1.f, -1, sans::SemiBold);
+  const float sub_y = pad + 46 * u;
+  sans::Text(ren, g_paused_note ? sub + "  -  game paused" : sub, x0, sub_y, 22 * u, kSoft, 1.f, -1);
+  const float rule_y = sub_y + 44 * u;
+  FillRect(ren, x0, rule_y, room, std::max(1.f, std::round(2 * u)), kInk, 0.5f);
 
   // Help at the bottom (wrapped), under its own faint rule.
   const Kind sel_kind = items[g_sel].kind;
@@ -513,40 +508,46 @@ void Draw(SDL_Renderer* ren, int w, int h) {
       : sel_kind == Kind::Bind
       ? "{A}, then press a button to bind it to this (pressing a bound one again removes it). {B} / {Back} closes."
       : "Up / Down choose. Left / Right change, or fold / open a section. {A} selects. {B} / {Back} closes.");
-  auto help_lines = Wrap(help, cols);
-  const float help_top = h - pad - float(help_lines.size()) * lh + 2 * u;
+  const float hs = 20 * u, hlh = std::round(30 * u);
+  auto help_lines = sans::Wrap(help, hs, room);
+  const float help_top = h - pad - float(help_lines.size()) * hlh + 6 * u;
   for (size_t k = 0; k < help_lines.size(); ++k)
-    pixfont::Text(ren, help_lines[k], x0, help_top + float(k) * lh, u, dim, 0.8f, -1, 0.f);
-  const float help_rule = help_top - lh * 0.6f;
-  pixfont::Glow(ren, x0, help_rule, ox + pw - pad, help_rule, u * 0.2f, g_accent, 0.25f, 4.f);
-  const float list_top = rule_y + lh * 0.9f, list_bottom = help_rule - lh * 0.5f;
+    sans::Text(ren, help_lines[k], x0, help_top + float(k) * hlh, hs, kSoft, 1.f, -1);
+  const float help_rule = help_top - 20 * u;
+  FillRect(ren, x0, help_rule, room, std::max(1.f, std::round(1 * u)), kInk, 0.25f);
+  const float list_top = rule_y + 24 * u, list_bottom = help_rule - 16 * u;
 
   // Lay out the shown items: label wrapped beside a right-aligned value; a long value gets its own line.
-  struct Row { int item; std::vector<std::string> label; std::string value; bool value_below; int indent; };
+  struct Row { int item; std::vector<std::string> label; std::string value; bool value_below; int indent; bool folds, open; };
   std::vector<Row> rows;
   int sel_line0 = 0, sel_lines = 1, total = 0;
   for (size_t k = 0; k < items.size(); ++k) {
     const Item& it = items[k];
     if (!Shown(it)) continue;
-    Row r{int(k), {}, "", false, 0};
+    Row r{int(k), {}, "", false, 0, false, false};
     bool sel = int(k) == g_sel;
+    const bool head = it.kind == Kind::Header || it.kind == Kind::Sub || Folds(it);
+    const sans::Weight wt = head || sel ? sans::SemiBold : sans::Regular;
     // a label's own leading spaces indent it further (an option that belongs to the one above it)
     const size_t lead = std::min(it.label.find_first_not_of(' '), it.label.size());
-    const std::string text = pads::Say(it.label.substr(lead));   // ({LB} and the like: the pad in use)
+    std::string text = pads::Say(it.label.substr(lead));   // ({LB} and the like: the pad in use)
+    if (head) text = Lower(text);
     const int indent = Indent(it) + int(lead);
     r.indent = indent;
+    const float avail = room - indent * step;
     if (Folds(it)) {
-      r.label = Wrap(std::string(1, g_open_sections[k] ? pixfont::kOpen : pixfont::kFolded) + " " + text,
-                     cols - indent);
+      r.folds = true, r.open = g_open_sections[k];
+      r.label = sans::Wrap(text, ts, avail - 2 * step, wt);
     } else {
       r.value = pads::Say(ValueText(it));
       if (sel && !r.value.empty() && (it.kind == Kind::Choice || it.kind == Kind::Number || IsFullscreenItem(it)))
-        r.value = "< " + r.value + " >";
-      int vcols = int(r.value.size());
-      int lcols = cols - indent - (vcols ? vcols + 2 : 0);
-      if (vcols && int(text.size()) > lcols && lcols < cols / 2) { r.value_below = true; lcols = cols - indent; }
-      r.label = Wrap(text, lcols);
+        r.value = "<  " + r.value + "  >";
+      const float vw = r.value.empty() ? 0 : sans::Width(r.value, ts, sans::Medium) + 2 * step;
+      float lw = avail - vw;
+      if (vw > 0 && sans::Width(text, ts, wt) > lw && lw < avail / 2) { r.value_below = true; lw = avail; }
+      r.label = sans::Wrap(text, ts, lw, wt);
     }
+    if (r.label.empty()) r.label.push_back("");
     int n = int(r.label.size()) + (r.value_below ? 1 : 0);
     if (sel) sel_line0 = total, sel_lines = n;
     total += n;
@@ -558,38 +559,40 @@ void Draw(SDL_Renderer* ren, int w, int h) {
   if (sel_line0 + sel_lines > g_scroll + view_lines) g_scroll = float(sel_line0 + sel_lines - view_lines);
   g_scroll = std::clamp(g_scroll, 0.f, float(std::max(0, total - view_lines)));
 
-  const float text_dy = 2 * u;   // the 7-unit glyphs centred in an 11-unit line
+  const float text_dy = std::round((lh - ts) / 2 - 2 * u);
   float y = list_top - g_scroll * lh;
   for (const Row& r : rows) {
     const Item& it = items[r.item];
     int n = int(r.label.size()) + (r.value_below ? 1 : 0);
     bool sel = r.item == g_sel;
     auto in_view = [&](float ly) { return ly >= list_top - 0.5f && ly + lh <= list_bottom + 0.5f; };
-    if (sel) {   // the selection: a tinted bar with a glowing, gently pulsing marker on its left
+    if (sel) {   // the selection: a warm white bar, its text rust red
       float y0 = std::max(y, list_top), y1 = std::min(y + n * lh, list_bottom);
-      if (y1 > y0) {
-        FillRect(ren, ox + u * 1.5f, y0, pw - u * 4.f, y1 - y0, g_accent, 0.16f);
-        const float pulse = 0.75f + 0.25f * std::sin(secs * 5.f);
-        pixfont::Glow(ren, ox + u * 2.5f, y0 + u, ox + u * 2.5f, y1 - u, u * 0.45f, g_accent, pulse, 5.f);
-      }
+      if (y1 > y0) FillRect(ren, ox + pad - 14 * u, y0, room + 28 * u, y1 - y0, kInk, 1.f);
     }
-    const bool header = it.kind == Kind::Header, sub = it.kind == Kind::Sub;
-    float lx = x0 + r.indent * cw;
-    pixfont::Col lc = header ? g_accent : sel ? white : sub ? Mix(g_accent, label_col, 0.45f) : label_col;
-    float la = header || sel ? 1.f : 0.85f, lg = header ? 0.9f : sub ? 0.4f : sel ? 0.5f : 0.f;
+    const bool header = it.kind == Kind::Header, sub_head = it.kind == Kind::Sub;
+    const bool head = header || sub_head || r.folds;
+    float lx = x0 + r.indent * step;
+    const Col lc = sel ? kRust : head ? kInk : kSoft;
+    const sans::Weight wt = head || sel ? sans::SemiBold : sans::Regular;
+    if (r.folds) {
+      if (in_view(y)) sans::Text(ren, r.open ? "\xe2\x80\x93" : "+", lx + step * 0.6f, y + text_dy, ts, lc, 1.f, 0, sans::SemiBold);
+      lx += 2 * step;
+    }
     for (size_t k = 0; k < r.label.size(); ++k)
-      if (in_view(y + k * lh)) pixfont::Text(ren, r.label[k], lx, y + k * lh + text_dy, u, lc, la, -1, lg);
+      if (in_view(y + k * lh)) sans::Text(ren, r.label[k], lx, y + k * lh + text_dy, ts, lc, 1.f, -1, wt);
     if (!r.value.empty()) {
       float vy = r.value_below ? y + r.label.size() * lh : y;
-      if (in_view(vy))
-        pixfont::Text(ren, r.value, ox + pw - pad, vy + text_dy, u, sel ? g_accent : value_col, 1.f, 1,
-                      sel ? 1.f : 0.35f);
+      if (in_view(vy)) sans::Text(ren, r.value, ox + pw - pad, vy + text_dy, ts, sel ? kRust : kInk, 1.f, 1, sans::Medium);
     }
     y += n * lh;
   }
-  // Scroll hints.
-  if (g_scroll > 0) pixfont::Text(ren, "^", ox + pw - pad, list_top - lh + text_dy, u, g_accent, 1.f, 1, 1.f);
-  if (g_scroll + view_lines < total) pixfont::Text(ren, "v", ox + pw - pad, list_bottom + text_dy - u, u, g_accent, 1.f, 1, 1.f);
+  // Where in the list: a thin bar at the panel's edge.
+  if (total > view_lines) {
+    const float view = view_lines * lh, bh = view * view_lines / total, by = list_top + (view - bh) * g_scroll / (total - view_lines);
+    FillRect(ren, ox + pw - 14 * u, list_top, 5 * u, view, kInk, 0.15f);
+    FillRect(ren, ox + pw - 14 * u, by, 5 * u, bh, kInk, 1.f);
+  }
 }
 
 void Toast(const std::string& text, uint64_t now) {
@@ -599,13 +602,12 @@ void Toast(const std::string& text, uint64_t now) {
 
 void DrawToast(SDL_Renderer* ren, int w, int h, uint64_t now) {
   if (now >= g_toast_until || g_toast.empty()) return;
-  const float u = Unit(h);
-  const float tw = pixfont::TextWidth(g_toast, u);
-  const float bw = tw + 16 * u, bh = 17 * u, bx = (w - bw) / 2, by = h - bh - 12 * u;
-  FillRect(ren, bx, by, bw, bh, {0.012f, 0.014f, 0.035f}, 0.85f);
-  pixfont::Glow(ren, bx, by, bx + bw, by, u * 0.3f, g_accent, 0.6f, 4.f);
-  pixfont::Glow(ren, bx, by + bh, bx + bw, by + bh, u * 0.3f, g_accent, 0.6f, 4.f);
-  pixfont::Text(ren, g_toast, w / 2.f, by + 5 * u, u, g_accent, 1.f, 0, 1.f);
+  const float u = Unit(h), ts = 24 * u;
+  const std::string text = Lower(g_toast);
+  const float tw = sans::Width(text, ts, sans::Medium);
+  const float bw = tw + 56 * u, bh = 56 * u, bx = std::round((w - bw) / 2), by = std::round(h - bh - 200 * u);
+  FillRect(ren, bx, by, bw, bh, kInk, 1.f);
+  sans::Text(ren, text, w / 2.f, by + (bh - ts) / 2 - 2 * u, ts, kRust, 1.f, 0, sans::Medium);
 }
 
 }  // namespace menu
