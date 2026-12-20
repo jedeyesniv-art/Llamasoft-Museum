@@ -460,10 +460,36 @@ floor plan only:
 ## 2. THE WAY IN: 3D LABYRINTH (labyrinth.gd)
 
 ### Now
-- The museum starts inside 3D Labyrinth (retro8, port 47802): the real game's first step at the original's pace, then
-  at the dead end PUSH RIGHT! - the picture fades into the same corner built in 3D under our CRT++ pass
-  (crtpp.gdshader), four steps to a door, A, the hall. Esc / Start skips; --x=nointro in tests; --auto-intro walks it.
-- Open: the turn is a cross-fade; prompts in Godot's font; can't walk back into it.
+- The museum starts inside 3D Labyrinth (retro8, port 47802), its screen a box in the middle of the view: ANY BUTTON
+  steps (any key, pad button, d-pad, stick or trigger; Start / Esc skip), and with each of the four steps to the dead
+  end the box grows until it fills the view's height (the first step drawn at the original's pace). At the dead end any
+  button again: the takeover - the same place built in REAL 3D (owner 2026-12-20: "as close to the original game as
+  possible, just in a real 3d environment"; every texture fixed to its wall) under our CRT++ pass (crtpp.gdshader):
+  the eye where the dead end is the size the game draws it, the lens's middle where the game's view has it (above its
+  line), so the picture cross-fades into ours in place; the black round the game's view opens out to the edges (no
+  zoom), then a quick turn right in place (0.4 s). The game's line (YOU ARE FACING WEST, then NORTH) is drawn in the 3D
+  view (laby_band.gdshader), so it is the corridor's own brown. Three steps (a step each button, held = walking), then
+  the door opens by itself and the walk goes on through it into the hall: the hall's light falls through the doorway
+  onto the corridor's floor, the leaf's shadow sweeping off it (laby_floor.gdshader + laby_light.gdshaderinc).
+- The look (laby_wall.gdshader, laby_art.gd made by tools/museum/laby_art.py from the game's own screens): each wall
+  one look by its place, as the game draws walls facing the viewer and along the corridor - the dead end and the door's
+  wall the game's brick, walls seen only through side openings its finer brick, the corridor's sides brown with white
+  lines at each cell's edge and along the floor and ceiling (never thinner on the view than a pixel of the game's).
+  Bricks world-fixed and sharp (owner's choice; they may shimmer a little far off). The dead end has the game's llama,
+  the door's wall its skull and PINK FLOYD THE WALL; the cell before the door's has the game's side opening west,
+  its far wall brown with lines (a way on suggested; the game's finer brick there read poorly through the tube, owner
+  2026-12-20).
+  The game's view is far flatter than any lens, so its lines sit close: the cells along the corridors are shallower
+  than wide (DEEP 2.45 m against 4.9; owner's choice over a long lens), the corridor as wide against its height as the
+  game's view (4.9 x 2.81 m), the eye at half the height, the museum's own 72-degree lens. Colours matched to the
+  game's picture through the pass (BROWN 99, 51, 4; white 1.7 over the tone mapping; the hall's bloom off and the
+  tube's halo 0.06 while the corridor is drawn alone). The corridor on render layer 20, drawn alone until the door
+  opens. --x=labseq: a picture every 10 frames to <userdata>/labseq (with --auto-intro).
+- Tried and dropped (2026-12-20): a long-lens start and a dolly zoom up the corridor ("pull zoom and then turn doesn't
+  look good"); the game's own projection in the shaders (exact to its screens, but brick slid over the walls as they
+  neared: "textures should always apply to a surface"); a shaft of the hall's light in the air (flat planes).
+- Open: through the corner's side the game shows its finer brick, ours the corridor beyond in brown; can't walk back
+  into it; room8's holodeck face of the door keeps the first corridor's 3 x 2.7 m brick.
 
 ### History (the entries as they were written, in the old file's order; #### = the section they came from)
 - THE WAY IN, a spike (2026-12-15; owner to walk it): src/museum/labyrinth.gd + brick.gdshader. The museum starts

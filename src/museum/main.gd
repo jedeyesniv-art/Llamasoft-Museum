@@ -2650,7 +2650,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		pitch = clampf(pitch - e.relative.y * 0.0022 * (-1.0 if invert_mouse else 1.0) / zoom, -1.4, 1.4)
 	elif e is InputEventKey and e.pressed and not e.echo:
 		if e.keycode == KEY_ESCAPE:
-			if lab.active(): lab.skip()   # (the way in skipped: straight into the hall)
+			if lab.active():   # (the way in skipped: straight into the hall)
+				lab.skip()
+				_lab_lens()
 			elif play != Play.NONE: _set_play(Play.NONE)
 			elif menu.is_open: menu.back()
 			elif not _pad_ours(): menu.open()
@@ -3179,24 +3181,25 @@ func _hall_lights(delta: float) -> void:
 
 
 # The way in (labyrinth.gd): its pushes from the pad and keys, the view where it says, the hall's sound behind the door.
+var lab_mask := -1   # (the camera's layers while the way in draws its corridor alone)
+
+
 func _way_in(delta: float) -> void:
-	var pads := Input.get_connected_joypads()
-	var d: int = pads[0] if pads.size() > 0 and not hands_off else -1
-	var fwd := Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)
-	var right := Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)
-	var a_now := Input.is_key_pressed(KEY_E) or Input.is_key_pressed(KEY_SPACE)
-	if d >= 0:
-		fwd = fwd or Input.get_joy_axis(d, JOY_AXIS_LEFT_Y) < -0.5 or Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_UP)
-		right = right or Input.get_joy_axis(d, JOY_AXIS_LEFT_X) > 0.5 or Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_RIGHT)
-		a_now = a_now or Input.is_joy_button_pressed(d, JOY_BUTTON_A)
-		if _pressed("skip", Input.is_joy_button_pressed(d, JOY_BUTTON_START)): lab.skip()
-	if hands_off and not auto_intro:
-		fwd = false
-		right = false
-		a_now = false
+	# any button steps on (owner 2026-12-20): any key, mouse button, pad button, d-pad, stick or trigger - but Start
+	# (and Esc) skips, Back and the pad's own button are the system's
+	var go := Input.is_anything_pressed() and not Input.is_key_pressed(KEY_ESCAPE)
+	var start := false
+	for d in Input.get_connected_joypads():
+		start = start or Input.is_joy_button_pressed(d, JOY_BUTTON_START)
+		for bt in [JOY_BUTTON_START, JOY_BUTTON_BACK, JOY_BUTTON_GUIDE]:
+			if Input.is_joy_button_pressed(d, bt): go = false
+		for ax in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y, JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y, JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
+			if absf(Input.get_joy_axis(d, ax)) > 0.5: go = true
+	if _pressed("skip", start): lab.skip()
+	if hands_off and not auto_intro: go = false
 	var hz := DisplayServer.screen_get_refresh_rate()
-	lab.step(delta, fwd, right, _pressed("way_in_a", a_now), hz if hz >= 1.0 else 60.0)
-	player_pos = Vector3(lab.view_pos.x, 0, lab.view_pos.z)
+	lab.step(delta, go, hz if hz >= 1.0 else 60.0, get_viewport().get_visible_rect().size)
+	player_pos = Vector3(lab.foot.x, 0, lab.foot.z)
 	if not lab.active():   # through the door: the visitor's own feet from here
 		player_pos = ENTER_AT
 		yaw = 0.0
@@ -3204,9 +3207,26 @@ func _way_in(delta: float) -> void:
 		_begin_move(0.01)
 
 
+# The takeover's lens (a frustum: the game's view, then the dolly), else the plain one; until the door opens the
+# corridor alone is drawn (the dolly's eye starts far down it, through whatever stands out there).
+func _lab_lens() -> void:
+	if lab.frustum.size() == 4:
+		camera.set_frustum(lab.frustum[0], Vector2(lab.frustum[1], lab.frustum[2]), lab.frustum[3], camera.far)
+	elif camera.projection != Camera3D.PROJECTION_PERSPECTIVE:
+		camera.set_perspective(fov_base, 0.1, camera.far)
+	if lab.active() and lab.alone:
+		if lab_mask < 0: lab_mask = camera.cull_mask
+		camera.cull_mask = Labyrinth.LAYER
+		env.glow_intensity = 0.0   # (the hall's bloom: a white haze over the game's brick; _hall_lights sets it again)
+	elif lab_mask >= 0:
+		camera.cull_mask = lab_mask
+		lab_mask = -1
+
+
 func _way_in_view() -> void:
 	camera.position = lab.view_pos
 	camera.rotation = Vector3(0, lab.view_yaw, 0)
+	_lab_lens()
 	# in the bedroom nothing of the museum is heard (owner 2026-12-15): the hall's sound fades out past its door
 	bedroom_quiet = move_toward(bedroom_quiet, 1.0 if room3 != null and (room3.inside(player_pos) or room4.contains(player_pos)) else 0.0, get_process_delta_time() / 1.2)
 	AudioServer.set_bus_volume_db(hall_bus, minf(lab.hall_db, linear_to_db(maxf(0.0001, 1.0 - bedroom_quiet))))
@@ -3216,6 +3236,11 @@ func _way_in_view() -> void:
 	stats.visible = show_stats
 	if show_stats: stats.text = _stats_text()
 	frame_count += 1
+	if tries.has("labseq") and frame_count % 10 == 0:   # (tests: the way in, a picture every 10 frames -> <userdata>/labseq)
+		DirAccess.make_dir_recursive_absolute(userdata.path_join("labseq"))
+		var im := get_viewport().get_texture().get_image()
+		im.resize(960, 540)
+		im.save_jpg(userdata.path_join("labseq/%05d_%s.jpg" % [frame_count, lab.Phase.keys()[lab.phase]]), 0.85)
 	if shot_file != "" and frame_count == shot_frame:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(shot_file)

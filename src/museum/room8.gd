@@ -469,8 +469,8 @@ func _part(parent: Node3D, a: Vector3, b: Vector3, mat: Material, layers: int) -
 # doorway shows the same black leaf shut, in 3D Labyrinth's white brick, then the hall through it - the leaf
 # swinging away, seen from behind.
 func _build_hall_door(_env: Environment) -> void:
-	var lab_w: float = Labyrinth.WIDE
-	var lab_h: float = Labyrinth.HIGH
+	var lab_w := 3.0    # (the brick round the holodeck's face of the door: as wide and high as the way in's first corridor was)
+	var lab_h := 2.7
 	hall_at = Vector3(0, 0, main.HALL_L / 2.0 + 0.43)     # (behind where labyrinth.gd's leaf stood, in its brick wall's thickness)
 	holo_at = Vector3(cx - HALL_SIDE, lv, z1 - HALL_IN)
 	hall_to_holo = Transform3D(Basis(Vector3.UP, PI), Vector3(holo_at.x + hall_at.x, lv, holo_at.z + hall_at.z))
