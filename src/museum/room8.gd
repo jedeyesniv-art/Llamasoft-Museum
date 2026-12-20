@@ -76,8 +76,9 @@ const L3_TWICE := 0.45                # two clicks of the left stick within this
 const SYNTHS := [["THE VLM", "JAGUAR CD", "vlm"], ["VLM-2", "NUON", "vlm2"], ["TRIP-A-TRON", "ATARI ST", "trip"],
 		["COLOURSPACE", "ATARI ST", "cspace"], ["PSYCHEDELIA", "COMMODORE 64", "psy"], ["NEON", "XBOX 360", "neon"]]
 const SCREEN_W := 150.0               # the great screen: 150 m across (490 feet) ...
-const SCREEN_FAR := 100.0             # ... this far before the play spot, its foot SCREEN_UP over the grid
-const SCREEN_UP := 2.5
+const SCREEN_FAR := 100.0             # ... this far before the play spot, its middle at the eye (owner 2026-12-20: "let's make
+                                      # the centre of the screen level with the player, so we're looking at the middle")
+const SCREEN_FRINGE := 30.0           # its dark fringe: black at the picture's edge, gone this far out (m) - over the grid
 const GRID_LEVELS := [0.0, 0.25, 0.5, 0.75, 1.0]
 const GRID_COLOURS := [["CLASSIC", Color(0.2, 0.46, 0.27)], ["AMBER", Color(0.55, 0.36, 0.1)], ["ICE", Color(0.22, 0.4, 0.6)], ["VIOLET", Color(0.4, 0.24, 0.6)]]
 const GR_LIFT := 1.2                       # Gridrunner's space: its floor this far up; its origin where the visitor stands when it
@@ -90,11 +91,6 @@ render_mode unshaded, cull_disabled, fog_disabled;
 uniform vec3 colour = vec3(0.2, 0.46, 0.27);   // (owner 2026-12-17: muted, "like the 90s holodeck" - no glow)
 uniform float cell = 1.0;
 uniform float lit = 1.0;
-// (the great screen in the floor: a lightsynth's picture, mirrored - its place in the world, how much of it shows)
-uniform sampler2D mirror : source_color, filter_linear, hint_default_black;
-uniform vec4 mirror_rect = vec4(0.0);   // its left, its foot, its width, its height
-uniform float mirror_z = 0.0;
-uniform float mirror_lit = 0.0;
 varying vec3 wp;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
@@ -105,19 +101,7 @@ void fragment() {
 	float far = clamp(max(w.x, w.y) * 1.6, 0.0, 1.0);          // (lines finer than a pixel: their average instead)
 	float d = length(wp.xz - CAMERA_POSITION_WORLD.xz);
 	float v = mix(line, 0.12, far) * exp(-d * 0.01);
-	vec3 shine = vec3(0.0);
-	if (mirror_lit > 0.0) {
-		vec3 dir = normalize(wp - CAMERA_POSITION_WORLD);
-		dir.y = -dir.y;
-		if (dir.z < -0.001) {
-			float t = (mirror_z - wp.z) / dir.z;
-			vec3 hit = wp + dir * t;
-			vec2 uv = vec2((hit.x - mirror_rect.x) / mirror_rect.z, 1.0 - (hit.y - mirror_rect.y) / mirror_rect.w);
-			if (uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0)
-				shine = texture(mirror, uv).rgb * mirror_lit * (0.07 + 0.5 * pow(1.0 - abs(dir.y), 4.0)) * smoothstep(1.0, 0.75, uv.y);
-		}
-	}
-	ALBEDO = colour * v * lit + shine;
+	ALBEDO = colour * v * lit;
 }
 """
 
@@ -166,6 +150,8 @@ var out_vp: SubViewport               # the corridor through the door, from the 
 var out_cam: Camera3D
 var out_quad: MeshInstance3D
 var grid_mats: Array[ShaderMaterial] = []
+var grid_shader: Shader
+var grid_shader_open: Shader
 var panel: HoloPanel
 var play_at := Vector3.ZERO           # where a program is played from
 const INTO_GAME := {"moose": 2.0}    # a round game's start this far in from its origin (m; the play spot faces -z)
@@ -180,6 +166,7 @@ var screen: MeshInstance3D
 var grid_over_mesh: MeshInstance3D
 var screen_mat: ShaderMaterial
 var screen_lit := 0.0
+var screen_h := 0.0                  # its picture's height (m)
 var grid_level := 4
 var grid_colour := 0
 var grid_over := 1                    # the grid overhead: on
@@ -578,6 +565,11 @@ func _place_leaves() -> void:
 func _build_holodeck() -> void:
 	var sh := Shader.new()
 	sh.code = GRID_SHADER
+	grid_shader = sh
+	# (the great screen up: the grid drawn with the see-through things, just before it - it hides nothing, the screen's
+	# half below the floor seen and its fringe over the grid; an opaque grid without depth still hid it, the prepass)
+	grid_shader_open = Shader.new()
+	grid_shader_open.code = GRID_SHADER.replace("fog_disabled;", "fog_disabled, blend_mix, depth_draw_never;").replace("ALBEDO = colour * v * lit;", "ALBEDO = colour * v * lit;\n\tALPHA = 1.0;")
 	for y in [0.0, 12.0]:
 		var m := MeshInstance3D.new()
 		var p := PlaneMesh.new()
@@ -585,6 +577,7 @@ func _build_holodeck() -> void:
 		m.mesh = p
 		var gm := ShaderMaterial.new()
 		gm.shader = sh
+		gm.render_priority = -60   # (open: before the great screen)
 		gm.set_shader_parameter("lit", 1.0 if y == 0.0 else 0.45)
 		grid_mats.append(gm)
 		m.material_override = gm
@@ -602,28 +595,47 @@ func _build_holodeck() -> void:
 	panel.on_step = _panel_step
 	panel.on_back = _panel_back
 	panel.on_close = _unfocus
-	# THE GREAT SCREEN: a lightsynth's picture, SCREEN_W across, far off before the play spot
+	# THE GREAT SCREEN: a lightsynth's picture, SCREEN_W across, far off before the play spot, its middle at the eye -
+	# a thing in the room (owner 2026-12-20: "the screen should be 'real' in the environment ... a shader of the screen
+	# with a fade fringe around it so it's physically in space"): its picture, and round it SCREEN_FRINGE of black
+	# fading out over the grid. Drawn after the grid, and the grid then writes no depth (_synth_step), so the screen's
+	# half below the floor is seen through it; the walls, the door, the panel and the games still in front.
 	screen = MeshInstance3D.new()
-	var qm := QuadMesh.new()
-	qm.size = Vector2(SCREEN_W, SCREEN_W * 0.75)
-	screen.mesh = qm
+	screen.mesh = QuadMesh.new()
+	_screen_size(SCREEN_W * 0.75)
 	var ssh := Shader.new()
 	ssh.code = """shader_type spatial;
-render_mode unshaded, fog_disabled;
+render_mode unshaded, fog_disabled, cull_disabled, blend_mix, depth_draw_never;
 uniform sampler2D view : source_color, filter_linear;
 uniform float lit = 0.0;
+uniform vec2 pic = vec2(150.0, 112.5);   // the picture (m) ...
+uniform float fringe = 30.0;              // ... and its fringe round it
 void fragment() {
-	vec3 c = texture(view, UV).rgb;
-	vec2 e = min(UV, 1.0 - UV);
-	ALBEDO = c * lit * smoothstep(0.0, 0.004, min(e.x, e.y));
+	vec2 at = (UV - 0.5) * (pic + 2.0 * fringe);          // (m from its middle)
+	vec2 out_by = max(abs(at) - pic / 2.0, vec2(0.0));
+	float off = length(out_by);
+	vec3 c = off > 0.0 ? vec3(0.0) : texture(view, at / pic + 0.5).rgb * lit;
+	float fade = 1.0 - smoothstep(0.0, 1.0, off / fringe);
+	ALBEDO = c;
+	ALPHA = lit * fade * fade;
 }
 """
 	screen_mat = ShaderMaterial.new()
 	screen_mat.shader = ssh
+	screen_mat.render_priority = -50   # (before the other see-through things: the panel and the games over it)
+	screen_mat.set_shader_parameter("fringe", SCREEN_FRINGE)
+	screen_mat.set_shader_parameter("pic", Vector2(SCREEN_W, screen_h))
 	screen.material_override = screen_mat
-	screen.position = Vector3(play_at.x, SCREEN_UP + SCREEN_W * 0.375, play_at.z - SCREEN_FAR)
+	screen.position = Vector3(play_at.x, main.EYE, play_at.z - SCREEN_FAR)
 	screen.visible = false
 	_add(screen, HOLO_LAYER)
+
+
+# The great screen's picture this tall (SCREEN_W across), its fringe round it.
+func _screen_size(hgt: float) -> void:
+	(screen.mesh as QuadMesh).size = Vector2(SCREEN_W, hgt) + Vector2.ONE * 2.0 * SCREEN_FRINGE
+	if screen_mat != null: screen_mat.set_shader_parameter("pic", Vector2(SCREEN_W, hgt))
+	screen_h = hgt
 
 
 # A lightsynth as an exhibit, made when first asked for; null: not here (note says why).
@@ -1374,20 +1386,13 @@ func _synth_step(delta: float, pad: Array) -> void:
 			have = true
 			screen_mat.set_shader_parameter("view", cur.picture)
 			var hgt := SCREEN_W * float(cur.pic_h) / float(cur.pic_w)
-			var qm := screen.mesh as QuadMesh
-			if absf(qm.size.y - hgt) > 0.01:
-				qm.size = Vector2(SCREEN_W, hgt)
-				screen.position.y = SCREEN_UP + hgt / 2.0
+			if absf(screen_h - hgt) > 0.01: _screen_size(hgt)
 	screen_lit = move_toward(screen_lit, 1.0 if have else 0.0, delta / 1.5)
 	screen_mat.set_shader_parameter("lit", screen_lit)
 	screen.visible = screen_lit > 0.0
-	var floor_mat := grid_mats[0]
-	floor_mat.set_shader_parameter("mirror_lit", screen_lit)
-	if cur != null and have:
-		var size: Vector2 = (screen.mesh as QuadMesh).size
-		floor_mat.set_shader_parameter("mirror", cur.picture)
-		floor_mat.set_shader_parameter("mirror_rect", Vector4(screen.position.x - size.x / 2.0, lv + SCREEN_UP, size.x, size.y))
-		floor_mat.set_shader_parameter("mirror_z", screen.position.z)
+	var want: Shader = grid_shader_open if screen.visible else grid_shader   # (the screen up: the grid hides nothing)
+	for gm in grid_mats:
+		if gm.shader != want: gm.shader = want
 
 
 var _gpu_vps: Array = []
@@ -1480,6 +1485,27 @@ func _tests() -> void:
 	# (tests: route - from frame 300 walked at 3 m/s from the hall's middle through its front door into the holodeck,
 	# round to the way out, down the corridor and onto the Tower's landing; every frame over 9.5 ms printed with
 	# where it was, and how many there were)
+	# (tests: arcwalk - in the corridor before the arcade's door at frame 60, walked in at 1.4 m/s from 400; every frame
+	# over 9.5 ms printed with the time, and the step through the door)
+	# (arcwalkfar: from the Tower's landing, Goat Up running, at 2400 down the corridor to the arcade's door first)
+	if main.tries.has("arcwalkfar") and frames == 60:
+		main.player_pos = Vector3(cx, lv, z0 + 1.6)
+		main.yaw = 0.0
+	if main.tries.has("arcwalkfar") and frames >= 2400 and main.player_pos.z > pz:
+		main.player_pos = Vector3(cx, lv, maxf(pz, main.player_pos.z - 1.4 * minf(_dt, 0.05)))
+		if main.player_pos.z <= pz:
+			main.yaw = -PI / 2.0
+			print("arcwalk: at the arcade's door at frame %d, %d ms" % [frames, Time.get_ticks_msec()])
+		if _dt > 0.0095: print("arcwalk: frame %d %.1f ms at z %.1f (corridor), %d ms" % [frames, _dt * 1000.0, main.player_pos.z, Time.get_ticks_msec()])
+	if main.tries.has("arcwalk") or (main.tries.has("arcwalkfar") and frames >= 2400 and main.player_pos.z <= pz):
+		if frames == 60 and main.tries.has("arcwalk"):
+			main.player_pos = Vector3(cx, lv, pz)
+			main.yaw = -PI / 2.0
+		if frames >= 400 and main.player_pos.z <= pz + 0.01 and main.player_pos.x < px0 + P_ROOM.x / 2.0:
+			var was: float = main.player_pos.x
+			main.player_pos = Vector3(main.player_pos.x + 1.4 * minf(_dt, 0.05), main.player_pos.y, main.player_pos.z)
+			if was < px0 and main.player_pos.x >= px0: print("arcwalk: through the door at frame %d, %d ms" % [frames, Time.get_ticks_msec()])
+		if frames >= 300 and _dt > 0.0095: print("arcwalk: frame %d %.1f ms at x %.1f (door %.1f), %d ms" % [frames, _dt * 1000.0, main.player_pos.x, px0, Time.get_ticks_msec()])
 	if main.tries.has("route"):
 		if frames == 60:
 			main.player_pos = Vector3(0.0, 0.0, hall_at.z - 9.0)
@@ -1623,13 +1649,24 @@ func _tests() -> void:
 			print("holodeck: lightsynth %d at frame %d (%s)" % [synth, frames, note])
 		if main.tries.has("holosynth%d" % n) and frames > 300 and frames % 300 == 0 and synth >= 0:
 			var e := _synth(SYNTHS[synth][2])
-			print("holodeck: frame %d  %s  %s, %d pictures %d x %d  screen %.2f" % [frames, SYNTHS[synth][0], "linked" if e.connected else "starting", e.taken, e.pic_w, e.pic_h, screen_lit])
+			print("holodeck: frame %d  %s  %s, %d pictures %d x %d  screen %.2f at %s, %s" % [frames, SYNTHS[synth][0], "linked" if e.connected else "starting", e.taken, e.pic_w, e.pic_h, screen_lit, str(screen.global_position), str((screen.mesh as QuadMesh).size)])
+			if e.picture_image != null: e.picture_image.save_png(str(main.userdata).path_join("synth_%d.png" % frames))
 	if main.tries.has("holowalk"):
 		if frames == 1500: _l3()
 		if frames > 1500 and frames < 1700 and walking():
 			main.player_pos = play_at.lerp(Vector3(panel_at.x - 0.3, lv, panel_at.z - 2.3), minf(1.0, (frames - 1500) / 150.0))
 			main.yaw = lerp_angle(0.0, PI * 0.93, minf(1.0, (frames - 1500) / 150.0))
 		if frames in [1499, 1720]: print("holodeck: frame %d  running %s  walking %s  looking %s  at the panel %.0f" % [frames, running(), walking(), looking(), at_panel])
+	# (tests: holostroll - L3 at 1500, then 12 m to the right and 15 m on, still facing the great screen, by 2100)
+	if main.tries.has("holostroll"):
+		if frames == 1500: _l3()
+		if frames > 1500 and frames <= 2100 and walking():
+			var k := (frames - 1500) / 600.0
+			main.player_pos = play_at + Vector3(12.0 * k, 0, -15.0 * k)
+			var to: Vector3 = screen.global_position - (main.player_pos + Vector3(0, main.EYE, 0))
+			main.yaw = atan2(-to.x, -to.z)
+			main.pitch = 0.0
+		if frames in [1499, 1600, 1800, 2100]: print("holodeck: stroll frame %d  walking %s  synth %d  screen %.2f visible %s" % [frames, walking(), synth, screen_lit, screen.visible])
 	if main.tries.has("holoquit") and frames in [1700, 1710]: _l3()
 	if main.tries.has("holoquit") and frames == 1760: print("holodeck: frame 1760  running %s  loaded %d" % [running(), loaded])
 	if main.tries.has("holomusic") and frames == 300 and music.box.listed and not music.box.albums.is_empty():

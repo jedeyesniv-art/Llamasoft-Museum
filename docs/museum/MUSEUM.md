@@ -2528,6 +2528,19 @@ Explorer pop up over the museum")
 ## 13. THE HOLODECK (room8.gd, vr_game.gd)
 
 ### Now
+- THE GREAT SCREEN AT THE EYE, A THING IN THE ROOM (owner 2026-12-20: "let's make the centre of the screen level with
+  the player, so we're looking at the middle ... dim [the grid] to nothing around the VLM screen"; then, of a first
+  try that cut the grid by the eye's line and left a black patch following the visitor after L3: "The screen should be
+  'real' in the environment ... a shader of the screen with a fade fringe around it so it's physically in space"):
+  its middle at the eye (was its foot 2.5 m over the floor, its middle ~58 m up), so it stands through the floor.
+  Its quad is the picture plus SCREEN_FRINGE (30 m) each way; the shader draws the picture, and round it black
+  fading out (alpha) - over the grid, fixed in the room. While it is up the grid swaps to a see-through copy of its
+  shader (grid_shader_open: blend_mix, no depth, render_priority -60) drawn just before the screen (-50): the
+  screen's half below the floor seen, the grid not over it; walls / door / panel still in front. (An opaque grid with
+  depth_draw_never still hid it: the depth prepass.) The picture mirrored in the floor (the old shine) gone.
+  Walking with it up (L3) it stays where it is; out of the holodeck it ends, as before. Seen:
+  --x=warp23,holosynth0,holomusic (+ holostroll: L3 at 1500, then 12 m right and 15 m on, facing it); holosynthN
+  also saves the synth's own picture every 300 frames - the VLM with no music is black.
 - MOOSE LIFE'S CONTROLS (owner 2026-12-20: "when we start Moose Life it boots but our controls don't work to play
   it"). In VR it reads no XInput - its pad is SteamVR input's ACTIONS (gilesvr_actions.json; it asks for
   /actions/demo/in/AnalogInputR, trigright "'A' button", menuright "'Y' button"), which the stand-in's stubs left empty
