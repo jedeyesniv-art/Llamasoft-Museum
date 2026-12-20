@@ -1,0 +1,91 @@
+# paths.gd - WHERE THE MUSEUM FINDS THINGS (owner 2026-12-20: "The Collection is primary and the Museum is secondary,
+# attached to the games and files we have available via the collection ... the Collection can run alone, the Museum
+# would have zero games without it"). Every program, game file, cover and save comes through the Collection's
+# folder; the museum's own files (textures, models, films, its recorded loops) sit in its own folder inside it.
+#
+# The museum names a thing by its place in the source tree - "build/retro8.exe", "Atari/Defender 2000 (1996).jag",
+# "art/panels/icons/amc.png", "Museum/models/x.glb", "res/museum/fonts/..." - and at() says where it is:
+#
+#   repo name               the source tree (museum.bat, the editor)    a play folder / release (museum\museum.exe)
+#   build/X                 <repo>\build\X                              <Collection>\X       (the programs)
+#   art/panels/X            <repo>\art\panels\X                         <Collection>\art\X   (the covers, icons)
+#   userdata/X              <repo>\build\userdata\X                     <Collection>\userdata\X
+#   Museum/X                <repo>\Museum\X                             <Collection>\museum\files\X  (its own)
+#   Museum/vr/X             <repo>\Museum\vr\X                          <Collection>\userdata\museum\vr\X  (made there:
+#                                                                       TxK's copy at its first use - kept by a refresh)
+#   res/X                   <repo>\res\X                                <Collection>\museum\files\res\X
+#   logs/X                  <repo>\logs\X                               <Collection>\userdata\museum\logs\X
+#   src/X                   <repo>\src\X                                "" (not there)
+#   anything else           <repo>\X  (a game file: Atari\, Tempest\)   <Collection>\library\X  (the game files)
+#
+# <Collection> = the folder of the launcher (LlamasoftMuseum.exe): the museum's program is in its museum\ folder.
+extends RefCounted
+
+static var _repo := ""
+static var _collection := ""
+static var _museum := ""
+
+
+static func exported() -> bool:
+	return OS.has_feature("template")
+
+
+static func _init_paths() -> void:
+	if _collection != "": return
+	if exported():
+		_museum = OS.get_executable_path().get_base_dir()
+		_collection = _museum.get_base_dir()
+	else:
+		_repo = ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
+		_collection = _repo.path_join("build")
+		_museum = _repo
+
+
+# The Collection's folder: its launcher, its programs (build\ in the source tree).
+static func collection() -> String:
+	_init_paths()
+	return _collection
+
+
+# Where the Collection's game files are (the library).
+static func library() -> String:
+	_init_paths()
+	return _repo if not exported() else _collection.path_join("library")
+
+
+# The source tree's root ("" in a play folder: tests and tools only).
+static func repo() -> String:
+	_init_paths()
+	return _repo
+
+
+# The launcher's program.
+static func launcher() -> String:
+	var c := collection()
+	for name in ["LlamasoftMuseum.exe", "llamasoft.exe"]:
+		if FileAccess.file_exists(c.path_join(name)): return c.path_join(name)
+	return c.path_join("llamasoft.exe")
+
+
+static func at(rel: String) -> String:
+	_init_paths()
+	rel = rel.replace("\\", "/")
+	var top := rel.get_slice("/", 0)
+	var rest := rel.substr(top.length() + 1) if rel.contains("/") else ""
+	if not exported():
+		if top == "userdata": return _collection.path_join(rel)
+		return _repo.path_join(rel)
+	match top:
+		"build": return _collection.path_join(rest)
+		"art":
+			if rest.begins_with("panels/"): return _collection.path_join("art").path_join(rest.substr(7))
+			if rest == "panels": return _collection.path_join("art")
+			return _museum.path_join("files").path_join(rel)
+		"userdata": return _collection.path_join(rel)
+		"Museum":
+			if rest.begins_with("vr/") or rest == "vr": return _collection.path_join("userdata/museum").path_join(rest)
+			return _museum.path_join("files").path_join(rest)
+		"res": return _museum.path_join("files").path_join(rel)
+		"logs": return _collection.path_join("userdata/museum").path_join(rel)
+		"src": return ""
+	return library().path_join(rel)

@@ -13,6 +13,7 @@
 # (The Steam Deck later: Proton runs these with WINEDLLOVERRIDES="xinput1_4=n,b" - the launcher's kSteamHelpers do the
 # same for Tempest 4000; this file is where the museum's side of that would go.)
 extends RefCounted
+const Paths := preload("res://paths.gd")
 
 const APPS := {"gr2018": "906110", "polybius": "906120", "moose_life": "1342740", "akka_arrh": "2005680", "i_robot": "2932910"}
 const OPENVR_1_8 := ["polybius", "moose_life"]   # (their stand-in: OpenVR 1.8's interfaces - build\vrexhibit\1.8)
@@ -22,7 +23,7 @@ const OPENVR_1_8 := ["polybius", "moose_life"]   # (their stand-in: OpenVR 1.8's
 static func dir_of(tile: String) -> String:
 	var app: String = APPS.get(tile, "")
 	if app == "": return ""
-	for lib in _libraries():
+	for lib in libraries():
 		var acf := FileAccess.get_file_as_string((lib as String).path_join("steamapps/appmanifest_%s.acf" % app))
 		if acf == "": continue
 		for line in acf.split("\n"):
@@ -33,9 +34,29 @@ static func dir_of(tile: String) -> String:
 	return ""
 
 
-static func _libraries() -> Array:
+static var _libs := []
+
+
+# Steam's folder as Steam itself records it (the registry's SteamPath: Steam installed anywhere), then the usual ones.
+static func _steam_roots() -> Array:
 	var out := []
-	for steam in ["C:/Program Files (x86)/Steam", "C:/Program Files/Steam"]:
+	var said := []
+	if OS.execute("reg", PackedStringArray(["query", "HKCU\\Software\\Valve\\Steam", "/v", "SteamPath"]), said) == 0:
+		for line in String(said[0] if said.size() else "").split("\n"):
+			var at := line.find("REG_SZ")
+			if at >= 0:
+				var p := line.substr(at + 6).strip_edges().replace("\\", "/")
+				if p != "": out.append(p)
+	for p in ["C:/Program Files (x86)/Steam", "C:/Program Files/Steam"]:
+		if not out.any(func(o): return o.to_lower() == p.to_lower()): out.append(p)
+	return out
+
+
+# Every Steam library (each holds steamapps/common): Steam's own folder and those its libraryfolders.vdf names.
+static func libraries() -> Array:
+	if not _libs.is_empty(): return _libs
+	var out := []
+	for steam in _steam_roots():
 		if not DirAccess.dir_exists_absolute(steam): continue
 		out.append(steam)
 		for line in FileAccess.get_file_as_string(steam.path_join("steamapps/libraryfolders.vdf")).split("\n"):
@@ -44,15 +65,16 @@ static func _libraries() -> Array:
 				var parts := l.split("\"")
 				if parts.size() >= 4:
 					var p := parts[3].replace("\\\\", "/")
-					if not out.has(p): out.append(p)
+					if not out.any(func(o): return o.to_lower().trim_suffix("/") == p.to_lower().trim_suffix("/")): out.append(p)
+	_libs = out
 	return out
 
 
 # Before a start: our helpers beside the game, newest build (a note if one couldn't be put there; "" all well).
 static func ready_game(tile: String, dir: String, root: String) -> String:
-	var ours := root.path_join("build/vrexhibit/1.8/xinput1_4.dll" if tile in OPENVR_1_8 else "build/vrexhibit/xinput1_4.dll")
+	var ours := Paths.at("build/vrexhibit/1.8/xinput1_4.dll" if tile in OPENVR_1_8 else "build/vrexhibit/xinput1_4.dll")
 	var pairs := [[ours, "xinput1_4.dll"]]
-	if tile == "gr2018": pairs.append([root.path_join("build/ma/opengl32.dll"), "opengl32.dll"])
+	if tile == "gr2018": pairs.append([Paths.at("build/ma/opengl32.dll"), "opengl32.dll"])
 	for p in pairs:
 		if not FileAccess.file_exists(p[0]): return "not built: " + str(p[0]).get_file() + " (build.bat)"
 		var there := dir.path_join(p[1])
@@ -65,7 +87,7 @@ static func ready_game(tile: String, dir: String, root: String) -> String:
 # The museum in the game's environment (besides the stand-in's own BLC_VR_*): its runtime, its Steam id.
 static func env(tile: String, root: String, userdata: String) -> Dictionary:
 	var ud := userdata.replace("/", "\\")
-	return {"VR_OVERRIDE": root.path_join("build/vrexhibit/runtime").replace("/", "\\"), "VR_CONFIG_PATH": ud,
+	return {"VR_OVERRIDE": Paths.at("build/vrexhibit/runtime").replace("/", "\\"), "VR_CONFIG_PATH": ud,
 			"VR_LOG_PATH": ud, "SteamAppId": APPS.get(tile, ""), "SteamGameId": APPS.get(tile, "")}
 
 

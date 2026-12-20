@@ -19,6 +19,7 @@
 # Tests: --x=warp14 (the landing), warp16 / warp20 (the living room); voidlookN (room6.gd: a place and a view);
 # nofar (BEYOND left out), fewgames (as if only a third of the games were here), noclutter (the flat bare), nowall (its wall left out), nohum (the 360's fan).
 extends Node3D
+const Paths := preload("res://paths.gd")
 
 const Look := preload("res://look.gd")
 const Ui := preload("res://ui.gd")
@@ -872,7 +873,7 @@ func beyond() -> void:
 	if main.tries.has("nofar"): return
 	var owned := _owned()
 	var ids: Array[String] = []
-	var dir := DirAccess.open(root.path_join("art/panels/icons"))
+	var dir := DirAccess.open(Paths.at("art/panels/icons"))
 	if dir != null:
 		for f in dir.get_files():
 			if f.get_extension().to_lower() == "png": ids.append(f.get_basename())
@@ -956,7 +957,7 @@ func _walk_distance(p: Vector3) -> float:
 
 # A game's thing, a metre across: its sprite as a model of blocks, or its picture as a card.
 func _game_thing(id: String) -> Node3D:
-	var file := root.path_join("art/panels/icons/%s.png" % id)
+	var file := Paths.at("art/panels/icons/%s.png" % id)
 	var img := Image.load_from_file(file)
 	if img == null: return null
 	img.convert(Image.FORMAT_RGBA8)

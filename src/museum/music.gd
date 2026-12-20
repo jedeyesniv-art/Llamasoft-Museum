@@ -1,4 +1,6 @@
 extends Node
+const Paths := preload("res://paths.gd")
+const SteamGames := preload("res://steam_games.gd")
 # THE MUSIC BOX, the museum's side (owner 2026-12-19: "a music picker ... pick tracks from any game we have access to
 # with music in the collection ... pull music from the games live rather than dumping ahead of time and access them
 # all through a menu like albums ... a distinct module we can access in other contexts ... an option to mute music
@@ -36,17 +38,16 @@ var _listening := false
 
 
 func setup(root: String, userdata: String) -> void:
-	_root = root
+	_root = Paths.library()   # (the Collection's game files: the music is read from them)
 	_cache = userdata.path_join("music_box")
-	exe = root.path_join("build/musicbox.exe")
-	if not FileAccess.file_exists(exe): exe = OS.get_executable_path().get_base_dir().path_join("musicbox.exe")   # (a release: beside the museum)
+	exe = Paths.at("build/musicbox.exe")
 	if not FileAccess.file_exists(exe):
 		listed = true   # (no music box: no albums)
 		return
 	DirAccess.make_dir_recursive_absolute(_cache)
 	for f in DirAccess.get_files_at(_cache): DirAccess.remove_absolute(_cache.path_join(f))   # (a run that ended badly)
 	_list_task = WorkerThreadPool.add_task(func() -> void:
-		OS.execute(exe, PackedStringArray(["--list", "--root=" + _root.replace("/", "\\")]), _list_out))
+		OS.execute(exe, PackedStringArray(["--list", "--root=" + _root.replace("/", "\\")]) + _steam_args(), _list_out))
 
 
 func _process(_delta: float) -> void:
@@ -84,7 +85,7 @@ func fetch(id: String, n: int) -> String:
 	if not have:
 		var out := []
 		var code := OS.execute(exe, PackedStringArray(["--album=" + id, "--track=%d" % n, "--out=" + path.replace("/", "\\"),
-			"--root=" + _root.replace("/", "\\")]), out, true)
+			"--root=" + _root.replace("/", "\\")]) + _steam_args(), out, true)
 		if code != 0 or not FileAccess.file_exists(path):
 			push_warning("music box: %s %d: %s" % [id, n, "".join(out).strip_edges()])
 			return ""
@@ -141,3 +142,10 @@ func close() -> void:
 	_list_task = -1
 	for f in _made: DirAccess.remove_absolute(f)
 	_made.clear()
+
+
+# Steam's libraries for the music box (steam_games.gd: where Steam says it is, not only the usual folder).
+func _steam_args() -> PackedStringArray:
+	var out := PackedStringArray()
+	for lib in SteamGames.libraries(): out.append("--steam=" + (lib as String).replace("/", "\\"))
+	return out

@@ -10,6 +10,8 @@
 # here), without_steam / without_byo / without_all (every Steam game / every brought one / both), as a visitor
 # with none of them would see it.
 extends RefCounted
+const Paths := preload("res://paths.gd")
+const SteamGames := preload("res://steam_games.gd")
 
 const Exhibit := preload("res://exhibit.gd")
 
@@ -21,10 +23,10 @@ var _without := PackedStringArray()
 func _init(tries: PackedStringArray, userdata: String) -> void:
 	for t in tries:
 		if t.begins_with("without_"): _without.append(t.substr(8))
-	var base := Exhibit.base_dir()
-	var exe := base.path_join("llamasoft.exe")
+	var exe := Paths.launcher()   # (the Collection's launcher: LlamasoftMuseum.exe in a play folder)
 	if not FileAccess.file_exists(exe): return
-	var ud := userdata if userdata != "" and not userdata.is_relative_path() else OS.get_user_data_dir()
+	var ud := userdata if userdata != "" and not userdata.is_relative_path() else Paths.at("userdata/museum")
+	DirAccess.make_dir_recursive_absolute(ud)
 	var file := ud.path_join("tiles.txt")
 	if FileAccess.file_exists(file): DirAccess.remove_absolute(file)
 	OS.execute(exe, PackedStringArray(["--list-tiles=" + file]))
@@ -74,7 +76,7 @@ const STEAM_IDS := {"sg": "27800", "grrev": "27810", "t4k": "688140", "gr2018": 
 func open_steam(tile: String) -> void:
 	var id := steam(tile)
 	if id == "": return
-	var client := FileAccess.file_exists("C:/Program Files (x86)/Steam/steam.exe") or FileAccess.file_exists("C:/Program Files/Steam/steam.exe")
+	var client := SteamGames.libraries().any(func(l): return FileAccess.file_exists((l as String).path_join("steam.exe")))
 	OS.shell_open(("steam://store/" if client else "https://store.steampowered.com/app/") + id)
 
 

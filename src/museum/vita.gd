@@ -19,6 +19,7 @@
 # chalk under the Tempest Zone's lights. Each material is a copy with its colour brought down (BODY_DARK), the
 # glass a near-black gloss.
 extends Node3D
+const Paths := preload("res://paths.gd")
 
 const Exhibit := preload("res://exhibit.gd")
 const KEEP := 60.0                    # put down or away, the game stays on this long
@@ -86,7 +87,7 @@ func setup(main_: Node, home_: Node, root: String, ud: String, port: int, at: Ve
 	exhibit.asleep = true   # (an exhibit is made awake: TxK starts only when the Vita is first picked up - wake())
 	exhibit.absent = not main.have.ready("txk", "vita")   # (TxK's Vita files not brought: out of order - have.gd)
 	add_child(hold)
-	var path := root.path_join("Museum/models/ps_vita.glb")
+	var path := Paths.at("Museum/models/ps_vita.glb")
 	if FileAccess.file_exists(path):
 		var doc := GLTFDocument.new()
 		var state := GLTFState.new()

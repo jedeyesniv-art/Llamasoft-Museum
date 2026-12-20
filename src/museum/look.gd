@@ -12,6 +12,7 @@
 #   decal(...)           a picture laid over the surfaces under it: paint on a wall, a stain in a carpet
 #   tube(...)            a tube along a path: neon, a cable
 extends RefCounted
+const Paths := preload("res://paths.gd")
 
 static var root := ""               # the repo / release folder (main.gd sets it)
 static var _tex := {}
@@ -37,7 +38,7 @@ static func surface(name: String, tint := Color(1, 1, 1), metres := 1.0, world :
 	var key := "%s|%s|%s|%s|%s|%s" % [name, tint, metres, world, rough, relief]
 	if _mats.has(key): return _mats[key]
 	var m := StandardMaterial3D.new()
-	var dir := root.path_join("Museum/materials/" + name)
+	var dir := Paths.at("Museum/materials/" + name)
 	var colour := _texture(dir.path_join("color.jpg"))
 	m.albedo_color = tint
 	m.roughness = rough
@@ -96,7 +97,7 @@ static func slow_noise() -> ImageTexture:
 static func old_stone(name: String, tint := Color(1, 1, 1), metres := 3.0, opts := {}) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://old_stone.gdshader") as Shader
-	var dir := root.path_join("Museum/materials/" + name)
+	var dir := Paths.at("Museum/materials/" + name)
 	for pair in [["colour_map", "color.jpg"], ["normal_map", "normal.jpg"], ["rough_map", "rough.jpg"], ["ao_map", "ao.jpg"], ["height_map", "height.jpg"]]:
 		var t := _texture(dir.path_join(pair[1]))
 		if t != null: m.set_shader_parameter(pair[0], t)
@@ -237,7 +238,7 @@ static func environment(env: Environment, gi: int, ao: bool) -> void:
 # One of the museum's models, by its path under Museum\models (a .glb of ours, or "ph/<id>/<id>.gltf": Poly Haven's,
 # tools/museum/get_models.py); null where the museum has not got it. Its meshes on the given layers.
 static func model(rel: String, layers := 1) -> Node3D:
-	var path := root.path_join("Museum/models/" + rel)
+	var path := Paths.at("Museum/models/" + rel)
 	if not FileAccess.file_exists(path): return null
 	var doc := GLTFDocument.new()
 	var state := GLTFState.new()
@@ -268,7 +269,7 @@ static func meshes(n: Node) -> Array[MeshInstance3D]:
 
 # One of the museum's own pictures, by its path under Museum\ (null where it is not there).
 static func picture(rel: String) -> ImageTexture:
-	return _texture(root.path_join("Museum/" + rel))
+	return _texture(Paths.at("Museum/" + rel))
 
 
 # A PLACARD (owner 2026-12-20: the museum's info panels "classic and clean with a hint of retro", the key art's look -

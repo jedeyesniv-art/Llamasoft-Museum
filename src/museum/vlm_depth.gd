@@ -15,6 +15,7 @@
 # --pose=1|2|3, --gain=G --step=S, --x=flat,noclip,all, --shot=<file.png> --shot-frame=N --quit-after=N
 # --userdata=<dir>.
 extends Node3D
+const Paths := preload("res://paths.gd")
 
 const Exhibit := preload("res://exhibit.gd")
 const VlmStack := preload("res://vlm_stack.gd")
@@ -62,8 +63,8 @@ func _ready() -> void:
 		elif a.begins_with("--quit-after="): quit_after = int(a.trim_prefix("--quit-after="))
 		elif a.begins_with("--userdata="): userdata = a.trim_prefix("--userdata=")
 	hands_off = quit_after > 0 or shot_file != ""
-	var root := ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
-	if userdata == "": userdata = root.path_join("userdata/museum")
+	var root := Paths.repo()
+	if userdata == "": userdata = Paths.at("userdata/museum")
 
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR

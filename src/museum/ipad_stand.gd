@@ -18,6 +18,7 @@
 #                           shot/NAME (a picture into --shot-dir=DIR)
 #   --record-sound=F.wav    what the visitor hears
 extends Node3D
+const Paths := preload("res://paths.gd")
 
 const Ipad := preload("res://ipad.gd")
 const Qr := preload("res://qr.gd")
@@ -77,8 +78,8 @@ func _ready() -> void:
 				if fa.size() == 2: script_at.append([int(fa[0]), fa[1]])
 		elif a.begins_with("mino_"): first = a
 	hands_off = quit_after > 0 or shot_file != ""
-	root = ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
-	if userdata == "": userdata = root.path_join("userdata/museum")
+	root = Paths.repo()
+	if userdata == "": userdata = Paths.at("userdata/museum")
 
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR

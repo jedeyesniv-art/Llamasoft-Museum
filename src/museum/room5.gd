@@ -17,6 +17,7 @@
 # it. At ground level east of the stairs' foot, clear of the hall and the second room (main.gd --x=zonemap).
 # Tests: --x=warp10, warp11, descend, tubewalk, vlmplay, vlmstep, vlm2shot.
 extends Node3D
+const Paths := preload("res://paths.gd")
 
 const Exhibit := preload("res://exhibit.gd")
 const SynthDesk := preload("res://synth_desk.gd")
@@ -98,7 +99,7 @@ var tint := Color(0.5, 0.6, 0.1)     # the tunnel's light, from the VLM2's pictu
 func setup(main_: Node, room4_: Node, ud: String, port: int) -> void:
 	main = main_
 	room4 = room4_
-	root = ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
+	root = Paths.repo()
 	ez = room4.ez
 	top = room4.TOP
 	run = room4.RUN
@@ -115,7 +116,7 @@ func setup(main_: Node, room4_: Node, ud: String, port: int) -> void:
 	vlm2 = Exhibit.new("vlm2", port, ud.path_join("room5_vlm2"))
 	vlm2.program = "lightsynth/vlm2.exe"
 	vlm2.absent = not main.have.ready("vlm2")   # (not brought: the walls plain - have.gd)
-	tune_wav = root.path_join("Museum/audio/t3k/track%02d.wav" % T3K_TRACK)
+	tune_wav = Paths.at("Museum/audio/t3k/track%02d.wav" % T3K_TRACK)
 	desk = SynthDesk.new()
 	add_child(desk)
 	desk.setup(main, room4.box, "vlm2_tunnel", ud, ["vlm", "vlm2", "room", "music"], DEFAULT_LOOK)
@@ -131,7 +132,7 @@ func setup(main_: Node, room4_: Node, ud: String, port: int) -> void:
 	desk.on_reset = _tell_all
 	desk.player.up = 0.4
 	desk.player.down = 0.4
-	var tune := root.path_join("Museum/audio/t3k/track%02d.ogg" % T3K_TRACK)
+	var tune := Paths.at("Museum/audio/t3k/track%02d.ogg" % T3K_TRACK)
 	if FileAccess.file_exists(tune): desk.player.own = [tune] as Array[String]
 	shown = int(desk.look.walls)
 	vlm2_ear = _vlm2_hears()

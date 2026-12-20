@@ -20,6 +20,7 @@
 # Tests: --x=warp22 (the corridor), warp23 (the holodeck), warp24 (the arcade); holoN (game N loaded at frame
 # 400: 0 Rescue, 1 Gridrunner, 2 TxK, 3 Moose Life); a scripted run starts no game without it.
 extends Node3D
+const Paths := preload("res://paths.gd")
 
 const Exhibit := preload("res://exhibit.gd")
 const VrGame := preload("res://vr_game.gd")
@@ -198,7 +199,7 @@ var cor_k := 0.0
 func setup(main_: Node, room7_: Node, ud: String, port: int) -> void:
 	main = main_
 	room7 = room7_
-	root = ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
+	root = Paths.repo()
 	var d: Vector3 = room7.drum
 	cx = d.x
 	z0 = d.z - sqrt(room7.DRUM_R * room7.DRUM_R - pow(room7.COR.x / 2.0, 2.0)) + 0.05
@@ -682,9 +683,9 @@ func _synth_note(id: String) -> String:
 
 
 func _start_rescue() -> void:
-	var dir := root.path_join("Minotaur/MinotaurRescueVR")
+	var dir := Paths.at("Minotaur/MinotaurRescueVR")
 	var exe := "Oculus-Minorescue.exe"
-	var helper := root.path_join("build/mrvr/d3d9.dll")
+	var helper := Paths.at("build/mrvr/d3d9.dll")
 	if not FileAccess.file_exists(dir.path_join(exe)) or not FileAccess.file_exists(helper): return
 	if FileAccess.get_md5(helper) != FileAccess.get_md5(dir.path_join("d3d9.dll")):
 		DirAccess.copy_absolute(helper, dir.path_join("d3d9.dll"))
@@ -933,8 +934,8 @@ func _game_note(i: int) -> String:
 	if NOT_YET.has(id): return NOT_YET[id]
 	if id == "gridrunner" and not gridrunner.ready(): return gridrunner.note
 	if round.has(id) and not round[id].ready(): return round[id].note
-	if id == "rescue" and not FileAccess.file_exists(root.path_join("build/mrvr/d3d9.dll")): return "not built (tools\\minotaur\\build_mrvr.bat)"
-	if id == "rescue" and not FileAccess.file_exists(root.path_join("Minotaur/MinotaurRescueVR/Oculus-Minorescue.exe")): return "its files aren't here (Minotaur\\MinotaurRescueVR)"
+	if id == "rescue" and not FileAccess.file_exists(Paths.at("build/mrvr/d3d9.dll")): return "not built (tools\\minotaur\\build_mrvr.bat)"
+	if id == "rescue" and not FileAccess.file_exists(Paths.at("Minotaur/MinotaurRescueVR/Oculus-Minorescue.exe")): return "its files aren't here (Minotaur\\MinotaurRescueVR)"
 	return ""
 
 

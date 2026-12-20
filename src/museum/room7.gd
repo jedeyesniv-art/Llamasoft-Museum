@@ -17,6 +17,7 @@
 # than one height: floor_y / owns (main.gd: the feet's height; room4.gd up(): not the Tempest Zone's plain).
 # Tests: --x=warp17 (its door), warp18 (the Tower), warp21 (before Goat Up), rampwalk, goat, goatlook, goatprobe.
 extends Node3D
+const Paths := preload("res://paths.gd")
 
 const Look := preload("res://look.gd")
 
@@ -99,7 +100,7 @@ var frames := 0
 func setup(main_: Node, room6_: Node, ud: String, port: int) -> void:
 	main = main_
 	room6 = room6_
-	root = ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
+	root = Paths.repo()
 	hx0 = room6.shore_x
 	hx1 = hx0
 	zd = room6.side_z

@@ -26,6 +26,7 @@
 # pulled to that face; L3 is the pause (the game held) and leaves that face showing its LAST PICTURE, ready to carry
 # on. L3 twice more, not playing: the box goes back into the floor and the sky.
 extends Node3D
+const Paths := preload("res://paths.gd")
 
 const Exhibit := preload("res://exhibit.gd")
 const Screen := preload("res://screen.gd")
@@ -325,7 +326,7 @@ func _build_cippy() -> void:
 
 
 func _museum_file(name: String) -> String:
-	return ProjectSettings.globalize_path("res://").path_join("../../Museum").simplify_path().path_join(name)
+	return Paths.at("Museum/" + name)
 
 
 # The room's dressed blocks, aged (one material: the walls, the frames, the niches, the heads' feet).
@@ -640,7 +641,7 @@ func _gate_mesh() -> ArrayMesh:
 
 # One of the terraces' figures: a game's sprite as a figure of light, `high` metres, its feet at `foot`.
 func _figure(icon: String, foot: Vector3, yaw: float, high: float) -> void:
-	var file := String(Look.root).path_join("art/panels/icons/%s.png" % icon)
+	var file := Paths.at("art/panels/icons/%s.png" % icon)
 	if not FileAccess.file_exists(file): return
 	var src := Image.load_from_file(file)
 	if src == null: return
@@ -941,7 +942,7 @@ func _build_panopticon(ud: String, port: int) -> void:
 	# (owner 2026-12-18: "the art ... is cropped at the side, let's give the full view and make the frame fit the art":
 	# the inlay's whole front - tools/museum/batalyx_board.py - and the board the picture's shape)
 	var art := _museum_file("batalyx_front.png")
-	if not FileAccess.file_exists(art): art = _museum_file("../art/panels/batalyx.png").simplify_path()
+	if not FileAccess.file_exists(art): art = Paths.at("art/panels/batalyx.png")
 	var img := Image.load_from_file(art) if FileAccess.file_exists(art) else null
 	art_mat = StandardMaterial3D.new()
 	art_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

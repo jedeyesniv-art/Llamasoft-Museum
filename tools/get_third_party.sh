@@ -92,6 +92,20 @@ if [ ! -f "$TP/godot/Godot_v4.8-stable_win64.exe" ]; then
   rm -f "$TP/godot/godot.zip"
 fi
 
+# Godot 4.8's export templates (the museum's release build: tools/museum/export.ps1), Windows only kept, checked against
+# the same SHA-512 list (the download is 1.35 GB: every platform)
+if [ ! -f "$TP/godot/templates/windows_release_x86_64.exe" ]; then
+  mkdir -p "$TP/godot/templates"
+  GD=https://github.com/godotengine/godot/releases/download/4.8-stable
+  curl -sSL -o "$TP/godot/templates.tpz" "$GD/Godot_v4.8-stable_export_templates.tpz"
+  want="$(grep ' Godot_v4.8-stable_export_templates.tpz' "$TP/godot/SHA512-SUMS.txt" | cut -d' ' -f1)"
+  have="$(sha512sum "$TP/godot/templates.tpz" | cut -d' ' -f1)"
+  if [ -n "$want" ] && [ "$want" = "$have" ]; then
+    (cd "$TP/godot" && unzip -o -q -j templates.tpz 'templates/version.txt' 'templates/windows_*_x86_64*.exe' -d templates)
+  else echo "godot templates: checksum mismatch"; fi
+  rm -f "$TP/godot/templates.tpz"
+fi
+
 # mwenge's disassemblies of the games here (and of ones we may add)
 REF="$ROOT/reference"
 fetch_at "$REF/ancipital"                https://github.com/mwenge/ancipital                a357791f483df460425be7996dd0adc3bd5ef442

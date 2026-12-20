@@ -3,6 +3,7 @@
 # picture made from that tick when a visitor is playing it, so what is shown was played with the pad as read in this
 # same frame.
 extends RefCounted
+const Paths := preload("res://paths.gd")
 
 var game_id := ""
 var port := 0
@@ -31,11 +32,9 @@ const LAUNCHER_SAVES := {
 }
 
 
-# Where the launcher and its programs are: build\ (the source tree) or beside the museum's program (a release).
+# Where the launcher and its programs are: the Collection's folder (paths.gd: build\ in the source tree).
 static func base_dir() -> String:
-	var root := ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
-	if DirAccess.dir_exists_absolute(root.path_join("build")): return root.path_join("build")
-	return OS.get_executable_path().get_base_dir()
+	return Paths.collection()
 
 
 # THE LIGHT SYNTHS KEEP THE MUSEUM'S OWN (2026-12-17): they have no saves to share, only settings - and the
@@ -200,7 +199,6 @@ func start_process() -> void:
 	if start_fn.is_valid():
 		start_fn.call()
 		return
-	var root := ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
 	if steam_app != "":
 		var f := FileAccess.open(port_file, FileAccess.WRITE)
 		if f == null:
@@ -212,17 +210,14 @@ func start_process() -> void:
 		OS.shell_open("steam://rungameid/" + steam_app)
 		return
 	if program != "":
-		var other := root.path_join("build").path_join(program)
-		if not FileAccess.file_exists(other): other = OS.get_executable_path().get_base_dir().path_join(program)
+		var other := Paths.at("build").path_join(program)
 		var a := PackedStringArray(program_args)
 		a.append("--exhibit=%d" % port)
 		var saves := _saves_arg()
 		if saves != "": a.append(saves)
 		if OS.create_process(other.replace("/", "\\"), a) <= 0: push_error("couldn't start " + other)
 		return
-	var exe := root.path_join("build/retro8.exe")
-	if not FileAccess.file_exists(exe):
-		exe = OS.get_executable_path().get_base_dir().path_join("retro8.exe")
+	var exe := Paths.at("build/retro8.exe")
 	var args := PackedStringArray(["--game=" + game_id, "--exhibit=%d" % port])
 	if shared: args.append("--exhibit-states=" + userdata.replace("/", "\\"))   # (the launcher's saves: retro8's own default)
 	else: args.append("--userdata=" + userdata.replace("/", "\\"))

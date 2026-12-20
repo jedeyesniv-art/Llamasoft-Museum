@@ -21,6 +21,7 @@
 # then runs at 60 / N of its speed in the 60 a second film (T2K's title: 250 passes of its loop; one a frame in our
 # emulator, ~10 s on a real Jaguar by the owner's memory - 144 gives that).
 extends Control
+const Paths := preload("res://paths.gd")
 
 const Exhibit := preload("res://exhibit.gd")
 
@@ -64,8 +65,8 @@ func _ready() -> void:
 		elif a.begins_with("--hz="): hz = float(a.substr(5))
 		elif a.begins_with("--steam="): steam_app = a.substr(8)
 		elif a.begins_with("--port-file="): port_file = a.substr(12)
-	var root := ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
-	if userdata == "": userdata = root.path_join("userdata/museum/record")
+	var root := Paths.repo()
+	if userdata == "": userdata = Paths.at("userdata/museum/record")
 	var size := get_viewport().get_visible_rect().size
 	exhibit = Exhibit.new(game, 47820, userdata.path_join(game), "%dx%d" % [int(size.x), int(size.y)])
 	exhibit.send_sound = true

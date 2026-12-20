@@ -29,6 +29,7 @@
 #   climb (up the stairs at a walk from frame 300), prof (the zone's parts' times), nexttrack (room4.gd: a track change)
 #   nolamps / noshadow / nowalllamps / noscreenlamps / nohalllamps / noaccentspots / nowashes / lightcount (what lights cost)
 extends Node3D
+const Paths := preload("res://paths.gd")
 
 # (loaded by path: the project runs without Godot's editor ever having indexed it)
 const Look := preload("res://look.gd")
@@ -367,13 +368,13 @@ func _ready() -> void:
 			player_pos = Vector3(float(p[0]), 0, float(p[1]))
 			if p.size() > 2: yaw = deg_to_rad(float(p[2]))
 	hands_off = quit_after > 0 or shot_file != ""
-	var root := ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
+	var root := Paths.repo()
 	# The museum's own folder (its settings, the exhibits' own states): the launcher's userdata\museum. Its games share
 	# the launcher's saves (exhibit.gd: owner 2026-12-16) - but not in a run given --userdata (tests: all kept there).
 	var ud := userdata if userdata != "" else Exhibit.base_dir().path_join("userdata/museum")
 	Exhibit.shared = userdata == ""
 	if userdata == "":   # (once: the settings from where the museum kept them before, userdata\museum in the tree)
-		var was := root.path_join("userdata/museum/museum_settings.cfg")
+		var was := Paths.repo().path_join("userdata/museum/museum_settings.cfg")
 		DirAccess.make_dir_recursive_absolute(ud)
 		if FileAccess.file_exists(was) and not FileAccess.file_exists(ud.path_join("museum_settings.cfg")):
 			DirAccess.copy_absolute(was, ud.path_join("museum_settings.cfg"))
@@ -399,7 +400,7 @@ func _ready() -> void:
 		hall_set = HallSet.new()
 		hall_set.build(self)
 	for i in stress_n:
-		var e = Exhibit.new(stress_game, 47810 + i, ProjectSettings.globalize_path("res://").path_join("../../logs/museum_stress/%d" % i).simplify_path(), stress_size)
+		var e = Exhibit.new(stress_game, 47810 + i, Paths.at("logs/museum_stress/%d" % i), stress_size)
 		e.start_process()
 		stress.append(e)
 		stress_got.append(0)
@@ -587,7 +588,7 @@ func _plinth(at: Vector3, front: float, back: float, mat: Material) -> MeshInsta
 # One of the museum's models (Museum\models\<name>.glb: tools/museum_model.py - its middle at the origin, standing on
 # y = 0, in metres, its front to +z), put under `parent`; null where the museum has not got it.
 func _hall_model(root: String, model: String, parent: Node3D) -> Node3D:
-	var path := root.path_join("Museum/models/" + model + ".glb")
+	var path := Paths.at("Museum/models/" + model + ".glb")
 	if not FileAccess.file_exists(path): return null
 	var doc := GLTFDocument.new()
 	var state := GLTFState.new()
@@ -632,7 +633,7 @@ func _build_hall() -> void:
 	#                one, the four trees at its corners
 	# Dark walls (the pictures and their light are the colour), white structure (it takes every screen's colour),
 	# the polished concrete floor with the big screen in it (owner 2026-12-18: the concrete, not boards).
-	Look.root = ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
+	Look.root = Paths.repo()
 	var hw := HALL_W / 2
 	var hl := HALL_L / 2
 	var wall_tint := Color(0.06, 0.22, 0.25)   # (deep teal - owner 2026-12-18: black swallowed the black-backed games)
@@ -924,7 +925,7 @@ func _spot_can(at: Vector3, aim: Vector3, hang_y: float, size := 1.0) -> Node3D:
 # One of the parade: a game's sprite (art/panels/icons/<icon>.png) as a figure of light on a wall, fitted into w x h
 # metres, each of its pixels a square. Dims with the hall's accents.
 func _figure(icon: String, at: Vector3, yaw: float, w: float, h: float) -> void:
-	var file := Look.root.path_join("art/panels/icons/%s.png" % icon)
+	var file := Paths.at("art/panels/icons/%s.png" % icon)
 	if not FileAccess.file_exists(file): return
 	var src := Image.load_from_file(file)
 	if src == null: return
@@ -1384,8 +1385,8 @@ func _wall_changed() -> void:
 
 
 func _build_screens(ud: String) -> void:
-	var root := ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
-	var loops := "" if auto_play or tries.has("noloops") else root.path_join("Museum/loops")
+	var root := Paths.repo()
+	var loops := "" if auto_play or tries.has("noloops") else Paths.at("Museum/loops")
 	# the wall
 	wall_screen = Screen.new()
 	wall_screen.big = true
@@ -1536,7 +1537,7 @@ func _build_screens(ud: String) -> void:
 	room4.not_up = func(p: Vector3) -> bool: return room7.owns(p) or room8.owns(p)   # (the Tower's ramp, the holodeck's level: not the plain)
 	# the three handhelds on their table on the void's landing (room6.gd table_at: 0 the Pocket PC, 1 the iPad, 2 the
 	# Vita), their tops away from the tunnel's door
-	var project := ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
+	var project := Paths.repo()
 	pocketpc = PocketPc.new()
 	add_child(pocketpc)
 	pocketpc.setup(self, room6, project, ud, SCREEN_PORT + 52, room6.table_at(0), room6.hand_yaw(0))   # (+ 52 .. 54: its three games)
@@ -1742,10 +1743,7 @@ const SUN_ENERGY := 3.3
 const SUN_SHAFTS := 0.18           # how strongly its shafts stand in the haze
 const LAWN_MUSIC_DB := -0.7         # (-3 dB, then 30% louder: owner 2026-12-18)
 func _build_lawn_music() -> void:
-	var root := ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
-	var file := root.path_join("Museum/country-gardens.mp3")
-	if not FileAccess.file_exists(file):
-		file = OS.get_executable_path().get_base_dir().path_join("Museum/country-gardens.mp3")
+	var file := Paths.at("Museum/country-gardens.mp3")
 	if not FileAccess.file_exists(file): return
 	var stream := AudioStreamMP3.load_from_file(file)
 	if stream == null: return

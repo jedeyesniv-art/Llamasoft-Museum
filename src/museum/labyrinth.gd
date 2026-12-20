@@ -29,6 +29,7 @@
 # the door's foot on the corridor's side, the corridor runs along +z; north is -z, the corridor we came along +x).
 # Drawn on a render layer of its own (LAYER): until the door opens the camera draws nothing else (`alone`).
 extends Node3D
+const Paths := preload("res://paths.gd")
 
 const Exhibit := preload("res://exhibit.gd")
 const Art := preload("res://laby_art.gd")
@@ -360,9 +361,7 @@ func begin() -> void:
 	# the start state, the first time: the game run without a window, its keys typed by script
 	var state := exhibit.state_file(0)
 	if not FileAccess.file_exists(state):
-		var root := ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
-		var exe := root.path_join("build/retro8.exe")
-		if not FileAccess.file_exists(exe): exe = OS.get_executable_path().get_base_dir().path_join("retro8.exe")
+		var exe := Paths.at("build/retro8.exe")
 		var args := PackedStringArray(["--game=3d_labyrinth_vic20_native", "--headless", "--frames=1700",
 			"--userdata=" + exhibit.userdata.path_join("making").replace("/", "\\"), "--savestate=1695:" + state.replace("/", "\\")])
 		args.append_array(PackedStringArray(START_KEYS))

@@ -27,6 +27,7 @@
 # for a shell round the room - by direction alone (the stars are far away), added to the wall's dark, not where
 # the game's own space is.
 extends RefCounted
+const Paths := preload("res://paths.gd")
 
 const Exhibit := preload("res://exhibit.gd")
 const PICK_FROM := 2.0              # the game select's button: pressed every second from this long after the first picture
@@ -174,7 +175,7 @@ func _init(main_: Node, id: String, port: int, ud: String, pick_button: int, ove
 	pick = pick_button
 	kind = kind_
 	title = {"txk": "TxK (PC VR beta)", "moose": "Moose Life VR", "polybius": "Polybius"}.get(kind, "Goat Up VR" if pick == 1 else "Gridrunner (2018) VR")
-	root = ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
+	root = Paths.repo()
 	exhibit = Exhibit.new(id, port, ud)
 	exhibit.read_thread = not main_.tries.has("noreader")   # (its 8 MB pictures read off the museum's own thread: exhibit.gd THE READER; --x=noreader the old way)
 	exhibit.asleep = true
@@ -221,12 +222,12 @@ func _tile() -> String:
 
 
 func _dir() -> String:
-	if kind == "txk": return root.path_join("Museum/vr/txk/txk_pc/Game")
+	if kind == "txk": return Paths.at("Museum/vr/txk/txk_pc/Game")
 	return steam_dir
 
 
 func _check_txk_helper() -> void:
-	if kind == "txk" and not FileAccess.file_exists(root.path_join("build/tempest/txkpc/xinput1_3.dll")):
+	if kind == "txk" and not FileAccess.file_exists(Paths.at("build/tempest/txkpc/xinput1_3.dll")):
 		note = "build its helper: tools\\tempest\\build_txkpc_helper.bat"
 
 
@@ -234,7 +235,7 @@ func _check_txk_helper() -> void:
 # time (it writes TxK-Stereo-Capture.exe, then looks for a headset and stops); the note until it is there.
 var txk_making := false
 func _make_txk() -> void:
-	var src := root.path_join("Tempest/TxK VR Demo")
+	var src := Paths.at("Tempest/TxK VR Demo")
 	var launcher := src.path_join("TxKLauncher.exe")
 	if not FileAccess.file_exists(launcher):
 		note = "not here: Tempest\\TxK VR Demo"
@@ -242,7 +243,7 @@ func _make_txk() -> void:
 	note = "being made ready (the first time only)..."
 	txk_making = true
 	OS.create_process(launcher.replace("/", "\\"), PackedStringArray(["--launch", "vr", "--source", src.replace("/", "\\"),
-			"--data-dir", root.path_join("Museum/vr/txk/txk_pc").replace("/", "\\")]))
+			"--data-dir", Paths.at("Museum/vr/txk/txk_pc").replace("/", "\\")]))
 
 
 func _exe() -> String:
@@ -267,7 +268,7 @@ func _start() -> void:
 	DirAccess.make_dir_recursive_absolute(exhibit.userdata)
 	launch_env = {}
 	if kind == "txk":
-		var helper := root.path_join("build/tempest/txkpc/xinput1_3.dll")   # (our newest helper beside the game)
+		var helper := Paths.at("build/tempest/txkpc/xinput1_3.dll")   # (our newest helper beside the game)
 		if FileAccess.get_md5(helper) != FileAccess.get_md5(_dir().path_join("xinput1_3.dll")):
 			DirAccess.copy_absolute(helper, _dir().path_join("xinput1_3.dll"))
 		launch_env["TXKPC_EXHIBIT"] = str(exhibit.port)

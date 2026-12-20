@@ -16,7 +16,14 @@
 #   lightsynth\                the Lightsynth Collection's programs (Neon's core is taken from the dashboard at start)
 #   tempest\                   the Tempest Collection's programs (the Vita's firmware is linked in at start)
 #   pcvm\                      Deflex / Hover Bovver 2's OpenPTC
-#   museum\ vrexhibit\         (museum edition) the museum exported from Godot, the VR games' exhibit helpers
+#   museum\ vrexhibit\         (museum edition) the museum exported from Godot (tools\museum\export.ps1), the VR
+#                              games' exhibit helpers. The museum is the Collection's attachment: museum\museum.exe
+#                              finds every program, game file, cover and save through this folder (src\museum\
+#                              paths.gd); museum\files\ = its own (Museum\ hard-linked: textures, models, films, less
+#                              the old VR copies) + the few res\ files it reads (its font, the iPad's face, disk labels)
+#   musicbox.exe               (museum edition) the games' own music for the museum's music picker
+#   vcruntime140.dll ...       Microsoft's Visual C++ runtime beside the programs built with it (touchHLE, Vita3K,
+#                              Tempest's sound library, Neon): a PC without the runtime installed runs them too
 #   art\ sounds\ steam_art\    covers + mosaic icons, the launcher's sounds, the Steam library art (tools\steam_art.py)
 #   credits.txt gamefiles.tsv  the credits page; the game files table
 #   games\                     the games' text for the launcher's info panel (docs\games less To check / Sources:
@@ -53,13 +60,13 @@ if (-not $SkipBuild) {
 $topFiles = @("retro8.exe", "llamatron.exe", "d2k.exe", "sgr.exe", "credits.txt", "gamefiles.tsv")
 $folders = @("cores", "system", "roms", "d2k_art", "grpp", "grrev", "ma", "introskip", "touchhle", "mrvr", "lightsynth",
              "tempest", "pcvm")
-if ($Edition -eq "museum") { $folders += @("vrexhibit", "museum") }
+if ($Edition -eq "museum") { $folders += @("vrexhibit", "museum"); $topFiles += @("musicbox.exe") }
 $needed = @("llamasoft.exe") + $topFiles + @("grpp\grpp_enhanced.exe", "touchhle\touchHLE.exe", "lightsynth\lightsynth.exe",
             "tempest\t2k_native.exe", "pcvm\ptc.dll", "roms\c64", "roms\vic20", "d2k_art\pack.txt")
 if ($Edition -eq "museum") { $needed += "museum\museum.exe" }
 foreach ($f in $needed) {
     if (-not (Test-Path (Join-Path $build $f))) {
-        if ($f -eq "museum\museum.exe") { Write-Error "build\museum\museum.exe missing: the museum isn't exported yet (Godot export: still to do)" }
+        if ($f -eq "museum\museum.exe") { Write-Error "build\museum\museum.exe missing: export it (tools\museum\export.ps1)" }
         Write-Error "build\$f missing (build.bat; tools/get_third_party.sh; bash tools/build_cores.sh)"
     }
 }
@@ -156,6 +163,56 @@ if ($missing) {
     if ($Release) { $missing | ForEach-Object { Write-Host "  missing: $_" }; Write-Error "game files missing for the release" }
     Write-Warning ("{0} game files of the table aren't here (first: {1})" -f $missing.Count, $missing[0])
 }
+
+# The museum's own files (museum edition): Museum\ hard-linked into museum\files (copied when the folder is on another
+# drive), less the old VR copies and test shots; and the res\ files it reads. A release leaves out what was made from
+# a game file (the Tempest 2000 / 3000 music): not ours to give away - to be made on the player's PC (to do).
+if ($Edition -eq "museum") {
+    $mfiles = Join-Path $dist "museum\files"
+    $mskip = @("vr", "shots")
+    if ($Release) { $mskip += @("audio\t2k", "audio\t3k"); Write-Warning "museum: the Tempest 2000 / 3000 music left out (made from the player's own files: to do)" }
+    $msrc = Join-Path $repo "Museum"
+    $mcount = 0
+    foreach ($f in Get-ChildItem -LiteralPath $msrc -Recurse -File) {
+        $rel = $f.FullName.Substring($msrc.Length + 1)
+        if ($mskip | Where-Object { $rel -eq $_ -or $rel.StartsWith("$_\") }) { continue }
+        if ($f.Name -like "*.kept") { continue }
+        $dst = Join-Path $mfiles $rel
+        New-Item -ItemType Directory -Force (Split-Path $dst) | Out-Null
+        try { New-Item -ItemType HardLink -Path $dst -Target $f.FullName -ErrorAction Stop | Out-Null }
+        catch { Copy-Item -LiteralPath $f.FullName $dst }
+        $mcount++
+    }
+    foreach ($r in @("res\museum\fonts", "res\minotaur\ipad_face.png", "res\minotaur\ipad_sticker.png", "res\atari\labels")) {
+        $from = Join-Path $repo $r
+        if (-not (Test-Path $from)) { Write-Warning "$r missing"; continue }
+        $to = Join-Path $mfiles $r
+        New-Item -ItemType Directory -Force (Split-Path $to) | Out-Null
+        Copy-Item -Recurse -Force $from $to
+    }
+    Write-Host ("museum: {0} files of its own in museum\files" -f $mcount)
+}
+
+# Microsoft's Visual C++ runtime (Visual Studio's redistributable files: Microsoft allows them beside a program) next
+# to the programs built with it, where the folder hasn't its own copy - so a PC without the runtime installed runs
+# touchHLE (the Minotaur games), Vita3K (TxK), Tempest's sound library and Neon.
+$vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
+$crt = $null
+if (Test-Path $vswhere) {
+    $vs = & $vswhere -latest -prerelease -property installationPath
+    if ($vs) { $crt = Get-ChildItem (Join-Path $vs "VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT") -Directory -ErrorAction SilentlyContinue |
+                      Sort-Object FullName | Select-Object -Last 1 }
+}
+if ($crt) {
+    foreach ($d in @("touchhle", "tempest", "lightsynth\Neon")) {
+        $to = Join-Path $dist $d
+        if (-not (Test-Path $to)) { continue }
+        foreach ($n in @("vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll", "msvcp140_1.dll", "msvcp140_2.dll",
+                         "msvcp140_atomic_wait.dll", "concrt140.dll")) {
+            if (-not (Test-Path (Join-Path $to $n))) { Copy-Item (Join-Path $crt.FullName $n) $to }
+        }
+    }
+} else { Write-Warning "no Visual C++ redistributable found (Visual Studio): touchHLE, Vita3K and Neon need the runtime installed" }
 
 # Put the play folder's own state back.
 if (Test-Path $kept) {

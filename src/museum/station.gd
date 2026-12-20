@@ -11,6 +11,7 @@
 # is played. Tempest 4000: a Steam game (bring your own, 688140), started through Steam with its helper (the museum's
 # port left in its folder, port_file), as Space Giraffe and Revolution are.
 extends Node3D
+const Paths := preload("res://paths.gd")
 
 const Exhibit := preload("res://exhibit.gd")
 const LIVE := 16.0                  # the game runs while the visitor is this near its machine (or plays it)
@@ -241,7 +242,7 @@ func _build_sign() -> void:
 	sign_mat.set_shader_parameter("lit", 0.0)
 	sign.material_override = sign_mat
 	add_child(sign)
-	var path: String = room4.root.path_join("Museum/loops/%s_logo.ogv" % id)
+	var path: String = Paths.at("Museum/loops/%s_logo.ogv" % id)
 	if FileAccess.file_exists(path):
 		film = VideoStreamPlayer.new()
 		var vs := VideoStreamTheora.new()

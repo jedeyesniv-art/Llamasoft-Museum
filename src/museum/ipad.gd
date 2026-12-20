@@ -8,6 +8,7 @@
 # game: its address comes with the pictures (touch_url) for a QR code beside the device.
 # Whoever holds it calls step() each frame with the pad (SDL's button bits, six axes) and whether it is in the hands.
 extends Node3D
+const Paths := preload("res://paths.gd")
 
 const Exhibit := preload("res://exhibit.gd")
 # Each game's options: the launcher's (src/minotaur/minotaur.cpp), without what dresses the window round the
@@ -188,7 +189,7 @@ func setup(root_dir: String, userdata_dir: String) -> void:
 
 
 func _model() -> Node3D:
-	var path := root.path_join("Museum/models/ipad_2.glb")
+	var path := Paths.at("Museum/models/ipad_2.glb")
 	if not FileAccess.file_exists(path): return null
 	var doc := GLTFDocument.new()
 	var state := GLTFState.new()
@@ -197,7 +198,7 @@ func _model() -> Node3D:
 
 
 func _picture(file: String) -> Texture2D:
-	var img := Image.load_from_file(root.path_join(file))
+	var img := Image.load_from_file(Paths.at(file))
 	if img == null: return null
 	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
@@ -249,7 +250,7 @@ func start(i: int) -> void:
 	exhibit = Exhibit.new(info[0], FIRST_PORT + launches % PORTS, userdata.path_join("minotaur"))
 	launches += 1
 	exhibit.program = "touchhle/touchHLE.exe"
-	var args := PackedStringArray([root.path_join("Minotaur").path_join(info[2]).replace("/", "\\")])
+	var args := PackedStringArray([Paths.at("Minotaur").path_join(info[2]).replace("/", "\\")])
 	args.append_array((COMMON + " " + info[3]).split(" ", false))
 	# a square window, hidden: the picture is whole in it whichever way up the game holds the device
 	args.append("--window-rect=0,0,1024,1024")

@@ -15,6 +15,7 @@
 # Tests: --x=ppclook (looked at on its table, A at 700), ppctake (picked up at 300), ppcgameN (game N started at
 # 450: 0 Deflex, 1 Hover Bovver 2, 2 Gridrunner++), ppcviewN, ppcstow, ppcback, ppclog.
 extends Node3D
+const Paths := preload("res://paths.gd")
 
 const Exhibit := preload("res://exhibit.gd")
 const Ui := preload("res://ui.gd")
@@ -92,11 +93,11 @@ func setup(main_: Node, home_: Node, root_: String, ud: String, port: int, at: V
 		if i == 2: ex.program_args = PackedStringArray(["--window-size", "1280", "720"])
 		ex.asleep = true
 		games.append(ex)
-		var there := FileAccess.file_exists(root.path_join("build").path_join(GAMES[i][2]))
+		var there := FileAccess.file_exists(Paths.at("build").path_join(GAMES[i][2]))
 		ok.append(there)
 		if there and i < 2:   # (our newest ptc.dll in its folder: the launcher copies it at each start too)
-			var folder: String = root.path_join("build").path_join(GAMES[i][2]).get_base_dir()
-			var dll := root.path_join("build/pcvm/ptc.dll")
+			var folder: String = Paths.at("build").path_join(GAMES[i][2]).get_base_dir()
+			var dll := Paths.at("build/pcvm/ptc.dll")
 			if FileAccess.file_exists(dll) and FileAccess.get_modified_time(dll) != FileAccess.get_modified_time(folder.path_join("ptc.dll")):
 				DirAccess.copy_absolute(dll, folder.path_join("ptc.dll"))
 	add_child(hold)
@@ -139,7 +140,7 @@ func setup(main_: Node, home_: Node, root_: String, ud: String, port: int, at: V
 # The model, lying: its back on y = 0, its screen up, its top to -z, its middle over the origin. (The model stands:
 # 20 wide, its screen facing +z - laid back about x.) Its screen: the one flat quad - where the picture goes.
 func _build_body() -> void:
-	var path := root.path_join(MODEL)
+	var path := Paths.at(MODEL)
 	var made: Node3D = null
 	if FileAccess.file_exists(path):
 		var doc := GLTFDocument.new()

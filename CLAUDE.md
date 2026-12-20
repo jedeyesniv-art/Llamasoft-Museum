@@ -9,9 +9,11 @@ Labyrinth's Llamasoft flag).
 - PLAN.md = where we are, what's next. READ ITS TOP FIRST. NOTES.md = findings, measurements, why things are as they
   are (incl. where every game file came from).
 
-## The two arms
+## The two arms (owner 2026-12-20: THE COLLECTION IS PRIMARY and runs alone; the museum is secondary, attached to the
+games and files the Collection has - it would have zero games without it. A release: fill "Game Files", play.)
 1. THE COLLECTION - nearly finished; final polish. Open: packaging (tools/package_collection.ps1 -Edition collection |
-   museum: a play folder for the Deck works; the museum's Godot export and the release's notices to do), a launcher that
+   museum: both make a play folder - the museum exported by tools/museum/export.ps1 into the Collection's museum\;
+   the release's notices and the museum's music made on the player's PC to do), a launcher that
    checks for updates and updates itself. Pad feel: good unless the owner says otherwise. Later: high
    scores for all / most games, Deck testing, porting (Linux, then Android; PLAN.md "Later"). Not doing: save
    import from the older collections, a flash warning (yet).
@@ -152,6 +154,10 @@ Labyrinth's Llamasoft flag).
   grey it in the picker, A opens its Steam page / the Game Files folder (MUSEUM.md section 16 OUT OF ORDER). Files: tools/museum/get_materials.py (+ decals),
   get_models.py (CC0, ambientCG / Poly Haven), cloth.py (Blender), arcade_art.py + arcade_sheets.py (the arcade's own
   pictures and dust sheets), holodeck_door.py (Blender: the holodeck's door from its download), void_art.py (the void's flat: made-up covers, posters). Lamps need shadows now (bounced light leaks through walls).
+- WHERE THINGS ARE: src/museum/paths.gd, never a path of its own. A script names a thing by its place in the source
+  tree ("build/retro8.exe", "Atari/x.jag", "art/panels/...", "Museum/models/...") and Paths.at() says where it is: the
+  repo, or a play folder (the Collection's programs beside its launcher, game files in library\, the museum's own
+  files in museum\files). Exported: tools/museum/export.ps1 (third_party\godot\templates: get_third_party.sh).
 - Tests: Godot_..._console.exe --path src/museum -- --x=nointro,warpN --shot=F.png --shot-frame=N --quit-after=N
   --userdata=<absolute path under logs\> (a relative one lands in src\museum\logs). Parse-check the scripts headless first: a broken script opens grey windows that never quit.
 - Owed in res/credits.txt when the museum ships: Godot, the lawn's recording (which one: the owner's call), the

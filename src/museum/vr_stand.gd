@@ -12,6 +12,7 @@
 # Tests: -- --shot-dir=DIR --quit-after=N --userdata=DIR --do=FRAME:ACTION,...
 #   at/X/Z/YAW/PITCH   off/X/Y/Z (the game's place)   pressN   holdN (until the next hold)   play   walk   shot/NAME   key/NAME (b v p g)
 extends Node3D
+const Paths := preload("res://paths.gd")
 
 const Exhibit := preload("res://exhibit.gd")
 const INVERT_LOOK := true
@@ -71,8 +72,8 @@ func _ready() -> void:
 				var fa := part.split(":")
 				if fa.size() == 2: script_at.append([int(fa[0]), fa[1]])
 	hands_off = quit_after > 0
-	root = ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
-	if userdata == "": userdata = root.path_join("userdata/museum")
+	root = Paths.repo()
+	if userdata == "": userdata = Paths.at("userdata/museum")
 	DirAccess.make_dir_recursive_absolute(userdata)
 
 	var env := Environment.new()

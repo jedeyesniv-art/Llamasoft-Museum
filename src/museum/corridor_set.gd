@@ -20,6 +20,7 @@
 # Tests: --x=warp22 (the corridor), corlookN (0 from the landing's door, 1 the video wall, 2 the arcade's doorway,
 # 3 the antechamber and the door, 4 back from the door), corsteady (the failing lamp steady).
 extends Node3D
+const Paths := preload("res://paths.gd")
 
 const Look := preload("res://look.gd")
 const Ui := preload("res://ui.gd")
@@ -249,7 +250,7 @@ func _video_wall() -> void:
 	film_mat.set_shader_parameter("tiles", float(TILES))
 	q.material_override = film_mat
 	add_child(q)
-	var file := root.path_join("Museum/loops/neonrev_25.ogv")
+	var file := Paths.at("Museum/loops/neonrev_25.ogv")
 	if FileAccess.file_exists(file):
 		film = VideoStreamPlayer.new()
 		var vs := VideoStreamTheora.new()

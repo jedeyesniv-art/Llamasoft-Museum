@@ -1,4 +1,6 @@
 extends Node3D
+const Paths := preload("res://paths.gd")
+const SteamGames := preload("res://steam_games.gd")
 
 const Geom := preload("res://geom.gd")
 const Look := preload("res://look.gd")
@@ -199,7 +201,7 @@ func setup(main_: Node, room3_: Node, ud: String, port: int) -> void:
 	main = main_
 	room3 = room3_
 	museum_dir = ud
-	root = ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
+	root = Paths.repo()
 	x1 = room3.x1
 	ez = room3.out_z
 	out_door = room3.out_door
@@ -234,7 +236,7 @@ func setup(main_: Node, room3_: Node, ud: String, port: int) -> void:
 		var ex := Exhibit.new(c[0], port + 2 + i, ud.path_join("room4_" + c[0]))
 		ex.program = c[3]
 		var args := PackedStringArray()
-		for a: String in c[4]: args.append(root.path_join(a).replace("/", "\\") if a.contains("/") else a)
+		for a: String in c[4]: args.append(Paths.at(a).replace("/", "\\") if a.contains("/") else a)
 		ex.program_args = args
 		ex.asleep = true
 		carts.append(ex)
@@ -277,7 +279,7 @@ func _lamp(pos: Vector3, colour: Color, energy: float, reach: float, mask := LAY
 
 
 func _model(model: String, at: Vector3, yaw: float) -> Node3D:
-	var path := root.path_join("Museum/models/" + model + ".glb")
+	var path := Paths.at("Museum/models/" + model + ".glb")
 	if not FileAccess.file_exists(path): return null
 	var doc := GLTFDocument.new()
 	var state := GLTFState.new()
@@ -292,7 +294,7 @@ func _model(model: String, at: Vector3, yaw: float) -> Node3D:
 
 
 func _find_music() -> void:
-	var dir := root.path_join("Museum/audio/t2k")
+	var dir := Paths.at("Museum/audio/t2k")
 	for f in DirAccess.get_files_at(dir):
 		if f.get_extension().to_lower() in ["wav", "ogg"]: own_tracks.append(dir.path_join(f))
 	own_tracks.sort()
@@ -616,7 +618,7 @@ func _build_logo() -> void:
 	backing.material_override = backing_mat
 	backing.visible = false
 	add_child(backing)
-	var film := root.path_join("Museum/loops/t2k_logo.ogv")
+	var film := Paths.at("Museum/loops/t2k_logo.ogv")
 	if FileAccess.file_exists(film):
 		logo_film = VideoStreamPlayer.new()
 		var vs := VideoStreamTheora.new()
@@ -635,7 +637,7 @@ func _build_logo() -> void:
 	# Without the film the game runs whenever the visitor is in the zone, as it did.
 	#   Godot --path src\museum res://record.tscn --write-movie Museum\loops\t2k_attract.ogv --fixed-fps 60 -- --game=t2k_attract
 	#     --program=tempest/t2k.exe --args=--winsize=1280x960 --mode=1 --skip=12 --hz=60 --frames=4200 --still   (640 x 480: override.cfg)
-	var attract := root.path_join("Museum/loops/t2k_attract.ogv")
+	var attract := Paths.at("Museum/loops/t2k_attract.ogv")
 	if FileAccess.file_exists(attract) and not main.tries.has("t2klive"):   # (tests: --x=t2klive - the game on the TV, as before)
 		tv_film = VideoStreamPlayer.new()
 		var tvs := VideoStreamTheora.new()
@@ -781,7 +783,7 @@ func _cart(id: String, colour: Color) -> Node3D:
 		Look.box(n, Vector3(-0.05, y, 0.009), Vector3(0.05, y + 0.0013, 0.0098), shell, LAYER)
 	var sticker := StandardMaterial3D.new()
 	sticker.roughness = 0.28
-	var picture: ImageTexture = Look._texture(root.path_join("Museum/art/carts/%s.png" % id))
+	var picture: ImageTexture = Look._texture(Paths.at("Museum/art/carts/%s.png" % id))
 	if picture != null:
 		sticker.albedo_texture = picture
 		sticker.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
@@ -823,11 +825,9 @@ func _build_stations(ud: String, port: int) -> void:
 	# museum's port from t4k_museum.txt there
 	var t4 = stations[1]
 	var dir := _steam_dir("Tempest 4000", "Win10/Tempest4000.exe")
-	var helper := root.path_join("build/tempest/t4k/xinput1_4.dll")
+	var helper := Paths.at("build/tempest/t4k/xinput1_4.dll")
 	if dir == "": t4.missing = "Tempest 4000 isn't installed (Steam)"
 	elif not FileAccess.file_exists(helper): t4.missing = "build its helper (tools\\tempest\\build_t4k_helper.bat)"
-	elif FileAccess.get_file_as_string(root.path_join("src/tempest/t4k/xinput_proxy.cpp")).find("THE MUSEUM") < 0:
-		t4.missing = "its helper's museum link (to come)"
 	else:
 		t4.missing = ""
 		t4k.steam_app = T4K_APP
@@ -837,7 +837,7 @@ func _build_stations(ud: String, port: int) -> void:
 		if main.quit_after < 0 or main.tries.has("t4k"):
 			for build in ["Win10", "Win7-8"]:
 				for dll in ["xinput1_4.dll", "xinput1_3.dll"]:
-					var ours := root.path_join("build/tempest/t4k/" + dll)
+					var ours := Paths.at("build/tempest/t4k/" + dll)
 					var theirs := dir.path_join(build + "/" + dll)
 					if FileAccess.file_exists(ours) and FileAccess.get_md5(ours) != FileAccess.get_md5(theirs):
 						if DirAccess.copy_absolute(ours, theirs) != OK: push_warning("couldn't put the Tempest 4000 helper in " + theirs)
@@ -860,15 +860,7 @@ func _build_stations(ud: String, port: int) -> void:
 
 
 func _steam_dir(folder: String, exe: String) -> String:
-	var steam := "C:/Program Files (x86)/Steam"
-	var roots := [steam]
-	var vdf := FileAccess.get_file_as_string(steam.path_join("steamapps/libraryfolders.vdf"))
-	for line in vdf.split("\n"):
-		var l := line.strip_edges()
-		if l.begins_with("\"path\""):
-			var parts := l.split("\"")
-			if parts.size() >= 4: roots.append(parts[3].replace("\\\\", "/"))
-	for r in roots:
+	for r in SteamGames.libraries():   # (steam_games.gd: where Steam says it is)
 		var d: String = (r as String).path_join("steamapps/common").path_join(folder)
 		if FileAccess.file_exists(d.path_join(exe)): return d
 	return ""
@@ -1447,7 +1439,7 @@ func _vlm2_args() -> PackedStringArray:
 		"--effect=%d" % int(look.vlm2_effect)])   # (the default: the tunnel's 51)
 	for x in main.tries:   # (tests: vlm2fxN - that effect)
 		if (x as String).begins_with("vlm2fx"): a.append("--effect=" + (x as String).substr(6))
-	var quiet := root.path_join("Museum/audio/t3k/track01_vlm.wav")
+	var quiet := Paths.at("Museum/audio/t3k/track01_vlm.wav")
 	if FileAccess.file_exists(quiet): a.append_array(["--music=" + quiet, "--music-loop"])
 	if main.tries.has("synthlog"): a.append("--from-launcher")
 	return a

@@ -39,6 +39,7 @@
 # POLYBIUS: against the south wall in a nook behind a partition in the south-east corner - not seen from the doorway,
 # its green on the nook's walls is.
 extends Node3D
+const Paths := preload("res://paths.gd")
 
 const Exhibit := preload("res://exhibit.gd")
 const Haunt := preload("res://haunt.gd")
@@ -234,7 +235,7 @@ func _quad(parent: Node3D, size: Vector2, at: Vector3, mat: Material, yaw := 0.0
 
 func _art(file: String, energy := 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
-	var path := root.path_join("Museum/art/cabs").path_join(file)
+	var path := Paths.at("Museum/art/cabs").path_join(file)
 	if FileAccess.file_exists(path):
 		var img := Image.load_from_file(path)
 		if img != null: m.albedo_texture = ImageTexture.create_from_image(img)
@@ -273,7 +274,7 @@ func _model(id: String, at: Vector3, yaw: float, to_wall := false) -> Dictionary
 
 func _read(id: String):
 	var spec: Dictionary = MODELS[id]
-	var path := root.path_join(MODEL_DIR).path_join(spec.file)
+	var path := Paths.at(MODEL_DIR).path_join(spec.file)
 	var doc := GLTFDocument.new()
 	var st := GLTFState.new()
 	if not FileAccess.file_exists(path) or doc.append_from_file(path, st) != OK:
@@ -422,7 +423,7 @@ func _working(id: String, title: String, at: Vector3, yaw: float, controls: Stri
 	var dir := _dir(c)
 	if id == "pong":
 		if not FileAccess.file_exists(dir.path_join(_exe(c))): c.note = "no d2k.exe (build.bat)"
-		elif not FileAccess.file_exists(root.path_join(D2K_CART)): c.note = "no Defender 2000 cartridge (" + D2K_CART + ")"
+		elif not FileAccess.file_exists(Paths.at(D2K_CART)): c.note = "no Defender 2000 cartridge (" + D2K_CART + ")"
 	elif dir == "" or not FileAccess.file_exists(dir.path_join(_exe(c))):
 		c.note = "not installed (Steam)"
 	cabs.append(c)
@@ -451,7 +452,7 @@ func _close_off(c: Cab, tile: String) -> void:
 # sound started together each time round (no drift between them).
 const FILM_DB := -7.0
 func _film(c: Cab) -> void:
-	var file := root.path_join("Museum/loops/arcade_%s" % c.id)
+	var file := Paths.at("Museum/loops/arcade_%s" % c.id)
 	if not FileAccess.file_exists(file + ".ogv"): return
 	c.film = VideoStreamPlayer.new()
 	var vs := VideoStreamTheora.new()
@@ -637,7 +638,7 @@ func _start(c: Cab) -> void:
 	if c.id == "pong":   # (Defender 2000 straight into Plazma Pong, its picture 4:3)
 		DirAccess.make_dir_recursive_absolute(c.exhibit.userdata)
 		OS.create_process(_dir(c).path_join("d2k.exe").replace("/", "\\"), PackedStringArray([
-				root.path_join(D2K_CART).replace("/", "\\"), "--winsize=1152x864", "--plazma-pong",
+				Paths.at(D2K_CART).replace("/", "\\"), "--winsize=1152x864", "--plazma-pong",
 				"--exhibit=%d" % c.exhibit.port, "--userdata=" + c.exhibit.userdata.replace("/", "\\")]))
 		return
 	var dir := _dir(c).replace("/", "\\")
@@ -788,7 +789,7 @@ func _save_start(c: Cab) -> void:
 	var t := now - _save_t0
 	if t > 40.0 or t < _save_next: return
 	_save_next += 0.5
-	var dir := root.path_join("logs/shots/arcsave_" + c.id)
+	var dir := Paths.at("logs/shots/arcsave_" + c.id)
 	DirAccess.make_dir_recursive_absolute(dir)
 	var img: Image = c.exhibit.picture_image.duplicate()
 	img.resize(480, 270)
@@ -812,7 +813,7 @@ func film_tick(n: int) -> void:
 	var c := cabs[n]
 	if film_cab == null:
 		film_cab = c
-		film_dir = root.path_join("Museum/film/arcade_" + c.id)
+		film_dir = Paths.at("Museum/film/arcade_" + c.id)
 		DirAccess.make_dir_recursive_absolute(film_dir)
 		for f in DirAccess.get_files_at(film_dir): DirAccess.remove_absolute(film_dir.path_join(f))
 	if film_t0 == 0.0: main.player_pos = c.at + c.front() * 1.3 + Vector3(0, room8.lv, 0)   # (held there: the warp puts the visitor at the door)

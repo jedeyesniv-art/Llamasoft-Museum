@@ -2948,6 +2948,20 @@ Explorer pop up over the museum")
   Neon -> the void, 4 the iPad -> the handhelds, 5 the VR tower -> the drum, 6 the holodeck -> the holodeck, 7 the
   haunted cabinet -> the arcade). Their stands still run as test areas (the menu; vr.bat, holodeck.bat,
   vlm_depth.bat, neon_cloud.bat, ipad.bat). Polybius's VR version waits for a real headset (holodeck.bat --vr).
+- THE MUSEUM IN A PLAY FOLDER (owner 2026-12-20: "The Collection is primary and the Museum is secondary, attached to
+  the games and files we have available via the collection"; "All users need to do is fill the Game Files folder"):
+  tools/museum/export.ps1 exports src\museum (export_presets.cfg "Windows Desktop", the project packed in) to
+  build\museum\museum.exe; tools/package_collection.ps1 -Edition museum puts it in the play folder's museum\, with
+  museum\files = Museum\ hard-linked (less vr\ and shots\) + the res\ files it reads, and musicbox.exe beside the
+  launcher. paths.gd is the one place that knows both layouts (its header has the table); 106 sites in 28 scripts
+  ask it. Runtime-made files (TxK's copy) go to userdata\museum\vr, kept by a refresh. have.gd asks the launcher by
+  its play-folder name (LlamasoftMuseum.exe: before, every Steam / bring-your-own game would have shown its rope).
+  Steam is found where the registry's SteamPath says (steam_games.gd libraries(): the rooms, the music box's --steam,
+  the store link). The Visual C++ runtime goes beside touchHLE, the Tempest programs and Neon (both editions).
+  Checked from a scratch play folder: the hall (live retro8, films, models), the bedroom's ST (disk 0 played), the
+  Jaguar (Tempest 2000 played from library\), the VLM2 tunnel (Tempest 3000's music), Neon in the void, Akka Arrh
+  from Steam, the launcher's "Walk the museum"; nothing written into the repo. Still for a release: the Tempest
+  2000 / 3000 music (made from game files) is left out - to be made on the player's PC through musicbox.
 - THE STEAM GAMES RUN FROM THEIR STEAM INSTALL (owner 2026-12-20: "this should 'just work' without too much setup for
   a user"; no copies - tools/vrexhibit/prepare.py is gone): Minotaur Arcade (Goat Up VR, Gridrunner 2018 VR),
   Polybius, Moose Life, Akka Arrh, I, Robot. steam_games.gd finds each (any Steam library: its appmanifest's

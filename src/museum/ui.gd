@@ -12,6 +12,7 @@
 #                       pad glyphs, or the keys (KEYS, or the one after the colon) while the keyboard was used last
 #                       (`keyboard`, kept by prompt_stack.gd); the prompts' and panels' one way to say a button
 extends RefCounted
+const Paths := preload("res://paths.gd")
 
 const ACCENT := Color(1.0, 0.56, 0.14)      # the museum's orange (the collection's art: tools/steam_art.py)
 const TEXT := Color(0.93, 0.93, 0.95)
@@ -29,7 +30,7 @@ static var _weights := {}
 static func setup(root: String) -> void:
 	if font != null: return
 	var f := FontFile.new()
-	if f.load_dynamic_font(root.path_join("res/museum/fonts/InterVariable.ttf")) != OK:
+	if f.load_dynamic_font(Paths.at("res/museum/fonts/InterVariable.ttf")) != OK:
 		font = ThemeDB.fallback_font      # (no font file: Godot's own)
 		return
 	f.antialiasing = TextServer.FONT_ANTIALIASING_GRAY

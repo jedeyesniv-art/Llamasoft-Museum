@@ -1,4 +1,5 @@
 extends Node3D
+const Paths := preload("res://paths.gd")
 # THE BEDROOM (owner's design 2026-12-15) - a small space after two big ones. A small door in the middle of the
 # Psychedelia wall (room2.gd cuts it), a corridor 5 m west, a left turn, 5 m south, a bedroom door, and a British
 # boy's bedroom of the 1980s at night: dark but for the desk in the corner - an Atari ST, a small lamp - and the
@@ -127,7 +128,7 @@ var frames := 0
 
 func setup(main_: Node, room2: Node, ud: String, port: int) -> void:
 	main = main_
-	root = ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
+	root = Paths.repo()
 	w_x = room2.east - room2.SIZE
 	mz = room2.mid_z
 	x1 = w_x - 4.8
@@ -143,7 +144,7 @@ func setup(main_: Node, room2: Node, ud: String, port: int) -> void:
 	sky = Exhibit.new("atari_st_sky", port + 1, ud.path_join("room3_sky"), "")
 	sky.program = "lightsynth/Trip-A-Tron/tripatron.exe"
 	sky.program_args = PackedStringArray(SKY_ARGS)
-	var beat: String = root.path_join("Museum/sky_beat.wav")
+	var beat: String = Paths.at("Museum/sky_beat.wav")
 	if FileAccess.file_exists(beat): sky.program_args.append("--music=" + beat)   # (without it: it hears the PC, and is dark in silence)
 	sky.asleep = true
 	if main.tries.has("coords"): print("room3 x0 %.2f x1 %.2f z0 %.2f z1 %.2f" % [x0, x1, z0, z1])   # (tests: for --x=view_...)
@@ -191,7 +192,7 @@ func _lamp(pos: Vector3, colour: Color, energy: float, reach: float, parent: Nod
 # One of the museum's models (Museum\models\<name>.glb: tools/museum_model.py makes them - its middle at the
 # origin, standing on y = 0, in metres), set down at a place; null where the museum has not got it.
 func _model(model: String, at: Vector3, yaw: float) -> Node3D:
-	var path := root.path_join("Museum/models/" + model + ".glb")
+	var path := Paths.at("Museum/models/" + model + ".glb")
 	if not FileAccess.file_exists(path): return null
 	var doc := GLTFDocument.new()
 	var state := GLTFState.new()
@@ -841,7 +842,7 @@ func _build_room_things() -> void:
 		[Vector3(x1 - 0.01, 0, z1 - 0.62), -PI / 2.0], [Vector3(x0 + 1.13, 0, z0 + 0.01), 0.0],
 		[Vector3(desk.x, 0, z1 - 0.01), PI], [Vector3(desk.x + 1.3, 0, z1 - 0.01), PI]]
 	for k in places.size():
-		var art := _texture(root.path_join("art/panels/" + POSTERS[k] + ".png"), Rect2(0.03, 0.035, 0.94, 0.385) if POSTERS[k] == "llamatron" else Rect2())
+		var art := _texture(Paths.at("art/panels/" + POSTERS[k] + ".png"), Rect2(0.03, 0.035, 0.94, 0.385) if POSTERS[k] == "llamatron" else Rect2())
 		var tall := 0.9 * (art.get_height() / float(art.get_width()) if art != null else 1.4)
 		_picture(art, 0.9, places[k][0] + Vector3(0, TOP - tall / 2.0, 0), places[k][1])
 
@@ -916,7 +917,7 @@ func _drawn(img: Image) -> ImageTexture:
 
 # One of the launcher's panels (art/panels), at a size; a plain colour where it is missing.
 func _art(panel: String, w: int, h: int) -> Image:
-	var path := root.path_join("art/panels/" + panel + ".png")
+	var path := Paths.at("art/panels/" + panel + ".png")
 	var img: Image = Image.load_from_file(path) if FileAccess.file_exists(path) else null
 	if img == null:
 		img = Image.create(w, h, false, Image.FORMAT_RGBA8)
@@ -1274,11 +1275,11 @@ func _build_disks() -> void:
 		var paper := _mat(Color(0.78, 0.76, 0.7), 1.0)
 		paper.metallic_specular = 0.0
 		_slab(Vector3(-0.037, -0.045, 0.0017), Vector3(0.037, 0.012, 0.0019), paper, d)   # the label
-		var label := _texture(root.path_join("res/atari/labels/" + DISKS[i][4] + ".png")) if DISKS[i][4] != "" else null
+		var label := _texture(Paths.at("res/atari/labels/" + DISKS[i][4] + ".png")) if DISKS[i][4] != "" else null
 		if label != null:   # (the label's own shape is the paper's: the whole of it)
 			_picture(label, 0.074, Vector3(0, -0.0165, 0.0021), 0.0, 0.1, d)
 		else:
-			var tex := _texture(root.path_join("art/panels/" + DISKS[i][1] + ".png"))
+			var tex := _texture(Paths.at("art/panels/" + DISKS[i][1] + ".png"))
 			if tex != null:
 				var room := Vector2(0.07, 0.053)
 				var width := minf(room.x, room.y * tex.get_width() / float(tex.get_height()))

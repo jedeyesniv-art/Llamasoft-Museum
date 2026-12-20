@@ -40,6 +40,8 @@
 # Tests: --x=warp15 (the landing), warp16 (the living room), warp20 (its armchair), voidlookN, voidwalk, neonpad, neonfront,
 # nomusic, noneon, sofa, sg, sgplay, grr, grrplay, grrgo, grrlevelN, grrpics, tvmenu, neonplay, allard.
 extends Node3D
+const Paths := preload("res://paths.gd")
+const SteamGames := preload("res://steam_games.gd")
 
 const Exhibit := preload("res://exhibit.gd")
 const NeonCloud := preload("res://neon_cloud.gd")
@@ -257,7 +259,7 @@ var solid: Array[Rect2] = []          # the landing's things (x, z): not walked 
 func setup(main_: Node, room5_: Node, ud: String, port: int) -> void:
 	main = main_
 	room5 = room5_
-	root = ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
+	root = Paths.repo()
 	ez = room5.ez
 	cx = room5.void_x
 	door_x = room5.tx1 + WALL
@@ -277,7 +279,7 @@ func setup(main_: Node, room5_: Node, ud: String, port: int) -> void:
 			"--window_height=360", "--resolution_scale=1"])
 	neon.keep_states = true
 	neon.asleep = true
-	neon_ok = FileAccess.file_exists(root.path_join("build/lightsynth/neon/neon.exe"))
+	neon_ok = FileAccess.file_exists(Paths.at("build/lightsynth/neon/neon.exe"))
 	desk = SynthDesk.new()
 	add_child(desk)
 	desk.setup(main, room5.room4.box, "neon_void", ud, ["neon", "music"], DEFAULT_LOOK)
@@ -294,12 +296,12 @@ func setup(main_: Node, room5_: Node, ud: String, port: int) -> void:
 		if key == "neon_auto": neon_next = t + float(int(desk.look.neon_auto))
 	desk.player.bus = "Void"
 	desk.player.base_db = MUSIC_DB
-	if FileAccess.file_exists(root.path_join(MUSIC)): desk.player.own = [root.path_join(MUSIC)] as Array[String]
+	if FileAccess.file_exists(Paths.at(MUSIC)): desk.player.own = [Paths.at(MUSIC)] as Array[String]
 	sg = Exhibit.new("space_giraffe", port + 1, ud.path_join("room6_sg"))
 	sg.asleep = true
 	sg_allowed = main.quit_after < 0 or main.tries.has("sg")
 	var dir := _steam_dir("Space Giraffe", "SpaceGiraffePC.exe")
-	var helper := root.path_join("build/tempest/sg/d3d9.dll")
+	var helper := Paths.at("build/tempest/sg/d3d9.dll")
 	bought = [main.have.ready("sg"), main.have.ready("grrev")]
 	if not bought[0]: sg_missing = "out of order"
 	elif dir == "": sg_missing = "Space Giraffe isn't installed (Steam)"
@@ -315,7 +317,7 @@ func setup(main_: Node, room5_: Node, ud: String, port: int) -> void:
 	grr.asleep = true
 	grr_allowed = main.quit_after < 0 or main.tries.has("grr")
 	var gdir := _steam_dir("GridRunner Revolution", "GridRunnerRev_PC.exe")
-	var ghelper := root.path_join("build/grrev/d3d9.dll")
+	var ghelper := Paths.at("build/grrev/d3d9.dll")
 	if not bought[1]: grr_missing = "out of order"
 	elif gdir == "": grr_missing = "Gridrunner Revolution isn't installed (Steam)"
 	elif not FileAccess.file_exists(ghelper): grr_missing = "build its helper (tools\\gridrunner\\build_grrev_helper.bat)"
@@ -335,10 +337,10 @@ func setup(main_: Node, room5_: Node, ud: String, port: int) -> void:
 	cloud.set_layers(CLOUD_LAYER | CAT_LAYER)
 	_place_void()
 	if dir != "": _make_flash(dir.path_join("chunk.chunk"))
-	if FileAccess.file_exists(root.path_join(SG_FILM)):
+	if FileAccess.file_exists(Paths.at(SG_FILM)):
 		sg_film = VideoStreamPlayer.new()
 		var vs := VideoStreamTheora.new()
-		vs.file = root.path_join(SG_FILM)
+		vs.file = Paths.at(SG_FILM)
 		sg_film.stream = vs
 		sg_film.loop = true
 		sg_film.volume_db = -80.0
@@ -415,15 +417,7 @@ func _flash_check(p: Vector3) -> void:
 
 # A Steam game's folder: the default library, then those libraryfolders.vdf names ("" if it isn't there).
 func _steam_dir(folder: String, exe: String) -> String:
-	var steam := "C:/Program Files (x86)/Steam"
-	var roots := [steam]
-	var vdf := FileAccess.get_file_as_string(steam.path_join("steamapps/libraryfolders.vdf"))
-	for line in vdf.split("\n"):
-		var l := line.strip_edges()
-		if l.begins_with("\"path\""):
-			var parts := l.split("\"")
-			if parts.size() >= 4: roots.append(parts[3].replace("\\\\", "/"))
-	for r in roots:
+	for r in SteamGames.libraries():   # (steam_games.gd: where Steam says it is)
 		var d: String = (r as String).path_join("steamapps/common").path_join(folder)
 		if FileAccess.file_exists(d.path_join(exe)): return d
 	return ""
@@ -778,7 +772,7 @@ func _build_menu() -> void:
 		menu_vp.add_child(ring)
 		menu_rings.append(ring)
 		var icon := TextureRect.new()
-		var img := Image.load_from_file(root.path_join(GAMES[i][2]))
+		var img := Image.load_from_file(Paths.at(GAMES[i][2]))
 		if img != null: icon.texture = ImageTexture.create_from_image(img)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -952,7 +946,7 @@ const CHAIR_W := 1.2                  # the armchair's width (a real one's 0.92,
 
 
 func _glb(file: String) -> Node3D:
-	var path := root.path_join(MODELS + file)
+	var path := Paths.at(MODELS + file)
 	if not FileAccess.file_exists(path): return null
 	var doc := GLTFDocument.new()
 	var state := GLTFState.new()
@@ -1565,7 +1559,7 @@ func _film_frames() -> void:
 	if sg.taken < 600 or sg.taken == film_last: return
 	film_last = sg.taken
 	if sg.taken % 2 != 0: return
-	var dir := root.path_join("Museum/film/space_giraffe")
+	var dir := Paths.at("Museum/film/space_giraffe")
 	if film_saved == 0: DirAccess.make_dir_recursive_absolute(dir)
 	sg.picture_image.save_png(dir.path_join("film_%04d.png" % film_saved))
 	film_saved += 1

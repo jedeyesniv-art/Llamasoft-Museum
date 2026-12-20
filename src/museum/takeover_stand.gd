@@ -20,6 +20,7 @@
 #   at/X/Z/YAW/PITCH   enter/rescue|polybius   leave   inside/0|1   pressN   holdN (until the next hold)
 #   stick/LX/LY (held; SDL's: down positive)   shot/NAME   eye/NAME (the game's own picture saved)
 extends Node3D
+const Paths := preload("res://paths.gd")
 
 const Exhibit := preload("res://exhibit.gd")
 const INVERT_LOOK := true
@@ -91,8 +92,8 @@ func _ready() -> void:
 				var fa := part.split(":")
 				if fa.size() == 2: script_at.append([int(fa[0]), fa[1]])
 	hands_off = quit_after > 0
-	root = ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
-	if userdata == "": userdata = root.path_join("userdata/museum")
+	root = Paths.repo()
+	if userdata == "": userdata = Paths.at("userdata/museum")
 	DirAccess.make_dir_recursive_absolute(userdata)
 
 	var env := Environment.new()
@@ -251,9 +252,9 @@ func _start(b: Booth) -> void:
 	var exe := ""
 	var args := PackedStringArray()
 	if b.id == "rescue":
-		dir = root.path_join("Minotaur/MinotaurRescueVR")
+		dir = Paths.at("Minotaur/MinotaurRescueVR")
 		exe = "Oculus-Minorescue.exe"
-		var helper := root.path_join("build/mrvr/d3d9.dll")
+		var helper := Paths.at("build/mrvr/d3d9.dll")
 		if not FileAccess.file_exists(dir.path_join(exe)): b.note = "no game: Minotaur\\MinotaurRescueVR"
 		elif not FileAccess.file_exists(helper): b.note = "not built: tools\\minotaur\\build_mrvr.bat"
 		else:
