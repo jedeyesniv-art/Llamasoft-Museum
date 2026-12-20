@@ -10,7 +10,9 @@ python -I tools/steam_art.py [out dir]      (default art\\steam\\ - not in git: 
   logo.png                 transparent, over the hero
   icon_256.png             the llama on its field
   flag_1600x1000.png       the flag itself (to look at; also the README's / a release page's picture)
-and, in the repo: res/collection.ico (the launcher's program icon: 16 / 24 / 32 / 48 / 64 / 128 / 256).
+and, in the repo: res/collection.ico (the launcher's program icon: 16 / 24 / 32 / 48 / 64 / 128 / 256), and
+src/museum/splash.png (1920 x 1080: the museum's boot splash - project.godot application/boot_splash, owner
+2026-12-20: "when the museum boots we get a Godot splash. Can we make it our key art?").
 
 Edition: --edition=collection adds "THE COLLECTION" under the name (the Collection alone); the default is the plain
 name (the Collection + the museum).
@@ -232,6 +234,12 @@ def main():
     ic.put(LLAMA, 4, 5, 1)
     icon = ic.render(8)
     save(icon, out, 'icon_256.png')
+    # the museum's boot splash 1920 x 1080: the flag's lockup on a 16:9 field (always the museum's name), two thirds
+    # of the flag's size, its scanlines too (owner 2026-12-20: "a third smaller on the screen, with scanlines scaled
+    # down as well"): drawn three times over (cells of 16 px, 360 x 203 of them) and boxed down 3:1 - cells of 5 1/3
+    splash = compose(360, 203, 'museum', 3, 2).render(16)
+    splash = splash.crop((0, 4, 5760, 3244)).resize((1920, 1080), Image.BOX)
+    save(splash, os.path.join(ROOT, 'src', 'museum'), 'splash.png')
     # res/collection.ico: big sizes from the scanlined icon; small ones plain (scanlines turn to mush below 48)
     plain = Image.new('RGBA', (32, 32), FIELD + (255,))
     for r, line in enumerate(LLAMA):

@@ -2888,6 +2888,11 @@ Explorer pop up over the museum")
   sheets (tools/museum/arcade_sheets.py). Decals (Museum\decals: ambientCG's, opacity as alpha) by get_materials.py.
 - TEXT TO READ (reader.gd, 2026-12-20): any article or text hung in a room is given to main.reader.add() - A reads it
   close (a free eye in a cone before it, the page's light raised); room2.gd _press shows how (THE PLAZA's notes).
+- THE BOOT SPLASH (2026-12-20; owner: "when the museum boots we get a Godot splash. Can we make it our key art?"):
+  src/museum/splash.png, the key art's flag (our llama over LLAMASOFT MUSEUM, the scanlined orange field) at 1920 x
+  1080 - two thirds of the flag's size, its scanlines too (owner: "a third smaller ... with scanlines scaled down as
+  well": drawn 3x over, boxed down 3:1), made by tools/steam_art.py (in git: Godot reads it at boot); project.godot application/boot_splash: the image,
+  the field's colour round it on other shapes of screen (kept in aspect, filtered).
 - THE UI KIT (ui.gd): Inter (res/museum/fonts, OFL) as every Label's and Label3D's font; the accent orange; glyph()
   = a pad button drawn - since 2026-12-20 SOLID (a light disc, the letter / PlayStation shape cut in dark; the sticks
   a disc with a cap ring and L / R, the d-pad a cross, LB / LT / L3 / BACK ... solid pills); keycap() a key the same
