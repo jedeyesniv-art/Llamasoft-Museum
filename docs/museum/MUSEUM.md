@@ -2889,7 +2889,29 @@ Explorer pop up over the museum")
 - TEXT TO READ (reader.gd, 2026-12-20): any article or text hung in a room is given to main.reader.add() - A reads it
   close (a free eye in a cone before it, the page's light raised); room2.gd _press shows how (THE PLAZA's notes).
 - THE UI KIT (ui.gd): Inter (res/museum/fonts, OFL) as every Label's and Label3D's font; the accent orange; glyph()
-  = a pad button drawn (letters in rings, PlayStation shapes by the pad's name, pills for LB / START ...); hints().
+  = a pad button drawn - since 2026-12-20 SOLID (a light disc, the letter / PlayStation shape cut in dark; the sticks
+  a disc with a cap ring and L / R, the d-pad a cross, LB / LT / L3 / BACK ... solid pills); keycap() a key the same
+  way; line() a line with buttons in it ("{A} Play it"); hints() (the panels' rows: the new glyphs too).
+- THE PROMPTS (prompt_stack.gd, 2026-12-20; owner: "clean button prompt icons displayed stacked on the bottom left
+  side of the screen. A to play, X to edit etc ... reminiscent of modern Zelda titles ... consistent, elegant and
+  minimal ... any time there is a text button prompt onscreen"; asked: filled discs, a title above the stack, keys
+  for the last device used, the panels keeping their own rows restyled). main.prompt is the stack; a room's `prompt`
+  string is LINES ("\n" between): a line with no button first = the TITLE (what is here, or what is happening -
+  "is starting..."); "{A} Play it" = a ROW (its buttons, then its words - the first letter made a capital); a plain
+  line after the rows = a NOTE (quieter). Buttons: {A} {B} {X} {Y} {LB} {RB} {LT} {RT} {L3} {R3} {BACK} {START}
+  {DPAD} {STICK} {RSTICK}; twice = written twice ("{L3}{L3} End it"); the keyboard's key (ui.gd KEYS: A / B / L3 = E,
+  X = F, R3 = Tab, BACK = Backspace, LT / RT = C / Space ...) or one named: "{A:Space}". The keys show while a key or
+  the mouse was used last (prompt_stack._input sets Ui.keyboard; a pad's button / stick back to glyphs; Ui.ps: a
+  PlayStation pad's shapes). main._say's notice = the title for a moment, the rows kept. A new set of buttons fades
+  in (0.18 s, a slide); the same buttons with new words change in place. (Owner, the same day: "remove the shadow
+  around the buttons and make the buttons 35% smaller and slightly more towards the bottom right corner ...
+  unobtrusive": 0.65 the size, 80 px in and 38 px up at 1080p, no corner shading or ring behind a glyph - the words a
+  thin dark edge only.) Captions in capitals become titles by main._nice_title
+  ("GRIDRUNNER  (VIC-20)" -> "Gridrunner (VIC-20)"; VLM, VR, roman numerals kept). The lightsynths' panel hidden:
+  its "how to get it back" rows are the stack's (zone_panel.hidden_prompt). Not changed: the stands' own test
+  windows (takeover_stand, vr_stand, ipad_stand), the panels' and the menu's own rows (restyled glyphs only).
+  Tests: --x=prompts (scripted runs make the walk's prompts - no pad), keys (the keyboard's), psglyphs,
+  printprompt (the text every 60 frames); pictures logs\prompts.
 - THE MENU (museum_menu.gd, drawn by hand): a column down the left; Resume, Warp (WARPS: one per major area, eleven),
   Options (Display: mode, size, vsync, frame limit Off / 30 .. 240; Graphics: Quality Low / Medium / High / Ultra /
   Custom, GI, shadows, AO, glow, reflections, haze, AA, upscaling Off / FSR 1 / FSR 2, 3D resolution; Controls;

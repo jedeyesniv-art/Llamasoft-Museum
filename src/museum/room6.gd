@@ -1298,7 +1298,7 @@ func put_down() -> void:
 		_play(false)
 		left_at = t
 		l3_at = Time.get_ticks_msec() / 1000.0
-		main._say("%s left running: A here to go back to it, L3 again to close it" % _title(game), 3.0)
+		main._say("%s left running: {A} here to go back, {L3} again to close it" % _title(game), 3.0)
 		return
 	if menu:
 		if game >= 0 and play_wait:
@@ -1497,20 +1497,20 @@ func _colour_of(img: Image) -> Color:
 func _prompt(p: Vector3) -> void:
 	prompt = ""
 	if neon_pad:
-		prompt = "Neon's own controls      Click the left stick (E): back to walking"
+		prompt = "Neon's own controls\n{L3} Back to walking"
 	elif played:
-		prompt = "%s (%s)      Click the right stick (Tab): another view      Click the left stick (E): step back (twice: close it)" % [_title(game), view_name()]
+		prompt = "%s (%s)\n{R3} Another view\n{L3} Step back\n{L3}{L3} Close it" % [_title(game), view_name()]
 	elif menu:
-		prompt = ("%s is starting (Steam)...      Click the left stick (E): step back" % _title(game)) if play_wait else "The screen      Left / right: pick a game      A: play it      B or click the left stick (E): step back"
+		prompt = ("%s is starting (Steam)...\n{L3} Step back" % _title(game)) if play_wait else "The screen\n{DPAD} Pick a game\n{A} Play it\n{B}{L3} Step back"
 	elif sitting:
-		prompt = "In the armchair      A (E): the screen      Click the left stick: get up"
+		prompt = "In the armchair\n{A} The screen\n{L3} Get up"
 	elif _by_sofa(p):
-		prompt = "The armchair      A (E, or a click): sit down"
+		prompt = "The armchair\n{A} Sit down"
 	elif _in_room(p) and visible:
-		if game >= 0 and left_at >= 0.0: prompt = "%s is still running      A (E, or a click): back to it      (closed in %d s)" % [_title(game), int(ceil(LEAVE_KEEP - (t - left_at)))]
-		else: prompt = "The screen: Space Giraffe, Gridrunner Revolution      A (E, or a click): choose one, from %s      (nearer: the armchair, the cushion)" % SPOTS[_nearest_spot(p)][0]
+		if game >= 0 and left_at >= 0.0: prompt = "%s is still running\n{A} Back to it\nClosed in %d s" % [_title(game), int(ceil(LEAVE_KEEP - (t - left_at)))]
+		else: prompt = "The screen: Space Giraffe, Gridrunner Revolution\n{A} Choose one, from %s\nNearer: the armchair, the cushion" % SPOTS[_nearest_spot(p)][0]
 	elif neon_can(p):
-		prompt = "X (F): Neon's presets and the music"
+		prompt = "{X} Neon's presets and the music"
 
 
 # A handheld (the Pocket PC, the iPad, the Vita) in the visitor's hands out here.
@@ -1557,7 +1557,7 @@ func _music(delta: float, here: bool) -> void:
 	desk.update(delta, here, want)   # (the look, the panel, the music: TxK's theme, or the visitor's pick, or the PC's sound)
 	music = desk.player.player
 	music_k = desk.player.level()
-	desk.prompt = "Neon: the left stick plays it      X (F): hide the panel - then the whole pad is Neon's"
+	desk.prompt = "Neon\n{STICK} Play it\n{X} Hide the panel (then the whole pad is Neon's)"
 
 
 # Neon's presets, the desk's side: how many there are (its grid), the saved one given to each run of Neon, the

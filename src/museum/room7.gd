@@ -815,13 +815,13 @@ func _goat_y() -> float:
 func _prompt(p: Vector3) -> void:
 	prompt = ""
 	if goat_played:
-		prompt = "Goat Up VR      Click the left stick (E): step back"
+		prompt = "Goat Up VR\n{L3} Step back"
 		return
 	if visible and _at_goat(p, main.yaw):
 		if goat.note != "": prompt = "Goat Up VR: " + goat.note
 		elif not goat.on: prompt = "Goat Up VR: not started in a scripted run (--x=goat starts it)" if main.quit_after >= 0 else "Goat Up VR"
 		elif goat.exhibit.taken <= 0: prompt = "Goat Up VR: starting..."
-		else: prompt = "Goat Up VR      A (E, or a click): play it from here"
+		else: prompt = "Goat Up VR\n{A} Play it from here"
 		return
 
 

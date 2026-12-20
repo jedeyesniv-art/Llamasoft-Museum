@@ -1342,9 +1342,10 @@ func _prompt() -> void:
 		prompt = note
 		return
 	prompt = arcade.prompt(main.player_pos)
+	if prompt != "": prompt = main._nice_title(prompt.get_slice("\n", 0)) + prompt.substr(prompt.get_slice("\n", 0).length())
 	if prompt != "" or focus: return
 	if at_panel != 0.0:
-		prompt = "The holodeck's panel      A (E, or a click): use it"
+		prompt = "The holodeck's panel\n{A} Use it"
 		return
 	if not running(): return
 	var name := _name()
@@ -1352,9 +1353,9 @@ func _prompt() -> void:
 	var starting: bool = (id == "gridrunner" and gridrunner.exhibit.taken <= 0) or (id == "rescue" and rescue.taken <= 0) or (round.has(id) and round[id].exhibit.taken <= 0)
 	if synth >= 0: starting = screen_lit <= 0.0
 	if walking():
-		prompt = name + (": paused" if looking() else "") + "      A (E), or a click of the left stick: play on from here      Two clicks: end it      The panel: behind the play spot"
+		prompt = main._nice_title(name) + (": paused" if looking() else "") + "\n{A} Play on from here\n{L3}{L3} End it\nThe panel: behind the play spot"
 	else:
-		prompt = name + (": starting..." if starting else "") + "      Click the left stick (E): %s      Two clicks: end it" % ("pause, to walk round it" if _vr() != null else "walk about")
+		prompt = main._nice_title(name) + (": starting..." if starting else "") + "\n{L3} %s\n{L3}{L3} End it" % ("Pause, to walk round it" if _vr() != null else "Walk about")
 
 
 # THE LIGHTSYNTH ON THE GREAT SCREEN: the one picked awake, the others asleep; its picture on the screen (the screen

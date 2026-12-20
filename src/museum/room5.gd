@@ -496,9 +496,9 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 		l.light_energy = lerpf(l.light_energy, 0.4 + 1.6 * tint.get_luminance() if cur.pic_w > 0 else 0.0, minf(1.0, delta * 4.0))
 	prompt = ""
 	desk.prompt = ""
-	if vlm_played: prompt = "VLM2: Effect %d   (beat detection: %s)      D-pad left / right: the effect -1 / +1, up / down: -10 / +10      Back (Backspace): its menu      Click the left stick (E): stop" % [vlm_effect, ["off", "RAQ 1", "RAQ 2"][clampi(vlm_beat, 0, 2)]]
-	elif near_walls and shown == 0: prompt = "The VLM on the walls      X (F): the lightsynths and the music"
-	elif near_walls: prompt = "VLM2 on the walls: Effect %d      A (E, or a click): play it      X (F): the lightsynths and the music" % vlm_effect
+	if vlm_played: prompt = "VLM2: Effect %d\n{DPAD} The effect (up / down: by 10)\n{BACK} Its menu\n{L3} Stop\nBeat detection: %s" % [vlm_effect, ["off", "RAQ 1", "RAQ 2"][clampi(vlm_beat, 0, 2)]]
+	elif near_walls and shown == 0: prompt = "The VLM on the walls\n{X} The lightsynths and the music"
+	elif near_walls: prompt = "VLM2 on the walls: Effect %d\n{A} Play it\n{X} The lightsynths and the music" % vlm_effect
 
 
 # The walls' effect by where the visitor is: into another stretch (a metre past its line, so standing on the line

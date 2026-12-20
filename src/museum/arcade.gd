@@ -693,11 +693,11 @@ func step_back() -> void:
 func prompt(p: Vector3) -> String:
 	if played != null and played.haunt != null: return played.haunt.prompt()
 	if played != null:
-		return played.title + ("" if played.exhibit.taken > 0 else ": starting...") + "      Click the left stick (E): step back"
+		return played.title + ("" if played.exhibit.taken > 0 else ": starting...") + "\n{L3} Step back"
 	var c := _at(p, REACH)
 	if c == null: return ""
 	if c.note != "": return c.title + "      " + c.note
-	return c.title + "      A (E, or a click): play"
+	return c.title + "\n{A} Play"
 
 
 func update(delta: float, p: Vector3, pad: Array, here: bool) -> void:

@@ -33,6 +33,7 @@ extends Node3D
 # (loaded by path: the project runs without Godot's editor ever having indexed it)
 const Look := preload("res://look.gd")
 const Ui := preload("res://ui.gd")
+const PromptStack := preload("res://prompt_stack.gd")
 const Exhibit := preload("res://exhibit.gd")
 const Lawn := preload("res://lawn.gd")
 const HallSet := preload("res://hall_set.gd")
@@ -277,7 +278,7 @@ var glow_lamps: Array[Light3D] = []
 var glow_now: Array[Color] = []
 var env: Environment
 var columns: Array[Vector3] = []    # (x, radius, z): what the visitor can't walk through
-var prompt: Label
+var prompt: PromptStack   # what the visitor can do now: buttons stacked bottom left (prompt_stack.gd)
 var stats: Label
 var prev_buttons := {}
 var dbg_take := 0.0
@@ -2298,16 +2299,10 @@ func _build_hud() -> void:
 	layer.add_child(lawn_hud)
 	inventory = Inventory.new()
 	layer.add_child(inventory)
-	prompt = Label.new()
-	prompt.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	prompt.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	prompt.position.y -= 70
-	prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	prompt.add_theme_font_size_override("font_size", 22)
-	prompt.add_theme_color_override("font_color", Color(0.75, 0.75, 0.75))
-	prompt.add_theme_color_override("font_outline_color", Color(0, 0, 0))
-	prompt.add_theme_constant_override("outline_size", 6)
+	prompt = PromptStack.new()
 	layer.add_child(prompt)
+	if tries.has("keys"): Ui.keyboard = true   # (tests: the prompts as the keyboard's)
+	if tries.has("psglyphs"): Ui.ps = true     # (... as a PlayStation pad's)
 	stats = Label.new()
 	stats.position = Vector2(16, 12)
 	stats.add_theme_font_size_override("font_size", 16)
@@ -2317,9 +2312,30 @@ func _build_hud() -> void:
 	layer.add_child(stats)
 
 
+# A caption in capitals as a prompt's title: "GRIDRUNNER  (VIC-20)" -> "Gridrunner (VIC-20)", "TRIP-A-TRON" ->
+# "Trip-A-Tron"; roman numerals, words with a digit and short names (VLM, VR, TXK) kept. Not in capitals: as it is.
+static func _nice_title(t: String) -> String:
+	if t != t.to_upper(): return t
+	var name := t.get_slice("  (", 0)
+	var words := []
+	for w in name.split(" ", false):
+		var parts := []
+		for p in w.split("-"):
+			var keep := p.length() <= 3 and not p in ["THE", "OF", "AND", "IN", "ON", "A", "AN", "TO", "UP", "OUT"]
+			var roman := p != ""
+			for ch in p:
+				if not ch in "IVX": roman = false
+				if ch in "0123456789": keep = true
+			parts.append(p if keep or roman else p.left(1) + p.substr(1).to_lower())
+		words.append("-".join(parts))
+	return " ".join(words) + ((" (" + t.get_slice("  (", 1)) if t.contains("  (") else "")
+
+
 func _say(text: String, seconds: float) -> void:
 	notice = text
 	notice_until = Time.get_ticks_msec() / 1000.0 + seconds
+	prompt.notice = text   # (the prompts' title for now)
+	prompt.notice_until = notice_until
 
 
 # How far from the screen the picture takes `fill` of the view (of its height; of its width in a narrow view).
@@ -2587,7 +2603,7 @@ func _fog(delta: float) -> void:
 # The text's size (the menu's Options): the prompt and the stats line.
 func set_text_scale(k: float) -> void:
 	k *= maxf(1.0, get_viewport().get_visible_rect().size.y / 1080.0)   # (the window's height: 4K reads as 1080p)
-	prompt.add_theme_font_size_override("font_size", int(22 * k))
+	prompt.scale_k = k
 	stats.add_theme_font_size_override("font_size", int(16 * k))
 
 
@@ -2915,11 +2931,11 @@ func _synth_host() -> Node:
 
 
 func _walk(delta: float) -> void:
-	if hands_off:
+	if hands_off and not tries.has("prompts"):   # (tests: --x=prompts - the walk's prompts made, no pad)
 		lawn_hud.visible = play == Play.LAWN
 		return
 	var pads := Input.get_connected_joypads()
-	var d: int = pads[0] if pads.size() > 0 else -1
+	var d: int = pads[0] if pads.size() > 0 and not hands_off else -1
 	if menu.is_open:   # (the museum's menu has the pad: nobody walks)
 		menu.update(d)
 		prompt.text = ""
@@ -2934,7 +2950,7 @@ func _walk(delta: float) -> void:
 	var right_click := _pressed("seat", d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_RIGHT_STICK)) or _pressed("tab", Input.is_key_pressed(KEY_TAB))
 	var left_click := _pressed("down", d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_LEFT_STICK))
 	lawn_hud.visible = play == Play.LAWN
-	prompt.position.y = get_viewport().get_visible_rect().size.y * (0.875 if play == Play.LAWN else 1.0) - 80.0
+	prompt.bottom = 0.875 if play == Play.LAWN else 1.0
 	if play == Play.NONE and reader.busy():   # (an article read - reader.gd: the pad floats the eye; L3 / E back)
 		if left_click or use: reader.close()
 		else: reader.step(d, delta)
@@ -2949,7 +2965,8 @@ func _walk(delta: float) -> void:
 	var desk := _synth_host()
 	if play == Play.NONE and desk != null:   # (a room's lightsynths: standing still, the pad theirs - room4.gd, synth_desk.gd)
 		_synth_pad(d, delta, desk)
-		prompt.text = notice if showing else desk.prompt
+		var hidden: String = desk.panel.hidden_prompt() if desk.panel != null else ""
+		prompt.text = desk.prompt if desk.prompt != "" or hidden == "" else hidden
 		prompt.modulate.a = 1.0
 		return
 	if play == Play.NONE and room4.busy():   # (the Tempest Zone's big screen: L3 / E back to the Jaguar; R3 / Tab its views)
@@ -3014,7 +3031,7 @@ func _walk(delta: float) -> void:
 			_set_play(Play.NONE)
 			return
 		showing = Time.get_ticks_msec() / 1000.0 < notice_until
-		prompt.text = notice if showing else "Click the right stick (Tab): another seat      Click the left stick (E): put the pad down"
+		prompt.text = "{R3} Another seat\n{L3} Put the pad down"
 		prompt.modulate.a = 1.0 if showing else move_toward(prompt.modulate.a, 0.0 if light_level < 0.05 else 1.0, delta * 0.5)
 		return
 	if play == Play.LAWN:
@@ -3027,7 +3044,7 @@ func _walk(delta: float) -> void:
 			return
 		_look(d, delta)
 		showing = Time.get_ticks_msec() / 1000.0 < notice_until
-		prompt.text = notice if showing else "Click the right stick (Tab): from above      Click the left stick (E): get off"
+		prompt.text = "{R3} " + ("The rider's eyes" if lawn_view == 1 else "From above") + "\n{L3} Get off"
 		prompt.modulate.a = 1.0 if showing else move_toward(prompt.modulate.a, 0.0, delta * 0.25)
 		return
 	prompt.modulate.a = 1.0
@@ -3096,9 +3113,13 @@ func _walk(delta: float) -> void:
 	if on_lawn and (a_now or use):
 		_set_play(Play.LAWN)
 		return
-	prompt.text = ("The game is starting..." if asked_screen != null else "A (or E): play" + ("      X (or F): the next version" if at_screen.versions.size() > 1 else "")) if at_screen != null else "" if not on_lawn else "A (or E): carry on mowing      X (or F): a fresh lawn" if lawn_game_on else "A (or E): mow the lawn"
+	prompt.text = ""
+	if at_screen != null:   # (a screen's mark: its game, and its versions on X)
+		var name := _nice_title(at_screen.title)   # (static: rooms call main._nice_title too)
+		prompt.text = (name + " is starting...") if asked_screen != null else name + "\n{A} Play" + ("\n{X} Next version" if at_screen.versions.size() > 1 else "")
+	elif on_lawn: prompt.text = "Hover Bovver\n{A} Carry on mowing\n{X} A fresh lawn" if lawn_game_on else "Hover Bovver\n{A} Mow the lawn"
 	if lawn.holds(player_pos, 0.3) and lawn_setup != 2: prompt.text = "The lawn is being laid (a minute, the first time)..."
-	if article >= 0 and asked_screen == null: prompt.text = "A (or E): read"
+	if article >= 0 and asked_screen == null: prompt.text = "{A} Read"
 	if prompt.text == "" and room2.prompt != "": prompt.text = room2.prompt
 	if prompt.text == "" and room3.prompt != "": prompt.text = room3.prompt
 	if prompt.text == "" and vita.prompt != "": prompt.text = vita.prompt
@@ -3109,7 +3130,6 @@ func _walk(delta: float) -> void:
 	if prompt.text == "" and room6.prompt != "": prompt.text = room6.prompt
 	if prompt.text == "" and room7.prompt != "": prompt.text = room7.prompt
 	if prompt.text == "" and room8.prompt != "": prompt.text = room8.prompt
-	if showing: prompt.text = notice
 	var move := Vector2.ZERO
 	if d >= 0:
 		move = Vector2(Input.get_joy_axis(d, JOY_AXIS_LEFT_X), Input.get_joy_axis(d, JOY_AXIS_LEFT_Y))
@@ -3298,6 +3318,7 @@ func _process(delta: float) -> void:
 			var v := x.split("_")
 			warp_to(["view", Vector3(float(v[1]), float(v[2]), float(v[3])), deg_to_rad(float(v[4])), deg_to_rad(float(v[5]))])
 			print("warp: view at %s - %s" % [str(player_pos), Zone.keys()[zone]])
+		if x == "printprompt" and frame_count % 60 == 0: print("prompt at %d: '%s'" % [frame_count, prompt.text.replace("\n", " | ")])   # (tests)
 		if x.begins_with("atscreen") and frame_count == 30:   # (tests: --x=atscreenN[_V] - on screens[N]'s mark, facing it[, its version V])
 			var nv := x.substr(8).split("_")
 			var sc: Screen = screens[clampi(int(nv[0]), 0, screens.size() - 1)]

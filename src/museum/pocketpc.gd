@@ -432,11 +432,11 @@ func update(delta: float, pad: Array, hz: float) -> void:
 	hand_light.visible = hand_light.light_energy > 0.0
 	prompt = ""
 	if held:
-		var next: String = VIEWS[(view + 1) % VIEWS.size()].to_lower()
-		if game < 0: prompt = "The Pocket PC      Stick / d-pad: pick a game      A: start      Click the right stick (Tab): %s      B or click the left stick (E): in your pocket" % next
-		else: prompt = "The Pocket PC: %s%s      X: its home screen      Click the right stick (Tab): %s      Click the left stick (E): in your pocket" % [GAMES[game][0], "" if showing else " is starting...", next]
+		var next: String = VIEWS[(view + 1) % VIEWS.size()]
+		if game < 0: prompt = "The Pocket PC\n{STICK} Pick a game\n{A} Start\n{R3} %s\n{B}{L3} In your pocket" % next
+		else: prompt = "The Pocket PC: %s%s\n{X} Its home screen\n{R3} %s\n{L3} In your pocket" % [GAMES[game][0], "" if showing else " is starting...", next]
 	elif _aimed(main.player_pos):
-		prompt = "The Pocket PC      A (E, or a click): pick it up"
+		prompt = "The Pocket PC\n{A} Pick it up"
 
 
 func _tests() -> void:

@@ -1148,9 +1148,9 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, active := true, in_
 	if frames > 600: prof.stations = prof.get("stations", 0) + Time.get_ticks_usec() - ts
 	prompt = ""
 	if playing and game < 0 and tv_film != null and not _t2k_live(): prompt = "Tempest 2000 is starting..."
-	elif playing: prompt = ("Tempest 2000 - our Remaster" if game < 0 else CARTS[game][1]) + "      Back (Backspace): its menu      Click the right stick (Tab): %s      Click the left stick (E): back to the Jaguar" % VIEWS[(view + 1) % VIEWS.size()].to_lower()
+	elif playing: prompt = ("Tempest 2000 - our Remaster" if game < 0 else CARTS[game][1]) + "\n{BACK} Its menu\n{R3} %s\n{L3} Back to the Jaguar" % VIEWS[(view + 1) % VIEWS.size()]
 	elif near_tv and aimed >= 0: prompt = ""   # (its tag over the cartridge says it: zone_tags.gd)
-	elif near_tv: prompt = "Tempest 2000 on the Jaguar, as it was      A (E, or a click): play it      (look at a cartridge on the table to play that)"
+	elif near_tv: prompt = "Tempest 2000 on the Jaguar, as it was\n{A} Play it\nOr look at a cartridge on the table to play that"
 	var joypads := Input.get_connected_joypads()
 	tags.step(delta, near_tv and not playing and not synth and active and in_part, aimed, joypads[0] if not joypads.is_empty() else -1)
 	for st in stations:
@@ -1273,7 +1273,7 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, active := true, in_
 	logo_mat.set_shader_parameter("time", frames / 60.0)
 	if synth and not (active and in_part): synth_end()   # (gone from the zone - the menu's warp: the mode left)
 	if synth: prompt = ""   # (the panel says it all; hidden, nothing)
-	elif prompt == "" and active and in_part and synth_can(p): prompt = "X (F): the lightsynths' panel"
+	elif prompt == "" and active and in_part and synth_can(p): prompt = "{X} The lightsynths' panel"
 	_synth_tests()
 	var t3 := Time.get_ticks_usec()
 	if main.tries.has("prof") and music != null and music.playing and frames % 60 == 0: print("prof: music %.0f dB at frame %d, x %.1f y %.1f%s" % [music.volume_db, frames, p.x, p.y, " (played)" if playing else ""])

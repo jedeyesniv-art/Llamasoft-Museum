@@ -157,7 +157,7 @@ func step(d: int, delta: float) -> void:
 	off.y += rise * speed * delta
 	_keep_in()
 	var fade := clampf((since - PROMPT_SECS) / 2.0, 0.0, 1.0)
-	prompt = "" if fade >= 1.0 else "Left stick (WASD): move, push in      LT / RT (C / Space): down / up      Click the left stick (E): back"
+	prompt = "" if fade >= 1.0 else "{STICK} Move, push in\n{LT}{RT} Down / up\n{L3} Back"
 
 
 func _trigger(d: int, axis: JoyAxis) -> float:

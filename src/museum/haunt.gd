@@ -245,9 +245,9 @@ func step_back() -> bool:
 
 func prompt() -> String:
 	match state:
-		CAB: return "Polybius" + ("" if vr.exhibit.taken > 0 else ": starting...") + "      Click the left stick (E): step back"
-		INSIDE: return "Right stick: look about      Click the left stick (E): pause"
-		PAUSE: return "Paused - left stick: fly, right stick: look, LT / RT: down / up      A: play on      Click the left stick (E): leave"
+		CAB: return "Polybius" + ("" if vr.exhibit.taken > 0 else ": starting...") + "\n{L3} Step back"
+		INSIDE: return "Polybius\n{RSTICK} Look about\n{L3} Pause"
+		PAUSE: return "Polybius: paused\n{STICK} Fly\n{RSTICK} Look\n{LT}{RT} Down / up\n{A} Play on\n{L3} Leave"
 	return ""
 
 

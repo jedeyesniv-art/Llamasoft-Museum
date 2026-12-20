@@ -346,15 +346,16 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 
+# Hidden: for a moment, how to get it back - the museum's prompts (prompt_stack.gd; main.gd shows it), not drawn here.
+func hidden_prompt() -> String:
+	return "{X} Show the panel\n{B:Backspace} Done\n{DPAD} Effects\n{STICK} Play it" if on and not shown and hint_t > 0.0 else ""
+
+
 func _draw() -> void:
 	var view := get_viewport_rect().size
 	var text_pct: float = main.menu.text_pct if main.menu != null and "text_pct" in main.menu else 100.0
 	var u := view.y / 1080.0 * (0.85 + 0.15 * text_pct / 100.0)
 	var ps := Ui.playstation(pad)
-	if on and not shown and hint_t > 0.0:   # (hidden: for a moment, how to get it back)
-		var a := minf(1.0, hint_t)
-		var parts := ["x", "Show the panel", "b", "Done", "dpad", "Effects", "stick", "Play it"] if pad >= 0 else ["F: show the panel", "Backspace: done", "Arrows: effects", "WASD: play it"]
-		Ui.hints(self, Vector2(48.0 * u, view.y - 52.0 * u), 16.0 * u, parts, ps, Color(Ui.DIM, a))
 	if ease_k <= 0.001: return
 	var e := 1.0 - pow(1.0 - ease_k, 3.0)
 	var white := Color(Ui.TEXT, e)

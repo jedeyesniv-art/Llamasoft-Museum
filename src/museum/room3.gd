@@ -1440,17 +1440,17 @@ func update(delta: float, p: Vector3, yaw: float, pitch: float, pad: Array, hz: 
 	match at:
 		At.WALK:
 			if not here: pass
-			elif Vector2(p.x - seat.x, p.z - seat.z).length() < 1.3: prompt = "A (or E): sit at the desk"
-			elif Vector2(p.x - wardrobe_at.x, p.z - wardrobe_at.z).length() < 1.6: prompt = "A (or E): %s the wardrobe" % ("close" if wardrobe_open else "open")
+			elif Vector2(p.x - seat.x, p.z - seat.z).length() < 1.3: prompt = "{A} Sit at the desk"
+			elif Vector2(p.x - wardrobe_at.x, p.z - wardrobe_at.z).length() < 1.6: prompt = "{A} %s the wardrobe" % ("Close" if wardrobe_open else "Open")
 		At.SEATED:
-			var held := "      (in your hand: %s)" % DISKS[hand][0] if hand >= 0 else ""
+			var held := "\nIn your hand: %s" % DISKS[hand][0] if hand >= 0 else ""
 			match _looked(yaw, pitch):
-				1: prompt = ("A (or E): put the disk back" if hand >= 0 else "A (or E): the disk box") + held
-				2: prompt = ("A (or E): put %s in the drive" % DISKS[hand][0]) if hand >= 0 else "Pick a disk from the box first"
-				_: prompt = "Look at the disk box or the computer      Click the left stick: get up" + held
+				1: prompt = ("{A} Put the disk back" if hand >= 0 else "{A} The disk box") + held
+				2: prompt = ("{A} Put %s in the drive" % DISKS[hand][0]) if hand >= 0 else "Pick a disk from the box first"
+				_: prompt = "Look at the disk box or the computer\n{L3} Get up" + held
 		At.BROWSE:
 			if flip != 0: sel = clampi(sel + flip, 0, DISKS.size() - 1)
-			prompt = "%s      Left / right: flip      A (Space): take it      B (E): put the box back" % DISKS[sel][0]
+			prompt = "%s\n{DPAD} Flip\n{A:Space} Take it\n{B} Put the box back" % DISKS[sel][0]
 			if pressed & (1 << JOY_BUTTON_A):
 				hand = sel
 				at = At.SEATED
@@ -1474,7 +1474,7 @@ func update(delta: float, p: Vector3, yaw: float, pitch: float, pad: Array, hz: 
 				st.wake()
 			if not st.asleep and st.taken > 4: at = At.PLAY
 		At.PLAY:
-			prompt = DISKS[hand][0] + "      Back (Backspace): its menu      Click the left stick (E): stop, and take the disk out"
+			prompt = DISKS[hand][0] + "\n{BACK} Its menu\n{L3} Stop and take the disk out"
 		At.EJECT:
 			if t > 0.8: at = At.SEATED
 	_place_disks(delta)

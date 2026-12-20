@@ -233,9 +233,9 @@ func update(delta: float, pad: Array, hz: float) -> void:
 	prompt = ""
 	if held:
 		var what := "TxK on the PlayStation Vita" if showing else "TxK is starting..."
-		prompt = what + "      Click the right stick (Tab): %s      Click the left stick (E): in your pocket" % VIEWS[(view + 1) % VIEWS.size()].to_lower()
+		prompt = what + "\n{R3} %s\n{L3} In your pocket" % VIEWS[(view + 1) % VIEWS.size()]
 	elif _aimed(main.player_pos):
-		prompt = "TxK on the PlayStation Vita      A (E, or a click): pick it up"
+		prompt = "TxK on the PlayStation Vita\n{A} Pick it up"
 
 
 func _tests() -> void:

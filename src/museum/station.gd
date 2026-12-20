@@ -450,14 +450,14 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, lead: bool, in_part
 		name_label.modulate.a = dim
 	# the prompt
 	prompt = ""
-	if playing: prompt = title + "      Back (Backspace): its menu      Click the right stick (Tab): %s      Click the left stick (E): back" % (room4.VIEWS[(view + 1) % room4.VIEWS.size()] as String).to_lower()
+	if playing: prompt = title + "\n{BACK} Its menu\n{R3} %s\n{L3} Back" % (room4.VIEWS[(view + 1) % room4.VIEWS.size()] as String)
 	elif load_t >= 0.0: prompt = title
 	elif near:
 		if not ok: prompt = "%s: not here yet - %s" % [title, missing]
-		elif kind == "t3k" and not disc_in: prompt = title + " on the Nuon (2000)      A (E, or a click): put the disc in"
-		elif kind == "t4k" and not disc_in: prompt = title + "      A (E, or a click): start it and play it on the big screen"
+		elif kind == "t3k" and not disc_in: prompt = title + " on the Nuon (2000)\n{A} Put the disc in"
+		elif kind == "t4k" and not disc_in: prompt = title + "\n{A} Start it, on the big screen"
 		elif ex.asleep or ex.pic_w <= 0: prompt = title + " is starting..."
-		else: prompt = title + "      A (E, or a click): play it on the big screen"
+		else: prompt = title + "\n{A} Play it on the big screen"
 
 
 # The disc going in (room5.gd's, as the owner asked for it 2026-12-16: "a DVD smoothly flies up in front of us, lands in

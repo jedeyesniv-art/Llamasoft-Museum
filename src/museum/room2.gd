@@ -1374,7 +1374,7 @@ func update(delta: float, p: Vector3, yaw: float, pitch: float, pad: Array, hz: 
 	match pano:
 		Pano.DOWN:
 			up_for = 0.0
-			if here and _at_box(p): prompt = "A (or E): the Batalyx Panopticon"
+			if here and _at_box(p): prompt = "The Batalyx Panopticon\n{A} Step inside"
 			if main.tries.has("boxprompt") and Engine.get_process_frames() % 120 == 0: print("boxprompt: at %s (the box %s, %.1f m) here %s -> '%s'" % [str(p), str(middle), Vector2(p.x - middle.x, p.z - middle.z).length(), str(here), prompt])   # (tests: the box's prompt, where one stands)
 		Pano.RISING:
 			_rise(minf(t, RISE))
@@ -1387,13 +1387,13 @@ func update(delta: float, p: Vector3, yaw: float, pitch: float, pad: Array, hz: 
 		Pano.UP:
 			up_for += delta
 			if cur > 0:
-				prompt = NAMES[cur - 1] + "      Click the left stick (E): pause, and step back"
+				prompt = NAMES[cur - 1] + "\n{L3} Pause and step back"
 			elif tour > 0:
 				prompt = "Batalyx is starting..."
 			elif now < leave_until:
-				prompt = "Click the left stick again to leave the Panopticon"
+				prompt = "The Batalyx Panopticon\n{L3} Again to leave"
 			else:
-				prompt = "A (or E): " + NAMES[_looked(yaw, pitch) - 1] + "      Click the left stick twice: leave"
+				prompt = "The Batalyx Panopticon\n{A} " + NAMES[_looked(yaw, pitch) - 1] + "\n{L3}{L3} Leave"
 	if pano != Pano.DOWN:   # the walls and the ceiling with no picture yet THROB: the whole face one colour, swelling
 		# and fading together like a slow heartbeat (owner 2026-12-15: a throb, not a ripple; the floor stays dark)
 		var beat := pow(0.5 + 0.5 * sin(now * 2.6), 2.0)
