@@ -150,17 +150,20 @@ var lawn_screen_keep: Image         # the lawn's screen for it: the start lawn
 const LIVE_MAX := 3
 const FILMS_MAX := 6                 # the room's films playing at once: the nearest in front of the visitor
 const SCREEN_PORT := 47830          # the medium screens' links: this + their place in ROOM
-const ROOM := [                     # year, title, retro8's id, the picture's black left to the wall
+const ROOM := [                     # year, title, retro8's id, the picture's black left to the wall (, dim: a mostly white picture)
 	["1981", "DEFLEX V", "deflex_v_vic20_native", false],
 	["1982", "ABDUCTOR", "abductor_vic20_native", false],
 	["1982", "DEFENDA", "defenda_vic20_native", false],
+	["1982", "BLITZKRIEG", "blitzkrieg_vic20_native", false],
 	["1983", "HEADBANGERS HEAVEN", "headbangers_heaven_zx_native", true],
 	["1983", "LASER ZONE", "laser_zone_c64_native", false],
-	["1983", "ATTACK OF THE MUTANT CAMELS", "amc_c64_native", false],
+	["1983", "TRAXX", "traxx_vic20_native", false],
+	["1983", "ATTACK OF THE MUTANT CAMELS", "amc_a8_native", false],   # (the Atari 8-bit's first: owner 2026-12-20)
 	["1983", "ROX 64", "rox_64_c64_native", false],
 	["1984", "METAGALACTIC LLAMAS BATTLE AT THE EDGE OF TIME", "metagalactic_llamas_c64_native", false],
 	["1984", "REVENGE OF THE MUTANT CAMELS", "rmc_c64_native", false],
 	["1984", "HELLGATE", "hellgate_c64_native", false],
+	["1982", "RATMAN", "ratman_vic20_native", false, 0.45],   # (owner 2026-12-20: "add Ratman ... as the last game" - last here, out of the years' order; its white field turned down as Deflex V's)
 ]
 # A SCREEN'S VERSIONS (owner 2026-12-20: "the option to pick some alternate versions ... on the play spot, press X"):
 # by a screen's game (ROOM's, room2.gd GAMES'), its versions - year, title, id (, dim: a mostly white picture, glass
@@ -174,8 +177,8 @@ const VERSIONS := {
 		["1987", "VOIDRUNNER  (Commodore 64)", "voidrunner_c64_native"]],
 	"defenda_vic20_native": [["1982", "DEFENDA  (VIC-20)", "defenda_vic20_native"],   # (one game: the launcher's tile)
 		["1982", "ANDES ATTACK  (VIC-20)", "andes_attack_vic20_native"]],
-	"amc_c64_native": [["1983", "ATTACK OF THE MUTANT CAMELS  (Commodore 64)", "amc_c64_native"],
-		["1983", "ATTACK OF THE MUTANT CAMELS  (Atari 8-bit)", "amc_a8_native"]],
+	"amc_a8_native": [["1983", "ATTACK OF THE MUTANT CAMELS  (Atari 8-bit)", "amc_a8_native"],   # (the Atari's first - owner 2026-12-20)
+		["1983", "ATTACK OF THE MUTANT CAMELS  (Commodore 64)", "amc_c64_native"]],
 	"rox_64_c64_native": [["1983", "ROX 64  (Commodore 64)", "rox_64_c64_native"],   # (one game: the launcher's tile)
 		["1982", "ROX III  (VIC-20)", "rox_iii_vic20_native"]],
 	"metagalactic_llamas_c64_native": [["1984", "METAGALACTIC LLAMAS BATTLE AT THE EDGE OF TIME  (Commodore 64)", "metagalactic_llamas_c64_native"],
@@ -320,6 +323,11 @@ var room2: Room2                    # the second room, past the corridor (room2.
 var reader: Reader                  # the magazines' pages and any text hung up: read close (reader.gd)
 var flat_view: TextureRect          # the "Flat" seat: the game's picture as it is
 const ROOM_MARGIN := 0.035
+const OVER_W := 17.6                # Headbangers Heaven over the way in: this wide (4 : 3; 2.7 m each side to the upper walls)
+const OVER_FOOT := 2.65             # ... its foot (over the door's frame; its top 15.85, under the roof)
+const OVER_SPOT := 12.0             # ... its mark, this far out from the wall (back far enough to see it whole)
+const DOOR_SCREEN_X := HALL_W / 2 - 1.6 - 2.95   # the corner screens on the way in's wall: their middles (1.6 m in from the side walls)
+const CORNER_SPOT := 5.6            # a corner's mark: this far out from both walls
 var seat := 0
 var pose_from_pos := Vector3.ZERO   # the view's move: from here ...
 var pose_from_yaw := 0.0
@@ -373,6 +381,9 @@ func _ready() -> void:
 	hall_bus = AudioServer.bus_count - 1
 	AudioServer.set_bus_name(hall_bus, "Hall")
 	AudioServer.set_bus_send(hall_bus, "Master")
+	reader = Reader.new()   # (before the rooms and the hall's placards: they hang their articles on it)
+	reader.main = self
+	add_child(reader)
 	_build_hall()
 	if not tries.has("plainlights"): _build_accents()
 	_build_machines(root)
@@ -486,15 +497,16 @@ func _build_accents() -> void:
 
 
 # THE MACHINES (owner 2026-12-16): the VIC-20 and the C64 on plinths in the corner right of the Gridrunner wall, each
-# with its name and a little history on the wall behind it, a spot of white light on each. The models are
-# Museum\models\<name>.glb (res/credits.txt names their makers); a plain box where one is missing. Walked round, not
-# through (solid).
-const MACHINES := [
-	["vic20", 14.4, false, "COMMODORE VIC-20", "1981", "Commodore's first colour home computer: a 6502 at 1 MHz, 5 KB of memory, 22 characters across the screen and a price that made it the first computer to sell a million. Jeff Minter's Llamasoft began here - Andes Attack, Abductor, Laser Zone, Hellgate, Matrix and Gridrunner, the game that put Llamasoft on the map."],
-	["c64", 19.2, true, "COMMODORE 64", "1982", "64 KB, the VIC-II's sprites and smooth scrolling, the SID's three voices: the best-selling home computer model there has been. On it Jeff's games grew - Attack of the Mutant Camels, Hover Bovver, Ancipital, Mama Llama, Batalyx, Iridis Alpha - and Psychedelia, the first light synthesizer."],
-]
-# (each: its model, x, turned round - the C64's model file faces away: its badge read upside down (owner 2026-12-16) -,
-# name, year, history)
+# with its placard on the wall behind it (owner 2026-12-20: "look more like a real museum ... classic and clean with a
+# hint of retro" - Look.placard: tools/museum/plaques.py, read close with the reader), a spot of white light on each.
+# The models are Museum\models\<name>.glb (res/credits.txt names their makers); a plain box where one is missing.
+# Walked round, not through (solid).
+const MACHINES := [["vic20", 14.4, false], ["c64", 19.2, true]]
+const PLACARD_W := 3.6                         # the placards: this wide (3 : 2), their foot PLACARD_FOOT up
+const PLACARD_FOOT := 0.95
+var placards: Array[int] = []                  # the reader's numbers for the hall's placards (dimmed with its lamps)
+# (each: its model and placard, x, turned round - the C64's model file faces away: its badge read upside down (owner
+# 2026-12-16))
 const PLINTH := Vector3(0.75, 1.0, 0.6)       # w, h (the top's middle), d
 const PLINTH_TILT := 20.0                      # degrees: the top slopes down to the front, the machine shown to the visitor
 const MACHINES_Z := SCREEN_Z + 1.9             # the plinths' middles
@@ -533,38 +545,9 @@ func _build_machines(root: String) -> void:
 		accent_lamps.append(s)
 		accent_energy.append(4.0)
 		s.light_energy = 4.0
-		# the wall's text behind it: the name, the year, a paragraph - on a light box (the card lit from behind, a dark
-		# rim: read from across the hall, whatever the wash - black words on the red-washed wall were lost)
-		const card_z := 0.035
-		Look.box(self, Vector3(x - 1.64, 1.06, SCREEN_Z - 0.05), Vector3(x + 1.64, 3.34, SCREEN_Z + 0.015), Look.paint(Color(0.035, 0.035, 0.04), 0.45))
-		var card := Look.glow(Color(1.0, 0.95, 0.86), 0.55)
-		Look.box(self, Vector3(x - 1.6, 1.1, SCREEN_Z - 0.05), Vector3(x + 1.6, 3.3, SCREEN_Z + 0.025), card)
-		accent_neon_base.append(0.55)
-		accent_neon.append(card)
-		var head := Label3D.new()
-		head.text = "%s    %s" % [m[3], m[4]]
-		head.font_size = 88
-		head.pixel_size = 0.0025
-		head.modulate = Color(0.1, 0.1, 0.11)
-		head.outline_size = 0
-		head.shaded = false
-		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		head.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-		head.position = Vector3(x - 1.4, 3.1, SCREEN_Z + card_z)
-		add_child(head)
-		var text := Label3D.new()
-		text.text = m[5]
-		text.font_size = 54
-		text.pixel_size = 0.0025
-		text.modulate = Color(0.1, 0.1, 0.11)
-		text.outline_size = 0
-		text.shaded = false
-		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		text.width = 2.8 / text.pixel_size
-		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		text.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-		text.position = Vector3(x - 1.4, 2.82, SCREEN_Z + card_z)
-		add_child(text)
+		# its placard on the wall behind it
+		var art := Look.placard(self, m[0], Vector3(x, PLACARD_FOOT + PLACARD_W / 3.0, SCREEN_Z + 0.03), PLACARD_W)
+		if art.size() > 0: placards.append(reader.add(art[0], art[1], art[2]))
 
 
 # A plinth whose top slopes: front edge at y = front, back edge at y = back (its middle at `at`, its foot on the floor).
@@ -718,9 +701,9 @@ func _build_hall() -> void:
 	# over the aisles: the upper walls of the nave, dark - THE PARADE on them, the games' own sprites as giant
 	# figures of light (the launcher's mosaic icons, pixel for pixel); under them the aisles' white soffits
 	const PARADE := [   # side, z, the icon
-		[-1, -27.5, "sheep_in_space"], [-1, -19.5, "rmc"], [-1, -11.5, "metagalactic_llamas"], [-1, -3.5, "amc"],
-		[1, -27.5, "gridrunner"], [1, -19.5, "abductor"], [1, -11.5, "laser_zone"], [1, -3.5, "matrix"],
-		[-1, 27.5, "headbangers_heaven"], [1, 27.5, "hover_bovver"]]
+		[-1, -27.5, "sheep_in_space"], [-1, -19.5, "rmc"], [-1, -11.5, "metagalactic_llamas"], [-1, -3.5, "abductor"],
+		[1, -27.5, "gridrunner"], [1, -19.5, "ratman"], [1, -11.5, "amc"], [1, -3.5, "matrix"],
+		[-1, 27.5, "laser_zone"], [1, 27.5, "hover_bovver"]]   # (2026-12-20: the figures moved with their screens; Headbangers' none - its screen over the door is figure enough)
 	for sx in [-1.0, 1.0]:
 		for part in [[-hl, CROSS_Z0], [CROSS_Z1, hl]]:
 			Look.box(self, Vector3(sx * NAVE, AISLE_H, part[0]), Vector3(sx * hw, HALL_H, part[1]), wall_dark)
@@ -1305,32 +1288,58 @@ func _build_screens(ud: String) -> void:
 	# east aisle, by the machines; then round from the way in, in the order of their years: the west bay by the door,
 	# the crossing's west wall either side of Hover Bovver's own screen, the west aisle up to the Sheep in Space
 	# corridor; the last in the east bay by the door)
-	const PLACE := [[1, -24.5], [1, -15.5], [1, -6.5], [-1, 27.5], [-1, 20.0], [-1, 2.8], [-1, -6.5], [-1, -15.5], [-1, -24.5], [1, 27.5]]
+	# THE PLACES (owner 2026-12-20): Headbangers Heaven OVER THE WAY IN, very large ("centred, leaving about 2 metres
+	# to the side next to the hanging wall sections"); Laser Zone in its old place (the west bay by the door); Blitzkrieg
+	# and Traxx on the wall of the way in, in its corners at right angles to Laser Zone and Hellgate - each corner ONE
+	# MARK for its two screens ("the same spot could work for both games in that corner depending on which game the
+	# player faces"); Attack of the Mutant Camels and Abductor swapped.
+	# Each: [wall, along, a corner's] - wall 1 east / -1 west (along: z), 0 the way in's (along: -1 its west corner, 1
+	# its east, 0 over the door); a corner's: its mark the corner's (CORNER_SPOT out from both walls).
+	# (later the same day: AMC to Laser Zone's old place on the west wall, Ratman in AMC's on the east)
+	const PLACE := [[1, -24.5], [-1, 2.8], [1, -6.5], [0, -1.0, true], [0, 0.0], [-1, 27.5, true], [0, 1.0, true],
+		[-1, 20.0], [-1, -6.5], [-1, -15.5], [-1, -24.5], [1, 27.5, true], [1, -15.5]]
 	for i in ROOM.size():
 		var s := Screen.new()
-		s.w = 5.9
-		s.h = 5.9 * 0.75
-		s.spot_off = 5.6
+		var side: float = PLACE[i][0]
+		var along: float = PLACE[i][1]
+		var over := side == 0.0 and along == 0.0
+		s.w = OVER_W if over else 5.9
+		s.h = s.w * 0.75
+		s.spot_off = OVER_SPOT if over else 5.6
 		s.year = ROOM[i][0]
 		s.title = ROOM[i][1]
 		s.cut_black = ROOM[i][3]
-		var side: float = PLACE[i][0]
-		s.position = Vector3(side * (HALL_W / 2 - 0.1), 0.9 + s.h / 2.0, PLACE[i][1])
-		s.rotation.y = -side * PI / 2.0
+		if ROOM[i].size() > 4: s.dim = ROOM[i][4]
+		if side != 0.0:
+			s.position = Vector3(side * (HALL_W / 2 - 0.1), 0.9 + s.h / 2.0, along)
+			s.rotation.y = -side * PI / 2.0
+		else:
+			s.position = Vector3(along * DOOR_SCREEN_X, (OVER_FOOT if over else 0.9) + s.h / 2.0, HALL_L / 2 - 0.1)
+			s.rotation.y = PI
+		if PLACE[i].size() > 2:   # (a corner's: the mark between its two screens, drawn by the side wall's)
+			var cx: float = side if side != 0.0 else along
+			s.spot_shared = true
+			s.spot_at = Vector3(cx * (HALL_W / 2 - CORNER_SPOT), 0, HALL_L / 2 - CORNER_SPOT)
+			s.spot_mark = side != 0.0
 		s.deep = 0.098
 		s.cased = true
-		s.lamp_boost = 2.4   # (owner 2026-12-18: the screens to really light the place)
+		s.lamp_boost = 1.0 if over else 2.4   # (owner 2026-12-18: the screens to really light the place)
+		if over: s.res = "1920x1440"   # (seen big, from the lawn)
 		add_child(s)
-		# the wall round it washed in warm white (owner 2026-12-18: on a lit wall a black-backed game is a picture, not a hole)
-		var wash := Look.spot(self, Vector3(side * (HALL_W / 2 - 3.4), AISLE_H - 0.3, PLACE[i][1]), Vector3(side * HALL_W / 2, 3.4, PLACE[i][1]), Color(1.0, 0.93, 0.82), 4.5, 12.0, 62.0, 0xFFFFF, false)
-		wash.spot_angle_attenuation = 1.6
-		var over_lawn: bool = PLACE[i][1] > CROSS_Z0 and PLACE[i][1] < CROSS_Z1   # (no soffit there: it hangs from the roof)
-		var can := _spot_can(wash.position, Vector3(side * HALL_W / 2, 3.4, PLACE[i][1]), 0.0 if over_lawn else AISLE_H - 0.12, 1.5)
-		if over_lawn:   # (2026-12-19: on an arm from the wall - it hung 8 m down from the sky)
-			Look.box(self, wash.position + Vector3(0, 0.02, -0.02), Vector3(side * HALL_W / 2, wash.position.y + 0.06, PLACE[i][1] + 0.02), Look.paint(Color(0.085, 0.085, 0.095), 0.5, 0.5)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		wash.light_specular = 0.0
-		hall_lamps.append(wash)
-		hall_lamp_energy.append(wash.light_energy)
+		# the wall round it washed in warm white (owner 2026-12-18: on a lit wall a black-backed game is a picture, not a
+		# hole) - from a can under the aisle's soffit (over the lawn: on an arm from the wall); none over the door
+		if not over:
+			var n := Vector3(-side, 0, 0) if side != 0.0 else Vector3(0, 0, -1)
+			var aim := Vector3(s.position.x, 3.4, s.position.z) - n * 0.1
+			var wash := Look.spot(self, Vector3(aim.x, AISLE_H - 0.3, aim.z) + n * 3.4, aim, Color(1.0, 0.93, 0.82), 4.5, 12.0, 62.0, 0xFFFFF, false)
+			wash.spot_angle_attenuation = 1.6
+			var over_lawn: bool = side != 0.0 and along > CROSS_Z0 and along < CROSS_Z1   # (no soffit there: it hangs from the roof)
+			var can := _spot_can(wash.position, aim, 0.0 if over_lawn else AISLE_H - 0.12, 1.5)
+			if over_lawn:   # (2026-12-19: on an arm from the wall - it hung 8 m down from the sky)
+				Look.box(self, wash.position + Vector3(0, 0.02, -0.02), Vector3(side * HALL_W / 2, wash.position.y + 0.06, along + 0.02), Look.paint(Color(0.085, 0.085, 0.095), 0.5, 0.5)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			wash.light_specular = 0.0
+			hall_lamps.append(wash)
+			hall_lamp_energy.append(wash.light_energy)
 		set_up_screen(s, ROOM[i][2], SCREEN_PORT + i, ud, loops)
 		screens.append(s)
 	vault = Screen.new()
@@ -1343,9 +1352,6 @@ func _build_screens(ud: String) -> void:
 	add_child(vault)
 	vault.setup(VAULT_GAME, SCREEN_PORT + ROOM.size(), ud.path_join(VAULT_GAME), loops)
 	screens.append(vault)
-	reader = Reader.new()   # (before the rooms: they hang their articles on it)
-	reader.main = self
-	add_child(reader)
 	room2 = Room2.new()
 	add_child(room2)
 	room2.setup(self, VAULT_X, VAULT_R, -HALL_L / 2 - VAULT_L, ud, loops, SCREEN_PORT + 20)
@@ -2252,6 +2258,24 @@ func _place_camera(delta: float) -> void:
 	if flat_view.visible: flat_view.texture = vault.shown
 
 
+# The screen whose mark the visitor is on, or null. (On the ground floor: the Tempest Zone's plain lies over the hall
+# and the second room - their marks and the lawn reached up there, 2026-12-17.) A corner's mark is two screens': the
+# one the visitor faces most (owner 2026-12-20: "depending on which game the player faces when starting").
+func _mark_screen() -> Screen:
+	if player_pos.y >= 3.0: return null
+	var at: Screen = null
+	var facing := -2.0
+	var look := Vector2(-sin(yaw), -cos(yaw))
+	for s in screens:
+		var sp: Vector3 = s.spot()
+		if Vector2(player_pos.x - sp.x, player_pos.z - sp.z).length() < (2.5 if s.big else 1.5):
+			var f := look.dot(Vector2(s.global_position.x - player_pos.x, s.global_position.z - player_pos.z).normalized())
+			if f > facing:
+				facing = f
+				at = s
+	return at
+
+
 # May the visitor stand at p: the hall, the Sheep in Space corridor (where a head fits under its vault), the
 # second room's places.
 # A game or a room's thing has the pad (its Back is the game's): the museum's menu does not open.
@@ -2882,13 +2906,8 @@ func _walk(delta: float) -> void:
 	if (a_now or use) and room6.use(player_pos, yaw, pitch): return   # (the screen: Space Giraffe, Revolution; the armchair)
 	if (a_now or use) and room7.use(player_pos, yaw, pitch): return   # (Goat Up VR)
 	if (a_now or use) and room8.use(player_pos, yaw, pitch): return   # (the holodeck's panel)
-	var at_screen: Screen = null   # the screen whose mark the visitor is on
-	# (on the ground floor: the Tempest Zone's plain lies over the hall and the second room - their marks and the lawn
-	# reached up there, 2026-12-17)
+	var at_screen := _mark_screen()   # the screen whose mark the visitor is on
 	var ground := player_pos.y < 3.0
-	for s in screens:
-		var sp: Vector3 = s.spot()
-		if ground and Vector2(player_pos.x - sp.x, player_pos.z - sp.z).length() < (2.5 if s.big else 1.5): at_screen = s
 	var on_lawn := ground and lawn.holds(player_pos, 0.3) and lawn_setup == 2
 	# A on a mark: the game picked up if it is on (within 5 s of the pad being put down), else started - and picked
 	# up when its first pictures come, if the visitor is still there
@@ -3155,6 +3174,9 @@ func _process(delta: float) -> void:
 			if Vector2(player_pos.x - sp.x, player_pos.z - sp.z).length() < 1.5:
 				s.next_version()
 				if s == wall_screen: _wall_changed()
+	if tries.has("facing") and frame_count == 250:   # (tests: the screen A would start - a corner's mark: the one faced)
+		var fs := _mark_screen()
+		print("facing: %s" % (fs.game_id if fs != null else "none"))
 	if tries.has("aim") and frame_count == 250:   # (tests: the article the eyes are on - A would read it)
 		print("aim: article %d" % reader.aimed(camera.global_position, -camera.global_transform.basis.z))
 	if tries.has("ask") and frame_count == 300:   # (tests: A on the mark the visitor stands on)
@@ -3244,6 +3266,7 @@ func _hall_lights(delta: float) -> void:
 		m.set_shader_parameter("glow", 0.0 if tries.has("plainlights") else 0.55 * accent * lerpf(0.4, 1.0, wake_k))
 	for i in accent_neon.size():
 		accent_neon[i].emission_energy_multiplier = accent_neon_base[i] * accent * lerpf(0.45, 1.0, wake_k)
+	for i in placards: reader.set_scale(i, accent * lerpf(0.45, 1.0, wake_k))   # (the placards: as the light boxes were)
 	for m in sky_mats: m.set_shader_parameter("energy", SKY_ENERGY * accent * lerpf(0.45, 1.0, wake_k))
 	if hall_set != null: hall_set.update(zone_k[Zone.HALL], lawn_sun.light_energy / SUN_ENERGY)
 	env.glow_intensity = 0.7 * room_level

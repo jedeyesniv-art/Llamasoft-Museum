@@ -33,6 +33,9 @@ var film_at := 26.0                 # the film can play within this of the scree
 var asked := false                  # the visitor has asked for the game (A on its mark): main.gd picks the pad up when it is on
 var idle := 0.0                     # seconds the game has been on with nobody playing it
 var spot_off := 3.5                 # the mark where the pad is: this far in front
+var spot_shared := false            # ... or at spot_at (set before setup): a corner's mark, shared by the two screens
+var spot_at := Vector3.ZERO         # either side of it (main.gd: the one faced is played; owner 2026-12-20)
+var spot_mark := true               # this screen draws its mark (of two sharing one: one of them)
 var loudness := 1.0                 # its sound's level, the film's and the game's (the wall: 0.8 - owner: "so loud")
 var zone := 0                       # the museum's part it belongs to (main.gd Zone): off - no game, no film, no sound - elsewhere
 var off := false
@@ -136,6 +139,18 @@ func setup(game: String, port: int, userdata: String, loops_dir: String, more :=
 		frame.position = Vector3(0, 0, -0.05)
 		add_child(frame)
 	# the mark on the floor where the pad is
+	var mark_at := Vector3(0, 0, spot_off)
+	if spot_shared:
+		mark_at = to_local(Vector3(spot_at.x, global_position.y, spot_at.z))
+		mark_at.y = 0.0
+	if spot_mark: _mark(mark_at)
+	exhibits = [exhibit]
+	loops_at = loops_dir
+	_panel()
+	_loop(loops_dir)
+
+
+func _mark(at: Vector3) -> void:
 	var mark := MeshInstance3D.new()
 	var disc := CylinderMesh.new()
 	disc.top_radius = 1.1 if big else 0.55
@@ -146,7 +161,7 @@ func setup(game: String, port: int, userdata: String, loops_dir: String, more :=
 	mm.albedo_color = Color(0.05, 0.05, 0.055)
 	mm.roughness = 0.6
 	mark.material_override = mm
-	mark.position = Vector3(0, -position.y + 0.011, spot_off)
+	mark.position = Vector3(at.x, -position.y + 0.011, at.z)
 	add_child(mark)
 	if cased:   # (a brass ring let into the boards, dark rubber inside it)
 		disc.height = 0.012
@@ -159,12 +174,8 @@ func setup(game: String, port: int, userdata: String, loops_dir: String, more :=
 		inner.height = 0.014
 		pad.mesh = inner
 		pad.material_override = Look.paint(Color(0.045, 0.045, 0.05), 0.85)
-		pad.position = Vector3(0, -position.y + 0.007, spot_off)
+		pad.position = Vector3(at.x, -position.y + 0.007, at.z)
 		add_child(pad)
-	exhibits = [exhibit]
-	loops_at = loops_dir
-	_panel()
-	_loop(loops_dir)
 
 
 # A screen of several games: `list` of [year, title, id (, dim)], the first shown; their links on port, port + 1 ...
@@ -325,6 +336,7 @@ func normal() -> Vector3:
 
 # Where the visitor stands to play (on the floor).
 func spot() -> Vector3:
+	if spot_shared: return Vector3(spot_at.x, 0, spot_at.z)
 	var p := global_position + normal() * spot_off
 	return Vector3(p.x, 0, p.z)
 

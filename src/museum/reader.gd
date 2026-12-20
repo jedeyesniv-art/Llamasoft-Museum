@@ -43,8 +43,16 @@ var prompt := ""
 func add(node: Node3D, size: Vector2, mats: Array) -> int:
 	var base: Array = []
 	for m in mats: base.append((m as StandardMaterial3D).emission_energy_multiplier)
-	items.append({"node": node, "size": size, "mats": mats, "base": base, "level": 0.0})
+	items.append({"node": node, "size": size, "mats": mats, "base": base, "level": 0.0, "scale": 1.0, "dirty": true})
 	return items.size() - 1
+
+
+# An article's own light with its room's (main.gd: the hall's placards go down with its lamps): its emission's base
+# times k (the light added while read is not scaled: a page read is lit to read).
+func set_scale(i: int, k: float) -> void:
+	if absf(items[i].scale - k) < 0.002: return
+	items[i].scale = k
+	items[i].dirty = true
 
 
 func busy() -> bool:
@@ -176,8 +184,9 @@ func _process(delta: float) -> void:
 	for i in items.size():
 		var it: Dictionary = items[i]
 		var to := 1.0 if i == cur else 0.0
-		if it.level == to: continue
+		if it.level == to and not it.dirty: continue
+		it.dirty = false
 		it.level = move_toward(it.level, to, delta / FADE)
 		var k := smoothstep(0.0, 1.0, it.level)
 		for j in it.mats.size():
-			(it.mats[j] as StandardMaterial3D).emission_energy_multiplier = it.base[j] + BRIGHT * k
+			(it.mats[j] as StandardMaterial3D).emission_energy_multiplier = it.base[j] * it.scale + BRIGHT * k

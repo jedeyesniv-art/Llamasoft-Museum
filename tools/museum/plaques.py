@@ -1,0 +1,192 @@
+"""The museum's placards: its info panels drawn as pictures (owner 2026-12-20: "the text formatting of the Vic and C64
+info panels is poorly formatted. Let's make it look more like a real museum in terms of quality and design. We should
+then use that look for our info panels going forwards. It should be classic and clean with a hint of retro. We could
+use the design ethos from the Collection key art to tie concepts together").
+
+THE LOOK (every placard): a warm paper card; across its top a band of the key art's own field - its dark orange, its
+scanlines - with the subject's name in the key art's pixel letters (tools/steam_art.py FONT) and our llama at its right;
+under it a kicker (what it is, who made it, when) in tracked capitals in the field's orange; then the text in Inter
+(the museum's typeface, res/museum/fonts) - a paragraph on the left, a list (a year in orange, a title) under it; on the
+right AT A GLANCE, facts with fine rules between; at the foot the museum's name and a thin scanline strip.
+
+A placard here is a dict in PLAQUES; the museum hangs Museum\\art\\plaques\\<name>.png (main.gd _placard; reader.gd
+reads it close). A new one: add it here, run this, hang it.
+
+python -I tools/museum/plaques.py [name ...] [--out DIR]       (default: all, into Museum\\art\\plaques)
+"""
+import os
+import sys
+
+from PIL import Image, ImageDraw, ImageFont
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
+sys.dont_write_bytecode = True   # (no __pycache__ left in tools\)
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import steam_art  # noqa: E402  (the key art: its field, its ink, its letters, its llama)
+
+FONT_FILE = os.path.join(ROOT, "res", "museum", "fonts", "InterVariable.ttf")
+
+W, H = 2880, 1920              # 3.6 x 2.4 m at 800 px a metre
+PX = 6                         # the band's cells (its scanlines)
+BAND = 64 * PX                 # the band's height
+M = 150                        # the margin
+SPLIT = 1720                   # the right column's left edge
+PAPER = (244, 237, 223)
+INK = (36, 29, 25)
+SOFT = (112, 94, 82)           # the secondary text
+RULE = (214, 200, 180)
+ORANGE = steam_art.FIELD
+
+PLAQUES = {
+    "vic20": {
+        "title": "COMMODORE VIC-20",
+        "kicker": "HOME COMPUTER  ·  COMMODORE  ·  1981",
+        "body": "Commodore's first colour home computer, and the first computer of any kind to sell a million. "
+                "Its VIC chip drew 22 columns of big, bright characters; its price brought it into homes all over "
+                "Britain. Llamasoft began here: Jeff Minter's first games were written for it, fast shoot-'em-ups "
+                "squeezed into a few kilobytes, already full of camels, llamas and colour. Gridrunner, in 1982, was "
+                "the hit that put Llamasoft on the map.",
+        "list_head": "LLAMASOFT ON THE VIC-20",
+        "list": [("1981", "Deflex V"), ("1982", "3D Labyrinth"), ("1982", "Ratman"), ("1982", "Blitzkrieg"),
+                 ("1982", "Rox III"), ("1982", "Abductor"), ("1982", "Gridrunner"), ("1982", "Andes Attack"),
+                 ("1983", "Laser Zone"), ("1983", "Traxx"), ("1983", "Matrix"), ("1983", "Metagalactic Llamas"),
+                 ("1984", "Hellgate")],
+        "facts": [("LAUNCHED", "1981 (in Japan in 1980, as the VIC-1001)"), ("PROCESSOR", "MOS 6502, about 1 MHz"),
+                  ("MEMORY", "5 KB, 3.5 KB of it free for programs"), ("SCREEN", "22 × 23 characters, 16 colours"),
+                  ("SOUND", "Three tone voices and a noise voice"), ("SOLD", "The first computer to pass a million")],
+    },
+    "c64": {
+        "title": "COMMODORE 64",
+        "kicker": "HOME COMPUTER  ·  COMMODORE  ·  1982",
+        "body": "Sixty-four kilobytes, eight hardware sprites, smooth scrolling and the SID chip's three-voice "
+                "synthesiser made the Commodore 64 the best-selling home computer model there has been. Llamasoft's "
+                "games grew up on it - bigger, stranger and more musical: the Mutant Camels, Hover Bovver, Ancipital, "
+                "Mama Llama, Batalyx and Iridis Alpha - and Psychedelia, the first of Jeff Minter's light synthesizers.",
+        "list_head": "LLAMASOFT ON THE COMMODORE 64",
+        "list": [("1983", "Attack of the Mutant Camels"), ("1983", "Gridrunner"), ("1983", "Laser Zone"),
+                 ("1983", "Matrix"), ("1983", "Rox 64"), ("1983", "Hover Bovver"),
+                 ("1984", "Revenge of the Mutant Camels"), ("1984", "Metagalactic Llamas"), ("1984", "Hellgate"),
+                 ("1984", "Sheep in Space"), ("1984", "Ancipital"), ("1984", "Psychedelia"), ("1985", "Mama Llama"),
+                 ("1985", "Batalyx"), ("1986", "Iridis Alpha"), ("1987", "Return of the Mutant Camels"),
+                 ("1987", "Voidrunner")],
+        "facts": [("LAUNCHED", "1982"), ("PROCESSOR", "MOS 6510, about 1 MHz"), ("MEMORY", "64 KB"),
+                  ("SCREEN", "320 × 200, 16 colours, 8 hardware sprites"),
+                  ("SOUND", "SID: three voices, four waveforms, a filter"),
+                  ("SOLD", "More than any other single computer model")],
+    },
+}
+
+
+def font(size, weight):
+    f = ImageFont.truetype(FONT_FILE, size)
+    f.set_variation_by_axes([min(32, max(14, size * 0.5)), weight])   # (optical size, weight)
+    return f
+
+
+def tracked(d, xy, text, f, fill, track):
+    """Text letter by letter, `track` pixels apart beyond the font's own spacing (capitals, labels)."""
+    x, y = xy
+    for ch in text:
+        d.text((x, y), ch, font=f, fill=fill)
+        x += f.getlength(ch) + track
+    return x
+
+
+def typeset(text):
+    """Printers' marks: apostrophes curled, a spaced hyphen an en dash."""
+    return text.replace(" - ", " \u2013 ").replace("'", "\u2019")
+
+
+def wrap(text, f, width):
+    text = typeset(text)
+    lines, line = [], ""
+    for word in text.split(" "):
+        test = word if line == "" else line + " " + word
+        if f.getlength(test) <= width:
+            line = test
+        else:
+            lines.append(line)
+            line = word
+    lines.append(line)
+    return lines
+
+
+def band(p):
+    """The key art's field across the top: the title in its letters, the llama at the right."""
+    cw, ch = W // PX, BAND // PX
+    g = steam_art.Grid(cw, ch)
+    k = 3
+    title = steam_art.text_cells(p["title"])
+    g.put(title, M // PX, (ch - 7 * k) // 2, k)
+    g.put(steam_art.LLAMA, cw - M // PX - len(steam_art.LLAMA[0]) * 2, (ch - len(steam_art.LLAMA) * 2) // 2, 2)
+    return g.render(PX).convert("RGB")
+
+
+def plaque(p):
+    img = Image.new("RGB", (W, H), PAPER)
+    img.paste(band(p), (0, 0))
+    d = ImageDraw.Draw(img)
+    # the kicker
+    y = BAND + 70
+    tracked(d, (M, y), p["kicker"], font(36, 600), ORANGE, 5)
+    y += 100
+    # the paragraph
+    body = font(46, 400)
+    top = y
+    for line in wrap(p["body"], body, SPLIT - M - 130):
+        d.text((M, y), line, font=body, fill=INK)
+        y += 70
+    # the list: two columns, a year and a title
+    y += 56
+    tracked(d, (M, y), p["list_head"], font(30, 700), ORANGE, 5)
+    y += 56
+    d.line([(M, y), (SPLIT - 130, y)], fill=RULE, width=3)
+    y += 26
+    rows = (len(p["list"]) + 1) // 2
+    col = (SPLIT - 130 - M) // 2
+    yf, tf = font(34, 650), font(38, 400)
+    for i, (year, name) in enumerate(p["list"]):
+        x = M + (i // rows) * col
+        yy = y + (i % rows) * 58
+        d.text((x, yy + 3), year, font=yf, fill=ORANGE)
+        d.text((x + 120, yy), name, font=tf, fill=INK)
+    # AT A GLANCE
+    x0, x1 = SPLIT, W - M
+    d.line([(SPLIT - 65, top), (SPLIT - 65, H - 200)], fill=RULE, width=3)
+    y = top
+    tracked(d, (x0, y), "AT A GLANCE", font(30, 700), ORANGE, 5)
+    y += 64
+    lf, vf = font(26, 650), font(38, 400)
+    for i, (label, value) in enumerate(p["facts"]):
+        tracked(d, (x0, y), label, lf, SOFT, 4)
+        y += 42
+        for line in wrap(value, vf, x1 - x0):
+            d.text((x0, y), line, font=vf, fill=INK)
+            y += 52
+        y += 22
+        if i < len(p["facts"]) - 1:
+            d.line([(x0, y), (x1, y)], fill=RULE, width=2)
+            y += 28
+    # the foot: the museum's name, a scanline strip
+    tracked(d, (M, H - 112), "THE LLAMASOFT MUSEUM", font(26, 650), SOFT, 6)
+    img.paste(steam_art.Grid.field(W, 4 * PX, PX).convert("RGB"), (0, H - 4 * PX))
+    return img
+
+
+def main():
+    args = sys.argv[1:]
+    out = os.path.join(ROOT, "Museum", "art", "plaques")
+    if "--out" in args:
+        i = args.index("--out")
+        out = args[i + 1]
+        del args[i:i + 2]
+    os.makedirs(out, exist_ok=True)
+    for name in args or PLAQUES:
+        path = os.path.join(out, name + ".png")
+        plaque(PLAQUES[name]).save(path)
+        print(path)
+
+
+if __name__ == "__main__":
+    main()

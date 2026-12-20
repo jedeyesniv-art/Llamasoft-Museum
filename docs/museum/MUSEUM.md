@@ -535,8 +535,41 @@ floor plan only:
   VERSIONS_PORT 47910 (set_up_screen hands them out: 47910-47917 now). Films: 30 s placeholders by the scripted
   player (record.gd --auto --frames=1800, 640 x 480) - Deflex V's sits on its questions, Rox III's opens on the
   VIC-20's white BASIC page for a few seconds. Tests: --x=atscreenN[_V] (on screens[N]'s mark, its version V: 1
-  Deflex, 3 Defenda, 5 Laser Zone, 6 AMC, 7 Rox, 8 Metagalactic Llamas, 10 Hellgate, 16 Voidrunner)[,nextver][,ask]
-  (logs\versions).
+  Deflex, 3 Defenda, 6 Laser Zone, 8 AMC, 9 Rox, 10 Metagalactic Llamas, 12 Hellgate, 18 Voidrunner - since
+  2026-12-20's two more in the hall)[,nextver][,ask] (logs\versions).
+- THE HALL'S PLACES REDONE (owner 2026-12-20, "moving screens mostly"): HEADBANGERS HEAVEN OVER THE WAY IN, very
+  large ("centred, leaving about 2 metres to the side next to the hanging wall sections"): 17.6 x 13.2 m, its foot
+  2.65 m (over the door's frame), its top 15.85 (under the roof; the last truss, 3.9 m out, clears it from the lawn
+  and beyond) - 2.7 m each side to the upper walls (wider would not fit the height at 4 : 3); its black left to the
+  wall as before; its game 1920 x 1440; its mark 12 m out (z 19.9: back far enough to see it). LASER ZONE in its old
+  place (the west bay by the door; Laser Zone's old place, the crossing's west wall at z 20, now bare). BLITZKRIEG
+  and TRAXX (VIC-20, new to the museum) on the wall of the way in, in its corners at right angles to Laser Zone and
+  Hellgate (their middles 1.6 m + half a screen in from the side walls). EACH CORNER ONE MARK for its two screens
+  ("the same spot could work for both games in that corner depending on which game the player faces"): 5.6 m out
+  from both walls (screen.gd spot_shared / spot_at; the side wall's screen draws it), A plays the one faced most
+  (main.gd _mark_screen). ATTACK OF THE MUTANT CAMELS and ABDUCTOR swapped. The parade's figures moved with them
+  (Laser Zone's over its bay, Headbangers' where Laser Zone's was, AMC's and Abductor's swapped). Blitzkrieg's and
+  Traxx's films: 30 s placeholders (as above). Tests: atscreenN (4 Blitzkrieg, 5 Headbangers, 6 Laser Zone, 7 Traxx,
+  12 Hellgate), --x=facing (prints the screen A would start); logs\reader c_blitz, c_lz, c_traxx, c_hell, c_hh,
+  door. LATER THE SAME DAY (owner): ATTACK OF THE MUTANT CAMELS to Laser Zone's old place (the crossing's west wall,
+  z 20), THE ATARI 8-BIT'S FIRST (VERSIONS amc_a8_native, then the C64's); RATMAN (VIC-20, new to the museum) in
+  AMC's place on the east wall (z -15.5), "the last game" - last in ROOM, out of the years' order (screens[13]); its
+  white field dimmed 0.45 (ROOM's fifth value) as Deflex V's; its film a placeholder. The parade: Ratman's figure
+  over the east aisle, AMC's where Headbangers' was (Headbangers has none: its screen over the door). Seen:
+  logs\reader amc_w, ratman_e. OPEN: Headbangers' film was recorded at 640 x 480 - at this size a 960 x 720 one would be sharper
+  (record.bat headbangers_heaven_zx_native 960 720).
+- THE PLACARDS (owner 2026-12-20: "the text formatting of the Vic and C64 info panels is poorly formatted. Let's make
+  it look more like a real museum ... use that look for our info panels going forwards ... classic and clean with a
+  hint of retro ... the design ethos from the Collection key art"): drawn by tools/museum/plaques.py (PLAQUES: a
+  dict each) into Museum\art\plaques\<name>.png, hung by Look.placard (a light box in a slim frame, its true colours
+  under the corner's red wash) and given to the reader (A reads it close). THE LOOK: warm paper; across the top the
+  key art's field (its orange, its scanlines) with the name in its pixel letters (tools/steam_art.py FONT - the rest
+  of the alphabet and the digits added 2026-12-20; the key art itself unchanged, checked) and our llama; a tracked
+  orange kicker (what, who, when); Inter for the text - a paragraph, then LLAMASOFT ON THE ... (a year in orange, a
+  title; from the catalogue's years), AT A GLANCE on the right (facts between fine rules); the museum's name and a
+  scanline strip at the foot. The VIC-20's and the C64's: 3.6 x 2.4 m, their foot 0.95 m, dimmed with the hall's
+  lamps as the light boxes were (reader.set_scale). A NEW PLACARD: a dict in PLAQUES, run the tool, Look.placard +
+  main.reader.add. Seen: logs\reader placards, vicread.
 - THE ROOM (rebuilt 2026-12-18, the overhaul's stage 2; owner: "completely reconceptualise the space ... a wow
   moment ... a cross between a museum, an arcade and a celebration ... the Gridrunner screen and the HB floor are the
   stars"): AN ARCADE CATHEDRAL in the old envelope (44 x 64 x 16 m; door, big screen, lawn, house, arch where they
@@ -545,7 +578,8 @@ floor plan only:
   now 5.9 x 4.4 m in black cases (screen.gd cased / deep), on the dark outer walls - east aisle Super Deflex,
   Abductor, Defenda and the two machines on their plinths with light-box cards at its north end; the crossing's west
   wall Laser Zone, HB's own screen, AMC; west aisle Rox 64, Metagalactic Llamas, RMC up to the Sheep corridor's arch
-  (the exit); Headbangers Heaven and Hellgate in the bays by the door. THE CROSSING (z 1..23, wall to wall): the
+  (the exit); Headbangers Heaven and Hellgate in the bays by the door. (Since 2026-12-20: THE HALL'S PLACES REDONE
+  and THE PLACARDS above.) THE CROSSING (z 1..23, wall to wall): the
   lawn, the house on its flat east wall (x 16.5; the block behind it closed), four voxel trees on its corner piers,
   and THE SKY over it - a sheet of light, blue with square clouds (_sky), flush with the roof's deck and down the
   house's wall behind the house; a slanted sun lamp: a garden in daylight in the arcade's night. Piers (owner

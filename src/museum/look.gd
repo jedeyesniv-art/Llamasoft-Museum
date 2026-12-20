@@ -271,6 +271,37 @@ static func picture(rel: String) -> ImageTexture:
 	return _texture(root.path_join("Museum/" + rel))
 
 
+# A PLACARD (owner 2026-12-20: the museum's info panels "classic and clean with a hint of retro", the key art's look -
+# drawn by tools/museum/plaques.py): Museum\art\plaques\<name>.png hung in parent at `at` (its middle), facing the
+# parent's +z turned by `turn`, `width` across (its height by the picture's shape), in a slim dark frame; lit from
+# within like a light box (its true colours whatever the room's coloured light). Returns the article for
+# main.reader.add - [node, size, materials] - or [] when the picture is not there.
+static func placard(parent: Node3D, name: String, at: Vector3, width: float, turn := 0.0) -> Array:
+	var tex := picture("art/plaques/%s.png" % name)
+	if tex == null: return []
+	var size := Vector2(width, width * float(tex.get_height()) / tex.get_width())
+	var node := Node3D.new()
+	node.position = at
+	node.rotation.y = turn
+	parent.add_child(node)
+	box(node, Vector3(-size.x / 2.0 - 0.035, -size.y / 2.0 - 0.035, -0.06), Vector3(size.x / 2.0 + 0.035, size.y / 2.0 + 0.035, 0.0), paint(Color(0.05, 0.045, 0.04), 0.5))
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = tex
+	m.albedo_color = Color(0.2, 0.2, 0.2)   # (a little of the room's light; the rest its own)
+	m.roughness = 0.9
+	m.emission_enabled = true
+	m.emission_texture = tex
+	m.emission_energy_multiplier = 0.75
+	var quad := QuadMesh.new()
+	quad.size = size
+	var q := MeshInstance3D.new()
+	q.mesh = quad
+	q.material_override = m
+	q.position.z = 0.004
+	node.add_child(q)
+	return [node, size, [m]]
+
+
 # A decal: a picture laid over whatever surfaces lie under it (a painted sign on a wall, a stain in a carpet) - it
 # takes the surface's own relief and light. at = its middle, on the surface; normal = out of the surface; right = the
 # picture's right as one faces the surface; size = across and tall, in metres; deep = how far in and out of the
