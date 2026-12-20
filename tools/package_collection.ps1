@@ -180,7 +180,7 @@ if ($Edition -eq "museum") {
     foreach ($f in Get-ChildItem -LiteralPath $msrc -Recurse -File) {
         $rel = $f.FullName.Substring($msrc.Length + 1)
         if ($mskip | Where-Object { $rel -eq $_ -or $rel.StartsWith("$_\") }) { continue }
-        if ($f.Name -like "*.kept") { continue }
+        if ($f.Name -like "*.kept" -or $f.Extension -eq ".log") { continue }   # (a recording's log: not the museum's)
         $dst = Join-Path $mfiles $rel
         New-Item -ItemType Directory -Force (Split-Path $dst) | Out-Null
         try { New-Item -ItemType HardLink -Path $dst -Target $f.FullName -ErrorAction Stop | Out-Null }
@@ -285,11 +285,13 @@ Write-Host ("{0} ({1}): {2} - {3:N0} MB, {4} game files linked" -f $(if ($Releas
             $Edition, $dist, $size, $linked)
 
 if ($Release) {
-    # Safety: nothing of the owner's (saves, states, settings, logs) and no game file but the table's ship list.
+    # Safety: nothing of the owner's (saves, states, settings, logs) and no game file but the table's ship list. (A
+    # listed file passes whatever it is: Minotaur Rescue VR ships as it came, its DXVK log and shader cache included.)
     $shipList = @{}
     $rows | Where-Object { $_.Kind -eq "ship" } | ForEach-Object { $shipList[(Join-Path $gf ($_.Path -replace '/', '\'))] = $true }
     $bad = $files | Where-Object {
-        $_.FullName -match '\\userdata\\' -or $_.Extension -in @(".state", ".bak", ".eeprom", ".log") -or
+        $_.FullName -match '\\userdata\\' -or
+        (-not $shipList.ContainsKey($_.FullName) -and $_.Extension -in @(".state", ".bak", ".eeprom", ".log")) -or
         (-not $shipList.ContainsKey($_.FullName) -and $_.Extension -in @(".ipa", ".prg", ".t64", ".d64", ".tap", ".atr",
             ".xex", ".msa", ".st", ".adf", ".z80", ".pup", ".jag", ".j64", ".cdi", ".vpk")) }
     if ($bad) { $bad | ForEach-Object { Write-Host "  NOT ALLOWED: $($_.FullName)" }; Write-Error "game or owner files in the release" }
