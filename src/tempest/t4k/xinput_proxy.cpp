@@ -18,7 +18,8 @@
 // THE MUSEUM (the Bootleg Llamasoft Collection's addition, built only with T4K_MUSEUM: keep it through a sync): the
 // museum (src/museum/station.gd, the Tempest Zone's right-hand station) starts the game through Steam (no command line
 // reaches it), so it leaves t4k_museum.txt next to the exe - "port = N", "time = <unix seconds>" - read and deleted at
-// load (one over two minutes old is ignored). Then: the mode dialog answered with 1280 x 720; the swap chain windowed
+// load (one over two minutes old is ignored). Then: the mode dialog answered with kMuseumW x kMuseumH (1920 x 1080
+// since 2026-12-20: the lines crisper on the Zone's big sign; was 1280 x 720); the swap chain windowed
 // at that size (CreateSwapChain - the factory's, and D3D11CreateDeviceAndSwapChain's - and SetFullscreenState held
 // windowed); no window shown; no Atari video; each Present waits for the museum's ticks (a frame every hz / 60 of
 // them), the picture read back and sent before it's presented; the pad is the museum's (XInputGetState answered from
@@ -26,6 +27,7 @@
 // Windows keeps a game's level between runs).
 #include <d3d11.h>
 #include <dxgi.h>
+#include <dwmapi.h>
 #include <ctime>
 #include <string>
 #include <vector>
@@ -52,6 +54,7 @@ decltype(&CreateWindowExA) g_real_create = nullptr;
 FILE* g_log = nullptr;
 #ifdef T4K_MUSEUM
 int g_museum_port = 0;   // (THE MUSEUM) > 0: run as the museum's exhibit
+constexpr int kMuseumW = 1920, kMuseumH = 1080;   // (THE MUSEUM) its picture's size
 HWND g_museum_front = nullptr;   // (THE MUSEUM) its window (the port file's "front = "): src/exhibit_front.h
 #endif
 
@@ -117,7 +120,7 @@ bool StartWithDesktopMode(HWND dlg) {
   EnumDisplaySettingsW(nullptr, ENUM_CURRENT_SETTINGS, &dm);
   int want_w = int(dm.dmPelsWidth), want_h = int(dm.dmPelsHeight), want_r = int(dm.dmDisplayFrequency);
 #ifdef T4K_MUSEUM
-  if (g_museum_port > 0) { want_w = 1280; want_h = 720; want_r = 60; }   // (THE MUSEUM: its picture's size)
+  if (g_museum_port > 0) { want_w = kMuseumW; want_h = kMuseumH; want_r = 60; }   // (THE MUSEUM: its picture's size)
 #endif
   // Test: T4K_TEST_MODE=1280x800 starts at that size instead of the desktop's (e.g. a Steam Deck's screen in a window).
   if (const char* m = std::getenv("T4K_TEST_MODE")) {
@@ -351,15 +354,44 @@ FullscreenFn g_fullscreen = nullptr;
 CreateSwapFn g_create_swap = nullptr;
 CreateDevSwapFn g_create_dev_swap = nullptr;
 
+// The museum's ticks a frame of the game: a frame every hz / 60 of them (2 at 120 Hz).
+int MuseumTicksPerFrame() { return (std::max)(1, int(double(g_tick.hz) / 60.0 + 0.5)); }
+
+// THE GAME'S FRAME STEP (owner 2026-12-20, the Zone: "readout is 120 but gameplay is at least 2x slow"). Windowed, the
+// game takes each frame as 1 / the desktop's refresh - DwmGetCompositionTimingInfo's rateRefresh, read each frame
+// (0x43c89c in the Win7-8 build; full screen it takes its own mode's) - and the museum keeps it windowed and gives it
+// a frame every MuseumTicksPerFrame() of its ticks: on a 120 Hz desktop 60 frames a second, each taken as 1/120 s -
+// half speed. Told the rate it is given instead: the museum's hz / the ticks a frame.
+using DwmTimingFn = HRESULT(WINAPI*)(HWND, DWM_TIMING_INFO*);
+DwmTimingFn g_real_dwm_timing = nullptr;
+
+HRESULT WINAPI HookDwmGetCompositionTimingInfo(HWND w, DWM_TIMING_INFO* t) {
+  const HRESULT hr = g_real_dwm_timing ? g_real_dwm_timing(w, t) : E_FAIL;
+  if (g_museum_port <= 0 || !t) return hr;
+  const double hz = g_tick.hz >= 1.0f ? double(g_tick.hz) : 60.0;
+  const UINT num = UINT(std::lround(hz * 1000.0)), den = UINT(1000 * MuseumTicksPerFrame());
+  static UINT told_num = 0, told_den = 0;
+  if (num != told_num || den != told_den) {
+    Log("the museum: the game's frame rate told %.2f Hz (the desktop's %u/%u)\n", double(num) / den,
+        SUCCEEDED(hr) ? t->rateRefresh.uiNumerator : 0u, SUCCEEDED(hr) ? t->rateRefresh.uiDenominator : 0u);
+    told_num = num;
+    told_den = den;
+  }
+  t->rateRefresh.uiNumerator = num;
+  t->rateRefresh.uiDenominator = den;
+  return S_OK;
+}
+
 HRESULT STDMETHODCALLTYPE HookPresent(IDXGISwapChain* sc, UINT sync, UINT flags) {
   if (g_museum_port > 0 && exhibit::On()) {
-    // The museum's ticks alone are the clock (as Space Giraffe's and Revolution's helpers): a frame every hz / 60.
+    // The museum's ticks alone are the clock (as Space Giraffe's and Revolution's helpers): a frame every hz / 60
+    // (the game told that rate: HookDwmGetCompositionTimingInfo).
     int ticks = 0;
     for (;;) {
       int missed = 0;
       if (!exhibit::WaitTick(&g_tick, &missed)) MuseumGone();
       ticks += 1 + (missed > 0 ? missed : 0);
-      if (ticks >= (std::max)(1, int(double(g_tick.hz) / 60.0 + 0.5))) break;
+      if (ticks >= MuseumTicksPerFrame()) break;
     }
     MuseumVolume();
     DXGI_SWAP_CHAIN_DESC sd{};
@@ -379,8 +411,8 @@ void MuseumDesc(DXGI_SWAP_CHAIN_DESC* d) {
   if (!d) return;
   Log("swap chain (game): %ux%u windowed %d format %d\n", d->BufferDesc.Width, d->BufferDesc.Height, int(d->Windowed), int(d->BufferDesc.Format));
   d->Windowed = TRUE;
-  d->BufferDesc.Width = 1280;
-  d->BufferDesc.Height = 720;
+  d->BufferDesc.Width = kMuseumW;
+  d->BufferDesc.Height = kMuseumH;
   d->BufferDesc.RefreshRate.Numerator = 0;
   d->BufferDesc.RefreshRate.Denominator = 0;
   d->Flags &= ~UINT(DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH);
@@ -549,7 +581,7 @@ void HookImport() {
   int hooked = 0;
   for (auto* imp = reinterpret_cast<IMAGE_IMPORT_DESCRIPTOR*>(base + dir.VirtualAddress); imp->Name; ++imp) {
     const char* dll = reinterpret_cast<char*>(base + imp->Name);
-    if (_stricmp(dll, "USER32.dll") != 0 && _stricmp(dll, "MFPlay.DLL") != 0) continue;
+    if (_stricmp(dll, "USER32.dll") != 0 && _stricmp(dll, "MFPlay.DLL") != 0 && _stricmp(dll, "dwmapi.dll") != 0) continue;
     auto* names = reinterpret_cast<IMAGE_THUNK_DATA*>(base + (imp->OriginalFirstThunk ? imp->OriginalFirstThunk
                                                                                        : imp->FirstThunk));
     auto* slots = reinterpret_cast<IMAGE_THUNK_DATA*>(base + imp->FirstThunk);
@@ -567,6 +599,17 @@ void HookImport() {
       } else if (std::strcmp(fn, "CreateWindowExA") == 0) {
         g_real_create = reinterpret_cast<decltype(&CreateWindowExA)>(slots->u1.Function);
         hook = reinterpret_cast<ULONG_PTR>(&HookCreateWindowExA);
+#ifdef T4K_MUSEUM
+      } else if (std::strcmp(fn, "DwmGetCompositionTimingInfo") == 0) {   // (THE MUSEUM: its frame step)
+        if (g_museum_port <= 0) continue;
+        g_real_dwm_timing = reinterpret_cast<DwmTimingFn>(slots->u1.Function);
+        DWORD old = 0;
+        VirtualProtect(&slots->u1.Function, sizeof(slots->u1.Function), PAGE_READWRITE, &old);
+        slots->u1.Function = reinterpret_cast<ULONG_PTR>(&HookDwmGetCompositionTimingInfo);
+        VirtualProtect(&slots->u1.Function, sizeof(slots->u1.Function), old, &old);
+        Log("%s hooked\n", fn);
+        continue;
+#endif
       } else {
         continue;
       }

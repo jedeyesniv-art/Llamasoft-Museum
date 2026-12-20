@@ -1552,6 +1552,34 @@ loading went with it to its station - station.gd; the sofa, shelves, discs and t
   museum's (XInputGetState from its tick); the sound at the museum's level, the level found put back when it goes.
   Checked (Steam, 2026-12-17): pictures 1280 x 720, 150 a 300 museum frames; --x=cadence: 2 x 300 (all even), 1 tick
   behind; the level put back each run. Not checked: playing it with the pad (the owner's walk).
+- TEMPEST 4000 AT HALF SPEED, ITS LINES THIN (owner 2026-12-20: "readout is 120 but gameplay is at least 2x slow ...
+  the web lines are too thin, I think our filter to remove the black BG might be removing some detail"). THE SPEED:
+  windowed, the game takes each frame as 1 / the desktop's refresh - DwmGetCompositionTimingInfo's rateRefresh, read
+  every frame (0x43c89c, Win7-8 build; full screen its own mode's) - while the museum gives it a frame every hz / 60
+  ticks: at 120 Hz 60 frames a second, each counted 1/120 s. The helper (museum build) now answers that call with the
+  rate it is given (hz / the ticks a frame; logged "the game's frame rate told 60.00 Hz (the desktop's
+  10000000/83336)"). Pictures still 60 a second (150 a 300 museum frames). THE LINES: the sign's cutout
+  (logo_sheet.gdshader: black see-through, fading in to 12%) took the lines' dim edges a little; while a game is
+  played the sign has its black backing, so it is solid then (uniform solid = the play blend, room4.gd T2K's sign
+  too). The real limit was the size: the game drew at 1280 x 720 and its lines are a pixel or so wide AT ANY SIZE
+  (they scale with it - measured at 1920 x 1080: the same width on the sign), each stretched ~2-3x on a 4K screen and
+  softened. Now 1920 x 1080 (kMuseumW / kMuseumH): crisper; the museum held 118-119 fps (gpu 1.9 ms). Tests:
+  --x=warp19,t4k,t4kgo,t4kfire (A every third of a second once played),t4klog,t4kview1; logs\t4k (web_ab.png: the
+  cutout vs solid, t4k_v0.png: the play view at 1080p). Not done: thicker lines than the game's own.
+- DEFENDER 2000 ON THE JAGUAR'S SIGN: WIDE, ITS OWN COLOURS (owner 2026-12-20: "isn't showing in widescreen format,
+  and its picture appears a bit blown out - bright areas too bright, dark too dark"). WIDE: d2k.exe's wide screens
+  (d2k_widescreen, "Defender 2000 only" by default) fill the WINDOW around the 4:3 game - it ran --winsize=1152x864;
+  now 1536x864 (room4.gd CARTS): play 16:9 on the sign (the title and menus stay 4:3, as the game has them). THE
+  COLOURS: the sign (logo_sheet.gdshader) showed picture x 1.6 through the museum's Filmic curve (look.gd, white 6):
+  mid-tones lifted 20-30 levels, everything over ~82% past the glow's threshold (1.0) - the whites bloomed. A game
+  played on the Jaguar's sign (Tempest 2000, Defender 2000, Tempest 2500) is now sent as the light the curve turns
+  back into its own colour (Godot 4's Filmic inverted: true_k = the play blend), no brighter than top = 1.5 (the
+  glow kept to the brightest). Measured, the title's brightness spread (0-255, p25 / p50 / p75 / p95 / p99): the
+  game's own 30 / 48 / 80 / 206 / 245; before 41 / 66 / 110 / 214 / 229; now 33 / 51 / 84 / 205 / 229 (top 1.0:
+  whites to 214; exact (6): mids lifted by the bloom). Logo films keep x 1.6. Tests: --x=zoneplay,cart0,zoneview
+  (the game's own picture saved every 600 frames),zonefire (A for the played game from frame 900),oldgain (as
+  before); logs\t4k d2k_cmp.png (game / before / 1.0 / 1.5 / 6), d2k_play.png. Not done: the side stations'
+  Tempest 3000 / 4000 (still x 1.6 while played).
 - THE WAY DOWN: the T3K room is gone; the VLM2 tunnel runs on (TUBE_L + the room's length) to the long room's
   west wall and its door (room5.gd: tx1 = tx0 + TUBE_L + ROOM_T.x).
 - Warps: warp12 = T3K's station (was the T3K room), warp19 = T4K's station (last: the others kept their numbers).

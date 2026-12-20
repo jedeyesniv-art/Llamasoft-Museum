@@ -361,7 +361,7 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, lead: bool, in_part
 	for v in [1, 2]:   # (tests: --x=<kind>viewN - that view once its game plays)
 		if main.tries.has(kind + "view%d" % v) and playing and view != v: view = v
 	if main.tries.has(kind + "log") and frames % 300 == 0:
-		print("%s: frame %d near %s leads %s playing %s disc %s asleep %s picture %dx%d taken %d sign %.2f" % [kind, frames, str(near), str(leads), str(playing), str(disc_in), str(ex.asleep), ex.pic_w, ex.pic_h, ex.taken, sign.scale.y])
+		print("%s: frame %d at %.2f s near %s leads %s playing %s disc %s asleep %s picture %dx%d taken %d sign %.2f" % [kind, frames, Time.get_ticks_msec() / 1000.0, str(near), str(leads), str(playing), str(disc_in), str(ex.asleep), ex.pic_w, ex.pic_h, ex.taken, sign.scale.y])
 	leads = lead
 	var dist := Vector2(p.x - front.x, p.z - front.z).length()
 	near = in_part and room4.up(p) and dist < REACH
@@ -375,6 +375,7 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, lead: bool, in_part
 	if not in_part or dist > LIVE: disc_in = false
 	if not disc_in or not near: pending = false   # (walked off while it started: it waits, and A plays it)
 	var buttons: int = pad[0]
+	if main.tries.has(kind + "fire") and playing and (frames / 20) % 2 == 0: buttons |= 1 << JOY_BUTTON_A   # (tests: --x=<kind>fire)
 	if not ex.asleep:
 		ex.poll()
 		ex.volume = int(255.0 * room4.fade) if playing else 0
@@ -415,6 +416,7 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, lead: bool, in_part
 	backing.visible = k > 0.001
 	backing_mat.set_shader_parameter("shown", k)
 	sign_mat.set_shader_parameter("wave", lerpf(1.0, 0.15, k))
+	sign_mat.set_shader_parameter("solid", k)   # (played: no cutout - the backing is black; logo_sheet.gdshader)
 	sign_mat.set_shader_parameter("time", frames / 60.0)
 	var dim := lerpf(0.55, 1.0, smoothstep(0.0, 1.0, lead_k))   # (not leading: dimmer)
 	if playing and ex.pic_w > 0:

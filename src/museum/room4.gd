@@ -90,7 +90,7 @@ const SHELLS := Vector2(54.0, 166.0) # the dome's nearest and furthest shells (o
 # The cartridges on the round table beside the Jaguar (owner 2026-12-16): looked at and pressed (A, E or a click),
 # that game on the big sign as Tempest is; otherwise Tempest. [id, its name, the label's colour, the program, its args]
 const CARTS := [
-	["d2k", "Defender 2000", Color(0.85, 0.25, 0.1), "d2k.exe", ["Atari/Defender 2000 (1996).jag", "--winsize=1152x864"]],
+	["d2k", "Defender 2000", Color(0.85, 0.25, 0.1), "d2k.exe", ["Atari/Defender 2000 (1996).jag", "--winsize=1536x864"]],
 	["t2500", "Tempest 2500, or Space Horse", Color(1.0, 0.16, 0.86), "tempest/t2k_native.exe", ["Tempest/Tempest 2000 (1994).jag", "--t2500"]],
 ]
 
@@ -1174,6 +1174,7 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, active := true, in_
 	# the Jaguar's program
 	var t0 := Time.get_ticks_usec()
 	var buttons: int = pad[0]
+	if main.tries.has("zonefire") and playing and frames >= 900 and (frames / 20) % 2 == 0: buttons |= 1 << JOY_BUTTON_A   # (tests: A for the played game)
 	was = buttons
 	if not t2k.asleep:
 		t2k.poll()
@@ -1250,6 +1251,9 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, active := true, in_
 	logo_mat.set_shader_parameter("v1", lerpf(0.74, 1.0, k))
 	logo.scale.y = lerpf(0.74, 1.0, k)   # (the sheet's height)
 	logo_mat.set_shader_parameter("wave", lerpf(1.0, 0.15, k))
+	logo_mat.set_shader_parameter("solid", 0.0 if main.tries.has("noback") else k)   # (played: no cutout - the backing is black)
+	logo_mat.set_shader_parameter("true_k", 0.0 if main.tries.has("oldgain") else k)   # (played: the game's own colours; tests: --x=oldgain)
+	logo_mat.set_shader_parameter("top", 1.5)   # (the closest to the game's own: logs\t4k\d2k_cmp.png - 1.0 dimmed its whites, 6 bloomed them)
 	logo.visible = logo_film != null or playing
 	if logo_film != null: logo_film.paused = game_played()   # (under the game's picture, or not looked at)
 	var g := _game()
