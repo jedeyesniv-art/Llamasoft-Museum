@@ -377,7 +377,6 @@ func _build_ramp() -> void:
 		lamp_energy.append(3.5)
 		d += 45.0
 		k += 1
-	_label("THE ARCADE   -   THE HOLODECK", _round(rad_to_deg(COR_A), DRUM_R - 0.06, LEVEL + COR.y + 0.3), PI, 40)
 
 
 # Goat Up VR's tower against the Tower's wall: a real dark column at the game's own tower's axis, its back in the wall
