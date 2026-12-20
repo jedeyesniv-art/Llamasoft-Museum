@@ -35,6 +35,8 @@
 #include <condition_variable>
 #include <cstring>
 #include <mutex>
+#include <algorithm>
+#include <string>
 #include <thread>
 #include <vector>
 
@@ -752,9 +754,122 @@ struct Compositor final : IVRCompositorStubs {
   bool ShouldAppRenderWithLowResources() override { return false; }
 };
 
+#ifdef BLC_OPENVR_1_8
+// THE GAME'S VR CONTROLS, from the museum's pad (owner 2026-12-20, the holodeck: Moose Life "boots but our controls
+// don't work to play it"). Moose Life in VR reads no XInput: its pad is SteamVR input's actions (its
+// gilesvr_actions.json - /actions/demo/in/ AnalogInputL / AnalogInputR (vector2), trigright "'A' button", menuright
+// "'Y' button", the hands' poses), which these stubs left empty. Answered here: the sticks (it asks for the right one
+// alone: either pad stick), A (or the right trigger)
+// and Y - Y its pause, as the museum's look-round pause presses it (vr_game.gd). The hands' poses: none. Polybius
+// asks for none of it (its pad is XInput: xinput.cpp). The 1.8 build only: Minotaur Arcade keeps its stubs.
+struct Input final : IVRInputStubs {
+  enum Kind { kOther, kStickL, kStickR, kFire, kMenu };
+  std::vector<std::string> names;
+  bool last[64] = {};
+  float last_x[64] = {}, last_y[64] = {};
+  static Kind KindOf(const std::string& n) {
+    auto has = [&](const char* s) { return n.find(s) != std::string::npos; };
+    if (has("AnalogInputL")) return kStickL;
+    if (has("AnalogInputR")) return kStickR;
+    if (has("trigright")) return kFire;
+    if (has("menuright")) return kMenu;
+    return kOther;
+  }
+  Kind KindOf(VRActionHandle_t h) const { return h >= 1 && h <= names.size() ? KindOf(names[h - 1]) : kOther; }
+  EVRInputError SetActionManifestPath(const char* path) override {
+    Log("IVRInput: the game's actions %s - answered from the museum's pad", path ? path : "(none)");
+    return VRInputError_None;
+  }
+  EVRInputError GetActionSetHandle(const char*, VRActionSetHandle_t* h) override {
+    if (h) *h = 1;
+    return VRInputError_None;
+  }
+  EVRInputError GetActionHandle(const char* name, VRActionHandle_t* h) override {
+    if (!name || !h) return VRInputError_InvalidHandle;
+    for (size_t i = 0; i < names.size(); ++i)
+      if (names[i] == name) { *h = i + 1; return VRInputError_None; }
+    if (names.size() >= 63) return VRInputError_InvalidHandle;
+    names.push_back(name);
+    *h = names.size();
+    static const char* what[] = {"nothing", "the left stick", "the right stick", "A / the right trigger", "Y"};
+    Log("IVRInput: action %s -> %s", name, what[KindOf(name)]);
+    return VRInputError_None;
+  }
+  EVRInputError UpdateActionState(VRActiveActionSet_t*, uint32_t, uint32_t) override { return VRInputError_None; }
+  EVRInputError GetDigitalActionData(VRActionHandle_t action, InputDigitalActionData_t* d, uint32_t size,
+                                     VRInputValueHandle_t) override {
+    if (!d || size < sizeof *d) return VRInputError_InvalidParam;
+    memset(d, 0, sizeof *d);
+    uint32_t b = 0;
+    int16_t a[6] = {};
+    const bool live = BLC_VR_Pad_(&b, a);
+    const Kind k = KindOf(action);
+    bool on = false;
+    if (k == kFire) on = (b & 1u) != 0 || a[5] > 16000;   // (SDL's A; the right trigger past half)
+    else if (k == kMenu) on = (b & 8u) != 0;              // (SDL's Y)
+    const size_t i = action < 64 ? size_t(action) : 0;
+    d->bActive = live && k != kOther;
+    d->activeOrigin = 1;
+    d->bState = on;
+    d->bChanged = on != last[i];
+    static int told = 0;
+    if (d->bChanged && told < 6) {
+      ++told;
+      Log("IVRInput: %s %s", names[action - 1].c_str(), on ? "pressed" : "let go");
+    }
+    last[i] = on;
+    return VRInputError_None;
+  }
+  EVRInputError GetAnalogActionData(VRActionHandle_t action, InputAnalogActionData_t* d, uint32_t size,
+                                    VRInputValueHandle_t) override {
+    if (!d || size < sizeof *d) return VRInputError_InvalidParam;
+    memset(d, 0, sizeof *d);
+    uint32_t b = 0;
+    int16_t a[6] = {};
+    const bool live = BLC_VR_Pad_(&b, a);
+    const Kind k = KindOf(action);
+    if (k == kStickL || k == kStickR) {
+      // (Moose Life asks for the right hand's stick alone - its controller does it all: here the pad's stick pushed
+      // further, left or right, so either stick plays)
+      auto mag = [&](int o) { return float(a[o]) * a[o] + float(a[o + 1]) * a[o + 1]; };
+      const int o = mag(0) >= mag(2) ? 0 : 2;
+      d->x = (std::max)(-1.0f, a[o] / 32767.0f);
+      d->y = (std::max)(-1.0f, -a[o + 1] / 32767.0f);   // (SDL's down is positive; a stick's up here)
+    }
+    const size_t i = action < 64 ? size_t(action) : 0;
+    d->bActive = live && (k == kStickL || k == kStickR);
+    d->activeOrigin = 1;
+    d->deltaX = d->x - last_x[i];
+    d->deltaY = d->y - last_y[i];
+    last_x[i] = d->x;
+    last_y[i] = d->y;
+    return VRInputError_None;
+  }
+  EVRInputError GetPoseActionDataRelativeToNow(VRActionHandle_t, ETrackingUniverseOrigin, float, InputPoseActionData_t* d,
+                                               uint32_t size, VRInputValueHandle_t) override {
+    if (d && size >= sizeof *d) memset(d, 0, sizeof *d);
+    return VRInputError_None;
+  }
+  EVRInputError GetPoseActionDataForNextFrame(VRActionHandle_t, ETrackingUniverseOrigin, InputPoseActionData_t* d,
+                                              uint32_t size, VRInputValueHandle_t) override {
+    if (d && size >= sizeof *d) memset(d, 0, sizeof *d);
+    return VRInputError_None;
+  }
+  // (the pad as BLC_VR_Pad gives it)
+  static bool BLC_VR_Pad_(uint32_t* buttons, int16_t* axes) {
+    const bool live = g_linked && g_playing;
+    *buttons = live ? g_buttons : 0;
+    for (int i = 0; i < 6; ++i) axes[i] = live ? g_axes[i] : 0;
+    return live;
+  }
+};
+#else
+using Input = IVRInputStubs;
+#endif
+
 System g_system;
 Compositor g_compositor;
-IVRInputStubs g_input;
+Input g_input;
 uint32_t g_token = 0;
 
 void Start() {

@@ -241,6 +241,15 @@ func _start() -> void:
 		launch_env["TXKPC_VIEW"] = "%d,%d,%.3f" % [eye.x, eye.y, cam.fov]
 		launch_env["TXK_CAPTURE_EYE_SIZE"] = "%dx%d" % [eye.x, eye.y]
 	else:
+		# (our newest stand-ins beside the copy, as TxK's helper above - owner 2026-12-20: Moose Life's controls, a fix
+		# in the stand-in that the copy made earlier by prepare.py would not have had)
+		var vr_dll := "build/vrexhibit/1.8/openvr_api.dll" if kind in ["moose", "polybius"] else "build/vrexhibit/openvr_api.dll"
+		for pair in [[vr_dll, "openvr_api.dll"], ["build/vrexhibit/xinput1_4.dll", "xinput1_4.dll"]]:
+			var ours := root.path_join(pair[0])
+			var there := _dir().path_join(pair[1])
+			if FileAccess.file_exists(ours) and FileAccess.get_md5(ours) != FileAccess.get_md5(there):
+				print("%s: %s brought up to date from %s" % [title, pair[1], pair[0]])
+				DirAccess.copy_absolute(ours, there)
 		launch_env["BLC_VR_EXHIBIT"] = str(exhibit.port)
 		launch_env["BLC_VR_FRONT"] = str(DisplayServer.window_get_native_handle(DisplayServer.WINDOW_HANDLE))   # (the museum keeps the keyboard: src/exhibit_front.h)
 		launch_env["BLC_VR_VIEW"] = "%d,%d,%.3f" % [eye.x, eye.y, fov]

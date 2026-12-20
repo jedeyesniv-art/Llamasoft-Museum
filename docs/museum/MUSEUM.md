@@ -2528,6 +2528,21 @@ Explorer pop up over the museum")
 ## 13. THE HOLODECK (room8.gd, vr_game.gd)
 
 ### Now
+- MOOSE LIFE'S CONTROLS (owner 2026-12-20: "when we start Moose Life it boots but our controls don't work to play
+  it"). In VR it reads no XInput - its pad is SteamVR input's ACTIONS (gilesvr_actions.json; it asks for
+  /actions/demo/in/AnalogInputR, trigright "'A' button", menuright "'Y' button"), which the stand-in's stubs left empty
+  (its log: "called (does nothing here): IVRInput::GetDigitalActionData"). The 1.8 stand-in (openvr_api.cpp struct
+  Input, BLC_OPENVR_1_8 only - Minotaur Arcade keeps its stubs) now answers them from the museum's pad: the stick
+  (whichever pad stick is pushed further - it asks for the right hand's alone), A or the right trigger, Y (its pause,
+  as the look-round pause taps it); the hands' poses none. Polybius asks for none of it (XInput, as before). Its log
+  names each action and the first presses. AND THE COPIES KEEP UP: vr_game.gd now puts the build's newest
+  openvr_api.dll / xinput1_4.dll beside a VR game's copy when it starts (as TxK's helper already was) - the copies
+  prepare.py made had the old ones. Seen: --x=warp23,holo3,holofire (A every third of a second, the stick swung, from
+  frame 1500): the title left, the moose shooting, score 20 (logs\t4k moose_none.png / moose_b.png); Goat Up (its
+  copy's stand-in refreshed: the same code) as before. Not tried: the pad by hand.
+  Then (owner, the same day: "let's move the player's starting point about 2 metres forwards into the game"): room8.gd
+  INTO_GAME {"moose": 2.0} - its origin 2 m behind the play spot (it faces -z), so the visitor starts 2 m further in.
+  Seen: logs\t4k moose_none_old.png / moose_in.png (its title nearer).
 - THE PANEL AND THE GREAT SCREEN (2026-12-19; owner: "rework the selection panel to have a sci-fi aesthetic ...
   sleek and Star Trek Next Generation influenced ... select our games here and also options for the room like grid
   opacity (down to all the way off), our music player, the ability to run any lightsynth in here on a massive screen

@@ -168,6 +168,7 @@ var out_quad: MeshInstance3D
 var grid_mats: Array[ShaderMaterial] = []
 var panel: HoloPanel
 var play_at := Vector3.ZERO           # where a program is played from
+const INTO_GAME := {"moose": 2.0}    # a round game's start this far in from its origin (m; the play spot faces -z)
 var focus := false                    # the panel has the pad
 var focus_side := 1.0                 # ... from this side of it (+1: the door's)
 var at_panel := 0.0                   # the visitor before the panel (its side; 0: not)
@@ -919,7 +920,10 @@ func _load(i: int) -> void:
 		gridrunner.game_space = Transform3D(Basis(Vector3.UP, 0.0), play_at + Vector3(0, GR_LIFT, 0))
 	if round.has(id):   # (its space: its head's home at the play spot's eye, ahead down the holodeck)
 		round[id].played = true
-		round[id].game_space = Transform3D(Basis(Vector3.UP, 0.0), play_at + Vector3(0, main.EYE, 0))
+		# (Moose Life: the visitor starts INTO_GAME further in - its origin that far behind the play spot; owner
+		# 2026-12-20: "let's move the player's starting point about 2 metres forwards into the game")
+		var behind := Vector3(0, 0, INTO_GAME.get(id, 0.0))
+		round[id].game_space = Transform3D(Basis(Vector3.UP, 0.0), play_at + Vector3(0, main.EYE, 0) + behind)
 	_panel_fill(true)
 
 
@@ -1140,6 +1144,8 @@ func update(delta: float, p: Vector3, pad: Array, zone: int, fade: float) -> voi
 	at_panel = _before_panel(p, main.yaw) if not focus and (not running() or walking()) else 0.0
 	# (a program's pad: the visitor's in play - not while the panel has it, nor while they walk)
 	if focus or walk: pad = [0, [0, 0, 0, 0, 0, 0]]
+	if main.tries.has("holofire") and loaded >= 0 and frames >= 1500:   # (tests: A every third of a second, the left stick swung)
+		pad = [(1 << JOY_BUTTON_A) if (frames / 20) % 2 == 0 else 0, [24000 if (frames / 120) % 2 == 0 else -24000, 0, 0, 0, 0, 0]]
 	# the games: one at a time, on while loaded
 	var gr_on: bool = loaded >= 0 and GAMES[loaded][1] == "gridrunner" and inside
 	gridrunner.update(delta, gr_on, pad)
