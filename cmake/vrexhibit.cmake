@@ -1,23 +1,30 @@
-# A VR game as an exhibit in the museum (src/vrexhibit): OUR openvr_api.dll, a stand-in for SteamVR's put beside a
-# copy of a game that draws for a headset through OpenVR (Minotaur Arcade Volume 1: Goat Up VR) - the museum is the
-# headset - and OUR xinput1_4.dll: the museum's pad as the game's. Out: build\vrexhibit\. third_party/openvr = Valve's openvr.h (v1.3.22, BSD 3-clause).
-add_library(vrexhibit_openvr SHARED src/vrexhibit/openvr_api.cpp)
-set_target_properties(vrexhibit_openvr PROPERTIES OUTPUT_NAME openvr_api PREFIX ""
-                      RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/vrexhibit
-                      ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/vrexhibit)
-target_compile_definitions(vrexhibit_openvr PRIVATE _CRT_SECURE_NO_WARNINGS NOMINMAX)
-target_link_libraries(vrexhibit_openvr PRIVATE ws2_32 user32 gdi32 winmm ole32)
-add_library(vrexhibit_xinput SHARED src/vrexhibit/xinput.cpp)
-set_target_properties(vrexhibit_xinput PROPERTIES OUTPUT_NAME xinput1_4 PREFIX ""
-                      RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/vrexhibit
-                      ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/vrexhibit)
-# The same for games that ask for OpenVR 1.8's interfaces (Polybius): third_party/openvr/1.8.19 -> build\vrexhibit\1.8\.
-add_library(vrexhibit_openvr_1_8 SHARED src/vrexhibit/openvr_api.cpp)
-set_target_properties(vrexhibit_openvr_1_8 PROPERTIES OUTPUT_NAME openvr_api PREFIX ""
-                      RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/vrexhibit/1.8
-                      ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/vrexhibit/1.8)
-target_compile_definitions(vrexhibit_openvr_1_8 PRIVATE _CRT_SECURE_NO_WARNINGS NOMINMAX BLC_OPENVR_1_8)
-target_link_libraries(vrexhibit_openvr_1_8 PRIVATE ws2_32 user32 gdi32 winmm ole32)
+# A VR game as an exhibit in the museum (src/vrexhibit), run from its Steam install (2026-12-20: no copies):
+#   build\vrexhibit\xinput1_4.dll       the stand-in (OpenVR 1.3.22: Minotaur Arcade; the arcade's Akka Arrh, I, Robot)
+#   build\vrexhibit\1.8\xinput1_4.dll   the same for OpenVR 1.8.19's interfaces (Polybius, Moose Life)
+#       put beside the game in its Steam folder by the museum: the game's pad, and everything else once the museum
+#       started it (nothing at all otherwise: Windows' own XInput)
+#   build\vrexhibit\runtime\bin\vrclient_x64.dll   the runtime the game's openvr_api.dll loads (VR_OVERRIDE): hands on
+#       to the stand-in above. third_party/openvr = Valve's openvr.h (v1.3.22, 1.8.19; BSD 3-clause).
+foreach(v "" "1.8")
+  if(v STREQUAL "")
+    set(t vrexhibit_xinput)
+    set(out ${CMAKE_BINARY_DIR}/vrexhibit)
+  else()
+    set(t vrexhibit_xinput_1_8)
+    set(out ${CMAKE_BINARY_DIR}/vrexhibit/1.8)
+  endif()
+  add_library(${t} SHARED src/vrexhibit/openvr_api.cpp src/vrexhibit/xinput1_4.def)
+  set_target_properties(${t} PROPERTIES OUTPUT_NAME xinput1_4 PREFIX "" RUNTIME_OUTPUT_DIRECTORY ${out} ARCHIVE_OUTPUT_DIRECTORY ${out})
+  target_compile_definitions(${t} PRIVATE _CRT_SECURE_NO_WARNINGS NOMINMAX)
+  if(v STREQUAL "1.8")
+    target_compile_definitions(${t} PRIVATE BLC_OPENVR_1_8)
+  endif()
+  target_link_libraries(${t} PRIVATE ws2_32 user32 gdi32 winmm ole32)
+endforeach()
+add_library(vrexhibit_vrclient SHARED src/vrexhibit/vrclient.cpp)
+set_target_properties(vrexhibit_vrclient PROPERTIES OUTPUT_NAME vrclient_x64 PREFIX ""
+                      RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/vrexhibit/runtime/bin
+                      ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/vrexhibit/runtime/bin)
 # One program's sound recorded (process loopback): the museum's films with sound (tools/museum/film_arcade.ps1).
 add_executable(proc_audio src/vrexhibit/proc_audio.cpp)
 set_target_properties(proc_audio PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/vrexhibit)

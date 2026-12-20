@@ -372,7 +372,7 @@ Warps (the museum's menu, or --x=warpN in tests): 0 the way in .. 24 the arcade 
   - THE HAUNTED CABINET (owner 2026-12-18: "Polybius is a haunted arcade game ... morph from 2D in the Arcade to be
     fully inside the game world using its VR mode"; the owner's calls: VR mode from the start, out = back at the cabinet still
     playing, the pause = free flight): haunt.gd, owned by arcade.gd for Polybius's cabinet; the game is a vr_game.gd
-    (kind "polybius": Museum\vr\polybius, "-mode 1", the 1.8 stand-in pressing "VR Mode"), its head set by haunt.gd
+    (kind "polybius": its Steam folder - section 15 THE STEAM GAMES -, "-mode 1", the 1.8 stand-in pressing "VR Mode"), its head set by haunt.gd
     (head_override), its eye picture GAME_FOV high (fov_override). States: CAB (the view LEAN_OUT in front of the
     screen, LEAN_EYE up, looking down into the well) -> after INTO_AFTER s of pictures (5: testing; the owner's 30 to
     come) WARP_IN (the view onto the screen's axis till it fills the view, the picture swirled out over the view, the
@@ -2464,9 +2464,8 @@ Explorer pop up over the museum")
     (BLC_VR_FLAT: the picture off SwapBuffers, the window off the screen, the museum's pad). Akka Arrh and I, Robot are
     GLFW games of the same engine with no VR at all - they never load openvr_api.dll; GLFW loads xinput1_4.dll, so
     OUR xinput1_4.dll (with the museum in the environment) now loads our openvr_api.dll from beside itself, and its
-    flat mode is the exhibit. Copies: `python -I tools/vrexhibit/prepare.py akka_arrh` / `i_robot` (now with the
-    games' folders - their Assets - and a steam_appid.txt; Steam must be running). Polybius: as the holodeck spike's
-    cabinet (Museum\vr\polybius, -mode 1, "Normal" pressed). ONE RUNS AT A TIME: the one the visitor comes within
+    flat mode is the exhibit. Run from their Steam folders since 2026-12-20 (section 15 THE STEAM GAMES; Steam must be
+    running). Polybius: as the holodeck spike's cabinet (-mode 1, "Normal" pressed). ONE RUNS AT A TIME: the one the visitor comes within
     2.6 m of the front of (kept as they step back, until another); the others show their marquee art, dimmed. A within
     1.6 m plays (the view held on the screen, the pad the game's); L3 / E steps back. Links: SCREEN_PORT + 80 .. 82.
   - THE GAMES RUN (the owner said yes, 2026-12-17). Akka Arrh and I, Robot open at the screen's size (3840 x 2160)
@@ -2663,8 +2662,8 @@ Explorer pop up over the museum")
   Minotaur Rescue VR (fills the view), Gridrunner 2018 VR, TxK PC's VR demo, Moose Life VR - the museum their headset,
   the look their head; the grid dims to a hint in play. L3 pauses Minotaur Arcade's engine (Y) or TxK (Start) to walk
   round the frozen world; A resumes; L3 again leaves.
-- Tests: --x=warp23, holo0..3, holopause, holoturn, holoback, doorlook. Copies: tools/vrexhibit/prepare.py (txk,
-  moose_life, ...). Open: Moose Life's and TxK's play and pause with a pad; their sound.
+- Tests: --x=warp23, holo0..3, holopause, holoturn, holoback, doorlook. The games from their Steam folders (section
+  15 THE STEAM GAMES); TxK's copy made at its first use. Open: Moose Life's and TxK's play and pause with a pad; their sound.
 
 #### GOAT UP IN THE DRUM, THE CORRIDOR, POLYBIUS'S ROOM, THE HOLODECK (2026-12-17, owner; a block-out - room7.gd, room8.gd, vr_game.gd) (part)
 - THE HOLODECK: render layer 13 (HOLO_LAYER) - a grid of green lines on black below and above (1 m cells, fading to the
@@ -2949,6 +2948,30 @@ Explorer pop up over the museum")
   Neon -> the void, 4 the iPad -> the handhelds, 5 the VR tower -> the drum, 6 the holodeck -> the holodeck, 7 the
   haunted cabinet -> the arcade). Their stands still run as test areas (the menu; vr.bat, holodeck.bat,
   vlm_depth.bat, neon_cloud.bat, ipad.bat). Polybius's VR version waits for a real headset (holodeck.bat --vr).
+- THE STEAM GAMES RUN FROM THEIR STEAM INSTALL (owner 2026-12-20: "this should 'just work' without too much setup for
+  a user"; no copies - tools/vrexhibit/prepare.py is gone): Minotaur Arcade (Goat Up VR, Gridrunner 2018 VR),
+  Polybius, Moose Life, Akka Arrh, I, Robot. steam_games.gd finds each (any Steam library: its appmanifest's
+  installdir) and readies its folder before each start: OUR xinput1_4.dll beside the game (build\vrexhibit\ or
+  \1.8\: the whole stand-in - openvr_api.cpp - with Windows' own XInput ordinals, xinput1_4.def: the VR games import
+  XInputGetState as ordinal 2, so it loads as they start, before their dialog and windows; Akka Arrh / I, Robot load
+  it through GLFW) - as the launcher puts its helpers beside Tempest 4000 and Minotaur Arcade. Not started by the
+  museum (no BLC_VR_EXHIBIT: Steam, the owner) it only passes every call to System32's xinput1_4.dll - checked:
+  Akka Arrh from Steam loads both, plays. The museum's start adds VR_OVERRIDE = build\vrexhibit\runtime: the game's
+  own openvr_api.dll (Valve's) loads our vrclient_x64.dll there (vrclient.cpp) instead of SteamVR, which hands its
+  VRClientCoreFactory on to the stand-in already in the game; VR_CONFIG_PATH / VR_LOG_PATH = the exhibit's folder;
+  SteamAppId / SteamGameId (Akka Arrh has no steam_appid.txt; Steam must be running). Minotaur Arcade: the
+  collection's build\ma\opengl32.dll beside it too, and gr2018_launch.txt the museum's ("VR, a window") until its
+  first picture - then the owner's put back (kept in the exhibit's folder; a leftover put back at the next start).
+  Why not the runtime alone (2026-12-20): it loads only at VR_Init, after the game's dialog and windows - too late
+  for exhibit_front.h (the keyboard), the cursor hooks and the dialog's button; the owner chose the helper DLL in the
+  Steam folder over slipping code into the games (antivirus). TxK's VR demo (shipped files) stays the museum's own:
+  made by its TxKLauncher at the first use (vr_game.gd _make_txk; Museum\vr\txk). Godot drops an empty argument:
+  `cmd /c start "" /d DIR EXE` lost its title, and a quoted EXE (a path with spaces: Steam's) became the title -
+  every start now says start "The museum". The Deck later: Proton needs WINEDLLOVERRIDES="xinput1_4=n,b" (the
+  launcher's kSteamHelpers do it for Tempest 4000); steam_games.gd is the museum's one place for it.
+  Checked: each of the six started from its Steam folder in the museum and sent pictures (Moose Life played, score
+  60); Minotaur Arcade's own gr2018_launch.txt came back byte for byte. Museum\vr\minotaur_arcade, polybius,
+  moose_life, akka_arrh, i_robot (and txk.kept, the old TxK copy) are no longer used: the owner's to delete.
 
 ### History (the entries as they were written, in the old file's order; #### = the section they came from)
 - SPIKE 5 (2026-12-16; IT WORKS - first run with the game, the owner's go-ahead; not committed; the owner to walk it):

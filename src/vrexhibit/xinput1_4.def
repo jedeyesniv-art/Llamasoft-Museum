@@ -1,0 +1,18 @@
+; The museum's stand-in as the game's xinput1_4.dll (openvr_api.cpp): Windows' own ordinals - Polybius, Moose Life and
+; Minotaur Arcade import XInputGetState as ordinal 2.
+LIBRARY xinput1_4
+EXPORTS
+  XInputGetState @2
+  XInputSetState @3
+  XInputGetCapabilities @4
+  XInputEnable @5
+  XInputGetBatteryInformation @7
+  XInputGetKeystroke @8
+  XInputGetAudioDeviceIds @10
+  XInputGetStateEx @100 NONAME
+  XInputOrdinal101 @101 NONAME
+  XInputOrdinal102 @102 NONAME
+  XInputOrdinal103 @103 NONAME
+  XInputOrdinal104 @104 NONAME
+  XInputOrdinal108 @108 NONAME
+  XInputOrdinal109 @109 NONAME

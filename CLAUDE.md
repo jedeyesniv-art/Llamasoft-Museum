@@ -137,8 +137,10 @@ Labyrinth's Llamasoft flag).
 - The stands (the spikes, each now in a room; still test areas - MUSEUM.md section 15):
   `vlm_depth.bat` (vlm.exe --exhibit-depth; vlm_stack.gd), `neon_cloud.bat` (neon.exe --neon_cloud; neon_cloud.gd),
   `ipad.bat [game id]` (touchHLE --exhibit=, patch 0066; ipad.gd, qr.gd, ipad_stand.*), `vr.bat` (Goat Up VR /
-  Minotaur Arcade through src/vrexhibit: our openvr_api.dll + xinput1_4.dll beside the museum's copy made by
-  tools/vrexhibit/prepare.py), `holodeck.bat` (takeover_stand.*: Minotaur Rescue VR, Polybius on a cabinet).
+  Minotaur Arcade through src/vrexhibit), `holodeck.bat` (takeover_stand.*: Minotaur Rescue VR, Polybius on a cabinet).
+  THE STEAM GAMES THE MUSEUM RUNS ITSELF (the VR ones, Akka Arrh, I, Robot) run from their Steam install - no copies:
+  steam_games.gd puts our xinput1_4.dll (the whole stand-in; inert unless the museum started the game) beside each
+  and starts it with VR_OVERRIDE = build\vrexhibit\runtime (MUSEUM.md section 15 THE STEAM GAMES).
 - THE OVERHAUL (branch museum-overhaul; PLAN.md has the stages, MUSEUM.md section 16 the kit): new room work uses
   look.gd (real surfaces from Museum\materials, trims, shadowed lamps, models, GI settings) and ui.gd (Inter, the
   accent, pad glyphs) - no new copies of _mat / plain Labels. A BUTTON PROMPT is a room's `prompt` in prompt_stack.gd's

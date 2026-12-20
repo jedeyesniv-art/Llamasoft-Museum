@@ -693,7 +693,7 @@ func _start_rescue() -> void:
 	OS.set_environment("MRVR_EXHIBIT", str(rescue.port))
 	OS.set_environment("MRVR_VIEW", "%d,%d" % [w, int(round(w * size.y / maxf(1.0, size.x) / 2.0)) * 2])
 	dir = dir.replace("/", "\\")
-	OS.create_process("cmd.exe", PackedStringArray(["/c", "start", "", "/d", dir, dir.path_join(exe)]))
+	OS.create_process("cmd.exe", PackedStringArray(["/c", "start", "The museum", "/d", dir, dir.path_join(exe)]))
 
 
 # ------------------------------------------------------------------------------------------------- the visitor

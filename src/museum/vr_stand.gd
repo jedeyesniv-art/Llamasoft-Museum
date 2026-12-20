@@ -1,6 +1,6 @@
 # A VR GAME IN THE ROOM (the museum's spike 5, 2026-12-16): Goat Up VR (Minotaur Arcade Volume 1, the owner's Steam
 # copy) playing INSIDE the museum. The museum is the game's headset: OUR openvr_api.dll beside the museum's copy of
-# the game (src/vrexhibit; tools/vrexhibit/prepare.py makes the copy) tells it the head is where the visitor's eye is,
+# the game (src/vrexhibit; run from its Steam folder: steam_games.gd) tells it the head is where the visitor's eye is,
 # seen from the exhibit's spot, with this camera's own field of view - so the eye picture it draws is its world as
 # seen from where the visitor stands. That picture is shown inside the exhibit's VOLUME (a proxy shape, drawn by
 # place on the screen): a piece of the game's space standing in the room, right from every side as you walk round.
@@ -123,16 +123,21 @@ func _ready() -> void:
 	var size := get_viewport().get_visible_rect().size
 	eye_size = Vector2i(EYE_WIDTH, int(round(EYE_WIDTH * size.y / size.x / 2.0)) * 2)
 	exhibit = Exhibit.new("goatup_vr", PORT, userdata)
-	var dir := root.path_join("Museum/vr/minotaur_arcade").replace("/", "\\")
-	if FileAccess.file_exists(dir.path_join("MinotaurArcade.exe")):
+	var SteamGames := load("res://steam_games.gd")   # (its Steam folder, our stand-in beside it - no copies)
+	var steam: String = SteamGames.dir_of("gr2018")
+	var dir := steam.replace("/", "\\")
+	if steam != "" and FileAccess.file_exists(dir.path_join("MinotaurArcade.exe")) and SteamGames.ready_game("gr2018", steam, root) == "":
+		var genv: Dictionary = SteamGames.env("gr2018", root, userdata)
+		for k in genv: OS.set_environment(k, genv[k])
+		SteamGames.museum_choice(steam, userdata)   # (left as the museum's: the stand's a test - restored by the museum's next start)
 		OS.set_environment("BLC_VR_EXHIBIT", str(PORT))
 		OS.set_environment("BLC_VR_VIEW", "%d,%d,%.3f" % [eye_size.x, eye_size.y, cam.fov])
 		OS.set_environment("BLC_VR_LOG", userdata.path_join("vrexhibit.log").replace("/", "\\"))
 		OS.set_environment("BLC_VR_HIDE", "1")
-		OS.create_process("cmd.exe", PackedStringArray(["/c", "start", "", "/d", dir, dir.path_join("MinotaurArcade.exe")]))
+		OS.create_process("cmd.exe", PackedStringArray(["/c", "start", "The museum", "/d", dir, dir.path_join("MinotaurArcade.exe")]))
 		started = true
 	else:
-		note = "no copy of the game: python -I tools/vrexhibit/prepare.py"
+		note = "Minotaur Arcade Volume 1 isn't installed (Steam), or build.bat hasn't made the stand-in"
 
 	# The volume the game's space is seen in.
 	var box := BoxMesh.new()

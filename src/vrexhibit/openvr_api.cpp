@@ -20,6 +20,9 @@
 // BLC_VR_VIEW big, off the screen, never really swapped (a window off the screen swaps at Windows' own slow pace),
 // the game held to the museum's screen's pace (TICK's hz). The mouse is left alone in both modes.
 // Every OpenVR method the game calls is noted once in the log (openvr_stubs.inc, tools/vrexhibit/make_stubs.py).
+// AS IT IS USED NOW (2026-12-20, owner: the games from their Steam install, no copies): this DLL is the game's
+// xinput1_4.dll in its Steam folder - doing nothing unless the museum started the game - and OpenVR reaches it through
+// the game's own openvr_api.dll and our vrclient_x64.dll (VR_OVERRIDE): the bottom of this file, vrclient.cpp.
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <windows.h>
@@ -44,8 +47,8 @@
 #include "../intro_skip.h"      // (the arcade's games: their intros and warnings run through fast, as from the launcher)
 
 // TWO BUILDS, one for each set of interfaces a game asks for (the header decides the classes' shapes):
-//   build\vrexhibit\openvr_api.dll        v1.3.22  IVRSystem_019 IVRCompositor_022 IVRInput_005  Minotaur Arcade
-//   build\vrexhibit\1.8\openvr_api.dll    v1.8.19  IVRSystem_021 IVRCompositor_022 IVRInput_007  Polybius (BLC_OPENVR_1_8)
+//   build\vrexhibit\xinput1_4.dll        v1.3.22  IVRSystem_019 IVRCompositor_022 IVRInput_005  Minotaur Arcade, the arcade
+//   build\vrexhibit\1.8\xinput1_4.dll    v1.8.19  IVRSystem_021 IVRCompositor_022 IVRInput_007  Polybius, Moose Life (BLC_OPENVR_1_8)
 #define VR_API_EXPORT 1
 #ifdef BLC_OPENVR_1_8
 #include "../../third_party/openvr/1.8.19/openvr.h"
@@ -1240,5 +1243,155 @@ __declspec(dllexport) const char* VR_GetVRInitErrorAsSymbol(vr::EVRInitError err
   return error == vr::VRInitError_None ? "VRInitError_None" : "VRInitError_Init_InterfaceNotFound";
 }
 __declspec(dllexport) const char* VR_RuntimePath() { return ""; }
+
+}  // extern "C"
+
+// ---- AS A RUNTIME: the game's own openvr_api.dll (Valve's) loading this as SteamVR's vrclient_x64.dll ----
+// (2026-12-20, owner: run the games from their Steam install, no copies.) The museum starts the game with VR_OVERRIDE
+// = build\vrexhibit[\1.8]\runtime (this DLL again, as runtime\bin\vrclient_x64.dll): Valve's openvr_api.dll looks
+// there instead of SteamVR's install and asks its VRClientCoreFactory for IVRClientCore_003 - the calls above, behind
+// the interface it expects. (Its shape, from Valve's openvr source - src/ivrclientcore.h; not in the public headers.)
+namespace {
+class ClientCore {
+ public:
+  virtual vr::EVRInitError Init(vr::EVRApplicationType type, const char* startup) {
+    vr::EVRInitError e = vr::VRInitError_None;
+    VR_InitInternal2(&e, type, startup);
+    return e;
+  }
+  virtual void Cleanup() { VR_ShutdownInternal(); }
+  virtual vr::EVRInitError IsInterfaceVersionValid(const char* version) {
+    return VR_IsInterfaceVersionValid(version) ? vr::VRInitError_None : vr::VRInitError_Init_InterfaceNotFound;
+  }
+  virtual void* GetGenericInterface(const char* version, vr::EVRInitError* error) { return VR_GetGenericInterface(version, error); }
+  virtual bool BIsHmdPresent() { return true; }
+  virtual const char* GetEnglishStringForHmdError(vr::EVRInitError e) { return VR_GetVRInitErrorAsEnglishDescription(e); }
+  virtual const char* GetIDForVRInitError(vr::EVRInitError e) { return VR_GetVRInitErrorAsSymbol(e); }
+};
+ClientCore g_core;
+}  // namespace
+
+extern "C" __declspec(dllexport) void* VRClientCoreFactory(const char* name, int* code) {
+  Log("VRClientCoreFactory(%s): the game's own openvr_api.dll found the museum as its runtime", name ? name : "null");
+  if (name && strcmp(name, "IVRClientCore_003") == 0) {
+    if (code) *code = 0;
+    return &g_core;
+  }
+  if (code) *code = 105;   // (VRInitError_Init_InterfaceNotFound)
+  return nullptr;
+}
+
+// ---- THE GAME'S PAD: this DLL is the game's xinput1_4.dll (2026-12-20) ----
+// Built as xinput1_4.dll and put beside the game IN ITS STEAM FOLDER by the museum (vr_game.gd, arcade.gd), as the
+// launcher puts its helpers beside Tempest 4000 and Minotaur Arcade: Polybius, Moose Life and Minotaur Arcade import
+// XINPUT1_4.dll (by ordinal 2: XInputGetState), so this loads as the game starts - before its launcher dialog and its
+// windows, which is when the stand-in must be there (exhibit_front.h, the cursor, the dialog's button); Akka Arrh and
+// I, Robot load it by name through GLFW, before their windows. The exports keep Windows' own ordinals
+// (xinput1_4.def).
+// NOT STARTED BY THE MUSEUM (no BLC_VR_EXHIBIT - the game played from Steam): every call goes on to Windows' own
+// xinput1_4.dll (System32): the visitor's real pads, as if we were not here.
+// STARTED BY THE MUSEUM: the pad is the museum's, from the link's ticks; pad 0 is always there, no real pad reaches
+// the game. OpenVR reaches this same DLL through Valve's openvr_api.dll -> VR_OVERRIDE -> our vrclient_x64.dll
+// (vrclient.cpp), which hands its VRClientCoreFactory on to here.
+namespace {
+
+struct PadState {   // XINPUT_STATE
+  DWORD packet;
+  WORD buttons;
+  BYTE lt, rt;
+  SHORT lx, ly, rx, ry;
+};
+bool Museum() {
+  static int is = -1;
+  if (is < 0) {
+    char v[16];
+    is = GetEnvironmentVariableA("BLC_VR_EXHIBIT", v, sizeof v) > 0 ? 1 : 0;
+  }
+  return is == 1;
+}
+FARPROC Real(const char* name_or_ordinal) {   // Windows' own (System32's), for a game not started by the museum
+  static HMODULE sys = [] {
+    wchar_t path[MAX_PATH];
+    UINT n = GetSystemDirectoryW(path, MAX_PATH);
+    wcscpy(path + n, L"\\xinput1_4.dll");
+    return LoadLibraryW(path);
+  }();
+  return sys ? GetProcAddress(sys, name_or_ordinal) : nullptr;
+}
+typedef uintptr_t(WINAPI* Fn4)(uintptr_t, uintptr_t, uintptr_t, uintptr_t);
+uintptr_t Pass(const char* name_or_ordinal, uintptr_t a, uintptr_t b, uintptr_t c, uintptr_t d) {
+  if (FARPROC f = Real(name_or_ordinal)) return reinterpret_cast<Fn4>(f)(a, b, c, d);
+  return ERROR_DEVICE_NOT_CONNECTED;
+}
+#define PASS(n, a, b, c, d) Pass(n, (uintptr_t)(a), (uintptr_t)(b), (uintptr_t)(c), (uintptr_t)(d))
+SHORT Flip(int16_t v) { return v == -32768 ? 32767 : static_cast<SHORT>(-v); }
+PadState g_last_pad{};
+DWORD OurState(DWORD user, PadState* out) {
+  if (user != 0 || !out) return ERROR_DEVICE_NOT_CONNECTED;
+  uint32_t b = 0;
+  int16_t a[6] = {};
+  BLC_VR_Pad(&b, a);
+  // the link's bits are SDL's buttons
+  static const WORD map[15] = {0x1000, 0x2000, 0x4000, 0x8000, 0x0020, 0, 0x0010, 0x0040, 0x0080, 0x0100, 0x0200,
+                               0x0001, 0x0002, 0x0004, 0x0008};
+  PadState st{};
+  for (int i = 0; i < 15; ++i)
+    if (b >> i & 1) st.buttons |= map[i];
+  st.lx = a[0];
+  st.ly = Flip(a[1]);   // (XInput's up is positive)
+  st.rx = a[2];
+  st.ry = Flip(a[3]);
+  st.lt = static_cast<BYTE>((a[4] < 0 ? 0 : a[4]) >> 7);
+  st.rt = static_cast<BYTE>((a[5] < 0 ? 0 : a[5]) >> 7);
+  st.packet = g_last_pad.packet + (memcmp(&st.buttons, &g_last_pad.buttons, sizeof st - sizeof st.packet) != 0);
+  g_last_pad = st;
+  *out = st;
+  return ERROR_SUCCESS;
+}
+
+}  // namespace
+
+extern "C" {
+
+DWORD WINAPI XInputGetState(DWORD user, PadState* out) {
+  return Museum() ? OurState(user, out) : static_cast<DWORD>(PASS("XInputGetState", user, out, 0, 0));
+}
+DWORD WINAPI XInputGetStateEx(DWORD user, PadState* out) {   // (ordinal 100: the guide button too)
+  return Museum() ? OurState(user, out) : static_cast<DWORD>(PASS(MAKEINTRESOURCEA(100), user, out, 0, 0));
+}
+DWORD WINAPI XInputSetState(DWORD user, void* vib) {
+  if (Museum()) return user == 0 ? ERROR_SUCCESS : ERROR_DEVICE_NOT_CONNECTED;
+  return static_cast<DWORD>(PASS("XInputSetState", user, vib, 0, 0));
+}
+DWORD WINAPI XInputGetCapabilities(DWORD user, DWORD flags, void* caps) {
+  if (!Museum()) return static_cast<DWORD>(PASS("XInputGetCapabilities", user, flags, caps, 0));
+  if (user != 0 || !caps) return ERROR_DEVICE_NOT_CONNECTED;
+  // XINPUT_CAPABILITIES: Type 1 (gamepad), SubType 1 (gamepad), Flags, then a full gamepad and vibration
+  uint8_t c[20] = {1, 1, 0, 0, 0xFF, 0xF3, 0xFF, 0xFF, 0xFF, 0x7F, 0xFF, 0x7F, 0xFF, 0x7F, 0xFF, 0x7F, 0xFF, 0xFF, 0xFF, 0xFF};
+  memcpy(caps, c, sizeof c);
+  return ERROR_SUCCESS;
+}
+void WINAPI XInputEnable(BOOL on) {
+  if (!Museum()) PASS("XInputEnable", on, 0, 0, 0);
+}
+DWORD WINAPI XInputGetBatteryInformation(DWORD user, BYTE type, void* info) {
+  return Museum() ? ERROR_DEVICE_NOT_CONNECTED : static_cast<DWORD>(PASS("XInputGetBatteryInformation", user, type, info, 0));
+}
+DWORD WINAPI XInputGetKeystroke(DWORD user, DWORD reserved, void* key) {
+  return Museum() ? ERROR_EMPTY : static_cast<DWORD>(PASS("XInputGetKeystroke", user, reserved, key, 0));
+}
+DWORD WINAPI XInputGetAudioDeviceIds(DWORD user, void* a, UINT* b, void* c, UINT* d) {
+  if (Museum()) return ERROR_DEVICE_NOT_CONNECTED;
+  typedef DWORD(WINAPI * F)(DWORD, void*, UINT*, void*, UINT*);
+  if (FARPROC f = Real("XInputGetAudioDeviceIds")) return reinterpret_cast<F>(f)(user, a, b, c, d);
+  return ERROR_DEVICE_NOT_CONNECTED;
+}
+// (the rest Windows exports by number only: passed on, none for the museum's pad)
+uintptr_t WINAPI XInputOrdinal101(uintptr_t a, uintptr_t b, uintptr_t c, uintptr_t d) { return Museum() ? ERROR_DEVICE_NOT_CONNECTED : PASS(MAKEINTRESOURCEA(101), a, b, c, d); }
+uintptr_t WINAPI XInputOrdinal102(uintptr_t a, uintptr_t b, uintptr_t c, uintptr_t d) { return Museum() ? ERROR_DEVICE_NOT_CONNECTED : PASS(MAKEINTRESOURCEA(102), a, b, c, d); }
+uintptr_t WINAPI XInputOrdinal103(uintptr_t a, uintptr_t b, uintptr_t c, uintptr_t d) { return Museum() ? ERROR_DEVICE_NOT_CONNECTED : PASS(MAKEINTRESOURCEA(103), a, b, c, d); }
+uintptr_t WINAPI XInputOrdinal104(uintptr_t a, uintptr_t b, uintptr_t c, uintptr_t d) { return Museum() ? ERROR_DEVICE_NOT_CONNECTED : PASS(MAKEINTRESOURCEA(104), a, b, c, d); }
+uintptr_t WINAPI XInputOrdinal108(uintptr_t a, uintptr_t b, uintptr_t c, uintptr_t d) { return Museum() ? ERROR_DEVICE_NOT_CONNECTED : PASS(MAKEINTRESOURCEA(108), a, b, c, d); }
+uintptr_t WINAPI XInputOrdinal109(uintptr_t a, uintptr_t b, uintptr_t c, uintptr_t d) { return Museum() ? ERROR_DEVICE_NOT_CONNECTED : PASS(MAKEINTRESOURCEA(109), a, b, c, d); }
 
 }  // extern "C"

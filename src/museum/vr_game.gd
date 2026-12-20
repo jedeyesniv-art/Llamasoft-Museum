@@ -1,7 +1,6 @@
 # A VR GAME IN A ROOM OF THE MUSEUM (2026-12-17; from spike 5, vr_stand.gd): Minotaur Arcade Volume 1's VR mode -
-# Goat Up VR (B on its game select) or Gridrunner 2018 (A) - with THE MUSEUM AS ITS HEADSET: our openvr_api.dll
-# beside the museum's copy of the game (src/vrexhibit; tools/vrexhibit/prepare.py makes the copy, Museum\vr\
-# minotaur_arcade) is told each frame that the head is the visitor's eye, seen from the game's place in the room
+# Goat Up VR (B on its game select) or Gridrunner 2018 (A) - with THE MUSEUM AS ITS HEADSET: the game run from its
+# Steam install, our stand-in in it (src/vrexhibit; steam_games.gd: no copies since 2026-12-20) is told each frame that the head is the visitor's eye, seen from the game's place in the room
 # (`game_space`: the game's origin, its turn, its size), with the museum camera's field of view. The eye picture it
 # draws is the game's world as seen from where the visitor stands; a VOLUME in the room (the caller's mesh) shows it
 # by place on the screen - a piece of the game's space standing in the room, right from every side.
@@ -10,12 +9,13 @@
 # game only while the tick says "played" - the pick is sent so, a press a second from its first picture.
 # One process per room's use; off: the link dropped (the game closes itself).
 # kind "txk" (2026-12-17): TxK's 2015 VR demo instead - the museum's copy made by Frogacuda's TxKLauncher (its VR
-# mode writes TxK-Stereo-Capture.exe before it looks for a headset: tools/vrexhibit/prepare.py txk), run alone on its
+# mode writes TxK-Stereo-Capture.exe before it looks for a headset - made by the museum at its first use: _make_txk),
+# run alone on its
 # bridge's simulated headset; our TxK helper (src/tempest/txkpc, TXKPC_EXHIBIT) gives it the museum's head and field of
 # view and sends its left eye's picture. No game select to press.
 # kind "moose" (2026-12-17, owner: "I forgot Moose Life and I believe that does have VR"): Moose Life (the same
-# engine as Polybius: OpenVR 1.8's interfaces, Polybius's launcher dialog) - the 1.8 stand-in beside the museum's
-# copy (tools/vrexhibit/prepare.py moose_life) presses its launcher's "VR Mode" itself. No game select to press.
+# engine as Polybius: OpenVR 1.8's interfaces, Polybius's launcher dialog) - the 1.8 stand-in in its Steam folder
+# presses its launcher's "VR Mode" itself. No game select to press.
 # REPROJECTION (owner 2026-12-18, Goat Up in the Tower: "when approaching it, the parallax can be strange, can we
 # really anchor it in space?"; "just the game elements in the room without the black void around it"; "can we show
 # stars in the whole Tower?"): by place on the screen, a picture drawn for where the head WAS a few frames ago is
@@ -109,6 +109,7 @@ var on := false
 var played := false                 # the visitor's hands on it
 var pics_at := -1.0                 # when its first picture came (s)
 var note := ""
+var choice_out := false             # Minotaur Arcade's gr2018_launch.txt the museum's (steam_games.gd) until it starts
 var view := PackedByteArray()
 var view_seq := 0
 var lit := 0.0
@@ -183,10 +184,13 @@ func _init(main_: Node, id: String, port: int, ud: String, pick_button: int, ove
 	mat.shader = sh
 	mat.render_priority = 100 if over_all else 10
 	view.resize(56)
-	if not FileAccess.file_exists(_dir().path_join(_exe())):
-		note = "no copy of the game: python -I tools/vrexhibit/prepare.py " + {"txk": "txk", "moose": "moose_life", "polybius": "polybius"}.get(kind, "minotaur_arcade")
-	elif kind == "txk" and not FileAccess.file_exists(root.path_join("build/tempest/txkpc/xinput1_3.dll")):
-		note = "build its helper: tools\\tempest\\build_txkpc_helper.bat"
+	if kind != "txk":
+		steam_dir = SteamGames.dir_of(_tile())
+		if steam_dir != "" and kind == "minotaur": SteamGames.restore_choice(steam_dir, exhibit.userdata)   # (one left by a museum that stopped)
+	if kind == "txk" and not FileAccess.file_exists(_dir().path_join(_exe())): _make_txk()
+	elif not FileAccess.file_exists(_dir().path_join(_exe())):
+		note = "not installed (Steam)"
+	else: _check_txk_helper()
 
 
 # REPROJECTION: the picture put back on the game's tower - its axis in the room, its radius, the radius of the
@@ -208,8 +212,37 @@ func reproject(axis: Vector3, tower_r: float, vol_r: float) -> void:
 		m.set_shader_parameter("drawn", Transform3D())
 
 
+const SteamGames := preload("res://steam_games.gd")
+var steam_dir := ""                 # the game's Steam folder (steam_games.gd; TxK's demo: our own files)
+
+
+func _tile() -> String:
+	return {"moose": "moose_life", "polybius": "polybius"}.get(kind, "gr2018")
+
+
 func _dir() -> String:
-	return root.path_join({"txk": "Museum/vr/txk/txk_pc/Game", "moose": "Museum/vr/moose_life", "polybius": "Museum/vr/polybius"}.get(kind, "Museum/vr/minotaur_arcade"))
+	if kind == "txk": return root.path_join("Museum/vr/txk/txk_pc/Game")
+	return steam_dir
+
+
+func _check_txk_helper() -> void:
+	if kind == "txk" and not FileAccess.file_exists(root.path_join("build/tempest/txkpc/xinput1_3.dll")):
+		note = "build its helper: tools\\tempest\\build_txkpc_helper.bat"
+
+
+# TxK's VR demo (shipped: Tempest\TxK VR Demo, Frogacuda's) - its patched copy made by its own TxKLauncher the first
+# time (it writes TxK-Stereo-Capture.exe, then looks for a headset and stops); the note until it is there.
+var txk_making := false
+func _make_txk() -> void:
+	var src := root.path_join("Tempest/TxK VR Demo")
+	var launcher := src.path_join("TxKLauncher.exe")
+	if not FileAccess.file_exists(launcher):
+		note = "not here: Tempest\\TxK VR Demo"
+		return
+	note = "being made ready (the first time only)..."
+	txk_making = true
+	OS.create_process(launcher.replace("/", "\\"), PackedStringArray(["--launch", "vr", "--source", src.replace("/", "\\"),
+			"--data-dir", root.path_join("Museum/vr/txk/txk_pc").replace("/", "\\")]))
 
 
 func _exe() -> String:
@@ -241,15 +274,15 @@ func _start() -> void:
 		launch_env["TXKPC_VIEW"] = "%d,%d,%.3f" % [eye.x, eye.y, cam.fov]
 		launch_env["TXK_CAPTURE_EYE_SIZE"] = "%dx%d" % [eye.x, eye.y]
 	else:
-		# (our newest stand-ins beside the copy, as TxK's helper above - owner 2026-12-20: Moose Life's controls, a fix
-		# in the stand-in that the copy made earlier by prepare.py would not have had)
-		var vr_dll := "build/vrexhibit/1.8/openvr_api.dll" if kind in ["moose", "polybius"] else "build/vrexhibit/openvr_api.dll"
-		for pair in [[vr_dll, "openvr_api.dll"], ["build/vrexhibit/xinput1_4.dll", "xinput1_4.dll"]]:
-			var ours := root.path_join(pair[0])
-			var there := _dir().path_join(pair[1])
-			if FileAccess.file_exists(ours) and FileAccess.get_md5(ours) != FileAccess.get_md5(there):
-				print("%s: %s brought up to date from %s" % [title, pair[1], pair[0]])
-				DirAccess.copy_absolute(ours, there)
+		# (our newest stand-in beside the game in its Steam folder, its runtime and Steam id in its environment)
+		var why := SteamGames.ready_game(_tile(), steam_dir, root)
+		if why != "":
+			note = why
+			return
+		launch_env = SteamGames.env(_tile(), root, exhibit.userdata)
+		if kind == "minotaur":
+			SteamGames.museum_choice(steam_dir, exhibit.userdata)
+			choice_out = true
 		launch_env["BLC_VR_EXHIBIT"] = str(exhibit.port)
 		launch_env["BLC_VR_FRONT"] = str(DisplayServer.window_get_native_handle(DisplayServer.WINDOW_HANDLE))   # (the museum keeps the keyboard: src/exhibit_front.h)
 		launch_env["BLC_VR_VIEW"] = "%d,%d,%.3f" % [eye.x, eye.y, fov]
@@ -318,7 +351,7 @@ func _launch_step(now: float) -> void:
 		if others.is_empty():
 			for k in launch_env: OS.set_environment(k, launch_env[k])
 			var dir := _dir().replace("/", "\\")
-			var args := PackedStringArray(["/c", "start", "", "/d", dir, dir.path_join(_exe())])
+			var args := PackedStringArray(["/c", "start", "The museum", "/d", dir, dir.path_join(_exe())])
 			if kind == "polybius": args.append_array(PackedStringArray(["-mode", "1"]))   # (its VR mode: Steam's second launch option)
 			OS.create_process("cmd.exe", args)
 			launch_wait = false
@@ -335,6 +368,10 @@ func _launch_step(now: float) -> void:
 # Each frame: on / off, the head sent, the pad (played: the visitor's; before that the game select's press), the picture.
 func update(delta: float, want: bool, pad: Array) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
+	if txk_making and Engine.get_process_frames() % 30 == 0 and FileAccess.file_exists(_dir().path_join(_exe())):
+		txk_making = false   # (TxK's copy made: _make_txk)
+		note = ""
+		_check_txk_helper()
 	var should := want and note == "" and now >= retry_at
 	if should and exhibit.asleep:
 		on = true
@@ -364,6 +401,10 @@ func update(delta: float, want: bool, pad: Array) -> void:
 		return
 	if not exhibit.connected: return
 	if exhibit.taken > 0 and pics_at < 0.0: pics_at = now
+	if choice_out and (pics_at >= 0.0 or not on):   # (Minotaur Arcade has read the museum's start: the owner's back)
+		choice_out = false
+		SteamGames.restore_choice(steam_dir, exhibit.userdata)
+
 	var live := played and not looking and now > tap_until + 0.2   # (the press that resumed not seen as the game's A)
 	var buttons: int = pad[0] if live else 0
 	var axes: Array = pad[1] if live else [0, 0, 0, 0, 0, 0]

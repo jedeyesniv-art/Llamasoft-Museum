@@ -3,7 +3,7 @@
 #   THE HOLODECK: Minotaur Rescue VR (the owner's copy, Minotaur\MinotaurRescueVR, with our helper - src/minotaur/
 #     mrvr: MRVR_EXHIBIT; the pad flies the ship and the camera follows, as from the launcher). A on its ring: the
 #     world around the visitor becomes the game's. L3: it fades away.
-#   THE HAUNTED CABINET: Polybius (the owner's Steam copy; the museum's copy by tools/vrexhibit/prepare.py polybius,
+#   THE HAUNTED CABINET: Polybius (from its Steam folder: steam_games.gd,
 #     our OpenVR 1.8 stand-in beside it). A at the cabinet: the game on the cabinet's screen. Stepping inside, the
 #     visitor is SUCKED INTO THE SCREEN (the eye rushes at it, the picture warps out round them) and the cabinet and
 #     the museum are gone. L3: back at the cabinet.
@@ -262,11 +262,15 @@ func _start(b: Booth) -> void:
 			OS.set_environment("MRVR_EXHIBIT", str(b.port))
 			OS.set_environment("MRVR_VIEW", "%d,%d" % [pic_size.x, pic_size.y])
 	else:
-		dir = root.path_join("Museum/vr/polybius")
+		var SteamGames := load("res://steam_games.gd")   # (its Steam folder, our stand-in beside it - no copies)
+		dir = SteamGames.dir_of("polybius")
 		exe = "Polybius.exe"
 		args = PackedStringArray(["-mode", "1"])
-		if not FileAccess.file_exists(dir.path_join(exe)): b.note = "no copy of the game: python -I tools/vrexhibit/prepare.py polybius"
-		else:
+		if dir == "" or not FileAccess.file_exists(dir.path_join(exe)): b.note = "Polybius isn't installed (Steam)"
+		else: b.note = SteamGames.ready_game("polybius", dir, root)
+		if b.note == "":
+			var env: Dictionary = SteamGames.env("polybius", root, userdata)
+			for k in env: OS.set_environment(k, env[k])
 			OS.set_environment("BLC_VR_EXHIBIT", str(b.port))
 			OS.set_environment("BLC_VR_VIEW", "%d,%d,%.3f" % [pic_size.x, pic_size.y, cam.fov])
 			OS.set_environment("BLC_VR_LOG", userdata.path_join("vrexhibit_polybius.log").replace("/", "\\"))
@@ -274,7 +278,7 @@ func _start(b: Booth) -> void:
 			OS.set_environment("BLC_VR_FLAT", "0" if really_vr else "1")
 	if b.note != "": return
 	dir = dir.replace("/", "\\")
-	var a := PackedStringArray(["/c", "start", "", "/d", dir, dir.path_join(exe)])
+	var a := PackedStringArray(["/c", "start", "The museum", "/d", dir, dir.path_join(exe)])
 	a.append_array(args)
 	OS.create_process("cmd.exe", a)
 	b.exhibit = Exhibit.new(b.id, b.port, userdata)

@@ -1,0 +1,95 @@
+# THE STEAM GAMES THE MUSEUM RUNS ITSELF, FROM THEIR STEAM INSTALL (owner 2026-12-20: "this should 'just work' without
+# too much setup for a user"; no copies, nothing slipped in): Minotaur Arcade (Goat Up VR, Gridrunner 2018 VR),
+# Polybius, Moose Life (the VR games), Akka Arrh and I, Robot (the arcade's flat ones).
+# Each is started from its own Steam folder, the museum in its environment:
+#  - OUR xinput1_4.dll beside it there (build\vrexhibit[\1.8]\: the stand-in, src/vrexhibit/openvr_api.cpp - as the
+#    launcher puts its helpers beside Tempest 4000 and Minotaur Arcade). The game loads it as it starts; started by
+#    anyone else (Steam) it does nothing but pass the real pads on - so playing from Steam is as it was.
+#  - VR_OVERRIDE = build\vrexhibit\runtime: the game's own openvr_api.dll (Valve's) loads our vrclient_x64.dll there
+#    instead of SteamVR, which hands OpenVR on to the stand-in. VR_CONFIG_PATH / VR_LOG_PATH: the exhibit's folder.
+#  - SteamAppId: started straight from its exe, not by Steam (Akka Arrh has no steam_appid.txt; Steam must run).
+#  - Minotaur Arcade: the Gridrunner Collection's opengl32.dll beside it too (src/gridrunner/ma: its launcher skipped,
+#    its shaders fixed) and its gr2018_launch.txt saying "VR, a window" - the owner's own put back once it has started.
+# (The Steam Deck later: Proton runs these with WINEDLLOVERRIDES="xinput1_4=n,b" - the launcher's kSteamHelpers do the
+# same for Tempest 4000; this file is where the museum's side of that would go.)
+extends RefCounted
+
+const APPS := {"gr2018": "906110", "polybius": "906120", "moose_life": "1342740", "akka_arrh": "2005680", "i_robot": "2932910"}
+const OPENVR_1_8 := ["polybius", "moose_life"]   # (their stand-in: OpenVR 1.8's interfaces - build\vrexhibit\1.8)
+
+
+# The game's folder in whichever Steam library holds it ("" - not installed): its appmanifest's installdir.
+static func dir_of(tile: String) -> String:
+	var app: String = APPS.get(tile, "")
+	if app == "": return ""
+	for lib in _libraries():
+		var acf := FileAccess.get_file_as_string((lib as String).path_join("steamapps/appmanifest_%s.acf" % app))
+		if acf == "": continue
+		for line in acf.split("\n"):
+			var f := line.strip_edges().split("\"", false)
+			if f.size() >= 3 and f[0] == "installdir":
+				var d := (lib as String).path_join("steamapps/common").path_join(f[2])
+				if DirAccess.dir_exists_absolute(d): return d
+	return ""
+
+
+static func _libraries() -> Array:
+	var out := []
+	for steam in ["C:/Program Files (x86)/Steam", "C:/Program Files/Steam"]:
+		if not DirAccess.dir_exists_absolute(steam): continue
+		out.append(steam)
+		for line in FileAccess.get_file_as_string(steam.path_join("steamapps/libraryfolders.vdf")).split("\n"):
+			var l := line.strip_edges()
+			if l.begins_with("\"path\""):
+				var parts := l.split("\"")
+				if parts.size() >= 4:
+					var p := parts[3].replace("\\\\", "/")
+					if not out.has(p): out.append(p)
+	return out
+
+
+# Before a start: our helpers beside the game, newest build (a note if one couldn't be put there; "" all well).
+static func ready_game(tile: String, dir: String, root: String) -> String:
+	var ours := root.path_join("build/vrexhibit/1.8/xinput1_4.dll" if tile in OPENVR_1_8 else "build/vrexhibit/xinput1_4.dll")
+	var pairs := [[ours, "xinput1_4.dll"]]
+	if tile == "gr2018": pairs.append([root.path_join("build/ma/opengl32.dll"), "opengl32.dll"])
+	for p in pairs:
+		if not FileAccess.file_exists(p[0]): return "not built: " + str(p[0]).get_file() + " (build.bat)"
+		var there := dir.path_join(p[1])
+		if FileAccess.get_md5(p[0]) != FileAccess.get_md5(there):
+			if DirAccess.copy_absolute(p[0], there) != OK: return "couldn't put %s in its Steam folder" % p[1]
+			print("steam_games: %s put beside %s" % [p[1], dir])
+	return ""
+
+
+# The museum in the game's environment (besides the stand-in's own BLC_VR_*): its runtime, its Steam id.
+static func env(tile: String, root: String, userdata: String) -> Dictionary:
+	var ud := userdata.replace("/", "\\")
+	return {"VR_OVERRIDE": root.path_join("build/vrexhibit/runtime").replace("/", "\\"), "VR_CONFIG_PATH": ud,
+			"VR_LOG_PATH": ud, "SteamAppId": APPS.get(tile, ""), "SteamGameId": APPS.get(tile, "")}
+
+
+# Minotaur Arcade: its launcher told "VR, a window" for the museum's start (the opengl32.dll reads gr2018_launch.txt
+# as the game starts); the owner's own file kept aside and put back by restore_choice once it has (or at the next
+# museum start - a file of ours found left there).
+const MA_CHOICE := "# The Llamasoft Museum's start (src/museum/steam_games.gd) - put back as it was once the game is up.\nmode = last\nfullscreen = 0\nstart = vr\n"
+static func museum_choice(dir: String, userdata: String) -> void:
+	var file := dir.path_join("gr2018_launch.txt")
+	var was := FileAccess.get_file_as_string(file)
+	if not was.begins_with("# The Llamasoft Museum"):
+		var keep := FileAccess.open(userdata.path_join("gr2018_launch.kept"), FileAccess.WRITE)
+		if keep != null: keep.store_string(was if FileAccess.file_exists(file) else "(none)")
+	var f := FileAccess.open(file, FileAccess.WRITE)
+	if f != null: f.store_string(MA_CHOICE)
+
+
+static func restore_choice(dir: String, userdata: String) -> void:
+	var file := dir.path_join("gr2018_launch.txt")
+	if not FileAccess.get_file_as_string(file).begins_with("# The Llamasoft Museum"): return
+	var kept := userdata.path_join("gr2018_launch.kept")
+	var was := FileAccess.get_file_as_string(kept)
+	if was == "(none)" or not FileAccess.file_exists(kept): DirAccess.remove_absolute(file)
+	else:
+		var f := FileAccess.open(file, FileAccess.WRITE)
+		if f != null: f.store_string(was)
+	DirAccess.remove_absolute(kept)

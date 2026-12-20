@@ -11,10 +11,10 @@
 # (src/vrexhibit: the picture off SwapBuffers, the window off the screen, the museum's pad):
 #   Akka Arrh, I, Robot   flat games of Minotaur Arcade's engine (GLFW, OpenGL; no VR on the PC): our xinput1_4.dll
 #                         beside the museum's copy loads our openvr_api.dll, whose flat mode is the exhibit
-#                         (tools/vrexhibit/prepare.py akka_arrh / i_robot)
+#                         (run from their Steam folders: steam_games.gd)
 #   Polybius              THE HAUNTED CABINET (haunt.gd, 2026-12-18): its VR mode, the museum its headset, the eye
 #                         picture on the screen - and after a while of play the visitor is pulled inside it (its
-#                         flat version until 2026-12-18) - the museum's copy, Museum\vr\polybius
+#                         flat version until 2026-12-18) - from its Steam folder (steam_games.gd)
 # One runs at a time: the one played - A in front of it starts it (the pad the game's, the view held on its screen;
 # its attract film on the screen until its picture comes); L3 / E steps back and puts it away. (Until 2026-12-18
 # each started as the visitor came near: owner, the slowdown of games starting and closing along the row.)
@@ -423,8 +423,8 @@ func _working(id: String, title: String, at: Vector3, yaw: float, controls: Stri
 	if id == "pong":
 		if not FileAccess.file_exists(dir.path_join(_exe(c))): c.note = "no d2k.exe (build.bat)"
 		elif not FileAccess.file_exists(root.path_join(D2K_CART)): c.note = "no Defender 2000 cartridge (" + D2K_CART + ")"
-	elif not FileAccess.file_exists(dir.path_join(_exe(c))):
-		c.note = "no copy of the game: python -I tools/vrexhibit/prepare.py " + {"akka": "akka_arrh", "irobot": "i_robot", "polybius": "polybius"}[id]
+	elif dir == "" or not FileAccess.file_exists(dir.path_join(_exe(c))):
+		c.note = "not installed (Steam)"
 	cabs.append(c)
 	if not bought: _close_off(c, tile)
 
@@ -617,9 +617,11 @@ func _notice(rig: Node3D, inner: Node3D, size: Vector3, name: String) -> void:
 	dressing.card(rig, dressing.pic_mat(tex), from + Vector3(0, 0, -best) + normal * 0.005, normal, Vector3(1, 0.07, 0), Vector2(0.3, 0.225))
 
 
+# (Akka Arrh, I, Robot: their Steam folders - steam_games.gd, no copies since 2026-12-20)
+const SteamGames := preload("res://steam_games.gd")
 func _dir(c: Cab) -> String:
 	if c.id == "pong": return Exhibit.base_dir()
-	return root.path_join("Museum/vr").path_join({"akka": "akka_arrh", "irobot": "i_robot", "polybius": "polybius"}[c.id])
+	return SteamGames.dir_of(TILES[c.id])
 
 
 func _exe(c: Cab) -> String:
@@ -640,13 +642,19 @@ func _start(c: Cab) -> void:
 		return
 	var dir := _dir(c).replace("/", "\\")
 	DirAccess.make_dir_recursive_absolute(c.exhibit.userdata)
+	var why := SteamGames.ready_game(TILES[c.id], _dir(c), root)   # (our stand-in beside it: its pad, its flat picture)
+	if why != "":
+		c.note = why
+		return
+	var env := SteamGames.env(TILES[c.id], root, c.exhibit.userdata)
+	for k in env: OS.set_environment(k, env[k])
 	OS.set_environment("BLC_VR_EXHIBIT", str(c.exhibit.port))
 	OS.set_environment("BLC_VR_FRONT", str(DisplayServer.window_get_native_handle(DisplayServer.WINDOW_HANDLE)))   # (the museum keeps the keyboard: src/exhibit_front.h)
 	OS.set_environment("BLC_VR_VIEW", "%d,%d,60" % [PIC.x, PIC.y])
 	OS.set_environment("BLC_VR_LOG", c.exhibit.userdata.path_join("vrexhibit.log").replace("/", "\\"))
 	OS.set_environment("BLC_VR_HIDE", "1")
 	OS.set_environment("BLC_VR_FLAT", "2")   # (the game's own size kept, its picture scaled: they draw at the screen's)
-	var a := PackedStringArray(["/c", "start", "", "/d", dir, dir.path_join(_exe(c))])
+	var a := PackedStringArray(["/c", "start", "The museum", "/d", dir, dir.path_join(_exe(c))])
 	if c.id == "polybius": a.append_array(PackedStringArray(["-mode", "1"]))
 	OS.create_process("cmd.exe", a)
 
