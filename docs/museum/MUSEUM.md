@@ -2713,6 +2713,11 @@ Explorer pop up over the museum")
   Bovver 2, Gridrunner++; stick picks, A starts, X in a game comes back); only the game on the screen runs; in the
   pocket it goes on 60 s. GRIDRUNNER++ OPENS OUT: its sides slide out of the machine to 16:9 over 1.4 s once its
   pictures come. A small light of its own in the hands (the void is dark). Ports SCREEN_PORT + 52..54.
+  FILLING THE VIEW, OPENED OUT (owner 2026-12-20: "when we zoom to maximum level, we lose the top of the screen in
+  the crop. Let's fix that so max zoom is fullscreen"): the view was centred on the device and measured to its
+  middle, but its screen sits above the middle and nearer; now (opened out) it is centred on the screen (pic) and
+  measured to its face - the 16:9 screen exactly fills a 16:9 view (pocketpc.gd _hold_at view 2). Seen: logs\t4k
+  ppc_before.png / ppc_after.png (--x=ppctake,ppcgame2,ppcview2).
 - THE VITA: off the Tempest Zone altogether (its plinth gone; owner: "legally not tempest lol"); L3 now always
   pockets it (there is no putting it back).
 - Tests: --x=warp14 with ppclook / ppctake / ppcgameN / ppcviewN / ppcstow / ppcback / ppclog, ipadup, ipadstow,

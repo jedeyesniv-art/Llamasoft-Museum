@@ -365,9 +365,14 @@ func _hold_at() -> Transform3D:
 			var vs: Vector2 = main.get_viewport().get_visible_rect().size
 			var th := tan(deg_to_rad(cam.fov) / 2.0)
 			var tw := th * vs.x / maxf(1.0, vs.y)
-			var d_tall := (body_len / 2.0) / th
-			var d_wide := (screen_size.y * 16.0 / 9.0 / 2.0) / tw
-			at = Vector3(0, 0, -lerpf(d_tall, maxf(d_wide, (screen_size.y / 2.0) / th), smoothstep(0.0, 1.0, wide)) - 0.02)
+			var d_tall := (body_len / 2.0) / th + 0.02
+			# (opened out: the wide screen fills the view - owner 2026-12-20, Gridrunner++: "when we zoom to maximum
+			# level, we lose the top of the screen in the crop". The screen sits above the device's middle and nearer
+			# than it: the view is centred on the screen and measured to its face. Device -> camera: (x, -z, y).)
+			var k := smoothstep(0.0, 1.0, wide)
+			var sc: Vector3 = pic.position
+			var d_fill := maxf((screen_size.y * 16.0 / 9.0 / 2.0) / tw, (screen_size.y / 2.0) / th) + sc.y
+			at = Vector3(-sc.x * k, sc.z * k, -lerpf(d_tall, d_fill, k))
 	return Transform3D(face.scaled(Vector3.ONE * BIG), at * BIG)
 
 
