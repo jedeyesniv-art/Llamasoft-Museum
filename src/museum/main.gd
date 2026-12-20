@@ -150,7 +150,7 @@ const LIVE_MAX := 3
 const FILMS_MAX := 6                 # the room's films playing at once: the nearest in front of the visitor
 const SCREEN_PORT := 47830          # the medium screens' links: this + their place in ROOM
 const ROOM := [                     # year, title, retro8's id, the picture's black left to the wall
-	["1982", "SUPER DEFLEX", "super_deflex_zx_native", false],
+	["1981", "DEFLEX V", "deflex_v_vic20_native", false],
 	["1982", "ABDUCTOR", "abductor_vic20_native", false],
 	["1982", "DEFENDA", "defenda_vic20_native", false],
 	["1983", "HEADBANGERS HEAVEN", "headbangers_heaven_zx_native", true],
@@ -161,6 +161,29 @@ const ROOM := [                     # year, title, retro8's id, the picture's bl
 	["1984", "REVENGE OF THE MUTANT CAMELS", "rmc_c64_native", false],
 	["1984", "HELLGATE", "hellgate_c64_native", false],
 ]
+# A SCREEN'S VERSIONS (owner 2026-12-20: "the option to pick some alternate versions ... on the play spot, press X"):
+# by a screen's game (ROOM's, room2.gd GAMES'), its versions - year, title, id (, dim: a mostly white picture, glass
+# and lamps turned down), the first the one the museum starts with. Their links past the screens' own: VERSIONS_PORT.
+const VERSIONS := {
+	"deflex_v_vic20_native": [["1981", "DEFLEX V  (VIC-20)", "deflex_v_vic20_native", 0.45],   # (both white pages: harsh -
+		["1982", "SUPER DEFLEX  (ZX Spectrum)", "super_deflex_zx_native", 0.45]],                # Super Deflex's, owner 2026-12-18)
+	"laser_zone_c64_native": [["1983", "LASER ZONE  (Commodore 64)", "laser_zone_c64_native"],
+		["1983", "LASER ZONE  (VIC-20)", "laser_zone_vic20_native"]],
+	"voidrunner_c16_native": [["1987", "VOIDRUNNER  (C16 / Plus/4)", "voidrunner_c16_native"],
+		["1987", "VOIDRUNNER  (Commodore 64)", "voidrunner_c64_native"]],
+	"defenda_vic20_native": [["1982", "DEFENDA  (VIC-20)", "defenda_vic20_native"],   # (one game: the launcher's tile)
+		["1982", "ANDES ATTACK  (VIC-20)", "andes_attack_vic20_native"]],
+	"amc_c64_native": [["1983", "ATTACK OF THE MUTANT CAMELS  (Commodore 64)", "amc_c64_native"],
+		["1983", "ATTACK OF THE MUTANT CAMELS  (Atari 8-bit)", "amc_a8_native"]],
+	"rox_64_c64_native": [["1983", "ROX 64  (Commodore 64)", "rox_64_c64_native"],   # (one game: the launcher's tile)
+		["1982", "ROX III  (VIC-20)", "rox_iii_vic20_native"]],
+	"metagalactic_llamas_c64_native": [["1984", "METAGALACTIC LLAMAS BATTLE AT THE EDGE OF TIME  (Commodore 64)", "metagalactic_llamas_c64_native"],
+		["1983", "METAGALACTIC LLAMAS BATTLE AT THE EDGE OF TIME  (VIC-20)", "metagalactic_llamas_vic20_native"]],
+	"hellgate_c64_native": [["1984", "HELLGATE  (Commodore 64)", "hellgate_c64_native"],
+		["1984", "HELLGATE  (VIC-20)", "hellgate_vic20_native"]],
+}
+const VERSIONS_PORT := 47910        # (to 47929: clear of the others - 47905-47907 the VR stands, 47984 on Sunshine's)
+var versions_port := VERSIONS_PORT
 var screens: Array = []             # of Screen
 var wall_screen: Screen             # screens[0]: the big wall
 var play_screen: Screen             # the one being played (play == Play.SCREEN)
@@ -1186,6 +1209,16 @@ func _wall_x(x0: float, sway: float, t: float) -> float:
 
 # ---------------------------------------------------------------------------------------------------- the wall
 
+# A room's screen set up with its game - and that game's other versions, if it has any (VERSIONS: X on its mark).
+func set_up_screen(s: Screen, game: String, port: int, ud: String, loops: String) -> void:
+	var list: Array = VERSIONS.get(game, [])
+	if list.size() < 2:
+		s.setup(game, port, ud.path_join(game), loops)
+		return
+	s.setup_versions(list, port, ud, loops, versions_port)
+	versions_port += list.size() - 1
+
+
 func _screen_centre() -> Vector3:
 	return Vector3(0, SCREEN_BOTTOM + SCREEN_H / 2, SCREEN_Z)
 
@@ -1285,7 +1318,6 @@ func _build_screens(ud: String) -> void:
 		s.deep = 0.098
 		s.cased = true
 		s.lamp_boost = 2.4   # (owner 2026-12-18: the screens to really light the place)
-		if ROOM[i][2] == "super_deflex_zx_native": s.dim = 0.45   # (its white page was harsh: owner 2026-12-18)
 		add_child(s)
 		# the wall round it washed in warm white (owner 2026-12-18: on a lit wall a black-backed game is a picture, not a hole)
 		var wash := Look.spot(self, Vector3(side * (HALL_W / 2 - 3.4), AISLE_H - 0.3, PLACE[i][1]), Vector3(side * HALL_W / 2, 3.4, PLACE[i][1]), Color(1.0, 0.93, 0.82), 4.5, 12.0, 62.0, 0xFFFFF, false)
@@ -1297,7 +1329,7 @@ func _build_screens(ud: String) -> void:
 		wash.light_specular = 0.0
 		hall_lamps.append(wash)
 		hall_lamp_energy.append(wash.light_energy)
-		s.setup(ROOM[i][2], SCREEN_PORT + i, ud.path_join(ROOM[i][2]), loops)
+		set_up_screen(s, ROOM[i][2], SCREEN_PORT + i, ud, loops)
 		screens.append(s)
 	vault = Screen.new()
 	vault.vault_r = VAULT_R
@@ -3071,6 +3103,14 @@ func _process(delta: float) -> void:
 			var v := x.split("_")
 			warp_to(["view", Vector3(float(v[1]), float(v[2]), float(v[3])), deg_to_rad(float(v[4])), deg_to_rad(float(v[5]))])
 			print("warp: view at %s - %s" % [str(player_pos), Zone.keys()[zone]])
+		if x.begins_with("atscreen") and frame_count == 30:   # (tests: --x=atscreenN[_V] - on screens[N]'s mark, facing it[, its version V])
+			var nv := x.substr(8).split("_")
+			var sc: Screen = screens[clampi(int(nv[0]), 0, screens.size() - 1)]
+			warp_to(["screen", sc.spot(), _yaw_to(sc.spot(), sc.global_position), 0.0])
+			if nv.size() > 1:
+				for k in int(nv[1]): sc.next_version()
+				if sc == wall_screen: _wall_changed()
+			print("warp: on the mark of %s (%s) at %s, the screen at %s" % [sc.title, sc.game_id, str(sc.spot()), str(sc.global_position)])
 		if x.begins_with("pitch_") and frame_count == 45: pitch = deg_to_rad(float(x.substr(6)))   # (tests: --x=warpN,pitch_DEG - look up / down from a warp)
 		if x.begins_with("menu") and frame_count == 60:
 			menu.open()

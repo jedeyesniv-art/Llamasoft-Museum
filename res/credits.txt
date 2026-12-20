@@ -122,6 +122,8 @@ Each machine here runs either the game's own code on our own small machine (the 
   Haven (polyhaven.com); its furniture and props: CC0 models from Poly Haven.
 - The Atari mark painted on the museum's arcade wall is Atari's (George Opperman's design, 1972), drawn from the
   copy at Wikimedia Commons ("Atari logo alt.svg"); it is there to mark Atari's two machines and claims nothing.
+- Mama Llama's pages in the museum: Zzap!64 (Newsfield) - the game's review (May 1985, p. 116) and "Slay It With
+  Flowers", Gary Liddon's interview with Jeff (Christmas Special 1985, pp. 80-82), from scans of the magazine.
 - Inter, the museum's typeface, by Rasmus Andersson (SIL Open Font Licence 1.1).
 - The full licence texts and where each part's source is are in the licences folder.
 

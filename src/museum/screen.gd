@@ -65,7 +65,7 @@ var light_scale := 1.0              # (main.gd: down with the room's lamps)
 var length := 0.0                   # the loop's, seconds
 # VERSIONS (owner 2026-12-15: "choose a version with X on the pad"): one screen, several games - each its own
 # program link and film, one of them the screen's at a time (setup_versions, next_version).
-var versions: Array = []            # of [year, title, retro8's id]
+var versions: Array = []            # of [year, title, retro8's id] (+ its dim: a mostly white picture)
 var version := 0
 var exhibits: Array = []            # each version's link (one: the screen's own)
 var loops_at := ""
@@ -167,14 +167,16 @@ func setup(game: String, port: int, userdata: String, loops_dir: String, more :=
 	_loop(loops_dir)
 
 
-# A screen of several games: `list` of [year, title, id], the first shown; their links on port, port + 1 ...
-func setup_versions(list: Array, port: int, userdata_root: String, loops_dir: String) -> void:
+# A screen of several games: `list` of [year, title, id (, dim)], the first shown; their links on port, port + 1 ...
+# - or the first on port, the others on more_port, more_port + 1 ... (a screen whose port + 1 is another's).
+func setup_versions(list: Array, port: int, userdata_root: String, loops_dir: String, more_port := -1) -> void:
 	versions = list
 	year = list[0][0]
 	title = list[0][1]
+	dim = _dim_of(0)
 	setup(list[0][2], port, userdata_root.path_join(list[0][2]), loops_dir)
 	for k in range(1, list.size()):
-		var e := Exhibit.new(list[k][2], port + k, userdata_root.path_join(list[k][2]), "" if big else "960x720")
+		var e := Exhibit.new(list[k][2], (more_port + k - 1) if more_port >= 0 else port + k, userdata_root.path_join(list[k][2]), "" if big else res)
 		e.asleep = true
 		exhibits.append(e)
 
@@ -196,9 +198,14 @@ func next_version() -> void:
 	year = versions[version][0]
 	title = versions[version][1]
 	game_id = versions[version][2]
+	dim = _dim_of(version)
 	if label != null: label.text = _panel_text()
 	_show(exhibit.picture)
 	_loop(loops_at)
+
+
+func _dim_of(k: int) -> float:
+	return float(versions[k][3]) if versions[k].size() > 3 else 1.0
 
 
 func _panel_text() -> String:

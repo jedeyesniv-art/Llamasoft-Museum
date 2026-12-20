@@ -11,7 +11,7 @@
 # south the walls climb away in stone terraces; the paving is setts, with a court of dark polished slate in the middle;
 # braziers at the court's corners; moonlight from above. Its far wall is one screen of PSYCHEDELIA playing by itself
 # (the 1984 program), a stone doorway in its middle (room3.gd: the way on). The games stand in stone niches: Ancipital,
-# Iridis Alpha, Return of the Mutant Camels, Mama Llama (tablets beside it for the Zzap! review and Jeff's answer),
+# Iridis Alpha, Return of the Mutant Camels, Mama Llama (tablets beside it: the Zzap! review and Jeff's interview, _press),
 # Voidrunner and the demos either side of the way in.
 #
 # THE BATALYX PANOPTICON, the centrepiece. In the middle of the court stands the Batalyx artwork under a shaft of light.
@@ -790,7 +790,7 @@ func _build_games(ud: String, loops: String, port: int) -> void:
 			s.rotation.y = -PI / 2.0
 		add_child(s)
 		if g[3] == 3: s.setup_versions(DEMOS, port + i, ud, loops)   # (the last of GAMES: its versions' links after it)
-		else: s.setup(g[2], port + i, ud.path_join(g[2]), loops)
+		else: main.set_up_screen(s, g[2], port + i, ud, loops)   # (its other versions, if any: main.gd VERSIONS)
 		s.zone = 1   # (main.gd Zone.ROOM2)
 		main.screens.append(s)
 		games.append(s)
@@ -801,19 +801,59 @@ func _build_games(ud: String, loops: String, port: int) -> void:
 			Look.box(s, Vector3(minf(side * (hw + 0.2), side * (hw + 1.1)), -hh - 0.5, -0.25), Vector3(maxf(side * (hw + 0.2), side * (hw + 1.1)), hh + 0.3, 0.6), ashlar)
 		Look.box(s, Vector3(-hw - 1.4, hh + 0.3, -0.25), Vector3(hw + 1.4, hh + 1.3, 0.75), ashlar)
 		Look.box(s, Vector3(-hw - 1.4, -hh - 1.0, -0.25), Vector3(hw + 1.4, -hh - 0.5, 0.8), ashlar)
-		if g[2] == "mama_llama_c64_native":   # its special exhibit: tablets either side for the Zzap! review and the answer
-			for k in 2:
-				var at := Vector3((-1.0 if k == 0 else 1.0) * 8.0, 0.0, 0.0)
-				Look.box(s, at + Vector3(-1.8, -2.6, -0.25), at + Vector3(1.8, 2.4, 0.12), ashlar)
-				Look.box(s, at + Vector3(-1.55, -2.3, 0.1), at + Vector3(1.55, 2.15, 0.16), Look.paint(Color(0.05, 0.05, 0.07), 0.5))
-				var card := Label3D.new()
-				card.text = ["ZZAP! 64 - THE REVIEW\n(pictures and text: to come)", "JEFF'S ANSWER\n(to come)"][k]
-				if Ui.font != null: card.font = Ui.font
-				card.font_size = 64
-				card.pixel_size = 0.0035
-				card.modulate = Color(0.85, 0.85, 0.9)
-				card.position = at + Vector3(0, 0.3, 0.18)
-				s.add_child(card)
+		if g[2] == "mama_llama_c64_native": _press(s, ashlar)   # its special exhibit: the Zzap! review and Jeff's answer
+
+
+# MAMA LLAMA'S TABLETS (owner 2026-12-20: "the Mama Llama review and the subsequent interview they did with Jeff ...
+# on the wall next to ML"): stone tablets either side of its niche, the magazine's own pages on them (Museum\art\press,
+# tools/museum/press_pages.py) - left the review, right the interview's three pages (its first two a spread: Jeff and
+# the llama across both). Hung low enough to read (their foot PRESS_FOOT off the floor), PRESS_H tall; the right
+# tablet reaches toward Return of the Mutant Camels' niche (0.6 m clear of it). A page not there: the panel bare.
+const PRESS := [["ZZAP! 64, MAY 1985\nTHE REVIEW", -1.0, ["zzap_mama_llama_review"]],
+	["ZZAP! 64, CHRISTMAS 1985  -  THE MINTER INTERVIEW", 1.0, ["zzap_minter_interview_1", "zzap_minter_interview_2", "zzap_minter_interview_3"]]]
+const PRESS_H := 2.6                 # a page's height (its width from the scan: 961 x 1369)
+const PRESS_FOOT := 0.9              # the pages' foot above the floor
+const PRESS_GAP := 0.12
+const PRESS_FROM := 5.6              # the tablets' inner edge from the screen's middle (the niche's sill reaches 5.4)
+
+
+func _press(s: Node3D, stone: Material) -> void:
+	var pw := PRESS_H * 961.0 / 1369.0
+	var foot := PRESS_FOOT - s.position.y   # (in the screen's own space: its middle is s.position.y up)
+	var dark := Look.paint(Color(0.05, 0.05, 0.07), 0.5)
+	for t in PRESS:
+		var pages: Array = t[2]
+		var side: float = t[1]
+		var span := pages.size() * pw + (pages.size() - 1) * PRESS_GAP
+		var mid := side * (PRESS_FROM + 0.35 + span / 2.0)   # (0.2 of stone, 0.15 of panel, then the pages)
+		var lo := Vector3(mid - span / 2.0, foot, 0.0)
+		var hi := Vector3(mid + span / 2.0, foot + PRESS_H, 0.0)
+		Look.box(s, lo + Vector3(-0.35, -0.35, -0.25), hi + Vector3(0.35, 0.75, 0.12), stone)
+		Look.box(s, lo + Vector3(-0.15, -0.15, 0.1), hi + Vector3(0.15, 0.55, 0.16), dark)
+		var card := Label3D.new()
+		card.text = t[0]
+		if Ui.font != null: card.font = Ui.font
+		card.font_size = 48
+		card.pixel_size = 0.003
+		card.modulate = Color(0.85, 0.85, 0.9)
+		card.position = Vector3(mid, hi.y + 0.27, 0.165)
+		s.add_child(card)
+		for k in pages.size():
+			var tex := Look.picture("art/press/%s.jpg" % pages[k])
+			if tex == null: continue
+			var m := StandardMaterial3D.new()
+			m.albedo_texture = tex
+			m.roughness = 0.85
+			m.emission_enabled = true   # (the room is dim stone: the pages carry a little light of their own, to read by)
+			m.emission_texture = tex
+			m.emission_energy_multiplier = 0.45
+			var q := MeshInstance3D.new()
+			var quad := QuadMesh.new()
+			quad.size = Vector2(pw, PRESS_H)
+			q.mesh = quad
+			q.material_override = m
+			q.position = Vector3(lo.x + pw / 2.0 + k * (pw + PRESS_GAP), foot + PRESS_H / 2.0, 0.17)
+			s.add_child(q)
 
 
 func _face(parent: Node3D, n: int, size: Vector2, at: Vector3, turn: Vector3, crop := Rect2(0, 0, 1, 1)) -> void:

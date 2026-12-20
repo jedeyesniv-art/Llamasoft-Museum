@@ -525,6 +525,18 @@ floor plan only:
 - THE GRIDRUNNER WALL: Gridrunner VIC-20 (cropped, 16.6 x 10.3 m), X cycles six versions (Gridrunner VIC-20 / C64 /
   Atari 8-bit, Matrix VIC-20 / C64 / C16); asleep as a film (Museum\loops), live within WAKE_AT. A on its mark plays;
   seats on R3 (Close, Full height, Only the game, Balcony, Where you stand).
+- A SCREEN'S VERSIONS (owner 2026-12-20: "the option to pick some alternate versions ... press X"): main.gd VERSIONS,
+  by the screen's game (the hall's ROOM, room2.gd GAMES) - the first the one shown: Deflex V (VIC-20; was Super
+  Deflex's screen) / Super Deflex (ZX), Laser Zone C64 / VIC-20, then (the owner, the same day) Defenda / Andes
+  Attack (both VIC-20: one tile in the launcher), AMC C64 / Atari 8-bit, Rox 64 (C64) / Rox III (VIC-20: one tile),
+  Metagalactic Llamas C64 / VIC-20, Hellgate C64 / VIC-20 (the hall); Voidrunner C16 / C64 (the second room). The
+  first of each as it was. Hover Bovver's lawn stays the C64's (owner). X on the mark: the next (screen.gd
+  next_version, as the wall's); a version's dim its own (both Deflexes 0.45: white pages). Their links from
+  VERSIONS_PORT 47910 (set_up_screen hands them out: 47910-47917 now). Films: 30 s placeholders by the scripted
+  player (record.gd --auto --frames=1800, 640 x 480) - Deflex V's sits on its questions, Rox III's opens on the
+  VIC-20's white BASIC page for a few seconds. Tests: --x=atscreenN[_V] (on screens[N]'s mark, its version V: 1
+  Deflex, 3 Defenda, 5 Laser Zone, 6 AMC, 7 Rox, 8 Metagalactic Llamas, 10 Hellgate, 16 Voidrunner)[,nextver][,ask]
+  (logs\versions).
 - THE ROOM (rebuilt 2026-12-18, the overhaul's stage 2; owner: "completely reconceptualise the space ... a wow
   moment ... a cross between a museum, an arcade and a celebration ... the Gridrunner screen and the HB floor are the
   stars"): AN ARCADE CATHEDRAL in the old envelope (44 x 64 x 16 m; door, big screen, lawn, house, arch where they
@@ -827,6 +839,14 @@ floor plan only:
   less shiny ... a bit dusty": the sets' roughness maps are not used); NORTH AND SOUTH THE WALLS CLIMB AWAY IN FOUR
   STONE TERRACES (8 / 12 / 16 / 20 m, 2.2 m back each), game sprites as figures of light on their steps; the six
   screens (8 x 6 m, cased) each in a stone niche; Mama Llama's two tablets.
+- MAMA LLAMA'S TABLETS (owner 2026-12-20: "the Mama Llama review and the subsequent interview ... on the wall next
+  to ML"): the magazine's own pages (room2.gd _press, PRESS) - left Zzap!64's review (May 1985, p. 116), right "Slay
+  It With Flowers", Gary Liddon's interview with Jeff (three pages; their footers say Christmas Special 1985, pp.
+  80-82, the PDF's name Issue 9, Jan 1986), its first two a spread. Pages 2.6 m tall, their foot 0.9 m up (read from
+  the floor), a little light of their own (emission 0.45: dim stone); captions over them on the dark panel. The right
+  tablet runs toward Return of the Mutant Camels' niche (0.6 m clear). The scans: tools/museum/press_pages.py (the
+  PDFs in quarantine\mamallama_manual -> Museum\art\press, each page's JPEG byte for byte). Seen: logs\versions
+  ml_wide, ml_interview, ml_review2 (the review's caption on two lines: one page is narrower than it).
 - FOUR CARVED HEADS at the court's corners (owner 2026-12-18: no fire; "In Iridis Alpha, the Warp Gate is ... the
   Batalyx head. Could we turn that into a voxel model ... aged, weathered ... wooden carved"): planet one's Warp Gate
   as the game draws it (sixteen characters, mwenge's planet1Charset $30-$3F: room2.gd GATE), each pixel a block of old
@@ -917,8 +937,8 @@ floor plan only:
   disk by tools/psychedelia_extract.py), live while the visitor is in the room, the stick moved for it (two sines,
   fire held); the picture's middle 70% band over the wall, 38 x 20 m.
   THE WALLS: Ancipital and Iridis Alpha (north), Return of the Mutant Camels and Mama Llama (south; "Camels c64"
-  in the design read as Return - ask), ordinary Screens 8 x 6 m with placeholder films; Mama Llama has two blank
-  cards beside it for the Zzap! review and Jeff's answer (to come: pictures and text).
+  in the design read as Return - ask), ordinary Screens 8 x 6 m with placeholder films; Mama Llama has two tablets
+  beside it: the Zzap! review and Jeff's interview (2026-12-20, THE PLAZA's notes above).
   THE BATALYX PANOPTICON (owner: "a big swing"): the artwork (art/panels/batalyx.png) in the middle; A there and
   it goes, four walls rise from the floor and a ceiling comes down on wires (3.5 s) - a box 12 x 12 x 9 m, every
   face a screen: Hallucin-O-Bomblets north, AMC II east, Iridis Base south, Cippy on the Run west, Syncro II
