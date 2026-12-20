@@ -42,6 +42,26 @@ Warps (the museum's menu, or --x=warpN in tests): 0 the way in .. 24 the arcade 
   (the owner's downloads, pictures shrunk: arcade, sg, pocketpc). Every model's author in res/credits.txt.
 - FRAME RATE: ~120 fps everywhere measured on the owner's PC (9700X + 5070 Ti, 4K); the lights' keeper and the
   effects levels are the levers for weaker PCs.
+- THE HALL TO THE SECOND ROOM (owner 2026-12-19: "the performance from the sheep tunnel through to the C64 room was
+  quite poor ... keep a stable 120"). --x=route2 walks it at 3 m/s from frame 300 (the hall, the arch, the corridor,
+  round the bend, the plaza's four corners: legs 0-13) and prints each frame over 9.5 ms and "route2: done ... N frames
+  over 9.5 ms". The owner's settings (4K, MSAA 2x, GI on, vsync): 578 / 745 slow frames of ~5,430 (worst 32.7 ms) ->
+  93 / 129 (99% 10-11 ms). What was mended, each on the MAIN THREAD (the GPU was not the limit there):
+  - Psychedelia's 1280 x 960 pictures read on their own thread (room2.gd: psy.read_thread, as the VR games; 1.8 ->
+    0.8 ms a frame, worst 6.2). --x=noreader: the old way.
+  - A screen's lamp colour (screen.gd read_light) and the Gridrunner wall's light (main.gd _screens_exchange) came
+    from get_image() on the GPU's picture - a stall of up to 8-12 ms every few frames. Now light_probe.gd: the
+    picture averaged on the GPU into 16 x 12 cells and read back asynchronously (texture_get_data_async), a frame or
+    two late. --x=oldlight: the old way; --x=probetest: the probe checked against a known picture.
+  - Films play only while their screen is inside the view's cone (main.gd _in_frustum; was: a dot test that let 6
+    films decode from the corridor, ~1 ms each on the main thread); the vault keeps the old test (it is all round
+    the visitor). --x=oldfilms: the old way.
+  STILL OVER (left): walking east across the plaza (leg 13) is GPU-bound - ~7.1-7.5 ms at 4K, close to the 8.3 ms
+  line, and the slow frames there go only with GI off (none of its settings helped: light in 8 frames, 0.15 / 0.2 m
+  cells, 8 rays; occlusion off was worse). Fewer SSR steps: no clear gain (single walks vary by 30%+: compare two of
+  each). Passing under the arch (z -32 to -33.4): ~40 frames at 10.6 ms, with or without GI. Tried and dropped:
+  hiding the hall's own meshes from the plaza (draw calls 1,069 -> 397, CPU halved, but GPU +0.4 ms and the plaza
+  lit differently - SDFGI). --x=nodepth: the old stones' depth walk off (~0.25 ms, for timing).
 - TESTS: parse-check first (Godot_..._console.exe --headless --path src/museum --check-only --script res://X.gd: a
   broken script opens grey windows that never quit); runs with --userdata=<absolute path under logs\> (a relative one
   lands in src\museum\logs), --x=nointro,warpN / view_X_Y_Z_YAW_PITCH, --shot / --shot-frame / --quit-after; no

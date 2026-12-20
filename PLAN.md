@@ -19,6 +19,9 @@ by room in the order of the walk. Each was built from scripted pictures, shown t
   outside with the game's stars in its floor, glass catwalks, the tunnel's warps).
 - NOT YET GIVEN A SECOND PASS: the bedroom (the overhaul's model already), the VLM-2 tunnel itself, the Tower's
   inside, the holodeck. The owner picks the next room.
+- FRAME RATE, THE HALL TO THE SECOND ROOM (2026-12-20, uncommitted): slow frames on the walk 578-745 -> 93-129 of
+  ~5,430 (MUSEUM.md section 1). Left: the plaza walking east (GPU-bound, ~7.3 ms at 4K; only GI off clears it) and the
+  arch (~40 frames at 10.6 ms).
 - OPEN, SMALL: the jungle recording's licence (CC BY-SA: the owner's call); musicbox.exe not in the packaging
   script; Space Giraffe / Revolution music (xWMA) not in the music box; the Zone's desk still its own copy of
   synth_desk.gd's steps; the Vita's glass glares in the hands; Goat Up's load on the 38 m bridge not timed; the

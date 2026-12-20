@@ -16,6 +16,8 @@
 # A screen without a loop is dark until woken - except one made `always_live` (the big wall with no film yet).
 extends Node3D
 
+const LightProbe := preload("res://light_probe.gd")
+
 const Exhibit := preload("res://exhibit.gd")
 const Look := preload("res://look.gd")
 
@@ -335,6 +337,10 @@ func wants_waking() -> bool:
 # the graphics card takes a moment).
 func read_light() -> void:
 	if lamps.is_empty() or shown == null: return
+	# (the graphics card shrinks the picture and it is read back without a wait: light_probe.gd; the old way - the
+	# whole picture copied back, the frame stopped for it - only with no card to ask, or --x=oldlight)
+	if not main_tries_oldlight() and LightProbe.read(self, shown): return
+	if not main_tries_oldlight() and RenderingServer.get_rendering_device() != null: return   # (the probe just made: next turn)
 	var img := shown.get_image()
 	if img == null or img.is_empty(): return
 	img.resize(16, 12, Image.INTERPOLATE_BILINEAR)
@@ -348,6 +354,26 @@ func read_light() -> void:
 					var c := img.get_pixel(x, y)
 					sum += Color(pow(c.r, 2.2), pow(c.g, 2.2), pow(c.b, 2.2))
 			lamp_colour[gy * lamp_grid.x + gx] = sum / float(cw * ch)
+
+
+# The colours from light_probe.gd: w x h of the picture's light, each the average of its part.
+func light_read(cols: PackedColorArray, w: int, h: int) -> void:
+	if lamp_colour.size() < lamp_grid.x * lamp_grid.y: return
+	var cw := w / lamp_grid.x
+	var ch := h / lamp_grid.y
+	for gy in lamp_grid.y:
+		for gx in lamp_grid.x:
+			var sum := Color(0, 0, 0)
+			for y in range(gy * ch, (gy + 1) * ch):
+				for x in range(gx * cw, (gx + 1) * cw):
+					sum += cols[y * w + x]
+			lamp_colour[gy * lamp_grid.x + gx] = sum / float(cw * ch)
+
+
+static var _oldlight := -1
+func main_tries_oldlight() -> bool:
+	if _oldlight < 0: _oldlight = 1 if "--x=" in " ".join(OS.get_cmdline_user_args()) and "oldlight" in " ".join(OS.get_cmdline_user_args()) else 0
+	return _oldlight == 1
 
 
 func _light(delta: float) -> void:

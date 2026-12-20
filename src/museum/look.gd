@@ -104,6 +104,7 @@ static func old_stone(name: String, tint := Color(1, 1, 1), metres := 3.0, opts 
 	m.set_shader_parameter("tint", tint)
 	m.set_shader_parameter("metres", metres)
 	for k in opts: m.set_shader_parameter(k, opts[k])
+	if "nodepth" in " ".join(OS.get_cmdline_user_args()): m.set_shader_parameter("depth", 0.0)   # (tests: --x=nodepth - no depth walk, to time it)
 	return m
 
 

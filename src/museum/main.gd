@@ -1370,17 +1370,36 @@ func _light_from(data: PackedByteArray, w: int, h: int) -> void:
 					g += data[i + 1]
 					b += data[i + 2]
 			var n := float(S * S) * 255.0
-			var c := Color(pow(r / n, 2.2), pow(g / n, 2.2), pow(b / n, 2.2))
-			var k := gy * GRID_X + gx
-			glow_now[k] = glow_now[k].lerp(c, 0.5)
-			var c2 := glow_now[k]
-			var peak := maxf(c2.r, maxf(c2.g, c2.b))
-			var lamp := glow_lamps[k]
-			if peak < 0.0005:
-				lamp.light_energy = 0.0
-			else:
-				lamp.light_color = Color(c2.r / peak, c2.g / peak, c2.b / peak)
-				lamp.light_energy = peak * 80.0 * room_level * lerpf(0.3, 1.0, wake_k)   # (the hall waking: _hall_lights)
+			_glow_cell(gy * GRID_X + gx, Color(pow(r / n, 2.2), pow(g / n, 2.2), pow(b / n, 2.2)))
+
+
+func _glow_cell(k: int, c: Color) -> void:
+	glow_now[k] = glow_now[k].lerp(c, 0.5)
+	var c2 := glow_now[k]
+	var peak := maxf(c2.r, maxf(c2.g, c2.b))
+	var lamp := glow_lamps[k]
+	if peak < 0.0005:
+		lamp.light_energy = 0.0
+	else:
+		lamp.light_color = Color(c2.r / peak, c2.g / peak, c2.b / peak)
+		lamp.light_energy = peak * 80.0 * room_level * lerpf(0.3, 1.0, wake_k)   # (the hall waking: _hall_lights)
+
+
+# The wall's film as light, from light_probe.gd: w x h of its picture's light (each the average of its part), into the
+# GRID_X x GRID_Y lamps - each the probe's pixels whose middles lie in its part.
+func light_read(cols: PackedColorArray, w: int, h: int) -> void:
+	if wall_screen == null or wall_screen.live or not wall_screen.filming: return   # (the game has come since it asked)
+	for gy in GRID_Y:
+		for gx in GRID_X:
+			var sum := Color(0, 0, 0)
+			var n := 0
+			for y in h:
+				if int((y + 0.5) * GRID_Y / h) != gy: continue
+				for x in w:
+					if int((x + 0.5) * GRID_X / w) != gx: continue
+					sum += cols[y * w + x]
+					n += 1
+			if n > 0: _glow_cell(gy * GRID_X + gx, sum / float(n))
 
 
 # ---------------------------------------------------------------------------------------------------- the lawn
@@ -1815,14 +1834,19 @@ func _screens_exchange(delta: float, d: int, hz: float) -> void:
 	# than film_at - the corridor's length added), and are not switched off while its part is faded out. Their games
 	# still wake only in the room.
 	var corridor := _in_sheep_corridor(player_pos)
-	# which films play: the nearest FILMS_MAX of the screens in front of the visitor
+	# which films play: the nearest FILMS_MAX of the screens in the view (each film is decoded on this thread: 2-3 ms
+	# a frame for six; owner 2026-12-19, "performance from the sheep tunnel through to the C64 room". A screen is in
+	# the view if any of it is - its middle inside the camera's frustum by half its diagonal; the vault, round the
+	# visitor, by the old test: in front. --x=oldfilms: the old test for all)
 	var ahead := -camera.global_transform.basis.z
+	var frustum := camera.get_frustum()
 	var by_far: Array = []
 	for s in screens:
 		var to: Vector3 = s.centre() - camera.global_position
 		var seen: bool = s.zone == zone or (corridor and s.zone == Zone.ROOM2)
 		var reach: float = s.film_at + (VAULT_L if corridor and s.zone == Zone.ROOM2 else 0.0)
-		if seen and not s.big and not s.live and to.length() < reach and to.normalized().dot(ahead) > 0.15:
+		var in_view: bool = to.normalized().dot(ahead) > 0.15 if s.vault_r > 0.0 or tries.has("oldfilms") else _in_frustum(frustum, s.centre(), 0.5 * Vector2(s.w, s.h).length() + 0.5)
+		if seen and not s.big and not s.live and to.length() < reach and in_view:
 			by_far.append([to.length(), s])
 	by_far.sort_custom(func(a, b): return a[0] < b[0])
 	var film_ok := {}
@@ -1864,6 +1888,12 @@ func _screens_exchange(delta: float, d: int, hz: float) -> void:
 				_light_from(e.pixels, e.pic_w, e.pic_h)
 			elif not s.live and s.filming and frame_count % 6 == 0:   # (the room's light from the film: read back now and then)
 				var tex: Texture2D = s.film.get_video_texture()
+				# (shrunk on the graphics card and read back without a wait - light_probe.gd: light_read below; the
+				# whole picture copied back stopped the frame for up to 18 ms, every sixth one - the old way with
+				# --x=oldlight)
+				if tex != null and not tries.has("oldlight") and RenderingServer.get_rendering_device() != null:
+					Screen.LightProbe.read(self, tex)
+					continue
 				var img := tex.get_image() if tex != null else null
 				if img != null and img.get_width() > 0:
 					if img.get_format() != Image.FORMAT_RGBA8: img.convert(Image.FORMAT_RGBA8)
@@ -1871,6 +1901,13 @@ func _screens_exchange(delta: float, d: int, hz: float) -> void:
 	if wall_screen.shown != floor_shows:
 		floor_shows = wall_screen.shown
 		floor_material.set_shader_parameter("picture", floor_shows)
+
+
+# A sphere (its middle, its radius) inside a camera's frustum (Camera3D.get_frustum: the planes face out).
+func _in_frustum(planes: Array[Plane], at: Vector3, r: float) -> bool:
+	for p in planes:
+		if p.distance_to(at) > r: return false
+	return true
 
 
 # The hall is full and `for_screen` wants its game: the idle screen furthest from the visitor is closed. 1 if one was.
@@ -1893,6 +1930,8 @@ func _make_room(for_screen: Screen) -> int:
 
 # (tests: --x=mainprof - what each step of a frame costs: every 240 frames, each step's average and worst, the
 # heaviest first. _mp_at(name) charges the time since the last mark to `name`.)
+var _route2: Array = []
+var _route2_slow := 0
 var _mp := {}
 var _mp_t := 0
 var _mp_on := false
@@ -2895,6 +2934,36 @@ func _process(delta: float) -> void:
 			_mp_hist.clear()
 	if quit_after > 0 and frame_count > 600: frame_ms.append(delta * 1000.0)   # (tests: the frames' times)
 	if quit_after > 0 and delta > 0.04 and frame_count > 5: slow_frames.append("%d:%.0fms@%.0f,%.1f" % [frame_count, delta * 1000.0, player_pos.x, player_pos.y])
+	# (tests: route2 - from frame 300 walked at 3 m/s from the hall, through the Sheep corridor and round the bend into
+	# the second room, across it and back to its door; every frame over 9.5 ms printed with where it was, and how many)
+	if tries.has("route2"):
+		if frame_count == 60:
+			player_pos = Vector3(VAULT_X, 0, -HALL_L / 2 + 12.0)
+			yaw = 0.0
+		if frame_count == 300:
+			var ze := -HALL_L / 2 - VAULT_L
+			var bc := Vector2(VAULT_X - VAULT_R * 2.0, ze)
+			_route2 = [Vector3(VAULT_X, 0, -HALL_L / 2 + 1.0), Vector3(VAULT_X, 0, ze)]
+			for k in range(1, 7):   # (round the bend's middle line, radius 12)
+				var a := k / 6.0 * PI / 2.0
+				_route2.append(Vector3(bc.x + VAULT_R * 2.0 * cos(a), 0, bc.y - VAULT_R * 2.0 * sin(a)))
+			_route2.append_array([Vector3(room2.middle.x + 6.0, 0, room2.middle.z), Vector3(room2.middle.x + 4.0, 0, room2.middle.z + 9.0),
+				Vector3(room2.middle.x - 8.0, 0, room2.middle.z + 9.0), Vector3(room2.middle.x - 8.0, 0, room2.middle.z - 9.0),
+				Vector3(room2.east - 3.0, 0, room2.mid_z)])
+		if frame_count > 300 and not _route2.is_empty():
+			var to: Vector3 = _route2[0]
+			var d := Vector3(to.x - player_pos.x, 0, to.z - player_pos.z)
+			if d.length() < 0.25:
+				_route2.pop_front()
+				print("route2: reached %s at frame %d" % [str(to), frame_count])
+				if _route2.is_empty(): print("route2: done at frame %d, %d frames over 9.5 ms of %d" % [frame_count, _route2_slow, frame_count - 300])
+			else:
+				yaw = lerp_angle(yaw, atan2(-d.x, -d.z), 0.12)
+				var step: Vector3 = player_pos + d.normalized() * 3.0 * minf(delta, 0.05)
+				player_pos = Vector3(step.x, player_pos.y, step.z)
+			if delta > 0.0095:
+				_route2_slow += 1
+				if _route2_slow < 3000: print("route2: frame %d %.1f ms at %.1f %.1f (%s, leg %d)" % [frame_count, delta * 1000.0, player_pos.x, player_pos.z, Zone.keys()[zone], 14 - _route2.size()])
 	if tries.has("throughdoor") and frame_count == 40: player_pos = Vector3(room4.x1 - 1.5, 0, room4.ez)   # (tests: in the bedroom by its other door; climb walks through it)
 	if tries.has("tomama") and frame_count >= 200 and frame_count < 900:   # (tests: the second room's middle south to Mama Llama's wall, the part logged)
 		if frame_count == 200: player_pos = Vector3(room2.east - room2.SIZE * 0.3, 0, room2.mid_z)
@@ -3008,6 +3077,7 @@ func _process(delta: float) -> void:
 		if x.begins_with("stand") and frame_count == 90 and not Engine.has_meta("museum_was_away"):
 			Engine.set_meta("museum_was_away", true)
 			go_stand(MuseumMenu.STANDS[int(x.substr(5))][1])
+	if tries.has("probetest") and frame_count == 100: Screen.LightProbe.selftest(self)   # (tests: light_probe.gd)
 	if tries.has("walldump") and frame_count % 150 == 0 and wall.pic_w > 0:   # (tests: the wall game's own picture, to measure its crop)
 		wall.picture_image.save_png(userdata.path_join("walldump_%s_%05d.png" % [wall_screen.game_id, frame_count]))
 	if tries.has("nextver") and frame_count in [200, 500]:   # (tests: X on the mark the visitor stands on)

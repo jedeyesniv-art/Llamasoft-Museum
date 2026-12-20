@@ -718,6 +718,9 @@ func _build_psychedelia(ud: String, port: int) -> void:
 	# (owner 2026-12-15: more of CRT++'s trails on this wall - the look's shared defaults are length 0.2, trails 0.2)
 	psy = Exhibit.new("psychedelia_c64_native", port, ud.path_join("room2_psychedelia"), "1280x960",
 		PackedStringArray(["--set=crt_psy_length=0.75", "--set=crt_psy_trails=0.85"]))
+	# (its 1280 x 960 pictures, ~5 MB, up to 50 a second: read off the museum's own thread - 1.8 ms of every frame
+	# there, up to 6 at once; owner 2026-12-19: "performance from the sheep tunnel through to the C64 room")
+	psy.read_thread = not main.tries.has("noreader")
 	psy.asleep = true
 	# the picture in three parts round the doorway's stone frame (each its own part of the picture)
 	var w := SIZE - 2.0
