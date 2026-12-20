@@ -252,8 +252,9 @@ func sleep() -> void:
 	tcp.disconnect_from_host()
 
 
+var absent := false                # its game not on this PC (have.gd - the visitor hasn't brought / bought it): never started
 func wake() -> void:
-	if not asleep: return
+	if not asleep or absent: return
 	asleep = false
 	_steady.clear()
 	taken = 0

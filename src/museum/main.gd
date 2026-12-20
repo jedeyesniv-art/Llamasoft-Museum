@@ -322,6 +322,8 @@ var zone_held := 0.0
 var zone_k: Array[float] = [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]   # each part's sound level: 1 in it, fading to 0 when left
 var room2: Room2                    # the second room, past the corridor (room2.gd)
 var reader: Reader                  # the magazines' pages and any text hung up: read close (reader.gd)
+var have: RefCounted                # what games are here (have.gd: the launcher asked once)
+var closed: Array = []              # the out of order signs (out_of_order.gd): a game not here, its rope and sign
 var flat_view: TextureRect          # the "Flat" seat: the game's picture as it is
 const ROOM_MARGIN := 0.035
 const OVER_W := 17.6                # Headbangers Heaven over the way in: this wide (4 : 3; 2.7 m each side to the upper walls)
@@ -382,6 +384,7 @@ func _ready() -> void:
 	hall_bus = AudioServer.bus_count - 1
 	AudioServer.set_bus_name(hall_bus, "Hall")
 	AudioServer.set_bus_send(hall_bus, "Master")
+	have = load("res://have.gd").new(tries, str(userdata))   # (before the rooms: they ask it what is here)
 	reader = Reader.new()   # (before the rooms and the hall's placards: they hang their articles on it)
 	reader.main = self
 	add_child(reader)
@@ -2331,6 +2334,15 @@ static func _nice_title(t: String) -> String:
 	return " ".join(words) + ((" (" + t.get_slice("  (", 1)) if t.contains("  (") else "")
 
 
+# The out of order sign looked at, from near (out_of_order.gd seen), or null.
+func _closed_sign() -> Node:
+	var eye := camera.global_position
+	var look := -camera.global_transform.basis.z
+	for o in closed:
+		if is_instance_valid(o) and o.seen(eye, look): return o
+	return null
+
+
 func _say(text: String, seconds: float) -> void:
 	notice = text
 	notice_until = Time.get_ticks_msec() / 1000.0 + seconds
@@ -3063,6 +3075,11 @@ func _walk(delta: float) -> void:
 	if (a_now or use) and article >= 0:
 		reader.open(article)
 		return
+	var x_now := _pressed("x", (d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_X)) or Input.is_key_pressed(KEY_F))
+	var sign := _closed_sign()   # (an out of order sign looked at: A its Steam page / the Game Files folder, X the second)
+	if sign != null and (a_now or use or (x_now and sign.tiles.size() > 1)):
+		sign.act(have, x_now and not (a_now or use))
+		return
 	if (a_now or use) and room2.use(player_pos, yaw, pitch): return   # (the Panopticon: its artwork, its faces)
 	if left_click: room2.left_click()
 	if (a_now or use) and room3.use(player_pos, yaw, pitch): return   # (the bedroom: the chair, the wardrobe, the desk)
@@ -3097,7 +3114,6 @@ func _walk(delta: float) -> void:
 			return
 		at_screen.asked = true
 		asked_screen = at_screen
-	var x_now := _pressed("x", (d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_X)) or Input.is_key_pressed(KEY_F))
 	if x_now:   # (the Tempest Zone, the VLM-2 tunnel, the void: the lightsynths' panel)
 		for h in _synth_hosts():
 			if h != null and h.synth_can(player_pos):
@@ -3120,6 +3136,7 @@ func _walk(delta: float) -> void:
 	elif on_lawn: prompt.text = "Hover Bovver\n{A} Carry on mowing\n{X} A fresh lawn" if lawn_game_on else "Hover Bovver\n{A} Mow the lawn"
 	if lawn.holds(player_pos, 0.3) and lawn_setup != 2: prompt.text = "The lawn is being laid (a minute, the first time)..."
 	if article >= 0 and asked_screen == null: prompt.text = "{A} Read"
+	if sign != null: prompt.text = sign.prompt_text()
 	if prompt.text == "" and room2.prompt != "": prompt.text = room2.prompt
 	if prompt.text == "" and room3.prompt != "": prompt.text = room3.prompt
 	if prompt.text == "" and vita.prompt != "": prompt.text = vita.prompt
@@ -3319,6 +3336,13 @@ func _process(delta: float) -> void:
 			warp_to(["view", Vector3(float(v[1]), float(v[2]), float(v[3])), deg_to_rad(float(v[4])), deg_to_rad(float(v[5]))])
 			print("warp: view at %s - %s" % [str(player_pos), Zone.keys()[zone]])
 		if x == "printprompt" and frame_count % 60 == 0: print("prompt at %d: '%s'" % [frame_count, prompt.text.replace("\n", " | ")])   # (tests)
+		if x.begins_with("atclosed") and frame_count == 90 and closed.size() > 0:   # (tests: --x=atclosedN / atclosed_NAME - 2.2 m before out of order sign N / NAME, facing it)
+			var o: Node3D = closed[clampi(int(x.substr(8)), 0, closed.size() - 1)]
+			for c in closed:
+				if x == "atclosed_" + str(c.sign_name): o = c
+			var at: Vector3 = o.face + o.face_dir * 2.2
+			warp_to(["The out of order sign: " + str(o.sign_name), Vector3(at.x, o.face.y - 1.2, at.z), atan2(o.face_dir.x, o.face_dir.z), -0.12])
+			print("warp: before the out of order sign %s (%d of %d) at %s" % [o.sign_name, closed.find(o), closed.size(), str(o.face)])
 		if x.begins_with("atscreen") and frame_count == 30:   # (tests: --x=atscreenN[_V] - on screens[N]'s mark, facing it[, its version V])
 			var nv := x.substr(8).split("_")
 			var sc: Screen = screens[clampi(int(nv[0]), 0, screens.size() - 1)]

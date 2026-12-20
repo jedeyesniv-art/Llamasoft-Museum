@@ -95,6 +95,7 @@ func _is_synth() -> bool:          # a lightsynth's tab: a grid of its effects, 
 
 # The settings under the grid: [key, its name, the values, their names] or ["!save" / "!reset", its words].
 func _rows() -> Array:
+	if _absent(): return []   # (not brought: nothing to set - the head says what to do)
 	var look: Dictionary = host.look
 	var kind := _kind()
 	var foot := [] if kinds.has("room") else [["!save", "Save this as the room's look"], ["!reset", "Reset the room to its default"]]
@@ -126,6 +127,7 @@ func _rows() -> Array:
 
 
 func _grid() -> Vector2i:      # columns, rows (0, 0: no grid)
+	if _absent(): return Vector2i(1, 0)
 	match _kind():
 		"vlm": return Vector2i(9, 10)
 		"vlm2": return Vector2i(10, int(ceil(host.vlm2_count / 10.0))) if host.vlm2_count > 0 else Vector2i(10, 0)
@@ -296,7 +298,17 @@ func move(dx: int, dy: int) -> void:
 
 
 # A: the grid's cell becomes the effect; SAVE and RESET do what they say.
+# The tab's lightsynth not on this PC (have.gd: its files not brought) - greyed: A opens the Game Files folder.
+func _absent() -> bool:
+	var k := _kind()
+	return WHICH.has(k) and host.main.have != null and not host.main.have.ready(k)
+
+
 func choose() -> void:
+	if _absent():
+		host.main.have.open_files()
+		_say("Add your copy to the Game Files folder")
+		return
 	if _kind() == "music":
 		_music_choose()
 		return
@@ -412,6 +424,9 @@ func _draw() -> void:
 		var aw := Ui.weight(450).get_string_size(names[0], HORIZONTAL_ALIGNMENT_LEFT, -1, int(15.0 * u)).x
 		draw_string(Ui.weight(300), Vector2(x0 + inset, hy), names[1], HORIZONTAL_ALIGNMENT_LEFT, w - inset * 2.0 - aw - 16.0 * u, int(26.0 * u), white)
 		draw_string(Ui.weight(450), Vector2(x0 + w - inset - aw, hy - 3.0 * u), names[0], HORIZONTAL_ALIGNMENT_LEFT, -1, int(15.0 * u), dim)
+	elif _absent():   # (not brought: out of order - A, the Game Files folder)
+		draw_string(Ui.weight(300), Vector2(x0 + inset, hy), "Out of order", HORIZONTAL_ALIGNMENT_LEFT, w - inset * 2.0, int(28.0 * u), dim)
+		draw_string(Ui.weight(450), Vector2(x0 + inset, hy + 34.0 * u), "Add your copy to the Game Files folder - A opens it", HORIZONTAL_ALIGNMENT_LEFT, w - inset * 2.0, int(15.0 * u), dim)
 	else:
 		draw_string(Ui.weight(300), Vector2(x0 + inset, hy), _cell_name(now) if (kind == "vlm" or _cells() > 0) else "%s is starting..." % ("Neon" if kind == "neon" else "VLM-2"), HORIZONTAL_ALIGNMENT_LEFT, w - inset * 2.0, int(28.0 * u), white)
 	var y := y0 + 62.0 * u + 52.0 * u

@@ -145,7 +145,9 @@ Labyrinth's Llamasoft flag).
   lines ("Title\n{A} Play it\n{L3} Step back": glyphs stacked bottom left, keys for the keyboard) - never a sentence. Any article or text hung up goes to main.reader.add()
   (reader.gd: A reads it close - a free eye in a cone, LT / RT height, L3 back; room2.gd _press: the magazines).
   INFO PANELS are placards: tools/museum/plaques.py (the key art's look: its orange field, pixel letters, our llama;
-  Inter text) -> Museum\art\plaques, hung by Look.placard and given to the reader - no more Label3D cards. Files: tools/museum/get_materials.py (+ decals),
+  Inter text) -> Museum\art\plaques, hung by Look.placard and given to the reader - no more Label3D cards. A GAME THAT MAY BE MISSING (Steam / bring-your-own):
+  main.have.ready(tile) (have.gd); none playable at a spot -> out_of_order.gd (rope + sign, plaques.py SIGNS); some ->
+  grey it in the picker, A opens its Steam page / the Game Files folder (MUSEUM.md section 16 OUT OF ORDER). Files: tools/museum/get_materials.py (+ decals),
   get_models.py (CC0, ambientCG / Poly Haven), cloth.py (Blender), arcade_art.py + arcade_sheets.py (the arcade's own
   pictures and dust sheets), holodeck_door.py (Blender: the holodeck's door from its download), void_art.py (the void's flat: made-up covers, posters). Lamps need shadows now (bounced light leaks through walls).
 - Tests: Godot_..._console.exe --path src/museum -- --x=nointro,warpN --shot=F.png --shot-frame=N --quit-after=N

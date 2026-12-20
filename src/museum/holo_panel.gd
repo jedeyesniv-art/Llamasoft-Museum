@@ -202,7 +202,8 @@ func step(delta: float, buttons: int, axes: Array) -> void:
 	if (pressed & (1 << RB)) != 0: _tab(1)
 	if (pressed & (1 << A)) != 0:
 		var r := _row()
-		if not r.is_empty() and not bool(r.get("off", false)) and on_pick.is_valid(): on_pick.call(tab, str(r.get("id", "")))
+		# (an off row can't be picked - unless it is one to buy: greyed, but A opens its Steam page - room8.gd)
+		if not r.is_empty() and (not bool(r.get("off", false)) or bool(r.get("buy", false))) and on_pick.is_valid(): on_pick.call(tab, str(r.get("id", "")))
 	if (pressed & (1 << B)) != 0:
 		if not (on_back.is_valid() and on_back.call(tab)) and on_close.is_valid(): on_close.call()
 

@@ -12,6 +12,12 @@ right AT A GLANCE, facts with fine rules between; at the foot the museum's name 
 A placard here is a dict in PLAQUES; the museum hangs Museum\\art\\plaques\\<name>.png (main.gd _placard; reader.gd
 reads it close). A new one: add it here, run this, hang it.
 
+OUT OF ORDER SIGNS (owner 2026-12-20: a game the visitor hasn't got - "like in a museum a red rope attached to small
+decorative pillars and a sign in front saying Out of Order. The sign should say to either add a copy of their game to
+the Games folder ... or link to the Steam page ... "Give Jeff money, buy this game on Steam now!" ... formatted in our
+museum art style"): SIGNS, each drawn as ooo_<name>.png - the band says OUT OF ORDER, then the games, then what to do.
+The museum stands them on their posts (out_of_order.gd); A at one opens the Steam page / the Game Files folder.
+
 python -I tools/museum/plaques.py [name ...] [--out DIR]       (default: all, into Museum\\art\\plaques)
 """
 import os
@@ -76,6 +82,66 @@ PLAQUES = {
                   ("SOLD", "More than any other single computer model")],
     },
 }
+
+
+# The out of order signs: name -> (the games on it, Steam or brought, what to bring)
+SIGNS = {
+    "t4k": (["Tempest 4000"], "steam", ""),
+    "tv": (["Space Giraffe", "Gridrunner Revolution"], "steam", ""),
+    "goatup": (["Goat Up VR"], "steam", "Goat Up VR comes with Minotaur Arcade Volume 1"),   # (what: who sells it)
+    "akka_arrh": (["Akka Arrh"], "steam", ""),
+    "i_robot": (["I, Robot"], "steam", ""),
+    "polybius": (["Polybius"], "steam", ""),
+    "t3k": (["Tempest 3000 (Nuon)"], "byo", "its disc image"),
+    "txk_vita": (["TxK (PlayStation Vita)"], "byo", "its game folder (PCSB00494) and the Vita's firmware"),
+    "tunnel": (["VLM-2 (Nuon)", "The VLM (Jaguar CD)"], "byo", "the Nuon's firmware or the VLM's disc"),
+}
+SW, SH = 1200, 1060            # a sign: 0.6 x 0.53 m
+
+
+def sign(name):
+    games, kind, what = SIGNS[name]
+    img = Image.new("RGB", (SW, SH), PAPER)
+    cw, ch = SW // PX, 44
+    g = steam_art.Grid(cw, ch)
+    k = 2
+    g.put(steam_art.text_cells("OUT OF ORDER"), 70 // PX, (ch - 7 * k) // 2, k)
+    g.put(steam_art.LLAMA, cw - 70 // PX - len(steam_art.LLAMA[0]), (ch - len(steam_art.LLAMA)) // 2, 1)
+    img.paste(g.render(PX).convert("RGB"), (0, 0))
+    d = ImageDraw.Draw(img)
+    m = 80
+    y = ch * PX + 70
+    for game in games:   # the games, as a kicker
+        tracked(d, (m, y), game.upper(), font(40, 700), ORANGE, 5)
+        y += 62
+    y += 30
+    d.line([(m, y), (SW - m, y)], fill=RULE, width=3)
+    y += 50
+    if kind == "steam":
+        head = "Give Jeff money, buy this game on Steam now!" if len(games) == 1 else "Give Jeff money, buy these games on Steam now!"
+        names = " and ".join(games)
+        body = ("%s %s installed on this PC. Buy %s on Steam, install %s, and this exhibit opens the next time "
+                "the museum does." % (names, "isn't" if len(games) == 1 else "aren't", "it" if len(games) == 1 else "them",
+                                      "it" if len(games) == 1 else "them"))
+        if what: body = what + ", which isn't installed on this PC. Buy it on Steam, install it, and this exhibit opens the next time the museum does."
+    else:
+        head = "Add your copy of this game to the Game Files folder." if len(games) == 1 else "Add your copy to the Game Files folder."
+        body = ("Bring %s: put it in the Game Files folder beside the museum, whatever it is called, and it is found "
+                "the next time the museum opens." % what)
+    hf = font(66, 700)
+    for line in wrap(head, hf, SW - 2 * m):
+        d.text((m, y), line, font=hf, fill=INK)
+        y += 84
+    y += 36
+    bf = font(40, 400)
+    lines = wrap(body, bf, SW - 2 * m)
+    assert y + 58 * len(lines) < SH - 110, "%s: the body runs into the footer" % name
+    for line in lines:
+        d.text((m, y), line, font=bf, fill=SOFT)
+        y += 58
+    tracked(d, (m, SH - 100), "THE LLAMASOFT MUSEUM", font(26, 650), SOFT, 6)
+    img.paste(steam_art.Grid.field(SW, 4 * PX, PX).convert("RGB"), (0, SH - 4 * PX))
+    return img
 
 
 def font(size, weight):
@@ -182,9 +248,9 @@ def main():
         out = args[i + 1]
         del args[i:i + 2]
     os.makedirs(out, exist_ok=True)
-    for name in args or PLAQUES:
+    for name in args or list(PLAQUES) + ["ooo_" + n for n in SIGNS]:
         path = os.path.join(out, name + ".png")
-        plaque(PLAQUES[name]).save(path)
+        (sign(name[4:]) if name.startswith("ooo_") else plaque(PLAQUES[name])).save(path)
         print(path)
 
 

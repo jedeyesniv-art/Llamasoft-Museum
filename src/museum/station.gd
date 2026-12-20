@@ -89,6 +89,16 @@ func setup(room4_: Node, kind_: String, title_: String, exhibit: Exhibit, at: Ve
 	_layers(self)
 
 
+# Not here (have.gd): roped off, its sign before it (out_of_order.gd) - the sign says what to do; the station is dark.
+var closed: Node3D
+func close_off(tile: String, byo: bool) -> void:
+	ok = false
+	missing = ""
+	var posts := [Vector3(-1.3, 0, 2.3), Vector3(-0.45, 0, 2.6), Vector3(0.45, 0, 2.6), Vector3(1.3, 0, 2.3)]   # (past the play spot)
+	closed = load("res://out_of_order.gd").make(rig, posts, Vector3(0.0, 0, 3.0), 0.0, tile, [tile], title, byo, room4.LAYER)
+	main.closed.append(closed)
+
+
 func _layers(n: Node) -> void:
 	if n is VisualInstance3D and not n is Light3D: (n as VisualInstance3D).layers = room4.LAYER
 	if n is Light3D: (n as Light3D).light_cull_mask = room4.LAYER
@@ -453,7 +463,7 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, lead: bool, in_part
 	if playing: prompt = title + "\n{BACK} Its menu\n{R3} %s\n{L3} Back" % (room4.VIEWS[(view + 1) % room4.VIEWS.size()] as String)
 	elif load_t >= 0.0: prompt = title
 	elif near:
-		if not ok: prompt = "%s: not here yet - %s" % [title, missing]
+		if not ok: prompt = "" if closed != null else "%s: not here yet - %s" % [title, missing]   # (closed: its sign says)
 		elif kind == "t3k" and not disc_in: prompt = title + " on the Nuon (2000)\n{A} Put the disc in"
 		elif kind == "t4k" and not disc_in: prompt = title + "\n{A} Start it, on the big screen"
 		elif ex.asleep or ex.pic_w <= 0: prompt = title + " is starting..."

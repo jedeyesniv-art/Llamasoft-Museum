@@ -176,6 +176,8 @@ var tv_over: Shader
 var bezel_front: MeshInstance3D       # the bezel's face over Neon while played (_tv_on_top)
 var sg: Exhibit
 var sg_ok := false
+var bought := [true, true]          # Space Giraffe, Revolution: on this PC (have.gd) - not: out of order, A their Steam page
+var closed: Node3D                  # neither: the TV roped off (out_of_order.gd)
 var sg_missing := ""
 var sg_allowed := true
 var grr: Exhibit
@@ -270,6 +272,7 @@ func setup(main_: Node, room5_: Node, ud: String, port: int) -> void:
 	tv_at = Vector3(cx, TV_Y, s1 - 0.36)
 	neon = Exhibit.new("neon", port, ud.path_join("room6_neon"))
 	neon.program = "lightsynth/neon/neon.exe"
+	neon.absent = not main.have.ready("neon")   # (not brought: the void without its cloud - have.gd)
 	neon.program_args = PackedStringArray(["--neon_cloud=true", "--fullscreen=false", "--window_width=640",
 			"--window_height=360", "--resolution_scale=1"])
 	neon.keep_states = true
@@ -297,7 +300,9 @@ func setup(main_: Node, room5_: Node, ud: String, port: int) -> void:
 	sg_allowed = main.quit_after < 0 or main.tries.has("sg")
 	var dir := _steam_dir("Space Giraffe", "SpaceGiraffePC.exe")
 	var helper := root.path_join("build/tempest/sg/d3d9.dll")
-	if dir == "": sg_missing = "Space Giraffe isn't installed (Steam)"
+	bought = [main.have.ready("sg"), main.have.ready("grrev")]
+	if not bought[0]: sg_missing = "out of order"
+	elif dir == "": sg_missing = "Space Giraffe isn't installed (Steam)"
 	elif not FileAccess.file_exists(helper): sg_missing = "build its helper (tools\\tempest\\build_sg_helper.bat)"
 	else:
 		sg_ok = true
@@ -311,7 +316,8 @@ func setup(main_: Node, room5_: Node, ud: String, port: int) -> void:
 	grr_allowed = main.quit_after < 0 or main.tries.has("grr")
 	var gdir := _steam_dir("GridRunner Revolution", "GridRunnerRev_PC.exe")
 	var ghelper := root.path_join("build/grrev/d3d9.dll")
-	if gdir == "": grr_missing = "Gridrunner Revolution isn't installed (Steam)"
+	if not bought[1]: grr_missing = "out of order"
+	elif gdir == "": grr_missing = "Gridrunner Revolution isn't installed (Steam)"
 	elif not FileAccess.file_exists(ghelper): grr_missing = "build its helper (tools\\gridrunner\\build_grrev_helper.bat)"
 	else:
 		grr_ok = true
@@ -779,6 +785,7 @@ func _build_menu() -> void:
 		icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		icon.size = Vector2(240, 240)
 		icon.position = mid - icon.size / 2.0
+		icon.name = "icon%d" % i
 		menu_vp.add_child(icon)
 		var name_l := _menu_text(GAMES[i][0], 34, Ui.TEXT, mid + Vector2(0, 190), 700)
 		name_l.name = "name%d" % i
@@ -805,10 +812,15 @@ func _menu_draw() -> void:
 	for i in GAMES.size():
 		menu_rings[i].visible = menu and i == pick
 		var note: String = GAMES[i][1]
-		if not _ok(i): note = "not here yet - " + _missing(i)
+		if not bought[i]: note = "Out of order - A: its Steam page"
+		elif not _ok(i): note = "not here yet - " + _missing(i)
 		elif not _allowed(i): note = "not started in a scripted run (--x=%s)" % ["sg", "grr"][i]
 		elif game == i and play_wait: note = "starting (Steam)..."
 		menu_notes[i].text = note
+		var grey := Color(0.3, 0.3, 0.3) if not bought[i] else Color.WHITE   # (not here: greyed - have.gd)
+		for n in ["icon%d" % i, "name%d" % i]:
+			var c: CanvasItem = menu_vp.get_node_or_null(n)
+			if c != null: c.modulate = grey
 		menu_notes[i].add_theme_color_override("font_color", Ui.ACCENT if game == i and play_wait else Ui.DIM)
 	menu_hint.text = "Left / right: pick      A: play      B: back" if menu else "A: choose a game"
 	menu_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
@@ -1230,6 +1242,7 @@ func _nearest_spot(p: Vector3) -> int:
 # icons (THE TWO GAMES ON THE ONE SCREEN).
 func use(p: Vector3, _yaw: float, _pitch: float) -> bool:
 	if not visible or played or menu or not _in_room(p): return false
+	if closed != null and not _by_sofa(p): return false   # (neither here: the sign before the TV says what to do)
 	if _by_sofa(p):
 		sit()
 		return true
@@ -1261,6 +1274,9 @@ func _give_screen() -> void:
 
 # A game started on the screen (it takes the place of the other); played once its pictures come.
 func _start(i: int) -> void:
+	if not bought[i]:   # (not on this PC: its Steam page - owner: "link to the Steam page to buy a copy")
+		main.have.open_steam(["sg", "grrev"][i])
+		return
 	if not _ok(i) or not _allowed(i):
 		main._say("%s: %s" % [_title(i), _missing(i) if not _ok(i) else "not started in a scripted run"], 3.0)
 		return
@@ -1323,6 +1339,11 @@ func _play(on: bool) -> void:
 # ------------------------------------------------------------------------------------------------- every frame
 
 func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: float) -> void:
+	if closed == null and not bought[0] and not bought[1] and room_node != null:   # (neither: the TV roped off, once)
+		var z := tv_at.z - 0.8   # (between the TV and the coffee table)
+		closed = load("res://out_of_order.gd").make(room_node, [Vector3(cx - 1.5, 0, z + 0.25), Vector3(cx - 0.5, 0, z), Vector3(cx + 0.5, 0, z), Vector3(cx + 1.5, 0, z + 0.25)],
+				Vector3(cx, 0, z - 0.3), PI, "tv", ["sg", "grrev"], "The screen", false, VIS)
+		main.closed.append(closed)
 	frames += 1
 	t += delta
 	fade = fade_
@@ -1507,7 +1528,8 @@ func _prompt(p: Vector3) -> void:
 	elif _by_sofa(p):
 		prompt = "The armchair\n{A} Sit down"
 	elif _in_room(p) and visible:
-		if game >= 0 and left_at >= 0.0: prompt = "%s is still running\n{A} Back to it\nClosed in %d s" % [_title(game), int(ceil(LEAVE_KEEP - (t - left_at)))]
+		if closed != null: prompt = ""   # (the sign's)
+		elif game >= 0 and left_at >= 0.0: prompt = "%s is still running\n{A} Back to it\nClosed in %d s" % [_title(game), int(ceil(LEAVE_KEEP - (t - left_at)))]
 		else: prompt = "The screen: Space Giraffe, Gridrunner Revolution\n{A} Choose one, from %s\nNearer: the armchair, the cushion" % SPOTS[_nearest_spot(p)][0]
 	elif neon_can(p):
 		prompt = "{X} Neon's presets and the music"

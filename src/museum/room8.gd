@@ -674,6 +674,7 @@ func _synth(id: String) -> Exhibit:
 
 # Why a lightsynth can't run here ("": it can).
 func _synth_note(id: String) -> String:
+	if not _bought(id): return "OUT OF ORDER"
 	var e := _synth(id)
 	if e == null: return "NOT HERE"
 	var exe: String = "retro8.exe" if e.program == "" else e.program
@@ -908,8 +909,27 @@ func _to_play() -> void:
 
 
 # Why a game can't be loaded ("": it can).
+# NOT ON THIS PC (have.gd, owner 2026-12-20: "For the holodeck, grey out the unavailable options and allow clicking
+# them to launch the steam page"): the launcher's tile for a program here; not here - its row greyed, OUT OF ORDER,
+# and picked: its Steam page (a game bought there) or the Game Files folder (one brought: the lightsynths' files).
+const TILES := {"gridrunner": "gr2018", "moose": "moose_life", "vlm": "vlm", "vlm2": "vlm2", "neon": "neon"}
+func _bought(id: String) -> bool:
+	return not TILES.has(id) or main.have.ready(TILES[id])
+
+
+func _buy(id: String, title: String) -> void:
+	var tile: String = TILES[id]
+	if main.have.steam(tile) != "":
+		main.have.open_steam(tile)
+		_say("%s: its Steam page" % title)
+	else:
+		main.have.open_files()
+		_say("%s: add your copy to the Game Files folder" % title)
+
+
 func _game_note(i: int) -> String:
 	var id: String = GAMES[i][1]
+	if not _bought(id): return "OUT OF ORDER"
 	if NOT_YET.has(id): return NOT_YET[id]
 	if id == "gridrunner" and not gridrunner.ready(): return gridrunner.note
 	if round.has(id) and not round[id].ready(): return round[id].note
@@ -920,6 +940,9 @@ func _game_note(i: int) -> String:
 
 func _load(i: int) -> void:
 	var id: String = GAMES[i][1]
+	if not _bought(id):
+		_buy(id, GAMES[i][0])
+		return
 	var why := _game_note(i)
 	if why != "":
 		_say(GAMES[i][0] + ": " + why)
@@ -940,6 +963,9 @@ func _load(i: int) -> void:
 
 
 func _load_synth(i: int) -> void:
+	if not _bought(SYNTHS[i][2]):
+		_buy(SYNTHS[i][2], SYNTHS[i][0])
+		return
 	var why := _synth_note(SYNTHS[i][2])
 	if why != "":
 		_say("%s: %s" % [SYNTHS[i][0], why.to_lower()])
@@ -987,12 +1013,14 @@ func _panel_fill(now := false) -> void:
 		prog.append({"id": "end", "text": "END PROGRAM", "mark": true})
 	for i in GAMES.size():
 		var why := _game_note(i)
-		prog.append({"id": "game%d" % i, "text": (GAMES[i][0] as String).to_upper(), "note": "RUNNING" if i == loaded else "NOT INSTALLED" if why != "" else "", "off": why != ""})
+		var buy := not _bought(GAMES[i][1])
+		prog.append({"id": "game%d" % i, "text": (GAMES[i][0] as String).to_upper(), "note": "RUNNING" if i == loaded else _buy_note(GAMES[i][1]) if buy else "NOT INSTALLED" if why != "" else "", "off": why != "", "buy": buy})
 	var syn: Array = []
 	if synth >= 0: syn.append({"id": "end", "text": "SCREEN OFF", "mark": true})
 	for i in SYNTHS.size():
 		var why := _synth_note(SYNTHS[i][2])
-		syn.append({"id": "synth%d" % i, "text": SYNTHS[i][0], "note": "ON THE SCREEN" if i == synth else why if why != "" else SYNTHS[i][1], "off": why != ""})
+		var sbuy := not _bought(SYNTHS[i][2])
+		syn.append({"id": "synth%d" % i, "text": SYNTHS[i][0], "note": "ON THE SCREEN" if i == synth else _buy_note(SYNTHS[i][2]) if sbuy else why if why != "" else SYNTHS[i][1], "off": why != "", "buy": sbuy})
 	var room: Array = [
 		{"id": "grid", "text": "GRID", "value": "OFF" if grid_level == 0 else "%d%%" % int(GRID_LEVELS[grid_level] * 100.0)},
 		{"id": "colour", "text": "GRID COLOUR", "value": GRID_COLOURS[grid_colour][0]},
@@ -1023,6 +1051,11 @@ func _panel_fill(now := false) -> void:
 	_panel_hash = h
 	for i in 4: panel.set_rows(i, all[i])
 	panel.set_status(left, right)
+
+
+# A row not here: what picking it does.
+func _buy_note(id: String) -> String:
+	return "OUT OF ORDER  -  ON STEAM" if main.have.steam(TILES[id]) != "" else "OUT OF ORDER  -  GAME FILES"
 
 
 func _panel_pick(tab: int, id: String) -> void:

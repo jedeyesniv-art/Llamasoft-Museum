@@ -216,10 +216,12 @@ func setup(main_: Node, room3_: Node, ud: String, port: int) -> void:
 	if main.tries.has("t2klog"): t2k.program_args.append("--from-launcher")   # (tests: its stderr to <its userdata>\logs\)
 	t2k.want_sub = 1
 	t2k.asleep = true
+	t2k.absent = not main.have.ready("t2k", "jaguar")   # (its cartridge image not brought: the Jaguar plays its other cartridges)
 	vlm = Exhibit.new("vlm", port + 1, ud.path_join("room4_vlm"))
 	vlm.program = "lightsynth/vlm.exe"
 	vlm.keep_states = true
 	vlm.asleep = true
+	vlm.absent = not main.have.ready("vlm")
 	box = MusicBox.new()
 	add_child(box)
 	box.setup(root, ud)
@@ -842,11 +844,15 @@ func _build_stations(ud: String, port: int) -> void:
 		else:
 			t4.missing = "a scripted run (--x=t4k to start it)"
 	t4.ok = t4.missing == ""
+	# NOT HERE (have.gd): Tempest 3000's disc image not brought, Tempest 4000 not bought - roped off, a sign
+	if not main.have.ready("t3k"): stations[0].close_off("t3k", true)
+	if not main.have.ready("t4k"): stations[1].close_off("t4k", false)
 	# the VLM2 dome
 	vlm2 = Exhibit.new("vlm2", port + 11, ud.path_join("room4_vlm2"))
 	vlm2.program = "lightsynth/vlm2.exe"
 	vlm2.program_args = _vlm2_args()
 	vlm2.asleep = true
+	vlm2.absent = not main.have.ready("vlm2")
 	if not main.tries.has("noglow"):
 		glow2 = _glow(vlm2.picture, glow2_mats)
 		for g in glow2: g.visible = false
@@ -1045,6 +1051,10 @@ func use(p: Vector3, _yaw: float, _pitch: float) -> bool:
 	for st in stations:
 		if st.near: return st.use(p)
 	if not near_tv: return false
+	if aimed < 0 and t2k.absent:   # (Tempest 2000 not brought: the Game Files folder - have.gd; the cartridges still play)
+		main.have.open_files()
+		main._say("Tempest 2000: add your copy to the Game Files folder", 3.0)
+		return true
 	game = aimed
 	_play(true)
 	return true
@@ -1150,6 +1160,7 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, active := true, in_
 	if playing and game < 0 and tv_film != null and not _t2k_live(): prompt = "Tempest 2000 is starting..."
 	elif playing: prompt = ("Tempest 2000 - our Remaster" if game < 0 else CARTS[game][1]) + "\n{BACK} Its menu\n{R3} %s\n{L3} Back to the Jaguar" % VIEWS[(view + 1) % VIEWS.size()]
 	elif near_tv and aimed >= 0: prompt = ""   # (its tag over the cartridge says it: zone_tags.gd)
+	elif near_tv and t2k.absent: prompt = "Tempest 2000 on the Jaguar: out of order\n{A} Open the Game Files folder\nAdd your copy there - or look at a cartridge on the table to play that"
 	elif near_tv: prompt = "Tempest 2000 on the Jaguar, as it was\n{A} Play it\nOr look at a cartridge on the table to play that"
 	var joypads := Input.get_connected_joypads()
 	tags.step(delta, near_tv and not playing and not synth and active and in_part, aimed, joypads[0] if not joypads.is_empty() else -1)

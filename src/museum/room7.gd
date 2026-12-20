@@ -680,7 +680,7 @@ func pose() -> Array:
 
 # A facing Goat Up: played.
 func use(p: Vector3, yaw: float, _pitch: float) -> bool:
-	if not visible or goat_played: return false
+	if not visible or goat_played or closed != null: return false
 	if _at_goat(p, yaw) and goat.on and goat.exhibit.taken > 0:
 		goat_played = true
 		goat.played = true
@@ -710,8 +710,23 @@ func _at_goat(p: Vector3, _yaw: float) -> bool:
 
 # ------------------------------------------------------------------------------------------------- every frame
 
+# NOT HERE (have.gd: Minotaur Arcade Volume 1, Goat Up VR's, not on this PC): never started; brass posts in an arc
+# before the tower, the out of order sign in front of them (out_of_order.gd) - A its Steam page.
+var closed: Node3D
+func _close_off() -> void:
+	var side := Vector3(goat_out.z, 0, -goat_out.x)
+	var posts := []
+	for k in 5:
+		var a := (k - 2) * 0.32
+		posts.append(goat_at + (goat_out * cos(a) + side * sin(a)) * (GOAT_R + 1.0))
+	var sign_at := goat_at + goat_out * (GOAT_R + 1.9)
+	closed = load("res://out_of_order.gd").make(self, posts, sign_at, atan2(goat_out.x, goat_out.z), "goatup", ["gr2018"], "Goat Up VR", false, VIS)
+	main.closed.append(closed)
+
+
 func update(delta: float, p: Vector3, pad: Array, zone: int, fade: float) -> void:
 	frames += 1
+	if frames == 1 and not main.have.ready("gr2018"): _close_off()
 	_tests()
 	var here := zone == REV
 	# (from the corridor and the holodeck: only while its doorway is in sight - room8.gd sees_tower, 2026-12-19)
@@ -738,7 +753,7 @@ func update(delta: float, p: Vector3, pad: Array, zone: int, fade: float) -> voi
 	goat.fade = e
 	stars_mat.set_shader_parameter("lit", e * (1.0 - goat.lit))
 	var _t0 := Time.get_ticks_usec()
-	goat.update(delta, goat_off_t < 2.0 and (main.quit_after < 0 or main.tries.has("goat")), pad)
+	goat.update(delta, closed == null and goat_off_t < 2.0 and (main.quit_after < 0 or main.tries.has("goat")), pad)
 	var _el := float(Time.get_ticks_usec() - _t0)
 	_goat_us += _el
 	_goat_worst = maxf(_goat_worst, _el)
@@ -814,6 +829,9 @@ func _goat_y() -> float:
 
 func _prompt(p: Vector3) -> void:
 	prompt = ""
+	if closed != null:   # (not bought: the sign before the tower says what to do)
+		if visible and _at_goat(p, main.yaw): prompt = "Goat Up VR: out of order"
+		return
 	if goat_played:
 		prompt = "Goat Up VR\n{L3} Step back"
 		return

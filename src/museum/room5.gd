@@ -114,6 +114,7 @@ func setup(main_: Node, room4_: Node, ud: String, port: int) -> void:
 	void_x = tx1 + WALL + ISLAND / 2.0
 	vlm2 = Exhibit.new("vlm2", port, ud.path_join("room5_vlm2"))
 	vlm2.program = "lightsynth/vlm2.exe"
+	vlm2.absent = not main.have.ready("vlm2")   # (not brought: the walls plain - have.gd)
 	tune_wav = root.path_join("Museum/audio/t3k/track%02d.wav" % T3K_TRACK)
 	desk = SynthDesk.new()
 	add_child(desk)
@@ -140,6 +141,7 @@ func setup(main_: Node, room4_: Node, ud: String, port: int) -> void:
 	vlm.program = "lightsynth/vlm.exe"
 	vlm.program_args = _vlm_args()
 	vlm.asleep = true
+	vlm.absent = not main.have.ready("vlm")
 	visible = false
 	_build()
 
@@ -417,8 +419,22 @@ func pose() -> Array:
 
 
 # A in the tunnel: VLM2 played - the pad is its, the view held (the owner finding an effect).
+# NEITHER LIGHTSYNTH BROUGHT (have.gd): plain walls, the out of order sign at the mouth, beside the way in - no rope
+# (nothing to keep anyone from: the tunnel is the way down).
+var closed: Node3D
+func _close_off() -> void:
+	wall_mat.set_shader_parameter("plain", 1.0)
+	var x := tx0 + 3.2
+	var at := warp_spot(x)
+	var yaw := warp_yaw(x)
+	var side := Vector3(cos(yaw), 0, -sin(yaw))   # (the way in's right)
+	closed = load("res://out_of_order.gd").make(self, [], at + side * (floor_half - 0.45), yaw - 0.5, "tunnel", ["vlm2", "vlm"], "The tunnel's walls", true, LAYER)
+	main.closed.append(closed)
+
+
 func use(_p: Vector3, _yaw: float, _pitch: float) -> bool:
 	if not visible or busy(): return false
+	if near_walls and (vlm2 if shown == 1 else vlm).absent: return false
 	if near_walls and not vlm2.asleep:
 		vlm_played = true
 		vlm_pose = [main.player_pos + Vector3(0, main.EYE, 0), main.yaw, main.pitch]
@@ -452,6 +468,10 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 	music = desk.player.player
 	_ears()
 	var w: int = desk.synth_sel if desk.synth and desk.synth_sel < 2 else int(desk.look.walls)
+	# (one not brought - have.gd: the walls the other's; neither: plain, the sign at the mouth)
+	if w == 1 and vlm2.absent and not vlm.absent: w = 0
+	elif w == 0 and vlm.absent and not vlm2.absent: w = 1
+	if closed == null and vlm.absent and vlm2.absent and frames > 2: _close_off()
 	if w != shown: _swap(w)
 	var cur: Exhibit = vlm if shown == 0 else vlm2
 	var vlm2_on: bool = tube_on and (shown == 1 or desk.synth)
@@ -497,6 +517,7 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 	prompt = ""
 	desk.prompt = ""
 	if vlm_played: prompt = "VLM2: Effect %d\n{DPAD} The effect (up / down: by 10)\n{BACK} Its menu\n{L3} Stop\nBeat detection: %s" % [vlm_effect, ["off", "RAQ 1", "RAQ 2"][clampi(vlm_beat, 0, 2)]]
+	elif near_walls and vlm.absent and vlm2.absent: prompt = "The tunnel's walls: out of order\n{X} The music"
 	elif near_walls and shown == 0: prompt = "The VLM on the walls\n{X} The lightsynths and the music"
 	elif near_walls: prompt = "VLM2 on the walls: Effect %d\n{A} Play it\n{X} The lightsynths and the music" % vlm_effect
 

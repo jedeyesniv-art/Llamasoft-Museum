@@ -113,6 +113,7 @@ class Cab:
 	var film: VideoStreamPlayer      # its attract mode's film, while the game isn't on (none: its marquee's art, dim)
 	var sound: AudioStreamPlayer3D   # ... and the film's sound, from its screen
 	var haunt: Haunt                 # Polybius: the haunted cabinet (haunt.gd - its VR mode, the museum its headset)
+	var closed: Node3D               # its game not on this PC (have.gd): roped off, out of order (out_of_order.gd)
 
 	func front() -> Vector3:
 		return Vector3(sin(yaw), 0, cos(yaw))
@@ -399,7 +400,9 @@ func _working(id: String, title: String, at: Vector3, yaw: float, controls: Stri
 	_quad(holder, Vector2(w, w / c.aspect), Vector3(0, 0, 0.006), c.mat)
 	c.screen = Transform3D(rig.basis, rig.position) * at_face
 	c.screen_w = w
-	_film(c)
+	var tile: String = TILES.get(id, "")
+	var bought: bool = tile == "" or room8.main.have.ready(tile)
+	if bought: _film(c)   # (out of order: no attract mode - its marquee's art, dim)
 	if id == "polybius": dressing.polybius(c.at, c.front(), c.screen.origin, c.size)
 	else: dressing.screen_glow(c.screen.origin, c.screen.basis.z, {"akka": Color(0.5, 0.45, 1.0), "irobot": Color(1.0, 0.55, 0.85), "pong": Color(0.35, 0.75, 1.0)}[id], 0.55, 80 + cabs.size())
 	if controls == "trackball" and md.has("inner"):   # (Akka Arrh's: on its cabinet's panel, in its own units)
@@ -411,6 +414,7 @@ func _working(id: String, title: String, at: Vector3, yaw: float, controls: Stri
 		c.exhibit = c.haunt.vr.exhibit
 		c.note = c.haunt.vr.note
 		cabs.append(c)
+		if not bought: _close_off(c, tile)
 		return
 	c.exhibit = Exhibit.new(id + "_arcade", port, ud.path_join("arcade_" + id))
 	c.exhibit.asleep = true
@@ -422,6 +426,22 @@ func _working(id: String, title: String, at: Vector3, yaw: float, controls: Stri
 	elif not FileAccess.file_exists(dir.path_join(_exe(c))):
 		c.note = "no copy of the game: python -I tools/vrexhibit/prepare.py " + {"akka": "akka_arrh", "irobot": "i_robot", "polybius": "polybius"}[id]
 	cabs.append(c)
+	if not bought: _close_off(c, tile)
+
+
+# The cabinets' games as the launcher's tiles (have.gd); Plazma Pong's is ours (Defender 2000's, shipped).
+const TILES := {"akka": "akka_arrh", "irobot": "i_robot", "polybius": "polybius"}
+
+
+# Not on this PC: never started (its note), brass posts round its front and the out of order sign before them.
+func _close_off(c: Cab, tile: String) -> void:
+	c.note = "out of order"
+	var f := c.front()
+	var side := Vector3(f.z, 0, -f.x)
+	var d := c.size.z / 2.0 + 0.55
+	var posts := [c.at + f * (d - 0.5) - side * 0.62, c.at + f * d - side * 0.62, c.at + f * d + side * 0.62, c.at + f * (d - 0.5) + side * 0.62]
+	c.closed = load("res://out_of_order.gd").make(self, posts, c.at + f * (d + 0.4), c.yaw, tile, [tile], c.title, false, ROOM_LAYER, 0.5, 0.95)
+	room8.main.closed.append(c.closed)
 
 
 # THE ATTRACT FILMS (owner 2026-12-17: "Let's also make a video for them to play as an attract mode so it's lively
@@ -696,7 +716,8 @@ func prompt(p: Vector3) -> String:
 		return played.title + ("" if played.exhibit.taken > 0 else ": starting...") + "\n{L3} Step back"
 	var c := _at(p, REACH)
 	if c == null: return ""
-	if c.note != "": return c.title + "      " + c.note
+	if c.closed != null: return c.title + ": out of order"   # (its sign, looked at, says what to do)
+	if c.note != "": return c.title + "\n" + c.note
 	return c.title + "\n{A} Play"
 
 

@@ -84,6 +84,7 @@ func setup(main_: Node, home_: Node, root: String, ud: String, port: int, at: Ve
 	exhibit = Exhibit.new("txk", port, ud.path_join("vita_txk"))
 	exhibit.program = "tempest/txk.exe"
 	exhibit.asleep = true   # (an exhibit is made awake: TxK starts only when the Vita is first picked up - wake())
+	exhibit.absent = not main.have.ready("txk", "vita")   # (TxK's Vita files not brought: out of order - have.gd)
 	add_child(hold)
 	var path := root.path_join("Museum/models/ps_vita.glb")
 	if FileAccess.file_exists(path):
@@ -140,6 +141,10 @@ func _aimed(p: Vector3) -> bool:
 # A on its table: picked up (carried from now on), and TxK starts.
 func use(p: Vector3, _yaw: float, _pitch: float) -> bool:
 	if not _aimed(p): return false
+	if exhibit.absent:   # (TxK's Vita files not brought - have.gd: out of order; A, the Game Files folder)
+		main.have.open_files()
+		main._say("TxK: add your copy to the Game Files folder", 3.0)
+		return true
 	main.inventory.carry(self)
 	_take(true)
 	return true
@@ -234,6 +239,8 @@ func update(delta: float, pad: Array, hz: float) -> void:
 	if held:
 		var what := "TxK on the PlayStation Vita" if showing else "TxK is starting..."
 		prompt = what + "\n{R3} %s\n{L3} In your pocket" % VIEWS[(view + 1) % VIEWS.size()]
+	elif _aimed(main.player_pos) and exhibit.absent:
+		prompt = "TxK on the PlayStation Vita: out of order\n{A} Open the Game Files folder\nAdd your copy there"
 	elif _aimed(main.player_pos):
 		prompt = "TxK on the PlayStation Vita\n{A} Pick it up"
 

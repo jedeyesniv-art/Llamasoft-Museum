@@ -853,30 +853,16 @@ var games_left_out := 0
 var _block_mat: StandardMaterial3D
 
 
-# The tiles that can be played here: id -> true. Empty: nobody to ask (everything is shown).
+# The tiles that can be played here: id -> true. Empty: nobody to ask (everything is shown). (main.have: the launcher
+# asked once for the whole museum - have.gd)
 func _owned() -> Dictionary:
 	var out := {}
-	var exe := ""
-	for e in ["build/llamasoft.exe", "llamasoft.exe"]:
-		if FileAccess.file_exists(root.path_join(e)):
-			exe = root.path_join(e)
-			break
-	if exe == "": return out
-	var ud := str(main.userdata)
-	if ud == "" or ud.is_relative_path(): ud = OS.get_user_data_dir()   # (never beside the scripts)
-	var file: String = ud.path_join("tiles.txt")
-	if FileAccess.file_exists(file): DirAccess.remove_absolute(file)
-	OS.execute(exe, PackedStringArray(["--list-tiles=" + file]))
-	var f := FileAccess.open(file, FileAccess.READ)
-	if f == null: return out
+	var have = main.have
+	if have == null or not have.asked: return out
 	var n := 0
-	while not f.eof_reached():
-		var cols := f.get_line().split("\t")
-		if cols.size() < 2 or cols[0] == "": continue
-		var status := cols[4].strip_edges() if cols.size() > 4 else ""
-		# (ready, or only our helper to set up: the visitor has the game)
-		if status == "" or status.begins_with("helper missing") or status.begins_with("setup needed"):
-			if not main.tries.has("fewgames") or n % 3 == 0: out[cols[0]] = true
+	for id in have.tiles:
+		if have.ready(id):
+			if not main.tries.has("fewgames") or n % 3 == 0: out[id] = true
 		n += 1
 	out["?"] = true   # (asked: an empty answer means none, not "nobody to ask")
 	return out

@@ -2881,6 +2881,21 @@ Explorer pop up over the museum")
   omni(), spot(); model() / prop() (Museum\models, Poly Haven's under ph\); meshes(); cushion() (a pillow);
   picture() (one of Museum\'s own pictures), decal() (a picture laid over the surfaces under it - give those surfaces
   a layer of their own as its mask), tube() / tube_into() (a round tube along a path: neon, cables) - 2026-12-19.
+- OUT OF ORDER (owner 2026-12-20: "a stock replacement asset - like in a museum a red rope attached to small
+  decorative pillars and a sign in front saying Out of Order"): a game the visitor hasn't bought (Steam) or brought
+  (Game Files) - have.gd asks the launcher (llamasoft.exe --list-tiles: a tile's status) once, at the start; ready(tile
+  [, edition]). Where nothing at a spot can play: out_of_order.gd make() - brass posts, a velvet rope, the sign
+  (tools/museum/plaques.py SIGNS -> Museum\art\plaques\ooo_<name>.png: the key art's band; Steam: "Give Jeff money,
+  buy this game on Steam now!"; Game Files: what to bring) - looked at from near: {A} its Steam page (steam:// if
+  Steam is installed, else the web page) or the Game Files folder (made if missing). Where some still play: the
+  picker greys the missing one and A on it opens its page (the TV's, the holodeck's rows - holo_panel "buy" rows -, a
+  lightsynth panel's tab). Exhibit.absent: never woken.
+  Places: the Tempest Zone's stations (t3k, t4k: rope), the Jaguar (t2k jaguar edition: its cartridges still play),
+  the TV in Space Giraffe's room (sg + grrev: rope only when both are missing), Goat Up VR (gr2018: an arc of posts
+  round the tower), the arcade (akka_arrh, i_robot, polybius: a rope each, no attract film), the holodeck (gr2018,
+  moose_life; vlm, vlm2, neon greyed), the tunnel (vlm2 missing: the VLM on the walls; both: plain dim walls -
+  tunnel_wall.gdshader plain - and a sign at the mouth, no rope), the Vita (txk vita edition: its prompt), Neon's
+  cloud (neon). Tests: --x=without_<tile> / without_steam / without_byo / without_all, atclosedN / atclosed_<name>.
 - THE FILES (git-ignored, under Museum\): materials\ by `python -I tools/museum/get_materials.py` (36 CC0 sets from
   ambientCG and Poly Haven; --sheet F = a contact sheet); models\ph\ by `python -I tools/museum/get_models.py [id]`
   (Poly Haven glTF); cloth by Blender: tools/museum/cloth.py (a sheet dropped over boxes or a model, --pin edges,
