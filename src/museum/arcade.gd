@@ -787,6 +787,7 @@ func film_tick(n: int) -> void:
 		DirAccess.make_dir_recursive_absolute(film_dir)
 		for f in DirAccess.get_files_at(film_dir): DirAccess.remove_absolute(film_dir.path_join(f))
 	if film_t0 == 0.0: main.player_pos = c.at + c.front() * 1.3 + Vector3(0, room8.lv, 0)   # (held there: the warp puts the visitor at the door)
+	if film_slot >= 0: played = c   # (only the one played runs since 2026-12-18: filmed, it is played - nobody's pad on it)
 	if film_slot < 0 or c.exhibit.asleep or c.exhibit.taken == 0: return
 	var now := Time.get_unix_time_from_system()
 	var win: Array = [0.0, 150.0] if main.tries.has("arcprobe") else FILM_WINDOW[c.id]

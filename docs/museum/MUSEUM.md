@@ -2364,6 +2364,11 @@ Explorer pop up over the museum")
     below, as Defender 2000 draws it) on the Pong model's glass (measured from the glass mesh: it leans 12 degrees
     face-down). Its film: film_arcade.py pong (22 s on, 40 s; 480 x 360). The loose dust sheet moved east: Pong in
     sight from the doorway and the room. Seen: Plazma Pong played on it; its film from the room.
+    2026-12-20 (owner: "this doesn't render the ball in play"): the core never drew a scaled object of HEIGHT 0 - the
+    ball - and cut every scaled object's last row (the score digits' bottom bars); fixed in d2k's core (docs/atari/
+    D2K.md "Scaled objects draw HEIGHT + 1 rows"). Its film made again (the ball in it). film_arcade.py had stopped
+    working when only the played cabinet came to run (2026-12-18): --x=arcfilmN now plays the filmed cabinet (nobody's
+    pad on it); and a failed film closed only Godot's console exe, leaving the museum open - the tree is closed now.
   - Untried with the pad: the four games played; their sound levels; the films' sound in the room; Plazma Pong's
     controls.
   - Tests: --x=warp24,arcadeN (N 0 Akka Arrh, 1 I, Robot, 2 Polybius, 3 Plazma Pong: played from frame 60), arclookN (0 to Akka / I,

@@ -774,11 +774,18 @@ void OPProcessList(int halfline, bool render)
                uint16_t ypos = (p0 >> 3) & 0x7FF;
                uint32_t height = (p0 & 0xFFC000) >> 14;
                uint32_t oldOPP = op_pointer - 8;
+               /* Llamasoft (2026-12-20): a scaled bitmap draws HEIGHT + 1 source rows - the row it is on when
+                * HEIGHT reaches 0 is drawn too, and the object ends when the remainder runs out there (developers'
+                * reports: "HEIGHT should be the bitmap height - 1"; Defender 2000 builds every scaled sprite so:
+                * an 8-row paddle HEIGHT 7, Plazma Pong's 1-row ball HEIGHT 0). The stock test (height > 0) lost
+                * each one's last row and the ball altogether. Ended, the object's YPOS is written as 2047 (its
+                * HEIGHT / DATA / REMAINDER are spent already; the game rebuilds the list each frame). */
                if (!inhibit)	// For OP testing only!
-                  if (halfline >= ypos && height > 0)
+                  if (halfline >= ypos)
                   {
                      uint16_t remainder;
                      uint8_t vscale;
+                     int ended = 0;
                      uint64_t p2;
                      uint64_t p1 = OPLoadPhrase(op_pointer);
                      op_pointer += 8;
@@ -818,21 +825,27 @@ void OPProcessList(int halfline, bool render)
 
                         while (remainder < 0x20)
                         {
+                           if (height == 0)   // (the last row done: the object ends)
+                           {
+                              ended = 1;
+                              break;
+                           }
+
                            remainder += vscale;
-
-                           if (height)
-                              height--;
-
+                           height--;
                            data += dwidth;
                         }
 
                         p0 &= ~0xFFFFF80000FFC000LL;	// Mask out old data...
                         p0 |= (uint64_t)height << 14;
                         p0 |= data << 40;
+                        if (ended)
+                           p0 |= 0x7FFull << 3;   // YPOS 2047: never reached
                         OPStorePhrase(oldOPP, p0);
                      }
 
-                     remainder -= 0x20;					// 1.0f in [3.5] fixed point format
+                     if (!ended)
+                        remainder -= 0x20;				// 1.0f in [3.5] fixed point format
 
                      p2 &= ~0x0000000000FF0000LL;
                      p2 |= (uint64_t)remainder << 16;

@@ -69,7 +69,7 @@ struct Sprite {
   std::vector<uint8_t> opaque;   // w * h
   std::vector<uint8_t> idx;      // w * h colour indices (depth <= 8), only filled for the art dump
   int hs = 0, vs = 0;            // scaled objects: HSCALE, VSCALE (3.5: drawn pixels per source pixel)
-  int skip = 0, src_w = 0, src_h = 0, pitch = 1, index = 0;   // the source: first pixel, pixels a row, rows (HEIGHT)
+  int skip = 0, src_w = 0, src_h = 0, pitch = 1, index = 0;   // the source: 1st pixel, pixels a row, rows
   // GPU only: columns left of the first drawn one that the game clipped off this update but showed the update
   // before (a tile scrolling out at the left edge); drawn while the motion is between the two.
   int lead = 0;
@@ -184,7 +184,9 @@ void OnOp(uint32_t addr, uint64_t p0, int halfline) {
   const int type = int(p0 & 7);
   if (type > 1) return;   // branch / GPU / stop objects: not drawn
   const int ypos = int((p0 >> 3) & 0x7FF), height = int((p0 >> 14) & 0x3FF);
-  if (halfline < ypos || height == 0) return;   // (the OP's own test)
+  // (the OP's own test: an unscaled bitmap while HEIGHT > 0; a scaled one draws HEIGHT + 1 rows and, ended, has its
+  // YPOS set to 2047 - third_party/virtualjaguar op.c)
+  if (halfline < ypos || (type == 0 && height == 0)) return;
   const uint8_t* m = jagMemSpace + (addr & 0xFFFFF8);
   const uint64_t p1 = Be64(m + 8), p2 = Be64(m + 16);
   const uint32_t data = uint32_t(p0 >> 43) << 3;
@@ -235,7 +237,8 @@ void OnOp(uint32_t addr, uint64_t p0, int halfline) {
     sp.data = data;
     sp.dwidth = uint32_t((p1 >> 18) & 0x3FF);
     if (type == 1) sp.hs = int(p2 & 0xFF), sp.vs = int((p2 >> 8) & 0xFF);
-    sp.skip = skip, sp.src_w = src_w, sp.src_h = height, sp.pitch = pitch ? pitch : 1, sp.index = index;
+    sp.skip = skip, sp.src_w = src_w, sp.src_h = type == 1 ? height + 1 : height;
+    sp.pitch = pitch ? pitch : 1, sp.index = index;
     if ((addr & 0xFFFFFF) < 0x200000) {
       const SlotTag& st = g_slot_at[(addr & 0xFFFFFF) >> 3];
       if (st.slot >= 0) sp.slot = st.slot, sp.slot_type = st.type, sp.slot_x = st.x, sp.slot_y = st.y;
@@ -2248,7 +2251,11 @@ struct Gpu {
   std::vector<std::pair<AtlasRect, AtlasRect>> rmw_at;   // per RMW delta: pos, neg
   std::vector<RmwDelta> deltas;
   std::string filter;
-  struct Src { SDL_Texture* tex = nullptr; float u0 = 0, v0 = 0, du = 0, dv = 0; };
+  struct Src {
+    SDL_Texture* tex = nullptr;
+    float u0 = 0, v0 = 0, du = 0, dv = 0;
+    int rows = 1 << 30;   // drawn rows the texture covers (high-res art: the rest from the atlas - see HiFor)
+  };
   std::vector<Src> hi, hi_ghost;   // per sprite / ghost: its high-res art (tex null = none)
 } g_gpu;
 
@@ -2354,9 +2361,13 @@ Gpu::Src HiFor(const Sprite& sp, uint16_t vmode) {
     if (sw <= 0 || sh <= 0) return {};
     for (int pi : it->second) {
       const HiPic& p = g_hi.pics[size_t(pi)];
-      if (row < p.row || row + sh > p.row + p.h || col < p.col || col + sw > p.col + p.w) continue;
+      // (art cut before the core drew a scaled object's last source row - op.c: HEIGHT + 1 rows - lacks that row:
+      // matched on the rows it has, the drawn rows past them from the atlas)
+      const int64_t has = p.row + p.h - row;
+      if (row < p.row || has < std::min(sh, sp.src_h - 1) || col < p.col || col + sw > p.col + p.w) continue;
+      const int shown = int(std::min<int64_t>(sh, has));
       int bad = 0, n = 0;
-      for (int j = 0; j < sh && bad * 100 <= n + 100; j += 3)
+      for (int j = 0; j < shown && bad * 100 <= n + 100; j += 3)
         for (int k = 0; k < sw; k += 3) {
           bool zero = false;
           const uint16_t v = Pixel(sp.data + uint32_t(j) * sp.dwidth * 8u, sp.skip + k, bpp, sp.pitch, sp.index, &zero);
@@ -2365,7 +2376,9 @@ Gpu::Src HiFor(const Sprite& sp, uint16_t vmode) {
           bad += want != p.src[size_t(row - p.row + j) * p.w + size_t(col - p.col + k)];
         }
       if (bad * 100 > n) continue;
-      return {p.tex, float(col - p.col) / float(p.w), float(row - p.row) / float(p.h), sx / float(p.w), sy / float(p.h)};
+      Gpu::Src s{p.tex, float(col - p.col) / float(p.w), float(row - p.row) / float(p.h), sx / float(p.w), sy / float(p.h)};
+      if (shown < sh) s.rows = int(float(shown) / sy + 1e-3f);   // (drawn rows wholly inside the picture)
+      return s;
     }
     return {};
   }
@@ -2641,13 +2654,25 @@ void Draw(SDL_Renderer* ren, const SDL_FRect& dst, const SDL_FRect& view_in, flo
   };
   using Src = Gpu::Src;
   auto atlas = [&](AtlasRect r) { return Src{g_gpu.tex, float(r.x) * inv, float(r.y) * inv, inv, inv}; };
-  // A sprite's rows (in runs of consecutive rows) from its pixels in a texture, shifted by (ox, oy) line-buffer pixels.
-  auto draw_rows = [&](const Sprite& sp, Src r, float ox, float oy, float ow = 0) {   // ow: the far edge's extra shift
-    use(r.tex);
+  // A sprite's runs of consecutive rows, each with the texture it comes from: r for its first r.rows rows, lo (its
+  // pixels in the atlas) for the rest - a scaled object's last source row, which high-res art cut before the core drew
+  // it (op.c: HEIGHT + 1 rows) lacks.
+  auto runs = [&](const Sprite& sp, const Src& r, const Src* lo, auto&& fn) {
     int j0 = 0;
     while (j0 < sp.h) {
+      const bool own = !lo || j0 < r.rows;
+      const int end = own && lo ? std::min(sp.h, r.rows) : sp.h;
       int j1 = j0 + 1;
-      while (j1 < sp.h && sp.row_y[j1] == sp.row_y[j1 - 1] + 1) ++j1;
+      while (j1 < end && sp.row_y[j1] == sp.row_y[j1 - 1] + 1) ++j1;
+      fn(j0, j1, own ? r : *lo);
+      j0 = j1;
+    }
+  };
+  // A sprite's rows (in runs of consecutive rows) from its pixels in a texture, shifted by (ox, oy) line-buffer pixels.
+  auto draw_rows = [&](const Sprite& sp, Src src, float ox, float oy, float ow = 0,   // ow: the far edge's extra shift
+                       const Src* lo = nullptr) {
+    runs(sp, src, lo, [&](int j0, int j1, const Src& r) {
+      use(r.tex);
       const float y0 = wy(float(sp.row_y[j0]) + oy), y1 = wy(float(sp.row_y[j1 - 1] + 1) + oy);
       float x0, x1, u0 = r.u0, u1 = r.u0 + float(sp.lead + sp.w + sp.tail) * r.du;
       if (sp.flags & 1) {   // reflected: pixel o at x - o
@@ -2659,8 +2684,7 @@ void Draw(SDL_Renderer* ren, const SDL_FRect& dst, const SDL_FRect& view_in, flo
         x1 = wx(float(sp.x + sp.w + sp.tail) + ox + ow);
       }
       quad(x0, y0, x1, y1, u0, r.v0 + float(j0) * r.dv, u1, r.v0 + float(j1) * r.dv, white);
-      j0 = j1;
-    }
+    });
   };
   // Wide screens: a parallax layer is a row of strips (side by side, same row / height / depth) and the game's record
   // has a fixed number of them, which can end short of a wide window's edge. Its end strips carry on in mirrored
@@ -2702,26 +2726,22 @@ void Draw(SDL_Renderer* ren, const SDL_FRect& dst, const SDL_FRect& view_in, flo
     }
   }
   // Mirrored copies of sprite i's drawn pixels from its end towards the view's edge.
-  auto draw_pads = [&](size_t i, const Sprite& sp, Src r, float ox, float oy) {
+  auto draw_pads = [&](size_t i, const Sprite& sp, Src src, float ox, float oy, const Src* lo = nullptr) {
     if (i >= pad_side.size() || !pad_side[i]) return;
-    use(r.tex);
     const bool refl = sp.flags & 1;
     const float l = float(refl ? sp.x - sp.w + 1 : sp.x) + ox, w = float(sp.w);
-    const float u_a = r.u0 + float(refl ? 0 : sp.lead) * r.du, u_b = u_a + float(sp.w) * r.du;
     for (int k = 1; k < 8; ++k) {
       const bool left = pad_side[i] & 1;
       const float x0 = left ? l - float(k) * w : l + float(k) * w;
       if (left ? x0 + w <= view_l : x0 >= view_r) break;
       // Screen column c of the sprite shows atlas column c (unreflected) or w-1-c (reflected); odd copies mirror it.
       const bool flip = refl != (k % 2 == 1);
-      int j0 = 0;
-      while (j0 < sp.h) {
-        int j1 = j0 + 1;
-        while (j1 < sp.h && sp.row_y[j1] == sp.row_y[j1 - 1] + 1) ++j1;
+      runs(sp, src, lo, [&](int j0, int j1, const Src& r) {
+        use(r.tex);
+        const float u_a = r.u0 + float(refl ? 0 : sp.lead) * r.du, u_b = u_a + float(sp.w) * r.du;
         quad(wx(x0), wy(float(sp.row_y[j0]) + oy), wx(x0 + w), wy(float(sp.row_y[j1 - 1] + 1) + oy), flip ? u_b : u_a,
              r.v0 + float(j0) * r.dv, flip ? u_a : u_b, r.v0 + float(j1) * r.dv, white);
-        j0 = j1;
-      }
+      });
     }
   };
   size_t next_rmw = 0;
@@ -2730,9 +2750,12 @@ void Draw(SDL_Renderer* ren, const SDL_FRect& dst, const SDL_FRect& view_in, flo
     if (a < 1.f)
       for (size_t gi = 0; gi < g_ghosts.size() && gi < g_gpu.ghost_at.size(); ++gi)
         if (g_ghosts[gi].before == i)
+        {
+          const Src lo = atlas(g_gpu.ghost_at[gi]);
           draw_rows(g_prev_scene.sprites[g_ghosts[gi].prev],
-                    gi < g_gpu.hi_ghost.size() && g_gpu.hi_ghost[gi].tex ? g_gpu.hi_ghost[gi] : atlas(g_gpu.ghost_at[gi]),
-                    a * g_ghosts[gi].dx, a * g_ghosts[gi].dy);
+                    gi < g_gpu.hi_ghost.size() && g_gpu.hi_ghost[gi].tex ? g_gpu.hi_ghost[gi] : lo,
+                    a * g_ghosts[gi].dx, a * g_ghosts[gi].dy, 0, &lo);
+        }
     float ox = 0, oy = 0, ow = 0;
     if (i < g_motion.size() && g_motion[i].matched) {
       ox = -(1.f - a) * g_motion[i].dx;
@@ -2889,9 +2912,10 @@ void Draw(SDL_Renderer* ren, const SDL_FRect& dst, const SDL_FRect& view_in, flo
       }
       continue;
     }
-    const Src src = i < g_gpu.hi.size() && g_gpu.hi[i].tex ? g_gpu.hi[i] : atlas(g_gpu.at[i]);
-    draw_rows(sp, src, ox, oy, ow);
-    draw_pads(i, sp, src, ox, oy);
+    const Src lo = atlas(g_gpu.at[i]);
+    const Src src = i < g_gpu.hi.size() && g_gpu.hi[i].tex ? g_gpu.hi[i] : lo;
+    draw_rows(sp, src, ox, oy, ow, &lo);
+    draw_pads(i, sp, src, ox, oy, &lo);
   }
   flush();
   SDL_SetRenderClipRect(ren, nullptr);

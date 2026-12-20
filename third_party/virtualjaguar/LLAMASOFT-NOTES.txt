@@ -2,5 +2,7 @@ Virtual Jaguar (libretro/virtualjaguar-libretro, GPL-3, see LICENSE), vendored f
 Source: our local branch llamasoft-jaguar, commit eb83a9de (from libretro master 34696082, v3.11.0) - 9 patches:
 host port $DFFE00-$DFFEFF, line-A host traps, OP skip ranges, survey hooks (GPU go / blit / OP object read),
 GPU load / store hooks, a GPU/DSP late write-back fix, vjEepromFromSaveBuf.
+Here since (2026-12-20): src/tom/op.c - a scaled bitmap draws HEIGHT + 1 rows (Plazma Pong's ball, HEIGHT 0, was never
+drawn; docs/atari/D2K.md "Scaled objects draw HEIGHT + 1 rows").
 Trimmed to what the build needs: the website, docs, tests, CI files and the core's own app (app/ keeps cmake/
 only) were left out.

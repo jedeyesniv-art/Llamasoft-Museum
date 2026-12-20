@@ -411,3 +411,15 @@ Tooling pitfalls (cost time today)
   the bit kept set, and the pad driven by that word - B until the selector, DOWN to Plazma Pong, B, B through its play
   options until the type is 3 (about frame 900 from boot); the pad is the player's then. The bit reaches the EEPROM if
   the game saves: the museum's Pong cabinet has saves of its own (userdata arcade_pong). OVINE / BEEST not looked at.
+- SCALED OBJECTS DRAW HEIGHT + 1 ROWS (2026-12-20, owner: Plazma Pong showed no ball). The ball is a scaled bitmap
+  (data $0E39F0: one row of 4 white pixels, VSCALE $7F) with HEIGHT 0, and the core drew a scaled object only while
+  HEIGHT > 0 - so never; every other scaled object lost its last row (the score digits had no bottom bar: 0 looked like
+  a Pi; Plus's mountain tips; the title picture's row 231). The game builds them all as rows - 1 (paddle: 8 rows,
+  HEIGHT 7; digits 7, HEIGHT 6), as Jaguar developers report of the hardware ("HEIGHT should be the bitmap height -1").
+  Fixed in the core (third_party/virtualjaguar src/tom/op.c, scaled bitmap): the row it is on at HEIGHT 0 is drawn too,
+  the object ends when the remainder runs out there (its YPOS then written as 2047); OnOp follows (an unscaled object
+  still needs HEIGHT > 0; scaled src_h = HEIGHT + 1). The art pack's pictures were cut one row short for scaled
+  objects: HiFor matches them on the rows they have and the drawn rows past them come from the atlas (Src::rows).
+  Seen: --d2kcheck exact in Pong, 2000, Classic, Plus; old / new shots differ only by those rows (2000 drifts a
+  little later on: the extra lines change the OP's bus time); the title keeps its high-res art (exhibit_try.py
+  pictures). Tempest2k's copy of the core (T2K) has the old test: the fix belongs there too, by hand.

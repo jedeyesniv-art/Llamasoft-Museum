@@ -45,7 +45,9 @@ def record(gid, n, exe, frames, raw):
     done = os.path.join(frames, 'done.txt')
     t0 = time.time()
     while time.time() - t0 < 400 and museum.poll() is None and not os.path.exists(done): time.sleep(0.5)
-    museum.kill()   # (the game goes when the museum's link does)
+    # (the console exe starts the museum as its child: the tree closed, or the museum stayed open when a film failed;
+    # the game goes when the museum's link does)
+    subprocess.run(['taskkill', '/F', '/T', '/PID', str(museum.pid)], capture_output=True)
     museum.wait()
     try:
         audio.wait(timeout=60)
