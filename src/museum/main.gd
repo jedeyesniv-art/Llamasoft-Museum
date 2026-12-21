@@ -30,6 +30,7 @@
 #   nolamps / noshadow / nowalllamps / noscreenlamps / nohalllamps / noaccentspots / nowashes / lightcount (what lights cost)
 extends Node3D
 const Paths := preload("res://paths.gd")
+const Starter := preload("res://starter.gd")
 
 # (loaded by path: the project runs without Godot's editor ever having indexed it)
 const Look := preload("res://look.gd")
@@ -380,6 +381,9 @@ func _ready() -> void:
 	# THE SMALL FILMS (paths.gd): before any film is made - after the command line (a Deck has no --x; set inside the
 	# --x= parsing it never was there, 2026-12-21: the hall and the Zone on full films; bigfilms: tests)
 	Paths.small_films = (MuseumMenu.on_deck(tries) or tries.has("smallfilms")) and not tries.has("bigfilms")
+	# THE STARTER (starter.gd): opened now, while the museum is small - every program after this is started by it,
+	# not by a fork of the whole museum (--x=nostarter: as before)
+	if not tries.has("nostarter"): Starter.begin()
 	hands_off = quit_after > 0 or shot_file != ""
 	if tries.has("novsync"): DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)   # (tests: a frame's true cost)
 	for x in tries:   # (tests: --x=win1280x800 - a window that size, whatever the screen: the Steam Deck's view)
@@ -4025,6 +4029,11 @@ func _screens_text() -> String:
 
 func _exit_tree() -> void:
 	if perf != null: perf.close(Time.get_ticks_msec() / 1000.0)
+	_exit_rest()
+	Starter.finish()   # (last: the rooms' programs let go first)
+
+
+func _exit_rest() -> void:
 	for s in screens: s.close()
 	if lab != null: lab.exhibit.close()
 	if room2 != null: room2.close()

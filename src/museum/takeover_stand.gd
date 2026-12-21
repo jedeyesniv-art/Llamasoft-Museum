@@ -21,6 +21,7 @@
 #   stick/LX/LY (held; SDL's: down positive)   shot/NAME   eye/NAME (the game's own picture saved)
 extends Node3D
 const Paths := preload("res://paths.gd")
+const Starter := preload("res://starter.gd")   # (the museum's programs started by it)
 
 const Exhibit := preload("res://exhibit.gd")
 const INVERT_LOOK := true
@@ -260,8 +261,8 @@ func _start(b: Booth) -> void:
 		else:
 			if FileAccess.get_md5(helper) != FileAccess.get_md5(dir.path_join("d3d9.dll")):
 				DirAccess.copy_absolute(helper, dir.path_join("d3d9.dll"))
-			OS.set_environment("MRVR_EXHIBIT", str(b.port))
-			OS.set_environment("MRVR_VIEW", "%d,%d" % [pic_size.x, pic_size.y])
+			Starter.setenv("MRVR_EXHIBIT", str(b.port))
+			Starter.setenv("MRVR_VIEW", "%d,%d" % [pic_size.x, pic_size.y])
 	else:
 		var SteamGames := load("res://steam_games.gd")   # (its Steam folder, our stand-in beside it - no copies)
 		dir = SteamGames.dir_of("polybius")
@@ -271,17 +272,17 @@ func _start(b: Booth) -> void:
 		else: b.note = SteamGames.ready_game("polybius", dir, root)
 		if b.note == "":
 			var env: Dictionary = SteamGames.env("polybius", root, userdata)
-			for k in env: OS.set_environment(k, env[k])
-			OS.set_environment("BLC_VR_EXHIBIT", str(b.port))
-			OS.set_environment("BLC_VR_VIEW", "%d,%d,%.3f" % [pic_size.x, pic_size.y, cam.fov])
-			OS.set_environment("BLC_VR_LOG", userdata.path_join("vrexhibit_polybius.log").replace("/", "\\"))
-			OS.set_environment("BLC_VR_HIDE", "1")
-			OS.set_environment("BLC_VR_FLAT", "0" if really_vr else "1")
+			for k in env: Starter.setenv(k, env[k])
+			Starter.setenv("BLC_VR_EXHIBIT", str(b.port))
+			Starter.setenv("BLC_VR_VIEW", "%d,%d,%.3f" % [pic_size.x, pic_size.y, cam.fov])
+			Starter.setenv("BLC_VR_LOG", userdata.path_join("vrexhibit_polybius.log").replace("/", "\\"))
+			Starter.setenv("BLC_VR_HIDE", "1")
+			Starter.setenv("BLC_VR_FLAT", "0" if really_vr else "1")
 	if b.note != "": return
 	dir = dir.replace("/", "\\")
 	var a := PackedStringArray(["/c", "start", "The museum", "/d", dir, dir.path_join(exe)])
 	a.append_array(args)
-	OS.create_process("cmd.exe", a)
+	Starter.spawn("cmd.exe", a)
 	b.exhibit = Exhibit.new(b.id, b.port, userdata)
 	b.running = true
 	b.idle = 0.0

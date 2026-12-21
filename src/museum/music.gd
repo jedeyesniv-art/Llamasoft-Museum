@@ -1,5 +1,6 @@
 extends Node
 const Paths := preload("res://paths.gd")
+const Starter := preload("res://starter.gd")   # (the museum's programs started by it)
 const SteamGames := preload("res://steam_games.gd")
 # THE MUSIC BOX, the museum's side (owner 2026-12-19: "a music picker ... pick tracks from any game we have access to
 # with music in the collection ... pull music from the games live rather than dumping ahead of time and access them
@@ -47,7 +48,7 @@ func setup(root: String, userdata: String) -> void:
 	DirAccess.make_dir_recursive_absolute(_cache)
 	for f in DirAccess.get_files_at(_cache): DirAccess.remove_absolute(_cache.path_join(f))   # (a run that ended badly)
 	_list_task = WorkerThreadPool.add_task(func() -> void:
-		OS.execute(exe, PackedStringArray(["--list", "--root=" + _root.replace("/", "\\")]) + _steam_args(), _list_out))
+		Starter.run(exe, PackedStringArray(["--list", "--root=" + _root.replace("/", "\\")]) + _steam_args(), _list_out))
 
 
 func _process(_delta: float) -> void:
@@ -84,8 +85,8 @@ func fetch(id: String, n: int) -> String:
 	_lock.unlock()
 	if not have:
 		var out := []
-		var code := OS.execute(exe, PackedStringArray(["--album=" + id, "--track=%d" % n, "--out=" + path.replace("/", "\\"),
-			"--root=" + _root.replace("/", "\\")]) + _steam_args(), out, true)
+		var code := Starter.run(exe, PackedStringArray(["--album=" + id, "--track=%d" % n, "--out=" + path.replace("/", "\\"),
+			"--root=" + _root.replace("/", "\\")]) + _steam_args(), out)
 		if code != 0 or not FileAccess.file_exists(path):
 			push_warning("music box: %s %d: %s" % [id, n, "".join(out).strip_edges()])
 			return ""

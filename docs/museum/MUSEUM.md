@@ -3206,6 +3206,17 @@ Explorer pop up over the museum")
     had the audio still running": the helper's ExitProcess (every DLL's ending first) hung under Wine -
     TerminateProcess now (MuseumEnd), and a watch: the museum's window gone, the game ends. Here: 1280 x 800, 459
     pictures by frame 1200 (394), ended at the double L3 (holoquit) and at the museum's quit within a second.
+  THE STARTER (owner 2026-12-21: "now fix the hitch at each game start"): the start on a worker didn't help because
+  under Proton Wine starts a program by fork()ing the caller (twice) before exec - a copy of the whole museum's page
+  table (2 GB and more), every thread of it held while it is made. build\starter.exe (src/starter, cmake/
+  starter.cmake; the museum edition's top folder) is opened first thing in main.gd _ready, while the museum is small,
+  and starts everything after: starter.gd - start (a worker's: the pid back), spawn (no wait: the cmd /c start of the
+  VR and Steam stand-ins), run (OS.execute's place: tasklist, the music box), open (steam:// links), setenv (in place
+  of OS.set_environment - the starter's own environment is what its programs inherit), running / end (it says "gone"
+  itself, so the reaper never waits on it). Its children get NUL for their standard handles, never its pipe. No
+  starter, or it went: Godot's own, as before (--x=nostarter for tests). museum.log: "started by the starter in N ms".
+  Left: the music box's --listen (a pipe, the Zone's "music" look) is still the museum's own start; and the way in's
+  first-time state, have.gd's tile list, the Steam path query - at the museum's start, still small.
   THE SECOND ROOM'S FLOOR (owner 2026-12-21: "grainier and less detailed"): the packed textures. A normal map is
   BC5 there - red and green alone - and old_stone.gdshader read its blue as it was: now made from the other two, as
   Godot's own materials do. Roughness, AO and height (one channel each) were DXT1, its 4-colour blocks the grain:

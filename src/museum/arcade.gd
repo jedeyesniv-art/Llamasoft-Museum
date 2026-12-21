@@ -40,6 +40,7 @@
 # its green on the nook's walls is.
 extends Node3D
 const Paths := preload("res://paths.gd")
+const Starter := preload("res://starter.gd")   # (the museum's programs started by it)
 
 const Exhibit := preload("res://exhibit.gd")
 const Haunt := preload("res://haunt.gd")
@@ -659,7 +660,7 @@ func _start(c: Cab) -> void:
 	if c.note != "": return
 	if c.id == "pong":   # (Defender 2000 straight into Plazma Pong, its picture 4:3)
 		DirAccess.make_dir_recursive_absolute(c.exhibit.userdata)
-		OS.create_process(_dir(c).path_join("d2k.exe").replace("/", "\\"), PackedStringArray([
+		Starter.spawn(_dir(c).path_join("d2k.exe").replace("/", "\\"), PackedStringArray([
 				Paths.at(D2K_CART).replace("/", "\\"), "--winsize=1152x864", "--plazma-pong",
 				"--exhibit=%d" % c.exhibit.port, "--userdata=" + c.exhibit.userdata.replace("/", "\\")]))
 		return
@@ -670,16 +671,16 @@ func _start(c: Cab) -> void:
 		c.note = why
 		return
 	var env := SteamGames.env(TILES[c.id], root, c.exhibit.userdata)
-	for k in env: OS.set_environment(k, env[k])
-	OS.set_environment("BLC_VR_EXHIBIT", str(c.exhibit.port))
-	OS.set_environment("BLC_VR_FRONT", str(DisplayServer.window_get_native_handle(DisplayServer.WINDOW_HANDLE)))   # (the museum keeps the keyboard: src/exhibit_front.h)
-	OS.set_environment("BLC_VR_VIEW", "%d,%d,60" % [PIC.x, PIC.y])
-	OS.set_environment("BLC_VR_LOG", c.exhibit.userdata.path_join("vrexhibit.log").replace("/", "\\"))
-	OS.set_environment("BLC_VR_HIDE", "1")
-	OS.set_environment("BLC_VR_FLAT", "2")   # (the game's own size kept, its picture scaled: they draw at the screen's)
+	for k in env: Starter.setenv(k, env[k])
+	Starter.setenv("BLC_VR_EXHIBIT", str(c.exhibit.port))
+	Starter.setenv("BLC_VR_FRONT", str(DisplayServer.window_get_native_handle(DisplayServer.WINDOW_HANDLE)))   # (the museum keeps the keyboard: src/exhibit_front.h)
+	Starter.setenv("BLC_VR_VIEW", "%d,%d,60" % [PIC.x, PIC.y])
+	Starter.setenv("BLC_VR_LOG", c.exhibit.userdata.path_join("vrexhibit.log").replace("/", "\\"))
+	Starter.setenv("BLC_VR_HIDE", "1")
+	Starter.setenv("BLC_VR_FLAT", "2")   # (the game's own size kept, its picture scaled: they draw at the screen's)
 	var a := PackedStringArray(["/c", "start", "The museum", "/d", dir, dir.path_join(_exe(c))])
 	if c.id == "polybius": a.append_array(PackedStringArray(["-mode", "1"]))
-	OS.create_process("cmd.exe", a)
+	Starter.spawn("cmd.exe", a)
 
 
 # ------------------------------------------------------------------------------------------------- the visitor

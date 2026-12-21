@@ -21,6 +21,7 @@
 # 400: 0 Rescue, 1 Gridrunner, 2 TxK, 3 Moose Life); a scripted run starts no game without it.
 extends Node3D
 const Paths := preload("res://paths.gd")
+const Starter := preload("res://starter.gd")   # (the museum's programs started by it)
 
 const Exhibit := preload("res://exhibit.gd")
 const VrGame := preload("res://vr_game.gd")
@@ -692,10 +693,10 @@ func _start_rescue() -> void:
 		DirAccess.copy_absolute(helper, dir.path_join("d3d9.dll"))
 	var size: Vector2 = main.get_viewport().get_visible_rect().size
 	var w: int = mini(1920, int(size.x))
-	OS.set_environment("MRVR_EXHIBIT", str(rescue.port))
-	OS.set_environment("MRVR_VIEW", "%d,%d" % [w, int(round(w * size.y / maxf(1.0, size.x) / 2.0)) * 2])
+	Starter.setenv("MRVR_EXHIBIT", str(rescue.port))
+	Starter.setenv("MRVR_VIEW", "%d,%d" % [w, int(round(w * size.y / maxf(1.0, size.x) / 2.0)) * 2])
 	dir = dir.replace("/", "\\")
-	OS.create_process("cmd.exe", PackedStringArray(["/c", "start", "The museum", "/d", dir, dir.path_join(exe)]))
+	Starter.spawn("cmd.exe", PackedStringArray(["/c", "start", "The museum", "/d", dir, dir.path_join(exe)]))
 
 
 # ------------------------------------------------------------------------------------------------- the visitor

@@ -24,6 +24,7 @@
 #                              paths.gd); museum\files\ = its own (Museum\ hard-linked: textures, models, films, less
 #                              the old VR copies) + the few res\ files it reads (its font, the iPad's face, disk labels)
 #   musicbox.exe               (museum edition) the games' own music for the museum's music picker
+#   starter.exe                (museum edition) starts the museum's programs for it (src/starter)
 #   vcruntime140.dll ...       Microsoft's Visual C++ runtime beside the programs built with it (touchHLE, Vita3K,
 #                              Tempest's sound library, Neon): a PC without the runtime installed runs them too
 #   art\ sounds\ steam_art\    covers + mosaic icons, the launcher's sounds, the Steam library art (tools\steam_art.py)
@@ -62,7 +63,7 @@ if (-not $SkipBuild) {
 $topFiles = @("retro8.exe", "llamatron.exe", "d2k.exe", "sgr.exe", "credits.txt", "gamefiles.tsv")
 $folders = @("cores", "system", "roms", "d2k_art", "grpp", "grrev", "ma", "introskip", "touchhle", "mrvr", "lightsynth",
              "tempest", "pcvm")
-if ($Edition -eq "museum") { $folders += @("vrexhibit", "museum"); $topFiles += @("musicbox.exe") }
+if ($Edition -eq "museum") { $folders += @("vrexhibit", "museum"); $topFiles += @("musicbox.exe", "starter.exe") }
 $needed = @("llamasoft.exe") + $topFiles + @("grpp\grpp_enhanced.exe", "touchhle\touchHLE.exe", "lightsynth\lightsynth.exe",
             "tempest\t2k_native.exe", "pcvm\ptc.dll", "roms\c64", "roms\vic20", "d2k_art\pack.txt")
 if ($Edition -eq "museum") { $needed += "museum\museum.exe" }
@@ -117,7 +118,7 @@ if (-not $Release -and (Test-Path $dist) -and -not (Test-Path $kept)) {
 # Only what this script makes is replaced: the folder itself and anything else in it stay - Game Files\, and the
 # owner's own (owner 2026-12-17: Syncthing's .stfolder was deleted with the folder; .stignore, .stversions ...).
 $made = @("LlamasoftMuseum.exe", "README.txt", "art", "sounds", "steam_art", "library", "licences", "games") + $topFiles +
-         $folders + @("museum", "vrexhibit", "musicbox.exe")   # (the museum's parts too: a Collection-only refresh takes them out)
+         $folders + @("museum", "vrexhibit", "musicbox.exe", "starter.exe")   # (the museum's parts too: a Collection-only refresh takes them out)
 $made = $made | Select-Object -Unique
 foreach ($m in $made) {
     $p = Join-Path $dist $m

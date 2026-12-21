@@ -1,0 +1,172 @@
+# THE STARTER (src/starter/starter.cpp - build\starter.exe): the museum's programs started by a small process instead
+# of by the museum. Under Proton Wine starts a program by fork()ing the caller first, and the museum (2 GB and more)
+# stood still for 50-110 ms at every game's start (owner 2026-12-21, the Steam Deck), worker thread or not. The
+# starter is opened at the museum's very beginning, while it is small; every later start is its fork.
+#
+#   begin()                 main.gd's _ready, before anything is loaded
+#   setenv(k, v)            in place of OS.set_environment for what a started program reads (it goes to the starter)
+#   start(exe, args) -> pid in place of OS.create_process, from a WORKER (it waits for the pid)
+#   spawn(exe, args)        the same, not waited for (the main thread's; no pid)
+#   running(pid) / end(pid) in place of OS.is_process_running / OS.kill for what it started (no waiting: it says
+#                           "gone" itself when a program ends)
+#   run(exe, args, out)     in place of OS.execute (output and errors read), from a WORKER
+#   open(target)            in place of OS.shell_open
+# No starter (not built, or it went): each falls back to Godot's own, as before. --x=nostarter: the same, for tests.
+extends RefCounted
+
+const Paths := preload("res://paths.gd")
+const US := "\u001f"
+const RS := "\u001e"
+
+static var on := false
+static var _io: FileAccess
+static var _pid := 0
+static var _reader: Thread
+static var _write := Mutex.new()
+static var _lock := Mutex.new()
+static var _next := 1
+static var _answers := {}        # id -> the answer's fields
+static var _waiting := {}        # id -> Semaphore
+static var _ours := {}           # pid -> true: started by it, not yet gone
+static var _ready_at := 0
+
+
+static func begin() -> void:
+	if on: return
+	var exe := Paths.at("build/starter.exe")
+	if not FileAccess.file_exists(exe):
+		print("starter: none (%s) - the museum starts its programs itself" % exe)
+		return
+	var t0 := Time.get_ticks_usec()
+	var p := OS.execute_with_pipe(exe.replace("/", "\\"), PackedStringArray(), true)
+	if p.is_empty():
+		push_warning("starter: couldn't start " + exe)
+		return
+	_io = p.stdio
+	_pid = int(p.pid)
+	on = true
+	_reader = Thread.new()
+	_reader.start(func() -> void: _read())
+	print("starter: started (pid %d, %.0f ms) - the museum's programs are started by it" % [_pid, (Time.get_ticks_usec() - t0) / 1000.0])
+
+
+# The museum's end: the starter ended (what it started goes on - each ends as its link goes), its reader done.
+static func finish() -> void:
+	if _pid > 0: OS.kill(_pid)
+	_pid = 0
+	if _reader != null and _reader.is_started(): _reader.wait_to_finish()
+	_reader = null
+	on = false
+
+
+static func _read() -> void:
+	while true:
+		var line := _io.get_line()
+		if line == "" and _io.get_error() != OK: break
+		var f := line.split(US)
+		match f[0]:
+			"pid", "fail", "out":
+				if f.size() < 2: continue
+				var id := int(f[1])
+				_lock.lock()
+				if f[0] == "pid" and f.size() >= 3: _ours[int(f[2])] = true
+				var s: Semaphore = _waiting.get(id)
+				if s != null: _answers[id] = f
+				_lock.unlock()
+				if s != null: s.post()
+				elif f[0] == "fail": print("starter: a start failed (error %s)" % (f[2] if f.size() > 2 else "?"))
+			"gone":
+				_lock.lock()
+				_ours.erase(int(f[1]) if f.size() > 1 else 0)
+				_lock.unlock()
+			"ready":
+				_ready_at = Time.get_ticks_msec()
+	# (the starter gone: everyone waiting woken - empty answers, Godot's own from then on)
+	_lock.lock()
+	on = false
+	for id in _waiting: (_waiting[id] as Semaphore).post()
+	_lock.unlock()
+	if _pid > 0: print("starter: gone - the museum starts its programs itself from now on")
+
+
+static func _send(line: String) -> void:
+	_write.lock()
+	_io.store_line(line)
+	_write.unlock()
+
+
+# A request answered (BLOCKS: a worker's): its fields, [] when there is no starter.
+static func _ask(what: String, text: String) -> PackedStringArray:
+	_lock.lock()
+	if not on:
+		_lock.unlock()
+		return PackedStringArray()
+	var id := _next
+	_next += 1
+	var s := Semaphore.new()
+	_waiting[id] = s
+	_lock.unlock()
+	_send(what + US + str(id) + US + text)
+	s.wait()
+	_lock.lock()
+	var a: PackedStringArray = _answers.get(id, PackedStringArray())
+	_answers.erase(id)
+	_waiting.erase(id)
+	_lock.unlock()
+	return a
+
+
+static func setenv(k: String, v: String) -> void:
+	OS.set_environment(k, v)
+	if on: _send("env" + US + k + US + v)
+
+
+static func start(exe: String, args: PackedStringArray) -> int:
+	var a := _ask("start", command_line(exe, args))
+	if a.is_empty(): return OS.create_process(exe, args)
+	if a[0] == "pid" and a.size() >= 3: return int(a[2])
+	push_error("starter: couldn't start %s (error %s)" % [exe, a[2] if a.size() > 2 else "?"])
+	return -1
+
+
+static func spawn(exe: String, args: PackedStringArray) -> void:
+	if on: _send("start" + US + "0" + US + command_line(exe, args))
+	else: OS.create_process(exe, args)
+
+
+static func running(pid: int) -> bool:
+	if not on: return OS.is_process_running(pid)
+	_lock.lock()
+	var r := _ours.has(pid)
+	_lock.unlock()
+	return r
+
+
+static func end(pid: int) -> void:
+	if on: _send("end" + US + str(pid))
+	else: OS.kill(pid)
+
+
+static func run(exe: String, args: PackedStringArray, out: Array) -> int:
+	var a := _ask("run", command_line(exe, args))
+	if a.is_empty(): return OS.execute(exe, args, out, true)
+	out.append(RS.join(a.slice(3)).replace(RS, "\n") if a.size() > 3 else "")
+	return int(a[2]) if a.size() > 2 else -1
+
+
+static func open(target: String) -> void:
+	if on: _send("open" + US + "0" + US + target)
+	else: OS.shell_open(target)
+
+
+# The command line as Godot's OS.create_process makes it: an argument quoted when it holds one of these.
+static func command_line(exe: String, args: PackedStringArray) -> String:
+	var parts := PackedStringArray([_quote(exe.replace("/", "\\") if exe.is_absolute_path() else exe)])
+	for a in args: parts.append(_quote(a))
+	return " ".join(parts)
+
+
+static func _quote(s: String) -> String:
+	for c in " &()[]{}^=;!'+,`~":
+		if s.contains(c): return "\"" + s + "\""
+	return s

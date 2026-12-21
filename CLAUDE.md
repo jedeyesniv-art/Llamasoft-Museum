@@ -157,6 +157,9 @@ games and files the Collection has - it would have zero games without it. A rele
   TEXTURES GO PACKED: every model loads through Look.glb(), every surface / picture through look.gd; after adding or
   changing a picture or model run `python -I tools/museum/tex_pack.py` (-> Museum\packed: GPU-compressed, a quarter to
   an eighth of the memory; a missing or stale one falls back to the plain picture). MUSEUM.md THE PACKED TEXTURES.
+- A PROGRAM THE MUSEUM STARTS goes through starter.gd (start / spawn / run / open / setenv / running / end), never
+  OS.create_process / OS.execute / OS.shell_open / OS.set_environment: under Proton every start by the museum itself
+  fork()s all of it - a slow frame each time (build\starter.exe, src/starter: started while the museum is small).
 - WHERE THINGS ARE: src/museum/paths.gd, never a path of its own. A script names a thing by its place in the source
   tree ("build/retro8.exe", "Atari/x.jag", "art/panels/...", "Museum/models/...") and Paths.at() says where it is: the
   repo, or a play folder (the Collection's programs beside its launcher, game files in library\, the museum's own

@@ -176,7 +176,8 @@ OWNER 2026-12-18 on stage 0: "that looks excellent indeed, we will keep that" - 
    Owner's 14:00 walk (85% 3D resolution, mostly 60; TxK PC VR loads): the tunnel's A gone, its effects earlier,
    its walk 30% slower; the Tempest programs' controller toast (only the museum's pad seen); the holodeck panel
    closer; TxK PC VR's eyes the window's size, read a frame late, ended at once (MUSEUM.md THE DECK'S 14:00 WALK) -
-   FOR THE OWNER on the Deck. Next: the hitch at every game's start (Wine's process start).
+   FOR THE OWNER on the Deck. The hitch at every game's start: the museum's programs now started by build\starter.exe
+   (Wine forked the whole museum for each; MUSEUM.md THE STARTER) - FOR THE OWNER: museum.log's slow frames.
    Next if needed: the bedroom's sky live at the stairs' foot, the pictures loaded outside look.gd (~100 MB).
    To come back to: the other retro8 exhibits (the 3D Labyrinth ...), the hall's
    draw calls, the native T2K's stuttering intro on the Deck, a Deck run's museum_perf.log to judge each by.

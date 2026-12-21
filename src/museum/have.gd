@@ -11,6 +11,7 @@
 # with none of them would see it.
 extends RefCounted
 const Paths := preload("res://paths.gd")
+const Starter := preload("res://starter.gd")   # (the museum's programs started by it)
 const SteamGames := preload("res://steam_games.gd")
 
 const Exhibit := preload("res://exhibit.gd")
@@ -83,7 +84,7 @@ func open_steam(tile: String) -> void:
 	var id := steam(tile)
 	if id == "": return
 	var client := SteamGames.libraries().any(func(l): return FileAccess.file_exists((l as String).path_join("steam.exe")))
-	OS.shell_open(("steam://store/" if client else "https://store.steampowered.com/app/") + id)
+	Starter.open(("steam://store/" if client else "https://store.steampowered.com/app/") + id)
 
 
 # The Game Files folder (gamefiles.cpp Folder: beside the launcher; in the source tree, at its top), made if not there.
@@ -96,4 +97,4 @@ static func files_dir() -> String:
 func open_files() -> void:
 	var d := files_dir()
 	if not DirAccess.dir_exists_absolute(d): DirAccess.make_dir_recursive_absolute(d)
-	OS.shell_open(d)
+	Starter.open(d)

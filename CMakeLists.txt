@@ -108,3 +108,6 @@ include(cmake/vrexhibit.cmake)
 include(cmake/introskip.cmake)
 # The museum's music box: the games' own music, read live (cmake/musicbox.cmake)
 include(cmake/musicbox.cmake)
+
+# The museum's starter: its programs started by a small process (cmake/starter.cmake)
+include(cmake/starter.cmake)

@@ -28,6 +28,7 @@
 # the game's own space is.
 extends RefCounted
 const Paths := preload("res://paths.gd")
+const Starter := preload("res://starter.gd")   # (the museum's programs started by it)
 
 const Exhibit := preload("res://exhibit.gd")
 const PICK_FROM := 2.0              # the game select's button: pressed every second from this long after the first picture
@@ -242,7 +243,7 @@ func _make_txk() -> void:
 		return
 	note = "being made ready (the first time only)..."
 	txk_making = true
-	OS.create_process(launcher.replace("/", "\\"), PackedStringArray(["--launch", "vr", "--source", src.replace("/", "\\"),
+	Starter.spawn(launcher.replace("/", "\\"), PackedStringArray(["--launch", "vr", "--source", src.replace("/", "\\"),
 			"--data-dir", Paths.at("Museum/vr/txk/txk_pc").replace("/", "\\")]))
 
 
@@ -329,7 +330,7 @@ const FAILS_MAX := 3
 
 func _scan() -> void:
 	var out := []
-	OS.execute("tasklist", PackedStringArray(["/FI", "IMAGENAME eq " + _exe(), "/V", "/FO", "CSV", "/NH"]), out)
+	Starter.run("tasklist", PackedStringArray(["/FI", "IMAGENAME eq " + _exe(), "/V", "/FO", "CSV", "/NH"]), out)
 	var rows: Array = []
 	for line in "\n".join(out).split("\n"):
 		var t := line.strip_edges()
@@ -352,11 +353,11 @@ func _launch_step(now: float) -> void:
 				print("vr_game: %s - closed a leftover \"already running\" box (pid %d)" % [title, r[0]])
 			else: others.append(r)
 		if others.is_empty():
-			for k in launch_env: OS.set_environment(k, launch_env[k])
+			for k in launch_env: Starter.setenv(k, launch_env[k])
 			var dir := _dir().replace("/", "\\")
 			var args := PackedStringArray(["/c", "start", "The museum", "/d", dir, dir.path_join(_exe())])
 			if kind == "polybius": args.append_array(PackedStringArray(["-mode", "1"]))   # (its VR mode: Steam's second launch option)
-			OS.create_process("cmd.exe", args)
+			Starter.spawn("cmd.exe", args)
 			launch_wait = false
 			print("vr_game: %s started%s" % [title, (" after waiting %.1f s for the last copy to close" % (now - launch_asked)) if wait_said else ""])
 			return

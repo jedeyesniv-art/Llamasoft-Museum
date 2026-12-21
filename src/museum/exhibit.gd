@@ -4,6 +4,7 @@
 # same frame.
 extends RefCounted
 const Paths := preload("res://paths.gd")
+const Starter := preload("res://starter.gd")   # (the museum's programs started by it)
 
 var game_id := ""
 var port := 0
@@ -164,7 +165,7 @@ func _init(game: String, tcp_port: int, userdata_dir: String, size := "", more :
 	everyone.append(weakref(self))   # (weak: a list of the exhibits must not keep them past their rooms)
 	# (every program the museum starts knows its window: the game's windows never take the front from it -
 	# src/exhibit_front.h; a Steam game is told in its port file instead)
-	OS.set_environment("BLC_MUSEUM_FRONT", str(DisplayServer.window_get_native_handle(DisplayServer.WINDOW_HANDLE)))
+	Starter.setenv("BLC_MUSEUM_FRONT", str(DisplayServer.window_get_native_handle(DisplayServer.WINDOW_HANDLE)))
 	userdata = userdata_dir
 	winsize = size
 	tick.resize(32)
@@ -233,7 +234,7 @@ func start_process() -> void:
 		f.store_string("port = %d\ntime = %d\nfront = %d\n" % [port, int(Time.get_unix_time_from_system()), DisplayServer.window_get_native_handle(DisplayServer.WINDOW_HANDLE)])
 		f.close()
 		_guard(true)
-		OS.shell_open("steam://rungameid/" + steam_app)
+		Starter.open("steam://rungameid/" + steam_app)
 		return
 	if program != "":
 		var other := Paths.at("build").path_join(program)
@@ -257,6 +258,8 @@ func start_process() -> void:
 # first go into it" - its log: a frame of ~145 ms each time a game's program started (Hover Bovver, Psychedelia,
 # Trip-A-Tron, the VLMs, Neon, Gridrunner++): Wine's process start, the museum held for it. Now on a worker; `pid`
 # comes when it has started (_launched, from poll / sleep), and the time it took is printed. --x=mainlaunch: as before)
+# BY THE STARTER (starter.gd, the same day: the worker didn't help - Wine fork()s the whole museum to start a program,
+# and every thread of it waits while it does): the worker asks the starter, a small process, to start it.
 static var main_launch := false
 var _launch_task := -1
 var _launch_pid := 0
@@ -278,7 +281,7 @@ func _launch(exe: String, args: PackedStringArray) -> void:
 		return
 	_launch_task = WorkerThreadPool.add_task(func() -> void:
 		var t0 := Time.get_ticks_usec()
-		_launch_pid = OS.create_process(exe, args)
+		_launch_pid = Starter.start(exe, args)
 		_launch_us = Time.get_ticks_usec() - t0)
 
 
@@ -291,10 +294,11 @@ func _launched(wait := true) -> void:
 		var t0 := Time.get_ticks_usec()
 		WorkerThreadPool.wait_for_task_completion(_launch_task)
 		waited = Time.get_ticks_usec() - t0
+	var by := Starter.on and _launch_task >= 0
 	_launch_task = -1
 	pid = _launch_pid
 	if pid <= 0: push_error("couldn't start " + _launch_what)
-	else: print("exhibit: %s (%s) started in %.0f ms, at %.2f s%s" % [game_id, _launch_what, _launch_us / 1000.0, _launch_at / 1000.0,
+	else: print("exhibit: %s (%s) started%s in %.0f ms, at %.2f s%s" % [game_id, _launch_what, " by the starter" if by else "", _launch_us / 1000.0, _launch_at / 1000.0,
 		(" - the museum waited %.0f ms for it" % (waited / 1000.0)) if waited > 1000 else ""])
 
 
@@ -337,12 +341,12 @@ static func _reap() -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	var keep: Array = []
 	for g in _let_go:
-		if not OS.is_process_running(g[0]): continue
+		if not Starter.running(g[0]): continue
 		if now < g[1]:
 			keep.append(g)
 			continue
 		var t0 := Time.get_ticks_usec()
-		OS.kill(g[0])
+		Starter.end(g[0])
 		print("exhibit: process %d still running %.0f s after it was let go - ended at %.2f s (%.0f ms)" % [g[0], REAP_AFTER, now, (Time.get_ticks_usec() - t0) / 1000.0])
 	_let_go = keep
 

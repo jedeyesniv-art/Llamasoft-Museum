@@ -13,6 +13,7 @@
 #   at/X/Z/YAW/PITCH   off/X/Y/Z (the game's place)   pressN   holdN (until the next hold)   play   walk   shot/NAME   key/NAME (b v p g)
 extends Node3D
 const Paths := preload("res://paths.gd")
+const Starter := preload("res://starter.gd")   # (the museum's programs started by it)
 
 const Exhibit := preload("res://exhibit.gd")
 const INVERT_LOOK := true
@@ -129,13 +130,13 @@ func _ready() -> void:
 	var dir := steam.replace("/", "\\")
 	if steam != "" and FileAccess.file_exists(dir.path_join("MinotaurArcade.exe")) and SteamGames.ready_game("gr2018", steam, root) == "":
 		var genv: Dictionary = SteamGames.env("gr2018", root, userdata)
-		for k in genv: OS.set_environment(k, genv[k])
+		for k in genv: Starter.setenv(k, genv[k])
 		SteamGames.museum_choice(steam, userdata)   # (left as the museum's: the stand's a test - restored by the museum's next start)
-		OS.set_environment("BLC_VR_EXHIBIT", str(PORT))
-		OS.set_environment("BLC_VR_VIEW", "%d,%d,%.3f" % [eye_size.x, eye_size.y, cam.fov])
-		OS.set_environment("BLC_VR_LOG", userdata.path_join("vrexhibit.log").replace("/", "\\"))
-		OS.set_environment("BLC_VR_HIDE", "1")
-		OS.create_process("cmd.exe", PackedStringArray(["/c", "start", "The museum", "/d", dir, dir.path_join("MinotaurArcade.exe")]))
+		Starter.setenv("BLC_VR_EXHIBIT", str(PORT))
+		Starter.setenv("BLC_VR_VIEW", "%d,%d,%.3f" % [eye_size.x, eye_size.y, cam.fov])
+		Starter.setenv("BLC_VR_LOG", userdata.path_join("vrexhibit.log").replace("/", "\\"))
+		Starter.setenv("BLC_VR_HIDE", "1")
+		Starter.spawn("cmd.exe", PackedStringArray(["/c", "start", "The museum", "/d", dir, dir.path_join("MinotaurArcade.exe")]))
 		started = true
 	else:
 		note = "Minotaur Arcade Volume 1 isn't installed (Steam), or build.bat hasn't made the stand-in"
