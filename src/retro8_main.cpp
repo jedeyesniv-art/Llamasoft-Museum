@@ -3873,10 +3873,13 @@ int main(int argc, char** argv) {
   InstallMenu(from_launcher);
   menu::SetSlotInfo([&] { return SlotInfo(udir); });
   image = FindImage(image);
+  // (an exhibit - the museum is its display - never puts up a box of its own: the error goes to its log and it quits;
+  // owner 2026-12-21, the Steam Deck: Psychedelia's missing program came up as a popup over the museum's far wall,
+  // again each time the museum started it again)
   if (image.empty()) {
     const std::string msg = std::string("Put ") + g_ver->files[0] + " in the game folder next to the program.";
     std::fprintf(stderr, "%s\n", msg.c_str());
-    if (!headless) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, g_ver->name, msg.c_str(), nullptr);
+    if (!headless && exhibit_port <= 0) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, g_ver->name, msg.c_str(), nullptr);
     return 1;
   }
   {
@@ -3885,7 +3888,7 @@ int main(int argc, char** argv) {
                                                 g_ver->member);
     if (unpacked.empty()) {
       std::fprintf(stderr, "image: %s\n", uerr.c_str());
-      if (!headless) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, g_ver->name, uerr.c_str(), nullptr);
+      if (!headless && exhibit_port <= 0) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, g_ver->name, uerr.c_str(), nullptr);
       return 1;
     }
     image = unpacked;
@@ -3950,7 +3953,7 @@ int main(int argc, char** argv) {
   if (emu::g_native ? !emu::g_m->load(image, &err)
                     : !lr::Load(core_dll, image, system_dir.string(), save_dir.string(), &err)) {
     std::fprintf(stderr, "load: %s\n", err.c_str());
-    if (!headless) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, g_ver->name, err.c_str(), nullptr);
+    if (!headless && exhibit_port <= 0) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, g_ver->name, err.c_str(), nullptr);
     return 1;
   }
   ApplyCartFixes();

@@ -14,6 +14,7 @@
 extends RefCounted
 const Exhibit := preload("res://exhibit.gd")
 const ProcStats := preload("res://proc_stats.gd")
+const Look := preload("res://look.gd")
 const PERIOD := 10.0
 
 var _file: FileAccess
@@ -24,7 +25,14 @@ var _script_us := 0                  # the museum's scripts, summed
 var _cpu_ms := 0.0                   # the drawing's CPU time, summed
 var _gpu_ms := 0.0                   # ... its GPU time
 var _seen := {}                      # exhibit -> [new pictures, new bytes, pictures taken] at the line's start
-var _split := [0.0, 0.0, 0.0, 0.0]   # the frames' wall clock, summed: other nodes, Godot's sync, the drawing, between
+var _split := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]   # the frames' wall clock, summed: other nodes, Godot's sync, the drawing, between; of the other nodes the films, the CRTs
+# THE FILMS PLAYING (owner 2026-12-21, the Deck: the hall ~40 fps, its "other nodes" 9-22 ms - on this PC its films
+# cost under 1 ms): every VideoStreamPlayer, listed at each line's start; every 15th frame those playing counted, with
+# their pictures' pixels - on the line, the average.
+var _films: Array = []
+var _film_looks := 0
+var _film_n := 0
+var _film_px := 0.0
 var _proc := ProcStats.new()
 var _pending := ""                   # a line waiting for the processor's reading
 
@@ -44,7 +52,7 @@ func _init(path: String, head: PackedStringArray) -> void:
 
 # Once a frame: the part the visitor is in, the frame's time, what the museum's scripts took (microseconds), the
 # drawing's CPU and GPU time (ms), the last whole frame's split (ms: other nodes, Godot's sync, the drawing, between).
-func frame(part: String, delta: float, script_us: int, cpu_ms: float, gpu_ms: float, split := [0.0, 0.0, 0.0, 0.0]) -> void:
+func frame(part: String, delta: float, script_us: int, cpu_ms: float, gpu_ms: float, split := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]) -> void:
 	if _file == null: return
 	if _pending != "" and _proc.done(): _flush_pending()
 	var now := Time.get_ticks_msec() / 1000.0
@@ -56,7 +64,12 @@ func frame(part: String, delta: float, script_us: int, cpu_ms: float, gpu_ms: fl
 		_script_us = 0
 		_cpu_ms = 0.0
 		_gpu_ms = 0.0
-		_split = [0.0, 0.0, 0.0, 0.0]
+		_split = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+		_films = (Engine.get_main_loop() as SceneTree).root.find_children("*", "VideoStreamPlayer", true, false)
+		for f in _films: (f as Node).process_priority = 100   # (frame_end.gd FILMS: timed together, between main.gd's markers)
+		_film_looks = 0
+		_film_n = 0
+		_film_px = 0.0
 		_seen.clear()
 		for w in Exhibit.everyone:
 			var e = (w as WeakRef).get_ref()
@@ -65,7 +78,16 @@ func frame(part: String, delta: float, script_us: int, cpu_ms: float, gpu_ms: fl
 	_script_us += script_us
 	_cpu_ms += cpu_ms
 	_gpu_ms += gpu_ms
-	for i in 4: _split[i] += float(split[i])
+	for i in mini(6, split.size()): _split[i] += float(split[i])
+	if _deltas.size() % 15 == 1:
+		_film_looks += 1
+		for f in _films:
+			if not is_instance_valid(f): continue
+			var v := f as VideoStreamPlayer
+			if v.is_inside_tree() and v.is_playing() and not v.paused and v.can_process():
+				_film_n += 1
+				var t := v.get_video_texture()
+				if t != null: _film_px += t.get_width() * t.get_height()
 
 
 func _write(now: float) -> void:
@@ -93,8 +115,16 @@ func _write(now: float) -> void:
 		live.append("%s %dx%d %.0f new/s of %.0f, %.0f MB/s" % [e.game_id, e.pic_w, e.pic_h, (e.new_pictures - was[0]) / span,
 			tk / span, (e.new_bytes - was[1]) / span / 1e6])
 	if not live.is_empty(): line += "   live: " + "; ".join(live)
-	line += "\n                   the frame: our scripts %.1f, other nodes %.1f, Godot's sync (waits for the GPU) %.1f, drawing %.1f, between frames %.1f ms" % [
-		_script_us / 1000.0 / n, _split[0] / n, _split[1] / n, _split[2] / n, _split[3] / n]
+	line += "\n                   the frame: our scripts %.1f, other nodes %.1f (the films %.1f, the CRTs %.1f), Godot's sync (waits for the GPU) %.1f, drawing %.1f, between frames %.1f ms" % [
+		_script_us / 1000.0 / n, _split[0] / n, _split[4] / n, _split[5] / n, _split[1] / n, _split[2] / n, _split[3] / n]
+	# (owner 2026-12-21: the stutter into the void - the Deck swapping): Godot's own memory, and what it holds on the GPU
+	# (the Deck's GPU shares the machine's memory)
+	if _film_looks > 0: line += "; films playing %.1f (%.2f Mpx)" % [float(_film_n) / _film_looks, _film_px / _film_looks / 1e6]
+	var own := Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0   # (0 in an exported museum: counted only in Godot's debug builds)
+	line += "; %son the GPU %.0f MB (textures %.0f, buffers %.0f)" % ["Godot's memory %.0f MB, " % own if own > 0.0 else "",
+		Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0,
+		Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1048576.0]
+	line += ", the surfaces and pictures %.0f MB of them; %d textures packed" % [Look.loaded_bytes / 1048576.0, Look.packed_used]
 	if _pending != "": _flush_pending()   # (the reading before never came back: written without it)
 	if _proc.root == "":
 		_file.store_line(line)
@@ -106,7 +136,7 @@ func _write(now: float) -> void:
 
 func _flush_pending() -> void:
 	var cpu := _proc.text() if _proc.done() else ""
-	_file.store_line(_pending + ("\n                   " + cpu if cpu != "" else ""))
+	_file.store_line(_pending + ("\n                   " + cpu.replace("\n", "\n                   ") if cpu != "" else ""))
 	_file.flush()
 	_pending = ""
 

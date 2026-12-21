@@ -16,6 +16,7 @@
 # 450: 0 Deflex, 1 Hover Bovver 2, 2 Gridrunner++), ppcviewN, ppcstow, ppcback, ppclog.
 extends Node3D
 const Paths := preload("res://paths.gd")
+const Look := preload("res://look.gd")   # (its glb(): THE PACKED TEXTURES)
 
 const Exhibit := preload("res://exhibit.gd")
 const Ui := preload("res://ui.gd")
@@ -143,9 +144,7 @@ func _build_body() -> void:
 	var path := Paths.at(MODEL)
 	var made: Node3D = null
 	if FileAccess.file_exists(path):
-		var doc := GLTFDocument.new()
-		var state := GLTFState.new()
-		if doc.append_from_file(path, state) == OK: made = doc.generate_scene(state) as Node3D
+		made = Look.glb(path)
 	if made == null:   # (no model: a slab of its size)
 		var slab := MeshInstance3D.new()
 		var bm := BoxMesh.new()

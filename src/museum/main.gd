@@ -362,7 +362,11 @@ func _ready() -> void:
 		elif a.begins_with("--stress="): stress_n = int(a.substr(9))
 		elif a.begins_with("--stress-size="): stress_size = a.substr(14)
 		elif a.begins_with("--stress-game="): stress_game = a.substr(14)
-		elif a.begins_with("--x="): tries = a.substr(4).split(",")
+		elif a.begins_with("--x="):
+			tries = a.substr(4).split(",")
+			Look.no_textures = tries.has("notex")   # (tests: before anything is loaded - look.gd)
+			Look.no_packed = tries.has("nopacked")
+			Exhibit.main_launch = tries.has("mainlaunch")
 		elif a.begins_with("--seat="): seat = clampi(int(a.trim_prefix("--seat=")), 0, SEATS.size() - 1)
 		elif a.begins_with("--lawn-view="): lawn_view = clampi(int(a.trim_prefix("--lawn-view=")), 0, 1)
 		elif a.begins_with("--shot="): shot_file = a.trim_prefix("--shot=")
@@ -373,6 +377,9 @@ func _ready() -> void:
 			var p := a.trim_prefix("--pos=").split(",")
 			player_pos = Vector3(float(p[0]), 0, float(p[1]))
 			if p.size() > 2: yaw = deg_to_rad(float(p[2]))
+	# THE SMALL FILMS (paths.gd): before any film is made - after the command line (a Deck has no --x; set inside the
+	# --x= parsing it never was there, 2026-12-21: the hall and the Zone on full films; bigfilms: tests)
+	Paths.small_films = (MuseumMenu.on_deck(tries) or tries.has("smallfilms")) and not tries.has("bigfilms")
 	hands_off = quit_after > 0 or shot_file != ""
 	if tries.has("novsync"): DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)   # (tests: a frame's true cost)
 	for x in tries:   # (tests: --x=win1280x800 - a window that size, whatever the screen: the Steam Deck's view)
@@ -617,10 +624,7 @@ func _plinth(at: Vector3, front: float, back: float, mat: Material) -> MeshInsta
 func _hall_model(root: String, model: String, parent: Node3D) -> Node3D:
 	var path := Paths.at("Museum/models/" + model + ".glb")
 	if not FileAccess.file_exists(path): return null
-	var doc := GLTFDocument.new()
-	var state := GLTFState.new()
-	if doc.append_from_file(path, state) != OK: return null
-	var made := doc.generate_scene(state) as Node3D
+	var made := Look.glb(path)
 	if made == null: return null
 	parent.add_child(made)
 	return made
@@ -1151,6 +1155,8 @@ var sky_wide: Array[float] = []     # each sky's width in metres (its drift's pe
 var sky_shift := 0.0                # metres the clouds have gone
 var cloud_boxes: Array = []         # the ceiling's clouds' rows: [x at the start, z, long, wide] in the world
 var cloud_mm: MultiMesh
+var sun_bias := -1.0
+var cloud_mat: ShaderMaterial          # (cloud_shade.gdshader: the drift; --x=cloudsmoved: by the transforms, as before)
 var cloud_x0 := 0.0                 # the ceiling's west edge, and its width (the clouds come round)
 var cloud_w := 1.0
 var cloud_k := 1.0                  # 1 the shadows, 0 none (the lawn being played: nothing crosses the game's picture)
@@ -1205,6 +1211,17 @@ func _sky(at: Vector3, size: Vector2, wall: bool) -> void:
 		cloud_mm.instance_count = cloud_boxes.size() * 2
 		var shade := MultiMeshInstance3D.new()
 		shade.multimesh = cloud_mm
+		if not tries.has("cloudsmoved"):
+			cloud_mat = ShaderMaterial.new()
+			cloud_mat.shader = load("res://cloud_shade.gdshader") as Shader
+			cloud_mat.set_shader_parameter("x0", cloud_x0)
+			cloud_mat.set_shader_parameter("w", cloud_w)
+			shade.material_override = cloud_mat
+			for i in cloud_boxes.size():
+				var c: Array = cloud_boxes[i]
+				var t := Transform3D(Basis.from_scale(Vector3(c[2], 0.1, c[3])), Vector3(c[0], HALL_H + 0.3, c[1]))
+				cloud_mm.set_instance_transform(i * 2, t)
+				cloud_mm.set_instance_transform(i * 2 + 1, t)
 		shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 		shade.custom_aabb = AABB(Vector3(cloud_x0 - 8.0, HALL_H, at.z - size.y / 2.0 - 1.0), Vector3(size.x + 16.0, 1.0, size.y + 2.0))
 		shade.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
@@ -1267,6 +1284,16 @@ func _sky_drift(delta: float) -> void:
 		# (with the sun: down for a game on the wall, up as the hall wakes; no gaps while the lawn is played)
 		shaft_mat.set_shader_parameter("power", SHAFT_POWER * lawn_sun.light_energy / SUN_ENERGY * lerpf(0.2, 1.0, cloud_k) * (1.0 if gfx.get("haze", true) else 0.0))
 	if cloud_mm == null: return
+	if cloud_mat != null:
+		cloud_mat.set_shader_parameter("shift", fposmod(sky_shift, cloud_w))
+		cloud_mat.set_shader_parameter("k", cloud_k)
+		# the sun (a spot) alone redraws its shadow - the clouds' drifting in it: Godot keeps a lamp's shadow until a
+		# thing in its reach moves or the lamp's shadow settings change; the clouds move in their shader now, so the
+		# sun's bias is stirred by a millionth each frame (and the hall's other lamps keep theirs)
+		if lawn_sun != null and lawn_sun.shadow_enabled and cloud_k > 0.0:
+			if sun_bias < 0.0: sun_bias = lawn_sun.shadow_bias
+			lawn_sun.shadow_bias = sun_bias + (0.000001 if frame_count % 2 == 0 else 0.0)
+		return
 	for i in cloud_boxes.size():
 		var c: Array = cloud_boxes[i]
 		var x := cloud_x0 + fposmod(c[0] + sky_shift - cloud_x0, cloud_w)
@@ -1538,11 +1565,13 @@ func _build_screens(ud: String) -> void:
 	add_child(vault)
 	vault.setup(VAULT_GAME, SCREEN_PORT + ROOM.size(), ud.path_join(VAULT_GAME), loops)
 	screens.append(vault)
+	_tex_step("the hall")
 	room2 = Room2.new()
 	add_child(room2)
 	var room2_n0 := Exhibit.everyone.size()
 	room2.setup(self, VAULT_X, VAULT_R, -HALL_L / 2 - VAULT_L, ud, loops, SCREEN_PORT + 20)
 	_room_owns("room2", room2_n0)   # (its games: ROOMS ONLY WHERE NEEDED)
+	_tex_step("room2")
 	for x in tries:
 		if x == "pano" or x == "leave" or x.begins_with("face"): room2.auto = x
 	room3 = Room3.new()
@@ -1550,32 +1579,37 @@ func _build_screens(ud: String) -> void:
 	var room3_n0 := Exhibit.everyone.size()
 	room3.setup(self, room2, ud, SCREEN_PORT + 40)
 	_room_owns("room3", room3_n0)   # (its games: ROOMS ONLY WHERE NEEDED)
-	Paths.small_films = MuseumMenu.on_deck(tries) or tries.has("smallfilms")   # (paths.gd THE SMALL FILMS)
+	_tex_step("room3")
 	room4 = Room4.new()
 	add_child(room4)
 	var room4_n0 := Exhibit.everyone.size()
 	room4.setup(self, room3, ud, SCREEN_PORT + 45)   # (and + 46: the VLM; + 47, 48: the cartridges)
 	_room_owns("room4", room4_n0)   # (its games: ROOMS ONLY WHERE NEEDED)
+	_tex_step("room4")
 	room5 = Room5.new()
 	add_child(room5)
 	var room5_n0 := Exhibit.everyone.size()
 	room5.setup(self, room4, ud, SCREEN_PORT + 50)   # (the tunnel's VLM2)
 	_room_owns("room5", room5_n0)   # (its games: ROOMS ONLY WHERE NEEDED)
+	_tex_step("room5")
 	room6 = Room6.new()
 	add_child(room6)
 	var room6_n0 := Exhibit.everyone.size()
 	room6.setup(self, room5, ud, SCREEN_PORT + 60)   # (Neon; + 61: Space Giraffe; + 62: Gridrunner Revolution)
 	_room_owns("room6", room6_n0)   # (its games: ROOMS ONLY WHERE NEEDED)
+	_tex_step("room6")
 	room7 = Room7.new()
 	add_child(room7)
 	var room7_n0 := Exhibit.everyone.size()
 	room7.setup(self, room6, ud, SCREEN_PORT + 62)   # (+ 63: Goat Up VR; + 62: Gridrunner Revolution, room6.gd's screen)
 	_room_owns("room7", room7_n0)   # (its games: ROOMS ONLY WHERE NEEDED)
+	_tex_step("room7")
 	room8 = Room8.new()
 	add_child(room8)
 	var room8_n0 := Exhibit.everyone.size()
 	room8.setup(self, room7, ud, SCREEN_PORT + 64)   # (the holodeck: Gridrunner 2018 VR; + 65: Minotaur Rescue VR)
 	_room_owns("room8", room8_n0)   # (its games: ROOMS ONLY WHERE NEEDED)
+	_tex_step("room8")
 	room4.not_up = func(p: Vector3) -> bool: return room7.owns(p) or room8.owns(p)   # (the Tower's ramp, the holodeck's level: not the plain)
 	# the three handhelds on their table on the void's landing (room6.gd table_at: 0 the Pocket PC, 1 the iPad, 2 the
 	# Vita), their tops away from the tunnel's door
@@ -2216,7 +2250,8 @@ var _pf_end := 0                     # our _process ended (usec)
 var _pf_pre := 0                     # frame_pre_draw
 var _pf_post := 0                    # frame_post_draw
 var _pf_last: Node                   # frame_end.gd
-var _pf_split := [0.0, 0.0, 0.0, 0.0]   # the last whole frame's: other nodes, sync, the drawing, between (ms)
+var _pf_marks: Array = []             # ... before the films, before the CRTs, after them
+var _pf_split := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]   # the last whole frame's: other nodes, sync, the drawing, between, of the other nodes the films, the CRTs (ms)
 
 
 func _pf_pre_draw() -> void:
@@ -2908,6 +2943,133 @@ func warp_to(place: Array) -> void:
 	_say(place[0], 2.0)
 
 
+# (tests: --x=texsteps - the GPU's texture memory after each part is built, and what each part added)
+var _tex_was := 0.0
+func _tex_step(what: String) -> void:
+	if not tries.has("texsteps"): return
+	var now := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576.0
+	print("texsteps: %s +%.0f MB (textures %.0f MB; the surfaces and pictures %.0f MB)" % [what, now - _tex_was, now, Look.loaded_bytes / 1048576.0])
+	_tex_was = now
+
+
+# (tests: texsteps) Every texture the scene's nodes and their materials hold - its size as the GPU keeps it (by its
+# format; mipmaps counted), the biggest listed with a node that holds it, and the sum by the room the node is in.
+func _tex_inventory() -> void:
+	var seen := {}
+	var by_part := {}
+	var rows: Array = []
+	var stack: Array = [get_tree().root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		stack.append_array(n.get_children(true))
+		var objs: Array = [n]
+		if n is GeometryInstance3D:
+			var g := n as GeometryInstance3D
+			if g.material_override != null: objs.append(g.material_override)
+			if g.material_overlay != null: objs.append(g.material_overlay)
+			if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
+				var mi := n as MeshInstance3D
+				for i in mi.mesh.get_surface_count():
+					if mi.get_surface_override_material(i) != null: objs.append(mi.get_surface_override_material(i))
+					if mi.mesh.surface_get_material(i) != null: objs.append(mi.mesh.surface_get_material(i))
+		var part := str(n.get_path()).substr(0, 40)
+		var top := n
+		while top.get_parent() != null and top.get_parent() != self and top.get_parent() != get_tree().root: top = top.get_parent()
+		if top.get_script() != null: part = (top.get_script() as Script).resource_path.get_file()
+		elif top != n: part = top.get_class()
+		var i := 0
+		while i < objs.size():
+			var o: Object = objs[i]
+			i += 1
+			var vals: Array = []
+			if o is ShaderMaterial and (o as ShaderMaterial).shader != null:
+				for u in (o as ShaderMaterial).shader.get_shader_uniform_list(): vals.append((o as ShaderMaterial).get_shader_parameter(u.name))
+			for pr in o.get_property_list():
+				if pr.type == TYPE_OBJECT and pr.usage & PROPERTY_USAGE_STORAGE: vals.append(o.get(pr.name))
+			for v in vals:
+				if v is Material and not seen.has(v):
+					seen[v] = true
+					objs.append(v)
+				elif v is Texture2D and not seen.has(v):
+					seen[v] = true
+					var t := v as Texture2D
+					var fmt := RenderingServer.texture_get_format(t.get_rid()) if t.get_rid().is_valid() else -1
+					var bpp := 4.0
+					match fmt:
+						Image.FORMAT_DXT1, Image.FORMAT_RGTC_R: bpp = 0.5
+						Image.FORMAT_DXT3, Image.FORMAT_DXT5, Image.FORMAT_RGTC_RG, Image.FORMAT_BPTC_RGBA: bpp = 1.0
+						Image.FORMAT_L8, Image.FORMAT_R8: bpp = 1.0
+						Image.FORMAT_RGBAH: bpp = 8.0
+						Image.FORMAT_RGBAF: bpp = 16.0
+					var mb := t.get_width() * t.get_height() * bpp * (4.0 / 3.0) / 1048576.0
+					by_part[part] = float(by_part.get(part, 0.0)) + mb
+					rows.append([mb, "%s %dx%d fmt %d %s, at %s" % [t.get_class(), t.get_width(), t.get_height(), fmt, t.resource_path.get_file(), str(n.get_path()).substr(0, 90)]])
+	rows.sort_custom(func(x, y): return x[0] > y[0])
+	var total := 0.0
+	for r in rows: total += float(r[0])
+	print("texsteps: %d textures found, %.0f MB" % [rows.size(), total])
+	for r in rows.slice(0, 40): print("texsteps:   %6.1f MB  %s" % r)
+	var parts: Array = []
+	for k in by_part: parts.append([by_part[k], k])
+	parts.sort_custom(func(x, y): return x[0] > y[0])
+	for p in parts.slice(0, 20): print("texsteps: part %6.0f MB  %s" % p)
+
+
+# (tests: --x=hallaudit - every 240 frames from 300, what is at work in this view: the drawing's objects and draw
+# calls (the view, the shadows), the lamps casting shadows within their reach, the films playing, the views
+# (SubViewports) drawn, the CRTs drawing, the games awake)
+func _audit() -> void:
+	var vp := get_viewport().get_viewport_rid()
+	var ri := func(kind: int, what: int) -> int: return RenderingServer.viewport_get_render_info(vp, kind, what)
+	var V := RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE
+	var S := RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW
+	var line := "hallaudit: frame %d at %.1f,%.1f yaw %.0f zone %s: view %d objects %d draws %dk tris; shadows %d objects %d draws" % [frame_count,
+		player_pos.x, player_pos.z, rad_to_deg(yaw), Zone.keys()[zone],
+		ri.call(V, RenderingServer.VIEWPORT_RENDER_INFO_OBJECTS_IN_FRAME), ri.call(V, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME),
+		ri.call(V, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME) / 1000,
+		ri.call(S, RenderingServer.VIEWPORT_RENDER_INFO_OBJECTS_IN_FRAME), ri.call(S, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)]
+	var cam := camera.global_position
+	var lamps := {"omni": 0, "spot": 0, "omni shadowed": 0, "spot shadowed": 0, "directional": 0}
+	for l in find_children("*", "Light3D", true, false):
+		var li := l as Light3D
+		if not li.is_visible_in_tree() or li.light_energy <= 0.0: continue
+		if li is DirectionalLight3D:
+			lamps["directional"] += 1
+			continue
+		var reach: float = (li as OmniLight3D).omni_range if li is OmniLight3D else (li as SpotLight3D).spot_range
+		if li.global_position.distance_to(cam) > reach + 40.0: continue
+		var k := "omni" if li is OmniLight3D else "spot"
+		lamps[k + (" shadowed" if li.shadow_enabled else "")] += 1
+	line += "; lamps near " + str(lamps)
+	var films := PackedStringArray()
+	for f in find_children("*", "VideoStreamPlayer", true, false):
+		var v := f as VideoStreamPlayer
+		if v.is_playing() and not v.paused and v.can_process():
+			var t := v.get_video_texture()
+			films.append("%s %dx%d" % [(v.stream as VideoStreamTheora).file.get_file() if v.stream is VideoStreamTheora else "?", t.get_width() if t else 0, t.get_height() if t else 0])
+	line += "; films %d %s" % [films.size(), str(films)]
+	var views := PackedStringArray()
+	for v in get_tree().root.find_children("*", "SubViewport", true, false):
+		var sv := v as SubViewport
+		if sv.render_target_update_mode == SubViewport.UPDATE_ALWAYS and sv.is_inside_tree():   # (UPDATE_ONCE reads the same after its one drawing)
+			var owner_s := ""
+			var o: Node = sv
+			while o != null and owner_s == "":
+				if o.get_script() != null: owner_s = (o.get_script() as Script).resource_path.get_file()
+				o = o.get_parent()
+			views.append("%s %dx%d%s" % [owner_s, sv.size.x, sv.size.y, " 3D" if sv.get_camera_3d() != null and not sv.disable_3d else ""])
+	line += "; views drawn %d %s" % [views.size(), str(views)]
+	var awake := PackedStringArray()
+	var crts := 0
+	for w in Exhibit.everyone:
+		var e = (w as WeakRef).get_ref()
+		if e == null: continue
+		if not e.asleep: awake.append(e.game_id)
+		if e.crt != null and e.crt.active: crts += 1
+	line += "; CRTs drawing %d; games awake %s" % [crts, str(awake)]
+	print(line)
+
+
 # Through a portal (room8.gd: the hall's front door and the holodeck's): the visitor and the eye carried by `t` at
 # once, a half turn with them; the part they come out in is theirs from this frame.
 func portal_to(t: Transform3D) -> void:
@@ -3363,16 +3525,28 @@ func _walk(delta: float) -> void:
 			player_pos.z = c.z + off.y
 
 
+var _audit_was := {}
+
+
 func _process(delta: float) -> void:
 	var perf_t0 := Time.get_ticks_usec()
 	if not RenderingServer.frame_pre_draw.is_connected(_pf_pre_draw):
 		RenderingServer.frame_pre_draw.connect(_pf_pre_draw)
 		RenderingServer.frame_post_draw.connect(_pf_post_draw)
-		_pf_last = load("res://frame_end.gd").new()
+		var FrameEnd: GDScript = load("res://frame_end.gd")
+		_pf_last = FrameEnd.new()
 		add_child(_pf_last)
+		for pr in [FrameEnd.FILMS - 1, (FrameEnd.FILMS + FrameEnd.CRTS) / 2, FrameEnd.CRTS + 1]:
+			var m: Node = FrameEnd.new(pr)
+			add_child(m)
+			_pf_marks.append(m)
 	if _pf_end > 0 and _pf_pre > _pf_end and _pf_post > _pf_pre:
 		var last: int = clampi(_pf_last.at, _pf_end, _pf_pre)
-		_pf_split = [(last - _pf_end) / 1000.0, (_pf_pre - last) / 1000.0, (_pf_post - _pf_pre) / 1000.0, (perf_t0 - _pf_post) / 1000.0]
+		var m0: int = clampi(_pf_marks[0].at, _pf_end, last)
+		var m1: int = clampi(_pf_marks[1].at, m0, last)
+		var m2: int = clampi(_pf_marks[2].at, m1, last)
+		_pf_split = [(last - _pf_end) / 1000.0, (_pf_pre - last) / 1000.0, (_pf_post - _pf_pre) / 1000.0, (perf_t0 - _pf_post) / 1000.0,
+			(m1 - m0) / 1000.0, (m2 - m1) / 1000.0]
 	_mp_on = tries.has("mainprof")
 	if _mp_on:
 		if tries.has("filmsoff") and frame_count % 30 == 0:   # (tests: what the films cost - every film stopped; not by
@@ -3439,20 +3613,56 @@ func _process(delta: float) -> void:
 			if l is DirectionalLight3D: continue
 			var at: Vector3 = (l as Node3D).global_position
 			print("light %s %s at %.1f %.1f %.1f: part %s, its floor's part %s, energy %.2f" % [l.get_class(), l.name, at.x, at.y, at.z, Zone.keys()[_light_part(l)], Zone.keys()[_zone_of(Vector3(at.x, room4.TOP if (l as Node).get_parent() == room4 or room4.is_ancestor_of(l) else 0.0, at.z))], l.light_energy])
+	for x in tries:   # (tests: --x=maxfps60 - the museum held to that many frames a second, as a slower machine; hz90 - it says
+		# its screen is 90 Hz, the Steam Deck's)
+		if (x as String).begins_with("maxfps") and frame_count == 20: Engine.max_fps = int((x as String).substr(6))
+	if tries.has("hallaudit") and frame_count >= 300 and frame_count % 240 == 60: _audit()
+	if tries.has("hallaudit") and frame_count >= 300 and frame_count % 240 in [61, 62]:   # (what moved between frames:
+		# the lamps' shadows are redrawn whenever a thing in their reach moves)
+		var now := {}
+		for n in find_children("*", "VisualInstance3D", true, false):
+			var v := n as VisualInstance3D
+			if v.is_visible_in_tree(): now[v] = v.global_transform
+		if frame_count % 240 == 62:
+			var moved := PackedStringArray()
+			for v in now:
+				if _audit_was.has(v) and not _audit_was[v].is_equal_approx(now[v]): moved.append(str(v.get_path()).replace("/root/Main/", "") + (" (lamp)" if v is Light3D else ""))
+			print("hallaudit: %d of %d moved in a frame: %s" % [moved.size(), now.size(), str(moved.slice(0, 25))])
+		_audit_was = now
+	if tries.has("vpsmall") and frame_count >= 600:   # (tests: every 3D SubViewport 2 x 2 from frame 600 - what their buffers hold)
+		for v in find_children("*", "SubViewport", true, false):
+			if (v as SubViewport).get_camera_3d() != null: (v as SubViewport).size = Vector2i(2, 2)
+	if tries.has("texsteps") and frame_count == 600:   # (tests: every SubViewport - its size, whether it draws 3D, how it updates)
+		var n := 0
+		for v in find_children("*", "SubViewport", true, false):
+			var sv := v as SubViewport
+			var cam := sv.get_camera_3d()
+			n += 1
+			print("texsteps: viewport %s %dx%d %s update %d, in %s" % [sv.name, sv.size.x, sv.size.y, "3D" if cam != null else "2D", sv.render_target_update_mode, str(sv.get_parent().get_path()).substr(0, 80)])
+		print("texsteps: %d viewports; textures %.0f MB" % [n, Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0])
+		_tex_inventory()
 	if tries.has("fpslog") and frame_count % 240 == 0: print("fpslog: frame %d  %.0f fps  zone %s" % [frame_count, Engine.get_frames_per_second(), Zone.keys()[zone]])   # (tests)
 	if tries.has("pingpong") and frame_count >= 200 and frame_count % 240 == 0:   # (tests: in and out of the Tempest Zone every 2 s, the frame rate logged)
 		warp_to(warp_places()[9 if (frame_count / 240) % 2 == 0 else 10])
 		print("pingpong: frame %d  %.0f fps  zone %s" % [frame_count, Engine.get_frames_per_second(), Zone.keys()[zone]])
-	if tries.has("walkdown") and frame_count >= 200 and room5 != null:   # (tests: the tunnel's last metres out onto the landing and down the catwalk; who's awake)
-		if frame_count == 200: player_pos = Vector3(room5.tx1 - 6.0, 0, room5.ez)
+	var wd_at := -1   # (walkdown@F: the walk from frame F - after the rooms out of reach have stopped: ROOMS ONLY WHERE NEEDED)
+	for x in tries:
+		if x == "walkdown": wd_at = 200
+		elif (x as String).begins_with("walkdown@"): wd_at = int((x as String).get_slice("@", 1))
+	if wd_at >= 0 and frame_count >= wd_at and room5 != null:   # (tests: the tunnel's last metres out onto the landing and down the catwalk; who's awake)
+		if frame_count == wd_at: player_pos = Vector3(room5.tx1 - 6.0, 0, room5.ez)
+		if delta > 0.025: print("walkdown: slow frame %d, %.0f ms, at %.1f,%.1f zone %s; pipelines made - draw %d, mesh %d, surface %d, specialization %d" % [frame_count, delta * 1000.0, player_pos.x, player_pos.z, Zone.keys()[zone],
+			Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW), Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_MESH),
+			Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE), Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SPECIALIZATION)])
 		if player_pos.x < room6.cx - 0.05: player_pos = Vector3(minf(player_pos.x + 0.05, room6.cx), 0, room5.ez + (room5.snake(player_pos.x) if player_pos.x < room5.tx1 else 0.0))
 		elif player_pos.z < room6.c0 + 6.0: player_pos.z += 0.05
-		if frame_count % 120 == 0:
+		if frame_count % 30 == 0:
 			var awake := []
 			if not room5.vlm2.asleep: awake.append("VLM2")
 			if not room6.neon.asleep: awake.append("Neon")
 			if not room6.sg.asleep: awake.append("SG")
-			print("walkdown: frame %d at %.1f,%.1f zone %d awake %s" % [frame_count, player_pos.x, player_pos.z, zone, awake])
+			print("walkdown: frame %d at %.1f,%.1f zone %d awake %s; memory %.0f MB, the GPU's textures %.0f MB, buffers %.0f MB" % [frame_count, player_pos.x, player_pos.z, zone, awake, OS.get_static_memory_usage() / 1048576.0,
+				Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0, Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1048576.0])
 	if tries.has("reclimb") and frame_count == 1000: player_pos = warp_places()[7][1]   # (tests: back to the stairs' foot, and up again)
 	if tries.has("climb") and frame_count >= 300 and room4 != null and player_pos.x < room4.sx1 + 30.0:   # (tests: up the stairs, on to the plain, at a walk)
 		player_pos.x += 1.5 * delta

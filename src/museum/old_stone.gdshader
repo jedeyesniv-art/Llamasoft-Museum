@@ -85,6 +85,9 @@ void fragment() {
 	}
 	vec3 col = textureGrad(colour_map, uv, dx, dy).rgb * tint;
 	vec3 nm = textureGrad(normal_map, uv, dx, dy).rgb * 2.0 - 1.0;
+	// (its third part made from the other two, as Godot's own materials do: a packed normal map - look.gd THE PACKED
+	// TEXTURES, BC5 - keeps red and green alone; owner 2026-12-21: the second room's floor "grainier and less detailed")
+	nm.z = sqrt(max(0.0, 1.0 - dot(nm.xy, nm.xy)));
 	float rough = textureGrad(rough_map, uv, dx, dy).r;
 	float ao = textureGrad(ao_map, uv, dx, dy).r;
 	float high = clamp((textureGrad(height_map, uv, dx, dy).r - height_range.x) / (height_range.y - height_range.x), 0.0, 1.0);

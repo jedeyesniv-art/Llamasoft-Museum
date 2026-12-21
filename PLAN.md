@@ -159,8 +159,20 @@ OWNER 2026-12-18 on stage 0: "that looks excellent indeed, we will keep that" - 
    a frame) and, T3K played, its and VLM-2's pictures (scripts 12 ms). Done: small films on the Deck, films held out
    of sight, VLM-2 at ~30 behind a played game, T3K / T4K read on a thread (MUSEUM.md THE DECK'S LOG SAID SO).
    OWNER 2026-12-21 on the Deck: "significantly better, 80-90 fps in the zone now and T3k playing well". Then each
-   room's update only where it is needed (MUSEUM.md ROOMS ONLY WHERE NEEDED) - FOR THE OWNER on the Deck. Next if
-   needed: the bedroom's sky live at the stairs' foot.
+   room's update only where it is needed (MUSEUM.md ROOMS ONLY WHERE NEEDED). Owner: "improving"; then fixed
+   (MUSEUM.md THREE FROM THE DECK): Psychedelia's error box (its file was missing from the table), the hitch from the
+   tunnel into the void (warmed at the start), the iPad at half speed (the tick's rate). Owner: "ipad works better
+   now and Psych shows on the wall", but the second room slower and "still a large stutter entering the Neon Void"
+   (the log: a 3.5 s frame there, Linux swapping). Done (MUSEUM.md THE PACKED TEXTURES): Psychedelia on the
+   museum's CRT (529 -> 11 MB/s), the textures packed (tools/museum/tex_pack.py) and CRT++'s passes only while
+   used - the GPU's memory 5.4 -> 2.0 GB; the log reads the Deck's memory and swapping. Owner (the Deck held at 60):
+   the void still stutters, the Sheep corridor ~20 at first, the hall ~40 in its middle. Done (MUSEUM.md THE DECK'S
+   NEXT LOG): the void's and the Tower's portals without GI (+314 -> +32 MB at the door), games started off the
+   museum's thread, Deck copies of the hall's, the corridor's and the bend's films. Then (owner: "the main hall
+   still dips to around 40"; the second room's floor "grainier"): the Deck's films never on (fixed), the hall's
+   lamps' shadows no longer redrawn every frame (the clouds), the floor's packed maps (MUSEUM.md THE HALL, AGAIN) -
+   FOR THE OWNER on the Deck.
+   Next if needed: the bedroom's sky live at the stairs' foot, the pictures loaded outside look.gd (~100 MB).
    To come back to: the other retro8 exhibits (the 3D Labyrinth ...), the hall's
    draw calls, the native T2K's stuttering intro on the Deck, a Deck run's museum_perf.log to judge each by.
 1. The visual overhaul, if the owner calls it (MUSEUM.md has each room's Now to start from).

@@ -284,10 +284,7 @@ func _lamp(pos: Vector3, colour: Color, energy: float, reach: float, mask := LAY
 func _model(model: String, at: Vector3, yaw: float) -> Node3D:
 	var path := Paths.at("Museum/models/" + model + ".glb")
 	if not FileAccess.file_exists(path): return null
-	var doc := GLTFDocument.new()
-	var state := GLTFState.new()
-	if doc.append_from_file(path, state) != OK: return null
-	var made := doc.generate_scene(state) as Node3D
+	var made := Look.glb(path)
 	if made == null: return null
 	made.position = at
 	made.rotation.y = yaw

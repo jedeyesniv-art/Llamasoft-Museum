@@ -77,10 +77,17 @@ static var small_films := false
 
 # A recorded film's file, by its name in Museum\loops ("t2k_logo.ogv"): its small copy when small_films is on.
 static func film(name: String) -> String:
-	if small_films:
+	if small_films:   # (and screen.gd / room2.gd: small_of - a film in another folder of loops)
 		var s := at("Museum/loops/small/" + name)
 		if FileAccess.file_exists(s): return s
 	return at("Museum/loops/" + name)
+
+
+# A film's Deck copy beside it (<its folder>/small/<its name>) when the small films are on and it has one; else itself.
+static func small_of(ogv: String) -> String:
+	if not small_films: return ogv
+	var s := ogv.get_base_dir().path_join("small").path_join(ogv.get_file())
+	return s if FileAccess.file_exists(s) else ogv
 
 
 static func at(rel: String) -> String:

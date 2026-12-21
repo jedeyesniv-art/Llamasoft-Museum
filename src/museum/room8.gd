@@ -142,6 +142,7 @@ var _warm := false
 var warming := false                  # ... and the visitor's own camera with them (room7.gd shows the Tower for it)
 var _warm_mask := -1
 var _warm_cover: CanvasLayer
+const WARM_VIEWS := 9                # the warming frames: the corridor, the arcade, the Tower (5), the void (4) - after_camera
 var env_lit: Environment              # a portal's second camera, a lit place: no bounce pass of its own
 var env_dark: Environment             # ... the holodeck: nothing at all
 var in_vp: SubViewport                # the holodeck through the door, from the corridor
@@ -1131,7 +1132,7 @@ func update(delta: float, p: Vector3, pad: Array, zone: int, fade: float) -> voi
 		(hall_quads[1][2] as Camera3D).global_transform = Transform3D(Basis.IDENTITY, Vector3(0, 1.7, main.HALL_L / 2.0 - 3.0))
 		(hall_quads[0][2] as Camera3D).global_transform = Transform3D(Basis.IDENTITY, Vector3(cx, lv + 1.7, z1 - 1.0))
 		in_cam.global_transform = Transform3D(Basis.IDENTITY, Vector3(cx, lv + 1.7, z1 - 1.0))
-	_warm = frames >= 8 and frames <= 12
+	_warm = frames >= 8 and frames < 8 + WARM_VIEWS
 	warming = _warm and not main.tries.has("nowarm")
 	if frames == 7 and not main.tries.has("nowarm"):   # (the black cover over the warming frames)
 		_warm_cover = CanvasLayer.new()
@@ -1141,7 +1142,7 @@ func update(delta: float, p: Vector3, pad: Array, zone: int, fade: float) -> voi
 		black.set_anchors_preset(Control.PRESET_FULL_RECT)
 		_warm_cover.add_child(black)
 		add_child(_warm_cover)
-	if frames == 14 and _warm_cover != null:
+	if frames == 9 + WARM_VIEWS and _warm_cover != null:
 		_warm_cover.queue_free()
 		_warm_cover = null
 	if _warm:
@@ -1245,6 +1246,10 @@ func after_camera(_delta: float) -> void:
 	# the first drawing of a place makes its surfaces' programs - 30 ms of the drawing's own time, whatever was in
 	# it. Now, at the start, behind a black cover, five frames from five places: the corridor both ways, the arcade
 	# both ways, the Tower from the landing. --x=nowarm: without.)
+	# THE VOID TOO (owner 2026-12-21, the Steam Deck: "Moving from the VLM2 tunnel to the Neon Void gives a distinct
+	# loading hitch" - here a frame of 120 ms at the tunnel's door, ~1,100 programs made in it): four more frames, out
+	# there as the visitor's camera draws it (room6.gd's layer alone): the landing, the catwalk, Space Giraffe's living
+	# room, the Tower's door (room6 shown for them: room6.gd update).
 	if _warm and not main.tries.has("nowarm"):
 		var cam: Camera3D = main.camera
 		if frames == 8: _warm_mask = cam.cull_mask
@@ -1252,12 +1257,15 @@ func after_camera(_delta: float) -> void:
 			[Vector3(cx, lv + 1.7, z1 + 1.5), PI], [Vector3(cx, lv + 1.7, z0 - 1.0), 0.0],
 			[Vector3(px0 + 1.0, lv + 1.7, pz), -PI / 2.0], [Vector3(px0 + P_ROOM.x - 1.0, lv + 1.7, pz), PI / 2.0],
 			[Vector3(cx, lv + 1.7, z0 + 1.6), PI]]
+		var places: Array = main.warp_places()
+		for i in [14, 15, 16, 17]:   # (main.gd warp_places: the void's landing, its catwalk, the living room, the Tower's door)
+			views.append([(places[i][1] as Vector3) + Vector3(0, main.EYE, 0), places[i][2], true])
 		var v: Array = views[frames - 8]
 		cam.global_transform = Transform3D(Basis(Vector3.UP, v[1]), v[0])
-		cam.cull_mask = 0xFFFFF & ~(HOLO_LAYER | HOLO_LEAF)
+		cam.cull_mask = main.room6.CAT_LAYER if v.size() > 2 else 0xFFFFF & ~(HOLO_LAYER | HOLO_LEAF)
 		out_cam.global_transform = cam.global_transform   # (and the corridor's second camera from the same places)
 	if _warm: return
-	if frames == 13 and _warm_mask >= 0:
+	if frames == 8 + WARM_VIEWS and _warm_mask >= 0:
 		main.camera.cull_mask = _warm_mask
 		main.room6.cam_mode = -1
 		_warm_mask = -1

@@ -3079,6 +3079,95 @@ Explorer pop up over the museum")
   own room most of it). Walked out and in by warps (--x=warpN@F: a warp at frame F): out of the Zone its VLM asleep,
   then rooms 3-5 stopped; out of the void Neon asleep, then rooms 5-7; into the Zone its VLM up at once.
   Tests: --x=allrooms (every room every frame, as before); mainprof prints the rooms updated.
+  THREE FROM THE DECK (2026-12-21, owner: "Psychedelia reports an error showing on the big wall with a popup ...
+  Moving from the VLM2 tunnel to the Neon Void gives a distinct loading hitch. iPad plays slow still, Gridrunner
+  plays at around half speed"):
+  - PSYCHEDELIA: the play folder had no C64/psychedelia-c64.prg - it was never in res/gamefiles.tsv (now: ship), so
+    retro8 showed its "Put ... in the game folder" box, and the museum started it again 0.6 s after each close: the
+    box again. retro8 shows no message box as an exhibit now (the museum is its display: exhibit_port > 0), and
+    room2.gd's Psychedelia is absent (never started) when its file is missing. psychedelia_c64_native is in the
+    smoke run now (its golden pictures: the idle cursor).
+  - THE VOID'S HITCH: the first drawing of the void by the visitor's camera (room6.gd: its layer alone, past the
+    tunnel's door) made its surfaces' programs: here a frame of 120 ms at the door, ~1,100 programs made in it.
+    room8.gd's warming frames, behind the black cover at the start, now draw four views out there too (warp places
+    14-17: the landing, the catwalk, the living room, the Tower's door; room6 shown for them): the same walk, no
+    frame over 25 ms (--x=warp13,walkdown@1300 - walkdown@F: the walk from frame F, after the rooms out of reach have
+    stopped; it prints each slow frame with the pipelines made so far).
+  - THE iPAD AT HALF SPEED: touchHLE holds each picture till the tick round(hz / 60) after the last one's (patch
+    0066 send_frame); the museum told it the SCREEN's rate - the Deck's 90: every 2nd tick, 45 pictures a second at
+    best, 30 with the museum at 60, and the games keep pace by their frames. ipad.gd tick_hz(): 120 only when the
+    museum really runs that fast, else 60 (a picture at every tick). Here, the museum held to 60 (--x=maxfps60):
+    Gridrunner 30 -> 60 pictures a second (--x=hz90: as before).
+  THE PACKED TEXTURES (2026-12-21, owner: "ipad works better now and Psych shows on the wall - it looks like this has
+  a large impact on performance in the second room though. There is still a large stutter entering the Neon Void").
+  The Deck's log (the run before): at the void's door a frame of 3.5 s, kswapd0 (Linux's swapper) 109 % of a core,
+  and on in the void - the Deck short of memory as Neon started beside VLM-2. Here the museum's GPU held 5.4 GB, the
+  textures 5.0 (the Deck's GPU shares its 16 GB). Where (--x=texsteps: at frame 600 every SubViewport, then every
+  texture the nodes and their materials hold - the biggest and the sum by room; ~0.8 GB more is Godot's own, unseen:
+  GI ~280 MB (nogi), shadow maps, the view's buffers; the six 3D portals ~140 MB, --x=vpsmall):
+  - EVERY PICTURE AS IT CAME, 4 bytes a pixel: the models' own (the Zone's TV nine 4096s, 768 MB; the Vita, the
+    iPad, the ST, the Poly Haven props) and the surfaces. tools/museum/tex_pack.py (Godot's editor runs
+    tex_pack.gd: the exported museum cannot compress) packs them once into Museum\packed\<path>.dds (a model's
+    pictures <model>.<n>.dds): DXT1 / DXT5, normal maps BC5, mipmaps made, a model's at most 2048. 762 pictures,
+    5.9 GB as they were -> 809 MB, in 28 s. look.gd takes a packed one where it is (and not older than its source);
+    every model now loads through Look.glb() (main, room3/4/6, ipad, vita, pocketpc, arcade - its worker threads
+    too). --x=nopacked: as before; the log says how many came packed.
+  - EVERY CRT HELD CRT++'S PASSES (crt_look.gd: four at 1280 x 800, three of them half floats, ~28 MB), whatever its
+    look, asleep or not: 0.8 GB. Now 1 x 1 until CRT++ is drawn, again after another look or 3 s asleep; the
+    finished picture an asleep screen shows is kept.
+  The GPU's memory 5.4 -> 2.0 GB, the textures 5.0 -> 1.6 (this PC, the Deck's settings, the hall; the play folder's
+  museum the same). Pictures the same, packed or not (logs\packshots: the hall, the Zone, the arcade, the void, the
+  second room).
+  PSYCHEDELIA ON THE MUSEUM'S CRT: room2.gd psy.use_raw_look() - its own C64 picture comes, its CRT++ (the trails)
+  drawn here; the wall's lamps read the small picture (_average_px). Its data 529 -> 11 MB/s, our scripts in the
+  second room 1.9 -> 0.8 ms (this PC); the wall looks the same (logs\room2psy).
+  THE LOG READS MEMORY TOO (proc_stats.gd, on the Deck): the memory free, the swap used, swapped in / out a second,
+  each program's MB, the pages each waited for from the disk; and on every line the GPU's memory (perf_log.gd).
+  THE DECK'S NEXT LOG (2026-12-21, owner: "Still getting stutter going into the neon void. The second room is good
+  but still dips. The Sheep corridor dips to around 20 when I first go into it ... the main room needs attention next
+  ... We start around 60 but in the middle of the room I get around 40"; the Deck now held at 60):
+  - THE VOID'S STUTTER, AGAIN: museum.exe 1.6 -> 4.3 GB at the tunnel's door, a frame of 1 s, Linux swapping out
+    96 MB/s; Godot's own memory flat. The void's back portal (room6.gd: the tunnel through its door) drew its first
+    frame there with the visitor's whole environment - its own bounce-light volumes and screen-space buffers, +314 MB
+    of textures at once (--x=walkdown prints the GPU's memory now; the Deck's GPU has 1 GB of its own, the rest moved
+    out to the machine's memory). As room8.gd's portals: no SDFGI, SSIL, SSR, volumetric fog - room6.gd's back
+    portal and room7.gd's door to the Tower (its floor's mirror kept). +32 MB there now; in the void 1.94 -> 1.37 GB.
+    Pictures the same (logs\portalshots; room6.gd voidlook14: back into the tunnel). --x=portalgi: as before.
+  - A ~145 MS FRAME AT EVERY GAME'S START (Hover Bovver, Psychedelia - the Sheep corridor's first time -,
+    Trip-A-Tron, the VLMs, Neon, Gridrunner++): Wine's process start on the museum's thread. exhibit.gd _launch: on
+    a worker now, pid taken when it is done (poll / sleep / close); museum.log says "started in N ms" (here 3-4 ms
+    either way). --x=mainlaunch: as before.
+  - THE HALL'S FILMS (its log: other nodes 9-22 ms): every screen's loop 640 x 480 at 60 (six at once), the
+    Gridrunner wall's 960 x 720 at 60, the Sheep corridor's 1440 x 1080 at 60, the bend's Colourspace 1280 x 720 at
+    50. tools/museum/film_small.py makes Deck copies of them all (Museum\loops\small: at 30, at most 960 wide;
+    Colourspace 960 x 540 at 25); screen.gd and room2.gd take them on the Deck (Paths.small_of), their sound from the
+    full film's .ogg. Paths.small_films is set after the command line is read (main.gd _ready; set first inside the
+    --x= parsing, which a Deck never has: its 12:09 walk had the full films everywhere, the Zone's too).
+  THE HALL, AGAIN (owner 2026-12-21: "the main hall still dips to around 40 in the middle, can we have a thorough
+  look at this room"; its log - the full films still -: other nodes 7.4 ms with two films playing, 21.6 with five,
+  32 fps; the GPU 4-9 ms; the museum ~1.15 cores):
+  - THE FILMS: the Deck's copies above (four films in the middle, here: 2.0 -> 0.7 ms). Tried and dropped: each
+    film on a worker thread (Godot's process thread groups) - a VideoStreamPlayer refuses it ("can only be accessed
+    from the main thread", every frame, on stderr).
+  - THE LAMPS' SHADOWS REDRAWN EVERY FRAME: --x=hallaudit (main.gd _audit: draw calls of the view and the shadows,
+    the lamps near, the films, the views drawn, what moved between frames) - 197-340 shadow draws a frame standing
+    still. Godot keeps a lamp's shadow until something in its reach moves: the ceiling's clouds (_sky_drift, boxes
+    for the sun's shadow) were a MultiMesh moved every frame, in reach of every shadowed lamp under the ceiling.
+    They drift in their shader now (cloud_shade.gdshader), and the sun - a spot - is told each frame its shadow
+    changed (its bias stirred by a millionth): 197 -> 52 shadow draws, the sun's alone; the lawn's cloud shadows the
+    same, frame by frame (logs\clouds). --x=cloudsmoved: as before.
+  - THE LOG: "other nodes" split - the films (they process together, between frame_end.gd markers) and the CRTs
+    (crt_look.gd) - and the films playing, with their pixels.
+  - Looked at, left: the scripts (~0.6 ms here, ~3 on the Deck: room8 the most, 0.16); the views drawn in the hall
+    (the lawn's CRT++ alone every frame; the holodeck's panel, the Pocket PC, the void's menu only when changed).
+  THE SECOND ROOM'S FLOOR (owner 2026-12-21: "grainier and less detailed"): the packed textures. A normal map is
+  BC5 there - red and green alone - and old_stone.gdshader read its blue as it was: now made from the other two, as
+  Godot's own materials do. Roughness, AO and height (one channel each) were DXT1, its 4-colour blocks the grain:
+  tex_pack.gd packs them as BC4 now (the joints are cut out of the AO and height by thresholds). The same with
+  and without packing again (logs\floor).
+  - THE LOGS LATE FROM THE DECK: the Deck's Syncthing stopped noticing changed files in folders that already existed
+    (about 10:08; the rebuilt museum\ still within seconds): they came only with a full rescan, 10-45 minutes on.
+    This PC's Syncthing (its API: /rest/db/file) had the Deck's newest version - nothing waiting here.
   BATALYX'S BOX ON IT TOO (2026-12-20): room2.gd bx.use_raw_look(); a face's kept picture is a GPU copy (_keep:
   a SubViewport per face, drawn once). Its native view draws 4 x the C64's pixels (its glides in quarter pixels), so
   its own picture was 4 MB - more than the finished one: the museum 62 -> 75 % of a core. c64lite::SetFineCap (retro8

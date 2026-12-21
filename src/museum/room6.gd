@@ -619,6 +619,15 @@ func _build_portal() -> void:
 	env.glow_enabled = false
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0, 0, 0)
+	# (owner 2026-12-21, the Steam Deck: "still a large stutter entering the Neon Void" - this camera's first frame at
+	# the tunnel's door made its own bounce-light volumes and screen-space buffers: 314 MB of textures, the Deck's GPU
+	# memory full, Linux swapping - a frame of 1 s. As room8.gd's portals (THE PORTALS' SECOND CAMERAS, CHEAP): none
+	# of them. --x=portalgi: as before)
+	if not main.tries.has("portalgi"):
+		env.sdfgi_enabled = false
+		env.ssil_enabled = false
+		env.ssr_enabled = false
+		env.volumetric_fog_enabled = false
 	back_cam.environment = env
 	back_vp.add_child(back_cam)
 	back_quad = MeshInstance3D.new()
@@ -948,10 +957,7 @@ const CHAIR_W := 1.2                  # the armchair's width (a real one's 0.92,
 func _glb(file: String) -> Node3D:
 	var path := Paths.at(MODELS + file)
 	if not FileAccess.file_exists(path): return null
-	var doc := GLTFDocument.new()
-	var state := GLTFState.new()
-	if doc.append_from_file(path, state) != OK: return null
-	var made := doc.generate_scene(state) as Node3D
+	var made := Look.glb(path)
 	if made == null: return null
 	for n in made.find_children("*", "MeshInstance3D", true, false): (n as MeshInstance3D).layers = LAYER
 	return made
@@ -1346,7 +1352,7 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 	var on_shore: bool = zone == REV and main.room7 != null and main.room7.in_hall(p)   # (Revolution's hall: open to the void)
 	var at_door: bool = zone == TUBE and p.x > door_x - 9.0 and p.y < 1.2                   # (the tunnel's last metres: the void through its door)
 	var near := here or on_shore or at_door
-	visible = near or zone == REV
+	visible = near or zone == REV or (main.room8 != null and main.room8.warming)   # (room8.gd's warming frames: drawn once at the start)
 	_portal(zone)
 	var in_room := here and _in_room(p)
 	if (played or menu) and not in_room:
@@ -1634,7 +1640,8 @@ func _tests() -> void:
 		[room_world(Vector3(cx + 0.2, 0, tv_at.z - 2.3)), room_world(Vector3(cx + 0.7, 0.0, tv_at.z - 0.6))],
 		[Vector3(east_x + 0.5, 0, side_z), Vector3(shore_x, 1.5, side_z)], [Vector3(east_x + 12.0, 0, side_z), room_world(Vector3(cx, 1.0, tv_at.z - 3.0))],
 		[Vector3(east_x + 3.0, 0, side_z), Vector3(east_x + 14.0, -1.5, side_z - 6.0)],
-		[room_world(Vector3(cx - ROOM.x / 2.0 + 1.9, 0, s1 - 1.8)), room_world(Vector3(cx - ROOM.x / 2.0 + 0.3, 0.7, s1 - 0.3))]]   # (13: the guitar's corner)
+		[room_world(Vector3(cx - ROOM.x / 2.0 + 1.9, 0, s1 - 1.8)), room_world(Vector3(cx - ROOM.x / 2.0 + 0.3, 0.7, s1 - 0.3))],   # (13: the guitar's corner)
+		[Vector3(door_x + 2.0, 0, ez), Vector3(door_x - 4.0, 1.4, ez)]]   # (14: back into the tunnel through its door's portal)
 	for i in looks.size():
 		if main.tries.has("voidlook%d" % i) and frames >= 200 and frames < 204:
 			var from: Vector3 = looks[i][0]

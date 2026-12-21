@@ -9,6 +9,7 @@
 # Whoever holds it calls step() each frame with the pad (SDL's button bits, six axes) and whether it is in the hands.
 extends Node3D
 const Paths := preload("res://paths.gd")
+const Look := preload("res://look.gd")   # (its glb(): THE PACKED TEXTURES)
 
 const Exhibit := preload("res://exhibit.gd")
 # Each game's options: the launcher's (src/minotaur/minotaur.cpp), without what dresses the window round the
@@ -191,10 +192,7 @@ func setup(root_dir: String, userdata_dir: String) -> void:
 func _model() -> Node3D:
 	var path := Paths.at("Museum/models/ipad_2.glb")
 	if not FileAccess.file_exists(path): return null
-	var doc := GLTFDocument.new()
-	var state := GLTFState.new()
-	if doc.append_from_file(path, state) != OK: return null
-	return doc.generate_scene(state) as Node3D
+	return Look.glb(path)
 
 
 func _picture(file: String) -> Texture2D:
@@ -276,6 +274,24 @@ func close() -> void:
 	home()
 
 
+# The rate the museum tells the game it ticks at. touchHLE holds each picture till the tick round(hz / 60) after the
+# last picture's (patch 0066 send_frame: even pictures at 120 Hz) - so a game draws no faster than the museum's ticks
+# over that. Told the SCREEN's rate, the Steam Deck's 90 made it every 2nd tick: 45 pictures a second at best, ~30 with
+# the museum at 60 - the game at half speed (owner 2026-12-21: "iPad plays slow still, Gridrunner plays at around
+# half speed"; its games keep pace by their frames). Now what the museum really does: 120 only when it really runs
+# that fast, else 60 - a picture at every tick, the game on its own pace. (tests: --x=hz90 - the screen's 90 told,
+# as before on the Deck)
+static var _hz90 := -1
+func tick_hz() -> float:
+	var screen := DisplayServer.screen_get_refresh_rate()
+	if _hz90 < 0:
+		_hz90 = 0
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--x=") and "hz90" in a.trim_prefix("--x=").split(","): _hz90 = 1
+	if _hz90 == 1: return 90.0
+	return 120.0 if Engine.get_frames_per_second() >= 110.0 and screen >= 110.0 else 60.0
+
+
 func step(delta: float, buttons: int, axes: Array, in_hands: bool) -> void:
 	time += delta
 	var pressed := buttons & ~prev_buttons
@@ -287,7 +303,7 @@ func step(delta: float, buttons: int, axes: Array, in_hands: bool) -> void:
 			home()
 		else:
 			exhibit.poll()
-			exhibit.send_tick(buttons & ~KEPT, axes, in_hands, maxf(60.0, DisplayServer.screen_get_refresh_rate()))
+			exhibit.send_tick(buttons & ~KEPT, axes, in_hands, tick_hz())
 			exhibit.take(in_hands)
 			pictures = exhibit.taken
 			if exhibit.lost:                    # the game closed itself (its own Quit): home

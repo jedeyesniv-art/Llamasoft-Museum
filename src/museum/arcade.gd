@@ -266,10 +266,7 @@ static func prefetch() -> void:
 		if seen.has(path) or not FileAccess.file_exists(path): continue
 		seen[path] = true
 		var slot := [-1, null]
-		slot[0] = WorkerThreadPool.add_task(func():
-			var doc := GLTFDocument.new()
-			var st := GLTFState.new()
-			if doc.append_from_file(path, st) == OK: slot[1] = doc.generate_scene(st))
+		slot[0] = WorkerThreadPool.add_task(func(): slot[1] = Look.glb(path))
 		_ahead[path] = slot
 
 
@@ -279,10 +276,7 @@ static func _scene_of(path: String) -> Node3D:
 		_ahead.erase(path)
 		WorkerThreadPool.wait_for_task_completion(slot[0])
 		return slot[1]
-	if not FileAccess.file_exists(path): return null
-	var doc := GLTFDocument.new()
-	var st := GLTFState.new()
-	return doc.generate_scene(st) if doc.append_from_file(path, st) == OK else null
+	return Look.glb(path)
 func _model(id: String, at: Vector3, yaw: float, to_wall := false) -> Dictionary:
 	var rig := Node3D.new()
 	rig.rotation.y = yaw

@@ -19,16 +19,65 @@ static var _tex := {}
 static var _mats := {}
 
 
+static var no_textures := false     # (tests: --x=notex - none of these loaded: what they hold, measured)
+static var no_packed := false       # (tests: --x=nopacked - the pictures as they are, uncompressed, as before)
+static var loaded_bytes := 0        # what the surfaces and pictures hold as loaded (the GPU's copy: the same)
+static var packed_used := 0         # how many came packed
+
+# THE PACKED TEXTURES (owner 2026-12-21, the Steam Deck: "still a large stutter entering the Neon Void" - its log a
+# frame of 3.5 s there, Linux swapping; the museum held 5 GB of textures, every picture as it came, 4 bytes a pixel,
+# and the Deck's GPU shares the machine's 16 GB): tools/museum/tex_pack.py compresses them once - the surfaces, the
+# pictures, the models' own - into Museum\packed\ (the same path under it, + .dds; a model's pictures <model>.<n>.dds),
+# DXT1 / DXT5 (a quarter or an eighth of the size), the normal maps BC5, all with their mipmaps; here each is taken
+# from there when it is there. (Godot's exported museum cannot compress: its editor can, so the tool runs that.)
+static func packed_of(path: String, suffix := ".dds") -> String:
+	if no_packed: return ""
+	var museum := Paths.at("Museum").trim_suffix("/")
+	if not path.begins_with(museum + "/"): return ""
+	var p := Paths.at("Museum/packed").trim_suffix("/") + path.substr(museum.length()) + suffix
+	if not FileAccess.file_exists(p): return ""
+	# (one older than its source - the picture changed since: not used, the source is; tex_pack.py makes it again)
+	return p if FileAccess.get_modified_time(p) >= FileAccess.get_modified_time(path) else ""
+
+
+static func _dds(path: String) -> Image:
+	var im := Image.new()
+	return im if im.load_dds_from_buffer(FileAccess.get_file_as_bytes(path)) == OK else null
+
+
 static func _texture(path: String) -> ImageTexture:
 	if _tex.has(path): return _tex[path]
 	var t: ImageTexture = null
-	if FileAccess.file_exists(path):
-		var im := Image.load_from_file(path)
+	if FileAccess.file_exists(path) and not no_textures:
+		var packed := packed_of(path)
+		var im := _dds(packed) if packed != "" else null
+		if im != null: packed_used += 1
+		else:
+			im = Image.load_from_file(path)
+			if im != null: im.generate_mipmaps()
 		if im != null:
-			im.generate_mipmaps()
+			loaded_bytes += im.get_data_size()
 			t = ImageTexture.create_from_image(im)
 	_tex[path] = t
 	return t
+
+
+# A model (.glb / .gltf) as a scene, its pictures packed where they are (THE PACKED TEXTURES) - every model the
+# museum loads comes through here. null if it is missing or broken. (Safe on a worker thread: the arcade's.)
+static func glb(path: String) -> Node3D:
+	if not FileAccess.file_exists(path): return null
+	var doc := GLTFDocument.new()
+	var state := GLTFState.new()
+	if doc.append_from_file(path, state) != OK: return null
+	var imgs := state.get_images()
+	for i in imgs.size():
+		var packed := packed_of(path, ".%d.dds" % i)
+		if packed == "" or not (imgs[i] is ImageTexture): continue
+		var im := _dds(packed)
+		if im != null:
+			(imgs[i] as ImageTexture).set_image(im)
+			packed_used += 1
+	return doc.generate_scene(state) as Node3D
 
 
 # A real surface. tint multiplies its colour (the white woodchip paper painted magnolia); metres = how much of
@@ -238,12 +287,7 @@ static func environment(env: Environment, gi: int, ao: bool) -> void:
 # One of the museum's models, by its path under Museum\models (a .glb of ours, or "ph/<id>/<id>.gltf": Poly Haven's,
 # tools/museum/get_models.py); null where the museum has not got it. Its meshes on the given layers.
 static func model(rel: String, layers := 1) -> Node3D:
-	var path := Paths.at("Museum/models/" + rel)
-	if not FileAccess.file_exists(path): return null
-	var doc := GLTFDocument.new()
-	var state := GLTFState.new()
-	if doc.append_from_file(path, state) != OK: return null
-	var scene := doc.generate_scene(state) as Node3D
+	var scene := glb(Paths.at("Museum/models/" + rel))
 	if scene == null: return null
 	for mi in meshes(scene): mi.layers = layers
 	return scene

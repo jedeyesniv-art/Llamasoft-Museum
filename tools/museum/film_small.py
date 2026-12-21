@@ -4,7 +4,13 @@ rate: the Zone's four full-size films took 33-44 ms of each Deck frame (owner 20
 4.3 ms on the PC). Each is played through once by src/museum/film.tscn --ogv under Godot's movie writer at the new size,
 30 a second (the arcade's films were made 640 x 360 at 30 for the same reason - film_arcade.py).
 
-    python -I tools/museum/film_small.py [name ...]   (none: all four)
+THE HALL'S TOO (owner 2026-12-21: "the main room needs attention next for framerate. We start around 60 but in the
+middle of the room I get around 40"; "The Sheep corridor dips to around 20 when I first go into it" - its log: the
+films 9-22 ms a frame): every screen's loop (Museum\\loops\\<game id>.ogv, record.bat: 640 x 480 at 60; the Gridrunner
+wall's 960 x 720; the Sheep corridor's 1440 x 1080) at 30 a second, at most 960 wide; the second room's Colourspace
+wall at 25. screen.gd / room2.gd take them on the Deck (their sound from the full film's own .ogg).
+
+    python -I tools/museum/film_small.py [name ...]   (none: all of them; one already made and newer is kept)
 """
 import os, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -16,15 +22,37 @@ FILMS = {   # name: the small size (half each way; never stretched - the same sh
     't4k_logo': (640, 360),       # 1280 x 720 at 60
     't3k_logo': (640, 360),       # 1280 x 720 at 30
     't2k_attract': (640, 480),    # 640 x 480 at 60: the size kept (the Jaguar's picture on the TV), the rate halved
+    'colourspace_wall': (960, 540, 25),   # 1280 x 720 at 50 (its light: colourspace_wall.txt, by the film's time)
 }
+WIDEST = 960                      # the screens' loops: their own size up to this, at FPS
+
+
+def theora_size(path):
+    b = open(path, 'rb').read(4096)
+    i = b.find(b'\x80theora')
+    h = b[i + 7:]
+    return int.from_bytes(h[7:10], 'big'), int.from_bytes(h[10:13], 'big')
+
+
+def screen_loops():
+    d = os.path.join(ROOT, 'Museum', 'loops')
+    return sorted(f[:-4] for f in os.listdir(d) if f.endswith('_native.ogv'))
 
 
 def small(name):
-    W, H = FILMS[name]
     src = os.path.join(ROOT, 'Museum', 'loops', name + '.ogv')
+    if name in FILMS:
+        W, H = FILMS[name][:2]
+        fps = FILMS[name][2] if len(FILMS[name]) > 2 else FPS
+    else:
+        W, H = theora_size(src)
+        if W > WIDEST: W, H = WIDEST, round(H * WIDEST / W / 2) * 2
+        fps = FPS
     out_dir = os.path.join(ROOT, 'Museum', 'loops', 'small')
     os.makedirs(out_dir, exist_ok=True)
     out = os.path.join(out_dir, name + '.ogv')
+    if len(sys.argv) < 2 and os.path.exists(out) and os.path.getmtime(out) >= os.path.getmtime(src):
+        return
     override = os.path.join(ROOT, 'src', 'museum', 'override.cfg')
     open(override, 'w').write('[display]\nwindow/size/viewport_width.movie=%d\nwindow/size/viewport_height.movie=%d\n'
                               'window/size/viewport_width=%d\nwindow/size/viewport_height=%d\n\n[editor]\n'
@@ -32,11 +60,11 @@ def small(name):
     log = open(os.path.join(ROOT, 'logs', 'film_small_%s.txt' % name), 'w')
     try:
         subprocess.run([GODOT, '--path', os.path.join(ROOT, 'src', 'museum'), 'res://film.tscn', '--resolution', '%dx%d' % (W, H),
-                        '--write-movie', out, '--fixed-fps', str(FPS), '--', '--ogv=' + src], stdout=log, stderr=subprocess.STDOUT, check=True)
+                        '--write-movie', out, '--fixed-fps', str(fps), '--', '--ogv=' + src], stdout=log, stderr=subprocess.STDOUT, check=True)
     finally:
         os.remove(override)
-    print('%-12s %d x %d at %d -> %s (%.1f MB, was %.1f)' % (name, W, H, FPS, out, os.path.getsize(out) / 1e6, os.path.getsize(src) / 1e6))
+    print('%-12s %d x %d at %d -> %s (%.1f MB, was %.1f)' % (name, W, H, fps, out, os.path.getsize(out) / 1e6, os.path.getsize(src) / 1e6))
 
 
-for n in sys.argv[1:] or list(FILMS):
+for n in sys.argv[1:] or list(FILMS) + screen_loops():
     small(n)

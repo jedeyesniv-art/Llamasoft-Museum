@@ -487,6 +487,12 @@ func _build_door() -> void:
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0, 0, 0)
 	env.ssr_enabled = true                              # (the floor's mirror)
+	# (owner 2026-12-21, the Steam Deck: room6.gd's back portal - its bounce-light volumes 314 MB, made at its first
+	# frame: here the same. --x=portalgi: as before)
+	if not main.tries.has("portalgi"):
+		env.sdfgi_enabled = false
+		env.ssil_enabled = false
+		env.volumetric_fog_enabled = false
 	door_cam.environment = env
 	door_vp.add_child(door_cam)
 	door_quad = MeshInstance3D.new()

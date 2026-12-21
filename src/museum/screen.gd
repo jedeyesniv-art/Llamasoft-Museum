@@ -20,6 +20,7 @@ const LightProbe := preload("res://light_probe.gd")
 
 const Exhibit := preload("res://exhibit.gd")
 const Look := preload("res://look.gd")
+const Paths := preload("res://paths.gd")
 
 const STOP_AFTER := 5.0              # the pad put down: the game is kept this long, then closed
 
@@ -279,7 +280,7 @@ func _loop(dir: String) -> void:
 	if not FileAccess.file_exists(ogg) or FileAccess.get_modified_time(ogg) < FileAccess.get_modified_time(ogv):
 		_sound_out_of(ogv, ogg)
 	var stream := VideoStreamTheora.new()
-	stream.file = ogv
+	stream.file = Paths.small_of(ogv)   # (the Deck's copy: tools/museum/film_small.py THE HALL'S TOO; the sound the full film's)
 	film = VideoStreamPlayer.new()
 	film.stream = stream
 	film.loop = true

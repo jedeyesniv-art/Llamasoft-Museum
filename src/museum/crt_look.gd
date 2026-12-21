@@ -40,6 +40,14 @@ var _cur: SubViewport
 var _cur_mat: ShaderMaterial
 var _at := 0                         # the newest trail
 var _last_us := 0
+# CRT++'S PASSES ONLY WHILE THEY ARE USED (owner 2026-12-21, the Steam Deck: "still a large stutter entering the Neon
+# Void" - the Deck swapping; every CRT here held its CRT++ passes, four at 1280 x 800, three of them half floats,
+# ~28 MB, whatever its look and asleep or not: 0.8 GB in all, the Deck's GPU sharing its memory). They are 1 x 1 until
+# CRT++ is drawn, and again once the look is another or the screen has slept IDLE_FREE s; the finished picture, which
+# an asleep screen shows, is kept.
+const IDLE_FREE := 3.0
+var _psy_on := false
+var _idle := 0.0
 
 
 static func _pass(size: Vector2i, hdr: bool, shader: String) -> Array:
@@ -59,6 +67,7 @@ static func _pass(size: Vector2i, hdr: bool, shader: String) -> Array:
 
 
 func _init() -> void:
+	process_priority = 200   # (frame_end.gd CRTS: the performance log times the CRTs together)
 	raw_image = Image.create_empty(16, 12, false, Image.FORMAT_RGBA8)
 	raw = ImageTexture.create_from_image(raw_image)
 	_out = SubViewport.new()
@@ -91,18 +100,18 @@ func _init() -> void:
 	_mid = p[0]
 	_mid_mat = p[1]
 	parent.add_child(_mid)
-	p = _pass(Vector2i(PSY_W, PSY_H), true, "mix")
+	p = _pass(Vector2i(1, 1), true, "mix")
 	_mix = p[0]
 	_mix_mat = p[1]
 	_mid.add_child(_mix)
 	parent = _mix
 	for i in 2:
-		p = _pass(Vector2i(PSY_W, PSY_H), true, "trail")
+		p = _pass(Vector2i(1, 1), true, "trail")
 		_trails.append(p[0])
 		_trail_mats.append(p[1])
 		parent.add_child(p[0])
 		parent = p[0]
-	p = _pass(Vector2i(PSY_W, PSY_H), false, "blit")
+	p = _pass(Vector2i(1, 1), false, "blit")
 	_cur = p[0]
 	_cur_mat = p[1]
 	parent.add_child(_cur)
@@ -146,9 +155,24 @@ func _set_all(mode: int) -> void:
 	for v in _trails: v.render_target_update_mode = mode
 
 
-func _process(_delta: float) -> void:
+# CRT++'s passes at their size, or 1 x 1 (their pictures freed).
+func _psy_size(on: bool) -> void:
+	if on == _psy_on: return
+	_psy_on = on
+	var size := Vector2i(PSY_W, PSY_H) if on else Vector2i(1, 1)
+	for v in [_mix, _cur, _trails[0], _trails[1]]:
+		(v as SubViewport).size = size
+		((v as SubViewport).get_child(0) as ColorRect).size = Vector2(size)   # (its pass: the first child, _pass)
+	_last_us = 0
+
+
+func _process(delta: float) -> void:
 	_set_all(SubViewport.UPDATE_DISABLED)
-	if not active: return
+	if not active:
+		_idle += delta
+		if _idle > IDLE_FREE: _psy_size(false)
+		return
+	_idle = 0.0
 	_out.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	if showing_full or look.size() < 44:
 		_back.size = Vector2(_out.size)
@@ -167,6 +191,7 @@ func _process(_delta: float) -> void:
 	var lines := Vector2(look[6], look[7])
 	var rw := raw_image.get_width()
 	var rh := raw_image.get_height()
+	_psy_size(mode == 2)
 	if mode == 0:
 		_face_mat.set_shader_parameter("plain", 1 if look[8] > 0.5 else 2)
 		_face_mat.set_shader_parameter("pic", raw)

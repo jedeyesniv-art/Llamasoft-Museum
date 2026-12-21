@@ -6,8 +6,14 @@ extends Node
 var at := 0                          # usec
 
 
-func _init() -> void:
-	process_priority = 1 << 30
+# (OTHER NODES SPLIT, 2026-12-21 - the hall on the Deck, its other nodes 9-22 ms: markers between the groups too,
+# by their priority - perf_log.gd: the films at FILMS, crt_look.gd at CRTS)
+const FILMS := 100
+const CRTS := 200
+
+
+func _init(priority := 1 << 30) -> void:
+	process_priority = priority
 
 
 func _process(_delta: float) -> void:

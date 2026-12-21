@@ -20,6 +20,7 @@
 # glass a near-black gloss.
 extends Node3D
 const Paths := preload("res://paths.gd")
+const Look := preload("res://look.gd")   # (its glb(): THE PACKED TEXTURES)
 
 const Exhibit := preload("res://exhibit.gd")
 const KEEP := 60.0                    # put down or away, the game stays on this long
@@ -89,13 +90,10 @@ func setup(main_: Node, home_: Node, root: String, ud: String, port: int, at: Ve
 	add_child(hold)
 	var path := Paths.at("Museum/models/ps_vita.glb")
 	if FileAccess.file_exists(path):
-		var doc := GLTFDocument.new()
-		var state := GLTFState.new()
-		if doc.append_from_file(path, state) == OK:
-			var made := doc.generate_scene(state) as Node3D
-			if made != null:
-				hold.add_child(made)
-				_darken(made)
+		var made := Look.glb(path)
+		if made != null:
+			hold.add_child(made)
+			_darken(made)
 	if hold.get_child_count() == 0:   # (no model: a black slab of its size)
 		var slab := MeshInstance3D.new()
 		var bm := BoxMesh.new()

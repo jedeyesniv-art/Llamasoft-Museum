@@ -154,6 +154,9 @@ games and files the Collection has - it would have zero games without it. A rele
   grey it in the picker, A opens its Steam page / the Game Files folder (MUSEUM.md section 16 OUT OF ORDER). Files: tools/museum/get_materials.py (+ decals),
   get_models.py (CC0, ambientCG / Poly Haven), cloth.py (Blender), arcade_art.py + arcade_sheets.py (the arcade's own
   pictures and dust sheets), holodeck_door.py (Blender: the holodeck's door from its download), void_art.py (the void's flat: made-up covers, posters). Lamps need shadows now (bounced light leaks through walls).
+  TEXTURES GO PACKED: every model loads through Look.glb(), every surface / picture through look.gd; after adding or
+  changing a picture or model run `python -I tools/museum/tex_pack.py` (-> Museum\packed: GPU-compressed, a quarter to
+  an eighth of the memory; a missing or stale one falls back to the plain picture). MUSEUM.md THE PACKED TEXTURES.
 - WHERE THINGS ARE: src/museum/paths.gd, never a path of its own. A script names a thing by its place in the source
   tree ("build/retro8.exe", "Atari/x.jag", "art/panels/...", "Museum/models/...") and Paths.at() says where it is: the
   repo, or a play folder (the Collection's programs beside its launcher, game files in library\, the museum's own

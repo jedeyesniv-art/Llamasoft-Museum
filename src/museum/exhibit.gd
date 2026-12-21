@@ -241,8 +241,7 @@ func start_process() -> void:
 		a.append("--exhibit=%d" % port)
 		var saves := _saves_arg()
 		if saves != "": a.append(saves)
-		pid = OS.create_process(other.replace("/", "\\"), a)
-		if pid <= 0: push_error("couldn't start " + other)
+		_launch(other.replace("/", "\\"), a)
 		return
 	var exe := Paths.at("build/retro8.exe")
 	var args := PackedStringArray(["--game=" + game_id, "--exhibit=%d" % port])
@@ -251,9 +250,46 @@ func start_process() -> void:
 	if winsize != "": args.append("--winsize=" + winsize)
 	if raw_look: args.append("--exhibit-raw")
 	args.append_array(more_args)
-	pid = OS.create_process(exe.replace("/", "\\"), args)
-	if pid <= 0:
-		push_error("couldn't start " + exe)
+	_launch(exe.replace("/", "\\"), args)
+
+
+# STARTED OFF THE MUSEUM'S THREAD (owner 2026-12-21, the Steam Deck: "The Sheep corridor dips to around 20 when I
+# first go into it" - its log: a frame of ~145 ms each time a game's program started (Hover Bovver, Psychedelia,
+# Trip-A-Tron, the VLMs, Neon, Gridrunner++): Wine's process start, the museum held for it. Now on a worker; `pid`
+# comes when it has started (_launched, from poll / sleep), and the time it took is printed. --x=mainlaunch: as before)
+static var main_launch := false
+var _launch_task := -1
+var _launch_pid := 0
+var _launch_us := 0
+var _launch_what := ""
+
+func _launch(exe: String, args: PackedStringArray) -> void:
+	_launched()   # (one before still starting: taken first)
+	_launch_what = exe.get_file()
+	if main_launch:
+		var t0 := Time.get_ticks_usec()
+		pid = OS.create_process(exe, args)
+		_launch_us = Time.get_ticks_usec() - t0
+		_launch_pid = pid
+		_launch_task = -2
+		_launched()
+		return
+	_launch_task = WorkerThreadPool.add_task(func() -> void:
+		var t0 := Time.get_ticks_usec()
+		_launch_pid = OS.create_process(exe, args)
+		_launch_us = Time.get_ticks_usec() - t0)
+
+
+# The started program's pid, once its start is done (waits for it when `wait`).
+func _launched(wait := true) -> void:
+	if _launch_task == -1: return
+	if _launch_task >= 0:
+		if not wait and not WorkerThreadPool.is_task_completed(_launch_task): return
+		WorkerThreadPool.wait_for_task_completion(_launch_task)
+	_launch_task = -1
+	pid = _launch_pid
+	if pid <= 0: push_error("couldn't start " + _launch_what)
+	else: print("exhibit: %s (%s) started in %.0f ms" % [game_id, _launch_what, _launch_us / 1000.0])
 
 
 # The link's upkeep, once a frame: connects, and starts the game again when it has gone.
@@ -267,6 +303,7 @@ func sleep() -> void:
 			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, true)
 	asleep = true
 	if crt != null: crt.active = false
+	_launched()
 	if pid > 0:   # (LET GO: it quits as its link goes - else it is ended, REAP_AFTER s on)
 		_let_go.append([pid, Time.get_ticks_msec() / 1000.0 + REAP_AFTER])
 		pid = 0
@@ -359,6 +396,7 @@ func _guard_step() -> void:
 
 func poll() -> void:
 	_guard_step()
+	if _launch_task >= 0: _launched(false)
 	if asleep: return
 	# (with the reader running the link is not polled here: the poll takes "readable, nothing to read" for the other
 	# side's goodbye - and the reader has just read it. The reader ends when the link does: that is the sign.)
@@ -768,6 +806,7 @@ func stats_text() -> String:
 
 
 func close() -> void:
+	_launched()
 	if crt != null:
 		crt.queue_free()
 		crt = null

@@ -273,7 +273,7 @@ func _build_colourspace(loops: String) -> void:
 	var ogv := loops.path_join("colourspace_wall.ogv")
 	if FileAccess.file_exists(ogv):
 		var stream := VideoStreamTheora.new()
-		stream.file = ogv
+		stream.file = Paths.small_of(ogv)   # (the Deck's copy: tools/museum/film_small.py)
 		cs_film = VideoStreamPlayer.new()
 		cs_film.stream = stream
 		cs_film.loop = true
@@ -728,7 +728,15 @@ func _build_psychedelia(ud: String, port: int) -> void:
 	# (its 1280 x 960 pictures, ~5 MB, up to 50 a second: read off the museum's own thread - 1.8 ms of every frame
 	# there, up to 6 at once; owner 2026-12-19: "performance from the sheep tunnel through to the C64 room")
 	psy.read_thread = not main.tries.has("noreader")
+	# (owner 2026-12-21, the Steam Deck: "it looks like this has a large impact on performance in the second room" -
+	# 1280 x 960 finished pictures, 5 MB each, up to 50 a second. Now its own C64 picture comes and its CRT, the
+	# trails as set above, is drawn here - crt_look.gd, as Batalyx's box and the hall's screens; the wall's lamps
+	# read the small picture: _psy_light)
+	psy.use_raw_look()
 	psy.asleep = true
+	# (its program off the Psychedelia disk - tools/psychedelia_extract.py, in the game files' table since 2026-12-21:
+	# not there, the wall stays dark - never started, nor started again and again - owner 2026-12-21, the Steam Deck)
+	psy.absent = not FileAccess.file_exists(Paths.at("C64/psychedelia-c64.prg"))
 	# the picture in three parts round the doorway's stone frame (each its own part of the picture)
 	var w := SIZE - 2.0
 	var h := PSY_H   # (owner 2026-12-19: "looks a little short, let's have it at full height": the whole picture, not its middle 70 %)
@@ -1461,6 +1469,19 @@ func _average(img: Image, u: float, v: float, du: float, dv: float) -> Color:
 	return sum / float(S * S)
 
 
+# The same from a picture's RGBA bytes (Psychedelia's own C64 picture: the museum draws its look).
+func _average_px(px: PackedByteArray, w: int, h: int, u: float, v: float, du: float, dv: float) -> Color:
+	const S := 6
+	var sum := Color(0, 0, 0)
+	for sy in S:
+		for sx in S:
+			var x := clampi(int((u + ((sx + 0.5) / S - 0.5) * du) * w), 0, w - 1)
+			var y := clampi(int((v + ((sy + 0.5) / S - 0.5) * dv) * h), 0, h - 1)
+			var i := (y * w + x) * 4
+			sum += Color(pow(px[i] / 255.0, 2.2), pow(px[i + 1] / 255.0, 2.2), pow(px[i + 2] / 255.0, 2.2))
+	return sum / float(S * S)
+
+
 func _set_lamp(lamp: OmniLight3D, col: Color, power: float) -> void:
 	var peak := maxf(col.r, maxf(col.g, col.b))
 	if peak < 0.001:
@@ -1472,11 +1493,14 @@ func _set_lamp(lamp: OmniLight3D, col: Color, power: float) -> void:
 
 # The wall's lamps from its picture: each part's average colour, eased; down with the plaza's light.
 func _psy_light(delta: float) -> void:
-	var on := not psy.asleep and psy.pic_w > 0 and psy.picture_image != null
+	var raw: bool = psy.raw_look
+	var on := not psy.asleep and (psy.px_w > 0 and psy.pixels.size() >= psy.px_w * psy.px_h * 4 if raw else psy.pic_w > 0 and psy.picture_image != null)
 	var read := not on or frames % 4 == 0
 	for i in psy_lamps.size():
 		if read:
-			var col := _average(psy.picture_image, psy_cells[i].x, psy_cells[i].y, 1.0 / PSY_GRID.x, 1.0 / PSY_GRID.y) if on else Color(0, 0, 0)
+			var col := Color(0, 0, 0)
+			if on and raw: col = _average_px(psy.pixels, psy.px_w, psy.px_h, psy_cells[i].x, psy_cells[i].y, 1.0 / PSY_GRID.x, 1.0 / PSY_GRID.y)
+			elif on: col = _average(psy.picture_image, psy_cells[i].x, psy_cells[i].y, 1.0 / PSY_GRID.x, 1.0 / PSY_GRID.y)
 			psy_now[i] = psy_now[i].lerp(col, minf(1.0, delta * 6.0))
 		_set_lamp(psy_lamps[i], psy_now[i], PSY_POWER / float(PSY_GRID.x * PSY_GRID.y) * dim_k)
 	for k in psy_beams.size():   # (the picture's left is the wall's south end: the first beam's)
