@@ -3023,6 +3023,14 @@ Explorer pop up over the museum")
   asleep (_lawn_screen_kept); the kept pictures (lawn_screen.png, lawn_house.png) are read back from the GPU only
   while their files are missing. The lawn's data 147 -> 5 MB/s, the museum's scripts 1.3 -> 0.9 ms (this PC, the
   same view); about a dozen more draw calls for the CRT passes. The house came out the same (logs/look/lawn_*).
+  THE TEMPEST ZONE ON THE DECK (2026-12-20, owner: "around 20fps"; the Deck's log: 18 fps walking, the VLM making
+  12-18 pictures a second, scripts 9 ms, GPU 4.5 ms - neither the cause). Not the GPU: the 96 shells, their mirror, the
+  glow, the dry ice and the beams cost this PC's GPU ~0.1 ms together (--x=nostack, nomirror, noglow, nodryice,
+  nobeamlight). The processor shared: held to two cores (scratch squeeze.py: psutil affinity on the museum and its
+  programs), the Zone 86 fps, the hall 120, the Zone without the VLM 118. room4.gd now ticks the VLM at about the
+  Jaguar's 60 (every = round(hz / 60): every other frame at 120 Hz, 45 a second at the Deck's 90; hz / every told)
+  and takes its finished picture - only the soft glow behind the dome - at 320 x 240: 112 fps on two cores, the
+  VLM's data 147 -> 17 MB/s. The sky looks the same (logs/look/sky_*).
   BATALYX'S BOX ON IT TOO (2026-12-20): room2.gd bx.use_raw_look(); a face's kept picture is a GPU copy (_keep:
   a SubViewport per face, drawn once). Its native view draws 4 x the C64's pixels (its glides in quarter pixels), so
   its own picture was 4 MB - more than the finished one: the museum 62 -> 75 % of a core. c64lite::SetFineCap (retro8

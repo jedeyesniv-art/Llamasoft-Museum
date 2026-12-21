@@ -539,6 +539,9 @@ func _build_vlm() -> void:
 	add_child(stack)
 	stack.mesh_instance.layers = LAYER
 	if stack.mirror_instance != null: stack.mirror_instance.layers = LAYER
+	if main.tries.has("nostack"):   # (tests: the dome's shells left out - what they cost)
+		stack.mesh_instance.visible = false
+		if stack.mirror_instance != null: stack.mirror_instance.visible = false
 	vlm_lamp = _lamp(Vector3(stack.position.x, TOP + 30.0, stack.position.z), Color(0.6, 0.3, 1.0), 0.0, 260.0)
 	if main.tries.has("noglow"): return   # (tests: the dome without its CRT++ sky)
 	var made := _glow(vlm.picture, glow_mats)
@@ -1217,9 +1220,14 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, active := true, in_
 	# it ran on unseen before, its pictures and slices thrown away - 2026-12-17, T3K's station at ~94 fps)
 	if not vlm.asleep:
 		vlm.poll()
-	if not vlm.asleep and stack.level > 0.0:
+	# THE ZONE ON THE DECK (2026-12-20, owner: "around 20fps"): the museum and vlm.exe shared the Deck's four cores, the
+	# VLM ticked at the screen's rate (90 / 120 a second), its finished picture 640 x 480 - the Zone ran at the VLM's
+	# pace (18 fps, the VLM 12-18 pictures a second). Held to two cores here: 86 fps; no VLM 118; the VLM ticked at
+	# about the Jaguar's 60 (every other frame at 120 Hz; 45 at the Deck's 90) and its picture 320 x 240: 115.
+	var every := maxi(1, roundi(hz / 60.0))
+	if not vlm.asleep and stack.level > 0.0 and frames % every == 0:
 		var mine := synth and _sky() == 0
-		vlm.send_tick(int(synth_pad[0]) if mine else 0, synth_pad[1] if mine else [0, 0, 0, 0, 0, 0], mine, hz)
+		vlm.send_tick(int(synth_pad[0]) if mine else 0, synth_pad[1] if mine else [0, 0, 0, 0, 0, 0], mine, hz / every)
 		vlm.take(false)
 		var tf := Time.get_ticks_usec()
 		for st in vlm.states: stack.feed(st)
@@ -1419,7 +1427,9 @@ func prof_text() -> String:
 # ------------------------------------------------------------------------------------------------- the lightsynths
 
 func _vlm_args() -> PackedStringArray:
-	var a := PackedStringArray(["--exhibit-depth", "--winsize=640x480"])
+	# (320 x 240: its finished picture is only the soft glow behind the dome - _glow; the shells are its marks, sent
+	# apart. 640 x 480 was 147 MB/s at 120 Hz - THE ZONE ON THE DECK, below)
+	var a := PackedStringArray(["--exhibit-depth", "--winsize=320x240"])
 	# (the room's look: the museum's own - a change every 30 s at random - or the visitor's)
 	var auto := int(look.vlm_auto)
 	a.append("--set=auto_fx=" + ("beats" if auto >= 9999 else str(auto)))

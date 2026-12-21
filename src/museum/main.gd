@@ -2217,6 +2217,11 @@ func _mp_print() -> void:
 	var s := PackedStringArray()
 	for r in rows.slice(0, 10): s.append("%s %.2f (%.1f)" % r)
 	print("mainprof: frame %d  %.0f fps  ms a frame (worst): %s" % [frame_count, Engine.get_frames_per_second(), ", ".join(s)])
+	print("mainprof: godot - process %.2f ms, physics %.2f ms, nodes %d, objects %d, physics bodies %d active, %d pairs, %d islands" % [
+		Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
+		Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Performance.get_monitor(Performance.OBJECT_COUNT),
+		Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS), Performance.get_monitor(Performance.PHYSICS_3D_COLLISION_PAIRS),
+		Performance.get_monitor(Performance.PHYSICS_3D_ISLAND_COUNT)])
 	_mp.clear()
 	var films := PackedStringArray()   # (the films being decoded - on this thread, by Godot)
 	for v in find_children("*", "VideoStreamPlayer", true, false):
