@@ -156,6 +156,16 @@ func _fixed_beat() -> int:
 # waiting for the screen (the stand-in's NoVsync) it holds itself to 120 a second - its own limiter, the headset's
 # rate but 120 at most - so 144 here is only a ceiling. Seen: its intro the same with the museum held to 60.
 const GAME_HZ := 144
+# GRIDRUNNER 2018 AT 90 (owner 2026-12-21: "too fast ... I think it might be bugged"; on the Deck's 90 Hz screen it
+# "felt more natural"): Minotaur Arcade moves one step a frame, whatever the rate, and never asks the headset's (its
+# loop, 0x14009bf6e: 60 frames counted to a second, the beat on by BPM / 3600 a frame) - 60 a second flat, 90 in a
+# headset of its day. The 120 above was the owner's monitor's (its window waited for it), never the game's.
+# (Owner, played: "90 feels right but goatup is good as is" - Goat Up held to the 120 it had, on any monitor.)
+const GRIDRUNNER_HZ := 90
+const GOATUP_HZ := 120
+func _game_hz() -> int:
+	if kind != "minotaur": return GAME_HZ
+	return GRIDRUNNER_HZ if pick == 0 else GOATUP_HZ
 
 
 # L3 in play: the game's own pause pressed, the pad then the visitor's (walk round its world - the head still follows);
@@ -330,8 +340,8 @@ func _start() -> void:
 		if fixed > 0:   # (THE GAME'S OWN CLOCK: its frames at GAME_HZ by the stand-in's clock, whatever the screen's)
 			beat_every = 1
 			exhibit.hold_most = 1 if main.tries.has("hold1") else 2   # (two clocks: exhibit.gd HOLD_MOST 2; --x=hold1 the old way)
-			var hz := GAME_HZ
-			for t in [90, 100, 144]:
+			var hz := _game_hz()
+			for t in [60, 90, 100, 120, 144]:
 				if main.tries.has("ghz%d" % t): hz = t   # (tests: its speed timed at other rates)
 			launch_env["BLC_VR_GAME_HZ"] = str(hz)
 			launch_env["BLC_VR_HZ"] = str(hz)

@@ -23,7 +23,8 @@ rest). Made to fail here (MA_GLFIX_MESA=1) the PC shrinks the same: 28 times in 
 DECK'S 20:32 WALK). The swap test and the flash watch
 (its logs, its pictures) are out.
 Also open: Goat Up flattened after the owner zoomed in its own pause (the stick, Y paused) - keep the stick from it
-while paused? (owner's call); Gridrunner "perhaps a little fast" (120.0, as on the PC); then the other Steam games
+while paused? (owner's call); Gridrunner is at 90 steps a second,
+Goat Up at 120 (vr_game.gd _game_hz; owner: "90 feels right but goatup is good as is"); then the other Steam games
 on the Deck (have.gd DECK_STEAM: Polybius, Moose Life ...).
 
 ### WHERE WE ARE (2026-12-19, end of the session; branch museum-overhaul, all committed to deafbc0, nothing pushed)

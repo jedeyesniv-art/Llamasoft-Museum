@@ -3366,6 +3366,17 @@ Explorer pop up over the museum")
   (--x=nointro,warp23,holo1,holofire,deck,maxfps60, the variable in the museum's environment). The watch had missed
   this walk's shrinks (a dim scene's is a small change): it now logs every picture that goes SHRUNK.
   Owner, the next Deck walk: "the shrink is gone". The FLASH / CHANGE watch and the viewport log then taken out.
+  (The mended shader draws a powerup, the owner saw: never seen by them in ~50 hours before.)
+  GRIDRUNNER'S TRUE SPEED (owner 2026-12-21: "I am convinced this game is too fast ... I think it might be bugged";
+  on the Deck before, "60 fps (game limit) at 90 (deck limit) felt more natural"): read in MinotaurArcade.exe - its
+  loop (0x14009bf6e) moves one step a frame: a frame count wrapping at 60, the beat on by BPM / 3600 a frame (right at
+  60 a second). It never asks the headset's rate (no Prop_DisplayFrequency, 2002, in its code). So: 60 flat (what
+  glfix.cpp holds it to), 90 in a headset of its day; the 120 called "its own limiter" / "true speed" above was the
+  owner's 120 Hz monitor. Gridrunner now at 90 (vr_game.gd _game_hz; --x=ghz60 / ghz120 to compare); the stand-in's
+  "frames not drawn" step-in now 92 % of the game's rate, not 110. Here 90.0 a second with the museum at 60 and at
+  the PC's own rate. With the museum at 60 a shown frame moves one step or two by turns (120 was two each time).
+  Owner, played: "90 feels right but goatup is good as is" - Goat Up, the same program, now pinned at 120
+  (GOATUP_HZ; it was a ceiling of 144 that a 120 Hz monitor held to 120).
   001.larch read: XOR with its 512-byte pattern (THE .LARCH, above); the shaders lie in it as text.
   THE SECOND ROOM'S FLOOR (owner 2026-12-21: "grainier and less detailed"): the packed textures. A normal map is
   BC5 there - red and green alone - and old_stone.gdshader read its blue as it was: now made from the other two, as

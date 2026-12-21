@@ -473,7 +473,7 @@ bool Thin() { return GameHz() > 0 && g_hz.load() < 90.0f; }
 // and every one of the game's frames to draw. So, THIN only:
 // - the window never waits: its SwapBuffers is ours (VrSwapHook - a glFlush, nothing shown: nobody sees that window)
 //   and DwmFlush answers at once (NoWindowWaits);
-// - if the game still makes under 110 frames a second for two seconds running (after its first five), the frames
+// - if the game still makes under 92 % of its rate (110 of 120) for two seconds running (after its first five), the frames
 //   that are not read are not drawn either: GL_RASTERIZER_DISCARD for those frames (their steps still taken - the
 //   game's speed - their pixels not made). Decided at the frame's start (WaitGetPoses): the first frame after each
 //   museum tick is drawn and read, the others not. BLC_VR_DISCARD=1: on from the start (tests).
@@ -511,7 +511,7 @@ void ThinFrameStart() {
     const double rate = frames * 1000.0 / PartMs(since, now);
     since = now, frames = 0;
     if (thin && g_linked && !g_discard_on) {
-      short_ones = ++seconds > 5 && rate < 110.0 ? short_ones + 1 : 0;
+      short_ones = ++seconds > 5 && rate < 0.92 * (GameHz() > 120 ? 120 : GameHz()) ? short_ones + 1 : 0;
       if (short_ones >= 2) {
         g_discard_on = true;
         Log("THIN: the game made %.1f frames a second - the frames not read are not drawn now", rate);
