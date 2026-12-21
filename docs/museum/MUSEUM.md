@@ -3377,6 +3377,22 @@ Explorer pop up over the museum")
   the PC's own rate. With the museum at 60 a shown frame moves one step or two by turns (120 was two each time).
   Owner, played: "90 feels right but goatup is good as is" - Goat Up, the same program, now pinned at 120
   (GOATUP_HZ; it was a ceiling of 144 that a 120 Hz monitor held to 120).
+  POLYBIUS AND MOOSE LIFE ON THE DECK (owner 2026-12-21: "let's do Polybius and Moose Life on the deck next"): in
+  have.gd DECK_STEAM; Goat Up's way in (Wine's DLL settings, THIN, the eye 960 wide), their own 1.8 stand-in. THEIR
+  SPEED: a step a frame at any rate, as Minotaur Arcade (the same beat, BPM / 3600 a frame); the headset's rate, which
+  they ask for, only paces them (Polybius waits out one refresh of it a frame; its own setting 60 .. 144). They ran
+  "up to 144", held to 120 by the owner's monitor: now 120 itself (GAME_HZ), told 144 (TOLD_HZ) so their own wait never
+  adds to ours. THEIR SHADERS: read out of their 001.larch and searched for what Mesa refused in Minotaur Arcade (the
+  search finds all three of its there) - none (Moose Life's Instancing2.vert has horizon.x). WHAT THE DRIVER REFUSES
+  IS SAID NOW, every stand-in game (openvr_api.cpp WatchShaders): vrexhibit.log "the game's shaders: N compiled, M
+  programs linked, K refused by the driver", each "THE DRIVER REFUSED ...". Here (deck, maxfps60): both 120.0, 0 refused
+  (Polybius 70 shaders, Moose Life 29); Gridrunner with MA_GLFIX_MESA=1: 8.
+  THE DECK'S 21:21 WALK (owner: "both run well on the deck"): 0 shaders refused in Polybius, Moose Life, Goat Up; 120 a
+  second (Polybius 110 in one of its last readings). A chime heard as the owner quit from Goat Up's room: Goat Up,
+  still up 3 s after the museum (21:29:22 - 21:29:25). The stand-in posts WM_CLOSE to visible windows alone, and
+  under Wine exhibit_front.h has hidden the game's - so there it is always ended by the 3 s TerminateProcess (no
+  VR_ShutdownInternal in any of the three logs). Left so (owner: "that's probably fine"); to look at if a score saved
+  only as a game closes goes missing there: close its hidden GLFW30 window too (not "GLFW message window").
   001.larch read: XOR with its 512-byte pattern (THE .LARCH, above); the shaders lie in it as text.
   THE SECOND ROOM'S FLOOR (owner 2026-12-21: "grainier and less detailed"): the packed textures. A normal map is
   BC5 there - red and green alone - and old_stone.gdshader read its blue as it was: now made from the other two, as

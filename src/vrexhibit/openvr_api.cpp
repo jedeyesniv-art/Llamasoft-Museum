@@ -531,6 +531,7 @@ void ThinFrameStart() {
   }
 }
 
+extern int g_compiled, g_programs, g_refused;   // (WatchShaders, below)
 void HandToSender(int pw, int ph, bool flip, uint32_t work_us, uint32_t seq, const float* head);
 
 // The eye's picture, read out of the game's texture and sent.
@@ -622,6 +623,8 @@ void SendEye(const vr::Texture_t* tex, const vr::VRTextureBounds_t* bounds, vr::
       gl.FramebufferTexture2D(kReadFramebuffer, kColorAttachment0, kTexture2DMultisample, name, 0);
     }
   }
+  static bool said_shaders;
+  Once(&said_shaders, "the game's shaders: %d compiled, %d programs linked, %d refused by the driver", g_compiled, g_programs, g_refused);
   Once(&said_size, "Submit: OpenGL %s %u, %d x %d%s, colour space %d, flags %d, bounds %s", (flags & vr::Submit_GlRenderBuffer)
        ? "renderbuffer" : "texture", name, w, h, multisampled ? " (multisampled)" : "", static_cast<int>(tex->eColorSpace),
        static_cast<int>(flags), bounds ? "given" : "none");
@@ -1136,6 +1139,51 @@ bool HookImport(const char* dll, const char* name, void* hook, void** real) {
   }
   return false;
 }
+
+// THE SHADERS THE DRIVER REFUSES, SAID (2026-12-21: Gridrunner's picture shrank on the Deck for a shader Mesa refused
+// and NVIDIA took - only Minotaur Arcade's own GL fix said so). The game's wglGetProcAddress is ours: each shader or
+// program that fails is logged, and their count with the first picture. Nothing is changed.
+using GetProcFn = PROC(WINAPI*)(LPCSTR);
+using GlObjectFn = void(WINAPI*)(GLuint);
+using GlObjectivFn = void(WINAPI*)(GLuint, GLenum, GLint*);
+using GlObjectLogFn = void(WINAPI*)(GLuint, GLsizei, GLsizei*, char*);
+GetProcFn g_get_proc = nullptr;
+GlObjectFn g_compile = nullptr, g_link = nullptr;
+int g_compiled = 0, g_programs = 0, g_refused = 0;
+void SayRefused(const char* what, GLuint id, const char* iv, GLenum status, const char* log) {
+  const auto get = reinterpret_cast<GlObjectivFn>(g_get_proc(iv));
+  const auto text = reinterpret_cast<GlObjectLogFn>(g_get_proc(log));
+  GLint ok = 1;
+  if (get) get(id, status, &ok);
+  if (ok) return;
+  char info[400] = {};
+  if (text) text(id, sizeof info, nullptr, info);
+  if (++g_refused <= 40) Log("THE DRIVER REFUSED %s %u: %s", what, id, info);
+}
+void WINAPI CompileHook(GLuint id) {
+  ++g_compiled;
+  g_compile(id);
+  SayRefused("shader", id, "glGetShaderiv", 0x8B81, "glGetShaderInfoLog");
+}
+void WINAPI LinkHook(GLuint id) {
+  ++g_programs;
+  g_link(id);
+  SayRefused("program", id, "glGetProgramiv", 0x8B82, "glGetProgramInfoLog");
+}
+PROC WINAPI GetProcHook(LPCSTR name) {
+  PROC p = g_get_proc(name);
+  if (!p || reinterpret_cast<ULONG_PTR>(name) <= 0xFFFF) return p;
+  if (strcmp(name, "glCompileShader") == 0) {
+    g_compile = reinterpret_cast<GlObjectFn>(p);
+    return reinterpret_cast<PROC>(&CompileHook);
+  }
+  if (strcmp(name, "glLinkProgram") == 0) {
+    g_link = reinterpret_cast<GlObjectFn>(p);
+    return reinterpret_cast<PROC>(&LinkHook);
+  }
+  return p;
+}
+void WatchShaders() { HookImport("OPENGL32.dll", "wglGetProcAddress", reinterpret_cast<void*>(&GetProcHook), reinterpret_cast<void**>(&g_get_proc)); }
 BOOL WINAPI NoClipCursor(const RECT*) { return TRUE; }
 BOOL WINAPI NoSetCursorPos(int, int) { return TRUE; }
 
@@ -1408,6 +1456,7 @@ BOOL WINAPI DllMain(HINSTANCE, DWORD reason, LPVOID) {
   if (reason == DLL_PROCESS_ATTACH && GetEnvironmentVariableA("BLC_VR_EXHIBIT", value, sizeof value) > 0) {
     OpenLog();   // (from the start: the Deck's Goat Up stopped before VR - its window lines were lost, 2026-12-21)
     Log("loaded in the game (the stand-in, beside it)");
+    WatchShaders();
     exhibit_front::Install([](const char* s) { Log("%s", s); });
     intro_skip::Install([](const char* s) { Log("%s", s); });   // (its intros and warnings: src/intro_skip.h)
     std::thread(PressVrMode).detach();

@@ -155,17 +155,19 @@ func _fixed_beat() -> int:
 # frame (so at 60 a second it lost half its time; at 120 or more it runs true). With its window's swap no longer
 # waiting for the screen (the stand-in's NoVsync) it holds itself to 120 a second - its own limiter, the headset's
 # rate but 120 at most - so 144 here is only a ceiling. Seen: its intro the same with the museum held to 60.
-const GAME_HZ := 144
+# (2026-12-21: that "own limiter" was the owner's 120 Hz monitor. Polybius and Moose Life move a step a frame at any
+# rate, as Minotaur Arcade does; the rate they ask for only paces them - Polybius holds each frame to one refresh of
+# it. So the clock is 120 itself, and they are told TOLD_HZ, faster: their own wait never on top of ours.)
+const GAME_HZ := 120
+const TOLD_HZ := 144
 # GRIDRUNNER 2018 AT 90 (owner 2026-12-21: "too fast ... I think it might be bugged"; on the Deck's 90 Hz screen it
 # "felt more natural"): Minotaur Arcade moves one step a frame, whatever the rate, and never asks the headset's (its
 # loop, 0x14009bf6e: 60 frames counted to a second, the beat on by BPM / 3600 a frame) - 60 a second flat, 90 in a
 # headset of its day. The 120 above was the owner's monitor's (its window waited for it), never the game's.
-# (Owner, played: "90 feels right but goatup is good as is" - Goat Up held to the 120 it had, on any monitor.)
+# (Owner, played: "90 feels right but goatup is good as is" - Goat Up at GAME_HZ, the 120 it had.)
 const GRIDRUNNER_HZ := 90
-const GOATUP_HZ := 120
 func _game_hz() -> int:
-	if kind != "minotaur": return GAME_HZ
-	return GRIDRUNNER_HZ if pick == 0 else GOATUP_HZ
+	return GRIDRUNNER_HZ if kind == "minotaur" and pick == 0 else GAME_HZ
 
 
 # L3 in play: the game's own pause pressed, the pad then the visitor's (walk round its world - the head still follows);
@@ -344,7 +346,7 @@ func _start() -> void:
 			for t in [60, 90, 100, 120, 144]:
 				if main.tries.has("ghz%d" % t): hz = t   # (tests: its speed timed at other rates)
 			launch_env["BLC_VR_GAME_HZ"] = str(hz)
-			launch_env["BLC_VR_HZ"] = str(hz)
+			launch_env["BLC_VR_HZ"] = str(maxi(hz, TOLD_HZ))
 		else:
 			launch_env["BLC_VR_GAME_HZ"] = "0"
 			launch_env["BLC_VR_HZ"] = "90"
