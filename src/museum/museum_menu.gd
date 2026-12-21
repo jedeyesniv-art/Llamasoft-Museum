@@ -75,6 +75,10 @@ var text_pct := 100
 var stats_on := false
 var prompts_on := true
 var play_wait := true               # (a played game's picture in the same frame: Exhibit.play_wait)
+# THE ZONE'S LIGHT MACHINE (owner 2026-12-21: the Tempest Zone ~20 fps on the Steam Deck - which part costs it?): off,
+# room4.gd never starts vlm.exe and the dome stands still. A way to measure it on the Deck in one walk (the
+# performance log marks the Zone's lines "VLM off").
+var zone_vlm := true
 
 var held := {}
 var repeat_at := 0.0
@@ -130,6 +134,7 @@ func _load() -> void:
 	stats_on = cfg.get_value("view", "stats", stats_on)
 	prompts_on = cfg.get_value("view", "prompts", prompts_on)
 	play_wait = cfg.get_value("controls", "play_wait", play_wait)
+	zone_vlm = cfg.get_value("graphics", "zone_vlm", zone_vlm)
 
 
 func _save() -> void:
@@ -147,6 +152,7 @@ func _save() -> void:
 	cfg.set_value("view", "stats", stats_on)
 	cfg.set_value("view", "prompts", prompts_on)
 	cfg.set_value("controls", "play_wait", play_wait)
+	cfg.set_value("graphics", "zone_vlm", zone_vlm)
 	DirAccess.make_dir_recursive_absolute(cfg_path.get_base_dir())
 	cfg.save(cfg_path)
 
@@ -254,7 +260,8 @@ func _items() -> Array:
 				["haze", "Haze", _on(gfx.haze), "Fog that catches light beams (the Tempest Zone, the drum)."],
 				["aa", "Anti-aliasing", "FSR 2's own" if fsr2 else AA_NAMES[gfx.aa], "Smooths edges. FSR 2 does its own." if fsr2 else "Smooths edges. MSAA is the sharpest; TAA and FXAA cost less."],
 				["upscale", "Upscaling", UPSCALE_NAMES[gfx.upscale], "Draws the 3D picture smaller and scales it up: FSR 1 is quick, FSR 2 is sharper and steadier. At 100% FSR 2 is anti-aliasing only."],
-				["scale", "3D resolution", "%d%%" % gfx.scale, "The 3D picture's size before upscaling. The games' own screens stay sharp."]]
+				["scale", "3D resolution", "%d%%" % gfx.scale, "The 3D picture's size before upscaling. The games' own screens stay sharp."],
+				["zone_vlm", "Tempest Zone light machine", _on(zone_vlm), "The Virtual Light Machine over the Zone's dome, a program of its own. Off, the dome stands still: lighter on a Steam Deck."]]
 		"controls":
 			return [
 				["invert_pad", "Pad look up / down", "Inverted" if invert_pad else "Normal", "Which way the right stick looks."],
@@ -356,6 +363,7 @@ func _change(id: String, by: int) -> void:
 		"text": text_pct = clampi(text_pct + by * 25, 75, 200)
 		"prompts": prompts_on = not prompts_on
 		"play_wait": play_wait = not play_wait
+		"zone_vlm": zone_vlm = not zone_vlm
 		"stats": stats_on = not stats_on
 	_save()
 	apply()

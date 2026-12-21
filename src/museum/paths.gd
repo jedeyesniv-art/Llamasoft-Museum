@@ -69,6 +69,20 @@ static func launcher() -> String:
 	return c.path_join("llamasoft.exe")
 
 
+# THE SMALL FILMS (owner 2026-12-21, the Deck's log: the Tempest Zone's four films decoded on the main thread, 33-44 ms
+# of each Deck frame): with small_films on (main.gd: the Steam Deck; tests --x=smallfilms), a recorded film that has a
+# small copy (Museum\loops\small\<name>.ogv: tools/museum/film_small.py - half size, 30 a second) is played as that.
+static var small_films := false
+
+
+# A recorded film's file, by its name in Museum\loops ("t2k_logo.ogv"): its small copy when small_films is on.
+static func film(name: String) -> String:
+	if small_films:
+		var s := at("Museum/loops/small/" + name)
+		if FileAccess.file_exists(s): return s
+	return at("Museum/loops/" + name)
+
+
 static func at(rel: String) -> String:
 	_init_paths()
 	rel = rel.replace("\\", "/")

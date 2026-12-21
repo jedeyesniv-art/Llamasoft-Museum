@@ -7,8 +7,13 @@
 #   average, the slowest 1 % of frames, the worst frame, how many took over 20 ms), the museum's own work a frame (its
 #   scripts; the drawing's CPU and GPU time), draw calls, and each live game's pictures: their size, how many new
 #   ones a second and what they carry (a repeat goes as a header alone - src/exhibit.cpp).
+# THE WHOLE FRAME (owner 2026-12-21: the Zone ~20 fps on the Deck, the scripts and the drawing ~12 ms of each ~50): each
+# line also splits the frame's wall clock - our scripts, the other nodes, Godot's sync (deferred calls; its wait for
+# the frames before - the GPU, the screen), the drawing, between frames (main.gd _pf_split) - and, on Linux / the Deck, the processor program by program
+# (proc_stats.gd: a line waits for that reading, a moment, before it is written).
 extends RefCounted
 const Exhibit := preload("res://exhibit.gd")
+const ProcStats := preload("res://proc_stats.gd")
 const PERIOD := 10.0
 
 var _file: FileAccess
@@ -19,6 +24,9 @@ var _script_us := 0                  # the museum's scripts, summed
 var _cpu_ms := 0.0                   # the drawing's CPU time, summed
 var _gpu_ms := 0.0                   # ... its GPU time
 var _seen := {}                      # exhibit -> [new pictures, new bytes, pictures taken] at the line's start
+var _split := [0.0, 0.0, 0.0, 0.0]   # the frames' wall clock, summed: other nodes, Godot's sync, the drawing, between
+var _proc := ProcStats.new()
+var _pending := ""                   # a line waiting for the processor's reading
 
 
 func _init(path: String, head: PackedStringArray) -> void:
@@ -29,13 +37,16 @@ func _init(path: String, head: PackedStringArray) -> void:
 	_file = FileAccess.open(path, FileAccess.WRITE)
 	if _file == null: return
 	for line in head: _file.store_line(line)
+	_file.store_line("processor: " + ("read from %s each line" % _proc.root if _proc.root != "" else "not read here (Linux / the Steam Deck only)"))
 	_file.flush()
+	_proc.start()
 
 
 # Once a frame: the part the visitor is in, the frame's time, what the museum's scripts took (microseconds), the
-# drawing's CPU and GPU time (ms).
-func frame(part: String, delta: float, script_us: int, cpu_ms: float, gpu_ms: float) -> void:
+# drawing's CPU and GPU time (ms), the last whole frame's split (ms: other nodes, Godot's sync, the drawing, between).
+func frame(part: String, delta: float, script_us: int, cpu_ms: float, gpu_ms: float, split := [0.0, 0.0, 0.0, 0.0]) -> void:
 	if _file == null: return
+	if _pending != "" and _proc.done(): _flush_pending()
 	var now := Time.get_ticks_msec() / 1000.0
 	if part != _part or now - _t0 >= PERIOD:
 		if _part != "" and _deltas.size() > 0: _write(now)
@@ -45,6 +56,7 @@ func frame(part: String, delta: float, script_us: int, cpu_ms: float, gpu_ms: fl
 		_script_us = 0
 		_cpu_ms = 0.0
 		_gpu_ms = 0.0
+		_split = [0.0, 0.0, 0.0, 0.0]
 		_seen.clear()
 		for w in Exhibit.everyone:
 			var e = (w as WeakRef).get_ref()
@@ -53,6 +65,7 @@ func frame(part: String, delta: float, script_us: int, cpu_ms: float, gpu_ms: fl
 	_script_us += script_us
 	_cpu_ms += cpu_ms
 	_gpu_ms += gpu_ms
+	for i in 4: _split[i] += float(split[i])
 
 
 func _write(now: float) -> void:
@@ -75,15 +88,34 @@ func _write(now: float) -> void:
 		if e == null or e.asleep or not _seen.has(e): continue
 		var was: Array = _seen[e]
 		var span := maxf(now - _t0, 0.001)
+		var tk: int = e.taken - int(was[2])
+		if tk < 0: tk = e.taken   # (its link came again in the line: `taken` counts from then)
 		live.append("%s %dx%d %.0f new/s of %.0f, %.0f MB/s" % [e.game_id, e.pic_w, e.pic_h, (e.new_pictures - was[0]) / span,
-			(e.taken - was[2]) / span, (e.new_bytes - was[1]) / span / 1e6])
+			tk / span, (e.new_bytes - was[1]) / span / 1e6])
 	if not live.is_empty(): line += "   live: " + "; ".join(live)
-	_file.store_line(line)
+	line += "\n                   the frame: our scripts %.1f, other nodes %.1f, Godot's sync (waits for the GPU) %.1f, drawing %.1f, between frames %.1f ms" % [
+		_script_us / 1000.0 / n, _split[0] / n, _split[1] / n, _split[2] / n, _split[3] / n]
+	if _pending != "": _flush_pending()   # (the reading before never came back: written without it)
+	if _proc.root == "":
+		_file.store_line(line)
+		_file.flush()
+		return
+	_pending = line
+	_proc.start()
+
+
+func _flush_pending() -> void:
+	var cpu := _proc.text() if _proc.done() else ""
+	_file.store_line(_pending + ("\n                   " + cpu if cpu != "" else ""))
 	_file.flush()
+	_pending = ""
 
 
 func close(now: float) -> void:
 	if _file == null: return
 	if _deltas.size() > 0: _write(now)
+	if _pending != "":
+		while not _proc.done(): OS.delay_msec(5)
+		_flush_pending()
 	_file.close()
 	_file = null

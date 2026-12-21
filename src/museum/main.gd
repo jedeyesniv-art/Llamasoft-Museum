@@ -454,9 +454,9 @@ func _ready() -> void:
 			OS.get_processor_name(), OS.get_processor_count(), RenderingServer.get_video_adapter_name(),
 			RenderingServer.get_video_adapter_api_version(), vs.x, vs.y, DisplayServer.screen_get_refresh_rate(),
 			str(get_viewport().get_visible_rect().size)],
-		"settings: %s preset, 3D resolution %d%%, upscaling %d, vsync %s, frame limit %d, game picture %s" % [
+		"settings: %s preset, 3D resolution %d%%, upscaling %d, vsync %s, frame limit %d, game picture %s, the Zone's light machine %s" % [
 			MuseumMenu.PRESET_NAMES[menu.preset_i], menu.gfx.scale, menu.gfx.upscale, str(menu.vsync), menu.fps_limit,
-			"least lag" if menu.play_wait else "smoothest"]]))
+			"least lag" if menu.play_wait else "smoothest", "on" if menu.zone_vlm else "off"]]))
 	# the way in: unless a test put the visitor somewhere (--x=nointro: never)
 	lab = Labyrinth.new()
 	lab.position = Vector3(0, 0, HALL_L / 2.0 + 0.4)
@@ -1546,6 +1546,7 @@ func _build_screens(ud: String) -> void:
 	room3 = Room3.new()
 	add_child(room3)
 	room3.setup(self, room2, ud, SCREEN_PORT + 40)
+	Paths.small_films = MuseumMenu.on_deck(tries) or tries.has("smallfilms")   # (paths.gd THE SMALL FILMS)
 	room4 = Room4.new()
 	add_child(room4)
 	room4.setup(self, room3, ud, SCREEN_PORT + 45)   # (and + 46: the VLM; + 47, 48: the cartridges)
@@ -2192,6 +2193,24 @@ var _route2_slow := 0
 var _mp := {}
 var _mp_t := 0
 var perf: RefCounted                # the performance log (perf_log.gd)
+# THE FRAME'S WHOLE TIME (owner 2026-12-21: the Zone ~20 fps on the Deck, the log's scripts and drawing ~12 ms of each
+# ~50): the wall clock split at the end of our _process, Godot's frame_pre_draw and frame_post_draw - our scripts,
+# the other nodes' work (frame_end.gd: processed last), Godot's sync (deferred calls; its wait for the frames before to
+# be drawn), the drawing (its waits for the GPU and the screen included), and between frames (physics, input, the
+# rest). Each the frame before's, given to the log with this one's scripts.
+var _pf_end := 0                     # our _process ended (usec)
+var _pf_pre := 0                     # frame_pre_draw
+var _pf_post := 0                    # frame_post_draw
+var _pf_last: Node                   # frame_end.gd
+var _pf_split := [0.0, 0.0, 0.0, 0.0]   # the last whole frame's: other nodes, sync, the drawing, between (ms)
+
+
+func _pf_pre_draw() -> void:
+	_pf_pre = Time.get_ticks_usec()
+
+
+func _pf_post_draw() -> void:
+	_pf_post = Time.get_ticks_usec()
 var _mp_on := false
 var _mp_taken := {}   # (mainprof: each game's pictures at the last print)
 var _mp_hist := {}
@@ -3255,10 +3274,19 @@ func _walk(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	var perf_t0 := Time.get_ticks_usec()
+	if not RenderingServer.frame_pre_draw.is_connected(_pf_pre_draw):
+		RenderingServer.frame_pre_draw.connect(_pf_pre_draw)
+		RenderingServer.frame_post_draw.connect(_pf_post_draw)
+		_pf_last = load("res://frame_end.gd").new()
+		add_child(_pf_last)
+	if _pf_end > 0 and _pf_pre > _pf_end and _pf_post > _pf_pre:
+		var last: int = clampi(_pf_last.at, _pf_end, _pf_pre)
+		_pf_split = [(last - _pf_end) / 1000.0, (_pf_pre - last) / 1000.0, (_pf_post - _pf_pre) / 1000.0, (perf_t0 - _pf_post) / 1000.0]
 	_mp_on = tries.has("mainprof")
 	if _mp_on:
-		if tries.has("filmsoff") and frame_count % 30 == 0:   # (tests: what the films cost - every film paused)
-			for v in find_children("*", "VideoStreamPlayer", true, false): (v as VideoStreamPlayer).paused = true
+		if tries.has("filmsoff") and frame_count % 30 == 0:   # (tests: what the films cost - every film stopped; not by
+			# .paused: the Zone sets that every frame, so a test's pause never held - 2026-12-21)
+			for v in find_children("*", "VideoStreamPlayer", true, false): v.process_mode = Node.PROCESS_MODE_DISABLED
 		if not RenderingServer.frame_pre_draw.is_connected(_mp_draw):   # (Godot's own part split: to its drawing, the drawing, after it)
 			RenderingServer.frame_pre_draw.connect(_mp_draw.bind("(godot: to the drawing)"))
 			RenderingServer.frame_post_draw.connect(_mp_draw.bind("(godot: the drawing)"))
@@ -3400,6 +3428,19 @@ func _process(delta: float) -> void:
 			g.upscale = int(x.substr(3, 1))
 			g.scale = int(x.get_slice("_", 1)) if x.contains("_") else 100
 			apply_graphics(g)
+		if x.begins_with("stop") and frame_count == 300:   # (tests: --x=stopCPUParticles3D - Godot's nodes of a kind not processed)
+			for nd in find_children("*", x.substr(4), true, false): nd.process_mode = Node.PROCESS_MODE_DISABLED
+		if x == "proclist" and frame_count == 600:   # (tests: the nodes Godot processes each frame, by kind - "other nodes")
+			var kinds := {}
+			for nd in find_children("*", "", true, false):
+				if nd.is_processing() or nd.is_processing_internal() or nd.is_physics_processing() or nd.is_physics_processing_internal():
+					var sc: Script = nd.get_script()
+					var kind: String = nd.get_class() + (" " + sc.resource_path.get_file() if sc != null else "")
+					kind += " [%s%s%s%s]" % ["p" if nd.is_processing() else "", "i" if nd.is_processing_internal() else "", "P" if nd.is_physics_processing() else "", "I" if nd.is_physics_processing_internal() else ""]
+					kinds[kind] = int(kinds.get(kind, 0)) + 1
+			var ks := kinds.keys()
+			ks.sort_custom(func(p1, p2): return kinds[p1] > kinds[p2])
+			for kk in ks: print("proclist: %5d %s" % [kinds[kk], kk])
 		if x.begins_with("warp") and frame_count == 30:
 			var place: Array = warp_places()[int(x.substr(4))]
 			warp_to(place)
@@ -3509,9 +3550,12 @@ func _process(delta: float) -> void:
 		stats.text = _stats_text()
 	_mp_at("stats")
 	var pvp := get_viewport().get_viewport_rid()
-	perf.frame(Zone.keys()[zone], delta, Time.get_ticks_usec() - perf_t0,
+	var part: String = Zone.keys()[zone]
+	if zone == Zone.TEMPEST and not menu.zone_vlm: part += " (VLM off)"   # (the menu's switch: a line of its own)
+	perf.frame(part, delta, Time.get_ticks_usec() - perf_t0,
 		RenderingServer.viewport_get_measured_render_time_cpu(pvp) + RenderingServer.get_frame_setup_time_cpu(),
-		RenderingServer.viewport_get_measured_render_time_gpu(pvp))
+		RenderingServer.viewport_get_measured_render_time_gpu(pvp), _pf_split)
+	_pf_end = Time.get_ticks_usec()
 	frame_count += 1
 	Exhibit.front_step()   # (a Steam game just put away: the museum's window kept in front - exhibit.gd)
 	if tries.has("cadence"):   # (tests: every live screen's pictures - how many frames each was on screen)

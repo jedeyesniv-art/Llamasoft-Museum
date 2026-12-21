@@ -89,3 +89,17 @@ static func flight(x0: float, y0: float, run: float, rise: float, n: int, base :
 			k = (k + 1) % clean.size()
 			left -= 1
 	return clean
+
+
+# Whether any of a visual's box (grown by `margin` metres) is inside the camera's view - a film whose screen is out of
+# sight need not be decoded (room4.gd, station.gd: the Tempest Zone's films, 2026-12-21). No camera: true.
+static func in_view(cam: Camera3D, vi: VisualInstance3D, margin := 0.5) -> bool:
+	if cam == null: return true
+	if vi == null or not vi.is_visible_in_tree(): return false
+	var box: AABB = (vi.global_transform * vi.get_aabb()).grow(margin)
+	for pl: Plane in cam.get_frustum():   # (their normals point out of the view)
+		var near := Vector3(box.position.x if pl.normal.x > 0.0 else box.end.x,
+			box.position.y if pl.normal.y > 0.0 else box.end.y,
+			box.position.z if pl.normal.z > 0.0 else box.end.z)   # (the box's corner deepest into the view)
+		if pl.distance_to(near) > 0.0: return false
+	return true

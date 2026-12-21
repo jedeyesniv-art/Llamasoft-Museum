@@ -154,6 +154,12 @@ OWNER 2026-12-18 on stage 0: "that looks excellent indeed, we will keep that" - 
 0. THE STEAM DECK'S PERFORMANCE (owner 2026-12-20: "technically light and impressive all round"; MUSEUM.md THE
    STEAM DECK, THE PERFORMANCE LOG, THE CRT DRAWN BY THE MUSEUM). Done: the performance log, repeats sent as a header,
    the hall's screens' CRT drawn by the museum (Gridrunner played: the museum 84 -> 44 % of a core); the lawn's Hover Bovver (147 -> 5 MB/s) and Batalyx's box on it too; the Tempest Zone's VLM ticked at ~60, its picture 320 x 240 (on two cores 86 -> 112 fps).
+   THE ZONE STILL ~20 FPS ON THE DECK (owner 2026-12-21): the log now splits the whole frame and reads the Deck's
+   processor program by program; the menu can switch the Zone's light machine off. The Deck's log: the films (33-44 ms
+   a frame) and, T3K played, its and VLM-2's pictures (scripts 12 ms). Done: small films on the Deck, films held out
+   of sight, VLM-2 at ~30 behind a played game, T3K / T4K read on a thread (MUSEUM.md THE DECK'S LOG SAID SO).
+   OWNER 2026-12-21 on the Deck: "significantly better, 80-90 fps in the zone now and T3k playing well". Next if needed: every room's update every frame (our scripts
+   ~7 ms in the Zone on the Deck), the bedroom's sky live at the stairs' foot.
    To come back to: the other retro8 exhibits (the 3D Labyrinth ...), the hall's
    draw calls, the native T2K's stuttering intro on the Deck, a Deck run's museum_perf.log to judge each by.
 1. The visual overhaul, if the owner calls it (MUSEUM.md has each room's Now to start from).

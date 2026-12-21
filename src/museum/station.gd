@@ -242,7 +242,7 @@ func _build_sign() -> void:
 	sign_mat.set_shader_parameter("lit", 0.0)
 	sign.material_override = sign_mat
 	add_child(sign)
-	var path: String = Paths.at("Museum/loops/%s_logo.ogv" % id)
+	var path: String = Paths.film("%s_logo.ogv" % id)   # (the Deck: its small copy - paths.gd)
 	if FileAccess.file_exists(path):
 		film = VideoStreamPlayer.new()
 		var vs := VideoStreamTheora.new()
@@ -441,7 +441,8 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, lead: bool, in_part
 	elif film != null:
 		if in_part and not film.is_playing(): film.play()
 		elif not in_part and film.is_playing(): film.stop()
-		film.paused = room4.game_played()   # (another game played in the zone: not looked at - room4.game_played)
+		film.paused = room4.game_played() or not room4.in_sight(sign)   # (another game played in the zone - not looked at:
+		# room4.game_played; or its sign out of sight - room4.in_sight)
 		var tex := film.get_video_texture()
 		if tex != null: sign_mat.set_shader_parameter("picture", tex)
 		sign_mat.set_shader_parameter("lit", dim)

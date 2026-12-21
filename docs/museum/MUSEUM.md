@@ -3031,6 +3031,43 @@ Explorer pop up over the museum")
   Jaguar's 60 (every = round(hz / 60): every other frame at 120 Hz, 45 a second at the Deck's 90; hz / every told)
   and takes its finished picture - only the soft glow behind the dome - at 320 x 240: 112 fps on two cores, the
   VLM's data 147 -> 17 MB/s. The sky looks the same (logs/look/sky_*).
+  THE ZONE ON THE DECK, AGAIN (2026-12-21, owner: "still giving around 20 fps"; the Deck had that build - its log
+  showed the VLM's 320 x 240): the VLM answered every tick and its work had halved, but the Zone still ran 19-22 fps,
+  the log's scripts + drawing ~12 ms of each ~50. The log could not see the rest; now it can (perf_log.gd):
+  - THE WHOLE FRAME: each line's second row splits the wall clock - our scripts, the other nodes (frame_end.gd,
+    processed last), Godot's sync (deferred calls; its wait for the frames before), the drawing, between frames.
+  - THE PROCESSOR, PROGRAM BY PROGRAM (proc_stats.gd): on Linux / the Deck under Proton (Linux's files as drive Z:)
+    /proc and /sys read on a worker each line - the processor's busy %, the cores' clock, the GPU's busy % at the
+    line's end, the busiest programs (% of a core, wine's same-named helpers summed). Tested on a made-up /proc
+    (LLAMA_PROCROOT): the shares came back as set. Not yet seen on the Deck itself.
+  - THE MENU'S "Tempest Zone light machine" (Options > Graphics, saved): off, vlm.exe is never started and the dome
+    stands still; the Zone's lines say "TEMPEST (VLM off)".
+  FOUND HERE WITH IT: THE ZONE'S FILMS. The other nodes took 4.3 ms of each frame in the Zone on this PC (0.7 in the
+  hall, 1.7 in the arcade): Godot's VideoStreamPlayers - the four films (t2k_logo 2016 x 864 at 60, t4k_logo 1280 x
+  720 at 60, t3k_logo 1280 x 720 at 30, t2k_attract 640 x 480 at 60) decoded on the main thread - stopped, 0.1 ms
+  (--x=stopVideoStreamPlayer; nothing else moved it: CPU / GPU particles, the 3D sounds, the skeleton). The test
+  switch filmsoff had shown nothing: it paused them, and the Zone sets .paused every frame - it now stops them. A
+  film decodes all its frames whatever the frame rate, so at the Deck's ~4.5 x slower scripts that is ~20 ms of
+  every frame - most of the missing time, to be seen in the Deck's next log. NOT FIXED YET (the owner's call): the
+  films smaller / at 30 for the Deck, or decoded only while in sight. Test switches: proclist (the nodes Godot
+  processes, by kind), stop<Class> (those of a kind not processed from frame 300).
+  THE DECK'S LOG SAID SO (2026-12-21, owner: the Zone still poor; T3K played ~50 fps; the lasers etc. off made no
+  difference): walking, the other nodes 33-44 ms of each frame (museum.exe 103 % of a core - its main thread full; the
+  processor 30 % busy, the GPU fine, vlm.exe 0-16 %); T3K played (the films held then: other nodes 0.5 ms), our scripts
+  11-13 ms - T3K's 1280 x 720 and VLM-2's 960 x 720 read and uploaded each frame (130-190 MB/s each). Done:
+  - THE SMALL FILMS: tools/museum/film_small.py -> Museum\loops\small (t2k_logo 1008 x 432, t4k_logo / t3k_logo
+    640 x 360, t2k_attract 640 x 480 - all at 30; film.tscn --ogv plays a film through under the movie writer);
+    Paths.film(name) gives the small one when Paths.small_films (main.gd: the Deck; --x=smallfilms).
+  - A FILM OUT OF SIGHT IS HELD: Geom.in_view (the screen's box against the camera's frustum) - room4.in_sight for
+    the logo, the TV's glass (tv_glass), each station's sign.
+  - VLM-2: while T3K is played, on the Deck about 30 a second (every round(hz / 30)); walking, everywhere, about 60
+    (round(hz / 60): at the Deck's 90 it ran every frame).
+  - T3K's and T4K's pictures read by THE READER (exhibit.gd; --x=noreader the old way).
+  Measured here (1280 x 800, the Deck's settings): the Zone's other nodes 4.3 -> 0.7-1.1 ms; T3K played, our scripts
+  3.0-3.5 -> 1.9-2.2 ms. The signs and the TV look the same at the Deck's size (logs\zoneafter). LEFT: our scripts in
+  the Zone ~7 ms on the Deck (1.0 here) - every room's update runs every frame wherever the visitor is (room8 0.19,
+  room5 0.15, room6 0.10 ms here ...); the bedroom's sky (atari_st_sky 1280 x 868, ~200 MB/s) live at the stairs' foot.
+  OWNER ON THE DECK (2026-12-21): "significantly better, 80-90 fps in the zone now and T3k playing well".
   BATALYX'S BOX ON IT TOO (2026-12-20): room2.gd bx.use_raw_look(); a face's kept picture is a GPU copy (_keep:
   a SubViewport per face, drawn once). Its native view draws 4 x the C64's pixels (its glides in quarter pixels), so
   its own picture was 4 MB - more than the finished one: the museum 62 -> 75 % of a core. c64lite::SetFineCap (retro8

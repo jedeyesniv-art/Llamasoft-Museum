@@ -123,6 +123,7 @@ var round_at := Vector3.ZERO        # the round table's foot
 var vlm_k := 1.0                    # the VLM's level: down to nothing while a game is played (owner 2026-12-16)
 var stack: VlmStack
 var crt_mat: ShaderMaterial
+var tv_glass: VisualInstance3D       # what shows crt_mat (the model's screen, or the block-out's glass): its film held out of sight
 var play_k := 0.0                   # 0: the sign shows the logo, 1: the game
 var logo: MeshInstance3D
 var logo_mat: ShaderMaterial
@@ -624,7 +625,7 @@ func _build_logo() -> void:
 	backing.material_override = backing_mat
 	backing.visible = false
 	add_child(backing)
-	var film := Paths.at("Museum/loops/t2k_logo.ogv")
+	var film := Paths.film("t2k_logo.ogv")   # (the Deck: its small copy - paths.gd)
 	if FileAccess.file_exists(film):
 		logo_film = VideoStreamPlayer.new()
 		var vs := VideoStreamTheora.new()
@@ -643,7 +644,7 @@ func _build_logo() -> void:
 	# Without the film the game runs whenever the visitor is in the zone, as it did.
 	#   Godot --path src\museum res://record.tscn --write-movie Museum\loops\t2k_attract.ogv --fixed-fps 60 -- --game=t2k_attract
 	#     --program=tempest/t2k.exe --args=--winsize=1280x960 --mode=1 --skip=12 --hz=60 --frames=4200 --still   (640 x 480: override.cfg)
-	var attract := Paths.at("Museum/loops/t2k_attract.ogv")
+	var attract := Paths.film("t2k_attract.ogv")
 	if FileAccess.file_exists(attract) and not main.tries.has("t2klive"):   # (tests: --x=t2klive - the game on the TV, as before)
 		tv_film = VideoStreamPlayer.new()
 		var tvs := VideoStreamTheora.new()
@@ -688,6 +689,7 @@ func _build_tv() -> void:
 	if screen != null:
 		crt_mat.shader = load("res://crt_screen.gdshader") as Shader
 		screen.material_override = crt_mat
+		tv_glass = screen
 		tv_at = Vector3(tx - 0.2, table_top + 0.268 * TV_SCALE, ez)
 	else:   # (no model: the block-out's set, a flat glass on its front)
 		_slab(Vector3(tx - 0.24, table_top, ez - 0.31), Vector3(tx + 0.24, table_top + 0.5, ez + 0.31), black)
@@ -702,6 +704,7 @@ func _build_tv() -> void:
 		crt_mat.shader = load("res://crt_glass.gdshader") as Shader
 		glass.material_override = crt_mat
 		add_child(glass)
+		tv_glass = glass
 		tv_at = glass.position
 	crt_mat.set_shader_parameter("picture", t2k.picture)
 	crt_mat.set_shader_parameter("u0", 0.0)   # (t2k.exe sends the CRT only the Original's 4:3 middle - _crt_crop)
@@ -813,6 +816,10 @@ func _build_stations(ud: String, port: int) -> void:
 	t3k.asleep = true
 	var t4k := Exhibit.new("t4k", port + 10, ud.path_join("room4_t4k"))
 	t4k.asleep = true
+	# (their 1280 x 720 pictures read off the museum's own thread - exhibit.gd THE READER; owner 2026-12-21, the Deck:
+	# T3K played ~55 fps, the museum's scripts 12 ms a frame; --x=noreader the old way)
+	t3k.read_thread = not main.tries.has("noreader")
+	t4k.read_thread = not main.tries.has("noreader")
 	for i in 2:
 		var side := -1.0 if i == 0 else 1.0
 		var st := Station.new()
@@ -903,11 +910,15 @@ func _vlm2_dome(delta: float, hz: float, on: bool) -> void:
 		vlm2.volume = 0
 		# (while Tempest 3000 is played - the dome at a quarter - VLM-2 runs at 60, every other tick at 120 Hz: the
 		# graphics card shared by T3K, VLM-2 and the museum held T3K's play to ~94 fps; as Neon behind Space Giraffe)
-		var half: bool = t3 != null and t3.playing and hz > 90.0
-		if not half or frames % 2 == 0:
+		# THE DECK (owner 2026-12-21: T3K played ~55 fps, the museum's scripts 12 ms a frame - T3K's picture and VLM-2's
+		# 960 x 720 both read and uploaded each frame): played there, VLM-2 at about 30 a second; walking, everywhere,
+		# at about the Jaguar's 60 (as the VLM: every round(hz / 60) frames - at the Deck's 90 it ran every frame)
+		var played: bool = t3 != null and t3.playing
+		var every := maxi(1, roundi(hz / 30.0)) if played and main.have.deck else (2 if played and hz > 90.0 else maxi(1, roundi(hz / 60.0)))
+		if frames % every == 0:
 			var mine := synth and _sky() == 1
 			var b2: int = int(synth_pad[0]) if mine else 0
-			vlm2.send_tick(b2, synth_pad[1] if mine else [0, 0, 0, 0, 0, 0], mine, hz / 2.0 if half else hz)
+			vlm2.send_tick(b2, synth_pad[1] if mine else [0, 0, 0, 0, 0, 0], mine, hz / every)
 			vlm2.take(false)
 		if vlm2.state.size() >= 16 and vlm2.state.slice(0, 4).get_string_from_ascii() == "VLM2":   # (vlm2_main.cpp: its state)
 			vlm2_effect = vlm2.state.decode_s32(4)
@@ -922,6 +933,11 @@ func _vlm2_dome(delta: float, hz: float, on: bool) -> void:
 	var k2 := smoothstep(0.0, 1.0, vlm2_k) * dimmed * (int(look.dome) / 100.0)
 	for g in glow2: g.visible = vlm2_k > 0.001
 	for i in glow2_mats.size(): glow2_mats[i].set_shader_parameter("gain", VLM2_GAIN * k2)
+
+
+# Whether a film's screen is in the camera's view (its film decoded only then: Geom.in_view).
+func in_sight(vi: VisualInstance3D) -> bool:
+	return Geom.in_view(get_viewport().get_camera_3d(), vi)
 
 
 # A station played or busy (the disc going in), or -1.
@@ -1131,7 +1147,9 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, active := true, in_
 			t2k.wake()
 			if main.tries.has("prof"): print("prof: t2k wake %.1f ms" % ((Time.get_ticks_usec() - tw) / 1000.0))
 		tw = Time.get_ticks_usec()
-		if vlm.asleep and tracks.size() > 0:
+		var vlm_on: bool = main.menu == null or main.menu.zone_vlm   # (the menu's "Tempest Zone light machine": off -
+		if not vlm_on and not vlm.asleep: vlm.sleep()               # the dome stands still - museum_menu.gd)
+		if vlm.asleep and tracks.size() > 0 and vlm_on:
 			vlm.wake()
 			if main.tries.has("prof"): print("prof: vlm wake %.1f ms" % ((Time.get_ticks_usec() - tw) / 1000.0))
 	elif not t2k.asleep or not vlm.asleep:
@@ -1269,7 +1287,9 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, active := true, in_
 	logo_mat.set_shader_parameter("true_k", 0.0 if main.tries.has("oldgain") else k)   # (played: the game's own colours; tests: --x=oldgain)
 	logo_mat.set_shader_parameter("top", 1.5)   # (the closest to the game's own: logs\t4k\d2k_cmp.png - 1.0 dimmed its whites, 6 bloomed them)
 	logo.visible = logo_film != null or playing
-	if logo_film != null: logo_film.paused = game_played()   # (under the game's picture, or not looked at)
+	# (under the game's picture, or not looked at; OUT OF SIGHT, held too - owner 2026-12-21, the Deck: the Zone's films
+	# decoded on the main thread took 33-44 ms of each frame; Geom.in_view)
+	if logo_film != null: logo_film.paused = game_played() or not in_sight(logo)
 	var g := _game()
 	if playing and g.pic_w > 0 and (g != t2k or tv_film == null or _t2k_live()):
 		logo_mat.set_shader_parameter("picture", g.picture)
@@ -1321,7 +1341,7 @@ func _crt_crop() -> void:
 		elif not film_on and tv_film.is_playing(): tv_film.stop()
 		# (a station's or a cartridge's game played: the CRT not looked at, its film held; the Jaguar's own starting:
 		# the film on till its picture comes)
-		tv_film.paused = _station_busy() >= 0 or (playing and game >= 0)
+		tv_film.paused = _station_busy() >= 0 or (playing and game >= 0) or not in_sight(tv_glass)
 		if film_on:
 			var tex := tv_film.get_video_texture()
 			if tex != null: crt_mat.set_shader_parameter("picture", tex)
