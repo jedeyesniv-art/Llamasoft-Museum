@@ -1,5 +1,6 @@
 extends Node3D
 const Paths := preload("res://paths.gd")
+const MuseumMenu := preload("res://museum_menu.gd")
 const SteamGames := preload("res://steam_games.gd")
 
 const Geom := preload("res://geom.gd")
@@ -65,6 +66,8 @@ const RISE_S := 2.5                 # seconds to float up to it, and down
 const DOME_AT := 25.0               # the VLM's dome: its middle this far past the stair top (half way to the Jaguar)
 const FIRST_TRACK := 0              # the stairs' tune: the first of the sorted tracks (owner 2026-12-16: not tune1)
 const WIN := "2048x864"             # t2k.exe's window (21:9)
+const WIN_DECK := "1280x540"        # (the Steam Deck: no wider than its screen - each picture read back and sent, 2.6
+                                    # times fewer pixels; owner 2026-12-21, T2K slow there)
 const TV_TABLE := 1.15              # the CRT's table (owner 2026-12-16: two feet higher than the first 0.55)
 # WHICH LIGHTSYNTH HAS THE DOME (owner 2026-12-18: "a circle around the top of the stairs where the trigger is all
 # VLM1. Then a zone around T3k that is all VLM2. If the player walks from the stairs directly to T2K then it should all
@@ -218,7 +221,8 @@ func setup(main_: Node, room3_: Node, ud: String, port: int) -> void:
 	# be running the native port"; the emulated Jaguar, t2k.exe + its Remaster, before - too heavy for the Steam Deck).
 	# The CRT shows the Jaguar's own attract mode, filmed (t2k_attract); the program runs only while played.
 	t2k.program = "tempest/t2k_native.exe"
-	t2k.program_args = PackedStringArray([Paths.at("Tempest/Tempest 2000 (1994).jag").replace("/", "\\"), "--winsize=" + WIN])
+	t2k.program_args = PackedStringArray([Paths.at("Tempest/Tempest 2000 (1994).jag").replace("/", "\\"),
+		"--winsize=" + (WIN_DECK if MuseumMenu.on_deck(main.tries) or main.tries.has("t2ksmall") else WIN)])
 	t2k.want_sub = 1
 	t2k.asleep = true
 	t2k.absent = not main.have.ready("t2k", "jaguar")   # (its cartridge image not brought: the Jaguar plays its other cartridges)

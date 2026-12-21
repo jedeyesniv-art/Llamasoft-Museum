@@ -790,7 +790,7 @@ func update(delta: float, p: Vector3, pad: Array, here: bool) -> void:
 			elif c.exhibit.connected:
 				var mine := played == c
 				c.exhibit.send_tick(pad[0] & ~(1 << 7) if mine else 0, pad[1] if mine else [0, 0, 0, 0, 0, 0], mine,
-						maxf(60.0, DisplayServer.screen_get_refresh_rate()))
+						main.museum_hz)
 				c.exhibit.take(true)
 				if c.exhibit.taken > 0: c.mat.set_shader_parameter("pic", c.exhibit.picture)
 				if mine and c.exhibit.taken > 0 and main.tries.has("arcsave"): _save_start(c)

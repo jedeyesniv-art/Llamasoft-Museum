@@ -1457,7 +1457,7 @@ func _grr_presses() -> int:
 	if not main.tries.has("grrgo") and lv <= 0: return 0
 	if grr_played_at < 0: grr_played_at = frames
 	var at := frames - grr_played_at - 600
-	var hz := maxf(60.0, DisplayServer.screen_get_refresh_rate())
+	var hz: float = main.museum_hz   # (main.gd THE MUSEUM'S RATE)
 	var step := int(2.0 * hz)
 	var presses: Array[int] = []
 	if lv > 0:

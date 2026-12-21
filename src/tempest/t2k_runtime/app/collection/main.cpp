@@ -98,7 +98,8 @@ int main(int argc,char** argv){
         t2k_vlm::layer().search={base/"game",base,base.parent_path().parent_path().parent_path()/"Tempest",base.parent_path().parent_path()/"library"/"Tempest"};   // (collection) T2.5K: VirtualLightMachine.jag
         if(!file.empty())t2k_vlm::layer().search.push_back(fs::absolute(file).parent_path());
         fs::create_directories(userdata);
-        if(launcher)runlog::Start(fs::absolute(userdata),"t2k_native"); // (collection) userdata\logs\t2k_native.log
+        // (collection) userdata\logs\t2k_native.log; THE MUSEUM (this repo's addition): in the museum too - its rate lines
+        if(launcher || exhibit::TheLink().on)runlog::Start(fs::absolute(userdata),"t2k_native");
         crash_report::Install();   // (collection) a crash writes what and where to that log
         sampler::Start();          // (collection) T2KN_SAMPLE=1: where the game step's CPU time goes
         watchdog::Start();         // (collection) a hang (5 s without a picture) writes where the main thread is

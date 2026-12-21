@@ -177,7 +177,10 @@ OWNER 2026-12-18 on stage 0: "that looks excellent indeed, we will keep that" - 
    its walk 30% slower; the Tempest programs' controller toast (only the museum's pad seen); the holodeck panel
    closer; TxK PC VR's eyes the window's size, read a frame late, ended at once (MUSEUM.md THE DECK'S 14:00 WALK) -
    FOR THE OWNER on the Deck. The hitch at every game's start: the museum's programs now started by build\starter.exe
-   (Wine forked the whole museum for each; MUSEUM.md THE STARTER) - FOR THE OWNER: museum.log's slow frames.
+   (Wine forked the whole museum for each; MUSEUM.md THE STARTER) - owner's 15:05 walk: no slow frame at any start.
+   T2K native slow with broken sound, TxK PC VR slow (both ~30 a second): the games told the museum's real rate (60,
+   not the screen's 90), T2K paced by it, TxK given its fixed 60-tick clock and the bridge's sleep skipped (MUSEUM.md
+   THE DECK'S 15:05 WALK) - FOR THE OWNER on the Deck.
    Next if needed: the bedroom's sky live at the stairs' foot, the pictures loaded outside look.gd (~100 MB).
    To come back to: the other retro8 exhibits (the 3D Labyrinth ...), the hall's
    draw calls, the native T2K's stuttering intro on the Deck, a Deck run's museum_perf.log to judge each by.

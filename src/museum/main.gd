@@ -2378,8 +2378,7 @@ func _exchange(delta: float) -> void:
 		if stress[i].receive(0): stress_got[i] += 1
 	var pads := Input.get_connected_joypads()
 	var d: int = pads[0] if pads.size() > 0 and not hands_off else -1
-	var hz := DisplayServer.screen_get_refresh_rate()
-	if hz < 1.0: hz = 60.0
+	var hz := museum_hz   # (THE MUSEUM'S RATE: what the games are ticked at - not the screen's refresh)
 	lawn_game.volume = 0 if lawn_setup == 1 else int(_volume(play == Play.LAWN, LAWN_AT) * zone_k[Zone.HALL])
 	var lp := _lawn_pad(d)
 	lawn_game.send_tick(lp[0], lp[1], play == Play.LAWN or lawn_setup == 1, hz)
@@ -3534,8 +3533,38 @@ var _audit_was := {}
 var _slow_said := 0
 
 
+# THE MUSEUM'S RATE (owner 2026-12-21, the Steam Deck: Tempest 2000 slow, its sound broken up, with the Deck held to
+# 60): the games were told the screen's refresh - 90 on the Deck - while the museum ticked them 60 times a second
+# (gamescope's limit, which Godot never sees). T2K planned 90 pictures a second, fell behind, and gave up game time
+# every 100 ms late. Now: the standard rate nearest what the museum really does (no faster than the screen), held for
+# 2 s before it changes. --x=hzlog prints each change.
+var museum_hz := 60.0
+var _hz_next := 0.0
+var _hz_votes := 0
+func _museum_rate() -> void:
+	if frame_count % 30 != 0 or frame_count < 120: return   # (not while it starts: its first frames are slow)
+	var screen := DisplayServer.screen_get_refresh_rate()
+	if screen < 1.0: screen = 60.0
+	if Engine.max_fps > 0: screen = minf(screen, float(Engine.max_fps))
+	var fps := Engine.get_frames_per_second()
+	var best := 60.0 if screen >= 59.0 else screen
+	for r in [30.0, 60.0, 72.0, 75.0, 90.0, 100.0, 120.0, 144.0, 165.0, 240.0]:
+		if r <= screen + 1.0 and absf(r - fps) < absf(best - fps): best = r
+	if best == museum_hz:
+		_hz_votes = 0
+		return
+	if best != _hz_next: _hz_votes = 0
+	_hz_next = best
+	_hz_votes += 1
+	if _hz_votes >= 8 or frame_count <= 240:
+		print("the museum's rate: %.0f a second (screen %.0f Hz, %.0f fps)" % [best, DisplayServer.screen_get_refresh_rate(), fps])
+		museum_hz = best
+		_hz_votes = 0
+
+
 func _process(delta: float) -> void:
 	var perf_t0 := Time.get_ticks_usec()
+	_museum_rate()
 	if not RenderingServer.frame_pre_draw.is_connected(_pf_pre_draw):
 		RenderingServer.frame_pre_draw.connect(_pf_pre_draw)
 		RenderingServer.frame_post_draw.connect(_pf_post_draw)

@@ -3217,6 +3217,24 @@ Explorer pop up over the museum")
   starter, or it went: Godot's own, as before (--x=nostarter for tests). museum.log: "started by the starter in N ms".
   Left: the music box's --listen (a pipe, the Zone's "music" look) is still the museum's own start; and the way in's
   first-time state, have.gd's tile list, the Steam path query - at the museum's start, still small.
+  THE DECK'S 15:05 WALK (the starter: every start 44-84 ms, no slow frame with any). Owner: T2K native "the intro to
+  the game is very slow and the audio glitches and garbles. Ingame is smoother, but with occasional hitches"; "TxK PC
+  VR is running but gameplay is very slow while the deck reports 60". Both sent ~30 pictures a second:
+  - THE MUSEUM'S RATE (main.gd museum_hz): the games were told the SCREEN's refresh (90 on the OLED Deck) while the
+    museum ran at gamescope's 60. Now the standard rate nearest what it really does, held 2 s (16 votes) before a
+    change; every room's `hz` and the VR / arcade / holodeck ticks use it (ipad.gd keeps its own rule).
+  - T2K NATIVE (collection_window.h display_rate, a museum addition): in the museum the link's rate, not the
+    display's - it planned 90 pictures a second against 60 ticks, fell ever behind, and gave up game time at each
+    100 ms (slow, sound broken). Its window on the Deck 1280 x 540 (room4.gd WIN_DECK; --x=t2ksmall), each picture
+    read back and sent 2.6 times smaller. Its log (tempest userdata\logs\t2k_native.log, its "pictures:" lines when
+    it falls behind) is written in the museum too. Here at --x=maxfps60: 52-60 pictures a second, never behind.
+  - TxK PC VR: started alone (no headset host), Frogacuda's bridge (txk_game_capture.dll) slept 11 ms in every
+    TxkSubmit (a fake 90 Hz headset) before the museum's tick wait - at 60 every other tick missed - and with no
+    --txk-fixed-clock its game moved by frames. Now vr_game.gd starts it with "--txk-fixed-clock --txk-gameplay-hz 60"
+    (what his host passes: 60 ticks a second whatever the frame rate) and the helper skips the bridge's Sleep inside
+    the submit in the museum (txkpc_helper.cpp BridgeSleep; its WaitForSingleObject timed). The helper's log has a
+    "museum: pace" line every 5 s (the game, its submit, the picture, the wait for the museum, ticks missed). Here
+    at 60: 60 new pictures a second of 60 (29-32 before - half were repeats), submit 0 ms; at 120: 117-120.
   THE SECOND ROOM'S FLOOR (owner 2026-12-21: "grainier and less detailed"): the packed textures. A normal map is
   BC5 there - red and green alone - and old_stone.gdshader read its blue as it was: now made from the other two, as
   Godot's own materials do. Roughness, AO and height (one channel each) were DXT1, its 4-colour blocks the grain:

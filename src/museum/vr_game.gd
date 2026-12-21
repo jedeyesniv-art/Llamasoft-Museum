@@ -357,6 +357,10 @@ func _launch_step(now: float) -> void:
 			var dir := _dir().replace("/", "\\")
 			var args := PackedStringArray(["/c", "start", "The museum", "/d", dir, dir.path_join(_exe())])
 			if kind == "polybius": args.append_array(PackedStringArray(["-mode", "1"]))   # (its VR mode: Steam's second launch option)
+			# (TxK: the game clock Frogacuda's headset host gives it - 60 ticks a second whatever the frame rate; started
+			# alone it took its time from its frames, and on the Steam Deck at 30 frames a second played slow - owner
+			# 2026-12-21. Trailing words after it: the bridge looks for " --txk-fixed-clock " with a space each side)
+			if kind == "txk": args.append_array(PackedStringArray(["--txk-fixed-clock", "--txk-gameplay-hz", "60", "--museum"]))
 			Starter.spawn("cmd.exe", args)
 			launch_wait = false
 			print("vr_game: %s started%s" % [title, (" after waiting %.1f s for the last copy to close" % (now - launch_asked)) if wait_said else ""])
@@ -417,7 +421,7 @@ func update(delta: float, want: bool, pad: Array) -> void:
 	if pick >= 0 and pics_at >= 0.0 and now - pics_at > PICK_FROM and now - pics_at < PICK_TILL and fmod(now - pics_at, 1.0) < 0.25:
 		buttons |= 1 << pick
 		pressing = true
-	exhibit.send_tick(buttons & ~(1 << 7), axes, played or pressing, maxf(60.0, DisplayServer.screen_get_refresh_rate()))
+	exhibit.send_tick(buttons & ~(1 << 7), axes, played or pressing, main.museum_hz)
 	# the head: the visitor's eye in the game's space
 	var cam: Camera3D = main.camera
 	var head: Transform3D = game_space.affine_inverse() * cam.global_transform if head_override == null else head_override
@@ -477,7 +481,7 @@ var beat_spare := 0                 # windows in a row with time to spare at eve
 # Every 240 beats: more than 2% missed - every second frame; at every second frame with the game's own work (its
 # drawing and our read, exhibit.stat_work_us) under 70% of a frame twice running - every frame again.
 func _pace_step() -> void:
-	var frame_ms := 1000.0 / maxf(30.0, DisplayServer.screen_get_refresh_rate())
+	var frame_ms := 1000.0 / maxf(30.0, main.museum_hz)
 	var work_ms := exhibit.stat_work_us / 1000.0
 	var was := beat_every
 	if main.tries.has("beat1") or _fixed_beat() > 0: pass   # (tests: held at every frame, its misses seen; a fixed rate)

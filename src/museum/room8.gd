@@ -1229,7 +1229,7 @@ func update(delta: float, p: Vector3, pad: Array, zone: int, fade: float) -> voi
 			rescue.lost = false
 			rescue.sleep()
 			put_down()
-		rescue.send_tick(pad[0] & ~(1 << 7), pad[1], true, maxf(60.0, DisplayServer.screen_get_refresh_rate()))
+		rescue.send_tick(pad[0] & ~(1 << 7), pad[1], true, main.museum_hz)
 		rescue.take(true)
 		if rescue.taken > 0: rescue_mat.set_shader_parameter("eye", rescue.picture)
 	rescue_lit = move_toward(rescue_lit, 1.0 if rs_on and rescue.taken > 0 else 0.0, delta / 1.2)
@@ -1437,7 +1437,7 @@ func _synth_step(delta: float, pad: Array) -> void:
 		if not mine and (id == "psy" or id == "cspace"):
 			buttons = 1
 			axes = [int(26000.0 * sin(_synth_t * 0.83)), int(26000.0 * sin(_synth_t * 1.31 + 0.7)), 0, 0, 0, 0]
-		cur.send_tick(buttons, axes, true, maxf(60.0, DisplayServer.screen_get_refresh_rate()))
+		cur.send_tick(buttons, axes, true, main.museum_hz)
 		cur.take(mine)
 		if cur.taken > 0 and cur.pic_w > 0:
 			have = true

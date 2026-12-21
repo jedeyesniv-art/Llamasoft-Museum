@@ -48,6 +48,7 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <tuple>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -1018,8 +1019,8 @@ void PatchPrompts() {
 }
 
 // ---- imports of the exe ----
-void** FindImport(const char* dll, const char* name) {
-  auto* base = reinterpret_cast<BYTE*>(GetModuleHandleW(nullptr));
+void** FindImport(const char* dll, const char* name, HMODULE in = nullptr) {   // (in: whose imports - the game's)
+  auto* base = reinterpret_cast<BYTE*>(in ? in : GetModuleHandleW(nullptr));
   auto* nt = reinterpret_cast<IMAGE_NT_HEADERS*>(base + reinterpret_cast<IMAGE_DOS_HEADER*>(base)->e_lfanew);
   const auto& dir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
   if (!dir.VirtualAddress) return nullptr;
@@ -3040,24 +3041,96 @@ void MuseumSend(const VrEyeTexture* eyes) {
   dev->Release();
 }
 
+// THE PACE (owner 2026-12-21, the Steam Deck: "TxK PC VR is running but gameplay is very slow while the deck reports
+// 60" - 30 pictures a second; its game moves a step a frame): where each frame's time goes, in the log every 5 s -
+// the game's own work (tick to TxkSubmit), its submit, the picture's send, the wait for the museum's next tick, and
+// the ticks it came too late for.
+struct Pace {
+  double game = 0, submit = 0, send = 0, wait = 0, submit_max = 0, game_max = 0, slept = 0, waited = 0;
+  int frames = 0, skipped = 0, sleeps = 0, waits = 0;
+  LARGE_INTEGER t0{}, last_tick{}, freq{};
+  double Ms(const LARGE_INTEGER& a, const LARGE_INTEGER& b) { return double(b.QuadPart - a.QuadPart) * 1000.0 / double(freq.QuadPart); }
+} g_pace;
+LARGE_INTEGER g_submit_at{};
+
 // After each frame: the picture sent, then the museum's next tick waited for (its pace); the museum gone: the end.
 void MuseumFrame(const VrEyeTexture* eyes) {
   if (!g_museum_linked) return;
+  LARGE_INTEGER a, b, c;
+  QueryPerformanceCounter(&a);
+  if (!g_pace.freq.QuadPart) QueryPerformanceFrequency(&g_pace.freq), g_pace.t0 = a, g_pace.last_tick = a;
   MuseumKeepAway();
   if (eyes) MuseumSend(eyes);
+  QueryPerformanceCounter(&b);
   exhibit::Tick t;
-  if (!exhibit::WaitTick(&t)) {
+  int missed = 0;
+  if (!exhibit::WaitTick(&t, &missed)) {
     Log("museum: the museum has gone - the game ends\n");
     MuseumEnd();
   }
+  QueryPerformanceCounter(&c);
+  Pace& p = g_pace;
+  const double game = g_submit_at.QuadPart ? p.Ms(p.last_tick, g_submit_at) : 0, submit = g_submit_at.QuadPart ? p.Ms(g_submit_at, a) : 0;
+  p.game += game, p.submit += submit, p.send += p.Ms(a, b), p.wait += p.Ms(b, c);
+  p.game_max = std::max(p.game_max, game), p.submit_max = std::max(p.submit_max, submit);
+  p.skipped += std::max(0, missed);
+  p.last_tick = c;
+  if (++p.frames >= 30 && p.Ms(p.t0, c) >= 5000) {
+    const double n = p.frames, span = p.Ms(p.t0, c) / 1000.0;
+    Log("museum: pace %.1f frames a second (museum %.0f Hz); ms a frame: the game %.1f (worst %.1f), its submit %.1f "
+        "(worst %.1f; in it %d sleeps skipped of %.1f ms, %d waits of %.1f ms), the picture %.1f, waiting for the museum "
+        "%.1f; ticks missed %d\n", n / span, double(t.hz), p.game / n, p.game_max, p.submit / n, p.submit_max, p.sleeps,
+        p.slept / n, p.waits, p.waited / n, p.send / n, p.wait / n, p.skipped);
+    const LARGE_INTEGER f = p.freq;
+    p = Pace{};
+    p.freq = f, p.t0 = c, p.last_tick = c;
+  }
   g_museum_tick = t;
   g_museum_gain = t.volume / 255.0f;
+}
+
+// THE BRIDGE'S SLEEP (2026-12-21): with no headset host (the museum starts the game alone) Frogacuda's bridge
+// (txk_game_capture.dll) paces each TxkSubmit itself - a fake 90 Hz headset, Sleep(11) - and the museum's tick wait
+// came on top: on the Steam Deck over a 60 Hz frame, every other tick missed (30 frames a second). In the museum the
+// museum's ticks are the pace: a Sleep inside the submit is skipped (counted in the pace line); its other waits timed.
+thread_local bool t_in_submit = false;
+VOID(WINAPI* g_real_sleep)(DWORD) = nullptr;
+DWORD(WINAPI* g_real_wait)(HANDLE, DWORD) = nullptr;
+VOID WINAPI BridgeSleep(DWORD ms) {
+  if (t_in_submit && g_museum_linked && ms > 0) {
+    ++g_pace.sleeps, g_pace.slept += ms;
+    return;
+  }
+  g_real_sleep(ms);
+}
+DWORD WINAPI BridgeWait(HANDLE h, DWORD ms) {
+  if (!t_in_submit) return g_real_wait(h, ms);
+  LARGE_INTEGER a, b;
+  QueryPerformanceCounter(&a);
+  const DWORD r = g_real_wait(h, ms);
+  QueryPerformanceCounter(&b);
+  if (g_pace.freq.QuadPart) ++g_pace.waits, g_pace.waited += g_pace.Ms(a, b);
+  return r;
 }
 
 void MuseumInstall() {
   const char* port = std::getenv("TXKPC_EXHIBIT");
   if (!port || std::atoi(port) <= 0) return;
   g_museum_port = std::atoi(port);
+  if (HMODULE bridge = GetModuleHandleW(L"txk_game_capture.dll")) {
+    void** slot = FindImport("KERNEL32.dll", "Sleep", bridge);
+    void** wslot = FindImport("KERNEL32.dll", "WaitForSingleObject", bridge);
+    for (auto [sl, fn, orig] : {std::tuple{slot, reinterpret_cast<void*>(&BridgeSleep), reinterpret_cast<void**>(&g_real_sleep)},
+                                std::tuple{wslot, reinterpret_cast<void*>(&BridgeWait), reinterpret_cast<void**>(&g_real_wait)}}) {
+      if (!sl) continue;
+      DWORD old;
+      VirtualProtect(sl, sizeof(void*), PAGE_READWRITE, &old);
+      *orig = *sl;
+      *sl = fn;
+      VirtualProtect(sl, sizeof(void*), old, &old);
+    }
+    Log("museum: the bridge's Sleep %s, its WaitForSingleObject %s\n", slot ? "hooked" : "NOT found", wslot ? "hooked" : "NOT found");
+  }
   exhibit_front::Install([](const char* s) { Log("museum: %s\n", s); });
   int w = 0, h = 0;
   float fov = 0;
@@ -3120,7 +3193,10 @@ void __cdecl HookSubmit(const void* hmd, const void* poses, const VrEyeTexture* 
         }
     }
   }
+  if (g_museum_port) QueryPerformanceCounter(&g_submit_at);
+  t_in_submit = true;
   g_real_submit(hmd, poses, eyes);
+  t_in_submit = false;
   if (g_museum_port) MuseumFrame(eyes);
 }
 

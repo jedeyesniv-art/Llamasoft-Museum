@@ -153,7 +153,12 @@ struct Collection : Window {
     bool enhanced_models() const override{return enhanced_graphics() && (remaster() || settings::NumOften("t2k_solid_models",1)!=0);}
     bool enhanced_web() const override{return enhanced_graphics() && (remaster() || settings::NumOften("t2k_vector_web",1)!=0);}
     bool enhanced_stars() const override{return enhanced_graphics() && (remaster() || settings::NumOften("t2k_photon_stars",1)!=0);}
-    unsigned display_rate() const override{const auto cap=settings::NumOften("t2k_frame_cap",0);
+    unsigned display_rate() const override{
+        // (THE MUSEUM: this repo's addition, keep it through a sync) in the museum its ticks are the screen: their rate,
+        // not the display's (the Steam Deck: 90 Hz, the museum held to 60 - pictures planned at 90, the game ever late,
+        // its time given up each 100 ms behind: slow, the sound broken up; owner 2026-12-21)
+        if(exhibit::TheLink().on)return unsigned(std::lround(exhibit::TheLink().Hz(60)*1000));
+        const auto cap=settings::NumOften("t2k_frame_cap",0);
         return cap==30 || cap==60 || cap==120 ? std::min(monitor_millihz,unsigned(cap*1000)) : monitor_millihz;}
     Clock::time_point wall_deadline(uint64_t cycle,unsigned hz) const{
         return start+std::chrono::seconds(cycle/hz)+std::chrono::nanoseconds((cycle%hz)*1000000000/hz);
