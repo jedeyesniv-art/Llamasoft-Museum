@@ -19,6 +19,14 @@
 //     joining the front window's input (allowed from behind). Any other window is the visitor's own doing: left
 //     alone, and logged - a run's log says who took the front.
 //  3. GiveBack() as the game ends: the front, if ours or nobody's, to the museum first.
+// UNDER WINE (the Steam Deck, 2026-12-21 - owner: TxK PC VR in the holodeck "will run with audio but the screen is
+// black and I can't get control back"): the Deck's compositor (gamescope) shows ONE window - the newest of the app's
+// normal ones, full screen - whatever has Windows' front: TxK's own window (black: it draws for the headset) took the
+// screen, and the hand-back above moves Wine's front but not gamescope. Gamescope ranks below the museum's window one
+// that is "skip taskbar and pager" (Wine's mark for a tool / no-activate window) and NOT full screen (Wine's mark for
+// one covering the monitor). So, under Wine only: the game's top-level windows made tool windows, never topmost, and
+// made off every screen (moved there by the helpers only later, TxK's covered the screen first); and one that takes the
+// front anyway is HIDDEN (unmapped: gamescope cannot show it) as well as handed back - each step logged.
 // The museum's window: Install's `hint` (a Steam game: the port file's "front = "), else BLC_MUSEUM_FRONT /
 // BLC_VR_FRONT in the environment (exhibit.gd, vr_game.gd), else found: Godot's class "Engine", the title "The
 // Llamasoft Museum...".
@@ -40,6 +48,7 @@ static void (*g_log)(const char*) = nullptr;
 static HWND g_museum = nullptr;
 static HWND g_game = nullptr;          // the game's window (the last top-level one it showed): "active" to the game
 static ULONGLONG g_installed = 0;
+static bool g_wine = false;            // (ntdll's wine_get_version: the Steam Deck's Proton)
 static ULONGLONG g_started = 0;
 static const ULONGLONG kStartMost = 30000;      // ms: Steam's windows taken back from, at most this long ...
 static const ULONGLONG kAfterPictures = 3000;   // ... or until this long after the first picture
@@ -143,10 +152,20 @@ static void Look(HWND fg) {
   char who[192], exe[64];
   ExeOf(fg, exe, sizeof exe);
   if (Ours(fg) || (Starting() && IsSteam(exe))) {
+    // (under Wine the hand-back moves Wine's front, not gamescope's screen: ours is hidden too - UNDER WINE above)
+    const bool hide = g_wine && Ours(fg) && TopLevel(fg) && IsWindowVisible(fg);
+    RECT r = {};
+    if (hide) {
+      GetWindowRect(fg, &r);
+      ShowWindowAsync(fg, SW_HIDE);   // (async: this thread never waits on the game's, which may be waiting on the museum)
+    }
     const bool ok = GiveTo(m);
-    if (fg != g_said) {
+    if (fg != g_said || hide) {
       Describe(fg, who, sizeof who);
-      Say("the front: %s took it - to the museum: %s", who, ok ? "given back" : m ? "REFUSED" : "no museum window found");
+      Say("the front: %s took it - to the museum: %s%s", who, ok ? "given back" : m ? "REFUSED" : "no museum window found",
+          hide ? " (Wine: the window hidden)" : "");
+      if (hide) Say("the front (Wine): it was at %ld,%ld %ldx%ld, style %08lx ex %08lx", r.left, r.top, r.right - r.left,
+                    r.bottom - r.top, GetWindowLongW(fg, GWL_STYLE), GetWindowLongW(fg, GWL_EXSTYLE));
       g_said = fg;
     }
     return;
@@ -189,9 +208,17 @@ static PosFn g_pos = nullptr;
 static HwndFn g_set_fg = nullptr, g_to_top = nullptr;
 static GetFn g_get_active = nullptr, g_get_fg = nullptr;
 
+// Under Wine: a top-level window of the game's never ranked over the museum's by gamescope (UNDER WINE above).
+static void WineAway(DWORD& ex, DWORD style, int& x, int& y, int w, int h) {
+  if (!g_wine || (style & WS_CHILD)) return;
+  ex = (ex | WS_EX_TOOLWINDOW) & ~DWORD(WS_EX_APPWINDOW | WS_EX_TOPMOST);
+  x = y = -32000;
+  Say("the front (Wine): the game's window %dx%d made off the screen, a tool window", w, h);
+}
 static HWND WINAPI CreateA(DWORD ex, LPCSTR cls, LPCSTR name, DWORD style, int x, int y, int w, int h, HWND parent,
                            HMENU menu, HINSTANCE inst, LPVOID param) {
   if (!(style & WS_CHILD)) ex |= WS_EX_NOACTIVATE;
+  WineAway(ex, style, x, y, w, h);
   const HWND r = g_create_a(ex, cls, name, style, x, y, w, h, parent, menu, inst, param);
   if (r && !(style & WS_CHILD) && (style & WS_VISIBLE)) g_game = r;
   return r;
@@ -199,6 +226,7 @@ static HWND WINAPI CreateA(DWORD ex, LPCSTR cls, LPCSTR name, DWORD style, int x
 static HWND WINAPI CreateW(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD style, int x, int y, int w, int h, HWND parent,
                            HMENU menu, HINSTANCE inst, LPVOID param) {
   if (!(style & WS_CHILD)) ex |= WS_EX_NOACTIVATE;
+  WineAway(ex, style, x, y, w, h);
   const HWND r = g_create_w(ex, cls, name, style, x, y, w, h, parent, menu, inst, param);
   if (r && !(style & WS_CHILD) && (style & WS_VISIBLE)) g_game = r;
   return r;
@@ -290,6 +318,8 @@ inline void Install(void (*log)(const char*), HWND hint = nullptr) {
   done = true;
   g_log = log;
   g_installed = GetTickCount64();
+  const HMODULE ntdll = GetModuleHandleW(L"ntdll.dll");
+  g_wine = ntdll && GetProcAddress(ntdll, "wine_get_version") != nullptr;
   if (!hint || !IsWindow(hint)) hint = FromEnv("BLC_MUSEUM_FRONT");
   if (!hint) hint = FromEnv("BLC_VR_FRONT");
   if (hint) g_museum = hint;
@@ -309,8 +339,8 @@ inline void Install(void (*log)(const char*), HWND hint = nullptr) {
   for (const One& c : calls)
     if (HookExe("USER32.dll", c.name, c.hook, c.real) && at < int(sizeof which))
       at += std::snprintf(which + at, sizeof which - size_t(at), "%s%s", at ? ", " : "", c.name);
-  Say("the front: the museum's (window %s); the game's own calls replaced: %s", hint ? "given" : "to be found",
-      which[0] ? which : "none (its windows come from elsewhere: the watch alone)");
+  Say("the front: the museum's (window %s); the game's own calls replaced: %s%s", hint ? "given" : "to be found",
+      which[0] ? which : "none (its windows come from elsewhere: the watch alone)", g_wine ? "; under Wine" : "");
   CloseHandle(CreateThread(nullptr, 0, &Watch, nullptr, 0, nullptr));
 }
 

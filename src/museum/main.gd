@@ -3504,6 +3504,7 @@ func _walk(delta: float) -> void:
 	if Input.is_key_pressed(KEY_D): move.x += 1
 	if move.length() > 1.0: move = move.normalized()
 	var speed := 9.0 if Input.is_key_pressed(KEY_SHIFT) or (d >= 0 and Input.get_joy_axis(d, JOY_AXIS_TRIGGER_RIGHT) > 0.5) else 4.5
+	if room5 != null and room5.near_walls: speed *= room5.WALK_K   # (the VLM2 tunnel: slower - room5.gd)
 	var step := Vector3(move.x, 0, move.y).rotated(Vector3.UP, yaw) * speed * delta
 	player_pos += step
 	# (the museum's places: a step that leaves them slides along the wall, or is not taken)
@@ -3526,6 +3527,7 @@ func _walk(delta: float) -> void:
 
 
 var _audit_was := {}
+var _slow_said := 0
 
 
 func _process(delta: float) -> void:
@@ -3567,6 +3569,11 @@ func _process(delta: float) -> void:
 			print("mainprof: %s" % str(_mp_hist))
 			_mp_hist.clear()
 	if quit_after > 0 and frame_count > 600: frame_ms.append(delta * 1000.0)   # (tests: the frames' times)
+	# THE SLOW FRAMES (2026-12-21, the Deck: worst frames of 112-133 ms in the Zone and the tunnel - games starting
+	# then, 130-230 ms each, off this thread?): each frame over 50 ms in museum.log, timed as exhibit.gd's starts
+	if delta > 0.05 and frame_count > 120 and Time.get_ticks_msec() - _slow_said > 250:
+		_slow_said = Time.get_ticks_msec()
+		print("slow frame: %.0f ms, ended at %.2f s, %s at %.1f, %.1f, %.1f" % [delta * 1000.0, _slow_said / 1000.0, Zone.keys()[zone], player_pos.x, player_pos.y, player_pos.z])
 	if quit_after > 0 and delta > 0.04 and frame_count > 5: slow_frames.append("%d:%.0fms@%.0f,%.1f" % [frame_count, delta * 1000.0, player_pos.x, player_pos.y])
 	# (tests: route2 - from frame 300 walked at 3 m/s from the hall, through the Sheep corridor and round the bend into
 	# the second room, across it and back to its door; every frame over 9.5 ms printed with where it was, and how many)

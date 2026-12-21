@@ -71,7 +71,7 @@ const NOT_YET := {}
 # starts on the middle line PLAY_IN beyond it and the visitor slides there - the panel then "a little way behind us".
 const PANEL_SIDE := 1.5
 const PLAY_IN := 3.0
-const FOCUS_BACK := 1.55              # focused: the view this far before the glass
+const FOCUS_BACK := 1.55              # focused: the view this far before the glass - was; now _focus_back()
 const L3_TWICE := 0.45                # two clicks of the left stick within this: the program ended
 # THE LIGHTSYNTHS on the holodeck's great screen: the name, the machine, the id here
 const SYNTHS := [["THE VLM", "JAGUAR CD", "vlm"], ["VLM-2", "NUON", "vlm2"], ["TRIP-A-TRON", "ATARI ST", "trip"],
@@ -849,7 +849,7 @@ func left_click() -> void:
 func pose(yaw: float, pitch: float) -> Array:
 	if arcade.busy(): return arcade.pose()
 	if focus:
-		return [panel_at + Vector3(0, HoloPanel.FOOT + HoloPanel.SIZE.y * 0.5 + 0.02, focus_side * FOCUS_BACK), 0.0 if focus_side > 0.0 else PI, 0.0]
+		return [panel_at + Vector3(0, HoloPanel.FOOT + HoloPanel.SIZE.y * 0.5 + 0.02, focus_side * _focus_back()), 0.0 if focus_side > 0.0 else PI, 0.0]
 	return [main.player_pos + Vector3(0, main.EYE, 0), yaw, pitch]
 
 
@@ -876,10 +876,21 @@ func use(p: Vector3, yaw: float, _pitch: float) -> bool:
 	return arcade.use(p)
 
 
+# Focused, the view this far before the glass (owner 2026-12-21, the Steam Deck: "let's have our view be closer, halfway
+# between current view and fullscreen. hard to read the text on the deck"): half way from FOCUS_BACK to where the glass
+# would just fill the screen (its shape and the camera's field of view: 1.18 m on the Deck's 16:10, 1.14 on 16:9).
+func _focus_back() -> float:
+	var size: Vector2 = main.get_viewport().get_visible_rect().size
+	var aspect := size.x / maxf(1.0, size.y)
+	var t := tan(deg_to_rad(main.camera.fov) / 2.0)
+	var full := maxf(HoloPanel.SIZE.y / 2.0 / t, HoloPanel.SIZE.x / 2.0 / (t * aspect))
+	return (FOCUS_BACK + full) / 2.0
+
+
 func _focus(side: float) -> void:
 	focus = true
 	focus_side = side
-	main.player_pos = Vector3(panel_at.x, lv, panel_at.z + side * FOCUS_BACK)
+	main.player_pos = Vector3(panel_at.x, lv, panel_at.z + side * _focus_back())
 	main.yaw = 0.0 if side > 0.0 else PI
 	main.pitch = 0.0
 	main._begin_move(0.7)

@@ -2693,6 +2693,16 @@ Explorer pop up over the museum")
     eye pictures, ~55 a second (the bridge's own 11 ms sleep per frame, and the read back); the title stands ahead in
     the holodeck; the look turned 34 degrees left and 14 up - its world stayed put (the head works). The museum 8.3 ms
     a frame. NOT TRIED: play (the pad - Start, the claw), its sound's level, the menu (Back) in the museum.
+    ON THE STEAM DECK (owner 2026-12-21: "it will run with audio but the screen is black and I can't get control
+    back. I did manage to quit it once and got a frame of display"): its helper's log - "the front: TxK-Stereo-
+    Capture.exe 'Llamasoft TXK DK2 **DEMO**' (OVRAppWindow) took it - to the museum: given back". The Deck's
+    compositor (gamescope) shows one window, the newest of the app's normal ones, whatever Windows' front is: TxK's
+    own (black - it draws for the headset) took the screen, and the pad with it. exhibit_front.h UNDER WINE (every
+    helper of ours, museum mode only): the game's top-level windows made tool windows, never topmost, made off every
+    screen (Wine marks one covering the monitor full screen - gamescope then ranks it as a normal window); one that
+    takes the front anyway hidden as well as handed back ("(Wine: the window hidden)", its rect and styles logged).
+    Windows unchanged (here: linked, 569 pictures, its title in the holodeck). NOT SEEN ON THE DECK YET; if hidden,
+    whether TxK still draws (DXVK presenting to an unmapped window) - its helper's log and vr_game's picture count say.
   - PAUSE TO WALK ROUND IT (owner 2026-12-17: "L3 should pause the game as is and let us walk around the image and
     look at it. Then pressing A will resume play from wherever we have set the view"): in play, L3 / E presses the
     game's OWN pause - Y for Minotaur Arcade's engine (Gridrunner, Goat Up; Moose Life the same: its text "PRESS 'Y'
@@ -3160,6 +3170,42 @@ Explorer pop up over the museum")
     (crt_look.gd) - and the films playing, with their pixels.
   - Looked at, left: the scripts (~0.6 ms here, ~3 on the Deck: room8 the most, 0.16); the views drawn in the hall
     (the lawn's CRT++ alone every frame; the holodeck's panel, the Pocket PC, the void's menu only when changed).
+  THE DECK'S 13:35 WALK (owner: "Huge improvements ... that is running quite well now"): the hall 58-60 fps (was
+  32-51), its films 3-5 ms (7-22), draw calls at the entrance 554 (929); the second room, the Zone, the tunnel, the
+  void 57-60; into the void one frame of 112 ms (was a second, swapping), the museum 1.6-1.9 GB. Left:
+  - REVOLUTION'S HALL 50 fps as it was entered - the corridor's video wall (neonrev_25, 1920 x 1080 at 30) 7.7 ms
+    a frame alone; the void's living room's Space Giraffe film (1280 x 720 at 30) 3-5 ms. Deck copies of both,
+    960 x 540 (film_small.py; corridor_set.gd and room6.gd: Paths.small_of).
+  - THE STARTS: 130-230 ms each on the Deck (off the museum's thread now); the Zone's worst frame 133 ms, the
+    tunnel's 112 - theirs? museum.log now times both: each start ("started in N ms, at T s" - and "the museum
+    waited N ms for it" when sleep / close / the next start had to wait for one still starting), each program
+    ended 5 s after it was let go (how long OS.kill took), and every frame over 50 ms ("slow frame: N ms, ended at
+    T s, where").
+  THE DECK'S 14:00 WALK (owner: 3D resolution up to 85%, "mostly holding 60 still"; TxK PC VR "loads"):
+  - THE STARTS, answered: every game's start (130-270 ms on the Deck, on a worker) came with a slow frame of 50-106
+    ms at the same moment - Wine's process start holds the museum's thread up anyway; once "the museum waited 93 ms"
+    (a sleep while the VLM still started). Not changed yet.
+  - THE VLM2 TUNNEL (owner: "remove the A to play it option, and just leave the X Lightsynth menu ... the A to Play
+    it is kind of buggy"; "move the triggers a little earlier ... the third one only has a few metres before we leave
+    it ... reduce player speed in there by 30%"): A there does nothing now (the prompt: X alone); the three stretches
+    share the tunnel's first three quarters (room5.gd STRETCHES_OVER: the changes at 8.5 and 17 m of 34); inside it
+    the visitor walks at 0.7 (WALK_K; main.gd _walk). --x=vlmplay no longer plays it (it went through A).
+  - "CONTROLLER: THE MUSEUM'S CONTROLLER", AGAIN AND AGAIN (owner: T2K, T3K, the Vita's TxK, the VLM - "this popup
+    keeps happening"): the Tempest programs' own toast (src/tempest/pads.cpp, the Tempest Collection's) when the pad
+    they follow changes with more than one open. Under Proton the Deck's own controller got past the link's vendor
+    filter, and the two took turns. exhibit_link.h Start: SDL's real drivers off as well (HIDAPI, raw input, XInput,
+    DirectInput, WGI, GameInput) - only its virtual one, the museum's pad. Seen here: T2K played by the museum's pad
+    (--x=warp9,t2klive,zoneuse,zonefire: pad to picture 1.5 ms). Neon (built by its own script) not rebuilt yet.
+  - THE HOLODECK'S PANEL (owner: "halfway between current view and fullscreen. hard to read the text on the deck"):
+    focused, the view half way from 1.55 m to where the glass would fill the screen (room8.gd _focus_back: 1.18 m on
+    16:10).
+  - TxK PC VR: "play is very slow" - 13 pictures a second at 1920 x 1200 (its process 19% of a core: waiting).
+    vr_game.gd: the eye no wider than the museum's window (the Deck: 1280 x 800, 2.25 times fewer pixels; every VR
+    game); txkpc_helper.cpp MuseumSend: two staging copies in turn - the frame before's read, the GPU never waited
+    on. "Quitting the game with a double L3 left the audio playing and the game still running. Quitting the museum
+    had the audio still running": the helper's ExitProcess (every DLL's ending first) hung under Wine -
+    TerminateProcess now (MuseumEnd), and a watch: the museum's window gone, the game ends. Here: 1280 x 800, 459
+    pictures by frame 1200 (394), ended at the double L3 (holoquit) and at the museum's quit within a second.
   THE SECOND ROOM'S FLOOR (owner 2026-12-21: "grainier and less detailed"): the packed textures. A normal map is
   BC5 there - red and green alone - and old_stone.gdshader read its blue as it was: now made from the other two, as
   Godot's own materials do. Roughness, AO and height (one channel each) were DXT1, its 4-colour blocks the grain:

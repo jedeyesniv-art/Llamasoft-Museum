@@ -340,7 +340,7 @@ func setup(main_: Node, room5_: Node, ud: String, port: int) -> void:
 	if FileAccess.file_exists(Paths.at(SG_FILM)):
 		sg_film = VideoStreamPlayer.new()
 		var vs := VideoStreamTheora.new()
-		vs.file = Paths.at(SG_FILM)
+		vs.file = Paths.small_of(Paths.at(SG_FILM))   # (the Deck's copy, 960 x 540: tools/museum/film_small.py)
 		sg_film.stream = vs
 		sg_film.loop = true
 		sg_film.volume_db = -80.0

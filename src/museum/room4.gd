@@ -1701,6 +1701,9 @@ func _synth_tests() -> void:
 		panel.shown = false
 		panel.hint_t = 5.0
 	if main.tries.has("panelrow") and frames == 330 and synth: panel.row = 2
+	if main.tries.has("zoneuse") and frames == 400:   # (tests: A by the Jaguar - its game played; zonefire then presses A)
+		near_tv = true
+		print("zoneuse: played %s" % str(use(main.player_pos, 0.0, 0.0)))
 	if not main.tries.has("synthgo"): return
 	if frames == 300 and synth_can(main.player_pos): synth_begin()
 	if synth:

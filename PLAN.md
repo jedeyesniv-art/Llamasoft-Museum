@@ -170,8 +170,13 @@ OWNER 2026-12-18 on stage 0: "that looks excellent indeed, we will keep that" - 
    NEXT LOG): the void's and the Tower's portals without GI (+314 -> +32 MB at the door), games started off the
    museum's thread, Deck copies of the hall's, the corridor's and the bend's films. Then (owner: "the main hall
    still dips to around 40"; the second room's floor "grainier"): the Deck's films never on (fixed), the hall's
-   lamps' shadows no longer redrawn every frame (the clouds), the floor's packed maps (MUSEUM.md THE HALL, AGAIN) -
-   FOR THE OWNER on the Deck.
+   lamps' shadows no longer redrawn every frame (the clouds), the floor's packed maps (MUSEUM.md THE HALL, AGAIN).
+   Owner's 13:35 walk: the hall 58-60 fps, "running quite well now". Then: Deck copies of the corridor's and Space
+   Giraffe's films; museum.log times the starts and every frame over 50 ms (MUSEUM.md THE DECK'S 13:35 WALK) -
+   Owner's 14:00 walk (85% 3D resolution, mostly 60; TxK PC VR loads): the tunnel's A gone, its effects earlier,
+   its walk 30% slower; the Tempest programs' controller toast (only the museum's pad seen); the holodeck panel
+   closer; TxK PC VR's eyes the window's size, read a frame late, ended at once (MUSEUM.md THE DECK'S 14:00 WALK) -
+   FOR THE OWNER on the Deck. Next: the hitch at every game's start (Wine's process start).
    Next if needed: the bedroom's sky live at the stairs' foot, the pictures loaded outside look.gd (~100 MB).
    To come back to: the other retro8 exhibits (the 3D Labyrinth ...), the hall's
    draw calls, the native T2K's stuttering intro on the Deck, a Deck run's museum_perf.log to judge each by.

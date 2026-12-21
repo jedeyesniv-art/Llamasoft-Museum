@@ -259,7 +259,9 @@ func _start() -> void:
 	if note != "": return
 	var cam: Camera3D = main.camera
 	var size: Vector2 = main.get_viewport().get_visible_rect().size
-	var w := 1920
+	# (no wider than the museum's window, 1920 at most: on the Steam Deck 1280 - its 1920 x 1200 eyes made TxK draw and
+	# read back 2.25 times the pixels its screen shows, 13 pictures a second, owner 2026-12-21 "play is very slow")
+	var w := clampi(int(size.x), 960, 1920)
 	var eye := Vector2i(w, int(round(w * size.y / maxf(1.0, size.x) / 2.0)) * 2)
 	var fov := cam.fov if fov_override <= 0.0 else fov_override
 	if repro: fov = minf(cam.fov * OVERSCAN, 120.0)

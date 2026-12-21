@@ -254,7 +254,7 @@ func _video_wall() -> void:
 	if FileAccess.file_exists(file):
 		film = VideoStreamPlayer.new()
 		var vs := VideoStreamTheora.new()
-		vs.file = file
+		vs.file = Paths.small_of(file)   # (the Deck's copy, 960 x 540: tools/museum/film_small.py; its light track the full film's)
 		film.stream = vs
 		film.loop = true
 		film.volume_db = -80.0

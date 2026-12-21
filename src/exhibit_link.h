@@ -33,6 +33,16 @@ struct Link {
     if (port <= 0) return true;
     // every controller but ours is no gamepad to this program (the museum reads the real ones)
     SDL_SetHint(SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT, "0x1209/0x4D55");
+    // ... and no real one is opened at all: SDL's own drivers off, its virtual one (ours) left. Under Proton the Steam
+    // Deck's controller still came through the filter above, and a Tempest program then said "Controller: The
+    // museum's controller" each time the two took turns (owner 2026-12-21: "this popup keeps happening")
+    for (const char* h : {SDL_HINT_JOYSTICK_HIDAPI, SDL_HINT_JOYSTICK_RAWINPUT, SDL_HINT_XINPUT_ENABLED,
+                          SDL_HINT_JOYSTICK_DIRECTINPUT, SDL_HINT_JOYSTICK_WGI
+#ifdef SDL_HINT_JOYSTICK_GAMEINPUT
+                          , SDL_HINT_JOYSTICK_GAMEINPUT
+#endif
+         })
+      SDL_SetHint(h, "0");
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
     on = exhibit::Open(port);
     return on;

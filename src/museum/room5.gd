@@ -43,6 +43,11 @@ const ISLAND := 14.0                  # THE VOID's landing beyond the tunnel's d
 # decoder reads WAV, not Ogg; round, --music-loop) or the track picked on the panel (the music box's WAV) - and the
 # PC's sound only when that is picked (no music). Before: a whisper of track 1 (x0.0008, for effect 91's oils).
 const EFFECTS := [122, 33, 56]
+# (owner 2026-12-21: "let's move the triggers a little earlier in the tunnel, the third one only has a few metres before
+# we leave it. Let's also reduce player speed in there by 30%"): the three stretches share the tunnel's first
+# STRETCHES_OVER of its length - the third from about half way - and the visitor walks at WALK_K inside it.
+const STRETCHES_OVER := 0.75
+const WALK_K := 0.7
 const BLEND := 2.0                   # seconds: the walls from the last stretch's effect to this one's
 const T3K_TRACK := 18                # Museum\audio\t3k\trackNN.ogg: the tunnel's tune (owner 2026-12-20; was 1)
 # THE TUNNEL'S DESK (owner 2026-12-19: "the VLM2 corridor should get this exact same panel but default to a VLM2 look
@@ -437,10 +442,7 @@ func _close_off() -> void:
 func use(_p: Vector3, _yaw: float, _pitch: float) -> bool:
 	if not visible or busy(): return false
 	if near_walls and (vlm2 if shown == 1 else vlm).absent: return false
-	if near_walls and not vlm2.asleep:
-		vlm_played = true
-		vlm_pose = [main.player_pos + Vector3(0, main.EYE, 0), main.yaw, main.pitch]
-		return true
+	# (A to play VLM2 here: gone - owner 2026-12-21 "the A to Play it is kind of buggy and the X menu is better")
 	return false
 
 
@@ -521,7 +523,7 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 	if vlm_played: prompt = "VLM2: Effect %d\n{DPAD} The effect (up / down: by 10)\n{BACK} Its menu\n{L3} Stop\nBeat detection: %s" % [vlm_effect, ["off", "RAQ 1", "RAQ 2"][clampi(vlm_beat, 0, 2)]]
 	elif near_walls and vlm.absent and vlm2.absent: prompt = "The tunnel's walls: out of order\n{X} The music"
 	elif near_walls and shown == 0: prompt = "The VLM on the walls\n{X} The lightsynths and the music"
-	elif near_walls: prompt = "VLM2 on the walls: Effect %d\n{A} Play it\n{X} The lightsynths and the music" % vlm_effect
+	elif near_walls: prompt = "VLM2 on the walls: Effect %d\n{X} The lightsynths and the music" % vlm_effect
 
 
 # The walls' effect by where the visitor is: into another stretch (a metre past its line, so standing on the line
@@ -532,9 +534,10 @@ func _stretch(p: Vector3) -> void:
 	if vlm_played or not near_walls or vlm2.pic_w <= 0 or vlm2.taken <= 0: return
 	if shown != 1 or desk.synth or int(desk.look.tour) != 1: return   # (the visitor's own choice stays)
 	var n := EFFECTS.size()
-	var s := (p.x - tx0) / (tx1 - tx0) * n
+	var span := (tx1 - tx0) * STRETCHES_OVER
+	var s := (p.x - tx0) / span * n
 	var want := clampi(int(s), 0, n - 1)
-	if want == stretch or absf(s - maxf(want, stretch)) < 1.0 / (tx1 - tx0) * n: return
+	if want == stretch or absf(s - maxf(want, stretch)) < 1.0 / span * n: return
 	if vlm2.picture_image != null:
 		_wall_param("before", ImageTexture.create_from_image(vlm2.picture_image))
 		blend = 0.0

@@ -2949,9 +2949,24 @@ void MuseumKeepAway() {
   EnumWindows(MuseumHideWindow, 0);
 }
 
-// The left eye's picture over the link.
+// The game ends with the museum's link: at once (TerminateProcess - as src/vrexhibit and Minotaur Rescue VR's helper).
+// ExitProcess ran every DLL's ending first, and under Wine one of them hung: the owner (2026-12-21, the Deck) - "quitting
+// the game with a double L3 left the audio playing and the game still running. Quitting the museum had the audio still
+// running until force closing the app."
+[[noreturn]] void MuseumEnd() {
+  exhibit_front::GiveBack();
+  TerminateProcess(GetCurrentProcess(), 0);
+  for (;;) Sleep(1000);
+}
+
+// The left eye's picture over the link. TWO STAGING COPIES, IN TURN (2026-12-21, the Steam Deck - owner: "play is very
+// slow"; 13 pictures a second at 1920 x 1200, the game's process 19% of a core): each frame's eye copied into one
+// and the OTHER read - the frame before's, done by now - so the game never waits on the GPU to finish the frame it
+// just drew (it was copied and read at once). The museum sees each picture one frame later.
 void MuseumSend(const VrEyeTexture* eyes) {
-  static ID3D11Texture2D* stage = nullptr;
+  static ID3D11Texture2D* stages[2] = {nullptr, nullptr};
+  static bool filled[2] = {false, false};
+  static int turn = 0;
   static ID3D11Texture2D* resolved = nullptr;
   static int sw = 0, sh = 0;
   ID3D11Texture2D* tex = eyes[0].texture;
@@ -2963,8 +2978,10 @@ void MuseumSend(const VrEyeTexture* eyes) {
   D3D11_TEXTURE2D_DESC d;
   tex->GetDesc(&d);
   const int w = eyes[0].vw, h = eyes[0].vh;
-  if (!stage || w != sw || h != sh) {
-    Release(stage);
+  if (!stages[0] || w != sw || h != sh) {
+    Release(stages[0]);
+    Release(stages[1]);
+    filled[0] = filled[1] = false;
     Release(resolved);
     D3D11_TEXTURE2D_DESC sd{};
     sd.Width = UINT(w);
@@ -2974,7 +2991,8 @@ void MuseumSend(const VrEyeTexture* eyes) {
     sd.SampleDesc = {1, 0};
     sd.Usage = D3D11_USAGE_STAGING;
     sd.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
-    dev->CreateTexture2D(&sd, nullptr, &stage);
+    dev->CreateTexture2D(&sd, nullptr, &stages[0]);
+    dev->CreateTexture2D(&sd, nullptr, &stages[1]);
     if (d.SampleDesc.Count > 1) {
       D3D11_TEXTURE2D_DESC rd = d;
       rd.SampleDesc = {1, 0};
@@ -2993,11 +3011,14 @@ void MuseumSend(const VrEyeTexture* eyes) {
     ctx->ResolveSubresource(resolved, 0, tex, 0, d.Format);
     src = resolved;
   }
-  if (stage) {
+  if (stages[0] && stages[1]) {
     const D3D11_BOX box{UINT(eyes[0].vx), UINT(eyes[0].vy), 0, UINT(eyes[0].vx + w), UINT(eyes[0].vy + h), 1};
-    ctx->CopySubresourceRegion(stage, 0, 0, 0, 0, src, 0, &box);
+    ctx->CopySubresourceRegion(stages[turn], 0, 0, 0, 0, src, 0, &box);
+    filled[turn] = true;
+    turn ^= 1;
+    ID3D11Texture2D* stage = stages[turn];   // (the frame before's)
     D3D11_MAPPED_SUBRESOURCE m;
-    if (SUCCEEDED(ctx->Map(stage, 0, D3D11_MAP_READ, 0, &m))) {
+    if (filled[turn] && SUCCEEDED(ctx->Map(stage, 0, D3D11_MAP_READ, 0, &m))) {
       const bool bgra = d.Format == DXGI_FORMAT_B8G8R8A8_UNORM || d.Format == DXGI_FORMAT_B8G8R8A8_UNORM_SRGB;
       if (bgra) {   // (the link's pictures are R G B A)
         static std::vector<uint8_t> rgba;
@@ -3027,8 +3048,7 @@ void MuseumFrame(const VrEyeTexture* eyes) {
   exhibit::Tick t;
   if (!exhibit::WaitTick(&t)) {
     Log("museum: the museum has gone - the game ends\n");
-    exhibit_front::GiveBack();
-    ExitProcess(0);
+    MuseumEnd();
   }
   g_museum_tick = t;
   g_museum_gain = t.volume / 255.0f;
@@ -3056,7 +3076,16 @@ void MuseumInstall() {
   CreateThread(nullptr, 0, [](LPVOID) -> DWORD {
     g_museum_linked = exhibit::Open(g_museum_port, 60000);
     Log(g_museum_linked ? "museum: linked\n" : "museum: it didn't come\n");
-    if (!g_museum_linked) ExitProcess(0);
+    if (!g_museum_linked) MuseumEnd();
+    // the museum's window gone (it quit, or was ended) while the game's own loop is somewhere else: the end too
+    for (HWND m = nullptr;; Sleep(500)) {
+      const HWND now = exhibit_front::detail::Museum();
+      if (now) m = now;
+      else if (m) {
+        Log("museum: the museum's window has gone - the game ends\n");
+        MuseumEnd();
+      }
+    }
     return 0;
   }, nullptr, 0, nullptr);
 }

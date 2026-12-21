@@ -23,6 +23,8 @@ FILMS = {   # name: the small size (half each way; never stretched - the same sh
     't3k_logo': (640, 360),       # 1280 x 720 at 30
     't2k_attract': (640, 480),    # 640 x 480 at 60: the size kept (the Jaguar's picture on the TV), the rate halved
     'colourspace_wall': (960, 540, 25),   # 1280 x 720 at 50 (its light: colourspace_wall.txt, by the film's time)
+    'neonrev_25': (960, 540),     # 1920 x 1080 at 30: the corridor's video wall (its light: .light.json, by time)
+    'space_giraffe': (960, 540),  # 1280 x 720 at 30: the void's living room, behind its menu
 }
 WIDEST = 960                      # the screens' loops: their own size up to this, at FPS
 

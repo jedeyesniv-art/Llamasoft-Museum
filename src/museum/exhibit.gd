@@ -262,10 +262,12 @@ var _launch_task := -1
 var _launch_pid := 0
 var _launch_us := 0
 var _launch_what := ""
+var _launch_at := 0                  # (msec: museum.log's times - main.gd THE SLOW FRAMES)
 
 func _launch(exe: String, args: PackedStringArray) -> void:
 	_launched()   # (one before still starting: taken first)
 	_launch_what = exe.get_file()
+	_launch_at = Time.get_ticks_msec()
 	if main_launch:
 		var t0 := Time.get_ticks_usec()
 		pid = OS.create_process(exe, args)
@@ -283,13 +285,17 @@ func _launch(exe: String, args: PackedStringArray) -> void:
 # The started program's pid, once its start is done (waits for it when `wait`).
 func _launched(wait := true) -> void:
 	if _launch_task == -1: return
+	var waited := 0
 	if _launch_task >= 0:
 		if not wait and not WorkerThreadPool.is_task_completed(_launch_task): return
+		var t0 := Time.get_ticks_usec()
 		WorkerThreadPool.wait_for_task_completion(_launch_task)
+		waited = Time.get_ticks_usec() - t0
 	_launch_task = -1
 	pid = _launch_pid
 	if pid <= 0: push_error("couldn't start " + _launch_what)
-	else: print("exhibit: %s (%s) started in %.0f ms" % [game_id, _launch_what, _launch_us / 1000.0])
+	else: print("exhibit: %s (%s) started in %.0f ms, at %.2f s%s" % [game_id, _launch_what, _launch_us / 1000.0, _launch_at / 1000.0,
+		(" - the museum waited %.0f ms for it" % (waited / 1000.0)) if waited > 1000 else ""])
 
 
 # The link's upkeep, once a frame: connects, and starts the game again when it has gone.
@@ -335,8 +341,9 @@ static func _reap() -> void:
 		if now < g[1]:
 			keep.append(g)
 			continue
-		print("exhibit: process %d still running %.0f s after it was let go - ended" % [g[0], REAP_AFTER])
+		var t0 := Time.get_ticks_usec()
 		OS.kill(g[0])
+		print("exhibit: process %d still running %.0f s after it was let go - ended at %.2f s (%.0f ms)" % [g[0], REAP_AFTER, now, (Time.get_ticks_usec() - t0) / 1000.0])
 	_let_go = keep
 
 
