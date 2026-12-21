@@ -41,7 +41,27 @@ bool WholeScreen(const nd3d::Frame& f, const nd3d::Cmd& c) {
 struct Surface {
   std::vector<float> pos, uv, nums;
   std::vector<uint8_t> col;
+  std::vector<float> area, lum;   // per triangle: screens covered, its brightest corner (0..1)
 };
+
+// WHAT CANNOT BE SEEN IS NOT SENT (2026-12-21: some presets lay 30 - 90 screens of faint sheets over each other, and
+// the museum draws the last few frames of them). The museum fades each camera's picture out to its round rim
+// (neon_cloud.gdshader: nothing at 1 from the middle): a triangle no part of which is nearer than that is left out.
+constexpr float kDim = 0.02f;         // ... and one whose brightest corner is under this, as light: under 1/5000 -
+constexpr float kDimShare = 0.05f;    // unless all of those together are more than this part of the frame's light
+float FromMiddle(const float* x, const float* y) {   // the triangle's nearest point to the middle; 0: over it
+  float best = 1e30f;
+  int left = 0, right = 0;
+  for (int i = 0; i < 3; ++i) {
+    const int j = (i + 1) % 3;
+    const float dx = x[j] - x[i], dy = y[j] - y[i], d2 = dx * dx + dy * dy;
+    const float t = d2 > 0 ? std::clamp(-(x[i] * dx + y[i] * dy) / d2, 0.0f, 1.0f) : 0.0f;
+    best = std::min(best, std::hypot(x[i] + dx * t, y[i] + dy * t));
+    const float side = x[i] * y[j] - x[j] * y[i];
+    left += side >= 0, right += side <= 0;
+  }
+  return left == 3 || right == 3 ? 0.0f : best;
+}
 
 // A vertex on its way: before Neon's eye (p), its texture coordinate, colour, and Neon's own clip depth (zc: under
 // 0 is nearer than the camera's near plane - Neon does not draw it).
@@ -118,6 +138,8 @@ void Add(const nd3d::Frame& f, int preset) {
   std::map<uint64_t, Surface> surfaces;
   uint32_t total = 0, draws = 0, deep = 0, quads = 0, cut = 0;
   float light[2] = {0, 0};   // how much light the frame is: screens covered x brightness; [1] = the layer sheets'
+  float dim_light = 0, cover = 0;
+  uint32_t outside = 0, dimmed = 0;
   std::map<int, uint32_t> by_shader;
   for (size_t i = 0; i < f.cmds.size(); ++i) {
     const nd3d::Cmd& c = f.cmds[i];
@@ -182,17 +204,27 @@ void Add(const nd3d::Frame& f, int preset) {
       if (n != 3 || in[0].zc < 0 || in[1].zc < 0 || in[2].zc < 0) ++cut;
       for (int k = 1; k + 1 < n; ++k) {
         const Corner* tri[3] = {&poly[0], &poly[k], &poly[k + 1]};
-        float x[3], y[3], lum = 0;
+        float x[3], y[3], lum = 0, top = 0;
+        bool ahead = true;   // (by the eye the shader's own sum differs: kept)
+        for (int j = 0; j < 3; ++j) {
+          ahead = ahead && tri[j]->w >= 1.0f;
+          x[j] = tri[j]->nx / std::max(tri[j]->w, 1e-3f), y[j] = tri[j]->ny / std::max(tri[j]->w, 1e-3f);
+        }
+        if (ahead && FromMiddle(x, y) >= 1.0f) { ++outside; continue; }
         for (int j = 0; j < 3; ++j) {
           put(*tri[j]);
           const float w = std::max(tri[j]->w, 1e-3f);
           x[j] = std::clamp(tri[j]->nx / w, -1.0f, 1.0f), y[j] = std::clamp(tri[j]->ny / w, -1.0f, 1.0f);
           const float* cl = tri[j]->col;
           const float a = cl[3] / 255.0f;
+          top = std::max(top, mode == 0 ? std::max({cl[0], cl[1], cl[2]}) / 255.0f * a : a);
           lum += mode == 0 ? (0.3f * cl[0] + 0.59f * cl[1] + 0.11f * cl[2]) / 255.0f * a : a;
         }
         const float area = std::fabs((x[1] - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (y[1] - y[0])) / 8.0f;
-        light[tex ? 0 : 1] += area * std::pow(lum / 3.0f * 0.5f, 2.2f);   // (0.5: a texture's usual level)
+        const float lit = area * std::pow(lum / 3.0f * 0.5f, 2.2f);   // (0.5: a texture's usual level)
+        light[tex ? 0 : 1] += lit;
+        if (top < kDim) dim_light += lit;
+        out.area.push_back(area), out.lum.push_back(top);
       }
     }
     if (g_log && f.number % 60 == 30 && made) {
@@ -209,7 +241,19 @@ void Add(const nd3d::Frame& f, int preset) {
     if (std::fabs(r3[0]) > 1e-4f || std::fabs(r3[1]) > 1e-4f || std::fabs(px - kPlain) > 0.01f) ++deep;
   }
   uint32_t count = 0;
+  const bool drop_dim = dim_light <= kDimShare * (light[0] + light[1]);
   for (auto& [key, s] : surfaces) {
+    size_t kept = 0;
+    for (size_t t = 0; t < s.area.size(); ++t) {
+      if (drop_dim && s.lum[t] < kDim) { ++dimmed; continue; }
+      cover += s.area[t];
+      if (kept != t) {
+        std::copy_n(&s.pos[t * 9], 9, &s.pos[kept * 9]), std::copy_n(&s.uv[t * 6], 6, &s.uv[kept * 6]);
+        std::copy_n(&s.nums[t * 12], 12, &s.nums[kept * 12]), std::copy_n(&s.col[t * 12], 12, &s.col[kept * 12]);
+      }
+      ++kept;
+    }
+    s.pos.resize(kept * 9), s.uv.resize(kept * 6), s.nums.resize(kept * 12), s.col.resize(kept * 12);
     const uint32_t n = uint32_t(s.col.size() / 4);
     if (!n) continue;
     Put(g_blob, uint32_t(key >> 8)), Put(g_blob, uint32_t(key & 255)), Put(g_blob, n);
@@ -223,7 +267,8 @@ void Add(const nd3d::Frame& f, int preset) {
     ++count;
   }
   std::memcpy(&g_blob[head + 8], &textures, 4);
-  std::memcpy(&g_blob[head + 12], &count, 4);
+  const uint32_t packed = (count & 0xffff) | uint32_t(std::clamp(cover * 16.0f, 0.0f, 65535.0f)) << 16;
+  std::memcpy(&g_blob[head + 12], &packed, 4);
   std::memcpy(&g_blob[head + 16], &total, 4);
   std::memcpy(&g_blob[head + 24], light, 8);
 
@@ -234,6 +279,7 @@ void Add(const nd3d::Frame& f, int preset) {
     for (size_t i = 0; i < f.cmds.size(); ++i)
       if (f.cmds[i].op == nd3d::Op::kResolve)
         stays += " " + std::to_string(int(layer_of[i].stays * 100)) + "/" + std::to_string(int(layer_of[i].grows * 100));
+    REXLOG_INFO("cloud: {:.1f} screens covered; {} triangles outside the rim, {} too dim: left out", cover, outside, dimmed);
     REXLOG_INFO("cloud: preset {} frame {}: {} draws ({} with a camera of their own), {} vertices, {} surfaces, {} "
                 "whole-screen quads left out, {} textures, {} triangles cut by the near / far plane, light {:.4f} + {:.4f};"
                 "{}; layers stay/grow %:{}", preset, f.number, draws, deep, total, count, quads, textures, cut,

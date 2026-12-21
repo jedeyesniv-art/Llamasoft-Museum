@@ -95,6 +95,49 @@ var vlm_beat := 0
 var stretch := 0                     # the stretch of the tunnel the visitor is in (EFFECTS' index)
 var blend := 1.0                     # the walls: 0 the last stretch's still .. 1 this one's, live
 var near_walls := false
+# ON THE WAY DOWN (owner 2026-12-21: "start VLM2 for the VLM2 Tunnel when we're partway down the stairs ... turn off the
+# VLM1 in the Zone at the same time ... loaded when we get to the foot of the stairs"): from DOWN_AT of the stairs'
+# height, just under their roof, the tunnel's lightsynth is on and the Zone's off (room4.gd asks coming_down). By the
+# way one is going: TURNED metres back up, above the half way (main.gd's zone), and the Zone's is on again.
+const DOWN_AT := 0.65
+const TURNED := 0.8
+var coming_down := false
+var awake_was := ""                   # (tests: whosawake, upagain)
+var turned_back := false
+var stairs_mark := 1000.0             # the highest since one went up / the lowest since one came down
+# SEEN FROM THE ISLAND (owner 2026-12-21: "let's keep it when we're on the handheld island, it's cool to look back and see
+# it still running on the wall from there"): the walls' lightsynth stays on while the visitor is on the void's landing
+# (a metre and a half over its edge to go, so the edge doesn't flick it) - ticked only while the tunnel is before the
+# visitor, every other frame: turned away it waits, its last picture on the walls.
+var on_island := false
+var island_held := false
+func _from_island(p: Vector3, zone: int) -> void:
+	var h := ISLAND / 2.0 + (1.5 if on_island else 0.0)
+	on_island = zone == 7 and absf(p.x - void_x) < h and absf(p.z - ez) < h and p.y < 1.2
+	island_held = false
+	if not on_island or fade > 0.0: return
+	var cam: Camera3D = main.camera
+	var to := (Vector3(tx1, 1.4, ez) - cam.global_position).normalized()
+	island_held = to.dot(-cam.global_basis.z) < 0.3 or frames % 2 == 1
+
+
+func _which_way(p: Vector3) -> void:
+	if not on_stairs(p):
+		if main.zone != TUBE:   # (out in the void too: it ran on out there, a whole walk - the Deck's log, 2026-12-21)
+			coming_down = false
+			stairs_mark = 1000.0
+		else: stairs_mark = 0.0
+		return
+	if coming_down:
+		stairs_mark = minf(stairs_mark, p.y)
+		if p.y > stairs_mark + TURNED and p.y > top * 0.5:
+			coming_down = false
+			stairs_mark = p.y
+	else:
+		stairs_mark = maxf(stairs_mark, p.y) if stairs_mark < 999.0 else top
+		if p.y < top * DOWN_AT and p.y < stairs_mark - TURNED:
+			coming_down = true
+			stairs_mark = p.y
 var prompt := ""
 var fade := 0.0                      # the part's sound level (main.gd zone_k)
 var frames := 0
@@ -462,8 +505,10 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 	fade = fade_
 	_tests()
 	visible = zone == TUBE or zone == 3 or zone == 7   # (3: the Tempest Zone - the stairs' top; 7: the void - its door looks back)
-	# VLM2: on while the tunnel's part is (or fading out) - off soon after the visitor is out in the void
-	var tube_on: bool = zone == TUBE or fade > 0.0
+	# VLM2: on while the tunnel's part is (or fading out), and out on the handhelds' island (SEEN FROM THE ISLAND)
+	_which_way(p)
+	_from_island(p, zone)
+	var tube_on: bool = zone == TUBE or fade > 0.0 or coming_down or on_island
 	# the desk: the look, the music (in along the tunnel), the panel
 	var level := 0.0
 	if zone == TUBE and p.y < 1.2: level = lerpf(0.05, 1.0, smoothstep(tx0, tx0 + TUBE_L * 0.8, p.x))
@@ -481,14 +526,17 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 	var vlm2_on: bool = tube_on and (shown == 1 or desk.synth)
 	var vlm_on: bool = tube_on and (shown == 0 or desk.synth)
 	if vlm2_on:
-		if vlm2.asleep: vlm2.wake()
+		if vlm2.asleep:
+			if coming_down: stretch = 0
+			vlm2.program_args = _vlm2_args()   # (the effect of the stretch one comes back to)
+			vlm2.wake()
 	elif not vlm2.asleep:
 		vlm2.sleep()
 		vlm_played = false
 	if vlm_on:
 		if vlm.asleep: vlm.wake()
 	elif not vlm.asleep: vlm.sleep()
-	if not vlm.asleep:
+	if not vlm.asleep and not island_held:
 		var mine: bool = desk.synth and shown == 0
 		vlm.poll()
 		vlm.send_tick(int(desk.synth_pad[0]) if mine else 0, desk.synth_pad[1] if mine else [0, 0, 0, 0, 0, 0], mine, hz_)
@@ -497,7 +545,8 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 	if main.tries.has("vlmstep") and vlm_played and frames >= 400 and frames % 60 < 6: buttons |= 1 << 14   # (tests: D-pad right every half second)
 	if main.tries.has("vlmstep") and frames >= 400 and frames % 60 == 30: print("vlmstep: frame %d effect %d" % [frames, vlm_effect])
 	near_walls = zone == TUBE and p.x > tx0 and p.x < tx1 and p.y < 1.2
-	if not vlm2.asleep:
+	if not vlm2.asleep and island_held: vlm2.poll()
+	elif not vlm2.asleep:
 		vlm2.poll()
 		_stretch(p)
 		var mine2: bool = desk.synth and shown == 1
@@ -570,7 +619,7 @@ func _tests() -> void:
 		use(main.player_pos, 0.0, 0.0)
 	if main.tries.has("vlmplay") and frames == 700: print("vlmplay: played %s, the overlay: %s" % [str(vlm_played), prompt])
 	var walk: bool = main.tries.has("tubewalk")   # (tests: tubewalk - the tunnel alone, from its start, 3 m a second, looking along it)
-	if (main.tries.has("descend") or walk) and frames >= 300 and main.player_pos.x < tx1 + 3.0:   # (tests: down the stairs and along the tunnel at a walk)
+	if (main.tries.has("descend") or walk) and not turned_back and frames >= 300 and main.player_pos.x < tx1 + 3.0:   # (tests: down the stairs and along the tunnel at a walk)
 		if walk and frames == 300: main.player_pos = Vector3(tx0 + 0.5, 0, ez)
 		main.player_pos.x += 0.05 if walk else 0.025
 		main.player_pos.z = ez + snake(main.player_pos.x)
@@ -578,6 +627,21 @@ func _tests() -> void:
 		var along: Vector3 = _line(main.player_pos.x)[1]
 		main.yaw = atan2(-along.x, -along.z)
 		if frames % 120 == 0: print("descend: x %.1f y %.2f  zone %d  stretch %d effect %d blend %.2f  music %s  tunnel VLM2 %s" % [main.player_pos.x - dn0, main.player_pos.y, main.zone, stretch, vlm_effect, blend, "%.0f dB" % music.volume_db if music != null and music.playing else "quiet", ("on, hears " + vlm2_ear.get_file()) if not vlm2.asleep else "off"])
+	if main.tries.has("whosawake"):   # (tests: each change of the Zone's and the tunnel's lightsynths, and where)
+		var now := "VLM %s, dome VLM-2 %s, tunnel VLM-2 %s%s" % ["off" if room4.vlm.asleep else "on", "off" if room4.vlm2.asleep else "on", "off" if vlm2.asleep else "on", ", its picture in" if vlm2.pic_w > 0 and vlm2.taken > 0 and not vlm2.asleep else ""]
+		if now != awake_was: print("whosawake: %.2f s  x %.1f of %.1f  y %.2f of %.2f  zone %d: %s" % [Time.get_ticks_msec() / 1000.0, main.player_pos.x - dn0, dn1 - dn0, main.player_pos.y, top, main.zone, now])
+		awake_was = now
+		if main.tries.has("lookback"):   # (on the island looking back, looking away, off down the catwalk, on it again)
+			var at := (frames - 300) / 150
+			if frames >= 300 and frames % 150 == 0 and at < 5:
+				print("lookback: %d: VLM-2's pictures so far %d, effect %d, stretch %d" % [at, vlm2.taken, vlm_effect, stretch])
+				main.player_pos = Vector3(void_x - 3.0, 0, ez + (0.0 if at != 2 else ISLAND / 2.0 + 6.0))
+				main.yaw = PI / 2.0 if at != 1 else -PI / 2.0
+				main.pitch = 0.0
+		if main.tries.has("upagain") and frames > 300 and frames < 100000 and main.player_pos.x > tx0 + 1.0: turned_back = true
+		if turned_back and main.player_pos.x > dn0 + 0.5:
+			main.player_pos.x -= 0.05
+			if on_stairs(main.player_pos + Vector3(0, 0.0, 0)) or main.player_pos.x < dn1: main.player_pos.y = stair_y(main.player_pos.x)
 	if main.tries.has("vlm2shot") and frames % 150 == 0 and vlm2.picture_image != null and vlm2.pic_w > 0:   # (tests: the VLM2's own picture)
 		vlm2.picture_image.save_png(main.userdata.path_join("vlm2_%d.png" % frames))
 

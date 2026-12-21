@@ -25,7 +25,7 @@
 # 2026-12-18: "when ... changing camera angles, Neon can display over the screen"): played, the TV's picture is drawn
 # last of all, no depth test, never see-through (TV_SHADER's over copy).
 #
-# One Neon (neon.exe --neon_cloud, neon_cloud.gd): the void's (dark, tinted, throbbing) and the played one (round the
+# One Neon (neon.exe --neon_cloud, neon_cloud.gd): the void's (dark, throbbing) and the played one (round the
 # visitor's eye) are the same program, moved. Neon listens to the PC: played, it hears Space Giraffe.
 # WHAT IS DRAWN: east of the tunnel's door the visitor's camera draws render layer 11 alone (CAT_LAYER: the void, the
 # far shore, the Tower - everything out here is on it), so nothing else of the museum shows in the dark; the way back
@@ -44,6 +44,7 @@ const Paths := preload("res://paths.gd")
 const SteamGames := preload("res://steam_games.gd")
 
 const Exhibit := preload("res://exhibit.gd")
+const Geom := preload("res://geom.gd")
 const NeonCloud := preload("res://neon_cloud.gd")
 const SynthDesk := preload("res://synth_desk.gd")
 const VoidSet := preload("res://void_set.gd")
@@ -95,6 +96,14 @@ const VOID_SEAT := 30.0               # metres: the void's Neon from its eye (th
 const PLAY_SEAT := 14.0               # ... the played one's, from the visitor's eye
 const VOID_BRIGHT := 0.55
 const NEON_PLAY_SHOWN := 4            # the cloud's frames drawn while Space Giraffe is played (else 8)
+# THE DECK'S CLOUD (2026-12-21, its log: 50 - 56 fps out here, the museum's thread full and the GPU 12 - 15.5 ms):
+# Neon every other frame (30 of its pictures a second), fewer of the kept frames drawn before and behind
+# (--x=fullcloud: as on a PC).
+const DECK_SHOWN := 5
+const DECK_BEHIND := 2
+const DECK_BUDGET := 20.0              # screens the kept frames may cover in all (neon_cloud.gd THE BUDGET; --x=nobudget)
+const PC_BUDGET := 60.0
+const FILM_NEAR := 16.0               # (the Deck: the TV's film plays within this of the glass)
 const HAND_SHOWN := 3                 # ... and with a handheld in the hands (THE CHEAP VOID)
 const HAND_EVERY := 4                 # ... Neon ticked one frame in this many
 const PLAY_BRIGHT := 0.3              # (over the walls every layer adds: 1.0 blew out to magenta and white)
@@ -173,6 +182,7 @@ var shore_x := 0.0                    # ... its end: the far shore (room7.gd's h
 var door_x := 0.0                     # the tunnel's door's outside (x): east of it is out here
 var tv_at := Vector3.ZERO
 var tv_mat: ShaderMaterial
+var tv_glass: MeshInstance3D
 var tv_plain: Shader                  # (TV_SHADER; and its copy drawn over everything while played: THE SCREEN OVER NEON)
 var tv_over: Shader
 var bezel_front: MeshInstance3D       # the bezel's face over Neon while played (_tv_on_top)
@@ -239,11 +249,12 @@ var neon_told := false              # (the saved preset given to this run of Neo
 var neon_next := 0.0                # (the clock's next change, seconds of t)
 var neon_pad := false
 var neon_eye: Array = []
-var own_k := 0.0                      # Neon's own colours, 0..1
+var own_k := 0.0                      # Neon played or its panel up, 0..1: steady and brighter
 var sitting := false                  # on the sofa
 var sat_from := Vector3.ZERO          # (where one stood: back there when up)
 var hand := false                     # a handheld (the Pocket PC, the iPad, the Vita) in the hands out here: THE CHEAP VOID
 var hand_was := false
+var deck_cloud := false                # THE DECK'S CLOUD
 var sg_film: VideoStreamPlayer
 var film_saved := 0                   # (--x=sgfilm: frames saved)
 var film_last := -1
@@ -333,7 +344,10 @@ func setup(main_: Node, room5_: Node, ud: String, port: int) -> void:
 	cloud = NeonCloud.new()
 	pivot.add_child(cloud)
 	cloud.picture = neon.picture
+	deck_cloud = Paths.small_films and not main.tries.has("fullcloud")
+	if deck_cloud: cloud.turns_shown = DECK_BEHIND
 	cloud.shown = 8
+	cloud.budget = 0.0 if main.tries.has("nobudget") else DECK_BUDGET if deck_cloud else PC_BUDGET
 	cloud.set_layers(CLOUD_LAYER | CAT_LAYER)
 	_place_void()
 	if dir != "": _make_flash(dir.path_join("chunk.chunk"))
@@ -704,6 +718,7 @@ func _build_room() -> void:
 	_build_menu()
 	_tv(menu_vp.get_texture(), Color(1, 1, 1))
 	glass.material_override = tv_mat
+	tv_glass = glass
 	add_child(glass)
 	# the bezel's face drawn over Neon too while played (owner 2026-12-18: "Neon is still overlapping the screen ...
 	# when I change camera angles" - only the glass was over it: Neon ate the frame up to the picture's edge); drawn
@@ -1382,7 +1397,7 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 	# (THE CHEAPER CLOUD while Space Giraffe is played - owner 2026-12-17: the cloud kept, the museum at 120: Neon ticked
 	# every other frame - 60 of its pictures a second - and the cloud's frames drawn halved, NEON_PLAY_SHOWN: over the
 	# walls each one covers the view. Measured: MUSEUM.md "SPACE GIRAFFE AT 90". With a handheld: one frame in HAND_EVERY.)
-	var every := HAND_EVERY if hand else 2 if spill or on_shore else 1
+	var every := HAND_EVERY if hand else 2 if spill or on_shore or deck_cloud else 1
 	neon_n += 1
 	if not neon.asleep and neon_n % every == 0:
 		cloud.beat(neon.pixels, neon.pic_w, neon.pic_h, delta * every)
@@ -1401,6 +1416,7 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 	_tv_film(here and p.z > c0)
 	_moods(delta, p, near, spill)
 	_flash_check(p)
+	if main.tries.has("neonsweep"): _neon_sweep(delta)
 	_prompt(p)
 
 
@@ -1473,7 +1489,7 @@ func _grr_presses() -> int:
 	return 0
 
 
-# Neon's moods: the void's (dark, tinted, a slow throb) and the played one's (out of the screen, Space Giraffe's
+# Neon's moods: the void's (dark, a slow throb) and the played one's (out of the screen, Space Giraffe's
 # colours); back into the screen, then to the void.
 func _moods(delta: float, _p: Vector3, near: bool, spill: bool) -> void:
 	grow = move_toward(grow, 1.0 if spill else 0.0, delta / GROW)
@@ -1494,12 +1510,14 @@ func _moods(delta: float, _p: Vector3, near: bool, spill: bool) -> void:
 		void_k = move_toward(void_k, 1.0 if near else 0.0, delta)
 		var throb := 0.55 + 0.45 * pow(0.5 + 0.5 * sin(t * TAU * 0.6), 3.0)
 		own_k = move_toward(own_k, 1.0 if neon_pad or desk.synth else 0.0, delta)
-		cloud.tint = Color(0.55, 0.32, 1.0).lerp(Color(1, 1, 1), own_k)   # (Neon's own colours while it is played)
-		cloud.saturation = lerpf(0.3, 1.0, own_k)
+		# (its own colours always - owner 2026-12-21: "it looks good with its real colour"; it was tinted violet, 0.3 of
+		# its colour kept, but for while it was played)
+		cloud.tint = Color(1, 1, 1)
+		cloud.saturation = 1.0
 		cloud.brightness = VOID_BRIGHT * lerpf(throb, 1.2, own_k) * void_k
 		cloud.visible = void_k > 0.002
-	cloud.shown = NEON_PLAY_SHOWN if spill else HAND_SHOWN if hand else 8
-	cloud.refresh()
+	cloud.shown = NEON_PLAY_SHOWN if spill else HAND_SHOWN if hand else DECK_SHOWN if deck_cloud else 8
+	cloud.mood()
 
 
 # A game's colour of the moment (its picture's average, its brightest channel to 1; partly white).
@@ -1552,7 +1570,9 @@ func _tv_film(in_view: bool) -> void:
 	else: _tv(menu_vp.get_texture(), Color(1, 1, 1))
 	menu_film.visible = sg_film != null
 	if sg_film == null: return
-	var run := not showing and visible and in_view and not hand
+	# (only where it can be seen - its picture was decoded, 3 - 4 ms of each Deck frame, looking the other way too)
+	var run: bool = not showing and visible and in_view and not hand and Geom.in_view(main.camera, tv_glass) \
+			and (not deck_cloud or main.camera.global_position.distance_to(tv_glass.global_position) < FILM_NEAR)
 	if run and not sg_film.is_playing(): sg_film.play()
 	if sg_film.is_playing(): sg_film.paused = not run
 	if sg_film.is_playing() and menu_film.texture != sg_film.get_video_texture(): menu_film.texture = sg_film.get_video_texture()
@@ -1594,6 +1614,60 @@ func _neon_presets() -> void:
 	if int(desk.look.neon_auto) > 0 and t >= neon_next:
 		neon_next = t + float(int(desk.look.neon_auto))
 		_neon_random()
+
+
+# (tests: --x=voidlook5,neonsweep,novsync - every preset in turn: the GPU's ms with it, what it draws (neon_cloud.gd census);
+# --x=sweepfromN,sweeptoN: a part of them; sweeponly_71_8: those, 2.5 s each at Neon's own colours, a picture of each into
+# --userdata)
+const SWEEP_SETTLE := 0.3
+const SWEEP_TIME := 0.65
+var sweep_i := -1
+var sweep_t := 0.0
+var sweep_gpu := 0.0
+var sweep_n := 0
+var sweep_lum := 0.0
+var sweep_lums := 0
+func _neon_sweep(delta: float) -> void:
+	if frames < 260 or desk.neon_count <= 0: return
+	var first := 0
+	var stop := desk.neon_count as int
+	for x in main.tries:
+		if (x as String).begins_with("sweepfrom"): first = int((x as String).substr(9))
+		if (x as String).begins_with("sweepto"): stop = mini(stop, int((x as String).substr(7)))
+	var only: Array = []
+	for x in main.tries:
+		if (x as String).begins_with("sweeponly_"): only = Array((x as String).substr(10).split("_")).map(func(o): return int(o))
+	var long := 2.5 if not only.is_empty() else SWEEP_TIME
+	if not only.is_empty():
+		own_k = 1.0
+		if sweep_i >= 0 and sweep_t > 0.8 and frames % 8 == 0:   # (how bright it is: a moving show's pictures alone mislead)
+			var im := get_viewport().get_texture().get_image()
+			im.resize(16, 9, Image.INTERPOLATE_TRILINEAR)
+			for y in 9:
+				for x in 16: sweep_lum += im.get_pixel(x, y).srgb_to_linear().get_luminance() / 144.0
+			sweep_lums += 1
+		stop = only.size()
+	sweep_t += delta
+	if sweep_i >= 0 and sweep_t > SWEEP_SETTLE:
+		sweep_gpu += RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
+		sweep_n += 1
+	if sweep_i >= 0 and sweep_t < long: return
+	if sweep_i >= 0:
+		if not only.is_empty(): get_viewport().get_texture().get_image().save_png(main.userdata.path_join("preset_%d.png" % only[sweep_i]))
+		if sweep_lums > 0: print("neonsweep: preset %d light %.4f" % [only[sweep_i], sweep_lum / sweep_lums])
+		sweep_lum = 0.0
+		sweep_lums = 0
+		print("neonsweep: %d (now %s) gpu %.3f ms over %d frames, covers %.1f, %d drawn, %s" % [sweep_i, str(cloud.last.get("preset", "?")), sweep_gpu / maxi(1, sweep_n), sweep_n, cloud.cover, cloud.drawn, cloud.census])
+	sweep_i = first if sweep_i < 0 else sweep_i + 1
+	if sweep_i >= stop:
+		print("neonsweep: done, %d presets" % desk.neon_count)
+		get_tree().quit()
+		return
+	neon.command(1, sweep_i if only.is_empty() else only[sweep_i])
+	cloud.census = "due"
+	sweep_t = 0.0
+	sweep_gpu = 0.0
+	sweep_n = 0
 
 
 func _neon_random() -> void:

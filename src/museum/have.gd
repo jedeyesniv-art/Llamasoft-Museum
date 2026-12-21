@@ -39,6 +39,7 @@ static func deck_closed(tiles_: Array) -> bool:
 func _init(tries: PackedStringArray, userdata: String) -> void:
 	deck = OS.get_environment("SteamDeck") == "1" or tries.has("deck")
 	SteamGames.fake_wine = tries.has("fakewine")   # (tests: Wine's settings written on Windows too - steam_games.gd)
+	SteamGames.tell_wine(DECK_STEAM)
 	for t in tries:
 		if t.begins_with("without_"): _without.append(t.substr(8))
 	var exe := Paths.launcher()   # (the Collection's launcher: LlamasoftMuseum.exe in a play folder)

@@ -95,7 +95,8 @@ func _knobs_to(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("trail", trail)
 	m.set_shader_parameter("brightness", brightness)
 	m.set_shader_parameter("exposure", exposure)
-	m.set_shader_parameter("shown", float(shown))
+	m.set_shader_parameter("shown", float(drawn))
+	m.set_shader_parameter("wanted", float(shown))
 	m.set_shader_parameter("trail_even", trail_even)
 	m.set_shader_parameter("graze", graze)
 	m.set_shader_parameter("dome", dome)
@@ -131,19 +132,61 @@ func set_over_walls(on: bool) -> void:
 
 
 func refresh() -> void:
+	drawn = mini(drawn, shown) if budget > 0.0 else shown
 	for m in materials.values(): _knobs_to(m)
 	_ages()
+
+
+# What changes from frame to frame (room6.gd's moods), alone: refresh() told every material all its knobs and every
+# kept frame its age, each frame - most of the void's script time on the Steam Deck (2026-12-21).
+var _mood := []
+func mood() -> void:
+	var now := [tint, saturation, brightness, shown, materials.size()]
+	if now == _mood: return
+	var reshown: bool = _mood.is_empty() or _mood[3] != shown
+	_mood = now
+	if reshown:
+		drawn = shown
+		_weigh(cover)
+	for m in materials.values():
+		m.set_shader_parameter("tint", Vector3(tint.r, tint.g, tint.b))
+		m.set_shader_parameter("saturation", saturation)
+		m.set_shader_parameter("brightness", brightness)
+		if reshown:
+			m.set_shader_parameter("shown", float(drawn))
+			m.set_shader_parameter("wanted", float(shown))
+	if reshown: _ages()
+
+
+# THE BUDGET (2026-12-21; owner, on the Deck: "some of them are MUCH heavier than others" - one frame of Neon's covers
+# 1 screen or 90, by its preset, and each frame kept is drawn whole). Neon says how much each frame covers
+# (neon_cloud.cpp); of a heavy look fewer frames are drawn, so that all of them cover `budget` screens at most - one
+# at least. The shader gives those drawn the light of all that would have been (`wanted`): no darker for it.
+var budget := 0.0                   # screens (0: no budget)
+var cover := 0.0                    # a frame's, now
+var drawn := 8                      # frames drawn: `shown`, or what the budget leaves of it
+func _weigh(c: float) -> void:
+	cover = c if c > cover * 1.5 else lerpf(cover, c, 0.1)   # (up at once - a new preset -, down slowly)
+	var fit := shown
+	if budget > 0.0 and cover > 0.0:
+		var f := budget / cover
+		# (one more only when it fits with room to spare: no flicker at an edge)
+		fit = clampi(int(f), 1, shown)
+		if fit > drawn: fit = clampi(int(f * 0.85), drawn, shown)
+	if fit == drawn: return
+	drawn = fit
+	for m in materials.values(): m.set_shader_parameter("shown", float(drawn))
 
 
 func _ages() -> void:
 	for i in HISTORY:
 		var age := posmod(head - i, HISTORY)
 		frames[i].set_instance_shader_parameter("age", float(age))
-		frames[i].visible = frames[i].mesh != null and age < shown
+		frames[i].visible = frames[i].mesh != null and age < drawn
 		for r in echoes.size():
 			var mi: MeshInstance3D = echoes[r][i]
 			mi.set_instance_shader_parameter("age", float(age))
-			mi.visible = frames[i].mesh != null and age < mini(shown, turns_shown)
+			mi.visible = frames[i].mesh != null and age < mini(drawn, turns_shown)
 			# (turned about Neon's eye: (0, 0, seat) here)
 			mi.transform = Transform3D(Basis.IDENTITY, Vector3(0, 0, seat)) * Transform3D(Basis(Vector3.UP, turns[r]), Vector3.ZERO) * Transform3D(Basis.IDENTITY, Vector3(0, 0, -seat))
 
@@ -174,9 +217,13 @@ func beat(pixels: PackedByteArray, w: int, h: int, delta: float) -> void:
 # What came with a picture: one or more records (neon_cloud.h).
 func feed(state: PackedByteArray) -> void:
 	var at := 0
+	census_n += 1
+	var count_it := census == "due" and census_n % 12 == 0
+	if count_it: census = ""
 	while at + 32 <= state.size() and state.decode_u32(at) == 0x434F454E:   # "NEOC"
 		var n_tex := state.decode_u32(at + 8)
-		var n_surf := state.decode_u32(at + 12)
+		var n_surf := state.decode_u32(at + 12) & 0xffff
+		_weigh((state.decode_u32(at + 12) >> 16) / 16.0)
 		# (the preset's word: its low half the preset - 0xffff none -, its top half how many there are; a Neon built
 		# before the panel says only the preset)
 		var pw := state.decode_u32(at + 20)
@@ -211,6 +258,7 @@ func feed(state: PackedByteArray) -> void:
 			at += n * 16
 			arrays[Mesh.ARRAY_CUSTOM1] = state.slice(at, at + n * 4)
 			at += n * 4
+			if count_it: _count(arrays, tex_id, mode)
 			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)
 			if (hide == 1 and tex_id == 0) or (hide == 2 and tex_id != 0):   # (a test: one kind alone)
 				continue
@@ -226,6 +274,38 @@ func feed(state: PackedByteArray) -> void:
 		for ring in echoes: (ring[head] as MeshInstance3D).mesh = frames[head].mesh
 		fed += 1
 	_ages()
+
+
+# (tests: room6.gd neonsweep) What one frame draws, in screens covered (Neon's own view: its picture's area = 1): all
+# of it, what of it is black or nearly (its colour), what is wholly outside the faded rim, how much stays each frame.
+var census := ""
+var census_n := 0
+func _count(arrays: Array, tex_id: int, mode: int) -> void:
+	var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var k: PackedFloat32Array = arrays[Mesh.ARRAY_CUSTOM0]
+	var c: PackedByteArray = arrays[Mesh.ARRAY_CUSTOM1]
+	var all := 0.0
+	var dim := 0.0
+	var dim4 := 0.0
+	var out := 0.0
+	var stays := 0.0
+	for i in range(0, v.size() - 2, 3):
+		var q := []
+		var lum := 0.0
+		var far := true
+		for j in 3:
+			var p := Vector2(v[i + j].x * k[(i + j) * 4], v[i + j].y * k[(i + j) * 4 + 1]) / maxf(v[i + j].z, 1.0) * 1.5625
+			if p.length() < 1.0: far = false
+			q.append(p.clamp(Vector2(-1, -1), Vector2(1, 1)))
+			var o := (i + j) * 4
+			lum = maxf(lum, (1.0 if mode == 1 else maxi(c[o], maxi(c[o + 1], c[o + 2])) / 255.0) * c[o + 3] / 255.0)
+		var area := absf((q[1] - q[0]).cross(q[2] - q[0])) / 8.0
+		all += area
+		stays += area * k[i * 4 + 2]
+		if far: out += area
+		elif lum < 0.02: dim += area
+		elif lum < 0.08: dim4 += area
+	census += "[tex %d mode %d verts %d cover %.2f dim2%% %.2f dim8%% %.2f out %.2f stays %.2f] " % [mini(tex_id, 1), mode, v.size(), all, dim, dim4, out, stays / maxf(all, 0.0001)]
 
 
 # The copies all round (see turns): one ring of HISTORY instances a turn, sharing the frames' meshes.

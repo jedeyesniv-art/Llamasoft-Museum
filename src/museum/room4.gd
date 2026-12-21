@@ -1149,6 +1149,8 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, active := true, in_
 			if main.tries.has("prof"): print("prof: t2k wake %.1f ms" % ((Time.get_ticks_usec() - tw) / 1000.0))
 		tw = Time.get_ticks_usec()
 		var vlm_on: bool = main.menu == null or main.menu.zone_vlm   # (the menu's "Tempest Zone light machine": off -
+		var leaving: bool = main.room5 != null and main.room5.coming_down   # (on the way down: the tunnel's on instead - room5.gd)
+		if leaving: vlm_on = false
 		if not vlm_on and not vlm.asleep: vlm.sleep()               # the dome stands still - museum_menu.gd)
 		if vlm.asleep and tracks.size() > 0 and vlm_on:
 			vlm.wake()
@@ -1259,10 +1261,10 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, active := true, in_
 	var c: Color = stack.light
 	vlm_lamp.light_color = Color(c.r, c.g, c.b).lerp(Color(0.6, 0.3, 1.0), 0.2)
 	# (owner 2026-12-16: the VLM fades down to nothing while a game is played on the sign, and back after)
-	vlm_k = move_toward(vlm_k, 0.0 if playing or _station_busy() >= 0 or (synth and synth_sel == 1) else 1.0, delta / 1.5)
+	vlm_k = move_toward(vlm_k, 0.0 if playing or _station_busy() >= 0 or (synth and synth_sel == 1) or (main.room5 != null and main.room5.coming_down) else 1.0, delta / 1.5)
 	var dome_k := int(look.dome) / 100.0   # (the panel: the dome's brightness)
 	var td := Time.get_ticks_usec()
-	_vlm2_dome(delta, hz, active and in_part)
+	_vlm2_dome(delta, hz, active and in_part and not (main.room5 != null and main.room5.coming_down))
 	if frames > 600: prof.vlm2 = prof.get("vlm2", 0) + Time.get_ticks_usec() - td
 	var vk := smoothstep(0.0, 1.0, vlm_k) * (1.0 - smoothstep(0.0, 1.0, vlm2_k))
 	stack.level = vk

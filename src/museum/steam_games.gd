@@ -101,8 +101,23 @@ static func wine() -> bool:
 
 # Wine told to load ours first for the game (once a run): the stand-in, its runtime's vrclient (VR_OVERRIDE),
 # Minotaur Arcade's opengl32. Each of ours loads the real one by its full path in the system folder - Wine's own then.
+# Four of Wine's reg.exe a game, waited for: a 130 ms frame at each one's first start (the Deck, 2026-12-21) - so
+# done for the Deck's games as the museum starts, on a worker (tell_wine); a start before that is over waits for it.
 static var _wine_told := {}
+static var _wine_lock := Mutex.new()
+static func tell_wine(tiles: Array) -> void:
+	if not wine(): return
+	WorkerThreadPool.add_task(func() -> void:
+		for t in tiles: wine_dlls(t))
+
+
 static func wine_dlls(tile: String) -> void:
+	_wine_lock.lock()
+	_tell(tile)
+	_wine_lock.unlock()
+
+
+static func _tell(tile: String) -> void:
 	var exe: String = EXES.get(tile, "")
 	if exe == "" or _wine_told.has(exe): return
 	_wine_told[exe] = true

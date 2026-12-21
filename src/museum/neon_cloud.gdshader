@@ -23,6 +23,7 @@ uniform float brightness = 1.0;
 uniform float graze = 0.0;              // faded below this much facing (0..1: the cosine); 0 = no fading
 uniform float exposure = 1.0;           // (neon_cloud.gd: follows how much light the frame is)
 uniform float shown = 8.0;              // frames drawn
+uniform float wanted = 8.0;             // ... and how many would be, but for the budget (neon_cloud.gd): as bright as those
 uniform float trail_even = 0.7;         // 1: a long trail is no brighter in all than a short one (its light shared out)
 // THE DOME (owner 2026-12-16: "this is on a box which feels wrong ... a sphere or oval"): each camera's picture is
 // bent round Neon's eye - a point's place in its own camera's picture (-1..1) becomes an angle from straight
@@ -56,7 +57,8 @@ void vertex() {
 	p /= pow(max(n.w, 0.01), age * grow_gain);
 	float st = clamp(n.z, 0.0, 0.99);
 	v_fade = age > 0.5 ? pow(st, age) * trail : 1.0;
-	v_fade *= pow((1.0 - pow(st, shown)) / (1.0 - st), -trail_even);
+	float wants = (1.0 - pow(st, wanted)) / (1.0 - st);
+	v_fade *= pow(wants, 1.0 - trail_even) * (1.0 - st) / (1.0 - pow(st, shown));
 	v_col = CUSTOM1;
 	// where it is in its own camera's picture (the camera's zoom: n.xy x the plain 1.5625)
 	v_ndc = VERTEX.xy / max(VERTEX.z, 1.0) * n.xy * 1.5625;
@@ -69,6 +71,8 @@ void vertex() {
 	p *= (1.0 + push * age) * (1.0 + pulse_size * pulse);
 	v_fade *= 1.0 + pulse_light * pulse;
 	VERTEX = vec3(p.x * unit, p.y * unit, seat - p.z * unit);
+	// (an old frame faded to nothing is not drawn: its triangles all one point - `st` is a whole draw's)
+	if (age > 0.5 && pow(st, age) < 0.03) VERTEX = vec3(0.0);
 }
 
 void fragment() {

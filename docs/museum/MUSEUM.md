@@ -3394,6 +3394,32 @@ Explorer pop up over the museum")
   VR_ShutdownInternal in any of the three logs). Left so (owner: "that's probably fine"); to look at if a score saved
   only as a game closes goes missing there: close its hidden GLFW30 window too (not "GLFW message window").
   001.larch read: XOR with its 512-byte pattern (THE .LARCH, above); the shaders lie in it as text.
+  THE VOID ON THE DECK (owner 2026-12-21: dips "into the 40s and 50s"; its log: 50 - 58 fps, GPU 12 - 15.5 ms, our
+  scripts 6 - 9). First pass (room6.gd THE DECK'S CLOUD): Neon every other frame, 5 kept frames before and 2 behind,
+  only changed knobs sent (neon_cloud.gd mood), Space Giraffe's film held out of sight; the bedroom's sky 960 x 651 on a
+  reader thread (the Zone's stairs were 47 fps); Wine's DLL settings told on a worker as the museum starts. The next
+  walk: 58 - 60 with Neon's usual looks.
+  THE HEAVY PRESETS (owner: "some of them are MUCH heavier than others" - that walk: 38.6 fps, GPU 21.6 ms). A sweep of
+  all 100 (--x=deck,novsync,voidlook5,neonsweep, on the PC): 0.76 to 28 ms, half over 2.5 - by how many screens of
+  sheets one frame lays over another (1 to 87), times the frames kept. Now neon_cloud.cpp leaves out what cannot be seen
+  (outside the rim; under 2 % bright) and says how much is left; neon_cloud.gd THE BUDGET keeps fewer old frames of a
+  heavy look (20 screens on the Deck, 60 on a PC), as bright as before (`wanted`); a frame faded to 3 % is not drawn.
+  Mean 5.0 -> 1.4 ms, worst 28 -> 7.9 (71, one frame of it 81 screens), 12 over 2.5. --x=nobudget: without;
+  sweeponly_71_8: those presets, a picture and the mean light of each. Left if the Deck needs it: thin the sheets of
+  the dozen that are over the budget with one frame (71, 77, 69, 37, 70, 62, 23, 78, 55, 47, 98, 15).
+  THE TUNNEL'S VLM2 FROM THE STAIRS (owner 2026-12-21; room5.gd ON THE WAY DOWN): it starts, and the Zone's VLM stops,
+  a third of the way down (it was half way, the two together for a second); by the way one is going, so on the way up
+  the Zone's is back from half way. Here: its picture 0.8 s later, 6.5 m before the foot
+  (--x=warp10@30,descend,whosawake,upagain).
+  THE 22:19 WALK (owner: "performance is generally OK given these are optional effects"): 57 - 60 in the void with most
+  looks, 42 at the worst - with the tunnel's VLM2 still running out there (the stairs change's bug: ~60 MB/s of
+  pictures all the while; fixed after it). NEON'S OWN COLOURS (owner: "it looks good with its real colour"): the void's
+  violet tint, 0.3 of the colour kept, is out; the slow throb and the darkness stay.
+  THE TUNNEL SEEN FROM THE ISLAND (owner 2026-12-21: "it's cool to look back and see it still running on the wall"):
+  its lightsynth stays on while the visitor is on the handhelds' island, drawn every other frame and only while the
+  tunnel is before them; off beyond the island, on again back there, on the effect it had (room5.gd SEEN FROM THE
+  ISLAND; --x=warp13@30,whosawake,lookback).
+  OPEN: a 134 ms frame as Goat Up starts (57 the next walk; not Wine's settings: it is not one of those games).
   THE SECOND ROOM'S FLOOR (owner 2026-12-21: "grainier and less detailed"): the packed textures. A normal map is
   BC5 there - red and green alone - and old_stone.gdshader read its blue as it was: now made from the other two, as
   Godot's own materials do. Roughness, AO and height (one channel each) were DXT1, its 4-colour blocks the grain:

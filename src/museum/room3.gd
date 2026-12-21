@@ -144,6 +144,9 @@ func setup(main_: Node, room2: Node, ud: String, port: int) -> void:
 	sky = Exhibit.new("atari_st_sky", port + 1, ud.path_join("room3_sky"), "")
 	sky.program = "lightsynth/Trip-A-Tron/tripatron.exe"
 	sky.program_args = PackedStringArray(SKY_ARGS)
+	if Paths.small_films:   # (the Steam Deck: the Zone's stairs ran at 47 fps with it going - its log, 2026-12-21)
+		sky.program_args[sky.program_args.find("--window-size=1280x868")] = "--window-size=960x651"
+	sky.read_thread = not main.tries.has("noreader")   # (exhibit.gd THE READER)
 	var beat: String = Paths.at("Museum/sky_beat.wav")
 	if FileAccess.file_exists(beat): sky.program_args.append("--music=" + beat)   # (without it: it hears the PC, and is dark in silence)
 	sky.asleep = true
