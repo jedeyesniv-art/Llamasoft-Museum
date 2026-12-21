@@ -31,6 +31,7 @@
 extends Node3D
 const Paths := preload("res://paths.gd")
 const Starter := preload("res://starter.gd")
+const SyncNudge := preload("res://sync_nudge.gd")   # (the Steam Deck's logs sent at once)
 
 # (loaded by path: the project runs without Godot's editor ever having indexed it)
 const Look := preload("res://look.gd")
@@ -457,6 +458,7 @@ func _ready() -> void:
 	menu = MuseumMenu.new()
 	menu_layer.add_child(menu)
 	menu.setup(self, ud)
+	SyncNudge.setup(tries)   # (the Steam Deck: its Syncthing asked to send the logs as they're written - sync_nudge.gd)
 	# THE PERFORMANCE LOG (perf_log.gd): every run's frame rates, part by part, beside the museum's own log
 	var vs := DisplayServer.screen_get_size()
 	perf = load("res://perf_log.gd").new(userdata.path_join("museum_perf.log") if userdata != "" else Paths.at("userdata/logs/museum_perf.log"), PackedStringArray([
@@ -4061,6 +4063,7 @@ func _screens_text() -> String:
 func _exit_tree() -> void:
 	if perf != null: perf.close(Time.get_ticks_msec() / 1000.0)
 	_exit_rest()
+	SyncNudge.nudge(true)   # (the logs as the museum leaves them; the rest 15 s on - sync_nudge.gd)
 	Starter.finish()   # (last: the rooms' programs let go first)
 
 

@@ -70,6 +70,12 @@ void Log(const char* fmt, ...) {
   fputc('\n', g_log);
   fflush(g_log);
 }
+// The log (BLC_VR_LOG), opened once: as the DLL loads in a museum start, else at the game's VR start.
+void OpenLog() {
+  std::lock_guard<std::mutex> lock(g_log_mutex);
+  char value[512];
+  if (!g_log && GetEnvironmentVariableA("BLC_VR_LOG", value, sizeof value) > 0) g_log = fopen(value, "w");
+}
 bool g_called[3][96];
 void Stub(int n, const char* name) {
   const int which = name[3] == 'S' ? 0 : name[3] == 'C' ? 1 : 2;
@@ -315,6 +321,9 @@ GLAPI_(void) GlGetTexLevelParameteriv)(GLenum, GLint, GLenum, GLint*);
 GLAPI_(void) GlPixelStorei)(GLenum, GLint);
 GLAPI_(void) GlReadBuffer)(GLenum);
 GLAPI_(GLenum) GlGetError)();
+GLAPI_(void) GlEnable)(GLenum);
+GLAPI_(void) GlDisable)(GLenum);
+GLAPI_(void) GlFlush)();
 GLAPI_(void) GlGenFramebuffers)(GLsizei, GLuint*);
 GLAPI_(void) GlBindFramebuffer)(GLenum, GLuint);
 GLAPI_(void) GlFramebufferTexture2D)(GLenum, GLenum, GLenum, GLuint, GLint);
@@ -325,6 +334,11 @@ GLAPI_(void) GlGenTextures)(GLsizei, GLuint*);
 GLAPI_(void) GlTexImage2D)(GLenum, GLint, GLint, GLsizei, GLsizei, GLint, GLenum, GLenum, const void*);
 GLAPI_(void) GlBindRenderbuffer)(GLenum, GLuint);
 GLAPI_(void) GlGetRenderbufferParameteriv)(GLenum, GLenum, GLint*);
+GLAPI_(void) GlGenBuffers)(GLsizei, GLuint*);
+GLAPI_(void) GlBindBuffer)(GLenum, GLuint);
+GLAPI_(void) GlBufferData)(GLenum, ptrdiff_t, const void*, GLenum);
+GLAPI_(void*) GlMapBufferRange)(GLenum, ptrdiff_t, ptrdiff_t, unsigned);
+GLAPI_(unsigned char) GlUnmapBuffer)(GLenum);
 struct Gl {
   bool tried = false, ok = false;
   GlGetIntegerv GetIntegerv;
@@ -334,6 +348,9 @@ struct Gl {
   GlPixelStorei PixelStorei;
   GlReadBuffer ReadBuffer;
   GlGetError GetError;
+  GlEnable Enable;
+  GlDisable Disable;
+  GlFlush Flush;
   GlGenFramebuffers GenFramebuffers;
   GlBindFramebuffer BindFramebuffer;
   GlFramebufferTexture2D FramebufferTexture2D;
@@ -344,6 +361,14 @@ struct Gl {
   GlTexImage2D TexImage2D;
   GlBindRenderbuffer BindRenderbuffer;
   GlGetRenderbufferParameteriv GetRenderbufferParameteriv;
+  GlGenBuffers GenBuffers = nullptr;            // (the picture read without waiting - THIN below; optional)
+  GlBindBuffer BindBuffer = nullptr;
+  GlBufferData BufferData = nullptr;
+  GlMapBufferRange MapBufferRange = nullptr;
+  GlUnmapBuffer UnmapBuffer = nullptr;
+  bool pbo_ok = false;
+  GLuint pbo = 0;
+  size_t pbo_bytes = 0;
   GLuint fbo = 0, flat_fbo = 0, flat_tex = 0;
   int flat_w = 0, flat_h = 0;
   GLuint full_fbo = 0, full_tex = 0;   // (BLC_VR_FLAT=2: a multisampled window's picture resolved here first)
@@ -360,11 +385,15 @@ bool LoadGl() {
 #define OLD(name) all = (gl.name = reinterpret_cast<Gl##name>(GetProcAddress(lib, "gl" #name))) != nullptr && all
 #define NEW(name) all = (gl.name = reinterpret_cast<Gl##name>(ext ? ext("gl" #name) : nullptr)) != nullptr && all
   OLD(GetIntegerv); OLD(ReadPixels); OLD(BindTexture); OLD(GetTexLevelParameteriv); OLD(PixelStorei); OLD(ReadBuffer);
-  OLD(GetError); OLD(GenTextures); OLD(TexImage2D);
+  OLD(GetError); OLD(GenTextures); OLD(TexImage2D); OLD(Enable); OLD(Disable); OLD(Flush);
   NEW(GenFramebuffers); NEW(BindFramebuffer); NEW(FramebufferTexture2D); NEW(FramebufferRenderbuffer);
   NEW(CheckFramebufferStatus); NEW(BlitFramebuffer); NEW(BindRenderbuffer); NEW(GetRenderbufferParameteriv);
   gl.ok = all;
-  Log("OpenGL: %s", all ? "functions found" : "FUNCTIONS MISSING - no pictures");
+  bool pbo = ext != nullptr;
+#define OPT(name) pbo = (gl.name = reinterpret_cast<Gl##name>(ext ? ext("gl" #name) : nullptr)) != nullptr && pbo
+  OPT(GenBuffers); OPT(BindBuffer); OPT(BufferData); OPT(MapBufferRange); OPT(UnmapBuffer);
+  gl.pbo_ok = pbo;
+  Log("OpenGL: %s%s", all ? "functions found" : "FUNCTIONS MISSING - no pictures", pbo ? "" : " (no pixel buffers: every read waits)");
   return all;
 }
 enum : GLenum {
@@ -374,7 +403,8 @@ enum : GLenum {
   kReadFramebuffer = 0x8CA8, kDrawFramebuffer = 0x8CA9, kReadFramebufferBinding = 0x8CAA, kDrawFramebufferBinding = 0x8CA6,
   kColorAttachment0 = 0x8CE0, kFramebufferComplete = 0x8CD5, kRenderbuffer = 0x8D41, kRenderbufferBinding = 0x8CA7,
   kRenderbufferWidth = 0x8D42, kRenderbufferHeight = 0x8D43, kRenderbufferSamples = 0x8CAB, kColorBufferBit = 0x4000,
-  kNearest = 0x2600,
+  kNearest = 0x2600, kPixelPackBuffer = 0x88EB, kStreamRead = 0x88E1, kMapReadBit = 0x0001,
+  kRasterizerDiscard = 0x8C89,
 };
 
 // BLC_VR_HIDE: the game's own window (its mirror of the headset) moved off the screen - it goes on drawing.
@@ -416,6 +446,93 @@ uint32_t g_drawn_seq = 0;
 LARGE_INTEGER g_frame_start{}, g_qpf{};
 int g_frames_sent = 0;
 
+// THIN (owner 2026-12-21, the Steam Deck: Goat Up "ran well but too slow like many of our other VR games ... We need
+// fullspeed gameplay as the most important factor"): this engine (Goat Up, Gridrunner 2018, Polybius, Moose Life)
+// moves a fixed 1/120 s a frame - true speed only at 120 frames a second. On the Deck it made 60: each frame waited
+// for its picture's read (9-11 ms) and the send before. Now, when the museum runs well below the game (its TICK's rate
+// under 90: the Deck at 60), only ONE picture per museum frame is read and sent - the first frame after each tick;
+// the others are drawn and let go. And that one is read into a pixel buffer (no wait) and taken from it at the next
+// frame's Submit - the GPU done by then. The game keeps its 120 steps a second; the museum gets the 60 it shows.
+// Off (as before) on a PC at 120. Its counts in the frame's-parts line: the game's own frames a second.
+uint32_t g_sent_tick = 0xFFFFFFFF;
+int g_thin_skipped = 0;
+std::atomic<int> g_game_frames{0};
+struct Pending {
+  bool on = false;
+  int w = 0, h = 0;
+  bool flip = true;
+  uint32_t work_us = 0, seq = 0;
+  float head[12] = {};
+} g_pending;
+bool Thin() { return GameHz() > 0 && g_hz.load() < 90.0f; }
+
+// THIN ON THE DECK (owner 2026-12-21, after THIN: Goat Up and Gridrunner 2018 "still very slow, it's like playing on
+// the moon"). The Deck's log: the game made 58.5 frames a second, not 120 - its picture's read now 0.3 ms, but its
+// hidden window still waited for the Deck's 60 Hz screen at each frame (GLFW's DwmFlush before its SwapBuffers, the
+// swap itself: "the rest (its swap...)" 6-8 ms, and the GL calls after it held up), and the GPU had both the museum
+// and every one of the game's frames to draw. So, THIN only:
+// - the window never waits: its SwapBuffers is ours (VrSwapHook - a glFlush, nothing shown: nobody sees that window)
+//   and DwmFlush answers at once (NoWindowWaits);
+// - if the game still makes under 110 frames a second for two seconds running (after its first five), the frames
+//   that are not read are not drawn either: GL_RASTERIZER_DISCARD for those frames (their steps still taken - the
+//   game's speed - their pixels not made). Decided at the frame's start (WaitGetPoses): the first frame after each
+//   museum tick is drawn and read, the others not. BLC_VR_DISCARD=1: on from the start (tests).
+bool g_discard_on = false, g_discarding = false, g_frame_drawn = true;
+uint32_t g_frame_tick = 0;
+void NoWindowWaits() {
+  static bool done;
+  if (done) return;
+  done = true;
+  HMODULE dwm = GetModuleHandleA("dwmapi.dll");
+  auto* f = dwm ? reinterpret_cast<uint8_t*>(GetProcAddress(dwm, "DwmFlush")) : nullptr;
+  DWORD old = 0;
+  if (f && VirtualProtect(f, 3, PAGE_EXECUTE_READWRITE, &old)) {
+    f[0] = 0x31, f[1] = 0xC0, f[2] = 0xC3;   // xor eax, eax; ret - S_OK at once
+    VirtualProtect(f, 3, old, &old);
+    FlushInstructionCache(GetCurrentProcess(), f, 3);
+  }
+  Log("THIN: DwmFlush %s", f ? "answers at once" : "not loaded (nothing to do)");
+}
+void ThinFrameStart() {
+  g_frame_tick = g_tick_seq.load();
+  const bool thin = Thin() && LoadGl() && gl.pbo_ok;
+  if (thin) NoWindowWaits();
+  static bool forced = [] {
+    char v[8];
+    return GetEnvironmentVariableA("BLC_VR_DISCARD", v, sizeof v) > 0 && v[0] == '1';
+  }();
+  static LARGE_INTEGER since{};
+  static int frames = 0, seconds = 0, short_ones = 0;
+  LARGE_INTEGER now;
+  QueryPerformanceCounter(&now);
+  ++frames;
+  if (!since.QuadPart) since = now;
+  else if (PartMs(since, now) >= 1000.0) {
+    const double rate = frames * 1000.0 / PartMs(since, now);
+    since = now, frames = 0;
+    if (thin && g_linked && !g_discard_on) {
+      short_ones = ++seconds > 5 && rate < 110.0 ? short_ones + 1 : 0;
+      if (short_ones >= 2) {
+        g_discard_on = true;
+        Log("THIN: the game made %.1f frames a second - the frames not read are not drawn now", rate);
+      }
+    }
+  }
+  if (thin && forced && !g_discard_on) {
+    g_discard_on = true;
+    Log("THIN: the frames not read are not drawn (BLC_VR_DISCARD)");
+  }
+  const bool skip = thin && g_discard_on && g_frame_tick == g_sent_tick;
+  g_frame_drawn = !skip;
+  if (skip != g_discarding && gl.ok) {
+    if (skip) gl.Enable(kRasterizerDiscard);
+    else gl.Disable(kRasterizerDiscard);
+    g_discarding = skip;
+  }
+}
+
+void HandToSender(int pw, int ph, bool flip, uint32_t work_us, uint32_t seq, const float* head);
+
 // The eye's picture, read out of the game's texture and sent.
 void SendEye(const vr::Texture_t* tex, const vr::VRTextureBounds_t* bounds, vr::EVRSubmitFlags flags) {
   static bool said_kind, said_size, said_fail;
@@ -426,6 +543,44 @@ void SendEye(const vr::Texture_t* tex, const vr::VRTextureBounds_t* bounds, vr::
   }
   if (!LoadGl()) return;
   NoVsync();
+  const bool thin = Thin() && gl.pbo_ok;
+  if (g_pending.on) {   // (THIN: the last read picture, taken from its pixel buffer now - the GPU long done)
+    LARGE_INTEGER m0, m1;
+    QueryPerformanceCounter(&m0);
+    GLint was_pack = 0;
+    gl.GetIntegerv(kPixelPackBufferBinding, &was_pack);
+    gl.BindBuffer(kPixelPackBuffer, gl.pbo);
+    const size_t bytes = static_cast<size_t>(g_pending.w) * g_pending.h * 4;
+    const void* p = gl.MapBufferRange(kPixelPackBuffer, 0, static_cast<ptrdiff_t>(bytes), kMapReadBit);
+    if (p) {
+      g_pixels.resize(bytes);
+      memcpy(g_pixels.data(), p, bytes);
+      gl.UnmapBuffer(kPixelPackBuffer);
+    }
+    gl.BindBuffer(kPixelPackBuffer, static_cast<GLuint>(was_pack));
+    g_pending.on = false;
+    QueryPerformanceCounter(&m1);
+    PartAdd(kRead, PartMs(m0, m1));
+    if (p) HandToSender(g_pending.w, g_pending.h, g_pending.flip, g_pending.work_us, g_pending.seq, g_pending.head);
+  }
+  if (thin) {   // (THIN: one picture a museum frame - the frames between drawn, not read)
+    static bool said;
+    Once(&said, "THIN: the museum at %.0f a second - one picture read a museum frame, the game's own frames kept", g_hz.load());
+    if (g_discard_on) {   // (decided at the frame's start: drawn or not)
+      if (!g_frame_drawn) {
+        ++g_thin_skipped;
+        return;
+      }
+      g_sent_tick = g_frame_tick;
+    } else {
+      const uint32_t t = g_tick_seq.load();
+      if (t == g_sent_tick) {
+        ++g_thin_skipped;
+        return;
+      }
+      g_sent_tick = t;
+    }
+  }
   const GLuint name = static_cast<GLuint>(reinterpret_cast<uintptr_t>(tex->handle));
   GLint was_read = 0, was_draw = 0, w = 0, h = 0;
   gl.GetIntegerv(kReadFramebufferBinding, &was_read);
@@ -514,12 +669,22 @@ void SendEye(const vr::Texture_t* tex, const vr::VRTextureBounds_t* bounds, vr::
     LARGE_INTEGER r0, r1;
     QueryPerformanceCounter(&r0);
     PartAdd(kDraw, PartMs(g_frame_start, r0));
-    if (was_pack == 0) gl.ReadPixels(x0, y0, pw, ph, kRgba, kUnsignedByte, g_pixels.data());
+    if (thin) {   // (THIN: into our pixel buffer - no wait; taken at the next Submit)
+      const size_t bytes = static_cast<size_t>(pw) * ph * 4;
+      if (!gl.pbo) gl.GenBuffers(1, &gl.pbo);
+      gl.BindBuffer(kPixelPackBuffer, gl.pbo);
+      if (gl.pbo_bytes != bytes) {
+        gl.BufferData(kPixelPackBuffer, static_cast<ptrdiff_t>(bytes), nullptr, kStreamRead);
+        gl.pbo_bytes = bytes;
+      }
+      gl.ReadPixels(x0, y0, pw, ph, kRgba, kUnsignedByte, nullptr);
+      gl.BindBuffer(kPixelPackBuffer, static_cast<GLuint>(was_pack));
+    } else if (was_pack == 0) gl.ReadPixels(x0, y0, pw, ph, kRgba, kUnsignedByte, g_pixels.data());
     QueryPerformanceCounter(&r1);
     PartAdd(kRead, PartMs(r0, r1));
     gl.PixelStorei(kPackAlignment, was_align);
     gl.PixelStorei(kPackRowLength, was_row);
-    ok = was_pack == 0 && gl.GetError() == 0;
+    ok = (thin || was_pack == 0) && gl.GetError() == 0;
   }
   gl.BindFramebuffer(kReadFramebuffer, was_read);
   gl.BindFramebuffer(kDrawFramebuffer, was_draw);
@@ -530,6 +695,16 @@ void SendEye(const vr::Texture_t* tex, const vr::VRTextureBounds_t* bounds, vr::
   LARGE_INTEGER now;
   QueryPerformanceCounter(&now);
   const uint32_t work_us = g_qpf.QuadPart ? static_cast<uint32_t>((now.QuadPart - g_frame_start.QuadPart) * 1000000 / g_qpf.QuadPart) : 0;
+  if (thin) {   // (sent at the next Submit, from the pixel buffer)
+    g_pending.on = true;
+    g_pending.w = pw, g_pending.h = ph, g_pending.flip = flip, g_pending.work_us = work_us, g_pending.seq = g_drawn_seq;
+    memcpy(g_pending.head, g_drawn_head, 48);
+    return;
+  }
+  HandToSender(pw, ph, flip, work_us, g_drawn_seq, g_drawn_head);
+}
+
+void HandToSender(int pw, int ph, bool flip, uint32_t work_us, uint32_t seq, const float* head) {
   // THE SENDER (2026-12-18, Goat Up's pace: the game 6.3 ms, our read 1.1, our copy + send 1-2 more - over a 120 Hz
   // frame, so its pictures came now one frame, now two apart): the picture handed to our own thread, which turns it
   // the right way up and sends it while the game draws the next. (The one before still going: waited for here.)
@@ -538,8 +713,8 @@ void SendEye(const vr::Texture_t* tex, const vr::VRTextureBounds_t* bounds, vr::
     std::unique_lock<std::mutex> lock(g_send_mutex);
     g_send_cv.wait(lock, [] { return !g_send_job; });
     std::swap(g_pixels, g_send_pixels);
-    g_send_w = pw, g_send_h = ph, g_send_flip = flip, g_send_flat = false, g_send_work_us = work_us, g_send_seq = g_drawn_seq;
-    memcpy(g_send_head, g_drawn_head, 48);
+    g_send_w = pw, g_send_h = ph, g_send_flip = flip, g_send_flat = false, g_send_work_us = work_us, g_send_seq = seq;
+    memcpy(g_send_head, head, 48);
     g_send_job = true;
     if (!g_sender_on) {   // (detached: never joined - the process ends round it)
       g_sender_on = true;
@@ -553,11 +728,22 @@ void SendEye(const vr::Texture_t* tex, const vr::VRTextureBounds_t* bounds, vr::
   g_parts.mark = handed;
   if (++g_parts.n == 300) {
     const char* names[kParts] = {"waiting for the head", "the game drawing", "read back", "handed to the sender", "the rest (its swap...)"};
-    char line[700];
+    char line[900];
     int at = snprintf(line, sizeof line, "the frame's parts, 300 pictures (head there already: %d):", g_parts.ready);
     for (int p = 0; p < kParts; ++p)
       at += snprintf(line + at, sizeof line - at, "  %s %.2f ms (worst %.2f)", names[p], g_parts.sum[p] / 300.0, g_parts.most[p]);
-    snprintf(line + at, sizeof line - at, "  [the sender: %.2f ms, worst %.2f]", g_sender_sum.load() / 300.0, g_sender_most.load());
+    at += snprintf(line + at, sizeof line - at, "  [the sender: %.2f ms, worst %.2f]", g_sender_sum.load() / 300.0, g_sender_most.load());
+    {   // (the game's own frames a second - its true speed at 120 - and, THIN, the ones drawn but not read)
+      static LARGE_INTEGER since{};
+      LARGE_INTEGER t;
+      QueryPerformanceCounter(&t);
+      const int frames = g_game_frames.exchange(0);
+      if (since.QuadPart)
+        snprintf(line + at, sizeof line - at, "  the game's frames: %.1f a second%s, %d not read", frames / PartMs(since, t) * 1000.0,
+                 Thin() ? (g_discard_on ? " (THIN: one read a museum frame, the others not drawn)" : " (THIN: one read a museum frame)") : "", g_thin_skipped);
+      since = t;
+      g_thin_skipped = 0;
+    }
     g_sender_sum = 0, g_sender_most = 0;
     Log("%s", line);
     const LARGE_INTEGER keep = g_parts.mark;
@@ -654,12 +840,16 @@ struct System final : IVRSystemStubs {
   bool IsInputAvailable() override { return true; }
   bool ShouldApplicationPause() override { return false; }
 
-  static void FillPoses(TrackedDevicePose_t* poses, uint32_t count) {
+  static void FillPoses(TrackedDevicePose_t* poses, uint32_t count, const float* head = nullptr) {
     if (!poses) return;
     for (uint32_t i = 0; i < count; ++i) memset(&poses[i], 0, sizeof poses[i]);
     if (count == 0) return;
-    std::lock_guard<std::mutex> lock(g_view_mutex);
-    memcpy(poses[0].mDeviceToAbsoluteTracking.m, g_head, 48);
+    std::unique_lock<std::mutex> lock(g_view_mutex, std::defer_lock);
+    if (!head) {
+      lock.lock();
+      head = g_head;
+    }
+    memcpy(poses[0].mDeviceToAbsoluteTracking.m, head, 48);
     poses[0].eTrackingResult = TrackingResult_Running_OK;
     poses[0].bPoseIsValid = true;
     poses[0].bDeviceIsConnected = true;
@@ -693,7 +883,9 @@ void PaceOwnClock() {
     timeBeginPeriod(1);
     next = now;
   }
-  const LONGLONG period = freq.QuadPart / GameHz();
+  // (THIN ON THE DECK: with its window's waits gone the game's own 120 - which was the screen's - is gone too, so the
+  // clock holds it to 120, its true speed; 144 stays the ceiling otherwise)
+  const LONGLONG period = freq.QuadPart / (Thin() && GameHz() > 120 ? 120 : GameHz());
   next.QuadPart += period;
   if (now.QuadPart - next.QuadPart > period * 4) next = now;   // (fallen far behind - a stall: start again from now)
   for (;;) {   // (slept to within ~1.5 ms, then spun: a steady beat)
@@ -727,14 +919,16 @@ struct Compositor final : IVRCompositorStubs {
     } else Sleep(11);
     QueryPerformanceCounter(&w1);
     PartAdd(kWait, PartMs(w0, w1));
-    System::FillPoses(render, render_count);
-    System::FillPoses(game, game_count);
-    {
+    {   // (the head the game draws for and the one sent back with its picture: one and the same - taken at once)
       std::lock_guard<std::mutex> lock(g_view_mutex);
       memcpy(g_drawn_head, g_head, 48);
       g_drawn_seq = g_view_seq;
     }
+    System::FillPoses(render, render_count, g_drawn_head);
+    System::FillPoses(game, game_count, g_drawn_head);
     QueryPerformanceCounter(&g_frame_start);
+    ++g_game_frames;
+    if (g_linked) ThinFrameStart();
     return VRCompositorError_None;
   }
   EVRCompositorError GetLastPoses(TrackedDevicePose_t* render, uint32_t render_count, TrackedDevicePose_t* game, uint32_t game_count) override {
@@ -881,8 +1075,19 @@ void Start() {
   started = true;
   QueryPerformanceFrequency(&g_qpf);
   char value[512];
-  if (GetEnvironmentVariableA("BLC_VR_LOG", value, sizeof value) > 0) g_log = fopen(value, "w");
+  OpenLog();
   Log("the museum's OpenVR (the Bootleg Llamasoft Collection): a VR game as an exhibit");
+  {  // (under Wine - the Steam Deck, 2026-12-21: which of each DLL the game has - ours beside it, or Wine's own)
+    typedef const char*(__cdecl * WineVersion)();
+    HMODULE nt = GetModuleHandleW(L"ntdll.dll");
+    WineVersion wv = nt ? reinterpret_cast<WineVersion>(GetProcAddress(nt, "wine_get_version")) : nullptr;
+    Log("under Wine: %s", wv ? wv() : "no");
+    for (const wchar_t* name : {L"xinput1_4.dll", L"opengl32.dll", L"openvr_api.dll"}) {
+      wchar_t path[MAX_PATH] = L"(not loaded)";
+      if (HMODULE m = GetModuleHandleW(name)) GetModuleFileNameW(m, path, MAX_PATH);
+      Log("  %ls: %ls", name, path);
+    }
+  }
   if (GetEnvironmentVariableA("BLC_VR_VIEW", value, sizeof value) > 0) {
     int w = 0, h = 0;
     float fov = 0;
@@ -955,6 +1160,19 @@ LRESULT CALLBACK KeepFocusProc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
 }
 using SwapFn = BOOL(WINAPI*)(HDC);
 SwapFn g_swap = nullptr;
+// (THIN ON THE DECK, above: in VR the game's own window - its mirror, hidden - is not swapped while THIN)
+SwapFn g_vr_swap = nullptr;
+// (Tried on the Deck, 2026-12-21: swapped in alternate minutes - 58 frames a second swapped, 120 not; Gridrunner's
+// picture shrank both ways: a shader Mesa refuses, glfix.cpp's Instancing2.vert.)
+BOOL WINAPI VrSwapHook(HDC dc) {
+  if (g_linked && GameHz() > 0 && Thin()) {
+    static bool said;
+    Once(&said, "THIN: the game's window no longer swapped (nobody sees it; its swap waited for the screen)");
+    if (gl.ok) gl.Flush();
+    return TRUE;
+  }
+  return g_vr_swap ? g_vr_swap(dc) : FALSE;
+}
 BOOL WINAPI SwapHook(HDC dc) {
   static bool sized, said;
   HWND w = WindowFromDC(dc);
@@ -1188,6 +1406,8 @@ void PressVrMode() {
 BOOL WINAPI DllMain(HINSTANCE, DWORD reason, LPVOID) {
   char value[16];
   if (reason == DLL_PROCESS_ATTACH && GetEnvironmentVariableA("BLC_VR_EXHIBIT", value, sizeof value) > 0) {
+    OpenLog();   // (from the start: the Deck's Goat Up stopped before VR - its window lines were lost, 2026-12-21)
+    Log("loaded in the game (the stand-in, beside it)");
     exhibit_front::Install([](const char* s) { Log("%s", s); });
     intro_skip::Install([](const char* s) { Log("%s", s); });   // (its intros and warnings: src/intro_skip.h)
     std::thread(PressVrMode).detach();
@@ -1208,6 +1428,12 @@ __declspec(dllexport) bool BLC_VR_Pad(uint32_t* buttons, int16_t* axes) {
 
 __declspec(dllexport) uint32_t VR_InitInternal2(vr::EVRInitError* error, vr::EVRApplicationType type, const char*) {
   Start();
+  static bool hooked;
+  if (!hooked && !g_flat && GameHz() > 0) {   // (THIN ON THE DECK: the game's window swap, ours - VrSwapHook)
+    hooked = true;
+    const bool ok = HookImport("GDI32.dll", "SwapBuffers", reinterpret_cast<void*>(&VrSwapHook), reinterpret_cast<void**>(&g_vr_swap));
+    Log("the game's window: SwapBuffers %s", ok ? "ours (not swapped while THIN)" : "not imported (left as it is)");
+  }
   Log("VR_InitInternal: application type %d", static_cast<int>(type));
   if (error) *error = vr::VRInitError_None;
   return ++g_token;

@@ -62,7 +62,7 @@ func _build(posts: Array, sign_at: Vector3, sign_yaw: float, layers: int, sign_w
 	if stand > 0.05:
 		_cyl(stand_node, Vector3(0, 0.012, -0.02), 0.13, 0.024, brass)
 		_cyl(stand_node, Vector3(0, stand / 2.0, -0.02), 0.014, stand, brass)
-	var on_deck: bool = not byo and load("res://have.gd").deck   # (Steam games on the Deck: not there yet - have.gd)
+	var on_deck: bool = not byo and load("res://have.gd").deck_closed(tiles)   # (Steam games on the Deck: not there yet - have.gd)
 	var pl := Look.placard(stand_node, "ooo_" + sign_name + ("_deck" if on_deck else ""), Vector3(0, stand + 0.1, 0), sign_w)
 	if not pl.is_empty():
 		var board: Node3D = pl[0]
@@ -116,7 +116,7 @@ func seen(p: Vector3, look: Vector3) -> bool:
 # Its prompt (prompt_stack.gd's lines).
 func prompt_text() -> String:
 	if byo: return title + ": out of order\n{A} Open the Game Files folder\nAdd your copy there"
-	if load("res://have.gd").deck: return title + ": not on the Steam Deck yet"
+	if load("res://have.gd").deck_closed(tiles): return title + ": not on the Steam Deck yet"
 	if tiles.size() > 1:
 		return "Out of order\n{A} %s on Steam\n{X} %s on Steam" % [NAMES.get(tiles[0], tiles[0]), NAMES.get(tiles[1], tiles[1])]
 	return title + ": out of order\n{A} Buy it on Steam"
@@ -130,6 +130,6 @@ func act(have: RefCounted, second := false) -> void:
 	if byo:
 		have.open_files()
 		return
-	if have.deck: return   # (nothing to buy: the Deck can't start it from here yet)
+	if have.deck_closed(tiles): return   # (nothing to buy: the Deck can't start it from here yet)
 	var i := 1 if second and tiles.size() > 1 else 0
 	if i < tiles.size(): have.open_steam(str(tiles[i]))

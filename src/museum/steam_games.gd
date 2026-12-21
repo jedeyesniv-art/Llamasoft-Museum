@@ -10,13 +10,21 @@
 #  - SteamAppId: started straight from its exe, not by Steam (Akka Arrh has no steam_appid.txt; Steam must run).
 #  - Minotaur Arcade: the Gridrunner Collection's opengl32.dll beside it too (src/gridrunner/ma: its launcher skipped,
 #    its shaders fixed) and its gr2018_launch.txt saying "VR, a window" - the owner's own put back once it has started.
-# (The Steam Deck later: Proton runs these with WINEDLLOVERRIDES="xinput1_4=n,b" - the launcher's kSteamHelpers do the
-# same for Tempest 4000; this file is where the museum's side of that would go.)
+# UNDER WINE (Proton: the Steam Deck - owner 2026-12-21) a DLL beside a program is used only if Wine is told "native
+# first" for it: without, the Deck's Goat Up loaded Wine's own xinput1_4 (no stand-in) and Proton's vrclient_x64 (Linux
+# SteamVR: none) - "no oculus device", a crash. WINEDLLOVERRIDES set here never reaches the game (Wine reads it on the
+# Linux side - docs/tempest/NOTES.md THE DECK), so wine_dlls writes Wine's per-program setting in the museum's prefix
+# (HKCU\Software\Wine\AppDefaults\<exe>\DllOverrides), as the launcher's WineAppOverride does for TxK. Only the
+# museum's prefix: Steam's own start of the game has its own prefix, untouched. Which games the Deck may start:
+# have.gd DECK_STEAM.
 extends RefCounted
 const Paths := preload("res://paths.gd")
+const Starter := preload("res://starter.gd")
 
 const APPS := {"gr2018": "906110", "polybius": "906120", "moose_life": "1342740", "akka_arrh": "2005680", "i_robot": "2932910"}
 const OPENVR_1_8 := ["polybius", "moose_life"]   # (their stand-in: OpenVR 1.8's interfaces - build\vrexhibit\1.8)
+const EXES := {"gr2018": "MinotaurArcade.exe", "polybius": "Polybius.exe", "moose_life": "MooselifeGL.exe",
+	"akka_arrh": "Project-A.exe", "i_robot": "Project-I.exe"}
 
 
 # The game's folder in whichever Steam library holds it ("" - not installed): its appmanifest's installdir.
@@ -81,14 +89,40 @@ static func ready_game(tile: String, dir: String, root: String) -> String:
 		if FileAccess.get_md5(p[0]) != FileAccess.get_md5(there):
 			if DirAccess.copy_absolute(p[0], there) != OK: return "couldn't put %s in its Steam folder" % p[1]
 			print("steam_games: %s put beside %s" % [p[1], dir])
+	if wine(): wine_dlls(tile)
 	return ""
+
+
+# Under Wine? (Linux's /proc seen through Wine's Z: drive; --x=fakewine in tests)
+static var fake_wine := false
+static func wine() -> bool:
+	return fake_wine or FileAccess.file_exists("Z:/proc/stat")
+
+
+# Wine told to load ours first for the game (once a run): the stand-in, its runtime's vrclient (VR_OVERRIDE),
+# Minotaur Arcade's opengl32. Each of ours loads the real one by its full path in the system folder - Wine's own then.
+static var _wine_told := {}
+static func wine_dlls(tile: String) -> void:
+	var exe: String = EXES.get(tile, "")
+	if exe == "" or _wine_told.has(exe): return
+	_wine_told[exe] = true
+	var dlls := ["xinput1_4", "vrclient_x64", "vrclient"]
+	if tile == "gr2018": dlls.append("opengl32")
+	var key := "HKCU\\Software\\Wine\\AppDefaults\\%s\\DllOverrides" % exe
+	var bad := []
+	for d in dlls:
+		var out := []
+		if Starter.run("reg", PackedStringArray(["add", key, "/v", d, "/t", "REG_SZ", "/d", "native,builtin", "/f"]), out) != 0:
+			bad.append(d)
+	print("steam_games: Wine told ours first for %s (%s)%s" % [exe, ", ".join(dlls), ("; failed: " + ", ".join(bad)) if bad else ""])
 
 
 # The museum in the game's environment (besides the stand-in's own BLC_VR_*): its runtime, its Steam id.
 static func env(tile: String, root: String, userdata: String) -> Dictionary:
 	var ud := userdata.replace("/", "\\")
 	return {"VR_OVERRIDE": Paths.at("build/vrexhibit/runtime").replace("/", "\\"), "VR_CONFIG_PATH": ud,
-			"VR_LOG_PATH": ud, "SteamAppId": APPS.get(tile, ""), "SteamGameId": APPS.get(tile, "")}
+			"VR_LOG_PATH": ud, "SteamAppId": APPS.get(tile, ""), "SteamGameId": APPS.get(tile, ""),
+			"MA_GLFIX_LOG": (ud + "\\glfix.log") if tile == "gr2018" else ""}   # (Minotaur Arcade's GL fix's log: the exhibit's folder)
 
 
 # Minotaur Arcade: its launcher told "VR, a window" for the museum's start (the opengl32.dll reads gr2018_launch.txt

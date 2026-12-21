@@ -15,6 +15,7 @@ extends RefCounted
 const Exhibit := preload("res://exhibit.gd")
 const ProcStats := preload("res://proc_stats.gd")
 const Look := preload("res://look.gd")
+const SyncNudge := preload("res://sync_nudge.gd")
 const PERIOD := 10.0
 
 var _file: FileAccess
@@ -126,6 +127,7 @@ func _write(now: float) -> void:
 		Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1048576.0]
 	line += ", the surfaces and pictures %.0f MB of them; %d textures packed" % [Look.loaded_bytes / 1048576.0, Look.packed_used]
 	if _pending != "": _flush_pending()   # (the reading before never came back: written without it)
+	SyncNudge.nudge()   # (the Steam Deck's Syncthing told: sync_nudge.gd)
 	if _proc.root == "":
 		_file.store_line(line)
 		_file.flush()

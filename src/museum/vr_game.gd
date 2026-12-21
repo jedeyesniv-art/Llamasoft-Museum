@@ -38,8 +38,15 @@ render_mode unshaded, cull_disabled, blend_mix, depth_draw_never%s;   // (by pla
 uniform sampler2D eye : source_color, filter_linear;
 uniform float see_through = 0.0;
 uniform float lit = 0.0;
+// (the place on the screen from the camera itself, not SCREEN_UV - owner 2026-12-21 on the Deck, Gridrunner 2018: "the
+// screen shrinks down to the lower left side every now and then"; its pictures came whole (the stand-in's FLASH watch:
+// none), so it was the museum's drawing - SCREEN_UV there measured against another, smaller view drawn that frame)
+varying vec4 clip;
+void vertex() {
+	clip = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+}
 void fragment() {
-	vec3 c = texture(eye, SCREEN_UV).rgb * lit;
+	vec3 c = texture(eye, clip.xy / clip.w * 0.5 + 0.5).rgb * lit;
 	ALBEDO = c;
 	ALPHA = mix(1.0, clamp(max(c.r, max(c.g, c.b)) * 6.0, 0.0, 1.0), see_through) * step(0.001, lit);
 }
@@ -192,7 +199,29 @@ func _init(main_: Node, id: String, port: int, ud: String, pick_button: int, ove
 	if kind == "txk" and not FileAccess.file_exists(_dir().path_join(_exe())): _make_txk()
 	elif not FileAccess.file_exists(_dir().path_join(_exe())):
 		note = "not installed (Steam)"
+	elif kind == "minotaur" and not _speaks_openvr():
+		note = "the museum needs the OpenGL beta (Steam: its Properties > Betas)"
+		print("vr_game: %s - its Steam copy is Minotaur Arcade's DirectX 11 version (Oculus only): not started" % title)
 	else: _check_txk_helper()
+
+
+# STEAM'S TWO MINOTAUR ARCADES (owner 2026-12-21, the Steam Deck's Goat Up: "still no load"): the DirectX 11 version
+# speaks Oculus alone - started, it put up "Oculus Intialisation Error" and waited; only the OpenGL beta speaks
+# OpenVR, the stand-in's. Told apart by its program: the beta's carries OpenVR's VR_InitInternal (and "GL BETA").
+func _speaks_openvr() -> bool:
+	var f := FileAccess.open(_dir().path_join(_exe()), FileAccess.READ)
+	if f == null: return true   # (can't tell: tried)
+	var data := f.get_buffer(f.get_length())
+	return _find(data, "VR_InitInternal".to_ascii_buffer()) >= 0 if data.size() > 0 else true
+
+
+static func _find(hay: PackedByteArray, needle: PackedByteArray) -> int:
+	var first := needle[0]
+	var at := hay.find(first)
+	while at >= 0 and at + needle.size() <= hay.size():
+		if hay.slice(at, at + needle.size()) == needle: return at
+		at = hay.find(first, at + 1)
+	return -1
 
 
 # REPROJECTION: the picture put back on the game's tower - its axis in the room, its radius, the radius of the
@@ -263,6 +292,9 @@ func _start() -> void:
 	# (no wider than the museum's window, 1920 at most: on the Steam Deck 1280 - its 1920 x 1200 eyes made TxK draw and
 	# read back 2.25 times the pixels its screen shows, 13 pictures a second, owner 2026-12-21 "play is very slow")
 	var w := clampi(int(size.x), 960, 1920)
+	# (the Steam Deck: the stand-in's games 960 wide - their pictures read and sent at half the cost, toward the 120
+	# frames a second their engine needs for its true speed - owner 2026-12-21; stand-in THIN in openvr_api.cpp)
+	if kind != "txk" and (main.have.deck or main.tries.has("vrsmall")): w = 960
 	var eye := Vector2i(w, int(round(w * size.y / maxf(1.0, size.x) / 2.0)) * 2)
 	var fov := cam.fov if fov_override <= 0.0 else fov_override
 	if repro: fov = minf(cam.fov * OVERSCAN, 120.0)
@@ -287,12 +319,13 @@ func _start() -> void:
 		if kind == "minotaur":
 			SteamGames.museum_choice(steam_dir, exhibit.userdata)
 			choice_out = true
-		launch_env["BLC_VR_EXHIBIT"] = str(exhibit.port)
+		launch_env["BLC_VR_EXHIBIT"] = str(exhibit.port) if not main.tries.has("nolink") else ""   # (tests: nolink - never linked: _end_unlinked)
 		launch_env["BLC_VR_FRONT"] = str(DisplayServer.window_get_native_handle(DisplayServer.WINDOW_HANDLE))   # (the museum keeps the keyboard: src/exhibit_front.h)
 		launch_env["BLC_VR_VIEW"] = "%d,%d,%.3f" % [eye.x, eye.y, fov]
 		launch_env["BLC_VR_LOG"] = exhibit.userdata.path_join("vrexhibit.log").replace("/", "\\")
 		launch_env["BLC_VR_HIDE"] = "1"
 		launch_env["BLC_VR_FLAT"] = "0"
+		if main.tries.has("vrdiscard"): launch_env["BLC_VR_DISCARD"] = "1"   # (tests: the frames not read not drawn from the start - the stand-in's THIN ON THE DECK)
 		var fixed := _fixed_beat()
 		if fixed > 0:   # (THE GAME'S OWN CLOCK: its frames at GAME_HZ by the stand-in's clock, whatever the screen's)
 			beat_every = 1
@@ -362,6 +395,8 @@ func _launch_step(now: float) -> void:
 			# 2026-12-21. Trailing words after it: the bridge looks for " --txk-fixed-clock " with a space each side)
 			if kind == "txk": args.append_array(PackedStringArray(["--txk-fixed-clock", "--txk-gameplay-hz", "60", "--museum"]))
 			Starter.spawn("cmd.exe", args)
+			started_once = true
+			linked_once = false
 			launch_wait = false
 			print("vr_game: %s started%s" % [title, (" after waiting %.1f s for the last copy to close" % (now - launch_asked)) if wait_said else ""])
 			return
@@ -375,6 +410,7 @@ func _launch_step(now: float) -> void:
 
 # Each frame: on / off, the head sent, the pad (played: the visitor's; before that the game select's press), the picture.
 func update(delta: float, want: bool, pad: Array) -> void:
+	if exhibit.connected: linked_once = true
 	var now := Time.get_ticks_msec() / 1000.0
 	if txk_making and Engine.get_process_frames() % 30 == 0 and FileAccess.file_exists(_dir().path_join(_exe())):
 		txk_making = false   # (TxK's copy made: _make_txk)
@@ -387,6 +423,7 @@ func update(delta: float, want: bool, pad: Array) -> void:
 	elif not should and not exhibit.asleep:
 		on = false
 		played = false
+		_end_unlinked()
 		exhibit.sleep()   # (the link gone: the game closes itself)
 	lit = move_toward(lit, 1.0 if on and exhibit.taken > 0 else 0.0, delta / 0.8)
 	mat.set_shader_parameter("lit", lit * fade)
@@ -445,7 +482,9 @@ func update(delta: float, want: bool, pad: Array) -> void:
 	beat_at += 1
 	if beat_at < beat_every: return
 	beat_at = 0
-	if exhibit.has_held(): exhibit.show_held()
+	if exhibit.has_held():
+		exhibit.show_held()
+		if main.tries.has("vrjump"): _jump_check()
 	elif pics_at >= 0.0: beat_missed += 1
 	beat_count += 1
 	if beat_count >= 240: _pace_step()
@@ -469,6 +508,42 @@ func update(delta: float, want: bool, pad: Array) -> void:
 			m.set_shader_parameter("eye", exhibit.picture)
 			m.set_shader_parameter("drawn", to_head)
 			m.set_shader_parameter("tans", eye_tans)
+
+
+# (tests: --x=vrjump - each picture shown, shrunk to 32 x 18 greys, against the one before: a picture far from both
+# its neighbours - a flash - saved with them (vrjump_<n>_a/b/c.png) and counted; the owner 2026-12-21 on the Deck:
+# Gridrunner 2018 "flashes where the screen would go flat and small, sometimes upside down")
+var _jump_prev: Array = []          # the last two: [small greys, the picture]
+var _jump_n := 0
+var _jump_seen := 0
+func _jump_check() -> void:
+	var img: Image = exhibit.picture_image
+	if img == null or img.get_width() < 64: return
+	var small := img.duplicate() as Image
+	small.resize(32, 18, Image.INTERPOLATE_BILINEAR)
+	small.convert(Image.FORMAT_L8)
+	var d := small.get_data()
+	_jump_seen += 1
+	if _jump_prev.size() == 2:
+		var a: PackedByteArray = _jump_prev[0][0]
+		var b: PackedByteArray = _jump_prev[1][0]
+		var ab := 0
+		var bc := 0
+		var ac := 0
+		for i in d.size():
+			ab += absi(a[i] - b[i])
+			bc += absi(b[i] - d[i])
+			ac += absi(a[i] - d[i])
+		if ab > 3 * ac + 2000 and bc > 3 * ac + 2000 and _jump_n < 20:   # (the middle one far from both, they near each other)
+			_jump_n += 1
+			var base: String = str(main.userdata).path_join("vrjump_%d_" % _jump_n)
+			(_jump_prev[0][1] as Image).save_png(base + "a.png")
+			(_jump_prev[1][1] as Image).save_png(base + "b.png")
+			img.save_png(base + "c.png")
+			print("vrjump: %s picture %d far from both neighbours (%d, %d against %d)" % [title, _jump_seen, ab, bc, ac])
+		_jump_prev.pop_front()
+	_jump_prev.append([d, img.duplicate()])
+	if _jump_seen % 600 == 0: print("vrjump: %s %d pictures, %d flashes" % [title, _jump_seen, _jump_n])
 
 
 var beat_every := 1                 # THE EVEN PACE: a picture shown (and a head sent) every this many frames
@@ -500,7 +575,22 @@ func _pace_step() -> void:
 
 
 func close() -> void:
+	_end_unlinked()
 	exhibit.close()
+
+
+# A copy started that never linked (no stand-in in it, or stopped before its VR start) has no link to lose, so it
+# never closes itself: under Wine (the Steam Deck) it is ended - every copy in the museum's prefix is the museum's
+# (Steam's own start has its own prefix). Owner 2026-12-21: Goat Up "didn't load", the Deck "took some time to close".
+# On Windows a copy may be the owner's, from Steam: left alone, as ever.
+var started_once := false
+var linked_once := false          # (it linked: closed by the link's end, not by us - the Deck's 19:16 log said "never linked" of both)
+func _end_unlinked() -> void:
+	if kind == "txk" or not started_once or exhibit.connected or linked_once or not SteamGames.wine(): return
+	started_once = false
+	var out := []
+	Starter.run("taskkill", PackedStringArray(["/F", "/IM", _exe()]), out)
+	print("vr_game: %s never linked - %s ended (%s)" % [title, _exe(), "\n".join(out).strip_edges().replace("\n", " ")])
 
 
 func state_text() -> String:

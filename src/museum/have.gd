@@ -24,10 +24,20 @@ var _without := PackedStringArray()
 # to Steam under Proton, and comes up without the museum's stand-in. On the Deck every Steam game is out of order -
 # its own sign: not on the Steam Deck yet (plaques.py ooo_<name>_deck). SteamDeck=1 (Steam's note); --x=deck in tests.
 static var deck := false
+# ...but these now are (owner 2026-12-21, "let's see if we can implement the Goat Up room on steamdeck"): the Deck's
+# Goat Up had come up without the stand-in - Wine used its own xinput1_4 / vrclient_x64, not ours beside the game;
+# steam_games.gd wine_dlls now tells Wine "ours first" for it, as the launcher does for TxK (WineAppOverride).
+const DECK_STEAM := ["gr2018"]
+
+
+# On the Deck, a Steam game not ready there yet (all of the tiles given: a sign standing for two closes if both are).
+static func deck_closed(tiles_: Array) -> bool:
+	return deck and not tiles_.any(func(t): return DECK_STEAM.has(t))
 
 
 func _init(tries: PackedStringArray, userdata: String) -> void:
 	deck = OS.get_environment("SteamDeck") == "1" or tries.has("deck")
+	SteamGames.fake_wine = tries.has("fakewine")   # (tests: Wine's settings written on Windows too - steam_games.gd)
 	for t in tries:
 		if t.begins_with("without_"): _without.append(t.substr(8))
 	var exe := Paths.launcher()   # (the Collection's launcher: LlamasoftMuseum.exe in a play folder)
@@ -57,7 +67,7 @@ func _init(tries: PackedStringArray, userdata: String) -> void:
 # Can the tile (an edition of it) be played here?
 func ready(tile: String, edition := "") -> bool:
 	if _without.has(tile) or _without.has("all"): return false
-	if (_without.has("steam") or deck) and steam(tile) != "": return false
+	if (_without.has("steam") or deck_closed([tile])) and steam(tile) != "": return false
 	if _without.has("byo") and steam(tile) == "" and BYO.has(tile): return false
 	if not asked or not tiles.has(tile): return true
 	var t: Dictionary = tiles[tile]

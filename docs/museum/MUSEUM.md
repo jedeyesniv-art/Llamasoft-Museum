@@ -3245,6 +3245,128 @@ Explorer pop up over the museum")
     up. Its fixed 60-tick clock then steps exactly once a frame at 60 (twice at 30). TXKPC_REAL_CLOCK=1: the real ones.
   - The picture's copy Flush()ed at once (in VR the game never presents: under DXVK the frame and the copy waited
     for the next Map). Here: picture 0.8 -> 0.6 ms; at --x=maxfps45 45 new of 45.
+  THE DECK'S LOGS SENT AT ONCE (sync_nudge.gd; owner 2026-12-21: "let's sort out the issue where syncthing doesn't
+  move the logs across"): the Deck's Syncthing (v2.2) has found changed files only at a full rescan since ~10:08 that
+  day ("Watch for Changes" on). Under Wine the museum reads that Syncthing's config.xml (~/.local/state/syncthing,
+  ~/.config/syncthing, a Flatpak's under ~/.var/app; HOME from Wine's environment), finds the folder whose path is the
+  play folder, and POSTs /rest/db/scan (X-API-Key) for userdata, tempest/userdata, lightsynth/Neon/logs and
+  lightsynth/Trip-A-Tron/userdata at every performance line (10 s, on a worker) and as it quits (waited for, 1.5 s
+  at most, with next=15: the whole folder again 15 s on - Godot's own log's last lines, the launcher's). Nothing
+  found - nothing asked, said once in museum.log ("syncthing: ..."). Checked against this PC's Syncthing: the play
+  folder's museum with --x=syncnudge - "its folder fxtml-zr4ps is the play folder", "its answer 200".
+  GOAT UP ON THE DECK (owner 2026-12-21: "let's see if we can implement the Goatup room on steamdeck"). The Deck's
+  first try (12-20) had found the game and started it from its Steam folder - it did NOT hand itself back to Steam
+  (its steam_appid.txt), but came up with "no oculus device", then crashed, and no vrexhibit.log: the stand-in never
+  loaded. Under Wine a DLL beside the program is used only if Wine is told "native first" (TxK's own lesson,
+  docs/tempest/NOTES.md THE DECK), and WINEDLLOVERRIDES set from inside Wine never reaches a child. Now
+  steam_games.gd wine_dlls (under Wine: Z:/proc/stat; --x=fakewine in tests) writes Wine's per-program setting in
+  the museum's prefix before the start - HKCU\Software\Wine\AppDefaults\MinotaurArcade.exe\DllOverrides
+  xinput1_4, vrclient_x64, vrclient, opengl32 = native,builtin (reg add through the starter, once a run). Steam's own
+  start of the game uses its own prefix: untouched. have.gd DECK_STEAM = ["gr2018"]: on the Deck Goat Up is open,
+  the other Steam games keep their "not on the Steam Deck yet" sign (deck_closed). vrclient.cpp: if the first
+  xinput1_4.dll module isn't the stand-in, every module asked. The stand-in's log now says "under Wine" and which
+  xinput1_4 / opengl32 / openvr_api the game has. Here (--x=deck,fakewine, warp21, goat): the keys written, Goat Up
+  96-114 new pictures a second; the test keys removed. UNTESTED UNDER WINE: vrexhibit.log in
+  userdata\museum\room7_goatup tells - "VR_InitInternal" = our runtime reached it.
+  THE DECK'S 16:03 TRY (owner: "It didn't crash that I could see but also didn't load. The fans on the deck got
+  louder though. When quitting the launcher it took some time to close"): the Wine settings written, Goat Up started,
+  MinotaurArcade.exe up (162 MB, idle), no picture, no vrexhibit.log. The stand-in opened its log only at the game's
+  VR start, so its window lines were lost - and they would have said: Minotaur Arcade's launcher dialog (#32770,
+  pressed by its opengl32 fix only WHILE VISIBLE) took the front, and under Wine exhibit_front.h HID it (the TxK fix)
+  - the game waited behind the museum for a press that never came; nothing ended it at the museum's quit (no link to
+  lose), so Proton waited for it. Now: exhibit_front.h never hides a dialog; the stand-in opens its log as it loads
+  ("loaded in the game"); vr_game.gd _end_unlinked - under Wine a copy the museum started that never linked is ended
+  (taskkill) when the exhibit sleeps or the museum quits. Checked here (--x=deck,fakewine): the dialog line in the
+  log ("#32770 took it"), Goat Up 117 new of 117; --x=nolink (test: no link) - "never linked - MinotaurArcade.exe
+  ended", none left.
+  THE DECK'S 16:14 TRY ("still no load"): the stand-in LOADED under Wine ("loaded in the game ... under Wine"), the
+  copy that never linked was ended - but the game put up "Oculus Intialisation Error" and never asked OpenVR. The
+  Deck's Steam copy is Minotaur Arcade's DIRECTX 11 VERSION (Oculus only: the hooked imports were CreateWindowExA /
+  SetWindowPos, the GL beta's CreateWindowExW / ShowWindow / ...; the PC's exe has no such message). Only the
+  OpenGL beta (Steam: Properties > Betas) speaks OpenVR. vr_game.gd _speaks_openvr: a Minotaur Arcade whose program
+  lacks "VR_InitInternal" isn't started - the note "the museum needs the OpenGL beta" (1 ms here).
+  THE DECK'S 16:40 TRY (owner: "the beta was actually the one we were using already so I changed it over to the main
+  version" - Steam's default IS the "GL BETA" program, the PC's; the Deck's beta branch is the DirectX 11 one. "This
+  time something loaded, but the graphics were corrupted, basically everything was compressed into a cube in the
+  middle of the room... The stars rendered though"). vrexhibit.log: ALL OF IT WORKS UNDER WINE - the launcher's VR
+  Mode pressed, "the game's own openvr_api.dll found the museum as its runtime", Wine 11.0, our three DLLs loaded,
+  ~60 pictures a second (drawing 7 ms, read back 9-11 ms). The picture's fault: Minotaur Arcade's GL fix (src/gridrunner/
+  ma/opengl32/glfix.cpp) rewrote the two tilemap vertex shaders only on NVIDIA's wording ("'bias' argument"); Mesa
+  says it its own way, so on the Deck they failed - the tiles placed by them fell into one spot. Now (THIS REPO'S
+  CHANGE - TO PORT BACK to the Gridrunner Collection, C:\Gridrunner src/ma): any failed VERTEX shader with a
+  three-argument texture() is rewritten too (undone if it still fails); each failure's log said; MA_GLFIX_LOG (set by
+  steam_games.gd env) puts its log in the exhibit's folder: userdata\museum\room7_goatup\glfix.log. Here: shaders
+  21 and 22 "fixed", Goat Up 111 new of 111.
+  GOAT UP AT FULL SPEED AT 60 (owner, the Deck's next walk: "It ran well but too slow like many of our other VR
+  games"; then "can we cap the VR games at 60 on the deck? ... We need fullspeed gameplay as the most important
+  factor, otherwise it's not worth supporting at all"). The engine (Goat Up, Gridrunner 2018, Polybius, Moose Life)
+  adds a FIXED step a frame (WinMain 0x14009b500's loop; its own limiter at 120): its true speed only at 120 frames a
+  second, so a plain cap at 60 = half speed. On the Deck it made 60 because each frame waited for its picture's read
+  (9-11 ms) and the send. Now THIN (src/vrexhibit/openvr_api.cpp): when the museum's TICK rate is under 90 (the Deck
+  at 60) only the first frame after each tick is read and sent - the others drawn, not read - and that read goes into
+  a pixel buffer (no wait), taken at the next frame's Submit. vr_game.gd: on the Deck the stand-in's games' eye 960
+  wide (--x=vrsmall elsewhere). The frame's-parts line now ends "the game's frames: N a second ... M not read".
+  Here (--x=deck,maxfps60,goat,goatsig): the game 120.0 frames a second, 299 of 600 not read, the museum 60 new of
+  60 at 960 x 600 (137 MB/s, was 484); its intro's change a second 20174 against 20384 at a museum of 120 - the same
+  speed. The Deck's GPU decides if it holds 120 there: the log says.
+  THIN ON THE DECK (the Deck's 18:43 walk, owner: Goat Up and Gridrunner 2018 "still very slow, it's like playing on
+  the moon"; the logs came by themselves - sync_nudge works, "syncthing: scan asked - its answer 200"). vrexhibit.log:
+  the read 0.3 ms now, but the game's frames 58.4 a second - its hidden window's swap still waited for the Deck's
+  60 Hz screen (GLFW's DwmFlush, the swap; "the rest" 6-8 ms, the GL calls after it held up); MinotaurArcade 25 % of
+  a core, the GPU 74-80 % busy. (The engine's own limit at 120 was never its own: it was the 120 Hz monitor's
+  DwmFlush - with the waits gone here it ran at the clock's 144.) Now, THIN only (src/vrexhibit/openvr_api.cpp): the
+  game's window SwapBuffers is ours (VrSwapHook: a glFlush, never shown), DwmFlush patched to answer at once
+  (NoWindowWaits), the own clock at 120 not 144 (PaceOwnClock); and if the game still makes under 110 a second for 2 s
+  (after its first 5) the frames not read are not drawn (GL_RASTERIZER_DISCARD from WaitGetPoses to the next; the
+  first frame after each tick drawn and read). Its log says each: "THIN: DwmFlush answers at once", "no longer
+  swapped", "the frames not read are not drawn". --x=vrdiscard (BLC_VR_DISCARD=1): that from the start. Here
+  (--x=deck,maxfps60,goat,goatsig): the game 120.0 a second, 60 new of 60; its intro's change a second 20062 (20384
+  at a museum of 120), with vrdiscard 19994; in play (goatpics,goatsave) the pictures whole with and without.
+  Not known: whether the Deck's GPU and processor hold 120 - its log's "the game's frames".
+  THE DECK'S 19:10 WALK (owner: "pretty good although there were some odd behaviours"): both at 120.0 a second -
+  Goat Up fell to 106.8 at first and its frames not read stopped being drawn; Gridrunner 2018 held 120 drawing them
+  all (owner: "perhaps a little fast now" - 120.0 is what it makes on this PC too). Odd: (1) Goat Up paused with its
+  own Y, the stick zoomed (the game's pause), then played from the ramp its picture "flattened into a small plane
+  floating in front of the pillar" - likely the zoom: the picture no longer drawn from the head the museum puts it
+  back from (reprojection) - FOR THE OWNER. (2) Gridrunner 2018 "flashes where the screen would go flat and small,
+  sometimes upside down ... less than a second but increased over time" - not seen here (--x=holo1,holofire,deck,
+  maxfps60,vrjump: 4200 pictures, none). THE FLASH WATCH in the stand-in (every picture sent, 32 x 18 greys against
+  its neighbours; a flash logged "FLASH n" with the three heads, its picture kept as flash_<n>.bmp beside
+  vrexhibit.log) for the Deck to say. --x=vrjump: the museum's own check, pictures saved (vrjump_<n>_a/b/c.png).
+  Also: the head a frame is drawn for and the one sent back with its picture now taken at once (WaitGetPoses - they
+  could differ by one museum head); vr_game.gd no longer says "never linked" of a game that linked and closed.
+  THE DECK'S 19:43 WALK (owner: Gridrunner 2018 "the screen shrinks down to the lower left side every now and then
+  ... very disorienting"): the FLASH watch saw none in 6 minutes of pictures sent (the game's pictures whole, all
+  960 x 600; the museum 60 fps steady) - so the museum's drawing: vr_game.gd SHADER (the holodeck's games, TxK too)
+  took the picture by SCREEN_UV, which on some frames there seems measured against another, smaller view drawn
+  that frame (the holodeck's portals, the CRT looks: subviewports) - the picture shrunk toward a corner. Now its place
+  on the screen comes from the camera itself (PROJECTION_MATRIX * MODELVIEW_MATRIX in vertex(), divided in
+  fragment()). Here: the same picture as before (logs\holouv_before / after). FOR THE OWNER: gone on the Deck?
+  THE DECK'S 20:13 WALK (owner: "still getting the pop down into the smaller screen randomly"): not the museum's
+  SCREEN_UV then. The FLASH watch only knew one-picture flashes - this lasts a moment. GL draws from the lower left: a
+  viewport smaller than the eye would shrink the picture there - and it began with the run whose window was no
+  longer swapped (THIN ON THE DECK). The stand-in now logs each change of the game's viewport at Submit, with its
+  window's size (here always 300 x 480, its window's - never changing), and every big change between pictures
+  ("CHANGE n": the light by quarter, the head; the picture kept half size as change_<nn>.bmp, 40 in turn).
+  THE DECK'S 20:22 WALK (owner: "seems to always happen on a death or the end of the level, and then with other
+  triggers"): CHANGE 4 (light 0 0 487 48) - change_04.bmp: THE GAME'S OWN PICTURE, its whole scene drawn small in
+  its lower left (the ones before and after it whole). Not the museum. The viewport at Submit never changed (300 x 480,
+  its window's). Never seen here, unswapped too; on the Deck it began with the unswapped window. THE SWAP TEST
+  (openvr_api.cpp VrSwapHook): under Wine the window swapped in alternate minutes from the link (minute 0 swapped, 1
+  not ...), each switch logged; CHANGE lines tagged [the window swapped / not swapped] and SHRUNK (the light in the
+  bottom left alone); the frame's-parts line too - its frames a second each way. One walk to say which.
+  THE DECK'S 20:32 WALK (owner: "the first level ran at half speed and then the following levels ran fullspeed, both
+  with the visual bug still"): the half speed was the swap test's swapped minute (58 a second; not swapped 120.0) -
+  the swap is not the cause; the test taken out, the window never swapped while THIN. THE CAUSE: glfix.log, at every
+  start on the Deck, "shader 28 (vertex) failed: 0:119(2): could not implicitly convert vec4 to float" =
+  Instancing2.vert's "dist-=horizon;" (float less vec4; the line above says horizon.x). NVIDIA takes the .x, Mesa
+  refuses, so that program never exists there. (The likely way to the shrink: glUseProgram of it fails and the program
+  before stays on.) glfix.cpp now makes it horizon.x. PROVED HERE: MA_GLFIX_MESA=1 (tests: that shader made to fail)
+  - the same small picture in the lower left, 28 times in 6500 pictures; =2 (made to fail, then mended) - none
+  (--x=nointro,warp23,holo1,holofire,deck,maxfps60, the variable in the museum's environment). The watch had missed
+  this walk's shrinks (a dim scene's is a small change): it now logs every picture that goes SHRUNK.
+  Owner, the next Deck walk: "the shrink is gone". The FLASH / CHANGE watch and the viewport log then taken out.
+  001.larch read: XOR with its 512-byte pattern (THE .LARCH, above); the shaders lie in it as text.
   THE SECOND ROOM'S FLOOR (owner 2026-12-21: "grainier and less detailed"): the packed textures. A normal map is
   BC5 there - red and green alone - and old_stone.gdshader read its blue as it was: now made from the other two, as
   Godot's own materials do. Roughness, AO and height (one channel each) were DXT1, its 4-colour blocks the grain:

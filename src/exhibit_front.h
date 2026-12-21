@@ -152,8 +152,12 @@ static void Look(HWND fg) {
   char who[192], exe[64];
   ExeOf(fg, exe, sizeof exe);
   if (Ours(fg) || (Starting() && IsSteam(exe))) {
-    // (under Wine the hand-back moves Wine's front, not gamescope's screen: ours is hidden too - UNDER WINE above)
-    const bool hide = g_wine && Ours(fg) && TopLevel(fg) && IsWindowVisible(fg);
+    // (under Wine the hand-back moves Wine's front, not gamescope's screen: ours is hidden too - UNDER WINE above.
+    // Never a dialog (#32770): Minotaur Arcade's launcher is one, and its skipper presses it only while it is visible -
+    // hidden, the Deck's Goat Up waited behind the museum for a press that never came, owner 2026-12-21 "didn't load")
+    wchar_t cls[16] = {};
+    GetClassNameW(fg, cls, 16);
+    const bool hide = g_wine && Ours(fg) && TopLevel(fg) && IsWindowVisible(fg) && wcscmp(cls, L"#32770") != 0;
     RECT r = {};
     if (hide) {
       GetWindowRect(fg, &r);

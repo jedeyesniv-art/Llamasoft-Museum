@@ -10,6 +10,22 @@ programs on their saves, each linked as an exhibit. Everything below is committe
 a possible visual overhaul - most rooms are still block-outs). The write-ups: docs/museum/MUSEUM.md, BY PLACE (its
 section numbers below): each place's Now, then its history.
 
+### RESUME HERE (2026-12-21, evening - the Steam Deck work; branch museum-overhaul, all committed, nothing pushed;
+### the play folder has the newest build)
+The last commit: Goat Up / Gridrunner 2018 on the Deck (Wine DLL overrides,
+have.gd DECK_STEAM, vrclient fallback, the launcher dialog no longer hidden, an unlinked copy ended, the OpenGL-beta
+check), the GL fix's Mesa trigger (glfix.cpp - TO PORT BACK to C:\Gridrunner src/ma), sync_nudge.gd (the Deck's logs
+come by themselves now), the stand-in's THIN + THIN ON THE DECK (full speed at the museum's 60: both games 120 a
+second on the Deck), vr_game.gd's SHADER from the camera (not SCREEN_UV), the head taken once per frame.
+GRIDRUNNER'S PICTURE SHRINKING INTO THE LOWER LEFT: FIXED (owner, on the Deck: "the shrink is gone"). Instancing2.vert
+(in 001.larch) takes a vec4 from a float; Mesa refuses it, NVIDIA doesn't. glfix.cpp mends it (TO PORT BACK with the
+rest). Made to fail here (MA_GLFIX_MESA=1) the PC shrinks the same: 28 times in 6500 pictures, mended 0 (MUSEUM.md THE
+DECK'S 20:32 WALK). The swap test and the flash watch
+(its logs, its pictures) are out.
+Also open: Goat Up flattened after the owner zoomed in its own pause (the stick, Y paused) - keep the stick from it
+while paused? (owner's call); Gridrunner "perhaps a little fast" (120.0, as on the PC); then the other Steam games
+on the Deck (have.gd DECK_STEAM: Polybius, Moose Life ...).
+
 ### WHERE WE ARE (2026-12-19, end of the session; branch museum-overhaul, all committed to deafbc0, nothing pushed)
 THE SECOND PASS, the arcade as the bar (owner: the arcade "feels genuinely real", the others must reach it), room
 by room in the order of the walk. Each was built from scripted pictures, shown to the owner, tuned, committed:
@@ -182,6 +198,13 @@ OWNER 2026-12-18 on stage 0: "that looks excellent indeed, we will keep that" - 
    not the screen's 90), T2K paced by it, TxK given its fixed 60-tick clock and the bridge's sleep skipped (MUSEUM.md
    THE DECK'S 15:05 WALK). Owner's 15:30 walk: T2K "much improved", all good; TxK "a lot of input lag" (half its
    pictures repeats) - its clocks now on the museum's ticks, its copy flushed (THE DECK'S 15:30 WALK) - FOR THE OWNER.
+   Goat Up on the Deck: runs under Wine, its picture right (the GL fix widened - TO PORT BACK to the Gridrunner
+   Collection, glfix.cpp); at the museum's 60 it keeps its 120 steps (THIN); the Deck's 18:43 walk: still 58 a second
+   (its hidden window waited for the screen) - now never swapped, DwmFlush at once, the clock at 120, the frames not
+   read not drawn if it falls short (THIN ON THE DECK) - FOR THE OWNER: full speed? (vrexhibit.log "the game's
+   frames"); 19:10: both at 120 - Goat Up flattened after a zoom in its own pause - FOR THE OWNER; 19:43: Gridrunner's
+   picture shrinking to a corner - the game draws it so (20:22: change_04.bmp, at deaths); a shader Mesa refuses, fixed (owner: "gone"); then the other Steam games the
+   same way (have.gd DECK_STEAM). The logs' scan request works (18:43).
    Next if needed: the bedroom's sky live at the stairs' foot, the pictures loaded outside look.gd (~100 MB).
    To come back to: the other retro8 exhibits (the 3D Labyrinth ...), the hall's
    draw calls, the native T2K's stuttering intro on the Deck, a Deck run's museum_perf.log to judge each by.

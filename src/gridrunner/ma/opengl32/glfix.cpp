@@ -64,6 +64,7 @@ using CompileShaderFn = void(APIENTRY*)(GLuint);
 using GetShaderivFn = void(APIENTRY*)(GLuint, GLenum, GLint*);
 using GetShaderInfoLogFn = void(APIENTRY*)(GLuint, GLsizei, GLsizei*, GLchar*);
 constexpr GLenum kCompileStatus = 0x8B81;
+constexpr GLenum kShaderType = 0x8B4F, kVertexShader = 0x8B31;
 
 static WglGetProcAddressFn real_wglGetProcAddress = nullptr;
 static ShaderSourceFn real_ShaderSource = nullptr;
@@ -77,6 +78,20 @@ static void APIENTRY ShaderSourceHook(GLuint shader, GLsizei count, const GLchar
   std::string text;
   for (GLsizei i = 0; i < count; ++i)
     text += lengths && lengths[i] >= 0 ? std::string(strings[i], lengths[i]) : std::string(strings[i]);
+  // (tests, on a PC: MA_GLFIX_MESA=1 = Instancing2.vert refused as Mesa refuses it; 2 = refused, then fixed)
+  static const int mesa = [] {
+    char v[8] = {};
+    return GetEnvironmentVariableA("MA_GLFIX_MESA", v, sizeof v) ? atoi(v) : 0;
+  }();
+  const size_t at = mesa ? text.find("dist-=horizon;") : std::string::npos;
+  if (at != std::string::npos) {
+    text.insert(at, "float mesa_refuses = vec4(0) + mat3(1); ");
+    const char* broken = text.c_str();
+    g_sources[shader] = text;
+    real_ShaderSource(shader, 1, &broken, nullptr);
+    Log("shader %u: made to fail as on Mesa (MA_GLFIX_MESA=%d)", shader, mesa);
+    return;
+  }
   g_sources[shader] = std::move(text);
   real_ShaderSource(shader, count, strings, lengths);
 }
@@ -91,19 +106,45 @@ static void APIENTRY CompileShaderHook(GLuint shader) {
     return;
   char info[1024] = {};
   real_GetShaderInfoLog(shader, sizeof info, nullptr, info);
-  if (!strstr(info, "'bias' argument"))
-    return;  // some other problem: leave it to the game
+  // THE MUSEUM ON THE STEAM DECK (2026-12-21; this repo's change - TO PORT BACK to the Gridrunner Collection): Mesa
+  // (the Deck's AMD driver) words the error its own way ("no matching function for call to `texture(...)'"), so the
+  // NVIDIA wording alone missed it there - the tilemap shaders failed and the game's tiles fell into one spot (owner:
+  // "everything was compressed into a cube in the middle"). Now also: a VERTEX shader that failed and has a
+  // three-argument texture() call. Its log is said first; a rewrite that still fails is undone (the game's own way).
   static const std::regex call(R"(\btexture\s*\(\s*([A-Za-z_]\w*)\s*,\s*([^,()]+?)\s*,\s*([^,()]+?)\s*\))");
-  const std::string fixed = std::regex_replace(g_sources[shader], call, "textureLod($1, $2, float($3))");
+  GLint type = 0;
+  real_GetShaderiv(shader, kShaderType, &type);
+  const std::string& source = g_sources[shader];
+  const bool nvidia = strstr(info, "'bias' argument") != nullptr;
+  const bool vertex_bias = type == kVertexShader && std::regex_search(source, call);
+  // ... and Instancing2.vert's "dist-=horizon;" - a float less a vec4: NVIDIA takes its .x (the line above it says
+  // horizon.x), Mesa refuses it. The program never linked there; each time the game chose it the one before stayed on.
+  static const std::regex horizon(R"((float mesa_refuses[^;]*;\s*)?\bdist\s*-=\s*horizon\s*;)");
+  static const bool leave = [] {
+    char v[8] = {};
+    return GetEnvironmentVariableA("MA_GLFIX_MESA", v, sizeof v) && v[0] == '1';
+  }();
+  const bool vec4_float = !leave && type == kVertexShader && std::regex_search(source, horizon);
+  Log("shader %u (%s) failed: %.300s", shader, type == kVertexShader ? "vertex" : "other", info);
+  if (!nvidia && !vertex_bias && !vec4_float)
+    return;  // some other problem: leave it to the game
+  std::string fixed = std::regex_replace(source, call, "textureLod($1, $2, float($3))");
+  if (vec4_float)
+    fixed = std::regex_replace(fixed, horizon, "dist-=horizon.x;");
   const char* text = fixed.c_str();
   real_ShaderSource(shader, 1, &text, nullptr);
   real_CompileShader(shader);
   real_GetShaderiv(shader, kCompileStatus, &ok);
   info[0] = 0;
-  if (!ok)
+  if (!ok) {
     real_GetShaderInfoLog(shader, sizeof info, nullptr, info);
-  Log("shader %u: texture() with a bias in a vertex shader -> textureLod(): %s %s", shader,
-      ok ? "fixed" : "still fails:", info);
+    const char* was = source.c_str();   // (undone: the game's own source back, its own failure)
+    real_ShaderSource(shader, 1, &was, nullptr);
+    real_CompileShader(shader);
+  }
+  Log("shader %u: %s: %s %s", shader,
+      vec4_float ? "a float less a vec4 -> its .x" : "texture() with a bias in a vertex shader -> textureLod()",
+      ok ? "fixed" : "still fails (left as it was):", info);
 }
 
 // ---- 60 frames a second at any refresh rate -----------------------------------------------------------------
@@ -312,8 +353,12 @@ BOOL WINAPI DllMain(HINSTANCE, DWORD reason, LPVOID) {
     real_glFinish = real ? (GlFinishFn)GetProcAddress(real, "glFinish") : nullptr;
 
     wchar_t log_path[MAX_PATH];
-    GetTempPathW(MAX_PATH, log_path);
-    wcscat_s(log_path, L"MinotaurArcadeGLFix.log");
+    // (THE MUSEUM, 2026-12-21 - this repo's change, to port back: MA_GLFIX_LOG = where the museum wants it - on the
+    // Steam Deck %TEMP% is inside the museum's Proton prefix, out of reach)
+    if (GetEnvironmentVariableW(L"MA_GLFIX_LOG", log_path, MAX_PATH) == 0 || log_path[0] == 0) {
+      GetTempPathW(MAX_PATH, log_path);
+      wcscat_s(log_path, L"MinotaurArcadeGLFix.log");
+    }
     g_log = _wfopen(log_path, L"a");
     Log("Minotaur Arcade GL fix loaded");
     dualsense_glfw::Patch();   // (before the game's glfwInit reads the pad list)

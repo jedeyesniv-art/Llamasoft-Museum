@@ -933,7 +933,7 @@ func _bought(id: String) -> bool:
 
 func _buy(id: String, title: String) -> void:
 	var tile: String = TILES[id]
-	if main.have.steam(tile) != "" and main.have.deck:
+	if main.have.steam(tile) != "" and main.have.deck_closed([tile]):
 		_say("%s: not on the Steam Deck yet - play it from Steam" % title)
 	elif main.have.steam(tile) != "":
 		main.have.open_steam(tile)
