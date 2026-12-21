@@ -3235,6 +3235,16 @@ Explorer pop up over the museum")
     the submit in the museum (txkpc_helper.cpp BridgeSleep; its WaitForSingleObject timed). The helper's log has a
     "museum: pace" line every 5 s (the game, its submit, the picture, the wait for the museum, ticks missed). Here
     at 60: 60 new pictures a second of 60 (29-32 before - half were repeats), submit 0 ms; at 120: 117-120.
+  THE DECK'S 15:30 WALK (owner: "T2K feels much improved and performance feels good throughout. TxK PC feels strange,
+  like there's a lot of input lag"). TxK's pace line: 60 frames a second, the game 1.9 ms, its picture 14.5 ms (0.8
+  here), the wait 0.2; the museum: only 30-41 NEW pictures of 60 - frames with no game step, then two. Not seen here
+  (--x=jitterN: uneven museum frames; TXKPC_TEST_SEND_MS=14: the Deck's picture step - both 60 new of 60). Now:
+  - THE GAME'S CLOCK ON THE MUSEUM'S TICKS (txkpc_helper.cpp vclock): the exe's QueryPerformanceCounter /
+    GetTickCount / timeGetTime imports move one tick (1 / the museum's rate) at each tick, steered a tenth of the way
+    to the real clock each time; still within a frame for 50 ms, then on with the real clock; a gap over 250 ms taken
+    up. Its fixed 60-tick clock then steps exactly once a frame at 60 (twice at 30). TXKPC_REAL_CLOCK=1: the real ones.
+  - The picture's copy Flush()ed at once (in VR the game never presents: under DXVK the frame and the copy waited
+    for the next Map). Here: picture 0.8 -> 0.6 ms; at --x=maxfps45 45 new of 45.
   THE SECOND ROOM'S FLOOR (owner 2026-12-21: "grainier and less detailed"): the packed textures. A normal map is
   BC5 there - red and green alone - and old_stone.gdshader read its blue as it was: now made from the other two, as
   Godot's own materials do. Roughness, AO and height (one channel each) were DXT1, its 4-colour blocks the grain:

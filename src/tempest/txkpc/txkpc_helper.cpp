@@ -3015,6 +3015,9 @@ void MuseumSend(const VrEyeTexture* eyes) {
   if (stages[0] && stages[1]) {
     const D3D11_BOX box{UINT(eyes[0].vx), UINT(eyes[0].vy), 0, UINT(eyes[0].vx + w), UINT(eyes[0].vy + h), 1};
     ctx->CopySubresourceRegion(stages[turn], 0, 0, 0, 0, src, 0, &box);
+    // (sent to the GPU now: in VR the game never presents, so under DXVK - the Steam Deck - its frame and this copy
+    // waited for the next Map to be submitted, and that Map waited for all of it: 14.5 ms a frame, 2026-12-21)
+    ctx->Flush();
     filled[turn] = true;
     turn ^= 1;
     ID3D11Texture2D* stage = stages[turn];   // (the frame before's)
@@ -3041,6 +3044,66 @@ void MuseumSend(const VrEyeTexture* eyes) {
   dev->Release();
 }
 
+// THE GAME'S CLOCK, THE MUSEUM'S TICKS (owner 2026-12-21, the Steam Deck: "TxK PC feels strange, like there's a lot
+// of input lag" - 60 frames a second, but only 30-41 new pictures: frames with no game step, then two). In the museum
+// the game's clocks (QueryPerformanceCounter, timeGetTime, GetTickCount - the exe's own imports) move exactly one
+// museum tick (1 / its rate) at each tick, so its fixed 60-tick clock steps once a frame at 60, twice at 30. Within a
+// frame they stand still - for 50 ms; past that (a load, a stall) they run on with the real clock, 50 ms behind, and a
+// gap of over 250 ms is taken up at once (nothing waits for time that never comes). TXKPC_REAL_CLOCK=1: the real ones.
+namespace vclock {
+BOOL(WINAPI* real_qpc)(LARGE_INTEGER*) = nullptr;
+DWORD(WINAPI* real_tgt)() = nullptr;
+DWORD(WINAPI* real_gtc)() = nullptr;
+LONGLONG freq = 0, v = 0, real_at_tick = 0;   // (QPC units: the virtual time at the last tick, the real time then)
+DWORD base_tgt = 0, base_gtc = 0;   // (the real ones' offsets at the switch: no jump)
+volatile bool on = false;
+DWORD Ms();
+LONGLONG Real() {
+  LARGE_INTEGER x;
+  real_qpc ? real_qpc(&x) : QueryPerformanceCounter(&x);
+  return x.QuadPart;
+}
+LONGLONG Now() {
+  const LONGLONG r = Real();
+  if (!on) return r;
+  const LONGLONG in = r - real_at_tick, hold = freq / 20;   // (50 ms)
+  return v + (in > hold ? in - hold : 0);
+}
+void Tick(double hz) {
+  const LONGLONG r = Real();
+  if (!freq) {
+    LARGE_INTEGER f;
+    QueryPerformanceFrequency(&f);
+    freq = f.QuadPart;
+  }
+  if (!on) {
+    v = r, real_at_tick = r;
+    const DWORD ms = DWORD(r * 1000 / freq);
+    base_tgt = (real_tgt ? real_tgt() : 0) - ms;
+    base_gtc = (real_gtc ? real_gtc() : GetTickCount()) - ms;
+    on = true;
+    return;
+  }
+  // a tick's step, steered a tenth of the way to the real clock each time (the museum a little under its rate - 57
+  // a second against 60 - or over: the game's time keeps to the real one, smoothly, never backwards)
+  const double step = double(freq) / (hz > 1 ? hz : 60.0);
+  const LONGLONG at = Now();
+  const double err = double(r - (at + LONGLONG(step)));
+  LONGLONG next = at + LONGLONG(step + std::clamp(err * 0.1, -step * 0.5, step * 0.5));
+  if (r - next > freq / 4) next = r - LONGLONG(step);   // (far behind - a stall: taken up at once)
+  v = std::max(next, at);
+  real_at_tick = r;
+}
+BOOL WINAPI Qpc(LARGE_INTEGER* out) {
+  if (!out) return FALSE;
+  out->QuadPart = Now();
+  return TRUE;
+}
+DWORD Ms() { return DWORD(Now() * 1000 / (freq ? freq : 1)); }
+DWORD WINAPI Tgt() { return on ? Ms() + base_tgt : real_tgt(); }
+DWORD WINAPI Gtc() { return on ? Ms() + base_gtc : real_gtc(); }
+}  // namespace vclock
+
 // THE PACE (owner 2026-12-21, the Steam Deck: "TxK PC VR is running but gameplay is very slow while the deck reports
 // 60" - 30 pictures a second; its game moves a step a frame): where each frame's time goes, in the log every 5 s -
 // the game's own work (tick to TxkSubmit), its submit, the picture's send, the wait for the museum's next tick, and
@@ -3061,6 +3124,14 @@ void MuseumFrame(const VrEyeTexture* eyes) {
   if (!g_pace.freq.QuadPart) QueryPerformanceFrequency(&g_pace.freq), g_pace.t0 = a, g_pace.last_tick = a;
   MuseumKeepAway();
   if (eyes) MuseumSend(eyes);
+  // (TXKPC_TEST_SEND_MS=N, tests: the picture's step that long - the Steam Deck's 14.5 ms)
+  if (static const int test_ms = std::getenv("TXKPC_TEST_SEND_MS") ? std::atoi(std::getenv("TXKPC_TEST_SEND_MS")) : 0; test_ms > 0) {
+    LARGE_INTEGER x, f;
+    QueryPerformanceFrequency(&f);
+    QueryPerformanceCounter(&x);
+    const LONGLONG until = x.QuadPart + f.QuadPart * test_ms / 1000;
+    do QueryPerformanceCounter(&x); while (x.QuadPart < until);
+  }
   QueryPerformanceCounter(&b);
   exhibit::Tick t;
   int missed = 0;
@@ -3085,6 +3156,7 @@ void MuseumFrame(const VrEyeTexture* eyes) {
     p = Pace{};
     p.freq = f, p.t0 = c, p.last_tick = c;
   }
+  if (vclock::real_qpc) vclock::Tick(double(t.hz));
   g_museum_tick = t;
   g_museum_gain = t.volume / 255.0f;
 }
@@ -3130,6 +3202,13 @@ void MuseumInstall() {
       VirtualProtect(sl, sizeof(void*), old, &old);
     }
     Log("museum: the bridge's Sleep %s, its WaitForSingleObject %s\n", slot ? "hooked" : "NOT found", wslot ? "hooked" : "NOT found");
+  }
+  if (!std::getenv("TXKPC_REAL_CLOCK")) {
+    const bool q = HookImport("KERNEL32.dll", "QueryPerformanceCounter", reinterpret_cast<void*>(&vclock::Qpc), reinterpret_cast<void**>(&vclock::real_qpc));
+    const bool g = HookImport("KERNEL32.dll", "GetTickCount", reinterpret_cast<void*>(&vclock::Gtc), reinterpret_cast<void**>(&vclock::real_gtc));
+    const bool w = HookImport("WINMM.dll", "timeGetTime", reinterpret_cast<void*>(&vclock::Tgt), reinterpret_cast<void**>(&vclock::real_tgt));
+    Log("museum: the game's clocks on the museum's ticks - QueryPerformanceCounter %s, GetTickCount %s, timeGetTime %s\n",
+        q ? "yes" : "NOT found", g ? "yes" : "NOT found", w ? "yes" : "NOT found");
   }
   exhibit_front::Install([](const char* s) { Log("museum: %s\n", s); });
   int w = 0, h = 0;

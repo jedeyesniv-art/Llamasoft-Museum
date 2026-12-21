@@ -3656,6 +3656,8 @@ func _process(delta: float) -> void:
 	for x in tries:   # (tests: --x=maxfps60 - the museum held to that many frames a second, as a slower machine; hz90 - it says
 		# its screen is 90 Hz, the Steam Deck's)
 		if (x as String).begins_with("maxfps") and frame_count == 20: Engine.max_fps = int((x as String).substr(6))
+		# (jitterN: each frame up to N ms late at random - the Steam Deck's uneven frames, as a test)
+		if (x as String).begins_with("jitter") and frame_count > 20: OS.delay_usec(randi() % (int((x as String).substr(6)) * 1000 + 1))
 	if tries.has("hallaudit") and frame_count >= 300 and frame_count % 240 == 60: _audit()
 	if tries.has("hallaudit") and frame_count >= 300 and frame_count % 240 in [61, 62]:   # (what moved between frames:
 		# the lamps' shadows are redrawn whenever a thing in their reach moves)

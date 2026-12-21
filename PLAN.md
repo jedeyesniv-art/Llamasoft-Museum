@@ -180,7 +180,8 @@ OWNER 2026-12-18 on stage 0: "that looks excellent indeed, we will keep that" - 
    (Wine forked the whole museum for each; MUSEUM.md THE STARTER) - owner's 15:05 walk: no slow frame at any start.
    T2K native slow with broken sound, TxK PC VR slow (both ~30 a second): the games told the museum's real rate (60,
    not the screen's 90), T2K paced by it, TxK given its fixed 60-tick clock and the bridge's sleep skipped (MUSEUM.md
-   THE DECK'S 15:05 WALK) - FOR THE OWNER on the Deck.
+   THE DECK'S 15:05 WALK). Owner's 15:30 walk: T2K "much improved", all good; TxK "a lot of input lag" (half its
+   pictures repeats) - its clocks now on the museum's ticks, its copy flushed (THE DECK'S 15:30 WALK) - FOR THE OWNER.
    Next if needed: the bedroom's sky live at the stairs' foot, the pictures loaded outside look.gd (~100 MB).
    To come back to: the other retro8 exhibits (the 3D Labyrinth ...), the hall's
    draw calls, the native T2K's stuttering intro on the Deck, a Deck run's museum_perf.log to judge each by.
