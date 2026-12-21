@@ -3068,6 +3068,17 @@ Explorer pop up over the museum")
   the Zone ~7 ms on the Deck (1.0 here) - every room's update runs every frame wherever the visitor is (room8 0.19,
   room5 0.15, room6 0.10 ms here ...); the bedroom's sky (atari_st_sky 1280 x 868, ~200 MB/s) live at the stairs' foot.
   OWNER ON THE DECK (2026-12-21): "significantly better, 80-90 fps in the zone now and T3k playing well".
+  ROOMS ONLY WHERE NEEDED (2026-12-21, owner: "make every room's update only run when nearby"): main.gd _room_due -
+  a room's update runs while the visitor is in one of its parts (ROOM_PARTS: its own and those it is walked or seen
+  into from - room2 the hall (the bend) / room2 / the bedroom; room3 room2 / the bedroom / the Zone (its sky from the
+  stairs); room4 the bedroom / the Zone / the tunnel; room5 the Zone / the tunnel / the void; room6 the tunnel / the
+  void / the far shore; room7 the void / the far shore / the holodeck; room8 the hall (its door) / the far shore /
+  the holodeck), then 8 s more and on while any game it made is awake (its own putting away, as before), then not at
+  all; every room for the first 120 frames (setting up, room8's warming). A stopped room's prompt is cleared. Here
+  (the Deck's settings): our scripts in the hall 0.9 -> 0.6 ms, the arcade 0.7 -> 0.5; the Zone ~0.9 as before (its
+  own room most of it). Walked out and in by warps (--x=warpN@F: a warp at frame F): out of the Zone its VLM asleep,
+  then rooms 3-5 stopped; out of the void Neon asleep, then rooms 5-7; into the Zone its VLM up at once.
+  Tests: --x=allrooms (every room every frame, as before); mainprof prints the rooms updated.
   BATALYX'S BOX ON IT TOO (2026-12-20): room2.gd bx.use_raw_look(); a face's kept picture is a GPU copy (_keep:
   a SubViewport per face, drawn once). Its native view draws 4 x the C64's pixels (its glides in quarter pixels), so
   its own picture was 4 MB - more than the finished one: the museum 62 -> 75 % of a core. c64lite::SetFineCap (retro8

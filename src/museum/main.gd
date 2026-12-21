@@ -1540,28 +1540,42 @@ func _build_screens(ud: String) -> void:
 	screens.append(vault)
 	room2 = Room2.new()
 	add_child(room2)
+	var room2_n0 := Exhibit.everyone.size()
 	room2.setup(self, VAULT_X, VAULT_R, -HALL_L / 2 - VAULT_L, ud, loops, SCREEN_PORT + 20)
+	_room_owns("room2", room2_n0)   # (its games: ROOMS ONLY WHERE NEEDED)
 	for x in tries:
 		if x == "pano" or x == "leave" or x.begins_with("face"): room2.auto = x
 	room3 = Room3.new()
 	add_child(room3)
+	var room3_n0 := Exhibit.everyone.size()
 	room3.setup(self, room2, ud, SCREEN_PORT + 40)
+	_room_owns("room3", room3_n0)   # (its games: ROOMS ONLY WHERE NEEDED)
 	Paths.small_films = MuseumMenu.on_deck(tries) or tries.has("smallfilms")   # (paths.gd THE SMALL FILMS)
 	room4 = Room4.new()
 	add_child(room4)
+	var room4_n0 := Exhibit.everyone.size()
 	room4.setup(self, room3, ud, SCREEN_PORT + 45)   # (and + 46: the VLM; + 47, 48: the cartridges)
+	_room_owns("room4", room4_n0)   # (its games: ROOMS ONLY WHERE NEEDED)
 	room5 = Room5.new()
 	add_child(room5)
+	var room5_n0 := Exhibit.everyone.size()
 	room5.setup(self, room4, ud, SCREEN_PORT + 50)   # (the tunnel's VLM2)
+	_room_owns("room5", room5_n0)   # (its games: ROOMS ONLY WHERE NEEDED)
 	room6 = Room6.new()
 	add_child(room6)
+	var room6_n0 := Exhibit.everyone.size()
 	room6.setup(self, room5, ud, SCREEN_PORT + 60)   # (Neon; + 61: Space Giraffe; + 62: Gridrunner Revolution)
+	_room_owns("room6", room6_n0)   # (its games: ROOMS ONLY WHERE NEEDED)
 	room7 = Room7.new()
 	add_child(room7)
+	var room7_n0 := Exhibit.everyone.size()
 	room7.setup(self, room6, ud, SCREEN_PORT + 62)   # (+ 63: Goat Up VR; + 62: Gridrunner Revolution, room6.gd's screen)
+	_room_owns("room7", room7_n0)   # (its games: ROOMS ONLY WHERE NEEDED)
 	room8 = Room8.new()
 	add_child(room8)
+	var room8_n0 := Exhibit.everyone.size()
 	room8.setup(self, room7, ud, SCREEN_PORT + 64)   # (the holodeck: Gridrunner 2018 VR; + 65: Minotaur Rescue VR)
+	_room_owns("room8", room8_n0)   # (its games: ROOMS ONLY WHERE NEEDED)
 	room4.not_up = func(p: Vector3) -> bool: return room7.owns(p) or room8.owns(p)   # (the Tower's ramp, the holodeck's level: not the plain)
 	# the three handhelds on their table on the void's landing (room6.gd table_at: 0 the Pocket PC, 1 the iPad, 2 the
 	# Vita), their tops away from the tunnel's door
@@ -2246,6 +2260,7 @@ func _mp_print() -> void:
 	for v in find_children("*", "VideoStreamPlayer", true, false):
 		if (v as VideoStreamPlayer).is_playing() and not (v as VideoStreamPlayer).paused: films.append("%s%s" % [(v as VideoStreamPlayer).stream.file.get_file() if v.stream != null else "?", "" if v.is_visible_in_tree() else " (hidden)"])
 	print("mainprof: %d films playing: %s" % [films.size(), ", ".join(films)])
+	print("mainprof: rooms updated: %s" % ", ".join(rooms_run))
 	var awake := PackedStringArray()
 	for w in Exhibit.everyone:
 		var e = (w as WeakRef).get_ref()
@@ -2256,8 +2271,62 @@ func _mp_print() -> void:
 	print("mainprof: at %.1f, %.1f, %.1f, zone %s - games awake: %s" % [player_pos.x, player_pos.y, player_pos.z, Zone.keys()[zone], ", ".join(awake)])
 
 
+# ROOMS ONLY WHERE NEEDED (owner 2026-12-21: "make every room's update only run when nearby" - each room's update ran
+# every frame wherever the visitor was: ~0.45 of the hall's 0.9 ms of scripts here, ~2 ms on the Steam Deck). A room's
+# update runs while the visitor is in one of its parts below (its own, and those it is seen or walked into from: the
+# corridor's door to the hall, the Tower from the holodeck, the bedroom's sky from the Zone's stairs); then
+# ROOM_GRACE seconds more, and on while any game it made is awake, so that it puts its own things away (its games
+# asleep, its sounds faded, itself hidden) as it always has; then not at all. Every room for the first ROOM_START
+# frames (each sets itself up: room8's warming frames, the out of order signs). A room stopped says nothing (its
+# prompt cleared). Tests: --x=allrooms - every room every frame, as before.
+const ROOM_GRACE := 8.0
+const ROOM_START := 120
+const ROOM_PARTS := {
+	"room2": [Zone.HALL, Zone.ROOM2, Zone.ST],        # (the Sheep corridor's bend and its mirror floor are the hall's)
+	"room3": [Zone.ROOM2, Zone.ST, Zone.TEMPEST],     # (its sky seen from the Zone's stairs)
+	"room4": [Zone.ST, Zone.TEMPEST, Zone.TUBE],
+	"room5": [Zone.TEMPEST, Zone.TUBE, Zone.NEON],
+	"room6": [Zone.TUBE, Zone.NEON, Zone.REV],
+	"room7": [Zone.NEON, Zone.REV, Zone.HOLO],        # (the Tower from the holodeck - room8.sees_tower)
+	"room8": [Zone.HALL, Zone.REV, Zone.HOLO],        # (its door to the hall; the ramp's top)
+}
+var _room_away := {}                 # room -> seconds since the visitor was in one of its parts
+var _room_games := {}                # room -> the exhibits it made (weak refs)
+var rooms_run := PackedStringArray() # (mainprof) the rooms updated this frame
+
+
+# The exhibits made since Exhibit.everyone had n0 are this room's.
+func _room_owns(key: String, n0: int) -> void:
+	if Exhibit.everyone.size() <= n0: return
+	var a: Array = _room_games.get(key, [])
+	a.append_array(Exhibit.everyone.slice(n0))
+	_room_games[key] = a
+
+
+# Whether the room's update runs this frame (ROOMS ONLY WHERE NEEDED).
+func _room_due(key: String, r: Node, delta: float) -> bool:
+	var due := true
+	var parts: Array = ROOM_PARTS[key]
+	if frame_count >= ROOM_START and not tries.has("allrooms") and not (zone in parts or zone_also in parts):
+		var away: float = float(_room_away.get(key, 0.0)) + delta
+		_room_away[key] = away
+		if away >= ROOM_GRACE:
+			due = false
+			for w in _room_games.get(key, []):
+				var e = (w as WeakRef).get_ref()
+				if e != null and not e.asleep:
+					due = true
+					break
+	else:
+		_room_away[key] = 0.0
+	if not due and "prompt" in r and str(r.get("prompt")) != "": r.set("prompt", "")
+	if due and _mp_on: rooms_run.append(key)
+	return due
+
+
 func _exchange(delta: float) -> void:
 	_mp_at("before")
+	rooms_run.clear()
 	lawn_game.poll()
 	_lawn_upkeep()
 	if frame_count == 900:   # (counted once they are all up)
@@ -2280,20 +2349,42 @@ func _exchange(delta: float) -> void:
 	_mp_at("lawn, stress")
 	_screens_exchange(delta, d, hz)
 	_mp_at("screens")
-	room2.update(delta, player_pos, yaw, pitch, _wall_pad(d), hz)
+	var pad := _wall_pad(d)
+	if _room_due("room2", room2, delta):
+		var n0 := Exhibit.everyone.size()
+		room2.update(delta, player_pos, yaw, pitch, pad, hz)
+		_room_owns("room2", n0)
 	_mp_at("room2")
-	room3.update(delta, player_pos, yaw, pitch, _wall_pad(d), hz)
+	if _room_due("room3", room3, delta):
+		var n0 := Exhibit.everyone.size()
+		room3.update(delta, player_pos, yaw, pitch, pad, hz)
+		_room_owns("room3", n0)
 	_mp_at("room3")
 	room4.fade = zone_k[Zone.TEMPEST]
-	room4.update(delta, player_pos, _wall_pad(d), hz, zone == Zone.TEMPEST or zone_k[Zone.TEMPEST] > 0.0, zone == Zone.TEMPEST)
+	if _room_due("room4", room4, delta):
+		var n0 := Exhibit.everyone.size()
+		room4.update(delta, player_pos, pad, hz, zone == Zone.TEMPEST or zone_k[Zone.TEMPEST] > 0.0, zone == Zone.TEMPEST)
+		_room_owns("room4", n0)
 	_mp_at("room4")
-	room5.update(delta, player_pos, _wall_pad(d), hz, zone, zone_k[Zone.TUBE])
+	if _room_due("room5", room5, delta):
+		var n0 := Exhibit.everyone.size()
+		room5.update(delta, player_pos, pad, hz, zone, zone_k[Zone.TUBE])
+		_room_owns("room5", n0)
 	_mp_at("room5")
-	room6.update(delta, player_pos, _wall_pad(d), hz, zone, zone_k[Zone.NEON])
+	if _room_due("room6", room6, delta):
+		var n0 := Exhibit.everyone.size()
+		room6.update(delta, player_pos, pad, hz, zone, zone_k[Zone.NEON])
+		_room_owns("room6", n0)
 	_mp_at("room6")
-	room7.update(delta, player_pos, _wall_pad(d), zone, zone_k[Zone.REV])
+	if _room_due("room7", room7, delta):
+		var n0 := Exhibit.everyone.size()
+		room7.update(delta, player_pos, pad, zone, zone_k[Zone.REV])
+		_room_owns("room7", n0)
 	_mp_at("room7")
-	room8.update(delta, player_pos, _wall_pad(d), zone, zone_k[Zone.HOLO])
+	if _room_due("room8", room8, delta):
+		var n0 := Exhibit.everyone.size()
+		room8.update(delta, player_pos, pad, zone, zone_k[Zone.HOLO])
+		_room_owns("room8", n0)
 	_mp_at("room8")
 	vita.update(delta, _wall_pad(d), hz)
 	pocketpc.update(delta, _wall_pad(d), hz)
@@ -3441,8 +3532,8 @@ func _process(delta: float) -> void:
 			var ks := kinds.keys()
 			ks.sort_custom(func(p1, p2): return kinds[p1] > kinds[p2])
 			for kk in ks: print("proclist: %5d %s" % [kinds[kk], kk])
-		if x.begins_with("warp") and frame_count == 30:
-			var place: Array = warp_places()[int(x.substr(4))]
+		if x.begins_with("warp") and frame_count == (int(x.get_slice("@", 1)) if x.contains("@") else 30):   # (warpN@F: at frame F)
+			var place: Array = warp_places()[int(x.substr(4).get_slice("@", 0))]
 			warp_to(place)
 			print("warp: %s - %s, may walk there: %s" % [place[0], Zone.keys()[zone], str(_allowed(player_pos))])
 		if x.begins_with("pitch") and frame_count >= 40:   # (tests: --x=pitchN - after a warp, the eyes N degrees up)
