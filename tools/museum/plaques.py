@@ -18,9 +18,16 @@ the Games folder ... or link to the Steam page ... "Give Jeff money, buy this ga
 museum art style"): SIGNS, each drawn as ooo_<name>.png - the band says OUT OF ORDER, then the games, then what to do.
 The museum stands them on their posts (out_of_order.gd); A at one opens the Steam page / the Game Files folder.
 
+THE ROOM BOARDS (owner 2026-12-22: "Each room we should have an information board ... roughly A3 size with our Museum
+colourway ... an md file where I can edit the text"): the same look on a landscape A3, their words read from
+docs/museum/BOARDS.md (its head says how one is written); drawn as board_<name>.png, hung by boards.gd. The text is
+set as large as fits; too long for the smallest size, it is said and not drawn. boards.bat runs it.
+
+python -I tools/museum/plaques.py --boards [name ...] [--out DIR]
 python -I tools/museum/plaques.py [name ...] [--out DIR]       (default: all, into Museum\\art\\plaques)
 """
 import os
+import re
 import sys
 
 from PIL import Image, ImageDraw, ImageFont
@@ -245,6 +252,156 @@ def plaque(p):
     return img
 
 
+BOARDS_MD = os.path.join(ROOT, "docs", "museum", "BOARDS.md")
+BW, BH = 2480, 1754            # a board: A3 across, 150 dots an inch
+BM = 130                       # its margin
+BSPLIT = 1440                  # the right column's left edge
+SIZES = range(58, 33, -1)      # the text's sizes tried, the largest first
+
+
+def read_boards():
+    """BOARDS.md: name -> {title, line, era: [paragraphs], room: [paragraphs], list: [(year, words)]}."""
+    with open(BOARDS_MD, encoding="utf-8-sig") as f:
+        text = re.sub(r"<!--.*?-->", "", f.read(), flags=re.S)
+    boards = {}
+    for part in re.split(r"^## +", text, flags=re.M)[1:]:
+        name, _, rest = part.partition("\n")
+        b = {"title": "", "line": "", "foot": "", "era": [], "room": [], "list": []}
+        into, para = None, []
+        for raw in rest.split("\n") + [""]:
+            s = raw.strip()
+            head = re.match(r"###\s+(.*)", s)
+            field = re.match(r"(Title|Line|Foot):\s*(.*)", s) if into is None else None
+            if (not s or head or s.startswith("- ")) and para:
+                b[into].append(" ".join(para))
+                para = []
+            if head:
+                into = {"the era": "era", "in this room": "room", "about": "era", "games": "room"}.get(head.group(1).strip().lower())
+                if into is None: sys.exit('BOARDS.md, %s: "### %s" is not one of the headings' % (name.strip(), head.group(1)))
+            elif field: b[field.group(1).lower()] = field.group(2)
+            elif s.startswith("- "):
+                year, bar, words = s[2:].partition("|")
+                b["list"].append((year.strip(), words.strip()) if bar else ("", s[2:].strip()))
+            elif s:
+                if into is None: sys.exit("BOARDS.md, %s: words before the first ### heading: %s" % (name.strip(), s))
+                para.append(s)
+        boards[name.strip()] = b
+    return boards
+
+
+CARDS = ("pocketpc", "ipad", "vita")   # the handhelds' (owner 2026-12-22: "give the handhelds our Museum colourway")
+CW, CH, CPX = 1240, 1960, 8           # 0.72 x 1.14 m
+
+
+def card(name, b):
+    """A handheld's card: the boards' look, upright: the words, the games under them, its foot line."""
+    img = Image.new("RGB", (CW, CH), PAPER)
+    cw, ch, m = CW // CPX, 32, 80
+    g = steam_art.Grid(cw, ch)
+    title = b["title"].upper()
+    odd = sorted(set(c for c in title if c not in steam_art.FONT))
+    if odd: sys.exit("BOARDS.md, %s: the title's letters have no %s" % (name, " ".join(odd)))
+    cells = steam_art.text_cells(title)
+    if len(cells[0]) > cw - 2 * (m // CPX) - len(steam_art.LLAMA[0]) - 4: sys.exit("BOARDS.md, %s: the title is too long for the band" % name)
+    g.put(cells, m // CPX, (ch - 7) // 2, 1)
+    g.put(steam_art.LLAMA, cw - m // CPX - len(steam_art.LLAMA[0]), (ch - len(steam_art.LLAMA)) // 2, 1)
+    img.paste(g.render(CPX).convert("RGB"), (0, 0))
+    d = ImageDraw.Draw(img)
+    top, width = ch * CPX + 60, CW - 2 * m
+    tracked(d, (m, top), typeset(b["line"]), font(36, 650), ORANGE, 3)
+    ff = font(36, 500)
+    last = wrap(b["foot"], ff, width) if b["foot"] else []
+    foot = CH - 70 - 52 * len(last)
+
+    def words(size, draw):
+        y, f = top + 100, font(size, 500)
+        for p in b["era"] + b["room"]:
+            for line in wrap(p, f, width):
+                if draw: d.text((m, y), line, font=f, fill=INK)
+                y += round(size * 1.48)
+            y += round(size * 0.74)
+        if b["list"]:
+            y += 14
+            if draw:
+                d.line([(m, y), (CW - m, y)], fill=RULE, width=3)
+                tracked(d, (m, y + 34), "GAMES" if len(b["list"]) > 1 else "GAME", font(30, 700), ORANGE, 5)
+            y += 100
+            at = round(size * 2.8)
+            for year, what in b["list"]:
+                if draw: d.text((m, y), year, font=font(size, 700), fill=ORANGE)
+                for line in wrap(what, f, width - at):
+                    if draw: d.text((m + at, y), line, font=f, fill=INK)
+                    y += round(size * 1.42)
+        return y
+
+    size = next((s for s in range(50, 33, -1) if words(s, False) <= foot - 40), 0)
+    if not size:
+        print("BOARDS.md, %s: too long, not drawn" % name)
+        return None
+    words(size, True)
+    for i, line in enumerate(last): d.text((m, foot + 52 * i), line, font=ff, fill=SOFT)
+    img.paste(steam_art.Grid.field(CW, 3 * CPX, CPX).convert("RGB"), (0, CH - 3 * CPX))
+    print("%s: text size %d (of 34 .. 50)" % (name, size))
+    return img
+
+
+def board(name, b):
+    img = Image.new("RGB", (BW, BH), PAPER)
+    cw, ch = -(-BW // PX), 44
+    g = steam_art.Grid(cw, ch)
+    title = b["title"].upper().replace("\u2019", "'")
+    odd = sorted(set(c for c in title if c not in steam_art.FONT))
+    if odd: sys.exit("BOARDS.md, %s: the title's letters have no %s" % (name, " ".join(odd)))
+    cells = steam_art.text_cells(title)
+    room = cw - 2 * (BM // PX) - len(steam_art.LLAMA[0]) - 8
+    k = 2 if len(cells[0]) * 2 <= room else 1
+    if len(cells[0]) * k > room: sys.exit("BOARDS.md, %s: the title is too long for the band" % name)
+    g.put(cells, BM // PX, (ch - 7 * k) // 2, k)
+    g.put(steam_art.LLAMA, cw - BM // PX - len(steam_art.LLAMA[0]), (ch - len(steam_art.LLAMA)) // 2, 1)
+    img.paste(g.render(PX).convert("RGB"), (0, 0))
+    d = ImageDraw.Draw(img)
+    y = ch * PX + 56
+    tracked(d, (BM, y), typeset(b["line"]), font(34, 650), ORANGE, 3)
+    top, foot = y + 96, BH - 150
+    lw, rw = BSPLIT - 65 - 65 - BM, BW - BM - BSPLIT
+
+    def column(x, width, head, paras, rows, size, draw):
+        """One column at this text size: drawn or only measured; its foot."""
+        y, f, lead = top, font(size, 500), round(size * 1.48)   # (a little heavy: read on a Deck's 800 lines)
+        if draw: tracked(d, (x, y), head, font(30, 700), ORANGE, 5)
+        y += 66
+        for p in paras:
+            for line in wrap(p, f, width):
+                if draw: d.text((x, y), line, font=f, fill=INK)
+                y += lead
+            y += lead // 2
+        if rows:
+            yf, tf, step = font(size - 4, 700), font(size - 2, 500), round(size * 1.42)
+            y += 10
+            if draw: d.line([(x, y), (x + width, y)], fill=RULE, width=3)
+            y += 26
+            for year, words in rows:
+                if draw and year: d.text((x, y + 2), typeset(year), font=yf, fill=ORANGE)
+                at = round(size * 2.8) if year else 0
+                for line in wrap(words, tf, width - at):
+                    if draw: d.text((x + at, y), line, font=tf, fill=INK)
+                    y += step
+        return y
+
+    cols = [(BM, lw, "THE ERA", b["era"], []), (BSPLIT, rw, "IN THIS ROOM", b["room"], b["list"])]
+    size = next((s for s in SIZES if all(column(*c, s, False) <= foot for c in cols)), 0)
+    if not size:
+        over = [c[2] for c in cols if column(*c, SIZES[-1], False) > foot]
+        print("BOARDS.md, %s: too long, not drawn - shorten %s" % (name, " and ".join(over)))
+        return None
+    for c in cols: column(*c, size, True)
+    d.line([(BSPLIT - 65, top), (BSPLIT - 65, foot)], fill=RULE, width=3)
+    tracked(d, (BM, BH - 96), "THE LLAMASOFT MUSEUM", font(26, 650), SOFT, 6)
+    img.paste(steam_art.Grid.field(BW, 4 * PX, PX).convert("RGB"), (0, BH - 4 * PX))
+    print("%s: text size %d (of %d .. %d)" % (name, size, SIZES[-1], SIZES[0]))
+    return img
+
+
 def main():
     args = sys.argv[1:]
     out = os.path.join(ROOT, "Museum", "art", "plaques")
@@ -253,6 +410,15 @@ def main():
         out = args[i + 1]
         del args[i:i + 2]
     os.makedirs(out, exist_ok=True)
+    if "--boards" in args:
+        args.remove("--boards")
+        boards = read_boards()
+        bad = [n for n in args if n not in boards]
+        if bad: sys.exit("BOARDS.md has no %s" % ", ".join(bad))
+        done = [(n, (card if n in CARDS else board)(n, boards[n])) for n in args or boards]
+        for n, img in done:
+            if img is not None: img.save(os.path.join(out, "board_%s.png" % n))
+        sys.exit(1 if any(img is None for _, img in done) else 0)
     for name in args or list(PLAQUES) + ["ooo_" + n for n in SIGNS] + ["ooo_%s_deck" % n for n in SIGNS if SIGNS[n][1] == "steam"]:
         path = os.path.join(out, name + ".png")
         (sign(name[4:]) if name.startswith("ooo_") else plaque(PLAQUES[name])).save(path)

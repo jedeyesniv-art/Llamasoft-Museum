@@ -149,7 +149,8 @@ games and files the Collection has - it would have zero games without it. A rele
   lines ("Title\n{A} Play it\n{L3} Step back": glyphs stacked bottom left, keys for the keyboard) - never a sentence. Any article or text hung up goes to main.reader.add()
   (reader.gd: A reads it close - a free eye in a cone, LT / RT height, L3 back; room2.gd _press: the magazines).
   INFO PANELS are placards: tools/museum/plaques.py (the key art's look: its orange field, pixel letters, our llama;
-  Inter text) -> Museum\art\plaques, hung by Look.placard and given to the reader - no more Label3D cards. A GAME THAT MAY BE MISSING (Steam / bring-your-own):
+  Inter text) -> Museum\art\plaques, hung by Look.placard and given to the reader - no more Label3D cards.
+  THE ROOM BOARDS (an A3 one a room: boards.gd): their words are docs/museum/BOARDS.md, the owner's to edit; boards.bat draws them. A GAME THAT MAY BE MISSING (Steam / bring-your-own):
   main.have.ready(tile) (have.gd); none playable at a spot -> out_of_order.gd (rope + sign, plaques.py SIGNS); some ->
   grey it in the picker, A opens its Steam page / the Game Files folder (MUSEUM.md section 16 OUT OF ORDER). Files: tools/museum/get_materials.py (+ decals),
   get_models.py (CC0, ambientCG / Poly Haven), cloth.py (Blender), arcade_art.py + arcade_sheets.py (the arcade's own

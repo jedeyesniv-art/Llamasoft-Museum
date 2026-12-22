@@ -24,8 +24,10 @@ settings; all the museum's Steam games set up for the Deck - Space Giraffe, Revo
      60 a second, "the performance actually held up".
    - The Deck's menu lists the Steam games played until the museum quits: Steam's own counting, not games left running
      (MUSEUM.md, THE 09:45 WALK). Goat Up loaded in 2.1 s on the 10:03 walk.
-   - Their own saves and controls: walked 2026-12-22 15:31, good. FOR THE NEXT WALK: R3 full screen (Akka Arrh, I, Robot),
-     the Vita's three views, X on the holodeck's lightsynths (MUSEUM.md THE EDITS AFTER THE 15:31 WALK).
+   - Their own saves and controls: walked 2026-12-22 15:31, good. The edits after it (R3 full screen, the Vita's
+     views, the holodeck's X panel) walked too, 15:57's log clean. FOR THE NEXT WALK: Goat Up from the ramp's bay (walked
+     2026-12-22: place and speed good; the head follows the goat again, no rails there), the nine
+     room boards (the owner may edit docs/museum/BOARDS.md: then boards.bat, export, package), the handhelds' panels on their left (MUSEUM.md THE RAMP).
 2. READ ITS LOGS (play folder, userdata\museum): room4_t4k\helper.log ("the watch: ... it was at" = where T4K froze;
    "600 frames, N late" = its cost), room6_sg\ and room7_grr\helper.log ("its shader compiler", "no picture for"),
    arcade_akka / arcade_irobot\vrexhibit.log; userdata\logs\museum.log ("d3dx9_40.dll unpacked", or NOT).

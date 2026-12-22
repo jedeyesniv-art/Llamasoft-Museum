@@ -27,23 +27,9 @@ const VIS := 512 | 1024
 const LAYER := 16
 const COLOURS := [Color(0.45, 1.0, 0.62), Color(0.62, 0.8, 1.0), Color(1.0, 0.62, 0.42)]   # the Pocket PC's, the iPad's, the Vita's
 const BEAM_TALL := 16.0
-const PANEL := Vector2(0.8, 1.316)   # an information panel's face
+const PANEL := 0.72                  # a handheld's placard: its width (its words: docs/museum/BOARDS.md; drawn 1240 x 1960)
+const PANELS := ["pocketpc", "ipad", "vita"]
 const PLANK := 0.19                  # a board's width (the laminate set: ten to a tile of 1.9 m)
-# The panels' words: from the collection's own notes (catalogue.cpp, NOTES.md, room6.gd BETWEEN) - to be the owner's.
-const DEVICES := [
-	{"kicker": "HANDHELD   2002", "title": "Pocket PC",
-		"body": "A 240 x 320 colour screen in the pocket. Jeff Minter wrote a thin layer for it, the Llamasoft Virtual Machine, and two games on top. Gridrunner++, on the same framework, was too slow for the device and was finished for the PC alone - here it runs on one anyway, and opens out to Frogacuda's widescreen when played.",
-		"games": [["Deflex", "2002"], ["Hover Bovver 2: Grand Theft Flymo", "2002"], ["Gridrunner++", "2002"]]},
-	{"kicker": "TABLET   2011 - 2013", "title": "iPad",
-		"body": "The Minotaur Project: Llamasoft's games for the iPhone and iPad, nine of them in a little over two years, each made in the manner of an older machine.",
-		"games": [["Minotaur Rescue", "2011"], ["Minotron: 2112", "2011"], ["Deflex", "2011"], ["GoatUp", "2011"], ["Caverns of Minos", "2012"],
-			["Gridrunner", "2012"], ["Five A Day", "2012"], ["Super Ox Wars", "2012"], ["GoatUp 2", "2013"]]},
-	{"kicker": "HANDHELD   2014", "title": "PlayStation Vita",
-		"body": "TxK: Llamasoft's tube shooter for the Vita and its OLED screen, February 2014. The music out here in the void is its menu's.",
-		"games": [["TxK", "2014"]]},
-]
-const TAKE := "Look at it and press A: it is yours to carry for the rest of the museum."
-
 var room: Node3D                     # room6.gd
 var main: Node
 var root := ""
@@ -188,7 +174,7 @@ func landing() -> void:
 		var mi := _block(self, from + dir * len / 2.0 + Vector3(0, 0.002, 0), Vector3(0.012, 0.004, len), line, atan2(dir.x, dir.z))
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_column(i)
-	_boards(cx, ez, h)
+	_nuon(cx, ez, h)
 	room._on_layers(self)
 
 
@@ -272,33 +258,22 @@ func _column(i: int) -> void:
 	add_child(motes)
 	columns.append([mats, ring_mat, lamp, motes])
 	room.solid.append(Rect2(p.x - 0.32, p.z - 0.32, 0.64, 0.64))
-	# its panel: at the device's side, turned in a little to whoever stands before the column
+	# its panel: at the device's left, turned in a little to whoever stands before the column (all three on the left:
+	# owner 2026-12-22 - the Vita's, on its right, stood in the way onto the catwalk)
 	var yaw: float = room.hand_yaw(i)
 	var face := Vector3(sin(yaw), 0, cos(yaw))
 	var right := Vector3(face.z, 0, -face.x)
-	var side := -1.0 if i == 0 else 1.0
+	var side := -1.0
 	var at := foot + right * side * 1.18 + face * 0.1
-	var spec: Dictionary = DEVICES[i].duplicate()
-	spec["foot"] = TAKE
-	_panel(at, yaw - side * 0.32, spec, c)
+	_panel(at, yaw - side * 0.32, PANELS[i])
 	room.solid.append(Rect2(at.x - 0.25, at.z - 0.25, 0.5, 0.5))
 
 
-# The landing's boards along its north edge - the years between the consoles - and the NUON player on its plinth.
-func _boards(cx: float, ez: float, h: float) -> void:
-	var z := ez - h + 0.9
-	var n: int = room.BETWEEN.size()
-	for i in n:
-		var x := cx + (i - (n - 1) / 2.0) * 2.3 - 1.4
-		var words: String = room.BETWEEN[i][0]
-		var comma := words.rfind(", ")
-		var spec := {"kicker": "BETWEEN THE CONSOLES   " + (words.substr(comma + 2) if comma >= 0 else "2000 - 2014"),
-			"title": (words.substr(0, comma) if comma >= 0 else words).capitalize().replace("Nuon", "NUON").replace("Pc", "PC"),
-			"body": room.BETWEEN[i][1], "games": [], "foot": ""}
-		_panel(Vector3(x, 0, z), 0.0, spec, Color(0.72, 0.6, 1.0))
-		room.solid.append(Rect2(x - 0.4, z - 0.2, 0.8, 0.4))
+# The NUON player on its plinth, at the landing's north edge. (The boards beside it, BETWEEN THE CONSOLES, went on
+# 2026-12-22: the landing has its room board - boards.gd.)
+func _nuon(cx: float, ez: float, h: float) -> void:
 	# the NUON player: a DVD player on a plinth, under a small light of its own
-	var at := Vector3(cx - 1.4 - 2.3 * (n - 1) / 2.0 - 1.5, 0, z + 0.1)
+	var at := Vector3(cx - 5.2, 0, ez - h + 1.0)
 	_box(self, at + Vector3(-0.3, 0, -0.3), at + Vector3(0.3, 1.0, 0.3), Look.paint(Color(0.07, 0.07, 0.085), 0.3, 0.6))
 	_box(self, at + Vector3(-0.22, 1.0, -0.15), at + Vector3(0.22, 1.07, 0.15), Look.paint(Color(0.03, 0.03, 0.035), 0.3, 0.4))
 	_box(self, at + Vector3(0.05, 1.03, 0.15), at + Vector3(0.17, 1.05, 0.152), Look.glow(Color(0.2, 0.6, 1.0), 2.0))
@@ -309,116 +284,23 @@ func _boards(cx: float, ez: float, h: float) -> void:
 	room.solid.append(Rect2(at.x - 0.3, at.z - 0.3, 0.6, 0.6))
 
 
-# AN INFORMATION PANEL: dark glass on two thin posts, a line of the column's colour along its head, its words drawn
-# once (a picture made in a viewport of its own, kept with its smaller copies so it reads from across the landing).
-# at = its foot's middle on the deck; yaw = the way its face looks (0: +z); spec: kicker, title, body, games, foot.
-func _panel(at: Vector3, yaw: float, spec: Dictionary, accent: Color) -> void:
+# A HANDHELD'S PLACARD (owner 2026-12-22: "Let's give the handhelds our Museum colourway"; dark glass before that): the
+# room boards' look, upright, on two thin posts; read close like them. at = its foot's middle on the deck; yaw = the way
+# its face looks (0: +z).
+func _panel(at: Vector3, yaw: float, name: String) -> void:
 	var hold := Node3D.new()
 	hold.position = at
 	hold.rotation.y = yaw
 	add_child(hold)
-	var mid := Vector3(0, 1.22, 0)
-	var lean := Basis(Vector3.RIGHT, -0.1)
-	var slab := Node3D.new()
-	slab.transform = Transform3D(lean, mid)
-	hold.add_child(slab)
+	var art := Look.placard(hold, "board_" + name, Vector3(0, 1.24, 0), PANEL)
+	if art.is_empty(): return
+	for m in art[2]: m.emission_energy_multiplier *= 0.6
 	var steel := Look.paint(Color(0.1, 0.1, 0.12), 0.3, 0.8)
-	_box(slab, Vector3(-PANEL.x / 2.0 - 0.02, -PANEL.y / 2.0 - 0.02, -0.02), Vector3(PANEL.x / 2.0 + 0.02, PANEL.y / 2.0 + 0.02, 0.0), Look.paint(Color(0.012, 0.012, 0.016), 0.12, 0.3))
-	_box(slab, Vector3(-PANEL.x / 2.0 - 0.02, PANEL.y / 2.0 + 0.02, -0.02), Vector3(PANEL.x / 2.0 + 0.02, PANEL.y / 2.0 + 0.028, 0.0), Look.glow(accent, 1.4))
 	for s in [-1.0, 1.0]:
-		_box(hold, Vector3(s * (PANEL.x / 2.0 - 0.06) - 0.012, 0, -0.07), Vector3(s * (PANEL.x / 2.0 - 0.06) + 0.012, mid.y - PANEL.y / 2.0 + 0.1, -0.046), steel)
-	_box(hold, Vector3(-PANEL.x / 2.0, 0, -0.14), Vector3(PANEL.x / 2.0, 0.012, 0.06), steel)
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(0, 0, 0)
-	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	var face := _hung(slab, mat, Vector3(0, 0, 0.002), 0.0, PANEL)
-	face.layers = VIS
-	_words(mat, spec, accent)
-
-
-# The panel's words, drawn into a picture: 1.3 mm a pixel.
-func _words(mat: StandardMaterial3D, spec: Dictionary, accent: Color) -> void:
-	var size := Vector2i(620, 1020)
-	var vp := SubViewport.new()
-	vp.size = size
-	vp.disable_3d = true
-	vp.transparent_bg = false
-	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	add_child(vp)
-	var back := ColorRect.new()
-	back.color = Color(0.02, 0.02, 0.026)
-	back.size = Vector2(size)
-	vp.add_child(back)
-	var margin := MarginContainer.new()
-	margin.size = Vector2(size)
-	for side in ["left", "right"]: margin.add_theme_constant_override("margin_" + side, 44)
-	margin.add_theme_constant_override("margin_top", 46)
-	margin.add_theme_constant_override("margin_bottom", 40)
-	vp.add_child(margin)
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 0)
-	margin.add_child(col)
-	var text := func(words: String, px: int, weight: int, colour: Color, wrap := false) -> Label:
-		var l := Label.new()
-		l.text = words
-		l.add_theme_font_override("font", Ui.weight(weight))
-		l.add_theme_font_size_override("font_size", px)
-		l.add_theme_color_override("font_color", colour)
-		if wrap:
-			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			l.add_theme_constant_override("line_spacing", 7)
-		return l
-	var gap := func(px: int) -> void:
-		var c := Control.new()
-		c.custom_minimum_size = Vector2(0, px)
-		col.add_child(c)
-	col.add_child(text.call(spec.kicker, 19, 600, accent.lerp(Color(1, 1, 1), 0.25)))
-	gap.call(10)
-	var title: Label = text.call(spec.title, 62 if str(spec.title).length() < 13 else 50, 650, Ui.TEXT, true)
-	title.add_theme_constant_override("line_spacing", -4)
-	col.add_child(title)
-	gap.call(18)
-	var rule := ColorRect.new()
-	rule.color = accent * 0.8
-	rule.custom_minimum_size = Vector2(64, 3)
-	rule.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	col.add_child(rule)
-	gap.call(24)
-	col.add_child(text.call(spec.body, 24, 430, Color(0.8, 0.81, 0.85), true))
-	var games: Array = spec.games
-	if not games.is_empty():
-		gap.call(30)
-		col.add_child(text.call("GAMES" if games.size() > 1 else "GAME", 17, 650, Ui.DIM))
-		gap.call(10)
-		for g in games:
-			var row := HBoxContainer.new()
-			var name: Label = text.call(g[0], 25 if games.size() < 6 else 23, 560, Ui.TEXT)
-			name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			name.clip_text = true
-			row.add_child(name)
-			row.add_child(text.call(g[1], 21, 450, Ui.DIM))
-			col.add_child(row)
-			gap.call(5 if games.size() < 6 else 2)
-	if str(spec.foot) != "":
-		var spring := Control.new()
-		spring.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		col.add_child(spring)
-		col.add_child(text.call(spec.foot, 19, 450, Ui.FAINT.lerp(Ui.DIM, 0.6), true))
-	_bake(vp, mat)
-
-
-# The viewport's picture taken once it has been drawn, kept as a texture with its smaller copies; the viewport freed.
-func _bake(vp: SubViewport, mat: StandardMaterial3D) -> void:
-	for i in 3: await get_tree().process_frame
-	await RenderingServer.frame_post_draw
-	var img := vp.get_texture().get_image()
-	if img != null:
-		img.convert(Image.FORMAT_RGB8)
-		img.generate_mipmaps()
-		mat.albedo_texture = ImageTexture.create_from_image(img)
-		mat.albedo_color = Color(0.9, 0.9, 0.9)
-	vp.queue_free()
+		var x: float = s * (PANEL / 2.0 - 0.06)
+		_box(hold, Vector3(x - 0.012, 0, -0.085), Vector3(x + 0.012, 1.24, -0.061), steel)
+	_box(hold, Vector3(-PANEL / 2.0, 0, -0.16), Vector3(PANEL / 2.0, 0.012, 0.06), steel)
+	main.reader.add(art[0], art[1], art[2], 2.6)
 
 
 # -------------------------------------------------------------------------------------------------- the flat

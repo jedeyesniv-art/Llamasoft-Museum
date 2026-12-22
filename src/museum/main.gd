@@ -46,6 +46,7 @@ const Screen := preload("res://screen.gd")
 const Labyrinth := preload("res://labyrinth.gd")
 const Room2 := preload("res://room2.gd")
 const Reader := preload("res://reader.gd")
+const Boards := preload("res://boards.gd")
 const Room3 := preload("res://room3.gd")
 const Room4 := preload("res://room4.gd")
 const Room5 := preload("res://room5.gd")
@@ -332,6 +333,7 @@ var zone_next := Zone.HALL
 var zone_held := 0.0
 var zone_k: Array[float] = [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]   # each part's sound level: 1 in it, fading to 0 when left
 var room2: Room2                    # the second room, past the corridor (room2.gd)
+var boards: Boards                  # the rooms' information boards (boards.gd)
 var reader: Reader                  # the magazines' pages and any text hung up: read close (reader.gd)
 var have: RefCounted                # what games are here (have.gd: the launcher asked once)
 var closed: Array = []              # the out of order signs (out_of_order.gd): a game not here, its rope and sign
@@ -1621,6 +1623,8 @@ func _build_screens(ud: String) -> void:
 	_room_owns("room8", room8_n0)   # (its games: ROOMS ONLY WHERE NEEDED)
 	_tex_step("room8")
 	room4.not_up = func(p: Vector3) -> bool: return room7.owns(p) or room8.owns(p)   # (the Tower's ramp, the holodeck's level: not the plain)
+	boards = Boards.new()
+	boards.setup(self)
 	# the three handhelds on their table on the void's landing (room6.gd table_at: 0 the Pocket PC, 1 the iPad, 2 the
 	# Vita), their tops away from the tunnel's door
 	var project := Paths.repo()
@@ -3189,6 +3193,7 @@ func _hide_hall_now(up: bool) -> void:
 
 
 func _allowed(p: Vector3) -> bool:
+	if boards != null and boards.blocks(p): return false   # (the room boards' stands)
 	if room5 != null and room5.allowed(p): return true   # (the way down: its stairs from the plain, its rooms)
 	if room6 != null and room6.allowed(p): return true   # (the catwalk, Space Giraffe's room)
 	if room7 != null and room7.allowed(p): return true   # (Gridrunner Revolution's hall, the drum)
@@ -3523,6 +3528,7 @@ func _walk(delta: float) -> void:
 	if room5 != null and room5.near_walls: speed *= room5.WALK_K   # (the VLM2 tunnel: slower - room5.gd)
 	var step := Vector3(move.x, 0, move.y).rotated(Vector3.UP, yaw) * speed * delta
 	player_pos += step
+	if room7 != null: player_pos = room7.keep_on_ramp(player_pos)   # (along its rails, not caught on them)
 	# (the museum's places: a step that leaves them slides along the wall, or is not taken)
 	if not _allowed(player_pos):
 		var from := player_pos - step
@@ -3872,6 +3878,7 @@ func _process(delta: float) -> void:
 	if tries.has("facing") and frame_count == 250:   # (tests: the screen A would start - a corner's mark: the one faced)
 		var fs := _mark_screen()
 		print("facing: %s" % (fs.game_id if fs != null else "none"))
+	if boards != null: boards.tests(frame_count)
 	if tries.has("aim") and frame_count == 250:   # (tests: the article the eyes are on - A would read it)
 		print("aim: article %d" % reader.aimed(camera.global_position, -camera.global_transform.basis.z))
 	if tries.has("ask") and frame_count == 300:   # (tests: A on the mark the visitor stands on)

@@ -840,7 +840,7 @@ func _build_room_things() -> void:
 	const TOP := 2.05
 	var places := [[Vector3(x0 + 3.02, 0, z0 + 0.01), 0.0], [Vector3(x1 - 0.01, 0, z1 - 1.62), -PI / 2.0],
 		[Vector3(x1 - 0.01, 0, z1 - 0.62), -PI / 2.0], [Vector3(x0 + 1.13, 0, z0 + 0.01), 0.0],
-		[Vector3(desk.x, 0, z1 - 0.01), PI], [Vector3(desk.x + 1.3, 0, z1 - 0.01), PI]]
+		[Vector3(desk.x, 0, z1 - 0.01), PI], [Vector3(desk.x + 1.8, 0, z1 - 0.01), PI]]   # (the last: over the bed's head since 2026-12-22 - the room's board hangs where it was, boards.gd)
 	for k in places.size():
 		var art := _texture(Paths.at("art/panels/" + POSTERS[k] + ".png"), Rect2(0.03, 0.035, 0.94, 0.385) if POSTERS[k] == "llamatron" else Rect2())
 		var tall := 0.9 * (art.get_height() / float(art.get_width()) if art != null else 1.4)

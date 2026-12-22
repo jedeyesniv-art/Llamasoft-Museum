@@ -2146,8 +2146,14 @@ loading went with it to its station - station.gd; the sofa, shelves, discs and t
   on the game's tower (a cylinder, radius 1.45) from THAT head and seen from where the visitor is now - no swim.
   The picture is drawn 1.3 x the view's field (a turn finds picture). Its black is see-through (key 6: "just the
   game elements"); the game's stars go on a shell inside the walls by direction (not over the game's own space).
-- THE RAMP: from the tower's right (RAMP_FROM -10 degrees) 272 degrees round the wall, over the way in (3.3 m
-  clear), to a landing 5 m up at the tower's left; solid under its low end, walked under where it clears 2.1 m.
+- THE RAMP (a snake since 2026-12-22, room7.gd THE RAMP; before, round the wall): its foot right of the way in, along the south wall,
+  back round, over the Tower's MIDDLE - level there 1.3 m either side (the bay, 3.1 m up), 7.4 m from Goat Up's axis: the
+  game's own place for its player - then round to the same landing 5 m up at the tower's left. 37.9 m (as long as the old
+  one, about as steep). NO RAILS at the bay (owner 2026-12-22; OPEN_BAY 1.6 m either side), one is still kept on it.
+  Its middle line is a Curve2D, everything by metres along it (_ramp_at, _by_ramp); keep_on_ramp: one slides
+  along its rails. Solid under its low end, walked under where it clears 2.1 m; four posts stood round. Its rails are two
+  meshes now, not a bar each. Tests: rampwalk (says BAD where a step is not allowed), rampslide (steered into the rails;
+  the floor's map), --x=warp18,goat,goatbay (on the bay).
   Off the landing: the corridor (section 12). HEIGHTS: room7.floor_y / owns (main.gd asks them first), room4.up()
   excludes them (not_up) - the plain's logic took everything over 1.2 m as its own.
 - Tests: --x=warp17 (the shore), warp18 (the Tower), warp21 (before Goat Up), warp25 (the ramp's top), rampwalk,
@@ -3536,6 +3542,31 @@ Explorer pop up over the museum")
     The flat VLM and Neon say their effect now (states "VLM1", "NEON"). The command lines and settings of the VLMs are
     synth_desk.gd's (vlm_args, vlm2_args, tell): the tunnel uses them too; the Zone still has its own.
     Tests: --x=warp23,holosynth0,holodeskN (N the tab), holodeskmusic. Silence = a black VLM: give it music.
+  - THE ROOM BOARDS (2026-12-22, owner: "an information board briefly talking about what's in the room ... roughly A3 size with
+    our Museum colourway ... click it to zoom in ... information about the era"): nine, boards.gd _places (one table: the
+    hall, the plaza, the bedroom's wall, the stairs' top, the void's landing, Space Giraffe's island, the ramp's foot, the
+    arcade's wall, the holodeck's door). WORDS: docs/museum/BOARDS.md -> boards.bat (plaques.py --boards, then packed). Read
+    with the reader, from 3.2 m (reader.add's reach); one in a hidden room is not read. Stands are walked round. The bedroom's
+    Hover Bovver poster moved over the bed's head for its board. Tests: --x=warpN,board_<name>[,boardfar][,boardread].
+    THE SAME DAY, after a walk: half as big again (0.66 m; the bedroom's stays A3); the void's on the left coming in; the
+    arcade's on a stand, right of the door; the holodeck's left of its door. The void's older boards (BETWEEN THE CONSOLES)
+    went, the NUON player stays; the handhelds' panels are cards in the museum's colours (BOARDS.md pocketpc / ipad / vita,
+    plaques.py card()), read close too.
+  - THE GOAT FOUND ANYWHERE ACROSS THE TOWER (2026-12-22, owner: "when we move too far to the right or left ingame, we lose the
+    camera tracking"): it was looked for in a strip 0.8 m wide. goat_eye.gd now looks over the tower's whole front ten times
+    a second on a worker thread (1-2.5 ms): white with yellow horns, long and low = the player's, round with great horns = a
+    pickup; every goat followed, the likeliest taken. Checked on 340 pictures: 44 of 46 looked over right; hidden behind a
+    wedge or an explosion it is lost for a moment, the head stays. Replaces the strip, and the standing-still check below.
+    Test: + goatside (run left and right), goatdense (ten pictures a second), without goatbay = from the way in.
+  - GOAT UP'S START (2026-12-22, owner: "Play starts and we should look down immediately ... the low tracking is too slow"):
+    between games the head rested on a pickup goat halfway up (6.2 m) while the player's appears at ~3.3 m. Now it waits
+    looking at STARTS (white that stands still 2.5 s, or none for 2 s = between games) and goes down up to 6 x faster
+    than up (room7.gd _follow). Test: --x=warp18,goatbay,goat,goatpics,goatsave,goatstart (a picture every half second).
+  - THE HEAD FOLLOWS THE GOAT AGAIN (2026-12-22, from the ramp's bay: "the camera no longer tracks the player-goat"): the strip
+    of the picture it is looked for in was a fixed one, right only from the way in. Now it is where the goat's line on the
+    tower lies from wherever one stands; its height in metres is found and looked at (room7.gd _goat_y, _follow; down as well as
+    up, left be within CALM, not followed in its fall). Test: --x=warp18,goat,goatbay,goatpics[,goatsave] (goatlook: the landing).
+  - THE HANDHELDS' PANELS all stand at their left (2026-12-22: the Vita's was in the way onto the catwalk; void_set.gd _column).
   - NEON OVER THE TV (owner, the same walk): picked from the TV's icons, the game's first played frame put the TV and
     Neon back to the void's way (_moods was given `spill` from before _screen); then R3 put Neon over the room and not the
     TV over Neon. Both now switch together (_place_play / _place_void). Seen before and after: --x=warp16,sg,tvmenu.

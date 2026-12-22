@@ -40,10 +40,11 @@ var wheel := 0.0
 var prompt := ""
 
 
-func add(node: Node3D, size: Vector2, mats: Array) -> int:
+# reach: read from this far (a small one: from near).
+func add(node: Node3D, size: Vector2, mats: Array, reach := REACH) -> int:
 	var base: Array = []
 	for m in mats: base.append((m as StandardMaterial3D).emission_energy_multiplier)
-	items.append({"node": node, "size": size, "mats": mats, "base": base, "level": 0.0, "scale": 1.0, "dirty": true})
+	items.append({"node": node, "size": size, "mats": mats, "base": base, "level": 0.0, "scale": 1.0, "dirty": true, "reach": reach})
 	return items.size() - 1
 
 
@@ -65,15 +66,17 @@ func aimed(from: Vector3, dir: Vector3) -> int:
 	var best_t := REACH
 	for i in items.size():
 		var it: Dictionary = items[i]
+		if not (it.node as Node3D).is_visible_in_tree(): continue   # (another room's)
 		var tr: Transform3D = (it.node as Node3D).global_transform
 		var n := tr.basis.z.normalized()
 		var den := dir.dot(n)
 		if den > -0.1: continue   # (its back, or edge on)
 		var t := (tr.origin - from).dot(n) / den
-		if t <= 0.0 or t > best_t: continue
+		if t <= 0.0 or t > best_t or t > it.reach: continue
 		var at := tr.affine_inverse() * (from + dir * t)
 		var half: Vector2 = it.size / 2.0
-		if absf(at.x) <= half.x + 0.3 and absf(at.y) <= half.y + 0.3:
+		var edge := 0.3 if it.reach >= REACH else 0.12
+		if absf(at.x) <= half.x + edge and absf(at.y) <= half.y + edge:
 			best = i
 			best_t = t
 	return best

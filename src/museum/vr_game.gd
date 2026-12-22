@@ -128,6 +128,7 @@ var retry_at := 0.0                 # (gone by itself: not started again before 
 var looking := false                # paused to look round it (owner 2026-12-17): the visitor's pad not the game's
 var tap_bit := -1                   # a button pressed for the game for a moment (the pause / resume)
 var tap_until := 0.0
+var test_x := 0.0                     # (tests: the left stick held this far across)
 var head_override = null            # (a Transform3D: the head in the game's space, set by its owner - haunt.gd - not the camera's)
 var fov_override := 0.0             # the eye picture's field of view (degrees; 0: the camera's)
 
@@ -483,6 +484,7 @@ func update(delta: float, want: bool, pad: Array) -> void:
 	var live := played and not looking and now > tap_until + 0.2   # (the press that resumed not seen as the game's A)
 	var buttons: int = pad[0] if live else 0
 	var axes: Array = pad[1] if live else [0, 0, 0, 0, 0, 0]
+	if test_x != 0.0: axes = [int(test_x * 32767.0), 0, 0, 0, 0, 0]
 	var pressing := false
 	if tap_bit >= 0 and now < tap_until: buttons |= 1 << tap_bit
 	if pick >= 0 and pics_at >= 0.0 and now - pics_at > PICK_FROM and now - pics_at < PICK_TILL and fmod(now - pics_at, 1.0) < 0.25:

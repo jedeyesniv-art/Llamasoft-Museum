@@ -161,13 +161,6 @@ const FLASH_AGAIN := 30.0             # (not again for this long)
 # The landing's boards (owner 2026-12-16: "a section about the Pocket PC and Llamasoft's struggles in this period";
 # they were in the Gridrunner++ room). The words: from the collection's own notes (catalogue.cpp, NOTES.md) - to be
 # the owner's.
-const BETWEEN_TITLE := "BETWEEN THE CONSOLES   2000 - 2014"
-const BETWEEN := [
-	["NUON, 2000", "VM Labs' NUON chip went inside DVD players. Llamasoft made two things for it: VLM-2, the light synth that played along with your CDs - the tunnel you came through - and Tempest 3000. Few games were ever made for it."],
-	["THE POCKET PC, 2002", "Then a handheld: a 240 x 320 colour screen in your pocket. Jeff wrote a thin layer for it, the Llamasoft Virtual Machine, and Deflex and Hover Bovver 2: Grand Theft Flymo on top of it. Gridrunner++, on the same framework, was too slow for it and was finished for the PC alone - here it runs on one anyway, and opens out to Frogacuda's widescreen when played."],
-	["IN YOUR HANDS", "Llamasoft kept coming back to the machine you hold: the iPad's Minotaur Project (2011, nine games) and TxK on the PlayStation Vita (2014). All three hang in their light here. Take them - they are yours to carry for the rest of the museum."],
-]
-
 var main: Node
 var room5: Node
 var root := ""

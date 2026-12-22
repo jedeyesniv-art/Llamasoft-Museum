@@ -6,10 +6,9 @@
 # A tall dark drum - GOAT UP VR's tower stands against its wall (ahead-left coming in), built round a real column: the
 # museum is the game's headset (vr_game.gd), and the game's own things are drawn in the room with nothing round them
 # (its black is see-through), held to their place in space (each picture put back where it was drawn from: vr_game.gd
-# REPROJECTION); the game's stars are all over the Tower's walls and roof. A ramp climbs round the wall from the
-# tower's right, over the way in, to a landing at the tower's left, 5 m up - the tower seen from every height on the
-# way (the game follows the head's height) - and from the landing a door: the corridor to the arcade and the holodeck
-# (room8.gd).
+# REPROJECTION); the game's stars are all over the Tower's walls and roof. A ramp climbs like a snake (THE RAMP) from the
+# right of the way in, along the south wall and back round, over the Tower's middle in front of the tower, to a landing at
+# the tower's left, 5 m up, and from the landing a door: the corridor to the arcade and the holodeck (room8.gd).
 # Goat Up VR (the museum's copy: no Steam) starts once the visitor is at the Tower's door, so it is there inside; a
 # scripted run starts it only with --x=goat.
 #
@@ -36,16 +35,26 @@ const REV := 8                        # main.gd's Zone value
 const NEON := 7
 const HOLO := 9                       # (room8.gd: the corridor, the arcade, the holodeck)
 const WALL := 0.2
-const OPEN := Vector2(2.6, 2.9)       # the way into the Tower (the ramp passes over it)
+const OPEN := Vector2(2.6, 2.9)       # the way into the Tower 
 const DRUM_R := 9.0                   # THE TOWER: its radius, its height
 const DRUM_H := 16.0
 const LEVEL := 5.0                    # the ramp's top: the landing, room8.gd's floor
 const RAMP_W := 1.8
-const RAMP_OUT := 0.15                # the ramp's outer edge: this far in from the wall
+const RAMP_OUT := 0.15                # by the wall: its outer edge this far in from it
 const RAMP_T := 0.22                  # its thickness
-const RAMP_FROM := -10.0              # the ramp, in degrees round the Tower (0: +x; 90: +z): its foot,
-const RAMP_RISE := 272.0              # ... the degrees it climbs through (anticlockwise seen from above: by the south, the way in, the north),
-const RAMP_LAND := 18.0               # ... the flat landing after them
+const RAMP_R := DRUM_R - RAMP_OUT - RAMP_W / 2.0   # its middle line, by the wall
+# THE RAMP (owner 2026-12-22: "the height of the curved ramp when we're directly in front of Goatup is Perfect (a little
+# higher than the doorway in). Can we change the ramp so it curves snake-like on it's way up rather than sticking to the
+# wall, with the goal being to pass in front of Goatup at the perfect height/distance to play it? I think this is around
+# the centre of the room"): the Tower's middle is 7.4 m from the tower's axis - the game's own place for its player
+# (GOAT_BACK) - and there the ramp is level for BAY m either side, BAY_Y up. Its middle line is a curve (path; x, z from the Tower's
+# middle), walked by metres along it (s). The way in and the view from it stay clear.
+const BAY_Y := 3.1
+const BAY := 1.3
+const OPEN_BAY := 1.6                 # no rails this far either side of it
+const FOOT_A := 145.0                 # its foot, degrees round the Tower (0: +x; 90: +z)
+const LAND_A := -102.0                # the landing: flat from here
+const END_A := -80.0                  # ... to here
 const HEADROOM := 2.1                 # under the ramp: walked only where it is this high
 const COR := Vector2(3.0, 3.2)        # the corridor off the landing to the holodeck (room8.gd): width, height
 const COR_A := -PI / 2.0              # its place round the Tower (north: the landing's middle)
@@ -61,6 +70,7 @@ const GOAT_TOWER := 2.5               # the tower's own radius (the pictures are
 const GOAT_COLUMN := 2.2              # the real column inside it (its dark blocks are see-through: the column shows)
 const GOAT_LIFT := 5.1                # the game's floor this far up (3.1 put the tower's foot on the Tower's floor; owner
                                      # 2026-12-18: "in the exact right spot but a little too low, let's raise it by 2 metres")
+const GoatEye := preload("res://goat_eye.gd")
 const GOAT_PITCH := 0.22              # played: the head this far up (radians; "head tilted slightly up")
 
 var main: Node
@@ -189,12 +199,6 @@ func _omni(at: Vector3, colour: Color, reach: float) -> OmniLight3D:
 	return o
 
 
-# A point round the Tower: `deg` degrees round it (0: +x; 90: +z), r from its middle, y up.
-func _round(deg: float, r: float, y: float) -> Vector3:
-	var a := deg_to_rad(deg)
-	return drum + Vector3(cos(a) * r, y, sin(a) * r)
-
-
 # THE TOWER: a tall dark drum - night-blue walls (the game's stars are drawn over them: _build_goat), a dark shining
 # floor; the way in from the hall on the catwalk's line, the corridor's door off the ramp's landing (room8.gd). From
 # the void it is a black shape against Neon (its outside: unshaded black).
@@ -304,81 +308,152 @@ func _build_stars() -> void:
 	_add(sky)
 
 
-# The ramp's height `deg` degrees on from its foot (RAMP_RISE: the landing's level from there).
-func _ramp_y(deg: float) -> float:
-	return LEVEL * clampf(deg / RAMP_RISE, 0.0, 1.0)
+var path := Curve2D.new()
+var path_len := 0.0
+var bay_s := 0.0                      # (metres along: the Tower's middle, the landing's start)
+var land_s := 0.0
+var legs: Array[Vector2] = []         # its posts' places on the floor
 
 
-# THE RAMP: a ribbon round the wall, RAMP_W wide, from the floor (RAMP_FROM) up through RAMP_RISE degrees to the
-# landing - solid under its low end (no walking under it there), a ribbon on brackets from where one can; a rail and
-# a line of light down its inner edge, small lamps under the rail.
+# A place on the floor beside it: s metres along, `off` to the right (boards.gd).
+func ramp_side(s: float, off: float) -> Vector3:
+	var p := _ramp_at(s, off)
+	return Vector3(p.x, 0, p.z)
+
+
+# Its height `s` metres from its foot.
+func _ramp_y(s: float) -> float:
+	if s < bay_s - BAY: return BAY_Y * clampf(s / (bay_s - BAY), 0.0, 1.0)
+	if s < bay_s + BAY: return BAY_Y
+	return lerpf(BAY_Y, LEVEL, clampf((s - bay_s - BAY) / (land_s - bay_s - BAY), 0.0, 1.0))
+
+
+# On it: s metres along, `off` metres to the right of its middle line, y up from its deck.
+func _ramp_at(s: float, off := 0.0, y := 0.0) -> Vector3:
+	var at := path.sample_baked(s)
+	var dir := (path.sample_baked(minf(s + 0.1, path_len)) - path.sample_baked(maxf(s - 0.1, 0.0))).normalized()
+	return drum + Vector3(at.x - dir.y * off, _ramp_y(s) + y, at.y + dir.x * off)
+
+
+func _lay_path() -> void:
+	path.bake_interval = 0.05
+	var pts := []   # ([the place, the way it goes, the handle before, the handle after])
+	var arc := func(a0: float, a1: float) -> void:
+		var n := 2
+		var part := deg_to_rad(a1 - a0) / n
+		var k := 4.0 / 3.0 * tan(absf(part) / 4.0) * RAMP_R
+		for i in n + 1:
+			var a := deg_to_rad(a0) + part * i
+			pts.append([Vector2(cos(a), sin(a)) * RAMP_R, Vector2(-sin(a), cos(a)) * signf(part), k, k])
+	arc.call(FOOT_A, 75.0)                                    # along the south wall
+	pts[-1][3] = 2.1
+	pts.append([Vector2(6.0, 3.9), Vector2(0, -1), 2.1, 1.65])     # back round
+	pts.append([Vector2(3.0, 0.9), Vector2(-1, 0), 1.65, 1.1])
+	pts.append([Vector2.ZERO, Vector2(-1, -1).normalized(), 1.1, 2.2])   # before Goat Up: across the way to it
+	pts.append([Vector2(-4.4, -4.6), Vector2(0, -1), 2.0, 1.2])
+	var at := pts.size()
+	arc.call(-112.0, END_A)                                   # the north wall, the landing
+	pts[at][2] = 1.2
+	for p in pts: path.add_point(p[0], -p[1] * p[2], p[1] * p[3])
+	path_len = path.get_baked_length()
+	bay_s = path.get_closest_offset(Vector2.ZERO)
+	var l := deg_to_rad(LAND_A)
+	land_s = path.get_closest_offset(Vector2(cos(l), sin(l)) * RAMP_R)
+
+
+# THE RAMP, built: a ribbon RAMP_W wide - solid under its low end (no walking under it there), on thin posts from where
+# one can, on brackets by the wall; rails and a line of light down its free edges, small lamps over it.
 func _build_ramp() -> void:
-	var deck := Look.paint(Color(0.3, 0.3, 0.36), 0.5, 0.3)
-	var rail := Look.paint(Color(0.3, 0.3, 0.36), 0.3, 0.8)
-	var strip := Look.glow(Color(0.35, 0.45, 1.0), 1.4)
-	var r1 := DRUM_R - RAMP_OUT
-	var r0 := r1 - RAMP_W
-	var step := 4.0
-	var count := int((RAMP_RISE + RAMP_LAND) / step)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var quad := func(a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
+	_lay_path()
+	var tools := []   # (the deck, the rails, the lines of light: a mesh each)
+	for i in 3:
+		var t := SurfaceTool.new()
+		t.begin(Mesh.PRIMITIVE_TRIANGLES)
+		tools.append(t)
+	var quad := func(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, out: Vector3) -> void:
 		var nm := (b - a).cross(c - a).normalized()
-		for v in [a, b, c, a, c, d]:
+		var order := [a, c, b, a, d, c]   # (clockwise from outside)
+		if nm.dot(out) < 0.0:
+			nm = -nm
+			order = [a, b, c, a, c, d]
+		for v in order:
 			st.set_normal(nm)
 			st.add_vertex(v)
-	var free_from := -1.0   # (degrees on: where the ribbon stands clear of the floor - walked under from there)
+	var bar := func(st: SurfaceTool, a: Vector3, b: Vector3, w: float) -> void:
+		var z := (b - a).normalized()
+		var x := (Vector3.UP if absf(z.y) < 0.9 else Vector3.RIGHT).cross(z).normalized() * w / 2.0
+		var y := z.cross(x)
+		for side in [[x, y], [y, x], [-x, y], [-y, x]]:
+			quad.call(st, a + side[0] - side[1], a + side[0] + side[1], b + side[0] + side[1], b + side[0] - side[1], side[0])
+	var count := int(ceil(path_len / 0.3))
+	var step := path_len / count
+	var h := RAMP_W / 2.0
+	var lifted := false   # (it stands clear of the floor from here on)
 	for i in count:
-		var d0 := i * step
-		var d1 := (i + 1) * step
-		var y0 := _ramp_y(d0)
-		var y1 := _ramp_y(d1)
-		var a0 := RAMP_FROM + d0
-		var a1 := RAMP_FROM + d1
-		var solid := y0 - RAMP_T < HEADROOM
-		if not solid and free_from < 0.0: free_from = d0
-		var low0 := 0.0 if solid else y0 - RAMP_T
-		var low1 := 0.0 if solid else y1 - RAMP_T
-		quad.call(_round(a0, r0, y0), _round(a0, r1, y0), _round(a1, r1, y1), _round(a1, r0, y1))           # (the deck)
-		quad.call(_round(a0, r0, low0), _round(a0, r0, y0), _round(a1, r0, y1), _round(a1, r0, low1))       # (its inner side)
-		if not solid: quad.call(_round(a0, r1, low0), _round(a0, r0, low0), _round(a1, r0, low1), _round(a1, r1, low1))   # (its underside)
-		if i % 2 == 0:   # the rail's post, the rail and the light's line to the next one
-			var a2 := RAMP_FROM + minf(d0 + 2.0 * step, RAMP_RISE + RAMP_LAND)
-			var y2 := _ramp_y(a2 - RAMP_FROM)
-			var foot := _round(a0, r0 + 0.04, y0)
-			var next := _round(a2, r0 + 0.04, y2)
-			_bar(foot, foot + Vector3(0, 1.05, 0), 0.045, rail)
-			_bar(foot + Vector3(0, 1.03, 0), next + Vector3(0, 1.03, 0), 0.05, rail)
-			_bar(foot + Vector3(0, 0.52, 0), next + Vector3(0, 0.52, 0), 0.03, rail)
-			_bar(foot + Vector3(0, 0.02, 0), next + Vector3(0, 0.02, 0), 0.03, strip)
-		if not solid and i % 6 == 3:   # a bracket from the wall under the ribbon
-			_bar(_round(a0, r1 + 0.1, y0 - RAMP_T - 0.9), _round(a0, r0 + 0.3, y0 - RAMP_T), 0.09, rail)
-	# the ends: the solid part's last face (where the ribbon lifts clear), the landing's end and its rail
-	if free_from > 0.0:
-		var af := RAMP_FROM + free_from
-		var yf := _ramp_y(free_from) - RAMP_T
-		quad.call(_round(af, r1, 0), _round(af, r0, 0), _round(af, r0, yf), _round(af, r1, yf))
-	var end := RAMP_FROM + count * step
-	quad.call(_round(end, r0, LEVEL - RAMP_T), _round(end, r1, LEVEL - RAMP_T), _round(end, r1, LEVEL), _round(end, r0, LEVEL))
-	_bar(_round(end, r0 + 0.04, LEVEL + 1.03), _round(end, r1, LEVEL + 1.03), 0.05, rail)
-	_bar(_round(end, r0 + 0.04, LEVEL + 0.52), _round(end, r1, LEVEL + 0.52), 0.03, rail)
-	_bar(_round(end, r0 + 0.04, LEVEL), _round(end, r0 + 0.04, LEVEL + 1.05), 0.045, rail)
-	var mesh := MeshInstance3D.new()
-	mesh.mesh = st.commit()
-	var dm: StandardMaterial3D = deck.duplicate()
-	dm.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mesh.material_override = dm
-	_add(mesh)
-	# its lamps: small, cool, one every 45 degrees over the deck (shadowed: the rail's bars on the wall)
-	var k := 0
-	var d := 20.0
-	while d < RAMP_RISE + RAMP_LAND:
-		var l := Look.omni(self, _round(RAMP_FROM + d, r1 - 0.25, _ramp_y(d) + 2.3), Color(0.6, 0.7, 1.0), 0.0, 6.5, LAYER | VIS, k % 2 == 0)
+		var s0 := i * step
+		var s1 := s0 + step
+		var solid := _ramp_y(s0) - RAMP_T < HEADROOM
+		var l0 := _ramp_at(s0, -h)
+		var r0 := _ramp_at(s0, h)
+		var l1 := _ramp_at(s1, -h)
+		var r1 := _ramp_at(s1, h)
+		var under := func(v: Vector3) -> Vector3: return Vector3(v.x, 0.0 if solid else v.y - RAMP_T, v.z)
+		quad.call(tools[0], l0, r0, r1, l1, Vector3.UP)
+		quad.call(tools[0], l0, l1, under.call(l1), under.call(l0), l0 - r0)
+		quad.call(tools[0], r0, r1, under.call(r1), under.call(r0), r0 - l0)
+		if not solid:
+			quad.call(tools[0], under.call(l0), under.call(r0), under.call(r1), under.call(l1), Vector3.DOWN)
+			if not lifted:   # (the solid part's last face)
+				lifted = true
+				quad.call(tools[0], Vector3(l0.x, 0, l0.z), Vector3(r0.x, 0, r0.z), under.call(r0), under.call(l0), _ramp_at(s1) - _ramp_at(s0))
+		if i % 3 == 0:   # the rails' posts, the rails and the lines of light to the next ones
+			var s2 := minf(s0 + 3.0 * step, path_len)
+			for e in [-h + 0.04, h - 0.04]:
+				var a := _ramp_at(s0, e)
+				var b := _ramp_at(s2, e)
+				if _walled(a): continue
+				bar.call(tools[2], a + Vector3(0, 0.02, 0), b + Vector3(0, 0.02, 0), 0.03)
+				# (no rails at the bay, nothing before the game: owner 2026-12-22 - still kept on it, keep_on_ramp)
+				if s2 > bay_s - OPEN_BAY and s0 < bay_s + OPEN_BAY: continue
+				if s2 + 3.0 * step > bay_s - OPEN_BAY and s2 < bay_s: bar.call(tools[1], b, b + Vector3(0, 1.05, 0), 0.045)   # (the last one's end)
+				bar.call(tools[1], a, a + Vector3(0, 1.05, 0), 0.045)
+				bar.call(tools[1], a + Vector3(0, 1.03, 0), b + Vector3(0, 1.03, 0), 0.05)
+				bar.call(tools[1], a + Vector3(0, 0.52, 0), b + Vector3(0, 0.52, 0), 0.03)
+		if not solid and i % 14 == 5:   # held up: a post, or by the wall a bracket
+			var mid := _ramp_at(s0, 0.0, -RAMP_T)
+			if _walled(l0): bar.call(tools[1], _ramp_at(s0, -h - 0.1, -RAMP_T - 0.9), _ramp_at(s0, h - 0.3, -RAMP_T), 0.09)
+			else:
+				bar.call(tools[1], Vector3(mid.x, 0, mid.z), mid, 0.1)
+				legs.append(Vector2(mid.x, mid.z))
+	# the landing's end, its rail
+	var el := _ramp_at(path_len, -h)
+	var er := _ramp_at(path_len, h - 0.04)
+	var low := Vector3(0, -RAMP_T, 0)
+	quad.call(tools[0], el, er, er + low, el + low, _ramp_at(path_len) - _ramp_at(path_len - 0.2))
+	for y in [1.03, 0.52]: bar.call(tools[1], el + Vector3(0, y, 0), er + Vector3(0, y, 0), 0.05 if y > 1.0 else 0.03)
+	bar.call(tools[1], er, er + Vector3(0, 1.05, 0), 0.045)
+	var mats := [Look.paint(Color(0.3, 0.3, 0.36), 0.5, 0.3), Look.paint(Color(0.3, 0.3, 0.36), 0.3, 0.8), Look.glow(Color(0.35, 0.45, 1.0), 1.4)]
+	for i in 3:
+		var mesh := MeshInstance3D.new()
+		mesh.mesh = tools[i].commit()
+		mesh.material_override = mats[i]
+		if i == 2: mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_add(mesh)
+	# its lamps: small, cool, six along it (every other one shadowed: the rail's bars)
+	for k in 6:
+		var l := Look.omni(self, _ramp_at(path_len * (k + 0.5) / 6.0, -h + 0.25, 2.3), Color(0.6, 0.7, 1.0), 0.0, 6.5, LAYER | VIS, k % 2 == 0)
 		_set_layers(l)
 		lamps.append(l)
 		lamp_energy.append(3.5)
-		d += 45.0
-		k += 1
+	if main.tries.has("rampwalk"):
+		var line := ""
+		for i in count + 1: line += "%.2f,%.2f,%.2f " % [_ramp_at(i * step).x - drum.x, _ramp_at(i * step).z - drum.z, _ramp_y(i * step)]
+		print("ramp: %.1f m, the bay at %.1f, the landing from %.1f; legs %s\nramppath: %s" % [path_len, bay_s, land_s, str(legs), line])
+
+
+# An edge this close to the Tower's wall needs no rail.
+func _walled(v: Vector3) -> bool:
+	return Vector2(v.x - drum.x, v.z - drum.z).length() > DRUM_R - 0.45
 
 
 # Goat Up VR's tower against the Tower's wall: a real dark column at the game's own tower's axis, its back in the wall
@@ -611,24 +686,42 @@ func in_drum(p: Vector3) -> bool:
 	return Vector2(p.x - drum.x, p.z - drum.z).length() < DRUM_R and p.y < LEVEL + 1.5
 
 
-# Round the Tower: [metres from its middle, degrees on from the ramp's foot (0 .. 360)].
-func _polar(p: Vector3) -> Array:
+# By the ramp: [metres along it, metres off its middle line (right: +), whether past an end].
+func _by_ramp(p: Vector3) -> Array:
 	var v := Vector2(p.x - drum.x, p.z - drum.z)
-	return [v.length(), fposmod(rad_to_deg(v.angle()) - RAMP_FROM, 360.0)]
+	var s := path.get_closest_offset(v)
+	var a := _ramp_at(s)
+	var b := _ramp_at(s, 1.0)
+	var right := Vector2(b.x - a.x, b.z - a.z)
+	var to := v - Vector2(a.x - drum.x, a.z - drum.z)
+	return [s, to.dot(right), absf(to.dot(Vector2(right.y, -right.x))) > 0.06 and (s < 0.05 or s > path_len - 0.05)]
+
+
+# The corridor's door off the landing: on through the wall there (room8.gd's from there).
+func _at_cor(p: Vector3) -> bool:
+	return p.y > LEVEL - 0.3 and p.z < drum.z - RAMP_R and Vector2(p.x - drum.x, p.z - drum.z).length() < DRUM_R + 0.4 and absf(p.x - drum.x) < COR.x / 2.0 - 0.35
 
 
 # Feet on the ramp (or its landing): over its ribbon, at its height there.
 func on_ramp(p: Vector3) -> bool:
-	var q := _polar(p)
-	var r: float = q[0]
-	var d: float = q[1]
-	if r < DRUM_R - RAMP_OUT - RAMP_W - 0.1 or r > DRUM_R + 0.4 or d > RAMP_RISE + RAMP_LAND: return false
-	return absf(p.y - _ramp_y(d)) < 0.45
+	if _at_cor(p): return true
+	var q := _by_ramp(p)
+	return not q[2] and absf(q[1]) < RAMP_W / 2.0 + 0.1 and absf(p.y - _ramp_y(q[0])) < 0.45
+
+
+# A step on it that would cross its rails: kept to them, so one slides along (main.gd _walk).
+func keep_on_ramp(p: Vector3) -> Vector3:
+	if p.y > LEVEL + 1.0 or not owns(p) or _at_cor(p) or not on_ramp(p): return p
+	var q := _by_ramp(p)
+	var most := RAMP_W / 2.0 - 0.31
+	if absf(q[1]) <= most or (p.y <= 0.2 and absf(q[1]) > most + 0.3): return p   # (low: not one on the floor beside it)
+	var at := _ramp_at(q[0], clampf(q[1], -most, most))
+	return Vector3(at.x, p.y, at.z)
 
 
 # The ramp's top (main.gd's warp): on the landing, looking at Goat Up's tower.
 func landing() -> Vector3:
-	return _round(RAMP_FROM + RAMP_RISE + 6.0, DRUM_R - RAMP_OUT - RAMP_W / 2.0, LEVEL)
+	return _ramp_at(path_len - 1.7)
 
 
 func landing_yaw() -> float:
@@ -643,7 +736,7 @@ func owns(p: Vector3) -> bool:
 # The feet's height in the Tower (NAN: not in it - main.gd asks the others).
 func floor_y(p: Vector3) -> float:
 	if not owns(p): return NAN
-	if on_ramp(p): return _ramp_y(_polar(p)[1])
+	if on_ramp(p): return LEVEL if _at_cor(p) else _ramp_y(_by_ramp(p)[0])
 	return p.y if p.y > 1.2 else 0.0
 
 
@@ -655,24 +748,23 @@ func zone_at(p: Vector3) -> int:
 
 
 func allowed(p: Vector3) -> bool:
-	var q := _polar(p)
-	var r: float = q[0]
-	var d: float = q[1]
-	var band := DRUM_R - RAMP_OUT - RAMP_W   # (the ramp's inner edge)
-	if on_ramp(p) and p.y > 0.2:                                                                 # up the ramp, the landing
-		if d > RAMP_RISE + RAMP_LAND - 1.5: return false                                         # (the landing's end rail)
-		if r > band + 0.3 and r < DRUM_R - RAMP_OUT - 0.3: return true
-		# (the corridor's door off the landing: on through the wall, room8.gd's from there)
-		return r >= DRUM_R - RAMP_OUT - 0.3 and r < DRUM_R + 0.4 and p.y > LEVEL - 0.3 and absf(p.x - drum.x) < COR.x / 2.0 - 0.35 and p.z < drum.z
+	var r := Vector2(p.x - drum.x, p.z - drum.z).length()
+	if r > DRUM_R + 3.0: return false
+	var q := _by_ramp(p)
+	var on := on_ramp(p)
+	if on and p.y > 0.2:                                                                         # up the ramp, the landing
+		return _at_cor(p) or (absf(q[1]) < RAMP_W / 2.0 - 0.3 and q[0] < path_len - 0.3)
 	if p.y > 1.2: return false
 	var dz := absf(p.z - zd)
 	if p.x > hx0 - 0.5 and p.x <= hx0 + 0.3 and dz < room6.CAT_W / 2.0 - 0.3: return true        # off the catwalk
 	if p.x >= hx1 - 0.45 and p.x < drum.x - DRUM_R + 0.6 and dz < OPEN.x / 2.0 - 0.3: return true # the way in
 	if r >= DRUM_R - 0.4: return false
 	if Vector2(p.x - goat_at.x, p.z - goat_at.z).length() < GOAT_R + 0.4: return false           # Goat Up's tower
-	if r > band - 0.3 and d <= RAMP_RISE + RAMP_LAND:                                            # under the ramp: its foot, or where it is high
-		if on_ramp(p): return r > band + 0.3 and r < DRUM_R - RAMP_OUT - 0.3
-		return _ramp_y(d) - RAMP_T > HEADROOM
+	if not q[2] and absf(q[1]) < RAMP_W / 2.0 + 0.3:                                             # under the ramp: its foot, or where it is high
+		if on: return absf(q[1]) < RAMP_W / 2.0 - 0.3
+		if _ramp_y(q[0]) - RAMP_T <= HEADROOM: return false
+	for l in legs:
+		if Vector2(p.x - drum.x, p.z - drum.z).distance_to(l - Vector2(drum.x, drum.z)) < 0.35: return false
 	return true                                                                                  # the Tower's floor
 
 
@@ -775,68 +867,67 @@ func update(delta: float, p: Vector3, pad: Array, zone: int, fade: float) -> voi
 
 
 # THE HEAD FOLLOWS THE GOAT (owner 2026-12-18: "have the player head track the goat with a slow follow ... head tilted
-# slightly up"). The game tells us nothing of it, but its pictures do (goatpics, 2026-12-18): in play the game turns
-# its tower to keep the goat at one place across (x ~1008 of 1920, every picture) and the screen scrolls up, the goat
-# jumping to keep on it - only its height moves (y 275 .. 776 of 1080: the 6-8 floors it ranges over). So every
-# 0.1 s one narrow column of the game's picture there (48 px, shrunk to 12 x a third) is read: the white of the goat,
-# its middle row -> how far above / below the picture's middle, by the game's own field of view (eye_tans) -> the tilt
-# it wants; eased there slowly. A jump of more than a quarter of the picture is taken only when seen 3 times running
-# (something else white in the column); nothing seen for 2 s (a death, the restart): back to GOAT_PITCH.
+# slightly up"). In play the screen scrolls up and the goat jumps to keep on it; goat_eye.gd finds it in the game's
+# pictures, anywhere across the tower -> the tilt that looks at it, a little over it, down as well as up; eased there
+# slowly. DOWN AT ONCE (2026-12-22, owner: "Play starts and we should look down immediately, currently the player is
+# off-screen when we start ... the low tracking is too slow"): with no goat of the player's for 2 s (between games) the
+# head waits where one will start (STARTS); and the further below the view the goat is, the faster the head goes down.
+const GOAT_FACE := 2.65               # the goats' line: this far out from the tower's axis
+const LOOK_OVER := 0.05               # (radians)
+const CALM := 0.12
+const STARTS := 3.3                   # where a game's goat starts (m)
+const PLAYS := Vector2(1.2, 9.5)      # the heights it plays at (m): below, it is falling to its death - not followed
 var _sig_next := 0.0
 var _sig_file: FileAccess = null
 var goat_off_t := 9.0               # how long Goat Up has not been wanted (s): put away after 2
 var tilt := GOAT_PITCH
 var tilt_want := GOAT_PITCH
+var eye := GoatEye.new()
 var _look_t := 0.0
 var _seen_y := -1.0
-var _odd := 0
 var _lost_t := 0.0
 
+
+# The tilt that looks at this place on the tower, from where one stands (turned to the tower's middle).
+func _tilt_to(on: Vector3, from: Vector3) -> float:
+	var ahead := Vector3(goat_at.x - from.x, 0, goat_at.z - from.z).normalized()
+	return clampf(atan2(on.y - from.y - main.EYE, maxf(0.5, (on - from).dot(ahead))) + LOOK_OVER, -0.6, 0.8)
+
+
+func _start_tilt(from: Vector3) -> float:
+	return _tilt_to(goat_at + goat_out * GOAT_FACE + Vector3(0, STARTS - goat_at.y, 0), from)
+
+
 func _follow(delta: float) -> void:
+	var news := eye.take()
 	if not goat_played or goat.looking:
-		tilt = GOAT_PITCH
-		tilt_want = GOAT_PITCH
+		tilt = _start_tilt(main.player_pos)
+		tilt_want = tilt
 		_seen_y = -1.0
+		_lost_t = 0.0
+		eye.forget()
 		return
 	_look_t += delta
 	_lost_t += delta
-	if _look_t >= 0.1:
+	if _look_t >= 0.1 and not eye.busy():
 		_look_t = 0.0
-		var y := _goat_y()
-		if y >= 0.0:
-			if _seen_y < 0.0 or absf(y - _seen_y) < 0.25: _odd = 0
-			else: _odd += 1
-			if _odd == 0 or _odd >= 3:
-				_odd = 0
-				_seen_y = y
-				_lost_t = 0.0
-				# (within a tenth of the picture of its middle: left be - the head doesn't chase every hop)
-				var off := 0.5 - y
-				off = signf(off) * maxf(0.0, absf(off) - 0.1)
-				var tans: float = goat.eye_tans.y
-				tilt_want = clampf(tilt + atan(off * 2.0 * tans), 0.05, 0.6)
-	if _lost_t > 2.0: tilt_want = GOAT_PITCH
-	tilt = lerpf(tilt, tilt_want, 1.0 - exp(-delta / 1.6))   # (slow: ~2 s to most of the way)
+		var drawn = goat.mat.get_shader_parameter("drawn")   # (the room -> the head this picture was drawn for)
+		if drawn is Transform3D: eye.look(goat.exhibit.picture_image, goat.exhibit.pic_w, goat.exhibit.pic_h, drawn, goat.eye_tans, goat_at, goat_out)
+	if news and eye.seen and eye.at.y >= PLAYS.x and eye.at.y <= PLAYS.y:
+		_seen_y = eye.at.y
+		_lost_t = 0.0
+		# (within CALM of where it looks: left be - the head doesn't chase every hop)
+		var off := _tilt_to(eye.at, stand_at) - tilt
+		tilt_want = tilt + signf(off) * maxf(0.0, absf(off) - CALM)
+	if _lost_t > 2.0:
+		tilt_want = _start_tilt(stand_at)
+		_seen_y = -1.0
+	var slow := lerpf(1.2, 0.2, smoothstep(0.04, 0.25, tilt - tilt_want))   # (up: ~2 s to most of the way; down: at once when it's far)
+	tilt = lerpf(tilt, tilt_want, 1.0 - exp(-delta / slow))
 
 
-# The goat's height in the game's last picture (0 top .. 1 bottom); -1: not seen.
-func _goat_y() -> float:
-	var img: Image = goat.exhibit.picture_image
-	var w: int = goat.exhibit.pic_w
-	var h: int = goat.exhibit.pic_h
-	if img == null or w < 64 or h < 64 or img.get_width() != w: return -1.0
-	var col := img.get_region(Rect2i(int(w * 984.0 / 1920.0), 0, maxi(4, int(w * 48.0 / 1920.0)), h))
-	var rows := h / 3
-	col.resize(12, rows, Image.INTERPOLATE_BILINEAR)
-	var data := col.get_data()   # (RGBA8)
-	var ys: Array[int] = []
-	for y in rows:
-		var at := y * 48
-		for x in 12:
-			var i := at + x * 4
-			if data[i + 3] > 150 and data[i] > 175 and data[i + 1] > 175 and data[i + 2] > 175: ys.append(y)
-	if ys.size() < 3: return -1.0
-	return (ys[ys.size() / 2] + 0.5) / float(rows)
+func _exit_tree() -> void:
+	eye.stop()
 
 
 func _prompt(p: Vector3) -> void:
@@ -880,16 +971,14 @@ func _tests() -> void:
 			_win_n = 0; _win_slow = 0; _win_worst = 0.0; _win_sum = 0.0; _goat_us = 0.0; _goat_worst = 0.0
 	if main.tries.has("rampdown") and frames >= 300 and _down_d >= 0.0:
 		var dt: float = main.get_process_delta_time()
-		var mid_r := DRUM_R - RAMP_OUT - RAMP_W / 2.0
 		_down_d += dt * 3.0
-		var top := RAMP_RISE + RAMP_LAND - 2.0
-		var deg := top - rad_to_deg(_down_d / mid_r)
-		if deg > 2.0:
-			main.player_pos = _round(RAMP_FROM + deg, mid_r, _ramp_y(deg))
-			main.yaw = main._yaw_to(main.player_pos, _round(RAMP_FROM + deg - 6.0, mid_r, 0))
+		var s := path_len - 0.5 - _down_d
+		if s > 0.2:
+			main.player_pos = _ramp_at(s)
+			main.yaw = main._yaw_to(main.player_pos, _ramp_at(maxf(s - 0.8, 0.0)))
 		else:
-			var foot := _round(RAMP_FROM + 2.0, mid_r, 0)
-			var k := (_down_d - deg_to_rad(top - 2.0) * mid_r) / foot.distance_to(drum)
+			var foot := _ramp_at(0.2)
+			var k := -s / foot.distance_to(drum)
 			main.player_pos = foot.lerp(drum + Vector3(0, 0, 3.0), minf(k, 1.0))
 			main.yaw = main._yaw_to(foot, drum)
 			if k >= 1.0:
@@ -897,25 +986,26 @@ func _tests() -> void:
 				_down_d = -1.0
 		if dt > 0.0095:
 			_down_slow += 1
-			if _down_slow < 12: print("route: frame %d %.1f ms at %.0f deg, y %.1f" % [frames, dt * 1000.0, deg, main.player_pos.y])
+			if _down_slow < 12: print("route: frame %d %.1f ms at %.1f m, y %.1f" % [frames, dt * 1000.0, s, main.player_pos.y])
 	if main.tries.has("rampwalk") and frames >= 200:   # (tests: in by the hall's end, across to the ramp's foot, up it to the landing; 3 m a second)
-		var mid_r := DRUM_R - RAMP_OUT - RAMP_W / 2.0
 		var d := (frames - 200) * 0.05
-		var foot := _round(RAMP_FROM + 2.0, mid_r, 0)
 		var start := drum - Vector3(DRUM_R - 1.0, 0, 0)
-		var leg := start.distance_to(foot)
+		var before := _ramp_at(0.0) - (_ramp_at(0.5) - _ramp_at(0.0)).normalized() * 1.0   # (a metre before its foot)
+		before.y = 0.0
+		var leg := start.distance_to(before)
 		if d <= leg:
-			main.player_pos = start.lerp(foot, d / leg)
-			main.yaw = main._yaw_to(start, foot)
+			main.player_pos = start.lerp(before, d / leg)
+			main.yaw = main._yaw_to(start, before)
 		else:
-			var deg := minf(2.0 + rad_to_deg((d - leg) / mid_r), RAMP_RISE + RAMP_LAND - 2.0)
-			main.player_pos = _round(RAMP_FROM + deg, mid_r, _ramp_y(deg))
-			main.yaw = main._yaw_to(main.player_pos, _round(RAMP_FROM + deg + 6.0, mid_r, 0))
+			var s := minf(d - leg - 1.0, path_len - 0.5)
+			main.player_pos = _ramp_at(s) if s >= 0.0 else before.lerp(_ramp_at(0.0), s + 1.0)
+			if s < path_len - 1.0: main.yaw = main._yaw_to(main.player_pos, _ramp_at(maxf(s, 0.0) + 0.8))
+		if not allowed(main.player_pos) or absf(floor_y(main.player_pos) - main.player_pos.y) > 0.05: print("rampwalk: BAD at %s, floor %.2f" % [str(main.player_pos - drum), floor_y(main.player_pos)])
 		if frames % 120 == 0: print("rampwalk: frame %d at %s  zone %d  allowed %s  on the ramp %s" % [frames, str(main.player_pos), main.zone, str(allowed(main.player_pos)), str(on_ramp(main.player_pos))])
 	# (tests: --x=goat,goatpics - played once its pictures come; then the game's own picture, and a view of the room,
 	# saved every 2 s into the userdata - to find the goat in them)
 	if main.tries.has("goatpics"):
-		if not goat_played and goat.on and goat.exhibit.taken > 30 and frames % 60 == 0:
+		if not goat_played and goat.on and goat.exhibit.taken > 30 and frames > 220 and frames % 60 == 0:
 			print("goatpics: played at frame %d -> %s" % [frames, str(use(main.player_pos, main.yaw, main.pitch))])
 		# (its intro is a scroll round the level - the goats there are pickups; A gets into play: owner 2026-12-18. Only
 		# once the game select is over: there A is Gridrunner - vr_game.gd presses B until PICK_TILL)
@@ -930,14 +1020,18 @@ func _tests() -> void:
 		elif goat_played and since >= 22.0 and now_s > goat.tap_until + 0.65:
 			goat._tap(0)
 			goat.tap_until = now_s + 0.6
+		# (goatside: the goat run right, left, right ... 1.6 s each way from the first jump on)
+		if goat_played and since > 20.0 and main.tries.has("goatside"): goat.test_x = [1.0, 0.0, -1.0, -1.0, 0.0, 1.0][int(since / 0.8) % 6]
 		# (pictures saved only with goatsave: two 1920 x 1080 PNGs every half second hold the museum up - its pace
 		# tests ran with it on at first and blamed the game)
 		if goat_played and since > 22.0 and frames % 60 == 0 and goat.exhibit.picture_image != null and goat.exhibit.pic_w > 0 and not main.tries.has("goatsave"):
-			if frames % 600 == 0: print("goatpics: frame %d  goat at %.2f  tilt %.2f -> %.2f" % [frames, _seen_y, tilt, tilt_want])
-		elif goat_played and since > 22.0 and frames % 60 == 0 and goat.exhibit.picture_image != null and goat.exhibit.pic_w > 0:
+			print("goatpics: frame %d  goat at %.2f m  tilt %.2f -> %.2f" % [frames, _seen_y, tilt, tilt_want])
+		elif goat_played and since > (14.0 if main.tries.has("goatstart") else 22.0) and frames % (6 if main.tries.has("goatdense") else 30 if main.tries.has("goatstart") else 60) == 0 and goat.exhibit.picture_image != null and goat.exhibit.pic_w > 0:
 			goat.exhibit.picture_image.save_png(str(main.userdata).path_join("goat_%05d.png" % frames))
-			main.get_viewport().get_texture().get_image().save_png(str(main.userdata).path_join("room_%05d.png" % frames))
-			print("goatpics: frame %d picture %dx%d  goat at %.2f  tilt %.2f -> %.2f" % [frames, goat.exhibit.pic_w, goat.exhibit.pic_h, _seen_y, tilt, tilt_want])
+			var dr = goat.mat.get_shader_parameter("drawn")
+			if dr is Transform3D: print("goateye: %d %s" % [frames, JSON.stringify([eye.seen, eye.at.x, eye.at.y, eye.at.z, tilt, tilt_want, eye.spy_ms])]); print("goatview: %d %s" % [frames, JSON.stringify([dr.basis.x.x, dr.basis.y.x, dr.basis.z.x, dr.origin.x, dr.basis.x.y, dr.basis.y.y, dr.basis.z.y, dr.origin.y, dr.basis.x.z, dr.basis.y.z, dr.basis.z.z, dr.origin.z, goat.eye_tans.x, goat.eye_tans.y, goat_at.x, goat_at.y, goat_at.z, goat_out.x, goat_out.z])])
+			if not main.tries.has("goatdense"): main.get_viewport().get_texture().get_image().save_png(str(main.userdata).path_join("room_%05d.png" % frames))
+			print("goatpics: frame %d picture %dx%d  goat at %.2f m  tilt %.2f -> %.2f" % [frames, goat.exhibit.pic_w, goat.exhibit.pic_h, _seen_y, tilt, tilt_want])
 	# (tests: --x=warp21,goat,goatsig[,paced] - THE GAME'S SPEED, timed: nothing pressed past the game select, its
 	# picture shrunk to 32 x 18 greys every 0.1 s of the clock into the userdata's goatsig.bin - a float of seconds
 	# since the first picture, then 576 bytes; how fast its intro moves is read from them)
@@ -975,8 +1069,40 @@ func _tests() -> void:
 				var v := String(t).substr(5)
 				main.player_pos.x = hx0 + (-float(v.substr(1)) if v.begins_with("m") else float(v)) / 10.0
 				main.pitch = -0.3
+	if main.tries.has("rampslide") and frames == 200:   # (tests: up and down it by the visitor's own steps, steered up to 50 degrees wrong: into the rails)
+		for wrong in [-50.0, -25.0, 0.0, 25.0, 50.0]:
+			for up in [true, false]:
+				var at := _ramp_at(0.5 if up else path_len - 0.6)
+				var n := 0
+				while n < 4000 and (_by_ramp(at)[0] < path_len - 0.8 if up else at.y > 0.02) and on_ramp(at):
+					var s: float = _by_ramp(at)[0]
+					var way := (_ramp_at(clampf(s + (0.3 if up else -0.3), 0.0, path_len)) - _ramp_at(s)) * Vector3(1, 0, 1)
+					var from := at
+					at = keep_on_ramp(at + way.normalized().rotated(Vector3.UP, deg_to_rad(wrong)) * 0.075)
+					if not allowed(at): at = from
+					at.y = floor_y(at)
+					n += 1
+				print("rampslide: %s %.0f wrong: %d steps, at %.1f m of %.1f, y %.2f" % ["up" if up else "down", wrong, n, _by_ramp(at)[0], path_len, at.y])
+		# the floor: what can be walked to from the way in (25 cm squares)
+		var seen := {Vector2i(-32, 0): true}
+		var open := [Vector2i(-32, 0)]
+		while not open.is_empty():
+			var o: Vector2i = open.pop_back()
+			for w in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var t: Vector2i = o + w
+				if not seen.has(t) and absi(t.x) < 36 and absi(t.y) < 36 and allowed(drum + Vector3(t.x, 0, t.y) * 0.25):
+					seen[t] = true
+					open.append(t)
+		for z in range(-35, 36, 2):
+			var row := ""
+			for x in range(-35, 36): row += "." if seen.has(Vector2i(x, z)) else "o" if allowed(drum + Vector3(x, 0, z) * 0.25) else "#"
+			print(row)
+	if main.tries.has("goatbay") and frames == 200:   # (tests: on the ramp before Goat Up, facing it)
+		main.player_pos = _ramp_at(bay_s)
+		main.yaw = main._yaw_to(main.player_pos, goat_at)
+		main.pitch = GOAT_PITCH
 	if main.tries.has("goatlook") and frames == 200:   # (tests: on the landing, looking at Goat Up's tower)
-		main.player_pos = _round(RAMP_FROM + RAMP_RISE + 6.0, DRUM_R - RAMP_OUT - RAMP_W / 2.0, LEVEL)
+		main.player_pos = landing()
 		main.yaw = main._yaw_to(main.player_pos, goat_at)
 		main.pitch = -0.05
 
