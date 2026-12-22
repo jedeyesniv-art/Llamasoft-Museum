@@ -22,6 +22,10 @@ const Exhibit := preload("res://exhibit.gd")
 const Look := preload("res://look.gd")
 const Paths := preload("res://paths.gd")
 
+const RawFilm := preload("res://raw_film.gd")
+static var raw_films := true         # (tests: --x=videofilms - the .ogv even where there is a .film)
+static var raw_dir := ""             # (tests: --x=testfilms - logs/testfilms' films before the museum's)
+
 const STOP_AFTER := 5.0              # the pad put down: the game is kept this long, then closed
 
 var game_id := ""
@@ -48,7 +52,7 @@ var cased := false                  # the overhaul's housing: a dark case round 
 
 var exhibit: Exhibit
 var material: ShaderMaterial
-var film: VideoStreamPlayer         # null: no loop
+var film: Node                      # null: no loop - a VideoStreamPlayer, or a RawFilm (raw_film.gd: the game's own pixels)
 var sound: AudioStreamPlayer3D      # the loop's sound, here in the room
 var live := false                   # the game's own picture is on the screen
 var always_live := false
@@ -273,7 +277,25 @@ func _panel() -> void:
 	add_child(label)
 
 
+# A film of the game's own pixels (tools/museum/film_pack.py), its CRT drawn here; else the recorded video.
+func _raw_loop(dir: String) -> bool:
+	for d in [raw_dir, dir]:
+		var at: String = d.path_join(game_id + ".film")
+		if d == "" or not raw_films or not FileAccess.file_exists(at): continue
+		var f = RawFilm.new()
+		if not f.open(at):
+			f.free()
+			continue
+		film = f
+		add_child(film)
+		filming = true
+		_loop_sound(at + ".ogg")
+		return true
+	return false
+
+
 func _loop(dir: String) -> void:
+	if _raw_loop(dir): return
 	var ogv := dir.path_join(game_id + ".ogv")
 	if not FileAccess.file_exists(ogv): return
 	var ogg := dir.path_join(game_id + ".ogg")
@@ -289,6 +311,10 @@ func _loop(dir: String) -> void:
 	add_child(film)
 	film.play()
 	filming = true
+	_loop_sound(ogg)
+
+
+func _loop_sound(ogg: String) -> void:
 	if FileAccess.file_exists(ogg):
 		var s := AudioStreamOggVorbis.load_from_file(ogg)
 		if s != null:
@@ -437,16 +463,16 @@ func upkeep(delta: float, film_ok: bool, playing: bool, may_wake: bool, hush: bo
 		return
 	# the film: only while main.gd says so (and its first pictures, for a still to stand there); the sound is put
 	# in step with it (moving the sound's place costs nothing, moving a film's means decoding up to a second of it)
-	var want := film_ok or big or film.stream_position < 0.4
+	var want: bool = film_ok or big or film.stream_position < 0.4
 	if want != filming:
 		filming = want
 		film.paused = not want
 		if want and sound != null: sound.seek(fposmod(film.stream_position, maxf(0.1, length)))
 	if filming:
-		var tex := film.get_video_texture()
+		var tex: Texture2D = film.get_video_texture()
 		if tex != null: _show(tex)
 		if sound != null and length > 1.0:
-			var off := fposmod(film.stream_position - sound.get_playback_position() + length / 2.0, length) - length / 2.0
+			var off: float = fposmod(film.stream_position - sound.get_playback_position() + length / 2.0, length) - length / 2.0
 			if absf(off) > 0.25: sound.seek(fposmod(film.stream_position, length))
 	if sound != null:
 		sound.volume_db = (-9.0 if hush else 0.0) + linear_to_db(loudness) + linear_to_db(maxf(fade, 0.0001))

@@ -3665,6 +3665,7 @@ int main(int argc, char** argv) {
   // (exhibit.h SendRaw) - the picture with the CRT drawn here and read back only while something is drawn over it (the
   // menu, a toast, a pause, Deflex's helpers)
   bool exhibit_raw = false;
+  bool exhibit_raw_always = false;   // (=always: Deflex V and Super Deflex too, without their helper marks - the museum's films)
   struct Shot { int frame; std::string path; };
   int glide_frame = -1, glide_n = 0;
   int pdump0 = -1, pdump1 = -1, pdump_n = 0;   // --picdump
@@ -3727,6 +3728,7 @@ int main(int argc, char** argv) {
     else if (a == "--exhibit-cpu") exhibit_cpu = true;
     else if (a.rfind("--exhibit=", 0) == 0) exhibit_port = std::atoi(val("--exhibit=").c_str());
     else if (a == "--exhibit-raw") exhibit_raw = true;
+    else if (a == "--exhibit-raw=always") exhibit_raw = exhibit_raw_always = true;
     else if (a.rfind("--winsize=", 0) == 0) std::sscanf(val("--winsize=").c_str(), "%dx%d", &win_w, &win_h);
     else if (a.rfind("--winshot=", 0) == 0) { auto s = frame_file("--winshot="); winshot_at = s.frame; winshot_file = s.path; }
     else if (a.rfind("--shot=", 0) == 0) shots.push_back(frame_file("--shot="));
@@ -4458,8 +4460,8 @@ int main(int argc, char** argv) {
     // THE MUSEUM DRAWS THE LOOK (--exhibit-raw): nothing over the picture - the frame and how to draw it go as they are
     const std::string game_now = g_ver ? g_ver->game : "";
     const bool raw = exhibit_raw && exhibit::On() && !exhibit_surface && f.width && !menu::Shown() &&
-                     !menu::ToastShown(SDL_GetTicksNS()) && !ml_paused && !bx_paused && game_now != "deflex_v" &&
-                     game_now != "super_deflex";
+                     !menu::ToastShown(SDL_GetTicksNS()) && !ml_paused && !bx_paused &&
+                     (exhibit_raw_always || (game_now != "deflex_v" && game_now != "super_deflex"));
     if (raw) {
       int ww = 0, wh = 0;
       SDL_GetRenderOutputSize(ren, &ww, &wh);

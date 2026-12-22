@@ -671,6 +671,20 @@ floor plan only:
   - OPEN: the walls are still plain teal plaster between the pilasters (art from the games: stage 3); nothing under
     the roof but trusses (ducts would hang in front of the parade); the upper nave walls are black.
 - THE TEN SCREENS (screen.gd: film always, live only on A at the mark; LIVE_MAX 3 games).
+- THE FILMS OF THE GAMES' OWN PIXELS (2026-12-22, a trial; owner: "these games have black backgrounds, we get a lot of
+  artefacts"). The Theora films hold the finished CRT picture: noise in the blacks, colour smeared at edges. A .film
+  (tools/museum/film_pack.py: its layout) holds the game's flat picture, lossless (zstd, a quarter second a piece), and
+  raw_film.gd draws the CRT as it plays, in the video player's place in screen.gd; a game without one keeps its .ogv.
+  - Recorded by record_session.gd (film_session.bat): takes in Museum\film\takes (the masters, never shipped).
+  - The nearest FILMS_NEAR (2) have the whole CRT, the rest THE FAR LOOK (scanlines, one 640 x 480 pass, its colour
+    and light matched to within ~10 %); drawn only as the picture changes. main.gd _films_near.
+  - Measured (this PC, 4K, the way in, all 13 hall films forced on; scripted 8 - 20 s films): the CRT passes 0.28 ms GPU
+    (all near: 0.66), the films' decoding 0.5 ms -> 0. Sizes 0.1 - 9 MB a minute (Voidrunner). The Deck, Gridrunner's
+    alone: 59.4 - 60 fps round the hall; the video films left cost it 2 - 3 ms of processor a frame.
+  - Each picture has its own size and look (a game may frame its screens differently). Deflex V / Super Deflex:
+    retro8 --exhibit-raw=always (their helper marks not drawn). The performance log: "the games' own films".
+  - Packaging leaves out the old .ogv / .ogg / small copy of a game that has a .film.
+  - Tests: --x=testfilms (logs\testfilms before Museum\loops), videofilms (the old ones), allnear, nonear.
 - A NEW SAVE'S LAWN (2026-12-22): its game was driven to its first lawn on the visitor's own first visit - bare soil
   for half a minute. The two states and the kept copies now come as a set, Museum\lawn (six files, shipped; made by
   tools/museum/lawn_seed.py: again after a change to c64lite's saved states or the default CRT look), copied into a

@@ -130,7 +130,7 @@ games and files the Collection has - it would have zero games without it. A rele
   --userdata keep theirs apart). A game program becomes an exhibit through src/exhibit.* + src/exhibit_link.h
   (retro8 --exhibit=<port>: no window, the museum is its display and pad; exhibit.gd on the Godot side).
 - The hall carries 2-3 live games at most: a screen nobody is near shows a recorded loop (`record.bat [game id]` ->
-  Museum\loops\<id>.ogv, CRT++ baked in). Museum\ = the museum's own files (git-ignored, never shipped as-is).
+  Museum\loops\<id>.ogv, CRT++ baked in; or <id>.film, the game's own pixels: film_session.bat, raw_film.gd). Museum\ = the museum's own files (git-ignored, never shipped as-is).
 - The rooms: main.gd (the way in, the hall, the Sheep corridor), room2 (the second room), room3 (the bedroom), room4
   + station.gd (the Tempest Zone), room5 (the way down: the snake tunnel), room6 + void_set.gd (THE VOID: the landing and the
   handhelds' columns, Space Giraffe's living room - built square, turned: room_world / room_local), room7 + vr_game.gd (the far shore: Revolution; THE TOWER: Goat Up

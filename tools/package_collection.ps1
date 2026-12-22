@@ -194,6 +194,8 @@ if ($Edition -eq "museum") {
         $rel = $f.FullName.Substring($msrc.Length + 1)
         if ($mskip | Where-Object { $rel -eq $_ -or $rel.StartsWith("$_\") }) { continue }
         if ($rel -match $mraw) { continue }
+        # (a game with a film of its own pixels: its old video, its sound and the Deck's copy stay at home)
+        if ($rel -match '^loops\\(small\\)?([^\\]+)\.(ogv|ogg)$' -and (Test-Path -LiteralPath (Join-Path $msrc "loops\$($Matches[2]).film"))) { continue }
         if ($f.Name -like "*.kept" -or $f.Extension -eq ".log") { continue }   # (a recording's log: not the museum's)
         $dst = Join-Path $mfiles $rel
         New-Item -ItemType Directory -Force (Split-Path $dst) | Out-Null

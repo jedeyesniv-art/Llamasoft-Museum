@@ -41,7 +41,11 @@ TO DO, the release:
 - A second PC: AMD or Intel graphics, and a slow one for the first start's probe.
 - Known hitches: Goat Up's start, Neon's start near the tunnel's end, the arch.
 TO DO, the visit:
-- Real title-to-title films for the hall (all eleven are 30 s placeholders) and the second room.
+- Real films for the hall and the second room (32), played by the owner: films of the games' own pixels, nothing lost
+  (MUSEUM.md THE FILMS OF THE GAMES' OWN PIXELS). The trial (Gridrunner VIC-20) is on the wall, seen by
+  the owner on the PC and the Deck (22 Dec: "very good results"; its log 59.4 - 60 fps round the hall). NOW: the owner
+  plays film_batch_1.bat .. 4 (eight each, one filmed already passed over; Andes Attack and Defenda are near-twins);
+  then the play folder, and the Deck's log again ("the games' own films": their CRTs' cost, more of them at once).
 - Sound from each exhibit's own place; clicks on the panels; solid screens (one can walk through some).
 - A Credits page in the museum's menu; look sensitivity and field of view in its options.
 - Second passes: the bedroom and its corridor, the VLM-2 tunnel, the Tower's inside, the holodeck.

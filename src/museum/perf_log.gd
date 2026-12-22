@@ -16,6 +16,7 @@ const Exhibit := preload("res://exhibit.gd")
 const ProcStats := preload("res://proc_stats.gd")
 const Look := preload("res://look.gd")
 const SyncNudge := preload("res://sync_nudge.gd")
+const RawFilm := preload("res://raw_film.gd")
 const PERIOD := 10.0
 
 var _file: FileAccess
@@ -33,6 +34,7 @@ var _split := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]   # the frames' wall clock, summed:
 # their pictures' pixels - on the line, the average.
 var _films: Array = []
 var _film_looks := 0
+var _raw := [0.0, 0.0, 0.0]           # raw_film.gd drawing(), summed
 var _film_n := 0
 var _film_px := 0.0
 var _proc := ProcStats.new()
@@ -85,6 +87,8 @@ func frame(part: String, delta: float, script_us: int, cpu_ms: float, gpu_ms: fl
 	for i in mini(6, split.size()): _split[i] += float(split[i])
 	if _deltas.size() % 15 == 1:
 		_film_looks += 1
+		var rf: Array = RawFilm.drawing()
+		for i in 3: _raw[i] += float(rf[i])
 		for f in _films:
 			if not is_instance_valid(f): continue
 			var v := f as VideoStreamPlayer
@@ -124,6 +128,8 @@ func _write(now: float) -> void:
 	# (owner 2026-12-21: the stutter into the void - the Deck swapping): Godot's own memory, and what it holds on the GPU
 	# (the Deck's GPU shares the machine's memory)
 	line += "; 3D at %.0f%%" % (_scale / n * 100.0)
+	if _film_looks > 0 and _raw[0] > 0.0: line += "; the games' own films %.1f (%.1f with the whole CRT), their CRTs gpu %.2f ms" % [_raw[0] / _film_looks, _raw[1] / _film_looks, _raw[2] / _film_looks]
+	_raw = [0.0, 0.0, 0.0]
 	if _film_looks > 0: line += "; films playing %.1f (%.2f Mpx)" % [float(_film_n) / _film_looks, _film_px / _film_looks / 1e6]
 	var own := Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0   # (0 in an exported museum: counted only in Godot's debug builds)
 	line += "; %son the GPU %.0f MB (textures %.0f, buffers %.0f)" % ["Godot's memory %.0f MB, " % own if own > 0.0 else "",

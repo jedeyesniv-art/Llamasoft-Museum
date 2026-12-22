@@ -1475,6 +1475,8 @@ func _wall_changed() -> void:
 
 
 func _build_screens(ud: String) -> void:
+	Screen.raw_films = not tries.has("videofilms")
+	if tries.has("testfilms"): Screen.raw_dir = Paths.at("logs/testfilms")
 	var root := Paths.repo()
 	var loops := "" if auto_play or tries.has("noloops") else Paths.at("Museum/loops")
 	# the wall
@@ -2181,6 +2183,19 @@ func _volume_out(at: Vector3) -> int:
 	return int(lerpf(255.0, 45.0, clampf((d - 6.0) / 30.0, 0.0, 1.0)))
 
 
+# THE FILMS OF THE GAMES' OWN PIXELS (raw_film.gd, 2026-12-22): the nearest FILMS_NEAR with the whole CRT, the others
+# the far look (the one near keeps it until another is a metre nearer; the big wall counts as BIG_NEARER closer).
+# --x=allnear / nonear: all of them, none.
+const FILMS_NEAR := 2
+const BIG_NEARER := 12.0
+func _films_near(by_far: Array) -> void:
+	var l := []
+	for e in by_far + [[wall_screen.centre().distance_to(camera.global_position) - BIG_NEARER, wall_screen]]:
+		if e[1].film is Screen.RawFilm: l.append([e[0] - (1.0 if e[1].film.near else 0.0), e[1]])
+	l.sort_custom(func(a, b): return a[0] < b[0])
+	for i in l.size(): l[i][1].film.near = tries.has("allnear") or (i < FILMS_NEAR and not tries.has("nonear"))
+
+
 # The screens, once a frame: asleep and awake by where the visitor is and what the hall can carry, their links,
 # their pads and pictures.
 func _screens_exchange(delta: float, d: int, hz: float) -> void:
@@ -2211,6 +2226,7 @@ func _screens_exchange(delta: float, d: int, hz: float) -> void:
 	by_far.sort_custom(func(a, b): return a[0] < b[0])
 	var film_ok := {}
 	for i in mini(99 if tries.has("allfilms") else FILMS_MAX, by_far.size()): film_ok[by_far[i][1]] = true   # (allfilms: measuring)
+	_films_near(by_far)
 	for s in screens:
 		if s.zone != zone and zone_k[s.zone] <= 0.0 and not (corridor and s.zone == Zone.ROOM2):   # (another part of the museum, faded out: off)
 			s.switch_off()
