@@ -684,6 +684,10 @@ floor plan only:
   - Each picture has its own size and look (a game may frame its screens differently). Deflex V / Super Deflex:
     retro8 --exhibit-raw=always (their helper marks not drawn). The performance log: "the games' own films".
   - Packaging leaves out the old .ogv / .ogg / small copy of a game that has a .film.
+  - Measured with batches 1 and 2 in (22 Dec, the hall). The Deck (36 s, Medium, 85 %): 58.3 - 59.7 fps, slowest 1 %
+    39 - 55, 1 - 11 frames over 20 ms in 10 s; gpu 7.4 - 10.2 ms, of it the films' CRTs 2.0 - 4.4 (1.1 - 2.8 films,
+    about 2 ms for each whole CRT); the video films left 1.0 - 2.5 ms of processor. With Gridrunner's film alone: 59.4 -
+    60 fps, slowest 1 % 54 - 60, 0 - 4 over 20 ms. The PC (4K, High): 119 - 120 fps, none over 20 ms, CRTs 0.19 - 0.37.
   - Tests: --x=testfilms (logs\testfilms before Museum\loops), videofilms (the old ones), allnear, nonear.
 - A NEW SAVE'S LAWN (2026-12-22): its game was driven to its first lawn on the visitor's own first visit - bare soil
   for half a minute. The two states and the kept copies now come as a set, Museum\lawn (six files, shipped; made by

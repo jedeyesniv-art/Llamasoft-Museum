@@ -42,10 +42,15 @@ TO DO, the release:
 - Known hitches: Goat Up's start, Neon's start near the tunnel's end, the arch.
 TO DO, the visit:
 - Real films for the hall and the second room (32), played by the owner: films of the games' own pixels, nothing lost
-  (MUSEUM.md THE FILMS OF THE GAMES' OWN PIXELS). The trial (Gridrunner VIC-20) is on the wall, seen by
-  the owner on the PC and the Deck (22 Dec: "very good results"; its log 59.4 - 60 fps round the hall). NOW: the owner
-  plays film_batch_1.bat .. 4 (eight each, one filmed already passed over; Andes Attack and Defenda are near-twins);
-  then the play folder, and the Deck's log again ("the games' own films": their CRTs' cost, more of them at once).
+  (MUSEUM.md THE FILMS OF THE GAMES' OWN PIXELS). Batches 1 and 2 (16 films) are in, in the play folder, seen by the
+  owner on the PC and the Deck (22 Dec: "comparable to previous perf but looking much better"). NEXT:
+  1. The owner plays film_batch_3.bat and film_batch_4.bat (planned for 23 Dec). Then check the films, refresh the
+     play folder, a longer Deck walk (a few minutes, both sides of the hall and the second room), read its log.
+  2. The Deck's slow frames: 1 - 11 over 20 ms in 10 s with the new films (0 - 4 before), the averages fine. Cause not
+     known; a guess: a film starting, or changing to the whole CRT. Have the performance log say what the films were
+     doing at each slow frame, then prepare films ahead or start them one at a time if that is it. No film needs
+     playing again for it.
+  Super Deflex's film stays on its title ON PURPOSE (the owner's): leave it.
 - Sound from each exhibit's own place; clicks on the panels; solid screens (one can walk through some).
 - A Credits page in the museum's menu; look sensitivity and field of view in its options.
 - Second passes: the bedroom and its corridor, the VLM-2 tunnel, the Tower's inside, the holodeck.
