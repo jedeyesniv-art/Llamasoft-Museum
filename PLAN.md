@@ -10,7 +10,7 @@ programs on their saves, each linked as an exhibit. Everything below is committe
 a possible visual overhaul - most rooms are still block-outs). The write-ups: docs/museum/MUSEUM.md, BY PLACE (its
 section numbers below): each place's Now, then its history.
 
-### THE STRANGER'S PASS (2026-12-22, NOT COMMITTED; museum.bat has it, the play folder not yet - export + package)
+### THE STRANGER'S PASS (2026-12-22, committed e0094c2; the play folder has it)
 After a review of the whole museum as a newcomer meets it (MUSEUM.md section 16 THE STRANGER'S PASS). Done, seen in
 scripted pictures only (logs\cards), FOR THE OWNER TO WALK: look the usual way on a fresh install; L3 = "Close" (a game)
 / "Leave" (a place) everywhere; the prompts' sentences out; the spaces' real titles on the ten warps and the boards; a
