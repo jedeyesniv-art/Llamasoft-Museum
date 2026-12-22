@@ -200,7 +200,9 @@ var steam_app := ""
 var port_file := ""
 # THE STEAM DECK (2026-12-21): steam_exe - the game started straight from its exe (steam:// would open a Proton of its
 # own, without our helper, over the museum); told_size - its own screen setting, made this (exhibit_d3d9.h: 1280 x 720;
-# neither game has a 16:10 picture). On a PC both are empty: Steam's start, the game's own settings.
+# neither game has a 16:10 picture). A PC starts them from their exes too since 2026-12-22 (room6.gd _deck_start: with
+# the museum itself started from Steam, Steam's launch screen came up over it), told_size left empty there: the
+# game's own settings. --x=steamstart: Steam's start (steam://rungameid), as a PC had it.
 var steam_exe := ""
 var told_size := Vector2i.ZERO
 # While Steam starts it, the museum's window stays on top and in front (owner 2026-12-16: Steam's "launching" note

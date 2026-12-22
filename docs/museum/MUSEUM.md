@@ -2991,6 +2991,15 @@ Explorer pop up over the museum")
   windows (takeover_stand, vr_stand, ipad_stand), the panels' and the menu's own rows (restyled glyphs only).
   Tests: --x=prompts (scripted runs make the walk's prompts - no pad), keys (the keyboard's), psglyphs,
   printprompt (the text every 60 frames); pictures logs\prompts.
+- NO START THROUGH STEAM ON A PC EITHER (2026-12-22; owner, the PC, the museum started from Steam: asking for Space
+  Giraffe brought up "a SteamOS window ... launching SG. It never started"): Steam's console_log had the launch waiting
+  at ShowInterstitials - its own launch screen over the museum - while the game was up and linked behind it
+  (sg_helper.log: connected in 0.5 s). Space Giraffe, Revolution and Tempest 4000 (the three that still went by
+  steam://rungameid on a PC) now start from their exes there as on the Deck (exhibit.gd steam_exe; SteamAppId set;
+  T4K's Win10 build), without the Deck's extras (its picture's size, Wine's settings, its own saves). Their helper logs
+  now come to the exhibit's folder on a PC too. The VR games and the arcade's already started so. Run here from a
+  terminal: all three up and pictured (--x=warp16,sg / warp16,grr / warp19,t4k,t4kgo), Steam's log showing the
+  process alone, no launch. NOT tried with the museum started from Steam or Big Picture. --x=steamstart: as before.
 - THE STRANGER'S PASS (2026-12-22, owner, after a review of what a newcomer would stumble on):
   - L3'S WORDS: "{L3} Close" out of anything that is a game (even where one press only steps away and the game runs on
     a while), "{L3} Leave" out of a place (a chair, the desk, the Panopticon's box, the mower); the handhelds keep "In

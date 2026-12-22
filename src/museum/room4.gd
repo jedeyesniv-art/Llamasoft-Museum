@@ -852,6 +852,8 @@ func _build_stations(ud: String, port: int) -> void:
 			t4k.steam_exe = dir.path_join("Win7-8/Tempest4000.exe")
 			t4k.told_size = SteamGames.DECK_SIZE
 			if SteamGames.wine(): SteamGames.tell_wine(["t4k"])
+		elif not main.tries.has("steamstart"):   # (a PC: from its folder too - room6.gd _deck_start says why; the build Steam starts there)
+			t4k.steam_exe = dir.path_join("Win10/Tempest4000.exe")
 		if main.quit_after < 0 or main.tries.has("t4k"):
 			for build in ["Win10", "Win7-8"]:
 				for dll in ["xinput1_4.dll", "xinput1_3.dll"]:

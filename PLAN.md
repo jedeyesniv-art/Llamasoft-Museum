@@ -17,6 +17,9 @@ scripted pictures only (logs\cards), FOR THE OWNER TO WALK: look the usual way o
 controls card once on a fresh save (the hall blurred; again from Options > Controls); {Y} About it at every game's
 spot - the launcher's text on a card, the handhelds put by there; LB / RB / Y small over the handhelds' icons.
 Not done there: {Y} at Space Giraffe's TV, the bedroom's disks, the holodeck's panel.
+THEN (not committed): Space Giraffe, Revolution, Tempest 4000 started from their exes on a PC too - Steam's launch
+screen had covered the museum when it was itself started from Steam (MUSEUM.md NO START THROUGH STEAM) - FOR THE OWNER
+to try from Steam / Big Picture.
 STILL FROM THE REVIEW (the owner to call): real films for the hall and the second room (30 s placeholders); the
 museum's own smoke walk; a second PC (AMD / Intel, a slow one for the first start); the rights calls (the Atari mark,
 the Zone's TV model, the jungle and lawn recordings, licences\); the play folder's 34 top entries; the README's voice;
