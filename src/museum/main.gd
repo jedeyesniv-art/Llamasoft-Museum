@@ -57,6 +57,8 @@ const Vita := preload("res://vita.gd")
 const PocketPc := preload("res://pocketpc.gd")
 const IpadCarry := preload("res://ipad_carry.gd")
 const Inventory := preload("res://inventory.gd")
+const About := preload("res://about.gd")
+const ControlsCard := preload("res://controls_card.gd")
 const MuseumMenu := preload("res://museum_menu.gd")
 
 const WALL_PORT := 47800
@@ -249,12 +251,16 @@ var lawn_moves := 0
 var lawn_view := 1                  # 0 the rider's eyes, 1 from above (the default: owner 2026-12-18)
 var lawn_lamp_parts: Array[Node3D] = []   # the lamps hanging over the lawn: out of the picture while it is played from above
 var lawn_hud: TextureRect
+var about: About                     # a game's text, on {Y} where a game is offered (about.gd)
+var about_here := ""                 # the tile whose text {Y} shows where the visitor stands ("": none - Y is the handhelds')
+var controls_card: ControlsCard      # the museum's controls, once, on a fresh save (controls_card.gd)
+var _card_asked := false
 var inventory: Inventory             # what the visitor carries (the iPad, later the Vita): Y goes round them (inventory.gd)
 var lawn_hud_region: AtlasTexture
 var floor_material: ShaderMaterial
 var frame_count := 0
 var show_stats := false
-var invert_pad := true              # the pad's look up / down (owner 2026-12-15: "I play invert"; the menu's Options)
+var invert_pad := false             # the pad's look up / down (owner 2026-12-15: "I play invert"; the menu's Options)
 var invert_mouse := false
 var effects := 2                    # the menu's Effects: 2 high (all), 1 medium (no SSAO, no MSAA), 0 low (no glow, reflections or shadows either)
 var slow_frames: Array[String] = []   # (tests: frames over 40 ms - frame:time@x,y)
@@ -475,6 +481,10 @@ func _ready() -> void:
 	menu_layer.layer = 10
 	add_child(menu_layer)
 	menu = MuseumMenu.new()
+	about = About.new()
+	menu_layer.add_child(about)
+	controls_card = ControlsCard.new()
+	menu_layer.add_child(controls_card)
 	menu_layer.add_child(menu)
 	menu.setup(self, ud)
 	SyncNudge.setup(tries)   # (the Steam Deck: its Syncthing asked to send the logs as they're written - sync_nudge.gd)
@@ -2877,6 +2887,8 @@ func _fog(delta: float) -> void:
 
 # The text's size (the menu's Options): the prompt and the stats line.
 func set_text_scale(k: float) -> void:
+	if about != null: about.text_scale = k
+	if controls_card != null: controls_card.text_scale = k
 	k *= maxf(1.0, get_viewport().get_visible_rect().size.y / 1080.0)   # (the window's height: 4K reads as 1080p)
 	prompt.scale_k = k
 	stats.add_theme_font_size_override("font_size", int(16 * k))
@@ -3309,6 +3321,8 @@ func _pressed(name: String, now: bool) -> bool:
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouse and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and room8 != null and room8.arcade.takes_mouse():
 		room8.arcade.mouse_event(e)   # (Akka Arrh, I, Robot: the mouse is the game's)
+	elif e is InputEventMouseButton and e.pressed and about.is_open and (e.button_index == MOUSE_BUTTON_WHEEL_UP or e.button_index == MOUSE_BUTTON_WHEEL_DOWN):
+		about.wheel(-1.0 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0)   # (a game's text: the wheel scrolls it)
 	elif e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and reader.busy():
 		reader.mouse_moved(e.relative)   # (reading: the look is the reader's)
 	elif e is InputEventMouseButton and e.pressed and reader.busy() and (e.button_index == MOUSE_BUTTON_WHEEL_UP or e.button_index == MOUSE_BUTTON_WHEEL_DOWN):
@@ -3323,6 +3337,8 @@ func _unhandled_input(e: InputEvent) -> void:
 				_lab_lens()
 			elif play != Play.NONE: _set_play(Play.NONE)
 			elif reader.busy(): reader.close()
+			elif controls_card.is_open: pass   # (its own: Esc is one of the keys that dismiss it)
+			elif about.is_open: about.close()
 			elif menu.is_open: menu.back()
 			elif not _pad_ours(): menu.open()
 		elif e.keycode == KEY_F3:
@@ -3362,7 +3378,56 @@ func _synth_host() -> Node:
 	return null
 
 
+# THE CONTROLS CARD, ONCE: the first time the visitor stands in the hall on a fresh save (the menu's settings have no
+# "controls_seen"), not in a scripted run or one that starts somewhere else. Tests: --x=controlscard shows it;
+# --x=about_<tile> opens that tile's text at frame 200.
+func _cards_auto() -> void:
+	if tries.has("controlscard"):
+		if not _card_asked and frame_count > 150:
+			_card_asked = true
+			controls_card.open()
+		return
+	for x in tries:
+		if x.begins_with("about_") and frame_count == 200: about.open(x.substr(6))
+	if tries.has("aboutdown") and frame_count == 230: about.wheel(14.0)   # (... and scrolled down: its Controls)
+	if _card_asked or menu.controls_seen or hands_off or quit_after >= 0 or pos_given or tries.has("nointro"): return
+	if lab.active() or play != Play.NONE or menu.is_open: return
+	_card_asked = true
+	controls_card.open()
+
+
+# The tile whose text {Y} shows here: the screen's whose mark the visitor is on, the lawn's, else the room's whose
+# prompt is up (a room's `about`) - "" where there is none, or no text for it.
+func _about_tile(at_screen: Screen, on_lawn: bool) -> String:
+	var tile := ""
+	if at_screen != null:
+		if asked_screen != null: return ""
+		var id: String = at_screen.game_id
+		if at_screen.versions.size() > at_screen.version and at_screen.version >= 0: id = at_screen.versions[at_screen.version][2]
+		tile = have.tile_of(id)
+	elif on_lawn: tile = "hover_bovver"
+	else:
+		for r in [room2, room4, room5, room7, room8]:
+			if r != null and r.about != "":
+				tile = r.about
+				break
+	return tile if About.has(tile) else ""
+
+
+# A row added to a prompt's rows (before its notes; after its title when it has no rows).
+static func _with_row(text: String, row: String) -> String:
+	if text == "": return row
+	var lines := text.split("\n")
+	var at := 0
+	for i in lines.size():
+		if lines[i].begins_with("{"): at = i + 1
+	if at == 0: at = 1
+	lines.insert(at, row)
+	return "\n".join(lines)
+
+
 func _walk(delta: float) -> void:
+	_cards_auto()
 	if hands_off and not tries.has("prompts"):   # (tests: --x=prompts - the walk's prompts made, no pad)
 		lawn_hud.visible = play == Play.LAWN
 		return
@@ -3372,6 +3437,17 @@ func _walk(delta: float) -> void:
 		menu.update(d)
 		prompt.text = ""
 		return
+	if controls_card.is_open:   # (the controls, once: A and on)
+		if controls_card.update(d, delta): menu.saw_controls()
+		prompt.text = ""
+		return
+	if about.is_open:   # (a game's text: the stick scrolls, Y closes)
+		about.update(d, delta)
+		prompt.text = ""
+		return
+	var about_was := about_here   # (where the visitor stood a frame ago: Y there is the text's, not the handhelds')
+	about_here = ""
+	inventory.put_by = false
 	if _pressed("menu", (d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_BACK))) and not _pad_ours() and play == Play.NONE:
 		menu.open()
 		return
@@ -3468,7 +3544,7 @@ func _walk(delta: float) -> void:
 			_set_play(Play.NONE)
 			return
 		showing = Time.get_ticks_msec() / 1000.0 < notice_until
-		prompt.text = "{R3} Another seat\n{L3} Put the pad down"
+		prompt.text = "{R3} Another seat\n{L3} Close"
 		prompt.modulate.a = 1.0 if showing else move_toward(prompt.modulate.a, 0.0 if light_level < 0.05 else 1.0, delta * 0.5)
 		return
 	if play == Play.LAWN:
@@ -3481,7 +3557,7 @@ func _walk(delta: float) -> void:
 			return
 		_look(d, delta)
 		showing = Time.get_ticks_msec() / 1000.0 < notice_until
-		prompt.text = "{R3} " + ("The rider's eyes" if lawn_view == 1 else "From above") + "\n{L3} Get off"
+		prompt.text = "{R3} " + ("The rider's eyes" if lawn_view == 1 else "From above") + "\n{L3} Leave"
 		prompt.modulate.a = 1.0 if showing else move_toward(prompt.modulate.a, 0.0, delta * 0.25)
 		return
 	prompt.modulate.a = 1.0
@@ -3489,12 +3565,14 @@ func _walk(delta: float) -> void:
 	# 2026-12-18; inventory.gd select / take_out); the keyboard's I moves it, its Y takes it out
 	var lb_now := _pressed("lb_walk", d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_LEFT_SHOULDER))
 	var rb_now := _pressed("rb_walk", d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_RIGHT_SHOULDER))
-	if lb_now and inventory.select(-1): return
-	if rb_now and inventory.select(1): return
+	# (where a game is offered the handhelds are put by - owner 2026-12-22: Y there shows the game's text, about.gd)
+	if lb_now and about_was == "" and inventory.select(-1): return
+	if rb_now and about_was == "" and inventory.select(1): return
 	var i_now := _pressed("i", Input.is_key_pressed(KEY_I))
-	if i_now and inventory.select(1): return
+	if i_now and about_was == "" and inventory.select(1): return
 	var y_now := _pressed("y_walk", (d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_Y)) or Input.is_key_pressed(KEY_Y))
-	if y_now and inventory.take_out(): return
+	if y_now and about_was != "" and about.open(about_was): return
+	if y_now and about_was == "" and inventory.take_out(): return
 	var a_now := _pressed("a", d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_A))
 	var article := reader.aimed(camera.global_position, -camera.global_transform.basis.z)   # (an article looked at: A reads it)
 	if (a_now or use) and article >= 0:
@@ -3559,7 +3637,7 @@ func _walk(delta: float) -> void:
 		var name := _nice_title(at_screen.title)   # (static: rooms call main._nice_title too)
 		prompt.text = (name + " is starting...") if asked_screen != null else name + "\n{A} Play" + ("\n{X} Next version" if at_screen.versions.size() > 1 else "")
 	elif on_lawn: prompt.text = "Hover Bovver\n{A} Carry on mowing\n{X} A fresh lawn" if lawn_game_on else "Hover Bovver\n{A} Mow the lawn"
-	if lawn.holds(player_pos, 0.3) and lawn_setup != 2: prompt.text = "The lawn is being laid (a minute, the first time)..."
+	if lawn.holds(player_pos, 0.3) and lawn_setup != 2: prompt.text = "The lawn is being laid..."
 	if article >= 0 and asked_screen == null: prompt.text = "{A} Read"
 	if sign != null: prompt.text = sign.prompt_text()
 	if prompt.text == "" and room2.prompt != "": prompt.text = room2.prompt
@@ -3572,6 +3650,9 @@ func _walk(delta: float) -> void:
 	if prompt.text == "" and room6.prompt != "": prompt.text = room6.prompt
 	if prompt.text == "" and room7.prompt != "": prompt.text = room7.prompt
 	if prompt.text == "" and room8.prompt != "": prompt.text = room8.prompt
+	about_here = _about_tile(at_screen, on_lawn)
+	if about_here != "": prompt.text = _with_row(prompt.text, "{Y} About it")
+	inventory.put_by = about_here != ""
 	var move := Vector2.ZERO
 	if d >= 0:
 		move = Vector2(Input.get_joy_axis(d, JOY_AXIS_LEFT_X), Input.get_joy_axis(d, JOY_AXIS_LEFT_Y))
@@ -3658,7 +3739,7 @@ func _process(delta: float) -> void:
 	var perf_t0 := Time.get_ticks_usec()
 	_museum_rate()
 	if first_start != null:   # (the whole size kept until it has decided)
-		if zone == Zone.HALL and not lab.active() and frame_count > 120 and not menu.is_open and first_start.step(get_viewport(), hall_wake >= 1.0, _rate_wanted()): first_start = null
+		if zone == Zone.HALL and not lab.active() and frame_count > 120 and not menu.is_open and not controls_card.is_open and first_start.step(get_viewport(), hall_wake >= 1.0, _rate_wanted()): first_start = null
 	elif frame_count > 600: auto_res.step(get_viewport(), _rate_wanted())   # (not while the museum starts: its late frames are loading)
 	if not RenderingServer.frame_pre_draw.is_connected(_pf_pre_draw):
 		RenderingServer.frame_pre_draw.connect(_pf_pre_draw)

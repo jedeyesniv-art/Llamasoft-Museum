@@ -18,7 +18,7 @@ How a board is written (keep the headings as they are):
 
 ## hall
 <!-- The main hall: in the middle, between the Hover Bovver garden and the Gridrunner wall -->
-Title: BEDROOM CODERS
+Title: THE BIRTH OF LLAMASOFT
 Line: 1981 - 1984 · Commodore VIC-20, Commodore 64, Atari 8-bit
 
 ### The era
@@ -44,7 +44,7 @@ Bovver, with a garden to mow and a neighbour who wants his mower back.
 
 ## room2
 <!-- The second room, the plaza: on the right as you come in -->
-Title: THE PERUVIAN YEARS
+Title: YAK GOES TO PERU
 Line: 1984 - 1987 · Commodore 64, Atari 8-bit
 
 ### The era
@@ -71,7 +71,7 @@ came in by. In the middle stands Batalyx: six games in one, against one clock.
 
 ## bedroom
 <!-- The bedroom: on the wall between the bed and the desk -->
-Title: SIXTEEN BITS
+Title: 16 BIT EVOLUTION
 Line: 1986 - 1992 · Atari ST
 
 ### The era
@@ -98,7 +98,7 @@ Sit down at the desk, open the disk box and put a disk in the drive.
 
 ## tempest
 <!-- The Tempest Zone: at the top of the stairs, on the left -->
-Title: THE TEMPEST ZONE
+Title: TEMPEST ZONE
 Line: 1994 - 2018 · Atari Jaguar, Nuon, PC
 
 ### The era
@@ -144,7 +144,7 @@ Each handheld hangs in its own light. Take one and it is yours to carry for the 
 
 ## giraffe
 <!-- The void, Space Giraffe's island: as you step off the catwalk -->
-Title: SPACE GIRAFFE
+Title: COMFY COUCH YEARS
 Line: 2005 - 2009 · Xbox 360, PC
 
 ### The era
@@ -167,7 +167,7 @@ Neon, still playing.
 
 ## tower
 <!-- The Goat Up drum: left of the start of the ramp -->
-Title: INSIDE THE GAME
+Title: SPACE HATS 4 ALL
 Line: 2011 - 2018 · iPhone and iPad, PC, virtual reality
 
 ### The era
@@ -190,7 +190,7 @@ place to play.
 
 ## arcade
 <!-- The arcade: ahead as you come in, on a stand to the right -->
-Title: THE LOST ARCADE
+Title: LOST ARCADE
 Line: 1981 - 2025 · From the coin-op years to now
 
 ### The era
@@ -214,7 +214,7 @@ Four cabinets still work. The fourth, Plazma Pong, was hidden inside Defender 20
 
 ## holodeck
 <!-- The holodeck: left of its door -->
-Title: THE HOLODECK
+Title: THE VR HOLODECK
 Line: 1984 - 2020 · From the Commodore 64 to virtual reality
 
 ### The era

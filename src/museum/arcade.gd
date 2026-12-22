@@ -833,12 +833,19 @@ func step_back() -> void:
 	played = null
 
 
+# The tile whose text {Y} shows at a cabinet (main.gd _about_tile; Plazma Pong is Defender 2000's own secret: none).
+func about(p: Vector3) -> String:
+	if played != null: return ""
+	var c := _at(p, REACH)
+	return "" if c == null else {"akka": "akka_arrh", "irobot": "i_robot", "polybius": "polybius"}.get(c.id, "")
+
+
 func prompt(p: Vector3) -> String:
 	if played != null and played.haunt != null: return played.haunt.prompt()
 	if played != null:
 		var on: bool = played.exhibit.taken > 0
 		if full and on and Time.get_ticks_msec() / 1000.0 > full_at + PROMPT_FULL: return ""
-		return played.title + ("" if on else ": starting...") + (("\n{R3} " + ("The cabinet" if full else "Full screen")) if takes_mouse() else "") + "\n{L3} Step back"
+		return played.title + ("" if on else ": starting...") + (("\n{R3} " + ("The cabinet" if full else "Full screen")) if takes_mouse() else "") + "\n{L3} Close"
 	var c := _at(p, REACH)
 	if c == null: return ""
 	if c.closed != null: return c.title + ": out of order"   # (its sign, looked at, says what to do)

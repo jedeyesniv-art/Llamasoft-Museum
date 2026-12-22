@@ -1344,7 +1344,7 @@ func put_down() -> void:
 		_play(false)
 		left_at = t
 		l3_at = Time.get_ticks_msec() / 1000.0
-		main._say("%s left running: {A} here to go back, {L3} again to close it" % _title(game), 3.0)
+		main._say("%s left running" % _title(game), 3.0)
 		return
 	if menu:
 		if game >= 0 and play_wait:
@@ -1551,19 +1551,19 @@ func _colour_of(img: Image) -> Color:
 func _prompt(p: Vector3) -> void:
 	prompt = ""
 	if neon_pad:
-		prompt = "Neon's own controls\n{L3} Back to walking"
+		prompt = "Neon's own controls\n{L3} Close"
 	elif played:
-		prompt = "%s (%s)\n{R3} Another view\n{L3} Step back\n{L3}{L3} Close it" % [_title(game), view_name()]
+		prompt = "%s (%s)\n{R3} Another view\n{L3} Close" % [_title(game), view_name()]
 	elif menu:
-		prompt = ("%s is starting (Steam)...\n{L3} Step back" % _title(game)) if play_wait else "The screen\n{DPAD} Pick a game\n{A} Play it\n{B}{L3} Step back"
+		prompt = ("%s is starting...\n{L3} Close" % _title(game)) if play_wait else "The screen\n{DPAD} Pick a game\n{A} Play it\n{B}{L3} Close"
 	elif sitting:
-		prompt = "In the armchair\n{A} The screen\n{L3} Get up"
+		prompt = "In the armchair\n{A} The screen\n{L3} Leave"
 	elif _by_sofa(p):
 		prompt = "The armchair\n{A} Sit down"
 	elif _in_room(p) and visible:
 		if closed != null: prompt = ""   # (the sign's)
-		elif game >= 0 and left_at >= 0.0: prompt = "%s is still running\n{A} Back to it\nClosed in %d s" % [_title(game), int(ceil(LEAVE_KEEP - (t - left_at)))]
-		else: prompt = "The screen: Space Giraffe, Gridrunner Revolution\n{A} Choose one, from %s\nNearer: the armchair, the cushion" % SPOTS[_nearest_spot(p)][0]
+		elif game >= 0 and left_at >= 0.0: prompt = "%s is still running\n{A} Back to it\n{L3} Close now\nCloses in %d s" % [_title(game), int(ceil(LEAVE_KEEP - (t - left_at)))]
+		else: prompt = "Space Giraffe, Gridrunner Revolution\n{A} Choose a game"
 	elif neon_can(p):
 		prompt = "{X} Neon's presets and the music"
 
@@ -1614,7 +1614,7 @@ func _music(delta: float, here: bool) -> void:
 	desk.update(delta, here, want)   # (the look, the panel, the music: TxK's theme, or the visitor's pick, or the PC's sound)
 	music = desk.player.player
 	music_k = desk.player.level()
-	desk.prompt = "Neon\n{STICK} Play it\n{X} Hide the panel (then the whole pad is Neon's)"
+	desk.prompt = "Neon\n{STICK} Play it\n{X} Hide the panel"
 
 
 # Neon's presets, the desk's side: how many there are (its grid), the saved one given to each run of Neon, the

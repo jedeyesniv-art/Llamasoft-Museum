@@ -10,6 +10,18 @@ programs on their saves, each linked as an exhibit. Everything below is committe
 a possible visual overhaul - most rooms are still block-outs). The write-ups: docs/museum/MUSEUM.md, BY PLACE (its
 section numbers below): each place's Now, then its history.
 
+### THE STRANGER'S PASS (2026-12-22, NOT COMMITTED; museum.bat has it, the play folder not yet - export + package)
+After a review of the whole museum as a newcomer meets it (MUSEUM.md section 16 THE STRANGER'S PASS). Done, seen in
+scripted pictures only (logs\cards), FOR THE OWNER TO WALK: look the usual way on a fresh install; L3 = "Close" (a game)
+/ "Leave" (a place) everywhere; the prompts' sentences out; the spaces' real titles on the ten warps and the boards; a
+controls card once on a fresh save (the hall blurred; again from Options > Controls); {Y} About it at every game's
+spot - the launcher's text on a card, the handhelds put by there; LB / RB / Y small over the handhelds' icons.
+Not done there: {Y} at Space Giraffe's TV, the bedroom's disks, the holodeck's panel.
+STILL FROM THE REVIEW (the owner to call): real films for the hall and the second room (30 s placeholders); the
+museum's own smoke walk; a second PC (AMD / Intel, a slow one for the first start); the rights calls (the Atari mark,
+the Zone's TV model, the jungle and lawn recordings, licences\); the play folder's 34 top entries; the README's voice;
+a Credits page in the museum's menu; solid screens; sound from each exhibit's place.
+
 ### RESUME HERE (2026-12-22 - the Steam Deck work; branch museum-overhaul; last commit 89139ad, nothing pushed;
 ### the play folder has the newest build, 102 smoke checks ok)
 NOT COMMITTED (offered: all together once the walk goes well; the owner to say): the Deck held to 60, Medium at 85 % its first

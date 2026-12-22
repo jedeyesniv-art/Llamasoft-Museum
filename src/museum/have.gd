@@ -15,6 +15,7 @@ const Starter := preload("res://starter.gd")   # (the museum's programs started 
 const SteamGames := preload("res://steam_games.gd")
 
 const Exhibit := preload("res://exhibit.gd")
+const About := preload("res://about.gd")
 
 var tiles := {}            # tile -> {kind, target, status, missing: editions lacked}
 var asked := false         # the launcher answered
@@ -65,6 +66,18 @@ func _init(tries: PackedStringArray, userdata: String) -> void:
 			lacks.append(status.substr(o + 9, e - o - 9).strip_edges())
 			status = (status.substr(0, o) + status.substr(e + 1)).strip_edges()
 		tiles[cols[0]] = {"kind": cols[1], "target": cols[2] if cols.size() > 2 else "", "status": status, "missing": lacks}
+
+
+# The tile a version's program id belongs to ("gridrunner_c64_native" -> "gridrunner"; the launcher's list has each
+# tile's versions): for its text (about.gd). Nobody asked: the id cut back a word at a time ("gridrunner_c64").
+func tile_of(id: String) -> String:
+	for t in tiles:
+		if tiles[t].kind == "versions" and (tiles[t].target as String).split(" ", false).has(id): return t
+	var cut := id
+	while cut.contains("_"):
+		cut = cut.substr(0, cut.rfind("_"))
+		if tiles.has(cut) or (not asked and About.has(cut)): return cut
+	return id
 
 
 # Can the tile (an edition of it) be played here?

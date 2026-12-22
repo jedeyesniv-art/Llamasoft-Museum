@@ -95,6 +95,7 @@ var goat_played := false
 var stand_at := Vector3.ZERO
 var stand_yaw := 0.0
 var prompt := ""
+var about := ""   # the tile whose text {Y} shows here (main.gd _about_tile; "": none)
 var t_visible := 0
 var _down_d := 0.0
 var _down_slow := 0
@@ -932,11 +933,12 @@ func _exit_tree() -> void:
 
 func _prompt(p: Vector3) -> void:
 	prompt = ""
+	about = "gr2018" if visible and not goat_played and _at_goat(p, main.yaw) else ""
 	if closed != null:   # (not bought: the sign before the tower says what to do)
 		if visible and _at_goat(p, main.yaw): prompt = "Goat Up VR: out of order"
 		return
 	if goat_played:
-		prompt = "Goat Up VR\n{L3} Step back"
+		prompt = "Goat Up VR\n{L3} Close"
 		return
 	if visible and _at_goat(p, main.yaw):
 		if goat.note != "": prompt = "Goat Up VR: " + goat.note

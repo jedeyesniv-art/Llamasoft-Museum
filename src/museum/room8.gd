@@ -211,6 +211,7 @@ var rescue_vol: MeshInstance3D
 var rescue_lit := 0.0
 var lamps: Array[Light3D] = []
 var prompt := ""
+var about := ""   # the tile whose text {Y} shows here (main.gd _about_tile; "": none)
 var frames := 0
 var cor_k := 0.0
 
@@ -1424,10 +1425,12 @@ func _hall_show() -> void:
 
 func _prompt() -> void:
 	prompt = ""
+	about = ""
 	if Time.get_ticks_msec() / 1000.0 < note_until:
 		prompt = note
 		return
 	prompt = arcade.prompt(main.player_pos)
+	about = arcade.about(main.player_pos)
 	if prompt != "": prompt = main._nice_title(prompt.get_slice("\n", 0)) + prompt.substr(prompt.get_slice("\n", 0).length())
 	if prompt != "" or focus: return
 	if at_panel != 0.0:
@@ -1439,9 +1442,9 @@ func _prompt() -> void:
 	var starting: bool = (id == "gridrunner" and gridrunner.exhibit.taken <= 0) or (id == "rescue" and rescue.taken <= 0) or (round.has(id) and round[id].exhibit.taken <= 0)
 	if synth >= 0: starting = screen_lit <= 0.0
 	if walking():
-		prompt = main._nice_title(name) + (": paused" if looking() else "") + "\n{A} Play on from here\n{L3}{L3} End it\nThe panel: behind the play spot"
+		prompt = main._nice_title(name) + (": paused" if looking() else "") + "\n{A} Play on\n{L3}{L3} Close\nThe panel: behind the play spot"
 	else:
-		prompt = main._nice_title(name) + (": starting..." if starting else "") + ("\n{X} Its effects and the music" if desk.synth_can(main.player_pos) else "") + "\n{L3} %s\n{L3}{L3} End it" % ("Pause, to walk round it" if _vr() != null else "Walk about")
+		prompt = main._nice_title(name) + (": starting..." if starting else "") + ("\n{X} Its effects and the music" if desk.synth_can(main.player_pos) else "") + "\n{L3} %s\n{L3}{L3} Close" % ("Pause" if _vr() != null else "Walk about")
 
 
 # THE LIGHTSYNTH ON THE GREAT SCREEN: the one picked awake, the others asleep; its picture on the screen (the screen

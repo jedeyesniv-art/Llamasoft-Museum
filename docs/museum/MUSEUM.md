@@ -2991,6 +2991,26 @@ Explorer pop up over the museum")
   windows (takeover_stand, vr_stand, ipad_stand), the panels' and the menu's own rows (restyled glyphs only).
   Tests: --x=prompts (scripted runs make the walk's prompts - no pad), keys (the keyboard's), psglyphs,
   printprompt (the text every 60 frames); pictures logs\prompts.
+- THE STRANGER'S PASS (2026-12-22, owner, after a review of what a newcomer would stumble on):
+  - L3'S WORDS: "{L3} Close" out of anything that is a game (even where one press only steps away and the game runs on
+    a while), "{L3} Leave" out of a place (a chair, the desk, the Panopticon's box, the mower); the handhelds keep "In
+    your pocket", a paused VR game "{L3} Pause" then "{L3}{L3} Close". Sentences taken out of the prompts.
+  - LOOK UP / DOWN: the usual way on a fresh install (invert_pad false; a saved setting is kept).
+  - THE SPACES' TITLES, the same on the warps and the boards (museum_menu.gd WARPS, docs/museum/BOARDS.md): THE BIRTH OF
+    LLAMASOFT, YAK GOES TO PERU, 16 BIT EVOLUTION, TEMPEST ZONE, VLM2 TUNNEL (warp only), IN YOUR HANDS, COMFY COUCH
+    YEARS, SPACE HATS 4 ALL, LOST ARCADE, THE VR HOLODECK. Ten warps; a warp says its title.
+  - THE CONTROLS CARD (controls_card.gd, backdrop.gdshader): once, on a fresh save (the settings' view/controls_seen),
+    when the visitor first stands in the hall - the hall blurred, the museum's own buttons large, A (B, Start, a key)
+    and on. No walking lesson. Again: Options > Controls > Museum controls. Not in scripted runs; --x=controlscard
+    shows it. The first start's card test waits for it.
+  - ABOUT A GAME (about.gd): where a game is offered - a hall screen's mark, the lawn, the Panopticon, the Jaguar and
+    its cartridges, the T3K / T4K stations, the tunnel's walls, Goat Up, the arcade's three - the prompt has "{Y} About
+    it": the tile's text as the launcher's List view shows it (docs/games; a play folder's games\), on a portrait card
+    in the Collection's colours; the stick scrolls, Y / B / L3 closes. A room says which tile by its `about`
+    (main.gd _about_tile; a version's id to its tile: have.gd tile_of). There the handhelds are put by: their icons
+    hidden, LB / RB / Y not theirs. Its buttons are the GAME's: always pad glyphs. Tests: --x=about_<tile>[,aboutdown].
+    Not there: Space Giraffe's TV (two games on one spot), the bedroom's disks, the holodeck's panel, the handhelds.
+  - THE HANDHELDS' ICONS (inventory.gd): "{LB}{RB} {Y}" small and dim over them ({Y} alone with one carried).
 - THE MENU (museum_menu.gd, drawn by hand): a column down the left; Resume, Warp (WARPS: one per major area, eleven),
   Options (Display: mode, size, vsync, frame limit Off / 30 .. 240; Graphics: Quality Low / Medium / High / Ultra /
   Custom, GI, shadows, AO, glow, reflections, haze, AA, upscaling Off / FSR 1 / FSR 2, 3D resolution; Controls;

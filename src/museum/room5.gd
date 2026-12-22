@@ -139,6 +139,7 @@ func _which_way(p: Vector3) -> void:
 			coming_down = true
 			stairs_mark = p.y
 var prompt := ""
+var about := ""   # the tile whose text {Y} shows here (main.gd _about_tile; "": none)
 var fade := 0.0                      # the part's sound level (main.gd zone_k)
 var frames := 0
 var tint := Color(0.5, 0.6, 0.1)     # the tunnel's light, from the VLM2's picture
@@ -569,7 +570,8 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 		l.light_energy = lerpf(l.light_energy, 0.4 + 1.6 * tint.get_luminance() if cur.pic_w > 0 else 0.0, minf(1.0, delta * 4.0))
 	prompt = ""
 	desk.prompt = ""
-	if vlm_played: prompt = "VLM2: Effect %d\n{DPAD} The effect (up / down: by 10)\n{BACK} Its menu\n{L3} Stop\nBeat detection: %s" % [vlm_effect, ["off", "RAQ 1", "RAQ 2"][clampi(vlm_beat, 0, 2)]]
+	about = "" if vlm_played or not near_walls or (vlm.absent and vlm2.absent) else ("vlm" if shown == 0 else "vlm2")
+	if vlm_played: prompt = "VLM2: Effect %d\n{DPAD} Effect, by 1 or 10\n{BACK} Its menu\n{L3} Close\nBeat detection: %s" % [vlm_effect, ["off", "RAQ 1", "RAQ 2"][clampi(vlm_beat, 0, 2)]]
 	elif near_walls and vlm.absent and vlm2.absent: prompt = "The tunnel's walls: out of order\n{X} The music"
 	elif near_walls and shown == 0: prompt = "The VLM on the walls\n{X} The lightsynths and the music"
 	elif near_walls: prompt = "VLM2 on the walls: Effect %d\n{X} The lightsynths and the music" % vlm_effect

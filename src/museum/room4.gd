@@ -195,6 +195,7 @@ var fade := 1.0                     # this part's sound level (main.gd zone_k): 
 var here := false                   # in the corridor, on the stairs or on the plain
 var near_tv := false
 var prompt := ""
+var about := ""   # the tile whose text {Y} shows here (main.gd _about_tile; "": none)
 var auto := ""
 var frames := 0
 var was := 0
@@ -1179,15 +1180,17 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, active := true, in_
 		st.update(delta, p, pad, hz, lead, active and in_part)
 	if frames > 600: prof.stations = prof.get("stations", 0) + Time.get_ticks_usec() - ts
 	prompt = ""
+	about = "" if not near_tv or playing else ("t2k" if aimed < 0 else ["defender_2000", "t2500"][aimed])
 	if playing and game < 0 and tv_film != null and not _t2k_live(): prompt = "Tempest 2000 is starting..."
-	elif playing: prompt = ("Tempest 2000" if game < 0 else CARTS[game][1]) + "\n{BACK} Its menu\n{R3} %s\n{L3} Back to the Jaguar" % VIEWS[(view + 1) % VIEWS.size()]
+	elif playing: prompt = ("Tempest 2000" if game < 0 else CARTS[game][1]) + "\n{BACK} Its menu\n{R3} %s\n{L3} Close" % VIEWS[(view + 1) % VIEWS.size()]
 	elif near_tv and aimed >= 0: prompt = ""   # (its tag over the cartridge says it: zone_tags.gd)
-	elif near_tv and t2k.absent: prompt = "Tempest 2000 on the Jaguar: out of order\n{A} Open the Game Files folder\nAdd your copy there - or look at a cartridge on the table to play that"
-	elif near_tv: prompt = "Tempest 2000 on the Jaguar, as it was\n{A} Play it\nOr look at a cartridge on the table to play that"
+	elif near_tv and t2k.absent: prompt = "Tempest 2000 on the Jaguar: out of order\n{A} Open the Game Files folder\nMore cartridges on the table"
+	elif near_tv: prompt = "Tempest 2000 on the Jaguar\n{A} Play it\nMore cartridges on the table"
 	var joypads := Input.get_connected_joypads()
 	tags.step(delta, near_tv and not playing and not synth and active and in_part, aimed, joypads[0] if not joypads.is_empty() else -1)
 	for st in stations:
 		if st.prompt != "": prompt = st.prompt
+		if st.about != "": about = st.about
 	# the music: from the stairs' middle up, louder as one climbs; down while the game is played (it has its own)
 	# (owner 2026-12-16: one track, very quietly from just through the bedroom's door, full by the top of the stairs)
 	var want := lerpf(0.03, 1.0, smoothstep(0.0, TOP, p.y)) * fade if contains(p) and active else 0.0

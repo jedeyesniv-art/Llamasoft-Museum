@@ -156,6 +156,7 @@ var tour := 0                       # (the box up: each sub-game visited once fo
 var tour_wait := 0
 var leave_until := 0.0              # L3 once: again before this to leave
 var prompt := ""
+var about := ""   # the tile whose text {Y} shows here (main.gd _about_tile; "": none)
 var here := false                   # the visitor is in the bend or the room
 var auto := ""                      # (tests: --x=pano, --x=face1..6, leave)
 var frames := 0
@@ -1397,10 +1398,12 @@ func update(delta: float, p: Vector3, yaw: float, pitch: float, pad: Array, hz: 
 		art_mat.albedo_color = Color(v, v, v)
 	# the box
 	prompt = ""
+	about = ""
 	match pano:
 		Pano.DOWN:
 			up_for = 0.0
 			if here and _at_box(p): prompt = "The Batalyx Panopticon\n{A} Step inside"
+			about = "batalyx" if prompt != "" else ""
 			if main.tries.has("boxprompt") and Engine.get_process_frames() % 120 == 0: print("boxprompt: at %s (the box %s, %.1f m) here %s -> '%s'" % [str(p), str(middle), Vector2(p.x - middle.x, p.z - middle.z).length(), str(here), prompt])   # (tests: the box's prompt, where one stands)
 		Pano.RISING:
 			_rise(minf(t, RISE))
@@ -1413,11 +1416,11 @@ func update(delta: float, p: Vector3, yaw: float, pitch: float, pad: Array, hz: 
 		Pano.UP:
 			up_for += delta
 			if cur > 0:
-				prompt = NAMES[cur - 1] + "\n{L3} Pause and step back"
+				prompt = NAMES[cur - 1] + "\n{L3} Close"
 			elif tour > 0:
 				prompt = "Batalyx is starting..."
 			elif now < leave_until:
-				prompt = "The Batalyx Panopticon\n{L3} Again to leave"
+				prompt = "The Batalyx Panopticon\n{L3} Leave"
 			else:
 				prompt = "The Batalyx Panopticon\n{A} " + NAMES[_looked(yaw, pitch) - 1] + "\n{L3}{L3} Leave"
 	if pano != Pano.DOWN:   # the walls and the ceiling with no picture yet THROB: the whole face one colour, swelling

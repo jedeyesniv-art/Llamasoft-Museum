@@ -21,10 +21,10 @@ const STANDS := [
 ]
 # The warps: one per major area - [the name shown, its place in main.gd warp_places (the tests' --x=warpN keep all)]
 const WARPS := [
-	["The way in and the first hall", 0], ["The Sheep in Space corridor", 3], ["The second room", 4],
-	["The bedroom", 6], ["The Tempest Zone", 8], ["The way down", 13], ["The catwalk and the void", 15],
-	["Space Giraffe's room", 16], ["Gridrunner Revolution's hall", 17], ["The arcade", 24], ["The holodeck", 23],
-]
+	["THE BIRTH OF LLAMASOFT", 0], ["YAK GOES TO PERU", 4], ["16 BIT EVOLUTION", 6], ["TEMPEST ZONE", 8],
+	["VLM2 TUNNEL", 11], ["IN YOUR HANDS", 14], ["COMFY COUCH YEARS", 16], ["SPACE HATS 4 ALL", 18],
+	["LOST ARCADE", 24], ["THE VR HOLODECK", 23],
+]   # (the spaces' real titles, owner 2026-12-22: the same on the room boards - docs/museum/BOARDS.md)
 const DISPLAY_NAMES := ["Windowed", "Fullscreen", "Borderless fullscreen"]
 const BORDERLESS_NOTE := "Borderless: Steam's \"launching\" note may now and then show over the museum as a game starts."
 const FPS_LIMITS := [0, 30, 60, 90, 120, 144, 165, 240]
@@ -69,12 +69,13 @@ var vsync := true
 var fps_limit := 0
 var preset_i := 2
 var gfx := preset(2)
-var invert_pad := true              # (the owner's way: "I play invert")
+var invert_pad := false             # (a fresh install looks the usual way - owner 2026-12-22; the owner's own setting is saved)
 var invert_mouse := false
 var master := 100
 var text_pct := 100
 var stats_on := false
 var prompts_on := true
+var controls_seen := false          # the controls card was shown and dismissed (controls_card.gd: once, on a fresh save)
 var play_wait := true               # (a played game's picture in the same frame: Exhibit.play_wait)
 # THE ZONE'S LIGHT MACHINE (owner 2026-12-21: the Tempest Zone ~20 fps on the Steam Deck - which part costs it?): off,
 # room4.gd never starts vlm.exe and the dome stands still. A way to measure it on the Deck in one walk (the
@@ -171,6 +172,7 @@ func _load() -> void:
 	text_pct = clampi(cfg.get_value("view", "text_size", text_pct), 75, 200)
 	stats_on = cfg.get_value("view", "stats", stats_on)
 	prompts_on = cfg.get_value("view", "prompts", prompts_on)
+	controls_seen = cfg.get_value("view", "controls_seen", false)
 	play_wait = cfg.get_value("controls", "play_wait", play_wait)
 	zone_vlm = cfg.get_value("graphics", "zone_vlm", zone_vlm)
 	lighter = cfg.get_value("graphics", "lighter", on_deck(main.tries))
@@ -196,6 +198,7 @@ func _save() -> void:
 	cfg.set_value("view", "text_size", text_pct)
 	cfg.set_value("view", "stats", stats_on)
 	cfg.set_value("view", "prompts", prompts_on)
+	cfg.set_value("view", "controls_seen", controls_seen)
 	cfg.set_value("controls", "play_wait", play_wait)
 	cfg.set_value("graphics", "zone_vlm", zone_vlm)
 	cfg.set_value("graphics", "lighter", lighter)
@@ -227,6 +230,13 @@ func apply() -> void:
 	Exhibit.master = master / 100.0
 	Exhibit.play_wait = play_wait
 	queue_redraw()
+
+
+# The controls card dismissed: never by itself again.
+func saw_controls() -> void:
+	if controls_seen: return
+	controls_seen = true
+	_save()
 
 
 func open() -> void:
@@ -316,6 +326,7 @@ func _items() -> Array:
 			return [
 				["invert_pad", "Pad look up / down", "Inverted" if invert_pad else "Normal", "Which way the right stick looks."],
 				["invert_mouse", "Mouse look up / down", "Inverted" if invert_mouse else "Normal", "Which way the mouse looks."],
+				["show_controls", "Museum controls", "", "What the museum's own buttons do, on one page."],
 				["play_wait", "Game picture", "Least lag" if play_wait else "Smoothest", "Least lag: the museum waits for each picture of the game you play. Smoothest: it never waits, a frame behind - best on a Steam Deck."]]
 		"sound":
 			return [["master", "Master volume", "%d%%" % master, "The museum and every game in it."]]
@@ -436,10 +447,14 @@ func _do(i: int) -> void:
 			else:
 				close()
 				main.warp_to(places[WARPS[i][1]])
+				main._say(WARPS[i][0], 2.5)   # (the space's title, not the place's working name)
 		"stand":
 			close()
 			main.go_stand(STANDS[i][1])
 		"test", "options", "display", "graphics", "controls", "sound", "interface": _go(id)
+		"show_controls":
+			close()
+			main.controls_card.open()
 	queue_redraw()
 
 
@@ -496,7 +511,7 @@ func _draw() -> void:
 				var k := 6.0 * u
 				draw_polyline(PackedVector2Array([Vector2(right - vw - 16.0 * u, ay - k), Vector2(right - vw - 16.0 * u - k, ay), Vector2(right - vw - 16.0 * u, ay + k)]), accent, 2.0 * u, true)
 				draw_polyline(PackedVector2Array([Vector2(right + 16.0 * u, ay - k), Vector2(right + 16.0 * u + k, ay), Vector2(right + 16.0 * u, ay + k)]), accent, 2.0 * u, true)
-		elif on and not it[0] in ["resume", "quit", "warp", "stand"] or (on and it[0] == "warp" and page == "main"):
+		elif on and not it[0] in ["resume", "quit", "warp", "stand", "show_controls"] or (on and it[0] == "warp" and page == "main"):
 			var ay := y - 8.5 * u   # (a way in: a small arrow)
 			var k := 6.0 * u
 			draw_polyline(PackedVector2Array([Vector2(right - k, ay - k), Vector2(right, ay), Vector2(right - k, ay + k)]), dim, 2.0 * u, true)

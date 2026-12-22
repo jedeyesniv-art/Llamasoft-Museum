@@ -15,6 +15,7 @@
 # means, drop() when put back where it came from (no longer carried).
 extends Control
 
+const Ui := preload("res://ui.gd")
 const ORDER := ["pocketpc", "ipad", "vita"]   # (as they came: 2002, 2011, 2014)
 var items: Array = []                # the items carried, in ORDER
 var current := -1                    # the one in the hands (-1: none)
@@ -22,6 +23,11 @@ var last := -1                       # the one last in the hands
 var sel := -1                        # the one highlighted (Y brings it out)
 var icon_rects: Array = []           # (_draw) each item's icon on the screen, by index (Rect2; none: in the hands)
 var _glow_t := 0.0
+var put_by := false:                 # put by where a game is offered (main.gd: Y there is the game's text)
+	set(h):
+		if h != put_by:
+			put_by = h
+			queue_redraw()
 
 
 func _ready() -> void:
@@ -160,6 +166,7 @@ func _process(delta: float) -> void:
 # The icons, right to left from the bottom right corner: each item carried but not in the hands; the highlighted one
 # in a yellow glow.
 func _draw() -> void:
+	if put_by: return
 	var h := get_viewport_rect().size.y
 	var unit := h / 1080.0
 	var x := size.x - 40.0 * unit
@@ -187,6 +194,17 @@ func _draw() -> void:
 			ring.set_border_width_all(maxi(1, int(round((2.5 if k == 0 else 3.0) * unit))))
 			ring.set_corner_radius_all(int(round((8.0 + k * 3.0) * unit)))
 			draw_style_box(ring, r.grow(grow))
+	# what moves the highlight and brings one out, quietly over the icons (owner 2026-12-22: "a subtle LB/RB text")
+	var shown := 0
+	var top := size.y
+	for r in icon_rects:
+		if r is Rect2:
+			shown += 1
+			top = minf(top, (r as Rect2).position.y)
+	if shown > 0:
+		var hint := "{LB}{RB}  {Y}" if items.size() > 1 else "{Y}"
+		var w := Ui.line(self, Vector2.ZERO, 13.0 * unit, hint, Color(Ui.TEXT, 0.5), null, 0.0, false)
+		Ui.line(self, Vector2(size.x - 40.0 * unit - w, top - 22.0 * unit), 13.0 * unit, hint, Color(Ui.TEXT, 0.5))
 
 
 # A small iPad, upright, its bottom right corner at `at`: returns its width.

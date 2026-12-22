@@ -62,6 +62,7 @@ var tray_in := Vector3.ZERO
 var stand_at := Vector3.ZERO
 var stand_yaw := 0.0
 var prompt := ""
+var about := ""   # the tile whose text {Y} shows here (main.gd _about_tile; "": none)
 var frames := 0
 var went := false                   # (tests: kind + "go" has pressed A)
 
@@ -463,10 +464,11 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, lead: bool, in_part
 		name_label.modulate.a = dim
 	# the prompt
 	prompt = ""
-	if playing: prompt = title + ("\n{BACK} Its menu" if kind == "t3k" else "") + "\n{R3} %s\n{L3} Back" % (room4.VIEWS[(view + 1) % room4.VIEWS.size()] as String)
+	about = kind if near and not playing and load_t < 0.0 else ""
+	if playing: prompt = title + ("\n{BACK} Its menu" if kind == "t3k" else "") + "\n{R3} %s\n{L3} Close" % (room4.VIEWS[(view + 1) % room4.VIEWS.size()] as String)
 	elif load_t >= 0.0: prompt = title
 	elif near:
-		if not ok: prompt = "" if closed != null else "%s: not here yet - %s" % [title, missing]   # (closed: its sign says)
+		if not ok: prompt = "" if closed != null else "%s: out of order" % title   # (closed: its sign says)
 		elif kind == "t3k" and not disc_in: prompt = title + " on the Nuon (2000)\n{A} Put the disc in"
 		elif kind == "t4k" and not disc_in: prompt = title + "\n{A} Start it, on the big screen"
 		elif ex.asleep or ex.pic_w <= 0: prompt = title + " is starting..."
