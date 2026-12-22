@@ -28,7 +28,8 @@ static var deck := false
 # Goat Up had come up without the stand-in - Wine used its own xinput1_4 / vrclient_x64, not ours beside the game;
 # steam_games.gd wine_dlls now tells Wine "ours first" for it, as the launcher does for TxK (WineAppOverride).
 # (Polybius and Moose Life next, the same day: the same engine and start, their own 1.8 stand-in.)
-const DECK_STEAM := ["gr2018", "polybius", "moose_life"]
+# (Akka Arrh and I, Robot, the arcade: started as Polybius is. Space Giraffe and Gridrunner Revolution, the TV in the void, the same evening: exhibit.gd steam_exe)
+const DECK_STEAM := ["gr2018", "polybius", "moose_life", "sg", "grrev", "akka_arrh", "i_robot", "t4k"]
 
 
 # On the Deck, a Steam game not ready there yet (all of the tiles given: a sign standing for two closes if both are).

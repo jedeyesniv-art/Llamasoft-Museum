@@ -10,8 +10,27 @@ programs on their saves, each linked as an exhibit. Everything below is committe
 a possible visual overhaul - most rooms are still block-outs). The write-ups: docs/museum/MUSEUM.md, BY PLACE (its
 section numbers below): each place's Now, then its history.
 
-### RESUME HERE (2026-12-21, evening - the Steam Deck work; branch museum-overhaul, all committed, nothing pushed;
-### the play folder has the newest build)
+### RESUME HERE (2026-12-22 - the Steam Deck work; branch museum-overhaul; last commit 89139ad, nothing pushed;
+### the play folder has the newest build, 102 smoke checks ok)
+NOT COMMITTED (offered: all together once the walk goes well; the owner to say): the Deck held to 60, Medium at 85 % its first
+settings; all the museum's Steam games set up for the Deck - Space Giraffe, Revolution, Akka Arrh, I, Robot, Tempest
+4000 are the new ones; the fixes after the first walk with them (MUSEUM.md THE FIRST WALK WITH THEM).
+1. THE OWNER'S NEXT WALK ON THE DECK (tested on the PC only, acting as a Deck):
+   - Tempest 4000: walk away from it - its music must stop (15 s at the most); its speed right (it was 15% slow).
+   - Space Giraffe: it waited for a window message that never came - posted now. Akka Arrh whole, I, Robot sharp, its
+     resolution menu alive: the size in their saves (MUSEUM.md THE SECOND WALK WITH THEM; each made to fail here first).
+   - Revolution was 31-42 a second there: its pictures now go in turns and by a thread of their own, Space Giraffe's too,
+     Tempest 4000's by the thread (MUSEUM.md, the same place). Walked 2026-12-22:
+     60 a second, "the performance actually held up".
+   - The Deck's menu lists the Steam games played until the museum quits: Steam's own counting, not games left running
+     (MUSEUM.md, THE 09:45 WALK). Goat Up loaded in 2.1 s on the 10:03 walk.
+   - Their own saves and controls: walked 2026-12-22 15:31, good. FOR THE NEXT WALK: R3 full screen (Akka Arrh, I, Robot),
+     the Vita's three views, X on the holodeck's lightsynths (MUSEUM.md THE EDITS AFTER THE 15:31 WALK).
+2. READ ITS LOGS (play folder, userdata\museum): room4_t4k\helper.log ("the watch: ... it was at" = where T4K froze;
+   "600 frames, N late" = its cost), room6_sg\ and room7_grr\helper.log ("its shader compiler", "no picture for"),
+   arcade_akka / arcade_irobot\vrexhibit.log; userdata\logs\museum.log ("d3dx9_40.dll unpacked", or NOT).
+3. Then commit; then Goat Up's start hitch (57-134 ms, cause not known), the ~150 ms one as Neon starts near the
+   tunnel's end, the hall's dips; glfix.cpp ported back to C:\Gridrunner src/ma.
 The last commit: Goat Up / Gridrunner 2018 on the Deck (Wine DLL overrides,
 have.gd DECK_STEAM, vrclient fallback, the launcher dialog no longer hidden, an unlinked copy ended, the OpenGL-beta
 check), the GL fix's Mesa trigger (glfix.cpp - TO PORT BACK to C:\Gridrunner src/ma), sync_nudge.gd (the Deck's logs
@@ -28,7 +47,7 @@ Also open: Goat Up flattened after the owner zoomed in its own pause (the stick,
 while paused? (owner's call); Gridrunner is at 90 steps a second,
 Goat Up at 120 (vr_game.gd _game_hz; owner: "90 feels right but goatup is good as is"); then
 POLYBIUS (the arcade) AND MOOSE LIFE (the holodeck) ON THE DECK: DONE (owner: "both run well on the deck"), 120 steps a
-second, any shader the driver refuses said in vrexhibit.log (MUSEUM.md POLYBIUS AND MOOSE LIFE ON THE DECK). Next there: Akka Arrh, I, Robot.
+second, any shader the driver refuses said in vrexhibit.log (MUSEUM.md POLYBIUS AND MOOSE LIFE ON THE DECK).
 
 ### WHERE WE ARE (2026-12-19, end of the session; branch museum-overhaul, all committed to deafbc0, nothing pushed)
 THE SECOND PASS, the arcade as the bar (owner: the arcade "feels genuinely real", the others must reach it), room

@@ -5,6 +5,7 @@
 extends RefCounted
 const Paths := preload("res://paths.gd")
 const Starter := preload("res://starter.gd")   # (the museum's programs started by it)
+const SteamGames := preload("res://steam_games.gd")
 
 var game_id := ""
 var port := 0
@@ -197,6 +198,11 @@ var program_args := PackedStringArray()
 # helper reads and deletes.
 var steam_app := ""
 var port_file := ""
+# THE STEAM DECK (2026-12-21): steam_exe - the game started straight from its exe (steam:// would open a Proton of its
+# own, without our helper, over the museum); told_size - its own screen setting, made this (exhibit_d3d9.h: 1280 x 720;
+# neither game has a 16:10 picture). On a PC both are empty: Steam's start, the game's own settings.
+var steam_exe := ""
+var told_size := Vector2i.ZERO
 # While Steam starts it, the museum's window stays on top and in front (owner 2026-12-16: Steam's "launching" note
 # must not come up over the walk): from the ask until a moment after the game's first pictures (or STEAM_GUARD s).
 const STEAM_GUARD := 30.0
@@ -232,10 +238,25 @@ func start_process() -> void:
 			push_error("couldn't leave the port for " + steam_app + " in " + port_file)
 			return
 		f.store_string("port = %d\ntime = %d\nfront = %d\n" % [port, int(Time.get_unix_time_from_system()), DisplayServer.window_get_native_handle(DisplayServer.WINDOW_HANDLE)])
+		if told_size != Vector2i.ZERO: f.store_string("width = %d\nheight = %d\n" % [told_size.x, told_size.y])
+		if steam_exe != "":
+			DirAccess.make_dir_recursive_absolute(userdata)
+			f.store_string("log = %s\n" % userdata.path_join("helper.log").replace("/", "\\"))
 		f.close()
 		_guard(true)
+		if steam_exe != "":   # (the Deck: straight from its folder, in the museum's own Proton - no Steam start)
+			Starter.setenv("SteamAppId", steam_app)
+			Starter.setenv("SteamGameId", steam_app)
+			var tile = SteamGames.APPS.find_key(steam_app)
+			Starter.setenv("MUSEUM_SAVES_HOME", SteamGames.saves_home(tile, userdata))
+			Starter.setenv("MUSEUM_SAVES_DIR", str(SteamGames.SAVES.get(tile, "")).replace("/", "\\"))
+			var dir := steam_exe.get_base_dir().replace("/", "\\")
+			Starter.spawn("cmd.exe", PackedStringArray(["/c", "start", "The museum", "/d", dir, steam_exe.replace("/", "\\")]))
+			print("exhibit: %s started from its folder, told %d x %d" % [game_id, told_size.x, told_size.y])
+			return
 		Starter.open("steam://rungameid/" + steam_app)
 		return
+	Starter.own_id()   # (a Steam game started before this: its id not passed on)
 	if program != "":
 		var other := Paths.at("build").path_join(program)
 		var a := PackedStringArray(program_args)
@@ -311,6 +332,8 @@ func sleep() -> void:
 		# (on top too - not in borderless fullscreen: switching it drew its border old-style; brought to the front only)
 		if DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_FULLSCREEN:
 			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, true)
+	if steam_exe != "" and not asleep: Starter.reap(steam_exe.get_file())
+	elif reap_exe != "" and not asleep: Starter.reap(reap_exe)
 	asleep = true
 	if crt != null: crt.active = false
 	_launched()
@@ -334,6 +357,12 @@ func sleep() -> void:
 const REAP_AFTER := 5.0
 var pid := 0
 static var _let_go: Array = []        # [pid, when to end it if it is still running]
+
+
+# (the Deck's Steam games, started from their folder: no process id of ours. By name, those running as the game is let
+# go: the starter gives their helper a few seconds, then ends what is left - starter.cpp THE REAPER.) A game with
+# steam_exe does it by itself; the VR games and the arcade's set reap_exe, under Wine alone.
+var reap_exe := ""
 
 
 static func _reap() -> void:
@@ -466,6 +495,19 @@ func send_tick(buttons: int, axes: Array, playing: bool, hz: float) -> void:
 	tick.encode_u8(30, clampi(int(volume * master), 0, 255))
 	tick.encode_u8(31, int(_cmd[0]) if not _cmd.is_empty() else want_sub if want_sub > 0 else slot)
 	tcp.put_data(tick)   # (a failure shows in the link's status: poll sees to it)
+
+
+# The museum's mouse, for a flat game played with it (arcade.gd MOUSE; src/vrexhibit/told_mouse.h).
+func send_mouse(by: Vector2i, buttons: int, wheel: int) -> void:
+	if not connected: return
+	var m := PackedByteArray()
+	m.resize(16)
+	m.encode_u32(0, 0x53554F4D)   # "MOUS"
+	m.encode_s32(4, by.x)
+	m.encode_s32(8, by.y)
+	m.encode_u8(12, buttons)
+	m.encode_s8(13, clampi(wheel, -100, 100))
+	tcp.put_data(m)
 
 
 # THE READER (read_thread; vr_game.gd's games, 2026-12-19 - owner, the Tower with Goat Up running: "framerates around
@@ -817,6 +859,7 @@ func stats_text() -> String:
 
 
 func close() -> void:
+	if not asleep and (steam_exe != "" or reap_exe != ""): Starter.reap(steam_exe.get_file() if steam_exe != "" else reap_exe)
 	_launched()
 	if crt != null:
 		crt.queue_free()

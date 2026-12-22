@@ -97,9 +97,14 @@ func setup(main_: Node, userdata: String) -> void:
 
 
 # The Steam Deck (Steam tells its games: SteamDeck=1; --x=deck in tests): a first start there - no settings saved
-# yet - starts from what suits it (owner 2026-12-20): Low at 65 % 3D resolution, and a played game's picture taken as
-# it comes (the museum never waits for it). Measured on the Deck: High 35 fps in the hall, this 70; Gridrunner played
-# with the wait, 35.
+# yet - starts from what suits it: Medium at 85 % 3D resolution (owner 2026-12-21: "looking and running well"; Low at
+# 65 % the day before), and a played game's picture taken as it comes (the museum never waits for it: with the wait,
+# Gridrunner played at 35 fps).
+# THE DECK IS HELD TO 60 (owner 2026-12-21: "a rule for Steam Deck mode, capped at 60 for simplicity and overhead"): the
+# frame limit there is 60 unless the visitor picks another, and the menu warns of any other. A file from before the
+# rule (no "deck_rule") is brought to 60 once. How the hold is done: main.gd _museum_rate.
+const DECK_FPS := 60
+const DECK_FPS_NOTE := "The Steam Deck is best at 60. Other limits can make games uneven or the wrong speed, and use more battery."
 static func on_deck(tries: Array) -> bool:
 	return OS.get_environment("SteamDeck") == "1" or tries.has("deck")
 
@@ -107,9 +112,10 @@ static func on_deck(tries: Array) -> bool:
 func _load() -> void:
 	if cfg.load(cfg_path) != OK:
 		if on_deck(main.tries):
-			preset_i = 0
-			gfx = preset(0)
-			gfx.scale = 65
+			preset_i = 1
+			gfx = preset(1)
+			gfx.scale = 85
+			fps_limit = DECK_FPS
 			play_wait = false
 			_save()
 		return
@@ -120,6 +126,7 @@ func _load() -> void:
 	vsync = cfg.get_value("display", "vsync", vsync)
 	fps_limit = cfg.get_value("display", "fps_limit", fps_limit)
 	if not fps_limit in FPS_LIMITS: fps_limit = 0
+	if on_deck(main.tries) and not cfg.get_value("display", "deck_rule", false): fps_limit = DECK_FPS
 	# (the settings before the overhaul: Effects low / medium / high, the 3D resolution under "display")
 	preset_i = clampi(cfg.get_value("graphics", "preset", cfg.get_value("display", "effects", 2)), 0, 4)
 	if preset_i < 4: gfx = preset(preset_i)
@@ -137,12 +144,17 @@ func _load() -> void:
 	zone_vlm = cfg.get_value("graphics", "zone_vlm", zone_vlm)
 
 
+func deck_held() -> bool:
+	return on_deck(main.tries) and fps_limit == DECK_FPS
+
+
 func _save() -> void:
 	cfg.set_value("display", "fullscreen", fullscreen)
 	cfg.set_value("display", "display_mode", display_mode)
 	cfg.set_value("display", "window_size", size_i)
 	cfg.set_value("display", "vsync", vsync)
 	cfg.set_value("display", "fps_limit", fps_limit)
+	if on_deck(main.tries): cfg.set_value("display", "deck_rule", true)
 	cfg.set_value("graphics", "preset", preset_i)
 	for k in gfx.keys(): cfg.set_value("graphics", k, gfx[k])
 	cfg.set_value("controls", "invert_pad", invert_pad)
@@ -167,7 +179,8 @@ func apply() -> void:
 			var screen := DisplayServer.screen_get_usable_rect()
 			DisplayServer.window_set_position(screen.position + (screen.size - WINDOW_SIZES[size_i]) / 2)
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)
-		Engine.max_fps = fps_limit
+		# (the Deck's 60: only held here if the Deck itself doesn't - main.gd _museum_rate)
+		Engine.max_fps = 0 if deck_held() else fps_limit
 	main.apply_graphics(gfx)
 	main.invert_pad = invert_pad
 	main.invert_mouse = invert_mouse
@@ -247,11 +260,11 @@ func _items() -> Array:
 				["mode", "Display mode", DISPLAY_NAMES[display_mode], BORDERLESS_NOTE if display_mode == 2 else "Fullscreen keeps the museum in front while a Steam game starts."],
 				["size", "Window size", "%d x %d" % [WINDOW_SIZES[size_i].x, WINDOW_SIZES[size_i].y], "The window's size when windowed." if not fullscreen else "Used when windowed."],
 				["vsync", "Vertical sync", _on(vsync), "Each frame waits for the screen: no tearing."],
-				["fps", "Frame limit", "Off" if fps_limit == 0 else "%d fps" % fps_limit, "The most frames a second. The games keep their own speed at any limit."]]
+				["fps", "Frame limit", "Off" if fps_limit == 0 else "%d fps" % fps_limit, DECK_FPS_NOTE if on_deck(main.tries) else "The most frames a second. The games keep their own speed at any limit."]]
 		"graphics":
 			var fsr2: bool = gfx.upscale == 2
 			return [
-				["preset", "Quality", PRESET_NAMES[preset_i], "Low for a handheld or an old PC; High is how the museum is meant to look; Ultra adds finer bounced light."],
+				["preset", "Quality", PRESET_NAMES[preset_i], "Low for an old PC; Medium for a Steam Deck; High is how the museum is meant to look; Ultra adds finer bounced light."],
 				["gi", "Global illumination", GI_NAMES[gfx.gi], "Light bounces: a lamp warms its wall, a screen lights its room. The biggest change to how real it looks."],
 				["shadows", "Shadows", _on(gfx.shadows), "Lamps throw shadows. Off, light also passes through walls."],
 				["ao", "Ambient occlusion", _on(gfx.ao), "Soft shade where surfaces meet."],

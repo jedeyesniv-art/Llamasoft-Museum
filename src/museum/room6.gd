@@ -295,7 +295,7 @@ func setup(main_: Node, room5_: Node, ud: String, port: int) -> void:
 	add_child(desk)
 	desk.setup(main, room5.room4.box, "neon_void", ud, ["neon", "music"], DEFAULT_LOOK)
 	desk.full_pad = true
-	desk.rows = {"neon": [["neon_auto", "Change preset", [0, 30, 60, 120, 300], ["As Neon has it", "Every 30 s", "Every minute", "Every 2 minutes", "Every 5 minutes"]]]}
+	desk.rows = {"neon": SynthDesk.NEON_ROWS}
 	desk.own_name = ["TxK", "TAM"]
 	desk.can = func(p: Vector3) -> bool: return neon_can(p)
 	desk.on_pick = func(_which: int, cell: int) -> void:
@@ -321,6 +321,7 @@ func setup(main_: Node, room5_: Node, ud: String, port: int) -> void:
 		sg_ok = true
 		sg.steam_app = SG_APP
 		sg.port_file = dir.path_join("sg_museum.txt")
+		_deck_start(sg, dir.path_join("SpaceGiraffePC.exe"), "sg")
 		# (our newest helper beside the game - as the launcher puts it there; not while the game runs: it's in use)
 		if sg_allowed and FileAccess.get_md5(helper) != FileAccess.get_md5(dir.path_join("d3d9.dll")):
 			if DirAccess.copy_absolute(helper, dir.path_join("d3d9.dll")) != OK: push_warning("couldn't put the Space Giraffe helper in " + dir)
@@ -336,6 +337,7 @@ func setup(main_: Node, room5_: Node, ud: String, port: int) -> void:
 		grr_ok = true
 		grr.steam_app = GRR_APP
 		grr.port_file = gdir.path_join("grrev_museum.txt")
+		_deck_start(grr, gdir.path_join("GridRunnerRev_PC.exe"), "grrev")
 		# (our newest helper beside the game - as the launcher puts it there; not while the game runs: it's in use)
 		if grr_allowed and FileAccess.get_md5(ghelper) != FileAccess.get_md5(gdir.path_join("d3d9.dll")):
 			if DirAccess.copy_absolute(ghelper, gdir.path_join("d3d9.dll")) != OK: push_warning("couldn't put the Revolution helper in " + gdir)
@@ -430,6 +432,18 @@ func _flash_check(p: Vector3) -> void:
 
 
 # A Steam game's folder: the default library, then those libraryfolders.vdf names ("" if it isn't there).
+# The Deck's way to start the TV's games (exhibit.gd steam_exe), their pictures read off the museum's own thread.
+func _deck_start(e: Exhibit, exe: String, tile: String) -> void:
+	e.read_thread = not main.tries.has("noreader")
+	if not main.have.deck: return
+	e.steam_exe = exe
+	e.told_size = SteamGames.DECK_SIZE
+	if main.tries.has("told720"): e.told_size = Vector2i(1280, 720)   # (tests)
+	if main.tries.has("told800"): e.told_size = Vector2i(1280, 800)
+	if SteamGames.wine(): SteamGames.tell_wine([tile])
+	SteamGames.unpack_d3dx(tile, exe.get_base_dir())
+
+
 func _steam_dir(folder: String, exe: String) -> String:
 	for r in SteamGames.libraries():   # (steam_games.gd: where Steam says it is)
 		var d: String = (r as String).path_join("steamapps/common").path_join(folder)
@@ -852,6 +866,7 @@ func _tv(tex: Texture2D, colour: Color) -> void:
 
 # The TV drawn over everything (played: Neon all round), or as the room's other things.
 func _tv_on_top(on: bool) -> void:
+	if tv_mat == null: return   # (Neon placed before the TV is built)
 	tv_mat.shader = tv_over if on else tv_plain
 	if bezel_front != null: bezel_front.visible = on
 
@@ -1052,6 +1067,7 @@ func _spot_z(i: int) -> float:
 # The void's: its eye the catwalk's middle, looking down it; none of it inside the living room's box.
 func _place_void() -> void:
 	placed_play = false
+	_tv_on_top(false)
 	pivot.position = Vector3(cx, 1.7, (c0 + c1) / 2.0)
 	pivot.rotation.y = 0.0
 	pivot.scale = Vector3.ONE
@@ -1071,6 +1087,7 @@ func _place_void() -> void:
 # The played one's: its eye the visitor's, the pivot at the TV - grown out of it (pivot scale 0 .. 1).
 func _place_play() -> void:
 	placed_play = true
+	_tv_on_top(true)   # (THE SCREEN OVER NEON: wherever Neon goes over the walls, the TV goes over it)
 	var eye: Vector3 = _pose()[0]   # (the room's own places: the pivot is turned with the room)
 	pivot.position = room_world(tv_at)
 	pivot.rotation.y = ROOM_YAW
@@ -1346,7 +1363,6 @@ func _play(on: bool) -> void:
 		left_at = -1.0
 		_place_play()
 		grow = 0.0
-		_tv_on_top(true)   # (THE SCREEN OVER NEON)
 		_menu_draw()
 	else: _give_screen()
 
@@ -1414,7 +1430,7 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 		if neon.lost: neon.lost = false
 	_screen(delta, buttons, pad, hz_, still)
 	_tv_film(here and p.z > c0)
-	_moods(delta, p, near, spill)
+	_moods(delta, p, near, played)   # (as it is NOW: _screen may just have begun it - `spill`, from before, put the TV back behind Neon, 2026-12-22)
 	_flash_check(p)
 	if main.tries.has("neonsweep"): _neon_sweep(delta)
 	_prompt(p)
@@ -1446,7 +1462,7 @@ func _screen(_delta: float, buttons: int, pad: Array, hz_: float, still: Array) 
 		ex.poll()
 		ex.volume = int(255.0 * fade) if played else 0
 		var b: int = buttons if played else 0
-		if game == 1 and played: b |= _grr_presses()
+		if played and (game == 1 or main.tries.has("sggo")): b |= _grr_presses()
 		ex.send_tick(b, pad[1] if played else still, played, hz_)
 		if ex.lost:
 			ex.lost = false
@@ -1455,7 +1471,7 @@ func _screen(_delta: float, buttons: int, pad: Array, hz_: float, still: Array) 
 		ex.take(played)
 		if play_wait and ex.pic_w > 0 and ex.taken > 30: _play(true)
 		if game == 0: _film_frames()
-		if game == 1 and main.tries.has("grrpics") and ex.pic_w > 0 and frames % 300 == 0:   # (tests: Revolution's own pictures)
+		if main.tries.has("grrpics") and ex.pic_w > 0 and frames % 300 == 0:   # (tests: Revolution's own pictures)
 			var path: String = str(main.userdata).path_join("grr_%d.png" % frames)
 			ex.picture_image.save_png(path)
 			print("grrpics: %dx%d -> %s" % [ex.pic_w, ex.pic_h, path])
@@ -1470,7 +1486,7 @@ func _grr_presses() -> int:
 	var lv := 0
 	for k in main.tries:
 		if str(k).begins_with("grrlevel"): lv = int(str(k).trim_prefix("grrlevel"))
-	if not main.tries.has("grrgo") and lv <= 0: return 0
+	if not main.tries.has("grrgo") and not main.tries.has("sggo") and lv <= 0: return 0   # (sggo: the same for Space Giraffe)
 	if grr_played_at < 0: grr_played_at = frames
 	var at := frames - grr_played_at - 600
 	var hz: float = main.museum_hz   # (main.gd THE MUSEUM'S RATE)
@@ -1495,7 +1511,6 @@ func _moods(delta: float, _p: Vector3, near: bool, spill: bool) -> void:
 	grow = move_toward(grow, 1.0 if spill else 0.0, delta / GROW)
 	if not spill and grow <= 0.0 and placed_play:
 		_place_void()
-		_tv_on_top(false)
 	if placed_play:
 		var e := ease(grow, -2.0)
 		pivot.scale = Vector3.ONE * maxf(0.001, e)
@@ -1698,7 +1713,6 @@ func _tests() -> void:
 			stand_at = main.player_pos
 			stand_yaw = PI + ROOM_YAW
 			_place_play()
-			_tv_on_top(true)
 			main._begin_move(1.2)
 	if main.tries.has("neonback") and frames == 900: _play(false)   # (... and sucked back in)
 	# (tests: --x=warp15,voidlookN - stood at a place, looking at something, from frame 200: 0 the landing from the
@@ -1745,6 +1759,9 @@ func _tests() -> void:
 		if frames == 420: pick = 1
 		if frames == 420: _menu_draw()
 		if frames == 540 and main.tries.has("grr"): _start(pick)
+		if frames == 540 and main.tries.has("sg"): _start(0)   # (sg: Space Giraffe so, and at 1100 the next view - THE SCREEN OVER NEON by the menu's way)
+		if frames == 1100 and main.tries.has("sg"): next_view()
+		if frames == 1200 and main.tries.has("sgstop"): _stop()   # (closed: "reaped" in the log)
 		if frames % 120 == 0: print("tvmenu: frame %d menu %s pick %d game %d wait %s played %s left %.1f prompt '%s'" % [frames, str(menu), pick, game, str(play_wait), str(played), left_at, prompt])
 	if main.tries.has("voidwalk") and frames >= 200:   # (tests: the whole walk - the landing, the catwalk, the living room, east to the shore; 3 m a second)
 		var path := [Vector3(door_x + 0.6, 0, ez), Vector3(cx, 0, ez), Vector3(cx, 0, c1 + 1.0), Vector3(east_x - 1.0, 0, side_z), Vector3(shore_x + 2.0, 0, side_z)]

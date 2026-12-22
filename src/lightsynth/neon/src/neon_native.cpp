@@ -485,7 +485,12 @@ int main(int argc, char** argv) {
 #ifndef _WIN32
     if (show_frames::Active()) show_frames::Publish(ren);   // (the Lightshow: this frame to the launcher)
 #endif
-    museum.Send(ren, neon_cloud::Blob().data(), uint32_t(neon_cloud::Blob().size()));   // (THE MUSEUM)
+    if (museum.on && !REXCVAR_GET(neon_cloud)) {   // (THE MUSEUM, flat - the holodeck's screen: the preset on and how many, for its panel)
+      const struct { char tag[4]; int32_t preset, count; } st{{'N', 'E', 'O', 'N'}, int32_t(native::GetInfo().preset), int32_t(native::GetInfo().preset_count)};
+      museum.Send(ren, &st, sizeof st);
+    } else {
+      museum.Send(ren, neon_cloud::Blob().data(), uint32_t(neon_cloud::Blob().size()));   // (THE MUSEUM)
+    }
     neon_cloud::Blob().clear();
     SDL_RenderPresent(ren);
   }

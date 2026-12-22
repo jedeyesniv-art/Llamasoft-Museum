@@ -11,6 +11,7 @@
 #                           "gone" itself when a program ends)
 #   run(exe, args, out)     in place of OS.execute (output and errors read), from a WORKER
 #   open(target)            in place of OS.shell_open
+#   reap(exe)               a game let go: its processes of now ended by the starter if they stay (starter.cpp THE REAPER)
 # No starter (not built, or it went): each falls back to Godot's own, as before. --x=nostarter: the same, for tests.
 extends RefCounted
 
@@ -51,9 +52,17 @@ static func begin() -> void:
 
 
 # The museum's end: the starter ended (what it started goes on - each ends as its link goes), its reader done.
+# (Asked to go, not killed: games let go just now may still have to be ended - it stays those few seconds for them.)
 static func finish() -> void:
-	if _pid > 0: OS.kill(_pid)
+	var asked := on and _pid > 0
+	var was := _pid
 	_pid = 0
+	if asked:
+		_send("quit")
+		for i in 50:
+			if not _reader.is_alive(): break
+			OS.delay_msec(10)
+	if was > 0 and (not asked or _reader.is_alive()): OS.kill(was)
 	if _reader != null and _reader.is_started(): _reader.wait_to_finish()
 	_reader = null
 	on = false
@@ -79,6 +88,10 @@ static func _read() -> void:
 				_lock.lock()
 				_ours.erase(int(f[1]) if f.size() > 1 else 0)
 				_lock.unlock()
+			"reaped":
+				print("starter: %s" % (f[1] if f.size() > 1 else ""))
+				load("res://steam_watch.gd").again(3.0)
+			"bye": break
 			"ready":
 				_ready_at = Time.get_ticks_msec()
 	# (the starter gone: everyone waiting woken - empty answers, Godot's own from then on)
@@ -117,8 +130,18 @@ static func _ask(what: String, text: String) -> PackedStringArray:
 
 
 static func setenv(k: String, v: String) -> void:
+	if k in ["SteamAppId", "SteamGameId"] and not _own_ids.has(k): _own_ids[k] = OS.get_environment(k)   # (own_id)
 	OS.set_environment(k, v)
 	if on: _send("env" + US + k + US + v)
+
+
+# A STEAM GAME'S ID (SteamAppId, SteamGameId) is for that game's own start (spawn): the museum's other programs started
+# after it carried it on - Neon under Space Giraffe's name - so theirs is put back first (2026-12-22).
+# (the main thread's, as the games' starts are: never between a game's id and its start)
+static var _own_ids := {}
+static func own_id() -> void:
+	for k in _own_ids:
+		if OS.get_environment(k) != _own_ids[k]: setenv(k, _own_ids[k])
 
 
 static func start(exe: String, args: PackedStringArray) -> int:
@@ -152,6 +175,10 @@ static func run(exe: String, args: PackedStringArray, out: Array) -> int:
 	if a.is_empty(): return OS.execute(exe, args, out, true)
 	out.append(RS.join(a.slice(3)).replace(RS, "\n") if a.size() > 3 else "")
 	return int(a[2]) if a.size() > 2 else -1
+
+
+static func reap(exe: String) -> void:
+	if on: _send("reap" + US + "0" + US + exe)
 
 
 static func open(target: String) -> void:

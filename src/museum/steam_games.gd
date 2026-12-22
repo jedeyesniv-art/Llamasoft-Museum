@@ -21,10 +21,13 @@ extends RefCounted
 const Paths := preload("res://paths.gd")
 const Starter := preload("res://starter.gd")
 
-const APPS := {"gr2018": "906110", "polybius": "906120", "moose_life": "1342740", "akka_arrh": "2005680", "i_robot": "2932910"}
+const APPS := {"gr2018": "906110", "polybius": "906120", "moose_life": "1342740", "akka_arrh": "2005680", "i_robot": "2932910",
+	"sg": "27800", "grrev": "27810", "t4k": "688140"}
 const OPENVR_1_8 := ["polybius", "moose_life"]   # (their stand-in: OpenVR 1.8's interfaces - build\vrexhibit\1.8)
 const EXES := {"gr2018": "MinotaurArcade.exe", "polybius": "Polybius.exe", "moose_life": "MooselifeGL.exe",
-	"akka_arrh": "Project-A.exe", "i_robot": "Project-I.exe"}
+	"akka_arrh": "Project-A.exe", "i_robot": "Project-I.exe",
+	"sg": "SpaceGiraffePC.exe", "grrev": "GridRunnerRev_PC.exe", "t4k": "Tempest4000.exe"}
+const DECK_SIZE := Vector2i(1280, 720)   # (a flat Steam game's size on the Deck - exhibit.gd told_size; 1280 x 800 for one with a 16:10 picture)
 
 
 # The game's folder in whichever Steam library holds it ("" - not installed): its appmanifest's installdir.
@@ -117,12 +120,35 @@ static func wine_dlls(tile: String) -> void:
 	_wine_lock.unlock()
 
 
+# THE REAL D3DX (owner 2026-12-21, the Deck: Space Giraffe a black window, a processor core busy, no picture): the TV's
+# two compile their shaders as they start, with Microsoft's d3dx9_40 / _41. Steam runs the game's own installer for
+# them in the game's own prefix; the museum's has only Proton's stand-in. So each is unpacked from that installer's
+# archive (in the game's folder) to beside its exe - where Wine looks first; started by Steam it is the same file.
+const D3DX := {"sg": ["installers/directx9c/Nov2008_d3dx9_40_x86.cab", "d3dx9_40.dll"],
+	"grrev": ["DirectX/Mar2009_d3dx9_41_x86.cab", "d3dx9_41.dll"]}
+static func unpack_d3dx(tile: String, dir: String) -> void:
+	if not wine() or not D3DX.has(tile): return
+	var cab: String = dir.path_join(D3DX[tile][0])
+	var out: String = dir.path_join(D3DX[tile][1])
+	if FileAccess.file_exists(out): return
+	WorkerThreadPool.add_task(func() -> void:
+		var said := []
+		var r := -1
+		if FileAccess.file_exists(cab):
+			r = Starter.run(Paths.at("build/starter.exe").replace("/", "\\"), PackedStringArray(["--uncab",
+					cab.replace("/", "\\"), D3DX[tile][1], out.replace("/", "\\")]), said)
+		print("steam_games: %s %s" % [D3DX[tile][1], ("unpacked beside " + tile) if r == 0 else
+				"NOT unpacked for %s (%s)" % [tile, "its installer isn't there" if r == -1 else "error %d" % r]]))
+
+
 static func _tell(tile: String) -> void:
 	var exe: String = EXES.get(tile, "")
 	if exe == "" or _wine_told.has(exe): return
 	_wine_told[exe] = true
 	var dlls := ["xinput1_4", "vrclient_x64", "vrclient"]
 	if tile == "gr2018": dlls.append("opengl32")
+	if tile in ["sg", "grrev"]: dlls = ["d3d9", (D3DX[tile][1] as String).get_basename()]   # (the living-room TV's two: their helper is a d3d9.dll)
+	if tile == "t4k": dlls = ["xinput1_3", "xinput1_4"]   # (its two builds')
 	var key := "HKCU\\Software\\Wine\\AppDefaults\\%s\\DllOverrides" % exe
 	var bad := []
 	for d in dlls:
@@ -132,11 +158,78 @@ static func _tell(tile: String) -> void:
 	print("steam_games: Wine told ours first for %s (%s)%s" % [exe, ", ".join(dlls), ("; failed: " + ", ".join(bad)) if bad else ""])
 
 
+# ITS OWN SAVES (owner 2026-12-22, the Deck: "aren't loading with my saves ... treating them like brand new games"): under
+# Proton each Steam game has a Windows of its own, its Documents in it; the museum's start runs it in the museum's. The
+# helpers answer the game's folder calls from its own (src/steam_saves.h). Where: SAVES, in its own user folder
+# (compatdata/<app> of the library it is in, or another). "" - a PC, or never played from Steam there: as it was.
+# A COPY IS KEPT of what is there before a start: userdata/steam_saves/<tile>/first (once, never written again) and /last.
+const SAVES := {"gr2018": "Documents/MinotaurArcade_Savedata", "moose_life": "Documents/MinotaurArcade_Savedata",
+	"polybius": "Documents/Llamasoft_GameSavedata", "akka_arrh": "Documents/Llamasoft_GameSavedata",
+	"i_robot": "Documents/Llamasoft_GameSavedata", "t4k": "Documents/Tempest4000_Savedata",
+	"sg": "AppData/Roaming/SpaceGiraffe", "grrev": "AppData/Roaming/GridRunnerRev"}
+static var _kept := {}
+static func saves_home(tile: String, userdata: String) -> String:
+	if not wine() or not SAVES.has(tile): return ""
+	var libs := []
+	var dir := dir_of(tile)
+	if dir != "": libs.append(dir.get_base_dir().get_base_dir().get_base_dir())
+	libs.append_array(libraries())
+	var homes := []
+	for l in libs: homes.append((l as String).path_join("steamapps/compatdata/%s/pfx/drive_c/users/steamuser" % APPS[tile]))
+	var test := OS.get_environment("MUSEUM_TEST_SAVES_HOME")   # (tests: a folder made like one)
+	if test != "": homes = [test.replace("\\", "/")]
+	for h in homes:
+		var from: String = h.path_join(SAVES[tile])
+		if not DirAccess.dir_exists_absolute(from): continue
+		var keep := userdata.get_base_dir().path_join("steam_saves").path_join(tile)
+		var n := 0
+		for k in ["first", "last"]:
+			var to := keep.path_join(k)
+			if k == "first" and DirAccess.dir_exists_absolute(to): continue
+			DirAccess.make_dir_recursive_absolute(to)
+			n = 0
+			for f in DirAccess.get_files_at(from):
+				if DirAccess.copy_absolute(from.path_join(f), to.path_join(f)) == OK: n += 1
+		if not _kept.has(tile): print("steam_games: %s plays with its own saves (%s; %d files, a copy kept)" % [tile, from, n])
+		_kept[tile] = true
+		return h.replace("/", "\\")
+	if not _kept.has(tile): print("steam_games: %s - no saves of its own found (%s)" % [tile, ", ".join(homes)])
+	_kept[tile] = true
+	return ""
+
+
+# ITS OWN CONTROLS (owner 2026-12-22: "I have some custom steam controls for these games (akka especially) ... make it so
+# if we run through steam it uses those control profiles"): Steam gives the pad the layout of the program it started -
+# the museum. While one of these is played Steam is asked for the game's (steam://forceinputappid/<id>; 0: the
+# museum's again). NOT documented by Valve, and only a walk on the Deck can say whether it works there. Only the games that get
+# the museum's mouse too (arcade.gd MOUSE). A file says it is on: a museum that crashed puts it back at its next start.
+static var _layout := ""
+static var _layout_file := ""
+static func layout_setup(userdata: String) -> void:
+	_layout_file = userdata.path_join("steam_layout.txt")
+	if wine() and FileAccess.file_exists(_layout_file):
+		_layout = "?"
+		layout("")
+
+
+static func layout(tile: String) -> void:
+	if tile == _layout or not wine(): return
+	_layout = tile
+	var id: String = APPS.get(tile, "0")
+	if tile != "":
+		var f := FileAccess.open(_layout_file, FileAccess.WRITE)
+		if f != null: f.store_string(id)
+	elif FileAccess.file_exists(_layout_file): DirAccess.remove_absolute(_layout_file)
+	print("steam_games: Steam asked for the controls of %s" % (tile if tile != "" else "the museum"))
+	if not fake_wine: Starter.open("steam://forceinputappid/" + id)
+
+
 # The museum in the game's environment (besides the stand-in's own BLC_VR_*): its runtime, its Steam id.
 static func env(tile: String, root: String, userdata: String) -> Dictionary:
 	var ud := userdata.replace("/", "\\")
 	return {"VR_OVERRIDE": Paths.at("build/vrexhibit/runtime").replace("/", "\\"), "VR_CONFIG_PATH": ud,
 			"VR_LOG_PATH": ud, "SteamAppId": APPS.get(tile, ""), "SteamGameId": APPS.get(tile, ""),
+			"MUSEUM_SAVES_HOME": saves_home(tile, userdata), "MUSEUM_SAVES_DIR": str(SAVES.get(tile, "")).replace("/", "\\"),
 			"MA_GLFIX_LOG": (ud + "\\glfix.log") if tile == "gr2018" else ""}   # (Minotaur Arcade's GL fix's log: the exhibit's folder)
 
 

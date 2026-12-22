@@ -3419,6 +3419,134 @@ Explorer pop up over the museum")
   its lightsynth stays on while the visitor is on the handhelds' island, drawn every other frame and only while the
   tunnel is before them; off beyond the island, on again back there, on the effect it had (room5.gd SEEN FROM THE
   ISLAND; --x=warp13@30,whosawake,lookback).
+  SPACE GIRAFFE AND REVOLUTION ON THE DECK (owner 2026-12-21; the TV in the void): started straight from their folders
+  (exhibit.gd steam_exe: steam:// would open a Proton of its own, without our helper), Wine told "ours first" for
+  their d3d9.dll, the helper's log in the exhibit's folder (room6_sg / room7_grr helper.log). The Deck's Proton prefix
+  has NO PROFILE of theirs, and a first start (tried here: MUSEUM_TEST_PROFILE = an empty folder) meant: Revolution's
+  language box waited for ever (answered: English); 800 x 600 in a window; a 4:3 layout stretched wide (the wide
+  flag). src/exhibit_d3d9.h sets all three. 1280 x 720: at 1280 x 800 both only stretch - no 16:10 picture. THE PAD
+  (src/exhibit_dinput.h, PC too): both look for pads once, at their start, and with none plugged in ask for Enter - in
+  the museum they now find one, the museum's own. On a PC each keeps its own size (Space Giraffe was forced to 720p
+  before), shrunk for the TV. Measured on the PC at the Deck's settings: 60.0 a second in play, a picture 1.9 ms.
+  Tests: sggo / grrgo (into play), told720 / told800, grrpics (both games' pictures). NOT yet run on the Deck.
+  AKKA ARRH AND I, ROBOT ON THE DECK (the same day): started as Polybius is (have.gd DECK_STEAM); they draw at the
+  screen's size with no setting for it, so there the stand-in tells them of a 1280 x 720 one, the cabinet's shape
+  (src/vrexhibit/told_screen.h, BLC_VR_SCREEN - only on the Deck; --x=ownsize: not). A first start tried here
+  (BLC_VR_TEST_SAVES = an empty folder): fine. SPEED: the same screens at the same seconds at 60 and at 120 pictures a
+  second - they go by the clock. NOT yet run on the Deck.
+  TEMPEST 4000 ON THE DECK (the same evening): its station starts it from its own folder as the TV's two are - the
+  Win7-8 build (its music plays under Proton) - with Wine told xinput1_3 / xinput1_4 ours first; its helper takes width /
+  height / log from t4k_museum.txt (1280 x 720 there; none given on a PC: 1920 x 1080 as before). A first start tried
+  here (T4K_TEST_SAVES = an empty folder): fine, 60 a second in play. NOT yet run on the Deck.
+  THE FIRST WALK WITH THEM (2026-12-21, 23:33): Tempest 4000 played, but ran on (its music) after its station was left;
+  Space Giraffe a black 4:3 window in the middle of the screen, no picture. The logs, and what was done:
+  - T4K's main thread had stopped as the museum let it go (0% of a core; where: not known - the next log says). Now
+    exhibit.cpp Watch: a thread that ends the game when the museum is gone and it hasn't quit (3 s told so / 8 s with no
+    WaitTick and nothing coming), saying where it was (At); SG's, Revolution's and T4K's helpers use it. Behind it
+    exhibit.gd _reap_steam: a game started from its folder ended by name 14 s after it was let go.
+  - T4K drew ~51 frames a second there, each told 1/60 s: 15% slow. Told the ticks each frame really took now.
+  - SG / Revolution take their set size only if SMALLER than the screen Direct3D gives (GetAdapterDisplayMode) - 1280 on
+    a 1280 wide one is not: 1024 x 768. Told twice the size (exhibit_d3d9.h HookMode). Their own SetWindowPos then
+    centred the window over the museum: under Wine the games' moves keep it off the screen (exhibit_front.h Pos / Move).
+  - SG kept a core busy ~15 s after its first picture: most likely Proton's stand-in for d3dx9_40 at its shaders (it
+    compiles them as it starts; here 0.5 s). The real d3dx9_40 / _41 are unpacked from the games' own installers beside
+    them (steam_games.gd D3DX, starter.exe --uncab). NOT PROVEN: no Proton here. If it stalls again the log says where
+    (exhibit_d3d9.h StallWatch: "no picture for ...").
+  THE SECOND WALK WITH THEM (2026-12-22, 00:01-00:10): all three causes found and made to happen on the PC first.
+  - SPACE GIRAFFE, still no picture: NOT its shaders (the real d3dx9_40 was loaded; the guess above was wrong). With
+    everything loaded it waits for a first window message (0x4068a0: Sleep(0) until PeekMessage finds any); under Wine
+    our window, off the screen and never active, gets none. The helper posts its thread an empty one till its pictures
+    come (exhibit_d3d9.h FirstMessage). MUSEUM_TEST_NOMSG=2: the hang, at the Deck's own place; =1: silence but for
+    ours - it plays, 60 a second.
+  - AKKA ARRH cut off (top and right), I, ROBOT a mush: one cause, THE SIZE IN THEIR SAVES (3840 x 2160, from a PC).
+    Larger than the screen, Akka Arrh in a window (its save on the Deck says so) opens one two thirds of it - 853 x 480,
+    its picture made for the whole; I, Robot draws at an eighth of the screen - 204 x 115. told_screen.h WholeScreen: the
+    saved switch and size, once read, made "the whole screen" and the told one (the saves themselves untouched): I, Robot
+    draws 1639 x 921 now. We are loaded after they read the save (GLFW loads xinput1_4), so the copies are changed, not
+    the code. Tests: BLC_VR_TEST_WINDOW=1 (the cut-off picture), BLC_VR_TEST_SIZES=1 (each size drawn), --x=toldscreenWxH.
+  - Their menu's resolution did nothing: they list only modes of 1280 x 768 and up at 60 - of 1280 x 720 none. Both are
+    told 1366 x 768 now (Polybius left as it was).
+  - REVOLUTION'S 31-42 A SECOND THERE (55-58 with the TV alone in view, Neon off): its own thread stood still 24-29 ms a
+    frame, first for the graphics card (shared with the museum and Neon), then for the link (14-16 ms a picture there by
+    the arcade's own sender; 1 ms here, a small socket buffer or not - why it is slow there is not known). On the Deck
+    now: three copies in turns, a fresh one waited for 3 ms at most, else sent a frame later (exhibit_d3d9.h SendRound);
+    the sending a thread's, one still waiting dropped for the next (exhibit.cpp SendLater). Space Giraffe the same;
+    Tempest 4000 (51-53 there) the thread alone. With the Deck's delays put in here (MUSEUM_TEST_SLOWREAD=9
+    MUSEUM_TEST_SLOWSEND=14): 38 a second the old way (MUSEUM_TEST_ONEWAY=1), 57 the new. A PC: as it was. ON THE DECK
+    (the 09:23 walk, 2026-12-22): Space Giraffe, Revolution and Tempest 4000 at 60 presents a second, Neon on; nearly
+    every picture a frame late, the link 18 ms a picture, 4-7 % dropped. "The performance actually held up."
+  - THE STEAM GAMES STILL RUNNING once left (owner, the same walk: "in the deck menu, I saw all of them still open").
+    Not seen from here which step failed. Tempest 4000's log ends at "quitting", just before ExitProcess - which hung
+    under Wine for TxK too (it stops the watch's thread first); Space Giraffe's and Revolution's did the same without a
+    line. Now all three end by exhibit_front.h End (TerminateProcess), and each says so in its log. Behind that THE REAPER
+    (starter.cpp; starter.gd reap): every Steam game the Deck starts, as it is let go or the museum quits - its
+    processes of that moment, still there 5 s on, are ended; under Wine its Unix ones too, through Z:\proc (kill -9:
+    NOT TRIED, no Wine here). museum.log: "starter: X.exe: 1 let go, closed by itself in 94 ms" / "still running
+    ...: ended" / "Unix: n then, n stayed" - READ THESE after the next walk (those at the museum's own quit don't show).
+    It takes the place of exhibit.gd's taskkill 14 s on. Test: --x=warp16,sg,tvmenu,sgstop.
+  - I, ROBOT AT 51-54, AKKA ARRH AT 55-59 (the same walk's log): Akka held 59-60 until 09:27:17, when Steam's own
+    interface (steamwebhelper) went from nothing to 85-108 % of a core and the GPU to 100 %, and stayed so to the end -
+    I, Robot was only played with it up (the Deck's menu open?). But the museum had nothing to spare: scripts 6-7 ms,
+    films 5-6, drawing 5 of 16.7. Now a game played there (arcade.gd filled(), the Deck alone) stops the films it hides -
+    the other three cabinets' and the corridor's wall - and its pictures are read by THE READER, as the TV's are. Here,
+    as the Deck: scripts 2.6 -> 1.3 ms, films 2.4 -> 0. The corridor's leaves and light untouched. NOT YET on the Deck.
+    Tests: --x=warp24,arcade1,mainprof; arcleave (left at frame 1000), allcabs (all films on).
+  - THE 09:45 WALK (2026-12-22): Akka Arrh and I, Robot 60 throughout; Neon behind the TV. STILL IN THE DECK'S MENU, all
+    the games - but museum.log has each one closed, Wine's side and Linux's ("Unix: 1 then, 0 stayed"): no process of
+    theirs left. WHY, from Steam's own record (steam_watch.gd -> userdata/logs/steam_games.log, the 10:03 walk): "AppID
+    27800 PID 113305 was launched outside Steam, using container PID 112842 as root" - a game Steam did not start itself
+    counts as running for as long as the CONTAINER it runs in, and that is the museum's. All six left the list in the
+    second the museum quit (09:51:18). Nothing about how a game is closed changes it. (Steam's "Exit game" on one of them
+    may end that root, the museum: not tried.) Not registering the games at all would need another app id for them:
+    Space Giraffe and Revolution are wrapped in Steam's DRM (.bind) and ask for their own; Tempest 4000, Minotaur Arcade
+    and Moose Life keep their saves in Steam's storage under theirs. A container each (steam-runtime-launch-client): not
+    tried, may not work with one Wine session.
+    One thing put right on the way: SteamAppId / SteamGameId stayed set after a game's start, so Neon and the rest went
+    under its id: starter.gd own_id. Under Wine the VR stand-in ends its game at once (none ever closed in the 3 s given).
+  - GOAT UP DIDN'T LOAD (the same walk): started three times in 20 s; by the times the second one lost its link seconds
+    after its start and was tried again only 10 s on - the visitor was gone after 9. Why it went: its log was written
+    over. Now the last three logs are kept (vrexhibit.1-3.log), each going is said with its time and pictures, and one
+    gone before a picture is tried again after 2 s. Here it never failed (--x=warp16,goat,goatwalk,fakewine).
+    ITS DOOR "a bright bloomed out light": not seen so here. Found: the lamp in the Tower's middle glinting white on the
+    polished floor just inside the door (its specular 0.04 now); and guards: a head or a colour that is no number is
+    not drawn (the glow would spread it), a game's picture nearly all white is said and kept (bright.png).
+  - THEIR OWN SAVES (owner 2026-12-22: "treating them like brand new games"): under Proton each Steam game has its own
+    Windows (compatdata/<app>/pfx) with its Documents and AppData; run by the museum it had the museum's, empty (Akka
+    Arrh's log: its saved size 0 x 0). src/steam_saves.h answers the game's folder calls from its own; steam_games.gd
+    SAVES / saves_home says where. All eight games. What they save goes there too: Steam's cloud takes it up at the next start from Steam.
+    A copy first: userdata/museum/steam_saves/<tile>/first (once) and /last (each start). No game is ended within 0.6 s of
+    writing a save (Settle). What was played in the museum before stays in the museum's prefix, unused.
+    Tests: --x=fakewine + MUSEUM_TEST_SAVES_HOME = a folder with Documents and AppData/Roaming in it.
+  - THE MOUSE IN AKKA ARRH AND I, ROBOT (owner: "For Akka I use the trackpads as a mouse"): the museum's mouse is the game's
+    while played (arcade.gd MOUSE; "MOUS" on the link; src/vrexhibit/told_mouse.h: a pointer of ours, its moves and
+    clicks posted to the window). A click no longer steps back there; L3 / E do. --x=arcade0,mousetest,arcsave: a click
+    starts the level, the aim follows. Not passed on: keys (a layout that sends keys to the game does nothing).
+  - THEIR OWN STEAM CONTROLS (owner: "make it so if we run through steam it uses those control profiles"): Steam gives the pad
+    the museum's layout. While one of those two is played Steam is asked for the game's: steam://forceinputappid/<id>, 0
+    after (steam_games.gd layout). Works on the Deck by the owner's 15:31 walk
+    ("Looking good for Akka's saves and controls"). The other games keep the museum's layout: they get no mouse
+    or keys, and one of keys would leave them dead.
+  - THE EDITS AFTER THE 15:31 WALK (2026-12-22): R3 on Akka Arrh / I, Robot = full screen and back (arcade.gd FULL SCREEN; all
+    of the picture, thin bars on the Deck's 16:10; its prompt goes after 4 s; --x=arcadeN,arcfull). The Vita's views: Held
+    (was the second), Closer (was the third), Full screen (vita.gd VIEWS; vitaviewN). Tempest 4000's prompt: no "Its menu".
+    THE HOLODECK'S LIGHTSYNTH PANEL: X while the VLM, VLM-2 or Neon is on the great screen - the other rooms' desk (synth_desk.gd,
+    room8.gd THE LIGHTSYNTHS' PANEL HERE): their grids and settings, MUSIC; a tab rested on 0.5 s puts that one on the
+    screen. One music for it and the glass panel's MUSIC page; the two VLMs hear the track's file (started again for each
+    track, the last picture kept up meanwhile), the PC's sound with none; Neon hears the PC. Saved: holodeck_synths.cfg.
+    The flat VLM and Neon say their effect now (states "VLM1", "NEON"). The command lines and settings of the VLMs are
+    synth_desk.gd's (vlm_args, vlm2_args, tell): the tunnel uses them too; the Zone still has its own.
+    Tests: --x=warp23,holosynth0,holodeskN (N the tab), holodeskmusic. Silence = a black VLM: give it music.
+  - NEON OVER THE TV (owner, the same walk): picked from the TV's icons, the game's first played frame put the TV and
+    Neon back to the void's way (_moods was given `spill` from before _screen); then R3 put Neon over the room and not the
+    TV over Neon. Both now switch together (_place_play / _place_void). Seen before and after: --x=warp16,sg,tvmenu.
+  To act as the Deck here: MUSEUM_TEST_SCREEN=1280x800, MUSEUM_TEST_WINE=1 (+ --x=deck,maxfps60; the TV: warp16,sg,sgplay
+  / warp16,grr,grrplay; T4K: warp19,t4k,t4kgo,t4kleave, T4K_TEST_HANG / T4K_TEST_SLOW). --x=fakewine writes HKCU
+  Software Wine and puts the d3dx files beside the games: take both away after.
+  THE VR GAMES' SIZE THERE: 960 x 600. Every Steam game of the museum is now set up for the Deck.
+  THE DECK IS HELD TO 60 (owner 2026-12-21: "a rule for Steam Deck mode, capped at 60 for simplicity and overhead"):
+  museum_menu.gd: the frame limit starts at 60 there (settings from before: brought to it), another one is warned of;
+  the start settings Medium at 85 %. Our own hold comes on only when the museum runs over 63 (main.gd _museum_rate):
+  gamescope mostly holds it already. --x=deck,deckcap tries it.
   OPEN: a 134 ms frame as Goat Up starts (57 the next walk; not Wine's settings: it is not one of those games).
   THE SECOND ROOM'S FLOOR (owner 2026-12-21: "grainier and less detailed"): the packed textures. A normal map is
   BC5 there - red and green alone - and old_stone.gdshader read its blue as it was: now made from the other two, as

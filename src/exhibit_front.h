@@ -41,6 +41,8 @@
 #include <cstring>
 #include <cwchar>
 
+#include "steam_saves.h"
+
 namespace exhibit_front {
 namespace detail {
 
@@ -203,6 +205,7 @@ typedef HWND(WINAPI* CreateAFn)(DWORD, LPCSTR, LPCSTR, DWORD, int, int, int, int
 typedef HWND(WINAPI* CreateWFn)(DWORD, LPCWSTR, LPCWSTR, DWORD, int, int, int, int, HWND, HMENU, HINSTANCE, LPVOID);
 typedef BOOL(WINAPI* ShowFn)(HWND, int);
 typedef BOOL(WINAPI* PosFn)(HWND, HWND, int, int, int, int, UINT);
+typedef BOOL(WINAPI* MoveFn)(HWND, int, int, int, int, BOOL);
 typedef BOOL(WINAPI* HwndFn)(HWND);
 typedef HWND(WINAPI* GetFn)();
 static CreateAFn g_create_a = nullptr;
@@ -253,9 +256,17 @@ static BOOL WINAPI Show(HWND w, int cmd) {
   }
   return g_show(w, cmd);
 }
+// (UNDER WINE a game's own move of its window brings it back over the museum: Space Giraffe makes a small one, then
+// centres it - "a black 4:3 window in the middle of my screen", the Deck 2026-12-21. Kept off the screen.)
 static BOOL WINAPI Pos(HWND w, HWND after, int x, int y, int cx, int cy, UINT flags) {
   if (TopLevel(w)) flags |= SWP_NOACTIVATE;
+  if (g_wine && TopLevel(w) && !(flags & SWP_NOMOVE)) x = y = -32000;
   return g_pos(w, after, x, y, cx, cy, flags);
+}
+static MoveFn g_move = nullptr;
+static BOOL WINAPI Move(HWND w, int x, int y, int cx, int cy, BOOL paint) {
+  if (g_wine && TopLevel(w)) x = y = -32000;
+  return g_move(w, x, y, cx, cy, paint);
 }
 static BOOL WINAPI SetFg(HWND w) {
   if (Ours(w)) return TRUE;   // (the game's own: it believes it has the front)
@@ -324,6 +335,7 @@ inline void Install(void (*log)(const char*), HWND hint = nullptr) {
   g_installed = GetTickCount64();
   const HMODULE ntdll = GetModuleHandleW(L"ntdll.dll");
   g_wine = ntdll && GetProcAddress(ntdll, "wine_get_version") != nullptr;
+  if (GetEnvironmentVariableA("MUSEUM_TEST_WINE", nullptr, 0) > 0) g_wine = true;   // (tests: Wine's ways on Windows)
   if (!hint || !IsWindow(hint)) hint = FromEnv("BLC_MUSEUM_FRONT");
   if (!hint) hint = FromEnv("BLC_VR_FRONT");
   if (hint) g_museum = hint;
@@ -333,6 +345,7 @@ inline void Install(void (*log)(const char*), HWND hint = nullptr) {
       {"CreateWindowExW", reinterpret_cast<void*>(&CreateW), reinterpret_cast<void**>(&g_create_w)},
       {"ShowWindow", reinterpret_cast<void*>(&Show), reinterpret_cast<void**>(&g_show)},
       {"SetWindowPos", reinterpret_cast<void*>(&Pos), reinterpret_cast<void**>(&g_pos)},
+      {"MoveWindow", reinterpret_cast<void*>(&Move), reinterpret_cast<void**>(&g_move)},
       {"SetForegroundWindow", reinterpret_cast<void*>(&SetFg), reinterpret_cast<void**>(&g_set_fg)},
       {"BringWindowToTop", reinterpret_cast<void*>(&ToTop), reinterpret_cast<void**>(&g_to_top)},
       {"GetActiveWindow", reinterpret_cast<void*>(&GetActive), reinterpret_cast<void**>(&g_get_active)},
@@ -364,6 +377,15 @@ inline void GiveBack() {
   if (fg && !Ours(fg)) return;
   const bool ok = GiveTo(Museum());
   Say("the front: the game ends with it %s - to the museum: %s", fg ? "ours" : "nobody's", ok ? "given" : "REFUSED");
+}
+
+// The game's end when the museum has gone, after GiveBack: at once. Never ExitProcess: it stops every other thread (our
+// watch too), then runs each DLL's own ending, and under Wine one of those hangs - TxK (2026-12-21), then Space Giraffe,
+// Revolution and Tempest 4000 left running behind the museum on the Deck (2026-12-22).
+// (but not in the middle of writing a save: steam_saves.h)
+inline void End() {
+  steam_saves::Settle();
+  TerminateProcess(GetCurrentProcess(), 0);
 }
 
 }  // namespace exhibit_front

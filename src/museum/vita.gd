@@ -34,7 +34,9 @@ const BODY_W := 0.182
 # In the hands it is scaled up and held further off by the same factor - the same to the eye - so the closest view
 # stays outside the camera's near plane (main.gd camera.near 0.1; the whole Vita across the view is ~7 cm off).
 const BIG := 3.0
-const VIEWS := ["Held", "Closer", "Filling the view"]
+# (owner 2026-12-22: the first, smallest one gone; the picture alone, as big as the view takes it, the third)
+const VIEWS := ["Held", "Closer", "Full screen"]
+const PROMPT_FULL := 4.0               # full screen: the prompt goes after this long
 const SHADER := "shader_type spatial;\nrender_mode unshaded, fog_disabled;\nuniform sampler2D pic : source_color, filter_linear;\nuniform float lit = 0.0;\nvoid fragment() {\n\tALBEDO = texture(pic, UV).rgb * lit;\n}\n"
 
 var main: Node
@@ -49,6 +51,7 @@ var stowed := false                    # carried, out of the hands (the inventor
 var let_go := false                    # (the A that picked it up: not the game's till the buttons are let go)
 var idle := 0.0
 var view := 0
+var view_at := -9.0
 var lit := 0.0
 var prompt := ""
 var frames := 0
@@ -189,21 +192,21 @@ func inv_icon() -> String:
 
 func next_view() -> void:
 	view = (view + 1) % VIEWS.size()
+	view_at = Time.get_ticks_msec() / 1000.0
 	main._say(VIEWS[view], 1.5)
 
 
 # Where it is held, in the camera's space (screen to the eye, its top up), BIG times as far and as big.
 func _hold_at() -> Transform3D:
 	var face := Basis(Vector3.RIGHT, PI / 2.0)   # (its screen, +y, to the eye; its top, -z, up)
-	var at := Vector3(0, -0.02, -0.26)
-	match view:
-		0: face = Basis(Vector3.RIGHT, deg_to_rad(-10)) * face
-		1: at = Vector3(0, 0.0, -0.19)
-		2:   # (the whole Vita the view's width)
-			var cam: Camera3D = main.camera
-			var vs: Vector2 = main.get_viewport().get_visible_rect().size
-			var t := tan(deg_to_rad(cam.fov) / 2.0) * vs.x / maxf(1.0, vs.y)
-			at = Vector3(0, 0, -(BODY_W / 2.0) / t - 0.02)
+	var at := Vector3(0, 0.0, -0.19)
+	if view > 0:
+		var cam: Camera3D = main.camera
+		var vs: Vector2 = main.get_viewport().get_visible_rect().size
+		var ty := tan(deg_to_rad(cam.fov) / 2.0)
+		var tx := ty * vs.x / maxf(1.0, vs.y)
+		if view == 1: at = Vector3(0, 0, -(BODY_W / 2.0) / tx - 0.02)   # (the whole Vita the view's width)
+		else: at = -(face * Vector3(SCREEN_X, SCREEN_Y, SCREEN_Z)) + Vector3(0, 0, -maxf(SCREEN.x / 2.0 / tx, SCREEN.y / 2.0 / ty))   # (its picture the view's: all of it, never stretched)
 	return Transform3D(face.scaled(Vector3.ONE * BIG), at * BIG)
 
 
@@ -238,6 +241,7 @@ func update(delta: float, pad: Array, hz: float) -> void:
 	if held:
 		var what := "TxK on the PlayStation Vita" if showing else "TxK is starting..."
 		prompt = what + "\n{R3} %s\n{L3} In your pocket" % VIEWS[(view + 1) % VIEWS.size()]
+		if view == 2 and showing and Time.get_ticks_msec() / 1000.0 > view_at + PROMPT_FULL: prompt = ""
 	elif _aimed(main.player_pos) and exhibit.absent:
 		prompt = "TxK on the PlayStation Vita: out of order\n{A} Open the Game Files folder\nAdd your copy there"
 	elif _aimed(main.player_pos):

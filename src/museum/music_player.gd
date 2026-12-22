@@ -50,7 +50,15 @@ func _playlist() -> void:
 		for i in a.tracks.size(): list.append("box:%s:%d" % [album, i])
 		f = first
 	if list.is_empty(): list = own.duplicate()
-	if list.is_empty(): return
+	if list.is_empty():   # (nothing to play - the holodeck's silence: what plays fades out, step)
+		tracks = []
+		track = -1
+		path = ""
+		_ready_index = -1
+		_ready_stream = null
+		_want_next = false
+		_gen += 1
+		return
 	f = posmod(f, list.size())
 	if list == tracks and f == _first and track < 0: return
 	if list == tracks and f == track and player != null and player.playing: return   # (the one playing: let it play)
@@ -104,6 +112,7 @@ func _loads() -> void:
 
 
 func _next() -> void:
+	if tracks.is_empty(): return
 	var n := _first if track < 0 else (track + 1) % tracks.size()
 	if _ready_index != n:
 		_want_next = true
@@ -123,7 +132,12 @@ func _next() -> void:
 
 func step(delta: float, want: float) -> void:
 	_playlist()
-	if tracks.is_empty(): return
+	if tracks.is_empty():
+		if player != null and player.playing:
+			_k = move_toward(_k, 0.0, delta * down)
+			player.volume_db = base_db + linear_to_db(maxf(_k, 0.0001))
+			if _k <= 0.001: player.stop()
+		return
 	_loads()
 	if player == null:
 		player = AudioStreamPlayer.new()

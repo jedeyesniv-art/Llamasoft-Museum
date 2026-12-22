@@ -160,6 +160,8 @@ games and files the Collection has - it would have zero games without it. A rele
 - A PROGRAM THE MUSEUM STARTS goes through starter.gd (start / spawn / run / open / setenv / running / end), never
   OS.create_process / OS.execute / OS.shell_open / OS.set_environment: under Proton every start by the museum itself
   fork()s all of it - a slow frame each time (build\starter.exe, src/starter: started while the museum is small).
+- THE STEAM DECK (owner 2026-12-21): the museum there runs at 60, Medium at 85 % - tune and test for that
+  (--x=deck,maxfps60); the menu warns of any other frame limit (museum_menu.gd THE DECK IS HELD TO 60).
 - WHERE THINGS ARE: src/museum/paths.gd, never a path of its own. A script names a thing by its place in the source
   tree ("build/retro8.exe", "Atari/x.jag", "art/panels/...", "Museum/models/...") and Paths.at() says where it is: the
   repo, or a play folder (the Collection's programs beside its launcher, game files in library\, the museum's own

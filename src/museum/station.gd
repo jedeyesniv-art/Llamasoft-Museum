@@ -378,6 +378,7 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, lead: bool, in_part
 	near = in_part and room4.up(p) and dist < REACH
 	# its game: on while the visitor is at it (Tempest 3000: once its disc is in)
 	var want := ok and in_part and (playing or load_t >= 0.0 or dist < LIVE)
+	if main.tries.has(kind + "leave") and frames > 1100: disc_in = false   # (tests: walked away from it)
 	if not disc_in: want = false   # (neither runs until asked: Tempest 3000's disc in, Tempest 4000's A)
 	if want and ex.asleep: ex.wake()
 	elif not want and not ex.asleep:
@@ -462,7 +463,7 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, lead: bool, in_part
 		name_label.modulate.a = dim
 	# the prompt
 	prompt = ""
-	if playing: prompt = title + "\n{BACK} Its menu\n{R3} %s\n{L3} Back" % (room4.VIEWS[(view + 1) % room4.VIEWS.size()] as String)
+	if playing: prompt = title + ("\n{BACK} Its menu" if kind == "t3k" else "") + "\n{R3} %s\n{L3} Back" % (room4.VIEWS[(view + 1) % room4.VIEWS.size()] as String)
 	elif load_t >= 0.0: prompt = title
 	elif near:
 		if not ok: prompt = "" if closed != null else "%s: not here yet - %s" % [title, missing]   # (closed: its sign says)

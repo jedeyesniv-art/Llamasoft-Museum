@@ -31,11 +31,13 @@
 extends Node3D
 const Paths := preload("res://paths.gd")
 const Starter := preload("res://starter.gd")
+const SteamWatch := preload("res://steam_watch.gd")   # (what Steam thinks is running)
 const SyncNudge := preload("res://sync_nudge.gd")   # (the Steam Deck's logs sent at once)
 
 # (loaded by path: the project runs without Godot's editor ever having indexed it)
 const Look := preload("res://look.gd")
 const Ui := preload("res://ui.gd")
+const SteamGames := preload("res://steam_games.gd")
 const PromptStack := preload("res://prompt_stack.gd")
 const Exhibit := preload("res://exhibit.gd")
 const Lawn := preload("res://lawn.gd")
@@ -384,6 +386,7 @@ func _ready() -> void:
 	Paths.small_films = (MuseumMenu.on_deck(tries) or tries.has("smallfilms")) and not tries.has("bigfilms")
 	# THE STARTER (starter.gd): opened now, while the museum is small - every program after this is started by it,
 	# not by a fork of the whole museum (--x=nostarter: as before)
+	SteamWatch.setup(tries, OS.get_environment("SteamGameId"))   # (before a game's id takes its place)
 	if not tries.has("nostarter"): Starter.begin()
 	hands_off = quit_after > 0 or shot_file != ""
 	if tries.has("novsync"): DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)   # (tests: a frame's true cost)
@@ -413,6 +416,7 @@ func _ready() -> void:
 	AudioServer.set_bus_name(hall_bus, "Hall")
 	AudioServer.set_bus_send(hall_bus, "Master")
 	have = load("res://have.gd").new(tries, str(userdata))   # (before the rooms: they ask it what is here)
+	SteamGames.layout_setup(ud)
 	load("res://tempest_music.gd").make()   # (Tempest 3000's two copies, made from the player's own game file once)
 	reader = Reader.new()   # (before the rooms and the hall's placards: they hang their articles on it)
 	reader.main = self
@@ -3240,7 +3244,9 @@ func _pressed(name: String, now: bool) -> bool:
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and reader.busy():
+	if e is InputEventMouse and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and room8 != null and room8.arcade.takes_mouse():
+		room8.arcade.mouse_event(e)   # (Akka Arrh, I, Robot: the mouse is the game's)
+	elif e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and reader.busy():
 		reader.mouse_moved(e.relative)   # (reading: the look is the reader's)
 	elif e is InputEventMouseButton and e.pressed and reader.busy() and (e.button_index == MOUSE_BUTTON_WHEEL_UP or e.button_index == MOUSE_BUTTON_WHEEL_DOWN):
 		reader.wheel_turned(1.0 if e.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0)
@@ -3284,7 +3290,7 @@ func _synth_pad(d: int, delta: float, host: Node) -> void:
 # The rooms with a lightsynth panel (zone_panel.gd): the Tempest Zone (its own desk), the VLM-2 tunnel's and the
 # void's (synth_desk.gd). X where one can open opens it; while one is on, the pad is its.
 func _synth_hosts() -> Array:
-	return [room4, room5.desk, room6.desk]
+	return [room4, room5.desk, room6.desk, room8.desk]
 
 
 func _synth_host() -> Node:
@@ -3308,7 +3314,8 @@ func _walk(delta: float) -> void:
 		return
 	var showing := Time.get_ticks_msec() / 1000.0 < notice_until
 	var use := _pressed("e", Input.is_key_pressed(KEY_E))
-	use = _pressed("click", Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)) or use   # (a click: the same as E)
+	var click := _pressed("click", Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))   # (a click: the same as E)
+	if click and not (room8 != null and room8.arcade.takes_mouse()): use = true   # (but the game's in Akka Arrh, I, Robot)
 	# the sticks' clicks are the museum's while a game is played (owner 2026-12-15): right = the view, left = the pad down
 	var right_click := _pressed("seat", d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_RIGHT_STICK)) or _pressed("tab", Input.is_key_pressed(KEY_TAB))
 	var left_click := _pressed("down", d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_LEFT_STICK))
@@ -3346,6 +3353,10 @@ func _walk(delta: float) -> void:
 	if play == Play.NONE and room8.busy():   # (a game in the holodeck: looking about is its head; L3 / E pauses a VR game
 		# to walk round it - A plays on, L3 leaves - and leaves Rescue)
 		if left_click or use: room8.step_back()
+		elif right_click: room8.arcade.next_view()   # (Akka Arrh, I, Robot: full screen)
+		elif _pressed("x", (d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_X)) or Input.is_key_pressed(KEY_F)) and room8.desk.synth_can(player_pos):
+			room8.desk.synth_begin()   # (a lightsynth on the great screen: its panel)
+			return
 		_look(d, delta)
 		prompt.text = room8.prompt
 		prompt.modulate.a = 1.0
@@ -3545,9 +3556,15 @@ var _hz_next := 0.0
 var _hz_votes := 0
 func _museum_rate() -> void:
 	if frame_count % 30 != 0 or frame_count < 120: return   # (not while it starts: its first frames are slow)
+	# (THE DECK IS HELD TO 60 - museum_menu.gd: gamescope mostly holds it already, and two limiters on one rate beat
+	# against each other - so ours comes on only when the museum is seen to run faster)
+	if menu != null and menu.deck_held() and Engine.max_fps == 0 and (not hands_off or tries.has("deckcap")) and Engine.get_frames_per_second() > 63.0:
+		Engine.max_fps = MuseumMenu.DECK_FPS
+		print("the Deck: held to %d (it ran at %.0f)" % [Engine.max_fps, Engine.get_frames_per_second()])
 	var screen := DisplayServer.screen_get_refresh_rate()
 	if screen < 1.0: screen = 60.0
 	if Engine.max_fps > 0: screen = minf(screen, float(Engine.max_fps))
+	elif menu != null and menu.deck_held() and not hands_off: screen = minf(screen, float(MuseumMenu.DECK_FPS))
 	var fps := Engine.get_frames_per_second()
 	var best := 60.0 if screen >= 59.0 else screen
 	for r in [30.0, 60.0, 72.0, 75.0, 90.0, 100.0, 120.0, 144.0, 165.0, 240.0]:
@@ -3902,6 +3919,7 @@ func _process(delta: float) -> void:
 		RenderingServer.viewport_get_measured_render_time_gpu(pvp), _pf_split)
 	_pf_end = Time.get_ticks_usec()
 	frame_count += 1
+	SteamWatch.step()
 	Exhibit.front_step()   # (a Steam game just put away: the museum's window kept in front - exhibit.gd)
 	if tries.has("cadence"):   # (tests: every live screen's pictures - how many frames each was on screen)
 		Exhibit.cadence = true
@@ -4063,6 +4081,7 @@ func _screens_text() -> String:
 func _exit_tree() -> void:
 	if perf != null: perf.close(Time.get_ticks_msec() / 1000.0)
 	_exit_rest()
+	SteamWatch.finish()
 	SyncNudge.nudge(true)   # (the logs as the museum leaves them; the rest 15 s on - sync_nudge.gd)
 	Starter.finish()   # (last: the rooms' programs let go first)
 

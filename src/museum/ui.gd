@@ -21,6 +21,7 @@ const FAINT := Color(0.4, 0.41, 0.46)
 const INK := Color(0.06, 0.06, 0.08)        # what is cut in a glyph
 
 static var keyboard := false                # the keyboard / mouse used last (not a pad): keys shown, not glyphs
+static var mouse_played := false   # (the mouse is a game's: arcade.gd takes_mouse)
 static var ps := false                      # the pad used last is a PlayStation one
 
 static var font: Font

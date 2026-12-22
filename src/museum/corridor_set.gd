@@ -492,12 +492,13 @@ func door_model(parent: Node3D, at: Vector3, yaw: float, layers: int, leaves := 
 # ------------------------------------------------------------------------------------------------- every frame
 
 # on: the corridor is seen (the visitor in it, or in the Tower); k: its light, 0 .. 1.
+var film_rest := false   # (arcade.gd unseen: a cabinet's game fills the view)
 func update(delta: float, on: bool, k: float) -> void:
 	t += delta
 	lit = k
 	if film != null:
 		if on and not film.is_playing(): film.play()
-		film.paused = not on
+		film.paused = not on or film_rest
 		if film.is_playing(): film_mat.set_shader_parameter("film", film.get_video_texture())
 	film_mat.set_shader_parameter("lit", k)
 	# the wall's colours on the floor and the cloth: the film's frame now, by its light track

@@ -8,5 +8,5 @@ set "OUT=%~dp0..\..\build\tempest\t4k"
 if not exist "%OUT%" mkdir "%OUT%"
 for %%N in (xinput1_4 xinput1_3) do (
   cl /nologo /O2 /MT /LD /EHsc /std:c++17 /DUNICODE /D_UNICODE /D_CRT_SECURE_NO_WARNINGS /DT4K_MUSEUM "%SRC%\xinput_proxy.cpp" ^
-     "%SRC%\..\..\exhibit.cpp" /Fo"%OUT%\\" /Fe"%OUT%\%%N.dll" /link /DEF:"%SRC%\xinput_proxy.def" user32.lib winmm.lib ws2_32.lib || exit /b 1
+     "%SRC%\..\..\exhibit.cpp" /Fo"%OUT%\\" /Fe"%OUT%\%%N.dll" /link /DEF:"%SRC%\xinput_proxy.def" user32.lib winmm.lib ws2_32.lib ole32.lib || exit /b 1
 )

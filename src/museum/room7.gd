@@ -163,6 +163,7 @@ func _bar(a: Vector3, b: Vector3, thick: float, mat: Material) -> MeshInstance3D
 func _lamp(l: Light3D, energy: float) -> void:
 	l.light_energy = 0.0
 	_add(l)
+	l.light_specular = 0.04   # (its glint on the polished floor, just inside the door from the bridge, was a white glare - owner 2026-12-22: "a bright bloomed out light")
 	lamps.append(l)
 	lamp_energy.append(energy)
 
@@ -510,7 +511,11 @@ render_mode unshaded, cull_back, fog_disabled;
 uniform sampler2D view : filter_linear;   // (linear light: the viewport's use_hdr_2d)
 uniform float live = 1.0;
 uniform vec3 rest = vec3(0.0);
-void fragment() { ALBEDO = mix(rest, texture(view, SCREEN_UV).rgb, live); }
+void fragment() {
+	vec3 c = texture(view, SCREEN_UV).rgb;
+	c = mix(vec3(0.0), min(c, vec3(4.0)), vec3(greaterThanEqual(c, vec3(0.0))));   // (what is no number: black - the void's glow spread it over the doorway)
+	ALBEDO = mix(rest, c, live);
+}
 """
 	door_mat.set_shader_parameter("view", door_vp.get_texture())
 	door_mat.set_shader_parameter("rest", Color(0.012, 0.014, 0.035))

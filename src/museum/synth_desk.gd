@@ -43,6 +43,7 @@ var on_pick: Callable
 var now_of: Callable
 var on_random: Callable
 var on_reset: Callable
+var first_tab := 0                  # (where synth_begin opens the panel)
 var _was_here := false
 var _pc := false
 
@@ -171,7 +172,7 @@ func synth_can(p: Vector3) -> bool:
 func synth_begin() -> void:
 	synth = true
 	synth_pad = [0, [0, 0, 0, 0, 0, 0]]
-	panel.open(0)
+	panel.open(first_tab)
 
 
 func synth_end() -> void:
@@ -179,6 +180,43 @@ func synth_end() -> void:
 	synth_pad = [0, [0, 0, 0, 0, 0, 0]]
 	synth_sel = 9
 	panel.close()
+
+
+# ------------------------------------------------------------------------------------------------- the lightsynths' side
+
+# A Neon that changes preset by the clock (the void's and the holodeck's tab).
+const NEON_ROWS := [["neon_auto", "Change preset", [0, 30, 60, 120, 300], ["As Neon has it", "Every 30 s", "Every minute", "Every 2 minutes", "Every 5 minutes"]]]
+
+
+# The look as each program's command line (vlm.exe, vlm2.exe); ear: the file it hears ("pc" / "": the PC's sound).
+func vlm_args(ear: String) -> PackedStringArray:
+	var auto := int(look.vlm_auto)
+	var a := PackedStringArray(["--set=show_names=0", "--set=auto_fx=" + ("beats" if auto >= 9999 else str(auto)),
+		"--set=auto_order=" + ("next" if int(look.vlm_order) == 1 else "random"),
+		"--set=music_gain=%.2f" % (int(look.vlm_gain) / 100.0)])
+	if int(look.vlm_effect) >= 0:
+		a.append("--set=fx_bank=%d" % (int(look.vlm_effect) / 9))
+		a.append("--set=fx_effect=%d" % (int(look.vlm_effect) % 9 + 1))
+	if ear != "" and ear != "pc": a.append("--music=" + ear.replace("/", "\\"))
+	return a
+
+
+func vlm2_args() -> PackedStringArray:
+	return PackedStringArray(["--set=auto_change=" + ["off", "music", "timer"][clampi(int(look.vlm2_auto), 0, 2)],
+		"--set=auto_seconds=%d" % int(look.vlm2_seconds),
+		"--set=auto_order=" + ("next" if int(look.vlm2_order) == 1 else "random"),
+		"--set=beat_detect=%d" % int(look.vlm2_beat)])
+
+
+# A setting told to its lightsynth while it runs (null: not there).
+func tell(vlm: Object, vlm2: Object, key: String, value: int) -> void:
+	var c: int = {"vlm_auto": 2, "vlm_order": 3, "vlm_gain": 4, "vlm2_auto": 2, "vlm2_seconds": 3, "vlm2_order": 6, "vlm2_beat": 4}.get(key, 0)
+	var e: Object = vlm2 if key.begins_with("vlm2") else vlm
+	if c > 0 and e != null: e.command(c, value)
+
+
+func tell_all(vlm: Object, vlm2: Object) -> void:
+	for key in ["vlm_auto", "vlm_order", "vlm_gain", "vlm2_auto", "vlm2_seconds", "vlm2_order", "vlm2_beat"]: tell(vlm, vlm2, key, int(look[key]))
 
 
 # ------------------------------------------------------------------------------------------------- the room's side

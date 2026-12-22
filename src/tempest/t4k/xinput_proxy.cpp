@@ -18,7 +18,7 @@
 // THE MUSEUM (the Bootleg Llamasoft Collection's addition, built only with T4K_MUSEUM: keep it through a sync): the
 // museum (src/museum/station.gd, the Tempest Zone's right-hand station) starts the game through Steam (no command line
 // reaches it), so it leaves t4k_museum.txt next to the exe - "port = N", "time = <unix seconds>" - read and deleted at
-// load (one over two minutes old is ignored). Then: the mode dialog answered with kMuseumW x kMuseumH (1920 x 1080
+// load (one over two minutes old is ignored). Then: the mode dialog answered with g_museum_w x g_museum_h (1920 x 1080
 // since 2026-12-20: the lines crisper on the Zone's big sign; was 1280 x 720); the swap chain windowed
 // at that size (CreateSwapChain - the factory's, and D3D11CreateDeviceAndSwapChain's - and SetFullscreenState held
 // windowed); no window shown; no Atari video; each Present waits for the museum's ticks (a frame every hz / 60 of
@@ -54,12 +54,14 @@ decltype(&CreateWindowExA) g_real_create = nullptr;
 FILE* g_log = nullptr;
 #ifdef T4K_MUSEUM
 int g_museum_port = 0;   // (THE MUSEUM) > 0: run as the museum's exhibit
-constexpr int kMuseumW = 1920, kMuseumH = 1080;   // (THE MUSEUM) its picture's size
+int g_museum_w = 1920, g_museum_h = 1080;   // (THE MUSEUM) its picture's size (the port file's width / height: the Deck's 1280 x 720)
 HWND g_museum_front = nullptr;   // (THE MUSEUM) its window (the port file's "front = "): src/exhibit_front.h
 #endif
 
 void Log(const char* fmt, ...) {
   if (!g_log) return;
+  static const ULONGLONG since = GetTickCount64();
+  std::fprintf(g_log, "%7.2f ", double(GetTickCount64() - since) / 1000.0);
   va_list ap;
   va_start(ap, fmt);
   std::vfprintf(g_log, fmt, ap);
@@ -120,7 +122,7 @@ bool StartWithDesktopMode(HWND dlg) {
   EnumDisplaySettingsW(nullptr, ENUM_CURRENT_SETTINGS, &dm);
   int want_w = int(dm.dmPelsWidth), want_h = int(dm.dmPelsHeight), want_r = int(dm.dmDisplayFrequency);
 #ifdef T4K_MUSEUM
-  if (g_museum_port > 0) { want_w = kMuseumW; want_h = kMuseumH; want_r = 60; }   // (THE MUSEUM: its picture's size)
+  if (g_museum_port > 0) { want_w = g_museum_w; want_h = g_museum_h; want_r = 60; }   // (THE MUSEUM: its picture's size)
 #endif
   // Test: T4K_TEST_MODE=1280x800 starts at that size instead of the desktop's (e.g. a Steam Deck's screen in a window).
   if (const char* m = std::getenv("T4K_TEST_MODE")) {
@@ -199,12 +201,15 @@ void ReadMuseumFile() {
     f = _wfopen(path.c_str(), L"r");
   }
   if (!f) return;
-  long long port = 0, when = 0, front = 0, v = 0;
-  char line[128];
+  long long port = 0, when = 0, front = 0, v = 0, w = 0, h = 0;
+  char line[600], log[520] = {};
   while (std::fgets(line, sizeof line, f)) {
     if (std::sscanf(line, " port = %lld", &v) == 1) port = v;
     else if (std::sscanf(line, " time = %lld", &v) == 1) when = v;
     else if (std::sscanf(line, " front = %lld", &v) == 1) front = v;
+    else if (std::sscanf(line, " width = %lld", &v) == 1) w = v;
+    else if (std::sscanf(line, " height = %lld", &v) == 1) h = v;
+    else if (std::sscanf(line, " log = %519[^\r\n]", log) == 1) {}
   }
   std::fclose(f);
   _wremove(path.c_str());
@@ -212,6 +217,14 @@ void ReadMuseumFile() {
   if (port > 0 && port < 65536 && age >= 0 && age < 120) {
     g_museum_port = int(port);
     g_museum_front = exhibit_front::HandleFrom(front);
+    if (w >= 640 && w <= 3840 && h >= 360 && h <= 2160) { g_museum_w = int(w); g_museum_h = int(h); }
+    wchar_t wide[520] = {};   // (the Deck: the log in the museum's own folder, with the others)
+    if (log[0] && MultiByteToWideChar(CP_UTF8, 0, log, -1, wide, 520))
+      if (FILE* l = _wfopen(wide, L"w")) {
+        if (g_log) std::fclose(g_log);
+        g_log = l;
+      }
+    Log("the museum: its size %d x %d\n", g_museum_w, g_museum_h);
   }
   Log("the museum: port %lld, left %lld s ago -> %s\n", port, age, g_museum_port ? "an exhibit" : "ignored");
 }
@@ -248,10 +261,11 @@ void MuseumVolume() {
 }
 
 void MuseumGone() {
+  Log("the museum has gone\n");
   if (g_volume_taken) waveOutSetVolume(nullptr, g_volume_before);
-  Log("the museum has gone: the level put back, quitting\n");
+  Log("the level put back, quitting\n");
   exhibit_front::GiveBack();
-  ExitProcess(0);
+  exhibit_front::End();
 }
 
 void PatchVtbl(void* obj, int index, void* hook, void** orig) {
@@ -270,7 +284,7 @@ void MuseumSend(IDXGISwapChain* sc) {
   static ID3D11Texture2D* staging = nullptr;
   static ID3D11Texture2D* resolved = nullptr;
   static D3D11_TEXTURE2D_DESC have{};
-  static std::vector<uint8_t> rgba;
+  static std::vector<uint32_t> rgba;
   ID3D11Device* dev = nullptr;
   ID3D11Texture2D* bb = nullptr;
   if (FAILED(sc->GetDevice(__uuidof(ID3D11Device), reinterpret_cast<void**>(&dev))) || !dev) return;
@@ -313,14 +327,20 @@ void MuseumSend(IDXGISwapChain* sc) {
     D3D11_MAPPED_SUBRESOURCE m;
     if (SUCCEEDED(ctx->Map(staging, 0, D3D11_MAP_READ, 0, &m))) {
       const UINT w = d.Width, h = d.Height;
-      rgba.resize(size_t(w) * h * 4);
+      rgba.resize(size_t(w) * h);
       const DXGI_FORMAT f = d.Format;
       const bool bgr = f == DXGI_FORMAT_B8G8R8A8_UNORM || f == DXGI_FORMAT_B8G8R8A8_UNORM_SRGB || f == DXGI_FORMAT_B8G8R8X8_UNORM;
       const bool rgb = f == DXGI_FORMAT_R8G8B8A8_UNORM || f == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
       const bool r10 = f == DXGI_FORMAT_R10G10B10A2_UNORM;
       for (UINT y = 0; y < h; ++y) {
         const uint8_t* s8 = static_cast<const uint8_t*>(m.pData) + size_t(y) * m.RowPitch;
-        uint8_t* o = rgba.data() + size_t(y) * w * 4;
+        uint8_t* o = reinterpret_cast<uint8_t*>(rgba.data() + size_t(y) * w);
+        if (rgb) {   // (the usual one, eight at a time)
+          const uint32_t* s = reinterpret_cast<const uint32_t*>(s8);
+          uint32_t* q = reinterpret_cast<uint32_t*>(o);
+          for (UINT x = 0; x < w; ++x) q[x] = s[x] | 0xff000000u;
+          continue;
+        }
         for (UINT x = 0; x < w; ++x, s8 += 4, o += 4) {
           if (bgr) { o[0] = s8[2]; o[1] = s8[1]; o[2] = s8[0]; }
           else if (rgb) { o[0] = s8[0]; o[1] = s8[1]; o[2] = s8[2]; }
@@ -334,7 +354,8 @@ void MuseumSend(IDXGISwapChain* sc) {
       ctx->Unmap(staging, 0);
       static bool told = false;
       if (!bgr && !rgb && !r10 && !told) { told = true; Log("the museum: format %d not read (black pictures)\n", int(f)); }
-      exhibit::SendFrame(rgba.data(), int(w), int(h), int(w) * 4, 0);
+      if (g_museum_w < 1920) exhibit::SendLater(rgba, int(w), int(h));   // (told a size - the Deck: the link's time not the game's)
+      else exhibit::SendFrame(rgba.data(), int(w), int(h), int(w) * 4, 0);
       exhibit_front::Started();
     }
   }
@@ -356,6 +377,8 @@ CreateDevSwapFn g_create_dev_swap = nullptr;
 
 // The museum's ticks a frame of the game: a frame every hz / 60 of them (2 at 120 Hz).
 int MuseumTicksPerFrame() { return (std::max)(1, int(double(g_tick.hz) / 60.0 + 0.5)); }
+// The ticks the last frame really took (HookPresent): the Deck drew ~51 a second of 60, each told 1/60 s - 15% slow.
+int g_frame_ticks = 0;
 
 // THE GAME'S FRAME STEP (owner 2026-12-20, the Zone: "readout is 120 but gameplay is at least 2x slow"). Windowed, the
 // game takes each frame as 1 / the desktop's refresh - DwmGetCompositionTimingInfo's rateRefresh, read each frame
@@ -369,9 +392,10 @@ HRESULT WINAPI HookDwmGetCompositionTimingInfo(HWND w, DWM_TIMING_INFO* t) {
   const HRESULT hr = g_real_dwm_timing ? g_real_dwm_timing(w, t) : E_FAIL;
   if (g_museum_port <= 0 || !t) return hr;
   const double hz = g_tick.hz >= 1.0f ? double(g_tick.hz) : 60.0;
-  const UINT num = UINT(std::lround(hz * 1000.0)), den = UINT(1000 * MuseumTicksPerFrame());
+  const UINT num = UINT(std::lround(hz * 1000.0)), den = UINT(1000 * std::clamp(g_frame_ticks, MuseumTicksPerFrame(), MuseumTicksPerFrame() * 4));
   static UINT told_num = 0, told_den = 0;
-  if (num != told_num || den != told_den) {
+  static int told = 0;
+  if ((num != told_num || den != told_den) && ++told <= 8) {
     Log("the museum: the game's frame rate told %.2f Hz (the desktop's %u/%u)\n", double(num) / den,
         SUCCEEDED(hr) ? t->rateRefresh.uiNumerator : 0u, SUCCEEDED(hr) ? t->rateRefresh.uiDenominator : 0u);
     told_num = num;
@@ -386,6 +410,14 @@ HRESULT STDMETHODCALLTYPE HookPresent(IDXGISwapChain* sc, UINT sync, UINT flags)
   if (g_museum_port > 0 && exhibit::On()) {
     // The museum's ticks alone are the clock (as Space Giraffe's and Revolution's helpers): a frame every hz / 60
     // (the game told that rate: HookDwmGetCompositionTimingInfo).
+    static LARGE_INTEGER freq{}, back{};
+    static double own = 0, sent = 0;
+    static int frames = 0, late = 0;
+    LARGE_INTEGER a, b;
+    if (!freq.QuadPart) QueryPerformanceFrequency(&freq);
+    QueryPerformanceCounter(&a);
+    if (back.QuadPart) own += double(a.QuadPart - back.QuadPart) * 1000.0 / double(freq.QuadPart);
+    exhibit::At("waiting for the tick");
     int ticks = 0;
     for (;;) {
       int missed = 0;
@@ -393,11 +425,31 @@ HRESULT STDMETHODCALLTYPE HookPresent(IDXGISwapChain* sc, UINT sync, UINT flags)
       ticks += 1 + (missed > 0 ? missed : 0);
       if (ticks >= MuseumTicksPerFrame()) break;
     }
+    g_frame_ticks = ticks;
+    if (ticks > MuseumTicksPerFrame()) ++late;
+    exhibit::At("the sound's level");
     MuseumVolume();
+    exhibit::At("its window");
     DXGI_SWAP_CHAIN_DESC sd{};
     if (SUCCEEDED(sc->GetDesc(&sd))) MuseumHide(sd.OutputWindow);
+    exhibit::At("the picture read and sent");
+    QueryPerformanceCounter(&a);
     MuseumSend(sc);
-    sync = 0;
+    QueryPerformanceCounter(&b);
+    sent += double(b.QuadPart - a.QuadPart) * 1000.0 / double(freq.QuadPart);
+    if (++frames == 600) {
+      Log("the museum: 600 frames, %d of them late; a frame's own work %.2f ms, the picture %.2f ms\n", late, own / 600, sent / 600);
+      frames = late = 0, own = sent = 0;
+    }
+    static int all = 0;   // (tests: T4K_TEST_HANG - stuck for good after 400 frames; T4K_TEST_SLOW - each frame 20 ms late)
+    static const bool hang = std::getenv("T4K_TEST_HANG") != nullptr, slow = std::getenv("T4K_TEST_SLOW") != nullptr;
+    if (hang && ++all > 400) { exhibit::At("a test's hang"); Sleep(INFINITE); }
+    if (slow) Sleep(20);
+    exhibit::At("Present");
+    const HRESULT hr = g_present(sc, 0, flags);
+    exhibit::At("the game's own frame");
+    QueryPerformanceCounter(&back);
+    return hr;
   }
   return g_present(sc, sync, flags);
 }
@@ -411,8 +463,8 @@ void MuseumDesc(DXGI_SWAP_CHAIN_DESC* d) {
   if (!d) return;
   Log("swap chain (game): %ux%u windowed %d format %d\n", d->BufferDesc.Width, d->BufferDesc.Height, int(d->Windowed), int(d->BufferDesc.Format));
   d->Windowed = TRUE;
-  d->BufferDesc.Width = kMuseumW;
-  d->BufferDesc.Height = kMuseumH;
+  d->BufferDesc.Width = g_museum_w;
+  d->BufferDesc.Height = g_museum_h;
   d->BufferDesc.RefreshRate.Numerator = 0;
   d->BufferDesc.RefreshRate.Denominator = 0;
   d->Flags &= ~UINT(DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH);
@@ -425,6 +477,7 @@ void MuseumConnect() {
     ExitProcess(0);
   }
   Log("the museum: connected\n");
+  exhibit::Watch([](const char* s) { Log("%s\n", s); });   // (it ends even if it is stuck when the museum goes)
 }
 
 void MuseumPatchSwap(IDXGISwapChain* sc) {
@@ -524,6 +577,18 @@ DWORD MuseumPadState(DWORD user, void* state) {
 }
 #endif
 
+#ifdef T4K_MUSEUM
+// (tests: T4K_TEST_SAVES = a folder in place of Documents - a first start, the player's own saves not touched)
+HRESULT WINAPI TestFolder(const GUID&, DWORD, HANDLE, PWSTR* out) {
+  wchar_t v[MAX_PATH] = {};
+  GetEnvironmentVariableW(L"T4K_TEST_SAVES", v, MAX_PATH);
+  *out = static_cast<PWSTR>(CoTaskMemAlloc((wcslen(v) + 1) * sizeof(wchar_t)));
+  if (!*out) return E_OUTOFMEMORY;
+  wcscpy(*out, v);
+  return S_OK;
+}
+#endif
+
 INT_PTR CALLBACK WrapperProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
   const INT_PTR r = g_orig_proc(dlg, msg, wp, lp);
   if (msg == WM_INITDIALOG) {
@@ -581,7 +646,7 @@ void HookImport() {
   int hooked = 0;
   for (auto* imp = reinterpret_cast<IMAGE_IMPORT_DESCRIPTOR*>(base + dir.VirtualAddress); imp->Name; ++imp) {
     const char* dll = reinterpret_cast<char*>(base + imp->Name);
-    if (_stricmp(dll, "USER32.dll") != 0 && _stricmp(dll, "MFPlay.DLL") != 0 && _stricmp(dll, "dwmapi.dll") != 0) continue;
+    if (_stricmp(dll, "USER32.dll") != 0 && _stricmp(dll, "MFPlay.DLL") != 0 && _stricmp(dll, "dwmapi.dll") != 0 && _stricmp(dll, "SHELL32.dll") != 0) continue;
     auto* names = reinterpret_cast<IMAGE_THUNK_DATA*>(base + (imp->OriginalFirstThunk ? imp->OriginalFirstThunk
                                                                                        : imp->FirstThunk));
     auto* slots = reinterpret_cast<IMAGE_THUNK_DATA*>(base + imp->FirstThunk);
@@ -590,6 +655,17 @@ void HookImport() {
       auto* by_name = reinterpret_cast<IMAGE_IMPORT_BY_NAME*>(base + names->u1.AddressOfData);
       const char* fn = reinterpret_cast<char*>(by_name->Name);
       ULONG_PTR hook = 0;
+#ifdef T4K_MUSEUM
+      if (std::strcmp(fn, "SHGetKnownFolderPath") == 0 && GetEnvironmentVariableW(L"T4K_TEST_SAVES", nullptr, 0) > 1) {
+        hook = reinterpret_cast<ULONG_PTR>(&TestFolder);
+        --hooked;   // (not one of the three)
+      } else if (std::strcmp(fn, "SHGetKnownFolderPath") == 0 && steam_saves::On()) {   // (the Deck: its own saves)
+        steam_saves::g_known = reinterpret_cast<decltype(&SHGetKnownFolderPath)>(slots->u1.Function);
+        hook = reinterpret_cast<ULONG_PTR>(&steam_saves::KnownHook);
+        --hooked;
+        Log("its saves: its own Steam folder's\n");
+      } else
+#endif
       if (std::strcmp(fn, "DialogBoxParamW") == 0) {
         g_real_dialog = reinterpret_cast<decltype(&DialogBoxParamW)>(slots->u1.Function);
         hook = reinterpret_cast<ULONG_PTR>(&HookDialogBoxParamW);

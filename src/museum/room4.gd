@@ -848,6 +848,10 @@ func _build_stations(ud: String, port: int) -> void:
 		# (Steam may start either of its builds - Win10 or Win7-8 - so the port is left in the game's own folder, above
 		# both, and the helper goes into both as the launcher puts it: xinput1_4 and xinput1_3)
 		t4k.port_file = dir.path_join("t4k_museum.txt")
+		if main.have.deck:   # (the Deck, as room6.gd _deck_start: from its folder - the Win7-8 build, whose music plays under Proton)
+			t4k.steam_exe = dir.path_join("Win7-8/Tempest4000.exe")
+			t4k.told_size = SteamGames.DECK_SIZE
+			if SteamGames.wine(): SteamGames.tell_wine(["t4k"])
 		if main.quit_after < 0 or main.tries.has("t4k"):
 			for build in ["Win10", "Win7-8"]:
 				for dll in ["xinput1_4.dll", "xinput1_3.dll"]:

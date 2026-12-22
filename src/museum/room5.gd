@@ -667,28 +667,18 @@ func _vlm2_hears() -> String:
 func _vlm2_args() -> PackedStringArray:
 	var look: Dictionary = desk.look
 	var e: int = EFFECTS[clampi(stretch, 0, EFFECTS.size() - 1)] if int(look.tour) == 1 or int(look.vlm2_effect) < 0 else int(look.vlm2_effect)
-	var a := PackedStringArray(["--effect=%d" % e, "--winsize=640x480",
-		# (auto change off as the museum has it: VLM2's own "with the music" picks its next effect from 0 up to the
-		# music's level - on track 1's whisper every pick was effect 0: owner 2026-12-16)
-		"--set=auto_change=" + ["off", "music", "timer"][clampi(int(look.vlm2_auto), 0, 2)],
-		"--set=auto_seconds=%d" % int(look.vlm2_seconds),
-		"--set=auto_order=" + ("next" if int(look.vlm2_order) == 1 else "random"),
-		"--set=beat_detect=%d" % int(look.vlm2_beat)])
+	# (auto change off as the museum has it: VLM2's own "with the music" picks its next effect from 0 up to the
+	# music's level - on track 1's whisper every pick was effect 0: owner 2026-12-16)
+	var a := PackedStringArray(["--effect=%d" % e, "--winsize=640x480"])
+	a.append_array(desk.vlm2_args())
 	if vlm2_ear == tune_wav: a.append_array(["--music=" + tune_wav.replace("/", "\\"), "--music-loop"])
 	elif vlm2_ear != "pc" and vlm2_ear != "": a.append("--music=" + vlm2_ear.replace("/", "\\"))
 	return a
 
 
 func _vlm_args() -> PackedStringArray:
-	var look: Dictionary = desk.look
-	var auto := int(look.vlm_auto)
-	var a := PackedStringArray(["--winsize=640x480", "--set=show_names=0", "--set=auto_fx=" + ("beats" if auto >= 9999 else str(auto)),
-		"--set=auto_order=" + ("next" if int(look.vlm_order) == 1 else "random"),
-		"--set=music_gain=%.2f" % (int(look.vlm_gain) / 100.0)])
-	if int(look.vlm_effect) >= 0:
-		a.append("--set=fx_bank=%d" % (int(look.vlm_effect) / 9))
-		a.append("--set=fx_effect=%d" % (int(look.vlm_effect) % 9 + 1))
-	if vlm_ear != "" and vlm_ear != "pc": a.append("--music=" + vlm_ear.replace("/", "\\"))
+	var a := PackedStringArray(["--winsize=640x480"])
+	a.append_array(desk.vlm_args(vlm_ear))
 	return a
 
 
@@ -723,17 +713,10 @@ func _swap(w: int) -> void:
 
 
 func _look_set(key: String, value: int) -> void:
-	match key:
-		"vlm_auto": vlm.command(2, value)
-		"vlm_order": vlm.command(3, value)
-		"vlm_gain": vlm.command(4, value)
-		"vlm2_auto": vlm2.command(2, value)
-		"vlm2_seconds": vlm2.command(3, value)
-		"vlm2_order": vlm2.command(6, value)
-		"vlm2_beat": vlm2.command(4, value)
-		"tour":
-			if value == 1: vlm2.command(1, EFFECTS[clampi(stretch, 0, EFFECTS.size() - 1)])
-			elif int(desk.look.vlm2_effect) >= 0: vlm2.command(1, int(desk.look.vlm2_effect))
+	desk.tell(vlm, vlm2, key, value)
+	if key == "tour":
+		if value == 1: vlm2.command(1, EFFECTS[clampi(stretch, 0, EFFECTS.size() - 1)])
+		elif int(desk.look.vlm2_effect) >= 0: vlm2.command(1, int(desk.look.vlm2_effect))
 	vlm.program_args = _vlm_args()
 	vlm2.program_args = _vlm2_args()
 
@@ -754,7 +737,7 @@ func _pick(which: int, cell: int) -> void:
 
 
 func _now_of(which: int) -> int:
-	if which == 0: return int(desk.look.vlm_effect) if int(desk.look.vlm_auto) == 0 else -1   # (the flat VLM says nothing of its effect)
+	if which == 0: return vlm.state.decode_s32(4) if vlm.state.size() >= 8 and vlm.state.slice(0, 4).get_string_from_ascii() == "VLM1" else int(desk.look.vlm_effect)
 	return vlm_effect
 
 
@@ -770,13 +753,7 @@ func _random(which: int) -> void:
 # Every setting told again (RESET; the visitor left with changes unsaved).
 func _tell_all() -> void:
 	var look: Dictionary = desk.look
-	vlm.command(2, int(look.vlm_auto))
-	vlm.command(3, int(look.vlm_order))
-	vlm.command(4, int(look.vlm_gain))
-	vlm2.command(2, int(look.vlm2_auto))
-	vlm2.command(3, int(look.vlm2_seconds))
-	vlm2.command(6, int(look.vlm2_order))
-	vlm2.command(4, int(look.vlm2_beat))
+	desk.tell_all(vlm, vlm2)
 	vlm2.command(1, EFFECTS[clampi(stretch, 0, EFFECTS.size() - 1)] if int(look.tour) == 1 or int(look.vlm2_effect) < 0 else int(look.vlm2_effect))
 	vlm.program_args = _vlm_args()
 	vlm2.program_args = _vlm2_args()

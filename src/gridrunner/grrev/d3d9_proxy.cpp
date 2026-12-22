@@ -61,7 +61,7 @@
 // waits for the museum's tick (at most 60 a second) and the picture goes to the museum before it's presented; the
 // first pad is the museum's (the game's Xbox profile: -1000..1000, buttons A B X Y LB RB Back Start LS RS), B also
 // Esc (the keyboard's state, as the game is never in front), the mouse and keyboard otherwise silent; the sound at
-// the museum's volume. With no pad plugged in the game makes no joystick: the museum can't play it then.
+// the museum's volume. The pad it finds there is the museum's (exhibit_dinput.h), whatever is plugged in.
 #define NOMINMAX
 #include <windows.h>
 #include <d3d9.h>
@@ -71,6 +71,8 @@
 #include <vector>
 #include "../../exhibit.h"
 #include "../../exhibit_front.h"   // (the museum keeps the keyboard: the game's windows never take it)
+#include "../../exhibit_d3d9.h"    // (its picture to the museum; its size there)
+#include "../../exhibit_dinput.h"  // (the museum's pad)
 #endif
 #include <mmsystem.h>
 #include <dsound.h>
@@ -248,12 +250,15 @@ void ReadMuseumFile() {
   const std::wstring path = ExeDir() + L"grrev_museum.txt";
   FILE* f = _wfopen(path.c_str(), L"r");
   if (!f) return;
-  long long port = 0, when = 0, front = 0, v = 0;
-  char line[128];
+  long long port = 0, when = 0, front = 0, w = 0, h = 0, v = 0;
+  char line[600], log[520] = {};
   while (std::fgets(line, sizeof line, f)) {
     if (std::sscanf(line, " port = %lld", &v) == 1) port = v;
     else if (std::sscanf(line, " time = %lld", &v) == 1) when = v;
     else if (std::sscanf(line, " front = %lld", &v) == 1) front = v;
+    else if (std::sscanf(line, " width = %lld", &v) == 1) w = v;
+    else if (std::sscanf(line, " height = %lld", &v) == 1) h = v;
+    else std::sscanf(line, " log = %519[^\r\n]", log);
   }
   std::fclose(f);
   _wremove(path.c_str());
@@ -261,6 +266,13 @@ void ReadMuseumFile() {
   if (port > 0 && port < 65536 && age >= 0 && age < 120) {
     g_museum_port = int(port);
     g_museum_front = exhibit_front::HandleFrom(front);
+    exhibit_d3d9::g_say = &Log;
+    exhibit_d3d9::TellScreen(w, h);   // (the Steam Deck: 1280 x 800; a PC: nothing said, the game's own)
+    if (log[0]) {   // (the Deck: the log where the museum's are - the play folder comes back to the PC)
+      wchar_t wide[520] = {};
+      MultiByteToWideChar(CP_UTF8, 0, log, -1, wide, 519);
+      if (FILE* f2 = _wfopen(wide, L"w")) { if (g_log) std::fclose(g_log); g_log = f2; }
+    }
     g_borderless = 0;
     g_vsync = 0;
     g_max_fps = 60;
@@ -328,82 +340,6 @@ void MuseumVolume() {
   g_museum_volume = v;
   const DWORD w = DWORD(v * 257);
   waveOutSetVolume(nullptr, w | (w << 16));
-}
-
-// The picture before it's presented (swap DISCARD: afterwards it's gone): the back buffer - the game's own size -
-// shrunk on the GPU to at most 1280 x 720 (halved while over twice that: each half a 2 x 2 average, no shimmer; then
-// one smooth step), read back, sent as RGBA.
-constexpr UINT kMuseumW = 1280, kMuseumH = 720;
-
-IDirect3DSurface9* g_ms_sys = nullptr;      // (the chain: kept between frames, let go before a Reset - D3D9 refuses
-IDirect3DSurface9* g_ms_steps[8] = {};      // a Reset while render targets of our own are alive)
-int g_ms_nsteps = 0;
-UINT g_ms_bw = 0, g_ms_bh = 0;
-
-void MuseumRelease(IDirect3DSurface9*& s) {
-  if (s) s->Release();
-  s = nullptr;
-}
-
-void MuseumFree() {
-  MuseumRelease(g_ms_sys);
-  for (auto*& st : g_ms_steps) MuseumRelease(st);
-  g_ms_nsteps = 0;
-  g_ms_bw = g_ms_bh = 0;
-}
-
-void MuseumSend(IDirect3DDevice9* dev) {
-  IDirect3DSurface9*& sys = g_ms_sys;
-  IDirect3DSurface9** steps = g_ms_steps;
-  int& nsteps = g_ms_nsteps;
-  UINT& bw = g_ms_bw;
-  UINT& bh = g_ms_bh;
-  static UINT sw = 0, sh = 0;
-  static D3DFORMAT sf = D3DFMT_UNKNOWN;
-  static std::vector<uint8_t> rgba;
-  IDirect3DSurface9* bb = nullptr;
-  if (FAILED(dev->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &bb)) || !bb) return;
-  D3DSURFACE_DESC d;
-  bb->GetDesc(&d);
-  if (!sys || d.Width != bw || d.Height != bh || d.Format != sf) {   // (the chain made again for a new size)
-    MuseumFree();
-    bw = d.Width, bh = d.Height, sf = d.Format;
-    UINT w = bw, h = bh;
-    while (w >= kMuseumW * 2 && h >= kMuseumH * 2 && nsteps < 7) {
-      w /= 2, h /= 2;
-      if (FAILED(dev->CreateRenderTarget(w, h, sf, D3DMULTISAMPLE_NONE, 0, FALSE, &steps[nsteps], nullptr))) break;
-      ++nsteps;
-    }
-    if (w > kMuseumW || h > kMuseumH) {   // (the last step: to fit 1280 x 720, its shape kept)
-      const float k = std::min(float(kMuseumW) / w, float(kMuseumH) / h);
-      w = std::max(1u, UINT(w * k + 0.5f)), h = std::max(1u, UINT(h * k + 0.5f));
-      if (SUCCEEDED(dev->CreateRenderTarget(w, h, sf, D3DMULTISAMPLE_NONE, 0, FALSE, &steps[nsteps], nullptr))) ++nsteps;
-      else w = nsteps ? w : bw, h = nsteps ? h : bh;
-    }
-    sw = w, sh = h;
-    if (FAILED(dev->CreateOffscreenPlainSurface(sw, sh, sf, D3DPOOL_SYSTEMMEM, &sys, nullptr))) sys = nullptr;
-    Log("the museum: the game draws %ux%u, pictures %ux%u (%d steps) fmt %d\n", bw, bh, sw, sh, nsteps, int(sf));
-  }
-  IDirect3DSurface9* from = bb;
-  for (int i = 0; i < nsteps; ++i) {
-    if (FAILED(dev->StretchRect(from, nullptr, steps[i], nullptr, D3DTEXF_LINEAR))) break;
-    from = steps[i];
-  }
-  if (sys && (sf == D3DFMT_X8R8G8B8 || sf == D3DFMT_A8R8G8B8) && SUCCEEDED(dev->GetRenderTargetData(from, sys))) {
-    D3DLOCKED_RECT r;
-    if (SUCCEEDED(sys->LockRect(&r, nullptr, D3DLOCK_READONLY))) {
-      rgba.resize(size_t(sw) * sh * 4);
-      for (UINT y = 0; y < sh; ++y) {
-        const uint8_t* s = static_cast<const uint8_t*>(r.pBits) + size_t(y) * r.Pitch;
-        uint8_t* o = rgba.data() + size_t(y) * sw * 4;
-        for (UINT x = 0; x < sw; ++x, s += 4, o += 4) o[0] = s[2], o[1] = s[1], o[2] = s[0], o[3] = 255;
-      }
-      sys->UnlockRect();
-      exhibit::SendFrame(rgba.data(), int(sw), int(sh), int(sw) * 4, 0);
-      exhibit_front::Started();
-    }
-  }
-  bb->Release();
 }
 
 // The museum's pad as the game's Xbox profile reads it (DIJOYSTATE: lX lY lZ lRx lRy lRz, 2 sliders, 4 POVs, then
@@ -481,7 +417,7 @@ void Adjust(D3DPRESENT_PARAMETERS* p, HWND focus) {
   }
   if (g_vsync >= 0) p->PresentationInterval = g_vsync ? D3DPRESENT_INTERVAL_ONE : D3DPRESENT_INTERVAL_IMMEDIATE;
 #ifdef GRREV_MUSEUM
-  if (g_museum_port > 0) {   // (THE MUSEUM: the window hidden; the game's own size - MuseumSend shrinks it)
+  if (g_museum_port > 0) {   // (THE MUSEUM: the window hidden; the game's own size - exhibit_d3d9.h shrinks it)
     // (Not 1280 x 720 here any more, 2026-12-17, owner: in play "your ship, powerup sheep, shots and enemies are
     // overbright", words and score popups not: the game sizes its point sprites in pixels for the size it asked
     // for - the desktop's - so in a 720p picture they were 3x too big for it, piled into glow.)
@@ -1085,7 +1021,7 @@ HRESULT STDMETHODCALLTYPE HookReset(IDirect3DDevice9* dev, D3DPRESENT_PARAMETERS
   Adjust(p, nullptr);
   LogParams("Reset (used)", p);
 #ifdef GRREV_MUSEUM
-  MuseumFree();   // (THE MUSEUM: our render targets let go first, or the Reset fails)
+  exhibit_d3d9::Free();   // (THE MUSEUM: our render targets let go first, or the Reset fails)
 #endif
   const HRESULT hr = g_reset(dev, p);
   Log("Reset -> %08lx\n", hr);
@@ -1215,8 +1151,9 @@ HRESULT STDMETHODCALLTYPE HookPresent(IDirect3DDevice9* dev, const RECT* src, co
       int missed = 0;
       if (!exhibit::WaitTick(&g_tick, &missed)) {   // (the museum has gone: so does the game, its own level back)
         PutVolumeBack();
+        Log("the museum has gone: quitting\n");
         exhibit_front::GiveBack();
-        ExitProcess(0);
+        exhibit_front::End();
       }
       ticks += 1 + std::max(0, missed);
       const int need = g_max_fps > 0 ? std::max(1, int(std::lround(double(g_tick.hz) / g_max_fps))) : 1;
@@ -1224,7 +1161,7 @@ HRESULT STDMETHODCALLTYPE HookPresent(IDirect3DDevice9* dev, const RECT* src, co
     }
     MuseumVolume();
     MuseumHide();
-    MuseumSend(dev);
+    exhibit_d3d9::Send(dev);
   } else if (g_museum_port == 0) {   // (not the museum's: a level it left behind put back, once)
     static bool checked = false;
     if (!checked) {
@@ -1249,6 +1186,7 @@ HRESULT STDMETHODCALLTYPE HookCreateDevice(IDirect3D9* d3d, UINT adapter, D3DDEV
       ExitProcess(0);
     }
     Log("the museum: connected\n");
+    exhibit::Watch([](const char* s) { Log("%s\n", s); });   // (it ends even if it is stuck when the museum goes)
   }
 #endif
   Adjust(p, focus);
@@ -1713,8 +1651,16 @@ void LogCaller(const char* what, void* ret) {
   Log("%s called from %p (exe rva %lx)\n", what, ret, static_cast<unsigned long>(reinterpret_cast<ULONG_PTR>(ret) - base));
 }
 
+bool RealDev(void* dev) {   // (false: the museum's pad, exhibit_dinput.h)
+#ifdef GRREV_MUSEUM
+  return !exhibit_dinput::Ours(dev);
+#else
+  return true;
+#endif
+}
+
 HRESULT STDMETHODCALLTYPE HookSetProp(void* dev, REFGUID prop, const void* hdr) {
-  const HRESULT hr = g_di_setprop(dev, prop, hdr);
+  const HRESULT hr = !RealDev(dev) ? S_OK : g_di_setprop(dev, prop, hdr);
   if (g_dump_image >= 1 && g_dump_image <= 3 && JoySlot(dev) >= 0) {
     const auto* h = static_cast<const DWORD*>(hdr);   // DIPROPHEADER: size, header size, obj, how; then data
     const ULONG_PTR id = reinterpret_cast<ULONG_PTR>(&prop);   // DIPROP_* are MAKEDIPROP(n): small numbers
@@ -1727,7 +1673,7 @@ HRESULT STDMETHODCALLTYPE HookSetProp(void* dev, REFGUID prop, const void* hdr) 
 
 HRESULT STDMETHODCALLTYPE HookGetData(void* dev, DWORD size, void* data, DWORD* count, DWORD flags) {
   if (g_dump_image >= 1 && g_dump_image <= 3 && JoySlot(dev) >= 0) LogCaller("pad GetDeviceData", _ReturnAddress());
-  const HRESULT hr = g_di_getdata(dev, size, data, count, flags);
+  const HRESULT hr = !RealDev(dev) ? S_OK : g_di_getdata(dev, size, data, count, flags);
 #ifdef GRREV_MUSEUM
   if (g_museum_port > 0 && JoySlot(dev) < 0 && count) {   // (THE MUSEUM: no mouse / key events)
     *count = 0;
@@ -1742,7 +1688,7 @@ HRESULT STDMETHODCALLTYPE HookGetData(void* dev, DWORD size, void* data, DWORD* 
 using CoopFn = HRESULT(STDMETHODCALLTYPE*)(void*, HWND, DWORD);
 CoopFn g_di_coop = nullptr;
 HRESULT STDMETHODCALLTYPE HookCoop(void* dev, HWND w, DWORD flags) {
-  const HRESULT hr = g_di_coop(dev, w, 0x8 /*DISCL_BACKGROUND*/ | 0x2 /*DISCL_NONEXCLUSIVE*/);
+  const HRESULT hr = !RealDev(dev) ? S_OK : g_di_coop(dev, w, 0x8 /*DISCL_BACKGROUND*/ | 0x2 /*DISCL_NONEXCLUSIVE*/);
   Log("the museum: SetCooperativeLevel dev %p %lx -> background, shared: %08lx\n", dev, flags, hr);
   return hr;
 }
@@ -1751,7 +1697,7 @@ HRESULT STDMETHODCALLTYPE HookCoop(void* dev, HWND w, DWORD flags) {
 HRESULT STDMETHODCALLTYPE HookSetFmt(void* dev, const void* fmt) {
   const auto* f = static_cast<const DWORD*>(fmt);   // DIDATAFORMAT: size, objsize, flags, datasize, numobjs, objs
   if (JoySlot(dev) >= 0) Log("pad data format: %lu bytes (buttons from byte 48)\n", f[3]);
-  return g_di_setfmt(dev, fmt);
+  return !RealDev(dev) ? S_OK : g_di_setfmt(dev, fmt);
 }
 
 // ---- No mouse while a pad is in use (owner 2026-12-04: "the cursor interferes with level select, and using it
@@ -1841,7 +1787,7 @@ BOOL WINAPI HookPeekMessageA(MSG* msg, HWND w, UINT lo, UINT hi, UINT remove) {
 }
 
 HRESULT STDMETHODCALLTYPE HookGetState(void* dev, DWORD size, void* data) {
-  HRESULT hr = g_di_getstate(dev, size, data);
+  HRESULT hr = !RealDev(dev) ? S_OK : g_di_getstate(dev, size, data);
   const int slot = JoySlot(dev);
 #ifdef GRREV_MUSEUM
   if (g_museum_port > 0) {   // (THE MUSEUM: the first pad the museum's, the others still; B also Esc on the keyboard)
@@ -1926,7 +1872,11 @@ HRESULT STDMETHODCALLTYPE HookGetState(void* dev, DWORD size, void* data) {
 }
 
 HRESULT STDMETHODCALLTYPE HookCreateDev(void* di, REFGUID guid, void** out, void* outer) {
-  const HRESULT hr = g_di_create(di, guid, out, outer);
+  bool ours = false;
+#ifdef GRREV_MUSEUM
+  ours = g_museum_port > 0 && exhibit_dinput::Create(guid, out);
+#endif
+  const HRESULT hr = ours ? S_OK : g_di_create(di, guid, out, outer);
   const bool kb = IsEqualGUID(guid, kSysKeyboard), mouse = IsEqualGUID(guid, kSysMouse);
   Log("DirectInput CreateDevice %s -> %08lx dev %p\n", kb ? "keyboard" : mouse ? "mouse" : "joystick", hr,
       out ? *out : nullptr);
@@ -1953,6 +1903,7 @@ HRESULT STDMETHODCALLTYPE HookCreateDev(void* di, REFGUID guid, void** out, void
       g_pad_present = true;   // (a pad found: no mouse from here on, the first load included)
       ApplyCursor();
     }
+    if (ours) return hr;
     PatchVtbl(*out, 9, reinterpret_cast<void*>(&HookGetState), reinterpret_cast<void**>(&g_di_getstate));
     PatchVtbl(*out, 11, reinterpret_cast<void*>(&HookSetFmt), reinterpret_cast<void**>(&g_di_setfmt));
     PatchVtbl(*out, 6, reinterpret_cast<void*>(&HookSetProp), reinterpret_cast<void**>(&g_di_setprop));
@@ -1971,6 +1922,10 @@ DI8CreateFn g_di8_create = nullptr;
 HRESULT WINAPI HookDirectInput8Create(HINSTANCE inst, DWORD ver, REFIID iid, void** out, void* outer) {
   const HRESULT hr = g_di8_create(inst, ver, iid, out, outer);
   Log("DirectInput8Create(%lx) -> %08lx\n", ver, hr);
+#ifdef GRREV_MUSEUM
+  if (SUCCEEDED(hr) && out && *out && g_museum_port > 0)
+    exhibit_dinput::Install(*out, PatchVtbl, {&HookGetState, &HookSetProp, &HookSetFmt});
+#endif
   if (SUCCEEDED(hr) && out && *out)
     PatchVtbl(*out, 3, reinterpret_cast<void*>(&HookCreateDev), reinterpret_cast<void**>(&g_di_create));
   return hr;
@@ -2014,6 +1969,10 @@ IDirect3D9* WINAPI Direct3DCreate9(UINT sdk) {
   static auto f = Real() ? reinterpret_cast<Fn>(GetProcAddress(Real(), "Direct3DCreate9")) : nullptr;
   IDirect3D9* d3d = f ? f(sdk) : nullptr;
   Log("Direct3DCreate9(%u) -> %p\n", sdk, static_cast<void*>(d3d));
+#ifdef GRREV_MUSEUM
+  if (g_museum_port > 0) exhibit_d3d9::SetSize(0x1144e4, 0x19c114, 0x187cb4);
+  if (g_museum_port > 0 && d3d) exhibit_d3d9::HookAdapter(d3d, PatchVtbl);
+#endif
   if (d3d) PatchVtbl(d3d, 16, reinterpret_cast<void*>(&HookCreateDevice), reinterpret_cast<void**>(&g_create));
   return d3d;
 }
@@ -2058,6 +2017,10 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID) {
     ResolveForwards();
     HookImport("DINPUT8.dll", "DirectInput8Create", reinterpret_cast<void*>(&HookDirectInput8Create),
                reinterpret_cast<void**>(&g_di8_create));
+#ifdef GRREV_MUSEUM
+    if (g_museum_port > 0)
+      exhibit_d3d9::HookScreen([](const char* d, const char* n, void* h, void** r) { return HookImport(d, n, h, r); }, true);
+#endif
     HookImport("USER32.dll", "PeekMessageA", reinterpret_cast<void*>(&HookPeekMessageA),
                reinterpret_cast<void**>(&g_peek));
     HookImport("USER32.dll", "SetCursor", reinterpret_cast<void*>(&HookSetCursor),

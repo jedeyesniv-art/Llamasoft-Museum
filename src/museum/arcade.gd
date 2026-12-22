@@ -441,6 +441,8 @@ func _working(id: String, title: String, at: Vector3, yaw: float, controls: Stri
 		if not bought: _close_off(c, tile)
 		return
 	c.exhibit = Exhibit.new(id + "_arcade", port, ud.path_join("arcade_" + id))
+	if id != "pong" and SteamGames.wine(): c.exhibit.reap_exe = _exe(c)   # (exhibit.gd)
+	c.exhibit.read_thread = not main.tries.has("noreader")   # (exhibit.gd THE READER: on the Deck its pictures were read in the frame's own time)
 	c.exhibit.asleep = true
 	c.exhibit.start_fn = _start.bind(c)
 	var dir := _dir(c)
@@ -498,9 +500,25 @@ func _film(c: Cab) -> void:
 		if c.sound != null: c.sound.play())
 
 
+# A game played fills the view (the Deck alone: a PC has the time to spare).
+func filled() -> bool:
+	return Paths.small_films and played != null and played.lit > 0.999 and not main.tries.has("allcabs")
+
+
 func _film_update(c: Cab, in_room: bool) -> void:
 	if c.film == null: return
-	if in_room and c.lit < 0.999:
+	# (THE DECK, 2026-12-22: a game played fills the view, and the other cabinets' films, unseen, took 5 of each frame's
+	# 16.7 ms: they stand still meanwhile, their sound going on - put back in step after)
+	var unseen := filled() and played != c
+	if in_room and unseen and c.lit < 0.999 and c.film.is_playing():
+		c.film.paused = true
+		c.film.set_meta("stood", true)
+		if c.sound != null: c.sound.volume_db = FILM_DB + linear_to_db(0.35)
+	elif in_room and c.lit < 0.999:
+		if c.film.has_meta("stood"):
+			c.film.remove_meta("stood")
+			c.film.paused = false
+			if c.sound != null: c.sound.play(c.film.stream_position)
 		if not c.film.is_playing():
 			c.film.play()
 			if c.sound != null: c.sound.play()
@@ -643,6 +661,7 @@ func _notice(rig: Node3D, inner: Node3D, size: Vector3, name: String) -> void:
 
 # (Akka Arrh, I, Robot: their Steam folders - steam_games.gd, no copies since 2026-12-20)
 const SteamGames := preload("res://steam_games.gd")
+const Ui := preload("res://ui.gd")
 func _dir(c: Cab) -> String:
 	if c.id == "pong": return Exhibit.base_dir()
 	return SteamGames.dir_of(TILES[c.id])
@@ -678,6 +697,14 @@ func _start(c: Cab) -> void:
 	Starter.setenv("BLC_VR_LOG", c.exhibit.userdata.path_join("vrexhibit.log").replace("/", "\\"))
 	Starter.setenv("BLC_VR_HIDE", "1")
 	Starter.setenv("BLC_VR_FLAT", "2")   # (the game's own size kept, its picture scaled: they draw at the screen's)
+	# (the Deck: the screen it is told of, the cabinet's 16:9 - they draw at the screen's size, told_screen.h; "" on a PC:
+	# the starter keeps what was set for the last game)
+	var small: bool = main.have.deck and not main.tries.has("ownsize")
+	# (Akka Arrh, I, Robot: a little more than the picture - they list only modes of 1280 x 768 and up, at 60, and with
+	# none their menu's resolution does nothing; 2026-12-22)
+	var told := ("%dx%d" % [PIC.x, PIC.y] if c.id == "polybius" else "1366x768") if small else ""
+	for t in main.tries: if str(t).begins_with("toldscreen"): told = str(t).trim_prefix("toldscreen")   # (tests: --x=toldscreen1366x768)
+	Starter.setenv("BLC_VR_SCREEN", told)
 	var a := PackedStringArray(["/c", "start", "The museum", "/d", dir, dir.path_join(_exe(c))])
 	if c.id == "polybius": a.append_array(PackedStringArray(["-mode", "1"]))
 	Starter.spawn("cmd.exe", a)
@@ -717,12 +744,28 @@ func busy() -> bool:
 
 # Played: the eye on the screen's own axis, as far out as fills FILL of the view's height with it, looking at it.
 const FILL := 0.8
+# FULL SCREEN (owner 2026-12-22: "the default arcade view is good but let's add an R3 option for it to be fullscreen too"):
+# Akka Arrh, I, Robot (MOUSE); the prompt goes after PROMPT_FULL s of it.
+const PROMPT_FULL := 4.0
+var full := false
+var full_at := 0.0
+func next_view() -> void:
+	if not takes_mouse(): return
+	full = not full
+	full_at = Time.get_ticks_msec() / 1000.0
+	main._begin_move(0.6)
+
+
 func pose() -> Array:
 	var c := played
 	if c.haunt != null: return c.haunt.pose()
 	var n := c.screen.basis.z
 	var h := c.screen_w / c.aspect
-	var d := h / 2.0 / tan(deg_to_rad(main.camera.fov) / 2.0) / FILL
+	var t := tan(deg_to_rad(main.camera.fov) / 2.0)
+	var d := h / 2.0 / t / FILL
+	if full:   # (all of the picture, as big as the view takes it)
+		var vs: Vector2 = main.get_viewport().get_visible_rect().size
+		d = maxf(h / 2.0 / t, c.screen_w / 2.0 / (t * vs.x / maxf(1.0, vs.y)))
 	return [c.screen.origin + n * d + Vector3(0, room8.lv, 0), atan2(n.x, n.z), -asin(clampf(n.y, -1.0, 1.0))]
 
 
@@ -734,7 +777,55 @@ func use(p: Vector3) -> bool:
 		room8._say(c.title + ": " + c.note)
 		return true
 	played = c
+	full = false
 	return true
+
+
+# THE MOUSE (owner 2026-12-22: "For Akka I use the trackpads as a mouse"): while one of these is played the museum's mouse is
+# the game's (main.gd _unhandled_input); gathered here, sent once a frame after the pad.
+const MOUSE := ["akka", "irobot"]
+var mouse_by := Vector2.ZERO
+var mouse_buttons := 0
+var mouse_wheel := 0
+var mouse_new := false
+func takes_mouse() -> bool:
+	return played != null and played.id in MOUSE
+
+
+func mouse_event(e: InputEvent) -> void:
+	if e is InputEventMouseMotion: mouse_by += e.screen_relative
+	elif e is InputEventMouseButton:
+		var bit := {MOUSE_BUTTON_LEFT: 1, MOUSE_BUTTON_RIGHT: 2, MOUSE_BUTTON_MIDDLE: 4}
+		if bit.has(e.button_index):
+			if e.pressed: mouse_buttons |= bit[e.button_index]
+			else: mouse_buttons &= ~int(bit[e.button_index])
+		elif e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_UP: mouse_wheel += 1
+		elif e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_DOWN: mouse_wheel -= 1
+		else: return
+	else: return
+	mouse_new = true
+
+
+# (tests: --x=arcadeN,mousetest) From picture 420 on: the mouse round in a circle, a click every 2 s.
+func _mouse_test(c: Cab) -> void:
+	if c.exhibit.taken < 420: return
+	var t := Time.get_ticks_msec() / 1000.0
+	var m := InputEventMouseMotion.new()
+	m.screen_relative = Vector2(cos(t * 2.0), sin(t * 2.0)) * 12.0
+	mouse_event(m)
+	var b := InputEventMouseButton.new()
+	b.button_index = MOUSE_BUTTON_LEFT
+	b.pressed = fmod(t, 2.0) < 0.15
+	mouse_event(b)
+
+
+func _send_mouse(c: Cab) -> void:
+	if not mouse_new: return
+	var whole := Vector2i(mouse_by)   # (the part of a dot left over: kept)
+	c.exhibit.send_mouse(whole, mouse_buttons, mouse_wheel)
+	mouse_by -= Vector2(whole)
+	mouse_wheel = 0
+	mouse_new = false
 
 
 func step_back() -> void:
@@ -745,7 +836,9 @@ func step_back() -> void:
 func prompt(p: Vector3) -> String:
 	if played != null and played.haunt != null: return played.haunt.prompt()
 	if played != null:
-		return played.title + ("" if played.exhibit.taken > 0 else ": starting...") + "\n{L3} Step back"
+		var on: bool = played.exhibit.taken > 0
+		if full and on and Time.get_ticks_msec() / 1000.0 > full_at + PROMPT_FULL: return ""
+		return played.title + ("" if on else ": starting...") + (("\n{R3} " + ("The cabinet" if full else "Full screen")) if takes_mouse() else "") + "\n{L3} Step back"
 	var c := _at(p, REACH)
 	if c == null: return ""
 	if c.closed != null: return c.title + ": out of order"   # (its sign, looked at, says what to do)
@@ -764,6 +857,13 @@ func update(delta: float, p: Vector3, pad: Array, here: bool) -> void:
 	# turn). Put away, not started again for REST s - the stand-in takes up to 3 to close it, and its engine allows one
 	# copy at a time.
 	near = played
+	if not takes_mouse():
+		mouse_by = Vector2.ZERO
+		mouse_buttons = 0
+		mouse_wheel = 0
+		mouse_new = false
+	Ui.mouse_played = takes_mouse()
+	SteamGames.layout(TILES[played.id] if takes_mouse() else "")
 	dressing.dim = dim   # (Polybius: the room going dark round its screen)
 	dressing.update(delta, here and not room8.inside)
 	var trapped := played != null and played.haunt != null and played.haunt.inside()   # (inside Polybius: the room not drawn)
@@ -789,8 +889,10 @@ func update(delta: float, p: Vector3, pad: Array, here: bool) -> void:
 				if played == c: played = null
 			elif c.exhibit.connected:
 				var mine := played == c
-				c.exhibit.send_tick(pad[0] & ~(1 << 7) if mine else 0, pad[1] if mine else [0, 0, 0, 0, 0, 0], mine,
+				c.exhibit.send_tick(pad[0] & ~(1 << 7 | (1 << 8 if c.id in MOUSE else 0)) if mine else 0, pad[1] if mine else [0, 0, 0, 0, 0, 0], mine,
 						main.museum_hz)
+				if mine and main.tries.has("mousetest"): _mouse_test(c)
+				if mine and c.id in MOUSE: _send_mouse(c)
 				c.exhibit.take(true)
 				if c.exhibit.taken > 0: c.mat.set_shader_parameter("pic", c.exhibit.picture)
 				if mine and c.exhibit.taken > 0 and main.tries.has("arcsave"): _save_start(c)
@@ -859,6 +961,7 @@ func film_tick(n: int) -> void:
 
 
 func close() -> void:
+	SteamGames.layout("")
 	for c in cabs:
 		if c.haunt != null: c.haunt.close()
 		else: c.exhibit.close()

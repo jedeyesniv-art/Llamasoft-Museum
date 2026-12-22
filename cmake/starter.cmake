@@ -3,5 +3,5 @@
 # A console program: the museum starts it with no window (src/museum/starter.gd).
 if(WIN32)
   add_executable(starter src/starter/starter.cpp)
-  target_link_libraries(starter PRIVATE shell32 ole32)
+  target_link_libraries(starter PRIVATE shell32 ole32 setupapi)
 endif()

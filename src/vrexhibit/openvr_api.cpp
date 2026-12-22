@@ -10,6 +10,7 @@
 //                    eye is in the game's tracking space: metres, y up, -z ahead)
 // (Goat Up takes the head's place, its turn AND its height - the spike's first note said not its height, wrongly:
 // moving the game's space up lifts its tower, museum 2026-12-17. GetEyeToHeadTransform is asked once.)
+//                    "MOUS" (16 bytes: dx, dy, buttons | wheel << 8 - a flat game played with the mouse: told_mouse.h)
 //   game -> museum   "FRAM" (src/exhibit.h's header; the picture is the LEFT eye's, both eyes being the one eye; its
 //                    "state" is the 48 bytes of the head matrix the picture was drawn for)
 // Set by the museum in the game's environment: BLC_VR_EXHIBIT=port  BLC_VR_VIEW=width,height,fov_y_degrees
@@ -45,6 +46,8 @@
 
 #include "../exhibit_front.h"   // (the museum keeps the keyboard: the game's windows never take it)
 #include "../intro_skip.h"      // (the arcade's games: their intros and warnings run through fast, as from the launcher)
+#include "told_mouse.h"
+#include "told_screen.h"   // (the Deck: the size a flat game draws at)
 
 // TWO BUILDS, one for each set of interfaces a game asks for (the header decides the classes' shapes):
 //   build\vrexhibit\xinput1_4.dll        v1.3.22  IVRSystem_019 IVRCompositor_022 IVRInput_005  Minotaur Arcade, the arcade
@@ -178,7 +181,7 @@ void ReadLoop(int port) {
       size_t at = 0;
       while (pending.size() - at >= 4) {
         const uint8_t* p = pending.data() + at;
-        const size_t size = memcmp(p, "TICK", 4) == 0 ? 32 : memcmp(p, "VIEW", 4) == 0 ? 56 : 0;
+        const size_t size = memcmp(p, "TICK", 4) == 0 ? 32 : memcmp(p, "VIEW", 4) == 0 ? 56 : memcmp(p, "MOUS", 4) == 0 ? 16 : 0;
         if (size == 0) {
           Log("link: out of step");
           at = pending.size();
@@ -197,6 +200,10 @@ void ReadLoop(int port) {
           memcpy(g_axes, p + 16, 12);
           g_playing = (p[28] & 1) != 0;
           g_volume = p[30];
+        } else if (size == 16) {
+          int32_t d[2];
+          memcpy(d, p + 4, 8);
+          told_mouse::Came(d[0], d[1], p[12], static_cast<int8_t>(p[13]));
         } else {
           std::lock_guard<std::mutex> lock(g_view_mutex);
           memcpy(&g_view_seq, p + 4, 4);
@@ -212,6 +219,8 @@ void ReadLoop(int port) {
     closesocket(s);
     Log("link: the museum has gone - closing the game");
     exhibit_front::GiveBack();
+    // (under Wine at once: on the Deck none ever closed by itself in the 3 s, and one's own ending hung - 2026-12-22)
+    if (exhibit_front::detail::g_wine) exhibit_front::End();
     // (the game's own way out: its window closed)
     DWORD pid = GetCurrentProcessId();
     EnumWindows([](HWND w, LPARAM me) -> BOOL {
@@ -1247,6 +1256,7 @@ BOOL WINAPI SwapHook(HDC dc) {
     }
   }
   if (!g_linked) return g_swap(dc);
+  if (w) told_mouse::Step(w);
   // (THE FRAME'S PARTS, flat: the game's own work = from our last return to this swap; then ours)
   LARGE_INTEGER f0;
   QueryPerformanceCounter(&f0);
@@ -1405,6 +1415,11 @@ void PressVrMode() {
   char flat[8];
   g_flat = GetEnvironmentVariableA("BLC_VR_FLAT", flat, sizeof flat) > 0 && (flat[0] == '1' || flat[0] == '2');
   g_keep_size = g_flat && flat[0] == '2';
+  if (g_flat) {   // (the museum's mouse: told_mouse.h)
+    told_mouse::g_say = [](const char* s) { Log("%s", s); };
+    HookImport("USER32.dll", "SetCursorPos", reinterpret_cast<void*>(&told_mouse::SetHook), nullptr);
+    HookImport("USER32.dll", "GetCursorPos", reinterpret_cast<void*>(&told_mouse::GetHook), nullptr);
+  }
   if (g_flat) {
     Start();
     Log("%s", intro_skip::Said());
@@ -1459,6 +1474,7 @@ BOOL WINAPI DllMain(HINSTANCE, DWORD reason, LPVOID) {
     WatchShaders();
     exhibit_front::Install([](const char* s) { Log("%s", s); });
     intro_skip::Install([](const char* s) { Log("%s", s); });   // (its intros and warnings: src/intro_skip.h)
+    told_screen::Install(HookImport, [](const char* s) { Log("%s", s); });
     std::thread(PressVrMode).detach();
   }
   return TRUE;

@@ -35,6 +35,8 @@
 #include <vector>
 #include "../../exhibit.h"
 #include "../../exhibit_front.h"   // (the museum keeps the keyboard: the game's windows never take it)
+#include "../../exhibit_d3d9.h"    // (its picture to the museum; its size there)
+#include "../../exhibit_dinput.h"  // (the museum's pad)
 #endif
 
 #include <algorithm>
@@ -73,6 +75,8 @@ WNDPROC g_game_proc = nullptr;
 
 void Log(const char* fmt, ...) {
   if (!g_log) return;
+  static const ULONGLONG since = GetTickCount64();
+  std::fprintf(g_log, "%7.2f ", double(GetTickCount64() - since) / 1000.0);
   va_list ap;
   va_start(ap, fmt);
   std::vfprintf(g_log, fmt, ap);
@@ -113,12 +117,15 @@ void ReadMuseumFile() {
   const std::wstring path = ExeDir() + L"sg_museum.txt";
   FILE* f = _wfopen(path.c_str(), L"r");
   if (!f) return;
-  long long port = 0, when = 0, front = 0, v = 0;
-  char line[128];
+  long long port = 0, when = 0, front = 0, w = 0, h = 0, v = 0;
+  char line[600], log[520] = {};
   while (std::fgets(line, sizeof line, f)) {
     if (std::sscanf(line, " port = %lld", &v) == 1) port = v;
     else if (std::sscanf(line, " time = %lld", &v) == 1) when = v;
     else if (std::sscanf(line, " front = %lld", &v) == 1) front = v;
+    else if (std::sscanf(line, " width = %lld", &v) == 1) w = v;
+    else if (std::sscanf(line, " height = %lld", &v) == 1) h = v;
+    else std::sscanf(line, " log = %519[^\r\n]", log);
   }
   std::fclose(f);
   _wremove(path.c_str());
@@ -126,6 +133,13 @@ void ReadMuseumFile() {
   if (port > 0 && port < 65536 && age >= 0 && age < 120) {
     g_museum_port = int(port);
     g_museum_front = exhibit_front::HandleFrom(front);
+    exhibit_d3d9::g_say = &Log;
+    exhibit_d3d9::TellScreen(w, h);   // (the Steam Deck: 1280 x 800; a PC: nothing said, the game's own)
+    if (log[0]) {   // (the Deck: the log where the museum's are - the play folder comes back to the PC)
+      wchar_t wide[520] = {};
+      MultiByteToWideChar(CP_UTF8, 0, log, -1, wide, 519);
+      if (FILE* f2 = _wfopen(wide, L"w")) { if (g_log) std::fclose(g_log); g_log = f2; }
+    }
     g_borderless = 0;   // (its own size, no window shown)
     g_vsync = 0;        // (the museum's tick paces it)
     g_max_fps = 60;
@@ -157,39 +171,6 @@ void MuseumVolume() {
   waveOutSetVolume(nullptr, w | (w << 16));
 }
 
-// The picture before it's presented (swap DISCARD: afterwards it's gone): the back buffer read back, sent as RGBA.
-void MuseumSend(IDirect3DDevice9* dev) {
-  static IDirect3DSurface9* sys = nullptr;
-  static UINT sw = 0, sh = 0;
-  static D3DFORMAT sf = D3DFMT_UNKNOWN;
-  static std::vector<uint8_t> rgba;
-  IDirect3DSurface9* bb = nullptr;
-  if (FAILED(dev->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &bb)) || !bb) return;
-  D3DSURFACE_DESC d;
-  bb->GetDesc(&d);
-  if (!sys || d.Width != sw || d.Height != sh || d.Format != sf) {
-    if (sys) sys->Release();
-    sys = nullptr;
-    if (FAILED(dev->CreateOffscreenPlainSurface(d.Width, d.Height, d.Format, D3DPOOL_SYSTEMMEM, &sys, nullptr))) sys = nullptr;
-    sw = d.Width, sh = d.Height, sf = d.Format;
-    Log("the museum: pictures %ux%u fmt %d\n", sw, sh, int(sf));
-  }
-  if (sys && (sf == D3DFMT_X8R8G8B8 || sf == D3DFMT_A8R8G8B8) && SUCCEEDED(dev->GetRenderTargetData(bb, sys))) {
-    D3DLOCKED_RECT r;
-    if (SUCCEEDED(sys->LockRect(&r, nullptr, D3DLOCK_READONLY))) {
-      rgba.resize(size_t(sw) * sh * 4);
-      for (UINT y = 0; y < sh; ++y) {
-        const uint8_t* s = static_cast<const uint8_t*>(r.pBits) + size_t(y) * r.Pitch;
-        uint8_t* o = rgba.data() + size_t(y) * sw * 4;
-        for (UINT x = 0; x < sw; ++x, s += 4, o += 4) o[0] = s[2], o[1] = s[1], o[2] = s[0], o[3] = 255;
-      }
-      sys->UnlockRect();
-      exhibit::SendFrame(rgba.data(), int(sw), int(sh), int(sw) * 4, 0);
-      exhibit_front::Started();
-    }
-  }
-  bb->Release();
-}
 #endif
 
 HMODULE Real() {
@@ -349,11 +330,9 @@ void Adjust(D3DPRESENT_PARAMETERS* p, HWND focus) {
   }
   if (g_vsync >= 0) p->PresentationInterval = g_vsync ? D3DPRESENT_INTERVAL_ONE : D3DPRESENT_INTERVAL_IMMEDIATE;
 #ifdef SG_MUSEUM
-  if (g_museum_port > 0) {   // (THE MUSEUM: its own size, the window hidden)
+  if (g_museum_port > 0) {   // (THE MUSEUM: the size the game asked for - exhibit_d3d9.h shrinks the picture; the window hidden)
     p->Windowed = TRUE;
     p->FullScreen_RefreshRateInHz = 0;
-    p->BackBufferWidth = 1280;
-    p->BackBufferHeight = 720;
     MuseumHide();
   }
 #endif
@@ -371,6 +350,9 @@ HRESULT STDMETHODCALLTYPE HookReset(IDirect3DDevice9* dev, D3DPRESENT_PARAMETERS
   LogParams("Reset (game)", p);
   Adjust(p, nullptr);
   LogParams("Reset (used)", p);
+#ifdef SG_MUSEUM
+  exhibit_d3d9::Free();   // (our render targets let go first, or the Reset fails)
+#endif
   const HRESULT hr = g_reset(dev, p);
   Log("Reset -> %08lx\n", hr);
   return hr;
@@ -424,8 +406,9 @@ HRESULT STDMETHODCALLTYPE HookPresent(IDirect3DDevice9* dev, const RECT* src, co
     for (;;) {
       int missed = 0;
       if (!exhibit::WaitTick(&g_tick, &missed)) {   // (the museum has gone: so does the game)
+        Log("the museum has gone: quitting\n");
         exhibit_front::GiveBack();
-        ExitProcess(0);
+        exhibit_front::End();
       }
       ticks += 1 + (missed > 0 ? missed : 0);
       const int need = g_max_fps > 0 ? (std::max)(1, int(double(g_tick.hz) / g_max_fps + 0.5)) : 1;
@@ -433,7 +416,7 @@ HRESULT STDMETHODCALLTYPE HookPresent(IDirect3DDevice9* dev, const RECT* src, co
     }
     MuseumVolume();
     MuseumHide();
-    MuseumSend(dev);
+    exhibit_d3d9::Send(dev);
   }
 #endif
   if (!museum_paced) Cap();
@@ -450,6 +433,7 @@ HRESULT STDMETHODCALLTYPE HookCreateDevice(IDirect3D9* d3d, UINT adapter, D3DDEV
       ExitProcess(0);
     }
     Log("the museum: connected\n");
+    exhibit::Watch([](const char* s) { Log("%s\n", s); });   // (it ends even if it is stuck when the museum goes)
   }
 #endif
   Adjust(p, focus);
@@ -486,24 +470,32 @@ SetFmtFn g_di_setfmt = nullptr;
 const GUID kSysKeyboard = {0x6F1D2B61, 0xD5A0, 0x11CF, {0xBF, 0xC7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00}};
 const GUID kSysMouse = {0x6F1D2B60, 0xD5A0, 0x11CF, {0xBF, 0xC7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00}};
 
+bool RealDev(void* dev) {   // (false: the museum's pad, exhibit_dinput.h)
+#ifdef SG_MUSEUM
+  return !exhibit_dinput::Ours(dev);
+#else
+  return true;
+#endif
+}
+
 HRESULT STDMETHODCALLTYPE HookSetProp(void* dev, REFGUID prop, const void* hdr) {
   const auto* h = static_cast<const DWORD*>(hdr);   // DIPROPHEADER: size, header size, obj, how; then data
   const uintptr_t id = reinterpret_cast<uintptr_t>(&prop);
   Log("SetProperty dev %p prop %u obj %lu how %lu data %ld %ld\n", dev, unsigned(id < 0x10000 ? id : 0), h[2], h[3],
       long(h[4]), long(h[0] > 20 ? h[5] : 0));
   if (dev == g_joy && id == 4 && h[0] >= 24) g_range_lo = LONG(h[4]), g_range_hi = LONG(h[5]);   // (DIPROP_RANGE)
-  return g_di_setprop(dev, prop, hdr);
+  return !RealDev(dev) ? S_OK : g_di_setprop(dev, prop, hdr);
 }
 
 HRESULT STDMETHODCALLTYPE HookSetFmt(void* dev, const void* fmt) {
   const auto* f = static_cast<const DWORD*>(fmt);   // DIDATAFORMAT: size, objsize, flags, datasize, numobjs, objs
   Log("SetDataFormat dev %p flags %lx datasize %lu objects %lu\n", dev, f[2], f[3], f[4]);
-  const HRESULT hr = g_di_setfmt(dev, fmt);
+  const HRESULT hr = !RealDev(dev) ? S_OK : g_di_setfmt(dev, fmt);
   if (dev == g_joy && SUCCEEDED(hr) && g_deadzone > 0) {
     // DIPROPDWORD for the whole device: DirectInput reports 0 inside the deadzone and rescales the rest to the full
     // range, so the game keeps its whole travel. DIPROP_DEADZONE is MAKEDIPROP(5): a GUID "reference" of value 5.
     struct { DWORD size, header, obj, how, value; } dz = {20, 16, 0, 0 /*DIPH_DEVICE*/, DWORD(g_deadzone) * 100};
-    const HRESULT r = g_di_setprop(dev, *reinterpret_cast<const GUID*>(uintptr_t(5)), &dz);
+    const HRESULT r = !RealDev(dev) ? S_OK : g_di_setprop(dev, *reinterpret_cast<const GUID*>(uintptr_t(5)), &dz);
     Log("stick deadzone %d%% -> %08lx\n", g_deadzone, r);
   }
   return hr;
@@ -546,7 +538,7 @@ void MuseumJoy(DWORD size, void* data) {
 #endif
 
 HRESULT STDMETHODCALLTYPE HookGetState(void* dev, DWORD size, void* data) {
-  const HRESULT hr = g_di_getstate(dev, size, data);
+  const HRESULT hr = !RealDev(dev) ? S_OK : g_di_getstate(dev, size, data);
 #ifdef SG_MUSEUM
   if (g_museum_port > 0) {   // (THE MUSEUM: the pad the museum's, the mouse and keyboard still)
     if (dev == g_joy) MuseumJoy(size, data);
@@ -585,7 +577,7 @@ HRESULT STDMETHODCALLTYPE HookGetState(void* dev, DWORD size, void* data) {
 
 HRESULT STDMETHODCALLTYPE HookGetData(void* dev, DWORD objsize, void* data, DWORD* count, DWORD flags) {
   const DWORD want = count ? *count : 0;
-  const HRESULT hr = g_di_getdata(dev, objsize, data, count, flags);
+  const HRESULT hr = !RealDev(dev) ? S_OK : g_di_getdata(dev, objsize, data, count, flags);
 #ifdef SG_MUSEUM
   if (g_museum_port > 0 && dev != g_joy && count) {   // (THE MUSEUM: no mouse / key events)
     *count = 0;
@@ -605,14 +597,18 @@ HRESULT STDMETHODCALLTYPE HookGetData(void* dev, DWORD objsize, void* data, DWOR
 #ifdef SG_MUSEUM
 // (THE MUSEUM) The window is hidden, never the front: every device read in the background, shared.
 HRESULT STDMETHODCALLTYPE HookCoop(void* dev, HWND w, DWORD flags) {
-  const HRESULT hr = g_di_coop(dev, w, 0x8 /*DISCL_BACKGROUND*/ | 0x2 /*DISCL_NONEXCLUSIVE*/);
+  const HRESULT hr = !RealDev(dev) ? S_OK : g_di_coop(dev, w, 0x8 /*DISCL_BACKGROUND*/ | 0x2 /*DISCL_NONEXCLUSIVE*/);
   Log("the museum: SetCooperativeLevel dev %p %lx -> background, shared: %08lx\n", dev, flags, hr);
   return hr;
 }
 #endif
 
 HRESULT STDMETHODCALLTYPE HookCreateDev(void* di, REFGUID guid, void** out, void* outer) {
-  const HRESULT hr = g_di_create(di, guid, out, outer);
+  bool ours = false;
+#ifdef SG_MUSEUM
+  ours = g_museum_port > 0 && exhibit_dinput::Create(guid, out);
+#endif
+  const HRESULT hr = ours ? S_OK : g_di_create(di, guid, out, outer);
   const bool kb = IsEqualGUID(guid, kSysKeyboard), mouse = IsEqualGUID(guid, kSysMouse);
   Log("DirectInput CreateDevice %s -> %08lx dev %p\n", kb ? "keyboard" : mouse ? "mouse" : "joystick", hr,
       out ? *out : nullptr);
@@ -623,7 +619,7 @@ HRESULT STDMETHODCALLTYPE HookCreateDev(void* di, REFGUID guid, void** out, void
 #ifdef SG_MUSEUM
   patch = SUCCEEDED(hr) && out && *out && !g_di_patched && (g_joy == *out || g_museum_port > 0);
 #endif
-  if (patch) {
+  if (patch && !ours) {
     g_di_patched = true;
     PatchVtbl(*out, 6, reinterpret_cast<void*>(&HookSetProp), reinterpret_cast<void**>(&g_di_setprop));
     PatchVtbl(*out, 9, reinterpret_cast<void*>(&HookGetState), reinterpret_cast<void**>(&g_di_getstate));
@@ -642,6 +638,10 @@ DI8CreateFn g_di8_create = nullptr;
 HRESULT WINAPI HookDirectInput8Create(HINSTANCE inst, DWORD ver, REFIID iid, void** out, void* outer) {
   const HRESULT hr = g_di8_create(inst, ver, iid, out, outer);
   Log("DirectInput8Create(%lx) -> %08lx\n", ver, hr);
+#ifdef SG_MUSEUM
+  if (SUCCEEDED(hr) && out && *out && g_museum_port > 0)
+    exhibit_dinput::Install(*out, PatchVtbl, {&HookGetState, &HookSetProp, &HookSetFmt});
+#endif
   if (SUCCEEDED(hr) && out && *out)
     PatchVtbl(*out, 3, reinterpret_cast<void*>(&HookCreateDev), reinterpret_cast<void**>(&g_di_create));
   return hr;
@@ -656,6 +656,10 @@ IDirect3D9* WINAPI Direct3DCreate9(UINT sdk) {
   static auto f = Real() ? reinterpret_cast<Fn>(GetProcAddress(Real(), "Direct3DCreate9")) : nullptr;
   IDirect3D9* d3d = f ? f(sdk) : nullptr;
   Log("Direct3DCreate9(%u) -> %p\n", sdk, static_cast<void*>(d3d));
+#ifdef SG_MUSEUM
+  if (g_museum_port > 0) exhibit_d3d9::SetSize(0xd94a4, 0x11d190, 0x1155d8);
+  if (g_museum_port > 0 && d3d) exhibit_d3d9::HookAdapter(d3d, PatchVtbl);
+#endif
   if (d3d) PatchVtbl(d3d, 16, reinterpret_cast<void*>(&HookCreateDevice), reinterpret_cast<void**>(&g_create));
   return d3d;
 }
@@ -695,6 +699,9 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID) {
     auto set_process = reinterpret_cast<SetCtx>(GetProcAddress(u32, "SetProcessDpiAwarenessContext"));
     if (g_dpi_aware) Log("DPI aware: %s\n", set_process && set_process(reinterpret_cast<HANDLE>(-4)) ? "yes" : "no");
     ResolveForwards();
+#ifdef SG_MUSEUM
+    if (g_museum_port > 0) exhibit_d3d9::HookScreen(HookImport, false);   // (its boxes: HookDialogBoxParamA)
+#endif
     HookImport("USER32.dll", "DialogBoxParamA", reinterpret_cast<void*>(&HookDialogBoxParamA),
                reinterpret_cast<void**>(&g_real_dialog));
     HookImport("DINPUT8.dll", "DirectInput8Create", reinterpret_cast<void*>(&HookDirectInput8Create),

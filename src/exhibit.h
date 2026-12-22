@@ -7,6 +7,7 @@
 // (A spike, 2026-12-15: local TCP. Later: shared memory / a shared GPU texture, the sound too.)
 #pragma once
 #include <cstdint>
+#include <vector>
 
 namespace exhibit {
 
@@ -36,6 +37,12 @@ void Close();
 // sound: the samples made since the last picture (stereo int16, the game's rate), after the state; null: none.
 bool SendFrame(const void* rgba, int w, int h, int pitch, uint32_t work_us, const void* state = nullptr,
                uint32_t state_bytes = 0, const void* sound = nullptr, uint32_t sound_bytes = 0);
+// The same, by a thread of its own: `rgba` (w x h, rows whole) is swapped for an old buffer and the call returns at once.
+// One still waiting when the next comes is dropped - the game never stands still for the link. (2026-12-22, the Deck:
+// Revolution 31-42 a second, 24-29 ms a frame in reading and sending. Not to be mixed with SendFrame / SendRaw.)
+void SendLater(std::vector<uint32_t>& rgba, int w, int h);
+// (its count since the last call: sent, dropped, the milliseconds of an average send)
+void SentLater(int* sent, int* dropped, double* ms);
 // THE GAME'S OWN PICTURE, THE LOOK DRAWN BY THE MUSEUM (2026-12-20, the Steam Deck: a finished CRT picture read back
 // from the GPU and sent at every refresh cost more than the museum's rooms): the picture as the game made it - w x h
 // pixels, 0x00RRGGBB each (rows `pitch` bytes apart) - and how to draw it: kLookBytes of floats (exhibit.cpp: the
@@ -48,6 +55,14 @@ bool SendRaw(const void* xrgb, int w, int h, int pitch, const float look[kLookFl
 // Waits for the next tick (the newest, when several are waiting: *missed = how many were passed over).
 // False: the museum is gone.
 bool WaitTick(Tick* tick, int* missed = nullptr);
+// THE WATCH (Windows; the Steam games' helpers - owner 2026-12-21, the Deck: Tempest 4000 "kept running since its music
+// was still playing" after its station was left: its main thread had stopped somewhere before the next WaitTick, so it
+// never heard the museum was gone). A thread that ends the program by force when the link is gone and it hasn't quit by
+// itself: 3 s after a WaitTick said so, or 8 s with no WaitTick begun and nothing more coming from the museum (one that
+// is there sends a tick a frame, also to a game that is busy loading). `say` gets a line first: where the program was
+// (At: its last mark).
+void Watch(void (*say)(const char*));
+void At(const char* where);
 // A VR game's head (the museum's "VIEW", 2026-12-17: the visitor's eye in the game's space - metres, y up, -z ahead):
 // the newest, as a 3 x 4 matrix by rows (rotation | position). Returns its number (0: none came yet).
 uint32_t View(float m[12]);

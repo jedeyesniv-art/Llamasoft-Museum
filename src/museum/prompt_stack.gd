@@ -34,6 +34,7 @@ func _ready() -> void:
 
 # The last thing used: the keyboard and mouse, or a pad (the prompts show its keys or its buttons).
 func _input(e: InputEvent) -> void:
+	if e is InputEventMouse and Ui.mouse_played: return   # (a game played with the mouse - the Deck's trackpads: a pad all the same)
 	var kb := Ui.keyboard
 	if e is InputEventKey or e is InputEventMouseButton: kb = true
 	elif e is InputEventMouseMotion and (e as InputEventMouseMotion).relative.length() > 3.0: kb = true

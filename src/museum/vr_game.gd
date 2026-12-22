@@ -91,6 +91,7 @@ void fragment() {
 	vec2 uv = vec2(0.5) + 0.5 * vec2(v.x / (-v.z * tans.x), -v.y / (-v.z * tans.y));
 	vec2 e = smoothstep(vec2(0.0), vec2(0.03), uv) * smoothstep(vec2(0.0), vec2(0.03), 1.0 - uv);
 	vec3 c = texture(eye, uv).rgb;
+	if (!(e.x * e.y >= 0.0) || !(c.r + c.g + c.b >= 0.0)) discard;   // (no number at all: the glow would spread it white)
 	float k = clamp(max(c.r, max(c.g, c.b)) * key, 0.0, 1.0);
 	ALBEDO = c * (sky > 0.5 ? lit * e.x * e.y : 1.0);
 	ALPHA = sky > 0.5 ? 1.0 : k * lit * e.x * e.y;
@@ -197,6 +198,7 @@ func _init(main_: Node, id: String, port: int, ud: String, pick_button: int, ove
 	title = {"txk": "TxK (PC VR beta)", "moose": "Moose Life VR", "polybius": "Polybius"}.get(kind, "Goat Up VR" if pick == 1 else "Gridrunner (2018) VR")
 	root = Paths.repo()
 	exhibit = Exhibit.new(id, port, ud)
+	if SteamGames.wine(): exhibit.reap_exe = _exe()   # (exhibit.gd: still running a while after it is left: ended)
 	exhibit.read_thread = not main_.tries.has("noreader")   # (its 8 MB pictures read off the museum's own thread: exhibit.gd THE READER; --x=noreader the old way)
 	exhibit.asleep = true
 	exhibit.start_fn = _start
@@ -296,6 +298,15 @@ func ready() -> bool:
 	return note == ""
 
 
+# The stand-in writes its log anew at each start: the last three kept (2026-12-22: Goat Up started three times in 20 s,
+# only the last one's log left to say why).
+func _keep_logs() -> void:
+	var base := exhibit.userdata.path_join("vrexhibit")
+	for i in [2, 1, 0]:
+		var from := base + (".%d.log" % i if i > 0 else ".log")
+		if FileAccess.file_exists(from): DirAccess.rename_absolute(from, base + ".%d.log" % (i + 1))
+
+
 # The copy started in its own folder, the museum in its environment (the eye picture the museum's window's shape).
 func _start() -> void:
 	if note != "": return
@@ -313,6 +324,7 @@ func _start() -> void:
 	eye_tans.y = tan(deg_to_rad(fov) / 2.0)
 	eye_tans.x = eye_tans.y * float(eye.x) / float(eye.y)
 	DirAccess.make_dir_recursive_absolute(exhibit.userdata)
+	_keep_logs()
 	launch_env = {}
 	if kind == "txk":
 		var helper := Paths.at("build/tempest/txkpc/xinput1_3.dll")   # (our newest helper beside the game)
@@ -337,6 +349,7 @@ func _start() -> void:
 		launch_env["BLC_VR_LOG"] = exhibit.userdata.path_join("vrexhibit.log").replace("/", "\\")
 		launch_env["BLC_VR_HIDE"] = "1"
 		launch_env["BLC_VR_FLAT"] = "0"
+		launch_env["BLC_VR_SCREEN"] = ""   # (the arcade's, on the Deck: arcade.gd)
 		if main.tries.has("vrdiscard"): launch_env["BLC_VR_DISCARD"] = "1"   # (tests: the frames not read not drawn from the start - the stand-in's THIN ON THE DECK)
 		var fixed := _fixed_beat()
 		if fixed > 0:   # (THE GAME'S OWN CLOCK: its frames at GAME_HZ by the stand-in's clock, whatever the screen's)
@@ -435,6 +448,7 @@ func update(delta: float, want: bool, pad: Array) -> void:
 	elif not should and not exhibit.asleep:
 		on = false
 		played = false
+		_say_left("let go")
 		_end_unlinked()
 		exhibit.sleep()   # (the link gone: the game closes itself)
 	lit = move_toward(lit, 1.0 if on and exhibit.taken > 0 else 0.0, delta / 0.8)
@@ -447,17 +461,21 @@ func update(delta: float, want: bool, pad: Array) -> void:
 	exhibit.poll()
 	if exhibit.lost:   # (it went by itself: tried again in a while - three times running before a picture: given up)
 		exhibit.lost = false
+		_say_left("GONE BY ITSELF")
 		exhibit.sleep()
 		on = false
 		played = false
-		retry_at = now + 10.0
+		retry_at = now + (2.0 if pics_at < 0.0 else 10.0)   # (before a picture: soon again - the visitor is on the way to it; its last copy is waited for)
 		fails = fails + 1 if pics_at < 0.0 else 0
 		if fails >= FAILS_MAX:
 			note = "didn't start (%d tries) - its log: %s" % [fails, exhibit.userdata.path_join("vrexhibit.log")]
 			print("vr_game: %s gave up: %s" % [title, note])
 		return
 	if not exhibit.connected: return
-	if exhibit.taken > 0 and pics_at < 0.0: pics_at = now
+	if exhibit.taken > 0 and pics_at < 0.0:
+		pics_at = now
+		print("vr_game: %s - its first picture at %.1f s, %.1f s after its start" % [title, now, now - launch_asked])
+	_too_bright(now)
 	if choice_out and (pics_at >= 0.0 or not on):   # (Minotaur Arcade has read the museum's start: the owner's back)
 		choice_out = false
 		SteamGames.restore_choice(steam_dir, exhibit.userdata)
@@ -514,7 +532,8 @@ func update(delta: float, want: bool, pad: Array) -> void:
 		if st.size() >= 48 and absf(st.decode_float(0)) + absf(st.decode_float(4)) + absf(st.decode_float(8)) > 0.001:   # (no head yet: all noughts)
 			var r: Array[float] = []
 			for i in 12: r.append(st.decode_float(i * 4))
-			was = Transform3D(Basis(Vector3(r[0], r[4], r[8]), Vector3(r[1], r[5], r[9]), Vector3(r[2], r[6], r[10])), Vector3(r[3], r[7], r[11]))
+			var sent := Transform3D(Basis(Vector3(r[0], r[4], r[8]), Vector3(r[1], r[5], r[9]), Vector3(r[2], r[6], r[10])), Vector3(r[3], r[7], r[11]))
+			if sent.is_finite() and absf(sent.basis.determinant() - 1.0) < 0.1: was = sent   # (a true head, or its inverse is no number)
 		var to_head := (game_space * was).affine_inverse()
 		for m in [mat, sky_mat]:
 			m.set_shader_parameter("eye", exhibit.picture)
@@ -556,6 +575,28 @@ func _jump_check() -> void:
 		_jump_prev.pop_front()
 	_jump_prev.append([d, img.duplicate()])
 	if _jump_seen % 600 == 0: print("vrjump: %s %d pictures, %d flashes" % [title, _jump_seen, _jump_n])
+
+
+func _say_left(what: String) -> void:
+	print("vr_game: %s %s at %.1f s, %d pictures" % [title, what, Time.get_ticks_msec() / 1000.0, exhibit.taken])
+
+
+# (owner 2026-12-22, the Deck: Goat Up's door "a bright bloomed out light" from the void - not seen here: the game's
+# picture looked at once a second for its first 20 s; one nearly all bright is said, and kept as bright.png)
+var _bright_at := 0.0
+var _bright_said := false
+func _too_bright(now: float) -> void:
+	if _bright_said or pics_at < 0.0 or now < _bright_at or now - pics_at > 20.0 or exhibit.picture_image == null: return
+	_bright_at = now + 1.0
+	var img: Image = exhibit.picture_image
+	if img.get_width() < 64: return
+	var sum := 0.0
+	for y in 6:
+		for x in 10: sum += img.get_pixel((x * 2 + 1) * img.get_width() / 20, (y * 2 + 1) * img.get_height() / 12).get_luminance()
+	if sum / 60.0 < 0.6: return
+	_bright_said = true
+	img.save_png(exhibit.userdata.path_join("bright.png"))
+	print("vr_game: %s - a bright picture (%.2f on average) %.1f s after its first: bright.png" % [title, sum / 60.0, now - pics_at])
 
 
 var beat_every := 1                 # THE EVEN PACE: a picture shown (and a head sent) every this many frames

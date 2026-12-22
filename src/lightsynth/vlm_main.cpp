@@ -876,7 +876,13 @@ int main(int argc, char** argv) {
 #ifndef _WIN32
     show_frames::Publish(ren);   // (the macOS Lightshow: none without --show-frames)
 #endif
-    museum.Send(ren, vlm_depth::Blob().data(), uint32_t(vlm_depth::Blob().size()));   // (THE MUSEUM)
+    if (museum.on && !exhibit_depth) {   // (THE MUSEUM, flat: the effect on, for its panel's grid)
+      const vlm_fx::Choice c = current();
+      const struct { char tag[4]; int32_t cell; } st{{'V', 'L', 'M', '1'}, c.bank * vlm_fx::kEffects + c.effect - 1};
+      museum.Send(ren, &st, sizeof st);
+    } else {
+      museum.Send(ren, vlm_depth::Blob().data(), uint32_t(vlm_depth::Blob().size()));   // (THE MUSEUM)
+    }
     vlm_depth::Clear();
     SDL_RenderPresent(ren);
   }

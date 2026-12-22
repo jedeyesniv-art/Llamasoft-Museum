@@ -1,8 +1,14 @@
 // exhibit.cpp - see exhibit.h. The one file here that talks to the sockets (Winsock / BSD).
 #include "exhibit.h"
 
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <mutex>
+#include <thread>
 #include <vector>
 
 #ifdef _WIN32
@@ -35,8 +41,11 @@ uint32_t g_link = 0;
 // window, its sound playing, never waiting for the tick that would have told it the museum was gone. Now a failed
 // send only marks the link broken; the next WaitTick closes it and says the museum is gone, and every program quits
 // as it does when that wait fails.
-bool g_broken = false;  // the links made so far (SendFrame: a new one gets the whole picture first)
+std::atomic<bool> g_broken{false};  // the links made so far (SendFrame: a new one gets the whole picture first)
+std::atomic<bool> g_in_wait{false}, g_over{false};   // (Watch: in WaitTick now; the museum gone, said)
+std::atomic<const char*> g_at{"starting"};
 uint32_t g_seq = 0;   // the last tick's number
+thread_local const uint32_t* t_seq = nullptr;   // (SendLater's thread: the tick its picture was made for)
 const uint32_t kTickMagic = 0x4B434954;    // "TICK"
 const uint32_t kFrameMagic = 0x4D415246;   // "FRAM"
 const int kTickBytes = 32;
@@ -111,6 +120,8 @@ bool Open(int port, int wait_ms) {
   g_broken = false;
   setsockopt(g_sock, IPPROTO_TCP, TCP_NODELAY, (const char*)&yes, sizeof yes);
   int big = 16 << 20;   // (a whole picture leaves in one go)
+  // (tests: MUSEUM_TEST_SNDBUF=bytes - SteamOS holds a socket's buffer to a few hundred KB whatever is asked for)
+  if (const char* t = std::getenv("MUSEUM_TEST_SNDBUF")) big = std::atoi(t);
   setsockopt(g_sock, SOL_SOCKET, SO_SNDBUF, (const char*)&big, sizeof big);
   return true;
 }
@@ -155,7 +166,7 @@ bool SendFrame(const void* rgba, int w, int h, int pitch, uint32_t work_us, cons
   std::memcpy(&buf[4], &w16, 2);
   std::memcpy(&buf[6], &h16, 2);
   std::memcpy(&buf[8], &work_us, 4);
-  std::memcpy(&buf[12], &g_seq, 4);
+  std::memcpy(&buf[12], t_seq ? t_seq : &g_seq, 4);
   std::memcpy(&buf[16], &state_bytes, 4);
   std::memcpy(&buf[20], &sound_bytes, 4);
   if (!SendAll(buf.data(), kHead + (same ? 0 : px)) || (state_bytes && !SendAll((const char*)state, state_bytes)) ||
@@ -164,6 +175,60 @@ bool SendFrame(const void* rgba, int w, int h, int pitch, uint32_t work_us, cons
     return false;
   }
   return true;
+}
+
+namespace {
+struct Later {
+  std::mutex m;
+  std::condition_variable cv;
+  std::vector<uint32_t> next, going;
+  int w = 0, h = 0, sent = 0, dropped = 0;
+  uint32_t seq = 0;
+  bool waiting = false, on = false;
+  double ms = 0;
+};
+Later& TheLater() { static Later* l = new Later; return *l; }   // (never taken down: its thread runs to the end)
+void LaterLoop() {
+  Later& l = TheLater();
+  const char* slow = std::getenv("MUSEUM_TEST_SLOWSEND");   // (tests: so many ms more a send)
+  uint32_t seq = 0;
+  t_seq = &seq;
+  for (;;) {
+    int w, h;
+    {
+      std::unique_lock<std::mutex> k(l.m);
+      l.cv.wait(k, [&] { return l.waiting; });
+      std::swap(l.next, l.going);
+      w = l.w, h = l.h, seq = l.seq, l.waiting = false;
+    }
+    const auto a = std::chrono::steady_clock::now();
+    if (slow) std::this_thread::sleep_for(std::chrono::milliseconds(std::atoi(slow)));
+    SendFrame(l.going.data(), w, h, w * 4, 0);
+    const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - a).count();
+    std::lock_guard<std::mutex> k(l.m);
+    ++l.sent, l.ms += ms;
+  }
+}
+}  // namespace
+
+void SendLater(std::vector<uint32_t>& rgba, int w, int h) {
+  if (!On() || g_broken || w <= 0 || h <= 0 || rgba.size() < size_t(w) * h) return;
+  Later& l = TheLater();
+  {
+    std::lock_guard<std::mutex> k(l.m);
+    if (l.waiting) ++l.dropped;
+    std::swap(l.next, rgba);
+    l.w = w, l.h = h, l.seq = g_seq, l.waiting = true;
+    if (!l.on) l.on = true, std::thread(LaterLoop).detach();
+  }
+  l.cv.notify_one();
+}
+
+void SentLater(int* sent, int* dropped, double* ms) {
+  Later& l = TheLater();
+  std::lock_guard<std::mutex> k(l.m);
+  *sent = l.sent, *dropped = l.dropped, *ms = l.sent ? l.ms / l.sent : 0;
+  l.sent = l.dropped = 0, l.ms = 0;
 }
 
 bool SendRaw(const void* xrgb, int w, int h, int pitch, const float look[kLookFloats], uint32_t work_us,
@@ -209,7 +274,52 @@ bool SendRaw(const void* xrgb, int w, int h, int pitch, const float look[kLookFl
   return true;
 }
 
+static bool NextTick(Tick* tick, int* missed);
 bool WaitTick(Tick* tick, int* missed) {
+  g_in_wait = true;
+  const bool ok = NextTick(tick, missed);
+  g_in_wait = false;
+  if (!ok) g_over = true;
+  return ok;
+}
+
+void At(const char* where) { g_at = where; }
+
+#ifdef _WIN32
+static void (*g_watch_say)(const char*) = nullptr;
+static DWORD WINAPI WatchLoop(LPVOID) {
+  int over = 0, still = 0, had = -1;
+  for (;;) {   // (counted in looks, not by the clock: a machine put to sleep doesn't add up)
+    Sleep(500);
+    if (g_over) {
+      if (++over < 6) continue;
+    } else {
+      if (!On() || g_in_wait) { still = 0; had = -1; continue; }
+      const int n = Waiting();
+      if (n != had) { had = n; still = 0; continue; }
+      if (++still < 16) continue;
+    }
+    char line[200];
+    std::snprintf(line, sizeof line, "the watch: the museum is gone and the game hasn't quit (it was at: %s%s) - ended",
+                  g_at.load(), g_over ? ", told so" : "");
+    if (g_watch_say) g_watch_say(line);
+    TerminateProcess(GetCurrentProcess(), 0);
+  }
+}
+void Watch(void (*say)(const char*)) {
+  if (g_watch_say) return;
+  g_watch_say = say;
+  if (On()) {   // (room for minutes of ticks: a long load isn't taken for a museum gone)
+    int big = 1 << 20;
+    setsockopt(g_sock, SOL_SOCKET, SO_RCVBUF, (const char*)&big, sizeof big);
+  }
+  CloseHandle(CreateThread(nullptr, 0, &WatchLoop, nullptr, 0, nullptr));
+}
+#else
+void Watch(void (*)(const char*)) {}
+#endif
+
+static bool NextTick(Tick* tick, int* missed) {
   if (!On()) return false;
   if (g_broken) { Close(); return false; }
   if (missed) *missed = -1;
