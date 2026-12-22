@@ -497,7 +497,7 @@ func _film(c: Cab) -> void:
 		add_child(c.sound)
 	c.film.finished.connect(func() -> void:   # (round again: both from the start)
 		c.film.play()
-		if c.sound != null: c.sound.play())
+		if c.sound != null: c.sound.play(), CONNECT_DEFERRED)   # (from the film's thread: main.gd _film_thread)
 
 
 # A game played fills the view (the Deck alone: a PC has the time to spare).

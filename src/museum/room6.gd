@@ -46,6 +46,7 @@ const SteamGames := preload("res://steam_games.gd")
 const Exhibit := preload("res://exhibit.gd")
 const Geom := preload("res://geom.gd")
 const NeonCloud := preload("res://neon_cloud.gd")
+const NeonHalf := preload("res://neon_half.gd")
 const SynthDesk := preload("res://synth_desk.gd")
 const VoidSet := preload("res://void_set.gd")
 # THE VOID'S DESK (owner 2026-12-19: "The Neon Void should get this panel style to edit Neon but remove VLM1 and 2
@@ -207,6 +208,7 @@ var grr_played_at := -1               # (tests: grrgo's presses count from it)
 var neon: Exhibit
 var neon_ok := false
 var cloud: NeonCloud
+var half: NeonHalf                    # ... drawn at half the size, laid over the picture (neon_half.gd)
 var pivot: Node3D                     # the cloud's: at the TV when played (it grows out of it, and back)
 var placed_play := false
 var played := false
@@ -343,7 +345,10 @@ func setup(main_: Node, room5_: Node, ud: String, port: int) -> void:
 	if deck_cloud: cloud.turns_shown = DECK_BEHIND
 	cloud.shown = 8
 	cloud.budget = 0.0 if main.tries.has("nobudget") else DECK_BUDGET if deck_cloud else PC_BUDGET
-	cloud.set_layers(CLOUD_LAYER | CAT_LAYER)
+	cloud.set_layers(NeonHalf.CLOUD)
+	half = NeonHalf.new(main, cloud, CAT_LAYER)
+	half.on = not main.tries.has("neonfull")
+	add_child(half)
 	_place_void()
 	if dir != "": _make_flash(dir.path_join("chunk.chunk"))
 	if FileAccess.file_exists(Paths.at(SG_FILM)):
@@ -673,7 +678,7 @@ func _portal(zone: int) -> void:
 	var c := cam.global_position
 	var out: bool = c.x > door_x and (zone == NEON or zone == REV or zone == TUBE or zone == 9) and not main.tries.has("backstage")
 	var mode: int = 2 if out else 0
-	if full_mask < 0: full_mask = cam.cull_mask | VIS
+	if full_mask < 0: full_mask = (cam.cull_mask & 0xFFFFF) | VIS   # (neon_half.gd has its own above)
 	if mode != cam_mode or frames <= 2:
 		cam_mode = mode
 		cam.cull_mask = CAT_LAYER if out else full_mask
@@ -1409,7 +1414,7 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 	var every := HAND_EVERY if hand else 2 if spill or on_shore or deck_cloud else 1
 	neon_n += 1
 	if not neon.asleep and neon_n % every == 0:
-		cloud.beat(neon.pixels, neon.pic_w, neon.pic_h, delta * every)
+		if not _half_held: cloud.beat(neon.pixels, neon.pic_w, neon.pic_h, delta * every)
 		neon.poll()
 		neon.volume = 0
 		if neon_pad and zone != NEON: neon_pad = false
@@ -1417,7 +1422,9 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 		if desk.synth: neon.send_tick(int(desk.synth_pad[0]), desk.synth_pad[1], true, hz_ / every)   # (the panel up: Neon is the visitor's)
 		else: neon.send_tick(tb if neon_pad else 0, pad[1] if neon_pad else still, neon_pad, hz_ / every)
 		_neon_presets()
-		neon.take(false)
+		if not _half_held: neon.take(false)
+		if main.tries.has("neonhalf"): _half_test()
+		if _half_held: neon.states.clear()
 		for s in neon.states: cloud.feed(s)
 		neon.states.clear()
 		if neon.lost: neon.lost = false
@@ -1756,6 +1763,18 @@ func _tests() -> void:
 		if frames == 1100 and main.tries.has("sg"): next_view()
 		if frames == 1200 and main.tries.has("sgstop"): _stop()   # (closed: "reaped" in the log)
 		if frames % 120 == 0: print("tvmenu: frame %d menu %s pick %d game %d wait %s played %s left %.1f prompt '%s'" % [frames, str(menu), pick, game, str(play_wait), str(played), left_at, prompt])
+	if main.tries.has("neondrum"):   # (tests: warp17 - by the Tower's door with Neon on, then just inside, turning: <userdata>/drum_N.png)
+		if frames == 800:
+			main.warp_to(["in the drum", Vector3(main.room7.hx0 + 1.5, 0, main.room7.zd), PI / 2.0, 0.0])
+			void_k = 1.0
+		if frames > 800:
+			void_k = 1.0   # (Neon held at its full light: none of it may show in here)
+			cloud.visible = true
+			main.yaw = deg_to_rad(90.0 + 90.0 * int((frames - 801) / 40))
+			if (frames - 801) % 40 == 30:
+				print("neondrum: %d Neon %s, seen %s, %s" % [(frames - 801) / 40, "off" if neon.asleep else "on", str(cloud.is_visible_in_tree()), half.state_text()])
+				main.get_viewport().get_texture().get_image().save_png(main.userdata.path_join("drum_%d.png" % ((frames - 801) / 40)))
+			if frames > 965: main.get_tree().quit()
 	if main.tries.has("voidwalk") and frames >= 200:   # (tests: the whole walk - the landing, the catwalk, the living room, east to the shore; 3 m a second)
 		var path := [Vector3(door_x + 0.6, 0, ez), Vector3(cx, 0, ez), Vector3(cx, 0, c1 + 1.0), Vector3(east_x - 1.0, 0, side_z), Vector3(shore_x + 2.0, 0, side_z)]
 		var d := (frames - 200) * 0.05
@@ -1767,6 +1786,26 @@ func _tests() -> void:
 				break
 			d -= leg
 		if frames % 120 == 0: print("voidwalk: frame %d at %s  zone %d  Neon %s  hand %s  portal %.2f" % [frames, str(main.player_pos), main.zone, "off" if neon.asleep else "on", str(hand), back_k])
+
+
+# (tests: --x=warp15,voidlook6,neonhalf - at frame 900 Neon held as it is, and the same moment drawn both ways:
+# <userdata>/neon_full.png, neon_half.png)
+var _half_held := false
+var _half_t := 0
+func _half_test() -> void:
+	if frames < 900: return
+	_half_held = true
+	_half_t += 1
+	t = 100.0   # (the throb and what floats, held)
+	if _half_t == 2: half.set_on(false)
+	if _half_t == 60: main.get_viewport().get_texture().get_image().save_png(main.userdata.path_join("neon_full.png"))
+	if _half_t == 61: half.set_on(true)
+	if _half_t == 121: half.set_on(false)
+	if _half_t == 180: main.get_viewport().get_texture().get_image().save_png(main.userdata.path_join("neon_full2.png"))
+	if _half_t == 120:
+		main.get_viewport().get_texture().get_image().save_png(main.userdata.path_join("neon_half.png"))
+		print("neonhalf: preset %s, %s" % [str(cloud.last.get("preset", "?")), half.state_text()])
+	if _half_t == 181: main.get_tree().quit()
 
 
 func close() -> void:

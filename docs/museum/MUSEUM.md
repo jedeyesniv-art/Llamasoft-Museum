@@ -19,6 +19,20 @@ Warps (the museum's menu, or --x=warpN in tests): 0 the way in .. 24 the arcade 
 ## 1. THE MUSEUM AS A WHOLE: the link, parts, menu, sound, frame rate, saves, models
 
 ### Now
+- THE FILMS OFF THE MAIN THREAD (2026-12-22, main.gd _film_thread): each film's player is a Godot thread group of its
+  own, decoded side by side on the worker threads; the frame still waits for the slowest. The shipped build, the
+  Tempest Zone's four: 4.4 -> 2.2 ms a frame, the worst 8.1 -> 4.8. Not in Godot's debug build (museum.bat): it prints
+  an error a film a frame. A film's `finished` comes from its thread: connect it deferred. --x=filmsmain: as before;
+  --x=filmtimes: the wait for the films, printed at the end.
+- AUTOMATIC RESOLUTION (2026-12-22, auto_res.gd; the menu's Graphics, on but for the Deck): the 3D picture down in tens
+  to 60 % while frames run late or slow AND the card is the busy part, back up when there is room. TENS ONLY: 77 or
+  67 % made the picture jump for half a second at each change (measured; whole tens: 1 % for one frame). FSR 1 costs
+  nothing at 100 %. FSR 2 at one size costs 0.7 - 0.9 ms more at 4K (at 67 % what FSR 1 costs at 77 %), and turning it
+  on stops the picture 144 ms: the visitor's choice, never switched to. Ultra in the void with the old full-size Neon:
+  110 fps -> 120 at 90 %. The log has each stretch's "3D at N%". Tests keep their size unless --x=autores; autotest
+  (too much asked for a while), --x=warp5,scaletest[,scaleflash].
+- TESTS SHOW LESS THAN A REAL SESSION (2026-12-22): the hall's arrival 5.3 ms in a test, 7.5 in the owner's log - more
+  screens awake after the way in is 0.5 of it; the rest not found (fullscreen? other programs on the card?).
 - THE LINK (src/exhibit_link.h, exhibit.cpp; exhibit.gd on Godot's side): a program run with --exhibit=PORT has no
   window; the museum's TICK paces it (one per museum frame: rate, pad, volume, mode, flags), its picture comes back
   over local TCP. The museum's pad is the program's only pad (a virtual pad); its Back menu works. In: retro8, llamatron,
@@ -865,6 +879,13 @@ floor plan only:
 ## 5. THE SECOND ROOM: YAK'S PERUVIAN YEARS, THE BATALYX PANOPTICON (room2.gd)
 
 ### Now
+- FEWER LAMPS (2026-12-22, owner: the PC at 4K, High, under 120; not walked by the owner yet, not committed): the
+  pictures' grids of lamps were a good part of this room's GPU time, each worked out at every pixel in its reach. One
+  lamp now stands in for each big screen's 2 x 2, two for Psychedelia's 4 x 2, and in the first hall one for the wall's
+  upper three (lamp_merge.gd: the group's light added up; the grids are still read and eased, unlit). GPU at 4K, the
+  same held moment both ways: this room's worst view 7.5 -> 5.6 ms, four others 4.8 - 6.3 -> 3.9 - 4.7; the hall
+  4.2 - 6.7 -> 3.8 - 5.9. The light the same within 2 % (the stand-ins put less in the haze, `air`: one bright spot
+  where four were faint). --x=alllights: as before; --x=novsync,warp5,lamptest (warp2: the hall): that test.
 - REBUILT 2026-12-18 (the overhaul; the owner's picks: "Altiplano at night", the staged rise, Colourspace on the outer
   curve with Cippy over it, the 6 m tunnel). Kept as they were: the left bend, Cippy, Psychedelia as the far wall, the
   artwork like an advert, the box closing round the visitor, the stars.
@@ -1770,6 +1791,20 @@ loading went with it to its station - station.gd; the sofa, shelves, discs and t
 ## 9. THE VOID: THE LANDING, THE CATWALKS, NEON (room6.gd, void_set.gd, neon_cloud.gd)
 
 ### Now
+- NEON THROUGH OTHER PARTS' WALLS, FIXED (2026-12-22, owner: "through the walls of the VLM2 room ... and in the
+  Goatup drum"): the half-size sheet lies over the whole picture and only the void's own things have black shapes, so
+  it is used only while the camera draws the void's layer and nothing else (neon_half.gd IN THE VOID ALONE). From the
+  tunnel's end and in the drum Neon is in the visitor's own picture again, hidden by depth. Tests: --x=warp13,neonhalf
+  (the tunnel, both ways), --x=warp17,neondrum (in the drum, Neon held on).
+- NEON AT HALF RESOLUTION (2026-12-22, owner: the PC at 4K, High, under 120; not walked by the owner yet, not
+  committed): Neon's see-through sheets were 4.7 of the catwalk's 6.5 ms. Now a second camera draws them at half the
+  size and one sheet lays them over the picture before its glow and tone curve (neon_half.gd, .gdshader). What stands
+  before Neon is drawn in that view as black copies (1316; made once as the museum starts, each a child of its thing);
+  Neon and the copies are on render layers over the twentieth: no other camera sees them, so a portal out here shows
+  no Neon. GPU at 4K, the worst view, all views: the catwalk 7.0 -> 3.5 ms, the living room 7.2 -> 3.7 (its MSAA 2x
+  0.24 of it: the shapes' edges were stepped against a beam). The same held moment both ways: no light lost, the
+  difference about that of two shots alike. --x=neonfull: as before; --x=warp15,voidlook6,neonhalf: that test.
+- WHAT EACH THING COSTS: --x=nointro,novsync,win3840x2160,aside,perfaudit_15_16 (perf_audit.gd: its head says how).
 - THE VOID, BIGGER AND STRANGER (2026-12-19; owner: "expand everything conceptually and literally - make it bigger,
   more impressive ... more strange and immersive"). Built, seen in scripted pictures only; not walked, not heard.
   - THE MEASURES: the landing 14 m square (room5.ISLAND; was 8), the catwalk south 22 m (14), the living room's floor

@@ -24,6 +24,7 @@ var _t0 := 0.0                       # the line's start (seconds of the run)
 var _deltas := PackedFloat32Array()  # its frames' times
 var _script_us := 0                  # the museum's scripts, summed
 var _cpu_ms := 0.0                   # the drawing's CPU time, summed
+var _scale := 0.0                    # the 3D picture's size, summed (auto_res.gd moves it)
 var _gpu_ms := 0.0                   # ... its GPU time
 var _seen := {}                      # exhibit -> [new pictures, new bytes, pictures taken] at the line's start
 var _split := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]   # the frames' wall clock, summed: other nodes, Godot's sync, the drawing, between; of the other nodes the films, the CRTs
@@ -65,6 +66,7 @@ func frame(part: String, delta: float, script_us: int, cpu_ms: float, gpu_ms: fl
 		_script_us = 0
 		_cpu_ms = 0.0
 		_gpu_ms = 0.0
+		_scale = 0.0
 		_split = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 		_films = (Engine.get_main_loop() as SceneTree).root.find_children("*", "VideoStreamPlayer", true, false)
 		for f in _films: (f as Node).process_priority = 100   # (frame_end.gd FILMS: timed together, between main.gd's markers)
@@ -79,6 +81,7 @@ func frame(part: String, delta: float, script_us: int, cpu_ms: float, gpu_ms: fl
 	_script_us += script_us
 	_cpu_ms += cpu_ms
 	_gpu_ms += gpu_ms
+	_scale += (Engine.get_main_loop() as SceneTree).root.scaling_3d_scale
 	for i in mini(6, split.size()): _split[i] += float(split[i])
 	if _deltas.size() % 15 == 1:
 		_film_looks += 1
@@ -120,6 +123,7 @@ func _write(now: float) -> void:
 		_script_us / 1000.0 / n, _split[0] / n, _split[4] / n, _split[5] / n, _split[1] / n, _split[2] / n, _split[3] / n]
 	# (owner 2026-12-21: the stutter into the void - the Deck swapping): Godot's own memory, and what it holds on the GPU
 	# (the Deck's GPU shares the machine's memory)
+	line += "; 3D at %.0f%%" % (_scale / n * 100.0)
 	if _film_looks > 0: line += "; films playing %.1f (%.2f Mpx)" % [float(_film_n) / _film_looks, _film_px / _film_looks / 1e6]
 	var own := Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0   # (0 in an exported museum: counted only in Godot's debug builds)
 	line += "; %son the GPU %.0f MB (textures %.0f, buffers %.0f)" % ["Godot's memory %.0f MB, " % own if own > 0.0 else "",

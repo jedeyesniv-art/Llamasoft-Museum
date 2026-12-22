@@ -391,12 +391,20 @@ func _ready() -> void:
 	SteamWatch.setup(tries, OS.get_environment("SteamGameId"))   # (before a game's id takes its place)
 	if not tries.has("nostarter"): Starter.begin()
 	hands_off = quit_after > 0 or shot_file != ""
+	if not tries.has("filmsmain") and not OS.is_debug_build(): get_tree().node_added.connect(_film_thread)   # (before any film is made)
+	if tries.has("scaletest"):
+		var st: Node = load("res://scale_test.gd").new(self)
+		add_child(st)
+		st.run.call_deferred()
 	if tries.has("novsync"): DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)   # (tests: a frame's true cost)
+	for x in tries:   # (tests: perfaudit_0_4 - what each thing costs at those places: perf_audit.gd)
+		if (x as String).begins_with("perfaudit"): add_child(load("res://perf_audit.gd").new(self, x))
 	for x in tries:   # (tests: --x=win1280x800 - a window that size, whatever the screen: the Steam Deck's view)
 		if (x as String).begins_with("win") and (x as String).substr(3).split("x").size() == 2:
 			var wh := (x as String).substr(3).split("x")
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 			DisplayServer.window_set_size(Vector2i(int(wh[0]), int(wh[1])))
+			if tries.has("aside"): DisplayServer.window_set_position(Vector2i(6000, 200))   # (... off the owner's screen)
 	var root := Paths.repo()
 	load("res://arcade.gd").prefetch()   # (the arcade's cabinet models read on worker threads while the rest is built)
 	# The museum's own folder (its settings, the exhibits' own states): the launcher's userdata\museum. Its games share
@@ -2263,7 +2271,20 @@ var perf: RefCounted                # the performance log (perf_log.gd)
 var _pf_end := 0                     # our _process ended (usec)
 var _pf_pre := 0                     # frame_pre_draw
 var _pf_post := 0                    # frame_post_draw
+var film_ms: Array = []               # (tests: --x=filmtimes - each frame's wait for the films, printed at the end)
 var _pf_last: Node                   # frame_end.gd
+# THE FILMS OFF THE MAIN THREAD (owner 2026-12-22: under 120 on a fast PC): Godot decodes a film's Theora in its
+# player's own processing, one after another on the main thread - 1 to 4 ms of each frame. Each player is now a thread
+# group of its own: Godot runs them side by side on its worker threads, after the main thread's nodes (order 1), and
+# goes on when the last is done. A film's `finished` comes from its thread: connect it deferred.
+# The Tempest Zone's four, the shipped build: 4.4 -> 2.2 ms a frame, the worst 8.1 -> 4.8. NOT IN GODOT'S DEBUG BUILD
+# (museum.bat): it checks a Control's thread and prints an error a film a frame. --x=filmsmain: before.
+func _film_thread(n: Node) -> void:
+	if not n is VideoStreamPlayer: return
+	n.process_thread_group = Node.PROCESS_THREAD_GROUP_SUB_THREAD
+	n.process_thread_group_order = 1
+
+
 var _pf_marks: Array = []             # ... before the films, before the CRTs, after them
 var _pf_split := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]   # the last whole frame's: other nodes, sync, the drawing, between, of the other nodes the films, the CRTs (ms)
 
@@ -2707,6 +2728,7 @@ func set_effects(level: int) -> void:   # (tests: --x=effectsN - a preset, 0 low
 # (the volumetric fog), shadows, reflections, aa (0 off, 1 MSAA 2x, 2 MSAA 4x, 3 TAA, 4 FXAA), upscale (0 off, 1 FSR 1,
 # 2 FSR 2 - which is its own anti-aliasing), scale (the 3D picture's size, %).
 var gfx := {}
+var auto_res: RefCounted = preload("res://auto_res.gd").new()   # (the menu's "Automatic resolution")
 
 func apply_graphics(g: Dictionary) -> void:
 	gfx = g
@@ -2722,8 +2744,10 @@ func apply_graphics(g: Dictionary) -> void:
 	vp.msaa_3d = msaa
 	vp.use_taa = g.aa == 3 and not fsr2
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if g.aa == 4 and not fsr2 else Viewport.SCREEN_SPACE_AA_DISABLED
-	vp.scaling_3d_mode = [Viewport.SCALING_3D_MODE_BILINEAR, Viewport.SCALING_3D_MODE_FSR, Viewport.SCALING_3D_MODE_FSR2][g.upscale]
-	vp.scaling_3d_scale = g.scale / 100.0
+	# (a test run keeps its size unless told: --x=autores)
+	var self_res: bool = menu != null and menu.auto_scale and (not hands_off or tries.has("autores"))
+	vp.scaling_3d_mode = [Viewport.SCALING_3D_MODE_FSR if self_res else Viewport.SCALING_3D_MODE_BILINEAR, Viewport.SCALING_3D_MODE_FSR, Viewport.SCALING_3D_MODE_FSR2][g.upscale]
+	auto_res.reset(self_res, int(g.scale), vp)
 	vp.fsr_sharpness = 0.2
 	glow_lamps[GRID_X + GRID_X / 2].set_meta("shadow_wanted", true)
 	for l in find_children("*", "Light3D", true, false):
@@ -2893,7 +2917,29 @@ func warp_places() -> Array:
 const LAMP_SEEN := [[0], [1, 2], [2, 3], [3, 2, 4], [4, 3, 7], [5], [6], [7, 4, 8], [8, 7, 9], [9, 8]]   # per part: the parts whose lights are shown
 
 
+var merge: Node                      # FEWER LAMPS (lamp_merge.gd)
+
+func _merge_lamps() -> void:
+	merge = load("res://lamp_merge.gd").new(self)
+	add_child(merge)
+	for n in find_children("*", "Node3D", true, false):
+		if n is Screen and n.lamps.size() == 4: merge.add(n.lamps, Vector3(0, 0, 1), SCREEN_LAMP_OUT, 0.8)
+	if room2 != null:   # (Psychedelia's 4 x 2: its two halves, as its beams)
+		var half := [[], []]
+		for i in room2.psy_lamps.size(): half[0 if i % room2.PSY_GRID.x < room2.PSY_GRID.x / 2 else 1].append(room2.psy_lamps[i])
+		for h in half: merge.add(h, Vector3(1, 0, 0), 0.0, 0.55)
+	merge.add(glow_lamps.slice(0, GRID_X), Vector3(0, 0, 1), 0.0)   # (the wall's upper row)
+	merge.set_on(not tries.has("alllights"))
+	if tries.has("lamptest"):
+		merge.process_mode = Node.PROCESS_MODE_ALWAYS
+		merge.test()
+
+
+const SCREEN_LAMP_OUT := 0.0         # metres (0.9: the floor 5% brighter)
+
+
 func _lamps_keep() -> void:
+	if merge == null: _merge_lamps()
 	if tries.has("alllamps"): return
 	if lamps.is_empty():
 		for l in find_children("*", "Light3D", true, false):
@@ -2901,6 +2947,7 @@ func _lamps_keep() -> void:
 			lamps.append([l, _light_part(l), false])
 	for e in lamps:
 		var l: Light3D = e[0]
+		if l.has_meta("stood_in"): continue   # (lamp_merge.gd: another lamp has its light)
 		var part: int = e[1]
 		var show: bool = l.light_energy > 0.02 and (part in LAMP_SEEN[zone] or zone_k[part] > 0.0)
 		if not show and l.visible:
@@ -2930,6 +2977,10 @@ func _light_part(l: Node) -> int:
 
 # (tests) The frames' times after frame 600: the middle one, the slowest 5% and 1%, the worst.
 func _print_frame_times() -> void:
+	if not film_ms.is_empty():
+		film_ms.sort()
+		var n := film_ms.size()
+		print("films: %.2f ms a frame; half under %.2f, 95%% under %.2f, 99%% %.2f, worst %.2f" % [film_ms.reduce(func(a, b): return a + b) / n, film_ms[n / 2], film_ms[int(n * 0.95)], film_ms[int(n * 0.99)], film_ms[-1]])
 	if not slow_frames.is_empty(): print("slow: " + " ".join(slow_frames))
 	if frame_ms.size() < 20: return
 	var t := frame_ms.duplicate()
@@ -3560,6 +3611,15 @@ var _slow_said := 0
 var museum_hz := 60.0
 var _hz_next := 0.0
 var _hz_votes := 0
+# The rate to hold: the screen's, or the frame limit's if that is lower.
+func _rate_wanted() -> float:
+	if tries.has("autotest") and frame_count > 1500 and frame_count < 2400: return 240.0   # (tests: too much asked, then not)
+	var hz := DisplayServer.screen_get_refresh_rate()
+	if hz < 1.0: hz = 60.0
+	if menu != null and menu.deck_held(): hz = minf(hz, float(MuseumMenu.DECK_FPS))
+	return minf(hz, float(Engine.max_fps)) if Engine.max_fps > 0 else hz
+
+
 func _museum_rate() -> void:
 	if frame_count % 30 != 0 or frame_count < 120: return   # (not while it starts: its first frames are slow)
 	# (THE DECK IS HELD TO 60 - museum_menu.gd: gamescope mostly holds it already, and two limiters on one rate beat
@@ -3590,11 +3650,14 @@ func _museum_rate() -> void:
 func _process(delta: float) -> void:
 	var perf_t0 := Time.get_ticks_usec()
 	_museum_rate()
+	if frame_count > 600: auto_res.step(get_viewport(), _rate_wanted())   # (not while the museum starts: its late frames are loading)
 	if not RenderingServer.frame_pre_draw.is_connected(_pf_pre_draw):
 		RenderingServer.frame_pre_draw.connect(_pf_pre_draw)
 		RenderingServer.frame_post_draw.connect(_pf_post_draw)
 		var FrameEnd: GDScript = load("res://frame_end.gd")
 		_pf_last = FrameEnd.new()
+		_pf_last.process_thread_group = Node.PROCESS_THREAD_GROUP_MAIN_THREAD
+		_pf_last.process_thread_group_order = 2   # (after the films' threads: _film_thread)
 		add_child(_pf_last)
 		for pr in [FrameEnd.FILMS - 1, (FrameEnd.FILMS + FrameEnd.CRTS) / 2, FrameEnd.CRTS + 1]:
 			var m: Node = FrameEnd.new(pr)
@@ -3606,7 +3669,8 @@ func _process(delta: float) -> void:
 		var m1: int = clampi(_pf_marks[1].at, m0, last)
 		var m2: int = clampi(_pf_marks[2].at, m1, last)
 		_pf_split = [(last - _pf_end) / 1000.0, (_pf_pre - last) / 1000.0, (_pf_post - _pf_pre) / 1000.0, (perf_t0 - _pf_post) / 1000.0,
-			(m1 - m0) / 1000.0, (m2 - m1) / 1000.0]
+			(m1 - m0 + last - m2) / 1000.0, (m2 - m1) / 1000.0]   # (the films: here on the main thread, or their threads after the rest)
+	if tries.has("filmtimes") and frame_count > 900: film_ms.append(_pf_split[4])
 	_mp_on = tries.has("mainprof")
 	if _mp_on:
 		if tries.has("filmsoff") and frame_count % 30 == 0:   # (tests: what the films cost - every film stopped; not by
