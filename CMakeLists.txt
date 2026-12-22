@@ -89,6 +89,7 @@ add_executable(llamasoft WIN32 src/launcher.cpp src/launcher_view.cpp src/launch
                third_party/qrcodegen/qrcodegen.cpp res/collection.rc
                res/utf8.manifest)
 target_link_libraries(llamasoft PRIVATE common zlib_inflate winmm advapi32 ws2_32)
+set_source_files_properties(res/collection.rc PROPERTIES OBJECT_DEPENDS ${CMAKE_SOURCE_DIR}/res/collection.ico)   # (a new icon: built in again)
 # The game files table (tools/gamefiles.py): beside the launcher, read by src/gamefiles.cpp.
 configure_file(res/gamefiles.tsv ${CMAKE_BINARY_DIR}/gamefiles.tsv COPYONLY)
 configure_file(res/credits.txt ${CMAKE_BINARY_DIR}/credits.txt COPYONLY)   # (the credits page: Back > Credits)

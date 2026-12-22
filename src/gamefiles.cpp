@@ -9,6 +9,7 @@
 #include <sstream>
 #include <vector>
 
+#include "collection.h"
 #include "settings.h"
 
 namespace fs = std::filesystem;
@@ -101,19 +102,39 @@ fs::path FromU8(const std::string& s) { return fs::path(std::u8string(s.begin(),
 
 }  // namespace
 
-// The top: the launcher's folder (a play folder / release), or the repo's root (a build).
+// The top: the launcher's folder (a play folder / release: base is its Collection\), or the repo's root (a build).
 fs::path Top(const fs::path& base) {
   const fs::path b = base.has_filename() ? base : base.parent_path();
   std::error_code ec;
   if (b.filename() == "build" && fs::exists(b.parent_path() / "CLAUDE.md", ec)) return b.parent_path();   // (a build)
+  if (b.filename() == collection::kInside && fs::exists(b.parent_path() / collection::kExe, ec)) return b.parent_path();
   return b;
 }
 
-// The library: the repo's root in a build; library\ beside the launcher in a play folder (owner 2026-12-17: the
+// The library: the repo's root in a build; library\ beside the programs in a play folder (owner 2026-12-17: the
 // game files in one folder of their own, not among the programs).
 fs::path LibraryRoot(const fs::path& base) {
-  const fs::path t = Top(base);
-  return t == (base.has_filename() ? base : base.parent_path()) ? t / "library" : t;
+  const fs::path b = base.has_filename() ? base : base.parent_path();
+  std::error_code ec;
+  if (b.filename() == "build" && fs::exists(b.parent_path() / "CLAUDE.md", ec)) return b.parent_path();   // (a build)
+  return b / "library";
+}
+
+fs::path Inside(const fs::path& exe_dir) {
+  std::error_code ec;
+  const fs::path in = exe_dir / collection::kInside / "";
+  if (!fs::exists(in / "gamefiles.tsv", ec)) return exe_dir;
+  // The saves of a play folder from before 2026-12-22 (everything beside the launcher): carried inside once. (The
+  // Deck's, when its launcher starts before Syncthing has moved them.) Never over any that are there.
+  for (const char* d : {"userdata", "tempest/userdata", "lightsynth/userdata", "lightsynth/Neon/userdata",
+                        "lightsynth/Trip-A-Tron/userdata"}) {
+    const fs::path from = exe_dir / d, to = in / d;
+    if (!fs::is_directory(from, ec) || fs::exists(to, ec)) continue;
+    fs::create_directories(to.parent_path(), ec);
+    fs::rename(from, to, ec);
+    std::fprintf(stderr, "play folder: %s %s\n", d, ec ? "could not be moved inside" : "moved inside");
+  }
+  return in;
 }
 
 fs::path Folder(const fs::path& base) {

@@ -13,7 +13,8 @@ const Paths := preload("res://paths.gd")
 const SteamGames := preload("res://steam_games.gd")
 
 # the folders (in the play folder) the logs are written to
-const SUBS := ["userdata", "tempest/userdata", "lightsynth/Neon/logs", "lightsynth/Trip-A-Tron/userdata"]
+const SUBS := ["Collection/userdata", "Collection/tempest/userdata", "Collection/lightsynth/Neon/logs",
+	"Collection/lightsynth/Trip-A-Tron/userdata"]
 
 static var _host := ""          # "http://127.0.0.1" / "https://..."
 static var _port := 0
@@ -27,7 +28,7 @@ static var _said_fail := false
 static func setup(tries: Array) -> void:
 	var wine := SteamGames.wine() and not tries.has("fakewine")   # (fakewine: Wine's settings only - not this)
 	if not wine and not tries.has("syncnudge"): return
-	var root := Paths.collection().replace("\\", "/").trim_suffix("/")
+	var root := Paths.top().replace("\\", "/").trim_suffix("/")
 	var home := OS.get_environment("HOME")
 	var mine := root                       # the play folder as Syncthing names it
 	var configs := []

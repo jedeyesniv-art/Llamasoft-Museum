@@ -115,9 +115,7 @@ func open_steam(tile: String) -> void:
 
 # The Game Files folder (gamefiles.cpp Folder: beside the launcher; in the source tree, at its top), made if not there.
 static func files_dir() -> String:
-	var base := Exhibit.base_dir()
-	var top := base.get_base_dir() if base.get_file() == "build" and FileAccess.file_exists(base.get_base_dir().path_join("CLAUDE.md")) else base
-	return top.path_join("Game Files")
+	return Paths.top().path_join("Game Files")
 
 
 func open_files() -> void:

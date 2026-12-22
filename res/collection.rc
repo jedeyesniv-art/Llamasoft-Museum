@@ -1,2 +1,2 @@
-// The launcher's program icon (placeholder: the Gridrunner Collection's VIC-20 ship until the collection has its own).
+// The launcher's program icon: our llama on the rust red (tools/steam_art.py makes it).
 1 ICON "collection.ico"

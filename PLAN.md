@@ -17,13 +17,40 @@ scripted pictures only (logs\cards), FOR THE OWNER TO WALK: look the usual way o
 controls card once on a fresh save (the hall blurred; again from Options > Controls); {Y} About it at every game's
 spot - the launcher's text on a card, the handhelds put by there; LB / RB / Y small over the handhelds' icons.
 Not done there: {Y} at Space Giraffe's TV, the bedroom's disks, the holodeck's panel.
-THEN (not committed): Space Giraffe, Revolution, Tempest 4000 started from their exes on a PC too - Steam's launch
+THEN (committed 34063c0): Space Giraffe, Revolution, Tempest 4000 started from their exes on a PC too - Steam's launch
 screen had covered the museum when it was itself started from Steam (MUSEUM.md NO START THROUGH STEAM) - FOR THE OWNER
 to try from Steam / Big Picture.
-STILL FROM THE REVIEW (the owner to call): real films for the hall and the second room (30 s placeholders); the
-museum's own smoke walk; a second PC (AMD / Intel, a slow one for the first start); the rights calls (the Atari mark,
-the Zone's TV model, the jungle and lawn recordings, licences\); the play folder's 34 top entries; the README's voice;
-a Credits page in the museum's menu; solid screens; sound from each exhibit's place.
+
+### BEFORE THE RELEASE (the review of 2026-12-22, the owner's calls the same day)
+DONE 2026-12-22 (committed; the play folder has it): the play folder's layout (LlamasoftMuseum.exe, README.txt, Game Files\, Collection\ =
+everything else; NOTES.md "Packaging"); licences\ made by tools/licences.py; the Zone's television our own model
+(tools/museum/crt_tv.py); the lawn's music our own piano 78 of the plain morris tune, the jungle a public domain
+recording from Tambopata, Peru (tools/museum/sounds.py). FOR THE OWNER: hear both, look at the set, start the
+Collection from Steam on the Deck once (its saves move inside by themselves).
+DECIDED: the Atari mark on the arcade's wall stays and ships (a cultural artefact; fair use). The ropes at games not
+bought stay as they are.
+TO DO, the release:
+- tools/licences.py SOURCE_URL: the public repository's address (GPL: the source must be there) - a -Release refuses
+  to finish without it. With the first push.
+- The README's Steam Deck part: four launch options typed by hand - have the launcher do it, or explain it better.
+- docs/games/TO-CHECK.md settled.
+- The museum's own smoke walk: every warp, failing on a script error or a frame budget.
+- A second PC: AMD or Intel graphics, and a slow one for the first start's probe.
+- Known hitches: Goat Up's start, Neon's start near the tunnel's end, the arch.
+TO DO, the visit:
+- The lawn on a brand-new save is bare soil for its first half minute or so (its game driven to its first lawn, main.gd
+  lawn_setup 1): ship the two states it makes, or show the kept picture till then.
+- Real title-to-title films for the hall (all eleven are 30 s placeholders) and the second room.
+- Sound from each exhibit's own place; clicks on the panels; solid screens (one can walk through some).
+- A Credits page in the museum's menu; look sensitivity and field of view in its options.
+- Second passes: the bedroom and its corridor, the VLM-2 tunnel, the Tower's inside, the holodeck.
+- {Y} About it at Space Giraffe's TV, the bedroom's disks, the holodeck's panel (if wanted).
+IDEAS, the next level:
+- A leaflet in the pocket, with the handhelds: the museum's folded map - you are here, the eras by name, a stamp for
+  each game played ("31 of 72").
+- Era title cards as one crosses a threshold (the title, its years).
+- Come back where you left: "Continue in the Tempest Zone" beside the way in.
+- A codex page in the launcher and a plaque by every game, all from docs/games (one text for both).
 
 ### RESUME HERE (2026-12-22 - the Steam Deck work; branch museum-overhaul; last commit 89139ad, nothing pushed;
 ### the play folder has the newest build, 102 smoke checks ok)
@@ -78,8 +105,7 @@ by room in the order of the walk. Each was built from scripted pictures, shown t
 - FRAME RATE, THE HALL TO THE SECOND ROOM (2026-12-20, uncommitted): slow frames on the walk 578-745 -> 93-129 of
   ~5,430 (MUSEUM.md section 1). Left: the plaza walking east (GPU-bound, ~7.3 ms at 4K; only GI off clears it) and the
   arch (~40 frames at 10.6 ms).
-- OPEN, SMALL: the jungle recording's licence (CC BY-SA: the owner's call); musicbox.exe not in the packaging
-  script; Space Giraffe / Revolution music (xWMA) not in the music box; the Zone's desk still its own copy of
+- OPEN, SMALL: Space Giraffe / Revolution music (xWMA) not in the music box; the Zone's desk still its own copy of
   synth_desk.gd's steps; the Vita's glass glares in the hands; Goat Up's load on the 38 m bridge not timed; the
   void's panel words are ours (to be read by the owner).
 - HOW A PASS GOES: parse-check (a broken script opens grey windows), scripted pictures into logs\hall2, report
@@ -96,7 +122,7 @@ OWNER 2026-12-18 on stage 0: "that looks excellent indeed, we will keep that" - 
   NEXT ROOM: the bedroom's corridor on.
 - THE SECOND ROOM'S SECOND PASS - BUILT 2026-12-19, FOR THE OWNER TO WALK (MUSEUM.md section 5): old stone
   (great irregular flags in depth, weathered walls, dust), the dust blown into the corridor, the night's
-  mist, a Peruvian jungle dusk very quietly (CC BY-SA 4.0: the owner's call; nobody has heard it yet).
+  mist, the Peruvian rainforest very quietly.
 - THE HALL'S SECOND PASS - BUILT 2026-12-19, FOR THE OWNER TO WALK (the arcade as the bar; MUSEUM.md section 3;
   seen in scripted pictures only): the sky a CRT with drifting clouds; a low sun through the opened roof - shafts
   in the air, the clouds' shadows on the lawn, long tree shadows; haze, dust; pools down the nave in place of a
@@ -199,7 +225,6 @@ OWNER 2026-12-18 on stage 0: "that looks excellent indeed, we will keep that" - 
 - A real pad plugged in while a linked program runs (the ignore hint is untested with one).
 
 ### Calls for the owner
-- The lawn's recording (Alta Hill's 1922 Edison or the Folk Dance Band's HMV: rights differ by country).
 - TAM.ogg as TxK's menu theme (the void's music) - by ear.
 - The VLM in depth's knobs; Neon's (the cloud or the flat-in-a-dome fallback; the layer sheets).
 - The Neon Rev wall's colours (filmed in silence: a take with music?); VLM-2's effect 51 on the dome.
@@ -330,7 +355,7 @@ overhaul" has them in full):
    (1.3 GB; the game files once each in library\, Game Files\ empty for additions; every kind of program checked
    from it). NEXT: the
    owner's Deck test of that folder; the museum edition (Godot export of src/museum into build\museum\museum.exe +
-   its paths - Cippy, the artwork, the game files in library\ - packed); the release's licences\ (still Gridrunner's notices); github_art.py,
+   its paths - Cippy, the artwork, the game files in library\ - packed); github_art.py,
    more_art.py; then (owner's word) the first push.
 2. A launcher that checks for updates and updates itself.
 3. The owner's art call: the flag / tiles (art\steam\flag_1600x1000.png) - a start to build on.

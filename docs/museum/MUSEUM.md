@@ -672,7 +672,7 @@ floor plan only:
     the roof but trusses (ducts would hang in front of the parade); the upper nave walls are black.
 - THE TEN SCREENS (screen.gd: film always, live only on A at the mark; LIVE_MAX 3 games).
 - THE HOVER BOVVER LAWN: the game's state as a voxel floor, mown in first person (A on it; L3 pauses; X a fresh lawn);
-  the house scene cut out on the east wall; its music a recording (Country Gardens: which ships is the owner's call).
+  the house scene cut out on the east wall; its music our own Country Gardens, a piano on an old record.
 - THE LIGHT: dark walls, low warm spots down the nave (shadowed), a warm cove and soft lamps per aisle, red round
   the wall, the sky and sun over the lawn; each screen lights its bay in its picture's colour. The neon, the sky, the
   parade and the lamps' glasses dim with the room (accent_neon + accent_neon_base, lamp_glass). The floor: concrete,
@@ -743,8 +743,11 @@ floor plan only:
   (1918): free in the US, in copyright where the term is life + 70 (UK / EU) to the end of 2031. The other in
   quarantine\museum-audio: the Folk Dance Band's morris tune, Cecil Sharp's arrangement, HMV B.9298 (1940s;
   archive.org 78_country-gardens_folk-dance-band-cecil-sharp_gbia0511689b) - tune and arrangement free everywhere,
-  the recording free in the UK, not in the US (to the 2040s). WHICH SHIPS: the owner's call, not made yet.
-  Owed in res/credits.txt when the museum is more than a spike: Godot, the recording.
+  the recording free in the UK, not in the US (to the 2040s). NEITHER SHIPS (owner 2026-12-22: one that may be used
+  anywhere, or "our own midi version ... with effects on"): no recording of it is free everywhere, so it is ours -
+  Museum\audio\lawn\country_gardens.ogg, 2:32, tools/museum/sounds.py: the plain morris tune in our own setting (none
+  of Grainger's), a CC0 sampled upright piano, then a 78's narrow band, wow, hiss and crackle. LAWN_MUSIC_DB -17 =
+  as loud as before (the file is 17 dB hotter). The old ones: quarantine\museum-audio\replaced.
   Owner 2026-12-15 (fourth go): the house CUT OUT to the cells its scene draws (screen.gdshader cut_out; no black
   round it), standing on the floor, half as big again (19.5 m wide); the lawn 0.6 m further from the z = 18
   columns (LAWN_AT z 11.4); the four columns round the lawn dressed as VOXEL TREES (main.gd _tree: bark, a crown,
@@ -998,12 +1001,10 @@ floor plan only:
     shadows in it), a little from everything else; the shaft's lamp shows in it. It thins as the Panopticon
     closes. Haze off in the menu: a plain thin fog. --x=nomist. DUST IN THE AIR: 700 slow motes, near the eye only,
     none inside the Panopticon.
-  - THE JUNGLE, FAR OFF: Museum\audio\room2\atardecer_en_yamino.wav - "Atardecer en Yamino" by Yupanasimi (birds
-    and insects at dusk, Yamino, Ucayali, Peru; Wikimedia Commons, CC BY-SA 4.0; source.txt beside it) - its end
-    faded into its start, at -30 dB (room2.gd JUNGLE_DB), fading in through the bend, lower under the Panopticon.
-    Without the file there is no bed. --x=nojungle. NOT HEARD BY ANYONE YET: the recording has louder moments (bird
-    calls about every 5 s; something lower at 19-20 s) - the owner's ear; and CC BY-SA in the release is the owner's
-    call (its credit is owed in res/credits.txt).
+  - THE JUNGLE, FAR OFF: Museum\audio\room2\tambopata.wav - 75 s of "Rainforest atmosphere", Tambopata, Peru (Thijs
+    Geritz, 2018, public domain; tools/museum/sounds.py: its steadiest stretch, rumble cut, as loud as the bed before
+    it) - its end faded into its start, at -30 dB (room2.gd JUNGLE_DB), fading in through the bend, lower under the
+    Panopticon. Without the file there is no bed. --x=nojungle. (Until 2026-12-22: "Atardecer en Yamino", CC BY-SA.)
   - THE OWNER'S EDITS (2026-12-19, after the walk): THE SHAFT soft again ("too crisp ... fade into the floor and
     have fuzzy edges"): the mist was being drawn onto the shaft's cone (a see-through mesh takes the fog) - shaft.gdshader
     is fog_disabled now, and the shaft's lamp gives the mist nothing; PSYCHEDELIA'S WALL AT FULL HEIGHT ("looks a
@@ -1282,8 +1283,8 @@ floor plan only:
   - THE STAIRWELLS: inside, a dark rail with a line of light on each wall, a shadowed lamp per stretch (warm at the
     house, violet at the top; purple to the tunnel's green going down - room5.gd), a nosing on every step; on the
     plain a kerb over the walls' tops, posts and a rail of light round three sides, a threshold at the open end.
-  - THE TELEVISION: Museum\models\crt_tv.glb (the owner's download: "CRT TV" by Timothy Ahene, Sketchfab - its
-    licence is Sketchfab's Standard one by its file, NOT Creative Commons: to settle before the museum ships), the
+  - THE TELEVISION: Museum\models\crt_tv.glb - our own model since 2026-12-22 (tools/museum/crt_tv.py, Blender: a 1990s
+    black 4:3 set, no maker's name; 0.3 MB, no textures; the one before it, Sketchfab Standard, could not ship), the
     picture on its own glass (crt_screen.gdshader); a black cloth over the table (zone_tv_cloth.glb: the command
     is in room4.gd _build_tv). THE CARTRIDGES: Jaguar cartridges built in code (_cart), labels from
     `python -I tools/museum/cart_labels.py` -> Museum\art\carts (Defender 2000's cut from the owner's photo;

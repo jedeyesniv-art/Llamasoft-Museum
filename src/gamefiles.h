@@ -14,9 +14,14 @@
 
 namespace gamefiles {
 
-// Where the programs look: library\ in the launcher's folder, or the repo's root when base is its build\ folder.
+// Where everything but the launcher is: its folder's Collection\ in a play folder (collection.h kInside; ends in a
+// slash), else the launcher's own folder (a build). Saves left in the old places are moved inside.
+std::filesystem::path Inside(const std::filesystem::path& exe_dir);
+// A play folder's top (the launcher, Game Files\), or the repo's root (a build).
+std::filesystem::path Top(const std::filesystem::path& base);
+// Where the programs look: library\ in the programs' folder, or the repo's root when base is its build\ folder.
 std::filesystem::path LibraryRoot(const std::filesystem::path& base);
-// The folder looked through: the setting game_files, else "Game Files" in the library's root.
+// The folder looked through: the setting game_files, else "Game Files" beside the launcher (a build: in the repo's root).
 std::filesystem::path Folder(const std::filesystem::path& base);
 
 struct Report {

@@ -18,6 +18,7 @@ Edition: --edition=collection adds "THE COLLECTION" under the name (the Collecti
 name (the Collection + the museum).
 """
 import os
+import shutil
 import sys
 
 from PIL import Image
@@ -246,9 +247,20 @@ def main():
         for c, ch in enumerate(line):
             if ch == 'X':
                 plain.putpixel((4 + c, 5 + r), INK + (255,))
-    sizes = [(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)]
+    def at(s):   # (every size drawn for itself: Pillow fills a missing one with the nearest, 32 for 48 .. 128)
+        if s == 256: return icon.convert('RGBA').resize((256, 256), Image.LANCZOS) if icon.size != (256, 256) else icon.convert('RGBA')
+        if s % 32: return plain.resize((768, 768), Image.NEAREST).resize((s, s), Image.BOX)
+        k = s // 32
+        im = plain.resize((s, s), Image.NEAREST)
+        for y in range(s if k > 2 else 0):
+            if y % k >= k - max(1, int(k * 0.4)):   # (each cell's scanline)
+                for x in range(s): im.putpixel((x, y), tuple(int(v * 0.7) for v in im.getpixel((x, y))[:3]) + (255,))
+        return im
+    sizes = [16, 24, 32, 48, 64, 128, 256]
     ico_path = os.path.join(ROOT, 'res', 'collection.ico')
-    icon.save(ico_path, sizes=sizes, append_images=[plain.resize((s, s), Image.NEAREST) for s, _ in sizes[:3]])
+    drawn = [at(s) for s in sizes]
+    drawn[-1].save(ico_path, sizes=[(s, s) for s in sizes], append_images=drawn[:-1], bitmap_format='bmp')
+    shutil.copyfile(ico_path, os.path.join(ROOT, 'src', 'museum', 'museum.ico'))   # (the museum's program: export_presets.cfg)
     print('made capsule, flag, wide, hero, logo, icon ->', out)
     print('made', ico_path)
 

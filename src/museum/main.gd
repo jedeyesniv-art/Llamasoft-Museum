@@ -1858,8 +1858,8 @@ func _house_pose() -> Array:
 
 
 # The lawn's music: the game's tune ("Country Gardens", round and round on the SID's voices 1 and 2) gives way to a
-# recording of it played over the lawn (owner 2026-12-15) - Museum\country-gardens.mp3, when it is there (not in
-# git; docs/museum/MUSEUM.md says which recording). The game's effects (voice 3) stay.
+# recording of it played over the lawn (owner 2026-12-15) - Museum\audio\lawn\country_gardens.ogg, when it is there
+# (not in git; ours since 2026-12-22, a piano on an old record: tools/museum/sounds.py). The game's effects (voice 3) stay.
 # (a low afternoon sun from over the west wall, 35 degrees off the vertical: its shafts cross the hall on a slant
 # from the upper left as one comes in, the hedges' and the trees' shadows lie long towards the house)
 const SUN_AIM := Vector3(0.5, 0.0, 11.4)
@@ -1867,11 +1867,11 @@ const SUN_AT := SUN_AIM + Vector3(-0.665, 1.0, 0.21) * (HALL_H + 30.0)
 const SUN_ANGLE := 13.0
 const SUN_ENERGY := 3.3
 const SUN_SHAFTS := 0.18           # how strongly its shafts stand in the haze
-const LAWN_MUSIC_DB := -0.7         # (-3 dB, then 30% louder: owner 2026-12-18)
+const LAWN_MUSIC_DB := -17.0        # (as loud as the recording before it, which was -0.7 here: owner 2026-12-18)
 func _build_lawn_music() -> void:
-	var file := Paths.at("Museum/country-gardens.mp3")
+	var file := Paths.at("Museum/audio/lawn/country_gardens.ogg")
 	if not FileAccess.file_exists(file): return
-	var stream := AudioStreamMP3.load_from_file(file)
+	var stream := AudioStreamOggVorbis.load_from_file(file)
 	if stream == null: return
 	stream.loop = true
 	lawn_music = AudioStreamPlayer3D.new()

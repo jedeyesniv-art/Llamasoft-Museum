@@ -20,7 +20,8 @@
 #   src/X                   <repo>\src\X                                "" (not there)
 #   anything else           <repo>\X  (a game file: Atari\, Tempest\)   <Collection>\library\X  (the game files)
 #
-# <Collection> = the folder of the launcher (LlamasoftMuseum.exe): the museum's program is in its museum\ folder.
+# <Collection> = the folder of the programs (a play folder's Collection\, its launcher one up): the museum's program is
+# in its museum\ folder.
 extends RefCounted
 
 static var _repo := ""
@@ -43,7 +44,12 @@ static func _init_paths() -> void:
 		_museum = _repo
 
 
-# The Collection's folder: its launcher, its programs (build\ in the source tree).
+# The play folder's top: the launcher and Game Files\ (one up from the programs; the source tree: its top).
+static func top() -> String:
+	return launcher().get_base_dir() if exported() else repo()
+
+
+# The Collection's folder: its programs (build\ in the source tree).
 static func collection() -> String:
 	_init_paths()
 	return _collection
@@ -64,8 +70,8 @@ static func repo() -> String:
 # The launcher's program.
 static func launcher() -> String:
 	var c := collection()
-	for name in ["LlamasoftMuseum.exe", "llamasoft.exe"]:
-		if FileAccess.file_exists(c.path_join(name)): return c.path_join(name)
+	for exe in [c.get_base_dir().path_join("LlamasoftMuseum.exe"), c.path_join("LlamasoftMuseum.exe"), c.path_join("llamasoft.exe")]:
+		if FileAccess.file_exists(exe): return exe
 	return c.path_join("llamasoft.exe")
 
 

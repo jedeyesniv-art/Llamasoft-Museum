@@ -2014,7 +2014,7 @@ everything comes from")
 - The launcher: Back > Credits (lview::DrawCredits: a panel in the launcher's look, wrapped pixfont text; the sticks,
   d-pad, arrows, wheel, PgUp / PgDn / Home / End scroll; B / A / Back / Start / Esc close). --credits[=N]: open at
   start, N pixels down (tests). Smoke run: launcher/credits-top and -end.
-- For packaging: the licences folder is still the Gridrunner Collection's (THIRD-PARTY-NOTICES.txt names grios and
+- For packaging (DONE 2026-12-22: tools/licences.py): the licences folder was still the Gridrunner Collection's (THIRD-PARTY-NOTICES.txt names grios and
   only its parts): every part's licence text and source must be gathered there. Nuance (NUON, Tempest 3000) has its
   own licence: no redistribution for profit, only the unmodified official package - to be checked against what the
   release ships.
@@ -2424,8 +2424,19 @@ everything comes from")
   a dark orange field (170, 70, 20), each cell row with a scanline (its lower 40% at 70%) - the owner's brief: minimalist,
   in the spirit of 3D Labyrinth's Llamasoft flag. Steam tiles, flag_1600x1000.png, res/collection.ico. --edition=
   collection adds THE COLLECTION.
-- Open: the release's licences\ (THIRD-PARTY-NOTICES.txt is still the Gridrunner Collection's: Fuse, Virtual Jaguar,
-  Vita3K, Godot, the folds' parts to add); github_art.py / more_art.py still Gridrunner's; the museum's export (its
+- THE LAYOUT (owner 2026-12-22: "clean up the play folder and structure it as best you can"): the top holds
+  LlamasoftMuseum.exe, README.txt and Game Files\; everything else is in Collection\ (src/collection.h kInside), laid
+  out as build\ is, so no program but the launcher knows. The launcher alone looks inside (gamefiles::Inside: base =
+  Collection\ when its gamefiles.tsv is there); gamefiles::Top = the launcher's folder, for Game Files\; the museum:
+  paths.gd top() / launcher(). Kept over making the exe a stub: Steam entries keep their path, no second process. SAVES
+  FROM THE OLD LAYOUT: the packaging script moves every userdata\ inside; the launcher does the same at its start
+  (never over one that is there) - the Deck's, should it start before Syncthing is done. Left out of museum\files now:
+  film\ (1.9 GB of raw frames), models\src and the models as downloaded beside their museum\ copies.
+- THE LICENCES (2026-12-22): tools/licences.py makes the folder: a table of every part (PARTS), each text from the
+  part's own copy (or licences\texts here), touchHLE's from the program (--copyright: as built it is GPL 3, its source
+  MPL 2), the museum's models from licences\models.tsv (author + link, read out of the files themselves). Nuance is NOT
+  shipped (t3k.exe is native; no NUON DLL): its odd licence doesn't touch us. MRVR is CC BY-NC-ND 3.0.
+- Open: SOURCE_URL in tools/licences.py (the public repository); github_art.py / more_art.py still Gridrunner's; the museum's export (its
   repo paths - Cippy, the artwork - packed).
 
 ## The launcher's overhaul (owner 2026-12-19; PLAN.md has the summary)

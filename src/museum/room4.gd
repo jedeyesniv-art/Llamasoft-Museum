@@ -77,7 +77,7 @@ const VLM2_GAIN := 2.0              # VLM-2's picture on the dome: this bright
 const T3K_ZONE := 16.0
 const STAIR_ZONE := 12.0
 const T2K_ZONE := 14.0
-const TV_SCALE := 1.096             # the CRT model (Museum\models\crt_tv.glb: its glass 0.447 m across) as a 24" set
+const TV_SCALE := 1.096             # the CRT model (Museum\models\crt_tv.glb: its picture 0.412 m across) as a 24" set
 const CART_SCALE := 1.3             # the cartridges on the round table: a little over life size (their labels read from where one stands)
 const RAIL := 0.95                  # the stairwells' rails: this high
 # THE ROOM'S LOOK (the panel: zone_panel.gd): what the visitor can set, as the museum has it. vlm_effect: bank * 9 +
@@ -658,8 +658,8 @@ func _build_logo() -> void:
 
 
 # The 24" black CRT on its table, the Jaguar beside it; its glass shows the Original picture's 4:3 middle.
-# THE OVERHAUL (owner 2026-12-18): the set is a model (Museum\\models\\crt_tv.glb: "CRT TV" by Timothy Ahene, Sketchfab's
-# Standard licence - the owner's download; the picture on its own curved glass, crt_screen.gdshader), a black cloth
+# THE OVERHAUL (owner 2026-12-18): the set is a model (Museum\\models\\crt_tv.glb: ours since 2026-12-22, made by
+# tools/museum/crt_tv.py in Blender; the picture on its own curved glass, crt_screen.gdshader), a black cloth
 # hangs over the table (zone_tv_cloth.glb: tools/museum/cloth.py OUT --sheet 2.5 3.0 --at -1.25 1.5 --boxes
 # "-0.35,-0.6,0,0.35,0.6,1.15" --floor 0 --drop 0.03 --cells 0.03 --frames 140 --bend 0.3 --stiff 8 --mass 0.25), and
 # the two cartridges on the round table are Jaguar cartridges with their labels (_cart).

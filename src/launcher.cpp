@@ -302,7 +302,7 @@ fs::path HelperDir(const SteamHelper& h, const fs::path& base) {
   std::error_code ec;
   if (!*h.collection) return fs::exists(base / h.folder / h.dlls[0], ec) ? base / h.folder : fs::path();
   const fs::path dirs[] = {base / "collections" / h.collection / h.folder,
-                           base.parent_path().parent_path() / h.collection / h.folder,   // (base ends in a slash)
+                           gamefiles::Top(base).parent_path() / h.collection / h.folder,
                            base.root_path() / "JohnGames" / h.collection / h.folder};
   for (const fs::path& d : dirs)
     if (fs::exists(d / h.dlls[0], ec)) return d;
@@ -505,7 +505,7 @@ void SeedCollectionSettings(const fs::path& base) {
   const From froms[] = {{"GridrunnerCollection", {"grrev_", "gr2018_"}}, {"TempestCollection", {"sg_flavour"}}};
   std::error_code ec;
   for (const From& f : froms) {
-    const fs::path dirs[] = {base / "collections" / f.collection, base.parent_path().parent_path() / f.collection,
+    const fs::path dirs[] = {base / "collections" / f.collection, gamefiles::Top(base).parent_path() / f.collection,
                              base.root_path() / "JohnGames" / f.collection};
     for (const fs::path& d : dirs) {
       const fs::path file = d / "userdata" / "launcher_settings.txt";
@@ -1391,7 +1391,7 @@ int main(int argc, char** argv) {
     std::fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
     return 1;
   }
-  const fs::path base(SDL_GetBasePath());
+  const fs::path base = gamefiles::Inside(fs::path(SDL_GetBasePath()));   // (a play folder: its Collection\)
   // (--userdata=DIR, tests: the launcher's own settings and logs there - the games it starts keep theirs)
   const fs::path udir = userdata_arg.empty() ? base / "userdata" : fs::path(userdata_arg);
   fs::create_directories(udir);

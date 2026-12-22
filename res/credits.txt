@@ -100,12 +100,14 @@ Each machine here runs either the game's own code on our own small machine (the 
 - Peter Sovietov's ayumi: the YM2149's volume levels.
 - Virtual Jaguar (GPL 3): Defender 2000 and Tempest 2000 on the Jaguar.
 - Vita3K (GPL 2): TxK on the PlayStation Vita.
-- Nuance (NuanceResurrection): the NUON, under its own licence.
+- Nuance (NuanceResurrection) by Mike Perry and its contributors: the NUON emulator our native Tempest 3000 and VLM-2
+  were checked against. None of it is included.
 - touchHLE by hikari_no_yume and its contributors (MPL 2.0), with dynarmic: the iPhone and iPad games.
 - miniaudio, miniz, zlib, libsndfile (LGPL 2.1), stb_vorbis, stb_image and stb_truetype, Project Nayuki's QR Code
   generator, the ReXGlue SDK, the libretro API.
 - Inter, the typeface, by Rasmus Andersson and its contributors (SIL Open Font License 1.1).
 - Valve's OpenVR header (BSD 3-clause): the museum as the headset of a VR game.
+- The Tempest Zone's television, its tablecloth and the dust sheets in the arcade: our own models.
 - The museum's Atari 1040 STe: our low-poly model, shaped and coloured from comPVter's 3D scan "Atari 1040 STe"
   (sketchfab.com/comPVter), Creative Commons Attribution 4.0.
 - The museum's other machines, 3D models from Sketchfab under Creative Commons Attribution 4.0, set down and scaled
@@ -129,11 +131,11 @@ Each machine here runs either the game's own code on our own small machine (the 
   1985, pp. 38-39 and 42-44; the listing's data by Kevin Bergin), from scans of the magazine.
 - The museum is built with Godot Engine (godotengine.org), by Juan Linietsky, Ariel Manzur and the Godot contributors
   (MIT licence).
-- The music over the museum's lawn: "Country Gardens", Percy Grainger's setting, played by Alta Hill (piano), Edison
-  51169, recorded 9 September 1922 - from the Internet Archive (archive.org, edison-51169_01_8585).
-- The jungle far off in the museum's second room: "Atardecer en Yamino" by Yupanasimi - birds and insects at dusk in
-  Yamino, Ucayali, Peru (commons.wikimedia.org/wiki/File:Atardecer_en_Yamino.wav), Creative Commons
-  Attribution-ShareAlike 4.0; its end faded into its start.
+- The music over the museum's lawn: "Country Gardens", the traditional morris tune, in our own setting - played on the
+  upright piano of VSCO 2 Community Edition (Versilian Studios; sampled by Simon Dalzell of Ivy Audio; CC0) and put on
+  an old record.
+- The jungle far off in the museum's second room: "Rainforest atmosphere", the Tambopata National
+  Reserve, Peru, recorded by Thijs Geritz, 2018 (radio aporee; archive.org, aporee_40905_46690), public domain.
 - The music of the museum's void: TxK's menu theme (TAM), by Jamie Hamshere (Junosix), from the TxK PC beta.
 - The full licence texts, and where to find each part's source, are in the licences folder.
 

@@ -7,8 +7,8 @@ uniform sampler2D picture : source_color, filter_linear, repeat_disable;
 uniform float gain = 1.25;
 uniform float u0 = 0.0;
 uniform float u1 = 1.0;
-uniform float v0 = 0.122;
-uniform float v1 = 0.878;
+uniform float v0 = 0.0;
+uniform float v1 = 1.0;
 
 void fragment() {
 	vec2 at = vec2(mix(u0, u1, UV.x), 1.0 - (UV.y - v0) / (v1 - v0));

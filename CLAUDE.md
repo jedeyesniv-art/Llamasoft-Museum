@@ -12,8 +12,8 @@ Labyrinth's Llamasoft flag).
 ## The two arms (owner 2026-12-20: THE COLLECTION IS PRIMARY and runs alone; the museum is secondary, attached to the
 games and files the Collection has - it would have zero games without it. A release: fill "Game Files", play.)
 1. THE COLLECTION - nearly finished; final polish. Open: packaging (tools/package_collection.ps1 -Edition collection |
-   museum: one play folder, C:\JohnGames\LlamasoftMuseumCollection - the museum edition adds the museum in its
-   museum\ (tools/museum/export.ps1 first); the release's notices to do), a launcher that
+   museum: one play folder, C:\JohnGames\LlamasoftMuseumCollection: the exe, README, Game Files\, Collection\ = all the
+   rest - the museum edition adds Collection\museum (tools/museum/export.ps1 first)), a launcher that
    checks for updates and updates itself. Pad feel: good unless the owner says otherwise. Later: high
    scores for all / most games, Deck testing, porting (Linux, then Android; PLAN.md "Later"). Not doing: save
    import from the older collections, a flash warning (yet).
@@ -35,7 +35,8 @@ games and files the Collection has - it would have zero games without it. A rele
 - New code: use the shared kit (below), no new copies of it; keep it portable (no new windows.h outside Windows-only
   helpers; shaders written to cross-compile later).
 - Keep PLAN.md short: status and what's next. Detail goes to NOTES.md (the collection) or docs/museum/MUSEUM.md.
-- A new source, person or third-party part goes into res/credits.txt (the launcher's Back > Credits).
+- A new source, person or third-party part goes into res/credits.txt (the launcher's Back > Credits); a shipped part
+  into tools/licences.py's PARTS too, a downloaded model into licences/models.tsv.
 - Keep sessions separate: work on another collection happens in its own project, not from here.
 
 ## The owner's lasting preferences

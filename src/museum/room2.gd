@@ -410,8 +410,8 @@ func _build_air_dust() -> void:
 
 
 # THE JUNGLE, FAR OFF (owner 2026-12-19: "a subtle jungle ambience as a sound bed ... very low in the mix"): a
-# recording of dusk in the Peruvian jungle - Museum\audio\room2\atardecer_en_yamino.wav ("Atardecer en Yamino",
-# Yupanasimi, Wikimedia Commons, CC BY-SA 4.0: source.txt beside it) - its end faded into its start, round and round,
+# recording of the Peruvian rainforest - Museum\audio\room2\tambopata.wav (Thijs Geritz, Tambopata, public domain:
+# source.txt beside it; tools/museum/sounds.py) - its end faded into its start, round and round,
 # very quietly. Without the file: no bed.
 const JUNGLE_DB := -30.0
 var jungle: AudioStreamPlayer
@@ -419,7 +419,7 @@ var jungle_k := 0.0
 var air_dust: CPUParticles3D
 
 func _build_jungle() -> void:
-	var file := _museum_file("audio/room2/atardecer_en_yamino.wav")
+	var file := _museum_file("audio/room2/tambopata.wav")
 	if not FileAccess.file_exists(file): return
 	var w := AudioStreamWAV.load_from_file(file)
 	if w == null or w.format != AudioStreamWAV.FORMAT_16_BITS: return

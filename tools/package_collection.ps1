@@ -7,8 +7,12 @@
 # publish it. -Release makes the PUBLIC package instead (dist\release\<name>\ + a dated zip): only the "ship" game
 # files (res/gamefiles.tsv), no userdata; it refuses to finish if anything else got in.
 #
-# The layout is build\'s (the launcher finds every program by its path beside itself):
+# THE LAYOUT (owner 2026-12-22: the exe, Game Files, README and one folder for everything else):
 #   LlamasoftMuseum.exe        the launcher (build\llamasoft.exe)
+#   README.txt                 how to start, Steam Deck steps
+#   Game Files\                for files added later (the launcher sorts them into library\ at each start): never emptied
+#   Collection\                everything else (src/collection.h kInside; gamefiles.cpp Inside), laid out as build\ is -
+#                              every program finds the others by its place among them. In it:
 #   retro8.exe                 the 8-bit games (emulated + native); cores\ system\ roms\ its cores, their files, ROMs
 #   llamatron.exe d2k.exe      Llamasoft on the Atari (ST / STE / TT / Falcon; Defender 2000) + d2k_art\
 #   sgr.exe                    Super Gridrunner (ST + Amiga)
@@ -35,10 +39,11 @@
 #                              their own): library\Vic\, C64\, Atari\, Tempest\, Lightsynth\, Minotaur\ ... (the table's
 #                              paths). Hard links to the repo's (no second copy on this disk; a copy to the Deck copies
 #                              each once).
-#   Game Files\                empty: for files added later (the launcher sorts them into library\ at each start)
+#   licences\                  the notices and licence texts (licences\ here; tools\licences.py)
 #   userdata\ ...              the play folder's own saves and settings: kept from the last run, never overwritten
 #                              (each program writes its defaults on first start; the launcher starts fullscreen)
-#   README.txt                 Steam Deck steps
+# A play folder of the old layout (all of it beside the launcher) is carried over: its saves move inside, what the
+# script made at its top goes.
 #
 # Usage: powershell -ExecutionPolicy Bypass -File tools\package_collection.ps1 [-Edition collection|museum]
 #          [-SkipBuild] [-Dest <folder>] [-Release]
@@ -50,6 +55,7 @@ $repo = Split-Path -Parent $PSScriptRoot
 $build = Join-Path $repo "build"
 $folderName = "LlamasoftMuseumCollection"
 $dist = if ($Release) { Join-Path $repo "dist\release\$folderName" } elseif ($Dest) { $Dest } else { "C:\JohnGames\$folderName" }
+$inside = Join-Path $dist "Collection"   # (src/collection.h kInside)
 
 if (-not $SkipBuild) {
     $log = Join-Path $build "package_build.log"
@@ -78,7 +84,7 @@ foreach ($f in $needed) {
 # nothing here runs (PUAE: the Amiga is sgr.exe's own).
 $dropDirs = @("userdata", "logs", "Game", "game", "CMakeFiles")
 $dropDirPaths = @("tempest\system", "tempest\build_txkpc", "lightsynth\Neon\game")
-$dropFiles = @("*.pdb", "*.obj", "*.lib", "*.exp", "*.res", "*.ilk", "*.log", "*_test.exe", "*.bak", "puae_libretro.dll",
+$dropFiles = @("*.pdb", "*.obj", "*.lib", "*.exp", "*.res", "*.ilk", "*.log", "*_test.exe", "*.bak", "puae_libretro.dll", "touchHLE_log.txt",
                "d3d9.exe")
 
 function Copy-Filtered([string]$from, [string]$to, [string]$rel) {
@@ -110,7 +116,9 @@ if (-not $Release -and (Test-Path $dist) -and -not (Test-Path $kept)) {
     $toKeep += @($library | ForEach-Object { Get-Item -LiteralPath (Join-Path $dist $_) -ErrorAction SilentlyContinue })
     foreach ($d in $toKeep) {
         $rel = $d.FullName.Substring($distFull.Length + 1)
+        if (-not $rel.StartsWith("Collection\")) { $rel = "Collection\$rel" }   # (the old layout's: inside now)
         $dst = Join-Path $kept $rel
+        if (Test-Path -LiteralPath $dst) { Write-Error "saves in both the old and the new place: $($d.FullName) - sort out by hand ($kept)" }
         New-Item -ItemType Directory -Force (Split-Path $dst) | Out-Null
         Move-Item -LiteralPath $d.FullName $dst
     }
@@ -121,23 +129,24 @@ $made = @("LlamasoftMuseum.exe", "README.txt", "art", "sounds", "steam_art", "li
          $folders + @("museum", "vrexhibit", "musicbox.exe", "starter.exe")   # (the museum's parts too: a Collection-only refresh takes them out)
 $made = $made | Select-Object -Unique
 foreach ($m in $made) {
-    $p = Join-Path $dist $m
-    if (Test-Path -LiteralPath $p) { Remove-Item -Recurse -Force -LiteralPath $p }
+    foreach ($p in @((Join-Path $dist $m), (Join-Path $inside $m))) {   # (at the top: the old layout's)
+        if (Test-Path -LiteralPath $p) { Remove-Item -Recurse -Force -LiteralPath $p }
+    }
 }
-New-Item -ItemType Directory -Force $dist | Out-Null
+New-Item -ItemType Directory -Force $inside | Out-Null
 
 # Programs and their folders.
 Copy-Item (Join-Path $build "llamasoft.exe") (Join-Path $dist "LlamasoftMuseum.exe")
-foreach ($f in $topFiles) { Copy-Item (Join-Path $build $f) $dist }
-foreach ($d in $folders) { Copy-Filtered (Join-Path $build $d) (Join-Path $dist $d) $d }
+foreach ($f in $topFiles) { Copy-Item (Join-Path $build $f) $inside }
+foreach ($d in $folders) { Copy-Filtered (Join-Path $build $d) (Join-Path $inside $d) $d }
 
 # The launcher's art: covers and mosaic icons (art\panels: tools\make_covers.py, mosaic_icons.py, more_art.py).
-Copy-Filtered (Join-Path $repo "art\panels") (Join-Path $dist "art") ""
+Copy-Filtered (Join-Path $repo "art\panels") (Join-Path $inside "art") ""
 # The games' text for the info panel: docs\games less each file's "To check" and "Sources" (tools\games_text.py).
-& python -I (Join-Path $repo "tools\games_text.py") ship (Join-Path $dist "games") | Out-Null
+& python -I (Join-Path $repo "tools\games_text.py") ship (Join-Path $inside "games") | Out-Null
 if ($LASTEXITCODE -ne 0) { Write-Error "tools\games_text.py ship failed" }
 # Steam library art for the launcher's "Add to Steam" (tools\steam_art.py, made for this edition).
-$steamArt = Join-Path $dist "steam_art"
+$steamArt = Join-Path $inside "steam_art"
 & python -I (Join-Path $repo "tools\steam_art.py") $steamArt "--edition=$Edition" | Out-Null
 if ($LASTEXITCODE -ne 0) { Write-Error "tools\steam_art.py failed" }
 Remove-Item (Join-Path $steamArt "flag_1600x1000.png")
@@ -145,13 +154,13 @@ Remove-Item (Join-Path $steamArt "flag_1600x1000.png")
 $sounds = Join-Path $repo "art\sounds"
 if (-not (Test-Path (Join-Path $sounds "move.wav"))) { & python -I (Join-Path $repo "tools\launcher_sounds.py") | Out-Null }
 if (Test-Path (Join-Path $sounds "move.wav")) {
-    Copy-Filtered $sounds (Join-Path $dist "sounds") ""
+    Copy-Filtered $sounds (Join-Path $inside "sounds") ""
 } else {
     Write-Warning "no art\sounds (run tools\launcher_sounds.py with the Gridrunner IPA): the launcher is silent"
 }
 
 # The game files: every file of the table (the release: only "ship" ones), each once, in library\.
-$gf = Join-Path $dist "library"
+$gf = Join-Path $inside "library"
 $rows = Get-Content (Join-Path $repo "res\gamefiles.tsv") | Where-Object { $_ -and -not $_.StartsWith("#") } |
     ForEach-Object { $k, $s, $c, $p = $_ -split "`t"; [pscustomobject]@{ Kind = $k; Path = $p } }
 $missing = @(); $linked = 0
@@ -174,13 +183,17 @@ if ($missing) {
 # music: not ours to give away - the museum makes its copies on the player's PC, src\museum\tempest_music.gd); and
 # the res\ files it reads.
 if ($Edition -eq "museum") {
-    $mfiles = Join-Path $dist "museum\files"
-    $mskip = @("vr", "shots", "audio\t2k", "audio\t3k")
+    $mfiles = Join-Path $inside "museum\files"
+    # (and what only makes the museum's files: the films' raw frames, the models as downloaded - the museum loads
+    # their museum\ copies -, pictures taken out of models)
+    $mskip = @("vr", "shots", "audio\t2k", "audio\t3k", "film", "models\src")
+    $mraw = '^models\\(arcade|sg|pocketpc)\\[^\\]+$|^models\\(atari_1040_ste_|ps_vita_Image)[^\\]*\.(png|txt)$'
     $msrc = Join-Path $repo "Museum"
     $mcount = 0
     foreach ($f in Get-ChildItem -LiteralPath $msrc -Recurse -File) {
         $rel = $f.FullName.Substring($msrc.Length + 1)
         if ($mskip | Where-Object { $rel -eq $_ -or $rel.StartsWith("$_\") }) { continue }
+        if ($rel -match $mraw) { continue }
         if ($f.Name -like "*.kept" -or $f.Extension -eq ".log") { continue }   # (a recording's log: not the museum's)
         $dst = Join-Path $mfiles $rel
         New-Item -ItemType Directory -Force (Split-Path $dst) | Out-Null
@@ -210,7 +223,7 @@ if (Test-Path $vswhere) {
 }
 if ($crt) {
     foreach ($d in @("touchhle", "tempest", "lightsynth\Neon")) {
-        $to = Join-Path $dist $d
+        $to = Join-Path $inside $d
         if (-not (Test-Path $to)) { continue }
         foreach ($n in @("vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll", "msvcp140_1.dll", "msvcp140_2.dll",
                          "msvcp140_atomic_wait.dll", "concrt140.dll")) {
@@ -235,23 +248,23 @@ if (Test-Path $kept) {
     Write-Host "kept: the play folder's own userdata (and everything the script doesn't make)"
 }
 
-# Licences and where the source is. (NOT YET RIGHT FOR A RELEASE: licences\THIRD-PARTY-NOTICES.txt is still the
-# Gridrunner Collection's - the folds' parts, Fuse, Virtual Jaguar, Vita3K, Godot, ... to add.)
-$lic = Join-Path $dist "licences"
-New-Item -ItemType Directory -Force $lic | Out-Null
-Copy-Item (Join-Path $repo "LICENSE") (Join-Path $lic "The Llamasoft Museum - LICENSE.txt")
-Copy-Item (Join-Path $repo "licences\*.txt") $lic
-$tp = Join-Path $repo "third_party"
-foreach ($t in @(@("reSID - COPYING.txt", "resid\COPYING"), @("VICE - COPYING.txt", "vice-libretro\COPYING"),
-                 @("Atari800 - COPYING.txt", "atari800\atari800\COPYING"), @("SDL 3 - LICENSE.txt", "SDL\LICENSE.txt"),
-                 @("touchHLE - LICENSE (MPL-2.0).txt", "touchhle\LICENSE"))) {
-    $from = Join-Path $tp $t[1]
-    if (Test-Path $from) { Copy-Item $from (Join-Path $lic $t[0]) } else { Write-Warning "third_party\$($t[1]) missing" }
+# Licences and where the source is (tools\licences.py: licences\ here + each part's own licence file).
+& python -I (Join-Path $repo "tools\licences.py") (Join-Path $inside "licences") "--edition=$Edition" $(if ($Release) { "--release" })
+if ($LASTEXITCODE -ne 0) { Write-Error "tools\licences.py failed" }
+
+# Game Files\: made with its note (the launcher would, at its first start); what is in it stays.
+$gameFiles = Join-Path $dist "Game Files"
+New-Item -ItemType Directory -Force $gameFiles | Out-Null
+if (-not (Test-Path (Join-Path $gameFiles "README.txt"))) {
+@"
+Put your game files in here - any names, any folders inside - and start the collection again
+(or choose "Look through the game files folder now" in its settings: Back > Game files).
+Each file is known by its contents and put where its game looks for it.
+"@ | Set-Content -Encoding ascii (Join-Path $gameFiles "README.txt")
 }
-if ($Release) { Write-Warning "licences\: the third-party notices are still the Gridrunner Collection's - fix before publishing" }
 
 $museumLine = if ($Edition -eq "museum") { "`r`nTHE MUSEUM: Back > Walk the museum - the games in a 3D hall (its games share the Collection's saves).`r`n" } else { "" }
-$privateLine = if ($Release) { "Licences and where the source is: licences\. The games are (c) Jeff Minter / Llamasoft." } else {
+$privateLine = if ($Release) { "Credits: Back > Credits in the launcher. Licences and where the source is: Collection\licences\.`r`nThe games are (c) Jeff Minter / Llamasoft." } else {
     "This folder is a private copy (it holds every game file and your saves): do not share it." }
 @"
 THE LLAMASOFT MUSEUM$(if ($Edition -eq "collection") { " - THE COLLECTION" })
@@ -260,8 +273,9 @@ An unofficial archive of Llamasoft's games, made with love. Run LlamasoftMuseum.
 LEFT / RIGHT picks a game, X its version, A starts it; LT / RT the view, Start filter and sort, Back the menu.
 Every game comes back to the launcher when you quit; Back in a game opens its menu (settings, save states, quit).
 $museumLine
-The game files are in library\. To add more, drop them in "Game Files" (any layout: the launcher knows each file
-by its contents and sorts it into library\ at every start). Settings and saves live in the userdata folders (made on first start).
+YOUR OWN GAME FILES: drop them in the "Game Files" folder - any names, any folders inside. The launcher knows each
+file by its contents and puts it where its game looks for it, at every start.
+Everything else - the programs, the games, your settings and saves - is in the Collection folder.
 $privateLine
 
 STEAM DECK (desktop mode, then play in game mode):
