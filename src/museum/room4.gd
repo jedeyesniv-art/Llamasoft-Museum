@@ -1,6 +1,5 @@
 extends Node3D
 const Paths := preload("res://paths.gd")
-const MuseumMenu := preload("res://museum_menu.gd")
 const SteamGames := preload("res://steam_games.gd")
 
 const Geom := preload("res://geom.gd")
@@ -222,7 +221,7 @@ func setup(main_: Node, room3_: Node, ud: String, port: int) -> void:
 	# The CRT shows the Jaguar's own attract mode, filmed (t2k_attract); the program runs only while played.
 	t2k.program = "tempest/t2k_native.exe"
 	t2k.program_args = PackedStringArray([Paths.at("Tempest/Tempest 2000 (1994).jag").replace("/", "\\"),
-		"--winsize=" + (WIN_DECK if MuseumMenu.on_deck(main.tries) or main.tries.has("t2ksmall") else WIN)])
+		"--winsize=" + (WIN_DECK if Paths.small_films or main.tries.has("t2ksmall") else WIN)])
 	t2k.want_sub = 1
 	t2k.asleep = true
 	t2k.absent = not main.have.ready("t2k", "jaguar")   # (its cartridge image not brought: the Jaguar plays its other cartridges)

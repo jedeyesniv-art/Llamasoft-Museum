@@ -500,7 +500,7 @@ func _film(c: Cab) -> void:
 		if c.sound != null: c.sound.play(), CONNECT_DEFERRED)   # (from the film's thread: main.gd _film_thread)
 
 
-# A game played fills the view (the Deck alone: a PC has the time to spare).
+# A game played fills the view (the lighter museum alone: a quick PC has the time to spare).
 func filled() -> bool:
 	return Paths.small_films and played != null and played.lit > 0.999 and not main.tries.has("allcabs")
 

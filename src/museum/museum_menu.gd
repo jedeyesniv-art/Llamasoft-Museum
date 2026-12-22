@@ -8,6 +8,7 @@ extends Control
 # Drawn by hand (_draw) with the UI kit (ui.gd): a column down the left, the walk still seen beside it; every item has
 # a line saying what it does. The settings are kept in <userdata>/museum_settings.cfg.
 
+const Paths := preload("res://paths.gd")
 const Ui := preload("res://ui.gd")
 const Exhibit := preload("res://exhibit.gd")
 
@@ -92,7 +93,8 @@ func setup(main_: Node, userdata: String) -> void:
 	visible = false
 	# (the Deck keeps its own: a play folder synced between a PC and a Deck - the owner's, by Syncthing - would else
 	# share one, the Deck's Low settings on the PC and the PC's High on the Deck)
-	cfg_path = userdata.path_join("museum_settings_deck.cfg" if on_deck(main.tries) else "museum_settings.cfg")
+	cfg_path = settings_path(userdata, main.tries)
+	lighter = Paths.small_films   # (as it is, for a file without it or a first start; _load: the file's)
 	_load()
 	apply()
 
@@ -108,6 +110,33 @@ const DECK_FPS := 60
 const DECK_FPS_NOTE := "The Steam Deck is best at 60. Other limits can make games uneven or the wrong speed, and use more battery."
 static func on_deck(tries: Array) -> bool:
 	return OS.get_environment("SteamDeck") == "1" or tries.has("deck")
+
+
+static func settings_path(userdata: String, tries: Array) -> String:
+	return userdata.path_join("museum_settings_deck.cfg" if on_deck(tries) else "museum_settings.cfg")
+
+
+# THE LIGHTER MUSEUM (owner 2026-12-22: the Deck's own fixes offered to any PC, "regardless of Graphics preset"): the
+# small films (paths.gd), Neon every other picture and with fewer layers in the void (room6.gd THE DECK'S CLOUD), the
+# arcade's other cabinets still while one is played, the bedroom's sky and Tempest 2000 in smaller windows. On for the
+# Deck unless turned off there; a slow PC's first start turns it on (first_start.gd). The films and rooms are made
+# with it, so a change counts from the next start (main.gd reads it before them: lighter_saved).
+var lighter := false
+
+
+static func lighter_saved(path: String, tries: Array) -> bool:
+	var c := ConfigFile.new()
+	c.load(path)
+	return c.get_value("graphics", "lighter", on_deck(tries))
+
+
+# A first start's findings (first_start.gd), kept as the settings.
+func first_choice(preset_: int, lighter_: bool) -> void:
+	preset_i = preset_
+	gfx = preset(preset_)
+	lighter = lighter or lighter_
+	_save()
+	apply()
 
 
 func _load() -> void:
@@ -144,6 +173,7 @@ func _load() -> void:
 	prompts_on = cfg.get_value("view", "prompts", prompts_on)
 	play_wait = cfg.get_value("controls", "play_wait", play_wait)
 	zone_vlm = cfg.get_value("graphics", "zone_vlm", zone_vlm)
+	lighter = cfg.get_value("graphics", "lighter", on_deck(main.tries))
 	auto_scale = cfg.get_value("graphics", "auto_scale", not on_deck(main.tries))
 
 
@@ -168,6 +198,7 @@ func _save() -> void:
 	cfg.set_value("view", "prompts", prompts_on)
 	cfg.set_value("controls", "play_wait", play_wait)
 	cfg.set_value("graphics", "zone_vlm", zone_vlm)
+	cfg.set_value("graphics", "lighter", lighter)
 	cfg.set_value("graphics", "auto_scale", auto_scale)
 	DirAccess.make_dir_recursive_absolute(cfg_path.get_base_dir())
 	cfg.save(cfg_path)
@@ -269,6 +300,7 @@ func _items() -> Array:
 			var fsr2: bool = gfx.upscale == 2
 			return [
 				["preset", "Quality", PRESET_NAMES[preset_i], "Low for an old PC; Medium for a Steam Deck; High is how the museum is meant to look; Ultra adds finer bounced light."],
+				["lighter", "Lighter museum", _on(lighter) + ("" if lighter == Paths.small_films else " (next start)"), "Smaller films, a simpler Neon and arcade cabinets that rest while you play: easier on the processor, at any quality. Changes the next time the museum starts."],
 				["gi", "Global illumination", GI_NAMES[gfx.gi], "Light bounces: a lamp warms its wall, a screen lights its room. The biggest change to how real it looks."],
 				["shadows", "Shadows", _on(gfx.shadows), "Lamps throw shadows. Off, light also passes through walls."],
 				["ao", "Ambient occlusion", _on(gfx.ao), "Soft shade where surfaces meet."],
@@ -382,6 +414,7 @@ func _change(id: String, by: int) -> void:
 		"prompts": prompts_on = not prompts_on
 		"play_wait": play_wait = not play_wait
 		"zone_vlm": zone_vlm = not zone_vlm
+		"lighter": lighter = not lighter
 		"auto_scale": auto_scale = not auto_scale
 		"stats": stats_on = not stats_on
 	_save()

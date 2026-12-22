@@ -383,9 +383,6 @@ func _ready() -> void:
 			var p := a.trim_prefix("--pos=").split(",")
 			player_pos = Vector3(float(p[0]), 0, float(p[1]))
 			if p.size() > 2: yaw = deg_to_rad(float(p[2]))
-	# THE SMALL FILMS (paths.gd): before any film is made - after the command line (a Deck has no --x; set inside the
-	# --x= parsing it never was there, 2026-12-21: the hall and the Zone on full films; bigfilms: tests)
-	Paths.small_films = (MuseumMenu.on_deck(tries) or tries.has("smallfilms")) and not tries.has("bigfilms")
 	# THE STARTER (starter.gd): opened now, while the museum is small - every program after this is started by it,
 	# not by a fork of the whole museum (--x=nostarter: as before)
 	SteamWatch.setup(tries, OS.get_environment("SteamGameId"))   # (before a game's id takes its place)
@@ -417,6 +414,14 @@ func _ready() -> void:
 		DirAccess.make_dir_recursive_absolute(ud)
 		if FileAccess.file_exists(was) and not FileAccess.file_exists(ud.path_join("museum_settings.cfg")):
 			DirAccess.copy_absolute(was, ud.path_join("museum_settings.cfg"))
+	# THE LIGHTER MUSEUM (museum_menu.gd LIGHTER; paths.gd THE SMALL FILMS): known before any film or room is made
+	# (tests: smallfilms / bigfilms)
+	var cfg_at := MuseumMenu.settings_path(ud, tries)
+	var first := FirstStart.wanted(tries, cfg_at, hands_off, MuseumMenu.on_deck(tries))
+	Paths.small_films = FirstStart.slow_processor(tries) if first else MuseumMenu.lighter_saved(cfg_at, tries)
+	if tries.has("smallfilms"): Paths.small_films = true
+	if tries.has("bigfilms"): Paths.small_films = false
+	if first: first_start = FirstStart.new(self, cfg_at)
 	# (its intros never skipped: the house scene is an exhibit here)
 	lawn_game = Exhibit.new("hover_bovver_c64_native", LAWN_PORT, ud.path_join("hover_bovver_lawn"), "640x480",
 		PackedStringArray(["--set=skip_intros=off"]))
@@ -481,8 +486,8 @@ func _ready() -> void:
 			OS.get_processor_name(), OS.get_processor_count(), RenderingServer.get_video_adapter_name(),
 			RenderingServer.get_video_adapter_api_version(), vs.x, vs.y, DisplayServer.screen_get_refresh_rate(),
 			str(get_viewport().get_visible_rect().size)],
-		"settings: %s preset, 3D resolution %d%%, upscaling %d, vsync %s, frame limit %d, game picture %s, the Zone's light machine %s" % [
-			MuseumMenu.PRESET_NAMES[menu.preset_i], menu.gfx.scale, menu.gfx.upscale, str(menu.vsync), menu.fps_limit,
+		"settings: %s museum, %s preset, 3D resolution %d%%, upscaling %d, vsync %s, frame limit %d, game picture %s, the Zone's light machine %s" % [
+			"the lighter" if Paths.small_films else "the full", MuseumMenu.PRESET_NAMES[menu.preset_i], menu.gfx.scale, menu.gfx.upscale, str(menu.vsync), menu.fps_limit,
 			"least lag" if menu.play_wait else "smoothest", "on" if menu.zone_vlm else "off"]]))
 	# the way in: unless a test put the visitor somewhere (--x=nointro: never)
 	lab = Labyrinth.new()
@@ -2727,6 +2732,8 @@ func set_effects(level: int) -> void:   # (tests: --x=effectsN - a preset, 0 low
 # THE MENU'S GRAPHICS (museum_menu.gd, the overhaul): each item on its own - gi (0 off, 1 on, 2 high), ao, glow, haze
 # (the volumetric fog), shadows, reflections, aa (0 off, 1 MSAA 2x, 2 MSAA 4x, 3 TAA, 4 FXAA), upscale (0 off, 1 FSR 1,
 # 2 FSR 2 - which is its own anti-aliasing), scale (the 3D picture's size, %).
+const FirstStart := preload("res://first_start.gd")
+var first_start: FirstStart           # a first start, its graphics card not judged yet (first_start.gd)
 var gfx := {}
 var auto_res: RefCounted = preload("res://auto_res.gd").new()   # (the menu's "Automatic resolution")
 
@@ -3650,7 +3657,9 @@ func _museum_rate() -> void:
 func _process(delta: float) -> void:
 	var perf_t0 := Time.get_ticks_usec()
 	_museum_rate()
-	if frame_count > 600: auto_res.step(get_viewport(), _rate_wanted())   # (not while the museum starts: its late frames are loading)
+	if first_start != null:   # (the whole size kept until it has decided)
+		if zone == Zone.HALL and not lab.active() and frame_count > 120 and not menu.is_open and first_start.step(get_viewport(), hall_wake >= 1.0, _rate_wanted()): first_start = null
+	elif frame_count > 600: auto_res.step(get_viewport(), _rate_wanted())   # (not while the museum starts: its late frames are loading)
 	if not RenderingServer.frame_pre_draw.is_connected(_pf_pre_draw):
 		RenderingServer.frame_pre_draw.connect(_pf_pre_draw)
 		RenderingServer.frame_post_draw.connect(_pf_post_draw)

@@ -19,6 +19,15 @@ Warps (the museum's menu, or --x=warpN in tests): 0 the way in .. 24 the arcade 
 ## 1. THE MUSEUM AS A WHOLE: the link, parts, menu, sound, frame rate, saves, models
 
 ### Now
+- THE LIGHTER MUSEUM (2026-12-22, owner: the Deck's fixes for any PC, "regardless of Graphics preset"; Options >
+  Graphics, museum_menu.gd LIGHTER): the small films, Neon every other picture with fewer layers, the arcade's other
+  cabinets still while one is played, the bedroom's sky and Tempest 2000 in smaller windows - all by
+  Paths.small_films, read from the settings before any film is made, so a change counts from the next start. On for
+  the Deck unless turned off there. The Tempest Zone's films here: 2.4 -> 0.6 ms a frame.
+- A FIRST START (2026-12-22, first_start.gd; not the Deck): the processor timed before anything is made (twice as slow
+  as the owner's, or 4 threads: the lighter museum at once); the card in the hall: High if it holds 60 a second there,
+  else Medium or Low. Once; a setting the visitor changes first ends it. Tests: firststart, firstcpu3; a heavy load:
+  win7680x4320 (High 18.8 ms -> Low). Not tried on a slow PC.
 - THE FILMS OFF THE MAIN THREAD (2026-12-22, main.gd _film_thread): each film's player is a Godot thread group of its
   own, decoded side by side on the worker threads; the frame still waits for the slowest. The shipped build, the
   Tempest Zone's four: 4.4 -> 2.2 ms a frame, the worst 8.1 -> 4.8. Not in Godot's debug build (museum.bat): it prints
