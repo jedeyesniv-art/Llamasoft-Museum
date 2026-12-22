@@ -27,6 +27,10 @@ everything else; NOTES.md "Packaging"); licences\ made by tools/licences.py; the
 (tools/museum/crt_tv.py); the lawn's music our own piano 78 of the plain morris tune, the jungle a public domain
 recording from Tambopata, Peru (tools/museum/sounds.py). FOR THE OWNER: hear both, look at the set, start the
 Collection from Steam on the Deck once (its saves move inside by themselves).
+DONE 2026-12-22 (committed; the play folder has it): a new save's lawn whole from the start (Museum\lawn,
+tools/museum/lawn_seed.py); the museum's smoke walk (smoke_all.py museum/walk: 26 places, src/museum/smoke_walk.gd).
+Seen then: the defender_2 and photon_storm checks differed from their pictures twice running, then matched again, the
+program the same (a shot, a wave: the play, not the drawing) - cause not found.
 DECIDED: the Atari mark on the arcade's wall stays and ships (a cultural artefact; fair use). The ropes at games not
 bought stay as they are.
 TO DO, the release:
@@ -34,12 +38,9 @@ TO DO, the release:
   to finish without it. With the first push.
 - The README's Steam Deck part: four launch options typed by hand - have the launcher do it, or explain it better.
 - docs/games/TO-CHECK.md settled.
-- The museum's own smoke walk: every warp, failing on a script error or a frame budget.
 - A second PC: AMD or Intel graphics, and a slow one for the first start's probe.
 - Known hitches: Goat Up's start, Neon's start near the tunnel's end, the arch.
 TO DO, the visit:
-- The lawn on a brand-new save is bare soil for its first half minute or so (its game driven to its first lawn, main.gd
-  lawn_setup 1): ship the two states it makes, or show the kept picture till then.
 - Real title-to-title films for the hall (all eleven are 30 s placeholders) and the second room.
 - Sound from each exhibit's own place; clicks on the panels; solid screens (one can walk through some).
 - A Credits page in the museum's menu; look sensitivity and field of view in its options.

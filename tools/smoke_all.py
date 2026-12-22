@@ -85,7 +85,7 @@ CHANGED_FILES = [
     ('src/menu.', KIT), ('src/pixfont.', KIT), ('src/controls.', KIT), ('src/pads', KIT), ('src/padnames.', KIT),
     ('src/settings.', KIT), ('src/runlog.', KIT), ('src/crt', KIT), ('src/volume.', KIT), ('src/radial.', KIT),
     ('src/exhibit.', {'retro8'}), ('src/collection.h', KIT), ('src/shaders/', KIT),
-    ('src/pcvm/', set()), ('src/museum/', set()), ('src/pshid.h', set()),   # (no checks: the pcvm games, VR, the museum)
+    ('src/pcvm/', set()), ('src/museum/', {'museum'}), ('src/pshid.h', set()),   # (no checks: the pcvm games, VR)
     ('tools/smoke_all.py', ALL), ('CMakeLists.txt', ALL), ('build.bat', ALL), ('cmake/', ALL),
     ('third_party/patches/sdl', ALL), ('third_party/SDL', ALL),
     ('third_party/', {'retro8'}),   # (the rest: the emulator cores, their libraries)
@@ -94,7 +94,8 @@ CHANGED_FILES = [
 
 
 def program_of(check):
-    return os.path.splitext(os.path.basename(check.cmd[0]))[0].lower()
+    name = os.path.splitext(os.path.basename(check.cmd[0]))[0].lower()
+    return 'museum' if name.startswith('godot') else name
 
 
 def changed_files(since):
@@ -122,13 +123,14 @@ def affected(files):
 
 class Check:
     def __init__(self, name, tile, cmd, shots, expect=(), timeout=300, min_lit=0.0, exact=True, window=False,
-                 env=None, log_arg=False, judge=None, may_blank=False):
+                 env=None, log_arg=False, judge=None, may_blank=False, golden=True):
         self.name, self.tile, self.cmd, self.expect = name, tile, cmd, expect
         self.shots = shots            # [(frame label, path)]: pictures the program saves
         self.timeout, self.min_lit, self.exact, self.window, self.env = timeout, min_lit, exact, window, env
         self.log_arg = log_arg        # the program writes its log only with --log=<file>
         self.judge = judge            # judge(text) -> (ok, note) or None: an extra pass rule on the log
         self.may_blank = may_blank    # every picture blank is still a pass (see the check)
+        self.golden = golden          # False: its pictures are only looked at (blank / dark), never compared
 
 
 def o(*p):
@@ -177,6 +179,34 @@ def play_rate(text, need=49.5):
         return False, 'never reached play'
     r = float(rates[-1])
     return r >= need, f'play at {r} frames/s'
+
+
+WALK_MEDIAN = 16.7   # ms a frame: a place slower than 60 a second on this PC fails
+WALK_WORST = 100.0   # ms: one frame this long once a place has settled fails
+
+
+def walk_places():
+    """How many places main.gd's warp_places() has."""
+    s = open(os.path.join(ROOT, 'src', 'museum', 'main.gd'), encoding='utf-8').read()
+    s = s[s.index('func warp_places()'):]
+    return len(re.findall(r'^\t\t\["', s[:s.index('\n\t]')], re.M))
+
+
+def walk_judge(text):
+    """The museum's walk (src/museum/smoke_walk.gd): every place stood in, no error printed, no slow place."""
+    errors = [x.strip() for x in text.splitlines() if re.match(r'\s*(SCRIPT |USER |SHADER )?ERROR:', x)]
+    if errors:
+        return False, f'{len(errors)} errors, the first: {errors[0][:160]}'
+    rows = re.findall(r'^walk: (\d+)\t(.*?)\t(\w+)\tstands (\w+)\tmedian ([\d.]+)\tworst ([\d.]+)\tarriving ([\d.]+)', text, re.M)
+    if 'walk: done' not in text or len(rows) != walk_places():
+        return False, f'only {len(rows)} of {walk_places()} places walked'
+    bad = [f'{n} ({i}): not a place to stand' for i, n, _, may, *_ in rows if may != 'yes']
+    bad += [f'{n} ({i}): {m} ms a frame' for i, n, _, _, m, _, _ in rows if float(m) > WALK_MEDIAN]
+    bad += [f'{n} ({i}): a frame of {w} ms' for i, n, _, _, _, w, _ in rows if float(w) > WALK_WORST]
+    slow = max(rows, key=lambda r: float(r[4]))
+    jump = max(rows, key=lambda r: float(r[6]))
+    return not bad, '; '.join(bad) or (f'{len(rows)} places; slowest {slow[4]} ms a frame ({slow[1]}), '
+                                       f'longest arriving {jump[6]} ms ({jump[1]})')
 
 
 def make_checks(versions):
@@ -276,6 +306,14 @@ def make_checks(versions):
         c.append(Check('launcher/credits-' + part, None, [os.path.join(B, 'llamasoft.exe'), '--credits=' + at,
                                                         '--set=fullscreen=0', '--shot=' + pic], [('90', pic)],
                        min_lit=0.02, exact=False, window=True))
+    # The museum: every place its warps go to, on an empty save (its window off the screen)
+    walk = os.path.join(OUT, 'ud', 'museum')
+    c.append(Check('museum/walk', None, [os.path.join(ROOT, 'third_party', 'godot', 'Godot_v4.8-stable_win64_console.exe'),
+                                         '--path', os.path.join(ROOT, 'src', 'museum'), '--',
+                                         '--x=nointro,smokewalk,novsync,win1280x800,aside', '--quit-after=999999',
+                                         '--userdata=' + walk],
+                   [(str(i), os.path.join(walk, 'walk', f'{i:02d}.png')) for i in range(walk_places())],
+                   min_lit=0.004, exact=False, window=True, judge=walk_judge, golden=False))   # (the Tower is dark: 1.8 % lit)
     return c
 
 
@@ -322,6 +360,8 @@ def compare(check, label, path):
     from PIL import Image, ImageChops
     img = Image.open(path).convert('RGB')
     share = -1.0 if blank(img) else lit(img)   # (-1: one flat colour, nothing drawn)
+    if not check.golden:
+        return share, 'DRAWN'
     g = golden_path(check, label)
     if not os.path.exists(g):
         return share, 'NEW'
@@ -359,7 +399,7 @@ def run(check):
     except subprocess.TimeoutExpired:
         code, ok, note = None, False, f'timed out after {check.timeout} s'
     text = ''
-    for p in (log, o('logs', check.name.replace('/', '_') + '.log')):
+    for p in dict.fromkeys((log, o('logs', check.name.replace('/', '_') + '.log'))):   # (the same file but with log_arg)
         if os.path.exists(p):
             text += open(p, errors='replace').read()
     if ok and code not in (0, None):

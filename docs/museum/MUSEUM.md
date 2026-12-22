@@ -671,6 +671,10 @@ floor plan only:
   - OPEN: the walls are still plain teal plaster between the pilasters (art from the games: stage 3); nothing under
     the roof but trusses (ducts would hang in front of the parade); the upper nave walls are black.
 - THE TEN SCREENS (screen.gd: film always, live only on A at the mark; LIVE_MAX 3 games).
+- A NEW SAVE'S LAWN (2026-12-22): its game was driven to its first lawn on the visitor's own first visit - bare soil
+  for half a minute. The two states and the kept copies now come as a set, Museum\lawn (six files, shipped; made by
+  tools/museum/lawn_seed.py: again after a change to c64lite's saved states or the default CRT look), copied into a
+  save that lacks any of them (main.gd _lawn_seed); a paused game is left alone.
 - THE HOVER BOVVER LAWN: the game's state as a voxel floor, mown in first person (A on it; L3 pauses; X a fresh lawn);
   the house scene cut out on the east wall; its music our own Country Gardens, a piano on an old record.
 - THE LIGHT: dark walls, low warm spots down the nave (shadowed), a warm cove and soft lamps per aisle, red round

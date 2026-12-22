@@ -402,6 +402,7 @@ func _ready() -> void:
 	if tries.has("novsync"): DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)   # (tests: a frame's true cost)
 	for x in tries:   # (tests: perfaudit_0_4 - what each thing costs at those places: perf_audit.gd)
 		if (x as String).begins_with("perfaudit"): add_child(load("res://perf_audit.gd").new(self, x))
+	if tries.has("smokewalk"): add_child(load("res://smoke_walk.gd").new(self))   # (tests: every place a moment - smoke_walk.gd)
 	for x in tries:   # (tests: --x=win1280x800 - a window that size, whatever the screen: the Steam Deck's view)
 		if (x as String).begins_with("win") and (x as String).substr(3).split("x").size() == 2:
 			var wh := (x as String).substr(3).split("x")
@@ -1902,8 +1903,22 @@ func _lawn_file(name: String) -> String:
 	return lawn_game.userdata.path_join(name)
 
 
+# A NEW SAVE'S LAWN (owner 2026-12-22: it was bare soil for its first half minute): the game's two states and the kept
+# copies as a set in Museum\lawn (tools/museum/lawn_seed.py makes it, from a run of --x=lawnmake), put in the save
+# when it has not all of them - all six together, they are of one lawn. A paused game (state 2) is left alone.
+const LAWN_SET := ["exhibit_start.state", "exhibit_state1.state", "lawn_start.c64s", "lawn_house.png", "lawn_house.cells", "lawn_screen.png"]
+func _lawn_seed() -> void:
+	if tries.has("lawnmake"): return
+	var here := func(f: String) -> bool: return FileAccess.file_exists(_lawn_file(f))
+	var from := func(f: String) -> String: return Paths.at("Museum/lawn/" + f)
+	if LAWN_SET.all(here) or not LAWN_SET.all(func(f): return FileAccess.file_exists(from.call(f))): return
+	DirAccess.make_dir_recursive_absolute(lawn_game.userdata)
+	for f in LAWN_SET: DirAccess.copy_absolute(from.call(f), _lawn_file(f))
+
+
 # With the kept copies there, the lawn starts asleep.
 func _lawn_wake_or_sleep_at_start() -> void:
+	_lawn_seed()
 	var ready := not auto_lawn and not tries.has("noloops") and not tries.has("lawnawake")   # (lawnawake: tests of the going to sleep)
 	for f in ["lawn_start.c64s", "lawn_house.png", "lawn_house.cells", "lawn_screen.png"]:
 		if not FileAccess.file_exists(_lawn_file(f)): ready = false
@@ -1946,6 +1961,7 @@ func _lawn_keep() -> void:
 	f.close()
 	house_keep.save_png(_lawn_file("lawn_house.png"))
 	lawn_screen_keep.save_png(_lawn_file("lawn_screen.png"))
+	if tries.has("lawnmake"): get_tree().quit()
 
 
 # The lawn game's screen: the kept start lawn (asleep, or before its pictures come) or its own live picture.
@@ -2065,6 +2081,7 @@ func _lawn_upkeep() -> void:
 					lawn_game.save_count += 1
 					lawn_moves = 4
 				elif lawn_moves >= 14:   # (the save has gone with a tick by now)
+					if tries.has("lawnmake"): get_tree().quit()   # (the kept copies: the tool's second run)
 					lawn_setup = 2
 					_lawn_loop_restart()
 		2:
