@@ -76,6 +76,7 @@ var idle := 0.0
 var view := 0
 var lit := 0.0
 var prompt := ""
+var about := ""      # the tile whose text {Y} shows here (main.gd; "": none)
 var frames := 0
 var room_layer := 1
 var hand_light := OmniLight3D.new()
@@ -431,6 +432,7 @@ func update(delta: float, pad: Array, hz: float) -> void:
 	hand_light.light_energy = move_toward(hand_light.light_energy, 0.5 if held else 0.0, delta * 2.0)
 	hand_light.visible = hand_light.light_energy > 0.0
 	prompt = ""
+	about = IDS[sel] if held and game < 0 else ""
 	if held:
 		var next: String = VIEWS[(view + 1) % VIEWS.size()]
 		if game < 0: prompt = "The Pocket PC\n{STICK} Pick a game\n{A} Start\n{R3} %s\n{B}{L3} In your pocket" % next

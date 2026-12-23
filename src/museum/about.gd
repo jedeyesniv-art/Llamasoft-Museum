@@ -5,11 +5,17 @@
 # or Sources; a Controls line with a {BUTTON} only while a pad was used last, a "Keyboard:" line only while the
 # keyboard was). A card in the Collection's colours: the rust band with its scanlines, cream words on a dark panel,
 # the walk blurred behind it (backdrop.gdshader). The stick scrolls; Y / B / L3 closes.
+# ITS DOCUMENTS (2026-12-23): a game whose manuals, sheets or articles are in Museum\documents (tools/museum/
+# documents.py) has them as a row of small pages under the band - left / right picks, A opens: a scan's pages in
+# doc_view.gd, an article's words here in the card. B goes back to the card as it was left.
+# Where a game is picked rather than stood at (the bedroom's disk box, the living room's screen, the iPad's and the
+# Pocket PC's home screens) {Y} shows the picked one's (main.gd _about_in_hand).
 # main.gd: has(tile) says whether there is a text; open(tile); update(pad, delta) while is_open.
 extends Control
 
 const Ui := preload("res://ui.gd")
 const Paths := preload("res://paths.gd")
+const DocView := preload("res://doc_view.gd")
 
 const SHOWN := ["About", "How to play", "Controls", "Versions", "In this collection"]
 const RUST := Color(0.62, 0.22, 0.07)      # the key art's field (tools/steam_art.py)
@@ -21,6 +27,8 @@ const H := 960.0
 const HEAD := 170.0
 const FOOT := 62.0
 const PAD := 44.0
+const DOCS := 200.0                        # the documents' row, when there are any
+const THUMB := 92.0
 
 var is_open := false
 var text_scale := 1.0     # (the menu's text size)
@@ -28,15 +36,20 @@ var _shown := 0.0
 var _title := ""
 var _line := ""           # under the title: the year, the machines
 var _by := ""
-var _blocks: Array = []   # [kind, text]: "h" a part's heading, "s" a small heading, "p" a paragraph, "b" a bullet
+var _blocks: Array = []   # [kind, text]: "h" a part's heading, "s" a small heading, "p" a paragraph, "b" a bullet, "t" an article's chapter
 var _rows: Array = []     # laid out: [y, x, size, text, colour, font]
 var _laid_for := ""       # what the rows were laid out for (the size, pad or keys)
+var _widths := {}          # each word's, at the size laid out
 var _height := 0.0
 var _scroll := 0.0
 var _held := {}
 var _back: ColorRect
 var _clip: Control
 var _page: Control
+var _docs: Array = []     # the game's documents (<tile>.json), each with its "thumb" (a texture, or null)
+var _doc := 0             # the one picked
+var _from := {}           # reading an article: the card it was opened from
+var _view: DocView
 static var _have := {}
 
 
@@ -73,6 +86,8 @@ func _ready() -> void:
 	_page.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_page.draw.connect(_draw_page)
 	_clip.add_child(_page)
+	_view = DocView.new()
+	add_child(_view)
 
 
 # Markdown's marks a reader shouldn't see; the texts' stick names as the kit's.
@@ -126,14 +141,76 @@ func _read(tile: String) -> bool:
 	return true
 
 
+# The game's documents, as the table has them.
+func _find_docs(tile: String) -> void:
+	_docs = []
+	_doc = 0
+	_from = {}
+	var dir := Paths.at("Museum/documents")
+	var f := FileAccess.open(dir.path_join(tile + ".json"), FileAccess.READ)
+	if f == null: return
+	var list = JSON.parse_string(f.get_as_text())
+	if not (list is Array): return
+	for it in list:
+		it.path = dir.path_join(it.path)   # (kept once, though several games may list it)
+		it.thumb = null
+		if it.has("pages"):
+			var im := Image.load_from_file(it.path.path_join("thumb.webp"))
+			if im == null: continue
+			im.generate_mipmaps()
+			it.thumb = ImageTexture.create_from_image(im)
+		_docs.append(it)
+
+
+# The picked one opened: a scan's pages over the walk, an article's words in the card.
+func open_doc() -> void:
+	var it: Dictionary = _docs[_doc]
+	if it.has("pages"):
+		_view.open(it.path, "%s: %s, %s" % [_title, it.kind, it.about], it.pages)
+		return
+	var f := FileAccess.open(it.path + ".txt", FileAccess.READ)
+	if f == null: return
+	_from = {"title": _title, "line": _line, "by": _by, "blocks": _blocks, "scroll": _scroll}
+	_line = it.about
+	_by = _title
+	_title = it.kind
+	_blocks = []
+	for t in f.get_as_text().replace("\r", "").split("\n", false):
+		if t.begins_with("# "): _blocks.append(["t", t.substr(2)])
+		elif t.begins_with("## "): _blocks.append(["s", t.substr(3)])
+		elif t.begins_with("- "): _blocks.append(["b", t.substr(2)])
+		else: _blocks.append(["p", t])
+	_scroll = 0.0
+	_laid_for = ""
+
+
+# One step back: a document to the card, the card to the walk (main.gd: Esc).
+func back() -> void:
+	if _view.is_open: _view.close()
+	elif not _from.is_empty():
+		_title = _from.title
+		_line = _from.line
+		_by = _from.by
+		_blocks = _from.blocks
+		_scroll = _from.scroll
+		_from = {}
+		_laid_for = ""
+	else: close()
+
+
+func _docs_shown() -> bool:
+	return not _docs.is_empty() and _from.is_empty()
+
+
 func open(tile: String) -> bool:
 	if not _read(tile): return false
+	_find_docs(tile)
 	is_open = true
 	visible = true
 	_shown = 0.0
 	_scroll = 0.0
 	_laid_for = ""
-	for n in ["y", "b", "l3", "a", "e", "esc"]: _held[n] = true   # (the press that opened it is not one here)
+	for n in ["y", "b", "l3", "a", "e", "esc", "left", "right"]: _held[n] = true   # (the press that opened it is not one here)
 	queue_redraw()
 	return true
 
@@ -146,6 +223,8 @@ func _process(delta: float) -> void:
 
 
 func close() -> void:
+	if _view.is_open: _view.close()
+	_docs = []
 	is_open = false
 	visible = false
 
@@ -170,14 +249,27 @@ func _press(name: String, down: bool) -> bool:
 # The pad (d < 0: none) and the keys, once a frame while it is open.
 func update(d: int, delta: float) -> void:
 	var btn := func(b: int) -> bool: return d >= 0 and Input.is_joy_button_pressed(d, b)
+	if _view.is_open:   # (a document's pages have the pad)
+		_view.update(d, delta)
+		if not _view.is_open:
+			for n in ["y", "b", "l3", "a", "e", "left", "right"]: _held[n] = true   # (the press that closed it)
+		return
 	var shut := _press("y", btn.call(JOY_BUTTON_Y) or Input.is_key_pressed(KEY_Y))
 	shut = _press("b", btn.call(JOY_BUTTON_B) or Input.is_key_pressed(KEY_BACKSPACE)) or shut
 	shut = _press("l3", btn.call(JOY_BUTTON_LEFT_STICK)) or shut
-	shut = _press("a", btn.call(JOY_BUTTON_A)) or shut
-	shut = _press("e", Input.is_key_pressed(KEY_E)) or shut
-	if shut:
-		close()
+	var go := _press("a", btn.call(JOY_BUTTON_A))
+	go = _press("e", Input.is_key_pressed(KEY_E)) or go
+	if shut or (go and not _docs_shown()):   # (A opens a document where there are any, else it is done with the card)
+		back()
 		return
+	if _docs_shown():
+		var side := Input.get_joy_axis(d, JOY_AXIS_LEFT_X) if d >= 0 else 0.0
+		if d >= 0 and absf(side) < 1.5 * absf(Input.get_joy_axis(d, JOY_AXIS_LEFT_Y)): side = 0.0   # (scrolling)
+		if _press("left", btn.call(JOY_BUTTON_DPAD_LEFT) or side < -0.6 or Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A)): _doc = maxi(_doc - 1, 0)
+		if _press("right", btn.call(JOY_BUTTON_DPAD_RIGHT) or side > 0.6 or Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D)): _doc = mini(_doc + 1, _docs.size() - 1)
+		if go:
+			open_doc()
+			return
 	var move := 0.0
 	if d >= 0:
 		for axis in [JOY_AXIS_LEFT_Y, JOY_AXIS_RIGHT_Y]:
@@ -193,8 +285,16 @@ func update(d: int, delta: float) -> void:
 
 # The mouse's wheel (main.gd's _unhandled_input hands it over while this is open).
 func wheel(steps: float) -> void:
+	if _view.is_open:
+		_view.wheel(steps)
+		return
 	_scroll += steps * 90.0 * _unit()
 	queue_redraw()
+
+
+# The mouse moved (main.gd): a document's page goes with it.
+func mouse_moved(by: Vector2) -> void:
+	if _view.is_open: _view.pan(by * _unit())
 
 
 # A line of the text: its words as they are written, its buttons the GAME's - so always the pad's glyphs (the museum's
@@ -213,10 +313,32 @@ static func _glyph_line(c: CanvasItem, at: Vector2, size: float, s: String, colo
 	return x - at.x
 
 
+func _width(word: String, size: float, font: Font) -> float:
+	var w = _widths.get(word)
+	if w == null:
+		w = font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, int(size)).x
+		_widths[word] = w
+	return w
+
+
 # s in lines no wider than `width` (its buttons measured as they are drawn).
 func _wrap(s: String, size: float, width: float, font: Font) -> PackedStringArray:
 	var out := PackedStringArray()
 	var cur := ""
+	if not s.contains("{"):   # (plain words: each measured once - an article may have fifteen thousand)
+		var space := _width(" ", size, font)
+		var x := 0.0
+		for word in s.split(" ", false):
+			var w := _width(word, size, font)
+			if cur != "" and x + space + w > width:
+				out.append(cur)
+				cur = word
+				x = w
+			else:
+				x += w if cur == "" else space + w
+				cur = word if cur == "" else cur + " " + word
+		if cur != "": out.append(cur)
+		return out
 	for word in s.split(" ", false):
 		var tried := word if cur == "" else cur + " " + word
 		if cur != "" and _glyph_line(self, Vector2.ZERO, size, tried, CREAM, font, false) > width:
@@ -234,6 +356,7 @@ func _lay_out() -> void:
 	var key := "%f %f %s" % [u, k, str(Ui.keyboard)]
 	if key == _laid_for: return
 	_laid_for = key
+	_widths = {}
 	_rows = []
 	var width := (W - PAD * 2.0 - 14.0) * u
 	var size := 19.5 * u * k
@@ -251,6 +374,14 @@ func _lay_out() -> void:
 			_rows.append([y, 0.0, 13.5 * u * k, text.to_upper(), Ui.ACCENT, Ui.weight(650), true])
 			y += 34.0 * u * k
 			continue
+		if kind == "t":
+			pending_small = []
+			y += (0.0 if _rows.is_empty() else 20.0 * u * k)
+			for l in _wrap(text, size, width / 1.4, Ui.weight(420)):   # (it is larger and bolder than measured)
+				_rows.append([y, 0.0, size * 1.25, l, Ui.ACCENT, Ui.weight(650), false])
+				y += step * 1.25
+			y += 6.0 * u * k
+			continue
 		if kind == "s":
 			pending_small = [text]
 			continue
@@ -260,8 +391,9 @@ func _lay_out() -> void:
 			elif text.contains("{") and Ui.keyboard: continue
 		if not pending_small.is_empty():
 			y += 6.0 * u * k
-			_rows.append([y, 0.0, size * 0.92, pending_small[0], Color(CREAM, 0.62), Ui.weight(600), false])
-			y += step
+			for l in _wrap(pending_small[0], size, width / 1.05, Ui.weight(420)):
+				_rows.append([y, 0.0, size * 0.92, l, Color(CREAM, 0.62), Ui.weight(600), false])
+				y += step
 			pending_small = []
 		var indent := 20.0 * u * k if kind == "b" else 0.0
 		var lines := _wrap(text, size, width - indent, Ui.weight(420))
@@ -277,6 +409,8 @@ func _draw() -> void:
 	var u := _unit()
 	var e := smoothstep(0.0, 1.0, _shown)
 	(_back.material as ShaderMaterial).set_shader_parameter("k", e)
+	_clip.visible = not _view.is_open
+	if _view.is_open: return   # (its page alone, over the blur)
 	_lay_out()
 	var card := _card()
 	card.position.y += (1.0 - e) * 18.0 * u
@@ -308,7 +442,8 @@ func _draw() -> void:
 	draw_string(Ui.weight(600), Vector2(left, head.position.y + 120.0 * u), _line, HORIZONTAL_ALIGNMENT_LEFT, card.size.x - PAD * 2.0 * u, int(16.0 * u), cream)
 	draw_string(Ui.weight(450), Vector2(left, head.position.y + 146.0 * u), _by, HORIZONTAL_ALIGNMENT_LEFT, card.size.x - PAD * 2.0 * u, int(14.5 * u), Color(CREAM, 0.8 * e))
 	# the body (clipped: _draw_page), its scroll
-	var top := head.end.y + 26.0 * u
+	if _docs_shown(): _draw_docs(Rect2(card.position.x, head.end.y, card.size.x, DOCS * u), u, e)
+	var top := head.end.y + (26.0 + (DOCS if _docs_shown() else 0.0)) * u
 	var bottom := card.end.y - FOOT * u
 	_clip.position = Vector2(card.position.x, top)
 	_clip.size = Vector2(card.size.x, bottom - top)
@@ -324,8 +459,49 @@ func _draw() -> void:
 	# the foot
 	var fy := card.end.y - FOOT * u * 0.5
 	draw_rect(Rect2(card.position.x, bottom + 4.0 * u, card.size.x, 1.0), Color(CREAM, 0.12 * e))
-	var hint := ("{STICK} Scroll   " if most > 0.0 else "") + "{Y} Close"
+	var hint := ("{STICK} Scroll   " if most > 0.0 else "")
+	if _docs_shown(): hint += "{DPAD} Pick   {A} Open   "
+	hint += "{Y} Close" if _from.is_empty() else "{B:Backspace} Back"
 	Ui.line(self, Vector2(left, fy), 17.0 * u, hint, Color(Ui.DIM, e), Ui.weight(450))
+
+
+# The documents' row: a small page each, the picked one ringed, its name under them.
+func _draw_docs(r: Rect2, u: float, e: float) -> void:
+	var left := r.position.x + PAD * u
+	var wide := r.size.x - PAD * 2.0 * u
+	draw_string(Ui.weight(650), Vector2(left, r.position.y + 28.0 * u), "DOCUMENTS", HORIZONTAL_ALIGNMENT_LEFT, -1, int(13.5 * u), Color(Ui.ACCENT, e))
+	if _docs.size() > 1: draw_string(Ui.weight(450), Vector2(left, r.position.y + 28.0 * u), "%d / %d" % [_doc + 1, _docs.size()], HORIZONTAL_ALIGNMENT_RIGHT, wide, int(13.5 * u), Color(CREAM, 0.6 * e))
+	var h := THUMB * u
+	var gap := 16.0 * u
+	var ws: Array = []
+	var x := 0.0
+	var mid := 0.0   # the picked one's middle
+	for i in _docs.size():
+		var t: Texture2D = _docs[i].thumb
+		ws.append(clampf(h * t.get_width() / t.get_height(), h * 0.38, h * 1.5) if t != null else h * 0.72)
+		if i == _doc: mid = x + ws[i] / 2.0
+		x += ws[i] + gap
+	var off := clampf(mid - wide / 2.0, 0.0, maxf(0.0, x - gap - wide))   # (more than fit: the row moves under the pick)
+	x = left - off
+	var y := r.position.y + 42.0 * u
+	for i in _docs.size():
+		var b := Rect2(x, y, ws[i], h)
+		x += ws[i] + gap
+		if b.position.x < left - 2.0 * u or b.end.x > left + wide + 2.0 * u: continue
+		var on := i == _doc
+		var shade := Color(1, 1, 1, e) if on else Color(0.62, 0.62, 0.62, e)
+		if _docs[i].thumb != null: draw_texture_rect(_docs[i].thumb, b, false, shade)
+		else:   # (an article: a page of lines)
+			draw_rect(b, Color(CREAM, 1.0) * shade)
+			for k in 8: draw_rect(Rect2(b.position.x + b.size.x * 0.16, b.position.y + h * (0.16 + 0.09 * k), b.size.x * (0.4 if k == 0 or k == 7 else 0.68), maxf(1.0, h * (0.035 if k == 0 else 0.02))), Color(0.3, 0.26, 0.23) * shade)
+		if on: draw_rect(b.grow(4.0 * u), Color(Ui.ACCENT, e), false, maxf(1.0, 2.5 * u))
+	var it: Dictionary = _docs[_doc]
+	var ny := y + h + 26.0 * u
+	var f := Ui.weight(600)
+	draw_string(f, Vector2(left, ny), it.kind, HORIZONTAL_ALIGNMENT_LEFT, -1, int(16.0 * u), Color(CREAM, e))
+	var more: String = it.about + (" \u00b7 %d pages" % it.pages.size() if it.has("pages") and it.pages.size() > 1 else "")
+	draw_string(Ui.weight(450), Vector2(left, ny + 22.0 * u), more, HORIZONTAL_ALIGNMENT_LEFT, wide, int(15.0 * u), Color(CREAM, 0.7 * e))
+	draw_rect(Rect2(r.position.x, r.end.y + 4.0 * u, r.size.x, 1.0), Color(CREAM, 0.12 * e))
 
 
 func _draw_page() -> void:

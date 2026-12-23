@@ -86,6 +86,9 @@ much of this story in Jeff's own words. Every one of them is here, playable or o
 - mwenge: the Llamasoft Source Code Project - commented disassemblies of the 8-bit games and the rebuilt VLM.
 - MoparStephen: VLM2-Nuon.
 - James "Piku" Grimwood and Parasite of LSD: the manuals they typed in.
+- The museum's manuals, instruction sheets, newsletters and articles: scanned and kept by Atarimania, the Internet
+  Archive, spectrumcomputing.co.uk, medwaypvb.com and mwenge's Llamasoft Source Code Project (the Nature of the Beast
+  newsletters); Trip-A-Tron's manual typed up by James "Piku" Grimwood; Space Giraffe's guide with fuwafuwa and PVB.
 - Atarimania, GameBase 64, Ric64's tape archive, spectrumcomputing.co.uk, the Internet Archive and Retro Gamer: for
   keeping these games and their history where they can be found.
 

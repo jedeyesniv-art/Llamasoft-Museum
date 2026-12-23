@@ -2142,6 +2142,16 @@ func _lawn_pad(d: int) -> Array:
 # ---------------------------------------------------------------------------------------------------- the games
 
 # The pad for the wall's game: SDL's buttons and axes (Godot numbers them the same way).
+# The rooms' and handhelds' pad: at rest while a game's text is open, and till what closed it is let go.
+var _pad_waits := false
+
+func _quiet_pad(d: int) -> Array:
+	var pad := _wall_pad(d)
+	if about.is_open: _pad_waits = true
+	elif pad[0] == 0: _pad_waits = false
+	return [0, [0, 0, 0, 0, 0, 0]] if _pad_waits else pad
+
+
 func _wall_pad(d: int) -> Array:
 	var buttons := 0
 	var axes := [0, 0, 0, 0, 0, 0]
@@ -2467,7 +2477,7 @@ func _exchange(delta: float) -> void:
 	_mp_at("lawn, stress")
 	_screens_exchange(delta, d, hz)
 	_mp_at("screens")
-	var pad := _wall_pad(d)
+	var pad := _quiet_pad(d)
 	if _room_due("room2", room2, delta):
 		var n0 := Exhibit.everyone.size()
 		room2.update(delta, player_pos, yaw, pitch, pad, hz)
@@ -2504,9 +2514,9 @@ func _exchange(delta: float) -> void:
 		room8.update(delta, player_pos, pad, zone, zone_k[Zone.HOLO])
 		_room_owns("room8", n0)
 	_mp_at("room8")
-	vita.update(delta, _wall_pad(d), hz)
-	pocketpc.update(delta, _wall_pad(d), hz)
-	ipad_carry.update(delta, _wall_pad(d), zone_k[Zone.NEON])
+	vita.update(delta, pad, hz)
+	pocketpc.update(delta, pad, hz)
+	ipad_carry.update(delta, pad, zone_k[Zone.NEON])
 	_mp_at("handhelds")
 	_hide_hall(zone >= Zone.ST and zone_also != Zone.HALL and not room2.in_sight(player_pos))   # (not from just behind the plaza's doorway: room2.gd in_sight)
 	_mp_at("hide hall")
@@ -3357,6 +3367,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		room8.arcade.mouse_event(e)   # (Akka Arrh, I, Robot: the mouse is the game's)
 	elif e is InputEventMouseButton and e.pressed and about.is_open and (e.button_index == MOUSE_BUTTON_WHEEL_UP or e.button_index == MOUSE_BUTTON_WHEEL_DOWN):
 		about.wheel(-1.0 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0)   # (a game's text: the wheel scrolls it)
+	elif e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and about.is_open:
+		about.mouse_moved(e.relative)   # (a game's text: the look stands still; a document's page moves)
 	elif e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and reader.busy():
 		reader.mouse_moved(e.relative)   # (reading: the look is the reader's)
 	elif e is InputEventMouseButton and e.pressed and reader.busy() and (e.button_index == MOUSE_BUTTON_WHEEL_UP or e.button_index == MOUSE_BUTTON_WHEEL_DOWN):
@@ -3372,7 +3384,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			elif play != Play.NONE: _set_play(Play.NONE)
 			elif reader.busy(): reader.close()
 			elif controls_card.is_open: pass   # (its own: Esc is one of the keys that dismiss it)
-			elif about.is_open: about.close()
+			elif about.is_open: about.back()
 			elif menu.is_open: menu.back()
 			elif not _pad_ours(): menu.open()
 		elif e.keycode == KEY_F3:
@@ -3414,7 +3426,7 @@ func _synth_host() -> Node:
 
 # THE CONTROLS CARD, ONCE: the first time the visitor stands in the hall on a fresh save (the menu's settings have no
 # "controls_seen"), not in a scripted run or one that starts somewhere else. Tests: --x=controlscard shows it;
-# --x=about_<tile> opens that tile's text at frame 200.
+# --x=about_<tile> opens that tile's text at frame 200 (with prompts,keys_...: those keys pressed in it).
 func _cards_auto() -> void:
 	if tries.has("controlscard"):
 		if not _card_asked and frame_count > 150:
@@ -3423,6 +3435,14 @@ func _cards_auto() -> void:
 		return
 	for x in tries:
 		if x.begins_with("about_") and frame_count == 200: about.open(x.substr(6))
+		if x.begins_with("keys_") and frame_count > 260:   # (keys_Right_E_PageDown: those keys pressed, one a third of a second)
+			var ks: PackedStringArray = x.substr(5).split("_")
+			var k: int = (frame_count - 261) / 20
+			if k < ks.size() and (frame_count - 261) % 20 in [0, 10]:
+				var ev := InputEventKey.new()
+				ev.keycode = OS.find_keycode_from_string(ks[k])
+				ev.pressed = (frame_count - 261) % 20 == 0
+				Input.parse_input_event(ev)
 	if tries.has("aboutdown") and frame_count == 230: about.wheel(14.0)   # (... and scrolled down: its Controls)
 	if _card_asked or menu.controls_seen or hands_off or quit_after >= 0 or pos_given or tries.has("nointro"): return
 	if lab.active() or play != Play.NONE or menu.is_open: return
@@ -3441,11 +3461,20 @@ func _about_tile(at_screen: Screen, on_lawn: bool) -> String:
 		tile = have.tile_of(id)
 	elif on_lawn: tile = "hover_bovver"
 	else:
-		for r in [room2, room4, room5, room7, room8]:
+		for r in [room2, room4, room5, room6, room7, room8, vita]:
 			if r != null and r.about != "":
 				tile = r.about
 				break
 	return tile if About.has(tile) else ""
+
+
+# The same where the pad is a spot's own while a game is picked (the bedroom's disk box, the living room's screen, the
+# handhelds' home screens): their `about` follows the pick; {Y} shows it, and the spot stands still meanwhile.
+func _about_in_hand(tile: String, d: int) -> void:
+	var y := _pressed("y_walk", (d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_Y)) or Input.is_key_pressed(KEY_Y))
+	if not About.has(tile): return
+	prompt.text = _with_row(prompt.text, "{Y} About it")
+	if y: about.open(tile)
 
 
 # A row added to a prompt's rows (before its notes; after its title when it has no rows).
@@ -3477,6 +3506,8 @@ func _walk(delta: float) -> void:
 		return
 	if about.is_open:   # (a game's text: the stick scrolls, Y closes)
 		about.update(d, delta)
+		if not about.is_open:
+			for n in ["a", "e", "x", "y_walk"]: prev_buttons[n] = true   # (the press that closed it is not one for the walk)
 		prompt.text = ""
 		return
 	var about_was := about_here   # (where the visitor stood a frame ago: Y there is the text's, not the handhelds')
@@ -3503,6 +3534,7 @@ func _walk(delta: float) -> void:
 	if play == Play.NONE and room3.busy():   # (the bedroom's disk box or its ST: L3 / E puts it down)
 		if left_click or use: room3.put_down()
 		prompt.text = room3.prompt
+		_about_in_hand(room3.about, d)
 		prompt.modulate.a = 1.0
 		return
 	var desk := _synth_host()
@@ -3539,6 +3571,7 @@ func _walk(delta: float) -> void:
 		if left_click or use: ipad_carry.put_down()
 		elif right_click: ipad_carry.next_view()
 		prompt.text = ipad_carry.prompt
+		_about_in_hand(ipad_carry.about, d)
 		prompt.modulate.a = 1.0
 		return
 	if play == Play.NONE and vita.busy():   # (the Vita in the hands: the pad is TxK's - Back its menu - but L3 / E away
@@ -3553,12 +3586,14 @@ func _walk(delta: float) -> void:
 		if left_click or use: pocketpc.put_down()
 		elif right_click: pocketpc.next_view()
 		prompt.text = pocketpc.prompt
+		_about_in_hand(pocketpc.about, d)
 		prompt.modulate.a = 1.0
 		return
 	if play == Play.NONE and room6.busy():   # (the screen - Space Giraffe, Revolution: L3 / E back; R3 / Tab another view)
 		if left_click or use: room6.put_down()
 		elif right_click: room6.next_view()
 		prompt.text = room6.prompt
+		_about_in_hand(room6.about, d)
 		prompt.modulate.a = 1.0
 		return
 	if play == Play.NONE and room5.busy():   # (Tempest 3000: L3 / E back to the sofa; R3 / Tab its views)

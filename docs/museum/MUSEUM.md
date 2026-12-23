@@ -688,6 +688,9 @@ floor plan only:
     39 - 55, 1 - 11 frames over 20 ms in 10 s; gpu 7.4 - 10.2 ms, of it the films' CRTs 2.0 - 4.4 (1.1 - 2.8 films,
     about 2 ms for each whole CRT); the video films left 1.0 - 2.5 ms of processor. With Gridrunner's film alone: 59.4 -
     60 fps, slowest 1 % 54 - 60, 0 - 4 over 20 ms. The PC (4K, High): 119 - 120 fps, none over 20 ms, CRTs 0.19 - 0.37.
+  - All 32 in (23 Dec): batches 3 and 4, 61 - 68 s each, 0.2 - 11.9 MB (Voidrunner C16 the largest); the smoke walk
+    passes with them (the PC). The Deck with all of them: not measured yet. Most C64 / C16 films start with a moment of the
+    machine's own start-up screen, so it shows at each loop.
   - Tests: --x=testfilms (logs\testfilms before Museum\loops), videofilms (the old ones), allnear, nonear.
 - A NEW SAVE'S LAWN (2026-12-22): its game was driven to its first lawn on the visitor's own first visit - bare soil
   for half a minute. The two states and the kept copies now come as a set, Museum\lawn (six files, shipped; made by
@@ -3035,6 +3038,27 @@ Explorer pop up over the museum")
     when the visitor first stands in the hall - the hall blurred, the museum's own buttons large, A (B, Start, a key)
     and on. No walking lesson. Again: Options > Controls > Museum controls. Not in scripted runs; --x=controlscard
     shows it. The first start's card test waits for it.
+  - A GAME'S DOCUMENTS (2026-12-23; the trial of three liked: "Let's add for everything we have"): a row of small
+    pages under the panel's band, "3 / 7" over it - left / right picks, A opens. A scan opens in doc_view.gd (LB / RB
+    pages, LT / RT zoom, the stick moves it, B back); an article's words open in the card (about.gd: "# " a chapter,
+    "## " a small heading, "- " a bullet). 146 documents under 65 games, 139 MB: manuals, instruction sheets, inlays,
+    all fifteen printed Nature of the Beast newsletters we have (the 86-page set cut into its issues), Jeff Minter's
+    notes, diaries, histories and blog.
+    documents.tsv is the list (a document of several games is listed under each and kept once; ship = yes for all) and
+    documents.py makes Museum\documents from it in half a minute (needs Pillow + pypdfium2; UnRAR or 7-Zip for the
+    .cbr ones). It takes pictures, .zip members, .cbr, PDFs (scanned at their own size, typed drawn 1600 wide; some
+    pages, a turn), web pages (the article alone), text (its lines joined back into paragraphs).
+    Left out: other scans of the same sheet, the French / German / Dutch pages of Llamazap's manual, the parts of the
+    Jaguar CD's and the Nuon players' manuals that are not about the VLM, install and licence pages.
+    None held for: Akka Arrh, I, Robot, Moose Life, Tempest 4000, T2500, Neon Rev. Soft scans: Tempest 2000's and
+    Defender 2000's (600 wide; archive.org has better, REPORT.md), Matrix's HesWare one, Atari 8-bit Gridrunner's.
+    {Y} "About it" is now also where a game is PICKED: the bedroom's disk box, the living room's screen, the iPad's
+    and the Pocket PC's home screens (main.gd _about_in_hand; their pad is still till the panel's button is let go:
+    _quiet_pad), and at the Vita's table. Neon's (the whole void) only while no handheld is carried: Y is theirs.
+    No spot in the museum: Colourspace (8-bit; listed under the ST's too), Psychedelia (under Batalyx), Minotaur Rescue
+    VR, 3D Labyrinth, The Jeff Minter Story (theirs are listed under others as well, but for a few).
+    Tests: --x=prompts,about_<tile>,keys_Right_E_PageDown; diskbox (warp6), tvmenu (warp16), ppctake, ipadup (warp14).
+    A release takes them all (owner 2026-12-23: "include all scans regardless of origin").
   - ABOUT A GAME (about.gd): where a game is offered - a hall screen's mark, the lawn, the Panopticon, the Jaguar and
     its cartridges, the T3K / T4K stations, the tunnel's walls, Goat Up, the arcade's three - the prompt has "{Y} About
     it": the tile's text as the launcher's List view shows it (docs/games; a play folder's games\), on a portrait card

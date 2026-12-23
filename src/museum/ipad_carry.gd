@@ -29,6 +29,7 @@ var idle := 0.0
 var eye := Vector3.ZERO               # where it was taken: the view held there while it is in the hands
 var eye_yaw := 0.0
 var prompt := ""
+var about := ""      # the tile whose text {Y} shows here (main.gd; "": none)
 var frames := 0
 var was_b := false
 
@@ -205,6 +206,7 @@ func _playing_elsewhere() -> bool:
 
 func _prompt() -> void:
 	prompt = ""
+	about = ipad.GAMES[ipad.sel][0] if held and not ipad.playing() else ""
 	if held:
 		var next: String = VIEWS[(view + 1) % VIEWS.size()]
 		if ipad.playing(): prompt = "The iPad: %s\n{X} Home\n{R3} %s\n{L3} In your pocket" % [ipad.title(), next]

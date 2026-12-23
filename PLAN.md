@@ -42,15 +42,17 @@ TO DO, the release:
 - Known hitches: Goat Up's start, Neon's start near the tunnel's end, the arch.
 TO DO, the visit:
 - Real films for the hall and the second room (32), played by the owner: films of the games' own pixels, nothing lost
-  (MUSEUM.md THE FILMS OF THE GAMES' OWN PIXELS). Batches 1 and 2 (16 films) are in, in the play folder, seen by the
-  owner on the PC and the Deck (22 Dec: "comparable to previous perf but looking much better"). NEXT:
-  1. The owner plays film_batch_3.bat and film_batch_4.bat (planned for 23 Dec). Then check the films, refresh the
-     play folder, a longer Deck walk (a few minutes, both sides of the hall and the second room), read its log.
+  (MUSEUM.md THE FILMS OF THE GAMES' OWN PIXELS). ALL 32 ARE IN, in the play folder (23 Dec); batches 1 and 2 seen by
+  the owner on the PC and the Deck (22 Dec: "comparable to previous perf but looking much better"). NEXT:
+  1. The owner's look at batches 3 and 4 and a longer Deck walk (a few minutes, both sides of the hall and the second
+     room); read its log.
   2. The Deck's slow frames: 1 - 11 over 20 ms in 10 s with the new films (0 - 4 before), the averages fine. Cause not
      known; a guess: a film starting, or changing to the whole CRT. Have the performance log say what the films were
      doing at each slow frame, then prepare films ahead or start them one at a time if that is it. No film needs
      playing again for it.
   Super Deflex's film stays on its title ON PURPOSE (the owner's): leave it.
+- The games' documents in the info panel: ALL IN (owner 2026-12-23): 146 documents, 65 games (MUSEUM.md A GAME'S
+  DOCUMENTS). All of them ship, whoever published them (owner 2026-12-23).
 - Sound from each exhibit's own place; clicks on the panels; solid screens (one can walk through some).
 - A Credits page in the museum's menu; look sensitivity and field of view in its options.
 - Second passes: the bedroom and its corridor, the VLM-2 tunnel, the Tower's inside, the holodeck.
@@ -332,8 +334,8 @@ overhaul" has them in full):
   paragraph for the museum, 2-3 paragraphs, versions inside, OUR pad + keyboard controls only, sources listed,
   unsure facts marked. Plain curator's voice, British spelling. A script joins them into one document to read.
 - DOCUMENTS: manuals / inlays / instruction sheets and Llamasoft's own writing, from the known archives, through
-  quarantine\, into Documents\ (not in git) with a table (what, where from, whose, ship yes / no / ask). Nothing
-  ships until the owner has gone through the table. The library (launcher + museum) is later.
+  quarantine\, into Documents\ (not in git) with a table (what, where from, whose, ship yes / no / ask). All
+  of them ship (owner 2026-12-23: "include all scans regardless of origin"). The library (launcher + museum) is later.
 - HOW: mock-up pictures first (4K and 1280x800: Mosaic, Grid, List, a codex page, a menu), code after the owner's
   marks. Subagents allowed for the text and the document hunt (every file checked before the owner sees it).
 - ORDER: 1 the small things - DONE 2026-12-19, for the owner to try (looping in every view, touch / mouse on

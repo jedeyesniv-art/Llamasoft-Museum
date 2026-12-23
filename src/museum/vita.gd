@@ -54,6 +54,7 @@ var view := 0
 var view_at := -9.0
 var lit := 0.0
 var prompt := ""
+var about := ""      # the tile whose text {Y} shows here (main.gd; "": none)
 var frames := 0
 var room_layer := 1
 
@@ -238,6 +239,7 @@ func update(delta: float, pad: Array, hz: float) -> void:
 	pic.visible = lit > 0.001
 	# the prompts
 	prompt = ""
+	about = "txk" if not held and _aimed(main.player_pos) else ""
 	if held:
 		var what := "TxK on the PlayStation Vita" if showing else "TxK is starting..."
 		prompt = what + "\n{R3} %s\n{L3} In your pocket" % VIEWS[(view + 1) % VIEWS.size()]

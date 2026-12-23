@@ -1,0 +1,162 @@
+# The games' own documents shown in the museum (tools/museum/documents.py makes Museum\documents from this table).
+# tile: the games it is listed under (docs/games/<tile>.md; commas between; kept once, under the first); id: its name
+# there; kind + about: its two labels; ship: yes for all of them, whoever published it (the
+# owner, 2026-12-23) - a release takes the lot; whose: who wrote or published it; sources: under quarantine\documents, quarantine\covers\ia or the repo,
+# " + " between: a picture, a .cbr, a .pdf (#2-7,9: those pages), x.zip!name, or words (.htm .php .txt .md:
+# "A title = source" makes a chapter; #FROM..TO a part). A game's documents are listed in this table's order.
+# tile	id	kind	about	ship	whose	sources
+# the 8-bit games: their own sheets first
+gridrunner	llamasoft_c64	Instruction sheet	Commodore 64, Llamasoft, 1983	yes	Llamasoft / Jeff Minter	gridrunner/Gridrunner-Llamasoft/Gridrunner-Llamasoft-Instructions01.jpg + gridrunner/Gridrunner-Llamasoft/Gridrunner-Llamasoft-Instructions02.jpg
+gridrunner	llamasoft_a8	Instruction sheet	Atari 8-bit, Llamasoft, 1983	yes	Llamasoft / Jeff Minter	gridrunner/gridrunner_llamasoft_i.jpg + gridrunner/gridrunner_llamasoft_i_2.jpg
+gridrunner	hesware_c64	Cartridge manual	Commodore 64, HesWare, 1982	yes	HesWare (Human Engineered Software); text Jeff Minter	gridrunner/gridrunner-hes-ware/Gridrunner_HesWare.pdf
+gridrunner	hesware_a8	Cartridge manual	Atari 8-bit, HesWare, 1983	yes	HesWare (Human Engineered Software); text Jeff Minter	gridrunner/Gridrunner_Hesware.pdf
+matrix	llamasoft	Instruction sheet	Llamasoft, 1983	yes	Llamasoft / Jeff Minter	matrix/MatrixLlamasoftTapeInstructions01.jpg + matrix/MatrixLlamasoftTapeInstructions02.jpg
+matrix	hesware	Cartridge manual	HesWare, 1983: sold in America as Attack of the Mutant Camels	yes	HesWare (Human Engineered Software); text Jeff Minter	matrix/Attack_of_the_Mutant_Camels_1983_HES.pdf
+laser_zone	llamasoft	Tape inlay	Llamasoft, 1983	yes	Llamasoft / Jeff Minter	laser_zone/Laser_Zone_1983_Llamasoft.pdf
+amc	llamasoft_a8	Instruction sheet	Atari 8-bit, Llamasoft, 1983	yes	Llamasoft / Jeff Minter	amc/attack_of_the_mutant_camels_i.jpg + amc/attack_of_the_mutant_camels_i_2.jpg
+hover_bovver	llamasoft	Instruction sheet	Llamasoft, 1983	yes	Llamasoft / Jeff Minter	HoverBoverLlamasoftTape/HoverBoverLlamasoftTape/HoverBoverLlamasoftTapeInstructions01.jpg + HoverBoverLlamasoftTape/HoverBoverLlamasoftTape/HoverBoverLlamasoftTapeInstructions02.jpg
+traxx	llamasoft	Tape inlay	Llamasoft, 1982	yes	Llamasoft / Jeff Minter	traxx/Traxx_1982_Llamasoft.pdf
+headbangers_heaven	inlay	Tape inlay	ZX Spectrum, Llamasoft, 1983	yes	Llamasoft / Jeff Minter	headbangers_heaven/HeadbangersHeaven_2.jpg
+headbangers_heaven	words	The instructions	ZX Spectrum, typed in by Paul Thompson, 2003	yes	Llamasoft / Jeff Minter	headbangers_heaven/HeadbangersHeaven.txt
+super_deflex	inlay	Tape inlay	ZX Spectrum, Llamasoft	yes	Llamasoft / Jeff Minter	super_deflex/Superdeflex.jpg
+rmc	llamasoft	Instruction sheet	Llamasoft, 1983	yes	Llamasoft / Jeff Minter	rmc/Revenge_of_the_Mutant_Camels_1983_Llamasoft_333_Instructions.pdf
+sheep_in_space	llamasoft	Instruction sheet	Llamasoft, 1984	yes	Llamasoft / Jeff Minter	SheepInSpaceLlamasoftTape/SheepInSpaceLlamasoftTape/SheepInSpaceLlamasoftTapeInstructions01.jpg + SheepInSpaceLlamasoftTape/SheepInSpaceLlamasoftTape/SheepInSpaceLlamasoftTapeInstructions02.jpg
+hellgate	llamasoft_c64	Instruction sheet	Commodore 64, Llamasoft, 1984	yes	Llamasoft / Jeff Minter	hellgate/Hellgate_1984_Llamasoft.pdf
+ancipital	llamasoft	Instruction sheet	Llamasoft, 1984	yes	Llamasoft / Jeff Minter	AncipitalLlamasoft/AncipitalLlamasoft/AncipitalLlamasoftTapeInstructions01.jpg + AncipitalLlamasoft/AncipitalLlamasoft/AncipitalLlamasoftTapeInstructions02.jpg
+ancipital	map	Manual pages, with the map	from the Yak's Progress collection	yes	Llamasoft / Jeff Minter	ancipital/ancipital-manual-scan-1.png + ancipital/ancipital-manual-scan-2.png + ancipital/ancipital-manual-scan-3.png
+psychedelia,batalyx	llamasoft	Psychedelia: the manual	Llamasoft, 1984	yes	Llamasoft / Jeff Minter	psychedelia/psychedelia.zip!psych1.jpg + psychedelia/psychedelia.zip!psych2.jpg + psychedelia/psychedelia.zip!psych3.jpg
+mama_llama	llamasoft	Manual	Llamasoft, 1985	yes	Llamasoft / Jeff Minter	C64/mamallama-manual.pdf
+batalyx,syncro_ii	llamasoft	Instruction sheet	Llamasoft, 1985	yes	Llamasoft / Jeff Minter	batalyx/batalyx.zip!batalyx01.jpg + batalyx/batalyx.zip!batalyx02.jpg + batalyx/batalyx.zip!batalyx03.jpg + batalyx/batalyx.zip!batalyx04.jpg
+batalyx,syncro_ii	words	The instructions, as text	Commodore 64	yes	Llamasoft / Jeff Minter	C64/batalyx-c64.zip!batalyx.txt
+syncro,syncro_ii	horizons_1985	The game as it was published	Commodore Horizons, January 1985: the article and its listing	yes	Commodore Horizons (Scot Press); article Jeff Minter	Syncro/Synchro article.pdf + Syncro/Synchro code.pdf
+iridis_alpha,torus	hewson	Manual	Hewson, 1986	yes	Hewson Consultants; text Jeff Minter	IridisAlphaHewson/IridisAlphaHewson/IridisAlphaHewsonTapeInstructions01.jpg + IridisAlphaHewson/IridisAlphaHewson/IridisAlphaHewsonTapeInstructions02.jpg + IridisAlphaHewson/IridisAlphaHewson/IridisAlphaHewsonTapeInstructions03.jpg + IridisAlphaHewson/IridisAlphaHewson/IridisAlphaHewsonTapeInstructions04.jpg + IridisAlphaHewson/IridisAlphaHewson/IridisAlphaHewsonTapeInstructions05.jpg + IridisAlphaHewson/IridisAlphaHewson/IridisAlphaHewsonTapeInstructions06.jpg
+iridis_alpha,torus	diary	The development diary	Jeff Minter, January to June 1986	yes	Llamasoft / Jeff Minter	reference/iridisalpha/IridisAlphaDevelopmentDiary.md
+voidrunner	mastertronic	Tape inlay	Mastertronic, 1987	yes	Mastertronic; text Jeff Minter	voidrunner/VoidrunnerMastertronicTapeInlay01.jpg + voidrunner/VoidrunnerMastertronicTapeInlay02.jpg
+voidrunner	words	The story and instructions	ZX Spectrum, Mastertronic, 1987	yes	Mastertronic	voidrunner/Voidrunner.txt
+romc	mastertronic	Tape inlay	Commodore 64, Mastertronic	yes	Mastertronic; text Jeff Minter	romc/revenge2.zip!revenge1.jpg + romc/revenge2.zip!revenge2.jpg
+romc	mastertronic_st	Instruction sheet	Atari ST, Mastertronic, 1988	yes	Mastertronic; text Jeff Minter	romc/revenge_ii_mastertronics_i.jpg + romc/revenge_ii_mastertronics_i_2.jpg
+amc,matrix,laser_zone,hover_bovver,rmc,sheep_in_space,metagalactic_llamas,ancipital	yaks_progress	Yak's Progress: the manual	the collection of eight games, Commodore 64, Llamasoft	yes	Llamasoft / Jeff Minter	YaksProgressLlamasoft/YaksProgressLlamasoft/YaksProgressLlamasoftDiskInstructions01.jpg + YaksProgressLlamasoft/YaksProgressLlamasoft/YaksProgressLlamasoftDiskInstructions02.jpg + YaksProgressLlamasoft/YaksProgressLlamasoft/YaksProgressLlamasoftDiskInstructions03.jpg + YaksProgressLlamasoft/YaksProgressLlamasoft/YaksProgressLlamasoftDiskInstructions04.jpg + YaksProgressLlamasoft/YaksProgressLlamasoft/YaksProgressLlamasoftDiskInstructions05.jpg + YaksProgressLlamasoft/YaksProgressLlamasoft/YaksProgressLlamasoftDiskInstructions06.jpg + YaksProgressLlamasoft/YaksProgressLlamasoft/YaksProgressLlamasoftDiskInstructions07.jpg + YaksProgressLlamasoft/YaksProgressLlamasoft/YaksProgressLlamasoftDiskInstructions08.jpg + YaksProgressLlamasoft/YaksProgressLlamasoft/YaksProgressLlamasoftDiskInstructions09.jpg + YaksProgressLlamasoft/YaksProgressLlamasoft/YaksProgressLlamasoftDiskInstructions10.jpg + YaksProgressLlamasoft/YaksProgressLlamasoft/YaksProgressLlamasoftDiskInstructions11.jpg + YaksProgressLlamasoft/YaksProgressLlamasoft/YaksProgressLlamasoftDiskInstructions12.jpg
+# Jeff Minter's notes on each, 1997
+abductor	yak_1997	Jeff Minter's note	from his web site, 1997	yes	Llamasoft / Jeff Minter	_llamasoft/magicnet_yak/abductor.htm
+andes_attack	yak_1997	Jeff Minter's note	from his web site, 1997	yes	Llamasoft / Jeff Minter	_llamasoft/magicnet_yak/andes.htm
+traxx	yak_1997	Jeff Minter's note	from his web site, 1997	yes	Llamasoft / Jeff Minter	_llamasoft/magicnet_yak/traxx.htm
+headbangers_heaven	yak_1997	Jeff Minter's note	from his web site, 1997	yes	Llamasoft / Jeff Minter	_llamasoft/magicnet_yak/headbang.htm
+matrix	yak_1997	Jeff Minter's note	from his web site, 1997	yes	Llamasoft / Jeff Minter	_llamasoft/magicnet_yak/matrix.htm
+laser_zone	yak_1997	Jeff Minter's note	from his web site, 1997	yes	Llamasoft / Jeff Minter	_llamasoft/magicnet_yak/lzone.htm
+amc	yak_1997_a8	Jeff Minter's note	from his web site, 1997: the Atari 8-bit game	yes	Llamasoft / Jeff Minter	_llamasoft/magicnet_yak/aamc.htm
+amc	yak_1997_c64	Jeff Minter's note	from his web site, 1997: the Commodore 64 game	yes	Llamasoft / Jeff Minter	_llamasoft/magicnet_yak/amc.htm
+metagalactic_llamas	yak_1997	Jeff Minter's note	from his web site, 1997	yes	Llamasoft / Jeff Minter	_llamasoft/magicnet_yak/meta.htm
+hover_bovver	yak_1997	Jeff Minter's note	from his web site, 1997	yes	Llamasoft / Jeff Minter	_llamasoft/magicnet_yak/hbovver.htm
+rmc	yak_1997	Jeff Minter's note	from his web site, 1997	yes	Llamasoft / Jeff Minter	_llamasoft/magicnet_yak/revenge.htm
+hellgate	yak_1997	Jeff Minter's note	from his web site, 1997	yes	Llamasoft / Jeff Minter	_llamasoft/magicnet_yak/hellgate.htm
+sheep_in_space	yak_1997	Jeff Minter's note	from his web site, 1997	yes	Llamasoft / Jeff Minter	_llamasoft/magicnet_yak/sis.htm
+psychedelia	yak_1997	Jeff Minter's note	from his web site, 1997	yes	Llamasoft / Jeff Minter	_llamasoft/magicnet_yak/psych.htm
+colourspace	yak_1997	Jeff Minter's note	from his web site, 1997	yes	Llamasoft / Jeff Minter	_llamasoft/magicnet_yak/cspace.htm
+colourspace_st	yak_1997	Jeff Minter's note	from his web site, 1997	yes	Llamasoft / Jeff Minter	_llamasoft/magicnet_yak/stspace.htm
+mama_llama	yak_1997	Jeff Minter's note	from his web site, 1997	yes	Llamasoft / Jeff Minter	_llamasoft/magicnet_yak/mama.htm
+batalyx	yak_1997	Jeff Minter's note	from his web site, 1997	yes	Llamasoft / Jeff Minter	_llamasoft/magicnet_yak/batalyx.htm
+# the light synthesisers
+psychedelia,batalyx	web	About Psychedelia	Jeff Minter, the Llamasoft web site	yes	Llamasoft / Jeff Minter	psychedelia/psychedelia.php
+colourspace,colourspace_st	manual	Colourspace: the manual, as text	Atari 8-bit, Llamasoft, 1985	yes	Llamasoft / Jeff Minter	Lightsynth/manuals/csp.txt
+colourspace,colourspace_st	web	About Colourspace	Jeff Minter, the Llamasoft web site	yes	Llamasoft / Jeff Minter	colourspace/colourspace.php
+colourspace_st	shareware	The shareware release	Atari ST, August 1991: its text	yes	Llamasoft / Jeff Minter	Lightsynth/manuals/cst.txt
+trip_a_tron	manual	The manual	Llamasoft, 1988, typed up by James Grimwood in 2003	yes	Llamasoft / Jeff Minter; typed up by James "Piku" Grimwood	trip_a_tron/trip-a-tron-manual.pdf
+trip_a_tron	shareware	The shareware release	Atari ST, August 1992: its text	yes	Llamasoft / Jeff Minter	Lightsynth/seed/trip/tripatron/README.DOC
+trip_a_tron	web	About Trip-A-Tron	Jeff Minter, the Llamasoft web site	yes	Llamasoft / Jeff Minter	trip_a_tron/ttron.php
+vlm	jaguar_cd	User's guide: the VLM's pages	Atari Jaguar CD, Atari, 1995	yes	Atari Corporation (now Atari SA)	vlm/JAG CD Guide_text.pdf#1,7-9,12-13
+vlm	notb_1995	The Virtual Light Machine	Jeff Minter's newsletter, February 1995	yes	Llamasoft / Jeff Minter	_llamasoft/magicnet_yak/znotb4.html
+vlm,vlm2	web	The story of the VLM	Jeff Minter, the Llamasoft web site	yes	Llamasoft / Jeff Minter	vlm/vlm.php
+vlm2	n501	Owner's manual: the VLM's page	Samsung DVD-N501, 1999	yes	Samsung Electronics	vlm2/Samsung_DVD_Player_DVD-N501_1999_U.cbr#1,33
+vlm2	n2000	Owner's manual: the VLM's page	Samsung DVD-N2000, 2000	yes	Samsung Electronics	vlm2/Samsung_DVD_Player_DVD-N2000_2000_U.cbr#1,12,27
+vlm2,t3k	gnus_1999	The Gnus, 1999 and 2000	Jeff Minter's news page while the Nuon was made	yes	Llamasoft / Jeff Minter	_llamasoft/magicnet_yak/gnugnus.htm + _llamasoft/magicnet_yak/oxapr99.htm
+neon	x360	The Xbox 360 manual	Jeff Minter, the Llamasoft web site, 2005	yes	Llamasoft / Jeff Minter	neon/x360manual.php + neon/360m1.php + neon/360m2.php + neon/360m3.php + neon/360m4.php
+neon	web	About Neon	Jeff Minter, the Llamasoft web site	yes	Llamasoft / Jeff Minter	neon/neon.php
+# the 16-bit games
+super_gridrunner	action_16	Instruction sheet	Atari ST, Action Sixteen, 1991	yes	Llamasoft / Jeff Minter	super_gridrunner/super_gridrunner_action_16_i.jpg + super_gridrunner/super_gridrunner_action_16_i_2.jpg
+photon_storm	words	The instructions, as text	Atari ST, ARC, 1990	yes	ARC / Atari; text Jeff Minter	Atari/docs/PHOTONSTORM.TXT
+llamatron	read_me	The shareware release	Atari ST, 1991: its text	yes	Llamasoft / Jeff Minter	_llamasoft/softography_zips/llamatron-st.zip!llamatron/READ_ME.TXT
+rmc_st	words	The instructions, as text	Atari ST, Llamasoft, 1992	yes	Llamasoft / Jeff Minter	rmc_st/atari-st-games-revenge-of-the-mutant-camels-10392.html#INSTRUCTIONS</h2>..</pre>
+llamazap	atari	Game manual	Atari Falcon, Atari, 1993: the English pages	yes	Atari Corporation (now Atari SA)	llamazap/llamazap_atari_uk_i.jpg + llamazap/llamazap_atari_uk_i_3.jpg + llamazap/llamazap_atari_uk_i_4.jpg + llamazap/llamazap_atari_uk_i_5.jpg + llamazap/llamazap_atari_uk_i_6.jpg
+llamazap	words	The manual, as text	Atari Falcon, Atari, 1993	yes	Atari Corporation (now Atari SA)	Atari/docs/LLAMAZAP.TXT
+# Tempest, Defender 2000
+t2k	atari_jaguar	Game manual	Atari Jaguar, Atari, 1994	yes	Atari Corporation (now Atari SA)	t2k/Tempest_2000_1994_Atari.pdf
+t2k	notb_1995	The Nature of the Beast	Jeff Minter's newsletter, February 1995	yes	Llamasoft / Jeff Minter	_llamasoft/magicnet_yak/znotb3.html
+t3k	nuon	Game manual	Nuon, Hasbro Interactive, 2000	yes	Hasbro Interactive (now Atari SA)	t3k/Tempest_3000_2000_U.cbr
+t3k	guide	The Unofficial Guide	Jeff Minter, October 2000	yes	Llamasoft / Jeff Minter	_llamasoft/magicnet_yak/t3kguide.htm
+defender_2000	atari_jaguar	Game manual	Atari Jaguar, Atari, 1996	yes	Atari Corporation (now Atari SA)	defender_2000/Defender_2000_1996_Atari.pdf
+defender_2000	diary	The development diary	Jeff Minter, 1995	yes	Llamasoft / Jeff Minter	_llamasoft/magicnet_yak/zjagdev0.html + _llamasoft/magicnet_yak/zjagdev1.html + _llamasoft/magicnet_yak/zjagdev2.html + _llamasoft/magicnet_yak/zjagdev3.html + _llamasoft/magicnet_yak/zjagdev4.html + _llamasoft/magicnet_yak/zjagdev5.html
+defender_2000	notb_1995	On a mission from God	Jeff Minter's newsletter, February 1995	yes	Llamasoft / Jeff Minter	_llamasoft/magicnet_yak/znotb5.html
+t2k,defender_2000	gnus_1997	The Gnus, 1996 and 1997	Jeff Minter's news page	yes	Llamasoft / Jeff Minter	_llamasoft/magicnet_yak/gnus.htm
+txk	genesis	The Road to TxK: Genesis of a Genre	Jeff Minter, the development blog, January 2014	yes	Llamasoft / Jeff Minter	_llamasoft/minotaurproject_blog/devblog_p=74.html
+txk	devblog	The development blog	Jeff Minter, May to August 2013	yes	Llamasoft / Jeff Minter	A new beginning (May 2013) = _llamasoft/minotaurproject_blog/devblog_p=13.html + State of play at First Playable (July 2013) = _llamasoft/minotaurproject_blog/devblog_p=21.html + State of play at Alpha (August 2013) = _llamasoft/minotaurproject_blog/devblog_p=62.html + The Big Video, and a first look at Oculus Rift (August 2013) = _llamasoft/minotaurproject_blog/devblog_p=70.html
+txk	vr_readme	The VR demo: its text	PC, Llamasoft, 2015	yes	Llamasoft / Jeff Minter	Tempest/TxK VR Demo/Readme.txt
+# the PC and console games
+deflex	how	How to play Deflex	Jeff Minter, the Llamasoft web site	yes	Llamasoft / Jeff Minter	deflex/defhow.html
+deflex,deflex_v,super_deflex,mino_deflex	history	The history of Deflex	Jeff Minter, the Llamasoft web site	yes	Llamasoft / Jeff Minter	deflex/dhist.html
+hover_bovver_2	how	How to play Hover Bovver	Jeff Minter, the Llamasoft web site	yes	Llamasoft / Jeff Minter	hover_bovver_2/hbhow.html
+hover_bovver_2,hover_bovver	history	The history of Hover Bovver	Jeff Minter, the Llamasoft web site	yes	Llamasoft / Jeff Minter	hover_bovver_2/hbhist.html
+grpp	how	How to play Gridrunner++	Jeff Minter, August 2002	yes	Llamasoft / Jeff Minter	grpp/how.html
+grpp	history	The history of Gridrunner	Jeff Minter, August 2002	yes	Llamasoft / Jeff Minter	grpp/hist.html
+grpp	versions	What changed, version by version	the Llamasoft web site	yes	Llamasoft / Jeff Minter	grpp/versions.php
+sg	basics	The basics	Jeff Minter: Space Giraffe in two easy levels	yes	Llamasoft / Jeff Minter	sg/space-giraffe-basic.html
+sg	gameplay	The game, piece by piece	Jeff Minter and fuwafuwa	yes	Jeff Minter; additions by fuwafuwa and PVB	sg/space-giraffe-gameplay.html
+sg	enemies	The enemies	Jeff Minter and fuwafuwa	yes	Jeff Minter; additions by fuwafuwa and PVB	sg/space-giraffe-enemies.html
+sg	walkthrough	A walk through levels 1 to 9	Jeff Minter and fuwafuwa	yes	Jeff Minter; additions by fuwafuwa and PVB	sg/space-giraffe-walkthrough.html + sg/space-giraffe-walkthrough-part2.html
+sg	blog_2012	Get the game that nearly cost me everything	Jeff Minter, the Minotaur Project blog, September 2012	yes	Llamasoft / Jeff Minter	_llamasoft/minotaurproject_blog/p=305.html
+grrev	readme	The manual, as text	Llamasoft, 2009	yes	Llamasoft / Jeff Minter	grrev/grrreadme.php
+grrev	style	Ideas for better play	Jeff Minter, 2009	yes	Llamasoft / Jeff Minter	grrev/grr_grstyle.php
+grrev,gridrunner	history	A History of Gridrunner	Jeff Minter, 2009	yes	Llamasoft / Jeff Minter	grrev/grr_hist_gr.php
+grrev	evolution	Revolution Evolution	Jeff Minter on how the game was made, 2009	yes	Llamasoft / Jeff Minter	grrev/grr_grrevev.php
+grrev	flock	Meet the Llamasoft flock	the sheep in the game, Llamasoft, 2009	yes	Llamasoft / Jeff Minter	grrev/grr_beast.php
+grrev	credits	Credits	Llamasoft, 2009	yes	Llamasoft / Jeff Minter	grrev/grrcredits.php
+polybius	manual	Mini manual	Jeff Minter, the Minotaur Project blog, December 2018	yes	Llamasoft / Jeff Minter	_llamasoft/minotaurproject_blog/p=484.html
+polybius	early	Early Days	Jeff Minter, the Minotaur Project blog, May 2017	yes	Llamasoft / Jeff Minter	_llamasoft/minotaurproject_blog/p=440.html
+polybius	out	It is out	Jeff Minter, the Minotaur Project blog, May 2017	yes	Llamasoft / Jeff Minter	_llamasoft/minotaurproject_blog/p=433.html
+gr2018,mino_rescue_vr	arcade_manual	Minotaur Arcade: mini manual	Jeff Minter, the Minotaur Project blog, December 2018	yes	Llamasoft / Jeff Minter	_llamasoft/minotaurproject_blog/p=475.html
+gr2018,mino_rescue_vr	arcade	Introducing Minotaur Arcade	Jeff Minter, the Minotaur Project blog, August 2018	yes	Llamasoft / Jeff Minter	_llamasoft/minotaurproject_blog/p=461.html
+mino_rescue_vr,mino_rescue	readme	Minotaur Rescue VR: its text	PC, Llamasoft, 2014	yes	Llamasoft / Jeff Minter	Minotaur/MinotaurRescueVR/Readme.txt
+# the Minotaur Project
+mino_rescue	released	Minotaur Rescue released	Jeff Minter, the Minotaur Project blog, January and March 2011	yes	Llamasoft / Jeff Minter	_llamasoft/minotaurproject_blog/p=9.html + The update (March 2011) = _llamasoft/minotaurproject_blog/p=63.html
+mino_minotron	blog	I have been a busy ox. Again.	Jeff Minter, the Minotaur Project blog, February 2011	yes	Llamasoft / Jeff Minter	_llamasoft/minotaurproject_blog/p=43.html
+mino_deflex	blog	Deflex, out now	Jeff Minter, the Minotaur Project blog, July 2011	yes	Llamasoft / Jeff Minter	_llamasoft/minotaurproject_blog/p=68.html
+mino_goatup	blog	New iOS game: GoatUp	Jeff Minter, the Minotaur Project blog, September 2011	yes	Llamasoft / Jeff Minter	_llamasoft/minotaurproject_blog/p=140.html
+mino_goatup	vcs	GoatUp was almost an Atari VCS game	Jeff Minter, the Minotaur Project blog, September 2011	yes	Llamasoft / Jeff Minter	_llamasoft/minotaurproject_blog/p=158.html
+mino_minos	blog	Caverns of Minos	Jeff Minter, the Minotaur Project blog, January 2012	yes	Llamasoft / Jeff Minter	_llamasoft/minotaurproject_blog/p=176.html + Out now (19 January 2012) = _llamasoft/minotaurproject_blog/p=205.html
+mino_gridrunner	blog	Gridrunner submitted to Apple	Jeff Minter, the Minotaur Project blog, February 2012	yes	Llamasoft / Jeff Minter	_llamasoft/minotaurproject_blog/p=208.html
+mino_gridrunner,gridrunner	gnus	Various items of Gridrunner-related gnus	Jeff Minter, the Minotaur Project blog, August 2012	yes	Llamasoft / Jeff Minter	_llamasoft/minotaurproject_blog/p=283.html
+mino_fiveaday	blog	Five a Day finished	Jeff Minter, the Minotaur Project blog, April 2012	yes	Llamasoft / Jeff Minter	_llamasoft/minotaurproject_blog/p=225.html
+mino_superoxwars	blog	Super Ox Wars is released	Jeff Minter, the Minotaur Project blog, June 2012	yes	Llamasoft / Jeff Minter	_llamasoft/minotaurproject_blog/p=238.html
+mino_goatup2	first_look	Being Matthew Smith: a first look	Jeff Minter, the Minotaur Project blog, December 2012	yes	Llamasoft / Jeff Minter	_llamasoft/minotaurproject_blog/p=338.html
+mino_goatup2	blog	GoatUp 2 submitted to Apple	Jeff Minter, the Minotaur Project blog, March 2013	yes	Llamasoft / Jeff Minter	_llamasoft/minotaurproject_blog/p=356.html
+mino_rescue,mino_minotron,mino_deflex,mino_goatup,mino_minos,mino_gridrunner,mino_fiveaday,mino_superoxwars,mino_goatup2	where_gone	Where have all the iOS games gone?	Jeff Minter, the Minotaur Project blog, June 2016	yes	Llamasoft / Jeff Minter	_llamasoft/minotaurproject_blog/p=376.html
+# the printed newsletters: each with the games it is about
+sheep_in_space,metagalactic_llamas,hover_bovver,amc	notb_1984_06	The Nature of the Beast	the Llamasoft newsletter, issue 1, June 1984	yes	Llamasoft / Jeff Minter	reference/iridisalpha/docs/nature_of_the_beast.pdf#2-7
+ancipital,rmc,hover_bovver	notb_1984_09	The Nature of the Beast	the Llamasoft newsletter, issue 2, September 1984	yes	Llamasoft / Jeff Minter	reference/iridisalpha/docs/nature_of_the_beast.pdf#8-13
+ancipital,rmc,hellgate	notb_1984_3	The Nature of the Beast	the Llamasoft newsletter, issue 3, 1984	yes	Llamasoft / Jeff Minter	reference/iridisalpha/docs/nature_of_the_beast.pdf#14-21
+psychedelia,mama_llama,colourspace	notb_1985_4	The Nature of the Beast	the Llamasoft newsletter, issue 4, 1985	yes	Llamasoft / Jeff Minter	reference/iridisalpha/docs/nature_of_the_beast.pdf#22-31
+colourspace,psychedelia,mama_llama	notb_1985_5	The Nature of the Beast	the Llamasoft newsletter, issue 5, 1985	yes	Llamasoft / Jeff Minter	reference/iridisalpha/docs/nature_of_the_beast.pdf#32-43
+batalyx,syncro_ii,colourspace,colourspace_st	notb_1985_6	The Nature of the Beast	the Llamasoft newsletter, issue 6, 1985	yes	Llamasoft / Jeff Minter	reference/iridisalpha/docs/nature_of_the_beast.pdf#44-53
+iridis_alpha,torus,batalyx,colourspace	notb_1986_8	The Nature of the Beast	the Llamasoft newsletter, issue 8, 1986	yes	Llamasoft / Jeff Minter	reference/iridisalpha/docs/nature_of_the_beast.pdf#54-63
+iridis_alpha,torus	notb_1986_9	The Nature of the Beast	the Llamasoft newsletter, issue 9, 1986	yes	Llamasoft / Jeff Minter	reference/iridisalpha/docs/nature_of_the_beast.pdf#64-73
+colourspace_st,iridis_alpha	notb_1987_10	The Nature of the Beast	the Llamasoft newsletter, issue 10	yes	Llamasoft / Jeff Minter	reference/iridisalpha/docs/nature_of_the_beast.pdf#74-85
+trip_a_tron	notb_1988_early	The Nature of the Beast	the Llamasoft newsletter, early 1988	yes	Llamasoft / Jeff Minter	reference/iridisalpha/docs/NotB_Early_1988.pdf
+romc,trip_a_tron,colourspace_st	notb_1988_late	The Nature of the Beast	the Llamasoft newsletter, late 1988	yes	Llamasoft / Jeff Minter	reference/iridisalpha/docs/NotB_Late_1988.pdf
+super_gridrunner,andes_attack_st,trip_a_tron,amc	notb_1989_10	The Nature of the Beast	the Llamasoft newsletter, October 1989	yes	Llamasoft / Jeff Minter	reference/iridisalpha/docs/NotB_Oct_1989.pdf
+llamatron,photon_storm,defender_2,super_gridrunner,andes_attack_st	notb_1991_early	The Nature of the Beast	the Llamasoft newsletter, early 1991	yes	Llamasoft / Jeff Minter	reference/iridisalpha/docs/NotB_Early_1991.pdf#1@90 + reference/iridisalpha/docs/NotB_Early_1991.pdf#2-8
+rmc_st,llamatron	notb_1991_09	The Nature of the Beast	the Llamasoft newsletter, September 1991	yes	Llamasoft / Jeff Minter	reference/iridisalpha/docs/NotB_Sept_1991.pdf
+llamazap,hardcore,t2k,defender_2,vlm	notb_1993_09	The Nature of the Beast	the Llamasoft newsletter, September 1993	yes	Llamasoft / Jeff Minter	reference/iridisalpha/docs/NotB_Sept_1993.pdf
+# how it began, and what became of it
+3d_labyrinth,andes_attack,abductor,traxx,blitzkrieg,headbangers_heaven,rox_iii,gridrunner,ratman	history_8	The Dawn of Llamasoft	The History of Llamasoft, part 8, Jeff Minter, July 2006	yes	Jeff Minter; the Llamasoft web site (also Way of the Rodent)	_llamasoft/lshistory8.php
+3d_labyrinth,ratman,rox_iii,deflex_v,headbangers_heaven,blitzkrieg	skeletons	Skeletons in the Closet: my own early VIC-20 efforts	Jeff Minter, the Minotaur Project blog, September 2012	yes	Llamasoft / Jeff Minter	_llamasoft/minotaurproject_blog/p=302.html
+rox_iii,andes_attack,traxx,super_deflex	c64_birthday	Happy birthday C64!	Jeff Minter, the Minotaur Project blog, August 2012	yes	Llamasoft / Jeff Minter	_llamasoft/minotaurproject_blog/p=266.html
+matrix,abductor,laser_zone,gridrunner,hellgate	c16_ripoffs	The odd little world of Commodore 16 ripoffs	Jeff Minter, the Minotaur Project blog, November 2012	yes	Llamasoft / Jeff Minter	_llamasoft/minotaurproject_blog/p=329.html
+deflex_v,jeff_minter_story	history_1	In the beginning...	The History of Llamasoft, part 1, Jeff Minter, March 2004	yes	Jeff Minter; the Llamasoft web site (also Way of the Rodent)	_llamasoft/lshistory1.php
+deflex_v,jeff_minter_story	history_2	Colour, Sound, Poking Around...	The History of Llamasoft, part 2, Jeff Minter, March 2004	yes	Jeff Minter; the Llamasoft web site (also Way of the Rodent)	_llamasoft/lshistory2.php
+deflex_v,jeff_minter_story	history_3	Welcome to the Machine	The History of Llamasoft, part 3, Jeff Minter, April 2004	yes	Jeff Minter; the Llamasoft web site (also Way of the Rodent)	_llamasoft/lshistory3.php
+deflex_v,jeff_minter_story	history_4	The Joy of ZX and Hex	The History of Llamasoft, part 4, Jeff Minter, June 2004	yes	Jeff Minter; the Llamasoft web site (also Way of the Rodent)	_llamasoft/lshistory4.php
+deflex_v,jeff_minter_story	history_5	Fur-ther Education	The History of Llamasoft, part 5, Jeff Minter, September 2004	yes	Jeff Minter; the Llamasoft web site (also Way of the Rodent)	_llamasoft/lshistory5.php
+deflex_v,jeff_minter_story	history_6	Higher Learning	The History of Llamasoft, part 6, Jeff Minter, March 2005	yes	Jeff Minter; the Llamasoft web site (also Way of the Rodent)	_llamasoft/lshistory6.php
+rox_iii,3d_labyrinth,deflex_v,jeff_minter_story	history_7	Pre-History and Beginning	The History of Llamasoft, part 7, Jeff Minter	yes	Jeff Minter; the Llamasoft web site (also Way of the Rodent)	_llamasoft/lshistory7.php
+jeff_minter_story,gridrunner	brief_1995	A Brief History of Llamasoft	Jeff Minter's newsletter, February 1995	yes	Llamasoft / Jeff Minter	_llamasoft/magicnet_yak/znotb1.html
+jeff_minter_story,gridrunner	jeff	Jeff Minter, by himself	the Llamasoft web site	yes	Llamasoft / Jeff Minter	_llamasoft/jeff.php
+jeff_minter_story,sheep_in_space	olympic	When Llamasoft abused the Olympic copyright	Jeff Minter, the Minotaur Project blog, July 2012	yes	Llamasoft / Jeff Minter	_llamasoft/minotaurproject_blog/p=260.html

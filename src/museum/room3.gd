@@ -121,6 +121,7 @@ var auto_menu := false              # (tests: --x=stmenu - Back pressed in the g
 var was := 0                        # the pad's buttons last frame
 var stick_was := 0
 var prompt := ""
+var about := ""      # the tile whose text {Y} shows here (main.gd; "": none)
 var here := false
 var auto := ""                      # (tests: --x=sit, --x=box, --x=st0..6, --x=robe)
 var frames := 0
@@ -1438,6 +1439,7 @@ func update(delta: float, p: Vector3, yaw: float, pitch: float, pad: Array, hz: 
 	var flip := stick if stick != stick_was else 0
 	stick_was = stick
 	prompt = ""
+	about = DISKS[sel][1] if at == At.BROWSE else ""
 	match at:
 		At.WALK:
 			if not here: pass
@@ -1586,6 +1588,7 @@ func _sky(delta: float, hz: float) -> void:
 		sky.volume = 0
 		sky.send_tick(buttons, axes, true, hz)
 		sky.take(false)
+	if main.tries.has("diskbox") and frames == 240: at = At.BROWSE   # (tests: --x=warp6,diskbox - the disk box in the hands)
 	if main.tries.has("skyshot") and frames % 200 == 0 and sky.pic_w > 0:   # (tests: the sky's own picture, every 200 frames)
 		sky.picture_image.save_png(sky.userdata.path_join("sky_%04d.png" % frames))
 	# the beams: each half of the picture's colour, eased; a leap in brightness is a burst - the lamp swells and decays

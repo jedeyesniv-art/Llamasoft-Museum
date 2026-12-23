@@ -58,6 +58,8 @@ games and files the Collection has - it would have zero games without it. A rele
   Games also inside "Llamasoft: The Jeff Minter Story" still ship; it gets a Steam tile.
 - Tempest: no game files except the TxK PC beta (TxK VR Demo\, Frogacuda's gift; credit him). Arcade Tempest is
   dropped ("It's Tempest but not Llamasoft").
+- The museum's documents (manuals, sheets, newsletters: tools/museum/documents.tsv) all ship, whoever published them
+  (owner 2026-12-23).
 - Sourcing: missing / replacement images may be downloaded from known archives (llamasoft.co.uk, archive.org, TOSEC /
   GameBase-style sets) into quarantine\, checked against VICE, and reported.
 

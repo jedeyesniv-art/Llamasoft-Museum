@@ -222,6 +222,7 @@ var t := 0.0
 var tint_target := Color(1, 1, 1)
 var tint_next := 0.0
 var prompt := ""
+var about := ""      # the tile whose text {Y} shows here (main.gd; "": none)
 var frames := 0
 var fade := 0.0
 var sg_tried := false
@@ -1554,11 +1555,13 @@ func _colour_of(img: Image) -> Color:
 
 func _prompt(p: Vector3) -> void:
 	prompt = ""
+	about = ""
 	if neon_pad:
 		prompt = "Neon's own controls\n{L3} Close"
 	elif played:
 		prompt = "%s (%s)\n{R3} Another view\n{L3} Close" % [_title(game), view_name()]
 	elif menu:
+		if not play_wait: about = ["sg", "grrev"][pick]
 		prompt = ("%s is starting...\n{L3} Close" % _title(game)) if play_wait else "The screen\n{DPAD} Pick a game\n{A} Play it\n{B}{L3} Close"
 	elif sitting:
 		prompt = "In the armchair\n{A} The screen\n{L3} Leave"
@@ -1569,6 +1572,7 @@ func _prompt(p: Vector3) -> void:
 		elif game >= 0 and left_at >= 0.0: prompt = "%s is still running\n{A} Back to it\n{L3} Close now\nCloses in %d s" % [_title(game), int(ceil(LEAVE_KEEP - (t - left_at)))]
 		else: prompt = "Space Giraffe, Gridrunner Revolution\n{A} Choose a game"
 	elif neon_can(p):
+		if main.inventory.items.is_empty() and not main.vita._aimed(p): about = "neon"   # (the whole void is its spot: {Y} there is the handhelds' once one is carried)
 		prompt = "{X} Neon's presets and the music"
 
 
