@@ -675,6 +675,9 @@ floor plan only:
   artefacts"). The Theora films hold the finished CRT picture: noise in the blacks, colour smeared at edges. A .film
   (tools/museum/film_pack.py: its layout) holds the game's flat picture, lossless (zstd, a quarter second a piece), and
   raw_film.gd draws the CRT as it plays, in the video player's place in screen.gd; a game without one keeps its .ogv.
+  - By itself (2026-12-23, the last four: Sheep's corridor, Syncro, Torus, Torus Two): record_session.gd --games=ID --all
+    --auto=60 with --hold=left --skip=8.5 --size=1280x960 (Sheep: flown left, fire tapped, no title) or --still --skip=2
+    (the demos). The videos they replace stay in Museum\loops, never shipped. --x=videofilms shows them.
   - Recorded by record_session.gd (film_session.bat): takes in Museum\film\takes (the masters, never shipped).
   - The nearest FILMS_NEAR (2) have the whole CRT, the rest THE FAR LOOK (scanlines, one 640 x 480 pass, its colour
     and light matched to within ~10 %); drawn only as the picture changes. main.gd _films_near.
@@ -3276,6 +3279,13 @@ session, the floor, recentring, its rate, the controllers' bindings - Godot's de
     best, 30 with the museum at 60, and the games keep pace by their frames. ipad.gd tick_hz(): 120 only when the
     museum really runs that fast, else 60 (a picture at every tick). Here, the museum held to 60 (--x=maxfps60):
     Gridrunner 30 -> 60 pictures a second (--x=hz90: as before).
+  EACH PICTURE ONCE IN A PLAY FOLDER (owner 2026-12-23, the release's size): package_collection.ps1 runs
+  tools/museum/ship_pictures.py on the play folder's museum\files: a plain picture with its packed one is left out (not
+  art\cabs: read as they are), packed ones of models not shipped go, a model's own pictures become a dot each (a JPEG
+  for a .jpg: Godot's reader goes by the name). Museum\ here keeps everything; a changed file is written new, never
+  into its hard link. So a script that opens a picture of Museum\ itself, not through look.gd, needs it in KEEP there.
+  The long sounds are .ogg (tools/museum/sounds_ogg.py: the arcade's four, the rainforest). A public release:
+  2830 -> 2031 MB, its zip 2111 -> 1465 MB (GitHub: 2147 MB a file). Checked: 26 places, 493 packed as before.
   THE PACKED TEXTURES (2026-12-21, owner: "ipad works better now and Psych shows on the wall - it looks like this has
   a large impact on performance in the second room though. There is still a large stutter entering the Neon Void").
   The Deck's log (the run before): at the void's door a frame of 3.5 s, kswapd0 (Linux's swapper) 109 % of a core,

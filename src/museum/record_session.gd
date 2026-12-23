@@ -2,6 +2,8 @@
 # batch one after another, each played by hand and kept as its own pixels, nothing lost - Museum\film\takes\<game>.take
 # (its pictures) and .wav (its sound); tools/museum/film_pack.py makes the museum's film of them (film_session.bat).
 #   --games=a,b,c   (their retro8 ids)   --all: those with a take already too   --size=1280x960 the game's window
+#   --auto=N --hold=left|right: N seconds played by itself, that way held and fire tapped (the Sheep corridor's);
+#   --auto=N --still: left alone (the demos); --skip=N: its first N seconds not in the film
 #   tests: --auto=N (N seconds played by itself, kept)   --takes=<dir>   --userdata=<dir>
 # A card (A starts, X a go without the camera, Y the next game), the game (Back ends it; the clock is not in the film),
 # then keep it / again / leave it. A take there already is written over only by a new one kept.
@@ -64,6 +66,9 @@ var at := 0
 var state := CARD
 var all := false
 var auto := 0.0
+var hold := ""
+var still := false
+var skip := 0.0
 var takes := ""
 var userdata := ""
 var size_ := ""                       # (as its screen in the museum has it: _size)
@@ -77,6 +82,7 @@ var was_down := {}
 var hold_off := true                 # a button still down from the card: not the game's
 var note := ""
 var frames := 0
+var began := 0                       # the frame the film starts at (--skip)
 var heard := 0                       # bytes of sound taken
 
 
@@ -85,6 +91,9 @@ func _ready() -> void:
 		if a.begins_with("--games="): games = a.substr(8).split(",", false)
 		elif a == "--all": all = true
 		elif a.begins_with("--auto="): auto = float(a.substr(7))
+		elif a.begins_with("--hold="): hold = a.substr(7)
+		elif a == "--still": still = true
+		elif a.begins_with("--skip="): skip = float(a.substr(7))
 		elif a.begins_with("--takes="): takes = a.substr(8)
 		elif a.begins_with("--userdata="): userdata = a.substr(11)
 		elif a.begins_with("--size="): size_ = a.substr(7)
@@ -131,6 +140,7 @@ func _start(practice_: bool) -> void:
 	tape = PackedByteArray()
 	frames = 0
 	heard = 0
+	began = 0
 	ex = Taped.new(games[at], port, userdata.path_join(games[at]), _size(games[at]), PackedStringArray(["--exhibit-raw=always"]))
 	ex.use_raw_look()
 	ex.send_sound = true
@@ -159,6 +169,12 @@ func _pressed(b: int, key: int) -> bool:   # (gone down since the last look)
 func _pad() -> Array:
 	var b := 0
 	var ax := [0, 0, 0, 0, 0, 0]
+	if still: return [b, ax]
+	if hold != "":                       # (record.gd's way: fire starts the game too)
+		var t := int(frames * 60.0 / hz)
+		if (t / 5) % 2 == 0: b |= 1 << JOY_BUTTON_A
+		if t > 150: b |= 1 << (JOY_BUTTON_DPAD_LEFT if hold == "left" else JOY_BUTTON_DPAD_RIGHT)
+		return [b, ax]
 	if auto > 0.0:
 		if (frames / 20) % 2 == 0: b |= 1 << JOY_BUTTON_A
 		if frames > 240: b |= 1 << (JOY_BUTTON_DPAD_LEFT if (frames / 70) % 2 == 0 else JOY_BUTTON_DPAD_RIGHT)
@@ -207,7 +223,7 @@ func _play(back: bool) -> void:
 	if state == WAIT:
 		if ex.px_w > 0:
 			ex.sound.clear()
-			ex.taping = not practice
+			ex.taping = not practice and skip <= 0.0
 			state = PLAY
 			var lead := PackedVector2Array()
 			lead.resize(2400)
@@ -217,10 +233,15 @@ func _play(back: bool) -> void:
 			state = CARD
 		return
 	frames += 1
+	if skip > 0.0 and not ex.taping and not practice:
+		ex.sound.clear()
+		if frames < skip * hz: return
+		ex.taping = true
+		began = frames
 	var s: PackedByteArray = ex.sound
 	# (a game run fast through its loading sends that much more sound at once: the film's sound stays the film's length)
 	heard += s.size()
-	var over := heard - int((frames / hz + 0.15) * 48000.0) * 4
+	var over := heard - int(((frames - began) / hz + 0.15) * 48000.0) * 4
 	if over > 0:
 		over = mini(over, s.size())
 		heard -= over
@@ -233,7 +254,7 @@ func _play(back: bool) -> void:
 		for i in out.size(): out[i] = Vector2(s.decode_s16(i * 4) / 32768.0, s.decode_s16(i * 4 + 2) / 32768.0)
 		playback.push_buffer(out)
 		s.clear()
-	var secs := frames / hz
+	var secs := (frames - began) / hz
 	if back or (not practice and secs >= LONGEST) or (auto > 0.0 and secs >= auto) or ex.lost:
 		_stop()
 		if practice: state = CARD

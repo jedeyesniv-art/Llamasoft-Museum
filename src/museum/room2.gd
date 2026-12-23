@@ -419,6 +419,13 @@ var jungle_k := 0.0
 var air_dust: CPUParticles3D
 
 func _build_jungle() -> void:
+	var ogg := _museum_file("audio/room2/tambopata.ogg")   # (its ends laid over each other already: tools/museum/sounds_ogg.py)
+	if FileAccess.file_exists(ogg):
+		var o := AudioStreamOggVorbis.load_from_file(ogg)
+		if o == null: return
+		o.loop = true
+		_jungle_plays(o)
+		return
 	var file := _museum_file("audio/room2/tambopata.wav")
 	if not FileAccess.file_exists(file): return
 	var w := AudioStreamWAV.load_from_file(file)
@@ -437,8 +444,12 @@ func _build_jungle() -> void:
 	w.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	w.loop_begin = 0
 	w.loop_end = frames - lap
+	_jungle_plays(w)
+
+
+func _jungle_plays(stream: AudioStream) -> void:
 	jungle = AudioStreamPlayer.new()
-	jungle.stream = w
+	jungle.stream = stream
 	jungle.volume_db = -80.0
 	add_child(jungle)
 

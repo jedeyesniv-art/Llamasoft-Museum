@@ -203,6 +203,8 @@ if ($Edition -eq "museum") {
         if ($rel -match $mraw) { continue }
         # (a game with a film of its own pixels: its old video, its sound and the Deck's copy stay at home)
         if ($rel -match '^loops\\(small\\)?([^\\]+)\.(ogv|ogg)$' -and (Test-Path -LiteralPath (Join-Path $msrc "loops\$($Matches[2]).film"))) { continue }
+        # (a sound the museum plays as .ogg: tools\museum\sounds_ogg.py)
+        if ($rel -match '^(loops\\arcade_|audio\\room2\\).*\.wav$' -and (Test-Path -LiteralPath ($f.FullName -replace '\.wav$', '.ogg'))) { continue }
         if ($f.Name -like "*.kept" -or $f.Extension -eq ".log") { continue }   # (a recording's log: not the museum's)
         $dst = Join-Path $mfiles $rel
         New-Item -ItemType Directory -Force (Split-Path $dst) | Out-Null
@@ -218,6 +220,9 @@ if ($Edition -eq "museum") {
         Copy-Item -Recurse -Force $from $to
     }
     Write-Host ("museum: {0} files of its own in museum\files" -f $mcount)
+    # (each picture once, as the museum shows it: Museum\packed; Museum\ here keeps the plain ones)
+    & python -I (Join-Path $repo "tools\museum\ship_pictures.py") $mfiles
+    if ($LASTEXITCODE -ne 0) { Write-Error "tools\museum\ship_pictures.py failed" }
 }
 
 # Microsoft's Visual C++ runtime (Visual Studio's redistributable files: Microsoft allows them beside a program) next

@@ -486,9 +486,11 @@ func _film(c: Cab) -> void:
 	c.film.volume_db = -80.0
 	c.film.visible = false
 	add_child(c.film)
-	if FileAccess.file_exists(file + ".wav"):
+	var ogg := FileAccess.file_exists(file + ".ogg")   # (tools/museum/sounds_ogg.py)
+	if ogg or FileAccess.file_exists(file + ".wav"):
 		c.sound = AudioStreamPlayer3D.new()
-		c.sound.stream = AudioStreamWAV.load_from_file(file + ".wav")
+		if ogg: c.sound.stream = AudioStreamOggVorbis.load_from_file(file + ".ogg")
+		else: c.sound.stream = AudioStreamWAV.load_from_file(file + ".wav")
 		c.sound.position = c.screen.origin
 		c.sound.unit_size = 2.0
 		c.sound.max_distance = 14.0

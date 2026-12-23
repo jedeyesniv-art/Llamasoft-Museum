@@ -36,6 +36,7 @@ static func packed_of(path: String, suffix := ".dds") -> String:
 	if not path.begins_with(museum + "/"): return ""
 	var p := Paths.at("Museum/packed").trim_suffix("/") + path.substr(museum.length()) + suffix
 	if not FileAccess.file_exists(p): return ""
+	if Paths.exported(): return p   # (a play folder has only this one: tools/museum/ship_pictures.py)
 	# (one older than its source - the picture changed since: not used, the source is; tex_pack.py makes it again)
 	return p if FileAccess.get_modified_time(p) >= FileAccess.get_modified_time(path) else ""
 
@@ -48,8 +49,8 @@ static func _dds(path: String) -> Image:
 static func _texture(path: String) -> ImageTexture:
 	if _tex.has(path): return _tex[path]
 	var t: ImageTexture = null
-	if FileAccess.file_exists(path) and not no_textures:
-		var packed := packed_of(path)
+	var packed := packed_of(path) if not no_textures else ""
+	if (packed != "" or FileAccess.file_exists(path)) and not no_textures:
 		var im := _dds(packed) if packed != "" else null
 		if im != null: packed_used += 1
 		else:
