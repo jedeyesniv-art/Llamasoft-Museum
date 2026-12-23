@@ -1,4 +1,4 @@
-# The Llamasoft Museum - plan
+# Llamasoft Museum - plan
 
 Two arms: THE COLLECTION (nearly finished: packaging, the updater, art) and THE MUSEUM (every area blocked in and
 working; a visual overhaul may be next). Findings are in NOTES.md; the museum's write-ups, by place, in
@@ -48,9 +48,9 @@ TO DO, the release:
   twice (Tempest 4000 last: does its music play?); then userdata\logs\launcher.log ("Proton told ours first") and
   Win10\t4k_autostart.log. TO PORT BACK: xinput_proxy.cpp RanOtherBuild (Tempest), ls_launcher.cpp LLAMASOFT_WINE_SET.
 - THE DECK'S LAST PASS (2026-12-23; MUSEUM.md THE 14:21 WALK): the void with the iPad, the pictures that
-  never reached the screen, Space Giraffe at double speed outside the museum on a 120 Hz screen. The owner: the same walk on
-  the Deck, then its logs. TO PORT BACK: sg\d3d9_proxy.cpp g_max_fps 60 (Tempest).
-- THE GOAT UPS START ON TILT (2026-12-23: patch 0067, docs/minotaur/PORTING-NOTES.md). The owner: the feel on a pad.
+  never reached the screen, Space Giraffe at double speed outside the museum on a 120 Hz screen. PROVEN on the Deck the
+  same day (60 throughout). TO PORT BACK: sg\d3d9_proxy.cpp g_max_fps 60 (Tempest).
+- THE GOAT UPS START ON TILT (2026-12-23: patch 0067, docs/minotaur/PORTING-NOTES.md). Goat Up: "perfect" (owner, on the Deck).
 - docs/games/TO-CHECK.md settled.
 - A second PC: AMD or Intel graphics, and a slow one for the first start's probe.
 - Known hitches: Goat Up's start, Neon's start near the tunnel's end, the arch.
@@ -327,7 +327,7 @@ Minotaur, Gridrunner, Lightsynth, Tempest), the Steam tiles, Deflex / Hover Bovv
 list views with shelves, favourites, filter + sort, the credits page, the game files folder + bring-your-own tool,
 DualSense, master volume, the smoke run and the shared kit. NOTES.md has a section for each.
 
-THE NAME (owner 2026-12-17): THE LLAMASOFT MUSEUM - the launcher is its Collection, the 3D walk its museum; two
+THE NAME (owner 2026-12-17; "The" dropped 2026-12-23): LLAMASOFT MUSEUM - the launcher is its Collection, the 3D walk its museum; two
 editions ship (the Collection alone; the Collection + the museum). Pad feel: good unless the owner says otherwise.
 
 ### THE LAUNCHER'S OVERHAUL (owner 2026-12-19; branch launcher-overhaul, off museum-overhaul)
@@ -337,7 +337,7 @@ overhaul" has them in full):
 - LOOK: the Steam key art's rust red everywhere, cream text, scanlines on the red areas only; black / dark grey for
   bars, panels, the selection. A clean sans throughout (Inter, as the museum's signs). Still and quiet: no moving
   background, no glow, short crisp moves. A colourway per AREA (red = the games; others for the library, settings /
-  menus, More Llamasoft, the museum's door). Header: the llama mark + "The Llamasoft Museum", "Collection" beneath;
+  menus, More Llamasoft, the museum's door). Header: the llama mark + "Llamasoft Museum", "Collection" beneath;
   the museum's door a fixed button there (absent in the Collection-only edition). Covers kept, new frames. The old
   look is removed, not kept as a setting.
 - VIEWS: Mosaic (the first start's), Grid, List. The Strip is gone.

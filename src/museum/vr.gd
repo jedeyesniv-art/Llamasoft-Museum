@@ -106,7 +106,7 @@ static func missing(tries: PackedStringArray, quiet: bool) -> bool:
 	if x != null and (x.is_initialized() or x.initialize()): return false
 	print("vr: no headset")
 	if not quiet:
-		OS.alert("No VR headset was found.\n\nStart your headset's own software first (SteamVR, Meta Quest Link, ...) and put the headset on, then start this again.", "The Llamasoft Museum")
+		OS.alert("No VR headset was found.\n\nStart your headset's own software first (SteamVR, Meta Quest Link, ...) and put the headset on, then start this again.", "Llamasoft Museum")
 	return true
 
 

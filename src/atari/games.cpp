@@ -378,7 +378,7 @@ std::vector<fs::path> SearchRoots() {
   std::vector<fs::path> roots = {ExeDir() / "game", ExeDir()};
   for (fs::path p = ExeDir(); !p.empty(); p = p.parent_path()) {
     roots.push_back(p / "Private");
-    roots.push_back(p / "library" / "Atari");   // (the Llamasoft Museum: its game files in library\Atari\ - a play folder)
+    roots.push_back(p / "library" / "Atari");   // (Llamasoft Museum: its game files in library\Atari\ - a play folder)
     roots.push_back(p / "Atari");   // (... and Atari\ at the top - the repo)
     if (p == p.parent_path()) break;
   }

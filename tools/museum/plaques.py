@@ -151,7 +151,7 @@ def sign(name):
     for line in lines:
         d.text((m, y), line, font=bf, fill=SOFT)
         y += 58
-    tracked(d, (m, SH - 100), "THE LLAMASOFT MUSEUM", font(26, 650), SOFT, 6)
+    tracked(d, (m, SH - 100), "LLAMASOFT MUSEUM", font(26, 650), SOFT, 6)
     img.paste(steam_art.Grid.field(SW, 4 * PX, PX).convert("RGB"), (0, SH - 4 * PX))
     return img
 
@@ -247,7 +247,7 @@ def plaque(p):
             d.line([(x0, y), (x1, y)], fill=RULE, width=2)
             y += 28
     # the foot: the museum's name, a scanline strip
-    tracked(d, (M, H - 112), "THE LLAMASOFT MUSEUM", font(26, 650), SOFT, 6)
+    tracked(d, (M, H - 112), "LLAMASOFT MUSEUM", font(26, 650), SOFT, 6)
     img.paste(steam_art.Grid.field(W, 4 * PX, PX).convert("RGB"), (0, H - 4 * PX))
     return img
 
@@ -396,7 +396,7 @@ def board(name, b):
         return None
     for c in cols: column(*c, size, True)
     d.line([(BSPLIT - 65, top), (BSPLIT - 65, foot)], fill=RULE, width=3)
-    tracked(d, (BM, BH - 96), "THE LLAMASOFT MUSEUM", font(26, 650), SOFT, 6)
+    tracked(d, (BM, BH - 96), "LLAMASOFT MUSEUM", font(26, 650), SOFT, 6)
     img.paste(steam_art.Grid.field(BW, 4 * PX, PX).convert("RGB"), (0, BH - 4 * PX))
     print("%s: text size %d (of %d .. %d)" % (name, size, SIZES[-1], SIZES[0]))
     return img

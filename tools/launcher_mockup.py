@@ -166,7 +166,7 @@ def header(p, shelves=True, area='Collection', door=True, count='13 of 72'):
     u = p.px
     p.box(0, 0, p.w, u(118), DEEP)   # (owner 2026-12-19: the shelves' darker red up to the top - one colour)
     p.llama(u(72), u(26), max(1, u(3)))
-    p.text('The Llamasoft Museum', u(160), u(30), 34, INK, 'SemiBold')
+    p.text('Llamasoft Museum', u(160), u(30), 34, INK, 'SemiBold')
     p.text(area, u(160), u(74), 22, (236, 214, 190), 'Regular')
     if door:   # the museum's door: its own colourway, on its own button
         label = 'Walk the museum'

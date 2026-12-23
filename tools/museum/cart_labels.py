@@ -72,7 +72,7 @@ def main():
              "Minter's Virtual Light Machine behind the web: the Tempest",
              "Collection's own bonus mode. TEMPEST 2000 \u00a9 1994 Atari Corporation.",
              "Tempest and Jaguar are trademarks of Atari. There never was",
-             "such a cartridge: this label is the Llamasoft Museum's own,",
+             "such a cartridge: this label is Llamasoft Museum's own,",
              "made for the cartridge on this table. Not for sale."]
     for i, t in enumerate(lines): d.text((372, 248 + i * 22), t, font=small, fill=(238, 238, 240))
     d.text((SIZE[0] - 118, 392), "TC2500", font=font("arialbd.ttf", 22), fill=(245, 245, 245))

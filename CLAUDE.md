@@ -1,8 +1,8 @@
-# The Llamasoft Museum (was "The Bootleg Llamasoft Collection", the working name)
+# Llamasoft Museum (was "The Bootleg Llamasoft Collection", the working name)
 
 The owner's project (c:\therest, started 2026-12-06): every Llamasoft game in one place - the games no collection had,
 the other collections folded in, and tiles for the Llamasoft Steam library - with one launcher. An archival project,
-clearly not an official Llamasoft release. NAME (owner 2026-12-17): "The Llamasoft Museum" the umbrella; the launcher
+clearly not an official Llamasoft release. NAME (owner 2026-12-23): "Llamasoft Museum", never "The" before it (as a title; "the museum" in a sentence is fine), the umbrella; the launcher
 is its Collection, the 3D walk its museum. Two editions ship: the Collection alone, and the Collection + the museum.
 Art: minimalist - our own llama on a dark orange field with scanlines (tools/steam_art.py; in the spirit of 3D
 Labyrinth's Llamasoft flag).

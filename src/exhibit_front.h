@@ -28,8 +28,8 @@
 // made off every screen (moved there by the helpers only later, TxK's covered the screen first); and one that takes the
 // front anyway is HIDDEN (unmapped: gamescope cannot show it) as well as handed back - each step logged.
 // The museum's window: Install's `hint` (a Steam game: the port file's "front = "), else BLC_MUSEUM_FRONT /
-// BLC_VR_FRONT in the environment (exhibit.gd, vr_game.gd), else found: Godot's class "Engine", the title "The
-// Llamasoft Museum...".
+// BLC_VR_FRONT in the environment (exhibit.gd, vr_game.gd), else found: Godot's class "Engine", the title
+// "Llamasoft Museum...".
 // Windows-only and header-only (the helpers are built apart, some as C++14): include it in ONE file of a helper.
 #pragma once
 #include <windows.h>
@@ -78,7 +78,7 @@ static BOOL CALLBACK FindMuseumProc(HWND w, LPARAM out) {
   wchar_t cls[32] = {}, title[64] = {};
   GetClassNameW(w, cls, 32);
   GetWindowTextW(w, title, 64);
-  if (std::wcscmp(cls, L"Engine") == 0 && std::wcsncmp(title, L"The Llamasoft Museum", 20) == 0 && IsWindowVisible(w)) {
+  if (std::wcscmp(cls, L"Engine") == 0 && std::wcsncmp(title, L"Llamasoft Museum", 16) == 0 && IsWindowVisible(w)) {
     *reinterpret_cast<HWND*>(out) = w;
     return FALSE;
   }

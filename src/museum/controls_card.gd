@@ -101,7 +101,7 @@ func _draw() -> void:
 	var left := v.x / 2.0 - col_w - 30.0 * u
 	var right := v.x / 2.0 + 60.0 * u
 	var top := v.y / 2.0 - 350.0 * u + (1.0 - e) * 14.0 * u
-	draw_string(Ui.weight(600), Vector2(left, top), "THE LLAMASOFT MUSEUM", HORIZONTAL_ALIGNMENT_LEFT, -1, int(17 * u), accent)
+	draw_string(Ui.weight(600), Vector2(left, top), "LLAMASOFT MUSEUM", HORIZONTAL_ALIGNMENT_LEFT, -1, int(17 * u), accent)
 	draw_string(Ui.weight(300), Vector2(left - 3.0 * u, top + 74.0 * u), "Controls", HORIZONTAL_ALIGNMENT_LEFT, -1, int(64 * u), white)
 	draw_rect(Rect2(left, top + 104.0 * u, 48.0 * u, 2.0 * u), accent)
 	var y0 := top + 222.0 * u

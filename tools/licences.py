@@ -152,19 +152,19 @@ def main():
         shutil.copyfile(os.path.join(ROOT, "licences", "texts", "Creative Commons Attribution 4.0.txt"),
                         os.path.join(texts, "Creative Commons Attribution 4.0.txt"))
     source = SOURCE_URL or "(its address is added when the project is published)"
-    head = ["THE LLAMASOFT MUSEUM - THIRD-PARTY NOTICES", "==========================================", "",
-            "Our own code is MIT No Attribution (The Llamasoft Museum - LICENSE.txt). The programs also use, or come with, the",
+    head = ["LLAMASOFT MUSEUM - THIRD-PARTY NOTICES", "======================================", "",
+            "Our own code is MIT No Attribution (Llamasoft Museum - LICENSE.txt). The programs also use, or come with, the",
             "parts below, each under its own licence; paths are from the Collection folder. A program that has GPL code in it",
             "is distributed as a whole under that GPL: retro8.exe (GPL 2 or later), d2k.exe, tempest\\t2k.exe and",
             "touchhle\\touchHLE.exe (GPL 3). Where the source of all of it is: SOURCE.txt.", "", GAMES, "", "THE PARTS", "---------", ""]
     write = lambda n, ls: open(os.path.join(out, n), "w", encoding="utf-8", newline="\r\n").write("\n".join(ls) + "\n")
     write("THIRD-PARTY-NOTICES.txt", head + lines)
     write("SOURCE.txt", ["WHERE THE SOURCE IS", "===================", "",
-          "The source of The Llamasoft Museum, at the version you have, with every change we made to other people's programs",
+          "The source of Llamasoft Museum, at the version you have, with every change we made to other people's programs",
           "(third_party\\patches) and the scripts that fetch each one at the exact version we build (tools\\get_third_party.sh,",
           "tools\\tempest\\get_vita3k.sh) and build it (build.bat, tools\\build_cores.sh):", "", "    " + source, "",
           "The projects themselves: the addresses in THIRD-PARTY-NOTICES.txt."])
-    shutil.copyfile(os.path.join(ROOT, "LICENSE"), os.path.join(out, "The Llamasoft Museum - LICENSE.txt"))
+    shutil.copyfile(os.path.join(ROOT, "LICENSE"), os.path.join(out, "Llamasoft Museum - LICENSE.txt"))
     print("licences: %d parts, %d texts -> %s" % (len(parts), len(os.listdir(texts)), out))
     if not SOURCE_URL: print("licences: SOURCE.txt has no address yet (SOURCE_URL: set it before a release)")
 

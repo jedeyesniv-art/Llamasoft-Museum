@@ -519,7 +519,7 @@ func _ready() -> void:
 	# THE PERFORMANCE LOG (perf_log.gd): every run's frame rates, part by part, beside the museum's own log
 	var vs := DisplayServer.screen_get_size()
 	perf = load("res://perf_log.gd").new(userdata.path_join("museum_perf.log") if userdata != "" else Paths.at("userdata/logs/museum_perf.log"), PackedStringArray([
-		"The Llamasoft Museum - performance, %s" % Time.get_datetime_string_from_system(false, true),
+		"Llamasoft Museum - performance, %s" % Time.get_datetime_string_from_system(false, true),
 		"machine: %s%s, %d threads; %s (%s); screen %dx%d at %.0f Hz; window %s" % ["Steam Deck: " if MuseumMenu.on_deck(tries) else "",
 			OS.get_processor_name(), OS.get_processor_count(), RenderingServer.get_video_adapter_name(),
 			RenderingServer.get_video_adapter_api_version(), vs.x, vs.y, DisplayServer.screen_get_refresh_rate(),

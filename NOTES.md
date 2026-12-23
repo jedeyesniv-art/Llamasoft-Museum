@@ -1,4 +1,4 @@
-# The Llamasoft Museum - notes (findings, measurements, why things are as they are)
+# Llamasoft Museum - notes (findings, measurements, why things are as they are)
 
 The machinery (retro8, the native machines, glide, run-ahead, the pass clock, the launcher) comes from the Gridrunner
 Collection: C:\Gridrunner\NOTES.md explains it. This file holds what is new here.
@@ -2414,7 +2414,7 @@ everything comes from")
   past it; the speed cap (0.012); the menu over the game (--autostart=mino_rescue_vr --game-menu-at=12).
 
 ## Packaging (2026-12-17)
-- The name (owner): THE LLAMASOFT MUSEUM - the umbrella; the launcher = its Collection, the 3D walk = its museum.
+- The name (owner): LLAMASOFT MUSEUM (2026-12-23: "The" dropped - presumptuous) - the umbrella; the launcher = its Collection, the 3D walk = its museum.
   src/collection.h (kName, kExe = LlamasoftMuseum.exe). Two editions: `tools/package_collection.ps1 -Edition
   collection` (C:\JohnGames\LlamasoftMuseumCollection) and `-Edition museum` (C:\JohnGames\LlamasoftMuseum; needs
   build\museum\museum.exe - the Godot export, not made yet). -Release: dist\release\<name>\ + a dated zip, only the
@@ -2485,7 +2485,7 @@ everything comes from")
   every tile gets text; documents = manuals / inlays / instruction sheets + Llamasoft's own writing (NOT box art /
   adverts, NOT magazine press), from the known archives, gathered now and decided per document later; the library
   only gets its place; codex page = versions each startable + a screenshot or two + a facts box (NOT the game's
-  settings); covers kept in new frames; old look removed; title = llama mark + "The Llamasoft Museum"; the
+  settings); covers kept in new frames; old look removed; title = llama mark + "Llamasoft Museum"; the
   museum's door a fixed header button; the museum's plaques from the short line, wired in later; mock-ups first;
   subagents yes for text and documents; order QoL, look, text on a new branch.
 - THE SMALL THINGS (2026-12-19, src/launcher.cpp + launcher_view.*):

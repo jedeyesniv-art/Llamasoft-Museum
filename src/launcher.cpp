@@ -1,4 +1,4 @@
-// launcher.cpp - The Llamasoft Museum's Collection: the game picker (llamasoft.exe = collection::kExe in the play
+// launcher.cpp - Llamasoft Museum's Collection: the game picker (llamasoft.exe = collection::kExe in the play
 // folder). Copied 2026-12-06 from the Gridrunner Collection's launcher (C:\Gridrunner src/launcher.cpp, itself from the
 // Tempest Collection's); now the home of every folded-in collection (CLAUDE.md): the 8-bit games (retro8.exe), the
 // Atari games (llamatron.exe, d2k.exe), the Gridrunner Collection's (sgr.exe, Gridrunner++), the Minotaur Project's
@@ -86,7 +86,7 @@ namespace fs = std::filesystem;
 namespace {
 
 const char kDefaults[] =
-    "# The Llamasoft Museum - the Collection launcher settings (key = value; '#' starts a comment).\n"
+    "# Llamasoft Museum - the Collection launcher settings (key = value; '#' starts a comment).\n"
     "\n"
     "# 1 = start fullscreen (F11 toggles and remembers).\n"
     "fullscreen = 1\n"
@@ -496,7 +496,7 @@ void ShareVolume(const fs::path& udir) {
   }
   char b[96];
   std::snprintf(b, sizeof b, "master_volume = %.3f\neven_loudness = %d", MasterVolume(), EvenLoudness() ? 1 : 0);
-  lines.push_back("# (set by the Llamasoft Museum's launcher before each start)");
+  lines.push_back("# (set by Llamasoft Museum's launcher before each start)");
   lines.push_back(b);
   std::ofstream out(file, std::ios::trunc);
   for (const std::string& l : lines) out << l << "\n";

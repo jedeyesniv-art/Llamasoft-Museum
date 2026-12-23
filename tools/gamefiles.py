@@ -123,7 +123,7 @@ def read_table():
     return rows
 
 
-README = """GAME FILES FOR THE LLAMASOFT MUSEUM
+README = """GAME FILES FOR LLAMASOFT MUSEUM
 (the ones the release can't include: games still sold, and other people's firmware)
 
 Put everything in here - folders and all, or just the files - into the "Game Files" folder beside LlamasoftMuseum.exe

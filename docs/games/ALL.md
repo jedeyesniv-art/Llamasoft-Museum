@@ -1,4 +1,4 @@
-# The Llamasoft Museum - the games' text, all of it
+# Llamasoft Museum - the games' text, all of it
 
 Made by `python -I tools/games_text.py join` from docs/games/<id>.md - edit those files, not this one.
 

@@ -105,7 +105,7 @@ namespace fs = std::filesystem;
 
 namespace {
 
-const char* kDefaults = R"(# The Llamasoft Museum - 8-bit versions (retro8.exe) settings.
+const char* kDefaults = R"(# Llamasoft Museum - 8-bit versions (retro8.exe) settings.
 
 # 1 = start fullscreen (F11 toggles and saves it).
 fullscreen = 1

@@ -503,7 +503,7 @@ func _draw() -> void:
 	var dim := Color(Ui.DIM, ease)
 	var accent := Color(Ui.ACCENT, ease)
 	# the head: the museum's name small, the page's large; the way here above it
-	var brand := "THE LLAMASOFT MUSEUM"
+	var brand := "LLAMASOFT MUSEUM"
 	var trail := ""
 	var p := page
 	while PARENT.has(p):

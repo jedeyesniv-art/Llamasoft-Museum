@@ -117,7 +117,7 @@ def check(argv):
 
 
 def join(argv):
-    out = ['# The Llamasoft Museum - the games\' text, all of it', '',
+    out = ['# Llamasoft Museum - the games\' text, all of it', '',
            'Made by `python -I tools/games_text.py join` from docs/games/<id>.md - edit those files, not this one.', '']
     for i in order(argv):
         text = read(i).rstrip()

@@ -2372,7 +2372,7 @@ Explorer pop up over the museum")
   once (ExitProcess). Its hidden window can hold the front - its device's Reset comes after the museum's start guard
   has ended - and Windows hands the front of a quitting program to the next window in line: an Explorer window.
 - Fixed twice over: (1) the helper (src/gridrunner/grrev/d3d9_proxy.cpp MuseumGiveFront, GRREV_MUSEUM) gives the front
-  back to the museum's window (class "Engine", title "The Llamasoft Museum...") while it is still its to give, just
+  back to the museum's window (class "Engine", title "Llamasoft Museum...") while it is still its to give, just
   before it quits - logged in grrev_helper.log ("the museum let go: ..."); (2) the museum (exhibit.gd STEAM_GONE,
   front_step from main.gd) for 5 s after any Steam game is put away keeps its window on top (not in borderless
   fullscreen) and takes it back to the front if it lost it. Built (tools\gridrunner\build_grrev_helper.bat); the
@@ -3732,7 +3732,11 @@ session, the floor, recentring, its rate, the controllers' bindings - Godot's de
   - NEON OVER THE TV (owner, the same walk): picked from the TV's icons, the game's first played frame put the TV and
     Neon back to the void's way (_moods was given `spill` from before _screen); then R3 put Neon over the room and not the
     TV over Neon. Both now switch together (_place_play / _place_void). Seen before and after: --x=warp16,sg,tvmenu.
-  - THE 14:21 WALK (2026-12-23, owner: "around 50 in the Neon void"; Space Giraffe "a touch slow"). NOT YET on the Deck:
+  - THE 14:21 WALK (2026-12-23, owner: "around 50 in the Neon void"; Space Giraffe "a touch slow").
+    PROVEN ON THE DECK (the 16:45 walk; owner: "it feels almost native"): the void with Goat Up on the iPad 58.7 - 60 fps,
+    Goat Up 58 - 59 pictures a second (50 - 54 before); Space Giraffe 59 - 60 of 60 shown (41 - 44), the link 6.5 ms a
+    picture (18), 0 dropped; TxK 60 of 60 (36 of 57); Tempest 2000 50 - 59 in play (32). Left: single slow frames of
+    65 - 120 ms where a place or a game starts. What was wrong:
     THE VOID: 51 - 55 only with Goat Up on the iPad: our scripts 8 - 9.5 ms, the graphics card 4. The iPad's pictures (3 MB)
     were read in the frame's own time; they, the Vita's, the Pocket PC's, Neon's and Tempest 2000's go by THE READER now
     (here: the handhelds 1.2 -> 0.55 ms a frame). Goat Up itself made 50 - 54 of its 60 there, and goes by its frames: 10 -

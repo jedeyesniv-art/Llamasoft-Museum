@@ -1,4 +1,4 @@
-# Builds and refreshes a play folder of The Llamasoft Museum (src/collection.h; owner 2026-12-17). ONE folder,
+# Builds and refreshes a play folder of Llamasoft Museum (src/collection.h; owner 2026-12-17). ONE folder,
 # C:\JohnGames\LlamasoftMuseumCollection, in either edition (owner 2026-12-20: the museum "should be a subfolder of
 # LlamasoftMuseumCollection - it's part of it, I want the install to be clean and self contained"):
 #   -Edition collection   the Collection alone: the launcher and every game (a museum there before is taken out)
@@ -276,7 +276,7 @@ $museumLine = if ($Edition -eq "museum") { "`r`nTHE MUSEUM: Back > Walk the muse
 $privateLine = if ($Release) { "Credits: Back > Credits in the launcher. Licences and where the source is: Collection\licences\.`r`nThe games are (c) Jeff Minter / Llamasoft." } else {
     "This folder is a private copy (it holds every game file and your saves): do not share it." }
 @"
-THE LLAMASOFT MUSEUM$(if ($Edition -eq "collection") { " - THE COLLECTION" })
+LLAMASOFT MUSEUM$(if ($Edition -eq "collection") { " - THE COLLECTION" })
 ====================
 An unofficial archive of Llamasoft's games, made with love. Run LlamasoftMuseum.exe.
 LEFT / RIGHT picks a game, X its version, A starts it; LT / RT the view, Start filter and sort, Back the menu.

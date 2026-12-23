@@ -236,11 +236,11 @@ static func env(tile: String, root: String, userdata: String) -> Dictionary:
 # Minotaur Arcade: its launcher told "VR, a window" for the museum's start (the opengl32.dll reads gr2018_launch.txt
 # as the game starts); the owner's own file kept aside and put back by restore_choice once it has (or at the next
 # museum start - a file of ours found left there).
-const MA_CHOICE := "# The Llamasoft Museum's start (src/museum/steam_games.gd) - put back as it was once the game is up.\nmode = last\nfullscreen = 0\nstart = vr\n"
+const MA_CHOICE := "# Llamasoft Museum's start (src/museum/steam_games.gd) - put back as it was once the game is up.\nmode = last\nfullscreen = 0\nstart = vr\n"
 static func museum_choice(dir: String, userdata: String) -> void:
 	var file := dir.path_join("gr2018_launch.txt")
 	var was := FileAccess.get_file_as_string(file)
-	if not was.begins_with("# The Llamasoft Museum"):
+	if not was.contains("Llamasoft Museum's start"):   # (contains: a file an older version left says "The ...")
 		var keep := FileAccess.open(userdata.path_join("gr2018_launch.kept"), FileAccess.WRITE)
 		if keep != null: keep.store_string(was if FileAccess.file_exists(file) else "(none)")
 	var f := FileAccess.open(file, FileAccess.WRITE)
@@ -249,7 +249,7 @@ static func museum_choice(dir: String, userdata: String) -> void:
 
 static func restore_choice(dir: String, userdata: String) -> void:
 	var file := dir.path_join("gr2018_launch.txt")
-	if not FileAccess.get_file_as_string(file).begins_with("# The Llamasoft Museum"): return
+	if not FileAccess.get_file_as_string(file).contains("Llamasoft Museum's start"): return
 	var kept := userdata.path_join("gr2018_launch.kept")
 	var was := FileAccess.get_file_as_string(kept)
 	if was == "(none)" or not FileAccess.file_exists(kept): DirAccess.remove_absolute(file)

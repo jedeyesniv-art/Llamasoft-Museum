@@ -1,4 +1,4 @@
-"""The Llamasoft Museum's own art (owner 2026-12-17: "quite minimalist", in the spirit of 3D Labyrinth's Llamasoft flag
+"""Llamasoft Museum's own art (owner 2026-12-17: "quite minimalist", in the spirit of 3D Labyrinth's Llamasoft flag
 - a dark orange field, a white llama, scanlines). A fresh drawing: our own llama and lettering, drawn on a coarse
 "machine" grid and shown with a scanline in every grid row.
 
