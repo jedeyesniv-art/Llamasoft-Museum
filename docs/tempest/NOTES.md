@@ -2648,3 +2648,9 @@ t2k_settings.txt); `cmd //c build.bat` from bash silently builds nothing (use Po
 - Tried here: a stand-in museum playing copies of the Win7-8 exe at random, about 3-5 times speed, no Steam (a stub
   steam_api.dll): about an hour of play, power-ups taken,
   no crash - but only on levels 1-3 (the random player gets no further, also from the owner's save).
+
+### TxK's first start in a deep folder (2026-12-23; found unpacking the private preview) - FIXED HERE
+- The Vita core unpacks the firmware into tempest\system\vita3k, its longest file 138 characters on: with the
+  Collection folder's path over about 112 characters it passed Windows' 260 and crashed, at every start. Paths where
+  system\ itself is over 100 characters now use %LOCALAPPDATA%\LlamasoftMuseum\txk (txk_main.cpp SystemDir). TO PORT
+  BACK to C:\Tempest2k.

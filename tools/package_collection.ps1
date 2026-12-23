@@ -7,6 +7,10 @@
 # publish it. -Release makes the PUBLIC package instead (dist\release\<name>\ + a dated zip): only the "ship" game
 # files (res/gamefiles.tsv), no userdata; it refuses to finish if anything else got in.
 #
+# -Private makes a copy to hand to someone in person (owner 2026-12-23: Jeff and Giles at Llamasoft - "all games / BIOS
+# included ... I don't want to send them on a scavenger hunt"): dist\private\<name>\ + a zip, every game file and
+# firmware, no userdata, nothing personal (checked). Never published.
+#
 # THE LAYOUT (owner 2026-12-22: the exe, Game Files, README and one folder for everything else):
 #   LlamasoftMuseum.exe        the launcher (build\llamasoft.exe)
 #   README.txt                 how to start, Steam Deck steps
@@ -46,17 +50,18 @@
 # script made at its top goes.
 #
 # Usage: powershell -ExecutionPolicy Bypass -File tools\package_collection.ps1 [-Edition collection|museum]
-#          [-SkipBuild] [-Dest <folder>] [-Release]
+#          [-SkipBuild] [-Dest <folder>] [-Release | -Private]
 param([ValidateSet("collection", "museum")][string]$Edition = "collection", [switch]$SkipBuild, [string]$Dest = "",
-      [switch]$Release)
+      [switch]$Release, [switch]$Private)
 
 $ErrorActionPreference = "Stop"
+if ($Release -and $Private) { Write-Error "-Release or -Private, not both" }
 $repo = Split-Path -Parent $PSScriptRoot
 $build = Join-Path $repo "build"
 $folderName = "LlamasoftMuseumCollection"
 # The version (CMakeLists.txt's project): a release's, for the launcher's updater (src\update; a play folder has none).
 $version = [regex]::Match((Get-Content (Join-Path $repo "CMakeLists.txt") -Raw), 'project\(LlamasoftMuseum VERSION ([0-9.]+)').Groups[1].Value
-$dist = if ($Release) { Join-Path $repo "dist\release\$folderName" } elseif ($Dest) { $Dest } else { "C:\JohnGames\$folderName" }
+$dist = if ($Release) { Join-Path $repo "dist\release\$folderName" } elseif ($Private) { Join-Path $repo "dist\private\$folderName" } elseif ($Dest) { $Dest } else { "C:\JohnGames\$folderName" }
 $inside = Join-Path $dist "Collection"   # (src/collection.h kInside)
 
 if (-not $SkipBuild) {
@@ -281,7 +286,8 @@ Each file is known by its contents and put where its game looks for it.
 
 $museumLine = if ($Edition -eq "museum") { "`r`nTHE MUSEUM: Back > Walk the museum - the games in a 3D hall (its games share the Collection's saves).`r`nWith a PC VR headset: Back > Walk the museum in VR. It is experimental and has not been tried on a real headset yet -`r`nplease tell us what goes wrong. Start the headset's own software first. Some places have fast flashing lights.`r`n" } else { "" }
 $updateLine = if ($Release) { "NEW VERSIONS: the launcher looks for one when it starts and asks before it gets it (only what changed; your saves stay).`r`nTo turn that off: Back > Launcher > Look for updates at the start.`r`n" } else { "" }
-$privateLine = if ($Release) { "Credits: Back > Credits in the launcher. Licences and where the source is: Collection\licences\.`r`nThe games are (c) Jeff Minter / Llamasoft." } else {
+$privateLine = if ($Release) { "Credits: Back > Credits in the launcher. Licences and where the source is: Collection\licences\.`r`nThe games are (c) Jeff Minter / Llamasoft." } elseif ($Private) {
+    "A PRIVATE PREVIEW FOR LLAMASOFT: every game and firmware file is in it, so please don't pass it on.`r`nFIRST START: unpack the whole zip first (don't run it from inside the zip), somewhere like C:\Games. Windows may warn that it`r`ndoesn't know the program (it isn't signed): More info > Run anyway. The museum's first visit and TxK's first start are slow:`r`nTxK's screen stays black for about 15 seconds. Some games have fast flashing lights.`r`nThe games on Steam aren't: those you have there show up by themselves.`r`nIf something goes wrong, the log folders to send are Collection\userdata\logs and Collection\userdata\museum." } else {
     "This folder is a private copy (it holds every game file and your saves): do not share it." }
 @"
 LLAMASOFT MUSEUM$(if ($Edition -eq "collection") { " - THE COLLECTION" })
@@ -312,6 +318,19 @@ $files = Get-ChildItem $dist -Recurse -File
 $size = ($files | Measure-Object Length -Sum).Sum / 1MB
 Write-Host ("{0} ({1}): {2} - {3:N0} MB, {4} game files linked" -f $(if ($Release) { "release folder" } else { "play folder" }),
             $Edition, $dist, $size, $linked)
+
+if ($Private) {
+    # Safety: no saves, settings or logs, and this PC's user name in no text file
+    $me = [regex]::Escape($env:USERNAME)
+    $bad = @($files | Where-Object { $_.FullName -match '\\userdata\\' })
+    $bad += @($files | Where-Object { $_.Length -lt 4MB -and $_.Extension -in @(".txt", ".cfg", ".json", ".ini", ".tsv", ".md", ".log", ".toml", ".yml", ".xml", ".bat", ".gd") } |
+              Where-Object { Select-String -LiteralPath $_.FullName -Pattern $me -Quiet })
+    if ($bad) { $bad | ForEach-Object { Write-Host "  NOT ALLOWED: $($_.FullName)" }; Write-Error "personal files in the private copy" }
+    $zip = Join-Path $repo ("dist\private\LlamasoftMuseum-preview-{0:yyyy-MM-dd}.zip" -f (Get-Date))
+    . (Join-Path $PSScriptRoot "zip_folder.ps1")
+    Write-ZipFolder $dist $zip
+    Write-Host ("private zip: {0} ({1:N0} MB)" -f $zip, ((Get-Item $zip).Length / 1MB))
+}
 
 if ($Release) {
     # Safety: nothing of the owner's (saves, states, settings, logs) and no game file but the table's ship list. (A
