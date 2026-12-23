@@ -411,6 +411,15 @@ Tooling pitfalls (cost time today)
   the bit kept set, and the pad driven by that word - B until the selector, DOWN to Plazma Pong, B, B through its play
   options until the type is 3 (about frame 900 from boot); the pad is the player's then. The bit reaches the EEPROM if
   the game saves: the museum's Pong cabinet has saves of its own (userdata arcade_pong). OVINE / BEEST not looked at.
+- PLAZMA PONG, THE MATCH (2026-12-23, owner: "the performance was rough ... it begs for two players"; d2k_pong.cpp Match).
+  The long at $18F614: bit 1 = the right paddle is pad 2's (set from the play options' 1 / 2, $180FEE, at the start, but
+  read all along: 2 players can become 1 and back in the middle of a game), bit 2 in play, bit 0 the match over (at 9: the
+  winner's score flashes, the paddles play by themselves, a button went to Defender 2000's title, $0986A8). The
+  scores: the picture numbers of two sprites, $190A84 / $190B04 + $10 (the digit + 2 in its high byte). Ours: pad 2
+  has the right paddle from its first press, from 0 - 0; its going gives it back to the computer; a button at the
+  match's end starts another. (The "missing 8" is that flash: 9 ends it.) Headless: --press2=F:button[:len] (select: they leave).
+  In the museum: the way in (900 frames) runs as fast as it goes; then a frame counted per tick; its small picture sent
+  (--exhibit-raw, exhibit.h SendRaw) - straight from the emulator at 60, at twice its size with the frames between on a faster screen.
 - SCALED OBJECTS DRAW HEIGHT + 1 ROWS (2026-12-20, owner: Plazma Pong showed no ball). The ball is a scaled bitmap
   (data $0E39F0: one row of 4 white pixels, VSCALE $7F) with HEIGHT 0, and the core drew a scaled object only while
   HEIGHT > 0 - so never; every other scaled object lost its last row (the score digits had no bottom bar: 0 looked like

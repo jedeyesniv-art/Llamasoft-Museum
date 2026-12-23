@@ -53,6 +53,9 @@ const uint32_t kViewMagic = 0x57454956;    // "VIEW" (a VR game's head: 56 bytes
 const int kViewBytes = 56;
 float g_view[12] = {1, 0, 0, 0, 0, 1, 0, 1.6f, 0, 0, 1, 0};
 uint32_t g_view_seq = 0;
+const uint32_t kPad2Magic = 0x32444150;    // "PAD2": buttons, six axes, here (24 bytes)
+const int kPad2Bytes = 24;
+Pad2 g_pad2;
 
 bool SendAll(const char* p, size_t n) {
   while (n > 0) {
@@ -336,6 +339,16 @@ static bool NextTick(Tick* tick, int* missed) {
       std::memcpy(g_view, v + 4, sizeof g_view);
       continue;
     }
+    if (magic == kPad2Magic) {
+      char p[kPad2Bytes - 4];
+      if (!RecvAll(p, sizeof p)) { Close(); return false; }
+      uint32_t here = 0;
+      std::memcpy(&g_pad2.buttons, p, 4);
+      std::memcpy(g_pad2.axes, p + 4, 12);
+      std::memcpy(&here, p + 16, 4);
+      g_pad2.here = here != 0;
+      continue;
+    }
     if (magic != kTickMagic) { std::fprintf(stderr, "exhibit: not a tick\n"); Close(); return false; }
     std::memcpy(b, &magic, 4);
     if (!RecvAll(b + 4, kTickBytes - 4)) { Close(); return false; }
@@ -352,6 +365,8 @@ static bool NextTick(Tick* tick, int* missed) {
   g_seq = tick->seq;
   return true;
 }
+
+const Pad2& Second() { return g_pad2; }
 
 uint32_t View(float m[12]) {
   std::memcpy(m, g_view, sizeof g_view);

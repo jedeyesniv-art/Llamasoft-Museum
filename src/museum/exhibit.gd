@@ -143,6 +143,14 @@ var slot := 0                       # which state a load / save means: 0 the sta
 const CMD_TICKS := 6
 var commands: Array = []
 var _cmd: Array = []
+# THE SECOND PLAYER (2026-12-23): a second controller, for the games that take two (two_pads: their programs know the
+# message - exhibit.h Pad2; never set for another, whose link would close on it). main.gd _second_pad says whose it is.
+var two_pads := false
+var _pad2_sent := false
+static var pad2_here := false       # somebody holds it
+static var pad2_buttons := 0
+static var pad2_axes: Array = [0, 0, 0, 0, 0, 0]
+static var two_played := -1000      # when a game of two pads was last played (ms)
 var _cmd_left := 0
 
 
@@ -462,6 +470,7 @@ func poll() -> void:
 	if st == StreamPeerTCP.STATUS_CONNECTED:
 		if not connected:
 			connected = true
+			_pad2_sent = false
 			taken = 0
 			tcp.set_no_delay(true)
 			_reader_end()
@@ -508,6 +517,19 @@ func send_tick(buttons: int, axes: Array, playing: bool, hz: float) -> void:
 	tick.encode_u16(28, (1 if playing else 0) | (2 if hold else 0) | (mute_voices & 7) << 2 | (32 if send_sound else 0) | (64 if original_pace else 0) | (128 if want_sub > 0 else 0) | (load_count & 15) << 8 | (save_count & 15) << 12)
 	tick.encode_u8(30, clampi(int(volume * master), 0, 255))
 	tick.encode_u8(31, int(_cmd[0]) if not _cmd.is_empty() else want_sub if want_sub > 0 else slot)
+	if two_pads:
+		if playing: two_played = Time.get_ticks_msec()
+		var second := playing and pad2_here
+		if second or _pad2_sent:   # (... and once when they have gone)
+			var m := PackedByteArray()
+			m.resize(24)
+			m.encode_u32(0, 0x32444150)   # "PAD2"
+			if second:
+				m.encode_u32(4, pad2_buttons)
+				for a in 6: m.encode_s16(8 + a * 2, pad2_axes[a])
+				m.encode_u32(20, 1)
+			tcp.put_data(m)
+		_pad2_sent = second
 	tcp.put_data(tick)   # (a failure shows in the link's status: poll sees to it)
 
 
@@ -699,6 +721,12 @@ func _take_frame() -> int:
 func _show(px: PackedByteArray, w: int, h: int, lk := PackedFloat32Array()) -> void:
 	shown_count += 1
 	if crt != null: crt.active = true
+	if cadence and w > 0 and h > 0:
+		var f := Engine.get_process_frames()
+		if _cad_frame >= 0 and f > _cad_frame:
+			var gap := mini(f - _cad_frame, 9)   # (9: nine or more - a pause, a load)
+			_cad_hist[gap] = int(_cad_hist.get(gap, 0)) + 1
+		_cad_frame = f
 	if lk.size() > 0:   # (the game's own picture: its look drawn here - crt_look.gd)
 		if w > 0 and h > 0:
 			new_pictures += 1
@@ -714,12 +742,6 @@ func _show(px: PackedByteArray, w: int, h: int, lk := PackedFloat32Array()) -> v
 	new_bytes += w * h * 4
 	px_w = w
 	px_h = h
-	if cadence:
-		var f := Engine.get_process_frames()
-		if _cad_frame >= 0 and f > _cad_frame:
-			var gap := mini(f - _cad_frame, 9)   # (9: nine or more - a pause, a load)
-			_cad_hist[gap] = int(_cad_hist.get(gap, 0)) + 1
-		_cad_frame = f
 	var _s0 := Time.get_ticks_usec()
 	var resized := picture_image.get_width() != w or picture_image.get_height() != h
 	picture_image.set_data(w, h, false, Image.FORMAT_RGBA8, px)

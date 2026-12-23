@@ -12,6 +12,8 @@ State g_now, g_prev, g_test;
 bool g_have_test = false;
 State g_over;
 bool g_have_over = false;
+State g_over2;
+bool g_have_over2 = false;
 
 }  // namespace
 
@@ -57,6 +59,12 @@ void Override(const State& s) {
   g_over = s;
   g_have_over = true;
 }
+
+void Override2(const State* s) {
+  g_have_over2 = s != nullptr;
+  if (s) g_over2 = *s;
+}
+const State* Over2() { return g_have_over2 ? &g_over2 : nullptr; }
 
 void Reset() {
   g_now = g_prev = State{};

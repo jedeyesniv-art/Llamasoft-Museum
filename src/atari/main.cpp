@@ -768,9 +768,22 @@ GameEnd RunGame(Context& c, const std::string& program_name, bool direct, input:
         held = t.buttons & ~(1u << SDL_GAMEPAD_BUTTON_GUIDE | 1u << SDL_GAMEPAD_BUTTON_LEFT_STICK);
       }
       exhibit_vpad.Set(held, t.axes, t.flags & 1);   // (what the menu reads: menu::Update polls a controller)
+      input::MuseumPad(exhibit_vpad.pad);   // (... and Llamatron, which read this PC's own pad behind the museum's back)
       ps.buttons = held & ~(1u << SDL_GAMEPAD_BUTTON_BACK);
       remap::Apply(&ps.buttons, &ps.lt, &ps.rt);
       pad::Override(ps);
+      if (const exhibit::Pad2& p2 = exhibit::Second(); p2.here && (t.flags & 1)) {   // (the second player)
+        pad::State s2;
+        s2.connected = true;
+        s2.lx = p2.axes[0] / 32767.0f, s2.ly = p2.axes[1] / 32767.0f;
+        s2.rx = p2.axes[2] / 32767.0f, s2.ry = p2.axes[3] / 32767.0f;
+        s2.lt = p2.axes[4] / 32767.0f, s2.rt = p2.axes[5] / 32767.0f;
+        s2.buttons = p2.buttons;
+        remap::Apply(&s2.buttons, &s2.lt, &s2.rt);
+        pad::Override2(&s2);
+      } else {
+        pad::Override2(nullptr);
+      }
       for (int b = 0; b < SDL_GAMEPAD_BUTTON_COUNT && b < 32; ++b) {
         if (((held ^ exhibit_buttons) >> b & 1) == 0) continue;
         SDL_Event be{};
@@ -821,7 +834,7 @@ GameEnd RunGame(Context& c, const std::string& program_name, bool direct, input:
       }
       dispatch(e);
     }
-    if (!menu::IsOpen())
+    if (!menu::IsOpen() && !exhibit::On())   // (the museum's are translated above)
       for (const SDL_Event& re : remap::Events(input::FirstPad())) dispatch(re);  // the remapped buttons' presses
     if (menu::IsOpen()) {  // the panel's own frame: the pad held, scripted presses (tests)
       ++menu_ticks;

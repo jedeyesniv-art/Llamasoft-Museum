@@ -52,6 +52,14 @@ constexpr int kLookFloats = 48;
 bool SendRaw(const void* xrgb, int w, int h, int pitch, const float look[kLookFloats], uint32_t work_us,
              const void* state = nullptr, uint32_t state_bytes = 0, const void* sound = nullptr,
              uint32_t sound_bytes = 0);
+// THE SECOND PLAYER'S PAD (2026-12-23): sent ahead of the tick ("PAD2") by a museum with a second controller in
+// somebody's hands, to the games that take two. here: false - nobody (or gone again).
+struct Pad2 {
+  bool here = false;
+  uint32_t buttons = 0;   // as Tick's
+  int16_t axes[6] = {};
+};
+const Pad2& Second();
 // Waits for the next tick (the newest, when several are waiting: *missed = how many were passed over).
 // False: the museum is gone.
 bool WaitTick(Tick* tick, int* missed = nullptr);

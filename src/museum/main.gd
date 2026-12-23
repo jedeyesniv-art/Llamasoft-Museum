@@ -2171,6 +2171,61 @@ func _lawn_pad(d: int) -> Array:
 # The rooms' and handhelds' pad: at rest while a game's text is open, and till what closed it is let go.
 var _pad_waits := false
 
+# THE SECOND PLAYER (2026-12-23, owner: "Pong ... begs for two players"): a game of two pads played (exhibit.gd two_pads),
+# another controller joins once it is used - a button, or a stick well over, held 3 frames while the first
+# player's is not doing the same (Steam shows some controllers twice). One lying there changes nothing: a game may read a
+# second pad as a second player (Laser Zone's right stick). Out again when the game is put down, or it is unplugged.
+var _pad2 := -1
+var _pad2_try := {}
+var _pads2_n := 0
+func _second_pad(pads: Array[int], d: int) -> void:
+	var on: bool = Time.get_ticks_msec() - Exhibit.two_played < 500
+	if tries.has("pad2"):   # (tests: joins 5 s into the game: up and down in turn)
+		Exhibit.pad2_here = on and frame_count % 1800 > 600
+		Exhibit.pad2_buttons = 1 << (JOY_BUTTON_DPAD_UP if (frame_count / 60) % 2 == 0 else JOY_BUTTON_DPAD_DOWN)
+		return
+	var off := hands_off
+	if tries.has("pads2"):   # (tests, two made-up pads: at 3 s both press the same - nobody joins; at 6 s the second one alone)
+		off = false
+		d = 0
+		if on: _pads2_n += 1
+		for p in 2:
+			var ev := InputEventJoypadButton.new()
+			ev.device = p
+			ev.button_index = JOY_BUTTON_DPAD_UP
+			ev.pressed = (_pads2_n >= 180 and _pads2_n < 200) or (p == 1 and _pads2_n >= 360 and _pads2_n < 400)
+			Input.parse_input_event(ev)
+		if _pads2_n in [170, 210, 350, 380, 500]: print("pads2: %d: player 2 %s; prompt %s" % [_pads2_n, "in" if _pad2 >= 0 else "not in", prompt.text.replace("\n", " / ")])
+	if not on or off or not pads.has(_pad2) or _pad2 == d:
+		_pad2 = -1
+	if on and not off and _pad2 < 0 and d >= 0:
+		for p in pads:
+			if p == d: continue
+			var used := false
+			for b in 15: used = used or (Input.is_joy_button_pressed(p, b) and not Input.is_joy_button_pressed(d, b))
+			for a in 4: used = used or (absf(Input.get_joy_axis(p, a)) > 0.6 and absf(Input.get_joy_axis(d, a)) < 0.3)
+			_pad2_try[p] = int(_pad2_try.get(p, 0)) + 1 if used else 0
+			if _pad2_try[p] >= 3:
+				_pad2 = p
+				_pad2_try.clear()
+				_say("Player 2 is in", 2.5)
+				break
+	Exhibit.pad2_here = _pad2 >= 0
+	Exhibit.pad2_buttons = 0
+	if _pad2 < 0: return
+	for b in 15:
+		if Input.is_joy_button_pressed(_pad2, b): Exhibit.pad2_buttons |= 1 << b
+	for a in 6: Exhibit.pad2_axes[a] = int(clampf(Input.get_joy_axis(_pad2, a), -1.0, 1.0) * 32767.0)
+
+
+# (a second controller there, its player not in yet: a line under the game's own prompt)
+const JOIN := "\n{A} Player 2: join in"
+func _second_prompt() -> void:
+	if Time.get_ticks_msec() - Exhibit.two_played < 500 and not Exhibit.pad2_here and joypads().size() > 1 \
+			and prompt.text != "" and not prompt.text.ends_with(JOIN):
+		prompt.text += JOIN
+
+
 func _quiet_pad(d: int) -> Array:
 	var pad := _wall_pad(d)
 	if about.is_open or guide.is_open: _pad_waits = true
@@ -2494,6 +2549,7 @@ func _exchange(delta: float) -> void:
 		if stress[i].receive(0): stress_got[i] += 1
 	var pads := joypads()
 	var d: int = pads[0] if pads.size() > 0 and not hands_off else -1
+	_second_pad(pads, d)
 	var hz := museum_hz   # (THE MUSEUM'S RATE: what the games are ticked at - not the screen's refresh)
 	lawn_game.volume = 0 if lawn_setup == 1 else int(_volume(play == Play.LAWN, LAWN_AT) * zone_k[Zone.HALL])
 	var lp := _lawn_pad(d)
@@ -2704,6 +2760,7 @@ func to_page(p: Vector3) -> Array:
 
 func joypads() -> Array[int]:
 	var real := Input.get_connected_joypads()
+	if tries.has("pads2"): real = [0, 1]   # (tests: _second_pad)
 	return vr.pads(real) if vr != null and vr.on else real
 
 
@@ -4209,6 +4266,7 @@ func _process(delta: float) -> void:
 			player_pos += Vector3(-sin(yaw), 0, -cos(yaw)) * 2.5 * delta
 			vr.walking(2.5, delta)
 	_walk(delta)
+	_second_prompt()
 	_mp_at("walk")
 	_zone_update(delta)
 	_zone_fades(delta)

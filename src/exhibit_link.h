@@ -24,7 +24,7 @@ namespace exhibit {
 
 struct Link {
   exhibit::Tick tick;
-  VirtualPad vpad;
+  VirtualPad vpad, vpad2;   // (vpad2: the second player's, while there is one)
   bool on = false;
   uint64_t frame_start = 0;
 
@@ -80,6 +80,7 @@ struct Link {
     // Guide and the left stick's click are the museum's own (the stick's click puts the pad down).
     const uint32_t held = tick.buttons & ~(1u << SDL_GAMEPAD_BUTTON_GUIDE | 1u << SDL_GAMEPAD_BUTTON_LEFT_STICK);
     vpad.Set(held, tick.axes, tick.flags & 1);
+    vpad2.Follow(Second());
     return true;
   }
 

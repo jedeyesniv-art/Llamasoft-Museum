@@ -45,6 +45,7 @@ Mode GetMode();
 void UpdateGeneric(st::Machine* m, int mouse_dx, int mouse_dy, uint8_t mouse_buttons);
 // Forgets the state of the last game (before starting another).
 void Reset();
+void MuseumPad(SDL_Gamepad* p);   // an exhibit: the museum's controller is the first, no other is read
 SDL_Gamepad* FirstPad();
 // --showcase (the Lightsynth Collection's Lightshow mixes our picture in from the background): no pads are opened.
 void SetNoPads(bool on);

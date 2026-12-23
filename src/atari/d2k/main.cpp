@@ -270,11 +270,12 @@ const char* kSettingsHeader = "# Defender 2000 (d2k.exe) settings. Edit while th
 int main(int argc, char** argv) {
   std::string rom, wav, userdata;
   bool headless = false;
+  bool exhibit_raw = false;   // --exhibit-raw: Plazma Pong's own small picture, the museum draws its look
   int exhibit_port = 0;   // --exhibit=PORT: the museum is the display and the pad (src/exhibit_link.h)
   exhibit::Link museum;
   int frames = 600;
   std::vector<Shot> shots;
-  std::vector<Press> presses;
+  std::vector<Press> presses, presses2;   // (--press2: the second player's pad)
   std::vector<std::pair<std::string, std::string>> sets;
   int save_at = -1, load_at = -1, reset_at = -1;
   std::vector<std::pair<int, std::string>> d2k_checks;
@@ -299,6 +300,7 @@ int main(int argc, char** argv) {
     std::string a = argv[i];
     auto val = [&](const char* p) { return a.substr(std::strlen(p)); };
     if (a == "--headless") headless = true;
+    else if (a == "--exhibit-raw") exhibit_raw = true;
     else if (a.rfind("--exhibit=", 0) == 0) exhibit_port = std::atoi(val("--exhibit=").c_str());
     else if (a == "--plazma-pong") d2k_pong::Enable();   // (straight into the hidden Plazma Pong: d2k_pong.cpp)
     else if (a.rfind("--frames=", 0) == 0) frames = std::atoi(val("--frames=").c_str());
@@ -315,10 +317,11 @@ int main(int argc, char** argv) {
     else if (a.rfind("--shot=", 0) == 0) {
       auto v = val("--shot="); auto c = v.find(':');
       shots.push_back({std::atoi(v.substr(0, c).c_str()), v.substr(c + 1)});
-    } else if (a.rfind("--press=", 0) == 0) {
-      auto v = val("--press="); auto c1 = v.find(':'); auto c2 = v.find(':', c1 + 1);
+    } else if (a.rfind("--press=", 0) == 0 || a.rfind("--press2=", 0) == 0) {
+      const bool two = a[7] == '2';
+      auto v = val(two ? "--press2=" : "--press="); auto c1 = v.find(':'); auto c2 = v.find(':', c1 + 1);
       std::string b = v.substr(c1 + 1, c2 == std::string::npos ? std::string::npos : c2 - c1 - 1);
-      presses.push_back({std::atoi(v.substr(0, c1).c_str()), BtnByName(b),
+      (two ? presses2 : presses).push_back({std::atoi(v.substr(0, c1).c_str()), BtnByName(b),
                          c2 == std::string::npos ? 6 : std::atoi(v.substr(c2 + 1).c_str())});
     } else if (a.rfind("--set=", 0) == 0) {
       auto v = val("--set="); auto e = v.find('=');
@@ -439,7 +442,16 @@ int main(int argc, char** argv) {
       const bool b = in.buttons & (1u << host::B);   // (Classic auto fire, as from the pad)
       in.buttons = uint16_t((in.buttons & ~(1u << host::B)) | (d2k::AutoFire(b) ? 1u << host::B : 0u));
       in.buttons |= d2k_pong::Buttons(jagMemSpace);
+      host::Input in2;
+      static bool two = false;   // (a --press2: the second player there from then on; "select" and they are gone)
+      for (auto& p : presses2)
+        if (p.btn >= 0 && p.btn < 100 && f >= p.frame && f < p.frame + p.len) {
+          two = p.btn != host::SELECT;
+          in2.buttons |= uint16_t(1u << p.btn);
+        }
+      d2k_pong::Match(jagMemSpace, two, &in.buttons, &in2.buttons);
       host::SetInput(0, in);
+      host::SetInput(1, in2);
       if (f == reset_at) host::Reset();
       gpulog::SetFrame(f);
       jagsurvey::SetFrame(f);
@@ -517,6 +529,8 @@ int main(int argc, char** argv) {
   };
 
   SDL_Gamepad* pad = nullptr;
+  SDL_Gamepad* pad2 = nullptr;   // (Plazma Pong's second player)
+  bool pad2_used = false;        // ... in the game: from its first press
   const double frame_ns = 1e9 / host::Fps();
   uint64_t next = SDL_GetTicksNS();
   bool running = true;
@@ -606,6 +620,12 @@ int main(int argc, char** argv) {
       } else if (e.type == SDL_EVENT_KEY_DOWN && e.key.scancode == SDL_SCANCODE_F11)
         set_fullscreen(!(SDL_GetWindowFlags(win) & SDL_WINDOW_FULLSCREEN));
       else if (e.type == SDL_EVENT_GAMEPAD_ADDED && !pad) pad = SDL_OpenGamepad(e.gdevice.which);
+      else if (e.type == SDL_EVENT_GAMEPAD_ADDED && !pad2 && d2k_pong::Wanted() && SDL_GetGamepadID(pad) != e.gdevice.which)
+        pad2 = SDL_OpenGamepad(e.gdevice.which), pad2_used = museum.on;   // (the museum's comes when somebody takes it)
+      else if (e.type == SDL_EVENT_GAMEPAD_REMOVED && pad2 && SDL_GetGamepadID(pad2) == e.gdevice.which) {
+        SDL_CloseGamepad(pad2);
+        pad2 = nullptr;
+      }
       else if (e.type == SDL_EVENT_GAMEPAD_REMOVED && pad && SDL_GetGamepadID(pad) == e.gdevice.which) {
         SDL_CloseGamepad(pad);
         pad = nullptr;
@@ -658,9 +678,48 @@ int main(int argc, char** argv) {
     }
     prev_back = back;
 
+    // PLAZMA PONG IN THE MUSEUM (2026-12-23, owner: "the performance was rough"). The way in - 15 s of Defender 2000's
+    // title - runs as fast as it goes, unseen and unheard (the cabinet's film plays on meanwhile).
+    const bool pong = museum.on && d2k_pong::Wanted();
+    if (pong && d2k_pong::On()) {
+      for (const uint64_t t0 = SDL_GetTicksNS(); d2k_pong::On() && SDL_GetTicksNS() - t0 < 14000000;) {
+        host::Input in;
+        in.buttons = d2k_pong::Buttons(jagMemSpace);
+        host::SetInput(0, in);
+        host::SetVideoEnabled(false);
+        d2k::BeforeFrame();
+        host::RunFrame();
+        d2k::AfterFrame();
+        host::SetVideoEnabled(true);
+        host::Audio().clear();
+      }
+      next = now;
+      continue;
+    }
+    // ... then in step with the museum: its rate a whole number of the game's (60, 120, 240): a frame every so many of its
+    // ticks, counted (the timer beat against them), the sound stretched the 0.1 % that takes.
+    static uint32_t pong_seq = 0;
+    static int pong_due = 0;
+    const double pong_r = pong ? museum.Hz(60) / host::Fps() : 0;
+    const int pong_n = int(std::lround(pong_r));
+    const bool in_step = pong && pong_n >= 1 && std::fabs(pong_r / pong_n - 1) < 0.02;
     // Emulate as many frames as real time asks for (at most 4 to catch up).
     int todo = 0;
-    if (!menu::IsOpen()) {
+    if (in_step) {
+      const uint32_t went = pong_seq ? museum.tick.seq - pong_seq : 1;
+      pong_seq = museum.tick.seq;
+      if (menu::IsOpen()) {
+        pong_due = 0;
+      } else {
+        pong_due += int(std::min<uint32_t>(went, uint32_t(4 * pong_n)));
+        todo = pong_due / pong_n, pong_due %= pong_n;
+      }
+      next = blend_now + uint64_t(frame_ns * (1.0 - double(pong_due + 1) / pong_n));   // (the blend below: where in the frame)
+      if (audio) {
+        const double q = SDL_GetAudioStreamQueued(audio) / (host::SampleRate() * 4);   // (s waiting: kept near 40 ms)
+        SDL_SetAudioStreamFrequencyRatio(audio, float(pong_r / pong_n * std::clamp(1.0 + (q - 0.04) * 0.1, 0.995, 1.005)));
+      }
+    } else if (!menu::IsOpen()) {
       while (blend_now >= next && todo < 4) { next += uint64_t(frame_ns); ++todo; }   // (the blend's time: t stays in step)
       if (now > next + uint64_t(frame_ns * 8)) next = now;  // stalled: resync
     }
@@ -676,6 +735,19 @@ int main(int argc, char** argv) {
           in.buttons |= uint16_t(1u << p.btn);
       if (d2k_pong::On()) in = host::Input{};   // (the pad the player's once Plazma Pong runs)
       in.buttons |= d2k_pong::Buttons(jagMemSpace);
+      if (d2k_pong::Running()) {
+        host::Input in2;
+        if (pad2) {
+          auto btn = [&](SDL_GamepadButton b) { return SDL_GetGamepadButton(pad2, b); };
+          const int y = SDL_GetGamepadAxis(pad2, SDL_GAMEPAD_AXIS_LEFTY);
+          if (btn(SDL_GAMEPAD_BUTTON_DPAD_UP) || y < -16000) in2.buttons |= 1u << host::UP;
+          if (btn(SDL_GAMEPAD_BUTTON_DPAD_DOWN) || y > 16000) in2.buttons |= 1u << host::DOWN;
+          if (btn(SDL_GAMEPAD_BUTTON_SOUTH) || btn(SDL_GAMEPAD_BUTTON_START)) in2.buttons |= 1u << host::B;
+          pad2_used |= in2.buttons != 0;
+        }
+        d2k_pong::Match(jagMemSpace, pad2 && pad2_used, &in.buttons, &in2.buttons);
+        host::SetInput(1, in2);
+      }
       host::SetInput(0, in);
       host::SetVideoEnabled(i == todo - 1);   // (catch-up frames: unseen)
       d2k::BeforeFrame();
@@ -697,6 +769,51 @@ int main(int argc, char** argv) {
     perf::Add("input + events", perf_t0 - now);
     int ww, wh;
     SDL_GetRenderOutputSize(ren, &ww, &wh);
+    // ITS OWN SMALL PICTURE to the museum, which draws the CRT (exhibit.h SendRaw; 1152 x 864 read back from the graphics
+    // card and sent, 4 MB at each refresh, cost 4 ms of every frame and came two or three late): at 60 the
+    // emulator's, straight from memory; on a faster screen drawn at twice its size, for the frames in between.
+    if (pong && exhibit_raw && host::LastFrame().width && !menu::Shown() && !menu::ToastShown(now)) {
+      const auto& f = host::LastFrame();
+      crt::LoadSettings();
+      float look[exhibit::kLookFloats] = {};
+      look[0] = float(ww), look[1] = float(wh);
+      look[4] = std::min(float(ww), float(wh) * 4.f / 3.f), look[5] = look[4] * 3.f / 4.f;
+      look[2] = (ww - look[4]) / 2, look[3] = (wh - look[5]) / 2;
+      look[6] = float(f.width), look[7] = float(f.height), look[8] = 1;   // (its lines; sharp)
+      crt::Look(&look[16]);
+      if (settings::Num("native", 0) != 0) look[16] = 0;
+      const auto work = [&] { return uint32_t((SDL_GetTicksNS() - now) / 1000); };
+      if ((in_step && pong_n == 1) || settings::Num("native", 0) != 0 || settings::Num("d2k_native", 1) == 0) {
+        exhibit::SendRaw(f.pixels.data(), int(f.width), int(f.height), int(f.width * 4), look, work());
+      } else {
+        static SDL_Texture* small = nullptr;
+        static int small_w = 0, small_h = 0;
+        const int w = int(f.width) * 2, h = int(f.height) * 2;
+        if (!small || small_w != w || small_h != h) {
+          if (small) SDL_DestroyTexture(small);
+          small = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, w, h);
+          small_w = w, small_h = h;
+        }
+        SDL_SetRenderTarget(ren, small);
+        SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
+        SDL_RenderClear(ren);
+        const double t = 1.0 - double(int64_t(next) - int64_t(blend_now)) / frame_ns;
+        const SDL_FRect all{0, 0, float(w), float(h)};
+        d2k::Draw(ren, all, all, float(std::clamp(t, 0.0, 1.0)));
+        SDL_Surface* got = SDL_RenderReadPixels(ren, nullptr);
+        SDL_SetRenderTarget(ren, nullptr);
+        if (got && got->format != SDL_PIXELFORMAT_XRGB8888) {
+          SDL_Surface* c = SDL_ConvertSurface(got, SDL_PIXELFORMAT_XRGB8888);
+          SDL_DestroySurface(got);
+          got = c;
+        }
+        if (got) exhibit::SendRaw(got->pixels, got->w, got->h, got->pitch, look, work());
+        SDL_DestroySurface(got);
+      }
+      perf::Add("raw picture", SDL_GetTicksNS() - perf_t1);
+      perf::EndFrame(SDL_GetTicksNS() - now, int(f.width), int(f.height));
+      continue;
+    }
     // The CRT (setting crt, F9): everything drawn into a window-sized scene, which the CRT then draws to the window.
     crt::LoadSettings();
     const bool use_crt = !native && crt::Mode() > 0;
@@ -849,6 +966,7 @@ int main(int argc, char** argv) {
   eeprom.SaveIfChanged();
   host::Unload();
   if (pad) SDL_CloseGamepad(pad);
+  if (pad2) SDL_CloseGamepad(pad2);
   if (audio) SDL_DestroyAudioStream(audio);
   crt::Shutdown();
   SDL_DestroyRenderer(ren);

@@ -79,7 +79,8 @@ SDL_Gamepad* Current() {
   // With more than one connected, say which one the game follows when that changes.
   const SDL_JoystickID id = pad ? SDL_GetGamepadID(pad) : 0;
   if (id != g_shown) {
-    if (pad && g_shown != 0 && g_open.size() > 1) menu::Toast("Controller: " + Name(pad), SDL_GetTicksNS());
+    // (not in the museum: with two players there the two pads are taken in turn all the time)
+    if (pad && g_shown != 0 && g_open.size() > 1 && !SDL_getenv("BLC_MUSEUM_FRONT")) menu::Toast("Controller: " + Name(pad), SDL_GetTicksNS());
     g_shown = id;
   }
   return pad;

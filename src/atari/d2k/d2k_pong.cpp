@@ -10,6 +10,11 @@
 //
 // So: the bit kept set until Plazma Pong runs, and the pad driven by what the RAM says - "B" until the selector is
 // up, DOWN to Plazma Pong, "B", then "B" through its play options until the type is 3. Then the pad is the player's.
+// THE MATCH (2026-12-23; the code at $0A1F78, $09E..): the long at $18F614 holds it - bit 1 the right paddle a human's
+// (pad 2; set from the play options' 1 / 2 at the start, but read all along: it can change in the middle of a
+// game), bit 2 in play, bit 0 the match over - at 9: the winner's score flashes, both paddles play by themselves, and a
+// button goes back to Defender 2000's title ($0986A8). The scores are the picture numbers of two sprites ($190A84,
+// $190B04: +$10, the digit + 2 in its high byte; the first word $0113, $0013 while it flashes off).
 // (The bit reaches the EEPROM if the game saves: the museum gives the Pong cabinet saves of its own.)
 #include "d2k_pong.h"
 
@@ -23,6 +28,7 @@ namespace {
 bool on = false;
 enum Phase { kToSelector, kToPong, kOptions, kDone } phase = kToSelector;
 int frame = 0, wait = 0, hold = 0, held = 0, downs = 0, last_type = 2;
+bool other = false;   // (another mode came instead)
 
 }  // namespace
 
@@ -60,13 +66,39 @@ uint16_t Buttons(uint8_t* ram) {
       }
       if (type <= 2) {   // (a Defender game started instead: left to the player)
         std::fprintf(stderr, "plazma pong: game type %d came instead - stopped\n", type);
-        phase = kDone;
+        phase = kDone, other = true;
         return 0;
       }
       return press(host::B, 150);
     case kDone: break;
   }
   return 0;
+}
+
+bool Wanted() { return on; }
+bool Running() { return on && phase == kDone && !other; }
+
+void Match(uint8_t* ram, bool two, uint16_t* b1, uint16_t* b2) {
+  if (!Running() || (ram[0x18CD4A] << 8 | ram[0x18CD4B]) != 3) return;
+  uint8_t& flags = ram[0x18F617];
+  if (!(flags & 4)) return;   // (not in play yet)
+  static bool was_two = false;
+  static uint16_t was = 0xFFFF;
+  constexpr uint16_t kWays = 1u << host::UP | 1u << host::DOWN | 1u << host::LEFT | 1u << host::RIGHT;
+  const uint16_t press = uint16_t((*b1 | *b2) & ~kWays);
+  const bool over = flags & 1;
+  if ((over && (press & ~was)) || (two && !was_two)) {   // another match, from 0 - 0
+    for (const uint32_t s : {0x190A84u, 0x190B04u}) {
+      ram[s] = 0x01, ram[s + 1] = 0x13;
+      ram[s + 0x10] = 0x02, ram[s + 0x11] = 0;
+    }
+    flags &= uint8_t(~1);
+    std::fprintf(stderr, "plazma pong: a match, %s\n", two ? "two players" : "one player");
+  }
+  flags = uint8_t(two ? flags | 2 : flags & ~2);
+  was_two = two;
+  was = press;
+  *b1 &= kWays, *b2 &= kWays;   // (nothing here is on a button; at the match's end one would leave for the title)
 }
 
 }  // namespace d2k_pong

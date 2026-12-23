@@ -447,6 +447,8 @@ func _working(id: String, title: String, at: Vector3, yaw: float, controls: Stri
 	c.exhibit.start_fn = _start.bind(c)
 	var dir := _dir(c)
 	if id == "pong":
+		c.exhibit.use_raw_look()   # (its CRT drawn here, from its own small picture: crt_look.gd)
+		c.exhibit.two_pads = true
 		if not FileAccess.file_exists(dir.path_join(_exe(c))): c.note = "no d2k.exe (build.bat)"
 		elif not FileAccess.file_exists(Paths.at(D2K_CART)): c.note = "no Defender 2000 cartridge (" + D2K_CART + ")"
 	elif dir == "" or not FileAccess.file_exists(dir.path_join(_exe(c))):
@@ -683,7 +685,8 @@ func _start(c: Cab) -> void:
 		DirAccess.make_dir_recursive_absolute(c.exhibit.userdata)
 		Starter.spawn(_dir(c).path_join("d2k.exe").replace("/", "\\"), PackedStringArray([
 				Paths.at(D2K_CART).replace("/", "\\"), "--winsize=1152x864", "--plazma-pong",
-				"--exhibit=%d" % c.exhibit.port, "--userdata=" + c.exhibit.userdata.replace("/", "\\")]))
+				"--exhibit=%d" % c.exhibit.port, "--userdata=" + c.exhibit.userdata.replace("/", "\\")]
+				+ (["--exhibit-raw"] if c.exhibit.raw_look else [])))
 		return
 	var dir := _dir(c).replace("/", "\\")
 	DirAccess.make_dir_recursive_absolute(c.exhibit.userdata)

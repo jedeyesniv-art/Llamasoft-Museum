@@ -28,6 +28,9 @@ void SetTest(const State& s);
 void Reset();
 // The museum (--exhibit): pad 1 is this one from now on, whatever is plugged in; each Poll takes the latest.
 void Override(const State& s);
+// ... and pad 2 (null: nobody), read by input::SecondPadJoystick / HaveSecondPad.
+void Override2(const State* s);
+const State* Over2();
 
 // The stick (or d-pad) as joystick bits (st::kJoyUp...), 8 directions, dead zone 0.35.
 uint8_t JoyBits(const State& s, bool right_stick = false);

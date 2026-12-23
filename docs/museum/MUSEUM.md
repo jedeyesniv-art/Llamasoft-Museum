@@ -46,6 +46,12 @@ Warps (the museum's menu, or --x=warpN in tests): 0 the way in .. 24 the arcade 
   window; the museum's TICK paces it (one per museum frame: rate, pad, volume, mode, flags), its picture comes back
   over local TCP. The museum's pad is the program's only pad (a virtual pad); its Back menu works. In: retro8, llamatron,
   sgr, tripatron, t2k, t2k_native, t3k, txk, d2k, vlm, vlm2, neon, pcvm (Deflex, HB2), grpp, our touchHLE (patch 0066);
+  THE SECOND PLAYER (2026-12-23): another controller joins a game of two pads once it is used - a button, or a stick
+  well over, held 3 frames while the first player's does not do the same (main.gd _second_pad) - and is out when the game is put
+  down. It goes ahead of the tick ("PAD2": exhibit.h Pad2), only to exhibits with two_pads set (exhibit.gd: a program without
+  it closes its link); there it is a second virtual controller (exhibit_pad.h Follow). Games: Plazma Pong, Laser Zone C64
+  (F3 CO OPERATIVE), Llamatron (TEAM), Revenge of the Mutant Camels ST (the goat), Tempest 2000 (Duel). The others' players
+  take turns on one pad. Tests: --x=pad2 (up / down), pads2 (the rule, two made-up pads).
   the Steam games through our helpers (Space Giraffe, Revolution, T4K, TxK PC); the VR games through our OpenVR
   stand-in (src/vrexhibit) and Minotaur Rescue's helper. Tempest / Lightsynth / Gridrunner-PC additions are marked THE
   MUSEUM: keep them through a sync.
@@ -2599,6 +2605,9 @@ Explorer pop up over the museum")
     below, as Defender 2000 draws it) on the Pong model's glass (measured from the glass mesh: it leans 12 degrees
     face-down). Its film: film_arcade.py pong (22 s on, 40 s; 480 x 360). The loose dust sheet moved east: Pong in
     sight from the doorway and the room. Seen: Plazma Pong played on it; its film from the room.
+    2026-12-23 (owner: "the performance was rough"): its finished picture, 1152 x 864, was read back from the graphics card
+    and sent (4 MB) each refresh, and its clock was not the museum's. Now its own small picture, the CRT drawn here, a
+    frame counted per tick: in Deck mode 6.6 -> 2.3 ms a frame, the picture 3 -> 1 ticks after its pad. Two players (section 1).
     2026-12-20 (owner: "this doesn't render the ball in play"): the core never drew a scaled object of HEIGHT 0 - the
     ball - and cut every scaled object's last row (the score digits' bottom bars); fixed in d2k's core (docs/atari/
     D2K.md "Scaled objects draw HEIGHT + 1 rows"). Its film made again (the ball in it). film_arcade.py had stopped

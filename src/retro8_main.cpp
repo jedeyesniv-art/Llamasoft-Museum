@@ -57,6 +57,7 @@
 
 #include "controls.h"
 #include "exhibit.h"
+#include "exhibit_pad.h"
 #include "crt.h"
 #include "crt_menu.h"
 #include "games8.h"
@@ -4123,6 +4124,7 @@ int main(int argc, char** argv) {
   // listened to (the real pad is the museum's: the visitor may be walking with it).
   SDL_JoystickID exhibit_pad_id = 0;
   SDL_Joystick* exhibit_pad = nullptr;
+  exhibit::VirtualPad exhibit_pad2;   // (the second player's, while there is one)
   bool exhibit_sound = false;      // the sound goes to the museum with the pictures (its recorder), not the speakers
   std::vector<int16_t> exhibit_audio;
   bool exhibit_hold = false;       // the museum holds the game still (its start state, waiting for a visitor)
@@ -4158,6 +4160,7 @@ int main(int argc, char** argv) {
         if (a >= SDL_GAMEPAD_AXIS_LEFT_TRIGGER) v = v * 2 - 32768;   // (a virtual trigger rests at the axis's low end)
         SDL_SetJoystickVirtualAxis(exhibit_pad, a, Sint16(std::clamp(v, -32768, 32767)));
       }
+      exhibit_pad2.Follow(exhibit::Second());
     }
     return true;
   };
@@ -4243,7 +4246,8 @@ int main(int argc, char** argv) {
       else if (e.type == SDL_EVENT_WINDOW_FOCUS_GAINED) SDL_HideCursor();
       else if (e.type == SDL_EVENT_WINDOW_FOCUS_LOST) SDL_ShowCursor();
       else if (exhibit_port > 0 && e.type >= SDL_EVENT_JOYSTICK_AXIS_MOTION && e.type < SDL_EVENT_FINGER_DOWN &&
-               e.jdevice.which != exhibit_pad_id) {}   // (an exhibit: only the museum's controller)
+               e.jdevice.which != exhibit_pad_id && (!exhibit_pad2.id || e.jdevice.which != exhibit_pad2.id) &&
+               e.type != SDL_EVENT_GAMEPAD_REMOVED) {}   // (an exhibit: only the museum's controller)
       else pads::HandleEvent(e);
     }
     pad = pads::Current();

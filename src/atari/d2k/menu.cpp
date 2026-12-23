@@ -467,6 +467,8 @@ void Toast(const std::string& text, uint64_t now) {
   g_toast_until = now + 1500000000ull;
 }
 
+bool ToastShown(uint64_t now) { return !g_toast.empty() && now < g_toast_until; }
+
 void DrawToast(SDL_Renderer* ren, int w, int h, uint64_t now) {
   if (now >= g_toast_until || g_toast.empty()) return;
   const float u = Unit(h);

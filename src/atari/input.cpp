@@ -1,4 +1,6 @@
 #include "input.h"
+
+#include "pad.h"
 #include "llamazap.h"
 
 #include <cmath>
@@ -18,6 +20,7 @@ namespace input {
 namespace {
 
 std::vector<SDL_Gamepad*> g_pads;  // in connection order: [0] = player 1
+SDL_Gamepad* g_museum = nullptr;   // an exhibit: the museum's virtual controller, instead of any of them
 bool g_keys[SDL_SCANCODE_COUNT] = {};
 Mode g_mode = Mode::kLlamatron;
 bool g_gridrunner = false;  // Gridrunner's controls (gridrunner.cpp) instead of Llamatron's
@@ -296,13 +299,14 @@ const bool kStateRegistered = savestate::RegisterFields("input", [](auto& io) {
 
 Mode GetMode() { return g_mode; }
 
+SDL_Gamepad* FirstPad() { return g_museum ? g_museum : g_pads.empty() ? nullptr : g_pads[0]; }
+
 // Other programs: pad 1 = joystick 1 (left stick / d-pad, A fire) and the mouse (right stick, RT left button,
 // LT right button); Start = Space, B = Esc (Back = the settings panel). A second pad = joystick 0. Mouse and buttons from the PC mouse
 // (and test input) are added in.
 void UpdateGeneric(st::Machine* m, int mouse_dx, int mouse_dy, uint8_t mouse_buttons) {
   uint8_t j0 = 0, j1 = 0, buttons = mouse_buttons;
-  if (!g_pads.empty()) {
-    SDL_Gamepad* p = g_pads[0];
+  if (SDL_Gamepad* p = FirstPad()) {
     auto button = [&](SDL_GamepadButton b) { return remap::Button(p, b); };
     j1 |= StickBits(p, SDL_GAMEPAD_AXIS_LEFTX, SDL_GAMEPAD_AXIS_LEFTY) | DpadBits(p);
     if (button(SDL_GAMEPAD_BUTTON_SOUTH) || button(SDL_GAMEPAD_BUTTON_WEST)) j1 |= st::kJoyFire;
@@ -338,12 +342,17 @@ void Reset() {
   g_mouse_x = g_mouse_y = 0;
   g_start_held = g_back_held = false;
 }
-SDL_Gamepad* FirstPad() { return g_pads.empty() ? nullptr : g_pads[0]; }
+void MuseumPad(SDL_Gamepad* p) { g_museum = p; }
 
 void SetNoPads(bool on) { g_no_pads = on; }
 
 uint8_t SecondPadJoystick() {
-  if (g_pads.size() < 2) return 0;
+  if (const pad::State* s = pad::Over2()) {   // (the museum's second player)
+    uint8_t j = pad::JoyBits(*s);
+    if (s->Held(SDL_GAMEPAD_BUTTON_SOUTH)) j |= st::kJoyFire;
+    return Clean(j);
+  }
+  if (g_museum || g_pads.size() < 2) return 0;
   SDL_Gamepad* p = g_pads[1];
   uint8_t j = StickBits(p, SDL_GAMEPAD_AXIS_LEFTX, SDL_GAMEPAD_AXIS_LEFTY) | DpadBits(p);
   if (remap::Button(p, SDL_GAMEPAD_BUTTON_SOUTH)) j |= st::kJoyFire;
@@ -399,9 +408,8 @@ void Update(st::Machine* m) {
   bool aim = false;
   // A second pad is player 2 (joystick 0) only in TEAM; otherwise pad 1's right stick stays its twin stick
   // (before 2026-11-07 any second pad took joystick 0, so twin-stick play needed exactly one pad).
-  const bool team = g_pads.size() >= 2 && game::Mode(*m) == 3;
-  if (!g_pads.empty()) {
-    SDL_Gamepad* p = g_pads[0];
+  const bool team = (g_museum ? pad::Over2() != nullptr : g_pads.size() >= 2) && game::Mode(*m) == 3;
+  if (SDL_Gamepad* p = FirstPad()) {
     auto button = [&](SDL_GamepadButton b) { return remap::Button(p, b); };
     j1 |= StickBits(p, SDL_GAMEPAD_AXIS_LEFTX, SDL_GAMEPAD_AXIS_LEFTY) | DpadBits(p);
     if (button(SDL_GAMEPAD_BUTTON_WEST)) j1 |= st::kJoyFire;  // X: always stick 1 (a one-stick game)
