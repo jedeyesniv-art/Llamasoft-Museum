@@ -12,6 +12,7 @@ r"""The mosaic's icons (owner 2026-12-14): art/panels/icons/<id>.png, one per la
 
 Run from the repo after build.bat:  python -I tools/mosaic_icons.py [id ...]   (--keep: keep the shots in logs\icons)
 """
+import glob
 import io, os, re, struct, subprocess, sys, zipfile
 from PIL import Image, ImageEnhance
 
@@ -450,7 +451,30 @@ def do_pc(id_):
     if img is None:
         print('%-22s no icon in the program' % id_)
         return
+    if id_ == 'polybius':
+        img = off_white(img, STEAM[id_][0])
+        how += ", its white edge taken off (as Steam's)"
     save(id_, img, how)
+
+
+# Polybius (owner 2026-12-23: "a very untidy crop"): its program's icon was cut from white and keeps a ragged white
+# edge; Steam's own small copy (32 x 32) sits on black without one. The program's picture, nowhere brighter than Steam's
+# has it, four times the size (over 128 pixels the launcher draws it smooth).
+def off_white(img, app):
+    import numpy as np
+    small = [f for f in glob.glob(r'C:\Program Files (x86)\Steam\appcache\librarycache\%s\*.jpg' % app)
+             if Image.open(f).size == (32, 32)]
+    if not small:
+        print("  Steam's own icon of %s isn't here: the white edge stays" % app)
+        return img
+    light = np.array([0.3, 0.59, 0.11])
+    a = np.asarray(img).astype(float)
+    on_black = np.asarray(Image.open(small[0]).convert('RGB').resize(img.size, Image.LANCZOS)).astype(float)
+    k = np.clip((on_black @ light + 14) / (a[..., :3] @ light + 1), 0, 1)
+    a[..., :3] *= k[..., None]
+    a[..., :3] *= a[..., 3:] / 255
+    out = Image.fromarray(np.clip(a, 0, 255).astype('uint8'), 'RGBA')
+    return out.resize((img.width * 4, img.height * 4), Image.LANCZOS)
 
 
 def do_claw(id_):

@@ -76,7 +76,7 @@ const GAMES := [
 ]
 # The launcher's and the 8-bit programs' names for a game that is another's version here
 const ALIAS := {"defenda": "andes_attack", "rox_64": "rox_iii", "torus_two": "torus"}
-const ICONS := {"goatup_vr": "mino_goatup", "gridrunner_vr": "gr2018", "txk_vr": "txk", "moose_life": ""}
+const ICONS := {"goatup_vr": "mino_goatup", "gridrunner_vr": "gr2018", "txk_vr": "txk"}
 const LLAMA := [   # (our llama: tools/steam_art.py)
 	"..................X.X...", "..................XXX...", ".................XXXXX..", ".................XXXXXXX",
 	".................XXXX...", ".................XXX....", ".................XXX....", ".................XXX....",
