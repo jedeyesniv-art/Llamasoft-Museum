@@ -402,6 +402,7 @@ func _ready() -> void:
 	if tries.has("novsync"): DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)   # (tests: a frame's true cost)
 	for x in tries:   # (tests: perfaudit_0_4 - what each thing costs at those places: perf_audit.gd)
 		if (x as String).begins_with("perfaudit"): add_child(load("res://perf_audit.gd").new(self, x))
+	if tries.has("trailer"): add_child(load("res://trailer.gd").new(self))   # (the trailer's camera - trailer.gd)
 	if tries.has("smokewalk"): add_child(load("res://smoke_walk.gd").new(self))   # (tests: every place a moment - smoke_walk.gd)
 	for x in tries:   # (tests: --x=win1280x800 - a window that size, whatever the screen: the Steam Deck's view)
 		if (x as String).begins_with("win") and (x as String).substr(3).split("x").size() == 2:
