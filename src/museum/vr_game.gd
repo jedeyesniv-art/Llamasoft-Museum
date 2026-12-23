@@ -340,6 +340,7 @@ func _start() -> void:
 	# (the Steam Deck: the stand-in's games 960 wide - their pictures read and sent at half the cost, toward the 120
 	# frames a second their engine needs for its true speed - owner 2026-12-21; stand-in THIN in openvr_api.cpp)
 	if kind != "txk" and (main.have.deck or main.tries.has("vrsmall")): w = 960
+	if kind == "txk" and main.tries.has("txksmall"): w = 1280   # (tests: the Deck's)
 	var eye := Vector2i(w, int(round(w * size.y / maxf(1.0, size.x) / 2.0)) * 2)
 	var fov := cam.fov if fov_override <= 0.0 else fov_override
 	if repro: fov = minf(cam.fov * OVERSCAN, 120.0)
@@ -640,6 +641,7 @@ func _pace_step() -> void:
 	var work_ms := exhibit.stat_work_us / 1000.0
 	var was := beat_every
 	if main.tries.has("beat1") or _fixed_beat() > 0: pass   # (tests: held at every frame, its misses seen; a fixed rate)
+	elif main.museum_hz < 90.0: beat_every = 1   # (the Deck's 60: every second frame is 30 pictures - TxK at 57 a second showed 36, 2026-12-23. A miss there: that picture shown twice)
 	elif beat_every == 1 and beat_missed > beat_count / 50:
 		beat_every = 2
 		beat_spare = 0

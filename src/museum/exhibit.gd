@@ -520,6 +520,7 @@ func send_mouse(by: Vector2i, buttons: int, wheel: int) -> void:
 # It never waits inside the socket - a closed link ends it within a moment. Whoever owns the exhibit calls close()
 # or sleep() before letting it go.)
 var read_thread := false
+static var readers := true           # (tests: --x=noreader)
 var _reader: Thread
 var _reader_stop := false
 var _inbox: Array = []               # each [w, h, the game's work, tick number, pixels, state, sound]
@@ -555,6 +556,18 @@ func _reader_get(n: int) -> PackedByteArray:
 	return out
 
 
+# (the reader's) the same for what follows a header - it is on its way: waited for inside the socket, in one piece.
+# (2026-12-23, the Deck: "the link 18 ms a picture", a third of Space Giraffe's pictures dropped, TxK at 57. _reader_get
+# sleeps when it finds nothing, and a "150 us" sleep takes 1 - 2 ms: a picture of 3.7 MB came through SteamOS's small
+# socket buffer in a dozen pieces and more, a sleep after each. Here the buffer holds a whole one: 1 ms.)
+# A game that ends in the middle closes the link, which ends the wait. --x=slowreader: as before.
+static var slow_reader := false
+func _reader_rest(n: int) -> PackedByteArray:
+	if slow_reader: return _reader_get(n)
+	var r: Array = tcp.get_data(n)
+	return r[1] if r[0] == OK else PackedByteArray()
+
+
 func _reader_run() -> void:
 	while not _reader_stop:
 		var hb := _reader_get(24)
@@ -565,24 +578,24 @@ func _reader_run() -> void:
 			return
 		var lk := PackedFloat32Array()
 		if magic == 0x57415246:   # ("FRAW": the game's own picture and its look - src/exhibit.h SendRaw)
-			var lb := _reader_get(LOOK_BYTES)
+			var lb := _reader_rest(LOOK_BYTES)
 			if lb.size() < LOOK_BYTES: return
 			lk = lb.to_float32_array()
 		var w := hb.decode_u16(4)
 		var h := hb.decode_u16(6)
-		var px := _reader_get(w * h * 4) if w * h > 0 else PackedByteArray()
+		var px := _reader_rest(w * h * 4) if w * h > 0 else PackedByteArray()
 		if px.size() < w * h * 4: return
 		var st := PackedByteArray()
 		if hb.decode_u32(16) > 0:
-			st = _reader_get(hb.decode_u32(16))
+			st = _reader_rest(hb.decode_u32(16))
 			if st.is_empty(): return
 		var snd := PackedByteArray()
 		if hb.decode_u32(20) > 0:
-			snd = _reader_get(hb.decode_u32(20))
+			snd = _reader_rest(hb.decode_u32(20))
 			if snd.is_empty(): return
 		_inbox_lock.lock()
 		_inbox.append([w, h, hb.decode_u32(8), hb.decode_u32(12), px, st, snd, lk])
-		while _inbox.size() > 4: _inbox.pop_front()   # (the museum stalled: the oldest never shown)
+		while _inbox.size() > 4 and not keep_states: _inbox.pop_front()   # (the museum stalled: the oldest never shown - but a state that must not be missed)
 		_inbox_lock.unlock()
 
 

@@ -3732,6 +3732,22 @@ session, the floor, recentring, its rate, the controllers' bindings - Godot's de
   - NEON OVER THE TV (owner, the same walk): picked from the TV's icons, the game's first played frame put the TV and
     Neon back to the void's way (_moods was given `spill` from before _screen); then R3 put Neon over the room and not the
     TV over Neon. Both now switch together (_place_play / _place_void). Seen before and after: --x=warp16,sg,tvmenu.
+  - THE 14:21 WALK (2026-12-23, owner: "around 50 in the Neon void"; Space Giraffe "a touch slow"). NOT YET on the Deck:
+    THE VOID: 51 - 55 only with Goat Up on the iPad: our scripts 8 - 9.5 ms, the graphics card 4. The iPad's pictures (3 MB)
+    were read in the frame's own time; they, the Vita's, the Pocket PC's, Neon's and Tempest 2000's go by THE READER now
+    (here: the handhelds 1.2 -> 0.55 ms a frame). Goat Up itself made 50 - 54 of its 60 there, and goes by its frames: 10 -
+    15 % slow - its sending waited for the museum's reading, so this should bring it up.
+    THE LINK'S 18 MS A PICTURE: most likely the reader's own sleeps - a "150 us" sleep is 1 - 2 ms, one after each piece of
+    a picture, and SteamOS's small socket buffer gives it in many. It waits inside the socket now (exhibit.gd _reader_rest;
+    --x=slowreader: before). Not to be seen here (the buffer holds a whole picture): READ helper.log's "the link N ms".
+    SPACE GIRAFFE'S SPEED: right in the museum. It has no clock, a step a frame (60 and 120 compared: the same picture at the
+    same frame), and ran 59.6 - 60 there; but 41 - 44 of the 60 pictures reached the screen, a frame late or more. Outside
+    the museum our helper let it run at the screen's rate - double speed at 120: held to 60 now (max_fps).
+    TxK IN THE HOLODECK showed 36 of its 57: the even pace (vr_game.gd _pace_step) went to every second frame at 2 %
+    missed - 60 at a museum of 120, but 30 at the Deck's. Never under 90 now; its sending is a thread's on the Deck. Test:
+    TXKPC_TEST_SEND_MS=16 + txksmall: 33 - 38 a second before, 57 now. Tempest 2000 sent 32 a second: it keeps the clock's
+    time all the same (15 s of game in 15.7 s with every picture slowed).
+    (warp23,holo2 off the screen with the two MUSEUM_TEST_ settings below: 13 fps, before these changes too - the test's.)
   To act as the Deck here: MUSEUM_TEST_SCREEN=1280x800, MUSEUM_TEST_WINE=1 (+ --x=deck,maxfps60; the TV: warp16,sg,sgplay
   / warp16,grr,grrplay; T4K: warp19,t4k,t4kgo,t4kleave, T4K_TEST_HANG / T4K_TEST_SLOW). --x=fakewine writes HKCU
   Software Wine and puts the d3dx files beside the games: take both away after.

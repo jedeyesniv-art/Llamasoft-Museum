@@ -205,7 +205,7 @@ Runs ~4-5x real time headless. Core says 60.054 fps, 48044 Hz; picture 326x240.
 - Launcher entry SPACE GIRAFFE, LEFT / RIGHT = flavour (launcher setting sg_flavour, acid default). Start: finds the
   game folder (HKCU Steam SteamPath + libraryfolders.vdf + appmanifest_27800.acf), copies the helper d3d9.dll (from
   <launcher>\Space Giraffe helper\ or build\sg\) next to SpaceGiraffePC.exe when different, rewrites the flavour line
-  of sg_helper.txt there, then steam://rungameid/27800. Owner checked: speed normal at 120 fps, picture fills, menus ok.
+  of sg_helper.txt there, then steam://rungameid/27800. Owner checked: speed normal at 120 fps (NOT SO - 2026-12-23: it steps once a frame, double speed at 120; the helper now caps it at 60), picture fills, menus ok.
 - Helper src/sg/d3d9_proxy.cpp (tools/build_sg_helper.bat -> build\sg\d3d9.dll, 32-bit). The exe is SteamStub-wrapped
   (.bind): runtime hooks only. Dialogs via DialogBoxParamA IAT: 131 language -> English (1008), 135 flavour -> the
   button whose text has "acid" (1014 "Acid-Mix") or not (1013 "Space Giraffe NUXX"), by a POSTED BM_CLICK (calling the

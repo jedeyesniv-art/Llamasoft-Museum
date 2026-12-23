@@ -429,6 +429,8 @@ func _ready() -> void:
 	var ud := userdata if userdata != "" else Exhibit.base_dir().path_join("userdata/museum")
 	Exhibit.shared = userdata == ""
 	Exhibit.raw_ok = not tries.has("oldlook")   # (tests: the games draw their CRT look, as before the museum drew it)
+	Exhibit.readers = not tries.has("noreader")
+	Exhibit.slow_reader = tries.has("slowreader")
 	if userdata == "":   # (once: the settings from where the museum kept them before, userdata\museum in the tree)
 		var was := Paths.repo().path_join("userdata/museum/museum_settings.cfg")
 		DirAccess.make_dir_recursive_absolute(ud)

@@ -92,6 +92,7 @@ func setup(main_: Node, home_: Node, root_: String, ud: String, port: int, at: V
 	for i in GAMES.size():
 		var ex := Exhibit.new(IDS[i], port + i, ud.path_join("pocketpc_" + IDS[i]))
 		ex.program = GAMES[i][2]
+		ex.read_thread = Exhibit.readers
 		if i == 2: ex.program_args = PackedStringArray(["--window-size", "1280", "720"])
 		ex.asleep = true
 		games.append(ex)

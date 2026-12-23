@@ -285,6 +285,7 @@ func setup(main_: Node, room5_: Node, ud: String, port: int) -> void:
 	neon.program_args = PackedStringArray(["--neon_cloud=true", "--fullscreen=false", "--window_width=640",
 			"--window_height=360", "--resolution_scale=1"])
 	neon.keep_states = true
+	neon.read_thread = Exhibit.readers
 	neon.asleep = true
 	neon_ok = FileAccess.file_exists(Paths.at("build/lightsynth/neon/neon.exe"))
 	desk = SynthDesk.new()

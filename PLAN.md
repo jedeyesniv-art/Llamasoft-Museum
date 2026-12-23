@@ -47,6 +47,10 @@ TO DO, the release:
   writes Proton's setting itself. UNTRIED ON THE DECK - the owner: clear each game's launch options in Steam, start each
   twice (Tempest 4000 last: does its music play?); then userdata\logs\launcher.log ("Proton told ours first") and
   Win10\t4k_autostart.log. TO PORT BACK: xinput_proxy.cpp RanOtherBuild (Tempest), ls_launcher.cpp LLAMASOFT_WINE_SET.
+- THE DECK'S LAST PASS (2026-12-23; MUSEUM.md THE 14:21 WALK): the void with the iPad, the pictures that
+  never reached the screen, Space Giraffe at double speed outside the museum on a 120 Hz screen. The owner: the same walk on
+  the Deck, then its logs. TO PORT BACK: sg\d3d9_proxy.cpp g_max_fps 60 (Tempest).
+- THE GOAT UPS START ON TILT (2026-12-23: patch 0067, docs/minotaur/PORTING-NOTES.md). The owner: the feel on a pad.
 - docs/games/TO-CHECK.md settled.
 - A second PC: AMD or Intel graphics, and a slow one for the first start's probe.
 - Known hitches: Goat Up's start, Neon's start near the tunnel's end, the arch.

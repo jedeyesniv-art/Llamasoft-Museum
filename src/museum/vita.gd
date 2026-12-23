@@ -89,6 +89,7 @@ func setup(main_: Node, home_: Node, root: String, ud: String, port: int, at: Ve
 	rest = Transform3D((Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, PI / 2.0 - home.HAND_LEAN)).scaled(Vector3.ONE * home.HAND_SCALE), at)
 	exhibit = Exhibit.new("txk", port, ud.path_join("vita_txk"))
 	exhibit.program = "tempest/txk.exe"
+	exhibit.read_thread = Exhibit.readers
 	exhibit.asleep = true   # (an exhibit is made awake: TxK starts only when the Vita is first picked up - wake())
 	exhibit.absent = not main.have.ready("txk", "vita")   # (TxK's Vita files not brought: out of order - have.gd)
 	add_child(hold)

@@ -223,6 +223,7 @@ func setup(main_: Node, room3_: Node, ud: String, port: int) -> void:
 	t2k.program = "tempest/t2k_native.exe"
 	t2k.program_args = PackedStringArray([Paths.at("Tempest/Tempest 2000 (1994).jag").replace("/", "\\"),
 		"--winsize=" + (WIN_DECK if Paths.small_films or main.tries.has("t2ksmall") else WIN)])
+	t2k.read_thread = not main.tries.has("noreader")
 	t2k.want_sub = 1
 	t2k.asleep = true
 	t2k.absent = not main.have.ready("t2k", "jaguar")   # (its cartridge image not brought: the Jaguar plays its other cartridges)

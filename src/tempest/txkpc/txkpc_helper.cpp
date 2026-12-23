@@ -3024,7 +3024,17 @@ void MuseumSend(const VrEyeTexture* eyes) {
     D3D11_MAPPED_SUBRESOURCE m;
     if (filled[turn] && SUCCEEDED(ctx->Map(stage, 0, D3D11_MAP_READ, 0, &m))) {
       const bool bgra = d.Format == DXGI_FORMAT_B8G8R8A8_UNORM || d.Format == DXGI_FORMAT_B8G8R8A8_UNORM_SRGB;
-      if (bgra) {   // (the link's pictures are R G B A)
+      if (w < 1920) {   // (told a size - the Deck: 15 of its 17 ms a frame went on the picture; the link's part a thread's, as the TV's games - 2026-12-23)
+        static std::vector<uint32_t> px;
+        px.resize(size_t(w) * h);
+        for (int y = 0; y < h; ++y) {
+          const uint32_t* a = reinterpret_cast<const uint32_t*>(static_cast<const uint8_t*>(m.pData) + size_t(y) * m.RowPitch);
+          uint32_t* b = px.data() + size_t(y) * w;
+          if (!bgra) { std::memcpy(b, a, size_t(w) * 4); continue; }
+          for (int x = 0; x < w; ++x) b[x] = 0xff000000u | (a[x] & 0xff00u) | ((a[x] >> 16) & 0xffu) | ((a[x] & 0xffu) << 16);
+        }
+        exhibit::SendLater(px, w, h);
+      } else if (bgra) {   // (the link's pictures are R G B A)
         static std::vector<uint8_t> rgba;
         rgba.resize(size_t(w) * h * 4);
         for (int y = 0; y < h; ++y) {

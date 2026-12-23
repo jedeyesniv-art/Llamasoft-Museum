@@ -254,6 +254,7 @@ func start(i: int) -> void:
 	args.append("--window-rect=0,0,1024,1024")
 	exhibit.program_args = args
 	exhibit.send_sound = true
+	exhibit.read_thread = Exhibit.readers   # (exhibit.gd THE READER: 6 ms of each frame on the Deck, read in the frame's own time)
 	exhibit.start_process()
 	game_mat.set_shader_parameter("lit", 0.0)
 	shown = 0.0

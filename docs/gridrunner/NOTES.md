@@ -560,7 +560,7 @@ sections in the order the work was done.
   the real game: it asks Reset(windowed 0, rate 60) -> borderless 3840x2160, 120.0 presents/s on the 120 Hz TV; our
   menu opens in 0.08 s (no minimise wait: "exclusive" now = gr2018, or grrev without its helper). Speed at 120: Neon
   moves by the clock (Space Giraffe checked by the owner) - owner to confirm for Revolution.
-- Speed (owner): at 120 fps Revolution ran FAST - its game logic steps per frame (unlike Space Giraffe's): the helper
+- Speed (owner): at 120 fps Revolution ran FAST - its game logic steps per frame (as Space Giraffe's does: measured 2026-12-23): the helper
   caps at 60 by default (max_fps 60; vsync on a 120 Hz screen = each frame two refreshes). 120 at the right speed would
   mean patching its timing in memory (the code is SteamStub-encrypted on disk) - not attempted.
 - Load time (owner: "preparing graphics" slow): the helper's 5 s log (textures made, render target switches, frame
