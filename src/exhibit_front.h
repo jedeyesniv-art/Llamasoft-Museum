@@ -113,13 +113,16 @@ static bool IsSteam(const char* exe) {
          _strnicmp(exe, "gameoverlayui", 13) == 0;
 }
 
-// "exe 'title' (class)"
+// "exe 'title' (class)" - the title for the game's own windows alone: another program's can be anything (a browser tab, a
+// chat), and players send us these logs
 static void Describe(HWND w, char* out, size_t n) {
   char exe[64], title[64] = "", cls[48] = "";
   ExeOf(w, exe, sizeof exe);
-  GetWindowTextA(w, title, sizeof title);
+  const bool ours = Ours(w);   // (never asked for otherwise)
+  if (ours) GetWindowTextA(w, title, sizeof title);
   GetClassNameA(w, cls, sizeof cls);
-  std::snprintf(out, n, "%s '%s' (%s)", exe[0] ? exe : "?", title, cls);
+  if (ours) std::snprintf(out, n, "%s '%s' (%s)", exe[0] ? exe : "?", title, cls);
+  else std::snprintf(out, n, "%s (%s)", exe[0] ? exe : "?", cls);
 }
 
 // The museum's window to the front: plainly (allowed while we have the front), else joined to the front window's input.
