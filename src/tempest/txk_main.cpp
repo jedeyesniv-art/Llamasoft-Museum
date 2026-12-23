@@ -461,6 +461,25 @@ std::string FindGame(const std::string& given) {
   return pkg.empty() ? std::string() : pkg.string();
 }
 
+// Where the core unpacks the Vita's firmware: system\ beside us - or, in a folder so deep that its longest file (138 on
+// from here) would pass Windows' 260, the user's own app data. (2026-12-23: unpacked to a long path, the core crashed in
+// "Preparing the firmware" at every start.)
+fs::path SystemDir(const fs::path& base) {
+  const fs::path here = base / "system";
+#ifdef _WIN32
+  if (here.native().size() > 100)
+    if (const char* local = std::getenv("LOCALAPPDATA"); local && *local) {
+      const fs::path away = fs::path(local) / "LlamasoftMuseum" / "txk";
+      std::error_code ec;
+      if (away.native().size() < here.native().size() && (fs::create_directories(away, ec), fs::is_directory(away, ec))) {
+        std::fprintf(stderr, "firmware: this folder's path is long: unpacked in %s\n", away.string().c_str());
+        return away;
+      }
+    }
+#endif
+  return here;
+}
+
 // The firmware .pup files into system\vita3k\ under the names the core reads them by (hard links: no second copy).
 void PlaceFirmware(const fs::path& vita_dir) {
   const fs::path base(SDL_GetBasePath());
@@ -774,7 +793,7 @@ int main(int argc, char** argv) {
                              nullptr);
     return 1;
   }
-  const fs::path system_dir = base / "system";
+  const fs::path system_dir = SystemDir(base);
   PlaceFirmware(system_dir / "vita3k");
   if (vitapkg::LowerExt(game) == ".pkg") {   // a PSN package: the core needs its licence beside it (or installed)
     vitapkg::Info info;
