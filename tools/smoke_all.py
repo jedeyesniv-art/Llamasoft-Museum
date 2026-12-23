@@ -305,6 +305,9 @@ def make_checks(versions):
     a, s = shot_args('txk_vita', (1890,))
     c.append(Check('txk/vita', 'txk', [os.path.join(t, 'txk.exe'), '--headless', '--frames=1900', ud('txk')] + a, s,
                    timeout=900, exact=False))
+    # its Direct3D shaders are built in: the made file must match the sources (tools/tempest/t2kn_shaders.py)
+    c.append(Check('t2k/shaders', 't2k_native', [sys.executable, '-I', os.path.join(ROOT, 'tools', 'tempest', 't2kn_shaders.py'),
+                                                 '--check'], [], expect=('all built in',)))
     for g in ('t2k/native', 't2500'):
         n = g.replace('/', '_')
         pic = o('shots', n + '@win1800.bmp')

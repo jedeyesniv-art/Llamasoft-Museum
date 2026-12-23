@@ -2335,6 +2335,28 @@ classifier (downloaded code) - ask the owner before trying again.
   the main thread's stack 3 times a second apart (sampler.h's copy-then-unwind), "pictures again after N s" if it
   recovers. T2KN_HANG_TEST=S fakes one (checked: stack ends in SDL_main = main.cpp's test line). No false report on a
   normal start; smoke t2kn + ctest t2kn_state pass. The exe + pdb given out for this: logs\deck_watchdog.
+- SHADERS BUILT IN (owner, 2026-12-23: "the intro is always a little bit slow, sometimes some audio skips on loading
+  menus, tiny hiccups in play" on the Deck). Every Direct3D 11 program was compiled the first time its effect was
+  drawn, on the game's thread. Now tools/tempest/t2kn_shaders.py compiles all 36 with Microsoft's compiler ->
+  res/tempest/t2kn_shaders.bin (116 KB, in git), #embed'ed by app/shader_compiler.h: D3DCompile there hands them out by
+  key and Prepare() creates every one on the device at start (DXVK then does its own part at start too). A program not
+  in the file is compiled as before, with "shaders: NOT BUILT IN" in the log; smoke check t2k/shaders fails when
+  the file is out of date. T2KN_COMPILE_SHADERS=1 = the old way. Also: TriangleGpu's polygon_copy_ was compiled again
+  at EVERY change of the shapes' target size; now made once a kind.
+  PC, Remaster, 30 s from the title into play (T2KN_FRAMETIMES=12): old ~380 ms of compiling, 6 slow pictures (87 ms at
+  start, 40 ms at the first menu, 21 ms in play); new 1.3 ms, 0 slow.
+  ON THE DECK (owner 2026-12-23: "excellent, we'll leave it there"; logs\owner_deck1223): shaders ready in 2-3 ms; the
+  museum's first window 55-56% game speed, ~0.9 s held back, worst picture 660-670 ms -> 100%, 0, 56 ms.
+  LEFT AS IT IS, if it comes up again: (1) the intro: present_history judges a zoom screen by its first 20 in-between
+  pictures, which fall in start-up - one launcher run turned them off (58-60 pictures/s of 90 for that screen), the
+  next kept them (90 of 90). Judging later, or again, would settle it. (2) In the museum play shows 48-60 of 60:
+  picture 15-18 ms with the main thread ~55% on a CPU, so probably waiting on the picture's read-back.
+  To port to C:\Tempest2k (its renderer files are the same as ours).
+- THE HIDDEN TEST SCREENS (a friend's IPS patch, 2026-12-23; not shipped, not in git): the patch only calls code already
+  in the cartridge. Emulated Jaguar only: in play hold Option and press Pause; keypad * = the next of seven. feedme
+  ($808528), rexfb, feedme3, feedme5 = the scale / rotate feedback with live controls (A / B / C + a direction:
+  place, spin + fade, zoom), sthang and stunnel = solid shapes, rexdemo = the TEMPEST logo. No enemies or late-game
+  effects. The native port has not got these screens.
 
 ## Recipes and lessons
 
