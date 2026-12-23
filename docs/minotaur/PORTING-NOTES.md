@@ -348,6 +348,11 @@ picture (1110 px each side on the user's 3840x2160 screen).
   the pointer). All confirmed by the user. iCade: `stateChanged:` stores
   the mask at +0xc84 like Minos, but its readers weren't traced; not
   needed.
+- **Both Goat Ups start on the tilt** (2026-12-23): a new save of either is on
+  a touch type, which no pad can steer. `goat.rs` `start_on_tilt` sets it at
+  every start when `--left-stick-tilt` is on: a word of the save block
+  (`getSaveData`: byte 80 in Goat Up, 3208 in Goat Up 2; 0 / 1 touch, 2 tilt).
+  RB = X (control type) and LB = Y too: the museum's iPad keeps X and Y.
 - **Minotaur Rescue, iOS** (`uk.co.llamasoft.minorescue`, 1.0, binary "Mino
   Rescue") and **Minotron 2112, iOS** (`uk.co.llamasoft.minotron`, 1.01,
   binary "Minotron"): pulled from the iPad 2026-10-26 into `Minotaur Rescue

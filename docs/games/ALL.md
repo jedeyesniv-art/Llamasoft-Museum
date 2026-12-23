@@ -4984,8 +4984,8 @@ sequel followed in 2013, and an enhanced Goat Up is one half of Minotaur Arcade 
 - {LS}: left and right (the game's tilt control: the stick is the lean of the iPad)
 - {A}: jump - tap for a short jump, hold for a long one
 - {START}: pause (and resume)
-- Menu: {A} starts, {X} changes the control type, {Y} more information; on the information pages {A} is the next page
-  and {B} the main menu
+- Menu: {A} starts, {X} or {RB} changes the control type (each start begins on C, the tilt: the only one a pad can
+  steer), {Y} or {LB} more information; on the information pages {A} is the next page and {B} the main menu
 - {BACK}: this collection's menu over the game (Resume, the game's own Back, Restart, settings, Return to launcher)
 - Phone as touchscreen (a setting, off by default): a phone on the same Wi-Fi scans the code the launcher shows and
   becomes the iPad's screen - real multi-touch, no picture on the phone, and its tilt if turned on
@@ -5620,7 +5620,8 @@ sets of twenty levels and an editor able to place everything the built-in levels
 - {LS}: left and right (the game's tilt control: the stick is the lean of the iPad)
 - {A}: jump; again in the air for a mid-air jump
 - {START}: pause (and resume)
-- Paused: {Y} RESET, {X} the control type, {B} exit to the menus
+- Paused: {Y} or {LB} RESET, {X} or {RB} the control type (each start begins on TILT, the
+  one a pad can steer), {B} exit to the menus
 - Menus: {LS} moves a pointer, {A} touches; {B} goes back from the level select
 - {BACK}: this collection's menu over the game (Resume, the game's own Back, Restart, settings, Return to launcher)
 - Phone as touchscreen (a setting, off by default): a phone on the same Wi-Fi scans the code the launcher shows and

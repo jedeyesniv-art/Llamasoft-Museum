@@ -39,7 +39,8 @@ sets of twenty levels and an editor able to place everything the built-in levels
 - {LS}: left and right (the game's tilt control: the stick is the lean of the iPad)
 - {A}: jump; again in the air for a mid-air jump
 - {START}: pause (and resume)
-- Paused: {Y} RESET, {X} the control type, {B} exit to the menus
+- Paused: {Y} or {LB} RESET, {X} or {RB} the control type (each start begins on TILT, the
+  one a pad can steer), {B} exit to the menus
 - Menus: {LS} moves a pointer, {A} touches; {B} goes back from the level select
 - {BACK}: this collection's menu over the game (Resume, the game's own Back, Restart, settings, Return to launcher)
 - Phone as touchscreen (a setting, off by default): a phone on the same Wi-Fi scans the code the launcher shows and

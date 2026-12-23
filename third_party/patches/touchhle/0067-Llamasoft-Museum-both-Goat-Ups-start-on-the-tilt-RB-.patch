@@ -1,0 +1,125 @@
+From 10b9552490d236f6ef061680557b28baa9536aaa Mon Sep 17 00:00:00 2001
+From: John <326213404+jedeyesniv-art@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 16:43:10 +0000
+Subject: [PATCH] Llamasoft Museum: both Goat Ups start on the tilt; RB / LB on
+ their menus
+
+A new save of either game is on a touch type, which no pad can steer.
+RB (the control type) and LB as X and Y: the museum's iPad keeps those.
+---
+ src/frameworks/opengles/eagl.rs |  4 +++
+ src/goat.rs                     | 43 ++++++++++++++++++++++++++++++---
+ src/goat2.rs                    |  5 ++--
+ 3 files changed, 47 insertions(+), 5 deletions(-)
+
+diff --git a/src/frameworks/opengles/eagl.rs b/src/frameworks/opengles/eagl.rs
+index 963ffd0..17ec3ed 100644
+--- a/src/frameworks/opengles/eagl.rs
++++ b/src/frameworks/opengles/eagl.rs
+@@ -326,7 +326,11 @@ pub const CLASSES: ClassExports = objc_classes! {
+     if env.options.minos_pad {
+         crate::minos::frame(env);
+     }
++    if env.options.goat_pad {
++        crate::goat::start_on_tilt(env);
++    }
+     if env.options.goat2_pad {
++        crate::goat::start_on_tilt(env);
+         crate::goat2::frame(env);
+     }
+     if env.options.rescue_pad {
+diff --git a/src/goat.rs b/src/goat.rs
+index d6212ff..eabe670 100644
+--- a/src/goat.rs
++++ b/src/goat.rs
+@@ -24,10 +24,12 @@
+ use crate::frameworks::opengles::eagl::read_screen_pixels;
+ use crate::frameworks::uikit::{ui_application, ui_touch};
+ use crate::gridrunner::fraction;
++use crate::mem::MutPtr;
++use crate::objc::{id, msg, msg_class, nil};
+ use crate::window::{Event, FingerId, PadInput};
+ use crate::Environment;
+ use sdl2::controller::Button;
+-use std::cell::RefCell;
++use std::cell::{Cell, RefCell};
+ use std::collections::HashMap;
+ 
+ #[derive(Copy, Clone, Debug, PartialEq, Eq)]
+@@ -98,8 +100,9 @@ enum Action {
+ fn action(screen: Screen, button: Button) -> Action {
+     match (screen, button) {
+         (Screen::Menu, Button::A) => Action::Tap(START_TAP),
+-        (Screen::Menu, Button::X) => Action::Tap(CONTROL_TYPE_TAP),
+-        (Screen::Menu, Button::Y) => Action::Tap(MENU_MORE_INFO_TAP),
++        // (LB / RB too: the museum's iPad keeps X and Y for itself)
++        (Screen::Menu, Button::X | Button::RightShoulder) => Action::Tap(CONTROL_TYPE_TAP),
++        (Screen::Menu, Button::Y | Button::LeftShoulder) => Action::Tap(MENU_MORE_INFO_TAP),
+         (Screen::Menu, Button::Back | Button::B) => Action::Quit,
+         (Screen::Info, Button::A) => Action::Tap(INFO_MORE_INFO_TAP),
+         (Screen::Info, Button::B | Button::Back) => Action::Tap(INFO_MAIN_MENU_TAP),
+@@ -112,10 +115,44 @@ fn action(screen: Screen, button: Button) -> Action {
+ }
+ 
+ thread_local! {
++    /// The control type has been looked at ([start_on_tilt]).
++    static DONE: Cell<bool> = const { Cell::new(false) };
+     /// The touch each held button is holding, to let go of when it's released.
+     static HELD: RefCell<HashMap<Button, (FingerId, (f32, f32))>> = RefCell::new(HashMap::new());
+ }
+ 
++/// Called each frame by Goat Up's pad and Goat Up 2's: once, as the game
++/// starts, its control type is set to the tilt when the stick is the tilt. The
++/// touch types are a finger's, and both games start on one with a new save: no
++/// pad could move the goat at all. The game's own menus still change it.
++///
++/// The type is a word of the save block (what the app delegate's `getSaveData`
++/// returns; the preference `deflex_savedata`), found by comparing saves: 0 and
++/// 1 are touch, 2 the tilt, at byte 80 in Goat Up and 3208 in Goat Up 2.
++pub fn start_on_tilt(env: &mut Environment) {
++    if DONE.with(|d| d.get()) || env.options.right_stick_tilt.is_none() {
++        return;
++    }
++    let byte: u32 = match env.bundle.bundle_identifier() {
++        "uk.co.llamasoft.Goat" => 80,
++        "co.uk.llamasoft.Grunt" => 3208,
++        _ => return,
++    };
++    let app: id = msg_class![env; UIApplication sharedApplication];
++    let delegate: id = msg![env; app delegate];
++    if delegate == nil {
++        return;
++    }
++    DONE.with(|d| d.set(true));
++    let save: MutPtr<i32> = msg![env; delegate getSaveData];
++    let at = save + byte / 4;
++    let was = env.mem.read(at);
++    if was == 0 || was == 1 {
++        env.mem.write(at, 2);
++    }
++    log!("Goat pad: control type {} in the save, the tilt (2) wanted", was);
++}
++
+ pub fn handle_input(env: &mut Environment, input: PadInput, down: bool) {
+     let PadInput::Button(button) = input else {
+         return;
+diff --git a/src/goat2.rs b/src/goat2.rs
+index 1cdf3fe..65ef110 100644
+--- a/src/goat2.rs
++++ b/src/goat2.rs
+@@ -119,9 +119,10 @@ fn action(screen: Screen, button: Button) -> Action {
+         (Screen::LevelSelect, Button::B | Button::Back) => Action::Tap(BACK_TAP),
+         (Screen::Play, Button::A) => Action::Tap(JUMP_TAP),
+         (Screen::Play | Screen::Pause, Button::Start) => Action::Tap(PAUSE_TAP),
+-        (Screen::Pause, Button::Y) => Action::Tap(RESET_TAP),
++        // (LB / RB too: the museum's iPad keeps X and Y for itself)
++        (Screen::Pause, Button::Y | Button::LeftShoulder) => Action::Tap(RESET_TAP),
+         (Screen::Pause, Button::Back) => Action::Tap(EXIT_TAP),
+-        (Screen::Pause, Button::X) => Action::Tap(CONTROL_TYPE_TAP),
++        (Screen::Pause, Button::X | Button::RightShoulder) => Action::Tap(CONTROL_TYPE_TAP),
+         _ => Action::Nothing,
+     }
+ }
+-- 
+2.55.0.windows.5
+
