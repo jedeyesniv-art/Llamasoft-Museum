@@ -47,8 +47,7 @@ opens its shop page.
 Before each start the launcher puts a small helper of our own beside the game. It runs the game's clock fast
 through its timed warning and logo screens, so the title arrives in about 2.5 seconds instead of about 13, with the
 sound muted meanwhile. Nothing else in the game is touched. The setting "Skip intros" in the launcher's settings
-turns it off. On the Steam Deck the helper needs a one-time Steam launch option: the launcher shows the line to
-paste.
+turns it off. On the Steam Deck it works from the game's second start on; there is nothing to set.
 
 ## To check
 - The helper has not yet been seen working with the game started from the launcher through Steam (NOTES.md); the

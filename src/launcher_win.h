@@ -16,6 +16,7 @@ bool UnderWine();                                       // Proton (the Steam Dec
 bool LinuxProcessRunning(const wchar_t* exe);           // under Proton: Linux's process list (Z:\proc)
 std::filesystem::path HostPath(std::string p);
 std::vector<std::filesystem::path> SteamRoots();
+std::vector<std::filesystem::path> SteamLibraries();     // each holds steamapps\ (some twice)
 std::filesystem::path SteamGameDir(const char* app);    // installed Steam game's folder, or empty
 std::filesystem::path SteamExePath();
 bool RunDetached(const std::filesystem::path& exe, const std::wstring& args);

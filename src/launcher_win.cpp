@@ -112,9 +112,8 @@ std::vector<fs::path> SteamRoots() {
   return roots;
 }
 
-// The game's install folder (Steam's library folders, each with steamapps\appmanifest_<id>.acf); empty if not found.
-// Also the installed check for the Steam entries (Windows and the Deck alike).
-fs::path SteamGameDir(const char* app) {
+// Every Steam library: Steam's own folder and those its libraryfolders.vdf names (some twice).
+std::vector<fs::path> SteamLibraries() {
   std::vector<fs::path> libs;
   for (const auto& root : SteamRoots()) {
     libs.push_back(root);
@@ -122,6 +121,13 @@ fs::path SteamGameDir(const char* app) {
     for (size_t at = 0; (at = vdf.find("\"path\"", at)) != std::string::npos; at += 6)
       libs.push_back(HostPath(VdfValue(vdf, "path", at)));
   }
+  return libs;
+}
+
+// The game's install folder (Steam's library folders, each with steamapps\appmanifest_<id>.acf); empty if not found.
+// Also the installed check for the Steam entries (Windows and the Deck alike).
+fs::path SteamGameDir(const char* app) {
+  const std::vector<fs::path> libs = SteamLibraries();
   std::error_code ec;
   for (const auto& lib : libs) {
     const std::string acf = ReadFile(lib / "steamapps" / (std::string("appmanifest_") + app + ".acf"));

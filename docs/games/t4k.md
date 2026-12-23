@@ -52,8 +52,7 @@ Before each start the launcher puts a small helper beside the game (the Tempest 
 start-up video mode window and starts the game at the desktop's resolution and refresh rate, adds spinner / mouse
 controls (on / off, sensitivity, direction, top speed and five mouse buttons, in the launcher's settings), can skip
 the Atari video at start-up, and keeps the HUD's 16:9 layout on narrower screens so that all four warp gems fit. On
-the Steam Deck it makes the music play, and the helper needs a one-time Steam launch option there: the launcher
-shows the line to paste.
+the Steam Deck it also makes the music play, from the game's second start on; there is nothing to set.
 
 ## To check
 - The How to play lines are thin: the launcher's card and Wikipedia give little of the rules. The game's own help

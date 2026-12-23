@@ -1536,6 +1536,15 @@ lwin::FindProcess skips our own process), Project-I (I, Robot); Moose Life unkno
 - Metagalactic Llamas VIC-20 (metagalactic_llamas_vic20_native): mwenge's metallama source fits it byte for byte.
   Main loop $11CA: pass clock 793 cycles (even pace: 21-22 passes a frame, was 10-33). Tracks the llama, the
   barrier, 3 shots, 22 spiders. Its title: F1 steps the level, F7 begins - X / A (the row says " X:" / " A:").
+- THE SHIPS SMOOTHED (owner 2026-12-23; measured picture by picture):
+  - Blitzkrieg's bomber moves ~0.6 of a VIC pixel a frame: drawn in whole ones it went 1, 0, 1, 1, 0. cellview::Def.fine:
+    the VIC-20 picture made 4x finer (vic20lite::Refine; 2x for the museum's raw pictures) and the things drawn at
+    quarter pixels (DrawGlyphFine). Def.slack 1.25: glides a quarter longer than the steps, so the longer passes while
+    a bomb falls are no stops. Now 0.58-0.61 every frame, 0.49-0.57 with a bomb falling (the game itself is slower then).
+  - Traxx's bike: ship_motion's default "steps" (still four frames, a cell on the fifth); ship_glides + fine: 1.6 a frame.
+  - AMC C64's ship: flying was even already; the TURN wasn't: the game puts it 16 px over at once, run-ahead added more,
+    ~30 px in one picture, then a stall. amc_view.cpp's g_turn_lag: ~10 px a frame at most, eased into the sweep's 6.5.
+    (There is no VIC-20 AMC in the Collection: "AMC for the Vic" was taken as the C64's.)
 - Abductor (abductor_vic20_native): our disassembly disasm/abductor_vic20.asm. Main loop $1108, pass clock 238
   (46-80 passes a frame NTSC, 71.4 on average). Ship ($16 row, $07 col, half steps via $09; the twin ship), shots
   ($11 / $80-$83, twin $12 / $84-$88), 6 humanoids ($70+2k), 16 alien slots ($033C + 5k). Reads no keys.
@@ -1720,7 +1729,7 @@ zoom, a stick moves, B back; mouse: drag, wheel). The cover is smaller where a g
   icon; Gridrunner games = the ship icons of their covers): tools/mosaic_icons.py rebuilds them all (or named ids):
   - 8-bit: retro8 headless, keys / fire to get into play, --shot, the sprite cut out at a seed point (the shape of
     non-background pixels; options: same colour / a given colour / a set of colours + outline, gap, box). Recipes:
-    Andes Attack, Abductor, Rox III, Laser Zone (the gun), AMC (the ship), Traxx (the runner), Hover Bovver (Gordon),
+    Andes Attack, Abductor, Rox III, Laser Zone (the gun), AMC (the ship), Traxx (the runner), Blitzkrieg (owner 2026-12-23: the flag on a building), Hover Bovver (Gordon),
     Revenge (the camel), Ancipital, Sheep in Space (the sheep), Iridis Alpha (the Gilby), Return of the Mutant Camels (the camel, by its colour in a box: the statues share
     it), Metagalactic Llamas (owner: the spider dropping from its web - F5 starts a 1-player game).
   - From the covers (art/panels, owner's picks): Hellgate (its play is only guns): Cerberus's middle head; Batalyx
@@ -2532,3 +2541,19 @@ everything comes from")
   pictures CHANGED as intended and NOT yet re-approved (the owner has not seen the look).
 - Documents: the agent finished - quarantine\documents\INDEX.tsv (289 rows; 232 files, 133 MB; hashes checked
   against the files: no mismatch) + REPORT.md. For the owner to go through.
+
+### The Deck: no launch options (2026-12-23)
+- Owner: "the command line arguments Steam Deck needs to run Steam Games. Can we automate that process at all?" src/wine_prefix.*
+  (its head: how): before a Steam game starts, HKCU\Software\Wine\AppDefaults\<exe>\DllOverrides is written into that game's
+  own steamapps\compatdata\<app>\pfx\user.reg. Not while its Wine runs (/proc/<pid>/environ names its folder). The file as it
+  was: user.reg.before-museum, once. Fallback: the panel's old "setup needed" line, only when the writing failed.
+- From the sources (Proton 9 / 10 / experimental's `proton` script, Valve's wine ntdll/unix/loadorder.c): the order is
+  WINEDLLOVERRIDES, then the exe's AppDefaults key, then the general one. Proton itself puts d3d9 / d3d11 / dxgi = n in the
+  variable (DXVK): Space Giraffe, Revolution and Neon Rev should not have needed the option at all (not tried without).
+  A change of Proton keeps user.reg, except going back to an older one (the prefix made anew: written again next start).
+- No prefix before a game's first start from Steam: that start is without the fixes; the panel says so.
+- Tempest 4000 (xinput_proxy.cpp RanOtherBuild): Steam starts Win10, whose music is xWMA (silent under Proton); our DLL in it
+  starts Win7-8 and waits - Proton ends everything when the program it started ends. T4K_TEST_WINE=1 = that on Windows.
+- A copy from outside Steam: the key in our own prefix (PrepareOwn), not WINEDLLOVERRIDES - set in us it never reached it.
+- Tests: launcher/proton in the smoke run (tests/wine_prefix_test.cpp: a made-up Deck). The README had T4K's option wrong
+  (no Win7-8 swap) and left out Akka Arrh and I, Robot.

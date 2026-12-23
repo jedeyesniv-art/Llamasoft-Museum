@@ -61,8 +61,8 @@ The launcher finds it in your Steam libraries; until it is installed the tile sa
 Starting the tile puts one file of ours (d3d9.dll) beside the game, keeping aside any file of that name already
 there, asks Steam to start the game, and puts the folder back as it was when Neon Rev closes. Started from Steam in
 the usual way, the game is the game as before. If a run is cut short, the folder is put right at the next start.
-Steam must be running, and the game cannot already be running. On the Steam Deck one launch option must be set for
-the game once: WINEDLLOVERRIDES="d3d9=n,b" %command% (the tile says so until it is). Steam's overlay draws into the
+Steam must be running, and the game cannot already be running. On the Steam Deck start Gridrunner Revolution once
+first; there is nothing to set. Steam's overlay draws into the
 picture; it can be turned off for the game in Steam.
 
 Neon Rev's settings stay in the game's folder (neonrev.txt). Windows only. In the museum a filmed Neon Rev scene is

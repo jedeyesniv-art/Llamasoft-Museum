@@ -45,6 +45,7 @@
 #include <SDL3/SDL_main.h>
 
 #include "launcher_win.h"
+#include "wine_prefix.h"
 
 #include <algorithm>
 #include <cmath>
@@ -245,8 +246,9 @@ bool HaveAmigaDisk(const fs::path& base) {
 
 // Steam games' helpers (the Tempest Collection's way): DLLs we build, copied next to the game's program before Steam
 // starts it (when missing or different; Steam's "verify files" and updates leave extra DLLs alone). Under Proton a
-// helper DLL is only used with a native-first override in the game's launch options, which the launcher can't set
-// (Steam rewrites its config): it says so ("setup needed"; A still starts the game).
+// helper DLL is only used when Wine is told "native first" for it: written into the game's own Proton folder before each
+// start (src/wine_prefix.h, 2026-12-23; it was a launch option typed by hand). Only when that fails does the panel ask
+// for the launch option ("setup needed"; A still starts the game).
 // The helpers are the other collections' (owner 2026-12-08: "use those here"): their DLLs are taken from the bundled
 // collection's folder (HelperDir), not built here - their fixes ship with their collections.
 struct SteamHelper {
@@ -256,10 +258,10 @@ struct SteamHelper {
                                     // "" = ours (the Gridrunner Collection's, folded in: <folder>\ next to the launcher)
   const char* folder;               // the DLLs: <collection>\<folder>\ (grrev, ma, "Space Giraffe helper" ...)
   std::vector<const char*> dlls;    // (the first must be there; the rest are copied when they are)
-  const char* override;             // the launch option they need under Proton
+  const char* override;             // the launch option that does the same (asked for when the setting can't be written)
   const char* needle;               // what that option must contain
   const wchar_t* exe;               // the game's program (a copy from elsewhere: looked for by this name)
-  const wchar_t* wine_dlls;         // a copy from elsewhere under Proton: WINEDLLOVERRIDES for the program we start
+  const wchar_t* wine_dlls;         // under Proton: ours first for these (src/wine_prefix.h)
   const char* own_key;              // the launcher setting naming a copy from elsewhere ("" = none chosen)
   const char* game_id;              // its panel (MakeGames)
 };
@@ -294,6 +296,8 @@ const SteamHelper kSteamHelpers[] = {
      "WINEDLLOVERRIDES=\"xinput1_4=n,b\" %command%", "xinput1_4", L"Project-I.exe", L"xinput1_4=n,b", "irobot_exe",
      "i_robot"},
 };
+// Under Proton: the games whose setting couldn't be written this session.
+std::map<std::string, bool> g_wine_failed;
 const SteamHelper* HelperFor(const char* app) {
   for (const SteamHelper& h : kSteamHelpers)
     if (std::strcmp(h.app, app) == 0) return &h;
@@ -1065,7 +1069,11 @@ std::vector<Game> MakeGames(const fs::path& base) {
         x.help = HelperMissing(*h);
       } else if (h && lwin::UnderWine()) {
         const std::string opts = lwin::SteamLaunchOptions(x.target);
-        if (opts != "?" && opts.find(h->needle) == std::string::npos) {
+        const bool typed = opts.find(h->needle) != std::string::npos;   // (the launch option, from before)
+        const wineprefix::State st = typed ? wineprefix::State::Ready : wineprefix::Look(h->app, h->exe, h->wine_dlls);
+        if (st == wineprefix::State::NoPrefix) {
+          x.help = {"Its first start from Steam sets it up: the fixes are in from the second start."};
+        } else if (st == wineprefix::State::Failed || (!typed && g_wine_failed[h->app])) {
           x.status = "setup needed";
           x.help = {"One-time setup on the Steam Deck - in Steam:",
                     std::string(h->name) + " > Properties > General > Launch Options:",
@@ -1694,6 +1702,13 @@ int main(int argc, char** argv) {
                  // its command line - percent, 100 at most)
       args = Widen(lst->args);
       ShareVolume(base / "lightsynth" / "userdata");   // (psychedelia / colourspace / vlm / lightsynth.exe's)
+      if (std::strcmp(g.id, "neon_rev") == 0 && lwin::UnderWine()) {   // (its d3d9.dll in Gridrunner Revolution: as its helper)
+        const SteamHelper* rev = HelperFor("27810");
+        std::string file;
+        const wineprefix::State st = wineprefix::Prepare(rev->app, rev->exe, rev->wine_dlls, &file);
+        Note("Neon Rev: Proton told ours first - %s %s\n", wineprefix::Name(st), file.c_str());
+        SetEnvironmentVariableW(L"LLAMASOFT_WINE_SET", st == wineprefix::State::Failed ? nullptr : L"1");
+      }
       if (std::strcmp(g.id, "neon") == 0)
         args += Widen(" --neon_audio_volume=" + std::to_string(int(std::lround(std::min(1.0, MasterVolume()) * 100))));
     }
@@ -1814,18 +1829,10 @@ int main(int argc, char** argv) {
         Note("would run %s\n", PathUtf8(g.exe).c_str());
         return;
       }
-      // Under Proton a helper DLL next to the program is used only with a native-first override: ours, in front of
-      // Proton's own (put back after: only this program inherits it).
-      std::wstring old_env;
-      bool had_env = false;
-      if (h && lwin::UnderWine()) {
-        std::vector<wchar_t> buf(32768);
-        had_env = GetEnvironmentVariableW(L"WINEDLLOVERRIDES", buf.data(), DWORD(buf.size())) > 0;
-        if (had_env) old_env = buf.data();
-        SetEnvironmentVariableW(L"WINEDLLOVERRIDES",
-                                (had_env && !old_env.empty() ? std::wstring(h->wine_dlls) + L";" + old_env
-                                                             : std::wstring(h->wine_dlls)).c_str());
-      }
+      // Under Proton a helper DLL next to the program is used only when Wine is told so (WINEDLLOVERRIDES set here
+      // never reached it: src/wine_prefix.h)
+      if (h && lwin::UnderWine() && !wineprefix::PrepareOwn(h->exe, h->wine_dlls))
+        Note("%s: Wine's setting not written\n", h->name);
       starting = std::string("STARTING ") + g.title + "...";
       draw_starting();
       fs::path exe = g.exe;
@@ -1835,7 +1842,6 @@ int main(int argc, char** argv) {
           fs::exists(exe.parent_path().parent_path() / "Win7-8" / exe.filename(), ec))
         exe = exe.parent_path().parent_path() / "Win7-8" / exe.filename();   // (Tempest 4000: its music plays there)
       child = StartProgram(exe, L"", false);
-      if (h && lwin::UnderWine()) SetEnvironmentVariableW(L"WINEDLLOVERRIDES", had_env ? old_env.c_str() : nullptr);
       Note("started %s (not Steam): %s\n", PathUtf8(g.exe).c_str(), child ? "ok" : "failed");
       if (!child) {
         starting.clear();
@@ -1846,6 +1852,7 @@ int main(int argc, char** argv) {
       child_pushed = 0;
       return;
     }
+    std::string wine_note;
     if (const SteamHelper* h = HelperFor(g.target); h && HaveHelpers(*h, base)) {   // its fixes next to it first
       const std::string err = PrepareHelpers(*h, base);
       if (!err.empty()) {
@@ -1854,6 +1861,14 @@ int main(int argc, char** argv) {
       }
       if (std::strcmp(g.target, "27810") == 0) WriteGrrevSettings();
       if (std::strcmp(g.target, "906110") == 0) WriteGr2018Settings();
+      if (lwin::UnderWine() && lwin::SteamLaunchOptions(h->app).find(h->needle) == std::string::npos) {
+        std::string file;
+        const wineprefix::State st = wineprefix::Prepare(h->app, h->exe, h->wine_dlls, &file);
+        Note("%s: Proton told ours first - %s %s\n", h->name, wineprefix::Name(st), file.c_str());
+        g_wine_failed[h->app] = st == wineprefix::State::Failed;
+        if (st == wineprefix::State::NoPrefix || st == wineprefix::State::Busy) wine_note = " (its fixes: from the next start)";
+        else if (st == wineprefix::State::Failed) wine_note = " (without its fixes: see its panel)";
+      }
     }
     AllowSetForegroundWindow(ASFW_ANY);
     const std::string url = std::string("steam://rungameid/") + g.target;
@@ -1870,7 +1885,7 @@ int main(int argc, char** argv) {
       steam_wait = g.steam_exe;
       steam_wait_start = SDL_GetTicksNS();
     } else {
-      message = std::string("starting ") + g.title + " in Steam...";
+      message = std::string("starting ") + g.title + " in Steam..." + wine_note;
       if (lwin::UnderWine() && g.steam_exe) {
         deck_exe = g.steam_exe;
         deck_start = SDL_GetTicksNS();

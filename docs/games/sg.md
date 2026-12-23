@@ -52,7 +52,7 @@ another shop, chosen in the launcher's settings); if it is not installed, {A} op
 
 Before each start the launcher puts a small helper beside the game (the Tempest Collection's): borderless full
 screen at the desktop's resolution and refresh rate, English chosen automatically, and the chosen flavour. On the
-Steam Deck the helper needs a one-time Steam launch option: the launcher shows the line to paste.
+Steam Deck it is in from the game's second start on; there is nothing to set.
 
 Known fault in the game itself: its "hi-res objects" option is not remembered between sessions.
 

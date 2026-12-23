@@ -294,12 +294,9 @@ STEAM DECK (desktop mode, then play in game mode):
     (set the file type filter to All Files to see .exe files).
  3. In the new entry: Properties > Compatibility > Force the use of a specific Steam Play compatibility tool
     > Proton Experimental (or the newest Proton).
- 4. The Steam games need Proton to load our helpers instead of its own DLLs - set once in Steam, each game's
-    Properties > General > Launch options (the launcher says "setup needed" on its panel until it's there):
-      Minotaur Arcade Volume 1 (Gridrunner 2018):  WINEDLLOVERRIDES="d3d11,opengl32=n,b" %command%
-      Gridrunner Revolution:                      WINEDLLOVERRIDES="d3d9=n,b" %command%
-      Space Giraffe:                              WINEDLLOVERRIDES="d3d9=n,b" %command%
-      Tempest 4000:                               WINEDLLOVERRIDES="xinput1_4,xinput1_3=n,b" %command%
+ 4. The Steam games need nothing set: the launcher does it. A game's first start on the Deck makes its Proton folder;
+    our fixes for it are in from the second start. (Launch options you set for an earlier version can stay or go.)
+    If a game's panel ever says "setup needed", it shows one line to paste in Steam.
  5. Back in game mode, launch it from your library. The launcher's Back > Add to Steam gives it its library art.
 "@ | Set-Content -Encoding ascii (Join-Path $dist "README.txt")
 

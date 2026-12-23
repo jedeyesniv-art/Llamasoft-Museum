@@ -43,7 +43,10 @@ bought stay as they are.
 TO DO, the release:
 - tools/licences.py SOURCE_URL: the public repository's address (GPL: the source must be there) - a -Release refuses
   to finish without it. With the first push.
-- The README's Steam Deck part: four launch options typed by hand - have the launcher do it, or explain it better.
+- THE DECK'S LAUNCH OPTIONS: GONE (2026-12-23, committed; NOTES.md "The Deck: no launch options"). The launcher
+  writes Proton's setting itself. UNTRIED ON THE DECK - the owner: clear each game's launch options in Steam, start each
+  twice (Tempest 4000 last: does its music play?); then userdata\logs\launcher.log ("Proton told ours first") and
+  Win10\t4k_autostart.log. TO PORT BACK: xinput_proxy.cpp RanOtherBuild (Tempest), ls_launcher.cpp LLAMASOFT_WINE_SET.
 - docs/games/TO-CHECK.md settled.
 - A second PC: AMD or Intel graphics, and a slow one for the first start's probe.
 - Known hitches: Goat Up's start, Neon's start near the tunnel's end, the arch.

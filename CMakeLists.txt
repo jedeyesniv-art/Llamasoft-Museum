@@ -39,6 +39,7 @@ target_include_directories(resid PUBLIC third_party/resid)
 target_compile_options(resid PRIVATE -w)
 add_executable(m6502_test tests/m6502_test.cpp)
 target_link_libraries(m6502_test PRIVATE m6502)
+add_executable(wine_prefix_test tests/wine_prefix_test.cpp src/wine_prefix.cpp src/launcher_win.cpp)
 
 # retro8.exe: the 8-bit versions through the VICE / Atari800 libretro cores (DLLs in build\cores\, built with
 # tools/build_cores.sh).
@@ -98,7 +99,7 @@ endforeach()
 
 # llamasoft.exe (the collection's exe in the play folder, named in src/collection.h): the launcher - picks a game
 # and starts its program (retro8.exe --game=<version>), another collection's, or Steam.
-add_executable(llamasoft WIN32 src/launcher.cpp src/launcher_view.cpp src/launcher_docs.cpp src/launcher_sound.cpp src/launcher_win.cpp
+add_executable(llamasoft WIN32 src/launcher.cpp src/launcher_view.cpp src/launcher_docs.cpp src/launcher_sound.cpp src/launcher_win.cpp src/wine_prefix.cpp
                src/catalogue.cpp src/gamefiles.cpp src/games8.cpp src/games_text.cpp src/museum_start.cpp src/steam_shortcut.cpp src/unzip.cpp src/minotaur/minotaur.cpp src/minotaur/mrvr/mrvr.cpp src/lightsynth/ls_tiles.cpp src/tempest/tempest_tiles.cpp src/tempest/t3k_compress.cpp src/tempest/t3k_runtime/stb_vorbis.c
                third_party/qrcodegen/qrcodegen.cpp res/collection.rc
                res/utf8.manifest)

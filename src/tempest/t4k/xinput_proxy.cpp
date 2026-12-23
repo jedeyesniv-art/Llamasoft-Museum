@@ -1601,6 +1601,48 @@ DWORD WINAPI XInputGetKeystroke(DWORD user, DWORD reserved, void* key) {
 
 }  // extern "C"
 
+// UNDER PROTON (the Steam Deck) Steam starts the Win10 build, whose music is xWMA only: silent there. The Win7-8 build
+// beside it has the same music as WAVs. It took a launch option that swapped the folder; now the Win10 build, as it
+// loads us, starts the other one and stays until it ends (Proton closes everything when the program it started ends).
+// True: that was done and the game has ended. (T4K_TEST_WINE=1: as under Wine, for tests.)
+bool RanOtherBuild(DWORD* code) {
+  if (!GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "wine_get_version") && !std::getenv("T4K_TEST_WINE")) return false;
+  wchar_t exe[MAX_PATH] = {};
+  const DWORD n = GetModuleFileNameW(nullptr, exe, MAX_PATH);
+  if (!n || n >= MAX_PATH) return false;
+  wchar_t* name = wcsrchr(exe, L'\\');
+  if (!name) return false;
+  *name++ = 0;
+  wchar_t* folder = wcsrchr(exe, L'\\');
+  if (!folder || _wcsicmp(folder + 1, L"Win10") != 0) return false;
+  *folder = 0;
+  const std::wstring dir = std::wstring(exe) + L"\\Win7-8", other = dir + L"\\" + name;
+  if (GetFileAttributesW(other.c_str()) == INVALID_FILE_ATTRIBUTES ||
+      GetFileAttributesW((dir + L"\\Assets\\Sounds\\Tracks_adpcm").c_str()) == INVALID_FILE_ATTRIBUTES) return false;
+  const wchar_t* rest = GetCommandLineW();   // (Steam's arguments: what follows the program's name)
+  if (*rest == L'"') {
+    rest = wcschr(rest + 1, L'"');
+    rest = rest ? rest + 1 : L"";
+  } else {
+    while (*rest && *rest != L' ') ++rest;
+  }
+  std::wstring cmd = L"\"" + other + L"\"" + rest;
+  STARTUPINFOW si{};
+  si.cb = sizeof si;
+  PROCESS_INFORMATION pi{};
+  if (!CreateProcessW(other.c_str(), cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, dir.c_str(), &si, &pi)) {
+    Log("under Proton: the Win7-8 build did not start (error %lu) - this one, without music\n", GetLastError());
+    return false;
+  }
+  Log("under Proton: the Win7-8 build started (its music plays there); this one waits for it\n");
+  WaitForSingleObject(pi.hProcess, INFINITE);
+  GetExitCodeProcess(pi.hProcess, code);
+  Log("it ended (%lx)\n", *code);
+  CloseHandle(pi.hThread);
+  CloseHandle(pi.hProcess);
+  return true;
+}
+
 BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID) {
   if (reason == DLL_PROCESS_ATTACH) {
     DisableThreadLibraryCalls(inst);
@@ -1608,6 +1650,10 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID) {
     GetModuleFileNameW(nullptr, path, MAX_PATH);
     if (wchar_t* slash = wcsrchr(path, L'\\')) wcscpy(slash + 1, L"t4k_autostart.log");
     g_log = _wfopen(path, L"w");
+    if (DWORD code = 0; RanOtherBuild(&code)) {
+      if (g_log) std::fclose(g_log);
+      TerminateProcess(GetCurrentProcess(), code);   // (from DllMain: nothing of the game has run)
+    }
     // The game is not DPI aware: with Windows display scaling (e.g. 200% on a 4K screen) it would see a scaled-down
     // screen and window and lay its picture out for that inside the real-size output (a quarter of the screen). Made
     // per-monitor aware before it opens any window, it sees the real pixels. (No scaling on the Deck: no change.)

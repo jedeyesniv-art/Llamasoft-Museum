@@ -71,7 +71,7 @@ right turns the ship, faster the further it is pushed) or the game's own.
   - fills in your high-score name (set in the launcher), so the name entry does not stop the game;
   - feeds the game's music-reactive effects from what the PC is playing, as they were meant to be fed;
   - offers crisp sprites as an option.
-- On the Steam Deck (Proton) the helper needs a launch option set in Steam; the launcher says which.
+- On the Steam Deck the helper is in from the game's second start on; there is nothing to set.
 - The helper comes from this project's Gridrunner Collection.
 
 ## To check

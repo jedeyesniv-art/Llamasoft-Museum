@@ -744,7 +744,7 @@ Game Make(const Prog& p, const fs::path& base) {
           g.help = {"Neon Rev runs inside your own Gridrunner Revolution (Llamasoft, 2010):",
                     "install it from Steam - it is on sale there (app 27810).",
                     "Elsewhere than Steam's libraries: set grrev_dir in userdata\\launcher_settings.txt."};
-        } else if (UnderWine()) {   // Proton loads a d3d9.dll beside the game only with a native-first override
+        } else if (UnderWine() && !std::getenv("LLAMASOFT_WINE_SET")) {   // (set: the museum's launcher has told Proton) Proton loads a d3d9.dll beside the game only with a native-first override
           const std::string opts = SteamLaunchOptions(kRevApp);
           if (opts != "?" && opts.find("d3d9") == std::string::npos) {
             g.status = "setup needed";
