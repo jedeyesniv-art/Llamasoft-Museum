@@ -297,7 +297,7 @@ func pose() -> Array:
 	var n := _normal()
 	var yaw := atan2(n.x, n.z)
 	var cam: Camera3D = main.camera
-	var vs: Vector2 = main.get_viewport().get_visible_rect().size
+	var vs: Vector2 = main.view_size()
 	var aspect := vs.x / maxf(1.0, vs.y)
 	var w: float = room4.BANNER_W
 	if view == 0: return [sign_at + n * room4.PLAY_FROM, yaw, 0.0]

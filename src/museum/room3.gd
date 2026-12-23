@@ -1410,6 +1410,7 @@ func pose(yaw: float, pitch: float) -> Array:
 			return [eye(), PI - 0.55, -0.42]   # (towards the box: the visitor's right)
 		At.INSERT, At.PLAY:
 			var far := maxf(picture_h, 0.18) / (2.0 * tan(deg_to_rad(72.0) / 2.0)) / 0.86
+			if main.vr != null: far = maxf(far, main.vr.CLOSE)
 			return [screen_at + Vector3(0, 0, -far), PI, 0.0]
 	return [eye(), yaw, pitch]
 

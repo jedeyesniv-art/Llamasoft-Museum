@@ -585,10 +585,11 @@ func _build_door() -> void:
 	door_mat.shader.code = """shader_type spatial;
 render_mode unshaded, cull_back, fog_disabled;
 uniform sampler2D view : filter_linear;   // (linear light: the viewport's use_hdr_2d)
+uniform sampler2D view_r : filter_linear;   // (a headset's right eye: vr.gd)
 uniform float live = 1.0;
 uniform vec3 rest = vec3(0.0);
 void fragment() {
-	vec3 c = texture(view, SCREEN_UV).rgb;
+	vec3 c = VIEW_INDEX == 0 ? texture(view, SCREEN_UV).rgb : texture(view_r, SCREEN_UV).rgb;
 	c = mix(vec3(0.0), min(c, vec3(4.0)), vec3(greaterThanEqual(c, vec3(0.0))));   // (what is no number: black - the void's glow spread it over the doorway)
 	ALBEDO = mix(rest, c, live);
 }
@@ -632,6 +633,7 @@ func _door(zone: int) -> void:
 	door_cam.fov = cam.fov
 	door_cam.near = cam.near
 	door_cam.far = cam.far
+	if main.vr != null: main.vr.window(door_vp, door_cam, door_mat)
 
 
 # A half-cylinder, its flat side on z = 0, its round side towards +z: sides, the flat back, the caps (all faces out).

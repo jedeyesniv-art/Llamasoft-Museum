@@ -179,6 +179,9 @@ games and files the Collection has - it would have zero games without it. A rele
 - THE SMOKE WALK: smoke_all.py's museum/walk (by itself: --only museum --windows; about a minute, its window off the
   screen): every warp_places() place on an empty save; fails on any ERROR line, a place under 60 fps, a 100 ms frame, a
   black picture. A src/museum change runs it. A new place in warp_places() is walked by itself.
+- THE MUSEUM IN VR (vr.gd; the launcher's Back menu, museum_vr.bat; no headset here - users test it): room code asks
+  main.view_size() / look_cam() / hold_frame() / joypads(), not the window, the camera or Input's list; a new seat or
+  view needs a line in vr.gd _who, a new doorway camera vr.window(). MUSEUM.md section 16 THE MUSEUM IN VR.
 - Tests: Godot_..._console.exe --path src/museum -- --x=nointro,warpN --shot=F.png --shot-frame=N --quit-after=N
   --userdata=<absolute path under logs\> (a relative one lands in src\museum\logs). Parse-check the scripts headless first: a broken script opens grey windows that never quit.
 

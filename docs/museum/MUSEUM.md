@@ -2954,6 +2954,25 @@ Explorer pop up over the museum")
 ## 16. THE OVERHAUL: THE LOOK, THE KIT, THE MENU (look.gd, ui.gd, museum_menu.gd; branch museum-overhaul)
 
 ### Now
+THE MUSEUM IN VR (2026-12-23; first a trial of the hall, then every room - owner: "let's add this for the full museum and
+we'll bugfix from our users"): vr.gd (its head says how it works), started by the launcher (kMuseumVr) or museum_vr.bat:
+Godot's --xr-mode on + --x=vr. The flat museum makes none of it. NEVER RUN IN A HEADSET: OpenXR's own part (the
+session, the floor, recentring, its rate, the controllers' bindings - Godot's default action map) is untested.
+- main.gd's camera stays as one eye in the middle, not drawn from; the origin is moved so the head is where it belongs.
+  Rooms ask main.view_size() / look_cam() / hold_frame() / to_page() / joypads(), never the window or the camera itself:
+  NEW ROOM CODE TOO.
+- Who has the view: vr.gd _who, in the order of main.gd _target_pose. A NEW SEAT OR VIEW THERE NEEDS A LINE HERE (a
+  change of it is a blink; without it the view slides).
+- A doorway drawn by a second camera needs vr.window() after its camera is set, and `view_r` in its shader (VIEW_INDEX).
+- Reflections worked out in a shader need each eye's place: INV_VIEW_MATRIX * vec4(EYE_OFFSET, 1.0), not
+  CAMERA_POSITION_WORLD (one place for both: painted on the floor).
+- The VR games (vr_game.gd by_direction): one eye's picture, 1600 x 1600 and 110 degrees, put back by direction where the
+  head was; Goat Up on its tower's cylinder (real depth). Minotaur Rescue VR sends no head: a great picture ahead.
+- Left out: the way in (Continue is offered in the hall instead), Polybius's pull out of its cabinet (it stays on it).
+- Measured, two views of 1920 x 2160, High, RTX 5070 Ti: 1.4 - 6.3 ms of the card in every room (90 Hz: 11.1).
+- Tests without a headset (--xr-mode on, --x=vrsim): vrtour the hall + menus (the smoke run's museum/vr), vrtour2 every
+  warp, vrtour3 seats / handhelds / the hall's door, vrtour4 and 5 the VR games (Steam running); vrcheck the sums.
+- project.godot turns off Godot's own "no OpenXR" box; vr.gd says it (missing).
 - WHY (owner 2026-12-17): "it looks like a 90s videogame and not a real space ... global illumination, better
   materials ... lighting especially is key ... a degree under photoreal". Stages: PLAN.md.
 - GLOBAL ILLUMINATION: SDFGI (the rooms are made in code at run time: nothing can be baked), 0.1 m cells, 3 cascades

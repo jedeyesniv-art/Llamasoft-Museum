@@ -57,7 +57,7 @@ void fragment() {
 	uv /= metres;
 	vec2 dx = dFdx(uv);
 	vec2 dy = dFdy(uv);
-	vec3 eye = (INV_VIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+	vec3 eye = (INV_VIEW_MATRIX * vec4(EYE_OFFSET, 1.0)).xyz;   // (each eye its own in a headset)
 	vec3 to_eye = eye - wpos;
 	float away = length(to_eye);
 	// DEPTH: walk the ray down through the height map (fading out with distance: far off it is only shimmer)

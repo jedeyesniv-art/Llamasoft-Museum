@@ -53,7 +53,7 @@ float light_at(vec3 p) {
 }
 
 void fragment() {
-	vec3 eye = CAMERA_POSITION_WORLD;
+	vec3 eye = (INV_VIEW_MATRIX * vec4(EYE_OFFSET, 1.0)).xyz;   // (each eye its own in a headset - vr.gd)
 	vec3 look = normalize(world - eye);
 	// the eye's line through the box
 	vec3 inv = 1.0 / look;
@@ -65,7 +65,7 @@ void fragment() {
 	float t1 = min(hi.x, min(hi.y, hi.z));
 	// ... as far as the first thing behind
 	vec4 v = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, texture(depth_tex, SCREEN_UV).r, 1.0);
-	t1 = min(t1, length(v.xyz / v.w));
+	t1 = min(t1, length(v.xyz / v.w - EYE_OFFSET));
 	float sum = 0.0;
 	if (t1 > t0) {
 		float dt = (t1 - t0) / float(STEPS);

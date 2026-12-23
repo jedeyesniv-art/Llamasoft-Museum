@@ -28,6 +28,7 @@ const WALK := [
 
 var is_open := false
 var text_scale := 1.0
+var vr := false             # in a headset: what its controllers' other buttons are (vr.gd THE HANDS)
 var _shown := 0.0
 var _since := 0.0
 var _held := {}
@@ -118,6 +119,7 @@ func _draw() -> void:
 				var w := Ui.weight(500).get_string_size(row[1], HORIZONTAL_ALIGNMENT_LEFT, -1, int(size)).x
 				draw_string(Ui.weight(400), Vector2(tx + w + 14.0 * u, y + size * 0.36), row[2], HORIZONTAL_ALIGNMENT_LEFT, -1, int(size * 0.62), dim)
 			y += 70.0 * u
+	if vr: draw_string(Ui.weight(400), Vector2(right, y0 + 70.0 * 6.0 * u + 34.0 * u), "VR controllers: the grips are LB and RB. Menu is START; hold it for BACK.", HORIZONTAL_ALIGNMENT_LEFT, -1, int(23 * u), white)
 	# the way on
 	var fy := y0 + 70.0 * 6.0 * u + 30.0 * u
 	Ui.line(self, Vector2(left, fy), 24.0 * u, "{A:Enter} Continue", Color(Ui.TEXT, e * (0.75 + 0.25 * sin(_since * 3.0))), Ui.weight(500), 2.0 * u)

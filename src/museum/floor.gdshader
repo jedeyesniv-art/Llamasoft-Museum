@@ -58,7 +58,7 @@ void fragment() {
 	SPECULAR = 0.55;
 
 	// the screen in the floor
-	vec3 eye = (INV_VIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+	vec3 eye = (INV_VIEW_MATRIX * vec4(EYE_OFFSET, 1.0)).xyz;   // (each eye its own in a headset - vr.gd; else EYE_OFFSET is 0)
 	vec3 ray = normalize(wpos - eye);
 	vec3 bounce = reflect(ray, vec3(0.0, 1.0, 0.0));
 	vec3 shine = vec3(0.0);

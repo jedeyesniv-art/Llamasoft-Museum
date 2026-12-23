@@ -249,6 +249,7 @@ func setup(main_: Node, room7_: Node, ud: String, port: int) -> void:
 	_build_door()
 	_build_holodeck()
 	gridrunner = VrGame.new(main, "gridrunner_vr", port, ud.path_join("room8_gridrunner"), 0, true)
+	if main.vr != null: gridrunner.by_direction()
 	gridrunner.mat.set_shader_parameter("see_through", 1.0)   # (its night see-through: the grid stays under it)
 	gr_vol = MeshInstance3D.new()
 	var box := BoxMesh.new()
@@ -261,6 +262,7 @@ func setup(main_: Node, room7_: Node, ud: String, port: int) -> void:
 	add_child(gr_vol)
 	for r in [["txk", port + 2], ["moose", port + 3]]:   # (their black see-through: the games hang in the holodeck)
 		var g := VrGame.new(main, r[0] + "_vr", r[1], ud.path_join("room8_" + r[0]), -1, true, r[0])
+		if main.vr != null: g.by_direction()
 		g.mat.set_shader_parameter("see_through", 1.0)
 		var v := MeshInstance3D.new()
 		v.mesh = box
@@ -277,6 +279,7 @@ func setup(main_: Node, room7_: Node, ud: String, port: int) -> void:
 	var rs := Shader.new()
 	rs.code = VrGame.SHADER % ", depth_test_disabled"
 	rescue_mat.shader = rs
+	if main.vr != null: VrGame.direction_look(rescue_mat, "blend_mix")
 	rescue_mat.render_priority = 100
 	rescue_vol = MeshInstance3D.new()
 	rescue_vol.mesh = box
@@ -575,7 +578,7 @@ func _build_hall_door(_env: Environment) -> void:
 # Is any of this doorway on the screen (its corners, its middle; or the eye right at it)? - whether a portal's second
 # camera, or the room behind a doorway, need be drawn at all.
 func _in_view(mid: Vector3, half: Vector3) -> bool:
-	var cam: Camera3D = main.camera
+	var cam: Camera3D = main.look_cam()
 	# (right at it, it may fill the screen with no corner on it - but only when looked at: a doorway just stepped
 	# through is behind one, and its second camera starting on that same frame was half of a dropped frame)
 	var to := mid - cam.global_position
@@ -718,7 +721,7 @@ func _start_rescue() -> void:
 	if not FileAccess.file_exists(dir.path_join(exe)) or not FileAccess.file_exists(helper): return
 	if FileAccess.get_md5(helper) != FileAccess.get_md5(dir.path_join("d3d9.dll")):
 		DirAccess.copy_absolute(helper, dir.path_join("d3d9.dll"))
-	var size: Vector2 = main.get_viewport().get_visible_rect().size
+	var size: Vector2 = main.view_size()
 	var w: int = mini(1920, int(size.x))
 	Starter.setenv("MRVR_EXHIBIT", str(rescue.port))
 	Starter.setenv("MRVR_VIEW", "%d,%d" % [w, int(round(w * size.y / maxf(1.0, size.x) / 2.0)) * 2])
@@ -727,6 +730,11 @@ func _start_rescue() -> void:
 
 
 # ------------------------------------------------------------------------------------------------- the visitor
+
+# (THE WARMING FRAMES: vr.gd black meanwhile)
+func warming_up() -> bool:
+	return _warm
+
 
 func in_holodeck() -> bool:
 	return inside
@@ -908,7 +916,7 @@ func use(p: Vector3, yaw: float, _pitch: float) -> bool:
 # between current view and fullscreen. hard to read the text on the deck"): half way from FOCUS_BACK to where the glass
 # would just fill the screen (its shape and the camera's field of view: 1.18 m on the Deck's 16:10, 1.14 on 16:9).
 func _focus_back() -> float:
-	var size: Vector2 = main.get_viewport().get_visible_rect().size
+	var size: Vector2 = main.view_size()
 	var aspect := size.x / maxf(1.0, size.y)
 	var t := tan(deg_to_rad(main.camera.fov) / 2.0)
 	var full := maxf(HoloPanel.SIZE.y / 2.0 / t, HoloPanel.SIZE.x / 2.0 / (t * aspect))
@@ -922,7 +930,7 @@ func _focus(side: float) -> void:
 	main.yaw = 0.0 if side > 0.0 else PI
 	main.pitch = 0.0
 	main._begin_move(0.7)
-	var pads := Input.get_connected_joypads()
+	var pads: Array[int] = main.joypads()
 	panel.ps = Ui.playstation(pads[0]) if not pads.is_empty() else false
 	panel.focus(true)
 	_panel_fill(true)
@@ -1261,6 +1269,9 @@ func update(delta: float, p: Vector3, pad: Array, zone: int, fade: float) -> voi
 	rescue_lit = move_toward(rescue_lit, 1.0 if rs_on and rescue.taken > 0 else 0.0, delta / 1.2)
 	rescue_mat.set_shader_parameter("lit", rescue_lit)
 	rescue_vol.visible = rescue_lit > 0.0
+	if main.vr != null:   # (it knows no head: a great picture ahead of the visitor's body, 95 degrees wide)
+		rescue_mat.set_shader_parameter("drawn", main.hold_frame().affine_inverse())
+		rescue_mat.set_shader_parameter("tans", Vector2(1.09, 1.09 * 9.0 / 16.0))
 	if rescue_vol.visible: rescue_vol.position = main.camera.global_position - Vector3(0, lv, 0)
 	_synth_step(delta, pad)
 	# the grid: the room's level and colour (the panel's THE ROOM); it dims under a game; none overhead before the screen
@@ -1306,6 +1317,7 @@ func after_camera(_delta: float) -> void:
 		var v: Array = views[frames - 8]
 		cam.global_transform = Transform3D(Basis(Vector3.UP, v[1]), v[0])
 		cam.cull_mask = main.room6.CAT_LAYER if v.size() > 2 else 0xFFFFF & ~(HOLO_LAYER | HOLO_LEAF)
+		if main.vr != null: main.vr.warm()
 		out_cam.global_transform = cam.global_transform   # (and the corridor's second camera from the same places)
 	if _warm: return
 	if frames == 8 + WARM_VIEWS and _warm_mask >= 0:
@@ -1378,6 +1390,7 @@ func _portals() -> void:
 		pc.fov = cam.fov
 		pc.near = cam.near
 		pc.far = cam.far
+		if main.vr != null: main.vr.window(vp, pc, (in_quad if pair[2] == show_in and vp == in_vp else out_quad).material_override)
 
 
 # The door to the hall: the step through it, either way - the eye BAND before its plane and going on.
@@ -1421,6 +1434,7 @@ func _hall_show() -> void:
 		pc.fov = cam.fov
 		pc.near = cam.near
 		pc.far = cam.far
+		if main.vr != null: main.vr.window(vp, pc, quad.material_override, 1.0, hall_to_holo if i == 0 else hall_to_holo.affine_inverse())
 
 
 func _prompt() -> void:

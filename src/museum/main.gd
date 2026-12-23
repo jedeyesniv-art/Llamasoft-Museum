@@ -61,6 +61,7 @@ const About := preload("res://about.gd")
 const ControlsCard := preload("res://controls_card.gd")
 const GuideBook := preload("res://guide_book.gd")
 const ComeBack := preload("res://come_back.gd")
+const VrTrial := preload("res://vr.gd")
 const MuseumMenu := preload("res://museum_menu.gd")
 
 const WALL_PORT := 47800
@@ -256,6 +257,7 @@ var lawn_hud: TextureRect
 var about: About                     # a game's text, on {Y} where a game is offered (about.gd)
 var about_here := ""                 # the tile whose text {Y} shows where the visitor stands ("": none - Y is the handhelds')
 var guide: GuideBook                 # the guide book: a page a room, a stamp a game played (guide_book.gd)
+var vr: VrTrial                      # the museum in a headset, a trial of the hall (vr.gd; null: the flat museum)
 var come_back: ComeBack              # where the visitor was, kept for the next visit (come_back.gd)
 var controls_card: ControlsCard      # the museum's controls, once, on a fresh save (controls_card.gd)
 var _card_asked := false
@@ -398,6 +400,12 @@ func _ready() -> void:
 	SteamWatch.setup(tries, OS.get_environment("SteamGameId"))   # (before a game's id takes its place)
 	if not tries.has("nostarter"): Starter.begin()
 	hands_off = quit_after > 0 or shot_file != ""
+	if VrTrial.missing(tries, hands_off or userdata != ""):
+		set_process(false)
+		set_process_input(false)
+		set_process_unhandled_input(false)
+		get_tree().quit()
+		return
 	if not tries.has("filmsmain") and not OS.is_debug_build(): get_tree().node_added.connect(_film_thread)   # (before any film is made)
 	if tries.has("scaletest"):
 		var st: Node = load("res://scale_test.gd").new(self)
@@ -474,6 +482,11 @@ func _ready() -> void:
 		mi.position = Vector3(-12.6 + (i % 6) * 5.04, 2.0 + (i / 6) * 3.3, -8.0)
 		add_child(mi)
 	_build_player()
+	if VrTrial.wanted(tries):
+		vr = VrTrial.new()
+		add_child(vr)
+		vr.setup(self)
+		first_start = null
 	if Engine.has_meta("museum_return"):   # (back from a stand: the visitor where they left)
 		var r: Array = Engine.get_meta("museum_return")
 		Engine.remove_meta("museum_return")
@@ -496,6 +509,7 @@ func _ready() -> void:
 	menu_layer.add_child(menu)
 	menu.setup(self, ud)
 	guide.setup(self, ud, userdata != "")
+	if vr != null: vr.take_words()
 	if userdata != "" or not hands_off:   # (a scripted run on the real saves leaves them be)
 		come_back = ComeBack.new()
 		come_back.setup(self, ud)
@@ -518,7 +532,7 @@ func _ready() -> void:
 	lab.setup(LAB_PORT, ud.path_join("3d_labyrinth_way_in"))
 	lab.into = ENTER_AT
 	lab.auto = auto_intro
-	if not tries.has("nointro") and (auto_intro or tries.has("labwait") or not (hands_off or auto_play or auto_lawn or pos_given)):
+	if vr == null and not tries.has("nointro") and (auto_intro or tries.has("labwait") or not (hands_off or auto_play or auto_lawn or pos_given)):
 		lab.begin()
 		if lab.active(): hall_wake = 0.0
 	_lawn_wake_or_sleep_at_start()
@@ -2235,7 +2249,7 @@ func _screens_exchange(delta: float, d: int, hz: float) -> void:
 	# the view if any of it is - its middle inside the camera's frustum by half its diagonal; the vault, round the
 	# visitor, by the old test: in front. --x=oldfilms: the old test for all)
 	var ahead := -camera.global_transform.basis.z
-	var frustum := camera.get_frustum()
+	var frustum := look_cam().get_frustum()
 	var by_far: Array = []
 	for s in screens:
 		var to: Vector3 = s.centre() - camera.global_position
@@ -2476,7 +2490,7 @@ func _exchange(delta: float) -> void:
 		stress[i].poll()
 		stress[i].send_tick(0, [0, 0, 0, 0, 0, 0], false, DisplayServer.screen_get_refresh_rate())
 		if stress[i].receive(0): stress_got[i] += 1
-	var pads := Input.get_connected_joypads()
+	var pads := joypads()
 	var d: int = pads[0] if pads.size() > 0 and not hands_off else -1
 	var hz := museum_hz   # (THE MUSEUM'S RATE: what the games are ticked at - not the screen's refresh)
 	lawn_game.volume = 0 if lawn_setup == 1 else int(_volume(play == Play.LAWN, LAWN_AT) * zone_k[Zone.HALL])
@@ -2667,10 +2681,35 @@ func _say(text: String, seconds: float) -> void:
 	prompt.notice_until = notice_until
 
 
+# THE VIEW, FLAT OR IN A HEADSET (vr.gd): the 2D's own size (there its page's); the camera that says what is in sight;
+# where a held thing hangs from; a place in the museum on the 2D: [ahead, where]; the pads.
+func view_size() -> Vector2:
+	return VrTrial.PAGE if vr != null else get_viewport().get_visible_rect().size
+
+
+func look_cam() -> Camera3D:
+	return vr.eye if vr != null and vr.on else camera
+
+
+func hold_frame() -> Transform3D:
+	return vr.hold_frame() if vr != null and vr.on else camera.global_transform
+
+
+func to_page(p: Vector3) -> Array:
+	if vr != null and vr.on: return vr.to_page(p)
+	return [not camera.is_position_behind(p), camera.unproject_position(p)]
+
+
+func joypads() -> Array[int]:
+	var real := Input.get_connected_joypads()
+	return vr.pads(real) if vr != null and vr.on else real
+
+
 # The view's height (degrees, before the zoom) on this screen: a screen narrower than 16:9 (the Steam Deck's 16:10)
 # sees TALLER, not narrower - the 16:9 view's width kept, more above and below (owner 2026-12-20). Wider: as it is.
 func view_fov() -> float:
-	var vs := get_viewport().get_visible_rect().size
+	if vr != null: return fov_base
+	var vs := view_size()
 	var k := maxf(1.0, (16.0 / 9.0) / (vs.x / maxf(1.0, vs.y)))
 	return rad_to_deg(2.0 * atan(tan(deg_to_rad(fov_base) / 2.0) * k))
 
@@ -2678,7 +2717,7 @@ func view_fov() -> float:
 # How far from the screen the picture takes `fill` of the view (of its height; of its width in a narrow view).
 func _fill_distance(fill: float) -> float:
 	var t := tan(deg_to_rad(camera.fov) / 2.0)
-	var vs := get_viewport().get_visible_rect().size
+	var vs := view_size()
 	var aspect := vs.x / maxf(1.0, vs.y)
 	var s: Screen = play_screen if play_screen != null else wall_screen
 	return maxf(s.h / (2.0 * fill * t), s.w / (2.0 * fill * t * aspect))
@@ -2740,6 +2779,9 @@ func _place_camera(delta: float) -> void:
 	pose_t = minf(1.0, pose_t + delta / pose_time)
 	var s := smoothstep(0.0, 1.0, pose_t)
 	var to := _target_pose()
+	if vr != null:   # (at once: the headset blinks - vr.gd)
+		to = vr.pose(to)
+		s = 1.0
 	camera.position = pose_from_pos.lerp(to[0], s)
 	camera.rotation = Vector3(lerp_angle(pose_from_pitch, to[2], s), lerp_angle(pose_from_yaw, to[1], s), 0)
 	room_level = move_toward(room_level, 0.0 if play == Play.SCREEN and seat == 2 else 1.0, delta / 1.4)
@@ -2750,11 +2792,12 @@ func _place_camera(delta: float) -> void:
 	# THE ZOOM (owner 2026-12-18: "a 2x analog camera zoom on the LT so we can look at things more closely"): while
 	# walking, LT's pull is the zoom - 1x to 2x, eased (the right mouse button: 2x); a game being played keeps its LT
 	var pull := 0.0
-	var pads := Input.get_connected_joypads()
+	var pads := joypads()
 	if not hands_off and not _pad_ours() and not menu.is_open and not guide.is_open:
 		if pads.size() > 0: pull = clampf((Input.get_joy_axis(pads[0], JOY_AXIS_TRIGGER_LEFT) - 0.05) / 0.9, 0.0, 1.0)
 		if Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT): pull = 1.0
 	if tries.has("zoom"): pull = 1.0   # (tests)
+	if vr != null: pull = 0.0
 	zoom = lerpf(zoom, 1.0 + pull, minf(1.0, delta * 12.0))
 	camera.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(view_fov()) / 2.0) / zoom))
 	vault_floor.visible = not (on_vault and vs < 3) and camera.position.y > 0.0
@@ -2823,6 +2866,7 @@ func apply_graphics(g: Dictionary) -> void:
 	vp.scaling_3d_mode = [Viewport.SCALING_3D_MODE_FSR if self_res else Viewport.SCALING_3D_MODE_BILINEAR, Viewport.SCALING_3D_MODE_FSR, Viewport.SCALING_3D_MODE_FSR2][g.upscale]
 	auto_res.reset(self_res, int(g.scale), vp)
 	vp.fsr_sharpness = 0.2
+	if vr != null: vr.settings()
 	glow_lamps[GRID_X + GRID_X / 2].set_meta("shadow_wanted", true)
 	for l in find_children("*", "Light3D", true, false):
 		if not l.has_meta("shadow_wanted"): l.set_meta("shadow_wanted", l.shadow_enabled)
@@ -2946,7 +2990,8 @@ func _fog(delta: float) -> void:
 func set_text_scale(k: float) -> void:
 	if about != null: about.text_scale = k
 	if controls_card != null: controls_card.text_scale = k
-	k *= maxf(1.0, get_viewport().get_visible_rect().size.y / 1080.0)   # (the window's height: 4K reads as 1080p)
+	if vr != null: k *= VrTrial.PROMPT_K
+	else: k *= maxf(1.0, get_viewport().get_visible_rect().size.y / 1080.0)   # (the window's height: 4K reads as 1080p)
 	prompt.scale_k = k
 	stats.add_theme_font_size_override("font_size", int(16 * k))
 
@@ -3220,6 +3265,7 @@ func portal_to(t: Transform3D) -> void:
 	zone_next = zone
 	zone_held = 0.0
 	_begin_move(0.01)
+	if vr != null: vr.through(PI)
 
 
 # The menu's "Test areas": a stand's own scene; its Esc comes back here, to this place (museum_back.gd).
@@ -3413,6 +3459,9 @@ func _unhandled_input(e: InputEvent) -> void:
 func _look(d: int, delta: float) -> void:
 	if d < 0: return
 	var look := Vector2(Input.get_joy_axis(d, JOY_AXIS_RIGHT_X), Input.get_joy_axis(d, JOY_AXIS_RIGHT_Y))
+	if vr != null:
+		vr.turn(look.x, delta)
+		return
 	if look.length() < 0.15: return
 	yaw -= look.x * 2.4 * delta / zoom   # (zoomed in: the look slower alike)
 	pitch = clampf(pitch + look.y * 1.8 * delta * (1.0 if invert_pad else -1.0) / zoom, -1.4, 1.4)
@@ -3509,7 +3558,7 @@ func _walk(delta: float) -> void:
 	if hands_off and not tries.has("prompts"):   # (tests: --x=prompts - the walk's prompts made, no pad)
 		lawn_hud.visible = play == Play.LAWN
 		return
-	var pads := Input.get_connected_joypads()
+	var pads := joypads()
 	var d: int = pads[0] if pads.size() > 0 and not hands_off else -1
 	if menu.is_open:   # (the museum's menu has the pad: nobody walks)
 		menu.update(d)
@@ -3736,6 +3785,7 @@ func _walk(delta: float) -> void:
 	if lawn.holds(player_pos, 0.3) and lawn_setup != 2: prompt.text = "The lawn is being laid..."
 	if article >= 0 and asked_screen == null: prompt.text = "{A} Read"
 	if sign != null: prompt.text = sign.prompt_text()
+	if prompt.text == "" and vr != null: prompt.text = vr.offer_row(d, delta)   # (Continue: no way in to offer it)
 	if prompt.text == "" and room2.prompt != "": prompt.text = room2.prompt
 	if prompt.text == "" and room3.prompt != "": prompt.text = room3.prompt
 	if prompt.text == "" and vita.prompt != "": prompt.text = vita.prompt
@@ -3761,6 +3811,9 @@ func _walk(delta: float) -> void:
 	if move.length() > 1.0: move = move.normalized()
 	var speed := 9.0 if Input.is_key_pressed(KEY_SHIFT) or (d >= 0 and Input.get_joy_axis(d, JOY_AXIS_TRIGGER_RIGHT) > 0.5) else 4.5
 	if room5 != null and room5.near_walls: speed *= room5.WALK_K   # (the VLM2 tunnel: slower - room5.gd)
+	if vr != null:
+		speed *= VrTrial.WALK_K * [0.65, 1.0, 1.5][menu.vr_pace]
+		vr.walking(speed * move.length(), delta)
 	var step := Vector3(move.x, 0, move.y).rotated(Vector3.UP, yaw) * speed * delta
 	player_pos += step
 	if room7 != null: player_pos = room7.keep_on_ramp(player_pos)   # (along its rails, not caught on them)
@@ -3798,6 +3851,7 @@ var _hz_votes := 0
 # The rate to hold: the screen's, or the frame limit's if that is lower.
 func _rate_wanted() -> float:
 	if tries.has("autotest") and frame_count > 1500 and frame_count < 2400: return 240.0   # (tests: too much asked, then not)
+	if vr != null and vr.on: return vr.hz()
 	var hz := DisplayServer.screen_get_refresh_rate()
 	if hz < 1.0: hz = 60.0
 	if menu != null and menu.deck_held(): hz = minf(hz, float(MuseumMenu.DECK_FPS))
@@ -3813,6 +3867,7 @@ func _museum_rate() -> void:
 		print("the Deck: held to %d (it ran at %.0f)" % [Engine.max_fps, Engine.get_frames_per_second()])
 	var screen := DisplayServer.screen_get_refresh_rate()
 	if screen < 1.0: screen = 60.0
+	if vr != null and vr.on: screen = vr.hz()
 	if Engine.max_fps > 0: screen = minf(screen, float(Engine.max_fps))
 	elif menu != null and menu.deck_held() and not hands_off: screen = minf(screen, float(MuseumMenu.DECK_FPS))
 	var fps := Engine.get_frames_per_second()
@@ -4145,6 +4200,12 @@ func _process(delta: float) -> void:
 		play_screen.always_live = false
 		_set_play(Play.NONE)
 	_mp_at("tests")
+	if vr != null:
+		var vd := joypads()
+		vr.before_walk(vd[0] if vd.size() > 0 and not hands_off else -1)
+		if vr.walk_on_now() and _allowed(player_pos + Vector3(-sin(yaw), 0, -cos(yaw)) * 2.5 * delta):
+			player_pos += Vector3(-sin(yaw), 0, -cos(yaw)) * 2.5 * delta
+			vr.walking(2.5, delta)
 	_walk(delta)
 	_mp_at("walk")
 	_zone_update(delta)
@@ -4157,6 +4218,7 @@ func _process(delta: float) -> void:
 		lawn_scene_was = lawn.scene_lawn
 		_begin_move(1.6)   # (to the house and back)
 	_place_camera(delta)
+	if vr != null: vr.place(delta)
 	if room8 != null: room8.after_camera(delta)   # (its portals: by where the eye is NOW)
 	# the lawn's gauges: the game's rows 21-24 out of its picture - retro8 shows the 320 x 200 screen alone (its fill
 	# setting's default), as wide or as tall as the picture allows
@@ -4247,7 +4309,7 @@ func _way_in(delta: float) -> void:
 	# (and Esc) skips, Back and the pad's own button are the system's
 	var go := Input.is_anything_pressed() and not Input.is_key_pressed(KEY_ESCAPE)
 	var start := false
-	for d in Input.get_connected_joypads():
+	for d in joypads():
 		start = start or Input.is_joy_button_pressed(d, JOY_BUTTON_START)
 		for bt in [JOY_BUTTON_START, JOY_BUTTON_BACK, JOY_BUTTON_GUIDE]:
 			if Input.is_joy_button_pressed(d, bt): go = false
@@ -4257,7 +4319,7 @@ func _way_in(delta: float) -> void:
 	# (the last visit's place offered beside the first push: {X} goes there)
 	if come_back != null and not come_back.offer.is_empty() and lab.active() and lab.steps == 0:
 		var x := Input.is_key_pressed(KEY_F) or (tries.has("labcontinue") and frame_count == 400)
-		for d in Input.get_connected_joypads(): x = x or Input.is_joy_button_pressed(d, JOY_BUTTON_X)
+		for d in joypads(): x = x or Input.is_joy_button_pressed(d, JOY_BUTTON_X)
 		if x and lab.prompt == "": go = false   # (held before the offer is up: not a push on)
 		elif x:
 			lab.skip()
@@ -4362,6 +4424,7 @@ func _exit_tree() -> void:
 
 
 func _exit_rest() -> void:
+	if lawn_game == null: return   # (no headset: nothing was made)
 	for s in screens: s.close()
 	if lab != null: lab.exhibit.close()
 	if room2 != null: room2.close()

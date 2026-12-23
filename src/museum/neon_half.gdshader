@@ -4,11 +4,12 @@ shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, depth_test_disabled, shadows_disabled, fog_disabled;
 
 uniform sampler2D view : filter_linear, repeat_disable;
+uniform sampler2D view_r : filter_linear, repeat_disable;   // (a headset's right eye: vr.gd window)
 
 void vertex() {
 	POSITION = vec4(VERTEX.xy, 1.0, 1.0);
 }
 
 void fragment() {
-	ALBEDO = texture(view, SCREEN_UV).rgb;
+	ALBEDO = VIEW_INDEX == 0 ? texture(view, SCREEN_UV).rgb : texture(view_r, SCREEN_UV).rgb;
 }

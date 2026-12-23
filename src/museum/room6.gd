@@ -705,6 +705,7 @@ func _portal(zone: int) -> void:
 	back_cam.fov = cam.fov
 	back_cam.near = cam.near
 	back_cam.far = cam.far
+	if main.vr != null: main.vr.window(back_vp, back_cam, back_mat)
 
 
 # THE LIVING ROOM: an island in the void, no walls - the TV at its south end, the armchair before it, a rug, a
@@ -1237,7 +1238,7 @@ func _pose() -> Array:
 func _width_distance(fill: float) -> float:
 	var cam: Camera3D = main.camera
 	var tn := tan(deg_to_rad(cam.fov) / 2.0)
-	var vs: Vector2 = main.get_viewport().get_visible_rect().size
+	var vs: Vector2 = main.view_size()
 	var aspect := vs.x / maxf(1.0, vs.y)
 	return maxf(TV.x / (2.0 * fill * tn * aspect), TV.y / (2.0 * tn))
 
@@ -1594,7 +1595,7 @@ func _tv_film(in_view: bool) -> void:
 	menu_film.visible = sg_film != null
 	if sg_film == null: return
 	# (only where it can be seen - its picture was decoded, 3 - 4 ms of each Deck frame, looking the other way too)
-	var run: bool = not showing and visible and in_view and not hand and Geom.in_view(main.camera, tv_glass) \
+	var run: bool = not showing and visible and in_view and not hand and Geom.in_view(main.look_cam(), tv_glass) \
 			and (not deck_cloud or main.camera.global_position.distance_to(tv_glass.global_position) < FILM_NEAR)
 	if run and not sg_film.is_playing(): sg_film.play()
 	if sg_film.is_playing(): sg_film.paused = not run

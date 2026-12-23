@@ -209,6 +209,22 @@ def walk_judge(text):
                                        f'longest arriving {jump[6]} ms ({jump[1]})')
 
 
+VR_STEPS = 9   # vr.gd _tour_steps: the hall's
+
+
+def vr_judge(text):
+    """The museum in VR (src/museum/vr.gd vrtour): two simulated views, no headset - its sums right, every step drawn."""
+    errors = [x.strip() for x in text.splitlines() if re.match(r'\s*(SCRIPT |USER |SHADER )?ERROR:', x)
+              and not re.search(r'OpenXR|XR viewport has not been resized|BUG: Unreferenced|leaked at exit|Pages in use', x)]
+    if errors:
+        return False, f'{len(errors)} errors, the first: {errors[0][:160]}'
+    steps = re.findall(r'^vr tour: (\w+) - gpu ([\d.]+) ms', text, re.M)
+    if 'vr: checked - 0 wrong' not in text or len(steps) != VR_STEPS:
+        return False, f'only {len(steps)} of {VR_STEPS} steps, or the sums are wrong'
+    slow = max(steps, key=lambda r: float(r[1]))
+    return True, f'{len(steps)} steps in two views; the most {slow[1]} ms of the card ({slow[0]})'
+
+
 def make_checks(versions):
     c = []
     # The 8-bit games (retro8: native and emulated), each the same way: the title, fire twice, a while later.
@@ -319,6 +335,15 @@ def make_checks(versions):
                                          '--userdata=' + walk],
                    [(str(i), os.path.join(walk, 'walk', f'{i:02d}.png')) for i in range(walk_places())],
                    min_lit=0.004, exact=False, window=True, judge=walk_judge, golden=False))   # (the Tower is dark: 1.8 % lit)
+    # ... and in a headset, as far as that goes without one: the hall and the menus in two views
+    vr = os.path.join(OUT, 'ud', 'museum_vr')
+    names = ['wall', 'turned', 'lawn_side', 'playing', 'after', 'menu', 'guide', 'about', 'mowing']
+    c.append(Check('museum/vr', None, [os.path.join(ROOT, 'third_party', 'godot', 'Godot_v4.8-stable_win64_console.exe'),
+                                       '--xr-mode', 'on', '--path', os.path.join(ROOT, 'src', 'museum'), '--',
+                                       '--x=vrsim,vrtour,vrcheck,vrbig,nointro,prompts,win1280x720,aside,warp1',
+                                       '--userdata=' + vr],
+                   [(n, os.path.join(vr, f'{i:02d}_{n}_vr.jpg')) for i, n in enumerate(names)],
+                   min_lit=0.02, exact=False, window=True, judge=vr_judge, golden=False))
     return c
 
 

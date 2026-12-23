@@ -39,8 +39,9 @@ func _draw() -> void:
 	var ps := Ui.playstation(pad)
 	var f := Ui.weight(500)
 	for i in places.size():
-		if cam.is_position_behind(places[i]): continue
-		var at := cam.unproject_position(places[i])
+		var seen: Array = main.to_page(places[i])
+		if not seen[0]: continue
+		var at: Vector2 = seen[1]
 		var lit := i == aimed
 		var size := (15.0 if lit else 13.0) * u
 		var a := k * (1.0 if lit else 0.55)
@@ -56,7 +57,8 @@ func _draw() -> void:
 		# do not cover each other)
 		var side := 0.0
 		for j in places.size():
-			if j != i and not cam.is_position_behind(places[j]): side = signf(at.x - cam.unproject_position(places[j]).x)
+			var other: Array = main.to_page(places[j])
+			if j != i and other[0]: side = signf(at.x - (other[1] as Vector2).x)
 		var bw := w + pad_x * 2.0
 		var bx := at.x - bw / 2.0 + side * (bw / 2.0 - h * 0.6)
 		var box := Rect2(bx, at.y - h - 26.0 * u, bw, h)

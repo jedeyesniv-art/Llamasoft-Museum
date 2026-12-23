@@ -1042,7 +1042,7 @@ func pose() -> Array:
 	if sb >= 0: return stations[sb].pose()
 	if view == 0: return [logo.position + Vector3(-PLAY_FROM, 0, 0), -PI / 2.0, 0.0]
 	var cam: Camera3D = main.camera
-	var vs: Vector2 = main.get_viewport().get_visible_rect().size
+	var vs: Vector2 = main.view_size()
 	var aspect := vs.x / maxf(1.0, vs.y)
 	var whole := (BANNER_W * WHOLE_MARGIN / 2.0) / (tan(deg_to_rad(cam.fov) / 2.0) * aspect)
 	if view == 1: return [logo.position + Vector3(-whole, 0, 0), -PI / 2.0, 0.0]
@@ -1188,7 +1188,7 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, active := true, in_
 	elif near_tv and aimed >= 0: prompt = ""   # (its tag over the cartridge says it: zone_tags.gd)
 	elif near_tv and t2k.absent: prompt = "Tempest 2000 on the Jaguar: out of order\n{A} Open the Game Files folder\nMore cartridges on the table"
 	elif near_tv: prompt = "Tempest 2000 on the Jaguar\n{A} Play it\nMore cartridges on the table"
-	var joypads := Input.get_connected_joypads()
+	var joypads: Array[int] = main.joypads()
 	tags.step(delta, near_tv and not playing and not synth and active and in_part, aimed, joypads[0] if not joypads.is_empty() else -1)
 	for st in stations:
 		if st.prompt != "": prompt = st.prompt

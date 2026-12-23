@@ -140,6 +140,12 @@ func next_view() -> void:
 
 # Where it is held, in the camera's space (VIEWS): portrait, or turned for a landscape game (ipad.turn, 0..1).
 func _hold_at() -> Transform3D:
+	var at := _hold_flat()
+	if main.vr != null: at.origin *= main.vr.HOLD_K   # (no nearer than two eyes like)
+	return at
+
+
+func _hold_flat() -> Transform3D:
 	var lk := smoothstep(0.0, 1.0, ipad.turn)
 	match view:
 		1:
@@ -170,7 +176,7 @@ func update(delta: float, pad: Array, fade: float) -> void:
 	else: idle += delta
 	if ipad.playing() and not held and (idle > KEEP or _playing_elsewhere()): ipad.home()
 	if held:
-		var target: Transform3D = (main.camera as Camera3D).global_transform * _hold_at()
+		var target: Transform3D = main.hold_frame() * _hold_at()
 		hold.global_transform = _ease_to(target, delta)
 	elif not stowed:
 		var afloat: Transform3D = room6.afloat(rest, 1)

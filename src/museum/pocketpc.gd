@@ -363,7 +363,7 @@ func _hold_at() -> Transform3D:
 		1: at = Vector3(0, 0.0, -0.17 * out)
 		2:   # (the whole machine the view's height - or, opened out, its wide screen the view's width)
 			var cam: Camera3D = main.camera
-			var vs: Vector2 = main.get_viewport().get_visible_rect().size
+			var vs: Vector2 = main.view_size()
 			var th := tan(deg_to_rad(cam.fov) / 2.0)
 			var tw := th * vs.x / maxf(1.0, vs.y)
 			var d_tall := (body_len / 2.0) / th + 0.02
@@ -383,7 +383,7 @@ func update(delta: float, pad: Array, hz: float) -> void:
 	# on its table, it is seen with its room; in the hands, everywhere
 	hold.visible = held or (not stowed and home.visible)
 	var target: Transform3D = home.afloat(rest, 0)
-	if held: target = (main.camera as Camera3D).global_transform * _hold_at()
+	if held: target = main.hold_frame() * _hold_at()
 	if held or not stowed:
 		hold.global_transform = hold.global_transform.interpolate_with(target, 1.0 - exp(-12.0 * delta))
 	if not held and not stowed and hold.global_transform.origin.distance_to(target.origin) < 0.003: hold.global_transform = target

@@ -272,7 +272,7 @@ Each file is known by its contents and put where its game looks for it.
 "@ | Set-Content -Encoding ascii (Join-Path $gameFiles "README.txt")
 }
 
-$museumLine = if ($Edition -eq "museum") { "`r`nTHE MUSEUM: Back > Walk the museum - the games in a 3D hall (its games share the Collection's saves).`r`n" } else { "" }
+$museumLine = if ($Edition -eq "museum") { "`r`nTHE MUSEUM: Back > Walk the museum - the games in a 3D hall (its games share the Collection's saves).`r`nWith a PC VR headset: Back > Walk the museum in VR. It is experimental and has not been tried on a real headset yet -`r`nplease tell us what goes wrong. Start the headset's own software first. Some places have fast flashing lights.`r`n" } else { "" }
 $privateLine = if ($Release) { "Credits: Back > Credits in the launcher. Licences and where the source is: Collection\licences\.`r`nThe games are (c) Jeff Minter / Llamasoft." } else {
     "This folder is a private copy (it holds every game file and your saves): do not share it." }
 @"

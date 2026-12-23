@@ -401,7 +401,7 @@ enum LauncherAction : int { kPickOwn = menu::kGameAction + 10, kSteamAgain = men
                             kAddToSteam = menu::kGameAction + 50, kCompressT3k = menu::kGameAction + 70,
                             kSortGameFiles = menu::kGameAction + 71, kPickGameFiles = menu::kGameAction + 72,
                             kDefaultGameFiles = menu::kGameAction + 73, kCredits = menu::kGameAction + 74,
-                            kMuseum = menu::kGameAction + 75 };
+                            kMuseum = menu::kGameAction + 75, kMuseumVr = menu::kGameAction + 76 };
 
 // The folders a helper goes into: the game's program folder - Tempest 4000's two (Steam's install has Win10 and
 // Win7-8, each with Tempest4000.exe; a copy from elsewhere is laid out the same way when its program's folder is one
@@ -1757,7 +1757,8 @@ int main(int argc, char** argv) {
   };
   // The museum (src/museum_start.h; owner 2026-12-16: "let the launcher start the museum"): its games share our saves
   // (src/museum/exhibit.gd); what we set up when a game is first played is set up first (the Pocket PC games).
-  auto start_museum = [&] {
+  // vr: in a headset (src/museum/vr.gd): the engine's own VR switched on, and the museum told.
+  auto start_museum = [&](bool vr = false) {
     message.clear();
     const museum_start::Command mc = museum_start::Find(base);
     if (mc.exe.empty()) {
@@ -1775,7 +1776,7 @@ int main(int argc, char** argv) {
     draw_starting();
     std::error_code lec;
     fs::create_directories(base / "userdata" / "logs", lec);
-    std::wstring args = mc.args;
+    std::wstring args = vr ? L"--xr-mode on " + mc.args + L" -- --x=vr" : mc.args;
     if (const char* more = std::getenv("LAUNCHER_MUSEUM_ARGS")) args += L" " + Widen(more);
     child = StartProgram(mc.exe, args, false, base / "userdata" / "logs" / "museum.log");
     Note("started the museum (%s): %s\n", PathUtf8(mc.exe.filename()).c_str(), child ? "ok" : "failed");
@@ -2127,6 +2128,7 @@ int main(int argc, char** argv) {
     menu::Page p;
     p.Button("Resume", menu::kClose, true);
     p.Button("Walk the museum", kMuseum, true)->when = [&] { return !museum_start::Find(base).exe.empty(); };
+    p.Button("Walk the museum in VR (experimental)", kMuseumVr, true)->when = [&] { return !museum_start::Find(base).exe.empty(); };
     p.Header("SOUND");
     p.Choice("Master volume (every game)", "master_volume",
              {"0", "0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "1", "1.1", "1.2", "1.3", "1.4", "1.5"},
@@ -2879,6 +2881,9 @@ int main(int argc, char** argv) {
           break;
         case kMuseum:
           start_museum();
+          break;
+        case kMuseumVr:
+          start_museum(true);
           break;
         case kSortGameFiles:
           game_files.Start(base, udir);

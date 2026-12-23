@@ -150,7 +150,7 @@ void fragment() {
 	ALBEDO = mix(base, dust_colour * (0.8 + 0.4 * texture(noise_map, wpos.xz * 1.7).r), lies);
 	ROUGHNESS = 0.8;
 	SPECULAR = 0.2 * (1.0 - lies);
-	vec3 eye = (INV_VIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+	vec3 eye = (INV_VIEW_MATRIX * vec4(EYE_OFFSET, 1.0)).xyz;   // (each eye its own in a headset - vr.gd; else EYE_OFFSET is 0)
 	vec3 ray = normalize(wpos - eye);
 	vec3 shine = vec3(0.0);
 	if (ray.y < 0.0 && wpos.y > -0.01) {   // (its top, seen from above)

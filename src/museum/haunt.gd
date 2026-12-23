@@ -268,7 +268,7 @@ func update(delta: float, played: bool, pad: Array) -> void:
 			if played and vr.exhibit.taken > 0: play_t += delta
 			if played and vr.exhibit.taken > 0 and main.tries.has("arcsave"): arcade._save_start(cab)   # (tests: its start's pace)
 			if not played: play_t = 0.0
-			if played and not free and play_t >= (30.0 if main.tries.has("hauntlate") else INTO_AFTER):
+			if played and not free and main.vr == null and play_t >= (30.0 if main.tries.has("hauntlate") else INTO_AFTER):
 				_go(WARP_IN)
 		WARP_IN:
 			pad = _look(delta, pad)
@@ -374,7 +374,7 @@ func _overlay(_delta: float) -> void:
 	full.visible = fade > 0.0
 	if full.visible:
 		full.texture = vr.exhibit.picture
-		var size: Vector2 = main.get_viewport().get_visible_rect().size
+		var size: Vector2 = main.view_size()
 		mat.set_shader_parameter("pic", vr.exhibit.picture)
 		mat.set_shader_parameter("fade", fade)
 		mat.set_shader_parameter("warp", warp)
@@ -384,7 +384,7 @@ func _overlay(_delta: float) -> void:
 	# the words: on each press, flickering, fading; shaken by the bar
 	if state != PAUSE and state != WARP_OUT: words.modulate.a = 0.0
 	else: words.modulate.a = move_toward(words.modulate.a, 0.0, _delta / 1.4)
-	words.add_theme_font_size_override("font_size", int(main.get_viewport().get_visible_rect().size.y * 0.085))
+	words.add_theme_font_size_override("font_size", int(main.view_size().y * 0.085))
 	if words.modulate.a > 0.0:
 		var j := 4.0 + 18.0 * bar
 		words.position = Vector2(randf_range(-j, j), randf_range(-j, j))

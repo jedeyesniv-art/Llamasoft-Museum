@@ -764,8 +764,9 @@ func pose() -> Array:
 	var t := tan(deg_to_rad(main.camera.fov) / 2.0)
 	var d := h / 2.0 / t / FILL
 	if full:   # (all of the picture, as big as the view takes it)
-		var vs: Vector2 = main.get_viewport().get_visible_rect().size
+		var vs: Vector2 = main.view_size()
 		d = maxf(h / 2.0 / t, c.screen_w / 2.0 / (t * vs.x / maxf(1.0, vs.y)))
+	if main.vr != null: d = maxf(d, main.vr.CLOSE)
 	return [c.screen.origin + n * d + Vector3(0, room8.lv, 0), atan2(n.x, n.z), -asin(clampf(n.y, -1.0, 1.0))]
 
 

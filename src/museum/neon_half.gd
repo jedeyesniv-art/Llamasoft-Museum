@@ -105,6 +105,7 @@ func _process(_delta: float) -> void:
 	cam.fov = eye.fov
 	cam.near = eye.near
 	cam.far = eye.far
+	if main.vr != null: main.vr.window(vp, cam, sheet.material_override, PART)
 
 
 func _scan() -> void:

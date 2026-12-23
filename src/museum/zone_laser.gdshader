@@ -19,7 +19,7 @@ void vertex() {
 	tint = INSTANCE_CUSTOM;
 	vec3 at = (MODEL_MATRIX * vec4(0.0, 0.0, VERTEX.z, 1.0)).xyz;
 	vec3 dir = normalize((MODEL_MATRIX * vec4(0.0, 0.0, 1.0, 0.0)).xyz);
-	vec3 eye = CAMERA_POSITION_WORLD - at;
+	vec3 eye = (INV_VIEW_MATRIX * vec4(EYE_OFFSET, 1.0)).xyz - at;   // (each eye its own in a headset)
 	vec3 side = normalize(cross(dir, eye));
 	float w = width * (1.0 + length(eye) * 0.02) * HALO;
 	wpos = at;

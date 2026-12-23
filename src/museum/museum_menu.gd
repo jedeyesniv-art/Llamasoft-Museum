@@ -33,9 +33,9 @@ const GI_NAMES := ["Off", "On", "High"]
 const AA_NAMES := ["Off", "MSAA 2x", "MSAA 4x", "TAA", "FXAA"]
 const UPSCALE_NAMES := ["Off", "FSR 1", "FSR 2"]
 const TITLES := {"main": "Paused", "warp": "Warp", "test": "Test areas", "options": "Options", "display": "Display",
-	"graphics": "Graphics", "controls": "Controls", "sound": "Sound", "interface": "Interface"}
+	"graphics": "Graphics", "controls": "Controls", "sound": "Sound", "interface": "Interface", "vr": "VR headset"}
 const PARENT := {"warp": "main", "test": "main", "options": "main", "display": "options", "graphics": "options",
-	"controls": "options", "sound": "options", "interface": "options"}
+	"controls": "options", "sound": "options", "interface": "options", "vr": "options"}
 
 
 # A graphics preset (0 low .. 3 ultra): what main.gd apply_graphics takes, less the 3D scale.
@@ -81,6 +81,12 @@ var play_wait := true               # (a played game's picture in the same frame
 # room4.gd never starts vlm.exe and the dome stands still. A way to measure it on the Deck in one walk (the
 # performance log marks the Zone's lines "VLM off").
 var zone_vlm := true
+# IN A HEADSET (vr.gd)
+const VR_TURNS := [30, 45, 0]
+const VR_PACES := ["Slow", "Normal", "Fast"]
+var vr_turn := 30                   # degrees a push; 0: smoothly
+var vr_edges := true
+var vr_pace := 1
 var auto_scale := true               # AUTOMATIC RESOLUTION (auto_res.gd); off on the Steam Deck unless asked for: tuned at a fixed 85%
 
 var held := {}
@@ -177,6 +183,10 @@ func _load() -> void:
 	zone_vlm = cfg.get_value("graphics", "zone_vlm", zone_vlm)
 	lighter = cfg.get_value("graphics", "lighter", on_deck(main.tries))
 	auto_scale = cfg.get_value("graphics", "auto_scale", not on_deck(main.tries))
+	vr_turn = cfg.get_value("vr", "turn", vr_turn)
+	if not vr_turn in VR_TURNS: vr_turn = 30
+	vr_edges = cfg.get_value("vr", "edges", vr_edges)
+	vr_pace = clampi(cfg.get_value("vr", "pace", vr_pace), 0, 2)
 
 
 func deck_held() -> bool:
@@ -203,6 +213,9 @@ func _save() -> void:
 	cfg.set_value("graphics", "zone_vlm", zone_vlm)
 	cfg.set_value("graphics", "lighter", lighter)
 	cfg.set_value("graphics", "auto_scale", auto_scale)
+	cfg.set_value("vr", "turn", vr_turn)
+	cfg.set_value("vr", "edges", vr_edges)
+	cfg.set_value("vr", "pace", vr_pace)
 	DirAccess.make_dir_recursive_absolute(cfg_path.get_base_dir())
 	cfg.save(cfg_path)
 
@@ -294,7 +307,8 @@ func _items() -> Array:
 			for s in STANDS: list.append(["stand", s[0], "", "A test area on its own; Esc there comes back."])
 			return list
 		"options":
-			return [
+			var vr_row := [["vr", "VR headset", "", "Turning, and the darkened edges while walking."]] if main.vr != null else []
+			return vr_row + [
 				["display", "Display", "", "The window, vertical sync, the frame limit."],
 				["graphics", "Graphics", "", "Lighting, shadows, anti-aliasing, upscaling."],
 				["controls", "Controls", "", "Looking up and down, the game picture's lag."],
@@ -330,6 +344,11 @@ func _items() -> Array:
 				["play_wait", "Game picture", "Least lag" if play_wait else "Smoothest", "Least lag: the museum waits for each picture of the game you play. Smoothest: it never waits, a frame behind - best on a Steam Deck."]]
 		"sound":
 			return [["master", "Master volume", "%d%%" % master, "The museum and every game in it."]]
+		"vr":
+			return [
+				["vr_turn", "Turning", "Smooth" if vr_turn == 0 else "%d degree steps" % vr_turn, "Steps are easier on the stomach."],
+				["vr_edges", "Darken the edges while walking", _on(vr_edges), "Helps if walking makes you feel unwell."],
+				["vr_pace", "Walking speed", VR_PACES[vr_pace], "Slower is more comfortable."]]
 		"interface":
 			return [
 				["text", "Text size", "%d%%" % text_pct, "Prompts, panels and this menu."],
@@ -428,6 +447,9 @@ func _change(id: String, by: int) -> void:
 		"lighter": lighter = not lighter
 		"auto_scale": auto_scale = not auto_scale
 		"stats": stats_on = not stats_on
+		"vr_turn": vr_turn = VR_TURNS[posmod(VR_TURNS.find(vr_turn) + by, VR_TURNS.size())]
+		"vr_edges": vr_edges = not vr_edges
+		"vr_pace": vr_pace = posmod(vr_pace + by, VR_PACES.size())
 	_save()
 	apply()
 
@@ -451,7 +473,7 @@ func _do(i: int) -> void:
 		"stand":
 			close()
 			main.go_stand(STANDS[i][1])
-		"test", "options", "display", "graphics", "controls", "sound", "interface": _go(id)
+		"test", "options", "display", "graphics", "controls", "sound", "interface", "vr": _go(id)
 		"show_controls":
 			close()
 			main.controls_card.open()

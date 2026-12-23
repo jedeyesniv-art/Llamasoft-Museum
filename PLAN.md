@@ -10,6 +10,13 @@ programs on their saves, each linked as an exhibit. Everything below is committe
 a possible visual overhaul - most rooms are still block-outs). The write-ups: docs/museum/MUSEUM.md, BY PLACE (its
 section numbers below): each place's Now, then its history.
 
+### THE MUSEUM IN VR (2026-12-23, committed; MUSEUM.md section 16 THE MUSEUM IN VR)
+Owner: "implement it as best we can, and let users tell us of any issues" (no headset here). Every room, seat, handheld and
+VR game in a PC headset (OpenXR), with its controllers or a pad: the launcher's Back > "Walk the museum in VR
+(experimental)", or museum_vr.bat. Seen only as two simulated views: NEVER RUN IN A HEADSET. Ask a tester for
+userdata\logs\museum.log (its "vr:" lines). Open: Polybius stays on its cabinet; the way in is left out; the VR games'
+pictures are one eye's.
+
 ### THE STRANGER'S PASS (2026-12-22, committed e0094c2; the play folder has it)
 After a review of the whole museum as a newcomer meets it (MUSEUM.md section 16 THE STRANGER'S PASS). Done, seen in
 scripted pictures only (logs\cards), FOR THE OWNER TO WALK: look the usual way on a fresh install; L3 = "Close" (a game)

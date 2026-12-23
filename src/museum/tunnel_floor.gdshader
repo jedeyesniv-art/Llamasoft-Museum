@@ -28,7 +28,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 v = normalize(wp - CAMERA_POSITION_WORLD);
+	vec3 v = normalize(wp - (INV_VIEW_MATRIX * vec4(EYE_OFFSET, 1.0)).xyz);
 	vec3 r = reflect(v, vec3(0.0, 1.0, 0.0));
 	vec3 ac = normalize(vec3(across.x, 0.0, across.z));
 	vec3 al = vec3(ac.z, 0.0, -ac.x);

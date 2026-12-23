@@ -69,7 +69,7 @@ void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 void fragment() {
-	vec3 o = CAMERA_POSITION_WORLD;
+	vec3 o = (INV_VIEW_MATRIX * vec4(EYE_OFFSET, 1.0)).xyz;   // (each eye its own in a headset: vr.gd)
 	vec3 d = normalize(world - o);
 	vec2 oc = o.xz - axis.xz;
 	float a = max(dot(d.xz, d.xz), 1e-5);
@@ -258,6 +258,27 @@ func reproject(axis: Vector3, tower_r: float, vol_r: float) -> void:
 		m.set_shader_parameter("drawn", Transform3D())
 
 
+# IN A HEADSET (vr.gd): no place on the screen to show a picture by - it is put back by direction alone, where the head
+# was that it was drawn for (the stars' way: far off, the same for both eyes). Before the first update.
+func by_direction() -> void:
+	repro = true
+	direction_look(mat, "blend_add")
+
+
+static func direction_look(m: ShaderMaterial, blend: String) -> void:
+	var sh := Shader.new()
+	sh.code = (REPRO % blend).replace("unshaded, cull_disabled,", "unshaded, cull_disabled, depth_test_disabled,")
+	m.shader = sh
+	m.render_priority = 10
+	m.set_shader_parameter("vol_r", 0.0)
+	m.set_shader_parameter("sky", 1.0)
+	m.set_shader_parameter("drawn", Transform3D())
+
+
+const VR_FOV := 110.0               # the picture's width and height for a headset, degrees
+const VR_SIZE := 1600
+
+
 const SteamGames := preload("res://steam_games.gd")
 var steam_dir := ""                 # the game's Steam folder (steam_games.gd; TxK's demo: our own files)
 
@@ -312,7 +333,7 @@ func _keep_logs() -> void:
 func _start() -> void:
 	if note != "": return
 	var cam: Camera3D = main.camera
-	var size: Vector2 = main.get_viewport().get_visible_rect().size
+	var size: Vector2 = main.view_size()
 	# (no wider than the museum's window, 1920 at most: on the Steam Deck 1280 - its 1920 x 1200 eyes made TxK draw and
 	# read back 2.25 times the pixels its screen shows, 13 pictures a second, owner 2026-12-21 "play is very slow")
 	var w := clampi(int(size.x), 960, 1920)
@@ -322,6 +343,9 @@ func _start() -> void:
 	var eye := Vector2i(w, int(round(w * size.y / maxf(1.0, size.x) / 2.0)) * 2)
 	var fov := cam.fov if fov_override <= 0.0 else fov_override
 	if repro: fov = minf(cam.fov * OVERSCAN, 120.0)
+	if main.vr != null and fov_override <= 0.0:   # (a headset sees as much up and down as to the sides)
+		eye = Vector2i(VR_SIZE, VR_SIZE)
+		fov = VR_FOV
 	eye_tans.y = tan(deg_to_rad(fov) / 2.0)
 	eye_tans.x = eye_tans.y * float(eye.x) / float(eye.y)
 	DirAccess.make_dir_recursive_absolute(exhibit.userdata)
@@ -332,7 +356,7 @@ func _start() -> void:
 		if FileAccess.get_md5(helper) != FileAccess.get_md5(_dir().path_join("xinput1_3.dll")):
 			DirAccess.copy_absolute(helper, _dir().path_join("xinput1_3.dll"))
 		launch_env["TXKPC_EXHIBIT"] = str(exhibit.port)
-		launch_env["TXKPC_VIEW"] = "%d,%d,%.3f" % [eye.x, eye.y, cam.fov]
+		launch_env["TXKPC_VIEW"] = "%d,%d,%.3f" % [eye.x, eye.y, fov]
 		launch_env["TXK_CAPTURE_EYE_SIZE"] = "%dx%d" % [eye.x, eye.y]
 	else:
 		# (our newest stand-in beside the game in its Steam folder, its runtime and Steam id in its environment)
@@ -493,7 +517,7 @@ func update(delta: float, want: bool, pad: Array) -> void:
 	exhibit.send_tick(buttons & ~(1 << 7), axes, played or pressing, main.museum_hz)
 	# the head: the visitor's eye in the game's space
 	var cam: Camera3D = main.camera
-	var head: Transform3D = game_space.affine_inverse() * cam.global_transform if head_override == null else head_override
+	var head: Transform3D = game_space.affine_inverse() * main.look_cam().global_transform if head_override == null else head_override
 	if not probes.is_empty() and pics_at >= 0.0 and now - pics_at > PROBE_FROM:
 		var k := int((now - pics_at - PROBE_FROM) / PROBE_HOLD)
 		if k < probes.size():
@@ -538,6 +562,7 @@ func update(delta: float, want: bool, pad: Array) -> void:
 			if sent.is_finite() and absf(sent.basis.determinant() - 1.0) < 0.1: was = sent   # (a true head, or its inverse is no number)
 		var to_head := (game_space * was).affine_inverse()
 		for m in [mat, sky_mat]:
+			if m == null: continue
 			m.set_shader_parameter("eye", exhibit.picture)
 			m.set_shader_parameter("drawn", to_head)
 			m.set_shader_parameter("tans", eye_tans)
