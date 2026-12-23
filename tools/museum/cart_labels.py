@@ -8,6 +8,7 @@ carts look like this, with a Space Horse cover too"):
   Museum\\art\\carts\\t2500.png   Space Horse's - there never was one: the Tempest Collection's cover
                                 (art\\tempest\\panels\\t2500.png, t2500_logo.png) in the same label's layout, the
                                 JAGUAR 64-BIT mark from the photo
+  Museum\\art\\carts\\t2k.png     Tempest 2000's, in the console's slot (2026-12-23): its box cover's art in that layout
 Museum\\ is not in git and never shipped as it is.
 """
 import os, sys
@@ -78,6 +79,24 @@ def main():
     d.text((SIZE[0] - 118, 392), "TC2500", font=font("arialbd.ttf", 22), fill=(245, 245, 245))
     d.text((SIZE[0] - 118, 418), "2026-12", font=font("arialbd.ttf", 16), fill=(245, 245, 245))
     art.save(os.path.join(out, "t2500.png"))
+
+    # Tempest 2000's: the cover's demon and web, its title across the top
+    cover = Image.open(os.path.join(REPO, "art", "panels", "t2k.png")).convert("RGB")
+    w, h = cover.size
+    top = int(h * 0.46)
+    art = cover.crop((0, top, w, top + int(w * SIZE[1] / SIZE[0]))).resize(SIZE, Image.LANCZOS)
+    title = cover.crop((int(w * 0.02), int(h * 0.02), int(w * 0.98), int(h * 0.18)))
+    tw = int(SIZE[0] * 0.86)
+    title = title.resize((tw, int(title.size[1] * tw / title.size[0])), Image.LANCZOS)
+    shade = Image.new("L", SIZE, 0)
+    ImageDraw.Draw(shade).rectangle((0, 0, SIZE[0], title.size[1] - 30), fill=255)
+    art = Image.composite(Image.new("RGB", SIZE, (8, 8, 14)), art, shade.filter(ImageFilter.GaussianBlur(22)))
+    band = Image.new("RGB", SIZE, (0, 0, 0))
+    band.paste(title, ((SIZE[0] - tw) // 2, 2))
+    r, g, b = band.split()
+    art = Image.composite(band, art, ImageChops.lighter(r, g).point(lambda v: 0 if v < 60 else min(255, (v - 60) * 5)))
+    art.paste(mk, (14, SIZE[1] - mk.size[1] - 34), key)
+    art.save(os.path.join(out, "t2k.png"))
     print("made", out)
 
 

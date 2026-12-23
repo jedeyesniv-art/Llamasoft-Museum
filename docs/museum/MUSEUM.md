@@ -1311,6 +1311,12 @@ floor plan only:
   - THE STAIRWELLS: inside, a dark rail with a line of light on each wall, a shadowed lamp per stretch (warm at the
     house, violet at the top; purple to the tunnel's green going down - room5.gd), a nosing on every step; on the
     plain a kerb over the walls' tops, posts and a rail of light round three sides, a threshold at the open end.
+  - THE JAGUAR (owner 2026-12-23: "do you think you could model one from reference?"): Museum\models\jaguar.glb, ours
+    (tools/museum/jaguar.py, Blender; 23,000 faces). Measured, not eyeballed: the cameras of four of Evan Amos's
+    public-domain photos solved together from points seen in several (quarantine\jaguar_ref), scaled to 9 1/2 inches
+    across - its height then came out at the published 2 1/2. jaguar_print.py lifts JAGUAR, the Atari mark and the line
+    under it off the same photo, flat. As the TV, 1.096 times life size; Tempest 2000's cartridge in its slot (its
+    label: cart_labels.py, made of the box cover) when the game is here. No controller or leads yet.
   - THE TELEVISION: Museum\models\crt_tv.glb - our own model since 2026-12-22 (tools/museum/crt_tv.py, Blender: a 1990s
     black 4:3 set, no maker's name; 0.3 MB, no textures; the one before it, Sketchfab Standard, could not ship), the
     picture on its own glass (crt_screen.gdshader); a black cloth over the table (zone_tv_cloth.glb: the command
@@ -1891,7 +1897,7 @@ loading went with it to its station - station.gd; the sofa, shelves, discs and t
     the hands; Goat Up's load on the longer bridge not timed (--x=goat,goatwalk).
 - REBUILT 2026-12-18 as the first of the back half's two sections (2002 - 2014). Islands in the black, Neon all
   round, railed catwalks between: THE LANDING at the tunnel's mouth (the handhelds' table straight ahead - section
-  14 - the "Between the consoles" boards and the NUON player along its north edge), a 14 m catwalk south to THE
+  14 - the "Between the consoles" boards and the NUON player along its north edge: both gone, the player on 2026-12-23), a 14 m catwalk south to THE
   LIVING ROOM (section 10), a 7 m catwalk east from it to THE FAR SHORE (section 11).
 - WHAT IS DRAWN: east of the tunnel's door the visitor's camera draws render layer 11 alone; everything of rooms
   6 / 7 / 8 (but the holodeck) is on VIS = layers 10 | 11. A LIGHT HAS LAYERS TOO: one not on layer 11 does not

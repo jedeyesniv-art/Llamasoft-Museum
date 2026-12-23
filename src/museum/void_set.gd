@@ -174,7 +174,6 @@ func landing() -> void:
 		var mi := _block(self, from + dir * len / 2.0 + Vector3(0, 0.002, 0), Vector3(0.012, 0.004, len), line, atan2(dir.x, dir.z))
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_column(i)
-	_nuon(cx, ez, h)
 	room._on_layers(self)
 
 
@@ -267,21 +266,6 @@ func _column(i: int) -> void:
 	var at := foot + right * side * 1.18 + face * 0.1
 	_panel(at, yaw - side * 0.32, PANELS[i])
 	room.solid.append(Rect2(at.x - 0.25, at.z - 0.25, 0.5, 0.5))
-
-
-# The NUON player on its plinth, at the landing's north edge. (The boards beside it, BETWEEN THE CONSOLES, went on
-# 2026-12-22: the landing has its room board - boards.gd.)
-func _nuon(cx: float, ez: float, h: float) -> void:
-	# the NUON player: a DVD player on a plinth, under a small light of its own
-	var at := Vector3(cx - 5.2, 0, ez - h + 1.0)
-	_box(self, at + Vector3(-0.3, 0, -0.3), at + Vector3(0.3, 1.0, 0.3), Look.paint(Color(0.07, 0.07, 0.085), 0.3, 0.6))
-	_box(self, at + Vector3(-0.22, 1.0, -0.15), at + Vector3(0.22, 1.07, 0.15), Look.paint(Color(0.03, 0.03, 0.035), 0.3, 0.4))
-	_box(self, at + Vector3(0.05, 1.03, 0.15), at + Vector3(0.17, 1.05, 0.152), Look.glow(Color(0.2, 0.6, 1.0), 2.0))
-	var l: Label3D = room._label("NUON DVD PLAYER   2000", at + Vector3(0, 0.9, 0.305), 0.0, 20)
-	l.font = Ui.weight(550)
-	l.modulate = Ui.DIM
-	Look.spot(self, at + Vector3(0, 2.6, 0.9), at + Vector3(0, 1.0, 0), Color(1.0, 0.95, 0.9), 2.0, 4.0, 30.0, LAYER | VIS, false).layers = VIS
-	room.solid.append(Rect2(at.x - 0.3, at.z - 0.3, 0.6, 0.6))
 
 
 # A HANDHELD'S PLACARD (owner 2026-12-22: "Let's give the handhelds our Museum colourway"; dark glass before that): the

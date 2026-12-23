@@ -4,7 +4,7 @@
 # catwalks (no falling):
 #   THE LANDING        the handhelds, each hanging in a column of light (void_set.gd; a table till 2026-12-19) - the Pocket PC (Deflex, Hover Bovver 2, Gridrunner++: pocketpc.gd), the
 #                      iPad (the Minotaur Project's nine: ipad_carry.gd), the Vita (TxK: vita.gd) - each picked up
-#                      there and carried from then on; "Between the consoles" boards and the NUON player beside it.
+#                      there and carried from then on.
 #   THE LIVING ROOM    south down a catwalk: Space Giraffe's room without its walls - the Xbox 360 under a 16:9 TV, the
 #                      armchair, a cushion nearer the screen - Neon its wallpaper, as it was the 360's.
 #   THE TOWER          east from the living room down a second catwalk: its door (room7.gd).
@@ -586,8 +586,7 @@ func _catwalk(a: Vector3, b: Vector3, lift := 0.0) -> void:
 	if along_x: hold.rotation.y = PI / 2.0   # (its +z along +x)
 
 
-# THE LANDING: an island at the tunnel's mouth - the handhelds' table straight ahead under a lamp of its own, the
-# boards and the NUON player along its north edge.
+# THE LANDING: an island at the tunnel's mouth - the handhelds' table straight ahead under a lamp of its own.
 func _build_landing() -> void:
 	var h: float = room5.ISLAND / 2.0
 	_island(Vector3(cx - h, 0, ez - h), Vector3(cx + h, 0, ez + h))

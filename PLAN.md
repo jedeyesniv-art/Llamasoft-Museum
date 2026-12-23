@@ -312,7 +312,7 @@ OWNER 2026-12-18 on stage 0: "that looks excellent indeed, we will keep that" - 
 Colourspace's disk label; panel years that are guesses (the Atari / Matrix wall versions, the demos); the two
 Psychedelia smoke pictures to bless; C64\psychedelia-c64.prg into res/gamefiles.tsv; the VIC-20 / C64 models to
 place; the Panopticon's faces show Batalyx's bottom rows, and leaving it loses the game; T2K's title too fast in our
-emulator, the logo film's seam, the T2K tunes by ear (rmodtracker vs the Jaguar), its CRT / Jaguar models; Gridrunner
+emulator, the logo film's seam, the T2K tunes by ear (rmodtracker vs the Jaguar); Gridrunner
 C64 native's ~7 ms title frames (the same in retro8 alone).
 
 ### Not yet
@@ -395,8 +395,7 @@ overhaul" has them in full):
 - Minotaur: high scores + achievements in the launcher (to check: listed as to do 2026-12-11).
 - The game files folder: files inside zips. Lightsynth: Colourspace ST's blank starting presets.
 - Hellgate C64's zip: "Hellgate_T" not checked (we use "Hellgate"). Catalogue dates still in doubt (NOTES.md "The
-  catalogue"). Mama Llama's and Metagalactic Llamas' cover scans are small. Moose Life's mosaic icon (a cover crop
-  until it is installed here).
+  catalogue"). Mama Llama's and Metagalactic Llamas' cover scans are small.
 - The shared kit, when worth it: D2K's menu (an older copy of src/menu) onto the shared one; llamatron's crt has
   per-game looks the shared crt lacks.
 - A clean machine's Neon build: tools/lightsynth/get_neon_sdk.sh (fetches + builds ReXGlue: never run - ask first).

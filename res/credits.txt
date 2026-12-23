@@ -115,6 +115,8 @@ Each machine here runs either the game's own code on our own small machine (the 
 - Inter, the typeface, by Rasmus Andersson and its contributors (SIL Open Font License 1.1).
 - Valve's OpenVR header (BSD 3-clause): the museum as the headset of a VR game.
 - The Tempest Zone's television, its tablecloth and the dust sheets in the arcade: our own models.
+- The Tempest Zone's Atari Jaguar: our own model, measured off Evan Amos's photographs of the console (Wikimedia
+  Commons, public domain); the printing on its case is lifted from one of them.
 - The museum's Atari 1040 STe: our low-poly model, shaped and coloured from comPVter's 3D scan "Atari 1040 STe"
   (sketchfab.com/comPVter), Creative Commons Attribution 4.0.
 - The museum's other machines, 3D models from Sketchfab under Creative Commons Attribution 4.0, set down and scaled

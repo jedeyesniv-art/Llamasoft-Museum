@@ -711,10 +711,16 @@ func _build_tv() -> void:
 	crt_mat.set_shader_parameter("picture", t2k.picture)
 	crt_mat.set_shader_parameter("u0", 0.0)   # (t2k.exe sends the CRT only the Original's 4:3 middle - _crt_crop)
 	crt_mat.set_shader_parameter("u1", 1.0)
-	var jag := _model("jaguar", Vector3(tx - 0.05, table_top, ez + 0.47), -PI / 2.0)
+	var jag := _model("jaguar", Vector3(tx - 0.05, table_top, ez + 0.455), -PI / 2.0)
 	if jag == null:
 		_slab(Vector3(tx - 0.16, table_top, ez + 0.37), Vector3(tx + 0.07, table_top + 0.065, ez + 0.58), black)
 		_slab(Vector3(tx - 0.03, table_top + 0.065, ez + 0.43), Vector3(tx + 0.03, table_top + 0.07, ez + 0.52), _mat(Color(0.4, 0.05, 0.05), 0.4))
+	else: jag.scale = Vector3.ONE * TV_SCALE   # (as the set beside it)
+	if jag != null and not t2k.absent:   # (tools/museum/jaguar.py: ours, from photos of a real one; the game it plays is in its slot)
+		var cart := _cart("t2k", Color(0.75, 0.1, 0.05))
+		cart.scale = Vector3.ONE * 0.92
+		cart.position = Vector3(0, 0.0235, -0.085)
+		jag.add_child(cart)
 	Look.omni(self, Vector3(tv_at.x - 0.5, tv_at.y, ez), Color(0.4, 0.5, 1.0), 0.25, 3.0, LAYER).light_specular = 0.0   # (the glass's glow on the cloth and the floor; no bright dot of it in the glass)
 	_spot(Vector3(tx - 2.2, TOP + 4.2, ez + 0.3), Vector3(tx - 0.2, table_top, ez + 0.15), 0.9)
 	# the round table beside it (the visitor's left as they face the TV), the two other cartridges on it
