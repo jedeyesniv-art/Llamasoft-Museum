@@ -1,0 +1,4 @@
+# What is new, a version at a time (newest first): shown by the launcher when it offers an update, at most five short lines.
+# tools/release_manifest.py puts a version's lines into its release. The version itself: CMakeLists.txt, project(... VERSION).
+= 1.0.0
+The first public release

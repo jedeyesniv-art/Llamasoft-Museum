@@ -10,4 +10,7 @@ inline constexpr const char* kExe = "LlamasoftMuseum.exe";   // the launcher in 
 // A play folder's top (owner 2026-12-22): the launcher, Game Files\, README.txt - and everything else (every program,
 // the library, the saves, the museum) in this one folder.
 inline constexpr const char* kInside = "Collection";
+// The releases page the launcher looks for a newer version on (src/update; tools/release_manifest.py):
+// "https://github.com/<account>/<repository>/releases". "": it never looks (until the project is published).
+inline constexpr const char* kReleases = "";
 }  // namespace collection

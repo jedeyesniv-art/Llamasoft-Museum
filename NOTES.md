@@ -2566,3 +2566,22 @@ everything comes from")
 - A copy from outside Steam: the key in our own prefix (PrepareOwn), not WINEDLLOVERRIDES - set in us it never reached it.
 - Tests: launcher/proton in the smoke run (tests/wine_prefix_test.cpp: a made-up Deck). The README had T4K's option wrong
   (no Win7-8 swap) and left out Akka Arrh and I, Robot.
+
+## THE UPDATER (2026-12-23: src/update, tools/release_manifest.py, tools/update_check.py)
+- A GitHub release = per edition its one zip, files-<edition>-<version>.tsv (every file: size, SHA-256, where its data
+  lies in the zip) and latest-<edition>.tsv (the version, the notes from res/changes.txt, the list's SHA-256); tag
+  v<version>. package_collection.ps1 -Release makes them (dist\, dist\v<version>\). The launcher asks for
+  releases/latest/download/latest-<edition>.tsv and fetches the changed files alone, by Range out of the zip (GitHub
+  does that: tried on a public release, 2026-12-23). The pretend 1.0.0 -> 1.0.1: 5.4 of 1619 MB, 4 s to the new launcher.
+- Only a release has Collection\installed.tsv: a build or a private play folder never looks. Settings:
+  look_for_updates. Off entirely while src/collection.h kReleases is "".
+- Touched: only files of the two lists, never userdata\ or Game Files\ (update::Allowed); a file of the player's own
+  where a new one goes is kept as <name>.yours; one gone from the new version goes only if it is as it was installed.
+- THE INSTALL can be undone at every step: new files wait in Collection\update\ (flat names), checked; journal.tsv is
+  written first; a file is replaced by a hard link to the old and one rename over it (a running program too), so
+  LlamasoftMuseum.exe is never missing - two renames left a moment without it. The old files stay until the new
+  launcher has drawn 60 pictures (update::Started). Else the old one, still running unseen, puts them back (Watch),
+  or the next start does (Recover). userdata\logs\update.log says what happened.
+- update_check.py (smoke: launcher/update, 30 s): a pretend GitHub with redirects - the line cut, damaged, no pieces of
+  files, offline, a changed list, a file in use, a version that crashes, the power gone at each of the 19 steps.
+  By hand: llamasoft.exe --releases=ADDRESS in a folder with installed.tsv (--script words: update, menu).

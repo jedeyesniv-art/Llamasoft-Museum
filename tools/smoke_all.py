@@ -81,7 +81,8 @@ CHANGED_FILES = [
     ('src/stick.', {'retro8'}), ('src/libretro.h', {'retro8'}), ('third_party/chips/', {'retro8'}),
     ('src/launcher', {'llamasoft'}), ('src/catalogue.', {'llamasoft'}), ('src/gamefiles.', {'llamasoft'}),
     ('src/steam_shortcut.', {'llamasoft'}), ('src/wine_prefix.', {'llamasoft', 'wine_prefix_test'}),
-    ('tests/wine_prefix_test', {'wine_prefix_test'}), ('src/minotaur/', {'llamasoft'}), ('res/credits.txt', {'llamasoft'}),
+    ('tests/wine_prefix_test', {'wine_prefix_test'}), ('src/update/', {'llamasoft', 'update_test'}),
+    ('tests/update_test', {'update_test'}), ('tools/update_check', {'update_test'}), ('tools/release_manifest', {'update_test'}), ('src/minotaur/', {'llamasoft'}), ('res/credits.txt', {'llamasoft'}),
     ('res/gamefiles.tsv', {'llamasoft'}), ('res/collection.rc', {'llamasoft'}), ('art/', {'llamasoft'}),
     ('src/menu.', KIT), ('src/pixfont.', KIT), ('src/controls.', KIT), ('src/pads', KIT), ('src/padnames.', KIT),
     ('src/settings.', KIT), ('src/runlog.', KIT), ('src/crt', KIT), ('src/volume.', KIT), ('src/radial.', KIT),
@@ -330,6 +331,8 @@ def make_checks(versions):
                        min_lit=0.02, exact=False, window=True))
     # The Deck: Proton told to load our helpers (src/wine_prefix.*), on a made-up Steam folder
     c.append(Check('launcher/proton', None, [os.path.join(B, 'wine_prefix_test.exe'), OUT], [], expect=('0 wrong',)))
+    c.append(Check('launcher/update', None, [sys.executable, '-I', os.path.join(ROOT, 'tools', 'update_check.py'),
+                                             os.path.join(OUT, 'update')], [], expect=('0 wrong',)))
     # The museum: every place its warps go to, on an empty save (its window off the screen)
     walk = os.path.join(OUT, 'ud', 'museum')
     c.append(Check('museum/walk', None, [os.path.join(ROOT, 'third_party', 'godot', 'Godot_v4.8-stable_win64_console.exe'),

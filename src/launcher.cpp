@@ -29,7 +29,7 @@
 // LAUNCHER_MUSEUM_ARGS, e.g. -- --quit-after=600).
 // --script=<frame>:<what>,... (with --shot; the shot waits 30 frames past the last): up / down / left / right / a /
 // x / lb / rb / v / d / back as key presses, wheel+ / wheel-, game<N> / shelf<N> / hint<N> / doc<N> a tap on that game,
-// shelf, hint (lview::HintAct) or document;
+// shelf, hint (lview::HintAct) or document; update = the update's question, menu = the menu;
 // the shot's run then prints "state: sel N id ... shelf ... view ..." on stderr.
 // --disc-test=<answers> (Tempest 3000's disc offer): starts the selected game; each question is answered after 30
 // frames by the next letter (y = A, n = B, c = B two seconds into the compression), a shot of each saved first
@@ -72,6 +72,7 @@
 #include "gamefiles.h"
 #include "games_text.h"
 #include "museum_start.h"
+#include "update/update.h"
 #include "menu.h"
 #include "pads.h"
 #include "minotaur/minotaur.h"
@@ -405,7 +406,8 @@ enum LauncherAction : int { kPickOwn = menu::kGameAction + 10, kSteamAgain = men
                             kAddToSteam = menu::kGameAction + 50, kCompressT3k = menu::kGameAction + 70,
                             kSortGameFiles = menu::kGameAction + 71, kPickGameFiles = menu::kGameAction + 72,
                             kDefaultGameFiles = menu::kGameAction + 73, kCredits = menu::kGameAction + 74,
-                            kMuseum = menu::kGameAction + 75, kMuseumVr = menu::kGameAction + 76 };
+                            kMuseum = menu::kGameAction + 75, kMuseumVr = menu::kGameAction + 76,
+                            kUpdate = menu::kGameAction + 77, kLookForUpdate = menu::kGameAction + 78 };
 
 // The folders a helper goes into: the game's program folder - Tempest 4000's two (Steam's install has Win10 and
 // Win7-8, each with Tempest4000.exe; a copy from elsewhere is laid out the same way when its program's folder is one
@@ -1357,6 +1359,8 @@ bool SDLCALL MessageHook(void*, MSG* msg) {
 
 int main(int argc, char** argv) {
   std::string shot, autostart, disc_test, disc_shots, list_tiles, script, userdata_arg;
+  std::string releases = collection::kReleases;   // (--releases=ADDRESS: the tests' own)
+  bool undone = false;   // (an update that did not start: src/update)
   bool sort_test = false;
   int credits_test = -1;
   bool disc_testing = false;
@@ -1382,6 +1386,8 @@ int main(int argc, char** argv) {
     else if (a.rfind("--version=", 0) == 0) g_version_test = std::atoi(a.c_str() + 10);
     else if (a.rfind("--game-menu-at=", 0) == 0) game_menu_at = std::atof(a.c_str() + 15);
     else if (a == "--steam-button") steam_button_arg = true;
+    else if (a == "--update-undone") undone = true;
+    else if (a.rfind("--releases=", 0) == 0) releases = a.substr(11);
     else if (a.rfind("--set=", 0) == 0) sets.push_back(a.substr(6));   // key=value, in memory only (tests)
     else if (a.rfind("--list-tiles=", 0) == 0) list_tiles = a.substr(13);
     else if (a == "--sort-game-files") sort_test = true;
@@ -1392,6 +1398,16 @@ int main(int argc, char** argv) {
       return catalogue::Check().empty() ? 0 : 2;
     }
   }
+  // The updater before anything else (src/update): an update cut short, or one that never came up, is put back now.
+  const fs::path top = fs::path(SDL_GetBasePath()).parent_path();
+  std::wstring again;   // (what the launcher is started again with: the tests' own)
+  if (!userdata_arg.empty()) again += L" --userdata=\"" + fs::path(userdata_arg).wstring() + L"\"";
+  if (releases != collection::kReleases) again += L" --releases=" + std::wstring(releases.begin(), releases.end());
+  if (update::Recover(top) == update::At::GoneBack) {
+    lwin::RunDetached(top / collection::kExe, L"--update-undone" + again);
+    return 0;
+  }
+  bool update_now = false;
   SetProcessDPIAware();
   // The pad in the background too: Back over a game with our menu hosted here (Gridrunner iOS); the Deck's Steam
   // games. (The launcher's own controls still need the focus on Windows: pad_ours.)
@@ -2136,12 +2152,61 @@ int main(int argc, char** argv) {
     go(i, LastChoice(g));
   };
 
+  // ---- the updates (src/update): a note when there is a newer version, its question, the download ----
+  update::Updater updater;
+  using Up = update::Updater::State;
+  const bool can_update = !releases.empty() && !update::Installed(top).empty();
+  Up up_was = Up::Idle;
+  bool up_ask = false, up_by_hand = false, up_menu_old = false;
+  uint64_t up_note_until = 0;
+  if (undone) message = "THE NEW VERSION DID NOT START: THE ONE BEFORE IS BACK";
+  else if (can_update && settings::Str("look_for_updates", "1") != "0") updater.Check(top, releases);
+  auto up_offered = [&] { const Up s = updater.state(); return s == Up::Offer || s == Up::Elsewhere || s == Up::Failed; };
+  auto up_prompt = [&](std::string* title, std::vector<std::string>* lines, std::string* buttons, float* progress) {
+    char m[96];
+    *title = "Version " + updater.version() + " is out";
+    switch (updater.state()) {
+      case Up::Elsewhere:
+        *lines = {"This one has to be downloaded by hand.", "Your saves and settings carry over: README.txt says how."};
+        *buttons = "A  OPEN ITS PAGE          B  NOT NOW";
+        break;
+      case Up::Getting: case Up::Ready:
+        *title = "Getting version " + updater.version();
+        std::snprintf(m, sizeof(m), "%.0f of %.0f MB", updater.got() / 1e6, std::max(1.0, updater.size() / 1e6));
+        *lines = {m, "The launcher starts again when it is done."};
+        *progress = updater.size() ? float(double(updater.got()) / double(updater.size())) : 0.f;
+        *buttons = "B  STOP";
+        break;
+      case Up::Failed:
+        *title = "The update did not work";
+        lines->push_back(updater.error());
+        if (std::string& e = lines->back(); !e.empty() && e[0] >= 'a' && e[0] <= 'z') e[0] = char(e[0] - 32);
+        lines->push_back("Nothing has changed. What was downloaded is kept for the next try.");
+        *buttons = "A  TRY AGAIN          B  NOT NOW";
+        break;
+      default:
+        for (const std::string& n : updater.notes()) if (lines->size() < 5) lines->push_back(n);
+        std::snprintf(m, sizeof(m), "%.0f MB to download. Your saves and settings stay as they are.", std::max(1.0, updater.size() / 1e6));
+        lines->push_back(m);
+        *buttons = "A  UPDATE NOW          B  NOT NOW";
+    }
+  };
+  auto up_answer = [&](bool yes) {
+    const Up s = updater.state();
+    if (s == Up::Getting) { if (!yes) updater.Cancel(), up_ask = false; return; }
+    if (s == Up::Ready) return;
+    if (!yes) { up_ask = false; return; }
+    if (s == Up::Elsewhere) { SDL_OpenURL((releases + "/latest").c_str()); up_ask = false; return; }
+    updater.Fetch();
+  };
+
   // ---- the settings menu (Back / Esc) ----
   auto install_launcher_menu = [&] {
     menu::SetAccent(90 / 255.f, 1.f, 120 / 255.f);
     menu::SetPausedNote(false);
     menu::Page p;
     p.Button("Resume", menu::kClose, true);
+    if (up_offered()) p.Button("Update to version " + updater.version(), kUpdate, true);
     p.Button("Walk the museum", kMuseum, true)->when = [&] { return !museum_start::Find(base).exe.empty(); };
     p.Button("Walk the museum in VR (experimental)", kMuseumVr, true)->when = [&] { return !museum_start::Find(base).exe.empty(); };
     p.Header("SOUND");
@@ -2161,6 +2226,10 @@ int main(int argc, char** argv) {
     p.Button("Compress the Tempest 3000 disc", kCompressT3k, true)->when = [&] { return disc_offer.CanCompress(base); };
     p.Choice("Background motion", "motion", {"full", "reduced", "still"}, {"Full", "Reduced", "Still"});
     p.Choice("Hide games that can't start here", "hide_missing", {"0", "1"}, {"Off", "On"});
+    if (can_update) {
+      p.Choice("Look for updates at the start", "look_for_updates", {"1", "0"}, {"On", "Off"});
+      p.Button("Look for updates now (this is version " + update::Installed(top) + ")", kLookForUpdate);
+    }
     p.Header("GAME FILES");   // (the one folder: src/gamefiles.h)
     p.Button("Look through the game files folder now", kSortGameFiles, true);
     p.Button("Choose the game files folder", kPickGameFiles, true);
@@ -2663,6 +2732,14 @@ int main(int argc, char** argv) {
           {"up", SDL_SCANCODE_UP}, {"down", SDL_SCANCODE_DOWN}, {"left", SDL_SCANCODE_LEFT}, {"right", SDL_SCANCODE_RIGHT},
           {"a", SDL_SCANCODE_RETURN}, {"x", SDL_SCANCODE_X}, {"lb", SDL_SCANCODE_PAGEUP}, {"rb", SDL_SCANCODE_PAGEDOWN},
           {"v", SDL_SCANCODE_V}, {"d", SDL_SCANCODE_D}, {"back", SDL_SCANCODE_BACKSPACE}};
+      if (what == "update") {   // (the update's question, as its menu row opens it)
+        up_ask = up_offered();
+        continue;
+      }
+      if (what == "menu") {
+        menu::Open();
+        continue;
+      }
       if (what == "wheel+" || what == "wheel-") {
         SDL_Event ev{};
         ev.type = SDL_EVENT_MOUSE_WHEEL;
@@ -2768,7 +2845,9 @@ int main(int argc, char** argv) {
         if (ls_drop.Start(base, fs::path(std::u8string(reinterpret_cast<const char8_t*>(e.drop.data))))) message = "TAKING IT IN...";
         else message = "DROP VLM-2'S nuon.zip OR NEON'S dash.xex HERE";
       } else if (e.type == SDL_EVENT_GAMEPAD_ADDED) SDL_OpenGamepad(e.gdevice.which);
-      else if (disc_offer.Up() && !menu::IsOpen()) {   // Tempest 3000's disc question: A yes, B no / cancel
+      else if (up_ask && !menu::IsOpen()) {   // the update's question: A yes, B no / stop
+        if (ok || cancel) up_answer(ok);
+      } else if (disc_offer.Up() && !menu::IsOpen()) {   // Tempest 3000's disc question: A yes, B no / cancel
         if ((ok || cancel) && disc_offer.Answer(ok) && disc_game >= 0) go(disc_game, LastChoice(games[disc_game]));
       } else if (menu::IsOpen()) {   // the menu reads the held state itself (below); Start closes the filter
         if (filter_open && (b == SDL_GAMEPAD_BUTTON_START || (sc == SDL_SCANCODE_TAB && !e.key.repeat))) menu::Close();
@@ -2893,6 +2972,13 @@ int main(int argc, char** argv) {
         case kAddToSteam: steam_button(); break;
         case kCredits:
           open_credits();
+          break;
+        case kUpdate: up_ask = true; break;
+        case kLookForUpdate:
+          if (up_offered()) { menu::Close(); up_ask = true; break; }
+          up_by_hand = true;
+          up_was = Up::Idle;   // (the same answer again is an answer)
+          updater.Check(top, releases);
           break;
         case kMuseum:
           start_museum();
@@ -3070,7 +3156,8 @@ int main(int argc, char** argv) {
     }
     if (lview::GetLayout() != lview::Layout::List) doc_pick = -1;
     lview::SetDocPick(doc_pick);
-    lview::Draw(ren, sel, shot.empty() ? dt : 1.0 / 60, message);
+    const bool up_note = message.empty() && !up_ask && now_ns < up_note_until;
+    lview::Draw(ren, sel, shot.empty() ? dt : 1.0 / 60, up_note ? "Version " + updater.version() + " is out - update from the menu" : message);
     if (ldocs::IsOpen()) {
       const bool front = (SDL_GetWindowFlags(win) & SDL_WINDOW_INPUT_FOCUS) != 0;
       ldocs::Draw(dt, pad_ours ? FirstPad() : nullptr, front);
@@ -3096,7 +3183,31 @@ int main(int argc, char** argv) {
       credits_scroll = std::clamp(credits_scroll, 0.f, credits_max);
       credits_max = lview::DrawCredits(ren, credits_lines, credits_scroll);
     }
-    if (disc_offer.Up()) {
+    if (const Up s = updater.state(); s != up_was) {   // the updater has news
+      up_was = s;
+      if (s == Up::Offer || s == Up::Elsewhere) {
+        if (up_by_hand && menu::IsOpen()) menu::Close();
+        if (up_by_hand) up_ask = true;
+        else up_note_until = SDL_GetTicksNS() + 20000000000ull;   // (a note for a while; the menu has it from then on)
+        up_by_hand = false;
+      } else if (up_by_hand && (s == Up::UpToDate || s == Up::NoAnswer)) {
+        menu::Toast(s == Up::UpToDate ? "This is the newest version" : "No answer: is this PC online?", SDL_GetTicksNS());
+        up_by_hand = false;
+      } else if (s == Up::Ready) {
+        std::string err;
+        if (updater.Install(&err)) update_now = true, running = false;   // (then: update::Watch, below)
+        up_was = updater.state();
+      }
+      up_menu_old = true;
+    }
+    if (up_menu_old && !menu::Shown()) install_launcher_menu(), up_menu_old = false;
+    if (up_ask) {
+      std::string title, buttons;
+      std::vector<std::string> lines;
+      float progress = -1.f;
+      up_prompt(&title, &lines, &buttons, &progress);
+      lview::DrawPrompt(ren, sel, title, lines, buttons, progress);
+    } else if (disc_offer.Up()) {
       std::string title, buttons;
       std::vector<std::string> lines;
       float progress = -1.f;
@@ -3157,12 +3268,18 @@ int main(int argc, char** argv) {
       running = false;
     }
     SDL_RenderPresent(ren);
+    if (frames == 60) update::Started(top);   // (an update's first start: it runs)
   }
+  if (!update_now) update::Started(top);
   ldocs::Shutdown();
   lview::Shutdown();
   lsound::Shutdown();
   SDL_DestroyRenderer(ren);
   SDL_DestroyWindow(win);
   SDL_Quit();
+  if (update_now) {   // the new launcher; this one, unseen, puts things back if it does not come up
+    std::freopen("NUL", "w", stderr);   // (its log is the new one's now)
+    update::Watch(top, again);
+  }
   return 0;
 }

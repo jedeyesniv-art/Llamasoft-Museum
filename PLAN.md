@@ -384,7 +384,9 @@ overhaul" has them in full):
    owner's Deck test of that folder; the museum edition (Godot export of src/museum into build\museum\museum.exe +
    its paths - Cippy, the artwork, the game files in library\ - packed); github_art.py,
    more_art.py; then (owner's word) the first push.
-2. A launcher that checks for updates and updates itself.
+2. THE UPDATER is built (2026-12-23; NOTES.md THE UPDATER) and off: src/collection.h kReleases is empty. At the first
+   push: set it (+ tools/licences.py SOURCE_URL), the version (CMakeLists.txt, 1.0.0), res/changes.txt. Open: a real
+   GitHub release, and the Deck (Proton) - not tried on either.
 3. The owner's art call: the flag / tiles (art\steam\flag_1600x1000.png) - a start to build on.
 
 ### Small things open

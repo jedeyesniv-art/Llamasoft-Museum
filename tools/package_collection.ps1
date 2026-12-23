@@ -54,6 +54,8 @@ $ErrorActionPreference = "Stop"
 $repo = Split-Path -Parent $PSScriptRoot
 $build = Join-Path $repo "build"
 $folderName = "LlamasoftMuseumCollection"
+# The version (CMakeLists.txt's project): a release's, for the launcher's updater (src\update; a play folder has none).
+$version = [regex]::Match((Get-Content (Join-Path $repo "CMakeLists.txt") -Raw), 'project\(LlamasoftMuseum VERSION ([0-9.]+)').Groups[1].Value
 $dist = if ($Release) { Join-Path $repo "dist\release\$folderName" } elseif ($Dest) { $Dest } else { "C:\JohnGames\$folderName" }
 $inside = Join-Path $dist "Collection"   # (src/collection.h kInside)
 
@@ -278,6 +280,7 @@ Each file is known by its contents and put where its game looks for it.
 }
 
 $museumLine = if ($Edition -eq "museum") { "`r`nTHE MUSEUM: Back > Walk the museum - the games in a 3D hall (its games share the Collection's saves).`r`nWith a PC VR headset: Back > Walk the museum in VR. It is experimental and has not been tried on a real headset yet -`r`nplease tell us what goes wrong. Start the headset's own software first. Some places have fast flashing lights.`r`n" } else { "" }
+$updateLine = if ($Release) { "NEW VERSIONS: the launcher looks for one when it starts and asks before it gets it (only what changed; your saves stay).`r`nTo turn that off: Back > Launcher > Look for updates at the start.`r`n" } else { "" }
 $privateLine = if ($Release) { "Credits: Back > Credits in the launcher. Licences and where the source is: Collection\licences\.`r`nThe games are (c) Jeff Minter / Llamasoft." } else {
     "This folder is a private copy (it holds every game file and your saves): do not share it." }
 @"
@@ -290,7 +293,7 @@ $museumLine
 YOUR OWN GAME FILES: drop them in the "Game Files" folder - any names, any folders inside. The launcher knows each
 file by its contents and puts it where its game looks for it, at every start.
 Everything else - the programs, the games, your settings and saves - is in the Collection folder.
-$privateLine
+$updateLine$privateLine
 
 STEAM DECK (desktop mode, then play in game mode):
  1. Copy this whole folder to the Deck, e.g. /home/deck/Games/$folderName
@@ -321,9 +324,17 @@ if ($Release) {
         (-not $shipList.ContainsKey($_.FullName) -and $_.Extension -in @(".ipa", ".prg", ".t64", ".d64", ".tap", ".atr",
             ".xex", ".msa", ".st", ".adf", ".z80", ".pup", ".jag", ".j64", ".cdi", ".vpk")) }
     if ($bad) { $bad | ForEach-Object { Write-Host "  NOT ALLOWED: $($_.FullName)" }; Write-Error "game or owner files in the release" }
-    $zip = Join-Path $repo ("dist\{0}{1}-{2}.zip" -f $folderName, $(if ($Edition -eq "museum") { "-WithMuseum" } else { "" }),
-                                (Get-Date -Format "yyyy-MM-dd"))
+    if (-not (Select-String -Path (Join-Path $repo "src\collection.h") -Pattern 'kReleases = "https://' -Quiet)) {
+        Write-Warning "src\collection.h kReleases is empty: this release's launcher will never look for a newer one"
+    }
+    $lists = Join-Path $repo "tools\release_manifest.py"
+    & python -I $lists installed $dist $version $Edition
+    if ($LASTEXITCODE -ne 0) { Write-Error "tools\release_manifest.py failed" }
+    $zip = Join-Path $repo ("dist\{0}{1}-{2}.zip" -f $folderName, $(if ($Edition -eq "museum") { "-WithMuseum" } else { "" }), $version)
     . (Join-Path $PSScriptRoot "zip_folder.ps1")
     Write-ZipFolder $dist $zip
     Write-Host ("release zip: {0} ({1:N1} MB)" -f $zip, ((Get-Item $zip).Length / 1MB))
+    # The updater's two lists: put on the GitHub release (tag v<version>) beside the zip, for both editions
+    & python -I $lists zip $zip (Join-Path $repo "dist\v$version")
+    if ($LASTEXITCODE -ne 0) { Write-Error "tools\release_manifest.py failed" }
 }
