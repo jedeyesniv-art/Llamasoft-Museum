@@ -35,6 +35,12 @@ constexpr uint16_t kDrawLandscape = 0x1196;
 constexpr uint16_t kMainGameLoop = 0x1500, kMainHyperDriveLoop = 0x25C3;
 constexpr int kFine = 4;
 constexpr int kSprMaxStep = 8;     // (pixels a write: the ship 1 (Y) / 2 (X); more is a jump)
+// The ship's turn (owner 2026-12-23 "the player craft is not smooth"): the game puts it 16 px over at once (UpdateShipOffset:
+// $90 - shipXOffset), then sweeps it across at ~6.5 px a frame; run-ahead sees the stick some frames early, so ~28 px
+// came in one picture, then a stall. The drawn ship goes no faster than kTurnSpeed; what it's behind by is made up
+// over the next frames (g_turn_lag, eased out). A move over kTurnJump (a new life) is placed at once.
+constexpr float kTurnSpeed = 9.f, kTurnJump = 64.f;
+constexpr double kTurnTau = 4.0;   // frames
 constexpr double kSprFirst = 0.5;  // (frames a sprite's step glides until measured)
 constexpr double kSprPause = 3.0;  // (a gap longer than this is a pause, not the step's rate)
 constexpr uint16_t kPosition = 0x10;              // landscapePosition, 1..40
@@ -55,6 +61,7 @@ State g_s;
 glide::Shown g_shown;
 glide::Shown g_spr_shown[8];
 double g_shown_clock = -1;
+float g_turn_lag = 0, g_turn_x = -1;   // the ship: how far behind it is drawn, where it would have been (-1: not shown)
 
 // Sprite i's place (X with its ninth bit) - false: not shown.
 bool SpritePlace(int i, int* x, int* y) {
@@ -143,6 +150,7 @@ void Reset() {
   g_shown = glide::Shown{};
   for (glide::Shown& s : g_spr_shown) s = glide::Shown{};
   g_shown_clock = -1;
+  g_turn_lag = 0, g_turn_x = -1;
 }
 
 void Snapshot(std::vector<uint8_t>& out) {
@@ -171,6 +179,7 @@ void Reconcile(const std::vector<uint8_t>& old_state) {
 void SetShipFrom(const std::vector<uint8_t>*, double) {}   // (the ship is a sprite: the machine draws it)
 
 void Render(lr::Frame& out, double clock) {
+  const double passed = g_shown_clock >= 0 ? clock - g_shown_clock : 0;
   if (g_shown_clock >= 0) {
     glide::Decay(g_shown, clock - g_shown_clock);
     for (glide::Shown& s : g_spr_shown) glide::Decay(s, clock - g_shown_clock);
@@ -223,6 +232,22 @@ void Render(lr::Frame& out, double clock) {
     if (!ok) continue;
     sdx[i] = g[0];
     sdy[i] = g[1];
+  }
+  {   // the ship's turn (above)
+    int x = 0, y = 0;
+    if (!playing || !SpritePlace(0, &x, &y)) {
+      g_turn_lag = 0, g_turn_x = -1;
+    } else {
+      const float want = float(x) + sdx[0], move = want - g_turn_x, most = kTurnSpeed * float(std::max(0.0, passed));
+      if (g_turn_x < 0 || std::fabs(move) > kTurnJump) g_turn_lag = 0;
+      else {
+        g_turn_lag *= float(std::exp(-std::max(0.0, passed) / kTurnTau));
+        if (std::fabs(move) > most) g_turn_lag -= move - std::copysign(most, move);
+      }
+      if (std::fabs(g_turn_lag) < 0.05f) g_turn_lag = 0;
+      g_turn_x = want;
+      sdx[0] += g_turn_lag;
+    }
   }
   c64lite::RenderScreenFine(out, SwapCell, Under, kFine, sdx, sdy);
 }

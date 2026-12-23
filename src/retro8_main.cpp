@@ -4093,6 +4093,7 @@ int main(int argc, char** argv) {
   }
 
   if (exhibit_port > 0 && win_w <= 0) win_w = 1280, win_h = 960;   // (the picture's size on the museum's screen)
+  if (exhibit_raw) vic20lite::SetFineCap(2);
   if (exhibit_raw) c64lite::SetFineCap(2);   // (the game's own picture to the museum: glides at half pixels, not quarters)
   SDL_Window* win = SDL_CreateWindow(g_ver->name, win_w > 0 ? win_w : 1280, win_h > 0 ? win_h : 960,
                                      SDL_WINDOW_RESIZABLE | (win_w > 0 ? 0 : SDL_WINDOW_HIGH_PIXEL_DENSITY) |

@@ -55,8 +55,9 @@ SPRITES = {
     # (Ratman: black - with his cream floor behind him, his hammer in)
     'ratman': ('ratman_vic20', 700, ['--key=400:p:8'], None, dict(crop=(6, 136, 54, 182))),
     # (Defenda, Rox 64 and Torus Two share Andes Attack's, Rox III's and Torus's tiles - and icons: owner 2026-12-15)
-    'blitzkrieg': ('blitzkrieg_vic20_native', 2000, ['--padbtn=1050:a:4', '--padbtn=1200:a:4'], (150, 52),
-                   dict(same=True, box=(124, 44, 180, 60))),   # the Vulcan bomber
+    # (owner 2026-12-23: the flag on top of a building, a little of the building under it - was the Vulcan bomber)
+    'blitzkrieg': ('blitzkrieg_vic20_native', 1300, ['--key=600:1:12', '--key=760:1:12', '--set=look=original'],
+                   (84, 130), dict(box=(80, 126, 96, 157))),
     # (Sid: black - with his grey screen behind him, as Ratman's floor)
     'super_deflex': ('super_deflex_zx', 1500, ['--padbtn=600:a:4'], None, dict(crop=(188, 84, 204, 100))),
     'headbangers_heaven': ('headbangers_heaven_zx', 900, [], (212, 138), dict(box=(194, 124, 230, 151))),   # Chico

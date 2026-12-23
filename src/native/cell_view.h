@@ -58,6 +58,8 @@ struct Screen {
   void (*render)(lr::Frame& out, SwapFn swap);                // the screen, some cells swapped (true: *ch / *col)
   void (*draw)(lr::Frame& out, int x, int y, uint8_t ch, uint8_t col);   // one character anywhere (set pixels)
   void (*observe)(void (*fn)(double clock), uint16_t pc);    // the sampling (pc: at that address; 0: every slice)
+  void (*refine)(lr::Frame& out, int S) = nullptr;           // (Def.fine: the picture S times finer ...
+  void (*draw_fine)(lr::Frame& out, float x, float y, uint8_t ch, uint8_t col) = nullptr;   // ... one character on it)
 };
 extern const Screen kZxScreen;   // (zx_screen.cpp)
 
@@ -74,6 +76,8 @@ struct Def {
   bool ship_glides = false;           // the player's thing glides whatever setting ship_motion says (Abductor's: a
                                       // step every ~3.6 frames, too coarse to keep as steps - owner 2026-12-14)
   const Screen* screen = nullptr;     // the machine's (nullptr: the VIC-20)
+  bool fine = false;                  // its things drawn at quarter pixels (slow ones: whole pixels judder)
+  float slack = 1;                    // each glide this much longer than its step: an uneven step is no stop
 };
 constexpr int kMaxTracks = 96;
 

@@ -390,6 +390,7 @@ void PutChar(lr::Frame& out, const Layout& l, int x0, int y0, uint8_t ch, uint8_
 }
 
 void RenderInto(lr::Frame& out, CellFn swap) {
+  out.scale = 1;   // (Refine makes it finer)
   out.width = kPicW;
   out.height = kPicH;
   out.pixels.assign(size_t(kPicW) * kPicH, Palette()[g.vic[0x0F] & 7]);
@@ -636,6 +637,47 @@ void RenderScreen(lr::Frame& out, CellFn swap) { RenderInto(out, swap); }
 void DrawGlyph(lr::Frame& out, int x, int y, uint8_t ch, uint8_t col) { PutChar(out, GetLayout(), x, y, ch, col, false); }
 void DrawGlyphOpaque(lr::Frame& out, int x, int y, uint8_t ch, uint8_t col) {
   PutChar(out, GetLayout(), x, y, ch, col, true);
+}
+int g_fine_cap = 0;
+void SetFineCap(int cap) { g_fine_cap = cap; }
+void Refine(lr::Frame& out, int S) {
+  S = std::clamp(S, 1, g_fine_cap > 0 ? std::min(8, g_fine_cap) : 8);
+  if (S == 1 || out.scale > 1) return;
+  const int w = int(out.width), h = int(out.height), W = w * S;
+  static std::vector<uint32_t> src;
+  src.swap(out.pixels);
+  out.pixels.resize(size_t(W) * h * S);
+  for (int y = 0; y < h; ++y) {
+    uint32_t* row = &out.pixels[size_t(y * S) * W];
+    for (int x = 0; x < w; ++x) std::fill(row + x * S, row + x * S + S, src[size_t(y) * w + x]);
+    for (int k = 1; k < S; ++k) std::copy(row, row + W, row + size_t(k) * W);
+  }
+  out.width = unsigned(W), out.height = unsigned(h * S), out.scale = unsigned(S);
+}
+void DrawGlyphFine(lr::Frame& out, float x0, float y0, uint8_t ch, uint8_t cl) {
+  const Layout l = GetLayout();
+  const uint32_t* pal = Palette();
+  const uint32_t aux = pal[g.vic[0x0E] >> 4], fg = pal[cl & 7];
+  const int S = int(std::max(1u, out.scale)), W = int(out.width), H = int(out.height);
+  const int left = (kScreenX + OrgX()) * S + int(std::lround(x0 * 2 * S)), top = (kScreenY + OrgY()) * S + int(std::lround(y0 * S));
+  for (int fy = std::max(0, -top); fy < l.ch_h * S && top + fy < H; ++fy) {
+    const uint8_t r0f = Reg0FAt((top + fy) / S);
+    const bool reverse = !(r0f & 8);
+    const uint8_t bits = VicRead(uint16_t(l.chars + ch * l.ch_h + fy / S));
+    uint32_t* row = &out.pixels[size_t(top + fy) * W];
+    for (int x = 0; x < 8; ++x) {
+      uint32_t c = fg;
+      if (cl & 8) {   // (multicolour: as PutChar)
+        const int v = (bits >> (6 - (x & 6))) & 3;
+        if (v == 0) continue;
+        c = v == 1 ? pal[r0f & 7] : v == 2 ? fg : aux;
+      } else if (((bits >> (7 - x)) & 1) == int(reverse)) {
+        continue;
+      }
+      const int a = std::max(0, left + x * 2 * S), b = std::min(W, left + (x + 1) * 2 * S);
+      if (a < b) std::fill(row + a, row + b, c);
+    }
+  }
 }
 uint8_t ScreenChar(int cell) { const Layout l = GetLayout(); return VicRead(uint16_t(l.screen + cell)); }
 int ScreenCols() { return GetLayout().cols; }

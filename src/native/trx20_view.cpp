@@ -54,7 +54,9 @@ double Step(int) {
   return std::max(1, int(m[0x0E])) * std::max(1, int(m[0x0D])) * cellview::PassFrames();
 }
 
-const cellview::Def kDef{0x2250, kTracks, 1, 0x20, Object, Step, Step, 1, nullptr};
+// (the bike glides whatever ship_motion says - owner 2026-12-23 "the player bike doesn't move smooth": as steps it stood
+// four frames and jumped a cell on the fifth; and at quarter pixels: 1.6 a frame)
+const cellview::Def kDef{0x2250, kTracks, 1, 0x20, Object, Step, Step, 1, nullptr, true, nullptr, true};
 
 }  // namespace
 

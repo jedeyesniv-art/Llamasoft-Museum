@@ -38,13 +38,23 @@ const Screen kVicScreen{
     vic20lite::ScreenCols, vic20lite::ScreenRows,
     [](int cell, uint8_t ch) { return vic20lite::ScreenChar(cell) == ch; }, vic20lite::ScreenColor,
     vic20lite::RenderScreen, vic20lite::DrawGlyph,
-    [](void (*fn)(double), uint16_t pc) { vic20lite::SetObserver(fn, pc); }};
+    [](void (*fn)(double), uint16_t pc) { vic20lite::SetObserver(fn, pc); },
+    vic20lite::Refine, vic20lite::DrawGlyphFine};
 const Screen& Scr() { return g_d && g_d->screen ? *g_d->screen : kVicScreen; }
 int Cols() { return std::max(1, Scr().cols()); }
 int Rows() { return std::max(1, Scr().rows()); }
 
 double FirstStep(int i) { return g_d->first_step ? g_d->first_step(i) : 2.0; }
 double KnownStep(int i) { return g_d->known_step ? g_d->known_step(i) : 0.0; }
+
+// glide::Observe, its new glide made longer by the Def's slack (the next one starts from wherever the thing shows: a
+// steady rate settles at the same speed, a little further behind).
+void Step1(glide::Track& t, bool live, int x, int y, double clock, int i, int unit) {
+  const int cx = t.cx, cy = t.cy;
+  const bool was = t.live;
+  glide::Observe(t, live, x, y, clock, FirstStep(i), nullptr, unit, KnownStep(i), std::max(1, g_d->max_step));
+  if (was && live && t.n > 0 && (t.cx != cx || t.cy != cy)) t.seg[t.n - 1].dur *= g_d->slack;
+}
 
 void Observe(double clock) {
   if (g_s.seen >= 0) {
@@ -57,8 +67,7 @@ void Observe(double clock) {
     g_d->object(i, &o);
     if (o.live && g_s.t[i].live && g_s.kind[i] != o.kind) g_s.t[i].live = false;   // (another thing in the slot)
     g_s.kind[i] = o.live ? o.kind : 0;
-    glide::Observe(g_s.t[i], o.live, o.hx, o.hy, clock, FirstStep(i), nullptr, o.unit, KnownStep(i),
-                   std::max(1, g_d->max_step));
+    Step1(g_s.t[i], o.live, o.hx, o.hy, clock, i, o.unit);
   }
 }
 
@@ -152,6 +161,9 @@ void Render(lr::Frame& out, double clock) {
   std::fill(std::begin(g_shown_last), std::end(g_shown_last), false);
   for (int k = 0; k < nd; ++k) g_shown_last[draws[k].track] = draws[k].shown;
   Scr().render(out, SwapCell);
+  out.scale = 1;
+  const bool fine = g_d->fine && Scr().refine && Scr().draw_fine;
+  if (fine) Scr().refine(out, 4);
   // the others first, the player's on top
   for (int pass = 0; pass < 2; ++pass)
     for (int k = 0; k < nd; ++k) {
@@ -164,8 +176,7 @@ void Render(lr::Frame& out, double clock) {
       // moved since the last sample (in the pass running now): its step from that pass, on a copy
       if (!(player && g_from_on) && (d.o.hx != t.cx || d.o.hy != t.cy) &&
           std::abs(d.o.hx - t.cx) <= std::max(1, g_d->max_step) && std::abs(d.o.hy - t.cy) <= std::max(1, g_d->max_step))
-        glide::Observe(t, true, d.o.hx, d.o.hy, std::max(g_s.seen, t.last_step), FirstStep(i), nullptr, d.o.unit,
-                       KnownStep(i), std::max(1, g_d->max_step));
+        Step1(t, true, d.o.hx, d.o.hy, std::max(g_s.seen, t.last_step), i, d.o.unit);
       float x = 0, y = 0;
       if (player && g_steps && !g_d->ship_glides) {
         glide::CellAt(t, at, &x, &y);
@@ -178,17 +189,19 @@ void Render(lr::Frame& out, double clock) {
       const int px = int(std::lround(ox)), py = int(std::lround(oy));
       if (d.o.draw_ch >= 0) {
         const int c0 = (d.o.y + d.o.g[0].dy) * cols + d.o.x + d.o.g[0].dx;
-        Scr().draw(out, d.o.x * 8 + d.o.draw_dx + px, d.o.y * 8 + py, uint8_t(d.o.draw_ch),
-                   d.o.col >= 0 ? uint8_t(d.o.col & 15) : Scr().color(c0) & 15);
+        const uint8_t col = d.o.col >= 0 ? uint8_t(d.o.col & 15) : uint8_t(Scr().color(c0) & 15);
+        if (fine) Scr().draw_fine(out, float(d.o.x * 8 + d.o.draw_dx) + ox, float(d.o.y * 8) + oy, uint8_t(d.o.draw_ch), col);
+        else Scr().draw(out, d.o.x * 8 + d.o.draw_dx + px, d.o.y * 8 + py, uint8_t(d.o.draw_ch), col);
         continue;
       }
       for (int g = 0; g < d.o.n; ++g) {
         if (d.o.g[g].hide_only) continue;
         const int cx = d.o.x + d.o.g[g].dx, cy = d.o.y + d.o.g[g].dy;
-        Scr().draw(out, cx * 8 + px, cy * 8 + py, d.o.g[g].ch,
-                   d.o.g[g].ink >= 0 ? uint8_t(d.o.g[g].ink & 15)
-                   : d.o.col >= 0    ? uint8_t(d.o.col & 15)
-                                     : Scr().color(cy * cols + cx) & 15);
+        const uint8_t col = d.o.g[g].ink >= 0 ? uint8_t(d.o.g[g].ink & 15)
+                            : d.o.col >= 0    ? uint8_t(d.o.col & 15)
+                                              : uint8_t(Scr().color(cy * cols + cx) & 15);
+        if (fine) Scr().draw_fine(out, float(cx * 8) + ox, float(cy * 8) + oy, d.o.g[g].ch, col);
+        else Scr().draw(out, cx * 8 + px, cy * 8 + py, d.o.g[g].ch, col);
       }
     }
 }

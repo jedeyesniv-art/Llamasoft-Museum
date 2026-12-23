@@ -79,7 +79,10 @@ double FirstStep(int i) { return i < 3 ? 12.0 : 6.0; }
 
 // (no player's tracks: the bomber flies itself - the ship_motion setting, steps for a ship the stick moves, isn't
 // for it)
-const cellview::Def kDef{0, kTracks, 0, 32, Object, FirstStep, nullptr, 2, nullptr};
+// Drawn at quarter pixels (owner 2026-12-23 "the ship scrolling is not smooth": ~0.6 of a pixel a frame - in whole ones
+// it stood still every other frame or so); its glides a quarter longer than its steps: a pass with a bomb falling takes
+// longer than one without, and the bomber stopped a frame or two at each cell.
+const cellview::Def kDef{0, kTracks, 0, 32, Object, FirstStep, nullptr, 2, nullptr, false, nullptr, true, 1.25f};
 
 }  // namespace
 

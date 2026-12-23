@@ -89,6 +89,12 @@ void RenderScreen(lr::Frame& out, CellFn swap);
 // ... and one character anywhere, its set pixels only (Opaque: its background too, as a screen cell is).
 void DrawGlyph(lr::Frame& out, int x, int y, uint8_t ch, uint8_t col);
 void DrawGlyphOpaque(lr::Frame& out, int x, int y, uint8_t ch, uint8_t col);
+// The picture made S times finer each way (out.scale = S; at most the cap: the museum's raw pictures ask for less), then
+// characters drawn at a fraction of a VIC pixel (their set pixels only): a slow thing glides evenly - at 0.6 of a pixel
+// a frame, whole pixels are 1, 0, 1, 1, 0 ...
+void Refine(lr::Frame& out, int S);
+void DrawGlyphFine(lr::Frame& out, float x, float y, uint8_t ch, uint8_t col);
+void SetFineCap(int cap);        // (0: none)
 uint8_t ScreenChar(int cell);    // what the screen shows in cell (row x columns + column)
 uint8_t ScreenColor(int cell);
 int ScreenCols();                // the text screen's size now ($9002 / $9003)
