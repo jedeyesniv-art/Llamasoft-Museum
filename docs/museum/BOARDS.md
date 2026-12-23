@@ -24,22 +24,13 @@ Line: 1981 - 1984 · Commodore VIC-20, Commodore 64, Atari 8-bit
 ### The era
 In the early 1980s a home computer plugged into the family television, loaded its programs from cassette tape and
 invited its owner to write some more. All over Britain people did, and a whole industry grew out of spare rooms: games
-written by one person, copied to tape, and sold by post, at computer fairs and over the counter of the local computer
-shop.
+written by one person, copied to tape at home then sold by post, at computer fairs and local computer shops.
 
 Llamasoft was one of the first of these companies. Jeff Minter wrote the games, his family helped to run the
-business, and the arcades supplied the inspiration. What came out was fast, loud, funny and full of ruminants.
+business, and the arcades supplied the inspiration. What came out was fast, loud, funny and full of llamas.
 
 ### In this room
-Gridrunner fills the far wall. Its success on both sides of the Atlantic put Llamasoft on the map. Behind you is Hover
-Bovver, with a garden to mow and a neighbour who wants his mower back.
-
-- 1981 | Deflex V
-- 1982 | Gridrunner
-- 1983 | Attack of the Mutant Camels
-- 1983 | Hover Bovver
-- 1984 | Revenge of the Mutant Camels
-- 1984 | Sheep in Space, through the arch
+Gridrunner fills the far wall along with Matrix. Its success on both sides of the Atlantic put Llamasoft on the map. Behind you is Hover Bovver live in 3D with a garden to mow and a neighbour who wants his mower back.
 
 
 ## room2
@@ -48,17 +39,14 @@ Title: YAK GOES TO PERU
 Line: 1984 - 1987 · Commodore 64, Atari 8-bit
 
 ### The era
-By the middle of the 1980s the bedroom coders had competition. Games were made by teams, sold by big publishers and
-often built around a film or an arcade licence. Llamasoft went the other way. The games became stranger, deeper and
-more personal, each one a set of ideas nobody else would have had.
+By the middle of the 1980s the bedroom coders had competition. Games started to be made by teams and sold by big publishers. Llamasoft went the other way. The games became stranger, deeper and more personal. Sometimes this would be controversial like Mama Llama in this room which appears here along with some modern Quality of Life mods.
 
-Something new appeared beside them. Psychedelia, in 1984, was not a game at all but a light synthesizer: an instrument
+Something new appeared during this time. Psychedelia, in 1984, was not a game at all but a light synthesizer: an instrument
 that plays colour and pattern in place of sound. It began a second line of work that Llamasoft has followed ever
-since. Peru came in too, with its llamas, its music and its knitwear.
+since. In his newsletters from the time, Jeff describes making games between trips to South America to visit ruins and llamas.
 
 ### In this room
-Psychedelia plays across the whole of the far wall, and Colourspace, its successor on the Atari, lines the bend you
-came in by. In the middle stands Batalyx: six games in one, against one clock.
+Psychedelia plays across the whole of the far wall, and Colourspace lines the bend you behind you. In the middle stands Batalyx: six games in one - now in with a twist!
 
 - 1984 | Ancipital
 - 1984 | Psychedelia
@@ -75,15 +63,12 @@ Title: 16 BIT EVOLUTION
 Line: 1986 - 1992 · Atari ST
 
 ### The era
-The Atari ST arrived in 1985 with a mouse, a desktop, half a megabyte of memory and a disk drive. It was a serious
-computer at a price a teenager could dream about, and it ended up in a great many bedrooms like this one.
+The Atari ST arrived in 1985, It was a serious computer at a price a teenager could dream about, and it ended up in a great many bedrooms like this one.
 
-It suited Llamasoft well. Colourspace and Trip-a-Tron turned it into a machine for playing light, and the games drew
-on the arcade classics Jeff Minter loved most. Llamatron, in 1991, was given away as shareware: copy it, pass it on,
-and send some money if you like it. Plenty of people did both.
+It suited Llamasoft well and their games evolved significantly here. Trip-a-Tron turned it into a machine for playing light, and the games drew on the arcade classics Jeff Minter loved most. Llamatron, in 1991, was early shareware: copy it, pass it on, and send some money if you like it. Plenty of people did both.
 
 ### In this room
-Sit down at the desk, open the disk box and put a disk in the drive.
+Sit down at the desk, open the disk box and put a disk in the ST.
 
 - 1986 | Colourspace
 - 1988 | Trip-a-Tron
@@ -103,16 +88,13 @@ Line: 1994 - 2018 · Atari Jaguar, Nuon, PC
 
 ### The era
 Tempest was an Atari arcade machine of 1981: bright vector lines, a web seen from its rim, and a spinner to race
-around it. In 1994 Jeff Minter remade it for Atari's new console, the Jaguar. Tempest 2000 kept the web and added
-power-ups, a pounding techno soundtrack and more colour than a television could comfortably hold. It became the game
-people bought a Jaguar for.
+around it. In 1994 Jeff Minter remade it for Atari's new console, the Jaguar. Tempest 2000 marks a new era in the history of Llamasoft as pythonesque strangeness gives way to a more refined, neon soaked approach.
 
-These were the years of rave, of compact discs, and of consoles that came and went. The Jaguar was gone by 1996. Nuon,
-a chip built into DVD players, had an even shorter life. Tempest outlived them both.
+These were the years of rave, CDs, and consoles that came and went. The Jaguar was gone by 1996. Nuon,
+a chip built into DVD players, had an even shorter life. Tempest survived them both. Tempest 3000 is newly revived thanks to the efforts of the Llamasoft community, playable here in native high resolution.
 
 ### In this room
-Overhead is the Virtual Light Machine, the light synthesizer inside the Jaguar's CD drive. It is listening to the
-music, just as it did then.
+Overhead is the Virtual Light Machine or VLM-1, the light synthesizer inside the Jaguar's CD drive. It is listening to the music, just as it did then. Play it!
 
 - 1994 | Tempest 2000, on the Jaguar
 - 1995 | The Virtual Light Machine, in the Jaguar CD
@@ -126,16 +108,13 @@ Title: IN YOUR HANDS
 Line: 2002 - 2014 · Pocket PC, iPhone and iPad, PlayStation Vita
 
 ### The era
-Games left the living room. First came pocket computers with a stylus and a small colour screen, then in 2007 the
-iPhone, and a year later a shop inside it that anyone could sell through. For a while it looked like the early 1980s
-again: small games, made quickly by one or two people, and sold directly to whoever wanted them.
+Always early adopters of new technology, Llamasoft embraced handhelds. Early devices like the PocketPC, then in 2011 the
+iPhone and iPad and onto Sony's Vita handheld.
 
-Llamasoft made the most of it. The Minotaur Project was nine games in a little over two years, each drawn in the style
-of a different old machine. But prices fell towards nothing, and good games were soon lost in the crowd. TxK, for the
-PlayStation Vita, went back to buttons, a stick and a glowing web.
+Many of these games were available until recently. The iOS Minotaur Arcade games were lost in Apple's conversion to 64-bit apps These have been recovered thanks to the efforts of the Llamasoft community, with Jeff's blessing. Frogacuda's port of the PocketPC's Gridrunner++ is a beautiful update to a forgotten classic.
 
 ### In this room
-Each handheld hangs in its own light. Take one and it is yours to carry for the rest of the museum.
+Each handheld hangs in its own light. Take one and it is yours to carry for the rest of the museum and play anywhere.
 
 - 2002 | Pocket PC: Deflex, Hover Bovver 2, Gridrunner++
 - 2011 | iPad: the Minotaur Project
@@ -148,17 +127,14 @@ Title: COMFY COUCH YEARS
 Line: 2005 - 2009 · Xbox 360, PC
 
 ### The era
-The Xbox 360 went on sale in November 2005 with a light synthesizer inside it. Neon, by Jeff Minter and Ivan Zorzin,
-drew pictures to whatever music you played, and it was in the console from the first day.
+The Xbox 360 went on sale in November 2005 with a new kind of light synthesizer inside it. Neon, by Jeff Minter and Ivan Zorzin, drew pictures to whatever music you played, and it was in the console from the first day.
 
-The same machine had a shop of its own, Xbox Live Arcade, where a small studio could put a game in front of millions
-without printing a single disc. Space Giraffe arrived there in 2007, played on top of Neon's shifting light. Some
+The 360 was an early digital marketplace and began the resurgence of indie developers being able to publish to a large audience again. Space Giraffe arrived there in 2007, a game inside of Neon itself. Some
 reviewers could not see what was going on. Others could not put it down. Gridrunner Revolution
 followed on the PC in 2009.
 
 ### In this room
-A living room from around 2007, come adrift. Take a seat: both games are on the television. All the light around you is
-Neon, still playing.
+A living room from around 2007 in the Neon Void. Take a seat: both games are on the television. All the light around you is Neon and you can control that too.
 
 - 2005 | Neon, in the Xbox 360
 - 2007 | Space Giraffe
@@ -172,12 +148,10 @@ Line: 2011 - 2018 · iPhone and iPad, PC, virtual reality
 
 ### The era
 Virtual reality had been promised since the early 1990s. In 2013 the first Oculus Rift headsets reached developers,
-and this time it worked. Llamasoft was quick to try it: Minotaur Rescue was running in a headset by 2014, and a VR
-version of TxK followed in January 2015.
+and this time it worked. Llamasoft was quick to embrace it: Minotaur Rescue was running in a headset by 2014, and a VR
+version of TxK was considered in January 2015.
 
-It was a natural step. Llamasoft's games had always tried to pull the player in, and now the player could simply be
-there. Polybius, for the PlayStation VR, came out in 2017, and Minotaur Arcade brought two older games into the
-headset the year after.
+Polybius, for the PlayStation VR, came in 2017, and Minotaur Arcade brought remakes of two of the iOS games into VR the year after.
 
 ### In this room
 Goat Up began on the iPhone in 2011: a goat, a tower, and grass to eat on the way to the top. This is its VR version,
@@ -194,14 +168,13 @@ Title: LOST ARCADE
 Line: 1981 - 2025 · From the coin-op years to now
 
 ### The era
-In the early 1980s the arcade was where the future turned up first. Defender, Tempest and Robotron were faster and
-brighter than anything at home, and Llamasoft's games have been answering them ever since. By the end of the decade
+In the early 1980s the arcade was where the future began. Defender, Tempest and Robotron were faster and
+brighter than anything at home, and Llamasoft's games have been riffing with them ever since. By the end of the century
 most of the arcades had gone quiet.
 
 Not every machine made it that far. Akka Arrh, from 1982, never got past Atari's testing: players found it too hard.
 I, Robot, from 1984, drew its world in solid 3D years before anyone was ready for it, and few were sold. Polybius may
-never have existed at all: it is a legend about a cabinet that did strange things to its players. Llamasoft has now
-made its own version of all three.
+never have existed at all: explore its mysterious powers for yourself...
 
 ### In this room
 Four cabinets still work. The fourth, Plazma Pong, was hidden inside Defender 2000 on the Jaguar.
@@ -218,13 +191,9 @@ Title: THE VR HOLODECK
 Line: 1984 - 2020 · From the Commodore 64 to virtual reality
 
 ### The era
-Two ideas run all the way through Llamasoft's work. One is the light synthesizer, something to play that is not a
-game: you do not win, you just make it beautiful. The other is getting lost inside a game, until there is nothing
-else in the room.
+This next room is an experimental finale to our museum, as we explore the world of Llamasoft's VR games in the best environment we could think of - Star Trek TNG's Holodeck. Here we can play four VR games right in front of us, even in 2D. Press L3 at any time to pause the game and walk around, maybe pick a new spot to stand. Press A to continue.
 
-Each new machine brought both a little closer. Light synthesizers went from a Commodore 64 to the music player of a
-games console. The games went from a corner of the television to a headset, all the way round you. Behind this door
-there is no television and no headset. There is only the room.
+Also inside we have a big screen to watch any lightsynth you choose to any of Llamasoft's music - keep an eye out for any other spots in the museum where you can do this next time you visit.
 
 ### In this room
 Choose a program at the glass panel, on the right as you go in.
@@ -267,8 +236,8 @@ Line: Tablet · 2011 - 2013
 Foot: Look at it and press A: it is yours to carry for the rest of the museum.
 
 ### About
-The Minotaur Project: Llamasoft's games for the iPhone and iPad, nine of them in a little over two years, each made in
-the manner of an older machine.
+The Minotaur Project: Llamasoft's legendary lost games for the iPhone and iPad, nine of them in a little over two years, each made in
+the manner of an older machine. Can you spot some references from earlier in this museum?
 
 ### Games
 - 2011 | Minotaur Rescue
@@ -289,7 +258,7 @@ Line: Handheld · 2014
 Foot: Look at it and press A: it is yours to carry for the rest of the museum.
 
 ### About
-TxK: Llamasoft's tube shooter for the Vita and its OLED screen, released in February 2014.
+TxK: Llamasoft's tube shooter for the Vita and its OLED screen, released in February 2014. 
 
 The music out here in the void is its menu's.
 
