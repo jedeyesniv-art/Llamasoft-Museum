@@ -101,6 +101,11 @@ COVERS = {
     # A version's own cover (the launcher shows <version id>.png while that version is chosen): Metagalactic Llamas
     # VIC-20, Everygamegoing's front (340 x 409; the tape's "UNEXPANDED VIC 20")
     "metagalactic_llamas_vic20": dict(src="scans8/metagalactic_llamas_vic20_front.jpg", mode="fit"),
+    # Jeff's Spectrum games (2026-12-23; were their title screens): Spectrum Computing / World of Spectrum's scans -
+    # Superdeflex's colour front (391 x 540; the first tape had Llamasoft's stock llama inlay), Headbangers Heaven's
+    # inlay (778 x 502). The other first games: tools/early_covers.py.
+    "super_deflex": dict(src="scans8/super_deflex_zx_front.jpg", mode="fit"),
+    "headbangers_heaven": dict(src="scans8/headbangers_heaven_zx_inlay.jpg", fbox=(0.545, 0.004, 0.997, 0.99), mode="fit"),
     # Attack of the Mutant Camels, Atari 8-bit: Mastertronic's tape front (Everygamegoing, 400 x 632)
     "amc_a8": dict(src="scans8/amc_atari8_front.jpg", mode="fit"),
 }

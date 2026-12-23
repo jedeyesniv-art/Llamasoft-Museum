@@ -37,6 +37,10 @@ much of this story in Jeff's own words. Every one of them is here, playable or o
 - Blitzkrieg (VIC-20): Llamasoft's three-file tape, its game taken off as one program by our own tool.
 - Superdeflex and Headbangers Heaven (ZX Spectrum): Jeff's own Spectrum games, from the 1996 set.
 - Gridrunner, Matrix and Voidrunner: as in the Gridrunner Collection.
+- The first games' covers: Ratman's tape front from zimmers.net's Commodore archive, Blitzkrieg's inlay from Lemon20 (its
+  name moved to the front by us), Superdeflex's and Headbangers Heaven's from World of Spectrum and Spectrum Computing.
+  Deflex V's and 3D Labyrinth's are new drawings in the style of Llamasoft's first tapes: no illustrated originals are
+  known.
 
 ### Atari ST, Falcon030 and Jaguar
 - The ST games come from the disks Jeff distributes on his own site; Llamatron, Trip-A-Tron and Revenge were shareware.

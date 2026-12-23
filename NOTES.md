@@ -2006,7 +2006,16 @@ module, Deflex V's bat and ball, 3D Labyrinth's corridor.
     600's INKEY$ each pass) under falling heavy metal hammers; head blows score, body blows knock him out, the red
     hammers (aspirin) ease the pain. Left / right hold N / M while held (PadKey cap -1: a held key, new 2026-12-15).
     Title (6510): A = B (begin), Y = I (the story). Initials (1850): A = Space. Start = B.
-- Covers: tools/demo_covers.py (Blitzkrieg's from play: its title is a page of text; the Spectrum's framed red).
+- Covers: were title screens; since 2026-12-23 (owner: "a consistent look ... period accurate, based on the Andes Attack
+  cover perhaps", official ones first) - sources in art/scans8, first downloaded to quarantine/covers/early:
+  - Real fronts: Superdeflex (World of Spectrum's Superdeflex_2.jpg; the first tape had Llamasoft's stock llama inlay),
+    Headbangers Heaven (Spectrum Computing's HeadbangersHeaven_2.jpg) - tools/make_covers.py. Ratman (zimmers.net's
+    Rat Man.jpg, 205 x 304: one ink on a card, as Andes Attack's; Lemon20's 2x is that one upscaled, its small words
+    garbled) - tools/early_covers.py puts its tones back, the scanner's rainbow smears gone.
+  - Blitzkrieg: its real inlay is the stock llama one, the name only typed on the spine (Lemon20's scan): the cut-off
+    right edge from Superdeflex's copy of the same print, the name set where that one has it (ours).
+  - Deflex V, 3D Labyrinth: OUR DRAWINGS (tools/early_covers.py: a lit scene made ink by engraver's lines). Found only:
+    VIC-Soft's plain "DEFLECT" label, dK'tronics' typed label shared with Rox III.
   Icons: tools/mosaic_icons.py (the bomber; Sid on his grey, as Ratman on his floor; Chico).
 
 ## Superdeflex: the pad and the intro (2026-12-15, owner: "not smooth at all yet, the intro sprites are jerky"; "I
