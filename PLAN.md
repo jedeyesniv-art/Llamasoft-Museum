@@ -58,8 +58,8 @@ TO DO, the visit:
 - Second passes: the bedroom and its corridor, the VLM-2 tunnel, the Tower's inside, the holodeck.
 - {Y} About it at Space Giraffe's TV, the bedroom's disks, the holodeck's panel (if wanted).
 IDEAS, the next level:
-- A leaflet in the pocket, with the handhelds: the museum's folded map - you are here, the eras by name, a stamp for
-  each game played ("31 of 72").
+- DONE 2026-12-23: THE GUIDE BOOK (Start / G; guide_book.gd, MUSEUM.md section 16): a page a room, its map, llama
+  stamps, warps. The owner to try on a pad and on the Deck (not committed, not in the play folder yet).
 - Era title cards as one crosses a threshold (the title, its years).
 - Come back where you left: "Continue in the Tempest Zone" beside the way in.
 - A codex page in the launcher and a plaque by every game, all from docs/games (one text for both).

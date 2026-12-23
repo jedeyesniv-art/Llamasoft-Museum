@@ -59,6 +59,7 @@ const IpadCarry := preload("res://ipad_carry.gd")
 const Inventory := preload("res://inventory.gd")
 const About := preload("res://about.gd")
 const ControlsCard := preload("res://controls_card.gd")
+const GuideBook := preload("res://guide_book.gd")
 const MuseumMenu := preload("res://museum_menu.gd")
 
 const WALL_PORT := 47800
@@ -253,6 +254,7 @@ var lawn_lamp_parts: Array[Node3D] = []   # the lamps hanging over the lawn: out
 var lawn_hud: TextureRect
 var about: About                     # a game's text, on {Y} where a game is offered (about.gd)
 var about_here := ""                 # the tile whose text {Y} shows where the visitor stands ("": none - Y is the handhelds')
+var guide: GuideBook                 # the guide book: a page a room, a stamp a game played (guide_book.gd)
 var controls_card: ControlsCard      # the museum's controls, once, on a fresh save (controls_card.gd)
 var _card_asked := false
 var inventory: Inventory             # what the visitor carries (the iPad, later the Vita): Y goes round them (inventory.gd)
@@ -487,8 +489,11 @@ func _ready() -> void:
 	menu_layer.add_child(about)
 	controls_card = ControlsCard.new()
 	menu_layer.add_child(controls_card)
+	guide = GuideBook.new()
+	menu_layer.add_child(guide)
 	menu_layer.add_child(menu)
 	menu.setup(self, ud)
+	guide.setup(self, ud, userdata != "")
 	SyncNudge.setup(tries)   # (the Steam Deck: its Syncthing asked to send the logs as they're written - sync_nudge.gd)
 	# THE PERFORMANCE LOG (perf_log.gd): every run's frame rates, part by part, beside the museum's own log
 	var vs := DisplayServer.screen_get_size()
@@ -2147,7 +2152,7 @@ var _pad_waits := false
 
 func _quiet_pad(d: int) -> Array:
 	var pad := _wall_pad(d)
-	if about.is_open: _pad_waits = true
+	if about.is_open or guide.is_open: _pad_waits = true
 	elif pad[0] == 0: _pad_waits = false
 	return [0, [0, 0, 0, 0, 0, 0]] if _pad_waits else pad
 
@@ -2738,7 +2743,7 @@ func _place_camera(delta: float) -> void:
 	# walking, LT's pull is the zoom - 1x to 2x, eased (the right mouse button: 2x); a game being played keeps its LT
 	var pull := 0.0
 	var pads := Input.get_connected_joypads()
-	if not hands_off and not _pad_ours() and not menu.is_open:
+	if not hands_off and not _pad_ours() and not menu.is_open and not guide.is_open:
 		if pads.size() > 0: pull = clampf((Input.get_joy_axis(pads[0], JOY_AXIS_TRIGGER_LEFT) - 0.05) / 0.9, 0.0, 1.0)
 		if Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT): pull = 1.0
 	if tries.has("zoom"): pull = 1.0   # (tests)
@@ -3369,6 +3374,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		about.wheel(-1.0 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0)   # (a game's text: the wheel scrolls it)
 	elif e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and about.is_open:
 		about.mouse_moved(e.relative)   # (a game's text: the look stands still; a document's page moves)
+	elif e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and guide.is_open: pass   # (the book: the look stands still)
 	elif e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and reader.busy():
 		reader.mouse_moved(e.relative)   # (reading: the look is the reader's)
 	elif e is InputEventMouseButton and e.pressed and reader.busy() and (e.button_index == MOUSE_BUTTON_WHEEL_UP or e.button_index == MOUSE_BUTTON_WHEEL_DOWN):
@@ -3385,6 +3391,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			elif reader.busy(): reader.close()
 			elif controls_card.is_open: pass   # (its own: Esc is one of the keys that dismiss it)
 			elif about.is_open: about.back()
+			elif guide.is_open: guide.close()
 			elif menu.is_open: menu.back()
 			elif not _pad_ours(): menu.open()
 		elif e.keycode == KEY_F3:
@@ -3445,7 +3452,7 @@ func _cards_auto() -> void:
 				Input.parse_input_event(ev)
 	if tries.has("aboutdown") and frame_count == 230: about.wheel(14.0)   # (... and scrolled down: its Controls)
 	if _card_asked or menu.controls_seen or hands_off or quit_after >= 0 or pos_given or tries.has("nointro"): return
-	if lab.active() or play != Play.NONE or menu.is_open: return
+	if lab.active() or play != Play.NONE or menu.is_open or guide.is_open: return
 	_card_asked = true
 	controls_card.open()
 
@@ -3510,12 +3517,24 @@ func _walk(delta: float) -> void:
 			for n in ["a", "e", "x", "y_walk"]: prev_buttons[n] = true   # (the press that closed it is not one for the walk)
 		prompt.text = ""
 		return
+	if guide.is_open:   # (the guide book: LB / RB turn, A goes there, B / Start closes)
+		guide.update(d, delta)
+		if not guide.is_open:
+			for n in ["a", "e", "x", "y_walk", "menu", "guide", "lb_walk", "rb_walk"]: prev_buttons[n] = true
+		prompt.text = ""
+		return
 	var about_was := about_here   # (where the visitor stood a frame ago: Y there is the text's, not the handhelds')
 	about_here = ""
 	inventory.put_by = false
 	if _pressed("menu", (d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_BACK))) and not _pad_ours() and play == Play.NONE:
 		menu.open()
 		return
+	if _pressed("guide", (d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_START)) or Input.is_key_pressed(KEY_G)) and not _pad_ours() and play == Play.NONE and asked_screen == null:
+		guide.open()
+		return
+	if guide.note != "" and not _pad_ours() and play == Play.NONE:   # (a game put down that has had its stamp)
+		_say(guide.note, 4.0)
+		guide.note = ""
 	var showing := Time.get_ticks_msec() / 1000.0 < notice_until
 	var use := _pressed("e", Input.is_key_pressed(KEY_E))
 	var click := _pressed("click", Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))   # (a click: the same as E)
@@ -3808,7 +3827,7 @@ func _process(delta: float) -> void:
 	var perf_t0 := Time.get_ticks_usec()
 	_museum_rate()
 	if first_start != null:   # (the whole size kept until it has decided)
-		if zone == Zone.HALL and not lab.active() and frame_count > 120 and not menu.is_open and not controls_card.is_open and first_start.step(get_viewport(), hall_wake >= 1.0, _rate_wanted()): first_start = null
+		if zone == Zone.HALL and not lab.active() and frame_count > 120 and not menu.is_open and not controls_card.is_open and not guide.is_open and first_start.step(get_viewport(), hall_wake >= 1.0, _rate_wanted()): first_start = null
 	elif frame_count > 600: auto_res.step(get_viewport(), _rate_wanted())   # (not while the museum starts: its late frames are loading)
 	if not RenderingServer.frame_pre_draw.is_connected(_pf_pre_draw):
 		RenderingServer.frame_pre_draw.connect(_pf_pre_draw)
@@ -3971,6 +3990,7 @@ func _process(delta: float) -> void:
 	if frame_count == 600: since_600 = Time.get_ticks_usec()
 	gpu_ms = lerpf(gpu_ms, RenderingServer.viewport_get_measured_render_time_gpu(vp), 0.02)
 	cpu_ms = lerpf(cpu_ms, RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu(), 0.02)
+	guide.tick(delta)
 	if lab.active():
 		_way_in(delta)
 		_hall_lights(delta)
@@ -4036,6 +4056,9 @@ func _process(delta: float) -> void:
 			var place: Array = warp_places()[int(x.substr(4).get_slice("@", 0))]
 			warp_to(place)
 			print("warp: %s - %s, may walk there: %s" % [place[0], Zone.keys()[zone], str(_allowed(player_pos))])
+		if (x == "guidecheck" or x == "smokewalk") and frame_count == 100: load("res://guide_check.gd").new().run(self)
+		if x == "guidebake" and frame_count == 60: load("res://guide_bake.gd").new().bake(self)   # (the guide book's floor plans)
+		if x.begins_with("guide_") and frame_count == 200: guide.open(int(x.substr(6)))
 		if x.begins_with("pitch") and frame_count >= 40:   # (tests: --x=pitchN - after a warp, the eyes N degrees up)
 			pitch = deg_to_rad(float(x.substr(5)))
 		if x.begins_with("view_") and frame_count == 30:   # (tests: --x=view_X_Y_Z_YAW_PITCH - anywhere, degrees)

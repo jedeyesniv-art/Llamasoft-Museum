@@ -153,6 +153,8 @@ games and files the Collection has - it would have zero games without it. A rele
   {L3} is "Close" out of a game, "Leave" out of a place (a chair). A spot that offers a game sets the room's `about`
   (its tile): {Y} there shows the launcher's text (about.gd). Any article or text hung up goes to main.reader.add()
   (reader.gd: A reads it close - a free eye in a cone, LT / RT height, L3 back; room2.gd _press: the magazines).
+  THE GUIDE BOOK (guide_book.gd, Start): a new game in the museum needs a row in its GAMES (+ playing_now / place); a
+  room's shape changed: --x=guidebake makes guide_maps.gd again. guide_check.gd (in the smoke walk) reports what is missing.
   INFO PANELS are placards: tools/museum/plaques.py (the key art's look: its orange field, pixel letters, our llama;
   Inter text) -> Museum\art\plaques, hung by Look.placard and given to the reader - no more Label3D cards.
   THE ROOM BOARDS (an A3 one a room: boards.gd): their words are docs/museum/BOARDS.md, the owner's to edit; boards.bat draws them. A GAME THAT MAY BE MISSING (Steam / bring-your-own):

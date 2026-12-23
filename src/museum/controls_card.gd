@@ -22,6 +22,7 @@ const WALK := [
 	["{LT}", "Zoom", ""],
 	["{LB}{RB}", "Select a handheld", ""],
 	["{Y}", "Play the handheld", ""],
+	["{START:G}", "The guide book", ""],
 	["{BACK}", "The menu", ""],
 ]
 
@@ -116,7 +117,7 @@ func _draw() -> void:
 			if row[2] != "":
 				var w := Ui.weight(500).get_string_size(row[1], HORIZONTAL_ALIGNMENT_LEFT, -1, int(size)).x
 				draw_string(Ui.weight(400), Vector2(tx + w + 14.0 * u, y + size * 0.36), row[2], HORIZONTAL_ALIGNMENT_LEFT, -1, int(size * 0.62), dim)
-			y += 78.0 * u
+			y += 70.0 * u
 	# the way on
-	var fy := y0 + 78.0 * 5.0 * u + 40.0 * u
+	var fy := y0 + 70.0 * 6.0 * u + 30.0 * u
 	Ui.line(self, Vector2(left, fy), 24.0 * u, "{A:Enter} Continue", Color(Ui.TEXT, e * (0.75 + 0.25 * sin(_since * 3.0))), Ui.weight(500), 2.0 * u)

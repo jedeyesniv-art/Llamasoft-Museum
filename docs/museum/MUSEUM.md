@@ -3077,6 +3077,22 @@ Explorer pop up over the museum")
 - OPEN: the museum has no smoke check; old rooms keep their unshadowed lamps (leaks to watch for as each is redone);
   the prompts still plain text; FSR 2 on CRT patterns unjudged; the menu's Credits page.
 
+- THE GUIDE BOOK (owner 2026-12-23: "a museum guide book where we could stamp games we've played ... each room had it's
+  own page"; guide_book.gd): Start (G) on the walk. LB / RB (or left / right) turn, A goes to the page's room, B / Start
+  closes. Ten pages, titled as the room boards are; 70 games. Left: the room's games. Right: its floor plan, each game's
+  icon at its place, "you are here".
+  - A STAMP (our llama on a red disc) after 10 s in the visitor's hands with the game's pictures coming (playing_now,
+    tick), or one start from the launcher (its settings' played_<id>, read as the book opens). A new one comes down as
+    its page is shown. 3D Labyrinth: the way in walked, not skipped. The launcher does not say which version it
+    started, so gr2018 stamps Goat Up VR and Gridrunner VR both, and txk both the Vita's and the holodeck's.
+    Psychedelia and Syncro II: their faces of the Panopticon (Psychedelia on the holodeck's great screen too).
+  - Kept in <userdata>/guide_book.cfg, one for the PC and the Deck; each write takes in what is in the file first.
+  - A game not on this machine is grey, "Not installed", and out of the count.
+  - THE PLANS are the museum's own floor (_allowed): --x=nointro,aside,guidebake --quit-after=90 writes guide_maps.gd
+    (about 20 s). Again after a room's shape changes.
+  - Tests: --x=guide_N (page N open at frame 200), stamps_<key>; guide_check.gd (--x=guidecheck, and in the smoke
+    walk): each way of playing gives the right stamp, each game is on its plan, each page's warp leads to its room.
+
 ## 15. THE SPIKES THAT BECAME ROOMS (their stands still run: vr.bat, holodeck.bat)
 
 ### Now
