@@ -2634,3 +2634,17 @@ t2k_settings.txt); `cmd //c build.bat` from bash silently builds nothing (use Po
   holodeck: the bridge's TxkEyePoses / TxkTrackingState / TxkCreateHmd hooked (the museum's head and field of view),
   the left eye's picture over the museum's link (src/exhibit.cpp, now in this build with ws2_32), its pad, its volume.
   Without TXKPC_EXHIBIT nothing changes. docs/museum/MUSEUM.md "GOAT UP IN THE DRUM ..." has the rest.
+
+### T4K gone mid-play on the Deck (2026-12-23; owner: "the game reset itself ... when I collected a powerup") - OPEN
+- In the museum, after 7 min 47 s: the game's process ended about 18:48:29 and the museum started it again (steam_games.log:
+  a second Tempest4000.exe). 60 pictures a second to the end, its memory level (671-679 MB). How it ended is not known:
+  the restart wrote over helper.log.
+- So from now on: the helper logs a CRASH (code, module + offset, registers, the stack's words in the game's code) and an
+  orderly end ("the game closed by itself"; neither line = ended from outside); the museum keeps helper.1 - .3.log
+  (exhibit.gd _keep_logs) and says when a game's link went; from Steam: t4k_autostart.old.log. The helper's part is this
+  repo's: C:\Tempest2k's src/t4k doesn't have it yet.
+- NOT IT: the one crash Windows had recorded here (4 Dec, Win7-8 exe + 92c9e) is the game's own, at its end: its Steam save
+  thread (492d40) waits on an object the closing game (492870) has just freed.
+- Tried here: a stand-in museum playing copies of the Win7-8 exe at random, about 3-5 times speed, no Steam (a stub
+  steam_api.dll): about an hour of play, power-ups taken,
+  no crash - but only on levels 1-3 (the random player gets no further, also from the owner's save).

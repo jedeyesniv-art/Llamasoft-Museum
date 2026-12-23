@@ -230,6 +230,16 @@ static var _had_front := true
 var start_fn := Callable()
 
 
+# The helper's last three logs kept (.1 the newest): a game that went mid-play is started again, and its log was
+# written over with it (2026-12-23, Tempest 4000 on the Deck).
+static func _keep_logs(log_path: String) -> void:
+	if not FileAccess.file_exists(log_path): return
+	var b := log_path.get_basename()
+	for i in [2, 1]:
+		if FileAccess.file_exists("%s.%d.log" % [b, i]): DirAccess.rename_absolute("%s.%d.log" % [b, i], "%s.%d.log" % [b, i + 1])
+	DirAccess.rename_absolute(log_path, b + ".1.log")
+
+
 func start_process() -> void:
 	if start_fn.is_valid():
 		start_fn.call()
@@ -243,6 +253,7 @@ func start_process() -> void:
 		if told_size != Vector2i.ZERO: f.store_string("width = %d\nheight = %d\n" % [told_size.x, told_size.y])
 		if steam_exe != "":
 			DirAccess.make_dir_recursive_absolute(userdata)
+			_keep_logs(userdata.path_join("helper.log"))
 			f.store_string("log = %s\n" % userdata.path_join("helper.log").replace("/", "\\"))
 		f.close()
 		_guard(true)
@@ -460,6 +471,7 @@ func poll() -> void:
 	if connected:
 		connected = false
 		lost = true
+		print("exhibit: %s - its link went at %.1f s: started again" % [game_id, now])
 		_reader_end()
 		tcp.disconnect_from_host()
 		restart_at = now + 0.6
