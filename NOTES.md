@@ -1669,6 +1669,18 @@ lwin::FindProcess skips our own process), Project-I (I, Robot); Moose Life unkno
   the previous / next year's first game, X (key X) = next version, LT / RT (key V) = list <-> strip (saved: view).
   The strip keeps Up / Down for versions, X as well. The warp on start comes out of the list's cover.
 
+## The games' documents in the List view (2026-12-23; src/launcher_docs.cpp, launcher_view.cpp ListBody)
+Owner: "The launcher has its text showing in the List view, could we add the docs to that also?" The museum's own files
+(tools/museum/documents.py -> Museum\documents): a row of small pages between the facts and the text. LS / D goes to
+them, Left / Right picks, A opens, B back; a tap opens one. The reader has the museum's controls (LB / RB pages, LT / RT
+zoom, a stick moves, B back; mouse: drag, wheel). The cover is smaller where a game has documents (0.46 of the panel, not
+0.62) to leave the text its room.
+- The pages are WebP: libwebp's decoder (v1.6.0, third_party/libwebp, fetched) in the launcher alone. Read on a thread;
+  each page is kept with its halves, as SDL's renderer has no mipmaps and a big scan drawn small would shimmer.
+- Where: museum\files\documents in a museum edition (one copy for both programs), documents\ in the Collection alone.
+- The prime marks the font lacks are swapped for plain quotes. Tests: --script (d, back, wheel+, doc<N>); the smoke
+  check launcher/documents.
+
 ## Favourites and shelves (2026-12-14; launcher.cpp Shelves / OnShelf / Favourites, launcher_view.cpp ShelfBar)
 - Favourites: Y (key F) adds / removes the game in focus (settings: favourites = ids, comma-separated); a gold star
   after its title in the list, "* FAVOURITE" in the panel, stars around the strip's info line. Not the links.

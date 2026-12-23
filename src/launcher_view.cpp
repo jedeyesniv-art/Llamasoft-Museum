@@ -5,6 +5,7 @@
 // The look before (neon on black, the pixel font, each game's moving background, the Strip of covers) is in git
 // history up to 2026-12-19.
 #include "launcher_view.h"
+#include "launcher_docs.h"
 #include "settings.h"
 #include "collection.h"
 
@@ -192,6 +193,7 @@ std::string Sentence(const std::string& s) {
 std::string g_filter_note;
 bool g_b_clears = false;
 std::string g_jump_hint = "YEAR";
+int g_doc_pick = -1;        // SetDocPick
 float g_notes_scroll = 0;   // the list's notes: lines scrolled (ScrollNotes)
 
 // Touch / mouse: what was drawn where (this frame), newest first when asked.
@@ -261,9 +263,14 @@ void Header(int sel, int n) {
 void HintRow(const Entry& e, float y, bool list) {
   const float w = W(), u = U();
   std::vector<std::pair<std::string, int>> parts;
+  const bool docs = list && !ldocs::For(e.id).empty(), picking = docs && g_doc_pick >= 0;
+  if (picking) {
+    parts = {{"{A}  Open", kHintStart}, {"\xe2\x86\x90 \xe2\x86\x92  Choose", 0}, {"{B}  Back to the games", kHintB}};
+  } else {
   parts.push_back({"{A}  " + Sentence(e.action), kHintStart});
   if (!e.variant_name.empty()) parts.push_back({"{X}  Version", kHintVersion});
   if (e.can_favourite) parts.push_back({e.favourite ? "{Y}  Unfavourite" : "{Y}  Favourite", kHintFavourite});
+  if (docs) parts.push_back({"{LS}  Documents", kHintDocs});
   if (list) parts.push_back({"\xe2\x86\x90 \xe2\x86\x92  " + Sentence(g_jump_hint), 0});
   parts.push_back({"{LB} {RB}  Shelf", kHintShelfNext});
   parts.push_back({"{LT} {RT}  View", kHintView});
@@ -271,6 +278,7 @@ void HintRow(const Entry& e, float y, bool list) {
   parts.push_back({"{BACK}  Menu", kHintMenu});
   parts.push_back({g_b_clears ? "{B}  All games" : "{B}  Quit", kHintB});
   if (!g_extra_hint.empty()) parts.push_back({Sentence(g_extra_hint), 0});
+  }
   float size = 20 * u, gap = 36 * u;
   auto total = [&] {
     float t = 0;
@@ -528,7 +536,8 @@ void ListBody(int sel, float dt, const std::string& message) {
   const float px = lx + lw + Margin(), pw = w - px - Margin(), py = top + 26 * u, ph = view - 52 * u;
   Fill(px, py, pw, ph, kDark);
   const float pad = 36 * u;
-  const float ch = std::min(ph * 0.62f, (pw * 0.38f) * 4 / 3), cw = ch * 0.75f, cx = px + pad, cy = py + pad;
+  const std::vector<ldocs::Doc>& docs = ldocs::For(e.id);
+  const float ch = std::min(ph * (docs.empty() ? 0.62f : 0.46f), (pw * 0.38f) * 4 / 3), cw = ch * 0.75f, cx = px + pad, cy = py + pad;
   const Art& art = g_art[sel];
   SDL_Texture* cover = CoverOf(art.shown);
   SDL_Texture* old = art.mix < 1.f ? CoverOf(art.from) : nullptr;
@@ -570,7 +579,32 @@ void ListBody(int sel, float dt, const std::string& message) {
   // "\x01" a heading, "\x06" a small heading, "\x03" a bullet, "\x02" a line kept as it is; "\x04" first: only while
   // a pad is connected, "\x05": only while none is (games_text.h). {A}-style tokens drawn as the pad's buttons. The
   // right stick scrolls them.
-  const float notes_top = std::max(ty, cy + ch) + 28 * u, notes_bottom = py + ph - pad - e.help.size() * 26 * u;
+  float notes_top = std::max(ty, cy + ch) + 28 * u;
+  if (!docs.empty()) {   // its documents: a row of small pages, what the picked one is over them
+    const bool picking = g_doc_pick >= 0;
+    const int nd = int(docs.size()), at = std::clamp(g_doc_pick, 0, nd - 1);
+    const float room = pw - 2 * pad, gap = 14 * u, bh = 92 * u, bw = std::min(70 * u, (room - gap * (nd - 1)) / nd);
+    if (picking) {
+      const std::string kind = sans::Fit(docs[at].kind, 20 * u, room, sans::SemiBold);
+      Text(kind, cx, notes_top, 20 * u, kInk, sans::SemiBold);
+      const float kw = Tw(kind, 20 * u, sans::SemiBold) + 16 * u;
+      if (room - kw > 60 * u) Text(sans::Fit(docs[at].about, 20 * u, room - kw), cx + kw, notes_top, 20 * u, kDim);
+    } else {
+      Text(nd == 1 ? "1 document" : std::to_string(nd) + " documents", cx, notes_top, 20 * u, kInk, sans::Bold);
+    }
+    const float dy = notes_top + 38 * u;
+    for (int i = 0; i < nd; ++i) {
+      const float x = cx + i * (bw + gap);
+      if (picking && i == at) Fill(x - 5 * u, dy - 5 * u, bw + 10 * u, bh + 10 * u, kInk);
+      Fill(x, dy, bw, bh, {0.86f, 0.82f, 0.74f});
+      if (SDL_Texture* t = ldocs::Thumb(docs[i])) Picture(t, x, dy, bw, bh, true);
+      else   // words: lines on a page
+        for (int l = 0; l < 7; ++l) Fill(x + bw * 0.14f, dy + (12 + l * 11) * u, bw * (l == 0 ? 0.5f : l == 6 ? 0.4f : 0.72f), std::max(1.f, (l == 0 ? 5 : 3) * u), kField, l == 0 ? 1.f : 0.55f);
+      AddHit(HitKind::Doc, i, x - gap / 2, dy, bw + gap, bh);
+    }
+    notes_top = dy + bh + 26 * u;
+  }
+  const float notes_bottom = py + ph - pad - e.help.size() * 26 * u;
   if (!e.notes.empty() && notes_bottom - notes_top > 60 * u) {
     const float ns = 20 * u, lh = 30 * u, nx = cx, nw = pw - 2 * pad - 20 * u, bi = 22 * u;
     const double as = settings::Num("test_notes_pad", -1);   // (tests: --set=test_notes_pad=1 / 0)
@@ -665,6 +699,8 @@ void ListBody(int sel, float dt, const std::string& message) {
 }
 
 }  // namespace
+
+void SetDocPick(int i) { g_doc_pick = i; }
 
 void ScrollNotes(float lines) { g_notes_scroll = std::max(0.f, g_notes_scroll + lines); }
 

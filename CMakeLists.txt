@@ -82,13 +82,27 @@ file(COPY third_party/fuse-libretro/fuse/roms/48.rom DESTINATION ${CMAKE_BINARY_
 target_include_directories(retro8 PRIVATE third_party/chips)
 target_link_libraries(retro8 PRIVATE common zlib_inflate m6502 resid altirraos opengl32 winmm)
 
+# WebP pictures read (libwebp's decoder alone, BSD 3-Clause): the games' documents in the launcher (src/launcher_docs.cpp).
+file(GLOB WEBP_DEC third_party/libwebp/src/dec/*.c third_party/libwebp/src/dsp/*.c third_party/libwebp/src/utils/*.c)
+list(FILTER WEBP_DEC EXCLUDE REGEX "/(cost|enc|lossless_enc|ssim)[^/]*\\.c$|_encode_utils\\.c$|bit_writer_utils\\.c$|quant_levels_utils\\.c$|_(neon|msa|mips32|mips_dsp_r2)\\.c$")
+add_library(webp_dec STATIC ${WEBP_DEC})
+target_include_directories(webp_dec PUBLIC third_party/libwebp)
+target_compile_options(webp_dec PRIVATE -w)
+foreach(f ${WEBP_DEC})   # (these run only on a processor that has them: libwebp asks it first)
+  if(f MATCHES "_sse41\\.c$")
+    set_source_files_properties(${f} PROPERTIES COMPILE_OPTIONS "-msse4.1")
+  elseif(f MATCHES "_avx2\\.c$")
+    set_source_files_properties(${f} PROPERTIES COMPILE_OPTIONS "-mavx2")
+  endif()
+endforeach()
+
 # llamasoft.exe (the collection's exe in the play folder, named in src/collection.h): the launcher - picks a game
 # and starts its program (retro8.exe --game=<version>), another collection's, or Steam.
-add_executable(llamasoft WIN32 src/launcher.cpp src/launcher_view.cpp src/launcher_sound.cpp src/launcher_win.cpp
+add_executable(llamasoft WIN32 src/launcher.cpp src/launcher_view.cpp src/launcher_docs.cpp src/launcher_sound.cpp src/launcher_win.cpp
                src/catalogue.cpp src/gamefiles.cpp src/games8.cpp src/games_text.cpp src/museum_start.cpp src/steam_shortcut.cpp src/unzip.cpp src/minotaur/minotaur.cpp src/minotaur/mrvr/mrvr.cpp src/lightsynth/ls_tiles.cpp src/tempest/tempest_tiles.cpp src/tempest/t3k_compress.cpp src/tempest/t3k_runtime/stb_vorbis.c
                third_party/qrcodegen/qrcodegen.cpp res/collection.rc
                res/utf8.manifest)
-target_link_libraries(llamasoft PRIVATE common zlib_inflate winmm advapi32 ws2_32)
+target_link_libraries(llamasoft PRIVATE common zlib_inflate webp_dec winmm advapi32 ws2_32)
 set_source_files_properties(res/collection.rc PROPERTIES OBJECT_DEPENDS ${CMAKE_SOURCE_DIR}/res/collection.ico)   # (a new icon: built in again)
 # The game files table (tools/gamefiles.py): beside the launcher, read by src/gamefiles.cpp.
 configure_file(res/gamefiles.tsv ${CMAKE_BINARY_DIR}/gamefiles.tsv COPYONLY)

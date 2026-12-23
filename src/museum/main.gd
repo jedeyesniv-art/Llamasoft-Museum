@@ -60,6 +60,7 @@ const Inventory := preload("res://inventory.gd")
 const About := preload("res://about.gd")
 const ControlsCard := preload("res://controls_card.gd")
 const GuideBook := preload("res://guide_book.gd")
+const ComeBack := preload("res://come_back.gd")
 const MuseumMenu := preload("res://museum_menu.gd")
 
 const WALL_PORT := 47800
@@ -255,6 +256,7 @@ var lawn_hud: TextureRect
 var about: About                     # a game's text, on {Y} where a game is offered (about.gd)
 var about_here := ""                 # the tile whose text {Y} shows where the visitor stands ("": none - Y is the handhelds')
 var guide: GuideBook                 # the guide book: a page a room, a stamp a game played (guide_book.gd)
+var come_back: ComeBack              # where the visitor was, kept for the next visit (come_back.gd)
 var controls_card: ControlsCard      # the museum's controls, once, on a fresh save (controls_card.gd)
 var _card_asked := false
 var inventory: Inventory             # what the visitor carries (the iPad, later the Vita): Y goes round them (inventory.gd)
@@ -494,6 +496,9 @@ func _ready() -> void:
 	menu_layer.add_child(menu)
 	menu.setup(self, ud)
 	guide.setup(self, ud, userdata != "")
+	if userdata != "" or not hands_off:   # (a scripted run on the real saves leaves them be)
+		come_back = ComeBack.new()
+		come_back.setup(self, ud)
 	SyncNudge.setup(tries)   # (the Steam Deck: its Syncthing asked to send the logs as they're written - sync_nudge.gd)
 	# THE PERFORMANCE LOG (perf_log.gd): every run's frame rates, part by part, beside the museum's own log
 	var vs := DisplayServer.screen_get_size()
@@ -513,7 +518,7 @@ func _ready() -> void:
 	lab.setup(LAB_PORT, ud.path_join("3d_labyrinth_way_in"))
 	lab.into = ENTER_AT
 	lab.auto = auto_intro
-	if not tries.has("nointro") and (auto_intro or not (hands_off or auto_play or auto_lawn or pos_given)):
+	if not tries.has("nointro") and (auto_intro or tries.has("labwait") or not (hands_off or auto_play or auto_lawn or pos_given)):
 		lab.begin()
 		if lab.active(): hall_wake = 0.0
 	_lawn_wake_or_sleep_at_start()
@@ -2612,7 +2617,10 @@ func _build_hud() -> void:
 	inventory = Inventory.new()
 	layer.add_child(inventory)
 	prompt = PromptStack.new()
-	layer.add_child(prompt)
+	var over := CanvasLayer.new()   # (over the way in's picture too: labyrinth.gd's layers 4 and 5)
+	over.layer = 6
+	add_child(over)
+	over.add_child(prompt)
 	if tries.has("keys"): Ui.keyboard = true   # (tests: the prompts as the keyboard's)
 	if tries.has("psglyphs"): Ui.ps = true     # (... as a PlayStation pad's)
 	stats = Label.new()
@@ -4000,6 +4008,7 @@ func _process(delta: float) -> void:
 		_exchange(delta)
 		_way_in_view()
 		return
+	if come_back != null: come_back.tick(delta)
 	if frame_count == 30 and tries.has("nowalllamps"):   # (tests: what the wall's lamps / the screens' lamps cost)
 		for l in glow_lamps: l.visible = false
 	if frame_count == 30 and tries.has("nohalllamps"):
@@ -4057,6 +4066,7 @@ func _process(delta: float) -> void:
 			warp_to(place)
 			print("warp: %s - %s, may walk there: %s" % [place[0], Zone.keys()[zone], str(_allowed(player_pos))])
 		if (x == "guidecheck" or x == "smokewalk") and frame_count == 100: load("res://guide_check.gd").new().run(self)
+		if x == "smokewalk" and frame_count == 101 and come_back != null: come_back.check()
 		if x == "guidebake" and frame_count == 60: load("res://guide_bake.gd").new().bake(self)   # (the guide book's floor plans)
 		if x.begins_with("guide_") and frame_count == 200: guide.open(int(x.substr(6)))
 		if x.begins_with("pitch") and frame_count >= 40:   # (tests: --x=pitchN - after a warp, the eyes N degrees up)
@@ -4244,6 +4254,17 @@ func _way_in(delta: float) -> void:
 		for ax in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y, JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y, JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
 			if absf(Input.get_joy_axis(d, ax)) > 0.5: go = true
 	if _pressed("skip", start): lab.skip()
+	# (the last visit's place offered beside the first push: {X} goes there)
+	if come_back != null and not come_back.offer.is_empty() and lab.active() and lab.steps == 0:
+		var x := Input.is_key_pressed(KEY_F) or (tries.has("labcontinue") and frame_count == 400)
+		for d in Input.get_connected_joypads(): x = x or Input.is_joy_button_pressed(d, JOY_BUTTON_X)
+		if x and lab.prompt == "": go = false   # (held before the offer is up: not a push on)
+		elif x:
+			lab.skip()
+			_lab_lens()
+			prev_buttons["x"] = true   # (the press is not one there too)
+			come_back.go()
+			return
 	if hands_off and not auto_intro: go = false
 	var hz := DisplayServer.screen_get_refresh_rate()
 	lab.step(delta, go, hz if hz >= 1.0 else 60.0, get_viewport().get_visible_rect().size)
@@ -4278,7 +4299,7 @@ func _way_in_view() -> void:
 	# in the bedroom nothing of the museum is heard (owner 2026-12-15): the hall's sound fades out past its door
 	bedroom_quiet = move_toward(bedroom_quiet, 1.0 if room3 != null and (room3.inside(player_pos) or room4.contains(player_pos)) else 0.0, get_process_delta_time() / 1.2)
 	AudioServer.set_bus_volume_db(hall_bus, minf(lab.hall_db, linear_to_db(maxf(0.0001, 1.0 - bedroom_quiet))))
-	prompt.text = lab.prompt
+	prompt.text = lab.prompt + (come_back.row() if come_back != null and lab.prompt != "" else "")
 	prompt.modulate.a = 1.0
 	lawn_hud.visible = false
 	stats.visible = show_stats
@@ -4332,6 +4353,7 @@ func _screens_text() -> String:
 
 
 func _exit_tree() -> void:
+	if come_back != null: come_back.save()
 	if perf != null: perf.close(Time.get_ticks_msec() / 1000.0)
 	_exit_rest()
 	SteamWatch.finish()

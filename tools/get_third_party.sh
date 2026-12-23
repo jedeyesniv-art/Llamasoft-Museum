@@ -20,6 +20,8 @@
 #                              zxlite (src/native: the Spectrum games, native)
 #   third_party/musashi        kstenerud/Musashi @ 313ebf1b (MIT-style), unmodified - the 68000 core of llamatron.exe
 #                              (src/atari; our m68kconf.h is copied over its own at build time) and sgr.exe
+#   third_party/libwebp        webmproject/libwebp @ 4fa21912 (v1.6.0, BSD 3-Clause), unmodified - its decoder, in the
+#                              launcher (the games' documents: src/launcher_docs.cpp)
 #   third_party/grpp           Frogacuda/Gridrunner-Enhanced-Edition @ 5e7a8f98 (release 1.2.0; its code 0BSD, the
 #                              Llamasoft material and assets reserved - see its LICENSE.txt) + our patches (--edition,
 #                              --default-fullscreen, --quit-on-close, desktop GL on Proton), branch llamasoft-grpp -
@@ -61,6 +63,7 @@ fetch_at "$TP/fuse-libretro" https://github.com/libretro/fuse-libretro e997e2bc3
   llamasoft-fuse "$TP/patches/fuse-libretro"
 
 fetch_at "$TP/musashi" https://github.com/kstenerud/Musashi 313ebf1bd9f4d0d93341eb5ce21fd8a119e9dbdd
+fetch_at "$TP/libwebp" https://github.com/webmproject/libwebp 4fa21912338357f89e4fd51cf2368325b59e9bd9   # v1.6.0
 fetch_at "$TP/chips" https://github.com/floooh/chips 7ef8776f637a6424ac615da64de6b968b06de791
 fetch_at "$TP/grpp" https://github.com/Frogacuda/Gridrunner-Enhanced-Edition 5e7a8f985f40e3d7e49d42523eeb9a67818e49b3 \
   llamasoft-grpp "$TP/patches/grpp"

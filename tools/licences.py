@@ -82,6 +82,8 @@ PARTS = [
     ("stb_vorbis, stb_image, stb_truetype", "Sean Barrett and contributors", "public domain or MIT",
      "LlamasoftMuseum.exe, retro8.exe, tempest\\t3k.exe, musicbox.exe", "https://github.com/nothings/stb",
      [("stb - public domain or MIT.txt", T + "touchhle/vendor/stb/LICENSE")], ""),
+    ("libwebp (its decoder)", "Google", "BSD 3-Clause", "LlamasoftMuseum.exe", "https://github.com/webmproject/libwebp",
+     [("libwebp - BSD-3-Clause.txt", T + "libwebp/COPYING"), ("libwebp - patents.txt", T + "libwebp/PATENTS")], ""),
     ("QR Code generator", "Project Nayuki", "MIT", "LlamasoftMuseum.exe", "https://www.nayuki.io/page/qr-code-generator-library",
      [("QR Code generator - MIT.txt", "licences/texts/QR Code generator - MIT.txt")], ""),
     ("The libretro API", "the RetroArch team", "MIT", "retro8.exe, lightsynth\\, tempest\\, d2k.exe", "https://www.libretro.com",

@@ -3077,6 +3077,13 @@ Explorer pop up over the museum")
 - OPEN: the museum has no smoke check; old rooms keep their unshadowed lamps (leaks to watch for as each is redone);
   the prompts still plain text; FSR 2 on CRT patterns unjudged; the menu's Credits page.
 
+- COME BACK WHERE YOU LEFT (owner 2026-12-23: "a good feature"; come_back.gd): the place the visitor stands in is kept
+  in <userdata>/museum/last_place.cfg (as a new part of the museum is reached, every 20 s of walking, at the end) and
+  offered at the way in: "Press any button   {X} Continue in the Tempest Zone" (F on the keyboard). The exact spot and
+  look; a spot one can no longer stand in gives its room's warp; from a seat or a game, the last step before it. Nothing
+  is offered within 5 m of where the way in ends. Found with it: the prompts' layer lay UNDER the way in's picture, so
+  "Press any button" had never been seen - the prompts have a layer of their own now (6; the labyrinth's are 4 and 5).
+  Tests: --x=labwait (labcontinue: X at frame 400); come_back.gd check() in the smoke walk. Not tried with a pad.
 - THE GUIDE BOOK (owner 2026-12-23: "a museum guide book where we could stamp games we've played ... each room had it's
   own page"; guide_book.gd): Start (G) on the walk. LB / RB (or left / right) turn, A goes to the page's room, B / Start
   closes. Ten pages, titled as the room boards are; 70 games. Left: the room's games. Right: its floor plan, each game's

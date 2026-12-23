@@ -59,9 +59,10 @@ TO DO, the visit:
 - {Y} About it at Space Giraffe's TV, the bedroom's disks, the holodeck's panel (if wanted).
 IDEAS, the next level:
 - DONE 2026-12-23: THE GUIDE BOOK (Start / G; guide_book.gd, MUSEUM.md section 16): a page a room, its map, llama
-  stamps, warps. The owner to try on a pad and on the Deck (not committed, not in the play folder yet).
+  stamps, warps. Seen by the owner ("SO COOL"); to try on the Deck.
 - Era title cards as one crosses a threshold (the title, its years).
-- Come back where you left: "Continue in the Tempest Zone" beside the way in.
+- DONE 2026-12-23: COME BACK WHERE YOU LEFT ({X} at the way in; come_back.gd, MUSEUM.md section 16). For the owner to
+  try on a pad.
 - A codex page in the launcher and a plaque by every game, all from docs/games (one text for both).
 
 ### RESUME HERE (2026-12-22 - the Steam Deck work; branch museum-overhaul; last commit 89139ad, nothing pushed;
@@ -327,7 +328,7 @@ overhaul" has them in full):
   look is removed, not kept as a setting.
 - VIEWS: Mosaic (the first start's), Grid, List. The Strip is gone.
 - A CODEX PAGE per game on a button: description, controls, versions (each startable), a screenshot or two, a
-  facts box, a Documents line (what we hold; not openable yet). A still starts the game from the views.
+  facts box, its documents (IN THE LIST VIEW 2026-12-23: LS / D, src/launcher_docs.cpp - for the owner to try). A still starts the game from the views.
 - REACH: the launcher's menus, our shared in-game menu (src/menu), and the Tempest / Lightsynth menus through a
   "museum" theme added in their originals (their own sessions) and passed by this launcher only.
 - TEXT: docs/games/<tile id>.md for all 72 tiles (games, synths, Steam tiles, links): a one-line summary, a plaque

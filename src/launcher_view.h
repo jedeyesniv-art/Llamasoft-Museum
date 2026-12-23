@@ -41,6 +41,10 @@ struct Entry {
 // moves.
 void ScrollNotes(float lines);
 
+// The list's documents (launcher_docs.h: the selected game's, a row of small pages): the one picked, or -1 while the
+// games have the pad (LS / D goes to them and back).
+void SetDocPick(int i);
+
 // The shelves (LB / RB): their names, the one shown. Drawn as a bar under the title in every view.
 void SetShelves(const std::vector<std::string>& names, int current);
 // The filter and sort in use (Start), shown at the top right: "CAMELS  1980S  A TO Z" ("" = none).
@@ -58,9 +62,9 @@ Layout GetLayout();
 
 // Touch / mouse (owner 2026-12-19: tapping icons on the Deck): what the last Draw put at a point of the picture
 // (render output pixels) - a game (its index), a shelf (its index), or one of the hint row's buttons.
-enum class HitKind { None, Game, Shelf, Hint };
+enum class HitKind { None, Game, Shelf, Hint, Doc };
 enum HintAct { kHintVersion = 1, kHintStart, kHintFavourite, kHintShelfPrev, kHintShelfNext, kHintView, kHintFilter,
-               kHintMenu, kHintB, kHintMuseum, kHintAbout };
+               kHintMenu, kHintB, kHintMuseum, kHintDocs };
 // The museum's door in the header (the Collection + the museum edition: the walk is there to start).
 void SetMuseumDoor(bool there);
 struct Hit { HitKind kind = HitKind::None; int index = -1; };

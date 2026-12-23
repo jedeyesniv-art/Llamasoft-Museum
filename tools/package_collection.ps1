@@ -125,7 +125,7 @@ if (-not $Release -and (Test-Path $dist) -and -not (Test-Path $kept)) {
 }
 # Only what this script makes is replaced: the folder itself and anything else in it stay - Game Files\, and the
 # owner's own (owner 2026-12-17: Syncthing's .stfolder was deleted with the folder; .stignore, .stversions ...).
-$made = @("LlamasoftMuseum.exe", "README.txt", "art", "sounds", "steam_art", "library", "licences", "games") + $topFiles +
+$made = @("LlamasoftMuseum.exe", "README.txt", "art", "sounds", "steam_art", "library", "licences", "games", "documents") + $topFiles +
          $folders + @("museum", "vrexhibit", "musicbox.exe", "starter.exe")   # (the museum's parts too: a Collection-only refresh takes them out)
 $made = $made | Select-Object -Unique
 foreach ($m in $made) {
@@ -145,6 +145,13 @@ Copy-Filtered (Join-Path $repo "art\panels") (Join-Path $inside "art") ""
 # The games' text for the info panel: docs\games less each file's "To check" and "Sources" (tools\games_text.py).
 & python -I (Join-Path $repo "tools\games_text.py") ship (Join-Path $inside "games") | Out-Null
 if ($LASTEXITCODE -ne 0) { Write-Error "tools\games_text.py ship failed" }
+# The games' documents for the List view (src\launcher_docs.cpp): the museum edition has them in museum\files (below), one
+# copy for the launcher and the museum; the Collection alone gets its own.
+if ($Edition -eq "collection") {
+    $docs = Join-Path $repo "Museum\documents"
+    if (Test-Path $docs) { Copy-Filtered $docs (Join-Path $inside "documents") "" }
+    else { Write-Warning "no Museum\documents (tools\museum\documents.py): the launcher shows no manuals" }
+}
 # Steam library art for the launcher's "Add to Steam" (tools\steam_art.py, made for this edition).
 $steamArt = Join-Path $inside "steam_art"
 & python -I (Join-Path $repo "tools\steam_art.py") $steamArt "--edition=$Edition" | Out-Null

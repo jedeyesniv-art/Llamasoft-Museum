@@ -58,7 +58,8 @@ games and files the Collection has - it would have zero games without it. A rele
   Games also inside "Llamasoft: The Jeff Minter Story" still ship; it gets a Steam tile.
 - Tempest: no game files except the TxK PC beta (TxK VR Demo\, Frogacuda's gift; credit him). Arcade Tempest is
   dropped ("It's Tempest but not Llamasoft").
-- The museum's documents (manuals, sheets, newsletters: tools/museum/documents.tsv) all ship, whoever published them
+- The games' documents (manuals, sheets, newsletters: tools/museum/documents.tsv; read in the museum's info panel and
+  the launcher's List view, src/launcher_docs.*) all ship, whoever published them
   (owner 2026-12-23).
 - Sourcing: missing / replacement images may be downloaded from known archives (llamasoft.co.uk, archive.org, TOSEC /
   GameBase-style sets) into quarantine\, checked against VICE, and reported.
@@ -77,7 +78,8 @@ games and files the Collection has - it would have zero games without it. A rele
 - Three views of the same games (GRID, MOSAIC, LIST; the user's choice in settings), one selection / sort / filter.
   ONE TILE PER GAME, versions inside (near-twins share a tile: games8::TileOf). Sorted by release order. Filters:
   machine, series, favourites; More Llamasoft is a kind filter (links to the other collections and Frogacuda's).
-- Pad: X = next version, Y = favourite, LB / RB = shelves, LT / RT = view, Start = filter + sort, Back = menu (Add to
+- Pad: X = next version, Y = favourite, LB / RB = shelves, LT / RT = view, Start = filter + sort, LS = the
+  game's documents (List), Back = menu (Add to
   Steam, Credits, ...).
 - Mosaic icons: a sprite from the game (usually the player's); iOS games their iOS icon; Windows / Steam games and the
   synths their Windows icon; Gridrunner games the ship icons of their covers.
