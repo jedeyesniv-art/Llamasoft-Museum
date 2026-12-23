@@ -46,7 +46,7 @@ that plays colour and pattern in place of sound. It began a second line of work 
 since. In his newsletters from the time, Jeff describes making games between trips to South America to visit ruins and llamas.
 
 ### In this room
-Psychedelia plays across the whole of the far wall, and Colourspace lines the bend you behind you. In the middle stands Batalyx: six games in one - now in with a twist!
+Psychedelia plays across the whole of the far wall, and Colourspace lines the bend behind you. In the middle stands Batalyx: six games in one - now with a twist!
 
 - 1984 | Ancipital
 - 1984 | Psychedelia
@@ -63,7 +63,7 @@ Title: 16 BIT EVOLUTION
 Line: 1986 - 1992 · Atari ST
 
 ### The era
-The Atari ST arrived in 1985, It was a serious computer at a price a teenager could dream about, and it ended up in a great many bedrooms like this one.
+The Atari ST arrived in 1985. It was a serious computer at a price a teenager could dream about, and it ended up in a great many bedrooms like this one.
 
 It suited Llamasoft well and their games evolved significantly here. Trip-a-Tron turned it into a machine for playing light, and the games drew on the arcade classics Jeff Minter loved most. Llamatron, in 1991, was early shareware: copy it, pass it on, and send some money if you like it. Plenty of people did both.
 
@@ -111,7 +111,7 @@ Line: 2002 - 2014 · Pocket PC, iPhone and iPad, PlayStation Vita
 Always early adopters of new technology, Llamasoft embraced handhelds. Early devices like the PocketPC, then in 2011 the
 iPhone and iPad and onto Sony's Vita handheld.
 
-Many of these games were available until recently. The iOS Minotaur Arcade games were lost in Apple's conversion to 64-bit apps These have been recovered thanks to the efforts of the Llamasoft community, with Jeff's blessing. Frogacuda's port of the PocketPC's Gridrunner++ is a beautiful update to a forgotten classic.
+Many of these games were available until recently. The iOS Minotaur Arcade games were lost in Apple's conversion to 64-bit apps. These have been recovered thanks to the efforts of the Llamasoft community, with Jeff's blessing. Frogacuda's port of the PocketPC's Gridrunner++ is a beautiful update to a forgotten classic.
 
 ### In this room
 Each handheld hangs in its own light. Take one and it is yours to carry for the rest of the museum and play anywhere.
