@@ -15,10 +15,10 @@ synthesisers to listen to music by itself, and it can still be steered by hand.
 
 ## About
 The Virtual Light Machine - VLM-1 - is the light synthesiser in the Atari Jaguar CD's built-in CD player. When an
-audio CD played, the Jaguar's sound processor ran a Fourier transform on the music and its graphics processor drew
-an effect that followed the bass, the beats and the spectrum. The effects are laid out as nine banks of nine, chosen
-on the Jaguar pad's number keypad; they have no names, only a bank and effect number. A tenth bank, the one behind
-the machine's start-up screen, is hidden in the program.
+audio CD played, the Jaguar's sound processor ran a Fourier transform on the music, written by Ian Bennett, and its
+graphics processor drew an effect that followed the bass, the beats and the spectrum. The effects are laid out as nine
+banks of nine, chosen on the Jaguar pad's number keypad; they have no names, only a bank and effect number. A tenth
+bank, the one behind the machine's start-up screen, is hidden in the program.
 
 Earlier light synthesisers from Llamasoft - Psychedelia, Colourspace, Trip-A-Tron - made no use of sound: the player
 watched or listened and performed. The VLM listens by itself, which made it something that could be left running as
@@ -74,8 +74,6 @@ walks inside its picture.
 - Year: the catalogue has 1995 (the Jaguar CD's release, Wikipedia's Atari Jaguar CD article); Wikipedia's Jeff
   Minter list gives the VLM as "Atari Jaguar, 1994", and its Virtual Light Machine article says it was "developed
   ... in 1990" (the VLM-0 prototype, presumably).
-- Who wrote the sound analysis: the code notes call the DSP's FFT "Ian's FFT" (ians.s). The person's full name and
-  credit were not confirmed.
 - Whether VirtualLightMachine.jag is to be shipped: the Lightsynth Collection's own release includes it;
   tools/gamefiles.py here classes it as bring-your-own firmware ("the Jaguar CD's VLM (Atari's)").
 - The keyboard's Space key (listed among the keys in the notes; its action is not stated there).

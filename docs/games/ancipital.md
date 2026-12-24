@@ -62,9 +62,6 @@ Cippy is one.
 - The game's tune is seeded from bytes of the Commodore 64's own ROM, so our machine carries the stock ROM.
 
 ## To check
-- Versions: the "original" lines were corrected after the draft - the tile offers only our own machine's
-  version, and "original" is its Enhanced mode switched off (the emulated copy is not on the tile). What stays
-  on with Enhanced off (pad buttons, bug fixes) should be confirmed per game.
 - "Any other contact with a wall costs a life": read from the decode sheet's note on sprite-to-background
   collisions; worth a check in play.
 - What clears a room, in general terms: the decode sheet gives door hit counts, colour locks and the timer, not the
@@ -73,7 +70,6 @@ Cippy is one.
 - That the creature appears in Sheep in Space: from a search result's summary of Retro Gamer's "The making of
   Ancipital", not read in full. The same article is said to note that the map's solid walls form a llama.
 - The meaning of the word "ancipital" is not given here: no source was read for it.
-- Whether the keyboard alone can play (the joystick is the pad).
 
 ## Sources
 - disasm/ancipital_decode.md (rooms, gravity, doors, timer, lives, keys, the walk)

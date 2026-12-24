@@ -16,8 +16,9 @@ went on to drive Space Giraffe and Gridrunner Revolution.
 ## About
 Neon is the light synthesiser inside the original Xbox 360: play music on the console and it fills the screen with
 layered, feedback-driven light that moves with the sound. It was written by Jeff Minter ("Yak") and Ivan Zorzin
-("Giles") on a graphics engine first meant for Unity, a GameCube game cancelled in 2004, and shipped with the
-console in 2005. It is sometimes counted as the third Virtual Light Machine.
+("Giles") on a graphics engine first meant for Unity, a GameCube game cancelled in 2004, and shipped with the console
+in 2005. Jeff Minter does not count it as a Virtual Light Machine: VLM-3 was an unreleased program that came out of
+Unity, and Neon followed it.
 
 Jeff Minter's own manual for it draws the line he had drawn since Psychedelia: "What distinguishes a lightsynth
 from a visualiser is interactivity." Running by itself, Neon is "just what it does when it's not being used, just
@@ -25,8 +26,8 @@ like the attract mode of a game. Neon is there to be *used*". The first controll
 with the d-pad and moves the camera with the sticks; the other three controllers each play layers of the effect, so
 that four people can put on a show together.
 
-Because it came with every console, Neon was seen by far more people than any Llamasoft program before it. Its
-engine was used again in Space Giraffe and, in a later form for the PC, in Gridrunner Revolution (see Neon Rev).
+It came with every console. Its engine was used again in Space Giraffe and, in a later form for the PC, in Gridrunner
+Revolution (see Neon Rev).
 
 ## How to play
 Play music on the PC first, or drop music files on Neon's window.
@@ -75,13 +76,8 @@ In the museum Neon is the void: the visitor stands inside its picture.
 ## To check
 - Date: the catalogue uses 22 November 2005, the Xbox 360's North American launch. Wikipedia's Psychedelia article
   gives Neon as 2004.
-- "Sometimes counted as the third Virtual Light Machine": Wikipedia's Jeff Minter page lists Neon as "also known as
-  VLM-3"; its VLM article says VLM-3 was the basis of Unity, later upgraded into Neon. Jeff Minter's own account was
-  not found.
 - "For Microsoft" in the by-line, and Ivan Zorzin's credit: from Wikipedia's Neon article (a stub flagged for
   citations).
-- "Seen by far more people than any Llamasoft program before it" is an inference from its being in every console,
-  not a sourced claim; cut it if unwanted.
 - The readout: the package's readme says F1 shows it, the older history card says Back; the menu has a readout
   setting. Not confirmed which key works in this build.
 - Whether more than one pad can play here (the notes describe only controller 1 and the {LB} hand-over).

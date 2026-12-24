@@ -71,7 +71,6 @@ GamesMaster placed it 93rd in its 1996 list of the hundred best games. Minter re
 ## To check
 - Wikipedia's Llamatron article lists the Amiga version in 1991 too, while quoting Minter in March 1992 that the
   Amiga release was "just out". Only the ST version is here.
-- The second game sent to those who registered: not named in the sources read.
 - "His best-known ST game" in the Summary is the writer's judgement - keep, reword or source.
 - Which enemies cannot be killed, and the exact rule that ends a wave: from general knowledge of the game, not
   checked in our notes.

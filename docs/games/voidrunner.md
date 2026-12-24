@@ -66,9 +66,6 @@ made by others. All came out on Mastertronic's M.A.D. label.
 - Not included: the ZX Spectrum and MSX conversions.
 
 ## To check
-- Versions: the "original" lines were corrected after the draft - the tile offers only our own machine's
-  version, and "original" is its Enhanced mode switched off (the emulated copy is not on the tile). What stays
-  on with Enhanced off (pad buttons, bug fixes) should be confirmed per game.
 - The description of the formations, the enemies, the zapper and the camels and goats comes from Mastertronic's
   instructions for the ZX Spectrum version; that the C16 and C64 games match in every point was not checked. The same
   sheet gives thirty waves, the first sixteen selectable at the start, and five lives rising to nine: not stated
@@ -78,7 +75,6 @@ made by others. All came out on Mastertronic's M.A.D. label.
   mwenge's reading (and the comment in src/games8.cpp: "the original the C64 one converts").
 - A search result says Computer Gamer gave the C16 version a gold medal: not read, not stated.
 - Where the C64 tape image came from is not recorded in the notes read.
-- Whether the keyboard alone can play (the joystick is the pad).
 
 ## Sources
 - src/catalogue.cpp (years, series), src/games8.cpp (versions, files, PAL only, NativePilot, Skip, NativeSlowable),

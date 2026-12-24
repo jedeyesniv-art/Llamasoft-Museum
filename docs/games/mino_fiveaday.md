@@ -23,9 +23,9 @@ Each level is a day in five stages - Haytime, Crunchtime, Nicecupofteatime, Curr
 ending with a boss that shrugs off shots but not the fruit chain. Collect at least one fruit in every stage and the
 day ends with the "5 a day" bonus of an extra life.
 
-According to Wikipedia the game is a reworking of one of Jeff Minter's first experiments in iOS programming. It does
-not present itself as a Minotaur Project game, but its lettering is the Commodore 64's, and its sprite sheet is full
-of borrowed arcade ships. It was released on 2 April 2012; Paste made it its mobile game of the week.
+The game is a reworking of one of Jeff Minter's first experiments in iOS programming. It does not present itself as a
+Minotaur Project game, but its lettering is the Commodore 64's, and its sprite sheet is full of borrowed arcade ships.
+It was released on 2 April 2012; Paste made it its mobile game of the week.
 
 ## How to play
 - Steer the ship; it fires by itself the way it faces. Do not fly into the enemies.
@@ -62,8 +62,6 @@ recorded but this launcher does not show them (Minotaur Project Remastered's lau
 
 ## To check
 - The stage names and the boss rule are Wikipedia's, not checked in play here.
-- "Time Pilot" is Wikipedia's and Pocket Gamer's; the app's internal name is "tp", which may say the same (a guess,
-  not stated anywhere).
 - The app's version number was not noted.
 - Wikipedia gives no machine for this game in the Minotaur Project's list.
 

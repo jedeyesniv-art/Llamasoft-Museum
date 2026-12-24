@@ -24,9 +24,10 @@ rocket stations fire left, up and right. Its title explains the rest: "Too many 
 earthquake! Survive 60 meteors for bonus and rescue by mothership!" The final score adds a bonus for shooting
 accuracy, and the ten best scores are kept with a line of text each.
 
-Rox III is dated 1982 by Wikipedia and Rox 64 to 1983 by gamescrobbler.com; no year was found in either program.
-Both are written almost wholly in BASIC. Rox 64's title credits it "BY JEFF MINTER"; Rox III's says "Llamasoft
-presents". "Llamasoft: The Jeff Minter Story" includes Rox 64 and the ZX Spectrum Rox III.
+Jeff Minter remembers writing Rox III around December 1981, after a Rox II, and does not think Llamasoft ever sold the
+VIC-20 version. Rox 64 was his first Commodore 64 game, written in one evening in September 1982, the first night he
+had the machine working. Both are written almost wholly in BASIC. Rox 64's title credits it "BY JEFF MINTER"; Rox
+III's says "Llamasoft presents". "Llamasoft: The Jeff Minter Story" includes Rox 64 and the ZX Spectrum Rox III.
 
 ## How to play
 - A rock falls. Fire the rocket that will cross its path: left, up or right. One rocket flies at a time.
@@ -76,15 +77,11 @@ Rox 64 (Commodore 64):
 - Video: Rox III runs as an NTSC VIC-20 by default, Rox 64 as a PAL Commodore 64 (whichever is slower).
 
 ## To check
-- Rox III's year: Wikipedia only (the launcher once said 1983). NOTES.md lists it as still in doubt.
-- Rox 64's year: gamescrobbler.com only; not read again for this draft.
-- Why "III": no earlier Rox was found. The Jeff Minter Story's list has a "Rox" between Andes Attack and Attack of
-  the Mutant Camels, which the repo's notes take to be Rox 64.
+- Rox 64's year: written in September 1982 (Jeff Minter); on sale in 1983 by one web page alone.
 - Rox III's rules beyond the keys (what ends the game, its "secret bonus" and "Deltoid attack danger" messages) were
   read from the listing's text only, not played.
 - Jeff Minter on Rox 64: the "Halcyon Days" interview has him naming it with Ratman as an embarrassment; the wording
   was not read at first hand.
-- Keyboard: the keys listed are the games' own (retro8 passes the PC keyboard to the machine).
 
 ## Sources
 - src/catalogue.cpp (Rox III 1982: Wikipedia; Rox 64 1983: gamescrobbler.com; one tile, 2026-12-15)

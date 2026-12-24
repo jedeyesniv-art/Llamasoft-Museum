@@ -139,8 +139,8 @@ batalyx,syncro_ii,colourspace,colourspace_st	notb_1985_6	The Nature of the Beast
 iridis_alpha,torus,batalyx,colourspace	notb_1986_8	The Nature of the Beast	the Llamasoft newsletter, issue 8, 1986	yes	Llamasoft / Jeff Minter	reference/iridisalpha/docs/nature_of_the_beast.pdf#54-63
 iridis_alpha,torus	notb_1986_9	The Nature of the Beast	the Llamasoft newsletter, issue 9, 1986	yes	Llamasoft / Jeff Minter	reference/iridisalpha/docs/nature_of_the_beast.pdf#64-73
 colourspace_st,iridis_alpha	notb_1987_10	The Nature of the Beast	the Llamasoft newsletter, issue 10	yes	Llamasoft / Jeff Minter	reference/iridisalpha/docs/nature_of_the_beast.pdf#74-85
-trip_a_tron	notb_1988_early	The Nature of the Beast	the Llamasoft newsletter, early 1988	yes	Llamasoft / Jeff Minter	reference/iridisalpha/docs/NotB_Early_1988.pdf
-romc,trip_a_tron,colourspace_st	notb_1988_late	The Nature of the Beast	the Llamasoft newsletter, late 1988	yes	Llamasoft / Jeff Minter	reference/iridisalpha/docs/NotB_Late_1988.pdf
+trip_a_tron	notb_1988_early	The Nature of the Beast	the Llamasoft newsletter, autumn 1988	yes	Llamasoft / Jeff Minter	reference/iridisalpha/docs/NotB_Early_1988.pdf
+romc,trip_a_tron,colourspace_st	notb_1988_late	The Nature of the Beast	the Llamasoft newsletter, spring 1987	yes	Llamasoft / Jeff Minter	reference/iridisalpha/docs/NotB_Late_1988.pdf
 super_gridrunner,andes_attack_st,trip_a_tron,amc	notb_1989_10	The Nature of the Beast	the Llamasoft newsletter, October 1989	yes	Llamasoft / Jeff Minter	reference/iridisalpha/docs/NotB_Oct_1989.pdf
 llamatron,photon_storm,defender_2,super_gridrunner,andes_attack_st	notb_1991_early	The Nature of the Beast	the Llamasoft newsletter, early 1991	yes	Llamasoft / Jeff Minter	reference/iridisalpha/docs/NotB_Early_1991.pdf#1@90 + reference/iridisalpha/docs/NotB_Early_1991.pdf#2-8
 rmc_st,llamatron	notb_1991_09	The Nature of the Beast	the Llamasoft newsletter, September 1991	yes	Llamasoft / Jeff Minter	reference/iridisalpha/docs/NotB_Sept_1991.pdf

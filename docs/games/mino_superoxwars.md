@@ -23,8 +23,8 @@ neither.
 
 The two oxen are those of the festival of Parintins on the Amazon, where two teams retell the story of a resurrected
 ox; the game's own text sends players to learn "THE REAL STORY OF THE TWO OXEN". Scores are kept for each ox, for both
-together and for a pure game. Wikipedia calls it Llamasoft's first vertically scrolling shooter and gives the hardware
-of Namco's Galaga as the machine it stands for.
+together and for a pure game. It was Llamasoft's first vertically scrolling shooter. Wikipedia gives the hardware of
+Namco's Galaga as the machine it stands for.
 
 It was released on 24 June 2012 and reviewed well: Pocket Gamer and AppTudes 4.5 out of 5, ArcadeLife 88/100 (as
 listed by Wikipedia). It was made free in April 2015.
@@ -65,12 +65,9 @@ userdata\minotaur; OpenFeint and Game Center are switched off and nothing goes o
 recorded but this launcher does not show them (Minotaur Project Remastered's launcher does).
 
 ## To check
+- The machine it stands for: Wikipedia alone says Namco's Galaga board. A question for Jeff Minter or Ivan Zorzin.
 - The release date: 24 June 2012 (gingerbeardman, the launcher, Wikipedia's Super Ox Wars page); Wikipedia's Llamasoft
   page says July 2012 and a search result 9 July.
-- Influences: Wikipedia's game page says Xevious and Star Force; its Llamasoft page says "based on Ikaruga" (the
-  polarity). The plaque uses the first.
-- The imagined machine: Wikipedia says Namco's Galaga hardware; this collection's frame is called "Mega Drive splash
-  art". Which did Jeff Minter say?
 - Wikipedia's gameplay section is marked as unsourced; the rules above were not checked in play here.
 - The app's version number was not noted.
 

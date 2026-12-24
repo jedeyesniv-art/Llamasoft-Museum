@@ -68,9 +68,6 @@ Both: Esc opens our menu, F11 switches full screen.
 - Not included: the ZX Spectrum and Atari 8-bit versions, which were conversions by others.
 
 ## To check
-- Versions: the "original" lines were corrected after the draft - the tile offers only our own machine's
-  version, and "original" is its Enhanced mode switched off (the emulated copy is not on the tile). What stays
-  on with Enhanced off (pad buttons, bug fixes) should be confirmed per game.
 - That up / down on the stick move the force field and left / right the llama: taken from the 1984 review's
   description, not read from the code.
 - The number of levels: the Personal Computer News review speaks of 32 skill levels and of 99 levels.
@@ -78,7 +75,6 @@ Both: Esc opens our menu, F11 switches full screen.
   named there.
 - The C64 year (1984) rests on Wikipedia's list; mwenge's README dates the VIC-20 game 1984, its own title screen
   says "(C) 1983 LLAMASOFT".
-- Whether the keyboard alone can play (the joystick is the pad).
 
 ## Sources
 - src/catalogue.cpp (years, sources), src/games8.cpp (versions, files, pace), src/launcher.cpp (the tile)

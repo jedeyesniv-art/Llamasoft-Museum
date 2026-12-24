@@ -48,7 +48,7 @@ const std::vector<CardText>& Cards() {
         "Colourspace ST followed on the Atari ST in 1986, and Trip-A-Tron after that.",
         "Here: the original disk on an emulated Atari 800 (Atari800, Altirra's OS). As with Psychedelia, the music "
         "can play it or you can: the right stick pushes pulse, slow-motion, rush and shrink, the d-pad steps "
-        "symmetry and lightform, A strobes while held, Y changes the screen mode.",
+        "symmetry and lightform, B strobes while held, Y changes the screen mode.",
         "Source: mwenge's commented disassembly (github.com/mwenge/psychedelia)."}},
       {"colourspace_st", {"Colourspace on the Atari ST, and Jeff's first program for it - his first 68000 code, 'in those days there "
         "were no guru-books to help you figure it all out'. The mouse moves the light and the left button paints; "
@@ -60,13 +60,13 @@ const std::vector<CardText>& Cards() {
         "Here: the shareware disk on our own ST machine, Trip-A-Tron's. The music the PC plays can move the light "
         "and choose presets, palettes and symmetries; the left stick moves it yourself, RT paints, LB / RB the "
         "presets, the d-pad symmetry and shape, A a surprise. Its strobes are softened to a glow."}},
-      {"trip_a_tron", {"Jeff's big light synth for the Atari ST: two disks and a 145-page manual in an A5 binder. Presets and demos "
+      {"trip_a_tron", {"Jeff's big light synth for the Atari ST: two disks and a thick manual in a ring binder. Presets and demos "
         "on the keys, pop-up menus 'lightened by Jeff Minter's sense of humour', DEGAS and NEOchrome pictures that "
         "can be loaded and animated, and KML - a language of 120 commands for writing your own light shows.",
         "Its advert said it was 'not a sound to light program': it gave its users an interactive link between the "
         "ST and their imaginations, to enjoy along with music of all kinds. It became shareware in 1992.",
         "Here: the original disks on our own ST machine (from our Llamasoft on the ST project), with REACT TO "
-        "MUSIC - the music the PC plays drives it, as the advert never promised - and the manual on F1."}},
+        "MUSIC - the music the PC plays drives it, as the advert never promised - and the manual."}},
       {"vlm", {"Built into the Atari Jaguar CD: put in a music CD and the Virtual Light Machine turned it into light. The "
         "Jaguar's DSP listened to the CD (a fast Fourier transform of the audio) and its GPU drew one of 81 effects "
         "- nine banks of nine on the pad's keypad - reacting to the bass, the beats and the spectrum. A hidden "

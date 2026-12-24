@@ -23,10 +23,11 @@ pressing space bar! Flatten the enimies capital to land your plane!"
 Two questions set the game up: the degree of difficulty, which decides how many floors a bomb can take off, and the
 entry level, which sets how tall the city starts.
 
-The game had several names. Spectrum Computing records that it was first sold as Bomb Buenos Aires and then renamed
-Blitzkrieg, and that the ZX Spectrum version was called City Bomb. Wikipedia lists it as Bomb Buenos Aires (VIC-20,
-1982), also known as Bomber and Blitzkrieg; "Llamasoft: The Jeff Minter Story" calls it Bomber. The tape used here
-announces "BLITZKREIG BY LLAMASOFT SOFTWARE (C) JEFF MINTER 1982".
+The game had several names. It was first sold as Bomb Buenos Aires, a joke made during the Falklands War, with the
+Argentine flag on the buildings and Rule Britannia for a tune. The Daily Telegraph reported on it in June 1982,
+complaints followed, and it was sold again as Bomber - the name "Llamasoft: The Jeff Minter Story" uses. Spectrum
+Computing lists a ZX Spectrum version called City Bomb. The tape used here announces "BLITZKREIG BY LLAMASOFT SOFTWARE
+(C) JEFF MINTER 1982".
 
 ## How to play
 - Answer the two questions: degree of difficulty (1 - 5) and entry level (1 - 5).
@@ -64,13 +65,8 @@ announces "BLITZKREIG BY LLAMASOFT SOFTWARE (C) JEFF MINTER 1982".
 - Its cover in the launcher is a picture of play, since its title is a page of text.
 
 ## To check
-- The order and reason of the names (Bomb Buenos Aires, Blitzkrieg, Bomber, City Bomb): the catalogue cites Spectrum
-  Computing's entry 972, which refused to be read for this draft. No source was found for why it was renamed.
-- Wikipedia also gives "Aggressor" as a name for this game and an Atari ST version of 1988; another page of the
-  same article gives Aggressor as the US name of Andes Attack. Not resolved.
 - The spelling: the tape says BLITZKREIG; the launcher and this file use Blitzkrieg.
 - Where this copy of the tape came from (NOTES.md gives only the date it was added, 2026-12-13).
-- Keyboard: the keys listed are the VIC-20 game's own (retro8 passes the PC keyboard to the machine).
 
 ## Sources
 - src/catalogue.cpp (1982: "its tape: (C) JEFF MINTER 1982"; "ONCE BOMB BUENOS AIRES"; City Bomb on the Spectrum)

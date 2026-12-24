@@ -22,7 +22,7 @@ To read them all in one go: `python -I tools/games_text.py join` writes `docs/ga
 # Traxx
 
 - id: traxx
-- year: 1983
+- year: 1982
 - machines: VIC-20
 - by: Jeff Minter (Llamasoft)
 

@@ -10,15 +10,14 @@ Mow the lawn on a borrowed mower, with a dog for company and the neighbour after
 
 ## Plaque
 Nearly twenty years after Hover Bovver, Jeff Minter returned to its stolen lawnmower with a sequel for Pocket PC
-handhelds and Windows. The neighbour is still angry, the dog still helps, and there are now four mowers to make
-off with. The artwork is deliberately rough, and the theme tune is Minter himself, singing.
+handhelds and Windows. The neighbour is still angry, the dog still helps, and there are now five neighbours to borrow
+from. The artwork is deliberately rough, and the theme tune is Minter himself, singing.
 
 ## About
-Hover Bovver 2 is, in Llamasoft's words, a spiritual successor to the Commodore 64 game Hover Bovver. The player
-mows a lawn with a mower borrowed from a neighbour who wants it back, and a level ends when every tile of grass is
-cut. A dog helps. Points come from the mowing and from making trouble: hassling moles, the gardener, the police
-and the local vet, playing fetch with the dog, and collecting sheepies. There are four neighbours' mowers to take
-for a ride, and fifty levels.
+Hover Bovver 2 is, in Llamasoft's words, a spiritual successor to the Commodore 64 game Hover Bovver. The player mows
+a lawn with a mower borrowed from a neighbour who wants it back, and a level ends when every tile of grass is cut. A
+dog helps. Points come from the mowing and from making trouble: hassling moles, the gardener, the police and the local
+vet, playing fetch with the dog, and collecting sheepies. There are five neighbours to borrow from, and fifty lawns.
 
 The game was written for PDAs - Pocket PC handhelds - and uses the same thin layer as Llamasoft's Deflex of the
 same time, which the programs call the "Llamasoft Virtual Machine". The Windows version draws the handheld's

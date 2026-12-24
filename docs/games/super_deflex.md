@@ -66,10 +66,7 @@ machine were conversions by others. It keeps a table of the ten best scores with
 - Publisher, price and reviews: Spectrum Computing's entry (5063: Llamasoft, 48K) is cited in the repo's notes but
   the site refused to be read for this draft.
 - Lives: the listing counts lives down when Sid is lost; how many he starts with was not read.
-- "One of the few Spectrum games Minter wrote himself": from the repo's notes (World of Spectrum's list of
-  Llamasoft's original releases); worth confirming against his own account.
 - The launcher's title is SUPERDEFLEX (one word, as the game's own screen); Wikipedia writes "Super Deflex".
-- Keyboard: the keys listed are the Spectrum game's own (retro8 passes the PC keyboard to the machine).
 
 ## Sources
 - src/catalogue.cpp (1982: "its own title: (C) JEFF MINTER 1982"; "SID THE SILLY SPACE INVADER")

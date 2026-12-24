@@ -14,16 +14,16 @@ zappers along the edges all return, with new kinds of enemy and a scrolling back
 was sold, confusingly, under the name of another Llamasoft game: Attack of the Mutant Camels.
 
 ## About
-Matrix keeps the frame of Gridrunner: a ship on the lower part of a grid, firing up at squads of droids that wind
-down from the top, with zappers along the edges firing across. Wikipedia sums up the change as "new enemy types and
-a scrolling background". The routines of the game's code name some of the additions: camels, handled together with
-the zappers' laser shots, and a "deflexor". The VIC-20 version needs an 8K expansion, where Gridrunner had needed
-none.
+Matrix keeps the frame of Gridrunner: a ship on the lower part of a grid, firing up at squads of droids that wind down
+from the top, with zappers along the edges firing across. The background scrolls, and there is much more variety from
+level to level. Camels appear, with a bonus for sparing them; deflectors borrowed from Deflex turn the player's shots;
+and the Snitch, which cannot be shot, tells the zappers to fire at a player who stays in one place. The VIC-20 version
+needs an 8K expansion, where Gridrunner had needed none.
 
-Llamasoft published it in Britain in 1983 for the VIC-20 and the Commodore 64. In the United States, according to
-Wikipedia, it was released as Attack of the Mutant Camels - the name of a different Llamasoft game of the same year.
-The coverdisc of Retro Gamer issue 12, which carries Llamasoft's own 1996 set of files, has the VIC-20 Matrix under
-exactly that name.
+Llamasoft published it in Britain in 1983 for the VIC-20 and the Commodore 64. Jeff Minter wrote the VIC-20 version
+first and thinks it the better one. In the United States HES released it as Attack of the Mutant Camels - the name of
+a different Llamasoft game of the same year. The coverdisc of Retro Gamer issue 12, which carries Llamasoft's own 1996
+set of files, has the VIC-20 Matrix under exactly that name.
 
 The Commodore 16 and Plus/4 version is a conversion by Aaron Liddiment, published in 1986. Its grid is two rows
 taller than the Commodore 64's and it adds a colour cycle of its own. The series went on to Voidrunner in 1987.
@@ -70,13 +70,6 @@ Commodore 16 / Plus/4:
 - The VIC-20 year: the catalogue has 1983 citing Wikipedia; Wikipedia's Jeff Minter list, as read for this draft,
   gives the VIC-20 Matrix as 1982 (and Atari 8-bit and C64 as 1983). The Centre for Computing History's VIC-20
   tape is dated 1983.
-- Which machine came first: Wikipedia's Gridrunner article is reported as saying the C64; other records list the
-  VIC-20. Not settled.
-- The US release: publisher (the repo's notes say HES) and whether the VIC-20, the C64 or both carried the Mutant
-  Camels name.
-- How the game plays in detail - the camels, the deflexor, any other new enemy, the number of levels - is taken from
-  routine names in the disassembly ("camels + laser zaps", "deflexor"). The manual or a play-through should replace
-  the sketch above.
 - The notes record a remark that Jeff Minter called the C16 Matrix the best version in an old newsletter: which issue
   of the Llamasoft newsletter, and his words.
 - An Atari 8-bit Matrix exists (HES, a translation by G. Lenard, on the coverdisc); as another hand's conversion it

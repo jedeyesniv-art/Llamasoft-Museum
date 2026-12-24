@@ -19,7 +19,8 @@ shooter with a camel for a hero. It was published not by Llamasoft but by Master
 The name has never been settled: the title screen says "RETURN OF THE MUTANT CAMELS", the tape's file is "R.M.C.2",
 Zzap!64 reviewed it as Revenge of the Mutant Camels II, and it is often called simply Revenge II.
 
-The game's own screens show how it differs from its predecessor. A game starts with "SELECT WAVE.." and "CHOOSE A
+It has a hundred waves where Revenge had 42, laid out on a grid through which the player picks a path, going round any
+wave that proves too hard. The game's own screens show the rest. A game starts with "SELECT WAVE.." and "CHOOSE A
 WEAPON..": there is a shop, with weapons, shield factors, giant bullets, energy and an extra beastie priced in
 "creds", which are earned in play. The end of a game reports the percentage of the game completed, and a full
 clearance is greeted with "CONGRATULATIONS - 100 PERCENT - ZARJAZ!!".
@@ -29,7 +30,7 @@ clouds, statues, ground - and the game opens the machine's top and bottom border
 status display sit above the normal picture and messages appear below it. The title credits "A YAK PRODUCTION".
 
 ## How to play
-- Fire on the title, then pick a wave and a weapon.
+- Fire on the title, then pick a wave and a weapon. Any wave next to one you have already tried is open to you.
 - Walk the camel through the wave and shoot what attacks it.
 - Credits earned in play buy better weapons, shields and energy.
 - The game keeps a count of the beasts dealt with and of how much of the whole game you have completed.
@@ -57,18 +58,12 @@ status display sit above the normal picture and messages appear below it. The ti
 - Not included: the Atari 8-bit version of 1988, and the unrelated Amiga and PC games with similar names.
 
 ## To check
-- Versions: the "original" lines were corrected after the draft - the tile offers only our own machine's
-  version, and "original" is its Enhanced mode switched off (the emulated copy is not on the tile). What stays
-  on with Enhanced off (pad buttons, bug fixes) should be confirmed per game.
-- How the game plays in any detail (what the stick does besides walking, how a wave is won, how many waves there
-  are): only its on-screen text and NOTES.md were read. One web listing speaks of 100 levels: not confirmed.
 - The price (GBP 2.99) and "Zzap! #30" are from NOTES.md, which does not name its source. A web page gives Zzap!64's
   score as 90% (issue 10/1987): not confirmed from the magazine.
 - The title's music credit: NOTES.md has "MUSIC TRAD. PERUVIAN, ARR. BY BEM", mwenge's listing "ARR. BY BEN".
 - "Published not by Llamasoft": the launcher's maker line is "LLAMASOFT - MASTERTRONIC".
 - "The last of the Mutant Camels games on the Commodore 64" assumes no later C64 camel game; "Mutant Camels '89" is
   named in NOTES.md without a machine.
-- Whether the keyboard alone can play (the joystick is the pad; this game reads no keys at all).
 
 ## Sources
 - src/catalogue.cpp (year; the note "MUTANT CAMELS 2"), src/games8.cpp (the tape, the extraction, versions, the zoom

@@ -9,15 +9,15 @@
 Aliens swoop down to carry off the six humanoids along the ground; shoot them before they get away
 
 ## Plaque
-Abductor is a machine code shoot-'em-up for the unexpanded VIC-20, signed "(C) 1982 JCM". Aliens dive from the top
-of the screen to carry off the humanoids standing along the bottom, and the player's ship, firing one shot at a
-time, must stop them. It was written in the same year as Gridrunner.
+Abductor is a machine code shoot-'em-up for the unexpanded VIC-20, signed "(C) 1982 JCM". Aliens dive from the top of
+the screen to carry off the humanoids standing along the bottom, and the player's ship, firing one shot at a time,
+must stop them. It was written in the summer before Gridrunner.
 
 ## About
-Abductor runs on a VIC-20 with no memory expansion: the whole program is 3,584 bytes. The player's ship runs along
-the foot of the screen and fires upwards, one shot at a time. Six humanoids stand in a row along the ground.
-Aliens come down the screen, pick a humanoid up and carry it away; an alien shot while carrying drops its captive,
-which falls back down. At times the ship is doubled into a twin ship that fires on a wider front.
+Abductor runs on a VIC-20 with no memory expansion: the whole program is 3,584 bytes. The player's ship runs along the
+foot of the screen and fires upwards, one shot at a time. Six humanoids stand in a row along the ground. Aliens come
+down the screen, pick a humanoid up and carry it away; an alien shot while carrying drops its captive, which falls
+back down. Survive long enough and the ship becomes a larger one with a wider spread of fire.
 
 The game is one of those Jeff Minter wrote in machine code for the VIC-20 in 1982, the year of Andes Attack and
 Gridrunner. Its title screen reads "ABDUCTOR (C)1982JCM" - his initials. It reads the joystick only: no keys are
@@ -60,8 +60,6 @@ Abductor was included in "Llamasoft: The Jeff Minter Story" in 2024.
   lives there are, and how a wave ends still need a source or a play-through.
 - The year: the game's title says 1982; the tape inlay scanned at Everygamegoing says "(C) JEFF MINTER 1983".
 - Whether {START} does anything on the title (the notes say only that the game starts on fire).
-- "Written in the same year as Gridrunner" is from the two games' own dates; the order within 1982 follows The Jeff
-  Minter Story's list and is not otherwise confirmed.
 
 ## Sources
 - src/catalogue.cpp (1982: "Wikipedia; eHive (Llamasoft 1982)")

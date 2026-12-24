@@ -58,14 +58,10 @@ components present". The title music is an arrangement by James Lisney of Bach's
 - The series filter lists it with the Defender games.
 
 ## To check
-- Versions: the "original" lines were corrected after the draft - the tile offers only our own machine's
-  version, and "original" is its Enhanced mode switched off (the emulated copy is not on the tile). What stays
-  on with Enhanced off (pad buttons, bug fixes) should be confirmed per game.
 - How landing and grazing are done on the stick (the manual was not read; only its scans are linked from mwenge's
   README).
 - The 48 levels and the two-player mode: from Wikipedia, whose article is marked as needing more citations.
 - What exactly happens when the planet buster is fully charged.
-- Whether the keyboard alone can play (the joystick is the pad).
 
 ## Sources
 - src/catalogue.cpp (year: "Wikipedia (New Scientist review, December 1984)"; series), src/games8.cpp (the file,

@@ -9,9 +9,9 @@
 A quiet puzzle of angles: drop paddles in a moving ball's path to steer it onto the targets
 
 ## Plaque
-Deflex was among the first games Jeff Minter sold as Llamasoft, in 1981. Thirty years on he remade it for the iPad: a
-ball that only travels in straight lines, paddles placed in its path to turn it, and targets to collect against a
-clock, all to piano chords rather than explosions.
+Deflex is one of the oldest Llamasoft games: Jeff Minter wrote it for the VIC-20 in 1981. Thirty years on he remade it
+for the iPad: a ball that only travels in straight lines, paddles placed in its path to turn it, and targets to
+collect against a clock, all to piano chords rather than explosions.
 
 ## About
 A ball crosses the screen in straight lines and bounces back from the edges. The player cannot move it, only place a
@@ -19,11 +19,11 @@ paddle where it is, leaning one way or the other, to turn it left or right; a pa
 The aim is to steer the ball onto every target of a level before the clock runs out. The clock is refilled by each
 target collected, and worn down by hazards and by each paddle placed.
 
-The idea is one of Llamasoft's oldest: Deflex was written in 1981 for the VIC-20, the Commodore PET and the ZX81, as
-one endless screen with one target at a time. A version for the Pocket PC and Windows in 2002 (also in this
-collection) gave it levels with fixed layouts, and the iOS game of 2011 keeps those. It opens with a pretend tape load
-- "PRESS PLAY ON TAPE #1", "FOUND DEFLEX" - and its music is piano chords and arpeggios set off by what happens in
-play.
+The idea is one of Llamasoft's oldest: Deflex was first written on a Commodore PET at school, then for the ZX81 and,
+in 1981, the VIC-20, as one endless screen with one target at a time. A version for the Pocket PC and Windows in 2002
+(also in this collection) gave it levels with fixed layouts, and the iOS game of 2011 keeps those; it has 52 levels.
+It opens with a pretend tape load - "PRESS PLAY ON TAPE #1", "FOUND DEFLEX" - and its music is piano chords and
+arpeggios set off by what happens in play.
 
 It was released on 8 July 2011, the third of the iOS games. Wikipedia notes that it was not labelled as a Minotaur
 Project game, though it was built on the same engine by the same two people and is usually counted with them. Pocket
@@ -69,9 +69,6 @@ show them (Minotaur Project Remastered's launcher does).
   paddle buttons and the pause screen are; the pause button is the house rule).
 - The triggers as paddle buttons: PORTING-NOTES lists them; the first patch's table does not.
 - The app's version number was not noted.
-- 52 levels (the score boards' count in PORTING-NOTES): not confirmed as the game's whole length.
-- The 1981 machines are Wikipedia's (its Deflex page); the PC version's year (2002) is this collection's catalogue
-  entry.
 
 ## Sources
 - docs/minotaur/MINOTAUR.md, docs/minotaur/PORTING-NOTES.md (how each game runs, its screens and pad layout)

@@ -15,10 +15,11 @@ It was the last Gridrunner for more than a decade.
 
 ## About
 Super Gridrunner is the Gridrunner idea rebuilt for 16-bit machines. Snakes of segments enter along the top rail and
-work their way down the grid; the player's ship, which on the 8-bit machines kept to the bottom rows, now follows
-the mouse anywhere on the grid. The ship's nosecone can be dropped at a spot and left there to fire on its own, and
-the direction of its shot can be turned in five steps from straight up to straight down. Wikipedia's Gridrunner
-article notes it as the first game of the series with power-ups.
+work their way down the grid; the player's ship, which on the 8-bit machines kept to the bottom rows, now follows the
+mouse anywhere on the grid. The ship's nosecone can be dropped at a spot and left there to fire on its own, and the
+direction of its shot can be turned in five steps from straight up to straight down. It has the first power-ups of the
+series: a shot enemy may leave a tiny yak, which strengthens the shots, or a shield that lasts about thirty seconds.
+There are 64 levels. Jeff Minter wrote most of it in France, on a skiing holiday to which he had taken his Atari ST.
 
 The game has a level select that lets a player start again from near the furthest level reached, a table of forty
 high scores, and a built-in manual called GAME SECRETS. One key is "voluntary martyrdom": it costs a life, blows up
@@ -79,13 +80,7 @@ Both versions have the same controls.
   its title says "CRACKED BY THE ALIEN"); the Amiga disk is the Oracle crack.
 
 ## To check
-- The dates. The catalogue has 1989 for both; the ST's is the launcher's earlier, unchecked year. Wikipedia's list
-  of Minter's games says Amiga 1989, Atari ST 1991, and its Gridrunner article says "1991 for the Atari ST". The
-  catalogue notes a boxed ST release still to be checked.
-- Whether Super Gridrunner was the game sent to those who registered Llamatron (Wikipedia: registering "earned a
-  second Llamasoft game"), or only shared its disk.
-- What the power-ups are and how they are collected (not found in our notes).
-- The nosecone is called "the drone" in one place in our notes; the game's own word should be used.
+Nothing open.
 
 ## Sources
 - src/catalogue.cpp (years and their sources), src/launcher.cpp (tile, the ST / Amiga editions, files)

@@ -18,8 +18,9 @@ Hover Bovver is a maze game about mowing the lawn. The mower is borrowed, the ne
 straight at you for as long as the lawn takes. Cut every square of grass and the next garden follows. Lose the mower
 and you borrow another - from Jim, then Tom, then Alf - until nobody is left to ask.
 
-There is nothing to shoot. The dangers are domestic: hedges that block the way, flowerbeds that bring out the
-gardener when mown, an engine that overheats if you rush, and a dog whose patience runs out. The music is an
+Jeff Minter devised the game with his father. Flymo first agreed to lend its name and then took it back, so the mower
+is an "Air-Mo". There is nothing to shoot. The dangers are domestic: hedges that block the way, flowerbeds that bring
+out the gardener when mown, an engine that overheats if you rush, and a dog whose patience runs out. The music is an
 arrangement by James Lisney of the folk tune "Country Gardens".
 
 The Commodore 64 game came first; the Atari 8-bit version followed a year later, programmed by Aaron Liddiment.
@@ -76,13 +77,7 @@ Both: Esc opens our menu, F11 switches full screen.
   Llamasoft's own work.
 
 ## To check
-- Versions: the "original" lines were corrected after the draft - the tile offers only our own machine's
-  version, and "original" is its Enhanced mode switched off (the emulated copy is not on the tile). What stays
-  on with Enhanced off (pad buttons, bug fixes) should be confirmed per game.
 - The year: Wikipedia gives C64 1983 and Atari 8-bit 1984; the comment in src/games8.cpp says "1984, C64".
-- Aaron Liddiment as the Atari version's programmer rests on Wikipedia alone.
-- The player's name and the neighbour's are not given here: the original inlay was not read.
-- Whether the keyboard alone can steer (the code passes keys to the machine's keyboard; the joystick is the pad).
 - Whether the Dog Loyalty / Dog Tolerance rules are the same on the Atari.
 
 ## Sources

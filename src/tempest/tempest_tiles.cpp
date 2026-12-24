@@ -178,7 +178,7 @@ std::vector<std::string> CardFor(const std::string& id, const std::string& varia
         "Jeff Minter's Tempest 2000 (Llamasoft, Atari Jaguar, 1994) took the arcade game and turned it up to eleven: "
         "jumping, power-ups, an AI droid, particle explosions, warp bonus rounds between the webs, and a pounding "
         "techno soundtrack by Imagitec Design. It is still the game the Jaguar is best remembered for.",
-        "It has four games: Tempest 2000 itself, Tempest Plus (with a droid on your side), Tempest Classic (the "
+        "It has four games: Tempest 2000 itself, Tempest Plus (with a droid on your side), Traditional Tempest (the "
         "arcade rules) and Tempest Duel, two players fighting on one web."};
     if (variant == "JAGUAR")
       c.push_back("JAGUAR: the cartridge itself, emulated (Virtual Jaguar), with our Remaster renderer drawing the "

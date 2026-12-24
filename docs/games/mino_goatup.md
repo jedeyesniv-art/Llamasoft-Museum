@@ -66,11 +66,10 @@ scores and achievements are recorded but this launcher does not show them (Minot
 does).
 
 ## To check
+- The machine it stands for: Wikipedia alone says the ZX Spectrum. A question for Jeff Minter or Ivan Zorzin.
 - The release date: 6 September 2011 (gingerbeardman, used by the launcher) or 17 September 2011 (Wikipedia).
 - Changing the control type with {X} moves the game off the tilt control the stick drives: whether that should be
   offered at all here.
-- The ZX Spectrum as its imagined machine: Wikipedia only, marked "citation needed" there.
-- Where Jeff Minter named the three influences (Wikipedia cites him; the original page was not read).
 - The first-run opening (PORTING-NOTES: a fresh save shows How To Play, then the game plays itself) is not described
   above.
 

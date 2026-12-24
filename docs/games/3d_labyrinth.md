@@ -57,6 +57,7 @@ is on the screen while the maze is made. Wikipedia dates it to 1982. It has no s
 - Its cover in the launcher is the llama over "GENERATING MAZE..", since its title screen is a page of text.
 
 ## To check
+- The year: 1982 is Wikipedia's; the program itself gives none.
 - The year: 1982 is Wikipedia's (its list of maze video games and Jeff Minter's games list); the program itself
   gives no year.
 - "Llamasoft: The Jeff Minter Story" includes a ZX81 game called "3D 3D" and lists it first of all. Whether 3D
@@ -64,7 +65,6 @@ is on the screen while the maze is made. Wikipedia dates it to 1982. It has no s
 - Whether left / right turn on the spot or step sideways: the game says only "LEFT, RGHT"; not tried here.
 - "About three seconds" is from our measurement (210 frames to draw a step, 166 a turn); the frame rate it was
   measured at should be confirmed.
-- Keyboard: the keys listed are the VIC-20 game's own (retro8 passes the PC keyboard to the machine).
 
 ## Sources
 - src/catalogue.cpp (1982: "Wikipedia, List of maze video games"; The Jeff Minter Story lists "3D" first)

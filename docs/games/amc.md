@@ -15,10 +15,11 @@ Atari versions here are two different games on the same idea.
 
 ## About
 On the Commodore 64 the game is a horizontally scrolling shooter. The player's jet flies over a landscape in which
-giant camels walk steadily towards the home base. Each camel takes several dozen hits, and spits fireballs back. If
-a camel reaches the base the game is lost. When the last camel of a sector falls, the jet goes through a hyperspace
-run, dodging fast missiles, to the next and harder sector. Wikipedia notes its likeness to the Atari 2600 game The
-Empire Strikes Back, "with AT-AT walkers replaced by giant camels".
+giant camels walk steadily towards the home base. Each camel takes several dozen hits, and spits fireballs back. If a
+camel reaches the base the game is lost. When the last camel of a sector falls, the jet goes through a hyperspace run,
+dodging fast missiles, to the next and harder sector. Jeff Minter has said that it was loosely inspired by the walkers
+in Star Wars. Wikipedia notes its likeness to the Atari 2600 game The Empire Strikes Back, "with AT-AT walkers
+replaced by giant camels".
 
 The Atari 8-bit game of the same name and year is not a conversion. It is its own program: a jet over smoothly
 scrolling pyramids, a camel built from double-size sprites, a shield that collisions wear down, a camel radar under
@@ -67,14 +68,9 @@ Atari 8-bit, on the title:
 - Both run as PAL machines by default, the slower of the two standards: the Atari game scrolls 17 % slower on PAL.
 
 ## To check
-- Minter's own account of the game's origin (the Empire Strikes Back likeness is Wikipedia's; a magazine's
-  description of that game as resembling giant mechanical camels is often given as the spark, but no source was
-  read for it here).
 - The magazine quotations are taken from Wikipedia's article, not from the magazines.
 - Who wrote the Atari 8-bit game: its title names "Yak the Hairy" (Minter); Wikipedia credits Minter for both. Not
   otherwise confirmed.
-- The US names: Wikipedia's Jeff Minter list gives "Advance of the Megacamel" as another name for this game; the
-  repo's notes say HES sold Matrix as "Attack of the Mutant Camels". The exact US titling needs one good source.
 - "Sector" for the Commodore 64 game's stages is the disassembly's word; the game's own term was not checked.
 - {START}: F1 on the Commodore 64, the START key on the Atari; what each does on these titles was not tried.
 

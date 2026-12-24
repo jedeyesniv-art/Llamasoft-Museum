@@ -76,8 +76,7 @@ The menu's CONTROL SCHEME offers the older "stick thrust" scheme instead: the st
   kept as "Defender 2.st". Its trainer (invincibility, friendly sprites) is not switched on.
 
 ## To check
-- The default buttons (thrust on {LT} and {A}, fire on {RT}): as for Andes Attack, res/atari/README.txt and
-  remap.cpp agree, the how-to-play page in games.cpp differs.
+- The how-to-play page's buttons: as for Andes Attack (ST).
 - Whether the crack's trainer options can be reached from this collection's launcher.
 - The sector code words are in docs/atari/ATARI.md; whether to print them on the codex page is still to be decided.
 - The rules given under "How to play" for humanoids and mutants are Defender's as generally described (Wikipedia,

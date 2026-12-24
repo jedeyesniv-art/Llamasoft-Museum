@@ -75,10 +75,7 @@ stands in for it; a flash guard watches the finished picture. In the museum a re
 outer wall of the bend into the second room.
 
 ## To check
-- The default buttons are from docs/lightsynth/LIGHTSYNTH.md and the package's readme; the launcher's older history
-  card says "A strobes while held, Y changes the screen mode". Worth one look with a pad.
-- The publisher and country of the 1985 release: our disk is Antic's (American) edition; whether Llamasoft sold its
-  own edition in Britain first was not confirmed.
+- Whether Llamasoft sold its own edition in Britain first: our disk is Antic's American one.
 - "Two dozen lightforms" (the program has 24, by the notes) against the manual's "16 user-definable lightforms".
 - The museum's use of it (a film on the bend's wall) may change with the overhaul.
 

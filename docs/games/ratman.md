@@ -23,9 +23,9 @@ The game is mostly BASIC with machine code for the rats. Its title reads "(C) JE
 GAME.... FROM LLAMASOFT!". When the Ratman is caught, the game announces "BEHOLD ... THE HAND OF GOD DESCENDS FROM THE
 HEAVENS!!" and a hand carries him off; its remarks grow ruder with each life lost.
 
-Ratman belongs to the first handful of games sold under the Llamasoft name. It was included in "Llamasoft: The Jeff
-Minter Story" (2024), where a Nintendo Life reviewer, quoted on Wikipedia, called it "particularly egregious even by
-Minter's own admission".
+Ratman belongs to the first handful of games sold under the Llamasoft name, and by Jeff Minter's account was on sale
+for only a month or two. It was included in "Llamasoft: The Jeff Minter Story" (2024), where a Nintendo Life reviewer,
+quoted on Wikipedia, called it "particularly egregious even by Minter's own admission".
 
 ## How to play
 - Walk under a rat that has landed and hammer it. The game advises letting rats reach the ground first: one destroyed
@@ -64,7 +64,6 @@ Minter's own admission".
 - The Nintendo Life quotation is taken from Wikipedia's article, not from the review itself.
 - Wikipedia and The Jeff Minter Story spell it "Rat Man" / "Ratman"; the game's own title screen was not checked for
   the spacing (the launcher uses RATMAN).
-- Keyboard: the keys listed are the VIC-20 game's own (retro8 passes the PC keyboard to the machine).
 
 ## Sources
 - src/catalogue.cpp (1982: "its own title: (C) JEFF MINTER 1982")

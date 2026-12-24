@@ -14,16 +14,17 @@ from the mouse and keyboard, and a built-in language, KML, lets the user write w
 insists it is "a synthesiser, not a sound-to-light program": the player performs it.
 
 ## About
-Trip-A-Tron is the third of Jeff Minter's light synthesisers and much the largest of the early ones. The mouse moves
-a light source and the button paints; the keyboard chooses among palettes, symmetries and pattern effects. Around
-that sit a Control Panel of tools - waveform and oscillator editors, a starfield designer, a sequencer, picture
-loaders, MIDI links between machines - and KML, a scripting language whose programs are tied to keys. The demos
-supplied with it are KML programs: lasers, starfields and animated patterns started from the keyboard.
+Trip-A-Tron is the third of Jeff Minter's light synthesisers and much the largest of the early ones. The mouse moves a
+light source and the button paints; the keyboard chooses among palettes, symmetries and pattern effects. Around that
+sit a Control Panel of tools - waveform and oscillator editors, a starfield designer, a sequencer, picture loaders,
+MIDI links between machines - and KML (Key Macro Language), whose programs are tied to keys. The demos supplied with
+it are KML programs: lasers, starfields and animated patterns started from the keyboard.
 
-It was written for the Atari ST and published by Llamasoft in 1988; an Amiga version by Andy Fowler followed in
-1990. The interface carries Llamasoft's humour: the MIDI screen is left by clicking "Naff Off". The manual is firm
-about what the program is: "Trip-a-Tron is a synthesiser, not a sound-to-light program." It did not listen to music;
-the user played it while music played. A VHS of music by Adrian Wagner, "Merak", used graphics made with it.
+It took a little over a year to write, was published by Llamasoft in 1988, and became shareware in 1992; an Amiga
+version by Andy Fowler followed in 1990. The interface carries Llamasoft's humour: the MIDI screen is left by clicking
+"Naff Off". The manual is firm about what the program is: "Trip-a-Tron is a synthesiser, not a sound-to-light
+program." It did not listen to music; the user played it while music played. A VHS of music by Adrian Wagner, "Merak",
+used graphics made with it.
 
 In Jeff Minter's own words Colourspace ST "is the direct ancestor of TRIP-A-TRON". The Virtual Light Machine, the
 first of his light synthesisers to listen to music by itself, came next.
@@ -87,14 +88,7 @@ its disk can be played on the bedroom's Atari ST.
 The Amiga version is not included.
 
 ## To check
-- From the launcher's history card, with no source found: "two disks and a 145-page manual in an A5 binder"; the
-  advert's wording ("not a sound to light program", an "interactive link between the ST and their imaginations");
-  "It became shareware in 1992"; KML "of 120 commands" (the notes count 114 in the program). Wikipedia says only that
-  it was released as shareware and that registering brought a ring-bound manual.
-- Release year: 1988 by Wikipedia's Trip-a-Tron article and our catalogue; Wikipedia's Psychedelia article says 1987.
-- "the manual on F1" in the history card: from the older Llamasoft on the ST build; not confirmed for this program.
 - {X} "stops the patterns" (package readme) - the code notes say only that X presses Space.
-- What KML stands for (Wikipedia: "supposedly 'Keyboard Macro Language'").
 
 ## Sources
 - src/catalogue.cpp (1988: "Wikipedia, Trip-a-Tron").

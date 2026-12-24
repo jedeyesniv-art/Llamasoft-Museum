@@ -9,9 +9,9 @@
 Unfinished and never released: four guns on the edges of the field, and a puck that kills
 
 ## Plaque
-Hardcore is a game Jeff Minter did not finish. What survives is a five-level evaluation demo from 1992, sent out to
-testers with his notes. Four guns ride the edges of the field and fire by themselves, while a puck ricochets about
-killing what it touches. It was never released.
+Hardcore is a game Jeff Minter did not finish. What survives is a five-level evaluation demo from 1992, given out with
+his notes and a request for opinions. Four guns ride the edges of the field and fire by themselves, while a puck
+ricochets about killing what it touches. It was never released.
 
 ## About
 Hardcore is an arena shooter turned inside out. The player does not have a ship in the field: four blasters sit on
@@ -24,7 +24,8 @@ The program calls itself a five-level evaluation demo. It came with a text by Mi
 listing the controls, the power-ups and some keys that only make sense in a test build, such as one that skips to
 the next level. Its title screen is signed YAK 1992.
 
-No finished version is known to have followed, and the game was not sold. Wikipedia's list of Minter's games
+Jeff Minter's newsletter of September 1993 gives the reason it went no further: Atari was keeping him busy with the
+Falcon and the Jaguar. Llamasoft still offered the sample disk then, for 75p. Wikipedia's list of Minter's games
 includes it as "Hardcore (Atari ST, 1992)". It is here as a piece of Llamasoft's history from the years between
 Llamatron and the Jaguar.
 
@@ -61,10 +62,6 @@ Llamatron and the Jaguar.
 ## To check
 - The year. The catalogue has 1992 (its title screen: "YAK 1992"; Wikipedia). This project's older Atari texts say
   1991 (res/atari/README.txt, the how-to-play page).
-- Why it was left unfinished, and who the testers were: no source read. Minter's own notes on the disk should be
-  read for the second draft - they also list the power-ups, which are not given here.
-- "Sent out to testers" rests on our notes' description of the disk's text ("Yak's Hardcore notes for testers");
-  the wording should be checked against that text.
 - What switching the puck's intelligence changes in play.
 - Whether Minter's notes can be read from this collection's launcher.
 

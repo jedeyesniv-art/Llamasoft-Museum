@@ -19,9 +19,10 @@ player cannot steer it; the only thing to do is to place a slanted bat where the
 right angle. Fifteen targets, numbered 1 to F, appear one at a time. The game is over when the last is hit, and the
 score is the time taken. The ten best times are kept in a table for as long as the program runs.
 
-The program is written entirely in BASIC and fits an unexpanded VIC-20. Its own text dates it: "(C) JEFF MINTER
-1981", the year before Llamasoft's first releases. Wikipedia records that Minter wrote a Deflex for the Commodore PET
-in 1979, so the VIC-20 game is a later telling of an idea he already had.
+The program is written entirely in BASIC and fits an unexpanded VIC-20. Its own text dates it: "(C) JEFF MINTER 1981",
+the year before Llamasoft's first releases. It was not the first: Jeff Minter had written a Deflex on his school's
+Commodore PET in the late 1970s, after a game called Target Pong, and one for the ZX81. He is not sure himself why
+this one is called V.
 
 The idea stayed with him. Superdeflex followed on the ZX Spectrum in 1982 and Turboflex on the Atari 8-bit; Deflex
 returned on the Pocket PC and PC in 2002 and on iOS in 2011. All of those but Turboflex are in this collection.
@@ -64,10 +65,6 @@ returned on the Pocket PC and PC in 2002 and on iOS in 2011. All of those but Tu
 - PAL / NTSC: the VIC-20 versions run as NTSC machines by default (the collection's rule: whichever is slower).
 
 ## To check
-- The "V" of the title: nothing found on what it stands for (VIC, or a fifth version).
-- The exact relation to the 1979 PET Deflex (Wikipedia mentions it; no copy seen here).
-- Which bat is which in words: the left-hand buttons type the game's N key, which places a "/" under the ball; the
-  ball flips it at once, so what stays on the screen is a "\". The text above says only "left-hand" / "right-hand".
 - Keyboard: retro8 passes the PC keyboard to the machine, so the keys listed are the VIC-20 game's own. The README
   asks for "our keyboard"; there is no separate keyboard mapping in the code.
 

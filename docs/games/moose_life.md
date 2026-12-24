@@ -47,8 +47,7 @@ installed, {A} opens its shop page. No helper is added. The launcher does not kn
 not installed when the tile was written), so it does not wait for the game to end as it does for the others.
 
 ## To check
-- The "by" line: no source read names the designers; Jeff Minter and Ivan Zorzin is an assumption from Llamasoft's
-  other games of the period.
+- The by-line: Jeff Minter and Ivan Zorzin together is assumed from Llamasoft's other games. A question for them.
 - "Moose" or "deer": the Steam page says "a rainbow voxel deer"; Wikipedia says a moose.
 - The release day: Steam and this collection's catalogue say 13 August 2020; press of the time announced the 12th.
 - The game's program name, so that the launcher can wait for it (a code matter, noted in src/launcher.cpp).

@@ -30,7 +30,10 @@ their song "Less Than" in which a woman plays the game.
 ## How to play
 - Steer the craft and shoot what is in front of it; it flies forward by itself.
 - Fly through the boost gates to go faster. Speed raises the score and the risk.
-- The game pauses only at the end of each level.
+- Clipping a gate costs speed and a shield; missing one costs nothing. Gates light up red when you are lined up.
+- Pick up pills, and pass each slalom post on the side its flag points to.
+- Pure starts at level 1 with 3 shields; YOLO with 9 and no more to come; Classic from any level you have reached.
+- P, or the pad's menu button, pauses.
 
 ## Controls
 The game's own controls, as its menus show them. This collection changes nothing in the game.
@@ -44,12 +47,7 @@ The game is not included: Llamasoft sells it on Steam. The tile starts your own 
 installed, {A} opens its shop page. No helper is added: its start-up is short and is left as it is.
 
 ## To check
-- The "by" line: Ivan Zorzin's name is an assumption (Wikipedia credits him on Space Giraffe); the Polybius page
-  read names only Jeff Minter, as "co-author". Confirm before keeping his name here.
 - The first release: 9 May 2017 by Wikipedia, 10 May by the PlayStation Store (this collection's notes).
-- The How to play lines come from the Steam page and Wikipedia; the game's own rules (what ends a run, the gates'
-  horns) should be read from the game for the second draft.
-- The pad's buttons in the game are not written down anywhere in this repository.
 
 ## Sources
 - src/launcher.cpp (the Steam tile, app 906120), src/catalogue.cpp (PC 2018-12-21; first release 2017-05, PS4 / PS

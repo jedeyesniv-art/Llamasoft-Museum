@@ -87,9 +87,6 @@ Everywhere:
   pick a square" in the ENHANCED menu, or Enhanced mode as a whole.
 
 ## To check
-- Versions: the "original" lines were corrected after the draft - the tile offers only our own machine's
-  version, and "original" is its Enhanced mode switched off (the emulated copy is not on the tile). What stays
-  on with Enhanced off (pad buttons, bug fixes) should be confirmed per game.
 - "Reviewers and players of 1985 found it hard to fathom": the diary's burnt review is the only primary source read;
   the Zzap!64 review itself (issue 1, May 1985) was not read and no score is given.
 - A search summary of Wikipedia's Zzap!64 article says Jeff Minter left the magazine over that review: not confirmed,
@@ -98,7 +95,6 @@ Everywhere:
   claim: keep or cut.
 - The file's origin: "Mama_Llama" in the source zip; the same game as the copy in Llamasoft's 1996 set (packed
   differently). No crack text is recorded, but NOTES.md does not say it was checked.
-- Whether the keyboard alone can play the waves (the joystick is the pad).
 
 ## Sources
 - docs/howto/mama_llama.md (the rules, from the instruction book and the game's code)

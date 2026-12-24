@@ -26,7 +26,8 @@ bigger the bonus. Chico has three attempts.
 
 The game is written in Sinclair BASIC with a little machine code for the falling hammers, for the 48K Spectrum. Its
 title reads "JEFF MINTER PRESENTS... A GAME FOR THE HEAVY METAL FIEND". Spectrum Computing dates it to 1983 and notes
-a review in the first issue of Crash, February 1984.
+a review in the first issue of Crash, February 1984. Jeff Minter had written it first on the VIC-20, in the summer of
+1982; that version is lost.
 
 ## How to play
 - Walk right to pick up a money bag, then left to stack it. Each bag stacked scores.
@@ -64,7 +65,6 @@ a review in the first issue of Crash, February 1984.
 - "Each bag stacked scores", and what a full stack does: read from the listing in outline, not played.
 - The instructions also mention an extra headbanger (an extra attempt) and a rank at the end of a game; when they
   are given was not worked out.
-- Keyboard: the keys listed are the Spectrum game's own (retro8 passes the PC keyboard to the machine).
 
 ## Sources
 - src/catalogue.cpp (1983: "spectrumcomputing.co.uk (Llamasoft 1983)"; Crash 1, February 1984; the note "A GAME FOR

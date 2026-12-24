@@ -49,7 +49,7 @@ const std::vector<Version>& All() {
       // Native: vic20lite (unexpanded).
       {"abductor_vic20_native", "abductor", "Abductor (VIC-20)", System::Vic20, {"Vic/abductor-vic20.prg"}, {}, false,
        {}, true, 1},
-      // Traxx (1983, VIC-20): traxx.prg, 11777 bytes at $1201-$4000 (8K), SYS 8192; md5 2d12e798...; "LLAMASOFT
+      // Traxx (1982, VIC-20): traxx.prg, 11777 bytes at $1201-$4000 (8K), SYS 8192; md5 2d12e798...; "LLAMASOFT
       // PRESENT TRAXX", no crack text. The owner's download (2026-12-13), Vic/traxx-vic20.prg. Emulated only so far.
       {"traxx_vic20", "traxx", "Traxx (VIC-20, emulated)", System::Vic20, {"Vic/traxx-vic20.prg"}, kVic, false, {},
        false, 1, true},   // (PAL only: its 25 x 30 screen at origin 9 / 26 runs off an NTSC VIC-20's, as Hellgate's)

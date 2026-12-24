@@ -21,7 +21,7 @@ std::vector<Entry> MakeTable() {
   // source contradicts).
   std::vector<Entry> t = {
       // 1982 .. 1987: within each year in the order of "Llamasoft: The Jeff Minter Story" (Digital Eclipse, with Jeff:
-      // its playable games as IGN lists them; owner 2026-12-14). Traxx isn't in it: kept after Laser Zone.
+      // its playable games as IGN lists them; owner 2026-12-14). Traxx isn't in it: by its show, before Gridrunner.
       // 1981 - VIC-20 (Retro Gamer 12's coverdisc = Llamasoft's 1996 set; owner 2026-12-14)
       {"deflex_v", {{M::Vic20, "VIC-20", {1981}, "its own text: (C) JEFF MINTER 1981"}}, 0, "THE FIRST DEFLEX"},
       // 1982 - VIC-20
@@ -40,6 +40,8 @@ std::vector<Entry> MakeTable() {
       {"rox_iii", {{M::Vic20, "VIC-20", {1982}, kWp}, {M::C64, "C64", {1983}, "gamescrobbler.com (Llamasoft 1983)"}},
        0, "ROX III - ROX 64"},
       {"abductor", {{M::Vic20, "VIC-20", {1982}, "Wikipedia; eHive (Llamasoft 1982)"}}},
+      // (Jeff Minter's 1997 notes: shown at the PCW show, September 1982; its inlay is dated 1982 - Wikipedia has 1983)
+      {"traxx", {{M::Vic20, "VIC-20", {1982}, "its inlay, 1982; Jeff Minter: the PCW show, September 1982"}}},
       // (the Gridrunner Collection's, folded in 2026-12-14; the VIC-20 cartridge says "(C) 1982 H.E.S.")
       {"gridrunner", {{M::Vic20, "VIC-20", {1982}, kWp}, {M::C64, "C64", {1983}, kWp},
                       {M::Atari8, "ATARI 8-BIT", {1983}, kWp}}, kGridrunner},
@@ -53,7 +55,6 @@ std::vector<Entry> MakeTable() {
        "A GAME FOR THE HEAVY METAL FIEND"},
       {"amc", {{M::C64, "C64", {1983}, kWp}, {M::Atari8, "ATARI 8-BIT", {1983}, kWp}}, kCamels | kDefender},
       {"laser_zone", {{M::Vic20, "VIC-20", {1983}, kWp}, {M::C64, "C64", {1983}, kWp}}},
-      {"traxx", {{M::Vic20, "VIC-20", {1983}, kWp}}},
       // (the C16 one: Aaron Liddiment's conversion, 1986)
       {"matrix", {{M::Vic20, "VIC-20", {1983}, kWp}, {M::C64, "C64", {1983}, kWp},
                   {M::C16, "C16 - PLUS/4", {1986}, "Aaron Liddiment's conversion (the Gridrunner Collection's notes)"}},
@@ -297,8 +298,8 @@ const std::vector<std::string>& HowTo(const std::string& id) {
         "and it switches off: the line is wiped. So draw one box at a time, next to red you already have.",
         "The runner moves only while you hold the stick, along the rails. Push a turn early: it's taken at the next "
         "crossing (Enhanced).",
-        "The pursuers can't be killed - touching one costs a life. Dodge them. F1 / X on the options screen sets how "
-        "many."}},
+        "Dodge the pursuers: touching one costs a life. Close all four corner squares and, once a level, you can eat "
+        "them for a while. F1 / X on the options screen sets how many."}},
       {"batalyx",
        {"SIX GAMES IN ONE, AGAINST ONE CLOCK. The rainbow line over the score runs down while you play any of them; "
         "when it's gone, the game's over. Win each game's icon, go for the score, or both.",

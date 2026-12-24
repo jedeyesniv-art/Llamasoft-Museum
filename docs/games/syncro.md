@@ -14,10 +14,10 @@ moving belts; the player sets each belt's speed until every runner holds its pla
 one of the six games inside Batalyx. This copy is Llamasoft's own.
 
 ## About
-Syncro is a short game from outside Llamasoft's boxed releases. MobyGames records it as a type-in listing by Jeff
-Minter for Commodore Horizons magazine: four conveyor belts run across the screen, a two-legged, goat-like
-"ancipital" runs on each, and the player changes the belts' speeds until each creature runs on the spot inside its
-belt's "syncro zone". With all four held there the level is complete and a harder one begins.
+Syncro is a short game from outside Llamasoft's boxed releases. It was a type-in listing in the January 1985 issue of
+Commodore Horizons magazine: four conveyor belts run across the screen, a two-legged, goat-like "ancipital" runs on
+each, and the player changes the belts' speeds until each creature runs on the spot inside its belt's "syncro zone".
+With all four held there the level is complete and a harder one begins.
 
 Jeff Minter mentions it in the manual of Batalyx (1985), where he explains that game's Syncro II as "a development
 of the idea behind SYNCRO, which was published in Commodore Horizons last year". The magazine had asked him for
@@ -51,15 +51,9 @@ The program here calls itself "Syncro 9". It comes from the set of emulator imag
 - mwenge's disassembly of the same program is kept as a reference (he names it "syncrogoat").
 
 ## To check
-- Versions: the "original" lines were corrected after the draft - the tile offers only our own machine's
-  version, and "original" is its Enhanced mode switched off (the emulated copy is not on the tile). What stays
-  on with Enhanced off (pad buttons, bug fixes) should be confirmed per game.
 - How the stick and fire work the belts (which direction picks a belt, which changes its speed): not read from the
   code.
-- The year. The catalogue has 1985 (from Batalyx's date). Jeff Minter, writing in Batalyx's manual in 1985, says
-  Syncro was published "last year" - which points to 1984. The issue of Commodore Horizons was not found.
 - Whether "Syncro 9" is the magazine's game as printed or a later version of it.
-- The MobyGames description was read through a search result's excerpt (the page refused a direct fetch).
 - The plaque's "This copy is Llamasoft's own" means the 1996 set; reword if unclear.
 
 ## Sources

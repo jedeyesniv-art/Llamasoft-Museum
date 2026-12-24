@@ -26,9 +26,10 @@ player cannot steer it; the only thing to do is to place a slanted bat where the
 right angle. Fifteen targets, numbered 1 to F, appear one at a time. The game is over when the last is hit, and the
 score is the time taken. The ten best times are kept in a table for as long as the program runs.
 
-The program is written entirely in BASIC and fits an unexpanded VIC-20. Its own text dates it: "(C) JEFF MINTER
-1981", the year before Llamasoft's first releases. Wikipedia records that Minter wrote a Deflex for the Commodore PET
-in 1979, so the VIC-20 game is a later telling of an idea he already had.
+The program is written entirely in BASIC and fits an unexpanded VIC-20. Its own text dates it: "(C) JEFF MINTER 1981",
+the year before Llamasoft's first releases. It was not the first: Jeff Minter had written a Deflex on his school's
+Commodore PET in the late 1970s, after a game called Target Pong, and one for the ZX81. He is not sure himself why
+this one is called V.
 
 The idea stayed with him. Superdeflex followed on the ZX Spectrum in 1982 and Turboflex on the Atari 8-bit; Deflex
 returned on the Pocket PC and PC in 2002 and on iOS in 2011. All of those but Turboflex are in this collection.
@@ -71,10 +72,6 @@ returned on the Pocket PC and PC in 2002 and on iOS in 2011. All of those but Tu
 - PAL / NTSC: the VIC-20 versions run as NTSC machines by default (the collection's rule: whichever is slower).
 
 ### To check
-- The "V" of the title: nothing found on what it stands for (VIC, or a fifth version).
-- The exact relation to the 1979 PET Deflex (Wikipedia mentions it; no copy seen here).
-- Which bat is which in words: the left-hand buttons type the game's N key, which places a "/" under the ball; the
-  ball flips it at once, so what stays on the screen is a "\". The text above says only "left-hand" / "right-hand".
 - Keyboard: retro8 passes the PC keyboard to the machine, so the keys listed are the VIC-20 game's own. The README
   asks for "our keyboard"; there is no separate keyboard mapping in the code.
 
@@ -148,6 +145,7 @@ is on the screen while the maze is made. Wikipedia dates it to 1982. It has no s
 - Its cover in the launcher is the llama over "GENERATING MAZE..", since its title screen is a page of text.
 
 ### To check
+- The year: 1982 is Wikipedia's; the program itself gives none.
 - The year: 1982 is Wikipedia's (its list of maze video games and Jeff Minter's games list); the program itself
   gives no year.
 - "Llamasoft: The Jeff Minter Story" includes a ZX81 game called "3D 3D" and lists it first of all. Whether 3D
@@ -155,7 +153,6 @@ is on the screen while the maze is made. Wikipedia dates it to 1982. It has no s
 - Whether left / right turn on the spot or step sideways: the game says only "LEFT, RGHT"; not tried here.
 - "About three seconds" is from our measurement (210 frames to draw a step, 166 a turn); the frame rate it was
   measured at should be confirmed.
-- Keyboard: the keys listed are the VIC-20 game's own (retro8 passes the PC keyboard to the machine).
 
 ### Sources
 - src/catalogue.cpp (1982: "Wikipedia, List of maze video games"; The Jeff Minter Story lists "3D" first)
@@ -180,15 +177,15 @@ is on the screen while the maze is made. Wikipedia dates it to 1982. It has no s
 Aliens swoop down to carry off the six humanoids along the ground; shoot them before they get away
 
 ### Plaque
-Abductor is a machine code shoot-'em-up for the unexpanded VIC-20, signed "(C) 1982 JCM". Aliens dive from the top
-of the screen to carry off the humanoids standing along the bottom, and the player's ship, firing one shot at a
-time, must stop them. It was written in the same year as Gridrunner.
+Abductor is a machine code shoot-'em-up for the unexpanded VIC-20, signed "(C) 1982 JCM". Aliens dive from the top of
+the screen to carry off the humanoids standing along the bottom, and the player's ship, firing one shot at a time,
+must stop them. It was written in the summer before Gridrunner.
 
 ### About
-Abductor runs on a VIC-20 with no memory expansion: the whole program is 3,584 bytes. The player's ship runs along
-the foot of the screen and fires upwards, one shot at a time. Six humanoids stand in a row along the ground.
-Aliens come down the screen, pick a humanoid up and carry it away; an alien shot while carrying drops its captive,
-which falls back down. At times the ship is doubled into a twin ship that fires on a wider front.
+Abductor runs on a VIC-20 with no memory expansion: the whole program is 3,584 bytes. The player's ship runs along the
+foot of the screen and fires upwards, one shot at a time. Six humanoids stand in a row along the ground. Aliens come
+down the screen, pick a humanoid up and carry it away; an alien shot while carrying drops its captive, which falls
+back down. Survive long enough and the ship becomes a larger one with a wider spread of fire.
 
 The game is one of those Jeff Minter wrote in machine code for the VIC-20 in 1982, the year of Andes Attack and
 Gridrunner. Its title screen reads "ABDUCTOR (C)1982JCM" - his initials. It reads the joystick only: no keys are
@@ -231,8 +228,6 @@ Abductor was included in "Llamasoft: The Jeff Minter Story" in 2024.
   lives there are, and how a wave ends still need a source or a play-through.
 - The year: the game's title says 1982; the tape inlay scanned at Everygamegoing says "(C) JEFF MINTER 1983".
 - Whether {START} does anything on the title (the notes say only that the game starts on fire).
-- "Written in the same year as Gridrunner" is from the two games' own dates; the order within 1982 follows The Jeff
-  Minter Story's list and is not otherwise confirmed.
 
 ### Sources
 - src/catalogue.cpp (1982: "Wikipedia; eHive (Llamasoft 1982)")
@@ -258,9 +253,9 @@ Abductor was included in "Llamasoft: The Jeff Minter Story" in 2024.
 Defender on a VIC-20, with llamas to protect in place of humanoids; its earlier form, Defenda, beside it
 
 ### Plaque
-Andes Attack is the game Llamasoft was founded to sell: a version of the arcade game Defender for the VIC-20,
-written by Jeff Minter in 1982. The ship flies over scrolling mountains and guards llamas from raiders. The tile
-also holds Defenda, the same program under its first name and with Defender's own cast.
+Andes Attack was the first big Llamasoft game: a version of the arcade game Defender for the VIC-20, written by Jeff
+Minter in 1982. The ship flies over scrolling mountains and guards llamas from raiders. The tile also holds Defenda,
+the same program under its first name and with Defender's own cast.
 
 ### About
 Andes Attack is a side-scrolling shooter in the pattern of Williams' Defender. The ship flies left or right over a
@@ -269,9 +264,9 @@ come down to carry things off from the ground. Where Defender has humanoids, And
 puts it, "the player had to protect llamas instead of the humanoids from Defender". It needs a VIC-20 with an 8K
 expansion.
 
-Wikipedia calls it Llamasoft's first game. In an interview for the book "Halcyon Days", Minter says that he wrote it
-during an illness, that Llamasoft was set up to sell it, and that it sold well in Britain; Human Engineered Software
-published it in the United States as Aggressor.
+Defenda came first, made for Llamasoft's first show, at the Cunard Hotel in London in June 1982. Atari owned the home
+rights to Defender, so Jeff Minter renamed the game and redrew it, with llamas for the humanoids. Human Engineered
+Software published it in the United States, changed again, as Aggressor.
 
 Defenda, on the same tile, is the earlier form of the same program: 98 % of the code is the same. It opens with a
 BASIC screen ("DEFENDA IS NOW LOADING") giving the points for lander, mutant, bomber, pod and baiter - Defender's
@@ -280,22 +275,22 @@ names - and its title credits it "by Jeff Minter". It has a skill level on the t
 ### How to play
 - Push left or right to fly that way; the landscape scrolls under you. Up and down change height.
 - Fire along your line of flight. Shoot the raiders before they lift the llamas (in Defenda, the humanoids) away.
-- Defenda: you carry a few smart bombs, shown on the status line, for when the screen is too full.
+- You carry a few smart bombs, shown on the status line, for when the screen is too full.
 
 ### Controls
 - {LS} / d-pad: fly
 - {A}: fire (Andes Attack: also {B}, {X}, {RB}, {RT}; Defenda: also {B}, {RT}; all can be changed in the menu)
+- {Y}: smart bomb (Defenda: also {RB})
 - {START}: the game's start key (Defenda: starts the game)
 - {BACK}: our menu (the game pauses)
 - Title: {A} starts
-- Keyboard: the keys go to the machine itself and the game is flown with the joystick, so a pad is needed; Esc opens
-  our menu, F11 is full screen
+- Keyboard: F7 is the smart bomb. The game is flown with the joystick, so a pad is needed; Esc opens our menu, F11
+  is full screen
 
 Defenda:
 - {X}: on the title, step the skill level
-- {Y} / {RB}: smart bomb
 - {A}: passes the "NOW LOADING" screen
-- Keyboard: F1 steps the skill level, F7 is the smart bomb, any key passes the loading screen
+- Keyboard: F1 steps the skill level, any key passes the loading screen
 
 ### Versions
 - **Andes Attack - VIC-20 (1982), enhanced** - the game's own code on our VIC-20. The landscape scrolls two pixels
@@ -313,14 +308,7 @@ Defenda:
 - The Atari ST Andes Attack of 1988 is a different program and has its own tile.
 
 ### To check
-- Why Defenda became Andes Attack, and when: no source found. The order (Defenda first) is from the repo's notes,
-  which compare the two programs.
-- Whether Andes Attack keeps Defenda's skill level (F1) and smart bomb (F7): the pad's {X} and {Y} / {RB} are set up
-  for Defenda only in the code. The two programs are 98 % the same, so the keys may be there.
 - {START} in Andes Attack sends F1; what that does on its title was not tried.
-- The Halcyon Days statements (written during an illness, Llamasoft set up to sell it, Aggressor in the US) come
-  from a summary of the interview, not a first-hand reading: wording to confirm before any quotation is made.
-- Wikipedia gives "Aggressor" both as Andes Attack's US title and among Bomb Buenos Aires's other names.
 - How smart bombs are counted and what exactly they destroy in Defenda: one test in the notes (a lander gone, 150
   points).
 - "Faster the longer the stick is held": the disassembly notes a speed set by stick right / left; the feel was not
@@ -364,10 +352,11 @@ pressing space bar! Flatten the enimies capital to land your plane!"
 Two questions set the game up: the degree of difficulty, which decides how many floors a bomb can take off, and the
 entry level, which sets how tall the city starts.
 
-The game had several names. Spectrum Computing records that it was first sold as Bomb Buenos Aires and then renamed
-Blitzkrieg, and that the ZX Spectrum version was called City Bomb. Wikipedia lists it as Bomb Buenos Aires (VIC-20,
-1982), also known as Bomber and Blitzkrieg; "Llamasoft: The Jeff Minter Story" calls it Bomber. The tape used here
-announces "BLITZKREIG BY LLAMASOFT SOFTWARE (C) JEFF MINTER 1982".
+The game had several names. It was first sold as Bomb Buenos Aires, a joke made during the Falklands War, with the
+Argentine flag on the buildings and Rule Britannia for a tune. The Daily Telegraph reported on it in June 1982,
+complaints followed, and it was sold again as Bomber - the name "Llamasoft: The Jeff Minter Story" uses. Spectrum
+Computing lists a ZX Spectrum version called City Bomb. The tape used here announces "BLITZKREIG BY LLAMASOFT SOFTWARE
+(C) JEFF MINTER 1982".
 
 ### How to play
 - Answer the two questions: degree of difficulty (1 - 5) and entry level (1 - 5).
@@ -405,13 +394,8 @@ announces "BLITZKREIG BY LLAMASOFT SOFTWARE (C) JEFF MINTER 1982".
 - Its cover in the launcher is a picture of play, since its title is a page of text.
 
 ### To check
-- The order and reason of the names (Bomb Buenos Aires, Blitzkrieg, Bomber, City Bomb): the catalogue cites Spectrum
-  Computing's entry 972, which refused to be read for this draft. No source was found for why it was renamed.
-- Wikipedia also gives "Aggressor" as a name for this game and an Atari ST version of 1988; another page of the
-  same article gives Aggressor as the US name of Andes Attack. Not resolved.
 - The spelling: the tape says BLITZKREIG; the launcher and this file use Blitzkrieg.
 - Where this copy of the tape came from (NOTES.md gives only the date it was added, 2026-12-13).
-- Keyboard: the keys listed are the VIC-20 game's own (retro8 passes the PC keyboard to the machine).
 
 ### Sources
 - src/catalogue.cpp (1982: "its tape: (C) JEFF MINTER 1982"; "ONCE BOMB BUENOS AIRES"; City Bomb on the Spectrum)
@@ -437,28 +421,27 @@ announces "BLITZKREIG BY LLAMASOFT SOFTWARE (C) JEFF MINTER 1982".
 A fast shooter on a grid: droid chains wind down from above while zappers fire across from the edges
 
 ### Plaque
-Gridrunner made Llamasoft's name. Written for the unexpanded VIC-20 in 1982, reportedly in about a week, it puts a
-small ship on a glowing grid against chains of droids and two zappers that sweep the edges. Sold in America by HES,
-it topped the US computer game chart in April 1983 and began a series that is still running.
+Gridrunner made Llamasoft's name. Written for the unexpanded VIC-20 in 1982, in one week, it puts a small ship on a
+glowing grid against chains of droids and two zappers that sweep the edges. Sold in America by HES, it topped the US
+computer game chart in April 1983 and began a series that is still running.
 
 ### About
-Gridrunner is a fixed-screen shooter. The player's ship moves freely over the lower part of a grid and fires
-upwards. Chains of droids enter at the top and wind down the grid in zig-zags, as the segments do in Atari's
-Centipede; pods on the grid stand in their way and in the ship's. Two zappers patrol the edges of the grid, one along
-the bottom and one down the side, and fire pulses along their lines: where the lines cross is no place to be. A
-level ends when every droid squad is destroyed.
+Gridrunner is a fixed-screen shooter. The player's ship moves freely over the lower part of a grid and fires upwards.
+Chains of droids enter at the top and wind down the grid in zig-zags, as the segments do in Atari's Centipede; a droid
+that is shot leaves a pod behind, and pods grow until they fall as bombs. Two zappers patrol the edges of the grid,
+one along the bottom and one down the side, and fire pulses along their lines: where the lines cross, a new pod
+appears. A level ends when every droid squad is destroyed.
 
-Wikipedia records that the game was written for the unexpanded VIC-20 over a single week, that Centipede was its
-starting point though "it plays much faster", and that its name came from posters for the film Blade Runner. A study
-of its code by mwenge puts the work at under two weeks in the autumn of 1982, when Minter was twenty, and notes that
-the whole program is 3,585 bytes long. Human Engineered Software (HES) published it in the United States on
-cartridge, and in April 1983 it topped the US computer game sales chart. Wikipedia calls it Minter's first commercial
-success in both countries.
+Jeff Minter wrote it in seven days in the autumn of 1982, starting on the Sunday after a computer show and finishing
+on the next. Centipede was the starting point, and the name came from a poster for the film Blade Runner, seen while
+he waited for the Tube. mwenge's study of the code notes that the whole program is 3,585 bytes long. Human Engineered
+Software (HES) published it in the United States on cartridge, and in April 1983 it topped the US computer game sales
+chart. Wikipedia calls it Minter's first commercial success in both countries.
 
-Versions followed for the Commodore 64 and the Atari 8-bit computers, and others converted it to the ZX Spectrum,
-PET and Dragon 32. Its direct sequel is Matrix (1983). The series continues through Voidrunner, Super Gridrunner,
-Gridrunner++, Gridrunner Revolution, Gridrunner for iOS and the Gridrunner of Minotaur Arcade Volume 1, all of which
-have tiles in this collection.
+Jeff Minter wrote the Commodore 64 and Atari 8-bit versions too, the first in a couple of days; others converted it to
+the ZX Spectrum, PET and Dragon 32. Its direct sequel is Matrix (1983). The series continues through Voidrunner, Super
+Gridrunner, Gridrunner++, Gridrunner Revolution, Gridrunner for iOS and the Gridrunner of Minotaur Arcade Volume 1,
+all of which have tiles in this collection.
 
 ### How to play
 - Move anywhere in the lower part of the grid and keep firing upwards.
@@ -498,18 +481,11 @@ have tiles in this collection.
   the keyboard on that machine, was read mid-change as the P key. Our machine no longer lets that happen.
 
 ### To check
-- The Atari 8-bit year: the catalogue has 1983 citing Wikipedia; Wikipedia's Jeff Minter list, as read for this
-  draft, gives the Atari version as 1982. Who wrote the Atari version was not found.
-- "A week" (Wikipedia) against "under two weeks" (mwenge's study): the plaque says "reportedly in about a week".
+- The title's level select has no pad button.
+- The Atari 8-bit year: 1983 here; Wikipedia's Jeff Minter list has 1982.
 - The number of levels: Wikipedia says twenty waves; mwenge's study says the title's level select runs from 1 to 32
   and that the VIC-20 level tables have 20 entries.
-- The level select on the title: no pad button for it was found in the code read; how it is reached with a pad
-  needs checking.
-- The description of pods and zappers above is from Wikipedia and the disassembly's routine names, kept general.
-  A play-through or the inlay should confirm how pods form and what they do.
 - {START}: the code gives F1 (Commodore) and the START key (Atari); what each does on these titles was not tried.
-- Jeff Minter's own "History of Llamasoft" would be the better source for the week and the HES deal; it could not
-  be reached for this draft.
 
 ### Sources
 - src/catalogue.cpp (VIC-20 1982, C64 1983, Atari 8-bit 1983: Wikipedia; the cartridge's "(C) 1982 H.E.S.")
@@ -551,9 +527,9 @@ The game is mostly BASIC with machine code for the rats. Its title reads "(C) JE
 GAME.... FROM LLAMASOFT!". When the Ratman is caught, the game announces "BEHOLD ... THE HAND OF GOD DESCENDS FROM THE
 HEAVENS!!" and a hand carries him off; its remarks grow ruder with each life lost.
 
-Ratman belongs to the first handful of games sold under the Llamasoft name. It was included in "Llamasoft: The Jeff
-Minter Story" (2024), where a Nintendo Life reviewer, quoted on Wikipedia, called it "particularly egregious even by
-Minter's own admission".
+Ratman belongs to the first handful of games sold under the Llamasoft name, and by Jeff Minter's account was on sale
+for only a month or two. It was included in "Llamasoft: The Jeff Minter Story" (2024), where a Nintendo Life reviewer,
+quoted on Wikipedia, called it "particularly egregious even by Minter's own admission".
 
 ### How to play
 - Walk under a rat that has landed and hammer it. The game advises letting rats reach the ground first: one destroyed
@@ -592,7 +568,6 @@ Minter's own admission".
 - The Nintendo Life quotation is taken from Wikipedia's article, not from the review itself.
 - Wikipedia and The Jeff Minter Story spell it "Rat Man" / "Ratman"; the game's own title screen was not checked for
   the spacing (the launcher uses RATMAN).
-- Keyboard: the keys listed are the VIC-20 game's own (retro8 passes the PC keyboard to the machine).
 
 ### Sources
 - src/catalogue.cpp (1982: "its own title: (C) JEFF MINTER 1982")
@@ -633,9 +608,10 @@ rocket stations fire left, up and right. Its title explains the rest: "Too many 
 earthquake! Survive 60 meteors for bonus and rescue by mothership!" The final score adds a bonus for shooting
 accuracy, and the ten best scores are kept with a line of text each.
 
-Rox III is dated 1982 by Wikipedia and Rox 64 to 1983 by gamescrobbler.com; no year was found in either program.
-Both are written almost wholly in BASIC. Rox 64's title credits it "BY JEFF MINTER"; Rox III's says "Llamasoft
-presents". "Llamasoft: The Jeff Minter Story" includes Rox 64 and the ZX Spectrum Rox III.
+Jeff Minter remembers writing Rox III around December 1981, after a Rox II, and does not think Llamasoft ever sold the
+VIC-20 version. Rox 64 was his first Commodore 64 game, written in one evening in September 1982, the first night he
+had the machine working. Both are written almost wholly in BASIC. Rox 64's title credits it "BY JEFF MINTER"; Rox
+III's says "Llamasoft presents". "Llamasoft: The Jeff Minter Story" includes Rox 64 and the ZX Spectrum Rox III.
 
 ### How to play
 - A rock falls. Fire the rocket that will cross its path: left, up or right. One rocket flies at a time.
@@ -685,15 +661,11 @@ Rox 64 (Commodore 64):
 - Video: Rox III runs as an NTSC VIC-20 by default, Rox 64 as a PAL Commodore 64 (whichever is slower).
 
 ### To check
-- Rox III's year: Wikipedia only (the launcher once said 1983). NOTES.md lists it as still in doubt.
-- Rox 64's year: gamescrobbler.com only; not read again for this draft.
-- Why "III": no earlier Rox was found. The Jeff Minter Story's list has a "Rox" between Andes Attack and Attack of
-  the Mutant Camels, which the repo's notes take to be Rox 64.
+- Rox 64's year: written in September 1982 (Jeff Minter); on sale in 1983 by one web page alone.
 - Rox III's rules beyond the keys (what ends the game, its "secret bonus" and "Deltoid attack danger" messages) were
   read from the listing's text only, not played.
 - Jeff Minter on Rox 64: the "Halcyon Days" interview has him naming it with Ratman as an embarrassment; the wording
   was not read at first hand.
-- Keyboard: the keys listed are the games' own (retro8 passes the PC keyboard to the machine).
 
 ### Sources
 - src/catalogue.cpp (Rox III 1982: Wikipedia; Rox 64 1983: gamescrobbler.com; one tile, 2026-12-15)
@@ -777,10 +749,7 @@ machine were conversions by others. It keeps a table of the ten best scores with
 - Publisher, price and reviews: Spectrum Computing's entry (5063: Llamasoft, 48K) is cited in the repo's notes but
   the site refused to be read for this draft.
 - Lives: the listing counts lives down when Sid is lost; how many he starts with was not read.
-- "One of the few Spectrum games Minter wrote himself": from the repo's notes (World of Spectrum's list of
-  Llamasoft's original releases); worth confirming against his own account.
 - The launcher's title is SUPERDEFLEX (one word, as the game's own screen); Wikipedia writes "Super Deflex".
-- Keyboard: the keys listed are the Spectrum game's own (retro8 passes the PC keyboard to the machine).
 
 ### Sources
 - src/catalogue.cpp (1982: "its own title: (C) JEFF MINTER 1982"; "SID THE SILLY SPACE INVADER")
@@ -790,6 +759,91 @@ machine were conversions by others. It keeps a table of the ten best scores with
 - NOTES.md ("Three tiles merged, three games added", "Superdeflex: the pad and the intro", "Superdeflex native")
 - https://en.wikipedia.org/wiki/Jeff_Minter (Super Deflex, ZX Spectrum, 1982)
 - https://en.wikipedia.org/wiki/Llamasoft:_The_Jeff_Minter_Story (Superdeflex among its Spectrum games)
+
+---
+
+<!-- traxx.md -->
+## Traxx
+
+- id: traxx
+- year: 1982
+- machines: VIC-20
+- by: Jeff Minter (Llamasoft)
+
+### Summary
+Run the rails and close all 36 boxes of the grid in red while the pursuers hunt you down
+
+### Plaque
+Traxx is a maze-painting game for the VIC-20 from 1982. A runner travels the rails of a six-by-six grid, leaving a red
+line behind; bring the line round a square and the box is closed. The pursuers can only be avoided - until all four
+corner squares are closed. It was the first Llamasoft game with a tune.
+
+### About
+The screen is a grid of 36 squares on yellow rails. The player's runner moves along the rails and paints them red
+behind it. To close a box, the runner must start from a corner on rail that is already red, run round three sides of
+a square, and come back onto red rail at a corner. The box's outline then stays red for good and scores 30 points.
+Close all 36 and the level is cleared.
+
+The catch is the length of the line. It reaches only twelve cells - three sides of one square. Go further without
+closing a box, or run back over the line somewhere else, and it switches off and is wiped back to yellow. So the game
+is played one box at a time, each new box built against red that is already there, while the blue pursuers run the
+rails after the runner. Touching one costs a life - except once a level, when all four corner squares are closed and
+the runner can eat them for points for a while.
+
+Traxx needs a VIC-20 with an 8K expansion and a British (PAL) machine: its screen is 25 columns by 30 rows, larger
+than the VIC-20's usual picture. Its options screen sets the number of pursuers, the speed and one or two players; the
+Centre for Computing History's record of the tape counts 81 skill levels. Wikipedia also lists a ZX Spectrum version.
+It was inspired by the arcade game Amidar, whose tune it plays, and was shown at the PCW show in September 1982. It is
+not among the games of "Llamasoft: The Jeff Minter Story".
+
+### How to play
+- It is all about drawing boxes. Each level starts with one red stretch under you: build from it.
+- Start at a corner on red rail, run round three sides of a square, and step back onto red at a corner. The box
+  closes.
+- The red line only reaches 12 cells. Go further, or cross your own line, and it is wiped. Draw one box at a time,
+  next to red you already have.
+- The runner moves only while you hold the stick, and only along the rails.
+- Dodge the pursuers. Close all four corner squares and, once a level, you can eat them for a while: each is worth
+  more than the last.
+
+### Controls
+- {LS} / d-pad: run along the rails. With Enhanced on, a turn pushed early is taken at the next crossing
+- {BACK}: our menu (the game pauses)
+- Options screen: {X} number of pursuers, {Y} speed, {B} number of players, {A} starts
+- Keyboard: the keys go to the machine itself and the runner is moved with the joystick, so a pad is needed; on the
+  options screen F1, F3 and F5 step the three options; Esc opens our menu, F11 is full screen
+
+### Versions
+- **VIC-20 (1982), enhanced** - the game's own code on our VIC-20. The runner and pursuers glide, the pace is even,
+  and turns can be pushed early: in the original a push the runner cannot take where it stands stops it dead, so a
+  turn has to be pushed exactly on the crossing.
+- **VIC-20 (1982), original** - the same version with Enhanced mode switched off in its menu. An emulated copy
+  (VICE) is kept as the reference and is not offered on the tile.
+
+### In this collection
+- The file is a clean copy, the same byte for byte as the one in Llamasoft's own emulator set of 1996 (on the
+  coverdisc of Retro Gamer issue 12, where it is misnamed "Rraxx").
+- It always runs as a PAL VIC-20: on an NTSC machine its tall screen runs off the picture. The menu offers no video
+  choice for it.
+- The options screen's three rows are relabelled X, Y and B in place of F1, F3 and F5.
+- The rules above were worked out from the game's code.
+
+### To check
+- The ZX Spectrum version (Wikipedia's list): who wrote it and who published it.
+- "81 skill levels" is the Centre for Computing History's record of the tape; in the game it is nine settings of
+  pursuers by nine of speed.
+- What {START} does: it sends F1, which on the options screen is the number of pursuers.
+
+### Sources
+- src/catalogue.cpp (1982: its inlay, and Jeff Minter's 1997 notes; HowTo "traxx")
+- docs/howto/traxx.md (the rules, checked against the game's code and scripted runs)
+- src/games8.cpp (the file; PAL only; the pass clock)
+- src/retro8_main.cpp (TraxxOptionsShown / TraxxOptionsText, TraxxEarlyTurn, CurrentScreenPad "traxx")
+- disasm/traxx_vic20.asm (our disassembly)
+- NOTES.md ("The downloads of 2026-12-13", "Native versions of the 2026-12-13 games", "The Retro Gamer 12 coverdisc",
+  "The catalogue": not in The Jeff Minter Story)
+- https://en.wikipedia.org/wiki/Jeff_Minter (Traxx, VIC-20 / ZX Spectrum, 1983)
+- https://www.computinghistory.org.uk/det/2541/Traxx/ (the tape: Llamasoft, 1983, 81 skill levels, 1 or 2 players)
 
 ---
 
@@ -811,10 +865,11 @@ Atari versions here are two different games on the same idea.
 
 ### About
 On the Commodore 64 the game is a horizontally scrolling shooter. The player's jet flies over a landscape in which
-giant camels walk steadily towards the home base. Each camel takes several dozen hits, and spits fireballs back. If
-a camel reaches the base the game is lost. When the last camel of a sector falls, the jet goes through a hyperspace
-run, dodging fast missiles, to the next and harder sector. Wikipedia notes its likeness to the Atari 2600 game The
-Empire Strikes Back, "with AT-AT walkers replaced by giant camels".
+giant camels walk steadily towards the home base. Each camel takes several dozen hits, and spits fireballs back. If a
+camel reaches the base the game is lost. When the last camel of a sector falls, the jet goes through a hyperspace run,
+dodging fast missiles, to the next and harder sector. Jeff Minter has said that it was loosely inspired by the walkers
+in Star Wars. Wikipedia notes its likeness to the Atari 2600 game The Empire Strikes Back, "with AT-AT walkers
+replaced by giant camels".
 
 The Atari 8-bit game of the same name and year is not a conversion. It is its own program: a jet over smoothly
 scrolling pyramids, a camel built from double-size sprites, a shield that collisions wear down, a camel radar under
@@ -863,14 +918,9 @@ Atari 8-bit, on the title:
 - Both run as PAL machines by default, the slower of the two standards: the Atari game scrolls 17 % slower on PAL.
 
 ### To check
-- Minter's own account of the game's origin (the Empire Strikes Back likeness is Wikipedia's; a magazine's
-  description of that game as resembling giant mechanical camels is often given as the spark, but no source was
-  read for it here).
 - The magazine quotations are taken from Wikipedia's article, not from the magazines.
 - Who wrote the Atari 8-bit game: its title names "Yak the Hairy" (Minter); Wikipedia credits Minter for both. Not
   otherwise confirmed.
-- The US names: Wikipedia's Jeff Minter list gives "Advance of the Megacamel" as another name for this game; the
-  repo's notes say HES sold Matrix as "Attack of the Mutant Camels". The exact US titling needs one good source.
 - "Sector" for the Commodore 64 game's stages is the disassembly's word; the game's own term was not checked.
 - {START}: F1 on the Commodore 64, the START key on the Atari; what each does on these titles was not tried.
 
@@ -916,7 +966,8 @@ bigger the bonus. Chico has three attempts.
 
 The game is written in Sinclair BASIC with a little machine code for the falling hammers, for the 48K Spectrum. Its
 title reads "JEFF MINTER PRESENTS... A GAME FOR THE HEAVY METAL FIEND". Spectrum Computing dates it to 1983 and notes
-a review in the first issue of Crash, February 1984.
+a review in the first issue of Crash, February 1984. Jeff Minter had written it first on the VIC-20, in the summer of
+1982; that version is lost.
 
 ### How to play
 - Walk right to pick up a money bag, then left to stack it. Each bag stacked scores.
@@ -954,7 +1005,6 @@ a review in the first issue of Crash, February 1984.
 - "Each bag stacked scores", and what a full stack does: read from the listing in outline, not played.
 - The instructions also mention an extra headbanger (an extra attempt) and a rank at the end of a game; when they
   are given was not worked out.
-- Keyboard: the keys listed are the Spectrum game's own (retro8 passes the PC keyboard to the machine).
 
 ### Sources
 - src/catalogue.cpp (1983: "spectrumcomputing.co.uk (Llamasoft 1983)"; Crash 1, February 1984; the note "A GAME FOR
@@ -989,8 +1039,9 @@ Hover Bovver is a maze game about mowing the lawn. The mower is borrowed, the ne
 straight at you for as long as the lawn takes. Cut every square of grass and the next garden follows. Lose the mower
 and you borrow another - from Jim, then Tom, then Alf - until nobody is left to ask.
 
-There is nothing to shoot. The dangers are domestic: hedges that block the way, flowerbeds that bring out the
-gardener when mown, an engine that overheats if you rush, and a dog whose patience runs out. The music is an
+Jeff Minter devised the game with his father. Flymo first agreed to lend its name and then took it back, so the mower
+is an "Air-Mo". There is nothing to shoot. The dangers are domestic: hedges that block the way, flowerbeds that bring
+out the gardener when mown, an engine that overheats if you rush, and a dog whose patience runs out. The music is an
 arrangement by James Lisney of the folk tune "Country Gardens".
 
 The Commodore 64 game came first; the Atari 8-bit version followed a year later, programmed by Aaron Liddiment.
@@ -1047,13 +1098,7 @@ Both: Esc opens our menu, F11 switches full screen.
   Llamasoft's own work.
 
 ### To check
-- Versions: the "original" lines were corrected after the draft - the tile offers only our own machine's
-  version, and "original" is its Enhanced mode switched off (the emulated copy is not on the tile). What stays
-  on with Enhanced off (pad buttons, bug fixes) should be confirmed per game.
 - The year: Wikipedia gives C64 1983 and Atari 8-bit 1984; the comment in src/games8.cpp says "1984, C64".
-- Aaron Liddiment as the Atari version's programmer rests on Wikipedia alone.
-- The player's name and the neighbour's are not given here: the original inlay was not read.
-- Whether the keyboard alone can steer (the code passes keys to the machine's keyboard; the joystick is the pad).
 - Whether the Dog Loyalty / Dog Tolerance rules are the same on the Atari.
 
 ### Sources
@@ -1102,6 +1147,7 @@ native version in this collection, and both its machines are in "Llamasoft: The 
 - Fire shoots both guns. Line each one up with what is coming at it.
 - Stop the aliens before they reach a gun's lane: once there they run along it.
 - The diagonal shot: hold fire, then push up-right (bottom gun) or down-left (side gun). Mind your other gun.
+- Commodore 64: a smart bomb clears the screen when it is too full.
 - VIC-20: the guns take turns to fire, and a gun fires only when it sits squarely in a cell.
 
 ### Controls
@@ -1114,11 +1160,12 @@ native version in this collection, and both its machines are in "Llamasoft: The 
   opens our menu, F11 is full screen
 
 Commodore 64:
+- {Y}: smart bomb, one of the few on the status line
 - Title: {LS} / d-pad up and down move an arrow through the options; {A} changes the option it points at, or
   starts the game on "PRESS FIRE TO BEGIN"
 - Co-operative play, two pads: the second pad's stick and fire buttons are the second player's
 - Co-operative play, one pad: {RS} moves the side gun and {RB} / {RT} fire it; {LS} and {A} keep the bottom gun
-- Keyboard, on the title: F1, F3, F5 and F7 step the four options
+- Keyboard: Tab is the smart bomb; on the title F1, F3, F5 and F7 step the four options
 
 ### Versions
 - **VIC-20 (1983), enhanced** - the game's own code on our VIC-20. Guns, shots and aliens glide in place of half-cell
@@ -1138,8 +1185,6 @@ Commodore 64:
 - No disassembly existed for either version; the native versions are built on this collection's own.
 
 ### To check
-- The electro bolt: C64-Wiki gives it to the Commodore key. No pad button for it was found in the code read, and
-  the notes do not mention it. If the game has it, it wants a button.
 - The story and the enemies' names (C64-Wiki, from the manual) were not checked against a manual scan.
 - What an alien running along a gun's lane does when it gets to the gun, and what the diagonal shot is best used
   for: the disassembly shows the movement only. A play-through or the manual should settle it.
@@ -1181,16 +1226,16 @@ zappers along the edges all return, with new kinds of enemy and a scrolling back
 was sold, confusingly, under the name of another Llamasoft game: Attack of the Mutant Camels.
 
 ### About
-Matrix keeps the frame of Gridrunner: a ship on the lower part of a grid, firing up at squads of droids that wind
-down from the top, with zappers along the edges firing across. Wikipedia sums up the change as "new enemy types and
-a scrolling background". The routines of the game's code name some of the additions: camels, handled together with
-the zappers' laser shots, and a "deflexor". The VIC-20 version needs an 8K expansion, where Gridrunner had needed
-none.
+Matrix keeps the frame of Gridrunner: a ship on the lower part of a grid, firing up at squads of droids that wind down
+from the top, with zappers along the edges firing across. The background scrolls, and there is much more variety from
+level to level. Camels appear, with a bonus for sparing them; deflectors borrowed from Deflex turn the player's shots;
+and the Snitch, which cannot be shot, tells the zappers to fire at a player who stays in one place. The VIC-20 version
+needs an 8K expansion, where Gridrunner had needed none.
 
-Llamasoft published it in Britain in 1983 for the VIC-20 and the Commodore 64. In the United States, according to
-Wikipedia, it was released as Attack of the Mutant Camels - the name of a different Llamasoft game of the same year.
-The coverdisc of Retro Gamer issue 12, which carries Llamasoft's own 1996 set of files, has the VIC-20 Matrix under
-exactly that name.
+Llamasoft published it in Britain in 1983 for the VIC-20 and the Commodore 64. Jeff Minter wrote the VIC-20 version
+first and thinks it the better one. In the United States HES released it as Attack of the Mutant Camels - the name of
+a different Llamasoft game of the same year. The coverdisc of Retro Gamer issue 12, which carries Llamasoft's own 1996
+set of files, has the VIC-20 Matrix under exactly that name.
 
 The Commodore 16 and Plus/4 version is a conversion by Aaron Liddiment, published in 1986. Its grid is two rows
 taller than the Commodore 64's and it adds a colour cycle of its own. The series went on to Voidrunner in 1987.
@@ -1237,13 +1282,6 @@ Commodore 16 / Plus/4:
 - The VIC-20 year: the catalogue has 1983 citing Wikipedia; Wikipedia's Jeff Minter list, as read for this draft,
   gives the VIC-20 Matrix as 1982 (and Atari 8-bit and C64 as 1983). The Centre for Computing History's VIC-20
   tape is dated 1983.
-- Which machine came first: Wikipedia's Gridrunner article is reported as saying the C64; other records list the
-  VIC-20. Not settled.
-- The US release: publisher (the repo's notes say HES) and whether the VIC-20, the C64 or both carried the Mutant
-  Camels name.
-- How the game plays in detail - the camels, the deflexor, any other new enemy, the number of levels - is taken from
-  routine names in the disassembly ("camels + laser zaps", "deflexor"). The manual or a play-through should replace
-  the sketch above.
 - The notes record a remark that Jeff Minter called the C16 Matrix the best version in an old newsletter: which issue
   of the Llamasoft newsletter, and his words.
 - An Atari 8-bit Matrix exists (HES, a translation by G. Lenard, on the coverdisc); as another hand's conversion it
@@ -1335,9 +1373,6 @@ Both: Esc opens our menu, F11 switches full screen.
 - Not included: the ZX Spectrum and Atari 8-bit versions, which were conversions by others.
 
 ### To check
-- Versions: the "original" lines were corrected after the draft - the tile offers only our own machine's
-  version, and "original" is its Enhanced mode switched off (the emulated copy is not on the tile). What stays
-  on with Enhanced off (pad buttons, bug fixes) should be confirmed per game.
 - That up / down on the stick move the force field and left / right the llama: taken from the 1984 review's
   description, not read from the code.
 - The number of levels: the Personal Computer News review speaks of 32 skill levels and of 99 levels.
@@ -1345,7 +1380,6 @@ Both: Esc opens our menu, F11 switches full screen.
   named there.
 - The C64 year (1984) rests on Wikipedia's list; mwenge's README dates the VIC-20 game 1984, its own title screen
   says "(C) 1983 LLAMASOFT".
-- Whether the keyboard alone can play (the joystick is the pad).
 
 ### Sources
 - src/catalogue.cpp (years, sources), src/games8.cpp (versions, files, pace), src/launcher.cpp (the tile)
@@ -1356,92 +1390,6 @@ Both: Esc opens our menu, F11 switches full screen.
   (Personal Computer News 55, 31 March 1984: how it plays)
 - https://github.com/mwenge/llamaSource ("An extremely compact game")
 - https://en.wikipedia.org/wiki/Jeff_Minter (the list of games: VIC-20 1983, C64 1984, "Meta-Llamas")
-
----
-
-<!-- traxx.md -->
-## Traxx
-
-- id: traxx
-- year: 1983
-- machines: VIC-20
-- by: Jeff Minter (Llamasoft)
-
-### Summary
-Run the rails and close all 36 boxes of the grid in red while the pursuers hunt you down
-
-### Plaque
-Traxx is a maze-painting game for the VIC-20 from 1983. A runner travels the rails of a six-by-six grid, leaving a
-red line behind; bring the line round a square and the box is closed. The pursuers cannot be killed, only avoided.
-It is one of the less familiar Llamasoft games, and one of the more thoughtful.
-
-### About
-The screen is a grid of 36 squares on yellow rails. The player's runner moves along the rails and paints them red
-behind it. To close a box, the runner must start from a corner on rail that is already red, run round three sides of
-a square, and come back onto red rail at a corner. The box's outline then stays red for good and scores 30 points.
-Close all 36 and the level is cleared.
-
-The catch is the length of the line. It reaches only twelve cells - three sides of one square. Go further without
-closing a box, or run back over the line somewhere else, and it switches off and is wiped back to yellow. So the
-game is played one box at a time, each new box built against red that is already there, while the blue pursuers run
-the rails after the runner. Touching one costs a life.
-
-Traxx needs a VIC-20 with an 8K expansion and a British (PAL) machine: its screen is 25 columns by 30 rows, larger
-than the VIC-20's usual picture. Its options screen sets the number of pursuers, the speed and one or two players;
-the Centre for Computing History's record of the tape counts 81 skill levels. Wikipedia also lists a ZX Spectrum
-version. Traxx is not among the games of "Llamasoft: The Jeff Minter Story".
-
-### How to play
-- It is all about drawing boxes. Each level starts with one red stretch under you: build from it.
-- Start at a corner on red rail, run round three sides of a square, and step back onto red at a corner. The box
-  closes.
-- The red line only reaches 12 cells. Go further, or cross your own line, and it is wiped. Draw one box at a time,
-  next to red you already have.
-- The runner moves only while you hold the stick, and only along the rails.
-- The pursuers cannot be killed. Dodge them.
-
-### Controls
-- {LS} / d-pad: run along the rails. With Enhanced on, a turn pushed early is taken at the next crossing
-- {BACK}: our menu (the game pauses)
-- Options screen: {X} number of pursuers, {Y} speed, {B} number of players, {A} starts
-- Keyboard: the keys go to the machine itself and the runner is moved with the joystick, so a pad is needed; on the
-  options screen F1, F3 and F5 step the three options; Esc opens our menu, F11 is full screen
-
-### Versions
-- **VIC-20 (1983), enhanced** - the game's own code on our VIC-20. The runner and pursuers glide, the pace is even,
-  and turns can be pushed early: in the original a push the runner cannot take where it stands stops it dead, so a
-  turn has to be pushed exactly on the crossing.
-- **VIC-20 (1983), original** - the same version with Enhanced mode switched off in its menu. An emulated copy
-  (VICE) is kept as the reference and is not offered on the tile.
-
-### In this collection
-- The file is a clean copy, the same byte for byte as the one in Llamasoft's own emulator set of 1996 (on the
-  coverdisc of Retro Gamer issue 12, where it is misnamed "Rraxx").
-- It always runs as a PAL VIC-20: on an NTSC machine its tall screen runs off the picture. The menu offers no video
-  choice for it.
-- The options screen's three rows are relabelled X, Y and B in place of F1, F3 and F5.
-- The rules above were worked out from the game's code.
-
-### To check
-- The arcade game Traxx follows: it is commonly described as an Amidar or Painter type; a library article found in
-  a search calls it "a Painter clone". No source was read at first hand, so the text above names none.
-- The ZX Spectrum Traxx (Wikipedia's list): who wrote it and who published it.
-- "81 skill levels" is the Centre for Computing History's record of the tape; in the game it is nine settings of
-  pursuers by nine of speed.
-- What {START} does: it sends F1, which on the options screen is the number of pursuers.
-- "One of the less familiar ... one of the more thoughtful" in the plaque is the writer's judgement: keep or cut.
-- A corner bonus exists in the code ("corner bonus checks" in the notes); its rule was not worked out.
-
-### Sources
-- src/catalogue.cpp (1983: Wikipedia; HowTo "traxx")
-- docs/howto/traxx.md (the rules, checked against the game's code and scripted runs)
-- src/games8.cpp (the file; PAL only; the pass clock)
-- src/retro8_main.cpp (TraxxOptionsShown / TraxxOptionsText, TraxxEarlyTurn, CurrentScreenPad "traxx")
-- disasm/traxx_vic20.asm (our disassembly)
-- NOTES.md ("The downloads of 2026-12-13", "Native versions of the 2026-12-13 games", "The Retro Gamer 12 coverdisc",
-  "The catalogue": not in The Jeff Minter Story)
-- https://en.wikipedia.org/wiki/Jeff_Minter (Traxx, VIC-20 / ZX Spectrum, 1983)
-- https://www.computinghistory.org.uk/det/2541/Traxx/ (the tape: Llamasoft, 1983, 81 skill levels, 1 or 2 players)
 
 ---
 
@@ -1510,9 +1458,6 @@ Cippy is one.
 - The game's tune is seeded from bytes of the Commodore 64's own ROM, so our machine carries the stock ROM.
 
 ### To check
-- Versions: the "original" lines were corrected after the draft - the tile offers only our own machine's
-  version, and "original" is its Enhanced mode switched off (the emulated copy is not on the tile). What stays
-  on with Enhanced off (pad buttons, bug fixes) should be confirmed per game.
 - "Any other contact with a wall costs a life": read from the decode sheet's note on sprite-to-background
   collisions; worth a check in play.
 - What clears a room, in general terms: the decode sheet gives door hit counts, colour locks and the timer, not the
@@ -1521,7 +1466,6 @@ Cippy is one.
 - That the creature appears in Sheep in Space: from a search result's summary of Retro Gamer's "The making of
   Ancipital", not read in full. The same article is said to note that the map's solid walls form a llama.
 - The meaning of the word "ancipital" is not given here: no source was read for it.
-- Whether the keyboard alone can play (the joystick is the pad).
 
 ### Sources
 - disasm/ancipital_decode.md (rooms, gravity, doors, timer, lives, keys, the walk)
@@ -1607,13 +1551,9 @@ code carried over.
 - Not included: the Commodore 16 version, a conversion by another hand.
 
 ### To check
-- Versions: the "original" lines were corrected after the draft - the tile offers only our own machine's
-  version, and "original" is its Enhanced mode switched off (the emulated copy is not on the tile). What stays
-  on with Enhanced off (pad buttons, bug fixes) should be confirmed per game.
+- F3 (one or two players) has no pad button.
 - The manual read is the Commodore 64's. Whether the VIC-20 game has the same options page (F1 level, F3 players),
   the same twenty levels and the same goat bonus was not checked.
-- F3 (one or two players) has no pad button in the code; whether that is wanted.
-- Whether the keyboard alone can play (the joystick is the pad).
 - The release order of the two versions within 1984.
 
 ### Sources
@@ -1681,7 +1621,6 @@ There is nothing to win. Put some music on, then paint to it.
 - {RS}: push the live settings out from the preset - right Pulse, left Slow-mo, up Rush, down Shrink
 - {LS} click: keep the present mix as the new neutral
 - {LB} / {RB}: previous / next preset
-- {LT}: next preset bank
 - D-pad up / down: symmetry
 - D-pad left / right: shape
 - {A}: surprise me (a random preset, symmetry and shape)
@@ -1708,11 +1647,6 @@ The VIC-20, Commodore 16 and other versions are not on this tile. In the museum,
 second room, played live.
 
 ### To check
-- The default buttons above are from docs/lightsynth/LIGHTSYNTH.md's layout; all but the sticks, d-pad and Back can
-  be rebound, and the launcher's older history card describes A and Y differently for Colourspace. Worth one look
-  with a pad.
-- {LT} "next preset bank" on Psychedelia: the notes give the bank key for Colourspace (Caps); what it does on the C64
-  is not stated.
 - Machines of the original release: Wikipedia's two articles list VIC-20, C16, ZX Spectrum, MSX and Amstrad CPC
   between them; which appeared in 1984 itself was not confirmed.
 - The magazine of the type-in listing (Wikipedia: Popular Computing, December 1984 - probably Popular Computing
@@ -1789,14 +1723,10 @@ a holiday in Crete. Jeff Minter returned to it twice: an enhanced version for th
 - Not included: the Atari 8-bit conversion by S. A. Riding, the Amiga and PC versions.
 
 ### To check
-- Versions: the "original" lines were corrected after the draft - the tile offers only our own machine's
-  version, and "original" is its Enhanced mode switched off (the emulated copy is not on the tile). What stays
-  on with Enhanced off (pad buttons, bug fixes) should be confirmed per game.
+- Where our copy came from is not recorded: whether it is a clean original.
 - Up on the stick as the jump: the game has a jump (NOTES.md measures it), but its stick direction was not read
   from the code.
 - What {START} (F1) does in this game, if anything; whether fire alone starts it.
-- Whether our file is a clean original: the copy in Llamasoft's 1996 set differs from ours by a "legal copy made by
-  Dr Byte and KBR" message, and NOTES.md does not say where ours came from.
 - Wikipedia's notes that the C64 theme is James Lisney's arrangement of Luigini's "Ballet egyptien" and that this
   was the first UK program on the TURBO fast loader are marked there as needing citations: left out above.
 - Wikipedia says Jeff Minter fixed a collision bug in the C64 game in 2021; whether that fix is in our file or in
@@ -1874,14 +1804,10 @@ components present". The title music is an arrangement by James Lisney of Bach's
 - The series filter lists it with the Defender games.
 
 ### To check
-- Versions: the "original" lines were corrected after the draft - the tile offers only our own machine's
-  version, and "original" is its Enhanced mode switched off (the emulated copy is not on the tile). What stays
-  on with Enhanced off (pad buttons, bug fixes) should be confirmed per game.
 - How landing and grazing are done on the stick (the manual was not read; only its scans are linked from mwenge's
   README).
 - The 48 levels and the two-player mode: from Wikipedia, whose article is marked as needing more citations.
 - What exactly happens when the planet buster is fully charged.
-- Whether the keyboard alone can play (the joystick is the pad).
 
 ### Sources
 - src/catalogue.cpp (year: "Wikipedia (New Scientist review, December 1984)"; series), src/games8.cpp (the file,
@@ -1965,15 +1891,11 @@ year, takes up the story from there.
 - The file is byte for byte the copy in Llamasoft's own 1996 emulator set, and comes with the manual's text.
 
 ### To check
-- Versions: the "original" lines were corrected after the draft - the tile offers only our own machine's
-  version, and "original" is its Enhanced mode switched off (the emulated copy is not on the tile). What stays
-  on with Enhanced off (pad buttons, bug fixes) should be confirmed per game.
 - Plaque and About count "five games and a light synthesizer"; the manual counts six sub-games. Both are meant.
 - "Iridis Alpha takes up the story from there": from the opening of Iridis Alpha's manual (Zzyax-Prime after the
   activation of Iridis Base).
 - No review or score is quoted: none was read.
 - Whether the game was sold on tape as well as disk (the manual read gives the disk's loading instructions).
-- Whether the keyboard alone can play (the joystick is the pad).
 
 ### Sources
 - reference/batalyx/MANUAL.md (Jeff Minter's manual: the six parts, the clock, the design notes, the quotation)
@@ -2066,10 +1988,7 @@ stands in for it; a flash guard watches the finished picture. In the museum a re
 outer wall of the bend into the second room.
 
 ### To check
-- The default buttons are from docs/lightsynth/LIGHTSYNTH.md and the package's readme; the launcher's older history
-  card says "A strobes while held, Y changes the screen mode". Worth one look with a pad.
-- The publisher and country of the 1985 release: our disk is Antic's (American) edition; whether Llamasoft sold its
-  own edition in Britain first was not confirmed.
+- Whether Llamasoft sold its own edition in Britain first: our disk is Antic's American one.
 - "Two dozen lightforms" (the program has 24, by the notes) against the manual's "16 user-definable lightforms".
 - The museum's use of it (a film on the bend's wall) may change with the overhaul.
 
@@ -2176,9 +2095,6 @@ Everywhere:
   pick a square" in the ENHANCED menu, or Enhanced mode as a whole.
 
 ### To check
-- Versions: the "original" lines were corrected after the draft - the tile offers only our own machine's
-  version, and "original" is its Enhanced mode switched off (the emulated copy is not on the tile). What stays
-  on with Enhanced off (pad buttons, bug fixes) should be confirmed per game.
 - "Reviewers and players of 1985 found it hard to fathom": the diary's burnt review is the only primary source read;
   the Zzap!64 review itself (issue 1, May 1985) was not read and no score is given.
 - A search summary of Wikipedia's Zzap!64 article says Jeff Minter left the magazine over that review: not confirmed,
@@ -2187,7 +2103,6 @@ Everywhere:
   claim: keep or cut.
 - The file's origin: "Mama_Llama" in the source zip; the same game as the copy in Llamasoft's 1996 set (packed
   differently). No crack text is recorded, but NOTES.md does not say it was checked.
-- Whether the keyboard alone can play the waves (the joystick is the pad).
 
 ### Sources
 - docs/howto/mama_llama.md (the rules, from the instruction book and the game's code)
@@ -2221,10 +2136,10 @@ moving belts; the player sets each belt's speed until every runner holds its pla
 one of the six games inside Batalyx. This copy is Llamasoft's own.
 
 ### About
-Syncro is a short game from outside Llamasoft's boxed releases. MobyGames records it as a type-in listing by Jeff
-Minter for Commodore Horizons magazine: four conveyor belts run across the screen, a two-legged, goat-like
-"ancipital" runs on each, and the player changes the belts' speeds until each creature runs on the spot inside its
-belt's "syncro zone". With all four held there the level is complete and a harder one begins.
+Syncro is a short game from outside Llamasoft's boxed releases. It was a type-in listing in the January 1985 issue of
+Commodore Horizons magazine: four conveyor belts run across the screen, a two-legged, goat-like "ancipital" runs on
+each, and the player changes the belts' speeds until each creature runs on the spot inside its belt's "syncro zone".
+With all four held there the level is complete and a harder one begins.
 
 Jeff Minter mentions it in the manual of Batalyx (1985), where he explains that game's Syncro II as "a development
 of the idea behind SYNCRO, which was published in Commodore Horizons last year". The magazine had asked him for
@@ -2258,15 +2173,9 @@ The program here calls itself "Syncro 9". It comes from the set of emulator imag
 - mwenge's disassembly of the same program is kept as a reference (he names it "syncrogoat").
 
 ### To check
-- Versions: the "original" lines were corrected after the draft - the tile offers only our own machine's
-  version, and "original" is its Enhanced mode switched off (the emulated copy is not on the tile). What stays
-  on with Enhanced off (pad buttons, bug fixes) should be confirmed per game.
 - How the stick and fire work the belts (which direction picks a belt, which changes its speed): not read from the
   code.
-- The year. The catalogue has 1985 (from Batalyx's date). Jeff Minter, writing in Batalyx's manual in 1985, says
-  Syncro was published "last year" - which points to 1984. The issue of Commodore Horizons was not found.
 - Whether "Syncro 9" is the magazine's game as printed or a later version of it.
-- The MobyGames description was read through a search result's excerpt (the page refused a direct fetch).
 - The plaque's "This copy is Llamasoft's own" means the 1996 set; reword if unclear.
 
 ### Sources
@@ -2341,16 +2250,12 @@ title, rounds, levels and a skill setting; inside Batalyx the same game is sub-g
   glow, and gliding spheres.
 
 ### To check
-- Versions: the "original" lines were corrected after the draft - the tile offers only our own machine's
-  version, and "original" is its Enhanced mode switched off (the emulated copy is not on the tile). What stays
-  on with Enhanced off (pad buttons, bug fixes) should be confirmed per game.
 - The rules above are those of Batalyx's Syncro II (its manual and docs/howto/batalyx.md). NOTES.md confirms the
   demo shares the cursor code; that every rule (the dark halted sphere, the time it stays, invisible squares) is
   the same in the demo was not checked.
 - How many rounds and levels the demo has, and what the skill level changes.
 - Whether this program was released before Batalyx, or made from it. The catalogue's 1985 is Batalyx's year.
 - "Glow instead of strobe" and "gliding spheres" are recorded for Batalyx only; say so on the page or drop the line.
-- Whether the keyboard alone can play (the joystick is the pad).
 
 ### Sources
 - src/catalogue.cpp (year and its reasoning), src/games8.cpp (the file, StickEightWay, PadTexts)
@@ -2477,9 +2382,10 @@ flown at a time, the idle one decays, and the way across is through the spinning
 behind.
 
 Its systems all pull against each other. Shooting things fills Gilby's energy and collisions drain it, and both an
-empty and a full gauge are fatal; spare energy is unloaded by landing on the planet's Core, and a full Core leads to
-a bonus phase. Score is multiplied by speed. Five planets, twenty waves each, are reached through warp gates. Even
-the pause is a game: a small one of snakes and deflectors called Made in France.
+empty and a full gauge are fatal; spare energy is unloaded by landing on the planet's Core, and a full Core leads to a
+bonus phase. Score is multiplied by speed. Five planets, twenty waves each, are reached through warp gates. Even the
+pause is a game: a small one of snakes and deflectors called Made in France, with a light show called DNA hidden
+inside it.
 
 The game was begun on 29 January 1986, by the first entry of the diary Jeff Minter kept of its writing. The diary
 shows it growing from a star-field routine and from Sheep in Space: "Think this phase is gonna turn out like Sheep
@@ -2527,19 +2433,13 @@ in Space a bit, but faster, much." mwenge, who has disassembled it and written a
 - The energy warning can be switched off in the ENHANCED menu.
 
 ### To check
-- Versions: the "original" lines were corrected after the draft - the tile offers only our own machine's
-  version, and "original" is its Enhanced mode switched off (the emulated copy is not on the tile). What stays
-  on with Enhanced off (pad buttons, bug fixes) should be confirmed per game.
 - Hewson Consultants as publisher: from C64-Wiki and one other web page; the launcher's maker line says only
   LLAMASOFT.
 - That the diary was printed in Zzap!64 as it was written, and Zzap!64's review score (C64-Wiki lists 95%, with an
   issue number that does not match its own link): neither was confirmed from the magazine, so neither is stated.
-- C64-Wiki mentions a second pause mode, DNA, reached from Made in France: not checked in our versions, and it has
-  no pad button.
 - "The most elaborate of Jeff Minter's 8-bit games" is the writer's judgement: keep or cut.
 - The bonus phase is described in docs/howto (a pinball-like descent, eight wall hits end it); how the phase is won
   was not written up.
-- Whether the keyboard alone can play (the joystick is the pad).
 
 ### Sources
 - docs/howto/iridis_alpha.md (the rules, from the manual and the code)
@@ -2616,9 +2516,6 @@ Compunet while Iridis Alpha was being written. Llamasoft kept them in the set of
   own cover, made from its title screen.
 
 ### To check
-- Versions: the "original" lines were corrected after the draft - the tile offers only our own machine's
-  version, and "original" is its Enhanced mode switched off (the emulated copy is not on the tile). What stays
-  on with Enhanced off (pad buttons, bug fixes) should be confirmed per game.
 - The year 1986 is taken from the demos' own reference to Iridis Alpha; no release date for either is recorded.
 - "That June's issue of Byte" is assumed to be June 1986; the magazine was not looked up.
 - What the oscillators change, in musical or visual terms, is not described: the code was not read for it.
@@ -2660,7 +2557,8 @@ shooter with a camel for a hero. It was published not by Llamasoft but by Master
 The name has never been settled: the title screen says "RETURN OF THE MUTANT CAMELS", the tape's file is "R.M.C.2",
 Zzap!64 reviewed it as Revenge of the Mutant Camels II, and it is often called simply Revenge II.
 
-The game's own screens show how it differs from its predecessor. A game starts with "SELECT WAVE.." and "CHOOSE A
+It has a hundred waves where Revenge had 42, laid out on a grid through which the player picks a path, going round any
+wave that proves too hard. The game's own screens show the rest. A game starts with "SELECT WAVE.." and "CHOOSE A
 WEAPON..": there is a shop, with weapons, shield factors, giant bullets, energy and an extra beastie priced in
 "creds", which are earned in play. The end of a game reports the percentage of the game completed, and a full
 clearance is greeted with "CONGRATULATIONS - 100 PERCENT - ZARJAZ!!".
@@ -2670,7 +2568,7 @@ clouds, statues, ground - and the game opens the machine's top and bottom border
 status display sit above the normal picture and messages appear below it. The title credits "A YAK PRODUCTION".
 
 ### How to play
-- Fire on the title, then pick a wave and a weapon.
+- Fire on the title, then pick a wave and a weapon. Any wave next to one you have already tried is open to you.
 - Walk the camel through the wave and shoot what attacks it.
 - Credits earned in play buy better weapons, shields and energy.
 - The game keeps a count of the beasts dealt with and of how much of the whole game you have completed.
@@ -2698,18 +2596,12 @@ status display sit above the normal picture and messages appear below it. The ti
 - Not included: the Atari 8-bit version of 1988, and the unrelated Amiga and PC games with similar names.
 
 ### To check
-- Versions: the "original" lines were corrected after the draft - the tile offers only our own machine's
-  version, and "original" is its Enhanced mode switched off (the emulated copy is not on the tile). What stays
-  on with Enhanced off (pad buttons, bug fixes) should be confirmed per game.
-- How the game plays in any detail (what the stick does besides walking, how a wave is won, how many waves there
-  are): only its on-screen text and NOTES.md were read. One web listing speaks of 100 levels: not confirmed.
 - The price (GBP 2.99) and "Zzap! #30" are from NOTES.md, which does not name its source. A web page gives Zzap!64's
   score as 90% (issue 10/1987): not confirmed from the magazine.
 - The title's music credit: NOTES.md has "MUSIC TRAD. PERUVIAN, ARR. BY BEM", mwenge's listing "ARR. BY BEN".
 - "Published not by Llamasoft": the launcher's maker line is "LLAMASOFT - MASTERTRONIC".
 - "The last of the Mutant Camels games on the Commodore 64" assumes no later C64 camel game; "Mutant Camels '89" is
   named in NOTES.md without a machine.
-- Whether the keyboard alone can play (the joystick is the pad; this game reads no keys at all).
 
 ### Sources
 - src/catalogue.cpp (year; the note "MUTANT CAMELS 2"), src/games8.cpp (the tape, the extraction, versions, the zoom
@@ -2794,9 +2686,6 @@ made by others. All came out on Mastertronic's M.A.D. label.
 - Not included: the ZX Spectrum and MSX conversions.
 
 ### To check
-- Versions: the "original" lines were corrected after the draft - the tile offers only our own machine's
-  version, and "original" is its Enhanced mode switched off (the emulated copy is not on the tile). What stays
-  on with Enhanced off (pad buttons, bug fixes) should be confirmed per game.
 - The description of the formations, the enemies, the zapper and the camels and goats comes from Mastertronic's
   instructions for the ZX Spectrum version; that the C16 and C64 games match in every point was not checked. The same
   sheet gives thirty waves, the first sixteen selectable at the start, and five lives rising to nine: not stated
@@ -2806,7 +2695,6 @@ made by others. All came out on Mastertronic's M.A.D. label.
   mwenge's reading (and the comment in src/games8.cpp: "the original the C64 one converts").
 - A search result says Computer Gamer gave the C16 version a gold medal: not read, not stated.
 - Where the C64 tape image came from is not recorded in the notes read.
-- Whether the keyboard alone can play (the joystick is the pad).
 
 ### Sources
 - src/catalogue.cpp (years, series), src/games8.cpp (versions, files, PAL only, NativePilot, Skip, NativeSlowable),
@@ -2895,11 +2783,9 @@ The menu's CONTROL SCHEME offers the older "stick thrust" scheme instead: the st
 - Super Gridrunner's disk carries an essay by Minter about Andes Attack's reviews ("Yak reviews the reviewers").
 
 ### To check
-- The year. The catalogue's 1988 is the launcher's earlier, unchecked year; Atarimania lists the ST game as 1989
-  and its magazine reviews date from February - May 1989.
-- The default buttons: res/atari/README.txt and the out-of-the-box layout in src/atari/remap.cpp put thrust on {LT}
-  (and {A}) and fire on {RT}; the how-to-play page in src/atari/games.cpp says {RT} thrust and {A} fire. The list
-  above follows README.txt and remap.cpp - to confirm on a pad.
+- The year: a newsletter of autumn 1988 hopes for the end of that year; the reviews are of February - May 1989.
+- The how-to-play page (src/atari/games.cpp) gives {RT} thrust and {A} fire; out of the box it is {LT} / {A} thrust
+  and {RT} fire.
 - Whether Minter's essay on the reviews can be read from this collection's launcher (it was on X in the Atari
   release's own start screen).
 - How many smart bombs a game starts with.
@@ -2935,16 +2821,17 @@ from the mouse and keyboard, and a built-in language, KML, lets the user write w
 insists it is "a synthesiser, not a sound-to-light program": the player performs it.
 
 ### About
-Trip-A-Tron is the third of Jeff Minter's light synthesisers and much the largest of the early ones. The mouse moves
-a light source and the button paints; the keyboard chooses among palettes, symmetries and pattern effects. Around
-that sit a Control Panel of tools - waveform and oscillator editors, a starfield designer, a sequencer, picture
-loaders, MIDI links between machines - and KML, a scripting language whose programs are tied to keys. The demos
-supplied with it are KML programs: lasers, starfields and animated patterns started from the keyboard.
+Trip-A-Tron is the third of Jeff Minter's light synthesisers and much the largest of the early ones. The mouse moves a
+light source and the button paints; the keyboard chooses among palettes, symmetries and pattern effects. Around that
+sit a Control Panel of tools - waveform and oscillator editors, a starfield designer, a sequencer, picture loaders,
+MIDI links between machines - and KML (Key Macro Language), whose programs are tied to keys. The demos supplied with
+it are KML programs: lasers, starfields and animated patterns started from the keyboard.
 
-It was written for the Atari ST and published by Llamasoft in 1988; an Amiga version by Andy Fowler followed in
-1990. The interface carries Llamasoft's humour: the MIDI screen is left by clicking "Naff Off". The manual is firm
-about what the program is: "Trip-a-Tron is a synthesiser, not a sound-to-light program." It did not listen to music;
-the user played it while music played. A VHS of music by Adrian Wagner, "Merak", used graphics made with it.
+It took a little over a year to write, was published by Llamasoft in 1988, and became shareware in 1992; an Amiga
+version by Andy Fowler followed in 1990. The interface carries Llamasoft's humour: the MIDI screen is left by clicking
+"Naff Off". The manual is firm about what the program is: "Trip-a-Tron is a synthesiser, not a sound-to-light
+program." It did not listen to music; the user played it while music played. A VHS of music by Adrian Wagner, "Merak",
+used graphics made with it.
 
 In Jeff Minter's own words Colourspace ST "is the direct ancestor of TRIP-A-TRON". The Virtual Light Machine, the
 first of his light synthesisers to listen to music by itself, came next.
@@ -3008,14 +2895,7 @@ its disk can be played on the bedroom's Atari ST.
 The Amiga version is not included.
 
 ### To check
-- From the launcher's history card, with no source found: "two disks and a 145-page manual in an A5 binder"; the
-  advert's wording ("not a sound to light program", an "interactive link between the ST and their imaginations");
-  "It became shareware in 1992"; KML "of 120 commands" (the notes count 114 in the program). Wikipedia says only that
-  it was released as shareware and that registering brought a ring-bound manual.
-- Release year: 1988 by Wikipedia's Trip-a-Tron article and our catalogue; Wikipedia's Psychedelia article says 1987.
-- "the manual on F1" in the history card: from the older Llamasoft on the ST build; not confirmed for this program.
 - {X} "stops the patterns" (package readme) - the code notes say only that X presses Space.
-- What KML stands for (Wikipedia: "supposedly 'Keyboard Macro Language'").
 
 ### Sources
 - src/catalogue.cpp (1988: "Wikipedia, Trip-a-Tron").
@@ -3050,10 +2930,11 @@ It was the last Gridrunner for more than a decade.
 
 ### About
 Super Gridrunner is the Gridrunner idea rebuilt for 16-bit machines. Snakes of segments enter along the top rail and
-work their way down the grid; the player's ship, which on the 8-bit machines kept to the bottom rows, now follows
-the mouse anywhere on the grid. The ship's nosecone can be dropped at a spot and left there to fire on its own, and
-the direction of its shot can be turned in five steps from straight up to straight down. Wikipedia's Gridrunner
-article notes it as the first game of the series with power-ups.
+work their way down the grid; the player's ship, which on the 8-bit machines kept to the bottom rows, now follows the
+mouse anywhere on the grid. The ship's nosecone can be dropped at a spot and left there to fire on its own, and the
+direction of its shot can be turned in five steps from straight up to straight down. It has the first power-ups of the
+series: a shot enemy may leave a tiny yak, which strengthens the shots, or a shield that lasts about thirty seconds.
+There are 64 levels. Jeff Minter wrote most of it in France, on a skiing holiday to which he had taken his Atari ST.
 
 The game has a level select that lets a player start again from near the furthest level reached, a table of forty
 high scores, and a built-in manual called GAME SECRETS. One key is "voluntary martyrdom": it costs a life, blows up
@@ -3114,13 +2995,7 @@ Both versions have the same controls.
   its title says "CRACKED BY THE ALIEN"); the Amiga disk is the Oracle crack.
 
 ### To check
-- The dates. The catalogue has 1989 for both; the ST's is the launcher's earlier, unchecked year. Wikipedia's list
-  of Minter's games says Amiga 1989, Atari ST 1991, and its Gridrunner article says "1991 for the Atari ST". The
-  catalogue notes a boxed ST release still to be checked.
-- Whether Super Gridrunner was the game sent to those who registered Llamatron (Wikipedia: registering "earned a
-  second Llamasoft game"), or only shared its disk.
-- What the power-ups are and how they are collected (not found in our notes).
-- The nosecone is called "the drone" in one place in our notes; the game's own word should be used.
+Nothing open.
 
 ### Sources
 - src/catalogue.cpp (years and their sources), src/launcher.cpp (tile, the ST / Amiga editions, files)
@@ -3214,8 +3089,7 @@ The menu's CONTROL SCHEME offers the older "stick thrust" scheme instead: the st
   kept as "Defender 2.st". Its trainer (invincibility, friendly sprites) is not switched on.
 
 ### To check
-- The default buttons (thrust on {LT} and {A}, fire on {RT}): as for Andes Attack, res/atari/README.txt and
-  remap.cpp agree, the how-to-play page in games.cpp differs.
+- The how-to-play page's buttons: as for Andes Attack (ST).
 - Whether the crack's trainer options can be reached from this collection's launcher.
 - The sector code words are in docs/atari/ATARI.md; whether to print them on the codex page is still to be decided.
 - The rules given under "How to play" for humanoids and mutants are Defender's as generally described (Wikipedia,
@@ -3406,7 +3280,6 @@ GamesMaster placed it 93rd in its 1996 list of the hundred best games. Minter re
 ### To check
 - Wikipedia's Llamatron article lists the Amiga version in 1991 too, while quoting Minter in March 1992 that the
   Amiga release was "just out". Only the ST version is here.
-- The second game sent to those who registered: not named in the sources read.
 - "His best-known ST game" in the Summary is the writer's judgement - keep, reword or source.
 - Which enemies cannot be killed, and the exact rule that ends a wave: from general knowledge of the game, not
   checked in our notes.
@@ -3525,9 +3398,9 @@ The launcher shows one tile; the version button switches between the two.
 Unfinished and never released: four guns on the edges of the field, and a puck that kills
 
 ### Plaque
-Hardcore is a game Jeff Minter did not finish. What survives is a five-level evaluation demo from 1992, sent out to
-testers with his notes. Four guns ride the edges of the field and fire by themselves, while a puck ricochets about
-killing what it touches. It was never released.
+Hardcore is a game Jeff Minter did not finish. What survives is a five-level evaluation demo from 1992, given out with
+his notes and a request for opinions. Four guns ride the edges of the field and fire by themselves, while a puck
+ricochets about killing what it touches. It was never released.
 
 ### About
 Hardcore is an arena shooter turned inside out. The player does not have a ship in the field: four blasters sit on
@@ -3540,7 +3413,8 @@ The program calls itself a five-level evaluation demo. It came with a text by Mi
 listing the controls, the power-ups and some keys that only make sense in a test build, such as one that skips to
 the next level. Its title screen is signed YAK 1992.
 
-No finished version is known to have followed, and the game was not sold. Wikipedia's list of Minter's games
+Jeff Minter's newsletter of September 1993 gives the reason it went no further: Atari was keeping him busy with the
+Falcon and the Jaguar. Llamasoft still offered the sample disk then, for 75p. Wikipedia's list of Minter's games
 includes it as "Hardcore (Atari ST, 1992)". It is here as a piece of Llamasoft's history from the years between
 Llamatron and the Jaguar.
 
@@ -3577,10 +3451,6 @@ Llamatron and the Jaguar.
 ### To check
 - The year. The catalogue has 1992 (its title screen: "YAK 1992"; Wikipedia). This project's older Atari texts say
   1991 (res/atari/README.txt, the how-to-play page).
-- Why it was left unfinished, and who the testers were: no source read. Minter's own notes on the disk should be
-  read for the second draft - they also list the power-ups, which are not given here.
-- "Sent out to testers" rests on our notes' description of the disk's text ("Yak's Hardcore notes for testers");
-  the wording should be checked against that text.
 - What switching the puck's intelligence changes in play.
 - Whether Minter's notes can be read from this collection's launcher.
 
@@ -3611,12 +3481,12 @@ as they go, with Llamatron and Gridrunner among them. It needed a Falcon and a J
 keys bought the power-ups, so few people have ever played it.
 
 ### About
-Llamazap is, in its manual's words, "an action game of 25 stages" in which a heavily armed llama sets out "to
-destroy invading alien hordes and protect innocent herbivores". Most stages are flown in a spaceship over a planet
-that scrolls both ways, in the line of Defender and Minter's own Andes Attack: the ship accelerates left and right,
-and while fire is held it keeps facing the way it was, so it can retreat from an enemy while shooting at it. Every
-fifth stage is a Transition Level, where the llama leaves the ship and fights on hoof; these include stages played
-as Llamatron and as Gridrunner. The game is won by beating the last boss in level five, section five.
+Llamazap is, in its manual's words, "an action game of 25 stages" in which a heavily armed llama sets out "to destroy
+invading alien hordes and protect innocent herbivores". Most stages are flown in a spaceship over a planet that
+scrolls both ways, in the line of Defender and Minter's own Andes Attack: the ship accelerates left and right, and
+while fire is held it keeps facing the way it was, so it can retreat from an enemy while shooting at it. Every fifth
+stage is a Transition Level, where the llama leaves the ship and fights on hoof; these include stages after Llamatron,
+Metagalactic Llamas and Gridrunner. The game is won by beating the last boss in level five, section five.
 
 There are three ships - the Phoenix, the Falcon and the Condor - each with its own weapons. Enemies drop tokens,
 and tokens buy power-ups from a grid of nine: speed, main weapon power, a special weapon, an indestructible Orb that
@@ -3672,15 +3542,11 @@ music by Matthew Simmonds; ST Format gave it 91% in October 1993. Tempest 2000, 
 - The disk is the retail disk as preserved ("Llamazap (Falcon030).st"); the game is long out of sale.
 
 ### To check
-- The year. The catalogue has 1993 (Atarimania; the title screen says "(c) 1993 Atari Corp."; ST Format reviewed it
-  in October 1993). Wikipedia's list of Minter's games says 1995, and other reviews date from 1995.
 - The publisher's name: Atarimania says Atari Corporation, distributed by Atari (UK); a contemporary ST Format
   review, seen as a search result, credits "Atarisoft".
 - "Few people have ever played it" in the plaque is the writer's inference from the hardware it needed - reword
   or source. Likewise "the one later sold with the Jaguar" for the joypad (the manual calls it "a new Super Funky
   joypad"; our notes call it the Jaguar pad).
-- That the Transition Levels include a Gridrunner stage: from docs/atari/README.md ("with Llamatron and Gridrunner
-  turning up along the way"); only the Llamatron stages (5 and 21) are placed by our notes.
 - Which special weapon each ship has, and the three ships' differences: in the manual's later pages, not
   summarised here.
 - Whether the manual can be read from this collection's launcher.
@@ -3817,10 +3683,10 @@ synthesisers to listen to music by itself, and it can still be steered by hand.
 
 ### About
 The Virtual Light Machine - VLM-1 - is the light synthesiser in the Atari Jaguar CD's built-in CD player. When an
-audio CD played, the Jaguar's sound processor ran a Fourier transform on the music and its graphics processor drew
-an effect that followed the bass, the beats and the spectrum. The effects are laid out as nine banks of nine, chosen
-on the Jaguar pad's number keypad; they have no names, only a bank and effect number. A tenth bank, the one behind
-the machine's start-up screen, is hidden in the program.
+audio CD played, the Jaguar's sound processor ran a Fourier transform on the music, written by Ian Bennett, and its
+graphics processor drew an effect that followed the bass, the beats and the spectrum. The effects are laid out as nine
+banks of nine, chosen on the Jaguar pad's number keypad; they have no names, only a bank and effect number. A tenth
+bank, the one behind the machine's start-up screen, is hidden in the program.
 
 Earlier light synthesisers from Llamasoft - Psychedelia, Colourspace, Trip-A-Tron - made no use of sound: the player
 watched or listened and performed. The VLM listens by itself, which made it something that could be left running as
@@ -3876,8 +3742,6 @@ walks inside its picture.
 - Year: the catalogue has 1995 (the Jaguar CD's release, Wikipedia's Atari Jaguar CD article); Wikipedia's Jeff
   Minter list gives the VLM as "Atari Jaguar, 1994", and its Virtual Light Machine article says it was "developed
   ... in 1990" (the VLM-0 prototype, presumably).
-- Who wrote the sound analysis: the code notes call the DSP's FFT "Ian's FFT" (ians.s). The person's full name and
-  credit were not confirmed.
 - Whether VirtualLightMachine.jag is to be shipped: the Lightsynth Collection's own release includes it;
   tools/gamefiles.py here classes it as bring-your-own firmware ("the Jaguar CD's VLM (Atari's)").
 - The keyboard's Space key (listed among the keys in the notes; its action is not stated there).
@@ -4009,7 +3873,7 @@ fire" switches that off).
 - id: t3k
 - year: 2000
 - machines: Nuon
-- by: Jeff Minter (Llamasoft) for VM Labs
+- by: Jeff Minter (Llamasoft) for VM Labs; published by Hasbro Interactive
 
 ### Summary
 The Tempest few people played: Llamasoft's 2000 sequel for the Nuon chip inside a handful of DVD players
@@ -4021,9 +3885,9 @@ code, drawn in high resolution.
 
 ### About
 Tempest 3000 is Jeff Minter's second Tempest, made for VM Labs' Nuon: a processor fitted to a small number of DVD
-players so that they could also run games. Development took two years and ended in October 2000; the game came out
-in North America on 13 December 2000 and in Europe in March 2001. Jeff Minter worked at VM Labs in those years, and
-the Nuon also carries his light synth VLM-2.
+players so that they could also run games. Development took two years and ended in October 2000; Hasbro Interactive,
+which then owned Atari, published it in North America on 13 December 2000 and in Europe in March 2001. Jeff Minter
+worked at VM Labs in those years, and the Nuon also carries his light synth VLM-2.
 
 The game keeps Tempest 2000's shape - a claw on the rim of a web, enemies climbing the lanes, power-ups, warp bonus
 rounds - and changes the details. The jump became a hover: the claw spends fuel to lift off the web and glide over
@@ -4074,8 +3938,6 @@ Invulnerable cheats. Fixed: the last level password (level 129) no longer stops 
 Tempest Collection, where its bugs are fixed first.
 
 ### To check
-- Publisher: the launcher's tile says "LLAMASOFT - VM LABS"; Wikipedia names Hasbro Interactive as publisher. Which
-  goes on the page?
 - "Jeff Minter worked at VM Labs" and VLM-2 on the Nuon: from general knowledge and this launcher's VLM-2 tile
   ("LLAMASOFT - VM LABS"), not from a page read for this draft.
 - Wikipedia gives "over 256" webs (the later ones generated) and "over 20,000 copies sold by 2003" (GameState
@@ -4221,10 +4083,10 @@ the deflectors, on a thin layer of Llamasoft's own that the programs call the "L
 layer runs the Windows version, which draws the handheld's 240 x 320 screen in a window, and it carried Hover
 Bovver 2 as well.
 
-The idea goes back to the start of Minter's programming: Llamasoft's own page for the game traces it to a
-Commodore PET game of 1978, "Target Pong", and this collection has his VIC-20 version of 1981 (Deflex V) and his
-Spectrum Superdeflex of 1982. He made it once more for iOS in 2011, also here. Llamasoft now gives the Windows
-version away.
+The idea goes back to the start of Minter's programming: on his school's Commodore PET in the late 1970s he set out to
+improve on a game called "Target Pong", and added the bats that flip over when hit. This collection has his VIC-20
+version of 1981 (Deflex V) and his Spectrum Superdeflex of 1982. He made it once more for iOS in 2011, also here.
+Llamasoft now gives the Windows version away.
 
 ### How to play
 - Choose a player, a difficulty and a level on the game's menus, pointing and pressing.
@@ -4261,9 +4123,6 @@ In a level the black bars either side of the picture show which buttons give whi
   companion was written "around the turn of the century".
 - Which slant each button gives ("/" on {A} / {LB} / {LT}, "\" on {X} / {RB} / {RT}) follows the correction recorded
   in NOTES.md for the on-screen guides - confirm on a pad.
-- The origin: Llamasoft's itch.io page says the game is based on a 1978 Commodore PET game, "Target Pong";
-  Wikipedia says Minter wrote Deflex for the PET in 1979. Whether "Target Pong" was his own is not clear from
-  either.
 - Whether the Pocket PC version itself survives and belongs here.
 - How many levels there are.
 
@@ -4301,11 +4160,10 @@ Gridrunner++ is a vertical shooter on a grid that scrolls. The ship fires by its
 and to use the bomb. Wikipedia's account of the series describes its retro sprite-based look and a faster pace than
 the earlier games. Minter's sheepies make their appearance here: among the game's announcements is "Sheepie Save!".
 
-It was the first Gridrunner since Super Gridrunner on the Atari ST and Amiga. Minter built it on the framework he
-had made for his Pocket PC games, Deflex and Hover Bovver 2; according to his own history of Gridrunner, as this
-project's notes record it, it proved too slow for the handheld and was finished for the PC only. It was a shareware
-download from Llamasoft's site. Its ideas were carried into Gridrunner Revolution (2009), which began as
-"Gridrunner+++".
+It was the first Gridrunner since Super Gridrunner on the Atari ST and Amiga. Minter built it on the framework he had
+made for his Pocket PC games, Deflex and Hover Bovver 2; according to his own history of Gridrunner, it proved too
+slow for the handheld and was finished for the PC only. It was a shareware download from Llamasoft's site. Its ideas
+were carried into Gridrunner Revolution (2009), which began as "Gridrunner+++".
 
 The version here is the Enhanced Edition: the same game rebuilt as a native program for today's
 machines. It offers Enhanced graphics - glowing vector beams and a grid drawn at the display's resolution - or
@@ -4315,6 +4173,8 @@ Special Edition, each with its own campaign and records, an Endurance mode, prof
 ### How to play
 - The ship fires automatically. Move and dodge.
 - The bomb is for emergencies.
+- The Sheepie Save: when you are shot, fall onto a sheepie and the ship comes back together. It pays to let a few get
+  behind you.
 - In Arse on Fire there is also a secondary fire.
 - Select Play, set the starting level with left / right, then press down to reach Start. Starting levels follow
   your profile's progress.
@@ -4353,8 +4213,6 @@ The launcher shows one tile; the version button switches between the two, and th
 - What the Arse on Fire Special Edition was and when it appeared: only its name and its secondary fire are in the
   sources read.
 - What Endurance mode is in this game (for Gridrunner 2018, Steam's page says "no extra lives").
-- The rules of the Sheepie Save: taken from Wikipedia's description of Gridrunner Revolution and the Enhanced
-  Edition's "Sheepie Save!" announcement; not described for this game in any source read.
 - {X} is "next version" in the launcher but an in-game button here: no clash, but worth a look on the codex page.
 - Whether the museum's Pocket PC exhibit of this game (PLAN.md) should be mentioned.
 
@@ -4388,15 +4246,14 @@ Mow the lawn on a borrowed mower, with a dog for company and the neighbour after
 
 ### Plaque
 Nearly twenty years after Hover Bovver, Jeff Minter returned to its stolen lawnmower with a sequel for Pocket PC
-handhelds and Windows. The neighbour is still angry, the dog still helps, and there are now four mowers to make
-off with. The artwork is deliberately rough, and the theme tune is Minter himself, singing.
+handhelds and Windows. The neighbour is still angry, the dog still helps, and there are now five neighbours to borrow
+from. The artwork is deliberately rough, and the theme tune is Minter himself, singing.
 
 ### About
-Hover Bovver 2 is, in Llamasoft's words, a spiritual successor to the Commodore 64 game Hover Bovver. The player
-mows a lawn with a mower borrowed from a neighbour who wants it back, and a level ends when every tile of grass is
-cut. A dog helps. Points come from the mowing and from making trouble: hassling moles, the gardener, the police
-and the local vet, playing fetch with the dog, and collecting sheepies. There are four neighbours' mowers to take
-for a ride, and fifty levels.
+Hover Bovver 2 is, in Llamasoft's words, a spiritual successor to the Commodore 64 game Hover Bovver. The player mows
+a lawn with a mower borrowed from a neighbour who wants it back, and a level ends when every tile of grass is cut. A
+dog helps. Points come from the mowing and from making trouble: hassling moles, the gardener, the police and the local
+vet, playing fetch with the dog, and collecting sheepies. There are five neighbours to borrow from, and fifty lawns.
 
 The game was written for PDAs - Pocket PC handhelds - and uses the same thin layer as Llamasoft's Deflex of the
 same time, which the programs call the "Llamasoft Virtual Machine". The Windows version draws the handheld's
@@ -4479,8 +4336,9 @@ went on to drive Space Giraffe and Gridrunner Revolution.
 ### About
 Neon is the light synthesiser inside the original Xbox 360: play music on the console and it fills the screen with
 layered, feedback-driven light that moves with the sound. It was written by Jeff Minter ("Yak") and Ivan Zorzin
-("Giles") on a graphics engine first meant for Unity, a GameCube game cancelled in 2004, and shipped with the
-console in 2005. It is sometimes counted as the third Virtual Light Machine.
+("Giles") on a graphics engine first meant for Unity, a GameCube game cancelled in 2004, and shipped with the console
+in 2005. Jeff Minter does not count it as a Virtual Light Machine: VLM-3 was an unreleased program that came out of
+Unity, and Neon followed it.
 
 Jeff Minter's own manual for it draws the line he had drawn since Psychedelia: "What distinguishes a lightsynth
 from a visualiser is interactivity." Running by itself, Neon is "just what it does when it's not being used, just
@@ -4488,8 +4346,8 @@ like the attract mode of a game. Neon is there to be *used*". The first controll
 with the d-pad and moves the camera with the sticks; the other three controllers each play layers of the effect, so
 that four people can put on a show together.
 
-Because it came with every console, Neon was seen by far more people than any Llamasoft program before it. Its
-engine was used again in Space Giraffe and, in a later form for the PC, in Gridrunner Revolution (see Neon Rev).
+It came with every console. Its engine was used again in Space Giraffe and, in a later form for the PC, in Gridrunner
+Revolution (see Neon Rev).
 
 ### How to play
 Play music on the PC first, or drop music files on Neon's window.
@@ -4538,13 +4396,8 @@ In the museum Neon is the void: the visitor stands inside its picture.
 ### To check
 - Date: the catalogue uses 22 November 2005, the Xbox 360's North American launch. Wikipedia's Psychedelia article
   gives Neon as 2004.
-- "Sometimes counted as the third Virtual Light Machine": Wikipedia's Jeff Minter page lists Neon as "also known as
-  VLM-3"; its VLM article says VLM-3 was the basis of Unity, later upgraded into Neon. Jeff Minter's own account was
-  not found.
 - "For Microsoft" in the by-line, and Ivan Zorzin's credit: from Wikipedia's Neon article (a stub flagged for
   citations).
-- "Seen by far more people than any Llamasoft program before it" is an inference from its being in every console,
-  not a sourced claim; cut it if unwanted.
 - The readout: the package's readme says F1 shows it, the older history card says Back; the menu has a readout
   setting. Not confirmed which key works in this build.
 - Whether more than one pad can play here (the notes describe only controller 1 and the {LB} hand-over).
@@ -4608,6 +4461,7 @@ The PC version reworked the engine to make the picture easier to follow.
   When it has shrunk to nothing, enemies on the rim kill.
 - Collect pods. The Giraffe holds up to five; a jump uses one and refills the power zone.
 - One smart bomb per life.
+- There are 100 levels.
 
 ### Controls
 The game's own pad and keyboard controls, as its menus show them. Our helper changes none of them; it adds a stick
@@ -4635,7 +4489,6 @@ Known fault in the game itself: its "hi-res objects" option is not remembered be
 - The Steam date: Wikipedia gives both 19 and 20 March 2009; this collection's catalogue has 2009-03-19.
 - The tile's year: the catalogue dates the PC version 2008 and the first release 2007 (Xbox 360).
 - "On the graphics engine of Neon": Wikipedia says only that the PC version uses a reworked Neon engine.
-- The number of levels is not given by any source read.
 
 ### Sources
 - src/tempest/tempest_tiles.cpp (CardFor "sg": "not Tempest - says Jeff", the helper, the controls line)
@@ -4824,10 +4677,10 @@ the video wall of Gridrunner Revolution's hall.
 The game itself is the Gridrunner Revolution tile.
 
 ### To check
+- Who at Llamasoft made the 113 scenes: no source found. A question for Jeff Minter or Ivan Zorzin.
 - Year: the catalogue dates this tile 29 September 2009, Gridrunner Revolution's release (Eurogamer); the Lightsynth
   Collection's own documents say 2010 (the Steam release was 22 February 2010). The scenes are the game's; the mod is
   from December 2026. Which year the page should show is still to be decided.
-- The by-line: who at Llamasoft made the 113 scenes is not stated in any source read.
 - "Much as a pad played Neon on the Xbox 360" follows the Lightsynth README's wording; the turning and stretching is
   our mod's doing (it changes the view the game draws with), not a control the game had.
 - The keyboard: only R and Esc are named in the notes; any other keys were not found.
@@ -4861,9 +4714,9 @@ The game itself is the Gridrunner Revolution tile.
 A quiet puzzle of angles: drop paddles in a moving ball's path to steer it onto the targets
 
 ### Plaque
-Deflex was among the first games Jeff Minter sold as Llamasoft, in 1981. Thirty years on he remade it for the iPad: a
-ball that only travels in straight lines, paddles placed in its path to turn it, and targets to collect against a
-clock, all to piano chords rather than explosions.
+Deflex is one of the oldest Llamasoft games: Jeff Minter wrote it for the VIC-20 in 1981. Thirty years on he remade it
+for the iPad: a ball that only travels in straight lines, paddles placed in its path to turn it, and targets to
+collect against a clock, all to piano chords rather than explosions.
 
 ### About
 A ball crosses the screen in straight lines and bounces back from the edges. The player cannot move it, only place a
@@ -4871,11 +4724,11 @@ paddle where it is, leaning one way or the other, to turn it left or right; a pa
 The aim is to steer the ball onto every target of a level before the clock runs out. The clock is refilled by each
 target collected, and worn down by hazards and by each paddle placed.
 
-The idea is one of Llamasoft's oldest: Deflex was written in 1981 for the VIC-20, the Commodore PET and the ZX81, as
-one endless screen with one target at a time. A version for the Pocket PC and Windows in 2002 (also in this
-collection) gave it levels with fixed layouts, and the iOS game of 2011 keeps those. It opens with a pretend tape load
-- "PRESS PLAY ON TAPE #1", "FOUND DEFLEX" - and its music is piano chords and arpeggios set off by what happens in
-play.
+The idea is one of Llamasoft's oldest: Deflex was first written on a Commodore PET at school, then for the ZX81 and,
+in 1981, the VIC-20, as one endless screen with one target at a time. A version for the Pocket PC and Windows in 2002
+(also in this collection) gave it levels with fixed layouts, and the iOS game of 2011 keeps those; it has 52 levels.
+It opens with a pretend tape load - "PRESS PLAY ON TAPE #1", "FOUND DEFLEX" - and its music is piano chords and
+arpeggios set off by what happens in play.
 
 It was released on 8 July 2011, the third of the iOS games. Wikipedia notes that it was not labelled as a Minotaur
 Project game, though it was built on the same engine by the same two people and is usually counted with them. Pocket
@@ -4921,9 +4774,6 @@ show them (Minotaur Project Remastered's launcher does).
   paddle buttons and the pause screen are; the pause button is the house rule).
 - The triggers as paddle buttons: PORTING-NOTES lists them; the first patch's table does not.
 - The app's version number was not noted.
-- 52 levels (the score boards' count in PORTING-NOTES): not confirmed as the game's whole length.
-- The 1981 machines are Wikipedia's (its Deflex page); the PC version's year (2002) is this collection's catalogue
-  entry.
 
 ### Sources
 - docs/minotaur/MINOTAUR.md, docs/minotaur/PORTING-NOTES.md (how each game runs, its screens and pad layout)
@@ -5009,11 +4859,10 @@ scores and achievements are recorded but this launcher does not show them (Minot
 does).
 
 ### To check
+- The machine it stands for: Wikipedia alone says the ZX Spectrum. A question for Jeff Minter or Ivan Zorzin.
 - The release date: 6 September 2011 (gingerbeardman, used by the launcher) or 17 September 2011 (Wikipedia).
 - Changing the control type with {X} moves the game off the tilt control the stick drives: whether that should be
   offered at all here.
-- The ZX Spectrum as its imagined machine: Wikipedia only, marked "citation needed" there.
-- Where Jeff Minter named the three influences (Wikipedia cites him; the original page was not read).
 - The first-run opening (PORTING-NOTES: a fresh save shows How To Play, then the game plays itself) is not described
   above.
 
@@ -5054,8 +4903,8 @@ obstacles drop power-ups.
 
 It is a remake of Llamatron (Atari ST, 1991; also in this collection), itself Jeff Minter's version of Williams's
 Robotron: 2084. The story on its info page sets it "IN THE SPACE YEAR 2112", when the "T.H.E.S.E.U.S." terror robots
-attack the minotaur homeworld; the player fights through the levels to the leader, 'KT', in his lair. Wikipedia's list
-of the Minotaur Project gives the Mattel Intellivision as the machine this game stands for.
+attack the minotaur homeworld; the player fights through the levels to the leader, 'KT', in his lair. The machine it
+borrows its style from is the Mattel Intellivision.
 
 Released in early 2011 as the second iOS game by Jeff Minter and Ivan Zorzin. The Register made it its app of the week
 in April 2011. A Windows beta was built in December 2011; this collection plays the iOS game.
@@ -5101,7 +4950,6 @@ Project Remastered moved to the iOS game.
 - The release date: 23 February 2011 (gingerbeardman, used by the launcher) or 2 March 2011 (Wikipedia).
 - The number of levels: the game's story text says 99 levels and then the lair; Wikipedia says 100 with a last level
   after the boss.
-- The Intellivision as its imagined machine is Wikipedia's list only; the game's own essay was not read for it.
 - The modes and control styles as the menu shows them (FACTS.txt lists ADAPTIVE, RIGHT HANDED, LEFT HANDED, ASSISTED,
   SIMPLIFIED; Wikipedia lists Simplified, Normal, Assisted, Hard).
 - Llamatron's year (1991) is this collection's catalogue entry.
@@ -5243,9 +5091,9 @@ Each level is a day in five stages - Haytime, Crunchtime, Nicecupofteatime, Curr
 ending with a boss that shrugs off shots but not the fruit chain. Collect at least one fruit in every stage and the
 day ends with the "5 a day" bonus of an extra life.
 
-According to Wikipedia the game is a reworking of one of Jeff Minter's first experiments in iOS programming. It does
-not present itself as a Minotaur Project game, but its lettering is the Commodore 64's, and its sprite sheet is full
-of borrowed arcade ships. It was released on 2 April 2012; Paste made it its mobile game of the week.
+The game is a reworking of one of Jeff Minter's first experiments in iOS programming. It does not present itself as a
+Minotaur Project game, but its lettering is the Commodore 64's, and its sprite sheet is full of borrowed arcade ships.
+It was released on 2 April 2012; Paste made it its mobile game of the week.
 
 ### How to play
 - Steer the ship; it fires by itself the way it faces. Do not fly into the enemies.
@@ -5282,8 +5130,6 @@ recorded but this launcher does not show them (Minotaur Project Remastered's lau
 
 ### To check
 - The stage names and the boss rule are Wikipedia's, not checked in play here.
-- "Time Pilot" is Wikipedia's and Pocket Gamer's; the app's internal name is "tp", which may say the same (a guess,
-  not stated anywhere).
 - The app's version number was not noted.
 - Wikipedia gives no machine for this game in the Minotaur Project's list.
 
@@ -5513,8 +5359,8 @@ neither.
 
 The two oxen are those of the festival of Parintins on the Amazon, where two teams retell the story of a resurrected
 ox; the game's own text sends players to learn "THE REAL STORY OF THE TWO OXEN". Scores are kept for each ox, for both
-together and for a pure game. Wikipedia calls it Llamasoft's first vertically scrolling shooter and gives the hardware
-of Namco's Galaga as the machine it stands for.
+together and for a pure game. It was Llamasoft's first vertically scrolling shooter. Wikipedia gives the hardware of
+Namco's Galaga as the machine it stands for.
 
 It was released on 24 June 2012 and reviewed well: Pocket Gamer and AppTudes 4.5 out of 5, ArcadeLife 88/100 (as
 listed by Wikipedia). It was made free in April 2015.
@@ -5555,12 +5401,9 @@ userdata\minotaur; OpenFeint and Game Center are switched off and nothing goes o
 recorded but this launcher does not show them (Minotaur Project Remastered's launcher does).
 
 ### To check
+- The machine it stands for: Wikipedia alone says Namco's Galaga board. A question for Jeff Minter or Ivan Zorzin.
 - The release date: 24 June 2012 (gingerbeardman, the launcher, Wikipedia's Super Ox Wars page); Wikipedia's Llamasoft
   page says July 2012 and a search result 9 July.
-- Influences: Wikipedia's game page says Xevious and Star Force; its Llamasoft page says "based on Ikaruga" (the
-  polarity). The plaque uses the first.
-- The imagined machine: Wikipedia says Namco's Galaga hardware; this collection's frame is called "Mega Drive splash
-  art". Which did Jeff Minter say?
 - Wikipedia's gameplay section is marked as unsourced; the rules above were not checked in play here.
 - The app's version number was not noted.
 
@@ -5916,7 +5759,10 @@ their song "Less Than" in which a woman plays the game.
 ### How to play
 - Steer the craft and shoot what is in front of it; it flies forward by itself.
 - Fly through the boost gates to go faster. Speed raises the score and the risk.
-- The game pauses only at the end of each level.
+- Clipping a gate costs speed and a shield; missing one costs nothing. Gates light up red when you are lined up.
+- Pick up pills, and pass each slalom post on the side its flag points to.
+- Pure starts at level 1 with 3 shields; YOLO with 9 and no more to come; Classic from any level you have reached.
+- P, or the pad's menu button, pauses.
 
 ### Controls
 The game's own controls, as its menus show them. This collection changes nothing in the game.
@@ -5930,12 +5776,7 @@ The game is not included: Llamasoft sells it on Steam. The tile starts your own 
 installed, {A} opens its shop page. No helper is added: its start-up is short and is left as it is.
 
 ### To check
-- The "by" line: Ivan Zorzin's name is an assumption (Wikipedia credits him on Space Giraffe); the Polybius page
-  read names only Jeff Minter, as "co-author". Confirm before keeping his name here.
 - The first release: 9 May 2017 by Wikipedia, 10 May by the PlayStation Store (this collection's notes).
-- The How to play lines come from the Steam page and Wikipedia; the game's own rules (what ends a run, the gates'
-  horns) should be read from the game for the second draft.
-- The pad's buttons in the game are not written down anywhere in this repository.
 
 ### Sources
 - src/launcher.cpp (the Steam tile, app 906120), src/catalogue.cpp (PC 2018-12-21; first release 2017-05, PS4 / PS
@@ -5980,7 +5821,8 @@ game, and with Goat Up.
 
 ### How to play
 - On the game-select screen, choose Gridrunner (or GoatUp).
-- Shoot what comes down the grid, collect the power-ups, clear the level.
+- The ship fires by itself. Move, collect the power-ups and the minotaurs, clear the level.
+- While the ship is drawn as an outline nothing can hurt it: ram things.
 - Pick Pure, Endurance or Casual to suit: Casual lets you carry on from your best level.
 
 ### Controls
@@ -6011,9 +5853,6 @@ The game's own pad controls apply; this collection adds only its menu.
 - The fixes came in with the Gridrunner Collection, where they were first made.
 
 ### To check
-- The in-play controls (move, fire, the modes' menus): not in our notes. The game's own instructions should be read
-  for the second draft; only the game-select buttons are known from the program's text.
-- Whether {Y} returns to the game select from play or only from a game's title.
 - Whether the tile should be titled "Gridrunner 2018" (the launcher's title) or "Minotaur Arcade Volume 1" (the
   game's name on Steam); the heading above gives both.
 - The tile starts the whole program at its game-select screen: it cannot go straight into Gridrunner. Say so on
@@ -6163,8 +6002,7 @@ installed, {A} opens its shop page. No helper is added. The launcher does not kn
 not installed when the tile was written), so it does not wait for the game to end as it does for the others.
 
 ### To check
-- The "by" line: no source read names the designers; Jeff Minter and Ivan Zorzin is an assumption from Llamasoft's
-  other games of the period.
+- The by-line: Jeff Minter and Ivan Zorzin together is assumed from Llamasoft's other games. A question for them.
 - "Moose" or "deer": the Steam page says "a rainbow voxel deer"; Wikipedia says a moose.
 - The release day: Steam and this collection's catalogue say 13 August 2020; press of the time announced the 12th.
 - The game's program name, so that the launcher can wait for it (a code matter, noted in src/launcher.cpp).

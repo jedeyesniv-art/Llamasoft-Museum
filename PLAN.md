@@ -51,7 +51,9 @@ TO DO, the release:
   never reached the screen, Space Giraffe at double speed outside the museum on a 120 Hz screen. PROVEN on the Deck the
   same day (60 throughout). TO PORT BACK: sg\d3d9_proxy.cpp g_max_fps 60 (Tempest).
 - THE GOAT UPS START ON TILT (2026-12-23: patch 0067, docs/minotaur/PORTING-NOTES.md). Goat Up: "perfect" (owner, on the Deck).
-- docs/games/TO-CHECK.md settled.
+- The fact checks: gone over 2026-12-23 against the documents (Jeff's own writing, the inlays, the newsletters): the
+  corrections are in; TO-CHECK.md keeps the points nothing here settles (310, nearly all small). {Y} is now
+  the smart bomb in Laser Zone C64 (the Commodore key) and Andes Attack (F7): to try on a pad.
 - A second PC: AMD or Intel graphics, and a slow one for the first start's probe.
 - Known hitches: Goat Up's start, Neon's start near the tunnel's end, the arch.
 TO DO, the visit:
@@ -67,14 +69,14 @@ TO DO, the visit:
   Super Deflex's film stays on its title ON PURPOSE (the owner's): leave it.
 - The games' documents in the info panel: ALL IN (owner 2026-12-23): 146 documents, 65 games (MUSEUM.md A GAME'S
   DOCUMENTS). All of them ship, whoever published them (owner 2026-12-23).
-- Sound from each exhibit's own place; clicks on the panels; solid screens (one can walk through some).
-- A Credits page in the museum's menu; look sensitivity and field of view in its options.
-- Second passes: the bedroom and its corridor, the VLM-2 tunnel, the Tower's inside, the holodeck.
+- DONE 2026-12-23, to try on a pad: look speed (pad, mouse) and field of view in Options > Controls; Credits in the
+  menu (MUSEUM.md section 16).
+- Fine as they are (owner 2026-12-23): the sound, no clicks on the panels, screens one can walk through. No era title cards.
+- Second passes: the bedroom and its corridor, the holodeck. (The VLM-2 tunnel and the Tower are final: owner 2026-12-23.)
 - {Y} About it at Space Giraffe's TV, the bedroom's disks, the holodeck's panel (if wanted).
 IDEAS, the next level:
 - DONE 2026-12-23: THE GUIDE BOOK (Start / G; guide_book.gd, MUSEUM.md section 16): a page a room, its map, llama
   stamps, warps. Seen by the owner ("SO COOL"); to try on the Deck.
-- Era title cards as one crosses a threshold (the title, its years).
 - DONE 2026-12-23: COME BACK WHERE YOU LEFT ({X} at the way in; come_back.gd, MUSEUM.md section 16). For the owner to
   try on a pad.
 - A codex page in the launcher and a plaque by every game, all from docs/games (one text for both).
@@ -127,8 +129,7 @@ by room in the order of the walk. Each was built from scripted pictures, shown t
   Tempest Zone's dry ice + the music box + the lightsynth panels in the tunnel and the void (260871a), the void
   bigger (039b1b6) and its fixes (deafbc0: two Neons, 14 games' sprites adrift, the Tower only its doorway from
   outside with the game's stars in its floor, glass catwalks, the tunnel's warps).
-- NOT YET GIVEN A SECOND PASS: the bedroom (the overhaul's model already), the VLM-2 tunnel itself, the Tower's
-  inside, the holodeck. The owner picks the next room.
+- NOT YET GIVEN A SECOND PASS: the bedroom (the overhaul's model already), the holodeck. The owner picks the next room.
 - FRAME RATE, THE HALL TO THE SECOND ROOM (2026-12-20, uncommitted): slow frames on the walk 578-745 -> 93-129 of
   ~5,430 (MUSEUM.md section 1). Left: the plaza walking east (GPU-bound, ~7.3 ms at 4K; only GI off clears it) and the
   arch (~40 frames at 10.6 ms).
@@ -305,8 +306,7 @@ OWNER 2026-12-18 on stage 0: "that looks excellent indeed, we will keep that" - 
 3. The museum edition: exported and packaged (2026-12-20: tools/museum/export.ps1, paths.gd, museum\files; checked
    from a scratch play folder; one play folder for both editions; the Tempest music made at the first start).
    Its credits are in res/credits.txt (2026-12-20).
-4. Smaller: the panels' click; solid screens; a font for Label3D; the master volume in Godot; sound from each
-   exhibit's place (Goat Up, Polybius, live retro8 games); Polybius's VR version for a real headset.
+4. Smaller: a font for Label3D; the master volume in Godot; Polybius's VR version for a real headset.
 
 ### Small things open (each place's Now in MUSEUM.md has its own)
 Colourspace's disk label; panel years that are guesses (the Atari / Matrix wall versions, the demos); the two

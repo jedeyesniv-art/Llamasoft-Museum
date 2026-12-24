@@ -66,13 +66,9 @@ code carried over.
 - Not included: the Commodore 16 version, a conversion by another hand.
 
 ## To check
-- Versions: the "original" lines were corrected after the draft - the tile offers only our own machine's
-  version, and "original" is its Enhanced mode switched off (the emulated copy is not on the tile). What stays
-  on with Enhanced off (pad buttons, bug fixes) should be confirmed per game.
+- F3 (one or two players) has no pad button.
 - The manual read is the Commodore 64's. Whether the VIC-20 game has the same options page (F1 level, F3 players),
   the same twenty levels and the same goat bonus was not checked.
-- F3 (one or two players) has no pad button in the code; whether that is wanted.
-- Whether the keyboard alone can play (the joystick is the pad).
 - The release order of the two versions within 1984.
 
 ## Sources

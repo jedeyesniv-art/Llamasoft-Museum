@@ -329,7 +329,7 @@ def make_checks(versions):
     # a game's documents, from the list: Gridrunner's instruction sheet, its second page
     pic = o('shots', 'launcher_documents@90.bmp')
     c.append(Check('launcher/documents', None, [os.path.join(B, 'llamasoft.exe'), '--set=view=list', '--set=shelf=all',
-                                                '--set=fullscreen=0', '--select=7', '--script=20:d,30:a,50:rb', '--shot=' + pic],
+                                                '--set=fullscreen=0', '--select=8', '--script=20:d,30:a,50:rb', '--shot=' + pic],
                    [('90', pic)], expect=('id gridrunner ', 'page 2/2 zoom 1.00 shown'), min_lit=0.2, exact=False, window=True))
     # the credits page (Back > Credits; res/credits.txt), its top and its end
     for part, at in (('top', '0'), ('end', '99999')):

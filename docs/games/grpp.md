@@ -18,11 +18,10 @@ Gridrunner++ is a vertical shooter on a grid that scrolls. The ship fires by its
 and to use the bomb. Wikipedia's account of the series describes its retro sprite-based look and a faster pace than
 the earlier games. Minter's sheepies make their appearance here: among the game's announcements is "Sheepie Save!".
 
-It was the first Gridrunner since Super Gridrunner on the Atari ST and Amiga. Minter built it on the framework he
-had made for his Pocket PC games, Deflex and Hover Bovver 2; according to his own history of Gridrunner, as this
-project's notes record it, it proved too slow for the handheld and was finished for the PC only. It was a shareware
-download from Llamasoft's site. Its ideas were carried into Gridrunner Revolution (2009), which began as
-"Gridrunner+++".
+It was the first Gridrunner since Super Gridrunner on the Atari ST and Amiga. Minter built it on the framework he had
+made for his Pocket PC games, Deflex and Hover Bovver 2; according to his own history of Gridrunner, it proved too
+slow for the handheld and was finished for the PC only. It was a shareware download from Llamasoft's site. Its ideas
+were carried into Gridrunner Revolution (2009), which began as "Gridrunner+++".
 
 The version here is the Enhanced Edition: the same game rebuilt as a native program for today's
 machines. It offers Enhanced graphics - glowing vector beams and a grid drawn at the display's resolution - or
@@ -32,6 +31,8 @@ Special Edition, each with its own campaign and records, an Endurance mode, prof
 ## How to play
 - The ship fires automatically. Move and dodge.
 - The bomb is for emergencies.
+- The Sheepie Save: when you are shot, fall onto a sheepie and the ship comes back together. It pays to let a few get
+  behind you.
 - In Arse on Fire there is also a secondary fire.
 - Select Play, set the starting level with left / right, then press down to reach Start. Starting levels follow
   your profile's progress.
@@ -70,8 +71,6 @@ The launcher shows one tile; the version button switches between the two, and th
 - What the Arse on Fire Special Edition was and when it appeared: only its name and its secondary fire are in the
   sources read.
 - What Endurance mode is in this game (for Gridrunner 2018, Steam's page says "no extra lives").
-- The rules of the Sheepie Save: taken from Wikipedia's description of Gridrunner Revolution and the Enhanced
-  Edition's "Sheepie Save!" announcement; not described for this game in any source read.
 - {X} is "next version" in the launcher but an in-game button here: no clash, but worth a look on the codex page.
 - Whether the museum's Pocket PC exhibit of this game (PLAN.md) should be mentioned.
 

@@ -3,7 +3,7 @@
 - id: t3k
 - year: 2000
 - machines: Nuon
-- by: Jeff Minter (Llamasoft) for VM Labs
+- by: Jeff Minter (Llamasoft) for VM Labs; published by Hasbro Interactive
 
 ## Summary
 The Tempest few people played: Llamasoft's 2000 sequel for the Nuon chip inside a handful of DVD players
@@ -15,9 +15,9 @@ code, drawn in high resolution.
 
 ## About
 Tempest 3000 is Jeff Minter's second Tempest, made for VM Labs' Nuon: a processor fitted to a small number of DVD
-players so that they could also run games. Development took two years and ended in October 2000; the game came out
-in North America on 13 December 2000 and in Europe in March 2001. Jeff Minter worked at VM Labs in those years, and
-the Nuon also carries his light synth VLM-2.
+players so that they could also run games. Development took two years and ended in October 2000; Hasbro Interactive,
+which then owned Atari, published it in North America on 13 December 2000 and in Europe in March 2001. Jeff Minter
+worked at VM Labs in those years, and the Nuon also carries his light synth VLM-2.
 
 The game keeps Tempest 2000's shape - a claw on the rim of a web, enemies climbing the lanes, power-ups, warp bonus
 rounds - and changes the details. The jump became a hover: the claw spends fuel to lift off the web and glide over
@@ -68,8 +68,6 @@ Invulnerable cheats. Fixed: the last level password (level 129) no longer stops 
 Tempest Collection, where its bugs are fixed first.
 
 ## To check
-- Publisher: the launcher's tile says "LLAMASOFT - VM LABS"; Wikipedia names Hasbro Interactive as publisher. Which
-  goes on the page?
 - "Jeff Minter worked at VM Labs" and VLM-2 on the Nuon: from general knowledge and this launcher's VLM-2 tile
   ("LLAMASOFT - VM LABS"), not from a page read for this draft.
 - Wikipedia gives "over 256" webs (the later ones generated) and "over 20,000 copies sold by 2003" (GameState

@@ -71,10 +71,10 @@ the video wall of Gridrunner Revolution's hall.
 The game itself is the Gridrunner Revolution tile.
 
 ## To check
+- Who at Llamasoft made the 113 scenes: no source found. A question for Jeff Minter or Ivan Zorzin.
 - Year: the catalogue dates this tile 29 September 2009, Gridrunner Revolution's release (Eurogamer); the Lightsynth
   Collection's own documents say 2010 (the Steam release was 22 February 2010). The scenes are the game's; the mod is
   from December 2026. Which year the page should show is still to be decided.
-- The by-line: who at Llamasoft made the 113 scenes is not stated in any source read.
 - "Much as a pad played Neon on the Xbox 360" follows the Lightsynth README's wording; the turning and stretching is
   our mod's doing (it changes the view the game draws with), not a control the game had.
 - The keyboard: only R and Esc are named in the notes; any other keys were not found.

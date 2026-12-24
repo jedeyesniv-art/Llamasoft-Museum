@@ -53,14 +53,10 @@ a holiday in Crete. Jeff Minter returned to it twice: an enhanced version for th
 - Not included: the Atari 8-bit conversion by S. A. Riding, the Amiga and PC versions.
 
 ## To check
-- Versions: the "original" lines were corrected after the draft - the tile offers only our own machine's
-  version, and "original" is its Enhanced mode switched off (the emulated copy is not on the tile). What stays
-  on with Enhanced off (pad buttons, bug fixes) should be confirmed per game.
+- Where our copy came from is not recorded: whether it is a clean original.
 - Up on the stick as the jump: the game has a jump (NOTES.md measures it), but its stick direction was not read
   from the code.
 - What {START} (F1) does in this game, if anything; whether fire alone starts it.
-- Whether our file is a clean original: the copy in Llamasoft's 1996 set differs from ours by a "legal copy made by
-  Dr Byte and KBR" message, and NOTES.md does not say where ours came from.
 - Wikipedia's notes that the C64 theme is James Lisney's arrangement of Luigini's "Ballet egyptien" and that this
   was the first UK program on the TURBO fast loader are marked there as needing citations: left out above.
 - Wikipedia says Jeff Minter fixed a collision bug in the C64 game in 2021; whether that fix is in our file or in

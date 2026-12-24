@@ -68,15 +68,11 @@ year, takes up the story from there.
 - The file is byte for byte the copy in Llamasoft's own 1996 emulator set, and comes with the manual's text.
 
 ## To check
-- Versions: the "original" lines were corrected after the draft - the tile offers only our own machine's
-  version, and "original" is its Enhanced mode switched off (the emulated copy is not on the tile). What stays
-  on with Enhanced off (pad buttons, bug fixes) should be confirmed per game.
 - Plaque and About count "five games and a light synthesizer"; the manual counts six sub-games. Both are meant.
 - "Iridis Alpha takes up the story from there": from the opening of Iridis Alpha's manual (Zzyax-Prime after the
   activation of Iridis Base).
 - No review or score is quoted: none was read.
 - Whether the game was sold on tape as well as disk (the manual read gives the disk's loading instructions).
-- Whether the keyboard alone can play (the joystick is the pad).
 
 ## Sources
 - reference/batalyx/MANUAL.md (Jeff Minter's manual: the six parts, the clock, the design notes, the quotation)

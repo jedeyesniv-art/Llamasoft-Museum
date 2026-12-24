@@ -21,8 +21,8 @@ obstacles drop power-ups.
 
 It is a remake of Llamatron (Atari ST, 1991; also in this collection), itself Jeff Minter's version of Williams's
 Robotron: 2084. The story on its info page sets it "IN THE SPACE YEAR 2112", when the "T.H.E.S.E.U.S." terror robots
-attack the minotaur homeworld; the player fights through the levels to the leader, 'KT', in his lair. Wikipedia's list
-of the Minotaur Project gives the Mattel Intellivision as the machine this game stands for.
+attack the minotaur homeworld; the player fights through the levels to the leader, 'KT', in his lair. The machine it
+borrows its style from is the Mattel Intellivision.
 
 Released in early 2011 as the second iOS game by Jeff Minter and Ivan Zorzin. The Register made it its app of the week
 in April 2011. A Windows beta was built in December 2011; this collection plays the iOS game.
@@ -68,7 +68,6 @@ Project Remastered moved to the iOS game.
 - The release date: 23 February 2011 (gingerbeardman, used by the launcher) or 2 March 2011 (Wikipedia).
 - The number of levels: the game's story text says 99 levels and then the lair; Wikipedia says 100 with a last level
   after the boss.
-- The Intellivision as its imagined machine is Wikipedia's list only; the game's own essay was not read for it.
 - The modes and control styles as the menu shows them (FACTS.txt lists ADAPTIVE, RIGHT HANDED, LEFT HANDED, ASSISTED,
   SIMPLIFIED; Wikipedia lists Simplified, Normal, Assisted, Hard).
 - Llamatron's year (1991) is this collection's catalogue entry.

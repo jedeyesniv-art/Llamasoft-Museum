@@ -24,10 +24,10 @@ the deflectors, on a thin layer of Llamasoft's own that the programs call the "L
 layer runs the Windows version, which draws the handheld's 240 x 320 screen in a window, and it carried Hover
 Bovver 2 as well.
 
-The idea goes back to the start of Minter's programming: Llamasoft's own page for the game traces it to a
-Commodore PET game of 1978, "Target Pong", and this collection has his VIC-20 version of 1981 (Deflex V) and his
-Spectrum Superdeflex of 1982. He made it once more for iOS in 2011, also here. Llamasoft now gives the Windows
-version away.
+The idea goes back to the start of Minter's programming: on his school's Commodore PET in the late 1970s he set out to
+improve on a game called "Target Pong", and added the bats that flip over when hit. This collection has his VIC-20
+version of 1981 (Deflex V) and his Spectrum Superdeflex of 1982. He made it once more for iOS in 2011, also here.
+Llamasoft now gives the Windows version away.
 
 ## How to play
 - Choose a player, a difficulty and a level on the game's menus, pointing and pressing.
@@ -64,9 +64,6 @@ In a level the black bars either side of the picture show which buttons give whi
   companion was written "around the turn of the century".
 - Which slant each button gives ("/" on {A} / {LB} / {LT}, "\" on {X} / {RB} / {RT}) follows the correction recorded
   in NOTES.md for the on-screen guides - confirm on a pad.
-- The origin: Llamasoft's itch.io page says the game is based on a 1978 Commodore PET game, "Target Pong";
-  Wikipedia says Minter wrote Deflex for the PET in 1979. Whether "Target Pong" was his own is not clear from
-  either.
 - Whether the Pocket PC version itself survives and belongs here.
 - How many levels there are.
 

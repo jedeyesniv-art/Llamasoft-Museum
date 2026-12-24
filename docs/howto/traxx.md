@@ -1,4 +1,4 @@
-# Traxx (VIC-20, 1983) - how to play
+# Traxx (VIC-20, 1982) - how to play
 
 Checked against the game's code (disasm\traxx_vic20.asm, j2620 onward) and scripted runs. The launcher's info panel
 shows the short version (catalogue::HowTo).
@@ -24,7 +24,9 @@ The screen is a 6 x 6 grid of squares on yellow rails. **Close every square to c
 
 ## The pursuers
 
-The blue pursuers run the rails after you. **They can't be killed** - touching one costs a life. Dodge them.
+The blue pursuers run the rails after you, and touching one costs a life. Dodge them - until **all four corner squares are
+closed**: then, once a level, you can eat them for a while, each worth more than the last (its inlay; the code: j2A83 the
+four corners, $18 the time left, j2B38 a pursuer eaten).
 
 ## Options screen
 

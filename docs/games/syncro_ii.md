@@ -59,16 +59,12 @@ title, rounds, levels and a skill setting; inside Batalyx the same game is sub-g
   glow, and gliding spheres.
 
 ## To check
-- Versions: the "original" lines were corrected after the draft - the tile offers only our own machine's
-  version, and "original" is its Enhanced mode switched off (the emulated copy is not on the tile). What stays
-  on with Enhanced off (pad buttons, bug fixes) should be confirmed per game.
 - The rules above are those of Batalyx's Syncro II (its manual and docs/howto/batalyx.md). NOTES.md confirms the
   demo shares the cursor code; that every rule (the dark halted sphere, the time it stays, invisible squares) is
   the same in the demo was not checked.
 - How many rounds and levels the demo has, and what the skill level changes.
 - Whether this program was released before Batalyx, or made from it. The catalogue's 1985 is Batalyx's year.
 - "Glow instead of strobe" and "gliding spheres" are recorded for Batalyx only; say so on the page or drop the line.
-- Whether the keyboard alone can play (the joystick is the pad).
 
 ## Sources
 - src/catalogue.cpp (year and its reasoning), src/games8.cpp (the file, StickEightWay, PadTexts)

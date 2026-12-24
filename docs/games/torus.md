@@ -58,9 +58,6 @@ Compunet while Iridis Alpha was being written. Llamasoft kept them in the set of
   own cover, made from its title screen.
 
 ## To check
-- Versions: the "original" lines were corrected after the draft - the tile offers only our own machine's
-  version, and "original" is its Enhanced mode switched off (the emulated copy is not on the tile). What stays
-  on with Enhanced off (pad buttons, bug fixes) should be confirmed per game.
 - The year 1986 is taken from the demos' own reference to Iridis Alpha; no release date for either is recorded.
 - "That June's issue of Byte" is assumed to be June 1986; the magazine was not looked up.
 - What the oscillators change, in musical or visual terms, is not described: the code was not read for it.

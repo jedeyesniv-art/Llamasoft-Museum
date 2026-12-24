@@ -21,9 +21,10 @@ flown at a time, the idle one decays, and the way across is through the spinning
 behind.
 
 Its systems all pull against each other. Shooting things fills Gilby's energy and collisions drain it, and both an
-empty and a full gauge are fatal; spare energy is unloaded by landing on the planet's Core, and a full Core leads to
-a bonus phase. Score is multiplied by speed. Five planets, twenty waves each, are reached through warp gates. Even
-the pause is a game: a small one of snakes and deflectors called Made in France.
+empty and a full gauge are fatal; spare energy is unloaded by landing on the planet's Core, and a full Core leads to a
+bonus phase. Score is multiplied by speed. Five planets, twenty waves each, are reached through warp gates. Even the
+pause is a game: a small one of snakes and deflectors called Made in France, with a light show called DNA hidden
+inside it.
 
 The game was begun on 29 January 1986, by the first entry of the diary Jeff Minter kept of its writing. The diary
 shows it growing from a star-field routine and from Sheep in Space: "Think this phase is gonna turn out like Sheep
@@ -71,19 +72,13 @@ in Space a bit, but faster, much." mwenge, who has disassembled it and written a
 - The energy warning can be switched off in the ENHANCED menu.
 
 ## To check
-- Versions: the "original" lines were corrected after the draft - the tile offers only our own machine's
-  version, and "original" is its Enhanced mode switched off (the emulated copy is not on the tile). What stays
-  on with Enhanced off (pad buttons, bug fixes) should be confirmed per game.
 - Hewson Consultants as publisher: from C64-Wiki and one other web page; the launcher's maker line says only
   LLAMASOFT.
 - That the diary was printed in Zzap!64 as it was written, and Zzap!64's review score (C64-Wiki lists 95%, with an
   issue number that does not match its own link): neither was confirmed from the magazine, so neither is stated.
-- C64-Wiki mentions a second pause mode, DNA, reached from Made in France: not checked in our versions, and it has
-  no pad button.
 - "The most elaborate of Jeff Minter's 8-bit games" is the writer's judgement: keep or cut.
 - The bonus phase is described in docs/howto (a pinball-like descent, eight wall hits end it); how the phase is won
   was not written up.
-- Whether the keyboard alone can play (the joystick is the pad).
 
 ## Sources
 - docs/howto/iridis_alpha.md (the rules, from the manual and the code)

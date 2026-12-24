@@ -68,11 +68,9 @@ The menu's CONTROL SCHEME offers the older "stick thrust" scheme instead: the st
 - Super Gridrunner's disk carries an essay by Minter about Andes Attack's reviews ("Yak reviews the reviewers").
 
 ## To check
-- The year. The catalogue's 1988 is the launcher's earlier, unchecked year; Atarimania lists the ST game as 1989
-  and its magazine reviews date from February - May 1989.
-- The default buttons: res/atari/README.txt and the out-of-the-box layout in src/atari/remap.cpp put thrust on {LT}
-  (and {A}) and fire on {RT}; the how-to-play page in src/atari/games.cpp says {RT} thrust and {A} fire. The list
-  above follows README.txt and remap.cpp - to confirm on a pad.
+- The year: a newsletter of autumn 1988 hopes for the end of that year; the reviews are of February - May 1989.
+- The how-to-play page (src/atari/games.cpp) gives {RT} thrust and {A} fire; out of the box it is {LT} / {A} thrust
+  and {RT} fire.
 - Whether Minter's essay on the reviews can be read from this collection's launcher (it was on X in the Atari
   release's own start screen).
 - How many smart bombs a game starts with.

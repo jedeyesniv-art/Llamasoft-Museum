@@ -35,6 +35,7 @@ The PC version reworked the engine to make the picture easier to follow.
   When it has shrunk to nothing, enemies on the rim kill.
 - Collect pods. The Giraffe holds up to five; a jump uses one and refills the power zone.
 - One smart bomb per life.
+- There are 100 levels.
 
 ## Controls
 The game's own pad and keyboard controls, as its menus show them. Our helper changes none of them; it adds a stick
@@ -62,7 +63,6 @@ Known fault in the game itself: its "hi-res objects" option is not remembered be
 - The Steam date: Wikipedia gives both 19 and 20 March 2009; this collection's catalogue has 2009-03-19.
 - The tile's year: the catalogue dates the PC version 2008 and the first release 2007 (Xbox 360).
 - "On the graphics engine of Neon": Wikipedia says only that the PC version uses a reworked Neon engine.
-- The number of levels is not given by any source read.
 
 ## Sources
 - src/tempest/tempest_tiles.cpp (CardFor "sg": "not Tempest - says Jeff", the helper, the controls line)

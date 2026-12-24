@@ -9,28 +9,27 @@
 A fast shooter on a grid: droid chains wind down from above while zappers fire across from the edges
 
 ## Plaque
-Gridrunner made Llamasoft's name. Written for the unexpanded VIC-20 in 1982, reportedly in about a week, it puts a
-small ship on a glowing grid against chains of droids and two zappers that sweep the edges. Sold in America by HES,
-it topped the US computer game chart in April 1983 and began a series that is still running.
+Gridrunner made Llamasoft's name. Written for the unexpanded VIC-20 in 1982, in one week, it puts a small ship on a
+glowing grid against chains of droids and two zappers that sweep the edges. Sold in America by HES, it topped the US
+computer game chart in April 1983 and began a series that is still running.
 
 ## About
-Gridrunner is a fixed-screen shooter. The player's ship moves freely over the lower part of a grid and fires
-upwards. Chains of droids enter at the top and wind down the grid in zig-zags, as the segments do in Atari's
-Centipede; pods on the grid stand in their way and in the ship's. Two zappers patrol the edges of the grid, one along
-the bottom and one down the side, and fire pulses along their lines: where the lines cross is no place to be. A
-level ends when every droid squad is destroyed.
+Gridrunner is a fixed-screen shooter. The player's ship moves freely over the lower part of a grid and fires upwards.
+Chains of droids enter at the top and wind down the grid in zig-zags, as the segments do in Atari's Centipede; a droid
+that is shot leaves a pod behind, and pods grow until they fall as bombs. Two zappers patrol the edges of the grid,
+one along the bottom and one down the side, and fire pulses along their lines: where the lines cross, a new pod
+appears. A level ends when every droid squad is destroyed.
 
-Wikipedia records that the game was written for the unexpanded VIC-20 over a single week, that Centipede was its
-starting point though "it plays much faster", and that its name came from posters for the film Blade Runner. A study
-of its code by mwenge puts the work at under two weeks in the autumn of 1982, when Minter was twenty, and notes that
-the whole program is 3,585 bytes long. Human Engineered Software (HES) published it in the United States on
-cartridge, and in April 1983 it topped the US computer game sales chart. Wikipedia calls it Minter's first commercial
-success in both countries.
+Jeff Minter wrote it in seven days in the autumn of 1982, starting on the Sunday after a computer show and finishing
+on the next. Centipede was the starting point, and the name came from a poster for the film Blade Runner, seen while
+he waited for the Tube. mwenge's study of the code notes that the whole program is 3,585 bytes long. Human Engineered
+Software (HES) published it in the United States on cartridge, and in April 1983 it topped the US computer game sales
+chart. Wikipedia calls it Minter's first commercial success in both countries.
 
-Versions followed for the Commodore 64 and the Atari 8-bit computers, and others converted it to the ZX Spectrum,
-PET and Dragon 32. Its direct sequel is Matrix (1983). The series continues through Voidrunner, Super Gridrunner,
-Gridrunner++, Gridrunner Revolution, Gridrunner for iOS and the Gridrunner of Minotaur Arcade Volume 1, all of which
-have tiles in this collection.
+Jeff Minter wrote the Commodore 64 and Atari 8-bit versions too, the first in a couple of days; others converted it to
+the ZX Spectrum, PET and Dragon 32. Its direct sequel is Matrix (1983). The series continues through Voidrunner, Super
+Gridrunner, Gridrunner++, Gridrunner Revolution, Gridrunner for iOS and the Gridrunner of Minotaur Arcade Volume 1,
+all of which have tiles in this collection.
 
 ## How to play
 - Move anywhere in the lower part of the grid and keep firing upwards.
@@ -70,18 +69,11 @@ have tiles in this collection.
   the keyboard on that machine, was read mid-change as the P key. Our machine no longer lets that happen.
 
 ## To check
-- The Atari 8-bit year: the catalogue has 1983 citing Wikipedia; Wikipedia's Jeff Minter list, as read for this
-  draft, gives the Atari version as 1982. Who wrote the Atari version was not found.
-- "A week" (Wikipedia) against "under two weeks" (mwenge's study): the plaque says "reportedly in about a week".
+- The title's level select has no pad button.
+- The Atari 8-bit year: 1983 here; Wikipedia's Jeff Minter list has 1982.
 - The number of levels: Wikipedia says twenty waves; mwenge's study says the title's level select runs from 1 to 32
   and that the VIC-20 level tables have 20 entries.
-- The level select on the title: no pad button for it was found in the code read; how it is reached with a pad
-  needs checking.
-- The description of pods and zappers above is from Wikipedia and the disassembly's routine names, kept general.
-  A play-through or the inlay should confirm how pods form and what they do.
 - {START}: the code gives F1 (Commodore) and the START key (Atari); what each does on these titles was not tried.
-- Jeff Minter's own "History of Llamasoft" would be the better source for the week and the HES deal; it could not
-  be reached for this draft.
 
 ## Sources
 - src/catalogue.cpp (VIC-20 1982, C64 1983, Atari 8-bit 1983: Wikipedia; the cartridge's "(C) 1982 H.E.S.")

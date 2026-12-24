@@ -51,7 +51,6 @@ There is nothing to win. Put some music on, then paint to it.
 - {RS}: push the live settings out from the preset - right Pulse, left Slow-mo, up Rush, down Shrink
 - {LS} click: keep the present mix as the new neutral
 - {LB} / {RB}: previous / next preset
-- {LT}: next preset bank
 - D-pad up / down: symmetry
 - D-pad left / right: shape
 - {A}: surprise me (a random preset, symmetry and shape)
@@ -78,11 +77,6 @@ The VIC-20, Commodore 16 and other versions are not on this tile. In the museum,
 second room, played live.
 
 ## To check
-- The default buttons above are from docs/lightsynth/LIGHTSYNTH.md's layout; all but the sticks, d-pad and Back can
-  be rebound, and the launcher's older history card describes A and Y differently for Colourspace. Worth one look
-  with a pad.
-- {LT} "next preset bank" on Psychedelia: the notes give the bank key for Colourspace (Caps); what it does on the C64
-  is not stated.
 - Machines of the original release: Wikipedia's two articles list VIC-20, C16, ZX Spectrum, MSX and Amstrad CPC
   between them; which appeared in 1984 itself was not confirmed.
 - The magazine of the type-in listing (Wikipedia: Popular Computing, December 1984 - probably Popular Computing

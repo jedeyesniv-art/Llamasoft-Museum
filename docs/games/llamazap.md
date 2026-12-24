@@ -14,12 +14,12 @@ as they go, with Llamatron and Gridrunner among them. It needed a Falcon and a J
 keys bought the power-ups, so few people have ever played it.
 
 ## About
-Llamazap is, in its manual's words, "an action game of 25 stages" in which a heavily armed llama sets out "to
-destroy invading alien hordes and protect innocent herbivores". Most stages are flown in a spaceship over a planet
-that scrolls both ways, in the line of Defender and Minter's own Andes Attack: the ship accelerates left and right,
-and while fire is held it keeps facing the way it was, so it can retreat from an enemy while shooting at it. Every
-fifth stage is a Transition Level, where the llama leaves the ship and fights on hoof; these include stages played
-as Llamatron and as Gridrunner. The game is won by beating the last boss in level five, section five.
+Llamazap is, in its manual's words, "an action game of 25 stages" in which a heavily armed llama sets out "to destroy
+invading alien hordes and protect innocent herbivores". Most stages are flown in a spaceship over a planet that
+scrolls both ways, in the line of Defender and Minter's own Andes Attack: the ship accelerates left and right, and
+while fire is held it keeps facing the way it was, so it can retreat from an enemy while shooting at it. Every fifth
+stage is a Transition Level, where the llama leaves the ship and fights on hoof; these include stages after Llamatron,
+Metagalactic Llamas and Gridrunner. The game is won by beating the last boss in level five, section five.
 
 There are three ships - the Phoenix, the Falcon and the Condor - each with its own weapons. Enemies drop tokens,
 and tokens buy power-ups from a grid of nine: speed, main weapon power, a special weapon, an indestructible Orb that
@@ -75,15 +75,11 @@ music by Matthew Simmonds; ST Format gave it 91% in October 1993. Tempest 2000, 
 - The disk is the retail disk as preserved ("Llamazap (Falcon030).st"); the game is long out of sale.
 
 ## To check
-- The year. The catalogue has 1993 (Atarimania; the title screen says "(c) 1993 Atari Corp."; ST Format reviewed it
-  in October 1993). Wikipedia's list of Minter's games says 1995, and other reviews date from 1995.
 - The publisher's name: Atarimania says Atari Corporation, distributed by Atari (UK); a contemporary ST Format
   review, seen as a search result, credits "Atarisoft".
 - "Few people have ever played it" in the plaque is the writer's inference from the hardware it needed - reword
   or source. Likewise "the one later sold with the Jaguar" for the joypad (the manual calls it "a new Super Funky
   joypad"; our notes call it the Jaguar pad).
-- That the Transition Levels include a Gridrunner stage: from docs/atari/README.md ("with Llamatron and Gridrunner
-  turning up along the way"); only the Llamatron stages (5 and 21) are placed by our notes.
 - Which special weapon each ship has, and the three ships' differences: in the manual's later pages, not
   summarised here.
 - Whether the manual can be read from this collection's launcher.
