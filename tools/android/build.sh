@@ -27,10 +27,9 @@ for abi in "${abis[@]}"; do
     -DCMAKE_EXPORT_COMPILE_COMMANDS=ON > "$out.configure.log" 2>&1 || { mkdir -p "$out"; tail -30 "$out.configure.log"; exit 1; }
   cmake --build "$out" --target "${programs[@]}" -- -k 0
   mkdir -p "build-android/jniLibs/$abi"
-  # Frogacuda's two, by their own CMakeLists.txt, sharing one libSDL3.so (PortActivity.java)
-  port openminotaur third_party/openminotaur main
+  # Frogacuda's Gridrunner++, by its own CMakeLists.txt, with its libSDL3.so (PortActivity.java)
   port grpp_enhanced third_party/grpp grpp_app
-  "$strip" --strip-unneeded -o "build-android/jniLibs/$abi/libSDL3.so" "$out-openminotaur/SDL3/libSDL3.so"
+  "$strip" --strip-unneeded -o "build-android/jniLibs/$abi/libSDL3.so" "$out-grpp_enhanced/SDL3/libSDL3.so"
   for p in "${programs[@]}"; do "$strip" --strip-unneeded -o "build-android/jniLibs/$abi/lib$p.so" "$out/lib$p.so"; done
 done
 bash tools/android/build_touchhle.sh "${abis[@]}"   # the iOS games' host

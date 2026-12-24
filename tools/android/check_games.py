@@ -31,9 +31,6 @@ OTHERS = {
     't2500': ('t2k_native', '--t2500 --from-launcher'),
     't3k': ('t3k', '--from-launcher'),
     'grpp': ('grpp_enhanced', '--edition standard --default-fullscreen --quit-on-close --save-dir %suserdata/grpp --assets %sgrpp/assets' % (APPDIR, APPDIR)),
-    **{'openmino_' + k: ('openminotaur', '--one-game --game %s --volume 1.00 --data-dir %suserdata/openminotaur' % (v, APPDIR)) for k, v in {
-        'rescue': 'minorescue', 'gridrunner': 'gridrunner', 'minotron': 'minotron', 'deflex': 'deflex', 'goatup': 'goatup',
-        'minos': 'minos', 'fiveaday': 'fiveaday', 'superoxwars': 'superoxwars', 'goatup2': 'goatup2'}.items()},
 }
 
 
@@ -74,9 +71,11 @@ def versions():
 def check(phone, v):
     adb, screen = phone.adb, phone.screen
     adb('shell', 'am force-stop ' + APP)
+    time.sleep(1.5)   # (started at once, the game goes to the activity on its way out)
+    adb('shell', 'pm grant %s android.permission.RECORD_AUDIO' % APP)   # (the light synths' question would stay in front of the next games)
     adb('logcat', '-c')
     adb('shell', "am start -n %s/.%s --es program %s --esa args '%s'" % (
-        APP, 'TouchHLEActivity' if v.startswith('mino_') else 'PortActivity' if v == 'grpp' or v.startswith('openmino_') else 'ProgramActivity', *((OTHERS[v][0], OTHERS[v][1].replace(',', '\\,' if v.startswith('mino_') else ',').replace('\\ ', '\0').replace(' ', ',').replace('\0', ' ')) if v in OTHERS
+        APP, 'TouchHLEActivity' if v.startswith('mino_') else 'PortActivity' if v == 'grpp' else 'ProgramActivity', *((OTHERS[v][0], OTHERS[v][1].replace(',', '\\,' if v.startswith('mino_') else ',').replace('\\ ', '\0').replace(' ', ',').replace('\0', ' ')) if v in OTHERS
                else ('retro8', '--game=%s,--from-launcher' % v))))
     time.sleep(14 if v in OTHERS else 3.5)
     first = screen()

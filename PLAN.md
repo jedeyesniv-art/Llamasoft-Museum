@@ -404,8 +404,8 @@ overhaul" has them in full):
 - High scores for all / most games. Deck testing once the build is cleaner.
 - ANDROID, STARTED 2026-12-24 (branch `android`; docs/android/ANDROID.md): one app, 56 tiles - the launcher and every
   game but the Windows / Steam ones, Neon and TxK -, touch controls / controllers. The first 56-tile version runs well on the owner's phone.
-  THE IOS GAMES RUN ON OUR OWN TOUCHHLE since (emulators only): FOR THE OWNER: compare the two on the phone (menu: "The
-  iOS games run on") - speed above all; touchHLE good enough = take OpenMinotaur out (and its asset question with it).
+  The iOS games run on our own touchHLE, good on the phone (owner): OpenMinotaur is out. FOR THE OWNER: Tempest 2000's and
+  Defender 2000's picture and touch menus again (fixed 2026-12-24, reproduced on an emulator only).
   Before a release: a signing key, an update path. To port back by hand:
   the changes to src/tempest, src/lightsynth (VLM-2's shader fix among them; its .msl.h is not remade), src/gridrunner.
 - PORTING (owner 2026-12-15: after the polish): Linux first, then Android - each program also as a library with an

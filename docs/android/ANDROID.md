@@ -8,9 +8,8 @@ in it. PLAN.md says what is next.
 - In: 56 tiles, everything but the list below. The launcher; the 28 8-bit tiles (41 native versions); Llamasoft on the
   Atari (ST, STE, TT, Falcon, Defender 2000), Super Gridrunner ST + Amiga; Psychedelia, Colourspace (+ ST), Trip-A-Tron,
   VLM, VLM-2; Tempest 2000 (native in all three Graphics, and the Jaguar's), 2500, 3000; Gridrunner++ (both editions);
-  the nine iOS games on OUR touchHLE (2026-12-24, the owner: "I'd rather use our own"), from our own IPAs; Frogacuda's
-  OpenMinotaur is still in, for comparing: the launcher's menu, "The iOS games run on" (setting mino_host = touchhle /
-  openminotaur). When the owner has chosen touchHLE, OpenMinotaur can go.
+  the nine iOS games on OUR touchHLE (2026-12-24, the owner: "I'd rather use our own"), from our own IPAs (Frogacuda's
+  OpenMinotaur was in for comparing; out since the owner chose touchHLE on the phone, 2026-12-24).
 - The player's own files (Add game files): Tempest 2000, 2500, 3000, VLM, VLM-2 - dimmed until then.
 - The light synths hear Android/data/.../files/Music (Add game files puts mp3 / flac / wav there), else the microphone:
   Android lets no app hear the others.
@@ -44,8 +43,8 @@ Tools, once: C:\Android\sdk (platform 35, build-tools 35, NDK 27.2.12479018), C:
 - menu.cpp: menu::Finger (tap a row, its value's left half steps down, drag scrolls, a tap beside closes); bigger rows.
 
 - The older menus (Lightsynth's, Tempest's, Defender 2000's, Trip-A-Tron's): src/android/menu_finger.h, included in each.
-- PortActivity: Frogacuda's two programs (grpp_enhanced, openminotaur), built by their own CMakeLists (build.sh `port`),
-  with touch and Back of their own; ours in them: --volume, --one-game (third_party/patches).
+- PortActivity: Frogacuda's Gridrunner++ (grpp_enhanced), built by its own CMakeLists (build.sh `port`), with touch and
+  Back of its own; ours in it: --volume (third_party/patches).
 - Native Tempest 2000: one renderer, Direct3D 11's; src/tempest/d3dlite is the slice of it that it uses, on SDL's GPU
   interface (Vulkan); app/shared_texture.h shares the pictures with SDL's renderer. T2KN_GPU = there is one.
 - Back opens each program's menu by its own key (shim.cpp MenuKey).
@@ -64,7 +63,7 @@ Tools, once: C:\Android\sdk (platform 35, build-tools 35, NDK 27.2.12479018), C:
   compress an .iso on Android (no libsndfile). The launcher's panels take a finger (lview::PromptHit).
 
 ## Tests
-- `python -I tools/android/check_games.py mino_goatup ...` = the iOS games on touchHLE, openmino_* = on OpenMinotaur.
+- `python -I tools/android/check_games.py mino_goatup ...` = the iOS games.
 - tools/android/phone.sh (source it: shot, tap, key, log, crashes); `python -I tools/android/check_games.py` starts every
   offered 8-bit version on each running emulator -> logs\android\games. "still" = its picture did not change: a
   title screen. BLACK can be the moment between two screens: look again.
@@ -72,6 +71,9 @@ Tools, once: C:\Android\sdk (platform 35, build-tools 35, NDK 27.2.12479018), C:
 - A controller without one: `adb shell uinput FILE` (json; button codes as numbers).
 
 ## Found
+- THE PICTURE CUT OFF AT THE RIGHT / STRETCHED WIDE, touches beside the buttons (Tempest 2000, Defender 2000 on the
+  owner's phone, never on an emulator): SDL's swapchain kept a size from before the window settled
+  (third_party/patches/sdl/0002; logcat says "swapchain made for ... made again" when it is put right).
 - TOUCHHLE ON GL4ES: glCopyTexImage2D leaves gl4es a texture without a size (drawn white: TexImage2D + CopyTexSubImage2D
   instead); an array's pointer comes back with its buffer's address in it (touchHLE's own drawing has a vertex array set of
   its own: AppArrays); LIBGL_FBOFORCETEX=0; the games bind framebuffer names nobody made (-1: Minotaur Rescue), which has

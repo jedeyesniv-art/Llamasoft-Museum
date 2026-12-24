@@ -27,9 +27,6 @@
 #                              Llamasoft material and assets reserved - see its LICENSE.txt) + our patches (--edition,
 #                              --default-fullscreen, --quit-on-close, desktop GL on Proton), branch llamasoft-grpp -
 #                              Gridrunner++ (tools/gridrunner/build_grpp.bat; the Gridrunner Collection's)
-#   third_party/openminotaur   Frogacuda/OpenMinotaur @ f2c72242 (release 1.0.1; its code 0BSD, the games' material
-#                              Llamasoft's - see its LICENSE.txt) + our patch (--one-game, --volume), branch
-#                              llamasoft-openminotaur - the Android app's second way to play the nine iOS games
 #   third_party/gl4es          ptitSeb/gl4es @ afa2a346 (MIT) + our patch: touchHLE's drawing in the Android app
 #   third_party/touchhle       touchHLE/touchHLE @ ca1de89c (MPL-2.0) + the Minotaur Project's commits and ours (branch
 #                              llamasoft-touchhle; never offered upstream: touchHLE takes no AI-written code) and its
@@ -72,10 +69,6 @@ fetch_at "$TP/libwebp" https://github.com/webmproject/libwebp 4fa21912338357f89e
 fetch_at "$TP/chips" https://github.com/floooh/chips 7ef8776f637a6424ac615da64de6b968b06de791
 fetch_at "$TP/grpp" https://github.com/Frogacuda/Gridrunner-Enhanced-Edition 5e7a8f985f40e3d7e49d42523eeb9a67818e49b3 \
   llamasoft-grpp "$TP/patches/grpp"
-# (the Android app's iOS games)
-fetch_at "$TP/openminotaur" https://github.com/Frogacuda/OpenMinotaur f2c72242ff8ffe56e68157fd3825913ef798f863 \
-  llamasoft-openminotaur "$TP/patches/openminotaur"
-
 # (Android: OpenGL 2.1 on OpenGL ES 2.0, for our touchHLE)
 fetch_at "$TP/gl4es" https://github.com/ptitSeb/gl4es afa2a3466a91b6e84c284e95e7586107c4cbd869 \
   llamasoft-gl4es "$TP/patches/gl4es"

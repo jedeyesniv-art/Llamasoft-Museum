@@ -57,10 +57,6 @@ def main():
     for name in ('touchHLE_dylibs', 'touchHLE_fonts'):
         shutil.copytree(os.path.join(hle, name), os.path.join(OUT, 'assets', name), dirs_exist_ok=True)
     shutil.copy(os.path.join(hle, 'touchHLE_default_options.txt'), os.path.join(OUT, 'assets'))
-    # OpenMinotaur's games: its own archive, read out of the app where it lies
-    mino = os.path.join(ROOT, 'third_party', 'openminotaur')
-    subprocess.run([sys.executable, '-I', os.path.join(mino, 'tools', 'bundle_game_assets.py'), '--source',
-                    os.path.join(mino, 'assets', 'games'), '--archive', os.path.join(OUT, 'assets', 'game-assets.zip')], check=True)
     icon()
 
 

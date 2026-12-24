@@ -1,0 +1,31 @@
+Llamasoft Museum patch for SDL 3.4.16 (applied by tools/get_third_party.sh after cloning).
+
+Android, GPU API on Vulkan: the swapchain is made at the window's size, and an event watch added after it follows later
+changes. A change in between (the phone turning, the camera's strip given to the window) was missed for good: the
+picture was drawn for the window into a smaller buffer - cut off at the right, stretched, touches beside the buttons
+(Tempest 2000, Defender 2000 on a Galaxy S24). Each acquire now compares the two sizes.
+
+--- a/src/gpu/vulkan/SDL_gpu_vulkan.c
++++ b/src/gpu/vulkan/SDL_gpu_vulkan.c
+@@ -10189,6 +10189,21 @@ static bool VULKAN_INTERNAL_AcquireSwapchainTexture(
+         }
+     }
+ 
++#ifdef SDL_PLATFORM_ANDROID
++    // A size change that came while the window was being claimed (before the event watch was there) was missed: the
++    // swapchain then stayed at the old size, and everything drawn for the window was cut off or stretched.
++    {
++        int w, h;
++        if (SDL_GetWindowSizeInPixels(window, &w, &h) && w > 0 && h > 0 &&
++            ((Uint32)w != windowData->swapchainCreateWidth || (Uint32)h != windowData->swapchainCreateHeight)) {
++            SDL_Log("swapchain made for %ux%u, window %dx%d: made again", (unsigned)windowData->swapchainCreateWidth, (unsigned)windowData->swapchainCreateHeight, w, h);
++            windowData->swapchainCreateWidth = w;
++            windowData->swapchainCreateHeight = h;
++            windowData->needsSwapchainRecreate = true;
++        }
++    }
++#endif
++
+     // If window data marked as needing swapchain recreate, try to recreate
+     if (windowData->needsSwapchainRecreate) {
+         Uint32 recreateSwapchainResult = VULKAN_INTERNAL_RecreateSwapchain(renderer, windowData);

@@ -97,18 +97,9 @@ fs::path Dir(const fs::path& base) {
   return {};
 }
 
-bool OpenMinotaur() {
-#ifdef __ANDROID__
-  return settings::Str("mino_host", "touchhle") == "openminotaur";
-#else
-  return false;
-#endif
-}
-
 std::string Missing(const fs::path& base, const Game& g, std::string* help) {
   std::error_code ec;
-#ifdef __ANDROID__   // (OpenMinotaur carries its games: nothing to miss; touchHLE is in the app)
-  if (OpenMinotaur()) return "";
+#ifdef __ANDROID__   // (touchHLE is in the app)
   const bool host = true;
 #else
   const bool host = fs::exists(base / "touchhle" / "touchHLE.exe", ec);
@@ -124,15 +115,6 @@ std::string Missing(const fs::path& base, const Game& g, std::string* help) {
     return "game files needed";
   }
   return "";
-}
-
-std::string AndroidArgs(const fs::path& base, const Game& g) {
-  std::string game = std::string(g.id).substr(5);
-  if (game == "rescue") game = "minorescue";
-  char vol[32];
-  std::snprintf(vol, sizeof vol, "%.2f",
-                std::clamp(settings::Num(Key(g, "volume"), 1) * settings::Num("master_volume", 1), 0.0, 1.0));
-  return "--one-game --game " + game + " --volume " + vol + " --data-dir \"" + Utf8(base / "userdata" / "openminotaur") + "\"";
 }
 
 std::wstring Args(const fs::path& base, const Game& g) {
@@ -190,13 +172,13 @@ void AddSettings(menu::Page& p, const Game& g) {
 }
 
 void AddCommonSettings(menu::Page& p) {
+#ifdef __ANDROID__   // (a phone is always full screen, and its own touchscreen)
+  (void)p;
+#else
   p.Header("ALL MINOTAUR GAMES - ON RESTART");
-#ifdef __ANDROID__
-  p.Choice("The iOS games run on", "mino_host", {"touchhle", "openminotaur"}, {"touchHLE (the iPad's own code)", "OpenMinotaur (native)"});
-  return;
-#endif
   p.Choice("Fullscreen", "mino_fullscreen", {"1", "0"}, {"On", "Off (a window)"});
   p.Choice("Phone as touchscreen", "mino_phone", {"0", "1"}, {"Off", "On (scan the code)"});
+#endif
 }
 
 // This PC's address on the local network: the one a UDP socket "connected" outwards would send from (no packet is

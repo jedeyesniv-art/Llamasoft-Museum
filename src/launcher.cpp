@@ -94,7 +94,7 @@ constexpr bool kAndroid = true;
 #else
 constexpr bool kAndroid = false;
 #endif
-// the Minotaur Project's games: the iOS ones on our touchHLE (on Android Frogacuda's OpenMinotaur too: mino_host)
+// the Minotaur Project's games: the iOS ones on our touchHLE
 constexpr const char* kMinoProgram = kAndroid ? "touchhle" : "touchhle\\touchHLE.exe";
 
 const char kDefaults[] =
@@ -1784,9 +1784,7 @@ int main(int argc, char** argv) {
     }
     const bool vr = std::strcmp(g.id, mrvr::kId) == 0;
     const bool ours = std::strcmp(g.id, "grpp") != 0 && !vr && !mino && !(lst && !lst->ours) && !(tempest && !tc.ours);
-    if (mino && minotaur::OpenMinotaur())   // (OpenMinotaur: Frogacuda's native versions, src/android - touch and pads of their own)
-      args = Widen(minotaur::AndroidArgs(base, *mino));
-    else if (mino) args = minotaur::Args(base, *mino);   // (touchHLE: the IPA, its options, ours; saves userdata\minotaur)
+    if (mino) args = minotaur::Args(base, *mino);   // (touchHLE: the IPA, its options, ours; saves userdata\minotaur)
     if (std::strcmp(g.id, "grpp") == 0) {
       std::error_code ec;
       const fs::path saves = base / "userdata" / g.id;
@@ -1813,7 +1811,7 @@ int main(int argc, char** argv) {
     draw_starting();
     std::error_code lec;
     fs::create_directories(base / "userdata" / "logs", lec);
-    fs::path exe = tempest ? tc.exe : base / (mino && minotaur::OpenMinotaur() ? "openminotaur" : g.target);
+    fs::path exe = tempest ? tc.exe : base / g.target;
     if (vr || IsPcvm(g.id)) {
       std::string err;
       exe = vr ? mrvr::Prepare(base, &err) : PreparePcvm(g, base, &err);

@@ -128,6 +128,22 @@ Disc T3kDisc(const fs::path& p, uint64_t size) {
   return u(h + 80, 4) * 2048 <= size ? Disc::Iso : Disc::CutShort;
 }
 
+// `from` put at `dst`: a link where the disk allows (no second copy), else a copy under another name first, so one
+// stopped half way is never taken for the file.
+bool Put(const fs::path& from, const fs::path& dst, std::error_code& ec) {
+  fs::create_directories(dst.parent_path(), ec);
+  fs::create_hard_link(from, dst, ec);
+  if (!ec) return true;
+  fs::path part = dst;
+  part += ".part";
+  ec.clear();
+  fs::copy_file(from, part, fs::copy_options::overwrite_existing, ec);
+  if (!ec) fs::rename(part, dst, ec);
+  std::error_code gone;
+  if (ec) fs::remove(part, gone);
+  return !ec;
+}
+
 }  // namespace
 
 // The top: the launcher's folder (a play folder / release: base is its Collection\), or the repo's root (a build).
@@ -213,17 +229,7 @@ Report Sort(const fs::path& base, const fs::path& userdata, const fs::path& fold
         r.what[U8(p)] = {Report::Known, disc == Disc::Iso ? "Tempest/Tempest 3000.iso" : "Tempest/Tempest 3000.nuz"};
         if (fs::exists(dir / "Tempest 3000.iso", ec) || fs::exists(dir / "Tempest 3000.nuz", ec)) continue;
         const fs::path dst = root / FromU8(r.what[U8(p)].second);
-        fs::create_directories(dir, ec);
-        fs::create_hard_link(p, dst, ec);
-        if (ec) {
-          fs::path part = dst;
-          part += ".part";   // (so a copy stopped half way is never taken for the disc)
-          ec.clear();
-          fs::copy_file(p, part, fs::copy_options::overwrite_existing, ec);
-          if (!ec) fs::rename(part, dst, ec);
-          std::error_code gone;
-          if (ec) fs::remove(part, gone);
-        }
+        Put(p, dst, ec);
         if (!ec) ++r.placed;
         std::fprintf(stderr, "game files: Tempest 3000's disc <- %s%s\n", U8(p).c_str(), ec ? ": not placed" : "");
         ec.clear();
@@ -248,6 +254,7 @@ Report Sort(const fs::path& base, const fs::path& userdata, const fs::path& fold
       r.what[key] = {Report::Known, a->second.path};
       for (auto e = a; e != b; ++e) {   // (the same file may be wanted in more than one place)
         const fs::path dst = root / FromU8(e->second.path);
+        if (fs::exists(dst, ec) && fs::file_size(dst, ec) == 0) fs::remove(dst, ec);   // (what a stopped copy left)
         if (fs::exists(dst, ec)) {
           if (fs::file_size(dst, ec) != size || Crc32(dst) != crc) {
             ++r.clashes;
@@ -255,12 +262,7 @@ Report Sort(const fs::path& base, const fs::path& userdata, const fs::path& fold
           }
           continue;
         }
-        fs::create_directories(dst.parent_path(), ec);
-        fs::create_hard_link(p, dst, ec);   // (no second copy on the disk)
-        if (ec) {
-          ec.clear();
-          fs::copy_file(p, dst, ec);   // (another drive)
-        }
+        Put(p, dst, ec);
         if (!ec) {
           ++r.placed;
           std::fprintf(stderr, "game files: %s <- %s\n", e->second.path.c_str(), key.c_str());
