@@ -57,6 +57,7 @@
 #include <fstream>
 #include <map>
 #include <mutex>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -85,6 +86,12 @@
 namespace fs = std::filesystem;
 
 namespace {
+
+#ifdef __ANDROID__
+constexpr bool kAndroid = true;
+#else
+constexpr bool kAndroid = false;
+#endif
 
 const char kDefaults[] =
     "# Llamasoft Museum - the Collection launcher settings (key = value; '#' starts a comment).\n"
@@ -949,6 +956,11 @@ std::vector<Game> MakeGames(const fs::path& base) {
        Kind::Steam, "2236680", L"llamasoft.exe"},
       {"i_robot", "I, ROBOT", "LLAMASOFT - ATARI", Kind::Steam, "2932910", L"Project-I.exe"},
   };
+#ifdef __ANDROID__   // the Steam games and Windows programs can't run here; a program not in this app isn't offered
+  std::erase_if(g, [](const Game& x) {
+    return x.kind == Kind::Steam || (x.kind == Kind::Program && !android::HaveProgram(x.target));
+  });
+#endif
   // MORE LLAMASOFT (owner 2026-12-14: a shelf of its own): our other collections and Frogacuda's, A opens the page.
   for (const MoreGame& m : kMore) {
     Game x{m.id, m.title, m.line, Kind::Link, m.url};
@@ -988,7 +1000,7 @@ std::vector<Game> MakeGames(const fs::path& base) {
         x.status = "retro8.exe not found";
       } else if (have == 0) {
         x.status = "game files needed";
-        x.help = {"Put the game file in the Game Files folder (beside the launcher, or the one chosen in its settings) - any name:"};
+        x.help = {kAndroid ? "Add the game file from the menu (Add game files) - any name:" : "Put the game file in the Game Files folder (beside the launcher, or the one chosen in its settings) - any name:"};
         for (const auto* v : x.versions) x.help.push_back(std::string("    ") + v->files[0]);
       }
     } else if (x.kind == Kind::Program) {
@@ -1014,7 +1026,7 @@ std::vector<Game> MakeGames(const fs::path& base) {
           x.status = std::string(x.target) + " not found";
         } else if (dir.empty() || (!fs::exists(dir / a->file, ec) && !(x.missing.size() == 2 && x.missing[1].empty()))) {
           x.status = "game files needed";
-          x.help = {"Put the game's disk in the Game Files folder (beside the launcher, or the one chosen in its settings) - any name:", std::string("    ") + a->file};
+          x.help = {kAndroid ? "Add the game's disk from the menu (Add game files) - any name:" : "Put the game's disk in the Game Files folder (beside the launcher, or the one chosen in its settings) - any name:", std::string("    ") + a->file};
         }
       } else if (const minotaur::Game* m = minotaur::Find(x.id)) {
         std::string help;
@@ -1312,6 +1324,20 @@ SDL_Gamepad* FirstPad() {
 // log: a file for its stdout / stderr (the programs that aren't ours keep no log of their own: Gridrunner++ printed
 // why it wouldn't start on the Deck to nowhere), or empty (ours write their own).
 HANDLE StartProgram(const fs::path& exe, const std::wstring& args, bool ours = true, const fs::path& log = {}) {
+#ifdef __ANDROID__   // (the program is a library in the app, run in a process of its own: src/android/shim.h)
+  (void)log;
+  std::vector<std::string> list;
+  std::string line = PathUtf8(fs::path(args)), one;
+  bool quoted = false, any = false;
+  for (const char c : line + " ") {   // (split as Windows does for these: spaces, and quotes around a path)
+    if (c == '"') quoted = !quoted, any = true;
+    else if (c == ' ' && !quoted) { if (any) list.push_back(one); one.clear(), any = false; }
+    else one += c, any = true;
+  }
+  if (ours) list.push_back("--from-launcher");
+  static int started = 0;
+  return android::Start(PathUtf8(exe.filename()), list) ? HANDLE(&started) : nullptr;
+#else
   AllowSetForegroundWindow(ASFW_ANY);   // we have the foreground, so the game may take it
   STARTUPINFOW si{};
   si.cb = sizeof(si);
@@ -1334,6 +1360,7 @@ HANDLE StartProgram(const fs::path& exe, const std::wstring& args, bool ours = t
   if (!ok) return nullptr;
   CloseHandle(pi.hThread);
   return pi.hProcess;
+#endif
 }
 
 std::wstring Widen(const std::string& s) { return std::wstring(s.begin(), s.end()); }
@@ -1633,6 +1660,12 @@ int main(int argc, char** argv) {
     credits_scroll = 0;
     credits_max = 1e9f;   // (its length is known once drawn)
   };
+#ifdef __ANDROID__   // (once: how it is best played)
+  if (settings::Str("told_controller", "") != "1") {
+    settings::Save("told_controller", "1");
+    message = "A CONTROLLER IS ADVISED - WITHOUT ONE, TOUCH CONTROLS APPEAR IN THE GAMES (MENU: ON / OFF)";
+  }
+#endif
   if (credits_test >= 0) open_credits(), credits_scroll = float(credits_test);
   HANDLE child = nullptr;
   uint64_t child_started = 0, child_first_push = 0, last_push = 0;
@@ -1681,7 +1714,7 @@ int main(int argc, char** argv) {
     starting_i = i;
     message.clear();
     if (FindImage(v, base).empty()) {
-      message = std::string("put ") + v.files[0] + " in the game folder";
+      message = std::string("put ") + v.files[0] + (kAndroid ? " in from the menu: Add game files" : " in the game folder");
       return;
     }
     settings::Save(std::string("ver_") + games[i].id, v.id);
@@ -2137,7 +2170,7 @@ int main(int argc, char** argv) {
     if (g.kind == Kind::Versions) {
       const games8::Version& v = *g.versions[LastChoice(g)];
       if (FindImage(v, base).empty()) {
-        message = std::string("put ") + v.files[0] + " in the game folder";
+        message = std::string("put ") + v.files[0] + (kAndroid ? " in from the menu: Add game files" : " in the game folder");
         return;
       }
     }
@@ -2217,8 +2250,15 @@ int main(int argc, char** argv) {
     p.Choice("Even out the games' loudness", "even_loudness", {"1", "0"}, {"On", "Off"});
     p.Choice("Launcher sounds", "sting_volume", {"0", "0.25", "0.5", "0.75", "1"}, {"Off", "25%", "50%", "75%", "Full"})
         ->def_value = "1";
+    if (kAndroid) {
+      p.Header("CONTROLS (A CONTROLLER IS ADVISED)");
+      p.Choice("Touch controls in the games", "touch_controls", {"auto", "on", "off"},
+               {"When no controller is connected", "Always", "Off"});
+      p.Choice("How plainly they are drawn", "touch_strength", {"0.25", "0.5", "0.75", "1"}, {"Faint", "Normal", "Clear", "Strong"})
+          ->def_value = "0.5";
+    }
     p.Header("LAUNCHER");
-    p.Button("Fullscreen", menu::kToggleFullscreen);
+    if (!kAndroid) p.Button("Fullscreen", menu::kToggleFullscreen);
     p.Choice("View ({LT} / {RT})", "view", {"grid", "mosaic", "list"}, {"Grid", "Mosaic", "List"});
     // Add to Steam (was Y; owner 2026-12-14: used once, so here): this program as a non-Steam game, or its art again
     if (!shortcut.config.empty() && fs::exists(steam_art) && (shortcut.found || !lwin::UnderWine()))
@@ -2231,24 +2271,27 @@ int main(int argc, char** argv) {
       p.Button("Look for updates now (this is version " + update::Installed(top) + ")", kLookForUpdate);
     }
     p.Header("GAME FILES");   // (the one folder: src/gamefiles.h)
+    if (kAndroid) p.Button("Add game files (pick them, or a zip of them)", kPickGameFiles, true);
     p.Button("Look through the game files folder now", kSortGameFiles, true);
-    p.Button("Choose the game files folder", kPickGameFiles, true);
+    if (!kAndroid) p.Button("Choose the game files folder", kPickGameFiles, true);
     p.Button("  Use \"Game Files\" beside the launcher again", kDefaultGameFiles, true)->when = [] {
       return !settings::Str("game_files", "").empty();
     };
-    AddGr2018Settings(p);   // (the Gridrunner Collection's sections: its Steam games' helper settings)
-    AddGrrevSettings(p);
-    p.Header("AKKA ARRH, I, ROBOT");   // (src/introskip: written to introskip.txt beside them before each start)
-    p.Choice("Warnings and logos at the start", "skip_intros", {"on", "off"}, {"Run through fast", "As they are"});
-    minotaur::AddCommonSettings(p);
-    p.Header("GAMES FROM OUTSIDE STEAM");   // (another store, a backup: the launcher runs the program itself)
-    for (int k = 0; k < int(std::size(kSteamHelpers)); ++k) {
-      const SteamHelper& h = kSteamHelpers[k];
-      p.Button(std::string("Choose ") + h.name + "'s .exe", kPickOwn + k, true);
-      const std::string key = h.own_key;
-      p.Button(std::string("  Use Steam's ") + h.name + " again", kSteamAgain + k)->when = [key] {
-        return !settings::Str(key, "").empty();
-      };
+    if (!kAndroid) {   // (Steam's games, and the iOS games' settings)
+      AddGr2018Settings(p);   // (the Gridrunner Collection's sections: its Steam games' helper settings)
+      AddGrrevSettings(p);
+      p.Header("AKKA ARRH, I, ROBOT");   // (src/introskip: written to introskip.txt beside them before each start)
+      p.Choice("Warnings and logos at the start", "skip_intros", {"on", "off"}, {"Run through fast", "As they are"});
+      minotaur::AddCommonSettings(p);
+      p.Header("GAMES FROM OUTSIDE STEAM");   // (another store, a backup: the launcher runs the program itself)
+      for (int k = 0; k < int(std::size(kSteamHelpers)); ++k) {
+        const SteamHelper& h = kSteamHelpers[k];
+        p.Button(std::string("Choose ") + h.name + "'s .exe", kPickOwn + k, true);
+        const std::string key = h.own_key;
+        p.Button(std::string("  Use Steam's ") + h.name + " again", kSteamAgain + k)->when = [key] {
+          return !settings::Str(key, "").empty();
+        };
+      }
     }
     p.Header("");
     p.Button("Credits", kCredits, true);
@@ -2710,10 +2753,10 @@ int main(int argc, char** argv) {
     }
     if (wait_release) {   // (see back_from_game)
       if (any_button_held()) {
-        ignore_until = std::max(ignore_until, SDL_GetTicksNS() + 300000000ull);
+        ignore_until = std::max<uint64_t>(ignore_until, SDL_GetTicksNS() + 300000000ull);
       } else {
         wait_release = false;
-        ignore_until = std::max(ignore_until, SDL_GetTicksNS() + 300000000ull);
+        ignore_until = std::max<uint64_t>(ignore_until, SDL_GetTicksNS() + 300000000ull);
       }
     }
     const bool focused = (SDL_GetWindowFlags(win) & SDL_WINDOW_INPUT_FOCUS) != 0 || !script.empty();
@@ -2991,6 +3034,18 @@ int main(int argc, char** argv) {
           message = "LOOKING THROUGH THE GAME FILES...";
           break;
         case kPickGameFiles: {
+#ifdef __ANDROID__   // (files, not a folder: Android gives an app the ones picked - copied into Game Files below)
+          SDL_ShowOpenFileDialog(
+              [](void* user, const char* const* list, int) {
+                auto* out = static_cast<std::pair<std::mutex*, std::string*>*>(user);
+                std::string all;
+                for (; list && *list; ++list) all += (all.empty() ? "" : "\n") + std::string(*list);
+                std::lock_guard<std::mutex> lock(*out->first);
+                *out->second = all;
+              },
+              &picked_user, win, nullptr, 0, nullptr, true);
+          break;
+#endif
           const std::u8string now8 = gamefiles::Folder(base).u8string();
           const std::string now(now8.begin(), now8.end());
           SDL_ShowOpenFolderDialog(
@@ -3137,9 +3192,16 @@ int main(int argc, char** argv) {
         got.swap(picked_folder);
       }
       if (!got.empty()) {   // a game files folder chosen: look through it
-        settings::Save("game_files", got);
-        game_files.Start(base, udir);
         message = "LOOKING THROUGH THE GAME FILES...";
+#ifdef __ANDROID__
+        std::vector<std::string> uris;
+        std::istringstream in(got);
+        for (std::string l; std::getline(in, l);) uris.push_back(l);
+        if (!android::TakeFiles(uris, PathUtf8(gamefiles::Folder(base)))) message = "THOSE FILES COULD NOT BE READ";
+#else
+        settings::Save("game_files", got);
+#endif
+        game_files.Start(base, udir);
       }
     }
     if (ls_drop.State() >= 2) {   // a dropped file taken in (or not): say so, and look again at what can start

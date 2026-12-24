@@ -1,0 +1,31 @@
+// The Android app. Gradle only packs it: the programs (lib*.so) are built by tools/android/build.sh and the files they
+// read by tools/android/make_assets.py, both into build-android/ (docs/android/ANDROID.md).
+plugins { id 'com.android.application' }
+
+def repo = file('../..')
+
+android {
+    namespace = 'org.llamasoftmuseum'
+    compileSdk = 35
+    ndkVersion = '27.2.12479018'
+    defaultConfig {
+        applicationId = 'org.llamasoftmuseum'
+        minSdk = 26
+        targetSdk = 35
+        versionCode = (project.findProperty('versionCode') ?: '1').toInteger()
+        versionName = project.findProperty('versionName') ?: '0.1.0'
+        // (-Pabi=arm64-v8a: phones alone; x86_64 is the emulator's)
+        ndk { abiFilters(*(project.findProperty('abi') ?: 'arm64-v8a,x86_64').toString().split(',')) }
+    }
+    sourceSets.main {
+        java.srcDirs += "${repo}/third_party/SDL/android-project/app/src/main/java"
+        jniLibs.srcDirs = ["${repo}/build-android/jniLibs"]
+        assets.srcDirs = ["${repo}/build-android/assets"]
+        res.srcDirs += "${repo}/build-android/res"
+    }
+    packagingOptions { jniLibs { useLegacyPackaging = true } }   // (unpacked: the launcher looks which programs are there)
+    androidResources { noCompress += ['zip'] }
+    buildTypes { release { minifyEnabled = false; signingConfig = signingConfigs.debug } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    lint { abortOnError = false }
+}

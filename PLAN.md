@@ -402,6 +402,11 @@ overhaul" has them in full):
 
 ### Later
 - High scores for all / most games. Deck testing once the build is cleaner.
+- ANDROID, STARTED 2026-12-24 (branch `android`, not committed; docs/android/ANDROID.md): one app, the launcher + the 28
+  8-bit tiles, touch controls / controllers, seen on the emulator only. FOR THE OWNER: build-android\LlamasoftMuseum.apk
+  on the phone - speed, sound delay, touch. NEXT: Llamasoft on the Atari (ST, Falcon, Defender 2000; mightyflub's port),
+  Super Gridrunner, the light synths, Gridrunner++, Tempest 3000 / 2000 (Frogacuda's port), the Minotaur games
+  (touchHLE; else Frogacuda's OpenMinotaur). Before a release: a signing key, licences in the app, an update path.
 - PORTING (owner 2026-12-15: after the polish): Linux first, then Android - each program also as a library with an
   entry point (desktop keeps its exes), a small platform layer (from Lightsynth's mac_proc.h), shaders cross-compiled
   (SDL_shadercross: DXIL + SPIR-V + Metal), CMake presets, PORTING.md. Tempest / Lightsynth programs ported without

@@ -3,7 +3,11 @@
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_opengl.h>
+#ifdef _WIN32
 #include <windows.h>
+#else
+#include <dlfcn.h>
+#endif
 
 #include <algorithm>
 #include <cmath>
@@ -15,6 +19,28 @@
 #include <set>
 
 #include "libretro.h"
+
+#ifndef _WIN32
+// The same few calls over dlopen. Android: the cores are in the app's own library folder, named lib<core>.so - found by
+// that name alone.
+using HMODULE = void*;
+#ifndef APIENTRY
+#define APIENTRY
+#endif
+static HMODULE LoadLibraryA(const char* path) {
+  std::string p = path;
+#ifdef __ANDROID__
+  p.erase(0, p.find_last_of('/') + 1);
+  if (p.size() > 4 && p.compare(p.size() - 4, 4, ".dll") == 0) p = "lib" + p.substr(0, p.size() - 4) + ".so";
+#endif
+  return dlopen(p.c_str(), RTLD_NOW | RTLD_LOCAL);
+}
+static void* GetProcAddress(HMODULE dll, const char* name) { return dlsym(dll, name); }
+static std::string GetLastError() { const char* e = dlerror(); return e ? e : "?"; }
+static std::string LoadErrorText() { return GetLastError(); }
+#else
+static std::string LoadErrorText() { return std::to_string(GetLastError()); }
+#endif
 
 namespace lr {
 namespace {
@@ -426,7 +452,7 @@ void Reset() {
 bool Load(const std::string& core_dll, const std::string& game, const std::string& system_dir,
           const std::string& save_dir, std::string* err) {
   g_core.dll = LoadLibraryA(core_dll.c_str());
-  if (!g_core.dll) { *err = "can't load " + core_dll + " (error " + std::to_string(GetLastError()) + ")"; return false; }
+  if (!g_core.dll) { *err = "can't load " + core_dll + " (error " + LoadErrorText() + ")"; return false; }
   bool ok = Sym(g_core.set_environment, "retro_set_environment") &&
             Sym(g_core.set_video_refresh, "retro_set_video_refresh") &&
             Sym(g_core.set_audio_sample, "retro_set_audio_sample") &&

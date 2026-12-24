@@ -105,6 +105,8 @@ games and files the Collection has - it would have zero games without it. A rele
   stand-in). D2K builds settings / runlog / pixfont / controls / crt; llamatron builds pixfont, and its blmenu is
   made from src/menu by tools/atari/make_blmenu.py (remake it after changing src/menu.cpp). Tempest / Lightsynth /
   Gridrunner-PC keep their own copies (synced from their originals).
+- ANDROID (branch android): android/, src/android, tools/android; READ docs/android/ANDROID.md. `bash
+  tools/android/build_apk.sh --phone` -> build-android\LlamasoftMuseum.apk. Its source lists come from CMakeLists.txt.
 - GAME FILES: one folder, "Game Files" (or the setting game_files): the launcher knows each file by size + CRC-32
   (res/gamefiles.tsv) and hard-links it where its program looks (src/gamefiles.cpp). A new or changed game file:
   `python -I tools/gamefiles.py table`. `tools/gamefiles.py byo OUT` = the bring-your-own folder for friends.
