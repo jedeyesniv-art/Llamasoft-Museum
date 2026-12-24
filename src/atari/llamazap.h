@@ -19,6 +19,8 @@ void LoadSettings();
 void Update(st::Machine* m);
 // The power-up menu (LB held in play) is open: the game is stopped (main runs no frames).
 bool MenuOpen();
+// The right stick does something now: a twin-stick stage, or that menu.
+bool RightStick();
 // The menu over the picture (logical 320 x view_h), when open.
 void DrawOverlay(SDL_Renderer* r, float view_h);
 // After every RunFrame: the remaster's images drawn, the frame shown handed to remaster_falcon.

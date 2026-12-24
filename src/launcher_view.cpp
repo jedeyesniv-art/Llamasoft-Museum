@@ -35,6 +35,7 @@ constexpr Col kSoft{236 / 255.f, 214 / 255.f, 190 / 255.f};   // quieter ink on 
 constexpr Col kDim{200 / 255.f, 188 / 255.f, 168 / 255.f};    // quieter ink on dark
 constexpr Col kWarn{255 / 255.f, 196 / 255.f, 120 / 255.f};   // a game that needs setting up
 constexpr Col kMuseum{22 / 255.f, 74 / 255.f, 96 / 255.f};    // the museum's colourway: its door
+constexpr Col kButton{62 / 255.f, 52 / 255.f, 46 / 255.f};     // a button on the dark (touch)
 constexpr float kScan = 0.86f;                                // the scanlines' darker half
 
 // Our llama (tools/steam_art.py's LLAMA), 24 x 22 cells.
@@ -71,6 +72,30 @@ int g_shelf = 0;
 float g_list_scroll = 0.f;   // the list view's eased scroll
 bool g_list_snap = true;
 bool g_museum_door = false;
+
+// ---- touch: a page pulled by a finger, gliding on (launcher_view.h) ----
+bool g_touch = false, g_by_touch = false;
+struct Page {               // the games (whichever view), or the list's notes
+  bool free = false;        // where the finger left it, not where the selection is
+  float pull = 0;           // not taken yet, pixels
+  float speed = 0;          // pixels a second, down the page
+  uint64_t moved = 0;       // when it was last pulled
+};
+Page g_games_page, g_notes_page;
+Page* g_pulled = nullptr;
+bool g_glided = false;
+SDL_FRect g_notes_box{};    // the list's panel, this frame
+int g_sel_was = -1;
+
+// The page's place for this frame, if a finger has it (or had it last).
+bool Pulled(Page& p, float& scroll, float most, float dt) {
+  if (!p.free) return false;
+  if (g_pulled == &p) scroll += p.pull, p.pull = 0;
+  else scroll += p.speed * dt, p.speed *= std::pow(0.12f, dt);
+  if (scroll <= 0 || scroll >= most) scroll = std::clamp(scroll, 0.f, std::max(0.f, most)), p.speed = 0;
+  if (std::fabs(p.speed) < 12) p.speed = 0;
+  return true;
+}
 
 SDL_Surface* LoadRGBA(const fs::path& p) {
   SDL_Surface* s = SDL_LoadPNG(p.string().c_str());
@@ -222,6 +247,15 @@ void Header(int sel, int n) {
     AddHit(HitKind::Hint, kHintMuseum, bx, by, bw, bh);
     right = bx - 36 * u;
   }
+  else if (g_touch) {   // (no door here: the next view)
+    static const char* const kNames[] = {"Grid", "Mosaic", "List"};
+    const std::string label = std::string("View:  ") + kNames[int(g_layout)];
+    const float bw = Tw("View:  Mosaic", 26 * u, sans::SemiBold) + 56 * u, bh = 70 * u, bx = right - bw, by = 24 * u;
+    Fill(bx, by, bw, bh, kInk);
+    Text(label, bx + bw / 2, by + (bh - 26 * u) / 2 - 2 * u, 26 * u, kField, sans::SemiBold, 0);
+    AddHit(HitKind::Hint, kHintView, bx - 20 * u, 0, bw + 20 * u + Margin(), HeaderH());
+    right = bx - 36 * u;
+  }
   std::string count = std::to_string(sel + 1) + " of " + std::to_string(n);
   if (!g_filter_note.empty()) count = Nice(g_filter_note) + "     " + count;
   Text(count, right, 49 * u, 20 * u, kSoft, sans::Regular, 1);
@@ -331,10 +365,16 @@ void Band(int sel, const std::string& message) {
   float ry = by + 26 * u;
   if (!e.variant_name.empty()) {
     const std::string v = "{X}  " + Nice(e.variant_name);
-    const float vw = sans::Rich(g_ren, v, w - Margin(), ry, 24 * u, kInk, kDark, 1, 1, sans::Medium);
+    const float in = g_touch ? 20 * u : 0;   // a button round it
+    if (g_touch) {
+      const float bw = sans::RichWidth(v, 24 * u, sans::Medium) + 2 * in;
+      Fill(w - Margin() - bw, ry - 14 * u, bw, 54 * u, kButton);
+    }
+    AddHit(HitKind::Hint, kHintVersion, w * 0.66f, by, w * 0.34f, 74 * u);
+    const float vw = in + sans::Rich(g_ren, v, w - Margin() - in, ry, 24 * u, kInk, kDark, 1, 1, sans::Medium);
     std::string count = e.variant_count;
     for (char& c : count) c = char(std::tolower(static_cast<unsigned char>(c)));
-    Text(count, w - Margin() - vw - 24 * u, ry + 4 * u, 18 * u, kDim, sans::Regular, 1);
+    Text(count, w - Margin() - vw - in - 24 * u, ry + 4 * u, 18 * u, kDim, sans::Regular, 1);
     ry += 40 * u;
   }
   if (!e.status.empty()) {
@@ -366,9 +406,10 @@ void MosaicBody(int sel, float dt, const std::string& message) {
   const int n = int(g_entries.size());
   // 12 on 16:9, six rows: 72 tiles, the whole collection on one screen (owner 2026-12-14); a 16:10 screen gets the
   // same columns (deeper, not narrower) and its extra depth as rows
-  const int cols = std::clamp(int(std::lround(std::max(w / h, 16.f / 9) * 6.75f)), 8, 16);
+  // (a phone: 14 x 4 = its 56 games, flush)
+  const int cols = g_touch ? 14 : std::clamp(int(std::lround(std::max(w / h, 16.f / 9) * 6.75f)), 8, 16);
   g_mosaic_cols = cols;
-  const int vis_rows = 6;
+  const int vis_rows = g_touch ? 4 : 6;
   const float gap = 14 * u, span_top = HeaderH() + ShelfH(), span = h - BandH() - span_top;
   const float ts = std::floor(std::min((span - 48 * u - gap * (vis_rows - 1)) / vis_rows, (w - 2 * Margin() - gap * (cols - 1)) / cols));
   const float view = vis_rows * ts + (vis_rows - 1) * gap, top = span_top + (span - view) / 2, bottom = top + view;
@@ -380,7 +421,8 @@ void MosaicBody(int sel, float dt, const std::string& message) {
   if (srow * pitch + ts > g_mosaic_target + view) g_mosaic_target = srow * pitch + ts - view;
   g_mosaic_target = std::clamp(g_mosaic_target, 0.f, std::max(0.f, total - view));
   if (g_mosaic_snap) g_mosaic_scroll = g_mosaic_target, g_mosaic_snap = false;
-  g_mosaic_scroll += (g_mosaic_target - g_mosaic_scroll) * (1 - std::pow(0.00002f, dt));
+  if (Pulled(g_games_page, g_mosaic_scroll, total - view, dt)) g_mosaic_target = g_mosaic_scroll;
+  else g_mosaic_scroll += (g_mosaic_target - g_mosaic_scroll) * (1 - std::pow(0.00002f, dt));
   g_row_pitch = pitch;
 
   const SDL_Rect clip{0, int(top - gap), g_w, int(view + gap * 2)};
@@ -432,7 +474,8 @@ void GridBody(int sel, float dt, const std::string& message) {
   if (lead + srow * pitch + th + lead > g_grid_target + view) g_grid_target = lead + srow * pitch + th + lead - view;
   g_grid_target = std::clamp(g_grid_target, 0.f, std::max(0.f, total - view));
   if (g_grid_snap) g_grid_scroll = g_grid_target, g_grid_snap = false;
-  g_grid_scroll += (g_grid_target - g_grid_scroll) * (1 - std::pow(0.00002f, dt));
+  if (Pulled(g_games_page, g_grid_scroll, total - view, dt)) g_grid_target = g_grid_scroll;
+  else g_grid_scroll += (g_grid_target - g_grid_scroll) * (1 - std::pow(0.00002f, dt));
   g_row_pitch = pitch;
 
   const SDL_Rect clip{0, int(top), g_w, int(view)};
@@ -501,9 +544,11 @@ void ListBody(int sel, float dt, const std::string& message) {
     y += rh;
   }
   const float total = y + lead;
-  const float target = std::clamp(ys[sel] + rh / 2 - view / 2, 0.f, std::max(0.f, total - view));
+  float place = ys[sel] + rh / 2 - view / 2;   // the selection in the middle; picked by a finger: just whole
+  if (g_by_touch && !g_list_snap) place = std::clamp(g_list_scroll, ys[sel] + rh + lead - view, std::max(ys[sel] + rh + lead - view, ys[sel] - lead));
+  const float target = std::clamp(place, 0.f, std::max(0.f, total - view));
   if (g_list_snap) g_list_scroll = target, g_list_snap = false;
-  g_list_scroll += (target - g_list_scroll) * (1 - std::pow(0.00002f, dt));
+  if (!Pulled(g_games_page, g_list_scroll, total - view, dt)) g_list_scroll += (target - g_list_scroll) * (1 - std::pow(0.00002f, dt));
   const SDL_Rect clip{0, int(top), int(lx + lw + 24 * u), int(view)};
   SDL_SetRenderClipRect(g_ren, &clip);
   for (const auto& [hy, lab] : heads) {
@@ -537,7 +582,21 @@ void ListBody(int sel, float dt, const std::string& message) {
   Fill(px, py, pw, ph, kDark);
   const float pad = 36 * u;
   const std::vector<ldocs::Doc>& docs = ldocs::For(e.id);
-  const float ch = std::min(ph * (docs.empty() ? 0.62f : 0.46f), (pw * 0.38f) * 4 / 3), cw = ch * 0.75f, cx = px + pad, cy = py + pad;
+  g_notes_box = {px, py, pw, ph};
+  const float cx = px + pad, cy = py + pad;
+  float ch = std::min(ph * (docs.empty() ? 0.62f : 0.46f), (pw * 0.38f) * 4 / 3);
+  if (g_touch) {   // as tall as the words beside it: the text below has the rest
+    const float most = ch;
+    for (int k = 0; k < 3; ++k) {   // (a narrower cover: a wider line, maybe fewer of them)
+      const float room = pw - 2 * pad - ch * 0.75f - 40 * u;
+      float t = sans::Wrap(Nice(e.title), 44 * u, room, sans::SemiBold).size() * 52 * u + 38 * u;
+      for (const std::string& line : e.info) t += line.empty() ? 14 * u : 32 * u;
+      if (!e.variant_name.empty()) t += 86 * u;
+      if (!e.status.empty()) t += 42 * u;
+      ch = std::clamp(t, 160 * u, std::max(most, 160 * u));
+    }
+  }
+  const float cw = ch * 0.75f;
   const Art& art = g_art[sel];
   SDL_Texture* cover = CoverOf(art.shown);
   SDL_Texture* old = art.mix < 1.f ? CoverOf(art.from) : nullptr;
@@ -563,8 +622,11 @@ void ListBody(int sel, float dt, const std::string& message) {
   }
   if (!e.variant_name.empty()) {   // the version A starts (X: the next)
     ty += 12 * u;
+    const float vw = sans::RichWidth("{X}  " + Nice(e.variant_name), 24 * u, sans::Medium);
+    if (g_touch) Fill(ix - 14 * u, ty - 10 * u, vw + 28 * u, 46 * u, kButton);
+    AddHit(HitKind::Hint, kHintVersion, ix - 14 * u, ty - 14 * u, std::max(vw + 28 * u, iw * 0.6f), 84 * u);
     sans::Rich(g_ren, "{X}  " + Nice(e.variant_name), ix, ty, 24 * u, kInk, kDark, 1, -1, sans::Medium);
-    ty += 36 * u;
+    ty += g_touch ? 44 * u : 36 * u;
     std::string count = e.variant_count;
     for (char& c : count) c = char(std::tolower(static_cast<unsigned char>(c)));
     Text(count, ix, ty, 18 * u, kDim);
@@ -665,6 +727,7 @@ void ListBody(int sel, float dt, const std::string& message) {
     for (const Line& l : lines) total += l.h;
     const float nview = notes_bottom - notes_top;
     const float most = std::max(0.f, total - nview);
+    if (float at = g_notes_scroll * lh; Pulled(g_notes_page, at, most, dt)) g_notes_scroll = at / lh;
     g_notes_scroll = std::clamp(g_notes_scroll, 0.f, most / lh);
     const SDL_Rect nclip{int(nx), int(notes_top), int(nw + 20 * u), int(nview)};
     SDL_SetRenderClipRect(g_ren, &nclip);
@@ -701,6 +764,33 @@ void ListBody(int sel, float dt, const std::string& message) {
 }  // namespace
 
 void SetDocPick(int i) { g_doc_pick = i; }
+
+void SetTouch(bool on) { g_touch = on; }
+bool Touch() { return g_touch; }
+void SetByTouch(bool on) { g_by_touch = on; }
+void TouchDown(float x, float y) {
+  const SDL_FRect& b = g_notes_box;
+  const bool notes = g_layout == Layout::List && x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h;
+  g_pulled = notes ? &g_notes_page : &g_games_page;
+  g_glided = g_pulled->free && std::fabs(g_pulled->speed) > 60;
+  g_pulled->speed = g_pulled->pull = 0;
+}
+bool Glided() { return g_glided; }
+void TouchPull(float dy) {
+  if (!g_pulled) return;
+  Page& p = *g_pulled;
+  const uint64_t now = SDL_GetTicksNS();
+  const float dt = p.moved ? std::clamp((now - p.moved) / 1e9f, 0.002f, 0.1f) : 0.016f;
+  p.free = true;
+  p.pull -= dy;
+  p.speed += (-dy / dt - p.speed) * std::min(1.f, dt / 0.04f);   // (the last few hundredths of a second's)
+  p.moved = now;
+}
+void TouchUp() {
+  if (!g_pulled) return;
+  if (SDL_GetTicksNS() - g_pulled->moved > 80000000ull) g_pulled->speed = 0;   // (held still first)
+  g_pulled = nullptr;
+}
 
 void ScrollNotes(float lines) { g_notes_scroll = std::max(0.f, g_notes_scroll + lines); }
 
@@ -751,13 +841,13 @@ int GridColumns() { return g_layout == Layout::Mosaic ? g_mosaic_cols : g_grid_c
 
 void SetShelves(const std::vector<std::string>& names, int current) {
   if (names != g_shelves || current != g_shelf)
-    g_list_snap = g_grid_snap = g_mosaic_snap = true, g_grid_target = g_mosaic_target = 0.f;
+    g_list_snap = g_grid_snap = g_mosaic_snap = true, g_grid_target = g_mosaic_target = 0.f, g_games_page = {};
   g_shelves = names;
   g_shelf = current;
 }
 
 void SetLayout(Layout l) {
-  if (l != g_layout) g_list_snap = g_grid_snap = g_mosaic_snap = true;
+  if (l != g_layout) g_list_snap = g_grid_snap = g_mosaic_snap = true, g_games_page = {};
   g_layout = l;
 }
 Layout GetLayout() { return g_layout; }
@@ -786,6 +876,11 @@ void Draw(SDL_Renderer* ren, int sel, double dt_in, const std::string& message) 
   const float dt = float(std::min(dt_in, 0.05));
   const int n = int(g_entries.size());
   sel = std::clamp(sel, 0, n - 1);
+  if (sel != g_sel_was) {   // (another game: its notes from the top; the page goes to it, if it was let go of)
+    if (g_sel_was >= 0) g_notes_scroll = 0, g_notes_page = {};
+    if (g_pulled != &g_games_page) g_games_page = {};
+    g_sel_was = sel;
+  }
   static bool first = true;
   if (first) {   // start on the selected one
     g_fades[sel] = 1.f;

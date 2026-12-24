@@ -48,6 +48,9 @@
 #include "settings.h"
 #include "volume.h"
 #include "xbr.h"
+#ifdef __ANDROID__
+#include "../../android/touch.h"
+#endif
 
 extern "C" uint8_t jagMemSpace[];
 
@@ -267,6 +270,17 @@ std::string SlotInfo(const fs::path& dir) {
 const char* kSettingsHeader = "# Defender 2000 (d2k.exe) settings. Edit while the game runs and press F5 to reload.\n";
 
 }  // namespace
+
+#ifdef __ANDROID__
+// The touch pad (src/android/touch.h): in play the stick turns and thrusts by itself, so the arcade's Thrust and Reverse
+// buttons are there only when the stick is set not to; elsewhere the menus' own buttons.
+void touch::Describe(touch::Layout* l) {
+  constexpr uint32_t kA = 1, kB = 2, kY = 8, kReverseLB = 16, kThrustRT = 128;
+  l->stick = Stick::Eight;
+  if (!d2k::InPlay()) l->buttons = kA | kB | kY;
+  else if (settings::Str("d2k_stick_lr", "game") != "off") l->buttons &= ~(kReverseLB | kThrustRT);
+}
+#endif
 
 int main(int argc, char** argv) {
   std::string rom, wav, userdata;

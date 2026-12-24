@@ -38,6 +38,14 @@ Tools, once: C:\Android\sdk (platform 35, build-tools 35, NDK 27.2.12479018), C:
   the launcher uses, all answering "no"; src/launcher_win_android.cpp = launcher_win.cpp's other half.
 - src/android/touch.*: the on-screen pad is an SDL virtual controller, so bindings and menus are the pad's own; it shows the
   buttons the game uses. From mightyflub's port. Settings touch_controls (auto / on / off), touch_strength.
+  GESTURES (owner 2026-12-24, as Jeff's iOS games): the left half is the stick wherever the thumb lands, its centre towed
+  close behind it - no ring. Three kinds (touch::Stick): Eight (full on, eight ways, the way held sticky: joystick games),
+  Steps (retro8's grid games: a short push = a cell), Smooth. The right half is A wherever it is touched; in a twin-stick
+  game the second stick, its quick tap A. WHICH BUTTONS, which stick, twin or not: touch::Describe, asked every frame
+  (retro8_main.cpp: CurrentScreenPad's; atari_stubs.cpp: remap's functions; d2k/main.cpp), else touch.cpp's kPrograms and
+  one button a function. A new game with buttons of its own: look there. (The iOS games and Gridrunner++ have their own touch.)
+- The launcher by finger (setting touch_ui, on here; launcher_view.cpp "touch"): pages pulled and gliding (g_games_page, the
+  list's text g_notes_page), a tap selects, on the selected one starts; the mosaic 14 x 4; the view and version buttons.
 - Saves, settings, logs and Game Files: Android/data/org.llamasoftmuseum/files on the phone (linked into files/app); an
   update keeps them, uninstalling deletes them.
 - menu.cpp: menu::Finger (tap a row, its value's left half steps down, drag scrolls, a tap beside closes); bigger rows.
@@ -68,9 +76,16 @@ Tools, once: C:\Android\sdk (platform 35, build-tools 35, NDK 27.2.12479018), C:
   offered 8-bit version on each running emulator -> logs\android\games. "still" = its picture did not change: a
   title screen. BLACK can be the moment between two screens: look again.
 - The emulator: AVDs museum, museum2, museum3 in C:\Android\avd; `emulator -avd museum -no-window -gpu host`.
+- FASTER: an x86_64 package (gradlew -Pabi=x86_64, after build.sh x86_64; not with MSYS_NO_PATHCONV set) runs the games at
+  full speed; the ARM one is translated. Two fingers: sendevent on /dev/input/event2, with a pressure (else it hovers).
+  Files the app writes are read at /data/media/0/... (through /sdcard a shell sees an old copy).
 - A controller without one: `adb shell uinput FILE` (json; button codes as numbers).
 
 ## Found
+- 8-BIT GAMES AT 4 FRAMES A SECOND on the emulator: shim.cpp's LM_GetKeyboardState read the clock at every key the game's
+  own scan asked for (Iridis Alpha: thousands a frame). It asks only while a key is latched now.
+- IRIDIS ALPHA STALLING under a thumb: Enhanced turns part of a push into pulses, and a thumb is never quite straight or
+  full. The Eight stick sends a whole push, snapped (input_log: 44 frames R without a gap under a wobble; it was pulsed).
 - THE PICTURE CUT OFF AT THE RIGHT / STRETCHED WIDE, touches beside the buttons (Tempest 2000, Defender 2000 on the
   owner's phone, never on an emulator): SDL's swapchain kept a size from before the window settled
   (third_party/patches/sdl/0002; logcat says "swapchain made for ... made again" when it is put right). The first

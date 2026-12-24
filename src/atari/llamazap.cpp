@@ -65,6 +65,7 @@ int g_stage = 0;
 constexpr uint32_t kFireDir = 0x525F2, kFireFollow = 0x1C460, kFireFollowDo = 0x1C46E, kFireFollowSkip = 0x1C480;
 constexpr uint32_t kPadB = 0x4E8B9;
 bool g_twin_stick = true;
+bool g_twin_now = false;   // ... and on one of those stages now
 // Paused (Start): the pause VBL routine $1411A runs and $2B449 = 1. The game takes Esc in play only (aborts to
 // the start menu, through its fade $274EC), not while paused: B there (owner 2026-11-20) taps Pause to carry on,
 // then Esc once play runs again.
@@ -654,6 +655,7 @@ const bool kStateRegistered = savestate::RegisterFields("llamazap", [](auto& io)
 }
 
 bool MenuOpen() { return g_menu.open; }
+bool RightStick() { return g_menu.open || g_twin_now; }
 
 bool InPlay(const st::Machine& m) { return InLevel(m); }
 
@@ -740,7 +742,7 @@ void Update(st::Machine* m) {
   if (p.Held(SDL_GAMEPAD_BUTTON_NORTH)) bits |= st::kJagOption;
   if (p.Held(SDL_GAMEPAD_BUTTON_START)) bits |= st::kJagPause;
   if (g_stick_blocked && !p.Held(SDL_GAMEPAD_BUTTON_RIGHT_STICK)) g_stick_blocked = false;  // (R3 after the menu)
-  const bool twin = g_twin_stick && LlamatronStage(*m);
+  const bool twin = g_twin_now = g_twin_stick && LlamatronStage(*m);
   g_aim = -1;
   if (twin && p.rx * p.rx + p.ry * p.ry >= 0.5f * 0.5f) {
     // Clockwise from up, in eighths; the game's 0 is up-left.

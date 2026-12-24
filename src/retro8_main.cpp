@@ -101,6 +101,9 @@
 #include "stick.h"
 #include "unzip.h"
 #include "volume.h"
+#ifdef __ANDROID__
+#include "android/touch.h"
+#endif
 
 namespace fs = std::filesystem;
 
@@ -3067,7 +3070,9 @@ uint32_t PadDirections(SDL_Gamepad* pad) {
 //     player 1's (pads::HoldCurrent - player 2's presses don't take its slot);
 //   - else, co-operative: the first pad's right stick, fire on RB / RT (which then fire only that gun); a turn on port 2
 //     alone: the first pad itself.
+bool g_lz_coop = false;   // (the first pad's right stick is the second gun, now)
 uint16_t LaserZoneSecondStick(SDL_Gamepad* pad, uint16_t b, uint32_t raw_held) {
+  g_lz_coop = false;
   if (!g_ver || std::string(g_ver->game) != "laser_zone" || g_ver->system != games8::System::C64 || !emu::CanPeek())
     return b;
   SDL_Gamepad* pad2 = pad ? pads::Other(pad) : nullptr;
@@ -3076,6 +3081,7 @@ uint16_t LaserZoneSecondStick(SDL_Gamepad* pad, uint16_t b, uint32_t raw_held) {
   const int p0 = emu::Peek(0x0F), p1 = emu::Peek(0x10);
   const bool coop = !title && p0 != p1, port2_only = !title && p0 == 0 && p1 == 0;
   uint16_t b2 = 0;
+  g_lz_coop = coop && !pad2;
   if (pad2) {
     const uint32_t h2 = controls::Held(pad2);
     const float x = SDL_GetGamepadAxis(pad2, SDL_GAMEPAD_AXIS_LEFTX) / 32767.f;
@@ -3270,6 +3276,35 @@ uint16_t ReadPad(SDL_Gamepad* pad, const bool* keys) {
   (void)keys;   // the keyboard goes to the machine itself (KeyHeld)
   return b;
 }
+
+#ifdef __ANDROID__
+}  // namespace
+// The touch pad for the screen the game is on (src/android/touch.h): fire, Start, and that screen's own buttons.
+void touch::Describe(touch::Layout* l) {
+  if (!g_ver) return;
+  const std::string game = g_ver->game;
+  const ScreenPad sp = CurrentScreenPad();
+  uint32_t mask = kPadA | 1u << 8;
+  std::vector<std::pair<unsigned, const char*>> seen;   // (a key on several buttons: the first)
+  for (uint32_t b : {kPadA, kPadB, kPadX, kPadY, kPadLB, kPadRB})
+    for (int i = 0; i < sp.n; ++i) {
+      if (sp.keys[i].button != b) continue;
+      const std::pair<unsigned, const char*> what{sp.keys[i].key, sp.keys[i].text};
+      if (std::find(seen.begin(), seen.end(), what) == seen.end() || (!what.first && !what.second)) seen.push_back(what), mask |= b;
+    }
+  if (game == "mama_llama") {
+    const uint8_t mode = emu::CanPeek() ? emu::Peek(0x6D24) : 2;
+    l->twin = mode == 0;   // (a wave: the droid)
+    if (mode == 2) mask |= kPadLB | kPadRB;
+    if (mode == 1) mask |= sp.not_fire & (kPadB | kPadX | kPadY);
+  }
+  if (game == "batalyx") mask |= kPadLB | kPadRB;   // (the switcher)
+  if (g_lz_coop) l->twin = true, mask |= kPadRB;
+  l->buttons = mask;
+  l->stick = emu::Piloted() ? touch::Stick::Smooth : UseGrid() ? touch::Stick::Steps : touch::Stick::Eight;
+}
+namespace {
+#endif
 
 uint16_t Scripted(int f) {
   uint16_t b = 0;

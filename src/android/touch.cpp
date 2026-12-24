@@ -25,7 +25,10 @@ struct Finger {
   int control = 0;          // an SDL_GamepadButton, or an SDL_GamepadAxis for a trigger
   Uint64 since = 0;         // when it came down
   bool up = false;          // lifted, but held for kLeastNs: a quick tap down and up between two frames counts
-  float x0 = 0, y0 = 0, x = 0, y = 0;   // where it landed (a stick's centre) and is: 0..1 of the window
+  float x0 = 0, y0 = 0, x = 0, y = 0;   // a stick's centre and where it is: 0..1 of the window
+  float far_x = 0, far_y = 0;           // Eight: the furthest it has gone the way it points
+  float gone = 0;                       // the way it has come since it landed, in units
+  int sector = -1;                      // Eight: the way held (0 right, 2 down ...), -1 none
 };
 // A button's place, in units of u (the height x kUnit) from a corner: + from the left / top, - from the right / bottom.
 // (All within the bars a 4:3 picture leaves on a phone, about 2.7 u a side - MENU and START too.)
@@ -37,7 +40,14 @@ struct Place {
   float cx, cy, radius;
 };
 constexpr Uint64 kLeastNs = 100000000ull;
-constexpr float kUnit = 0.115f, kStick = 1.3f;
+constexpr float kUnit = 0.115f;
+// A stick's travel in units (a unit: 7 to 8 mm on a phone): from here it points / full on; the centre is towed this far
+// behind the thumb, so a turn is felt after a few mm wherever the thumb has got to.
+struct Travel { float from, full, tow; };
+constexpr Travel kTravel[] = {{0.2f, 0.2f, 0.45f}, {0.15f, 0.6f, 0.7f}, {0.f, 0.95f, 0.95f}};   // (by Stick)
+constexpr float kTurnBack = 0.3f;                 // Eight: this far back the way it came = the other way
+constexpr float kAxisHalf = 25.f, kStay = 7.f;    // Eight: degrees each side of straight; a way held holds on this much longer
+constexpr Uint64 kTapNs = 250000000ull;           // twin: a touch shorter than this that went nowhere is the tap
 const Place kPlaces[] = {
     {SDL_GAMEPAD_BUTTON_SOUTH, false, 0, "A", -1.5f, -1.4f, 0.8f},
     {SDL_GAMEPAD_BUTTON_EAST, false, 1, "B", -0.9f, -3.05f, 0.62f},
@@ -54,6 +64,7 @@ const Place kPlaces[] = {
 std::mutex g_mutex;
 std::vector<Finger> g_fingers;
 bool g_shown[std::size(kPlaces)];
+Layout g_layout;
 float g_aspect = 16.f / 9.f;
 bool g_suspended = false, g_watching = false;
 SDL_JoystickID g_virtual = 0;
@@ -77,6 +88,54 @@ const Place* PlaceAt(float x, float y) {
   return nullptr;
 }
 
+void Tap(Finger& f) {
+  const Place& p = kPlaces[g_layout.tap];
+  f.kind = p.trigger ? Kind::Trigger : Kind::Button, f.control = p.control;
+}
+
+Stick StickOf(const Finger& f) { return f.kind == Kind::Left ? g_layout.stick : Stick::Smooth; }   // (the second one aims)
+
+// The thumb has moved: its stick's centre is towed along behind it, and Eight takes the way it points.
+void Follow(Finger& f) {
+  const Stick s = StickOf(f);
+  const Travel& t = kTravel[int(s)];
+  auto way = [&](float x, float y, float* dx, float* dy) {   // from the centre, in units
+    *dx = (x - f.x0) * g_aspect / kUnit, *dy = (y - f.y0) / kUnit;
+    return std::hypot(*dx, *dy);
+  };
+  float dx, dy, len = way(f.x, f.y, &dx, &dy);
+  if (s == Stick::Eight && f.sector >= 0) {   // back the way it came: the centre is where it turned
+    const float a = f.sector * 0.7853982f, ux = std::cos(a), uy = std::sin(a);
+    const float on = (f.x - f.far_x) * g_aspect / kUnit * ux + (f.y - f.far_y) / kUnit * uy;
+    if (on >= 0) f.far_x = f.x, f.far_y = f.y;
+    else if (on < -kTurnBack) f.x0 = f.far_x, f.y0 = f.far_y, len = way(f.x, f.y, &dx, &dy);
+  }
+  if (len > t.tow) f.x0 += dx * (1 - t.tow / len) * kUnit / g_aspect, f.y0 += dy * (1 - t.tow / len) * kUnit;
+  if (s != Stick::Eight || len < t.from) return;   // (a way once taken is held until the thumb lifts or points elsewhere)
+  const float deg = std::atan2(dy, dx) * 57.29578f;
+  auto off = [deg](int k) { return std::fabs(std::remainder(deg - k * 45.f, 360.f)); };
+  auto half = [](int k) { return k % 2 ? 45.f - kAxisHalf : kAxisHalf; };
+  if (f.sector >= 0 && off(f.sector) < half(f.sector) + kStay) return;
+  for (int k = 0; k < 8; ++k)
+    if (off(k) <= half(k)) f.sector = k;
+  f.far_x = f.x, f.far_y = f.y;
+}
+
+// Where a stick's thumb has it: -1..1 each way.
+void Deflection(const Finger& f, float* x, float* y) {
+  const Stick s = StickOf(f);
+  if (s == Stick::Eight) {
+    *x = *y = 0;
+    if (f.sector >= 0) *x = std::cos(f.sector * 0.7853982f), *y = std::sin(f.sector * 0.7853982f);
+    return;
+  }
+  const Travel& t = kTravel[int(s)];
+  const float dx = (f.x - f.x0) * g_aspect / kUnit, dy = (f.y - f.y0) / kUnit, len = std::hypot(dx, dy);
+  float k = len <= t.from || len <= 0 ? 0.f : std::min(1.f, (len - t.from) / (t.full - t.from));
+  if (k > 0 && t.from > 0) k = 0.3f + 0.7f * k;   // (past the games' own dead zones at once)
+  *x = k > 0 ? dx / len * k : 0, *y = k > 0 ? dy / len * k : 0;
+}
+
 bool SDLCALL Watch(void*, SDL_Event* e) {
   if (e->type < SDL_EVENT_FINGER_DOWN || e->type > SDL_EVENT_FINGER_CANCELED) return true;
   std::lock_guard<std::mutex> lock(g_mutex);
@@ -90,15 +149,21 @@ bool SDLCALL Watch(void*, SDL_Event* e) {
     f.since = SDL_GetTicksNS();
     f.x0 = f.x = x, f.y0 = f.y = y;
     if (const Place* p = PlaceAt(x, y)) f.kind = p->trigger ? Kind::Trigger : Kind::Button, f.control = p->control;
-    else if (y > 1.6f * kUnit) f.kind = x < 0.5f ? Kind::Left : Kind::Right;
+    else if (x < 0.5f) f.kind = Kind::Left;
+    else if (g_layout.twin) f.kind = Kind::Right;
+    else Tap(f);
+    f.far_x = x, f.far_y = y;
     g_fingers.push_back(f);
   } else if (it != g_fingers.end()) {
-    if (e->type != SDL_EVENT_FINGER_MOTION) { it->up = true; return true; }
-    it->x = x, it->y = y;
-    if (it->kind == Kind::Left || it->kind == Kind::Right) {   // the stick follows a thumb gone past its edge: a turn back is felt at once
-      const float r = kStick * kUnit, dx = (x - it->x0) * g_aspect, dy = y - it->y0, len = std::sqrt(dx * dx + dy * dy);
-      if (len > r) it->x0 += dx * (1 - r / len) / g_aspect, it->y0 += dy * (1 - r / len);
+    const Uint64 now = SDL_GetTicksNS();
+    if (e->type != SDL_EVENT_FINGER_MOTION) {
+      it->up = true;
+      if (it->kind == Kind::Right && it->gone < 0.25f && now - it->since < kTapNs) Tap(*it), it->since = now;
+      return true;
     }
+    it->gone += std::hypot((x - it->x) * g_aspect, y - it->y) / kUnit;
+    it->x = x, it->y = y;
+    if (it->kind == Kind::Left || it->kind == Kind::Right) Follow(*it);
   }
   return true;
 }
@@ -115,10 +180,8 @@ void SDLCALL Update(void*) {
       if (f.kind == Kind::Button) buttons[f.control] = true;
       else if (f.kind == Kind::Trigger) triggers[f.control == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER] = true;
       else if (f.kind != Kind::None) {
-        const float r = kStick * kUnit;
         const int at = f.kind == Kind::Left ? 0 : 2;
-        sticks[at] = std::clamp((f.x - f.x0) * g_aspect / r, -1.f, 1.f);
-        sticks[at + 1] = std::clamp((f.y - f.y0) / r, -1.f, 1.f);
+        Deflection(f, &sticks[at], &sticks[at + 1]);
       }
     }
   }
@@ -171,6 +234,36 @@ const Wanted& Settings() {
     return v;
   }();
   return w;
+}
+
+// ---- what each game wants ----
+constexpr uint32_t kA = 1, kX = 4, kY = 8, kLT = 64, kRT = 128;
+// The programs without a Describe of their own: the sticks, and the buttons not worth their room (of those bound).
+const struct { const char* name; bool twin; Stick stick; uint32_t hide; } kPrograms[] = {
+    {"psychedelia", true, Stick::Smooth, kLT},   // (LT: "no preset banks")
+    {"colourspace", true, Stick::Smooth, 0},
+    {"vlm", true, Stick::Smooth, 0},
+    {"tripatron", true, Stick::Smooth, 0},
+    {"t3k", false, Stick::Smooth, kX | kY | kLT | kRT},   // (the Nuon's C buttons do nothing in play)
+};
+Layout Wants() {
+  Layout l;
+  if (controls::FnOf) {   // a function on several buttons: the handiest alone
+    static const int kOrder[] = {0, 1, 2, 3, 5, 4, 7, 6, 8};
+    std::vector<int> seen{0};
+    l.buttons = kA;
+    for (int b : kOrder) {
+      const int fn = controls::FnOf(b);
+      if (std::find(seen.begin(), seen.end(), fn) != seen.end()) continue;
+      seen.push_back(fn), l.buttons |= 1u << b;
+    }
+  }
+  static const std::string program = std::getenv("LM_PROGRAM") ? std::getenv("LM_PROGRAM") : "";
+  for (const auto& p : kPrograms)
+    if (program == p.name) l.twin = p.twin, l.stick = p.stick, l.buttons &= ~p.hide;
+  if (Describe) Describe(&l);
+  l.buttons |= 1u << l.tap;
+  return l;
 }
 
 void Circle(SDL_Renderer* r, float cx, float cy, float radius, SDL_FColor c, bool filled) {
@@ -231,11 +324,13 @@ void Draw(SDL_Renderer* r) {
   if (iw > 0 && ih > 0) {
     const float W = float(iw), H = float(ih), u = kUnit * H, k = w.strength / 0.5f;
     std::vector<Finger> fingers;
+    const Layout layout = Wants();
     {
       std::lock_guard<std::mutex> lock(g_mutex);
       g_aspect = W / H;
       for (size_t i = 0; i < std::size(kPlaces); ++i)
-        g_shown[i] = kPlaces[i].bind < 0 || !controls::FnOf || controls::FnOf(kPlaces[i].bind) != 0;
+        g_shown[i] = kPlaces[i].bind < 0 || (layout.buttons >> kPlaces[i].bind & 1) != 0;
+      g_layout = layout;
       fingers = g_fingers;
     }
     SDL_BlendMode old = SDL_BLENDMODE_NONE;
@@ -262,9 +357,11 @@ void Draw(SDL_Renderer* r) {
     }
     for (const Finger& f : fingers) {
       if (f.kind != Kind::Left && f.kind != Kind::Right) continue;
-      Circle(r, f.x0 * W, f.y0 * H, kStick * u, idle, true);
-      Circle(r, f.x0 * W, f.y0 * H, kStick * u, ring, false);
-      Circle(r, f.x * W, f.y * H, 0.5f * u, held, true);
+      float dx = 0, dy = 0;   // no ring to stay inside: a glow under the thumb, a dot past it the way it points
+      Deflection(f, &dx, &dy);
+      Circle(r, f.x * W, f.y * H, 0.75f * u, idle, true);
+      if (const float len = std::hypot(dx, dy); len > 0.05f)
+        Circle(r, f.x * W + dx / len * 1.35f * u, f.y * H + dy / len * 1.35f * u, (0.1f + 0.08f * len) * u, held, true);
     }
     SDL_SetRenderDrawBlendMode(r, old);
   }

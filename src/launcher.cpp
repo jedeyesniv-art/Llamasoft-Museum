@@ -1688,7 +1688,8 @@ int main(int argc, char** argv) {
   bool museum_on = false;   // (the museum is the program running: its own Back menu, not ours over it)
   uint64_t ignore_until = 0;
   bool tap_down = false, tap_dragged = false;   // touch / mouse: a press under way (see the event loop)
-  float tap_drag = 0, tap_moved = 0;
+  float tap_drag = 0, tap_moved = 0, tap_y = 0;
+  lview::SetTouch(settings::Num("touch_ui", kAndroid ? 1 : 0) != 0);
   lview::Hit tap_hit;
   const wchar_t* steam_wait = nullptr;
   uint64_t steam_wait_start = 0;
@@ -2890,6 +2891,12 @@ int main(int argc, char** argv) {
       if (credits_open && e.type != SDL_EVENT_QUIT) {   // the credits page: scroll, and B / Back / A / Start closes
         if (cancel || ok || b == SDL_GAMEPAD_BUTTON_BACK || b == SDL_GAMEPAD_BUTTON_START) credits_open = false;
         else if (e.type == SDL_EVENT_MOUSE_WHEEL) credits_scroll -= e.wheel.y * 60.f;
+        else if (lview::Touch() && e.type == SDL_EVENT_MOUSE_MOTION && (e.motion.state & SDL_BUTTON_LMASK)) {   // a finger
+          int wh = 1, oh = 1;
+          SDL_GetWindowSize(win, nullptr, &wh);
+          SDL_GetRenderOutputSize(ren, nullptr, &oh);
+          credits_scroll = std::clamp(credits_scroll - e.motion.yrel * oh / std::max(1, wh), 0.f, credits_max);
+        }
         else if (sc == SDL_SCANCODE_PAGEDOWN) credits_scroll += 400.f;
         else if (sc == SDL_SCANCODE_PAGEUP) credits_scroll -= 400.f;
         else if (sc == SDL_SCANCODE_HOME) credits_scroll = 0;
@@ -2942,12 +2949,24 @@ int main(int argc, char** argv) {
           for (; d < 0; ++d) { if (lay == lview::Layout::List) move(-1); else grid_up(); }
         };
         if (e.type == SDL_EVENT_MOUSE_MOTION && e.motion.which != SDL_TOUCH_MOUSEID) SDL_ShowCursor();
-        if (key || btn) SDL_HideCursor();
+        if (key || btn || sx || sy) SDL_HideCursor(), lview::SetByTouch(false);
+        auto window_h = [&] { int wh = 1; SDL_GetWindowSize(win, nullptr, &wh); return float(std::max(1, wh)); };
+        auto to_picture = [&](float v) { int oh = 1; SDL_GetRenderOutputSize(ren, nullptr, &oh); return v * oh / window_h(); };
         if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button == SDL_BUTTON_LEFT && mouse_ok) {
           tap_down = true;
           tap_dragged = false;
           tap_drag = tap_moved = 0;
           tap_hit = at(e.button.x, e.button.y);
+          tap_y = e.button.y;
+          if (lview::Touch()) {
+            const float k = to_picture(1.f);
+            lview::TouchDown(e.button.x * k, e.button.y * k);
+            tap_dragged = lview::Glided();   // (it stopped a page gliding: no tap)
+          }
+        } else if (e.type == SDL_EVENT_MOUSE_MOTION && tap_down && lview::Touch()) {   // the page under the finger
+          const float dy = to_picture(e.motion.y - tap_y), start = to_picture(24.f / 1080 * window_h());
+          if (!tap_dragged && std::fabs(dy) < start) {}   // (a tap's own wobble)
+          else if (mouse_ok) tap_dragged = true, tap_y = e.motion.y, lview::TouchPull(dy);
         } else if (e.type == SDL_EVENT_MOUSE_MOTION && tap_down) {
           int wh = 1, oh = 1;
           SDL_GetWindowSize(win, nullptr, &wh);
@@ -2960,11 +2979,12 @@ int main(int argc, char** argv) {
             for (; std::fabs(tap_drag) >= pitch; tap_drag -= tap_drag > 0 ? pitch : -pitch) rows(tap_drag > 0 ? -1 : 1);
         } else if (e.type == SDL_EVENT_MOUSE_BUTTON_UP && e.button.button == SDL_BUTTON_LEFT && tap_down) {
           tap_down = false;
+          lview::TouchUp();
           const lview::Hit hit = at(e.button.x, e.button.y);
           if (!tap_dragged && mouse_ok && hit.kind == tap_hit.kind && hit.index == tap_hit.index) {
             if (hit.kind == lview::HitKind::Game && hit.index >= 0 && hit.index < int(games.size())) {
               if (hit.index == sel) request_start(sel);
-              else move(hit.index - sel);
+              else lview::SetByTouch(lview::Touch()), move(hit.index - sel);
             } else if (hit.kind == lview::HitKind::Doc) {
               open_doc(hit.index);
             } else if (hit.kind == lview::HitKind::Shelf) {

@@ -73,6 +73,17 @@ bool CentreOf(HitKind kind, int index, float* x, float* y);   // (tests) the mid
 // A drag's step: the height of a row of the view shown, in pixels (a drag this far moves the selection a row).
 float RowPitch();
 
+// A touchscreen (setting touch_ui: on for Android): the games and the list's text are pulled by a finger and glide on,
+// the mosaic has the phone's shape (14 x 4), the version and the view are buttons, the list's cover leaves its text room.
+void SetTouch(bool on);
+bool Touch();
+void TouchDown(float x, float y);        // (picture pixels) a finger lands: what glides there stops
+bool Glided();                           // ... and it did glide (that touch is no tap)
+void TouchPull(float dy);                // it has moved this far down
+void TouchUp();                          // let go: what it pulled glides on
+// The selection was made by a finger: the page stays where it is (else: the selection's place, as ever).
+void SetByTouch(bool on);
+
 // Loads the art (missing files are drawn as placeholders); false only without a renderer.
 bool Init(SDL_Renderer* ren, const std::filesystem::path& art_dir);
 void Shutdown();

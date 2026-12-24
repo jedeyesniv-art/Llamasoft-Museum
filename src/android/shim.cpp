@@ -157,13 +157,17 @@ bool LM_PollEvent(SDL_Event* e) {
 }
 
 const bool* LM_GetKeyboardState(int* n) {
+  // (a game's own keyboard scan asks thousands of times a frame: nothing latched, nothing to do)
+  if (!g_esc_until && !g_enter_until) return SDL_GetKeyboardState(n);
   static bool keys[SDL_SCANCODE_COUNT];
   int have = 0;
   const bool* real = SDL_GetKeyboardState(&have);
   std::memcpy(keys, real, size_t(std::min<int>(have, SDL_SCANCODE_COUNT)));
   const Uint64 now = SDL_GetTicksNS();
   if (now < g_esc_until) keys[SDL_SCANCODE_ESCAPE] = true;
+  else g_esc_until = 0;
   if (now < g_enter_until) keys[SDL_SCANCODE_RETURN] = true;
+  else g_enter_until = 0;
   if (n) *n = SDL_SCANCODE_COUNT;
   return keys;
 }
