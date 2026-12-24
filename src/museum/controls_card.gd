@@ -14,7 +14,8 @@ const GAMES := [
 	["{A}", "Start a game", ""],
 	["{X}", "Change a game or an area", ""],
 	["{Y}", "About a game", ""],
-	["{L3}", "Close a game", "or leave a seat"],
+	["{LEAVE}", "Close a game", "or leave a seat"],
+	["{BACK}", "The game's own menu", ""],
 	["{R3}", "Change the camera angle", ""],
 ]
 const WALK := [
@@ -105,6 +106,7 @@ func _draw() -> void:
 	draw_string(Ui.weight(300), Vector2(left - 3.0 * u, top + 74.0 * u), "Controls", HORIZONTAL_ALIGNMENT_LEFT, -1, int(64 * u), white)
 	draw_rect(Rect2(left, top + 104.0 * u, 48.0 * u, 2.0 * u), accent)
 	var y0 := top + 222.0 * u
+	var words := maxf(122.0 * u, Ui.line(self, Vector2.ZERO, 34.0 * u, "{LEAVE}", white, null, 0.0, false) + 18.0 * u)
 	for col in 2:
 		var x := left if col == 0 else right
 		draw_string(Ui.weight(650), Vector2(x, y0 - 52.0 * u), "AT A GAME" if col == 0 else "ON THE WALK", HORIZONTAL_ALIGNMENT_LEFT, -1, int(14 * u), accent)
@@ -112,7 +114,7 @@ func _draw() -> void:
 		for row in (GAMES if col == 0 else WALK):
 			var size := 34.0 * u
 			Ui.line(self, Vector2(x, y), size, row[0], white, Ui.weight(500), 2.0 * u)
-			var tx := x + 122.0 * u
+			var tx := x + (words if col == 0 else 122.0 * u)
 			draw_string_outline(Ui.weight(500), Vector2(tx, y + size * 0.36), row[1], HORIZONTAL_ALIGNMENT_LEFT, -1, int(size), int(2.0 * u), Color(0, 0, 0, 0.4 * e))
 			draw_string(Ui.weight(500), Vector2(tx, y + size * 0.36), row[1], HORIZONTAL_ALIGNMENT_LEFT, -1, int(size), white)
 			if row[2] != "":

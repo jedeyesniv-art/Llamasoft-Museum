@@ -1328,11 +1328,15 @@ func _leave() -> void:
 	bx.sleep()
 
 
+func can_leave() -> bool:
+	return pano == Pano.UP and cur <= 0
+
+
 # L3, not playing: once asks, twice leaves.
 func left_click() -> void:
 	if pano != Pano.UP or cur > 0: return
 	var now := Time.get_ticks_msec() / 1000.0
-	if now < leave_until: _leave()
+	if now < leave_until or main.Ui.leave_by != main.Ui.L3: _leave()
 	else: leave_until = now + 3.0
 
 
@@ -1427,13 +1431,13 @@ func update(delta: float, p: Vector3, yaw: float, pitch: float, pad: Array, hz: 
 		Pano.UP:
 			up_for += delta
 			if cur > 0:
-				prompt = NAMES[cur - 1] + "\n{L3} Close"
+				prompt = NAMES[cur - 1] + "\n{LEAVE} Close"
 			elif tour > 0:
 				prompt = "Batalyx is starting..."
 			elif now < leave_until:
-				prompt = "The Batalyx Panopticon\n{L3} Leave"
+				prompt = "The Batalyx Panopticon\n{LEAVE} Leave"
 			else:
-				prompt = "The Batalyx Panopticon\n{A} " + NAMES[_looked(yaw, pitch) - 1] + "\n{L3}{L3} Leave"
+				prompt = "The Batalyx Panopticon\n{A} " + NAMES[_looked(yaw, pitch) - 1] + ("\n{L3}{L3} Leave" if main.Ui.leave_by == main.Ui.L3 else "\n{LEAVE} Leave")
 	if pano != Pano.DOWN:   # the walls and the ceiling with no picture yet THROB: the whole face one colour, swelling
 		# and fading together like a slow heartbeat (owner 2026-12-15: a throb, not a ripple; the floor stays dark)
 		var beat := pow(0.5 + 0.5 * sin(now * 2.6), 2.0)

@@ -1396,6 +1396,10 @@ func put_down() -> void:
 		main._begin_move(0.8)
 
 
+func can_leave() -> bool:
+	return at == At.SEATED
+
+
 # L3, seated with the pad not ours: up from the chair.
 func left_click() -> void:
 	if at != At.SEATED: return
@@ -1451,8 +1455,8 @@ func update(delta: float, p: Vector3, yaw: float, pitch: float, pad: Array, hz: 
 			var held := "\nIn your hand: %s" % DISKS[hand][0] if hand >= 0 else ""
 			match _looked(yaw, pitch):
 				1: prompt = ("{A} Put the disk back" if hand >= 0 else "{A} The disk box") + held
-				2: prompt = ("{A} Put %s in the drive" % DISKS[hand][0]) if hand >= 0 else "The Atari ST\n{L3} Leave\nNo disk in your hand"
-				_: prompt = "At the desk\n{L3} Leave" + held
+				2: prompt = ("{A} Put %s in the drive" % DISKS[hand][0]) if hand >= 0 else "The Atari ST\n{LEAVE} Leave\nNo disk in your hand"
+				_: prompt = "At the desk\n{LEAVE} Leave" + held
 		At.BROWSE:
 			if flip != 0: sel = clampi(sel + flip, 0, DISKS.size() - 1)
 			prompt = "%s\n{DPAD} Flip\n{A:Space} Take it\n{B} Put the box back" % DISKS[sel][0]
@@ -1481,7 +1485,7 @@ func update(delta: float, p: Vector3, yaw: float, pitch: float, pad: Array, hz: 
 				st.wake()
 			if not st.asleep and st.taken > 4: at = At.PLAY
 		At.PLAY:
-			prompt = DISKS[hand][0] + "\n{BACK} Its menu\n{L3} Close"
+			prompt = DISKS[hand][0] + "\n{BACK} Its menu\n{LEAVE} Close"
 		At.EJECT:
 			if t > 0.8: at = At.SEATED
 	_place_disks(delta)

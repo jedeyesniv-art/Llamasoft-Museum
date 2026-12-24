@@ -6,6 +6,7 @@
 #   a line with no button first          the title: what is here, or what is happening ("Tempest 2000 is starting...")
 #   "{A} Play it", "{L3}{L3} End it"     a row: its buttons (ui.gd line: glyphs, or keys while the keyboard was used
 #                                        last; "{A:Space}" names the key), then what they do
+#   "{LEAVE} Close"                       a row: the way out of a game the visitor chose (hold Back, L3, L3 twice)
 #   a plain line after a row             a note under the rows, quieter
 # A notice (main._say: "From above", "A fresh lawn") is the title for a moment, the rows staying. A new set of rows
 # fades in; the same rows with new words (a count, a name) change in place.
@@ -48,6 +49,7 @@ func _input(e: InputEvent) -> void:
 
 # What is to be shown: the text, the notice its title for now.
 func _wanted() -> String:
+	if Ui.leave_k > 0.0 and not text.contains("{LEAVE}"): return text + ("\n" if text != "" else "") + "{LEAVE} Close"   # (Back held where the prompt has gone)
 	if notice == "" or Time.get_ticks_msec() / 1000.0 >= notice_until: return text
 	var keep := []
 	var rows := false

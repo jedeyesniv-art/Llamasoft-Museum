@@ -571,7 +571,7 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 	prompt = ""
 	desk.prompt = ""
 	about = "" if vlm_played or not near_walls or (vlm.absent and vlm2.absent) else ("vlm" if shown == 0 else "vlm2")
-	if vlm_played: prompt = "VLM2: Effect %d\n{DPAD} Effect, by 1 or 10\n{BACK} Its menu\n{L3} Close\nBeat detection: %s" % [vlm_effect, ["off", "RAQ 1", "RAQ 2"][clampi(vlm_beat, 0, 2)]]
+	if vlm_played: prompt = "VLM2: Effect %d\n{DPAD} Effect, by 1 or 10\n{BACK} Its menu\n{LEAVE} Close\nBeat detection: %s" % [vlm_effect, ["off", "RAQ 1", "RAQ 2"][clampi(vlm_beat, 0, 2)]]
 	elif near_walls and vlm.absent and vlm2.absent: prompt = "The tunnel's walls: out of order\n{X} The music"
 	elif near_walls and shown == 0: prompt = "The VLM on the walls\n{X} The lightsynths and the music"
 	elif near_walls: prompt = "VLM2 on the walls: Effect %d\n{X} The lightsynths and the music" % vlm_effect

@@ -351,6 +351,12 @@ def make_checks(versions):
                                          '--userdata=' + walk],
                    [(str(i), os.path.join(walk, 'walk', f'{i:02d}.png')) for i in range(walk_places())],
                    min_lit=0.004, exact=False, window=True, judge=walk_judge, golden=False))   # (the Tower is dark: 1.8 % lit)
+    # ... the ways out of a game (leave_check.gd), with a pretend pad
+    c.append(Check('museum/leave', None, [os.path.join(ROOT, 'third_party', 'godot', 'Godot_v4.8-stable_win64_console.exe'),
+                                          '--path', os.path.join(ROOT, 'src', 'museum'), '--',
+                                          '--x=nointro,prompts,leavecheck,win1280x800,aside', '--quit-after=999999',
+                                          '--userdata=' + os.path.join(OUT, 'ud', 'museum_leave')],
+                   [], window=True, expect=('leavecheck: 0 wrong',)))
     # ... and in a headset, as far as that goes without one: the hall and the menus in two views
     vr = os.path.join(OUT, 'ud', 'museum_vr')
     names = ['wall', 'turned', 'lawn_side', 'playing', 'after', 'menu', 'guide', 'about', 'mowing']

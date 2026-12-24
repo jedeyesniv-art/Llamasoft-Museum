@@ -156,7 +156,9 @@ games and files the Collection has - it would have zero games without it. A rele
   look.gd (real surfaces from Museum\materials, trims, shadowed lamps, models, GI settings) and ui.gd (Inter, the
   accent, pad glyphs) - no new copies of _mat / plain Labels. A BUTTON PROMPT is a room's `prompt` in prompt_stack.gd's
   lines ("Title\n{A} Play it\n{L3} Close": glyphs stacked bottom left, keys for the keyboard) - never a sentence;
-  {L3} is "Close" out of a game, "Leave" out of a place (a chair). A spot that offers a game sets the room's `about`
+  {LEAVE} is the way out - "Close" a game, "Leave" a place (a chair) -, drawn as the visitor chose it (Options >
+  Controls: hold Back, the default / L3 / L3 twice; main.gd _leave_step: a room gets left_click(), never reads L3; the
+  game hears Back only on a tap). Test: --x=prompts,leavecheck. A spot that offers a game sets the room's `about`
   (its tile): {Y} there shows the launcher's text (about.gd). Any article or text hung up goes to main.reader.add()
   (reader.gd: A reads it close - a free eye in a cone, LT / RT height, L3 back; room2.gd _press: the magazines).
   THE GUIDE BOOK (guide_book.gd, Start): a new game in the museum needs a row in its GAMES (+ playing_now / place); a

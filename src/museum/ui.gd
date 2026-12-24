@@ -59,7 +59,13 @@ static func playstation(d: int) -> bool:
 	return n.contains("ps3") or n.contains("ps4") or n.contains("ps5") or n.contains("dualsense") or n.contains("dualshock") or n.contains("sony") or n.contains("playstation")
 
 
-const PILL := {"lb": ["LB", "L1"], "rb": ["RB", "R1"], "lt": ["LT", "L2"], "rt": ["RT", "R2"], "l3": ["L3", "L3"],
+# LEAVING A GAME (owner 2026-12-24, after Jeff Minter lost runs to a stick pressed by accident): how, the menu's choice
+# (Options > Controls; main.gd _leave_step). A prompt says {LEAVE}: drawn as the way chosen.
+enum { HOLD_BACK, L3, L3_TWICE }
+static var leave_by := HOLD_BACK
+static var leave_k := 0.0            # Back held: how far (0..1), filling its glyph
+
+const PILL := {"hold_back": ["HOLD BACK", "HOLD SHARE"], "lb": ["LB", "L1"], "rb": ["RB", "R1"], "lt": ["LT", "L2"], "rt": ["RT", "R2"], "l3": ["L3", "L3"],
 	"r3": ["R3", "R3"], "start": ["START", "OPTIONS"], "back": ["BACK", "SHARE"], "dpad": ["D-PAD", "D-PAD"],
 	"stick": ["STICK", "STICK"], "rstick": ["R STICK", "R STICK"]}
 
@@ -91,6 +97,10 @@ static func glyph(c: CanvasItem, at: Vector2, size: float, button: String, ps :=
 		sb.set_corner_radius_all(int(r))
 		sb.anti_aliasing = true
 		c.draw_style_box(sb, Rect2(at.x, at.y - r, w, r * 2.0))
+		if button == "hold_back" and leave_k > 0.0:
+			var full := sb.duplicate() as StyleBoxFlat
+			full.bg_color = Color(ACCENT, colour.a)
+			c.draw_style_box(full, Rect2(at.x, at.y - r, maxf(r * 2.0, w * leave_k), r * 2.0))
 		_cut(c, Vector2(at.x + w / 2.0, at.y), at.y, fs, name, ink)
 		return w
 	c.draw_circle(mid, r, colour, true, -1.0, true)
@@ -166,6 +176,11 @@ static func parse(s: String) -> Array:
 		if t.contains(":"):
 			key = s.substr(o + 1, e - o - 1).get_slice(":", 1)
 			t = t.get_slice(":", 0)
+		if t == "leave":   # (its key E, once)
+			out.append([true, "hold_back" if leave_by == HOLD_BACK else "l3", "E"])
+			if leave_by == L3_TWICE: out.append([true, "l3", "E", true])
+			i = e + 1
+			continue
 		if key == "": key = KEYS.get(t, "")
 		out.append([true, t, key])
 		i = e + 1
@@ -186,6 +201,7 @@ static func line(c: CanvasItem, at: Vector2, size: float, s: String, colour := T
 		var p: Array = parts[i]
 		if p[0]:
 			var keyed: bool = keyboard and p[2] != ""
+			if keyed and p.size() > 3: continue
 			if keyed and p[2] == last_key and p[1] != last_button: continue   # ({B}{L3}: both E - one key)
 			if not draw: x += (keycap_width(size, p[2]) if keyed else glyph_width(size, p[1], ps)) + size * 0.22
 			else:

@@ -834,6 +834,15 @@ func _send_mouse(c: Cab) -> void:
 	mouse_new = false
 
 
+# Inside Polybius: L3 is its pause and its pull, whatever leaves a game.
+func haunted() -> bool:
+	return played != null and played.haunt != null and played.haunt.state != played.haunt.CAB
+
+
+func pulling() -> bool:   # (its pause: Back held on goes on pulling)
+	return haunted() and played.haunt.state == played.haunt.PAUSE
+
+
 func step_back() -> void:
 	if played != null and played.haunt != null and played.haunt.step_back(): return   # (inside Polybius: its pause, its pull)
 	played = null
@@ -851,7 +860,7 @@ func prompt(p: Vector3) -> String:
 	if played != null:
 		var on: bool = played.exhibit.taken > 0
 		if full and on and Time.get_ticks_msec() / 1000.0 > full_at + PROMPT_FULL: return ""
-		return played.title + ("" if on else ": starting...") + (("\n{R3} " + ("The cabinet" if full else "Full screen")) if takes_mouse() else "") + "\n{L3} Close"
+		return played.title + ("" if on else ": starting...") + (("\n{R3} " + ("The cabinet" if full else "Full screen")) if takes_mouse() else "") + "\n{LEAVE} Close"
 	var c := _at(p, REACH)
 	if c == null: return ""
 	if c.closed != null: return c.title + ": out of order"   # (its sign, looked at, says what to do)

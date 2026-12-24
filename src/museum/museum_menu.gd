@@ -81,6 +81,8 @@ var text_pct := 100
 var stats_on := false
 var prompts_on := true
 var controls_seen := false          # the controls card was shown and dismissed (controls_card.gd: once, on a fresh save)
+const LEAVE_NAMES := ["Hold Back", "L3", "L3 twice"]
+var leave_by := 0                   # how a game is left (ui.gd leave_by, main.gd _leave_step)
 var play_wait := true               # (a played game's picture in the same frame: Exhibit.play_wait)
 # THE ZONE'S LIGHT MACHINE (owner 2026-12-21: the Tempest Zone ~20 fps on the Steam Deck - which part costs it?): off,
 # room4.gd never starts vlm.exe and the dome stands still. A way to measure it on the Deck in one walk (the
@@ -187,6 +189,7 @@ func _load() -> void:
 	stats_on = cfg.get_value("view", "stats", stats_on)
 	prompts_on = cfg.get_value("view", "prompts", prompts_on)
 	controls_seen = cfg.get_value("view", "controls_seen", false)
+	leave_by = clampi(cfg.get_value("controls", "leave_by", leave_by), 0, LEAVE_NAMES.size() - 1)
 	play_wait = cfg.get_value("controls", "play_wait", play_wait)
 	zone_vlm = cfg.get_value("graphics", "zone_vlm", zone_vlm)
 	lighter = cfg.get_value("graphics", "lighter", on_deck(main.tries))
@@ -220,6 +223,7 @@ func _save() -> void:
 	cfg.set_value("view", "stats", stats_on)
 	cfg.set_value("view", "prompts", prompts_on)
 	cfg.set_value("view", "controls_seen", controls_seen)
+	cfg.set_value("controls", "leave_by", leave_by)
 	cfg.set_value("controls", "play_wait", play_wait)
 	cfg.set_value("graphics", "zone_vlm", zone_vlm)
 	cfg.set_value("graphics", "lighter", lighter)
@@ -256,6 +260,7 @@ func apply() -> void:
 	AudioServer.set_bus_mute(0, master == 0)
 	Exhibit.master = master / 100.0
 	Exhibit.play_wait = play_wait
+	Ui.leave_by = leave_by
 	queue_redraw()
 
 
@@ -358,6 +363,7 @@ func _items() -> Array:
 				["look_mouse", "Mouse look speed", "%d%%" % look_mouse, "How fast the mouse turns you."],
 				["fov", "Field of view", "%d degrees" % fov, "How much you see as you walk, top to bottom: 72 is the museum's own. Games and seats keep their own view."]]
 			return look + [
+				["leave_by", "Leave a game", LEAVE_NAMES[leave_by], "Hold Back: a tap still opens the game's own menu. L3: a click of the left stick, easy to do by accident. L3 twice: two quick clicks."],
 				["invert_pad", "Pad look up / down", "Inverted" if invert_pad else "Normal", "Which way the right stick looks."],
 				["invert_mouse", "Mouse look up / down", "Inverted" if invert_mouse else "Normal", "Which way the mouse looks."],
 				["show_controls", "Museum controls", "", "What the museum's own buttons do, on one page."],
@@ -472,6 +478,7 @@ func _change(id: String, by: int) -> void:
 		"master": master = clampi(master + by * 5, 0, 100)
 		"text": text_pct = clampi(text_pct + by * 25, 75, 200)
 		"prompts": prompts_on = not prompts_on
+		"leave_by": leave_by = posmod(leave_by + by, LEAVE_NAMES.size())
 		"play_wait": play_wait = not play_wait
 		"zone_vlm": zone_vlm = not zone_vlm
 		"lighter": lighter = not lighter

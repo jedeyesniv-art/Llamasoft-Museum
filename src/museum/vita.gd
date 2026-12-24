@@ -243,7 +243,7 @@ func update(delta: float, pad: Array, hz: float) -> void:
 	about = "txk" if not held and _aimed(main.player_pos) else ""
 	if held:
 		var what := "TxK on the PlayStation Vita" if showing else "TxK is starting..."
-		prompt = what + "\n{R3} %s\n{L3} In your pocket" % VIEWS[(view + 1) % VIEWS.size()]
+		prompt = what + "\n{R3} %s\n{LEAVE} In your pocket" % VIEWS[(view + 1) % VIEWS.size()]
 		if view == 2 and showing and Time.get_ticks_msec() / 1000.0 > view_at + PROMPT_FULL: prompt = ""
 	elif _aimed(main.player_pos) and exhibit.absent:
 		prompt = "TxK on the PlayStation Vita: out of order\n{A} Open the Game Files folder\nAdd your copy there"

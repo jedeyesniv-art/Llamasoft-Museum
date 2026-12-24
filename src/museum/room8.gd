@@ -877,8 +877,27 @@ func step_back() -> void:
 	_l3()
 
 
-func left_click() -> void:
-	if inside: _l3()
+func can_leave() -> bool:
+	return inside and running() and walking()
+
+
+# The pad's (main.gd): L3 clicked, the way out taken (ui.gd leave_by). Back held ends the program; L3 only pauses then.
+func pad_back(click: bool, leave: bool) -> void:
+	if not inside: return
+	if focus:
+		if click or leave: _unfocus()
+	elif arcade.busy():
+		if leave or (click and arcade.haunted()): arcade.step_back()
+	elif main.Ui.leave_by != main.Ui.HOLD_BACK:
+		if click: _l3()
+	elif leave: put_down()
+	elif click and running():
+		if walking(): _resume()
+		else: _pause()
+
+
+func _close_row() -> String:
+	return "{LEAVE} Close" if main.Ui.leave_by == main.Ui.HOLD_BACK else "{L3}{L3} Close"
 
 
 # Where the view is: before the panel's glass when it is focused; else the visitor's own eyes (a game's head).
@@ -1456,9 +1475,9 @@ func _prompt() -> void:
 	var starting: bool = (id == "gridrunner" and gridrunner.exhibit.taken <= 0) or (id == "rescue" and rescue.taken <= 0) or (round.has(id) and round[id].exhibit.taken <= 0)
 	if synth >= 0: starting = screen_lit <= 0.0
 	if walking():
-		prompt = main._nice_title(name) + (": paused" if looking() else "") + "\n{A} Play on\n{L3}{L3} Close\nThe panel: behind the play spot"
+		prompt = main._nice_title(name) + (": paused" if looking() else "") + "\n{A} Play on\n" + _close_row() + "\nThe panel: behind the play spot"
 	else:
-		prompt = main._nice_title(name) + (": starting..." if starting else "") + ("\n{X} Its effects and the music" if desk.synth_can(main.player_pos) else "") + "\n{L3} %s\n{L3}{L3} Close" % ("Pause" if _vr() != null else "Walk about")
+		prompt = main._nice_title(name) + (": starting..." if starting else "") + ("\n{X} Its effects and the music" if desk.synth_can(main.player_pos) else "") + "\n{L3} %s\n" % ("Pause" if _vr() != null else "Walk about") + _close_row()
 
 
 # THE LIGHTSYNTH ON THE GREAT SCREEN: the one picked awake, the others asleep; its picture on the screen (the screen

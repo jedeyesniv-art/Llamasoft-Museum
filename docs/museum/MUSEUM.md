@@ -2980,6 +2980,17 @@ Explorer pop up over the museum")
 
 ## 16. THE OVERHAUL: THE LOOK, THE KIT, THE MENU (look.gd, ui.gd, museum_menu.gd; branch museum-overhaul)
 
+### LEAVING A GAME (2026-12-24)
+Jeff Minter lost runs (Llamatron, T3K, Space Horse) to the left stick clicking in under a vigorous push. The owner:
+hold Back is the default; L3 and L3 twice are options (Options > Controls > Leave a game). main.gd _leave_step decides
+it once a frame for every game, seat and handheld; a room is told (put_down / left_click), it never reads L3.
+- Back held 1 s leaves (0.6 was too quick: owner) (its glyph fills); the game hears Back only when it is let go sooner, as a 0.12 s press.
+- In a seat a tap of Back is the museum's menu, a hold gets up. Walking, the menu comes at once.
+- The holodeck: L3 still pauses / walks about; Back held closes. Polybius: L3 or Back, its own joke kept.
+- An article closes with B (L3 and the hold too). The keyboard's E is as it was.
+- Tests: --x=prompts,leavecheck (leave_check.gd: in the smoke run as museum/leave); leavecheck,leavehold / leavecard:
+  pictures of the prompt and the card.
+
 ### Now
 THE MUSEUM IN VR (2026-12-23; first a trial of the hall, then every room - owner: "let's add this for the full museum and
 we'll bugfix from our users"): vr.gd (its head says how it works), started by the launcher (kMuseumVr) or museum_vr.bat:

@@ -465,7 +465,7 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, lead: bool, in_part
 	# the prompt
 	prompt = ""
 	about = kind if near and not playing and load_t < 0.0 else ""
-	if playing: prompt = title + ("\n{BACK} Its menu" if kind == "t3k" else "") + "\n{R3} %s\n{L3} Close" % (room4.VIEWS[(view + 1) % room4.VIEWS.size()] as String)
+	if playing: prompt = title + ("\n{BACK} Its menu" if kind == "t3k" else "") + "\n{R3} %s\n{LEAVE} Close" % (room4.VIEWS[(view + 1) % room4.VIEWS.size()] as String)
 	elif load_t >= 0.0: prompt = title
 	elif near:
 		if not ok: prompt = "" if closed != null else "%s: out of order" % title   # (closed: its sign says)

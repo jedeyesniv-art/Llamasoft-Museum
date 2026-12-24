@@ -215,8 +215,8 @@ func _prompt() -> void:
 	about = ipad.GAMES[ipad.sel][0] if held and not ipad.playing() else ""
 	if held:
 		var next: String = VIEWS[(view + 1) % VIEWS.size()]
-		if ipad.playing(): prompt = "The iPad: %s\n{X} Home\n{R3} %s\n{L3} In your pocket" % [ipad.title(), next]
-		else: prompt = "The iPad\n{STICK} Pick a game\n{A} Start\n{R3} %s\n{B}{L3} In your pocket" % next
+		if ipad.playing(): prompt = "The iPad: %s\n{X} Home\n{R3} %s\n{LEAVE} In your pocket" % [ipad.title(), next]
+		else: prompt = "The iPad\n{STICK} Pick a game\n{A} Start\n{R3} %s\n{B}{LEAVE} In your pocket" % next
 	elif _aimed(main.player_pos):
 		prompt = "The iPad\n{A} Pick it up" + ("\n%s is on" % ipad.title() if ipad.playing() else "")
 

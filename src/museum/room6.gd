@@ -1194,10 +1194,14 @@ func sit() -> void:
 	main._begin_move(0.9)
 
 
+func can_leave() -> bool:
+	return not busy() and (sitting or (game >= 0 and left_at >= 0.0 and _in_room(main.player_pos)))
+
+
 # L3 walking: a game just left (put_down) - again within DOUBLE_TAP: closed at once; sitting (the pad not a game's):
 # up, back where one stood.
 func left_click() -> void:
-	if game >= 0 and left_at >= 0.0 and Time.get_ticks_msec() / 1000.0 - l3_at < DOUBLE_TAP:
+	if game >= 0 and left_at >= 0.0 and (Time.get_ticks_msec() / 1000.0 - l3_at < DOUBLE_TAP or (not sitting and not busy() and _in_room(main.player_pos))):
 		main._say("%s closed" % _title(game), 2.0)
 		_stop()
 		return
@@ -1558,19 +1562,19 @@ func _prompt(p: Vector3) -> void:
 	prompt = ""
 	about = ""
 	if neon_pad:
-		prompt = "Neon's own controls\n{L3} Close"
+		prompt = "Neon's own controls\n{LEAVE} Close"
 	elif played:
-		prompt = "%s (%s)\n{R3} Another view\n{L3} Close" % [_title(game), view_name()]
+		prompt = "%s (%s)\n{R3} Another view\n{LEAVE} Close" % [_title(game), view_name()]
 	elif menu:
 		if not play_wait: about = ["sg", "grrev"][pick]
-		prompt = ("%s is starting...\n{L3} Close" % _title(game)) if play_wait else "The screen\n{DPAD} Pick a game\n{A} Play it\n{B}{L3} Close"
+		prompt = ("%s is starting...\n{LEAVE} Close" % _title(game)) if play_wait else "The screen\n{DPAD} Pick a game\n{A} Play it\n{B}{LEAVE} Close"
 	elif sitting:
-		prompt = "In the armchair\n{A} The screen\n{L3} Leave"
+		prompt = "In the armchair\n{A} The screen\n{LEAVE} Leave"
 	elif _by_sofa(p):
 		prompt = "The armchair\n{A} Sit down"
 	elif _in_room(p) and visible:
 		if closed != null: prompt = ""   # (the sign's)
-		elif game >= 0 and left_at >= 0.0: prompt = "%s is still running\n{A} Back to it\n{L3} Close now\nCloses in %d s" % [_title(game), int(ceil(LEAVE_KEEP - (t - left_at)))]
+		elif game >= 0 and left_at >= 0.0: prompt = "%s is still running\n{A} Back to it\n{LEAVE} Close now\nCloses in %d s" % [_title(game), int(ceil(LEAVE_KEEP - (t - left_at)))]
 		else: prompt = "Space Giraffe, Gridrunner Revolution\n{A} Choose a game"
 	elif neon_can(p):
 		if main.inventory.items.is_empty() and not main.vita._aimed(p): about = "neon"   # (the whole void is its spot: {Y} there is the handhelds' once one is carried)

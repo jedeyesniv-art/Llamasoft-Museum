@@ -940,7 +940,7 @@ func _prompt(p: Vector3) -> void:
 		if visible and _at_goat(p, main.yaw): prompt = "Goat Up VR: out of order"
 		return
 	if goat_played:
-		prompt = "Goat Up VR\n{L3} Close"
+		prompt = "Goat Up VR\n{LEAVE} Close"
 		return
 	if visible and _at_goat(p, main.yaw):
 		if goat.note != "": prompt = "Goat Up VR: " + goat.note

@@ -1194,7 +1194,7 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, active := true, in_
 	prompt = ""
 	about = "" if not near_tv or playing else ("t2k" if aimed < 0 else ["defender_2000", "t2500"][aimed])
 	if playing and game < 0 and tv_film != null and not _t2k_live(): prompt = "Tempest 2000 is starting..."
-	elif playing: prompt = ("Tempest 2000" if game < 0 else CARTS[game][1]) + "\n{BACK} Its menu\n{R3} %s\n{L3} Close" % VIEWS[(view + 1) % VIEWS.size()]
+	elif playing: prompt = ("Tempest 2000" if game < 0 else CARTS[game][1]) + "\n{BACK} Its menu\n{R3} %s\n{LEAVE} Close" % VIEWS[(view + 1) % VIEWS.size()]
 	elif near_tv and aimed >= 0: prompt = ""   # (its tag over the cartridge says it: zone_tags.gd)
 	elif near_tv and t2k.absent: prompt = "Tempest 2000 on the Jaguar: out of order\n{A} Open the Game Files folder\nMore cartridges on the table"
 	elif near_tv: prompt = "Tempest 2000 on the Jaguar\n{A} Play it\nMore cartridges on the table"

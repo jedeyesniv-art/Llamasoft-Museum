@@ -419,6 +419,7 @@ func _ready() -> void:
 		if (x as String).begins_with("perfaudit"): add_child(load("res://perf_audit.gd").new(self, x))
 	if tries.has("trailer"): add_child(load("res://trailer.gd").new(self))   # (the trailer's camera - trailer.gd)
 	if tries.has("cornerstress"): add_child(load("res://corner_stress.gd").new(self))   # (tests: corner_stress.gd)
+	if tries.has("leavecheck"): add_child(load("res://leave_check.gd").new(self))   # (tests: leave_check.gd)
 	if tries.has("smokewalk"): add_child(load("res://smoke_walk.gd").new(self))   # (tests: every place a moment - smoke_walk.gd)
 	for x in tries:   # (tests: --x=win1280x800 - a window that size, whatever the screen: the Steam Deck's view)
 		if (x as String).begins_with("win") and (x as String).substr(3).split("x").size() == 2:
@@ -2143,7 +2144,7 @@ func _lawn_pad(d: int) -> Array:
 		return [buttons, axes]
 	var move := Vector2.ZERO
 	if d >= 0:
-		for b in [JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_X, JOY_BUTTON_Y, JOY_BUTTON_BACK, JOY_BUTTON_START,
+		for b in [JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_X, JOY_BUTTON_Y, JOY_BUTTON_START,
 				JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
 			if Input.is_joy_button_pressed(d, b): buttons |= 1 << b
 		move = Vector2(Input.get_joy_axis(d, JOY_AXIS_LEFT_X), Input.get_joy_axis(d, JOY_AXIS_LEFT_Y))
@@ -2157,7 +2158,7 @@ func _lawn_pad(d: int) -> Array:
 	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT): move.x -= 1
 	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT): move.x += 1
 	if Input.is_key_pressed(KEY_SPACE): buttons |= 1 << JOY_BUTTON_A
-	if Input.is_key_pressed(KEY_BACKSPACE): buttons |= 1 << JOY_BUTTON_BACK
+	if Input.is_key_pressed(KEY_BACKSPACE) or _back_for_game(d): buttons |= 1 << JOY_BUTTON_BACK
 	if auto_lawn:   # (tests: round and round)
 		var k := (frame_count / 150) % 4
 		move = [Vector2(1, 0), Vector2(0, -1), Vector2(-1, 0), Vector2(0, 1)][k]
@@ -2245,6 +2246,7 @@ func _wall_pad(d: int) -> Array:
 	if d >= 0:
 		for b in 15:
 			if b == JOY_BUTTON_LEFT_STICK: continue   # (ours: the seats, the pad down)
+			if b == JOY_BUTTON_BACK: continue         # (_back_for_game)
 			if b == JOY_BUTTON_RIGHT_STICK and not (room6 != null and room6.neon_pad): continue   # (ours: the views - Neon's in its own controls)
 			if Input.is_joy_button_pressed(d, b): buttons |= 1 << b
 		for a in 6:
@@ -2257,7 +2259,7 @@ func _wall_pad(d: int) -> Array:
 	if Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_Z): buttons |= 1 << JOY_BUTTON_A
 	if Input.is_key_pressed(KEY_X): buttons |= 1 << JOY_BUTTON_B
 	if Input.is_key_pressed(KEY_ENTER): buttons |= 1 << JOY_BUTTON_START
-	if Input.is_key_pressed(KEY_BACKSPACE): buttons |= 1 << JOY_BUTTON_BACK
+	if Input.is_key_pressed(KEY_BACKSPACE) or _back_for_game(d): buttons |= 1 << JOY_BUTTON_BACK
 	if auto_play and not tries.has("back"):   # (tests: fire now and then, a little to the right)
 		if (frame_count / 20) % 2 == 0: buttons |= 1 << JOY_BUTTON_A
 		axes[0] = 14000 if (frame_count / 90) % 2 == 0 else -14000
@@ -3619,6 +3621,70 @@ static func _with_row(text: String, row: String) -> String:
 	return "\n".join(lines)
 
 
+# LEAVING A GAME (owner 2026-12-24; Jeff Minter: a vigorous left stick clicks, "and then BAM I'm out of the game"): one
+# way for every game and seat, the visitor's choice (museum_menu.gd leave_by) -
+#   HOLD BACK (the default): held LEAVE_HOLD s. The game hears Back only when it is let go sooner (its own menu, a tap);
+#   L3: one click, as it was;   L3 TWICE: two within LEAVE_TWICE s.
+# E on the keyboard always. The holodeck's and Polybius's L3 pause stays L3 (room8.gd pad_back). Tests: leave_check.gd.
+const LEAVE_HOLD := 1.0
+const LEAVE_TWICE := 0.45
+const BACK_TAP := 0.12               # a tap, as the game gets it
+var leaving := false                 # this frame: leave
+var leave_more := false              # Back still held after that: again, LEAVE_AGAIN s apart (Polybius's pull)
+const LEAVE_AGAIN := 0.2
+var l3_click := false                # this frame: L3 went down
+var back_tapped := false             # this frame: Back was let go before LEAVE_HOLD
+var _back_t := -1.0                  # Back down for this long (-1: up)
+var _back_spent := false             # ... and it has had its answer
+var _back_pulse := 0.0
+var _l3_was := -9.0
+var sim_pad := {}                    # (leave_check.gd: the buttons down)
+
+func _joy(d: int, b: JoyButton) -> bool:
+	return sim_pad.get(b, false) or (d >= 0 and Input.is_joy_button_pressed(d, b))
+
+
+# Walking about, not a game's: is there something here to leave (a seat, the Panopticon, a game left running)?
+func _walk_leaves() -> bool:
+	return Ui.leave_by == Ui.HOLD_BACK and (room2.can_leave() or room3.can_leave() or room6.can_leave() or room8.can_leave())
+
+
+func _leave_step(d: int, delta: float) -> void:
+	leaving = false
+	leave_more = false
+	back_tapped = false
+	_back_pulse = maxf(0.0, _back_pulse - delta)
+	l3_click = _pressed("down", _joy(d, JOY_BUTTON_LEFT_STICK))
+	var now := Time.get_ticks_msec() / 1000.0
+	var step := minf(delta, 0.1)   # (a long frame is not a long press)
+	if not _joy(d, JOY_BUTTON_BACK):
+		back_tapped = _back_t >= 0.0 and not _back_spent
+		if back_tapped: _back_pulse = BACK_TAP
+		_back_t = -1.0
+	elif _back_t < 0.0:
+		_back_t = 0.0
+		_back_spent = Ui.leave_by != Ui.HOLD_BACK or menu.is_open or guide.is_open or about.is_open or controls_card.is_open or not (_pad_ours() or _walk_leaves())
+	else:
+		var was := _back_t
+		_back_t += step
+		if not _back_spent and _back_t >= LEAVE_HOLD:
+			leaving = true
+			_back_spent = true
+		elif _back_spent and Ui.leave_by == Ui.HOLD_BACK and _back_t > LEAVE_HOLD:
+			leave_more = floorf((_back_t - LEAVE_HOLD) / LEAVE_AGAIN) > floorf((was - LEAVE_HOLD) / LEAVE_AGAIN)
+	Ui.leave_k = clampf(_back_t / LEAVE_HOLD, 0.0, 1.0) if not _back_spent and _back_t > 0.12 else 0.0
+	if not l3_click: return
+	if Ui.leave_by == Ui.L3: leaving = true
+	elif Ui.leave_by == Ui.L3_TWICE:
+		leaving = now - _l3_was < LEAVE_TWICE
+		_l3_was = -9.0 if leaving else now
+
+
+# Back as the game gets it: held back while it may yet be the way out.
+func _back_for_game(d: int) -> bool:
+	return _back_pulse > 0.0 if Ui.leave_by == Ui.HOLD_BACK else _joy(d, JOY_BUTTON_BACK)
+
+
 func _walk(delta: float) -> void:
 	_cards_auto()
 	if hands_off and not tries.has("prompts"):   # (tests: --x=prompts - the walk's prompts made, no pad)
@@ -3649,7 +3715,9 @@ func _walk(delta: float) -> void:
 	var about_was := about_here   # (where the visitor stood a frame ago: Y there is the text's, not the handhelds')
 	about_here = ""
 	inventory.put_by = false
-	if _pressed("menu", (d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_BACK))) and not _pad_ours() and play == Play.NONE:
+	var back_now := _pressed("menu", _joy(d, JOY_BUTTON_BACK))
+	if _walk_leaves(): back_now = back_tapped   # (something to leave here: a tap of Back alone is the menu)
+	if back_now and not _pad_ours() and play == Play.NONE:
 		menu.open()
 		return
 	if _pressed("guide", (d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_START)) or Input.is_key_pressed(KEY_G)) and not _pad_ours() and play == Play.NONE and asked_screen == null:
@@ -3664,11 +3732,11 @@ func _walk(delta: float) -> void:
 	if click and not (room8 != null and room8.arcade.takes_mouse()): use = true   # (but the game's in Akka Arrh, I, Robot)
 	# the sticks' clicks are the museum's while a game is played (owner 2026-12-15): right = the view, left = the pad down
 	var right_click := _pressed("seat", d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_RIGHT_STICK)) or _pressed("tab", Input.is_key_pressed(KEY_TAB))
-	var left_click := _pressed("down", d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_LEFT_STICK))
+	var left_click := leaving   # (_leave_step: the way out the visitor chose)
 	lawn_hud.visible = play == Play.LAWN
 	prompt.bottom = 0.875 if play == Play.LAWN else 1.0
 	if play == Play.NONE and reader.busy():   # (an article read - reader.gd: the pad floats the eye; L3 / E back)
-		if left_click or use: reader.close()
+		if left_click or l3_click or use or _pressed("b_read", d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_B)): reader.close()
 		else: reader.step(d, delta)
 		prompt.text = reader.prompt
 		prompt.modulate.a = 1.0
@@ -3699,7 +3767,8 @@ func _walk(delta: float) -> void:
 		return
 	if play == Play.NONE and room8.busy():   # (a game in the holodeck: looking about is its head; L3 / E pauses a VR game
 		# to walk round it - A plays on, L3 leaves - and leaves Rescue)
-		if left_click or use: room8.step_back()
+		if use: room8.step_back()
+		elif l3_click or left_click or (leave_more and room8.arcade.pulling()): room8.pad_back(l3_click, left_click or leave_more)
 		elif right_click: room8.arcade.next_view()   # (Akka Arrh, I, Robot: full screen)
 		elif _pressed("x", (d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_X)) or Input.is_key_pressed(KEY_F)) and room8.desk.synth_can(player_pos):
 			room8.desk.synth_begin()   # (a lightsynth on the great screen: its panel)
@@ -3755,7 +3824,7 @@ func _walk(delta: float) -> void:
 			_set_play(Play.NONE)
 			return
 		showing = Time.get_ticks_msec() / 1000.0 < notice_until
-		prompt.text = "{R3} Another seat\n{L3} Close"
+		prompt.text = "{R3} Another seat\n{LEAVE} Close"
 		prompt.modulate.a = 1.0 if showing else move_toward(prompt.modulate.a, 0.0 if light_level < 0.05 else 1.0, delta * 0.5)
 		return
 	if play == Play.LAWN:
@@ -3768,7 +3837,7 @@ func _walk(delta: float) -> void:
 			return
 		_look(d, delta)
 		showing = Time.get_ticks_msec() / 1000.0 < notice_until
-		prompt.text = "{R3} " + ("The rider's eyes" if lawn_view == 1 else "From above") + "\n{L3} Leave"
+		prompt.text = "{R3} " + ("The rider's eyes" if lawn_view == 1 else "From above") + "\n{LEAVE} Leave"
 		prompt.modulate.a = 1.0 if showing else move_toward(prompt.modulate.a, 0.0, delta * 0.25)
 		return
 	prompt.modulate.a = 1.0
@@ -3799,7 +3868,7 @@ func _walk(delta: float) -> void:
 	if (a_now or use) and room3.use(player_pos, yaw, pitch): return   # (the bedroom: the chair, the wardrobe, the desk)
 	if left_click: room3.left_click()
 	if left_click: room6.left_click()   # (up from Space Giraffe's sofa)
-	if left_click: room8.left_click()   # (the holodeck: a paused VR game left)
+	if left_click or l3_click: room8.pad_back(l3_click, left_click)   # (the holodeck: a paused VR game left)
 	if (a_now or use) and vita.use(player_pos, yaw, pitch): return   # (the handhelds' table: the Vita picked up,
 	if (a_now or use) and pocketpc.use(player_pos, yaw, pitch): return   # ... the Pocket PC)
 	if (a_now or use) and room4.use(player_pos, yaw, pitch): return   # (the Tempest Zone: the Jaguar)
@@ -4291,7 +4360,10 @@ func _process(delta: float) -> void:
 		if vr.walk_on_now() and _allowed(player_pos + Vector3(-sin(yaw), 0, -cos(yaw)) * 2.5 * delta):
 			player_pos += Vector3(-sin(yaw), 0, -cos(yaw)) * 2.5 * delta
 			vr.walking(2.5, delta)
+	var ld := joypads()
+	_leave_step(ld[0] if ld.size() > 0 and not hands_off else -1, delta)
 	_walk(delta)
+	if Ui.leave_k > 0.0: prompt.modulate.a = 1.0
 	_second_prompt()
 	_mp_at("walk")
 	_zone_update(delta)
