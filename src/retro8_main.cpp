@@ -2137,6 +2137,13 @@ ScreenPad CurrentScreenPad() {
     k[0].watch = kLzOptions[g_lz_sel].watch;
     return {k, 1, kPadA};
   }
+  if (game == "laser_zone" && g_ver->system == games8::System::C64 && !LzTitleShown()) {
+    // the smart bomb (disasm\laserzone_c64.asm s8B7D): the Commodore key ($028D bit 1: Tab on
+    // our machine, left Ctrl in VICE), one of those on the status line, none while the last still flashes ($24). (The
+    // VIC-20 has none.)
+    static const PadKey ours[] = {{kPadY, RETROK_TAB, 0, 6}}, vice[] = {{kPadY, RETROK_LCTRL, 0, 6}};
+    return {emu::g_native ? ours : vice, 1, kPadY};
+  }
   if (game == "sheep_in_space") {
     // the opening screen (row 13 "DESIGN AND PROGRAMMING BY JEFF"): fire does nothing there - F7 (Start's key) opens
     // the options screen, which says PRESS FIRE TO START; so A is F7 there too
@@ -2350,6 +2357,10 @@ ScreenPad CurrentScreenPad() {
     }
     static const PadKey k[] = {{kPadX, RETROK_F1, 0x10EC, 20}, {kPadY, RETROK_F7, 0, 6}, {kPadRB, RETROK_F7, 0, 6}};
     return {k, 3, kPadX | kPadY | kPadRB};
+  }
+  if (game == "andes_attack") {   // (F7 the smart bomb, as Defenda's; X and RB stay fire here, F1 on the keyboard)
+    static const PadKey k[] = {{kPadY, RETROK_F7, 0, 6}};
+    return {k, 1, kPadY};
   }
   if (game == "rox_64") {
     // (disasm\rox_64_c64.bas: keyboard only, PEEK(197)) In play (line 400 on) V / B / N fire left / up / right, Space

@@ -33,6 +33,7 @@ native version in this collection, and both its machines are in "Llamasoft: The 
 - Fire shoots both guns. Line each one up with what is coming at it.
 - Stop the aliens before they reach a gun's lane: once there they run along it.
 - The diagonal shot: hold fire, then push up-right (bottom gun) or down-left (side gun). Mind your other gun.
+- Commodore 64: a smart bomb clears the screen when it is too full.
 - VIC-20: the guns take turns to fire, and a gun fires only when it sits squarely in a cell.
 
 ## Controls
@@ -45,11 +46,12 @@ native version in this collection, and both its machines are in "Llamasoft: The 
   opens our menu, F11 is full screen
 
 Commodore 64:
+- {Y}: smart bomb, one of the few on the status line
 - Title: {LS} / d-pad up and down move an arrow through the options; {A} changes the option it points at, or
   starts the game on "PRESS FIRE TO BEGIN"
 - Co-operative play, two pads: the second pad's stick and fire buttons are the second player's
 - Co-operative play, one pad: {RS} moves the side gun and {RB} / {RT} fire it; {LS} and {A} keep the bottom gun
-- Keyboard, on the title: F1, F3, F5 and F7 step the four options
+- Keyboard: Tab is the smart bomb; on the title F1, F3, F5 and F7 step the four options
 
 ## Versions
 - **VIC-20 (1983), enhanced** - the game's own code on our VIC-20. Guns, shots and aliens glide in place of half-cell
@@ -69,8 +71,6 @@ Commodore 64:
 - No disassembly existed for either version; the native versions are built on this collection's own.
 
 ## To check
-- The electro bolt: C64-Wiki gives it to the Commodore key. No pad button for it was found in the code read, and
-  the notes do not mention it. If the game has it, it wants a button.
 - The story and the enemies' names (C64-Wiki, from the manual) were not checked against a manual scan.
 - What an alien running along a gun's lane does when it gets to the gun, and what the diagonal shot is best used
   for: the disassembly shows the movement only. A play-through or the manual should settle it.
