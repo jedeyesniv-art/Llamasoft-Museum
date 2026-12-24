@@ -1004,6 +1004,13 @@ float StickEightWay(const Version& v, uint8_t (*peek)(uint16_t)) {
   return 0;
 }
 
+bool StickDigital(const Version& v, uint8_t (*peek)(uint16_t)) {
+  // The drawing ones: the cursor goes the way the stick leans, at its speed.
+  if (std::string(v.game) == "psychedelia_museum") return false;
+  if (std::string(v.game) == "batalyx" && peek && peek(0x40D9) == 5) return false;   // (its Psychedelia)
+  return true;
+}
+
 bool PlayerPos(const Version& v, uint16_t* x_addr, uint16_t* y_addr) {
   const std::string id = v.id;
   if (id == "gridrunner_c64" || id == "gridrunner_c64_native") {   // previousX/YPosition (the ship's cell)

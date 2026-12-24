@@ -322,6 +322,9 @@ VR (the museum in a headset); shared memory / in-process hosting instead of TCP;
   (main.gd setup: room8 + 64, the arcade + 80 .. 83), 47905 Goat Up (47984-48010 are Sunshine's on this PC).
 
 ## The collection (nearly finished)
+- THE 8-BIT GAMES' STICK IS DIGITAL, 60-degree straight zones (2026-12-24; NOTES.md "The 8-bit games' digital stick") -
+  FOR THE OWNER, on a real pad and the Deck: Iridis Alpha, Ancipital, AMC, Andes Attack, Sheep in Space; any game that
+  misses its slow light push goes back by its menu (or for everyone: games8::StickDigital).
 Everything is in: every 8-bit game native (emulated original + native port), the five collections folded in (Atari,
 Minotaur, Gridrunner, Lightsynth, Tempest), the Steam tiles, Deflex / Hover Bovver 2, the launcher's grid / mosaic /
 list views with shelves, favourites, filter + sort, the credits page, the game files folder + bring-your-own tool,

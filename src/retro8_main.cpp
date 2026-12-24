@@ -164,6 +164,9 @@ stick_inner = 0.24
 # moves slowly, a nudge one step); a full push is the game's own top speed. (The games see a digital joystick: slow
 # speeds are the direction held in short pulses.)
 stick_curve = 3
+# The other 8-bit games: the stick as a digital joystick (stick_mode_<game> = digital / analog in the menu; analog = the
+# slow speeds above). Each straight direction is this many degrees wide, the diagonals the rest of 90.
+stick_straight = 60
 # Grid games (Gridrunner C64 / VIC-20): a light push is precise (a flick = one cell; held, slow steps - curve sets
 # how they speed up), a push past stick_fast is the game's top speed in 8 directions, stopping when let go.
 stick_fast = 0.8
@@ -1470,6 +1473,19 @@ uint16_t StickDirections(float x, float y) {
   if (const int d = px.Held(sx, len, cap)) b |= 1u << (d < 0 ? lr::LEFT : lr::RIGHT);
   if (const int d = py.Held(sy, len, cap)) b |= 1u << (d < 0 ? lr::UP : lr::DOWN);
   return b;
+}
+
+// The width in degrees of the stick's diagonals where it is a digital joystick (stick::EightWay), 0 = the pulsed analog
+// stick. Owner 2026-12-24: the Defender-likes (Iridis Alpha, Ancipital, AMC ...) took a hold a few degrees off straight as
+// the odd climb or turn - a pulsed axis has no straight zone at all. Setting stick_mode_<game>, stick_straight.
+std::string StickModeKey() { return std::string("stick_mode_") + g_ver->game; }
+float StickDiagonals() {
+  if (!emu::Enhanced()) return 0;
+  const bool peek = emu::CanPeek();
+  if (const float d = peek ? games8::StickEightWay(*g_ver, emu::Peek) : 0.f; d > 0) return d;   // (measured for that screen)
+  const std::string mode = settings::Str(StickModeKey().c_str(), "");
+  if (mode == "analog" || (mode != "digital" && !games8::StickDigital(*g_ver, peek ? emu::Peek : nullptr))) return 0;
+  return 90.f - float(std::clamp(settings::Num("stick_straight", 60), 45.0, 80.0));
 }
 
 // Enhanced mode off: the stick as a plain 8-way joystick - past the dead zone, the direction it points (45-degree
@@ -3234,10 +3250,12 @@ uint16_t ReadPad(SDL_Gamepad* pad, const bool* keys) {
   } else {
     g_grid_out = 0;
     static stick::EightWay eight;
-    const float diag = emu::Enhanced() && emu::CanPeek() ? games8::StickEightWay(*g_ver, emu::Peek) : 0.f;
+    const float diag = StickDiagonals();
     if (diag > 0) {
       int dx = 0, dy = 0;
       eight.diag_deg = diag;
+      const float inner = float(std::clamp(settings::Num("stick_inner", 0.24), 0.02, 0.6));
+      eight.on = inner + 0.21f, eight.off = inner + 0.08f;   // (0.45 / 0.32)
       eight.Update(stick_x, stick_y, &dx, &dy);
       if (dx) b |= 1u << (dx < 0 ? lr::LEFT : lr::RIGHT);
       if (dy) b |= 1u << (dy < 0 ? lr::UP : lr::DOWN);
@@ -3615,9 +3633,17 @@ void InstallMenu(bool from_launcher) {
   p.Header("CONTROLS");
   p.Choice("Controller", "controller", {"auto"}, {"Any (last used)"})->refresh = pads::FillChoice;
   p.Number("Stick dead zone", "stick_inner", 0.02, 0.5, 0.02, "%.2f", 0.24);
-  p.Number("Stick curve (1 = linear)", "stick_curve", 1.0, 5.0, 0.25, "%.2f", 3.0);
   uint16_t pos_x = 0, pos_y = 0;
   const bool grid = games8::PlayerPos(*g_ver, &pos_x, &pos_y);
+  if (!grid) {   // (the grid games and Voidrunner have a stick of their own)
+    auto enhanced = [] { return emu::Enhanced(); };
+    menu::Item* mode = p.Choice("Stick (this game)", StickModeKey(), {"digital", "analog"},
+                                {"Digital (8 ways, wide straight zones)", "Analog (a light push is slow)"});
+    mode->def_value = games8::StickDigital(*g_ver, nullptr) ? "digital" : "analog";
+    mode->when = enhanced;
+    p.Number("  Straight zone (degrees)", "stick_straight", 45.0, 80.0, 5.0, "%.0f", 60.0)->when = [] { return StickDiagonals() > 0; };
+  }
+  p.Number("Stick curve (1 = linear)", "stick_curve", 1.0, 5.0, 0.25, "%.2f", 3.0)->when = [grid] { return grid || StickDiagonals() <= 0; };
   if (!g_ver->native) {   // (the emulated versions: our controls, no Enhanced section)
     if (grid) p.Number("Stick fast zone (push past it)", "stick_fast", 0.5, 0.95, 0.05, "%.2f", 0.8);
     p.Choice("Input lag", "input_lag", {"low", "normal"}, {"Low (controls read just in time)", "Normal"});

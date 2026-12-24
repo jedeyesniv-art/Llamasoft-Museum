@@ -1332,6 +1332,19 @@ lwin::FindProcess skips our own process), Project-I (I, Robot); Moose Life unkno
   PENALTY"; on up two: "LUNAR COLONY ... ALIENS 22 OF 57 / COSTS 1 PENALTY"; A: the penalty taken (as the pick test),
   Lunar Colony home. (logs/ml_pick/readout.png)
 
+## The 8-bit games' digital stick (owner 2026-12-24: "too easy to drift into a diagonal", the Defender-likes most)
+- Why: Enhanced's pulsed stick gives each axis its own share of the frames, so there was no straight zone at all: a full
+  push 8 degrees off right pressed up too 8 frames in 55, 15 off 13, 20 off 20, 28 off 28 (every such game the same).
+- Now stick::EightWay (Batalyx's Iridis Base had it) for every 8-bit game without a stick of its own (the grid games,
+  Voidrunner's direct control): retro8 StickDiagonals. The straight directions 60 degrees wide (stick_straight), the
+  diagonals 30, a held direction sticks 8 degrees past its edge; on past 0.45, off under 0.32 (stick_inner + 0.21 / 0.08).
+  Full speed or nothing, as a joystick: the light push's slow pulses are the Analog choice (menu: "Stick (this game)",
+  stick_mode_<game>). Analog by default: Psychedelia, Batalyx's Psychedelia (games8::StickDigital). Batalyx's three
+  measured screens keep their widths (StickEightWay). The emulated versions too; Enhanced off: the plain 45-degree stick.
+- Measured (input_log, --stick): a hold wandering +-25 degrees round right for 180 frames: right throughout (the pulsed
+  stick strayed 14 times); a sweep 0 to 90: right, up-right for 20 frames of 62, up. Laser Zone's fire + diagonal
+  (LaserZoneAssist) reads the stick itself: as it was.
+
 ## Joystick ports in play (PLAN step 5, checked 2026-12-11)
 - All three read PORT 1 and both versions are set so (games8 kC64Port1 / native joy_port 1; decided 2026-12-06 from
   the code). Checked now in play, each version started and the stick held right / left against a run with none
