@@ -108,4 +108,5 @@ inline void EndFrame(){
 #define GPU_TIME(kind) gpu_timer::Scope GPU_TIME_CAT(gpu_time_scope_,__LINE__)(gpu_timer::kind)
 #else
 #define GPU_TIME(kind)
+namespace gpu_timer {template<class D>void Init(D*){} inline void EndFrame(){}}
 #endif

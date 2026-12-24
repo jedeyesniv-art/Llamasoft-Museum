@@ -4,7 +4,8 @@
 #include "collection_crt.h"
 #include "crt_menu.h"
 #include "settings.h"
-#ifdef _WIN32
+#include "../shared_texture.h"   // (T2KN_GPU)
+#ifdef T2KN_GPU
 #include "crt_programs.h"
 #include "gpu_timer.h"
 #include <d3d11_1.h>
@@ -203,10 +204,10 @@ struct CollectionCrt::State{
         unsigned w=std::max(1,int(std::lround(rect.w*spill*fraction))),h=std::max(1,int(std::lround(rect.h*zoom*fraction)));   // (collection) drawn larger; Render resolution
         if(w!=output.width || h!=output.height){
             SDL_DestroyTexture(view);view=nullptr;size(output,w,h,DXGI_FORMAT_B8G8R8A8_UNORM);
-            auto props=SDL_CreateProperties();SDL_SetPointerProperty(props,SDL_PROP_TEXTURE_CREATE_D3D11_TEXTURE_POINTER,output.texture.Get());
+            auto props=SDL_CreateProperties();
             SDL_SetNumberProperty(props,SDL_PROP_TEXTURE_CREATE_FORMAT_NUMBER,SDL_PIXELFORMAT_ARGB8888);
             SDL_SetNumberProperty(props,SDL_PROP_TEXTURE_CREATE_WIDTH_NUMBER,w);SDL_SetNumberProperty(props,SDL_PROP_TEXTURE_CREATE_HEIGHT_NUMBER,h);
-            view=SDL_CreateTextureWithProperties(renderer,props);SDL_DestroyProperties(props);
+            view=shared_texture::show(renderer,props,output.texture.Get());SDL_DestroyProperties(props);
             if(!view)throw std::runtime_error(SDL_GetError());SDL_SetTextureBlendMode(view,SDL_BLENDMODE_NONE);
         }
         constexpr unsigned widths[]={320,160,80,40,20,10},heights[]={200,100,50,25,13,7};
@@ -252,9 +253,9 @@ CollectionCrt::CollectionCrt()=default;
 CollectionCrt::~CollectionCrt()=default;
 void CollectionCrt::reset(){state.reset();}
 SDL_Texture* CollectionCrt::filter(SDL_Renderer* renderer,SDL_Texture* image,ID3D11Texture2D* lights,int mode,int columns,int rows,bool light_layer,bool layered,ID3D11Texture2D* raster_texture,ID3D11Texture2D* web_texture,ID3D11Texture2D* star_texture){
-#ifdef _WIN32
+#ifdef T2KN_GPU
     if(!mode){if(state)state->last_mode=0;return image;}
-    auto* texture=static_cast<ID3D11Texture2D*>(SDL_GetPointerProperty(SDL_GetTextureProperties(image),SDL_PROP_TEXTURE_D3D11_TEXTURE_POINTER,nullptr));
+    auto* texture=shared_texture::of(image);
     if(texture){
         if(!SDL_FlushRenderer(renderer))throw std::runtime_error(SDL_GetError());
         if(!state){Ptr<ID3D11Device> device;texture->GetDevice(&device);state=std::make_unique<State>(device.Get());}

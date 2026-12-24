@@ -39,6 +39,7 @@ reference/
 /third_party/musashi/
 /third_party/libwebp/
 /third_party/grpp/
+/third_party/openminotaur/
 /third_party/touchhle/
 /third_party/strawberry/
 *.state

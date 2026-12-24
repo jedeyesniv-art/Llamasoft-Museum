@@ -32,6 +32,8 @@ std::filesystem::path Dir(const std::filesystem::path& base);
 std::string Missing(const std::filesystem::path& base, const Game& g, std::string* help);
 // touchHLE.exe's arguments: the IPA, its options, our settings, the saves folder (userdata\minotaur).
 std::wstring Args(const std::filesystem::path& base, const Game& g);
+// Android: OpenMinotaur's arguments (its own name for the game, its saves in userdata\openminotaur, our volume).
+std::string AndroidArgs(const std::filesystem::path& base, const Game& g);
 // Its settings in our menu over the game (applied on restart).
 void AddSettings(menu::Page& p, const Game& g);
 // The settings every Minotaur game shares (the launcher's settings page and each game's menu).

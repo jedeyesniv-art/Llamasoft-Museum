@@ -256,7 +256,8 @@ std::string SlotInfo(const fs::path& dir) {
   auto p = StatePath(dir);
   std::string slot = "slot " + std::to_string(int(settings::Num("state_slot", 1)));
   if (!fs::exists(p, ec)) return slot + ": empty";
-  auto t = std::chrono::clock_cast<std::chrono::system_clock>(fs::last_write_time(p, ec));
+  auto t = std::chrono::system_clock::now() + std::chrono::duration_cast<std::chrono::system_clock::duration>(
+      fs::last_write_time(p, ec) - fs::file_time_type::clock::now());   // (no clock_cast in libc++)
   std::time_t tt = std::chrono::system_clock::to_time_t(t);
   char buf[64];
   std::strftime(buf, sizeof buf, "%d %b %H:%M", std::localtime(&tt));

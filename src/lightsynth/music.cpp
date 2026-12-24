@@ -17,6 +17,10 @@
 #include "mac_audio.h"
 #endif
 
+#ifdef __ANDROID__
+#include "../android/music_source.h"
+#endif
+
 namespace music {
 namespace {
 
@@ -242,6 +246,11 @@ bool StartLoopback() {
   if (StartInputDevice(tap_only ? nullptr : want)) return g_device_ok = true;
   LOG("music: no capture device%s%s", want && *want ? " matching " : "", want ? want : "");
   return false;
+#elif defined(__ANDROID__)   // (the player's own music, or the microphone)
+  uint32_t rate = 0;
+  g_device_ok = music_source::Start([](const float* frames, uint32_t count) { Push(frames, count, 2); }, &rate);
+  if (g_device_ok) g_rate = rate;
+  return g_device_ok;
 #else
   ma_device_config config = ma_device_config_init(ma_device_type_loopback);
   config.capture.format = ma_format_f32;

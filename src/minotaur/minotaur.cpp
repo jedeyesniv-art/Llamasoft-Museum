@@ -99,6 +99,9 @@ fs::path Dir(const fs::path& base) {
 
 std::string Missing(const fs::path& base, const Game& g, std::string* help) {
   std::error_code ec;
+#ifdef __ANDROID__   // (OpenMinotaur carries its games: nothing to miss)
+  return "";
+#endif
   if (!fs::exists(base / "touchhle" / "touchHLE.exe", ec)) {
     *help = "Build it: tools\\minotaur\\build_touchhle.bat (build.bat runs it; after tools/get_third_party.sh).";
     return "touchhle\\touchHLE.exe not found";
@@ -110,6 +113,15 @@ std::string Missing(const fs::path& base, const Game& g, std::string* help) {
     return "game files needed";
   }
   return "";
+}
+
+std::string AndroidArgs(const fs::path& base, const Game& g) {
+  std::string game = std::string(g.id).substr(5);
+  if (game == "rescue") game = "minorescue";
+  char vol[32];
+  std::snprintf(vol, sizeof vol, "%.2f",
+                std::clamp(settings::Num(Key(g, "volume"), 1) * settings::Num("master_volume", 1), 0.0, 1.0));
+  return "--one-game --game " + game + " --volume " + vol + " --data-dir \"" + Utf8(base / "userdata" / "openminotaur") + "\"";
 }
 
 std::wstring Args(const fs::path& base, const Game& g) {

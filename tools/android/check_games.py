@@ -1,6 +1,6 @@
-"""Every 8-bit version the launcher offers, started on a phone with a debuggable shell (the emulator: adb root) as the
+"""Every version of every game the launcher offers, started on a phone with a debuggable shell (the emulator: adb root) as the
 launcher starts it: does it run, does its picture move, did anything crash? Pictures -> logs/android/games/<version>.png.
-usage: check_games.py [version ...]      (about 6 s each, shared out over every emulator running)"""
+usage: check_games.py [version ... | others]      (about 6 s each, shared out over every emulator running)"""
 import io, os, queue, subprocess, sys, threading, time
 from PIL import Image, ImageChops
 
@@ -8,6 +8,33 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 ADB = os.environ.get('ADB', r'C:\Android\sdk\platform-tools\adb.exe')
 APP = 'org.llamasoftmuseum'
 OUT = os.path.join(ROOT, 'logs', 'android', 'games')
+
+
+APPDIR = '/data/user/0/org.llamasoftmuseum/files/app/'
+ATARI = ' --from-launcher --userdata=%suserdata/atari' % APPDIR
+# the other programs' games: name -> (program, its arguments - as src/launcher.cpp's start_program)
+OTHERS = {
+    **{k: ('llamatron', '--program=%s%s' % (v, ATARI)) for k, v in {
+        'andes_attack_st': 'ANDES.BOY', 'defender_2': 'DEFENDR2.PRG', 'photon_storm': 'PHOTON.YAK', 'llamatron': 'TRON1MEG.PRG',
+        'rmc_ste': 'REVSTE1M.TOS', 'rmc_tt': 'REVTT.TOS', 'hardcore': 'HARDCORE.PRG', 'llamazap': 'LLAMAZAP.PRG'}.items()},
+    'defender_2000': ('d2k', '--from-launcher %slibrary/Atari/Defender\\ 2000\\ \\(1996\\).jag --userdata=%suserdata/atari/defender2000' % (APPDIR, APPDIR)),
+    'super_gridrunner_st': ('sgr', '--from-launcher'),
+    'super_gridrunner_amiga': ('sgr', '--from-launcher --amiga'),
+    'psychedelia': ('psychedelia', '--from-launcher'),
+    'colourspace': ('colourspace', '--from-launcher'),
+    'colourspace_st': ('tripatron', '--program=YAK.PRG --from-launcher=lightsynth'),
+    'trip_a_tron': ('tripatron', '--program=TRIP.PRG --from-launcher=lightsynth'),
+    'vlm': ('vlm', '--from-launcher'),
+    'vlm2': ('vlm2', '--from-launcher'),
+    't2k_jaguar': ('t2k', '--from-launcher'),
+    't2k_native': ('t2k_native', '--from-launcher'),
+    't2500': ('t2k_native', '--t2500 --from-launcher'),
+    't3k': ('t3k', '--from-launcher'),
+    'grpp': ('grpp_enhanced', '--edition standard --default-fullscreen --quit-on-close --save-dir %suserdata/grpp --assets %sgrpp/assets' % (APPDIR, APPDIR)),
+    **{'mino_' + k: ('openminotaur', '--one-game --game %s --volume 1.00 --data-dir %suserdata/openminotaur' % (v, APPDIR)) for k, v in {
+        'rescue': 'minorescue', 'gridrunner': 'gridrunner', 'minotron': 'minotron', 'deflex': 'deflex', 'goatup': 'goatup',
+        'minos': 'minos', 'fiveaday': 'fiveaday', 'superoxwars': 'superoxwars', 'goatup2': 'goatup2'}.items()},
+}
 
 
 class Phone:
@@ -33,8 +60,10 @@ def check(phone, v):
     adb, screen = phone.adb, phone.screen
     adb('shell', 'am force-stop ' + APP)
     adb('logcat', '-c')
-    adb('shell', "am start -n %s/.ProgramActivity --es program retro8 --esa args '--game=%s,--from-launcher'" % (APP, v))
-    time.sleep(3.5)
+    adb('shell', "am start -n %s/.%s --es program %s --esa args %s" % (
+        APP, 'PortActivity' if v == 'grpp' or v.startswith('mino_') else 'ProgramActivity', *((OTHERS[v][0], OTHERS[v][1].replace('\\ ', '\0').replace(' ', ',').replace('\0', '\\ ')) if v in OTHERS
+               else ('retro8', '--game=%s,--from-launcher' % v))))
+    time.sleep(14 if v in OTHERS else 3.5)
     first = screen()
     adb('shell', 'input tap 2210 905')   # (the touch pad's A)
     time.sleep(1)
@@ -54,7 +83,7 @@ def check(phone, v):
 def main():
     os.makedirs(OUT, exist_ok=True)
     names = queue.Queue()
-    for v in sys.argv[1:] or versions():
+    for v in (list(OTHERS) if sys.argv[1:] == ['others'] else sys.argv[1:] or versions() + list(OTHERS)):
         names.put(v)
     total, bad = names.qsize(), []
     serials = [l.split()[0] for l in subprocess.run([ADB, 'devices'], capture_output=True, text=True).stdout.splitlines()

@@ -4,6 +4,9 @@
 #ifdef _WIN32
 #define LS_CORE_EXT ".dll"
 #define LS_EXE_EXT ".exe"
+#elif defined(__ANDROID__)
+#define LS_CORE_EXT ".so"
+#define LS_EXE_EXT ".exe"   // (the launcher's names for them)
 #else
 #define LS_CORE_EXT ".dylib"
 #define LS_EXE_EXT ""

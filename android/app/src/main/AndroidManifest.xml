@@ -7,6 +7,9 @@
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- the light synths, with no music of the player's to play: they listen (asked for when one starts) -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <application
         android:label="@string/app_name"
@@ -34,6 +37,12 @@
         <!-- a game: a process of its own, as each is a program of its own on a PC -->
         <activity android:name=".ProgramActivity" android:exported="false" android:process=":program"
             android:alwaysRetainTaskState="true" android:screenOrientation="sensorLandscape"
+            android:preferMinimalPostProcessing="true"
+            android:configChanges="layoutDirection|locale|grammaticalGender|fontScale|fontWeightAdjustment|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation|density" />
+
+        <!-- ... and the ones with screen directions of their own (upright too) -->
+        <activity android:name=".PortActivity" android:exported="false" android:process=":program"
+            android:alwaysRetainTaskState="true"
             android:preferMinimalPostProcessing="true"
             android:configChanges="layoutDirection|locale|grammaticalGender|fontScale|fontWeightAdjustment|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation|density" />
     </application>

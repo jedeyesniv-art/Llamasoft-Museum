@@ -92,6 +92,8 @@ constexpr bool kAndroid = true;
 #else
 constexpr bool kAndroid = false;
 #endif
+// the Minotaur Project's games: the iOS ones on our touchHLE; on Android Frogacuda's OpenMinotaur
+constexpr const char* kMinoProgram = kAndroid ? "openminotaur" : "touchhle\\touchHLE.exe";
 
 const char kDefaults[] =
     "# Llamasoft Museum - the Collection launcher settings (key = value; '#' starts a comment).\n"
@@ -931,15 +933,15 @@ std::vector<Game> MakeGames(const fs::path& base) {
       {"grrev", "GRIDRUNNER REVOLUTION", "LLAMASOFT", Kind::Steam, "27810",
        L"GridRunnerRev_PC.exe"},
       // The Minotaur Project (iOS, 2011-2013; src/minotaur: its IPAs in Minotaur\ on our touchHLE, our menu over it).
-      {"mino_rescue", "MINOTAUR RESCUE", "LLAMASOFT", Kind::Program, "touchhle\\touchHLE.exe"},
-      {"mino_gridrunner", "GRIDRUNNER", "LLAMASOFT", Kind::Program, "touchhle\\touchHLE.exe"},
-      {"mino_minotron", "MINOTRON: 2112", "LLAMASOFT", Kind::Program, "touchhle\\touchHLE.exe"},
-      {"mino_deflex", "DEFLEX", "LLAMASOFT", Kind::Program, "touchhle\\touchHLE.exe"},
-      {"mino_goatup", "GOAT UP", "LLAMASOFT", Kind::Program, "touchhle\\touchHLE.exe"},
-      {"mino_minos", "CAVERNS OF MINOS", "LLAMASOFT", Kind::Program, "touchhle\\touchHLE.exe"},
-      {"mino_fiveaday", "FIVE A DAY", "LLAMASOFT", Kind::Program, "touchhle\\touchHLE.exe"},
-      {"mino_superoxwars", "SUPER OX WARS", "LLAMASOFT", Kind::Program, "touchhle\\touchHLE.exe"},
-      {"mino_goatup2", "GOAT UP 2", "LLAMASOFT", Kind::Program, "touchhle\\touchHLE.exe"},
+      {"mino_rescue", "MINOTAUR RESCUE", "LLAMASOFT", Kind::Program, kMinoProgram},
+      {"mino_gridrunner", "GRIDRUNNER", "LLAMASOFT", Kind::Program, kMinoProgram},
+      {"mino_minotron", "MINOTRON: 2112", "LLAMASOFT", Kind::Program, kMinoProgram},
+      {"mino_deflex", "DEFLEX", "LLAMASOFT", Kind::Program, kMinoProgram},
+      {"mino_goatup", "GOAT UP", "LLAMASOFT", Kind::Program, kMinoProgram},
+      {"mino_minos", "CAVERNS OF MINOS", "LLAMASOFT", Kind::Program, kMinoProgram},
+      {"mino_fiveaday", "FIVE A DAY", "LLAMASOFT", Kind::Program, kMinoProgram},
+      {"mino_superoxwars", "SUPER OX WARS", "LLAMASOFT", Kind::Program, kMinoProgram},
+      {"mino_goatup2", "GOAT UP 2", "LLAMASOFT", Kind::Program, kMinoProgram},
       // Minotaur Rescue VR (PC beta, 2014; src/minotaur/mrvr: its exe in Minotaur\MinotaurRescueVR with our helper)
       {"mino_rescue_vr", "MINOTAUR RESCUE VR", "LLAMASOFT", Kind::Program, "Oculus-Minorescue.exe"},
       {"gr2018", "GRIDRUNNER 2018", "LLAMASOFT", Kind::Steam, "906110",
@@ -1771,7 +1773,9 @@ int main(int argc, char** argv) {
     }
     const bool vr = std::strcmp(g.id, mrvr::kId) == 0;
     const bool ours = std::strcmp(g.id, "grpp") != 0 && !vr && !mino && !(lst && !lst->ours) && !(tempest && !tc.ours);
-    if (mino) args = minotaur::Args(base, *mino);   // (touchHLE: the IPA, its options, ours; saves userdata\minotaur)
+    if (mino && kAndroid)   // (OpenMinotaur: Frogacuda's native versions, src/android - touch and pads of their own)
+      args = Widen(minotaur::AndroidArgs(base, *mino));
+    else if (mino) args = minotaur::Args(base, *mino);   // (touchHLE: the IPA, its options, ours; saves userdata\minotaur)
     if (std::strcmp(g.id, "grpp") == 0) {
       std::error_code ec;
       const fs::path saves = base / "userdata" / g.id;
@@ -1779,6 +1783,7 @@ int main(int argc, char** argv) {
       // (--quit-on-close, our patch: our menu's "Return to launcher" closes its window - it saves and quits at once,
       // no replay prompt we couldn't show)
       args += L" --default-fullscreen --quit-on-close --save-dir \"" + saves.wstring() + L"\"";
+      if (kAndroid) args += L" --assets \"" + (base / "grpp" / "assets").wstring() + L"\"" + Widen(" --volume " + std::to_string(std::min(1.0, MasterVolume())));
     }
     if (const AtariGame* a = AtariFor(g.id)) {   // (saves: userdatatari, llamatron.exe's own layout)
       std::error_code aec;
@@ -2271,7 +2276,7 @@ int main(int argc, char** argv) {
       p.Button("Look for updates now (this is version " + update::Installed(top) + ")", kLookForUpdate);
     }
     p.Header("GAME FILES");   // (the one folder: src/gamefiles.h)
-    if (kAndroid) p.Button("Add game files (pick them, or a zip of them)", kPickGameFiles, true);
+    if (kAndroid) p.Button("Add game files or music (pick them, or a zip)", kPickGameFiles, true);
     p.Button("Look through the game files folder now", kSortGameFiles, true);
     if (!kAndroid) p.Button("Choose the game files folder", kPickGameFiles, true);
     p.Button("  Use \"Game Files\" beside the launcher again", kDefaultGameFiles, true)->when = [] {

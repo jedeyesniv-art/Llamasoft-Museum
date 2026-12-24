@@ -742,7 +742,7 @@ int main(int argc, char** argv) {
   const double frame_ns = 1e9 / fps;
   uint64_t next = SDL_GetTicksNS();
   int frame = 0;
-  if (!music::Active()) menu::Toast("Can't listen to the PC's sound (WASAPI loopback)", SDL_GetTicksNS());
+  if (!music::Active()) menu::Toast(music::kNoSound, SDL_GetTicksNS());
   auto set_fullscreen = [&](bool on) {
     SDL_SetWindowFullscreen(win, on);
     settings::Save("fullscreen", on ? "1" : "0");

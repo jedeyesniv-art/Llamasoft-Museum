@@ -2,7 +2,8 @@
 #include <tuple>
 #include <chrono>
 #pragma once
-#ifdef _WIN32
+#include "shared_texture.h"   // (T2KN_GPU)
+#ifdef T2KN_GPU
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif

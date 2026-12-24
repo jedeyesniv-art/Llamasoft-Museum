@@ -1,5 +1,6 @@
 ﻿#pragma once
-#ifdef _WIN32
+#include "shared_texture.h"   // (T2KN_GPU)
+#ifdef T2KN_GPU
 #include "photon_field.h"
 #include "render_profile.h"
 #include <d3d11.h>

@@ -11,10 +11,23 @@
 namespace crt {
 namespace {
 
+#ifdef __ANDROID__   // (Vulkan: tools/build_spirv.py)
+#include "shaders/crt.spv.h"
+#include "shaders/glow.spv.h"
+#include "shaders/psy_trail.spv.h"
+#include "shaders/psy_mix.spv.h"
+#define CRT_CODE(name) k_##name##_spv
+#define CRT_FORMAT SDL_GPU_SHADERFORMAT_SPIRV
+#define CRT_PROP SDL_PROP_RENDERER_CREATE_GPU_SHADERS_SPIRV_BOOLEAN
+#else
 #include "shaders/crt.dxil.h"
 #include "shaders/glow.dxil.h"
 #include "shaders/psy_trail.dxil.h"
 #include "shaders/psy_mix.dxil.h"
+#define CRT_CODE(name) k_##name##_dxil
+#define CRT_FORMAT SDL_GPU_SHADERFORMAT_DXIL
+#define CRT_PROP SDL_PROP_RENDERER_CREATE_GPU_SHADERS_DXIL_BOOLEAN
+#endif
 
 // The shader's cbuffer (six float4s, see crt.frag.hlsl).
 struct Params {
@@ -200,10 +213,10 @@ bool MakeGlow(SDL_Renderer* r) {
   g_sampler = SDL_CreateGPUSampler(g_device, &si);
   if (!g_sampler) return false;
   SDL_GPUShaderCreateInfo info{};
-  info.code = k_glow_dxil;
-  info.code_size = sizeof(k_glow_dxil);
+  info.code = CRT_CODE(glow);
+  info.code_size = sizeof(CRT_CODE(glow));
   info.entrypoint = "main";
-  info.format = SDL_GPU_SHADERFORMAT_DXIL;
+  info.format = CRT_FORMAT;
   info.stage = SDL_GPU_SHADERSTAGE_FRAGMENT;
   info.num_samplers = 1;
   if (!(g_lin_shader = SDL_CreateGPUShader(g_device, &info))) return false;
@@ -224,7 +237,7 @@ SDL_GPURenderState* PsyState(SDL_Renderer* r, const unsigned char* code, size_t 
   info.code = code;
   info.code_size = size;
   info.entrypoint = "main";
-  info.format = SDL_GPU_SHADERFORMAT_DXIL;
+  info.format = CRT_FORMAT;
   info.stage = SDL_GPU_SHADERSTAGE_FRAGMENT;
   info.num_samplers = 2;
   info.num_uniform_buffers = 1;
@@ -242,8 +255,8 @@ bool MakePsy(SDL_Renderer* r) {
   SDL_SetTextureBlendMode(g_cur, SDL_BLENDMODE_NONE);
   for (SDL_Texture** t : {&g_trail[0], &g_trail[1], &g_out})
     if (!(*t = GlowTexture(r, kPsyW, kPsyH))) return false;
-  g_trail_state = PsyState(r, k_psy_trail_dxil, sizeof(k_psy_trail_dxil), &g_trail_shader);
-  g_mix_state = PsyState(r, k_psy_mix_dxil, sizeof(k_psy_mix_dxil), &g_mix_shader);
+  g_trail_state = PsyState(r, CRT_CODE(psy_trail), sizeof(CRT_CODE(psy_trail)), &g_trail_shader);
+  g_mix_state = PsyState(r, CRT_CODE(psy_mix), sizeof(CRT_CODE(psy_mix)), &g_mix_shader);
   return g_trail_state && g_mix_state;
 }
 
@@ -380,7 +393,7 @@ SDL_Renderer* CreateRenderer(SDL_Window* window) {
   SDL_SetPointerProperty(props, SDL_PROP_RENDERER_CREATE_WINDOW_POINTER, window);
   const char* name = SDL_getenv("LLAMATRON_RENDERER");  // tests: another renderer (direct3d11, ...)
   SDL_SetStringProperty(props, SDL_PROP_RENDERER_CREATE_NAME_STRING, name ? name : "gpu");
-  SDL_SetBooleanProperty(props, SDL_PROP_RENDERER_CREATE_GPU_SHADERS_DXIL_BOOLEAN, true);
+  SDL_SetBooleanProperty(props, CRT_PROP, true);
   SDL_Renderer* r = SDL_CreateRendererWithProperties(props);
   SDL_DestroyProperties(props);
   if (!r) {
@@ -394,15 +407,15 @@ SDL_Renderer* CreateRenderer(SDL_Window* window) {
 bool Init(SDL_Renderer* renderer) {
   g_device = SDL_GetGPURendererDevice(renderer);
   if (!g_device) return false;
-  if (!(SDL_GetGPUShaderFormats(g_device) & SDL_GPU_SHADERFORMAT_DXIL)) {
-    LOG("crt: the GPU device takes no DXIL");
+  if (!(SDL_GetGPUShaderFormats(g_device) & CRT_FORMAT)) {
+    LOG("crt: the GPU device takes none of our shaders");
     return false;
   }
   SDL_GPUShaderCreateInfo info{};
-  info.code = k_crt_dxil;
-  info.code_size = sizeof(k_crt_dxil);
+  info.code = CRT_CODE(crt);
+  info.code_size = sizeof(CRT_CODE(crt));
   info.entrypoint = "main";
-  info.format = SDL_GPU_SHADERFORMAT_DXIL;
+  info.format = CRT_FORMAT;
   info.stage = SDL_GPU_SHADERSTAGE_FRAGMENT;
   info.num_samplers = 1 + (kLevels - 1);
   info.num_uniform_buffers = 1;

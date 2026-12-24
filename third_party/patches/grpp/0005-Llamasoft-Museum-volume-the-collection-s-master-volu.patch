@@ -1,0 +1,39 @@
+From 06a1d5ce4fdf3eba69b7e25e96f1e291b3021a88 Mon Sep 17 00:00:00 2001
+From: build <build@localhost>
+Date: Thu, 24 Dec 2026 10:51:56 +0000
+Subject: [PATCH] Llamasoft Museum: --volume (the collection's master volume)
+
+---
+ src/audio.cpp | 2 ++
+ src/main.cpp  | 2 ++
+ 2 files changed, 4 insertions(+)
+
+diff --git a/src/audio.cpp b/src/audio.cpp
+index 45a52e5..5407bd9 100644
+--- a/src/audio.cpp
++++ b/src/audio.cpp
+@@ -40,6 +40,8 @@ Audio::Audio(const std::filesystem::path &root, bool arse) {
+         SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &destination, callback, this);
+     if (!stream_)
+         throw std::runtime_error(SDL_GetError());
++    if (const char *v = SDL_GetHint("GRPP_VOLUME"))
++        SDL_SetAudioStreamGain(stream_, float(SDL_atof(v)));
+     if (!SDL_ResumeAudioStreamDevice(stream_)) {
+         SDL_DestroyAudioStream(stream_);
+         stream_ = nullptr;
+diff --git a/src/main.cpp b/src/main.cpp
+index d26292c..4389799 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -112,6 +112,8 @@ Options options(int argc, char **argv) {
+             o.edition = e == "aof" ? 1 : 0;
+         } else if (arg == "--default-fullscreen")
+             o.defaultFullscreen = true;
++        else if (arg == "--volume") // Llamasoft Museum: its loudness, where the launcher can't set it from outside
++            SDL_SetHint("GRPP_VOLUME", value());
+         else if (arg == "--quit-on-close")
+             o.quitOnClose = true;
+         else if (arg == "--gl-desktop")
+-- 
+2.55.0.windows.5
+

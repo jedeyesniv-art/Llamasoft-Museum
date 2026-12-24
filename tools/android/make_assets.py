@@ -8,7 +8,10 @@ import hashlib, os, subprocess, sys, tempfile, zipfile
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 OUT = os.path.join(ROOT, 'build-android')
 # the game files whose programs are in the app so far (tools/gamefiles.py's table: where each goes)
-GAMES = ('Vic/', 'C64/', 'ZX/', 'Atari8/', 'Gridrunner/')
+GAMES = ('Vic/', 'C64/', 'ZX/', 'Atari8/', 'Gridrunner/', 'Atari/', 'Lightsynth/')
+# the programs, by the names the launcher looks for (they are lib*.so here): an empty file each, where it is on a PC
+PROGRAMS = ('retro8.exe', 'llamatron.exe', 'd2k.exe', 'sgr.exe', 'lightsynth\\psychedelia.exe', 'lightsynth\\colourspace.exe',
+            'lightsynth\\vlm.exe', 'lightsynth\\vlm2.exe', 'lightsynth\\Trip-A-Tron\\tripatron.exe', 'tempest/t2k.exe', 'tempest/t2k_native.exe', 'tempest/t3k.exe', 'grpp\\grpp_enhanced.exe')
 STORED = ('.png', '.webp', '.jpg', '.zip', '.ogg')
 
 
@@ -25,8 +28,10 @@ def main():
     files = []
     files += tree(os.path.join(ROOT, 'art', 'panels'), 'art/')
     files += tree(os.path.join(ROOT, 'art', 'sounds'), 'sounds/')
+    files += tree(os.path.join(ROOT, 'Atari', 'd2k_art'), 'd2k_art/')
     files += tree(os.path.join(ROOT, 'build', 'roms'), 'roms/')
     files += tree(os.path.join(ROOT, 'build', 'system'), 'system/')
+    files += tree(os.path.join(ROOT, 'third_party', 'grpp', 'assets'), 'grpp/assets/')
     files += [(os.path.join(ROOT, 'res', f), f) for f in ('gamefiles.tsv', 'credits.txt')]
     if '--no-documents' not in sys.argv:
         files += tree(os.path.join(ROOT, 'Museum', 'documents'), 'documents/')
@@ -34,7 +39,7 @@ def main():
         missing = []
         for line in open(os.path.join(ROOT, 'res', 'gamefiles.tsv'), encoding='utf-8'):
             p = line.rstrip('\n').split('\t')
-            if line.startswith('#') or len(p) < 4 or not p[3].startswith(GAMES):
+            if line.startswith('#') or len(p) < 4 or p[0] != 'ship' or not p[3].startswith(GAMES) or '/d2k_art/' in p[3]:
                 continue
             path = os.path.join(ROOT, *p[3].split('/'))
             files.append((path, 'library/' + p[3])) if os.path.exists(path) else missing.append(p[3])
@@ -44,7 +49,13 @@ def main():
         subprocess.run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'games_text.py'), 'ship', os.path.join(tmp, 'games')],
                        check=True, stdout=subprocess.DEVNULL)
         files += tree(os.path.join(tmp, 'games'), 'games/')
+        subprocess.run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'licences.py'), os.path.join(tmp, 'licences'), '--edition=android'], check=True)
+        files += tree(os.path.join(tmp, 'licences'), 'licences/')
         write(files)
+    # OpenMinotaur's games: its own archive, read out of the app where it lies
+    mino = os.path.join(ROOT, 'third_party', 'openminotaur')
+    subprocess.run([sys.executable, '-I', os.path.join(mino, 'tools', 'bundle_game_assets.py'), '--source',
+                    os.path.join(mino, 'assets', 'games'), '--archive', os.path.join(OUT, 'assets', 'game-assets.zip')], check=True)
     icon()
 
 
@@ -53,7 +64,9 @@ def write(files):
     os.makedirs(assets, exist_ok=True)
     seen, digest, total = set(), hashlib.sha256(), 0
     with zipfile.ZipFile(os.path.join(assets, 'app.zip'), 'w') as z:
-        z.writestr(entry('retro8.exe'), b'')   # (the launcher looks for its programs by these names; they are lib*.so here)
+        for name in PROGRAMS:
+            digest.update(name.encode())
+            z.writestr(entry(name), b'')
         for path, name in sorted(files, key=lambda f: f[1]):
             if name in seen:
                 continue
@@ -68,7 +81,9 @@ def write(files):
 
 
 def entry(name):
-    return zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0))   # (the same files: the same zip)
+    z = zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0))   # (the same files: the same zip)
+    z.filename = name   # (a \ kept: the launcher's own names have them)
+    return z
 
 
 def icon():

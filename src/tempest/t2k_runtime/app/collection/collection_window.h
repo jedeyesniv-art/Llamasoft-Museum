@@ -1,6 +1,7 @@
 #pragma once
 #include "desktop_window.h"
 #include "collection_crt.h"
+#include "vlm_layer.h"   // (Windows: also through triangle_gpu.h)
 #include "watchdog.h"
 #include "bonus_course.h"
 #include "collection_input.h"
@@ -97,7 +98,7 @@ struct Collection : Window {
                 else if(SDL_GetWindowSizeInPixels(window,&ww,&wh) && wh>0)vlm.side=t2k_vlm::side_for(float(ww)/float(wh));
             }
         }
-#ifdef _WIN32
+#ifdef T2KN_GPU
         auto& m=(private_renderer?*private_renderer:triangles).materials;
         m.remaster=remaster();
         m.enhanced_crt=settings::Num("t2k_enhanced",2)==1 && settings::Num("t2k_enhanced_crt",0)==2;
@@ -277,7 +278,7 @@ struct Collection : Window {
         const bool light_layer=graphics==2 && mode==2 && settings::NumOften("t2k_trail_layers",1)!=0;
         ID3D11Texture2D* lights=nullptr;
         ID3D11Texture2D *raster=nullptr,*web=nullptr,*stars=nullptr;
-#ifdef _WIN32
+#ifdef T2KN_GPU
         if(layered || light_layer){
             auto* frame=dynamic_cast<const D3dPicture*>(displayed_frame.get());
             if(layered && frame && frame->has_raster){raster=frame->raster_texture.Get();web=frame->web_texture.Get();stars=frame->star_texture.Get();}

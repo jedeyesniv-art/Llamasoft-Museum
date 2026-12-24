@@ -402,7 +402,11 @@ void Reset() {
 
 bool Load(const std::string& core_dll, const std::string& game, const std::string& system_dir,
           const std::string& save_dir, std::string* err) {
+#ifdef __ANDROID__   // (the cores are the app's own libraries: found by name alone)
+  g_core.dll = SDL_LoadObject(("lib" + core_dll.substr(core_dll.find_last_of('/') + 1)).c_str());
+#else
   g_core.dll = SDL_LoadObject(core_dll.c_str());
+#endif
   if (!g_core.dll) { *err = "can't load " + core_dll + " (" + SDL_GetError() + ")"; return false; }
   bool ok = Sym(g_core.set_environment, "retro_set_environment") &&
             Sym(g_core.set_video_refresh, "retro_set_video_refresh") &&

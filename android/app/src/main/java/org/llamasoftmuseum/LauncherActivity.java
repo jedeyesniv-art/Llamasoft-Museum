@@ -2,8 +2,11 @@ package org.llamasoftmuseum;
 
 import android.app.ActivityManager;
 import android.content.Intent;
+import android.database.Cursor;
+import android.net.Uri;
 import android.os.Process;
 import android.os.SystemClock;
+import android.provider.OpenableColumns;
 import java.util.List;
 
 /** The launcher (liblauncher.so), which starts the other programs over itself. */
@@ -22,7 +25,7 @@ public class LauncherActivity extends ProgramActivity {
             SystemClock.sleep(20);
         running = true;
         runOnUiThread(() -> {
-            Intent i = new Intent(this, ProgramActivity.class);
+            Intent i = new Intent(this, PortActivity.runs(program) ? PortActivity.class : ProgramActivity.class);
             i.putExtra("program", program);
             i.putExtra("args", args);
             startActivityForResult(i, PROGRAM);
@@ -35,6 +38,13 @@ public class LauncherActivity extends ProgramActivity {
     public void killProgram() {
         int pid = pid();
         if (pid != 0) Process.killProcess(pid);
+    }
+
+    public String displayName(String uri) {
+        try (Cursor c = getContentResolver().query(Uri.parse(uri), new String[] { OpenableColumns.DISPLAY_NAME }, null, null, null)) {
+            if (c != null && c.moveToFirst() && c.getString(0) != null) return c.getString(0);
+        } catch (Exception e) { /* it goes without a name */ }
+        return "";
     }
 
     private int pid() {

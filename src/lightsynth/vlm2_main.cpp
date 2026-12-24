@@ -445,7 +445,7 @@ int main(int argc, char** argv) {
     if (m == "timer") return "Auto change: every " + std::to_string(int(settings::Num("auto_seconds", 60))) + " s";
     return "Auto change: off";
   };
-  if (!music::Active()) toast("Can't listen to the PC's sound (WASAPI loopback)");
+  if (!music::Active()) toast(music::kNoSound);
   else if (loaded) show_effect();
 
   auto set_fullscreen = [&](bool on) {

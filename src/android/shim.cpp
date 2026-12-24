@@ -22,6 +22,14 @@ namespace menu {
 bool IsOpen() __attribute__((weak));
 void Finger(int what, float x, float y) __attribute__((weak));
 }
+namespace blmenu {   // (the Atari programs')
+bool IsOpen() __attribute__((weak));
+void Finger(int what, float x, float y) __attribute__((weak));
+}
+namespace lsmenu {   // (Trip-A-Tron's)
+bool IsOpen() __attribute__((weak));
+void Finger(int what, float x, float y) __attribute__((weak));
+}
 namespace unzip {
 std::vector<Entry> ReadAll(const std::filesystem::path& zip, std::string* err) __attribute__((weak));
 }
@@ -31,11 +39,37 @@ namespace {
 constexpr Uint64 kLatchNs = 90000000ull;   // a key that came down and up at once is seen held this long
 Uint64 g_esc_until = 0, g_enter_until = 0;
 
-bool MenuOpen() { return menu::IsOpen && menu::IsOpen(); }
+using Finger = void (*)(int, float, float);
+// The menu that is open: is there one, and what takes fingers for it (null: made for a pad alone).
+bool MenuOpen(Finger* takes = nullptr) {
+  const struct { bool (*open)(); Finger finger; } all[] = {{menu::IsOpen, menu::Finger}, {blmenu::IsOpen, blmenu::Finger}, {lsmenu::IsOpen, lsmenu::Finger}};
+  bool open = false;   // (the Atari programs' menu:: stands in front of the one that is drawn)
+  for (const auto& m : all)
+    if (m.open && m.open()) {
+      open = true;
+      if (takes && m.finger) *takes = m.finger;
+    }
+  return open;
+}
+Finger MenuFinger() {
+  Finger f = nullptr;
+  MenuOpen(&f);
+  return f;
+}
 
 std::string Env(const char* name) {
   const char* v = std::getenv(name);
   return v ? v : "";
+}
+
+// The key that opens this program's menu: Esc, but where that is the old machine's own.
+SDL_Scancode MenuKey() {
+  static const SDL_Scancode key = [] {
+    const std::string p = Env("LM_PROGRAM");
+    return p == "llamatron" ? SDL_SCANCODE_F1 : p == "psychedelia" || p == "colourspace" ? SDL_SCANCODE_F10
+         : p == "tripatron" ? SDL_SCANCODE_UNKNOWN : SDL_SCANCODE_ESCAPE;
+  }();
+  return key;
 }
 
 // A method of the activity (App.java): void / boolean ones only.
@@ -74,7 +108,14 @@ extern "C" {
 const char* LM_GetBasePath() {
   static const std::string base = [] {
     std::string b = Env("LM_BASE");
-    if (!b.empty() && b.back() != '/') b += '/';
+    if (b.empty()) return b;
+    if (b.back() != '/') b += '/';
+    // (the folded-in collections' programs live in folders of their own, as in a PC play folder)
+    static const struct { const char *program, *folder; } kFolders[] = {
+        {"psychedelia", "lightsynth/"}, {"colourspace", "lightsynth/"}, {"vlm", "lightsynth/"}, {"vlm2", "lightsynth/"},
+        {"tripatron", "lightsynth/Trip-A-Tron/"}, {"t2k", "tempest/"}, {"t2k_native", "tempest/"}, {"t3k", "tempest/"}};
+    for (const auto& f : kFolders)
+      if (Env("LM_PROGRAM") == f.program) b += f.folder;
     return b;
   }();
   return base.empty() ? SDL_GetBasePath() : base.c_str();
@@ -84,9 +125,18 @@ bool LM_PollEvent(SDL_Event* e) {
   if (!e) return SDL_PollEvent(nullptr);
   while (SDL_PollEvent(e)) {
     if ((e->type == SDL_EVENT_KEY_DOWN || e->type == SDL_EVENT_KEY_UP) && e->key.scancode == SDL_SCANCODE_AC_BACK) {
-      e->key.scancode = SDL_SCANCODE_ESCAPE;
-      e->key.key = SDLK_ESCAPE;
-      if (e->type == SDL_EVENT_KEY_DOWN) g_esc_until = SDL_GetTicksNS() + kLatchNs;
+      const SDL_Scancode opens = MenuOpen() ? SDL_SCANCODE_ESCAPE : MenuKey();
+      if (opens == SDL_SCANCODE_UNKNOWN) {   // (its menu opens with the pad's Back alone)
+        const bool down = e->type == SDL_EVENT_KEY_DOWN;
+        *e = SDL_Event{};
+        e->type = down ? SDL_EVENT_GAMEPAD_BUTTON_DOWN : SDL_EVENT_GAMEPAD_BUTTON_UP;
+        e->gbutton.button = SDL_GAMEPAD_BUTTON_BACK;
+        e->gbutton.down = down;
+        return true;
+      }
+      e->key.scancode = opens;
+      e->key.key = SDL_GetKeyFromScancode(opens, SDL_KMOD_NONE, false);
+      if (e->type == SDL_EVENT_KEY_DOWN && opens == SDL_SCANCODE_ESCAPE) g_esc_until = SDL_GetTicksNS() + kLatchNs;
       return true;
     }
     if (e->type == SDL_EVENT_KEY_DOWN && e->key.scancode == SDL_SCANCODE_RETURN) g_enter_until = SDL_GetTicksNS() + kLatchNs;
@@ -94,13 +144,13 @@ bool LM_PollEvent(SDL_Event* e) {
     const bool as_mouse = (e->type == SDL_EVENT_MOUSE_MOTION && e->motion.which == SDL_TOUCH_MOUSEID) ||
                           ((e->type == SDL_EVENT_MOUSE_BUTTON_DOWN || e->type == SDL_EVENT_MOUSE_BUTTON_UP) &&
                            e->button.which == SDL_TOUCH_MOUSEID);
-    if (finger && MenuOpen() && menu::Finger) {
-      menu::Finger(e->type == SDL_EVENT_FINGER_DOWN ? 0 : e->type == SDL_EVENT_FINGER_MOTION ? 1 : e->type == SDL_EVENT_FINGER_UP ? 2 : 3,
+    if (const Finger takes = finger ? MenuFinger() : nullptr) {
+      takes(e->type == SDL_EVENT_FINGER_DOWN ? 0 : e->type == SDL_EVENT_FINGER_MOTION ? 1 : e->type == SDL_EVENT_FINGER_UP ? 2 : 3,
                    e->tfinger.x, e->tfinger.y);
       continue;
     }
     // (a touch as the mouse: the launcher's taps; a game has the touch controls instead)
-    if (as_mouse && (MenuOpen() || !android::IsLauncher())) continue;
+    if (as_mouse && (MenuFinger() || !android::IsLauncher())) continue;
     return true;
   }
   return false;
@@ -120,7 +170,7 @@ const bool* LM_GetKeyboardState(int* n) {
 
 bool LM_RenderPresent(SDL_Renderer* r) {
   if (!android::IsLauncher()) {
-    touch::Suspend(MenuOpen());
+    touch::Suspend(MenuFinger() != nullptr);   // (a menu fingers can't work: the touch pad does)
     touch::Draw(r);
   }
   return SDL_RenderPresent(r);
@@ -171,19 +221,55 @@ void Kill() {
   if (const jmethodID m = c.Method("killProgram", "()V")) c.env->CallVoidMethod(c.activity, m);
 }
 
+// The file's own name (a content:// address has none in it).
+static std::string DisplayName(const std::string& uri) {
+  Call c;
+  const jmethodID m = c.Method("displayName", "(Ljava/lang/String;)Ljava/lang/String;");
+  if (!m) return {};
+  jstring u = c.env->NewStringUTF(uri.c_str());
+  jstring s = static_cast<jstring>(c.env->CallObjectMethod(c.activity, m, u));
+  std::string name;
+  if (c.env->ExceptionCheck()) c.env->ExceptionClear(), s = nullptr;
+  if (s) {
+    const char* p = c.env->GetStringUTFChars(s, nullptr);
+    name = p;
+    c.env->ReleaseStringUTFChars(s, p);
+    c.env->DeleteLocalRef(s);
+  }
+  c.env->DeleteLocalRef(u);
+  return name;
+}
+
 int TakeFiles(const std::vector<std::string>& uris, const std::string& dir) {
   std::error_code ec;
   fs::create_directories(dir, ec);
   int taken = 0, serial = 0;
+  std::vector<char> piece(1 << 20);   // (a disc image may be bigger than the memory there is)
   for (const std::string& u : uris) {
-    size_t size = 0;
-    void* data = SDL_LoadFile(u.c_str(), &size);   // (content://: SDL asks Android for it)
-    if (!data) { SDL_Log("game files: %s: %s", u.c_str(), SDL_GetError()); continue; }
-    fs::path out;
-    do out = fs::path(dir) / ("added_" + std::to_string(++serial) + ".bin"); while (fs::exists(out, ec));
-    std::ofstream(out, std::ios::binary).write(static_cast<const char*>(data), std::streamsize(size));
-    const bool zip = size > 4 && std::memcmp(data, "PK\3\4", 4) == 0;
-    SDL_free(data);
+    SDL_IOStream* in = SDL_IOFromFile(u.c_str(), "rb");   // (content://: SDL asks Android for it)
+    if (!in) { SDL_Log("game files: %s: %s", u.c_str(), SDL_GetError()); continue; }
+    // its own name where Android tells it: some files are known by name (Tempest's disc)
+    std::string name = DisplayName(u);
+    for (char& c : name) if (c == '/' || c == '\\') c = '_';
+    while (name.empty() || name[0] == '.') name = "added_" + std::to_string(++serial) + ".bin";
+    std::string ext = fs::path(name).extension().string();
+    for (char& c : ext) c = char(std::tolower(static_cast<unsigned char>(c)));
+    fs::path to = dir;
+    if (ext == ".mp3" || ext == ".flac" || ext == ".wav") to = fs::path(Env("LM_OUTSIDE")) / "Music";   // (for the light synths)
+    fs::create_directories(to, ec);
+    const fs::path out = to / name, part = to / (name + ".part");
+    bool ok = true, zip = false, first = true;
+    {
+      std::ofstream f(part, std::ios::binary);
+      for (size_t n; (n = SDL_ReadIO(in, piece.data(), piece.size())) > 0; first = false) {
+        if (first) zip = n > 4 && std::memcmp(piece.data(), "PK\3\4", 4) == 0;
+        if (!f.write(piece.data(), std::streamsize(n))) break;
+      }
+      ok = f.good() && !first && SDL_GetIOStatus(in) == SDL_IO_STATUS_EOF;
+    }
+    SDL_CloseIO(in);
+    if (ok) fs::rename(part, out, ec);
+    if (!ok || ec) { SDL_Log("game files: %s could not be copied", name.c_str()); fs::remove(part, ec); continue; }
     ++taken;
     if (zip && unzip::ReadAll) {   // (a folder of game files sent as one zip; the zip itself is kept: some games want it)
       std::string err;

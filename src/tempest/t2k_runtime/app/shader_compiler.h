@@ -15,6 +15,7 @@
 // T2KN_SYSTEM_COMPILER=1: the system's (tests). T2KN_COMPILE_SHADERS=1: nothing built in, as before (tests).
 #include <d3d11.h>
 #include <d3dcompiler.h>
+#ifdef _WIN32   // (elsewhere: src/tempest/d3dlite/d3dcompiler.h)
 #include <windows.h>
 #include <wrl/client.h>
 #include <atomic>
@@ -129,3 +130,4 @@ inline void Prepare(ID3D11Device* device){
 }
 }
 #define D3DCompile(...) t2k_shaders::compile(__VA_ARGS__)
+#endif

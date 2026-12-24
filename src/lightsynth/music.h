@@ -31,6 +31,12 @@ bool StartLoopback();
 bool StartTestFile(const std::string& path);
 void LoopTestFile(bool on);   // (the museum: the test file round again at its end, not silence after it)
 bool Active();
+// What to say when it isn't.
+#ifdef __ANDROID__
+inline constexpr const char* kNoSound = "Music: add some in the launcher (Add game files), or allow the microphone";
+#else
+inline constexpr const char* kNoSound = "Can't listen to the PC's sound (WASAPI loopback)";
+#endif
 
 // Once per game frame, dt = seconds since the last call.
 Frame Analyse(double dt);

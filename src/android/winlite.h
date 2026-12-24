@@ -6,7 +6,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cwchar>
+#include <ctime>
 #include <cwctype>
+#include <strings.h>
 #include <string>
 
 #include "shim.h"
@@ -62,6 +64,22 @@ inline std::wstring WinliteWide(const char* s) { return std::wstring(s, s + std:
 inline int _wcsicmp(const wchar_t* a, const wchar_t* b) { return wcscasecmp(a, b); }
 inline int _wcsicmp(const char* a, const wchar_t* b) { return wcscasecmp(WinliteWide(a).c_str(), b); }
 #define _stricmp strcasecmp
+inline std::string WinliteNarrow(const wchar_t* w) {   // UTF-32 -> UTF-8
+  std::string s;
+  for (; *w; ++w) {
+    const uint32_t c = uint32_t(*w);
+    if (c < 0x80) s += char(c);
+    else if (c < 0x800) s += char(0xC0 | c >> 6), s += char(0x80 | (c & 63));
+    else if (c < 0x10000) s += char(0xE0 | c >> 12), s += char(0x80 | (c >> 6 & 63)), s += char(0x80 | (c & 63));
+    else s += char(0xF0 | c >> 18), s += char(0x80 | (c >> 12 & 63)), s += char(0x80 | (c >> 6 & 63)), s += char(0x80 | (c & 63));
+  }
+  return s;
+}
+inline FILE* _wfopen(const wchar_t* path, const wchar_t* mode) { return _wfopen(WinliteNarrow(path).c_str(), mode); }
+inline int _wfopen_s(FILE** f, const wchar_t* path, const wchar_t* mode) { return (*f = _wfopen(path, mode)) ? 0 : 1; }
+inline int localtime_s(std::tm* out, const std::time_t* t) { return localtime_r(t, out) ? 0 : 1; }
+// (the Lightshow's shared memory: not on Android)
+inline int shm_open(const char*, int, int) { return -1; }
 
 // Nothing to find, start or show: each answers "no".
 inline DWORD GetLogicalDrives() { return 0; }

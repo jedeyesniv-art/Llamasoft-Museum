@@ -44,11 +44,20 @@ final class App {
         }
     }
 
-    /** app/userdata and "app/Game Files" are links to the player's folder outside. */
+    /** app/userdata, "app/Game Files" and the like are links to the player's folder outside. */
     static void links(Context c) throws IOException {
-        for (String name : new String[] { "userdata", "Game Files" }) {
-            File there = new File(outside(c), name), link = new File(base(c), name);
+        // (the folded-in collections' programs have a userdata of their own, and look for game files in "game" beside them)
+        String[][] all = {
+            { "userdata", "userdata" }, { "Game Files", "Game Files" },
+            { "lightsynth/userdata", "lightsynth/userdata" }, { "lightsynth/game", "Game Files" },
+            { "lightsynth/Trip-A-Tron/userdata", "lightsynth/Trip-A-Tron/userdata" },
+            { "tempest/userdata", "tempest/userdata" }, { "tempest/game", "Game Files" },
+        };
+        new File(outside(c), "Music").mkdirs();   // (the player's own, for the light synths: music_source.h)
+        for (String[] pair : all) {
+            File there = new File(outside(c), pair[1]), link = new File(base(c), pair[0]);
             there.mkdirs();
+            link.getParentFile().mkdirs();
             if (link.exists()) continue;
             try {
                 Os.symlink(there.getPath(), link.getPath());

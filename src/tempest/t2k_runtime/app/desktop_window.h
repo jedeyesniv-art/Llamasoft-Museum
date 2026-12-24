@@ -2,10 +2,12 @@
 #include "../../../exhibit_link.h"   // (THE MUSEUM: this repo's addition, --exhibit=PORT; keep it through a sync)
 #include "render_profile.h"
 #include "cartridge_runtime.h"
-#ifdef _WIN32
+#include "shared_texture.h"   // (T2KN_GPU)
+#ifdef T2KN_GPU
 #include "feedback_gpu.h"
 #include "triangle_gpu.h"
 #endif
+#include "gpu_timer.h"   // (GPU_TIME: nothing outside Windows)
 #include "file_eeprom.h"
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -25,11 +27,12 @@ namespace t2k_desktop {
 inline void require(bool ok){if(!ok)throw std::runtime_error(SDL_GetError());}
 struct Window : CartridgeOutput {
     using Clock=std::chrono::steady_clock;
-#ifdef _WIN32
+    // Enhanced / Remaster only with a GPU renderer (shared_texture.h); otherwise Original
+    bool enhanced_graphics() const override{return gpu_frames();}
+#ifdef T2KN_GPU
     TriangleGpu triangles;
     bool shared_renderer=false;
     std::unique_ptr<TriangleGpu> private_renderer;
-    bool enhanced_graphics() const override{return gpu_frames();}
     void open_windows_renderer(ID3D11Device* display){
         gpu_timer::Init(display);   // (collection) T2KN_GPU_TIMES
         t2k_shaders::Prepare(display);   // (collection) every shader ready before the first picture (shader_compiler.h)
@@ -59,9 +62,8 @@ struct Window : CartridgeOutput {
         if(!props)return nullptr;
         const bool configured=SDL_SetNumberProperty(props,SDL_PROP_TEXTURE_CREATE_FORMAT_NUMBER,SDL_PIXELFORMAT_ARGB8888) &&
             SDL_SetNumberProperty(props,SDL_PROP_TEXTURE_CREATE_WIDTH_NUMBER,frame.width) &&
-            SDL_SetNumberProperty(props,SDL_PROP_TEXTURE_CREATE_HEIGHT_NUMBER,frame.height) &&
-            SDL_SetPointerProperty(props,SDL_PROP_TEXTURE_CREATE_D3D11_TEXTURE_POINTER,picture->texture.Get());
-        auto* view=configured?SDL_CreateTextureWithProperties(renderer,props):nullptr;
+            SDL_SetNumberProperty(props,SDL_PROP_TEXTURE_CREATE_HEIGHT_NUMBER,frame.height);
+        auto* view=configured?shared_texture::show(renderer,props,picture->texture.Get()):nullptr;
         SDL_DestroyProperties(props);
         if(!view)return nullptr;
         if(!SDL_SetTextureBlendMode(view,SDL_BLENDMODE_NONE) || !SDL_SetTextureScaleMode(view,SDL_SCALEMODE_LINEAR)){
@@ -106,17 +108,24 @@ struct Window : CartridgeOutput {
         return std::max(1,int(std::lround(std::min(w*f/320.,h*f/240.))));
     }
     void begin_frame_upload(){
-#ifdef _WIN32
+#ifdef T2KN_GPU
         // The game and SDL share the immediate context. Invalidate SDL's
         // cached bindings at every handoff, including enhanced-to-raw frames.
         if(shared_renderer)require(SDL_FlushRenderer(renderer));
 #endif
     }
     unsigned picture_columns=0,raw_columns=0;
+    static bool update_texture(SDL_Texture* t,const void* p,int pitch){
+#ifdef T2KN_GPU
+        return shared_texture::update(t,p,pitch);
+#else
+        return SDL_UpdateTexture(t,nullptr,p,pitch);
+#endif
+    }
     void display_frame(const FrameImage& frame) override{
         picture_columns=frame.width/(std::max(1u,frame.height/(pal?280u:240u)));
         begin_frame_upload();
-#ifdef _WIN32
+#ifdef T2KN_GPU
         displayed_view=display_view(frame);
         displayed_frame=displayed_view?frame.gpu:nullptr;
         if(displayed_view){showing_native=true;present();return;}
@@ -130,9 +139,9 @@ struct Window : CartridgeOutput {
             require(SDL_SetTextureBlendMode(native_texture,SDL_BLENDMODE_NONE));
             require(SDL_SetTextureScaleMode(native_texture,SDL_SCALEMODE_LINEAR));
         }
-#ifdef _WIN32
+#ifdef T2KN_GPU
         if(frame.gpu){
-            auto* dst=static_cast<ID3D11Texture2D*>(SDL_GetPointerProperty(SDL_GetTextureProperties(native_texture),SDL_PROP_TEXTURE_D3D11_TEXTURE_POINTER,nullptr));
+            auto* dst=shared_texture::of(native_texture);
             if(!shared_renderer || !triangles.copy_picture(*frame.gpu,dst)){
                 std::vector<uint32_t> rgb;frame.gpu->download(rgb);
                 for(auto& pixel:rgb)pixel|=0xff000000u;
@@ -140,7 +149,7 @@ struct Window : CartridgeOutput {
             }
         }else
 #endif
-        {profile::Timer timer(profile::upload);require(SDL_UpdateTexture(native_texture,nullptr,frame.rgb.data(),int(frame.width*4)));}
+        {profile::Timer timer(profile::upload);require(update_texture(native_texture,frame.rgb.data(),int(frame.width*4)));}
         showing_native=true;present();
     }
     SDL_AudioStream* stream=nullptr;
@@ -165,9 +174,8 @@ struct Window : CartridgeOutput {
 #endif
         if(!renderer)renderer=SDL_CreateRenderer(window,nullptr);
         require(renderer!=nullptr);
-#ifdef _WIN32
-        open_windows_renderer(static_cast<ID3D11Device*>(SDL_GetPointerProperty(
-            SDL_GetRendererProperties(renderer),SDL_PROP_RENDERER_D3D11_DEVICE_POINTER,nullptr)));
+#ifdef T2KN_GPU
+        open_windows_renderer(shared_texture::device(renderer));
 #endif
         require(SDL_SetRenderLogicalPresentation(renderer,960,720,SDL_LOGICAL_PRESENTATION_LETTERBOX));
         raw_columns=width;picture_columns=width;
@@ -187,10 +195,13 @@ struct Window : CartridgeOutput {
         start=Clock::now();
     }
     ~Window(){
-#ifdef _WIN32
+#ifdef T2KN_GPU
         for(auto& entry:display_textures)SDL_DestroyTexture(entry.view);
 #endif
         SDL_DestroyTexture(native_texture);SDL_DestroyAudioStream(stream);SDL_DestroyTexture(texture);
+#ifdef T2KN_GPU
+        shared_texture::close();
+#endif
         SDL_DestroyRenderer(renderer);SDL_DestroyWindow(window);SDL_Quit();
     }
     void audio(StereoSample sample) override{samples.push_back(sample);}
@@ -216,12 +227,15 @@ struct Window : CartridgeOutput {
         picture_spill=double(picture_width)/logical_width;
         require(SDL_SetRenderLogicalPresentation(renderer,logical_width,720,SDL_LOGICAL_PRESENTATION_LETTERBOX));
         require(SDL_SetRenderDrawColor(renderer,0,0,0,255));require(SDL_RenderClear(renderer));
-#ifdef _WIN32
+#ifdef T2KN_GPU
         if(!picture && showing_native)picture=displayed_view;
 #endif
         const float row=720.f/shown_rows();
         const SDL_FRect dst{(logical_width-picture_width)/2.f,-row*top_rows(),float(picture_width),row*(pal?280:240)};
         SDL_Texture* filtered;{GPU_TIME(crt);filtered=filter_picture(picture?picture:(showing_native?native_texture:texture));}
+#ifdef T2KN_GPU
+        shared_texture::submit();   // (our drawing goes to the GPU before SDL's, which shows it)
+#endif
         require(SDL_RenderTexture(renderer,filtered,nullptr,&dst));
         const SDL_Rect overlay_area{(logical_width-960)/2,0,960,720};
         require(SDL_SetRenderViewport(renderer,&overlay_area));
@@ -234,7 +248,7 @@ struct Window : CartridgeOutput {
             const double ms=std::chrono::duration<double,std::milli>(Clock::now()-before).count();
             ++presents_made;present_ms_sum+=ms;present_ms_worst=std::max(present_ms_worst,ms);
             exhibit::AfterPresent();}
-#ifdef _WIN32
+#ifdef T2KN_GPU
         gpu_timer::EndFrame();
 #endif
         did_present();
@@ -249,7 +263,7 @@ struct Window : CartridgeOutput {
     }
     void display_picture(std::span<const uint16_t> cry) override{
         begin_frame_upload();showing_native=false;
-#ifdef _WIN32
+#ifdef T2KN_GPU
         displayed_frame.reset();displayed_view=nullptr;
 #endif
         picture_columns=unsigned(cry.size()/(pal?280:240));
@@ -263,7 +277,7 @@ struct Window : CartridgeOutput {
         pixels.resize(cry.size());
         for(size_t i=0;i<cry.size();++i)pixels[i]=0xff000000|colours[cry[i]];
         touch_up_picture(pixels.data(),picture_columns,pal?280:240);
-        {profile::Timer timer(profile::upload);require(SDL_UpdateTexture(texture,nullptr,pixels.data(),int(picture_columns*4)));}
+        {profile::Timer timer(profile::upload);require(update_texture(texture,pixels.data(),int(picture_columns*4)));}
         present();
     }
     void video(std::span<const uint16_t> cry,ControllerMatrix&) override{

@@ -5,11 +5,18 @@ as we can bring"; touch controls that can be turned off, real controllers, "a co
 in it. PLAN.md says what is next.
 
 ## Now
-- In: the launcher (all three views, its menu, filter, documents, credits, sounds) and the 28 8-bit tiles, 41 native
-  versions, with the CRT looks. Seen on the emulator only (Android 15): x86_64, and the phone's ARM build under the
-  emulator's translation. NOT YET ON A PHONE: speed (run-ahead, CRT++), sound delay, the feel of the touch controls.
-- Not offered (the launcher leaves out what the app has no program for): everything else, until its program is ported.
-- Can't come: the Steam games, Deflex / Hover Bovver 2 for Windows, Minotaur Rescue VR (Windows programs).
+- In: 56 tiles, everything but the list below. The launcher; the 28 8-bit tiles (41 native versions); Llamasoft on the
+  Atari (ST, STE, TT, Falcon, Defender 2000), Super Gridrunner ST + Amiga; Psychedelia, Colourspace (+ ST), Trip-A-Tron,
+  VLM, VLM-2; Tempest 2000 (native in all three Graphics, and the Jaguar's), 2500, 3000; Gridrunner++ (both editions);
+  the nine iOS games (OpenMinotaur: Frogacuda's native versions, not touchHLE).
+- The player's own files (Add game files): Tempest 2000, 2500, 3000, VLM, VLM-2 - dimmed until then.
+- The light synths hear Android/data/.../files/Music (Add game files puts mp3 / flac / wav there), else the microphone:
+  Android lets no app hear the others.
+- Seen on emulators only: x86_64, and the phone's ARM build under translation. NOT YET ON A PHONE: speed (run-ahead,
+  CRT++, VLM-2, Tempest's Remaster), sound delay, the feel of the touch controls, a real pad in the newer programs.
+- Not in: the Steam games, Deflex / Hover Bovver 2 for Windows, Minotaur Rescue VR, Neon Revolution (Windows programs);
+  the Lightshow (it drives the synths' windows); Neon (ReXGlue: its SDK is Windows x64 here, a port of its own); TxK
+  (Vita3K: the same). The launcher leaves out what the app has no program for.
 
 ## Build
 Tools, once: C:\Android\sdk (platform 35, build-tools 35, NDK 27.2.12479018), C:\Android\jdk (JDK 21).
@@ -17,7 +24,8 @@ Tools, once: C:\Android\sdk (platform 35, build-tools 35, NDK 27.2.12479018), C:
 - `bash tools/android/build_apk.sh --phone` -> build-android\LlamasoftMuseum.apk (64-bit ARM). Without --phone: the
   emulator's x86_64 too. --no-games: without the game files. --no-documents: without the manuals (135 MB).
 - Signed with this PC's debug key: a phone takes an update only from the same key. A release needs a key of its own.
-- Shaders changed: `python -I tools/build_shaders.py` (Windows) AND `python -I tools/build_spirv.py` (Android).
+- Shaders changed: `python -I tools/build_shaders.py` (Windows) AND `python -I tools/build_spirv.py <each folder
+  touched>` (Android: without a folder src/shaders alone); native Tempest's: `tools/tempest/t2kn_shaders.py --spirv`.
 
 ## How it is put together
 - android/app: Gradle packs only. SetupActivity unpacks assets/app.zip into files/app (= Collection\ in a play folder) at
@@ -33,6 +41,13 @@ Tools, once: C:\Android\sdk (platform 35, build-tools 35, NDK 27.2.12479018), C:
   update keeps them, uninstalling deletes them.
 - menu.cpp: menu::Finger (tap a row, its value's left half steps down, drag scrolls, a tap beside closes); bigger rows.
 
+- The older menus (Lightsynth's, Tempest's, Defender 2000's, Trip-A-Tron's): src/android/menu_finger.h, included in each.
+- PortActivity: Frogacuda's two programs (grpp_enhanced, openminotaur), built by their own CMakeLists (build.sh `port`),
+  with touch and Back of their own; ours in them: --volume, --one-game (third_party/patches).
+- Native Tempest 2000: one renderer, Direct3D 11's; src/tempest/d3dlite is the slice of it that it uses, on SDL's GPU
+  interface (Vulkan); app/shared_texture.h shares the pictures with SDL's renderer. T2KN_GPU = there is one.
+- Back opens each program's menu by its own key (shim.cpp MenuKey).
+
 ## Tests
 - tools/android/phone.sh (source it: shot, tap, key, log, crashes); `python -I tools/android/check_games.py` starts every
   offered 8-bit version on each running emulator -> logs\android\games. "still" = its picture did not change: a
@@ -45,3 +60,7 @@ Tools, once: C:\Android\sdk (platform 35, build-tools 35, NDK 27.2.12479018), C:
   remade, after a failed run: every symbol twice. build_cores.sh deletes it.
 - Os.setenv does not reach native code under ARM translation: App.environment sets everything again through SDL.
 - `adb shell input tap` is shorter than a frame: touches are held 100 ms at least.
+- VULKAN CHECKS NO ADDRESSES: a buffer read past its end is 0 in Direct3D 11 / 12 and may hang the GPU here - and HLSL's
+  "a ? Load(x) : b" loads whichever way a goes. VLM-2's warp did (vlm2_replay.comp.hlsl At): clamp first, then choose.
+- SPIR-V keeps a shader's own entry name (d3dlite reads it out of the program).
+- A second phone and long runs: the PC must not go to sleep under the emulators.

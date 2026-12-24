@@ -6,7 +6,8 @@
 #
 # In the repository already: third_party/zlib (inflate only, from libretro-atari800's copy), third_party/resid
 # (reSID from VICE 3.10, unmodified), third_party/patches, third_party/virtualjaguar (Virtual Jaguar, GPL-3, with
-# Llamasoft on the Atari's patches: LLAMASOFT-NOTES.txt - d2k.exe), third_party/miniaudio (0.11.21, public domain).
+# Llamasoft on the Atari's patches: LLAMASOFT-NOTES.txt - d2k.exe), third_party/miniaudio (0.11.21, public domain),
+# third_party/sse2neon (1.8.0, MIT, unmodified: VLM-2 on ARM).
 # Fetched here (a folder that already exists is left alone):
 #   third_party/SDL            SDL 3.4.16 (zlib licence), with third_party/patches/sdl (the Tempest fold)
 #   third_party/vice-libretro  libretro/vice-libretro @ 9dba3735 (GPL-2) + our patches (VIC-20 sound overflow: a
@@ -26,6 +27,9 @@
 #                              Llamasoft material and assets reserved - see its LICENSE.txt) + our patches (--edition,
 #                              --default-fullscreen, --quit-on-close, desktop GL on Proton), branch llamasoft-grpp -
 #                              Gridrunner++ (tools/gridrunner/build_grpp.bat; the Gridrunner Collection's)
+#   third_party/openminotaur   Frogacuda/OpenMinotaur @ f2c72242 (release 1.0.1; its code 0BSD, the games' material
+#                              Llamasoft's - see its LICENSE.txt) + our patch (--one-game, --volume), branch
+#                              llamasoft-openminotaur - the nine iOS games in the Android app
 #   third_party/touchhle       touchHLE/touchHLE @ ca1de89c (MPL-2.0) + the Minotaur Project's commits and ours (branch
 #                              llamasoft-touchhle; never offered upstream: touchHLE takes no AI-written code) and its
 #                              vendor submodules (SDL 2, dynarmic, openal-soft, stb) and Boost 1.81.0 (headers, for dynarmic) - the iOS games, minotaur.exe
@@ -67,6 +71,9 @@ fetch_at "$TP/libwebp" https://github.com/webmproject/libwebp 4fa21912338357f89e
 fetch_at "$TP/chips" https://github.com/floooh/chips 7ef8776f637a6424ac615da64de6b968b06de791
 fetch_at "$TP/grpp" https://github.com/Frogacuda/Gridrunner-Enhanced-Edition 5e7a8f985f40e3d7e49d42523eeb9a67818e49b3 \
   llamasoft-grpp "$TP/patches/grpp"
+# (the Android app's iOS games)
+fetch_at "$TP/openminotaur" https://github.com/Frogacuda/OpenMinotaur f2c72242ff8ffe56e68157fd3825913ef798f863 \
+  llamasoft-openminotaur "$TP/patches/openminotaur"
 
 if [ -e "$TP/touchhle" ]; then echo "exists, left alone: $TP/touchhle"
 else

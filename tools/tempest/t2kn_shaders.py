@@ -1,6 +1,8 @@
 """t2kn_shaders.py - native Tempest 2000's Direct3D 11 programs, compiled in advance.
 
   python -I tools/tempest/t2kn_shaders.py          compile them all -> res/tempest/t2kn_shaders.bin (embedded in the exe)
+  python -I tools/tempest/t2kn_shaders.py --spirv  the same for Vulkan (Android: src/tempest/d3dlite) with the Android NDK's
+                                                   glslc -> res/tempest/t2kn_shaders_spv.bin
   python -I tools/tempest/t2kn_shaders.py --check  1 if that file does not match the sources (nothing written)
 
 Run it after changing a shader in src/tempest/t2k_runtime/app (triangle_gpu.h, feedback_gpu.h, collection/
@@ -8,11 +10,12 @@ collection_crt.cpp, collection/shaders/*.hlsl). The programs are read out of tho
 raw string it names. app/shader_compiler.h finds them by the same key. Microsoft's compiler (Windows SDK Redist) makes
 them: Wine's own gets some wrong.
 """
-import ctypes, glob, os, re, struct, sys
+import ctypes, glob, os, re, struct, subprocess, sys, tempfile
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 APP = os.path.join(ROOT, 'src', 'tempest', 't2k_runtime', 'app')
 OUT = os.path.join(ROOT, 'res', 'tempest', 't2kn_shaders.bin')
+OUT_SPV = OUT[:-4] + '_spv.bin'
 LEVEL3 = 1 << 15
 KIND = {'vs': 0, 'ps': 1, 'cs': 2}
 
@@ -89,21 +92,77 @@ def compiler():
     return run
 
 
+SPACES = {'vs': {'t': 0, 's': 0, 'b': 1}, 'ps': {'t': 2, 's': 2, 'b': 3}, 'cs': {'t': 0, 's': 0, 'u': 1, 'b': 2}}
+
+
+def for_vulkan(source, stage):
+    """SDL GPU's places: each kind of thing in the descriptor set it wants, everything with a number."""
+    if 'Texture2DMS' in source:   # the averaging of a multisampled picture: SDL has made it already (d3dlite)
+        source = ('Texture2D faces;cbuffer Scale{float2 ratio;};'
+                  'float4 main(float4 p:SV_Position):SV_Target{return faces.Load(int3(uint2(p.xy*ratio),0));}')
+    source = re.sub(r'(^|[;}\n])(\s*Texture2D) (\w+);', r'\1\2 \3:register(t0);', source)
+    source = re.sub(r'(^|[;}\n])(\s*SamplerState) (\w+);', r'\1\2 \3:register(s0);', source)
+    source = re.sub(r'cbuffer (\w+)\s*\{', r'cbuffer \1:register(b0){', source)
+    return re.sub(r'register\s*\(\s*([tsbu])(\d+)\s*\)', lambda m: 'register(%s%s, space%d)' % (m[1], m[2], SPACES[stage].get(m[1], 0)), source)
+
+
+def used(code):
+    """(samplers, uniform blocks, storage pictures) a SPIR-V program takes: the highest binding of each + 1."""
+    words = struct.unpack('<%dI' % (len(code) // 4), code)
+    sets, binds, at = {}, {}, 5
+    while at < len(words):
+        size, op = words[at] >> 16, words[at] & 0xffff
+        if op == 71 and words[at + 2] == 34:
+            sets[words[at + 1]] = words[at + 3]
+        if op == 71 and words[at + 2] == 33:
+            binds[words[at + 1]] = words[at + 3]
+        at += size
+    return lambda space: max([binds[v] + 1 for v in sets if sets[v] == space], default=0)
+
+
+def spirv(todo, keys):
+    sdk = os.environ.get('ANDROID_HOME', r'C:\Android\sdk')
+    tool = sorted(glob.glob(os.path.join(sdk, 'ndk', '*', 'shader-tools', '*', 'glslc*')))
+    if not tool:
+        sys.exit('glslc not found (the Android NDK, in ANDROID_HOME)')
+    data = b'T2KS' + struct.pack('<I', len(todo))
+    with tempfile.TemporaryDirectory() as tmp:
+        for (source, entry, profile, define, _), k in zip(todo, keys):
+            stage = profile[:2]
+            name, out = os.path.join(tmp, 'p.hlsl'), os.path.join(tmp, 'p.spv')
+            open(name, 'w', encoding='utf-8', newline='\n').write(for_vulkan(source, stage))
+            r = subprocess.run([tool[-1], '-x', 'hlsl', '-fshader-stage=' + {'vs': 'vert', 'ps': 'frag', 'cs': 'comp'}[stage],
+                                '-fentry-point=' + entry, '-fauto-combined-image-sampler', '-O',
+                                *(['-D%s=1' % define] if define else []), '-o', out, name], capture_output=True, text=True)
+            if r.returncode:
+                sys.exit(f'{profile} {entry} {define}: ' + r.stderr + for_vulkan(source, stage)[:300])
+            code = open(out, 'rb').read()
+            n = used(code)
+            kind = KIND[stage] | n(SPACES[stage]['t']) << 8 | n(SPACES[stage]['b']) << 16 | (n(1) if stage == 'cs' else 0) << 24
+            data += struct.pack('<QII', k, kind, len(code)) + code
+    open(OUT_SPV, 'wb').write(data)
+    print(f'{len(todo)} shaders -> {os.path.relpath(OUT_SPV, ROOT)} ({len(data) // 1024} KB)')
+
+
 def main():
     todo = programs()
     keys = [key(*p) for p in todo]
-    if '--check' in sys.argv:
+    if '--spirv' in sys.argv:
+        return spirv(todo, keys)
+    for made in (OUT, OUT_SPV) if '--check' in sys.argv else ():
         have = set()
-        if os.path.exists(OUT):
-            data = open(OUT, 'rb').read()
+        if os.path.exists(made):
+            data = open(made, 'rb').read()
             at, n = 8, struct.unpack_from('<I', data, 4)[0]
             for _ in range(n):
                 k, _, size = struct.unpack_from('<QII', data, at)
                 have.add(k)
                 at += 16 + size
         if have != set(keys):
-            sys.exit(f'{len(set(keys) - have)} shaders missing, {len(have - set(keys))} no longer used: run tools/tempest/t2kn_shaders.py')
-        print(f'{len(keys)} shaders, all built in')
+            sys.exit(f'{len(set(keys) - have)} shaders missing, {len(have - set(keys))} no longer used: run tools/tempest/t2kn_shaders.py'
+                     + (' --spirv' if made == OUT_SPV else ''))
+        print(f'{len(keys)} shaders, all built in: {os.path.basename(made)}')
+    if '--check' in sys.argv:
         return
     run = compiler()
     data = b'T2KS' + struct.pack('<I', len(todo))

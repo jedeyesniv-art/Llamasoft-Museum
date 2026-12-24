@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <utility>
 #include <vector>
 
 #include "d2k/pixfont.h"   // (the same file as the Lightsynth / Tempest pixfont)
@@ -255,12 +256,20 @@ void Close() {
 }
 void SetSlotInfo(std::function<std::string()> f) { g_slot_info = std::move(f); }
 
-int Update(const Nav& nav, uint64_t now) {
+#ifdef __ANDROID__
+#include "../../../android/menu_finger.h"
+#endif
+
+int Update(const Nav& input, uint64_t now) {
+  Nav nav = input;
   const auto& items = Items();
   if (items.empty()) return kNone;
   if (!Selectable(items[g_sel])) Move(items, 1);
   Nav p = g_prev;
   g_prev = nav;
+#ifdef __ANDROID__
+  Touched(nav, p);
+#endif
 
   if (g_capture != 0) {            // waiting for a button to bind
     if (nav.cancel && !p.cancel) g_capture = 0;
@@ -346,7 +355,13 @@ void FillRect(SDL_Renderer* ren, float x, float y, float w, float h, pixfont::Co
   const SDL_FRect r{x, y, w, h};
   SDL_RenderFillRect(ren, &r);
 }
+#ifdef __ANDROID__   // (a phone: read closer, its rows tapped with a finger)
+constexpr float kRow = 15;
+float Unit(int h) { return std::max(2.f, h / 270.f); }
+#else
+constexpr float kRow = 11;
 float Unit(int h) { return std::max(2.f, h / 300.f); }
+#endif
 // Characters in from the left: sections' items 2, a fold's items 4.
 int Indent(const Item& i) { return i.kind == Kind::Header || i.section < 0 ? 0 : i.sub >= 0 ? 4 : 2; }
 }  // namespace
@@ -367,7 +382,7 @@ void Draw(SDL_Renderer* ren, int w, int h) {
   const float secs = float(double(now % 100000000000ull) / 1e9);
 
   const float u = Unit(h);                    // one font pixel
-  const float cw = 6 * u, lh = 11 * u;        // character advance / line height
+  const float cw = 6 * u, lh = kRow * u;        // character advance / line height
   const float pad = 7 * u;
   const float pw = std::floor(std::min(float(w), std::max(w * 0.5f, 44 * cw + 2 * pad)));   // panel width
   const float ox = -pw * (1 - shown);         // the slide
@@ -446,12 +461,22 @@ void Draw(SDL_Renderer* ren, int w, int h) {
   if (sel_line0 + sel_lines > g_scroll + view_lines) g_scroll = float(sel_line0 + sel_lines - view_lines);
   g_scroll = std::clamp(g_scroll, 0.f, float(std::max(0, total - view_lines)));
 
-  const float text_dy = 2 * u;   // the 7-unit glyphs centred in an 11-unit line
+  const float text_dy = (kRow - 7) / 2 * u;   // the 7-unit glyphs centred in an 11-unit line
   float y = list_top - g_scroll * lh;
+#ifdef __ANDROID__
+  HitFrame(ren);
+  g_hit_x0 = ox, g_hit_x1 = ox + pw, g_hit_lh = lh;
+#endif
   for (const Row& r : rows) {
     const Item& it = items[r.item];
     int n = int(r.label.size()) + (r.value_below ? 1 : 0);
     bool sel = r.item == g_sel;
+#ifdef __ANDROID__
+    if (const float y0 = std::max(y, list_top), y1 = std::min(y + n * lh, list_bottom); y1 > y0) {
+      const float vw = float(r.value.size()) * cw;
+      g_hits.push_back({r.item, y0, y1, ox + pw - pad - vw - 2 * cw, ox + pw - pad - vw / 2});
+    }
+#endif
     auto in_view = [&](float ly) { return ly >= list_top - 0.5f && ly + lh <= list_bottom + 0.5f; };
     if (sel) {   // the selection: a tinted bar with a glowing, gently pulsing marker on its left
       float y0 = std::max(y, list_top), y1 = std::min(y + n * lh, list_bottom);

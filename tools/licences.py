@@ -1,6 +1,6 @@
 """The licences folder of a play folder / release: every part we ship, who made it, its licence, where its source is.
 
-    python -I tools/licences.py OUT [--edition=collection|museum] [--release]
+    python -I tools/licences.py OUT [--edition=collection|museum|android] [--release]
 
 Writes OUT\\THIRD-PARTY-NOTICES.txt (the list: PARTS below), OUT\\SOURCE.txt, our own LICENSE and OUT\\texts\\ (each
 licence whole). The texts come from the parts' own copies in third_party\\, or licences\\texts\\ here where a part
@@ -63,6 +63,11 @@ PARTS = [
     ("Gridrunner++ Enhanced Edition 1.2.0, with our patches", "Frogacuda", "0BSD (its code); the game's material is Llamasoft's",
      "grpp\\ (its own licence files are there)", "https://github.com/Frogacuda/Gridrunner-Enhanced-Edition",
      [("Gridrunner++ Enhanced Edition - LICENSE.txt", T + "grpp/LICENSE.txt")], ""),
+    ("OpenMinotaur 1.0.1, with our patch (the Android app)", "Frogacuda", "0BSD (its code); the games' material is Llamasoft's",
+     "libopenminotaur.so", "https://github.com/Frogacuda/OpenMinotaur",
+     [("OpenMinotaur - LICENSE.txt", T + "openminotaur/LICENSE.txt"), ("OpenMinotaur - its third-party notices.txt", T + "openminotaur/THIRD-PARTY-NOTICES.txt")], "android"),
+    ("sse2neon 1.8.0 (the Android app)", "the sse2neon contributors", "MIT", "libvlm2.so", "https://github.com/DLTcollab/sse2neon",
+     [("sse2neon - MIT.txt", T + "sse2neon/LICENSE")], "android"),
     ("Tempest 2000 native and Tempest 3000 native", "Frogacuda, with this project's changes", "see its attribution",
      "tempest\\t2k_native.exe, tempest\\t3k.exe", "https://github.com/Frogacuda",
      [("Tempest 3000 native - attribution.txt", "licences/texts/Tempest 3000 native - attribution.txt")], ""),
@@ -118,7 +123,9 @@ def main():
     if release and not SOURCE_URL: sys.exit("licences: SOURCE_URL is not set (tools/licences.py): a release has to say where its source is")
     os.makedirs(texts, exist_ok=True)
     lines, missing = [], []
-    parts = [p for p in PARTS if museum or p[6] != "museum"]
+    editions = ("", "museum") if museum else ("", "android") if "--edition=android" in sys.argv else ("",)
+    parts = [p for p in PARTS if p[6] in editions]
+    if "android" in editions: parts = [p for p in parts if not p[0].startswith(("touchHLE", "Vita3K", "Neon"))]   # (not in the app)
     for i, (name, who, lic, where, src, files, _) in enumerate(parts, 1):
         lines += ["%d. %s" % (i, name), "    By:       " + who, "    Licence:  " + lic, "    Where:    " + where]
         if src: lines.append("    From:     " + src)
