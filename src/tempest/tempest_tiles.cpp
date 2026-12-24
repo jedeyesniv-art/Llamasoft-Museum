@@ -560,7 +560,12 @@ bool DiscOffer::Begin(const fs::path& base, bool on_start) {
   if (s_->ask != Ask::None) return true;
   s_->Look(base);
   s_->on_start = on_start;
-  if (s_->iso && !s_->nuz && (!on_start || settings::Num("t3k_offer_compress", 1) != 0)) s_->ask = Ask::Compress;
+#ifdef __ANDROID__   // (no libsndfile there to compress with: the image is played as it is)
+  const bool can = false;
+#else
+  const bool can = true;
+#endif
+  if (can && s_->iso && !s_->nuz && (!on_start || settings::Num("t3k_offer_compress", 1) != 0)) s_->ask = Ask::Compress;
   else if (s_->iso && s_->nuz && on_start && settings::Num("t3k_offer_delete", 1) != 0) s_->ask = Ask::Delete;
   return s_->ask != Ask::None;
 }

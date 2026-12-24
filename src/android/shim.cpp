@@ -240,22 +240,29 @@ static std::string DisplayName(const std::string& uri) {
   return name;
 }
 
-int TakeFiles(const std::vector<std::string>& uris, const std::string& dir) {
+std::vector<Taken> TakeFiles(const std::vector<std::string>& uris, const std::string& dir) {
   std::error_code ec;
   fs::create_directories(dir, ec);
-  int taken = 0, serial = 0;
+  std::vector<Taken> all;
+  int serial = 0;
   std::vector<char> piece(1 << 20);   // (a disc image may be bigger than the memory there is)
   for (const std::string& u : uris) {
     SDL_IOStream* in = SDL_IOFromFile(u.c_str(), "rb");   // (content://: SDL asks Android for it)
-    if (!in) { SDL_Log("game files: %s: %s", u.c_str(), SDL_GetError()); continue; }
+    if (!in) {
+      SDL_Log("game files: %s: %s", u.c_str(), SDL_GetError());
+      const std::string n = DisplayName(u);
+      all.push_back({n.empty() ? "A file" : n, {}, false});
+      continue;
+    }
     // its own name where Android tells it: some files are known by name (Tempest's disc)
     std::string name = DisplayName(u);
     for (char& c : name) if (c == '/' || c == '\\') c = '_';
-    while (name.empty() || name[0] == '.') name = "added_" + std::to_string(++serial) + ".bin";
+    if (name.empty() || name[0] == '.') name = "added_" + std::to_string(++serial) + ".bin";
     std::string ext = fs::path(name).extension().string();
     for (char& c : ext) c = char(std::tolower(static_cast<unsigned char>(c)));
     fs::path to = dir;
-    if (ext == ".mp3" || ext == ".flac" || ext == ".wav") to = fs::path(Env("LM_OUTSIDE")) / "Music";   // (for the light synths)
+    Taken t{name, {}, ext == ".mp3" || ext == ".flac" || ext == ".wav"};
+    if (t.music) to = fs::path(Env("LM_OUTSIDE")) / "Music";   // (for the light synths)
     fs::create_directories(to, ec);
     const fs::path out = to / name, part = to / (name + ".part");
     bool ok = true, zip = false, first = true;
@@ -269,19 +276,22 @@ int TakeFiles(const std::vector<std::string>& uris, const std::string& dir) {
     }
     SDL_CloseIO(in);
     if (ok) fs::rename(part, out, ec);
-    if (!ok || ec) { SDL_Log("game files: %s could not be copied", name.c_str()); fs::remove(part, ec); continue; }
-    ++taken;
+    if (!ok || ec) { SDL_Log("game files: %s could not be copied", name.c_str()); fs::remove(part, ec); all.push_back(t); continue; }
+    t.files.push_back(out.string());
     if (zip && unzip::ReadAll) {   // (a folder of game files sent as one zip; the zip itself is kept: some games want it)
       std::string err;
       int n = 0;
       for (const auto& e : unzip::ReadAll(out, &err)) {
         if (e.data.empty()) continue;
-        std::ofstream(fs::path(dir) / (out.stem().string() + "_" + std::to_string(++n) + ".bin"), std::ios::binary)
+        const fs::path piece_out = fs::path(dir) / (out.stem().string() + "_" + std::to_string(++n) + ".bin");
+        t.files.push_back(piece_out.string());
+        std::ofstream(piece_out, std::ios::binary)
             .write(reinterpret_cast<const char*>(e.data.data()), std::streamsize(e.data.size()));
       }
     }
+    all.push_back(t);
   }
-  return taken;
+  return all;
 }
 
 }  // namespace android

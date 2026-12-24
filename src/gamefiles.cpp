@@ -100,6 +100,34 @@ std::string U8(const fs::path& p) {
 }
 fs::path FromU8(const std::string& s) { return fs::path(std::u8string(s.begin(), s.end())); }
 
+// Tempest 3000's disc, by what is on it: an image (its first volume descriptor: system "NUON", volume "Tempest (NUON)")
+// or the compressed .nuz (LLNUONZ1: t3k_compress.cpp; its last piece's place). Any pressing, any name.
+enum class Disc { No, Iso, Nuz, CutShort };
+Disc T3kDisc(const fs::path& p, uint64_t size) {
+  if (size < (16u << 20)) return Disc::No;
+  std::ifstream f(p, std::ios::binary);
+  auto u = [](const char* b, int n) {
+    uint64_t v = 0;
+    for (int i = n; i-- > 0;) v = v << 8 | uint8_t(b[i]);
+    return v;
+  };
+  char h[128] = {};
+  f.read(h, 32);
+  if (f && std::string(h, 8) == "LLNUONZ1") {
+    const uint64_t n = u(h + 16, 4);
+    if (!n || n > 4096) return Disc::CutShort;
+    f.seekg(std::streamoff(32 + (n - 1) * 32));
+    if (!f.read(h, 32)) return Disc::CutShort;
+    return u(h + 16, 8) + u(h + 24, 8) <= size ? Disc::Nuz : Disc::CutShort;
+  }
+  f.clear();
+  f.seekg(16 * 2048);
+  if (!f.read(h, sizeof(h)) || std::string(h + 1, 5) != "CD001" || std::string(h + 8, 4) != "NUON" ||
+      std::string(h + 40, 7) != "Tempest")
+    return Disc::No;
+  return u(h + 80, 4) * 2048 <= size ? Disc::Iso : Disc::CutShort;
+}
+
 }  // namespace
 
 // The top: the launcher's folder (a play folder / release: base is its Collection\), or the repo's root (a build).
@@ -173,7 +201,35 @@ Report Sort(const fs::path& base, const fs::path& userdata, const fs::path& fold
       ++r.seen;
       const fs::path p = it->path();
       const uint64_t size = it->file_size(ec);
-      if (ec || !sizes.count(size)) continue;   // (no game file of ours is that size: not read)
+      if (ec) continue;
+      // Tempest 3000's disc: beside the one .nuz the table has, any image of it
+      if (const Disc disc = T3kDisc(p, size); disc == Disc::CutShort) {
+        r.what[U8(p)] = {Report::CutShort, "Tempest/Tempest 3000.iso"};
+        std::fprintf(stderr, "game files: %s is Tempest 3000's disc, cut short\n", U8(p).c_str());
+        continue;
+      } else if (disc == Disc::Iso || (disc == Disc::Nuz && !sizes.count(size))) {
+        const fs::path dir = root / "Tempest";
+        ++r.known;
+        r.what[U8(p)] = {Report::Known, disc == Disc::Iso ? "Tempest/Tempest 3000.iso" : "Tempest/Tempest 3000.nuz"};
+        if (fs::exists(dir / "Tempest 3000.iso", ec) || fs::exists(dir / "Tempest 3000.nuz", ec)) continue;
+        const fs::path dst = root / FromU8(r.what[U8(p)].second);
+        fs::create_directories(dir, ec);
+        fs::create_hard_link(p, dst, ec);
+        if (ec) {
+          fs::path part = dst;
+          part += ".part";   // (so a copy stopped half way is never taken for the disc)
+          ec.clear();
+          fs::copy_file(p, part, fs::copy_options::overwrite_existing, ec);
+          if (!ec) fs::rename(part, dst, ec);
+          std::error_code gone;
+          if (ec) fs::remove(part, gone);
+        }
+        if (!ec) ++r.placed;
+        std::fprintf(stderr, "game files: Tempest 3000's disc <- %s%s\n", U8(p).c_str(), ec ? ": not placed" : "");
+        ec.clear();
+        continue;
+      }
+      if (!sizes.count(size)) continue;   // (no game file of ours is that size: not read)
       const int64_t time = int64_t(it->last_write_time(ec).time_since_epoch().count());
       const std::string key = U8(p);
       uint32_t crc;
@@ -183,8 +239,13 @@ Report Sort(const fs::path& base, const fs::path& userdata, const fs::path& fold
         crc = Crc32(p);
       seen_cache[key] = {size, time, crc};
       auto [a, b] = table.equal_range({size, crc});
-      if (a == b) continue;
+      if (a == b) {
+        for (const auto& [k, e] : table)
+          if (k.first == size && e.kind != "ship") { r.what[key] = {Report::OtherDump, e.path}; break; }
+        continue;
+      }
       ++r.known;
+      r.what[key] = {Report::Known, a->second.path};
       for (auto e = a; e != b; ++e) {   // (the same file may be wanted in more than one place)
         const fs::path dst = root / FromU8(e->second.path);
         if (fs::exists(dst, ec)) {

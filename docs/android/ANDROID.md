@@ -57,6 +57,12 @@ Tools, once: C:\Android\sdk (platform 35, build-tools 35, NDK 27.2.12479018), C:
   controller, and then the phone's own tilt steers (with one, its stick is the tilt). No pad of
   ours on the screen: they are touch games. Back = the game's own; twice = the launcher.
 
+- ADD GAME FILES: android::TakeFiles copies the picked files into Game Files on a thread; gamefiles::Sort says what each
+  is (Report::what); the launcher's panel names those of no use and why (not the version needed / a disc image not
+  complete / nothing of ours / not readable) and takes our copies of them away - and the spare copy of a disc (no hard links
+  there). Tempest 3000's disc is known by what is on it, any name, on the PC too (gamefiles.cpp T3kDisc); no offer to
+  compress an .iso on Android (no libsndfile). The launcher's panels take a finger (lview::PromptHit).
+
 ## Tests
 - `python -I tools/android/check_games.py mino_goatup ...` = the iOS games on touchHLE, openmino_* = on OpenMinotaur.
 - tools/android/phone.sh (source it: shot, tap, key, log, crashes); `python -I tools/android/check_games.py` starts every

@@ -48,6 +48,8 @@
 #include "wine_prefix.h"
 
 #include <algorithm>
+#include <thread>
+#include <atomic>
 #include <cmath>
 #include <cctype>
 #include <ctime>
@@ -1649,6 +1651,15 @@ int main(int argc, char** argv) {
   std::mutex picked_mutex;   // (the folder picker answers on another thread)
   std::string picked_folder;
   std::pair<std::mutex*, std::string*> picked_user{&picked_mutex, &picked_folder};
+  // What could not be used of the files just added: a panel naming them (any button closes it).
+  std::string note_title;
+  std::vector<std::string> note_lines;
+#ifdef __ANDROID__
+  std::vector<android::Taken> taken;     // the files picked last: copied on a thread, then looked at by game_files
+  std::thread taking;
+  std::atomic<int> taking_state{0};      // 1 copying, 2 copied, 3 being looked at
+  struct TakingEnd { std::thread& t; ~TakingEnd() { if (t.joinable()) t.join(); } } taking_end{taking};   // (quit meanwhile)
+#endif
   // The credits page (Back > Credits): res/credits.txt beside the launcher, read when opened.
   bool credits_open = false;
   float credits_scroll = 0, credits_max = 0;
@@ -2847,9 +2858,16 @@ int main(int argc, char** argv) {
       const bool down = sc == SDL_SCANCODE_DOWN || b == SDL_GAMEPAD_BUTTON_DPAD_DOWN;
       const bool left = sc == SDL_SCANCODE_LEFT || b == SDL_GAMEPAD_BUTTON_DPAD_LEFT;
       const bool right = sc == SDL_SCANCODE_RIGHT || b == SDL_GAMEPAD_BUTTON_DPAD_RIGHT;
-      const bool ok = sc == SDL_SCANCODE_RETURN || sc == SDL_SCANCODE_KP_ENTER || sc == SDL_SCANCODE_SPACE ||
+      bool ok = sc == SDL_SCANCODE_RETURN || sc == SDL_SCANCODE_KP_ENTER || sc == SDL_SCANCODE_SPACE ||
                       b == SDL_GAMEPAD_BUTTON_SOUTH;
-      const bool cancel = sc == SDL_SCANCODE_ESCAPE || sc == SDL_SCANCODE_BACKSPACE || b == SDL_GAMEPAD_BUTTON_EAST;
+      bool cancel = sc == SDL_SCANCODE_ESCAPE || sc == SDL_SCANCODE_BACKSPACE || b == SDL_GAMEPAD_BUTTON_EAST;
+      if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && !menu::IsOpen() && (!note_title.empty() || up_ask || disc_offer.Up())) {
+        int ww = 1, wh = 1, ow = 1, oh = 1;   // a finger on a panel's buttons (window points -> picture pixels)
+        SDL_GetWindowSize(win, &ww, &wh);
+        SDL_GetRenderOutputSize(ren, &ow, &oh);
+        const int hit = lview::PromptHit(e.button.x * ow / std::max(1, ww), e.button.y * oh / std::max(1, wh));
+        (hit == 0 ? ok : cancel) |= hit >= 0;
+      }
       int view_step = 0;   // LT -1, RT +1
       if (e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION && live &&
           (e.gaxis.axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER || e.gaxis.axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER)) {
@@ -2894,7 +2912,9 @@ int main(int argc, char** argv) {
         if (ls_drop.Start(base, fs::path(std::u8string(reinterpret_cast<const char8_t*>(e.drop.data))))) message = "TAKING IT IN...";
         else message = "DROP VLM-2'S nuon.zip OR NEON'S dash.xex HERE";
       } else if (e.type == SDL_EVENT_GAMEPAD_ADDED) SDL_OpenGamepad(e.gdevice.which);
-      else if (up_ask && !menu::IsOpen()) {   // the update's question: A yes, B no / stop
+      else if (!note_title.empty() && !menu::IsOpen()) {   // (what was wrong with the files added)
+        if (ok || cancel) note_title.clear();
+      } else if (up_ask && !menu::IsOpen()) {   // the update's question: A yes, B no / stop
         if (ok || cancel) up_answer(ok);
       } else if (disc_offer.Up() && !menu::IsOpen()) {   // Tempest 3000's disc question: A yes, B no / cancel
         if ((ok || cancel) && disc_offer.Answer(ok) && disc_game >= 0) go(disc_game, LastChoice(games[disc_game]));
@@ -3177,6 +3197,15 @@ int main(int argc, char** argv) {
       const float ry = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_RIGHTY) / 32767.f;   // the list's notes: the right stick
       if (std::fabs(ry) > 0.25f) lview::ScrollNotes(float(ry * std::fabs(ry) * dt * 40));
     }
+#ifdef __ANDROID__
+    if (taking_state == 2 && game_files.State() != 1) {   // copied: what are they?
+      taking.join();
+      taking_state = 3;
+      message = "LOOKING THROUGH THE GAME FILES...";
+      game_files.Clear();
+      game_files.Start(base, udir);
+    }
+#endif
     if (game_files.State() == 2) {   // the game files folder looked through: anything new can start now
       const gamefiles::Report r = game_files.Result();
       game_files.Clear();
@@ -3190,6 +3219,50 @@ int main(int argc, char** argv) {
         std::snprintf(m, sizeof(m), r.no_folder ? "NO GAME FILES FOLDER" : "GAME FILES: NOTHING NEW (%d KNOWN)", r.known);
         message = m;
       }
+#ifdef __ANDROID__
+      if (taking_state == 3) {   // the files just added: say which are no use, and why
+        taking_state = 0;
+        using What = gamefiles::Report::What;
+        std::vector<std::string> bad;
+        std::string needed;
+        int good = 0, music = 0;
+        for (const android::Taken& t : taken) {
+          if (t.music) { t.files.empty() ? bad.push_back(t.name + ": could not be read") : void(++music); continue; }
+          if (t.files.empty()) { bad.push_back(t.name + ": could not be read (is there room on the phone?)"); continue; }
+          bool known = false, cut = false, other = false;
+          for (const std::string& f : t.files) {
+            const auto w = r.what.find(f);
+            if (w == r.what.end()) continue;
+            known |= w->second.first == What::Known;
+            cut |= w->second.first == What::CutShort;
+            if (w->second.first == What::OtherDump) other = true, needed = fs::path(w->second.second).filename().string();
+          }
+          std::error_code ec;
+          for (const std::string& f : t.files) {   // (our copies of what is no use: the player's own file stays)
+            const auto w = r.what.find(f);
+            if (w == r.what.end() || w->second.first != What::Known) { fs::remove(f, ec); continue; }
+            // A disc is not kept twice: Android has no hard links there, so the library's is a copy.
+            const uintmax_t size = fs::file_size(f, ec);
+            if (ec || size < (64u << 20)) continue;
+            const uintmax_t placed = fs::file_size(gamefiles::LibraryRoot(base) / w->second.second, ec);
+            if (!ec && placed == size) fs::remove(f, ec);
+          }
+          if (known) { ++good; continue; }
+          bad.push_back(t.name + (cut ? ": the disc image is not complete" : other ? ": not the version needed" : ": not a file any game here uses"));
+        }
+        taken.clear();
+        if (!bad.empty()) {
+          if (r.placed == 0) message.clear();
+          note_title = good + music ? "SOME FILES COULD NOT BE USED" : bad.size() == 1 ? "THAT FILE COULD NOT BE USED" : "THOSE FILES COULD NOT BE USED";
+          const size_t n = bad.size() > 4 ? 3 : bad.size();
+          note_lines.assign(bad.begin(), bad.begin() + n);
+          if (bad.size() > n) note_lines.push_back("and " + std::to_string(bad.size() - n) + " more");
+          note_lines.push_back(needed.empty() ? "A dimmed game's page says which file it needs." : "Needed: an exact copy of " + needed);
+        } else if (r.placed == 0) {
+          message = good ? "ALREADY HERE: NOTHING NEW" : "MUSIC ADDED FOR THE LIGHT SYNTHS";
+        }
+      }
+#endif
     }
     {
       std::string got;
@@ -3198,16 +3271,23 @@ int main(int argc, char** argv) {
         got.swap(picked_folder);
       }
       if (!got.empty()) {   // a game files folder chosen: look through it
-        message = "LOOKING THROUGH THE GAME FILES...";
 #ifdef __ANDROID__
         std::vector<std::string> uris;
         std::istringstream in(got);
         for (std::string l; std::getline(in, l);) uris.push_back(l);
-        if (!android::TakeFiles(uris, PathUtf8(gamefiles::Folder(base)))) message = "THOSE FILES COULD NOT BE READ";
+        if (taking_state == 0) {
+          message = "COPYING THE FILES...";
+          taking_state = 1;
+          taking = std::thread([&taken, &taking_state, uris, dir = PathUtf8(gamefiles::Folder(base))] {
+            taken = android::TakeFiles(uris, dir);
+            taking_state = 2;
+          });
+        }
 #else
+        message = "LOOKING THROUGH THE GAME FILES...";
         settings::Save("game_files", got);
-#endif
         game_files.Start(base, udir);
+#endif
       }
     }
     if (ls_drop.State() >= 2) {   // a dropped file taken in (or not): say so, and look again at what can start
@@ -3269,7 +3349,9 @@ int main(int argc, char** argv) {
       up_menu_old = true;
     }
     if (up_menu_old && !menu::Shown()) install_launcher_menu(), up_menu_old = false;
-    if (up_ask) {
+    if (!note_title.empty()) {
+      lview::DrawPrompt(ren, sel, note_title, note_lines, "A  OK", -1.f);
+    } else if (up_ask) {
       std::string title, buttons;
       std::vector<std::string> lines;
       float progress = -1.f;

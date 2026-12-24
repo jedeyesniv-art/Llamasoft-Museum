@@ -95,6 +95,8 @@ void SetExtraHint(const std::string& hint);
 // optional progress bar (progress < 0: none) and the buttons ("A  COMPRESS     B  NO").
 // The credits page (res/credits.txt's lines), scrolled `scroll` pixels; returns the furthest scroll there is.
 float DrawCredits(SDL_Renderer* ren, const std::vector<std::string>& lines, float scroll);
+// Which half of a prompt's row of buttons a point is on (picture pixels): 0 the first (A), 1 the second (B), -1 neither.
+int PromptHit(float x, float y);
 void DrawPrompt(SDL_Renderer* ren, int i, const std::string& title, const std::vector<std::string>& lines,
                 const std::string& buttons, float progress = -1.f);
 

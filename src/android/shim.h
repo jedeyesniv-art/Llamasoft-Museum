@@ -21,7 +21,13 @@ bool HaveProgram(const std::string& name);
 bool Start(const std::string& program, const std::vector<std::string>& args);
 bool Running();
 void Kill();
-// Files the player chose (Android gives an address, not a path) copied into `dir`; zips unpacked. The number copied.
-int TakeFiles(const std::vector<std::string>& uris, const std::string& dir);
+// Files the player chose (Android gives an address, not a path) copied into `dir`; zips unpacked. Slow for a disc: call it
+// on a thread of its own.
+struct Taken {
+  std::string name;                  // as the player knows it
+  std::vector<std::string> files;    // where it went: itself, then what was in it (empty: it could not be copied)
+  bool music = false;                // for the light synths, not a game file
+};
+std::vector<Taken> TakeFiles(const std::vector<std::string>& uris, const std::string& dir);
 
 }  // namespace android

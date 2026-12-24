@@ -9,6 +9,7 @@
 
 #include <atomic>
 #include <filesystem>
+#include <map>
 #include <string>
 #include <thread>
 
@@ -31,6 +32,9 @@ struct Report {
   int clashes = 0;     // where one goes, another file is (left alone)
   int needed = 0;      // the table's files not in the library (after this)
   bool no_folder = false, no_table = false;
+  // What each file in the folder is (by its path, UTF-8; one that is not here is nothing of ours):
+  enum What { Known, CutShort, OtherDump };   // OtherDump: the size of a file the player brings, other contents
+  std::map<std::string, std::pair<What, std::string>> what;   // ... and that file's path in the library
 };
 
 class Sorter {

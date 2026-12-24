@@ -819,6 +819,12 @@ void Draw(SDL_Renderer* ren, int sel, double dt_in, const std::string& message) 
 }
 
 // A question over the picker: the screen dimmed, a dark panel framed in warm white.
+int PromptHit(float x, float y) {
+  const float w = W(), h = H(), u = U(), pw = std::min(w * 0.9f, 1180 * u), foot = (h + 470 * u) / 2;
+  if (y < foot - 130 * u || y > foot + 20 * u || std::fabs(x - w / 2) > pw / 2) return -1;
+  return x < w / 2 ? 0 : 1;
+}
+
 void DrawPrompt(SDL_Renderer* ren, int, const std::string& title, const std::vector<std::string>& lines,
                 const std::string& buttons, float progress) {
   SDL_GetRenderOutputSize(ren, &g_w, &g_h);

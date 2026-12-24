@@ -406,7 +406,7 @@ overhaul" has them in full):
   game but the Windows / Steam ones, Neon and TxK -, touch controls / controllers. The first 56-tile version runs well on the owner's phone.
   THE IOS GAMES RUN ON OUR OWN TOUCHHLE since (emulators only): FOR THE OWNER: compare the two on the phone (menu: "The
   iOS games run on") - speed above all; touchHLE good enough = take OpenMinotaur out (and its asset question with it).
-  Open: say so when an added file is not one we know. Before a release: a signing key, an update path. To port back by hand:
+  Before a release: a signing key, an update path. To port back by hand:
   the changes to src/tempest, src/lightsynth (VLM-2's shader fix among them; its .msl.h is not remade), src/gridrunner.
 - PORTING (owner 2026-12-15: after the polish): Linux first, then Android - each program also as a library with an
   entry point (desktop keeps its exes), a small platform layer (from Lightsynth's mac_proc.h), shaders cross-compiled
