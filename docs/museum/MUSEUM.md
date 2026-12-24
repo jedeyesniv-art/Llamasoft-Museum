@@ -3104,6 +3104,10 @@ session, the floor, recentring, its rate, the controllers' bindings - Godot's de
     hidden, LB / RB / Y not theirs. Its buttons are the GAME's: always pad glyphs. Tests: --x=about_<tile>[,aboutdown].
     Not there: Space Giraffe's TV (two games on one spot), the bedroom's disks, the holodeck's panel, the handhelds.
   - THE HANDHELDS' ICONS (inventory.gd): "{LB}{RB} {Y}" small and dim over them ({Y} alone with one carried).
+- LOOK SPEED, FIELD OF VIEW, CREDITS (2026-12-23): Options > Controls has the pad's and the mouse's look speed (30 - 250 %,
+  controls/look_pad, look_mouse) and the field of view (56 - 92 degrees upright, 72 as built; view/fov). The view is the
+  walk's alone: main.gd eases back to 72 while a game or a seat has the pad (the seats are framed for it). None of the
+  three in VR. Credits (between Options and Quit) reads the launcher's credits.txt; stick, arrows or the wheel scroll it.
 - THE MENU (museum_menu.gd, drawn by hand): a column down the left; Resume, Warp (WARPS: one per major area, eleven),
   Options (Display: mode, size, vsync, frame limit Off / 30 .. 240; Graphics: Quality Low / Medium / High / Ultra /
   Custom, GI, shadows, AO, glow, reflections, haze, AA, upscaling Off / FSR 1 / FSR 2, 3D resolution; Controls;

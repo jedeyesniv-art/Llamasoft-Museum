@@ -169,7 +169,7 @@ const ROOM := [                     # year, title, retro8's id, the picture's bl
 	["1982", "BLITZKRIEG", "blitzkrieg_vic20_native", false],
 	["1983", "HEADBANGERS HEAVEN", "headbangers_heaven_zx_native", true],
 	["1983", "LASER ZONE", "laser_zone_c64_native", false],
-	["1983", "TRAXX", "traxx_vic20_native", false],
+	["1982", "TRAXX", "traxx_vic20_native", false],
 	["1983", "ATTACK OF THE MUTANT CAMELS", "amc_a8_native", false],   # (the Atari 8-bit's first: owner 2026-12-20)
 	["1983", "ROX 64", "rox_64_c64_native", false],
 	["1984", "METAGALACTIC LLAMAS BATTLE AT THE EDGE OF TIME", "metagalactic_llamas_c64_native", false],
@@ -213,6 +213,9 @@ var pos_given := false
 var bedroom_quiet := 0.0            # 0..1: the visitor is in the bedroom - every sound but its ST faded out
 var hall_bus := -1                  # the hall's sound (the screens' films, the lawn's music): shut out during the way in
 var zoom := 1.0                     # LT's zoom while walking (1 .. 2: _place_camera)
+var look_pad := 1.0                 # the look's speed, the right stick and the mouse (the menu's Options)
+var look_mouse := 1.0
+var fov_walk := 72.0                # the view's height while walking (the menu); a game or a seat has 72, as they were framed
 var fov_base := 72.0                # the view's height before the zoom, on a 16:9 screen (view_fov: any other)
 var hands_off := false             # a test run (--quit-after / --shot): no pad, keys or mouse of the owner's are read
 var since_600 := 0                  # (measuring: the clock at frame 600, when everything is up)
@@ -2847,7 +2850,7 @@ func _place_camera(delta: float) -> void:
 	# the corridor's seats see wide (the vault is all round); "Flat" lays the game's picture over the view
 	var on_vault := play == Play.SCREEN and play_screen == vault
 	var vs := seat % VAULT_SEATS.size()
-	fov_base = move_toward(fov_base, (80.0 if vs == 0 else 100.0 if vs == 1 else 72.0) if on_vault else 72.0, delta * 60.0)
+	fov_base = move_toward(fov_base, (80.0 if vs == 0 else 100.0 if vs == 1 else 72.0) if on_vault else 72.0 if play != Play.NONE or _pad_ours() else fov_walk, delta * 60.0)
 	# THE ZOOM (owner 2026-12-18: "a 2x analog camera zoom on the LT so we can look at things more closely"): while
 	# walking, LT's pull is the zoom - 1x to 2x, eased (the right mouse button: 2x); a game being played keeps its LT
 	var pull := 0.0
@@ -3485,6 +3488,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		room8.arcade.mouse_event(e)   # (Akka Arrh, I, Robot: the mouse is the game's)
 	elif e is InputEventMouseButton and e.pressed and about.is_open and (e.button_index == MOUSE_BUTTON_WHEEL_UP or e.button_index == MOUSE_BUTTON_WHEEL_DOWN):
 		about.wheel(-1.0 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0)   # (a game's text: the wheel scrolls it)
+	elif e is InputEventMouseButton and e.pressed and menu.is_open:
+		if e.button_index == MOUSE_BUTTON_WHEEL_UP or e.button_index == MOUSE_BUTTON_WHEEL_DOWN: menu.wheel(-1.0 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0)
 	elif e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and about.is_open:
 		about.mouse_moved(e.relative)   # (a game's text: the look stands still; a document's page moves)
 	elif e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and guide.is_open: pass   # (the book: the look stands still)
@@ -3493,8 +3498,8 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventMouseButton and e.pressed and reader.busy() and (e.button_index == MOUSE_BUTTON_WHEEL_UP or e.button_index == MOUSE_BUTTON_WHEEL_DOWN):
 		reader.wheel_turned(1.0 if e.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0)
 	elif e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		yaw -= e.relative.x * 0.0022 / zoom
-		pitch = clampf(pitch - e.relative.y * 0.0022 * (-1.0 if invert_mouse else 1.0) / zoom, -1.4, 1.4)
+		yaw -= e.relative.x * 0.0022 * look_mouse / zoom
+		pitch = clampf(pitch - e.relative.y * 0.0022 * look_mouse * (-1.0 if invert_mouse else 1.0) / zoom, -1.4, 1.4)
 	elif e is InputEventKey and e.pressed and not e.echo:
 		if e.keycode == KEY_ESCAPE:
 			if lab.active():   # (the way in skipped: straight into the hall)
@@ -3522,6 +3527,7 @@ func _look(d: int, delta: float) -> void:
 		vr.turn(look.x, delta)
 		return
 	if look.length() < 0.15: return
+	look *= look_pad
 	yaw -= look.x * 2.4 * delta / zoom   # (zoomed in: the look slower alike)
 	pitch = clampf(pitch + look.y * 1.8 * delta * (1.0 if invert_pad else -1.0) / zoom, -1.4, 1.4)
 

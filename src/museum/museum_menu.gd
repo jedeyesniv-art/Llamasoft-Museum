@@ -3,7 +3,7 @@ extends Control
 # functionally. Visual options should have a section ... FSR2 and the ability to lock the framerate ... keep the warp
 # options but trim them to one per major area"). Back on the pad (or Esc) while walking.
 #   Up / down chooses, left / right changes a setting, A (Enter, Space) does it, B (Backspace, Esc) goes back a page.
-#   Resume - Warp (one place per major area) - Options (Display, Graphics, Controls, Sound, Interface) - Quit.
+#   Resume - Warp (one place per major area) - Options (Display, Graphics, Controls, Sound, Interface) - Credits - Quit.
 #   --x=stands adds "Test areas" (the stands: the iPad, Neon as a cloud, the holodeck, the VLM in depth).
 # Drawn by hand (_draw) with the UI kit (ui.gd): a column down the left, the walk still seen beside it; every item has
 # a line saying what it does. The settings are kept in <userdata>/museum_settings.cfg.
@@ -33,8 +33,8 @@ const GI_NAMES := ["Off", "On", "High"]
 const AA_NAMES := ["Off", "MSAA 2x", "MSAA 4x", "TAA", "FXAA"]
 const UPSCALE_NAMES := ["Off", "FSR 1", "FSR 2"]
 const TITLES := {"main": "Paused", "warp": "Warp", "test": "Test areas", "options": "Options", "display": "Display",
-	"graphics": "Graphics", "controls": "Controls", "sound": "Sound", "interface": "Interface", "vr": "VR headset"}
-const PARENT := {"warp": "main", "test": "main", "options": "main", "display": "options", "graphics": "options",
+	"graphics": "Graphics", "controls": "Controls", "sound": "Sound", "interface": "Interface", "vr": "VR headset", "credits": "Credits"}
+const PARENT := {"warp": "main", "test": "main", "credits": "main", "options": "main", "display": "options", "graphics": "options",
 	"controls": "options", "sound": "options", "interface": "options", "vr": "options"}
 
 
@@ -71,6 +71,11 @@ var preset_i := 2
 var gfx := preset(2)
 var invert_pad := false             # (a fresh install looks the usual way - owner 2026-12-22; the owner's own setting is saved)
 var invert_mouse := false
+# THE LOOK (owner 2026-12-23): how fast the stick and the mouse turn the head (100 = as the museum was tuned), and the
+# view's height while walking, in degrees on a 16:9 screen (main.gd fov_base; a seat or a game keeps its own framing)
+var look_pad := 100
+var look_mouse := 100
+var fov := 72
 var master := 100
 var text_pct := 100
 var stats_on := false
@@ -174,6 +179,9 @@ func _load() -> void:
 	gfx.scale = clampi(cfg.get_value("graphics", "scale", cfg.get_value("display", "resolution_3d", 100)), 50, 100)
 	invert_pad = cfg.get_value("controls", "invert_pad", invert_pad)
 	invert_mouse = cfg.get_value("controls", "invert_mouse", invert_mouse)
+	look_pad = clampi(cfg.get_value("controls", "look_pad", look_pad), 30, 250)
+	look_mouse = clampi(cfg.get_value("controls", "look_mouse", look_mouse), 30, 250)
+	fov = clampi(cfg.get_value("view", "fov", fov), 56, 92)
 	master = clampi(cfg.get_value("sound", "master", master), 0, 100)
 	text_pct = clampi(cfg.get_value("view", "text_size", text_pct), 75, 200)
 	stats_on = cfg.get_value("view", "stats", stats_on)
@@ -204,6 +212,9 @@ func _save() -> void:
 	for k in gfx.keys(): cfg.set_value("graphics", k, gfx[k])
 	cfg.set_value("controls", "invert_pad", invert_pad)
 	cfg.set_value("controls", "invert_mouse", invert_mouse)
+	cfg.set_value("controls", "look_pad", look_pad)
+	cfg.set_value("controls", "look_mouse", look_mouse)
+	cfg.set_value("view", "fov", fov)
 	cfg.set_value("sound", "master", master)
 	cfg.set_value("view", "text_size", text_pct)
 	cfg.set_value("view", "stats", stats_on)
@@ -235,6 +246,9 @@ func apply() -> void:
 	main.apply_graphics(gfx)
 	main.invert_pad = invert_pad
 	main.invert_mouse = invert_mouse
+	main.look_pad = look_pad / 100.0
+	main.look_mouse = look_mouse / 100.0
+	main.fov_walk = float(fov)
 	main.show_stats = stats_on
 	main.set_text_scale(text_pct / 100.0)
 	main.prompt.modulate.a = 1.0 if prompts_on else 0.0
@@ -282,6 +296,7 @@ func back() -> void:
 func _go(to: String) -> void:
 	back_sel[page] = sel
 	page = to
+	if to == "credits": _credits_read()
 	sel = 0
 	queue_redraw()
 
@@ -298,6 +313,7 @@ func _on(b: bool) -> String:
 # The page's rows: [id, label, value ("" = none: an action or a way in), what it does].
 func _items() -> Array:
 	match page:
+		"credits": return []   # (words, not rows: _draw_credits)
 		"warp":
 			var list := []
 			for w in WARPS: list.append(["warp", w[0], "", "Go straight there."])
@@ -311,7 +327,7 @@ func _items() -> Array:
 			return vr_row + [
 				["display", "Display", "", "The window, vertical sync, the frame limit."],
 				["graphics", "Graphics", "", "Lighting, shadows, anti-aliasing, upscaling."],
-				["controls", "Controls", "", "Looking up and down, the game picture's lag."],
+				["controls", "Controls", "", "Look speed, field of view, the game picture's lag."],
 				["sound", "Sound", "", "The master volume."],
 				["interface", "Interface", "", "Text size, prompts, the stats line."]]
 		"display":
@@ -337,7 +353,11 @@ func _items() -> Array:
 				["auto_scale", "Automatic resolution", _on(auto_scale), "Lowers the 3D resolution for a moment when the graphics card can't keep up, and raises it again after."],
 				["zone_vlm", "Tempest Zone light machine", _on(zone_vlm), "The Virtual Light Machine over the Zone's dome, a program of its own. Off, the dome stands still: lighter on a Steam Deck."]]
 		"controls":
-			return [
+			var look := [] if main.vr != null else [   # (a headset has its own turning and its own view)
+				["look_pad", "Pad look speed", "%d%%" % look_pad, "How fast the right stick turns you."],
+				["look_mouse", "Mouse look speed", "%d%%" % look_mouse, "How fast the mouse turns you."],
+				["fov", "Field of view", "%d degrees" % fov, "How much you see as you walk, top to bottom: 72 is the museum's own. Games and seats keep their own view."]]
+			return look + [
 				["invert_pad", "Pad look up / down", "Inverted" if invert_pad else "Normal", "Which way the right stick looks."],
 				["invert_mouse", "Mouse look up / down", "Inverted" if invert_mouse else "Normal", "Which way the mouse looks."],
 				["show_controls", "Museum controls", "", "What the museum's own buttons do, on one page."],
@@ -357,6 +377,7 @@ func _items() -> Array:
 	var m := [["resume", "Resume", "", "Back to the walk."], ["warp", "Warp", "", "Jump to any area of the museum."]]
 	if main.tries.has("stands"): m.append(["test", "Test areas", "", "The stands, each on its own."])
 	m.append(["options", "Options", "", "Display, graphics, controls, sound."])
+	m.append(["credits", "Credits", "", "Who made the games, the museum, and everything in it."])
 	m.append(["quit", "Quit the museum", "", "Back to the Collection, or the desktop."])
 	return m
 
@@ -392,6 +413,12 @@ func update(d: int) -> void:
 	var right := _press("right", btn.call(JOY_BUTTON_DPAD_RIGHT) or ax > 0.6 or Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D), true)
 	var a := _press("a", btn.call(JOY_BUTTON_A) or Input.is_key_pressed(KEY_ENTER) or Input.is_key_pressed(KEY_SPACE))
 	var b := _press("b", btn.call(JOY_BUTTON_B) or btn.call(JOY_BUTTON_BACK) or Input.is_key_pressed(KEY_BACKSPACE))
+	if page == "credits":
+		var by := (ay if absf(ay) > 0.2 else 0.0) + (1.0 if held.down and ay < 0.2 else 0.0) - (1.0 if held.up and ay > -0.2 else 0.0)
+		credits_at = clampf(credits_at + by * 900.0 * get_process_delta_time(), 0.0, credits_max)
+		if b: back()
+		queue_redraw()
+		return
 	var items := _items()
 	var n := items.size()
 	if up: sel = posmod(sel - 1, n)
@@ -439,6 +466,9 @@ func _change(id: String, by: int) -> void:
 		"scale": gfx.scale = clampi(gfx.scale + by * 5, 50, 100)
 		"invert_pad": invert_pad = not invert_pad
 		"invert_mouse": invert_mouse = not invert_mouse
+		"look_pad": look_pad = clampi(look_pad + by * 10, 30, 250)
+		"look_mouse": look_mouse = clampi(look_mouse + by * 10, 30, 250)
+		"fov": fov = clampi(fov + by * 2, 56, 92)
 		"master": master = clampi(master + by * 5, 0, 100)
 		"text": text_pct = clampi(text_pct + by * 25, 75, 200)
 		"prompts": prompts_on = not prompts_on
@@ -474,10 +504,68 @@ func _do(i: int) -> void:
 			close()
 			main.go_stand(STANDS[i][1])
 		"test", "options", "display", "graphics", "controls", "sound", "interface", "vr": _go(id)
+		"credits":
+			_go("credits")
 		"show_controls":
 			close()
 			main.controls_card.open()
 	queue_redraw()
+
+
+# ------------------------------------------------------------------------------------------------- the credits
+# The launcher's own page (res/credits.txt, beside the programs): "# ", "## ", "### " headings, "- " points, the rest
+# paragraphs, their lines joined. credits_at: how far down, in 1080ths of the window's height.
+var credits: Array = []             # [kind, words]: "h1" "h2" "h3" "li" "p"
+var credits_at := 0.0
+var credits_max := 0.0
+
+
+func _credits_read() -> void:
+	credits_at = 0.0
+	if not credits.is_empty(): return
+	var open_now := false   # (the block above still takes lines)
+	for line in FileAccess.get_file_as_string(Paths.at("build/credits.txt")).replace("\r", "").split("\n"):
+		var t := line.strip_edges()
+		var kind := "h3" if t.begins_with("### ") else "h2" if t.begins_with("## ") else "h1" if t.begins_with("# ") else "li" if t.begins_with("- ") else "p"
+		if t == "": open_now = false
+		elif kind == "p" and open_now: credits[-1][1] += " " + t
+		else:
+			if kind != "h1": credits.append([kind, t if kind == "p" else t.substr(t.find(" ") + 1)])   # (h1: the page's own title)
+			open_now = kind == "p" or kind == "li"
+	if credits.is_empty(): credits = [["p", "credits.txt is missing beside the Collection's programs."]]
+
+
+func wheel(by: float) -> void:
+	if page == "credits": credits_at = clampf(credits_at + by * 90.0, 0.0, credits_max)
+
+
+func _draw_credits(left: float, u: float, view: Vector2) -> void:
+	var wide := minf(1000.0 * u, view.x - left - 80.0 * u)
+	var top := 300.0 * u
+	var foot := 950.0 * u
+	var y := top - credits_at * u
+	for c in credits:
+		var h: bool = c[0].begins_with("h")
+		var f: Font = Ui.weight(600 if h else 400)
+		var fs := int((30 if c[0] == "h2" else 22 if c[0] == "h3" else 20) * u)
+		var x := left + (24.0 * u if c[0] == "li" else 0.0)
+		var w := wide - (x - left)
+		if h: y += (34.0 if c[0] == "h2" else 14.0) * u
+		var tall := f.get_multiline_string_size(c[1], HORIZONTAL_ALIGNMENT_LEFT, w, fs).y
+		if y + tall > top - 40.0 * u and y < foot + 40.0 * u:
+			if c[0] == "li": draw_rect(Rect2(left + 4.0 * u, y + tall * 0.0 + fs * 0.62, 5.0 * u, 5.0 * u), Ui.ACCENT)
+			draw_multiline_string(f, Vector2(x, y + f.get_ascent(fs)), c[1], HORIZONTAL_ALIGNMENT_LEFT, w, fs, -1, Ui.ACCENT if c[0] == "h3" else Ui.TEXT if h else Ui.DIM)
+		y += tall + (12.0 if c[0] != "li" else 8.0) * u
+	credits_max = maxf(0.0, (y - foot) / u + credits_at + 20.0)
+	# (the head and the foot over the words, and how far down it is)
+	var dark := Color(0.02, 0.02, 0.03)
+	draw_rect(Rect2(0, 0, view.x, top - 20.0 * u), dark)
+	draw_rect(Rect2(0, foot, view.x, view.y - foot), dark)
+	if credits_max > 0.0:
+		var track := foot - top
+		var k := track / (track + credits_max * u)
+		draw_rect(Rect2(left + wide + 26.0 * u, top, 3.0 * u, track), Color(Ui.DIM, 0.2))
+		draw_rect(Rect2(left + wide + 26.0 * u, top + (track - track * k) * credits_at / credits_max, 3.0 * u, track * k), Ui.ACCENT)
 
 
 # ------------------------------------------------------------------------------------------------- the picture
@@ -502,6 +590,9 @@ func _draw() -> void:
 	var white := Color(Ui.TEXT, ease)
 	var dim := Color(Ui.DIM, ease)
 	var accent := Color(Ui.ACCENT, ease)
+	if page == "credits":
+		draw_rect(Rect2(Vector2.ZERO, view), Color(0.02, 0.02, 0.03))
+		_draw_credits(left, u, view)
 	# the head: the museum's name small, the page's large; the way here above it
 	var brand := "LLAMASOFT MUSEUM"
 	var trail := ""
@@ -542,5 +633,6 @@ func _draw() -> void:
 	if items.size() > 0:
 		draw_multiline_string(Ui.weight(400), Vector2(left, 920.0 * u), items[sel][3], HORIZONTAL_ALIGNMENT_LEFT, 590.0 * u, int(18 * u), 3, dim)
 	var parts := ["a", "Change" if items.size() > 0 and items[sel][2] != "" else "Select", "b", "Back" if page != "main" else "Resume"]
-	if pad < 0: parts = ["Enter", "Esc: back", "Arrows: choose and change"]
+	if page == "credits": parts = ["b", "Back"]
+	if pad < 0: parts = ["Esc: back", "Arrows, wheel: up and down"] if page == "credits" else ["Enter", "Esc: back", "Arrows: choose and change"]
 	Ui.hints(self, Vector2(left, 1010.0 * u), 18.0 * u, parts, ps, dim)

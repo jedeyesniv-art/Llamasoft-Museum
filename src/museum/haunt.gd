@@ -154,8 +154,8 @@ func _look(delta: float, pad: Array) -> Array:
 	var ax: Array = (pad[1] as Array).duplicate()
 	var r := Vector2(float(ax[2]), float(ax[3])) / 32767.0
 	if r.length() > 0.15:
-		look.x = clampf(look.x - r.x * 1.8 * delta, -LOOK_YAW, LOOK_YAW)
-		look.y = clampf(look.y + r.y * 1.3 * delta * (1.0 if main.invert_pad else -1.0), -LOOK_PITCH, LOOK_PITCH)
+		look.x = clampf(look.x - r.x * 1.8 * main.look_pad * delta, -LOOK_YAW, LOOK_YAW)
+		look.y = clampf(look.y + r.y * 1.3 * main.look_pad * delta * (1.0 if main.invert_pad else -1.0), -LOOK_PITCH, LOOK_PITCH)
 	else:
 		look = look.lerp(Vector2.ZERO, minf(1.0, delta * 1.6))
 	ax[2] = 0
