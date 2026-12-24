@@ -25,7 +25,8 @@ public class LauncherActivity extends ProgramActivity {
             SystemClock.sleep(20);
         running = true;
         runOnUiThread(() -> {
-            Intent i = new Intent(this, PortActivity.runs(program) ? PortActivity.class : ProgramActivity.class);
+            Intent i = new Intent(this, TouchHLEActivity.runs(program) ? TouchHLEActivity.class
+                : PortActivity.runs(program) ? PortActivity.class : ProgramActivity.class);
             i.putExtra("program", program);
             i.putExtra("args", args);
             startActivityForResult(i, PROGRAM);

@@ -86,8 +86,8 @@ much of this story in Jeff's own words. Every one of them is here, playable or o
 
 - Jeff Minter (Yak) and Llamasoft: the games, the light synths, the llamas.
 - Frogacuda (github.com/Frogacuda): the native Tempest 2000 and Tempest 3000, the work that opened up TxK's PC beta
-  and gave it to this project, Gridrunner++ Enhanced Edition, and OpenMinotaur, the iOS games rebuilt - what plays them
-  in the Android version.
+  and gave it to this project, Gridrunner++ Enhanced Edition, and OpenMinotaur, the iOS games rebuilt - a second way
+  to play them in the Android version.
 - memory (github.com/memory): the Mac port of the Tempest Collection, whose changes let native Tempest 2000 leave Windows.
 - mightyflub (github.com/mightyflub): the Android port of Llamasoft on the Atari, whose touch controls the Android version
   uses, and which showed the way there.
@@ -113,7 +113,8 @@ Each machine here runs either the game's own code on our own small machine (the 
 - Vita3K (GPL 2): TxK on the PlayStation Vita.
 - Nuance (NuanceResurrection) by Mike Perry and its contributors: the NUON emulator our native Tempest 3000 and VLM-2
   were checked against. None of it is included.
-- touchHLE by hikari_no_yume and its contributors (MPL 2.0), with dynarmic: the iPhone and iPad games.
+- touchHLE by hikari_no_yume and its contributors (MPL 2.0), with dynarmic: the iPhone and iPad games. In the Android
+  version it draws through gl4es by Sebastien Chevalier and contributors (MIT).
 - miniaudio, miniz, zlib, libwebp (BSD 3-clause), libsndfile (LGPL 2.1), stb_vorbis, stb_image and stb_truetype, Project Nayuki's QR Code
   generator, the ReXGlue SDK, the libretro API.
 - Inter, the typeface, by Rasmus Andersson and its contributors (SIL Open Font License 1.1).

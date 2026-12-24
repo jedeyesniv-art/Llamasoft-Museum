@@ -97,12 +97,23 @@ fs::path Dir(const fs::path& base) {
   return {};
 }
 
+bool OpenMinotaur() {
+#ifdef __ANDROID__
+  return settings::Str("mino_host", "touchhle") == "openminotaur";
+#else
+  return false;
+#endif
+}
+
 std::string Missing(const fs::path& base, const Game& g, std::string* help) {
   std::error_code ec;
-#ifdef __ANDROID__   // (OpenMinotaur carries its games: nothing to miss)
-  return "";
+#ifdef __ANDROID__   // (OpenMinotaur carries its games: nothing to miss; touchHLE is in the app)
+  if (OpenMinotaur()) return "";
+  const bool host = true;
+#else
+  const bool host = fs::exists(base / "touchhle" / "touchHLE.exe", ec);
 #endif
-  if (!fs::exists(base / "touchhle" / "touchHLE.exe", ec)) {
+  if (!host) {
     *help = "Build it: tools\\minotaur\\build_touchhle.bat (build.bat runs it; after tools/get_third_party.sh).";
     return "touchhle\\touchHLE.exe not found";
   }
@@ -153,7 +164,9 @@ std::wstring Args(const fs::path& base, const Game& g) {
   if (settings::Num("mino_phone", 0) != 0) opts += " --touch-remote";
   const std::string name = settings::Str("mino_player", "");
   if (!name.empty()) opts += " --player-name=" + name;
+#ifndef __ANDROID__   // (there Back is the game's own: TouchHLEActivity.java)
   opts += " --launcher-menu";
+#endif
   const fs::path saves = base / "userdata" / "minotaur";
   std::wstring w = L"\"" + (dir / g.ipa).wstring() + L"\" --userdata=\"" + saves.wstring() + L"\" ";
   const fs::path o(std::u8string(opts.begin(), opts.end()));
@@ -178,6 +191,10 @@ void AddSettings(menu::Page& p, const Game& g) {
 
 void AddCommonSettings(menu::Page& p) {
   p.Header("ALL MINOTAUR GAMES - ON RESTART");
+#ifdef __ANDROID__
+  p.Choice("The iOS games run on", "mino_host", {"touchhle", "openminotaur"}, {"touchHLE (the iPad's own code)", "OpenMinotaur (native)"});
+  return;
+#endif
   p.Choice("Fullscreen", "mino_fullscreen", {"1", "0"}, {"On", "Off (a window)"});
   p.Choice("Phone as touchscreen", "mino_phone", {"0", "1"}, {"Off", "On (scan the code)"});
 }

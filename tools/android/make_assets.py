@@ -3,12 +3,12 @@ The app unpacks app.zip into its own folder at its first start and after an upda
 what Collection\\ is in a PC play folder, so its layout is tools/package_collection.ps1's.
 usage: make_assets.py [--no-games] [--no-documents]
   --no-games: without the game files (the player adds them: Menu > Add game files)"""
-import hashlib, os, subprocess, sys, tempfile, zipfile
+import hashlib, os, shutil, subprocess, sys, tempfile, zipfile
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 OUT = os.path.join(ROOT, 'build-android')
 # the game files whose programs are in the app so far (tools/gamefiles.py's table: where each goes)
-GAMES = ('Vic/', 'C64/', 'ZX/', 'Atari8/', 'Gridrunner/', 'Atari/', 'Lightsynth/')
+GAMES = ('Vic/', 'C64/', 'ZX/', 'Atari8/', 'Gridrunner/', 'Atari/', 'Lightsynth/', 'Minotaur/')
 # the programs, by the names the launcher looks for (they are lib*.so here): an empty file each, where it is on a PC
 PROGRAMS = ('retro8.exe', 'llamatron.exe', 'd2k.exe', 'sgr.exe', 'lightsynth\\psychedelia.exe', 'lightsynth\\colourspace.exe',
             'lightsynth\\vlm.exe', 'lightsynth\\vlm2.exe', 'lightsynth\\Trip-A-Tron\\tripatron.exe', 'tempest/t2k.exe', 'tempest/t2k_native.exe', 'tempest/t3k.exe', 'grpp\\grpp_enhanced.exe')
@@ -39,7 +39,7 @@ def main():
         missing = []
         for line in open(os.path.join(ROOT, 'res', 'gamefiles.tsv'), encoding='utf-8'):
             p = line.rstrip('\n').split('\t')
-            if line.startswith('#') or len(p) < 4 or p[0] != 'ship' or not p[3].startswith(GAMES) or '/d2k_art/' in p[3]:
+            if line.startswith('#') or len(p) < 4 or p[0] != 'ship' or not p[3].startswith(GAMES) or '/d2k_art/' in p[3] or p[3].startswith('Minotaur/MinotaurRescueVR/'):
                 continue
             path = os.path.join(ROOT, *p[3].split('/'))
             files.append((path, 'library/' + p[3])) if os.path.exists(path) else missing.append(p[3])
@@ -52,6 +52,11 @@ def main():
         subprocess.run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'licences.py'), os.path.join(tmp, 'licences'), '--edition=android'], check=True)
         files += tree(os.path.join(tmp, 'licences'), 'licences/')
         write(files)
+    # touchHLE's own files, read out of the app (its paths.rs ResourceFile)
+    hle = os.path.join(ROOT, 'third_party', 'touchhle')
+    for name in ('touchHLE_dylibs', 'touchHLE_fonts'):
+        shutil.copytree(os.path.join(hle, name), os.path.join(OUT, 'assets', name), dirs_exist_ok=True)
+    shutil.copy(os.path.join(hle, 'touchHLE_default_options.txt'), os.path.join(OUT, 'assets'))
     # OpenMinotaur's games: its own archive, read out of the app where it lies
     mino = os.path.join(ROOT, 'third_party', 'openminotaur')
     subprocess.run([sys.executable, '-I', os.path.join(mino, 'tools', 'bundle_game_assets.py'), '--source',

@@ -40,6 +40,7 @@ reference/
 /third_party/libwebp/
 /third_party/grpp/
 /third_party/openminotaur/
+/third_party/gl4es/
 /third_party/touchhle/
 /third_party/strawberry/
 *.state
@@ -87,3 +88,4 @@ reference/
 # made by tools (not in git): tools/steam_art.py, tools/launcher_sounds.py (from the IPA)
 art/steam/
 art/sounds/
+__pycache__/

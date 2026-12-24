@@ -8,7 +8,9 @@ in it. PLAN.md says what is next.
 - In: 56 tiles, everything but the list below. The launcher; the 28 8-bit tiles (41 native versions); Llamasoft on the
   Atari (ST, STE, TT, Falcon, Defender 2000), Super Gridrunner ST + Amiga; Psychedelia, Colourspace (+ ST), Trip-A-Tron,
   VLM, VLM-2; Tempest 2000 (native in all three Graphics, and the Jaguar's), 2500, 3000; Gridrunner++ (both editions);
-  the nine iOS games (OpenMinotaur: Frogacuda's native versions, not touchHLE).
+  the nine iOS games on OUR touchHLE (2026-12-24, the owner: "I'd rather use our own"), from our own IPAs; Frogacuda's
+  OpenMinotaur is still in, for comparing: the launcher's menu, "The iOS games run on" (setting mino_host = touchhle /
+  openminotaur). When the owner has chosen touchHLE, OpenMinotaur can go.
 - The player's own files (Add game files): Tempest 2000, 2500, 3000, VLM, VLM-2 - dimmed until then.
 - The light synths hear Android/data/.../files/Music (Add game files puts mp3 / flac / wav there), else the microphone:
   Android lets no app hear the others.
@@ -48,7 +50,15 @@ Tools, once: C:\Android\sdk (platform 35, build-tools 35, NDK 27.2.12479018), C:
   interface (Vulkan); app/shared_texture.h shares the pictures with SDL's renderer. T2KN_GPU = there is one.
 - Back opens each program's menu by its own key (shim.cpp MenuKey).
 
+- TOUCHHLE (tools/android/build_touchhle.sh; build.sh calls it): an SDL 2 program beside our SDL 3 - its Java half is
+  renamed org.libsdl2.app (build-android/java-sdl2). It draws with desktop OpenGL 2.1, as on a PC: gl4es (third_party/gl4es
+  + our patch) turns that into OpenGL ES 2.0; src/gl4es.rs keeps one gl4es state a context. TouchHLEActivity: the three wide
+  games are wide, the upright ones turn with the phone, the Goat Ups and Caverns of Minos stay upright without a
+  controller, and then the phone's own tilt steers (with one, its stick is the tilt). No pad of
+  ours on the screen: they are touch games. Back = the game's own; twice = the launcher.
+
 ## Tests
+- `python -I tools/android/check_games.py mino_goatup ...` = the iOS games on touchHLE, openmino_* = on OpenMinotaur.
 - tools/android/phone.sh (source it: shot, tap, key, log, crashes); `python -I tools/android/check_games.py` starts every
   offered 8-bit version on each running emulator -> logs\android\games. "still" = its picture did not change: a
   title screen. BLACK can be the moment between two screens: look again.
@@ -56,6 +66,13 @@ Tools, once: C:\Android\sdk (platform 35, build-tools 35, NDK 27.2.12479018), C:
 - A controller without one: `adb shell uinput FILE` (json; button codes as numbers).
 
 ## Found
+- TOUCHHLE ON GL4ES: glCopyTexImage2D leaves gl4es a texture without a size (drawn white: TexImage2D + CopyTexSubImage2D
+  instead); an array's pointer comes back with its buffer's address in it (touchHLE's own drawing has a vertex array set of
+  its own: AppArrays); LIBGL_FBOFORCETEX=0; the games bind framebuffer names nobody made (-1: Minotaur Rescue), which has
+  to make them; the emulator forgets a bound renderbuffer when the window turns (bound again before its storage).
+- A Rust library here: link libc++_static / libc++abi alone - the whole sysroot folder brings a static libc, a crash at load.
+- End a program with _exit: exit() destroys locks Android's drawing threads still use - an abort, counted as a crash.
+- `am start --esa` splits at commas: "\," inside single quotes, and the \ arrives (TouchHLEActivity takes it out).
 - APP_SHORT_COMMANDS is needed for VICE on Windows (the link line is too long), and its linker.list is added to, not
   remade, after a failed run: every symbol twice. build_cores.sh deletes it.
 - Os.setenv does not reach native code under ARM translation: App.environment sets everything again through SDL.

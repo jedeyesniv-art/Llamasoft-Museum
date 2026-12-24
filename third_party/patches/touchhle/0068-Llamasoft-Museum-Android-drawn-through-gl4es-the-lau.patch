@@ -1,0 +1,683 @@
+From 84a9430b6b2804c57ba6b6cbc44f661d375b822e Mon Sep 17 00:00:00 2001
+From: build <build@localhost>
+Date: Thu, 24 Dec 2026 13:15:01 +0000
+Subject: [PATCH] Llamasoft Museum: Android - drawn through gl4es, the
+ launcher's arguments, its own saves folder
+
+---
+ build.rs                               |  12 ++-
+ src/environment.rs                     |  12 +--
+ src/frameworks/opengles/eagl.rs        |  49 ++++++++----
+ src/frameworks/uikit/ui_application.rs |   2 +-
+ src/gl4es.rs                           | 102 +++++++++++++++++++++++++
+ src/gles/gles1_on_gl2.rs               |   8 ++
+ src/lib.rs                             |  50 +++++++++++-
+ src/libc/stdlib.rs                     |   2 +-
+ src/paths.rs                           |  20 ++++-
+ src/window.rs                          |  77 +++++++++++++++----
+ 10 files changed, 288 insertions(+), 46 deletions(-)
+ create mode 100644 src/gl4es.rs
+
+diff --git a/build.rs b/build.rs
+index 8d8f892..b30d4ef 100644
+--- a/build.rs
++++ b/build.rs
+@@ -83,9 +83,17 @@ pub fn main() {
+ 
+     // libc++_shared.so has to be copied into the APK. See README of cargo-ndk.
+     if std::env::var("CARGO_CFG_TARGET_OS").unwrap() == "android" {
++        // Llamasoft Museum: built without cargo-ndk, the C++ library linked in
++        // (tools/android/build_touchhle.sh).
++        let Some(sysroot_libs_path) = std::env::var_os("CARGO_NDK_SYSROOT_LIBS_PATH") else {
++            println!("cargo:rustc-link-lib=static=c++_static");
++            println!("cargo:rustc-link-lib=static=c++abi");
++            println!("cargo:rustc-link-search=native={}", std::env::var("GL4ES_DIR").unwrap());
++            println!("cargo:rustc-link-lib=static=GL");
++            return;
++        };
+         println!("cargo:rustc-link-lib=c++_shared");
+-        let sysroot_libs_path =
+-            PathBuf::from(std::env::var_os("CARGO_NDK_SYSROOT_LIBS_PATH").unwrap());
++        let sysroot_libs_path = PathBuf::from(sysroot_libs_path);
+         let lib_path = sysroot_libs_path.join("libc++_shared.so");
+         std::fs::copy(
+             lib_path,
+diff --git a/src/environment.rs b/src/environment.rs
+index 70dfdad..15d0199 100644
+--- a/src/environment.rs
++++ b/src/environment.rs
+@@ -1378,7 +1378,7 @@ impl Environment {
+                 Err(e) => {
+                     let Some(mut env) = panic_cell.take() else {
+                         log_no_panic!("Did not recieve env from coroutine unwind, must abort!");
+-                        std::process::exit(-1)
++                        crate::end_process(-1)
+                     };
+                     if let Some(window) = env.window.as_mut() {
+                         window.on_main_stack = true;
+@@ -1402,7 +1402,7 @@ impl Environment {
+                     // clean it up on drop.
+                     let Some(thread) = env.threads.get_mut(env.current_thread) else {
+                         log_no_panic!("Bad current_thread, must abort!");
+-                        std::process::exit(-1)
++                        crate::end_process(-1)
+                     };
+                     thread.host_context = Some(curr_host_context);
+                     std::panic::resume_unwind(e);
+@@ -1415,7 +1415,7 @@ impl Environment {
+                 std::mem::drop(curr_host_context);
+                 let Some(env) = panic_cell.take() else {
+                     log_no_panic!("Did not get env back from coroutine after drop, must abort!");
+-                    std::process::exit(-1);
++                    crate::end_process(-1);
+                 };
+                 self = env;
+                 let stack = self.threads[self.current_thread].stack.take().unwrap();
+@@ -1495,7 +1495,7 @@ impl Environment {
+                             log_no_panic!(
+                             "Did not recieve env from coroutine unwind during drop, must abort!"
+                             );
+-                            std::process::exit(-1)
++                            crate::end_process(-1)
+                         });
+                         std::mem::drop(self);
+                     };
+@@ -1711,7 +1711,7 @@ impl Environment {
+                 Err(payload) => {
+                     let Some(env) = panic_cell.take() else {
+                         log_no_panic!("Did not recieve env for coroutine unwind, must abort!");
+-                        std::process::exit(-1)
++                        crate::end_process(-1)
+                     };
+                     let _ = std::mem::replace(self, env);
+                     self.yielder = yielder;
+@@ -1986,7 +1986,7 @@ impl Drop for Environment {
+                     log_no_panic!(
+                         "Did not recieve env from coroutine unwind during drop, must abort!"
+                     );
+-                    std::process::exit(-1)
++                    crate::end_process(-1)
+                 });
+             }
+             *self = env;
+diff --git a/src/frameworks/opengles/eagl.rs b/src/frameworks/opengles/eagl.rs
+index 17ec3ed..11aa577 100644
+--- a/src/frameworks/opengles/eagl.rs
++++ b/src/frameworks/opengles/eagl.rs
+@@ -86,6 +86,9 @@ pub(super) struct EAGLContextHostObject {
+     edge_bars_texture: Option<GLuint>,
+     /// Private fork: see `--starfield-bars`.
+     starfield: Starfield,
++    /// Llamasoft Museum, Android: see [crate::gl4es::AppArrays].
++    #[cfg(target_os = "android")]
++    own_arrays: u32,
+ }
+ impl HostObject for EAGLContextHostObject {}
+ 
+@@ -111,6 +114,8 @@ pub const CLASSES: ClassExports = objc_classes! {
+         edge_bars: EdgeBars::default(),
+         edge_bars_texture: None,
+         starfield: Starfield::default(),
++        #[cfg(target_os = "android")]
++        own_arrays: 0,
+     });
+     env.objc.alloc_object(this, host_object, &mut env.mem)
+ }
+@@ -696,6 +701,11 @@ unsafe fn present_renderbuffer(env: &mut Environment, crop: [f32; 4]) {
+         .objc
+         .borrow::<EAGLContextHostObject>(current_ctx)
+         .banner_texture;
++    #[cfg(target_os = "android")]
++    let mut own_arrays = env
++        .objc
++        .borrow::<EAGLContextHostObject>(current_ctx)
++        .own_arrays;
+     let mut speed_texture = env
+         .objc
+         .borrow::<EAGLContextHostObject>(current_ctx)
+@@ -747,6 +757,8 @@ unsafe fn present_renderbuffer(env: &mut Environment, crop: [f32; 4]) {
+ 
+     let mut gles_boxed = gles_ctx.make_current(env.window.as_mut().unwrap());
+     let gles = gles_boxed.as_mut();
++    #[cfg(target_os = "android")]
++    let app_arrays = crate::gl4es::AppArrays::set_aside(&mut own_arrays);
+     let present_started = Instant::now();
+     if crate::perf_log::enabled() {
+         crate::perf_log::present_begin();
+@@ -1036,20 +1048,23 @@ unsafe fn present_renderbuffer(env: &mut Environment, crop: [f32; 4]) {
+     );
+     // GL_ARRAY_BUFFER is implicitly used by the Pointer functions but is also
+     // an independent binding.
+-    gles.BindBuffer(gles11::ARRAY_BUFFER, old_vertex_array_binding);
+-    gles.VertexPointer(
+-        old_vertex_array_size,
+-        old_vertex_array_type,
+-        old_vertex_array_stride,
+-        old_vertex_array_pointer,
+-    );
+-    gles.BindBuffer(gles11::ARRAY_BUFFER, old_tex_coord_array_binding);
+-    gles.TexCoordPointer(
+-        old_tex_coord_array_size,
+-        old_tex_coord_array_type,
+-        old_tex_coord_array_stride,
+-        old_tex_coord_array_pointer,
+-    );
++    // (Android: the app's arrays were set aside whole, see AppArrays.)
++    if cfg!(not(target_os = "android")) {
++        gles.BindBuffer(gles11::ARRAY_BUFFER, old_vertex_array_binding);
++        gles.VertexPointer(
++            old_vertex_array_size,
++            old_vertex_array_type,
++            old_vertex_array_stride,
++            old_vertex_array_pointer,
++        );
++        gles.BindBuffer(gles11::ARRAY_BUFFER, old_tex_coord_array_binding);
++        gles.TexCoordPointer(
++            old_tex_coord_array_size,
++            old_tex_coord_array_type,
++            old_tex_coord_array_stride,
++            old_tex_coord_array_pointer,
++        );
++    }
+     gles.BindBuffer(gles11::ARRAY_BUFFER, old_array_buffer);
+     gles.BlendFunc(old_blend_sfactor, old_blend_dfactor);
+ 
+@@ -1076,6 +1091,8 @@ unsafe fn present_renderbuffer(env: &mut Environment, crop: [f32; 4]) {
+     if let Some(es2_state) = es2_state {
+         restore_es2_state(gles, es2_state);
+     }
++    #[cfg(target_os = "android")]
++    app_arrays.put_back();
+     log_gl_error(gles, "end");
+ 
+     // { let err = gles.GetError(); if err != 0 { panic!("{:#x}", err); } }
+@@ -1090,6 +1107,10 @@ unsafe fn present_renderbuffer(env: &mut Environment, crop: [f32; 4]) {
+     host_object.edge_bars = edge_bars_state;
+     host_object.edge_bars_texture = edge_bars_texture;
+     host_object.starfield = starfield;
++    #[cfg(target_os = "android")]
++    {
++        host_object.own_arrays = own_arrays;
++    }
+ }
+ 
+ /// Private fork: read a rectangle (x, y, width, height in screen points,
+diff --git a/src/frameworks/uikit/ui_application.rs b/src/frameworks/uikit/ui_application.rs
+index 9a23d4f..134241b 100644
+--- a/src/frameworks/uikit/ui_application.rs
++++ b/src/frameworks/uikit/ui_application.rs
+@@ -488,7 +488,7 @@ pub(crate) fn exit(env: &mut Environment) {
+         let _: () = msg![env; pool drain];
+     };
+ 
+-    std::process::exit(0);
++    crate::end_process(0);
+ }
+ 
+ /// App life-cycle notifications
+diff --git a/src/gl4es.rs b/src/gl4es.rs
+new file mode 100644
+index 0000000..2f91d6e
+--- /dev/null
++++ b/src/gl4es.rs
+@@ -0,0 +1,102 @@
++/*
++ * This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at https://mozilla.org/MPL/2.0/.
++ */
++//! Llamasoft Museum, Android: gl4es, which is OpenGL 2.1 on a phone's OpenGL
++//! ES 2.0, so everything here draws as it does on a PC (gles1_on_gl2, the ES
++//! 2.0 games, present.rs). Its state goes with each context.
++
++use std::ffi::{c_char, c_int, c_void, CString};
++use std::sync::atomic::{AtomicBool, AtomicI32, AtomicPtr, Ordering};
++
++extern "C" {
++    fn set_getprocaddress(f: extern "C" fn(*const c_char) -> *mut c_void);
++    fn set_getmainfbsize(f: extern "C" fn(*mut c_int, *mut c_int));
++    fn initialize_gl4es();
++    fn gl4es_GetProcAddress(name: *const c_char) -> *mut c_void;
++    fn NewGLState(shared: *mut c_void, es2only: c_int) -> *mut c_void;
++    fn ActivateGLState(state: *mut c_void);
++    fn gl4es_glGetIntegerv(name: u32, value: *mut c_int);
++    fn gl4es_glGenVertexArrays(n: c_int, arrays: *mut u32);
++    fn gl4es_glBindVertexArray(array: u32);
++    fn gl4es_pre_swap();
++    fn gl4es_post_swap();
++    fn SDL_GL_GetProcAddress(name: *const c_char) -> *mut c_void;
++}
++
++static SIZE: [AtomicI32; 2] = [AtomicI32::new(0), AtomicI32::new(0)];
++static CURRENT: AtomicPtr<c_void> = AtomicPtr::new(std::ptr::null_mut());
++
++extern "C" fn get_proc_address(name: *const c_char) -> *mut c_void {
++    unsafe { SDL_GL_GetProcAddress(name) }
++}
++extern "C" fn main_size(width: *mut c_int, height: *mut c_int) {
++    unsafe {
++        *width = SIZE[0].load(Ordering::Relaxed);
++        *height = SIZE[1].load(Ordering::Relaxed);
++    }
++}
++fn set_size((width, height): (u32, u32)) {
++    SIZE[0].store(width as _, Ordering::Relaxed);
++    SIZE[1].store(height as _, Ordering::Relaxed);
++}
++
++/// gl4es's state for one context (kept for good: a game makes one or two).
++pub struct State(*mut c_void);
++impl State {
++    /// For the context just created, which must be current. `share`: with the
++    /// one that was current before it.
++    pub fn new(share: bool, size: (u32, u32)) -> State {
++        static STARTED: AtomicBool = AtomicBool::new(false);
++        set_size(size);
++        unsafe {
++            if !STARTED.swap(true, Ordering::Relaxed) {
++                // (a game's renderbuffer stays one, not a texture in its place)
++                std::env::set_var("LIBGL_FBOFORCETEX", "0");
++                set_getprocaddress(get_proc_address);
++                set_getmainfbsize(main_size);
++                initialize_gl4es();
++            }
++            let shared = if share { CURRENT.load(Ordering::Relaxed) } else { std::ptr::null_mut() };
++            State(NewGLState(shared, 0))
++        }
++    }
++    pub fn activate(&self) {
++        CURRENT.store(self.0, Ordering::Relaxed);
++        unsafe { ActivateGLState(self.0) }
++    }
++}
++
++/// The app's vertex arrays, set aside while touchHLE draws the screen with a
++/// set of its own: gl4es gives back an array's pointer with its buffer's
++/// address already added, so they can't be read and put back one by one.
++pub struct AppArrays(u32);
++impl AppArrays {
++    /// `own`: this context's set for touchHLE's drawing, made when it's 0.
++    pub unsafe fn set_aside(own: &mut u32) -> AppArrays {
++        const VERTEX_ARRAY_BINDING: u32 = 0x85B5;
++        let mut app = 0;
++        gl4es_glGetIntegerv(VERTEX_ARRAY_BINDING, &mut app);
++        if *own == 0 {
++            gl4es_glGenVertexArrays(1, own);
++        }
++        gl4es_glBindVertexArray(*own);
++        AppArrays(app as u32)
++    }
++    pub unsafe fn put_back(self) {
++        gl4es_glBindVertexArray(self.0);
++    }
++}
++
++pub fn proc_address(name: &str) -> *const c_void {
++    let name = CString::new(name).unwrap();
++    unsafe { gl4es_GetProcAddress(name.as_ptr()) }
++}
++
++pub fn swap(swap: impl FnOnce(), size: (u32, u32)) {
++    unsafe { gl4es_pre_swap() }
++    swap();
++    unsafe { gl4es_post_swap() }
++    set_size(size);
++}
+diff --git a/src/gles/gles1_on_gl2.rs b/src/gles/gles1_on_gl2.rs
+index e9bca88..b6a5043 100644
+--- a/src/gles/gles1_on_gl2.rs
++++ b/src/gles/gles1_on_gl2.rs
+@@ -1837,6 +1837,14 @@ impl GLES for GLES1OnGL2<'_> {
+                 || internalformat as GLenum == gl21::LUMINANCE_ALPHA
+         );
+         assert!(border == 0);
++        // Llamasoft Museum: gl4es doesn't learn the texture's size from this
++        // one, and then draws it as an empty texture (white).
++        #[cfg(target_os = "android")]
++        {
++            gl21::TexImage2D(target, level, gl21::RGBA as _, width, height, 0, gl21::RGBA, gl21::UNSIGNED_BYTE, std::ptr::null());
++            gl21::CopyTexSubImage2D(target, level, 0, 0, x, y, width, height);
++        }
++        #[cfg(not(target_os = "android"))]
+         gl21::CopyTexImage2D(target, level, internalformat, x, y, width, height, border)
+     }
+     unsafe fn CopyTexSubImage2D(
+diff --git a/src/lib.rs b/src/lib.rs
+index eb27e24..9005f1a 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -40,6 +40,8 @@ mod frameworks;
+ mod fs;
+ mod gdb;
+ mod gles;
++#[cfg(target_os = "android")]
++mod gl4es;
+ mod deflex;
+ mod menu_focus;
+ mod minos;
+@@ -77,14 +79,52 @@ use std::path::PathBuf;
+ 
+ pub use touchHLE_version::*;
+ 
++/// Llamasoft Museum: end now. On Android without the C library's goodbyes:
++/// its drawing threads are still running, and one that finds its locks gone
++/// aborts, which counts as a crash.
++pub(crate) fn end_process(code: i32) -> ! {
++    #[cfg(target_os = "android")]
++    {
++        extern "C" {
++            fn _exit(code: std::ffi::c_int) -> !;
++        }
++        unsafe { _exit(code) }
++    }
++    #[cfg(not(target_os = "android"))]
++    std::process::exit(code)
++}
++
++#[cfg(target_os = "android")]
++static ANDROID_ARGS: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
++
++/// Llamasoft Museum: the command line, wherever it's needed. On Android the
++/// standard library has none: it's what SDL_main was given.
++pub(crate) fn host_args() -> impl Iterator<Item = String> {
++    #[cfg(target_os = "android")]
++    {
++        ANDROID_ARGS.get().cloned().unwrap_or_default().into_iter()
++    }
++    #[cfg(not(target_os = "android"))]
++    {
++        std::env::args()
++    }
++}
++
+ /// This is the true entry point on Android (SDLActivity calls it after
+ /// initialization). On other platforms the true entry point is in src/bin.rs.
+ #[cfg(target_os = "android")]
+ #[no_mangle]
+ pub extern "C" fn SDL_main(
+-    _argc: std::ffi::c_int,
+-    _argv: *const *const std::ffi::c_char,
++    argc: std::ffi::c_int,
++    argv: *const *const std::ffi::c_char,
+ ) -> std::ffi::c_int {
++    // Llamasoft Museum: its launcher starts a game with arguments, as on a PC.
++    let args: Vec<String> = (0..argc.max(0) as usize)
++        .map(|i| unsafe { *argv.add(i) })
++        .take_while(|arg| !arg.is_null())
++        .map(|arg| unsafe { std::ffi::CStr::from_ptr(arg) }.to_string_lossy().into_owned())
++        .collect();
++    let _ = ANDROID_ARGS.set(args);
+     // Rust's default panic handler prints to stderr, but on Android that just
+     // gets discarded, so we set a custom hook to make debugging easier.
+     std::panic::set_hook(Box::new(|info| {
+@@ -103,7 +143,9 @@ pub extern "C" fn SDL_main(
+     }));
+ 
+     // Empty args: brings up app picker.
+-    match main([String::new()].into_iter()) {
++    let args: Vec<String> = host_args().collect();
++    let args = if args.is_empty() { vec![String::new()] } else { args };
++    match main(args.into_iter()) {
+         Ok(_) => echo!("touchHLE finished"),
+         Err(e) => echo!("touchHLE errored: {e:?}"),
+     }
+@@ -158,7 +200,7 @@ pub fn main<T: Iterator<Item = String>>(mut args: T) -> Result<(), String> {
+     log_panics();
+     // The Bootleg Llamasoft Collection: the museum starts its exhibits from
+     // its own folder; touchHLE's files (touchHLE_dylibs, ...) are beside it.
+-    if std::env::args().any(|arg| arg.starts_with("--exhibit=")) {
++    if host_args().any(|arg| arg.starts_with("--exhibit=")) {
+         if let Some(dir) = std::env::current_exe().ok().and_then(|exe| exe.parent().map(|d| d.to_owned())) {
+             let _ = std::env::set_current_dir(dir);
+         }
+diff --git a/src/libc/stdlib.rs b/src/libc/stdlib.rs
+index 731ad79..cf754fb 100644
+--- a/src/libc/stdlib.rs
++++ b/src/libc/stdlib.rs
+@@ -335,7 +335,7 @@ fn exit(env: &mut Environment, exit_code: i32) {
+     set_errno(env, 0);
+ 
+     echo!("App called exit(), exiting.");
+-    std::process::exit(exit_code);
++    crate::end_process(exit_code);
+ }
+ 
+ fn bsearch(
+diff --git a/src/paths.rs b/src/paths.rs
+index 6876007..df2bf88 100644
+--- a/src/paths.rs
++++ b/src/paths.rs
+@@ -124,7 +124,7 @@ pub const SANDBOX_DIR: &str = "touchHLE_sandbox";
+ /// and saves so the same game can run twice.
+ pub fn is_player_two() -> bool {
+     static PLAYER_TWO: std::sync::LazyLock<bool> =
+-        std::sync::LazyLock::new(|| std::env::args().any(|arg| arg == "--two-player=2"));
++        std::sync::LazyLock::new(|| crate::host_args().any(|arg| arg == "--two-player=2"));
+     *PLAYER_TWO
+ }
+ 
+@@ -140,6 +140,18 @@ pub fn sandbox_dir() -> &'static str {
+ /// Get a platform-specific base path needed for accessing touchHLE's
+ /// user-modifiable files. This is empty on platforms other than Android.
+ pub fn user_data_base_path() -> Cow<'static, Path> {
++    // Llamasoft Museum: --userdata=DIR, as below.
++    #[cfg(target_os = "android")]
++    {
++        static USERDATA: std::sync::LazyLock<Option<PathBuf>> = std::sync::LazyLock::new(|| {
++            let dir = crate::host_args().find_map(|a| a.strip_prefix("--userdata=").map(PathBuf::from))?;
++            std::fs::create_dir_all(&dir).ok()?;
++            Some(dir)
++        });
++        if let Some(dir) = USERDATA.as_ref() {
++            return Cow::from(dir.as_path());
++        }
++    }
+     #[cfg(target_os = "android")]
+     unsafe {
+         // This is an exception to the rule that SDL2 should only be used
+@@ -186,7 +198,7 @@ pub fn user_data_base_path() -> Cow<'static, Path> {
+         // and achievements there, created if missing; touchHLE's own files
+         // (dylibs, fonts) still come from the current directory.
+         static USERDATA: std::sync::LazyLock<Option<PathBuf>> = std::sync::LazyLock::new(|| {
+-            let dir = std::env::args().find_map(|a| a.strip_prefix("--userdata=").map(PathBuf::from))?;
++            let dir = crate::host_args().find_map(|a| a.strip_prefix("--userdata=").map(PathBuf::from))?;
+             std::fs::create_dir_all(&dir).ok()?;
+             Some(dir)
+         });
+@@ -250,6 +262,10 @@ pub fn prepopulate_user_data_dir() {
+     if std::env::consts::OS != "android" && std::env::consts::OS != "macos" {
+         return;
+     }
++    // Llamasoft Museum: its launcher gives every option itself.
++    if crate::host_args().any(|a| a.starts_with("--userdata=")) {
++        return;
++    }
+     let base_path = user_data_base_path();
+     if base_path == Path::new(".") {
+         return;
+diff --git a/src/window.rs b/src/window.rs
+index 1618184..8a64fd1 100644
+--- a/src/window.rs
++++ b/src/window.rs
+@@ -281,7 +281,18 @@ pub enum GLVersion {
+     GL21Compat,
+ }
+ 
+-pub struct GLContext(sdl2::video::GLContext);
++pub struct GLContext(
++    sdl2::video::GLContext,
++    /// Llamasoft Museum: gl4es's own state for this context.
++    #[cfg(target_os = "android")] crate::gl4es::State,
++);
++
++/// Make a context current, and on Android gl4es's state for it.
++fn make_current(window: &sdl2::video::Window, gl_ctx: &GLContext) {
++    window.gl_make_current(&gl_ctx.0).unwrap();
++    #[cfg(target_os = "android")]
++    gl_ctx.1.activate();
++}
+ 
+ impl GLContext {
+     pub fn is_current(&self) -> bool {
+@@ -289,6 +300,13 @@ impl GLContext {
+     }
+ }
+ 
++fn proc_address(_video_ctx: &sdl2::VideoSubsystem, name: &str) -> *const std::ffi::c_void {
++    #[cfg(target_os = "android")]
++    return crate::gl4es::proc_address(name);
++    #[cfg(not(target_os = "android"))]
++    return _video_ctx.gl_get_proc_address(name) as *const _;
++}
++
+ fn surface_from_image(image: &Image) -> Surface<'_> {
+     let src_pixels = image.pixels();
+     let (width, height) = image.dimensions();
+@@ -431,7 +449,7 @@ impl Window {
+     /// display fullscreen, but SDL2 will let us control the orientation, i.e.
+     /// Android devices.
+     pub fn rotatable_fullscreen() -> bool {
+-        env::consts::OS == "android"
++        false // (Llamasoft Museum: upstream has true on Android)
+     }
+     pub fn new(
+         title: &str,
+@@ -454,7 +472,7 @@ impl Window {
+             // window is hidden, never in front: SDL must not drop the pad.
+             sdl2::hint::set("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", "1");
+             if !crate::exhibit::start(port) {
+-                std::process::exit(1);
++                crate::end_process(1);
+             }
+         }
+         let sdl_ctx = sdl2::init().unwrap();
+@@ -471,7 +489,7 @@ impl Window {
+             // It's important to set context version BEFORE window creation
+             // ref. https://wiki.libsdl.org/SDL2/SDL_GLattr
+             let attr = video_ctx.gl_attr();
+-            attr.set_context_version(1, 1);
++            attr.set_context_version(2, 0);
+             attr.set_context_profile(sdl2::video::GLProfile::GLES);
+ 
+             // Disable blocking of event loop when app is paused.
+@@ -545,7 +563,7 @@ impl Window {
+             // Sanity check
+             let gl_attr = video_ctx.gl_attr();
+             debug_assert_eq!(gl_attr.context_profile(), sdl2::video::GLProfile::GLES);
+-            debug_assert_eq!(gl_attr.context_version(), (1, 1));
++            debug_assert_eq!(gl_attr.context_version(), (2, 0));
+         }
+ 
+         if let Some(icon) = icon {
+@@ -1495,7 +1513,11 @@ impl Window {
+         if let Some(g) = self.phone_acceleration() {
+             return g;
+         }
+-        if let Some(degrees) = options.right_stick_tilt {
++        // Llamasoft Museum: on a phone without a controller, the phone's own.
++        let own_tilt = cfg!(target_os = "android")
++            && self.controllers.is_empty()
++            && self.accelerometer.is_some();
++        if let Some(degrees) = options.right_stick_tilt.filter(|_| !own_tilt) {
+             return self.steering_wheel_acceleration(options, degrees);
+         }
+         if self.controllers.is_empty() || !options.analog_stick_tilt_controls {
+@@ -2064,21 +2086,41 @@ impl Window {
+                 attr.set_context_version(1, 1);
+                 attr.set_context_profile(sdl2::video::GLProfile::GLES);
+             }
++            // Llamasoft Museum: OpenGL 2.1 is gl4es, on OpenGL ES 2.0.
++            #[cfg(target_os = "android")]
++            GLVersion::GL21Compat => {
++                attr.set_context_version(2, 0);
++                attr.set_context_profile(sdl2::video::GLProfile::GLES);
++            }
++            #[cfg(not(target_os = "android"))]
+             GLVersion::GL21Compat => {
+                 attr.set_context_version(2, 1);
+                 attr.set_context_profile(sdl2::video::GLProfile::Compatibility);
+             }
+         }
+ 
+-        let gl_ctx = self.window.gl_create_context()?;
+-
+-        Ok(GLContext(gl_ctx))
++        #[cfg(target_os = "android")]
++        {
++            if matches!(version, GLVersion::GLES11) {
++                return Err("everything goes through gl4es here".to_string());
++            }
++            let share = attr.share_with_current_context();
++            let gl_ctx = self.window.gl_create_context()?; // (current now)
++            let state = crate::gl4es::State::new(share, self.window.drawable_size());
++            state.activate();
++            Ok(GLContext(gl_ctx, state))
++        }
++        #[cfg(not(target_os = "android"))]
++        Ok(GLContext(self.window.gl_create_context()?))
+     }
+ 
+     pub fn gl_get_proc_address(&self, procname: &str) -> *const std::ffi::c_void {
+         // For some reason, rust-sdl2 uses *const (), but () is not meant to be
+         // used for void pointees (just void results), so let's fix that.
+-        self.video_ctx.gl_get_proc_address(procname) as *const _
++        #[cfg(target_os = "android")]
++        return crate::gl4es::proc_address(procname);
++        #[cfg(not(target_os = "android"))]
++        return self.video_ctx.gl_get_proc_address(procname) as *const _;
+     }
+ 
+     pub fn set_share_with_current_context(&self, value: bool) {
+@@ -2088,7 +2130,7 @@ impl Window {
+     }
+ 
+     pub unsafe fn make_gl_context_current(&self, gl_ctx: &GLContext) {
+-        self.window.gl_make_current(&gl_ctx.0).unwrap();
++        make_current(&self.window, gl_ctx);
+     }
+ 
+     /// Make the internal OpenGL ES context (for splash screen and UI rendering)
+@@ -2103,8 +2145,8 @@ impl Window {
+                 .as_mut()
+                 .unwrap()
+                 .make_current_unchecked_for_window(
+-                    &mut |gl_ctx| self.window.gl_make_current(&gl_ctx.0).unwrap(),
+-                    &mut |s| self.video_ctx.gl_get_proc_address(s) as *const _,
++                    &mut |gl_ctx| make_current(&self.window, gl_ctx),
++                    &mut |s| proc_address(&self.video_ctx, s),
+                 )
+         };
+         gl_ins
+@@ -2127,8 +2169,8 @@ impl Window {
+                 .as_mut()
+                 .unwrap()
+                 .make_current_unchecked_for_window(
+-                    &mut |gl_ctx| self.window.gl_make_current(&gl_ctx.0).unwrap(),
+-                    &mut |s| self.video_ctx.gl_get_proc_address(s) as *const _,
++                    &mut |gl_ctx| make_current(&self.window, gl_ctx),
++                    &mut |s| proc_address(&self.video_ctx, s),
+                 );
+ 
+             use crate::gles::gles11_raw as gles11; // constants only
+@@ -2176,7 +2218,7 @@ impl Window {
+             gl_ctx.DeleteTextures(1, &texture);
+         };
+ 
+-        self.window.gl_swap_window();
++        self.swap_window();
+ 
+         // hold onto GL context so the image doesn't disappear, and hold
+         // onto image so we can rotate later if necessary
+@@ -2185,6 +2227,9 @@ impl Window {
+     /// Swap front-buffer and back-buffer so the result of OpenGL rendering is
+     /// presented.
+     pub fn swap_window(&self) {
++        #[cfg(target_os = "android")]
++        crate::gl4es::swap(|| self.window.gl_swap_window(), self.window.drawable_size());
++        #[cfg(not(target_os = "android"))]
+         self.window.gl_swap_window();
+     }
+ 
+-- 
+2.55.0.windows.5
+

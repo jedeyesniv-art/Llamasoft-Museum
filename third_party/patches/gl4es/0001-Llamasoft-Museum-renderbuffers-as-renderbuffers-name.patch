@@ -1,0 +1,119 @@
+From e7086cbe69d8e1be63ae6266693db3cccdc0dc84 Mon Sep 17 00:00:00 2001
+From: build <build@localhost>
+Date: Thu, 24 Dec 2026 13:13:29 +0000
+Subject: [PATCH] Llamasoft Museum: renderbuffers as renderbuffers, names made
+ by binding them, an array's own pointer
+
+---
+ src/gl/framebuffers.c | 32 ++++++++++++++++++++++++++------
+ src/gl/gl4es.c        |  1 +
+ src/gl/raster.c       |  4 ++--
+ 3 files changed, 29 insertions(+), 8 deletions(-)
+
+diff --git a/src/gl/framebuffers.c b/src/gl/framebuffers.c
+index b0f02993..63578a2f 100644
+--- a/src/gl/framebuffers.c
++++ b/src/gl/framebuffers.c
+@@ -154,13 +154,13 @@ void APIENTRY_GL4ES gl4es_glDeleteFramebuffers(GLsizei n, GLuint *framebuffers)
+                             }
+                         }
+                         if (glstate->fbo.current_fb == fb) {
+-                            glstate->fbo.current_fb = 0;
++                            glstate->fbo.current_fb = glstate->fbo.fbo_0;
+                         }
+                         if (glstate->fbo.fbo_read == fb) {
+-                            glstate->fbo.fbo_read = 0;
++                            glstate->fbo.fbo_read = glstate->fbo.fbo_0;
+                         }
+                         if (glstate->fbo.fbo_draw == fb) {
+-                            glstate->fbo.fbo_draw = 0;
++                            glstate->fbo.fbo_draw = glstate->fbo.fbo_0;
+                         }
+                         free(fb);
+                         kh_del(framebufferlist_t, glstate->fbo.framebufferlist, k);                        
+@@ -226,8 +226,11 @@ void APIENTRY_GL4ES gl4es_glBindFramebuffer(GLenum target, GLuint framebuffer) {
+ 
+     glframebuffer_t *fb = find_framebuffer(framebuffer);
+     if(!fb) {
+-        errorShim(GL_INVALID_VALUE);
+-        return;
++        // a name of the program's own: binding it makes it (OpenGL ES 2.0, EXT_framebuffer_object)
++        int ret;
++        khint_t k = kh_put(framebufferlist_t, glstate->fbo.framebufferlist, framebuffer, &ret);
++        fb = kh_value(glstate->fbo.framebufferlist, k) = calloc(1, sizeof(glframebuffer_t));
++        fb->id = framebuffer;
+     }
+         
+     if (target == GL_FRAMEBUFFER) {
+@@ -1050,8 +1053,19 @@ void APIENTRY_GL4ES gl4es_glRenderbufferStorage(GLenum target, GLenum internalfo
+     rend->format = format;
+     rend->actual = internalformat;
+ 
++    // (bound again: the Android emulator forgets it when the window has changed size)
++    gles_glBindRenderbuffer(GL_RENDERBUFFER, 0);
++    gles_glBindRenderbuffer(GL_RENDERBUFFER, rend->renderbuffer);
+     gles_glRenderbufferStorage(target, internalformat, width, height);
+     DBG(CheckGLError(1);)
++    // attached before it had its storage: some drivers (the Android emulator's) only look when it is attached
++    glframebuffer_t *fb = glstate->fbo.current_fb;
++    if(fb && fb->id && fb->t_color[0]==GL_RENDERBUFFER && fb->color[0]==rend->renderbuffer) {
++        LOAD_GLES2_OR_OES(glFramebufferRenderbuffer);
++        gles_glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, rend->renderbuffer);
++        fb->width = width;
++        fb->height = height;
++    }
+ }
+ 
+ void APIENTRY_GL4ES gl4es_glRenderbufferStorageMultisample(GLenum target, GLsizei samples, GLenum internalformat, GLsizei width, GLsizei height) {    //STUB
+@@ -1068,7 +1082,13 @@ void APIENTRY_GL4ES gl4es_glBindRenderbuffer(GLenum target, GLuint renderbuffer)
+         return;
+     }
+      glrenderbuffer_t * rend = find_renderbuffer(renderbuffer);
+-    if(!rend || (renderbuffer && !rend->renderbuffer)) {
++    if(!rend) {     // (made by binding it, as a framebuffer is)
++        int ret;
++        khint_t k = kh_put(renderbufferlist_t, glstate->fbo.renderbufferlist, renderbuffer, &ret);
++        rend = kh_value(glstate->fbo.renderbufferlist, k) = calloc(1, sizeof(glrenderbuffer_t));
++        rend->renderbuffer = renderbuffer;
++    }
++    if(renderbuffer && !rend->renderbuffer) {
+         errorShim(GL_INVALID_OPERATION);
+         return;
+     }
+diff --git a/src/gl/gl4es.c b/src/gl/gl4es.c
+index f8c82bcf..a8ca6d39 100644
+--- a/src/gl/gl4es.c
++++ b/src/gl/gl4es.c
+@@ -64,6 +64,7 @@ int adjust_vertices(GLenum mode, int nb) {
+ #define clone_gl_pointer(t, s, n)\
+     t.size = s; t.type = type; t.stride = stride; t.pointer = (void*)((char*)pointer + (uintptr_t)((glstate->vao->vertex)?glstate->vao->vertex->data:0));\
+     t.real_buffer=(glstate->vao->vertex)?glstate->vao->vertex->real_buffer:0; t.real_pointer=(glstate->vao->vertex)?pointer:0;   \
++    t.buffer=NULL; /* pointer has the buffer's address in it already */ \
+     t.normalized=n; t.divisor=0
+ #define break_lockarrays(t)\
+     if(glstate->vao->vertexattrib[t].real_buffer && glstate->vao->locked_mapped[t]) {    \
+diff --git a/src/gl/raster.c b/src/gl/raster.c
+index 42dd49f6..a06dd7f2 100644
+--- a/src/gl/raster.c
++++ b/src/gl/raster.c
+@@ -81,7 +81,7 @@ void APIENTRY_GL4ES gl4es_glWindowPos3f(GLfloat x, GLfloat y, GLfloat z) {
+ void APIENTRY_GL4ES gl4es_glViewport(GLint x, GLint y, GLsizei width, GLsizei height) {
+ 	if (glstate->fbo.current_fb->id != 0) {
+     	gltexture_t *tex = gl4es_getTexture(glstate->fbo.current_fb->t_color[0], glstate->fbo.current_fb->color[0]);
+-		if (tex->fbtex_ratio > 0.0f) {
++		if (tex && tex->fbtex_ratio > 0.0f) {
+ 			width *= tex->fbtex_ratio;
+ 			height *= tex->fbtex_ratio;
+ 			x *= tex->fbtex_ratio;
+@@ -120,7 +120,7 @@ void APIENTRY_GL4ES gl4es_glViewport(GLint x, GLint y, GLsizei width, GLsizei he
+ void APIENTRY_GL4ES gl4es_glScissor(GLint x, GLint y, GLsizei width, GLsizei height) {
+ 	if (glstate->fbo.current_fb->id != 0) {
+     	gltexture_t *tex = gl4es_getTexture(glstate->fbo.current_fb->t_color[0], glstate->fbo.current_fb->color[0]);
+-		if (tex->fbtex_ratio > 0.0f) {
++		if (tex && tex->fbtex_ratio > 0.0f) {
+ 			width *= tex->fbtex_ratio;
+ 			height *= tex->fbtex_ratio;
+ 			x *= tex->fbtex_ratio;
+-- 
+2.55.0.windows.5
+

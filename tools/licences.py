@@ -66,6 +66,10 @@ PARTS = [
     ("OpenMinotaur 1.0.1, with our patch (the Android app)", "Frogacuda", "0BSD (its code); the games' material is Llamasoft's",
      "libopenminotaur.so", "https://github.com/Frogacuda/OpenMinotaur",
      [("OpenMinotaur - LICENSE.txt", T + "openminotaur/LICENSE.txt"), ("OpenMinotaur - its third-party notices.txt", T + "openminotaur/THIRD-PARTY-NOTICES.txt")], "android"),
+    ("gl4es (afa2a346), with our patch (the Android app)", "Sebastien Chevalier, Ryan Hileman and the gl4es contributors", "MIT",
+     "libtouchhle.so", "https://github.com/ptitSeb/gl4es", [("gl4es - MIT.txt", T + "gl4es/LICENSE")], "android"),
+    ("SDL 2 (the Android app: in touchHLE)", "Sam Lantinga and the SDL contributors", "zlib", "libSDL2.so", "https://libsdl.org",
+     [("SDL 2 - zlib.txt", T + "touchhle/vendor/SDL/LICENSE.txt")], "android"),
     ("sse2neon 1.8.0 (the Android app)", "the sse2neon contributors", "MIT", "libvlm2.so", "https://github.com/DLTcollab/sse2neon",
      [("sse2neon - MIT.txt", T + "sse2neon/LICENSE")], "android"),
     ("Tempest 2000 native and Tempest 3000 native", "Frogacuda, with this project's changes", "see its attribution",
@@ -125,7 +129,7 @@ def main():
     lines, missing = [], []
     editions = ("", "museum") if museum else ("", "android") if "--edition=android" in sys.argv else ("",)
     parts = [p for p in PARTS if p[6] in editions]
-    if "android" in editions: parts = [p for p in parts if not p[0].startswith(("touchHLE", "Vita3K", "Neon"))]   # (not in the app)
+    if "android" in editions: parts = [p for p in parts if not p[0].startswith(("Vita3K", "Neon"))]   # (not in the app)
     for i, (name, who, lic, where, src, files, _) in enumerate(parts, 1):
         lines += ["%d. %s" % (i, name), "    By:       " + who, "    Licence:  " + lic, "    Where:    " + where]
         if src: lines.append("    From:     " + src)

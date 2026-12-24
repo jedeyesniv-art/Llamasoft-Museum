@@ -33,3 +33,4 @@ for abi in "${abis[@]}"; do
   "$strip" --strip-unneeded -o "build-android/jniLibs/$abi/libSDL3.so" "$out-openminotaur/SDL3/libSDL3.so"
   for p in "${programs[@]}"; do "$strip" --strip-unneeded -o "build-android/jniLibs/$abi/lib$p.so" "$out/lib$p.so"; done
 done
+bash tools/android/build_touchhle.sh "${abis[@]}"   # the iOS games' host

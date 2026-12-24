@@ -19,6 +19,7 @@ android {
     }
     sourceSets.main {
         java.srcDirs += "${repo}/third_party/SDL/android-project/app/src/main/java"
+        java.srcDirs += "${repo}/build-android/java-sdl2"   // (touchHLE's SDL 2, renamed: tools/android/build_touchhle.sh)
         jniLibs.srcDirs = ["${repo}/build-android/jniLibs"]
         assets.srcDirs = ["${repo}/build-android/assets"]
         res.srcDirs += "${repo}/build-android/res"

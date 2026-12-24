@@ -31,10 +31,25 @@ OTHERS = {
     't2500': ('t2k_native', '--t2500 --from-launcher'),
     't3k': ('t3k', '--from-launcher'),
     'grpp': ('grpp_enhanced', '--edition standard --default-fullscreen --quit-on-close --save-dir %suserdata/grpp --assets %sgrpp/assets' % (APPDIR, APPDIR)),
-    **{'mino_' + k: ('openminotaur', '--one-game --game %s --volume 1.00 --data-dir %suserdata/openminotaur' % (v, APPDIR)) for k, v in {
+    **{'openmino_' + k: ('openminotaur', '--one-game --game %s --volume 1.00 --data-dir %suserdata/openminotaur' % (v, APPDIR)) for k, v in {
         'rescue': 'minorescue', 'gridrunner': 'gridrunner', 'minotron': 'minotron', 'deflex': 'deflex', 'goatup': 'goatup',
         'minos': 'minos', 'fiveaday': 'fiveaday', 'superoxwars': 'superoxwars', 'goatup2': 'goatup2'}.items()},
 }
+
+
+def touchhle():   # the iOS games on touchHLE, with src/minotaur/minotaur.cpp's own options
+    import re
+    text = open(os.path.join(ROOT, 'src', 'minotaur', 'minotaur.cpp'), encoding='utf-8').read()
+    joined = lambda t: ''.join(re.findall(r'"([^"]*)"', t))
+    common = joined(re.search(r'kCommon =(.*?);', text, re.S).group(1))
+    lib = APPDIR + 'library/Minotaur'
+    for m in re.finditer(r'\{"(mino_\w+)", "[^"]*", "([^"]*)",\n((?: +"[^\n]*\n)+)', text):
+        opts = re.match(r'\s*((?:"[^"]*"\s*)+)', m.group(3)).group(1)
+        OTHERS[m.group(1)] = ('touchhle', '%s/%s --userdata=%suserdata/minotaur %s %s --volume=1.00 --fullscreen' % (
+            lib, m.group(2), APPDIR, common, joined(opts).replace('{dir}', lib)))
+
+
+touchhle()
 
 
 class Phone:
@@ -60,8 +75,8 @@ def check(phone, v):
     adb, screen = phone.adb, phone.screen
     adb('shell', 'am force-stop ' + APP)
     adb('logcat', '-c')
-    adb('shell', "am start -n %s/.%s --es program %s --esa args %s" % (
-        APP, 'PortActivity' if v == 'grpp' or v.startswith('mino_') else 'ProgramActivity', *((OTHERS[v][0], OTHERS[v][1].replace('\\ ', '\0').replace(' ', ',').replace('\0', '\\ ')) if v in OTHERS
+    adb('shell', "am start -n %s/.%s --es program %s --esa args '%s'" % (
+        APP, 'TouchHLEActivity' if v.startswith('mino_') else 'PortActivity' if v == 'grpp' or v.startswith('openmino_') else 'ProgramActivity', *((OTHERS[v][0], OTHERS[v][1].replace(',', '\\,' if v.startswith('mino_') else ',').replace('\\ ', '\0').replace(' ', ',').replace('\0', ' ')) if v in OTHERS
                else ('retro8', '--game=%s,--from-launcher' % v))))
     time.sleep(14 if v in OTHERS else 3.5)
     first = screen()
