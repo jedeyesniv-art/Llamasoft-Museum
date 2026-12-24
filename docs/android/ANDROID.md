@@ -73,7 +73,11 @@ Tools, once: C:\Android\sdk (platform 35, build-tools 35, NDK 27.2.12479018), C:
 ## Found
 - THE PICTURE CUT OFF AT THE RIGHT / STRETCHED WIDE, touches beside the buttons (Tempest 2000, Defender 2000 on the
   owner's phone, never on an emulator): SDL's swapchain kept a size from before the window settled
-  (third_party/patches/sdl/0002; logcat says "swapchain made for ... made again" when it is put right).
+  (third_party/patches/sdl/0002; logcat says "swapchain made for ... made again" when it is put right). The first
+  version of that patch compared the window with the size last NOTED, not the one the swapchain was MADE at: a change
+  while a swapchain was being made slipped through, and native T2K (it makes one more, for its vsync, late in its slow
+  start) still lost its right side on the phone. Reproduced by really changing the screen's size (`wm size`) about 0.9 s
+  after the program's process is there; now each acquire compares with the size it was made at.
 - TOUCHHLE ON GL4ES: glCopyTexImage2D leaves gl4es a texture without a size (drawn white: TexImage2D + CopyTexSubImage2D
   instead); an array's pointer comes back with its buffer's address in it (touchHLE's own drawing has a vertex array set of
   its own: AppArrays); LIBGL_FBOFORCETEX=0; the games bind framebuffer names nobody made (-1: Minotaur Rescue), which has

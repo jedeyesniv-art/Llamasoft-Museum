@@ -1,24 +1,51 @@
 Llamasoft Museum patch for SDL 3.4.16 (applied by tools/get_third_party.sh after cloning).
 
 Android, GPU API on Vulkan: the swapchain is made at the window's size, and an event watch added after it follows later
-changes. A change in between (the phone turning, the camera's strip given to the window) was missed for good: the
-picture was drawn for the window into a smaller buffer - cut off at the right, stretched, touches beside the buttons
-(Tempest 2000, Defender 2000 on a Galaxy S24). Each acquire now compares the two sizes.
+changes - on Android's own thread. A change before the watch was there, or while a swapchain was being made (native
+Tempest 2000: its vsync, set just after fullscreen, makes one), was missed for good: the picture was drawn for the
+window into a smaller buffer - cut off at the right, stretched, touches beside the buttons (Tempest 2000, Defender 2000
+on a Galaxy S24). Each acquire now compares the window's size with the one the swapchain was made for.
 
 --- a/src/gpu/vulkan/SDL_gpu_vulkan.c
 +++ b/src/gpu/vulkan/SDL_gpu_vulkan.c
-@@ -10189,6 +10189,21 @@ static bool VULKAN_INTERNAL_AcquireSwapchainTexture(
+@@ -679,6 +679,7 @@ typedef struct WindowData
+     SDL_GPUPresentMode presentMode;
+     bool needsSwapchainRecreate;
+     bool needsSurfaceRecreate;
++    Uint32 madeForWidth, madeForHeight; // (Android) the size the swapchain there is was asked for at
+     Uint32 swapchainCreateWidth;
+     Uint32 swapchainCreateHeight;
+ 
+@@ -4716,11 +4717,14 @@ static Uint32 VULKAN_INTERNAL_CreateSwapchain(
+     windowData->width = swapchainSupportDetails.capabilities.currentExtent.width;
+     windowData->height = swapchainSupportDetails.capabilities.currentExtent.height;
+ #else
++    // (read once: on Android another thread changes them when the window's size does)
++    windowData->madeForWidth = windowData->swapchainCreateWidth;
++    windowData->madeForHeight = windowData->swapchainCreateHeight;
+     windowData->width = SDL_clamp(
+-        windowData->swapchainCreateWidth,
++        windowData->madeForWidth,
+         swapchainSupportDetails.capabilities.minImageExtent.width,
+         swapchainSupportDetails.capabilities.maxImageExtent.width);
+-    windowData->height = SDL_clamp(windowData->swapchainCreateHeight,
++    windowData->height = SDL_clamp(windowData->madeForHeight,
+         swapchainSupportDetails.capabilities.minImageExtent.height,
+         swapchainSupportDetails.capabilities.maxImageExtent.height);
+ #endif
+@@ -10189,6 +10193,22 @@ static bool VULKAN_INTERNAL_AcquireSwapchainTexture(
          }
      }
  
 +#ifdef SDL_PLATFORM_ANDROID
-+    // A size change that came while the window was being claimed (before the event watch was there) was missed: the
-+    // swapchain then stayed at the old size, and everything drawn for the window was cut off or stretched.
++    // A size change that came while the window was being claimed (before the event watch was there), or while a
++    // swapchain was being made (needsSwapchainRecreate cleared after it), was missed: the swapchain stayed at the old
++    // size, and everything drawn for the window was cut off or stretched. So: the size it was made for, not the one noted.
 +    {
 +        int w, h;
 +        if (SDL_GetWindowSizeInPixels(window, &w, &h) && w > 0 && h > 0 &&
-+            ((Uint32)w != windowData->swapchainCreateWidth || (Uint32)h != windowData->swapchainCreateHeight)) {
-+            SDL_Log("swapchain made for %ux%u, window %dx%d: made again", (unsigned)windowData->swapchainCreateWidth, (unsigned)windowData->swapchainCreateHeight, w, h);
++            ((Uint32)w != windowData->madeForWidth || (Uint32)h != windowData->madeForHeight)) {
++            SDL_Log("swapchain made for %ux%u, window %dx%d: made again", (unsigned)windowData->madeForWidth, (unsigned)windowData->madeForHeight, w, h);
 +            windowData->swapchainCreateWidth = w;
 +            windowData->swapchainCreateHeight = h;
 +            windowData->needsSwapchainRecreate = true;
