@@ -995,7 +995,9 @@ func floor_y(p: Vector3) -> float:
 		y = TOP if p.x <= open_x and p.y > TOP - 1.0 and absf(p.y - TOP) < absf(p.y - stair) else stair
 	elif p.y > TOP - 1.0:
 		y = TOP
-	if absf(y - p.y) > 0.5 and p.y > 0.05: return p.y   # (a jump of more than a step: not a floor - stay)
+	# (a jump of more than a step: not a floor - stay. From the ground too, 2026-12-24: the stairs pass over the plaza
+	# beside an ox head, and a visitor on its floor was lifted into them and stuck - Jeff Minter; walk_check.gd)
+	if absf(y - p.y) > 0.5: return p.y
 	return y
 
 

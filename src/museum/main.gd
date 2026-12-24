@@ -418,6 +418,7 @@ func _ready() -> void:
 	for x in tries:   # (tests: perfaudit_0_4 - what each thing costs at those places: perf_audit.gd)
 		if (x as String).begins_with("perfaudit"): add_child(load("res://perf_audit.gd").new(self, x))
 	if tries.has("trailer"): add_child(load("res://trailer.gd").new(self))   # (the trailer's camera - trailer.gd)
+	if tries.has("cornerstress"): add_child(load("res://corner_stress.gd").new(self))   # (tests: corner_stress.gd)
 	if tries.has("smokewalk"): add_child(load("res://smoke_walk.gd").new(self))   # (tests: every place a moment - smoke_walk.gd)
 	for x in tries:   # (tests: --x=win1280x800 - a window that size, whatever the screen: the Steam Deck's view)
 		if (x as String).begins_with("win") and (x as String).substr(3).split("x").size() == 2:
@@ -3880,25 +3881,41 @@ func _walk(delta: float) -> void:
 		speed *= VrTrial.WALK_K * [0.65, 1.0, 1.5][menu.vr_pace]
 		vr.walking(speed * move.length(), delta)
 	var step := Vector3(move.x, 0, move.y).rotated(Vector3.UP, yaw) * speed * delta
-	player_pos += step
-	if room7 != null: player_pos = room7.keep_on_ramp(player_pos)   # (along its rails, not caught on them)
+	step = step.limit_length(speed * 0.1)   # (a stutter is not a leap)
+	var parts := maxi(1, ceili(step.length() / STEP_MAX))
+	for n in parts: player_pos = step_to(player_pos, step / parts)
+
+
+const STEP_MAX := 0.15   # (m: a long step is walked in parts, so none goes over a wall)
+# One step of the walk from `p`: where it ends (walk_check.gd tries it all over the floor).
+func step_to(p: Vector3, step: Vector3) -> Vector3:
+	var stood := p
+	p += step
+	if room7 != null: p = room7.keep_on_ramp(p)   # (along its rails, not caught on them)
 	# (the museum's places: a step that leaves them slides along the wall, or is not taken)
-	if not _allowed(player_pos):
-		var from := player_pos - step
-		if _allowed(Vector3(player_pos.x, player_pos.y, from.z)): player_pos.z = from.z
-		elif _allowed(Vector3(from.x, player_pos.y, player_pos.z)): player_pos.x = from.x
-		else: player_pos = from
-	var high: float = room7.floor_y(player_pos)   # (the Tower: its floor, its ramp; then room8.gd's level off the ramp's top)
-	if is_nan(high): high = room8.floor_y(player_pos)
-	if not is_nan(high): player_pos.y = high
-	else: player_pos.y = room5.floor_y(player_pos) if room5.on_stairs(player_pos) else room4.floor_y(player_pos)   # (the Tempest Zone's stairs and plain; the stairs down)
-	for c in columns if player_pos.y < 3.0 else []:   # (round things: pushed out of them - the ground floor's: not up on the plain)
-		var off := Vector2(player_pos.x - c.x, player_pos.z - c.z)
+	if not _allowed(p):
+		var from := p - step
+		if _allowed(Vector3(p.x, p.y, from.z)): p.z = from.z
+		elif _allowed(Vector3(from.x, p.y, p.z)): p.x = from.x
+		else: p = from
+	p.y = _floor_at(p)
+	for c in columns if p.y < 3.0 else []:   # (round things: pushed out of them - the ground floor's: not up on the plain)
+		var off := Vector2(p.x - c.x, p.z - c.z)
 		var min_d: float = c.y + 0.4
 		if off.length() < min_d and off.length() > 0.001:
 			off = off.normalized() * min_d
-			player_pos.x = c.x + off.x
-			player_pos.z = c.z + off.y
+			p.x = c.x + off.x
+			p.z = c.z + off.y
+			if not _allowed(p): return stood   # (not pushed through a wall)
+	return p
+
+
+# The floor under `p`.
+func _floor_at(p: Vector3) -> float:
+	var high: float = room7.floor_y(p)   # (the Tower: its floor, its ramp; then room8.gd's level off the ramp's top)
+	if is_nan(high): high = room8.floor_y(p)
+	if not is_nan(high): return high
+	return room5.floor_y(p) if room5.on_stairs(p) else room4.floor_y(p)   # (the Tempest Zone's stairs and plain; the stairs down)
 
 
 var _audit_was := {}
@@ -4100,6 +4117,9 @@ func _process(delta: float) -> void:
 			if not room6.sg.asleep: awake.append("SG")
 			print("walkdown: frame %d at %.1f,%.1f zone %d awake %s; memory %.0f MB, the GPU's textures %.0f MB, buffers %.0f MB" % [frame_count, player_pos.x, player_pos.z, zone, awake, OS.get_static_memory_usage() / 1048576.0,
 				Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0, Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1048576.0])
+	if tries.has("walkcheck") and frame_count == 60:   # (tests: walk_check.gd)
+		for l in preload("walk_check.gd").run(self): print("walkcheck: " + l)
+	if tries.has("walkacross") and frame_count == 60: preload("walk_check.gd").across(self)
 	if tries.has("reclimb") and frame_count == 1000: player_pos = warp_places()[7][1]   # (tests: back to the stairs' foot, and up again)
 	if tries.has("climb") and frame_count >= 300 and room4 != null and player_pos.x < room4.sx1 + 30.0:   # (tests: up the stairs, on to the plain, at a walk)
 		player_pos.x += 1.5 * delta

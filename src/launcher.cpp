@@ -1856,7 +1856,13 @@ int main(int argc, char** argv) {
     fs::create_directories(base / "userdata" / "logs", lec);
     std::wstring args = vr ? L"--xr-mode on " + mc.args + L" -- --x=vr" : mc.args;
     if (const char* more = std::getenv("LAUNCHER_MUSEUM_ARGS")) args += L" " + Widen(more);
-    child = StartProgram(mc.exe, args, false, base / "userdata" / "logs" / "museum.log");
+    // (the last visits' logs kept, .1 the newest: a crash's was written over by the next start - Jeff Minter's, 2026-12-24)
+    const fs::path mlogs = base / "userdata" / "logs";
+    for (int k = 5; k > 0; --k) {
+      const fs::path was = mlogs / (k == 1 ? std::string("museum.log") : "museum." + std::to_string(k - 1) + ".log");
+      if (fs::exists(was, lec)) fs::rename(was, mlogs / ("museum." + std::to_string(k) + ".log"), lec);
+    }
+    child = StartProgram(mc.exe, args, false, mlogs / "museum.log");
     Note("started the museum (%s): %s\n", PathUtf8(mc.exe.filename()).c_str(), child ? "ok" : "failed");
     if (!child) {
       starting.clear();

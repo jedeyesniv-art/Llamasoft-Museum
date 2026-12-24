@@ -983,6 +983,15 @@ floor plan only:
   Tests: --x=readN[_X_Y_Z] (article N read, the eye at X Y Z in its space; prints its size and full distance; 0 the
   review, 1 the interview, 2 Syncro's listing, 3 its article), --x=aim (prints the article looked at, frame 250).
   OPEN: the pad's feel (the owner's to try): speeds, cone, the look's limit, the light's lift.
+- LIFTED INTO THE TEMPEST ZONE FROM THE PLAZA (Jeff Minter, 2026-12-24: warped there by the ox heads, stuck in a
+  wall): the Tempest Zone's stairs pass over the plaza's floor beside the south-west head (z -63.2 .. -61.7, x -68.8 ..
+  -60.2), and room4.gd floor_y put feet on the ground onto them however high. Now never more than a step. Also a long
+  frame is walked in parts (main.gd STEP_MAX) and a head never pushes anyone through a wall. THE WALK CHECK
+  (walk_check.gd, --x=walkcheck: every spot of the ground floor, a step each way; --x=walkacross) runs in the smoke walk.
+- HIS CRASH, OPEN: once, soon after coming in, turned right (Hellgate, Traxx). Not reproduced (corner_stress.gd,
+  --x=cornerstress: ~70 rounds, 14 of them first visits). museum.log was written over by the next start: the
+  launcher keeps the last five now (userdata\logs\museum.1.log ..); Godot keeps its own in
+  %APPDATA%\Godot\app_userdata\Llamasoft Museum\logs.
 - FOUR CARVED HEADS at the court's corners (owner 2026-12-18: no fire; "In Iridis Alpha, the Warp Gate is ... the
   Batalyx head. Could we turn that into a voxel model ... aged, weathered ... wooden carved"): planet one's Warp Gate
   as the game draws it (sixteen characters, mwenge's planet1Charset $30-$3F: room2.gd GATE), each pixel a block of old

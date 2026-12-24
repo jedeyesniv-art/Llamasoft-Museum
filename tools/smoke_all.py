@@ -199,6 +199,8 @@ def walk_judge(text):
     errors = [x.strip() for x in text.splitlines() if re.match(r'\s*(SCRIPT |USER |SHADER )?ERROR:', x)]
     if errors:
         return False, f'{len(errors)} errors, the first: {errors[0][:160]}'
+    if not re.search(r'^walkcheck: \d+ steps tried, 0 bad', text, re.M):   # (walk_check.gd: nobody lifted, stuck or put through a wall)
+        return False, 'the walk check: ' + '; '.join(re.findall(r'^walkcheck: (-?\d.*)', text, re.M)[:3] or ['never ran'])
     rows = re.findall(r'^walk: (\d+)\t(.*?)\t(\w+)\tstands (\w+)\tmedian ([\d.]+)\tworst ([\d.]+)\tarriving ([\d.]+)', text, re.M)
     if 'walk: done' not in text or len(rows) != walk_places():
         return False, f'only {len(rows)} of {walk_places()} places walked'
@@ -345,7 +347,7 @@ def make_checks(versions):
     walk = os.path.join(OUT, 'ud', 'museum')
     c.append(Check('museum/walk', None, [os.path.join(ROOT, 'third_party', 'godot', 'Godot_v4.8-stable_win64_console.exe'),
                                          '--path', os.path.join(ROOT, 'src', 'museum'), '--',
-                                         '--x=nointro,smokewalk,novsync,win1280x800,aside', '--quit-after=999999',
+                                         '--x=nointro,smokewalk,walkcheck,novsync,win1280x800,aside', '--quit-after=999999',
                                          '--userdata=' + walk],
                    [(str(i), os.path.join(walk, 'walk', f'{i:02d}.png')) for i in range(walk_places())],
                    min_lit=0.004, exact=False, window=True, judge=walk_judge, golden=False))   # (the Tower is dark: 1.8 % lit)
