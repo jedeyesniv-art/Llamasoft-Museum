@@ -40,7 +40,7 @@ Tools, once: C:\Android\sdk (platform 35, build-tools 35, NDK 27.2.12479018), C:
   buttons the game uses. From mightyflub's port. Settings touch_controls (auto / on / off), touch_strength.
   GESTURES (owner 2026-12-24, as Jeff's iOS games): the left half is the stick wherever the thumb lands, its centre towed
   close behind it - no ring. Three kinds (touch::Stick): Eight (full on, eight ways, the way held sticky: joystick games),
-  Steps (retro8's grid games: a short push = a cell), Smooth. The right half is A wherever it is touched; in a twin-stick
+  Steps (retro8's grid games: a short push = a cell), Smooth, Quick (the Tempests). The right half is A wherever it is touched; in a twin-stick
   game the second stick, its quick tap A. WHICH BUTTONS, which stick, twin or not: touch::Describe, asked every frame
   (retro8_main.cpp: CurrentScreenPad's; atari_stubs.cpp: remap's functions; d2k/main.cpp), else touch.cpp's kPrograms and
   one button a function. A new game with buttons of its own: look there. (The iOS games and Gridrunner++ have their own touch.)
@@ -82,6 +82,11 @@ Tools, once: C:\Android\sdk (platform 35, build-tools 35, NDK 27.2.12479018), C:
 - A controller without one: `adb shell uinput FILE` (json; button codes as numbers).
 
 ## Found
+- THE STICK'S THUMB FIRED AND SPUN THE CLAW (Tempest 2000, 3000; the owner's phone, 2026-12-24): SDL gives the first
+  finger to a game as a mouse too - its state, not only the events shim.cpp drops -, so a slide was a spinner and a touch its
+  button; the hold then "slowed to a stop": the half-pushed stick alone was left. Games set SDL_HINT_TOUCH_MOUSE_EVENTS
+  to 0 now (LM_PollEvent; a real mouse still plays), and the Tempests have a stick of their own (Stick::Quick: full on after
+  ~3.5 mm). Held still in play on two emulators: the claw goes round and round, nothing fired.
 - 8-BIT GAMES AT 4 FRAMES A SECOND on the emulator: shim.cpp's LM_GetKeyboardState read the clock at every key the game's
   own scan asked for (Iridis Alpha: thousands a frame). It asks only while a key is latched now.
 - IRIDIS ALPHA STALLING under a thumb: Enhanced turns part of a push into pulses, and a thumb is never quite straight or

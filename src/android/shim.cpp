@@ -122,6 +122,10 @@ const char* LM_GetBasePath() {
 }
 
 bool LM_PollEvent(SDL_Event* e) {
+  // A finger is no mouse in a game: Tempest, Super Gridrunner, Trip-A-Tron ... ask SDL for the mouse's own state, and the
+  // stick's thumb was a spinner turning and its button held (fire). A real mouse or spinner stays one.
+  static const bool no_touch_mouse = !android::IsLauncher() && SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
+  (void)no_touch_mouse;
   if (!e) return SDL_PollEvent(nullptr);
   while (SDL_PollEvent(e)) {
     if ((e->type == SDL_EVENT_KEY_DOWN || e->type == SDL_EVENT_KEY_UP) && e->key.scancode == SDL_SCANCODE_AC_BACK) {

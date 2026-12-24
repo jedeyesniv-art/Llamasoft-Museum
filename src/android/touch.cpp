@@ -44,7 +44,7 @@ constexpr float kUnit = 0.115f;
 // A stick's travel in units (a unit: 7 to 8 mm on a phone): from here it points / full on; the centre is towed this far
 // behind the thumb, so a turn is felt after a few mm wherever the thumb has got to.
 struct Travel { float from, full, tow; };
-constexpr Travel kTravel[] = {{0.2f, 0.2f, 0.45f}, {0.15f, 0.6f, 0.7f}, {0.f, 0.95f, 0.95f}};   // (by Stick)
+constexpr Travel kTravel[] = {{0.2f, 0.2f, 0.45f}, {0.15f, 0.6f, 0.7f}, {0.f, 0.95f, 0.95f}, {0.f, 0.42f, 0.5f}};   // (by Stick)
 constexpr float kTurnBack = 0.3f;                 // Eight: this far back the way it came = the other way
 constexpr float kAxisHalf = 25.f, kStay = 7.f;    // Eight: degrees each side of straight; a way held holds on this much longer
 constexpr Uint64 kTapNs = 250000000ull;           // twin: a touch shorter than this that went nowhere is the tap
@@ -244,7 +244,9 @@ const struct { const char* name; bool twin; Stick stick; uint32_t hide; } kProgr
     {"colourspace", true, Stick::Smooth, 0},
     {"vlm", true, Stick::Smooth, 0},
     {"tripatron", true, Stick::Smooth, 0},
-    {"t3k", false, Stick::Smooth, kX | kY | kLT | kRT},   // (the Nuon's C buttons do nothing in play)
+    {"t2k", false, Stick::Quick, 0},
+    {"t2k_native", false, Stick::Quick, 0},
+    {"t3k", false, Stick::Quick, kX | kY | kLT | kRT},   // (the Nuon's C buttons do nothing in play)
 };
 Layout Wants() {
   Layout l;

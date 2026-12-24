@@ -15,7 +15,8 @@ void Draw(SDL_Renderer* r);
 enum class Stick {
   Eight,    // a joystick's eight ways, full on: the machines whose games know nothing between
   Steps,    // a short push = a cell at a time, a longer one = running (retro8's grid games)
-  Smooth    // as far as it is pushed, any angle
+  Smooth,   // as far as it is pushed, any angle
+  Quick     // ... and full on after a short push (Tempest: held = the claw's top speed, turned back at once)
 };
 struct Layout {
   uint32_t buttons = 0x1FF;   // bit per button, controls::'s order: a b x y lb rb lt rt start
