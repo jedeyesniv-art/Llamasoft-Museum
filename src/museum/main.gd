@@ -4420,11 +4420,48 @@ func _process(delta: float) -> void:
 		get_tree().quit()
 
 
+# THE PICTURE IN PLAY IS CLEAN (screen_clean.gdshader): the haze and the shafts of light lie over every screen of the
+# hall and the second room as over the walls, and fade off the one being played (the Panopticon's face too).
+const CLEAN_SECS := 1.2
+const CLEAN_COPIES := ["picture", "gain", "flip_v", "uv_at", "uv_size", "cut_out", "cells", "cells_top", "cells_height", "cut_black"]
+var clean_k := {}                    # a screen's material: how clean, 0 .. 1 (only those above 0)
+var clean_warm: ShaderMaterial       # (the first frames: on the wall at nothing, so its shader is ready before a game is)
+
+func _clean_play(delta: float) -> void:
+	if tries.has("noclean"): return
+	if frame_count == 2:
+		clean_warm = wall_screen.material
+		clean_k[clean_warm] = 0.0
+	elif frame_count == 20: clean_warm = null
+	var played: ShaderMaterial = null
+	if play == Play.SCREEN: played = play_screen.material
+	elif room2 != null and room2.cur > 0: played = room2.face_mat[room2.cur - 1]
+	if played != null and not clean_k.has(played): clean_k[played] = 0.0
+	for m: ShaderMaterial in clean_k.keys():
+		var k: float = move_toward(clean_k[m], 1.0 if m == played else 0.0, delta / CLEAN_SECS)
+		clean_k[m] = k
+		if k <= 0.0 and m != played and m != clean_warm:
+			m.next_pass = null
+			clean_k.erase(m)
+			continue
+		var over := m.next_pass as ShaderMaterial
+		if over == null:
+			over = ShaderMaterial.new()
+			over.shader = load("res://screen_clean.gdshader") as Shader
+			over.render_priority = 20   # (after the shafts and the dust)
+			m.next_pass = over
+		for p in CLEAN_COPIES: over.set_shader_parameter(p, m.get_shader_parameter(p))
+		over.set_shader_parameter("clean", smoothstep(0.0, 1.0, k))
+	if tries.has("cleandrop") and frame_count == 240: _set_play(Play.NONE)   # (tests, with --play=N: the pad put down)
+	if tries.has("cleanplay") and frame_count % 30 == 0: print("cleanplay: frame %d %s" % [frame_count, str(clean_k.values())])
+
+
 # The hall's light, once a frame (the way in too). The hall's lamps follow light_level (a trace of them stays so the
 # room never quite vanishes); the accents stay a little when the lamps go down for a game, and go with the room for
 # "only the game". THE HALL WAKES: from the way in it is dark but for low lights; its lighting comes up from the
 # step through the door (the way in's THROUGH; at once if it is skipped), WAKE_SECS in all.
 func _hall_lights(delta: float) -> void:
+	_clean_play(delta)
 	if not lab.active() or lab.phase == Labyrinth.Phase.THROUGH:
 		hall_wake = move_toward(hall_wake, 1.0, delta / WAKE_SECS)
 	wake_k = smoothstep(0.0, 1.0, hall_wake)

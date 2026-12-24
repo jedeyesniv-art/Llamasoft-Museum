@@ -2980,6 +2980,16 @@ Explorer pop up over the museum")
 
 ## 16. THE OVERHAUL: THE LOOK, THE KIT, THE MENU (look.gd, ui.gd, museum_menu.gd; branch museum-overhaul)
 
+### THE PICTURE IN PLAY IS CLEAN (2026-12-24)
+- Owner: the room's lights marked the screens of the hall and the second room. The screens were always unshaded; the
+  marks are LIGHT IN THE AIR: the haze (volumetric fog) lit by each screen's own room lamp - a cloudy hot spot, black
+  lifted to grey - and the drawn shafts laid over it. Tried first: every screen without it, always - "uncanny", they
+  no longer sat in the room. So: hazy as the walls until played, "the haze fade away ... when we start playing".
+- main.gd _clean_play: the played screen's material gets a next_pass (screen_clean.gdshader), the same picture without
+  fog, drawn after the shafts and the dust, faded in over 1.2 s and out again as the pad is put down; gone at 0. The
+  picture's own code is shared: screen_picture.gdshaderinc (a new uniform there: a line in CLEAN_COPIES too).
+- Tests: --play=N with --x=cleanplay (prints), cleandrop (the pad put down at frame 240), noclean (as it was).
+
 ### LEAVING A GAME (2026-12-24)
 Jeff Minter lost runs (Llamatron, T3K, Space Horse) to the left stick clicking in under a vigorous push. The owner:
 hold Back is the default; L3 and L3 twice are options (Options > Controls > Leave a game). main.gd _leave_step decides
