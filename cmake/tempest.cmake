@@ -37,7 +37,7 @@ target_link_libraries(t2k PRIVATE tvj_core SDL3::SDL3-static ws2_32 iphlpapi win
 target_compile_definitions(t2k PRIVATE _CRT_SECURE_NO_WARNINGS _USE_MATH_DEFINES)
 
 # TxK (PS Vita) on the Vita3K libretro core, loaded at run time (vita3k_libretro.dll beside it)
-add_executable(txk WIN32 ${CMAKE_SOURCE_DIR}/src/exhibit.cpp ${_T}/txk_main.cpp ${_T}/volume.cpp ${_T}/txk_menu.cpp ${_T}/lr_host.cpp ${_T}/settings.cpp
+add_executable(txk WIN32 ${CMAKE_SOURCE_DIR}/src/exhibit.cpp ${_T}/txk_main.cpp ${_T}/volume.cpp ${_T}/txk_menu.cpp ${_T}/txk_timing.cpp ${_T}/lr_host.cpp ${_T}/settings.cpp
   ${_T}/runlog.cpp ${_T}/menu.cpp ${_T}/pixfont.cpp ${_T}/controls.cpp ${_T}/pads.cpp)
 target_link_libraries(txk PRIVATE SDL3::SDL3-static opengl32 winmm ws2_32)   # (ws2_32: src/exhibit.cpp, the museum's link)
 target_compile_definitions(txk PRIVATE _CRT_SECURE_NO_WARNINGS _USE_MATH_DEFINES)

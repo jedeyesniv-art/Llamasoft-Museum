@@ -1168,6 +1168,35 @@ status" (end of the T3K section); per-type details in the PLAN sections above it
 - PLAN idea, only if measurements ever say the GPU translation is it: native TxK renderer on the emulated game (as
   T2K), Ghidra for the game's object lists.
 
+### TxK slow in busy levels on the Deck (2026-12-25; owner: level 10 up, "the amount of effects onscreen") - PACING FIXED (owner: "definitely felt smoother, let's keep that")
+- The Deck's log (13:51 - 14:10, 1x, present = direct): our ticks 600 every 10 s throughout, but up to 4 ticks run for one
+  picture, so that hides a late host. Not reproduced on the PC (level 16, scripted, light play).
+- PC, level 16: GPU wait under 1 ms a frame even at 4x; the game's thread 82% asleep, ~2.5 - 3 ms of work a frame, part of
+  it the core's copies / allocations per draw. Suspected: the CPU (that + the draws translated on our main thread, which
+  also presents). Not proven.
+- The mask bit: all three of TxK's fragment shaders end in an imageLoad + discard for it, and TxK never uses it (no import
+  of sceGxmShaderPatcherCreateMaskUpdateFragmentProgram). Taken out of the cached GLSL by hand: no difference here; the
+  Deck's GPU not known. The core's option vita3k_disable_mask_bit does NOT work (logged "on", the shaders still have it),
+  and the GL shader cache is not keyed on it: a fix = the core, and the cache cleared.
+- A CAUSE (the owner's Deck with the timings, 14:54): the GPU 12% busy; in slow spells exactly 45 game frames a second,
+  the game's thread ~13.7 ms a frame, our present 11 ms = a 90 Hz screen. The vsynced loop could tick only on refreshes:
+  60 a second = 11 and 22 ms in turn, and a 14 ms frame misses every short one.
+- THE FIX (txk_main.cpp, setting pace = auto / even / vsync): ticks on an even 60 Hz clock, presents without our vsync
+  (Proton's compositor keeps the picture whole); auto = even under Wine only, not in the museum. Log line "pace:".
+- Measured on the PC (tools/tempest/txk_slow.py <vsync|even> <run us> <hold us> <tag>: windowed, the game's thread held
+  most of the time to be as slow as the Deck's; vsync with --grid=90 = presents wait as a 90 Hz screen's), level 1, both
+  modes at the same moment, 600-frame windows: held 83%: vsync 439, 460 / even 499, 539; held 86%: 421, 454 / 479, 523.
+  At 67 - 75% (frames short enough for 11 ms) no difference. RUN THE TWO SIDE BY SIDE: one after the other on level 16
+  gave both answers (the scripted play differs by 70 frames and more).
+- THE DECK AFTER IT (15:24, about 3 minutes of play; before: 14:54, about 12): 59.7 game frames a second on average
+  (55.8), the worst 10 s 585 of 600 (449), none under 550 (24 of 71). Not seen yet: a long session on the heaviest levels.
+- TO PORT BACK to C:\Tempest2k: the pace setting and the timings (txk_main.cpp, txk_timing.*, lr_host).
+- Still true: a frame over 16.7 ms is slow on any clock. Next then: the core's cost a draw (copies, allocations).
+- TIMINGS IN THE LOG (txk_timing.*, lr_host's GPU timer; setting txk_timing = 0 = off): in txk.log every 600 ticks - the
+  game's own frames (G+0x1d38; menus count none), ticks caught up, run / gpu / present ms, CPU ms a tick per thread
+  (16.7 = a whole core), GPU busy % + clocks (sysfs, Proton only), the worst ticks. "gpu" = first to last draw, so it
+  also grows when the CPU feeds it slowly: judge by "gpu busy".
+
 ### TxK buttons and prompts (2026-11-17)
 - Owner's layout (T4K-like): A Cross, B Circle, X Square, Y Triangle, LB = Select (title options, level-select mode,
   pause quit), LT = L (hold + wiggle the claw), RT = R (jump), RB free, Back = our menu. txk_menu.cpp defaults (no

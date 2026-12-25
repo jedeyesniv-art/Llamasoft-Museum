@@ -19,6 +19,7 @@
 //                                         upload + present ms), new = the picture differs from the last one (the game's
 //                                         own frame rate); the GPU wait is measured with a glFinish. At the end, the
 //                                         process's CPU time to stderr
+//   --grid=<hz>                           presents wait for this rate's refreshes, as a screen of it would (window; tests)
 //   --from-launcher                       started by tempest.exe (the menu's last item says "Return to launcher")
 //   --menu[=all]                          open the settings menu at start (all sections open; tests)
 //   --winshot=N:<file.bmp>                save the window after N presents, then quit (tests)
@@ -64,6 +65,7 @@
 #include "settings.h"
 #include "volume.h"
 #include "txk_menu.h"
+#include "txk_timing.h"
 #include "vita_pkg.h"
 #include "lr_host.h"
 
@@ -521,6 +523,30 @@ uint16_t ReadPad(SDL_Gamepad* pad, const bool* keys) {
   return b;
 }
 
+// The timings in the log (txk_timing.h), after each tick. G+0x1d38 moves with each frame the game plays (not in menus).
+void AddTiming(int catch_up, uint64_t present_ns) {
+  // The game runs on its own thread: a frame that ends just after we look shows as none now and a double step next time.
+  static float last = 0, step = 0;
+  static bool missed = false;
+  txk_timing::Tick t;
+  if (auto rd = reinterpret_cast<ReadFn>(lr::CoreProc("llama_vita_read"))) {
+    float v = 0;
+    if (rd(0x810E65C8, &v, 4) == 4) {
+      const float d = v - last;
+      last = v;
+      t.play = d == 0 ? 0 : missed && step > 0 && d > step * 1.5f ? 2 : 1;
+      if (d != 0 && !missed) step = d;
+      missed = d == 0;
+    }
+  }
+  const lr::Perf& p = lr::FramePerf();
+  t.catch_up = catch_up;
+  t.run_ms = float(p.run_ns / 1e6);
+  t.gpu_ms = p.gpu_ns >= 0 ? float(p.gpu_ns / 1e6) : -1.f;
+  t.present_ms = float(present_ns / 1e6);
+  txk_timing::Add(t);
+}
+
 // --perf: one line per frame.
 void LogPerf(FILE* out, int frame, uint64_t t0, uint64_t present_ns) {
   const lr::Perf& p = lr::FramePerf();
@@ -655,6 +681,7 @@ int main(int argc, char** argv) {
   int exhibit_port = 0;
   exhibit::Link museum;
   std::string game, wav, userdata, winshot_file, perf_file;
+  double grid_hz = 0;
   bool headless = false, from_launcher = false;
   int frames = -1, menu_test = 0, winshot_at = -1;
   struct SetOpt { int frame; std::string key, value; };
@@ -689,6 +716,7 @@ int main(int argc, char** argv) {
         setopts.push_back({std::atoi(v.substr(0, c).c_str()), v.substr(c + 1, eq - c - 1), v.substr(eq + 1)});
     }
     else if (a.rfind("--perf=", 0) == 0) perf_file = val("--perf=");
+    else if (a.rfind("--grid=", 0) == 0) grid_hz = std::atof(val("--grid=").c_str());
     else if (a.rfind("--frames=", 0) == 0) frames = std::atoi(val("--frames=").c_str());
     else if (a.rfind("--wav=", 0) == 0) wav = val("--wav=");
     else if (a.rfind("--userdata=", 0) == 0) userdata = val("--userdata=");
@@ -872,6 +900,10 @@ int main(int argc, char** argv) {
     }
     return out;
   };
+  if (settings::Num("txk_timing", 1) != 0) {
+    lr::FramePerf().time_gpu = true;
+    txk_timing::Start();
+  }
   std::vector<int16_t> wav_samples;
   FILE* perf = nullptr;
   if (!perf_file.empty()) {
@@ -917,6 +949,7 @@ int main(int argc, char** argv) {
             std::fprintf(stderr, "poke %08X: %zu of %zu bytes\n", pk.addr, wr(pk.addr, pk.bytes.data(), pk.bytes.size()),
                          pk.bytes.size());
       lr::RunFrame();
+      AddTiming(0, 0);
       MouseClaw(scripted_dx(f), 1);
       UnlockLevels();
       if (perf) LogPerf(perf, f, t0, 0);
@@ -976,6 +1009,7 @@ int main(int argc, char** argv) {
     }
     if (!wav.empty()) WriteWav(wav, wav_samples, uint32_t(lr::SampleRate()));
     if (perf) ClosePerf(perf);
+    txk_timing::Stop();
     lr::Unload();
     SDL_Quit();
     return 0;
@@ -1004,7 +1038,15 @@ int main(int argc, char** argv) {
   std::fprintf(stderr, "present: %s (%s renderer)\n", direct ? "direct" : "copy", SDL_GetRendererName(ren));
   museum.Ready();
   if (settings::Num("fullscreen", 1) != 0 && !museum.on) SDL_SetWindowFullscreen(win, true);
-  SDL_SetRenderVSync(ren, settings::Num("vsync", 1) != 0 && !museum.on ? 1 : 0);
+  // The game's ticks on an even 60 Hz clock, or on the screen's refreshes (vsync). On a 90 Hz screen (the Steam Deck OLED)
+  // the refreshes give it 11 and 22 ms in turn: a busy level's 14 ms frame misses every short one, and the game fell to
+  // 45 a second (the owner's Deck, 2026-12-25). Under Proton the compositor keeps the picture whole without our vsync,
+  // so even is its default (setting pace = auto / even / vsync).
+  const std::string pace = settings::Str("pace", "auto");
+  const bool wine = GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "wine_get_version") != nullptr;
+  const bool even = !museum.on && (pace == "even" || (pace != "vsync" && wine));
+  std::fprintf(stderr, "pace: %s\n", museum.on ? "the museum's" : even ? "even (60 Hz clock)" : "vsync");
+  SDL_SetRenderVSync(ren, settings::Num("vsync", 1) != 0 && !museum.on && !even && grid_hz <= 0 ? 1 : 0);
   SDL_HideCursor();
   SDL_Texture* tex = nullptr;
   SDL_FRect pic{};   // where the picture was last drawn (render output pixels): touches map onto it
@@ -1039,6 +1081,11 @@ int main(int argc, char** argv) {
   int win_w = 1, win_h = 1;
   while (running) {
     if (!museum.Tick()) break;   // (THE MUSEUM: its refresh and its pad)
+    if (even) {   // sleep to the next tick (the menu: about 60 pictures a second)
+      const uint64_t t = SDL_GetTicksNS();
+      if (menu::IsOpen()) SDL_DelayNS(uint64_t(frame_ns));
+      else if (t < next) SDL_DelayPrecise(next - t);
+    }
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
       if (e.type == SDL_EVENT_QUIT) running = false;
@@ -1093,6 +1140,7 @@ int main(int argc, char** argv) {
         if (settings::Str("vita3k_resolution_multiplier", "1") != res_before)
           menu::Toast("Resolution: restart the game to apply", now);
         next = now;   // paused: no catching up afterwards
+        txk_timing::Pause();
       }
     }
     int todo = 0;
@@ -1148,6 +1196,7 @@ int main(int argc, char** argv) {
         lr::SetSticks(SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTX), SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTY),
                         SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_RIGHTX), SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_RIGHTY));
       lr::RunFrame();
+      AddTiming(k, last_present_ns);
       MouseClaw(k == 0 ? double(mouse_dx) + scripted_dx(int(frame)) : scripted_dx(int(frame)), 1);
       UnlockLevels();
       if (k == 0) mouse_dx = 0;
@@ -1227,9 +1276,14 @@ int main(int argc, char** argv) {
     ++presents;
     museum.Send(ren);   // (THE MUSEUM)
     SDL_RenderPresent(ren);
+    if (grid_hz > 0) {
+      const uint64_t step = uint64_t(1e9 / grid_hz);
+      SDL_DelayPrecise(step - SDL_GetTicksNS() % step);
+    }
     last_present_ns = SDL_GetTicksNS() - present_t0;
   }
   if (perf) ClosePerf(perf);
+  txk_timing::Stop();
   if (audio) SDL_DestroyAudioStream(audio);
   if (tex) SDL_DestroyTexture(tex);
   lr::Unload();
