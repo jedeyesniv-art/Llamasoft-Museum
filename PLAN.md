@@ -46,10 +46,10 @@ TO DO, the release:
 - THE DECK'S LAUNCH OPTIONS: GONE (2026-12-23, committed; NOTES.md "The Deck: no launch options"). The launcher
   writes Proton's setting itself. UNTRIED ON THE DECK - the owner: clear each game's launch options in Steam, start each
   twice (Tempest 4000 last: does its music play?); then userdata\logs\launcher.log ("Proton told ours first") and
-  Win10\t4k_autostart.log. TO PORT BACK: xinput_proxy.cpp RanOtherBuild (Tempest), ls_launcher.cpp LLAMASOFT_WINE_SET.
+  Win10\t4k_autostart.log. Ported back 2026-12-25: xinput_proxy.cpp (Tempest). TO PORT BACK: ls_launcher.cpp LLAMASOFT_WINE_SET.
 - THE DECK'S LAST PASS (2026-12-23; MUSEUM.md THE 14:21 WALK): the void with the iPad, the pictures that
   never reached the screen, Space Giraffe at double speed outside the museum on a 120 Hz screen. PROVEN on the Deck the
-  same day (60 throughout). TO PORT BACK: sg\d3d9_proxy.cpp g_max_fps 60 (Tempest).
+  same day (60 throughout). Ported back 2026-12-25: sg\d3d9_proxy.cpp g_max_fps 60 (Tempest).
 - THE GOAT UPS START ON TILT (2026-12-23: patch 0067, docs/minotaur/PORTING-NOTES.md). Goat Up: "perfect" (owner, on the Deck).
 - The fact checks: gone over 2026-12-23 against the documents (Jeff's own writing, the inlays, the newsletters): the
   corrections are in; TO-CHECK.md keeps the points nothing here settles (310, nearly all small). {Y} is now

@@ -828,7 +828,7 @@ status" (end of the T3K section); per-type details in the PLAN sections above it
   compared.) FIX (arena LoadFile): chains compared as far as both go; the longer one's extra blocks must sit at the
   same places in the other session's later heap (the saved heap, or this session's live heap). Owner's state then
   loaded and played the warp into level 3 (logs\warp\load_sheet.png).
-  AGAIN ON THE DECK (2026-12-19, fixed in the museum's copy - TO PORT BACK to C:\Tempest2k src\txkpc\arena.h): a
+  AGAIN ON THE DECK (2026-12-19, fixed in the museum's copy; ported to C:\Tempest2k 2026-12-25): a
   Pure mode level 12 state refused in the next session, "first difference at +5856a50 after 55932 blocks". Its
   baseline had none of the six objects, the next session's all six; the state's heap had five alive and the sixth
   FREE (same place, class and size) - the compare wanted the same size and used / free flag from a block met in the
@@ -1190,7 +1190,7 @@ status" (end of the T3K section); per-type details in the PLAN sections above it
   gave both answers (the scripted play differs by 70 frames and more).
 - THE DECK AFTER IT (15:24, about 3 minutes of play; before: 14:54, about 12): 59.7 game frames a second on average
   (55.8), the worst 10 s 585 of 600 (449), none under 550 (24 of 71). Not seen yet: a long session on the heaviest levels.
-- TO PORT BACK to C:\Tempest2k: the pace setting and the timings (txk_main.cpp, txk_timing.*, lr_host).
+- Ported to C:\Tempest2k 2026-12-25: the pace setting and the timings (txk_main.cpp, txk_timing.*, lr_host).
 - Still true: a frame over 16.7 ms is slow on any clock. Next then: the core's cost a draw (copies, allocations).
 - TIMINGS IN THE LOG (txk_timing.*, lr_host's GPU timer; setting txk_timing = 0 = off): in txk.log every 600 ticks - the
   game's own frames (G+0x1d38; menus count none), ticks caught up, run / gpu / present ms, CPU ms a tick per thread
@@ -2380,7 +2380,7 @@ classifier (downloaded code) - ask the owner before trying again.
   pictures, which fall in start-up - one launcher run turned them off (58-60 pictures/s of 90 for that screen), the
   next kept them (90 of 90). Judging later, or again, would settle it. (2) In the museum play shows 48-60 of 60:
   picture 15-18 ms with the main thread ~55% on a CPU, so probably waiting on the picture's read-back.
-  To port to C:\Tempest2k (its renderer files are the same as ours).
+  Ported to C:\Tempest2k 2026-12-25.
 - THE HIDDEN TEST SCREENS (a friend's IPS patch, 2026-12-23; not shipped, not in git): the patch only calls code already
   in the cartridge. Emulated Jaguar only: in play hold Option and press Pause; keypad * = the next of seven. feedme
   ($808528), rexfb, feedme3, feedme5 = the scale / rotate feedback with live controls (A / B / C + a direction:
@@ -2692,8 +2692,8 @@ t2k_settings.txt); `cmd //c build.bat` from bash silently builds nothing (use Po
   the restart wrote over helper.log.
 - So from now on: the helper logs a CRASH (code, module + offset, registers, the stack's words in the game's code) and an
   orderly end ("the game closed by itself"; neither line = ended from outside); the museum keeps helper.1 - .3.log
-  (exhibit.gd _keep_logs) and says when a game's link went; from Steam: t4k_autostart.old.log. The helper's part is this
-  repo's: C:\Tempest2k's src/t4k doesn't have it yet.
+  (exhibit.gd _keep_logs) and says when a game's link went; from Steam: t4k_autostart.old.log. The helper's part:
+  ported to C:\Tempest2k 2026-12-25.
 - NOT IT: the one crash Windows had recorded here (4 Dec, Win7-8 exe + 92c9e) is the game's own, at its end: its Steam save
   thread (492d40) waits on an object the closing game (492870) has just freed.
 - Tried here: a stand-in museum playing copies of the Win7-8 exe at random, about 3-5 times speed, no Steam (a stub
@@ -2703,5 +2703,5 @@ t2k_settings.txt); `cmd //c build.bat` from bash silently builds nothing (use Po
 ### TxK's first start in a deep folder (2026-12-23; found unpacking the private preview) - FIXED HERE
 - The Vita core unpacks the firmware into tempest\system\vita3k, its longest file 138 characters on: with the
   Collection folder's path over about 112 characters it passed Windows' 260 and crashed, at every start. Paths where
-  system\ itself is over 100 characters now use %LOCALAPPDATA%\LlamasoftMuseum\txk (txk_main.cpp SystemDir). TO PORT
-  BACK to C:\Tempest2k.
+  system\ itself is over 100 characters now use %LOCALAPPDATA%\LlamasoftMuseum\txk (txk_main.cpp SystemDir). Ported
+  to C:\Tempest2k 2026-12-25 (there %LOCALAPPDATA%\TempestCollection\txk).
