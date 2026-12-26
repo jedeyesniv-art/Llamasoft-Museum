@@ -1,6 +1,52 @@
 # Llamasoft Museum
 
-<!-- THE INTRO GOES HERE (to be written by hand): what this is, why it exists, who it is for. -->
+Llamasoft Museum is the ultimate collection to celebrate the work of Llamasoft, aka Jeff Minter and Giles "Ivan"
+Zorzin. This is the latest and final in a series of collections we have produced aimed to make Llamasoft's games
+playable on modern PCs. This collection features the games from our previous collections (iOS, Atari ST, Tempest and
+Gridrunner) and then adds... everything else.
+
+At a basic count we have 72 games in this collection, but also many alternate versions of early games (ie VIC-20, C64
+and Atari 800 versions of Gridrunner, and many more besides), taking us to around 100 in total. Our timeline runs from
+the early days of the VIC-20 through to Llamasoft's modern Steam releases, each presented in a unique style in custom
+made environments designed to suit each era and game.
+
+Llamasoft's early games are included in this release as per Jeff's statement that old games no longer on sale are
+considered public domain (from a readme published in 1996 where we sourced many of these games). The period of
+Tempest 2000 - 360 Neon includes games published by Atari and Microsoft, so we cannot ship those, but they can be
+found here: https://archive.org/details/llamasoft-museum-collection-game-files-2026-12-20. The games from the Steam
+era require the player to own these games on Steam for their exhibitions to work. They are inexpensive and excellent,
+give Jeff and Giles your money.
+
+Llamasoft Museum is made of two halves. Like our other collections, the first half is the collection launcher itself.
+Sporting a new design inspired by Llamasoft's 3D Labyrinth and the incredible UFO 50, the launcher is a comprehensive
+timeline of every Llamasoft game in published order. From here you can launch any game, play it as long as you like
+and return to the launcher.
+
+The other half of this project is the Museum itself, a full 3D environment that can play every game from our
+launcher. This began as an experiment to see what was even possible and I was pleased to see that every idea I had
+could be implemented with a high degree of polish. The headlines and my favourite features include:
+
+- A giant screen playing Gridrunner (my first idea, an easy one)
+- Playing Hover Bovver on the floor like a real lawn, with 3d voxel style plants (in first person if you have the
+  stomach for it)
+- Batalyx inside a cube where every wall is a screen and you can move between them at any point.
+- Mama Llama, with quality of life mods
+- The Tempest Zone, where the ceiling is a 3D lightsynth you can play.
+- Three handheld game devices you can pick up and play at any point
+- Running VR games in 3D space in front of you seamlessly
+- Xbox 360's Neon lightsynth as a full environment
+- An arcade with a surprise
+- A holodeck, to play more VR games in 3D space.
+- Play lightsynths and choose Llamasoft music to play with it
+- VR support for the whole museum (highly experimental, I have no VR to test it, feedback welcome)
+
+This project has been made with the greatest respect for the work and games of Llamasoft, and I hope players of all
+ages can experience and find joy in this space.
+
+This project was made, and likely could only have been made, with the assistance of AI. Claude's detailed notes
+follow:
+
+---
 
 An unofficial archive of Jeff Minter's and Llamasoft's games, made with love. It is not a Llamasoft or Atari product.
 

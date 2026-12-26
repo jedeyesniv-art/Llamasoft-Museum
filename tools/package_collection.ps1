@@ -289,9 +289,26 @@ $updateLine = if ($Release) { "NEW VERSIONS: the launcher looks for one when it 
 $privateLine = if ($Release) { "Credits: Back > Credits in the launcher. Licences and where the source is: Collection\licences\.`r`nThe games are (c) Jeff Minter / Llamasoft." } elseif ($Private) {
     "A PRIVATE PREVIEW FOR LLAMASOFT: every game and firmware file is in it, so please don't pass it on.`r`nFIRST START: unpack the whole zip first (don't run it from inside the zip), somewhere like C:\Games. Windows may warn that it`r`ndoesn't know the program (it isn't signed): More info > Run anyway. The museum's first visit and TxK's first start are slow:`r`nTxK's screen stays black for about 15 seconds. Some games have fast flashing lights.`r`nThe games on Steam aren't: those you have there show up by themselves.`r`nIf something goes wrong, the log folders to send are Collection\userdata\logs and Collection\userdata\museum." } else {
     "This folder is a private copy (it holds every game file and your saves): do not share it." }
+# The intro: README.md's own (the lines between its title and its first rule), so there is one text to edit.
+$readmeMd = @(Get-Content (Join-Path $repo "README.md"))
+$rule = [array]::IndexOf($readmeMd, "---")
+if ($rule -lt 3) { Write-Error "README.md: no intro found (the lines between the title and the first ---)" }
+$intro = ($readmeMd[1..($rule - 1)] -join "`r`n").Trim()
+$intro = $intro -replace "\s+Claude's detailed notes\s+follow:", ""      # what follows here is the how-to
+if ($Edition -eq "collection") {
+    $cut = '(?s)The other half of this project.*?(?=This project has been made)'
+    if ($intro -notmatch $cut) { Write-Error "README.md: the museum's part of the intro was not found" }
+    $intro = $intro -replace $cut, ("The other half of this project is the Museum itself, a full 3D environment that can play every game from our`r`n" +
+                                    "launcher. This edition is the Collection alone: the museum comes with the other edition.`r`n`r`n")
+}
+if ($intro -match '[^\x00-\x7F]') { Write-Error "README.md: the intro has a character README.txt (ASCII) cannot hold" }
 @"
 LLAMASOFT MUSEUM$(if ($Edition -eq "collection") { " - THE COLLECTION" })
 ====================
+$intro
+
+HOW TO START
+============
 An unofficial archive of Llamasoft's games, made with love. Run LlamasoftMuseum.exe.
 LEFT / RIGHT picks a game, X its version, A starts it; LT / RT the view, Start filter and sort, Back the menu.
 Every game comes back to the launcher when you quit; Back in a game opens its menu (settings, save states, quit).
