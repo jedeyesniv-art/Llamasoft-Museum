@@ -14,7 +14,7 @@ to be somewhere a player can get it.
 import os, shutil, subprocess, sys, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SOURCE_URL = ""   # the public repository (set at the first push: PLAN.md)
+SOURCE_URL = "https://github.com/jedeyesniv-art/Llamasoft-Museum"   # the public repository
 
 T = "third_party/"
 # part, whose, licence, where it is in the folder, its source, its text(s) here, "museum" = that edition only

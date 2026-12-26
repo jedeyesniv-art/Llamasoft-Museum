@@ -43,10 +43,13 @@ bought stay as they are.
 TO DO, the release:
 - RELEASE PREP (2026-12-26, not committed): the licences gone over - every program, DLL and font in the play folder
   has its row in tools/licences.py (30 / 36 / 31 parts: collection / museum / android, no text missing); the notices
-  now name the documents and magazine pages too. Only SOURCE_URL is missing. README.md (new, the repo's front page):
+  now name the documents and magazine pages too. README.md (new, the repo's front page):
   the feature list, headlines first, a gap at its top for the owner's intro.
-- tools/licences.py SOURCE_URL: the public repository's address (GPL: the source must be there) - a -Release refuses
-  to finish without it. With the first push.
+- THE REPOSITORY (2026-12-26): github.com/jedeyesniv-art/Llamasoft-Museum, made PRIVATE and empty, the remote "origin"
+  here; NOTHING PUSHED. Set for it: tools/licences.py SOURCE_URL, src/collection.h kReleases (the updater is on in a
+  release from now), the version 1.0.0. History checked before publication: no game files, no personal details, the
+  no-reply address alone. AT THE RELEASE: main brought up to android, pushed, the repository made public, the
+  release v1.0.0 with both zips and dist\v1.0.0\.
 - THE DECK'S LAUNCH OPTIONS: GONE (2026-12-23, committed; NOTES.md "The Deck: no launch options"). The launcher
   writes Proton's setting itself. UNTRIED ON THE DECK - the owner: clear each game's launch options in Steam, start each
   twice (Tempest 4000 last: does its music play?); then userdata\logs\launcher.log ("Proton told ours first") and
@@ -402,8 +405,8 @@ overhaul" has them in full):
    owner's Deck test of that folder; the museum edition (Godot export of src/museum into build\museum\museum.exe +
    its paths - Cippy, the artwork, the game files in library\ - packed); github_art.py,
    more_art.py; then (owner's word) the first push.
-2. THE UPDATER is built (2026-12-23; NOTES.md THE UPDATER) and off: src/collection.h kReleases is empty. At the first
-   push: set it (+ tools/licences.py SOURCE_URL), the version (CMakeLists.txt, 1.0.0), res/changes.txt. Open: a real
+2. THE UPDATER is built (2026-12-23; NOTES.md THE UPDATER) and on in a release (2026-12-26: kReleases, SOURCE_URL and
+   the version 1.0.0 are set; res/changes.txt has its line). Open: a real
    GitHub release, and the Deck (Proton) - not tried on either.
 3. The owner's art call: the flag / tiles (art\steam\flag_1600x1000.png) - a start to build on.
 

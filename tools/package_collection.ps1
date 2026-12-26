@@ -292,8 +292,9 @@ $privateLine = if ($Release) { "Credits: Back > Credits in the launcher. Licence
 # The intro: README.md's own (the lines between its title and its first rule), so there is one text to edit.
 $readmeMd = @(Get-Content (Join-Path $repo "README.md"))
 $rule = [array]::IndexOf($readmeMd, "---")
-if ($rule -lt 3) { Write-Error "README.md: no intro found (the lines between the title and the first ---)" }
-$intro = ($readmeMd[1..($rule - 1)] -join "`r`n").Trim()
+$title = 0; while ($title -lt $readmeMd.Count -and $readmeMd[$title] -notmatch '^# ') { $title++ }   # (the picture is above it)
+if ($rule -lt $title + 3) { Write-Error "README.md: no intro found (the lines between the title and the first ---)" }
+$intro = ($readmeMd[($title + 1)..($rule - 1)] -join "`r`n").Trim()
 $intro = $intro -replace "\s+Claude's detailed notes\s+follow:", ""      # what follows here is the how-to
 if ($Edition -eq "collection") {
     $cut = '(?s)The other half of this project.*?(?=This project has been made)'

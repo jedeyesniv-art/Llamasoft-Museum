@@ -14,7 +14,7 @@ games and files the Collection has - it would have zero games without it. A rele
 1. THE COLLECTION - nearly finished; final polish. Open: packaging (tools/package_collection.ps1 -Edition collection |
    museum: one play folder, C:\JohnGames\LlamasoftMuseumCollection: the exe, README, Game Files\, Collection\ = all the
    rest - the museum edition adds Collection\museum (tools/museum/export.ps1 first)), the updater
-   (built, off until the first push: src/update, NOTES.md THE UPDATER). Pad feel: good unless the owner says otherwise. Later: high
+   (built; on in a release: src/update, NOTES.md THE UPDATER). Pad feel: good unless the owner says otherwise. Later: high
    scores for all / most games, Deck testing, porting (Linux, then Android; PLAN.md "Later"). Not doing: save
    import from the older collections, a flash warning (yet).
 2. THE MUSEUM - a 3D museum as a fourth way in: every area blocked in and working (2026-12-17); a visual overhaul

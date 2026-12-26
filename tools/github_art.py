@@ -1,10 +1,10 @@
-"""The GitHub page's header, which is also the YouTube thumbnail: the Steam wide capsule (tools/steam_art.py wide())
-laid out again at 1280x720 (16:9) from the same pieces - the green grid floor and stars, the GRIDRUNNER COLLECTION
-title, each game's ship glowing in its colour over its cover - not the 920x430 picture stretched.
+"""The GitHub page's picture: our key art (tools/steam_art.py - the llama on its dark orange field, scanlines) laid
+out at GitHub's social preview size, 1280 x 640, with the llama left and the name right. One picture for both uses:
 
-python -I tools/github_art.py [out dir]      (default art\\github\\; needs art\\panels\\ - tools/make_covers.py)
+  art/github/social_1280x640.png   the repository's social preview (Settings > General > Social preview > Edit >
+                                   Upload an image: GitHub has no command for it) and README.md's header
 
-  header_1280x720.png   README header + YouTube thumbnail
+python -I tools/github_art.py [out dir]      (default art\\github\\ - in git: README.md shows it)
 """
 import os
 import sys
@@ -13,26 +13,27 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import steam_art as sa  # noqa: E402
 
 
-def header(w=1280, h=720):
-    img = sa.grid_backdrop(w, h, horizon=0.36)
-    sa.place_title(img, w // 2, 40, 900)
-    cw, ch, gap = 146, 195, 10
-    x0 = (w - 8 * cw - 7 * gap) // 2
-    y0 = h - ch - 46
-    for i, gid in enumerate(sa.ORDER):
-        x = x0 + i * (cw + gap)
-        sa.framed(img, gid, x, y0, cw, ch)
-        s = sa.ship(gid, 122, 86)   # each game's ship over its cover, between the title and the covers
-        if s:
-            g = sa.glowing(s, sa.ACCENT[gid], 5)
-            img.alpha_composite(g, (x + (cw - g.width) // 2, y0 - 34 - s.height - (g.height - s.height) // 2))
-    return img.convert('RGB')
+def social(w=1280, h=640, px=5):
+    """Cells of 5 px (256 x 128 of them): the llama three cells a dot, the name two - 31 cells clear at each side
+    (GitHub asks for a 40 px border: cards crop to it)."""
+    g = sa.Grid(w // px, h // px)
+    k_llama, k_text, gap = 3, 2, 16
+    name = [sa.text_cells('LLAMASOFT'), sa.text_cells('MUSEUM')]
+    lw, lh = len(sa.LLAMA[0]) * k_llama, len(sa.LLAMA) * k_llama
+    tw = max(len(n[0]) for n in name) * k_text
+    x = (g.w - lw - gap - tw) // 2
+    g.put(sa.LLAMA, x, (g.h - lh) // 2, k_llama)
+    th = 7 * k_text
+    ty = (g.h - (2 * th + 3 * k_text)) // 2
+    g.put(name[0], x + lw + gap, ty, k_text)
+    g.put(name[1], x + lw + gap, ty + th + 3 * k_text, k_text)
+    return g.render(px, out_w=w, out_h=h).convert('RGB')
 
 
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(sa.ROOT, 'art', 'github')
     os.makedirs(out, exist_ok=True)
-    header().save(os.path.join(out, 'header_1280x720.png'))
+    social().save(os.path.join(out, 'social_1280x640.png'), optimize=True)
     print('->', out)
 
 
