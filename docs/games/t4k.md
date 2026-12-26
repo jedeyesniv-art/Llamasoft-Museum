@@ -54,6 +54,10 @@ controls (on / off, sensitivity, direction, top speed and five mouse buttons, in
 the Atari video at start-up, and keeps the HUD's 16:9 layout on narrower screens so that all four warp gems fit. On
 the Steam Deck it also makes the music play, from the game's second start on; there is nothing to set.
 
+The helper also mends the game's ending. After level 100 the game says "press Start to return to title page", but
+nothing it reads does that, and it had to be closed. Now {A} on that page, or the pad's Start button, goes back to
+the title.
+
 ## To check
 - The How to play lines are thin: the launcher's card and Wikipedia give little of the rules. The game's own help
   screens should be read for the second draft.

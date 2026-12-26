@@ -2705,3 +2705,27 @@ t2k_settings.txt); `cmd //c build.bat` from bash silently builds nothing (use Po
   Collection folder's path over about 112 characters it passed Windows' 260 and crashed, at every start. Paths where
   system\ itself is over 100 characters now use %LOCALAPPDATA%\LlamasoftMuseum\txk (txk_main.cpp SystemDir). Ported
   to C:\Tempest2k 2026-12-25 (there %LOCALAPPDATA%\TempestCollection\txk).
+
+### T4K's ending could not be left (2026-12-26; owner: "on completing level 100, you get stuck in the ending screen") - FIXED HERE
+- Known among Tempest players (few get there): after level 100 the only way on was to close the game. REPRODUCED, both
+  builds (the ending's code is the same bytes at the same addresses in Win10 and Win7-8).
+- WHY: finishing level index 99 sets [game + 0x20e8] (0x43b928); the next update (0x43ce1e) makes the ending: screen
+  flags [game + 0x212c] = 0x42, the mode's achievement (0x43b400), the lives bonus. Its two pages ([game + 0x20e4]: the
+  bonus; the thanks + "PRESS START TO RETURN TO TITLE PAGE") come from 0x4443f0, whose input code (0x444ca0) only turns
+  the page (A / Enter, or by itself every 1000 ticks). The routine that leaves a finished game (0x444ea0, the game over
+  screen's: title music, score sent - 0x403520 -, title - 0x445580, flags 0x22) runs only under flag 0x10 (draw
+  0x442568, update 0x440b74); 0x42 has not got it. Pause (0x43d3fe) and quit (0x43c690) are refused under 0x40 / 0x72.
+  And the pad's Start is read nowhere (input merge 0x406510: A 1, B 2, X 4, Y 8, LB 0x10 = pause, RB 0x20, d-pad
+  0x80 / 0x400 / 0x100 / 0x200, triggers 0x4000 / 0x2000; the game's "Start" is A).
+- FIX (src/tempest/t4k/xinput_proxy.cpp PatchEnding / EndingStub / EndingLeaveC): the draw's call of 0x4443f0 (found by
+  pattern) goes through a stub; A / Enter on the page that says so - on the page turn's own conditions: not held over
+  from play, [0x53e5b4] (Steam state) = 1 - or the pad's real Start on either page jumps into 0x444ea0's tail
+  (0x444f19, by pattern: only the music field differs between the builds, 0x5e08 / 0x5e04), so it leaves exactly as a
+  game over does. Log: "the ending: can be left ...", "left for the title by ...".
+- TESTS (copies of both builds in logs\t4k_ending, since removed; logs and pictures kept there): T4K_TEST_ENDING=T
+  sets the finished flag in play at T seconds. SUCH A RUN KEEPS STEAM OUT (TestNoSteam: SteamAPI_Init fails, the game's
+  "Steam must be running" box answered) - the ending would give the real achievement and send a score. With
+  T4K_TEST_NO_ENDING_FIX=1: A turns the pages, Start / Back / LB / RB / B / X / Y nothing, flags 0x42 for good. Fixed:
+  A -> page 2, A -> title (0x22), A ... -> a new game plays; Start on page 1 -> title; Win7-8 the same.
+- NOT TESTED: a real level 100 finish with Steam in (the achievement, the score upload on the way out - the game over
+  screen's own code), survival / normal mode's pages, the keyboard's Enter. NOT YET PORTED to C:\Tempest2k.
