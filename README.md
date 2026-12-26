@@ -176,6 +176,26 @@ Each 8-bit game comes twice: the original under emulation, exactly as it was, an
 - **Android:** the launcher and 56 of the games in one app, with touch controls and controller support. The museum,
   the Steam games and the other Windows-only programs are not in it.
 
+## Installing
+
+Downloads are on the [releases page](https://github.com/jedeyesniv-art/Llamasoft-Museum/releases).
+
+- **Windows:** unpack the whole zip somewhere like `C:\Games` (don't run it from inside the zip) and start
+  `LlamasoftMuseum.exe`. The program is not signed, so Windows may say it "protected your PC": choose **More info**,
+  then **Run anyway**. Some antivirus programs may ask as well.
+- **Steam Deck:** the same zip. The steps are in its `README.txt`.
+- **Android:** download the `.apk` on the phone and open it. Android asks you to allow your browser or file manager
+  to install apps; allow it, then install. Play Protect may offer to scan the app first, which is fine. A controller
+  is advised; touch controls are there too.
+- The museum's first visit, and TxK's first start, are slow. Some games and some places in the museum have fast
+  flashing lights.
+
+## Feedback
+
+Something wrong, something missing, or an idea: please open an issue on the
+[Issues page](https://github.com/jedeyesniv-art/Llamasoft-Museum/issues). For a problem on Windows, attach the
+`Collection\userdata\logs` folder. Reports from VR headsets are especially welcome: nobody here has one.
+
 ## What is in it, and what you bring
 
 Everything old and rare is included. Anything Llamasoft or Atari sell today is not: those games start from your own

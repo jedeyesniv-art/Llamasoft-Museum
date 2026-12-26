@@ -248,6 +248,8 @@ func setup(main_: Node, room3_: Node, ud: String, port: int) -> void:
 		ex.program = c[3]
 		var args := PackedStringArray()
 		for a: String in c[4]: args.append(Paths.at(a).replace("/", "\\") if a.contains("/") else a)
+		# Space Horse is the same program as Tempest 2000: the sign's own 21:9 too (it came up 4:3, its default window)
+		if c[0] == "t2500": args.append("--winsize=" + (WIN_DECK if Paths.small_films or main.tries.has("t2ksmall") else WIN))
 		ex.program_args = args
 		ex.asleep = true
 		carts.append(ex)
