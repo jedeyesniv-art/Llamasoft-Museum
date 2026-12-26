@@ -29,7 +29,8 @@
 // LAUNCHER_MUSEUM_ARGS, e.g. -- --quit-after=600).
 // --script=<frame>:<what>,... (with --shot; the shot waits 30 frames past the last): up / down / left / right / a /
 // x / lb / rb / v / d / back as key presses, wheel+ / wheel-, game<N> / shelf<N> / hint<N> / doc<N> a tap on that game,
-// shelf, hint (lview::HintAct) or document; update = the update's question, menu = the menu;
+// shelf, hint (lview::HintAct) or document; update = the update's question, menu = the menu; saves<N> = the saves of
+// the Nth older collection found (src/save_import.h);
 // the shot's run then prints "state: sel N id ... shelf ... view ..." on stderr.
 // --disc-test=<answers> (Tempest 3000's disc offer): starts the selected game; each question is answered after 30
 // frames by the next letter (y = A, n = B, c = B two seconds into the compression), a shot of each saved first
@@ -75,6 +76,7 @@
 #include "gamefiles.h"
 #include "games_text.h"
 #include "museum_start.h"
+#include "save_import.h"
 #include "update/update.h"
 #include "menu.h"
 #include "pads.h"
@@ -418,7 +420,8 @@ enum LauncherAction : int { kPickOwn = menu::kGameAction + 10, kSteamAgain = men
                             kSortGameFiles = menu::kGameAction + 71, kPickGameFiles = menu::kGameAction + 72,
                             kDefaultGameFiles = menu::kGameAction + 73, kCredits = menu::kGameAction + 74,
                             kMuseum = menu::kGameAction + 75, kMuseumVr = menu::kGameAction + 76,
-                            kUpdate = menu::kGameAction + 77, kLookForUpdate = menu::kGameAction + 78 };
+                            kUpdate = menu::kGameAction + 77, kLookForUpdate = menu::kGameAction + 78,
+                            kPickOldSaves = menu::kGameAction + 79, kOldSaves = menu::kGameAction + 80 /* + k: old_found[k] */ };
 
 // The folders a helper goes into: the game's program folder - Tempest 4000's two (Steam's install has Win10 and
 // Win7-8, each with Tempest4000.exe; a copy from elsewhere is laid out the same way when its program's folder is one
@@ -1389,7 +1392,7 @@ bool SDLCALL MessageHook(void*, MSG* msg) {
 }  // namespace
 
 int main(int argc, char** argv) {
-  std::string shot, autostart, disc_test, disc_shots, list_tiles, script, userdata_arg;
+  std::string shot, autostart, disc_test, disc_shots, list_tiles, script, userdata_arg, import_test;
   std::string releases = collection::kReleases;   // (--releases=ADDRESS: the tests' own)
   bool undone = false;   // (an update that did not start: src/update)
   bool sort_test = false;
@@ -1422,6 +1425,7 @@ int main(int argc, char** argv) {
     else if (a.rfind("--set=", 0) == 0) sets.push_back(a.substr(6));   // key=value, in memory only (tests)
     else if (a.rfind("--list-tiles=", 0) == 0) list_tiles = a.substr(13);
     else if (a == "--sort-game-files") sort_test = true;
+    else if (a.rfind("--import-saves=", 0) == 0) import_test = a.substr(15);   // FROM,TO,OUT (tests: save_import)
     else if (a.rfind("--credits", 0) == 0) credits_test = a.size() > 10 ? std::atoi(a.c_str() + 10) : 0;   // (tests:
     // the credits page open, scrolled N pixels: --credits or --credits=N)   // (tests: look through the game files folder, then quit)
     else if (a.rfind("--catalogue=", 0) == 0) {   // the catalogue and its problems to a file, then quit (checks)
@@ -1465,6 +1469,19 @@ int main(int argc, char** argv) {
   if (sort_test) {   // the game files folder looked through once (stderr says what happened), then quit
     const gamefiles::Report r = gamefiles::Sort(base, udir, gamefiles::Folder(base));
     return r.no_table ? 2 : 0;
+  }
+  if (!import_test.empty()) {   // (tests) an older collection's saves from FROM into TO (a stand-in for our folder), the result to OUT
+    std::vector<std::string> part;
+    std::istringstream in(import_test);
+    for (std::string x; std::getline(in, x, ',');) part.push_back(x);
+    if (part.size() != 3) return 2;
+    const save_import::Result r = save_import::Import(fs::path(part[0]), fs::path(part[1]));
+    std::ofstream f(fs::path(part[2]), std::ios::binary);
+    f << "collection=" << r.collection << "\ncopied=" << r.copied << "\nsame=" << r.same << "\nkept=" << r.kept << "\nfailed=" << r.failed
+      << "\nerror=" << r.error << "\n";
+    for (const std::string& w : r.what) f << "what=" << w << "\n";
+    for (const fs::path& o : save_import::Find(fs::path(part[1]))) f << "found=" << PathUtf8(o) << "\n";
+    return 0;
   }
   if (!list_tiles.empty()) {   // every tile, its versions / editions and status, then quit (tools/smoke_all.py's coverage)
     static const char* const kKind[] = {"versions", "program", "steam", "notyet", "link"};
@@ -1654,6 +1671,39 @@ int main(int argc, char** argv) {
   // What could not be used of the files just added: a panel naming them (any button closes it).
   std::string note_title;
   std::vector<std::string> note_lines;
+  // Saves from the older collections (src/save_import.h): those found near us get a button each; any other folder
+  // is picked (picking_saves: the folder dialog's answer is theirs, not the game files').
+  std::vector<fs::path> old_found;
+  bool picking_saves = false;
+  auto bring_saves = [&](const fs::path& from) {
+    const save_import::Result r = save_import::Import(from, base);
+    std::fprintf(stderr, "saves from %s: %s, %d copied, %d the same, %d ours kept, %d failed%s%s\n", PathUtf8(from).c_str(),
+                 r.collection.empty() ? "not a collection" : r.collection.c_str(), r.copied, r.same, r.kept, r.failed,
+                 r.error.empty() ? "" : ": ", r.error.c_str());
+    note_lines.clear();
+    if (!r.error.empty()) {
+      note_title = "NO SAVES BROUGHT OVER";
+      note_lines.push_back(r.error);
+      return;
+    }
+    // (written as it reads: the panel keeps a title that has small letters)
+    const std::string the = r.collection.rfind("Llamasoft", 0) == 0 ? "" : "the ";
+    note_title = (r.copied ? "Saves brought from " : "Nothing new from ") + the + r.collection;
+    {   // (what came, a few to a line: the panel has room for about six lines)
+      std::string line;
+      for (const std::string& w : r.what) {
+        if (!line.empty() && line.size() + w.size() > 72) note_lines.push_back(line + ","), line.clear();
+        line += (line.empty() ? "" : ", ") + w;
+      }
+      if (!line.empty()) note_lines.push_back(line + ".");
+    }
+    char m[160];
+    if (r.same) std::snprintf(m, sizeof m, "%d already here.", r.same), note_lines.push_back(m);
+    if (r.kept) std::snprintf(m, sizeof m, "%d left alone: the ones here are newer.", r.kept), note_lines.push_back(m);
+    if (r.failed) std::snprintf(m, sizeof m, "%d could not be copied.", r.failed), note_lines.push_back(m);
+    if (!r.copied && !r.same && !r.kept && !r.failed) note_lines.push_back("It has no saves yet.");
+    if (r.copied) note_lines.push_back("A save state from an older version may not load. Nothing there was changed.");
+  };
 #ifdef __ANDROID__
   std::vector<android::Taken> taken;     // the files picked last: copied on a thread, then looked at by game_files
   std::thread taking;
@@ -2299,6 +2349,14 @@ int main(int argc, char** argv) {
       return !settings::Str("game_files", "").empty();
     };
     if (kAndroid) minotaur::AddCommonSettings(p);
+    if (!kAndroid) {   // (the older collections were Windows programs)
+      p.Header("SAVES FROM AN OLDER COLLECTION");   // (src/save_import.h)
+      old_found = save_import::Find(base);
+      if (old_found.size() > 6) old_found.resize(6);
+      for (int k = 0; k < int(old_found.size()); ++k)
+        p.Button("Bring " + save_import::Name(old_found[k]) + "'s saves", kOldSaves + k, true);
+      p.Button(old_found.empty() ? "Choose its folder (Tempest, Gridrunner, Llamasoft on the Atari)" : "Choose another folder", kPickOldSaves, true);
+    }
     if (!kAndroid) {   // (Steam's games, and the iOS games' settings)
       AddGr2018Settings(p);   // (the Gridrunner Collection's sections: its Steam games' helper settings)
       AddGrrevSettings(p);
@@ -2805,6 +2863,12 @@ int main(int argc, char** argv) {
         menu::Open();
         continue;
       }
+      if (what.rfind("saves", 0) == 0) {   // saves<N>: the Nth older collection found, as its menu row
+        const int k = std::atoi(what.c_str() + 5);
+        if (k >= 0 && k < int(old_found.size())) bring_saves(old_found[k]);
+        else std::fprintf(stderr, "script: no older collection %d (%d found)\n", k, int(old_found.size()));
+        continue;
+      }
       if (what == "wheel+" || what == "wheel-") {
         SDL_Event ev{};
         ev.type = SDL_EVENT_MOUSE_WHEEL;
@@ -3084,6 +3148,7 @@ int main(int argc, char** argv) {
           message = "LOOKING THROUGH THE GAME FILES...";
           break;
         case kPickGameFiles: {
+          picking_saves = false;
 #ifdef __ANDROID__   // (files, not a folder: Android gives an app the ones picked - copied into Game Files below)
           SDL_ShowOpenFileDialog(
               [](void* user, const char* const* list, int) {
@@ -3107,6 +3172,18 @@ int main(int argc, char** argv) {
               &picked_user, win, now.c_str(), false);
           break;
         }
+        case kPickOldSaves: {
+          picking_saves = true;
+          const std::string beside = PathUtf8(top.parent_path());
+          SDL_ShowOpenFolderDialog(
+              [](void* user, const char* const* list, int) {
+                auto* out = static_cast<std::pair<std::mutex*, std::string*>*>(user);
+                std::lock_guard<std::mutex> lock(*out->first);
+                *out->second = list && list[0] ? list[0] : "";
+              },
+              &picked_user, win, beside.c_str(), false);
+          break;
+        }
         case kDefaultGameFiles:
           settings::Save("game_files", "");
           game_files.Start(base, udir);
@@ -3124,6 +3201,11 @@ int main(int argc, char** argv) {
           menu::Toast("Filter cleared - release order", SDL_GetTicksNS());
           break;
         default:
+          if (action >= kOldSaves && action < kOldSaves + int(old_found.size())) {
+            menu::Close();
+            bring_saves(old_found[action - kOldSaves]);
+            break;
+          }
           if (action >= kPickOwn && action < kPickOwn + int(std::size(kSteamHelpers))) {
           const char* app = kSteamHelpers[action - kPickOwn].app;
           {
@@ -3294,7 +3376,11 @@ int main(int argc, char** argv) {
         std::lock_guard<std::mutex> lock(picked_mutex);
         got.swap(picked_folder);
       }
-      if (!got.empty()) {   // a game files folder chosen: look through it
+      if (!got.empty() && picking_saves) {   // an older collection's folder chosen: its saves
+        picking_saves = false;
+        menu::Close();
+        bring_saves(fs::path(std::u8string(reinterpret_cast<const char8_t*>(got.c_str()))));
+      } else if (!got.empty()) {   // a game files folder chosen: look through it
 #ifdef __ANDROID__
         std::vector<std::string> uris;
         std::istringstream in(got);

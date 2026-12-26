@@ -2598,3 +2598,27 @@ everything comes from")
 - update_check.py (smoke: launcher/update, 30 s): a pretend GitHub with redirects - the line cut, damaged, no pieces of
   files, offline, a changed list, a file in use, a version that crashes, the power gone at each of the 19 steps.
   By hand: llamasoft.exe --releases=ADDRESS in a folder with installed.tsv (--script words: update, menu).
+
+## Saves from the older collections (2026-12-26; owner: "we do have some dedicated players")
+- WHAT: the launcher's Back menu, "SAVES FROM AN OLDER COLLECTION" (Windows only): a button for each older collection
+  found beside our folder or one above (save_import::Find: a folder with userdata\ and the collection's programs,
+  never one of ours), and "Choose its folder". src/save_import.*: plain std::filesystem, no launcher code.
+- THE MAP (the programs and file names are the same, only the folder differs): Llamasoft on the Atari userdata\ ->
+  userdata\atari\; Gridrunner Collection userdata\ -> userdata\; Tempest Collection userdata\ -> tempest\userdata\.
+- WHAT COMES: the games' own saves by name (the table in save_import.cpp) - score files, cartridge memories, T3K's
+  scores / progress, TxK's Vita save + trophies + score backup, TxK PC's save, Gridrunner++'s scores, every *.state.
+  NOT: settings (ours differ), logs, caches, .bak files, Trip-A-Tron's folder (it lives with the light synths here),
+  arcade Tempest (dropped), Gridrunner iOS (a Minotaur tile here, other saves).
+- A FILE WE HAVE: the same -> counted; ours newer or as new -> left; ours older -> kept as <name>.before-import, then
+  replaced. A copy keeps its date, so a second import changes nothing.
+- SAVE STATES carry their format, and one from another version is refused by its program (nothing worse). With the
+  owner's own folders: LOAD - Defender 2000's four, Tempest 2000 (Jaguar) slot 1, native T2K slot 1 ("State loaded"),
+  Andes Attack and Llamazap (ST: "state test: load ... ok"); REFUSED - Voidrunner C64 native's two (c64lite's state is
+  the machine's struct, grown here since the fold: size check). C16 Voidrunner / Matrix: no failure reported, not
+  looked at further.
+- TESTS (logs\save_import): llamasoft --import-saves=FROM,TO,OUT (TO stands in for our folder; OUT = the counts) -
+  Tempest 20 files, Gridrunner 6, Atari 12, a second run all "same"; the Lightsynth Collection and our own Collection\
+  refused; ours-newer kept, ours-older backed up and replaced; .bak and settings left. The cartridge memories and T3K's
+  files unchanged after t2k / t2k_native ran on them. The panel: --script=N:saves<K>. Smoke: 106 passed.
+- NOT TESTED: the scores seen on a game's own screen (T3K, TxK, Gridrunner++, the ST games), TxK PC's save and its
+  states, the folder dialog by hand, the menu section opened, a result with every kind of save in the panel.

@@ -15,8 +15,8 @@ games and files the Collection has - it would have zero games without it. A rele
    museum: one play folder, C:\JohnGames\LlamasoftMuseumCollection: the exe, README, Game Files\, Collection\ = all the
    rest - the museum edition adds Collection\museum (tools/museum/export.ps1 first)), the updater
    (built; on in a release: src/update, NOTES.md THE UPDATER). Pad feel: good unless the owner says otherwise. Later: high
-   scores for all / most games, Deck testing, porting (Linux, then Android; PLAN.md "Later"). Not doing: save
-   import from the older collections, a flash warning (yet).
+   scores for all / most games, Deck testing, porting (Linux, then Android; PLAN.md "Later"). Saves from the older
+   collections: the Back menu brings them (src/save_import.*). Not doing: a flash warning (yet).
 2. THE MUSEUM - a 3D museum as a fourth way in: every area blocked in and working (2026-12-17); a visual overhaul
    may come next. PLAN.md's museum part: the map, what the owner is to try, the calls, what's next;
    docs/museum/MUSEUM.md: BY PLACE - each one's Now (what is there, its tests, what's open), then its history.
