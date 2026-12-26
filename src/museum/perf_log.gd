@@ -34,6 +34,10 @@ var _split := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]   # the frames' wall clock, summed:
 # their pictures' pixels - on the line, the average.
 var _films: Array = []
 var _film_looks := 0
+# THE FRAMES OVER 20 ms BY THEMSELVES (2026-12-26, the Deck's Sheep corridor: 22 - 24 left in 10 s, the averages fine):
+# their own split, summed - is it the museum's thread or the wait for the card?
+var _slow_split := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+var _slow_n := 0
 var _raw := [0.0, 0.0, 0.0]           # raw_film.gd drawing(), summed
 var _film_n := 0
 var _film_px := 0.0
@@ -85,6 +89,9 @@ func frame(part: String, delta: float, script_us: int, cpu_ms: float, gpu_ms: fl
 	_gpu_ms += gpu_ms
 	_scale += (Engine.get_main_loop() as SceneTree).root.scaling_3d_scale
 	for i in mini(6, split.size()): _split[i] += float(split[i])
+	if delta > 0.020 and split.size() >= 6:   # (delta and the split: both the frame before's)
+		_slow_n += 1
+		for i in 6: _slow_split[i] += float(split[i])
 	if _deltas.size() % 15 == 1:
 		_film_looks += 1
 		var rf: Array = RawFilm.drawing()
@@ -125,11 +132,19 @@ func _write(now: float) -> void:
 	if not live.is_empty(): line += "   live: " + "; ".join(live)
 	line += "\n                   the frame: our scripts %.1f, other nodes %.1f (the films %.1f, the CRTs %.1f), Godot's sync (waits for the GPU) %.1f, drawing %.1f, between frames %.1f ms" % [
 		_script_us / 1000.0 / n, _split[0] / n, _split[4] / n, _split[5] / n, _split[1] / n, _split[2] / n, _split[3] / n]
+	if _slow_n > 0:
+		var k := 1.0 / _slow_n
+		line += "; the %d over 20 ms: other nodes %.1f (the films %.1f, the CRTs %.1f), sync %.1f, drawing %.1f, between frames %.1f ms" % [
+			_slow_n, _slow_split[0] * k, _slow_split[4] * k, _slow_split[5] * k, _slow_split[1] * k, _slow_split[2] * k, _slow_split[3] * k]
+	_slow_split = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+	_slow_n = 0
 	# (owner 2026-12-21: the stutter into the void - the Deck swapping): Godot's own memory, and what it holds on the GPU
 	# (the Deck's GPU shares the machine's memory)
 	line += "; 3D at %.0f%%" % (_scale / n * 100.0)
-	if _film_looks > 0 and _raw[0] > 0.0: line += "; the games' own films %.1f (%.1f with the whole CRT), their CRTs gpu %.2f ms" % [_raw[0] / _film_looks, _raw[1] / _film_looks, _raw[2] / _film_looks]
+	if _film_looks > 0 and _raw[0] > 0.0: line += "; the games' own films %.1f (%.1f with the whole CRT), their CRTs gpu %.2f ms, their pictures put %.2f ms (%.1f a frame)" % [_raw[0] / _film_looks, _raw[1] / _film_looks, _raw[2] / _film_looks, RawFilm.spent_us / 1000.0 / n, float(RawFilm.puts) / n]
 	_raw = [0.0, 0.0, 0.0]
+	RawFilm.spent_us = 0
+	RawFilm.puts = 0
 	if _film_looks > 0: line += "; films playing %.1f (%.2f Mpx)" % [float(_film_n) / _film_looks, _film_px / _film_looks / 1e6]
 	var own := Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0   # (0 in an exported museum: counted only in Godot's debug builds)
 	line += "; %son the GPU %.0f MB (textures %.0f, buffers %.0f)" % ["Godot's memory %.0f MB, " % own if own > 0.0 else "",

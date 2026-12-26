@@ -5,6 +5,10 @@
 #   near: the whole look (CRT++: its trails and glow). Not near: THE FAR LOOK - its scanlines alone, one small pass.
 # The CRT is drawn when the picture changes, and SETTLE seconds on (the trails fade), not on every museum frame.
 # A piece of the file is read and unpacked on a worker thread; the next one is asked for ahead.
+# THE PICTURES ARE MADE THERE TOO (2026-12-26, the Deck: ~40 frames over 20 ms in 10 s through the Sheep corridor, its
+# "other nodes" 6 ms): the museum's thread cut each picture out of its piece and copied it into an Image - 4.9 MB a
+# frame for the corridor's 1280 x 960 film. The worker hands over finished Images; here one only goes to its texture.
+# --x=filmcopies: as before. The performance log: "their pictures put".
 extends Node
 
 const CrtLook := preload("res://crt_look.gd")
@@ -21,6 +25,8 @@ var stalls := 0                      # pictures not ready in time (tests)
 var bytes_held := 0
 
 static var everyone: Array = []      # (weak: the performance log's)
+static var spent_us := 0             # (the performance log's: the museum's thread in every film's _process, summed)
+static var puts := 0                 # (... the pictures put on their textures)
 var _path := ""
 var _fps := 60.0
 var _shapes: Array = []              # [w, h, the look, the far look]
@@ -37,7 +43,8 @@ var _shown := -1
 var _was_near := true
 var _since := 0.0
 var _lock := Mutex.new()
-var _have := {}                      # piece -> its pictures' bytes
+var _have := {}                      # piece -> its pictures (Images; --x=filmcopies: the piece's bytes)
+static var copies := false           # (tests: --x=filmcopies)
 var _asked := {}                     # piece -> its task
 
 
@@ -108,6 +115,7 @@ func get_video_texture() -> Texture2D:
 
 func _process(delta: float) -> void:
 	if not ok: return
+	var t0 := Time.get_ticks_usec()
 	_since += delta
 	if not paused:
 		var was := stream_position
@@ -116,22 +124,25 @@ func _process(delta: float) -> void:
 			stream_position = was          # (its piece not there yet: the film waits)
 			stalls += 1
 	_crt.active = _since < SETTLE
+	spent_us += Time.get_ticks_usec() - t0
 
 
 func _put(pic: int) -> bool:
 	if pic == _shown and near == _was_near: return true
 	var piece := _piece_of[pic]
 	_lock.lock()
-	var px: PackedByteArray = _have.get(piece, PackedByteArray())
+	var got = _have.get(piece)
 	_lock.unlock()
 	_want(piece)
 	var last := _bytes.size() - 1
 	_want(piece + 1 if piece < last else 0)
-	if px.is_empty(): return false
+	if got == null: return false
 	var sh: Array = _shapes[_shape_of[pic]]
-	_crt.put_raw(px.slice(_from[pic], _from[pic] + sh[0] * sh[1] * 4), sh[0], sh[1], sh[2] if near else sh[3])
+	if got is Array: _crt.put_image(got[pic - _first[piece]], sh[2] if near else sh[3])
+	else: _crt.put_raw((got as PackedByteArray).slice(_from[pic], _from[pic] + sh[0] * sh[1] * 4), sh[0], sh[1], sh[2] if near else sh[3])
 	_shown = pic
 	_was_near = near
+	puts += 1
 	_since = 0.0
 	# the pieces behind are let go
 	for p in _asked.keys():
@@ -153,8 +164,15 @@ func _read(piece: int) -> void:
 	if f == null: return
 	f.seek(_at[piece])
 	var px := f.get_buffer(_at[piece + 1] - _at[piece]).decompress(_bytes[piece], FileAccess.COMPRESSION_ZSTD)
+	var made = px
+	if not copies and not px.is_empty():
+		made = []
+		for i in range(_first[piece], _first[piece + 1]):
+			var sh: Array = _shapes[_shape_of[i]]
+			made.append(Image.create_from_data(sh[0], sh[1], false, Image.FORMAT_RGBA8, px.slice(_from[i], _from[i] + sh[0] * sh[1] * 4)))
+	elif px.is_empty(): made = null
 	_lock.lock()
-	_have[piece] = px
+	if made != null: _have[piece] = made
 	_lock.unlock()
 
 

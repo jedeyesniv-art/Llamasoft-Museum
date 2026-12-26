@@ -700,7 +700,27 @@ floor plan only:
   - All 32 in (23 Dec): batches 3 and 4, 61 - 68 s each, 0.2 - 11.9 MB (Voidrunner C16 the largest); the smoke walk
     passes with them (the PC). The Deck with all of them: not measured yet. Most C64 / C16 films start with a moment of the
     machine's own start-up screen, so it shows at each loop.
-  - Tests: --x=testfilms (logs\testfilms before Museum\loops), videofilms (the old ones), allnear, nonear.
+  - THE PICTURES MADE ON THE WORKER (2026-12-26; the Deck's 11:33 and 16:06 walks: the hall and the second room at 60,
+    but 36 - 50 frames over 20 ms in 10 s from the Sheep corridor to the second room's doorway, both walks - the
+    frame 17.6 ms there, "other nodes" 4.7 - 6.1 ms of it against 1.9 in the hall, the films and CRTs it names 2 of
+    them). The rest was raw_film.gd on the museum's thread: each picture cut out of its piece and copied into an
+    Image, 4.9 MB a frame for the corridor's 1280 x 960 film, 60 a second. The worker that unpacks a piece now makes
+    its Images too; the museum's thread only puts one on its texture (crt_look.gd put_image). The performance log
+    times it: "their pictures put N ms (pictures a frame)". Here, acting as the Deck (MUSEUM_TEST_SCREEN=1280x800,
+    --x=nointro,deck,maxfps60,route2): the corridor 1.63 -> 0.50 ms a frame ("other nodes" 2.6 -> 1.6), the hall
+    0.63 -> 0.19, the second room 0.25 - 0.39 -> 0.08 - 0.12. --x=filmcopies: before. The corridor's picture looked
+    at (logs\route2e\corr.png); the smoke walk passes. ON THE DECK the same day (the 16:31 and 16:33 walks):
+    the corridor 4 and 22 frames over 20 ms in its last 10 s (were 36, 41), the second room's first 10 s 17 and 24
+    (were 39, 50); "their pictures put" 1.35 ms a frame in the corridor, "other nodes" 4.0 (was 4.7 - 6.1). Halved,
+    not gone - and the averages leave 2.6 ms spare, so what is left is single frames. The log now splits THE FRAMES
+    OVER 20 ms by themselves ("the N over 20 ms: other nodes ..., sync, drawing, between frames"): the next Deck walk
+    says whether they are the museum's thread or the card (full in that stretch: the corridor's whole CRT at its
+    size, 5 - 6.5 ms of the films' CRTs). Also seen, 16:33: the Tempest Zone's stairs 67 over 20 ms (worst 72).
+    THE 16:38 WALK (owner: "looking very good. Not quite locked, but given what we're doing I think it's very good" -
+    LEFT THERE): the corridor 2 over 20 ms. The second room's first 10 s still 30, and they are not the films' pictures
+    (0.37 ms): on those frames the drawing is 10.9 ms (7 on the average) and the video films 2.2 (Colourspace's, round
+    the bend) - the plaza coming into the picture. The Zone's stairs, 3.7 s: 30, drawing 12.1, its video films 3.5.
+  - Tests: --x=testfilms (logs\testfilms before Museum\loops), videofilms (the old ones), allnear, nonear, filmcopies.
 - A NEW SAVE'S LAWN (2026-12-22): its game was driven to its first lawn on the visitor's own first visit - bare soil
   for half a minute. The two states and the kept copies now come as a set, Museum\lawn (six files, shipped; made by
   tools/museum/lawn_seed.py: again after a change to c64lite's saved states or the default CRT look), copied into a

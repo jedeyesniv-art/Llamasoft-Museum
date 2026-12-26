@@ -139,6 +139,17 @@ func put_raw(px: PackedByteArray, w: int, h: int, lk: PackedFloat32Array) -> voi
 			raw.update(raw_image)
 
 
+# The flat picture as an Image made elsewhere (raw_film.gd's worker): nothing copied here but onto the texture.
+func put_image(img: Image, lk: PackedFloat32Array) -> void:
+	look = lk
+	showing_full = false
+	if raw_image.get_width() != img.get_width() or raw_image.get_height() != img.get_height():
+		raw_image = img
+		raw.set_image(img)
+	else:
+		raw.update(img)
+
+
 # A finished picture (the game drew something over itself): shown as it is, the size it is.
 func put_full(tex: Texture2D, w: int, h: int) -> void:
 	full = tex

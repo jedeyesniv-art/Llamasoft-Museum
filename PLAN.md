@@ -63,13 +63,15 @@ TO DO, the release:
 TO DO, the visit:
 - Real films for the hall and the second room (32), played by the owner: films of the games' own pixels, nothing lost
   (MUSEUM.md THE FILMS OF THE GAMES' OWN PIXELS). ALL 32 ARE IN, in the play folder (23 Dec); batches 1 and 2 seen by
-  the owner on the PC and the Deck (22 Dec: "comparable to previous perf but looking much better"). NEXT:
-  1. The owner's look at batches 3 and 4 and a longer Deck walk (a few minutes, both sides of the hall and the second
-     room); read its log.
-  2. The Deck's slow frames: 1 - 11 over 20 ms in 10 s with the new films (0 - 4 before), the averages fine. Cause not
-     known; a guess: a film starting, or changing to the whole CRT. Have the performance log say what the films were
-     doing at each slow frame, then prepare films ahead or start them one at a time if that is it. No film needs
-     playing again for it.
+  the owner on the PC and the Deck (22 Dec: "comparable to previous perf but looking much better"). ALL FOUR BATCHES
+  SEEN (owner 2026-12-26: through both rooms many times, "both look and run well").
+  THE DECK'S SLOW FRAMES THERE (2026-12-26, from the 11:33 and 16:06 walks' logs): the hall and the second room hold 60;
+  the one bad stretch is the Sheep corridor into the second room's doorway (36 - 50 frames over 20 ms in 10 s, both
+  walks). Its cause: the corridor's 1280 x 960 film copied picture by picture on the museum's thread - now made on the
+  film's worker (MUSEUM.md THE FILMS OF THE GAMES' OWN PIXELS; here 1.63 -> 0.50 ms a frame), not committed. ON THE
+  DECK (16:31, 16:33): halved - the corridor 4 / 22 (were 36 / 41), the room's first 10 s 17 / 24 (were 39 / 50). The
+  16:38 walk: the corridor 2; the room's first 10 s 30, the drawing's as the plaza comes into view (the log's "the N
+  over 20 ms:"). Owner: "not quite locked, but ... very good" - LEFT THERE. Not committed.
   Super Deflex's film stays on its title ON PURPOSE (the owner's): leave it.
 - The games' documents in the info panel: ALL IN (owner 2026-12-23): 146 documents, 65 games (MUSEUM.md A GAME'S
   DOCUMENTS). All of them ship, whoever published them (owner 2026-12-23).
