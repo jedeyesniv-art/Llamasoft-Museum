@@ -41,6 +41,10 @@ program the same (a shot, a wave: the play, not the drawing) - cause not found.
 DECIDED: the Atari mark on the arcade's wall stays and ships (a cultural artefact; fair use). The ropes at games not
 bought stay as they are.
 TO DO, the release:
+- RELEASE PREP (2026-12-26, not committed): the licences gone over - every program, DLL and font in the play folder
+  has its row in tools/licences.py (30 / 36 / 31 parts: collection / museum / android, no text missing); the notices
+  now name the documents and magazine pages too. Only SOURCE_URL is missing. README.md (new, the repo's front page):
+  the feature list, headlines first, a gap at its top for the owner's intro.
 - tools/licences.py SOURCE_URL: the public repository's address (GPL: the source must be there) - a -Release refuses
   to finish without it. With the first push.
 - THE DECK'S LAUNCH OPTIONS: GONE (2026-12-23, committed; NOTES.md "The Deck: no launch options"). The launcher
@@ -78,7 +82,7 @@ TO DO, the visit:
 - DONE 2026-12-23, to try on a pad: look speed (pad, mouse) and field of view in Options > Controls; Credits in the
   menu (MUSEUM.md section 16).
 - Fine as they are (owner 2026-12-23): the sound, no clicks on the panels, screens one can walk through. No era title cards.
-- THE BEDROOM'S SECOND PASS (2026-12-26, not committed; MUSEUM.md section 6 THE SECOND PASS, section 7 THE STAIRS'
+- THE BEDROOM'S SECOND PASS (2026-12-26, committed 4f725e4; MUSEUM.md section 6 THE SECOND PASS, section 7 THE STAIRS'
   SECOND PASS): Artex fans on the ceilings, real Zzap! 64 covers in the bin (1, 8, 18), framed Zzap reviews along the
   landing (read close), real period books, the stairs' wooden bannisters turning to neon at the half; the stairs'
   blip traced to the VLM started two and three times - once now. WALKED on the PC and the Deck (owner: "very happy with it"; the

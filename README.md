@@ -1,0 +1,139 @@
+# Llamasoft Museum
+
+<!-- THE INTRO GOES HERE (to be written by hand): what this is, why it exists, who it is for. -->
+
+An unofficial archive of Jeff Minter's and Llamasoft's games, made with love. It is not a Llamasoft or Atari product.
+
+## The headlines
+
+- **A museum you can walk through.** A full 3D museum of Llamasoft's history, from a VIC-20 on a wall in 1981 to
+  virtual reality. Every screen in it is a real game, running, and you can walk up to any of them and play.
+- **More than 70 games and light synthesisers in one launcher**, across some fifteen machines: VIC-20, Commodore 64,
+  Commodore 16, Atari 8-bit, ZX Spectrum, Atari ST / STE / TT / Falcon, Amiga, Jaguar, Nuon, Windows, Pocket PC,
+  Xbox 360, iPhone and iPad, PlayStation Vita and PC VR.
+- **Every 8-bit game rebuilt as a native port.** 41 versions of 28 games run the games' own code on a machine written
+  for them: smooth motion, less input lag, modern pad controls - with the untouched original one button away.
+- **Games you could not play any more.** All nine Minotaur Project games from iOS, on a PC with a pad. Tempest 3000
+  without a Nuon. The TxK PC version that was stopped before release. Minotaur Rescue VR, Llamasoft's first VR
+  experiment. Hardcore, the game Jeff never finished. Llamazap for the Falcon.
+- **Every light synthesiser, from Psychedelia to Neon**, playing to your own music - and a Lightshow that mixes all
+  of them live like a vision mixer.
+- **Built for the sofa and the Steam Deck.** Everything works from a controller, every game comes back to the
+  launcher when you quit, and the whole of it - the museum included - runs on a Steam Deck.
+- **The paper trail.** 146 manuals, inlays, newsletters, adverts and magazine pages, readable beside the games they
+  belong to.
+
+## The museum
+
+A fourth way into the collection: a place instead of a menu.
+
+- **Thirteen areas in the order it happened:** the way in through 3D Labyrinth; the first hall, an arcade cathedral
+  of the VIC-20 and C64 years with Hover Bovver's lawn outside; the Sheep in Space corridor; the second room with
+  Colourspace round the bend and the Batalyx Panopticon; a 1980s British teenager's bedroom with an Atari ST, a box
+  of disks, woodchip on the walls and Zzap! 64 in the bin; the Tempest Zone under a dome of light; the tunnel down;
+  the Void of the handheld years; Space Giraffe's living room; the Tower; a gallery corridor; a run-down arcade; and
+  the holodeck.
+- **Everything plays where it stands.** Walk up, press A, and the game on the screen is yours, on that screen, in
+  that room. Step back and it goes on without you.
+- **The screens are alive.** The games nearest you are running; the rest show films of the games' own pixels, so a
+  hall of thirty screens is thirty games in motion.
+- **Games as architecture.** Sheep in Space is the vault over a corridor. The Virtual Light Machine fills a dome, in
+  depth. VLM-2 is a tunnel you walk down. Neon hangs in the dark as a cloud of light. Goat Up climbs a tower.
+- **Handhelds you pick up and carry:** a Pocket PC, an iPad with the Minotaur Project on it, a PlayStation Vita with
+  TxK.
+- **The run-down arcade:** Llamasoft's modern arcade games as cabinets under dust sheets - and Polybius as the
+  haunted cabinet it was always rumoured to be.
+- **The holodeck:** the VR games and the light synthesisers, taking over the whole room.
+- **A guide book** with a page and a map for every room, and a stamp for every game you have played.
+- **Things to read:** each game's manual and papers on its info panel, magazine reviews framed on the walls, a board
+  in every room telling that room's part of the story.
+- **A music picker** that plays the games' own music, read live from the games.
+- **The whole museum in VR**, with a PC headset.
+- **Come back where you left:** leave the museum and walk straight back in to the same spot.
+- **One set of saves:** a game in the museum is the same game as in the launcher, with the same settings, scores
+  and progress.
+
+## The games
+
+- **The 8-bit years (1981 - 1987), 28 games:** from Deflex V, 3D Labyrinth and Ratman, through Gridrunner, Matrix,
+  Laser Zone, Attack and Revenge of the Mutant Camels, Hover Bovver, Sheep in Space, Ancipital, Mama Llama, Batalyx
+  and Iridis Alpha, to Voidrunner - on every machine each one came out for.
+- **The 16-bit years:** Andes Attack, Super Gridrunner (Atari ST and Amiga), Defender II, Photon Storm, Llamatron,
+  Revenge of the Mutant Camels (STE and TT), Hardcore, and Llamazap on the Falcon.
+- **The Jaguar and the Nuon:** Tempest 2000 (a native port and the Jaguar original), Defender 2000, Tempest 3000.
+- **Windows and Pocket PC:** Deflex, Hover Bovver 2: Grand Theft Flymo, and Gridrunner++ in Frogacuda's Enhanced
+  Edition.
+- **The Minotaur Project (2011 - 2013), all nine:** Minotaur Rescue, Minotron: 2112, Deflex, Goat Up, Caverns of
+  Minos, Gridrunner, Five A Day, Super Ox Wars and Goat Up 2.
+- **TxK**, three ways: PlayStation Vita, the unreleased PC version, and in VR.
+- **Minotaur Rescue VR** (2014), on a flat screen with a pad.
+- **The Steam years:** Space Giraffe, Gridrunner Revolution, Polybius, Tempest 4000, Minotaur Arcade, Moose Life,
+  Akka Arrh, I, Robot and Llamasoft: The Jeff Minter Story each have a tile that starts your own copy.
+- **Two bonus modes made for this collection:** Tempest 2500: Space Horse (Tempest 2000 played over the Virtual
+  Light Machine) and the Lightshow.
+
+## The native 8-bit ports
+
+Each 8-bit game comes twice: the original under emulation, exactly as it was, and a native port.
+
+- **The game's own code**, instruction for instruction, on a machine written for it - not a remake.
+- **Smooth motion:** in-between pictures and gliding sprites where the original moved in steps.
+- **Run-ahead:** the ship answers the stick without the lag of the original hardware plus a modern display.
+- **Modern pad controls:** twin-stick where a game wants it, the keyboard's hidden options on buttons, and the pad's
+  own button names on screen (Xbox, PlayStation).
+- **An Enhanced switch** in every game's menu: back to the original's steps and pace at any time.
+- **Known bugs fixed**, in the emulated originals too - and a setting to leave them in.
+- **PAL or NTSC, chosen game by game:** whichever runs it at the slower pace.
+- **The clean original** of each game where one survives: no trainers, no crack intros.
+
+## The light synthesisers
+
+- **Psychedelia** (1984) and **Colourspace** (Atari 8-bit, 1985; Atari ST).
+- **Trip-A-Tron** (1988), with its light show language and Jeff's own demo programs.
+- **The Virtual Light Machine** from the Jaguar CD, and **VLM-2** from the Nuon, running natively.
+- **Neon** (2005), the Xbox 360's visualiser, playable by up to four people.
+- **Neon Rev:** Gridrunner Revolution's 113 Neon scenes, shown alone inside your own copy of the game.
+- **All of them follow the music playing on your PC.**
+- **The Lightshow:** every synthesiser at once, cut between live to the music.
+
+## The launcher
+
+- **Three views of the same shelf:** a grid of covers, a mosaic of sprites, and a list with each game's story and
+  documents.
+- **One tile a game**, its versions inside; sorted by release, filtered by machine or series; favourites and shelves.
+- **Every game's history written up:** what it is, where it came from, how it plays.
+- **One folder for game files.** Drop your own files into "Game Files", under any names: the launcher knows each one
+  by its contents and puts it where its game looks.
+- **One menu across the collection's own programs:** settings, controls, save states, picture, volume, back to the
+  launcher.
+- **A CRT look for every game**, tunable game by game - scanlines, masks, curvature, glow - and never a stretched
+  picture.
+- **One master volume** over everything it starts.
+- **Xbox and PlayStation pads**, DualSense included.
+- **Your phone as a touch screen:** the iOS games take touches from a phone on the same Wi-Fi - scan the code.
+- **Add to Steam** with library art, in one step.
+- **Updates:** the launcher finds a new version, asks, and fetches only what changed. Saves stay.
+- **Credits with the whole account:** where every game file came from, and who made everything this stands on.
+
+## Steam Deck
+
+- The Collection and the museum both run on the Deck through Proton, with nothing to configure per game.
+- The museum is tuned for 60 frames a second there.
+- The Steam games' fixes are applied by the launcher itself.
+
+## Two editions
+
+- **The Collection:** the launcher and every game.
+- **The Collection + the museum:** the same, with the 3D museum.
+
+## What is in it, and what you bring
+
+Everything old and rare is included. Anything Llamasoft or Atari sell today is not: those games start from your own
+Steam library, or from your own files in the "Game Files" folder.
+
+## Credits and licences
+
+The games are (c) Jeff Minter / Llamasoft and their publishers. This project's own code is MIT No Attribution; it
+stands on VICE, Atari800, Fuse, Virtual Jaguar, Vita3K, touchHLE, Godot, SDL and more, each under its own licence
+(`Collection\licences\` in a release). Tempest 2000 and 3000 native and Gridrunner++ Enhanced Edition are by
+Frogacuda. The full account is in the launcher: Back > Credits.

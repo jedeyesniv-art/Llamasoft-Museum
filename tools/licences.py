@@ -113,7 +113,9 @@ PARTS = [
 ]
 GAMES = """The games are (c) Jeff Minter / Llamasoft and their publishers; where each one came from is in the launcher's credits
 (Back > Credits; credits.txt). The names and marks of the machines and their makers are their owners', shown to tell
-their history. This is an unofficial archive, not a Llamasoft or Atari product."""
+their history. The games' documents - manuals, inlays, newsletters, magazine pages and covers, book covers - are
+(c) their writers and publishers, kept here as part of the games' record; each one's source is in the credits too.
+This is an unofficial archive, not a Llamasoft or Atari product."""
 
 
 def main():
