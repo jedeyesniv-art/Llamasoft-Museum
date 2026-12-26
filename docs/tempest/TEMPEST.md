@@ -85,6 +85,20 @@ next", "Collection status and open items", "Ideas from Frogacuda's native T3K").
   -Release -> dist\release + dist\TempestCollection-<date>.zip (no game files; ends with a check that refuses them).
 
 ## Where we are (2026-12-11)
+- Released: **v2.0.9 (2026-12-26)** = the 12-25 Museum fixes (TxK Deck pace, TxK in a deep folder, TxK PC states,
+  native T2K's built-in shaders, T4K Win7-8 start on the Deck + crash log, SG at 60) + T4K's ending + PR #36's sound
+  (zip TempestCollection-v2.0.9.zip). Play folder = the release build (6 exes, SG + T4K helpers); all its .bak files deleted (owner).
+  Not tried on a Deck by the owner: this build's TxK pace, T4K's start of the Win7-8 build.
+- 2026-12-26: T4K's ENDING CAN BE LEFT (from the Museum:
+  after level 100 A on the "press Start" page, or the pad's Start, goes to the title; NOTES.md "T4K's ending could not
+  be left"; tested on a copy with Steam kept out, not with a real level-100 finish). PR #36 (sound) MERGED. PRs #46 /
+  #47 (macOS: native T2K + T3K, launcher; by memory): built + tested here on Windows (smoke 13/13, picture hash = the
+  Mac's), review posted on #46 - two changes asked (build_shaders.py must not need spirv-cross, *.msl -text); owner
+  agrees to a macOS target. #47's launcher OWNER-TESTED (return from a Steam game good). Both now conflict with main (one CMake line, after #36): contributor told.
+- 2026-12-25, UNRELEASED: the Llamasoft Museum's fixes to these programs brought over (TxK's pace on the Deck, native
+  T2K's built-in shaders, T4K / SG helpers, TxK PC states: NOTES.md "Fixes brought over from the Llamasoft Museum").
+  Play folder refreshed
+  (txk, t2k_native, the SG / T4K / TxK PC helpers; .2026-12-25.bak); owner to try on the Deck.
 - Released: **v2.0.8 (2026-12-16)** (native T2K Deck performance, issue #44: late pictures skipped, HUD page settles,
   bonus draws batched, own picture scanned only when shown, RAM copies by changed blocks, preview exports once a step,
   settings::NumOften; zip TempestCollection-v2.0.8.zip). Play folder: t2k_native = the release build (other exes = 2.0.7).
