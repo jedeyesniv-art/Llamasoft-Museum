@@ -1,14 +1,23 @@
 #!/usr/bin/env bash
 # The whole Android app -> build-android/LlamasoftMuseum.apk (docs/android/ANDROID.md).
-#   bash tools/android/build_apk.sh [--phone] [--no-games] [--no-documents]     --phone: 64-bit ARM alone (smaller)
+#   bash tools/android/build_apk.sh [--phone] [--no-games] [--no-documents] [--release]
+#   --phone: 64-bit ARM alone (smaller). --release: signed with the release key (it must be there: ANDROID.md THE KEY)
+#   and copied to dist/LlamasoftMuseum-<version>.apk for the GitHub release.
 # The cores first, once: bash tools/android/build_cores.sh
 set -e
 cd "$(dirname "$0")/../.."
-abis="arm64-v8a x86_64"; assets=()
-for a in "$@"; do case $a in --phone) abis=arm64-v8a;; *) assets+=("$a");; esac; done
+abis="arm64-v8a x86_64"; assets=(); release=
+for a in "$@"; do case $a in --phone) abis=arm64-v8a;; --release) release=1;; *) assets+=("$a");; esac; done
+keyfile=${LLAMASOFT_ANDROID_KEY:-C:/Android/keys/llamasoftmuseum.properties}
+if [ -n "$release" ] && [ ! -f "$keyfile" ]; then echo "no release key: $keyfile (docs/android/ANDROID.md THE KEY)"; exit 1; fi
 bash tools/android/build.sh $abis
 python -I tools/android/make_assets.py "${assets[@]}"
 export JAVA_HOME=${JAVA_HOME_ANDROID:-C:/Android/jdk} ANDROID_HOME=${ANDROID_HOME:-C:/Android/sdk}
 bash android/gradlew -p android --console=plain -q -Pabi="${abis// /,}" assembleRelease
 cp android/app/build/outputs/apk/release/app-release.apk build-android/LlamasoftMuseum.apk
 ls -la build-android/LlamasoftMuseum.apk
+if [ -n "$release" ]; then
+  version=$(sed -n 's/^project(LlamasoftMuseum VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+  mkdir -p dist; cp build-android/LlamasoftMuseum.apk "dist/LlamasoftMuseum-$version.apk"
+  ls -la "dist/LlamasoftMuseum-$version.apk"
+fi

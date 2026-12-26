@@ -24,7 +24,15 @@ Tools, once: C:\Android\sdk (platform 35, build-tools 35, NDK 27.2.12479018), C:
 - `bash tools/android/build_cores.sh` - the VICE / Atari800 cores (once; needed by the emulated versions only)
 - `bash tools/android/build_apk.sh --phone` -> build-android\LlamasoftMuseum.apk (64-bit ARM). Without --phone: the
   emulator's x86_64 too. --no-games: without the game files. --no-documents: without the manuals (135 MB).
-- Signed with this PC's debug key: a phone takes an update only from the same key. A release needs a key of its own.
+- THE KEY (2026-12-26): a release is signed with the project's own key, NEVER IN THE REPO:
+  C:\Android\keys\llamasoftmuseum.jks and llamasoftmuseum.properties beside it (its password; another place:
+  LLAMASOFT_ANDROID_KEY = the properties file). A phone takes an update only from the same key: lose it and no
+  installed copy can ever be updated - keep a copy of both files somewhere safe. Without the properties file the
+  app is signed with this PC's debug key (android/app/build.gradle). A copy signed with one key does not install
+  over a copy signed with the other: uninstall first (its saves go with it).
+- A RELEASE: `bash tools/android/build_apk.sh --phone --release` -> dist\LlamasoftMuseum-<version>.apk too (refuses
+  without the key). The version is CMakeLists.txt's (the code x*10000 + y*100 + z). The app has no updater: a new
+  version is a new APK from the release page, installed over the old one.
 - Shaders changed: `python -I tools/build_shaders.py` (Windows) AND `python -I tools/build_spirv.py <each folder
   touched>` (Android: without a folder src/shaders alone); native Tempest's: `tools/tempest/t2kn_shaders.py --spirv`.
 

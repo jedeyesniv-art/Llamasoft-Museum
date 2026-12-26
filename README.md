@@ -169,10 +169,12 @@ Each 8-bit game comes twice: the original under emulation, exactly as it was, an
 - The museum is tuned for 60 frames a second there.
 - The Steam games' fixes are applied by the launcher itself.
 
-## Two editions
+## Three versions
 
-- **The Collection:** the launcher and every game.
-- **The Collection + the museum:** the same, with the 3D museum.
+- **The Collection + the museum** (Windows, Steam Deck): the launcher, every game and the 3D museum.
+- **The Collection** (Windows, Steam Deck): the launcher and every game, without the museum.
+- **Android:** the launcher and 56 of the games in one app, with touch controls and controller support. The museum,
+  the Steam games and the other Windows-only programs are not in it.
 
 ## What is in it, and what you bring
 

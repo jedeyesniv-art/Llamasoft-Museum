@@ -428,7 +428,7 @@ overhaul" has them in full):
   The iOS games run on our own touchHLE, good on the phone (owner): OpenMinotaur is out. FOR THE OWNER, on the phone:
   Tempest 2000's picture and touch menu (fixed again 2026-12-24); the launcher by finger; the gesture stick and the buttons
   each game shows (2026-12-24: ANDROID.md, touch.*).
-  Before a release: a signing key, an update path. To port back by hand:
+  The release key is made (2026-12-26: ANDROID.md THE KEY; the owner keeps a copy); no updater in the app. To port back by hand:
   the changes to src/tempest, src/lightsynth (VLM-2's shader fix among them; its .msl.h is not remade), src/gridrunner.
 - PORTING (owner 2026-12-15: after the polish): Linux first, then Android - each program also as a library with an
   entry point (desktop keeps its exes), a small platform layer (from Lightsynth's mac_proc.h), shaders cross-compiled

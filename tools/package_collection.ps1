@@ -355,7 +355,9 @@ if ($Release) {
     # listed file passes whatever it is: Minotaur Rescue VR ships as it came, its DXVK log and shader cache included.)
     $shipList = @{}
     $rows | Where-Object { $_.Kind -eq "ship" } | ForEach-Object { $shipList[(Join-Path $gf ($_.Path -replace '/', '\'))] = $true }
-    $bad = $files | Where-Object {
+    # (The museum's lawn seed is ours: the two states tools\museum\lawn_seed.py makes on an empty save - a new save's lawn.)
+    $seed = '\\museum\\files\\lawn\\exhibit_(start|state1)\.state$'
+    $bad = $files | Where-Object { $_.FullName -notmatch $seed } | Where-Object {
         $_.FullName -match '\\userdata\\' -or
         (-not $shipList.ContainsKey($_.FullName) -and $_.Extension -in @(".state", ".bak", ".eeprom", ".log")) -or
         (-not $shipList.ContainsKey($_.FullName) -and $_.Extension -in @(".ipa", ".prg", ".t64", ".d64", ".tap", ".atr",

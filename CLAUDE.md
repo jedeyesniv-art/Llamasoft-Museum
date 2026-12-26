@@ -36,7 +36,8 @@ games and files the Collection has - it would have zero games without it. A rele
   helpers; shaders written to cross-compile later).
 - Keep PLAN.md short: status and what's next. Detail goes to NOTES.md (the collection) or docs/museum/MUSEUM.md.
 - A RELEASE: the version (CMakeLists.txt project), its lines in res/changes.txt, package_collection.ps1 -Release for both
-  editions; the zips and dist\v<version>\ go on the GitHub release v<version>.
+  editions, tools/android/build_apk.sh --phone --release (its key: ANDROID.md THE KEY); the two zips, dist\v<version>\
+  and dist\LlamasoftMuseum-<version>.apk go on the GitHub release v<version>.
 - A new source, person or third-party part goes into res/credits.txt (the launcher's Back > Credits); a shipped part
   into tools/licences.py's PARTS too, a downloaded model into licences/models.tsv.
 - Keep sessions separate: work on another collection happens in its own project, not from here.
