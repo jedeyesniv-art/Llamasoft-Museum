@@ -319,6 +319,10 @@ $museumLine
 YOUR OWN GAME FILES: drop them in the "Game Files" folder - any names, any folders inside. The launcher knows each
 file by its contents and puts it where its game looks for it, at every start.
 Everything else - the programs, the games, your settings and saves - is in the Collection folder.
+SAVES FROM AN OLDER COLLECTION: if you played the Tempest Collection, the Gridrunner Collection or Llamasoft on the
+Atari, Back > "Saves from an older collection" brings your high scores, cartridge memories, progress and save states
+over. A collection in a folder beside this one is offered by name; any other is picked by its folder. The old folder
+is only read, and a newer save made here is never replaced. A save state from an older version may be refused.
 $updateLine$privateLine
 
 STEAM DECK (desktop mode, then play in game mode):

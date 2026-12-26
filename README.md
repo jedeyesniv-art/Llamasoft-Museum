@@ -161,6 +161,9 @@ Each 8-bit game comes twice: the original under emulation, exactly as it was, an
 - **Your phone as a touch screen:** the iOS games take touches from a phone on the same Wi-Fi - scan the code.
 - **Add to Steam** with library art, in one step.
 - **Updates:** the launcher finds a new version, asks, and fetches only what changed. Saves stay.
+- **Saves from the older collections:** the Tempest Collection, the Gridrunner Collection and Llamasoft on the Atari
+  keep their scores, cartridge memories, progress and save states: Back > "Saves from an older collection" brings
+  them over. The old folder is only read, and a newer save made here is never replaced.
 - **Credits with the whole account:** where every game file came from, and who made everything this stands on.
 
 ## Steam Deck
