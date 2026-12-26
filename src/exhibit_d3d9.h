@@ -46,6 +46,16 @@ struct Copy { IDirect3DSurface9* s = nullptr; IDirect3DQuery9* q = nullptr; uint
 inline Copy g_copies[3];
 inline uint32_t g_copy_n = 0;
 inline int g_late = 0, g_stood = 0;   // (pictures sent a frame late; frames that had to wait it out)
+// A FRAME HELD BACK (2026-12-26, the Deck: Space Giraffe and Revolution "framey" - 60 drawn, 39-45 shown). A copy not
+// ready in kReadWait was to go with the next frame; but the next frame's own copy, ready in time, went in its place and
+// the older one never - one picture in three there, and no line said so. Now the first copy that isn't ready in time
+// sets the helper a frame back: every frame sends the one before it (made by then), none is passed over. Once the
+// card has answered inside kQuick for kQuickFrames frames running it sends the fresh one again.
+constexpr double kQuick = 2.0;
+constexpr int kQuickFrames = 180;
+inline bool g_back = false;           // (a frame held back now)
+inline int g_quick = 0;
+inline int g_none = 0, g_passed = 0;  // (frames with no picture to send; pictures passed over for a newer one)
 
 // Before a Reset: our render targets let go, or it fails.
 inline void Free() {
@@ -72,6 +82,10 @@ inline void Pixels(const D3DLOCKED_RECT& r, UINT w, UINT h, std::vector<uint32_t
 inline bool SendRound(IDirect3DDevice9* dev, IDirect3DSurface9* from, UINT w, UINT h, D3DFORMAT f, double per_ms, double* waited) {
   static std::vector<uint32_t> rgba;
   static const double slow = [] { char v[16] = {}; return GetEnvironmentVariableA("MUSEUM_TEST_SLOWREAD", v, sizeof v) > 0 ? atof(v) : 0.0; }();
+  // (tests: MUSEUM_TEST_SLOWEVERY=3 - only every third copy that slow, the Deck's pattern of 2026-12-26;
+  //  MUSEUM_TEST_NOBACK=1 - no frame held back, as it was)
+  static const int every = [] { char v[16] = {}; return GetEnvironmentVariableA("MUSEUM_TEST_SLOWEVERY", v, sizeof v) > 0 ? (std::max)(1, atoi(v)) : 1; }();
+  static const bool no_back = GetEnvironmentVariableA("MUSEUM_TEST_NOBACK", nullptr, 0) != 0;
   static LARGE_INTEGER made[3];   // (tests: a copy taken as ready only so many ms after it was asked for)
   LARGE_INTEGER t0, now;
   for (Copy& c : g_copies) {
@@ -80,7 +94,9 @@ inline bool SendRound(IDirect3DDevice9* dev, IDirect3DSurface9* from, UINT w, UI
   }
   QueryPerformanceCounter(&t0);
   const auto ms = [&](const LARGE_INTEGER& since) { QueryPerformanceCounter(&now); return double(now.QuadPart - since.QuadPart) * per_ms; };
-  const auto ready = [&](int i) { return g_copies[i].q->GetData(nullptr, 0, D3DGETDATA_FLUSH) != S_FALSE && ms(made[i]) >= slow; };
+  const auto ready = [&](int i) {
+    return g_copies[i].q->GetData(nullptr, 0, D3DGETDATA_FLUSH) != S_FALSE && ms(made[i]) >= (g_copies[i].n % every == 0 ? slow : 0.0);
+  };
   int at = -1;
   for (int i = 0; i < 3; ++i) if (!g_copies[i].n) at = i;
   if (at < 0) {   // (all three on their way: the oldest waited out - no more than three frames behind)
@@ -95,10 +111,15 @@ inline bool SendRound(IDirect3DDevice9* dev, IDirect3DSurface9* from, UINT w, UI
   mine.q->Issue(D3DISSUE_END);
   mine.n = ++g_copy_n;
   QueryPerformanceCounter(&made[at]);
-  while (!ready(at) && ms(made[at]) < kReadWait) Sleep(0);
+  const bool back = g_back;   // (this frame: the one before it sent - at once -, the fresh one only timed, after)
+  if (!back) {
+    while (!ready(at) && ms(made[at]) < kReadWait) Sleep(0);
+    if (!ready(at) && !no_back) g_back = true, g_quick = 0;
+  }
   int best = -1;
   for (int i = 0; i < 3; ++i)
-    if (g_copies[i].n && (best < 0 || g_copies[i].n > g_copies[best].n) && ready(i)) best = i;
+    if (g_copies[i].n && (!back || i != at) && (best < 0 || g_copies[i].n > g_copies[best].n) && ready(i)) best = i;
+  if (best < 0) ++g_none;
   if (best >= 0) {
     D3DLOCKED_RECT r;
     if (best != at) ++g_late;
@@ -110,8 +131,17 @@ inline bool SendRound(IDirect3DDevice9* dev, IDirect3DSurface9* from, UINT w, UI
       exhibit_front::Started();
     }
     const uint32_t done = g_copies[best].n;
-    for (Copy& c : g_copies) if (c.n && c.n <= done) c.n = 0;   // (older ones: never shown)
+    for (Copy& c : g_copies) {   // (older ones: never shown)
+      if (c.n && c.n < done) ++g_passed;
+      if (c.n && c.n <= done) c.n = 0;
+    }
   } else {
+    *waited = ms(t0);
+  }
+  if (back) {
+    while (!ready(at) && ms(made[at]) < kQuick) Sleep(0);
+    g_quick = ready(at) ? g_quick + 1 : 0;
+    if (g_quick >= kQuickFrames) g_back = false, g_quick = 0;   // (from the next frame: the fresh one again)
     *waited = ms(t0);
   }
   return true;
@@ -195,9 +225,10 @@ inline void Send(IDirect3DDevice9* dev) {
       int n = 0, dropped = 0;
       double each = 0;
       exhibit::SentLater(&n, &dropped, &each);
-      g_say("the museum: in turns: %d of %d pictures a frame late, %d frames stood waiting; the link %.2f ms a picture, %d dropped\n",
-            g_late, sent, g_stood, each, dropped);
-      g_late = g_stood = 0;
+      g_say("the museum: in turns: %d of %d frames sent (%d a frame late, %d with none ready, %d pictures passed over%s), "
+            "%d frames stood waiting; the link %.2f ms a picture, %d dropped\n",
+            n, sent, g_late, g_none, g_passed, g_back ? "; a frame held back now" : "", g_stood, each, dropped);
+      g_late = g_stood = g_none = g_passed = 0;
     }
     total_ms = read_ms = 0, sent = 0, since = t1;
   }

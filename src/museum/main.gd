@@ -436,6 +436,7 @@ func _ready() -> void:
 	Exhibit.raw_ok = not tries.has("oldlook")   # (tests: the games draw their CRT look, as before the museum drew it)
 	Exhibit.readers = not tries.has("noreader")
 	Exhibit.slow_reader = tries.has("slowreader")
+	Exhibit.no_catch_up = tries.has("nocatchup")
 	if userdata == "":   # (once: the settings from where the museum kept them before, userdata\museum in the tree)
 		var was := Paths.repo().path_join("userdata/museum/museum_settings.cfg")
 		DirAccess.make_dir_recursive_absolute(ud)

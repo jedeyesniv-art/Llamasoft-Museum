@@ -3811,6 +3811,23 @@ session, the floor, recentring, its rate, the controllers' bindings - Godot's de
     TXKPC_TEST_SEND_MS=16 + txksmall: 33 - 38 a second before, 57 now. Tempest 2000 sent 32 a second: it keeps the clock's
     time all the same (15 s of game in 15.7 s with every picture slowed).
     (warp23,holo2 off the screen with the two MUSEUM_TEST_ settings below: 13 fps, before these changes too - the test's.)
+  - THE 11:33 WALK (2026-12-26, owner: Space Giraffe and Revolution "framey and not fullspeed"; the rest good, no launch
+    options, Tempest 4000's music plays). Both games made 60 a second and their helpers said so; the museum took 39 - 45
+    of them (museum_perf.log "40 new/s of 40"; Tempest 4000 60 of 60). Their speed was right: a third of the pictures
+    never left the helper. exhibit_d3d9.h SendRound: a copy the card had not made in 3 ms was to go with the next
+    frame - but the next frame's own copy, ready in time, went in its place, and the helper's line counted neither
+    ("0 a frame late, 0 dropped"). On the Deck that day about one copy in three was slow.
+    Now A FRAME HELD BACK: the first copy not ready in time sets the helper a frame back - each frame sends the one
+    before it, at once, and none is passed over; after 180 frames answered inside 2 ms it sends the fresh one again.
+    The line says all of it: "in turns: N of M frames sent (a frame late, with none ready, pictures passed over; a
+    frame held back now)". Made to happen here (MUSEUM_TEST_SLOWREAD=5 MUSEUM_TEST_SLOWEVERY=3: every third copy 5 ms;
+    --x=warp16,sg,sgplay,cadence / grr,grrplay,grrgo): 400 of 600 pictures shown as it was (MUSEUM_TEST_NOBACK=1), 598 -
+    600 of 600 now, each on one frame - Space Giraffe and Revolution alike.
+    And in the museum (exhibit.gd receive): with all 60 coming, every picture was shown 3 ticks after its own, for
+    good - one was taken a frame, and two that had once come together never caught up. Further behind than the steady
+    wait asks, the ones already here are taken too (--x=nocatchup: before): 1 tick. A hall game: the same as before.
+    SEEN ON THE DECK the same day (owner: Space Giraffe and Revolution both run, "better framerate confirmed"; the
+    logs' lines not read).
   To act as the Deck here: MUSEUM_TEST_SCREEN=1280x800, MUSEUM_TEST_WINE=1 (+ --x=deck,maxfps60; the TV: warp16,sg,sgplay
   / warp16,grr,grrplay; T4K: warp19,t4k,t4kgo,t4kleave, T4K_TEST_HANG / T4K_TEST_SLOW). --x=fakewine writes HKCU
   Software Wine and puts the d3dx files beside the games: take both away after.

@@ -596,6 +596,7 @@ func _reader_get(n: int) -> PackedByteArray:
 # socket buffer in a dozen pieces and more, a sleep after each. Here the buffer holds a whole one: 1 ms.)
 # A game that ends in the middle closes the link, which ends the wait. --x=slowreader: as before.
 static var slow_reader := false
+static var no_catch_up := false     # (tests: --x=nocatchup - a picture a frame whatever waits, as before 2026-12-26)
 func _reader_rest(n: int) -> PackedByteArray:
 	if slow_reader: return _reader_get(n)
 	var r: Array = tcp.get_data(n)
@@ -878,7 +879,11 @@ func receive(wait_usec: int) -> bool:
 		if fseq >= 0: any = true
 		if want >= 0 and fseq >= want:
 			got = true
-			break
+			# (2026-12-26, Space Giraffe at a full 60 from its helper: every picture came 3 ticks after its own, for good -
+			# one taken a frame, the two that had once come together never caught up.) Further behind than the steady
+			# wait asks: the ones already here taken too, the newest due shown (_steady_show).
+			if seq - fseq <= steady_ticks or no_catch_up: break
+			wait_usec = 0
 		if steady_ticks > 0 and want < 0: wait_usec = 0
 		if fseq < 0:
 			if tcp.get_status() != StreamPeerTCP.STATUS_CONNECTED: break

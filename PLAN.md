@@ -47,6 +47,10 @@ TO DO, the release:
   writes Proton's setting itself. UNTRIED ON THE DECK - the owner: clear each game's launch options in Steam, start each
   twice (Tempest 4000 last: does its music play?); then userdata\logs\launcher.log ("Proton told ours first") and
   Win10\t4k_autostart.log. Ported back 2026-12-25: xinput_proxy.cpp (Tempest). TO PORT BACK: ls_launcher.cpp LLAMASOFT_WINE_SET.
+- THE DECK'S 11:33 WALK (2026-12-26): no launch options needed, Tempest 4000's music plays, the museum's games start,
+  performance good. Space Giraffe and Revolution "framey": a third of their pictures never left the helper - fixed
+  (MUSEUM.md THE 11:33 WALK; 400 -> 600 of 600 in the PC's copy of the fault), not committed. PROVEN on the Deck the
+  same day (owner: both games, "better framerate confirmed"). TO PORT BACK: nothing (src/exhibit_d3d9.h is ours).
 - THE DECK'S LAST PASS (2026-12-23; MUSEUM.md THE 14:21 WALK): the void with the iPad, the pictures that
   never reached the screen, Space Giraffe at double speed outside the museum on a 120 Hz screen. PROVEN on the Deck the
   same day (60 throughout). Ported back 2026-12-25: sg\d3d9_proxy.cpp g_max_fps 60 (Tempest).
