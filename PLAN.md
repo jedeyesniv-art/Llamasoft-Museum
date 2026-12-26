@@ -78,7 +78,12 @@ TO DO, the visit:
 - DONE 2026-12-23, to try on a pad: look speed (pad, mouse) and field of view in Options > Controls; Credits in the
   menu (MUSEUM.md section 16).
 - Fine as they are (owner 2026-12-23): the sound, no clicks on the panels, screens one can walk through. No era title cards.
-- Second passes: the bedroom and its corridor, the holodeck. (The VLM-2 tunnel and the Tower are final: owner 2026-12-23.)
+- THE BEDROOM'S SECOND PASS (2026-12-26, not committed; MUSEUM.md section 6 THE SECOND PASS, section 7 THE STAIRS'
+  SECOND PASS): Artex fans on the ceilings, real Zzap! 64 covers in the bin (1, 8, 18), framed Zzap reviews along the
+  landing (read close), real period books, the stairs' wooden bannisters turning to neon at the half; the stairs'
+  blip traced to the VLM started two and three times - once now. WALKED on the PC and the Deck (owner: "very happy with it"; the
+  stairs: one VLM start, 22 frames over 20 ms in the first 10 s, worst 31 ms - were up to 67 and 72). Left: the desk, wardrobe and bin still boxes.
+- Second passes left: the holodeck. (The VLM-2 tunnel and the Tower are final: owner 2026-12-23.)
 - {Y} About it at Space Giraffe's TV, the bedroom's disks, the holodeck's panel (if wanted).
 IDEAS, the next level:
 - DONE 2026-12-23: THE GUIDE BOOK (Start / G; guide_book.gd, MUSEUM.md section 16): a page a room, its map, llama

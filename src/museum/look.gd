@@ -180,6 +180,61 @@ static func glow(colour: Color, energy: float) -> StandardMaterial3D:
 	return m
 
 
+# A shape turned on a lathe about +y: `profile` is (radius, height) from the top down.
+static func lathe(profile: PackedVector2Array, sides := 16) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := profile.size()
+	var nrm: Array[Vector2] = []
+	for i in n:
+		var t: Vector2 = profile[min(i + 1, n - 1)] - profile[max(i - 1, 0)]
+		nrm.append(Vector2(-t.y, t.x).normalized())
+	for i in n - 1:
+		for k in sides:
+			var quad := []
+			for c in [[i, k + 1], [i, k], [i + 1, k], [i, k + 1], [i + 1, k], [i + 1, k + 1]]:
+				var a: float = TAU * c[1] / sides
+				var p: Vector2 = profile[c[0]]
+				var m: Vector2 = nrm[c[0]]
+				quad.append([Vector3(cos(a) * p.x, p.y, sin(a) * p.x), Vector3(cos(a) * m.x, m.y, sin(a) * m.x)])
+			for v in quad:
+				st.set_normal(v[1])
+				st.add_vertex(v[0])
+	return st.commit()
+
+
+# A BARE LIGHT BULB on its flex (owner 2026-12-26: "replace the lightbulb models with a realistic bulb"): a ceiling
+# rose at `at`, the flex, a white bayonet lampholder with its skirt, the brass cap, a pearl 60 W bulb - 6 cm across,
+# its middle `drop` under the ceiling: the caller's lamp goes there. None of it casts a shadow (the lamp is inside).
+static func bulb(parent: Node3D, at: Vector3, drop: float, colour: Color, energy: float, layers := 1) -> void:
+	var c := at - Vector3(0, drop, 0)
+	var white := paint(Color(0.86, 0.84, 0.78), 0.45)
+	var parts := [
+		[PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.036, 0.0), Vector2(0.036, -0.008), Vector2(0.03, -0.016), Vector2(0.0, -0.016)]), at, white],                                                    # the rose
+		[PackedVector2Array([Vector2(0.0032, 0.0), Vector2(0.0032, -(drop - 0.12))]), at, white],                                                                                                         # the flex
+		[PackedVector2Array([Vector2(0.0, 0.125), Vector2(0.011, 0.125), Vector2(0.017, 0.116), Vector2(0.017, 0.086), Vector2(0.0215, 0.084), Vector2(0.0215, 0.07), Vector2(0.0, 0.07)]), c, white],    # the holder and its skirt
+		[PackedVector2Array([Vector2(0.0125, 0.072), Vector2(0.0125, 0.06)]), c, paint(Color(0.72, 0.56, 0.25), 0.35, 1.0)],                                                                              # the cap
+	]
+	var glass := PackedVector2Array([Vector2(0.0125, 0.062), Vector2(0.0135, 0.05), Vector2(0.017, 0.036), Vector2(0.0225, 0.022), Vector2(0.0275, 0.01), Vector2(0.03, 0.0)])
+	for k in range(1, 7): glass.append(Vector2(0.03 * cos(k * PI / 12.0), -0.03 * sin(k * PI / 12.0)))
+	var pearl := StandardMaterial3D.new()
+	pearl.albedo_color = Color(0.92, 0.9, 0.86)
+	pearl.roughness = 0.35
+	if energy > 0.0:
+		pearl.emission_enabled = true
+		pearl.emission = colour.lerp(Color(1, 1, 1), 0.35)
+		pearl.emission_energy_multiplier = energy
+	parts.append([glass, c, pearl])
+	for p in parts:
+		var mi := MeshInstance3D.new()
+		mi.mesh = lathe(p[0], 8 if p[1] == at else 16)
+		mi.material_override = p[2]
+		mi.position = p[1]
+		mi.layers = layers
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(mi)
+
+
 # A box by its corners.
 static func box(parent: Node3D, a: Vector3, b: Vector3, mat: Material, layers := 1) -> MeshInstance3D:
 	var mesh := BoxMesh.new()

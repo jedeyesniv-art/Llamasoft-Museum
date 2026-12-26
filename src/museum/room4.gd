@@ -187,6 +187,8 @@ var rave: Rave
 var rail_mats: Array[StandardMaterial3D] = []   # the stairwells' glowing rails (the light show's colour)
 var was_in := false
 var museum_dir := ""                # the museum's own folder (main.gd's ud: userdata\museum, or a test's --userdata)
+const VLM_WAIT := 2.0
+var vlm_held := -1.0                # (when the VLM began waiting for its first tune; -1: not waiting)
 var vlm_music := ""                 # the tune the VLM hears (its arguments made again when it starts again)
 var dome_log_effect := -1          # (tests: --x=domelog)
 var prof := {}                      # (tests: --x=prof - each part's time, us, summed: prof_text)
@@ -391,24 +393,12 @@ func _build() -> void:
 	var hz := W / 2.0
 	# the corridor: from the door to the first step, a bare bulb in its ceiling
 	_slab(Vector3(x1, -0.2, ez - hz), Vector3(sx0, 0, ez + hz), floor_mat)
-	_slab(Vector3(x1, H, ez - hz - 0.2), Vector3(sx0, H + 0.2, ez + hz + 0.2), wall)
+	var artex := Look.surface("artex", Color(0.9, 0.88, 0.82), 1.2, true, 1.0, 1.0)   # (room3.gd: the house's ceilings)
+	_slab(Vector3(x1, H, ez - hz - 0.2), Vector3(sx0, H + 0.2, ez + hz + 0.2), artex)
 	_slab(Vector3(x1 + 0.2, 0, ez - hz - 0.2), Vector3(sx0, H, ez - hz), wall)
 	_slab(Vector3(x1 + 0.2, 0, ez + hz), Vector3(sx0, H, ez + hz + 0.2), wall)
 	var bulb_at := Vector3(x1 + 1.3, H - 0.32, ez)
-	var flex := _mat(Color(0.05, 0.05, 0.05))
-	_slab(bulb_at + Vector3(-0.006, 0.05, -0.006), Vector3(bulb_at.x + 0.006, H, bulb_at.z + 0.006), flex)
-	var glow := StandardMaterial3D.new()
-	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	glow.albedo_color = Color(1.0, 0.85, 0.6) * 2.2
-	var bulb := MeshInstance3D.new()
-	var s := SphereMesh.new()
-	s.radius = 0.04
-	s.height = 0.1
-	bulb.mesh = s
-	bulb.material_override = glow
-	bulb.position = bulb_at
-	bulb.layers = LAYER
-	add_child(bulb)
+	Look.bulb(self, Vector3(bulb_at.x, H, bulb_at.z), H - bulb_at.y, Color(1.0, 0.8, 0.55), 3.4, LAYER)   # (a real one: look.gd)
 	Look.omni(self, bulb_at + Vector3(0, -0.06, 0), Color(1.0, 0.8, 0.55), 1.4, 6.0, LAYER | 4)   # (the bedroom's too: round the door; shadows - the door's edge cuts it)
 	# the stairs: the steps one solid, each wall one piece, the roof one flat slope (H over the steps' fronts) up to
 	# where it meets the plain's underside - the opening (open_x) from there (geom.gd; owner 2026-12-16: "a flat
@@ -421,29 +411,88 @@ func _build() -> void:
 		var za: float = ez - hz - 0.2 if side < 0 else ez + hz
 		Geom.solid(self, walls, za, za + 0.2, wall, LAYER)
 	Geom.solid(self, PackedVector2Array([Vector2(sx0, roof0), Vector2(open_x, TOP - 0.4), Vector2(open_x, TOP - 0.2),
-		Vector2(sx0, roof0 + 0.2)]), ez - hz - 0.2, ez + hz + 0.2, wall, LAYER)
+		Vector2(sx0, roof0 + 0.2)]), ez - hz - 0.2, ez + hz + 0.2, artex, LAYER)
 	# THE STAIRS READ (the overhaul, owner 2026-12-18: "make the stairwell read better"): a rail down each wall with a
 	# strip of light along its top - the house's warm white at the foot, the Zone's colours by the top (the top two: the
 	# light show's, rail_mats) - a shadowed lamp for each stretch (before: three purple lamps of 0.3 .. 0.08, the
 	# steps black), and a brass nosing on every step's edge
+	# THE BANNISTERS (owner 2026-12-26: "more realistic and then change into neon tubing by halfway"): the house's own
+	# for the lower half - a round wooden handrail on brass brackets, a hand's width off the paper, its ends turned back
+	# to the wall -, a brass collar at the half, and from there a glass tube of light on small black stand-offs: the
+	# Zone's colours, the light show's (rail_mats). --x=oldrails: the strips before.
 	var rail_end := sx0 + (TOP - 0.1 - RAIL) / RISE * RUN   # (where the rail would rise past the walls' tops)
 	var dark_rail := Look.paint(Color(0.05, 0.04, 0.04), 0.5)
+	var old_rails: bool = main.tries.has("oldrails")
+	var rail_wood := Look.surface("wood_66", Color(0.62, 0.4, 0.24), 0.5, false, 0.38)
+	var rail_brass := Look.paint(Color(0.78, 0.6, 0.26), 0.32, 1.0)
+	var slope := Vector3(RUN, RISE, 0).normalized()
+	var rail_y := func(x: float) -> float: return (x - sx0) / RUN * RISE + RAIL + 0.03
+	var half := lerpf(sx0, rail_end, 0.5)
 	for k in 4:
 		var xa := lerpf(sx0, rail_end, k / 4.0)
 		var xb := lerpf(sx0, rail_end, (k + 1) / 4.0)
 		var ya := (xa - sx0) / RUN * RISE + RAIL
 		var yb := (xb - sx0) / RUN * RISE + RAIL
 		var colour := Color(1.0, 0.78, 0.5).lerp(Color(0.7, 0.2, 1.0), k / 3.0)
-		var strip := Look.glow(colour, [0.9, 0.8, 1.0, 1.2][k])
+		var strip := Look.glow(colour, [0.9, 0.8, 1.0, 1.2][k] * (1.0 if old_rails else 1.6))
 		if k >= 2: rail_mats.append(strip)
 		for side in [-1.0, 1.0]:
-			var z0: float = ez + side * (hz - 0.042)
-			var z1: float = ez + side * (hz - 0.012)
-			Geom.solid(self, PackedVector2Array([Vector2(xa, ya + 0.042), Vector2(xb, yb + 0.042), Vector2(xb, yb + 0.056), Vector2(xa, ya + 0.056)]), minf(z0, z1), maxf(z0, z1), strip, LAYER)
-			var w0: float = ez + side * (hz - 0.05)
-			var w1: float = ez + side * (hz - 0.002)
-			Geom.solid(self, PackedVector2Array([Vector2(xa, ya), Vector2(xb, yb), Vector2(xb, yb + 0.042), Vector2(xa, ya + 0.042)]), minf(w0, w1), maxf(w0, w1), dark_rail, LAYER)
+			if old_rails:
+				var z0: float = ez + side * (hz - 0.042)
+				var z1: float = ez + side * (hz - 0.012)
+				Geom.solid(self, PackedVector2Array([Vector2(xa, ya + 0.042), Vector2(xb, yb + 0.042), Vector2(xb, yb + 0.056), Vector2(xa, ya + 0.056)]), minf(z0, z1), maxf(z0, z1), strip, LAYER)
+				var w0: float = ez + side * (hz - 0.05)
+				var w1: float = ez + side * (hz - 0.002)
+				Geom.solid(self, PackedVector2Array([Vector2(xa, ya), Vector2(xb, yb), Vector2(xb, yb + 0.042), Vector2(xa, ya + 0.042)]), minf(w0, w1), maxf(w0, w1), dark_rail, LAYER)
+			elif k >= 2:   # the tube of light, 5 cm off the wall
+				var zt: float = ez + side * (hz - 0.05)
+				Look.tube(self, PackedVector3Array([Vector3(xa, rail_y.call(xa), zt), Vector3(xb, rail_y.call(xb), zt)]), 0.011, strip, LAYER, 8, Vector3(0, 0, 1)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		Look.omni(self, Vector3((xa + xb) / 2.0, (ya + yb) / 2.0 + 0.85, ez), colour, [0.55, 0.5, 0.55, 0.7][k], 5.5, LAYER)
+	if not old_rails:
+		var wood_st := SurfaceTool.new()
+		wood_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var brass_st := SurfaceTool.new()
+		brass_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var dark_st := SurfaceTool.new()
+		dark_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for side in [-1.0, 1.0]:
+			var zr: float = ez + side * (hz - 0.07)      # the handrail's middle: 7 cm off the paper
+			var zw: float = ez + side * hz               # the wall
+			var foot := Vector3(sx0 - 0.25, rail_y.call(sx0 - 0.25), zr)
+			var top := Vector3(half, rail_y.call(half), zr)
+			# the wood: its foot turned back to the wall, then the run to the half
+			var pts := PackedVector3Array([Vector3(foot.x - 0.05, foot.y - 0.03, zw - side * 0.004), Vector3(foot.x - 0.035, foot.y - 0.02, zr + side * 0.03), foot])
+			var n := 10
+			for i in range(1, n + 1): pts.append(foot.lerp(top, float(i) / n))
+			Look.tube_into(wood_st, pts, 0.022, 12, Vector3(0, 0, 1))
+			# the brass collar where the wood stops and the tube of light begins
+			Look.tube_into(brass_st, PackedVector3Array([top - slope * 0.03, top + slope * 0.035]), 0.026, 12, Vector3(0, 0, 1))
+			Look.tube_into(brass_st, PackedVector3Array([top + slope * 0.035, top + slope * 0.06 + Vector3(0, 0, side * 0.02)]), 0.016, 10, Vector3(0, 1, 0))
+			# the brackets: a rose on the wall, an arm out and up under the rail
+			var bx := sx0 - 0.1
+			while bx < half:
+				var under := Vector3(bx, rail_y.call(bx) - 0.022, zr)
+				var rose := Vector3(bx, under.y - 0.05, zw)
+				Look.tube_into(brass_st, PackedVector3Array([rose, rose - Vector3(0, 0, side * 0.006)]), 0.028, 12, Vector3(0, 1, 0))
+				Look.tube_into(brass_st, PackedVector3Array([rose, Vector3(bx, under.y - 0.05, zr + side * 0.012), Vector3(bx, under.y - 0.012, zr), under]), 0.007, 6, Vector3(1, 0, 0))
+				Look.tube_into(brass_st, PackedVector3Array([under - slope * 0.035, under + slope * 0.035]), 0.006, 6, Vector3(0, 0, 1))
+				bx += 0.95
+			# the tube's stand-offs: black, every 0.7 m, and its end caps
+			var zt: float = ez + side * (hz - 0.05)
+			var tx := half + 0.12
+			while tx < rail_end:
+				var at := Vector3(tx, rail_y.call(tx), zt)
+				Look.tube_into(dark_st, PackedVector3Array([Vector3(tx, at.y, zw), at + Vector3(0, 0, side * 0.012)]), 0.005, 6, Vector3(0, 1, 0))
+				Look.tube_into(dark_st, PackedVector3Array([at - slope * 0.012, at + slope * 0.012]), 0.014, 8, Vector3(0, 0, 1))
+				tx += 0.7
+			var end := Vector3(rail_end, rail_y.call(rail_end), zt)
+			Look.tube_into(dark_st, PackedVector3Array([end - slope * 0.02, end + slope * 0.02, Vector3(end.x + 0.03, end.y, zw)]), 0.014, 8, Vector3(0, 1, 0))
+		for e in [[wood_st, rail_wood], [brass_st, rail_brass], [dark_st, dark_rail]]:
+			var mi := MeshInstance3D.new()
+			mi.mesh = (e[0] as SurfaceTool).commit()
+			mi.material_override = e[1]
+			mi.layers = LAYER
+			add_child(mi)
 	var nosing := Look.paint(Color(0.55, 0.45, 0.28), 0.35, 0.9)
 	for i in STEPS:
 		var nx := sx0 + i * RUN
@@ -1168,7 +1217,13 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, active := true, in_
 		var leaving: bool = main.room5 != null and main.room5.coming_down   # (on the way down: the tunnel's on instead - room5.gd)
 		if leaving: vlm_on = false
 		if not vlm_on and not vlm.asleep: vlm.sleep()               # the dome stands still - museum_menu.gd)
-		if vlm.asleep and tracks.size() > 0 and vlm_on:
+		# (ONE START - 2026-12-26, the Deck: 30 - 67 frames over 20 ms on the stairs. The VLM was started as the visitor
+		# came, without its tune, and again 70 ms on as the first track began; on the Deck the first stayed, was ended
+		# 5 s on and a third started. Now it waits for the tune it will hear - VLM_WAIT s at the most.)
+		var tune_known: bool = vlm_music != "" or int(look.music) == 1
+		if vlm.asleep and tracks.size() > 0 and vlm_on and not tune_known and vlm_held < 0.0: vlm_held = Time.get_ticks_msec() / 1000.0
+		if vlm.asleep and tracks.size() > 0 and vlm_on and (tune_known or main.tries.has("vlmtwice") or Time.get_ticks_msec() / 1000.0 - vlm_held > VLM_WAIT):
+			vlm_held = -1.0
 			vlm.wake()
 			if main.tries.has("prof"): print("prof: vlm wake %.1f ms" % ((Time.get_ticks_usec() - tw) / 1000.0))
 	elif not t2k.asleep or not vlm.asleep:

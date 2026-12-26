@@ -140,6 +140,13 @@ Each machine here runs either the game's own code on our own small machine (the 
   copy at Wikimedia Commons ("Atari logo alt.svg"); it is there to mark Atari's two machines and claims nothing.
 - Mama Llama's pages in the museum: Zzap!64 (Newsfield) - the game's review (May 1985, p. 116) and "Slay It With
   Flowers", Gary Liddon's interview with Jeff (Christmas Special 1985, pp. 80-82), from scans of the magazine.
+- The museum's bedroom and landing: Zzap!64 (Newsfield) again - the covers of issues 1 (May 1985), 8 (December 1985)
+  and 18 (October 1986), the Batalyx review (issue 8, pp. 12-14), the Iridis Alpha review (issue 18, pp. 108-109) and
+  "Crowther on Minter" (issue 1, p. 61), from the scans at archive.org.
+- The bedroom's books, their covers from the scans at archive.org: Atari ST Internals, Atari ST Machine Language and
+  Atari ST Tricks & Tips (Data Becker / Abacus Software); Programming the 6502 (Rodnay Zaks, Sybex); the Commodore 64
+  Programmer's Reference Guide (Commodore); Mapping the Commodore 64 (Sheldon Leemon, COMPUTE! Books); Machine Code
+  for Beginners and Write Your Own Adventure Programs (Usborne).
 - Syncro's pages in the museum: Commodore Horizons - "64 star game: Jeff Minter's Syncro" and its listing (January
   1985, pp. 38-39 and 42-44; the listing's data by Kevin Bergin), from scans of the magazine.
 - The museum is built with Godot Engine (godotengine.org), by Juan Linietsky, Ariel Manzur and the Godot contributors

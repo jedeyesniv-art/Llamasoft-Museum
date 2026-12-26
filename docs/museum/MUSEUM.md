@@ -1188,6 +1188,35 @@ floor plan only:
   New props (get_models.py): portable_cassette_player, digital_wrist_watch, binder_notebook, dartboard,
   food_apple_01, wicker_basket_01. Measured at 4K: 4.1 ms seated, 4.5 from the door. Tried and dropped: a jumper
   over the chair's back (the cloth balled up on it), a jumper on the bed (it hid the llamas), Poly Haven's suitcase.
+- THE SECOND PASS (owner 2026-12-26: "realism of a 1980s british teenage boy bedroom ... real Zzap 64 scans for the
+  mags in the bin ... realistic books and materials ... the ceilings could have an Artex textured plaster finish ...
+  in the corridor to the room, could we add some newspaper or press clippings?"; the owner's calls the same day: the
+  cuttings FRAMED and read close, real scans of any publisher, the Artex in swirls / fans, "issue 1 and 8 are the key
+  ones"). Seen in scripted pictures only (logs\bed2), FOR THE OWNER TO WALK:
+  - ARTEX: the combed fans, drawn - tools/museum/artex.py -> Museum\materials\artex (a surface set like the
+    others, 20 cm fans, it tiles); on the bedroom's ceiling, the landing's and the Tempest stairs' (room4.gd). Before:
+    plaster_white, a plain rough coat. The woodchip stays.
+  - THE BIN'S ZZAP! 64s: the real covers of issues 1 (May 1985: Mama Llama on it), 8 (December 1985: "BATALYX -
+    Minter's latest is a CLASSIC") and 18 (October 1986: "THE YAK IS BACK! IRIDIS ALPHA"), each leaning its own way,
+    1 and 8 in front. The magazine open on the floor is issue 8's Batalyx review (pp. 12-13).
+  - THE LANDING'S CUTTINGS (room3.gd _cutting; --x=nocuttings): black clip frames, none quite level - the Batalyx
+    review's three pages on the north wall, "Crowther on Minter" (issue 1, p. 61) on the south, the Iridis Alpha
+    review's two pages on the west wall of the leg to the bedroom. Each group is one article for the reader (A reads
+    it close). Issues 8 and 18 are ~960 px across in every copy at archive.org: read close, their small print is soft.
+    All of it: tools/museum/zzap_pages.py (fetches into quarantine\zzap; -> Museum\art\press).
+  - REAL BOOKS (room3.gd REAL_BOOKS, _real_book; tools/museum/book_covers.py -> Museum\art\books: the cover from
+    archive.org's scan, a spine made for each - the cover's edge colour, the title down it): under the monitor Atari
+    ST Internals, Atari ST Machine Language, Programming the 6502; in the desk's row the C64 Programmer's Reference
+    Guide, Mapping the Commodore 64, Atari ST Tricks & Tips among paperbacks; on the floor Usborne's Machine Code for
+    Beginners and Write Your Own Adventure Programs. Sources in res/credits.txt.
+  - THE COST: the same - from the door 4.4 ms GPU at 4K (was 4.5), 242 draw calls. The smoke walk passes.
+  - THE OWNER'S WALK (2026-12-26: "looking very good! Only issue I can spot is that the gymbag at the foot of the bed
+    appears to have some squares sticking out of it ... replace the lightbulb models with a realistic bulb"): the
+    holdall's two bands were boxes round a round bag - hoops now, on its straight part, the zip no longer than that;
+    THE BULBS: Look.bulb (look.gd, with Look.lathe) - a ceiling rose, the flex, a white bayonet holder and its
+    skirt, the brass cap, a pearl bulb 6 cm across - for the landing's two (they were glowing balls; --x=oldbulbs)
+    and the Tempest corridor's (room4.gd). Their lamps as they were. Seen in pictures (the bag, a landing bulb).
+  - Not done: the desk, wardrobe and bin are still veneered boxes; no newspaper cuttings (magazines only).
 - Tests: --x=sit, box, st0..9, stmenu, robe; bedat_X_Y_Z_YAW_PITCH (the eye, metres from the west and north walls,
   degrees, m = minus). Open: played with a pad; Colourspace's label; the owner's verdict on the light; the desk,
   wardrobe and bin are still boxes (now veneered).
@@ -1238,6 +1267,25 @@ floor plan only:
 ## 7. THE TEMPEST ZONE: THE VLMS, ALL THE TEMPESTS (room4.gd, station.gd, vlm_stack.gd)
 
 ### Now
+- THE STAIRS' SECOND PASS (owner 2026-12-26: "let's have the bannisters be more realistic and then change into neon
+  tubing by halfway ... look into the performance blip we have in that staircase"). Seen in pictures only; the blip
+  NOT SEEN ON THE DECK YET.
+  - THE BANNISTERS (room4.gd; --x=oldrails): the lower half the house's own - a round wooden handrail on brass
+    brackets, 7 cm off the paper, its foot turned back to the wall -, a brass collar at the half, then a tube of light
+    on small black stand-offs in the Zone's colours (the light show's: rail_mats, as the strips were). The stairs'
+    sloping ceiling and the corridor's are Artex (section 6). Three meshes for all the wood, brass and stand-offs.
+  - THE BLIP (the Deck, 26 Dec: 11 - 67 frames over 20 ms in the first 10 s there, worst 72 ms). museum.log: vlm.exe
+    started as the visitor came - without its tune -, again 70 ms on when the first track began (a new tune: the VLM
+    is started again on it), and on the Deck a THIRD time 5 s later. The first, let go before its link was ever
+    made, had no link to see go: it stood listening on the port, the second could not have it, the museum linked to
+    the first - and lost it when that was ended at 5 s ("still running 5 s after it was let go", "its link went").
+    Now: the VLM waits for the tune it will hear (room4.gd VLM_WAIT, 2 s at the most; --x=vlmtwice: before), and any
+    program let go before its link was made is ended at once (exhibit.gd sleep: "let go before its link was made").
+    Here a warp to the stairs starts it once either way (the tune is known by then): the Deck's log is the test -
+    one "exhibit: vlm" line on the way up, no "its link went".
+    ON THE DECK (the 17:43 walk; owner: "very happy with it"): ONE start (204.15 s), no link lost; the first 10 s
+    there 22 frames over 20 ms, worst 31 ms (were 30 - 67, worst 72). Those 22: drawing 11.9 ms, the Zone's films
+    3.2 - the Zone coming into view, as the second room's bend. Left there.
 - THE PANEL IN THE OTHER ROOMS (2026-12-19; owner: "give these controls to our other zones - the VLM2 corridor
   should get this exact same panel but default to a VLM2 look still. The Neon Void should get this panel style to
   edit Neon but remove VLM1 and 2 there, only Neon, and then the music options"):

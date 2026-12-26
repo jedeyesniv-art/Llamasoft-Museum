@@ -152,7 +152,7 @@ func setup(main_: Node, room2: Node, ud: String, port: int) -> void:
 	var beat: String = Paths.at("Museum/sky_beat.wav")
 	if FileAccess.file_exists(beat): sky.program_args.append("--music=" + beat)   # (without it: it hears the PC, and is dark in silence)
 	sky.asleep = true
-	if main.tries.has("coords"): print("room3 x0 %.2f x1 %.2f z0 %.2f z1 %.2f" % [x0, x1, z0, z1])   # (tests: for --x=view_...)
+	if main.tries.has("coords"): print("room3 x0 %.2f x1 %.2f z0 %.2f z1 %.2f; the landing w %.2f mz %.2f" % [x0, x1, z0, z1, w_x - 0.4, mz])   # (tests: for --x=view_...)
 	_build()
 	_build_desk()
 	_build_room_things()
@@ -293,6 +293,55 @@ func _texture(path: String, part := Rect2()) -> ImageTexture:   # (part: only th
 
 
 # A picture on a flat board: `width` wide, its own shape; lit by the room (a poster) or by itself (`glow`).
+# Cuttings in clip frames, side by side on a wall: `at` their middle on the wall's face, yaw the way they look, each
+# page `wide`. One article for the reader (A reads it close - reader.gd). Nothing where the pictures are not there.
+func _cutting(names: Array, at: Vector3, yaw: float, wide: float) -> void:
+	var texs: Array = []
+	for n in names:
+		var t := Look.picture("art/press/%s.jpg" % n)
+		if t == null: return
+		texs.append(t)
+	const GAP := 0.07
+	const RIM := 0.012               # the frame's black edge
+	var tall: float = wide * texs[0].get_height() / float(texs[0].get_width())
+	var span: float = names.size() * wide + (names.size() - 1) * GAP
+	var g := Node3D.new()
+	g.position = at
+	g.rotation.y = yaw
+	add_child(g)
+	var article := Node3D.new()      # (the reader's: its middle, its +z out of the pages)
+	article.position = Vector3(0, 0, 0.016)
+	g.add_child(article)
+	var black := Look.paint(Color(0.03, 0.03, 0.03), 0.4)
+	var mats: Array = []
+	for k in texs.size():
+		var x: float = -span / 2.0 + wide / 2.0 + k * (wide + GAP)
+		var lean: float = [0.012, -0.008, 0.01][k % 3]          # (hung by hand: none quite level)
+		var f := Node3D.new()
+		f.position = Vector3(x, 0, 0)
+		f.rotation.z = lean
+		g.add_child(f)
+		Look.box(f, Vector3(-wide / 2.0 - RIM, -tall / 2.0 - RIM, 0.0), Vector3(wide / 2.0 + RIM, tall / 2.0 + RIM, 0.014), black, LAYER)
+		var m := StandardMaterial3D.new()
+		m.albedo_texture = texs[k]
+		m.roughness = 0.2                # (behind glass)
+		m.metallic_specular = 0.6
+		m.emission_enabled = true        # (dark while it hangs; the reader lights it to read)
+		m.emission_texture = texs[k]
+		m.emission_energy_multiplier = 0.0
+		var q := MeshInstance3D.new()
+		var quad := QuadMesh.new()
+		quad.size = Vector2(wide, tall)
+		q.mesh = quad
+		q.material_override = m
+		q.position = Vector3(x, 0, 0.0)
+		q.rotation.z = lean
+		q.layers = LAYER
+		article.add_child(q)
+		mats.append(m)
+	main.reader.add(article, Vector2(span, tall), mats, 2.2)
+
+
 func _picture(tex: Texture2D, width: float, pos: Vector3, turn_y: float, glow := 0.0, parent: Node3D = null) -> Vector2:
 	var size := Vector2(width, width * 1.4)
 	var m := StandardMaterial3D.new()
@@ -325,7 +374,8 @@ func _build() -> void:
 	# doors with brass handles, a window with its curtains open on the night (2026-12-18: Trip-A-Tron in the sky).
 	var paper := Look.surface("wallpaper_a", Color(0.84, 0.78, 0.64), 1.2, true, 1.0, 1.6)
 	var carpet := Look.surface("carpet_16", Color(0.5, 0.36, 0.27), 0.9)
-	var ceil_mat := Look.surface("plaster_white", Color(0.92, 0.91, 0.88), 1.4, true, 1.0, 1.5)
+	# (ARTEX, owner 2026-12-26: the combed fans - tools/museum/artex.py; before: plaster_white, a plain rough coat)
+	var ceil_mat := Look.surface("artex", Color(0.9, 0.88, 0.82), 1.2, true, 1.0, 1.0)
 	var gloss := Look.paint(Color(0.86, 0.85, 0.8), 0.3)
 	var veneer := Look.surface("wood_26", Color(0.9, 0.8, 0.7), 1.0, false, 0.55)
 	var brass := Look.paint(Color(0.8, 0.62, 0.25), 0.3, 1.0)
@@ -346,7 +396,13 @@ func _build() -> void:
 	Look.trim(self, Vector3(w - 5.0, 0, mz + 0.8), Vector3(w, 0, mz + 0.8), Vector3(0, 0, -1), SK, 0.015, gloss, LAYER)
 	Look.trim(self, Vector3(w - 6.6, 0, mz - 0.8), Vector3(w - 6.6, 0, end), Vector3(1, 0, 0), SK, 0.015, gloss, LAYER)
 	Look.trim(self, Vector3(w - 5.0, 0, mz + 0.8), Vector3(w - 5.0, 0, end), Vector3(-1, 0, 0), SK, 0.015, gloss, LAYER)
-	# the landing's lights: two bare pendant bulbs under paper shades, dim and warm
+	# THE CUTTINGS (owner 2026-12-26: "in the corridor to the room, could we add some newspaper or press clippings?" -
+	# framed, read close): Zzap! 64's reviews in clip frames along the landing (tools/museum/zzap_pages.py; --x=nocuttings)
+	if not main.tries.has("nocuttings"):
+		_cutting(["zzap_batalyx_1", "zzap_batalyx_2", "zzap_batalyx_3"], Vector3(w - 2.0, 1.58, mz - 0.8), 0.0, 0.34)
+		_cutting(["zzap_crowther_on_minter"], Vector3(w - 3.9, 1.56, mz + 0.8), PI, 0.56)
+		_cutting(["zzap_iridis_alpha_1", "zzap_iridis_alpha_2"], Vector3(w - 6.6, 1.58, mz + 2.3), PI / 2.0, 0.34)
+	# the landing's lights: two bare bulbs on their flexes (Look.bulb: a real one - 2026-12-26), dim and warm
 	# (owner 2026-12-18: "the lightbulbs hang too low, let's raise the ceiling a little there and make the bulbs smaller")
 	for at in [Vector3(w - 2.6, LAND_H, mz), Vector3(w - 5.8, LAND_H, mz + 2.6)]:
 		_pendant(at, 0.3, Color(1.0, 0.74, 0.48), 0.6, 4.5, 0.065)
@@ -463,6 +519,10 @@ func _door_leaf(hinge: Node3D, veneer: Material, brass: Material) -> void:
 
 # A pendant from the ceiling at `at`: a flex, a paper ball shade, and (energy > 0) its bulb's light.
 func _pendant(at: Vector3, drop: float, colour: Color, energy: float, reach: float, radius := 0.11) -> void:
+	if energy > 0.0 and not main.tries.has("oldbulbs"):   # (lit: a bare bulb - the paper ball is the bedroom's own, unlit)
+		Look.bulb(self, at, drop, colour, 3.0, LAYER)
+		Look.omni(self, at + Vector3(0, -drop, 0), colour, energy, reach, LAYER)
+		return
 	_slab(at + Vector3(-0.004, -drop + radius * 0.9, -0.004), at + Vector3(0.004, 0, 0.004), Look.paint(Color(0.85, 0.85, 0.8), 0.5))
 	var ball := SphereMesh.new()
 	ball.radius = radius
@@ -517,45 +577,67 @@ func _curtain(at: Vector3, wide: float, tall: float, mat: Material) -> void:
 	add_child(mi)
 
 
-# The monitor's books (owner 2026-12-16: "1980s programming books"), bottom first: title on the spine, cover
-# colour, the spine's colour, size (across, thick, deep - m), a small turn so the pile isn't too neat.
-const BOOKS := [
-	["ATARI ST INTERNALS", Color(0.72, 0.1, 0.08), Color(0.95, 0.92, 0.85), Vector3(0.32, 0.042, 0.25), 0.03],
-	["68000 ASSEMBLY LANGUAGE PROGRAMMING", Color(0.08, 0.12, 0.3), Color(0.92, 0.85, 0.4), Vector3(0.29, 0.036, 0.23), -0.05],
-	["PROGRAMMING THE 6502", Color(0.88, 0.82, 0.62), Color(0.15, 0.12, 0.1), Vector3(0.3, 0.032, 0.225), 0.02],
-]
+# REAL BOOKS (owner 2026-12-26: "realistic books"; real scans, any publisher): covers from archive.org's scans, a
+# spine made for each (tools/museum/book_covers.py -> Museum\art\books). id -> [its boards' colour, how tall, how
+# wide (spine to fore-edge), how thick - m].
+const REAL_BOOKS := {
+	"st_internals": [Color(0.69, 0.63, 0.55), 0.228, 0.172, 0.042],
+	"st_machine_language": [Color(0.79, 0.77, 0.76), 0.228, 0.162, 0.036],
+	"st_tricks_tips": [Color(0.63, 0.61, 0.6), 0.228, 0.162, 0.03],
+	"programming_6502": [Color(0.35, 0.43, 0.7), 0.215, 0.137, 0.032],
+	"c64_prg": [Color(0.27, 0.2, 0.43), 0.215, 0.163, 0.03],
+	"mapping_c64": [Color(0.84, 0.9, 0.89), 0.228, 0.14, 0.022],
+	"usborne_machine_code": [Color(0.98, 0.98, 0.96), 0.24, 0.166, 0.005],
+	"usborne_adventure": [Color(0.98, 0.98, 0.96), 0.24, 0.17, 0.005],
+}
+
+
+# A real book in `parent`, its middle at the origin: its spine at -x, its front cover to +z, its head up (+y).
+func _real_book(id: String, parent: Node3D) -> Vector3:
+	var b: Array = REAL_BOOKS[id]
+	var tall: float = b[1]
+	var wide: float = b[2]
+	var thick: float = b[3]
+	var hx := wide / 2.0
+	var hy := tall / 2.0
+	var hz := thick / 2.0
+	_slab(Vector3(-hx, -hy, -hz), Vector3(hx, hy, hz), Look.paint(b[0], 0.6), parent)
+	if thick > 0.01:   # the pages: proud of the boards at the head, the foot and the fore-edge
+		_slab(Vector3(-hx + 0.003, -hy - 0.0004, -hz + 0.002), Vector3(hx + 0.0004, hy + 0.0004, hz - 0.002), _mat(Color(0.9, 0.87, 0.78), 0.95), parent)
+	for face in [["%s.jpg" % id, Vector2(wide, tall), Vector3(0, 0, hz + 0.0008), 0.0], ["%s_spine.jpg" % id, Vector2(thick, tall), Vector3(-hx - 0.0008, 0, 0), -PI / 2.0]]:
+		var tex := Look.picture("art/books/" + String(face[0]))
+		if tex == null: continue
+		var m := StandardMaterial3D.new()
+		m.albedo_texture = tex
+		m.roughness = 0.5
+		var q := MeshInstance3D.new()
+		var quad := QuadMesh.new()
+		quad.size = face[1]
+		q.mesh = quad
+		q.material_override = m
+		q.position = face[2]
+		q.rotation.y = face[3]
+		q.layers = LAYER
+		parent.add_child(q)
+	return Vector3(wide, tall, thick)
+
+
+# The monitor's books (owner 2026-12-16: "1980s programming books"), bottom first, and a small turn each so the pile
+# isn't too neat.
+const BOOKS := [["st_internals", 0.03], ["st_machine_language", -0.05], ["programming_6502", 0.02]]
 
 
 # The pile of books, their middle at `at` (on the desk), spines to the chair; its height.
 func _books(at: Vector3) -> float:
 	var y := at.y
 	for b in BOOKS:
-		var size: Vector3 = b[3]
-		# a book: two boards and a spine in its colour, the pages' block set in between them (a pale edge on the sides)
-		var book := Node3D.new()
-		book.position = Vector3(at.x, y + size.y / 2.0, at.z)
-		book.rotation.y = PI + b[4]   # (the spine to the chair: north)
+		var thick: float = REAL_BOOKS[b[0]][3]
+		var book := Node3D.new()   # (lying: its cover up, its spine north - to the chair)
+		book.position = Vector3(at.x, y + thick / 2.0, at.z)
+		book.rotation = Vector3(-PI / 2.0, -PI / 2.0 + b[1], 0)
 		add_child(book)
-		var cover := _mat(b[1], 0.75)
-		var hx := size.x / 2.0
-		var hy := size.y / 2.0
-		var hz := size.z / 2.0
-		_slab(Vector3(-hx, -hy, -hz), Vector3(hx, -hy + 0.003, hz), cover, book)
-		_slab(Vector3(-hx, hy - 0.003, -hz), Vector3(hx, hy, hz), cover, book)
-		_slab(Vector3(-hx, -hy, hz - 0.004), Vector3(hx, hy, hz), cover, book)
-		_slab(Vector3(-hx + 0.003, -hy + 0.003, -hz + 0.003), Vector3(hx - 0.003, hy - 0.003, hz - 0.004), _mat(Color(0.9, 0.87, 0.78), 0.95), book)
-		var title := Label3D.new()
-		title.text = b[0]
-		title.font_size = 36
-		title.pixel_size = 0.0003
-		title.modulate = b[2]
-		title.outline_size = 0
-		title.shaded = true
-		title.double_sided = false
-		title.layers = LAYER
-		title.position = Vector3(0, 0, size.z / 2.0 + 0.0015)
-		book.add_child(title)
-		y += size.y
+		_real_book(b[0], book)
+		y += thick
 	return y - at.y
 
 
@@ -820,21 +902,31 @@ func _build_room_things() -> void:
 	cm.position = bin + Vector3(0, 0.12, 0)
 	cm.layers = LAYER
 	add_child(cm)
+	# REAL ZZAP! 64s (owner 2026-12-26: "real Zzap 64 scans for the mags in the bin", "issue 1 and 8 are the key ones"):
+	# their covers from archive.org's scans (tools/museum/zzap_pages.py) - issue 1 in front, 8 beside it, 18 behind,
+	# each leaning its own way.
+	var issues := ["zzap_cover_018", "zzap_cover_008", "zzap_cover_001"]
+	var lean := [[-0.06, 0.08, 0.34, -0.08, 0.03], [0.075, 0.03, -0.36, -0.16, 0.06], [-0.035, -0.04, 0.09, -0.30, 0.0]]   # x, z, roll, back, up
+	var page_edge := _mat(Color(0.86, 0.84, 0.78), 0.95)
 	for k in 3:
 		var mag := Node3D.new()   # (its foot on the bin's floor, leaning back to the wall)
-		mag.position = bin + Vector3(0.0, 0.012, 0.045 - k * 0.04)
-		mag.rotation = Vector3(-0.16, PI, 0)
+		mag.position = bin + Vector3(lean[k][0], 0.012 + lean[k][4], lean[k][1])
+		mag.rotation = Vector3(lean[k][3], PI, lean[k][2])
 		add_child(mag)
-		_slab(Vector3(-0.1, 0, -0.003), Vector3(0.1, 0.297 - k * 0.012, 0.003), _mat([Color(0.85, 0.15, 0.1), Color(0.95, 0.8, 0.1), Color(0.15, 0.3, 0.8)][k], 0.5), mag)
-		var cover := Label3D.new()
-		cover.text = "ZZAP! 64"
-		cover.font_size = 48
-		cover.pixel_size = 0.0008
-		cover.modulate = [Color(1, 0.9, 0.2), Color(0.8, 0.1, 0.1), Color(1, 1, 1)][k]
-		cover.outline_size = 8
-		cover.position = Vector3(0, 0.262 - k * 0.012, 0.0045)
-		cover.layers = LAYER
-		mag.add_child(cover)
+		_slab(Vector3(-0.105, 0, -0.003), Vector3(0.105, 0.297, 0.003), page_edge, mag)
+		var cover := Look.picture("art/press/%s.jpg" % issues[k])
+		var cm2 := StandardMaterial3D.new()
+		cm2.roughness = 0.45              # (a glossy cover)
+		if cover != null: cm2.albedo_texture = cover
+		else: cm2.albedo_color = [Color(0.15, 0.3, 0.8), Color(0.95, 0.8, 0.1), Color(0.85, 0.15, 0.1)][k]
+		var face := MeshInstance3D.new()
+		var fq := QuadMesh.new()
+		fq.size = Vector2(0.21, 0.297)
+		face.mesh = fq
+		face.material_override = cm2
+		face.position = Vector3(0, 0.1485, 0.0036)
+		face.layers = LAYER
+		mag.add_child(face)
 	# Llamasoft art as posters (owner 2026-12-15: bigger): one on the west wall, two over the bed, one by the door,
 	# one over the desk, one by it
 	# (owner 2026-12-15: Llamatron's cover is its title over a photograph of a disk - over the desk it is cut to the
@@ -1062,16 +1154,31 @@ func _build_clutter() -> void:
 	_cyl(Vector3(0, 0, -0.088), 0.0037, 0.011, Look.paint(Color(0.8, 0.4, 0.4), 0.9), pencil).rotation.x = PI / 2.0
 	for n in pencil.get_children(): (n as Node3D).position.y = 0.0   # (the cylinders' own lift, taken back: they lie)
 	# a row of books at the back, on the sitter's right; the last leans
-	var spines := [Color(0.1, 0.25, 0.5), Color(0.75, 0.6, 0.15), Color(0.5, 0.1, 0.1), Color(0.15, 0.35, 0.2), Color(0.85, 0.82, 0.75), Color(0.2, 0.2, 0.25), Color(0.6, 0.3, 0.1)]
+	# (2026-12-26: real ones among them - REAL_BOOKS - and paperbacks between)
+	var row := ["c64_prg", Color(0.75, 0.6, 0.15), "mapping_c64", "st_tricks_tips", Color(0.5, 0.1, 0.1), Color(0.15, 0.35, 0.2), Color(0.85, 0.82, 0.75)]
 	var bx := desk.x - 0.785
-	for k in spines.size():
-		var thick := rng.randf_range(0.018, 0.036)
-		var tall := rng.randf_range(0.17, 0.225)
-		var book := _group(Vector3(bx, top, z1 - 0.115), 0.0)
-		if k == spines.size() - 1: book.rotation.z = 0.22
-		_slab(Vector3(0, 0, -0.065), Vector3(thick, tall, 0.065), Look.paint(spines[k], 0.7), book)
-		_slab(Vector3(0.002, tall - 0.0005, -0.062), Vector3(thick - 0.002, tall + 0.0005, 0.062), Look.paint(Color(0.9, 0.87, 0.78), 0.95), book)
-		bx += thick + 0.001
+	for k in row.size():
+		var last := k == row.size() - 1
+		if row[k] is String:
+			var size: Array = REAL_BOOKS[row[k]]
+			var book := _group(Vector3(bx + size[3] / 2.0, top + size[1] / 2.0, z1 - 0.115), -PI / 2.0)   # (its spine north)
+			_real_book(row[k], book)
+			bx += size[3] + 0.001
+		else:
+			var thick := rng.randf_range(0.014, 0.026)
+			var tall := rng.randf_range(0.172, 0.182)       # (paperbacks: all much of a height)
+			var book := _group(Vector3(bx, top, z1 - 0.115), 0.0)
+			if last: book.rotation.z = 0.22
+			_slab(Vector3(0, 0, -0.055), Vector3(thick, tall, 0.055), Look.paint(row[k], 0.7), book)
+			_slab(Vector3(0.002, tall - 0.0005, -0.052), Vector3(thick - 0.002, tall + 0.0005, 0.052), Look.paint(Color(0.9, 0.87, 0.78), 0.95), book)
+			bx += thick + 0.001
+	# two Usborne books on the floor, by the open magazine
+	for e in [["usborne_machine_code", Vector3(x0 + 1.55, 0.0035, z0 + 2.38), 0.5], ["usborne_adventure", Vector3(x0 + 1.47, 0.009, z0 + 2.3), -0.2]]:
+		var lying := Node3D.new()
+		lying.position = e[1]
+		lying.rotation = Vector3(-PI / 2.0, e[2], 0)
+		add_child(lying)
+		_real_book(e[0], lying)
 	# the cork board over them and the calendar by the poster (the south wall)
 	var cork := Image.create(400, 300, false, Image.FORMAT_RGBA8)
 	cork.fill(Color(0.6, 0.43, 0.26))
@@ -1158,8 +1265,24 @@ func _build_clutter() -> void:
 	body.position = Vector3(0, 0.127, 0)
 	body.layers = LAYER
 	bag.add_child(body)
-	for sx in [-0.2, 0.2]: _slab(Vector3(sx - 0.012, 0.0, -0.137), Vector3(sx + 0.012, 0.256, 0.137), Look.paint(Color(0.75, 0.74, 0.7), 0.9), bag)   # its two white bands
-	_slab(Vector3(-0.19, 0.253, -0.004), Vector3(0.19, 0.257, 0.004), Look.paint(Color(0.75, 0.75, 0.7), 0.4, 0.8), bag)   # its zip
+	# its two white bands: hoops round it (owner 2026-12-26: "some squares sticking out of it" - they were boxes,
+	# their corners out of the round bag), and its zip along the top, no longer than the bag is straight
+	for sx in [-0.115, 0.115]:
+		var band := MeshInstance3D.new()
+		var hoop := CylinderMesh.new()
+		hoop.top_radius = 0.1365
+		hoop.bottom_radius = 0.1365
+		hoop.height = 0.024
+		hoop.radial_segments = 20
+		hoop.rings = 1
+		band.mesh = hoop
+		band.material_override = Look.paint(Color(0.75, 0.74, 0.7), 0.9)
+		band.rotation.z = PI / 2.0
+		band.scale = body.scale
+		band.position = Vector3(sx, 0.127, 0)
+		band.layers = LAYER
+		bag.add_child(band)
+	_slab(Vector3(-0.1, 0.2535, -0.004), Vector3(0.1, 0.2565, 0.004), Look.paint(Color(0.75, 0.75, 0.7), 0.4, 0.8), bag)   # its zip
 	for sz in [-0.05, 0.05]:
 		var strap := PackedVector3Array()
 		for k in 9: strap.append(Vector3(-0.11 + 0.22 * k / 8.0, 0.235 + sin(PI * k / 8.0) * 0.07, sz + sz * 1.4 * sin(PI * k / 8.0)))
@@ -1178,11 +1301,12 @@ func _build_clutter() -> void:
 	for g in 14: pages.fill_rect(Rect2i(413 + g, 0, 1, 594), Color(0.92, 0.9, 0.84).darkened(0.4 * (1.0 - absf(g - 6.5) / 7.0)))   # (the fold)
 	var mag := _group(Vector3(x0 + 2.12, 0.0, z0 + 2.82), 0.35)
 	_slab(Vector3(-0.212, 0.0, -0.15), Vector3(0.212, 0.005, 0.15), Look.paint(Color(0.88, 0.86, 0.8), 0.9), mag)
-	_flat(_drawn(pages), Vector2(0.42, 0.297), Vector3(0, 0.0056, 0), 0.0, mag)
+	var spread := Look.picture("art/press/zzap_batalyx_spread.jpg")   # (Zzap! 64 no. 8, pp. 12-13: the Batalyx review - zzap_pages.py)
+	_flat(spread if spread != null else _drawn(pages), Vector2(0.42, 0.297), Vector3(0, 0.0056, 0), 0.0, mag)
 	# paper that missed the bin
 	var paper := Look.paint(Color(0.9, 0.89, 0.84), 1.0)
 	var bin_at := Vector3(desk.x + 1.12, 0, z1 - 0.34)
-	for off in [Vector3(-0.24, 0.028, -0.1), Vector3(0.08, 0.028, -0.27), Vector3(-0.1, 0.028, -0.34), Vector3(0.03, 0.2, 0.02)]:
+	for off in [Vector3(-0.24, 0.028, -0.1), Vector3(0.08, 0.028, -0.27), Vector3(-0.1, 0.028, -0.34), Vector3(-0.09, 0.16, 0.085)]:
 		var wad := MeshInstance3D.new()
 		var lump := SphereMesh.new()
 		lump.radius = 0.03

@@ -359,7 +359,10 @@ func sleep() -> void:
 	if crt != null: crt.active = false
 	_launched()
 	if pid > 0:   # (LET GO: it quits as its link goes - else it is ended, REAP_AFTER s on)
-		_let_go.append([pid, Time.get_ticks_msec() / 1000.0 + REAP_AFTER])
+		# (NEVER LINKED - 2026-12-26, the Deck's stairs to the Zone: a program let go before its link was made has no link
+		# to see go; it stood listening on the port, the one started after it could not have it, the museum linked to
+		# the old one - and lost it 5 s on, when that was ended. Ended at once.)
+		_let_go.append([pid, Time.get_ticks_msec() / 1000.0 + (REAP_AFTER if connected else 0.0), connected])
 		pid = 0
 	connected = false
 	commands.clear()
@@ -397,7 +400,8 @@ static func _reap() -> void:
 			continue
 		var t0 := Time.get_ticks_usec()
 		Starter.end(g[0])
-		print("exhibit: process %d still running %.0f s after it was let go - ended at %.2f s (%.0f ms)" % [g[0], REAP_AFTER, now, (Time.get_ticks_usec() - t0) / 1000.0])
+		if g[2]: print("exhibit: process %d still running %.0f s after it was let go - ended at %.2f s (%.0f ms)" % [g[0], REAP_AFTER, now, (Time.get_ticks_usec() - t0) / 1000.0])
+		else: print("exhibit: process %d let go before its link was made - ended at %.2f s" % [g[0], now])
 	_let_go = keep
 
 
