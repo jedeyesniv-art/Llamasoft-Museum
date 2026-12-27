@@ -1,0 +1,9 @@
+# The online high scores on Cloudflare (README.md). No secrets here: ADMIN_KEY is set with "wrangler secret put".
+name = "llamasoft-museum-scores"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "llamasoft-museum-scores"
+database_id = "TO-BE-FILLED-IN"   # (said by "wrangler d1 create")

@@ -17,6 +17,7 @@
 #include "minotaur/minotaur.h"
 #include "sansfont.h"
 #include "scores.h"
+#include "settings.h"
 
 namespace fs = std::filesystem;
 
@@ -231,8 +232,8 @@ int DeflexLevel(const std::string& board) {   // its 52 levels' boards, in the g
     if (first[k] == id) return k + 1;
   return id >= 803266 && id <= 803646 && (id - 803266) % 10 == 0 ? 14 + (id - 803266) / 10 : 0;
 }
-std::vector<Board> Ios(const std::string& app) {
-  std::map<std::string, std::vector<Entry>> by;
+std::vector<std::pair<std::string, Entry>> IosLines() {   // {app, its score; `note`: the board}
+  std::vector<std::pair<std::string, Entry>> out;
   std::ifstream f(g_udir / "minotaur" / "touchHLE_scores.txt", std::ios::binary);
   for (std::string l; std::getline(f, l);) {
     std::vector<std::string> v(1);
@@ -240,8 +241,14 @@ std::vector<Board> Ios(const std::string& app) {
       if (c == '\t') v.emplace_back();
       else if (c != '\r') v.back() += c;
     }
-    if (v.size() >= 4 && v[1] == app) by[v[2]].push_back({std::atoll(v[3].c_str()), v.size() > 4 ? v[4] : "", std::atoll(v[0].c_str()), ""});
+    if (v.size() >= 4) out.push_back({v[1], {std::atoll(v[3].c_str()), v.size() > 4 ? v[4] : "", std::atoll(v[0].c_str()), v[2]}});
   }
+  return out;
+}
+std::vector<Board> Ios(const std::string& app) {
+  std::map<std::string, std::vector<Entry>> by;
+  for (const auto& [a, e] : IosLines())
+    if (a == app) by[e.note].push_back({e.score, e.name, e.time, ""});
   std::vector<Board> out;
   for (const IosBoard& b : kIosBoards)
     if (const auto it = by.find(b.id); app == b.app && it != by.end()) out.push_back(Make(b.name, it->second, b.times)), by.erase(it);
@@ -255,35 +262,87 @@ std::vector<Board> Ios(const std::string& app) {
   return out;
 }
 
+// ---- the boards that can be online: every one of the 8-bit and the Minotaur games', by a name that stays the same ----
+// "gridrunner:c64:enhanced", "3d_labyrinth:vic20:original:maze 4", "mino_rescue:585754". server/scores/boards.js is made
+// from this list (server/scores/make_boards.py): a change here goes to the server too.
+enum class Of { Points, Hundredths, Clock };   // Clock: seconds, the least the best
+struct BoardId { std::string key, label; Of of = Of::Points; };
+const char* SystemKey(games8::System s) {
+  switch (s) {
+    case games8::System::C64: return "c64";
+    case games8::System::Vic20: return "vic20";
+    case games8::System::C16: return "c16";
+    case games8::System::Atari8: return "atari8";
+    case games8::System::Spectrum: return "zx";
+  }
+  return "";
+}
+bool NoScore(const std::string& game) { return game == "torus" || game == "torus_two" || game == "psychedelia_museum"; }
+std::string RunKey(const games8::Version& v, const scores::Run& r) {
+  const bool enhanced = ("," + r.notes + ",").find(",enhanced,") != std::string::npos;
+  return std::string(v.game) + ":" + SystemKey(v.system) + (enhanced ? ":enhanced" : ":original") + (r.board.empty() ? "" : ":" + r.board);
+}
+std::vector<BoardId> BoardsOf(const std::string& tile) {
+  std::vector<BoardId> out;
+  if (const minotaur::Game* g = minotaur::Find(tile.c_str())) {
+    const std::string app = g->app_id, pre = tile + ":";
+    for (const IosBoard& b : kIosBoards)
+      if (app == b.app) out.push_back({pre + b.id, b.name, b.times ? Of::Hundredths : Of::Points});
+    if (app == "uk.co.llamasoft.deflex")
+      for (int n = 1, id; n <= 52; ++n) {
+        for (id = 803016; DeflexLevel(std::to_string(id)) != n; id += 10) {}
+        out.push_back({pre + std::to_string(id), "Level " + std::to_string(n)});
+      }
+    return out;
+  }
+  for (const games8::Version& v : games8::All()) {
+    if (tile != games8::TileOf(v.game) || NoScore(v.game)) continue;
+    const std::string pre = std::string(v.game) + ":" + SystemKey(v.system) + ":";
+    if (std::any_of(out.begin(), out.end(), [&](const BoardId& b) { return b.key.rfind(pre, 0) == 0; })) continue;
+    std::string where = v.name;   // "Gridrunner (Commodore 64, emulated)" -> "Commodore 64"
+    const size_t a = where.find('('), b = where.find_first_of(",)", a == std::string::npos ? 0 : a);
+    if (a != std::string::npos && b != std::string::npos) where = where.substr(a + 1, b - a - 1);
+    if (tile != v.game) where = std::string(v.name).substr(0, std::string(v.name).find(" (")) + ", " + where;
+    const std::string game = v.game;
+    const Of of = game == "deflex_v" || game == "3d_labyrinth" ? Of::Clock : Of::Points;
+    for (const char* kind : {"Enhanced", "original"}) {
+      const std::string key = pre + (*kind == 'E' ? "enhanced" : "original"), label = where + ", " + kind;
+      if (game != "3d_labyrinth") out.push_back({key, label, of});
+      else for (int n = 1; n <= 18; ++n) out.push_back({key + ":maze " + std::to_string(n), label + ", maze " + std::to_string(n), of});
+    }
+  }
+  return out;
+}
+std::string GamesOf(const std::vector<BoardId>& boards) {   // "andes_attack,defenda", as the server is asked
+  std::string s;
+  for (const BoardId& b : boards) {
+    const std::string game = b.key.substr(0, b.key.find(':'));
+    if (("," + s + ",").find("," + game + ",") == std::string::npos) s += (s.empty() ? "" : ",") + game;
+  }
+  return s;
+}
+
 // ---- the score log: the 8-bit games, a board for each machine, Enhanced and as it was apart ----
 std::vector<Board> Log(const std::string& tile) {
-  std::vector<std::string> order;
   std::map<std::string, std::vector<Entry>> by;
-  std::map<std::string, bool> clock;   // a board of times
   const std::vector<scores::Run> runs = scores::Load(g_udir);
   for (const games8::Version& v : games8::All()) {
     if (tile != games8::TileOf(v.game)) continue;
     for (const scores::Run& r : runs) {
       if (r.version != v.id) continue;
-      std::string where = v.name;   // "Gridrunner (Commodore 64, emulated)" -> "Commodore 64"
-      const size_t a = where.find('('), b = where.find_first_of(",)", a == std::string::npos ? 0 : a);
-      if (a != std::string::npos && b != std::string::npos) where = where.substr(a + 1, b - a - 1);
-      if (tile != v.game) where = std::string(v.name).substr(0, std::string(v.name).find(" (")) + ", " + where;
       const std::string n = "," + r.notes + ",";
-      where += n.find(",enhanced,") != std::string::npos ? ", Enhanced" : ", original";
-      if (!r.board.empty()) where += ", " + r.board;
       std::string note = n.find(",state,") != std::string::npos ? "from a save state" : "";
       if (const size_t s = n.find(",speed="); s != std::string::npos) {
         const int percent = int(std::lround(std::atof(n.c_str() + s + 7) * 100));
         note += (note.empty() ? "" : ", ") + std::string("at ") + std::to_string(percent) + "% speed";
       }
-      if (!by.count(where)) order.push_back(where);
-      if (n.find(",time,") != std::string::npos) clock[where] = true;
-      by[where].push_back({r.score, r.player, r.time, note});
+      by[RunKey(v, r)].push_back({r.score, r.player, r.time, note});
     }
   }
   std::vector<Board> out;
-  for (const std::string& w : order) out.push_back(Make(w, by[w], false, clock.count(w) > 0));
+  for (const BoardId& b : BoardsOf(tile))
+    if (const auto it = by.find(b.key); it != by.end()) out.push_back(Make(b.label, it->second, false, b.of == Of::Clock)), by.erase(it);
+  for (const auto& [key, e] : by) out.push_back(Make(key, e));   // (none, unless a board is missing above)
   return out;
 }
 
@@ -328,13 +387,16 @@ const std::map<std::string, std::function<std::vector<Board>()>>& Readers() {
 
 // ---- the panel ----
 bool g_open = false;
-std::vector<std::pair<std::string, std::string>> g_tiles;   // those with scores, and the one asked for
+std::vector<std::pair<std::string, std::string>> g_all;     // the shelf's
+std::vector<std::pair<std::string, std::string>> g_tiles;   // those with scores, and the one asked for (everyone's: all that are online)
+bool g_everyone = false, g_page = false;
+online::State g_look = online::State::None;
 std::vector<Board> g_boards;
 int g_tile = 0, g_board = 0;
 float g_scroll = 0, g_most = 0;
 bool g_stick = false, g_drag = false;
 float g_dragged = 0;
-struct Button { float x, y, w, h; int act; };   // 1 / -1 a game on / back, 2 / -2 a board, 0 back to the launcher
+struct Button { float x, y, w, h; int act; };   // 1 / -1 a game on / back, 2 / -2 a board, 0 back to the launcher, 3 everyone / yours, 4 the page
 std::vector<Button> g_buttons;
 int g_w = 1, g_h = 1;
 
@@ -345,10 +407,31 @@ void Fill(float x, float y, float w, float h, Col c, float a = 1) {
   const SDL_FRect r{std::round(x), std::round(y), std::round(w), std::round(h)};
   SDL_RenderFillRect(g_ren, &r);
 }
+// Everyone's, as they are now; the board shown stays the one it was.
+void Everyone() {
+  online::Boards all;
+  const std::vector<BoardId> ids = BoardsOf(g_tiles[g_tile].first);
+  g_look = online::Look(GamesOf(ids), &all);
+  const std::string at = g_board < int(g_boards.size()) ? g_boards[g_board].name : "";
+  g_boards.clear();
+  g_board = 0;
+  for (const BoardId& b : ids) {
+    const auto it = all.find(b.key);
+    if (it == all.end()) continue;
+    Board to{b.label, {}};
+    for (const online::Row& r : it->second)
+      to.rows.push_back({b.of == Of::Clock ? Clock(r.score) : b.of == Of::Hundredths ? Hundredths(r.score) : Digits(r.score), r.name,
+                         Date(r.time), "", r.you});
+    if (to.name == at) g_board = int(g_boards.size());
+    g_boards.push_back(std::move(to));
+  }
+}
 void GoTile(int k) {
   if (g_tiles.empty()) return;
   g_tile = (k + int(g_tiles.size())) % int(g_tiles.size());
-  g_boards = For(g_tiles[g_tile].first);
+  g_boards.clear();
+  if (g_everyone) Everyone();
+  else g_boards = For(g_tiles[g_tile].first);
   g_board = 0;
   g_scroll = 0;
 }
@@ -357,8 +440,30 @@ void GoBoard(int d) {
   g_board = (g_board + d + int(g_boards.size())) % int(g_boards.size());
   g_scroll = 0;
 }
+void MakeTiles(const std::string& tile) {
+  g_tiles.clear();
+  int at = 0;
+  for (const auto& t : g_all)
+    if (t.first == tile || (g_everyone ? !BoardsOf(t.first).empty() : !For(t.first).empty())) {
+      if (t.first == tile) at = int(g_tiles.size());
+      g_tiles.push_back(t);
+    }
+  GoTile(at);
+}
 void Act(int act) {
   if (act == 0) Close();
+  else if (act == 4) g_page = true, Close();
+  else if (act == 3) {
+    if (!online::Ready()) return;
+    const std::string tile = g_tiles[g_tile].first, games = GamesOf(BoardsOf(tile));
+    if (g_everyone && g_look == online::State::NoAnswer) {   // (Y asks again; B leaves)
+      online::Again(games);
+      Everyone();
+      return;
+    }
+    g_everyone = !g_everyone;
+    MakeTiles(tile);
+  }
   else if (act == 1 || act == -1) GoTile(g_tile + act);
   else GoBoard(act / 2);
 }
@@ -371,7 +476,7 @@ void Init(SDL_Renderer* ren, const fs::path& base, const fs::path& udir, const f
 
 bool Kept(const std::string& tile) {
   if (Readers().count(tile) || minotaur::Find(tile.c_str())) return true;
-  if (tile == "torus" || tile == "psychedelia_museum") return false;   // (they have no score)
+  if (NoScore(tile)) return false;
   for (const games8::Version& v : games8::All())   // (every other 8-bit game: scores8.cpp's rules)
     if (tile == games8::TileOf(v.game)) return true;
   return false;
@@ -389,17 +494,43 @@ std::vector<Board> For(const std::string& tile) {
 bool IsOpen() { return g_open; }
 
 void Open(const std::vector<std::pair<std::string, std::string>>& tiles, const std::string& tile) {
-  g_tiles.clear();
-  int at = 0;
-  for (const auto& t : tiles)
-    if (t.first == tile || !For(t.first).empty()) {
-      if (t.first == tile) at = int(g_tiles.size());
-      g_tiles.push_back(t);
-    }
-  if (g_tiles.empty()) return;
-  g_open = true;
+  g_all = tiles;
+  if (!online::Ready()) g_everyone = false;
+  MakeTiles(tile);
+  g_open = !g_tiles.empty();
   g_drag = g_stick = false;
-  GoTile(at);
+}
+
+bool WantsPage() { return std::exchange(g_page, false); }
+
+std::vector<std::pair<std::string, bool>> OnlineBoards() {
+  std::vector<std::pair<std::string, bool>> out;
+  std::vector<std::string> tiles;
+  for (const IosBoard& b : kIosBoards)
+    if (const minotaur::Game* g = minotaur::OfApp(b.app); g && std::find(tiles.begin(), tiles.end(), g->id) == tiles.end()) tiles.push_back(g->id);
+  for (const games8::Version& v : games8::All())
+    if (const std::string t = games8::TileOf(v.game); std::find(tiles.begin(), tiles.end(), t) == tiles.end()) tiles.push_back(t);
+  for (const std::string& t : tiles)
+    for (const BoardId& b : BoardsOf(t)) out.push_back({b.key, b.of == Of::Clock});
+  return out;
+}
+
+std::vector<online::Best> Bests(const std::string& name) {
+  std::vector<online::Best> out;
+  for (const scores::Run& r : scores::Load(g_udir)) {
+    const games8::Version* v = games8::Find(r.version);
+    const std::string n = "," + r.notes + ",";
+    if (!v || r.score <= 0 || (!r.player.empty() && r.player != name)) continue;
+    if (n.find(",state,") != std::string::npos || n.find(",speed=") != std::string::npos) continue;
+    out.push_back({RunKey(*v, r), r.score, r.time, r.version, n.find(",time,") != std::string::npos});
+  }
+  const std::string before = settings::Str("mino_player", "");
+  for (const auto& [app, l] : IosLines()) {
+    const minotaur::Game* g = minotaur::OfApp(app.c_str());
+    if (g && l.score > 0 && (l.name.empty() || l.name == "Player" || l.name == name || l.name == before))
+      out.push_back({std::string(g->id) + ":" + l.note, l.score, l.time, g->id, false});   // (note: the board, here)
+  }
+  return out;
 }
 
 void Close() { g_open = g_drag = false; }
@@ -440,6 +571,8 @@ void HandleEvent(const SDL_Event& e, bool live) {
     if (k == SDL_SCANCODE_UNKNOWN || !e.key.repeat) Close();
   } else if (b == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER || k == SDL_SCANCODE_PAGEUP) Act(-1);
   else if (b == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER || k == SDL_SCANCODE_PAGEDOWN) Act(1);
+  else if (b == SDL_GAMEPAD_BUTTON_NORTH || (k == SDL_SCANCODE_Y && !e.key.repeat)) Act(3);
+  else if (b == SDL_GAMEPAD_BUTTON_WEST || (k == SDL_SCANCODE_X && !e.key.repeat)) Act(4);
   else if (b == SDL_GAMEPAD_BUTTON_DPAD_LEFT || k == SDL_SCANCODE_LEFT) Act(-2);
   else if (b == SDL_GAMEPAD_BUTTON_DPAD_RIGHT || k == SDL_SCANCODE_RIGHT) Act(2);
 }
@@ -448,6 +581,7 @@ void Draw(double dt, SDL_Gamepad* pad, bool keys) {
   if (!g_open) return;
   SDL_GetRenderOutputSize(g_ren, &g_w, &g_h);
   const float u = U();
+  if (g_everyone) Everyone();
   float v = 0;
   if (pad) {
     const float ly = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTY) / 32767.f, ry = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_RIGHTY) / 32767.f;
@@ -471,7 +605,12 @@ void Draw(double dt, SDL_Gamepad* pad, bool keys) {
   sans::Text(g_ren, sans::Fit(g_tiles[g_tile].second, 38 * u, x1 - x0, sans::SemiBold), x0, top + 34 * u, 38 * u, kInk, 1, -1, sans::SemiBold);
   g_buttons.clear();
   if (g_boards.empty()) {
-    const std::string why = Kept(g_tiles[g_tile].first)
+    const bool here = !BoardsOf(g_tiles[g_tile].first).empty();
+    const std::string why = g_everyone && !here ? "This game's scores are not online."
+                            : g_everyone && g_look == online::State::Asking ? "Looking..."
+                            : g_everyone && g_look == online::State::NoAnswer ? "No answer. Is this device online?"
+                            : g_everyone ? "Nobody has shared a score for this game yet."
+                            : Kept(g_tiles[g_tile].first)
                                 ? "No scores yet. Play a game and your score will be here."
                                 : "This game's scores are not kept here.";
     sans::Text(g_ren, why, x0, top + 110 * u, 25 * u, kDim);
@@ -486,7 +625,7 @@ void Draw(double dt, SDL_Gamepad* pad, bool keys) {
       g_buttons.push_back({x0 - 20 * u, top + 80 * u, (x1 - x0) / 2, 56 * u, -2});
       g_buttons.push_back({x0 + (x1 - x0) / 2, top + 80 * u, (x1 - x0) / 2 + 20 * u, 56 * u, 2});
     }
-    const float vt = top + 158 * u, view = bottom - 20 * u - vt, row = kRow * u, size = 25 * u;
+    const float vt = top + 158 * u, view = bottom - (g_everyone && settings::Str("online_scores", "0") != "1" ? 106 : 20) * u - vt, row = kRow * u, size = 25 * u;
     g_most = std::max(0.f, float(b.rows.size()) * row - view);
     g_scroll = std::clamp(g_scroll, 0.f, g_most);
     const SDL_Rect clip{int(px), int(vt), int(pw), int(view)};
@@ -496,13 +635,13 @@ void Draw(double dt, SDL_Gamepad* pad, bool keys) {
       if (y < vt - row || y > bottom) continue;
       const Row& r = b.rows[i];
       if (i % 2 == 0) Fill(px + in / 2, y, pw - in, row, {1, 1, 1}, 0.035f);
-      const Col c = i == 0 ? kHead : kInk;
+      const Col c = i == 0 || r.you ? kHead : kInk;
       sans::Text(g_ren, std::to_string(i + 1), x0 + 34 * u, ty, size, kDim, 1, 1);
       sans::Text(g_ren, r.score, x0 + 270 * u, ty, size, c, 1, 1, sans::SemiBold);
       const float nx = x0 + 320 * u, dw = r.when.empty() ? 0 : sans::Width(r.when, 21 * u) + 24 * u;
       sans::Text(g_ren, r.when, x1, ty + 3 * u, 21 * u, kDim, 1, 1);
       std::string name_at = sans::Fit(r.name, size, x1 - dw - nx);
-      sans::Text(g_ren, name_at, nx, ty, size, kInk);
+      sans::Text(g_ren, name_at, nx, ty, size, r.you ? kHead : kInk);
       if (!r.note.empty()) {
         const float ox = nx + (name_at.empty() ? 0 : sans::Width(name_at, size) + 24 * u);
         sans::Text(g_ren, sans::Fit(r.note, 21 * u, x1 - dw - ox), ox, ty + 3 * u, 21 * u, kDim);
@@ -514,6 +653,13 @@ void Draw(double dt, SDL_Gamepad* pad, bool keys) {
       Fill(px + pw - 22 * u, vt, 6 * u, view, {0.2f, 0.18f, 0.16f});
       Fill(px + pw - 22 * u, vt + (view - bh) * g_scroll / g_most, 6 * u, bh, kInk);
     }
+  }
+
+  if (g_everyone && settings::Str("online_scores", "0") != "1") {   // what sharing is, before it is chosen
+    Fill(px, bottom - 96 * u, pw, 96 * u, {0.17f, 0.15f, 0.135f});
+    sans::Rich(g_ren, "Your own scores are not here: sharing is off.  {X}  to turn it on.", x0, bottom - 82 * u, 22 * u, kInk, kDark, 1, -1, sans::Medium);
+    sans::Text(g_ren, "Only this is sent: the name you choose, and your best score on each board with its date and the game's version.",
+               x0, bottom - 46 * u, 20 * u, kDim);
   }
 
   const float h = kFoot * u, y = g_h - h, size = 20 * u, ty = y + (h - size) / 2 - 2 * u;
@@ -532,12 +678,14 @@ void Draw(double dt, SDL_Gamepad* pad, bool keys) {
     part("{RB}  Next game", 1);
     part("{LB}", -1);
   }
-  sans::Text(g_ren, "High scores", 40 * u, ty, size, kInk, 1, -1, sans::SemiBold);
+  part(online::Ready() ? "{X}  Name and sharing" : "{X}  Your name", 4);
+  if (online::Ready()) part(!g_everyone ? "{Y}  Everyone's" : g_look == online::State::NoAnswer ? "{Y}  Try again" : "{Y}  Yours", 3);
+  sans::Text(g_ren, g_everyone ? "Everyone's high scores" : online::Ready() ? "Your high scores" : "High scores", 40 * u, ty, size, kInk, 1, -1, sans::SemiBold);
 }
 
 std::string State() {
   if (!g_open) return "closed";
-  std::string s = g_tiles[g_tile].first + " board " + std::to_string(g_boards.empty() ? 0 : g_board + 1) + "/" + std::to_string(g_boards.size());
+  std::string s = (g_everyone ? "everyone's " : "") + g_tiles[g_tile].first + " board " + std::to_string(g_boards.empty() ? 0 : g_board + 1) + "/" + std::to_string(g_boards.size());
   if (!g_boards.empty()) s += " " + g_boards[g_board].name + ": rows " + std::to_string(g_boards[g_board].rows.size()) + " first " + g_boards[g_board].rows[0].score;
   return s;
 }

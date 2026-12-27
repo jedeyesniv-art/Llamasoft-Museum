@@ -26,6 +26,7 @@ struct Game {
 enum : unsigned { kStick = 1, kTilt = 2, kSpeed = 4, kRescue = 8 };
 
 const Game* Find(const char* id);
+const Game* OfApp(const char* app_id);
 // Minotaur\ (the game files): next to the launcher, or in a folder above it (the repo's own, from build\).
 std::filesystem::path Dir(const std::filesystem::path& base);
 // Why the game can't start ("" = ready), with a line of help.

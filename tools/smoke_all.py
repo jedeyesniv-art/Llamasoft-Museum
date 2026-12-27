@@ -81,7 +81,7 @@ CHANGED_FILES = [
     ('src/gridrunner/sgr/', {'sgr'}), ('cmake/gridrunner', {'sgr'}), ('src/gridrunner/', set()),
     ('src/games8.', {'retro8', 'llamasoft'}), ('src/unzip.', {'retro8', 'llamasoft', 'sgr'}),
     ('src/native/', {'retro8'}), ('src/retro8_main.cpp', {'retro8'}), ('src/lr_host.', {'retro8'}),
-    ('src/stick.', {'retro8'}), ('src/scores8.', {'retro8'}), ('src/scores.', {'retro8', 'llamasoft'}), ('src/libretro.h', {'retro8'}), ('third_party/chips/', {'retro8'}),
+    ('src/stick.', {'retro8'}), ('src/scores8.', {'retro8'}), ('src/scores.', {'retro8', 'llamasoft'}), ('src/scores_online.', {'llamasoft'}), ('server/scores/', {'llamasoft'}), ('tests/scores_online_test', {'llamasoft'}), ('src/libretro.h', {'retro8'}), ('third_party/chips/', {'retro8'}),
     ('src/launcher', {'llamasoft'}), ('src/catalogue.', {'llamasoft'}), ('src/gamefiles.', {'llamasoft'}),
     ('src/steam_shortcut.', {'llamasoft'}), ('src/vr_runtime.', {'llamasoft'}), ('src/wine_prefix.', {'llamasoft', 'wine_prefix_test'}),
     ('tests/wine_prefix_test', {'wine_prefix_test'}), ('src/update/', {'llamasoft', 'update_test'}),
@@ -355,6 +355,8 @@ def make_checks(versions):
     for k in '123':
         c.append(Check('scores8/' + k, None, [sys.executable, '-I', os.path.join(ROOT, 'tools', 'score_check.py'),
                                               '--part=' + k + '/3', '--jobs=5'], [], expect=('\n0 of ',)))
+    c.append(Check('scores_online', None, [sys.executable, '-I', os.path.join(ROOT, 'tools', 'scores_online_check.py')], [],
+                   expect=('\n0 wrong',)))
     # the credits page (Back > Credits; res/credits.txt), its top and its end
     for part, at in (('top', '0'), ('end', '99999')):
         pic = o('shots', f'launcher_credits-{part}@90.bmp')

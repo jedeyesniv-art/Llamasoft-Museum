@@ -2658,5 +2658,13 @@ everything comes from")
   (SETS). Their emulated twins are unproven by a run: batalyx, blitzkrieg, deflex_v, 3d_labyrinth, mama_llama, rox_64,
   super_deflex, syncro, syncro_ii, traxx (same program, same addresses).
 - Not known: Hellgate's, the Sheep's, AMC's, Traxx's and Laser Zone's player two were only read, not played by two.
-- For online later: the native machines are deterministic - the same input twice gave the same 64K at frame 5900 (Gridrunner
+- ONLINE (src/scores_online.*, server/scores - its README.md: how it goes up and is looked after). Tab-separated text both
+  ways. A player = a random key in userdata\scores_online.txt (the server keeps its SHA-256, shows 12 letters of it to know
+  "you" by). Sent from the launcher only: at its start, after a game, when the scores page closes; the best run a board,
+  if better than the last sent; not a run from a save state, slowed down, player two's or under another name. Setting
+  online_scores (off), player_name (also --player-name for the iOS games; retro8 reads it out of
+  launcher_settings.txt). Boards have fixed names (BoardsOf in launcher_scores.cpp -> make_boards.py -> boards.js: a new
+  game = make it again and deploy). Not checked for cheating beyond the most a score can be.
+  Try it: node server/scores/local.mjs 8787; llamasoft --scores=http://127.0.0.1:8787. Smoke: scores_online.
+- If runs are ever to be checked: the native machines are deterministic - the same input twice gave the same 64K at frame 5900 (Gridrunner
   C64 and Atari, Laser Zone VIC-20, Matrix C16; one PC) - so a run can be checked by replaying its input.

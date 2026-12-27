@@ -13,4 +13,7 @@ inline constexpr const char* kInside = "Collection";
 // The releases page the launcher looks for a newer version on (src/update; tools/release_manifest.py):
 // "https://github.com/<account>/<repository>/releases". "": it never looks (until the project is published).
 inline constexpr const char* kReleases = "https://github.com/jedeyesniv-art/Llamasoft-Museum/releases";
+// The online high scores' server (src/scores_online.*; server/scores/README.md). "": there is none, and the launcher
+// shows nothing of it (until it is up).
+inline constexpr const char* kScores = "";
 }  // namespace collection

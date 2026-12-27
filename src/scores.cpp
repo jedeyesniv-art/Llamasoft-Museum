@@ -19,6 +19,17 @@ std::string Clean(std::string s) {   // (a field: no tabs or line ends)
 }
 }  // namespace
 
+std::string PlayerName(const fs::path& userdata) {   // (its file read here: retro8 has settings of its own)
+  std::ifstream f(userdata / "launcher_settings.txt", std::ios::binary);
+  for (std::string line; std::getline(f, line);) {
+    const size_t eq = line.find('=');
+    if (eq == std::string::npos || line.compare(0, 11, "player_name") != 0 || line.find_first_not_of(' ', 11) != eq) continue;
+    const size_t a = line.find_first_not_of(' ', eq + 1), b = line.find_last_not_of(" \r");
+    return a == std::string::npos || a > b ? "" : Clean(line.substr(a, b - a + 1));
+  }
+  return "";
+}
+
 std::string NewId() {
   static std::mt19937_64 rng{std::random_device{}()};
   char s[48];

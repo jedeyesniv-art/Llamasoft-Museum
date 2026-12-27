@@ -87,6 +87,12 @@ const Game* Find(const char* id) {
   return nullptr;
 }
 
+const Game* OfApp(const char* app_id) {
+  for (const Game& g : kGames)
+    if (std::strcmp(g.app_id, app_id) == 0) return &g;
+  return nullptr;
+}
+
 fs::path Dir(const fs::path& base) {
   std::error_code ec;
   for (fs::path p = base; !p.empty(); p = p.parent_path()) {
@@ -144,8 +150,12 @@ std::wstring Args(const fs::path& base, const Game& g) {
   if (settings::Num(Key(g, "detail"), 1) == 0) opts += " --no-enhancements";
   opts += settings::Num("mino_fullscreen", 1) != 0 ? " --fullscreen" : " --windowed";
   if (settings::Num("mino_phone", 0) != 0) opts += " --touch-remote";
-  const std::string name = settings::Str("mino_player", "");
-  if (!name.empty()) opts += " --player-name=" + name;
+  std::string name = settings::Str("player_name", "");   // (the launcher's name for every score; before it: mino_player)
+  if (name.empty()) name = settings::Str("mino_player", "");
+#ifdef __ANDROID__   // (the options are split at spaces there)
+  std::replace(name.begin(), name.end(), ' ', '_');
+#endif
+  if (!name.empty()) opts += name.find(' ') == std::string::npos ? " --player-name=" + name : " \"--player-name=" + name + "\"";
 #ifndef __ANDROID__   // (there Back is the game's own: TouchHLEActivity.java)
   opts += " --launcher-menu";
 #endif

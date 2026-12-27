@@ -81,7 +81,7 @@ const Rule* g_rule = nullptr;
 const Turn* g_turn = nullptr;
 const Basic* g_basic = nullptr;
 bool g_zx = false;
-std::string g_version;
+std::string g_version, g_player;
 std::filesystem::path g_userdata;
 Track g_track[2];
 
@@ -184,6 +184,7 @@ void Over(Track& t) {
   Write(t);
   t = {};
   t.run.version = g_version;
+  t.run.player = g_player;
   if (&t == &g_track[1]) t.run.player = "Player 2";
 }
 // A note once in a run stays: slowed down for a while is slowed down.
@@ -207,6 +208,7 @@ void Start(const games8::Version& v, const std::filesystem::path& userdata) {
   g_zx = v.system == games8::System::Spectrum;
   g_userdata = userdata;
   g_version = v.id;
+  g_player = scores::PlayerName(userdata);
   for (Track& t : g_track) t = {}, Over(t);
 }
 

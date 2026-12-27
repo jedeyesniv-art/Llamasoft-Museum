@@ -15,10 +15,14 @@ class Get {
   bool Open(const std::string& url, uint64_t offset = 0, uint64_t length = 0);
   int Read(void* to, int most);        // bytes, 0 at the end, -1 failed
   int status() const { return status_; }   // the HTTP status (0: no answer)
+  struct Impl;   // (net_*.cpp's own)
  private:
-  struct Impl;
   std::unique_ptr<Impl> p_;
   int status_ = 0;
 };
+
+// Short texts (the online high scores: src/scores_online.cpp), whole, with short waits. The HTTP status; 0: no answer.
+int Fetch(const std::string& url, std::string* answer);
+int Post(const std::string& url, const std::string& body, std::string* answer);
 
 }  // namespace net

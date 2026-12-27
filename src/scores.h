@@ -22,6 +22,8 @@ struct Run {
   std::string player, notes;
 };
 
+// The name in the launcher's settings (player_name; "" = none yet): goes with each run.
+std::string PlayerName(const std::filesystem::path& userdata);
 std::string NewId();
 std::filesystem::path File(const std::filesystem::path& userdata);
 bool Add(const std::filesystem::path& userdata, const Run& r);   // one line at the file's end

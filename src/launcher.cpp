@@ -28,7 +28,7 @@
 // LAUNCHER_GAME_MENU_ACTION=resume / restart: that instead). --autostart=museum (museum-vr: in a headset): the museum (more of its arguments in
 // LAUNCHER_MUSEUM_ARGS, e.g. -- --quit-after=600).
 // --script=<frame>:<what>,... (with --shot; the shot waits 30 frames past the last): up / down / left / right / a /
-// x / lb / rb / v / d / h / back as key presses, wheel+ / wheel-, game<N> / shelf<N> / hint<N> / doc<N> a tap on that game,
+// x / y / lb / rb / v / d / h / back as key presses, wheel+ / wheel-, game<N> / shelf<N> / hint<N> / doc<N> a tap on that game,
 // shelf, hint (lview::HintAct) or document; update = the update's question, menu = the menu; saves<N> = the saves of
 // the Nth older collection found (src/save_import.h);
 // the shot's run then prints "state: sel N id ... shelf ... view ..." on stderr.
@@ -425,7 +425,8 @@ enum LauncherAction : int { kPickOwn = menu::kGameAction + 10, kSteamAgain = men
                             kMuseum = menu::kGameAction + 75, kMuseumVr = menu::kGameAction + 76,
                             kUpdate = menu::kGameAction + 77, kLookForUpdate = menu::kGameAction + 78,
                             kPickOldSaves = menu::kGameAction + 79, kOldSaves = menu::kGameAction + 80 /* + k: old_found[k] */,
-                            kHighScores = menu::kGameAction + 90 };
+                            kHighScores = menu::kGameAction + 90, kNameSaved = menu::kGameAction + 91,
+                            kForgetScores = menu::kGameAction + 92 };
 
 // The folders a helper goes into: the game's program folder - Tempest 4000's two (Steam's install has Win10 and
 // Win7-8, each with Tempest4000.exe; a copy from elsewhere is laid out the same way when its program's folder is one
@@ -1396,8 +1397,9 @@ bool SDLCALL MessageHook(void*, MSG* msg) {
 }  // namespace
 
 int main(int argc, char** argv) {
-  std::string shot, autostart, disc_test, disc_shots, list_tiles, list_scores, script, userdata_arg, import_test;
+  std::string shot, autostart, disc_test, disc_shots, list_tiles, list_scores, list_boards, script, userdata_arg, import_test;
   std::string releases = collection::kReleases;   // (--releases=ADDRESS: the tests' own)
+  std::string scores_at = collection::kScores;    // (--scores=ADDRESS: server/scores/local.mjs)
   bool undone = false;   // (an update that did not start: src/update)
   bool sort_test = false;
   int credits_test = -1;
@@ -1429,6 +1431,8 @@ int main(int argc, char** argv) {
     else if (a.rfind("--set=", 0) == 0) sets.push_back(a.substr(6));   // key=value, in memory only (tests)
     else if (a.rfind("--list-tiles=", 0) == 0) list_tiles = a.substr(13);
     else if (a.rfind("--list-scores=", 0) == 0) list_scores = a.substr(14);   // (tests: every board to a file, then quit)
+    else if (a.rfind("--scores=", 0) == 0) scores_at = a.substr(9);
+    else if (a.rfind("--list-boards=", 0) == 0) list_boards = a.substr(14);   // (server/scores/make_boards.py)
     else if (a == "--sort-game-files") sort_test = true;
     else if (a.rfind("--import-saves=", 0) == 0) import_test = a.substr(15);   // FROM,TO,OUT (tests: save_import)
     else if (a.rfind("--credits", 0) == 0) credits_test = a.size() > 10 ? std::atoi(a.c_str() + 10) : 0;   // (tests:
@@ -1495,6 +1499,11 @@ int main(int argc, char** argv) {
     std::ofstream(fs::path(list_scores), std::ios::binary) << lscores::Dump(ids);
     return 0;
   }
+  if (!list_boards.empty()) {
+    std::ofstream f(fs::path(list_boards), std::ios::binary);
+    for (const auto& [key, low] : lscores::OnlineBoards()) f << key << "\t" << (low ? 1 : 0) << "\n";
+    return 0;
+  }
   if (!list_tiles.empty()) {   // every tile, its versions / editions and status, then quit (tools/smoke_all.py's coverage)
     static const char* const kKind[] = {"versions", "program", "steam", "notyet", "link"};
     std::ofstream f(fs::path(list_tiles), std::ios::binary);
@@ -1523,6 +1532,15 @@ int main(int argc, char** argv) {
   lview::Init(ren, art);
   ldocs::Init(ren, base);
   lscores::Init(ren, base, udir, userdata_arg.empty() ? base / "tempest" / "userdata" : udir / "tempest");
+#ifndef __ANDROID__   // (not there yet: it needs its own way to the web)
+  online::Init(scores_at, udir);
+#endif
+  auto sharing = [] { return online::Ready() && settings::Str("online_scores", "0") == "1" && !settings::Str("player_name", "").empty(); };
+  auto share_scores = [&] {   // (at the start, after a game, and when the name or the sharing changes)
+    if (sharing()) online::Send(settings::Str("player_name", ""), lscores::Bests(settings::Str("player_name", "")));
+  };
+  bool shared = sharing(), scores_page = false;
+  share_scores();
   std::vector<Game> games;
   int sel = 0;
   std::vector<Shelf> shelves;
@@ -2409,6 +2427,23 @@ int main(int argc, char** argv) {
     menu::SetPage(std::string(collection::kNameUpper) + " - SETTINGS", std::move(p));
   };
   install_launcher_menu();
+  // ---- the high scores' page: the name that goes with them, and sharing them (X in the panel) ----
+  auto open_scores_page = [&] {
+    menu::SetAccent(236 / 255.f, 140 / 255.f, 74 / 255.f);
+    menu::SetPausedNote(false);
+    menu::Page p;
+    p.Button("Done", menu::kClose, true);
+    p.Button("High scores", kHighScores, true);
+    p.Header("YOUR SCORES");
+    p.Text("Your name", "player_name", "", 16, kNameSaved);
+    if (online::Ready()) {
+      p.Choice("Share my best scores online", "online_scores", {"0", "1"}, {"Off", "On"});
+      p.Button("Delete my online scores", kForgetScores);
+    }
+    menu::SetPage(std::string(collection::kNameUpper) + " - HIGH SCORES", std::move(p));
+    menu::Open(true);
+    scores_page = true;
+  };
   // ---- the filter and sort overlay (Start; owner 2026-12-14): shelf, series, decade, the order, the view ----
   bool filter_open = false;
   enum { kClearFilter = menu::kGameAction + 60 };
@@ -2799,6 +2834,7 @@ int main(int argc, char** argv) {
           continue;
         }
         back_from_game();
+        share_scores();
         if (!autostart.empty()) running = false;   // (tests: one game, then out)
       } else if (game_closing_until) {   // asked to close (the menu): keep the front; force it after 5 s
         draw_starting();
@@ -2890,7 +2926,7 @@ int main(int argc, char** argv) {
       static const std::pair<const char*, SDL_Scancode> keys[] = {
           {"up", SDL_SCANCODE_UP}, {"down", SDL_SCANCODE_DOWN}, {"left", SDL_SCANCODE_LEFT}, {"right", SDL_SCANCODE_RIGHT},
           {"a", SDL_SCANCODE_RETURN}, {"x", SDL_SCANCODE_X}, {"lb", SDL_SCANCODE_PAGEUP}, {"rb", SDL_SCANCODE_PAGEDOWN},
-          {"v", SDL_SCANCODE_V}, {"d", SDL_SCANCODE_D}, {"h", SDL_SCANCODE_H}, {"back", SDL_SCANCODE_BACKSPACE}};
+          {"v", SDL_SCANCODE_V}, {"d", SDL_SCANCODE_D}, {"h", SDL_SCANCODE_H}, {"y", SDL_SCANCODE_Y}, {"back", SDL_SCANCODE_BACKSPACE}};
       if (what == "update") {   // (the update's question, as its menu row opens it)
         up_ask = up_offered();
         continue;
@@ -3163,6 +3199,31 @@ int main(int argc, char** argv) {
       }
     }
 
+    if (lscores::WantsPage()) open_scores_page();
+    if (online::Ready()) {
+      if (settings::Str("online_scores", "0") == "1" && settings::Str("player_name", "").empty()) {
+        settings::Save("online_scores", "0");
+        menu::Toast("Choose a name first", SDL_GetTicksNS());
+      }
+      if (const bool on = sharing(); on != shared) {
+        shared = on;
+        if (on) menu::Toast("Your name and best scores go online when you leave this page", SDL_GetTicksNS());
+      }
+      if (scores_page && !menu::IsOpen()) scores_page = false, share_scores();   // (not before: time to think again)
+      switch (online::News()) {
+        case online::Said::Sent: Note("the online scores: sent\n"); break;
+        case online::Said::NameRefused:
+          settings::Save("online_scores", "0");
+          shared = false;
+          menu::Toast("That name can't be used online - choose another", SDL_GetTicksNS());
+          break;
+        case online::Said::Blocked: settings::Save("online_scores", "0"), shared = false; break;
+        case online::Said::Forgotten: menu::Toast("Your online scores are deleted", SDL_GetTicksNS()); break;
+        case online::Said::NotForgotten: menu::Toast("No answer: nothing was deleted. Try again later", SDL_GetTicksNS()); break;
+        case online::Said::Nothing: break;
+      }
+    }
+
     if (menu::IsOpen()) {
       const menu::Nav nav = pad_ours ? menu::ReadNav(FirstPad(), focused ? SDL_GetKeyboardState(nullptr) : nullptr)
                                      : menu::Nav{};
@@ -3173,6 +3234,12 @@ int main(int argc, char** argv) {
         case kHighScores:
           menu::Close();
           open_scores();
+          break;
+        case kNameSaved: break;   // (sent when the page closes)
+        case kForgetScores:   // (sharing off first: else they would go up again)
+          settings::Save("online_scores", "0");
+          shared = false;
+          online::Forget();
           break;
         case kCredits:
           open_credits();
@@ -3582,6 +3649,7 @@ int main(int argc, char** argv) {
     SDL_RenderPresent(ren);
     if (frames == 60) update::Started(top);   // (an update's first start: it runs)
   }
+  online::Close();
   if (!update_now) update::Started(top);
   ldocs::Shutdown();
   lview::Shutdown();
