@@ -1800,6 +1800,14 @@ aarch64 + DXVK 2.7.1, v1.6.5)
   lanes, cheat_levels=1 + 7 x right in level select): stops at 10.25, leftover dropped, -64 moves back at once.
 - Not tested: a real spinner (counts per turn vary by make; Sensitivity covers it), the Deck trackpad, mouse buttons.
 
+### Native T2K: controller and spinner sensitivity (2026-12-27; a player asked) - CHANGED IN THE MUSEUM'S COPY, port to C:\Tempest2k
+- CONTROLS "Controller sensitivity" (t2k_pad_speed, 0.25-2, 1 = as before): every stick mode's speed, the d-pad's and the
+  keys' (Input::Speed / digital_speed; the d-pad's build-up stays the game's, the distance is scaled: native_player.cpp,
+  player_placement.cpp for two players). At most 0.95 lanes a tick. "Spinner / mouse sensitivity" = t2k_mouse, renamed, now up to 10x,
+  both above "Fine-tune stick". "Bonus round steering" up to 200%. T2500 too (the same program); not the emulated T2K.
+- MEASURED (tools/tempest/t2kn_speed_check.py; T2KN_CLAW_LOG, T2KN_MOUSE, T2KN_PRESS dleft / dright): lanes in 90 refreshes at
+  0.5 / 1 / 2: lr 17 / 34 / 69, direct 17 / 34 / 68, d-pad 15 / 30 / 59, a spinner 4.7 / 9.4 / 18.8. Not tried: two players, a real spinner.
+
 ### T2K HUD corners: many lives pulled the warp pyramids left (2026-12-06; a player's report + screenshot) - FIXED
 - The wide-window HUD split (main.cpp, hud_corners) groups screen3's lit columns (gaps of 16+) and sends each group
   to the nearer top corner. 7-8 lives (setlives: x 48 + 32 per life, max 8, rows 30-46) reach x ~298, under the
