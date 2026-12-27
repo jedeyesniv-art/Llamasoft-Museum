@@ -8,10 +8,12 @@
 #             comes in round the glass and the head moves from CAB_HEAD to PLAY_HEAD (behind the ship) - then the museum is no
 #             longer drawn at all (the viewport's 3D off: no rooms, lights, films), only the game
 #   INSIDE    the game the whole view, the pad its own. L3 / E: PAUSE
-#   PAUSE     the game's own pause pressed (Y, as Moose Life's: vr_game.gd); free flight through its world - left stick
-#             along the look, right stick the look, LT / RT down / up - the game still drawing from that head. A: BACK.
-#             L3 / E: "POLYBIUS HAS YOU" - and the sides of the picture warp: a hidden bar, PRESSES presses fill it,
-#             decaying when they stop; full - WARP_OUT
+#   PAUSE     the game's own pause pressed (Start: vr_game.gd); free flight through its world - left stick
+#             along the look, right stick the look, LT / RT down / up - the game still drawing from that head. A / L3: BACK.
+#   THE WAY OUT (owner 2026-12-26: "a long held back, like 4 seconds with the wobble to exit"), inside or paused: Back
+#             held PULL_HOLD s (main.gd _leave_hold, whatever way out the visitor chose) - "POLYBIUS HAS YOU", the sides
+#             of the picture warping more the longer it is held; let go, nothing; held to the end - WARP_OUT.
+#             The keyboard (no Back to hold): E in the pause, PRESSES of them filling a hidden bar that falls when they stop.
 #   BACK      the head eased back behind the ship (a warp's pulse), the game unpaused: INSIDE
 #   WARP_OUT  sucked out violently - the picture torn in from its sides and shrunk back into the cabinet's screen, the
 #             view pulled back to where it stood; the game unpaused and played on at the cabinet (owner: "Back at the
@@ -28,7 +30,8 @@ const INTO_AFTER := 5.0             # s of play at the cabinet before the warp (
 const WARP_IN_TIME := 2.6
 const WARP_OUT_TIME := 2.2
 const BACK_TIME := 0.7
-const PRESSES := 7                  # L3 presses in the pause that fill the bar
+const PULL_HOLD := 4.0              # s of Back held: out
+const PRESSES := 7                  # the keyboard's E presses in the pause that fill the bar
 const DECAY_AFTER := 0.7            # s after a press before the bar starts to fall ...
 const DECAY := 0.22                 # ... this much a second
 const FLY_SPEED := 2.5              # the pause's flight, the game's metres a second (the stick right over)
@@ -224,16 +227,43 @@ func _fill_pose() -> Array:
 
 # ------------------------------------------------------------------------------------------------- the pad
 
-# L3 / E (arcade.step_back): true when it was ours (not leaving the cabinet).
+func _pause() -> void:
+	if vr.exhibit.taken <= 0: return
+	vr.pause_to_look()
+	fly = head
+	look = Vector2.ZERO
+	_go(PAUSE)
+
+
+func _play_on() -> void:
+	back_from = fly
+	bar = 0.0
+	_go(BACK)
+
+
+# The pad's L3 (arcade.pause): the pause, and out of it again.
+func l3() -> void:
+	if state == INSIDE: _pause()
+	elif state == PAUSE: _play_on()
+
+
+# Back held to its end (arcade.pull_out): sucked out.
+func pull_out() -> void:
+	if state != INSIDE and state != PAUSE and state != BACK: return
+	vr.resume()
+	_go(WARP_OUT)
+
+
+# Back being held (0 .. 1): the pull.
+func _pull() -> float:
+	return Ui.leave_k if state == INSIDE or state == PAUSE or state == BACK else 0.0
+
+
+# The keyboard's E (arcade.step_back): true when it was ours (not leaving the cabinet).
 func step_back() -> bool:
 	match state:
 		CAB: return false
-		INSIDE:
-			if vr.exhibit.taken > 0:
-				vr.pause_to_look()
-				fly = head
-				look = Vector2.ZERO
-				_go(PAUSE)
+		INSIDE: _pause()
 		PAUSE:
 			bar = minf(1.0, bar + 1.0 / PRESSES)
 			since_press = 0.0
@@ -246,8 +276,8 @@ func step_back() -> bool:
 func prompt() -> String:
 	match state:
 		CAB: return "Polybius" + ("" if vr.exhibit.taken > 0 else ": starting...") + "\n{LEAVE} Close"
-		INSIDE: return "Polybius\n{RSTICK} Look about\n{L3} Pause"
-		PAUSE: return "Polybius: paused\n{STICK} Fly\n{RSTICK} Look\n{LT}{RT} Down / up\n{A} Play on\n{LEAVE} Close"
+		INSIDE: return "Polybius\n{RSTICK} Look about\n{L3} Pause" + ("" if Ui.keyboard else "\n{HOLD_BACK} Get out")
+		PAUSE: return "Polybius: paused\n{STICK} Fly\n{RSTICK} Look\n{LT}{RT} Down / up\n{A} Play on\n{HOLD_BACK:E} Get out"
 	return ""
 
 
@@ -281,10 +311,7 @@ func update(delta: float, played: bool, pad: Array) -> void:
 		PAUSE:
 			_fly(delta, pad)
 			head = fly
-			if a_now:
-				back_from = fly
-				bar = 0.0
-				_go(BACK)
+			if a_now: _play_on()
 			since_press += delta
 			if since_press > DECAY_AFTER: bar = maxf(0.0, bar - DECAY * delta)
 			if bar >= 0.999:
@@ -348,11 +375,13 @@ func _overlay(_delta: float) -> void:
 			fade = smoothstep(0.22, 0.68, u)
 		INSIDE:
 			fade = 1.0
+			suck = _pull() * 0.85
 		PAUSE:
 			fade = 1.0
-			suck = clampf(bar * 0.85 + kick * 0.25, 0.0, 1.0)
+			suck = clampf(maxf(bar, _pull()) * 0.85 + kick * 0.25, 0.0, 1.0)
 		BACK:
 			fade = 1.0
+			suck = _pull() * 0.85
 			warp = sin(PI * clampf(st / BACK_TIME, 0.0, 1.0)) * 0.6
 		WARP_OUT:
 			var u := st / WARP_OUT_TIME
@@ -381,12 +410,13 @@ func _overlay(_delta: float) -> void:
 		mat.set_shader_parameter("suck", suck)
 		mat.set_shader_parameter("t", clock)
 		mat.set_shader_parameter("aspect", size.x / maxf(1.0, size.y))
-	# the words: on each press, flickering, fading; shaken by the bar
-	if state != PAUSE and state != WARP_OUT: words.modulate.a = 0.0
+	# the words: while Back is held and on each press, flickering, fading; shaken by the pull
+	if _pull() > 0.0: words.modulate.a = 1.0
+	elif state == CAB or state == WARP_IN: words.modulate.a = 0.0
 	else: words.modulate.a = move_toward(words.modulate.a, 0.0, _delta / 1.4)
 	words.add_theme_font_size_override("font_size", int(main.view_size().y * 0.085))
 	if words.modulate.a > 0.0:
-		var j := 4.0 + 18.0 * bar
+		var j := 4.0 + 18.0 * maxf(bar, _pull())
 		words.position = Vector2(randf_range(-j, j), randf_range(-j, j))
 		words.self_modulate.a = 0.7 + 0.3 * randf()
 

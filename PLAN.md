@@ -10,6 +10,12 @@ programs on their saves, each linked as an exhibit. Everything below is committe
 a possible visual overhaul - most rooms are still block-outs). The write-ups: docs/museum/MUSEUM.md, BY PLACE (its
 section numbers below): each place's Now, then its history.
 
+### THE PC WALK'S FIXES (2026-12-26, NOT committed; MUSEUM.md THE 22:34 WALK, section 16 LEAVING A GAME)
+FOR THE OWNER TO TRY (museum.bat; the play folder does not have them yet): TxK PC VR at its own speed at 120 Hz (was 2x);
+Minotaur Rescue VR smooth; Llamatron on the ST without the museum's frame rate sliding; held Back and L3 at the arcade's
+cabinets (they heard neither); Polybius - L3 pauses / plays on, Back held 4 s with the wobble gets out; the Panopticon's
+hold 0.4 s. OPEN: Tempest 4000 "no music" in the Zone - not reproduced (its sound measured through title and play).
+
 ### THE MUSEUM IN VR (2026-12-23, committed; MUSEUM.md section 16 THE MUSEUM IN VR)
 Owner: "implement it as best we can, and let users tell us of any issues" (no headset here). Every room, seat, handheld and
 VR game in a PC headset (OpenXR), with its controllers or a pad: the launcher's Back > "Walk the museum in VR

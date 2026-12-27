@@ -1332,6 +1332,11 @@ func can_leave() -> bool:
 	return pano == Pano.UP and cur <= 0
 
 
+# In the box - a face played or not - Back is held a shorter while (owner 2026-12-26; main.gd _leave_hold).
+func quick_leave() -> bool:
+	return pano == Pano.UP
+
+
 # L3, not playing: once asks, twice leaves.
 func left_click() -> void:
 	if pano != Pano.UP or cur > 0: return

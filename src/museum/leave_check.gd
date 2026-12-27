@@ -105,6 +105,33 @@ func _run() -> void:
 	r8.pad_back(false, true)
 	_say("... Back held closes it", not r8.running(), true)
 	r8.inside = was
+	# the arcade is not the holodeck: a cabinet played there (nothing started: put down again within the frame)
+	var arc = r8.arcade
+	for c in arc.cabs:
+		if c.id == "akka": arc.played = c
+	r8.pad_back(true, false)
+	_say("at a cabinet, L3 stays", arc.played != null, true)
+	r8.pad_back(false, true)
+	_say("at a cabinet, Back held leaves", arc.played == null, true)
+	# inside Polybius (no game started: its state set by hand): L3 its pause, Back held 4 s the way out
+	for c in arc.cabs:
+		if c.haunt == null: continue
+		arc.played = c
+		c.haunt.state = c.haunt.INSIDE
+		_say("inside Polybius, Back is held 4 s", is_equal_approx(main._leave_hold(), 4.0), true)
+		r8.pad_back(true, true)
+		_say("... L3 does not leave it", arc.played == c and c.haunt.state == c.haunt.INSIDE, true)
+		main.back_left = true
+		r8.pad_back(false, true)
+		main.back_left = false
+		_say("... Back held to its end pulls out", c.haunt.state == c.haunt.WARP_OUT, true)
+		c.haunt._reset()
+		arc.played = null
+	var pano_was = main.room2.pano
+	main.room2.pano = main.room2.Pano.UP
+	_say("in the Panopticon, Back is held 0.4 s", is_equal_approx(main._leave_hold(), 0.4), true)
+	main.room2.pano = pano_was
+	_say("elsewhere, 1 s", is_equal_approx(main._leave_hold(), 1.0), true)
 	main.room6.sitting = true
 	await _wait(0.6)
 	await _press(JOY_BUTTON_LEFT_STICK, 0.08)

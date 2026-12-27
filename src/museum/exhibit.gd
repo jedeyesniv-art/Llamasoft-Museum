@@ -71,6 +71,17 @@ var steady_ticks := 0
 #     66 fps, owner 2026-12-16) - steady 1: shown the tick after its own, a straggler waited for (STRAGGLER_WAIT_USEC);
 #   not played - steady 2, never waited for: even, a frame later (nobody's hands on it).
 const PLAY_WAIT_USEC := 6500
+# A HEAVY ONE AFTER ALL (owner 2026-12-26, Llamatron on the bedroom's ST, enhanced: the frame counter "read strangely" -
+# the museum at 100 - 110, scripts 5 - 8 ms, frames of 30 - 47 ms): its smooth picture takes most of a 120 Hz frame to
+# make, and the museum sat waiting for each. A same_frame game whose pictures are waited for more than WAIT_SHARE of a
+# frame on average (over 120 frames of play) is taken as a heavy one - steady 1 - until it is put down. --x=heavytest:
+# every one is.
+const WAIT_SHARE := 0.3
+static var heavy_test := false
+var _heavy := false
+var _wait_us := 0
+var _wait_n := 0
+var _hz := 60.0                      # (the museum's rate, as the last tick said it)
 const LOOK_BYTES := 48 * 4           # (src/exhibit.h kLookFloats)
 const STRAGGLER_WAIT_USEC := 2000
 var same_frame := false
@@ -502,6 +513,7 @@ func poll() -> void:
 # buttons: bit n = SDL's gamepad button n; axes: six, SDL's order (-32767..32767; the triggers 0..32767).
 func send_tick(buttons: int, axes: Array, playing: bool, hz: float) -> void:
 	if not connected: return
+	_hz = hz
 	seq += 1
 	tick.encode_u32(0, 0x4B434954)
 	tick.encode_u32(4, seq)
@@ -819,10 +831,24 @@ func _steady_show() -> void:
 
 # The pictures that have come, taken the way that suits (HOW A PICTURE IS TAKEN): `playing` - a visitor's hands on it.
 func take(playing: bool) -> bool:
-	if playing and same_frame and period <= 1 and play_wait:
+	if not playing: _heavy = false   # (put down: tried again the next time)
+	if playing and same_frame and period <= 1 and play_wait and not _heavy:
 		steady_ticks = 0
 		_base = 0
-		return receive(PLAY_WAIT_USEC)
+		var t0 := Time.get_ticks_usec()
+		var got := receive(PLAY_WAIT_USEC)
+		_wait_us += Time.get_ticks_usec() - t0
+		_wait_n += 1
+		if _wait_n >= 120:
+			var most := (0.0 if heavy_test else WAIT_SHARE) * 1000000.0 / maxf(30.0, _hz)
+			if float(_wait_us) / _wait_n > most:
+				_heavy = true
+				print("exhibit: %s - waited for %.1f ms a frame (a frame is %.1f): a heavy one, its pictures taken a frame later" % [game_id, _wait_us / 1000.0 / _wait_n, 1000.0 / maxf(30.0, _hz)])
+			_wait_us = 0
+			_wait_n = 0
+		return got
+	_wait_us = 0
+	_wait_n = 0
 	var base := 1 if playing else 2
 	if base != _base or steady_ticks < base:   # (played / put down: from the least again)
 		_base = base

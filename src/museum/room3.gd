@@ -143,6 +143,9 @@ func setup(main_: Node, room2: Node, ud: String, port: int) -> void:
 	st.program = LLAMATRON
 	st.two_pads = true   # (Llamatron's team, Revenge's goat; the others' players take turns)
 	st.asleep = true
+	# (exhibit.gd THE READER - owner 2026-12-26, Llamatron: the frame counter "read strangely" - its 1280 x 868 pictures,
+	# 100 a second, read in the museum's own frame: scripts 8 ms, the museum down from 120 to 100 - 110, frames of 30 - 47 ms)
+	st.read_thread = not main.tries.has("noreader")
 	sky = Exhibit.new("atari_st_sky", port + 1, ud.path_join("room3_sky"), "")
 	sky.program = "lightsynth/Trip-A-Tron/tripatron.exe"
 	sky.program_args = PackedStringArray(SKY_ARGS)

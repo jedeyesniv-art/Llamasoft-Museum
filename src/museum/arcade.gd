@@ -839,8 +839,12 @@ func haunted() -> bool:
 	return played != null and played.haunt != null and played.haunt.state != played.haunt.CAB
 
 
-func pulling() -> bool:   # (its pause: Back held on goes on pulling)
-	return haunted() and played.haunt.state == played.haunt.PAUSE
+func pause() -> void:   # (inside it, L3: its pause, and out of it again)
+	if haunted(): played.haunt.l3()
+
+
+func pull_out() -> void:   # (inside it, Back held its long while: out)
+	if haunted(): played.haunt.pull_out()
 
 
 func step_back() -> void:

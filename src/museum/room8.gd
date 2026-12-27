@@ -274,6 +274,11 @@ func setup(main_: Node, room7_: Node, ud: String, port: int) -> void:
 		round_vol[r[0]] = v
 	rescue = Exhibit.new("minotaur_rescue_vr", port + 1, ud.path_join("room8_rescue"))
 	rescue.asleep = true
+	# (owner 2026-12-26: "a little slow and framey" - its 8 MB pictures were read in the museum's own frame (scripts
+	# 3.7 - 4.6 ms, frames of 39 - 45 ms when one came in two halves), its helper waiting on that to send the next: 98 -
+	# 110 new pictures of 120. It runs on its own clock at the museum's rate, as the VR games do, so as theirs: the
+	# pictures read by a thread - exhibit.gd THE READER - and two kept, one shown a frame - HELD PICTURES, HOLD_MOST 2.)
+	rescue.read_thread = not main.tries.has("noreader")
 	rescue.start_fn = _start_rescue
 	rescue_mat = ShaderMaterial.new()
 	var rs := Shader.new()
@@ -882,12 +887,18 @@ func can_leave() -> bool:
 
 
 # The pad's (main.gd): L3 clicked, the way out taken (ui.gd leave_by). Back held ends the program; L3 only pauses then.
+# (A cabinet first: the arcade is not the holodeck - with `inside` asked before it, neither L3 nor Back held did
+# anything at Akka Arrh or in Polybius, 2026-12-26.) Inside Polybius L3 is its pause, Back held long the way out.
 func pad_back(click: bool, leave: bool) -> void:
+	if arcade.busy():
+		if arcade.haunted():
+			if main.back_left: arcade.pull_out()
+			elif click: arcade.pause()
+		elif leave: arcade.step_back()
+		return
 	if not inside: return
 	if focus:
 		if click or leave: _unfocus()
-	elif arcade.busy():
-		if leave or (click and arcade.haunted()): arcade.step_back()
 	elif main.Ui.leave_by != main.Ui.HOLD_BACK:
 		if click: _l3()
 	elif leave: put_down()
@@ -1283,7 +1294,12 @@ func update(delta: float, p: Vector3, pad: Array, zone: int, fade: float) -> voi
 			rescue.sleep()
 			put_down()
 		rescue.send_tick(pad[0] & ~(1 << 7), pad[1], true, main.museum_hz)
-		rescue.take(true)
+		if main.tries.has("rescuetake"): rescue.take(true)   # (tests: as it was)
+		else:
+			rescue.hold_pictures = true
+			rescue.hold_most = 2
+			rescue.receive(0)
+			if rescue.has_held(): rescue.show_held()
 		if rescue.taken > 0: rescue_mat.set_shader_parameter("eye", rescue.picture)
 	rescue_lit = move_toward(rescue_lit, 1.0 if rs_on and rescue.taken > 0 else 0.0, delta / 1.2)
 	rescue_mat.set_shader_parameter("lit", rescue_lit)

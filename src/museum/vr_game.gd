@@ -542,7 +542,11 @@ func update(delta: float, want: bool, pad: Array) -> void:
 	if exhibit.has_held():
 		exhibit.show_held()
 		if main.tries.has("vrjump"): _jump_check()
-	elif pics_at >= 0.0: beat_missed += 1
+	elif pics_at >= 0.0:
+		beat_missed += 1
+		if kind == "txk" and beat_every > 1:   # (its picture a frame late: the beat moves to it - shown next frame, not a whole beat on)
+			beat_at = beat_every - 1
+			return
 	beat_count += 1
 	if beat_count >= 240: _pace_step()
 	var b := head.basis.orthonormalized()
@@ -642,6 +646,7 @@ func _pace_step() -> void:
 	var was := beat_every
 	if main.tries.has("beat1") or _fixed_beat() > 0: pass   # (tests: held at every frame, its misses seen; a fixed rate)
 	elif main.museum_hz < 90.0: beat_every = 1   # (the Deck's 60: every second frame is 30 pictures - TxK at 57 a second showed 36, 2026-12-23. A miss there: that picture shown twice)
+	elif kind == "txk": beat_every = maxi(1, roundi(main.museum_hz / 60.0))   # (its frames are 60 a second - a step a frame, its helper's THE GAME'S SPEED: at 120 a picture every second frame, for good)
 	elif beat_every == 1 and beat_missed > beat_count / 50:
 		beat_every = 2
 		beat_spare = 0

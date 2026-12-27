@@ -3118,6 +3118,7 @@ DWORD WINAPI Gtc() { return on ? Ms() + base_gtc : real_gtc(); }
 // 60" - 30 pictures a second; its game moves a step a frame): where each frame's time goes, in the log every 5 s -
 // the game's own work (tick to TxkSubmit), its submit, the picture's send, the wait for the museum's next tick, and
 // the ticks it came too late for.
+constexpr double kMuseumGameHz = 60.0;   // the game's steps a second in the museum (its speed on the PS Vita)
 struct Pace {
   double game = 0, submit = 0, send = 0, wait = 0, submit_max = 0, game_max = 0, slept = 0, waited = 0;
   int frames = 0, skipped = 0, sleeps = 0, waits = 0;
@@ -3149,6 +3150,25 @@ void MuseumFrame(const VrEyeTexture* eyes) {
     Log("museum: the museum has gone - the game ends\n");
     MuseumEnd();
   }
+  // THE GAME'S SPEED (owner 2026-12-26, a 120 Hz screen: "ran fast ... very quick indeed"): started alone, with no
+  // headset host, the bridge calls every frame a game step (TxkIsSimulation and its adaptive gameplay pass answered
+  // yes 120 times a second at 120, 60 at 60 - with --txk-fixed-clock or without; the game's own clocks ran true), so
+  // the game played at twice its speed at 120 and right at the Deck's 60. Now a frame is due every 1 / 60 s of the
+  // museum's ticks: at 120 every second tick, at 144 two or three apart, at 60 or less every one (never faster).
+  static double due = 0;
+  const double per_tick = std::min(1.0, kMuseumGameHz / std::max(30.0, double(t.hz)));
+  due = std::min(due + per_tick * (1 + std::max(0, missed)), 1.0 + per_tick);
+  while (due < 1.0) {
+    if (vclock::real_qpc) vclock::Tick(double(t.hz));   // (each tick moves the game's clocks, a frame's or not)
+    int more = 0;
+    if (!exhibit::WaitTick(&t, &more)) {
+      Log("museum: the museum has gone - the game ends\n");
+      MuseumEnd();
+    }
+    missed += more;
+    due += per_tick * (1 + std::max(0, more));
+  }
+  due -= 1.0;
   QueryPerformanceCounter(&c);
   Pace& p = g_pace;
   const double game = g_submit_at.QuadPart ? p.Ms(p.last_tick, g_submit_at) : 0, submit = g_submit_at.QuadPart ? p.Ms(g_submit_at, a) : 0;

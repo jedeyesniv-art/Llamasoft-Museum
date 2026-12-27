@@ -437,6 +437,7 @@ func _ready() -> void:
 	Exhibit.readers = not tries.has("noreader")
 	Exhibit.slow_reader = tries.has("slowreader")
 	Exhibit.no_catch_up = tries.has("nocatchup")
+	Exhibit.heavy_test = tries.has("heavytest")
 	Screen.RawFilm.copies = tries.has("filmcopies")
 	if userdata == "":   # (once: the settings from where the museum kept them before, userdata\museum in the tree)
 		var was := Paths.repo().path_join("userdata/museum/museum_settings.cfg")
@@ -2266,6 +2267,7 @@ func _wall_pad(d: int) -> Array:
 		if (frame_count / 20) % 2 == 0: buttons |= 1 << JOY_BUTTON_A
 		axes[0] = 14000 if (frame_count / 90) % 2 == 0 else -14000
 	if tries.has("back") and frame_count >= 700 and frame_count < 760: buttons |= 1 << JOY_BUTTON_BACK   # (tests: the game's menu)
+	if tries.has("padfire") and frame_count >= 600 and frame_count < 3000 and (frame_count / 30) % 2 == 0: buttons |= 1 << JOY_BUTTON_A   # (tests: A again and again for 20 s, whatever is played - into play, then hands off)
 	if tries.has("vitapad") and frame_count >= 1000 and (frame_count / 30) % 2 == 0: buttons |= 1 << JOY_BUTTON_A   # (tests: A through this, the way the pad goes - the Vita's)
 	return [buttons, axes]
 
@@ -3628,16 +3630,19 @@ static func _with_row(text: String, row: String) -> String:
 #   HOLD BACK (the default): held LEAVE_HOLD s. The game hears Back only when it is let go sooner (its own menu, a tap);
 #   L3: one click, as it was;   L3 TWICE: two within LEAVE_TWICE s.
 # E on the keyboard always. The holodeck's and Polybius's L3 pause stays L3 (room8.gd pad_back). Tests: leave_check.gd.
+# HOW LONG, BY PLACE (owner 2026-12-26, _leave_hold): the Panopticon 0.4 s; inside Polybius 4 s, whatever the way chosen -
+# the picture wobbling as it fills (haunt.gd).
 const LEAVE_HOLD := 1.0
+const LEAVE_HOLD_QUICK := 0.4
 const LEAVE_TWICE := 0.45
 const BACK_TAP := 0.12               # a tap, as the game gets it
 var leaving := false                 # this frame: leave
-var leave_more := false              # Back still held after that: again, LEAVE_AGAIN s apart (Polybius's pull)
-const LEAVE_AGAIN := 0.2
+var back_left := false               # ... by Back held (not L3)
 var l3_click := false                # this frame: L3 went down
 var back_tapped := false             # this frame: Back was let go before LEAVE_HOLD
 var _back_t := -1.0                  # Back down for this long (-1: up)
 var _back_spent := false             # ... and it has had its answer
+var _back_hold := LEAVE_HOLD         # ... how long this press is to be held (_leave_hold, as it went down)
 var _back_pulse := 0.0
 var _l3_was := -9.0
 var sim_pad := {}                    # (leave_check.gd: the buttons down)
@@ -3651,9 +3656,19 @@ func _walk_leaves() -> bool:
 	return Ui.leave_by == Ui.HOLD_BACK and (room2.can_leave() or room3.can_leave() or room6.can_leave() or room8.can_leave())
 
 
+func _haunted() -> bool:   # (inside Polybius: Back held is the way out, whatever the way chosen)
+	return room8 != null and room8.arcade.haunted()
+
+
+func _leave_hold() -> float:
+	if _haunted(): return room8.arcade.Haunt.PULL_HOLD
+	if room2 != null and room2.quick_leave(): return LEAVE_HOLD_QUICK
+	return LEAVE_HOLD
+
+
 func _leave_step(d: int, delta: float) -> void:
 	leaving = false
-	leave_more = false
+	back_left = false
 	back_tapped = false
 	_back_pulse = maxf(0.0, _back_pulse - delta)
 	l3_click = _pressed("down", _joy(d, JOY_BUTTON_LEFT_STICK))
@@ -3665,16 +3680,15 @@ func _leave_step(d: int, delta: float) -> void:
 		_back_t = -1.0
 	elif _back_t < 0.0:
 		_back_t = 0.0
-		_back_spent = Ui.leave_by != Ui.HOLD_BACK or menu.is_open or guide.is_open or about.is_open or controls_card.is_open or not (_pad_ours() or _walk_leaves())
+		_back_hold = _leave_hold()
+		_back_spent = (Ui.leave_by != Ui.HOLD_BACK and not _haunted()) or menu.is_open or guide.is_open or about.is_open or controls_card.is_open or not (_pad_ours() or _walk_leaves())
 	else:
-		var was := _back_t
 		_back_t += step
-		if not _back_spent and _back_t >= LEAVE_HOLD:
+		if not _back_spent and _back_t >= _back_hold:
 			leaving = true
+			back_left = true
 			_back_spent = true
-		elif _back_spent and Ui.leave_by == Ui.HOLD_BACK and _back_t > LEAVE_HOLD:
-			leave_more = floorf((_back_t - LEAVE_HOLD) / LEAVE_AGAIN) > floorf((was - LEAVE_HOLD) / LEAVE_AGAIN)
-	Ui.leave_k = clampf(_back_t / LEAVE_HOLD, 0.0, 1.0) if not _back_spent and _back_t > 0.12 else 0.0
+	Ui.leave_k = clampf(_back_t / _back_hold, 0.0, 1.0) if not _back_spent and _back_t > 0.12 else 0.0
 	if not l3_click: return
 	if Ui.leave_by == Ui.L3: leaving = true
 	elif Ui.leave_by == Ui.L3_TWICE:
@@ -3684,7 +3698,7 @@ func _leave_step(d: int, delta: float) -> void:
 
 # Back as the game gets it: held back while it may yet be the way out.
 func _back_for_game(d: int) -> bool:
-	return _back_pulse > 0.0 if Ui.leave_by == Ui.HOLD_BACK else _joy(d, JOY_BUTTON_BACK)
+	return _back_pulse > 0.0 if Ui.leave_by == Ui.HOLD_BACK or _haunted() else _joy(d, JOY_BUTTON_BACK)
 
 
 func _walk(delta: float) -> void:
@@ -3770,7 +3784,7 @@ func _walk(delta: float) -> void:
 	if play == Play.NONE and room8.busy():   # (a game in the holodeck: looking about is its head; L3 / E pauses a VR game
 		# to walk round it - A plays on, L3 leaves - and leaves Rescue)
 		if use: room8.step_back()
-		elif l3_click or left_click or (leave_more and room8.arcade.pulling()): room8.pad_back(l3_click, left_click or leave_more)
+		elif l3_click or left_click: room8.pad_back(l3_click, left_click)
 		elif right_click: room8.arcade.next_view()   # (Akka Arrh, I, Robot: full screen)
 		elif _pressed("x", (d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_X)) or Input.is_key_pressed(KEY_F)) and room8.desk.synth_can(player_pos):
 			room8.desk.synth_begin()   # (a lightsynth on the great screen: its panel)

@@ -2723,6 +2723,8 @@ t2k_settings.txt); `cmd //c build.bat` from bash silently builds nothing (use Po
   the helper's museum mode, TXKPC_EXHIBIT=port (+ TXKPC_VIEW=w,h,fov_y) - the VR exe as an exhibit of the museum's
   holodeck: the bridge's TxkEyePoses / TxkTrackingState / TxkCreateHmd hooked (the museum's head and field of view),
   the left eye's picture over the museum's link (src/exhibit.cpp, now in this build with ws2_32), its pad, its volume.
+  THE GAME'S SPEED there (2026-12-26): with no headset host the bridge makes every frame a game step (measured: 120 a
+  second at 120 Hz, with --txk-fixed-clock or without) - MuseumFrame holds its frames to 60 a second of the museum's ticks.
   Without TXKPC_EXHIBIT nothing changes. docs/museum/MUSEUM.md "GOAT UP IN THE DRUM ..." has the rest.
 
 ### T4K gone mid-play on the Deck (2026-12-23; owner: "the game reset itself ... when I collected a powerup") - OPEN

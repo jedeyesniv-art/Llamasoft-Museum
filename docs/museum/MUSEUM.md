@@ -3064,8 +3064,17 @@ hold Back is the default; L3 and L3 twice are options (Options > Controls > Leav
 it once a frame for every game, seat and handheld; a room is told (put_down / left_click), it never reads L3.
 - Back held 1 s leaves (0.6 was too quick: owner) (its glyph fills); the game hears Back only when it is let go sooner, as a 0.12 s press.
 - In a seat a tap of Back is the museum's menu, a hold gets up. Walking, the menu comes at once.
-- The holodeck: L3 still pauses / walks about; Back held closes. Polybius: L3 or Back, its own joke kept.
+- The holodeck: L3 still pauses / walks about; Back held closes. Polybius: below.
 - An article closes with B (L3 and the hold too). The keyboard's E is as it was.
+- HOW LONG, BY PLACE (owner 2026-12-26; main.gd _leave_hold, fixed as Back goes down): the Panopticon 0.4 s (in the box,
+  a face played or not: room2.gd quick_leave); inside Polybius 4 s (haunt.gd PULL_HOLD); everywhere else 1 s.
+- POLYBIUS, THE NEW WAY OUT (owner 2026-12-26: "a long held back, like 4 seconds with the wobble to exit"): inside or
+  paused, Back held 4 s - whatever way out the visitor chose - "POLYBIUS HAS YOU", the picture's sides warping more the
+  longer it is held (haunt.gd _pull: Ui.leave_k), let go: nothing; to the end: sucked out, played on at the cabinet.
+  L3 is its pause and out of it again (A too). The seven presses are the keyboard's E alone now.
+- THE ARCADE'S CABINETS HEARD NEITHER (found 2026-12-26: the owner's Akka Arrh "held back did not work", Polybius "L3
+  didn't pause/freelook and back holds did nothing"): room8.gd pad_back began "if not inside: return" - `inside` is the
+  holodeck, not the arcade - since the hold-Back change. A cabinet is asked first now. leave_check.gd covers it.
 - Tests: --x=prompts,leavecheck (leave_check.gd: in the smoke run as museum/leave); leavecheck,leavehold / leavecard:
   pictures of the prompt and the card.
 
@@ -3896,6 +3905,32 @@ session, the floor, recentring, its rate, the controllers' bindings - Godot's de
     wait asks, the ones already here are taken too (--x=nocatchup: before): 1 tick. A hall game: the same as before.
     SEEN ON THE DECK the same day (owner: Space Giraffe and Revolution both run, "better framerate confirmed"; the
     logs' lines not read).
+  - THE 22:34 WALK (2026-12-26, the PC at 4K 120; the play folder's logs read). Owner: TxK PC VR "ran fast ... very
+    quick indeed"; Tempest 4000 "no music"; Llamatron's frame counter "read strangely"; Minotaur Rescue VR "a little
+    slow and framey"; Batalyx, Polybius, Akka Arrh hard to leave (section 16 LEAVING A GAME has those).
+    - TxK PC VR AT TWICE ITS SPEED: started alone (no headset host) Frogacuda's bridge calls every frame a game step -
+      measured in the helper: TxkIsSimulation / TxkStartAdaptiveGameplayPass answered yes 120 times a second at 120, 60
+      at 60, with --txk-fixed-clock or without; the game's own clocks ran true (1.000). So 2x at 120, right at the
+      Deck's 60. Now txkpc_helper.cpp MuseumFrame (THE GAME'S SPEED): a frame is due every 1 / 60 s of the museum's
+      ticks (120: every second tick; 144: two or three apart; 60 or less: every one). Its pace line: 60.0 frames a
+      second at 120 and at 60. vr_game.gd: TxK's beat is every round(hz / 60) frames, a late picture shown the next
+      frame. Run: --x=warp23,holo2,holofire[,maxfps60,cadence].
+    - MINOTAUR RESCUE VR: its 8 MB pictures were read in the museum's own frame (scripts 3.7 - 4.6 ms; a picture come
+      in two halves a 33 - 45 ms frame) and its helper, on its own clock at the museum's rate, waited on that to send:
+      98 - 118 new pictures of 120. Now as the VR games: the reader thread and two pictures held, one shown a frame
+      (room8.gd). At 1920 x 1080 here: scripts 2.2 ms, 120 of 120, no long frame (--x=warp23,holo0,holofire; the old
+      way: ,noreader,rescuetake - 4.2 - 4.6 ms, 115 - 118, a 33 ms frame).
+    - LLAMATRON, THE ST: enhanced it sends a picture every tick, each taking most of a 120 Hz frame to make, and the ST
+      is a same_frame game - the museum waited up to 6.5 ms in every frame (scripts 5 - 8 ms), ran at 100 - 110, told
+      the game 100 Hz, then 120 again (its log: "locked to vsync (display 100.000 Hz)" / "by the clock (120)"): the
+      counter's odd reading. Play itself was sound - 50.1 game frames a second, no VBL missed. Now exhibit.gd A HEAVY
+      ONE AFTER ALL: a same_frame game waited for more than 0.3 of a frame on average over 120 played frames is taken
+      a frame later (steady 1) until it is put down; the ST's pictures are read by the reader thread too. Checked
+      with --x=heavytest (every game heavy: the wall's game even, a tick after its own). NOT SEEN IN PLAY HERE: the
+      scripted pad did not get Llamatron into its enhanced play.
+    - TEMPEST 4000'S MUSIC: NOT REPRODUCED. A PC's museum runs the Win10 build (xWMA music), the launcher / Steam here
+      the Win7-8 one. Scripted (--x=warp19,t4k,t4kgo[,padfire]) its sound session measured 0.05 - 0.57 without a gap
+      through the title and 45 s of play, hands off for the last 30. Its saved preferences were unchanged. Open.
   To act as the Deck here: MUSEUM_TEST_SCREEN=1280x800, MUSEUM_TEST_WINE=1 (+ --x=deck,maxfps60; the TV: warp16,sg,sgplay
   / warp16,grr,grrplay; T4K: warp19,t4k,t4kgo,t4kleave, T4K_TEST_HANG / T4K_TEST_SLOW). --x=fakewine writes HKCU
   Software Wine and puts the d3dx files beside the games: take both away after.

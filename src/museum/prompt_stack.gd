@@ -49,7 +49,7 @@ func _input(e: InputEvent) -> void:
 
 # What is to be shown: the text, the notice its title for now.
 func _wanted() -> String:
-	if Ui.leave_k > 0.0 and not text.contains("{LEAVE}"): return text + ("\n" if text != "" else "") + "{LEAVE} Close"   # (Back held where the prompt has gone)
+	if Ui.leave_k > 0.0 and not text.contains("{LEAVE}") and not text.contains("{HOLD_BACK"): return text + ("\n" if text != "" else "") + "{LEAVE} Close"   # (Back held where the prompt has gone)
 	if notice == "" or Time.get_ticks_msec() / 1000.0 >= notice_until: return text
 	var keep := []
 	var rows := false
