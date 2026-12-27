@@ -40,8 +40,11 @@ GOLDEN = os.path.join(ROOT, 'tests', 'golden')
 
 # Tiles no check covers, and why (the coverage report lists them as skipped, not uncovered).
 # A real pad plugged in must not play the tests (it did: Defender 2 read the owner's pad): SDL's pad drivers off.
+# DirectInput has two names: SDL 2's (SDL_DIRECTINPUT_ENABLED) and SDL 3's (SDL_JOYSTICK_DIRECTINPUT) - with SDL 2's
+# alone a DualSense that was on still reached llamatron (2026-12-27: defender_2 and photon_storm CHANGED, "gamepad 1
+# connected: PS5 Controller" in their logs; SAME with the pad off).
 NO_PADS = {k: '0' for k in ('SDL_JOYSTICK_RAWINPUT', 'SDL_JOYSTICK_HIDAPI', 'SDL_XINPUT_ENABLED', 'SDL_JOYSTICK_WGI',
-                            'SDL_DIRECTINPUT_ENABLED', 'SDL_JOYSTICK_GAMEINPUT')}
+                            'SDL_DIRECTINPUT_ENABLED', 'SDL_JOYSTICK_DIRECTINPUT', 'SDL_JOYSTICK_GAMEINPUT')}
 
 # retro8 versions not run, and why
 SKIP_VERSION = {
