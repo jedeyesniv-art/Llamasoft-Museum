@@ -9,6 +9,8 @@
 #include <string>
 #include <vector>
 
+namespace lscores { struct Glance; }
+
 namespace lview {
 
 struct Entry {
@@ -28,7 +30,8 @@ struct Entry {
   int year = 0;                    // its year (the grid's chip; 0: none - MORE LLAMASOFT)
   std::string group;               // its heading in the list, by the sort: "1983", "A", "PLAYED TODAY" ...
   std::string machines;            // short, at the row's right: "VIC-20  C64"
-  std::vector<std::string> info;   // the panel's lines: releases, series, ...
+  std::vector<std::string> info;   // the panel's lines: a note, where it was first ...
+  std::vector<std::string> releases;   // "VIC-20 1982", run together in the panel
   bool favourite = false;          // on the user's list (Y): a star
   bool can_favourite = true;       // (not the links)
   // The list's info panel, under the facts (the Lightsynth fold, owner 2026-12-14: "the history and manuals can be in
@@ -44,6 +47,9 @@ void ScrollNotes(float lines);
 // The list's documents (launcher_docs.h: the selected game's, a row of small pages): the one picked, or -1 while the
 // games have the pad (LS / D goes to them and back).
 void SetDocPick(int i);
+
+// The selected game's best scores (launcher_scores.h Look), for the next Draw.
+void SetGlance(const lscores::Glance* g);
 
 // The shelves (LB / RB): their names, the one shown. Drawn as a bar under the title in every view.
 void SetShelves(const std::vector<std::string>& names, int current);
@@ -64,7 +70,7 @@ Layout GetLayout();
 // (render output pixels) - a game (its index), a shelf (its index), or one of the hint row's buttons.
 enum class HitKind { None, Game, Shelf, Hint, Doc };
 enum HintAct { kHintVersion = 1, kHintStart, kHintFavourite, kHintShelfPrev, kHintShelfNext, kHintView, kHintFilter,
-               kHintMenu, kHintB, kHintMuseum, kHintDocs };
+               kHintMenu, kHintB, kHintMuseum, kHintDocs, kHintScores };
 // The museum's door in the header (the Collection + the museum edition: the walk is there to start).
 void SetMuseumDoor(bool there);
 struct Hit { HitKind kind = HitKind::None; int index = -1; };

@@ -2666,5 +2666,11 @@ everything comes from")
   launcher_settings.txt). Boards have fixed names (BoardsOf in launcher_scores.cpp -> make_boards.py -> boards.js: a new
   game = make it again and deploy). Not checked for cheating beyond the most a score can be.
   Try it: node server/scores/local.mjs 8787; llamasoft --scores=http://127.0.0.1:8787. Smoke: scores_online.
+- THE GLANCE (owner 2026-12-27: score chasing; launcher_scores.cpp Look -> lview::SetGlance): the selected game's best
+  scores in the grid's and mosaic's bar, one at a time (4.5 s, faded; the chosen version's boards first), and the chosen
+  version's top three in the List's panel. Read after 0.3 s on a game; the online best only with sharing on, asked for
+  after 0.8 s (an answer is kept 2 minutes). Games with their own tables say "Score to beat" (their made-in names).
+  Holding the pad's Y opens the panel; a tap is the favourite, on letting go. The List's panel: a small cover, facts,
+  scores, one row of buttons (version, documents, scores), then the text; LS opens the documents' row over the text.
 - If runs are ever to be checked: the native machines are deterministic - the same input twice gave the same 64K at frame 5900 (Gridrunner
   C64 and Atari, Laser Zone VIC-20, Matrix C16; one PC) - so a run can be checked by replaying its input.

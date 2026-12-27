@@ -1282,17 +1282,9 @@ std::vector<lview::Entry> ViewEntries(const std::vector<Game>& games, const fs::
         if (e.machines.find(tag) == std::string::npos) e.machines += (e.machines.empty() ? "" : "  ") + tag;
       }
       if (*c->note) e.info.push_back(c->note);
-      e.info.push_back("");
       for (const catalogue::Release& r : c->releases)
-        e.info.push_back(std::string(catalogue::MachineName(r.machine)) + "   " + r.date.Pretty());
+        e.releases.push_back(std::string(catalogue::MachineName(r.machine)) + " " + r.date.Pretty());
       if (c->first.year) e.info.push_back(std::string("FIRST ON ") + c->first_on + "   " + c->first.Pretty());
-      bool first = true;
-      for (int b = 0; b < catalogue::kSeriesCount; ++b)
-        if (c->series & (1u << b)) {
-          if (first) e.info.push_back("");
-          e.info.push_back(std::string(first ? "SERIES   " : "         ") + catalogue::SeriesName(b));
-          first = false;
-        }
     }
     // The game's own text (docs/games: games_text.h) - in place of the older notes it covers: the catalogue's how
     // to play, the Tempest and Lightsynth history cards. A Lightsynth manual still follows it.
@@ -1803,6 +1795,7 @@ int main(int argc, char** argv) {
   auto docs_here = [&] {
     return lview::GetLayout() == lview::Layout::List && !games.empty() && !ldocs::For(games[sel].id).empty();
   };
+  uint64_t y_down = 0;   // when the pad's Y went down (0: it is up, or used)
   float stick_x = 0.f, stick_y = 0.f, trigger_l = 0.f, trigger_r = 0.f;
   // The list / grid: a direction held on the pad repeats (after 0.4 s, every 0.07 s)
   enum { kRepNone, kRepUp, kRepDown, kRepLeft, kRepRight };
@@ -2834,6 +2827,7 @@ int main(int argc, char** argv) {
           continue;
         }
         back_from_game();
+        lscores::Reread(false);
         share_scores();
         if (!autostart.empty()) running = false;   // (tests: one game, then out)
       } else if (game_closing_until) {   // asked to close (the menu): keep the front; force it after 5 s
@@ -2931,6 +2925,14 @@ int main(int argc, char** argv) {
         up_ask = up_offered();
         continue;
       }
+      if (what == "pady+" || what == "pady-") {   // the pad's Y, down / up
+        SDL_Event ev{};
+        ev.type = what == "pady+" ? SDL_EVENT_GAMEPAD_BUTTON_DOWN : SDL_EVENT_GAMEPAD_BUTTON_UP;
+        ev.gbutton.button = SDL_GAMEPAD_BUTTON_NORTH;
+        ev.gbutton.down = what == "pady+";
+        SDL_PushEvent(&ev);
+        continue;
+      }
       if (what == "menu") {
         menu::Open();
         continue;
@@ -3009,6 +3011,7 @@ int main(int argc, char** argv) {
         const int hit = lview::PromptHit(e.button.x * ow / std::max(1, ww), e.button.y * oh / std::max(1, wh));
         (hit == 0 ? ok : cancel) |= hit >= 0;
       }
+      if (e.type == SDL_EVENT_GAMEPAD_BUTTON_UP && e.gbutton.button == SDL_GAMEPAD_BUTTON_NORTH && std::exchange(y_down, 0)) toggle_favourite();
       int view_step = 0;   // LT -1, RT +1
       if (e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION && live &&
           (e.gaxis.axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER || e.gaxis.axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER)) {
@@ -3140,6 +3143,7 @@ int main(int argc, char** argv) {
                   break;
                 case lview::kHintDocs: doc_pick = 0; break;
                 case lview::kHintFavourite: toggle_favourite(); break;
+                case lview::kHintScores: open_scores(); break;
                 case lview::kHintShelfPrev: step_shelf(-1); break;
                 case lview::kHintShelfNext: step_shelf(1); break;
                 case lview::kHintView: set_view(lview::Layout((int(lay) + 1) % 3)); break;
@@ -3169,7 +3173,8 @@ int main(int argc, char** argv) {
           if (right || sx > 0) step_round(1), repeat_dir = kRepRight, repeat_at = first_repeat;
         }
         if (b == SDL_GAMEPAD_BUTTON_WEST || (sc == SDL_SCANCODE_X && !e.key.repeat)) cycle_version(1);
-        if (b == SDL_GAMEPAD_BUTTON_NORTH || (sc == SDL_SCANCODE_F && !e.key.repeat)) toggle_favourite();
+        if (b == SDL_GAMEPAD_BUTTON_NORTH) y_down = SDL_GetTicksNS();   // (let go: a favourite; held: the high scores)
+        if ((sc == SDL_SCANCODE_F && !e.key.repeat)) toggle_favourite();
         if (b == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER || (sc == SDL_SCANCODE_PAGEUP && !e.key.repeat)) step_shelf(-1);
         if (b == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER || (sc == SDL_SCANCODE_PAGEDOWN && !e.key.repeat)) step_shelf(1);
         if ((b == SDL_GAMEPAD_BUTTON_LEFT_STICK || (sc == SDL_SCANCODE_D && !e.key.repeat)) && pending < 0 && docs_here()) doc_pick = 0;
@@ -3211,7 +3216,7 @@ int main(int argc, char** argv) {
       }
       if (scores_page && !menu::IsOpen()) scores_page = false, share_scores();   // (not before: time to think again)
       switch (online::News()) {
-        case online::Said::Sent: Note("the online scores: sent\n"); break;
+        case online::Said::Sent: Note("the online scores: sent\n"), lscores::Reread(true); break;
         case online::Said::NameRefused:
           settings::Save("online_scores", "0");
           shared = false;
@@ -3413,6 +3418,13 @@ int main(int argc, char** argv) {
     }
     const double dt = last_frame ? (now_ns - last_frame) / 1e9 : 1.0 / 60;
     last_frame = now_ns;
+    if (y_down) {   // Y held: this game's high scores (owner 2026-12-27)
+      if (menu::IsOpen() || ldocs::IsOpen() || lscores::IsOpen() || credits_open || pending >= 0 || !pad_ours) y_down = 0;
+      else if (SDL_GetTicksNS() - y_down > 450000000ull) {
+        y_down = 0;
+        if (!games.empty() && games[sel].kind != Kind::Link) open_scores();
+      }
+    }
     if (SDL_Gamepad* pad = FirstPad(); pad && !menu::IsOpen() && !ldocs::IsOpen() && !lscores::IsOpen() && (SDL_GetWindowFlags(win) & SDL_WINDOW_INPUT_FOCUS)) {
       const float ry = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_RIGHTY) / 32767.f;   // the list's notes: the right stick
       if (std::fabs(ry) > 0.25f) lview::ScrollNotes(float(ry * std::fabs(ry) * dt * 40));
@@ -3528,6 +3540,12 @@ int main(int argc, char** argv) {
     }
     if (lview::GetLayout() != lview::Layout::List) doc_pick = -1;
     lview::SetDocPick(doc_pick);
+    if (!games.empty()) {
+      const Game& g = games[sel];
+      const bool eight = g.kind == Kind::Versions && !g.versions.empty();
+      lview::SetGlance(&lscores::Look(g.id, eight ? g.versions[LastChoice(g)]->id : "", !eight && !g.editions.empty() ? g.editions[LastChoice(g)].name : "",
+                                      sharing(), shot.empty() ? dt : 1.0 / 60));
+    }
     const bool up_note = message.empty() && !up_ask && now_ns < up_note_until;
     lview::Draw(ren, sel, shot.empty() ? dt : 1.0 / 60, up_note ? "Version " + updater.version() + " is out - update from the menu" : message);
     if (ldocs::IsOpen()) {

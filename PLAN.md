@@ -445,8 +445,8 @@ overhaul" has them in full):
   the panel on the pad, real runs, a two-player game. ONLINE (owner 2026-12-27: yes, Cloudflare, cheating no worry): built
   and tested on this PC - the player's name, server/scores, sharing and everyone's boards (8-bit + Minotaur). UP since 2026-12-27
   (llamasoft-museum-scores.jedeyesniv.workers.dev, the owner's Cloudflare account; tested with made-up players, since
-  deleted; its admin key: userdata\scores_admin.txt). The owner shares from the play folder: works. NEXT: a few friends, a
-  release. Later: the games with their own tables
+  deleted; its admin key: userdata\scores_admin.txt). The owner shares from the play folder: works. The scores show in all three
+  views (the glance: NOTES.md) - the owner is to look at it. NEXT: a release, 1.1.0 (no friends' test: owner 2026-12-27). Later: the games with their own tables
   (their made-in names left out), Android's way to the web, the museum's arcade.
 - Deck testing once the build is cleaner.
 - THE HOLODECK AS THE LIGHTSYNTHS' ROOM (owner 2026-12-27, AFTER THE RELEASE: "the perfect viewing environment for the

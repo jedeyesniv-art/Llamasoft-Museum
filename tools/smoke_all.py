@@ -330,11 +330,18 @@ def make_checks(versions):
     c.append(Check('t3k', 't3k', [os.path.join(t, 't3k.exe'), '--check', '--fine-check-limit=600', '--winsize=960x720',
                                   ud('t3k'), '--winshot=3700:' + pic], [('win3700', pic)],
                    expect=('Native selected level',), min_lit=0.08, exact=False, window=True))
-    # The launcher itself, in each view
+    # The launcher itself, in each view, on Gridrunner, with a score log made here (its best shown: lscores::Look)
+    folder = o('ud', 'launcher_scores')
+    os.makedirs(folder, exist_ok=True)
+    with open(os.path.join(folder, 'scores.tsv'), 'w', newline='\n') as f:
+        f.write('a\t1798300000\tgridrunner_c64_native\t\t2600\t\tenhanced\nb\t1798310000\tgridrunner_vic20_native\t\t940\t\tenhanced\n'
+                'c\t1798320000\tgridrunner_vic20_native\t\t4540\t\tenhanced\nb\t1798310000\tgridrunner_vic20_native\t\t9400\t\tenhanced,state\n'
+                'd\t1798330000\t3d_labyrinth_vic20_native\tmaze 4\t95\t\tenhanced,time\ne\t1798340000\t3d_labyrinth_vic20_native\tmaze 4\t50\t\tenhanced,time\n'
+                'f\t1798350000\tlaser_zone_c64_native\t\t700\tPlayer 2\tenhanced\ng\t1798350000\tlaser_zone_c64_native\t\t900\t\tenhanced\n')
     for view in ('grid', 'mosaic', 'list'):
         pic = o('shots', f'launcher_{view}@90.bmp')
-        c.append(Check('launcher/' + view, None, [os.path.join(B, 'llamasoft.exe'), '--set=view=' + view,
-                                                  '--set=fullscreen=0', '--shot=' + pic], [('90', pic)],
+        c.append(Check('launcher/' + view, None, [os.path.join(B, 'llamasoft.exe'), '--set=view=' + view, '--userdata=' + folder,
+                                                  '--set=shelf=all', '--select=8', '--set=fullscreen=0', '--shot=' + pic], [('90', pic)],
                        min_lit=0.05, exact=False, window=True))
     # a game's documents, from the list: Gridrunner's instruction sheet, its second page
     pic = o('shots', 'launcher_documents@90.bmp')
@@ -342,16 +349,15 @@ def make_checks(versions):
                                                 '--set=fullscreen=0', '--select=8', '--script=20:d,30:a,50:rb', '--shot=' + pic],
                    [('90', pic)], expect=('id gridrunner ', 'page 2/2 zoom 1.00 shown'), min_lit=0.2, exact=False, window=True))
     # the high scores (Back > High scores, H), on a score log made here: Gridrunner's, then its second board
-    folder, pic = o('ud', 'launcher_scores'), o('shots', 'launcher_scores@90.bmp')
-    os.makedirs(folder, exist_ok=True)
-    with open(os.path.join(folder, 'scores.tsv'), 'w', newline='\n') as f:
-        f.write('a\t1798300000\tgridrunner_c64_native\t\t2600\t\tenhanced\nb\t1798310000\tgridrunner_vic20_native\t\t940\t\tenhanced\n'
-                'c\t1798320000\tgridrunner_vic20_native\t\t4540\t\tenhanced\nb\t1798310000\tgridrunner_vic20_native\t\t9400\t\tenhanced,state\n'
-                'd\t1798330000\t3d_labyrinth_vic20_native\tmaze 4\t95\t\tenhanced,time\ne\t1798340000\t3d_labyrinth_vic20_native\tmaze 4\t50\t\tenhanced,time\n'
-                'f\t1798350000\tlaser_zone_c64_native\t\t700\tPlayer 2\tenhanced\ng\t1798350000\tlaser_zone_c64_native\t\t900\t\tenhanced\n')
+    pic = o('shots', 'launcher_scores@90.bmp')
     c.append(Check('launcher/scores', None, [os.path.join(B, 'llamasoft.exe'), '--userdata=' + folder, '--set=fullscreen=0',
                                              '--set=shelf=all', '--select=8', '--script=30:h,50:right', '--shot=' + pic], [('90', pic)],
                    expect=('gridrunner board 2/2 VIC-20, Enhanced: rows 2 first 9,400',), min_lit=0.01, exact=False, window=True))
+    # the pad's Y held: the high scores; let go at once: a favourite
+    pic = o('shots', 'launcher_hold_y@90.bmp')
+    c.append(Check('launcher/hold-y', None, [os.path.join(B, 'llamasoft.exe'), '--userdata=' + o('ud', 'launcher_hold_y'), '--set=fullscreen=0',
+                                             '--set=shelf=all', '--select=8', '--script=30:pady+,330:pady-', '--shot=' + pic], [('90', pic)],
+                   expect=('high scores: gridrunner',), min_lit=0.01, exact=False, window=True))
     for k in '123':
         c.append(Check('scores8/' + k, None, [sys.executable, '-I', os.path.join(ROOT, 'tools', 'score_check.py'),
                                               '--part=' + k + '/3', '--jobs=5'], [], expect=('\n0 of ',)))

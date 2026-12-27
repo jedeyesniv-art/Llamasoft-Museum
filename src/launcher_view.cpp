@@ -6,6 +6,7 @@
 // history up to 2026-12-19.
 #include "launcher_view.h"
 #include "launcher_docs.h"
+#include "launcher_scores.h"
 #include "settings.h"
 #include "collection.h"
 
@@ -29,6 +30,7 @@ using sans::Weight;
 // ---- the colours (tools/steam_art.py's field and ink) ----
 constexpr Col kField{170 / 255.f, 70 / 255.f, 20 / 255.f};    // the rust red
 constexpr Col kInk{250 / 255.f, 238 / 255.f, 214 / 255.f};    // the warm white
+constexpr Col kAccent{236 / 255.f, 140 / 255.f, 74 / 255.f};   // (launcher_scores.cpp's kHead)
 constexpr Col kDark{24 / 255.f, 20 / 255.f, 18 / 255.f};      // near-black, warm: the bottom bar, panels, tiles
 constexpr Col kDeep{120 / 255.f, 46 / 255.f, 12 / 255.f};     // the red a step darker: the header and the shelves
 constexpr Col kSoft{236 / 255.f, 214 / 255.f, 190 / 255.f};   // quieter ink on red
@@ -219,6 +221,7 @@ std::string g_filter_note;
 bool g_b_clears = false;
 std::string g_jump_hint = "YEAR";
 int g_doc_pick = -1;        // SetDocPick
+const lscores::Glance* g_glance = nullptr;   // SetGlance
 float g_notes_scroll = 0;   // the list's notes: lines scrolled (ScrollNotes)
 
 // Touch / mouse: what was drawn where (this frame), newest first when asked.
@@ -304,7 +307,7 @@ void HintRow(const Entry& e, float y, bool list) {
   parts.push_back({"{A}  " + Sentence(e.action), kHintStart});
   if (!e.variant_name.empty()) parts.push_back({"{X}  Version", kHintVersion});
   if (e.can_favourite) parts.push_back({e.favourite ? "{Y}  Unfavourite" : "{Y}  Favourite", kHintFavourite});
-  if (docs) parts.push_back({"{LS}  Documents", kHintDocs});
+  if (!list && g_glance && g_glance->kept) parts.push_back({"Hold  {Y}  High scores", kHintScores});   // (the list's panel says it)
   if (list) parts.push_back({"\xe2\x86\x90 \xe2\x86\x92  " + Sentence(g_jump_hint), 0});
   parts.push_back({"{LB} {RB}  Shelf", kHintShelfNext});
   parts.push_back({"{LT} {RT}  View", kHintView});
@@ -357,7 +360,25 @@ void Band(int sel, const std::string& message) {
   const float by = std::min(h - BandH(), h - need);
   Fill(0, by, w, h - by, kDark);
   const float base = h - BandH();
-  const float room = (w - 2 * Margin()) * 0.6f;
+  const bool scores = g_glance && g_glance->kept && e.status.empty() && e.help.empty();
+  const float sx = std::round(w * 0.43f), room = scores ? sx - Margin() - 40 * u : (w - 2 * Margin()) * 0.6f;
+  if (scores && !g_glance->slides.empty()) {   // one of its best scores, fading to the next
+    const lscores::Slide& s = g_glance->slides[g_glance->slide];
+    const float a = g_glance->slide_a, sw = w * 0.76f - sx;
+    Text(s.head, sx, base + 22 * u, 20 * u, kAccent, sans::SemiBold, -1, a);
+    const float hw = Tw(s.head, 20 * u, sans::SemiBold) + 14 * u;
+    if (!s.board.empty()) Text(sans::Fit(s.board, 20 * u, sw - hw), sx + hw, base + 22 * u, 20 * u, kDim, sans::Regular, -1, a);
+    float x = sx;
+    if (!s.score.empty()) {
+      Text(s.score, x, base + 54 * u, 40 * u, kInk, sans::SemiBold, -1, a);
+      x += Tw(s.score, 40 * u, sans::SemiBold) + 20 * u;
+    }
+    const std::string name = sans::Fit(s.name, 24 * u, sx + sw - x, sans::Medium);
+    Text(name, x, base + 66 * u, 24 * u, kInk, sans::Medium, -1, a);
+    if (!name.empty()) x += Tw(name, 24 * u, sans::Medium) + 18 * u;
+    if (x + Tw(s.note, 18 * u) < sx + sw) Text(s.note, x, base + 71 * u, 18 * u, kDim, sans::Regular, -1, a);
+    AddHit(HitKind::Hint, kHintScores, sx - 10 * u, base + 8 * u, sw, 100 * u);
+  }
   Text(sans::Fit(Nice(e.title), 44 * u, room, sans::SemiBold), Margin(), base + 16 * u, 44 * u, kInk, sans::SemiBold);
   if (e.favourite)
     Text("\xe2\x98\x85", Margin() + std::min(room, Tw(Nice(e.title), 44 * u, sans::SemiBold)) + 16 * u, base + 22 * u, 34 * u, kInk);
@@ -584,19 +605,10 @@ void ListBody(int sel, float dt, const std::string& message) {
   const std::vector<ldocs::Doc>& docs = ldocs::For(e.id);
   g_notes_box = {px, py, pw, ph};
   const float cx = px + pad, cy = py + pad;
-  float ch = std::min(ph * (docs.empty() ? 0.62f : 0.46f), (pw * 0.38f) * 4 / 3);
-  if (g_touch) {   // as tall as the words beside it: the text below has the rest
-    const float most = ch;
-    for (int k = 0; k < 3; ++k) {   // (a narrower cover: a wider line, maybe fewer of them)
-      const float room = pw - 2 * pad - ch * 0.75f - 40 * u;
-      float t = sans::Wrap(Nice(e.title), 44 * u, room, sans::SemiBold).size() * 52 * u + 38 * u;
-      for (const std::string& line : e.info) t += line.empty() ? 14 * u : 32 * u;
-      if (!e.variant_name.empty()) t += 86 * u;
-      if (!e.status.empty()) t += 42 * u;
-      ch = std::clamp(t, 160 * u, std::max(most, 160 * u));
-    }
-  }
-  const float cw = ch * 0.75f;
+  // the strip along the top (owner 2026-12-27: small, the text gets the room): the cover, the facts, the high scores
+  const bool scores = g_glance && g_glance->kept;
+  const float ch = 200 * u, cw = ch * 0.75f, ix = cx + cw + 30 * u, right = px + pw - pad;
+  const float sw = scores ? std::round((right - cx) * 0.36f) : 0, sx = right - sw, iw = (scores ? sx - 36 * u : right) - ix;
   const Art& art = g_art[sel];
   SDL_Texture* cover = CoverOf(art.shown);
   SDL_Texture* old = art.mix < 1.f ? CoverOf(art.from) : nullptr;
@@ -605,70 +617,112 @@ void ListBody(int sel, float dt, const std::string& message) {
   if (cover) Picture(cover, cx, cy, cw, ch, true, art.mix);
   if (!e.ready) Fill(cx, cy, cw, ch, kDark, 0.6f);
 
-  const float ix = cx + cw + 40 * u, iw = px + pw - pad - ix;
   float ty = cy - 6 * u;
-  for (const std::string& l : sans::Wrap(Nice(e.title), 44 * u, iw, sans::SemiBold)) {
-    Text(l, ix, ty, 44 * u, kInk, sans::SemiBold);
-    ty += 52 * u;
+  for (const std::string& l : sans::Wrap(Nice(e.title), 36 * u, iw, sans::SemiBold)) {
+    Text(l, ix, ty, 36 * u, kInk, sans::SemiBold);
+    ty += 43 * u;
   }
-  ty += 6 * u;
-  Text(sans::Fit(Nice(e.line2), 22 * u, iw), ix, ty, 22 * u, kDim);
-  if (e.favourite) Text("\xe2\x98\x85  Favourite", ix + iw, ty, 20 * u, kInk, sans::Medium, 1);
-  ty += 44 * u;
-  for (const std::string& line : e.info) {
-    if (line.empty()) { ty += 14 * u; continue; }
-    Text(sans::Fit(Nice(line), 20 * u, iw), ix, ty, 20 * u, kInk);
-    ty += 32 * u;
+  ty += 4 * u;
+  const float star = e.favourite ? 34 * u : 0;
+  if (e.favourite) Text("\xe2\x98\x85", ix, ty - 3 * u, 24 * u, kInk);
+  Text(sans::Fit(Nice(e.line2), 20 * u, iw - star), ix + star, ty, 20 * u, kDim);
+  ty += 36 * u;
+  std::string run;   // the machines and years, as many to a line as fit
+  auto line = [&](const std::string& l) { Text(sans::Fit(l, 18 * u, iw), ix, ty, 18 * u, kInk), ty += 26 * u; };
+  for (const std::string& rel : e.releases) {
+    const std::string one = Nice(rel), next = run.empty() ? one : run + "  \xc2\xb7  " + one;
+    if (!run.empty() && Tw(next, 18 * u) > iw) line(run), run = one;
+    else run = next;
   }
-  if (!e.variant_name.empty()) {   // the version A starts (X: the next)
-    ty += 12 * u;
-    const float vw = sans::RichWidth("{X}  " + Nice(e.variant_name), 24 * u, sans::Medium);
-    if (g_touch) Fill(ix - 14 * u, ty - 10 * u, vw + 28 * u, 46 * u, kButton);
-    AddHit(HitKind::Hint, kHintVersion, ix - 14 * u, ty - 14 * u, std::max(vw + 28 * u, iw * 0.6f), 84 * u);
-    sans::Rich(g_ren, "{X}  " + Nice(e.variant_name), ix, ty, 24 * u, kInk, kDark, 1, -1, sans::Medium);
-    ty += g_touch ? 44 * u : 36 * u;
-    std::string count = e.variant_count;
-    for (char& c : count) c = char(std::tolower(static_cast<unsigned char>(c)));
-    Text(count, ix, ty, 18 * u, kDim);
-    ty += 30 * u;
-  }
+  if (!run.empty()) line(run);
+  for (const std::string& l : e.info)
+    if (!l.empty()) line(l[0] == '{' ? l : Nice(l));
   if (!e.status.empty()) {
-    ty += 8 * u;
-    Text(Sentence(e.status), ix, ty, 22 * u, kWarn, sans::Medium);
-    ty += 34 * u;
+    ty += 4 * u;
+    for (const std::string& l : sans::Wrap(Sentence(e.status), 20 * u, iw, sans::Medium)) Text(l, ix, ty, 20 * u, kWarn, sans::Medium), ty += 28 * u;
+  }
+
+  if (scores) {   // the version's three best, and the best online (sharing on)
+    Fill(sx - 18 * u, cy, std::max(1.f, std::round(2 * u)), ch, {0.27f, 0.24f, 0.21f});
+    AddHit(HitKind::Hint, kHintScores, sx - 18 * u, cy, sw + 18 * u, ch);
+    if (!g_glance->cards.empty()) {
+      const lscores::Card& c = g_glance->cards[g_glance->card];
+      const float a = g_glance->card_a;
+      float y2 = cy - 2 * u;
+      Text(c.table ? "Scores to beat" : "High scores", sx, y2, 20 * u, kAccent, sans::SemiBold, -1, a);
+      y2 += 27 * u;
+      if (!c.board.empty()) Text(sans::Fit(c.board, 18 * u, sw), sx, y2, 18 * u, kDim, sans::Regular, -1, a), y2 += 29 * u;
+      else y2 += 6 * u;
+      auto row = [&](const lscores::Row& r, float size, Col ink) {
+        Text(r.score, sx, y2, size, ink, sans::SemiBold, -1, a);
+        const float x = sx + std::max(104 * u, Tw(r.score, size, sans::SemiBold) + 16 * u);
+        Text(sans::Fit(r.name, 20 * u, right - x), x, y2 + (size - 20 * u) * 0.8f, 20 * u, kSoft, sans::Regular, -1, a);
+        y2 += size + 9 * u;
+      };
+      if (c.rows.empty()) {
+        Text("No score yet:", sx, y2, 20 * u, kInk, sans::Regular, -1, a);
+        Text("set the first one", sx, y2 + 27 * u, 20 * u, kInk, sans::Regular, -1, a);
+        y2 += 58 * u;
+      }
+      for (size_t k = 0; k < c.rows.size(); ++k) row(c.rows[k], (k ? 20 : 26) * u, kInk);
+      if (c.online) {
+        y2 = std::max(y2 + 4 * u, cy + ch - 50 * u);
+        Text(c.top ? "Top of the online board" : "Best online", sx, y2, 18 * u, kAccent, sans::Medium, -1, a);
+        y2 += 26 * u;
+        if (!c.top) row(c.best, 20 * u, kInk);
+      }
+    }
+  }
+
+  // a row of buttons under it: the version A starts (X: the next), the documents (LS), all the scores
+  float notes_top = std::max(ty, cy + ch) + 20 * u;
+  const bool picking = !docs.empty() && g_doc_pick >= 0;
+  {
+    float x = cx;
+    bool any = false;
+    auto button = [&](const std::string& t, const std::string& after, int act) {
+      const float bw = sans::RichWidth(t, 21 * u, sans::Medium), aw = after.empty() ? 0 : Tw(after, 18 * u) + 12 * u;
+      if (g_touch) Fill(x - 12 * u, notes_top - 10 * u, bw + aw + 24 * u, 44 * u, kButton);
+      sans::Rich(g_ren, t, x, notes_top, 21 * u, kInk, kDark, 1, -1, sans::Medium);
+      if (aw > 0) Text(after, x + bw + 12 * u, notes_top + 2 * u, 18 * u, kDim);
+      AddHit(HitKind::Hint, act, x - 12 * u, notes_top - 12 * u, bw + aw + 24 * u, 48 * u);
+      x += bw + aw + 40 * u, any = true;
+    };
+    if (!e.variant_name.empty()) {
+      std::string count = e.variant_count;
+      for (char& c : count) c = char(std::tolower(static_cast<unsigned char>(c)));
+      button("{X}  " + Nice(e.variant_name), count, kHintVersion);
+    }
+    if (!docs.empty()) button("{LS}  " + (docs.size() == 1 ? std::string("1 document") : std::to_string(docs.size()) + " documents"), "", kHintDocs);
+    if (scores) button("Hold  {Y}  All scores", "", kHintScores);
+    if (any) notes_top += 46 * u;
+  }
+  if (picking) {   // LS: the documents' pages, the picked one's name over them
+    const int nd = int(docs.size()), at = std::clamp(g_doc_pick, 0, nd - 1);
+    const float room = pw - 2 * pad, gap = 14 * u, bw = std::min(114 * u, (room - gap * (nd - 1)) / nd), bh = bw * 1.32f;
+    const std::string kind = sans::Fit(docs[at].kind, 20 * u, room, sans::SemiBold);
+    Text(kind, cx, notes_top, 20 * u, kInk, sans::SemiBold);
+    const float kw = Tw(kind, 20 * u, sans::SemiBold) + 16 * u;
+    if (room - kw > 60 * u) Text(sans::Fit(docs[at].about, 20 * u, room - kw), cx + kw, notes_top, 20 * u, kDim);
+    const float dy = notes_top + 38 * u;
+    for (int i = 0; i < nd; ++i) {
+      const float x = cx + i * (bw + gap);
+      if (i == at) Fill(x - 5 * u, dy - 5 * u, bw + 10 * u, bh + 10 * u, kInk);
+      Fill(x, dy, bw, bh, {0.86f, 0.82f, 0.74f});
+      if (SDL_Texture* t = ldocs::Thumb(docs[i])) Picture(t, x, dy, bw, bh, true);
+      else   // words: lines on a page
+        for (int l = 0; l < 7; ++l) Fill(x + bw * 0.14f, dy + bh * (0.13f + l * 0.12f), bw * (l == 0 ? 0.5f : l == 6 ? 0.4f : 0.72f), std::max(1.f, (l == 0 ? 5 : 3) * u), kField, l == 0 ? 1.f : 0.55f);
+      AddHit(HitKind::Doc, i, x - gap / 2, dy, bw + gap, bh);
+    }
+    notes_top = dy + bh + 26 * u;
   }
   // the notes (the game's own text, history, a manual's text) under the facts and the cover: paragraphs wrapped;
   // "\x01" a heading, "\x06" a small heading, "\x03" a bullet, "\x02" a line kept as it is; "\x04" first: only while
   // a pad is connected, "\x05": only while none is (games_text.h). {A}-style tokens drawn as the pad's buttons. The
   // right stick scrolls them.
-  float notes_top = std::max(ty, cy + ch) + 28 * u;
-  if (!docs.empty()) {   // its documents: a row of small pages, what the picked one is over them
-    const bool picking = g_doc_pick >= 0;
-    const int nd = int(docs.size()), at = std::clamp(g_doc_pick, 0, nd - 1);
-    const float room = pw - 2 * pad, gap = 14 * u, bh = 92 * u, bw = std::min(70 * u, (room - gap * (nd - 1)) / nd);
-    if (picking) {
-      const std::string kind = sans::Fit(docs[at].kind, 20 * u, room, sans::SemiBold);
-      Text(kind, cx, notes_top, 20 * u, kInk, sans::SemiBold);
-      const float kw = Tw(kind, 20 * u, sans::SemiBold) + 16 * u;
-      if (room - kw > 60 * u) Text(sans::Fit(docs[at].about, 20 * u, room - kw), cx + kw, notes_top, 20 * u, kDim);
-    } else {
-      Text(nd == 1 ? "1 document" : std::to_string(nd) + " documents", cx, notes_top, 20 * u, kInk, sans::Bold);
-    }
-    const float dy = notes_top + 38 * u;
-    for (int i = 0; i < nd; ++i) {
-      const float x = cx + i * (bw + gap);
-      if (picking && i == at) Fill(x - 5 * u, dy - 5 * u, bw + 10 * u, bh + 10 * u, kInk);
-      Fill(x, dy, bw, bh, {0.86f, 0.82f, 0.74f});
-      if (SDL_Texture* t = ldocs::Thumb(docs[i])) Picture(t, x, dy, bw, bh, true);
-      else   // words: lines on a page
-        for (int l = 0; l < 7; ++l) Fill(x + bw * 0.14f, dy + (12 + l * 11) * u, bw * (l == 0 ? 0.5f : l == 6 ? 0.4f : 0.72f), std::max(1.f, (l == 0 ? 5 : 3) * u), kField, l == 0 ? 1.f : 0.55f);
-      AddHit(HitKind::Doc, i, x - gap / 2, dy, bw + gap, bh);
-    }
-    notes_top = dy + bh + 26 * u;
-  }
   const float notes_bottom = py + ph - pad - e.help.size() * 26 * u;
   if (!e.notes.empty() && notes_bottom - notes_top > 60 * u) {
-    const float ns = 20 * u, lh = 30 * u, nx = cx, nw = pw - 2 * pad - 20 * u, bi = 22 * u;
+    const float ns = 22 * u, lh = 32 * u, nx = cx, nw = pw - 2 * pad - 20 * u, bi = 22 * u;
     const double as = settings::Num("test_notes_pad", -1);   // (tests: --set=test_notes_pad=1 / 0)
     const bool have_pad = as >= 0 ? as > 0 : SDL_HasGamepad();
     // what is shown: the pad's lines or the keyboard's; a small heading with nothing left under it goes too
@@ -764,6 +818,7 @@ void ListBody(int sel, float dt, const std::string& message) {
 }  // namespace
 
 void SetDocPick(int i) { g_doc_pick = i; }
+void SetGlance(const lscores::Glance* g) { g_glance = g; }
 
 void SetTouch(bool on) { g_touch = on; }
 bool Touch() { return g_touch; }

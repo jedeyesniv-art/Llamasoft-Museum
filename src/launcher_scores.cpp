@@ -491,6 +491,115 @@ std::vector<Board> For(const std::string& tile) {
   return all;
 }
 
+// ---- the glance ----
+namespace {
+Glance g_glance;
+std::string g_glance_of, g_glance_online;   // the game and version it is of; what online said when it was made
+double g_rest = 0, g_slide_t = 0, g_card_t = 0, g_ask = 0;
+bool g_made = false;
+
+std::string Lower(std::string s) {
+  for (char& c : s) c = char(std::tolower(static_cast<unsigned char>(c)));
+  return s;
+}
+std::string Shown(const BoardId& b, int64_t n) { return b.of == Of::Clock ? Clock(n) : b.of == Of::Hundredths ? Hundredths(n) : Digits(n); }
+
+void MakeGlance(const std::string& tile, const std::string& version, const std::string& edition, const online::Boards& all) {
+  struct Item { std::string board; int order = 0; const Board* mine = nullptr; const std::vector<online::Row>* theirs = nullptr; BoardId id; };
+  g_glance.kept = Kept(tile);
+  g_glance.slides.clear(), g_glance.cards.clear();
+  if (!g_glance.kept) return;
+  const std::vector<Board> local = For(tile);
+  const bool table = Readers().count(tile) != 0;
+  std::vector<Item> items;   // order: 0 / 1 the chosen version's, 2 its boards only others have played, 3 the other versions'
+  std::string where;         // the chosen version's machine
+  if (table) {
+    const std::string first = Lower(edition).substr(0, edition.find_first_of(" ,"));
+    const bool any = !first.empty() && std::any_of(local.begin(), local.end(), [&](const Board& b) { return Lower(b.name).rfind(first, 0) == 0; });
+    for (const Board& b : local)
+      items.push_back({b.name == "High scores" ? "" : b.name, any && Lower(b.name).rfind(first, 0) != 0 ? 3 : 0, &b});
+  } else {
+    const games8::Version* v = games8::Find(version);
+    const std::string pre = v ? std::string(v->game) + ":" + SystemKey(v->system) + ":" : "";
+    for (const BoardId& b : BoardsOf(tile)) {
+      const bool ours = b.key.rfind(pre, 0) == 0;
+      if (ours && where.empty() && v) where = b.label.substr(0, b.label.find(", Enhanced"));
+      Item it{b.label == "High score" ? "" : b.label, 3, nullptr, nullptr, b};
+      for (const Board& l : local)
+        if (l.name == b.label) it.mine = &l;
+      if (const auto o = all.find(b.key); o != all.end() && !o->second.empty()) it.theirs = &o->second;
+      if (ours) it.order = !it.mine ? 2 : v && v->native != (b.key.find(":enhanced") != std::string::npos) ? 1 : 0;
+      if (it.mine || (it.theirs && ours)) items.push_back(it);
+    }
+  }
+  std::stable_sort(items.begin(), items.end(), [](const Item& a, const Item& b) { return a.order < b.order; });
+  if (items.empty() || items[0].order == 3) {
+    g_glance.slides.push_back({"High score", where, "", "No score yet: set the first one", ""});
+    g_glance.cards.push_back({where, {}});
+  }
+  for (const Item& it : items) {
+    if (g_glance.slides.size() >= 16) break;
+    int rank = 0;
+    if (it.theirs)
+      for (size_t k = 0; k < it.theirs->size() && !rank; ++k)
+        if ((*it.theirs)[k].you) rank = int(k) + 1;
+    Row best;
+    if (it.theirs) best = {Shown(it.id, it.theirs->front().score), it.theirs->front().name, Date(it.theirs->front().time), "", rank == 1};
+    if (it.mine) {
+      const Row& r = it.mine->rows.front();
+      Slide s{table ? "Score to beat" : all.empty() ? "High score" : "Your best", it.board, r.score, r.name, r.when};
+      if (rank == 1) s.head = "Top of the online board";
+      else if (rank) s.note = "no. " + std::to_string(rank) + " online";
+      g_glance.slides.push_back(s);
+    }
+    if (it.theirs && rank != 1) g_glance.slides.push_back({"Best online", it.board, best.score, best.name, best.when});
+    if (it.order < 3) {
+      Card c{it.board, {}, table, it.theirs != nullptr, rank == 1, best};
+      if (it.mine) c.rows.assign(it.mine->rows.begin(), it.mine->rows.begin() + std::min<size_t>(3, it.mine->rows.size()));
+      g_glance.cards.push_back(std::move(c));
+    }
+  }
+}
+// One of `n` shown for `secs`, then the next, faded out and in.
+void Turn(double& t, int& at, float& a, size_t n, double secs, double dt) {
+  constexpr double kFade = 0.35;
+  if (!n) { at = 0, a = 0; return; }
+  if (at >= int(n)) at = 0, t = 0;
+  t += dt;
+  if (n > 1 && t >= secs) t = 0, at = (at + 1) % int(n);
+  a = float(std::clamp(std::min(t, n > 1 ? secs - t : t) / kFade, 0.0, 1.0));
+}
+}  // namespace
+
+const Glance& Look(const std::string& tile, const std::string& version, const std::string& edition, bool share, double dt) {
+  if (const std::string of = tile + "|" + version + "|" + edition; of != g_glance_of) {
+    g_glance_of = of, g_glance_online.clear();
+    g_glance = {};
+    g_glance.kept = Kept(tile);
+    g_rest = g_slide_t = g_card_t = g_ask = 0, g_made = false;
+  }
+  g_rest += dt;
+  if (g_rest < 0.3) return g_glance;   // (passing by)
+  if (!g_made) MakeGlance(tile, version, edition, {}), g_made = true;
+  if (share && g_rest > 0.8 && (g_ask -= dt) <= 0) {
+    g_ask = 0.5;
+    online::Boards all;
+    if (online::Look(GamesOf(BoardsOf(tile)), &all) == online::State::Here) {
+      std::string is = "here";
+      for (const auto& [key, rows] : all)
+        for (const online::Row& r : rows) is += key + std::to_string(r.score) + r.name + (r.you ? "*" : ".");
+      if (is != g_glance_online) g_glance_online = is, MakeGlance(tile, version, edition, all);
+    }
+  }
+  Turn(g_slide_t, g_glance.slide, g_glance.slide_a, g_glance.slides.size(), 4.5, dt);
+  Turn(g_card_t, g_glance.card, g_glance.card_a, g_glance.cards.size(), 7, dt);
+  return g_glance;
+}
+void Reread(bool online) {
+  if (online) online::Again(GamesOf(BoardsOf(g_glance_of.substr(0, g_glance_of.find('|')))));
+  g_glance_of.clear();
+}
+
 bool IsOpen() { return g_open; }
 
 void Open(const std::vector<std::pair<std::string, std::string>>& tiles, const std::string& tile) {

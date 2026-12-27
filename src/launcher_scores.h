@@ -31,6 +31,22 @@ std::vector<std::pair<std::string, bool>> OnlineBoards();
 // save state or slowed down.
 std::vector<online::Best> Bests(const std::string& name);
 
+// THE GLANCE (owner 2026-12-27: "a way of encouraging score chasing"): the selected game's best scores while the
+// launcher rests on it - one at a time in the bar of the grid and the mosaic, the version's top three in the List's panel.
+struct Slide { std::string head, board, score, name, note; };   // no score: `name` says so
+struct Card { std::string board; std::vector<Row> rows; bool table = false, online = false, top = false; Row best; };   // best: online's; top: it is yours
+struct Glance {
+  bool kept = false;            // this game's scores are known to the collection
+  std::vector<Slide> slides;    // the chosen version's boards first
+  std::vector<Card> cards;      // the chosen version's alone
+  int slide = 0, card = 0;      // the ones shown now, and how far they are faded in
+  float slide_a = 0, card_a = 0;
+};
+// Each frame. version: an 8-bit version's id, or "" and the edition's name; share: the online best too (asked for only
+// after resting on a game).
+const Glance& Look(const std::string& tile, const std::string& version, const std::string& edition, bool share, double dt);
+void Reread(bool online);   // a game was played; online: scores went up
+
 //   Y   everyone's / yours     X   the name and sharing (WantsPage: the launcher's page)
 //   LB / RB   the game before / after with scores     left / right   its boards     up / down   scroll     B   back
 bool IsOpen();

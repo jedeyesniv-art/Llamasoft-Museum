@@ -220,7 +220,7 @@ State Look(const std::string& games, Boards* out) {
   {
     const std::lock_guard<std::mutex> l(g->m);
     Look_& k = g->looks[games];
-    if (k.state == State::None || (k.state == State::Here && Clock::now() - k.at > std::chrono::minutes(2))) {
+    if (k.state == State::None || (k.state != State::Asking && Clock::now() - k.at > std::chrono::minutes(2))) {
       ask = true;   // (an old one is shown until the new one is here)
       k.at = Clock::now();
       if (k.state == State::None) k.state = State::Asking;
