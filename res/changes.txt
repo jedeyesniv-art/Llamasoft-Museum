@@ -1,4 +1,8 @@
 # What is new, a version at a time (newest first): shown by the launcher when it offers an update, at most five short lines.
 # tools/release_manifest.py puts a version's lines into its release. The version itself: CMakeLists.txt, project(... VERSION).
+= 1.0.1
+VR: the museum and TxK (PC beta) should now find headsets that use SteamVR, such as a Quest on Steam Link
+TxK in VR starts again by itself if the headset refuses its colours
+A clearer message when no headset is found
 = 1.0.0
 The first public release
