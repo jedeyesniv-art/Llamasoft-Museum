@@ -177,8 +177,9 @@ I, Robot, from 1984, drew its world in solid 3D years before anyone was ready fo
 never have existed at all: explore its mysterious powers for yourself...
 
 ### In this room
-Four cabinets still work. The fourth, Plazma Pong, was hidden inside Defender 2000 on the Jaguar.
+Five cabinets still work. Two come from Defender 2000 on the Jaguar: Plazma Pong, which was hidden inside it, and Classic Defender, Jeff Minter's port of the arcade original.
 
+- 1996 | Classic Defender, in Defender 2000
 - 1996 | Plazma Pong, in Defender 2000
 - 2017 | Polybius
 - 2023 | Akka Arrh

@@ -19,7 +19,7 @@ CLASSIC DEFENDER IN THE ARCADE (2026-12-27, NOT committed; MUSEUM.md section 12 
 the north row's second Defender plays Defender 2000's Classic, straight in (d2k.exe --classic), on the player's own
 Defender 2000 saves. TO TRY: a top-ten score's name entry (the pad: fine, owner).
 MINOTAUR RESCUE VR'S SHOTS (2026-12-27, NOT committed): their size follows the picture's lines (they were twice as thick
-in the museum's 1080 picture as on the 2160 screen they were set on). TO TRY: in the holodeck, and from the launcher. The room board still says "Four cabinets".
+in the museum's 1080 picture as on the 2160 screen they were set on). TO TRY: in the holodeck, and from the launcher.
 GRIDRUNNER VR / MOOSE LIFE (2026-12-27, NOT committed; MUSEUM.md section 13 GRIDRUNNER VR: ONE A; MOOSE LIFE'S PAUSE):
 the holodeck presses A once for Gridrunner (its title and level select are the player's); Moose Life pauses on Start
 and on L3, jumps on X / Square or B (the stand-in puts them into the game's own buttons). TO TRY: the jump.
