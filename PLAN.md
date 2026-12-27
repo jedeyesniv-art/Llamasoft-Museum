@@ -20,6 +20,9 @@ the north row's second Defender plays Defender 2000's Classic, straight in (d2k.
 Defender 2000 saves. TO TRY: a top-ten score's name entry (the pad: fine, owner).
 MINOTAUR RESCUE VR'S SHOTS (2026-12-27, NOT committed): their size follows the picture's lines (they were twice as thick
 in the museum's 1080 picture as on the 2160 screen they were set on). TO TRY: in the holodeck, and from the launcher. The room board still says "Four cabinets".
+GRIDRUNNER VR / MOOSE LIFE (2026-12-27, NOT committed; MUSEUM.md section 13 GRIDRUNNER VR: ONE A; MOOSE LIFE'S PAUSE):
+the holodeck presses A once for Gridrunner (its title and level select are the player's); Moose Life pauses on Start
+and on L3, jumps on X / Square or B (the stand-in puts them into the game's own buttons). TO TRY: the jump.
 THEN, THE RELEASE (stays 1.0.0): smoke_all --all --windows; both Windows packages and the Android app made again
 (dist\'s are of 26 Dec, before the save import, the Tempest sync and these fixes); push, public, v1.0.0.
 Owner 2026-12-27: the second PC is the release itself; the known hitches are fine.

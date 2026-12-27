@@ -33,6 +33,14 @@ const Starter := preload("res://starter.gd")   # (the museum's programs started 
 const Exhibit := preload("res://exhibit.gd")
 const PICK_FROM := 2.0              # the game select's button: pressed every second from this long after the first picture
 const PICK_TILL := 14.0             # ... until this long
+# GRIDRUNNER: ONE PRESS (owner 2026-12-27: "the automated button pushes are getting us right into play ... only press A
+# once to get into Gridrunner so the player can select levels"): A is also what Gridrunner's own screens go on with, so
+# the presses after the one that picked it went through its title and its level select. Goat Up's B is pressed on as
+# before (B does nothing there). Seen (--x=warp23,holo1,vrsave): the game select's "PRESS 'A' FOR GRIDRUNNER" is up
+# 2 s after the first picture and waits; the one press comes at PICK_ONCE_AT, a second later (a slower PC). Should
+# it still come too soon, the visitor's own A picks it. Then Gridrunner's title (and, left alone, its demo).
+const PICK_ONCE := [0]
+const PICK_ONCE_AT := 3.0
 const SHADER := """shader_type spatial;
 render_mode unshaded, cull_disabled, blend_mix, depth_draw_never%s;   // (by place on the screen: either face shows the same)
 uniform sampler2D eye : source_color, filter_linear;
@@ -129,13 +137,15 @@ var looking := false                # paused to look round it (owner 2026-12-17)
 var tap_bit := -1                   # a button pressed for the game for a moment (the pause / resume)
 var tap_until := 0.0
 var test_x := 0.0                     # (tests: the left stick held this far across)
+var _saved_half := -1
 var head_override = null            # (a Transform3D: the head in the game's space, set by its owner - haunt.gd - not the camera's)
 var fov_override := 0.0             # the eye picture's field of view (degrees; 0: the camera's)
 
-# Each game's own pause (SDL's buttons): Minotaur Arcade's / Moose Life's engine Y ("PRESS 'Y' FOR PAUSE" - a
-# headset's pause events it ignores: tried 2026-12-17), TxK's Start.
+# Each game's own pause (SDL's buttons): Minotaur Arcade's engine Y ("PRESS 'Y' FOR PAUSE" - a headset's pause events
+# it ignores: tried 2026-12-17), TxK's Start. Moose Life: Start too (2026-12-27 - its text says Y, its pauser asks for
+# Start, which it never reads in VR: the stand-in's MoosePause, openvr_api.cpp).
 func _pause_button() -> int:
-	return 6 if kind == "txk" or kind == "polybius" else 3   # (Polybius: Start - owner 2026-12-19)
+	return 6 if kind in ["txk", "polybius", "moose"] else 3   # (Polybius: Start - owner 2026-12-19)
 
 
 # A FIXED RATE (2026-12-19, owner: Polybius "play feels slow, at least 2x slow"): Polybius's and Moose Life's engine
@@ -512,9 +522,14 @@ func update(delta: float, want: bool, pad: Array) -> void:
 	if test_x != 0.0: axes = [int(test_x * 32767.0), 0, 0, 0, 0, 0]
 	var pressing := false
 	if tap_bit >= 0 and now < tap_until: buttons |= 1 << tap_bit
-	if pick >= 0 and pics_at >= 0.0 and now - pics_at > PICK_FROM and now - pics_at < PICK_TILL and fmod(now - pics_at, 1.0) < 0.25:
+	var pick_from := PICK_ONCE_AT if pick in PICK_ONCE else PICK_FROM
+	var pick_till := PICK_ONCE_AT + 0.25 if pick in PICK_ONCE else PICK_TILL
+	if pick >= 0 and pics_at >= 0.0 and now - pics_at > pick_from and now - pics_at < pick_till and fmod(now - pics_at - pick_from, 1.0) < 0.25:
 		buttons |= 1 << pick
 		pressing = true
+	if main.tries.has("vrsave") and pics_at >= 0.0 and exhibit.picture_image != null and int((now - pics_at) * 2.0) != _saved_half:
+		_saved_half = int((now - pics_at) * 2.0)   # (tests: the game's own picture every half second -> the userdata's vrsave_<tenths>.jpg)
+		if _saved_half < 60: exhibit.picture_image.save_jpg(str(main.userdata).path_join("vrsave_%03d.jpg" % (_saved_half * 5)), 0.8)
 	exhibit.send_tick(buttons & ~(1 << 7), axes, played or pressing, main.museum_hz)
 	# the head: the visitor's eye in the game's space
 	var cam: Camera3D = main.camera

@@ -2723,6 +2723,38 @@ Explorer pop up over the museum")
   Walking with it up (L3) it stays where it is; out of the holodeck it ends, as before. Seen:
   --x=warp23,holosynth0,holomusic (+ holostroll: L3 at 1500, then 12 m right and 15 m on, facing it); holosynthN
   also saves the synth's own picture every 300 frames - the VLM with no music is black.
+- GRIDRUNNER VR: ONE A; MOOSE LIFE'S PAUSE (owner 2026-12-27: "the automated button pushes are getting us right into
+  play ... only press A once ... so the player can select levels"; "In Moose life, neither start nor L3 pause the game").
+  GRIDRUNNER: vr_game.gd pressed the game select's button once a second from 2 s to 14 s - and A is what Gridrunner's
+  own title and level select go on with. Now A once, 3 s after the first picture (PICK_ONCE / PICK_ONCE_AT; the game
+  select's "PRESS 'A' FOR GRIDRUNNER" is up at 2 s and waits); Goat Up's B as before. Seen (--x=warp23,holo1,vrsave -
+  the game's own picture every half second, vrsave_NNN.jpg in the userdata): the select, then Gridrunner's title, held.
+  MOOSE LIFE: its text says "Y BUTTON TO PAUSE" but its pauser (0x140040be0) asks for START (bit 13 of the buttons
+  pressed: bt eax, 0xd at 0x140040c22 to pause, 0x140040e3f to play on), and in VR it reads two actions alone -
+  trigright -> bit 0, menuright -> bit 3 (0x14008f5c3) -, XInput skipped (0x14008f6b1; the pad's map is at
+  0x14008f7e3: Start -> 0x2000): nothing it reads in VR could pause it, and our Y tap went nowhere. The 1.8 stand-in
+  (openvr_api.cpp MoosePause, at the game's SetActionManifestPath; in its memory only, the bytes checked first) makes
+  the two tests ask for bit 3, and answers menuright with the pad's Start; vr_game.gd _pause_button: Start for it.
+  So Start pauses and plays on, and L3's look-round pause works. Seen (--x=warp23,holo3,holofire,holopause): the
+  game's pictures 400 frames apart while paused differ 0.66 (its sparks drift; lives held at 3) against 1.37 unpaused
+  (a life lost), play on after. Its pause menu's UP / DOWN / LEFT / RIGHT options: not looked at in VR.
+  THE OWNER, WITH THE PAD: "L3 decouples the camera but the game still runs". The pauser is only CALLED when a button
+  of its mask is pressed (0x140040aee: test [rbx + 0x337c], edx; the mask 0x2781 - Start, the d-pad, A - set at
+  0x14004fe89), and bit 3 is not in it: the scripted run had paused by chance - holopause pressed at frame 2600, a
+  frame holofire's A was down. MoosePause now turns the gate into "any button pressed" (test edx, edx) as well, and
+  holopause presses at 2630 / 3630 (A up). Seen: two pictures 400 frames apart, everything in its place, only the
+  colours turning (logs\classic moose4_pair.png); play on after.
+  THEN: "we've lost the jump button ... Pause works though" - bit 3 (menuright) IS its jump in VR, whatever its label.
+  So none of the game's code is changed now: its VR input (0x14008f320) clears its pad's buttons ([pad + 0x1a0], pad
+  = [0x1401b6e98]), asks for trigright, then menuright, each bit put in beside the rest - as it asks for menuright
+  the stand-in puts the pad's Start into that word as bit 13 (MooseStart), what its XInput code would have made of
+  it. menuright is Y or B (B: the flat game's jump). Seen: paused pictures the same 400 frames apart, play on after
+  (logs\classic moose5_three.png).
+  AND AGAIN: "still not working - fire, pause and movement work. Let's put jump on X/Square anyway": menuright's bit 3
+  is not the jump (pressed, in the log, and nothing). The flat game's jump is B -> its bit 1, which VR never sets:
+  put in the same way (MooseButtons: the pad's X / Square or B -> bit 1; Start -> bit 13; the d-pad -> its four bits,
+  for the pause's options). menuright is Y again. Seen (--x=warp23,holo3,holofire,holojump,vrsave: X every 2 s): the
+  moose on the floor, then hanging from the surface above, and back (logs\classic moose6_sheet.png).
 - MOOSE LIFE'S CONTROLS (owner 2026-12-20: "when we start Moose Life it boots but our controls don't work to play
   it"). In VR it reads no XInput - its pad is SteamVR input's ACTIONS (gilesvr_actions.json; it asks for
   /actions/demo/in/AnalogInputR, trigright "'A' button", menuright "'Y' button"), which the stand-in's stubs left empty

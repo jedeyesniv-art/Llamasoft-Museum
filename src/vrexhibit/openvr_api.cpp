@@ -969,8 +969,53 @@ struct Compositor final : IVRCompositorStubs {
 // gilesvr_actions.json - /actions/demo/in/ AnalogInputL / AnalogInputR (vector2), trigright "'A' button", menuright
 // "'Y' button", the hands' poses), which these stubs left empty. Answered here: the sticks (it asks for the right one
 // alone: either pad stick), A (or the right trigger)
-// and Y - Y its pause, as the museum's look-round pause presses it (vr_game.gd). The hands' poses: none. Polybius
+// and Y. The hands' poses: none. Polybius
 // asks for none of it (its pad is XInput: xinput.cpp). The 1.8 build only: Minotaur Arcade keeps its stubs.
+// ITS PAUSE (owner 2026-12-27: "neither start nor L3 pause the game"). Its text says "Y BUTTON TO PAUSE", but its
+// pauser (0x140040be0, called from 0x140040ab0 when a button of its mask 0x2781 is pressed) asks for START - bit 13
+// of the buttons (bt eax, 0xd at 0x140040c22 to pause, at 0x140040e3f to play on) - and in VR its pad is two actions
+// alone: trigright -> bit 0 (fire), menuright -> bit 3 (0x14008f5c3: in VR its JUMP, whatever the label says), XInput
+// skipped (0x14008f6b1). So no button it reads in VR can pause it.
+// (Two tries the same day: the pauser's tests turned to bit 3 and menuright given Start - it paused only with A held,
+// the mask; the mask's gate opened as well - it paused, and "we've lost the jump button": bit 3 was the jump.)
+// NOW, NOTHING OF THE GAME'S CODE CHANGED: its VR input (0x14008f320) clears its pad's buttons ([pad + 0x1a0], pad =
+// [0x1401b6e98]; 0x14008f4da), asks for trigright, then menuright, and puts each one's bit in beside the rest. As it
+// asks for menuright, the pad's Start is put into that word as its own bit 13 - what its XInput code would have made
+// of it (0x14008f7ff). menuright is Y again, as it was.
+// AND THE JUMP (owner, the same day: "still not working - fire, pause and movement work. Let's put jump on X/Square
+// anyway"): menuright's bit 3 is not its jump after all (pressed, in the log, and no jump). The flat game's jump is
+// B - its bit 1 (0x14008f7fc: XInput's B -> 2) - which nothing in VR sets. Put in the same way: the pad's X (Square)
+// or B -> bit 1. The d-pad too (-> 0x80 / 0x400 / 0x100 / 0x200: the pause's "UP/DOWN/LEFT/RIGHT MORE OPTIONS").
+uint32_t* g_moose_buttons_at = nullptr;   // (where the game's pad pointer is; null: not that Moose Life)
+void MoosePause() {
+  auto* base = reinterpret_cast<uint8_t*>(GetModuleHandleW(nullptr));
+  static const uint8_t bt13[4] = {0x0f, 0xba, 0xe0, 0x0d};                    // bt eax, 0xd
+  static const uint8_t clear[6] = {0x89, 0xb3, 0xa0, 0x01, 0x00, 0x00};       // mov [rbx + 0x1a0], esi
+  static const uint8_t pad[7] = {0x48, 0x8b, 0x1d, 0x4d, 0x7b, 0x12, 0x00};   // mov rbx, [0x1401b6e98]
+  struct Check { uint32_t rva; const uint8_t* is; size_t n; };
+  const Check checks[] = {{0x40c22, bt13, 4}, {0x40e3f, bt13, 4}, {0x8f4da, clear, 6}, {0x8f344, pad, 7}};
+  MEMORY_BASIC_INFORMATION mi{};
+  for (const Check& c : checks)
+    if (!VirtualQuery(base + c.rva, &mi, sizeof mi) || mi.State != MEM_COMMIT || memcmp(base + c.rva, c.is, c.n) != 0) {
+      Log("the pause: not the Moose Life this was made for - no pause from the pad");
+      return;
+    }
+  g_moose_buttons_at = reinterpret_cast<uint32_t*>(base + 0x1b6e98);
+  Log("the pause: Start, the jump: X / B - put into the game's own buttons as it reads its VR pad");
+}
+// (called as the game asks for menuright, on its own thread, between its clearing of the word and its use)
+void MooseButtons(uint32_t b) {   // (b: SDL's buttons)
+  if (!g_moose_buttons_at) return;
+  uint32_t more = 0;
+  if (b & 0x40u) more |= 0x2000u;          // Start: its pause
+  if (b & (4u | 2u)) more |= 2u;           // X (Square) or B: its jump
+  if (b & (1u << 11)) more |= 0x80u;       // the d-pad: up, down, left, right
+  if (b & (1u << 12)) more |= 0x400u;
+  if (b & (1u << 13)) more |= 0x100u;
+  if (b & (1u << 14)) more |= 0x200u;
+  auto* pad = *reinterpret_cast<uint8_t**>(g_moose_buttons_at);
+  if (pad && more) *reinterpret_cast<uint32_t*>(pad + 0x1a0) |= more;
+}
 struct Input final : IVRInputStubs {
   enum Kind { kOther, kStickL, kStickR, kFire, kMenu };
   std::vector<std::string> names;
@@ -987,6 +1032,7 @@ struct Input final : IVRInputStubs {
   Kind KindOf(VRActionHandle_t h) const { return h >= 1 && h <= names.size() ? KindOf(names[h - 1]) : kOther; }
   EVRInputError SetActionManifestPath(const char* path) override {
     Log("IVRInput: the game's actions %s - answered from the museum's pad", path ? path : "(none)");
+    MoosePause();
     return VRInputError_None;
   }
   EVRInputError GetActionSetHandle(const char*, VRActionSetHandle_t* h) override {
@@ -1015,15 +1061,17 @@ struct Input final : IVRInputStubs {
     const Kind k = KindOf(action);
     bool on = false;
     if (k == kFire) on = (b & 1u) != 0 || a[5] > 16000;   // (SDL's A; the right trigger past half)
-    else if (k == kMenu) on = (b & 8u) != 0;              // (SDL's Y)
+    else if (k == kMenu) {
+      on = (b & 8u) != 0;                                 // (SDL's Y)
+      if (live) MooseButtons(b);                          // (Start: its pause; X / B: its jump - MoosePause)
+    }
     const size_t i = action < 64 ? size_t(action) : 0;
     d->bActive = live && k != kOther;
     d->activeOrigin = 1;
     d->bState = on;
     d->bChanged = on != last[i];
-    static int told = 0;
-    if (d->bChanged && told < 6) {
-      ++told;
+    static int told = 0, told_menu = 0;
+    if (d->bChanged && (k == kMenu ? told_menu++ < 12 : told++ < 6)) {
       Log("IVRInput: %s %s", names[action - 1].c_str(), on ? "pressed" : "let go");
     }
     last[i] = on;

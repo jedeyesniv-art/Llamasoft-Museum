@@ -1271,6 +1271,7 @@ func update(delta: float, p: Vector3, pad: Array, zone: int, fade: float) -> voi
 	if focus or walk: pad = [0, [0, 0, 0, 0, 0, 0]]
 	if main.tries.has("holofire") and loaded >= 0 and frames >= 1500:   # (tests: A every third of a second, the left stick swung)
 		pad = [(1 << JOY_BUTTON_A) if (frames / 20) % 2 == 0 else 0, [24000 if (frames / 120) % 2 == 0 else -24000, 0, 0, 0, 0, 0]]
+		if main.tries.has("holojump") and frames % 240 < 12: pad[0] |= 1 << JOY_BUTTON_X   # (tests: X every 2 s - Moose Life's jump)
 	# the games: one at a time, on while loaded
 	var gr_on: bool = loaded >= 0 and GAMES[loaded][1] == "gridrunner" and inside
 	gridrunner.update(delta, gr_on, pad)
@@ -1699,12 +1700,14 @@ func _tests() -> void:
 			print("arcade map: ", line)
 	if main.tries.has("arcbright"): arcade.dressing.bright = 4.0   # (tests: the room's lamps x4 - to see what is there)
 	arcade.dressing.steady = main.tries.has("arcsteady")           # (tests: no flicker)
-	if main.tries.has("holopause"):   # (tests: a game loaded at 400, paused at 2600, walked to one side, resumed at 3600)
-		if frames == 2600: _pause()
-		if frames > 2600 and frames < 3000:
+	# (tests: a game loaded at 400, paused at 2630, walked to one side, resumed at 3630 - frames at which holofire's A
+	# is up: at 2600 it was down, and Moose Life's pauser, called for A, paused in the test alone - 2026-12-27)
+	if main.tries.has("holopause"):
+		if frames == 2630: _pause()
+		if frames > 2630 and frames < 3000:
 			main.player_pos += Vector3(0.006, 0, 0.004)
 			main.yaw -= 0.0016
-		if frames == 3600: _resume()
+		if frames == 3630: _resume()
 		if frames in [2500, 3100, 3500, 4000]:
 			print("holodeck: frame %d  looking %s  at %s" % [frames, looking(), main.player_pos])
 			if _vr() != null and _vr().exhibit.picture != null:   # (the game's own eye)
