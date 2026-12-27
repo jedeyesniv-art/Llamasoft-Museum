@@ -23,8 +23,7 @@ in the museum's 1080 picture as on the 2160 screen they were set on). TO TRY: in
 GRIDRUNNER VR / MOOSE LIFE (2026-12-27, NOT committed; MUSEUM.md section 13 GRIDRUNNER VR: ONE A; MOOSE LIFE'S PAUSE):
 the holodeck presses A once for Gridrunner (its title and level select are the player's); Moose Life pauses on Start
 and on L3, jumps on X / Square or B (the stand-in puts them into the game's own buttons). TO TRY: the jump.
-THEN, THE RELEASE (stays 1.0.0): smoke_all --all --windows; both Windows packages and the Android app made again
-(dist\'s are of 26 Dec, before the save import, the Tempest sync and these fixes); push, public, v1.0.0.
+RELEASED: v1.0.0, public (2026-12-27); v1.0.1 the same day (the VR runtime below) - the updater's first real update.
 Owner 2026-12-27: the second PC is the release itself; the known hitches are fine.
 
 ### THE MUSEUM IN VR (2026-12-23, committed; MUSEUM.md section 16 THE MUSEUM IN VR)
@@ -32,7 +31,7 @@ Owner: "implement it as best we can, and let users tell us of any issues" (no he
 VR game in a PC headset (OpenXR), with its controllers or a pad: the launcher's Back > "Walk the museum in VR
 (experimental)", or museum_vr.bat. Seen only as two simulated views: NEVER RUN IN A HEADSET. Ask a tester for
 userdata\logs\museum.log (its "vr:" lines) and launcher.log ("VR runtime:").
-FIRST REPORT (2026-12-27, committed; MUSEUM.md THE FIRST REPORT): a Quest 3 on Steam Link not found - the launcher now
+FIRST REPORT (2026-12-27, in 1.0.1; MUSEUM.md THE FIRST REPORT): a Quest 3 on Steam Link not found - the launcher now
 gives VR programs SteamVR's OpenXR runtime when SteamVR is running. WAITING ON THE TESTER: it is not confirmed. Open: Polybius stays on its cabinet; the way in is left out; the VR games'
 pictures are one eye's.
 
