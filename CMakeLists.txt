@@ -19,7 +19,7 @@ add_subdirectory("${CMAKE_SOURCE_DIR}/third_party/SDL" "${CMAKE_BINARY_DIR}/sdl"
 # res/utf8.manifest (in a program's sources, merged into its manifest by the linker): its narrow code page is UTF-8 -
 # paths with accents or non-Latin letters work (the Gridrunner Collection's fix, 2026-12-06: a player's report).
 add_library(common STATIC src/menu.cpp src/pixfont.cpp src/sansfont.cpp src/sansfont_data.cpp src/controls.cpp src/pads.cpp src/padnames.cpp src/settings.cpp src/volume.cpp
-            src/runlog.cpp src/crt.cpp src/crt_menu.cpp src/radial.cpp src/exhibit.cpp)
+            src/runlog.cpp src/crt.cpp src/crt_menu.cpp src/radial.cpp src/exhibit.cpp src/scores.cpp)
 target_include_directories(common PUBLIC src)
 target_link_libraries(common PUBLIC SDL3::SDL3-static)
 if(WIN32)
@@ -51,7 +51,7 @@ add_library(zlib_inflate STATIC third_party/zlib/adler32.c third_party/zlib/crc3
             third_party/zlib/inflate.c third_party/zlib/inftrees.c third_party/zlib/zutil.c)
 target_include_directories(zlib_inflate PUBLIC third_party/zlib)
 target_compile_options(zlib_inflate PRIVATE -w)
-add_executable(retro8 WIN32 src/retro8_main.cpp src/games8.cpp src/stick.cpp src/lr_host.cpp src/unzip.cpp src/native/c64lite.cpp
+add_executable(retro8 WIN32 src/retro8_main.cpp src/games8.cpp src/scores8.cpp src/stick.cpp src/lr_host.cpp src/unzip.cpp src/native/c64lite.cpp
   src/native/gr64_view.cpp src/native/vic20lite.cpp src/native/vicsound.cpp src/native/gr20_view.cpp
   src/native/mx_view.cpp src/native/vr64_view.cpp src/native/c16lite.cpp src/native/vr16_view.cpp
   src/native/atarilite.cpp src/native/gra8_view.cpp src/native/amca8_view.cpp src/native/lz20_view.cpp
@@ -103,7 +103,7 @@ endforeach()
 
 # llamasoft.exe (the collection's exe in the play folder, named in src/collection.h): the launcher - picks a game
 # and starts its program (retro8.exe --game=<version>), another collection's, or Steam.
-add_executable(llamasoft WIN32 src/launcher.cpp src/launcher_view.cpp src/launcher_docs.cpp src/launcher_sound.cpp src/launcher_win.cpp src/vr_runtime.cpp src/wine_prefix.cpp
+add_executable(llamasoft WIN32 src/launcher.cpp src/launcher_view.cpp src/launcher_docs.cpp src/launcher_scores.cpp src/launcher_sound.cpp src/launcher_win.cpp src/vr_runtime.cpp src/wine_prefix.cpp
                src/update/update.cpp src/update/net_win.cpp
                src/catalogue.cpp src/gamefiles.cpp src/games8.cpp src/games_text.cpp src/museum_start.cpp src/save_import.cpp src/steam_shortcut.cpp src/unzip.cpp src/minotaur/minotaur.cpp src/minotaur/mrvr/mrvr.cpp src/lightsynth/ls_tiles.cpp src/tempest/tempest_tiles.cpp src/tempest/t3k_compress.cpp src/tempest/t3k_runtime/stb_vorbis.c
                third_party/qrcodegen/qrcodegen.cpp res/collection.rc

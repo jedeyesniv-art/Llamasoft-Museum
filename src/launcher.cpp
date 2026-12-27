@@ -28,7 +28,7 @@
 // LAUNCHER_GAME_MENU_ACTION=resume / restart: that instead). --autostart=museum (museum-vr: in a headset): the museum (more of its arguments in
 // LAUNCHER_MUSEUM_ARGS, e.g. -- --quit-after=600).
 // --script=<frame>:<what>,... (with --shot; the shot waits 30 frames past the last): up / down / left / right / a /
-// x / lb / rb / v / d / back as key presses, wheel+ / wheel-, game<N> / shelf<N> / hint<N> / doc<N> a tap on that game,
+// x / lb / rb / v / d / h / back as key presses, wheel+ / wheel-, game<N> / shelf<N> / hint<N> / doc<N> a tap on that game,
 // shelf, hint (lview::HintAct) or document; update = the update's question, menu = the menu; saves<N> = the saves of
 // the Nth older collection found (src/save_import.h);
 // the shot's run then prints "state: sel N id ... shelf ... view ..." on stderr.
@@ -72,6 +72,7 @@
 #include "unzip.h"
 #include "launcher_sound.h"
 #include "launcher_docs.h"
+#include "launcher_scores.h"
 #include "launcher_view.h"
 #include "sansfont.h"
 #include "gamefiles.h"
@@ -423,7 +424,8 @@ enum LauncherAction : int { kPickOwn = menu::kGameAction + 10, kSteamAgain = men
                             kDefaultGameFiles = menu::kGameAction + 73, kCredits = menu::kGameAction + 74,
                             kMuseum = menu::kGameAction + 75, kMuseumVr = menu::kGameAction + 76,
                             kUpdate = menu::kGameAction + 77, kLookForUpdate = menu::kGameAction + 78,
-                            kPickOldSaves = menu::kGameAction + 79, kOldSaves = menu::kGameAction + 80 /* + k: old_found[k] */ };
+                            kPickOldSaves = menu::kGameAction + 79, kOldSaves = menu::kGameAction + 80 /* + k: old_found[k] */,
+                            kHighScores = menu::kGameAction + 90 };
 
 // The folders a helper goes into: the game's program folder - Tempest 4000's two (Steam's install has Win10 and
 // Win7-8, each with Tempest4000.exe; a copy from elsewhere is laid out the same way when its program's folder is one
@@ -1394,7 +1396,7 @@ bool SDLCALL MessageHook(void*, MSG* msg) {
 }  // namespace
 
 int main(int argc, char** argv) {
-  std::string shot, autostart, disc_test, disc_shots, list_tiles, script, userdata_arg, import_test;
+  std::string shot, autostart, disc_test, disc_shots, list_tiles, list_scores, script, userdata_arg, import_test;
   std::string releases = collection::kReleases;   // (--releases=ADDRESS: the tests' own)
   bool undone = false;   // (an update that did not start: src/update)
   bool sort_test = false;
@@ -1426,6 +1428,7 @@ int main(int argc, char** argv) {
     else if (a.rfind("--releases=", 0) == 0) releases = a.substr(11);
     else if (a.rfind("--set=", 0) == 0) sets.push_back(a.substr(6));   // key=value, in memory only (tests)
     else if (a.rfind("--list-tiles=", 0) == 0) list_tiles = a.substr(13);
+    else if (a.rfind("--list-scores=", 0) == 0) list_scores = a.substr(14);   // (tests: every board to a file, then quit)
     else if (a == "--sort-game-files") sort_test = true;
     else if (a.rfind("--import-saves=", 0) == 0) import_test = a.substr(15);   // FROM,TO,OUT (tests: save_import)
     else if (a.rfind("--credits", 0) == 0) credits_test = a.size() > 10 ? std::atoi(a.c_str() + 10) : 0;   // (tests:
@@ -1485,6 +1488,13 @@ int main(int argc, char** argv) {
     for (const fs::path& o : save_import::Find(fs::path(part[1]))) f << "found=" << PathUtf8(o) << "\n";
     return 0;
   }
+  if (!list_scores.empty()) {
+    lscores::Init(nullptr, base, udir, userdata_arg.empty() ? base / "tempest" / "userdata" : udir / "tempest");
+    std::vector<std::string> ids;
+    for (const Game& g : MakeGames(base)) ids.push_back(g.id);
+    std::ofstream(fs::path(list_scores), std::ios::binary) << lscores::Dump(ids);
+    return 0;
+  }
   if (!list_tiles.empty()) {   // every tile, its versions / editions and status, then quit (tools/smoke_all.py's coverage)
     static const char* const kKind[] = {"versions", "program", "steam", "notyet", "link"};
     std::ofstream f(fs::path(list_tiles), std::ios::binary);
@@ -1512,6 +1522,7 @@ int main(int argc, char** argv) {
   const fs::path art = fs::exists(base / "art") ? base / "art" : base / ".." / "art" / "panels";
   lview::Init(ren, art);
   ldocs::Init(ren, base);
+  lscores::Init(ren, base, udir, userdata_arg.empty() ? base / "tempest" / "userdata" : udir / "tempest");
   std::vector<Game> games;
   int sel = 0;
   std::vector<Shelf> shelves;
@@ -1763,6 +1774,13 @@ int main(int argc, char** argv) {
     if (k < 0 || k >= int(docs.size())) return;
     doc_pick = k;
     ldocs::Open(docs[k], sans::Titled(games[sel].title));
+  };
+  auto open_scores = [&] {   // the selected game's, the others with scores beside it
+    if (games.empty()) return;
+    std::vector<std::pair<std::string, std::string>> tiles;
+    for (const Game& g : games)
+      if (g.kind != Kind::Link) tiles.push_back({g.id, sans::Titled(g.title)});
+    lscores::Open(tiles, games[sel].id);
   };
   auto docs_here = [&] {
     return lview::GetLayout() == lview::Layout::List && !games.empty() && !ldocs::For(games[sel].id).empty();
@@ -2322,6 +2340,7 @@ int main(int argc, char** argv) {
     menu::Page p;
     p.Button("Resume", menu::kClose, true);
     if (up_offered()) p.Button("Update to version " + updater.version(), kUpdate, true);
+    p.Button("High scores", kHighScores, true);
     p.Button("Walk the museum", kMuseum, true)->when = [&] { return !museum_start::Find(base).exe.empty(); };
     p.Button("Walk the museum in VR (experimental)", kMuseumVr, true)->when = [&] { return !museum_start::Find(base).exe.empty(); };
     p.Header("SOUND");
@@ -2871,7 +2890,7 @@ int main(int argc, char** argv) {
       static const std::pair<const char*, SDL_Scancode> keys[] = {
           {"up", SDL_SCANCODE_UP}, {"down", SDL_SCANCODE_DOWN}, {"left", SDL_SCANCODE_LEFT}, {"right", SDL_SCANCODE_RIGHT},
           {"a", SDL_SCANCODE_RETURN}, {"x", SDL_SCANCODE_X}, {"lb", SDL_SCANCODE_PAGEUP}, {"rb", SDL_SCANCODE_PAGEDOWN},
-          {"v", SDL_SCANCODE_V}, {"d", SDL_SCANCODE_D}, {"back", SDL_SCANCODE_BACKSPACE}};
+          {"v", SDL_SCANCODE_V}, {"d", SDL_SCANCODE_D}, {"h", SDL_SCANCODE_H}, {"back", SDL_SCANCODE_BACKSPACE}};
       if (what == "update") {   // (the update's question, as its menu row opens it)
         up_ask = up_offered();
         continue;
@@ -2987,6 +3006,12 @@ int main(int argc, char** argv) {
       if (ldocs::IsOpen() && e.type != SDL_EVENT_QUIT && e.type != SDL_EVENT_GAMEPAD_ADDED && e.type != SDL_EVENT_DROP_FILE) {
         if (sc == SDL_SCANCODE_F11) toggle_fullscreen();
         else ldocs::HandleEvent(e, (key || btn) ? live : focused);
+        tap_down = false;
+        continue;
+      }
+      if (lscores::IsOpen() && e.type != SDL_EVENT_QUIT && e.type != SDL_EVENT_GAMEPAD_ADDED && e.type != SDL_EVENT_DROP_FILE) {
+        if (sc == SDL_SCANCODE_F11) toggle_fullscreen();
+        else lscores::HandleEvent(e, (key || btn) ? live : focused);
         tap_down = false;
         continue;
       }
@@ -3112,6 +3137,7 @@ int main(int argc, char** argv) {
         if (b == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER || (sc == SDL_SCANCODE_PAGEUP && !e.key.repeat)) step_shelf(-1);
         if (b == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER || (sc == SDL_SCANCODE_PAGEDOWN && !e.key.repeat)) step_shelf(1);
         if ((b == SDL_GAMEPAD_BUTTON_LEFT_STICK || (sc == SDL_SCANCODE_D && !e.key.repeat)) && pending < 0 && docs_here()) doc_pick = 0;
+        if (sc == SDL_SCANCODE_H && !e.key.repeat && pending < 0) open_scores();
         if (sc == SDL_SCANCODE_V && !e.key.repeat) view_step = 1;
         if (view_step) {   // Grid -> Mosaic -> List, round
           const int k = (int(lay) + view_step + 3) % 3;
@@ -3144,6 +3170,10 @@ int main(int argc, char** argv) {
         case menu::kQuit: running = false; break;
         case menu::kToggleFullscreen: toggle_fullscreen(); break;
         case kAddToSteam: steam_button(); break;
+        case kHighScores:
+          menu::Close();
+          open_scores();
+          break;
         case kCredits:
           open_credits();
           break;
@@ -3303,7 +3333,7 @@ int main(int argc, char** argv) {
         case kRepLeft: dir_held = SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_LEFT) || lx < -0.5f; break;
         case kRepRight: dir_held = SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_RIGHT) || lx > 0.5f; break;
       }
-      const bool held = dir_held && focused_now && !menu::IsOpen() && !ldocs::IsOpen() && doc_pick < 0;
+      const bool held = dir_held && focused_now && !menu::IsOpen() && !ldocs::IsOpen() && !lscores::IsOpen() && doc_pick < 0;
       if (!held) {
         repeat_dir = kRepNone;
       } else if (now_ns >= repeat_at) {
@@ -3316,7 +3346,7 @@ int main(int argc, char** argv) {
     }
     const double dt = last_frame ? (now_ns - last_frame) / 1e9 : 1.0 / 60;
     last_frame = now_ns;
-    if (SDL_Gamepad* pad = FirstPad(); pad && !menu::IsOpen() && !ldocs::IsOpen() && (SDL_GetWindowFlags(win) & SDL_WINDOW_INPUT_FOCUS)) {
+    if (SDL_Gamepad* pad = FirstPad(); pad && !menu::IsOpen() && !ldocs::IsOpen() && !lscores::IsOpen() && (SDL_GetWindowFlags(win) & SDL_WINDOW_INPUT_FOCUS)) {
       const float ry = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_RIGHTY) / 32767.f;   // the list's notes: the right stick
       if (std::fabs(ry) > 0.25f) lview::ScrollNotes(float(ry * std::fabs(ry) * dt * 40));
     }
@@ -3437,6 +3467,10 @@ int main(int argc, char** argv) {
       const bool front = (SDL_GetWindowFlags(win) & SDL_WINDOW_INPUT_FOCUS) != 0;
       ldocs::Draw(dt, pad_ours ? FirstPad() : nullptr, front);
     }
+    if (lscores::IsOpen()) {
+      const bool front = (SDL_GetWindowFlags(win) & SDL_WINDOW_INPUT_FOCUS) != 0;
+      lscores::Draw(dt, pad_ours ? FirstPad() : nullptr, front);
+    }
     if (credits_open) {   // held: the stick, the d-pad or the arrow keys scroll it smoothly
       float v = 0;
       if (SDL_Gamepad* pad = FirstPad(); pad && (SDL_GetWindowFlags(win) & SDL_WINDOW_INPUT_FOCUS)) {
@@ -3538,6 +3572,7 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "state: sel %d id %s shelf %s view %s\n", sel, games.empty() ? "-" : games[sel].id,
                      settings::Str("shelf", "all").c_str(), settings::Str("view", "mosaic").c_str());
       if (!script.empty()) std::fprintf(stderr, "documents: picked %d, %s\n", doc_pick, ldocs::State().c_str());
+      if (!script.empty()) std::fprintf(stderr, "high scores: %s\n", lscores::State().c_str());
       if (SDL_Surface* img = SDL_RenderReadPixels(ren, nullptr)) {
         SDL_SaveBMP(img, shot.c_str());
         SDL_DestroySurface(img);

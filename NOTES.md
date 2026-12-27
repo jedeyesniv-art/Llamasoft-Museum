@@ -2625,3 +2625,38 @@ everything comes from")
   files unchanged after t2k / t2k_native ran on them. The panel: --script=N:saves<K>. Smoke: 106 passed.
 - NOT TESTED: the scores seen on a game's own screen (T3K, TxK, Gridrunner++, the ST games), TxK PC's save and its
   states, the folder dialog by hand, the menu section opened, a result with every kind of save in the panel.
+
+## THE HIGH SCORES (2026-12-27; owner: "keep high scores for every game")
+- The panel (src/launcher_scores.*): Back > High scores, or H; the selected game's boards, LB / RB the other games with
+  scores on the shelf, left / right its boards. It only reads: (1) the score log, (2) userdata\minotaur\
+  touchHLE_scores.txt (--record-scores; the board names are Minotaur Project Remastered's), (3) the tables the games save
+  themselves - shown whole, the makers' names too (they have no dates). llamasoft --list-scores=<file> = every board.
+- The formats (all checked on real files): SCORES.YAK (Llamatron) 10 x 8 digits + 8 letters; HISCROES.YAK (Andes) 8 x 8 + 3
+  + a byte; PSHIGHS.GNU (Photon Storm), HISCORES.COW (Super Gridrunner), D2SCORES.DAT (3 tables of 10) rows of 8 + 3;
+  YAKKY.DA (Llamazap) from $A0, 5 x 8 digits as bytes + 20 letters + 4; Defender 2000's eeprom: a word, 3 modes x 4 x
+  (long, 6 letters); Tempest 2000's eeprom: from byte $24, 10 x (3 letters + a byte, the score low word first), the
+  worst first, word 63 = $6510; TxK (Vita and PC beta): boards SCOREL0; hst.txt (Gridrunner++, Hover Bovver 2): the first
+  ten "name hex" pairs.
+- Not kept yet: Hardcore and the ST Revenge (no score file seen), Deflex (PC: no file found), T2500's own tile, Minotaur
+  Rescue VR, the Steam games (their own leaderboards). Torus has no score.
+- THE SCORE LOG (src/scores.*, userdata\scores.tsv; the format is in scores.h): a line a run, the last line of a run id
+  counts. retro8 (src/scores8.*) reads the digits off the game's screen memory after each real frame (never a
+  run-ahead one): believed after 10 frames unchanged (a carry reads low, even 0), a fall to 0 = a new game, written
+  after 5 s without a point, at a new game, a restart, a state loaded and on leaving. Notes: enhanced (else the board says
+  original), state, speed= (slower than we ship it). The emulated versions too.
+- The 8-bit rules (scores8.cpp), four kinds: digits on the screen (kRules; `second` = player two's beside them); players
+  who take turns at one score line (kTurns: Revenge, Metagalactic Llamas C64, Hover Bovver - each player a run of their
+  own, player two's marked); Iridis Alpha's sum (kAlso: a score a planet, both counted over into the final one at the
+  end, so the sum is right at any moment); BASIC's variables (kBasic: Blitzkrieg, Ratman, Rox III, Rox 64, Super Deflex,
+  Headbangers). Deflex V and 3D Labyrinth are TIMES (T$ once the game is won; note "time", the least first; the
+  Labyrinth has a board a maze).
+- BEWARE THE HIGH SCORE: Laser Zone C64's first rule read $0448, which is the high score; score 1 is $0560. A check of
+  the log against the same address can't see it: look at a picture, and for "again" in score_check (back to 0).
+- A new 8-bit game: tools/score_find.py <version id> (random play, the digits that climb) and a row in scores8.cpp;
+  the launcher finds it by itself. tools/score_check.py checks the log against memory dumps, decoded on their own there
+  (smoke: scores8/1-3). Ten games score nothing in random play: there a score is put in the native version's memory
+  (SETS). Their emulated twins are unproven by a run: batalyx, blitzkrieg, deflex_v, 3d_labyrinth, mama_llama, rox_64,
+  super_deflex, syncro, syncro_ii, traxx (same program, same addresses).
+- Not known: Hellgate's, the Sheep's, AMC's, Traxx's and Laser Zone's player two were only read, not played by two.
+- For online later: the native machines are deterministic - the same input twice gave the same 64K at frame 5900 (Gridrunner
+  C64 and Atari, Laser Zone VIC-20, Matrix C16; one PC) - so a run can be checked by replaying its input.

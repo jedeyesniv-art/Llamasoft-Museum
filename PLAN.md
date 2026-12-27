@@ -431,7 +431,7 @@ overhaul" has them in full):
 ### Small things open
 - Master volume misses Trip-A-Tron / Colourspace ST and Gridrunner++ (their originals' change first) and the Steam
   games.
-- Minotaur: high scores + achievements in the launcher (to check: listed as to do 2026-12-11).
+- Minotaur: achievements in the launcher (to check: listed as to do 2026-12-11; the scores are in).
 - The game files folder: files inside zips. Lightsynth: Colourspace ST's blank starting presets.
 - Hellgate C64's zip: "Hellgate_T" not checked (we use "Hellgate"). Catalogue dates still in doubt (NOTES.md "The
   catalogue"). Mama Llama's and Metagalactic Llamas' cover scans are small.
@@ -440,7 +440,11 @@ overhaul" has them in full):
 - A clean machine's Neon build: tools/lightsynth/get_neon_sdk.sh (fetches + builds ReXGlue: never run - ask first).
 
 ### Later
-- High scores for all / most games. Deck testing once the build is cleaner.
+- HIGH SCORES (owner 2026-12-27; NOTES.md THE HIGH SCORES). BUILT: Back > High scores (H) - the Minotaur
+  games', the tables 12 other tiles save, and every 8-bit game (all but Torus, which has no score). FOR THE OWNER TO TRY:
+  the panel on the pad, real runs, a two-player game. Next, only if online is wanted (opt-in; runs checked by replaying
+  them - the owner's to decide): each run's input recorded.
+- Deck testing once the build is cleaner.
 - THE HOLODECK AS THE LIGHTSYNTHS' ROOM (owner 2026-12-27, AFTER THE RELEASE: "the perfect viewing environment for the
   lightsynths ... immersive and impressive, allowing maximum user flexibility, from view to controls to choosing effects
   and music"; a live mix of two). On a side branch, in this order:

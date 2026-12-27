@@ -61,6 +61,7 @@
 #include "crt.h"
 #include "crt_menu.h"
 #include "games8.h"
+#include "scores8.h"
 #include "libretro.h"
 #include "lr_host.h"
 #include "native/c16lite.h"
@@ -3480,6 +3481,21 @@ void ExhibitState(std::vector<uint8_t>& out) {
   }
 }
 
+// After each real frame: the game's score, for the score log (scores8.h).
+void KeepScore() {
+  if (!emu::CanPeek()) return;
+  std::string notes;
+  if (emu::g_native && emu::Enhanced()) {
+    notes = "enhanced";
+    if (const double speed = emu::GameSpeed(); speed < games8::NativeSpeed(*g_ver) - 0.001) {   // (slower than we ship it)
+      char s[24];
+      std::snprintf(s, sizeof s, ",speed=%.2g", speed);
+      notes += s;
+    }
+  }
+  scores8::Frame(emu::Peek, notes);
+}
+
 bool SaveStateFile(const fs::path& path) {
   std::vector<uint8_t> st;
   if (!emu::SaveState(st)) return false;
@@ -3500,6 +3516,7 @@ bool LoadStateFile(const fs::path& path) {
   std::ifstream f(path, std::ios::binary);
   std::vector<uint8_t> st((std::istreambuf_iterator<char>(f)), {});
   if (!emu::LoadState(st)) return false;
+  scores8::StateLoaded();
   ApplyCartFixes();   // (a state from the other video standard may carry the other bytes)
   return true;
 }
@@ -4041,6 +4058,9 @@ int main(int argc, char** argv) {
   std::fprintf(stderr, "%s: %s - %.3f fps, %.0f Hz audio, aspect %.3f\n", g_ver->id, image.c_str(), emu::Fps(),
                emu::SampleRate(), emu::AspectRatio());
 
+  // (a headless run is a test: its scores only into a folder of its own)
+  scores8::Start(*g_ver, headless && userdata.empty() ? fs::path() : udir);
+
   std::vector<int16_t> wav_samples;
   if (headless) {
     emu::g_skip_ms = 0;   // (a skip all at once: the same frames every run)
@@ -4068,6 +4088,7 @@ int main(int argc, char** argv) {
         if (s.frame == f && !LoadStateFile(s.path)) std::fprintf(stderr, "loadstate %s failed\n", s.path.c_str());
       const uint64_t t_emu = SDL_GetTicksNS();
       emu::RunFrame();
+      KeepScore();
       if (!timing_file.empty())
         timing_rows.push_back(std::to_string(f) + "," + std::to_string((SDL_GetTicksNS() - t_emu) / 1000));
       auto& au = emu::Audio();
@@ -4161,6 +4182,7 @@ int main(int argc, char** argv) {
       std::ofstream o(timing_file);
       for (const std::string& row : timing_rows) o << row << "\n";
     }
+    scores8::Over();
     emu::Unload();
     SDL_Quit();
     return 0;
@@ -4341,6 +4363,7 @@ int main(int argc, char** argv) {
           case kReset:
             SetCoreOptions();   // (the video standard: the core's model / our c64lite timing)
             if (emu::g_native) emu::g_m->set_ntsc(UseNtsc());
+            scores8::Over();
             emu::Reset();
             ApplyCartFixes();
             menu::Toast("Restarting the game", now);
@@ -4444,6 +4467,7 @@ int main(int argc, char** argv) {
       for (auto& s : loadstates)
         if (s.frame == frame && !LoadStateFile(s.path)) std::fprintf(stderr, "loadstate %s failed\n", s.path.c_str());
       emu::RunFrame();
+      KeepScore();
       ++frame;
       auto& au = emu::Audio();
       if (exhibit_sound && exhibit_audio.size() < 48000 * 2) exhibit_audio.insert(exhibit_audio.end(), au.begin(), au.end());
@@ -4697,6 +4721,7 @@ int main(int argc, char** argv) {
   }
   if (audio) SDL_DestroyAudioStream(audio);
   if (tex) SDL_DestroyTexture(tex);
+  scores8::Over();
   emu::Unload();
   crt::Shutdown();
   SDL_DestroyRenderer(ren);

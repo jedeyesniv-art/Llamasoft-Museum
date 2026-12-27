@@ -81,7 +81,7 @@ CHANGED_FILES = [
     ('src/gridrunner/sgr/', {'sgr'}), ('cmake/gridrunner', {'sgr'}), ('src/gridrunner/', set()),
     ('src/games8.', {'retro8', 'llamasoft'}), ('src/unzip.', {'retro8', 'llamasoft', 'sgr'}),
     ('src/native/', {'retro8'}), ('src/retro8_main.cpp', {'retro8'}), ('src/lr_host.', {'retro8'}),
-    ('src/stick.', {'retro8'}), ('src/libretro.h', {'retro8'}), ('third_party/chips/', {'retro8'}),
+    ('src/stick.', {'retro8'}), ('src/scores8.', {'retro8'}), ('src/scores.', {'retro8', 'llamasoft'}), ('src/libretro.h', {'retro8'}), ('third_party/chips/', {'retro8'}),
     ('src/launcher', {'llamasoft'}), ('src/catalogue.', {'llamasoft'}), ('src/gamefiles.', {'llamasoft'}),
     ('src/steam_shortcut.', {'llamasoft'}), ('src/vr_runtime.', {'llamasoft'}), ('src/wine_prefix.', {'llamasoft', 'wine_prefix_test'}),
     ('tests/wine_prefix_test', {'wine_prefix_test'}), ('src/update/', {'llamasoft', 'update_test'}),
@@ -341,6 +341,20 @@ def make_checks(versions):
     c.append(Check('launcher/documents', None, [os.path.join(B, 'llamasoft.exe'), '--set=view=list', '--set=shelf=all',
                                                 '--set=fullscreen=0', '--select=8', '--script=20:d,30:a,50:rb', '--shot=' + pic],
                    [('90', pic)], expect=('id gridrunner ', 'page 2/2 zoom 1.00 shown'), min_lit=0.2, exact=False, window=True))
+    # the high scores (Back > High scores, H), on a score log made here: Gridrunner's, then its second board
+    folder, pic = o('ud', 'launcher_scores'), o('shots', 'launcher_scores@90.bmp')
+    os.makedirs(folder, exist_ok=True)
+    with open(os.path.join(folder, 'scores.tsv'), 'w', newline='\n') as f:
+        f.write('a\t1798300000\tgridrunner_c64_native\t\t2600\t\tenhanced\nb\t1798310000\tgridrunner_vic20_native\t\t940\t\tenhanced\n'
+                'c\t1798320000\tgridrunner_vic20_native\t\t4540\t\tenhanced\nb\t1798310000\tgridrunner_vic20_native\t\t9400\t\tenhanced,state\n'
+                'd\t1798330000\t3d_labyrinth_vic20_native\tmaze 4\t95\t\tenhanced,time\ne\t1798340000\t3d_labyrinth_vic20_native\tmaze 4\t50\t\tenhanced,time\n'
+                'f\t1798350000\tlaser_zone_c64_native\t\t700\tPlayer 2\tenhanced\ng\t1798350000\tlaser_zone_c64_native\t\t900\t\tenhanced\n')
+    c.append(Check('launcher/scores', None, [os.path.join(B, 'llamasoft.exe'), '--userdata=' + folder, '--set=fullscreen=0',
+                                             '--set=shelf=all', '--select=8', '--script=30:h,50:right', '--shot=' + pic], [('90', pic)],
+                   expect=('gridrunner board 2/2 VIC-20, Enhanced: rows 2 first 9,400',), min_lit=0.01, exact=False, window=True))
+    for k in '123':
+        c.append(Check('scores8/' + k, None, [sys.executable, '-I', os.path.join(ROOT, 'tools', 'score_check.py'),
+                                              '--part=' + k + '/3', '--jobs=5'], [], expect=('\n0 of ',)))
     # the credits page (Back > Credits; res/credits.txt), its top and its end
     for part, at in (('top', '0'), ('end', '99999')):
         pic = o('shots', f'launcher_credits-{part}@90.bmp')
