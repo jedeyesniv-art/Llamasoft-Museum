@@ -3142,6 +3142,17 @@ session, the floor, recentring, its rate, the controllers' bindings - Godot's de
 - Tests without a headset (--xr-mode on, --x=vrsim): vrtour the hall + menus (the smoke run's museum/vr), vrtour2 every
   warp, vrtour3 seats / handhelds / the hall's door, vrtour4 and 5 the VR games (Steam running); vrcheck the sums.
 - project.godot turns off Godot's own "no OpenXR" box; vr.gd says it (missing).
+- THE FIRST REPORT (2026-12-27; Quest 3, Steam Link, SteamVR running): "No VR headset was found", and TxK PC VR "in a 2D
+  window only". LIKELY, NOT CONFIRMED (no log yet): Windows names one OpenXR runtime for the whole PC; Steam Link's
+  headset is SteamVR's alone, so with Meta's (or none) named no OpenXR program finds it. The exported museum.exe does
+  start OpenXR and does take XR_RUNTIME_JSON (checked). Now src/vr_runtime.*: the launcher gives the museum in VR and
+  TxK's PC beta VR SteamVR's runtime (XR_RUNTIME_JSON, for that program only) when SteamVR runs, or the PC names none;
+  a player's own is left. launcher.log says it: "VR runtime: the PC names ...; SteamVR ... -> ...".
+  Found with it: the Tempest launcher's second start of TxK with sRGB (SteamVR refuses its colour format:
+  docs/tempest/NOTES.md, the PSVR2) had not come over with the fold - now ttiles::VrColourRefused; and the holodeck's
+  first TxK (vr_game.gd _make_txk) counted on no headset being there - now it is told of none.
+  Tests: LAUNCHER_FAKE_STEAMVR=<a folder with a steamxr_win64.json>, --autostart=museum-vr, --autostart=txk/vr,
+  LAUNCHER_TEST_VR_RETRY_ON.
 - WHY (owner 2026-12-17): "it looks like a 90s videogame and not a real space ... global illumination, better
   materials ... lighting especially is key ... a degree under photoreal". Stages: PLAN.md.
 - GLOBAL ILLUMINATION: SDFGI (the rooms are made in code at run time: nothing can be baked), 0.1 m cells, 3 cascades

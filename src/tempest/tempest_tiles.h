@@ -32,11 +32,17 @@ struct Command {
   std::wstring args;            // after the exe
   std::filesystem::path dir;    // its working folder
   bool ours = true;             // takes our --from-launcher
+  bool headset = false;         // an OpenXR program (the PC beta in VR): its runtime chosen (src/vr_runtime.h)
   const wchar_t* window = nullptr;   // the program whose window comes to the front (the PC beta's game), or null
 };
 // What to run for that version. The PC beta: its helper copied into the game copy, the Wine overrides set, a start
 // log in build\tempest\userdata\logs\txk_pc_start.log. false + *error: can't.
 bool Prepare(const std::filesystem::path& base, const char* id, const char* version, Command* out, std::string* error);
+
+// After the PC beta in VR has ended, `before` = VrLogTime() at its start: did the headset's runtime refuse its colour
+// format (SteamVR offers sRGB ones only)? Remembered (txk_pc_vr.txt color = srgb): start it again, it is given sRGB.
+std::filesystem::file_time_type VrLogTime(const std::filesystem::path& base);
+bool VrColourRefused(const std::filesystem::path& base, std::filesystem::file_time_type before);
 
 // Tempest 3000's disc offer (the Tempest launcher's, owner 2026-12-14): on starting Tempest 3000 with an uncompressed
 // image (.iso / .mdf / .img) and no .nuz, ask to compress it (743 -> ~196 MB: the music as Ogg Vorbis, t3k_compress),

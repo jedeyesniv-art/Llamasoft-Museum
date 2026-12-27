@@ -25,7 +25,7 @@
 // once (logs the focus hand-over; a program's edition: <game>/<edition>, e.g. grpp/aof). LAUNCHER_DRY_URL=1: print
 // steam:// links instead of opening them. --game-menu-at=S: a hosted game's menu (Gridrunner iOS) opens S seconds
 // after it starts; with --shot the menu is saved after 60 frames and "Return to launcher" chosen (environment
-// LAUNCHER_GAME_MENU_ACTION=resume / restart: that instead). --autostart=museum: the museum (more of its arguments in
+// LAUNCHER_GAME_MENU_ACTION=resume / restart: that instead). --autostart=museum (museum-vr: in a headset): the museum (more of its arguments in
 // LAUNCHER_MUSEUM_ARGS, e.g. -- --quit-after=600).
 // --script=<frame>:<what>,... (with --shot; the shot waits 30 frames past the last): up / down / left / right / a /
 // x / lb / rb / v / d / back as key presses, wheel+ / wheel-, game<N> / shelf<N> / hint<N> / doc<N> a tap on that game,
@@ -50,6 +50,7 @@
 
 #include <algorithm>
 #include <thread>
+#include <utility>
 #include <atomic>
 #include <cmath>
 #include <cctype>
@@ -84,6 +85,7 @@
 #include "minotaur/mrvr/mrvr.h"
 #include "lightsynth/ls_tiles.h"
 #include "tempest/tempest_tiles.h"
+#include "vr_runtime.h"
 #include "runlog.h"
 #include "settings.h"
 
@@ -1732,6 +1734,8 @@ int main(int argc, char** argv) {
   if (credits_test >= 0) open_credits(), credits_scroll = float(credits_test);
   HANDLE child = nullptr;
   uint64_t child_started = 0, child_first_push = 0, last_push = 0;
+  int txk_vr = -1, txk_vr_k = -1;   // TxK's PC beta started in VR (its game, its version): may have to start again
+  fs::file_time_type txk_vr_log{};
   int child_pushed = 0;
   std::string starting;
   int starting_i = -1;
@@ -1873,6 +1877,11 @@ int main(int argc, char** argv) {
         return;
       }
     }
+    const vrrt::ForStart runtime(tempest && tc.headset);
+    if (!runtime.Say().empty()) Note("VR runtime: %s\n", runtime.Say().c_str());
+    txk_vr = tempest && tc.headset ? i : -1;
+    txk_vr_k = k;
+    if (txk_vr >= 0) txk_vr_log = ttiles::VrLogTime(base);
     child = StartProgram(exe, args, ours && !IsPcvm(g.id),
                          ours ? fs::path() : base / "userdata" / "logs" / (std::string(g.id) + ".log"));
     Note("started %s: %s\n", PathUtf8(exe.filename()).c_str(), child ? "ok" : "failed");
@@ -1913,6 +1922,8 @@ int main(int argc, char** argv) {
       const fs::path was = mlogs / (k == 1 ? std::string("museum.log") : "museum." + std::to_string(k - 1) + ".log");
       if (fs::exists(was, lec)) fs::rename(was, mlogs / ("museum." + std::to_string(k) + ".log"), lec);
     }
+    const vrrt::ForStart runtime(vr);
+    if (vr) Note("VR runtime: %s\n", runtime.Say().c_str());
     child = StartProgram(mc.exe, args, false, mlogs / "museum.log");
     Note("started the museum (%s): %s\n", PathUtf8(mc.exe.filename()).c_str(), child ? "ok" : "failed");
     if (!child) {
@@ -2485,6 +2496,7 @@ int main(int argc, char** argv) {
   if (menu_test == 3) open_filter();
   else if (menu_test) install_launcher_menu(), menu::Open(menu_test == 2);
   if (autostart == "museum") start_museum();
+  if (autostart == "museum-vr") start_museum(true);
   if (!autostart.empty()) {
     for (int i = 0; i < int(games.size()); ++i) {
       for (const auto* v : games[i].versions)
@@ -2756,6 +2768,11 @@ int main(int argc, char** argv) {
         set_hotkey(false);
         game_closing_until = 0;
         back_pressed = g_hotkey = false;   // (nothing carried over to the next game)
+        if (const int i = std::exchange(txk_vr, -1); i >= 0 && ttiles::VrColourRefused(base, txk_vr_log)) {
+          Note("TxK in VR: its colour format refused - started again with sRGB\n");
+          start_program(i, txk_vr_k);
+          continue;
+        }
         if (game_restart >= 0) {   // (the menu's Restart: again, with the settings as they are now)
           const int i = game_restart;
           game_restart = -1;

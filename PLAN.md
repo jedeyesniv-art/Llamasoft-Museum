@@ -31,7 +31,9 @@ Owner 2026-12-27: the second PC is the release itself; the known hitches are fin
 Owner: "implement it as best we can, and let users tell us of any issues" (no headset here). Every room, seat, handheld and
 VR game in a PC headset (OpenXR), with its controllers or a pad: the launcher's Back > "Walk the museum in VR
 (experimental)", or museum_vr.bat. Seen only as two simulated views: NEVER RUN IN A HEADSET. Ask a tester for
-userdata\logs\museum.log (its "vr:" lines). Open: Polybius stays on its cabinet; the way in is left out; the VR games'
+userdata\logs\museum.log (its "vr:" lines) and launcher.log ("VR runtime:").
+FIRST REPORT (2026-12-27, committed; MUSEUM.md THE FIRST REPORT): a Quest 3 on Steam Link not found - the launcher now
+gives VR programs SteamVR's OpenXR runtime when SteamVR is running. WAITING ON THE TESTER: it is not confirmed. Open: Polybius stays on its cabinet; the way in is left out; the VR games'
 pictures are one eye's.
 
 ### THE STRANGER'S PASS (2026-12-22, committed e0094c2; the play folder has it)

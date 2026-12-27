@@ -318,6 +318,8 @@ func _make_txk() -> void:
 		return
 	note = "being made ready (the first time only)..."
 	txk_making = true
+	# (no headset for it, whatever the PC has: one found, it would play there itself instead of stopping)
+	Starter.setenv("XR_RUNTIME_JSON", "C:\\no-headset.json")
 	Starter.spawn(launcher.replace("/", "\\"), PackedStringArray(["--launch", "vr", "--source", src.replace("/", "\\"),
 			"--data-dir", Paths.at("Museum/vr/txk/txk_pc").replace("/", "\\")]))
 

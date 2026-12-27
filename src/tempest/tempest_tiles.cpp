@@ -14,6 +14,7 @@
 
 #include "../launcher_win.h"
 #include "../settings.h"
+#include "../vr_runtime.h"
 #include "t3k_compress.h"
 #include "vita_pkg.h"
 
@@ -103,7 +104,7 @@ bool OpenXrRuntime() {
   DWORD size = sizeof(buf);
   const bool reg = fake || (RegGetValueW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Khronos\\OpenXR\\1", L"ActiveRuntime",
                                          RRF_RT_REG_SZ, nullptr, buf, &size) == ERROR_SUCCESS && buf[0]);
-  if (!reg) return false;
+  if (!reg) return vrrt::SteamVrHere();   // (none named: SteamVR's is given to it at its start)
   return !UnderWine() || LinuxOpenXrRuntime();
 }
 
@@ -493,9 +494,30 @@ bool Prepare(const fs::path& base, const char* id, const char* version, Command*
   out->args = args;
   out->dir = dir;
   out->ours = false;
+  out->headset = vr;
   out->window = vr ? L"TxK-Stereo-Capture.exe" : L"TxK-Desktop.exe";
   (void)error;
   return true;
+}
+
+// (From the Tempest Collection's launcher, 2026-12-06: a player's PSVR2 through SteamVR - docs/tempest/NOTES.md)
+fs::file_time_type VrLogTime(const fs::path& base) {
+  std::error_code ec;
+  const auto t = fs::last_write_time(TempestDir(base) / "userdata" / "txk_pc" / "openxr.log", ec);
+  return ec ? fs::file_time_type{} : t;
+}
+bool VrColourRefused(const fs::path& base, fs::file_time_type before) {
+  const fs::path udir = TempestDir(base) / "userdata", keep = udir / "txk_pc_vr.txt";
+  if (VrLogTime(base) == before || FileSetting(keep, "color", "auto") == "srgb") return false;
+  std::ifstream f(udir / "txk_pc" / "openxr.log", std::ios::binary);
+  const std::string text((std::istreambuf_iterator<char>(f)), {});
+  // (LAUNCHER_TEST_VR_RETRY_ON=<text>, tests: another line - without a headset it stops at "Enumerate runtime extensions")
+  const char* test = std::getenv("LAUNCHER_TEST_VR_RETRY_ON");
+  if (text.find(test ? test : "does not support the selected TxK projection color format") == std::string::npos) return false;
+  std::ofstream o(keep, std::ios::binary | std::ios::trunc);
+  o << "# TxK's PC beta in VR: srgb = the headset's runtime takes sRGB colour only (found by the launcher).\ncolor = srgb\n";
+  o.close();
+  return bool(o);   // (not kept: no second start, or it would go on for ever)
 }
 
 // ---- Tempest 3000's disc offer (the Tempest launcher's questions, as they were) ----
