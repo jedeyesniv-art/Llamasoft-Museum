@@ -23,7 +23,8 @@ in the museum's 1080 picture as on the 2160 screen they were set on). TO TRY: in
 GRIDRUNNER VR / MOOSE LIFE (2026-12-27, NOT committed; MUSEUM.md section 13 GRIDRUNNER VR: ONE A; MOOSE LIFE'S PAUSE):
 the holodeck presses A once for Gridrunner (its title and level select are the player's); Moose Life pauses on Start
 and on L3, jumps on X / Square or B (the stand-in puts them into the game's own buttons). TO TRY: the jump.
-RELEASED: v1.0.0, public (2026-12-27); v1.0.1 the same day (the VR runtime below) - the updater's first real update.
+RELEASED: v1.0.0, public (2026-12-27); v1.0.1 the same day (the VR runtime below) - the updater's first real update; v1.1.0 the same day too:
+high scores, on this PC and online.
 Owner 2026-12-27: the second PC is the release itself; the known hitches are fine.
 
 ### THE MUSEUM IN VR (2026-12-23, committed; MUSEUM.md section 16 THE MUSEUM IN VR)
@@ -446,7 +447,7 @@ overhaul" has them in full):
   and tested on this PC - the player's name, server/scores, sharing and everyone's boards (8-bit + Minotaur). UP since 2026-12-27
   (llamasoft-museum-scores.jedeyesniv.workers.dev, the owner's Cloudflare account; tested with made-up players, since
   deleted; its admin key: userdata\scores_admin.txt). The owner shares from the play folder: works. The scores show in all three
-  views (the glance: NOTES.md) - the owner is to look at it. NEXT: a release, 1.1.0 (no friends' test: owner 2026-12-27). Later: the games with their own tables
+  views (the glance: NOTES.md) - in 1.1.0. Later: the games with their own tables
   (their made-in names left out), Android's way to the web, the museum's arcade.
 - Deck testing once the build is cleaner.
 - THE HOLODECK AS THE LIGHTSYNTHS' ROOM (owner 2026-12-27, AFTER THE RELEASE: "the perfect viewing environment for the

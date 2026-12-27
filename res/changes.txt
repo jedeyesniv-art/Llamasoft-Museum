@@ -1,5 +1,10 @@
 # What is new, a version at a time (newest first): shown by the launcher when it offers an update, at most five short lines.
 # tools/release_manifest.py puts a version's lines into its release. The version itself: CMakeLists.txt, project(... VERSION).
+= 1.1.0
+High scores: every 8-bit game now keeps them; hold Y in the launcher to see them
+Share your best scores online, if you want to: hold Y, then X. It is off until you turn it on
+Your best shows under each game, with the best online to chase
+A roomier List view: more of each game's story
 = 1.0.1
 VR: the museum and TxK (PC beta) should now find headsets that use SteamVR, such as a Quest on Steam Link
 TxK in VR starts again by itself if the headset refuses its colours

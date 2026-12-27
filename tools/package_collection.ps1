@@ -316,6 +316,9 @@ An unofficial archive of Llamasoft's games, made with love. Run LlamasoftMuseum.
 LEFT / RIGHT picks a game, X its version, A starts it; LT / RT the view, Start filter and sort, Back the menu.
 Every game comes back to the launcher when you quit; Back in a game opens its menu (settings, save states, quit).
 $museumLine
+HIGH SCORES: hold Y on a game (H on the keyboard). X there sets your name and, only if you want it, shares your best
+scores online: your name, a random ID, and your best score on each board with its date and version are sent.
+"Delete my online scores" on the same page takes them off again.
 YOUR OWN GAME FILES: drop them in the "Game Files" folder - any names, any folders inside. The launcher knows each
 file by its contents and puts it where its game looks for it, at every start.
 Everything else - the programs, the games, your settings and saves - is in the Collection folder.
