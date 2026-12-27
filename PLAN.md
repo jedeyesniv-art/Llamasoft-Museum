@@ -24,7 +24,8 @@ GRIDRUNNER VR / MOOSE LIFE (2026-12-27, NOT committed; MUSEUM.md section 13 GRID
 the holodeck presses A once for Gridrunner (its title and level select are the player's); Moose Life pauses on Start
 and on L3, jumps on X / Square or B (the stand-in puts them into the game's own buttons). TO TRY: the jump.
 RELEASED: v1.0.0, public (2026-12-27); v1.0.1 the same day (the VR runtime below) - the updater's first real update; v1.1.0 the same day too:
-high scores, on this PC and online.
+high scores, on this PC and online; v1.1.1: Android (online scores, buttons for fingers, its updater), native T2K's sensitivity
+(NOT in C:\Tempest2k yet). ASKED FOR: the museum on Android - first a test app, its hall alone with recorded screens (owner to say).
 Owner 2026-12-27: the second PC is the release itself; the known hitches are fine.
 
 ### THE MUSEUM IN VR (2026-12-23, committed; MUSEUM.md section 16 THE MUSEUM IN VR)
@@ -448,7 +449,7 @@ overhaul" has them in full):
   (llamasoft-museum-scores.jedeyesniv.workers.dev, the owner's Cloudflare account; tested with made-up players, since
   deleted; its admin key: userdata\scores_admin.txt). The owner shares from the play folder: works. The scores show in all three
   views (the glance: NOTES.md) - in 1.1.0. Later: the games with their own tables
-  (their made-in names left out), the museum's arcade. ANDROID: online too, with buttons for fingers, and an updater of its own (2026-12-27; after 1.1.0: a
+  (their made-in names left out), the museum's arcade. ANDROID: online too, with buttons for fingers, and an updater of its own (1.1.1: a
   release needs latest-android.tsv beside the .apk).
 - Deck testing once the build is cleaner.
 - THE HOLODECK AS THE LIGHTSYNTHS' ROOM (owner 2026-12-27, AFTER THE RELEASE: "the perfect viewing environment for the

@@ -33,7 +33,7 @@ Tools, once: C:\Android\sdk (platform 35, build-tools 35, NDK 27.2.12479018), C:
 - A RELEASE: `bash tools/android/build_apk.sh --phone --release` -> dist\LlamasoftMuseum-<version>.apk too (refuses
   without the key). The version is CMakeLists.txt's (the code x*10000 + y*100 + z). It makes
   dist\v<version>\latest-android.tsv too: ON THE GITHUB RELEASE WITH THE .apk, or no phone hears of it.
-- THE UPDATER (2026-12-27; from the version after 1.1.0: older ones are updated by hand, once): the launcher's own screens and
+- THE UPDATER (2026-12-27; from 1.1.1: older ones are updated by hand, once): the launcher's own screens and
   Updater (src/update/update.h) with another inside, src/android/update_android.cpp: latest-android.tsv -> the whole .apk into
   files/update (goes on where it stopped; SHA-256) -> Installer.java: our package, our key, newer -> Android's installer, which
   asks. Allowed first (Settings > Install unknown apps: asked for before the download). What both updaters share:

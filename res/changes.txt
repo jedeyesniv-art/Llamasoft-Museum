@@ -1,5 +1,10 @@
 # What is new, a version at a time (newest first): shown by the launcher when it offers an update, at most five short lines.
 # tools/release_manifest.py puts a version's lines into its release. The version itself: CMakeLists.txt, project(... VERSION).
+= 1.1.1
+Native Tempest 2000 and 2500: controller and spinner sensitivity, under Controls
+Android: online high scores, and a launcher laid out for fingers
+Android: the app now finds its own updates
+Fixed: the best online score stayed on screen after sharing was turned off
 = 1.1.0
 High scores: every 8-bit game now keeps them; hold Y in the launcher to see them
 Share your best scores online, if you want to: hold Y, then X. It is off until you turn it on
