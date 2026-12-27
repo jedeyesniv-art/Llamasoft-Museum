@@ -429,6 +429,20 @@ overhaul" has them in full):
 
 ### Later
 - High scores for all / most games. Deck testing once the build is cleaner.
+- THE HOLODECK AS THE LIGHTSYNTHS' ROOM (owner 2026-12-27, AFTER THE RELEASE: "the perfect viewing environment for the
+  lightsynths ... immersive and impressive, allowing maximum user flexibility, from view to controls to choosing effects
+  and music"; a live mix of two). On a side branch, in this order:
+  1. THE ROOM IS THE PICTURE: views on the glass panel, any synth in any - Screen (as now), Dome (all round and
+     overhead, mirrored at the seam; the one for VR), Tunnel, Depth (vlm_stack.gd) and Cloud (neon_cloud.gd) moved in.
+     The picture lights the room (the floor mirrors it, the grid takes its colour). A free-flying eye; a slow drift.
+  2. TWO DECKS: two synths awake, A and B, blended by the museum's own shader (no synth changed) - crossfade, add,
+     difference, one keyed by the other's brightness; or split in space (A the dome, B the floor / the depth inside
+     A). The pad plays one deck, a button swaps; the crossfader on the triggers if every synth leaves them free (TO
+     CHECK), else the X desk; a fade on the beat. Both hear the same music (the music box, the PC's sound).
+     The Deck: Neon + a second synth may not hold 60 - perhaps one heavy deck there.
+  3. SETS: a whole look (decks, effects, blend, view, music) saved by name; a mode that performs itself between sets.
+- X-RAY VIEW (owner 2026-12-27: "that sounds crazy" - later): the machine shown while a native game plays, from our
+  disassemblies - its sprites, character set, raster splits, the routine running by name.
 - ANDROID, STARTED 2026-12-24 (branch `android`; docs/android/ANDROID.md): one app, 56 tiles - the launcher and every
   game but the Windows / Steam ones, Neon and TxK -, touch controls / controllers. The first 56-tile version runs well on the owner's phone.
   The iOS games run on our own touchHLE, good on the phone (owner): OpenMinotaur is out. FOR THE OWNER, on the phone:
