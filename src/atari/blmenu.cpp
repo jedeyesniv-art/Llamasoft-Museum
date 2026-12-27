@@ -588,17 +588,36 @@ void Draw(SDL_Renderer* ren, int w, int h) {
   std::string name = title, sub = "Settings";
   if (size_t d = title.find(" - "); d != std::string::npos) name = title.substr(0, d), sub = title.substr(d + 3);
   name = Lower(name), sub = Lower(sub);
+  const bool covered = g_edit >= 0 && SDL_ScreenKeyboardShown(g_window);   // (a phone's keyboard over the rows: typed up here)
+  if (covered) {
+    sub = items[size_t(g_edit)].label + ":  Enter saves it";
+    name = g_edit_text.substr(0, g_edit_pos) + "_" + g_edit_text.substr(g_edit_pos);
+  }
   float tu = 40 * u;
   if (sans::Width(name, tu, sans::SemiBold) > room) tu *= room / sans::Width(name, tu, sans::SemiBold);
   sans::Text(ren, name, x0, pad - 6 * u, tu, kInk, 1.f, -1, sans::SemiBold);
   const float sub_y = pad + 46 * u;
-  sans::Text(ren, g_paused_note ? sub + "  -  game paused" : sub, x0, sub_y, 22 * u, kSoft, 1.f, -1);
+  sans::Text(ren, g_paused_note && !covered ? sub + "  -  game paused" : sub, x0, sub_y, 22 * u, kSoft, 1.f, -1);
   const float rule_y = sub_y + 44 * u;
   FillRect(ren, x0, rule_y, room, std::max(1.f, std::round(2 * u)), kInk, 0.5f);
 
   // Help at the bottom (wrapped), under its own faint rule.
   const Kind sel_kind = items[g_sel].kind;
-  const std::string help = Say(g_edit >= 0
+  bool fingers = false;
+#ifdef __ANDROID__
+  {   // no pad but the one drawn on the screen (src/android/shim.cpp's, a virtual one)
+    int n = 0;
+    SDL_JoystickID* ids = SDL_GetGamepads(&n);
+    fingers = true;
+    for (int k = 0; ids && k < n; ++k) fingers = fingers && SDL_IsJoystickVirtual(ids[k]);
+    SDL_free(ids);
+  }
+#endif
+  const std::string help = Say(fingers
+      ? (g_edit >= 0 ? "Type, then Enter saves. A tap beside the menu leaves it as it was."
+         : g_capture != 0 ? "Press the button to bind. A tap beside the menu leaves it as it was."
+         : "Tap a line to choose or change it: a value's left half goes back, its right half on. Drag to scroll. Tap beside the menu to close it.")
+      : g_edit >= 0
       ? "Up / Down change the letter, Left / Right move, {Y} deletes - or type. {A} / Enter saves, {B} / Esc cancels."
       : sel_kind == Kind::Text
       ? "{A}: change it (pad or keyboard). {B} / {Back} closes."

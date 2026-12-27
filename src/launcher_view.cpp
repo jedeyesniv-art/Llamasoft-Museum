@@ -290,10 +290,39 @@ void Header(int sel, int n) {
     Text(names[i], x, y + 20 * u, size, on ? kField : kInk, on ? sans::SemiBold : sans::Medium);
     AddHit(HitKind::Shelf, int(i), x - gap / 2, y, ws[i] + gap, ShelfH());
   }
-  sans::Rich(g_ren, "{LB}", Margin(), y + 20 * u, 24 * u, kInk, kDeep);
-  sans::Rich(g_ren, "{RB}", x_max + 24 * u, y + 20 * u, 24 * u, kInk, kDeep);
+  if (Fingers()) {
+    Text("\xe2\x86\x90", Margin() + 10 * u, y + 14 * u, 32 * u, kInk, sans::SemiBold);
+    Text("\xe2\x86\x92", x_max + 34 * u, y + 14 * u, 32 * u, kInk, sans::SemiBold);
+  } else {
+    sans::Rich(g_ren, "{LB}", Margin(), y + 20 * u, 24 * u, kInk, kDeep);
+    sans::Rich(g_ren, "{RB}", x_max + 24 * u, y + 20 * u, 24 * u, kInk, kDeep);
+  }
   AddHit(HitKind::Hint, kHintShelfPrev, Margin() - 10 * u, y, 70 * u, ShelfH());
   AddHit(HitKind::Hint, kHintShelfNext, x_max + 14 * u, y, 70 * u, ShelfH());
+}
+
+// For fingers: a row of buttons instead, the first the one that matters.
+constexpr float kButtonH = 72;
+void ButtonRow(const Entry& e, float y, bool list) {
+  const float u = U(), size = 26 * u, gap = 16 * u, bh = kButtonH * u;
+  std::vector<std::pair<std::string, int>> parts;
+  if (list && g_doc_pick >= 0 && !ldocs::For(e.id).empty()) parts = {{"Read it", kHintStart}, {"Back to the text", kHintB}};
+  else {
+    parts.push_back({Sentence(e.action), kHintStart});
+    if (e.can_favourite) parts.push_back({e.favourite ? "Take off favourites" : "Favourite", kHintFavourite});
+    if (!list && g_glance && g_glance->kept) parts.push_back({"High scores", kHintScores});
+    parts.push_back({"Filter and sort", kHintFilter});
+    parts.push_back({"Menu", kHintMenu});
+    if (g_b_clears) parts.push_back({"All games", kHintB});
+  }
+  float x = Margin();
+  for (size_t i = 0; i < parts.size(); ++i) {
+    const float bw = Tw(parts[i].first, size, sans::SemiBold) + 56 * u;
+    Fill(x, y, bw, bh, i ? kButton : kInk);
+    Text(parts[i].first, x + bw / 2, y + (bh - size) / 2 - 2 * u, size, i ? kInk : kField, sans::SemiBold, 0);
+    AddHit(HitKind::Hint, parts[i].second, x - gap / 2, y - 8 * u, bw + gap, bh + 24 * u);
+    x += bw + gap;
+  }
 }
 
 // The hint row: "(A) Start   (Y) Favourite ..." from the left margin - each part also a button for touch / mouse.
@@ -350,7 +379,7 @@ std::string SubLine(const Entry& e) {
 
 // The bottom bar of the mosaic and the grid: the game in focus - its name, its line; at the right its version (X),
 // status and setup help (a game with help to show grows the bar upward, over the tiles); then the hints.
-float BandH() { return 170 * U(); }
+float BandH() { return (Fingers() ? 206 : 170) * U(); }
 void Band(int sel, const std::string& message) {
   const float w = W(), h = H(), u = U();
   const Entry& e = g_entries[sel];
@@ -385,7 +414,7 @@ void Band(int sel, const std::string& message) {
   Text(sans::Fit(SubLine(e), 22 * u, room), Margin(), base + 72 * u, 22 * u, kDim);
   float ry = by + 26 * u;
   if (!e.variant_name.empty()) {
-    const std::string v = "{X}  " + Nice(e.variant_name);
+    const std::string v = Fingers() ? Nice(e.variant_name) + "  \xe2\x86\x92" : "{X}  " + Nice(e.variant_name);
     const float in = g_touch ? 20 * u : 0;   // a button round it
     if (g_touch) {
       const float bw = sans::RichWidth(v, 24 * u, sans::Medium) + 2 * in;
@@ -406,7 +435,8 @@ void Band(int sel, const std::string& message) {
     Text(sans::Fit(Sentence(line), 18 * u, (w - 2 * Margin()) * 0.5f), w - Margin(), ry, 18 * u, kWarn, sans::Regular, 1);
     ry += hl;
   }
-  HintRow(e, h - 50 * u, false);
+  if (Fingers()) ButtonRow(e, h - (kButtonH + 22) * u, false);
+  else HintRow(e, h - 50 * u, false);
   Message(message, by - 64 * u);
 }
 
@@ -542,7 +572,8 @@ void ListBody(int sel, float dt, const std::string& message) {
   const float w = W(), h = H(), u = U();
   const int n = int(g_entries.size());
   const Entry& e = g_entries[sel];
-  const float bar = 86 * u;
+  const bool fingers = Fingers();
+  const float bar = (fingers ? kButtonH + 36 : 86) * u;
   const float top = HeaderH() + ShelfH(), bottom = h - bar, view = bottom - top;
 
   // the directory
@@ -681,6 +712,16 @@ void ListBody(int sel, float dt, const std::string& message) {
     float x = cx;
     bool any = false;
     auto button = [&](const std::string& t, const std::string& after, int act) {
+      if (fingers) {   // a button to tap: the words alone
+        const std::string words = t.substr(t.find("}  ") + 3);
+        const float fw = Tw(words, 24 * u, sans::Medium), an = after.empty() ? 0 : Tw(after, 20 * u) + 14 * u, all = fw + an + 48 * u;
+        Fill(x, notes_top - 4 * u, all, 60 * u, kButton);
+        Text(words, x + 24 * u, notes_top + 12 * u, 24 * u, kInk, sans::Medium);
+        if (an > 0) Text(after, x + 24 * u + fw + 14 * u, notes_top + 15 * u, 20 * u, kDim);
+        AddHit(HitKind::Hint, act, x - 8 * u, notes_top - 12 * u, all + 16 * u, 76 * u);
+        x += all + 16 * u, any = true;
+        return;
+      }
       const float bw = sans::RichWidth(t, 21 * u, sans::Medium), aw = after.empty() ? 0 : Tw(after, 18 * u) + 12 * u;
       if (g_touch) Fill(x - 12 * u, notes_top - 10 * u, bw + aw + 24 * u, 44 * u, kButton);
       sans::Rich(g_ren, t, x, notes_top, 21 * u, kInk, kDark, 1, -1, sans::Medium);
@@ -695,7 +736,7 @@ void ListBody(int sel, float dt, const std::string& message) {
     }
     if (!docs.empty()) button("{LS}  " + (docs.size() == 1 ? std::string("1 document") : std::to_string(docs.size()) + " documents"), "", kHintDocs);
     if (scores) button("Hold  {Y}  All scores", "", kHintScores);
-    if (any) notes_top += 46 * u;
+    if (any) notes_top += (fingers ? 80 : 46) * u;
   }
   if (picking) {   // LS: the documents' pages, the picked one's name over them
     const int nd = int(docs.size()), at = std::clamp(g_doc_pick, 0, nd - 1);
@@ -811,7 +852,8 @@ void ListBody(int sel, float dt, const std::string& message) {
   }
 
   Fill(0, h - bar, w, bar, kDark);
-  HintRow(e, h - bar + (bar - 20 * u) / 2 - 2 * u, true);
+  if (fingers) ButtonRow(e, h - bar + 18 * u, true);
+  else HintRow(e, h - bar + (bar - 20 * u) / 2 - 2 * u, true);
   Message(message, h - bar - 64 * u);
 }
 
@@ -822,6 +864,10 @@ void SetGlance(const lscores::Glance* g) { g_glance = g; }
 
 void SetTouch(bool on) { g_touch = on; }
 bool Touch() { return g_touch; }
+bool Fingers() {
+  const double as = settings::Num("test_fingers", -1);
+  return g_touch && (as >= 0 ? as > 0 : !SDL_HasGamepad());
+}
 void SetByTouch(bool on) { g_by_touch = on; }
 void TouchDown(float x, float y) {
   const SDL_FRect& b = g_notes_box;

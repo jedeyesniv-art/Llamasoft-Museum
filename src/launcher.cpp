@@ -1524,9 +1524,7 @@ int main(int argc, char** argv) {
   lview::Init(ren, art);
   ldocs::Init(ren, base);
   lscores::Init(ren, base, udir, userdata_arg.empty() ? base / "tempest" / "userdata" : udir / "tempest");
-#ifndef __ANDROID__   // (not there yet: it needs its own way to the web)
   online::Init(scores_at, udir);
-#endif
   auto sharing = [] { return online::Ready() && settings::Str("online_scores", "0") == "1" && !settings::Str("player_name", "").empty(); };
   auto share_scores = [&] {   // (at the start, after a game, and when the name or the sharing changes)
     if (sharing()) online::Send(settings::Str("player_name", ""), lscores::Bests(settings::Str("player_name", "")));

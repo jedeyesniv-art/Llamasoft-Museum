@@ -83,6 +83,8 @@ float RowPitch();
 // the mosaic has the phone's shape (14 x 4), the version and the view are buttons, the list's cover leaves its text room.
 void SetTouch(bool on);
 bool Touch();
+// Fingers alone (a touchscreen, no pad connected): buttons with words, where a pad has its hints. (setting test_fingers: 1 / 0)
+bool Fingers();
 void TouchDown(float x, float y);        // (picture pixels) a finger lands: what glides there stops
 bool Glided();                           // ... and it did glide (that touch is no tap)
 void TouchPull(float dy);                // it has moved this far down

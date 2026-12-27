@@ -14,6 +14,7 @@
 #include <map>
 
 #include "games8.h"
+#include "launcher_view.h"
 #include "minotaur/minotaur.h"
 #include "sansfont.h"
 #include "scores.h"
@@ -453,6 +454,11 @@ void MakeTiles(const std::string& tile) {
 void Act(int act) {
   if (act == 0) Close();
   else if (act == 4) g_page = true, Close();
+  else if (act == 5) {   // (yours, whatever online said)
+    const std::string tile = g_tiles[g_tile].first;
+    g_everyone = false;
+    MakeTiles(tile);
+  }
   else if (act == 3) {
     if (!online::Ready()) return;
     const std::string tile = g_tiles[g_tile].first, games = GamesOf(BoardsOf(tile));
@@ -572,7 +578,7 @@ void Turn(double& t, int& at, float& a, size_t n, double secs, double dt) {
 }  // namespace
 
 const Glance& Look(const std::string& tile, const std::string& version, const std::string& edition, bool share, double dt) {
-  if (const std::string of = tile + "|" + version + "|" + edition; of != g_glance_of) {
+  if (const std::string of = tile + "|" + version + "|" + edition + (share ? "|shared" : ""); of != g_glance_of) {
     g_glance_of = of, g_glance_online.clear();
     g_glance = {};
     g_glance.kept = Kept(tile);
@@ -708,11 +714,25 @@ void Draw(double dt, SDL_Gamepad* pad, bool keys) {
 
   SDL_SetRenderClipRect(g_ren, nullptr);
   Fill(0, 0, float(g_w), float(g_h), kDark, 0.93f);
-  const float pw = std::min(g_w - 48 * u, 1180 * u), px = std::round((g_w - pw) / 2), top = 24 * u, bottom = g_h - (kFoot + 24) * u;
+  const bool fingers = lview::Fingers();   // (buttons with words, a finger's size)
+  const float foot = fingers ? 108 : kFoot;
+  const float pw = std::min(g_w - 48 * u, (fingers ? 1560 : 1180) * u), px = std::round((g_w - pw) / 2), top = 24 * u, bottom = g_h - (foot + 24) * u;
   const float in = 70 * u, x0 = px + in, x1 = px + pw - in;
   Fill(px, top, pw, bottom - top, {0.13f, 0.115f, 0.105f});
-  sans::Text(g_ren, sans::Fit(g_tiles[g_tile].second, 38 * u, x1 - x0, sans::SemiBold), x0, top + 34 * u, 38 * u, kInk, 1, -1, sans::SemiBold);
   g_buttons.clear();
+  auto button = [&](const std::string& s, float x, float y, float w, float h, int act, bool on) {   // (fingers)
+    Fill(x, y, w, h, on ? kInk : Col{0.23f, 0.2f, 0.18f});
+    sans::Text(g_ren, s, x + w / 2, y + (h - 26 * u) / 2 - 2 * u, 26 * u, on ? kDark : kInk, 1, 0, sans::SemiBold);
+    if (act != 99) g_buttons.push_back({x, y - 6 * u, w, h + 12 * u, act});
+  };
+  float tw = x1 - x0;
+  if (fingers && online::Ready()) {   // yours or everyone's: the one shown is lit
+    const float bw = 170 * u;
+    button("Everyone", x1 - bw, top + 18 * u, bw, 62 * u, g_everyone ? 99 : 3, g_everyone);
+    button("Yours", x1 - 2 * bw, top + 18 * u, bw, 62 * u, g_everyone ? 5 : 99, !g_everyone);
+    tw -= 2 * bw + 24 * u;
+  }
+  sans::Text(g_ren, sans::Fit(g_tiles[g_tile].second, 38 * u, tw, sans::SemiBold), x0, top + 34 * u, 38 * u, kInk, 1, -1, sans::SemiBold);
   if (g_boards.empty()) {
     const bool here = !BoardsOf(g_tiles[g_tile].first).empty();
     const std::string why = g_everyone && !here ? "This game's scores are not online."
@@ -727,14 +747,18 @@ void Draw(double dt, SDL_Gamepad* pad, bool keys) {
   } else {
     const Board& b = g_boards[g_board];
     std::string name = b.name;
-    if (g_boards.size() > 1) name = "\xe2\x86\x90  " + name + "  \xe2\x86\x92";
-    sans::Text(g_ren, sans::Fit(name, 26 * u, x1 - x0 - 100 * u, sans::Medium), x0, top + 92 * u, 26 * u, kHead, 1, -1, sans::Medium);
-    if (g_boards.size() > 1) {
+    if (g_boards.size() > 1 && !fingers) name = "\xe2\x86\x90  " + name + "  \xe2\x86\x92";
+    sans::Text(g_ren, sans::Fit(name, 26 * u, x1 - x0 - (fingers ? 340 : 100) * u, sans::Medium), x0, top + 92 * u, 26 * u, kHead, 1, -1, sans::Medium);
+    if (g_boards.size() > 1 && fingers) {
+      button("\xe2\x86\x90", x1 - 220 * u, top + 90 * u, 102 * u, 58 * u, -2, false);
+      button("\xe2\x86\x92", x1 - 102 * u, top + 90 * u, 102 * u, 58 * u, 2, false);
+      sans::Text(g_ren, std::to_string(g_board + 1) + " / " + std::to_string(g_boards.size()), x1 - 240 * u, top + 106 * u, 22 * u, kDim, 1, 1);
+    } else if (g_boards.size() > 1) {
       sans::Text(g_ren, std::to_string(g_board + 1) + " / " + std::to_string(g_boards.size()), x1, top + 95 * u, 21 * u, kDim, 1, 1);
       g_buttons.push_back({x0 - 20 * u, top + 80 * u, (x1 - x0) / 2, 56 * u, -2});
       g_buttons.push_back({x0 + (x1 - x0) / 2, top + 80 * u, (x1 - x0) / 2 + 20 * u, 56 * u, 2});
     }
-    const float vt = top + 158 * u, view = bottom - (g_everyone && settings::Str("online_scores", "0") != "1" ? 106 : 20) * u - vt, row = kRow * u, size = 25 * u;
+    const float vt = top + (fingers ? 166 : 158) * u, view = bottom - (g_everyone && settings::Str("online_scores", "0") != "1" ? 106 : 20) * u - vt, row = kRow * u, size = 25 * u;
     g_most = std::max(0.f, float(b.rows.size()) * row - view);
     g_scroll = std::clamp(g_scroll, 0.f, g_most);
     const SDL_Rect clip{int(px), int(vt), int(pw), int(view)};
@@ -766,11 +790,26 @@ void Draw(double dt, SDL_Gamepad* pad, bool keys) {
 
   if (g_everyone && settings::Str("online_scores", "0") != "1") {   // what sharing is, before it is chosen
     Fill(px, bottom - 96 * u, pw, 96 * u, {0.17f, 0.15f, 0.135f});
-    sans::Rich(g_ren, "Your own scores are not here: sharing is off.  {X}  to turn it on.", x0, bottom - 82 * u, 22 * u, kInk, kDark, 1, -1, sans::Medium);
+    if (fingers) button("Turn it on", x1 - 200 * u, bottom - 82 * u, 200 * u, 66 * u, 4, true);
+    sans::Rich(g_ren, fingers ? "Your own scores are not here: sharing is off." : "Your own scores are not here: sharing is off.  {X}  to turn it on.", x0, bottom - 82 * u, 22 * u, kInk, kDark, 1, -1, sans::Medium);
     sans::Text(g_ren, "Only this is sent: the name you choose, and your best score on each board with its date and the game's version.",
                x0, bottom - 46 * u, 20 * u, kDim);
   }
 
+  if (fingers) {
+    Fill(0, g_h - foot * u, float(g_w), foot * u, kDark);
+    float x = px;
+    auto part = [&](const std::string& s, int act, bool on = false) {
+      const float w = sans::Width(s, 26 * u, sans::SemiBold) + 56 * u;
+      button(s, x, g_h - (foot - 18) * u, w, 72 * u, act, on);
+      x += w + 16 * u;
+    };
+    part("Back", 0, true);
+    if (g_tiles.size() > 1) part("Previous game", -1), part("Next game", 1);
+    part(online::Ready() ? "Name and sharing" : "Your name", 4);
+    if (g_everyone && g_look == online::State::NoAnswer) part("Try again", 3);
+    return;
+  }
   const float h = kFoot * u, y = g_h - h, size = 20 * u, ty = y + (h - size) / 2 - 2 * u;
   Fill(0, y, float(g_w), h, kDark);
   float x = g_w - 40 * u;

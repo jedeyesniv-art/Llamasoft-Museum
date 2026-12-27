@@ -28,6 +28,7 @@ public final class TouchHLEActivity extends SDLActivity {
             android.util.Log.e("llamasoft", "environment", e);
         }
         super.onCreate(state);
+        if (mSurface != null) mSurface.setDefaultFocusHighlightEnabled(false);   // (ProgramActivity.plain)
         setRequestedOrientation(orientation());
     }
 

@@ -7,6 +7,8 @@
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- the online high scores (off until the player turns them on; looking at them) -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <!-- the light synths, with no music of the player's to play: they listen (asked for when one starts) -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />

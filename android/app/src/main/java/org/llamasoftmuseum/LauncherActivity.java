@@ -7,6 +7,12 @@ import android.net.Uri;
 import android.os.Process;
 import android.os.SystemClock;
 import android.provider.OpenableColumns;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /** The launcher (liblauncher.so), which starts the other programs over itself. */
@@ -46,6 +52,38 @@ public class LauncherActivity extends ProgramActivity {
             if (c != null && c.moveToFirst() && c.getString(0) != null) return c.getString(0);
         } catch (Exception e) { /* it goes without a name */ }
         return "";
+    }
+
+    /** A short text from the web (post: sent to it), on the caller's own thread: its status, a new line, the text. 0: no answer. */
+    public String web(String url, String post) {
+        HttpURLConnection c = null;
+        try {
+            if (!url.startsWith("https://")) return "0\n";
+            c = (HttpURLConnection) new URL(url).openConnection();
+            c.setConnectTimeout(4000);
+            c.setReadTimeout(4000);
+            c.setUseCaches(false);
+            c.setRequestProperty("User-Agent", "LlamasoftMuseum");
+            if (post != null) {
+                byte[] b = post.getBytes(StandardCharsets.UTF_8);
+                c.setRequestMethod("POST");
+                c.setRequestProperty("Content-Type", "text/plain; charset=utf-8");
+                c.setDoOutput(true);
+                c.setFixedLengthStreamingMode(b.length);
+                try (OutputStream o = c.getOutputStream()) { o.write(b); }
+            }
+            int status = c.getResponseCode();
+            ByteArrayOutputStream all = new ByteArrayOutputStream();
+            try (InputStream in = status >= 400 ? c.getErrorStream() : c.getInputStream()) {
+                byte[] b = new byte[8192];
+                for (int n; in != null && all.size() < (1 << 20) && (n = in.read(b)) > 0; ) all.write(b, 0, n);
+            }
+            return status + "\n" + new String(all.toByteArray(), StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            return "0\n";
+        } finally {
+            if (c != null) c.disconnect();
+        }
     }
 
     private int pid() {

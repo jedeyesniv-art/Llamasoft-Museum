@@ -54,6 +54,11 @@ Tools, once: C:\Android\sdk (platform 35, build-tools 35, NDK 27.2.12479018), C:
   one button a function. A new game with buttons of its own: look there. (The iOS games and Gridrunner++ have their own touch.)
 - The launcher by finger (setting touch_ui, on here; launcher_view.cpp "touch"): pages pulled and gliding (g_games_page, the
   list's text g_notes_page), a tap selects, on the selected one starts; the mosaic 14 x 4; the view and version buttons.
+  WITH NO PAD CONNECTED (lview::Fingers; setting test_fingers = 1 / 0 tries either anywhere): a row of buttons with words in
+  place of the pad's hints (ButtonRow), the same in the high scores panel; a pad plugged in brings the hints back.
+- ONLINE HIGH SCORES (2026-12-27): src/android/net_android.cpp calls LauncherActivity.web (Java's https; the INTERNET
+  permission). While the phone's keyboard covers the menu, the name typed shows in the menu's heading (menu.cpp `covered`).
+  Android's focus highlight is off on our picture: it made it pale after a key or a pad (ProgramActivity.plain).
 - Saves, settings, logs and Game Files: Android/data/org.llamasoftmuseum/files on the phone (linked into files/app); an
   update keeps them, uninstalling deletes them.
 - menu.cpp: menu::Finger (tap a row, its value's left half steps down, drag scrolls, a tap beside closes); bigger rows.

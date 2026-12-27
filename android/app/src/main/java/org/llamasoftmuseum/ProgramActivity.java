@@ -20,7 +20,13 @@ public class ProgramActivity extends SDLActivity {
     protected void onCreate(Bundle state) {
         App.environment(this, program(), false);
         super.onCreate(state);
+        plain();
         if (!mBrokenLibraries) App.environment(this, program(), true);   // (our program starts later: at onResume)
+    }
+
+    /** Android lightens whatever holds the focus once a pad or a keyboard is used: here that is the whole picture. */
+    static void plain() {
+        if (mSurface != null) mSurface.setDefaultFocusHighlightEnabled(false);
     }
 
     @Override

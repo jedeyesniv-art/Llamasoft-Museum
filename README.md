@@ -162,7 +162,7 @@ Each 8-bit game comes twice: the original under emulation, exactly as it was, an
 - **Add to Steam** with library art, in one step.
 - **High scores:** kept for every 8-bit game, for the Minotaur games, and read from the games that save their own table.
   Your best shows under each game; hold Y for all of them.
-- **Online high scores** (Windows and Steam Deck), only if you turn them on. What is sent: the name you choose, a random
+- **Online high scores** (Windows, Steam Deck and Android), only if you turn them on. What is sent: the name you choose, a random
   ID your copy makes up, and your best score on each board with its date and the game's version. No account, no email.
   "Delete my online scores" in the launcher removes everything again.
 - **Updates:** the launcher finds a new version, asks, and fetches only what changed. Saves stay.
