@@ -54,6 +54,16 @@ public class LauncherActivity extends ProgramActivity {
         return "";
     }
 
+    // ---- the updater (src/android/update_android.cpp) ----
+
+    public WebGet webGet() { return new WebGet(); }
+    public String appVersion() { return Installer.version(this); }
+    public String installStatus() { return Installer.status(); }
+    public String installApk(String path) { return Installer.install(this, new java.io.File(path)); }
+    public boolean installAllowed() { return Installer.allowed(this); }
+    public void installAsk() { Installer.ask(this); }
+    public boolean metered() { return Installer.metered(this); }
+
     /** A short text from the web (post: sent to it), on the caller's own thread: its status, a new line, the text. 0: no answer. */
     public String web(String url, String post) {
         HttpURLConnection c = null;

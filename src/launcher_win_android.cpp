@@ -1,5 +1,5 @@
-// launcher_win_android.cpp - launcher_win.h, wine_prefix.h, steam_shortcut.h and the updater on Android: there is no
-// Steam, no Proton and no other program's window; the app is brought up to date by installing its next .apk.
+// launcher_win_android.cpp - launcher_win.h, wine_prefix.h and steam_shortcut.h on Android: there is no
+// Steam, no Proton and no other program's window. (The updater: update_android.cpp.)
 #include "launcher_win.h"
 
 #include <SDL3/SDL.h>
@@ -10,7 +10,6 @@
 #include <thread>
 
 #include "steam_shortcut.h"
-#include "update/update.h"
 #include "wine_prefix.h"
 
 namespace fs = std::filesystem;
@@ -63,18 +62,3 @@ Shortcut Find(const std::vector<fs::path>&, const std::wstring&) { return {}; }
 std::string Add(Shortcut&, const std::string&, const fs::path&, const fs::path&) { return "no Steam here"; }
 std::string WriteArt(const Shortcut&, const fs::path&) { return "no Steam here"; }
 }  // namespace steamsc
-
-namespace update {
-std::string Installed(const fs::path&) { return {}; }
-At Recover(const fs::path&) { return At::Normal; }
-void Started(const fs::path&) {}
-void Watch(const fs::path&, const std::wstring&) {}
-Updater::~Updater() {}
-void Updater::Check(const fs::path&, const std::string&) {}
-void Updater::Fetch() {}
-void Updater::Cancel() {}
-bool Updater::Install(std::string*) { return false; }
-std::string Updater::version() { return {}; }
-std::vector<std::string> Updater::notes() { return {}; }
-std::string Updater::error() { return {}; }
-}  // namespace update

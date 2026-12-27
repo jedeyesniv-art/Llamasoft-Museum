@@ -1015,7 +1015,14 @@ void Draw(SDL_Renderer* ren, int sel, double dt_in, const std::string& message) 
 }
 
 // A question over the picker: the screen dimmed, a dark panel framed in warm white.
+struct PromptButton { float x, y, w, h; int is; };
+std::vector<PromptButton> g_prompt_buttons;   // (fingers: DrawPrompt's boxes)
 int PromptHit(float x, float y) {
+  if (Fingers()) {
+    for (const PromptButton& b : g_prompt_buttons)
+      if (x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h) return b.is;
+    return -1;
+  }
   const float w = W(), h = H(), u = U(), pw = std::min(w * 0.9f, 1180 * u), foot = (h + 470 * u) / 2;
   if (y < foot - 130 * u || y > foot + 20 * u || std::fabs(x - w / 2) > pw / 2) return -1;
   return x < w / 2 ? 0 : 1;
@@ -1044,17 +1051,33 @@ void DrawPrompt(SDL_Renderer* ren, int, const std::string& title, const std::vec
   }
   // the buttons arrive as "A  COMPRESS          B  NOT NOW": each part's letter becomes the pad's button
   std::string row;
+  std::vector<std::pair<std::string, int>> words;   // (fingers: "A  " what, 0 = A)
   for (size_t i = 0; i < buttons.size();) {
     size_t j = buttons.find("   ", i);
     if (j == std::string::npos) j = buttons.size();
     std::string part = buttons.substr(i, j - i);
     if (part.size() > 3 && std::strchr("ABXY", part[0]) && part[1] == ' ' && part[2] == ' ')
-      part = std::string("{") + part[0] + "}  " + Sentence(part.substr(3));
+      words.push_back({Sentence(part.substr(3)), part[0] == 'A' ? 0 : 1}), part = std::string("{") + part[0] + "}  " + words.back().first;
     else
       part = Sentence(part);
     row += (row.empty() ? "" : "          ") + part;
     i = buttons.find_first_not_of(' ', j);
     if (i == std::string::npos) break;
+  }
+  if (Fingers()) {
+    const float size = 26 * u, bh = 72 * u, gap = 24 * u, by = y + ph - bh - 28 * u;
+    float all = -gap;
+    for (const auto& b : words) all += Tw(b.first, size, sans::SemiBold) + 72 * u + gap;
+    float bx = w / 2 - all / 2;
+    g_prompt_buttons.clear();
+    for (const auto& b : words) {
+      const float bw = Tw(b.first, size, sans::SemiBold) + 72 * u;
+      Fill(bx, by, bw, bh, b.second ? kButton : kInk);
+      Text(b.first, bx + bw / 2, by + (bh - size) / 2 - 2 * u, size, b.second ? kInk : kField, sans::SemiBold, 0);
+      g_prompt_buttons.push_back({bx - 12 * u, by - 12 * u, bw + gap, bh + gap, b.second});
+      bx += bw + gap;
+    }
+    return;
   }
   sans::Rich(ren, row, w / 2, y + ph - 70 * u, 24 * u, kInk, kDark, 1, 0, sans::Medium);
 }

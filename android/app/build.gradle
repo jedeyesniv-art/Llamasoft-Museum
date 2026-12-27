@@ -5,6 +5,8 @@ plugins { id 'com.android.application' }
 def repo = file('../..')
 // The version is the project's own (CMakeLists.txt: project(LlamasoftMuseum VERSION x.y.z)); the code x*10000 + y*100 + z.
 def appVersion = (file("${repo}/CMakeLists.txt").text =~ /project\(LlamasoftMuseum VERSION ([0-9]+)\.([0-9]+)\.([0-9]+)/)[0]
+// (-PtestVersion=9.9.9: a pretend newer one, for the updater's test - tools/android/update_check.py)
+if (project.hasProperty('testVersion')) appVersion = [''] + project.testVersion.toString().tokenize('.')
 // A RELEASE'S KEY (docs/android/ANDROID.md THE KEY): never in the repo. A properties file outside it names the keystore
 // (storeFile, storePassword, keyAlias, keyPassword); without one the app is signed with this PC's debug key.
 def keyFile = file(System.getenv('LLAMASOFT_ANDROID_KEY') ?: 'C:/Android/keys/llamasoftmuseum.properties')

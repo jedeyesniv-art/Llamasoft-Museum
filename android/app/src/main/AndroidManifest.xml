@@ -9,6 +9,9 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- the online high scores (off until the player turns them on; looking at them) -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- the updater: its new version handed to Android's installer, which asks; a word of warning on mobile data -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- the light synths, with no music of the player's to play: they listen (asked for when one starts) -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
@@ -17,6 +20,7 @@
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="true"
+        android:networkSecurityConfig="@xml/network"
         android:appCategory="game"
         android:extractNativeLibs="true"
         android:enableOnBackInvokedCallback="false"

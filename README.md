@@ -165,7 +165,8 @@ Each 8-bit game comes twice: the original under emulation, exactly as it was, an
 - **Online high scores** (Windows, Steam Deck and Android), only if you turn them on. What is sent: the name you choose, a random
   ID your copy makes up, and your best score on each board with its date and the game's version. No account, no email.
   "Delete my online scores" in the launcher removes everything again.
-- **Updates:** the launcher finds a new version, asks, and fetches only what changed. Saves stay.
+- **Updates:** the launcher finds a new version, asks, and fetches only what changed. Saves stay. (Android, after 1.1.0:
+  it fetches the new app, and Android asks before installing it.)
 - **Saves from the older collections:** the Tempest Collection, the Gridrunner Collection and Llamasoft on the Atari
   keep their scores, cartridge memories, progress and save states: Back > "Saves from an older collection" brings
   them over. The old folder is only read, and a newer save made here is never replaced.

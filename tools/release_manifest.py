@@ -6,6 +6,8 @@
         after: files-<edition>-<version>.tsv (the same, with where each file lies in the zip) and latest-<edition>.tsv
         (what the launchers ask for: the version, its notes from res\\changes.txt). These two and the zip are the
         GitHub release's files, its tag v<version>.
+    python -I tools/release_manifest.py apk <LlamasoftMuseum-x.y.z.apk> <version> <out folder>
+        latest-android.tsv: the same for the app (its .apk's name, size and SHA-256). It goes on the release too.
 
 A list holds no Game Files\\ and no userdata\\: the updater would refuse it.
 """
@@ -76,7 +78,17 @@ def of_zip(path, out):
     print('%s, latest-%s.tsv: version %s, %d files' % (files, edition, version, len(made) - 4))
 
 
+def of_apk(path, version, out):
+    os.makedirs(out, exist_ok=True)
+    n = notes(version)
+    if not n: print('WARNING: res\\changes.txt says nothing about', version)
+    write(os.path.join(out, 'latest-android.tsv'), ['llamasoft-museum-latest\t1', 'version\t' + version, 'tag\tv' + version,
+          'apk\t%s\t%d\t%s' % (os.path.basename(path), os.path.getsize(path), sha(path))] + ['new\t' + l for l in n])
+    print('latest-android.tsv: version %s' % version)
+
+
 if __name__ == '__main__':
     if len(sys.argv) == 5 and sys.argv[1] == 'installed': installed(*sys.argv[2:])
     elif len(sys.argv) == 4 and sys.argv[1] == 'zip': of_zip(*sys.argv[2:])
+    elif len(sys.argv) == 5 and sys.argv[1] == 'apk': of_apk(*sys.argv[2:])
     else: sys.exit(__doc__)

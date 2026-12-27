@@ -31,8 +31,14 @@ Tools, once: C:\Android\sdk (platform 35, build-tools 35, NDK 27.2.12479018), C:
   app is signed with this PC's debug key (android/app/build.gradle). A copy signed with one key does not install
   over a copy signed with the other: uninstall first (its saves go with it).
 - A RELEASE: `bash tools/android/build_apk.sh --phone --release` -> dist\LlamasoftMuseum-<version>.apk too (refuses
-  without the key). The version is CMakeLists.txt's (the code x*10000 + y*100 + z). The app has no updater: a new
-  version is a new APK from the release page, installed over the old one.
+  without the key). The version is CMakeLists.txt's (the code x*10000 + y*100 + z). It makes
+  dist\v<version>\latest-android.tsv too: ON THE GITHUB RELEASE WITH THE .apk, or no phone hears of it.
+- THE UPDATER (2026-12-27; from the version after 1.1.0: older ones are updated by hand, once): the launcher's own screens and
+  Updater (src/update/update.h) with another inside, src/android/update_android.cpp: latest-android.tsv -> the whole .apk into
+  files/update (goes on where it stopped; SHA-256) -> Installer.java: our package, our key, newer -> Android's installer, which
+  asks. Allowed first (Settings > Install unknown apps: asked for before the download). What both updaters share:
+  src/update/latest.cpp; net::Get here = WebGet.java. Plain http is open to 127.0.0.1 alone (res/xml/network.xml), for the test:
+  tools/android/update_check.py (a pretend 9.9.9: gradlew -PtestVersion=9.9.9).
 - Shaders changed: `python -I tools/build_shaders.py` (Windows) AND `python -I tools/build_spirv.py <each folder
   touched>` (Android: without a folder src/shaders alone); native Tempest's: `tools/tempest/t2kn_shaders.py --spirv`.
 

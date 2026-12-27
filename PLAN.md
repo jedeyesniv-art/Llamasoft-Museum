@@ -448,7 +448,8 @@ overhaul" has them in full):
   (llamasoft-museum-scores.jedeyesniv.workers.dev, the owner's Cloudflare account; tested with made-up players, since
   deleted; its admin key: userdata\scores_admin.txt). The owner shares from the play folder: works. The scores show in all three
   views (the glance: NOTES.md) - in 1.1.0. Later: the games with their own tables
-  (their made-in names left out), the museum's arcade. ANDROID: online too, with buttons for fingers (2026-12-27; after 1.1.0).
+  (their made-in names left out), the museum's arcade. ANDROID: online too, with buttons for fingers, and an updater of its own (2026-12-27; after 1.1.0: a
+  release needs latest-android.tsv beside the .apk).
 - Deck testing once the build is cleaner.
 - THE HOLODECK AS THE LIGHTSYNTHS' ROOM (owner 2026-12-27, AFTER THE RELEASE: "the perfect viewing environment for the
   lightsynths ... immersive and impressive, allowing maximum user flexibility, from view to controls to choosing effects

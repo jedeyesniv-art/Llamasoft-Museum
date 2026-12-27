@@ -41,7 +41,7 @@ public class SetupActivity extends Activity {
         box.setGravity(Gravity.CENTER);
         box.setBackgroundColor(Color.rgb(0xB4, 0x43, 0x10));
         TextView text = new TextView(this);
-        text.setText("Llamasoft Museum\nSetting up - only the first time");
+        text.setText(stamp().exists() ? "Llamasoft Museum\nSetting up the new version" : "Llamasoft Museum\nSetting up - only the first time");
         text.setTextColor(Color.rgb(0xFF, 0xF1, 0xDE));
         text.setTextSize(20);
         text.setGravity(Gravity.CENTER);

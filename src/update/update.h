@@ -52,18 +52,22 @@ class Updater {
   void Fetch();        // after Offer / Failed: gets and checks the changed files -> Ready
   void Cancel();       // what is here already is used the next time
   bool Install(std::string* err);   // after Ready: everything moved into place, or everything as it was
+  // (Android: hands the .apk to the system's installer and says false: the state stays Ready while it asks, then Failed -
+  // or the app is replaced under us)
   State state() const { return state_; }
   std::string version();
   std::vector<std::string> notes();
   uint64_t size() const { return total_; }   // to download
   uint64_t got() const { return got_; }
   std::string error();
+  std::string hint();   // Android: what else to know before saying yes ("": nothing)
  private:
   void Run(bool fetch);
   bool FindNew();
   bool FetchAll();
   bool Fail(const std::string& why);
   void Join();
+  void InstallNow();   // (Android)
   std::filesystem::path top_;
   std::string releases_, tag_, list_text_;
   List now_, next_;

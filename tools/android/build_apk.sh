@@ -20,4 +20,5 @@ if [ -n "$release" ]; then
   version=$(sed -n 's/^project(LlamasoftMuseum VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
   mkdir -p dist; cp build-android/LlamasoftMuseum.apk "dist/LlamasoftMuseum-$version.apk"
   ls -la "dist/LlamasoftMuseum-$version.apk"
+  python -I tools/release_manifest.py apk "dist/LlamasoftMuseum-$version.apk" "$version" "dist/v$version"   # (the app's updater)
 fi

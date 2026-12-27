@@ -2315,7 +2315,9 @@ int main(int argc, char** argv) {
       case Up::Getting: case Up::Ready:
         *title = "Getting version " + updater.version();
         std::snprintf(m, sizeof(m), "%.0f of %.0f MB", updater.got() / 1e6, std::max(1.0, updater.size() / 1e6));
-        *lines = {m, "The launcher starts again when it is done."};
+        if (!kAndroid) *lines = {m, "The launcher starts again when it is done."};
+        else if (updater.state() == Up::Getting) *lines = {m, "Android asks before it installs it. Then open Llamasoft Museum again."};
+        else *lines = {"Android installs it now: say yes when it asks.", "Then open Llamasoft Museum again. Your saves and settings stay."};
         *progress = updater.size() ? float(double(updater.got()) / double(updater.size())) : 0.f;
         *buttons = "B  STOP";
         break;
@@ -2326,17 +2328,20 @@ int main(int argc, char** argv) {
         lines->push_back("Nothing has changed. What was downloaded is kept for the next try.");
         *buttons = "A  TRY AGAIN          B  NOT NOW";
         break;
-      default:
-        for (const std::string& n : updater.notes()) if (lines->size() < 5) lines->push_back(n);
+      default: {
+        const std::string hint = updater.hint();
+        for (const std::string& n : updater.notes()) if (lines->size() < (hint.empty() ? 5 : 4)) lines->push_back(n);
         std::snprintf(m, sizeof(m), "%.0f MB to download. Your saves and settings stay as they are.", std::max(1.0, updater.size() / 1e6));
         lines->push_back(m);
+        if (!hint.empty()) lines->push_back(hint);
         *buttons = "A  UPDATE NOW          B  NOT NOW";
+        }
     }
   };
   auto up_answer = [&](bool yes) {
     const Up s = updater.state();
     if (s == Up::Getting) { if (!yes) updater.Cancel(), up_ask = false; return; }
-    if (s == Up::Ready) return;
+    if (s == Up::Ready) { if (kAndroid && !yes) updater.Cancel(), up_ask = false; return; }   // (Android's installer was left open)
     if (!yes) { up_ask = false; return; }
     if (s == Up::Elsewhere) { SDL_OpenURL((releases + "/latest").c_str()); up_ask = false; return; }
     updater.Fetch();
@@ -3583,7 +3588,7 @@ int main(int argc, char** argv) {
         else up_note_until = SDL_GetTicksNS() + 20000000000ull;   // (a note for a while; the menu has it from then on)
         up_by_hand = false;
       } else if (up_by_hand && (s == Up::UpToDate || s == Up::NoAnswer)) {
-        menu::Toast(s == Up::UpToDate ? "This is the newest version" : "No answer: is this PC online?", SDL_GetTicksNS());
+        menu::Toast(s == Up::UpToDate ? "This is the newest version" : kAndroid ? "No answer: is this device online?" : "No answer: is this PC online?", SDL_GetTicksNS());
         up_by_hand = false;
       } else if (s == Up::Ready) {
         std::string err;
