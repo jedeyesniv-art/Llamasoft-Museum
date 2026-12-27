@@ -443,9 +443,10 @@ overhaul" has them in full):
 - HIGH SCORES (owner 2026-12-27; NOTES.md THE HIGH SCORES). BUILT: Back > High scores (H) - the Minotaur
   games', the tables 12 other tiles save, and every 8-bit game (all but Torus, which has no score). FOR THE OWNER TO TRY:
   the panel on the pad, real runs, a two-player game. ONLINE (owner 2026-12-27: yes, Cloudflare, cheating no worry): built
-  and tested on this PC - the player's name, server/scores, sharing and everyone's boards (8-bit + Minotaur). Not up:
-  collection::kScores is empty, so the launcher shows only the name. NEXT, with the owner: the account, server/scores/
-  README.md's five commands, the address into kScores, a few friends, a release. Later: the games with their own tables
+  and tested on this PC - the player's name, server/scores, sharing and everyone's boards (8-bit + Minotaur). UP since 2026-12-27
+  (llamasoft-museum-scores.jedeyesniv.workers.dev, the owner's Cloudflare account; tested with made-up players, since
+  deleted; its admin key: userdata\scores_admin.txt). The owner shares from the play folder: works. NEXT: a few friends, a
+  release. Later: the games with their own tables
   (their made-in names left out), Android's way to the web, the museum's arcade.
 - Deck testing once the build is cleaner.
 - THE HOLODECK AS THE LIGHTSYNTHS' ROOM (owner 2026-12-27, AFTER THE RELEASE: "the perfect viewing environment for the

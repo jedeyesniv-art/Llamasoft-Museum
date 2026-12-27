@@ -15,5 +15,5 @@ inline constexpr const char* kInside = "Collection";
 inline constexpr const char* kReleases = "https://github.com/jedeyesniv-art/Llamasoft-Museum/releases";
 // The online high scores' server (src/scores_online.*; server/scores/README.md). "": there is none, and the launcher
 // shows nothing of it (until it is up).
-inline constexpr const char* kScores = "";
+inline constexpr const char* kScores = "https://llamasoft-museum-scores.jedeyesniv.workers.dev";
 }  // namespace collection

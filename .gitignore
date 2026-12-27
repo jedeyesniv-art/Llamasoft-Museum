@@ -88,3 +88,6 @@ reference/
 art/steam/
 art/sounds/
 __pycache__/
+
+# Cloudflare's tool (server/scores)
+.wrangler/
