@@ -245,7 +245,7 @@ func setup(main_: Node, room7_: Node, ud: String, port: int) -> void:
 	_build_arcade()
 	arcade = Arcade.new()
 	add_child(arcade)
-	arcade.setup(self, ud, port + 16, px0, pz, P_ROOM)   # (its four games' links: port + 16 .. 19)
+	arcade.setup(self, ud, port + 16, px0, pz, P_ROOM)   # (its five games' links: port + 16 .. 20)
 	_build_door()
 	_build_holodeck()
 	gridrunner = VrGame.new(main, "gridrunner_vr", port, ud.path_join("room8_gridrunner"), 0, true)
@@ -1668,7 +1668,7 @@ func _seq_save(n: int) -> void:
 
 
 func _tests() -> void:
-	for n in 4:   # (tests: arcadeN - at frame 60 the visitor at the working cabinet N (0 Akka Arrh, 1 I, Robot, 2 Polybius, 3 Plazma Pong), playing it)
+	for n in arcade.cabs.size():   # (tests: arcadeN - at frame 60 the visitor at the working cabinet N (0 Akka Arrh, 1 I, Robot, 2 Polybius, 3 Plazma Pong, 4 Classic Defender), playing it)
 		if main.tries.has("arcade%d" % n) and frames == 60:
 			var c = arcade.cabs[n]
 			main.player_pos = c.at + c.front() * 0.75 + Vector3(0, lv, 0)
@@ -1679,7 +1679,7 @@ func _tests() -> void:
 		if main.tries.has("arcade%d" % n) and frames % 600 == 0: print(arcade.state_text())
 		if main.tries.has("arcade%d" % n) and frames in [600, 1200] and arcade.cabs[n].exhibit.taken > 0:   # (its own picture)
 			arcade.cabs[n].exhibit.picture.get_image().save_png(main.userdata.path_join("arcade_%d.png" % frames))
-	for n in 4:   # (--x=arcfilmN: cabinet N's attract mode filmed - arcade.gd film_tick)
+	for n in arcade.cabs.size():   # (--x=arcfilmN: cabinet N's attract mode filmed - arcade.gd film_tick)
 		if main.tries.has("arcfilm%d" % n) and frames >= 30: arcade.film_tick(n)
 	# (tests: arclookN - the arcade looked at, from a place in the room's own metres (east of its west wall, south of its
 	# north wall), a turn and a tilt: 0 from the doorway, 1 the north row, 2 Polybius's nook, 3 its stain, 4 the south

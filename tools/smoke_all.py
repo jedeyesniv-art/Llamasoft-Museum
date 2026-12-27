@@ -281,6 +281,11 @@ def make_checks(versions):
     c.append(Check('plazma_pong', 'defender_2000',
                    [os.path.join(B, 'd2k.exe'), os.path.join(ROOT, 'Atari', 'Defender 2000 (1996).jag'), '--headless',
                     '--plazma-pong', '--frames=1410', ud('plazma_pong'), '--press2=1200:up:60'] + a, s))
+    # ... and straight into Classic (the museum's Defender cabinet)
+    a, s = shot_args('classic_defender', (1000, 1490))
+    c.append(Check('classic_defender', 'defender_2000',
+                   [os.path.join(B, 'd2k.exe'), os.path.join(ROOT, 'Atari', 'Defender 2000 (1996).jag'), '--headless',
+                    '--classic', '--frames=1500', ud('classic_defender')] + a, s))
     # Super Gridrunner (sgr.exe: ST, Amiga)
     for ed, extra in (('st', []), ('amiga', ['--amiga'])):
         n = 'super_gridrunner_' + ed

@@ -2339,6 +2339,9 @@ everything comes from")
   - Fire (0x40dea0): toward the cursor (engine + 0x39c / 0x3a0, from ship + 0x111 / + 0xc).
   - Trails (ship, rocks, shots): 0x412920, a point sprite per trail position sized 24 (0x432ee0, loaded at 0x41296d)
     down to 0; the shader halves it to pixels. basicShot's vtable 0x432734 (draw slot 2).
+    THE SHOTS' SIZE GOES WITH THE PICTURE'S (2026-12-27, owner: in the museum "our player bullets are too thick ...
+    2-3x too big"): pixels whatever the picture's size, and shot = 4 was chosen at 2160 lines; the museum's picture is
+    1080 at most - twice as thick. Now the setting x the picture's lines / 2160 (g_shot_lines; the log says it).
   - pcursor (vtable 0x4324fc, update slot 1) runs every frame, menus and play: the helper's per-frame hook.
   - Things: x / y / depth doubles at +4 / +0xc / +0x14, their speeds at +0x1c / +0x24 / +0x2c; state at +0xfb.
     astRock (vtable 0x43249c, update 0x416b80): state 2 comes in from depth 9 at 0.015 a frame to its settled depth

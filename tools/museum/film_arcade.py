@@ -12,16 +12,17 @@ the wall clock of each) -> Museum\\loops\\arcade_<id>.wav, and Godot writes the 
 The films are 640 x 360 (seen across the room; played, the game's own picture is on the screen): three of them at
 1280 x 720 cost the museum's frames (Theora decoding: 95% of frames 14.7 ms, not 8.3).
 
-    python -I tools/museum/film_arcade.py [akka] [irobot] [polybius] [pong] [--encode-only]   (none: all four)
+    python -I tools/museum/film_arcade.py [akka] [irobot] [polybius] [pong] [defender] [--encode-only]   (none: all five)
 """
 import os, subprocess, sys, time, wave
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
 GODOT = os.path.join(ROOT, 'third_party', 'godot', 'Godot_v4.8-stable_win64_console.exe')
 GAMES = {'akka': (0, 'Project-A.exe'), 'irobot': (1, 'Project-I.exe'), 'polybius': (2, 'Polybius.exe'),
-         'pong': (3, 'd2k.exe')}   # (Plazma Pong: Defender 2000's, d2k.exe --plazma-pong - not a Steam game)
+         'pong': (3, 'd2k.exe'),   # (Plazma Pong: Defender 2000's, d2k.exe --plazma-pong - not a Steam game)
+         'defender': (4, 'd2k.exe')}   # (Classic Defender: d2k.exe --classic)
 FPS = 30
-SIZE = {'pong': (480, 360)}   # (the films' size: 640 x 360, Plazma Pong's 4:3 picture 480 x 360 - never stretched)
+SIZE = {'pong': (480, 360), 'defender': (480, 360)}   # (the films' size: 640 x 360, Plazma Pong's 4:3 picture 480 x 360 - never stretched)
 
 
 def film(gid, encode_only):
@@ -39,7 +40,7 @@ def record(gid, n, exe, frames, raw):
     log = open(os.path.join(ROOT, 'logs', 'film_arcade_%s.txt' % gid), 'w')
     audio = subprocess.Popen([os.path.join(ROOT, 'build', 'vrexhibit', 'proc_audio.exe'), '--exe=' + exe, '--seconds=200',
                               '--out=' + raw, '--wait=120'], stdout=log, stderr=subprocess.STDOUT)
-    museum = subprocess.Popen([GODOT, '--path', os.path.join(ROOT, 'src', 'museum'), '--', '--x=warp24,nointro,arcfilm%d' % n,
+    museum = subprocess.Popen([GODOT, '--path', os.path.join(ROOT, 'src', 'museum'), '--', '--x=warp24,nointro,aside,arcfilm%d' % n,
                                '--quit-after=100000', '--userdata=' + os.path.join(ROOT, 'logs', 'film_arcade')],
                               stdout=log, stderr=subprocess.STDOUT)
     done = os.path.join(frames, 'done.txt')

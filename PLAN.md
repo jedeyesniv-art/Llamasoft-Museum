@@ -10,11 +10,19 @@ programs on their saves, each linked as an exhibit. Everything below is committe
 a possible visual overhaul - most rooms are still block-outs). The write-ups: docs/museum/MUSEUM.md, BY PLACE (its
 section numbers below): each place's Now, then its history.
 
-### THE PC WALK'S FIXES (2026-12-26, NOT committed; MUSEUM.md THE 22:34 WALK, section 16 LEAVING A GAME)
-FOR THE OWNER TO TRY (museum.bat; the play folder does not have them yet): TxK PC VR at its own speed at 120 Hz (was 2x);
+### THE PC WALK'S FIXES (2026-12-26, committed c9f844c, the play folder has them; MUSEUM.md THE 22:34 WALK, section 16 LEAVING A GAME)
+FOR THE OWNER TO TRY (the pad run of 2026-12-28, then the release): TxK PC VR at its own speed at 120 Hz (was 2x);
 Minotaur Rescue VR smooth; Llamatron on the ST without the museum's frame rate sliding; held Back and L3 at the arcade's
 cabinets (they heard neither); Polybius - L3 pauses / plays on, Back held 4 s with the wobble gets out; the Panopticon's
 hold 0.4 s. OPEN: Tempest 4000 "no music" in the Zone - not reproduced (its sound measured through title and play).
+CLASSIC DEFENDER IN THE ARCADE (2026-12-27, NOT committed; MUSEUM.md section 12 CLASSIC DEFENDER ON A DEFENDER CABINET):
+the north row's second Defender plays Defender 2000's Classic, straight in (d2k.exe --classic), on the player's own
+Defender 2000 saves. TO TRY: a top-ten score's name entry (the pad: fine, owner).
+MINOTAUR RESCUE VR'S SHOTS (2026-12-27, NOT committed): their size follows the picture's lines (they were twice as thick
+in the museum's 1080 picture as on the 2160 screen they were set on). TO TRY: in the holodeck, and from the launcher. The room board still says "Four cabinets".
+THEN, THE RELEASE (stays 1.0.0): smoke_all --all --windows; both Windows packages and the Android app made again
+(dist\'s are of 26 Dec, before the save import, the Tempest sync and these fixes); push, public, v1.0.0.
+Owner 2026-12-27: the second PC is the release itself; the known hitches are fine.
 
 ### THE MUSEUM IN VR (2026-12-23, committed; MUSEUM.md section 16 THE MUSEUM IN VR)
 Owner: "implement it as best we can, and let users tell us of any issues" (no headset here). Every room, seat, handheld and

@@ -88,7 +88,10 @@ const MODELS := {
 		"screen": [Vector3(0.0527, 0.1666, 0), Vector3(-0.9684, 0.2495, 0), Vector3(0.2495, 0.9684, 0), 0.345, Vector2(0.352, 0.476)]},   # (the middle just over its glass's bulge, 0.1733 along the normal)
 	"pong": {"file": "pong_arcade_cabin.glb", "front": "-x", "height": 1.7, "hide": [], "aspect": 4.0 / 3.0,
 		"screen": [Vector3(177.1, 184.3, -327.15), Vector3(-0.211, 0.977, 0), Vector3(-0.977, -0.211, 0), 430.0, Vector2(460, 448)]},
-	"defender": {"file": "defender_arcade.glb", "front": "+x", "height": 1.78, "hide": []},
+	# (its glass, from the model's own faces: 62 wide, 40 of it showing under its trim, leaning back 15 degrees - the
+	# game's picture 4:3 in it)
+	"defender": {"file": "defender_arcade.glb", "front": "+x", "height": 1.78, "hide": [], "aspect": 4.0 / 3.0,
+		"screen": [Vector3(52.7, 128.55, 4.15), Vector3(-0.259, 0.966, 0), Vector3(0.966, 0.259, 0), 52.0, Vector2(61.5, 51.0)]},
 	"asteroids": {"file": "asteroids_arcade.glb", "front": "+x", "height": 1.8, "hide": []},
 	"rusty": {"file": "rusty_japanese_arcade.glb", "front": "+z", "height": 1.68, "hide": []},
 	# (owner 2026-12-19: "some new arcade machines to add more variation to the arcade. Replace some doubles with these")
@@ -171,10 +174,15 @@ func setup(r8: Node3D, ud: String, port: int, room_x0: float, room_mid_z: float,
 	# (src/atari/d2k/d2k_pong.cpp: the name NOLAN's flag set, the title's selector driven to it) - first along the north
 	# wall, by the doorway; its own saves (the flag reaches the game's EEPROM: never the player's Defender 2000)
 	_working("pong", "Plazma Pong", Vector3(x0 + 1.3, 0, zs), 0.0, "own", port + 3, ud)
+	# CLASSIC DEFENDER on a Defender cabinet (owner 2026-12-27: "in Defender 2000, Jeff ported the original Defender.
+	# Let's hook up one of the Defender cabs ... it boots right into classic Defender, skipping the intros"): d2k.exe
+	# --classic (d2k_pong.cpp: the selector driven to Classic; between games it stays on its "Classic Defender" page) -
+	# the north row's second Defender; the player's own Defender 2000 saves and settings (its high scores are Classic's).
+	_working("defender", "Defender", Vector3(x0 + 5.35, 0, zs), 0.0, "own", port + 4, ud)
 	# THE DEAD. The north row (their backs to the wall, Pong first): two bare, a candy cabinet whose marquee still
-	# tries, three under sheets, one more bare at the end.
+	# tries, (the working Defender,) three under sheets, one more bare at the end.
 	var row := [["defender", 2.5, {"notice": "notice_a", "dust": 0.75}], ["asteroids", 3.4, {"dust": 0.85}],
-			["rusty", 4.3, {"glow": ArcadeSet.DYING, "dust": 0.6}], ["defender", 5.35, {"dust": 0.85}],
+			["rusty", 4.3, {"glow": ArcadeSet.DYING, "dust": 0.6}],
 			["rusty", 6.45, {"sheet": "rusty", "tint": 1}], ["cabinet", 7.55, {"dust": 0.8}],
 			["ticket", 8.6, {"dust": 0.8}]]
 	for r in row: _other(r[0], Vector3(x0 + r[1], 0, zs), 0.0, true, r[2])
@@ -428,7 +436,7 @@ func _working(id: String, title: String, at: Vector3, yaw: float, controls: Stri
 	var bought: bool = tile == "" or room8.main.have.ready(tile)
 	if bought: _film(c)   # (out of order: no attract mode - its marquee's art, dim)
 	if id == "polybius": dressing.polybius(c.at, c.front(), c.screen.origin, c.size)
-	else: dressing.screen_glow(c.screen.origin, c.screen.basis.z, {"akka": Color(0.5, 0.45, 1.0), "irobot": Color(1.0, 0.55, 0.85), "pong": Color(0.35, 0.75, 1.0)}[id], 0.55, 80 + cabs.size())
+	else: dressing.screen_glow(c.screen.origin, c.screen.basis.z, {"akka": Color(0.5, 0.45, 1.0), "irobot": Color(1.0, 0.55, 0.85), "pong": Color(0.35, 0.75, 1.0), "defender": Color(1.0, 0.35, 0.2)}[id], 0.55, 80 + cabs.size())
 	if controls == "trackball" and md.has("inner"):   # (Akka Arrh's: on its cabinet's panel, in its own units)
 		var inner: Node3D = md.inner
 		_controls(rig, inner.transform * Vector3(-0.45, 4.13, 1.15), inner.transform * Vector3(0.3, 4.12, 1.2), controls)
@@ -441,14 +449,18 @@ func _working(id: String, title: String, at: Vector3, yaw: float, controls: Stri
 		if not bought: _close_off(c, tile)
 		return
 	c.exhibit = Exhibit.new(id + "_arcade", port, ud.path_join("arcade_" + id))
-	if id != "pong" and SteamGames.wine(): c.exhibit.reap_exe = _exe(c)   # (exhibit.gd)
+	if not id in D2K and SteamGames.wine(): c.exhibit.reap_exe = _exe(c)   # (exhibit.gd)
 	c.exhibit.read_thread = not main.tries.has("noreader")   # (exhibit.gd THE READER: on the Deck its pictures were read in the frame's own time)
 	c.exhibit.asleep = true
 	c.exhibit.start_fn = _start.bind(c)
 	var dir := _dir(c)
-	if id == "pong":
-		c.exhibit.use_raw_look()   # (its CRT drawn here, from its own small picture: crt_look.gd)
-		c.exhibit.two_pads = true
+	if id in D2K:
+		# (its CRT drawn here, from its own small picture: crt_look.gd - but filmed (arcfilmN), the game's finished
+		# picture: the film is made of the exhibit's picture_image, which the raw look never fills)
+		var filmed := false
+		for t in main.tries: if str(t).begins_with("arcfilm"): filmed = true
+		if not filmed: c.exhibit.use_raw_look()
+		c.exhibit.two_pads = id == "pong"
 		if not FileAccess.file_exists(dir.path_join(_exe(c))): c.note = "no d2k.exe (build.bat)"
 		elif not FileAccess.file_exists(Paths.at(D2K_CART)): c.note = "no Defender 2000 cartridge (" + D2K_CART + ")"
 	elif dir == "" or not FileAccess.file_exists(dir.path_join(_exe(c))):
@@ -458,7 +470,7 @@ func _working(id: String, title: String, at: Vector3, yaw: float, controls: Stri
 
 
 # The cabinets' games as the launcher's tiles (have.gd); Plazma Pong's is ours (Defender 2000's, shipped).
-const TILES := {"akka": "akka_arrh", "irobot": "i_robot", "polybius": "polybius"}
+const TILES := {"akka": "akka_arrh", "irobot": "i_robot", "polybius": "polybius", "defender": "defender_2000"}
 
 
 # Not on this PC: never started (its note), brass posts round its front and the out of order sign before them.
@@ -667,25 +679,33 @@ func _notice(rig: Node3D, inner: Node3D, size: Vector3, name: String) -> void:
 const SteamGames := preload("res://steam_games.gd")
 const Ui := preload("res://ui.gd")
 func _dir(c: Cab) -> String:
-	if c.id == "pong": return Exhibit.base_dir()
+	if c.id in D2K: return Exhibit.base_dir()
 	return SteamGames.dir_of(TILES[c.id])
 
 
 func _exe(c: Cab) -> String:
-	return {"akka": "Project-A.exe", "irobot": "Project-I.exe", "polybius": "Polybius.exe", "pong": "d2k.exe"}[c.id]
+	return {"akka": "Project-A.exe", "irobot": "Project-I.exe", "polybius": "Polybius.exe", "pong": "d2k.exe", "defender": "d2k.exe"}[c.id]
 
 
 const D2K_CART := "Atari/Defender 2000 (1996).jag"
+const D2K := {"pong": "--plazma-pong", "defender": "--classic"}   # (the cabinets of d2k.exe: Defender 2000 straight into ...)
+
+
+# Classic Defender's saves: the launcher's Defender 2000 (its settings, its high scores - exhibit.gd LAUNCHER_SAVES;
+# tests given --userdata keep theirs apart). Plazma Pong keeps its own (NOLAN's flag: never the player's cartridge).
+func _saves(c: Cab) -> String:
+	if c.id == "defender" and Exhibit.shared: return Exhibit.base_dir().path_join(Exhibit.LAUNCHER_SAVES["d2k.exe"])
+	return c.exhibit.userdata
 
 
 # The game started: its copy's own folder, the museum in its environment (the stand-in's flat mode).
 func _start(c: Cab) -> void:
 	if c.note != "": return
-	if c.id == "pong":   # (Defender 2000 straight into Plazma Pong, its picture 4:3)
-		DirAccess.make_dir_recursive_absolute(c.exhibit.userdata)
+	if c.id in D2K:   # (Defender 2000 straight into Plazma Pong / Classic, its picture 4:3)
+		DirAccess.make_dir_recursive_absolute(_saves(c))
 		Starter.spawn(_dir(c).path_join("d2k.exe").replace("/", "\\"), PackedStringArray([
-				Paths.at(D2K_CART).replace("/", "\\"), "--winsize=1152x864", "--plazma-pong",
-				"--exhibit=%d" % c.exhibit.port, "--userdata=" + c.exhibit.userdata.replace("/", "\\")]
+				Paths.at(D2K_CART).replace("/", "\\"), "--winsize=1152x864", D2K[c.id],
+				"--exhibit=%d" % c.exhibit.port, "--userdata=" + _saves(c).replace("/", "\\")]
 				+ (["--exhibit-raw"] if c.exhibit.raw_look else [])))
 		return
 	var dir := _dir(c).replace("/", "\\")
@@ -852,11 +872,12 @@ func step_back() -> void:
 	played = null
 
 
-# The tile whose text {Y} shows at a cabinet (main.gd _about_tile; Plazma Pong is Defender 2000's own secret: none).
+# The tile whose text {Y} shows at a cabinet (main.gd _about_tile; Plazma Pong is Defender 2000's own secret: none;
+# Classic Defender: Defender 2000's).
 func about(p: Vector3) -> String:
 	if played != null: return ""
 	var c := _at(p, REACH)
-	return "" if c == null else {"akka": "akka_arrh", "irobot": "i_robot", "polybius": "polybius"}.get(c.id, "")
+	return "" if c == null else TILES.get(c.id, "")
 
 
 func prompt(p: Vector3) -> String:
@@ -955,7 +976,7 @@ const FILM_FPS := 30
 # (each game's stretch of its attract mode, s from its first picture [from, how long] - where it plays by itself, with
 # its sound: Akka Arrh's menu and score tables are silent, its demo from 84 s; I, Robot's title, its level and its
 # demo; Polybius's title and its music; --x=arcprobe: the first 150 s, to see)
-const FILM_WINDOW := {"akka": [84.0, 45.0], "irobot": [76.0, 48.0], "polybius": [20.0, 40.0], "pong": [22.0, 40.0]}
+const FILM_WINDOW := {"akka": [84.0, 45.0], "irobot": [76.0, 48.0], "polybius": [20.0, 40.0], "pong": [22.0, 40.0], "defender": [6.0, 40.0]}
 var film_cab: Cab = null
 var film_t0 := 0.0
 var film_slot := 0

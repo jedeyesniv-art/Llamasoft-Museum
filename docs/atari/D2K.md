@@ -420,6 +420,14 @@ Tooling pitfalls (cost time today)
   match's end starts another. (The "missing 8" is that flash: 9 ends it.) Headless: --press2=F:button[:len] (select: they leave).
   In the museum: the way in (900 frames) runs as fast as it goes; then a frame counted per tick; its small picture sent
   (--exhibit-raw, exhibit.h SendRaw) - straight from the emulator at 60, at twice its size with the frames between on a faster screen.
+- CLASSIC, STRAIGHT IN (2026-12-27, the museum's Defender cabinet; d2k.exe --classic, d2k_pong.cpp Enable(0)): Plazma
+  Pong's driver with type 0 for its goal and no flag - B to the selector, DOWN to Classic (the pages counted: 4 with
+  NOLAN's bit in the saves, 3 without), B through the play options; in play at frame 906. AFTER A GAME the cartridge
+  goes round by itself (--peek=F0:F1:18CD48): GAME OVER -> the selector on its "Classic Defender" page (type $FFFF,
+  1800 frames) -> Defender 2000's title (type 2, 1540) -> Classic's Hall of Fame (type 0, 1540) -> the selector ...
+  The cabinet stays on the Classic page: UP / DOWN are hidden from the game while the type is $FFFF (Hidden), and at
+  the title the pad is driven back to the page (125 frames; no B - the player starts the game: B, then B at "Select
+  play options"). The EEPROM keeps each mode's top four; the tenth place is 10089. NOT SEEN: the name entry.
 - SCALED OBJECTS DRAW HEIGHT + 1 ROWS (2026-12-20, owner: Plazma Pong showed no ball). The ball is a scaled bitmap
   (data $0E39F0: one row of 4 white pixels, VSCALE $7F) with HEIGHT 0, and the core drew a scaled object only while
   HEIGHT > 0 - so never; every other scaled object lost its last row (the score digits had no bottom bar: 0 looked like

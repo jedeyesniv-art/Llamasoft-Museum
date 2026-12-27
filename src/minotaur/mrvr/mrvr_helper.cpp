@@ -760,6 +760,11 @@ void __fastcall RockUpdate(void* rock, void*) {
   g_rock_update(rock);
 }
 float g_trail_size = 24.0f;
+// THE SHOTS' SIZE GOES WITH THE PICTURE'S (owner 2026-12-27: in the museum "our player bullets are too thick ... 2-3x
+// too big"). A trail's size is in pixels whatever the picture's size, and shot = 4 was chosen on the owner's screen,
+// 2160 lines; the museum's picture is 1080 at most (room8.gd MRVR_VIEW) - the same pixels on half the lines, twice as
+// thick. So: the setting times the picture's lines / 2160 (set where the device's size is: Borderless, ExhibitWindow).
+float g_shot_lines = 1.0f;
 // The saucer's collision radius (owner 2026-12-15: "make the saucer hit radius larger, changing the game's rule").
 // The game gives saucers 0.015 (the enemy bullets' size; ship, shots and the smallest rocks 0.045 / 0.03): with the
 // pad's aim a shot had to pass within 3 degrees of its middle, and flying through it killed neither. The radius is
@@ -767,7 +772,7 @@ float g_trail_size = 24.0f;
 float g_saucer_radius = 0.045f;
 
 void __fastcall ShotDraw(void* shot, void*, void* list) {
-  g_trail_size = 24.0f * g_shot;
+  g_trail_size = 24.0f * g_shot * g_shot_lines;
   g_shot_draw(shot, list);
   g_trail_size = 24.0f;
 }
@@ -903,6 +908,7 @@ void Borderless(D3DPRESENT_PARAMETERS* pp, HWND focus) {
   pp->BackBufferWidth = cw;
   pp->BackBufferHeight = ch;
   g_aspect = float(cw) / float(ch);
+  g_shot_lines = float(ch) / 2160.f;
 }
 
 unsigned g_interval = 0;
@@ -924,6 +930,8 @@ void ExhibitWindow(D3DPRESENT_PARAMETERS* pp, HWND focus) {
   g_interval = pp->PresentationInterval;
   pp->PresentationInterval = D3DPRESENT_INTERVAL_IMMEDIATE;   // (no screen to wait for: the game's own clock paces it)
   g_aspect = float(g_view_w) / float(g_view_h);
+  g_shot_lines = float(g_view_h) / 2160.f;
+  Log("the shots: %.2f of their size (%d lines)\n", g_shot_lines, g_view_h);
 }
 
 using PresentFn = HRESULT(WINAPI*)(IDirect3DDevice9*, const RECT*, const RECT*, HWND, const RGNDATA*);

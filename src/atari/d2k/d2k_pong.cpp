@@ -16,6 +16,15 @@
 // button goes back to Defender 2000's title ($0986A8). The scores are the picture numbers of two sprites ($190A84,
 // $190B04: +$10, the digit + 2 in its high byte; the first word $0113, $0013 while it flashes off).
 // (The bit reaches the EEPROM if the game saves: the museum gives the Pong cabinet saves of its own.)
+//
+// --classic (2026-12-27, the museum's Defender cabinet; owner: "Jeff ported the original Defender ... when we start
+// playing this cab it boots right into classic Defender, skipping the intros"): the same way in, to type 0 - no flag
+// (the selector's pages counted: 4 with NOLAN's bit in the player's own saves, 3 without).
+// AFTER A GAME the cartridge goes round by itself (traced, frames): GAME OVER -> the selector on its "Classic Defender"
+// page (type $FFFF, 1800) -> Defender 2000's title (type 2, 1540) -> Classic's Hall of Fame (type 0, 1540) -> the
+// selector again ... The cabinet stays on the Classic page, its own attract screen: UP / DOWN hidden from the game
+// there (Hidden: no other mode on this cabinet; "B" starts a game, OPTION its options), and when the title comes
+// the pad is driven back to that page (no "B": the player starts the game).
 #include "d2k_pong.h"
 
 #include <cstdio>
@@ -26,29 +35,38 @@ namespace d2k_pong {
 namespace {
 
 bool on = false;
+int target = 3;   // (the game type wanted: 3 Plazma Pong, 0 Classic)
+const char* Name() { return target == 3 ? "plazma pong" : "classic"; }
 enum Phase { kToSelector, kToPong, kOptions, kDone } phase = kToSelector;
 int frame = 0, wait = 0, hold = 0, held = 0, downs = 0, last_type = 2;
 bool other = false;   // (another mode came instead)
+bool start = true;    // (false: to the selector's page and no further - Classic, after its first game)
 
 }  // namespace
 
-void Enable() { on = true; }
+void Enable(int type) { on = true, target = type; }
 bool On() { return on && phase != kDone; }
 
 uint16_t Buttons(uint8_t* ram) {
-  if (!on || phase == kDone) return 0;
-  ++frame;
-  ram[0xB4C00] |= 0x04;   // (the name NOLAN entered)
+  if (!on) return 0;
   const int type = ram[0x18CD4A] << 8 | ram[0x18CD4B];
-  if (phase == kToSelector && type <= 2) last_type = type;   // (every frame: it may change while a press is held)
+  if (phase == kDone) {   // (Classic: after a game the selector, brought up by the player - to Classic again)
+    if (other || target == 3 || type > 3 || type == target) return 0;
+    std::fprintf(stderr, "classic: the title (type %d) - back to the Classic page\n", type);
+    last_type = type, phase = kToSelector, hold = 0, wait = 0, start = false;
+  }
+  ++frame;
+  if (target == 3) ram[0xB4C00] |= 0x04;   // (the name NOLAN entered)
+  if (phase == kToSelector && type <= 3) last_type = type;   // (every frame: it may change while a press is held)
   if (hold > 0) { --hold; return uint16_t(1u << held); }
   if (wait > 0) { --wait; return 0; }
   auto press = [&](int button, int then) { held = button, hold = 8, wait = then; return uint16_t(1u << button); };
   switch (phase) {
     case kToSelector:
       if (type == 0xFFFF) {
-        downs = (3 - last_type + 4) % 4;   // (DOWN goes one on: Defender 2000 -> Plazma Pong -> Classic -> Plus)
-        std::fprintf(stderr, "plazma pong: the selector, on type %d - %d down\n", last_type, downs);
+        const int pages = ram[0xB4C00] & 0x04 ? 4 : 3;
+        downs = (target - last_type + pages) % pages;   // (DOWN goes one on: Defender 2000 -> Plazma Pong -> Classic -> Plus)
+        std::fprintf(stderr, "%s: the selector, on type %d - %d down\n", Name(), last_type, downs);
         phase = kToPong, wait = 60;
         return 0;
       }
@@ -56,16 +74,20 @@ uint16_t Buttons(uint8_t* ram) {
       return 0;
     case kToPong:
       if (downs > 0) { --downs; return press(host::DOWN, 100); }
-      phase = kOptions;
-      return press(host::B, 150);
-    case kOptions:
-      if (type == 3) {
-        std::fprintf(stderr, "plazma pong: running (frame %d)\n", frame);
+      if (!start) {
         phase = kDone;
         return 0;
       }
-      if (type <= 2) {   // (a Defender game started instead: left to the player)
-        std::fprintf(stderr, "plazma pong: game type %d came instead - stopped\n", type);
+      phase = kOptions;
+      return press(host::B, 150);
+    case kOptions:
+      if (type == target) {
+        std::fprintf(stderr, "%s: running (frame %d)\n", Name(), frame);
+        phase = kDone;
+        return 0;
+      }
+      if (type <= 3) {   // (another game started instead: left to the player)
+        std::fprintf(stderr, "%s: game type %d came instead - stopped\n", Name(), type);
         phase = kDone, other = true;
         return 0;
       }
@@ -75,8 +97,13 @@ uint16_t Buttons(uint8_t* ram) {
   return 0;
 }
 
+uint16_t Hidden(const uint8_t* ram) {
+  if (!on || target != 0 || phase != kDone || other || (ram[0x18CD4A] << 8 | ram[0x18CD4B]) != 0xFFFF) return 0;
+  return uint16_t(1u << host::UP | 1u << host::DOWN);
+}
+
 bool Wanted() { return on; }
-bool Running() { return on && phase == kDone && !other; }
+bool Running() { return on && target == 3 && phase == kDone && !other; }
 
 void Match(uint8_t* ram, bool two, uint16_t* b1, uint16_t* b2) {
   if (!Running() || (ram[0x18CD4A] << 8 | ram[0x18CD4B]) != 3) return;

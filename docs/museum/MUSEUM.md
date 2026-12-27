@@ -2549,6 +2549,18 @@ Explorer pop up over the museum")
     ladder; each working screen's own light; Polybius's green. Flicker by "channels" (STEADY, BUZZ, DYING, PULSE),
     eased over 70 ms and small: no strobing, never the whole room. A thin haze in this room only (main.gd _fog: the
     menu's Haze). `dim` (haunt.gd: Polybius pulling the visitor in) still takes the room's light down.
+  - CLASSIC DEFENDER ON A DEFENDER CABINET (owner 2026-12-27: "in Defender 2000, Jeff ported the original Defender.
+    Let's hook up one of the Defender cabs ... it boots right into classic Defender, skipping the intros"): the fifth
+    working cabinet, the north row's second Defender (x0 + 5.35; link port + 20): d2k.exe --classic (docs/atari/D2K.md
+    CLASSIC, STRAIGHT IN: the selector driven to Classic, the way in run unseen as Plazma Pong's; between games the
+    cartridge's own "Classic Defender" page, UP / DOWN hidden there - no other mode on this cabinet). Its screen 4:3
+    on the model's glass (from its faces: 62 wide, 40 showing under its trim, leaning back 15 degrees), the museum's
+    CRT (raw look). THE PLAYER'S OWN Defender 2000 saves and settings (arcade.gd _saves: Classic's high scores are the
+    launcher's; tests keep theirs apart). {Y} shows Defender 2000's text; the guide book stamps Defender 2000. Its
+    film: 40 s of Classic from 6 s in, nobody at the stick (film_arcade.py defender; filmed, a d2k cabinet sends its
+    finished picture - the raw look never fills picture_image, the first film came out black). Tests: --x=warp24,
+    arcade4; logs\classic. UNTRIED: with the pad; a top-ten score's name entry (UP / DOWN are hidden only while the
+    game type reads $FFFF - the selector; if the name entry reads so too its letters would not turn).
   - THE MACHINES: the working four as before but Polybius (below). The dead: the north row (Defender with a notice,
     Asteroids, a candy cabinet whose marquee still tries, three under sheets, Defender), the east wall either side of
     Akka Arrh and I, Robot, a south row facing the aisle, one whose sheet slid to the floor, one pulled out by a ladder
@@ -2692,7 +2704,7 @@ Explorer pop up over the museum")
     pad on it); and a failed film closed only Godot's console exe, leaving the museum open - the tree is closed now.
   - Untried with the pad: the four games played; their sound levels; the films' sound in the room; Plazma Pong's
     controls.
-  - Tests: --x=warp24,arcadeN (N 0 Akka Arrh, 1 I, Robot, 2 Polybius, 3 Plazma Pong: played from frame 60), arclookN (0 to Akka / I,
+  - Tests: --x=warp24,arcadeN (N 0 Akka Arrh, 1 I, Robot, 2 Polybius, 3 Plazma Pong, 4 Classic Defender: played from frame 60), arclookN (0 to Akka / I,
     Robot, 1 the north row, 2 Polybius), arcfilmN (+ arcprobe: its first 150 s).
 
 ## 13. THE HOLODECK (room8.gd, vr_game.gd)
