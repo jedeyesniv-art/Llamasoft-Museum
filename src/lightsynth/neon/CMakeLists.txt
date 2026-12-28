@@ -119,6 +119,9 @@ if(TARGET neon_recomp AND NOT NEON_LITE_ONLY)
         # the collection's settings menu, the same files as the other programs' (..\src)
         ../menu.cpp
         ../pixfont.cpp
+        ../../sansfont.cpp
+        ../../sansfont_data.cpp
+        ../../padnames.cpp
         ../controls.cpp
         ../settings.cpp
         res/neon.rc
@@ -193,6 +196,9 @@ if(NEON_TRIMMED AND (TARGET neon_native OR NEON_LITE_ONLY) AND EXISTS "${CMAKE_C
         src/lite_runtime.cpp
         ../menu.cpp
         ../pixfont.cpp
+        ../../sansfont.cpp
+        ../../sansfont_data.cpp
+        ../../padnames.cpp
         ../controls.cpp
         ../settings.cpp
         $<$<PLATFORM_ID:Windows>:res/neon.rc>

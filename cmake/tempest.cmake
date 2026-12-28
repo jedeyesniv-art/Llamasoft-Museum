@@ -29,7 +29,7 @@ endif()
 
 set(_T "src/tempest")
 add_executable(t2k WIN32 ${CMAKE_SOURCE_DIR}/src/exhibit.cpp ${_T}/main.cpp ${_T}/host.cpp ${_T}/settings.cpp ${_T}/volume.cpp ${_T}/audio_pace.cpp
-  ${_T}/runlog.cpp ${_T}/t2k.cpp ${_T}/menu.cpp ${_T}/pixfont.cpp ${_T}/t2k_menu.cpp ${_T}/controls.cpp ${_T}/pads.cpp
+  ${_T}/runlog.cpp ${_T}/t2k.cpp ${_T}/menu.cpp src/sansfont.cpp src/sansfont_data.cpp src/padnames.cpp ${_T}/t2k_menu.cpp ${_T}/controls.cpp ${_T}/pads.cpp
   ${_T}/traps.cpp ${_T}/gpulog.cpp ${_T}/jagsurvey.cpp ${_T}/remaster.cpp ${_T}/perf.cpp ${_T}/xbr.cpp ${_T}/crt.cpp
   ${_T}/crt_menu.cpp ${_T}/t2k_native/collie.cpp ${_T}/t2k_native/flipper.cpp ${_T}/t2k_native/oracle.cpp
   res/tempest/t2k.rc)
@@ -38,7 +38,7 @@ target_compile_definitions(t2k PRIVATE _CRT_SECURE_NO_WARNINGS _USE_MATH_DEFINES
 
 # TxK (PS Vita) on the Vita3K libretro core, loaded at run time (vita3k_libretro.dll beside it)
 add_executable(txk WIN32 ${CMAKE_SOURCE_DIR}/src/exhibit.cpp ${_T}/txk_main.cpp ${_T}/volume.cpp ${_T}/txk_menu.cpp ${_T}/txk_timing.cpp ${_T}/lr_host.cpp ${_T}/settings.cpp
-  ${_T}/runlog.cpp ${_T}/menu.cpp ${_T}/pixfont.cpp ${_T}/controls.cpp ${_T}/pads.cpp)
+  ${_T}/runlog.cpp ${_T}/menu.cpp src/sansfont.cpp src/sansfont_data.cpp src/padnames.cpp ${_T}/controls.cpp ${_T}/pads.cpp)
 target_link_libraries(txk PRIVATE SDL3::SDL3-static opengl32 winmm ws2_32)   # (ws2_32: src/exhibit.cpp, the museum's link)
 target_compile_definitions(txk PRIVATE _CRT_SECURE_NO_WARNINGS _USE_MATH_DEFINES)
 

@@ -2607,6 +2607,20 @@ everything comes from")
   one put in the free place; update.log has the error's number. Tests: --no-replace (renamed, tried, renamed_crash).
   A 1.1.2 or older that fails cannot fetch this fix by itself: one download by hand.
 
+## ONE LOOK FOR EVERY MENU (2026-12-28; GitHub #7: "consistent across all games"; here only, not in the originals)
+- src/menu_look.h draws them all: each menu copy (src/menu, src/tempest, src/lightsynth, src/atari/d2k, llamatron's and
+  Trip-A-Tron's lsmenu, Neon Rev's) keeps its items, settings and input and hands its rows over. A painter puts them on
+  the screen: menu_look_sdl.h (SDL), nr_sans (Neon Rev: Direct3D 9, one letters' texture). The games' accent colours are
+  no longer shown. tools/sync/collections.json lists the copies "by hand", so a sync can't bring the old look back.
+- Buttons are named after the pad in use in all of them (pads::Say; padnames_auto.cpp where settings are numbers only),
+  except Neon Rev's (Xbox names).
+- Native T2K drew its menu inside the picture's 960 x 720: now in the window's own pixels. TxK PC's is drawn by the
+  processor (25 a second at 4K): only when it looks different (menu::Picture) - 116.
+- Neon's emulated test build (src/lsmenu.cpp, ImGui) keeps the old look: never shipped. The synths' readouts too.
+- Pictures: --menu=all --winshot=N:f.bmp (t2k, t3k, txk, d2k, retro8), --menu=F --frameshot (synths), MENU_ALL=1
+  --menu-at --menushot (llamatron, tripatron), T2KN_MENU=N, NEON_MENU_ALL=1 --neon_menu_frame, neonrev.txt menu_at.
+  Neon Rev by hand: neonrev_bat.txt must be in the game folder, or our DLL takes the run for a leftover and leaves.
+
 ## GITHUB ISSUES 4-11 (2026-12-28, one player's; measured picture by picture with --picdump)
 - Ratman (#8): XX changes at lines 509 / 510, he is drawn at 604-605, half a pass later: the view took XX at once - 14 px
   back, then 30 on, each step. Now OX until he is drawn. Blitzkrieg (#9): the old pieces, not yet POKEd over, stood beside

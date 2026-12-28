@@ -30,7 +30,7 @@ target_compile_definitions(t2kn_vlm PRIVATE _CRT_SECURE_NO_WARNINGS _USE_MATH_DE
 
 add_executable(t2k_native WIN32 src/exhibit.cpp src/tempest/t2k_runtime/app/collection/main.cpp src/tempest/t2k_runtime/app/collection/collection_menu.cpp
   src/tempest/t2k_runtime/app/collection/collection_crt.cpp
-  src/tempest/settings.cpp src/tempest/volume.cpp src/tempest/audio_pace.cpp src/tempest/runlog.cpp src/tempest/menu.cpp src/tempest/pixfont.cpp src/tempest/controls.cpp src/tempest/pads.cpp
+  src/tempest/settings.cpp src/tempest/volume.cpp src/tempest/audio_pace.cpp src/tempest/runlog.cpp src/tempest/menu.cpp src/sansfont.cpp src/sansfont_data.cpp src/padnames.cpp src/tempest/controls.cpp src/tempest/pads.cpp
   src/tempest/crt_menu.cpp res/tempest/t2k.rc)
 # Debug information in a .pdb beside the exe (no cost when running; the packaging copies the exe only): names for
 # crash reports.

@@ -62,7 +62,7 @@
 #include <complex>
 
 #include "lsmenu.h"
-#include "nr_pixfont.h"
+#include "nr_sans.h"
 #include "nr_settings.h"
 #include "../../show_pad.h"   // (the Lightshow's stick block: the collection's show_pad.cpp, built in)
 
@@ -1701,10 +1701,10 @@ __declspec(noinline) void LogStackCallers(const char* what) {
 }
 
 // ---- Neon Rev's settings menu (stage 4, 2026-12-06): the Lightsynth Collection's menu (lsmenu.cpp - Neon's copy of
-// src/menu.cpp) drawn over Neon's frame just before it is presented: nr_pixfont makes a list of coloured triangles,
+// src/menu.cpp) drawn over Neon's frame just before it is presented: nr_sans makes a list of textured triangles,
 // drawn here with the real Direct3D 9 calls (not our hooks: they would filter or count them) on the back buffer, the
-// game's state saved and put back with a state block. No textures or buffers of ours, so a device Reset needs
-// nothing. Back on the first pad or Esc opens it; while it is open the game sees no pad and no keys (HookGetState,
+// game's state saved and put back with a state block. One texture of ours (the letters), in the managed pool, so a
+// device Reset needs nothing. Back on the first pad or Esc opens it; while it is open the game sees no pad and no keys (HookGetState,
 // HookGetData, HookPeekMessageA) and Neon keeps running behind it. Settings: neonrev.txt (nr_settings), applied by
 // LoadSettings after each change. Also here: the scene's number on screen when it changes (show_scene) and the
 // timed scene change (auto_change).
@@ -1866,6 +1866,29 @@ void ShowFrame() {
   }
 }
 
+// The menu's letters (nr_sans) as a texture, made and refilled as letters are added.
+IDirect3DTexture9* MenuLetters(IDirect3DDevice9* dev) {
+  static IDirect3DTexture9* tex = nullptr;
+  static IDirect3DDevice9* made_on = nullptr;
+  static unsigned filled = 0;
+  if (dev != made_on) {   // (another device: the old texture is that one's)
+    made_on = dev, tex = nullptr, filled = 0;
+    const HRESULT hr = g_create_texture(dev, nr_sans::kAtlas, nr_sans::kAtlas, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, &tex, nullptr);
+    if (FAILED(hr)) tex = nullptr, Log("menu: its letters' texture failed (%08lx): not drawn\n", hr);
+  }
+  if (!tex || filled == nr_sans::Generation()) return tex;
+  D3DLOCKED_RECT r{};
+  if (FAILED(tex->LockRect(0, &r, nullptr, 0))) return nullptr;
+  const std::vector<uint8_t>& a = nr_sans::Atlas();
+  for (int y = 0; y < nr_sans::kAtlas; ++y) {
+    DWORD* row = reinterpret_cast<DWORD*>(static_cast<BYTE*>(r.pBits) + y * r.Pitch);
+    for (int x = 0; x < nr_sans::kAtlas; ++x) row[x] = DWORD(a[size_t(y) * nr_sans::kAtlas + x]) << 24 | 0xffffff;
+  }
+  tex->UnlockRect(0);
+  filled = nr_sans::Generation();
+  return tex;
+}
+
 // The menu's frame: input, the menu, the scene watch, then the drawing over the back buffer.
 void MenuFrame(IDirect3DDevice9* dev) {
   if (g_show) {
@@ -1928,12 +1951,12 @@ void MenuFrame(IDirect3DDevice9* dev) {
   if (FAILED(dev->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &bb)) || !bb) return;
   D3DSURFACE_DESC desc{};
   bb->GetDesc(&desc);
-  pixfont::BeginFrame();
+  nr_sans::BeginFrame();
   if (lsmenu::Shown()) lsmenu::Draw(int(desc.Width), int(desc.Height));
   lsmenu::DrawToast(int(desc.Width), int(desc.Height), now);
-  pixfont::EndFrame();
-  const std::vector<pixfont::Vertex>& v = pixfont::Vertices();
-  if (v.empty()) {
+  const std::vector<nr_sans::Vertex>& v = nr_sans::Vertices();
+  IDirect3DTexture9* letters = v.empty() ? nullptr : MenuLetters(dev);
+  if (!letters) {
     bb->Release();
     return;
   }
@@ -1954,7 +1977,7 @@ void MenuFrame(IDirect3DDevice9* dev) {
   dev->SetViewport(&vp);
   dev->SetVertexShader(nullptr);
   dev->SetPixelShader(nullptr);
-  dev->SetFVF(D3DFVF_XYZRHW | D3DFVF_DIFFUSE);
+  dev->SetFVF(D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX1);
   dev->SetRenderState(D3DRS_ZENABLE, D3DZB_FALSE);
   dev->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
   dev->SetRenderState(D3DRS_STENCILENABLE, FALSE);
@@ -1973,18 +1996,26 @@ void MenuFrame(IDirect3DDevice9* dev) {
   dev->SetRenderState(D3DRS_SRGBWRITEENABLE, FALSE);
   dev->SetRenderState(D3DRS_FILLMODE, D3DFILL_SOLID);
   dev->SetRenderState(D3DRS_SHADEMODE, D3DSHADE_GOURAUD);
-  g_set_texture(dev, 0, nullptr);
+  g_set_texture(dev, 0, letters);
   dev->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
   dev->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_DIFFUSE);
-  dev->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
+  dev->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_MODULATE);
   dev->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_DIFFUSE);
+  dev->SetTextureStageState(0, D3DTSS_ALPHAARG2, D3DTA_TEXTURE);
+  dev->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 0);
+  dev->SetTextureStageState(0, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
+  dev->SetSamplerState(0, D3DSAMP_MINFILTER, D3DTEXF_POINT);
+  dev->SetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_POINT);
+  dev->SetSamplerState(0, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
+  dev->SetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
+  dev->SetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
   dev->SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
   dev->SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
   if (SUCCEEDED(g_begin_scene(dev))) {
     constexpr size_t kChunk = 3 * 20000;
     for (size_t i = 0; i < v.size(); i += kChunk) {
       const size_t n = std::min(kChunk, v.size() - i);
-      g_draw_up(dev, D3DPT_TRIANGLELIST, UINT(n / 3), &v[i], sizeof(pixfont::Vertex));
+      g_draw_up(dev, D3DPT_TRIANGLELIST, UINT(n / 3), &v[i], sizeof(nr_sans::Vertex));
     }
     g_end_scene(dev);
   }

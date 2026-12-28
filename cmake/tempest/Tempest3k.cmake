@@ -5,7 +5,7 @@ add_executable(t3k WIN32 src/exhibit.cpp src/tempest/t3k_main.cpp
   src/tempest/t3k_runtime/native_renderer_bridge.cpp src/tempest/t3k_runtime/disc_image.cpp
   src/tempest/t3k_runtime/stb_vorbis.c
   src/tempest/t3k_native.cpp src/tempest/t3k_scores.cpp src/tempest/t3k_menu.cpp
-  src/tempest/volume.cpp src/tempest/audio_pace.cpp src/tempest/runlog.cpp src/tempest/settings.cpp src/tempest/menu.cpp src/tempest/pixfont.cpp
+  src/tempest/volume.cpp src/tempest/audio_pace.cpp src/tempest/runlog.cpp src/tempest/settings.cpp src/tempest/menu.cpp src/sansfont.cpp src/sansfont_data.cpp src/padnames.cpp
   src/tempest/controls.cpp src/tempest/pads.cpp src/tempest/crt.cpp src/tempest/crt_menu.cpp res/tempest/t2k.rc)
 target_compile_definitions(t3k PRIVATE _CRT_SECURE_NO_WARNINGS _USE_MATH_DEFINES)
 target_link_libraries(t3k PRIVATE SDL3::SDL3-static ws2_32)
@@ -48,7 +48,7 @@ endif()
 
 if(BUILD_TESTING)
   add_executable(t3k_controls_test src/tempest/tests/t3k_controls.cpp src/tempest/t3k_menu.cpp src/tempest/settings.cpp
-    src/tempest/menu.cpp src/tempest/controls.cpp src/tempest/pads.cpp src/tempest/pixfont.cpp src/tempest/crt.cpp src/tempest/crt_menu.cpp)
+    src/tempest/menu.cpp src/tempest/controls.cpp src/tempest/pads.cpp src/sansfont.cpp src/sansfont_data.cpp src/padnames.cpp src/tempest/crt.cpp src/tempest/crt_menu.cpp)
   target_include_directories(t3k_controls_test PRIVATE src/tempest)
   target_compile_definitions(t3k_controls_test PRIVATE _USE_MATH_DEFINES _CRT_SECURE_NO_WARNINGS)
   target_link_libraries(t3k_controls_test PRIVATE SDL3::SDL3-static)

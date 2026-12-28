@@ -9,7 +9,7 @@ set(LS_OUT ${CMAKE_BINARY_DIR}/lightsynth)
 set(LS_MINIZ ${CMAKE_SOURCE_DIR}/third_party/virtualjaguar/deps/libchdr/deps/miniz-3.1.1)   # (the Atari fold's copy)
 
 add_library(lscommon STATIC ${LS_DIR}/settings.cpp ${LS_DIR}/volume.cpp ${LS_DIR}/runlog.cpp ${LS_DIR}/menu.cpp
-            ${LS_DIR}/pixfont.cpp ${LS_DIR}/controls.cpp ${LS_DIR}/crt.cpp ${LS_DIR}/crt_menu.cpp ${LS_DIR}/music.cpp
+            ${LS_DIR}/pixfont.cpp src/sansfont.cpp src/sansfont_data.cpp src/padnames.cpp ${LS_DIR}/controls.cpp ${LS_DIR}/crt.cpp ${LS_DIR}/crt_menu.cpp ${LS_DIR}/music.cpp
             ${LS_DIR}/miniaudio_impl.cpp ${LS_DIR}/show_pad.cpp)
 target_include_directories(lscommon PUBLIC ${LS_DIR} ${CMAKE_SOURCE_DIR}/third_party/miniaudio)
 target_link_libraries(lscommon PUBLIC SDL3::SDL3-static)
@@ -99,7 +99,7 @@ add_executable(tripatron WIN32 ${CMAKE_BINARY_DIR}/tripatron.rc
   ${TRIP_DIR}/src/motion.cpp ${TRIP_DIR}/src/flash_guard.cpp ${TRIP_DIR}/src/cspace.cpp ${TRIP_DIR}/src/kml.cpp
   ${TRIP_DIR}/src/show_pad.cpp ${TRIP_DIR}/src/miniaudio_impl.cpp ${TRIP_DIR}/src/games.cpp ${TRIP_DIR}/src/pad.cpp
   ${TRIP_DIR}/src/crt.cpp ${TRIP_DIR}/src/savestate.cpp ${TRIP_DIR}/src/settings.cpp ${TRIP_DIR}/src/settings_menu.cpp
-  ${TRIP_DIR}/src/lsmenu.cpp ${TRIP_DIR}/src/d2k/pixfont.cpp ${TRIP_DIR}/src/glyphs.cpp ${TRIP_DIR}/src/log.cpp
+  ${TRIP_DIR}/src/lsmenu.cpp src/sansfont.cpp src/sansfont_data.cpp src/padnames_auto.cpp ${TRIP_DIR}/src/glyphs.cpp ${TRIP_DIR}/src/log.cpp
   ${TRIP_DIR}/src/crash.cpp)
 target_link_libraries(tripatron PRIVATE SDL3::SDL3-static trip_musashi)
 if(WIN32)

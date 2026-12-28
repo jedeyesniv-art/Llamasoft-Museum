@@ -87,6 +87,10 @@
     ],
     "by_hand": [
       [
+        "src/menu.cpp",
+        "src/tempest/menu.cpp - drawn in the museum's look here (src/menu_look.h): take changes to its items or input, not its drawing"
+      ],
+      [
         "CMakeLists.txt",
         "cmake/tempest.cmake (its build, rewritten for our tree)"
       ],
@@ -167,6 +171,26 @@
       ]
     ],
     "by_hand": [
+      [
+        "src/menu.cpp",
+        "src/lightsynth/menu.cpp - drawn in the museum's look here (src/menu_look.h): take changes to its items or input, not its drawing"
+      ],
+      [
+        "tripatron/src/lsmenu.cpp",
+        "src/lightsynth/tripatron/src/lsmenu.cpp - drawn in the museum's look here (src/menu_look.h): take changes to its items or input, not its drawing"
+      ],
+      [
+        "neonrev/src/lsmenu.cpp",
+        "src/lightsynth/neonrev/src/lsmenu.cpp - drawn in the museum's look here (src/menu_look.h): take changes to its items or input, not its drawing"
+      ],
+      [
+        "neonrev/src/nr_pixfont.cpp",
+        "src/lightsynth/neonrev/src/nr_sans.cpp instead (the clean sans)"
+      ],
+      [
+        "neonrev/src/nr_pixfont.h",
+        "src/lightsynth/neonrev/src/nr_sans.h instead"
+      ],
       [
         "CMakeLists.txt",
         "cmake/lightsynth.cmake"
@@ -391,6 +415,14 @@
       ]
     ],
     "by_hand": [
+      [
+        "src/d2k/menu.cpp",
+        "src/atari/d2k/menu.cpp - drawn in the museum's look here (src/menu_look.h): take changes to its items or input, not its drawing"
+      ],
+      [
+        "src/lsmenu.cpp",
+        "src/atari/lsmenu.cpp - drawn in the museum's look here (src/menu_look.h): take changes to its items or input, not its drawing"
+      ],
       [
         "CMakeLists.txt",
         "cmake/atari.cmake"

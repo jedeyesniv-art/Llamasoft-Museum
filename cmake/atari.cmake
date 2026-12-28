@@ -69,7 +69,7 @@ add_executable(llamatron WIN32
   src/atari/settings_menu.cpp
   src/atari/lsmenu.cpp
   src/atari/blmenu.cpp
-  src/sansfont.cpp src/sansfont_data.cpp   # (blmenu's text: the shared kit's clean sans)
+  src/sansfont.cpp src/sansfont_data.cpp src/padnames_auto.cpp   # (the menus' text: the shared kit)
   src/pixfont.cpp
   src/atari/steam.cpp
   src/atari/external.cpp
@@ -112,7 +112,7 @@ add_executable(d2k WIN32
   src/exhibit.cpp   # (the museum's link: --exhibit=PORT, src/exhibit_link.h)
   # the shared kit (src/): the same files the launcher and retro8 use. D2K keeps its own menu, crt_menu (on that
   # menu) and volume (its levels from llamatron.exe's command line) until the menus are one.
-  src/settings.cpp src/runlog.cpp src/pixfont.cpp src/controls.cpp src/padnames.cpp src/crt.cpp)
+  src/settings.cpp src/runlog.cpp src/sansfont.cpp src/sansfont_data.cpp src/controls.cpp src/padnames.cpp src/crt.cpp)
 # (its own folder first for its own headers - menu.h, crt_menu.h, volume.h - then src/ for the shared ones)
 target_include_directories(d2k PRIVATE ${CMAKE_SOURCE_DIR}/src/atari/d2k ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(d2k PRIVATE vj_core SDL3::SDL3-static)

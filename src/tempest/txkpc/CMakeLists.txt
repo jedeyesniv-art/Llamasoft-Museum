@@ -22,7 +22,7 @@ add_custom_command(OUTPUT "${SH}/overlay_vs.h" "${SH}/overlay_ps.h"
   COMMAND fxc /nologo /T ps_4_0 /E ps_main /Vn kOverlayPS /Fh "${SH}/overlay_ps.h" "${CMAKE_CURRENT_SOURCE_DIR}/overlay.hlsl"
   DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/overlay.hlsl")
 
-add_library(txkpc_helper SHARED txkpc_helper.cpp "${TOP}/src/tempest/menu.cpp" "${TOP}/src/tempest/pixfont.cpp"
+add_library(txkpc_helper SHARED txkpc_helper.cpp "${TOP}/src/tempest/menu.cpp" "${TOP}/src/sansfont.cpp" "${TOP}/src/sansfont_data.cpp" "${TOP}/src/padnames.cpp"
             "${TOP}/src/tempest/controls.cpp" "${TOP}/src/tempest/settings.cpp" "${TOP}/src/tempest/volume.cpp" xinput.def
             "${SH}/overlay_vs.h" "${SH}/overlay_ps.h" "${TOP}/third_party/tempest/miniz/miniz.c"
             "${TOP}/src/exhibit.cpp")   # (THE MUSEUM's link: the VR exe as an exhibit)

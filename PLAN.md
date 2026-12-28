@@ -30,7 +30,8 @@ Owner 2026-12-27: the second PC is the release itself; the known hitches are fin
 
 GITHUB ISSUES (2026-12-28, committed; NOTES.md GITHUB ISSUES 4-11): fixed #2, #4, #5, #6, #8, #9, #10, #11. TO TRY: the
 museum's sticks (dead zone 20 %, Options > Controls), Ratman, Traxx, TxK Vita with a real mouse. #3 (the
-floor marks easier to see): owner likes them as they are for now. NEXT: #7, every game's menu in our look, here only.
+floor marks easier to see): owner likes them as they are for now. #7 done (committed; NOTES.md ONE LOOK FOR EVERY
+MENU): every game's menu in our look, here only. TO TRY: the menus with a pad, TxK PC's in a headset, Android's.
 
 ### THE MUSEUM IN VR (2026-12-23, committed; MUSEUM.md section 16 THE MUSEUM IN VR)
 Owner: "implement it as best we can, and let users tell us of any issues" (no headset here). Every room, seat, handheld and

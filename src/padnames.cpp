@@ -6,7 +6,9 @@
 #include <string>
 
 #include "pads.h"
+#ifndef PADNAMES_NO_SETTINGS   // (padnames_auto.cpp: always auto)
 #include "settings.h"
+#endif
 
 namespace pads {
 namespace {
@@ -38,7 +40,11 @@ void Track(const SDL_Event& e) {
 }
 
 Style CurrentStyle() {
+#ifdef PADNAMES_NO_SETTINGS
+  const std::string forced = "auto";
+#else
   const std::string forced = settings::Str("button_names", "auto");
+#endif
   if (forced == "xbox") return Style::kXbox;
   if (forced == "playstation") return Style::kPlayStation;
   if (forced == "nintendo") return Style::kNintendo;

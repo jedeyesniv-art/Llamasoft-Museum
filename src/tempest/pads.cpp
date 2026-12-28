@@ -1,4 +1,5 @@
 // pads.cpp - see pads.h.
+#include "../pads.h"   // (Track)
 #include "pads.h"
 
 #include <cstdio>
@@ -32,6 +33,7 @@ SDL_Gamepad* ById(SDL_JoystickID id) {
 }  // namespace
 
 void HandleEvent(const SDL_Event& e) {
+  Track(e);   // (src/padnames.cpp: the pad whose button names the menu shows)
   switch (e.type) {
     case SDL_EVENT_GAMEPAD_ADDED:
       if (!ById(e.gdevice.which))

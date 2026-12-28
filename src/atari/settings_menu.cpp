@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cctype>
+#include <cstring>
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
@@ -824,7 +825,16 @@ std::string BlGlyphs(std::string s) {
 void UseBootleg(bool on) {
   g_bl = on;
   blmenu::SetStore(BlGet, BlSet);
-  blmenu::SetSay([](const std::string& s) { return BlGlyphs(remap::UiText(s)); });
+  blmenu::SetSay([](const std::string& s) {
+    std::string t = s;   // {Back}, {Start}: as written in a sentence (UiText's are capitals)
+    for (const char* tok : {"{Back}", "{Start}"})
+      for (size_t at; (at = t.find(tok)) != std::string::npos;) {
+        std::string name = BlGlyphs(remap::UiText(tok));
+        for (size_t k = 1; k < name.size(); ++k) name[k] = char(std::tolower(static_cast<unsigned char>(name[k])));
+        t.replace(at, std::strlen(tok), name);
+      }
+    return BlGlyphs(remap::UiText(t));
+  });
   blmenu::SetSlotInfo(BootlegSlotInfo);
   blmenu::SetBinds({[] { return int(remap::Functions().size()); },
                     [](int f) {

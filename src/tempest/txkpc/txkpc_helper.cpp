@@ -66,6 +66,7 @@
 #include "../settings.h"
 #include "../volume.h"
 #include "../../exhibit.h"   // (THE MUSEUM: the VR exe as an exhibit - see "THE MUSEUM" below)
+#include "../../sansfont.h"
 #include "../../exhibit_front.h"   // (THE MUSEUM keeps the keyboard: the game's windows never take it)
 #include "overlay_ps.h"
 #include "overlay_vs.h"
@@ -604,7 +605,7 @@ void InstallMenu() {
   p.Header("");
   p.ResetAll();
   p.Button("Return to launcher", menu::kQuit, true);
-  menu::SetPage(g_vr ? "TxK 2015 PC BETA VR - SETTINGS" : "TxK 2015 PC BETA - SETTINGS", std::move(p));
+  menu::SetPage(g_vr ? "TxK 2015 PC Beta VR - SETTINGS" : "TxK 2015 PC Beta - SETTINGS", std::move(p));
   menu::SetSlotInfo(SlotInfo);
 }
 
@@ -2164,6 +2165,7 @@ struct Overlay {
   int bw = 0, bh = 0, mw = 0, mh = 0;
   SDL_Surface* surface = nullptr;
   SDL_Renderer* ren = nullptr;
+  bool redraw = true;   // (a new surface / texture: the menu drawn whatever it was)
   bool ok = false;
 } g_ov;
 
@@ -2174,6 +2176,7 @@ void FreeSized() {
   Release(g_ov.frozen);
   Release(g_ov.menu_srv);
   Release(g_ov.menu_tex);
+  sans::Shutdown();   // (the menu's letters: this renderer's textures)
   if (g_ov.ren) SDL_DestroyRenderer(g_ov.ren);
   if (g_ov.surface) SDL_DestroySurface(g_ov.surface);
   g_ov.ren = nullptr;
@@ -2250,10 +2253,8 @@ bool PrepareOverlay(IDXGISwapChain* sc, ID3D11Texture2D* bb) {
       Log("overlay: frozen texture failed\n");
       return false;
     }
-    // The menu at about 1080 lines (4K: half size, scaled up smoothly): the software renderer's work stays small.
-    const int k = std::max(1, int(std::lround(bd.Height / 1080.0)));
-    g_ov.mw = int(bd.Width) / k;
-    g_ov.mh = int(bd.Height) / k;
+    g_ov.mw = int(bd.Width);   // (the picture's own size: sharp letters)
+    g_ov.mh = int(bd.Height);
     D3D11_TEXTURE2D_DESC md{};
     md.Width = UINT(g_ov.mw);
     md.Height = UINT(g_ov.mh);
@@ -2269,6 +2270,7 @@ bool PrepareOverlay(IDXGISwapChain* sc, ID3D11Texture2D* bb) {
       return false;
     }
     g_ov.surface = SDL_CreateSurface(g_ov.mw, g_ov.mh, SDL_PIXELFORMAT_RGBA32);
+    g_ov.redraw = true;
     g_ov.ren = g_ov.surface ? SDL_CreateSoftwareRenderer(g_ov.surface) : nullptr;
     if (!g_ov.ren) {
       Log("overlay: software renderer: %s\n", SDL_GetError());
@@ -2292,6 +2294,11 @@ void Freeze(ID3D11Texture2D* bb) {
 // a = a + dst_a * (1 - a)) leaves premultiplied colour, and ADD blending adds colour without coverage: drawn over the
 // game with ONE, INV_SRC_ALPHA both come out as they would on the screen.
 void UploadMenu() {
+  static uint64_t shown = 0;   // (4K takes the processor 40 ms: only when it looks different)
+  static ID3D11Texture2D* on = nullptr;
+  const uint64_t picture = menu::Picture(g_ov.ren, g_ov.mw, g_ov.mh, SDL_GetTicksNS());
+  if (picture == shown && on == g_ov.menu_tex && !g_ov.redraw) return;
+  shown = picture, on = g_ov.menu_tex, g_ov.redraw = false;
   SDL_SetRenderDrawBlendMode(g_ov.ren, SDL_BLENDMODE_NONE);
   SDL_SetRenderDrawColor(g_ov.ren, 0, 0, 0, 0);
   SDL_RenderClear(g_ov.ren);
@@ -2660,7 +2667,7 @@ VrSubmitFn g_real_submit = nullptr;
 VrConfigureFn g_real_configure = nullptr;
 const BYTE* g_vr_eye_desc = nullptr;   // the game's 2 EyeDescriptions (56 bytes: int eye, fov up / down / left / right)
 bool g_vr_we_paused = false;           // the menu paused the game (its Start): resume it on close
-constexpr int kVrMenuW = 834, kVrMenuH = 900;   // the menu's canvas: exactly its panel (menu.cpp: 278 units of h / 300)
+constexpr int kVrMenuW = 1056, kVrMenuH = 1296;   // the menu's canvas: exactly its panel (menu_look.h: 880 units of h / 1080)
 
 int __cdecl HookConfigure(const void* hmd, const void* rt, unsigned caps, const float* fovs, BYTE* out) {
   const int r = g_real_configure(hmd, rt, caps, fovs, out);
@@ -2804,6 +2811,7 @@ void VrDrawMenu(const VrEyeTexture* eyes) {
       return;
     }
     g_ov.surface = SDL_CreateSurface(g_ov.mw, g_ov.mh, SDL_PIXELFORMAT_RGBA32);
+    g_ov.redraw = true;
     g_ov.ren = g_ov.surface ? SDL_CreateSoftwareRenderer(g_ov.surface) : nullptr;
     if (!g_ov.ren) {
       Log("VR menu: software renderer: %s\n", SDL_GetError());

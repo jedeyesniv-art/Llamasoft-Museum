@@ -21,7 +21,7 @@
 #include "../settings.h"
 #include "../t3k_scores.h"
 #include "../crt.h"
-#include "../pixfont.h"
+#include "../../sansfont.h"
 #include <filesystem>
 namespace tempest_native {
 class NativeLiveHost final:public NativeMenuHost {
@@ -513,7 +513,7 @@ private:
             rateLabel_=label;rateFrom_=now;rateFrames_=frames_;displayFrames_=0;
         }
         int w=0,h=0;SDL_GetRenderOutputSize(renderer_,&w,&h);
-        if(settings::Num("show_rates",0)!=0)pixfont::Text(renderer_,rateLabel_,10,10,2,{1,0.3f,1},1,-1,0);
+        if(settings::Num("show_rates",0)!=0)sans::Text(renderer_,rateLabel_,10,10,18,{1,0.3f,1},1,-1);
         menu::DrawToast(renderer_,w,h,now);
     }
     uint64_t rateFrom_=0,rateFrames_=0,displayFrames_=0;std::string rateLabel_="Native Tempest 3000";

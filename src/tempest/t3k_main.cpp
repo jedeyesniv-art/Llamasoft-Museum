@@ -20,7 +20,7 @@
 #include "t3k_runtime/game/TempestControllerCalibration.h"
 #include "t3k_runtime/game/TempestRotaryCalibration.h"
 #include "t3k_runtime/native_collection_config.h"
-#include "pixfont.h"
+#include "../sansfont.h"
 #include <cstdio>
 #include <cstring>
 #include <cstdlib>
@@ -136,7 +136,7 @@ int run(const char* image,const std::string& scenario){bool check=!scenario.empt
     if(!media.deliver(memory,stream,4096,completed))return StartupFailed("media delivery (reading the disc)",check);memory.commit();stream.commit_frame();media.commit_frame();
     SDL_Window* window=SDL_CreateWindow("Tempest 3000",collection.width,collection.height,(check&&!SDL_getenv("T3K_CHECK_VISIBLE")?SDL_WINDOW_HIDDEN:0)|exhibit::TheLink().WindowFlags()|SDL_WINDOW_RESIZABLE|SDL_WINDOW_HIGH_PIXEL_DENSITY);std::unique_ptr<SDL_Window,decltype(&SDL_DestroyWindow)> windowOwner(window,SDL_DestroyWindow);
     SDL_Renderer* renderer=window?t3knative::CreateRenderer(window):nullptr;
-    auto destroyRenderer=[](SDL_Renderer* value){pixfont::Shutdown();t3knative::ShutdownPipeline();SDL_DestroyRenderer(value);};
+    auto destroyRenderer=[](SDL_Renderer* value){sans::Shutdown();t3knative::ShutdownPipeline();SDL_DestroyRenderer(value);};
     std::unique_ptr<SDL_Renderer,decltype(destroyRenderer)> rendererOwner(renderer,destroyRenderer);
     if(!window)return StartupFailed("creating the window",check,true);
     if(!renderer)return StartupFailed("creating the renderer",check,true);

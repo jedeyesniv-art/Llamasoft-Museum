@@ -291,8 +291,16 @@ struct Collection : Window {
         return crt.filter(renderer,picture,lights,mode,picture_columns,pal?280:240,light_layer || layered,layered,raster,web,stars);
     }
     void overlay() override {
-        if(menu::Shown())menu::Draw(renderer,960,720);
-        menu::DrawToast(renderer,960,720,SDL_GetTicksNS());
+        {   // the menu in the window's own pixels, as every other game's (not the picture's 960 x 720: soft letters)
+            int lw=0,lh=0,ow=0,oh=0;SDL_RendererLogicalPresentation mode=SDL_LOGICAL_PRESENTATION_DISABLED;SDL_Rect area{};
+            SDL_GetRenderLogicalPresentation(renderer,&lw,&lh,&mode);SDL_GetRenderViewport(renderer,&area);
+            SDL_SetRenderViewport(renderer,nullptr);
+            SDL_SetRenderLogicalPresentation(renderer,0,0,SDL_LOGICAL_PRESENTATION_DISABLED);
+            SDL_GetRenderOutputSize(renderer,&ow,&oh);
+            if(menu::Shown())menu::Draw(renderer,ow,oh);
+            menu::DrawToast(renderer,ow,oh,SDL_GetTicksNS());
+            SDL_SetRenderLogicalPresentation(renderer,lw,lh,mode);SDL_SetRenderViewport(renderer,&area);
+        }
         take_winshot();
     }
     // (collection) T2KN_WINSHOT=N:file.bmp,... (tests): the window as presented after N vertical blanks.
@@ -403,6 +411,9 @@ struct Collection : Window {
     // (tests) T2KN_VLM_REROLL=N: one reroll at refresh N
     bool reroll_test(){static const char* e=SDL_getenv("T2KN_VLM_REROLL");static bool done=false;
         if(!e || done || refreshes<uint64_t(SDL_atoi(e)))return false;done=true;return true;}
+    // (tests) T2KN_MENU=N: the menu opened at refresh N, every section
+    bool menu_test(){static const char* e=SDL_getenv("T2KN_MENU");static bool done=false;
+        if(!e || done || refreshes<uint64_t(SDL_atoi(e)))return false;done=true;return true;}
     // (tests) T2KN_PRESS=R:fn,... (fn = fire / jump / zap / option / pause / camera): that function held for 4
     // refreshes from refresh R, as a keyboard key would be; R-E:fn holds it from R to E. left / right: the stick
     // pushed that way (bits 30 / 31, taken out before the controls see them); up / down: bits 28 / 29;
@@ -462,6 +473,7 @@ struct Collection : Window {
         auto* pad=pads::Current();
         const bool back=pad && SDL_GetGamepadButton(pad,SDL_GAMEPAD_BUTTON_BACK);
         if(back && !last_back && !menu::IsOpen())menu::Open();
+        if(menu_test())menu::Open(true);
         last_back=back;
         if(menu::IsOpen()){pause_menu(memory);pad=pads::Current();}
         if(quit)return;

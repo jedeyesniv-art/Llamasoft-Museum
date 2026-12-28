@@ -89,6 +89,9 @@ int Update(const Nav& nav, uint64_t now_ns);   // an Action (or a game's own id)
 // Keyboard typing for an open text entry (Text items): hand every SDL event to it; true = used.
 bool HandleEvent(const SDL_Event& e);
 void Draw(SDL_Renderer* ren, int out_w, int out_h);
+// A number for what Draw and DrawToast would show now: the same = the same picture (TxK PC's menu, drawn by the
+// processor, is drawn again only when it changes).
+uint64_t Picture(SDL_Renderer* ren, int out_w, int out_h, uint64_t now_ns);
 // Text shown next to the slot_info items for the current slot ("empty", "8 Nov 22:14").
 void SetSlotInfo(std::function<std::string()> f);
 

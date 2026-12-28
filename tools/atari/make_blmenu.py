@@ -39,8 +39,8 @@ h = must(h, "void SetSlotInfo(std::function<std::string()> f);",
 # --- implementation
 c = must(c, "// menu.cpp - see menu.h.", "// blmenu.cpp - see blmenu.h (src/menu.cpp for llamatron.exe; KEEP ALIKE). menu.cpp:")
 c = must(c, '#include "menu.h"', '#include "blmenu.h"')
-c = must(c, '#include "controls.h"\n#include "pads.h"\n#include "sansfont.h"\n#include "settings.h"\n',
-         '#include <functional>\n#include <string>\n\n#include "../sansfont.h"   // (src/sansfont: the shared kit)\n')
+c = must(c, '#include "controls.h"\n#include "menu_look_sdl.h"\n#include "pads.h"\n#include "settings.h"\n',
+         '#include <functional>\n#include <string>\n\n#include "../menu_look_sdl.h"   // (the shared kit)\n')
 c = must(c, "namespace menu {\nnamespace {\n", """namespace blmenu {
 namespace {
 // (llamatron) the settings store and the Buttons rows, set by the panel (settings_menu.cpp)

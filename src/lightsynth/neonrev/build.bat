@@ -13,7 +13,7 @@ set "OUT=%~dp0..\..\..\build\lightsynth\Neon Rev"
 if not exist "%OUT%" mkdir "%OUT%"
 rem the icon and version information (res\neonrev.rc)
 rc /nologo /fo "%OUT%\neonrev.res" "%~dp0res\neonrev.rc" || exit /b 1
-cl /nologo /O2 /MT /LD /EHsc /std:c++17 /utf-8 /D_CRT_SECURE_NO_WARNINGS "%SRC%\d3d9_proxy.cpp" "%SRC%\lsmenu.cpp" ^
-   "%SRC%\nr_pixfont.cpp" "%SRC%\nr_settings.cpp" "%~dp0..\show_pad.cpp" "%OUT%\neonrev.res" ^
+cl /nologo /O2 /MT /LD /EHsc /std:c++17 /utf-8 /D_CRT_SECURE_NO_WARNINGS /I "%~dp0..\..\..\third_party\SDL\include" "%SRC%\d3d9_proxy.cpp" "%SRC%\lsmenu.cpp" ^
+   "%SRC%\nr_sans.cpp" "%~dp0..\..\sansfont_data.cpp" "%SRC%\nr_settings.cpp" "%~dp0..\show_pad.cpp" "%OUT%\neonrev.res" ^
    /Fo"%OUT%\\" /Fe"%OUT%\d3d9.dll" ^
    /link /DEF:"%SRC%\d3d9_proxy.def" user32.lib winmm.lib ole32.lib || exit /b 1

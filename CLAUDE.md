@@ -103,9 +103,9 @@ games and files the Collection has - it would have zero games without it. A rele
   XInput-only helpers); src/exhibit_front.h (every helper that shows another program's game in the museum: its
   windows never take the keyboard from the museum - use it in a new one); src/intro_skip.h (a helper inside a game:
   its clock run fast through its timed warnings and logos - the launcher's introskip helper and the museum's
-  stand-in). D2K builds settings / runlog / pixfont / controls / crt; llamatron builds pixfont, and its blmenu is
-  made from src/menu by tools/atari/make_blmenu.py (remake it after changing src/menu.cpp). Tempest / Lightsynth /
-  Gridrunner-PC keep their own copies (synced from their originals).
+  stand-in). D2K builds settings / runlog / controls / crt; llamatron's blmenu is made from src/menu by
+  tools/atari/make_blmenu.py (remake it after changing src/menu.cpp). Tempest / Lightsynth / Gridrunner-PC keep their
+  own copies (synced from their originals) - but EVERY MENU'S LOOK is src/menu_look.h, here only: change it there.
 - ANDROID (on main since 1.0.0; commits go to main - one source for PC and Android): android/, src/android, tools/android; READ docs/android/ANDROID.md. `bash
   tools/android/build_apk.sh --phone` -> build-android\LlamasoftMuseum.apk. Its source lists come from CMakeLists.txt.
 - GAME FILES: one folder, "Game Files" (or the setting game_files): the launcher knows each file by size + CRC-32

@@ -6,6 +6,7 @@
 #include "music_picker.h"
 #include "native.h"
 #include "pixfont.h"
+#include "../../../sansfont.h"
 #include "settings.h"
 
 #include <rex/logging.h>
@@ -290,6 +291,7 @@ void ToggleReadout() {
 void Shutdown() {
   g_quitting = true;
   pixfont::Shutdown();
+  sans::Shutdown();
 }
 
 }  // namespace native_ui

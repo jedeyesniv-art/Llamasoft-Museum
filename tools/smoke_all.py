@@ -87,7 +87,9 @@ CHANGED_FILES = [
     ('tests/wine_prefix_test', {'wine_prefix_test'}), ('src/update/', {'llamasoft', 'update_test'}),
     ('tests/update_test', {'update_test'}), ('tools/update_check', {'update_test'}), ('tools/release_manifest', {'update_test'}), ('src/minotaur/', {'llamasoft'}), ('res/credits.txt', {'llamasoft'}),
     ('res/gamefiles.tsv', {'llamasoft'}), ('res/collection.rc', {'llamasoft'}), ('art/', {'llamasoft'}),
-    ('src/menu.', KIT), ('src/pixfont.', KIT), ('src/controls.', KIT), ('src/pads', KIT), ('src/padnames.', KIT),
+    # (every menu's look and letters: src/menu_look.h)
+    ('src/menu_look', KIT | TEMPEST | SYNTHS), ('src/sansfont', KIT | TEMPEST | SYNTHS), ('src/titled.', KIT | TEMPEST | SYNTHS),
+    ('src/menu.', KIT), ('src/pixfont.', KIT), ('src/controls.', KIT), ('src/pads', KIT), ('src/padnames', KIT | TEMPEST | SYNTHS),
     ('src/settings.', KIT), ('src/runlog.', KIT), ('src/crt', KIT), ('src/volume.', KIT), ('src/radial.', KIT),
     ('src/exhibit.', {'retro8'}), ('src/collection.h', KIT), ('src/shaders/', KIT),
     ('src/pcvm/', set()), ('src/museum/', {'museum'}), ('src/pshid.h', set()),   # (no checks: the pcvm games, VR)
