@@ -323,6 +323,16 @@ mwenge's commented source: reference\hellgate\src\hellgate.asm (its labels below
   two or three IRQs - 20 to 75 ms long, unevenly. VICE's: the same gaps (150-165 ms) and lengths (20-80); run-ahead on or
   off gives the same samples. Could be evened (the SID given each write at once, as the VIC-20 hears it): the owner's call.
 
+## TxK in Game Files, Space Giraffe + the overlay (a reddit report, 2026-12-28)
+- TXK: the sorter knew one dump of the European TxK, file by file; the American one, another dump or a .pkg + licence -
+  all of which txk.exe plays, and which the launcher's own help asked for - was passed over in silence. Now (gamefiles.cpp
+  PlaceTxk*): a folder with eboot.bin + sce_sys\param.sfo naming PCSB00494 / PCSE00397, any name -> Tempest\<title ID>;
+  TxK's .pkg and its licence -> Tempest\ (the licence under the package's name; a corrected key replaces it). A Vitamin dump
+  is not taken (Vita3K refuses it: the help says so). Still not looked into: zips.
+- SPACE GIRAFFE ("had to disable the helper", "turning the Steam overlay off fixed it"): not reproduced. Here, Steam's
+  gameoverlayrenderer.dll loaded in both: with the helper 60 presents/s, borderless; without it it starts too. The helper
+  needs no Visual C++ runtime. Waiting on the player's sg_helper.log / SGPCLogFile.txt (beside the game).
+
 ## Native Attack of the Mutant Camels (C64) (2026-12-06)
 - AMC (12481 bytes at $0801); mwenge's commented source: reference/attackofthemutantcamels/src/c64/amc.asm (labels
   below are his). Joystick PORT 1 (the VICE row too: kC64Port1 - on port 2 fire didn't start it).

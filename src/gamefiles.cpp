@@ -11,6 +11,7 @@
 
 #include "collection.h"
 #include "settings.h"
+#include "tempest/vita_pkg.h"
 
 namespace fs = std::filesystem;
 
@@ -144,6 +145,55 @@ bool Put(const fs::path& from, const fs::path& dst, std::error_code& ec) {
   return !ec;
 }
 
+// TxK (PS Vita) as players have it: the table knows one dump of the European one, file by file; any other is taken whole.
+// A dump's title ID, from its param.sfo ("" - not TxK's).
+std::string TxkId(const fs::path& dump) {
+  const std::string sfo = vitapkg::ReadBytes(dump / "sce_sys" / "param.sfo");
+  for (const char* id : {"PCSB00494", "PCSE00397"})
+    if (sfo.find(id) != std::string::npos) return id;
+  return "";
+}
+
+void PlaceTxkFile(const fs::path& from, const fs::path& dst, const fs::path& root, Report& r) {
+  std::error_code ec;
+  const std::string name = U8(dst.lexically_relative(root));
+  r.what[U8(from)] = {Report::Known, name};
+  if (fs::exists(dst, ec)) return;
+  if (Put(from, dst, ec)) ++r.placed;
+  else std::fprintf(stderr, "game files: %s not placed (%s)\n", name.c_str(), ec.message().c_str());
+}
+
+// Its folder (eboot.bin, sce_sys\param.sfo), any name: to Tempest\<title ID>, beside what the table put there - unless
+// another dump is there. (Not a Vitamin dump: Vita3K refuses it.)
+void PlaceTxkFolder(const fs::path& dump, const fs::path& root, Report& r) {
+  std::error_code ec;
+  const std::string id = TxkId(dump);
+  if (id.empty() || fs::exists(dump / "sce_module" / "steroid.suprx", ec)) return;
+  const fs::path to = root / "Tempest" / id, mine = dump / "eboot.bin", there = to / "eboot.bin";
+  if (fs::exists(there, ec) && (fs::file_size(there, ec) != fs::file_size(mine, ec) || Crc32(there) != Crc32(mine))) return;
+  std::fprintf(stderr, "game files: TxK (%s) <- %s\n", id.c_str(), U8(dump).c_str());
+  for (fs::recursive_directory_iterator it(dump, fs::directory_options::skip_permission_denied, ec), end;
+       !ec && it != end; it.increment(ec))
+    if (std::error_code e2; it->is_regular_file(e2) && it->path() != mine)
+      PlaceTxkFile(it->path(), to / it->path().lexically_relative(dump), root, r);
+  PlaceTxkFile(mine, there, root, r);   // (last: without it the folder is no game)
+}
+
+// Its PSN package and the licence beside it, under the package's name (a corrected key replaces the one there).
+void PlaceTxkPackage(const fs::path& pkg, const vitapkg::Info& info, const fs::path& root, Report& r) {
+  const fs::path dir = root / "Tempest";
+  std::fprintf(stderr, "game files: TxK's package (%s) <- %s\n", info.title_id.c_str(), U8(pkg).c_str());
+  PlaceTxkFile(pkg, dir / pkg.filename(), root, r);
+  const fs::path lic = vitapkg::FindLicence(pkg, info, {});
+  if (lic.empty()) return;
+  const std::string ext = vitapkg::LowerExt(lic);
+  fs::path name = lic.filename();
+  if (ext != ".bin") name = pkg.stem(), name += ext;
+  std::error_code ec;
+  if (fs::exists(dir / name, ec) && vitapkg::ReadBytes(dir / name) != vitapkg::ReadBytes(lic)) fs::remove(dir / name, ec);
+  PlaceTxkFile(lic, dir / name, root, r);
+}
+
 }  // namespace
 
 // The top: the launcher's folder (a play folder / release: base is its Collection\), or the repo's root (a build).
@@ -210,6 +260,8 @@ Report Sort(const fs::path& base, const fs::path& userdata, const fs::path& fold
            "Each file is known by its contents and put where its game looks for it.\n";
     }
   } else {
+    std::vector<fs::path> txk_dumps;
+    std::vector<std::pair<fs::path, vitapkg::Info>> txk_pkgs;
     for (fs::recursive_directory_iterator it(folder, fs::directory_options::skip_permission_denied, ec), end;
          it != end; it.increment(ec)) {
       if (ec) break;
@@ -218,6 +270,9 @@ Report Sort(const fs::path& base, const fs::path& userdata, const fs::path& fold
       const fs::path p = it->path();
       const uint64_t size = it->file_size(ec);
       if (ec) continue;
+      if (vitapkg::Info info; vitapkg::LowerExt(p) == ".pkg" && vitapkg::ReadInfo(p, &info) && vitapkg::IsTxK(info))
+        txk_pkgs.emplace_back(p, info);
+      if (p.filename() == "eboot.bin" && !TxkId(p.parent_path()).empty()) txk_dumps.push_back(p.parent_path());
       // Tempest 3000's disc: beside the one .nuz the table has, any image of it
       if (const Disc disc = T3kDisc(p, size); disc == Disc::CutShort) {
         r.what[U8(p)] = {Report::CutShort, "Tempest/Tempest 3000.iso"};
@@ -272,6 +327,12 @@ Report Sort(const fs::path& base, const fs::path& userdata, const fs::path& fold
       }
     }
     WriteCache(cache_file, seen_cache);
+    try {   // (a name the system's code page can't write)
+      for (const fs::path& d : txk_dumps) PlaceTxkFolder(d, root, r);
+      for (const auto& [p, info] : txk_pkgs) PlaceTxkPackage(p, info, root, r);
+    } catch (const std::exception& e) {
+      std::fprintf(stderr, "game files: TxK not placed (%s)\n", e.what());
+    }
   }
   std::set<std::string> counted;
   for (const auto& [k, e] : table)

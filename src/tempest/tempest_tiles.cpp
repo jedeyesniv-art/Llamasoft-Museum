@@ -379,7 +379,7 @@ std::string Missing(const fs::path& base, const char* id, const char* version, s
           *help = {"TxK's package (" + info.title_id + ") needs its licence: the zRIF text in a file named",
                    "    " + (stem.size() > 40 ? stem.substr(0, 40) + "..." : stem) + ".zrif",
                    "(any name is fine if it is the only .zrif there), or its work.bin / .rif licence,",
-                   "next to the package in " + Utf8(pkg.parent_path())};
+                   "next to the package in:", where};
           return "licence needed";
         }
       }
@@ -392,7 +392,7 @@ std::string Missing(const fs::path& base, const char* id, const char* version, s
     bool firmware = fs::exists(t / "system" / "vita3k" / "vs0", ec);
     for (const fs::path& d : dirs) firmware = firmware || fs::exists(d / "vita_firmware" / "PSVUPDAT.PUP", ec);
     help->clear();
-    if (!game) help->push_back("Needs the TxK game folder (e.g. PCSB00494, with eboot.bin) or its .pkg");
+    if (!game) help->push_back("Needs the TxK game folder (with eboot.bin; not a Vitamin dump) or its .pkg + .zrif");
     if (!firmware) {
       help->push_back(std::string(game ? "Needs" : "and") + " the Vita firmware PSVUPDAT.PUP + font PSP2UPDAT.PUP");
       help->push_back("(both free from Sony's site) in vita_firmware\\");

@@ -374,6 +374,7 @@ const std::map<std::string, std::function<std::vector<Board>()>>& Readers() {
       {"t3k", [] { return One("High scores", T3k(g_tempest / "t3k_highscores.txt")); }},
       {"txk", [] {
          std::vector<Board> out = Txk(ReadFile(g_tempest / "vita3k/ux0/user/00/savedata/PCSB00494/gilesdata.bin"), "PS Vita, ");
+         for (Board& b : Txk(ReadFile(g_tempest / "vita3k/ux0/user/00/savedata/PCSE00397/gilesdata.bin"), "PS Vita (US), ")) out.push_back(std::move(b));
          for (Board& b : Txk(ReadFile(g_tempest / "txk_pc/Game/debug_savedata.dat"), "PC beta, ")) out.push_back(std::move(b));
          return out;
        }},
