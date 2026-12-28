@@ -317,6 +317,12 @@ mwenge's commented source: reference\hellgate\src\hellgate.asm (its labels below
   VIC-20 25 of 7001 frames differ, C64 176 - each a single frame where the original shows a thing erased or half
   redrawn (we keep it). Sound per second as VICE's (both machines).
 
+- C64 SOUND "STUTTERS" AT LEVEL CHANGES / DEATHS (GitHub #23, 2026-12-28): the original's, nothing changed. $6277 sweeps voice 3
+  $E0-$FF 15 times, each quieter: a ~1.5-frame beep, then the screen redrawn in silence, every 150 ms. The game writes the
+  VIC-20's sound registers in RAM and the KERNAL IRQ (~60 a second, $6F44) copies them to the SID: a beep is caught by one,
+  two or three IRQs - 20 to 75 ms long, unevenly. VICE's: the same gaps (150-165 ms) and lengths (20-80); run-ahead on or
+  off gives the same samples. Could be evened (the SID given each write at once, as the VIC-20 hears it): the owner's call.
+
 ## Native Attack of the Mutant Camels (C64) (2026-12-06)
 - AMC (12481 bytes at $0801); mwenge's commented source: reference/attackofthemutantcamels/src/c64/amc.asm (labels
   below are his). Joystick PORT 1 (the VICE row too: kC64Port1 - on port 2 fire didn't start it).
@@ -381,6 +387,11 @@ mwenge's commented source: reference\hellgate\src\hellgate.asm (its labels below
 - Measured at 5 pictures a frame, with and without run-ahead: an enemy 0.4 px every picture (was 4 px every 10th
   picture), the camel's jump 0.5-0.6 lines a picture, steering 0.4 px. At a step's own picture the thing is halfway
   (up to a frame behind the original look). 9000 frames of varied play: no faults.
+- THE CAMEL'S STUTTER (GitHub #22, 2026-12-28): the main loop steps it every ~2.5 frames, its registers are written every
+  OTHER frame (sprite 0's f1F87 = $FF): every fifth step two frames late - VICE the same. rmc_view now takes its place from
+  the game's own ($1E40 x 2, $1E50) at j93F7, an axis a track, each step as long as its steps lately take; the registers
+  while the main loop is stopped (a life lost: another routine moves it). Still pictures between two moves the same way,
+  two scripted games: sideways 634 -> 23, up / down 1066 -> 13; no new jumps.
 - glide::PosAt at exactly a glide's start gives its end, and run-ahead's reconcile asks at whole-frame clocks: glides
   stamped at whole frames jumped back and forth with run-ahead on. The view stamps them 1e-4 earlier.
 - The skyline (owner 2026-12-10): the IRQs run at $90 (a1E = 1: $D016 fine X = a1F - the band, lines $90-$D7),

@@ -47,6 +47,8 @@ cell for a moment, the grid's one-picture snap: fixed; in the test folder. TO TR
 Then Gridrunner (all three) and Matrix: droids vanishing for a picture, squads thrown (committed; same section). TO TRY: Gridrunner C64.
 Metagalactic Llamas C64 (GitHub #21; committed; NOTES.md Native Metagalactic Llamas): the spiders and weevils glide, shots
 that graze a spider hit it. TO TRY: that. Reply: logs\reply21.md.
+Revenge C64 (GitHub #22; committed; NOTES.md THE CAMEL'S STUTTER): the camel moves evenly. TO TRY: that. Hellgate C64's sound
+(#23) is the original's: the owner's call whether to even it. Replies: logs\reply22.md, reply23.md.
 
 ### THE MUSEUM IN VR (2026-12-23, committed; MUSEUM.md section 16 THE MUSEUM IN VR)
 Owner: "implement it as best we can, and let users tell us of any issues" (no headset here). Every room, seat, handheld and

@@ -13,6 +13,10 @@
 // motion; at its own picture the thing is halfway), a 1-frame step the frame before (as Ancipital's). Every sprite is
 // drawn at its track's place less the registers' (4 x finer: RenderScreenFine). A step of more than 24 pixels (a wrap,
 // a new thing) is drawn as the game has it.
+// The camel (sprite 0; GitHub #22): the game steps it every ~2.5 frames, on a counter of its main loop, and its registers
+// are written every OTHER frame (f1F87 = $FF) - every fifth step came two frames late: four steps, a stop, five times a
+// second. Its place is taken from the game's own ($1E40 x 2, $1E50) at the main loop's top (j93F7), an axis a track, each
+// step a glide as long as its steps lately take.
 // The skyline (owner 2026-12-10): the band IRQ ($90, a1E = 1) sets $D016's fine X to a1F for lines $90-$D7; the bottom
 // IRQ steps a1F 7..0 every 2 frames and at -1 makes it 7 and moves screen rows 14-19 a cell left (the row latch shows
 // them from the next picture, with the 7). Its X = a1F - 8 x wraps, sampled where the band IRQ ends (j88E4 with
@@ -32,13 +36,20 @@ namespace {
 
 constexpr uint16_t kWritten = 0x88F7;   // j88F7: the IRQ's sprite writes (j925F) done
 constexpr uint16_t kMux = 0x1F87;
+constexpr uint16_t kMainLoop = 0x93F7;
 constexpr uint16_t kBandIrq = 0x88E4;   // j88E4: an IRQ's end - with a1E = 1 the band's ($90): $D016 = a1F just written
 constexpr int kBand0 = 0x91, kBand1 = 0xD8;   // the raster lines the band's fine scroll covers (IRQs at $90 / $D8)
 constexpr int kTopLine = 15;                   // (c64lite: picture row 0's raster line)       // f1F87+X: <> 0 = the sprite shows set A / set B on alternate frames
 constexpr int kFine = 4;
 constexpr int kMaxStep = 24;
 
+struct Axis {
+  glide::Track t;      // (x only)
+  double step = 2.5;   // the frames its steps lately take
+};
 struct State {
+  Axis camel[2];       // (x, y)
+  double camel_seen = -1;   // the main loop last ran (else - a life lost - the registers have it)
   glide::Track t[2][8];   // [set][sprite]
   int set[8] = {};        // the set the registers hold now
   glide::Track band;      // the skyline's X: a1F - 8 x its wraps (one a cell, the rows shifted)
@@ -46,7 +57,7 @@ struct State {
   double seen = -1;       // the clock at the last sample
 };
 State g_s;
-glide::Shown g_shown[2][8];
+glide::Shown g_shown[2][8], g_camel_shown[2];
 double g_shown_clock = -1;
 
 // A sample filed under the picture it makes (floor(clock) + 1). A step seen in picture P glides over the frames from
@@ -76,8 +87,41 @@ void Step(glide::Track& t, bool live, int x, int y, int pic) {
   t.last_step = pic;
 }
 
+void StepCamel(Axis& a, int v, double clock) {
+  glide::Track& t = a.t;
+  if (!t.live) {
+    t = glide::Track{};
+    t.live = true, t.unit = 1, t.cx = v, t.last_step = clock;
+    return;
+  }
+  if (v == t.cx) return;
+  const double gap = clock - t.last_step;
+  if (gap > 1 && gap < 4) a.step += (gap - a.step) * 0.3;
+  glide::Seg s;
+  s.t0 = clock, s.ex = float(v);
+  if (std::abs(v - t.cx) > kMaxStep) {
+    s.sx = s.ex;   // (a new life: at once)
+  } else {
+    float y = 0;
+    glide::PosAt(t, clock, &s.sx, &y);
+    s.dur = a.step;
+  }
+  glide::AddSeg(t, s);
+  t.cx = v, t.last_step = clock;
+}
+
 void Observe(double clock) {
   const uint8_t* m = c64lite::Ram();
+  if (c64lite::Pc() == kMainLoop) {
+    if (m[kMux + 1] == 0xFF) {
+      StepCamel(g_s.camel[0], m[0x1E40] * 2, clock);
+      StepCamel(g_s.camel[1], m[0x1E50], clock);
+      g_s.camel_seen = clock;
+    } else {
+      g_s.camel[0].t.live = g_s.camel[1].t.live = false;
+    }
+    return;
+  }
   if (c64lite::Pc() == kBandIrq) {
     if (m[0x1E] != 1) return;
     const int xs = m[0x1F] & 7;
@@ -114,6 +158,7 @@ void Install() {
   Reset();
   c64lite::SetObserver(Observe, kWritten);
   c64lite::AddSyncPc(kBandIrq);
+  c64lite::AddSyncPc(kMainLoop);
   c64lite::SetObserverInIrq(true);
   c64lite::SetFineRowShift(BandShift);
 }
@@ -122,6 +167,7 @@ void Reset() {
   g_s = State{};
   for (auto& set : g_shown)
     for (auto& s : set) s = glide::Shown{};
+  for (auto& s : g_camel_shown) s = glide::Shown{};
   g_shown_clock = -1;
 }
 
@@ -139,14 +185,17 @@ void Reconcile(const std::vector<uint8_t>& old_state) {
   std::memcpy(&old, old_state.data(), sizeof old);
   for (int s = 0; s < 2; ++s)
     for (int i = 0; i < 8; ++i) glide::Correct(g_shown[s][i], old.t[s][i], g_s.t[s][i], g_shown_clock);
+  for (int a = 0; a < 2; ++a) glide::Correct(g_camel_shown[a], old.camel[a].t, g_s.camel[a].t, g_shown_clock);
 }
 
 void SetShipFrom(const std::vector<uint8_t>*, double) {}
 
 void Render(lr::Frame& out, double clock) {
-  if (g_shown_clock >= 0)
+  if (g_shown_clock >= 0) {
     for (auto& set : g_shown)
       for (auto& s : set) glide::Decay(s, clock - g_shown_clock);
+    for (auto& s : g_camel_shown) glide::Decay(s, clock - g_shown_clock);
+  }
   g_shown_clock = clock;
   float sdx[8] = {}, sdy[8] = {};
   g_band_shift = 0;
@@ -167,10 +216,23 @@ void Render(lr::Frame& out, double clock) {
       if (x != t.cx || y != t.cy) continue;   // (the registers aren't the track's last sample: as the game has it)
       float gx = 0, gy = 0;
       glide::PosAt(t, clock, &gx, &gy);
-      const float dx = gx + g_shown[set][i].ox - float(x), dy = gy + g_shown[set][i].oy - float(y);
+      float dx = gx + g_shown[set][i].ox - float(x), dy = gy + g_shown[set][i].oy - float(y);
+      if (i == 0 && g_s.camel[0].t.live && g_s.camel[1].t.live && clock - g_s.camel_seen < 0.7) {   // the camel: from the game's own place
+        float cx = 0, cy = 0, unused = 0;
+        glide::PosAt(g_s.camel[0].t, clock, &cx, &unused);
+        glide::PosAt(g_s.camel[1].t, clock, &cy, &unused);
+        cx += g_camel_shown[0].ox - float(x), cy += g_camel_shown[1].ox - float(y);
+        // (its registers up to two steps behind; further off: a new life - as the game has it)
+        if (std::fabs(cx) <= 2 * kMaxStep && std::fabs(cy) <= 2 * kMaxStep) {
+          sdx[i] = cx, sdy[i] = cy;
+          glide::LogDraw(clock, set, i, float(x) + cx, float(y) + cy, float(x), float(y));
+          continue;
+        }
+      }
       if (std::fabs(dx) > kMaxStep || std::fabs(dy) > kMaxStep) continue;
       sdx[i] = dx;
       sdy[i] = dy;
+      glide::LogDraw(clock, set, i, float(x) + dx, float(y) + dy, float(x), float(y));   // (tests)
     }
   }
   c64lite::RenderScreenFine(out, nullptr, nullptr, kFine, sdx, sdy);
