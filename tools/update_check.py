@@ -211,6 +211,22 @@ def main():
         code, out, err = run(top, '--get=' + Server(good[1]).url)
         k.CloseHandle(ctypes.c_void_p(h))
         return ['exit %d: %s' % (code, out)] * (code != 21) + same(top, before), out.strip().split('\n')[-1]
+    def renamed():   # a Windows (or Wine) that lets a running program be renamed but not replaced (GitHub #2)
+        t, b, c, out, wrong = updated('renamed', Server(good[1]), '--no-replace')
+        return wrong + ['not the second way'] * ('renamed out of the way' not in out), 'the running launcher steps aside'
+    def tried():     # ... after a try with 1.1.2's updater: the launcher's second name still there
+        top, before = play('tried')
+        up = top + '/Collection/update'
+        os.makedirs(up)
+        os.link(top + '/LlamasoftMuseum.exe', up + '/o' + hashlib.sha256(b'LlamasoftMuseum.exe').hexdigest()[:24])
+        code, out, err = run(top, '--get=' + Server(good[1]).url, '--no-replace')
+        settled(top)
+        return ['exit %d: %s' % (code, out + err)] * (code != 0) + is_new(top, before) + ['left: %s' % left(top)] * bool(left(top)), 'the name left by a failed try'
+    def renamed_crash():
+        top, before = play('renamed_crash')
+        code, out, err = run(top, '--get=' + Server(crash[1]).url, '--no-replace')
+        settled(top); time.sleep(1.5)
+        return same(top, before) + ['ran: %s' % ran(top)] * (ran(top) != ['1.0.0', '1.0.0 undone']), 'back to 1.0.0 the same way'
     def crashes():   # the new version does not come up: the old launcher puts itself back
         top, before = play('crashes')
         code, out, err = run(top, '--get=' + Server(crash[1]).url)
@@ -239,7 +255,7 @@ def main():
         print('%-5s %-18s %s' % ('WRONG' if wrong else 'ok', name, '; '.join(map(str, wrong[:4])) if wrong else note), flush=True)
 
     with ThreadPoolExecutor(6) as ex:
-        jobs = [(f.__name__, ex.submit(f)) for f in (normal, cuts, stopped, damaged, whole, offline, newest, later, tampered, in_use, crashes)]
+        jobs = [(f.__name__, ex.submit(f)) for f in (normal, cuts, stopped, damaged, whole, offline, newest, later, tampered, in_use, renamed, tried, renamed_crash, crashes)]
         cut = [ex.submit(power, n) for n in range(0, 40)]
         for name, j in jobs: say(name, j.result())
         rs = [c.result() for c in cut]

@@ -387,8 +387,10 @@ bool FillBox(const Version& v, int pic_w, int pic_h, Box* box) {
       // half the zapper's lane is past the picture (a PAL VIC-20 with this NTSC cartridge: past the TV's edge).
       {"gridrunner_vic20_cart", {396, 220, 6, 13, 368, 178}},
       {"gridrunner_vic20_cart", {448, 284, 32, 43, 368, 178}},   // PAL with CartFixes (origin 10): measured
-      {"gridrunner_vic20_native", {416, 232, 32, 19, 368, 178}},   // (vic20lite's picture: the screen at 32, 24)
-      {"matrix_vic20_native", {416, 232, 32, 24, 352, 184}},   // (the whole 22 x 23 screen, as VICE's borderless)
+      // (vic20lite's picture, 248 lines: play's screen at 16, 32 - a column left of the title's. GitHub #11: the row was
+      // still for a 232-line picture, so the machine's standard box was taken, and the zapper on the left was cut off)
+      {"gridrunner_vic20_native", {416, 248, 16, 27, 368, 178}},
+      {"matrix_vic20_native", {416, 248, 32, 32, 352, 184}},   // (the whole 22 x 23 screen, as VICE's borderless)
       {"gridrunner_a8", {336, 240, 8, 24, 320, 176}},           // (the 320 x 192 playfield's top 22 rows)
       {"gridrunner_a8_native", {336, 240, 8, 24, 320, 176}},    // (atarilite's picture: as atari800's)
       // Hellgate VIC-20: its 25 x 30 screen in VICE's uncropped PAL picture (FillBorder "disabled")
@@ -683,7 +685,8 @@ std::vector<CartFix> CartFixes(const Version& v) {
   // Gridrunner's HES cartridge (a US, NTSC release) moves the screen one column left when play starts: LDA #$03 /
   // STA $9000 at $AE01 - the NTSC KERNAL's origin 5 less 2. On PAL (origin 12) that 3 throws it far left (half the
   // zapper's lane and the banner's G past even VICE's full picture): PAL gets 12 - 2 = 10 (owner 2026-11-29).
-  if (std::string(v.id) == "gridrunner_vic20_cart") return {{0xAE02, 0x03, 0x0A}};
+  // (the native version too: the zoom box then fits both)
+  if (std::string(v.id) == "gridrunner_vic20_cart" || std::string(v.id) == "gridrunner_vic20_native") return {{0xAE02, 0x03, 0x0A}};
   return {};
 }
 

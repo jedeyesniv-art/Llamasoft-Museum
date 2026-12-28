@@ -39,7 +39,7 @@ const Screen kVicScreen{
     [](int cell, uint8_t ch) { return vic20lite::ScreenChar(cell) == ch; }, vic20lite::ScreenColor,
     vic20lite::RenderScreen, vic20lite::DrawGlyph,
     [](void (*fn)(double), uint16_t pc) { vic20lite::SetObserver(fn, pc); },
-    vic20lite::Refine, vic20lite::DrawGlyphFine};
+    vic20lite::Refine, vic20lite::DrawGlyphFine, vic20lite::ClipGlyphFine};
 const Screen& Scr() { return g_d && g_d->screen ? *g_d->screen : kVicScreen; }
 int Cols() { return std::max(1, Scr().cols()); }
 int Rows() { return std::max(1, Scr().rows()); }
@@ -69,7 +69,10 @@ void Observe(double clock) {
     g_s.kind[i] = o.live ? o.kind : 0;
     Step1(g_s.t[i], o.live, o.hx, o.hy, clock, i, o.unit);
   }
+  if (g_d->sampled) g_d->sampled();
 }
+
+size_t MemorySize() { return g_d && g_d->memory ? size_t(g_d->memory_size) : 0; }
 
 bool SwapCell(int cell, uint8_t* ch, uint8_t* col) {
   if (cell < 0 || cell >= kMaxCells || !g_swap[cell]) return false;
@@ -90,6 +93,7 @@ void Install(const Def* d) {
 
 void Reset() {
   g_s = State{};
+  if (MemorySize()) std::memset(g_d->memory, 0, MemorySize());
   for (glide::Shown& s : g_shown) s = glide::Shown{};
   g_shown_clock = -1;
   std::fill(std::begin(g_shown_last), std::end(g_shown_last), false);
@@ -99,14 +103,20 @@ void SetShipSteps(bool steps) { g_steps = steps; }
 
 void Snapshot(std::vector<uint8_t>& out) {
   const uint8_t* p = reinterpret_cast<const uint8_t*>(&g_s);
-  out.assign(p, p + sizeof g_s);
+  out.assign(p, p + sizeof g_s);   // (the tracks, then the view's memory)
+  if (MemorySize()) {
+    const uint8_t* m = static_cast<const uint8_t*>(g_d->memory);
+    out.insert(out.end(), m, m + MemorySize());
+  }
 }
 void Restore(const std::vector<uint8_t>& in) {
-  if (in.size() == sizeof g_s) std::memcpy(&g_s, in.data(), sizeof g_s);
+  if (in.size() != sizeof g_s + MemorySize()) return;
+  std::memcpy(&g_s, in.data(), sizeof g_s);
+  if (MemorySize()) std::memcpy(g_d->memory, in.data() + sizeof g_s, MemorySize());
 }
 
 void Reconcile(const std::vector<uint8_t>& old_state) {
-  if (!g_d || old_state.size() != sizeof g_s || g_shown_clock < 0) return;
+  if (!g_d || old_state.size() != sizeof g_s + MemorySize() || g_shown_clock < 0) return;
   static State old;
   std::memcpy(&old, old_state.data(), sizeof old);
   for (int i = 0; i < g_d->tracks; ++i)
@@ -114,7 +124,7 @@ void Reconcile(const std::vector<uint8_t>& old_state) {
 }
 
 void SetShipFrom(const std::vector<uint8_t>* state, double frames_back) {
-  g_from_on = state && state->size() == sizeof g_s;
+  g_from_on = state && state->size() == sizeof g_s + MemorySize();
   if (!g_from_on) return;
   std::memcpy(&g_from, state->data(), sizeof g_from);
   g_from_back = frames_back;
@@ -128,6 +138,7 @@ void Render(lr::Frame& out, double clock) {
   std::fill(std::begin(g_swap), std::end(g_swap), false);
   const int cols = Cols(), rows = Rows();
   const bool playing = g_d->playing ? g_d->playing() : (g_s.seen >= 0 && clock - g_s.seen < 0.5);
+  const bool fine = g_d->fine && Scr().refine && Scr().draw_fine;
   struct Draw { int track; Obj o; bool shown; };
   static Draw draws[kMaxTracks];
   int nd = 0;
@@ -154,7 +165,7 @@ void Render(lr::Frame& out, double clock) {
       if ((o.always || o.g[k].hide_only) && !Scr().shows(c, o.g[k].ch)) continue;
       g_swap[c] = true;
       g_under[c] = o.g[k].under >= 0 ? uint8_t(o.g[k].under) : g_d->blank;
-      g_under_col[c] = o.g[k].under_col;
+      g_under_col[c] = k == 0 && fine && o.was_col >= 0 ? int16_t(o.was_col) : o.g[k].under_col;
     }
     draws[nd++] = Draw{i, o, shown};
   }
@@ -162,7 +173,6 @@ void Render(lr::Frame& out, double clock) {
   for (int k = 0; k < nd; ++k) g_shown_last[draws[k].track] = draws[k].shown;
   Scr().render(out, SwapCell);
   out.scale = 1;
-  const bool fine = g_d->fine && Scr().refine && Scr().draw_fine;
   if (fine) Scr().refine(out, 4);
   // the others first, the player's on top
   for (int pass = 0; pass < 2; ++pass)
@@ -187,6 +197,16 @@ void Render(lr::Frame& out, double clock) {
       // the glyphs where the game has them, moved by the glide's lag behind the thing's place now
       const float ox = x - float(d.o.hx * d.o.unit), oy = y - float(d.o.hy * d.o.unit);
       const int px = int(std::lround(ox)), py = int(std::lround(oy));
+      if (d.o.was_col >= 0 && fine && Scr().clip_fine && d.o.g[0].under >= 0 && d.o.g[0].under_col >= 0) {
+        // (the paint as far as the thing has come: its cell where the thing's own square covers it)
+        const float cx = float((d.o.x + d.o.g[0].dx) * 8), cy = float((d.o.y + d.o.g[0].dy) * 8);
+        const float box[4] = {std::max(cx, cx + ox), std::max(cy, cy + oy), std::min(cx, cx + ox) + 8, std::min(cy, cy + oy) + 8};
+        if (box[0] < box[2] && box[1] < box[3]) {
+          Scr().clip_fine(box);
+          Scr().draw_fine(out, cx, cy, uint8_t(d.o.g[0].under), uint8_t(d.o.g[0].under_col));
+          Scr().clip_fine(nullptr);
+        }
+      }
       if (d.o.draw_ch >= 0) {
         const int c0 = (d.o.y + d.o.g[0].dy) * cols + d.o.x + d.o.g[0].dx;
         const uint8_t col = d.o.col >= 0 ? uint8_t(d.o.col & 15) : uint8_t(Scr().color(c0) & 15);

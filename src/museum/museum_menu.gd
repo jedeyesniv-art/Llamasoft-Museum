@@ -75,6 +75,7 @@ var invert_mouse := false
 # view's height while walking, in degrees on a 16:9 screen (main.gd fov_base; a seat or a game keeps its own framing)
 var look_pad := 100
 var look_mouse := 100
+var stick_dead := 20   # (% of a full push that does nothing: main.gd stick)
 var fov := 72
 var master := 100
 var text_pct := 100
@@ -183,6 +184,7 @@ func _load() -> void:
 	invert_mouse = cfg.get_value("controls", "invert_mouse", invert_mouse)
 	look_pad = clampi(cfg.get_value("controls", "look_pad", look_pad), 30, 250)
 	look_mouse = clampi(cfg.get_value("controls", "look_mouse", look_mouse), 30, 250)
+	stick_dead = clampi(cfg.get_value("controls", "stick_dead", stick_dead), 5, 50)
 	fov = clampi(cfg.get_value("view", "fov", fov), 56, 92)
 	master = clampi(cfg.get_value("sound", "master", master), 0, 100)
 	text_pct = clampi(cfg.get_value("view", "text_size", text_pct), 75, 200)
@@ -217,6 +219,7 @@ func _save() -> void:
 	cfg.set_value("controls", "invert_mouse", invert_mouse)
 	cfg.set_value("controls", "look_pad", look_pad)
 	cfg.set_value("controls", "look_mouse", look_mouse)
+	cfg.set_value("controls", "stick_dead", stick_dead)
 	cfg.set_value("view", "fov", fov)
 	cfg.set_value("sound", "master", master)
 	cfg.set_value("view", "text_size", text_pct)
@@ -252,6 +255,7 @@ func apply() -> void:
 	main.invert_mouse = invert_mouse
 	main.look_pad = look_pad / 100.0
 	main.look_mouse = look_mouse / 100.0
+	main.stick_dead = stick_dead / 100.0
 	main.fov_walk = float(fov)
 	main.show_stats = stats_on
 	main.set_text_scale(text_pct / 100.0)
@@ -363,6 +367,7 @@ func _items() -> Array:
 				["look_mouse", "Mouse look speed", "%d%%" % look_mouse, "How fast the mouse turns you."],
 				["fov", "Field of view", "%d degrees" % fov, "How much you see as you walk, top to bottom: 72 is the museum's own. Games and seats keep their own view."]]
 			return look + [
+				["stick_dead", "Stick dead zone", "%d%%" % stick_dead, "How far a stick moves before you walk or turn. Raise it if you drift. The games keep their own."],
 				["leave_by", "Leave a game", LEAVE_NAMES[leave_by], "Hold Back: a tap still opens the game's own menu. L3: a click of the left stick, easy to do by accident. L3 twice: two quick clicks."],
 				["invert_pad", "Pad look up / down", "Inverted" if invert_pad else "Normal", "Which way the right stick looks."],
 				["invert_mouse", "Mouse look up / down", "Inverted" if invert_mouse else "Normal", "Which way the mouse looks."],
@@ -474,6 +479,7 @@ func _change(id: String, by: int) -> void:
 		"invert_mouse": invert_mouse = not invert_mouse
 		"look_pad": look_pad = clampi(look_pad + by * 10, 30, 250)
 		"look_mouse": look_mouse = clampi(look_mouse + by * 10, 30, 250)
+		"stick_dead": stick_dead = clampi(stick_dead + by * 5, 5, 50)
 		"fov": fov = clampi(fov + by * 2, 56, 92)
 		"master": master = clampi(master + by * 5, 0, 100)
 		"text": text_pct = clampi(text_pct + by * 25, 75, 200)

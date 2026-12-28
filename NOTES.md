@@ -2602,6 +2602,22 @@ everything comes from")
   files, offline, a changed list, a file in use, a version that crashes, the power gone at each of the 19 steps.
   By hand: llamasoft.exe --releases=ADDRESS in a folder with installed.tsv (--script words: update, menu).
 
+- "LlamasoftMuseum.exe IS IN USE" (GitHub #2, 1.1.2): MoveFileEx over the running launcher refused on that player's PC
+  (not here; which Windows: not known). Swap's second way: the running file renamed to a third name in update\, the new
+  one put in the free place; update.log has the error's number. Tests: --no-replace (renamed, tried, renamed_crash).
+  A 1.1.2 or older that fails cannot fetch this fix by itself: one download by hand.
+
+## GITHUB ISSUES 4-11 (2026-12-28, one player's; measured picture by picture with --picdump)
+- Ratman (#8): XX changes at lines 509 / 510, he is drawn at 604-605, half a pass later: the view took XX at once - 14 px
+  back, then 30 on, each step. Now OX until he is drawn. Blitzkrieg (#9): the old pieces, not yet POKEd over, stood beside
+  the glided bomber 5 frames in 15: hidden. Both: BASIC's line number read half written is no longer "out of play".
+- Traxx (#10): the bike's new cell is painted at once, a cell ahead of the gliding bike: painted as far as it has come
+  (cell_view Obj.was_col). cellview::Def.memory: what a view remembers, in the snapshots (run-ahead).
+- Gridrunner VIC-20 (#11): its zoom box was still for a 232-line picture (248 now), so never used. PAL: the cartridge's
+  origin fix for the native version too.
+- TxK Vita's spinner (#5, #6): an open web runs 0 .. [G+0x2f9c] - 1; claw states 2 (flying in) and 3 (leaving) take it too.
+- The museum's sticks (#4): main.gd stick() - a dead zone from which the push starts at zero; Options > Controls.
+
 ## Saves from the older collections (2026-12-26; owner: "we do have some dedicated players")
 - WHAT: the launcher's Back menu, "SAVES FROM AN OLDER COLLECTION" (Windows only): a button for each older collection
   found beside our folder or one above (save_import::Find: a folder with userdata\ and the collection's programs,

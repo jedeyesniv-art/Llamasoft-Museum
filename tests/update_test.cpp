@@ -4,6 +4,7 @@
 //   (nothing)            a start
 //   --get=ADDRESS        look, download, install, watch; --stop-at=N: stop after N bytes, then go on;
 //                        --die=N: the program ends after N renames of the install, as a power cut would
+//   --no-replace         a file in use can be renamed but not replaced (an older Windows, Wine)
 //   --web=ADDRESS        by hand: 200000 bytes from the 1000th of a file on the real web, their SHA-256
 //   --units              versions, paths, SHA-256
 #include <windows.h>
@@ -62,6 +63,7 @@ int main(int argc, char** argv) {
     if (a.rfind("--stop-at=", 0) == 0) stop_at = std::stoull(a.substr(10));
     if (a.rfind("--die=", 0) == 0) update::g_die_after = std::atoi(a.c_str() + 6);
     if (a == "--update-undone") undone = true;
+    if (a == "--no-replace") update::g_no_replace = true;
   }
   if (update::Recover(top) == update::At::GoneBack) {
     std::system(("\"\"" + (top / collection::kExe).string() + "\" --update-undone\"").c_str());

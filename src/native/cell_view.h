@@ -39,6 +39,9 @@ struct Obj {
   // a game whose in-between frame is a different drawing of the same thing (Abductor's half-step ship: the same ship
   // 3 pixels over, not 4), drawn the one way at the place the glide puts it
   int draw_ch = -1, draw_dx = 0;
+  // the thing paints the cell it moves into (Traxx's bike): the colour that cell had before (-1: it doesn't) - its
+  // first glyph's cell keeps it, but for the part the gliding thing has reached
+  int was_col = -1;
   void Add(int dx, int dy, uint8_t ch, int under = -1, int under_col = -1, int ink = -1) {
     if (n < kMaxGlyphs) g[n++] = Glyph{int8_t(dx), int8_t(dy), ch, int16_t(under), int16_t(under_col), int16_t(ink)};
   }
@@ -60,6 +63,7 @@ struct Screen {
   void (*observe)(void (*fn)(double clock), uint16_t pc);    // the sampling (pc: at that address; 0: every slice)
   void (*refine)(lr::Frame& out, int S) = nullptr;           // (Def.fine: the picture S times finer ...
   void (*draw_fine)(lr::Frame& out, float x, float y, uint8_t ch, uint8_t col) = nullptr;   // ... one character on it)
+  void (*clip_fine)(const float* box) = nullptr;   // (draw_fine only inside box: x0, y0, x1, y1; nullptr: everywhere)
 };
 extern const Screen kZxScreen;   // (zx_screen.cpp)
 
@@ -78,6 +82,11 @@ struct Def {
   const Screen* screen = nullptr;     // the machine's (nullptr: the VIC-20)
   bool fine = false;                  // its things drawn at quarter pixels (slow ones: whole pixels judder)
   float slack = 1;                    // each glide this much longer than its step: an uneven step is no stop
+  // what the game's view remembers from sample to sample (plain data): kept in the snapshots with the tracks, so
+  // run-ahead's look into the future leaves nothing behind in it; sampled() runs after each sample's object()s
+  void* memory = nullptr;
+  int memory_size = 0;
+  void (*sampled)() = nullptr;
 };
 constexpr int kMaxTracks = 96;
 

@@ -35,6 +35,7 @@ bool Allowed(const std::string& path);
 int Compare(const std::string& a, const std::string& b);   // versions: < 0, 0, > 0
 std::string Installed(const std::filesystem::path& top);   // the installed version ("" : not a release)
 
+extern bool g_no_replace;  // (tests: a file in use can be renamed but not replaced, as on some Windows / Wine / disks)
 extern int g_die_after;   // (tests: Install ends the program after so many renames, as a power cut would; -1: never)
 
 // ---- the start of the program, before anything else ----

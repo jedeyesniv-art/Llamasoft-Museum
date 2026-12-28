@@ -37,12 +37,16 @@ bool Var(char a, char b, double* out) {
   return false;
 }
 
-bool Playing() {
-  const uint8_t* m = M();
-  if (m[0x3A] == 0xFF) return false;
-  const int line = m[0x39] | m[0x3A] << 8;
+int Line() { return M()[0x39] | M()[0x3A] << 8; }
+bool InPlay(int line) {   // ($3A = $FF: direct mode - no line that high here)
   return (line >= 200 && line <= 300) || (line >= 1000 && line <= 2030) || line == 7000 || (line >= 9000 && line <= 9100);
 }
+
+// (BASIC writes its line number a byte at a time: a sample between the two reads a line that never ran - 250 to 260 as 4 -
+// and dropped the bomber for it. Out of play is two samples running.)
+struct Memory { int line; } g_mem;
+void Sampled() { g_mem.line = Line(); }
+bool Playing() { return InPlay(Line()) || InPlay(g_mem.line); }
 
 bool CellOf(double addr, int* x, int* y) {
   const int cell = int(addr);
@@ -61,6 +65,10 @@ void Object(int i, cellview::Obj* o) {
     o->kind = uint8_t(1 + i);
     o->col = 5;
     o->Add(0, 0, uint8_t(60 + i));
+    // where it was, until line 200 has drawn over it: P has stepped, the pieces are POKEd one by one after (the bomber
+    // was a cell longer than itself for a third of every step)
+    if (x > 0) o->Hide(-1, 0, uint8_t(60 + i));
+    else o->Hide(kCols - 1, -1, uint8_t(60 + i));
   } else {   // the bomb
     if (!Var('P', 'B', &v) || v == 0 || !CellOf(v, &x, &y)) return;
     o->kind = 4;
@@ -82,7 +90,8 @@ double FirstStep(int i) { return i < 3 ? 12.0 : 6.0; }
 // Drawn at quarter pixels (owner 2026-12-23 "the ship scrolling is not smooth": ~0.6 of a pixel a frame - in whole ones
 // it stood still every other frame or so); its glides a quarter longer than its steps: a pass with a bomb falling takes
 // longer than one without, and the bomber stopped a frame or two at each cell.
-const cellview::Def kDef{0, kTracks, 0, 32, Object, FirstStep, nullptr, 2, nullptr, false, nullptr, true, 1.25f};
+const cellview::Def kDef{0, kTracks, 0, 32, Object, FirstStep, nullptr, 2, nullptr, false, nullptr, true, 1.25f,
+                         &g_mem, sizeof g_mem, Sampled};
 
 }  // namespace
 

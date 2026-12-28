@@ -24,6 +24,33 @@ bool OurScreen() {   // (the title and the game: $9005 = $CD, 25 columns)
          !(vic20lite::Peek(0x9002) & 0x80);
 }
 
+// THE PAINT: the game paints the bike's cell as it steps into it - $2608, the colour put back when it leaves, is the
+// painted one at once - so with the bike gliding the line ran a cell ahead of it. Remembered: the colour the cell had
+// (cell_view paints it as far as the bike has come). Tracks are 7, painted ones 2.
+struct Memory {
+  int cell, was;
+  int near[4];   // the colours round it at the last sample
+} g_mem;
+const int kStep[4] = {-kCols, kCols, -1, 1};
+int BikeCell() { return int(M()[0x2600] | M()[0x2601] << 8) - kScreen; }
+int WasColour(int cell) {
+  if (cell == g_mem.cell) return g_mem.was;
+  for (int k = 0; k < 4; ++k)
+    if (cell == g_mem.cell + kStep[k]) return g_mem.near[k];
+  return -1;   // (put somewhere else: as the game has it)
+}
+void Sampled() {
+  const int cell = BikeCell();
+  if (cell < 0 || cell >= kCells) return;
+  const bool moved = cell != g_mem.cell;
+  if (moved) g_mem.was = WasColour(cell), g_mem.cell = cell;
+  for (int k = 0; k < 4; ++k) {
+    const int c = cell + kStep[k], col = c >= 0 && c < kCells ? vic20lite::ScreenColor(c) & 15 : 7;
+    if (col == 2 || col == 7) g_mem.near[k] = col;
+    else if (moved) g_mem.near[k] = 7;   // (a chaser on it: its colour, not the track's)
+  }
+}
+
 bool At(cellview::Obj* o, uint16_t addr, int under, int under_col, uint8_t kind) {
   const int cell = int(addr) - kScreen;
   if (cell < 0 || cell >= kCells) return false;
@@ -40,7 +67,7 @@ void Object(int i, cellview::Obj* o) {
   o->live = false;
   if (!OurScreen()) return;
   if (i == kPlayer) {
-    At(o, uint16_t(m[0x2600] | m[0x2601] << 8), m[0x2602], m[0x2608], 1);
+    if (At(o, uint16_t(m[0x2600] | m[0x2601] << 8), m[0x2602], m[0x2608], 1)) o->was_col = WasColour(BikeCell());
     return;
   }
   const int k = i - kChaser + 1;
@@ -56,7 +83,8 @@ double Step(int) {
 
 // (the bike glides whatever ship_motion says - owner 2026-12-23 "the player bike doesn't move smooth": as steps it stood
 // four frames and jumped a cell on the fifth; and at quarter pixels: 1.6 a frame)
-const cellview::Def kDef{0x2250, kTracks, 1, 0x20, Object, Step, Step, 1, nullptr, true, nullptr, true};
+const cellview::Def kDef{0x2250, kTracks, 1, 0x20, Object, Step, Step, 1, nullptr, true, nullptr, true, 1,
+                         &g_mem, sizeof g_mem, Sampled};
 
 }  // namespace
 

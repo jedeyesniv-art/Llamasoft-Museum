@@ -94,7 +94,9 @@ void DrawGlyphOpaque(lr::Frame& out, int x, int y, uint8_t ch, uint8_t col);
 // a frame, whole pixels are 1, 0, 1, 1, 0 ...
 void Refine(lr::Frame& out, int S);
 void DrawGlyphFine(lr::Frame& out, float x, float y, uint8_t ch, uint8_t col);
+void ClipGlyphFine(const float* box);   // DrawGlyphFine only inside x0, y0, x1, y1 (its x / y); nullptr: everywhere
 void SetFineCap(int cap);        // (0: none)
+uint8_t CartPoke(uint16_t a, uint8_t v);   // a cartridge's byte changed; what it was (0: no cartridge)
 uint8_t ScreenChar(int cell);    // what the screen shows in cell (row x columns + column)
 uint8_t ScreenColor(int cell);
 int ScreenCols();                // the text screen's size now ($9002 / $9003)

@@ -3532,6 +3532,16 @@ func _unhandled_input(e: InputEvent) -> void:
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else menu.full_mode())
 
 
+# A stick of the museum's own - walking, looking; never a game's: nothing inside the dead zone (the menu's Options),
+# and from its edge on from zero to a full push. (GitHub #4: 0.15 with the raw value past it - a worn stick's drift
+# walked and turned the visitor, and the first touch was a jolt.)
+var stick_dead := 0.2
+func stick(v: Vector2) -> Vector2:
+	var n := v.length()
+	if n <= stick_dead: return Vector2.ZERO
+	return v / n * minf(1.0, (n - stick_dead) / (0.95 - stick_dead))
+
+
 # The right stick's look (up / down the owner's way round when invert_pad: the menu's Options).
 func _look(d: int, delta: float) -> void:
 	if d < 0: return
@@ -3539,8 +3549,8 @@ func _look(d: int, delta: float) -> void:
 	if vr != null:
 		vr.turn(look.x, delta)
 		return
-	if look.length() < 0.15: return
-	look *= look_pad
+	look = stick(look) * look_pad
+	if look == Vector2.ZERO: return
 	yaw -= look.x * 2.4 * delta / zoom   # (zoomed in: the look slower alike)
 	pitch = clampf(pitch + look.y * 1.8 * delta * (1.0 if invert_pad else -1.0) / zoom, -1.4, 1.4)
 
@@ -3958,8 +3968,7 @@ func _walk(delta: float) -> void:
 	inventory.put_by = about_here != ""
 	var move := Vector2.ZERO
 	if d >= 0:
-		move = Vector2(Input.get_joy_axis(d, JOY_AXIS_LEFT_X), Input.get_joy_axis(d, JOY_AXIS_LEFT_Y))
-		if move.length() < 0.18: move = Vector2.ZERO
+		move = stick(Vector2(Input.get_joy_axis(d, JOY_AXIS_LEFT_X), Input.get_joy_axis(d, JOY_AXIS_LEFT_Y)))
 	_look(d, delta)
 	if Input.is_key_pressed(KEY_W): move.y -= 1
 	if Input.is_key_pressed(KEY_S): move.y += 1

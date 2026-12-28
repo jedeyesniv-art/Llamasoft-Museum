@@ -3565,12 +3565,12 @@ bool UseNtsc() {
 // games8::CartFixes: the running cartridge's bytes for the video standard (after a load, a restart, a loaded state).
 // Every frame (cheap, and VICE may re-attach the cartridge from its file a moment after a restart or a model change).
 void ApplyCartFixes() {
-  if (emu::g_native) return;
   static const auto fixes = games8::CartFixes(*g_ver);
   static bool given_up = false;
   if (fixes.empty() || given_up) return;
   using PokeFn = unsigned char (*)(unsigned short, unsigned char);
-  static PokeFn poke = reinterpret_cast<PokeFn>(lr::CoreProc("llama_vic20_cart_poke"));
+  static PokeFn poke = emu::g_native ? [](unsigned short a, unsigned char v) -> unsigned char { return vic20lite::CartPoke(a, v); }
+                                     : reinterpret_cast<PokeFn>(lr::CoreProc("llama_vic20_cart_poke"));
   if (!poke) {
     given_up = true; std::fprintf(stderr, "cart fixes: the core has no llama_vic20_cart_poke (rebuild the cores)\n"); return; }
   const bool ntsc = UseNtsc();

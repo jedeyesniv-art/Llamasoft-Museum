@@ -617,6 +617,12 @@ uint8_t Peek(uint16_t a) {
   return 0xFF;
 }
 
+uint8_t CartPoke(uint16_t a, uint8_t v) {
+  if (!g.cart || a < 0xA000 || a >= 0xC000) return 0;
+  std::swap(g_cart[a & 0x1FFF], v);
+  return v;
+}
+
 bool SaveState(std::vector<uint8_t>& out) {
   out.assign(reinterpret_cast<const uint8_t*>(&g), reinterpret_cast<const uint8_t*>(&g) + sizeof g);
   return true;
@@ -654,13 +660,25 @@ void Refine(lr::Frame& out, int S) {
   }
   out.width = unsigned(W), out.height = unsigned(h * S), out.scale = unsigned(S);
 }
+bool g_clip = false;
+float g_clip_box[4];
+void ClipGlyphFine(const float* box) {
+  g_clip = box != nullptr;
+  if (box) std::copy(box, box + 4, g_clip_box);
+}
 void DrawGlyphFine(lr::Frame& out, float x0, float y0, uint8_t ch, uint8_t cl) {
   const Layout l = GetLayout();
   const uint32_t* pal = Palette();
   const uint32_t aux = pal[g.vic[0x0E] >> 4], fg = pal[cl & 7];
   const int S = int(std::max(1u, out.scale)), W = int(out.width), H = int(out.height);
   const int left = (kScreenX + OrgX()) * S + int(std::lround(x0 * 2 * S)), top = (kScreenY + OrgY()) * S + int(std::lround(y0 * S));
-  for (int fy = std::max(0, -top); fy < l.ch_h * S && top + fy < H; ++fy) {
+  int cx0 = 0, cy0 = 0, cx1 = W, cy1 = H;
+  if (g_clip) {
+    const int ox = (kScreenX + OrgX()) * S, oy = (kScreenY + OrgY()) * S;
+    cx0 = std::max(cx0, ox + int(std::lround(g_clip_box[0] * 2 * S))), cx1 = std::min(cx1, ox + int(std::lround(g_clip_box[2] * 2 * S)));
+    cy0 = std::max(cy0, oy + int(std::lround(g_clip_box[1] * S))), cy1 = std::min(cy1, oy + int(std::lround(g_clip_box[3] * S)));
+  }
+  for (int fy = std::max(0, cy0 - top); fy < l.ch_h * S && top + fy < cy1; ++fy) {
     const uint8_t r0f = Reg0FAt((top + fy) / S);
     const bool reverse = !(r0f & 8);
     const uint8_t bits = VicRead(uint16_t(l.chars + ch * l.ch_h + fy / S));
@@ -674,7 +692,7 @@ void DrawGlyphFine(lr::Frame& out, float x0, float y0, uint8_t ch, uint8_t cl) {
       } else if (((bits >> (7 - x)) & 1) == int(reverse)) {
         continue;
       }
-      const int a = std::max(0, left + x * 2 * S), b = std::min(W, left + (x + 1) * 2 * S);
+      const int a = std::max(cx0, left + x * 2 * S), b = std::min(cx1, left + (x + 1) * 2 * S);
       if (a < b) std::fill(row + a, row + b, c);
     }
   }

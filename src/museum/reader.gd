@@ -132,10 +132,8 @@ func step(d: int, delta: float) -> void:
 	var look := Vector2.ZERO
 	var rise := 0.0
 	if d >= 0:
-		move = Vector2(Input.get_joy_axis(d, JOY_AXIS_LEFT_X), Input.get_joy_axis(d, JOY_AXIS_LEFT_Y))
-		if move.length() < 0.18: move = Vector2.ZERO
-		look = Vector2(Input.get_joy_axis(d, JOY_AXIS_RIGHT_X), Input.get_joy_axis(d, JOY_AXIS_RIGHT_Y))
-		if look.length() < 0.15: look = Vector2.ZERO
+		move = main.stick(Vector2(Input.get_joy_axis(d, JOY_AXIS_LEFT_X), Input.get_joy_axis(d, JOY_AXIS_LEFT_Y)))
+		look = main.stick(Vector2(Input.get_joy_axis(d, JOY_AXIS_RIGHT_X), Input.get_joy_axis(d, JOY_AXIS_RIGHT_Y)))
 		rise = _trigger(d, JOY_AXIS_TRIGGER_RIGHT) - _trigger(d, JOY_AXIS_TRIGGER_LEFT)
 	if Input.is_key_pressed(KEY_W): move.y -= 1.0
 	if Input.is_key_pressed(KEY_S): move.y += 1.0

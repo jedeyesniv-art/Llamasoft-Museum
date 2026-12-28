@@ -22,6 +22,7 @@
 namespace fs = std::filesystem;
 
 namespace update {
+bool g_no_replace = false;
 namespace {
 
 constexpr const char* kInstalled = "installed.tsv";
@@ -125,19 +126,39 @@ bool MoveIt(const fs::path& from, const fs::path& to, int tries = 12) {
 
 // `next` takes the place of `at`, which is kept as `aside`: never a moment without a file there (a power cut between two
 // renames of the launcher left none to start) - a second name for the old file first, then the new one over the first.
-// A running program too. (A disk without hard links: the two renames.)
-bool Swap(const fs::path& next, const fs::path& at, const fs::path& aside, void (*step)() = [] {}) {
-  if (!CreateHardLinkW(aside.c_str(), at.c_str(), nullptr)) {
+// A running program too - on this Windows; others (GitHub #2: "LlamasoftMuseum.exe is in use" on every update) let a
+// running program be renamed but not replaced: there the second way, it steps aside under a third name (in update\,
+// gone with the old files) and the new one takes the free place. (A disk without hard links: the two renames.)
+bool Swap(const fs::path& top, const fs::path& next, const fs::path& at, const fs::path& aside, void (*step)() = [] {}) {
+  std::error_code ec;
+  // (a second name left by a try before: a running program's could not be deleted. The same file: as good as new)
+  const bool linked = fs::equivalent(aside, at, ec) || CreateHardLinkW(aside.c_str(), at.c_str(), nullptr);
+  if (!linked) {
     if (!MoveIt(at, aside)) return false;
     step();
     return MoveIt(next, at);
   }
   step();
   for (int k = 0; k < 12; ++k) {
-    if (MoveFileExW(next.c_str(), at.c_str(), MOVEFILE_REPLACE_EXISTING)) return true;
+    if (!g_no_replace && MoveFileExW(next.c_str(), at.c_str(), MOVEFILE_REPLACE_EXISTING)) return true;
+    if (k < 3) { Sleep(100); continue; }
+    const DWORD why = g_no_replace ? ERROR_ACCESS_DENIED : GetLastError();
+    const fs::path third = Work(top) / ("o" + Hash(at.filename().string() + "\nthird").substr(0, 24));
+    DeleteFileW(third.c_str());
+    if (MoveFileExW(at.c_str(), third.c_str(), 0)) {
+      step();
+      if (MoveIt(next, at)) {
+        Say("%s could not be replaced (error %lu): renamed out of the way", at.filename().string().c_str(), why);
+        return true;
+      }
+      const DWORD e = GetLastError();
+      MoveIt(third, at);   // (back as it was)
+      SetLastError(e);
+    }
     Sleep(100);
   }
   const DWORD e = GetLastError();
+  Say("%s could not be replaced or renamed (error %lu)", at.filename().string().c_str(), e);
   DeleteFileW(aside.c_str());   // (only its second name)
   SetLastError(e);
   return false;
@@ -156,7 +177,7 @@ bool Undo(const fs::path& top, const Journal& j) {
     } else if (fs::exists(old, ec)) {
       // (old and at two names of one file: Swap stopped before the new one came; fresh and at: this stopped there)
       if (fs::exists(at, ec) && fs::equivalent(at, old, ec)) fs::remove(old, ec);
-      else if (placed) ok = Swap(old, at, fresh) && ok;
+      else if (placed) ok = Swap(top, old, at, fresh) && ok;
       else if (fs::exists(at, ec)) ok = MoveFileExW(old.c_str(), at.c_str(), MOVEFILE_REPLACE_EXISTING) && ok;
       else ok = MoveIt(old, at) && ok;
     }
@@ -540,7 +561,7 @@ bool Updater::Install(std::string* err) {
     bool ok = true;
     if (m.what == 'N') ok = MoveIt(fresh, at);
     else if (m.what == 'D') ok = MoveIt(at, OldAt(top_, m.path));
-    else ok = Swap(fresh, at, m.what == 'K' ? Yours(at) : OldAt(top_, m.path), Die);
+    else ok = Swap(top_, fresh, at, m.what == 'K' ? Yours(at) : OldAt(top_, m.path), Die);
     Die();
     if (!ok) {
       const DWORD e = GetLastError();
