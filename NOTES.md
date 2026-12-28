@@ -2589,7 +2589,8 @@ everything comes from")
   v<version>. package_collection.ps1 -Release makes them (dist\, dist\v<version>\). The launcher asks for
   releases/latest/download/latest-<edition>.tsv and fetches the changed files alone, by Range out of the zip (GitHub
   does that: tried on a public release, 2026-12-23). The pretend 1.0.0 -> 1.0.1: 5.4 of 1619 MB, 4 s to the new launcher.
-- Only a release has Collection\installed.tsv: a build or a private play folder never looks. Settings:
+- Only a release has Collection\installed.tsv: a build or a test folder never looks (the play copy is a real release
+  since 2026-12-28: 1.1.2's installed.tsv and README put in, its 3,794 files checked against the release's list). Settings:
   look_for_updates. Off entirely while src/collection.h kReleases is "".
 - Touched: only files of the two lists, never userdata\ or Game Files\ (update::Allowed); a file of the player's own
   where a new one goes is kept as <name>.yours; one gone from the new version goes only if it is as it was installed.

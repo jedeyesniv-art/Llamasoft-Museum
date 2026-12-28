@@ -12,7 +12,7 @@ Labyrinth's Llamasoft flag).
 ## The two arms (owner 2026-12-20: THE COLLECTION IS PRIMARY and runs alone; the museum is secondary, attached to the
 games and files the Collection has - it would have zero games without it. A release: fill "Game Files", play.)
 1. THE COLLECTION - nearly finished; final polish. Open: packaging (tools/package_collection.ps1 -Edition collection |
-   museum: one play folder, C:\JohnGames\LlamasoftMuseumCollection: the exe, README, Game Files\, Collection\ = all the
+   museum: one folder, C:\JohnGames\LlamasoftMuseumTest: the exe, README, Game Files\, Collection\ = all the
    rest - the museum edition adds Collection\museum (tools/museum/export.ps1 first)), the updater
    (built; on in a release: src/update, NOTES.md THE UPDATER). Pad feel: good unless the owner says otherwise. Later: high
    scores for all / most games, Deck testing, porting (Linux, then Android; PLAN.md "Later"). Saves from the older
@@ -38,6 +38,9 @@ games and files the Collection has - it would have zero games without it. A rele
 - A RELEASE: the version (CMakeLists.txt project), its lines in res/changes.txt, package_collection.ps1 -Release for both
   editions, tools/android/build_apk.sh --phone --release (its key: ANDROID.md THE KEY); the two zips, dist\v<version>\
   and dist\LlamasoftMuseum-<version>.apk go on the GitHub release v<version>.
+  THE PLAY COPY (C:\JohnGames\LlamasoftMuseumCollection, Syncthing: the Deck) IS THE REAL RELEASE since 2026-12-28: only
+  its own updater changes it, never a script. Test builds: C:\JohnGames\LlamasoftMuseumTest (own saves). Before a
+  release goes public: rehearse the update from the last public zip, by its own launcher, on a spare copy.
 - A new source, person or third-party part goes into res/credits.txt (the launcher's Back > Credits); a shipped part
   into tools/licences.py's PARTS too, a downloaded model into licences/models.tsv.
 - Keep sessions separate: work on another collection happens in its own project, not from here.

@@ -1,5 +1,6 @@
-# Builds and refreshes a play folder of Llamasoft Museum (src/collection.h; owner 2026-12-17). ONE folder,
-# C:\JohnGames\LlamasoftMuseumCollection, in either edition (owner 2026-12-20: the museum "should be a subfolder of
+# Builds and refreshes the TEST folder of Llamasoft Museum (src/collection.h; owner 2026-12-17). ONE folder,
+# C:\JohnGames\LlamasoftMuseumTest (since 2026-12-28: the play copy, ...\LlamasoftMuseumCollection, is the real
+# release and only its own updater changes it - this script refuses a folder with an installed.tsv), in either edition (owner 2026-12-20: the museum "should be a subfolder of
 # LlamasoftMuseumCollection - it's part of it, I want the install to be clean and self contained"):
 #   -Edition collection   the Collection alone: the launcher and every game (a museum there before is taken out)
 #   -Edition museum       the Collection + the museum in its museum\ folder (Back > Walk the museum)
@@ -61,7 +62,10 @@ $build = Join-Path $repo "build"
 $folderName = "LlamasoftMuseumCollection"
 # The version (CMakeLists.txt's project): a release's, for the launcher's updater (src\update; a play folder has none).
 $version = [regex]::Match((Get-Content (Join-Path $repo "CMakeLists.txt") -Raw), 'project\(LlamasoftMuseum VERSION ([0-9.]+)').Groups[1].Value
-$dist = if ($Release) { Join-Path $repo "dist\release\$folderName" } elseif ($Private) { Join-Path $repo "dist\private\$folderName" } elseif ($Dest) { $Dest } else { "C:\JohnGames\$folderName" }
+$dist = if ($Release) { Join-Path $repo "dist\release\$folderName" } elseif ($Private) { Join-Path $repo "dist\private\$folderName" } elseif ($Dest) { $Dest } else { "C:\JohnGames\LlamasoftMuseumTest" }
+if (-not $Release -and (Test-Path -LiteralPath (Join-Path $dist "Collection\installed.tsv"))) {
+    Write-Error "$dist is a real release: only its own updater changes it (a test build: the default folder, or -Dest)"
+}
 $inside = Join-Path $dist "Collection"   # (src/collection.h kInside)
 
 if (-not $SkipBuild) {
