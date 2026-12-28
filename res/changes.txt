@@ -1,5 +1,11 @@
 # What is new, a version at a time (newest first): shown by the launcher when it offers an update, at most five short lines.
 # tools/release_manifest.py puts a version's lines into its release. The version itself: CMakeLists.txt, project(... VERSION).
+= 1.1.3
+Every game's settings menu now has the same clear look
+Fixed: an update could stop because LlamasoftMuseum.exe was in use
+Smooth motion: Ratman, Blitzkrieg and Traxx no longer jitter; Gridrunner VIC-20's zoom shows the left turret
+TxK (PS Vita): mouse and spinner work between levels, and the ship stays on the web
+Museum: gentler sticks, with a dead zone you can set under Options > Controls
 = 1.1.2
 iOS games: touch now works on the black bars and borders round the picture too
 iOS games: the ship speed prompt shows only with a controller, and no longer pops up in play
