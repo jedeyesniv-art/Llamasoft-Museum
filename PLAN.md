@@ -25,7 +25,7 @@ the holodeck presses A once for Gridrunner (its title and level select are the p
 and on L3, jumps on X / Square or B (the stand-in puts them into the game's own buttons). TO TRY: the jump.
 RELEASED: v1.0.0, public (2026-12-27); v1.0.1 the same day (the VR runtime below) - the updater's first real update; v1.1.0 the same day too:
 high scores, on this PC and online; v1.1.1: Android (online scores, buttons for fingers, its updater), native T2K's sensitivity
-(NOT in C:\Tempest2k yet). ASKED FOR: the museum on Android - first a test app, its hall alone with recorded screens (owner to say).
+(NOT in C:\Tempest2k yet); v1.1.2: iOS touch round the picture, the holodeck's games in VR. ASKED FOR: the museum on Android - first a test app, its hall alone with recorded screens (owner to say).
 Owner 2026-12-27: the second PC is the release itself; the known hitches are fine.
 
 ### THE MUSEUM IN VR (2026-12-23, committed; MUSEUM.md section 16 THE MUSEUM IN VR)
@@ -36,7 +36,7 @@ userdata\logs\museum.log (its "vr:" lines) and launcher.log ("VR runtime:").
 FIRST REPORT (2026-12-27, in 1.0.1; MUSEUM.md THE FIRST REPORT): a Quest 3 on Steam Link not found - the launcher now
 gives VR programs SteamVR's OpenXR runtime when SteamVR is running. CONFIRMED by them: found,
 walked, played. SECOND REPORT (2026-12-27; MUSEUM.md THE SECOND REPORT): TxK's two eyes did not fuse - the holodeck's four
-games never had their headset look (fixed), and TxK now sends both its eyes (real depth). BUILT 2026-12-28, for 1.1.2;
+games never had their headset look (fixed), and TxK now sends both its eyes (real depth). In 1.1.2 (2026-12-28);
 simulated headset only: ASK THE TESTER. Open: Polybius stays on its cabinet; the way in is left out; the other VR games'
 pictures are one eye's.
 

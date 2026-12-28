@@ -1,5 +1,9 @@
 # What is new, a version at a time (newest first): shown by the launcher when it offers an update, at most five short lines.
 # tools/release_manifest.py puts a version's lines into its release. The version itself: CMakeLists.txt, project(... VERSION).
+= 1.1.2
+iOS games: touch now works on the black bars and borders round the picture too
+iOS games: the ship speed prompt shows only with a controller, and no longer pops up in play
+VR: the holodeck's games line up in both eyes, and TxK has real depth
 = 1.1.1
 Native Tempest 2000 and 2500: controller and spinner sensitivity, under Controls
 Android: online high scores, and a launcher laid out for fingers
