@@ -89,6 +89,7 @@
 #include "native/hg20_view.h"
 #include "native/cell_view.h"
 #include "native/hg64_view.h"
+#include "native/glide.h"
 #include "native/mx_view.h"
 #include "native/vr16_view.h"
 #include "native/vr64_view.h"
@@ -3838,7 +3839,7 @@ int main(int argc, char** argv) {
     else if (a.rfind("--enemylog=", 0) == 0) {
       const std::string to = fs::absolute(val("--enemylog=")).string();   // (Voidrunner C64's, Matrix's)
       vr64view::SetEnemyLog(to.c_str());
-      mxview::SetDrawLog((to + ".mx").c_str());
+      glide::g_log = std::fopen((to + ".mx").c_str(), "w");
     }
     else if (a.rfind("--glide=", 0) == 0) {
       const std::string v = val("--glide=");

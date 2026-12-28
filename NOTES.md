@@ -2701,7 +2701,14 @@ level 1's before the start), the drawn places logged (--enemylog, .mx: kind 9 = 
   a frame ended inside the game's turn of the pattern: the pattern before it is drawn. And the grid in bursts for some seconds
   after a start or a death: its speed's average now takes a new speed after two alike.
 - A game standing still (a ship lost) held droids half a cell off: they settle back.
-- NOT DONE: Gridrunner's views (gr64, gr20, gra8) and Voidrunner's ease by number too: not looked at whether it shows.
+- GRIDRUNNER (C64, VIC-20, Atari) had the renumbering too: glide::CloseUp / CorrectSquad (glide.h), shared with Matrix.
+- A squad's last droid is rubbed out (the grid drawn over it) just before it is drawn in its next cell: a frame ending between
+  left it out of the picture - Gridrunner C64 115 - 181 times in 9000 frames, Matrix 8 - 18. Drawn on (g_seen: in mid-pass), and
+  the front one, already drawn a step ahead, hidden. Droids jumping > 5.5 px in two games: C64 333 -> 64, VIC-20 73 -> 41, Atari 23 -> 8.
+  What is left: the game's laser or a pod passing over a droid.
+- VOIDRUNNER keeps its enemies in fixed slots: no renumbering. Two crossing rub each other out, 1 - 12 frames, no usual length:
+  the game's own; kLookHold (2 frames) stays (3.2 only moved which gaps show).
+- Tests: --enemylog=F writes F.mx for all of these (glide::g_log; kind 12 = a thing not drawn, its cell's character).
 
 ## Saves from the older collections (2026-12-26; owner: "we do have some dedicated players")
 - WHAT: the launcher's Back menu, "SAVES FROM AN OLDER COLLECTION" (Windows only): a button for each older collection

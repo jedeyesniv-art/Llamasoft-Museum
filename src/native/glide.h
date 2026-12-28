@@ -6,7 +6,9 @@
 #pragma once
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
+#include <utility>
 
 namespace glide {
 
@@ -167,6 +169,60 @@ inline void Decay(Shown& s, double frames) {
   s.oy *= k;
   if (std::fabs(s.ox) < 0.05f) s.ox = 0;
   if (std::fabs(s.oy) < 0.05f) s.oy = 0;
+}
+
+// --- squads: things kept in an array that closes up as one dies (Gridrunner's and Matrix's droids) ----------------------
+// One shot dead, the game moves the rest of its array down one: the tracks with it (their numbers changed, the things
+// didn't move). Which one went: where the rest fit their cells best (they may have stepped in the same pass).
+// t: the squad's tracks (`room` of them), now: how many the game has, cell(k): the k-th's cell now (x, y).
+template <class CellFn>
+void CloseUp(Track* t, int room, int now, CellFn cell) {
+  int was = room;
+  while (was > 0 && !t[was - 1].live) --was;
+  for (; was > now; --was) {
+    auto cost = [&](int track, int k) {   // the track of `track` taken for the thing now k-th
+      const std::pair<int, int> c = cell(k);
+      return std::min(9, std::abs(c.first - t[track].cx) + std::abs(c.second - t[track].cy));
+    };
+    int sum = 0, gone = 0;
+    for (int k = 0; k < was - 1 && k < now; ++k) sum += cost(k + 1, k);
+    int best = sum;
+    for (int k = 0; k < was - 1 && k < now; ++k) {   // (the gone one after k: k keeps its own)
+      sum += cost(k, k) - cost(k + 1, k);
+      if (sum < best) best = sum, gone = k + 1;
+    }
+    for (int k = gone; k < was - 1; ++k) t[k] = t[k + 1];
+    t[was - 1].live = false;
+  }
+}
+// Run-ahead's correction (Correct) for a squad of n (up to 128): each from the nearest one shown, not from the same
+// number's - by number, one shot dead threw all those behind it a cell and they slid back.
+inline void CorrectSquad(Shown* s, const Track* old_t, const Track* new_t, int n, double clock) {
+  float ox[128], oy[128];
+  n = std::min(n, 128);
+  for (int j = 0; j < n; ++j)
+    if (old_t[j].live) {
+      PosAt(old_t[j], clock, &ox[j], &oy[j]);
+      ox[j] += s[j].ox, oy[j] += s[j].oy;
+    }
+  for (int i = 0; i < n; ++i) {
+    s[i] = Shown{};
+    if (!new_t[i].live) continue;
+    float x = 0, y = 0, best = 9.f;   // (a step's difference at most)
+    PosAt(new_t[i], clock, &x, &y);
+    for (int j = 0; j < n; ++j) {
+      if (!old_t[j].live) continue;
+      const float d = std::max(std::fabs(ox[j] - x), std::fabs(oy[j] - y));
+      if (d < best) best = d, s[i].ox = ox[j] - x, s[i].oy = oy[j] - y;
+    }
+  }
+}
+
+// (tests: --enemylog=<file> writes <file>.mx) a line a thing a picture: the clock, its kind and number, where it is drawn,
+// where the game has it (pixels).
+inline std::FILE* g_log = nullptr;
+inline void LogDraw(double clock, int kind, int i, float x, float y, float gx, float gy) {
+  if (g_log) std::fprintf(g_log, "%.3f,%d,%d,%.2f,%.2f,%.0f,%.0f\n", clock, kind, i, x, y, gx, gy);
 }
 
 }  // namespace glide

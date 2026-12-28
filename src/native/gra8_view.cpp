@@ -94,6 +94,12 @@ constexpr uint8_t kShotLow = 0x09, kShotHigh = 0x0A;
 int TrackCell(int i, const glide::Track& t) { return i == kBullet ? (t.cy >> 1) * 40 + (t.cx >> 1) : t.cy * 40 + t.cx; }
 
 void Observe(double clock) {
+  const uint8_t* m = atarilite::Ram();
+  glide::CloseUp(g_tracks + 5, kDroids, std::min<int>(m[0x9B], kDroids), [](int k) {
+    int x = 99, y = 99;
+    CellOf(5 + k, &x, &y);
+    return std::pair<int, int>(x, y);
+  });
   for (int i = 0; i < kObjects; ++i) {
     int x = 0, y = 0;
     const bool live = CellOf(i, &x, &y);
@@ -161,7 +167,9 @@ void SetShipFrom(const std::vector<uint8_t>* tracks, double frames_back) {
 void Reconcile(const std::vector<uint8_t>& old_tracks) {
   if (old_tracks.size() != sizeof g_state || g_shown_clock < 0) return;
   const glide::Track* old_t = reinterpret_cast<const glide::Track*>(old_tracks.data());
-  for (int i = 0; i < kObjects; ++i) glide::Correct(g_shown[i], old_t[i], g_tracks[i], g_shown_clock);
+  for (int i = 0; i < kObjects; ++i)
+    if (KindOf(i) != kDroid) glide::Correct(g_shown[i], old_t[i], g_tracks[i], g_shown_clock);
+  glide::CorrectSquad(g_shown + 5, old_t + 5, g_tracks + 5, kDroids, g_shown_clock);   // (droids: renumbered as one dies)
 }
 
 void Render(lr::Frame& out, double clock) {
@@ -209,9 +217,24 @@ void Render(lr::Frame& out, double clock) {
       draws[nd++] = {i, kShipChar};
       continue;
     }
+    // A squad's last droid is rubbed out just before it is drawn in its next cell: a frame ending between the two showed
+    // the squad without it for a picture. In mid-pass only (a death's empty grid is the game's).
+    if (KindOf(i) == kDroid && ch == kGrid && g_state.seen <= clock && clock - g_state.seen < 0.5) {
+      draws[nd++] = {i, kKinds[kDroid].chars.begin()[0]};
+      continue;
+    }
+    if (KindOf(i) == kDroid && (!shown || g_swap[cell])) glide::LogDraw(clock, 12, i, ch, g_swap[cell], 0, 0);
     if (!shown || g_swap[cell]) continue;   // (not on screen as itself: exploding, materialising ...)
     g_swap[cell] = true;
     draws[nd++] = {i, i == kBullet ? kShotHigh : ch};
+  }
+  // ... and those the game has drawn a step ahead of their tracks, in mid-pass: hidden (the glide brings them there)
+  for (int i = 5; i < 5 + kDroids; ++i) {
+    int x = 0, y = 0;
+    if (!g_tracks[i].live || !CellOf(i, &x, &y) || (x == g_tracks[i].cx && y == g_tracks[i].cy)) continue;
+    const int c = y * 40 + x;
+    for (uint8_t d : kKinds[kDroid].chars)
+      if (c < 22 * 40 && (m[kScreen + c] & 0x7F) == d) g_swap[c] = true;
   }
   atarilite::RenderScreen(out, SwapCell);
   for (int k = nd - 1; k >= 0; --k) {   // pods and droids first, the ship last (on top)
@@ -227,6 +250,8 @@ void Render(lr::Frame& out, double clock) {
       x += g_shown[d.i].ox;
       y += g_shown[d.i].oy;
     }
+    glide::LogDraw(clock, int(KindOf(d.i)), d.i, x, y, float(g_tracks[d.i].cx * g_tracks[d.i].unit),
+                   float(g_tracks[d.i].cy * g_tracks[d.i].unit));
     atarilite::DrawGlyph(out, int(std::lround(x)), int(std::lround(y)), d.ch);
   }
 }

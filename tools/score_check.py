@@ -157,7 +157,7 @@ def score(game, d, player):
 def check(game):
     if game.endswith('_native') and game[:-7] in SETS:
         return check_set(game)
-    dumps = [(f, os.path.join(OUT, '%s_%d.bin' % (game, f))) for f in range(STEP, FRAMES, STEP)]
+    dumps = [(f, os.path.join(OUT, '%s_%d.bin' % (game, f))) for f in [*range(STEP, FRAMES, STEP), FRAMES - 12]]   # (near the end; the log believes a score after 10 frames)
     try:
         r, runs = play(game, game, ['--ramdump=%d:%s' % d for d in dumps])
         seen, best, again = [], [0, 0], False       # each run's last score, as the dumps have it

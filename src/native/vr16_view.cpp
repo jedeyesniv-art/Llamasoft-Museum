@@ -562,6 +562,8 @@ void Render(lr::Frame& out, double clock) {
       x += g_shown[d.i].ox;
       y += g_shown[d.i].oy;
     }
+    glide::LogDraw(clock, int(KindOf(d.i)), d.i, x, y, float(g_tracks[d.i].cx * g_tracks[d.i].unit),
+                   float(g_tracks[d.i].cy * g_tracks[d.i].unit));
     c16lite::DrawGlyphFine(out, x, y, d.ch, d.col);
   }
 }

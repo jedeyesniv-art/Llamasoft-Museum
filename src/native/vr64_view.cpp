@@ -506,6 +506,7 @@ void Render(lr::Frame& out, double clock) {
       if (KindOf(i) == kEnemy) {
         const Look& l = g_look[i - kFirstEnemy];
         if (l.seen >= 0 && clock - l.seen <= kLookHold) draws[nd++] = {i, l.ch, l.col};
+        else glide::LogDraw(clock, 12, i, ch, g_swap[cell], float(l.seen), 0);
       }
       continue;
     }
@@ -573,6 +574,8 @@ void Render(lr::Frame& out, double clock) {
                    t.cx, t.cy, m[0x4416 + k], t.n ? s.t0 : -1.0, t.n ? s.dur : 0.0, g_shown[d.i].ox, g_shown[d.i].oy,
                    c64lite::SyncCount());
     }
+    glide::LogDraw(clock, int(KindOf(d.i)), d.i, x, y, float(g_tracks[d.i].cx * g_tracks[d.i].unit),
+                   float(g_tracks[d.i].cy * g_tracks[d.i].unit));
     c64lite::DrawGlyphFine(out, x, y, d.ch, d.col);
   }
 }
