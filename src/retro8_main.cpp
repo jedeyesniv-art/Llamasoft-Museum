@@ -1181,7 +1181,7 @@ const lr::Frame& Picture(double alpha) {
     const char* motion_def = "steps";
     games8::ShipMotion(*g_ver, &motion, &motion_def);
     const bool steps = motion && settings::Str(motion, motion_def) != "smooth";
-    droids::g_as_drawn = settings::Str("hits_as_drawn", "on") != "off";
+    droids::g_as_drawn = Smooth() && settings::Str("hits_as_drawn", "on") != "off";   // (only where things are drawn so)
     gr64view::SetShipSteps(steps);
     gr20view::SetShipSteps(steps);
     lz20view::SetShipSteps(steps);
@@ -3746,8 +3746,12 @@ void InstallMenu(bool from_launcher) {
       else
         p.Choice("Ship motion (smooth look)", motion, {"steps", "smooth"}, {"Steps (as the original)", "Smooth"});
     }
-    if (std::string(g_ver->game) == "gridrunner" || std::string(g_ver->game) == "matrix")
+    const std::string hits_game = g_ver->game;
+    if (hits_game == "gridrunner" || hits_game == "matrix" || hits_game == "hellgate" || hits_game == "abductor" ||
+        std::string(g_ver->id) == "laser_zone_c64_native")   // (its VIC-20 version needs none: NOTES.md HITS AS DRAWN)
       p.Choice("Shots hit (smooth look)", "hits_as_drawn", {"on", "off"}, {"What they are drawn touching", "By the original's squares"});
+    if (hits_game == "rmc")
+      p.Choice("Shots hit (smooth look)", "hits_as_drawn", {"on", "off"}, {"What they are drawn touching", "By the original's check"});
     int def = 3;
     const char* key = emu::RunAheadKey(&def);   // (a version's own, else the shared one)
     p.Number("Run-ahead (frames)", key, 0.0, 5.0, 1.0, "%.0f", double(def));

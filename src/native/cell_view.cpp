@@ -7,6 +7,7 @@
 #include <cstring>
 #include <iterator>
 
+#include "droids.h"
 #include "glide.h"
 #include "vic20lite.h"
 
@@ -67,7 +68,13 @@ void Observe(double clock) {
     g_d->object(i, &o);
     if (o.live && g_s.t[i].live && g_s.kind[i] != o.kind) g_s.t[i].live = false;   // (another thing in the slot)
     g_s.kind[i] = o.live ? o.kind : 0;
-    Step1(g_s.t[i], o.live, o.hx, o.hy, clock, i, o.unit);
+    int nx = 0, ny = 0;
+    glide::Track& t = g_s.t[i];
+    if (g_d->next && o.live && t.live && t.unit == o.unit && g_d->next(i, o, &nx, &ny)) {
+      if (o.hx != t.cx || o.hy != t.cy) droids::StepCentred(t, o.hx, o.hy, nx, ny, clock);
+      continue;
+    }
+    Step1(t, o.live, o.hx, o.hy, clock, i, o.unit);
   }
   if (g_d->sampled) g_d->sampled();
 }
@@ -85,6 +92,11 @@ bool SwapCell(int cell, uint8_t* ch, uint8_t* col) {
 
 double PassFrames() { return g_s.pass_dt; }
 double SampleClock() { return g_s.seen; }
+bool DrawnAt(int i, double clock, float* x, float* y) {
+  if (!g_s.t[i].live) return false;
+  glide::PosAt(g_s.t[i], clock, x, y);
+  return true;
+}
 
 void Install(const Def* d) {
   g_d = d;

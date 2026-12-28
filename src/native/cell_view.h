@@ -90,6 +90,9 @@ struct Def {
   void (*sampled)() = nullptr;
   // what the view draws itself, over the rest, while the main loop runs (a beam along its path: mll20_view.cpp)
   void (*paint)(lr::Frame& out, double clock) = nullptr;
+  // thing i, just stepped to its cell: the cell it steps to next (true: known) - it is drawn centred on its cell, half a
+  // step to it and half on (droids.h), not sliding in behind it; nullptr / false: as ever
+  bool (*next)(int i, const Obj& o, int* nx, int* ny) = nullptr;
 };
 constexpr int kMaxTracks = 96;
 
@@ -102,6 +105,7 @@ void Reconcile(const std::vector<uint8_t>& old_state);
 void SetShipFrom(const std::vector<uint8_t>* state, double frames_back);
 void Render(lr::Frame& out, double clock);
 double PassFrames();                  // frames a main-loop pass takes (measured)
+bool DrawnAt(int i, double clock, float* x, float* y);   // where thing i is drawn (false: not in play)
 double SampleClock();                 // the clock at the main loop's last pass (sampled()'s now)
 
 }  // namespace cellview

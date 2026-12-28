@@ -437,6 +437,21 @@ mwenge's commented source: reference\hellgate\src\hellgate.asm (its labels below
   Measured (pictures 4x finer, 4 a frame, run-ahead on): every skyline row 0.5 fine pixels a picture across 25 frames
   and a wrap, each picture exactly the last one moved (no seam at the wrap). The ground's top lines (in the band) move
   too - flat colour.
+- HITS AS DRAWN (owner 2026-12-28: "some hit issues"; the principle: HITS AS DRAWN above / droids.h). s9A9C tests the shot
+  (sprite 1) against each enemy ~4 times a frame: $44 ($D01E, read once a frame, all the sprites' bits together) must have
+  both, and the enemy be in a box 40 pixels before the shot to 6 after, 20 lines up to 3 down. rmc_view answers it instead, from
+  the picture: the two sprites' own pixels, where they are drawn, at least 4 on each other (HitTest at $9AB3 puts the shot in the
+  box or out of it, HitDone at $9B14 puts it back; the IRQ in between gets the shot's own place). Hits that were not touching
+  go too: here both halves of the owner's idea are possible. The camel's own collisions: untouched.
+  - A new shot leaves the camel within the frame the last one hit, its track still at the enemy: one shot counted 2-5 times.
+    It counts only once drawn (shot_over), and glides from its own place.
+  - Scripted, original -> ours: first zone (5 games of 7000 frames) shots drawn through an enemy 27 -> 0, hits 112 -> 156, of
+    them not touching 33 -> 0; zones 1-20 (3500 frames each) 38 -> 0, 218 -> 316, 59 -> 0. Zones 5 and 17 near three times the
+    hits: enemies that take several. Run-ahead 0 / 3: the same RAM.
+  - JEFF'S OWN FIX, May 2021 (mwenge's source, which has it: $9AB3 and $9ABC LDA $44 -> LDA #$FF; the comment at $C000 is
+    above other code): the box alone. Through: 27 -> 1, but hits 112 -> 282 and none drawn touching when it hits. Not used; it is
+    not in our image (the 1992 file). The emulated version is as it was.
+- droids::g_as_drawn is on in the smooth look alone (every game with it: it was on with look = original too).
 
 ## Native Hover Bovver (C64) (2026-12-06)
 - The owner's Hover_Bovver (packed twice; unpacks to mwenge's program - disasm/hoverbovver_decode.md, an agent's
@@ -2790,6 +2805,27 @@ level 1's before the start), the drawn places logged (--enemylog, .mx: kind 9 = 
 - The owner after playing all six: "more fair now, less punishing". One cluster of dropped frames in Gridrunner VIC-20: not explained (its
   frames run in 1.5 ms at most over 48000 scripted ones, the drawing not timed; nothing in Windows' log). Since then every retro8
   game's log says "dropped frames": when, how many, the longest and where its time went (DropLog, retro8_main.cpp).
+
+### Abductor, Laser Zone C64, Hellgate too (2026-12-28; owner: "the main games this could apply to otherwise")
+- MEASURED (10 scripted games of 8000 frames a version, --enemylog; "missed" = no hit though the shot's INK was drawn <= 4 px from an
+  enemy's middle), the original's rule -> ours: Abductor 61 -> 23 missed, 444 -> 664 hits; Laser Zone C64 8 -> 0 (<= 8 px, its aliens
+  being 16 wide: 78 -> 0), 354 -> 378; Hellgate
+  VIC-20 69 -> 14, 775 -> 995; C64 72 -> 18, 806 -> 991. Hits a shot (the games last longer too): 15.5 -> 19.2%, 4.1 -> 4.4, 6.1 -> 7.0,
+  6.7 -> 7.4. Seen among those left: enemies come into being behind a bullet, near misses of Hellgate's small spokes, alien steps in Abductor.
+- LASER ZONE VIC-20: LEFT ALONE - 5 missed to 341 hits (24 games): half-cell steps, and a shot looks at both its cells.
+- ABDUCTOR (abd20_view): aliens a cell a step, drawn up to a cell behind: now centred (cellview Def.next: the next cell read from the
+  wave's path / the dive, as $1651 does). HitAsDrawn at $13 = 2 (the loop counts it down before the shots look): the alien into the
+  shot's column, the shot ($81 / the twin ship's $86) into its row. $33 / $39, a shot fired from half way, has its ink 3 px right: InkX.
+- LASER ZONE C64 (lz64_view): the alien blocks centred (Next: on, or along the lane toward the gun). Its hit is the VIC's
+  sprite-to-character collision, noted in $14, then the block the sprite's corner is in: HitAsDrawn ($12 = 1, not when $0E = 1 reads
+  the collisions anew) puts the sprite on the block and its bit in $14 (c64lite::PokeVic). Reach 8.5 px: at 7 a shot
+  went through an alien's antennae. (The alien stays on the screen while it explodes: the original's.)
+- HELLGATE (hg_view, both): picture as it was (half-cell steps: 4 px behind at most). The original finds a bullet's enemy by the
+  enemy's OWN cell alone, though half way it is drawn over two: bullets went through the other half. HitAsDrawn ($1D = 1): the bullet
+  into the enemy's own cell. Bullets' ink: $77 3.5 px left, $73 3.5 low (Ink). A spoke is its ball: reach 3 across, 4 along.
+- An enemy the screen has lost for a step (another's old cell blanked over it, a bullet through it) still counts.
+- The original's, left: in Abductor an alien beside one just hit is wiped for ~3 - 4 frames (the explosion's blanks).
+- Run-ahead 0 and 3: the same RAM (4 versions, 2 games each).
 
 ## Saves from the older collections (2026-12-26; owner: "we do have some dedicated players")
 - WHAT: the launcher's Back menu, "SAVES FROM AN OLDER COLLECTION" (Windows only): a button for each older collection

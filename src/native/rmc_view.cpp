@@ -22,6 +22,10 @@
 // them from the next picture, with the 7). Its X = a1F - 8 x wraps, sampled where the band IRQ ends (j88E4 with
 // a1E = 1), glides like a sprite; the band's lines are drawn shifted by the glided X less the game's (c64lite
 // SetFineRowShift, a quarter pixel at a time) - only while the band's $D016 is the sample's.
+// HITS AS DRAWN (droids.h; owner 2026-12-28: "some hit issues"): a shot (sprite 1, $1E41 x 2 / $1E51) counts on an enemy X
+// (2-15) in s9A9C, ~4 times a frame, when the VIC's sprite collisions - read once a frame, for all the sprites at once - have
+// both and the enemy is within a wide box: shots went through, and some hit what they were not on. Where that test begins
+// ($9AB3) the shot is put in the box or out of it by whether the two are drawn touching, and put back where it ends ($9B14).
 #include "rmc_view.h"
 
 #include <algorithm>
@@ -29,6 +33,7 @@
 #include <cstring>
 
 #include "c64lite.h"
+#include "droids.h"
 #include "glide.h"
 
 namespace rmcview {
@@ -38,6 +43,8 @@ constexpr uint16_t kWritten = 0x88F7;   // j88F7: the IRQ's sprite writes (j925F
 constexpr uint16_t kMux = 0x1F87;
 constexpr uint16_t kMainLoop = 0x93F7;
 constexpr uint16_t kBandIrq = 0x88E4;   // j88E4: an IRQ's end - with a1E = 1 the band's ($90): $D016 = a1F just written
+constexpr uint16_t kHitTest = 0x9AB3, kHitDone = 0x9B14;   // s9A9C: the shot against enemy $02 begins / is over
+constexpr int kTouchPixels = 4;                          // drawn this much on each other: a hit
 constexpr int kBand0 = 0x91, kBand1 = 0xD8;   // the raster lines the band's fine scroll covers (IRQs at $90 / $D8)
 constexpr int kTopLine = 15;                   // (c64lite: picture row 0's raster line)       // f1F87+X: <> 0 = the sprite shows set A / set B on alternate frames
 constexpr int kFine = 4;
@@ -55,6 +62,9 @@ struct State {
   glide::Track band;      // the skyline's X: a1F - 8 x its wraps (one a cell, the rows shifted)
   int band_xs = -1, band_wraps = 0;
   double seen = -1;       // the clock at the last sample
+  bool shot_over = true;  // the last shot is gone and no picture has the next (the track is still the last one's)
+  bool testing = false;   // between kHitTest and kHitDone: the shot moved for the test, its own place and $44 kept here
+  uint8_t shot_x = 0, shot_y = 0, coll = 0, coll_set = 0, tested = 0;
 };
 State g_s;
 glide::Shown g_shown[2][8], g_camel_shown[2];
@@ -110,9 +120,66 @@ void StepCamel(Axis& a, int v, double clock) {
   t.cx = v, t.last_step = clock;
 }
 
+// A sprite's pixel, (x, y) from its top left as drawn (doubled, in two-pixel dots: as the VIC has it).
+bool Ink(int sprite, uint8_t shape, int x, int y) {
+  if (c64lite::VicReg(0x1D) >> sprite & 1) x >>= 1;
+  if (c64lite::VicReg(0x17) >> sprite & 1) y >>= 1;
+  if (x < 0 || x >= 24 || y < 0 || y >= 21) return false;
+  const uint8_t bits = c64lite::Ram()[shape * 64 + y * 3 + (x >> 3)];
+  if (c64lite::VicReg(0x1C) >> sprite & 1) return (bits >> (6 - (x & 6)) & 3) != 0;
+  return (bits >> (7 - (x & 7)) & 1) != 0;
+}
+
+// How many pixels the shot and enemy e (2-15: sprite e & 7 of set e >> 3) are drawn on each other.
+int DrawnOver(int e, double clock) {
+  const glide::Track& a = g_s.t[0][1];
+  const glide::Track& b = g_s.t[e >> 3][e & 7];
+  if (!a.live || !b.live) return 0;
+  float ax = 0, ay = 0, bx = 0, by = 0;
+  glide::PosAt(a, clock, &ax, &ay);
+  glide::PosAt(b, clock, &bx, &by);
+  const int dx = int(std::lround(ax - bx)), dy = int(std::lround(ay - by));
+  if (dx <= -24 || dx >= 48 || dy <= -21 || dy >= 42) return 0;
+  const uint8_t* m = c64lite::Ram();
+  int n = 0;
+  for (int y = 0; y < 21; ++y)
+    for (int x = 0; x < 24; ++x) n += Ink(1, m[0x1F71], x, y) && Ink(e & 7, m[0x1F70 + e], x + dx, y + dy);
+  return n;
+}
+
+void HitTest(double clock) {
+  uint8_t* m = c64lite::RamW();
+  if (g_s.testing) return;   // (an IRQ taken there: here again as it returns)
+  const int e = m[0x02] & 15;
+  if (!m[0x3B] || e < 2 || !m[0x1E28 + m[0x1D10 + e]]) return;   // (no shot, or one shots go through)
+  g_s.tested = uint8_t(e);
+  // (a new shot leaves the camel in the frame the last one hit: not there until it is drawn)
+  const int over = g_s.shot_over ? 0 : DrawnOver(e, clock);
+  if (glide::g_log) glide::LogDraw(clock, 7, e, float(over), 0, m[0x1E40 + e], m[0x1E50 + e]);
+  g_s.shot_x = m[0x1E41], g_s.shot_y = m[0x1E51], g_s.coll = g_s.coll_set = m[0x44];
+  g_s.testing = true;
+  if (!droids::g_as_drawn) return;
+  const bool hit = over >= kTouchPixels;
+  m[0x1E41] = uint8_t(m[0x1E40 + e] - (hit ? 0 : 40));   // (the box: the enemy 20 before the shot to 3 after)
+  m[0x1E51] = m[0x1E50 + e];
+  if (hit) m[0x44] = g_s.coll_set = uint8_t(m[0x44] | 2 | m[0x04]);
+}
+
+void HitDone(double clock) {
+  if (!g_s.testing) return;
+  uint8_t* m = c64lite::RamW();
+  g_s.testing = false;
+  if (glide::g_log && !m[0x3B]) glide::LogDraw(clock, 8, g_s.tested, float(DrawnOver(g_s.tested, clock)), 0, g_s.shot_x, g_s.shot_y);
+  m[0x1E41] = g_s.shot_x, m[0x1E51] = g_s.shot_y;
+  if (m[0x44] == g_s.coll_set) m[0x44] = g_s.coll;   // (else the IRQ has just read the next)
+}
+
 void Observe(double clock) {
+  if (c64lite::Pc() == kHitTest) return HitTest(clock);
+  if (c64lite::Pc() == kHitDone) return HitDone(clock);
   const uint8_t* m = c64lite::Ram();
   if (c64lite::Pc() == kMainLoop) {
+    if (!m[0x3B]) g_s.shot_over = true;
     if (m[kMux + 1] == 0xFF) {
       StepCamel(g_s.camel[0], m[0x1E40] * 2, clock);
       StepCamel(g_s.camel[1], m[0x1E50], clock);
@@ -131,6 +198,12 @@ void Observe(double clock) {
     return;
   }
   g_s.seen = clock;
+  if (g_s.testing) {   // (the IRQ in the middle of a hit test: the shot where it is, not where the test has it)
+    c64lite::PokeVic(2, uint8_t(g_s.shot_x << 1));
+    c64lite::PokeVic(0x10, uint8_t((c64lite::VicReg(0x10) & ~2) | (g_s.shot_x >> 7 << 1)));
+    c64lite::PokeVic(3, g_s.shot_y);
+  }
+  if (g_s.shot_over && m[0x3B]) g_s.t[0][1].live = g_s.shot_over = false;   // (a new shot: from its own place)
   const int pic = int(std::floor(clock)) + 1;
   const uint8_t en = c64lite::VicReg(0x15), msb = c64lite::VicReg(0x10);
   const int b_frame = m[0x30] & 1;
@@ -159,6 +232,8 @@ void Install() {
   c64lite::SetObserver(Observe, kWritten);
   c64lite::AddSyncPc(kBandIrq);
   c64lite::AddSyncPc(kMainLoop);
+  c64lite::AddSyncPc(kHitTest);
+  c64lite::AddSyncPc(kHitDone);
   c64lite::SetObserverInIrq(true);
   c64lite::SetFineRowShift(BandShift);
 }

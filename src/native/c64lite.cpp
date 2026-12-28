@@ -1445,6 +1445,7 @@ void DrawGlyphFine(lr::Frame& out, float x0, float y0, uint8_t ch, uint8_t cl) {
 }
 uint8_t RowReg(int py, int k) { return RowRegs(py)[k]; }
 uint8_t VicReg(int r) { return g.vic[r & 0x3F]; }
+void PokeVic(int r, uint8_t v) { g.vic[r & 0x3F] = v; }
 uint8_t SpriteRegAt(int line, int r) {
   if (g_spr_lines && line >= 0 && line <= g.spr_done && line < 312)
     for (int k = 0; k < kSprRegs; ++k)

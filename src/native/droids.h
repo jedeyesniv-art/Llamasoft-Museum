@@ -1,5 +1,6 @@
 // droids.h - Gridrunner's and Matrix's droid squads, for their views (gr64, gr20, gra8, mx): a droid drawn centred on the
-// cell the game has it in, and the player's shot hitting what it is drawn on (NOTES.md HITS AS DRAWN).
+// cell the game has it in, and the player's shot hitting what it is drawn on (NOTES.md HITS AS DRAWN). StepCentred and
+// Touched also for Abductor's aliens, Laser Zone C64's and Hellgate's (abd20, lz64, hg views).
 //
 // The games move a droid a whole cell at a time and ask what is in the cell a shot steps into. Drawn sliding in from its
 // last cell, a droid was shown up to a cell behind the one the game hits: a shot went through the drawn droid (its cell
@@ -30,12 +31,13 @@ inline void StepCentred(glide::Track& t, int x, int y, int nx, int ny, double cl
   while (t.n > 0 && t.seg[t.n - 1].t0 >= clock) --t.n;   // (the rest of the last step, not begun yet)
   glide::Seg a, b;
   if (t.n) glide::PosAt(t, clock, &a.sx, &a.sy);
-  else a.sx = float(t.cx * 8), a.sy = float(t.cy * 8);
+  else a.sx = float(t.cx * t.unit), a.sy = float(t.cy * t.unit);
   a.t0 = clock, a.dur = t.step / 2;
-  a.ex = float(x * 8), a.ey = float(y * 8);
-  if (std::fabs(a.ex - a.sx) > 12 || std::fabs(a.ey - a.sy) > 12) a.sx = a.ex, a.sy = a.ey, a.dur = 0;   // (a jump)
+  a.ex = float(x * t.unit), a.ey = float(y * t.unit);
+  const float far = 1.5f * float(t.unit);
+  if (std::fabs(a.ex - a.sx) > far || std::fabs(a.ey - a.sy) > far) a.sx = a.ex, a.sy = a.ey, a.dur = 0;   // (a jump)
   b.t0 = clock + t.step / 2, b.dur = t.step / 2;
-  b.sx = a.ex, b.sy = a.ey, b.ex = float(x + nx) * 4, b.ey = float(y + ny) * 4;
+  b.sx = a.ex, b.sy = a.ey, b.ex = float((x + nx) * t.unit) / 2, b.ey = float((y + ny) * t.unit) / 2;
   glide::AddSeg(t, a);
   glide::AddSeg(t, b);
   if (b.ex != b.sx || b.ey != b.sy) {   // (no next step - the game stands still, a ship lost: back to its cell)
@@ -48,7 +50,8 @@ inline void StepCentred(glide::Track& t, int x, int y, int nx, int ny, double cl
 }
 
 // The droid (0 .. n-1; -1: none) a shot drawn at (x, y) is drawn on at `clock`: the nearest.
-inline int Touched(const glide::Track* t, int n, float x, float y, double clock) {
+inline int Touched(const glide::Track* t, int n, float x, float y, double clock, float reach_x = kTouchX,
+                   float reach_y = kTouchY) {
   int best = -1;
   float least = 99;
   for (int k = 0; k < n; ++k) {
@@ -56,7 +59,7 @@ inline int Touched(const glide::Track* t, int n, float x, float y, double clock)
     float dx = 0, dy = 0;
     glide::PosAt(t[k], clock, &dx, &dy);
     dx = std::fabs(dx - x), dy = std::fabs(dy - y);
-    if (dx <= kTouchX && dy <= kTouchY && dx + dy < least) least = dx + dy, best = k;
+    if (dx <= reach_x && dy <= reach_y && dx + dy < least) least = dx + dy, best = k;
   }
   return best;
 }

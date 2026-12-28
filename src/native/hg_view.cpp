@@ -30,6 +30,7 @@
 #include <cstring>
 #include <iterator>
 
+#include "droids.h"
 #include "glide.h"
 #include "c64lite.h"
 #include "vic20lite.h"
@@ -47,13 +48,14 @@ struct Mach {
   void (*render)(lr::Frame&, bool (*)(int, uint8_t*, uint8_t*));
   void (*glyph)(lr::Frame&, int, int, uint8_t, uint8_t);
   void (*set_observer)(void (*)(double), uint16_t);
+  uint8_t* (*ram_w)();
 };
 const Mach kVic{0x1E96, 0x1000, 0x9400, 25, 20, 0x1A80, 0x1A81, 0x2274, 0x23EB, vic20lite::Ram, vic20lite::Peek,
                 [](lr::Frame& o, bool (*f)(int, uint8_t*, uint8_t*)) { vic20lite::RenderScreen(o, f); },
-                vic20lite::DrawGlyph, vic20lite::SetObserver};
+                vic20lite::DrawGlyph, vic20lite::SetObserver, vic20lite::RamW};
 const Mach kC64{0x548A, 0x0400, 0xD800, 40, 25, 0x5083, 0x5084, 0x5868, 0x59DF, c64lite::Ram, c64lite::Peek,
                 [](lr::Frame& o, bool (*f)(int, uint8_t*, uint8_t*)) { c64lite::RenderScreen(o, f); },
-                c64lite::DrawGlyph, c64lite::SetObserver};
+                c64lite::DrawGlyph, c64lite::SetObserver, c64lite::RamW};
 const Mach* g_m = &kVic;
 
 constexpr int kMaxCells = 40 * 25;
@@ -200,6 +202,54 @@ double FirstStep(int i) {
   return std::max<int>(1, m[g_m->f2274 + std::min<int>(type, 18)]) * std::max<int>(1, m[g_m->a1A81]) * g_s.pass_dt * 2;
 }
 
+// A bullet's ink from the middle of its character: 4 pixels long at the near end, and to one side if its laserhead was half
+// way ($77 left, $73 low). A spoke's is its ball, a quarter of a cell.
+void Ink(uint8_t c, float* x, float* y) {
+  const bool vertical = c >= 0x75;
+  *x = vertical ? (c >= 0x77 ? -3.5f : 0.f) : -2.f;
+  *y = vertical ? -2.f : (c >= 0x73 ? 3.5f : 0.f);
+}
+constexpr float kSpokeInk = -2;
+
+// HITS AS DRAWN (droids.h): in the pass the bullets step ($1D runs out), a bullet drawn on an enemy is put in that enemy's own
+// cell - the only one the game looks for it in, though half way it is drawn over two - and the game's own hit follows.
+void HitAsDrawn(double clock) {
+  uint8_t* m = g_m->ram_w();
+  if (!droids::g_as_drawn || m[0x1D] != 1) return;
+  bool taken[kEnemies] = {};
+  for (int b = 0; b < kBullets; ++b) {
+    const Obj o = Bullet(b);
+    if (!o.live || !g_s.t[kFirstBullet + b].live) continue;
+    float sx = 0, sy = 0, ix = 0, iy = 0;
+    glide::PosAt(g_s.t[kFirstBullet + b], clock, &sx, &sy);
+    Ink(o.glyph, &ix, &iy);
+    const bool vertical = o.ay != 0;
+    int best = -1;
+    float least = 99;
+    for (int k = 0; k < kEnemies; ++k) {
+      const glide::Track& t = g_s.t[kFirstEnemy + k];
+      // (one the screen has lost for a step - a bullet through its other half wipes it - is still there)
+      const uint8_t g = EnemyGlyph(m[0x3E00 + k]);
+      if (taken[k] || !t.live || !g || g != g_s.glyph[kFirstEnemy + k] || Scr(m[0x3E20 + k], m[0x3E40 + k]) == 0xFF) continue;
+      const bool spoke = g_s.glyph[kFirstEnemy + k] == kSpoke;
+      float x = 0, y = 0;
+      glide::PosAt(t, clock, &x, &y);
+      if (spoke) x += kSpokeInk, y += kSpokeInk;
+      const float dx = std::fabs(x - sx - ix), dy = std::fabs(y - sy - iy);
+      const float across = spoke ? 3.f : droids::kTouchX, along = spoke ? 4.f : droids::kTouchY;
+      if (dx <= (vertical ? across : along) && dy <= (vertical ? along : across) && dx + dy < least)
+        least = dx + dy, best = k;
+    }
+    if (best < 0) continue;
+    taken[best] = true;
+    if (Scr(o.x, o.y) == o.glyph + o.form) m[g_m->screen + o.y * g_m->cols + o.x] = kBlank;
+    uint8_t& at = m[g_m->screen + m[0x3E40 + best] * g_m->cols + m[0x3E20 + best]];
+    if (at < 0x80) at = g_s.glyph[kFirstEnemy + best];
+    m[0x3FC0 + b] = m[0x3E20 + best];
+    m[0x3FD0 + b] = m[0x3E40 + best];
+  }
+}
+
 void Observe(double clock) {
   if (g_s.seen >= 0) {
     const double d = clock - g_s.seen;
@@ -219,6 +269,7 @@ void Observe(double clock) {
     const double known = i >= kFirstBullet && i < kFirstEnemy ? std::max<int>(1, m[g_m->a1A80]) * g_s.pass_dt : 0;
     glide::Observe(g_s.t[i], live, o.hx, o.hy, clock, FirstStep(i), nullptr, 4, known);
   }
+  HitAsDrawn(clock);
 }
 
 bool g_swap[kMaxCells];
@@ -356,6 +407,12 @@ void Render(lr::Frame& out, double clock) {
       } else {
         glide::PosAt(t, at, &x, &y);
         if (!(gun && g_from_on)) x += g_shown[i].ox, y += g_shown[i].oy;
+      }
+      if (glide::g_log) {   // (tests: the ink's middle)
+        float ix = 0, iy = 0;
+        if (!gun && i < kFirstEnemy) Ink(d.o.glyph, &ix, &iy);
+        else if (d.o.glyph == kSpoke) ix = iy = kSpokeInk;
+        glide::LogDraw(clock, gun ? 3 : i < kFirstEnemy ? 1 : 5, i, x + ix, y + iy, float(t.cx * 4) + ix, float(t.cy * 4) + iy);
       }
       const int px = int(std::lround(x)), py = int(std::lround(y));
       const uint8_t g = d.o.glyph;

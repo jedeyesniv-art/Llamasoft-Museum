@@ -293,6 +293,7 @@ void Render(lr::Frame& out, double clock) {
         glide::PosAt(t, at, &x, &y);
         if (!(gun && g_from_on)) x += g_shown[d.track].ox, y += g_shown[d.track].oy;
       }
+      glide::LogDraw(clock, gun ? 3 : d.track < kFirstAlien ? 1 : 5, d.track, x, y, float(t.cx * 4), float(t.cy * 4));   // (tests)
       int px = int(std::lround(x)), py = int(std::lround(y));
       if (d.half) {   // the pair: A half a cell back from the halfway point, B a cell on from A
         px -= d.ox * 4;

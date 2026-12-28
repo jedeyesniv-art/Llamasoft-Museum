@@ -20,10 +20,12 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <iterator>
 
 #include "c64lite.h"
+#include "droids.h"
 #include "glide.h"
 
 namespace lz64view {
@@ -66,6 +68,40 @@ bool SpritePlace(int i, int* x, int* y) {
   *y = c64lite::VicReg(2 * i + 1);
   return true;
 }
+// Where the alien steps next: on its way, a cell on; along a gun's lane, toward the gun (as the game works it out, $877F).
+void Next(int x, int y, uint8_t st, int* nx, int* ny) {
+  const bool down = st & 0x80;
+  *nx = x, *ny = y;
+  if (!(st & 0x40)) ++(down ? *ny : *nx);
+  else if (down) *nx += int8_t(uint8_t((uint8_t(c64lite::VicReg(0) - 0x10) >> 3) - x)) >= 0 ? 1 : -1;
+  else *ny += int8_t(uint8_t((uint8_t(c64lite::VicReg(3) - 0x2E) >> 3) - y)) >= 0 ? 1 : -1;
+}
+
+// The aliens' blocks are 16 pixels wide, a shot's ink ~4 in its sprite's corner: the shot's middle from the block's.
+constexpr float kShotX = 24 - 4.5f + 8, kShotY = 50 - 2.5f + 8, kReach = 8.5f;
+
+// HITS AS DRAWN (droids.h): in the pass the shots step ($12 runs out), a shot drawn on an alien is put on that alien's block
+// and the collision it would have made there noted ($14): the game's own hit follows. (Not in a pass that reads the
+// collisions anew, $0E: the next step then.)
+void HitAsDrawn(double clock) {
+  uint8_t* m = c64lite::RamW();
+  if (!droids::g_as_drawn || m[0x12] != 1 || m[0x0E] == 1) return;
+  bool taken[kSlots] = {};
+  for (int i = 2; i < 6; ++i) {
+    if (!c64lite::VicReg(2 * i) || !g_s.spr[i].live) continue;
+    float x = 0, y = 0;
+    glide::PosAt(g_s.spr[i], clock, &x, &y);
+    const int k = droids::Touched(g_s.t, kSlots, x - kShotX, y - kShotY, clock, kReach, kReach);
+    if (k < 0 || taken[k]) continue;
+    const int ax = m[0x1200 + k], ay = m[0x1300 + k];
+    const uint8_t c = m[0x400 + ay * kCols + ax];
+    if (c < 0x48 || c > 0x57) continue;   // (mid-redraw)
+    taken[k] = true;
+    c64lite::PokeVic(2 * i, uint8_t(0x14 + 8 * ax + 4));
+    c64lite::PokeVic(2 * i + 1, uint8_t(0x32 + 8 * ay + 4));
+    m[0x14] |= uint8_t(1 << i);
+  }
+}
 constexpr int kSprMaxStep = 4;   // (pixels a read: the guns 1, shots 2; more is a jump - a wrap, a new shot)
 
 void Observe(double clock) {
@@ -86,8 +122,16 @@ void Observe(double clock) {
     int x = 0, y = 0;
     uint8_t st = 0;
     const bool live = Slot(i, &x, &y, &st);
-    glide::Observe(g_s.t[i], live, x, y, clock, (st & 0x40) ? 20 : 10);
+    glide::Track& t = g_s.t[i];
+    if (live && t.live && (x != t.cx || y != t.cy) && std::abs(x - t.cx) <= 1 && std::abs(y - t.cy) <= 1) {
+      int nx = 0, ny = 0;
+      Next(x, y, st, &nx, &ny);
+      droids::StepCentred(t, x, y, nx, ny, clock);
+    } else {
+      glide::Observe(t, live, x, y, clock, (st & 0x40) ? 20 : 10);
+    }
   }
+  HitAsDrawn(clock);
 }
 
 bool g_swap[kCells];
@@ -109,6 +153,7 @@ void Under(lr::Frame& out) {
     glide::PosAt(g_s.t[d.i], g_draw_clock, &x, &y);
     x += g_shown[d.i].ox;
     y += g_shown[d.i].oy;
+    glide::LogDraw(g_draw_clock, 5, d.i, x, y, float(g_s.t[d.i].cx * 8), float(g_s.t[d.i].cy * 8));   // (tests)
     const int px = int(std::lround(x)), py = int(std::lround(y));
     for (int dx = 0; dx < 2; ++dx)
       for (int dy = 0; dy < 2; ++dy)
@@ -213,6 +258,7 @@ void Render(lr::Frame& out, double clock) {
     if (std::fabs(dx) > 8 || std::fabs(dy) > 8) continue;
     sdx[i] = dx;
     sdy[i] = dy;
+    glide::LogDraw(clock, i < 2 ? 3 : 1, i, x + dx - 24, y + dy - 50, float(x - 24), float(y - 50));   // (tests)
   }
   c64lite::RenderScreenFine(out, SwapCell, Under, kFine, sdx, sdy);
 }
