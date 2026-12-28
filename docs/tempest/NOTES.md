@@ -694,6 +694,7 @@ status" (end of the T3K section); per-type details in the PLAN sections above it
   (now also in VR). Checked: menu in both eyes on the title, pause in play + in a rings round, resume, round ends into
   the next level; monitor mode unchanged (menu shot). NOT checked: a headset (menu size / depth comfort, the bridge's
   pacing with the menu up), the judder in that rings round (the bridge's capture / pacing? not reproducible here).
+- THE MUSEUM, BOTH EYES (2026-12-28): TXKPC_EYES=<metres> with TXKPC_EXHIBIT: MUSEUM.md section 16 THE SECOND REPORT.
 - OUR MENU IN THE BETA (2026-12-04): src\txkpc\txkpc_helper.cpp, 32-bit xinput1_3.dll (tools\build_txkpc_helper.bat:
   CMake + Ninja + cl in the vcvars32 env, SDL3 static 32-bit, fxc shaders -> build_txkpc\, copied to build\txkpc\;
   packaging -> <play folder>\txkpc\). The launcher copies it into userdata\txk_pc\Game before each start (his

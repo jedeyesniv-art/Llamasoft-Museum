@@ -40,7 +40,8 @@ bool SendFrame(const void* rgba, int w, int h, int pitch, uint32_t work_us, cons
 // The same, by a thread of its own: `rgba` (w x h, rows whole) is swapped for an old buffer and the call returns at once.
 // One still waiting when the next comes is dropped - the game never stands still for the link. (2026-12-22, the Deck:
 // Revolution 31-42 a second, 24-29 ms a frame in reading and sending. Not to be mixed with SendFrame / SendRaw.)
-void SendLater(std::vector<uint32_t>& rgba, int w, int h);
+// state: the exhibit's own, going with its picture (as SendFrame's).
+void SendLater(std::vector<uint32_t>& rgba, int w, int h, const void* state = nullptr, uint32_t state_bytes = 0);
 // (its count since the last call: sent, dropped, the milliseconds of an average send)
 void SentLater(int* sent, int* dropped, double* ms);
 // THE GAME'S OWN PICTURE, THE LOOK DRAWN BY THE MUSEUM (2026-12-20, the Steam Deck: a finished CRT picture read back

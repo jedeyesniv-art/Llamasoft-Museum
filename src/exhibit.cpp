@@ -185,6 +185,7 @@ struct Later {
   std::mutex m;
   std::condition_variable cv;
   std::vector<uint32_t> next, going;
+  std::vector<char> state, state_going;
   int w = 0, h = 0, sent = 0, dropped = 0;
   uint32_t seq = 0;
   bool waiting = false, on = false;
@@ -202,11 +203,12 @@ void LaterLoop() {
       std::unique_lock<std::mutex> k(l.m);
       l.cv.wait(k, [&] { return l.waiting; });
       std::swap(l.next, l.going);
+      std::swap(l.state, l.state_going);
       w = l.w, h = l.h, seq = l.seq, l.waiting = false;
     }
     const auto a = std::chrono::steady_clock::now();
     if (slow) std::this_thread::sleep_for(std::chrono::milliseconds(std::atoi(slow)));
-    SendFrame(l.going.data(), w, h, w * 4, 0);
+    SendFrame(l.going.data(), w, h, w * 4, 0, l.state_going.data(), uint32_t(l.state_going.size()));
     const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - a).count();
     std::lock_guard<std::mutex> k(l.m);
     ++l.sent, l.ms += ms;
@@ -214,13 +216,14 @@ void LaterLoop() {
 }
 }  // namespace
 
-void SendLater(std::vector<uint32_t>& rgba, int w, int h) {
+void SendLater(std::vector<uint32_t>& rgba, int w, int h, const void* state, uint32_t state_bytes) {
   if (!On() || g_broken || w <= 0 || h <= 0 || rgba.size() < size_t(w) * h) return;
   Later& l = TheLater();
   {
     std::lock_guard<std::mutex> k(l.m);
     if (l.waiting) ++l.dropped;
     std::swap(l.next, rgba);
+    l.state.assign(static_cast<const char*>(state), static_cast<const char*>(state) + (state ? state_bytes : 0));
     l.w = w, l.h = h, l.seq = g_seq, l.waiting = true;
     if (!l.on) l.on = true, std::thread(LaterLoop).detach();
   }

@@ -249,7 +249,7 @@ func setup(main_: Node, room7_: Node, ud: String, port: int) -> void:
 	_build_door()
 	_build_holodeck()
 	gridrunner = VrGame.new(main, "gridrunner_vr", port, ud.path_join("room8_gridrunner"), 0, true)
-	if main.vr != null: gridrunner.by_direction()
+	if main.headset(): gridrunner.by_direction()
 	gridrunner.mat.set_shader_parameter("see_through", 1.0)   # (its night see-through: the grid stays under it)
 	gr_vol = MeshInstance3D.new()
 	var box := BoxMesh.new()
@@ -262,7 +262,7 @@ func setup(main_: Node, room7_: Node, ud: String, port: int) -> void:
 	add_child(gr_vol)
 	for r in [["txk", port + 2], ["moose", port + 3]]:   # (their black see-through: the games hang in the holodeck)
 		var g := VrGame.new(main, r[0] + "_vr", r[1], ud.path_join("room8_" + r[0]), -1, true, r[0])
-		if main.vr != null: g.by_direction()
+		if main.headset(): g.by_direction()
 		g.mat.set_shader_parameter("see_through", 1.0)
 		var v := MeshInstance3D.new()
 		v.mesh = box
@@ -284,7 +284,7 @@ func setup(main_: Node, room7_: Node, ud: String, port: int) -> void:
 	var rs := Shader.new()
 	rs.code = VrGame.SHADER % ", depth_test_disabled"
 	rescue_mat.shader = rs
-	if main.vr != null: VrGame.direction_look(rescue_mat, "blend_mix")
+	if main.headset(): VrGame.direction_look(rescue_mat, "blend_mix")
 	rescue_mat.render_priority = 100
 	rescue_vol = MeshInstance3D.new()
 	rescue_vol.mesh = box

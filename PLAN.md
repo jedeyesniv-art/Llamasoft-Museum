@@ -34,7 +34,10 @@ VR game in a PC headset (OpenXR), with its controllers or a pad: the launcher's 
 (experimental)", or museum_vr.bat. Seen only as two simulated views: NEVER RUN IN A HEADSET. Ask a tester for
 userdata\logs\museum.log (its "vr:" lines) and launcher.log ("VR runtime:").
 FIRST REPORT (2026-12-27, in 1.0.1; MUSEUM.md THE FIRST REPORT): a Quest 3 on Steam Link not found - the launcher now
-gives VR programs SteamVR's OpenXR runtime when SteamVR is running. WAITING ON THE TESTER: it is not confirmed. Open: Polybius stays on its cabinet; the way in is left out; the VR games'
+gives VR programs SteamVR's OpenXR runtime when SteamVR is running. CONFIRMED by them: found,
+walked, played. SECOND REPORT (2026-12-27; MUSEUM.md THE SECOND REPORT): TxK's two eyes did not fuse - the holodeck's four
+games never had their headset look (fixed), and TxK now sends both its eyes (real depth). BUILT 2026-12-28, for 1.1.2;
+simulated headset only: ASK THE TESTER. Open: Polybius stays on its cabinet; the way in is left out; the other VR games'
 pictures are one eye's.
 
 ### THE STRANGER'S PASS (2026-12-22, committed e0094c2; the play folder has it)

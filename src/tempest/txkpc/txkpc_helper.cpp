@@ -2875,6 +2875,12 @@ VrEyePosesFn g_real_eye_poses = nullptr;
 VrTrackingFn g_real_tracking = nullptr;
 VrCreateHmdFn g_real_create_hmd = nullptr;
 float g_museum_tan_x = 0.9f, g_museum_tan_y = 0.9f;
+// BOTH EYES (2026-12-28; a player with a Quest 3: "with both eyes open it does not present as a stereographic 3D image"
+// - both were shown the left eye's picture): the museum in a headset gives the distance between the eyes in metres
+// (TXKPC_EYES); each eye is then drawn from its own place, the two sent side by side, the left first, with the head
+// they were drawn for (the exhibit's state). 0: one eye, as before - the museum on a screen.
+float g_museum_eyes = 0;
+float g_museum_drawn[12] = {};   // (the head of the frame being drawn)
 
 // The museum's head (exhibit::View: rows of a 3 x 4 matrix) as the bridge's pose.
 VrPose MuseumHead() {
@@ -2905,6 +2911,13 @@ void __cdecl HookEyePoses(const void* hmd, unsigned frame, const float* offsets,
   if (!g_museum_linked) return;
   const VrPose h = MuseumHead();
   out[0] = out[1] = h;   // (one eye: the museum shows one picture)
+  if (g_museum_eyes > 0) {   // (half the distance each way along the head's own x)
+    exhibit::View(g_museum_drawn);
+    for (int k = 0; k < 3; ++k) {
+      const float off = g_museum_drawn[k * 4] * g_museum_eyes * 0.5f;
+      out[0].p[k] -= off, out[1].p[k] += off;
+    }
+  }
 }
 
 void* __cdecl HookTracking(void* out, const void* hmd, double t) {
@@ -2978,7 +2991,9 @@ void MuseumSend(const VrEyeTexture* eyes) {
   dev->GetImmediateContext(&ctx);
   D3D11_TEXTURE2D_DESC d;
   tex->GetDesc(&d);
-  const int w = eyes[0].vw, h = eyes[0].vh;
+  const bool two = g_museum_eyes > 0 && eyes[1].texture == tex && eyes[1].vw == eyes[0].vw && eyes[1].vh == eyes[0].vh;
+  static float heads[2][12];   // (the head each copy was drawn for: BOTH EYES)
+  const int w = eyes[0].vw * (two ? 2 : 1), h = eyes[0].vh;
   if (!stages[0] || w != sw || h != sh) {
     Release(stages[0]);
     Release(stages[1]);
@@ -3013,8 +3028,12 @@ void MuseumSend(const VrEyeTexture* eyes) {
     src = resolved;
   }
   if (stages[0] && stages[1]) {
-    const D3D11_BOX box{UINT(eyes[0].vx), UINT(eyes[0].vy), 0, UINT(eyes[0].vx + w), UINT(eyes[0].vy + h), 1};
-    ctx->CopySubresourceRegion(stages[turn], 0, 0, 0, 0, src, 0, &box);
+    for (int i = 0; i < (two ? 2 : 1); ++i) {
+      const VrEyeTexture& e = eyes[i];
+      const D3D11_BOX box{UINT(e.vx), UINT(e.vy), 0, UINT(e.vx + e.vw), UINT(e.vy + h), 1};
+      ctx->CopySubresourceRegion(stages[turn], 0, UINT(i * e.vw), 0, 0, src, 0, &box);
+    }
+    std::memcpy(heads[turn], g_museum_drawn, sizeof g_museum_drawn);
     // (sent to the GPU now: in VR the game never presents, so under DXVK - the Steam Deck - its frame and this copy
     // waited for the next Map to be submitted, and that Map waited for all of it: 14.5 ms a frame, 2026-12-21)
     ctx->Flush();
@@ -3024,7 +3043,9 @@ void MuseumSend(const VrEyeTexture* eyes) {
     D3D11_MAPPED_SUBRESOURCE m;
     if (filled[turn] && SUCCEEDED(ctx->Map(stage, 0, D3D11_MAP_READ, 0, &m))) {
       const bool bgra = d.Format == DXGI_FORMAT_B8G8R8A8_UNORM || d.Format == DXGI_FORMAT_B8G8R8A8_UNORM_SRGB;
-      if (w < 1920) {   // (told a size - the Deck: 15 of its 17 ms a frame went on the picture; the link's part a thread's, as the TV's games - 2026-12-23)
+      const void* state = two ? heads[turn] : nullptr;
+      const uint32_t state_bytes = two ? uint32_t(sizeof heads[0]) : 0;
+      if (w < 1920 || two) {   // (told a size - the Deck: 15 of its 17 ms a frame went on the picture; the link's part a thread's, as the TV's games - 2026-12-23)
         static std::vector<uint32_t> px;
         px.resize(size_t(w) * h);
         for (int y = 0; y < h; ++y) {
@@ -3033,7 +3054,7 @@ void MuseumSend(const VrEyeTexture* eyes) {
           if (!bgra) { std::memcpy(b, a, size_t(w) * 4); continue; }
           for (int x = 0; x < w; ++x) b[x] = 0xff000000u | (a[x] & 0xff00u) | ((a[x] >> 16) & 0xffu) | ((a[x] & 0xffu) << 16);
         }
-        exhibit::SendLater(px, w, h);
+        exhibit::SendLater(px, w, h, state, state_bytes);   // (both eyes: 20 MB, 10 ms a picture on the game's own thread)
       } else if (bgra) {   // (the link's pictures are R G B A)
         static std::vector<uint8_t> rgba;
         rgba.resize(size_t(w) * h * 4);
@@ -3247,6 +3268,8 @@ void MuseumInstall() {
     g_museum_tan_y = std::tan(fov * 3.14159265f / 360.0f);
     g_museum_tan_x = g_museum_tan_y * float(w) / float(h);
   }
+  if (const char* v = std::getenv("TXKPC_EYES")) g_museum_eyes = std::clamp(float(std::atof(v)), 0.0f, 0.2f);
+  if (g_museum_eyes > 0) Log("museum: both eyes, %.1f mm apart\n", g_museum_eyes * 1000);
   if (HookImport("txk_game_capture.dll", "TxkEyePoses", reinterpret_cast<void*>(&HookEyePoses), reinterpret_cast<void**>(&g_real_eye_poses)) &&
       HookImport("txk_game_capture.dll", "TxkTrackingState", reinterpret_cast<void*>(&HookTracking), reinterpret_cast<void**>(&g_real_tracking)))
     Log("museum: the head hooked\n");

@@ -3153,6 +3153,22 @@ session, the floor, recentring, its rate, the controllers' bindings - Godot's de
   first TxK (vr_game.gd _make_txk) counted on no headset being there - now it is told of none.
   Tests: LAUNCHER_FAKE_STEAMVR=<a folder with a steamxr_win64.json>, --autostart=museum-vr, --autostart=txk/vr,
   LAUNCHER_TEST_VR_RETRY_ON.
+- THE SECOND REPORT (2026-12-27, the same player on 1.0.1 or later, with logs): the museum finds the headset, one can
+  walk and play; TxK in the holodeck "does not present as a stereographic 3D image"; TxK from the flat museum is flat.
+  - The first report's cause confirmed as far as a log can: their TxK openxr.log names VirtualDesktopXR ("No headset
+    system available") - the PC's runtime was not SteamVR's.
+  - THE HOLODECK'S GAMES NEVER HAD THEIR HEADSET LOOK: room8.setup asked `main.vr != null`, but the rooms are made
+    (_build_screens) before main makes `vr` - so by_direction() was never called and all four (Gridrunner, TxK, Moose
+    Life, Rescue VR) were laid by their place on each eye's view, whose sides are uneven the opposite way round in the
+    two eyes: nothing to fuse. A ROOM'S setup() ASKS main.headset(); main.vr is for what runs each frame. The tour's
+    pictures had shown it all along (a look at them needs: one whole picture an eye, moved outwards a little).
+  - BOTH EYES (TxK): it draws two; the helper sent the left to both. Now in a headset each is drawn from its own place
+    (TXKPC_EYES = metres apart, vr.gd eyes_apart()), sent side by side with the head they were drawn for (the state),
+    the shader's `eyes` = 2 takes each eye's half. 20 MB a picture: sent by the link's own thread (SendLater, now with a
+    state) - 10 ms a frame on the game's thread -> 1.8. Measured: 3 - 9 m away for 64 mm eyes. --x=oneeye: the old way.
+    The others (src/vrexhibit) still give one eye's picture: right, but with no depth of their own.
+  - TxK from the flat museum is flat by design; the launcher's own version PC BETA VR is the one for a headset.
+  - Test: --xr-mode on, --x=nointro,vrsim,vrtour6,vrsave (TxK alone, no Steam).
 - WHY (owner 2026-12-17): "it looks like a 90s videogame and not a real space ... global illumination, better
   materials ... lighting especially is key ... a degree under photoreal". Stages: PLAN.md.
 - GLOBAL ILLUMINATION: SDFGI (the rooms are made in code at run time: nothing can be baked), 0.1 m cells, 3 cascades

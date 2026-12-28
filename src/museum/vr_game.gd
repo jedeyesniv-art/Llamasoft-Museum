@@ -72,6 +72,7 @@ uniform float tower_r = 1.0;   // ... its radius (the picture is put back on it)
 uniform float vol_r = 2.0;     // the game's own space round it (the sky: not there)
 uniform float key = 6.0;       // see-through: this steep from black
 uniform float sky = 0.0;
+uniform float eyes = 1.0;      // 2: both eyes' pictures side by side, the left first - each eye its own (TxK in a headset)
 varying vec3 world;
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -98,6 +99,7 @@ void fragment() {
 	if (v.z > -0.01) discard;
 	vec2 uv = vec2(0.5) + 0.5 * vec2(v.x / (-v.z * tans.x), -v.y / (-v.z * tans.y));
 	vec2 e = smoothstep(vec2(0.0), vec2(0.03), uv) * smoothstep(vec2(0.0), vec2(0.03), 1.0 - uv);
+	uv.x = (uv.x + (eyes > 1.5 ? float(VIEW_INDEX) : 0.0)) / eyes;
 	vec3 c = texture(eye, uv).rgb;
 	if (!(e.x * e.y >= 0.0) || !(c.r + c.g + c.b >= 0.0)) discard;   // (no number at all: the glow would spread it white)
 	float k = clamp(max(c.r, max(c.g, c.b)) * key, 0.0, 1.0);
@@ -371,6 +373,10 @@ func _start() -> void:
 		launch_env["TXKPC_EXHIBIT"] = str(exhibit.port)
 		launch_env["TXKPC_VIEW"] = "%d,%d,%.3f" % [eye.x, eye.y, fov]
 		launch_env["TXK_CAPTURE_EYE_SIZE"] = "%dx%d" % [eye.x, eye.y]
+		# (in a headset both its eyes' pictures, each from its own place: real depth - the helper's BOTH EYES)
+		var apart: float = main.vr.eyes_apart() if main.vr != null and not main.tries.has("oneeye") else 0.0
+		launch_env["TXKPC_EYES"] = "%.4f" % (apart / game_space.basis.get_scale().x)
+		mat.set_shader_parameter("eyes", 2.0 if apart > 0.0 else 1.0)
 	else:
 		# (our newest stand-in beside the game in its Steam folder, its runtime and Steam id in its environment)
 		var why := SteamGames.ready_game(_tile(), steam_dir, root)

@@ -351,6 +351,14 @@ func _put(at: Vector3) -> void:
 	origin.transform = Transform3D(Basis(Vector3.UP, body), Vector3(at.x, 0, at.z) - _world(_flat(held)) + Vector3(0, foot, 0))
 
 
+# The distance between the visitor's eyes, metres (the headset's own; 64 mm until it says something likely).
+func eyes_apart() -> float:
+	var a := iface.get_transform_for_view(0, Transform3D()).origin
+	var b := iface.get_transform_for_view(1, Transform3D()).origin
+	var d := a.distance_to(b) / maxf(0.01, XRServer.world_scale)
+	return d if d > 0.05 and d < 0.08 else 0.064
+
+
 # Just before the drawing, after every room has said what the camera sees (its layers): the eyes the same.
 func _before_draw() -> void:
 	if not is_instance_valid(eye) or not is_instance_valid(main) or main.camera == null: return
@@ -543,7 +551,7 @@ func _process(delta: float) -> void:
 	for x in main.tries:
 		if (x as String).begins_with("vrshot_") and main.frame_count == int((x as String).substr(7)): _shoot()
 	if sim and main.tries.has("vrbig"): iface.oversample = 2160.0 / maxf(1.0, DisplayServer.window_get_size().y)   # (a headset's pixels)
-	for n in ["vrtour", "vrtour2", "vrtour3", "vrtour4", "vrtour5"]:
+	for n in ["vrtour", "vrtour2", "vrtour3", "vrtour4", "vrtour5", "vrtour6"]:
 		if main.tries.has(n): _tour()
 	if main.tries.has("vrcheck") and main.frame_count == 150: _check()
 
@@ -631,6 +639,8 @@ func _tour_steps() -> Array:
 			["through", func() -> void: _walk_on = 130, 200]]
 	elif main.tries.has("vrtour5"):   # (Minotaur Rescue VR: slow to start)
 		out = [["there", _at.bind(23), 100], ["rescue", func() -> void: main.room8._load(0), 1800], ["rescue_late", func() -> void: pass, 1500]]
+	elif main.tries.has("vrtour6"):   # (TxK alone: both its eyes - no Steam)
+		out = [["there", _at.bind(23), 100], ["txk", func() -> void: main.room8._load(2), 1500], ["txk_late", func() -> void: pass, 600]]
 	elif main.tries.has("vrtour4"):   # (the VR games: Steam must be running)
 		out = [["goat", func() -> void: _at(21), 1900]]
 		for i in 4: out.append(["holo%d" % i, _load_game.bind(i), 1500])

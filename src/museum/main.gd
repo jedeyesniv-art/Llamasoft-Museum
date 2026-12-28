@@ -1509,6 +1509,12 @@ func _wall_changed() -> void:
 		m.set_shader_parameter("uv_size", wall_crop.size)
 
 
+# Is this the museum in a headset? For a room's setup(): the rooms are made before `vr` is (2026-12-28 - the holodeck
+# asked `vr != null` there, so its games kept the flat screen's way of showing: no depth in a headset, eyes that disagree).
+func headset() -> bool:
+	return VrTrial.wanted(tries)
+
+
 func _build_screens(ud: String) -> void:
 	Screen.raw_films = not tries.has("videofilms")
 	if tries.has("testfilms"): Screen.raw_dir = Paths.at("logs/testfilms")
