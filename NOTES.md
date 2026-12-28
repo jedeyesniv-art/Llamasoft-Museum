@@ -2097,6 +2097,10 @@ for info, let's map that to X"; the level "up/down and lock it in with enter"; s
   digit (held 30 frames: the music reads a key once a note).
 - Side helpers (SdfxHelpers, Enhanced): M's "\" left (LB / A), N's "/" right (RB / B) - the bat as the game prints it
   in front of Sid, the bounce he takes (it flips after). Play's lines only (not 1500-1999: the title runs the llama).
+- ONE PRESS, ONE BAT (owner 2026-12-28: "we get two paddles in succession which breaks the game"): the key was held a fixed 8 frames
+  and line 510 reads INKEY$ once a pass, some passes shorter: 20 of 180 scripted presses (native) put two. Now held till the bat is
+  there (SdfxBatTaken: BASIC's "batman" has changed, or lines 1000-1020 run), 25 frames at most: none. And presses were lost while
+  the loop was in line 4000 (the lasers) or 7000s (Grud), taken for another screen: SdfxInPlay, the side helpers' test too.
 - Tests: --padbtn now takes up / down / left / right. Window pictures (--winshot) count the display's frames (the
   monitor's rate), presses the game's 50 Hz ones.
 

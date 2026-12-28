@@ -2029,7 +2029,8 @@ constexpr MamaSetting kMamaSettings[6] = {
     {0x586B, RETROK_w, 9, 17, 9},  {0x5870, RETROK_s, 9, 19, 9},  {0x5875, RETROK_g, 9, 21, 9},     // WARPTIME SHIELDS GEN RATE
     {0x587A, RETROK_r, 9, 17, 22}, {0x587F, RETROK_a, 9, 19, 22}, {0x5884, RETROK_n, 7, 21, 22}};  // REGEN ABORTS NOGOES
 int g_mama_sel = 0;
-struct ScreenPad { const PadKey* keys = nullptr; int n = 0; uint32_t not_fire = 0; };
+// taken(first): the game has acted on the key typed (first: just typed - note how things are): let go of at once.
+struct ScreenPad { const PadKey* keys = nullptr; int n = 0; uint32_t not_fire = 0; bool (*taken)(bool first) = nullptr; };
 constexpr uint32_t kPadA = 1u << 0;
 constexpr uint32_t kPadB = 1u << 1, kPadX = 1u << 2, kPadY = 1u << 3, kPadLB = 1u << 4, kPadRB = 1u << 5;
 // (directions as keys, for games that don't read the joystick: the d-pad or either stick past half way, its main
@@ -2126,6 +2127,41 @@ void LzTitleStep(float sy, int pdy) {
 int BxScreen();
 bool MamaPickHolds();   // (the map's pick a square: a route drawn or slides under way - Y / B are its own then)
 int SdfxCaller();
+// Superdeflex's lines in play: its loop, and what that calls on its way round (the lasers 4000-4520, Grud 7000-7150).
+bool SdfxInPlay(int line) {
+  return (line >= 200 && line < 2500) || (line >= 4000 && line < 4600) || (line >= 7000 && line < 7200);
+}
+// Superdeflex: a bat put down since the key was typed - its count, BASIC's variable "batman" (line 1008), has changed (or
+// line 1000's routine is running: the key has been read).
+bool SdfxBatTaken(bool first) {
+  static int was = 0;
+  const auto word = [](int a) { return emu::Peek(uint16_t(a)) | emu::Peek(uint16_t(a + 1)) << 8; };
+  // the variables from VARS on (the Spectrum manual, chapter 24): by the name's top three bits
+  int bats = -1;
+  for (int a = word(23627), k = 0; k < 400 && a > 0 && a < 0xFFF0 && emu::Peek(uint16_t(a)) != 0x80; ++k) {
+    const int kind = emu::Peek(uint16_t(a)) >> 5;
+    if (kind == 5) {   // a number, a long name: its last letter has bit 7 set
+      static const uint8_t name[6] = {0xA2, 'a', 't', 'm', 'a', 'n' | 0x80};
+      bool same = true;
+      int n = 0;
+      do {
+        same = same && n < 6 && emu::Peek(uint16_t(a + n)) == name[n];
+        ++n;
+      } while (n < 64 && !(emu::Peek(uint16_t(a + n - 1)) & 0x80 && n > 1));
+      if (same && n == 6) { bats = word(a + n + 2); break; }
+      a += n + 5;
+    } else if (kind == 3) {
+      a += 6;                      // a number, one letter
+    } else if (kind == 7) {
+      a += 19;                     // a FOR's
+    } else {
+      a += 3 + word(a + 1);        // a string, an array
+    }
+  }
+  if (first) { was = bats; return false; }
+  const int line = word(23621);
+  return bats != was || (line >= 1000 && line <= 1020);
+}
 ScreenPad CurrentScreenPad() {
   ScreenPad sp;
   if (!g_ver || !emu::CanPeek()) return sp;
@@ -2333,11 +2369,13 @@ ScreenPad CurrentScreenPad() {
         static const PadKey k[] = {{kPadA, RETROK_RETURN, 0, 30}};
         return {k, 1, kPadA};
       }
-      if (line >= 200 && line < 2500) {
-        static const PadKey k[] = {{kPadA, RETROK_m, 0, 8},    {kPadX, RETROK_m, 0, 8},  {kPadLB, RETROK_m, 0, 8},
-                                   {kPadLeft, RETROK_m, 0, 8}, {kPadB, RETROK_n, 0, 8},  {kPadRB, RETROK_n, 0, 8},
-                                   {kPadRight, RETROK_n, 0, 8}};
-        return {k, 7, kPadA | kPadB | kPadX | kPadLB | kPadRB};
+      if (SdfxInPlay(line)) {
+        // (held till the bat is there, then let go of: held a fixed 8 frames, one press in nine was read by two passes
+        // of the loop - two bats, the second in Sid's way back: owner 2026-12-28)
+        static const PadKey k[] = {{kPadA, RETROK_m, 0, 25},    {kPadX, RETROK_m, 0, 25},  {kPadLB, RETROK_m, 0, 25},
+                                   {kPadLeft, RETROK_m, 0, 25}, {kPadB, RETROK_n, 0, 25},  {kPadRB, RETROK_n, 0, 25},
+                                   {kPadRight, RETROK_n, 0, 25}};
+        return {k, 7, kPadA | kPadB | kPadX | kPadLB | kPadRB, SdfxBatTaken};
       }
       static const PadKey k[] = {{kPadA, RETROK_RETURN, 0, 10}};
       return {k, 1, kPadA};
@@ -2537,7 +2575,7 @@ void SdfxHelpers(SDL_Renderer* ren, const SDL_FRect& pic, int ww, int wh) {
     return;
   }
   // (the bats: Enhanced, as Deflex V's; in play's lines - not the llama's 1500-1999, which the title runs too)
-  if (line < 200 || line >= 2500 || (line >= 1500 && line < 2000) || !emu::Enhanced()) return;
+  if (!SdfxInPlay(line) || (line >= 1500 && line < 2000) || !emu::Enhanced()) return;
   static const uint8_t kBats[2][8] = {{0x80, 0x40, 0x20, 0x10, 0x08, 0x04, 0x02, 0x01},    // "\" (LB / A: M)
                                       {0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80}};   // "/" (RB / B: N)
   const std::string labels[2] = {pads::Say("{LB} / {A}"), pads::Say("{RB} / {B}")};
@@ -2723,7 +2761,7 @@ uint32_t PadKeyPresses(uint32_t pad_held) {
   if (sp.keys != table) table = sp.keys, key = 0, held = 0, last = pad_held;   // (another screen: presses from here on)
   const uint32_t pressed = pad_held & ~last;
   last = pad_held;
-  if (key && ((addr && emu::Peek(addr) != was) || g_frame_now >= until)) key = 0;
+  if (key && ((addr && emu::Peek(addr) != was) || (sp.taken && sp.taken(false)) || g_frame_now >= until)) key = 0;
   if (key && held) {   // (let go - or another of the screen's buttons pressed: that one now)
     uint32_t others = 0;
     for (int i = 0; i < sp.n; ++i) others |= sp.keys[i].button;
@@ -2751,6 +2789,7 @@ uint32_t PadKeyPresses(uint32_t pad_held) {
         until = sp.keys[i].cap < 0 ? INT_MAX : g_frame_now + sp.keys[i].cap;
         held = sp.keys[i].cap < 0 ? sp.keys[i].button : 0;
         was = addr ? emu::Peek(addr) : 0;
+        if (sp.taken) sp.taken(true);
         break;
       }
   g_pad_key = key;
