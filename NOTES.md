@@ -2608,6 +2608,12 @@ everything comes from")
   one put in the free place; update.log has the error's number. Tests: --no-replace (renamed, tried, renamed_crash).
   A 1.1.2 or older that fails cannot fetch this fix by itself: one download by hand.
 
+## TXK VITA'S "TRANCE ONE" (2026-12-28; the Tempest Collection's #50, fixed there and here)
+- One damaged frame in TranceOne.at9 (levels 73-80), 131 s in: the Vita core tried it for ever, a 21 ms scrap repeated.
+  Core patch 0008 (tempest-vita3k-libretro) goes on from the next block. The new vita3k_libretro.dll (C:\Tempest2k's
+  build) is in third_party/tempest/cores. How it was measured: C:\Tempest2k\NOTES.md.
+- Its tilt (PR #54, off by default) and the other commits since 323fdeb are not synced here.
+
 ## ONE LOOK FOR EVERY MENU (2026-12-28; GitHub #7: "consistent across all games"; here only, not in the originals)
 - src/menu_look.h draws them all: each menu copy (src/menu, src/tempest, src/lightsynth, src/atari/d2k, llamatron's and
   Trip-A-Tron's lsmenu, Neon Rev's) keeps its items, settings and input and hands its rows over. A painter puts them on
