@@ -84,6 +84,7 @@ bool SwapCell(int cell, uint8_t* ch, uint8_t* col) {
 }  // namespace
 
 double PassFrames() { return g_s.pass_dt; }
+double SampleClock() { return g_s.seen; }
 
 void Install(const Def* d) {
   g_d = d;
@@ -224,6 +225,7 @@ void Render(lr::Frame& out, double clock) {
         else Scr().draw(out, cx * 8 + px, cy * 8 + py + int(d.o.g[g].down), d.o.g[g].ch, col);
       }
     }
+  if (playing && g_d->paint) g_d->paint(out, clock);
 }
 
 }  // namespace cellview

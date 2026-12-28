@@ -88,6 +88,8 @@ struct Def {
   void* memory = nullptr;
   int memory_size = 0;
   void (*sampled)() = nullptr;
+  // what the view draws itself, over the rest, while the main loop runs (a beam along its path: mll20_view.cpp)
+  void (*paint)(lr::Frame& out, double clock) = nullptr;
 };
 constexpr int kMaxTracks = 96;
 
@@ -100,6 +102,7 @@ void Reconcile(const std::vector<uint8_t>& old_state);
 void SetShipFrom(const std::vector<uint8_t>* state, double frames_back);
 void Render(lr::Frame& out, double clock);
 double PassFrames();                  // frames a main-loop pass takes (measured)
+double SampleClock();                 // the clock at the main loop's last pass (sampled()'s now)
 
 }  // namespace cellview
 

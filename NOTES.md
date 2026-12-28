@@ -338,6 +338,13 @@ mwenge's commented source: reference\hellgate\src\hellgate.asm (its labels below
   mll20_view: both frames known, half cells, each step as long as its update ($27 passes; falling and walking too); $1D
   drawn a line lower (its body sits 3 lines down, not 4); the thread's end goes with the spider; Def.fine. Half a pixel a
   frame all the way down.
+- THE LASER CAME APART WHERE IT TURNED (the owner): ours - its three diagonals glided each by itself, sideways or straight up
+  at a bounce. Now one beam sliding along the path its head took (mll20_view: Beam; cellview::Def.paint: a view's own
+  drawing). The barrier is drawn whole (the shot rubs its cells out, the game puts them back up to 32 passes later) and 3
+  lines higher, where the shot turns (its dashes are lines 3-4 of the row, the shot turns at line 0). The picture alone.
+- "BONUS" EMPTY IN PLAY (the owner): the original's. It is the last web bonus, not a total: a web shot through ($1683) puts
+  its hundreds at $1FD9 (more the higher the spider) and adds them to the score; $1813 then runs the number through 7
+  colours down to black, one a spider update (~1 s on level 1). Nothing changed.
 
 ## TxK in Game Files, Space Giraffe + the overlay (a reddit report, 2026-12-28)
 - TXK: the sorter knew one dump of the European TxK, file by file; the American one, another dump or a .pkg + licence -

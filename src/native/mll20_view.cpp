@@ -8,7 +8,8 @@
 //   the barrier (player too: the stick's up / down move it a row every 32 passes): row $17 (deflexLinePos), character
 //       $1B in every empty cell of it.
 //   the shot: three cells, slots 1-3 (x $037F+k, y $0383+k; $0380 = $FF: none) - each a diagonal $15 / $16, the
-//       trail moving up a slot each step (every 16 passes).
+//       trail moving up a slot each step (every 16 passes). Drawn as one beam three cells long sliding along the path
+//       its head took (Beam): the three gliding by themselves came apart at every bounce.
 //   spiders: 22 slots k (column $1B7F+k, $FF none; row $1B9F+k; state $1BBF+k; frame $1BDF+k): 0 lowering on its web
 //       ($1C / $1D, half a row an update: $1D at a row, then $1C at the next; its row is counted on right after $1D is
 //       drawn, so $1D stands a row above it), 1 its web hit ($1C, held), 2 dropping ($1E, a row an update), 3
@@ -64,8 +65,18 @@ void Object(int i, cellview::Obj* o) {
     o->y = row;
     o->hx = 0;
     o->hy = row;
-    for (int x = 0; x < kCols; ++x)
-      if (Scr(x, row) == 0x1B) o->Add(x, 0, 0x1B);
+    // (drawn whole: the shot rubs its cells out, and the game puts them back at the line's next redraw, 32 passes on)
+    for (int x = 0; x < kCols && o->col < 0; ++x)
+      if (Scr(x, row) == 0x1B) o->col = vic20lite::ScreenColor(row * kCols + x) & 15;
+    if (o->col < 0) return;
+    o->always = true;
+    for (int x = 0; x < kCols; ++x) {
+      const uint8_t ch = Scr(x, row);
+      if (ch == 0x1B || ch == 0 || ch == 0x15 || ch == 0x16) {
+        o->Add(x, 0, 0x1B);
+        o->g[o->n - 1].down = -3;   // (its dashes are lines 3-4 of the row, the shot turns at line 0: drawn where it turns)
+      }
+    }
     return;
   }
   if (i < kSpider) {
@@ -77,7 +88,7 @@ void Object(int i, cellview::Obj* o) {
     o->x = o->hx = x;
     o->y = o->hy = y;
     const uint8_t ch = Scr(x, y);
-    if (ch == 0x15 || ch == 0x16) o->Add(0, 0, ch);
+    if (ch == 0x15 || ch == 0x16) o->Hide(0, 0, ch);   // (PaintBeam draws it)
     return;
   }
   const int k = i - kSpider + 1;
@@ -105,6 +116,50 @@ void Object(int i, cellview::Obj* o) {
   if (ch == 0x1D) o->Add(0, -1, web), o->g[o->n - 1].down = 1;
 }
 
+// The shot's beam: the cells its head has been in, oldest first, each with the clock it got there. A cell's diagonal is
+// crossed from one side to the other, and the next cell's begins where it ends - at a bounce too - so the beam is the
+// last three cells' worth of that path, up to a point that moves a cell a step.
+struct Beam {
+  static constexpr int kCells = 8;
+  struct Cell { double t; uint8_t x, y, right, down; } c[kCells];
+  int n;   // (0: no shot)
+};
+Beam g_beam;
+
+void FollowBeam() {
+  const uint8_t* m = M();
+  if (m[0x0380] == 0xFF) { g_beam.n = 0; return; }
+  const Beam::Cell now{cellview::SampleClock(), m[0x0380], m[0x0384], m[0x0388], m[0x038C]};
+  if (g_beam.n > 0) {
+    const Beam::Cell& was = g_beam.c[g_beam.n - 1];
+    if (was.x == now.x && was.y == now.y && was.right == now.right && was.down == now.down) return;
+  }
+  if (g_beam.n == Beam::kCells) std::copy(g_beam.c + 1, g_beam.c + Beam::kCells, g_beam.c), --g_beam.n;
+  g_beam.c[g_beam.n++] = now;
+}
+
+void PaintBeam(lr::Frame& out, double clock) {
+  int k = g_beam.n - 1;
+  while (k >= 0 && g_beam.c[k].t > clock) --k;   // (the display runs behind the CPU)
+  if (k < 0) return;
+  double step = 16 * cellview::PassFrames();
+  if (k + 1 < g_beam.n) step = std::min(step, g_beam.c[k + 1].t - g_beam.c[k].t);
+  const double head = k + (step > 0 ? std::min(1.0, (clock - g_beam.c[k].t) / step) : 1.0);
+  static constexpr uint8_t kInk[3] = {7, 3, 6};   // ($13AB: the head's colour, the middle's, the tail's)
+  for (int part = 0; part < 3; ++part)
+    for (int i = 0; i <= k; ++i) {
+      const float a = float(std::max(0.0, head - part - 1 - i)), b = float(std::min(1.0, head - part - i));
+      if (a >= b) continue;
+      const Beam::Cell& c = g_beam.c[i];
+      if (c.x >= kCols || c.y >= 23) continue;
+      const float x = c.x * 8.f, y = c.y * 8.f;
+      const float box[4] = {x + 8 * (c.right ? a : 1 - b), y, x + 8 * (c.right ? b : 1 - a), y + 8};
+      vic20lite::ClipGlyphFine(box);
+      vic20lite::DrawGlyphFine(out, x, y, (c.right != 0) != (c.down != 0) ? 0x16 : 0x15, kInk[part]);
+    }
+  vic20lite::ClipGlyphFine(nullptr);
+}
+
 // (tests: --enemylog) the shot's and the spiders' cells, a line each time one changes
 void LogCells() {
   if (!glide::g_log) return;
@@ -119,6 +174,11 @@ void LogCells() {
   std::fprintf(glide::g_log, "C,%.3f", vic20lite::Clock());
   for (uint8_t b : now) std::fprintf(glide::g_log, ",%d", b);
   std::fprintf(glide::g_log, "\n");
+}
+
+void Sampled() {
+  FollowBeam();
+  LogCells();
 }
 
 double FirstStep(int i) {
@@ -139,7 +199,7 @@ double KnownStep(int i) {
 }
 
 const cellview::Def kDef{0x11CA, kTracks, 2, 0x00, Object, FirstStep, KnownStep, 2, nullptr, false, nullptr, true, 1,
-                         nullptr, 0, LogCells};
+                         &g_beam, int(sizeof g_beam), Sampled, PaintBeam};
 
 }  // namespace
 
