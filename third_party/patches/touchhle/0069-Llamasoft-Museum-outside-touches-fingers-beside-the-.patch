@@ -1,0 +1,163 @@
+From f807ba9c7e85011449d2a69b58766bc5ba36cb25 Mon Sep 17 00:00:00 2001
+From: build <build@localhost>
+Date: Sun, 27 Dec 2026 23:41:00 +0000
+Subject: [PATCH] Llamasoft Museum: --outside-touches, fingers beside the
+ picture count
+
+---
+ OPTIONS_HELP.txt |  7 ++++++
+ src/options.rs   |  9 ++++++++
+ src/window.rs    | 57 ++++++++++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 73 insertions(+)
+
+diff --git a/OPTIONS_HELP.txt b/OPTIONS_HELP.txt
+index 3850446..1a6d91e 100644
+--- a/OPTIONS_HELP.txt
++++ b/OPTIONS_HELP.txt
+@@ -143,6 +143,13 @@ View options:
+         in bright colours, each falling straight down at its own speed. It
+         takes the place of --ambient-bars.
+ 
++    --outside-touches=LEFT,TOP,RIGHT,BOTTOM
++        (Private fork.) A finger put down beside the picture (on the bars or
++        the bezel) counts too. It lands at the nearest spot of the picture that
++        is at least so many of the app's points (as the picture is seen) in
++        from each edge, and from there moves by as much as the finger does. The
++        insets keep such fingers off buttons at the picture's edges.
++
+     --trim-edges=PIXELS
+         (Private fork, Goat Up 2.) When there are bars beside the picture
+         (fullscreen), blackens PIXELS screen pixels at the picture's left and
+diff --git a/src/options.rs b/src/options.rs
+index a94169c..fa9100a 100644
+--- a/src/options.rs
++++ b/src/options.rs
+@@ -152,6 +152,8 @@ pub struct Options {
+     pub starfield_warp: bool,
+     /// Private fork: see `--trim-edges` in OPTIONS_HELP.txt (screen pixels).
+     pub trim_edges: u32,
++    /// Private fork: see `--outside-touches` in OPTIONS_HELP.txt.
++    pub outside_touches: Option<[f32; 4]>,
+     /// Private fork: see `--audio-resampler` in OPTIONS_HELP.txt: OpenAL
+     /// Soft's `AL_SOURCE_RESAMPLER_SOFT` index.
+     pub audio_resampler: Option<i32>,
+@@ -297,6 +299,7 @@ impl Default for Options {
+             starfield_bars: false,
+             starfield_warp: false,
+             trim_edges: 0,
++            outside_touches: None,
+             audio_resampler: None,
+             volume: None,
+             alloc_padding: 0,
+@@ -534,6 +537,12 @@ impl Options {
+             self.alloc_padding = bytes.next_multiple_of(16);
+         } else if arg == "--starfield-bars" {
+             self.starfield_bars = true;
++        } else if let Some(value) = arg.strip_prefix("--outside-touches=") {
++            let v: Vec<f32> = value.split(',').filter_map(|n| n.parse().ok()).collect();
++            let v: [f32; 4] = v.try_into().map_err(|_| {
++                "--outside-touches= needs four numbers: left,top,right,bottom".to_string()
++            })?;
++            self.outside_touches = Some(v);
+         } else if let Some(value) = arg.strip_prefix("--trim-edges=") {
+             self.trim_edges = value
+                 .parse()
+diff --git a/src/window.rs b/src/window.rs
+index 8a64fd1..beaeccd 100644
+--- a/src/window.rs
++++ b/src/window.rs
+@@ -338,6 +338,9 @@ pub struct Window {
+     /// Private fork, `--touch-remote`: touches from the phone, and where its
+     /// fingers are now (0..1 of the picture).
+     touch_remote: Option<std::sync::mpsc::Receiver<crate::touch_remote::RemoteTouches>>,
++    /// Private fork: `--outside-touches`: how far each finger that went down
++    /// beside the picture is moved, in screen pixels, until it lifts.
++    finger_shifts: std::cell::RefCell<HashMap<i64, (f32, f32)>>,
+     remote_fingers: HashMap<u32, (f32, f32)>,
+     /// Private fork: --hide-cursor.
+     last_mouse_motion: Instant,
+@@ -601,6 +604,7 @@ impl Window {
+             event_queue: VecDeque::new(),
+             last_polled: Instant::now() - Duration::from_secs(1),
+             touch_remote: options.touch_remote.and_then(crate::touch_remote::start),
++            finger_shifts: Default::default(),
+             remote_fingers: HashMap::new(),
+             last_mouse_motion: Instant::now(),
+             idle_cursor_hidden: false,
+@@ -814,6 +818,45 @@ impl Window {
+             let (screen_width, screen_height) = window.window.drawable_size();
+             (screen_width as f32 * x, screen_height as f32 * y)
+         }
++        // Private fork: --outside-touches (see OPTIONS_HELP.txt).
++        fn shift_finger(
++            window: &Window,
++            insets: Option<[f32; 4]>,
++            event: &sdl2::event::Event,
++            finger: i64,
++            (x, y): (f32, f32),
++        ) -> (f32, f32) {
++            use sdl2::event::Event as E;
++            let Some([left, top, right, bottom]) = insets else {
++                return (x, y);
++            };
++            if matches!(event, E::FingerDown { .. }) {
++                window.finger_shifts.borrow_mut().remove(&finger);
++                let (vx, vy, vw, vh) = window.viewport();
++                let (vx, vy, vw, vh) = (vx as f32, vy as f32, vw as f32, vh as f32);
++                if x < vx || y < vy || x >= vx + vw || y >= vy + vh {
++                    let (app_w, app_h) = size_for_orientation(
++                        window.device_family,
++                        window.device_orientation,
++                        NonZeroU32::new(1).unwrap(),
++                    );
++                    let scale = vw / app_w as f32;
++                    // (an app that turned has other edges: right and bottom win)
++                    let left = left.min(app_w as f32 - right).max(0.0);
++                    let top = top.min(app_h as f32 - bottom).max(0.0);
++                    let to_x = x.min(vx + vw - right * scale).max(vx + left * scale);
++                    let to_y = y.min(vy + vh - bottom * scale).max(vy + top * scale);
++                    window.finger_shifts.borrow_mut().insert(finger, (to_x - x, to_y - y));
++                }
++            }
++            let shift = if matches!(event, E::FingerUp { .. }) {
++                window.finger_shifts.borrow_mut().remove(&finger)
++            } else {
++                window.finger_shifts.borrow().get(&finger).copied()
++            };
++            let (dx, dy) = shift.unwrap_or((0.0, 0.0));
++            (x + dx, y + dy)
++        }
+ 
+         let mut controller_updated = false;
+         // event_pump doesn't have a method to peek on events
+@@ -1254,6 +1297,13 @@ impl Window {
+                     // TODO: handle out of order touches
+                     let curr_timestamp = timestamp;
+                     let abs_coords = finger_absolute_coords(self, (x, y));
++                    let abs_coords = shift_finger(
++                        self,
++                        options.outside_touches,
++                        &event,
++                        finger_id,
++                        abs_coords,
++                    );
+                     let coords = transform_input_coords(self, abs_coords, false);
+                     log_dbg!("Finger event x {}, y {}, coords {:?}", x, y, coords);
+                     let mut map = HashMap::from([(FingerId::Touch(finger_id), coords)]);
+@@ -1285,6 +1335,13 @@ impl Window {
+                                 ..
+                             } if timestamp == curr_timestamp && next.is_same_kind_as(&event) => {
+                                 let abs_coords = finger_absolute_coords(self, (x, y));
++                                let abs_coords = shift_finger(
++                                    self,
++                                    options.outside_touches,
++                                    &next,
++                                    finger_id,
++                                    abs_coords,
++                                );
+                                 let coords = transform_input_coords(self, abs_coords, false);
+                                 map.insert(FingerId::Touch(finger_id), coords);
+                             }
+-- 
+2.55.0.windows.5
+

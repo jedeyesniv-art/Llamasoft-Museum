@@ -28,12 +28,14 @@ namespace {
 // minus --fullscreen, --volume=, --deadzone= and --left-stick-tilt= (our settings) and with the pictures it names
 // taken from Minotaur\ ({dir}). Common to all: --alloc-padding=16 (the games' mixers read past their blocks: pops),
 // --device-family=ipad, --dpi-aware, --sharp-scaling, --record-scores, --record-achievements.
+// --outside-touches=left,top,right,bottom (2026-12-28): a finger beside the picture (a phone's bars) counts too, landing
+// this far in from the picture's edges - each game's own, where none of its buttons are (PORTING-NOTES.md).
 constexpr const char* kCommon =
     "--alloc-padding=16 --device-family=ipad --dpi-aware --sharp-scaling --record-scores --record-achievements";
 const Game kGames[] = {
     {"mino_rescue", "uk.co.llamasoft.minorescue", "minotaurrescue.ipa",
      "--fake-classes=OF --audio-resampler=bsinc24 --ambient-bars --rescue-pad --rescue-turn-fix "
-     "--disable-analog-stick-tilt-controls",
+     "--disable-analog-stick-tilt-controls --outside-touches=40,300,40,210",
      nullptr, "Glow of the picture", 1.0, 0.18, kRescue},
     {"mino_gridrunner", "uk.co.llamasoft.gridrunner", "gridrunner.ipa",
      "--disable-analog-stick-tilt-controls --stick-to-icade --icade-analog=0.12,1.782 --mouse-to-swipe=1 "
@@ -42,33 +44,35 @@ const Game kGames[] = {
      "--button-to-rotate=RightShoulder --rotate-three-ways --upright-landscape-right --exit-button=Back "
      "--landscape-button-to-touch=Start,512,285 --nearest-present --nearest-textures --smooth-render-textures "
      "--bezel={dir}/gridrunner_bezel.png --move-to-margin=60,6,190,62 --move-to-margin=250,6,295,62 "
-     "--move-to-margin=600,6,168,62 --quit-button=B --speed-adjust",
+     "--move-to-margin=600,6,168,62 --quit-button=B --speed-adjust "
+     "--outside-touches=40,1010,40,8",
      "gridrunner_bezel.png", "Gridrunner art", 1.0, 0.18, kStick | kSpeed},
     {"mino_minotron", "uk.co.llamasoft.minotron", "minotron2112.ipa",
      "--fake-classes=OF --audio-resampler=bsinc24 --ambient-bars --minotron-pad --disable-analog-stick-tilt-controls "
-     "--speed-adjust",
+     "--speed-adjust --outside-touches=40,300,40,170",
      nullptr, "Glow of the picture", 1.0, 0.18, kSpeed},
     {"mino_deflex", "uk.co.llamasoft.deflex", "deflex.ipa",
-     "--ambient-bars --deflex-pad --disable-analog-stick-tilt-controls --fake-classes=OF",
+     "--ambient-bars --deflex-pad --disable-analog-stick-tilt-controls --fake-classes=OF "
+     "--outside-touches=90,655,90,113",
      nullptr, "Glow of the picture", 1.0, 0.18, 0},
     {"mino_goatup", "uk.co.llamasoft.Goat", "goatup.ipa",
-     "--fake-classes=OF --goat-pad --starfield-bars",
+     "--fake-classes=OF --goat-pad --starfield-bars --outside-touches=40,1010,40,8",
      nullptr, "Falling stars", 1.0, 0.12, kStick | kTilt},
     {"mino_minos", "uk.co.llamasoft.minos", "cavernsofminos.ipa",
      "--stick-to-icade --minos-pad --right-stick-tilt --fake-classes=OF --edge-bars=10 "
-     "--edge-bars-texture={dir}/minos_wall.png,2.6 --ambient-bars",
+     "--edge-bars-texture={dir}/minos_wall.png,2.6 --ambient-bars --outside-touches=40,890,40,129",
      "minos_wall.png", "The cavern walls", 1.0, 0.18, kStick},
     {"mino_fiveaday", "uk.co.llamasoft.tp", "fiveaday.ipa",
      "--stick-to-icade --button-to-touch=A,384,512 --button-to-touch=Start,384,150 --exit-button=Back "
-     "--bezel={dir}/fiveaday_bezel.png --fake-classes=OF --quit-button=B",
+     "--bezel={dir}/fiveaday_bezel.png --fake-classes=OF --quit-button=B --outside-touches=40,1010,40,8",
      "fiveaday_bezel.png", "Five A Day art", 1.0, 0.18, kStick},
     {"mino_superoxwars", "uk.co.llamasoft.sf", "superoxwars.ipa",
      "--stick-to-icade --icade-analog=0.18,1.2 --button-to-touch=A,384,748 --button-to-touch=Start,384,135 "
      "--exit-button=Back --audio-resampler=bsinc24 --bezel={dir}/superoxwars_bezel.png --quit-button=B "
-     "--speed-adjust",
+     "--speed-adjust --outside-touches=40,1010,40,8",
      "superoxwars_bezel.png", "Mega Drive splash art", 1.0, 0.18, kStick | kSpeed},
     {"mino_goatup2", "co.uk.llamasoft.Grunt", "goatup2.ipa",
-     "--audio-resampler=bsinc24 --goat2-pad --starfield-bars=warp --trim-edges=2",
+     "--audio-resampler=bsinc24 --goat2-pad --starfield-bars=warp --trim-edges=2 --outside-touches=40,1010,40,8",
      nullptr, "Warp stars", 0.5, 0.12, kStick | kTilt},
 };
 

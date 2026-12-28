@@ -506,6 +506,25 @@ landscape to clear Minotron's QUIT GAME), text via
 `achievements::render_card`. The user's chosen speeds were baked into the
 options as the new 100%.
 
+THE PROMPT ONLY WHEN PAUSED, AND ONLY WITH A CONTROLLER (2026-12-28, patch 0070): particles in Super Ox Wars passed for
+its EXIT GAME sign in play (seen once in a minute's play). Now the game itself must say it is paused too: a byte of the
+game struct, 1 = paused (Gridrunner +0xc4, Super Ox Wars +0xcd2: found by comparing the struct in play and paused;
+`Layout.paused`), Minotron by its player update, which stops (`speed::in_play`). Without a controller no prompt: it is the
+stick's speed, a finger moves the ship itself.
+
+## Fingers beside the picture (`--outside-touches=L,T,R,B`, 2026-12-28, patch 0069)
+
+On a phone the bars are a third of the screen; a touch that began there was dropped (no window under it). Now it lands at
+the nearest spot at least L,T,R,B points in from the picture's edges, and moves by as much as the finger does from there
+(`window.rs` `shift_finger`; real fingers only, not the mouse or the touch remote). The values are each game's, in
+`src/minotaur/minotaur.cpp`: where no button of its is, on any screen.
+- Minotron 40,300,40,170 and Rescue 40,300,40,210: the menus' middle band; not the score bar (pause).
+- Deflex 90,655,90,113: every spot of a side bar is that side's paddle, just above PLAY / RETRY / NEXT.
+- Caverns of Minos 40,890,40,129: STEER / THRUST, between NEW GAME and INFO / HISCORES.
+- The rest 40,1010,40,8: the bottom edge, for the bar above too (Goat Up's PAUSE sign reaches the top edge).
+Tried in play on the emulator: all nine, two thumbs at once in Minotron and Deflex, Super Ox Wars with the phone sideways. Not
+tried: Gridrunner's C64 / VIC-20 modes (turned: right and bottom win), a PC touchscreen.
+
 ## Touch remote (`--touch-remote`, 2026-11-28, fork 3b0180ba)
 
 A phone or tablet on the same Wi-Fi is the game's touchscreen, blind (no

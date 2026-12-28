@@ -1,0 +1,144 @@
+From 9f24048731e42c2ac97b2980e87262aae469d411 Mon Sep 17 00:00:00 2001
+From: build <build@localhost>
+Date: Sun, 27 Dec 2026 23:54:22 +0000
+Subject: [PATCH] Llamasoft Museum: the ship speed prompt only when really
+ paused, and with a controller
+
+---
+ src/gridrunner.rs |  6 ++++++
+ src/minotron.rs   |  1 +
+ src/speed.rs      | 23 +++++++++++++++++++++--
+ src/window.rs     |  5 +++++
+ 4 files changed, 33 insertions(+), 2 deletions(-)
+
+diff --git a/src/gridrunner.rs b/src/gridrunner.rs
+index 233fa7a..57d0fc1 100644
+--- a/src/gridrunner.rs
++++ b/src/gridrunner.rs
+@@ -31,6 +31,7 @@ struct Layout {
+     velocity_x: u32, // f64, -1 is left
+     velocity_y: u32, // f64, -1 is up
+     directions: u32, // iCade state bits: 1 up, 2 right, 4 down, 8 left
++    paused: u32,     // a byte: 1 on the pause screen, 0 in play
+ }
+ 
+ const LAYOUTS: [Layout; 2] = [
+@@ -44,6 +45,7 @@ const LAYOUTS: [Layout; 2] = [
+         velocity_x: 0x35c,
+         velocity_y: 0x364,
+         directions: 0x36c,
++        paused: 0xc4,
+     },
+     // Super Ox Wars: starts with `tst.w r0, #0xa` (r0 = iCade state); only r4
+     // is live after it.
+@@ -56,6 +58,7 @@ const LAYOUTS: [Layout; 2] = [
+         velocity_x: 0x29c,
+         velocity_y: 0x2a4,
+         directions: 0x2ac,
++        paused: 0xcd2,
+     },
+ ];
+ 
+@@ -121,6 +124,9 @@ fn icade_analog(env: &mut Environment, game: MutVoidPtr) {
+ 
+     let layout = layout(env).unwrap();
+     let game = game.to_bits();
++    if env.mem.read(Ptr::<u8, false>::from_bits(game + layout.paused)) == 0 {
++        crate::speed::in_play();
++    }
+     let vx_ptr: MutPtr<f64> = Ptr::from_bits(game + layout.velocity_x);
+     let vy_ptr: MutPtr<f64> = Ptr::from_bits(game + layout.velocity_y);
+     // Only speeding up is gradual: easing off, letting go and reversing take
+diff --git a/src/minotron.rs b/src/minotron.rs
+index 2b834ec..abd4d63 100644
+--- a/src/minotron.rs
++++ b/src/minotron.rs
+@@ -316,6 +316,7 @@ fn tick(env: &mut Environment, player: MutVoidPtr) {
+     // nothing.
+     let play = current_screen() == Some(Screen::Play);
+     // --speed-adjust: the player's own speed.
++    crate::speed::in_play();
+     let top = SPEED * PAD_SPEED * crate::speed::factor(env) as f64;
+ 
+     // Movement.
+diff --git a/src/speed.rs b/src/speed.rs
+index a4febcf..c92bb72 100644
+--- a/src/speed.rs
++++ b/src/speed.rs
+@@ -20,6 +20,8 @@ const MAX: i32 = 15;
+ /// After the pause check last saw the pause screen, it still counts as
+ /// paused for this long (Super Ox Wars' EXIT GAME sign pulses).
+ const PAUSE_HOLD: Duration = Duration::from_millis(1000);
++/// The game is paused after this many frames without a word of play.
++const STOPPED: u32 = 6;
+ /// The card fades out over this long after the pause screen goes.
+ const FADE: f32 = 0.3;
+ 
+@@ -29,6 +31,8 @@ struct State {
+     tenths: Option<i32>,
+     frames: u32,
+     paused_seen: Option<Instant>,
++    /// The last frame the game itself said it wasn't paused.
++    last_play: u32,
+     /// Triggers held (LT, RT), for presses.
+     held: [bool; 2],
+     /// The card's picture, and a number new for each.
+@@ -76,6 +80,16 @@ fn tenths(env: &Environment) -> i32 {
+     t
+ }
+ 
++/// Said by the games' patched player updates while the game isn't paused
++/// (Gridrunner and Super Ox Wars by their own flag; Minotron's update stops
++/// on the pause screen).
++pub fn in_play() {
++    STATE.with(|s| {
++        let mut s = s.borrow_mut();
++        s.last_play = s.frames;
++    });
++}
++
+ /// The speed factor (1.0 = our own tuning).
+ pub fn factor(env: &Environment) -> f32 {
+     if !env.options.speed_adjust {
+@@ -101,7 +115,11 @@ pub fn frame(env: &mut Environment) {
+         s.frames = s.frames.wrapping_add(1);
+         s.frames
+     });
+-    if n % 10 == 0 && paused_now(env) {
++    // The sign alone isn't enough: showers of particles can look like it.
++    let stopped = STATE.with(|s| n.wrapping_sub(s.borrow().last_play)) > STOPPED;
++    if !stopped {
++        STATE.with(|s| s.borrow_mut().paused_seen = None);
++    } else if n % 10 == 0 && paused_now(env) {
+         STATE.with(|s| s.borrow_mut().paused_seen = Some(Instant::now()));
+     }
+     let window = env.window();
+@@ -137,7 +155,8 @@ fn is_paused() -> bool {
+ /// for each picture), its picture (RGBA, premultiplied) and size, and how
+ /// opaque it is.
+ pub fn card<R>(env: &Environment, draw: impl FnOnce(u32, &[u8], (u32, u32), f32) -> R) -> Option<R> {
+-    if !env.options.speed_adjust {
++    // (it's the stick's speed: a finger moves the ship itself)
++    if !env.options.speed_adjust || !env.window().has_controller() {
+         return None;
+     }
+     let seen = STATE.with(|s| s.borrow().paused_seen)?;
+diff --git a/src/window.rs b/src/window.rs
+index beaeccd..fd826da 100644
+--- a/src/window.rs
++++ b/src/window.rs
+@@ -2120,6 +2120,11 @@ impl Window {
+ 
+     /// Private fork: how far the right trigger is pulled, from 0 to 1 (the
+     /// most of any controller).
++    /// Private fork: whether a controller is connected (and used).
++    pub fn has_controller(&self) -> bool {
++        !self.controllers.is_empty()
++    }
++
+     pub fn left_trigger(&self) -> f32 {
+         self.controllers
+             .iter()
+-- 
+2.55.0.windows.5
+
