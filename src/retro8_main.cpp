@@ -89,6 +89,7 @@
 #include "native/hg20_view.h"
 #include "native/cell_view.h"
 #include "native/hg64_view.h"
+#include "native/droids.h"
 #include "native/glide.h"
 #include "native/mx_view.h"
 #include "native/vr16_view.h"
@@ -1180,6 +1181,7 @@ const lr::Frame& Picture(double alpha) {
     const char* motion_def = "steps";
     games8::ShipMotion(*g_ver, &motion, &motion_def);
     const bool steps = motion && settings::Str(motion, motion_def) != "smooth";
+    droids::g_as_drawn = settings::Str("hits_as_drawn", "on") != "off";
     gr64view::SetShipSteps(steps);
     gr20view::SetShipSteps(steps);
     lz20view::SetShipSteps(steps);
@@ -3705,6 +3707,8 @@ void InstallMenu(bool from_launcher) {
       else
         p.Choice("Ship motion (smooth look)", motion, {"steps", "smooth"}, {"Steps (as the original)", "Smooth"});
     }
+    if (std::string(g_ver->game) == "gridrunner" || std::string(g_ver->game) == "matrix")
+      p.Choice("Shots hit (smooth look)", "hits_as_drawn", {"on", "off"}, {"What they are drawn touching", "By the original's squares"});
     int def = 3;
     const char* key = emu::RunAheadKey(&def);   // (a version's own, else the shared one)
     p.Number("Run-ahead (frames)", key, 0.0, 5.0, 1.0, "%.0f", double(def));
@@ -3756,6 +3760,37 @@ void InstallMenu(bool from_launcher) {
 }
 
 }  // namespace
+
+// Dropped frames, for the log: every cluster of refreshes missed (none for a second ends it) - when, how many, the longest
+// and where its time went: asleep till the controls are read, the game's and the picture's work, or the present (the
+// graphics card, the display, Windows).
+class DropLog {
+ public:
+  void Present(double period_ns, uint64_t t_before, uint64_t t_work, uint64_t t_present, uint64_t t_done) {
+    if (!first_) first_ = t_done;
+    const double gap = double(t_done - t_before);
+    if (t_before && t_done - first_ > 2000000000ull && gap > 1.5 * period_ns) {
+      if (!count_) start_ = t_done;
+      ++count_, missed_ += int(gap / period_ns + 0.5) - 1, last_ = t_done;
+      if (gap > longest_)
+        longest_ = gap, wait_ = double(t_work - t_before), did_ = double(t_present - t_work), shown_ = double(t_done - t_present);
+    } else if (count_ && t_done - last_ > 1000000000ull) {
+      Write();
+    }
+  }
+  void Write() {
+    if (count_ && lines_++ < 100)
+      std::fprintf(stderr, "%8.2f dropped frames: %d refreshes missed in %d places over %.2f s; the longest %.1f ms (waiting %.1f, "
+                           "game and picture %.1f, display %.1f)\n",
+                   (start_ - first_) / 1e9, missed_, count_, (last_ - start_) / 1e9, longest_ / 1e6, wait_ / 1e6, did_ / 1e6, shown_ / 1e6);
+    count_ = missed_ = 0, longest_ = 0;
+  }
+
+ private:
+  uint64_t first_ = 0, start_ = 0, last_ = 0;
+  int count_ = 0, missed_ = 0, lines_ = 0;
+  double longest_ = 0, wait_ = 0, did_ = 0, shown_ = 0;
+};
 
 int main(int argc, char** argv) {
   std::string image, wav, userdata, winshot_file, game_id, exhibit_states;
@@ -4318,6 +4353,7 @@ int main(int argc, char** argv) {
   bool late_waited = false;
   int late_clean = 0;                // presents since the margin last changed
   int frames_in_flight = 0;
+  DropLog drops;
   while (running) {
     const bool low_lag = emu::LowLag();
     if (const int want = low_lag ? 1 : 2; want != frames_in_flight) {
@@ -4716,7 +4752,10 @@ int main(int argc, char** argv) {
       while (fake_next <= t) fake_next += period;
       SDL_DelayPrecise(fake_next - t);
     }
+    const uint64_t t_before = t_presented;
     t_presented = SDL_GetTicksNS();
+    if (exhibit_port <= 0 && refresh_hz > 0 && !menu::IsOpen() && (fake_hz > 0 || settings::Num("vsync", 1) != 0))
+      drops.Present(1e9 / refresh_hz, t_before, t_work0, t_present0, t_presented);
     last_present = now;
     if (!timing_file.empty()) {
       static uint64_t t_start = t_present0;
@@ -4731,6 +4770,7 @@ int main(int argc, char** argv) {
       timing_rows.push_back(row);
     }
   }
+  drops.Write();
   if (!timing_file.empty()) {
     std::ofstream o(timing_file);
     for (const std::string& row : timing_rows) o << row << "\n";

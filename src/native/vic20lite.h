@@ -100,6 +100,7 @@ void SetFineCap(int cap);        // (0: none)
 uint8_t CartPoke(uint16_t a, uint8_t v);   // a cartridge's byte changed; what it was (0: no cartridge)
 uint8_t ScreenChar(int cell);    // what the screen shows in cell (row x columns + column)
 uint8_t ScreenColor(int cell);
+void PokeColor(int cell, uint8_t v);   // (a screen cell's colour)
 int ScreenCols();                // the text screen's size now ($9002 / $9003)
 int ScreenRows();
 bool SaveState(std::vector<uint8_t>& out);

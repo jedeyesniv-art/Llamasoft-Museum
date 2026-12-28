@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <utility>
 
 namespace glide {
@@ -223,6 +224,24 @@ inline void CorrectSquad(Shown* s, const Track* old_t, const Track* new_t, int n
 inline std::FILE* g_log = nullptr;
 inline void LogDraw(double clock, int kind, int i, float x, float y, float gx, float gy) {
   if (g_log) std::fprintf(g_log, "%.3f,%d,%d,%.2f,%.2f,%.0f,%.0f\n", clock, kind, i, x, y, gx, gy);
+}
+
+// ... and the game's own state, a line each time it changes: "S", the clock, the shot (cells across, half cells down; -1:
+// none), then every droid's cell and state.
+template <class DroidFn>
+void LogShotAndDroids(double clock, int sx, int sy, int droids, DroidFn droid) {
+  if (!g_log) return;
+  static char was[2048];
+  char now[2048];
+  int n = std::snprintf(now, sizeof now, "%d,%d", sx, sy);
+  for (int k = 0; k < droids && n < 1980; ++k) {
+    int x = 0, y = 0, st = 0;
+    droid(k, &x, &y, &st);
+    n += std::snprintf(now + n, sizeof now - size_t(n), ",%d,%d,%d", x, y, st);
+  }
+  if (!std::strcmp(was, now)) return;
+  std::strcpy(was, now);
+  std::fprintf(g_log, "S,%.4f,%s\n", clock, now);
 }
 
 }  // namespace glide

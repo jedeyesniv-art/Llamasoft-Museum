@@ -2763,6 +2763,30 @@ level 1's before the start), the drawn places logged (--enemylog, .mx: kind 9 = 
   the game's own; kLookHold (2 frames) stays (3.2 only moved which gaps show).
 - Tests: --enemylog=F writes F.mx for all of these (glide::g_log; kind 12 = a thing not drawn, its cell's character).
 
+## HITS AS DRAWN: GRIDRUNNER AND MATRIX (2026-12-28; owner: "if it looks like a hit, it's a hit")
+- MEASURED (14 scripted games of 8000 frames a version, run-ahead 0; "missed" = a shot that hit no droid, drawn <= 6 px from one,
+  centre to centre): Gridrunner C64 70 missed to 470 hits, Matrix C64 69 / 560, VIC-20 105 / 585. By the game's own cells: 12, 6, 10.
+  So ours: a droid drawn sliding in from its last cell, up to a cell behind the one the game hits - shot at where it had left.
+- THE PICTURE: droids centred on their cell (half a step to it, half on to the next: Matrix C16's way, now droids.h's
+  StepCentred / Next, all six versions). The next cell guessed right in 98.8 - 99.6% of steps. (Fully AHEAD was dropped in 2026-11: they dodged.)
+- THE HIT (droids.h Hit; each view's HitAsDrawn): in the pass before the shot's own step, a droid the shot is drawn on (within
+  4.5 px across, 5 down) is put in the shot's column, the shot in the same cell; the game's own hit follows (score, seed, sound).
+  Setting hits_as_drawn (Enhanced menu "Shots hit"; default on; the smooth look alone). Off: the same games to the hit as before.
+- NOT the shot put in the droid's cell (the first version, 5 px across): the seed then lay in the column beside the line of fire
+  (owner, firing from one spot: "many seeds to the left and right of our shots"). Seeds one column either side of a still, firing
+  ship, now / by the original's rule (6 games): Gridrunner C64 17 / 16, VIC-20 24 / 23, Atari 30 / 28; Matrix C64 9 / 7, VIC-20 5 / 5,
+  C16 4 / 5. (A few there are the original's own.)
+- Off -> on (10 games of 8000 frames): hits Gridrunner C64 342 -> 370, VIC-20 421 -> 474, Atari 212 -> 235; Matrix C64 396 -> 469,
+  VIC-20 422 -> 485, C16 452 -> 501. Missed though drawn <= 4 px: 19 -> 2, 14 -> 6, 12 -> 0; 12 -> 1, 21 -> 5, 3 -> 0.
+- A DROID TURNED BY A SHOT (the original's rule: a head whose next cell holds the shot drops a row and turns) is still there; hit after
+  the turn, off -> on: Gridrunner C64 3 of 36 -> 8 of 40, Matrix C64 7 of 40 -> 15 of 40, VIC-20 8 of 48 -> 23 of 47.
+- Left alone: a shot that touches a squad still coming in on Matrix's top row (the game's rule: not hit), grazes of 5 - 6 px, our own
+  ship's death, cameloids and the other enemies (they still trail on the C64 / VIC-20).
+- Run-ahead 0 and 3 end with the same RAM (all six). Tests: --enemylog's .mx has "S" lines: the shot and every droid, as the game has them.
+- The owner after playing all six: "more fair now, less punishing". One cluster of dropped frames in Gridrunner VIC-20: not explained (its
+  frames run in 1.5 ms at most over 48000 scripted ones, the drawing not timed; nothing in Windows' log). Since then every retro8
+  game's log says "dropped frames": when, how many, the longest and where its time went (DropLog, retro8_main.cpp).
+
 ## Saves from the older collections (2026-12-26; owner: "we do have some dedicated players")
 - WHAT: the launcher's Back menu, "SAVES FROM AN OLDER COLLECTION" (Windows only): a button for each older collection
   found beside our folder or one above (save_import::Find: a folder with userdata\ and the collection's programs,

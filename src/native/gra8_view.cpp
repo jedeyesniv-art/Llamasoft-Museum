@@ -7,6 +7,7 @@
 #include <initializer_list>
 
 #include "atarilite.h"
+#include "droids.h"
 #include "glide.h"
 
 namespace gra8view {
@@ -93,19 +94,60 @@ bool CellOf(int i, int* x, int* y) {
 constexpr uint8_t kShotLow = 0x09, kShotHigh = 0x0A;
 int TrackCell(int i, const glide::Track& t) { return i == kBullet ? (t.cy >> 1) * 40 + (t.cx >> 1) : t.cy * 40 + t.cx; }
 
+// The droids, for droids.h.
+droids::Squad TheSquad() {
+  return {std::min<int>(atarilite::Ram()[0x9B], kDroids),
+          [](int k, int* x, int* y) { *x = *y = 99; CellOf(5 + k, x, y); },
+          [](int k) { return int(atarilite::Ram()[0x0A01 + k]); },
+          [](int st, int* dx, int* dy) { *dx = (st & 1) ? 1 : -1, *dy = 1; },
+          [](int x, int y) { return x < 0 || y < 0 || x >= 40 || y >= 22 ? uint8_t(0xFF) : atarilite::Ram()[kScreen + y * 40 + x]; },
+          [](uint8_t ch) { return ch == 0x1F || ch == 0x3B || ch == 0x3C; },
+          [](uint8_t ch) { return ch == kShotLow || ch == kShotHigh; }, kGrid};
+}
+// The shot about to step (its counter runs out in this pass) hits the droid it is drawn on (droids.h).
+void HitAsDrawn(double clock) {
+  int x = 0, y = 0;
+  if (!droids::g_as_drawn || atarilite::RamW()[0x85] != 1 || !g_tracks[kBullet].live || !CellOf(kBullet, &x, &y)) return;
+  const droids::Squad s = TheSquad();
+  const uint8_t here = s.shows(x, y);
+  if (!s.is_shot(here) || (here == kShotHigh && s.shows(x, y - 1) != kGrid)) return;   // (it hits what is there)
+  const droids::Board board{s.n, s.cell, s.shows,
+                            [](int x, int y, uint8_t ch) { atarilite::RamW()[kScreen + y * 40 + x] = ch; },
+                            [](int k, int x, int y) { atarilite::RamW()[0x0801 + k] = uint8_t(x), atarilite::RamW()[0x0901 + k] = uint8_t(y); },
+                            [](int x, int y) { atarilite::RamW()[0x87] = uint8_t(x), atarilite::RamW()[0x88] = uint8_t(y); },
+                            s.is_droid, s.is_shot, nullptr, kGrid, kKinds[kDroid].chars.begin()[0]};
+  float sx = 0, sy = 0;
+  glide::PosAt(g_tracks[kBullet], clock, &sx, &sy);
+  droids::Hit(board, g_tracks + 5, x, y, sx, sy, clock);
+}
+
+void LogState(double clock) {   // (tests)
+  int x = 0, y = 0;
+  const droids::Squad s = TheSquad();
+  const bool shot = CellOf(kBullet, &x, &y);
+  glide::LogShotAndDroids(clock, shot ? x : -1, shot ? 2 * y + (s.shows(x, y) == kShotLow ? 1 : 0) : -1, s.n,
+                          [&](int k, int* dx, int* dy, int* st) { s.cell(k, dx, dy), *st = s.state(k); });
+}
+
 void Observe(double clock) {
   const uint8_t* m = atarilite::Ram();
+  LogState(clock);
   glide::CloseUp(g_tracks + 5, kDroids, std::min<int>(m[0x9B], kDroids), [](int k) {
     int x = 99, y = 99;
     CellOf(5 + k, &x, &y);
     return std::pair<int, int>(x, y);
   });
+  const droids::Squad squad = TheSquad();
   for (int i = 0; i < kObjects; ++i) {
     int x = 0, y = 0;
     const bool live = CellOf(i, &x, &y);
     if (i == kBullet) {
       const bool low = live && atarilite::Ram()[kScreen + y * 40 + x] == kShotLow;
       glide::Observe(g_tracks[i], live, x * 2, y * 2 + (low ? 1 : 0), clock, kKinds[kBullet].step / 2, nullptr, 4);
+      continue;
+    }
+    if (KindOf(i) == kDroid) {
+      droids::Observe(g_tracks[i], squad, i - 5, live, x, y, clock, kKinds[kDroid].step);
       continue;
     }
     // the zappers lead (a cell every 2 x 144 passes, wrapping): the laser fires where they're drawn (lanes: the left
@@ -115,6 +157,7 @@ void Observe(double clock) {
     const glide::Lead* lead = k == kLeftZapper ? &kLeftLane : k == kBottomZapper ? &kBottomLane : nullptr;
     glide::Observe(g_tracks[i], live, x, y, clock, kKinds[k].step, lead);
   }
+  HitAsDrawn(clock);
   g_state.seen = clock;
 }
 

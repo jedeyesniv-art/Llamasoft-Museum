@@ -7,6 +7,7 @@
 #include <initializer_list>
 #include <iterator>
 
+#include "droids.h"
 #include "glide.h"
 #include "vic20lite.h"
 
@@ -97,14 +98,56 @@ int TrackCell(int i, const glide::Track& t) {
   return i == kBullet ? (t.cy >> 1) * kCols + (t.cx >> 1) : t.cy * kCols + t.cx;
 }
 
+// A cell's screen address put in a pointer.
+void PutPtr(uint16_t at, int x, int y) {
+  const uint16_t to = uint16_t(kScreen + y * kCols + x);
+  vic20lite::RamW()[at] = uint8_t(to), vic20lite::RamW()[at + 1] = uint8_t(to >> 8);
+}
+// The droids, for droids.h.
+droids::Squad TheSquad() {
+  return {std::min<int>(vic20lite::Ram()[0x28], kDroids),
+          [](int k, int* x, int* y) { *x = *y = 99; CellOf(5 + k, x, y); },
+          [](int k) { return int(vic20lite::Ram()[0x1000 + 3 * (k + 1) + 2]); },
+          [](int st, int* dx, int* dy) { *dx = (st & 1) ? 1 : -1, *dy = (st & 2) ? -1 : 1; },
+          [](int x, int y) { return x < 0 || y < 0 || x >= kCols || y >= kRows ? uint8_t(0xFF) : vic20lite::ScreenChar(y * kCols + x); },
+          [](uint8_t ch) { return ch == 0x13 || ch == 0x14 || ch == 0x15; },
+          [](uint8_t ch) { return ch == kShotLow || ch == kShotHigh; }, kGrid};
+}
+// The shot about to step (its counter runs out in this pass) hits the droid it is drawn on (droids.h).
+void HitAsDrawn(double clock) {
+  int x = 0, y = 0;
+  if (!droids::g_as_drawn || vic20lite::RamW()[0x0E] != 1 || !g_tracks[kBullet].live || !CellOf(kBullet, &x, &y)) return;
+  const droids::Squad s = TheSquad();
+  const uint8_t here = s.shows(x, y);
+  if (!s.is_shot(here) || (here == kShotHigh && s.shows(x, y - 1) != kGrid)) return;   // (it hits what is there)
+  const droids::Board board{s.n, s.cell, s.shows,
+                            [](int x, int y, uint8_t ch) { vic20lite::RamW()[kScreen + y * kCols + x] = ch, vic20lite::PokeColor(y * kCols + x, kRed); },
+                            [](int k, int x, int y) { PutPtr(uint16_t(0x1000 + 3 * (k + 1)), x, y); },
+                            [](int x, int y) { PutPtr(0x0C, x, y); },
+                            s.is_droid, s.is_shot, nullptr, kGrid, kKinds[kDroid].chars.begin()[0]};
+  float sx = 0, sy = 0;
+  glide::PosAt(g_tracks[kBullet], clock, &sx, &sy);
+  droids::Hit(board, g_tracks + 5, x, y, sx, sy, clock);
+}
+
+void LogState(double clock) {   // (tests)
+  int x = 0, y = 0;
+  const droids::Squad s = TheSquad();
+  const bool shot = CellOf(kBullet, &x, &y);
+  glide::LogShotAndDroids(clock, shot ? x : -1, shot ? 2 * y + (s.shows(x, y) == kShotLow ? 1 : 0) : -1, s.n,
+                          [&](int k, int* dx, int* dy, int* st) { s.cell(k, dx, dy), *st = s.state(k); });
+}
+
 void Observe(double clock) {
   g_seen = clock;
   const uint8_t* m = vic20lite::Ram();
+  LogState(clock);
   glide::CloseUp(g_tracks + 5, kDroids, std::min<int>(m[0x28], kDroids), [](int k) {
     int x = 99, y = 99;
     CellOf(5 + k, &x, &y);
     return std::pair<int, int>(x, y);
   });
+  const droids::Squad squad = TheSquad();
   for (int i = 0; i < kObjects; ++i) {
     int x = 0, y = 0;
     const bool live = CellOf(i, &x, &y);
@@ -113,12 +156,17 @@ void Observe(double clock) {
       glide::Observe(g_tracks[i], live, x * 2, y * 2 + (low ? 1 : 0), clock, kKinds[kBullet].step / 2, nullptr, 4);
       continue;
     }
+    if (KindOf(i) == kDroid) {
+      droids::Observe(g_tracks[i], squad, i - 5, live, x, y, clock, kKinds[kDroid].step);
+      continue;
+    }
     // the zappers lead (a cell every 14 frames, always the same way): the laser fires where the bottom one is drawn
     static const glide::Lead kLeftLane{0, 0, 2, 19}, kBottomLane{1, 21, kZapperRow, kZapperRow};
     const Kind k = KindOf(i);
     const glide::Lead* lead = k == kLeftZapper ? &kLeftLane : k == kBottomZapper ? &kBottomLane : nullptr;
     glide::Observe(g_tracks[i], live, x, y, clock, kKinds[k].step, lead);
   }
+  HitAsDrawn(clock);
 }
 
 // This picture's swapped cells: the things' own cells show what's under them.

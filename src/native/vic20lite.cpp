@@ -707,6 +707,7 @@ int ScreenRows() { return GetLayout().rows; }
 uint8_t ScreenColor(int cell) { const Layout l = GetLayout(); return g.color[(l.color + cell) & 0x3FF]; }
 const uint8_t* Ram() { return g.ram; }
 uint8_t* RamW() { return g.ram; }
+void PokeColor(int cell, uint8_t v) { const Layout l = GetLayout(); g.color[(l.color + cell) & 0x3FF] = v & 0x0F; }
 
 void SetPcProfile(uint64_t* counts) { g_pc_profile = counts; }
 
