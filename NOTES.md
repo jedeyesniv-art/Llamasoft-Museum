@@ -860,12 +860,12 @@ title silent from its 2nd second (a little music gets out as it starts), effects
 - Pace: by $14 in the same scripted play VICE 21.44 passes a frame, native 21.74 (1.4% fast). Pass clock at $4756,
   787 cycles: 21.38.
 - mll_view (smooth look): the sprite registers sampled at each frame's end (c64lite's observer with no sync address,
-  its whole-frame call), a glide track per sprite and axis; an IRQ sprite's step glides over its own period (the
+  its frame observer), a glide track per sprite and axis; an IRQ sprite's step glides over its own period (the
   reload: even), a main-loop sprite's over its steps' recent average gap (1-4 frames); 4 x finer (RenderScreenFine).
   At 5 pictures a frame: a saucer (2 px every 3 frames) 0 / 1 fine pixels a picture alternately (was 8 every 15th
   picture), the llama ~0.7 a picture (was 2 px every 2-3 frames). The glides start a frame before their step's picture,
   so a thing shows up to its period behind the game (run-ahead covers the llama). 9000 frames of scripted play: no
-  faults. The characters (the spiders' threads, the shots' trails) step as the game draws them.
+  faults. The characters stepped as the game draws them (the spiders and weevils glide since 2026-12-28, below; the shots still do).
 - The title's scrollers (rows 10-14: the high scores, the message) take $D016's fine X = $55 from the IRQ at line $82;
   the IRQ at $AA steps $55 and at a wrap moves those rows a cell (j5F2F) - just after they're shown: drawn from the
   frame's end, every 8th frame they jumped 8 pixels (the original look too; owner 2026-12-10 saw it). Row latch on
@@ -875,6 +875,15 @@ title silent from its 2nd second (a little music gets out as it starts), effects
   "A OR F5:1 PLAYER     Y OR F7:2 PLAYERS" (its font: space $00, letters $20 + n, digits $10 + n, ":" $1A) - both
   versions. The high score's name: on the stick too since (below).
 
+- THE SPIDERS AND WEEVILS GLIDE (2026-12-28, GitHub #21): they are characters, 18 slots stepped by s4AA9 (mll_view.cpp's
+  head has the states). Read at the main loop's top; each step a glide over the ticks to the next, centred: within a pixel of
+  the game's place 98% of the time (2 falling). In play a spider ~0.45 pixels a picture, a falling one ~0.7, a weevil 0.2-0.3;
+  no blinks in 4 x 9000 frames. c64lite::SetFrameObserver: the sprites' call at a frame's end beside the main loop's.
+- SHOTS PAST A SPIDER'S CORNER (owner 2026-12-28: one "appeared to go through the spider and not hit it"): a shot steps a cell
+  diagonally and hits what is in the cell it lands on. In four scripted games no shot was ever lost inside a spider's cells,
+  but about one passed a corner for every four hits, 2-5 pixels from its picture. Those at the picture's own half of the
+  cells (2-3 pixels) are hits now: games8::BugFixes, a 61-byte routine at $03A0 off $4A9E, the game's own s4CF7 doing the
+  hit. After: none under 4 pixels. The enhanced version alone; setting bug_fixes off puts the original's code back.
 - High-score name on the pad (2026-12-10, both versions): the entry (s_57B0 / j_5820) keeps the name at $1100
   (screen codes = ASCII - $20, $0E the dots), the next slot in $57, and reads the KERNAL's GETIN ($20-$5A, DEL, RETURN
   ends; 20 at most; the game's own TIME countdown). MllNameStick puts keys in the KERNAL buffer ($0277, count $C6):

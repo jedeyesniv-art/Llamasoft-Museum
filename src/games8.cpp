@@ -871,6 +871,25 @@ std::vector<RamFix> BugFixes(const Version& v) {
              {0x56, 0xB2, '5', '3', '2', '4', '8', ':', 'C', 'O', 0xB2, '7', ':'},
              {0x97, 'V', 0xAA, '1', '2', ',', '1', '6', '8', ':', ' ', ' ', ' '}}};
   }
+  if (std::string(v.id) == "metagalactic_llamas_c64_native") {
+    // A shot past a spider's corner (owner 2026-12-28: one "appeared to go through the spider and not hit it"). A shot
+    // steps a whole cell diagonally and hits what is in the cell it lands on: between two cells it passes the corner of a
+    // third, 2-5 pixels from a spider there - for every four spiders shot, one. Those at the spider's own half of its
+    // cells (its picture is 9 lines of the 16: the upper two cells in phases 1-2, the lower two in 3-4 - 2-3 pixels off)
+    // are hits. At the end of a shot's step that hit nothing (s495C, $4A9E: LDA $0384 / CMP #$15) a routine in the unused
+    // $03A0 looks at the two cells passed. Ours only: the emulated version stays as it was.
+    return {
+        {0x03A0,
+         std::vector<uint8_t>(61, 0x00),
+         {
+          0xAD, 0x80, 0x03, 0x85, 0x02, 0xAD, 0x85, 0x03, 0x85, 0x03, 0x20, 0xC0, 0x03,   // its new column, its old row
+          0xAD, 0x81, 0x03, 0x85, 0x02, 0xAD, 0x84, 0x03, 0x85, 0x03, 0x20, 0xC0, 0x03,   // its old column, its new row
+          0xAD, 0x84, 0x03, 0x4C, 0xA1, 0x4A,   // back: LDA $0384
+          0x20, 0x39, 0x45, 0x38, 0xE9, 0xB0, 0xC9, 0x20, 0xB0, 0x12, 0x4A, 0x4A, 0x45, 0x07, 0x29, 0x02, 0xD0, 0x0A,   // what is there: a spider ($B0-$CF)? its near half
+          0xA5, 0x07, 0x20, 0xF7, 0x4C, 0x68, 0x68, 0x4C, 0x26, 0x4A, 0x60}},   // hit: the game's own s4CF7, the shot gone (j4A26)
+        {0x4A9E, {0xAD, 0x84, 0x03, 0xC9, 0x15}, {0x4C, 0xA0, 0x03, 0xC9, 0x15}},
+    };
+  }
   if (game == "laser_zone" && v.system == System::C64) {
     // The bottom gun shot itself (GitHub #16; VICE the same): its diagonal sprite ($3040) has a stray dot at its top right
     // corner, six rows above the gun - byte $3042 is 01 - and the gun's own diagonal shot crosses it: any sprite collision

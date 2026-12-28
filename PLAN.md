@@ -45,6 +45,8 @@ steps for Gridrunner and Matrix, smooth for the others (owner 2026-12-28). TO TR
 AFTER 1.1.4 (committed; NOTES.md MATRIX C16, AFTER THE OWNER PLAYED 1.1.4): a droid riding between rows, squads thrown a
 cell for a moment, the grid's one-picture snap: fixed; in the test folder. TO TRY: levels 7 and 8.
 Then Gridrunner (all three) and Matrix: droids vanishing for a picture, squads thrown (committed; same section). TO TRY: Gridrunner C64.
+Metagalactic Llamas C64 (GitHub #21; committed; NOTES.md Native Metagalactic Llamas): the spiders and weevils glide, shots
+that graze a spider hit it. TO TRY: that. Reply: logs\reply21.md.
 
 ### THE MUSEUM IN VR (2026-12-23, committed; MUSEUM.md section 16 THE MUSEUM IN VR)
 Owner: "implement it as best we can, and let users tell us of any issues" (no headset here). Every room, seat, handheld and

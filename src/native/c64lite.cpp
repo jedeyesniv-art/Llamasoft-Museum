@@ -105,6 +105,7 @@ std::vector<int16_t> g_audio;
 double g_clock = 0;                      // frames run (Clock)
 bool g_quiet = false;                    // run-ahead frames: no sound
 void (*g_observer)(double) = nullptr;
+void (*g_frame_observer)(double) = nullptr;   // (SetFrameObserver)
 bool g_sync_in_irq = false;   // (SetObserver: sync_pc is in an IRQ handler)
 uint16_t g_boot_pc = 0;       // (SetBootPc: reached yet?)
 bool g_boot_reached = false;
@@ -1232,6 +1233,7 @@ void RunFrame() {
     }
   }
   if (g_observer && !g_sync_pc) g_observer(base + 1.0);
+  if (g_frame_observer) g_frame_observer(base + 1.0);
   CollideTo(Lines() - 1);
   FillLines(311);
   if (g_row_latch) LatchTo(311);
@@ -1292,10 +1294,12 @@ uint32_t SyncCount() { return g_sync_count; }
 uint8_t VicPeek(uint16_t va) { return VicRead(va); }
 void SetObserver(void (*observer)(double), uint16_t sync_pc) {
   g_observer = observer;
+  g_frame_observer = nullptr;
   g_sync_pc = sync_pc;
   for (uint16_t& a : g_sync_also) a = 0;
   g_sync_in_irq = false;
 }
+void SetFrameObserver(void (*observer)(double)) { g_frame_observer = observer; }
 void AddSyncPc(uint16_t pc) {
   for (uint16_t& a : g_sync_also)
     if (!a) { a = pc; return; }

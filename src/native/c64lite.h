@@ -68,6 +68,8 @@ double Clock();
 // sync_pc: tell it only when the CPU reaches that address (the game's main loop: no half-done updates seen - a pointer
 // stepped in a loop, X written but not Y yet); 0: after every slice.
 void SetObserver(void (*observer)(double clock), uint16_t sync_pc = 0);
+// After SetObserver (which clears it): told at each frame's end, whatever the sync address.
+void SetFrameObserver(void (*observer)(double clock));
 // After SetObserver: sync_pc is code an IRQ handler runs (a game whose logic is all in its raster IRQs).
 void SetObserverInIrq(bool on);
 // After SetObserver: one more sync address (up to four; SetObserver clears them) - the observer is told at any of them
