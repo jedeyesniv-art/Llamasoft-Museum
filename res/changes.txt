@@ -1,5 +1,11 @@
 # What is new, a version at a time (newest first): shown by the launcher when it offers an update, at most five short lines.
 # tools/release_manifest.py puts a version's lines into its release. The version itself: CMakeLists.txt, project(... VERSION).
+= 1.1.4
+TxK (PS Vita): the song "Trance One" (levels 73-80) no longer turns to noise part way through
+Smooth motion: Ratman's rats, arrows and Hand of God, Headbanger's Heaven, Deflex V at every skill level, Hellgate, Rox III, Laser Zone's guns
+Laser Zone (C64): firing diagonally no longer destroys the gun that fired
+Matrix: smooth enemies and shots on the C16, and no flicker as a new ship appears
+Laser Zone and Matrix (VIC-20): the stick on the title screen no longer moves the picture out of view
 = 1.1.3
 Every game's settings menu now has the same clear look
 Fixed: an update could stop because LlamasoftMuseum.exe was in use

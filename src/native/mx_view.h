@@ -48,5 +48,6 @@ void Render(lr::Frame& out, double clock);       // the picture at `clock` (vic2
 // The picture's scale: Matrix C16's picture `scale` times finer, its scrolling grid solid at 1/scale pixels (1: the
 // grid's steps as the game draws them - headless tests). Other versions ignore it.
 void SetFine(int scale);
+void SetDrawLog(const char* path);   // (tests: each picture's things as drawn)
 
 }  // namespace mxview

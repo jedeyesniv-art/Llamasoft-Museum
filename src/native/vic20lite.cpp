@@ -596,6 +596,10 @@ void SetPassClock(uint16_t pc, int cycles, double scale) {
   g_pass_cycles = cycles;
   g_pass_scale = scale;
 }
+double PassLineFrames() {
+  if (!g_pass_line) return 0;
+  return PassShare() / (g.pass_stretch > 0 ? g.pass_stretch : 1.0) / g_time.frame_cycles;
+}
 void SetPassStretch(double (*fn)()) { g_pass_stretch = fn; }
 
 void SetPassLine(uint16_t line, int cycles, double scale) {

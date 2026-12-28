@@ -34,8 +34,14 @@ floor marks easier to see): owner likes them as they are for now. #7 done (commi
 MENU): every game's menu in our look, here only.
 1.1.3 PUBLISHED (2026-12-28): dist\ (zips, .apk, v1.1.3\), its text logs\notes113.md, the issue replies
 logs\replies113.md; the update from the real 1.1.2 rehearsed (both editions, Android). TO TRY: the menus with a pad, TxK PC's in a headset, Android's.
-TxK VITA'S "TRANCE ONE" (committed, not released; NOTES.md): the fixed core, also in the test folder. TO TRY: levels
-73-80 past 2 min 11 s.
+TxK VITA'S "TRANCE ONE" (committed; NOTES.md; the owner heard it play on).
+1.1.4, NOT PUBLISHED (2026-12-28): that and GitHub #12 - #19 (committed; NOTES.md GITHUB ISSUES 12-16); its text
+logs\notes114.md, the replies logs\replies114.md. TO TRY (the test folder): Ratman's rats, arrows and Hand of God, Deflex V
+at a slow level, Headbanger's Heaven's hammers, Laser Zone C64's diagonal shots, Hellgate's goat and
+spokes, Matrix VIC-20's title. Then a hunt for more of the same in every native 8-bit game (NOTES.md THE SAME BUGS ELSEWHERE;
+tools/motion_sweep.py). #17 is fixed by that. #18 (Matrix C16's enemies
+and shots glide; the ship in steps) and #19 (the respawn's flicker) fixed too (NOTES.md MATRIX C16 SMOOTH). ship_motion:
+steps for Gridrunner and Matrix, smooth for the others (owner 2026-12-28). TO TRY: Matrix C16 above all.
 
 ### THE MUSEUM IN VR (2026-12-23, committed; MUSEUM.md section 16 THE MUSEUM IN VR)
 Owner: "implement it as best we can, and let users tell us of any issues" (no headset here). Every room, seat, handheld and

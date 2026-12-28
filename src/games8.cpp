@@ -871,6 +871,26 @@ std::vector<RamFix> BugFixes(const Version& v) {
              {0x56, 0xB2, '5', '3', '2', '4', '8', ':', 'C', 'O', 0xB2, '7', ':'},
              {0x97, 'V', 0xAA, '1', '2', ',', '1', '6', '8', ':', ' ', ' ', ' '}}};
   }
+  if (game == "laser_zone" && v.system == System::C64) {
+    // The bottom gun shot itself (GitHub #16; VICE the same): its diagonal sprite ($3040) has a stray dot at its top right
+    // corner, six rows above the gun - byte $3042 is 01 - and the gun's own diagonal shot crosses it: any sprite collision
+    // ($D01E bit 0) is the gun's death. The side gun's sprite has none, its shots pass clear. The dot goes. (Matched with
+    // the empty rows under it and the gun's first two.)
+    return {{0x3040,
+             {0x00, 0x00, 0x01, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x08, 0x00, 0x00, 0x06, 0x00, 0x40},
+             {0x00, 0x00, 0x00, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x08, 0x00, 0x00, 0x06, 0x00, 0x40}}};
+  }
+  if (game == "laser_zone" && v.system == System::Vic20) {
+    // The title's stick moves the whole picture ($2F5E-$2F81: DEC / INC $9000 / $9001 - to centre it on a 1983
+    // television), for good: a push up or down on the way into a game cut the score or the guns off (GitHub #15). Our
+    // picture is always centred: JMP $2F82, past the four of them.
+    return {{0x2F5E, {0xA5, 0x39, 0x29, 0x01, 0xF0, 0x03, 0xCE, 0x01, 0x90}, {0x4C, 0x82, 0x2F, 0x01, 0xF0, 0x03, 0xCE, 0x01, 0x90}}};
+  }
+  if (game == "matrix" && v.system == System::Vic20) {
+    // The same on Matrix's title: the stick down / right steps $9001 / $9000 on, round and round ($3963-$3984: mwenge's
+    // TitleScreenCheckJoystickKeyboardInput) - play then ran off the picture's edge. JMP $3985, past the two of them.
+    return {{0x3963, {0xA5, 0x0D, 0x29, 0x02, 0xF0, 0x0B, 0xEE, 0x01, 0x90}, {0x4C, 0x85, 0x39, 0x02, 0xF0, 0x0B, 0xEE, 0x01, 0x90}}};
+  }
   if (game == "abductor") {
     // The ship's reach (owner 2026-12-14: "we can't reach the human on the far left ... impossible to save it"):
     // shots leave from the ship's own column ($80 = $07), and the ship is held to columns 1-19 ($1175 CMP #$00 /
@@ -1049,6 +1069,20 @@ bool PlayerPos(const Version& v, uint16_t* x_addr, uint16_t* y_addr) {
   if (id == "matrix_c16" || id == "matrix_c16_native") {   // ($16 / $17: the C16 conversion's previousShipX/YPosition)
     *x_addr = 0x16;
     *y_addr = 0x17;
+    return true;
+  }
+  return false;
+}
+
+// The ship-motion setting (games8.h).
+bool ShipMotion(const Version& v, const char** key, const char** def) {
+  const std::string g = v.game, id = v.id;
+  if (g == "gridrunner" || (g == "matrix" && id != "matrix_c16_native")) {
+    *key = "ship_motion", *def = "steps";
+    return true;
+  }
+  if (id == "laser_zone_vic20_native" || g == "hellgate" || id == "metagalactic_llamas_vic20_native") {
+    *key = "ship_motion_others", *def = "smooth";
     return true;
   }
   return false;

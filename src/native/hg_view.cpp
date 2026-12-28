@@ -10,10 +10,14 @@
 //   bullets:    16 slots: live while bulletColorArray ($3FA0+i, the cells left) isn't 0; group $3FB0+i (0 up, 1 down,
 //               2 right, 3 left), x $3FC0+i, y $3FD0+i, glyph c $3FF0+i, phase $3FE0+i (1: c+1 - c shifted 4 pixels
 //               down / right - in the cell). Drawn as c at the track.
-//   enemies:    32 slots: type f3E00+i (0 none, 1 exploding; 6, 7, 9, $10 their own routines - left as drawn), x $3E20+i,
+//   enemies:    32 slots: type f3E00+i (0 none, 1 exploding; 7 the droids that spin in one place and $10 the pieces
+//               flying out: left as drawn; 6 the spokes, 9 the goat: below), x $3E20+i,
 //               y $3E40+i; glyph g = enemyArray[type]: whole g, or a half pair (another animation frame, not a shift):
 //               g+1 + g+2 across (left, right) or g+4 + g+3 down (above, below) - found on the screen by the slot's
-//               cell, drawn as the pair with its midpoint at the track.
+//               cell, drawn as the pair with its midpoint at the track. The goat (9) is such a pair too, g = $AD.
+//               A spoke (6) bounces round on the diagonals: a ball in one quarter of its cell with a tail through the
+//               cell, two of $99-$9C a cell - the ball at the cell's near corner, then its far one, half a cell a step:
+//               the ball is what is tracked, the character drawn with its ball there.
 // Tracked in half cells (glide unit 4) at every pass of MainGameLoop ($1E96). The laserheads show in half-cell steps
 // (ship_motion = steps, the original) or gliding; the rest glide. A thing is drawn by the view only while the screen
 // shows it as itself (or blank for a moment: the game erases and redraws); nothing while the main loop isn't running.
@@ -74,7 +78,12 @@ double g_shown_clock = -1;
 bool g_seen_self[kTracks];
 
 // A thing now. form: 0 whole (glyph at the cell), 1 shifted half (glyph+1 at the cell, or a laserhead's pair from it),
-// 2 enemy pair across (g+1 at cell, g+2 right), 3 enemy pair down (g+4 at cell, g+3 below).
+// 2 enemy pair across (g+1 at cell, g+2 right), 3 enemy pair down (g+4 at cell, g+3 below), kSpokeForm + 0..3 a spoke's.
+constexpr uint8_t kSpoke = 0x99, kGoat = 0xAD;
+constexpr int kSpokeForm = 4;
+// $99-$9C: the quarter of the cell the spoke has come to, and the character with its ball there. The game has $9B and $9C
+// the wrong way round: on the way down-right and up-left its ball jumps on three quarters and back one, every step.
+constexpr struct { int x, y; uint8_t ch; } kBall[4] = {{0, 1, 0x99}, {1, 0, 0x9A}, {0, 0, 0x9C}, {1, 1, 0x9B}};
 struct Obj {
   bool live = false;
   uint8_t glyph = 0;
@@ -131,9 +140,11 @@ Obj Bullet(int k) {
   return o;
 }
 
-// enemyArray[type] (its glyph); 0: not one of the plain movers (1 exploding; 6, 7, 9 the goat, $10: their own).
+// enemyArray[type] (its glyph); 0: not one that moves about (1 exploding; 7, $10).
 uint8_t EnemyGlyph(uint8_t type) {
-  if (type < 2 || type >= 12 || type == 6 || type == 7 || type == 9) return 0;
+  if (type == 6) return kSpoke;
+  if (type == 9) return kGoat;
+  if (type < 2 || type >= 12 || type == 7) return 0;
   return g_m->ram()[g_m->enemy_array + type];
 }
 
@@ -146,6 +157,13 @@ Obj Enemy(int k) {
   const int x = m[0x3E20 + k], y = m[0x3E40 + k];
   if (x >= g_m->cols || y >= g_m->rows) return o;
   o.glyph = g;
+  if (g == kSpoke) {
+    const int f = Scr(x, y) - kSpoke;
+    o.live = f >= 0 && f < 4;
+    const auto& b = kBall[o.live ? f : 0];
+    o.x = x, o.y = y, o.form = o.live ? kSpokeForm + f : -1, o.hx = 2 * x + b.x, o.hy = 2 * y + b.y;
+    return o;
+  }
   if (Scr(x, y) == g) {
     o.live = true;
     o.x = x, o.y = y, o.form = 0, o.hx = 2 * x, o.hy = 2 * y;
@@ -305,7 +323,7 @@ void Render(lr::Frame& out, double clock) {
     Draw d{i, o, Col(c0x, c0y), Col(c1x, c1y), !shown || blank};
     d.blank = blank && blank_at == nd;
     if (d.blank) {   // (drawn as it last was: whole, the screen's colour unknown - the last's)
-      d.o.form = 0;
+      d.o.form = d.o.glyph == kSpoke ? kSpokeForm : 0;
     }
     g_swap[c0y * g_m->cols + c0x] = g_swap[c1y * g_m->cols + c1x] = true;
     draws[nd++] = d;
@@ -347,6 +365,9 @@ void Render(lr::Frame& out, double clock) {
       } else if (d.o.form == 3) {
         g_m->glyph(out, px, py - 4, uint8_t(g + 4), d.col);
         g_m->glyph(out, px, py + 4, uint8_t(g + 3), d.col_b);
+      } else if (d.o.form >= kSpokeForm) {
+        const auto& b = kBall[d.o.form - kSpokeForm];
+        g_m->glyph(out, px - 4 * b.x, py - 4 * b.y, b.ch, d.col);
       } else {
         g_m->glyph(out, px, py, g, d.col);
       }

@@ -2639,6 +2639,55 @@ everything comes from")
 - TxK Vita's spinner (#5, #6): an open web runs 0 .. [G+0x2f9c] - 1; claw states 2 (flying in) and 3 (leaving) take it too.
 - The museum's sticks (#4): main.gd stick() - a dead zone from which the push starts at zero; Options > Controls.
 
+## GITHUB ISSUES 12-16 (2026-12-28, the same player's; measured picture by picture with --picdump)
+- Laser Zone C64 (#16): AN ORIGINAL BUG (VICE the same). The bottom gun's diagonal sprite has a stray dot (byte $3042 = 01),
+  its own shot crosses it, and any sprite collision kills the gun. games8::BugFixes clears the byte. A diagonal shot can
+  still destroy your OTHER gun: the game's design.
+- Laser Zone VIC-20 (#15): the title's stick moved $9000 / $9001 (Jeff's centring for a TV). BugFixes jumps past it
+  ($2F5E). With bug_fixes = off it moves as before. The title's later flashes fall a little earlier: the smoke pictures
+  changed in the flashing text alone (off: the same as before).
+- Headbanger's Heaven (#14): the hammers' machine code takes most of a frame, and pictures made part way mixed moved and
+  unmoved ones: the old positions are drawn until it is done. ~9,400 steps measured, all 0 or +1 pixel.
+- Ratman (#13): only he was followed. Rats and arrows have no table, so Scan() finds them on the screen as the game does and
+  keeps a slot for each; the Hand of God is taken at each turn's waiting line. Rat: 8 px a pass -> 0.5-0.75 a frame, none
+  back. (The arrows seen by setting DF: they come only after the first wave.)
+- Deflex V (#12): the skill level is a delay in every pass (line 232), so a step takes ~2 to 8 frames; the glide was told 3
+  and never measured the long ones. The step's time is now the pass clock's own share (vic20lite::PassLineFrames).
+  Levels 1, 5, 10, 20: no still frame while the ball moves. The game's speed is as it was.
+
+## THE SAME BUGS ELSEWHERE (2026-12-28; owner: "anything else we might have missed"; tools/motion_sweep.py)
+All 42 native versions filmed in scripted play, the kinds of bug in GitHub #4 - #16 looked for:
+- Matrix VIC-20's title: the stick down / right moved $9001 / $9000 for good, as Laser Zone's (#15): BugFixes, $3963. No
+  other VIC-20 game's machine code moves the picture while it runs (every RAM image searched for stores to $9000 / $9001).
+- Hellgate, both: the goat (type 9) and the spokes (6) were "left as drawn": glided. The game has the spokes' $9B / $9C the
+  wrong way round (ball on three quarters of a cell, back one): put right in the smooth look alone. The spokes were tested
+  by putting one in the enemy table (later levels have them). The pieces of an explosion still step.
+- Quarter pixels for the Spectrum (zxlite::Refine): Headbanger's Heaven (hammers 0.75 a picture, were 1, 1, 0) and Super
+  Deflex (levels 1, 3, 5, 7, 9 measured); Rox III too.
+- LEFT: Revenge C64's camel hangs 1-2 frames in a jump now and then: the game's own table stands still 3-4 frames when it
+  is busy; hiding it would delay the jump. Matrix's deflected shots (half a cell in under a frame). Ships in steps: the
+  ship_motion setting (since: smooth but for Gridrunner and Matrix). Game speed 0.5: single pixels every few frames in games not drawn finer.
+- The mouse in Tempest 2000 / 4000 / TxK PC goes in ahead of the games' own edge check, 3000's as the stick: read, not run.
+- NOT LOOKED FOR: other deaths by one's own shot (#16's kind) - it needs each game's rules; later levels, two players.
+
+## MATRIX C16 SMOOTH, THE RESPAWN FLICKER, SHIPS IN STEPS (2026-12-28; GitHub #18, #19)
+- Matrix C16 (mx_view.cpp Config::centred; owner: "keep steppy movement on the ship", enemies and shots smoother "while
+  trying to ensure it's accurate"). The first try (2026-12-02) trailed: droids up to a cell behind the one the game hits, the
+  ship from another moment than its shots. Now the ship and the laser are the game's own characters, as before; a droid's
+  step is glided half to its cell, half on toward the next (a body segment: the one in front's cell; a head: its state,
+  $3800, as the C64's $89DF), so it is never far from its cell; a cameloid along the line through the game's own two
+  halves of a step; a shot along its column at its flight's speed. A shot one's array entry closes up: the tracks with it.
+  Measured at a frame's end against the game's screen: shots 0 px off, droids 4 px or less in 99% (median 2), cameloids
+  median 1.2 - 1.5. Between frames the picture is up to a frame older, as everywhere.
+- Cameloids, all three: the glide's first guess (2 frames a cell) was too short for the slow levels (speed 7: 5 - 10 frames), so
+  they slid and waited, as Deflex V's ball (#12): now by the level's speed (cameloid_unit; stills 35% -> 4% on the C64).
+- The respawn's flicker (#19): a picture is drawn up to a frame behind the game; a jump inside that frame showed the thing
+  at its old place on a screen that already had the new one. glide.h: a jump shows at once (PosAt, CellAt) - every game.
+- ship_motion is Gridrunner's and Matrix's alone (steps); Laser Zone VIC-20, Hellgate, Metagalactic Llamas VIC-20 have
+  ship_motion_others (smooth) - a new name, as every settings file already says ship_motion = steps (games8::ShipMotion).
+- Test: --enemylog=<file> also writes <file>.mx, Matrix's things as drawn and where the game has them (with --picdump=..:nul).
+  Cameloids without playing to level 4: poke C16 $43 $42 $44 $40 $41 = 20 6 6 speed speed (C64 / VIC-20 $34 $32 $33 $2F $30).
+
 ## Saves from the older collections (2026-12-26; owner: "we do have some dedicated players")
 - WHAT: the launcher's Back menu, "SAVES FROM AN OLDER COLLECTION" (Windows only): a button for each older collection
   found beside our folder or one above (save_import::Find: a folder with userdata\ and the collection's programs,

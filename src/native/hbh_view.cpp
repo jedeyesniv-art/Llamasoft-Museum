@@ -19,12 +19,19 @@
 
 namespace {
 
+constexpr uint16_t kRet = 25;   // the hammers' routine's RET, from USR "a"
+constexpr int kHammerRow0 = 3, kHammerCells = 18 * 32;   // rows 3-20
+
 struct State {
-  double fall_at = -1;   // the clock when the hammers last moved down (line 510's USR)
+  double fall_at = -1;   // the clock when the hammers had last moved down (the end of line 510's USR)
   double fall_dt = 12;   // frames between their moves (measured, a slow average)
   double lift0 = 0;      // pixels they're drawn above their cells as they move (then down to 0 over fall_dt)
   // the variables as last read (a string's change moves the variables: for a moment one isn't found)
   double px = -1, ox = -1, st = 1, cash = 0;
+  // the hammers as they were before the move going on now (their ink, 0 none), and that move's fall_at: line 510's
+  // routine works up the screen for most of a frame, and a picture made meanwhile had some moved and some not
+  uint8_t before[kHammerCells] = {};
+  double before_at = -1;
 };
 State g_h;
 
@@ -34,6 +41,12 @@ double Lift(double clock) {
   return g_h.lift0 * std::clamp(1.0 - (clock - g_h.fall_at) / std::max(1.0, g_h.fall_dt), 0.0, 1.0);
 }
 
+bool Hammer(int cell) {
+  const int row = cell / 32;
+  return row >= kHammerRow0 && row <= 20 && (zxlite::Attr(row, cell % 32) & 0x40);
+}
+bool Moving() { return zxlite::BasicLine() == 510 && g_h.before_at == g_h.fall_at; }
+
 bool InPlayLoop(int line) { return line >= 500 && line <= 700; }
 bool Playing() {
   const int line = zxlite::BasicLine();
@@ -42,9 +55,10 @@ bool Playing() {
 }
 
 void Object(int, cellview::Obj* o) {
-  // (each sample: the hammers' move - the CPU at the routine (USR "a" + 46, the UDGs' address + 46: line 510's mc))
+  // (each sample: the hammers' move - the CPU at the RET of the routine (it starts at USR "a" + 46 and goes on at USR "a")
   const uint8_t* m = zxlite::RamW();
-  zxlite::SetMarkPc(uint16_t((m[23675] | m[23676] << 8) + 46));
+  const uint16_t udg = uint16_t(m[23675] | m[23676] << 8);
+  zxlite::SetMarkPc(uint16_t(udg + kRet));
   const double fell = zxlite::MarkTime();
   if (fell >= 0 && fell != g_h.fall_at) {
     // (from where they show now, a row up from their new cells: no jump when a move comes early or late)
@@ -54,6 +68,13 @@ void Object(int, cellview::Obj* o) {
       if (d > 2 && d < 40) g_h.fall_dt = g_h.fall_dt * 0.9 + d * 0.1;
     }
     g_h.fall_at = fell;
+  }
+  if (zxlite::BasicLine() != 510) {
+    for (int k = 0; k < kHammerCells; ++k) {
+      const int cell = kHammerRow0 * 32 + k;
+      g_h.before[k] = Hammer(cell) ? uint8_t(zxlite::CellInk(cell) | 0x80) : 0;
+    }
+    g_h.before_at = g_h.fall_at;
   }
   o->live = false;
   if (!Playing()) return;
@@ -92,10 +113,6 @@ void Object(int, cellview::Obj* o) {
 double FirstStep(int) { return 11.0; }   // (a pass: ~11 frames)
 
 // The hammers: their cells blanked, drawn a row up less the pass's share since they moved.
-bool Hammer(int cell) {
-  const int row = cell / 32;
-  return row >= 3 && row <= 20 && (zxlite::Attr(row, cell % 32) & 0x40);
-}
 cellview::SwapFn g_swap = nullptr;
 double g_render_clock = 0;
 bool g_hammers = false;   // drawn this picture
@@ -108,19 +125,23 @@ void Render(lr::Frame& out, cellview::SwapFn swap) {
   g_hammers = Playing() && g_h.fall_at >= 0;
   zxlite::RenderScreen(out, SwapCell);
   if (!g_hammers) return;
-  const int lift = int(std::lround(Lift(g_render_clock)));
-  for (int cell = 3 * 32; cell < 21 * 32; ++cell) {
-    if (!Hammer(cell)) continue;
+  zxlite::Refine(out, 4);   // (0.7 of a pixel a frame: in whole ones they stood still every third)
+  const float lift = float(Lift(g_render_clock));
+  const bool moving = Moving();   // (until the last has moved: all where they were)
+  for (int cell = kHammerRow0 * 32; cell < 21 * 32; ++cell) {
+    const uint8_t was = g_h.before[cell - kHammerRow0 * 32];
+    if (moving ? !was : !Hammer(cell)) continue;
     uint8_t b[8];
     zxlite::CellBytes(cell / 32, cell % 32, b);
-    zxlite::DrawBytes(out, (cell % 32) * 8, (cell / 32) * 8 - lift, b, zxlite::CellInk(cell));
+    zxlite::DrawBytesFine(out, float((cell % 32) * 8), float((cell / 32) * 8) - lift, b, moving ? was & 0x7F : zxlite::CellInk(cell));
   }
 }
 
 const cellview::Screen kScreen{cellview::kZxScreen.cols, cellview::kZxScreen.rows, cellview::kZxScreen.shows,
                                cellview::kZxScreen.color, Render, cellview::kZxScreen.draw,
-                               cellview::kZxScreen.observe};
-const cellview::Def kDef{0, 1, 0, '*', Object, FirstStep, nullptr, 1, nullptr, false, &kScreen};
+                               cellview::kZxScreen.observe, cellview::kZxScreen.refine,
+                               cellview::kZxScreen.draw_fine};
+const cellview::Def kDef{0, 1, 0, '*', Object, FirstStep, nullptr, 1, nullptr, false, &kScreen, true};
 
 }  // namespace
 

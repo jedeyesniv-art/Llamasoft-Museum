@@ -118,7 +118,7 @@ void Object(int i, cellview::Obj* o) {
 
 double FirstStep(int i) { return i == 0 ? 9.0 : 6.0; }   // (Sid: a pass, ~9 frames on level 1; the llama: ~6)
 
-const cellview::Def kDef{0, 2, 0, ' ', Object, FirstStep, nullptr, 2, nullptr, false, &cellview::kZxScreen};
+const cellview::Def kDef{0, 2, 0, ' ', Object, FirstStep, nullptr, 2, nullptr, false, &cellview::kZxScreen, true};
 
 }  // namespace
 

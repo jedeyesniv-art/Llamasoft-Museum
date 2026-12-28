@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <initializer_list>
 #include <iterator>
@@ -31,11 +32,12 @@ struct Addrs {
   uint16_t droids_left, droid_x, droid_y;            // currentDroidsLeft, droidSquadsX/YPosArray
   uint16_t cameloids_left, cameloid_x, cameloid_y, cameloid_color;
   uint16_t bomb_lo, bomb_hi;                         // previousLasersLo/HiPtrArray
+  uint16_t cameloid_speed;                           // currentCameloidAnimationInterval (3-7: a level's)
 };
 constexpr Addrs kMwenge{0x0A, 0x0B, 0x10, 0x11, 0x12, 0x14, 0x15, 0x17, 0x18, 0x1A, 0x1B, 0x1C,
-                        0x28, 0x1900, 0x1980, 0x31, 0x1A80, 0x1B00, 0x1B80, 0x1300, 0x1320};
+                        0x28, 0x1900, 0x1980, 0x31, 0x1A80, 0x1B00, 0x1B80, 0x1300, 0x1320, 0x30};
 constexpr Addrs kC16Addrs{0x16, 0x17, 0x0D, 0x30, 0x32, 0x22, 0x21, 0x19, 0x34, 0x37, 0x35, 0x36,
-                          0x1C, 0x3700, 0x3780, 0x1D, 0x3880, 0x3900, 0x3980, 0x0380, 0x03B0};
+                          0x1C, 0x3700, 0x3780, 0x1D, 0x3880, 0x3900, 0x3980, 0x0380, 0x03B0, 0x41};
 
 // What differs between the machines: the variables, the screen, the grid's edges, the colours, the main loop, a
 // pass's machine time, and the machine's calls.
@@ -48,6 +50,7 @@ struct Config {
   uint8_t grid_color, ship_color, zapper_color, cameloid_color;
   uint16_t main_loop;     // MainGameLoop: the variables are read only there (mid-routine they're half-written)
   int pass_cycles;        // the pass clock's even pass (games8 NativePassClock)
+  double cameloid_unit;   // frames a cameloid's cell takes, a unit of the level's speed (measured)
   int half_passes;        // a sideways step's half: frameControlCounter 0 -> $80 (VIC-20: 1 a pass; C64: 2 a pass)
   const uint8_t* (*ram)();
   uint8_t (*screen_char)(int cell);
@@ -56,20 +59,23 @@ struct Config {
   void (*draw_glyph)(lr::Frame& out, int x, int y, uint8_t ch, uint8_t col);
   void (*set_observer)(void (*observer)(double), uint16_t sync_pc);
   double (*frame_budget)();   // machine cycles a frame
-  // Only the zappers glide; the ship, its shots, droids, cameloids and bombs are left as the game draws them, all
-  // from the one (run-ahead) picture - its steps, its half steps. The C16 game is fast (a shot ~20 px a frame, 3 x the
-  // C64's): a ship drawn from another moment put shots beside it, and trailing droids seemed to dodge (owner).
-  bool steps = false;
+  // The C16 game is fast (a shot ~20 px a frame, 3 x the C64's; a droid a cell every ~2.7): gliding as on the others,
+  // a ship drawn from another moment put shots beside it, and droids drawn up to a cell behind the one the game hits
+  // seemed to dodge (owner 2026-12-02). So here the ship is left as the game draws it (its steps, its half steps, the
+  // one picture's); a shot glides along its column alone; and droids, cameloids and bombs glide CENTRED on their cells
+  // (ObserveCentred): never drawn more than half a cell from where the game has them (GitHub #18, 2026-12-28).
+  bool centred = false;
+  uint16_t droid_state = 0;   // droidSquadState: $80 a head, 1 left, 4 diagonal, 2 up
   // The grid character's address, if the game scrolls the grid by rotating it (the C16: 0 elsewhere).
   uint16_t grid_char = 0;
   int pic_x = 0, pic_y = 0;   // where the screen is in the picture
   uint32_t (*rgb)(int color) = nullptr;
   int Cells() const { return cols * rows; }
 };
-const Config kVic20{&kMwenge, 22, 23, 0x1000, 20, 21, 0x02, 0x05, 0x03, 0x07, 0x2343, 254, 128, vic20lite::Ram, vic20lite::ScreenChar,
+const Config kVic20{&kMwenge, 22, 23, 0x1000, 20, 21, 0x02, 0x05, 0x03, 0x07, 0x2343, 254, 1.45, 128, vic20lite::Ram, vic20lite::ScreenChar,
                     vic20lite::ScreenColor, vic20lite::RenderScreen, vic20lite::DrawGlyph, vic20lite::SetObserver,
                     [] { return double(vic20lite::Time().frame_cycles); }};
-const Config kC64{&kMwenge, 40, 25, 0x0400, 38, 21, 0x06, 0x05, 0x03, 0x07, 0x83C4, 188, 64, c64lite::Ram,
+const Config kC64{&kMwenge, 40, 25, 0x0400, 38, 21, 0x06, 0x05, 0x03, 0x07, 0x83C4, 188, 0.75, 64, c64lite::Ram,
                   [](int cell) { return c64lite::Ram()[0x0400 + cell]; },
                   [](int cell) { return uint8_t(c64lite::Peek(uint16_t(0xD800 + cell)) & 0x0F); },
                   c64lite::RenderScreen, c64lite::DrawGlyph, c64lite::SetObserver,
@@ -80,12 +86,13 @@ const Config kC64{&kMwenge, 40, 25, 0x0400, 38, 21, 0x06, 0x05, 0x03, 0x07, 0x83
 // C16 (a Plus/4's 64K): screen codes $0C00, colours $0800 (the TED's: luminance x 16 + hue); the grid two rows
 // taller (3..23, the bottom zapper on 24); main loop $135D; the ship's step every 192 passes ($2E from $C0, the
 // half step drawn until $60). The pass's machine time: the CPU's frame (less the KERNAL IRQ's ~10%) over the passes.
-const Config kC16{&kC16Addrs, 40, 25, 0x0C00, 38, 23, 0x22, 0x35, 0x33, 0x37, 0x135D, 297, 96, c16lite::Ram,
+const Config kC16{&kC16Addrs, 40, 25, 0x0C00, 38, 23, 0x22, 0x35, 0x33, 0x37, 0x135D, 297, 1.0, 96, c16lite::Ram,
                   [](int cell) { return c16lite::Ram()[0x0C00 + cell]; },
                   [](int cell) { return c16lite::Ram()[0x0800 + cell]; },
                   [](lr::Frame& out, bool (*swap)(int, uint8_t*, uint8_t*)) { c16lite::RenderScreen(out, swap); },
                   c16lite::DrawGlyph, c16lite::SetObserver, [] { return 0.9 * c16lite::FrameCpuCycles(); },
-                  /*steps*/ true, /*grid_char*/ 0x3C00, c16lite::kScreenX, c16lite::kScreenY, c16lite::Rgb};
+                  /*centred*/ true, /*droid_state*/ 0x3800, /*grid_char*/ 0x3C00, c16lite::kScreenX, c16lite::kScreenY,
+                  c16lite::Rgb};
 const Config* g_c = &kVic20;
 int ZapperRow() { return g_c->grid_y1 + 1; }
 bool InGrid(int x, int y) { return x >= 1 && x <= g_c->grid_x1 && y >= 3 && y <= g_c->grid_y1; }
@@ -227,8 +234,136 @@ void ObserveGrid(double clock) {
   std::memcpy(g.cur, now, 8);
 }
 
+// --- the C16's droids, cameloids, bombs and shots (Config::centred) ---------------------------------------------------
+// Frames a cameloid's cell takes, before its steps are measured: by the level's speed (3 to 7 - at a fixed guess the slow
+// levels' steps never counted as steady ones: it slid, then waited - as Deflex V's ball did, GitHub #12).
+double CameloidStep() { return g_c->cameloid_unit * std::clamp<int>(g_c->ram()[g_c->a->cameloid_speed], 2, 12); }
+// A step's glide: half of it to the cell stepped to, half on toward the next one (which the game's own rules tell) - so
+// at every moment within half a cell of its cell. A wrong guess (a droid turned by a shot) is slid out of in the next.
+void StepCentred(glide::Track& t, int x, int y, int nx, int ny, double clock) {
+  const double gap = clock - t.last_step;
+  if (t.last_step >= 0 && gap > 0.05 && gap < t.step * 2.5) t.step = t.step * 0.8 + gap * 0.2;
+  while (t.n > 0 && t.seg[t.n - 1].t0 >= clock) --t.n;   // (the rest of the last step, not begun yet)
+  glide::Seg a, b;
+  if (t.n) glide::PosAt(t, clock, &a.sx, &a.sy);
+  else a.sx = float(t.cx * 8), a.sy = float(t.cy * 8);
+  a.t0 = clock, a.dur = t.step / 2;
+  a.ex = float(x * 8), a.ey = float(y * 8);
+  if (std::fabs(a.ex - a.sx) > 12 || std::fabs(a.ey - a.sy) > 12) a.sx = a.ex, a.sy = a.ey, a.dur = 0;   // (a jump)
+  b.t0 = clock + t.step / 2, b.dur = t.step / 2;
+  b.sx = a.ex, b.sy = a.ey, b.ex = float(x + nx) * 4, b.ey = float(y + ny) * 4;
+  glide::AddSeg(t, a);
+  glide::AddSeg(t, b);
+  t.dx = x - t.cx, t.dy = y - t.cy;
+  t.cx = x, t.cy = y;
+  t.last_step = clock;
+}
+// A cameloid: the game puts it in its new cell's place in two halves - whole in the cell before, then between the two.
+// Drawn along the line through those: from 1 1/4 cells short of its cell to 1/4 (never 1/4 of a cell off the game's).
+void StepCameloid(glide::Track& t, int x, int y, bool left, double clock) {
+  const double gap = clock - t.last_step;
+  if (t.last_step >= 0 && gap > 0.05 && gap < t.step * 2.5) t.step = t.step * 0.8 + gap * 0.2;
+  const float d = left ? -8.f : 8.f;
+  glide::Seg s;
+  s.t0 = clock, s.dur = t.step;
+  s.sx = float(x * 8) - 1.25f * d, s.ex = float(x * 8) - 0.25f * d;
+  s.sy = s.ey = float(y * 8);
+  float px = 0, py = 0;
+  glide::PosAt(t, clock, &px, &py);
+  if (t.n && py == s.sy && std::fabs(px - s.sx) < 6) s.sx = px;   // (on from where it shows)
+  glide::AddSeg(t, s);
+  t.cx = x, t.cy = y;
+  t.last_step = clock;
+}
+// Where a droid goes next: a body segment to the one in front's cell; a head by its state ($1954.., the C64's $89DF).
+void DroidNext(int k, int x, int y, int* nx, int* ny) {
+  const uint8_t* m = g_c->ram();
+  const Addrs& a = *g_c->a;
+  const uint8_t st = m[g_c->droid_state + k];
+  *nx = x, *ny = y;
+  if (!(st & 0x80)) {
+    if (k > 1) *nx = m[a.droid_x + k - 1], *ny = m[a.droid_y + k - 1];
+    if (std::abs(*nx - x) > 1 || std::abs(*ny - y) > 1) *nx = x, *ny = y;
+    return;
+  }
+  const int hx = x + ((st & 1) ? -1 : 1);
+  if (st & 4) {
+    const int hy = y + ((st & 2) ? -1 : 1);
+    if (InGrid(hx, hy)) *nx = hx, *ny = hy;
+  } else if (InGrid(hx, y) && g_c->screen_char(y * g_c->cols + hx) == kGrid) {
+    *nx = hx;
+  } else if (InGrid(x, y + 1)) {
+    *ny = y + 1;
+  }
+}
+// One of the C16's things at the main loop: its cell now, and its track.
+void ObserveCentred(int i, bool live, int x, int y, double clock) {
+  glide::Track& t = g_tracks[i];
+  if (!live) { t.live = false; return; }
+  const Kind k = KindOf(i);
+  if (!t.live) {   // new: in its cell till it steps
+    const double step = k == kKCameloid ? CameloidStep() : kKinds[k].step * 0.7;
+    t = glide::Track{};
+    t.live = true;
+    t.cx = x, t.cy = y;
+    t.step = step;
+    if (k != kKCameloid) return;
+  } else if (x == t.cx && y == t.cy) {
+    return;
+  }
+  if (k == kKCameloid) {
+    StepCameloid(t, x, y, g_c->ram()[g_c->a->cameloid_color + (i - kFirstCameloid + 1)] & 0x40, clock);
+    return;
+  }
+  int nx = x, ny = y;
+  if (k == kKDroid) DroidNext(i - kFirstDroid + 1, x, y, &nx, &ny);
+  else if (InGrid(x, y + 1)) ny = y + 1;   // (a bomb: down)
+  StepCentred(t, x, y, nx, ny, clock);
+}
+// One shot dead, the game moves the rest of its array down one: the tracks with it (as their numbers changed, their
+// things didn't move).
+int g_was_droids = 0, g_was_cameloids = 0;
+void Close(int first, int was, int now, uint16_t ax, uint16_t ay) {
+  const uint8_t* m = g_c->ram();
+  for (; was > now; --was) {
+    int k = 0;
+    while (k < was - 1 && k < now && m[ax + k + 1] == g_tracks[first + k].cx && m[ay + k + 1] == g_tracks[first + k].cy) ++k;
+    for (; k < was - 1; ++k) g_tracks[first + k] = g_tracks[first + k + 1];
+    g_tracks[first + was - 1].live = false;
+  }
+}
+// The ship's shot: its flight so far, drawn along its column at the flight's own speed (never ahead of the game's).
+struct Flight {
+  bool live = false;
+  int x = 0, y0 = 0, y = 0;   // cells across; half cells down: where it began, where it is
+  double t0 = 0, t = 0;
+};
+Flight g_flight;
+void ObserveFlight(bool live, int hx, int hy, double clock) {
+  Flight& f = g_flight;
+  if (!live) { f.live = false; return; }
+  if (!f.live || hx / 2 != f.x || hy > f.y) {
+    f = Flight{true, hx / 2, hy, hy, clock, clock};
+  } else if (hy != f.y) {
+    f.y = hy, f.t = clock;
+  }
+}
+float FlightY(double clock) {
+  const Flight& f = g_flight;
+  if (f.t <= f.t0) return f.y0 * 4.f;
+  return (f.y0 + (f.y - f.y0) * float(std::clamp((clock - f.t0) / (f.t - f.t0), 0.0, 1.0))) * 4.f;
+}
+
 void Observe(double clock) {
   if (g_c->grid_char) ObserveGrid(clock);
+  if (g_c->centred) {
+    const uint8_t* m = g_c->ram();
+    const Addrs& a = *g_c->a;
+    const int nd = std::min<int>(m[a.droids_left], kDroids), nc = std::min<int>(m[a.cameloids_left], kCameloids);
+    Close(kFirstDroid, std::min(g_was_droids, kDroids), nd, a.droid_x, a.droid_y);
+    Close(kFirstCameloid, std::min(g_was_cameloids, kCameloids), nc, a.cameloid_x, a.cameloid_y);
+    g_was_droids = nd, g_was_cameloids = nc;
+  }
   // the zappers lead (half a cell every ~8 frames, always the same way): the laser fires where the bottom one is drawn
   const glide::Lead kLeftLane{0, 0, 6, 2 * g_c->grid_y1 + 1},
       kBottomLane{2, 2 * g_c->grid_x1 + 1, 2 * ZapperRow(), 2 * ZapperRow()};
@@ -236,8 +371,13 @@ void Observe(double clock) {
     int x = 0, y = 0;
     const bool live = PlaceOf(i, &x, &y);
     const Kind k = KindOf(i);
+    if (g_c->centred && (k == kKDroid || k == kKCameloid || k == kKBomb)) {
+      ObserveCentred(i, live, x, y, clock);
+      continue;
+    }
+    if (g_c->centred && k == kKBullet) ObserveFlight(live, x, y, clock);
     const glide::Lead* lead = k == kKLeftZapper ? &kLeftLane : k == kKBottomZapper ? &kBottomLane : nullptr;
-    glide::Observe(g_tracks[i], live, x, y, clock, kKinds[k].step, lead);
+    glide::Observe(g_tracks[i], live, x, y, clock, k == kKCameloid ? CameloidStep() : kKinds[k].step, lead);
   }
 }
 
@@ -399,6 +539,22 @@ void ShipStepAt(const glide::Track& t, double clock, float* x, float* y) {
   if (std::fabs(dx) == 8 && clock - s.t0 < half) *x = s.ex - dx / 2;
 }
 
+// (tests: --enemylog) a line a thing a picture: the clock, its kind and number, where it's drawn, its cell in the game.
+FILE* g_draw_log = nullptr;
+void LogDraw(double clock, int i, float x, float y) {
+  const glide::Track& t = g_tracks[i];
+  const float u = kKinds[KindOf(i)].half ? 4.f : 8.f;
+  float gx = t.cx * u, gy = t.cy * u;
+  if (KindOf(i) == kKCameloid)   // (where the screen has it: whole in a cell, or its two halves across two)
+    for (int cx = t.cx - 1; cx <= t.cx + 1; ++cx) {
+      if (cx < 0 || cx >= g_c->cols) continue;
+      const uint8_t ch = g_c->screen_char(t.cy * g_c->cols + cx);
+      if (ch == kCameloid || ch == kLeftCameloid) { gx = cx * 8.f; break; }
+      if (ch >= 0x5F && ch <= 0x63) { gx = cx * 8.f + 4.f; break; }
+    }
+  std::fprintf(g_draw_log, "%.3f,%d,%d,%.2f,%.2f,%.0f,%.0f\n", clock, int(KindOf(i)), i, x, y, gx, gy);
+}
+
 void Install(const Config* c) {
   g_c = c;
   Reset();
@@ -412,6 +568,8 @@ void Reset() {
   g_grid_shown = GridShown{};
   for (glide::Track& t : g_tracks) t = glide::Track{};
   for (glide::Shown& s : g_shown) s = glide::Shown{};
+  g_flight = Flight{};
+  g_was_droids = g_was_cameloids = 0;
   g_shown_clock = -1;
 }
 
@@ -421,11 +579,17 @@ void Snapshot(std::vector<uint8_t>& out) {
   out.assign(p, p + sizeof g_tracks);
   const uint8_t* q = reinterpret_cast<const uint8_t*>(&g_grid);
   out.insert(out.end(), q, q + sizeof g_grid);
+  const uint8_t* f = reinterpret_cast<const uint8_t*>(&g_flight);
+  out.insert(out.end(), f, f + sizeof g_flight);
+  out.push_back(uint8_t(g_was_droids));
+  out.push_back(uint8_t(g_was_cameloids));
 }
 void Restore(const std::vector<uint8_t>& in) {
-  if (in.size() != sizeof g_tracks + sizeof g_grid) return;
+  if (in.size() != sizeof g_tracks + sizeof g_grid + sizeof g_flight + 2) return;
   std::memcpy(g_tracks, in.data(), sizeof g_tracks);
   std::memcpy(&g_grid, in.data() + sizeof g_tracks, sizeof g_grid);
+  std::memcpy(&g_flight, in.data() + sizeof g_tracks + sizeof g_grid, sizeof g_flight);
+  g_was_droids = in[in.size() - 2], g_was_cameloids = in[in.size() - 1];
 }
 
 void SetShipSteps(bool steps) { g_ship_steps = steps; }
@@ -456,11 +620,12 @@ void Render(lr::Frame& out, double clock) {
   // The ship from a shallower run-ahead only while it's near this (deeper) one: a new grid or life places the ship at
   // once, and for the frames between the two the shallower one still had the old place - the ship jumped back there
   // (GitHub issue 3). Then: this one's.
-  const bool ship_from = g_ship_from_on && glide::Near(g_ship_from, g_tracks[kKShip], 3);  for (int i = 0; i < kObjects; ++i) {
+  const bool ship_from = g_ship_from_on && glide::Near(g_ship_from, g_tracks[kKShip], 3);
+  for (int i = 0; i < kObjects; ++i) {
     const glide::Track& t = g_tracks[i];
     const Kind k = KindOf(i);
     if (!t.live) continue;
-    if (g_c->steps && k != kKLeftZapper && k != kKBottomZapper) continue;   // (as the game draws it)
+    if (g_c->centred && (k == kKShip || k == kKLaserHead)) continue;   // (as the game draws it)
     const int s = kKinds[k].half ? 2 : 1;
     const int cx = t.cx / s, cy = t.cy / s;   // its cell (half tracks: the one it's in, or the first of the two)
     switch (k) {
@@ -511,6 +676,7 @@ void Render(lr::Frame& out, double clock) {
   }
   g_c->render_screen(out, SwapCell);
   out.scale = 1;   // (FineGrid makes it finer)
+  if (g_c->grid_char && g_fine > 1) FineGrid(out, clock);   // (the things over it)
   // bombs, cameloids and droids first, the ship last (on top)
   for (int n = nd - 1; n >= 0; --n) {
     const Draw& d = draws[n];
@@ -526,12 +692,19 @@ void Render(lr::Frame& out, double clock) {
       y += g_shown[d.i].oy;
     }
     if (kKinds[KindOf(d.i)].half) { x *= 0.5f; y *= 0.5f; }   // half-cell units: 4 px each
-    g_c->draw_glyph(out, int(std::lround(x)), int(std::lround(y)), d.ch, d.col);
+    if (g_c->centred && KindOf(d.i) == kKBullet) x = g_flight.x * 8.f, y = FlightY(clock);
+    if (g_draw_log) LogDraw(clock, d.i, x, y);
+    if (out.scale > 1) c16lite::DrawGlyphFine(out, x, y, d.ch, d.col);   // (the C16's, made finer for its grid)
+    else g_c->draw_glyph(out, int(std::lround(x)), int(std::lround(y)), d.ch, d.col);
   }
-  if (g_c->grid_char && g_fine > 1) FineGrid(out, clock);
 }
 
 void SetFine(int scale) { g_fine = std::clamp(scale, 1, 8); }
+
+void SetDrawLog(const char* path) {
+  if (g_draw_log) std::fclose(g_draw_log), g_draw_log = nullptr;
+  if (path) g_draw_log = std::fopen(path, "w");
+}
 
 }  // namespace mxview
 

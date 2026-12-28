@@ -151,9 +151,10 @@ laser_slowdown = removed
 pace = even
 # Game speed (even pace), each native version its own: game_speed_<id> = 0.5 .. 1 (in 10% steps) (1 = the original's; Matrix C64's
 # default 0.9). The whole game evenly slower; deaths and level intros at their own speed.
-# The native versions' smooth look: the ship in steps (cell to cell, as the original) or smooth (gliding); the other
-# things glide either way.
+# The native versions' smooth look, the player's ship: smooth (gliding, as the rest) or steps (cell to cell, as the
+# original). Gridrunner's and Matrix's ships have their own setting, steps unless you change it.
 ship_motion = steps
+ship_motion_others = smooth
 # on = every frame's input (stick, d-pad, fire, the directions given, the ship's cell) to logs\input_<version>.csv
 input_log = off
 # Gridrunner Atari 8-bit: the game cycles its status line's (and title's) text brightness every frame - steady keeps it
@@ -1174,7 +1175,10 @@ void Reset() {
 bool Smooth() { return g_native && Enhanced() && settings::Str("look", "smooth") != "original"; }
 const lr::Frame& Picture(double alpha) {
   if (g_native) {   // (the menu may change it)
-    const bool steps = settings::Str("ship_motion", "steps") != "smooth";
+    const char* motion = nullptr;
+    const char* motion_def = "steps";
+    games8::ShipMotion(*g_ver, &motion, &motion_def);
+    const bool steps = motion && settings::Str(motion, motion_def) != "smooth";
     gr64view::SetShipSteps(steps);
     gr20view::SetShipSteps(steps);
     lz20view::SetShipSteps(steps);
@@ -3692,7 +3696,14 @@ void InstallMenu(bool from_launcher) {
       p.Number("Background dots speed", "dots_speed", 0.1, 1.0, 0.1, "%.1f", 0.3);
     p.Choice("Input lag", "input_lag", {"low", "normal"}, {"Low (controls read just in time)", "Normal"});
     p.Choice("Look", "look", {"smooth", "original"}, {"Smooth motion", "Original"});
-    p.Choice("Ship motion (smooth look)", "ship_motion", {"steps", "smooth"}, {"Steps", "Smooth"});
+    const char* motion = nullptr;
+    const char* motion_def = nullptr;
+    if (games8::ShipMotion(*g_ver, &motion, &motion_def)) {   // (the default first: what a missing setting shows as)
+      if (std::string(motion_def) == "smooth")
+        p.Choice("Ship motion (smooth look)", motion, {"smooth", "steps"}, {"Smooth", "Steps (as the original)"});
+      else
+        p.Choice("Ship motion (smooth look)", motion, {"steps", "smooth"}, {"Steps (as the original)", "Smooth"});
+    }
     int def = 3;
     const char* key = emu::RunAheadKey(&def);   // (a version's own, else the shared one)
     p.Number("Run-ahead (frames)", key, 0.0, 5.0, 1.0, "%.0f", double(def));
@@ -3824,7 +3835,11 @@ int main(int argc, char** argv) {
     else if (a.rfind("--winshot=", 0) == 0) { auto s = frame_file("--winshot="); winshot_at = s.frame; winshot_file = s.path; }
     else if (a.rfind("--shot=", 0) == 0) shots.push_back(frame_file("--shot="));
     else if (a.rfind("--timing=", 0) == 0) timing_file = fs::absolute(val("--timing=")).string();
-    else if (a.rfind("--enemylog=", 0) == 0) vr64view::SetEnemyLog(fs::absolute(val("--enemylog=")).string().c_str());
+    else if (a.rfind("--enemylog=", 0) == 0) {
+      const std::string to = fs::absolute(val("--enemylog=")).string();   // (Voidrunner C64's, Matrix's)
+      vr64view::SetEnemyLog(to.c_str());
+      mxview::SetDrawLog((to + ".mx").c_str());
+    }
     else if (a.rfind("--glide=", 0) == 0) {
       const std::string v = val("--glide=");
       const auto c1 = v.find(':'), c2 = v.find(':', c1 + 1);
@@ -4189,7 +4204,7 @@ int main(int argc, char** argv) {
   }
 
   if (exhibit_port > 0 && win_w <= 0) win_w = 1280, win_h = 960;   // (the picture's size on the museum's screen)
-  if (exhibit_raw) vic20lite::SetFineCap(2);
+  if (exhibit_raw) vic20lite::SetFineCap(2), zxlite::SetFineCap(2);
   if (exhibit_raw) c64lite::SetFineCap(2);   // (the game's own picture to the museum: glides at half pixels, not quarters)
   SDL_Window* win = SDL_CreateWindow(g_ver->name, win_w > 0 ? win_w : 1280, win_h > 0 ? win_h : 960,
                                      SDL_WINDOW_RESIZABLE | (win_w > 0 ? 0 : SDL_WINDOW_HIGH_PIXEL_DENSITY) |

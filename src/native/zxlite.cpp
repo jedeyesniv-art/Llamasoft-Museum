@@ -515,4 +515,39 @@ void DrawGlyph(lr::Frame& out, int x, int y, uint8_t ch, uint8_t col) {
   DrawBytes(out, x, y, b, col);
 }
 
+int g_fine_cap = 0;
+void SetFineCap(int cap) { g_fine_cap = cap; }
+void Refine(lr::Frame& out, int S) {
+  if (g_fine_cap > 0) S = std::min(S, g_fine_cap);
+  if (S <= 1 || out.scale > 1) return;
+  const int w = int(out.width), h = int(out.height), W = w * S;
+  static std::vector<uint32_t> src;
+  src.swap(out.pixels);
+  out.pixels.resize(size_t(W) * h * S);
+  for (int y = 0; y < h; ++y) {
+    uint32_t* row = &out.pixels[size_t(y * S) * W];
+    for (int x = 0; x < w; ++x) std::fill(row + x * S, row + x * S + S, src[size_t(y) * w + x]);
+    for (int k = 1; k < S; ++k) std::copy(row, row + W, row + size_t(k) * W);
+  }
+  out.width = unsigned(W), out.height = unsigned(h * S), out.scale = unsigned(S);
+}
+void DrawBytesFine(lr::Frame& out, float x, float y, const uint8_t bytes[8], uint8_t col) {
+  const uint32_t ink = kPalette[col & 15];
+  const int S = int(std::max(1u, out.scale)), W = int(out.width), H = int(out.height);
+  const int left = kScreenX * S + int(std::lround(x * S)), top = kScreenY * S + int(std::lround(y * S));
+  for (int r = std::max(0, -top); r < 8 * S && top + r < H; ++r) {
+    uint32_t* row = &out.pixels[size_t(top + r) * W];
+    for (int b = 0; b < 8; ++b)
+      if (bytes[r / S] & (0x80 >> b)) {
+        const int x0 = std::max(0, left + b * S), x1 = std::min(W, left + (b + 1) * S);
+        if (x0 < x1) std::fill(row + x0, row + x1, ink);
+      }
+  }
+}
+void DrawGlyphFine(lr::Frame& out, float x, float y, uint8_t ch, uint8_t col) {
+  uint8_t b[8];
+  Glyph(ch, b);
+  DrawBytesFine(out, x, y, b, col);
+}
+
 }  // namespace zxlite

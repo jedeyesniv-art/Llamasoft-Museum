@@ -74,6 +74,7 @@ void SetPassClock(uint16_t pc, int cycles, double scale = 1.0);
 // A pass clock's share stretched pass by pass: fn, asked as each pass starts, gives that pass's factor (nullptr: none).
 void SetPassStretch(double (*fn)());
 void SetPassLine(uint16_t line, int cycles, double scale = 1.0);
+double PassLineFrames();   // the frames such a pass gets now, before its stretch (0: no pass line)
 
 // Testing: every pass of the loop at `pc` (0: off) reported with its CPU cycles (free routines included) and the frame.
 void SetPassLog(uint16_t pc, void (*log)(uint32_t cpu_cycles, uint32_t frame));

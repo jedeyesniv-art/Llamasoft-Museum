@@ -98,7 +98,7 @@ void Object(int i, cellview::Obj* o) {
 double FirstStep(int i) { return i == kRock ? 20.0 : 2.0; }   
 // (the rock: a row every DL x 3 loops, DL falling - ~20 frames at first)
 
-const cellview::Def kDef{0, kTracks, 0, 32, Object, FirstStep, nullptr, 1, nullptr};
+const cellview::Def kDef{0, kTracks, 0, 32, Object, FirstStep, nullptr, 1, nullptr, false, nullptr, true};   // (the rocks are slow)
 
 }  // namespace
 

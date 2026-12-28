@@ -36,7 +36,10 @@ struct Lead {
 inline void PosAt(const Track& t, double clock, float* x, float* y) {
   if (t.n == 0) { *x = float(t.cx * t.unit); *y = float(t.cy * t.unit); return; }
   int k = t.n - 1;
-  while (k > 0 && t.seg[k].t0 > clock) --k;   // the glide the display is in (the oldest if it's earlier still)
+  // the glide the display is in (the oldest if it's earlier still) - but never back over a jump (dur 0: a new life, a
+  // wrap): the screen under it is the frame's end, where the thing has gone already (GitHub #19: the new ship shown for
+  // one picture where the old one died)
+  while (k > 0 && t.seg[k].t0 > clock && t.seg[k].dur > 0) --k;
   const Seg& s = t.seg[k];
   if (clock <= s.t0 || s.dur <= 0) {
     const bool before = clock <= s.t0 && s.dur > 0;   // (at its very start: where it starts - not where it ends)
@@ -54,7 +57,7 @@ inline void CellAt(const Track& t, double clock, float* x, float* y) {
   *x = float(t.cx * t.unit);
   *y = float(t.cy * t.unit);
   for (int k = t.n - 1; k >= 0; --k) {
-    if (t.seg[k].t0 <= clock) {
+    if (t.seg[k].t0 <= clock || t.seg[k].dur <= 0) {   // (a jump: at once, as PosAt)
       *x = t.seg[k].ex;   // (a glide's end is the cell stepped to; not for leading tracks)
       *y = t.seg[k].ey;
       return;

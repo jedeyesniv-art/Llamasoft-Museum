@@ -171,8 +171,7 @@ void Render(lr::Frame& out, double clock) {
   }
   std::fill(std::begin(g_shown_last), std::end(g_shown_last), false);
   for (int k = 0; k < nd; ++k) g_shown_last[draws[k].track] = draws[k].shown;
-  Scr().render(out, SwapCell);
-  out.scale = 1;
+  Scr().render(out, SwapCell);   // (at its own size, or made finer already: the hammers of Headbanger's Heaven)
   if (fine) Scr().refine(out, 4);
   // the others first, the player's on top
   for (int pass = 0; pass < 2; ++pass)

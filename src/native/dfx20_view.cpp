@@ -56,23 +56,31 @@ void Object(int, cellview::Obj* o) {
   o->Add(0, 0, 81);
 }
 
-double FirstStep(int) { return 3.0; }
+// Frames a step takes: the pass's own share (the pass clock paces them, a step a pass), more across than up / down. The
+// skill level is a delay in every pass (line 232, targets still: 5 turns of a FOR a level), from ~2 frames a step to 8 -
+// told only "about 3" and measuring, the glides ran 3 frames and stood the rest (GitHub #12).
+constexpr double kAcross = 1.66;
+double WayFactor() {
+  double d = 0;
+  return Var('D', 0, &d) && std::fabs(d) == 1.0 ? kAcross : 1.0;
+}
+double KnownStep(int) { return vic20lite::PassLineFrames() * WayFactor(); }   // (0, the clock off: measured)
+double FirstStep(int) {
+  double df = 0, m = 0;
+  return Var('D', 'F', &df) && Var('M', 0, &m) && m == 0 ? 2.5 + 0.3 * df : 3.0;
+}
 
 }  // namespace
 
 // The ball's pace across (owner 2026-12-14: "horizontal moves much quicker than vertical ... slowing down horizontal
 // would be best"): a step is a cell either way, but a VIC-20 cell shows ~1.66 times wider than tall (8 x 8 pixels,
 // the NTSC pixel wide) - so a step across gets that much more time (the pass clock's share, vic20lite::SetPassStretch).
-double dfx20view_PassStretch() {
-  if (!Playing()) return 1.0;
-  double d = 0;
-  if (!Var('D', 0, &d)) return 1.0;
-  return std::fabs(d) == 1.0 ? 1.66 : 1.0;
-}
+double dfx20view_PassStretch() { return Playing() ? WayFactor() : 1.0; }
 
 namespace {
 
-const cellview::Def kDef{0, kTracks, 0, 32, Object, FirstStep, nullptr, 1, nullptr};
+// (at quarter pixels: under a pixel a frame at the slow levels)
+const cellview::Def kDef{0, kTracks, 0, 32, Object, FirstStep, KnownStep, 1, nullptr, false, nullptr, true};
 
 }  // namespace
 

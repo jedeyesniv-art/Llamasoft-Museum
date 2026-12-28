@@ -76,5 +76,11 @@ void RenderScreen(lr::Frame& out, CellFn swap);
 // ... and 8 bytes / a character anywhere (x, y in pixels from the screen's top left), set pixels only.
 void DrawBytes(lr::Frame& out, int x, int y, const uint8_t bytes[8], uint8_t col);
 void DrawGlyph(lr::Frame& out, int x, int y, uint8_t ch, uint8_t col);
+// Slow things at parts of a pixel (as vic20lite's): the picture made S times finer (out.scale = S; one finer already is
+// left), then drawn on it.
+void SetFineCap(int cap);        // (0: none)
+void Refine(lr::Frame& out, int S);
+void DrawBytesFine(lr::Frame& out, float x, float y, const uint8_t bytes[8], uint8_t col);
+void DrawGlyphFine(lr::Frame& out, float x, float y, uint8_t ch, uint8_t col);
 
 }  // namespace zxlite

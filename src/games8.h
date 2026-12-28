@@ -135,6 +135,10 @@ struct SlowRule {
   int n;
 };
 bool NativeSlowable(const Version& v, SlowRule* rule);
+// The setting for how the smooth look moves the player's ship, for the versions that have the choice (false: none), and
+// its default: Gridrunner's and Matrix's "ship_motion" in steps, as the originals feel; the others' own setting, smooth
+// (owner 2026-12-28). Matrix C16's ship is always drawn as the game draws it.
+bool ShipMotion(const Version& v, const char** key, const char** def);
 // A version with its own run-ahead setting (*key, default *frames) instead of the shared run_ahead - false: shared.
 // Such a version draws its ship as the game does (no ship run-ahead: ship_ahead isn't offered).
 bool OwnRunAhead(const Version& v, const char** key, int* frames);
