@@ -1,5 +1,10 @@
 # What is new, a version at a time (newest first): shown by the launcher when it offers an update, at most five short lines.
 # tools/release_manifest.py puts a version's lines into its release. The version itself: CMakeLists.txt, project(... VERSION).
+= 1.1.5
+Matrix and Gridrunner: droids hold their formation much better when you shoot one, and rarely blink out
+Metagalactic Llamas: shots no longer slip past or through the spiders, and the spiders move smoothly
+Revenge of the Mutant Camels (C64): the camel walks and jumps smoothly
+TxK (PS Vita): Game Files now takes the American version, other dumps, and a .pkg with its licence
 = 1.1.4
 TxK (PS Vita): the song "Trance One" (levels 73-80) no longer turns to noise part way through
 Smooth motion: Ratman's rats, arrows and Hand of God, Headbanger's Heaven, Deflex V at every skill level, Hellgate, Rox III, Laser Zone's guns

@@ -10,12 +10,16 @@
 //   the shot: three cells, slots 1-3 (x $037F+k, y $0383+k; $0380 = $FF: none) - each a diagonal $15 / $16, the
 //       trail moving up a slot each step (every 16 passes).
 //   spiders: 22 slots k (column $1B7F+k, $FF none; row $1B9F+k; state $1BBF+k; frame $1BDF+k): 0 lowering on its web
-//       ($1C / $1D, a row every two of its updates), 1 its web hit ($1C, held), 2 dropping ($1E, a row an update), 3
+//       ($1C / $1D, half a row an update: $1D at a row, then $1C at the next; its row is counted on right after $1D is
+//       drawn, so $1D stands a row above it), 1 its web hit ($1C, held), 2 dropping ($1E, a row an update), 3
 //       walking the floor (row 19, $28 / $29) toward the llama; $F0- exploding (left as drawn).
 #include <algorithm>
 #include <cstdint>
+#include <cstdio>
+#include <cstring>
 
 #include "cell_view.h"
+#include "glide.h"
 #include "vic20lite.h"
 
 namespace {
@@ -81,10 +85,40 @@ void Object(int i, cellview::Obj* o) {
   if (x >= kCols || y >= 23 || st >= 4) return;
   o->live = true;
   o->kind = 4;
-  o->x = o->hx = x;
-  o->y = o->hy = y;
-  const uint8_t ch = Scr(x, y);
-  if (ch == 0x1C || ch == 0x1D || ch == 0x1E || ch == 0x28 || ch == 0x29) o->Add(0, 0, ch);
+  o->unit = 4;
+  o->x = x;
+  o->y = y;
+  uint8_t ch = Scr(x, y);
+  const bool low = st < 2 && ch != 0x1C && ch != 0x1D && y > 0 && Scr(x, y - 1) == 0x1D;   // (the lower of its two frames)
+  if (low) o->y = y - 1, ch = 0x1D;
+  o->hx = 2 * x;
+  o->hy = 2 * o->y + (ch == 0x1D ? 1 : 0);
+  if (ch != 0x1C && ch != 0x1D && ch != 0x1E && ch != 0x28 && ch != 0x29) return;
+  o->Add(0, 0, ch);
+  if (ch != 0x1C && ch != 0x1D) return;
+  // $1D's body is 3 lines below $1C's, half a row 4: drawn one lower. The thread's last cell goes with it, so the thread
+  // ends at the spider (a second one a line lower closes the line that leaves open).
+  if (ch == 0x1D) o->g[0].down = 1;
+  const uint8_t web = Scr(x, o->y - 1);
+  if (web < 0x17 || web > 0x1A) return;
+  o->Add(0, -1, web);
+  if (ch == 0x1D) o->Add(0, -1, web), o->g[o->n - 1].down = 1;
+}
+
+// (tests: --enemylog) the shot's and the spiders' cells, a line each time one changes
+void LogCells() {
+  if (!glide::g_log) return;
+  static uint8_t was[4 + 4 + 23 * 4];
+  uint8_t now[sizeof was];
+  const uint8_t* m = M();
+  std::memcpy(now, m + 0x0380, 3), now[3] = m[0x17];
+  std::memcpy(now + 4, m + 0x0384, 3), now[7] = 0;
+  for (int t = 0; t < 4; ++t) std::memcpy(now + 8 + 23 * t, m + 0x1B7F + 0x20 * t, 23), now[8 + 23 * t] = 0;
+  if (!std::memcmp(was, now, sizeof was)) return;
+  std::memcpy(was, now, sizeof was);
+  std::fprintf(glide::g_log, "C,%.3f", vic20lite::Clock());
+  for (uint8_t b : now) std::fprintf(glide::g_log, ",%d", b);
+  std::fprintf(glide::g_log, "\n");
 }
 
 double FirstStep(int i) {
@@ -96,10 +130,16 @@ double FirstStep(int i) {
 }
 double KnownStep(int i) {
   if (i >= kShot && i < kSpider) return 16 * cellview::PassFrames();
+  if (i >= kSpider) {   // (its updates: every $27 passes)
+    const uint8_t st = M()[0x1BBF + i - kSpider + 1];
+    const double update = std::max<int>(1, M()[0x27]) * cellview::PassFrames();
+    return st == 0 || st == 2 ? update : st == 3 ? 4 * update : 0;   // half a row; a row; walking, a cell
+  }
   return 0;
 }
 
-const cellview::Def kDef{0x11CA, kTracks, 2, 0x00, Object, FirstStep, KnownStep, 1, nullptr};
+const cellview::Def kDef{0x11CA, kTracks, 2, 0x00, Object, FirstStep, KnownStep, 2, nullptr, false, nullptr, true, 1,
+                         nullptr, 0, LogCells};
 
 }  // namespace
 

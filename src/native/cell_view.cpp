@@ -193,6 +193,7 @@ void Render(lr::Frame& out, double clock) {
         glide::PosAt(t, at, &x, &y);
         if (!(player && g_from_on)) x += g_shown[i].ox, y += g_shown[i].oy;
       }
+      glide::LogDraw(clock, d.o.kind, i, x, y, float(d.o.hx * d.o.unit), float(d.o.hy * d.o.unit));   // (tests)
       // the glyphs where the game has them, moved by the glide's lag behind the thing's place now
       const float ox = x - float(d.o.hx * d.o.unit), oy = y - float(d.o.hy * d.o.unit);
       const int px = int(std::lround(ox)), py = int(std::lround(oy));
@@ -219,8 +220,8 @@ void Render(lr::Frame& out, double clock) {
         const uint8_t col = d.o.g[g].ink >= 0 ? uint8_t(d.o.g[g].ink & 15)
                             : d.o.col >= 0    ? uint8_t(d.o.col & 15)
                                               : uint8_t(Scr().color(cy * cols + cx) & 15);
-        if (fine) Scr().draw_fine(out, float(cx * 8) + ox, float(cy * 8) + oy, d.o.g[g].ch, col);
-        else Scr().draw(out, cx * 8 + px, cy * 8 + py, d.o.g[g].ch, col);
+        if (fine) Scr().draw_fine(out, float(cx * 8) + ox, float(cy * 8) + oy + d.o.g[g].down, d.o.g[g].ch, col);
+        else Scr().draw(out, cx * 8 + px, cy * 8 + py + int(d.o.g[g].down), d.o.g[g].ch, col);
       }
     }
 }

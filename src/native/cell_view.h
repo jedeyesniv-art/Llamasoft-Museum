@@ -20,6 +20,7 @@ struct Glyph {
   int16_t under = -1;      // the character its cell shows while it's drawn elsewhere (-1: the Def's blank)
   int16_t under_col = -1;  // ... and its colour (-1: the cell's)
   int16_t ink = -1;        // drawn in this colour (-1: the Obj's col)
+  float down = 0;          // drawn this many pixels lower than its cell (a frame that sits off its own step)
   bool hide_only = false;  // hidden where the screen shows it, never drawn (the thing's old cells, not yet erased)
 };
 struct Obj {
@@ -46,7 +47,7 @@ struct Obj {
     if (n < kMaxGlyphs) g[n++] = Glyph{int8_t(dx), int8_t(dy), ch, int16_t(under), int16_t(under_col), int16_t(ink)};
   }
   void Hide(int dx, int dy, uint8_t ch, int under = -1, int under_col = -1) {
-    if (n < kMaxGlyphs) g[n++] = Glyph{int8_t(dx), int8_t(dy), ch, int16_t(under), int16_t(under_col), -1, true};
+    if (n < kMaxGlyphs) g[n++] = Glyph{int8_t(dx), int8_t(dy), ch, int16_t(under), int16_t(under_col), -1, 0, true};
   }
 };
 

@@ -323,6 +323,22 @@ mwenge's commented source: reference\hellgate\src\hellgate.asm (its labels below
   two or three IRQs - 20 to 75 ms long, unevenly. VICE's: the same gaps (150-165 ms) and lengths (20-80); run-ahead on or
   off gives the same samples. Could be evened (the SID given each write at once, as the VIC-20 hears it): the owner's call.
 
+## Metagalactic Llamas VIC-20: shots through the spiders (2026-12-28)
+- The owner: "several shots went right through the spiders". Six scripted games of 20000 frames (mll20_view's LogCells with
+  --enemylog: every shot and spider cell): 598 spiders shot, ~490 slipped past, most drawn 0-4 pixels from the shot, some on it.
+  Two faults of the original's: a shot looks at the cells it lands on alone (diagonal steps: a spider come down past it, or
+  onto the trail's end, lives); and a spider on its web is a row above the row its hit looks for, half the time - the shot
+  gone, the spider alive (138 -> 6). Both in games8::BugFixes, the enhanced version only: 1125 shot, nothing nearer than 6
+  pixels slips past (as drawn since the spiders glide: 4). The game is easier for it. Three games of 60000 frames ran clean.
+- "Substantially easier than the C64: one spider at a time" (the owner): the original's. Level 1, no firing, VICE / ours: on
+  screen 1.02 / 1.05, two or more 29% / 30% of the time; the C64's 3.18 / 3.07, 81% / 79%. A spider comes every $26 updates
+  (32 on level 1, one fewer a level and for every four shot) and takes ~28 to come down its web.
+- THE WEBBED SPIDERS STEPPED (the owner; the others glided): half a row an update, $1D at a row then $1C at the next, but the
+  row is counted on right after $1D is drawn - the view looked for it a row too low and left it as drawn, half the time.
+  mll20_view: both frames known, half cells, each step as long as its update ($27 passes; falling and walking too); $1D
+  drawn a line lower (its body sits 3 lines down, not 4); the thread's end goes with the spider; Def.fine. Half a pixel a
+  frame all the way down.
+
 ## TxK in Game Files, Space Giraffe + the overlay (a reddit report, 2026-12-28)
 - TXK: the sorter knew one dump of the European TxK, file by file; the American one, another dump or a .pkg + licence -
   all of which txk.exe plays, and which the launcher's own help asked for - was passed over in silence. Now (gamefiles.cpp

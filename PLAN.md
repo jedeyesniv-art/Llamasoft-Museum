@@ -42,7 +42,10 @@ spokes, Matrix VIC-20's title. Then a hunt for more of the same in every native 
 tools/motion_sweep.py). #17 is fixed by that. #18 (Matrix C16's enemies
 and shots glide; the ship in steps) and #19 (the respawn's flicker) fixed too (NOTES.md MATRIX C16 SMOOTH). ship_motion:
 steps for Gridrunner and Matrix, smooth for the others (owner 2026-12-28). TO TRY: Matrix C16 above all.
-AFTER 1.1.4 (committed; NOTES.md MATRIX C16, AFTER THE OWNER PLAYED 1.1.4): a droid riding between rows, squads thrown a
+1.1.5 IS TO BE BUILT AGAIN (dist\ has it without the VIC-20 spiders), NOT PUBLISHED: its text logs\notes115.md.
+Metagalactic Llamas VIC-20 (committed; NOTES.md): shots no longer go through the spiders, the
+webbed ones glide. TO TRY: that.
+IN IT (committed; NOTES.md MATRIX C16, AFTER THE OWNER PLAYED 1.1.4): a droid riding between rows, squads thrown a
 cell for a moment, the grid's one-picture snap: fixed; in the test folder. TO TRY: levels 7 and 8.
 Then Gridrunner (all three) and Matrix: droids vanishing for a picture, squads thrown (committed; same section). TO TRY: Gridrunner C64.
 Metagalactic Llamas C64 (GitHub #21; committed; NOTES.md Native Metagalactic Llamas): the spiders and weevils glide, shots
