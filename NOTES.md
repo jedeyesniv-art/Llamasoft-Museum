@@ -2688,6 +2688,21 @@ All 42 native versions filmed in scripted play, the kinds of bug in GitHub #4 - 
 - Test: --enemylog=<file> also writes <file>.mx, Matrix's things as drawn and where the game has them (with --picdump=..:nul).
   Cameloids without playing to level 4: poke C16 $43 $42 $44 $40 $41 = 20 6 6 speed speed (C64 / VIC-20 $34 $32 $33 $2F $30).
 
+## MATRIX C16, AFTER THE OWNER PLAYED 1.1.4 (2026-12-28; owner: level 8 "blipped for a frame and everything went strange and
+then popped back", a trailing droid "between the two rows ... rapidly switching between two sprites")
+Reproduced by scripted games on the real levels' settings (level N's column of the nine tables at $308D, 20 bytes each, poked over
+level 1's before the start), the drawn places logged (--enemylog, .mx: kind 9 = a droid's expected and real cell, 10 = the grid).
+- The low droid: a squad right behind another was expected to drop a row at every step, its way taken - but the game steps the
+  droids from the last number to the first, so the one ahead has gone by then (FreeFor); the same behind a cameloid going its way.
+  Expected right in 98.5 - 99.7% of steps; droids riding off their row: 513 cases in 12 games -> 10.
+- The squad thrown a cell and sliding back: a droid shot, the game renumbers those behind, and Reconcile eased by number: now
+  from the nearest shown (all three Matrix versions; Close too, which also finds the gone one when the rest stepped in the same pass).
+- The whole grid back a pixel for one picture, about 1 in 1000 on the diagonal levels (since the grid was smoothed, 2026-12-03):
+  a frame ended inside the game's turn of the pattern: the pattern before it is drawn. And the grid in bursts for some seconds
+  after a start or a death: its speed's average now takes a new speed after two alike.
+- A game standing still (a ship lost) held droids half a cell off: they settle back.
+- NOT DONE: Gridrunner's views (gr64, gr20, gra8) and Voidrunner's ease by number too: not looked at whether it shows.
+
 ## Saves from the older collections (2026-12-26; owner: "we do have some dedicated players")
 - WHAT: the launcher's Back menu, "SAVES FROM AN OLDER COLLECTION" (Windows only): a button for each older collection
   found beside our folder or one above (save_import::Find: a folder with userdata\ and the collection's programs,

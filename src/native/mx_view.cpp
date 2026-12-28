@@ -118,6 +118,7 @@ constexpr int kDroids = 64, kCameloids = 32, kBombs = 32;
 constexpr int kFirstDroid = 5, kFirstCameloid = kFirstDroid + kDroids, kFirstBomb = kFirstCameloid + kCameloids;
 constexpr int kObjects = kFirstBomb + kBombs;
 glide::Track g_tracks[kObjects];
+FILE* g_draw_log = nullptr;   // (tests: SetDrawLog)
 glide::Shown g_shown[kObjects];
 bool g_ship_steps = true;
 glide::Track g_ship_from;
@@ -192,7 +193,9 @@ struct GridScroll {
   int kind = 0;           // the last step: 0 not a rotation (no smoothing), 1 down, 2 down + left
   double t_step = -1;     // the clock when the last step was seen
   double period = 5.5;    // frames a step takes (averaged)
+  double gap = 0;         // ... the last one
   double count = 0;       // rotation steps seen (the pattern's place, in pixels)
+  double seen = -1;       // the clock when the main loop last ran (the pattern looked at)
 };
 GridScroll g_grid;
 // Where the grid is drawn (in steps, as GridScroll::count), picture by picture - not part of the snapshot: it only
@@ -215,6 +218,7 @@ void Left(uint8_t* b) {
 void ObserveGrid(double clock) {
   const uint8_t* now = g_c->ram() + g_c->grid_char;
   GridScroll& g = g_grid;
+  g.seen = clock;
   if (!g.have) {
     std::memcpy(g.cur, now, 8);
     g.have = true;
@@ -228,7 +232,10 @@ void ObserveGrid(double clock) {
   g.kind = std::memcmp(now, down, 8) == 0 ? 1 : std::memcmp(now, diag, 8) == 0 ? 2 : 0;
   const double gap = clock - g.t_step;
   if (g.kind && g.t_step >= 0 && gap > 0.2 && gap < 30)
-    g.period = gap < g.period * 0.5 ? gap : g.period + (gap - g.period) * 0.1;
+    g.period = gap < g.period * 0.5 || (gap > g.period * 1.3 && std::fabs(gap - g.gap) < 1.2)   // (a new speed: two alike)
+                   ? gap
+                   : g.period + (gap - g.period) * 0.1;
+  g.gap = gap;
   if (g.kind) g.count += 1;
   g.t_step = clock;
   std::memcpy(g.cur, now, 8);
@@ -254,7 +261,11 @@ void StepCentred(glide::Track& t, int x, int y, int nx, int ny, double clock) {
   b.sx = a.ex, b.sy = a.ey, b.ex = float(x + nx) * 4, b.ey = float(y + ny) * 4;
   glide::AddSeg(t, a);
   glide::AddSeg(t, b);
-  t.dx = x - t.cx, t.dy = y - t.cy;
+  if (b.ex != b.sx || b.ey != b.sy) {   // (no next step - the game stands still, a ship lost: back to its cell)
+    const glide::Seg back{clock + t.step * 1.6, t.step / 2, b.ex, b.ey, b.sx, b.sy};
+    glide::AddSeg(t, back);
+  }
+  t.dx = nx, t.dy = ny;   // (the cell expected next: the tests' log)
   t.cx = x, t.cy = y;
   t.last_step = clock;
 }
@@ -275,6 +286,27 @@ void StepCameloid(glide::Track& t, int x, int y, bool left, double clock) {
   t.cx = x, t.cy = y;
   t.last_step = clock;
 }
+// Will the cell be free when droid k steps? The game steps them from the last number to the first: a droid with a higher
+// number has gone by then (its cell cleared if it is its squad's tail), one with a lower number is still there.
+bool FreeFor(int k, int x, int y) {
+  const uint8_t* m = g_c->ram();
+  const Addrs& a = *g_c->a;
+  const uint8_t ch = g_c->screen_char(y * g_c->cols + x);
+  if (ch == kGrid) return true;
+  if (ch == kBulletUp || ch == kBulletDown) return true;   // (a shot: gone by then)
+  if (ch >= kCameloid && ch <= 0x63) {   // (a cameloid: going the same way, it keeps ahead)
+    const bool cameloid_left = ch >= kLeftCameloid, left = m[g_c->droid_state + k] & 1;
+    return cameloid_left == left;
+  }
+  if (ch != 0x13 && ch != 0x14 && ch != 0x15) return false;   // (a pod ...)
+  bool free = false;
+  for (int n = std::min<int>(m[a.droids_left], kDroids); n >= 1; --n)
+    if (m[a.droid_x + n] == x && m[a.droid_y + n] == y) {
+      if (n < k || !(m[g_c->droid_state + n] & 0x40)) return false;
+      free = true;
+    }
+  return free;
+}
 // Where a droid goes next: a body segment to the one in front's cell; a head by its state ($1954.., the C64's $89DF).
 void DroidNext(int k, int x, int y, int* nx, int* ny) {
   const uint8_t* m = g_c->ram();
@@ -287,12 +319,14 @@ void DroidNext(int k, int x, int y, int* nx, int* ny) {
     return;
   }
   const int hx = x + ((st & 1) ? -1 : 1);
-  if (st & 4) {
-    const int hy = y + ((st & 2) ? -1 : 1);
-    if (InGrid(hx, hy)) *nx = hx, *ny = hy;
-  } else if (InGrid(hx, y) && g_c->screen_char(y * g_c->cols + hx) == kGrid) {
+  if (st & 4) {   // (diagonal, from wall to wall: turned back at the sides and at the top and bottom)
+    int dx = hx - x, dy = (st & 2) ? -1 : 1;
+    if (x + dx < 1 || x + dx > g_c->grid_x1) dx = -dx;
+    if (y + dy < 3 || y + dy > g_c->grid_y1) dy = -dy;
+    *nx = x + dx, *ny = y + dy;
+  } else if (InGrid(hx, y) && FreeFor(k, hx, y)) {
     *nx = hx;
-  } else if (InGrid(x, y + 1)) {
+  } else if (y + 1 < g_c->grid_y1) {   // (at the bottom it only turns)
     *ny = y + 1;
   }
 }
@@ -315,20 +349,31 @@ void ObserveCentred(int i, bool live, int x, int y, double clock) {
     StepCameloid(t, x, y, g_c->ram()[g_c->a->cameloid_color + (i - kFirstCameloid + 1)] & 0x40, clock);
     return;
   }
+  if (g_draw_log && k == kKDroid && t.n)   // (tests: where it was expected, where it went)
+    std::fprintf(g_draw_log, "%.3f,9,%d,%d,%d,%d,%d\n", clock, i, t.dx, t.dy, x, y);
   int nx = x, ny = y;
   if (k == kKDroid) DroidNext(i - kFirstDroid + 1, x, y, &nx, &ny);
   else if (InGrid(x, y + 1)) ny = y + 1;   // (a bomb: down)
   StepCentred(t, x, y, nx, ny, clock);
 }
-// One shot dead, the game moves the rest of its array down one: the tracks with it (as their numbers changed, their
-// things didn't move).
+// One shot dead, the game moves the rest of its array down one: the tracks with it (their numbers changed, the things
+// didn't move). Which one: where the rest fit their cells best (they may have stepped in the same pass).
 int g_was_droids = 0, g_was_cameloids = 0;
 void Close(int first, int was, int now, uint16_t ax, uint16_t ay) {
   const uint8_t* m = g_c->ram();
   for (; was > now; --was) {
-    int k = 0;
-    while (k < was - 1 && k < now && m[ax + k + 1] == g_tracks[first + k].cx && m[ay + k + 1] == g_tracks[first + k].cy) ++k;
-    for (; k < was - 1; ++k) g_tracks[first + k] = g_tracks[first + k + 1];
+    auto cost = [&](int track, int k) {   // the track of `track` taken for the thing now k-th
+      const glide::Track& t = g_tracks[first + track];
+      return std::min(9, std::abs(m[ax + k + 1] - t.cx) + std::abs(m[ay + k + 1] - t.cy));
+    };
+    int sum = 0, gone = 0;
+    for (int k = 0; k < was - 1 && k < now; ++k) sum += cost(k + 1, k);
+    int best = sum;
+    for (int k = 0; k < was - 1 && k < now; ++k) {   // (the gone one after k: k keeps its own)
+      sum += cost(k, k) - cost(k + 1, k);
+      if (sum < best) best = sum, gone = k + 1;
+    }
+    for (int k = gone; k < was - 1; ++k) g_tracks[first + k] = g_tracks[first + k + 1];
     g_tracks[first + was - 1].live = false;
   }
 }
@@ -356,7 +401,7 @@ float FlightY(double clock) {
 
 void Observe(double clock) {
   if (g_c->grid_char) ObserveGrid(clock);
-  if (g_c->centred) {
+  {
     const uint8_t* m = g_c->ram();
     const Addrs& a = *g_c->a;
     const int nd = std::min<int>(m[a.droids_left], kDroids), nc = std::min<int>(m[a.cameloids_left], kCameloids);
@@ -404,7 +449,12 @@ bool GridShift(double clock, double* d) {
   const GridScroll& g = g_grid;
   GridShown& s = g_grid_shown;
   const uint8_t* shown = g_c->ram() + g_c->grid_char;   // (as the picture was drawn)
-  if (!g.have || !g.kind || g.t_step < 0 || g.period <= 0 || std::memcmp(shown, g.cur, 8) != 0) {
+  // (a frame that ended inside the game's own turn of the pattern, not seen by the main loop yet: the pattern before it is
+  // drawn, as if not yet turned. Left as the game had it, the whole grid sprang back a pixel for that picture - about one
+  // in a thousand: owner 2026-12-28, "blipped for a frame ... and popped back". Outside play - the "Enter zone" screen turns
+  // it by itself - it is left alone.)
+  const bool turning = std::memcmp(shown, g.cur, 8) != 0;
+  if (!g.have || !g.kind || g.t_step < 0 || g.period <= 0 || (turning && std::fabs(clock - g.seen) > 1.5)) {
     s.clock = -1;
     return false;
   }
@@ -414,7 +464,9 @@ bool GridShift(double clock, double* d) {
   if (s.clock < 0 || dt < 0 || dt > 10 || std::fabs(place - s.pos) > 2) {
     s.pos = place;   // (a start, a loaded state, a jump)
   } else {
-    s.pos += dt * std::max(0.0, 1.0 / g.period + 0.1 * (place - s.pos));
+    // (never past where a late step would have it: held there while the game holds the grid)
+    const double on = s.pos + dt * std::max(0.0, 1.0 / g.period + 0.1 * (place - s.pos));
+    s.pos = std::max(s.pos, std::min(on, g.count + 1.25));
   }
   s.clock = clock;
   *d = std::clamp(s.pos - g.count, -1.5, 1.5);
@@ -424,11 +476,12 @@ bool GridShift(double clock, double* d) {
 // leaves clear - every row has some). False: none clear.
 bool GridColours(const lr::Frame& out, int cell, int scale, uint32_t* fg, uint32_t* bg) {
   const int cx = cell % g_c->cols, cy = cell / g_c->cols;
+  const uint8_t* shown = g_c->ram() + g_c->grid_char;   // (as the picture was drawn)
   *fg = g_c->rgb(g_swap[cell] ? g_c->grid_color : g_c->screen_color(cell));
   const int x0 = g_c->pic_x + cx * 8, y0 = g_c->pic_y + cy * 8;
   for (int y = 0; y < 8; ++y)
     for (int x = 0; x < 8; ++x)
-      if (!(g_grid.cur[y] & (0x80 >> x))) {
+      if (!(shown[y] & (0x80 >> x))) {
         *bg = out.pixels[size_t((y0 + y) * scale) * out.width + size_t((x0 + x) * scale)];
         return true;
       }
@@ -457,8 +510,11 @@ void FineGrid(lr::Frame& out, double clock) {
   }
   out.width = unsigned(W * S), out.height = unsigned(H * S), out.scale = unsigned(S);
   double d = 0;
-  if (!GridShift(clock, &d)) return;
-  if (std::fabs(d) < 1e-6) return;
+  const bool moved = GridShift(clock, &d);
+  if (g_draw_log)   // (the grid: drawn between its steps or not, by how much, the pattern's place, the kind of its last step)
+    std::fprintf(g_draw_log, "%.3f,10,%d,%.3f,%.3f,%d,0\n", clock, int(moved), d, g_grid.count + d, g_grid.kind);
+  if (!moved) return;
+  if (std::fabs(d) < 1e-6 && std::memcmp(g_c->ram() + g_c->grid_char, g_grid.cur, 8) == 0) return;
   const bool diag = g_grid.kind == 2;
   const int period = 8 * S;
   // Per fine row (and column, diagonal): the pattern's two pixels it spans and the first one's share. The pattern
@@ -540,7 +596,6 @@ void ShipStepAt(const glide::Track& t, double clock, float* x, float* y) {
 }
 
 // (tests: --enemylog) a line a thing a picture: the clock, its kind and number, where it's drawn, its cell in the game.
-FILE* g_draw_log = nullptr;
 void LogDraw(double clock, int i, float x, float y) {
   const glide::Track& t = g_tracks[i];
   const float u = kKinds[KindOf(i)].half ? 4.f : 8.f;
@@ -604,7 +659,32 @@ void SetShipFrom(const std::vector<uint8_t>* tracks, double frames_back) {
 void Reconcile(const std::vector<uint8_t>& old_tracks) {
   if (old_tracks.size() < sizeof g_tracks || g_shown_clock < 0) return;
   const glide::Track* old_t = reinterpret_cast<const glide::Track*>(old_tracks.data());
-  for (int i = 0; i < kObjects; ++i) glide::Correct(g_shown[i], old_t[i], g_tracks[i], g_shown_clock);
+  // (droids and cameloids: from the nearest one shown, not the same number's - one shot dead renumbers all behind it,
+  // and by number the whole squad was thrown a cell and slid back: owner 2026-12-28, "everything went strange")
+  glide::Shown was[kObjects];
+  std::copy(std::begin(g_shown), std::end(g_shown), was);
+  float ox[kObjects], oy[kObjects];
+  for (int j = kFirstDroid; j < kFirstBomb; ++j)
+    if (old_t[j].live) {
+      glide::PosAt(old_t[j], g_shown_clock, &ox[j], &oy[j]);
+      ox[j] += was[j].ox, oy[j] += was[j].oy;
+    }
+  for (int i = 0; i < kObjects; ++i) {
+    if (i < kFirstDroid || i >= kFirstBomb) {
+      glide::Correct(g_shown[i], old_t[i], g_tracks[i], g_shown_clock);
+      continue;
+    }
+    g_shown[i] = glide::Shown{};
+    if (!g_tracks[i].live) continue;
+    float x = 0, y = 0, best = 9.f;   // (a step's difference at most)
+    glide::PosAt(g_tracks[i], g_shown_clock, &x, &y);
+    const int from = i < kFirstCameloid ? kFirstDroid : kFirstCameloid, to = i < kFirstCameloid ? kFirstCameloid : kFirstBomb;
+    for (int j = from; j < to; ++j) {
+      if (!old_t[j].live) continue;
+      const float d = std::max(std::fabs(ox[j] - x), std::fabs(oy[j] - y));
+      if (d < best) best = d, g_shown[i].ox = ox[j] - x, g_shown[i].oy = oy[j] - y;
+    }
+  }
 }
 
 void Render(lr::Frame& out, double clock) {

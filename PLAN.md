@@ -42,6 +42,8 @@ spokes, Matrix VIC-20's title. Then a hunt for more of the same in every native 
 tools/motion_sweep.py). #17 is fixed by that. #18 (Matrix C16's enemies
 and shots glide; the ship in steps) and #19 (the respawn's flicker) fixed too (NOTES.md MATRIX C16 SMOOTH). ship_motion:
 steps for Gridrunner and Matrix, smooth for the others (owner 2026-12-28). TO TRY: Matrix C16 above all.
+AFTER 1.1.4 (committed; NOTES.md MATRIX C16, AFTER THE OWNER PLAYED 1.1.4): a droid riding between rows, squads thrown a
+cell for a moment, the grid's one-picture snap: fixed; in the test folder. TO TRY: levels 7 and 8.
 
 ### THE MUSEUM IN VR (2026-12-23, committed; MUSEUM.md section 16 THE MUSEUM IN VR)
 Owner: "implement it as best we can, and let users tell us of any issues" (no headset here). Every room, seat, handheld and
