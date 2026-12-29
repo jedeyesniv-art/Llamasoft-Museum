@@ -491,6 +491,10 @@ overhaul" has them in full):
   (their made-in names left out), the museum's arcade. ANDROID: online too, with buttons for fingers, and an updater of its own (1.1.1: a
   release needs latest-android.tsv beside the .apk).
 - Deck testing once the build is cleaner.
+- THE LIGHTSYNTHS' THEATRE, BUILT 2026-12-29 (MUSEUM.md section 13 THE THEATRE): the first of the
+  three below - the curved screen, the black mirror floor, X = the controls strip from anywhere, the music box by itself.
+  Dome / tunnel / depth / cloud views, two decks and sets are still to come. FOR THE OWNER, with a pad: the size and tilt
+  of the screen (SEAT), the strip, Psychedelia (now the Lightsynth Collection's, with presets), Trip-A-Tron's pad.
 - THE HOLODECK AS THE LIGHTSYNTHS' ROOM (owner 2026-12-27, AFTER THE RELEASE: "the perfect viewing environment for the
   lightsynths ... immersive and impressive, allowing maximum user flexibility, from view to controls to choosing effects
   and music"; a live mix of two). On a side branch, in this order:

@@ -281,6 +281,8 @@ void Reset() {
 void LoadSettings() { g_music_mode = std::clamp(int(settings::Get("cst_music", 2)), 0, 2); }
 
 void SetMusicMode(int mode) { g_music_mode = std::clamp(mode, 0, 2); }
+int MusicMode() { return g_music_mode; }
+const char* PresetName() { return g_preset >= 0 ? kPresets[g_preset].name : ""; }
 void SetShowcase(bool on) { g_showcase = on; }
 
 void SetTestPad(const trip::TestPad& t) { g_test_pad = t, g_test = true; }

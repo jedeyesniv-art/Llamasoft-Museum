@@ -47,6 +47,7 @@
 #include "show_pad.h"
 #include "tripatron.h"
 #include "../../../exhibit.h"
+#include "../../../exhibit_link.h"
 #include "../../../exhibit_pad.h"
 
 namespace fs = std::filesystem;
@@ -520,6 +521,12 @@ void RunTrip(Context& c, const std::string& program_name) {
     SDL_Event e;
     if (exhibit::On()) {   // the museum's tick: this frame's vsync, and its pad
       if (!exhibit::WaitTick(&ex_tick)) break;
+      static exhibit::Link commands;   // (its reading of the museum's commands alone: 1 = the music mode, this run's)
+      commands.on = true, commands.tick = ex_tick;
+      if (int id = 0, a = 0, b = 0; commands.Command(&id, &a, &b) && id == 1) {
+        if (c.trip) trip::SetMusicMode(std::clamp(a, 0, 2));
+        else cspace::SetMusicMode(a);
+      }
       // (Back is the program's: its settings menu, drawn in its picture; the left stick's click is the museum's)
       const uint32_t held = (ex_tick.flags & 1) ? ex_tick.buttons & ~(1u << SDL_GAMEPAD_BUTTON_GUIDE | 1u << SDL_GAMEPAD_BUTTON_LEFT_STICK) : 0;
       ex_vpad.Set(held, ex_tick.axes, ex_tick.flags & 1);   // (what the menu reads: menu::Update polls a controller)
@@ -858,7 +865,11 @@ void RunTrip(Context& c, const std::string& program_name) {
           got = conv;
         }
         if (got) {
-          exhibit::SendFrame(got->pixels, got->w, got->h, got->pitch, 0);
+          exhibit::SynthState st;
+          st.ready = c.trip ? trip::State(machine) == 0 : frame > 60;
+          st.mode = c.trip ? trip::MusicMode() : cspace::MusicMode();
+          if (!c.trip) SDL_strlcpy(st.name, cspace::PresetName(), sizeof st.name);
+          exhibit::SendFrame(got->pixels, got->w, got->h, got->pitch, 0, &st, sizeof st);
           SDL_DestroySurface(got);
         }
       }

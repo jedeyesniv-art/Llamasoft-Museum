@@ -772,6 +772,11 @@ int main(int argc, char** argv) {
       else if (id == 3) settings::Set("auto_order", a ? "next" : "random");
       else if (id == 4) settings::Set("music_gain", std::to_string(a / 100.0));
       else if (id == 5) choose(vlm_fx::Random(current()));
+      else if (id == 7) {   // the museum's next track: its path in now.txt, beside the file being heard
+        std::ifstream now_file(fs::path(music_file).parent_path() / "now.txt");
+        std::string next_file;
+        if (!music_file.empty() && std::getline(now_file, next_file) && !next_file.empty()) music::StartTestFile(next_file);
+      }
     }
     const uint64_t now = SDL_GetTicksNS();
     {

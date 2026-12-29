@@ -30,6 +30,8 @@ void SetShowcase(bool on);     // the Lightshow: no pad; the title picture away 
 void Update(st::Machine* m, SDL_Gamepad* pad, int mouse_dx, int mouse_dy, uint8_t mouse_buttons);
 // A line to show at the top of the picture (the last choice, for a moment), or nullptr.
 const char* Hint();
+int MusicMode();             // (the museum's strip: the mode, the preset's name - "" before one is chosen)
+const char* PresetName();
 void SetTestPad(const trip::TestPad& t);   // tests: --press=F:g... (one frame)
 
 }  // namespace cspace

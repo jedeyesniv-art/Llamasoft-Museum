@@ -2709,6 +2709,31 @@ Explorer pop up over the museum")
 
 ## 13. THE HOLODECK (room8.gd, vr_game.gd)
 
+#### THE THEATRE (2026-12-29, owner: "something like an imax theatre, with a large possibly slightly curved screen in an otherwise dark and classy environment. We should be able to control the lightsynth and music from anywhere once playing"; their calls: minimal and dark, no seats; the pad plays the synth; the music box by default)
+(In place of the flat great screen of 2026-12-20; what is said of that further down is history.)
+- theatre.gd: a lightsynth picked - the grid peels away from the play spot to the horizon (FORM 2.6 s), the floor is
+  black glass, the screen opens (OPEN 1.8 s) once there is a picture: 66 m high, up to 117 m along its curve (radius 150
+  m), its foot 1.4 m up. SEAT: 56 / 74 / 108 m off. The eye is turned up a little (pitch()) so all of a 16 : 9 picture and
+  a stretch of floor are in view. Ended, or the holodeck left: all of it backwards. The VR games keep the grid as it was.
+- The floor is the grid's own mesh and shader (GRID): the ray off the glass is met with the screen's cylinder by
+  arithmetic - no second camera, right in each eye and from anywhere. Sharp at the screen's foot, softer nearer the
+  eye (the soft picture: a 96 x 72 SubViewport of the synth's). One lamp takes the picture's mean colour (the door, the panel).
+- theatre_strip.gd (it is zone_panel.gd, so main.gd and synth_desk.gd know it): X, playing or walking. Left / right a
+  cell, up / down its value: LIGHTSYNTH, EFFECT, CHANGES (or THE MUSIC PLAYS IT), MUSIC, TRACK, VOLUME, SEAT, FLOOR. The left
+  stick and the triggers still play; LB / RB effect, Y at random, A the full panel (grids, albums), B back. Seat, floor,
+  volume and the music last chosen are kept in holodeck.cfg [theatre].
+- X is the strip's for all six now: Psychedelia's line mode, Colourspace ST's extra symmetry, Trip-A-Tron's "stop" are
+  not on the pad here.
+- THE MUSIC: none playing - it starts with the synth (what was last chosen, else Tempest 2000's album) and ends with it.
+  One started at the glass panel plays on. A VLM waits for the track's file (it started 2 - 3 times before) and takes the
+  next one while it runs: command 7, the path in now.txt beside the file (vlm_main.cpp, vlm2_main.cpp).
+- PSYCHEDELIA is lightsynth\psychedelia.exe now (synth8_main.cpp has --exhibit), not retro8's bare C64 program: presets,
+  its whole pad. It, Trip-A-Tron and Colourspace ST say with each picture whether they are past their title, their
+  music mode and preset (exhibit_link.h SynthState); the screen stays shut till then (the C64's loading: ~7 s).
+- Tests: --x=nointro,warp23,holosynthN + thstrip, thcell_N, thcard_N, thstep_<cell>, thstep_dn_<cell>, thwalk, thend_F,
+  thhush (the VLM told of a silent file: its picture must die). Seen in scripted pictures alone: all six, the strip,
+  the cards, a switch, the end. Not yet played with a pad, nor seen in a headset or on a Deck.
+
 ### Now
 - THE GREAT SCREEN AT THE EYE, A THING IN THE ROOM (owner 2026-12-20: "let's make the centre of the screen level with
   the player, so we're looking at the middle ... dim [the grid] to nothing around the VLM screen"; then, of a first

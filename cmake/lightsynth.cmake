@@ -29,11 +29,12 @@ target_link_libraries(vlm PRIVATE vlmnative lscommon winmm ws2_32)
 
 # Psychedelia and Colourspace: one program on the VICE / Atari800 cores, two exes (each its own icon)
 add_library(synth8 OBJECT ${LS_DIR}/synth8_main.cpp ${LS_DIR}/synth8_play.cpp ${LS_DIR}/flash_guard.cpp
-            ${LS_DIR}/synth8_hud.cpp ${LS_DIR}/performer.cpp ${LS_DIR}/motion.cpp ${LS_DIR}/lr_host.cpp)
+            ${LS_DIR}/synth8_hud.cpp ${LS_DIR}/performer.cpp ${LS_DIR}/motion.cpp ${LS_DIR}/lr_host.cpp
+            ${CMAKE_SOURCE_DIR}/src/exhibit.cpp)   # (the museum's link: --exhibit=PORT)
 target_link_libraries(synth8 PRIVATE lscommon)
 foreach(t psychedelia colourspace)
   add_executable(${t} WIN32 $<TARGET_OBJECTS:synth8> ${CMAKE_SOURCE_DIR}/res/lightsynth/${t}.rc)
-  target_link_libraries(${t} PRIVATE lscommon opengl32 winmm)
+  target_link_libraries(${t} PRIVATE lscommon opengl32 winmm ws2_32)
 endforeach()
 
 # lightsynth.exe: the Lightsynth launcher, here the Lightshow (our tile starts it with --lightshow)

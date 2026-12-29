@@ -28,6 +28,7 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <map>
 #include <string>
 #include <vector>
@@ -500,6 +501,11 @@ int main(int argc, char** argv) {
       else if (id == 4) settings::Set("beat_detect", std::to_string(std::clamp(a, 0, 2)));
       else if (id == 5) random();
       else if (id == 6) settings::Set("auto_order", a ? "next" : "random");
+      else if (id == 7) {   // the museum's next track: its path in now.txt, beside the file being heard
+        std::ifstream now_file(fs::path(music_file).parent_path() / "now.txt");
+        std::string next_file;
+        if (!music_file.empty() && std::getline(now_file, next_file) && !next_file.empty()) music::StartTestFile(next_file);
+      }
     }
     const uint64_t now = SDL_GetTicksNS();
     {  // the menu: Back opens it; while open it has the pad and keys

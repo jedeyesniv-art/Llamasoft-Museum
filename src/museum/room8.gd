@@ -30,6 +30,8 @@ const Look := preload("res://look.gd")
 const CorridorSet := preload("res://corridor_set.gd")
 const HoloPanel := preload("res://holo_panel.gd")
 const SynthDesk := preload("res://synth_desk.gd")
+const Theatre := preload("res://theatre.gd")
+const TheatreStrip := preload("res://theatre_strip.gd")
 const Ui := preload("res://ui.gd")
 const Labyrinth := preload("res://labyrinth.gd")
 const HOLO := 9                       # main.gd's Zone value
@@ -77,10 +79,6 @@ const L3_TWICE := 0.45                # two clicks of the left stick within this
 # THE LIGHTSYNTHS on the holodeck's great screen: the name, the machine, the id here
 const SYNTHS := [["THE VLM", "JAGUAR CD", "vlm"], ["VLM-2", "NUON", "vlm2"], ["TRIP-A-TRON", "ATARI ST", "trip"],
 		["COLOURSPACE", "ATARI ST", "cspace"], ["PSYCHEDELIA", "COMMODORE 64", "psy"], ["NEON", "XBOX 360", "neon"]]
-const SCREEN_W := 150.0               # the great screen: 150 m across (490 feet) ...
-const SCREEN_FAR := 100.0             # ... this far before the play spot, its middle at the eye (owner 2026-12-20: "let's make
-                                      # the centre of the screen level with the player, so we're looking at the middle")
-const SCREEN_FRINGE := 30.0           # its dark fringe: black at the picture's edge, gone this far out (m) - over the grid
 const GRID_LEVELS := [0.0, 0.25, 0.5, 0.75, 1.0]
 const GRID_COLOURS := [["CLASSIC", Color(0.2, 0.46, 0.27)], ["AMBER", Color(0.55, 0.36, 0.1)], ["ICE", Color(0.22, 0.4, 0.6)], ["VIOLET", Color(0.4, 0.24, 0.6)]]
 const GR_LIFT := 1.2                       # Gridrunner's space: its floor this far up; its origin where the visitor stands when it
@@ -88,24 +86,6 @@ const GR_LIFT := 1.2                       # Gridrunner's space: its floor this 
                                            # the player (owner 2026-12-17: "a little far back ... a lot closer"; it was 3 m
                                            # beyond the panel)
 
-const GRID_SHADER := """shader_type spatial;
-render_mode unshaded, cull_disabled, fog_disabled;
-uniform vec3 colour = vec3(0.2, 0.46, 0.27);   // (owner 2026-12-17: muted, "like the 90s holodeck" - no glow)
-uniform float cell = 1.0;
-uniform float lit = 1.0;
-varying vec3 wp;
-void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
-void fragment() {
-	vec2 g = wp.xz / cell;
-	vec2 w = max(fwidth(g), vec2(1e-4));
-	vec2 l = abs(fract(g - 0.5) - 0.5) / (w * 1.2);
-	float line = 1.0 - min(min(l.x, l.y), 1.0);
-	float far = clamp(max(w.x, w.y) * 1.6, 0.0, 1.0);          // (lines finer than a pixel: their average instead)
-	float d = length(wp.xz - CAMERA_POSITION_WORLD.xz);
-	float v = mix(line, 0.12, far) * exp(-d * 0.01);
-	ALBEDO = colour * v * lit;
-}
-"""
 
 var main: Node
 var room7: Node
@@ -153,8 +133,6 @@ var out_vp: SubViewport               # the corridor through the door, from the 
 var out_cam: Camera3D
 var out_quad: MeshInstance3D
 var grid_mats: Array[ShaderMaterial] = []
-var grid_shader: Shader
-var grid_shader_open: Shader
 var panel: HoloPanel
 var play_at := Vector3.ZERO           # where a program is played from
 const INTO_GAME := {"moose": 2.0}    # a round game's start this far in from its origin (m; the play spot faces -z)
@@ -163,11 +141,13 @@ var focus_side := 1.0                 # ... from this side of it (+1: the door's
 var at_panel := 0.0                   # the visitor before the panel (its side; 0: not)
 var walk := false                     # a program running, the visitor walking (Rescue, a lightsynth: no pause of their own)
 var l3_at := -9.0
-# THE LIGHTSYNTHS' PANEL HERE (owner 2026-12-22: "In the holodeck when we're playing with the lightsynths, let's allow our X
-# menu to play with the synth - a grid to choose settings for all of VLM1,2 and Neon, plus music controls"): the other
-# rooms' desk (synth_desk.gd), X while one of DESK_IDS is on the great screen and played. A lightsynth's tab, rested on for
-# TAB_REST s, puts that one on the screen (one runs at a time). Its music is the holodeck's own (the glass panel's MUSIC): the VLMs
-# hear the track's file, the PC's sound with none. Trip-a-Tron, Colourspace and Psychedelia keep their X.
+# THE LIGHTSYNTHS' THEATRE (2026-12-29; theatre.gd the room, theatre_strip.gd the controls): X, from anywhere in the
+# holodeck while a lightsynth runs, brings up a strip of cells along the foot of the view - the synth, its effect, what
+# changes it, the music, the room; A on some opens the other rooms' panel (synth_desk.gd), every effect in its grid (the
+# VLMs, Neon) or the albums. A lightsynth's tab there, rested on for TAB_REST s, puts that one on the screen (one runs at
+# a time). The music: the holodeck's own (the glass panel's MUSIC); with none chosen, the music box starts by itself with
+# the synth and stops with it. The VLMs hear the track's file, the PC's sound with none; the rest hear the PC's sound,
+# the museum's music in it.
 const DESK_IDS := ["vlm", "vlm2", "neon"]   # (zone_panel.gd WHICH's order)
 const DESK_LOOK := {"vlm_effect": -1, "vlm_auto": 30, "vlm_order": 0, "vlm_gain": 100, "vlm2_effect": -1, "vlm2_auto": 2,
 	"vlm2_seconds": 60, "vlm2_order": 0, "vlm2_beat": 2, "neon_preset": -1, "neon_auto": 0, "music": 0, "album": "", "track": 0}
@@ -175,17 +155,27 @@ const TAB_REST := 0.5
 var desk: Node
 var desk_rest := 0.0
 var desk_ear := "pc"
+var theatre: Theatre
+var strip: TheatreStrip
+var th_level := 100                   # the music's level here (%)
+var th_music := ""                    # what the visitor last chose to hear with a synth: "" (nothing yet: THE FIRST ALBUM), "silence", "pc", "<album>:<track>"
+var th_began := false                 # the music was begun by the theatre: it ends with it
+var th_due := false                   # ... to begin once the music box has answered
+var th_was := []                      # (the music as it was last frame: a change is the visitor's)
+var th_next := -1                     # the synth chosen on the strip, rested on for TAB_REST before it starts
+var th_rest := 0.0
+var th_press := [0, 0]                # a button of the synth's own pressed for the visitor: [its bit, frames left]
+var th_ready := 0.0                   # (how long the synth has been past its title)
+var th_wait := 0.0                    # (how long a VLM has waited for its music's file)
+var th_quiet := 0.0                   # (how long it has been played with nothing asked: the prompt goes)
 var desk_hold := 0.0                  # (started again for another track: its last picture kept up this long)
 var desk_let_go := false              # (the panel just closed: its B is not the lightsynth's)
 var neon_told := false
 var neon_next := 0.0
 var synth := -1                       # the lightsynth on the great screen (SYNTHS' index), -1 none
 var synths := {}                      # id -> its Exhibit (made when first asked for)
-var screen: MeshInstance3D
 var grid_over_mesh: MeshInstance3D
-var screen_mat: ShaderMaterial
-var screen_lit := 0.0
-var screen_h := 0.0                  # its picture's height (m)
+var screen_lit := 0.0                 # (the theatre's screen: how far open)
 var grid_level := 4
 var grid_colour := 0
 var grid_over := 1                    # the grid overhead: on
@@ -293,11 +283,12 @@ func setup(main_: Node, room7_: Node, ud: String, port: int) -> void:
 	rescue_vol.visible = false
 	add_child(rescue_vol)
 	desk = SynthDesk.new()
+	desk.panel_kind = TheatreStrip
 	add_child(desk)
 	desk.setup(main, main.room4.box, "holodeck_synths", ud, ["vlm", "vlm2", "neon", "music"], DESK_LOOK)
 	desk.own_name = ["", "No music"]
 	desk.rows = {"neon": SynthDesk.NEON_ROWS}
-	desk.can = func(_p: Vector3) -> bool: return inside and synth >= 0 and SYNTHS[synth][2] in DESK_IDS and not focus and not walk
+	desk.can = func(_p: Vector3) -> bool: return inside and synth >= 0 and not focus
 	desk.on_pick = _desk_pick
 	desk.now_of = _desk_now
 	desk.on_random = _desk_random
@@ -305,6 +296,12 @@ func setup(main_: Node, room7_: Node, ud: String, port: int) -> void:
 		desk.tell(_awake("vlm"), _awake("vlm2"), key, value)
 		if key == "neon_auto": neon_next = _synth_t + float(value)
 	desk.on_reset = _desk_all
+	strip = desk.panel
+	strip.cells = _strip_cells
+	strip.on_step = _strip_step
+	strip.on_choose = _strip_choose
+	strip.on_effect = _strip_effect
+	strip.foot = func() -> String: return note if Time.get_ticks_msec() / 1000.0 < note_until else ""
 	music = desk.player
 	position.y = lv   # (lifted last: all of it was built from 0 - the lamps aimed there too)
 	visible = false
@@ -604,12 +601,7 @@ func _place_leaves() -> void:
 # The holodeck: the grid below and above, the panel a few metres in.
 func _build_holodeck() -> void:
 	var sh := Shader.new()
-	sh.code = GRID_SHADER
-	grid_shader = sh
-	# (the great screen up: the grid drawn with the see-through things, just before it - it hides nothing, the screen's
-	# half below the floor seen and its fringe over the grid; an opaque grid without depth still hid it, the prepass)
-	grid_shader_open = Shader.new()
-	grid_shader_open.code = GRID_SHADER.replace("fog_disabled;", "fog_disabled, blend_mix, depth_draw_never;").replace("ALBEDO = colour * v * lit;", "ALBEDO = colour * v * lit;\n\tALPHA = 1.0;")
+	sh.code = Theatre.GRID
 	for y in [0.0, 12.0]:
 		var m := MeshInstance3D.new()
 		var p := PlaneMesh.new()
@@ -617,7 +609,6 @@ func _build_holodeck() -> void:
 		m.mesh = p
 		var gm := ShaderMaterial.new()
 		gm.shader = sh
-		gm.render_priority = -60   # (open: before the great screen)
 		gm.set_shader_parameter("lit", 1.0 if y == 0.0 else 0.45)
 		grid_mats.append(gm)
 		m.material_override = gm
@@ -635,47 +626,16 @@ func _build_holodeck() -> void:
 	panel.on_step = _panel_step
 	panel.on_back = _panel_back
 	panel.on_close = _unfocus
-	# THE GREAT SCREEN: a lightsynth's picture, SCREEN_W across, far off before the play spot, its middle at the eye -
-	# a thing in the room (owner 2026-12-20: "the screen should be 'real' in the environment ... a shader of the screen
-	# with a fade fringe around it so it's physically in space"): its picture, and round it SCREEN_FRINGE of black
-	# fading out over the grid. Drawn after the grid, and the grid then writes no depth (_synth_step), so the screen's
-	# half below the floor is seen through it; the walls, the door, the panel and the games still in front.
-	screen = MeshInstance3D.new()
-	screen.mesh = QuadMesh.new()
-	_screen_size(SCREEN_W * 0.75)
-	var ssh := Shader.new()
-	ssh.code = """shader_type spatial;
-render_mode unshaded, fog_disabled, cull_disabled, blend_mix, depth_draw_never;
-uniform sampler2D view : source_color, filter_linear;
-uniform float lit = 0.0;
-uniform vec2 pic = vec2(150.0, 112.5);   // the picture (m) ...
-uniform float fringe = 30.0;              // ... and its fringe round it
-void fragment() {
-	vec2 at = (UV - 0.5) * (pic + 2.0 * fringe);          // (m from its middle)
-	vec2 out_by = max(abs(at) - pic / 2.0, vec2(0.0));
-	float off = length(out_by);
-	vec3 c = off > 0.0 ? vec3(0.0) : texture(view, at / pic + 0.5).rgb * lit;
-	float fade = 1.0 - smoothstep(0.0, 1.0, off / fringe);
-	ALBEDO = c;
-	ALPHA = lit * fade * fade;
-}
-"""
-	screen_mat = ShaderMaterial.new()
-	screen_mat.shader = ssh
-	screen_mat.render_priority = -50   # (before the other see-through things: the panel and the games over it)
-	screen_mat.set_shader_parameter("fringe", SCREEN_FRINGE)
-	screen_mat.set_shader_parameter("pic", Vector2(SCREEN_W, screen_h))
-	screen.material_override = screen_mat
-	screen.position = Vector3(play_at.x, main.EYE, play_at.z - SCREEN_FAR)
-	screen.visible = false
-	_add(screen, HOLO_LAYER)
-
-
-# The great screen's picture this tall (SCREEN_W across), its fringe round it.
-func _screen_size(hgt: float) -> void:
-	(screen.mesh as QuadMesh).size = Vector2(SCREEN_W, hgt) + Vector2.ONE * 2.0 * SCREEN_FRINGE
-	if screen_mat != null: screen_mat.set_shader_parameter("pic", Vector2(SCREEN_W, hgt))
-	screen_h = hgt
+	# THE THEATRE (theatre.gd): the lightsynths' screen, the grid's giving way to it
+	theatre = Theatre.new()
+	add_child(theatre)
+	theatre.setup(Vector3(play_at.x, 0, play_at.z), HOLO_LAYER, grid_mats)
+	var cfg := ConfigFile.new()
+	if cfg.load(cfg_path) == OK:
+		theatre.seat = clampi(int(cfg.get_value("theatre", "seat", 1)), 0, Theatre.SEATS.size() - 1)
+		theatre.floor_look = clampi(int(cfg.get_value("theatre", "floor", 2)), 0, Theatre.FLOORS.size() - 1)
+		th_level = clampi(int(cfg.get_value("theatre", "level", 100)), 10, 100)
+		th_music = str(cfg.get_value("theatre", "music", ""))
 
 
 # A lightsynth as an exhibit, made when first asked for; null: not here (note says why).
@@ -698,9 +658,12 @@ func _synth(id: String) -> Exhibit:
 		"cspace":
 			e = Exhibit.new("holo_colourspace", _port + n, ud)
 			e.program = "lightsynth/Trip-A-Tron/tripatron.exe"
-			e.program_args = PackedStringArray(["--program=YAK.PRG", "--from-launcher=lightsynth", "--window-size=1280x868"])
+			e.program_args = PackedStringArray(["--program=YAK.PRG", "--from-launcher=lightsynth", "--window-size=1280x868", "--showcase"])
 		"psy":
-			e = Exhibit.new("psychedelia_c64_native", _port + n, ud, "1280x960", PackedStringArray(["--set=crt_psy_length=0.75", "--set=crt_psy_trails=0.85"]))
+			# (the Lightsynth Collection's, with its presets and its pad - until 2026-12-29 the bare C64 program)
+			e = Exhibit.new("holo_psychedelia", _port + n, ud)
+			e.program = "lightsynth/psychedelia.exe"
+			e.program_args = PackedStringArray(["--from-launcher", "--winsize=1280x960", "--set=music_mode=2", "--set=readouts=0"])
 		"neon":
 			e = Exhibit.new("holo_neon", _port + n, ud)
 			e.program = "lightsynth/neon/neon.exe"
@@ -976,14 +939,14 @@ func _unfocus() -> void:
 
 
 # To the play spot, looking down the holodeck: the slide into place.
-func _to_play() -> void:
+func _to_play(up := 0.0) -> void:
 	if focus:
 		focus = false
 		panel.focus(false)
 	walk = false
 	main.player_pos = play_at
 	main.yaw = 0.0
-	main.pitch = 0.0
+	main.pitch = up
 	main._begin_move(1.6)
 
 
@@ -1051,16 +1014,28 @@ func _load_synth(i: int) -> void:
 	if why != "":
 		_say("%s: %s" % [SYNTHS[i][0], why.to_lower()])
 		return
+	var kept := [desk.look.music, desk.look.album, desk.look.track, th_began] if synth >= 0 else []
 	put_down()
-	_to_play()
+	_to_play(theatre.pitch())
 	synth = i
+	th_quiet = 0.0
+	th_next = -1
+	if kept.is_empty(): _music_begin()
+	else:   # (from one synth to another: the music plays on)
+		desk.look.music = kept[0]
+		desk.look.album = kept[1]
+		desk.look.track = kept[2]
+		th_began = kept[3]
 	_panel_fill(true)
 
 
 func put_down() -> void:
 	if not running(): return
+	if synth >= 0: _music_end()
+	if desk.synth: desk.synth_end()
 	loaded = -1
 	synth = -1
+	th_next = -1
 	walk = false
 	gridrunner.played = false
 	gridrunner.looking = false
@@ -1082,6 +1057,10 @@ func _save_room() -> void:
 	cfg.set_value("room", "grid", grid_level)
 	cfg.set_value("room", "colour", grid_colour)
 	cfg.set_value("room", "overhead", grid_over)
+	cfg.set_value("theatre", "seat", theatre.seat)
+	cfg.set_value("theatre", "floor", theatre.floor_look)
+	cfg.set_value("theatre", "level", th_level)
+	cfg.set_value("theatre", "music", th_music)
 	cfg.save(cfg_path)
 
 
@@ -1314,12 +1293,13 @@ func update(delta: float, p: Vector3, pad: Array, zone: int, fade: float) -> voi
 	var g := 1.0 - maxf(rescue_lit, maxf(gridrunner.lit, round_lit) * 0.97)   # (a game in play: the grid a hint, 3%)
 	g *= GRID_LEVELS[grid_level]
 	for i in grid_mats.size():
-		grid_mats[i].set_shader_parameter("lit", g * (0.45 * (1.0 - screen_lit) if i == 1 else 1.0))
+		grid_mats[i].set_shader_parameter("lit", g * (0.45 if i == 1 else 1.0))
 		grid_mats[i].set_shader_parameter("colour", GRID_COLOURS[grid_colour][1])
-	grid_over_mesh.visible = grid_over == 1 and screen_lit < 0.99
+	grid_over_mesh.visible = grid_over == 1 and theatre.form < 0.999
 	# the music (the panel's MUSIC): heard in the holodeck
 	var kept := [desk.look.music, desk.look.album, desk.look.track]
-	if desk.update(delta, inside, 1.0 if music_on and inside else 0.0):   # (left with the look not saved: back - but the music stays as chosen)
+	_music_step()
+	if desk.update(delta, inside, th_level / 100.0 if music_on and inside else 0.0):   # (left with the look not saved: back - but the music stays as chosen)
 		desk.look.music = kept[0]
 		desk.look.album = kept[1]
 		desk.look.track = kept[2]
@@ -1492,9 +1472,219 @@ func _prompt() -> void:
 	var starting: bool = (id == "gridrunner" and gridrunner.exhibit.taken <= 0) or (id == "rescue" and rescue.taken <= 0) or (round.has(id) and round[id].exhibit.taken <= 0)
 	if synth >= 0: starting = screen_lit <= 0.0
 	if walking():
-		prompt = main._nice_title(name) + (": paused" if looking() else "") + "\n{A} Play on\n" + _close_row() + "\nThe panel: behind the play spot"
+		th_quiet = 0.0
+		prompt = main._nice_title(name) + (": paused" if looking() else "") + "\n{A} Play on\n" + ("{X} Controls and music\n" if synth >= 0 else "") + _close_row() + "\nThe panel: behind the play spot"
 	else:
-		prompt = main._nice_title(name) + (": starting..." if starting else "") + ("\n{X} Its effects and the music" if desk.synth_can(main.player_pos) else "") + "\n{L3} %s\n" % ("Pause" if _vr() != null else "Walk about") + _close_row()
+		# (the theatre: a few seconds, then nothing over the picture)
+		if synth >= 0 and not starting: th_quiet += _dt
+		if synth >= 0 and th_quiet > 7.0: return
+		prompt = main._nice_title(name) + (": starting..." if starting else "") + ("\n{X} Controls and music" if synth >= 0 else "") + "\n{L3} %s\n" % ("Pause" if _vr() != null else "Walk about") + _close_row()
+
+
+# ------------------------------------------------------------------------------------------------- the theatre
+
+# Another synth on the screen, the visitor where they are.
+func _switch(i: int) -> void:
+	synth = i
+	theatre.shut()
+	th_wait = 0.0
+	_panel_fill(true)
+
+
+# The music with a synth: playing already, or the PC's sound asked for - as it is. Else what was chosen last; nothing yet:
+# an album of the games' own (Tempest 2000's, where it is).
+func _music_begin() -> void:
+	th_due = false
+	th_wait = 0.0
+	if music_on or desk.pc() or th_music == "silence": return
+	th_began = true
+	if th_music == "pc":
+		desk.music_pc()
+		return
+	if not music.box.listed:
+		th_due = true
+		return
+	if music.box.albums.is_empty(): return
+	var id := th_music.get_slice(":", 0)
+	var n := int(th_music.get_slice(":", 1)) if th_music.contains(":") else 0
+	if music.box.album(id).is_empty():
+		var a: Dictionary = music.box.album("t2k")
+		if a.is_empty(): a = music.box.albums[0]
+		id = str(a.id)
+		n = randi() % a.tracks.size()
+	desk.music_pick(id, n)
+
+
+func _music_end() -> void:
+	th_due = false
+	if not th_began: return
+	th_began = false
+	desk.look.album = ""
+	desk.look.music = 0
+
+
+# Each frame: the music box answered late; a choice made (the strip, the panel, the glass panel) is kept for next time.
+func _music_step() -> void:
+	if th_due and synth >= 0 and music.box.listed:
+		_music_begin()
+		th_was = []   # (not the visitor's choice)
+	var is_now := [int(desk.look.music), str(desk.look.album), int(desk.look.track), synth >= 0, th_began]
+	if th_was.size() == 5 and is_now != th_was and synth >= 0 and th_was[3] and is_now[4] == th_was[4]:
+		th_music = "pc" if desk.pc() else "silence" if str(desk.look.album) == "" else "%s:%d" % [desk.look.album, desk.look.track]
+		th_began = true
+		_save_room()
+	th_was = is_now
+
+
+# A VLM about to start while its music is still being read: a moment more (else it would start twice).
+func _music_awaited(id: String, delta: float) -> bool:
+	if id != "vlm" and id != "vlm2": return false
+	if not th_due and (not music_on or _desk_hears() != "pc"): return false
+	th_wait += delta
+	return th_wait < 6.0
+
+
+# The next track's file, left beside this one's for the VLM to read (vlm_main.cpp, vlm2_main.cpp: command 7).
+func _tell_track(path: String) -> bool:
+	var f := FileAccess.open(desk_ear_dir().path_join("now.txt"), FileAccess.WRITE)
+	if f == null: return false
+	f.store_line(path.replace("/", "\\"))
+	f.close()
+	return true
+
+
+func desk_ear_dir() -> String:
+	return desk_ear.get_base_dir()
+
+
+const EFFECT_WORD := {"psy": "PRESET", "cspace": "PRESET", "trip": "PATTERN"}
+
+const MODES := ["Not at all", "A little", "Fully"]
+
+# What the other three say of themselves with each picture (src/exhibit_link.h SynthState): {ready, mode, name}, {}: nothing yet.
+func _syn(id: String) -> Dictionary:
+	var e := _awake(id)
+	if e == null or e.state.size() < 44 or e.state.slice(0, 4).get_string_from_ascii() != "SYNT": return {}
+	return {"ready": e.state.decode_s32(4) != 0, "mode": e.state.decode_s32(8), "name": e.state.slice(12, 44).get_string_from_utf8()}
+
+
+func _strip_cells() -> Array:
+	if synth < 0: return []
+	var shown: int = th_next if th_next >= 0 else synth
+	var id: String = SYNTHS[synth][2]
+	var which := DESK_IDS.find(id)
+	var out: Array = [{"id": "synth", "name": "LIGHTSYNTH", "value": main._nice_title(SYNTHS[shown][0]), "card": -1}]
+	if which >= 0:
+		var c := _desk_now(which)
+		var words := "Starting..."
+		if c >= 0: words = str(TheatreStrip.VLM_NAMES[c / 9][c % 9]) if which == 0 and c < 90 else ("Effect %d" if which == 1 else "Preset %d") % (c if which == 1 else c + 1)
+		out.append({"id": "effect", "name": "EFFECT", "value": words, "card": which, "a": "All of them"})
+		out.append({"id": "auto", "name": "CHANGES", "value": _auto_words(which), "card": which, "a": "More settings"})
+	else:
+		var s := _syn(id)
+		out.append({"id": "effect", "name": EFFECT_WORD[id], "value": "Starting..." if s.is_empty() or not s.ready else ("Preset " + s.name if str(s.name).is_valid_int() else main._nice_title(s.name)) if s.name != "" else "Change it", "card": -1, "a": "Next"})
+		out.append({"id": "auto", "name": "THE MUSIC PLAYS IT", "value": MODES[clampi(int(s.get("mode", 2)), 0, 2)], "card": -1})
+	var t: Array = desk.music_title()
+	var pc: bool = desk.pc()
+	var hush: bool = not pc and not music_on
+	out.append({"id": "album", "name": "MUSIC", "value": "The PC's sound" if pc else "Silence" if hush else str(t[0]), "card": 3, "a": "All the albums"})
+	if not pc and not hush: out.append({"id": "track", "name": "TRACK", "value": str(t[1]), "card": 3, "a": "All the albums"})
+	if not pc and not hush: out.append({"id": "level", "name": "VOLUME", "value": "%d%%" % th_level, "card": -1})
+	out.append({"id": "seat", "name": "SEAT", "value": Theatre.SEATS[theatre.seat][0], "card": -1})
+	out.append({"id": "floor", "name": "FLOOR", "value": Theatre.FLOORS[theatre.floor_look][0], "card": -1})
+	return out
+
+
+# What changes the effect by itself (zone_panel.gd's settings, on one line).
+const AUTO := [["vlm_auto", [0, 15, 30, 60, 120, 9999], ["By hand", "Every 15 s", "Every 30 s", "Every minute", "Every 2 minutes", "On the beat"]],
+	["vlm2_auto", [0, 1, 2], ["By hand", "With the music", "On a timer"]],
+	["neon_auto", [0, 30, 60, 120, 300], ["As Neon has it", "Every 30 s", "Every minute", "Every 2 minutes", "Every 5 minutes"]]]
+
+func _auto_words(which: int) -> String:
+	var at: int = (AUTO[which][1] as Array).find(int(desk.look[AUTO[which][0]]))
+	return AUTO[which][2][at] if at >= 0 else "On a timer"
+
+
+func _press_own(button: int) -> void:   # (held 6 frames, let go for 4)
+	if int(th_press[1]) <= 0: th_press = [1 << button, 10]
+
+
+func _strip_step(id: String, dir: int) -> void:
+	match id:
+		"synth":
+			var i: int = th_next if th_next >= 0 else synth
+			for k in SYNTHS.size():
+				i = posmod(i + dir, SYNTHS.size())
+				if _synth_note(SYNTHS[i][2]) == "": break
+			th_next = i
+			th_rest = 0.0
+		"effect": _strip_effect(dir)
+		"auto":
+			var which := DESK_IDS.find(SYNTHS[synth][2])
+			if which < 0:
+				var e := _awake(SYNTHS[synth][2])
+				var s := _syn(SYNTHS[synth][2])
+				if e != null and not s.is_empty(): e.command(1, clampi(int(s.mode) + dir, 0, 2))
+			else:
+				var vals: Array = AUTO[which][1]
+				var at := vals.find(int(desk.look[AUTO[which][0]]))
+				desk.look_set(AUTO[which][0], vals[clampi(at + dir, 0, vals.size() - 1)])
+		"album":   # (silence, the PC's sound, then the albums)
+			var box: Node = music.box
+			var at := 1 if desk.pc() else 0
+			if music_on:
+				for k in box.albums.size():
+					if str(box.albums[k].id) == str(desk.look.album): at = k + 2
+			at = posmod(at + dir, box.albums.size() + 2)
+			if at == 0:
+				desk.look.album = ""
+				desk.look.music = 0
+			elif at == 1:
+				desk.look.album = ""
+				desk.music_pc()
+			else: desk.music_pick(str(box.albums[at - 2].id), 0)
+		"track":
+			var a: Dictionary = music.box.album(str(desk.look.album))
+			if not a.is_empty():
+				var n: int = int(music.now()[1]) if str(music.now()[0]) == str(a.id) else int(desk.look.track)
+				desk.music_pick(str(a.id), posmod(n + dir, a.tracks.size()))
+		"level":
+			th_level = clampi(th_level + dir * 10, 10, 100)
+			_save_room()
+		"seat":
+			theatre.seat = clampi(theatre.seat - dir, 0, Theatre.SEATS.size() - 1)   # (up: nearer)
+			_save_room()
+			if not walk: _look_up()
+		"floor":
+			theatre.floor_look = clampi(theatre.floor_look + dir, 0, Theatre.FLOORS.size() - 1)
+			_save_room()
+
+
+func _look_up() -> void:   # (another seat: the eye to its place again)
+	main.yaw = 0.0
+	main.pitch = theatre.pitch()
+	main._begin_move(1.4)
+
+
+func _strip_choose(id: String) -> void:
+	if id in ["effect", "auto", "synth"]: _strip_step(id, 1)
+
+
+# LB / RB, Y: the synth's last / next effect, one at random - told where it takes that, else its own buttons.
+func _strip_effect(dir: int) -> void:
+	var id: String = SYNTHS[synth][2]
+	var which := DESK_IDS.find(id)
+	if which < 0:
+		if dir == 0: _press_own(JOY_BUTTON_A)
+		elif id == "trip": _press_own(JOY_BUTTON_DPAD_RIGHT if dir > 0 else JOY_BUTTON_DPAD_LEFT)
+		else: _press_own(JOY_BUTTON_RIGHT_SHOULDER if dir > 0 else JOY_BUTTON_LEFT_SHOULDER)
+		return
+	if dir == 0:
+		_desk_random(which)
+		return
+	var n: int = [90, desk.vlm2_count, desk.neon_count][which]
+	var c := _desk_now(which)
+	if n > 0 and c >= 0: _desk_pick(which, posmod(c + dir, n))
 
 
 # THE LIGHTSYNTH ON THE GREAT SCREEN: the one picked awake, the others asleep; its picture on the screen (the screen
@@ -1569,26 +1759,35 @@ func _desk_step(delta: float) -> void:
 	desk_hold = maxf(0.0, desk_hold - delta)
 	if synth < 0: return
 	var id: String = SYNTHS[synth][2]
-	if not id in DESK_IDS: return
-	desk.first_tab = DESK_IDS.find(id)
 	if desk.synth:
 		desk_let_go = true
+		th_quiet = 4.0
+	if th_next >= 0:   # (the strip: another synth, rested on)
+		th_rest += delta
+		if th_rest >= TAB_REST:
+			if th_next != synth: _switch(th_next)
+			th_next = -1
+			id = SYNTHS[synth][2]
+	if desk.synth:
 		if desk.synth_sel < 3 and DESK_IDS[desk.synth_sel] != id and _synth_note(DESK_IDS[desk.synth_sel]) == "":
 			desk_rest += delta
 			if desk_rest >= TAB_REST:
 				for i in SYNTHS.size():
-					if SYNTHS[i][2] == DESK_IDS[desk.synth_sel]: synth = i
+					if SYNTHS[i][2] == DESK_IDS[desk.synth_sel]: _switch(i)
 				id = SYNTHS[synth][2]
-				_panel_fill(true)
 		else: desk_rest = 0.0
-	desk.full_pad = id == "neon"
+	if not id in DESK_IDS: return
+	desk.first_tab = DESK_IDS.find(id)
+	desk.full_pad = false
 	var ear := _desk_hears()
 	if ear != desk_ear:
-		desk_ear = ear
 		var e := _awake(id)
 		if e != null and id != "neon":
-			e.sleep()   # (_synth_step starts it again, with it)
-			desk_hold = 5.0
+			if ear != "pc" and desk_ear != "pc" and _tell_track(ear): e.command(7)   # (the next track: it plays on, hearing that)
+			else:
+				e.sleep()   # (_synth_step starts it again, with it)
+				desk_hold = 5.0
+		desk_ear = ear
 	if id == "vlm2" and _said("vlm2", "VLM2", 12) > 0: desk.vlm2_count = _said("vlm2", "VLM2", 12)
 	if id != "neon" or _awake("neon") == null: neon_told = false
 	elif _said("neon", "NEON", 8) > 0:
@@ -1610,40 +1809,39 @@ func _synth_step(delta: float, pad: Array) -> void:
 		if e != null and e != cur and not e.asleep: e.sleep()
 	var have := false
 	if cur != null:
-		if cur.asleep:
+		if cur.asleep and not _music_awaited(SYNTHS[synth][2], delta):
 			_synth_args(SYNTHS[synth][2], cur)
 			cur.wake()
 		cur.poll()
 		cur.lost = false
-		var mine := not walk and not focus
+		var mine: bool = (not walk or desk.synth) and not focus
 		var buttons := int(pad[0]) & ~(1 << 7)
 		var axes: Array = pad[1]
 		var id: String = SYNTHS[synth][2]
-		if not mine and (id == "psy" or id == "cspace"):
-			buttons = 1
-			axes = [int(26000.0 * sin(_synth_t * 0.83)), int(26000.0 * sin(_synth_t * 1.31 + 0.7)), 0, 0, 0, 0]
-		if id in DESK_IDS:   # (the panel up: the pad as it gives it; X opens it, never the lightsynth's)
-			buttons &= ~(1 << JOY_BUTTON_X)
-			if desk.synth:
-				buttons = int(desk.synth_pad[0])
-				axes = desk.synth_pad[1]
-			elif desk_let_go:
-				if int(pad[0]) == 0: desk_let_go = false
-				buttons = 0
+		if not mine and (id == "psy" or id == "cspace") and music.level() < 0.01 and not desk.pc():   # (no music to lead it)
+			buttons = 0
+			axes = [int(26000.0 * sin(_synth_t * 0.83)), int(26000.0 * sin(_synth_t * 1.31 + 0.7)), 0, 0, 0, 32767]
+		buttons &= ~(1 << JOY_BUTTON_X)   # (X: the strip, never the lightsynth's)
+		if desk.synth:
+			buttons = int(desk.synth_pad[0])
+			axes = desk.synth_pad[1]
+		elif desk_let_go:
+			if int(pad[0]) == 0: desk_let_go = false
+			buttons = 0
+		if int(th_press[1]) > 0:   # (one of its own buttons, pressed from the strip)
+			th_press[1] -= 1
+			if int(th_press[1]) >= 4: buttons |= int(th_press[0])
 		cur.send_tick(buttons, axes, true, main.museum_hz)
 		cur.take(mine)
 		if cur.taken <= 0 and desk_hold > 0.0 and screen_lit > 0.0: have = true
 		if cur.taken > 0 and cur.pic_w > 0:
 			have = true
-			screen_mat.set_shader_parameter("view", cur.picture)
-			var hgt := SCREEN_W * float(cur.pic_h) / float(cur.pic_w)
-			if absf(screen_h - hgt) > 0.01: _screen_size(hgt)
-	screen_lit = move_toward(screen_lit, 1.0 if have else 0.0, delta / 1.5)
-	screen_mat.set_shader_parameter("lit", screen_lit)
-	screen.visible = screen_lit > 0.0
-	var want: Shader = grid_shader_open if screen.visible else grid_shader   # (the screen up: the grid hides nothing)
-	for gm in grid_mats:
-		if gm.shader != want: gm.shader = want
+			if not id in DESK_IDS and theatre.opened <= 0.0:   # (its loading and its title: the screen stays shut)
+				var s := _syn(id)
+				th_ready = th_ready + delta if not s.is_empty() and s.ready else 0.0
+				have = th_ready > (1.2 if id == "psy" else 0.4)
+	theatre.step(delta, synth >= 0 and inside, have, cur)
+	screen_lit = theatre.opened
 
 
 var _gpu_vps: Array = []
@@ -1904,7 +2102,7 @@ func _tests() -> void:
 			print("holodeck: lightsynth %d at frame %d (%s)" % [synth, frames, note])
 		if main.tries.has("holosynth%d" % n) and frames > 300 and frames % 300 == 0 and synth >= 0:
 			var e := _synth(SYNTHS[synth][2])
-			print("holodeck: frame %d  %s  %s, %d pictures %d x %d  screen %.2f at %s, %s" % [frames, SYNTHS[synth][0], "linked" if e.connected else "starting", e.taken, e.pic_w, e.pic_h, screen_lit, str(screen.global_position), str((screen.mesh as QuadMesh).size)])
+			print("holodeck: frame %d  %s  %s, %d pictures %d x %d  screen %.2f at %s, %s" % [frames, SYNTHS[synth][0], "linked" if e.connected else "starting", e.taken, e.pic_w, e.pic_h, screen_lit, str(theatre.screen.global_position), str(theatre.pic)])
 			if e.picture_image != null: e.picture_image.save_png(str(main.userdata).path_join("synth_%d.png" % frames))
 	if main.tries.has("holowalk"):
 		if frames == 1500: _l3()
@@ -1912,22 +2110,45 @@ func _tests() -> void:
 			main.player_pos = play_at.lerp(Vector3(panel_at.x - 0.3, lv, panel_at.z - 2.3), minf(1.0, (frames - 1500) / 150.0))
 			main.yaw = lerp_angle(0.0, PI * 0.93, minf(1.0, (frames - 1500) / 150.0))
 		if frames in [1499, 1720]: print("holodeck: frame %d  running %s  walking %s  looking %s  at the panel %.0f" % [frames, running(), walking(), looking(), at_panel])
+	# (tests: thstrip - the strip up at 900; thcell_N - on its cell N; thcard_N - the panel's tab N from it at 950;
+	# thstep_<id> - that cell stepped up every 120 frames from 1000; thwalk - the visitor walking (L3 at 850); thend_F - ended at F)
+	if main.tries.has("thwalk") and frames == 850: _l3()
+	if main.tries.has("thstrip") and frames == 900: desk.synth_begin()
+	if main.tries.has("thhush") and frames == 1000 and desk_ear != "pc":   # (thhush: the VLM told of a silent file - its picture dies, the music plays on)
+		var still := AudioStreamWAV.new()
+		still.format = AudioStreamWAV.FORMAT_16_BITS
+		still.mix_rate = 44100
+		still.stereo = true
+		var none := PackedByteArray()
+		none.resize(44100 * 4 * 20)
+		still.data = none
+		var quiet := ProjectSettings.globalize_path(desk_ear_dir().path_join("hush.wav"))
+		still.save_to_wav(quiet)
+		if _tell_track(quiet): _awake(SYNTHS[synth][2]).command(7)
+	for t in main.tries:
+		var th := str(t)
+		if th.begins_with("thcell_") and frames == 901: strip.at = int(th.substr(7))
+		if th.begins_with("thcard_") and frames == 950: strip.open_card(int(th.substr(7)))
+		if th.begins_with("thstep_") and frames >= 1000 and frames % 120 == 0:
+			_strip_step(th.substr(7).trim_prefix("dn_"), -1 if th.contains("_dn_") else 1)
+			print("theatre: frame %d  %s" % [frames, str(_strip_cells().map(func(c): return "%s=%s" % [c.id, c.value]))])
+		if th.begins_with("thend_") and frames == int(th.substr(6)): put_down()
 	# (tests: holostroll - L3 at 1500, then 12 m to the right and 15 m on, still facing the great screen, by 2100)
 	if main.tries.has("holostroll"):
 		if frames == 1500: _l3()
 		if frames > 1500 and frames <= 2100 and walking():
 			var k := (frames - 1500) / 600.0
 			main.player_pos = play_at + Vector3(12.0 * k, 0, -15.0 * k)
-			var to: Vector3 = screen.global_position - (main.player_pos + Vector3(0, main.EYE, 0))
+			var to: Vector3 = theatre.screen.global_position - (main.player_pos + Vector3(0, main.EYE, 0))
 			main.yaw = atan2(-to.x, -to.z)
 			main.pitch = 0.0
-		if frames in [1499, 1600, 1800, 2100]: print("holodeck: stroll frame %d  walking %s  synth %d  screen %.2f visible %s" % [frames, walking(), synth, screen_lit, screen.visible])
+		if frames in [1499, 1600, 1800, 2100]: print("holodeck: stroll frame %d  walking %s  synth %d  screen %.2f visible %s" % [frames, walking(), synth, screen_lit, theatre.screen.visible])
 	for n in 4:   # (tests: holosynthA,holodeskN - its panel at 700, on tab N; a cell picked at 1000; holodeskmusic: a track at 1100, the end of it at 1500)
 		if main.tries.has("holodesk%d" % n):
 			if frames == 700:
 				print("holodesk: can %s" % desk.synth_can(main.player_pos))
 				desk.synth_begin()
-				desk.panel._go_tab(n)
+				strip.open_card(n)
 			if frames == 1000 and n < 3: desk.pick(n, 37)
 			if frames == 1100 and main.tries.has("holodeskmusic"): desk.music_pick("polybius", 3)
 			if frames == 1500 and main.tries.has("holodeskmusic"): desk.look.album = ""

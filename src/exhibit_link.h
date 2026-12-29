@@ -22,6 +22,15 @@
 
 namespace exhibit {
 
+// What a light synth without a grid of effects tells the museum with each picture (room8.gd _syn: the theatre's strip):
+// "SYNT", is it past its loading and title, its music mode (0 off, 1 pulse, 2 full), its preset's name. The museum's
+// command 1 sets the mode.
+struct SynthState {
+  char tag[4] = {'S', 'Y', 'N', 'T'};
+  int32_t ready = 0, mode = 0;
+  char name[32] = {};
+};
+
 struct Link {
   exhibit::Tick tick;
   VirtualPad vpad, vpad2;   // (vpad2: the second player's, while there is one)

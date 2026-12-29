@@ -19,6 +19,7 @@ const MusicPlayer := preload("res://music_player.gd")
 var main: Node
 var box: Node
 var panel: ZonePanel
+var panel_kind: GDScript = ZonePanel   # (the holodeck's: theatre_strip.gd, one of its kind; set before setup)
 var player: Node
 var who := ""
 var tabs: Array = []
@@ -70,7 +71,7 @@ func setup(main_: Node, box_: Node, name_: String, userdata: String, tabs_: Arra
 	var layer := CanvasLayer.new()
 	layer.layer = 5
 	add_child(layer)
-	panel = ZonePanel.new()
+	panel = panel_kind.new()
 	layer.add_child(panel)
 	panel.setup(self)
 

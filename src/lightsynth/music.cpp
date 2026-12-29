@@ -287,6 +287,7 @@ bool StartTestFile(const std::string& path) {
   }
   g_test.assign(static_cast<float*>(data), static_cast<float*>(data) + frames * 2);
   ma_free(data, nullptr);
+  g_test_pos = 0;   // (the museum's next track: from its start)
   g_rate = 48000;
   g_testing = g_started = g_device_ok = true;
   LOG("music: test file %s (%.1f s)", path.c_str(), double(frames) / 48000);

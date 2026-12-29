@@ -53,6 +53,7 @@
 #include "runlog.h"
 #include "settings.h"
 #include "volume.h"
+#include "../exhibit_link.h"   // (THE MUSEUM: --exhibit=PORT; this repo's addition)
 
 namespace fs = std::filesystem;
 
@@ -338,6 +339,10 @@ int main(int argc, char** argv) {
   int show_x = INT_MIN, show_y = 0;
   int frames = -1, win_w = 0, win_h = 0;
   int menu_frame = -1;
+  // --exhibit=PORT: the museum (src/museum: the holodeck's theatre) is the display and the pad (src/exhibit_link.h) -
+  // played as ever, but the picture alone: the light synth's part of the frame, no toasts, a fresh look to start with.
+  int exhibit_port = 0;
+  exhibit::Link museum;
   std::vector<Shot> shots, frameshots, ramdumps;   // --ramdump=F:file (tests: the machine's 64 KB after frame F)
   std::FILE* lumalog = nullptr;                     // --lumalog=<file> (tests: the picture's luminance per frame)
   std::vector<Hold> holds;
@@ -364,6 +369,7 @@ int main(int argc, char** argv) {
 #ifndef _WIN32
     else if (a.rfind("--show-frames=", 0) == 0) show_frames::Open(val("--show-frames="));
 #endif
+    else if (a.rfind("--exhibit=", 0) == 0) exhibit_port = std::atoi(a.c_str() + 10);
     else if (a.rfind("--title=", 0) == 0) title_arg = val("--title=");
     else if (a.rfind("--frames=", 0) == 0) frames = std::atoi(val("--frames=").c_str());
     else if (a.rfind("--music=", 0) == 0) music_file = fs::absolute(val("--music=")).string();
@@ -413,6 +419,7 @@ int main(int argc, char** argv) {
       if (want == t.id) g_title = &t;
   }
 
+  if (!museum.Start(exhibit_port)) return 1;   // (nobody came)
   if (!SDL_Init(SDL_INIT_VIDEO | (headless ? 0 : SDL_INIT_AUDIO | SDL_INIT_GAMEPAD))) {
     std::fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
     return 1;
@@ -436,7 +443,7 @@ int main(int argc, char** argv) {
   if (content.empty()) {
     const std::string msg = std::string("Put ") + g_title->content[0] + " next to the program (or in game\\).";
     std::fprintf(stderr, "%s\n", msg.c_str());
-    if (!headless) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, g_title->name, msg.c_str(), nullptr);
+    if (!headless && !museum.on) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, g_title->name, msg.c_str(), nullptr);
     return 1;
   }
   for (auto& [k, v] : g_title->options) lr::SetOption(k, v);
@@ -594,7 +601,7 @@ int main(int argc, char** argv) {
   }
 
   SDL_Window* win = SDL_CreateWindow(g_title->name, win_w > 0 ? win_w : 1280, win_h > 0 ? win_h : 960,
-                                     SDL_WINDOW_RESIZABLE | (win_w > 0 ? 0 : SDL_WINDOW_HIGH_PIXEL_DENSITY) | (show_x != INT_MIN ? SDL_WINDOW_HIDDEN | SDL_WINDOW_NOT_FOCUSABLE | LS_SHOWCASE_WINDOW_EXTRA : 0));
+                                     SDL_WINDOW_RESIZABLE | museum.WindowFlags() | (win_w > 0 ? 0 : SDL_WINDOW_HIGH_PIXEL_DENSITY) | (show_x != INT_MIN ? SDL_WINDOW_HIDDEN | SDL_WINDOW_NOT_FOCUSABLE | LS_SHOWCASE_WINDOW_EXTRA : 0));
   if (win && show_x != INT_MIN) {   // the Lightshow: off-screen from the start (the launcher never moves it)
     // a tool window (no taskbar button), set while hidden, in our own process - not SDL's UTILITY flag: that makes
     // an owned window (a hidden parent), which the launcher's search for our window passes over
@@ -610,8 +617,9 @@ int main(int argc, char** argv) {
   if (!ren) { std::fprintf(stderr, "window: %s\n", SDL_GetError()); return 1; }
   crt::SetModeDefault(2, 2);
   if (!crt::Init(ren)) std::fprintf(stderr, "crt: unavailable on renderer %s\n", SDL_GetRendererName(ren));
-  if (settings::Num("fullscreen", 1) != 0 && win_w <= 0) SDL_SetWindowFullscreen(win, true);
-  SDL_SetRenderVSync(ren, settings::Num("vsync", 1) != 0 ? 1 : 0);
+  museum.Ready();
+  if (settings::Num("fullscreen", 1) != 0 && win_w <= 0 && !museum.on) SDL_SetWindowFullscreen(win, true);
+  SDL_SetRenderVSync(ren, settings::Num("vsync", 1) != 0 && !museum.on ? 1 : 0);
   SDL_HideCursor();
   SDL_AudioSpec spec{SDL_AUDIO_S16, 2, int(lr::SampleRate())};
   SDL_AudioStream* audio = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
@@ -631,6 +639,7 @@ int main(int argc, char** argv) {
   };
   static const char* kModeNames[] = {"Music: off", "Music: pulse (cursor and fire)", "Music: full"};
   while (running) {
+    if (!museum.Tick()) break;   // (THE MUSEUM: its refresh and its pad)
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
       if (e.type == SDL_EVENT_QUIT) running = false;
@@ -646,6 +655,8 @@ int main(int argc, char** argv) {
         pad_dev = nullptr;
       }
     }
+    if (int id = 0, a = 0, b = 0; museum.Command(&id, &a, &b) && id == 1)   // (THE MUSEUM: the music mode, this run's)
+      settings::Set("music_mode", std::to_string(std::clamp(a, 0, 2)));
     const uint64_t now = SDL_GetTicksNS();
     const uint32_t held = controls::Held(pad_dev), pressed = held & ~prev_held, released = prev_held & ~held;
     prev_held = held;
@@ -729,7 +740,7 @@ int main(int argc, char** argv) {
         pad.one_shot_down = fn_pressed(kOneShot);
         pad.one_shot_up = fn_released(kOneShot);
         static int ready_for = 0;   // a fresh look, a second after the program is really running
-        if (showcase && k == 0 && play::Ready() && ++ready_for == 50) pad.random = true;
+        if ((showcase || museum.on) && k == 0 && play::Ready() && ++ready_for == 50) pad.random = true;
         if (fn_pressed(kMusicMode)) {
           const int m = (int(settings::Num("music_mode", 2)) + 2) % 3;   // full -> pulse -> off -> full
           settings::Save("music_mode", std::to_string(m));
@@ -751,7 +762,7 @@ int main(int argc, char** argv) {
     const lr::Frame& f = lr::LastFrame();
     // The Lightshow: only the light synth's part of the frame (Title::show_crop: no border, no text line).
     const int* sc = g_title->show_crop;
-    const bool cropped = showcase && f.width && f.width >= unsigned(sc[0] + sc[2]) && f.height >= unsigned(sc[1] + sc[3]);
+    const bool cropped = (showcase || museum.on) && f.width && f.width >= unsigned(sc[0] + sc[2]) && f.height >= unsigned(sc[1] + sc[3]);
     const unsigned fw = cropped ? unsigned(sc[2]) : f.width, fh = cropped ? unsigned(sc[3]) : f.height;
     if (f.width) {
       if (!tex || tw != fw || th != fh) {
@@ -772,7 +783,7 @@ int main(int argc, char** argv) {
     if (cropped) aspect *= (float(fw) / f.width) / (float(fh) / f.height);   // (the crop's share of the frame)
     float h = float(wh), w = h * aspect;
     // as big as fits; the Lightshow's fill: as big as covers the window (the edges cut)
-    if (showcase && show_fill ? w < ww : w > ww) { w = float(ww); h = w / aspect; }
+    if ((showcase || museum.on) && show_fill ? w < ww : w > ww) { w = float(ww); h = w / aspect; }
     const SDL_FRect view{(ww - w) / 2, (wh - h) / 2, w, h};
     crt::LoadSettings();
     // CRT++ played by the synth (crt.h Live): the trails stream from the light (the real cursor, in the picture's
@@ -823,7 +834,7 @@ int main(int argc, char** argv) {
       hud_in.view = nullptr;
     }
     if (menu::Shown()) menu::Draw(ren, ww, wh);
-    if (!showcase) menu::DrawToast(ren, ww, wh, SDL_GetTicksNS());   // (the Lightshow: the picture only)
+    if (!showcase && !museum.on) menu::DrawToast(ren, ww, wh, SDL_GetTicksNS());   // (the Lightshow: the picture only)
     for (auto& s : frameshots)
       if (s.frame >= 0 && frame > s.frame) {
         if (SDL_Surface* sf = SDL_RenderReadPixels(ren, nullptr)) {
@@ -836,6 +847,15 @@ int main(int argc, char** argv) {
 #ifndef _WIN32
     show_frames::Publish(ren);   // (the macOS Lightshow: none without --show-frames)
 #endif
+    if (museum.on) {   // (THE MUSEUM)
+      exhibit::SynthState st;
+      size_t ram_size = 0;
+      uint8_t* ram = lr::Memory(&ram_size);
+      st.ready = play::Ready();
+      st.mode = int(settings::Num("music_mode", 2));
+      if (st.ready) SDL_strlcpy(st.name, play::GetView(ins, ram_size >= 0x10000 ? ram : nullptr).preset.c_str(), sizeof st.name);
+      museum.Send(ren, &st, sizeof st);
+    }
     SDL_RenderPresent(ren);
   }
   if (audio) SDL_DestroyAudioStream(audio);
