@@ -2920,3 +2920,10 @@ level 1's before the start), the drawn places logged (--enemylog, .mx: kind 9 = 
 - Tests: --trace on a native C64 game: D000-D03F = the VIC's registers, D100 + 8*i + j = the pixels sprites i and j had on each other in
   the last frame (c64lite::PairPixels). The view's clock (--enemylog) is NOT the frame number (AMC: 116 ahead);
   hits_as_drawn is read as pictures are drawn: headless, give --picdump=..:nul too or it stays on.
+
+## AMC ATARI: THE SHIP'S STICK (2026-12-29; owner: "horizontal movement is too fast, the acceleration is so hard to control")
+- Not ours: native = emulated (a speed step every ~5.7 frames, 0 - 9, top speed in under a second). The game's own: let go, it keeps its speed
+  (the C64's slows to a stop); 8 px a frame at the top to the C64's ~3.2; only 0 / 2 / 4 / 6 / 8 px a frame.
+- EVERY TAP COUNTS (amca8_view EveryTap; native, Enhanced on): it reads left / right once a speed step ($1DD0), so shorter taps were lost
+  (2 frames: 4 of 6). A push let go before the read is put back in STICK0 for it, once. Taps of 1 - 6 frames: all read, one step each;
+  a held stick the same as before. Offered, not taken: slowing when let go, as the C64.

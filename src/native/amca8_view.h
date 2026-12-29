@@ -13,6 +13,7 @@
 namespace amca8view {
 void Install();
 void Reset();
+void SetEveryTap(bool on);   // (Enhanced: a short push left / right lasts until the game reads it)
 void Snapshot(std::vector<uint8_t>& out);
 void Restore(const std::vector<uint8_t>& in);
 void Reconcile(const std::vector<uint8_t>& old_state);

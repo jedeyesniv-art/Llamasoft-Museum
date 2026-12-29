@@ -1182,6 +1182,7 @@ const lr::Frame& Picture(double alpha) {
     games8::ShipMotion(*g_ver, &motion, &motion_def);
     const bool steps = motion && settings::Str(motion, motion_def) != "smooth";
     droids::g_as_drawn = Smooth() && settings::Str("hits_as_drawn", "on") != "off";   // (only where things are drawn so)
+    amca8view::SetEveryTap(emu::Enhanced());
     gr64view::SetShipSteps(steps);
     gr20view::SetShipSteps(steps);
     lz20view::SetShipSteps(steps);

@@ -27,14 +27,37 @@ constexpr int kMaxMove = 24;   // colour clocks a frame: more is a jump (a new p
 struct State {
   glide::Track ship;
   double seen = -1;   // the last pass of the play loop
+  uint8_t held = 0;   // left / right as the stick had them at the last pass (kLeft, kRight)
+  uint8_t tap = 0;    // a push begun since the game last read the stick
 };
 State g_state;
+
+// EVERY TAP COUNTS (owner 2026-12-29: "so it feels fair"): the game reads left / right once a speed step, every 1024
+// passes (~5.7 frames), so a shorter tap was often never seen (2 frames: 4 of 6 lost). A push begun since the last read and
+// let go before this one is put back in STICK0 for it: read once. (A stick still held is read as ever.)
+constexpr uint16_t kStick0 = 0x0278, kPassCount = 0xCD, kStepCount = 0xD4;
+constexpr uint8_t kLeft = 0x04, kRight = 0x08, kSides = kLeft | kRight;   // (0 = pushed)
+bool g_every_tap = false;
+
+void EveryTap() {
+  uint8_t* m = atarilite::RamW();
+  const uint8_t now = uint8_t(~m[kStick0]) & kSides;
+  if (const uint8_t begun = now & ~g_state.held) g_state.tap = begun;
+  g_state.held = now;
+  if (m[kPassCount] != 1 || m[kStepCount] != 1) return;
+  if (g_every_tap && !now && g_state.tap) {   // (the VBI writes STICK0 anew each frame)
+    m[kStick0] &= uint8_t(~g_state.tap);
+    g_state.held = g_state.tap;   // (ours till then: no new push)
+  }
+  g_state.tap = 0;
+}
 
 void Observe(double clock) {
   const uint8_t x = atarilite::Ram()[kShipX];
   // (a cell = 2 colour clocks: the jet's step, every 256 passes - measured 1.27-1.71 frames apart, ~1.45)
   glide::Observe(g_state.ship, true, x / 2, 0, clock, 1.45, nullptr, 2);
   g_state.seen = clock;
+  EveryTap();
 }
 
 int Wrap(int d, int period) {
@@ -59,6 +82,7 @@ void Install() {
 }
 
 void Reset() { g_state = State{}; }
+void SetEveryTap(bool on) { g_every_tap = on; }
 
 void Snapshot(std::vector<uint8_t>& out) {
   const uint8_t* p = reinterpret_cast<const uint8_t*>(&g_state);
