@@ -147,7 +147,7 @@ VR when a VR headset's OpenXR runtime is set up).
 
 - Windows 10 / 11 (64-bit) with a Direct3D 12 or Vulkan capable GPU (native Tempest 2000 uses Direct3D 11); a gamepad (Xbox layout) recommended. Keyboard works
   too, and its keys can be changed in each game's menu (Esc), CONTROLS > Keyboard (Space Giraffe and Tempest 4000 have
-  their own keyboard settings).
+  their own keyboard settings; Tempest 4000's are in its start-up window: hold Shift while it starts).
 - Steam Deck: runs through Proton (see below). Other Linux machines, including ARM handhelds (FEX), may work through
   Proton too, using Vulkan where Direct3D 12 isn't available (untested by us - reports welcome).
 - Mac: runs in CodeWeavers CrossOver 24 or later (see below).
@@ -244,7 +244,8 @@ CrossOver's Quit All Applications) and it has crashed between levels.
   corners.
 - High scores, volume, resolution, vector style and the CRT settings; five save-state slots (at every framerate).
 - Remembers the furthest level you have reached between sessions; Game > Start level unlocks a level as its password
-  would. Cheats: infinite lives and Invulnerable (the game's own CHUPACABRA cheat).
+  would. Cheats: infinite lives, Invulnerable (the game's own CHUPACABRA cheat) and the Sheepie save (from TxK and
+  Tempest 4000: when an enemy grabs or hits the claw, fire the full Superzapper in time - half a second by default, 10 to 900 ms - to survive).
 - The disc compression tool (`.nuz`: the music re-encoded as Ogg Vorbis, the rest untouched).
 - The sound stays in step with the game after a freeze or a hitch (it used to stay late for the rest of the session).
 - No sound hiccup at level starts: the opening of each music track is decoded ahead in the background, and the
@@ -306,6 +307,7 @@ CrossOver's Quit All Applications) and it has crashed between levels.
 **Tempest 4000** (Steam)
 - A small helper (a proxy `xinput1_4.dll`) skips the start-up video mode window and starts at your desktop's
   resolution and refresh rate (including 4K at 120 Hz, which the game's own list can't reach).
+  Hold Shift while the game starts to get that window back, e.g. for its Configure Keyboard button.
 - Steam Deck: the music now plays (the launcher points the game at the music files Proton can play).
 - Screens narrower than 16:9 (the Steam Deck's 16:10): the HUD and on-screen text keep their 16:9 layout, so all
   four warp gems fit on screen (the fourth was cut off), while the play area stays at the game's own size.

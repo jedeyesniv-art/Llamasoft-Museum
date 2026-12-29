@@ -1,2 +1,4 @@
 # Patches are applied with git am: keep them byte-exact (no CRLF on Windows checkouts)
 *.patch -text
+# Compiled Metal shaders (Tempest): bytes, compared with the original's
+*.msl -text

@@ -28,6 +28,11 @@ high scores, on this PC and online; v1.1.1: Android (online scores, buttons for 
 (NOT in C:\Tempest2k yet); v1.1.2: iOS touch round the picture, the holodeck's games in VR. ASKED FOR: the museum on Android - first a test app, its hall alone with recorded screens (owner to say).
 Owner 2026-12-27: the second PC is the release itself; the known hitches are fine.
 
+TEMPEST SYNCED to the Tempest Collection's v2.0.12 (24e5b94; 2026-12-29; docs/tempest/NOTES.md): T2K's Infinite
+Superzapper is infinite; T3K's "Sheepie save" cheats and TxK Vita's Tilt, both off by default; T4K's card says how to reach
+Configure Keyboard (hold Shift). Its macOS code came along, unused here (no Mac build of the museum). In the window code
+"not Windows" there means "no T2KN_GPU" here: Android has its own renderer. TO TRY: the Sheepie save and Tilt by hand.
+
 GITHUB ISSUES (2026-12-28, committed; NOTES.md GITHUB ISSUES 4-11): fixed #2, #4, #5, #6, #8, #9, #10, #11. TO TRY: the
 museum's sticks (dead zone 20 %, Options > Controls), Ratman, Traxx, TxK Vita with a real mouse. #3 (the
 floor marks easier to see): owner likes them as they are for now. #7 done (committed; NOTES.md ONE LOOK FOR EVERY

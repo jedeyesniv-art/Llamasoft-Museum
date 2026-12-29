@@ -363,6 +363,29 @@ Runs ~4-5x real time headless. Core says 60.054 fps, 48044 Hz; picture 326x240.
   each level start sets $800BA358 = 0 with it (else 0x121), we also set that at once in play. Kept set while on,
   cleared once when switched off (so the typed password still works with the setting off). Tested --check-combat
   level 13, TEMPEST_CHECK_PATTERN=1 (no fire), 3000 updates: off = all 3 lives lost, on = none lost.
+- Cheats "Sheepie save: grabbed by a flipper" / "shot / hit" (2026-12-28; cheat_sheepie_grab / _hit, off;
+  game/TempestSheepieSave.h): TxK / T4K's rule - an enemy touching the claw gives a moment (cheat_sheepie_ms, menu
+  "Time to fire the zapper" 10-900 ms in 5s, default 500; the host turns it into 16.16 game ticks at the running
+  gameplay speed, each save copies it into game memory; 900 = 18 ticks at 20/s, 10 = 0x3333 and still saves)
+  to fire the FULL Superzapper (the first of a life's two; one save a life, as TxK); the zap then saves the claw and
+  contacts are ignored while it runs. No full zap ready = dies at once, as without the cheat. Found by watching the
+  death word: $800BA2F8 = 1 = a flipper's grab (the claw's own collision callback 0x80014CD6, other party type 0x200,
+  claw dragged down), 2 = hit (callback_enemy_contact sets $800DC274 bit 0x20; enemy shots in the runs seen; spikes
+  also set it via resolve_lane_contact - never saved). Type bits: collision status bits 8-15 (0x100 = the claw), a hit
+  ORs both objects' types + 0x100000. The zap count is the session context's c[3] (2 at each life start, button bit
+  8, $800DC250 low byte = a zap running), mirrored each step into the cheat's state. That state lives in game-local
+  RAM $201FF000 (untouched by any code of the game: a touch map over --check and two --check-combat runs found
+  $20100C80-$20100CFF the only used part of that bank), so save states and frame re-runs keep it. A contact is
+  seen twice a frame, enemy first: an enemy dying on the claw runs callback_score, which marks the claw CAUGHT
+  ($800DC274 bit 4: the claw's callback then does nothing - first build only held the claw's side, so a saved claw
+  stayed frozen with the dead flipper, owner 2026-12-28); the hold now starts there and skips that mark (the enemy
+  still dies and scores, as when shot). A grab not saved dies through the claw's recorded grab branch, run from its
+  per-frame callback (the dead enemy touches no more). After a save, contacts are ignored while the zap runs
+  (~3 s at level 1). Off = memory untouched: --check-combat with T3K_HASH_EVERY=600 identical to main (28 hashes).
+  Tests: T3K_SHEEPIE_LOG=1 (events), T3K_SHEEPIE_AUTOZAP=1 (check runs press the zapper while a save is pending),
+  T3K_WATCH=<hex>[/mask],... (a backtrace for each change of a $80 RAM word; native_frame_memory.h). Pattern-0
+  combat: off 3 deaths (2 / 1 / 1), on + no zap same deaths and reasons, on + autozap 3 saves. NOT yet: by hand;
+  pulsars / fuseballs and later levels (the second contact callback 0x80013574 never fired in these runs).
 
 ### T3K NOSDAFLOSSIE crash (2026-12-06; a player: "entering the level password NOSDAFLOSSIE crashes the game")
 - NOSDAFLOSSIE = password index 56 -> c[3] = 128 = "level 129" (table dumped with T3K_DUMP_AT: 55 "gorau" = 127,
@@ -1136,6 +1159,15 @@ status" (end of the T3K section); per-type details in the PLAN sections above it
   Not tested yet: playing with a pad (XInput slot 1 only), VR (no headset here), the Deck / Proton, the demo's needs (legacy DirectX
   runtime, VC++ x86 + x64) on a clean PC. Screen captures need a DPI-aware process (else a 1920x1080 corner of 4K).
 
+### TxK (PS Vita): "Trance One" turned to noise (2026-12-28, issue #50; core patch 0008)
+- TranceOne.at9 (levels 73-80) has one frame LibAtrac9 (and ffmpeg) refuses: superframe 6148 = 131.16 s, frame 3. A real
+  Vita goes silent there (the player). The core kept its position at the failed frame and tried it for ever, handing out
+  the same 21 ms each time. Now: the rest of that superframe silent, on from the next. The other 20 songs have none.
+- Test: a game folder of hard links whose youlikeitFinal.at9 (the title's music) is TranceOne from superframe 5492 on;
+  --headless --wav: before ~900 "Decode failure" lines and each 1024 samples = the ones before, after 1 a play.
+  ONE RUN AT A TIME, or a build folder of its own each: the core links the game into system\vita3k\ux0\app, and a second
+  run takes the first one's away ("Missing file", silence).
+
 ### TxK performance: surface sync off, picture on the GPU (2026-12-03; a player: too slow from level 54 "Lucky")
 - Measured with `txk.exe --perf=f.csv` (per frame: retro_run, GPU wait (glFinish), readback copy, upload + present,
   new picture by hash; process CPU time at the end). Summary: python -I tools/txk_perfsum.py f.csv [...] (per 600 frames).
@@ -1557,7 +1589,8 @@ option like 4k; customisable buttons for the mouse; mix mouse and pad")
   eboot (claw update 0x8102b8f8, called via 0x8102d6b4): G = 0x810E4890 (a fixed global; the camera's caller passes
   it), claw = [G+0x1fc0] (0x810E6850), [claw+0x18] = G, position double claw+0x20 from 0.25 (lane = int(pos -
   0.25)), velocity +0x38, state +0xfc (0 / 1 on the web; 6 seen after a death); lanes [[G+0x208c]]; closed
-  [G+0x208c]+0xc0 & G+0x2f73 (wrap 0.25 .. lanes + 0.25); open top = float G+0x2f9c - 0.5 (bounces there). Stick
+  [G+0x208c]+0xc0 & G+0x2f73 (wrap 0.25 .. lanes + 0.25); an open web runs from 0 to
+  float G+0x2f9c - 1 (- 0.5 until 2026-12-28: the mouse put the claw past the last lane, out of sight). Stick
   right lowers the position (peeked: 8 -> 1.4 -> wraps to 22.3); the Vita adds inertia and settles the claw on the
   lane centre (8.0). G+0x1d38 (float) advances every play frame, frozen in pause (memseq diff): moves only then, else
   counts dropped. G+0x7eb4 (incremented in the update) did NOT tick in the dumps - not used. Writes: high word then
@@ -1569,7 +1602,10 @@ option like 4k; customisable buttons for the mouse; mix mouse and pad")
   Headless from logs\txv\ud (scratch runner: the PowerShell array form put the userdata path as the game - use a
   list in Python). Checked: 192 counts = 3 lanes (8 -> 5, 0.75 a frame), -640 = capped 3 lanes (8 -> 11), during
   pause "ticking 0" dropped, after a death state 6 dropped, window run the same, menu shot, smoke "txk title" pass.
-  Not tried: open webs on the Vita, Unlocked on the Vita, a real mouse / spinner by hand, the Deck.
+  2026-12-28 (reported on Llamasoft Museum's GitHub, #5 / #6; the same fix there): claw states 2 (flying in) and 3
+  (leaving) take the mouse too, as the stick does. Checked: level 3 (open), 13.990 and 0.000 at the ends, reached while
+  flying in; a mouse-only level moves on through state 3.
+  Not tried: Unlocked on the Vita, a real mouse / spinner by hand, the Deck.
 - SHOTS FROM ONE SIDE (2026-12-13, as T4K's "SHOTS FROM ONE SIDE"): facing = float claw+0x49c (set from the stick's
   sign), blend claw+0x498. ClawMove sets the facing from the mouse's movement; the claw log shows "facing / lean".
   Checked (logs\txm, TXKPC_TEST): stick right (factor -1) -> position down, facing -1; mouse +64 -> down 1 lane, facing
@@ -2434,6 +2470,16 @@ classifier (downloaded code) - ask the owner before trying again.
   title (flags 0x22) at 34 s. Win7-8 and pad Start not re-run here (same code as the Museum's).
 - NOT TESTED: a real level 100 finish with Steam in (the achievement, the score upload on the way out - the game over
   screen's own code), survival / normal mode's pages, the keyboard's Enter.
+
+## T2K: Infinite Superzapper (2026-12-29; issue #45 and later reports: "not infinite, more immediate")
+
+- The cheat held the game's inf_zap ($E9C6): zappit then does not use up _sz, so ONE zap kills everything at once; the
+  zaps left are szap_avail ($CA68: 1 = a full one, 0 = the one-enemy one, -1 = none until the next level), untouched.
+- Now szap_avail is put back to 1 whenever it is below 1 (t2k.cpp BeforeFrame, collection_window.h); inf_zap is left to
+  the game. Held button = zap after zap. Measured with five presses in normal levels: native 2 zaps -> 5, emulated every
+  press; cheat off as before. Not tried with two players.
+- Tests: --quit-after counts the loaded state's own clock (a state ends the run at once); bonus rounds have no zapper;
+  the emulated press name of the zapper is y.
 
 ## Recipes and lessons
 

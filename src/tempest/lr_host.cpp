@@ -3,7 +3,11 @@
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_opengl.h>
+#ifdef _WIN32
 #include <windows.h>
+#else
+#include <dlfcn.h>   // (MACOS.md) the core is a .dylib
+#endif
 
 #include <algorithm>
 #include <cmath>
@@ -15,12 +19,27 @@
 #include <set>
 
 #include "../../third_party/vice-libretro/libretro-common/include/libretro.h"   // (the Tempest fold: the standard header, as Vita3K's)
+#ifdef LR_VULKAN
+#include "lr_vulkan.h"
+#endif
 
 namespace lr {
 namespace {
 
+#ifdef _WIN32
+using Library = HMODULE;
+Library OpenLibrary(const std::string& path) { return LoadLibraryA(path.c_str()); }
+void* Symbol(Library lib, const char* name) { return reinterpret_cast<void*>(::GetProcAddress(lib, name)); }
+std::string LibraryError() { return "error " + std::to_string(GetLastError()); }
+#else
+using Library = void*;
+Library OpenLibrary(const std::string& path) { return dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL); }
+void* Symbol(Library lib, const char* name) { return dlsym(lib, name); }
+std::string LibraryError() { const char* e = dlerror(); return e ? e : "unknown error"; }
+#endif
+
 struct Core {
-  HMODULE dll = nullptr;
+  Library dll = nullptr;
   void (*set_environment)(retro_environment_t);
   void (*set_video_refresh)(retro_video_refresh_t);
   void (*set_audio_sample)(retro_audio_sample_t);
@@ -41,6 +60,8 @@ struct Core {
 retro_system_av_info g_av{};
 retro_hw_render_callback g_hw{};
 bool g_hw_requested = false;
+bool g_vulkan = false;                 // (MACOS.md) the core draws with Vulkan (lr_vulkan.h), not GL
+const void* g_negotiation = nullptr;  // its retro_hw_render_context_negotiation_interface_vulkan
 std::string g_system_dir, g_save_dir;
 std::map<std::string, std::string> g_options;
 std::map<std::string, std::string> g_option_defaults;   // what the core declared (SET_CORE_OPTIONS*, SET_VARIABLES)
@@ -213,6 +234,23 @@ void Message(const char* msg) {
   std::fprintf(stderr, "lr message: %s\n", msg);
 }
 
+float g_accel[3] = {0.f, 0.f, 9.80665f};
+float g_gyro[3] = {0.f, 0.f, 0.f};
+
+bool SensorState(unsigned port, retro_sensor_action action, unsigned rate) {   // (always read: SetMotion)
+  std::fprintf(stderr, "lr host: sensor port %u action %d at %u Hz\n", port, int(action), rate);
+  return true;
+}
+float SensorInput(unsigned port, unsigned id) {
+  if (port != 0) return 0.f;
+  if (id >= RETRO_SENSOR_ACCELEROMETER_X && id <= RETRO_SENSOR_ACCELEROMETER_Z)
+    return g_accel[id - RETRO_SENSOR_ACCELEROMETER_X];
+#ifdef RETRO_SENSOR_GYROSCOPE_X
+  if (id >= RETRO_SENSOR_GYROSCOPE_X && id <= RETRO_SENSOR_GYROSCOPE_Z) return g_gyro[id - RETRO_SENSOR_GYROSCOPE_X];
+#endif
+  return 0.f;
+}
+
 bool EnvCb(unsigned cmd, void* data) {
   switch (cmd) {   // (the constants carry RETRO_ENVIRONMENT_EXPERIMENTAL where theirs do)
     case RETRO_ENVIRONMENT_GET_LOG_INTERFACE:
@@ -227,11 +265,25 @@ bool EnvCb(unsigned cmd, void* data) {
       *static_cast<const char**>(data) = g_save_dir.c_str();
       return true;
     case RETRO_ENVIRONMENT_GET_PREFERRED_HW_RENDER:
+#ifdef LR_VULKAN
+      *static_cast<unsigned*>(data) = RETRO_HW_CONTEXT_VULKAN;
+#else
       *static_cast<unsigned*>(data) = RETRO_HW_CONTEXT_OPENGL_CORE;
+#endif
       return true;
     case RETRO_ENVIRONMENT_SET_HW_RENDER: {
       auto* hw = static_cast<retro_hw_render_callback*>(data);
+#ifdef LR_VULKAN
+      if (hw->context_type == RETRO_HW_CONTEXT_VULKAN) {   // the device is made after load_game (Load)
+        g_hw = *hw;
+        g_hw_requested = g_vulkan = true;
+        return true;
+      }
+#endif
       if (hw->context_type != RETRO_HW_CONTEXT_OPENGL_CORE) return false;
+#ifdef __APPLE__
+      return false;   // (MACOS.md) no GL cores on the Mac (macOS stops at GL 4.1; MAME draws in software)
+#endif
       if (!g_gl) {
         std::string err;
         if (!CreateContext(&err)) {
@@ -243,6 +295,21 @@ bool EnvCb(unsigned cmd, void* data) {
       hw->get_proc_address = GetProcAddress_;
       g_hw = *hw;
       g_hw_requested = true;
+      return true;
+    }
+#ifdef LR_VULKAN
+    case RETRO_ENVIRONMENT_SET_HW_RENDER_CONTEXT_NEGOTIATION_INTERFACE:
+      g_negotiation = data;
+      return true;
+    case RETRO_ENVIRONMENT_GET_HW_RENDER_INTERFACE:
+      if (!g_vulkan || !lrvk::Interface()) return false;
+      *static_cast<const void**>(data) = lrvk::Interface();
+      return true;
+#endif
+    case RETRO_ENVIRONMENT_GET_SENSOR_INTERFACE: {
+      auto* s = static_cast<retro_sensor_interface*>(data);
+      s->set_sensor_state = SensorState;
+      s->get_sensor_input = SensorInput;
       return true;
     }
     case RETRO_ENVIRONMENT_GET_VARIABLE: {
@@ -371,6 +438,12 @@ void VideoCb(const void* data, unsigned w, unsigned h, size_t pitch) {
   ++g_new_frames;
   g_frame.width = w;
   g_frame.height = h;
+#ifdef LR_VULKAN
+  if (g_vulkan && data == RETRO_HW_FRAME_BUFFER_VALID) {   // always copied: the core reuses its one image next frame
+    g_perf.read_back = lrvk::Read(w, h, g_frame.pixels, &g_perf.gpu_wait_ns, &g_perf.copy_ns);
+    return;
+  }
+#endif
   g_gl_frame = data == RETRO_HW_FRAME_BUFFER_VALID;
   if (g_gl_frame) {
     if (g_cpu_readback) ReadBackGL();
@@ -414,7 +487,7 @@ int16_t InputStateCb(unsigned port, unsigned device, unsigned index, unsigned id
 }
 
 template <typename T> bool Sym(T& f, const char* name) {
-  f = reinterpret_cast<T>(::GetProcAddress(g_core.dll, name));
+  f = reinterpret_cast<T>(Symbol(g_core.dll, name));
   return f != nullptr;
 }
 
@@ -428,18 +501,18 @@ void SetOption(const std::string& key, const std::string& value) {
 }
 
 void* CoreProc(const char* name) {
-  return g_core.dll ? reinterpret_cast<void*>(::GetProcAddress(g_core.dll, name)) : nullptr;
+  return g_core.dll ? Symbol(g_core.dll, name) : nullptr;
 }
 
 void Reset() {
   using Fn = void (*)();
-  if (auto f = reinterpret_cast<Fn>(::GetProcAddress(g_core.dll, "retro_reset"))) f();
+  if (auto f = reinterpret_cast<Fn>(Symbol(g_core.dll, "retro_reset"))) f();
 }
 
 bool Load(const std::string& core_dll, const std::string& game, const std::string& system_dir,
           const std::string& save_dir, std::string* err) {
-  g_core.dll = LoadLibraryA(core_dll.c_str());
-  if (!g_core.dll) { *err = "can't load " + core_dll + " (error " + std::to_string(GetLastError()) + ")"; return false; }
+  g_core.dll = OpenLibrary(core_dll);
+  if (!g_core.dll) { *err = "can't load " + core_dll + " (" + LibraryError() + ")"; return false; }
   bool ok = Sym(g_core.set_environment, "retro_set_environment") &&
             Sym(g_core.set_video_refresh, "retro_set_video_refresh") &&
             Sym(g_core.set_audio_sample, "retro_set_audio_sample") &&
@@ -466,6 +539,13 @@ bool Load(const std::string& core_dll, const std::string& game, const std::strin
   gi.path = game.c_str();
   if (!g_core.load_game(&gi)) { *err = "core refused " + game; return false; }
   g_core.get_system_av_info(&g_av);
+#ifdef LR_VULKAN
+  if (g_vulkan) {
+    if (!lrvk::Create(g_negotiation, err)) return false;
+    if (g_hw.context_reset) g_hw.context_reset();
+    return true;
+  }
+#endif
   if (g_hw_requested) {
     if (!SizeFramebuffer(int(g_av.geometry.max_width), int(g_av.geometry.max_height))) {
       *err = "GL: framebuffer incomplete";
@@ -483,6 +563,9 @@ void Unload() {
   g_core.unload_game();
   if (g_hw_requested && g_hw.context_destroy) g_hw.context_destroy();
   g_core.deinit();
+#ifdef LR_VULKAN
+  if (g_vulkan) lrvk::Close();
+#endif
   DestroyContext();
   // The core's threads / statics may outlive deinit: leave the DLL loaded until exit.
 }
@@ -491,6 +574,13 @@ void SetButtons(uint16_t buttons) { g_buttons = buttons; }
 void SetTouch(bool down, float x, float y) {
   auto to = [](float v) { return int16_t(std::lround((std::clamp(v, 0.f, 1.f) * 2.f - 1.f) * 0x7FFF)); };
   g_touch = {down, to(x), to(y)};
+}
+
+void SetMotion(const float accel[3], const float gyro[3]) {
+  for (int i = 0; i < 3; ++i) {
+    g_accel[i] = accel[i];
+    g_gyro[i] = gyro[i];
+  }
 }
 
 void SetMouse(int dx, int dy) {

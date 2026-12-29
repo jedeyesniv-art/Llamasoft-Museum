@@ -85,16 +85,36 @@ next", "Collection status and open items", "Ideas from Frogacuda's native T3K").
   -Release -> dist\release + dist\TempestCollection-<date>.zip (no game files; ends with a check that refuses them).
 
 ## Where we are (2026-12-11)
+- Released: **v2.0.12 (2026-12-29)** = T2K's Infinite Superzapper (native + emulated) really is infinite now (szap_avail; NOTES.md).
+  PR #57 (T3K Sheepie save cheats, off by default; by memory) merged. Play folder: t2k, t2k_native, t3k refreshed
+  (.2026-12-29.bak; the release has the same code). Smoke 13/13, ctest 6/6. PRs #55 (Mac .app) and #56 (Tempest Jukebox) reviewed + built here, WAITING on changes asked: #55
+  app_paths.h u8path (accented folders), #56 a launcher crash on file names outside the code page, autoplay OFF by
+  default (owner). Trial fixes logs\pr1229\path_fixes.patch; test build logs\pr1229\jukebox_build. #56's core patch 0009
+  is on the clone's branch test-0009.
+- Released: **v2.0.11 (2026-12-28)** = #50 (TxK Vita's "Trance One" noise: core patch 0008, core rebuilt; NOTES.md) and PRs #53 / #54 /
+  #49 / #51 MERGED (macOS: arcade Tempest, TxK Vita, native T2K's graphics; not tried on a Mac here). TxK Vita has Tilt in
+  Controls, OFF by default (owner; #54 had it on). Smoke 13/13, ctest 6/6. Play folder not refreshed. #52: yes to a GitHub
+  Actions Mac build on each release; the .app PR is to come. MAME patch 0003 changes nothing on Windows: DLL not rebuilt.
+- Released: **v2.0.10 (2026-12-28)** = TxK Vita's mouse between levels and at an open web's ends (from the Museum's GitHub
+  #5 / #6) + everything merged since 2.0.9 (macOS PRs #46 / #47, T4K's Shift tip). Smoke 13/13, ctest 6/6. Play folder:
+  only txk.exe refreshed (the one before: logs\before_txkfix). Not tried with a real mouse / spinner.
 - Released: **v2.0.9 (2026-12-26)** = the 12-25 Museum fixes (TxK Deck pace, TxK in a deep folder, TxK PC states,
   native T2K's built-in shaders, T4K Win7-8 start on the Deck + crash log, SG at 60) + T4K's ending + PR #36's sound
   (zip TempestCollection-v2.0.9.zip). Play folder = the release build (6 exes, SG + T4K helpers); all its .bak files deleted (owner).
   Not tried on a Deck by the owner: this build's TxK pace, T4K's start of the Win7-8 build.
+- 2026-12-27 (in 2.0.10): PRs #46 / #47 (macOS: native T2K + T3K, launcher; MACOS.md) MERGED, both review changes done.
+  Windows build of the merge: smoke 13/13, ctest 6/6, picture hash = the Mac's. build\ = this code; play folder not
+  refreshed. After a T3K shader change here the committed .msl lag until --msl-only is run where spirv-cross is.
+  Next from the contributor: a Mac .app reading the Windows settings / saves; maybe an SDL_GPU native T2K renderer.
+- 2026-12-26 (in 2.0.10): a player missed T4K's Configure Keyboard (in the start-up window our helper
+  answers; HOLD SHIFT at start shows it) - now on the launcher's T4K info card, README.md, the release README.txt
+  (df383d2). Play folder: launcher + README.txt refreshed (.2026-12-26.bak). Shift OWNER-VERIFIED.
 - 2026-12-26: T4K's ENDING CAN BE LEFT (from the Museum:
   after level 100 A on the "press Start" page, or the pad's Start, goes to the title; NOTES.md "T4K's ending could not
   be left"; tested on a copy with Steam kept out, not with a real level-100 finish). PR #36 (sound) MERGED. PRs #46 /
   #47 (macOS: native T2K + T3K, launcher; by memory): built + tested here on Windows (smoke 13/13, picture hash = the
   Mac's), review posted on #46 - two changes asked (build_shaders.py must not need spirv-cross, *.msl -text); owner
-  agrees to a macOS target. #47's launcher OWNER-TESTED (return from a Steam game good). Both now conflict with main (one CMake line, after #36): contributor told.
+  agrees to a macOS target. #47's launcher OWNER-TESTED (return from a Steam game good). (Merged 2026-12-27.)
 - 2026-12-25, UNRELEASED: the Llamasoft Museum's fixes to these programs brought over (TxK's pace on the Deck, native
   T2K's built-in shaders, T4K / SG helpers, TxK PC states: NOTES.md "Fixes brought over from the Llamasoft Museum").
   Play folder refreshed

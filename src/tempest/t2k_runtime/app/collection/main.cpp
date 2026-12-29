@@ -123,6 +123,10 @@ int main(int argc,char** argv){
         if(t2k_vlm::tempest2500)SDL_SetWindowTitle(host.window,"Tempest 2500");
         if(win_w>0 && win_h>0)SDL_SetWindowSize(host.window,win_w,win_h);   // (THE MUSEUM: --winsize)
         if(settings::Num("fullscreen",kFullscreen)&&!exhibit::TheLink().on)require(SDL_SetWindowFullscreen(host.window,true));
+#ifdef __APPLE__
+        // (as t3k_main.cpp: started by the launcher straight into fullscreen, the window never got the keyboard / pad)
+        SDL_SyncWindow(host.window);SDL_RaiseWindow(host.window);
+#endif
         host.use_monitor_clock();
         SDL_SetRenderVSync(host.renderer,std::getenv("T2KN_NO_VSYNC_TEST")||exhibit::TheLink().on?0:1);
         // (collection) tests: T2KN_WINDOW=WxH, the window's size; T2KN_WINSHOT=N:file.bmp,...

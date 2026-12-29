@@ -1,6 +1,9 @@
 #pragma once
 #include "desktop_window.h"
 #include "collection_crt.h"
+#ifndef T2KN_GPU
+#include "sdl_gpu/crt_sdl_gpu.h"   // (MACOS.md) the CRT on SDL GPU
+#endif
 #include "vlm_layer.h"   // (Windows: also through triangle_gpu.h)
 #include "watchdog.h"
 #include "bonus_course.h"
@@ -100,6 +103,9 @@ struct Collection : Window {
         }
 #ifdef T2KN_GPU
         auto& m=(private_renderer?*private_renderer:triangles).materials;
+#else
+        auto& m=triangles.materials;   // (MACOS.md) SDL GPU
+#endif
         m.remaster=remaster();
         m.enhanced_crt=settings::Num("t2k_enhanced",2)==1 && settings::Num("t2k_enhanced_crt",0)==2;
         m.light_trails=m.remaster && settings::Num("crt",2)==2 && settings::Num("t2k_trail_layers",1)!=0;
@@ -134,7 +140,6 @@ struct Collection : Window {
         m.power_floor=read("remaster_pup_floor",.7,0,1);
         m.power_glow=read("remaster_pup_glow",1,0,3);
         m.line=read("remaster_line_width",1.5,.5,5);
-#endif
     }
     void use_monitor_clock(){
         update_materials();
@@ -212,6 +217,12 @@ struct Collection : Window {
             const double ms=double(ticks(kernel)+ticks(user))/10000.;
             p.thread_cpu_ms=ms-thread_cpu_seen;thread_cpu_seen=ms;
         }
+#else
+        // (MACOS.md) the same from the thread's CPU clock
+        if(timespec t{};clock_gettime(CLOCK_THREAD_CPUTIME_ID,&t)==0){
+            const double ms=double(t.tv_sec)*1000.+double(t.tv_nsec)/1e6;
+            p.thread_cpu_ms=ms-thread_cpu_seen;thread_cpu_seen=ms;
+        }
 #endif
         return p;
     }
@@ -270,6 +281,10 @@ struct Collection : Window {
     }
     CollectionCrt crt;
     int crt_graphics=-1;
+#ifndef T2KN_GPU
+    CrtSdlGpu gpu_crt;   // (MACOS.md) the CRT on SDL GPU
+    int crt_graphics_gpu=-1;
+#endif
     SDL_Texture* filter_picture(SDL_Texture* picture)override{
         int graphics=int(settings::NumOften("t2k_enhanced",2));
         if(crt_graphics!=graphics){crt.reset();crt_graphics=graphics;}
@@ -277,18 +292,37 @@ struct Collection : Window {
         const bool layered=graphics==1 && settings::NumOften("t2k_enhanced_crt",0)==2;
         if(layered)mode=2;
         const bool light_layer=graphics==2 && mode==2 && settings::NumOften("t2k_trail_layers",1)!=0;
+#ifdef T2KN_GPU
         ID3D11Texture2D* lights=nullptr;
         ID3D11Texture2D *raster=nullptr,*web=nullptr,*stars=nullptr;
-#ifdef T2KN_GPU
         if(layered || light_layer){
             auto* frame=dynamic_cast<const D3dPicture*>(displayed_frame.get());
             if(layered && frame && frame->has_raster){raster=frame->raster_texture.Get();web=frame->web_texture.Get();stars=frame->star_texture.Get();}
             if(frame && frame->has_light_feed)lights=frame->light_texture.Get();
         }
-#endif
         crt.zoom=float(picture_zoom());crt.spill=float(picture_spill);   // (collection) the picture is drawn larger than the presentation (present)
         {int ow=0,oh=0;SDL_GetRenderOutputSize(renderer,&ow,&oh);crt.fraction=float(render_fraction(oh));}   // (collection) Render resolution
         return crt.filter(renderer,picture,lights,mode,picture_columns,pal?280:240,light_layer || layered,layered,raster,web,stars);
+#else
+        // (MACOS.md) crt_sdl_gpu.h: the same passes on SDL GPU, fed with textures of ours (gpu_source)
+        if(crt_graphics_gpu!=graphics){gpu_crt.reset();crt_graphics_gpu=graphics;}
+        if(!mode)return picture;
+        GpuImage lights,raster,web,stars;
+        if(layered || light_layer){
+            auto* frame=dynamic_cast<const SdlGpuPicture*>(displayed_frame.get());
+            if(layered && frame && frame->has_raster){
+                raster={frame->raster.texture,frame->width,frame->height};
+                web={frame->web.texture,frame->width,frame->height};
+                stars={frame->star.texture,frame->width,frame->height};
+            }
+            if(frame && frame->has_light_feed)lights={frame->light.texture,frame->light_width,frame->light_height};
+        }
+        gpu_crt.zoom=float(picture_zoom());gpu_crt.spill=float(picture_spill);
+        {int ow=0,oh=0;SDL_GetRenderOutputSize(renderer,&ow,&oh);gpu_crt.fraction=float(render_fraction(oh));}
+        auto* filtered=gpu_crt.filter(renderer,triangles.work(),gpu_source(picture),lights,mode,int(picture_columns),pal?280:240,
+                                      light_layer || layered,layered,raster,web,stars);
+        return filtered?filtered:picture;
+#endif
     }
     void overlay() override {
         {   // the menu in the window's own pixels, as every other game's (not the picture's 960 x 720: soft letters)
@@ -569,10 +603,10 @@ struct Collection : Window {
         const int32_t height=settings::Num("t2k_bonus_height",0)!=0?0x3C00000:0x1400000;
         memory.write_long(0x7d0c,uint32_t(height));memory.write_long(0x7d10,uint32_t(-height));
         // (collection) CHEATS, as the emulated T2K (t2k.cpp BeforeFrame): keypad cheats (chenable: Option skips a
-        // level, 6 warps), infinite Superzapper (cleared at every game start), Beastly earned (system flags bit 2),
+        // level, 6 warps), infinite Superzapper (szap_avail: always a full one left), Beastly earned (system flags bit 2),
         // every start level (t2k_max / trad_max; game over keeps only the level reached, end_game.cpp).
         if(settings::Num("cheat_keys",0)!=0)memory.write_word(0xeaa4,1);
-        if(settings::Num("cheat_inf_zap",0)!=0)memory.write_word(0xe9c6,1);
+        if(settings::Num("cheat_inf_zap",0)!=0 && int16_t(memory.read_word(0xca68))<1)memory.write_word(0xca68,1);
         if(settings::Num("cheat_beastly",0)!=0)memory.write_byte(0x80b0,uint8_t(memory.read_byte(0x80b0)|4));
         if(settings::Num("cheat_levels",0)!=0){
             if(int16_t(memory.read_word(0xe9ee))<98)memory.write_word(0xe9ee,98);
