@@ -28,10 +28,12 @@
 //   t4k       Tempest 4000 (Steam)     its ADPCM WAVs (the Windows 7 build's; the Windows 10 build's are xWMA)
 //   polybius  Polybius (Steam)         the WAVs inside 001.larch
 //   moose     Moose Life (Steam)       the same
-//   akka      Akka Arrh (Steam)        its whole recordings only: the game plays most of its music from notes
-//   irobot    I, Robot (Steam)         the same
-// NOT YET: Space Giraffe and Gridrunner Revolution (xWMA wave banks: a WMA decoder), the 8-bit games (their tunes
-// are code), Llamasoft: The Jeff Minter Story (assets.pie).
+//   d2k       Defender 2000 (Jaguar)   modules in the cartridge, as Tempest 2000's
+//   llamazap  Llamazap (Falcon)        modules on the disk image, six channels each
+//   giraffe   Space Giraffe (Steam)    an XACT wave bank: MS-ADPCM and Windows Media (wma_win.cpp: Windows' decoder)
+//   grrev     Gridrunner Revolution    the same (Steam)
+// LEFT OUT: Akka Arrh, I, Robot (a couple of whole recordings each, the rest played from notes: owner 2026-12-29).
+// NOT YET: the 8-bit games (their tunes are code), Llamasoft: The Jeff Minter Story (assets.pie).
 //
 // Portable: the C++ library and three decoders (stb_vorbis, rmodtracker, our MS-ADPCM); no windows.h here.
 #define _CRT_SECURE_NO_WARNINGS

@@ -29,7 +29,8 @@ high scores, on this PC and online; v1.1.1: Android (online scores, buttons for 
 Owner 2026-12-27: the second PC is the release itself; the known hitches are fine.
 
 THE LIGHT SYNTHS' MUSIC PLAYER (2026-12-29; docs/lightsynth/LIGHTSYNTH.md The music player): the games'
-own music in every light synth's menu and in the Lightshow (Y), as in the museum. TO TRY: by hand with a pad; Android.
+own music in every light synth's menu and in the Lightshow (Y), as in the museum; 10 games now (Defender 2000, Llamazap,
+Space Giraffe, Gridrunner Revolution added). TO TRY: by hand with a pad; Android.
 Tempest synced again, to v2.1 (9ec1e6d): its Mac app and jukebox came along, unused here.
 
 TEMPEST SYNCED to the Tempest Collection's v2.0.12 (24e5b94; 2026-12-29; docs/tempest/NOTES.md): T2K's Infinite

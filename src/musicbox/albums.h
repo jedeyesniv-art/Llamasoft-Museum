@@ -15,6 +15,8 @@ struct Track {
   uint64_t off = 0, size = 0;   // (size 0: the whole file)
   bool larch = false;           // inside a .larch: scrambled
   double secs = 0;              // (0: not known until it is read)
+  std::vector<uint8_t> head;    // goes before the bytes read (a WAV's head, for a track in a sound bank)
+  int channels = 4;             // (a module: 6 = Llamazap's, whose tag says 4)
 };
 struct Album {
   std::string id, title, note;

@@ -340,6 +340,12 @@ Owner: "Lightshow mode in the Launcher could have access to a similar music play
 the individual lightsynths get the music player too?" The Lightsynth Collection has no games to take music from.
 - THE LIBRARY: src/musicbox/albums.* (what musicbox.exe read the games' music with, split out of it: both use it).
   A new game's music = a few lines in Albums(): the museum and the synths get it together.
+  MORE GAMES (owner, same day: "Defender 2000, Space Giraffe and Gridrunner Rev?"): Defender 2000's 7 modules (as Tempest
+  2000's); Llamazap's 7 (found on the way: SIX channels though tagged M.K. - the file sizes on its disk prove it; Decode
+  writes 6CHN); Space Giraffe's 4 and Gridrunner Revolution's 12 recordings: XACT wave banks (BankAlbum), one MS-ADPCM, the
+  rest Windows Media 2 through Windows' own decoder (wma_win.cpp; nothing shipped; checked against ffmpeg: the same).
+  The banks name no track: "Track N". Akka Arrh and I, Robot taken out (a couple of tracks each: owner). NOTHING MORE: the iOS games only have jingles; Defender 2 and the other ST disks no
+  plain modules.
 - THE PLAYER: src/musicbox/player.* - inside each synth's own program: a worker thread lists the albums and reads a track
   (the next one 20 s before the end), miniaudio plays it; each track evened out in loudness; the volume is its own x
   the launcher's master volume. THE SYNTH HEARS IT STRAIGHT, at full level whatever the volume (music::PlayerOn /

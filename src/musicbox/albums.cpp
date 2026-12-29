@@ -16,6 +16,11 @@ extern "C" {
 #include "stb_vorbis.c"
 
 namespace musicbox {
+
+// wma_win.cpp: Windows Media through Windows' own decoder (elsewhere there is none, and no game that needs it).
+bool CanDecodeWma();
+bool DecodeWma(const uint8_t* data, size_t size, int channels, int rate, int align, int bytes_s, std::vector<int16_t>& stereo);
+
 namespace {
 
 namespace fs = std::filesystem;
@@ -194,7 +199,7 @@ std::vector<fs::path> FilesIn(const fs::path& dir, const char* ext, bool deep = 
 // ---------------------------------------------------------------------------------------------- WAV in
 
 struct Wav {
-  int tag = 0, channels = 0, rate = 0, align = 0, bits = 0, block_samples = 0;
+  int tag = 0, channels = 0, rate = 0, bytes_s = 0, align = 0, bits = 0, block_samples = 0;
   size_t data = 0, size = 0;   // the samples: where in the bytes, how many bytes
   std::vector<int16_t> coefs;  // (MS-ADPCM: its own table)
   bool ok = false;
@@ -212,6 +217,7 @@ Wav WavHead(const Bytes& b, uint64_t total) {
       w.tag = U16(f);
       w.channels = U16(f + 2);
       w.rate = int(U32(f + 4));
+      w.bytes_s = int(U32(f + 8));
       w.align = U16(f + 12);
       w.bits = U16(f + 14);
       if (w.tag == 0xFFFE && n >= 26 && at + 8 + 26 <= b.size()) w.tag = U16(f + 24);   // (extensible: the real format)
@@ -228,12 +234,13 @@ Wav WavHead(const Bytes& b, uint64_t total) {
     at += 8 + n + (n & 1);
   }
   w.ok = w.data && w.channels >= 1 && w.channels <= 2 && w.rate > 0 && w.align > 0 &&
-         ((w.tag == 1 && (w.bits == 8 || w.bits == 16 || w.bits == 24 || w.bits == 32)) || (w.tag == 3 && w.bits == 32) || w.tag == 2);
+         ((w.tag == 1 && (w.bits == 8 || w.bits == 16 || w.bits == 24 || w.bits == 32)) || (w.tag == 3 && w.bits == 32) || w.tag == 2 || w.tag == 0x161);
   return w;
 }
 
 double WavSeconds(const Wav& w) {
   if (!w.ok) return 0;
+  if (w.tag == 0x161) return w.bytes_s > 0 ? double(w.size) / w.bytes_s : 0;
   if (w.tag == 2) {
     const int per = w.block_samples ? w.block_samples : (w.align - 7 * w.channels) * 8 / (4 * w.channels) + 2;
     return double(w.size / w.align) * per / w.rate;
@@ -250,6 +257,7 @@ bool WavDecode(const Bytes& b, std::vector<int16_t>& out, int& rate) {
   rate = w.rate;
   const uint8_t* d = &b[w.data];
   const int ch = w.channels;
+  if (w.tag == 0x161) return DecodeWma(d, w.size, ch, w.rate, w.align, w.bytes_s, out);
   auto put = [&](int l, int r) { out.push_back(Clip(l)); out.push_back(Clip(r)); };
   if (w.tag == 1 || w.tag == 3) {
     const int bytes = w.bits / 8;
@@ -320,7 +328,7 @@ double WavFileSeconds(const fs::path& p) {
 }
 
 // A ProTracker module's length in bytes, from its own header (0: not one).
-size_t ModSize(const uint8_t* m, size_t left) {
+size_t ModSize(const uint8_t* m, size_t left, int channels) {
   if (left < 1084 || m[950] == 0 || m[950] > 128) return 0;
   for (int i = 0; i < 20; i++)
     if (m[i] != 0 && (m[i] < 32 || m[i] > 126)) return 0;   // (its title: text - not four letters that happen to say M.K.)
@@ -331,8 +339,83 @@ size_t ModSize(const uint8_t* m, size_t left) {
   }
   int patterns = 0;
   for (int i = 0; i < 128; i++) patterns = std::max<int>(patterns, m[952 + i] + 1);
-  const size_t n = 1084 + size_t(patterns) * 1024 + samples;
+  const size_t n = 1084 + size_t(patterns) * 256 * size_t(channels) + samples;
   return n <= left ? n : 0;
+}
+
+// Every ProTracker module inside a file (a cartridge, a disk).
+void ModAlbum(std::vector<Album>& out, const char* id, const char* title, const char* note, const fs::path& file, int channels) {
+  const Bytes b = ReadAt(file, 0, 0);
+  Album a{id, title, note, {}};
+  for (size_t i = 1080; i + 4 <= b.size(); i++) {
+    if (memcmp(&b[i], "M.K.", 4)) continue;
+    const size_t at = i - 1080, n = ModSize(&b[at], b.size() - at, channels);
+    if (!n) continue;
+    std::string name(reinterpret_cast<const char*>(&b[at]), 20);
+    name = name.c_str();
+    while (!name.empty() && name.back() == ' ') name.pop_back();
+    for (char& c : name) if (static_cast<unsigned char>(c) < 32 || static_cast<unsigned char>(c) > 126) c = ' ';
+    const std::string own = Lower(title) + "-";   // "llamazap-rave" -> "Rave", "llamazap-1" -> "Tune 1", "level4" -> "Level 4"
+    if (name.rfind(own, 0) == 0) name = name.substr(own.size());
+    if (!name.empty() && name.find_first_not_of("0123456789") == std::string::npos) name = "Tune " + name;
+    if (!name.empty() && islower(static_cast<unsigned char>(name[0]))) {
+      name[0] = char(toupper(static_cast<unsigned char>(name[0])));
+      const size_t digit = name.find_first_of("0123456789");
+      if (digit != std::string::npos && digit > 0 && name[digit - 1] != ' ') name.insert(digit, " ");
+    }
+    Track t{name.empty() ? "Tune " + std::to_string(a.tracks.size() + 1) : Pretty(name), file, at, n, false, 0};
+    t.channels = channels;
+    a.tracks.push_back(t);
+    i = at + n - 1;
+  }
+  if (!a.tracks.empty()) out.push_back(a);
+}
+
+// The recordings in an XACT wave bank (.xwb, Space Giraffe and Gridrunner Revolution): MS-ADPCM or Windows Media, the
+// banks name none of them. Each is given a WAV's head, so that Decode reads it as one.
+void BankAlbum(std::vector<Album>& out, const char* id, const char* title, const char* folder, const char* bank, const char* note) {
+  const fs::path game = SteamGame(folder);
+  if (game.empty()) return;
+  const fs::path file = game / bank;
+  std::error_code ec;
+  const uint64_t total = fs::file_size(file, ec);
+  if (ec) return;
+  const Bytes b = ReadAt(file, 0, 65536);   // (its tables come first)
+  if (b.size() < 52 || memcmp(b.data(), "WBND", 4)) return;
+  const size_t info = U32(&b[12]), table = U32(&b[20]);
+  const uint64_t data = U32(&b[44]);
+  if (info + 84 > b.size()) return;
+  const uint32_t count = U32(&b[info + 4]), each = U32(&b[info + 72]);
+  if (each < 24) return;   // (a compact bank: none of ours)
+  Album a{id, title, note, {}};
+  for (uint32_t i = 0; i < count && table + size_t(i + 1) * each <= b.size(); i++) {
+    const uint8_t* e = &b[table + size_t(i) * each];
+    const uint32_t samples = U32(e) >> 4, fmt = U32(e + 4), size = U32(e + 12);
+    const uint64_t off = data + U32(e + 8);
+    const int tag = int(fmt & 3), ch = int(fmt >> 2 & 7), rate = int(fmt >> 5 & 0x3ffff), packed = int(fmt >> 23 & 255);
+    if (ch < 1 || ch > 2 || rate <= 0 || off + size > total || double(samples) / rate < 20) continue;
+    int wav_tag, align, bits = 4;
+    uint32_t bytes_s;
+    if (tag == 2) {   // MS-ADPCM
+      wav_tag = 2, align = (packed + 22) * ch;
+      bytes_s = uint32_t(double(size) / samples * rate);
+    } else if (tag == 3 && !(fmt >> 31) && CanDecodeWma()) {   // Windows Media Audio 2: two small tables (xact's own)
+      static const int kAlign[] = {929, 1487, 1280, 2230, 8917, 8192, 4459, 5945, 2304, 1536, 1485, 1008, 2731, 4096, 6827, 5462, 1280};
+      static const int kBytes[] = {12000, 24000, 4000, 6000, 8000, 20000, 2500};
+      if ((packed & 31) >= 17 || (packed >> 5) >= 7) continue;
+      wav_tag = 0x161, align = kAlign[packed & 31], bits = 16;
+      bytes_s = uint32_t(kBytes[packed >> 5]);
+    } else continue;
+    Track t{"Track " + std::to_string(a.tracks.size() + 1), file, off, size, false, double(samples) / rate};
+    auto u32 = [&](uint32_t v) { for (int k = 0; k < 4; k++) t.head.push_back(uint8_t(v >> (k * 8))); };
+    auto u16 = [&](int v) { t.head.push_back(uint8_t(v)), t.head.push_back(uint8_t(v >> 8)); };
+    auto four = [&](const char* s) { t.head.insert(t.head.end(), s, s + 4); };
+    four("RIFF"), u32(36 + size), four("WAVE"), four("fmt "), u32(16);
+    u16(wav_tag), u16(ch), u32(uint32_t(rate)), u32(bytes_s), u16(align), u16(bits);
+    four("data"), u32(size);
+    a.tracks.push_back(t);
+  }
+  if (!a.tracks.empty()) out.push_back(a);
 }
 
 void LarchAlbum(std::vector<Album>& out, const char* id, const char* title, const char* folder, const char* note) {
@@ -354,18 +437,6 @@ void LarchAlbum(std::vector<Album>& out, const char* id, const char* title, cons
   if (!a.tracks.empty()) out.push_back(a);
 }
 
-// A game's whole recordings among its loose WAVs (Akka Arrh, I, Robot: the rest of their music is played from notes).
-void LooseAlbum(std::vector<Album>& out, const char* id, const char* title, const char* folder, const char* sub, const char* note) {
-  const fs::path game = SteamGame(folder);
-  if (game.empty()) return;
-  Album a{id, title, note, {}};
-  for (const fs::path& p : FilesIn(game / sub, ".wav", true)) {
-    const double secs = WavFileSeconds(p);
-    if (secs >= 25) a.tracks.push_back({Pretty(p.stem().string()), p, 0, 0, false, secs});
-  }
-  if (!a.tracks.empty()) out.push_back(a);
-}
-
 }  // namespace
 
 std::vector<Album> Albums() {
@@ -378,21 +449,11 @@ std::vector<Album> Albums() {
     if (!fs::exists(rom, ec))
       for (const fs::path& p : FilesIn(tempest, ".jag"))
         if (p.filename().string().find("2000") != std::string::npos) rom = p;
-    const Bytes b = ReadAt(rom, 0, 0);
-    Album a{"t2k", "Tempest 2000", "Atari Jaguar, 1994", {}};
-    for (size_t i = 1080; i + 4 <= b.size(); i++) {
-      if (memcmp(&b[i], "M.K.", 4)) continue;
-      const size_t at = i - 1080, n = ModSize(&b[at], b.size() - at);
-      if (!n) continue;
-      std::string name(reinterpret_cast<const char*>(&b[at]), 20);
-      name = name.c_str();
-      while (!name.empty() && name.back() == ' ') name.pop_back();
-      for (char& c : name) if (static_cast<unsigned char>(c) < 32 || static_cast<unsigned char>(c) > 126) c = ' ';
-      a.tracks.push_back({name.empty() ? "Tune " + std::to_string(a.tracks.size() + 1) : Pretty(name), rom, at, n, false, 0});
-      i = at + n - 1;
-    }
-    if (!a.tracks.empty()) out.push_back(a);
+    ModAlbum(out, "t2k", "Tempest 2000", "Atari Jaguar, 1994", rom, 4);
   }
+  ModAlbum(out, "d2k", "Defender 2000", "Atari Jaguar, 1996", g_root / "Atari" / "Defender 2000 (1996).jag", 4);
+  // (its modules have six channels, whatever their "M.K." says; each file lies in one piece on the disk)
+  ModAlbum(out, "llamazap", "Llamazap", "Atari Falcon030, 1993", g_root / "Atari" / "Llamazap (Falcon030).st", 6);
   {   // Tempest 3000: the Ogg streams in our disc image (tools/tempest/t3k_compress.py made it)
     const fs::path nuz = tempest / "Tempest 3000.nuz";
     const Bytes head = ReadAt(nuz, 0, 32);
@@ -415,6 +476,8 @@ std::vector<Album> Albums() {
       a.tracks.push_back({Pretty(p.stem().string()), p, 0, 0, false, 0});
     if (!a.tracks.empty()) out.push_back(a);
   }
+  BankAlbum(out, "giraffe", "Space Giraffe", "Space Giraffe", "media/sounds/Soundtracks.xwb", "From your Steam copy");
+  BankAlbum(out, "grrev", "Gridrunner Revolution", "GridRunner Revolution", "Media/sounds/SoundTracks.xwb", "From your Steam copy");
   {   // Tempest 4000
     const fs::path game = SteamGame("Tempest 4000");
     Album a{"t4k", "Tempest 4000", "From your Steam copy", {}};
@@ -425,8 +488,6 @@ std::vector<Album> Albums() {
   }
   LarchAlbum(out, "polybius", "Polybius", "POLYBIUS", "From your Steam copy");
   LarchAlbum(out, "moose", "Moose Life", "MLBeta01", "From your Steam copy");
-  LooseAlbum(out, "akka", "Akka Arrh", "Akka Arrh", "Assets/Sounds", "Its recordings - the game plays the rest from notes");
-  LooseAlbum(out, "irobot", "I, Robot", "I_Robot", "Assets/Sounds", "Its recordings - the game plays the rest from notes");
   return out;
 }
 
@@ -434,7 +495,9 @@ std::vector<Album> Albums() {
 
 bool Decode(const Track& t, std::vector<int16_t>& pcm, int& rate) {
   Bytes b = t.larch ? Larch(t.file).Read(t.off, t.size) : ReadAt(t.file, t.off, t.size);
+  if (!t.head.empty()) b.insert(b.begin(), t.head.begin(), t.head.end());
   if (b.size() < 16) return false;
+  if (t.channels == 6 && b.size() > 1084) memcpy(&b[1080], "6CHN", 4);
   if (!memcmp(b.data(), "RIFF", 4)) return WavDecode(b, pcm, rate);
   if (!memcmp(b.data(), "OggS", 4)) {
     int channels = 0;
