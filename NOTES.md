@@ -2891,6 +2891,10 @@ level 1's before the start), the drawn places logged (--enemylog, .mx: kind 9 = 
   launcher_settings.txt). Boards have fixed names (BoardsOf in launcher_scores.cpp -> make_boards.py -> boards.js: a new
   game = make it again and deploy). Not checked for cheating beyond the most a score can be.
   Try it: node server/scores/local.mjs 8787; llamasoft --scores=http://127.0.0.1:8787. Smoke: scores_online.
+- DEFLEX (iOS): ONE TOTAL (owner 2026-12-29: 52 boards a level each were "overwhelming and meaningless"): the best of each level
+  added up, one row a player with how many levels, everywhere (panel, glance, online). The levels' own lines stay in
+  touchHLE_scores.txt. Online it is the game's own Total board (802141: the game was never seen to send it), which the
+  server took already; its old level boards are no longer shown, and refused once the server is deployed again.
 - THE GLANCE (owner 2026-12-27: score chasing; launcher_scores.cpp Look -> lview::SetGlance): the selected game's best
   scores in the grid's and mosaic's bar, one at a time (4.5 s, faded; the chosen version's boards first), and the chosen
   version's top three in the List's panel. Read after 0.3 s on a game; the online best only with sharing on, asked for

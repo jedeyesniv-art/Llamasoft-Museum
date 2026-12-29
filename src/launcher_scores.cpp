@@ -246,20 +246,43 @@ std::vector<std::pair<std::string, Entry>> IosLines() {   // {app, its score; `n
   }
   return out;
 }
+// Is this name on a score the player's own: theirs now, the one before the launcher had one for all, or none yet?
+bool Mine(const std::string& n, const std::string& name) {
+  return n.empty() || n == "Player" || n == name || n == settings::Str("mino_player", "");
+}
+// Deflex keeps a score a level: shown and sent as one, the best of each level added up (owner 2026-12-29: 52 boards said
+// nothing). One a player, whatever they were called; its time: when it last grew. `note`: how many levels.
+constexpr const char* kDeflex = "uk.co.llamasoft.deflex";
+constexpr const char* kDeflexTotal = "802141";   // (the game's own board for it, which it has not been seen to send)
+std::vector<Entry> DeflexTotals(const std::string& name) {
+  struct Sum { std::map<int, int64_t> best; std::string name; int64_t time = 0, sent = 0; };
+  std::map<std::string, Sum> by;   // "": the player
+  for (const auto& [app, e] : IosLines()) {
+    const int n = app == kDeflex ? DeflexLevel(e.note) : 0;
+    if (app != kDeflex || e.score <= 0 || (!n && e.note != kDeflexTotal)) continue;
+    Sum& s = by[Mine(e.name, name) ? "" : e.name];
+    if (s.name.empty() || (e.name != "Player" && !e.name.empty())) s.name = e.name;
+    int64_t& best = n ? s.best[n] : s.sent;
+    if (e.score > best) best = e.score, s.time = std::max(s.time, e.time);
+  }
+  std::vector<Entry> out;
+  for (const auto& [who, s] : by) {
+    int64_t sum = 0;
+    for (const auto& [n, score] : s.best) sum += score;
+    out.push_back({std::max(sum, s.sent), who.empty() && !name.empty() ? name : s.name, s.time,
+                   s.best.empty() ? "" : std::to_string(s.best.size()) + (s.best.size() == 1 ? " level" : " levels")});
+  }
+  return out;
+}
 std::vector<Board> Ios(const std::string& app) {
+  if (app == kDeflex) return {Make("Total", DeflexTotals(settings::Str("player_name", "")))};
   std::map<std::string, std::vector<Entry>> by;
   for (const auto& [a, e] : IosLines())
     if (a == app) by[e.note].push_back({e.score, e.name, e.time, ""});
   std::vector<Board> out;
   for (const IosBoard& b : kIosBoards)
     if (const auto it = by.find(b.id); app == b.app && it != by.end()) out.push_back(Make(b.name, it->second, b.times)), by.erase(it);
-  std::map<int, Board> levels;
-  for (const auto& [id, e] : by) {
-    const int n = app == "uk.co.llamasoft.deflex" ? DeflexLevel(id) : 0;
-    if (n) levels[n] = Make("Level " + std::to_string(n), e);
-    else out.push_back(Make("Board " + id, e));
-  }
-  for (auto& [n, b] : levels) out.push_back(std::move(b));
+  for (const auto& [id, e] : by) out.push_back(Make("Board " + id, e));
   return out;
 }
 
@@ -289,11 +312,6 @@ std::vector<BoardId> BoardsOf(const std::string& tile) {
     const std::string app = g->app_id, pre = tile + ":";
     for (const IosBoard& b : kIosBoards)
       if (app == b.app) out.push_back({pre + b.id, b.name, b.times ? Of::Hundredths : Of::Points});
-    if (app == "uk.co.llamasoft.deflex")
-      for (int n = 1, id; n <= 52; ++n) {
-        for (id = 803016; DeflexLevel(std::to_string(id)) != n; id += 10) {}
-        out.push_back({pre + std::to_string(id), "Level " + std::to_string(n)});
-      }
     return out;
   }
   for (const games8::Version& v : games8::All()) {
@@ -640,12 +658,14 @@ std::vector<online::Best> Bests(const std::string& name) {
     if (n.find(",state,") != std::string::npos || n.find(",speed=") != std::string::npos) continue;
     out.push_back({RunKey(*v, r), r.score, r.time, r.version, n.find(",time,") != std::string::npos});
   }
-  const std::string before = settings::Str("mino_player", "");
   for (const auto& [app, l] : IosLines()) {
     const minotaur::Game* g = minotaur::OfApp(app.c_str());
-    if (g && l.score > 0 && (l.name.empty() || l.name == "Player" || l.name == name || l.name == before))
+    if (g && app != kDeflex && l.score > 0 && Mine(l.name, name))
       out.push_back({std::string(g->id) + ":" + l.note, l.score, l.time, g->id, false});   // (note: the board, here)
   }
+  if (const minotaur::Game* g = minotaur::OfApp(kDeflex))
+    for (const Entry& e : DeflexTotals(name))
+      if (e.name == name) out.push_back({std::string(g->id) + ":" + kDeflexTotal, e.score, e.time, g->id, false});
   return out;
 }
 
