@@ -1,4 +1,4 @@
-# neon_pad_check.gd - a test, never in a visit (--x=warp23,holosynth5,neonpad): Neon in the holodeck has the whole pad
+# neon_pad_check.gd - a test, never in a visit (--x=warp23,holosynth5,holoneon): Neon in the holodeck has the whole pad
 # (main.gd _neon_all), with a pretend one: every button and both sticks reach it and do nothing else, L3 walks, and there
 # the strip opens. Prints each and "neonpad: N wrong".
 extends Node
@@ -19,7 +19,7 @@ func _ready() -> void:
 
 func _say(what: String, got: bool, want := true) -> void:
 	if got != want: wrong += 1
-	print("neonpad: %s: %s%s" % [what, got, "" if got == want else "  WRONG"])
+	print("%s: %s: %s%s" % ["neonpad" if get_script().resource_path.ends_with("neon_pad_check.gd") else "theatrecheck", what, got, "" if got == want else "  WRONG"])
 
 
 func _wait(s: float) -> void:

@@ -30,6 +30,11 @@ const Look := preload("res://look.gd")
 const CorridorSet := preload("res://corridor_set.gd")
 const HoloPanel := preload("res://holo_panel.gd")
 const SynthDesk := preload("res://synth_desk.gd")
+const TheatreShow := preload("res://theatre_show.gd")
+const TheatreMix := preload("res://theatre_mix.gd")
+const TheatreEar := preload("res://theatre_ear.gd")
+const VlmStack := preload("res://vlm_stack.gd")
+const NeonCloud := preload("res://neon_cloud.gd")
 const Theatre := preload("res://theatre.gd")
 const TheatreStrip := preload("res://theatre_strip.gd")
 const Ui := preload("res://ui.gd")
@@ -141,6 +146,19 @@ var focus_side := 1.0                 # ... from this side of it (+1: the door's
 var at_panel := 0.0                   # the visitor before the panel (its side; 0: not)
 var walk := false                     # a program running, the visitor walking (Rescue, a lightsynth: no pause of their own)
 var l3_at := -9.0
+var show := TheatreShow.new()           # the Lightshow: every lightsynth in turn, mixed (`synth`: the one on air)
+var mix: Node                           # its picture (theatre_mix.gd)
+var ear := TheatreEar.new()             # the music's beats and moments
+var stacks := {}                        # DEPTH: "vlm", "vlm2" -> vlm_stack.gd
+var cloud: Node3D                       # ... Neon's neon_cloud.gd
+var cloud_pivot: Node3D
+var depth_of := ""                      # the synth now running with its depth sent ("": none)
+var depth_n := 0
+var th_readys := {}                     # synth id -> how long its picture has been fit to be seen (s)
+var th_told := {}                       # (the show: given its effect for this turn)
+var show_a := true                      # A, B held last frame
+var show_b := true
+var show_new := 0.0                     # seconds since the show's last change (its name shown)
 var told := [0, [0, 0, 0, 0, 0, 0]]   # (the lightsynth's pad as sent: neon_pad_check.gd)
 # THE LIGHTSYNTHS' THEATRE (2026-12-29; theatre.gd the room, theatre_strip.gd the controls): X, from anywhere in the
 # holodeck while a lightsynth runs, brings up a strip of cells along the foot of the view - the synth, its effect, what
@@ -158,6 +176,7 @@ var desk_rest := 0.0
 var desk_ear := "pc"
 var theatre: Theatre
 var strip: TheatreStrip
+var th_view := 0                        # the view chosen (theatre.gd VIEWS)
 var th_level := 100                   # the music's level here (%)
 var th_music := ""                    # what the visitor last chose to hear with a synth: "" (nothing yet: THE FIRST ALBUM), "silence", "pc", "<album>:<track>"
 var th_began := false                 # the music was begun by the theatre: it ends with it
@@ -166,7 +185,6 @@ var th_was := []                      # (the music as it was last frame: a chang
 var th_next := -1                     # the synth chosen on the strip, rested on for TAB_REST before it starts
 var th_rest := 0.0
 var th_press := [0, 0]                # a button of the synth's own pressed for the visitor: [its bit, frames left]
-var th_ready := 0.0                   # (how long the synth has been past its title)
 var th_wait := 0.0                    # (how long a VLM has waited for its music's file)
 var th_quiet := 0.0                   # (how long it has been played with nothing asked: the prompt goes)
 var desk_hold := 0.0                  # (started again for another track: its last picture kept up this long)
@@ -304,6 +322,16 @@ func setup(main_: Node, room7_: Node, ud: String, port: int) -> void:
 	strip.on_effect = _strip_effect
 	strip.foot = func() -> String: return note if Time.get_ticks_msec() / 1000.0 < note_until else ""
 	music = desk.player
+	music.bus = ear.bus()
+	mix = TheatreMix.new()
+	add_child(mix)
+	move_child(mix, 0)   # (drawn before the theatre's soft copy of it)
+	show.can = func(i: int) -> bool: return _synth_note(SYNTHS[i][2]) == ""
+	show.ready = func(i: int) -> bool: return float(th_readys.get(SYNTHS[i][2], 0.0)) > 1.0
+	show.on_air = func(i: int) -> void:
+		synth = i
+		show_new = 0.0
+		_panel_fill(true)
 	position.y = lv   # (lifted last: all of it was built from 0 - the lamps aimed there too)
 	visible = false
 
@@ -602,7 +630,7 @@ func _place_leaves() -> void:
 # The holodeck: the grid below and above, the panel a few metres in.
 func _build_holodeck() -> void:
 	var sh := Shader.new()
-	sh.code = Theatre.GRID
+	sh.code = Theatre.GRID.replace("//AROUND", Theatre.AROUND)
 	for y in [0.0, 12.0]:
 		var m := MeshInstance3D.new()
 		var p := PlaneMesh.new()
@@ -635,6 +663,9 @@ func _build_holodeck() -> void:
 	if cfg.load(cfg_path) == OK:
 		theatre.seat = clampi(int(cfg.get_value("theatre", "seat", 1)), 0, Theatre.SEATS.size() - 1)
 		theatre.floor_look = clampi(int(cfg.get_value("theatre", "floor", 2)), 0, Theatre.FLOORS.size() - 1)
+		th_view = clampi(int(cfg.get_value("theatre", "view", 0)), 0, Theatre.VIEWS.size() - 1)
+		theatre.view = th_view
+		show.seconds = int(cfg.get_value("theatre", "show", 40))
 		th_level = clampi(int(cfg.get_value("theatre", "level", 100)), 10, 100)
 		th_music = str(cfg.get_value("theatre", "music", ""))
 
@@ -778,7 +809,7 @@ func busy() -> bool:
 
 # Neon in play: every button and both sticks are its own (main.gd _neon_all); the strip is up from L3's walk.
 func neon_all() -> bool:
-	return synth >= 0 and SYNTHS[synth][2] == "neon" and inside and not walk and not focus and not desk.synth and not arcade.busy()
+	return synth >= 0 and SYNTHS[synth][2] == "neon" and inside and not show.on and not walk and not focus and not desk.synth and not arcade.busy()
 
 
 func running() -> bool:
@@ -812,6 +843,7 @@ func walking() -> bool:
 
 func _name() -> String:
 	if loaded >= 0: return GAMES[loaded][0]
+	if show.on: return "LIGHTSHOW"
 	if synth >= 0: return SYNTHS[synth][0]
 	return ""
 
@@ -1022,6 +1054,7 @@ func _load_synth(i: int) -> void:
 		_say("%s: %s" % [SYNTHS[i][0], why.to_lower()])
 		return
 	var kept := [desk.look.music, desk.look.album, desk.look.track, th_began] if synth >= 0 else []
+	theatre.view = _view_for(SYNTHS[i][2], false)
 	put_down()
 	_to_play(theatre.pitch())
 	synth = i
@@ -1036,9 +1069,38 @@ func _load_synth(i: int) -> void:
 	_panel_fill(true)
 
 
+# The Lightshow from the glass panel: any synth first, the rest in turn.
+func _load_show() -> void:
+	if show.on: return
+	var i := synth
+	if i < 0:
+		var may := range(SYNTHS.size()).filter(func(k: int) -> bool: return _synth_note(SYNTHS[k][2]) == "")
+		if may.is_empty():
+			_say("The Lightshow: no lightsynth is here")
+			return
+		_load_synth(may.pick_random())
+	if synth >= 0: _show_begin()
+
+
+func _show_begin() -> void:
+	show.begin(SYNTHS.size(), synth)
+	th_told.clear()
+	show_a = true
+	show_b = true
+	show_new = 0.0
+	th_quiet = 0.0
+	_panel_fill(true)
+
+
+# The view for a synth: the one chosen - Depth only where there is one (not in the show).
+func _view_for(id: String, in_show: bool) -> int:
+	return th_view if th_view != Theatre.DEPTH or (id in DESK_IDS and not in_show) else Theatre.SCREEN_VIEW
+
+
 func put_down() -> void:
 	if not running(): return
 	if synth >= 0: _music_end()
+	show.end()
 	if desk.synth: desk.synth_end()
 	loaded = -1
 	synth = -1
@@ -1067,6 +1129,8 @@ func _save_room() -> void:
 	cfg.set_value("theatre", "seat", theatre.seat)
 	cfg.set_value("theatre", "floor", theatre.floor_look)
 	cfg.set_value("theatre", "level", th_level)
+	cfg.set_value("theatre", "view", th_view)
+	cfg.set_value("theatre", "show", show.seconds)
 	cfg.set_value("theatre", "music", th_music)
 	cfg.save(cfg_path)
 
@@ -1084,14 +1148,16 @@ func _panel_fill(now := false) -> void:
 		prog.append({"id": "game%d" % i, "text": (GAMES[i][0] as String).to_upper(), "note": "RUNNING" if i == loaded else _buy_note(GAMES[i][1]) if buy else "NOT INSTALLED" if why != "" else "", "off": why != "", "buy": buy})
 	var syn: Array = []
 	if synth >= 0: syn.append({"id": "end", "text": "SCREEN OFF", "mark": true})
+	syn.append({"id": "show", "text": "LIGHTSHOW", "note": "ON THE SCREEN" if show.on else "ALL OF THEM, MIXED"})
 	for i in SYNTHS.size():
 		var why := _synth_note(SYNTHS[i][2])
 		var sbuy := not _bought(SYNTHS[i][2])
-		syn.append({"id": "synth%d" % i, "text": SYNTHS[i][0], "note": "ON THE SCREEN" if i == synth else _buy_note(SYNTHS[i][2]) if sbuy else why if why != "" else SYNTHS[i][1], "off": why != "", "buy": sbuy})
+		syn.append({"id": "synth%d" % i, "text": SYNTHS[i][0], "note": ("ON AIR" if show.on else "ON THE SCREEN") if i == synth else _buy_note(SYNTHS[i][2]) if sbuy else why if why != "" else SYNTHS[i][1], "off": why != "", "buy": sbuy})
 	var room: Array = [
 		{"id": "grid", "text": "GRID", "value": "OFF" if grid_level == 0 else "%d%%" % int(GRID_LEVELS[grid_level] * 100.0)},
 		{"id": "colour", "text": "GRID COLOUR", "value": GRID_COLOURS[grid_colour][0]},
-		{"id": "over", "text": "GRID OVERHEAD", "value": "ON" if grid_over == 1 else "OFF"}]
+		{"id": "over", "text": "GRID OVERHEAD", "value": "ON" if grid_over == 1 else "OFF"},
+		{"id": "view", "text": "LIGHT SYNTHS SHOWN AS", "value": Theatre.VIEWS[th_view].to_upper()}]
 	var mus: Array = []
 	var box: Node = music.box
 	var playing: Array = music.now() if music_on else ["", -1]
@@ -1131,6 +1197,7 @@ func _panel_pick(tab: int, id: String) -> void:
 		else: _unfocus()
 	elif id == "end": put_down()
 	elif id.begins_with("game"): _load(int(id.substr(4)))
+	elif id == "show": _load_show()
 	elif id.begins_with("synth"): _load_synth(int(id.substr(5)))
 	elif id == "stop": desk.look.album = ""
 	elif id.begins_with("album:"):
@@ -1152,6 +1219,7 @@ func _panel_step(_tab: int, id: String, dir: int) -> void:
 	if id == "grid": grid_level = clampi(grid_level + dir, 0, GRID_LEVELS.size() - 1)
 	elif id == "colour": grid_colour = posmod(grid_colour + dir, GRID_COLOURS.size())
 	elif id == "over": grid_over = 1 - grid_over
+	elif id == "view": th_view = posmod(th_view + dir, Theatre.VIEWS.size())
 	else: return
 	_save_room()
 	_panel_fill(true)
@@ -1478,6 +1546,13 @@ func _prompt() -> void:
 	var id: String = GAMES[loaded][1] if loaded >= 0 else ""
 	var starting: bool = (id == "gridrunner" and gridrunner.exhibit.taken <= 0) or (id == "rescue" and rescue.taken <= 0) or (round.has(id) and round[id].exhibit.taken <= 0)
 	if synth >= 0: starting = screen_lit <= 0.0
+	if show.on and not walking():   # (its lines a few seconds; then each new synth's name, as it comes)
+		if not starting: th_quiet += _dt
+		var on_now: String = main._nice_title(SYNTHS[synth][0])
+		if th_quiet < 12.0: prompt = "Lightshow: %s%s\n{STICK} Size, glow and trails\n{LT}{RT} Jolts and pulses\n{A} %s\n{B} %s\n{X} Controls and music\n{L3} Walk about\n" % [on_now, ": starting..." if starting else "", "On to the next" if show.held else "Hold this one", "Let go" if show.frozen else "Freeze the effects"] + _close_row()
+		elif show.held: prompt = on_now + ": held\n{A} On to the next"
+		elif show_new < 5.0: prompt = on_now
+		return
 	if walking():
 		th_quiet = 0.0
 		prompt = main._nice_title(name) + (": paused" if looking() else "") + "\n{A} Play on\n" + ("{X} Controls and music\n" if synth >= 0 else "") + _close_row() + "\nThe panel: behind the play spot"
@@ -1493,6 +1568,10 @@ func _prompt() -> void:
 
 # Another synth on the screen, the visitor where they are.
 func _switch(i: int) -> void:
+	if i == SYNTHS.size():
+		_show_begin()
+		return
+	show.end()
 	synth = i
 	theatre.shut()
 	th_wait = 0.0
@@ -1581,8 +1660,12 @@ func _strip_cells() -> Array:
 	var shown: int = th_next if th_next >= 0 else synth
 	var id: String = SYNTHS[synth][2]
 	var which := DESK_IDS.find(id)
-	var out: Array = [{"id": "synth", "name": "LIGHTSYNTH", "value": main._nice_title(SYNTHS[shown][0]), "card": -1}]
-	if which >= 0:
+	var as_show: bool = shown == SYNTHS.size() or (show.on and th_next < 0)
+	var out: Array = [{"id": "synth", "name": "LIGHTSYNTH", "value": "Lightshow" if as_show else main._nice_title(SYNTHS[shown][0]), "card": -1}]
+	if show.on:
+		out.append({"id": "air", "name": "NEXT" if show.next >= 0 else "ON AIR", "value": main._nice_title(SYNTHS[show.next if show.next >= 0 else synth][0]) + ("" if show.next < 0 or show.ready.call(show.next) else " ..."), "card": -1, "a": "Change now"})
+		out.append({"id": "every", "name": "CHANGES", "value": "Held" if show.held else "Every %d s" % show.seconds if show.seconds < 60 else "Every minute" if show.seconds == 60 else "Every %d minutes" % (show.seconds / 60), "card": -1, "a": "On to the next" if show.held else "Hold this one"})
+	elif which >= 0:
 		var c := _desk_now(which)
 		var words := "Starting..."
 		if c >= 0: words = str(TheatreStrip.VLM_NAMES[c / 9][c % 9]) if which == 0 and c < 90 else ("Effect %d" if which == 1 else "Preset %d") % (c if which == 1 else c + 1)
@@ -1598,7 +1681,9 @@ func _strip_cells() -> Array:
 	out.append({"id": "album", "name": "MUSIC", "value": "The PC's sound" if pc else "Silence" if hush else str(t[0]), "card": 3, "a": "All the albums"})
 	if not pc and not hush: out.append({"id": "track", "name": "TRACK", "value": str(t[1]), "card": 3, "a": "All the albums"})
 	if not pc and not hush: out.append({"id": "level", "name": "VOLUME", "value": "%d%%" % th_level, "card": -1})
-	out.append({"id": "seat", "name": "SEAT", "value": Theatre.SEATS[theatre.seat][0], "card": -1})
+	out.append({"id": "view", "name": "VIEW", "value": Theatre.VIEWS[theatre.view], "card": -1})
+	if theatre.view in [Theatre.DOME, Theatre.TUNNEL]: out.append({"id": "seat", "name": "SIZE", "value": Theatre.SIZES[theatre.seat], "card": -1})
+	else: out.append({"id": "seat", "name": "SEAT", "value": Theatre.SEATS[theatre.seat][0], "card": -1})
 	out.append({"id": "floor", "name": "FLOOR", "value": Theatre.FLOORS[theatre.floor_look][0], "card": -1})
 	return out
 
@@ -1621,9 +1706,10 @@ func _strip_step(id: String, dir: int) -> void:
 	match id:
 		"synth":
 			var i: int = th_next if th_next >= 0 else synth
-			for k in SYNTHS.size():
-				i = posmod(i + dir, SYNTHS.size())
-				if _synth_note(SYNTHS[i][2]) == "": break
+			if th_next < 0 and show.on: i = SYNTHS.size()
+			for k in SYNTHS.size() + 1:   # (the last of them: the Lightshow)
+				i = posmod(i + dir, SYNTHS.size() + 1)
+				if i == SYNTHS.size() or _synth_note(SYNTHS[i][2]) == "": break
 			th_next = i
 			th_rest = 0.0
 		"effect": _strip_effect(dir)
@@ -1659,6 +1745,22 @@ func _strip_step(id: String, dir: int) -> void:
 		"level":
 			th_level = clampi(th_level + dir * 10, 10, 100)
 			_save_room()
+		"air":   # (the next one: which)
+			var i: int = show.next if show.next >= 0 else synth
+			for k in SYNTHS.size():
+				i = posmod(i + dir, SYNTHS.size())
+				if i != synth and i != show.old and show.can.call(i): break
+			show.call_up(i)
+		"every":
+			var at := maxi(0, TheatreShow.TIMES.find(show.seconds))
+			show.seconds = TheatreShow.TIMES[clampi(at + dir, 0, TheatreShow.TIMES.size() - 1)]
+			_save_room()
+		"view":
+			var most: int = 4 if SYNTHS[synth][2] in DESK_IDS and not show.on else 3
+			th_view = posmod(theatre.view + dir, most)
+			theatre.view = th_view
+			_save_room()
+			if not walk: _look_up()
 		"seat":
 			theatre.seat = clampi(theatre.seat - dir, 0, Theatre.SEATS.size() - 1)   # (up: nearer)
 			_save_room()
@@ -1675,6 +1777,10 @@ func _look_up() -> void:   # (another seat: the eye to its place again)
 
 
 func _strip_choose(id: String) -> void:
+	if id == "every": show.hold()
+	if id == "air":
+		show.held = false
+		show.moving = true
 	if id in ["effect", "auto", "synth"]: _strip_step(id, 1)
 
 
@@ -1712,7 +1818,17 @@ func _said(id: String, tag: String, at: int) -> int:
 	return e.state.decode_s32(at)
 
 
+func _neon_many() -> int:
+	if depth_of == "neon" and cloud != null: return int(cloud.last.get("count", 0))
+	return _said("neon", "NEON", 8)
+
+
 func _desk_now(which: int) -> int:
+	if depth_of == DESK_IDS[which]:   # (its state is its depth: what that says)
+		if which == 2: return int(cloud.last.get("preset", -1)) if cloud != null else -1
+		var s: Dictionary = stacks[depth_of].last if stacks.has(depth_of) else {}
+		if s.is_empty(): return -1
+		return int(s.effect) if which == 1 else clampi(int(s.bank) * 9 + int(s.effect) - 1, 0, 89)
 	return _said(DESK_IDS[which], ["VLM1", "VLM2", "NEON"][which], 4)
 
 
@@ -1752,11 +1868,17 @@ func _desk_hears() -> String:
 
 
 func _synth_args(id: String, e: Exhibit) -> void:
+	var deep: bool = depth_of == id
+	e.keep_states = deep
+	e.states.clear()
+	if id == "neon":
+		e.program_args = PackedStringArray(["--fullscreen=false", "--resolution_scale=1"])
+		e.program_args.append_array(["--neon_cloud=true", "--window_width=640", "--window_height=360"] if deep else ["--window_width=1280", "--window_height=720"])
 	if id == "vlm":
-		e.program_args = PackedStringArray(["--winsize=1280x960"])
+		e.program_args = PackedStringArray(["--exhibit-depth", "--winsize=640x480"] if deep else ["--winsize=1280x960"])
 		e.program_args.append_array(desk.vlm_args(desk_ear))
 	elif id == "vlm2":
-		e.program_args = PackedStringArray(["--winsize=1280x960"])
+		e.program_args = PackedStringArray(["--exhibit-depth", "--winsize=640x480"] if deep else ["--winsize=1280x960"])
 		e.program_args.append_array(desk.vlm2_args())
 		if int(desk.look.vlm2_effect) >= 0: e.program_args.append("--effect=%d" % int(desk.look.vlm2_effect))
 		if desk_ear != "pc": e.program_args.append("--music=" + desk_ear.replace("/", "\\"))
@@ -1773,7 +1895,7 @@ func _desk_step(delta: float) -> void:
 	if th_next >= 0:   # (the strip: another synth, rested on)
 		th_rest += delta
 		if th_rest >= TAB_REST:
-			if th_next != synth: _switch(th_next)
+			if th_next != (SYNTHS.size() if show.on else synth): _switch(th_next)
 			th_next = -1
 			id = SYNTHS[synth][2]
 	if desk.synth:
@@ -1784,51 +1906,192 @@ func _desk_step(delta: float) -> void:
 					if SYNTHS[i][2] == DESK_IDS[desk.synth_sel]: _switch(i)
 				id = SYNTHS[synth][2]
 		else: desk_rest = 0.0
-	if not id in DESK_IDS: return
-	desk.first_tab = DESK_IDS.find(id)
+	if not id in DESK_IDS and not show.on: return
+	desk.first_tab = maxi(0, DESK_IDS.find(id))
 	desk.full_pad = false
-	var ear := _desk_hears()
-	if ear != desk_ear:
-		var e := _awake(id)
-		if e != null and id != "neon":
-			if ear != "pc" and desk_ear != "pc" and _tell_track(ear): e.command(7)   # (the next track: it plays on, hearing that)
+	var hears := _desk_hears()
+	if hears != desk_ear:
+		var told := hears != "pc" and desk_ear != "pc" and _tell_track(hears)
+		for v in ["vlm", "vlm2"]:
+			var e := _awake(v)
+			if e == null: continue
+			if told: e.command(7)   # (the next track: it plays on, hearing that)
 			else:
 				e.sleep()   # (_synth_step starts it again, with it)
-				desk_hold = 5.0
-		desk_ear = ear
+				if v == id: desk_hold = 5.0
+		desk_ear = hears
 	if id == "vlm2" and _said("vlm2", "VLM2", 12) > 0: desk.vlm2_count = _said("vlm2", "VLM2", 12)
 	if id != "neon" or _awake("neon") == null: neon_told = false
-	elif _said("neon", "NEON", 8) > 0:
-		desk.neon_count = _said("neon", "NEON", 8)
+	elif _neon_many() > 0:
+		desk.neon_count = _neon_many()
 		if not neon_told:
 			neon_told = true
 			neon_next = _synth_t + float(int(desk.look.neon_auto))
-			if int(desk.look.neon_preset) >= 0: _awake("neon").command(1, int(desk.look.neon_preset))
+			if int(desk.look.neon_preset) >= 0 and not show.on: _awake("neon").command(1, int(desk.look.neon_preset))
 		if int(desk.look.neon_auto) > 0 and _synth_t >= neon_next:
 			neon_next = _synth_t + float(int(desk.look.neon_auto))
 			_desk_random(2)
 
+# Is its picture fit to be seen: linked, a picture, past its loading and its title (th_readys).
+func _ready_step(id: String, e: Exhibit, delta: float) -> bool:
+	var ok := e.taken > 0 and e.pic_w > 0
+	if ok and not id in DESK_IDS:
+		var s := _syn(id)
+		ok = not s.is_empty() and s.ready
+	th_readys[id] = float(th_readys.get(id, 0.0)) + delta if ok else 0.0
+	return ok and (id in DESK_IDS or float(th_readys[id]) > (1.2 if id == "psy" else 0.4))
+
+
+# The show's others - the next one warming up, the last one going out: ticked, nobody's pad.
+func _show_other(i: int, delta: float) -> void:
+	var id: String = SYNTHS[i][2]
+	var e := _synth(id)
+	if e.asleep:
+		if _music_awaited(id, delta): return
+		_synth_args(id, e)
+		e.wake()
+		th_readys[id] = 0.0
+		th_told.erase(id)
+	e.poll()
+	e.lost = false
+	_ready_step(id, e, delta)
+	e.send_tick(_show_buttons(id, e), _drift(id), true, main.museum_hz)
+	e.take(false)
+
+
+# (its effect for this turn, one at random: told, or by its own button - A held 6 frames, let go for 4)
+func _show_buttons(id: String, e: Exhibit) -> int:
+	var n := int(th_told.get(id, 0))
+	if n >= 10 or float(th_readys.get(id, 0.0)) <= 0.1: return 0
+	if id in DESK_IDS:
+		th_told[id] = 10
+		if id == "neon":
+			var many := _said("neon", "NEON", 8)
+			if many <= 0: th_told[id] = 0
+			else: e.command(1, randi() % many)
+		else: e.command(5)
+		return 0
+	th_told[id] = n + 1
+	return 1 << JOY_BUTTON_A if n < 6 else 0
+
+
+# (Psychedelia, Colourspace with no music to lead them: the stick round a slow figure)
+func _drift(id: String) -> Array:
+	if (id == "psy" or id == "cspace") and music.level() < 0.01 and not desk.pc():
+		return [int(26000.0 * sin(_synth_t * 0.83)), int(26000.0 * sin(_synth_t * 1.31 + 0.7)), 0, 0, 0, 32767]
+	return [0, 0, 0, 0, 0, 0]
+
+
+# The visitor's hands on the show: the stick and the triggers mix; A holds, B freezes.
+func _show_hands(pad: Array, mine: bool) -> void:
+	var from: Array = desk.synth_pad if desk.synth else pad
+	var axes: Array = from[1] if mine else [0, 0, 0, 0, 0, 0]
+	show.play(Vector2(axes[0], axes[1]) / 32767.0, axes[4] / 32767.0, axes[5] / 32767.0)
+	var a := int(pad[0]) & (1 << JOY_BUTTON_A) != 0
+	var b := int(pad[0]) & (1 << JOY_BUTTON_B) != 0
+	if mine and not desk.synth and not desk_let_go:
+		if a and not show_a:
+			show.hold()
+			th_quiet = maxf(th_quiet, 12.0) if show.held else th_quiet
+		if b and not show_b: show.frozen = not show.frozen
+	show_a = a
+	show_b = b
+
+
+# DEPTH: the synths that say what their picture is made of, taken apart in the room (vlm_stack.gd: the VLMs' last frames,
+# each as far off as the feedback has zoomed it; neon_cloud.gd: Neon's own shapes about the visitor). The program has to
+# be started to send it, so it starts again as the view changes, behind the shut screen.
+func _depth_want(id: String) -> void:
+	var want := id if theatre.view_now == Theatre.DEPTH and id in DESK_IDS and not show.on else ""
+	if want == depth_of: return
+	for k in [want, depth_of]:
+		if k != "" and _awake(k) != null: _awake(k).sleep()
+	depth_of = want
+	if want == "": return
+	if want == "neon":
+		if cloud == null:
+			cloud_pivot = Node3D.new()
+			add_child(cloud_pivot)
+			cloud = NeonCloud.new()
+			cloud_pivot.add_child(cloud)
+			cloud.seat = 30.0
+			cloud.unit = 30.0 / 500.0
+			cloud.position = Vector3(0, 0, -30.0)
+			cloud.shown = 6 if Paths.small_films else 8
+			cloud.budget = 20.0 if Paths.small_films else 60.0
+			cloud.set_layers(HOLO_LAYER)
+			cloud.refresh()
+		cloud.last = {}
+		cloud.fed = 0
+	else:
+		if not stacks.has(want):
+			var st := VlmStack.new()
+			st.smooth = want == "vlm2"
+			add_child(st)
+			st.mesh_instance.layers = HOLO_LAYER
+			stacks[want] = st
+		stacks[want].last = {}
+		stacks[want].fed = 0
+
+
+func _depth_step(delta: float, cur: Exhibit) -> void:
+	depth_n += 1
+	var k := smoothstep(0.0, 1.0, theatre.opened)
+	var eye := Vector3(play_at.x, main.EYE, play_at.z)
+	for id in stacks:
+		var st: Node3D = stacks[id]
+		st.visible = depth_of == id and k > 0.0
+		if not st.visible: continue
+		# (hung where the screen's picture is, square to the play spot's eye, swaying a little: its depth seen from a chair too)
+		var mid := Vector3(play_at.x, Theatre.FOOT + Theatre.HIGH * 0.5, play_at.z - theatre.far_off)
+		var off := eye - mid
+		st.size = Vector2(Theatre.HIGH * 4.0 / 3.0, Theatre.HIGH)
+		st.seat = off.length()
+		st.age_step = 0.012 * st.seat
+		st.position = mid
+		st.basis = Basis(Vector3.UP, 0.16 * sin(_synth_t * 0.21)) * Basis(Vector3.RIGHT, -asin(off.normalized().y) + 0.05 * sin(_synth_t * 0.16))
+		st.refresh()
+		st._param("brightness", st.brightness * k)
+	if cloud != null:
+		cloud.visible = depth_of == "neon" and k > 0.0
+		if cloud.visible:
+			cloud_pivot.position = eye
+			cloud_pivot.rotation.x = deg_to_rad(14.0)
+			cloud.brightness = 1.3 * k
+			if cur != null: cloud.beat(cur.pixels, cur.pic_w, cur.pic_h, delta)
+			cloud.mood()
+	theatre.around_floor = depth_of == "neon"
+
+
 func _synth_step(delta: float, pad: Array) -> void:
 	_synth_t += delta
+	show_new += delta
+	if synth >= 0 and inside:
+		theatre.view = _view_for(SYNTHS[synth][2], show.on)
+		_depth_want(SYNTHS[synth][2])
+	elif depth_of != "": depth_of = "" if theatre.opened <= 0.0 else depth_of
 	_desk_step(delta)
+	ear.step(delta, music.level(), [music.box.bass, music.box.level] if desk.pc() else [])
 	var cur: Exhibit = null
 	if synth >= 0 and inside: cur = _synth(SYNTHS[synth][2])
-	for e in synths.values():
-		if e != null and e != cur and not e.asleep: e.sleep()
+	for i in SYNTHS.size():
+		var e: Exhibit = synths.get(SYNTHS[i][2])
+		if e != null and e != cur and not (inside and show.awake(i)) and not e.asleep: e.sleep()
 	var have := false
 	if cur != null:
-		if cur.asleep and not _music_awaited(SYNTHS[synth][2], delta):
-			_synth_args(SYNTHS[synth][2], cur)
+		var id: String = SYNTHS[synth][2]
+		if cur.asleep and not _music_awaited(id, delta):
+			_synth_args(id, cur)
 			cur.wake()
+			th_readys[id] = 0.0
 		cur.poll()
 		cur.lost = false
 		var mine: bool = (not walk or desk.synth) and not focus
 		var buttons := int(pad[0]) & ~(1 << 7)
 		var axes: Array = pad[1]
-		var id: String = SYNTHS[synth][2]
-		if not mine and (id == "psy" or id == "cspace") and music.level() < 0.01 and not desk.pc():   # (no music to lead it)
+		if not mine:
 			buttons = 0
-			axes = [int(26000.0 * sin(_synth_t * 0.83)), int(26000.0 * sin(_synth_t * 1.31 + 0.7)), 0, 0, 0, 32767]
+			axes = _drift(id)
 		if not neon_all(): buttons &= ~(1 << JOY_BUTTON_X)   # (X: the strip, never the lightsynth's - but Neon's)
 		if desk.synth:
 			buttons = int(desk.synth_pad[0])
@@ -1836,20 +2099,40 @@ func _synth_step(delta: float, pad: Array) -> void:
 		elif desk_let_go:
 			if int(pad[0]) == 0: desk_let_go = false
 			buttons = 0
+		if show.on:   # (the pad is the mixer's; the synths follow the music)
+			_show_hands(pad, mine)
+			buttons = 0
+			axes = _drift(id)
 		if int(th_press[1]) > 0:   # (one of its own buttons, pressed from the strip)
 			th_press[1] -= 1
 			if int(th_press[1]) >= 4: buttons |= int(th_press[0])
 		told = [buttons, axes]
-		cur.send_tick(buttons, axes, true, main.museum_hz)
-		cur.take(mine)
-		if cur.taken <= 0 and desk_hold > 0.0 and screen_lit > 0.0: have = true
-		if cur.taken > 0 and cur.pic_w > 0:
-			have = true
-			if not id in DESK_IDS and theatre.opened <= 0.0:   # (its loading and its title: the screen stays shut)
-				var s := _syn(id)
-				th_ready = th_ready + delta if not s.is_empty() and s.ready else 0.0
-				have = th_ready > (1.2 if id == "psy" else 0.4)
-	theatre.step(delta, synth >= 0 and inside, have, cur)
+		if depth_of == id:   # (every slice kept: none may be missed. The VLMs some 60 a second - room4.gd THE ZONE ON THE DECK)
+			var every := maxi(1, roundi(main.museum_hz / 60.0)) if id != "neon" else 1
+			if depth_n % every == 0:
+				cur.send_tick(buttons, axes, true, main.museum_hz / every)
+				cur.take(false)
+			var into: Node3D = cloud if id == "neon" else stacks[id]
+			if id == "neon": cloud.picture = cur.picture
+			for st in cur.states: into.feed(st)
+			cur.states.clear()
+			have = cur.taken > 0 and cur.pic_w > 0 and into.fed > 8
+		else:
+			cur.send_tick(buttons, axes, true, main.museum_hz)
+			cur.take(mine and not show.on)
+			var fit := _ready_step(id, cur, delta)
+			if cur.taken <= 0 and desk_hold > 0.0 and screen_lit > 0.0: have = true
+			if cur.taken > 0 and cur.pic_w > 0: have = fit or theatre.opened > 0.0   # (its loading and its title: the screen stays shut)
+	var source: Object = cur
+	if show.on and cur != null:
+		for i in [show.next, show.old]:
+			if i >= 0: _show_other(i, delta)
+		show.step(delta, ear)
+		cur = _synth(SYNTHS[synth][2])
+		mix.step(delta, show, _synth(SYNTHS[show.old][2]) if show.old >= 0 else null, cur)
+		source = mix
+	_depth_step(delta, cur)
+	theatre.step(delta, synth >= 0 and inside, have, source)
 	screen_lit = theatre.opened
 
 
@@ -2112,7 +2395,7 @@ func _tests() -> void:
 		if main.tries.has("holosynth%d" % n) and frames > 300 and frames % 300 == 0 and synth >= 0:
 			var e := _synth(SYNTHS[synth][2])
 			print("holodeck: frame %d  %s  %s, %d pictures %d x %d  screen %.2f at %s, %s" % [frames, SYNTHS[synth][0], "linked" if e.connected else "starting", e.taken, e.pic_w, e.pic_h, screen_lit, str(theatre.screen.global_position), str(theatre.pic)])
-			if e.picture_image != null: e.picture_image.save_png(str(main.userdata).path_join("synth_%d.png" % frames))
+			if e.picture_image != null and not main.tries.has("thclean"): e.picture_image.save_png(str(main.userdata).path_join("synth_%d.png" % frames))
 	if main.tries.has("holowalk"):
 		if frames == 1500: _l3()
 		if frames > 1500 and frames < 1700 and walking():
@@ -2134,8 +2417,22 @@ func _tests() -> void:
 		var quiet := ProjectSettings.globalize_path(desk_ear_dir().path_join("hush.wav"))
 		still.save_to_wav(quiet)
 		if _tell_track(quiet): _awake(SYNTHS[synth][2]).command(7)
+	# (tests: thview_N - that view; thshow_S - the Lightshow at 700, a change every S seconds; thway_N - every change that way
+	# (theatre_show.gd Way); thfx_X_Y_LT_RT - the mixer's sticks held there, in hundredths)
+	if show.on and main.tries.has("thlog") and frames % 120 == 0:
+		print("theatre show: frame %d  air %d next %d old %d way %s %.1f  beats %d moment %d low %.1f level %.2f silent %.0f readys %s" % [frames, show.air, show.next, show.old, TheatreShow.WAY_NAMES[show.way], show.way_t, ear.beats, ear.moment, ear._low, ear._long, ear.silent_for, str(th_readys)])
 	for t in main.tries:
 		var th := str(t)
+		if th.begins_with("thview_") and frames == 200: th_view = int(th.substr(7))
+		if th.begins_with("thway_"): show.forced = int(th.substr(6))
+		if th.begins_with("thgo_") and frames == int(th.substr(5)) and show.on and show.next >= 0:   # (thgo_F: changed at F, the way thway says)
+			show._wipe_in(TheatreShow.IRIS, 3.0, "a test")
+		if th.begins_with("thshow_") and frames == 700:
+			_show_begin()
+			show.seconds = int(th.substr(7))
+		if th.begins_with("thfx_") and show.on:
+			var v := th.substr(5).split("_")
+			show._hands = [int(v[0]) / 100.0, int(v[1]) / 100.0, int(v[3]) / 100.0, int(v[2]) / 100.0]
 		if th.begins_with("thcell_") and frames == 901: strip.at = int(th.substr(7))
 		if th.begins_with("thcard_") and frames == 950: strip.open_card(int(th.substr(7)))
 		if th.begins_with("thstep_") and frames >= 1000 and frames % 120 == 0:

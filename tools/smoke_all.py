@@ -392,9 +392,15 @@ def make_checks(versions):
     # ... Neon in the holodeck has the whole pad (neon_pad_check.gd)
     c.append(Check('museum/neonpad', None, [os.path.join(ROOT, 'third_party', 'godot', 'Godot_v4.8-stable_win64_console.exe'),
                                             '--path', os.path.join(ROOT, 'src', 'museum'), '--',
-                                            '--x=nointro,warp23,holosynth5,neonpad,win1280x800,aside', '--quit-after=999999',
+                                            '--x=nointro,warp23,holosynth5,holoneon,win1280x800,aside', '--quit-after=999999',
                                             '--userdata=' + os.path.join(OUT, 'ud', 'museum_neonpad')],
                    [], window=True, expect=('neonpad: 0 wrong',)))
+    # ... the theatre's views and its Lightshow (theatre_check.gd)
+    c.append(Check('museum/theatre', None, [os.path.join(ROOT, 'third_party', 'godot', 'Godot_v4.8-stable_win64_console.exe'),
+                                            '--path', os.path.join(ROOT, 'src', 'museum'), '--',
+                                            '--x=nointro,warp23,holosynth0,theatrecheck,thclean,win1280x800,aside', '--quit-after=999999',
+                                            '--userdata=' + os.path.join(OUT, 'ud', 'museum_theatre')],
+                   [], window=True, expect=('theatrecheck: 0 wrong',)))
     # ... and in a headset, as far as that goes without one: the hall and the menus in two views
     vr = os.path.join(OUT, 'ud', 'museum_vr')
     names = ['wall', 'turned', 'lawn_side', 'playing', 'after', 'menu', 'guide', 'about', 'mowing']

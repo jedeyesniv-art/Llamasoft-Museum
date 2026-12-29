@@ -2730,9 +2730,23 @@ Explorer pop up over the museum")
 - PSYCHEDELIA is lightsynth\psychedelia.exe now (synth8_main.cpp has --exhibit), not retro8's bare C64 program: presets,
   its whole pad. It, Trip-A-Tron and Colourspace ST say with each picture whether they are past their title, their
   music mode and preset (exhibit_link.h SynthState); the screen stays shut till then (the C64's loading: ~7 s).
+- THE VIEWS (2026-12-29, owner: "carry on making the lightsynth area better with the extra display options"): the strip's
+  VIEW, the glass panel's THE ROOM; kept in holodeck.cfg. Dome (the picture's middle 32 degrees up, mirrored past its
+  edges, its one seam under the floor behind) and Tunnel (its middle far down, its edges round the visitor) for any
+  synth: theatre.gd AROUND, a ray met with a sphere / a tube, shared by the shell and the floor. SIZE in place of SEAT.
+  Depth for the VLM, VLM-2 (vlm_stack.gd, hung where the screen is, swaying) and Neon (neon_cloud.gd round the eye):
+  the program starts again to send it (room8.gd _depth_want), behind the shut screen; its effect number is in that.
+- THE LIGHTSHOW (owner: "Can we make lightshow mode work here as well?"): the strip's last LIGHTSYNTH, or its row on the
+  glass panel. theatre_show.gd is ls_show.cpp's director with its rules (moments from theatre_ear.gd: a bus of the
+  music's with a spectrum, or the music box's ear on the PC's sound), theatre_mix.gd its mixer, a picture the theatre
+  takes as a synth's - so in the Dome and the Tunnel too (not Depth). Two synths run at once, three programs never. The
+  pad: left stick size (left: a kaleidoscope) / glow (up) and trails (down), LT jolts, RT pulses, A hold / on to the
+  next, B freeze; the synths follow the music. Neon Rev (Steam) is not in it.
+  Tests: thview_N, thshow_S, thway_N, thgo_F, thfx_X_Y_LT_RT, thlog, thclean; --x=warp23,holosynth0,theatrecheck
+  (theatre_check.gd; smoke museum/theatre).
 - NEON HAS THE WHOLE PAD (2026-12-29, owner: "complete control of both sticks and all buttons in play mode. We can then
   L3 out to move around"): room8.gd neon_all(), main.gd _neon_all(): X, Back (held too), R3 and the right stick are
-  Neon's; L3 walks, and there X is the strip, Back held closes. Test: --x=warp23,holosynth5,neonpad (neon_pad_check.gd;
+  Neon's; L3 walks, and there X is the strip, Back held closes. Test: --x=warp23,holosynth5,holoneon (neon_pad_check.gd;
   smoke museum/neonpad).
 - FOUR CONTROLLERS (Neon: 1 camera, 2 feedback, 3 boingy / Psychedelia, 4 tunnels): exhibit.gd more_pads (3 for Neon,
   here and in the void; 1 for the two-player games), "PAD2" .. "PAD4" ahead of the tick (exhibit.h Other). One joins when
