@@ -2,7 +2,7 @@
 - a dark orange field, a white llama, scanlines). A fresh drawing: our own llama and lettering, drawn on a coarse
 "machine" grid and shown with a scanline in every grid row.
 
-python -I tools/steam_art.py [out dir]      (default art\\steam\\ - not in git: made by this script)
+python -I tools/steam_art.py [out dir]      (default art\\steam\\ - in git too, for links to the pictures)
 
   capsule_600x900.png      library grid (portrait; the Deck's main view)
   wide_capsule_920x430.png the "recent games" row

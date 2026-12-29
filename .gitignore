@@ -85,7 +85,6 @@ reference/
 /src/museum/override.cfg
 
 # made by tools (not in git): tools/steam_art.py, tools/launcher_sounds.py (from the IPA)
-art/steam/
 art/sounds/
 __pycache__/
 
