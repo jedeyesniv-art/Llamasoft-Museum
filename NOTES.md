@@ -2919,7 +2919,7 @@ level 1's before the start), the drawn places logged (--enemylog, .mx: kind 9 = 
   several shots (types 8 > 9 > A > B > C > 3): count type changes, not enemies gone. C16: same code, its hits not counted.
 - NOTHING DONE: Iridis Alpha (a box every frame: 5 grazes in 82; count the planet played alone), Batalyx AMC II (9 through, 322
   hits), Sheep in Space (1 through something that can be shot), Return of the Mutant Camels (no collision hardware read; but see below),
-  Ancipital (no shots). Mama Llama: 23 of ~150 touches with the zap on do nothing, all at an edge: its box is 16 lines
+  Ancipital ("no shots" was wrong: below). Mama Llama: 23 of ~150 touches with the zap on do nothing, all at an edge: its box is 16 lines
   about double-size sprites; steered, so left. The other six (Return, Andes Attack, Defenda, AMC Atari, Traxx, Rox): below.
 - MEASURED 2026-12-29 (10 scripted games of 8000 frames each, run-ahead 0; --enemylog logs all three), then fixed:
   - ANDES ATTACK / DEFENDA: the laser through an alien without a hit 3 and 2 times, to 93 and 113 hits with a beam by the alien: no
@@ -2950,6 +2950,15 @@ level 1's before the start), the drawn places logged (--enemylog, .mx: kind 9 = 
       Its BASIC lines move (6010-7507, their links too), so it goes in or out only between games (retro8 ApplyBugFixes): a change of the
       setting in play waits for the title.
     - AMC Atari left as it is; Rox III: the next lines.
+- ANCIPITAL (2026-12-29; 16 scripted games of 14000 frames, 63 of the 100 rooms, run-ahead 0; --enemylog logs it), before -> after:
+  - HITS: a shot counts when $D01E has both sprites AND they are less than 16 units of x (32 px) and 16 LINES apart (s5586) - a sprite is 21
+    lines high. Touches without a hit 37 -> 6 (hits 542 -> 548). "Shots hit" (hits_as_drawn): anc_view sets that limit, $55AE, to 21, and back to 16
+    for off / Look = original. NOT done: the player's touch has the same box (s54C1, $54ED): 86 of 784 pass unseen, all by an edge - most
+    would hurt. (Not misses: ~170 frames after key B, s51B2 not run.)
+  - THE WALK: glided from step to step it wobbled against the steps. Now drawn between pictures like every other sprite, and the ~2% of
+    pictures with no step or two are spread over the next few (anc_view Pic.lag; a47BF: which way it walks). Frames at an even 2 px: along
+    floors 89% -> 98% (the game's own 97.5%), side walls 59% -> 95% (94%). Falls and enemies: as they were.
+  - Run-ahead 0 and 3 end with the same RAM.
 - THE ROX GAMES AGAIN (2026-12-29; owner: "missed presses sometimes, glitchiness in the rocket and rock scrolling and some missed hits"; 8 scripted
   games of 16000 frames each, before -> after):
   - PRESSES: a key was held 4 frames (Rox III) / 10 (Rox 64); Rox III looks at the keys once a turn of its loop, slower than that at times: 250

@@ -1,6 +1,5 @@
-// anc_view.h - the enhanced picture for the native Ancipital (c64lite running ancipital.prg): the player's walk
-// (sprite 0, stepped by the game's main loop: 2 pixels every other step along a floor, a line a step along a side
-// wall) glides between its steps. Same calls as the other views (gr64_view.h).
+// anc_view.h - the enhanced picture for the native Ancipital (c64lite running ancipital.prg): every sprite drawn
+// between the game's pictures, the player's walk evened out. Same calls as the other views (gr64_view.h).
 #pragma once
 
 #include <cstdint>
