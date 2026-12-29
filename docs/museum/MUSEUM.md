@@ -2754,7 +2754,8 @@ Explorer pop up over the museum")
   picture), HAZE (Off / Light / Thick:
   theatre.gd MIST, a few steps along each ray), FLOOR's Liquid (the beat's rings; the default - a saved Mirror from
   before becomes it, "floor2" in holodeck.cfg), SEAT's Balcony and Full view (up at the screen's middle; _seat_off).
-  SIZE is its own setting now. As it comes: the balcony, thick haze ("it looks incredible").
+  SIZE is its own setting now. As it comes: the balcony, thick haze ("it looks incredible"); in a headset the
+  Middle seat, on the floor (its own setting, seat_vr).
   THE SHOW'S PAD (owner: "if a lightsynth has controls we can use them - the original controls are better than ours"):
   with the VLM, VLM-2 or Neon on air the pad is that synth's own (room8.gd show_own; Neon the whole of it, the strip
   from L3's walk); Psychedelia, Colourspace, Trip-A-Tron: the mixer's, as before. Smoke museum/theatre_mix.

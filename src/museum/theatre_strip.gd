@@ -52,8 +52,8 @@ func step(d: int) -> bool:
 	if _hit("x", jb.call(JOY_BUTTON_X) or key.call(KEY_F)): return false
 	var list: Array = cells.call()
 	at = clampi(at, 0, list.size() - 1)
-	if _hit("left", jb.call(JOY_BUTTON_DPAD_LEFT) or key.call(KEY_LEFT), true): at = maxi(0, at - 1)
-	if _hit("right", jb.call(JOY_BUTTON_DPAD_RIGHT) or key.call(KEY_RIGHT), true): at = mini(list.size() - 1, at + 1)
+	if _hit("left", jb.call(JOY_BUTTON_DPAD_LEFT) or key.call(KEY_LEFT), true): at = posmod(at - 1, list.size())   # (round from the end)
+	if _hit("right", jb.call(JOY_BUTTON_DPAD_RIGHT) or key.call(KEY_RIGHT), true): at = posmod(at + 1, list.size())
 	if _hit("up", jb.call(JOY_BUTTON_DPAD_UP) or key.call(KEY_UP), true): on_step.call(list[at].id, 1)
 	if _hit("down", jb.call(JOY_BUTTON_DPAD_DOWN) or key.call(KEY_DOWN), true): on_step.call(list[at].id, -1)
 	if _hit("lb", jb.call(JOY_BUTTON_LEFT_SHOULDER) or key.call(KEY_PAGEUP), true): on_effect.call(-1)

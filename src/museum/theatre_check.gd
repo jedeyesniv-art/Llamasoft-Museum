@@ -145,6 +145,13 @@ func _air(r8) -> void:
 	_part("flying in a storm")
 	await _tap(JOY_BUTTON_X)
 	_say("X opens the strip in the air", r8.desk.synth and r8.fly)
+	var strip = r8.desk.panel
+	var last: int = r8._strip_cells().size() - 1
+	strip.at = 0
+	await _tap(JOY_BUTTON_DPAD_LEFT)
+	_say("left of the first is the last", strip.at == last)
+	await _tap(JOY_BUTTON_DPAD_RIGHT)
+	_say("... and right of the last the first", strip.at == 0)
 	await _tap(JOY_BUTTON_X)
 	await _tap(JOY_BUTTON_B)
 	await _wait(2.8)

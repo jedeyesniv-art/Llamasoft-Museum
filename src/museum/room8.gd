@@ -152,6 +152,8 @@ var fly_v := Vector3.ZERO
 var fly_roll := 0.0
 var fly_quiet := 0.0
 var fly_was := 0xFFFF                   # the buttons last frame
+var seat_flat := 3                      # (in a headset: the flat museum's seat, kept as it was)
+var seat_vr := -1                       # (flat: the headset's; -1 never chosen)
 var seat_high := 1.7                    # the eye in the seat, above the floor (it rises as the theatre forms)
 var show := TheatreShow.new()           # the Lightshow: every lightsynth in turn, mixed (`synth`: the one on air)
 var mix: Node                           # its picture (theatre_mix.gd)
@@ -672,6 +674,7 @@ func _build_holodeck() -> void:
 		theatre.seat = clampi(int(cfg.get_value("theatre", "seat", theatre.seat)), 0, Theatre.SEATS.size() - 1)
 		# ("floor": before the liquid one - a mirror chosen then was only how it came)
 		var fl := int(cfg.get_value("theatre", "floor", 2))
+		seat_vr = int(cfg.get_value("theatre", "seat_vr", -1))
 		theatre.floor_look = clampi(int(cfg.get_value("theatre", "floor2", Theatre.LIQUID if fl == 2 else fl)), 0, Theatre.FLOORS.size() - 1)
 		theatre.size = clampi(int(cfg.get_value("theatre", "size", 1)), 0, Theatre.SIZES.size() - 1)
 		theatre.haze = clampi(int(cfg.get_value("theatre", "haze", theatre.haze)), 0, Theatre.HAZES.size() - 1)
@@ -1151,7 +1154,12 @@ func _save_room() -> void:
 	cfg.set_value("room", "grid", grid_level)
 	cfg.set_value("room", "colour", grid_colour)
 	cfg.set_value("room", "overhead", grid_over)
-	cfg.set_value("theatre", "seat", theatre.seat)
+	if main.vr != null:   # (each keeps its own)
+		cfg.set_value("theatre", "seat", seat_flat)
+		cfg.set_value("theatre", "seat_vr", theatre.seat)
+	else:
+		cfg.set_value("theatre", "seat", theatre.seat)
+		if seat_vr >= 0: cfg.set_value("theatre", "seat_vr", seat_vr)
 	cfg.set_value("theatre", "floor2", theatre.floor_look)
 	cfg.set_value("theatre", "size", theatre.size)
 	cfg.set_value("theatre", "haze", theatre.haze)
@@ -1265,6 +1273,11 @@ func _panel_back(tab: int) -> bool:
 func update(delta: float, p: Vector3, pad: Array, zone: int, fade: float) -> void:
 	frames += 1
 	_dt = delta
+	if frames == 1 and main.vr != null:   # (a headset: a seat of its own, on the floor to begin with - the balcony is 34 m up)
+		var cfg := ConfigFile.new()
+		cfg.load(cfg_path)
+		seat_flat = theatre.seat
+		theatre.seat = clampi(int(cfg.get_value("theatre", "seat_vr", 1)), 0, Theatre.SEATS.size() - 1)
 	_tests()
 	var here := zone == HOLO
 	# the door to the hall: open with the visitor near either face (the hall's, once the way in is over)
