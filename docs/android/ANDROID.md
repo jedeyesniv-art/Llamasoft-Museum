@@ -91,6 +91,9 @@ Tools, once: C:\Android\sdk (platform 35, build-tools 35, NDK 27.2.12479018), C:
 
 ## Tests
 - `python -I tools/android/check_games.py mino_goatup ...` = the iOS games.
+- `python -I tools/android/resume_check.py [--on=emulator-5554] [id ...]`: a game kept through the screen off / on and Home /
+  the icon (pictures in logs\android\resume: LOOK at them, a "put your cartridge here" box passes too).
+- An update over an app signed with the debug key: sign with it (LLAMASOFT_ANDROID_KEY=C:/none for gradlew).
 - tools/android/phone.sh (source it: shot, tap, key, log, crashes); `python -I tools/android/check_games.py` starts every
   offered 8-bit version on each running emulator -> logs\android\games. "still" = its picture did not change: a
   title screen. BLACK can be the moment between two screens: look again.
@@ -101,6 +104,14 @@ Tools, once: C:\Android\sdk (platform 35, build-tools 35, NDK 27.2.12479018), C:
 - A controller without one: `adb shell uinput FILE` (json; button codes as numbers).
 
 ## Found
+- A GAME STAYS WHILE THE PHONE IS OFF OR ELSEWHERE (2026-12-29; the owner's phone: Gridrunner iOS was over after the
+  screen had been off). touchHLE ended itself when put aside. Now (patch 0071) the game hears what iOS would tell it
+  (most pause themselves: Gridrunner is on its pause screen), its settings are saved, OpenAL Soft is held, and SDL sleeps
+  until the app is back. With it: OpenAL Soft's OpenSL driver crashed going on after a pause
+  (third_party/patches/openal-soft, put in by build_touchhle.sh; cargo does not watch vendor/, so it touches build.rs);
+  the emulator's driver forgets the bound renderbuffer with the surface (picture stood still: bound again in
+  get_renderbuffer_size); SetupActivity laid over a running game goes away at once. Android may still end the app itself
+  when it wants the memory: then the launcher starts afresh.
 - THE STICK'S THUMB FIRED AND SPUN THE CLAW (Tempest 2000, 3000; the owner's phone, 2026-12-24): SDL gives the first
   finger to a game as a mouse too - its state, not only the events shim.cpp drops -, so a slide was a spinner and a touch its
   button; the hold then "slowed to a stop": the half-pushed stick alone was left. Games set SDL_HINT_TOUCH_MOUSE_EVENTS

@@ -12,6 +12,10 @@ VS="/c/Program Files (x86)/Microsoft Visual Studio/18/BuildTools/Common7/IDE/Com
 export PATH="$HOME/.cargo/bin:$PATH:$VS/CMake/bin:$VS/Ninja"
 BIN=$(ls -d "$NDK"/toolchains/llvm/prebuilt/*/bin)
 W=$ROOT/build-android/touchhle; mkdir -p "$W"
+# (OpenAL Soft's sound driver here let its buffer go when paused and crashed when it went on: a game come back to)
+oal=third_party/touchhle/vendor/openal-soft; fix=$ROOT/third_party/patches/openal-soft/0001-opensl-resume-after-a-pause.patch
+git -C "$oal" apply --reverse --check "$fix" 2> /dev/null || {
+  git -C "$oal" apply "$fix"; touch third_party/touchhle/src/audio/openal_soft_wrapper/build.rs; }   # (cargo does not watch vendor/)
 # (cargo's build scripts run on this PC: Microsoft's linker and its libraries, not Git Bash's `link`)
 if [ ! -e "$W/msvc.env" ]; then
   printf '@call "C:\\Program Files (x86)\\Microsoft Visual Studio\\18\\BuildTools\\VC\\Auxiliary\\Build\\vcvars64.bat" >nul\r\n@set LIB\r\n@where link.exe\r\n' > "$W/msvc.bat"

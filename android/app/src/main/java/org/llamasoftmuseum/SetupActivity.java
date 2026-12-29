@@ -33,6 +33,9 @@ public class SetupActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        // (the app's icon with the app already there: Android lays this on top of it - and a second launcher would cover
+        // the game being played, then end it. Out of the way: what was on the screen is there again.)
+        if (!isTaskRoot() && Intent.ACTION_MAIN.equals(getIntent().getAction())) { finish(); return; }
         final String want = asset("app.version");
         if (!want.isEmpty() && want.equals(read(stamp()))) { go(); return; }
 

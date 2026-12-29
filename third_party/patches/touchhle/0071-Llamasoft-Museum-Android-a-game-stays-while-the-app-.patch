@@ -1,0 +1,298 @@
+From ba0f5c957270f21b54217472ca837cdb672f912c Mon Sep 17 00:00:00 2001
+From: build <build@localhost>
+Date: Tue, 29 Dec 2026 20:45:45 +0000
+Subject: [PATCH] Llamasoft Museum: Android - a game stays while the app is off
+ the screen
+
+Told as iOS would, its settings saved, its sound held; SDL sleeps until the app is back. The renderbuffer is bound again before its size is asked.
+---
+ src/audio/openal.rs                    | 29 +++++++++++-
+ src/audio/openal_soft_wrapper/lib.rs   |  6 +++
+ src/frameworks/opengles/eagl.rs        |  9 ++++
+ src/frameworks/uikit.rs                | 16 +++++++
+ src/frameworks/uikit/ui_application.rs | 65 ++++++++++++++++++++++++++
+ src/frameworks/uikit/ui_touch.rs       | 19 ++++++++
+ src/window.rs                          | 26 ++++++++++-
+ 7 files changed, 168 insertions(+), 2 deletions(-)
+
+diff --git a/src/audio/openal.rs b/src/audio/openal.rs
+index f9e88b8..1fc8ea7 100644
+--- a/src/audio/openal.rs
++++ b/src/audio/openal.rs
+@@ -20,6 +20,26 @@ pub use al_sys::{alcGetError, alcGetString};
+ /// ALC_FORMAT_TYPE_SOFT = ALC_SHORT_SOFT).
+ const EXHIBIT_ATTRIBUTES: [ALCint; 7] = [0x1007, 48000, 0x1990, 0x1501, 0x1991, 0x1402, 0];
+ 
++/// Llamasoft Museum, Android: the devices open, to be held while the app is off
++/// the screen (SDL holds only its own sound).
++#[cfg(target_os = "android")]
++static DEVICES: std::sync::Mutex<Vec<usize>> = std::sync::Mutex::new(Vec::new());
++
++/// Llamasoft Museum: hold every device's sound, or let it go on (Android).
++pub fn pause_devices(_pause: bool) {
++    #[cfg(target_os = "android")]
++    for &device in DEVICES.lock().unwrap().iter() {
++        let device = device as *mut ALCdevice;
++        unsafe {
++            if _pause {
++                al_sys::alcDevicePauseSOFT(device)
++            } else {
++                al_sys::alcDeviceResumeSOFT(device)
++            }
++        }
++    }
++}
++
+ /// Opens the sound output: the default device - or, as an exhibit in the
+ /// Bootleg Llamasoft Collection's museum (`--exhibit`), a device that renders
+ /// into memory, which [crate::exhibit] sends to the museum to play.
+@@ -32,12 +52,19 @@ pub unsafe fn alcOpenDevice(devicename: *const al_sys::alc_types::ALCchar) -> *m
+             return device;
+         }
+     }
+-    al_sys::alcOpenDevice(devicename)
++    let device = al_sys::alcOpenDevice(devicename);
++    #[cfg(target_os = "android")]
++    if !device.is_null() {
++        DEVICES.lock().unwrap().push(device as usize);
++    }
++    device
+ }
+ 
+ #[allow(non_snake_case)]
+ pub unsafe fn alcCloseDevice(device: *mut ALCdevice) -> al_sys::alc_types::ALCboolean {
+     crate::exhibit::sound_device_closed(device as usize);
++    #[cfg(target_os = "android")]
++    DEVICES.lock().unwrap().retain(|&d| d != device as usize);
+     al_sys::alcCloseDevice(device)
+ }
+ 
+diff --git a/src/audio/openal_soft_wrapper/lib.rs b/src/audio/openal_soft_wrapper/lib.rs
+index 2dd5fd6..3a1a694 100644
+--- a/src/audio/openal_soft_wrapper/lib.rs
++++ b/src/audio/openal_soft_wrapper/lib.rs
+@@ -71,6 +71,12 @@ extern "C" {
+     pub fn alcOpenDevice(devicename: *const ALCchar) -> *mut ALCdevice;
+     pub fn alcCloseDevice(device: *mut ALCdevice) -> ALCboolean;
+ 
++    // ALC_SOFT_pause_device (Llamasoft Museum: Android, the app put aside)
++    #[cfg(target_os = "android")]
++    pub fn alcDevicePauseSOFT(device: *mut ALCdevice);
++    #[cfg(target_os = "android")]
++    pub fn alcDeviceResumeSOFT(device: *mut ALCdevice);
++
+     // ALC_SOFT_loopback (the Bootleg Llamasoft Collection's --exhibit: the
+     // sound rendered into memory, for the museum to play)
+     pub fn alcLoopbackOpenDeviceSOFT(devicename: *const ALCchar) -> *mut ALCdevice;
+diff --git a/src/frameworks/opengles/eagl.rs b/src/frameworks/opengles/eagl.rs
+index 11aa577..0af9baf 100644
+--- a/src/frameworks/opengles/eagl.rs
++++ b/src/frameworks/opengles/eagl.rs
+@@ -538,6 +538,15 @@ unsafe fn get_floats<const N: usize>(gles: &mut dyn GLES, pname: GLenum) -> [GLf
+ unsafe fn get_renderbuffer_size(gles: &mut dyn GLES) -> (GLsizei, GLsizei) {
+     let mut width: GLint = 0;
+     let mut height: GLint = 0;
++    // Llamasoft Museum: bound again first. A driver may forget it with the
++    // window's surface (the Android emulator's does, each time the app comes
++    // back): the size is then 0 and the picture stands still.
++    #[cfg(target_os = "android")]
++    {
++        let bound = get_int(gles, gles11::RENDERBUFFER_BINDING_OES) as GLuint;
++        gles.BindRenderbufferOES(gles11::RENDERBUFFER_OES, 0);
++        gles.BindRenderbufferOES(gles11::RENDERBUFFER_OES, bound);
++    }
+     gles.GetRenderbufferParameterivOES(
+         gles11::RENDERBUFFER_OES,
+         gles11::RENDERBUFFER_WIDTH_OES,
+diff --git a/src/frameworks/uikit.rs b/src/frameworks/uikit.rs
+index a2bce54..5f2b7ea 100644
+--- a/src/frameworks/uikit.rs
++++ b/src/frameworks/uikit.rs
+@@ -131,9 +131,25 @@ pub fn handle_events(env: &mut Environment) -> Option<Instant> {
+                 // We can usually handle this in time, so there won't be data
+                 // loss, nor problems with background resource usage or audio.
+                 // TODO: Handle this better.
++                // Llamasoft Museum: on Android the game stays (the screen turned
++                // off, another app looked at): it is told, its settings are
++                // saved in case Android ends us later, its sound is held, and
++                // SDL sleeps in the next poll until the app is back.
++                if cfg!(target_os = "android") {
++                    log!("Handling app-will-resign-active event: put aside.");
++                    ui_touch::release_all(env);
++                    ui_application::put_aside(env);
++                    env.window_mut().resume_event_polling(/* asleep: */ true);
++                    continue;
++                }
+                 log!("Handling app-will-resign-active event: exiting.");
+                 ui_application::exit(env);
+             }
++            Event::AppDidBecomeActive => {
++                log!("Handling app-did-become-active event.");
++                env.window_mut().resume_event_polling(/* asleep: */ false);
++                ui_application::come_back(env);
++            }
+             Event::AppWillTerminate => {
+                 log!("Handling app-will-terminate event.");
+                 ui_application::exit(env);
+diff --git a/src/frameworks/uikit/ui_application.rs b/src/frameworks/uikit/ui_application.rs
+index 134241b..b235078 100644
+--- a/src/frameworks/uikit/ui_application.rs
++++ b/src/frameworks/uikit/ui_application.rs
+@@ -437,6 +437,71 @@ pub(super) fn UIApplicationMain(
+     let _: () = msg![env; run_loop run];
+ }
+ 
++/// Llamasoft Museum: one of the delegate's life-cycle messages, and the
++/// notification that goes with it.
++fn tell_app(env: &mut Environment, message: &str, notification: &'static str) {
++    let ui_application: id = msg_class![env; UIApplication sharedApplication];
++    let pool: id = msg_class![env; NSAutoreleasePool new];
++    let delegate: id = msg![env; ui_application delegate];
++    if env
++        .objc
++        .object_has_method_named(&env.mem, delegate, message)
++    {
++        match message {
++            "applicationWillResignActive:" => {
++                () = msg![env; delegate applicationWillResignActive:ui_application]
++            }
++            "applicationDidEnterBackground:" => {
++                () = msg![env; delegate applicationDidEnterBackground:ui_application]
++            }
++            "applicationWillEnterForeground:" => {
++                () = msg![env; delegate applicationWillEnterForeground:ui_application]
++            }
++            "applicationDidBecomeActive:" => {
++                () = msg![env; delegate applicationDidBecomeActive:ui_application]
++            }
++            _ => unreachable!(),
++        }
++    }
++    let center: id = msg_class![env; NSNotificationCenter defaultCenter];
++    let notif_name = get_static_str(env, notification);
++    () = msg![env; center postNotificationName:notif_name object:ui_application userInfo:nil];
++    let _: () = msg![env; pool drain];
++}
++
++/// Llamasoft Museum, Android: the app is leaving the screen, and may be back.
++pub(super) fn put_aside(env: &mut Environment) {
++    tell_app(
++        env,
++        "applicationWillResignActive:",
++        UIApplicationWillResignActiveNotification,
++    );
++    tell_app(
++        env,
++        "applicationDidEnterBackground:",
++        UIApplicationDidEnterBackgroundNotification,
++    );
++    if !env.is_app_picker {
++        // (what [exit] saves: we may be ended out there without a word)
++        let user_defaults: id = msg_class![env; NSUserDefaults standardUserDefaults];
++        let _: bool = msg![env; user_defaults synchronize];
++    }
++}
++
++/// Llamasoft Museum, Android: on the screen again.
++pub(super) fn come_back(env: &mut Environment) {
++    tell_app(
++        env,
++        "applicationWillEnterForeground:",
++        UIApplicationWillEnterForegroundNotification,
++    );
++    tell_app(
++        env,
++        "applicationDidBecomeActive:",
++        UIApplicationDidBecomeActiveNotification,
++    );
++}
++
+ /// Tell the app it's about to quit and then exit.
+ /// (Private fork: crate-visible for `--deflex-pad`.)
+ pub(crate) fn exit(env: &mut Environment) {
+diff --git a/src/frameworks/uikit/ui_touch.rs b/src/frameworks/uikit/ui_touch.rs
+index 1461475..68063dd 100644
+--- a/src/frameworks/uikit/ui_touch.rs
++++ b/src/frameworks/uikit/ui_touch.rs
+@@ -108,6 +108,25 @@ pub const CLASSES: ClassExports = objc_classes! {
+ 
+ };
+ 
++/// Llamasoft Museum, Android: every finger let go (the app is leaving the
++/// screen: their own endings may never come).
++pub(super) fn release_all(env: &mut Environment) {
++    let map: HashMap<FingerId, Coords> = env
++        .framework_state
++        .uikit
++        .ui_touch
++        .current_touches
++        .iter()
++        .map(|(&finger_id, &touch)| {
++            let at = env.objc.borrow::<UITouchHostObject>(touch).location;
++            (finger_id, (at.x, at.y))
++        })
++        .collect();
++    if !map.is_empty() {
++        handle_event(env, Event::TouchesUp(map));
++    }
++}
++
+ /// [super::handle_events] will forward touch events to this function.
+ pub fn handle_event(env: &mut Environment, event: Event) {
+     // before processing anything, we mark all current touches as stationary
+diff --git a/src/window.rs b/src/window.rs
+index fd826da..281b2b8 100644
+--- a/src/window.rs
++++ b/src/window.rs
+@@ -243,6 +243,8 @@ pub enum Event {
+     /// OS has informed touchHLE it will soon become inactive.
+     /// (iOS `applicationWillResignActive:`, Android `onPause()`)
+     AppWillResignActive,
++    /// Llamasoft Museum, Android: the app is on the screen again (`onResume()`).
++    AppDidBecomeActive,
+     /// OS has informed touchHLE it will soon terminate.
+     /// (iOS `applicationWillTerminate:`, Android `onDestroy()`)
+     AppWillTerminate,
+@@ -1261,9 +1263,18 @@ impl Window {
+                     self.enable_event_polling = false;
+                     continue;
+                 }
++                // Llamasoft Museum, Android: SDL has slept in poll_event()
++                // since the game was put aside; here it is again.
++                E::AppDidEnterForeground { .. } if cfg!(target_os = "android") => {
++                    log!("Received app-did-become-active event.");
++                    crate::audio::openal::pause_devices(false);
++                    self.high_priority_event = Some(Event::AppDidBecomeActive);
++                    // (told before anything else is polled)
++                    self.enable_event_polling = false;
++                    continue;
++                }
+                 E::AppTerminating { .. } => {
+                     log!("Received app-will-terminate event.");
+-                    assert!(self.high_priority_event.is_none());
+                     self.high_priority_event = Some(Event::AppWillTerminate);
+                     self.enable_event_polling = false;
+                     continue;
+@@ -1477,6 +1488,19 @@ impl Window {
+         }
+     }
+ 
++    /// Llamasoft Museum, Android: on with the polling, once the game has been
++    /// told that it is put aside (`asleep`: the next poll sleeps in SDL until
++    /// the app is on the screen again, its GL context kept) or that it is back.
++    pub fn resume_event_polling(&mut self, asleep: bool) {
++        if asleep {
++            crate::audio::openal::pause_devices(true);
++            // (due at once: SDL must let go of the surface before Android
++            // takes it, and it does so as it falls asleep)
++            self.last_polled = Instant::now() - Duration::from_secs(1);
++        }
++        self.enable_event_polling = true;
++    }
++
+     /// Pop an event from the queue (in FIFO order, except for high priority
+     /// events)
+     pub fn pop_event(&mut self) -> Option<Event> {
+-- 
+2.55.0.windows.5
+

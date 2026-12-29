@@ -68,15 +68,19 @@ def versions():
     return [v for r in rows if r[1] == 'versions' for v in r[3].split()]
 
 
+def start_line(v):
+    return "am start -n %s/.%s --es program %s --esa args '%s'" % (
+        APP, 'TouchHLEActivity' if v.startswith('mino_') else 'PortActivity' if v == 'grpp' else 'ProgramActivity', *((OTHERS[v][0], OTHERS[v][1].replace('\\(', '(').replace('\\)', ')').replace(',', '\\,' if v.startswith('mino_') else ',').replace('\\ ', '\0').replace(' ', ',').replace('\0', ' ')) if v in OTHERS
+               else ('retro8', '--game=%s,--from-launcher' % v)))
+
+
 def check(phone, v):
     adb, screen = phone.adb, phone.screen
     adb('shell', 'am force-stop ' + APP)
     time.sleep(1.5)   # (started at once, the game goes to the activity on its way out)
     adb('shell', 'pm grant %s android.permission.RECORD_AUDIO' % APP)   # (the light synths' question would stay in front of the next games)
     adb('logcat', '-c')
-    adb('shell', "am start -n %s/.%s --es program %s --esa args '%s'" % (
-        APP, 'TouchHLEActivity' if v.startswith('mino_') else 'PortActivity' if v == 'grpp' else 'ProgramActivity', *((OTHERS[v][0], OTHERS[v][1].replace(',', '\\,' if v.startswith('mino_') else ',').replace('\\ ', '\0').replace(' ', ',').replace('\0', ' ')) if v in OTHERS
-               else ('retro8', '--game=%s,--from-launcher' % v))))
+    adb('shell', start_line(v))
     time.sleep(14 if v in OTHERS else 3.5)
     first = screen()
     adb('shell', 'input tap 2210 905')   # (the touch pad's A)
