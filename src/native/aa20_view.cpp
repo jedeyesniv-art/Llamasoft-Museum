@@ -301,6 +301,35 @@ void Render(lr::Frame& out, double clock) {
       std::copy(g_row.begin(), g_row.end(), row);
     }
   }
+  if (glide::g_log) {   // (tests: --enemylog) the beams' cells and the aliens as drawn, the falling things, the shots
+    std::fprintf(glide::g_log, "A,%.3f,%d,%d", clock, now, m[0x17]);
+    std::fprintf(glide::g_log, ",B");
+    for (int c = 0; c < kCols * kField; ++c)
+      if (m[kScreen + c] == 0x47) {
+        const float sh = float((g_s.cam_x + row_dx[c / kCols]) * 8) - cx;
+        std::fprintf(glide::g_log, " %.1f:%d", c % kCols * 8 + std::clamp(sh, -8.f, 8.f), c / kCols * 8);
+      }
+    std::fprintf(glide::g_log, ",E");
+    for (int k = 0; k < g_s.al_n && k < kMaxSlots; ++k) {
+      float ax = -999, ay = -999;
+      if (g_s.al[k].live) glide::PosAt(g_s.al[k], clock, &ax, &ay), ax -= cx;
+      bool drawn = false;
+      for (int i = 0; i < na; ++i) drawn |= als[i].k == k;
+      std::fprintf(glide::g_log, " %d:%.1f:%.1f:%d:%d:%d", m[kSlots + 4 * k + 2], ax, ay, drawn, m[kSlots + 4 * k], m[kSlots + 4 * k + 1]);
+    }
+    std::fprintf(glide::g_log, ",F");
+    for (int k = 0; k < 16; ++k) {
+      const int row = m[0x27A4 + 4 * k], sc = 0x40 + m[0x27A3 + 4 * k] - (row < kField ? g_row_win[row] : now);
+      const float sh = row < kField ? std::clamp(float((g_s.cam_x + row_dx[row]) * 8) - cx, -8.f, 8.f) : 0;
+      std::fprintf(glide::g_log, " %d:%.1f:%d:%d", m[0x27A5 + 4 * k], sc * 8 + sh, row * 8, sc >= 0 && sc < kCols && row < kField ? m[kScreen + row * kCols + sc] : 0);
+    }
+    std::fprintf(glide::g_log, ",S");
+    for (int k = 0; k < 4; ++k)
+      std::fprintf(glide::g_log, " %d:%d:%d", (m[0x2087 + 4 * k] | m[0x2088 + 4 * k] << 8) - kScreen, m[0x2089 + 4 * k], m[0x208A + 4 * k]);
+    std::fprintf(glide::g_log, ",%d,%d,", g_s.ship_c, g_s.ship_r);
+    for (int c = 0; c < 6; ++c) std::fprintf(glide::g_log, "%c", m[0x11BD + c] >= 0x30 && m[0x11BD + c] < 0x3A ? m[0x11BD + c] : '?');
+    std::fprintf(glide::g_log, "\n");
+  }
   for (int i = 0; i < na; ++i) {   // (their world place less the camera's)
     float ax = 0, ay = 0;
     glide::PosAt(g_s.al[als[i].k], clock, &ax, &ay);

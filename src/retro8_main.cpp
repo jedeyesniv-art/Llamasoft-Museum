@@ -3751,7 +3751,7 @@ void InstallMenu(bool from_launcher) {
     if (hits_game == "gridrunner" || hits_game == "matrix" || hits_game == "hellgate" || hits_game == "abductor" || hits_game == "voidrunner" ||
         std::string(g_ver->id) == "laser_zone_c64_native")   // (its VIC-20 version needs none: NOTES.md HITS AS DRAWN)
       p.Choice("Shots hit (smooth look)", "hits_as_drawn", {"on", "off"}, {"What they are drawn touching", "By the original's squares"});
-    if (hits_game == "rmc" || std::string(g_ver->id) == "amc_c64_native")
+    if (hits_game == "rmc" || hits_game == "romc" || std::string(g_ver->id) == "amc_c64_native")
       p.Choice("Shots hit (smooth look)", "hits_as_drawn", {"on", "off"}, {"What they are drawn touching", "By the original's check"});
     int def = 3;
     const char* key = emu::RunAheadKey(&def);   // (a version's own, else the shared one)

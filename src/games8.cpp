@@ -917,6 +917,14 @@ std::vector<RamFix> BugFixes(const Version& v) {
         {0x174D, {0xBD, 0x9F, 0x1B, 0xC5, 0x03, 0xD0, 0xF1, 0x60}, {0x4C, 0xDC, 0x03, 0xC5, 0x03, 0xD0, 0xF1, 0x60}},
     };
   }
+  if (game == "andes_attack" || game == "defenda") {
+    // Aliens blown up by nothing (2026-12-29; the same code in both, disasm\andesattack_vic20.asm): the laser's test (s_250E)
+    // finds an alien's place on the screen by counting on from $1000, but its sum (s_25D7) is one short: a column left of the
+    // alien - and for one in the first column, 255 on instead of 1 back: it died when a beam was some 11 rows below. Counted from
+    // $0FFF, one more: the alien's own cell.
+    return {{0x2521, {0xA9, 0x10, 0x85, 0x19, 0xA9, 0x00, 0x85, 0x18}, {0xA9, 0x0F, 0x85, 0x19, 0xA9, 0xFF, 0x85, 0x18}},
+            {0x25D7, {0x18, 0x69, 0x40, 0xE5, 0x02, 0x60}, {0x18, 0x69, 0x42, 0xE5, 0x02, 0x60}}};
+  }
   if (game == "laser_zone" && v.system == System::C64) {
     // The bottom gun shot itself (GitHub #16; VICE the same): its diagonal sprite ($3040) has a stray dot at its top right
     // corner, six rows above the gun - byte $3042 is 01 - and the gun's own diagonal shot crosses it: any sprite collision

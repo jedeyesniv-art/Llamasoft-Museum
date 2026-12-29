@@ -1314,6 +1314,13 @@ void AddSyncPc(uint16_t pc) {
 }
 uint16_t Pc() { return g.cpu.pc; }
 uint8_t Sp() { return g.cpu.s; }
+uint8_t RegX() { return g.cpu.x; }
+uint8_t RegY() { return g.cpu.y; }
+uint8_t RegA() { return g.cpu.a; }
+void LoadA(uint8_t v) {
+  g.cpu.a = v;
+  g.cpu.p = uint8_t((g.cpu.p & ~0x82) | (v & 0x80) | (v ? 0 : 0x02));
+}
 void SetObserverInIrq(bool on) { g_sync_in_irq = on; }
 void SetBootPc(uint16_t pc) { g_boot_pc = pc; g_boot_reached = false; }
 bool BootReached() { return g_boot_reached; }

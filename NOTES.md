@@ -2920,7 +2920,21 @@ level 1's before the start), the drawn places logged (--enemylog, .mx: kind 9 = 
 - NOTHING DONE: Iridis Alpha (a box every frame: 5 grazes in 82; count the planet played alone), Batalyx AMC II (9 through, 322
   hits), Sheep in Space (1 through something that can be shot), Return of the Mutant Camels and AMC Atari (no collision hardware read),
   Ancipital (no shots). Mama Llama: 23 of ~150 touches with the zap on do nothing, all at an edge: its box is 16 lines
-  about double-size sprites; steered, so left. NOT MEASURED: Return, AMC Atari, Andes Attack, Defenda, Traxx, Rox.
+  about double-size sprites; steered, so left. NOT MEASURED: AMC Atari, Traxx, Rox (Return, Andes Attack, Defenda: below).
+- MEASURED 2026-12-29 (10 scripted games of 8000 frames each, run-ahead 0; --enemylog logs all three), then fixed:
+  - ANDES ATTACK / DEFENDA: the laser through an alien without a hit 3 and 2 times, to 93 and 113 hits with a beam by the alien: no
+    fix needed. But a bug of the ORIGINAL's: s_250E looks a column left of the alien, and for one in the screen's first column
+    counts 255 cells on instead of -1 (s_25D7, then INC $18 from Y = $FF): the alien dies when a beam is ~11 rows below, 13
+    columns along. 21 of 122 and 19 of 140 hits.
+  - RETURN: a hit = the boxes from both sprites' top left corners (s1F53, sizes f3248 / f3250; called at $1FE3). Drawn on an enemy
+    (4+ pixels, 2+ pictures) without a hit: the ball (shape $E6, box 5 x 5) 7, to 264 hits; the camel ($E2, the BEASTIE weapon, box
+    10 x 10 though drawn 24 x 21) 65, to 298; the giant ($58) 0, to 14. An enemy of size 0 can't be shot (explosions): not counted.
+  - FIXED, Andes Attack / Defenda (games8::BugFixes, so the emulated versions too): the count starts at $0FFF and goes one more - the alien's
+    own cell. Hits with no beam near at the left edge 40 -> 0 (both games); through an alien 5 -> 5.
+  - FIXED, Return (romc_view HitAsDrawn, setting hits_as_drawn): at $1FE1, s1F53's answer in A, a "no" becomes "yes" if the shot is drawn on
+    the enemy by 4+ pixels (c64lite::LoadA). Not the shot kinds that fly on after a hit (f1896 = 2, 3: they would hit more often), nor a
+    sprite just moved elsewhere. Off -> on, same scripts: camels through 72 -> 1, balls 7 -> 2; hits camel 301 -> 385, ball 209 -> 310 (the
+    games go differently). Run-ahead 0 and 3: the same RAM (3 games each); the original look = the setting off.
 - Tests: --trace on a native C64 game: D000-D03F = the VIC's registers, D100 + 8*i + j = the pixels sprites i and j had on each other in
   the last frame (c64lite::PairPixels). The view's clock (--enemylog) is NOT the frame number (AMC: 116 ahead);
   hits_as_drawn is read as pictures are drawn: headless, give --picdump=..:nul too or it stays on.

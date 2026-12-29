@@ -31,12 +31,16 @@
 #include <cstring>
 
 #include "c64lite.h"
+#include "droids.h"
 #include "glide.h"
+#include "sprite_touch.h"
 
 namespace romcview {
 namespace {
 
 constexpr uint16_t kSample = 0x0A76;   // b0A76: the $F9 handler's start
+constexpr uint16_t kBoxes = 0x1FE1;    // (s1FBF: back from s1F53 - A: do the boxes of shot X and enemy Y touch? BEQ no)
+constexpr uint16_t kHit = 0x1FE3;      // (... they do)
 constexpr int kTopLine = 15;           // (c64lite: picture row 0's raster line)
 constexpr int kFine = 4;
 constexpr int kMaxStep = 24;
@@ -135,7 +139,53 @@ void StepEven(glide::Track& t, float& speed, int& gone, bool live, int x, int y,
   t.last_step = pic;
 }
 
+// HITS AS DRAWN (NOTES.md): the game's boxes start at both sprites' top left corners, and a shot's is small - the camel's (the
+// Beastie weapon) 10 x 10 of a picture 24 x 21: its legs and its back went through things.
+bool Ink(int i, int x, int y) {   // sprite i's pixel (x, y) from its top left, from the game's own tables
+  const uint8_t* m = c64lite::Ram();
+  if (m[0x31A0 + i]) x >>= 1;
+  if (m[0x31A8 + i]) y >>= 1;
+  if (x < 0 || x >= 24 || y < 0 || y >= 21) return false;
+  const uint8_t v = m[0x4000 + m[0x31B0 + i] * 64 + y * 3 + (x >> 3)];
+  return m[0x3198 + i] ? (v >> (6 - (x & 6)) & 3) != 0 : (v >> (7 - (x & 7)) & 1) != 0;
+}
+// The pixels shot b and enemy k have on each other where they are drawn.
+int Over(int b, int k, double clock) {
+  const uint8_t* m = c64lite::Ram();
+  const glide::Track &tb = g_s.t[Key(b, 1)], &tk = g_s.t[Key(k, 1)];
+  if (!tb.live || !tk.live || !m[0x3188 + b] || !m[0x3188 + k]) return 0;
+  float bx = 0, by = 0, kx = 0, ky = 0;
+  glide::PosAt(tb, clock, &bx, &by);
+  glide::PosAt(tk, clock, &kx, &ky);
+  const int dx = int(std::lround(bx - kx)), dy = int(std::lround(by - ky));
+  if (std::abs(dx) >= 48 || std::abs(dy) >= 42) return 0;
+  int n = 0;
+  for (int y = 0; y < 42; ++y)
+    for (int x = 0; x < 48; ++x) n += Ink(b, x, y) && Ink(k, x + dx, y + dy);
+  return n;
+}
+void HitAsDrawn(double clock) {
+  if (!droids::g_as_drawn || c64lite::RegA() != 0) return;
+  const uint8_t* m = c64lite::Ram();
+  const int b = c64lite::RegX(), k = c64lite::RegY();
+  if (b < 1 || b > 4 || k <= b || k > 7) return;
+  if (m[0x1896 + b] == 2 || m[0x1896 + b] == 3) return;   // (kinds that fly on after a hit: one a frame, the game's own count)
+  if (m[0x3248 + k] < 2 || m[0x31C0 + k] >= 0x80) return;   // (nothing to hit: an explosion)
+  // (a sprite just put somewhere else is still drawn where it was)
+  const auto moved = [m](int i) {
+    const glide::Track& t = g_s.t[Key(i, 1)];
+    return std::abs(t.cx - (m[0x3180 + i] | m[0x3190 + i] << 8)) > kMaxStep || std::abs(t.cy - m[0x3188 + i]) > kMaxStep;
+  };
+  if (moved(b) || moved(k) || Over(b, k, clock) < sprites::kTouchPixels) return;
+  c64lite::LoadA(1);
+}
+
 void Observe(double clock) {
+  if (c64lite::Pc() == kBoxes) return HitAsDrawn(clock);
+  if (c64lite::Pc() == kHit) {   // (tests: --enemylog) shot X hits enemy Y
+    if (glide::g_log) std::fprintf(glide::g_log, "H,%.3f,%d,%d\n", clock, c64lite::RegX(), c64lite::RegY());
+    return;
+  }
   const uint8_t* m = c64lite::Ram();
   g_s.seen = clock;
   const int pic = int(std::floor(clock)) + 1;
@@ -207,6 +257,8 @@ void Install() {
   Reset();
   c64lite::SetObserver(Observe, kSample);
   c64lite::SetObserverInIrq(true);
+  c64lite::AddSyncPc(kBoxes);
+  c64lite::AddSyncPc(kHit);
   c64lite::SetFineRowShift(RowShift);
   c64lite::SetSpriteFineOffset(FineOffset);
 }
@@ -248,6 +300,23 @@ void Render(lr::Frame& out, double clock) {
     const float dx = gx + g_shown[k].ox - float(t.cx), dy = gy + g_shown[k].oy - float(t.cy);
     if (std::fabs(dx) > kMaxStep || std::fabs(dy) > kMaxStep) continue;
     g_dx[k] = dx, g_dy[k] = dy, g_ok[k] = true;
+  }
+  if (glide::g_log) {   // (tests: --enemylog) the play's sprites: as the game has them, and as drawn
+    const uint8_t* g = c64lite::Ram();
+    std::fprintf(glide::g_log, "R,%.3f,%d,%d,%d,%d", clock, g[0x3268], g[0x3269], g[0x1C1C], g[0x58]);
+    for (int i = 0; i < 8; ++i) {
+      const glide::Track& t = g_s.t[Key(i, 1)];
+      float x = -999, y = -999;
+      if (t.live) glide::PosAt(t, clock, &x, &y);
+      std::fprintf(glide::g_log, ",%d:%d:%d:%d:%d:%.1f:%.1f", g[0x3180 + i] | g[0x3190 + i] << 8, g[0x3188 + i], g[0x31B0 + i], g[0x31C0 + i],
+                   (g[0x3198 + i] != 0) | (g[0x31A0 + i] != 0) << 1 | (g[0x31A8 + i] != 0) << 2, x, y);
+      std::fprintf(glide::g_log, ":%d:%d:%d:%d:%d:%d", g[0x3248 + i], g[0x3250 + i], g[0x3200 + i], g[0x3210 + i], g[0x3220 + i], g[0x3258 + i]);
+    }
+    std::fprintf(glide::g_log, ",");   // ... and the pixels each shot (1-4) has on each other sprite, as drawn: "shot.other.pixels"
+    for (int b = 1; b <= 4; ++b)
+      for (int k = b + 1; k < 8; ++k)
+        if (const int n = Over(b, k, clock)) std::fprintf(glide::g_log, " %d.%d.%d", b, k, n);
+    std::fprintf(glide::g_log, "\n");
   }
   for (int b = 0; b < 2; ++b) {
     g_band_shift[b] = 0;

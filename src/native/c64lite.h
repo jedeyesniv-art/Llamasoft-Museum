@@ -76,6 +76,10 @@ void SetObserverInIrq(bool on);
 // and reads Pc() to know which.
 void AddSyncPc(uint16_t pc);
 uint8_t Sp();    // ... and its stack pointer
+uint8_t RegX();  // ... its X
+uint8_t RegY();  // ... its Y
+uint8_t RegA();  // ... its A
+void LoadA(uint8_t v);   // ... put a value in A, as LDA does (its flags too)
 uint16_t Pc();   // the CPU's program counter (in an observer: the sync address reached)
 // The start-up fast-forward (retro8): has the CPU reached pc since SetBootPc (0: off)?
 void SetBootPc(uint16_t pc);
