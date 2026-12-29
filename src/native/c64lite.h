@@ -120,6 +120,9 @@ void DrawGlyphFine(lr::Frame& out, float x, float y, uint8_t ch, uint8_t col);
 uint8_t RowReg(int py, int k);
 // A VIC register as the game last wrote it ($D000 + r; Peek reads RAM there, not the I/O).
 uint8_t VicReg(int r);
+// A view's own word that sprites have touched (a bit each): added to what the VIC has seen since $D01E was last read. In an
+// observer (part of the run, as its other writes).
+void TouchSprites(uint8_t bits);
 int PairPixels(int i, int j);   // (tests: the pixels sprites i and j had on each other in the last frame - counted from the first call on)
 void PokeVic(int r, uint8_t v);   // (a sprite's place: lz64_view's hits)
 // A sprite register ($D000-$D010, $D015 ...) as raster line `line` of the last frame had it (SetSpriteLines; else as

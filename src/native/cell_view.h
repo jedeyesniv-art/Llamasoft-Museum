@@ -43,6 +43,9 @@ struct Obj {
   // the thing paints the cell it moves into (Traxx's bike): the colour that cell had before (-1: it doesn't) - its
   // first glyph's cell keeps it, but for the part the gliding thing has reached
   int was_col = -1;
+  // the game's view knows where it is between cells: drawn there (pixels), not glided from cell to cell (Rox III's rock)
+  bool placed = false;
+  float px = 0, py = 0;
   void Add(int dx, int dy, uint8_t ch, int under = -1, int under_col = -1, int ink = -1) {
     if (n < kMaxGlyphs) g[n++] = Glyph{int8_t(dx), int8_t(dy), ch, int16_t(under), int16_t(under_col), int16_t(ink)};
   }

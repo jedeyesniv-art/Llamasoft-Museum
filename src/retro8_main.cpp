@@ -896,6 +896,11 @@ void ApplyEnhancedPatches() {
   if (fixes.empty() || !emu::g_native || !emu::g_m->ops || !emu::g_m->ops->ram_w) return;
   uint8_t* ram = emu::g_m->ops->ram_w();
   if (!ram) return;
+  // (Rox III's move lines of its BASIC: only at its title, before its first line or as a game starts.)
+  if (std::string(g_ver->game) == "rox_iii") {
+    const int line = ram[0x39] | ram[0x3A] << 8;
+    if (ram[0x3A] != 0xFF && line > 100 && line != 9560 && (line < 10000 || line > 10030)) return;
+  }
   const bool on = Smooth();
   for (const auto& f : fixes) {
     const auto& from = on ? f.was : f.fixed;
@@ -2037,7 +2042,42 @@ constexpr MamaSetting kMamaSettings[6] = {
     {0x587A, RETROK_r, 9, 17, 22}, {0x587F, RETROK_a, 9, 19, 22}, {0x5884, RETROK_n, 7, 21, 22}};  // REGEN ABORTS NOGOES
 int g_mama_sel = 0;
 // taken(first): the game has acted on the key typed (first: just typed - note how things are): let go of at once.
-struct ScreenPad { const PadKey* keys = nullptr; int n = 0; uint32_t not_fire = 0; bool (*taken)(bool first) = nullptr; };
+// latest: a new press takes the place of one the game hasn't acted on yet (else it is ignored).
+struct ScreenPad {
+  const PadKey* keys = nullptr;
+  int n = 0;
+  uint32_t not_fire = 0;
+  bool (*taken)(bool first) = nullptr;
+  bool latest = false;
+};
+// A simple BASIC variable (VIC-20 / C64: 7 bytes each from VARTAB $2D to ARYTAB $2F - two name bytes, a 5-byte float),
+// rounded down; 0: none yet.
+int BasicVar(char a, char b) {
+  const int from = emu::Peek(0x2D) | emu::Peek(0x2E) << 8, to = emu::Peek(0x2F) | emu::Peek(0x30) << 8;
+  for (int p = from, n = 0; p + 7 <= to && n < 200; p += 7, ++n) {
+    if (emu::Peek(uint16_t(p)) != uint8_t(a) || emu::Peek(uint16_t(p + 1)) != uint8_t(b)) continue;
+    const int e = emu::Peek(uint16_t(p + 2)), hi = emu::Peek(uint16_t(p + 3)), lo = emu::Peek(uint16_t(p + 4));
+    if (e == 0) return 0;
+    const double v = std::ldexp(double((hi | 0x80) << 8 | lo) / 65536.0, e - 128);
+    return int(std::floor(hi & 0x80 ? -v : v));
+  }
+  return 0;
+}
+// The Rox games' keys (BASIC, one look at the keyboard a pass of a slow loop - none while a rock lands or blows up, and
+// one rocket at a time): a press waits up to half a second until its rocket has gone (FI goes to 1) or its Panic is
+// spent (the count drops: NS in Rox III, PA in Rox 64).
+bool RoxTaken(bool first) {
+  static bool flying = false;
+  static int panics = 0;
+  const int left = g_ver && std::string(g_ver->game) == "rox_64" ? BasicVar('P', 'A') : BasicVar('N', 'S');
+  const bool now = BasicVar('F', 'I') == 1;
+  if (first) {
+    flying = now, panics = left;
+    return false;
+  }
+  if (!now) flying = false;
+  return (now && !flying) || left < panics;
+}
 constexpr uint32_t kPadA = 1u << 0;
 constexpr uint32_t kPadB = 1u << 1, kPadX = 1u << 2, kPadY = 1u << 3, kPadLB = 1u << 4, kPadRB = 1u << 5;
 // (directions as keys, for games that don't read the joystick: the d-pad or either stick past half way, its main
@@ -2276,9 +2316,9 @@ ScreenPad CurrentScreenPad() {
       static const PadKey k[] = {{kPadA, RETROK_RETURN, 0, 6}};
       return {k, 1, kPadA};
     }
-    static const PadKey k[] = {{kPadX, RETROK_v, 0, 4}, {kPadA, RETROK_b, 0, 4}, {kPadY, RETROK_b, 0, 4},
-                               {kPadB, RETROK_n, 0, 4}, {kPadRB, RETROK_SPACE, 0, 4}};
-    return {k, 5, kPadA | kPadB | kPadX | kPadY | kPadRB};
+    static const PadKey k[] = {{kPadX, RETROK_v, 0, 30}, {kPadA, RETROK_b, 0, 30}, {kPadY, RETROK_b, 0, 30},
+                               {kPadB, RETROK_n, 0, 30}, {kPadRB, RETROK_SPACE, 0, 16}};
+    return {k, 5, kPadA | kPadB | kPadX | kPadY | kPadRB, RoxTaken, true};
   }
   // ---- The coverdisc games (2026-12-14). Each read from its own code: the keys it reads, where. ----
   if (game == "ratman") {
@@ -2453,9 +2493,9 @@ ScreenPad CurrentScreenPad() {
       static const PadKey k[] = {{kPadA, RETROK_SPACE, 0, 6}};
       return {k, 1, kPadA};
     }
-    static const PadKey k[] = {{kPadX, RETROK_v, 0, 10}, {kPadA, RETROK_b, 0, 10}, {kPadY, RETROK_b, 0, 10},
-                               {kPadB, RETROK_n, 0, 10}, {kPadRB, RETROK_SPACE, 0, 10}};
-    return {k, 5, kPadA | kPadB | kPadX | kPadY | kPadRB};
+    static const PadKey k[] = {{kPadX, RETROK_v, 0, 30}, {kPadA, RETROK_b, 0, 30}, {kPadY, RETROK_b, 0, 30},
+                               {kPadB, RETROK_n, 0, 30}, {kPadRB, RETROK_SPACE, 0, 16}};
+    return {k, 5, kPadA | kPadB | kPadX | kPadY | kPadRB, RoxTaken, true};
   }
   if (game == "traxx" && TraxxOptionsShown()) {
     // pursuers, speed, players (fire begins)
@@ -2774,6 +2814,9 @@ uint32_t PadKeyPresses(uint32_t pad_held) {
     for (int i = 0; i < sp.n; ++i) others |= sp.keys[i].button;
     if (!(pad_held & held) || (pressed & others & ~held)) key = 0;
   }
+  if (key && sp.latest)
+    for (int i = 0; i < sp.n; ++i)
+      if (pressed & sp.keys[i].button) key = 0;
   if (!key) held = 0;
   if (!key)
     for (int i = 0; i < sp.n; ++i)
@@ -3755,9 +3798,9 @@ void InstallMenu(bool from_launcher) {
     }
     const std::string hits_game = g_ver->game;
     if (hits_game == "gridrunner" || hits_game == "matrix" || hits_game == "hellgate" || hits_game == "abductor" || hits_game == "voidrunner" ||
-        std::string(g_ver->id) == "laser_zone_c64_native")   // (its VIC-20 version needs none: NOTES.md HITS AS DRAWN)
+        hits_game == "rox_iii" || std::string(g_ver->id) == "laser_zone_c64_native")   // (its VIC-20 version needs none: NOTES.md HITS AS DRAWN)
       p.Choice("Shots hit (smooth look)", "hits_as_drawn", {"on", "off"}, {"What they are drawn touching", "By the original's squares"});
-    if (hits_game == "rmc" || hits_game == "romc" || std::string(g_ver->id) == "amc_c64_native")
+    if (hits_game == "rmc" || hits_game == "romc" || hits_game == "rox_64" || std::string(g_ver->id) == "amc_c64_native")
       p.Choice("Shots hit (smooth look)", "hits_as_drawn", {"on", "off"}, {"What they are drawn touching", "By the original's check"});
     int def = 3;
     const char* key = emu::RunAheadKey(&def);   // (a version's own, else the shared one)

@@ -7,7 +7,7 @@
 //   the rock (sprite 0): POKEV,SX / POKEV+1,SY each pass of lines 300-500 (SX by XO x S / 3, SY by S / 2 - up to
 //       ~7 x 10 pixels a pass, a pass ~2-3 frames), its X's ninth bit in $D010 (HI);
 //   a rocket (sprites 2-4, the one fired: RX / RY): 8 pixels up (and 8 aside for V / N) a pass of line 6000.
-// Each change of a sprite's place by up to 24 pixels is a step, glided over a pass (measured, smoothed); a
+// (a rocket is sampled after each of its moves.) Each change of a sprite's place by up to 24 pixels is a step, glided over a pass (measured, smoothed; a rocket's: 0.65 of one); a
 // bigger one (a new rock at the top, a rocket fired from the base or parked) is placed at once. At a picture each
 // sprite is drawn offset from its register place to the glided one. Only while play runs (lines 300-500, the fire and
 // Panic lines 3000-4020, the rocket's 6000-6200): the landing, the hits and the end sequences are drawn as the game
@@ -19,7 +19,9 @@
 #include <cstring>
 
 #include "c64lite.h"
+#include "droids.h"
 #include "glide.h"
+#include "sprite_touch.h"
 
 namespace rox64view {
 namespace {
@@ -58,6 +60,26 @@ bool Place(int i, int* x, int* y) {
   return *y != 0;   // (parked at Y = 0: off the top)
 }
 
+// HITS AS DRAWN (the setting "Shots hit"): both glide a little behind their registers, and those alone the VIC compares: rockets
+// were seen to brush a rock and fly on. Drawn on each other it is a touch - the VIC's $D01E, which the game reads at the
+// rocket's next move (line 6025). Clear of the lander (sprite 6): rock and lander in one read is the base lost (line 340).
+constexpr int kLanderTop = 150;
+void HitAsDrawn(double clock) {
+  if (!droids::g_as_drawn || !g_s.t[0].live) return;
+  int rx = 0, ry = 0, x = 0, y = 0;
+  if (!Place(0, &rx, &ry) || ry >= kLanderTop) return;
+  float ax = 0, ay = 0, bx = 0, by = 0;
+  glide::PosAt(g_s.t[0], clock, &ax, &ay);
+  const uint8_t* shape = c64lite::Ram() + 0x07F8;
+  for (int i = 1; i < kSprites; ++i) {
+    if (!g_s.t[i].live || !Place(i, &x, &y) || y >= kLanderTop - 21) continue;
+    glide::PosAt(g_s.t[i], clock, &bx, &by);
+    if (std::abs(ax - bx) >= 24 || std::abs(ay - by) >= 21) continue;
+    const int s = kSprite[i];
+    if (sprites::Over(0, shape[0], ax, ay, s, shape[s], bx, by) >= sprites::kTouchPixels) c64lite::TouchSprites(uint8_t(1 | 1 << s));
+  }
+}
+
 void Observe(double clock) {
   if (!Playing()) {
     if (g_s.seen >= 0 && clock - g_s.seen > 0.5)
@@ -67,17 +89,23 @@ void Observe(double clock) {
   g_s.seen = clock;
   const int line = Line(), was = g_s.last_line;
   g_s.last_line = line;
+  // a rocket: each of its moves (two a pass, uneven apart), its glide a little longer than half a pass
+  if (line < 3500 || (line > 3505 && line < 6000) || line > 6025)
+    for (int i = 1; i < kSprites; ++i) {
+      int x = 0, y = 0;
+      const bool live = Place(i, &x, &y);
+      glide::Observe(g_s.t[i], live, x, y, clock, g_s.pass_dt * 0.65, nullptr, 1, g_s.pass_dt * 0.65, kMaxStep);
+    }
+  if (line < 6100) HitAsDrawn(clock);   // (6200: it has been hit)
   if (line != 300 || was == 300) return;   // (a pass starts: line 300 after another)
   if (g_s.pass_at >= 0) {
     const double gap = clock - g_s.pass_at;
     if (gap > 0.5 && gap < 30) g_s.pass_dt = g_s.pass_dt * 0.7 + gap * 0.3;
   }
   g_s.pass_at = clock;
-  for (int i = 0; i < kSprites; ++i) {
-    int x = 0, y = 0;
-    const bool live = Place(i, &x, &y);
-    glide::Observe(g_s.t[i], live, x, y, clock, g_s.pass_dt, nullptr, 1, g_s.pass_dt, kMaxStep);
-  }
+  int x = 0, y = 0;
+  const bool live = Place(0, &x, &y);
+  glide::Observe(g_s.t[0], live, x, y, clock, g_s.pass_dt, nullptr, 1, g_s.pass_dt, kMaxStep);
 }
 
 void ClearOffsets() {
@@ -121,6 +149,7 @@ void Render(lr::Frame& out, double clock) {
   g_shown_clock = clock;
   ClearOffsets();
   const bool playing = g_s.seen >= 0 && clock - g_s.seen < 0.5;
+  float sdx[8] = {}, sdy[8] = {};   // (drawn at quarter pixels: a rock falls under one a frame)
   for (int i = 0; playing && i < kSprites; ++i) {
     int x = 0, y = 0;
     if (!g_s.t[i].live || !Place(i, &x, &y)) continue;
@@ -129,13 +158,12 @@ void Render(lr::Frame& out, double clock) {
     // place, from wherever the register has it now; owner 2026-12-14, "not smooth ... the missiles and the rocks")
     float gx = 0, gy = 0;
     glide::PosAt(t, clock, &gx, &gy);
-    const int dx = int(std::lround(gx + g_shown[i].ox)) - x;
-    const int dy = int(std::lround(gy + g_shown[i].oy)) - y;
+    const float dx = gx + g_shown[i].ox - float(x), dy = gy + g_shown[i].oy - float(y);
     if (std::abs(dx) > 2 * kMaxStep || std::abs(dy) > 2 * kMaxStep) continue;   // (a pass behind and a move ahead)
-    c64lite::SetSpriteDrawOffset(kSprite[i], dx, dy);
+    sdx[kSprite[i]] = dx, sdy[kSprite[i]] = dy;
+    glide::LogDraw(clock, i ? 2 : 1, i, float(x) + dx, float(y) + dy, float(x), float(y));   // (tests)
   }
-  c64lite::RenderScreen(out, nullptr);
-  ClearOffsets();
+  c64lite::RenderScreenFine(out, nullptr, nullptr, 4, sdx, sdy);
 }
 
 }  // namespace rox64view

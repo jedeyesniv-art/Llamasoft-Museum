@@ -1297,6 +1297,7 @@ void SetPassLog(uint16_t pc, void (*log)(uint32_t, uint32_t)) {
   g_log = log;
   g_log_cycles = 0;
 }
+void TouchSprites(uint8_t bits) { g.col_ss |= bits; }
 double Clock() { return g_clock; }
 uint32_t SyncCount() { return g_sync_count; }
 uint8_t VicPeek(uint16_t va) { return VicRead(va); }

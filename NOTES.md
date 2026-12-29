@@ -2949,7 +2949,29 @@ level 1's before the start), the drawn places logged (--enemylog, .mx: kind 9 = 
     - ROX 64 (games8::BugFixes, setting bug_fixes, the emulated version too): lost at the top line 17 -> 1; first rocks blown up by nothing 7 -> 0.
       Its BASIC lines move (6010-7507, their links too), so it goes in or out only between games (retro8 ApplyBugFixes): a change of the
       setting in play waits for the title.
-    - Rox III and AMC Atari left as they are.
+    - AMC Atari left as it is; Rox III: the next lines.
+- THE ROX GAMES AGAIN (2026-12-29; owner: "missed presses sometimes, glitchiness in the rocket and rock scrolling and some missed hits"; 8 scripted
+  games of 16000 frames each, before -> after):
+  - PRESSES: a key was held 4 frames (Rox III) / 10 (Rox 64); Rox III looks at the keys once a turn of its loop, slower than that at times: 250
+    of 1001 presses with nothing in the air lost -> 12 of 543 (the rest as a rock lands). Now held until its rocket has gone (BASIC's FI goes to 1) or its
+    Panic is spent (NS / PA), up to 30 frames (Panic 16): a press just before the last rocket ends, or as a rock blows up, counts too; a
+    new press takes the place of a waiting one (retro8 RoxTaken, ScreenPad.latest). Both versions.
+  - ROX III'S MOTION (rox20_view): the missile glided over 2 frames and stood 3-7 (its steps come 5-9 apart, never measured): now a third longer than
+    the measured step, stops 5070 -> 154.
+    SNAPS to the cell, both at once: lines 500 and 1000-1005 (a row's end, a star) were not "in play"; CURLIN and the float variables read
+    half written (two bytes, five bytes: a sample can fall between) - out of play only after a third of a frame, a far-off cell only once it
+    has stood 0.12 of one.
+  - ROX III'S ROCKS (owner, the same day: "bounce as they fall ... really hard to predict"): the game moves a rock a row and a FRACTION of a column a
+    step and shows whole cells - down, down, a jog aside -, and each row was a delay loop whose turn takes ~10 times as long with a missile in
+    the air: 25-5 frames a row without one, 160-15 with. Now drawn on its true line (cell_view Obj.placed, rox20_view RockAt), and the view keeps the
+    rows' time ($FC; line 215 gone, 240 IFPEEK(252)=0THEN216: games8::EnhancedPatches): 16 + 3 x DL frames (NTSC; RowFrames is
+    the one number to tune), firing or not. ~300 rocks: within 0.01 px of a straight line, 0.25 px a frame at the top to 0.5, never
+    back; a fall 5 s (the original's: ~2.7 with no missile, ~11 with one always up). Look = original: the game's own.
+  - ROX 64'S MOTION (rox64_view): whole pixels at ~0.7 a frame juddered: drawn at quarter pixels (RenderScreenFine); a rocket sampled at each of its two
+    moves a pass, not one.
+  - HITS AS DRAWN, both ("Shots hit"): Rox III $FB + line 3000 / 3005 (games8::EnhancedPatches, in and out between games), 2 pixels on each other;
+    Rox 64 c64lite::TouchSprites, 4 pixels, above the lander only. Touches without a hit: Rox III 1 -> 0; Rox 64 4 -> 2, both beside the base.
+    Missiles past a corner, no pixel touching: still a miss (8 in Rox III).
 - Tests: --trace on a native C64 game: D000-D03F = the VIC's registers, D100 + 8*i + j = the pixels sprites i and j had on each other in
   the last frame (c64lite::PairPixels). The view's clock (--enemylog) is NOT the frame number (AMC: 116 ahead);
   hits_as_drawn is read as pictures are drawn: headless, give --picdump=..:nul too or it stays on.

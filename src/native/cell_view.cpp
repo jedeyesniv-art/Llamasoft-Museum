@@ -212,6 +212,7 @@ void Render(lr::Frame& out, double clock) {
         glide::PosAt(t, at, &x, &y);
         if (!(player && g_from_on)) x += g_shown[i].ox, y += g_shown[i].oy;
       }
+      if (d.o.placed) x = d.o.px, y = d.o.py;
       glide::LogDraw(clock, d.o.kind, i, x, y, float(d.o.hx * d.o.unit), float(d.o.hy * d.o.unit));   // (tests)
       // the glyphs where the game has them, moved by the glide's lag behind the thing's place now
       const float ox = x - float(d.o.hx * d.o.unit), oy = y - float(d.o.hy * d.o.unit);
