@@ -42,6 +42,10 @@ spokes, Matrix VIC-20's title. Then a hunt for more of the same in every native 
 tools/motion_sweep.py). #17 is fixed by that. #18 (Matrix C16's enemies
 and shots glide; the ship in steps) and #19 (the respawn's flicker) fixed too (NOTES.md MATRIX C16 SMOOTH). ship_motion:
 steps for Gridrunner and Matrix, smooth for the others (owner 2026-12-28). TO TRY: Matrix C16 above all.
+1.1.6 PUBLISHED (2026-12-29; rehearsed from 1.1.5): its text logs\notes116.md. Shots hit what they are drawn on (NOTES.md HITS AS
+DRAWN), AMC Atari's taps, Super Deflex's paddles, the Metagalactic Llamas VIC-20 laser; the owner has played them. NEXT, if
+wanted: hits not measured yet - Return of the Mutant Camels, AMC Atari, Andes Attack, Defenda, Traxx, Rox; a look for oddities in the
+8-bit games. (Packaging: nothing else running - a smoke run beside it held a file and the zip came out short.)
 1.1.5 PUBLISHED (2026-12-28; rehearsed from 1.1.4): its text logs\notes115.md.
 Metagalactic Llamas VIC-20 (committed; NOTES.md): shots no longer go through the spiders, the
 webbed ones glide. TO TRY: that.
