@@ -2919,7 +2919,7 @@ level 1's before the start), the drawn places logged (--enemylog, .mx: kind 9 = 
   several shots (types 8 > 9 > A > B > C > 3): count type changes, not enemies gone. C16: same code, its hits not counted.
 - NOTHING DONE: Iridis Alpha (a box every frame: 5 grazes in 82; count the planet played alone), Batalyx AMC II (9 through, 322
   hits), Sheep in Space (1 through something that can be shot), Return of the Mutant Camels (no collision hardware read; but see below),
-  Ancipital ("no shots" was wrong: below). Mama Llama: 23 of ~150 touches with the zap on do nothing, all at an edge: its box is 16 lines
+  Ancipital ("no shots" was wrong: below). Mama Llama (done since: below): 23 of ~150 touches with the zap on do nothing, all at an edge: its box is 16 lines
   about double-size sprites; steered, so left. The other six (Return, Andes Attack, Defenda, AMC Atari, Traxx, Rox): below.
 - MEASURED 2026-12-29 (10 scripted games of 8000 frames each, run-ahead 0; --enemylog logs all three), then fixed:
   - ANDES ATTACK / DEFENDA: the laser through an alien without a hit 3 and 2 times, to 93 and 113 hits with a beam by the alien: no
@@ -2959,6 +2959,14 @@ level 1's before the start), the drawn places logged (--enemylog, .mx: kind 9 = 
     pictures with no step or two are spread over the next few (anc_view Pic.lag; a47BF: which way it walks). Frames at an even 2 px: along
     floors 89% -> 98% (the game's own 97.5%), side walls 59% -> 95% (94%). Falls and enemies: as they were.
   - Run-ahead 0 and 3 end with the same RAM.
+- HELLGATE'S PIECES (2026-12-29; hg_view PIECES, both machines): the four pieces of an enemy closing in (type 1) or blown up ($10) went half a
+  cell at a time; now one glide an explosion (2 x $3EA0+i - $3EC0+i half cells out), the four drawn on their diagonals. Out: 0 or 4 px a
+  frame -> 2-3; in: 4 or 8 -> ~7. Drawn only while the main loop runs (else they hung over "LASERHEADS DESTABILISED"). Picture
+  only: the RAM ends the same as with Look = original. Still in steps: the laserheads' own trails, the spinning droids (they stay put).
+- MAMA LLAMA'S ZAP (2026-12-29; ml_view ZapAsDrawn, "Shots hit"): $D01E says the KillDroid touches something, then a box (s63F9) decides: in truth under
+  32 px across and 16 lines, of sprites 21 high or 42 doubled. At $63EE a "no" with 4 pixels or more on each other as drawn becomes a hit
+  (A = $FF). 8 scripted waves of 5000 frames, off: 27 of the 83 checks with a drawn touch refused; on: none. Enemy against enemy asks the
+  same box: left. Off = Look original to the byte.
 - THE ROX GAMES AGAIN (2026-12-29; owner: "missed presses sometimes, glitchiness in the rocket and rock scrolling and some missed hits"; 8 scripted
   games of 16000 frames each, before -> after):
   - PRESSES: a key was held 4 frames (Rox III) / 10 (Rox 64); Rox III looks at the keys once a turn of its loop, slower than that at times: 250

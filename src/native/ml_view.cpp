@@ -28,6 +28,9 @@
 // ~3.6-frame pause after each step: else the step went unseen until it ended) and, while the
 // screen shows both arrows where the game has them, blanks those cells and draws the arrows at the glided place (a
 // wrap 9 <-> 0 jumps). Rows / columns slid by fire + a direction are left as the game draws them.
+// HITS AS DRAWN (the setting "Shots hit"): the KillDroid (sprite 4) zaps an enemy (0-3) when the VIC says they touch AND a box
+// agrees (s63F9): in truth under 32 pixels across and 16 lines - of sprites 21 high, the enemies often doubled to 48 x 42. Where the
+// box says no and the two have pixels on each other as drawn (this picture or the last), it is a zap: A set as the box returns.
 #include "ml_view.h"
 
 #include <algorithm>
@@ -38,7 +41,9 @@
 #include <vector>
 
 #include "c64lite.h"
+#include "droids.h"
 #include "glide.h"
+#include "sprite_touch.h"
 
 namespace mlview {
 namespace {
@@ -48,6 +53,7 @@ constexpr uint16_t kMapLoop = 0x6D16, kMapPause = 0x4A9C;   // (j4A9C: the pause
 constexpr uint16_t kCol = 0x4A82, kRow = 0x4A83;   // the cursor: the column arrow's column, the row arrow's row (0-9)
 constexpr uint8_t kRowArrow = 0x60, kColArrow = 0x64, kBlank = 0x68;
 constexpr uint16_t kBandDone = 0x42C8;   // j42C8: every IRQ band's end (a05 = the band that ran)
+constexpr uint16_t kBoxDone = 0x63EE;    // j63EB: s63F9 has answered in A (X: the enemy)
 constexpr int kWorld = 512 * 8;          // the map's width in pixels (a12 is 8 bits, 16 px a column)
 constexpr uint16_t kOffset[3] = {0x46AD, 0x46AE, 0x46AF};   // Mama, kid 1, kid 2: the jump offsets (signed)
 constexpr uint16_t kShownY[3] = {0x4977, 0x4978, 0x4979};   // the Y the IRQ put in the sprite registers
@@ -125,7 +131,23 @@ void Sample(double clock) {
   }
 }
 
+void ZapAsDrawn(double clock) {
+  const uint8_t* m = c64lite::Ram();
+  const int e = c64lite::RegX();
+  // (enemy against enemy asks the same box: the droid's own place is what tells this one)
+  if (e > 3 || !m[0x496A] || m[0x63E9] != m[0x4957] || m[0x63EA] != m[0x4958]) return;
+  int n = 0;
+  for (const Pic& p : g_s.pic)
+    if (p.frame > g_s.pic[2].frame - 2 && (p.on >> e & 1) && (p.on >> 4 & 1))
+      n = std::max(n, sprites::Over(4, m[0x07FC], p.x[4], p.y[4], e, m[0x07F8 + e], p.x[e], p.y[e]));
+  const bool box = c64lite::RegA() != 0;
+  if (glide::g_log) std::fprintf(glide::g_log, "Z,%.3f,%d,%d,%d,%d,%d,%d\n", clock, e, box, n, int(m[0x63E7]) - m[0x63E9],
+                                 int(m[0x63E8]) - m[0x63EA], c64lite::VicReg(0x17) >> e & 1);
+  if (droids::g_as_drawn && !box && n >= sprites::kTouchPixels) c64lite::LoadA(0xFF);
+}
+
 void Observe(double clock) {
+  if (c64lite::Pc() == kBoxDone) return ZapAsDrawn(clock);
   if (c64lite::Pc() == kBandDone) {
     if (InLevel() && c64lite::Ram()[0x05] == 0) Sample(clock);
     return;
@@ -210,6 +232,7 @@ void Install() {
   c64lite::AddSyncPc(kMapLoop);
   c64lite::AddSyncPc(kMapPause);
   c64lite::AddSyncPc(kBandDone);
+  c64lite::AddSyncPc(kBoxDone);
   c64lite::SetObserverInIrq(true);   // (kBandDone is in the IRQ; the others never are)
   c64lite::SetSpriteShowOffset(ShowOffset);
   c64lite::SetTextRowFn(LandRow);

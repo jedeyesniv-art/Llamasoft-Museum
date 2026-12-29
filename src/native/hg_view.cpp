@@ -10,8 +10,8 @@
 //   bullets:    16 slots: live while bulletColorArray ($3FA0+i, the cells left) isn't 0; group $3FB0+i (0 up, 1 down,
 //               2 right, 3 left), x $3FC0+i, y $3FD0+i, glyph c $3FF0+i, phase $3FE0+i (1: c+1 - c shifted 4 pixels
 //               down / right - in the cell). Drawn as c at the track.
-//   enemies:    32 slots: type f3E00+i (0 none, 1 exploding; 7 the droids that spin in one place and $10 the pieces
-//               flying out: left as drawn; 6 the spokes, 9 the goat: below), x $3E20+i,
+//   enemies:    32 slots: type f3E00+i (0 none, 1 four pieces closing in, $10 flying out: PIECES below; 7 the droids that
+//               spin in one place: left as drawn; 6 the spokes, 9 the goat: below), x $3E20+i,
 //               y $3E40+i; glyph g = enemyArray[type]: whole g, or a half pair (another animation frame, not a shift):
 //               g+1 + g+2 across (left, right) or g+4 + g+3 down (above, below) - found on the screen by the slot's
 //               cell, drawn as the pair with its midpoint at the track. The goat (9) is such a pair too, g = $AD.
@@ -69,6 +69,10 @@ struct State {
   uint8_t glyph[kTracks];      // the thing's glyph (whole; enemies: g) when sampled
   double seen = -1;            // the clock at the main loop's last pass
   double pass_dt = 0.0295;     // frames a pass takes (measured)
+  glide::Track piece[kEnemies];      // an explosion's four pieces: how far out (x, half cells)
+  uint8_t piece_on[kEnemies];        // ... which of them the screen shows
+  uint8_t piece_col[kEnemies][4];    // ... their colours
+  uint8_t piece_x[kEnemies], piece_y[kEnemies];   // the cell they are round
 };
 State g_s;
 glide::Shown g_shown[kTracks];
@@ -250,6 +254,37 @@ void HitAsDrawn(double clock) {
   }
 }
 
+// PIECES (an enemy coming into being, type 1, or blown up, type $10): four on the diagonals round its cell, $3EA0+i cells out,
+// drawn as the first of two characters or - $3EC0+i, back half a cell toward the middle - the second. So they go half a cell a step:
+// 2 x cells - half. The screen says which are there (the game draws them on blanks and on each other alone).
+constexpr struct { int x, y; uint8_t ch; } kPiece[4] = {{-1, -1, 0x1B}, {1, -1, 0x1D}, {-1, 1, 0x25}, {1, 1, 0x27}};
+bool IsPiece(uint8_t c) { return (c >= 0x1B && c <= 0x1E) || (c >= 0x25 && c <= 0x28); }
+bool PiecesNow(int k, int* out, int* half) {
+  const uint8_t* m = g_m->ram();
+  const uint8_t type = m[0x3E00 + k];
+  if (type != 1 && type != 0x10) return false;
+  *out = m[0x3EA0 + k], *half = m[0x3EC0 + k] & 1;
+  return *out < 0x20;
+}
+void ObservePieces(double clock) {
+  const uint8_t* m = g_m->ram();
+  for (int k = 0; k < kEnemies; ++k) {
+    int r = 0, half = 0;
+    const bool on = PiecesNow(k, &r, &half) && !(m[0x3E00 + k] == 0x10 && r == 0x10);   // ($10: hit, not begun)
+    g_s.piece_on[k] = 0;
+    if (g_s.piece_x[k] != m[0x3E20 + k] || g_s.piece_y[k] != m[0x3E40 + k]) g_s.piece[k].live = false;   // (another one)
+    g_s.piece_x[k] = m[0x3E20 + k], g_s.piece_y[k] = m[0x3E40 + k];
+    for (int p = 0; on && p < 4; ++p) {
+      const int x = m[0x3E20 + k] + kPiece[p].x * r, y = m[0x3E40 + k] + kPiece[p].y * r;
+      if (Scr(x, y) != kPiece[p].ch + half) continue;
+      g_s.piece_on[k] |= uint8_t(1 << p);
+      g_s.piece_col[k][p] = Col(x, y);
+    }
+    const double step = std::max<int>(1, m[g_m->f2274 + m[0x3E00 + k] % 19]) * std::max<int>(1, m[g_m->a1A81]) * g_s.pass_dt;
+    glide::Observe(g_s.piece[k], on, 2 * r - half, 0, clock, step, nullptr, 4, step);
+  }
+}
+
 void Observe(double clock) {
   if (g_s.seen >= 0) {
     const double d = clock - g_s.seen;
@@ -269,6 +304,7 @@ void Observe(double clock) {
     const double known = i >= kFirstBullet && i < kFirstEnemy ? std::max<int>(1, m[g_m->a1A80]) * g_s.pass_dt : 0;
     glide::Observe(g_s.t[i], live, o.hx, o.hy, clock, FirstStep(i), nullptr, 4, known);
   }
+  ObservePieces(clock);
   HitAsDrawn(clock);
 }
 
@@ -385,7 +421,28 @@ void Render(lr::Frame& out, double clock) {
   }
   std::fill(std::begin(g_seen_self), std::end(g_seen_self), false);
   for (int k = 0; k < nd; ++k) g_seen_self[draws[k].track] = !draws[k].blank;
+  // the pieces: their cells blanked (as sampled, and as they are now if the pass running has moved them)
+  for (int k = 0; k < kEnemies; ++k) {
+    int r = 0, half = 0;
+    if (!playing || !g_s.piece[k].live || !g_s.piece_on[k]) continue;
+    const int was = (g_s.piece[k].cx + 1) / 2, now = PiecesNow(k, &r, &half) ? r : was;
+    for (int p = 0; p < 4; ++p)
+      for (const int d : {was, now}) {
+        const int x = g_s.piece_x[k] + kPiece[p].x * d, y = g_s.piece_y[k] + kPiece[p].y * d;
+        if (IsPiece(Scr(x, y))) g_swap[y * g_m->cols + x] = true;
+      }
+  }
   g_m->render(out, SwapCell);
+  for (int k = 0; k < kEnemies; ++k) {
+    if (!playing || !g_s.piece[k].live || !g_s.piece_on[k]) continue;
+    float d = 0, none = 0;
+    glide::PosAt(g_s.piece[k], clock, &d, &none);
+    if (glide::g_log) glide::LogDraw(clock, 7, k, d, float(g_s.piece_on[k]), float(4 * g_s.piece[k].cx), float(g_m->ram()[0x3E00 + k]));
+    for (int p = 0; p < 4; ++p)
+      if (g_s.piece_on[k] >> p & 1)
+        g_m->glyph(out, g_s.piece_x[k] * 8 + int(std::lround(kPiece[p].x * d)), g_s.piece_y[k] * 8 + int(std::lround(kPiece[p].y * d)),
+                   kPiece[p].ch, g_s.piece_col[k][p]);
+  }
   // enemies, then bullets, then the laserheads on top
   for (int pass = 0; pass < 3; ++pass)
     for (int k = 0; k < nd; ++k) {
