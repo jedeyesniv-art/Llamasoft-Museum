@@ -1,5 +1,11 @@
 # What is new, a version at a time (newest first): shown by the launcher when it offers an update, at most five short lines.
 # tools/release_manifest.py puts a version's lines into its release. The version itself: CMakeLists.txt, project(... VERSION).
+= 1.1.6
+Shots hit what you see them touch: Gridrunner, Matrix, Voidrunner, Abductor, Hellgate and Laser Zone (C64)
+Revenge and Attack of the Mutant Camels (C64): shots no longer pass straight through the enemies
+Attack of the Mutant Camels (Atari): every tap left or right counts, so the ship is easier to control
+Super Deflex: one press puts down one paddle, never two
+Metagalactic Llamas (VIC-20): the laser stays in one piece where it bounces
 = 1.1.5
 Matrix and Gridrunner: droids hold their formation much better when you shoot one, and rarely blink out
 Metagalactic Llamas: shots no longer slip past or through the spiders, and the spiders move smoothly
