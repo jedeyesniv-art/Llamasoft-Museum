@@ -35,6 +35,7 @@
 #include "c64lite.h"
 #include "droids.h"
 #include "glide.h"
+#include "sprite_touch.h"
 
 namespace rmcview {
 namespace {
@@ -44,7 +45,6 @@ constexpr uint16_t kMux = 0x1F87;
 constexpr uint16_t kMainLoop = 0x93F7;
 constexpr uint16_t kBandIrq = 0x88E4;   // j88E4: an IRQ's end - with a1E = 1 the band's ($90): $D016 = a1F just written
 constexpr uint16_t kHitTest = 0x9AB3, kHitDone = 0x9B14;   // s9A9C: the shot against enemy $02 begins / is over
-constexpr int kTouchPixels = 4;                          // drawn this much on each other: a hit
 constexpr int kBand0 = 0x91, kBand1 = 0xD8;   // the raster lines the band's fine scroll covers (IRQs at $90 / $D8)
 constexpr int kTopLine = 15;                   // (c64lite: picture row 0's raster line)       // f1F87+X: <> 0 = the sprite shows set A / set B on alternate frames
 constexpr int kFine = 4;
@@ -120,16 +120,6 @@ void StepCamel(Axis& a, int v, double clock) {
   t.cx = v, t.last_step = clock;
 }
 
-// A sprite's pixel, (x, y) from its top left as drawn (doubled, in two-pixel dots: as the VIC has it).
-bool Ink(int sprite, uint8_t shape, int x, int y) {
-  if (c64lite::VicReg(0x1D) >> sprite & 1) x >>= 1;
-  if (c64lite::VicReg(0x17) >> sprite & 1) y >>= 1;
-  if (x < 0 || x >= 24 || y < 0 || y >= 21) return false;
-  const uint8_t bits = c64lite::Ram()[shape * 64 + y * 3 + (x >> 3)];
-  if (c64lite::VicReg(0x1C) >> sprite & 1) return (bits >> (6 - (x & 6)) & 3) != 0;
-  return (bits >> (7 - (x & 7)) & 1) != 0;
-}
-
 // How many pixels the shot and enemy e (2-15: sprite e & 7 of set e >> 3) are drawn on each other.
 int DrawnOver(int e, double clock) {
   const glide::Track& a = g_s.t[0][1];
@@ -138,13 +128,8 @@ int DrawnOver(int e, double clock) {
   float ax = 0, ay = 0, bx = 0, by = 0;
   glide::PosAt(a, clock, &ax, &ay);
   glide::PosAt(b, clock, &bx, &by);
-  const int dx = int(std::lround(ax - bx)), dy = int(std::lround(ay - by));
-  if (dx <= -24 || dx >= 48 || dy <= -21 || dy >= 42) return 0;
   const uint8_t* m = c64lite::Ram();
-  int n = 0;
-  for (int y = 0; y < 21; ++y)
-    for (int x = 0; x < 24; ++x) n += Ink(1, m[0x1F71], x, y) && Ink(e & 7, m[0x1F70 + e], x + dx, y + dy);
-  return n;
+  return sprites::Over(1, m[0x1F71], ax, ay, e & 7, m[0x1F70 + e], bx, by);
 }
 
 void HitTest(double clock) {
@@ -159,7 +144,7 @@ void HitTest(double clock) {
   g_s.shot_x = m[0x1E41], g_s.shot_y = m[0x1E51], g_s.coll = g_s.coll_set = m[0x44];
   g_s.testing = true;
   if (!droids::g_as_drawn) return;
-  const bool hit = over >= kTouchPixels;
+  const bool hit = over >= sprites::kTouchPixels;
   m[0x1E41] = uint8_t(m[0x1E40 + e] - (hit ? 0 : 40));   // (the box: the enemy 20 before the shot to 3 after)
   m[0x1E51] = m[0x1E50 + e];
   if (hit) m[0x44] = g_s.coll_set = uint8_t(m[0x44] | 2 | m[0x04]);

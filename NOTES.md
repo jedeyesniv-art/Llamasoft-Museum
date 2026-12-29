@@ -2899,3 +2899,24 @@ level 1's before the start), the drawn places logged (--enemylog, .mx: kind 9 = 
   scores, one row of buttons (version, documents, scores), then the text; LS opens the documents' row over the text.
 - If runs are ever to be checked: the native machines are deterministic - the same input twice gave the same 64K at frame 5900 (Gridrunner
   C64 and Atari, Laser Zone VIC-20, Matrix C16; one PC) - so a run can be checked by replaying its input.
+
+## HITS AS DRAWN: THE OTHER 8-BIT GAMES LOOKED OVER (2026-12-28; owner: "this fix for Camels might apply to more things")
+- ATTACK OF THE MUTANT CAMELS C64, fixed. $1878 wants the frame's sprite collisions ($95 & $7A) to be exactly the shot + sprite 3 or the
+  shot + sprite 4 (the camel's upper half); the camel's own sprites touch each other in some steps, and a shot can cross the seam: neither
+  matched, the shot went through. amc_view HitTest: the shot drawn on 3 / 4 by 4+ pixels -> $95 as the game wants it, put back at the miss
+  ($188A). Half the original's own hits are the next shot
+  at the ship's nose on the last one's collision: kept (without them it was harder). ONE SHOT, ONE HIT: the test runs ~6 times a
+  frame; at first ours scored on every one by the camel (score steps of 2, runs of 20 frames), and the hardware's collision of
+  the same shot scored again: two frames between a hit of ours and any other. 8 games of 6000 frames, off -> on: shots flying
+  on through the body 36 -> 5, points 244 -> 359, never more than 1 a hit but 3 times, longest run 5 both. The legs (5, 6) never
+  count: the game's rule. sprite_touch.h: the pixels two sprites have on each other as drawn (shared with rmc_view).
+- VOIDRUNNER C64 / C16, a small one: 32 shots in ~1260 through an enemy that can be shot, 22 with ours; those from our
+  picture (type 8, gliding in) 14 -> 2. vr_smooth.h HitAsDrawn. The rest: an enemy just hit, not redrawn yet. NB most enemies take
+  several shots (types 8 > 9 > A > B > C > 3): count type changes, not enemies gone. C16: same code, its hits not counted.
+- NOTHING DONE: Iridis Alpha (a box every frame: 5 grazes in 82; count the planet played alone), Batalyx AMC II (9 through, 322
+  hits), Sheep in Space (1 through something that can be shot), Return of the Mutant Camels and AMC Atari (no collision hardware read),
+  Ancipital (no shots). Mama Llama: 23 of ~150 touches with the zap on do nothing, all at an edge: its box is 16 lines
+  about double-size sprites; steered, so left. NOT MEASURED: Return, AMC Atari, Andes Attack, Defenda, Traxx, Rox.
+- Tests: --trace on a native C64 game: D000-D03F = the VIC's registers, D100 + 8*i + j = the pixels sprites i and j had on each other in
+  the last frame (c64lite::PairPixels). The view's clock (--enemylog) is NOT the frame number (AMC: 116 ahead);
+  hits_as_drawn is read as pictures are drawn: headless, give --picdump=..:nul too or it stays on.

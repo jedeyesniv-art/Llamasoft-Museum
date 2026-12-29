@@ -293,6 +293,9 @@ void Observe(double clock) {
   const uint8_t* m = c16lite::RamW();
   static const glide::Lead kLaserLane{0, 47, 0, 0};
   glide::Observe(g_tracks[kLaser], m[0x2094] != 0xFF && m[0x2086] < 48, m[0x2086], 0, clock, 3.3, &kLaserLane);
+  static constexpr vrsmooth::ShotVars kShotVars{0x3896, 0x388A, 0x388E, 0x13A2, 0x13C2, 0x13E2, 0x1A12, kScreen, 0x3411};
+  vrsmooth::HitAsDrawn(c16lite::RamW(), kShotVars, g_tracks + kFirstShot, kFirstEnemy - kFirstShot, g_tracks + kFirstEnemy,
+                       clock, [](int cell, uint8_t c) { c16lite::RamW()[kColors + cell] = c; });
 }
 
 // The picture's background by raster line (c16lite::BgFn), set up by Render: the table's entries start at the

@@ -3747,10 +3747,10 @@ void InstallMenu(bool from_launcher) {
         p.Choice("Ship motion (smooth look)", motion, {"steps", "smooth"}, {"Steps (as the original)", "Smooth"});
     }
     const std::string hits_game = g_ver->game;
-    if (hits_game == "gridrunner" || hits_game == "matrix" || hits_game == "hellgate" || hits_game == "abductor" ||
+    if (hits_game == "gridrunner" || hits_game == "matrix" || hits_game == "hellgate" || hits_game == "abductor" || hits_game == "voidrunner" ||
         std::string(g_ver->id) == "laser_zone_c64_native")   // (its VIC-20 version needs none: NOTES.md HITS AS DRAWN)
       p.Choice("Shots hit (smooth look)", "hits_as_drawn", {"on", "off"}, {"What they are drawn touching", "By the original's squares"});
-    if (hits_game == "rmc")
+    if (hits_game == "rmc" || std::string(g_ver->id) == "amc_c64_native")
       p.Choice("Shots hit (smooth look)", "hits_as_drawn", {"on", "off"}, {"What they are drawn touching", "By the original's check"});
     int def = 3;
     const char* key = emu::RunAheadKey(&def);   // (a version's own, else the shared one)
@@ -3863,7 +3863,8 @@ int main(int argc, char** argv) {
   int pcprof0 = -1, pcprof1 = -1;
   std::string pcprof_file;
   static std::vector<uint64_t> pcprof;
-  // --trace=F0:F1:<addr,addr,...>:<file.csv>  (headless) those bytes every frame from F0 to F1 (hex addresses)
+  // --trace=F0:F1:<addr,addr,...>:<file.csv>  (headless) those bytes every frame from F0 to F1 (hex addresses; native C64:
+  // D000-D03F the VIC's registers, D100 + 8 i + j the pixels sprites i and j were on each other)
   int trace0 = -1, trace1 = -1;
   std::vector<uint16_t> trace_addrs;
   std::string trace_file;
@@ -4192,7 +4193,9 @@ int main(int argc, char** argv) {
         static FILE* tf = std::fopen(trace_file.c_str(), "w");
         if (tf) {
           std::fprintf(tf, "%d", f);
-          for (uint16_t ad : trace_addrs) std::fprintf(tf, ",%u", emu::Peek(ad));
+          for (uint16_t ad : trace_addrs) 
+            std::fprintf(tf, ",%u", !emu::g_native || g_ver->system != games8::System::C64 || (ad >> 9) != 0xD000 >> 9 ? emu::Peek(ad)
+                                    : ad < 0xD100 ? c64lite::VicReg(ad & 0x3F) : c64lite::PairPixels(ad >> 3 & 7, ad & 7));
           std::fprintf(tf, "\n");
           if (f == trace1) std::fclose(tf), tf = nullptr;
         }

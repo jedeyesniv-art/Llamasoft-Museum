@@ -300,6 +300,9 @@ void Observe(double clock) {
   const uint8_t* m = c64lite::Ram();
   static const glide::Lead kLaserLane{0, 47, 0, 0};
   glide::Observe(g_tracks[kLaser], m[0x506D] != 0xFF && m[0x505F] < 48, m[0x505F], 0, clock, 5.1, &kLaserLane);
+  static constexpr vrsmooth::ShotVars kShotVars{0x68D7, 0x68CB, 0x68CF, 0x4396, 0x43B6, 0x43D6, 0x4A06, kScreen, 0x6450};
+  vrsmooth::HitAsDrawn(c64lite::RamW(), kShotVars, g_tracks + kFirstShot, kFirstEnemy - kFirstShot, g_tracks + kFirstEnemy,
+                       clock, c64lite::PokeColor);
 }
 
 // The picture's background by raster line (c64lite::BgFn), set up by Render: the table's entries start at the

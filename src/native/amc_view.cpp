@@ -18,6 +18,11 @@
 // glides each axis on its own between the writes (a glide lasting that axis's measured interval: X and Y step at
 // different rates), drawn 4 x finer (c64lite::RenderScreenFine) so a sprite moves the same fraction on every picture.
 // Moves over kSprMaxStep (a new shot, a camel coming on, the hyperdrive's jumps) are placed at once.
+// HITS AS DRAWN (sprite_touch.h; owner 2026-12-28): a shot (sprite 1) counts on the camel's upper half - sprite 3 or 4 - when $D01E's
+// bits ($95, read once a frame) masked with $7A are exactly shot + 3 or shot + 4. The camel's own four sprites touch each other
+// in some steps and set theirs: every shot then went through; so did one across the seam of 3 and 4. Before the test ($1878) a
+// shot drawn on 3 or 4 has $95 say so; a miss ($188A) puts it back. Hits the picture does not show stay: half the original's are the
+// NEXT shot, at the ship's nose, on the last one's collision - without them a camel takes a third more hitting. (Its legs, 5 and 6: no hit, the game's rule.)
 #include "amc_view.h"
 
 #include <algorithm>
@@ -26,13 +31,16 @@
 #include <cstring>
 
 #include "c64lite.h"
+#include "droids.h"
 #include "glide.h"
+#include "sprite_touch.h"
 
 namespace amcview {
 namespace {
 
 constexpr uint16_t kDrawLandscape = 0x1196;
 constexpr uint16_t kMainGameLoop = 0x1500, kMainHyperDriveLoop = 0x25C3;
+constexpr uint16_t kHitTest = 0x1878, kHitMiss = 0x188A;
 constexpr int kFine = 4;
 constexpr int kSprMaxStep = 8;     // (pixels a write: the ship 1 (Y) / 2 (X); more is a jump)
 // The ship's turn (owner 2026-12-23 "the player craft is not smooth"): the game puts it 16 px over at once (UpdateShipOffset:
@@ -56,6 +64,9 @@ struct State {
   int prev_p = 0;   // ... and before it (DrawLandscape part way: a row's cells show one or the other)
   glide::Track sx[8], sy[8];   // the sprites' X and Y (pixels), each glided on its own
   double seen = -1;            // the clock at the last pass of a main loop
+  int coll = -1;               // $95 as the game had it, during a hit test
+  double last_hit = -1;        // the clock at the last hit of ours
+  double last_own = -1;        // ... of the game's own
 };
 State g_s;
 glide::Shown g_shown;
@@ -95,7 +106,43 @@ void ObserveSprites(double clock) {
 
 int Wrap(int i) { return ((i - 1) % kWidth + kWidth) % kWidth + 1; }   // into 1..40
 
+void HitTest(double clock) {
+  uint8_t* m = c64lite::RamW();
+  g_s.coll = -1;
+  if (!g_s.sx[1].live || !g_s.sy[1].live) return;
+  float at[5][2] = {}, unused = 0;
+  int over = 0;
+  for (int i : {1, 3, 4}) {
+    if (!g_s.sx[i].live || !g_s.sy[i].live) continue;
+    glide::PosAt(g_s.sx[i], clock, &at[i][0], &unused);
+    glide::PosAt(g_s.sy[i], clock, &unused, &at[i][1]);
+    if (i > 1) over += sprites::Over(1, m[0x07F9], at[1][0], at[1][1], i, m[0x07F8 + i], at[i][0], at[i][1]);
+  }
+  if (glide::g_log) glide::LogDraw(clock, 7, m[0x95], float(over), float(m[0x31]), at[1][0], at[1][1]);   // (tests)
+  if (!droids::g_as_drawn) return;
+  // One shot, one hit: the test runs ~6 times a frame, and after a hit of ours the hardware's collision of that same shot is
+  // still to be read (it scored again), and by the camel each new shot at the ship's nose was a hit before it was shown.
+  // So for two frames after ours no hit but by a shot seen since: none.
+  const bool fresh = g_s.last_hit < 0 || std::fabs(clock - g_s.last_hit) >= 2.0;
+  const uint8_t was = m[0x95] & 0x7A;
+  if (!fresh) {
+    if (was == 0x0A || was == 0x12) g_s.coll = m[0x95], m[0x95] &= uint8_t(~0x02);
+    return;
+  }
+  if (was == 0x0A || was == 0x12) { g_s.last_own = clock; return; }   // (the game's own hit)
+  if (over < sprites::kTouchPixels || (g_s.last_own >= 0 && std::fabs(clock - g_s.last_own) < 2.0)) return;
+  g_s.last_hit = clock;
+  g_s.coll = m[0x95];
+  m[0x95] = uint8_t((m[0x95] & ~0x7A) | 0x0A);
+}
+
 void Observe(double clock) {   // DrawLandscape: landscapePosition is the new one, the rows not yet written
+  if (c64lite::Pc() == kHitTest) return HitTest(clock);
+  if (c64lite::Pc() == kHitMiss) {
+    if (g_s.coll >= 0) c64lite::RamW()[0x95] = uint8_t(g_s.coll);
+    g_s.coll = -1;
+    return;
+  }
   if (c64lite::Pc() != kDrawLandscape) { ObserveSprites(clock); return; }
   const int p = c64lite::Ram()[kPosition];
   if (p < 1 || p > kWidth) return;
@@ -143,6 +190,8 @@ void Install() {
   c64lite::SetObserver(Observe, kDrawLandscape);
   c64lite::AddSyncPc(kMainGameLoop);
   c64lite::AddSyncPc(kMainHyperDriveLoop);
+  c64lite::AddSyncPc(kHitTest);
+  c64lite::AddSyncPc(kHitMiss);
 }
 
 void Reset() {

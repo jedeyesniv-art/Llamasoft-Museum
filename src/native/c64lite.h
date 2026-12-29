@@ -116,6 +116,7 @@ void DrawGlyphFine(lr::Frame& out, float x, float y, uint8_t ch, uint8_t col);
 uint8_t RowReg(int py, int k);
 // A VIC register as the game last wrote it ($D000 + r; Peek reads RAM there, not the I/O).
 uint8_t VicReg(int r);
+int PairPixels(int i, int j);   // (tests: the pixels sprites i and j had on each other in the last frame - counted from the first call on)
 void PokeVic(int r, uint8_t v);   // (a sprite's place: lz64_view's hits)
 // A sprite register ($D000-$D010, $D015 ...) as raster line `line` of the last frame had it (SetSpriteLines; else as
 // VicReg).

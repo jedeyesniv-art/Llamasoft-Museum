@@ -9,6 +9,7 @@
 #include <cstring>
 #include <vector>
 
+#include "droids.h"   // (HITS AS DRAWN)
 #include "glide.h"
 #include "lr_host.h"   // lr::Frame
 
@@ -283,6 +284,39 @@ void DrawDots(lr::Frame& out, const Dots& d, double clock, const bool* bg, int s
             for (int fx = std::max(fx0, 0); fx < std::min(fx1, W); ++fx) row[fx] = c;
           }
         }
+  }
+}
+
+// HITS AS DRAWN (droids.h), both machines: in the pass the shots step (their countdown runs out), a shot drawn on an enemy
+// that a shot kills is put in that enemy's cell - the game's step looks there first and hits it. The enemies glide in from
+// their last cell, up to a cell behind: shots went through them. (One that turns shots, or that they do nothing to, is left
+// to the game: the cell a shot comes at it from matters there.)
+struct ShotVars {
+  uint16_t wait, x, y;          // the countdown; the shots' cells
+  uint16_t ex, ey, type;        // the enemies' cells and types
+  uint16_t result;              // by type: bit 7 = a shot kills it
+  uint16_t screen, stars;       // the screen; the star pattern's first character by row & 3
+};
+inline void HitAsDrawn(uint8_t* m, const ShotVars& v, const glide::Track* shots, int nshots, const glide::Track* enemies,
+                       double clock, void (*put_color)(int cell, uint8_t c)) {
+  if (!droids::g_as_drawn || m[v.wait] != 1) return;
+  for (int i = 0; i < nshots; ++i) {
+    const int x = m[v.x + i], y = m[v.y + i];
+    if (!shots[i].live || x >= 40 || y >= 24) continue;
+    float sx = 0, sy = 0;
+    glide::PosAt(shots[i], clock, &sx, &sy);
+    const int k = droids::Touched(enemies, kEnemies, sx, sy, clock);
+    if (k < 0) continue;
+    const int ex = m[v.ex + k], ey = m[v.ey + k];
+    if ((ex == x && ey == y) || ex >= 40 || ey >= 24 || std::abs(ex - x) > 1 || std::abs(ey - y) > 1) continue;
+    if (!(m[v.result + (m[v.type + k] & 15)] & 0x80) || !(m[v.screen + ey * 40 + ex] & 0x80)) continue;
+    const int cell = y * 40 + x;
+    const uint8_t here = m[v.screen + cell];
+    if (here & 0x80) continue;   // (on something already: the game's own hit)
+    m[v.screen + cell] = uint8_t(m[v.stars + (y & 3)] + (x & 3));
+    put_color(cell, 8);
+    m[v.x + i] = uint8_t(ex);
+    m[v.y + i] = uint8_t(ey);
   }
 }
 

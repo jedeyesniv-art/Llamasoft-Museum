@@ -504,6 +504,8 @@ bool BgFore(int sx, int sy) {
 
 // The collisions on one raster line: sprites' set pixels on the same X (sprite-sprite), on the background's
 // foreground (sprite-background: the screen's lines only, the display on - $D011 bit 4).
+bool g_pairs_on = false;     // (tests: PairPixels)
+uint16_t g_pairs[8][8] = {};
 void CollideLine(int line) {
   uint8_t px[8][48];
   int x0[8], w[8];
@@ -525,7 +527,12 @@ void CollideLine(int line) {
     }
   }
   for (uint8_t o : occ)
-    if (o & (o - 1)) g.col_ss |= o;
+    if (o & (o - 1)) {
+      g.col_ss |= o;
+      if (g_pairs_on)
+        for (int i = 0; i < 8; ++i)
+          for (int j = 0; j < 8; ++j) g_pairs[i][j] += (o >> i & 1) && (o >> j & 1);
+    }
 }
 // The CPU time the VIC takes for sprites this frame (sprite DMA: on each line a sprite is shown on - border included -
 // its 3 data bytes, 2 cycles, and ~2.7 more for each run of sprites fetched together, as the VIC takes the bus:
@@ -1099,6 +1106,7 @@ void RunFrame() {
   g.frame_mt = g.mt;
   g.line_done = -1;
   g.coll_line = -1;
+  std::memset(g_pairs, 0, sizeof g_pairs);
   g.shown_rows = 0;
   g.spr_done = -1;
   g.frame_want = want;
@@ -1445,6 +1453,10 @@ void DrawGlyphFine(lr::Frame& out, float x0, float y0, uint8_t ch, uint8_t cl) {
 }
 uint8_t RowReg(int py, int k) { return RowRegs(py)[k]; }
 uint8_t VicReg(int r) { return g.vic[r & 0x3F]; }
+int PairPixels(int i, int j) {
+  g_pairs_on = true;
+  return g_pairs[i & 7][j & 7];
+}
 void PokeVic(int r, uint8_t v) { g.vic[r & 0x3F] = v; }
 uint8_t SpriteRegAt(int line, int r) {
   if (g_spr_lines && line >= 0 && line <= g.spr_done && line < 312)
