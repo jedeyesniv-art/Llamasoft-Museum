@@ -93,6 +93,9 @@ struct Def {
   // thing i, just stepped to its cell: the cell it steps to next (true: known) - it is drawn centred on its cell, half a
   // step to it and half on (droids.h), not sliding in behind it; nullptr / false: as ever
   bool (*next)(int i, const Obj& o, int* nx, int* ny) = nullptr;
+  // the game has stopped its main loop because the player's thing was caught: the glides go on to their ends, so that the
+  // two are seen to meet, before the screen is the game's own again (Traxx)
+  bool (*caught)() = nullptr;
 };
 constexpr int kMaxTracks = 96;
 

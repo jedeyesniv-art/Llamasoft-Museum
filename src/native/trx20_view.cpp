@@ -62,10 +62,45 @@ bool At(cellview::Obj* o, uint16_t addr, int under, int under_col, uint8_t kind)
   return true;
 }
 
+// CAUGHT (or a chaser eaten: $2B91): a chaser on the bike's own cell - and the game stops there, both still drawn on the way
+// to it (of 104 catches, 67 with more than 8 pixels between them, then the plain screen: nothing had touched it). The
+// glides go on to their ends. The cell shows one of the two: the other is drawn from the game's tables.
+int Cell(int k) { return int(M()[0x2300 + 5 * k] | M()[0x2301 + 5 * k] << 8) - kScreen; }
+bool Caught() {
+  if (!OurScreen()) return false;
+  for (int k = 1; k <= std::min<int>(kChasers, M()[0x00]); ++k)
+    if (Cell(k) == BikeCell()) return true;
+  return false;
+}
+bool Met(int k, cellview::Obj* o) {   // the bike (k = 0) or chaser k, on the cell where they met
+  const uint8_t* m = M();
+  const int cell = BikeCell();
+  if (cell < 0 || cell >= kCells) return false;
+  const uint8_t shows = m[kScreen + cell];
+  uint8_t ch = m[0x2609 + (m[0x2603] & 3)];
+  if (k) ch = m[0x2338 + ((m[0x2302 + 5 * k] & 3) + (m[0x03] & 4))];
+  else if (std::find(m + 0x2609, m + 0x260D, shows) != m + 0x260D) ch = shows;   // (the game spins it)
+  int by = k;   // the chaser whose cell it is: the track under them
+  for (int j = 1; !by && j <= std::min<int>(kChasers, m[0x00]); ++j)
+    if (Cell(j) == cell) by = j;
+  const int under = m[0x2304 + 5 * by], col = m[0x2303 + 5 * by] & 15;
+  o->live = o->always = true;
+  o->kind = k ? 2 : 1;
+  o->x = o->hx = cell % kCols;
+  o->y = o->hy = cell / kCols;
+  o->Add(0, 0, ch, under, col, (k ? m[0x20] : m[0x09]) & 15);
+  if (shows != ch) o->Hide(0, 0, shows, under, col);
+  return true;
+}
+
 void Object(int i, cellview::Obj* o) {
   const uint8_t* m = M();
   o->live = false;
   if (!OurScreen()) return;
+  if (Caught() && (i == kPlayer || (i - kChaser + 1 <= m[0x00] && Cell(i - kChaser + 1) == BikeCell()))) {
+    Met(i == kPlayer ? 0 : i - kChaser + 1, o);
+    return;
+  }
   if (i == kPlayer) {
     if (At(o, uint16_t(m[0x2600] | m[0x2601] << 8), m[0x2602], m[0x2608], 1)) o->was_col = WasColour(BikeCell());
     return;
@@ -84,7 +119,7 @@ double Step(int) {
 // (the bike glides whatever ship_motion says - owner 2026-12-23 "the player bike doesn't move smooth": as steps it stood
 // four frames and jumped a cell on the fifth; and at quarter pixels: 1.6 a frame)
 const cellview::Def kDef{0x2250, kTracks, 1, 0x20, Object, Step, Step, 1, nullptr, true, nullptr, true, 1,
-                         &g_mem, sizeof g_mem, Sampled};
+                         &g_mem, sizeof g_mem, Sampled, nullptr, nullptr, Caught};
 
 }  // namespace
 

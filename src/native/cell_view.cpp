@@ -150,7 +150,10 @@ void Render(lr::Frame& out, double clock) {
   g_shown_clock = clock;
   std::fill(std::begin(g_swap), std::end(g_swap), false);
   const int cols = Cols(), rows = Rows();
-  const bool playing = g_d->playing ? g_d->playing() : (g_s.seen >= 0 && clock - g_s.seen < 0.5);
+  bool playing = g_d->playing ? g_d->playing() : (g_s.seen >= 0 && clock - g_s.seen < 0.5);
+  const bool caught = !playing && g_d->caught && g_s.seen >= 0 && g_d->caught() &&
+                      clock - g_s.seen < KnownStep(0) * g_d->slack + (g_from_on ? g_from_back : 0) + 1;
+  if (caught) playing = true;
   const bool fine = g_d->fine && Scr().refine && Scr().draw_fine;
   struct Draw { int track; Obj o; bool shown; };
   static Draw draws[kMaxTracks];
@@ -196,9 +199,12 @@ void Render(lr::Frame& out, double clock) {
       glide::Track t = player && g_from_on ? g_from.t[i] : g_s.t[i];
       const double at = player && g_from_on ? clock - g_from_back : clock;
       // moved since the last sample (in the pass running now): its step from that pass, on a copy
-      if (!(player && g_from_on) && (d.o.hx != t.cx || d.o.hy != t.cy) &&
+      // (run-ahead's player: once its own game, some frames back, has stopped too)
+      const bool from = player && g_from_on;
+      const double seen = from ? g_from.seen : g_s.seen;
+      if ((!from || (caught && at - seen > 0.5)) && (d.o.hx != t.cx || d.o.hy != t.cy) &&
           std::abs(d.o.hx - t.cx) <= std::max(1, g_d->max_step) && std::abs(d.o.hy - t.cy) <= std::max(1, g_d->max_step))
-        Step1(t, true, d.o.hx, d.o.hy, std::max(g_s.seen, t.last_step), i, d.o.unit);
+        Step1(t, true, d.o.hx, d.o.hy, std::max(seen, t.last_step), i, d.o.unit);
       float x = 0, y = 0;
       if (player && g_steps && !g_d->ship_glides) {
         glide::CellAt(t, at, &x, &y);

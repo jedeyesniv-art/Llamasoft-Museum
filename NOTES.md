@@ -2918,9 +2918,9 @@ level 1's before the start), the drawn places logged (--enemylog, .mx: kind 9 = 
   picture (type 8, gliding in) 14 -> 2. vr_smooth.h HitAsDrawn. The rest: an enemy just hit, not redrawn yet. NB most enemies take
   several shots (types 8 > 9 > A > B > C > 3): count type changes, not enemies gone. C16: same code, its hits not counted.
 - NOTHING DONE: Iridis Alpha (a box every frame: 5 grazes in 82; count the planet played alone), Batalyx AMC II (9 through, 322
-  hits), Sheep in Space (1 through something that can be shot), Return of the Mutant Camels and AMC Atari (no collision hardware read),
+  hits), Sheep in Space (1 through something that can be shot), Return of the Mutant Camels (no collision hardware read; but see below),
   Ancipital (no shots). Mama Llama: 23 of ~150 touches with the zap on do nothing, all at an edge: its box is 16 lines
-  about double-size sprites; steered, so left. NOT MEASURED: AMC Atari, Traxx, Rox (Return, Andes Attack, Defenda: below).
+  about double-size sprites; steered, so left. The other six (Return, Andes Attack, Defenda, AMC Atari, Traxx, Rox): below.
 - MEASURED 2026-12-29 (10 scripted games of 8000 frames each, run-ahead 0; --enemylog logs all three), then fixed:
   - ANDES ATTACK / DEFENDA: the laser through an alien without a hit 3 and 2 times, to 93 and 113 hits with a beam by the alien: no
     fix needed. But a bug of the ORIGINAL's: s_250E looks a column left of the alien, and for one in the screen's first column
@@ -2935,6 +2935,21 @@ level 1's before the start), the drawn places logged (--enemylog, .mx: kind 9 = 
     the enemy by 4+ pixels (c64lite::LoadA). Not the shot kinds that fly on after a hit (f1896 = 2, 3: they would hit more often), nor a
     sprite just moved elsewhere. Off -> on, same scripts: camels through 72 -> 1, balls 7 -> 2; hits camel 301 -> 385, ball 209 -> 310 (the
     games go differently). Run-ahead 0 and 3: the same RAM (3 games each); the original look = the setting off.
+- MEASURED 2026-12-29 (10 scripted games each: AMC and Traxx 14000 frames, the Rox games 24000):
+  - AMC ATARI: clean. It does read the collision hardware (M1PL, $D009 -> $E7 each VBI): 129 contacts seen at a frame's end, all hurt the camel.
+  - ROX III: 2 missiles clearly through a rock (3+ pixels on it, 2+ pictures), 33 hits: rock and missile change places diagonally.
+  - ROX 64: none missed in flight, ~50 hits; 17 touched a rock on the rocket's last step at the top line (Y = 50): line 340's PEEK(V+30) clears that
+    collision, and the next step takes the rocket away unasked. Also: a rocket in flight when the base is lost is still there (FI = 1) as the
+    next game starts, and the first rock blows up by itself (7 times).
+  - TRAXX has no shots; by its cells no pursuer changed places with the runner. But both glide up to a cell behind: of 104 catches 67 came with
+    the two still drawn more than 8 px apart (17 at most), then the plain screen: they snap together. The original's rule, our picture.
+  - FIXED, the same day (the same games again):
+    - TRAXX (cell_view Def.caught, trx20_view Met): the main loop stopped by a catch, the glides go on to their ends (a step, ~5 frames), then the
+      game's own spin. All 104 catches now meet (0 px); the picture alone: the game's RAM is the same with either look.
+    - ROX 64 (games8::BugFixes, setting bug_fixes, the emulated version too): lost at the top line 17 -> 1; first rocks blown up by nothing 7 -> 0.
+      Its BASIC lines move (6010-7507, their links too), so it goes in or out only between games (retro8 ApplyBugFixes): a change of the
+      setting in play waits for the title.
+    - Rox III and AMC Atari left as they are.
 - Tests: --trace on a native C64 game: D000-D03F = the VIC's registers, D100 + 8*i + j = the pixels sprites i and j had on each other in
   the last frame (c64lite::PairPixels). The view's clock (--enemylog) is NOT the frame number (AMC: 116 ahead);
   hits_as_drawn is read as pictures are drawn: headless, give --picdump=..:nul too or it stays on.

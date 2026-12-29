@@ -870,6 +870,12 @@ void ApplyBugFixes() {
   // (Ratman unpacks itself - SYS 4621 at line 239, an LZ unpacker copying back from what it has written: a fix made
   // mid-unpack is copied on into other lines. Only once its BASIC runs.)
   if (std::string(g_ver->game) == "ratman" && (ram[0x3A] == 0xFF || (ram[0x39] | ram[0x3A] << 8) == 239)) return;
+  // (Rox 64's move lines of its BASIC: only while none of them can be running or be returned to - before its first line, at
+  // the title's or the table's wait for a key.)
+  if (std::string(g_ver->game) == "rox_64") {
+    const int line = ram[0x39] | ram[0x3A] << 8;
+    if (ram[0x3A] != 0xFF && line >= 100 && line != 20140 && line != 11550) return;
+  }
   const bool on = settings::Str("bug_fixes", "on") != "off";
   for (const auto& f : fixes) {
     if (size_t(f.addr) + std::max(f.was.size(), f.fixed.size()) > n) continue;
