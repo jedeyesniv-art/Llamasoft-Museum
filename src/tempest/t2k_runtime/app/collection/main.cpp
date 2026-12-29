@@ -2,6 +2,8 @@
 #include <cstring>   // (THE MUSEUM: --winsize)
 #include "collection_window.h"
 #include "../../game/level_memory.h"
+#include "app_paths.h"
+#include "window_start.h"
 #include "runlog.h"
 #include "crash_report.h"
 #include "sampler.h"
@@ -77,7 +79,7 @@ void do_state(menu::Action action,CartridgeRuntime& game,Collection& host,const 
 int main(int argc,char** argv){
     if(!exhibit::TheLink().Start(exhibit::PortFromArgs(argc,argv)))return 1;   // (THE MUSEUM: nobody came)
     try{
-        const fs::path base=fs::u8path(SDL_GetBasePath());
+        const fs::path base=apppaths::Data();   // (collection) game/, userdata/: app_paths.h
         fs::path file,userdata=base/"userdata";
         bool launcher=false;
         double quit_after=0;   // (collection) --quit-after=S (tests): exit after S seconds of game time
@@ -122,11 +124,7 @@ int main(int argc,char** argv){
         t2k_menu::Install(launcher,host.Window::enhanced_graphics(),t2k_vlm::tempest2500);
         if(t2k_vlm::tempest2500)SDL_SetWindowTitle(host.window,"Tempest 2500");
         if(win_w>0 && win_h>0)SDL_SetWindowSize(host.window,win_w,win_h);   // (THE MUSEUM: --winsize)
-        if(settings::Num("fullscreen",kFullscreen)&&!exhibit::TheLink().on)require(SDL_SetWindowFullscreen(host.window,true));
-#ifdef __APPLE__
-        // (as t3k_main.cpp: started by the launcher straight into fullscreen, the window never got the keyboard / pad)
-        SDL_SyncWindow(host.window);SDL_RaiseWindow(host.window);
-#endif
+        winstart::Start(host.window,winstart::WantFullscreen(kFullscreen!=0)&&!exhibit::TheLink().on);   // (window_start.h: the Mac's focus too)
         host.use_monitor_clock();
         SDL_SetRenderVSync(host.renderer,std::getenv("T2KN_NO_VSYNC_TEST")||exhibit::TheLink().on?0:1);
         // (collection) tests: T2KN_WINDOW=WxH, the window's size; T2KN_WINSHOT=N:file.bmp,...

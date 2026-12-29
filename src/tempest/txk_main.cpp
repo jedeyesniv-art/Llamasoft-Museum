@@ -50,6 +50,7 @@
 #undef max
 #else
 #include <sys/resource.h>
+#include <dlfcn.h>
 #endif
 
 #include <algorithm>
@@ -62,11 +63,13 @@
 #include <vector>
 
 #include "../exhibit_link.h"   // (THE MUSEUM: this repo's addition)
+#include "app_paths.h"
 #include "controls.h"
 #include "pads.h"
 #include "menu.h"
 #include "runlog.h"
 #include "settings.h"
+#include "window_start.h"
 #include "volume.h"
 #include "txk_menu.h"
 #include "txk_timing.h"
@@ -79,8 +82,7 @@ namespace {
 
 const char* kDefaults = R"(# TxK settings.
 
-# 1 = start fullscreen (F11 toggles and saves it).
-fullscreen = 1
+# fullscreen = 1 / 0 (F11 or the menu saves it); without the line, as the launcher is (fullscreen on its own).
 # 1 = wait for the display when presenting (no tearing).
 vsync = 1
 # A system message (OK button only) whose text contains this is answered OK without being shown. Offline, TxK
@@ -483,7 +485,7 @@ bool WriteWav(const std::string& path, const std::vector<int16_t>& s, uint32_t r
 // region: the core runs it with its licence, vita_pkg.h).
 std::string FindGame(const std::string& given) {
   if (!given.empty()) return given;
-  const fs::path base(SDL_GetBasePath());
+  const fs::path base = apppaths::Data();
   const std::vector<fs::path> dirs = {base, base / "game", base.parent_path().parent_path(),
                                      base.parent_path().parent_path().parent_path() / "Tempest",
                                      base.parent_path().parent_path() / "library" / "Tempest"};   // (a play folder's)   // (Tempest\: the Bootleg Llamasoft Collection's game files)
@@ -526,7 +528,7 @@ fs::path SystemDir(const fs::path& base) {
 
 // The firmware .pup files into system\vita3k\ under the names the core reads them by (hard links: no second copy).
 void PlaceFirmware(const fs::path& vita_dir) {
-  const fs::path base(SDL_GetBasePath());
+  const fs::path base = apppaths::Data();
   fs::path src;
   for (const fs::path& d : {base / "vita_firmware", base.parent_path().parent_path() / "vita_firmware",
                             base.parent_path().parent_path().parent_path() / "Tempest" / "vita_firmware",
@@ -728,12 +730,71 @@ void MouseClaw(double counts, int frames) {
 
 }  // namespace
 
+// --export-music=<dir> (the launcher's jukebox, src/jukebox.h): TxK's music, its assets' .at9 files, copied into dir
+// decrypted. A NoNpDrm dump (encrypted, with sce_sys/package/work.bin) is decrypted whole into a folder beside dir by
+// the core (core patch 0009, llama_vita_decrypt_folder), its .at9 files kept and the rest deleted; an extracted,
+// decrypted folder's files are copied as they are. No window, no game run. Returns the exit code (0 = done).
+int ExportMusic(const std::string& game, const fs::path& out) {
+  if (game.empty() || !fs::is_directory(fs::path(game) / "assets")) {
+    std::fprintf(stderr, "export music: needs TxK's game folder (a .pkg is not read here)\n");
+    return 2;
+  }
+  std::error_code ec;
+  const fs::path tmp = fs::path(out).concat(".tmp"), dec = fs::path(out).concat(".decrypting");
+  fs::remove_all(tmp, ec);
+  fs::remove_all(dec, ec);
+  fs::create_directories(tmp, ec);
+  fs::path assets = fs::path(game) / "assets";
+  if (fs::exists(fs::path(game) / "sce_sys" / "package" / "work.bin")) {
+    const fs::path core = apppaths::Programs() / kCoreFile;
+    using DecryptFn = int (*)(const char*, const char*);
+#ifdef _WIN32
+    HMODULE lib = LoadLibraryW(core.wstring().c_str());
+    auto decrypt = lib ? reinterpret_cast<DecryptFn>(::GetProcAddress(lib, "llama_vita_decrypt_folder")) : nullptr;
+#else
+    void* lib = dlopen(core.string().c_str(), RTLD_NOW | RTLD_LOCAL);
+    auto decrypt = lib ? reinterpret_cast<DecryptFn>(dlsym(lib, "llama_vita_decrypt_folder")) : nullptr;
+#endif
+    if (!decrypt) {
+      std::fprintf(stderr, "export music: %s has no llama_vita_decrypt_folder (an older core)\n", core.string().c_str());
+      return 3;
+    }
+    const int r = decrypt(game.c_str(), dec.string().c_str());
+    if (r != 1) {
+      std::fprintf(stderr, "export music: the decryption failed (%d)\n", r);
+      fs::remove_all(dec, ec);
+      return 4;
+    }
+    assets = dec / "assets";
+  }
+  int n = 0;
+  for (auto& e : fs::directory_iterator(assets, ec)) {
+    const std::u8string u = e.path().extension().u8string();   // (string() throws for a name the code page lacks)
+    std::string ext(u.begin(), u.end());
+    for (char& c : ext) c = char(std::tolower(static_cast<unsigned char>(c)));
+    if (ext != ".at9") continue;
+    if (!fs::copy_file(e.path(), tmp / e.path().filename(), fs::copy_options::overwrite_existing, ec)) break;
+    ++n;
+  }
+  fs::remove_all(dec, ec);
+  if (ec || n == 0) {
+    std::fprintf(stderr, "export music: no music copied %s\n", ec ? ec.message().c_str() : "");
+    fs::remove_all(tmp, ec);
+    return 5;
+  }
+  fs::remove_all(out, ec);
+  fs::rename(tmp, out, ec);
+  const std::u8string o = out.u8string();
+  std::fprintf(stderr, "export music: %d files in %s%s\n", n, reinterpret_cast<const char*>(o.c_str()), ec ? " - RENAME FAILED" : "");
+  return ec ? 6 : 0;
+}
+
 int main(int argc, char** argv) {
   // THE MUSEUM (this repo's addition 2026-12-15, not in the original collection - keep it through a sync):
   // --exhibit=PORT: the museum (src/museum) is the display and the pad (src/exhibit_link.h).
   int exhibit_port = 0;
   exhibit::Link museum;
-  std::string game, wav, userdata, winshot_file, perf_file;
+  std::string game, wav, userdata, winshot_file, perf_file, export_music;
   double grid_hz = 0;
   bool headless = false, from_launcher = false;
   int frames = -1, menu_test = 0, winshot_at = -1;
@@ -755,6 +816,7 @@ int main(int argc, char** argv) {
     auto val = [&](const char* p) { return a.substr(std::strlen(p)); };
     if (a == "--headless") headless = true;
     else if (a.rfind("--exhibit=", 0) == 0) exhibit_port = std::atoi(a.c_str() + 10);
+    else if (a.rfind("--export-music=", 0) == 0) export_music = val("--export-music=");
     else if (a == "--from-launcher") from_launcher = true;
     else if (a == "--menu" || a == "--menu=all") menu_test = a == "--menu" ? 1 : 2;
     else if (a.rfind("--winshot=", 0) == 0) {
@@ -848,6 +910,7 @@ int main(int argc, char** argv) {
     else game = a;
   }
   if (!game.empty()) game = fs::absolute(game).string();
+  if (!export_music.empty()) return ExportMusic(FindGame(game), fs::absolute(fs::path(reinterpret_cast<const char8_t*>(export_music.c_str()))));   // (UTF-8, from the launcher)
   if (!wav.empty()) wav = fs::absolute(wav).string();
   for (auto& s : shots) s.path = fs::absolute(s.path).string();
   if (!winshot_file.empty()) winshot_file = fs::absolute(winshot_file).string();
@@ -856,11 +919,12 @@ int main(int argc, char** argv) {
   // buttons would take as theirs.
   SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
   if (!museum.Start(exhibit_port)) return 1;   // (nobody came)
+  winstart::Prepare();
   if (!SDL_Init(SDL_INIT_VIDEO | (headless ? 0 : SDL_INIT_AUDIO | SDL_INIT_GAMEPAD))) {
     std::fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
     return 1;
   }
-  const fs::path base(SDL_GetBasePath());
+  const fs::path base = apppaths::Data();   // userdata, system (app_paths.h)
   const fs::path udir = userdata.empty() ? base / "userdata" : fs::absolute(userdata);
   fs::create_directories(udir);
   if (from_launcher) runlog::Start(udir, "txk");   // no console: userdata\logs\txk.log
@@ -922,7 +986,7 @@ int main(int argc, char** argv) {
   SyncBoards(udir);   // (and VITA3K_NP_ONLINE: our branch's NP service state says ONLINE when signed in)
 
   std::string err;
-  if (!lr::Load((base / kCoreFile).string(), game, system_dir.string(), udir.string(), &err)) {
+  if (!lr::Load((apppaths::Programs() / kCoreFile).string(), game, system_dir.string(), udir.string(), &err)) {
     std::fprintf(stderr, "load: %s\n", err.c_str());
     if (!headless) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "TxK", err.c_str(), nullptr);
     return 1;
@@ -1096,14 +1160,7 @@ int main(int argc, char** argv) {
   lr::SetCpuReadback(!direct);
   std::fprintf(stderr, "present: %s (%s renderer)\n", direct ? "direct" : "copy", SDL_GetRendererName(ren));
   museum.Ready();
-  if (settings::Num("fullscreen", 1) != 0 && !museum.on) SDL_SetWindowFullscreen(win, true);
-#ifdef __APPLE__
-  // (MACOS.md, as t3k) started fullscreen by the launcher, the window got no keyboard / pad until a click
-  if (win) {
-    SDL_SyncWindow(win);
-    SDL_RaiseWindow(win);
-  }
-#endif
+  winstart::Start(win, winstart::WantFullscreen() && !museum.on);   // (window_start.h: the Mac's focus too)
   // The game's ticks on an even 60 Hz clock, or on the screen's refreshes (vsync). On a 90 Hz screen (the Steam Deck OLED)
   // the refreshes give it 11 and 22 ms in turn: a busy level's 14 ms frame misses every short one, and the game fell to
   // 45 a second (the owner's Deck, 2026-12-25). Under Proton the compositor keeps the picture whole without our vsync,
@@ -1158,6 +1215,7 @@ int main(int argc, char** argv) {
     }
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
+      winstart::OnEvent(win, e);
       if (e.type == SDL_EVENT_QUIT) running = false;
       else if (e.type == SDL_EVENT_KEY_DOWN && e.key.scancode == SDL_SCANCODE_ESCAPE && !menu::IsOpen()) menu::Open();
       else if (e.type == SDL_EVENT_KEY_DOWN && e.key.scancode == SDL_SCANCODE_F11)

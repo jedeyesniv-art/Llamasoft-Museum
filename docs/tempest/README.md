@@ -2,6 +2,13 @@
 
 # Tempest Collection
 
+## New in 2.1
+
+- **A native Mac app** (Apple Silicon): Tempest, Tempest 2000 / 2500, Tempest 3000 and TxK (PS Vita), attached to
+  each release. By memory.
+- **Tempest Jukebox**: the soundtracks of Tempest 2000, Tempest 3000, TxK and TxK's PC beta, played in the launcher.
+  Also by memory.
+
 ## 2.0 highlights
 
 - **Tempest 2000 goes native.** Frogacuda's native PC port of Tempest 2000, which we have worked on together, is now
@@ -118,6 +125,14 @@ collection adds, and its controls. Above each cover, icons show its players and 
 | TxK (2015 PC beta) | PC | The January 2015 TxK VR demo opened up to the full game, in 2D or VR: Frogacuda's mod + our helper. **Included** |
 | Tempest 4000 (2018) | PC | Your copy (Steam, Amazon, GOG...), started and patched by the launcher |
 
+**Tempest Jukebox** plays the soundtracks of Tempest 2000 (its 7 tracker tunes, played by the native port's own
+tracker), Tempest 3000 (the disc's 19 tracks), TxK (its 21 tracks) and TxK's 2015 PC beta (its own 21, mostly the
+same; included, in the Mac app too), from the game files: the whole list in
+order by default, or one game's (LB / RB), shuffle (LT), repeat the list or a track (RT); X takes a track in or out
+of the list. TxK's music is encrypted in its game folder: Y on the jukebox page decrypts it once into
+`jukebox\txk` beside the game folder. The music plays on behind the game list, pauses while a game runs and goes on after it. "Play the jukebox on
+start" (off by default) starts it with the launcher.
+
 The last panel, **More Llamasoft**, lists Jeff Minter's games on Steam, our other collections and Frogacuda's
 OpenMinotaur.
 
@@ -150,7 +165,9 @@ VR when a VR headset's OpenXR runtime is set up).
   their own keyboard settings; Tempest 4000's are in its start-up window: hold Shift while it starts).
 - Steam Deck: runs through Proton (see below). Other Linux machines, including ARM handhelds (FEX), may work through
   Proton too, using Vulkan where Direct3D 12 isn't available (untested by us - reports welcome).
-- Mac: runs in CodeWeavers CrossOver 24 or later (see below).
+- Mac (Apple Silicon, macOS 13.3 or later): a native app with Tempest, Tempest 2000 / 2500, Tempest 3000 and TxK
+  (PS Vita), `TempestCollection-<version>-macOS.zip` on each release (see below). Space Giraffe, Tempest 4000 and the
+  TxK PC beta run in CodeWeavers CrossOver 24 or later with the Windows release.
 
 ### Installing
 
@@ -163,6 +180,12 @@ VR when a VR headset's OpenXR runtime is set up).
 `TempestCollection.exe` to Steam as a non-Steam game and force Proton (Properties > Compatibility). In the launcher, Y
 puts the library art in place. Space Giraffe and Tempest 4000 need a one-time Steam launch option each; the launcher
 shows the exact line to paste when it is missing.
+
+**Mac (native app):** unzip `TempestCollection-<version>-macOS.zip` and drag `Tempest Collection.app` to
+Applications. The app is not signed by Apple, so macOS stops it the first time: open System Settings > Privacy &
+Security and click "Open Anyway" (on older macOS, right-click the app and choose Open). Game files go in
+`~/Library/Application Support/Tempest Collection/game/` (the app makes the folder on its first start; the TxK
+firmware in `vita_firmware/` beside it), and settings and saves stay there when you replace the app.
 
 **Mac (CrossOver):** unzip, put your game files in `game`, then double-click `Install in CrossOver.tie` (CrossOver
 shows it as "Untrusted" because it is not from CodeWeavers' own list) and choose the unzipped `TempestCollection`
@@ -380,7 +403,9 @@ Git Bash, Python 3 with Pillow for the art tools.
   [MAME](https://github.com/libretro/mame) (GPL-2.0+),
   [Vita3K libretro](https://github.com/WizzardSK/vita3k-libretro) (GPL-2.0),
   [SDL 3](https://libsdl.org) (zlib), [libsndfile](https://libsndfile.github.io/libsndfile/) (LGPL-2.1),
-  [miniz](https://github.com/richgel999/miniz) (MIT; TxK PC beta save states).
+  [miniz](https://github.com/richgel999/miniz) (MIT; TxK PC beta save states),
+  [LibAtrac9](https://github.com/Thealexbarney/LibAtrac9) (MIT; the jukebox's TxK music).
+- The jukebox picture: "Jukebox" from [Openclipart](https://openclipart.org), public domain (CC0).
   Programs containing GPL code (`t2k.exe`, the cores) are distributed under the GPL; the release's `licences` folder
   has every licence text and says where each part's source is.
 - Made with [Claude Code](https://claude.com/claude-code).
