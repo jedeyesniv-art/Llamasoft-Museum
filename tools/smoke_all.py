@@ -401,6 +401,16 @@ def make_checks(versions):
                                             '--x=nointro,warp23,holosynth0,theatrecheck,thclean,win1280x800,aside', '--quit-after=999999',
                                             '--userdata=' + os.path.join(OUT, 'ud', 'museum_theatre')],
                    [], window=True, expect=('theatrecheck: 0 wrong',)))
+    c.append(Check('museum/theatre_air', None, [os.path.join(ROOT, 'third_party', 'godot', 'Godot_v4.8-stable_win64_console.exe'),
+                                            '--path', os.path.join(ROOT, 'src', 'museum'), '--',
+                                            '--x=nointro,warp23,holosynth0,theatrecheck,thair,thclean,win1280x800,aside', '--quit-after=999999',
+                                            '--userdata=' + os.path.join(OUT, 'ud', 'museum_theatre_air')],
+                   [], window=True, expect=('theatrecheck: 0 wrong',)))
+    c.append(Check('museum/theatre_mix', None, [os.path.join(ROOT, 'third_party', 'godot', 'Godot_v4.8-stable_win64_console.exe'),
+                                            '--path', os.path.join(ROOT, 'src', 'museum'), '--',
+                                            '--x=nointro,warp23,holosynth0,theatrecheck,thmix,thclean,win1280x800,aside', '--quit-after=999999',
+                                            '--userdata=' + os.path.join(OUT, 'ud', 'museum_theatre_mix')],
+                   [], window=True, expect=('theatrecheck: 0 wrong',)))
     # ... and in a headset, as far as that goes without one: the hall and the menus in two views
     vr = os.path.join(OUT, 'ud', 'museum_vr')
     names = ['wall', 'turned', 'lawn_side', 'playing', 'after', 'menu', 'guide', 'about', 'mowing']

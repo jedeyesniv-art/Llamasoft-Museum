@@ -3902,6 +3902,7 @@ func _walk(delta: float) -> void:
 	var i_now := _pressed("i", Input.is_key_pressed(KEY_I))
 	if i_now and about_was == "" and inventory.select(1): return
 	var y_now := _pressed("y_walk", (d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_Y)) or Input.is_key_pressed(KEY_Y))
+	if y_now and room8 != null and room8.fly_off(): return   # (the theatre: off the floor)
 	if y_now and about_was != "" and about.open(about_was): return
 	if y_now and about_was == "" and inventory.take_out(): return
 	var a_now := _pressed("a", d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_A))

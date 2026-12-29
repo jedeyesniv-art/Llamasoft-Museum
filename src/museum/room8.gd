@@ -146,6 +146,13 @@ var focus_side := 1.0                 # ... from this side of it (+1: the door's
 var at_panel := 0.0                   # the visitor before the panel (its side; 0: not)
 var walk := false                     # a program running, the visitor walking (Rescue, a lightsynth: no pause of their own)
 var l3_at := -9.0
+var fly := false                        # FLYING (with `walk`): off the floor, about in it all
+var fly_at := Vector3.ZERO              # ... the eye's place
+var fly_v := Vector3.ZERO
+var fly_roll := 0.0
+var fly_quiet := 0.0
+var fly_was := 0xFFFF                   # the buttons last frame
+var seat_high := 1.7                    # the eye in the seat, above the floor (it rises as the theatre forms)
 var show := TheatreShow.new()           # the Lightshow: every lightsynth in turn, mixed (`synth`: the one on air)
 var mix: Node                           # its picture (theatre_mix.gd)
 var ear := TheatreEar.new()             # the music's beats and moments
@@ -331,6 +338,7 @@ func setup(main_: Node, room7_: Node, ud: String, port: int) -> void:
 	show.on_air = func(i: int) -> void:
 		synth = i
 		show_new = 0.0
+		desk_let_go = true   # (a button held as it changes: not the new one's)
 		_panel_fill(true)
 	position.y = lv   # (lifted last: all of it was built from 0 - the lamps aimed there too)
 	visible = false
@@ -658,11 +666,16 @@ func _build_holodeck() -> void:
 	# THE THEATRE (theatre.gd): the lightsynths' screen, the grid's giving way to it
 	theatre = Theatre.new()
 	add_child(theatre)
-	theatre.setup(Vector3(play_at.x, 0, play_at.z), HOLO_LAYER, grid_mats)
+	theatre.setup(Vector3(play_at.x, 0, play_at.z), HOLO_LAYER, grid_mats, Paths.small_films)
 	var cfg := ConfigFile.new()
 	if cfg.load(cfg_path) == OK:
-		theatre.seat = clampi(int(cfg.get_value("theatre", "seat", 1)), 0, Theatre.SEATS.size() - 1)
-		theatre.floor_look = clampi(int(cfg.get_value("theatre", "floor", 2)), 0, Theatre.FLOORS.size() - 1)
+		theatre.seat = clampi(int(cfg.get_value("theatre", "seat", theatre.seat)), 0, Theatre.SEATS.size() - 1)
+		# ("floor": before the liquid one - a mirror chosen then was only how it came)
+		var fl := int(cfg.get_value("theatre", "floor", 2))
+		theatre.floor_look = clampi(int(cfg.get_value("theatre", "floor2", Theatre.LIQUID if fl == 2 else fl)), 0, Theatre.FLOORS.size() - 1)
+		theatre.size = clampi(int(cfg.get_value("theatre", "size", 1)), 0, Theatre.SIZES.size() - 1)
+		theatre.haze = clampi(int(cfg.get_value("theatre", "haze", theatre.haze)), 0, Theatre.HAZES.size() - 1)
+		theatre.sparks.level = clampi(int(cfg.get_value("theatre", "sparks", 1)), 0, Theatre.Sparks.LEVELS.size() - 1)
 		th_view = clampi(int(cfg.get_value("theatre", "view", 0)), 0, Theatre.VIEWS.size() - 1)
 		theatre.view = th_view
 		show.seconds = int(cfg.get_value("theatre", "show", 40))
@@ -804,12 +817,12 @@ func haze(p: Vector3) -> float:
 
 # The pad is taken: the panel focused, a cabinet played, or a program in play (not while the visitor walks round it).
 func busy() -> bool:
-	return focus or arcade.busy() or (running() and not walking())
+	return focus or arcade.busy() or (running() and (not walking() or fly))
 
 
 # Neon in play: every button and both sticks are its own (main.gd _neon_all); the strip is up from L3's walk.
 func neon_all() -> bool:
-	return synth >= 0 and SYNTHS[synth][2] == "neon" and inside and not show.on and not walk and not focus and not desk.synth and not arcade.busy()
+	return synth >= 0 and SYNTHS[synth][2] == "neon" and inside and not walk and not focus and not desk.synth and not arcade.busy()
 
 
 func running() -> bool:
@@ -851,13 +864,20 @@ func _name() -> String:
 func _pause() -> void:
 	var g := _vr()
 	if g != null and g.exhibit.taken > 0: g.pause_to_look()
-	else: walk = true
+	else:
+		walk = true
+		if synth >= 0 and seat_high > 6.0: _take_off(main.player_pos + Vector3(0, seat_high, 0))   # (up there one flies)
 
 
 func _resume() -> void:
 	var g := _vr()
 	if g != null and g.looking: g.resume()
 	walk = false
+	if fly:   # (back to the seat)
+		fly = false
+		if synth >= 0:
+			main.player_pos = play_at
+			_look_up()
 	if focus: _unfocus()
 
 
@@ -885,7 +905,7 @@ func step_back() -> void:
 
 
 func can_leave() -> bool:
-	return inside and running() and walking()
+	return inside and running() and walking() and not fly
 
 
 # The pad's (main.gd): L3 clicked, the way out taken (ui.gd leave_by). Back held ends the program; L3 only pauses then.
@@ -918,7 +938,8 @@ func pose(yaw: float, pitch: float) -> Array:
 	if arcade.busy(): return arcade.pose()
 	if focus:
 		return [panel_at + Vector3(0, HoloPanel.FOOT + HoloPanel.SIZE.y * 0.5 + 0.02, focus_side * _focus_back()), 0.0 if focus_side > 0.0 else PI, 0.0]
-	return [main.player_pos + Vector3(0, main.EYE, 0), yaw, pitch]
+	if fly: return [fly_at, yaw, pitch]
+	return [main.player_pos + Vector3(0, seat_high if synth >= 0 else main.EYE, 0), yaw, pitch]
 
 
 # Before the panel, turned to it: which side (+1 the door's, -1 the play spot's; 0: not).
@@ -1099,6 +1120,10 @@ func _view_for(id: String, in_show: bool) -> int:
 
 func put_down() -> void:
 	if not running(): return
+	if fly or (synth >= 0 and seat_high > 2.0): main._begin_move(1.6)
+	if fly:
+		fly = false
+		main.player_pos = play_at
 	if synth >= 0: _music_end()
 	show.end()
 	if desk.synth: desk.synth_end()
@@ -1127,7 +1152,10 @@ func _save_room() -> void:
 	cfg.set_value("room", "colour", grid_colour)
 	cfg.set_value("room", "overhead", grid_over)
 	cfg.set_value("theatre", "seat", theatre.seat)
-	cfg.set_value("theatre", "floor", theatre.floor_look)
+	cfg.set_value("theatre", "floor2", theatre.floor_look)
+	cfg.set_value("theatre", "size", theatre.size)
+	cfg.set_value("theatre", "haze", theatre.haze)
+	cfg.set_value("theatre", "sparks", theatre.sparks.level)
 	cfg.set_value("theatre", "level", th_level)
 	cfg.set_value("theatre", "view", th_view)
 	cfg.set_value("theatre", "show", show.seconds)
@@ -1320,9 +1348,9 @@ func update(delta: float, p: Vector3, pad: Array, zone: int, fade: float) -> voi
 	_panel_t += delta
 	if inside: _panel_fill()
 	if focus: panel.step(delta, int(pad[0]), pad[1])
-	at_panel = _before_panel(p, main.yaw) if not focus and (not running() or walking()) else 0.0
+	at_panel = _before_panel(p, main.yaw) if not focus and not fly and (not running() or walking()) else 0.0
 	# (a program's pad: the visitor's in play - not while the panel has it, nor while they walk)
-	if focus or walk: pad = [0, [0, 0, 0, 0, 0, 0]]
+	if focus or (walk and not fly): pad = [0, [0, 0, 0, 0, 0, 0]]
 	if main.tries.has("holofire") and loaded >= 0 and frames >= 1500:   # (tests: A every third of a second, the left stick swung)
 		pad = [(1 << JOY_BUTTON_A) if (frames / 20) % 2 == 0 else 0, [24000 if (frames / 120) % 2 == 0 else -24000, 0, 0, 0, 0, 0]]
 		if main.tries.has("holojump") and frames % 240 < 12: pad[0] |= 1 << JOY_BUTTON_X   # (tests: X every 2 s - Moose Life's jump)
@@ -1385,6 +1413,7 @@ func update(delta: float, p: Vector3, pad: Array, zone: int, fade: float) -> voi
 # After main.gd has put the eye where it is this frame (2026-12-19: this ran before, on last frame's eye - walking out
 # of the holodeck, one frame was drawn from the corridor with the holodeck's layers, or with every layer at once).
 func after_camera(_delta: float) -> void:
+	if fly_roll != 0.0 and main.vr == null: main.camera.rotation.z = fly_roll
 	# THE WARMING FRAMES, THE VISITOR'S OWN CAMERA TOO (owner 2026-12-19: "fix the hitch stepping from the holodeck
 	# into the corridor" - a frame of 16 - 33 ms there, and only for a visitor who came in by the hall's door: the
 	# corridor, the arcade and the Tower were then drawn by this camera for the first time ever on that step, and
@@ -1447,7 +1476,7 @@ func _portals() -> void:
 	else: line = z1 - BAND
 	cam_z_was = c.z
 	var up_here := c.y > lv - 1.5
-	var now := visible and c.z < line and absf(c.x - cx) < HOLO_REACH + 10.0 and up_here
+	var now := visible and c.z < line and (fly or absf(c.x - cx) < HOLO_REACH + 10.0) and up_here
 	if now != inside:
 		inside = now
 		if not inside:   # (out: the corridor's layers - room6.gd's, set here for THIS frame; the hall's are main's own)
@@ -1528,6 +1557,10 @@ func _hall_show() -> void:
 		if main.vr != null: main.vr.window(vp, pc, quad.material_override, 1.0, hall_to_holo if i == 0 else hall_to_holo.affine_inverse())
 
 
+func _off_word() -> String:   # (what L3 does from here: up in a high seat one flies)
+	return "Fly" if synth >= 0 and seat_high > 6.0 else "Walk"
+
+
 func _prompt() -> void:
 	prompt = ""
 	about = ""
@@ -1546,22 +1579,33 @@ func _prompt() -> void:
 	var id: String = GAMES[loaded][1] if loaded >= 0 else ""
 	var starting: bool = (id == "gridrunner" and gridrunner.exhibit.taken <= 0) or (id == "rescue" and rescue.taken <= 0) or (round.has(id) and round[id].exhibit.taken <= 0)
 	if synth >= 0: starting = screen_lit <= 0.0
+	if show.on and show_own() and not walking():
+		if not starting: th_quiet += _dt
+		var on_it: String = main._nice_title(SYNTHS[synth][0])
+		var neon: bool = SYNTHS[synth][2] == "neon"
+		if th_quiet < 12.0: prompt = "Lightshow: %s%s\n{STICK} Play it: the controls are its own\n" % [on_it, ": starting..." if starting else ""] + ("{L3} %s about, controls and music" % _off_word() if neon else "{X} Controls and music\n{L3} %s about\n" % _off_word() + _close_row())
+		elif show_new < 5.0: prompt = on_it + "\n{STICK} Play it"
+		return
 	if show.on and not walking():   # (its lines a few seconds; then each new synth's name, as it comes)
 		if not starting: th_quiet += _dt
 		var on_now: String = main._nice_title(SYNTHS[synth][0])
-		if th_quiet < 12.0: prompt = "Lightshow: %s%s\n{STICK} Size, glow and trails\n{LT}{RT} Jolts and pulses\n{A} %s\n{B} %s\n{X} Controls and music\n{L3} Walk about\n" % [on_now, ": starting..." if starting else "", "On to the next" if show.held else "Hold this one", "Let go" if show.frozen else "Freeze the effects"] + _close_row()
+		if th_quiet < 12.0: prompt = "Lightshow: %s%s\n{STICK} Size, glow and trails\n{LT}{RT} Jolts and pulses\n{A} %s\n{B} %s\n{X} Controls and music\n{L3} %s about\n" % [on_now, ": starting..." if starting else "", "On to the next" if show.held else "Hold this one", "Let go" if show.frozen else "Freeze the effects", _off_word()] + _close_row()
 		elif show.held: prompt = on_now + ": held\n{A} On to the next"
-		elif show_new < 5.0: prompt = on_now
+		elif show_new < 5.0: prompt = on_now + "\n{STICK} Size, glow and trails"
+		return
+	if fly:
+		fly_quiet += _dt
+		if fly_quiet < 9.0: prompt = "Flying\n{STICK} Drift\n{LT}{RT} Down and up\n{A} Back to the seat\n{B} Land\n{X} Controls and music\n" + ("{LEAVE} Close" if main.Ui.leave_by == main.Ui.HOLD_BACK else "{L3}{L3} Close")
 		return
 	if walking():
 		th_quiet = 0.0
-		prompt = main._nice_title(name) + (": paused" if looking() else "") + "\n{A} Play on\n" + ("{X} Controls and music\n" if synth >= 0 else "") + _close_row() + "\nThe panel: behind the play spot"
+		prompt = main._nice_title(name) + (": paused" if looking() else "") + "\n{A} Play on\n" + ("{Y} Fly\n" if synth >= 0 and screen_lit > 0.0 else "") + ("{X} Controls and music\n" if synth >= 0 else "") + _close_row() + "\nThe panel: behind the play spot"
 	else:
 		# (the theatre: a few seconds, then nothing over the picture)
 		if synth >= 0 and not starting: th_quiet += _dt
 		if synth >= 0 and th_quiet > 7.0: return
-		prompt = main._nice_title(name) + (": starting..." if starting else "") + ("\n{X} Controls and music" if synth >= 0 else "") + "\n{L3} %s\n" % ("Pause" if _vr() != null else "Walk about") + _close_row()
-		if neon_all(): prompt = "Neon" + (": starting..." if starting else "") + "\n{L3} Walk about, controls and music"
+		prompt = main._nice_title(name) + (": starting..." if starting else "") + ("\n{X} Controls and music" if synth >= 0 else "") + "\n{L3} %s\n" % ("Pause" if _vr() != null else _off_word() + " about") + _close_row()
+		if neon_all(): prompt = "Neon" + (": starting..." if starting else "") + "\n{L3} %s about, controls and music" % _off_word()
 
 
 # ------------------------------------------------------------------------------------------------- the theatre
@@ -1682,8 +1726,10 @@ func _strip_cells() -> Array:
 	if not pc and not hush: out.append({"id": "track", "name": "TRACK", "value": str(t[1]), "card": 3, "a": "All the albums"})
 	if not pc and not hush: out.append({"id": "level", "name": "VOLUME", "value": "%d%%" % th_level, "card": -1})
 	out.append({"id": "view", "name": "VIEW", "value": Theatre.VIEWS[theatre.view], "card": -1})
-	if theatre.view in [Theatre.DOME, Theatre.TUNNEL]: out.append({"id": "seat", "name": "SIZE", "value": Theatre.SIZES[theatre.seat], "card": -1})
+	if theatre.view in [Theatre.DOME, Theatre.TUNNEL]: out.append({"id": "seat", "name": "SIZE", "value": Theatre.SIZES[theatre.size], "card": -1})
 	else: out.append({"id": "seat", "name": "SEAT", "value": Theatre.SEATS[theatre.seat][0], "card": -1})
+	out.append({"id": "sparks", "name": "SPARKS", "value": Theatre.Sparks.LEVELS[theatre.sparks.level][0], "card": -1})
+	out.append({"id": "haze", "name": "HAZE", "value": Theatre.HAZES[theatre.haze][0], "card": -1})
 	out.append({"id": "floor", "name": "FLOOR", "value": Theatre.FLOORS[theatre.floor_look][0], "card": -1})
 	return out
 
@@ -1762,9 +1808,18 @@ func _strip_step(id: String, dir: int) -> void:
 			_save_room()
 			if not walk: _look_up()
 		"seat":
-			theatre.seat = clampi(theatre.seat - dir, 0, Theatre.SEATS.size() - 1)   # (up: nearer)
+			if theatre.view in [Theatre.DOME, Theatre.TUNNEL]: theatre.size = clampi(theatre.size - dir, 0, Theatre.SIZES.size() - 1)
+			else:   # (up: nearer; past the front, up in the air: the balcony, then all of the view)
+				const UP := [2, 1, 0, 3, 4]
+				theatre.seat = UP[clampi(UP.find(theatre.seat) + dir, 0, UP.size() - 1)]
 			_save_room()
 			if not walk: _look_up()
+		"sparks":
+			theatre.sparks.level = clampi(theatre.sparks.level + dir, 0, Theatre.Sparks.LEVELS.size() - 1)
+			_save_room()
+		"haze":
+			theatre.haze = clampi(theatre.haze + dir, 0, Theatre.HAZES.size() - 1)
+			_save_room()
 		"floor":
 			theatre.floor_look = clampi(theatre.floor_look + dir, 0, Theatre.FLOORS.size() - 1)
 			_save_room()
@@ -1982,7 +2037,13 @@ func _drift(id: String) -> Array:
 	return [0, 0, 0, 0, 0, 0]
 
 
-# The visitor's hands on the show: the stick and the triggers mix; A holds, B freezes.
+# The one on air plays from the pad itself (the VLM, VLM-2, Neon: owner 2026-12-29, "the original controls are better
+# than ours (ours is still good for Psych, CS and TaT)"): the pad is its own in the show too - Neon the whole of it.
+func show_own() -> bool:
+	return synth >= 0 and SYNTHS[synth][2] in DESK_IDS
+
+
+# The visitor's hands on the show, with a synth that has none of its own: the stick and the triggers mix; A holds, B freezes.
 func _show_hands(pad: Array, mine: bool) -> void:
 	var from: Array = desk.synth_pad if desk.synth else pad
 	var axes: Array = from[1] if mine else [0, 0, 0, 0, 0, 0]
@@ -2037,7 +2098,7 @@ func _depth_want(id: String) -> void:
 func _depth_step(delta: float, cur: Exhibit) -> void:
 	depth_n += 1
 	var k := smoothstep(0.0, 1.0, theatre.opened)
-	var eye := Vector3(play_at.x, main.EYE, play_at.z)
+	var eye := Vector3(play_at.x, main.EYE if depth_of == "neon" else theatre.eye_high(), play_at.z)
 	for id in stacks:
 		var st: Node3D = stacks[id]
 		st.visible = depth_of == id and k > 0.0
@@ -2061,6 +2122,105 @@ func _depth_step(delta: float, cur: Exhibit) -> void:
 			if cur != null: cloud.beat(cur.pixels, cur.pic_w, cur.pic_h, delta)
 			cloud.mood()
 	theatre.around_floor = depth_of == "neon"
+
+
+# FLYING (2026-12-29: "Let go of the floor and drift through it all with the sticks"): Y from the walk, L3 from a high
+# seat. The stick goes where one looks, the triggers down and up; it coasts, and leans into its turns (not in VR). The
+# room is as big as the view it is in; the synth, the show and the sparks go on.
+func fly_off() -> bool:   # (main.gd: Y walking)
+	if synth < 0 or not inside or not walk or fly or focus or screen_lit <= 0.0 or arcade.busy(): return false
+	_take_off(main.camera.global_position)
+	fly_v = Vector3(0, 5.0, 0)
+	return true
+
+
+func _take_off(from: Vector3) -> void:
+	fly = true
+	fly_at = from
+	fly_v = Vector3.ZERO
+	fly_quiet = 0.0
+	fly_was = 0xFFFF
+	main.player_pos = play_at   # (the feet: where the room looks for them)
+
+
+func _land() -> void:
+	fly = false
+	walk = true
+	main.player_pos = Vector3(clampf(fly_at.x, cx - HOLO_REACH / 2.0 + 1.0, cx + HOLO_REACH / 2.0 - 1.0), lv, clampf(fly_at.z, z1 - HOLO_REACH + 1.0, play_at.z))
+	main.pitch = clampf(main.pitch, -0.3, 0.6)
+	main._begin_move(clampf((fly_at.y - lv) / 14.0, 0.9, 2.6))
+
+
+func _fly_step(delta: float, pad: Array) -> void:
+	var strip: bool = desk.synth or focus
+	var axes: Array = pad[1]
+	var buttons := int(pad[0])
+	var on := buttons & ~fly_was if not strip else 0
+	fly_was = buttons if not strip else 0xFFFF
+	if on & (1 << JOY_BUTTON_A):
+		_resume()
+		return
+	if on & (1 << JOY_BUTTON_B):
+		_land()
+		return
+	var st: Vector2 = main.stick(Vector2(axes[0], axes[1]) / 32767.0)
+	var up := float(axes[5] - axes[4]) / 32767.0
+	if Input.is_key_pressed(KEY_W): st.y -= 1.0
+	if Input.is_key_pressed(KEY_S): st.y += 1.0
+	if Input.is_key_pressed(KEY_A): st.x -= 1.0
+	if Input.is_key_pressed(KEY_D): st.x += 1.0
+	if Input.is_key_pressed(KEY_PAGEUP): up += 1.0
+	if Input.is_key_pressed(KEY_PAGEDOWN): up -= 1.0
+	if strip or main.hands_off or main.menu.is_open:
+		st = Vector2.ZERO
+		up = 0.0
+	if st != Vector2.ZERO or absf(up) > 0.1: fly_quiet = maxf(fly_quiet, 4.0)
+	var look := Basis(Vector3.UP, main.yaw) * Basis(Vector3.RIGHT, main.pitch)
+	if main.vr != null: look = Basis(main.look_cam().global_transform.basis.get_rotation_quaternion())
+	var pace := 9.0 if main.vr != null else 16.0
+	var want: Vector3 = (look * Vector3(st.x, 0, st.y) + Vector3(0, up * 0.7, 0)) * pace
+	fly_v = fly_v.lerp(want, 1.0 - exp(-delta * 1.8))
+	fly_roll = lerpf(fly_roll, -st.x * 0.13, 1.0 - exp(-delta * 2.0))
+	if main.vr != null: main.vr.walking(fly_v.length() * 0.3, delta)
+
+	var p := fly_at + fly_v * delta
+	# (kept inside the view it is in)
+	var low := Vector3(-70.0, 0.9, -theatre.far_off + 12.0)
+	var high := Vector3(70.0, 64.0, 12.0)
+	if theatre.view_now == Theatre.TUNNEL:
+		var r: float = Theatre.TUBE_R[theatre.size] * 0.6
+		low = Vector3(-r, 0.9, -Theatre.TUBE_R[theatre.size] * 3.4)   # (it fades out not far beyond)
+		high = Vector3(r, 4.0 + r, 12.0)
+	elif theatre.view_now == Theatre.DOME or theatre.around_floor:
+		low = Vector3(-62.0, 0.9, -80.0)
+		high.y = 60.0
+	high.z = minf(high.z, z1 - 3.0 - play_at.z)
+	var rel := p - play_at
+	for i in 3:   # (a soft edge: slower into it, eased back when the view changes round one)
+		if rel[i] < low[i]:
+			rel[i] = minf(low[i], lerpf(rel[i], low[i], 1.0 - exp(-delta * 3.0)) + 0.01)
+			fly_v[i] = maxf(fly_v[i], 0.0)
+		elif rel[i] > high[i]:
+			rel[i] = maxf(high[i], lerpf(rel[i], high[i], 1.0 - exp(-delta * 3.0)) - 0.01)
+			fly_v[i] = minf(fly_v[i], 0.0)
+	fly_at = play_at + rel
+
+
+func _air_step(delta: float, pad: Array) -> void:
+	var vs: Vector2 = main.view_size()
+	var shape := vs.x / maxf(1.0, vs.y)
+	theatre.wide = Vector2(0.7265 * maxf(shape, 16.0 / 9.0), 0.7265 * maxf(1.0, (16.0 / 9.0) / shape))   # (main.gd view_fov)
+	if synth >= 0 and inside:
+		if ear.moment == TheatreEar.DROP: theatre.drop()
+		elif ear.beat: theatre.beat(ear.strength)
+	seat_high = lerpf(main.EYE, theatre.eye_high(), smoothstep(0.3, 1.0, theatre.form)) if theatre.opened <= 0.0 else lerpf(seat_high, theatre.eye_high(), 1.0 - exp(-delta * 2.5))
+	if fly: _fly_step(delta, pad)
+	else: fly_roll = move_toward(fly_roll, 0.0, delta * 0.3)
+	# (the left stick: a wind through the sparks - whoever has it, but the feet)
+	var from: Array = desk.synth_pad if desk.synth else pad
+	var push := Vector2(from[1][0], from[1][1]) / 32767.0 if synth >= 0 and not focus and (not walk or desk.synth) else Vector2.ZERO
+	if push.length() < 0.15: push = Vector2.ZERO
+	theatre.step_air(delta, main.look_cam().global_position, push, 0.0 if fly else 1.0)
 
 
 func _synth_step(delta: float, pad: Array) -> void:
@@ -2099,7 +2259,10 @@ func _synth_step(delta: float, pad: Array) -> void:
 		elif desk_let_go:
 			if int(pad[0]) == 0: desk_let_go = false
 			buttons = 0
-		if show.on:   # (the pad is the mixer's; the synths follow the music)
+		if show.on and show_own():   # (its own controls: the mixer keeps its hands off)
+			show.frozen = false
+			_show_hands(pad, false)
+		elif show.on:   # (the pad is the mixer's; the synth follows the music)
 			_show_hands(pad, mine)
 			buttons = 0
 			axes = _drift(id)
@@ -2134,6 +2297,7 @@ func _synth_step(delta: float, pad: Array) -> void:
 	_depth_step(delta, cur)
 	theatre.step(delta, synth >= 0 and inside, have, source)
 	screen_lit = theatre.opened
+	_air_step(delta, pad)
 
 
 var _gpu_vps: Array = []
@@ -2423,6 +2587,19 @@ func _tests() -> void:
 		print("theatre show: frame %d  air %d next %d old %d way %s %.1f  beats %d moment %d low %.1f level %.2f silent %.0f readys %s" % [frames, show.air, show.next, show.old, TheatreShow.WAY_NAMES[show.way], show.way_t, ear.beats, ear.moment, ear._low, ear._long, ear.silent_for, str(th_readys)])
 	for t in main.tries:
 		var th := str(t)
+		if th.begins_with("thseat_") and frames == 200: theatre.seat = int(th.substr(7))
+		if th.begins_with("thsize_") and frames == 200: theatre.size = int(th.substr(7))
+		if th.begins_with("thhaze_") and frames == 200: theatre.haze = int(th.substr(7))
+		if th.begins_with("thsparks_") and frames == 200: theatre.sparks.level = int(th.substr(9))
+		if th.begins_with("thfloor_") and frames == 200: theatre.floor_look = int(th.substr(8))
+		if th == "thdrop" and frames % 300 == 0: theatre.drop()
+		if th.begins_with("thfly_") and frames == 1000:   # (thfly_X_Y_Z_YAW_PITCH: metres from the play spot, degrees)
+			var v := th.substr(6).split("_")
+			walk = true
+			_take_off(play_at + Vector3(float(v[0]), float(v[1]), float(v[2])))
+			main.yaw = deg_to_rad(float(v[3]))
+			main.pitch = deg_to_rad(float(v[4]))
+			main._begin_move(0.5)
 		if th.begins_with("thview_") and frames == 200: th_view = int(th.substr(7))
 		if th.begins_with("thway_"): show.forced = int(th.substr(6))
 		if th.begins_with("thgo_") and frames == int(th.substr(5)) and show.on and show.next >= 0:   # (thgo_F: changed at F, the way thway says)

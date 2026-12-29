@@ -2732,7 +2732,8 @@ Explorer pop up over the museum")
   music mode and preset (exhibit_link.h SynthState); the screen stays shut till then (the C64's loading: ~7 s).
 - THE VIEWS (2026-12-29, owner: "carry on making the lightsynth area better with the extra display options"): the strip's
   VIEW, the glass panel's THE ROOM; kept in holodeck.cfg. Dome (the picture's middle 32 degrees up, mirrored past its
-  edges, its one seam under the floor behind) and Tunnel (its middle far down, its edges round the visitor) for any
+  edges, its one seam under the floor behind) and Tunnel (its edges round the visitor, mirrored on and on
+  along the walls both ways: what was only behind one at first - "turned around and woooooow") for any
   synth: theatre.gd AROUND, a ray met with a sphere / a tube, shared by the shell and the floor. SIZE in place of SEAT.
   Depth for the VLM, VLM-2 (vlm_stack.gd, hung where the screen is, swaying) and Neon (neon_cloud.gd round the eye):
   the program starts again to send it (room8.gd _depth_want), behind the shut screen; its effect number is in that.
@@ -2744,6 +2745,23 @@ Explorer pop up over the museum")
   next, B freeze; the synths follow the music. Neon Rev (Steam) is not in it.
   Tests: thview_N, thshow_S, thway_N, thgo_F, thfx_X_Y_LT_RT, thlog, thclean; --x=warp23,holosynth0,theatrecheck
   (theatre_check.gd; smoke museum/theatre).
+- THE AIR, THE FLOOR, FLYING (2026-12-29, owner: "I like 1 and 2" - the picture breaking out of the screen, flying -
+  "an option for some haze, but allow it to be disabled. I like the floor reacting to the beat, but no need for
+  footprints", and two seats higher up). The strip's SPARKS (Off / Some / Plenty / Storm: theatre_sparks.gd, a particle
+  shader that starts each at a bright place of the picture; six ribbons round the visitor, the stick a wind, the beat a
+  push, the drop a burst; a fifth of them and no reflections with the lighter museum; the
+  whole picture kept clear of them from a seat or the floor: born on its rim, outwards, out_on(); dimmer with a dark
+  picture), HAZE (Off / Light / Thick:
+  theatre.gd MIST, a few steps along each ray), FLOOR's Liquid (the beat's rings; the default - a saved Mirror from
+  before becomes it, "floor2" in holodeck.cfg), SEAT's Balcony and Full view (up at the screen's middle; _seat_off).
+  SIZE is its own setting now. As it comes: the balcony, thick haze ("it looks incredible").
+  THE SHOW'S PAD (owner: "if a lightsynth has controls we can use them - the original controls are better than ours"):
+  with the VLM, VLM-2 or Neon on air the pad is that synth's own (room8.gd show_own; Neon the whole of it, the strip
+  from L3's walk); Psychedelia, Colourspace, Trip-A-Tron: the mixer's, as before. Smoke museum/theatre_mix.
+  FLYING (room8.gd): Y from the walk, L3 from a high seat; the stick where one looks, LT / RT down and up, B lands, A
+  the seat; held inside the view it is in. busy() is true in it, `walk` too: whatever empties the pad for a walk must
+  let `fly` through. Tests: thseat_N, thsize_N, thsparks_N, thhaze_N, thfloor_N, thdrop, thfly_X_Y_Z_YAW_PITCH;
+  theatrecheck,thair (smoke museum/theatre_air).
 - NEON HAS THE WHOLE PAD (2026-12-29, owner: "complete control of both sticks and all buttons in play mode. We can then
   L3 out to move around"): room8.gd neon_all(), main.gd _neon_all(): X, Back (held too), R3 and the right stick are
   Neon's; L3 walks, and there X is the strip, Back held closes. Test: --x=warp23,holosynth5,holoneon (neon_pad_check.gd;
