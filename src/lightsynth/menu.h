@@ -41,6 +41,7 @@ struct Item {
   bool closes = false;                  // Button: the menu closes when it is chosen
   bool slot_info = false;               // Button: shows the SetSlotInfo text as its value
   int fn = 0;                           // Bind: controls:: function
+  std::function<std::string()> text;    // Info / Button: its value, asked as it is drawn (the music player: src/musicbox)
   std::function<bool()> when;           // shown only while this is true (unset: always; a Header: its title)
   int section = -1;                     // (set by SetPage) the header it belongs to; -1 = none
   int sub = -1;                         // (set by SetPage) the fold inside the section it belongs to; -1 = none

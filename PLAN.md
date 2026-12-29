@@ -28,6 +28,10 @@ high scores, on this PC and online; v1.1.1: Android (online scores, buttons for 
 (NOT in C:\Tempest2k yet); v1.1.2: iOS touch round the picture, the holodeck's games in VR. ASKED FOR: the museum on Android - first a test app, its hall alone with recorded screens (owner to say).
 Owner 2026-12-27: the second PC is the release itself; the known hitches are fine.
 
+THE LIGHT SYNTHS' MUSIC PLAYER (2026-12-29; docs/lightsynth/LIGHTSYNTH.md The music player): the games'
+own music in every light synth's menu and in the Lightshow (Y), as in the museum. TO TRY: by hand with a pad; Android.
+Tempest synced again, to v2.1 (9ec1e6d): its Mac app and jukebox came along, unused here.
+
 TEMPEST SYNCED to the Tempest Collection's v2.0.12 (24e5b94; 2026-12-29; docs/tempest/NOTES.md): T2K's Infinite
 Superzapper is infinite; T3K's "Sheepie save" cheats and TxK Vita's Tilt, both off by default; T4K's card says how to reach
 Configure Keyboard (hold Shift). Its macOS code came along, unused here (no Mac build of the museum). In the window code

@@ -335,6 +335,31 @@ Edit / Write tools: Python edit scripts in shell heredocs have turned "\n" in C+
   all of them on the live loopback). build\mixtest.exe (src/mix_test.cpp): the two-synth experiment it grew from
   (--a= --b= psy|csp|vlm|trip|neon, --auto, --seconds, --shot=S:<bmp>, --fade=0|1, --visible).
 
+## The music player (the Llamasoft Museum only; 2026-12-29; not to be ported back)
+Owner: "Lightshow mode in the Launcher could have access to a similar music player we have in the museum ... could all
+the individual lightsynths get the music player too?" The Lightsynth Collection has no games to take music from.
+- THE LIBRARY: src/musicbox/albums.* (what musicbox.exe read the games' music with, split out of it: both use it).
+  A new game's music = a few lines in Albums(): the museum and the synths get it together.
+- THE PLAYER: src/musicbox/player.* - inside each synth's own program: a worker thread lists the albums and reads a track
+  (the next one 20 s before the end), miniaudio plays it; each track evened out in loudness; the volume is its own x
+  the launcher's master volume. THE SYNTH HEARS IT STRAIGHT, at full level whatever the volume (music::PlayerOn /
+  FromPlayer; Neon's audio.cpp the same; Neon Rev's ring): while it plays the PC is not heard. "Listen to the PC's
+  sound" = as before the player, and the default until something is chosen.
+- THE MENU: src/musicbox/player_menu.h, one template for all the menus (menu.h, Trip-A-Tron's and Neon Rev's lsmenu.h):
+  MUSIC PLAYER. Item::text = a value worked out as it is drawn. The albums are known a moment after the start: the page
+  is made again then (Stale).
+- ONE CHOICE FOR ALL: lightsynth\userdata\music_player.txt (what plays, where in it, volume, order); the next synth
+  started plays on from there.
+- THE LIGHTSHOW: Y (or Back, M, Tab) opens the menu over the running show; B / Esc ends the show (Back did, before). Its
+  synths are other programs: they hear the player as they hear the PC (the loopback, so at the volume set).
+- NOT STARTED in the Lightshow's synths, the museum's exhibits, headless runs and --music= tests.
+- TRIP-A-TRON: "React to music" is off by default; the first track chosen turns it on (Pulse).
+- NEON REV: the launcher writes neonrev_home.txt beside the game (where the light synths' settings are); without it no
+  player. It is a 32-bit DLL: nr_miniaudio.cpp, rmodtracker built in its build.bat.
+- ANDROID: Psychedelia, Colourspace, the VLMs, Trip-A-Tron, Colourspace ST; it stops the Music folder / microphone while it
+  plays, and is silent while the app is away.
+- Tests: lightsynth.exe --lightshow --show-menu=S opens the menu at S seconds.
+
 ## CRT++ played by the synths (Psychedelia, Colourspace, the VLM)
 - crt.h Live / SetLive / FeedColours (not in the Tempest Collection's crt.cpp), on top of the crt_psy_* settings;
   crt_psy_live = 0 turns it off, crt_psy_follow = 0 keeps the set tint (crt_psy_follow_shift turns the followed hue).

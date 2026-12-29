@@ -48,6 +48,7 @@
 #include "ls_show.h"
 #include "ls_view.h"
 #include "menu.h"
+#include "ls_player.h"
 #include "music.h"
 #include "platform.h"
 #include "settings.h"
@@ -529,6 +530,10 @@ std::string NeonRevInstall(const fs::path& dir, const fs::path& dll) {
   fs::copy_file(dll, live, fs::copy_options::overwrite_existing, ec);
   if (ec) return "could not put d3d9.dll in the game's folder (" + ec.message() + ")";
   std::ofstream(dir / "neonrev_launcher.txt") << GetCurrentProcessId() << "\n";
+  {   // where the light synths keep their settings: its music player finds the games from there (src/musicbox/player.h)
+    const std::u8string u = (fs::path(SDL_GetBasePath()) / "userdata").u8string();
+    std::ofstream(dir / "neonrev_home.txt", std::ios::binary) << std::string(u.begin(), u.end()) << "\n";
+  }
   return {};
 }
 // neonrev_launcher.txt written again (every 2 s while the run is ours): our DLL takes a fresh file for a live owner.
@@ -562,6 +567,7 @@ bool NeonRevRestore(const fs::path& dir, int wait_ms = 15000) {
   std::error_code ignore;
   fs::remove(dir / "neonrev_launcher.txt", ignore);
   fs::remove(dir / "neonrev_show.txt", ignore);
+  fs::remove(dir / "neonrev_home.txt", ignore);
   NeonRevSideFiles(dir);
   std::fprintf(stderr, "launcher: Neon Rev: %s put back as it was\n", dir.string().c_str());
   return true;
@@ -1112,6 +1118,7 @@ int main(int argc, char** argv) {
   std::string run_id;
   std::string show_only;                         // tests: only these synths in the show ("trip" or "psy,vlm")
   std::string show_tr;                           // tests: every change this way (lsshow::Options::only)
+  double show_menu_at = 0;                       // tests: the show's menu opened at S seconds
   double show_len = 0, show_quit = 0;            // tests: seconds on air; quit the launcher after S s of show
   std::map<double, std::string> show_shots;      // tests: S -> a picture of the show at S s
   std::vector<TestPlay> show_play;               // tests: the viewer scripted (--show-play=S:<what>)
@@ -1143,6 +1150,7 @@ int main(int argc, char** argv) {
       const std::string sv = v;
       if (sv.find(':') != std::string::npos) show_play.push_back({std::atof(sv.c_str()), sv.substr(sv.find(':') + 1)});
     }
+    else if (const char* v = val("--show-menu=")) show_menu_at = std::atof(v);   // tests: the menu open, every section, at S seconds
     else if (const char* v = val("--show-len=")) show_len = std::atof(v);
     else if (const char* v = val("--show-quit=")) show_quit = std::atof(v);
     else if (const char* v = val("--show-shot=")) {
@@ -1185,6 +1193,7 @@ int main(int argc, char** argv) {
   SDL_HideCursor();   // pad / keyboard only
   if (show_full || (settings::Num("fullscreen", 1) != 0 && shot.empty() && show_quit <= 0)) SDL_SetWindowFullscreen(win, true);
 
+  if (show_now && music_file.empty() && shot.empty()) ls_player::Start(udir);   // (the games' own music, for the Lightshow)
   if (!music_file.empty()) music::StartTestFile(music_file);
   else music::StartLoopback();
 
@@ -1314,6 +1323,7 @@ int main(int argc, char** argv) {
 
   // ---- the Lightshow: runs inside the launcher's loop (below); the viewer plays, B / Back / Esc end it ----
   uint64_t show_started = 0, show_front_last = 0;
+  std::function<void()> show_page_now;   // (made with the menus, below)
   auto begin_show = [&](int i) {
     lsshow::Options o;
     o.seconds = show_len > 0 ? show_len : std::max(10.0, settings::Num("show_seconds", 40));
@@ -1326,6 +1336,7 @@ int main(int argc, char** argv) {
     lsshow::Begin(pool, o);
     // the mixer is what is seen: above the synths (which warm up below normal, and run at normal on air)
     SetPriorityClass(GetCurrentProcess(), ABOVE_NORMAL_PRIORITY_CLASS);
+    show_page_now();
     show_started = SDL_GetTicksNS();
     SDL_SetWindowAlwaysOnTop(win, true);
     message.clear();
@@ -1483,7 +1494,7 @@ int main(int argc, char** argv) {
     message = err.empty() ? "added to Steam as Lightsynth Collection" : err;
     shortcut = steamsc::Find(SteamRoots(), self_exe.filename().wstring());
   };
-  constexpr int kSteamAction = menu::kGameAction + 1;
+  constexpr int kSteamAction = menu::kGameAction + 1, kEndShow = menu::kGameAction + 2;
   if (steam_button_arg) {
     steam_button();
     std::fprintf(stderr, "launcher: steam button: %s (shortcut %s, appid %u, %s)\n", message.c_str(),
@@ -1491,7 +1502,7 @@ int main(int argc, char** argv) {
   }
 
   // ---- the settings menu (Back / Esc), the programs' shared one ----
-  {
+  auto main_page = [&] {
     menu::SetAccent(1.f, 120 / 255.f, 60 / 255.f);
     menu::SetPausedNote(false);
     menu::Page p;
@@ -1513,7 +1524,30 @@ int main(int argc, char** argv) {
     p.Header("");
     p.Button("Quit the collection", menu::kQuit, true);
     menu::SetPage("LIGHTSYNTH COLLECTION - SETTINGS", std::move(p));
-  }
+  };
+  main_page();
+  // The Lightshow's own menu, over the show as it goes on: the music player first (this repo's addition 2026-12-29).
+  auto show_page = [&] {
+    menu::Page p;
+    p.Button("Back to the show", menu::kClose, true);
+    musicplayer::Add(p);
+    p.Header("LIGHTSHOW");
+    p.Choice("Each light synth on air (next show)", "show_seconds", {"40", "20", "60", "90", "180"},
+             {"40 seconds", "20 seconds", "1 minute", "90 seconds", "3 minutes"});
+    p.Choice("Captions (next show)", "show_captions", {"1", "0"}, {"On", "Off"});
+    p.Header("CONTROLS");
+    p.Info("Left stick", "Size, glow and trails");
+    p.Info("Right stick", "The synth on air");
+    p.Info("{LT} / {RT}", "Jitter / pulses of light");
+    p.Info("{A}", "Hold this synth");
+    p.Info("{X}", "Freeze the effects");
+    p.Info("{Y} / {Back}", "This menu");
+    p.Info("{B}", "End the show");
+    p.Header("");
+    p.Button("End the show", kEndShow, true);
+    menu::SetPage("LIGHTSHOW", std::move(p));
+  };
+  show_page_now = show_page;
   std::string hide_was = settings::Str("hide_missing", "0");
   auto apply_settings = [&] {   // every frame: what the menu may have changed
     const std::string m = settings::Str("motion", "full");
@@ -1553,6 +1587,8 @@ int main(int argc, char** argv) {
   uint64_t hosted_idle = 0;      // (hosted: since when nothing runs)
   auto end_show = [&] {
     lsshow::End();
+    menu::Close();
+    main_page();
     SetPriorityClass(GetCurrentProcess(), NORMAL_PRIORITY_CLASS);
     SDL_SetWindowAlwaysOnTop(win, false);
     ignore_until = SDL_GetTicksNS() + 400000000ull;   // (the press that ended it is not for the picker)
@@ -1607,14 +1643,16 @@ int main(int argc, char** argv) {
           if (!view_pad) view_pad = opened;
         } else if (e.type == SDL_EVENT_GAMEPAD_REMOVED) {
           if (view_pad && SDL_GetGamepadID(view_pad) == e.gdevice.which) view_pad = nullptr, view_pad_set = false;
-        } else if (t <= 0.5) continue;
+        } else if (t <= 0.5 || menu::IsOpen()) continue;   // (the menu reads the pad and keys itself, below)
         else if (e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
           if (e.gbutton.button == SDL_GAMEPAD_BUTTON_SOUTH) view.hold = true;
           else if (e.gbutton.button == SDL_GAMEPAD_BUTTON_WEST) view.freeze = true;
-          else if (e.gbutton.button == SDL_GAMEPAD_BUTTON_EAST || e.gbutton.button == SDL_GAMEPAD_BUTTON_BACK) end_show();
+          else if (e.gbutton.button == SDL_GAMEPAD_BUTTON_NORTH || e.gbutton.button == SDL_GAMEPAD_BUTTON_BACK) menu::Open();
+          else if (e.gbutton.button == SDL_GAMEPAD_BUTTON_EAST) end_show();
         } else if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
           if (e.key.scancode == SDL_SCANCODE_SPACE) view.hold = true;
           else if (e.key.scancode == SDL_SCANCODE_F) view.freeze = true;
+          else if (e.key.scancode == SDL_SCANCODE_M || e.key.scancode == SDL_SCANCODE_TAB) menu::Open();
           else if (e.key.scancode == SDL_SCANCODE_ESCAPE || e.key.scancode == SDL_SCANCODE_BACKSPACE) end_show();
         } else if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
           end_show();
@@ -1642,6 +1680,12 @@ int main(int argc, char** argv) {
         if (ks[SDL_SCANCODE_DOWN]) view.ly = -1;
         if (ks[SDL_SCANCODE_Q]) view.lt = 1;
         if (ks[SDL_SCANCODE_E]) view.rt = 1;
+        if (menu::IsOpen()) {
+          view = lsshow::Viewer{};
+          const int act = menu::Update(menu::ReadNav(view_pad, ks), now);
+          musicplayer::Do(act);
+          if (act == kEndShow) end_show();
+        }
         if (!lsshow::Running()) view = lsshow::Viewer{};
         static lsshow::Viewer test_held;   // tests: --show-play=S:<what>
         for (TestPlay& p : show_play)
@@ -1683,9 +1727,17 @@ int main(int argc, char** argv) {
       const uint64_t t_up0 = SDL_GetTicksNS();
       const music::Frame mf = music::Analyse(dt);
       lsview::SetMusic(mf);
+      ls_player::Frame(mf.silent_for, show_page, "{Y}");
       lsshow::Update(mf, dt);
       const uint64_t t_draw0 = SDL_GetTicksNS();
       lsshow::Draw(ren);
+      {
+        int ow = 0, oh = 0;
+        SDL_GetRenderOutputSize(ren, &ow, &oh);
+        if (menu::Shown()) menu::Draw(ren, ow, oh);
+        menu::DrawToast(ren, ow, oh, SDL_GetTicksNS());
+      }
+      if (show_menu_at > 0 && t >= show_menu_at) show_menu_at = 0, menu::Open(true);   // (tests)
       static uint64_t t_present = 0;   // the last present's own time
       static double frame_s = 0;       // the display's frame
       if (frame_s == 0) {
@@ -2081,6 +2133,7 @@ int main(int argc, char** argv) {
     }
     SDL_RenderPresent(ren);
   }
+  musicplayer::Shutdown();
   lsshow::End();
   SDL_HideWindow(win);
   lsshow::Finish();   // (Neon Rev from a show: the game closed and its folder put back before we go)

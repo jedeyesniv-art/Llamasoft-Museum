@@ -1168,7 +1168,7 @@ void Draw(SDL_Renderer* ren) {
     const float t = float(g_hint_t);
     const float a = std::clamp((t - 2.f) / 0.8f, 0.f, 1.f) * std::clamp((11.f - t) / 1.f, 0.f, 1.f);
     if (a > 0)
-      lsview::DrawShowNote(ren, "STICKS AND TRIGGERS PLAY WITH IT   A HOLD   X FREEZE   B END THE SHOW", a);
+      lsview::DrawShowNote(ren, "STICKS AND TRIGGERS PLAY WITH IT   A HOLD   X FREEZE   Y MUSIC   B END", a);
   }
 }
 

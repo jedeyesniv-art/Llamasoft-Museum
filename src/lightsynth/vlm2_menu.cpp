@@ -3,6 +3,7 @@
 
 #include "controls.h"
 #include "settings.h"
+#include "../musicbox/player_menu.h"
 
 namespace vlm2_menu {
 namespace {
@@ -51,6 +52,7 @@ void Install(bool from_launcher, bool on_gpu) {
   p.Choice("The timer picks", "auto_order", {"random", "next"}, {"At random", "The next one"})->when = timer;
   p.Choice("Beat detection", "beat_detect", {"0", "1", "2"}, {"Off", "RAQ 1", "RAQ 2"})->def_value = "2";
   p.Choice("Show the effect number", "show_names", {"1", "0"}, {"Yes", "No"});
+  musicplayer::Add(p);
   p.Header("PICTURE");
   p.Button("Fullscreen", menu::kToggleFullscreen);
   p.Choice("Remaster", "remaster", {"1", "0"},

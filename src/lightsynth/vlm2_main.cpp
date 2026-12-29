@@ -45,6 +45,7 @@
 #include "runlog.h"
 #include "settings.h"
 #include "show_pad.h"
+#include "ls_player.h"
 #include "vlm2_engine.h"
 #include "vlm2_firmware.h"
 #include "vlm2_hd.h"
@@ -248,9 +249,12 @@ int main(int argc, char** argv) {
   std::vector<int16_t> buf;
   int made = 0;
   bool silent = true;
+  double silent_for = 0;
   // one 60 Hz field: the music's share, the engine's field
   auto field = [&]() -> bool {
-    silent = music::Analyse(1.0 / 60).silent;
+    const music::Frame heard = music::Analyse(1.0 / 60);
+    silent = heard.silent;
+    silent_for = heard.silent_for;
     buf.resize(800 * 2);
     music::PullStereo(buf.data(), 800, 48000);
     eng.Push(buf.data(), 800);
@@ -366,6 +370,7 @@ int main(int argc, char** argv) {
   if (SDL_GPUDevice* dev = hd_cpu ? nullptr : SDL_GetGPURendererDevice(ren)) hd.UseGpu(dev);
   fprintf(stderr, "vlm2: renderer %s, HD picture on the %s\n", SDL_GetRendererName(ren), hd.OnGpu() ? "GPU" : "CPU");
   const int row_cap = hd.OnGpu() ? 2160 : 1080;
+  if (!showcase && !museum.on && music_file.empty()) ls_player::Start(udir);
   vlm2_menu::Install(from_launcher, hd.OnGpu());
   museum.Ready();
   if (!test_window && !showcase && !museum.on && settings::Num("fullscreen", 1) != 0) SDL_SetWindowFullscreen(win, true);
@@ -508,6 +513,7 @@ int main(int argc, char** argv) {
       }
     }
     const uint64_t now = SDL_GetTicksNS();
+    ls_player::Frame(silent_for, [&] { vlm2_menu::Install(from_launcher, hd.OnGpu()); });
     {  // the menu: Back opens it; while open it has the pad and keys
       const bool back = !showcase && pad && SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_BACK);
       const uint32_t held = controls::Held(pad), pressed = held & ~prev_held;
@@ -518,7 +524,9 @@ int main(int argc, char** argv) {
         menu::Nav nav = menu::ReadNav(pad, SDL_GetKeyboardState(nullptr));
         for (int b = 0; b < controls::kButtonCount; ++b)
           if (pressed >> b & 1) { nav.new_button = b; break; }
-        switch (menu::Update(nav, now)) {
+        const int act = menu::Update(nav, now);
+        musicplayer::Do(act);
+        switch (act) {
           case menu::kQuit: run = false; break;
           case menu::kToggleFullscreen: set_fullscreen(!(SDL_GetWindowFlags(win) & SDL_WINDOW_FULLSCREEN)); break;
           default: break;
@@ -658,6 +666,7 @@ int main(int argc, char** argv) {
     }
     SDL_RenderPresent(ren);
   }
+  musicplayer::Shutdown();
   if (hd_tex) SDL_DestroyTexture(hd_tex);
   hd.DropGpu();  // (the renderer's device: still there - after it, ~HdGpu waited on a destroyed device and crashed)
   SDL_DestroyTexture(tex);

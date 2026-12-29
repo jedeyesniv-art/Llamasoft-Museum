@@ -40,6 +40,7 @@
 #include "log.h"
 #include "machine.h"
 #include "music.h"
+#include "../../../musicbox/player.h"
 #include "pad.h"
 #include "savestate.h"
 #include "settings.h"
@@ -847,6 +848,7 @@ void RunTrip(Context& c, const std::string& program_name) {
         auto ms = opt.menushots.find(menu_ticks);
         if (ms != opt.menushots.end()) SaveRenderShot(renderer, ms->second);
       }
+      if (!opt.showcase) menu::MusicFrame(renderer);
       auto rshot = opt.rshots.find(frame);
       if (rshot != opt.rshots.end() && !menu::IsOpen()) SaveRenderShot(renderer, rshot->second);
 #ifndef _WIN32
@@ -890,6 +892,7 @@ void RunTrip(Context& c, const std::string& program_name) {
   menu::SetStatePeek(nullptr);
   if (window) SDL_SetWindowRelativeMouseMode(window, false);
   if (audio) SDL_ClearAudioStream(audio);
+  musicplayer::Shutdown();
   LOG("%s ended after %d frames", program_name.c_str(), frame);
 }
 
@@ -996,6 +999,16 @@ int main(int argc, char** argv) {
   }
   input::Init();
   LogDisplayModes();
+  if (!opt.headless && !opt.showcase && opt.exhibit_port <= 0 && opt.music.empty()) {   // the music player (src/musicbox)
+    musicplayer::Start(c.userdata, {music::FromPlayer, music::PlayerOn});
+#ifdef __ANDROID__
+    SDL_AddEventWatch([](void*, SDL_Event* e) {
+      if (e->type == SDL_EVENT_WILL_ENTER_BACKGROUND) musicplayer::Hold(true);
+      if (e->type == SDL_EVENT_DID_ENTER_FOREGROUND) musicplayer::Hold(false);
+      return true;
+    }, nullptr);
+#endif
+  }
 
   // Picture height in a 320-wide space: PAL pixel aspect (14.75 / 8) / 2 = 0.92 -> 200 / 0.92 = 217.
   c.view_h = opt.pal_aspect ? int(std::lround(st::kScreenH * 2.0 * 8.0 / 14.75)) : st::kScreenH;

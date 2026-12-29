@@ -10,8 +10,13 @@ set(LS_MINIZ ${CMAKE_SOURCE_DIR}/third_party/virtualjaguar/deps/libchdr/deps/min
 
 add_library(lscommon STATIC ${LS_DIR}/settings.cpp ${LS_DIR}/volume.cpp ${LS_DIR}/runlog.cpp ${LS_DIR}/menu.cpp
             ${LS_DIR}/pixfont.cpp src/sansfont.cpp src/sansfont_data.cpp src/padnames.cpp ${LS_DIR}/controls.cpp ${LS_DIR}/crt.cpp ${LS_DIR}/crt_menu.cpp ${LS_DIR}/music.cpp
-            ${LS_DIR}/miniaudio_impl.cpp ${LS_DIR}/show_pad.cpp)
+            ${LS_DIR}/miniaudio_impl.cpp ${LS_DIR}/show_pad.cpp
+            # the games' own music, played in the program (src/musicbox/player.h; not in the Lightsynth Collection)
+            src/musicbox/albums.cpp src/musicbox/player.cpp src/musicbox/steam_win.cpp src/tempest/t3k_runtime/stb_vorbis.c
+            third_party/vice-libretro/libretro-common/formats/mod/rmodtracker.c)
 target_include_directories(lscommon PUBLIC ${LS_DIR} ${CMAKE_SOURCE_DIR}/third_party/miniaudio)
+target_include_directories(lscommon PRIVATE ${CMAKE_SOURCE_DIR}/third_party/vice-libretro/libretro-common/include
+                           ${CMAKE_SOURCE_DIR}/src/tempest/t3k_runtime)
 target_link_libraries(lscommon PUBLIC SDL3::SDL3-static)
 target_compile_definitions(lscommon PUBLIC _CRT_SECURE_NO_WARNINGS _USE_MATH_DEFINES)
 
@@ -101,12 +106,15 @@ add_executable(tripatron WIN32 ${CMAKE_BINARY_DIR}/tripatron.rc
   ${TRIP_DIR}/src/show_pad.cpp ${TRIP_DIR}/src/miniaudio_impl.cpp ${TRIP_DIR}/src/games.cpp ${TRIP_DIR}/src/pad.cpp
   ${TRIP_DIR}/src/crt.cpp ${TRIP_DIR}/src/savestate.cpp ${TRIP_DIR}/src/settings.cpp ${TRIP_DIR}/src/settings_menu.cpp
   ${TRIP_DIR}/src/lsmenu.cpp src/sansfont.cpp src/sansfont_data.cpp src/padnames_auto.cpp ${TRIP_DIR}/src/glyphs.cpp ${TRIP_DIR}/src/log.cpp
-  ${TRIP_DIR}/src/crash.cpp)
+  ${TRIP_DIR}/src/crash.cpp
+  src/musicbox/albums.cpp src/musicbox/player.cpp src/musicbox/steam_win.cpp src/tempest/t3k_runtime/stb_vorbis.c
+            third_party/vice-libretro/libretro-common/formats/mod/rmodtracker.c)
 target_link_libraries(tripatron PRIVATE SDL3::SDL3-static trip_musashi)
 if(WIN32)
   target_link_libraries(tripatron PRIVATE ws2_32)   # (src/exhibit.cpp)
 endif()
-target_include_directories(tripatron PRIVATE ${CMAKE_SOURCE_DIR}/third_party/miniaudio)
+target_include_directories(tripatron PRIVATE ${CMAKE_SOURCE_DIR}/third_party/miniaudio
+                           ${CMAKE_SOURCE_DIR}/third_party/vice-libretro/libretro-common/include ${CMAKE_SOURCE_DIR}/src/tempest/t3k_runtime)
 set_source_files_properties(${TRIP_DIR}/src/miniaudio_impl.cpp PROPERTIES COMPILE_OPTIONS "-w")
 target_compile_definitions(tripatron PRIVATE _CRT_SECURE_NO_WARNINGS)
 set_target_properties(tripatron PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${LS_OUT}/Trip-A-Tron)

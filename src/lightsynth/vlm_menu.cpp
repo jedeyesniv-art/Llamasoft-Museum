@@ -4,6 +4,7 @@
 #include "controls.h"
 #include "crt_menu.h"
 #include "settings.h"
+#include "../musicbox/player_menu.h"
 
 namespace vlm_menu {
 namespace {
@@ -51,6 +52,7 @@ void Install(bool from_launcher) {
   // (auto change and random pick from banks 1-8 only - vlm_fx kChanceBanks; this is the d-pad's reach)
   p.Choice("Hidden bank 10 (Jaguar logo)", "hidden_bank", {"1", "0"}, {"On the d-pad", "Left out"});
   p.Choice("Show the effect's name", "show_names", {"1", "0"}, {"Yes", "No"});
+  musicplayer::Add(p);
   p.Header("MUSIC");
   p.Number("Music level into VLM", "music_gain", 0.25, 4.0, 0.25, "%.2f", 1.0);
   p.Button("Restart the light machine", kReset, true);

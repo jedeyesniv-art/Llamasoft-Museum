@@ -63,6 +63,7 @@
 #include "vlm_fx.h"
 #include "vlm_menu.h"
 #include "show_pad.h"
+#include "ls_player.h"
 #include "volume.h"
 
 #ifdef VLM_WITH_EMULATOR
@@ -309,6 +310,7 @@ int main(int argc, char** argv) {
       settings::Set(k, v);
   for (auto& [k, v] : sets) settings::Set(k, v);
   volume::Init(udir, "vlm");
+  if (!headless && !showcase && !museum.on && music_file.empty()) ls_player::Start(udir);
   vlm_menu::Install(from_launcher);
 
   cart_path = FindCart(cart_path);
@@ -478,6 +480,7 @@ int main(int argc, char** argv) {
     else jagMemSpace[0x1AE02A] = 0, jagMemSpace[0x1AE02B] = 1;   // (big-endian word)
 #endif
   };
+  double silent_for = 0;
   auto step = [&](vlm_menu::Commands cmd, int frame, uint64_t now) {
     static const bool force_vlm_mode = std::getenv("VLM_VLMMODE") != nullptr;
     // The player's left stick / A / B / C: VLM mode from the first touch on (as the Jaguar's Option; not from the
@@ -504,6 +507,7 @@ int main(int argc, char** argv) {
     }
     g_gain = float(settings::Num("music_gain", 1.0));
     const music::Frame mf = music::Analyse(1.0 / fps);
+    silent_for = mf.silent_for;
     FeedLine(fps);
     effects(cmd, mf, frame, now);
     if (native) {   // this frame's music, then the frame
@@ -789,7 +793,9 @@ int main(int argc, char** argv) {
         menu::Nav nav = menu::ReadNav(pad, SDL_GetKeyboardState(nullptr));
         for (int b = 0; b < controls::kButtonCount; ++b)
           if (pressed >> b & 1) { nav.new_button = b; break; }
-        switch (menu::Update(nav, now)) {
+        const int act = menu::Update(nav, now);
+        musicplayer::Do(act);
+        switch (act) {
           case menu::kQuit: running = false; break;
           case menu::kToggleFullscreen: set_fullscreen(!(SDL_GetWindowFlags(win) & SDL_WINDOW_FULLSCREEN)); break;
           case vlm_menu::kReset:
@@ -805,6 +811,7 @@ int main(int argc, char** argv) {
         next = now;
       }
     }
+    ls_player::Frame(silent_for, [&] { vlm_menu::Install(from_launcher); });
     // VLM keeps listening while the menu is open (it is a light show, not a game): frames run on.
     int todo = 0;
     while (now >= next && todo < 4) { next += uint64_t(frame_ns); ++todo; }
@@ -891,6 +898,7 @@ int main(int argc, char** argv) {
     vlm_depth::Clear();
     SDL_RenderPresent(ren);
   }
+  musicplayer::Shutdown();
   if (tex) SDL_DestroyTexture(tex);
   if (crt_scene) SDL_DestroyTexture(crt_scene);
 #ifdef VLM_WITH_EMULATOR

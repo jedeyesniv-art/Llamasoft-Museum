@@ -48,6 +48,7 @@
 #include "music.h"
 #include "performer.h"
 #include "show_pad.h"
+#include "ls_player.h"
 #include "synth8_hud.h"
 #include "synth8_play.h"
 #include "runlog.h"
@@ -301,6 +302,7 @@ void InstallMenu(bool from_launcher) {
   menu::SetPausedNote(false);
   menu::Page p;
   p.Button("Resume", menu::kClose, true);
+  musicplayer::Add(p);
   p.Header("MUSIC");
   p.Choice("The music plays along", "music_mode", {"2", "1", "0"},
            {"Full (presets, symmetry too)", "Pulse (cursor and fire)", "Off"});
@@ -437,6 +439,7 @@ int main(int argc, char** argv) {
   }
   for (auto& [k, v] : sets) settings::Set(k, v);
   volume::Init(udir, g_title->id);
+  if (!headless && !showcase && !museum.on && music_file.empty()) ls_player::Start(udir);
   InstallMenu(from_launcher);
 
   content = FindContent(content);
@@ -472,6 +475,7 @@ int main(int argc, char** argv) {
   int frame_no = 0;
   float light = 1.f;   // the safe strobe's brightness for the picture (play::Frame::light)
   // One emulated frame. pad: the player's pad (joystick bits, choices, right stick); keys: the PC keyboard.
+  double silent_for = 0;
   auto step = [&](play::PadIn pad, std::vector<unsigned> keys) {
     // The Lightshow's viewer (--show-pad): the right stick plays the four pushes while this synth is on air (the
     // music's pushes give way, as to the player's; let go and they spring back).
@@ -479,6 +483,7 @@ int main(int argc, char** argv) {
     const bool show_on = show_pad::Read(&sp);
     if (show_on && (sp.rx != 0 || sp.ry != 0)) pad.rx = sp.rx, pad.ry = sp.ry;
     const music::Frame mf = music::Analyse(1.0 / fps);
+    silent_for = mf.silent_for;
     auto mode = performer::Mode(std::clamp(int(settings::Num("music_mode", 2)), 0, 2));
     // held on air by the viewer (A): the music still plays it, but chooses no new preset / look (full -> pulse)
     if (show_on && sp.held && mode == performer::kFull) mode = performer::kPulse;
@@ -668,7 +673,9 @@ int main(int argc, char** argv) {
         menu::Nav nav = menu::ReadNav(pad_dev, SDL_GetKeyboardState(nullptr));
         for (int b = 0; b < controls::kButtonCount; ++b)
           if (pressed >> b & 1) { nav.new_button = b; break; }
-        switch (menu::Update(nav, now)) {
+        const int act = menu::Update(nav, now);
+        musicplayer::Do(act);
+        switch (act) {
           case menu::kQuit: running = false; break;
           case menu::kToggleFullscreen: set_fullscreen(!(SDL_GetWindowFlags(win) & SDL_WINDOW_FULLSCREEN)); break;
           case kReset: lr::Reset(); menu::Toast("Restarting", now); break;
@@ -676,6 +683,7 @@ int main(int argc, char** argv) {
         }
       }
     }
+    ls_player::Frame(silent_for, [&] { InstallMenu(from_launcher); });
     int todo = 0;
     while (now >= next && todo < 4) { next += uint64_t(frame_ns); ++todo; }
     if (now > next + uint64_t(frame_ns * 8)) next = now;
@@ -858,6 +866,7 @@ int main(int argc, char** argv) {
     }
     SDL_RenderPresent(ren);
   }
+  musicplayer::Shutdown();
   if (audio) SDL_DestroyAudioStream(audio);
   if (tex) SDL_DestroyTexture(tex);
   lr::Unload();

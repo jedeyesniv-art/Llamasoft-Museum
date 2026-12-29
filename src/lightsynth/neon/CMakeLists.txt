@@ -109,6 +109,11 @@ if(TARGET neon_recomp AND NOT NEON_LITE_ONLY)
         src/nrender.cpp
         src/neon_cloud.cpp                       # (THE MUSEUM: the Bootleg Llamasoft Collection's addition)
         ${CMAKE_CURRENT_SOURCE_DIR}/../../exhibit.cpp
+        # (the games' own music, played in the program: the Llamasoft Museum's addition; stb_vorbis is miniaudio_impl's)
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../musicbox/albums.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../musicbox/player.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../musicbox/steam_win.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../../third_party/vice-libretro/libretro-common/formats/mod/rmodtracker.c
         src/audio.cpp
         src/miniaudio_impl.cpp
         src/show_pad.cpp
@@ -132,7 +137,8 @@ if(TARGET neon_recomp AND NOT NEON_LITE_ONLY)
         ${CMAKE_CURRENT_SOURCE_DIR}/..
         ${REXGLUE_ENTRYPOINT_INCLUDE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/third_party/miniaudio
-        ${CMAKE_CURRENT_SOURCE_DIR}/third_party/stb)
+        ${CMAKE_CURRENT_SOURCE_DIR}/third_party/stb
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../../third_party/vice-libretro/libretro-common/include)
     # The SDK's runtime without its SDL (built without SDL's 2D renderer, which the picture and the menu use): the
     # collection's own SDL 3.4.16 instead, as built by ..\build.bat (static).
     add_library(neon_rex_runtime INTERFACE)
@@ -187,6 +193,11 @@ if(NEON_TRIMMED AND (TARGET neon_native OR NEON_LITE_ONLY) AND EXISTS "${CMAKE_C
         src/nrender.cpp
         src/neon_cloud.cpp                       # (THE MUSEUM: the Bootleg Llamasoft Collection's addition)
         ${CMAKE_CURRENT_SOURCE_DIR}/../../exhibit.cpp
+        # (the games' own music, played in the program: the Llamasoft Museum's addition; stb_vorbis is miniaudio_impl's)
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../musicbox/albums.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../musicbox/player.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../musicbox/steam_win.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../../third_party/vice-libretro/libretro-common/formats/mod/rmodtracker.c
         src/audio.cpp
         src/miniaudio_impl.cpp
         src/show_pad.cpp
@@ -211,7 +222,8 @@ if(NEON_TRIMMED AND (TARGET neon_native OR NEON_LITE_ONLY) AND EXISTS "${CMAKE_C
         ${CMAKE_CURRENT_SOURCE_DIR}/..
         ${CMAKE_CURRENT_SOURCE_DIR}/generated/lite
         ${CMAKE_CURRENT_SOURCE_DIR}/third_party/miniaudio
-        ${CMAKE_CURRENT_SOURCE_DIR}/third_party/stb)
+        ${CMAKE_CURRENT_SOURCE_DIR}/third_party/stb
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../../third_party/vice-libretro/libretro-common/include)
     if(WIN32)
         target_link_libraries(neon_lite PRIVATE neon_lite_recomp neon_lite_sdk "${NEON_SDL_LIB}" bcrypt ole32 dwmapi ws2_32
                               setupapi winmm imm32 version oleaut32 uuid cfgmgr32 advapi32 shell32 user32 gdi32)

@@ -9,4 +9,5 @@ using Sink = void (*)(const float* interleaved_stereo, uint32_t frames);
 // The sound arrives on the audio thread, at *rate. False: neither can be had. (Before the player has answered Android
 // about the microphone: true, and silence.)
 bool Start(Sink sink, uint32_t* rate);
+void Hold(bool held);   // stopped while the light synths' music player plays (src/musicbox/player.h)
 }  // namespace music_source

@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -28,6 +29,11 @@ bool PlayFiles(const std::vector<std::filesystem::path>& sources);
 // Back to listening to whatever the PC plays (the settings menu), from files or the test signal. False if loopback
 // capture can't start (the test signal then).
 bool ListenToPc();
+
+// The music player inside the program (src/musicbox/player.h; the Llamasoft Museum's addition): while it plays, Neon
+// hears it alone.
+void PlayerOn(bool on);
+void FromPlayer(const float* stereo, uint32_t frames);   // on its audio thread, 48000 Hz
 
 // Band levels 0..1, low to high, for the frame being drawn. seconds = time since the first frame (fake signal).
 void GetBands(float out[BandCount], double seconds);

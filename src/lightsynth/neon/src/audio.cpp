@@ -63,6 +63,7 @@ void PushFrames(const float* frames, uint32_t count, uint32_t channels) {
 
 ma_device g_device;
 bool g_device_started = false;
+std::atomic<bool> g_player{false};   // the music player plays (PlayerOn)
 
 std::mutex g_now_playing_mutex;
 std::string g_now_playing;
@@ -75,7 +76,7 @@ void SetNowPlaying(std::string text) {
 // ---- Loopback capture -------------------------------------------------------------------------------------
 
 void CaptureCallback(ma_device*, void*, const void* input, ma_uint32 frames) {
-  if (input != nullptr)
+  if (input != nullptr && !g_player)
     PushFrames(static_cast<const float*>(input), frames, 2);
 }
 
@@ -108,7 +109,7 @@ bool StartLoopback() {
     REXLOG_ERROR("neon audio: loopback capture unavailable");
     return false;
   }
-  g_sample_rate = g_device.sampleRate;
+  if (!g_player) g_sample_rate = g_device.sampleRate;
   if (ma_device_start(&g_device) != MA_SUCCESS) {
     REXLOG_ERROR("neon audio: loopback capture failed to start");
     ma_device_uninit(&g_device);
@@ -449,10 +450,26 @@ bool ListenToPc() {
 }
 
 void GetBands(float out[BandCount], double seconds) {
-  if (g_mode == Mode::Fake || g_analyser == nullptr)
+  if ((g_mode == Mode::Fake && !g_player) || g_analyser == nullptr)
     FakeBands(out, seconds);
   else
     g_analyser->Run(out, seconds);
+}
+
+void PlayerOn(bool on) {
+  if (on == g_player) return;
+  if (on) {
+    if (g_mode == Mode::Files) ListenToPc();   // (the files stop)
+    g_sample_rate = PlaybackRate;
+    g_player = true;
+    return;
+  }
+  g_player = false;
+  if (g_mode == Mode::Loopback) g_sample_rate = g_device.sampleRate;
+}
+
+void FromPlayer(const float* stereo, uint32_t frames) {
+  if (g_player) PushFrames(stereo, frames, 2);
 }
 
 std::string NowPlaying() {

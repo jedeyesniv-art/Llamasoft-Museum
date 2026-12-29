@@ -59,6 +59,7 @@ bool Selectable(const Item& i) { return Shown(i) && i.kind != Kind::Info; }
 const std::string& DefaultValue(const Item& i) { return i.def_value.empty() ? i.values[0] : i.def_value; }
 
 std::string ValueText(const Item& i) {
+  if (i.text) return i.text();
   if (i.kind == Kind::Choice) {
     std::string cur = settings::Str(i.key, DefaultValue(i));
     for (size_t k = 0; k < i.values.size(); ++k)

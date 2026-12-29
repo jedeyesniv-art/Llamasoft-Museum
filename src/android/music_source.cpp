@@ -24,6 +24,7 @@ ma_decoder g_decoder;
 bool g_open = false;
 ma_device g_device;
 bool g_ready = false;   // the device is there
+bool g_held = false;    // (Hold)
 
 bool OpenNext() {   // the next file that can be read
   if (g_open) ma_decoder_uninit(&g_decoder), g_open = false;
@@ -76,11 +77,17 @@ void SDLCALL Answered(void*, const char*, bool granted) {
 bool SDLCALL Away(void*, SDL_Event* e) {
   if (!g_ready) return true;
   if (e->type == SDL_EVENT_WILL_ENTER_BACKGROUND) ma_device_stop(&g_device);
-  if (e->type == SDL_EVENT_DID_ENTER_FOREGROUND) ma_device_start(&g_device);
+  if (e->type == SDL_EVENT_DID_ENTER_FOREGROUND && !g_held) ma_device_start(&g_device);
   return true;
 }
 
 }  // namespace
+
+void Hold(bool held) {
+  if (held == g_held) return;
+  g_held = held;
+  if (g_ready) held ? ma_device_stop(&g_device) : ma_device_start(&g_device);
+}
 
 bool Start(Sink sink, uint32_t* rate) {
   g_sink = sink;

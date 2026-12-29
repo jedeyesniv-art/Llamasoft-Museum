@@ -39,6 +39,8 @@ bool g_started = false;
 
 ma_device g_device;
 bool g_device_ok = false;
+std::atomic<bool> g_player{false};   // the music player plays (PlayerOn)
+uint32_t g_own_rate = 48000;         // the rate of what is heard without it
 
 // Tests: a whole decoded file, fed in at the game's pace.
 std::vector<float> g_test;
@@ -59,7 +61,7 @@ void Push(const float* frames, uint32_t count, uint32_t channels) {
 }
 
 void CaptureCallback(ma_device*, void*, const void* input, ma_uint32 frames) {
-  if (input) Push(static_cast<const float*>(input), frames, 2);
+  if (input && !g_player) Push(static_cast<const float*>(input), frames, 2);
 }
 
 void Fft(std::vector<std::complex<float>>& a) {
@@ -226,6 +228,9 @@ bool StartInputDevice(const char* want) {
 }  // namespace
 
 bool StartLoopback() {
+#ifdef __ANDROID__
+  if (g_player) return true;   // (it would play the Music folder too: when the player stops, PlayerOn)
+#endif
   if (g_started) return g_device_ok;
   g_started = true;
 #ifdef __APPLE__
@@ -248,8 +253,9 @@ bool StartLoopback() {
   return false;
 #elif defined(__ANDROID__)   // (the player's own music, or the microphone)
   uint32_t rate = 0;
-  g_device_ok = music_source::Start([](const float* frames, uint32_t count) { Push(frames, count, 2); }, &rate);
-  if (g_device_ok) g_rate = rate;
+  g_device_ok = music_source::Start([](const float* frames, uint32_t count) { if (!g_player) Push(frames, count, 2); }, &rate);
+  if (g_device_ok) g_own_rate = rate;
+  if (g_device_ok && !g_player) g_rate = rate;
   return g_device_ok;
 #else
   ma_device_config config = ma_device_config_init(ma_device_type_loopback);
@@ -262,7 +268,8 @@ bool StartLoopback() {
     LOG("music: loopback capture unavailable");
     return false;
   }
-  g_rate = g_device.sampleRate;
+  g_own_rate = g_device.sampleRate;
+  if (!g_player) g_rate = g_own_rate;
   if (ma_device_start(&g_device) != MA_SUCCESS) {
     LOG("music: loopback capture failed to start");
     ma_device_uninit(&g_device);
@@ -294,7 +301,21 @@ bool StartTestFile(const std::string& path) {
   return true;
 }
 
-bool Active() { return g_device_ok; }
+void PlayerOn(bool on) {
+  if (on == g_player) return;
+  if (on) g_rate = 48000;
+  g_player = on;
+  if (!on) g_rate = g_own_rate;
+#ifdef __ANDROID__
+  if (g_device_ok) music_source::Hold(on);
+  else if (!on) StartLoopback();
+#endif
+}
+void FromPlayer(const float* stereo, uint32_t frames) {
+  if (g_player) Push(stereo, frames, 2);
+}
+
+bool Active() { return g_device_ok || g_player; }
 
 Frame Analyse(double dt) {
   if (g_testing) {  // feed the next dt seconds of the file

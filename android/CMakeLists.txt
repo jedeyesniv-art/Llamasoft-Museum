@@ -163,6 +163,7 @@ target_link_libraries(sgr PRIVATE common musashi zlib_inflate)
 desktop_sources(lscommon SRC)
 add_library(lscommon STATIC ${SRC} "${REPO}/src/android/lightsynth_stubs.cpp" "${REPO}/src/android/music_source.cpp")
 target_include_directories(lscommon BEFORE PUBLIC "${REPO}/src/lightsynth" "${REPO}/third_party/miniaudio")
+target_include_directories(lscommon PRIVATE "${REPO}/third_party/vice-libretro/libretro-common/include" "${REPO}/src/tempest/t3k_runtime")
 target_link_libraries(lscommon PUBLIC lm)
 desktop_sources(vlmnative SRC)
 add_library(vlmnative STATIC ${SRC})
@@ -187,7 +188,8 @@ lm_program(vlm2 ${SRC})
 target_link_libraries(vlm2 PRIVATE vlm2core lscommon)
 desktop_sources(tripatron SRC)
 lm_program(tripatron ${SRC} "${REPO}/src/android/music_source.cpp")
-target_include_directories(tripatron PRIVATE "${REPO}/third_party/miniaudio")
+target_include_directories(tripatron PRIVATE "${REPO}/third_party/miniaudio" "${REPO}/third_party/vice-libretro/libretro-common/include"
+  "${REPO}/src/tempest/t3k_runtime")
 target_link_libraries(tripatron PRIVATE trip_musashi)
 
 # Tempest 2000 on its Jaguar, and Tempest 3000

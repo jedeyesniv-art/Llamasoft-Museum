@@ -37,5 +37,7 @@ bool TakeStateRequest(StateRequest* r);
 void SetStatePeek(std::function<bool(int, savestate::Info*)> peek);
 // Over whatever is drawn, at the output's resolution (the logical presentation is set aside meanwhile).
 void Render(SDL_Renderer* r);
+// The music player (src/musicbox/player.h; this repo's addition): once a frame, after Render - its volume, its messages.
+void MusicFrame(SDL_Renderer* r);
 
 }  // namespace menu

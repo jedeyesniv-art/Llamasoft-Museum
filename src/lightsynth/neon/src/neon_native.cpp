@@ -41,6 +41,7 @@ REX_EXTERN(sub_920A5210);   // the dashboard's main(): our hook (native_driver.c
 #include "../../show_frames.h"   // (the collection's: the macOS Lightshow's frames)
 #endif
 
+#include "../../../musicbox/player.h"
 #include "../../../exhibit_link.h"   // (THE MUSEUM: the Bootleg Llamasoft Collection's addition)
 #include "audio.h"
 #include "native.h"
@@ -51,6 +52,7 @@ REX_EXTERN(sub_920A5210);   // the dashboard's main(): our hook (native_driver.c
 
 extern const rex::PPCImageInfo PPCImageConfig;
 
+REXCVAR_DECLARE(std::string, neon_audio);
 REXCVAR_DECLARE(int32_t, neon_exit_after);
 REXCVAR_DEFINE_INT32(window_width, 1280, "Neon", "Window width (windowed)");
 REXCVAR_DEFINE_INT32(window_height, 720, "Neon", "Window height (windowed)");
@@ -347,6 +349,8 @@ int main(int argc, char** argv) {
   REXLOG_INFO("neon: renderer {}, render resolution {}x ({}x{})", SDL_GetRendererName(ren), neon.Scale(),
               neon.BackbufferWidth(), neon.BackbufferHeight());
   if (!placed && fullscreen && !museum.on) SDL_SetWindowFullscreen(win, true);
+  if (!museum.on && !placed && REXCVAR_GET(neon_audio).empty())   // the music player (src/musicbox; the Llamasoft Museum's addition)
+    musicplayer::Start(ExeDir() / "userdata", {neon_audio::FromPlayer, neon_audio::PlayerOn});
   native_ui::Start({win, ren, REXCVAR_GET(neon_from_launcher)});
 
 #ifdef NEON_LITE
@@ -539,6 +543,7 @@ int main(int argc, char** argv) {
 
   // Neon's thread is left where it waits (the runtime's shutdown has crashed at exit in the SDK builds before).
   native::Stop();
+  musicplayer::Shutdown();
   native_ui::Shutdown();
   neon.Destroy();
   if (picture) SDL_DestroyTexture(picture);

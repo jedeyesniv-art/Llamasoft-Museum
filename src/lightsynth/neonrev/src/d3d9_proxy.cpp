@@ -62,6 +62,7 @@
 #include <complex>
 
 #include "lsmenu.h"
+#include "../../../musicbox/player_menu.h"
 #include "nr_sans.h"
 #include "nr_settings.h"
 #include "../../show_pad.h"   // (the Lightshow's stick block: the collection's show_pad.cpp, built in)
@@ -1148,6 +1149,37 @@ void RingTake(short* out, DWORD frames, int channels) {
   LeaveCriticalSection(&g_ring_lock);
 }
 
+// The music player (src/musicbox/player.h; the Llamasoft Museum's addition): while it plays, the ring hears it alone.
+std::atomic<bool> g_player{false};
+void PlayerOn(bool on) { g_player = on; }
+void FromPlayer(const float* v, uint32_t frames) {   // 48000 Hz, its audio thread
+  static double pos = 0;
+  static float pl = 0, pr = 0;
+  if (!g_player || !g_loop_started) return;
+  const double step = double(musicplayer::kRate) / g_out_rate;
+  auto clip = [](float x) { return short(x > 1.f ? 32767 : x < -1.f ? -32768 : int(x * 32767.f)); };
+  EnterCriticalSection(&g_ring_lock);
+  for (uint32_t f = 0; f < frames; ++f) {
+    const float l = v[f * 2], r = v[f * 2 + 1];
+    for (; pos <= 1.0; pos += step) RingPut(clip(pl + (l - pl) * float(pos)), clip(pr + (r - pr) * float(pos)));
+    pos -= 1.0;
+    pl = l, pr = r;
+  }
+  LeaveCriticalSection(&g_ring_lock);
+}
+// The light synths' settings folder (neonrev_home.txt, written by the launcher): from there it finds the games.
+void StartPlayer() {
+  FILE* f = _wfopen((ExeDir() + L"neonrev_home.txt").c_str(), L"rb");
+  if (!f) return;
+  char line[1024] = "";
+  if (!std::fgets(line, sizeof line, f)) line[0] = 0;
+  std::fclose(f);
+  line[std::strcspn(line, "\r\n")] = 0;
+  if (!line[0]) return;
+  musicplayer::Start(std::filesystem::u8path(line), {FromPlayer, PlayerOn});
+  musicplayer::Sync(nr_settings::Num, nr_settings::Save);
+}
+
 DWORD WINAPI LoopbackThread(LPVOID) {
   CoInitializeEx(nullptr, COINIT_MULTITHREADED);
   for (int attempt = 0;; ++attempt) {   // (again after the output device changes or goes away)
@@ -1193,7 +1225,7 @@ DWORD WINAPI LoopbackThread(LPVOID) {
         hr = cap->GetBuffer(&data, &frames, &flags, nullptr, nullptr);
         if (FAILED(hr)) break;
         EnterCriticalSection(&g_ring_lock);
-        for (UINT32 f = 0; f < frames; ++f) {
+        for (UINT32 f = 0; f < frames && !g_player; ++f) {
           float l = 0, r = 0;
           if (!(flags & AUDCLNT_BUFFERFLAGS_SILENT)) {
             const int ch = mix->nChannels;
@@ -1744,6 +1776,7 @@ void BuildMenu() {
   p.Number("Change every", "auto_seconds", 10, 600, 10, "%.0f s", 60)->when = timer;
   p.Choice("The timer picks", "auto_order", {"random", "next"}, {"At random", "The next one"})->when = timer;
   p.Choice("Show the scene number", "show_scene", {"1", "0"}, {"Yes", "No"});
+  musicplayer::Add(p);
   p.Header("MUSIC");
   p.Number("Follow the music", "neon_music", 0, 200, 10, "%.0f %%", 60);
   p.Header("PICTURE");
@@ -1778,6 +1811,7 @@ DWORD WINAPI QuitThread(void*) {
 }
 void QuitGame() {
   Log("menu: quit\n");
+  musicplayer::Shutdown();
   if (g_window) PostMessageA(g_window, WM_CLOSE, 0, 0);
   CloseHandle(CreateThread(nullptr, 0, &QuitThread, nullptr, 0, nullptr));
 }
@@ -1901,6 +1935,7 @@ void MenuFrame(IDirect3DDevice9* dev) {
     ready = true;
     first_ms = GetTickCount64();
     std::srand(static_cast<unsigned>(first_ms));
+    StartPlayer();
     BuildMenu();
   }
   const uint64_t now = lsmenu::NowNs();
@@ -1922,8 +1957,16 @@ void MenuFrame(IDirect3DDevice9* dev) {
       lsmenu::Open(false);
       Log("menu: open\n");
     }
-  } else if (lsmenu::Update(nav, now) == lsmenu::kQuit) {
-    QuitGame();
+  } else {
+    const int act = lsmenu::Update(nav, now);
+    if (!musicplayer::Do(act) && act == lsmenu::kQuit) QuitGame();
+  }
+  if (musicplayer::Started()) {
+    static std::string say;
+    static uint64_t until = 0;
+    if (const std::string t = musicplayer::Tick(nr_settings::Num); !t.empty()) say = t, until = now + 3000000000ull;
+    if (now < until) lsmenu::Toast(say, now);
+    if (!lsmenu::Shown() && musicplayer::Stale()) BuildMenu();
   }
   opener_was = opener;
   static bool r_was = true;   // R: a random scene (as Y)

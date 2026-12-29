@@ -13,7 +13,12 @@ set "OUT=%~dp0..\..\..\build\lightsynth\Neon Rev"
 if not exist "%OUT%" mkdir "%OUT%"
 rem the icon and version information (res\neonrev.rc)
 rc /nologo /fo "%OUT%\neonrev.res" "%~dp0res\neonrev.rc" || exit /b 1
-cl /nologo /O2 /MT /LD /EHsc /std:c++17 /utf-8 /D_CRT_SECURE_NO_WARNINGS /I "%~dp0..\..\..\third_party\SDL\include" "%SRC%\d3d9_proxy.cpp" "%SRC%\lsmenu.cpp" ^
-   "%SRC%\nr_sans.cpp" "%~dp0..\..\sansfont_data.cpp" "%SRC%\nr_settings.cpp" "%~dp0..\show_pad.cpp" "%OUT%\neonrev.res" ^
+rem the games' own music (src\musicbox: the Llamasoft Museum's addition)
+set "MB=%~dp0..\..\musicbox"
+set "LRC=%~dp0..\..\..\third_party\vice-libretro\libretro-common"
+cl /nologo /c /O2 /MT /w /D_CRT_SECURE_NO_WARNINGS /I "%LRC%\include" "%LRC%\formats\mod\rmodtracker.c" /Fo"%OUT%\rmodtracker.obj" || exit /b 1
+cl /nologo /O2 /MT /LD /EHsc /std:c++17 /utf-8 /D_CRT_SECURE_NO_WARNINGS /I "%~dp0..\..\..\third_party\SDL\include" /I "%LRC%\include" /I "%~dp0..\neon\third_party\miniaudio" "%SRC%\d3d9_proxy.cpp" "%SRC%\lsmenu.cpp" ^
+   "%SRC%\nr_sans.cpp" "%~dp0..\..\sansfont_data.cpp" "%SRC%\nr_settings.cpp" "%~dp0..\show_pad.cpp" "%MB%\albums.cpp" "%MB%\player.cpp" "%MB%\steam_win.cpp" ^
+   "%~dp0src\nr_miniaudio.cpp" "%OUT%\rmodtracker.obj" "%OUT%\neonrev.res" ^
    /Fo"%OUT%\\" /Fe"%OUT%\d3d9.dll" ^
-   /link /DEF:"%SRC%\d3d9_proxy.def" user32.lib winmm.lib ole32.lib || exit /b 1
+   /link /DEF:"%SRC%\d3d9_proxy.def" user32.lib winmm.lib ole32.lib advapi32.lib || exit /b 1

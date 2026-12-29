@@ -27,6 +27,10 @@ bool StartLoopback();
 // Tests: a music file fed in at the game's pace (Analyse's dt), decoded up front, not played - deterministic.
 bool StartTestFile(const std::string& path);
 bool Active();
+// The music player inside the program (src/musicbox/player.h; this repo's addition): while it plays, it is all that is
+// heard - as it is on the track, whatever the volume - and the PC (a phone: the Music folder, the microphone) is not.
+void PlayerOn(bool on);
+void FromPlayer(const float* stereo, uint32_t frames);   // on the audio thread, 48000 Hz
 
 // Once per game frame, dt = seconds since the last call.
 Frame Analyse(double dt);

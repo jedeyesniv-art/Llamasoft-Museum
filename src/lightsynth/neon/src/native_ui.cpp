@@ -7,6 +7,7 @@
 #include "native.h"
 #include "pixfont.h"
 #include "../../../sansfont.h"
+#include "../../../musicbox/player_menu.h"
 #include "settings.h"
 
 #include <rex/logging.h>
@@ -57,6 +58,7 @@ std::vector<std::string> g_messages;
 std::vector<std::filesystem::path> g_dropped;
 std::atomic<bool> g_picker_open{false};
 std::atomic<bool> g_quitting{false};
+std::atomic<bool> g_files_play{false};   // music files began: the music player gives way
 
 // The readout's frames a second: Neon's frames counted over the last second.
 uint32_t g_fps_frame = 0;
@@ -115,6 +117,7 @@ void ApplyChanges(uint64_t now) {
 void PlayMusic(std::vector<std::filesystem::path> sources) {
   std::thread([sources = std::move(sources)] {
     const bool playing = neon_audio::PlayFiles(sources);
+    if (playing) g_files_play = true;
     Message(playing ? "Playing: " + neon_audio::NowPlaying() : "No music that can be played there");
   }).detach();
 }
@@ -135,9 +138,8 @@ int RenderScale() {
 bool Vsync() { return settings::Str("vsync", "1") != "0"; }
 bool Fullscreen() { return settings::Str("fullscreen", "1") != "0"; }
 
-void Start(const Host& host) {
-  g_host = host;
-  g_started_scale = settings::Str("render_scale", "auto");
+static void InstallPage() {
+  const Host& host = g_host;
   menu::SetAccent(80 / 255.f, 200 / 255.f, 1.f);   // the dashboard's blue (the launcher's Neon colour)
   menu::SetPausedNote(false);                     // the light show goes on behind the menu
   menu::Page p;
@@ -147,6 +149,7 @@ void Start(const Host& host) {
   p.Button("Listen to the PC", kListen, true);
   p.Button("Play music files...  (O)", kFiles, true);
   p.Button("Play a music folder...  (Shift+O)", kFolder, true);
+  musicplayer::Add(p);
   p.Header("CONTROLS");
   p.Info("D-pad left / right", "Preset");
   p.Info("D-pad up / down", "Bank");
@@ -170,6 +173,13 @@ void Start(const Host& host) {
   menu::SetPage("NEON - SETTINGS", std::move(p));
 }
 
+void Start(const Host& host) {
+  g_host = host;
+  g_started_scale = settings::Str("render_scale", "auto");
+  musicplayer::Sync(settings::Num, settings::Save);
+  InstallPage();
+}
+
 void OpenMenu() {
   if (menu::IsOpen()) return;
   menu::Open(std::getenv("NEON_MENU_ALL") != nullptr);   // (tests: every section open)
@@ -184,10 +194,12 @@ bool Update(SDL_Gamepad* pad, const bool* keys) {
   const uint64_t now = Now();
   bool quit = false;
   if (menu::IsOpen()) {
-    switch (const int act = menu::Update(menu::ReadNav(pad, keys), now)) {
+    const int act = menu::Update(menu::ReadNav(pad, keys), now);
+    if (musicplayer::Do(act) && act == musicplayer::kActPc) ListenToPc();
+    switch (act) {
       case menu::kQuit: quit = true; break;
       case menu::kToggleFullscreen: ToggleFullscreen(); break;
-      case kListen: ListenToPc(); break;
+      case kListen: musicplayer::Stop(); ListenToPc(); break;
       case kFiles: case kFolder: PickMusic(act == kFolder); break;
       default: break;
     }
@@ -197,6 +209,14 @@ bool Update(SDL_Gamepad* pad, const bool* keys) {
   if (g_restart_at && now >= g_restart_at) {
     g_restart_at = 0;
     Restart();
+  }
+  if (musicplayer::Started()) {
+    if (g_files_play.exchange(false)) musicplayer::Stop();
+    static std::string say;
+    static uint64_t until = 0;
+    if (const std::string t = musicplayer::Tick(settings::Num); !t.empty()) say = t, until = now + 3000000000ull;
+    if (now < until) menu::Toast(say, now);
+    if (!menu::Shown() && musicplayer::Stale()) InstallPage();
   }
   {
     std::lock_guard lock(g_mutex);
@@ -226,7 +246,7 @@ void Draw(int out_w, int out_h) {
     std::snprintf(text, sizeof text, "PRESET %d OF %d   BANK %d  SLOT %d", info.preset + 1, info.preset_count,
                   info.bank + 1, info.slot + 1);
     line(text);
-    line("MUSIC: " + neon_audio::NowPlaying());
+    line("MUSIC: " + (musicplayer::On() ? musicplayer::NowText() : neon_audio::NowPlaying()));
     std::snprintf(text, sizeof text, "%d FPS", g_fps);
     line(text);
     line("D-PAD PRESET / BANK   BACK OR ESC: MENU");

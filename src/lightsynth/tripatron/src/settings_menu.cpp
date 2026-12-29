@@ -12,6 +12,7 @@
 #include "log.h"
 #include "savestate.h"
 #include "settings.h"
+#include "../../../musicbox/player_menu.h"
 
 namespace menu {
 namespace {
@@ -150,6 +151,7 @@ const std::vector<Item>& Items() {
 std::function<void()> g_apply;
 SDL_Window* g_window = nullptr;
 Result g_ls_result = Result::kNone;
+std::string g_title;
 
 // "REACT TO MUSIC" -> "React to music"; button names in braces stay as they are ("{LB} TAP" -> "LB tap").
 std::string Sentence(const std::string& s) {
@@ -168,6 +170,7 @@ std::string Sentence(const std::string& s) {
 }
 
 void BuildLightsynthPage(const std::string& title) {
+  g_title = title;
   const bool csp = title == "Colourspace ST";
   if (csp) lsmenu::SetAccent(1.f, 85 / 255.f, 95 / 255.f);   // Colourspace ST's coral red (the launcher's too)
   else lsmenu::SetAccent(1.f, 210 / 255.f, 60 / 255.f);   // Trip-A-Tron's gold (the launcher's too)
@@ -196,6 +199,8 @@ void BuildLightsynthPage(const std::string& title) {
       }
     }
   };
+  musicplayer::Sync(settings::Get, [](const std::string& k, const std::string& v) { settings::Set(k, std::atof(v.c_str())); });
+  musicplayer::Add(p);
   if (csp) {
     p.Header("COLOURSPACE ST");
     add_rows("csp");
@@ -232,6 +237,11 @@ void BuildLightsynthPage(const std::string& title) {
 void LightsynthUpdate(SDL_Gamepad* pad) {
   const lsmenu::Nav nav = lsmenu::ReadNav(pad, SDL_GetKeyboardState(nullptr));
   const int act = lsmenu::Update(nav, SDL_GetTicksNS());
+  const bool played = musicplayer::On();
+  if (musicplayer::Do(act) && !played && musicplayer::On() && g_title != "Colourspace ST" && settings::Get("trip_music", 0) == 0) {
+    settings::Set("trip_music", 1);   // (music chosen for it: it follows - Pulse, the player still plays)
+    if (g_apply) g_apply();
+  }
   switch (act) {
     case lsmenu::kClose: g_ls_result = Result::kClose; break;
     case lsmenu::kQuit: g_ls_result = Result::kQuit; break;
@@ -289,6 +299,23 @@ void Render(SDL_Renderer* r) {
     SDL_SetRenderLogicalPresentation(r, lw, lh, mode);
     return;
   }
+}
+
+void MusicFrame(SDL_Renderer* r) {
+  if (!musicplayer::Started()) return;
+  static std::string say;
+  static uint64_t until = 0;
+  const uint64_t now = SDL_GetTicksNS();
+  if (const std::string t = musicplayer::Tick(settings::Get); !t.empty()) say = t, until = now + 3000000000ull;
+  if (now < until) lsmenu::Toast(say, now);
+  if (!r || lsmenu::Shown() || now >= until) return;   // (the menu draws the message itself)
+  int lw = 0, lh = 0, w = 0, h = 0;
+  SDL_RendererLogicalPresentation mode = SDL_LOGICAL_PRESENTATION_DISABLED;
+  SDL_GetRenderLogicalPresentation(r, &lw, &lh, &mode);
+  SDL_SetRenderLogicalPresentation(r, 0, 0, SDL_LOGICAL_PRESENTATION_DISABLED);
+  SDL_GetRenderOutputSize(r, &w, &h);
+  lsmenu::DrawToast(r, w, h, now);
+  SDL_SetRenderLogicalPresentation(r, lw, lh, mode);
 }
 
 bool TakeStateRequest(StateRequest* r) {
