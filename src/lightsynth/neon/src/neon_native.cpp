@@ -163,21 +163,22 @@ void Fail(const std::string& text) {
 
 // Pad 1 = the first SDL gamepad merged with the keyboard, laid out like the pad: arrows = d-pad, WASD / IJKL =
 // sticks, Space B X Y = A B X Y, Q E = LB RB, Enter = Start, Tab = Back.
+constexpr struct { SDL_GamepadButton b; uint16_t bit; } kPadButtons[] = {
+    {SDL_GAMEPAD_BUTTON_DPAD_UP, 0x1},       {SDL_GAMEPAD_BUTTON_DPAD_DOWN, 0x2},
+    {SDL_GAMEPAD_BUTTON_DPAD_LEFT, 0x4},     {SDL_GAMEPAD_BUTTON_DPAD_RIGHT, 0x8},
+    {SDL_GAMEPAD_BUTTON_START, 0x10},        {SDL_GAMEPAD_BUTTON_BACK, 0x20},
+    {SDL_GAMEPAD_BUTTON_LEFT_STICK, 0x40},   {SDL_GAMEPAD_BUTTON_RIGHT_STICK, 0x80},
+    {SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, 0x100}, {SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, 0x200},
+    {SDL_GAMEPAD_BUTTON_SOUTH, 0x1000},      {SDL_GAMEPAD_BUTTON_EAST, 0x2000},
+    {SDL_GAMEPAD_BUTTON_WEST, 0x4000},       {SDL_GAMEPAD_BUTTON_NORTH, 0x8000},
+};
+
 native::Pad ReadPad(SDL_Gamepad* pad, const bool* keys, bool keyboard) {
   native::Pad p;
   auto stick = [](Sint16 v) { return int16_t(v == -32768 ? -32767 : v); };
   if (pad) {
     p.connected = true;
-    struct { SDL_GamepadButton b; uint16_t bit; } map[] = {
-        {SDL_GAMEPAD_BUTTON_DPAD_UP, 0x1},       {SDL_GAMEPAD_BUTTON_DPAD_DOWN, 0x2},
-        {SDL_GAMEPAD_BUTTON_DPAD_LEFT, 0x4},     {SDL_GAMEPAD_BUTTON_DPAD_RIGHT, 0x8},
-        {SDL_GAMEPAD_BUTTON_START, 0x10},        {SDL_GAMEPAD_BUTTON_BACK, 0x20},
-        {SDL_GAMEPAD_BUTTON_LEFT_STICK, 0x40},   {SDL_GAMEPAD_BUTTON_RIGHT_STICK, 0x80},
-        {SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, 0x100}, {SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, 0x200},
-        {SDL_GAMEPAD_BUTTON_SOUTH, 0x1000},      {SDL_GAMEPAD_BUTTON_EAST, 0x2000},
-        {SDL_GAMEPAD_BUTTON_WEST, 0x4000},       {SDL_GAMEPAD_BUTTON_NORTH, 0x8000},
-    };
-    for (auto& m : map)
+    for (auto& m : kPadButtons)
       if (SDL_GetGamepadButton(pad, m.b)) p.buttons |= m.bit;
     p.lt = uint8_t(std::clamp(SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) / 128, 0, 255));
     p.rt = uint8_t(std::clamp(SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) / 128, 0, 255));
@@ -205,6 +206,33 @@ native::Pad ReadPad(SDL_Gamepad* pad, const bool* keys, bool keyboard) {
     p.ry = axis(SDL_SCANCODE_K, SDL_SCANCODE_I, p.ry);
   }
   return p;
+}
+
+// Controllers 2 - 4 from the museum (src/exhibit.h Other): SDL's numbers for the buttons, the triggers 0 .. 32767.
+native::Pad FromLink(const exhibit::Pad2& q) {
+  native::Pad p;
+  p.connected = q.here;
+  if (!q.here) return p;
+  for (auto& m : kPadButtons)
+    if (q.buttons >> m.b & 1) p.buttons |= m.bit;
+  auto up = [](int v) { return int16_t(-std::max(v, -32767)); };   // (XInput: up is +)
+  p.lx = q.axes[0], p.ly = up(q.axes[1]), p.rx = q.axes[2], p.ry = up(q.axes[3]);
+  p.lt = uint8_t(std::clamp(q.axes[4] / 128, 0, 255)), p.rt = uint8_t(std::clamp(q.axes[5] / 128, 0, 255));
+  return p;
+}
+
+// Is controller i somebody's? From when it is used, 3 frames running, while no controller before it does the same:
+// Steam can show one controller twice, and its double would play controller 2's part along with 1's.
+bool JoinedAlone(const native::Pad pads[4], int i, int& frames) {
+  if (frames >= 3) return true;
+  uint16_t others = 0;
+  bool still = true;
+  auto over = [](const native::Pad& p, int by) {
+    return std::abs(p.lx) > by || std::abs(p.ly) > by || std::abs(p.rx) > by || std::abs(p.ry) > by;
+  };
+  for (int k = 0; k < i; ++k) others |= pads[k].buttons, still = still && !over(pads[k], 9000);
+  frames = (pads[i].buttons & ~others) || (still && over(pads[i], 20000)) ? frames + 1 : 0;
+  return frames >= 3;
 }
 
 }  // namespace
@@ -365,7 +393,8 @@ int main(int argc, char** argv) {
     }
   }
 
-  SDL_Gamepad* pad = nullptr;
+  SDL_Gamepad* held[4] = {};   // the controllers, in the order they came (one unplugged leaves its place free)
+  int alone[4] = {};           // 2 - 4: frames used by themselves (JoinedAlone)
   SDL_Texture* picture = nullptr;
   SDL_GPUTexture* picture_gpu = nullptr;
   nd3d::Frame frame;
@@ -386,9 +415,14 @@ int main(int argc, char** argv) {
     while (SDL_PollEvent(&e)) {
       switch (e.type) {
         case SDL_EVENT_QUIT: run = false; break;
-        case SDL_EVENT_GAMEPAD_ADDED: if (!pad) pad = SDL_OpenGamepad(e.gdevice.which); break;
+        case SDL_EVENT_GAMEPAD_ADDED:
+          if (museum.on && held[0]) break;   // (the museum's others come through the link: FromLink)
+          for (int i = 0; i < 4; ++i)
+            if (!held[i]) { held[i] = SDL_OpenGamepad(e.gdevice.which), alone[i] = 0; break; }
+          break;
         case SDL_EVENT_GAMEPAD_REMOVED:
-          if (pad && SDL_GetGamepadID(pad) == e.gdevice.which) SDL_CloseGamepad(pad), pad = nullptr;
+          for (SDL_Gamepad*& p : held)
+            if (p && SDL_GetGamepadID(p) == e.gdevice.which) SDL_CloseGamepad(p), p = nullptr;
           break;
         case SDL_EVENT_WINDOW_FOCUS_GAINED: SDL_HideCursor(); break;
         case SDL_EVENT_WINDOW_FOCUS_LOST: SDL_ShowCursor(); break;
@@ -419,10 +453,18 @@ int main(int argc, char** argv) {
     const bool focused = (SDL_GetWindowFlags(win) & SDL_WINDOW_INPUT_FOCUS) != 0;
     const bool* keys = focused && !placed ? SDL_GetKeyboardState(nullptr) : nullptr;
     if (int32_t(played) == REXCVAR_GET(neon_menu_frame)) native_ui::OpenMenu();
-    if (!placed && native_ui::Update(pad, keys)) run = false;
+    if (!placed && native_ui::Update(held[0], keys)) run = false;
     native::BlockPads(native_ui::PadsBlocked());
     native::Pad pads[4];
-    pads[0] = ReadPad(placed ? nullptr : pad, keys, !placed);
+    pads[0] = ReadPad(placed ? nullptr : held[0], keys, !placed);
+    for (int i = 1; i < 4; ++i) {
+      if (museum.on) pads[i] = FromLink(exhibit::Other(i - 1));
+      else if (held[i] && !placed) {
+        pads[i] = ReadPad(held[i], nullptr, false);
+        if (!JoinedAlone(pads, i, alone[i])) pads[i] = {};
+      }
+    }
+    if (museum.on && (pads[0].buttons & 0x30) == 0x30) pads[0].buttons &= ~0x20;   // (Start + Back quits: not there)
     native::SetPads(pads);
 
     // Neon's frames at 60 a second (each new one played when due; a long stall skips ahead)

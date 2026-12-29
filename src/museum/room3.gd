@@ -141,7 +141,7 @@ func setup(main_: Node, room2: Node, ud: String, port: int) -> void:
 	seat = Vector3(desk.x, 0, z1 - 1.32)
 	st = Exhibit.new("atari_st", port, ud.path_join("room3_st"), "")
 	st.program = LLAMATRON
-	st.two_pads = true   # (Llamatron's team, Revenge's goat; the others' players take turns)
+	st.more_pads = 1   # (Llamatron's team, Revenge's goat; the others' players take turns)
 	st.asleep = true
 	# (exhibit.gd THE READER - owner 2026-12-26, Llamatron: the frame counter "read strangely" - its 1280 x 868 pictures,
 	# 100 a second, read in the museum's own frame: scripts 8 ms, the museum down from 120 to 100 - 110, frames of 30 - 47 ms)
@@ -1598,7 +1598,7 @@ func update(delta: float, p: Vector3, yaw: float, pitch: float, pad: Array, hz: 
 			prompt = DISKS[hand][0] + " is loading..."
 			if t > 1.3 and st.asleep:   # (the disk is in: the machine starts)
 				st.program = DISKS[hand][2]
-				st.two_pads = st.program == LLAMATRON
+				st.more_pads = int(st.program == LLAMATRON)
 				st.program_args = PackedStringArray(DISKS[hand][3])
 				# (tests: any program on the monitor - MUSEUM_TEST_PROGRAM=tempest/t2k.exe|its argument|... - a new
 				# exhibit link tried in the museum before it has a room)
@@ -1606,7 +1606,7 @@ func update(delta: float, p: Vector3, yaw: float, pitch: float, pad: Array, hz: 
 				if other != "":
 					var parts := other.split("|")
 					st.program = parts[0]
-					st.two_pads = st.program == LLAMATRON
+					st.more_pads = int(st.program == LLAMATRON)
 					st.program_args = parts.slice(1)
 				st_mat.set_shader_parameter("gain", 1.3)
 				st.wake()

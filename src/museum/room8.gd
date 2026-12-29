@@ -141,6 +141,7 @@ var focus_side := 1.0                 # ... from this side of it (+1: the door's
 var at_panel := 0.0                   # the visitor before the panel (its side; 0: not)
 var walk := false                     # a program running, the visitor walking (Rescue, a lightsynth: no pause of their own)
 var l3_at := -9.0
+var told := [0, [0, 0, 0, 0, 0, 0]]   # (the lightsynth's pad as sent: neon_pad_check.gd)
 # THE LIGHTSYNTHS' THEATRE (2026-12-29; theatre.gd the room, theatre_strip.gd the controls): X, from anywhere in the
 # holodeck while a lightsynth runs, brings up a strip of cells along the foot of the view - the synth, its effect, what
 # changes it, the music, the room; A on some opens the other rooms' panel (synth_desk.gd), every effect in its grid (the
@@ -667,6 +668,7 @@ func _synth(id: String) -> Exhibit:
 		"neon":
 			e = Exhibit.new("holo_neon", _port + n, ud)
 			e.program = "lightsynth/neon/neon.exe"
+			e.more_pads = 3
 			e.program_args = PackedStringArray(["--fullscreen=false", "--window_width=1280", "--window_height=720", "--resolution_scale=1"])
 	if e != null: e.asleep = true
 	synths[id] = e
@@ -772,6 +774,11 @@ func haze(p: Vector3) -> float:
 # The pad is taken: the panel focused, a cabinet played, or a program in play (not while the visitor walks round it).
 func busy() -> bool:
 	return focus or arcade.busy() or (running() and not walking())
+
+
+# Neon in play: every button and both sticks are its own (main.gd _neon_all); the strip is up from L3's walk.
+func neon_all() -> bool:
+	return synth >= 0 and SYNTHS[synth][2] == "neon" and inside and not walk and not focus and not desk.synth and not arcade.busy()
 
 
 func running() -> bool:
@@ -1479,6 +1486,7 @@ func _prompt() -> void:
 		if synth >= 0 and not starting: th_quiet += _dt
 		if synth >= 0 and th_quiet > 7.0: return
 		prompt = main._nice_title(name) + (": starting..." if starting else "") + ("\n{X} Controls and music" if synth >= 0 else "") + "\n{L3} %s\n" % ("Pause" if _vr() != null else "Walk about") + _close_row()
+		if neon_all(): prompt = "Neon" + (": starting..." if starting else "") + "\n{L3} Walk about, controls and music"
 
 
 # ------------------------------------------------------------------------------------------------- the theatre
@@ -1821,7 +1829,7 @@ func _synth_step(delta: float, pad: Array) -> void:
 		if not mine and (id == "psy" or id == "cspace") and music.level() < 0.01 and not desk.pc():   # (no music to lead it)
 			buttons = 0
 			axes = [int(26000.0 * sin(_synth_t * 0.83)), int(26000.0 * sin(_synth_t * 1.31 + 0.7)), 0, 0, 0, 32767]
-		buttons &= ~(1 << JOY_BUTTON_X)   # (X: the strip, never the lightsynth's)
+		if not neon_all(): buttons &= ~(1 << JOY_BUTTON_X)   # (X: the strip, never the lightsynth's - but Neon's)
 		if desk.synth:
 			buttons = int(desk.synth_pad[0])
 			axes = desk.synth_pad[1]
@@ -1831,6 +1839,7 @@ func _synth_step(delta: float, pad: Array) -> void:
 		if int(th_press[1]) > 0:   # (one of its own buttons, pressed from the strip)
 			th_press[1] -= 1
 			if int(th_press[1]) >= 4: buttons |= int(th_press[0])
+		told = [buttons, axes]
 		cur.send_tick(buttons, axes, true, main.museum_hz)
 		cur.take(mine)
 		if cur.taken <= 0 and desk_hold > 0.0 and screen_lit > 0.0: have = true

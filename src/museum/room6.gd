@@ -281,6 +281,7 @@ func setup(main_: Node, room5_: Node, ud: String, port: int) -> void:
 	tv_at = Vector3(cx, TV_Y, s1 - 0.36)
 	neon = Exhibit.new("neon", port, ud.path_join("room6_neon"))
 	neon.program = "lightsynth/neon/neon.exe"
+	neon.more_pads = 3
 	neon.absent = not main.have.ready("neon")   # (not brought: the void without its cloud - have.gd)
 	neon.program_args = PackedStringArray(["--neon_cloud=true", "--fullscreen=false", "--window_width=640",
 			"--window_height=360", "--resolution_scale=1"])

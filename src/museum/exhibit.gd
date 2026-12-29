@@ -154,14 +154,16 @@ var slot := 0                       # which state a load / save means: 0 the sta
 const CMD_TICKS := 6
 var commands: Array = []
 var _cmd: Array = []
-# THE SECOND PLAYER (2026-12-23): a second controller, for the games that take two (two_pads: their programs know the
-# message - exhibit.h Pad2; never set for another, whose link would close on it). main.gd _second_pad says whose it is.
-var two_pads := false
-var _pad2_sent := false
-static var pad2_here := false       # somebody holds it
-static var pad2_buttons := 0
-static var pad2_axes: Array = [0, 0, 0, 0, 0, 0]
-static var two_played := -1000      # when a game of two pads was last played (ms)
+# THE OTHER PLAYERS (2026-12-23; four 2026-12-29): more controllers, for the games that take them (more_pads: how many
+# besides the first, 1 or - Neon - 3; their programs know the messages - exhibit.h Pad2, Other; never set for another,
+# whose link would close on it). main.gd _other_pads says whose they are.
+var more_pads := 0
+var _more_sent := [false, false, false]
+static var more_here := [false, false, false]       # somebody holds it
+static var more_buttons := [0, 0, 0]
+static var more_axes := [[0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0]]
+static var more_played := -1000     # when a game of more than one pad was last played (ms)
+static var more_wanted := 0         # ... and its more_pads
 var _cmd_left := 0
 
 
@@ -485,7 +487,7 @@ func poll() -> void:
 	if st == StreamPeerTCP.STATUS_CONNECTED:
 		if not connected:
 			connected = true
-			_pad2_sent = false
+			_more_sent = [false, false, false]
 			taken = 0
 			tcp.set_no_delay(true)
 			_reader_end()
@@ -533,19 +535,21 @@ func send_tick(buttons: int, axes: Array, playing: bool, hz: float) -> void:
 	tick.encode_u16(28, (1 if playing else 0) | (2 if hold else 0) | (mute_voices & 7) << 2 | (32 if send_sound else 0) | (64 if original_pace else 0) | (128 if want_sub > 0 else 0) | (load_count & 15) << 8 | (save_count & 15) << 12)
 	tick.encode_u8(30, clampi(int(volume * master), 0, 255))
 	tick.encode_u8(31, int(_cmd[0]) if not _cmd.is_empty() else want_sub if want_sub > 0 else slot)
-	if two_pads:
-		if playing: two_played = Time.get_ticks_msec()
-		var second := playing and pad2_here
-		if second or _pad2_sent:   # (... and once when they have gone)
+	if more_pads > 0 and playing:
+		more_played = Time.get_ticks_msec()
+		more_wanted = more_pads
+	for i in more_pads:
+		var here: bool = playing and more_here[i]
+		if here or _more_sent[i]:   # (... and once when they have gone)
 			var m := PackedByteArray()
 			m.resize(24)
-			m.encode_u32(0, 0x32444150)   # "PAD2"
-			if second:
-				m.encode_u32(4, pad2_buttons)
-				for a in 6: m.encode_s16(8 + a * 2, pad2_axes[a])
+			m.encode_u32(0, 0x32444150 + (i << 24))   # "PAD2", "PAD3", "PAD4"
+			if here:
+				m.encode_u32(4, more_buttons[i])
+				for a in 6: m.encode_s16(8 + a * 2, more_axes[i][a])
 				m.encode_u32(20, 1)
 			tcp.put_data(m)
-		_pad2_sent = second
+		_more_sent[i] = here
 	tcp.put_data(tick)   # (a failure shows in the link's status: poll sees to it)
 
 

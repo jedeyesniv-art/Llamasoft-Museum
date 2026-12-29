@@ -55,7 +55,7 @@ float g_view[12] = {1, 0, 0, 0, 0, 1, 0, 1.6f, 0, 0, 1, 0};
 uint32_t g_view_seq = 0;
 const uint32_t kPad2Magic = 0x32444150;    // "PAD2": buttons, six axes, here (24 bytes)
 const int kPad2Bytes = 24;
-Pad2 g_pad2;
+Pad2 g_others[kOtherPads];                 // ("PAD3", "PAD4" the same: the last letter counts up)
 
 bool SendAll(const char* p, size_t n) {
   while (n > 0) {
@@ -342,14 +342,16 @@ static bool NextTick(Tick* tick, int* missed) {
       std::memcpy(g_view, v + 4, sizeof g_view);
       continue;
     }
-    if (magic == kPad2Magic) {
+    if (const uint32_t which = (magic - kPad2Magic) >> 24;
+        (magic & 0xffffff) == (kPad2Magic & 0xffffff) && which < uint32_t(kOtherPads)) {
+      Pad2& pad = g_others[which];
       char p[kPad2Bytes - 4];
       if (!RecvAll(p, sizeof p)) { Close(); return false; }
       uint32_t here = 0;
-      std::memcpy(&g_pad2.buttons, p, 4);
-      std::memcpy(g_pad2.axes, p + 4, 12);
+      std::memcpy(&pad.buttons, p, 4);
+      std::memcpy(pad.axes, p + 4, 12);
       std::memcpy(&here, p + 16, 4);
-      g_pad2.here = here != 0;
+      pad.here = here != 0;
       continue;
     }
     if (magic != kTickMagic) { std::fprintf(stderr, "exhibit: not a tick\n"); Close(); return false; }
@@ -369,7 +371,8 @@ static bool NextTick(Tick* tick, int* missed) {
   return true;
 }
 
-const Pad2& Second() { return g_pad2; }
+const Pad2& Second() { return g_others[0]; }
+const Pad2& Other(int i) { return g_others[i]; }
 
 uint32_t View(float m[12]) {
   std::memcpy(m, g_view, sizeof g_view);

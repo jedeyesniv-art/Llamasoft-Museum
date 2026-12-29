@@ -61,6 +61,9 @@ struct Pad2 {
   int16_t axes[6] = {};
 };
 const Pad2& Second();
+// ... and the third's and fourth's ("PAD3", "PAD4", 2026-12-29: Neon takes four): Other(0) is Second().
+constexpr int kOtherPads = 3;
+const Pad2& Other(int i);
 // Waits for the next tick (the newest, when several are waiting: *missed = how many were passed over).
 // False: the museum is gone.
 bool WaitTick(Tick* tick, int* missed = nullptr);

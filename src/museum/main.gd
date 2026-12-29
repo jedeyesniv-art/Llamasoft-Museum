@@ -420,6 +420,7 @@ func _ready() -> void:
 	if tries.has("trailer"): add_child(load("res://trailer.gd").new(self))   # (the trailer's camera - trailer.gd)
 	if tries.has("cornerstress"): add_child(load("res://corner_stress.gd").new(self))   # (tests: corner_stress.gd)
 	if tries.has("leavecheck"): add_child(load("res://leave_check.gd").new(self))   # (tests: leave_check.gd)
+	if tries.has("neonpad"): add_child(load("res://neon_pad_check.gd").new(self))
 	if tries.has("smokewalk"): add_child(load("res://smoke_walk.gd").new(self))   # (tests: every place a moment - smoke_walk.gd)
 	for x in tries:   # (tests: --x=win1280x800 - a window that size, whatever the screen: the Steam Deck's view)
 		if (x as String).begins_with("win") and (x as String).substr(3).split("x").size() == 2:
@@ -2185,59 +2186,67 @@ func _lawn_pad(d: int) -> Array:
 # The rooms' and handhelds' pad: at rest while a game's text is open, and till what closed it is let go.
 var _pad_waits := false
 
-# THE SECOND PLAYER (2026-12-23, owner: "Pong ... begs for two players"): a game of two pads played (exhibit.gd two_pads),
-# another controller joins once it is used - a button, or a stick well over, held 3 frames while the first
-# player's is not doing the same (Steam shows some controllers twice). One lying there changes nothing: a game may read a
-# second pad as a second player (Laser Zone's right stick). Out again when the game is put down, or it is unplugged.
-var _pad2 := -1
-var _pad2_try := {}
+# THE OTHER PLAYERS (2026-12-23, owner: "Pong ... begs for two players"; 2026-12-29: "Neon supports up to 4"): a game of
+# more pads played (exhibit.gd more_pads), another controller joins once it is used - a button, or a stick well over,
+# held 3 frames while none of those in is doing the same (Steam shows some controllers twice). One lying there changes
+# nothing: a game may read a second pad as a second player (Laser Zone's right stick). Out again when the game is put
+# down, or it is unplugged; the others keep their numbers.
+var _more := [-1, -1, -1]            # the pads of players 2, 3, 4
+var _more_try := {}
 var _pads2_n := 0
-func _second_pad(pads: Array[int], d: int) -> void:
-	var on: bool = Time.get_ticks_msec() - Exhibit.two_played < 500
+const NEON_PARTS := ["Feedback", "Boingy and Psychedelia", "Tunnels"]
+func _other_pads(pads: Array[int], d: int) -> void:
+	var on: bool = Time.get_ticks_msec() - Exhibit.more_played < 500
+	var most: int = Exhibit.more_wanted if on else 0
 	if tries.has("pad2"):   # (tests: joins 5 s into the game: up and down in turn)
-		Exhibit.pad2_here = on and frame_count % 1800 > 600
-		Exhibit.pad2_buttons = 1 << (JOY_BUTTON_DPAD_UP if (frame_count / 60) % 2 == 0 else JOY_BUTTON_DPAD_DOWN)
+		Exhibit.more_here[0] = on and frame_count % 1800 > 600
+		Exhibit.more_buttons[0] = 1 << (JOY_BUTTON_DPAD_UP if (frame_count / 60) % 2 == 0 else JOY_BUTTON_DPAD_DOWN)
 		return
 	var off := hands_off
-	if tries.has("pads2"):   # (tests, two made-up pads: at 3 s both press the same - nobody joins; at 6 s the second one alone)
+	if tries.has("pads2") or tries.has("pads4"):   # (tests, made-up pads: at 3 s all press the same - nobody joins; from 6 s each one alone, a second apart)
 		off = false
 		d = 0
 		if on: _pads2_n += 1
-		for p in 2:
+		for p in pads:
 			var ev := InputEventJoypadButton.new()
 			ev.device = p
 			ev.button_index = JOY_BUTTON_DPAD_UP
-			ev.pressed = (_pads2_n >= 180 and _pads2_n < 200) or (p == 1 and _pads2_n >= 360 and _pads2_n < 400)
+			ev.pressed = (_pads2_n >= 180 and _pads2_n < 200) or (p > 0 and _pads2_n >= 300 + p * 60 and _pads2_n < 340 + p * 60)
 			Input.parse_input_event(ev)
-		if _pads2_n in [170, 210, 350, 380, 500]: print("pads2: %d: player 2 %s; prompt %s" % [_pads2_n, "in" if _pad2 >= 0 else "not in", prompt.text.replace("\n", " / ")])
-	if not on or off or not pads.has(_pad2) or _pad2 == d:
-		_pad2 = -1
-	if on and not off and _pad2 < 0 and d >= 0:
+		if _pads2_n in [170, 210, 350, 380, 440, 500, 560]: print("pads2: %d: the others %s; prompt %s" % [_pads2_n, str(_more), prompt.text.replace("\n", " / ")])
+	for i in 3:
+		if i >= most or off or not pads.has(_more[i]) or _more[i] == d: _more[i] = -1
+	var free: int = _more.slice(0, most).find(-1)
+	if free >= 0 and not off and d >= 0:
+		var others: Array = [d] + _more.filter(func(p: int) -> bool: return p >= 0)
 		for p in pads:
-			if p == d: continue
+			if p in others: continue
 			var used := false
-			for b in 15: used = used or (Input.is_joy_button_pressed(p, b) and not Input.is_joy_button_pressed(d, b))
-			for a in 4: used = used or (absf(Input.get_joy_axis(p, a)) > 0.6 and absf(Input.get_joy_axis(d, a)) < 0.3)
-			_pad2_try[p] = int(_pad2_try.get(p, 0)) + 1 if used else 0
-			if _pad2_try[p] >= 3:
-				_pad2 = p
-				_pad2_try.clear()
-				_say("Player 2 is in", 2.5)
+			for b in 15: used = used or (Input.is_joy_button_pressed(p, b) and not others.any(func(o: int) -> bool: return Input.is_joy_button_pressed(o, b)))
+			for a in 4: used = used or (absf(Input.get_joy_axis(p, a)) > 0.6 and others.all(func(o: int) -> bool: return absf(Input.get_joy_axis(o, a)) < 0.3))
+			_more_try[p] = int(_more_try.get(p, 0)) + 1 if used else 0
+			if _more_try[p] >= 3:
+				_more[free] = p
+				_more_try.clear()
+				_say("Controller %d is in: %s" % [free + 2, NEON_PARTS[free]] if most > 1 else "Player 2 is in", 2.5)
 				break
-	Exhibit.pad2_here = _pad2 >= 0
-	Exhibit.pad2_buttons = 0
-	if _pad2 < 0: return
-	for b in 15:
-		if Input.is_joy_button_pressed(_pad2, b): Exhibit.pad2_buttons |= 1 << b
-	for a in 6: Exhibit.pad2_axes[a] = int(clampf(Input.get_joy_axis(_pad2, a), -1.0, 1.0) * 32767.0)
+	for i in 3:
+		var p: int = _more[i]
+		Exhibit.more_here[i] = p >= 0
+		Exhibit.more_buttons[i] = 0
+		if p < 0: continue
+		for b in 15:
+			if Input.is_joy_button_pressed(p, b): Exhibit.more_buttons[i] |= 1 << b
+		for a in 6: Exhibit.more_axes[i][a] = int(clampf(Input.get_joy_axis(p, a), -1.0, 1.0) * 32767.0)
 
 
-# (a second controller there, its player not in yet: a line under the game's own prompt)
-const JOIN := "\n{A} Player 2: join in"
-func _second_prompt() -> void:
-	if Time.get_ticks_msec() - Exhibit.two_played < 500 and not Exhibit.pad2_here and joypads().size() > 1 \
-			and prompt.text != "" and not prompt.text.ends_with(JOIN):
-		prompt.text += JOIN
+# (another controller there, its player not in yet: a line under the game's own prompt)
+const JOIN := "\n{A} %s %d: join in"
+func _join_prompt() -> void:
+	if Time.get_ticks_msec() - Exhibit.more_played >= 500 or prompt.text == "" or prompt.text.ends_with(": join in"): return
+	var in_: int = Exhibit.more_here.count(true)
+	if in_ < Exhibit.more_wanted and joypads().size() > in_ + 1:
+		prompt.text += JOIN % ["Controller" if Exhibit.more_wanted > 1 else "Player", Exhibit.more_here.find(false) + 2]
 
 
 func _quiet_pad(d: int) -> Array:
@@ -2256,7 +2265,7 @@ func _wall_pad(d: int) -> Array:
 		for b in 15:
 			if b == JOY_BUTTON_LEFT_STICK: continue   # (ours: the seats, the pad down)
 			if b == JOY_BUTTON_BACK: continue         # (_back_for_game)
-			if b == JOY_BUTTON_RIGHT_STICK and not (room6 != null and room6.neon_pad): continue   # (ours: the views - Neon's in its own controls)
+			if b == JOY_BUTTON_RIGHT_STICK and not (room6 != null and room6.neon_pad) and not _neon_all(): continue   # (ours: the views - Neon's in its own controls)
 			if Input.is_joy_button_pressed(d, b): buttons |= 1 << b
 		for a in 6:
 			axes[a] = int(clampf(Input.get_joy_axis(d, a), -1.0, 1.0) * 32767.0)
@@ -2565,7 +2574,7 @@ func _exchange(delta: float) -> void:
 		if stress[i].receive(0): stress_got[i] += 1
 	var pads := joypads()
 	var d: int = pads[0] if pads.size() > 0 and not hands_off else -1
-	_second_pad(pads, d)
+	_other_pads(pads, d)
 	var hz := museum_hz   # (THE MUSEUM'S RATE: what the games are ticked at - not the screen's refresh)
 	lawn_game.volume = 0 if lawn_setup == 1 else int(_volume(play == Play.LAWN, LAWN_AT) * zone_k[Zone.HALL])
 	var lp := _lawn_pad(d)
@@ -2776,7 +2785,9 @@ func to_page(p: Vector3) -> Array:
 
 func joypads() -> Array[int]:
 	var real := Input.get_connected_joypads()
-	if tries.has("pads2"): real = [0, 1]   # (tests: _second_pad)
+	if tries.has("pads2"): real = [0, 1]   # (tests: _other_pads)
+	if tries.has("pads4"): real = [0, 1, 2, 3]
+	if tries.has("neonpad"): real = [7]
 	return vr.pads(real) if vr != null and vr.on else real
 
 
@@ -3697,7 +3708,7 @@ func _leave_step(d: int, delta: float) -> void:
 	elif _back_t < 0.0:
 		_back_t = 0.0
 		_back_hold = _leave_hold()
-		_back_spent = (Ui.leave_by != Ui.HOLD_BACK and not _haunted()) or menu.is_open or guide.is_open or about.is_open or controls_card.is_open or not (_pad_ours() or _walk_leaves())
+		_back_spent = (Ui.leave_by != Ui.HOLD_BACK and not _haunted()) or menu.is_open or guide.is_open or about.is_open or controls_card.is_open or _neon_all() or not (_pad_ours() or _walk_leaves())
 	else:
 		_back_t += step
 		if not _back_spent and _back_t >= _back_hold:
@@ -3712,8 +3723,15 @@ func _leave_step(d: int, delta: float) -> void:
 		_l3_was = -9.0 if leaving else now
 
 
+# Neon played in the holodeck has the whole pad (owner 2026-12-29: "takes complete control of both sticks and all buttons
+# in play mode. We can then L3 out to move around"): X, Back and the right stick too. L3 alone is the museum's.
+func _neon_all() -> bool:
+	return room8 != null and play == Play.NONE and room8.neon_all()
+
+
 # Back as the game gets it: held back while it may yet be the way out.
 func _back_for_game(d: int) -> bool:
+	if _neon_all(): return _joy(d, JOY_BUTTON_BACK)
 	return _back_pulse > 0.0 if Ui.leave_by == Ui.HOLD_BACK or _haunted() else _joy(d, JOY_BUTTON_BACK)
 
 
@@ -3802,10 +3820,10 @@ func _walk(delta: float) -> void:
 		if use: room8.step_back()
 		elif l3_click or left_click: room8.pad_back(l3_click, left_click)
 		elif right_click: room8.arcade.next_view()   # (Akka Arrh, I, Robot: full screen)
-		elif _pressed("x", (d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_X)) or Input.is_key_pressed(KEY_F)) and room8.desk.synth_can(player_pos):
+		elif _pressed("x", (d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_X) and not _neon_all()) or Input.is_key_pressed(KEY_F)) and room8.desk.synth_can(player_pos):
 			room8.desk.synth_begin()   # (a lightsynth on the great screen: its panel)
 			return
-		_look(d, delta)
+		_look(-1 if _neon_all() else d, delta)
 		prompt.text = room8.prompt
 		prompt.modulate.a = 1.0
 		return
@@ -4395,7 +4413,7 @@ func _process(delta: float) -> void:
 	_leave_step(ld[0] if ld.size() > 0 and not hands_off else -1, delta)
 	_walk(delta)
 	if Ui.leave_k > 0.0: prompt.modulate.a = 1.0
-	_second_prompt()
+	_join_prompt()
 	_mp_at("walk")
 	_zone_update(delta)
 	_zone_fades(delta)

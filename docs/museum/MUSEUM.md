@@ -2730,6 +2730,14 @@ Explorer pop up over the museum")
 - PSYCHEDELIA is lightsynth\psychedelia.exe now (synth8_main.cpp has --exhibit), not retro8's bare C64 program: presets,
   its whole pad. It, Trip-A-Tron and Colourspace ST say with each picture whether they are past their title, their
   music mode and preset (exhibit_link.h SynthState); the screen stays shut till then (the C64's loading: ~7 s).
+- NEON HAS THE WHOLE PAD (2026-12-29, owner: "complete control of both sticks and all buttons in play mode. We can then
+  L3 out to move around"): room8.gd neon_all(), main.gd _neon_all(): X, Back (held too), R3 and the right stick are
+  Neon's; L3 walks, and there X is the strip, Back held closes. Test: --x=warp23,holosynth5,neonpad (neon_pad_check.gd;
+  smoke museum/neonpad).
+- FOUR CONTROLLERS (Neon: 1 camera, 2 feedback, 3 boingy / Psychedelia, 4 tunnels): exhibit.gd more_pads (3 for Neon,
+  here and in the void; 1 for the two-player games), "PAD2" .. "PAD4" ahead of the tick (exhibit.h Other). One joins when
+  it is used by itself (main.gd _other_pads: Steam shows some twice) and plays on while the first walks. neon_native.cpp
+  takes four in its own window too, by the same rule. Test: --x=holosynth5,pads4.
 - Tests: --x=nointro,warp23,holosynthN + thstrip, thcell_N, thcard_N, thstep_<cell>, thstep_dn_<cell>, thwalk, thend_F,
   thhush (the VLM told of a silent file: its picture must die). Seen in scripted pictures alone: all six, the strip,
   the cards, a switch, the end. Not yet played with a pad, nor seen in a headset or on a Deck.
