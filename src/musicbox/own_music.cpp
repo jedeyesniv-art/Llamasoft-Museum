@@ -13,6 +13,7 @@
 // some without its decoders)
 #define NOMINMAX
 #define MA_API static
+#define ma_android_sdk_version own_music_android_sdk_version   // (Android: the one function it leaves public)
 #define MA_NO_DEVICE_IO
 #define MA_NO_THREADING
 #define MA_NO_ENCODING
