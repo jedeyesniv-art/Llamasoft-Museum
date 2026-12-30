@@ -1,5 +1,11 @@
 # What is new, a version at a time (newest first): shown by the launcher when it offers an update, at most five short lines.
 # tools/release_manifest.py puts a version's lines into its release. The version itself: CMakeLists.txt, project(... VERSION).
+= 1.2.0
+Museum: the holodeck is now a lightsynth theatre, with a huge curved screen, a dome, a tunnel, flying and the Lightshow
+Light synths: play the games' own music in any of them, and in the Lightshow
+Neon: up to four controllers at once
+Android: your game stays open when the phone is off, and the settings menus work properly by touch
+Smoother, fairer play in nine early games, including Ancipital, Mama Llama, Hellgate and both Rox games
 = 1.1.6
 Shots hit what you see them touch: Gridrunner, Matrix, Voidrunner, Abductor, Hellgate and Laser Zone (C64)
 Revenge and Attack of the Mutant Camels (C64): shots no longer pass straight through the enemies
