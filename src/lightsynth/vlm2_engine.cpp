@@ -132,15 +132,18 @@ void Engine::UseShape(int shape) {
 void Engine::SetShape(int shape) {
   if (shape == shape_) return;
   shape_ = shape;
-  UseShape(shape ? shape : 1);
+  if (shape) UseShape(shape);
+  else RandomShape();
+}
+
+void Engine::RandomShape() {   // the llama or 4 - 19 (3 is 4 again)
+  shape_rng_ = shape_rng_ * 1103515245u + 12345u;
+  const int r = int((shape_rng_ >> 16) % 17);
+  UseShape(r ? r + 3 : 1);
 }
 
 void Engine::SetEffect(int e) {
-  if (shape_ == 0 && HasShapes()) {   // one at random: the llama or 4 - 19 (3 is 4 again)
-    shape_rng_ = shape_rng_ * 1103515245u + 12345u;
-    const int r = int((shape_rng_ >> 16) % 17);
-    UseShape(r ? r + 3 : 1);
-  }
+  if (shape_ == 0 && HasShapes()) RandomShape();
   if (bank_.effects.empty()) return;
   effect_ = std::clamp(e, 0, EffectCount() - 1);
   // a fresh descriptor (the program animates the working copy from the stored one)

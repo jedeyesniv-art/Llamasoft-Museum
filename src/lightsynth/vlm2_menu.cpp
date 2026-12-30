@@ -59,8 +59,8 @@ void Install(bool from_launcher, bool on_gpu, bool rca) {
   if (rca) p.Choice("Speed", "speed", {"20", "30"}, {"20 frames a second", "30 - half as fast again"});
   if (rca)   // (ours: the RCA's firmware holds these shapes, but draws none of them)
     p.Choice("Llama effects draw (our extra)", "shape",
-             {"1", "0", "19", "5", "4", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18"},
-             {"The llama", "A random shape", "The ox", "TEMPEST", "VLM", "The claw", "A zigzag", "A Y", "Four arrows",
+             {"0", "1", "19", "5", "4", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18"},
+             {"A random shape", "The llama", "The ox", "TEMPEST", "VLM", "The claw", "A zigzag", "A Y", "Four arrows",
               "A cross", "A cross and diamonds", "A cube", "A star", "A snowflake", "A spiral", "A bow tie",
               "Crossed forks", "Two arrowheads"});
   p.Choice("Show the effect number", "show_names", {"1", "0"}, {"Yes", "No"});

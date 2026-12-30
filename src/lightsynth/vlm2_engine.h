@@ -113,6 +113,7 @@ class Engine {
   int view_w_ = 176, view_h_ = 120;
   void AddShapes();
   void UseShape(int shape);
+  void RandomShape();
   std::vector<uint32_t> shape_off_;    // each shape's stream in the bank, made the llama's size
   std::vector<uint32_t> llama_recs_;   // the records that draw the llama
   int shape_ = 1;

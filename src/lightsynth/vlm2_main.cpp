@@ -74,8 +74,8 @@ beat_detect = 2
 speed = 20
 # 1 = with the music's own auto change, quiet music picks among the quiet effects (as the RCA); 0 = any
 quiet_picks = 1
-# what the ten llama effects draw (the RCA's firmware only): 1 the llama, 0 one at random, 4 - 19 its other shapes
-shape = 1
+# what the ten llama effects draw (the RCA's firmware only): 0 one at random, 1 the llama, 4 - 19 its other shapes
+shape = 0
 # 1 = remastered (high resolution, 60 a second, widescreen); 0 = as the player (the N501 176 x 120, the RCA 352 x 240; 20 a second, 4:3).
 remaster = 1
 # Remastered: the picture's rows (auto = the window's; lower for slower PCs), widescreen 1 / 0, smooth 1 = 60
@@ -613,7 +613,7 @@ int main(int argc, char** argv) {
     eng.SetAutoChange(mode == "music" && !show_held && !hold ? 1 : 0);
     eng.SetFrameFields(settings::Num("speed", 20) == 30 ? 2 : 3);
     eng.SetQuietPicks(settings::Num("quiet_picks", 1) != 0);
-    eng.SetShape(std::clamp(int(settings::Num("shape", 1)), 0, 19));
+    eng.SetShape(std::clamp(int(settings::Num("shape", 0)), 0, 19));
     eng.SetBeatMode(std::clamp(int(settings::Num("beat_detect", 2)), 0, 2));
 
     // the fields due (VLM-2 keeps its own 60 Hz clock; a long stall skips ahead)

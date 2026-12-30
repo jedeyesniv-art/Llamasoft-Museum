@@ -528,7 +528,7 @@ the individual lightsynths get the music player too?" The Lightsynth Collection 
     not fast (70 of them); louder, all again. Setting quiet_picks (1), with auto change on the music. The level's scale
     is our own feed's: how soon it turns quiet on a real player is not known.
   - 20 shapes (header +0xC, +0x1C: three are the llama, two "VLM"); no built-in effect draws the others. Setting `shape`
-    (our extra) puts one in the ten effects that draw the llama (67, 94-99, 147, 148, 151): lines only, the llama's
+    (our extra; 0 = one at random each effect, the default since 2026-12-30) puts one in the ten effects that draw the llama (67, 94-99, 147, 148, 151): lines only, the llama's
     size (Engine::AddShapes). The other records naming the llama's place (0x19e50) draw what the rays / figures put there.
   - Not used by any built-in effect: the feedback's image source and colour key.
 - Checks: vlm2 --headless --firmware=F --effect=N --music=F --shot=F:f.bmp [--speed=30] [--half] [--shape=N] [--auto-music: prints its changes].
