@@ -232,7 +232,7 @@ var lawn_setup := 0                 # 0 not linked yet, 1 driving the game to it
 var intro_saved := false            # (setup: the house scene's start is saved)
 var setup_wait := 0
 var lawn_game_on := false           # a game left where it was (held): A carries on with it
-var lawn_elsewhere := 0             # mowing: frames the game has shown neither the lawn nor the house (it is over)
+var lawn_elsewhere := 0.0           # mowing: seconds since the game was over
 var lawn_loop_frames := 0           # the loop: frames the lawn has been up
 var lawn_scene_was := true
 var house_mat: ShaderMaterial
@@ -422,6 +422,8 @@ func _ready() -> void:
 	if tries.has("leavecheck"): add_child(load("res://leave_check.gd").new(self))   # (tests: leave_check.gd)
 	if tries.has("theatrecheck"): add_child(load("res://theatre_check.gd").new(self))
 	if tries.has("filmcheck"): add_child(load("res://heart_film_check.gd").new(self))
+	for x in tries:
+		if str(x).begins_with("lawncheck_"): add_child(load("res://lawn_check.gd").new(self, str(x)))
 	if tries.has("holokeys"): add_child(load("res://synth_keys_check.gd").new(self))
 	get_window().focus_exited.connect(func() -> void: if room8 != null: room8.hands.clear())
 	if tries.has("holoneon"): add_child(load("res://neon_pad_check.gd").new(self))
@@ -2134,10 +2136,12 @@ func _lawn_upkeep() -> void:
 					_lawn_loop_restart()
 		2:
 			if play == Play.LAWN:
-				# (the game over: on its title, neither lawn nor house - a fresh lawn)
-				lawn_elsewhere = 0 if lawn.scene_lawn or lawn.scene_house else lawn_elsewhere + 1
-				if lawn_elsewhere > 600:
-					lawn_elsewhere = 0
+				# (the game over - a fresh lawn. By what it says, not by the time: a lawn mown is ~12 s without lawn or house
+				# before the next garden, and 600 frames of that were once taken for the game's end - always garden 1 again)
+				if lawn.scene_lawn or lawn.scene_house: lawn_elsewhere = 0.0
+				elif lawn.scene_over or lawn_elsewhere > 0.0: lawn_elsewhere += get_process_delta_time()
+				if lawn_elsewhere > 6.0:
+					lawn_elsewhere = 0.0
 					lawn_game.slot = 0
 					lawn_game.load_count += 1
 					_say("A fresh lawn", 3.0)
@@ -3498,7 +3502,7 @@ func _set_play(to: Play) -> void:
 			lawn_game.load_count += 1
 			lawn_scene_was = true
 		lawn_game_on = false
-		lawn_elsewhere = 0
+		lawn_elsewhere = 0.0
 		lawn_game.hold = false
 	play = to
 	var big: bool = to == Play.SCREEN and play_screen.big

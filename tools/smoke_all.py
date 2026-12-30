@@ -426,6 +426,9 @@ def make_checks(versions):
                                                 '--x=nointro,warp23,filmcheck,' + part + ',thclean,win1280x800,aside', '--quit-after=999999',
                                                 '--userdata=' + os.path.join(OUT, 'ud', 'museum_' + name)],
                        [], window=True, expect=('filmcheck: 0 wrong',)))
+    # ... the lawn mown out: the next garden (tools/museum/lawn_check.py)
+    c.append(Check('museum/lawn', None, [sys.executable, '-I', os.path.join(ROOT, 'tools', 'museum', 'lawn_check.py'), '0', '2'],
+                   [], window=True, expect=('lawncheck: 0 wrong',)))
     # ... and in a headset, as far as that goes without one: the hall and the menus in two views
     vr = os.path.join(OUT, 'ud', 'museum_vr')
     names = ['wall', 'turned', 'lawn_side', 'playing', 'after', 'menu', 'guide', 'about', 'mowing']

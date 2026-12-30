@@ -725,6 +725,11 @@ floor plan only:
   for half a minute. The two states and the kept copies now come as a set, Museum\lawn (six files, shipped; made by
   tools/museum/lawn_seed.py: again after a change to c64lite's saved states or the default CRT look), copied into a
   save that lacks any of them (main.gd _lawn_seed); a paused game is left alone.
+- THE LAWN'S SIXTEEN GARDENS (owner 2026-12-30: "it just loops the first level"): the game goes on to the next garden by
+  itself (16 of them, no. 7 a llama; then round again), but a lawn mown is ~12 s with neither lawn nor house on the screen, and
+  the museum took 600 frames of that (5 s at 120 Hz) for the game's end and loaded garden 1. Now the end is what the game
+  says it is (lawn.gd scene_over: GAME OVER, or its title; then 6 s). The hedges ACROSS the lawn ($7E / $7F: gardens 3, 5, 8, 13, 15,
+  16 - not 1) lay flat: they stand. Test: tools/museum/lawn_check.py [N ...] (smoke museum/lawn).
 - THE HOVER BOVVER LAWN: the game's state as a voxel floor, mown in first person (A on it; L3 pauses; X a fresh lawn);
   the house scene cut out on the east wall; its music our own Country Gardens, a piano on an old record.
 - THE LIGHT: dark walls, low warm spots down the nave (shadowed), a warm cove and soft lamps per aisle, red round

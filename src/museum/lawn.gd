@@ -55,6 +55,7 @@ var show_figures := true            # (off while nobody plays: the lawn waits em
 var n_house_cells := 0
 var n_lawn_cells := 0
 var scene_lawn := false             # the game is showing a lawn
+var scene_over := false             # ... or that it is over
 var scene_house := false            # ... or the house (the mower being borrowed)
 var figures := {}                   # sprite number -> its block figure
 var house_cells := PackedByteArray()   # ... each cell: 255 where the scene has drawn (40 x 25)
@@ -131,7 +132,7 @@ func _height1(code: int, kind: int, r: float) -> float:
 			if kind == 1: return 0.38                     #   its heart
 			return 0.07                                   #   soil
 		0x77: return 0.035 + 0.04 * r                     # flowers the mower has been through
-		0x7C, 0x7D: return 0.95 + 0.2 * r                 # the hedges
+		0x7C, 0x7D, 0x7E, 0x7F: return 0.95 + 0.2 * r     # the hedges: up and down the lawn, and across (from lawn 3)
 	return 0.03                                           # anything else (the game's text): a low relief
 
 
@@ -242,6 +243,17 @@ func _sprite_place(state: PackedByteArray, n: int) -> Vector3:
 	return top_left() + Vector3((x - 24) * px, 0, (y - 50) * px)
 
 
+# The game is over: GAME OVER down the screen (then the initials), or the title's "LLAMASOFT PRESENTS" - either in the
+# second row (screen codes: A = 1).
+const OVER := [[7, 1, 13, 5, 32, 15, 22, 5, 18], [12, 12, 1, 13, 1, 19, 15, 6, 20]]
+func _over_in(state: PackedByteArray) -> bool:
+	var row := Array(state.slice(S_SCREEN + COLS, S_SCREEN + COLS * 2))   # (an Array: a packed one is never equal to a list)
+	for words in OVER:
+		for c in COLS - words.size() + 1:
+			if row.slice(c, c + words.size()) == words: return true
+	return false
+
+
 # The newest state from the game: the cells that changed get their new columns, the sprites move.
 func take(state: PackedByteArray, delta: float) -> void:
 	if state.size() < S_SPRITES + 512 or state.decode_u32(0) != 0x53343643:
@@ -259,6 +271,7 @@ func take(state: PackedByteArray, delta: float) -> void:
 	n_lawn_cells = n_lawn
 	scene_lawn = n_lawn > 60
 	scene_house = n_house > 25
+	scene_over = n_lawn <= 60 and _over_in(state)
 	if scene_house:
 		for r in ROWS:
 			for c in COLS:
