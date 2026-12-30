@@ -399,11 +399,27 @@ void MuseumSend(IDXGISwapChain* sc) {
         }
       }
       ctx->Unmap(staging, 0);
+      // (a player's black screen, 2026-12-30: is the game's own picture black? One pixel in 97 looked at, now and then)
+      static int looked = 0;
+      if (++looked == 60 || looked == 300 || looked % 1800 == 0) {
+        int lit = 0, most = 0;
+        for (size_t i = 0; i < rgba.size(); i += 97) {
+          const uint32_t c = rgba[i];
+          const int v = (std::max)({int(c & 255), int(c >> 8 & 255), int(c >> 16 & 255)});
+          if (v > 16) ++lit;
+          most = (std::max)(most, v);
+        }
+        Log("the museum: picture %d: %d of %d points lit, the brightest %d%s\n", looked, lit, int(rgba.size() / 97), most,
+            most == 0 ? " - ALL BLACK" : "");
+      }
       static bool told = false;
       if (!bgr && !rgb && !r10 && !told) { told = true; Log("the museum: format %d not read (black pictures)\n", int(f)); }
       if (g_museum_w < 1920) exhibit::SendLater(rgba, int(w), int(h));   // (told a size - the Deck: the link's time not the game's)
       else exhibit::SendFrame(rgba.data(), int(w), int(h), int(w) * 4, 0);
       exhibit_front::Started();
+    } else {
+      static int failed = 0;
+      if (++failed <= 3) Log("the museum: the picture couldn't be read (device %08lx)\n", dev->GetDeviceRemovedReason());
     }
   }
   if (ctx) ctx->Release();

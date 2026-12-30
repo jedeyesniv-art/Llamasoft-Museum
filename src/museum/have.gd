@@ -25,6 +25,9 @@ var _without := PackedStringArray()
 # to Steam under Proton, and comes up without the museum's stand-in. On the Deck every Steam game is out of order -
 # its own sign: not on the Steam Deck yet (plaques.py ooo_<name>_deck). SteamDeck=1 (Steam's note); --x=deck in tests.
 static var deck := false
+# ANY MACHINE UNDER PROTON (2026-12-30, a player's own SteamOS box, not a Deck: Tempest 4000 heard, its screen black):
+# the games started from their folders need what the Deck's do - room4.gd, room6.gd _deck_start. --x=proton in tests.
+static var proton := false
 # ...but these now are (owner 2026-12-21, "let's see if we can implement the Goat Up room on steamdeck"): the Deck's
 # Goat Up had come up without the stand-in - Wine used its own xinput1_4 / vrclient_x64, not ours beside the game;
 # steam_games.gd wine_dlls now tells Wine "ours first" for it, as the launcher does for TxK (WineAppOverride).
@@ -41,6 +44,7 @@ static func deck_closed(tiles_: Array) -> bool:
 func _init(tries: PackedStringArray, userdata: String) -> void:
 	deck = OS.get_environment("SteamDeck") == "1" or tries.has("deck")
 	SteamGames.fake_wine = tries.has("fakewine")   # (tests: Wine's settings written on Windows too - steam_games.gd)
+	proton = deck or SteamGames.wine() or tries.has("proton")
 	SteamGames.tell_wine(DECK_STEAM)
 	for t in tries:
 		if t.begins_with("without_"): _without.append(t.substr(8))

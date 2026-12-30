@@ -436,12 +436,12 @@ func _flash_check(p: Vector3) -> void:
 # The TV's games started from their folders (exhibit.gd steam_exe), their pictures read off the museum's own thread.
 # ON A PC TOO (owner 2026-12-22: Space Giraffe asked for with the museum itself started from Steam - Steam put its
 # own launch screen over the museum, "it never started"; the game was up behind it): no start through Steam anywhere
-# now. The Deck's own extras (its picture's size, Wine's settings) stay the Deck's. --x=steamstart: Steam's start.
+# now. The extras (its picture's size, Wine's settings) are the Deck's and any other Proton machine's (have.gd proton). --x=steamstart: Steam's start.
 func _deck_start(e: Exhibit, exe: String, tile: String) -> void:
 	e.read_thread = not main.tries.has("noreader")
-	if main.tries.has("steamstart") and not main.have.deck: return
+	if main.tries.has("steamstart") and not main.have.proton: return
 	e.steam_exe = exe
-	if not main.have.deck: return
+	if not main.have.proton: return
 	e.told_size = SteamGames.DECK_SIZE
 	if main.tries.has("told720"): e.told_size = Vector2i(1280, 720)   # (tests)
 	if main.tries.has("told800"): e.told_size = Vector2i(1280, 800)

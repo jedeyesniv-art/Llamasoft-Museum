@@ -3347,6 +3347,13 @@ session, the floor, recentring, its rate, the controllers' bindings - Godot's de
   now come to the exhibit's folder on a PC too. The VR games and the arcade's already started so. Run here from a
   terminal: all three up and pictured (--x=warp16,sg / warp16,grr / warp19,t4k,t4kgo), Steam's log showing the
   process alone, no launch. NOT tried with the museum started from Steam or Big Picture. --x=steamstart: as before.
+- A PROTON MACHINE THAT IS NO DECK (2026-12-30; a player's SteamOS mini PC: Tempest 4000 heard, its screen black; fine
+  from the launcher, T2K and T3K fine): a station plays (its views, its sound) only once a picture has come, so
+  pictures came and were black - WHY IS NOT KNOWN, and not seen here (the PC way under T4K_TEST_WINE=1 +
+  MUSEUM_TEST_WINE=1, 1920 x 1080, also MUSEUM_TEST_SNDBUF=212992: pictured). It went the PC way there (the Win10 build
+  handing over to the Win7-8 one, no size told). Now have.gd `proton` (the Deck, or any Proton: SteamGames.wine();
+  --x=proton) gives T4K, Space Giraffe and Revolution the Deck's start and 1280 x 720. T4K's helper.log says how much
+  of its picture is lit ("ALL BLACK"), and a picture that couldn't be read.
 - THE STRANGER'S PASS (2026-12-22, owner, after a review of what a newcomer would stumble on):
   - L3'S WORDS: "{L3} Close" out of anything that is a game (even where one press only steps away and the game runs on
     a while), "{L3} Leave" out of a place (a chair, the desk, the Panopticon's box, the mower); the handhelds keep "In
