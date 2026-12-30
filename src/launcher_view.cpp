@@ -457,8 +457,8 @@ void MosaicBody(int sel, float dt, const std::string& message) {
   const int n = int(g_entries.size());
   // 12 on 16:9, six rows: 72 tiles, the whole collection on one screen (owner 2026-12-14); a 16:10 screen gets the
   // same columns (deeper, not narrower) and its extra depth as rows
-  // (a phone: 14 x 4 = its 56 games, flush)
-  const int cols = g_touch ? 14 : std::clamp(int(std::lround(std::max(w / h, 16.f / 9) * 6.75f)), 8, 16);
+  // (a phone: 15 x 4 = its 60 games, flush; the tiles as large as that leaves room for)
+  const int cols = g_touch ? 15 : std::clamp(int(std::lround(std::max(w / h, 16.f / 9) * 6.75f)), 8, 16);
   g_mosaic_cols = cols;
   const int vis_rows = g_touch ? 4 : 6;
   const float gap = 14 * u, span_top = HeaderH() + ShelfH(), span = h - BandH() - span_top;

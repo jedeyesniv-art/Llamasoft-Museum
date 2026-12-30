@@ -188,7 +188,7 @@ Sound g_sound;
 // ---- the fingers ----
 struct Finger { SDL_FingerID id; int key; int since; bool up; };   // key: the button it holds; since: the game's frame
 std::vector<Finger> g_fingers;
-float g_picture_end = 0;   // held upright: where the picture ends, 0..1 of the window's height
+float g_menu_row = 0;      // held upright: the middle of the room over the picture, 0..1 of the window's height (MENU)
 bool g_touched = false;    // a finger was the last to play (its guides, no crosshair)
 
 // ---- drawing ----
@@ -196,7 +196,7 @@ SDL_FRect g_view{};
 bool Upright(int ww, int wh) { return wh > ww; }
 SDL_FRect Place(SDL_Window* window, int ww, int wh) {
   float top = 0, h = float(wh);
-  if (Upright(ww, wh)) {   // at the top, under the camera's notch: the thumbs have the rest
+  if (Upright(ww, wh)) {   // in the middle, clear of the camera's notch
     SDL_Rect safe;
     int lw = 0, lh = 0;
     SDL_GetWindowSize(window, &lw, &lh);
@@ -205,8 +205,8 @@ SDL_FRect Place(SDL_Window* window, int ww, int wh) {
   }
   float s = std::min(float(ww) / kW, h / kH);
   if (settings::Str("pcvm_scale", "fit") == "whole" && s >= 1) s = std::floor(s);
-  const SDL_FRect v{std::floor((float(ww) - kW * s) / 2), Upright(ww, wh) ? top : std::floor((h - kH * s) / 2), kW * s, kH * s};
-  g_picture_end = Upright(ww, wh) ? (v.y + v.h) / float(wh) : 0;
+  const SDL_FRect v{std::floor((float(ww) - kW * s) / 2), std::max(top, std::floor((float(wh) - kH * s) / 2)), kW * s, kH * s};
+  g_menu_row = Upright(ww, wh) ? std::max(0.001f, (top + v.y) / 2 / float(wh)) : 0;
   return v;
 }
 void DrawGame(SDL_Renderer* r, SDL_Texture* small, SDL_Texture** big, int* big_k, const SDL_FRect& v) {
@@ -300,7 +300,7 @@ int Fail(const std::string& what, bool headless) {
 void touch::Describe(Layout* l) {
   l->buttons = 0, l->tap = 0, l->twin = false, l->stick = Stick::Eight;
   l->plain = Deflex() || !g_play;
-  l->top = g_picture_end;
+  l->row = g_menu_row;
 }
 #endif
 

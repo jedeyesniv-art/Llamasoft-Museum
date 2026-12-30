@@ -75,7 +75,8 @@ void Centre(int k, float* x, float* y) {
   const Place& p = kPlaces[k];
   const float ux = g_unit / g_aspect, uy = g_unit;
   *x = p.cx >= 0 ? p.cx * ux : 1 + p.cx * ux;
-  *y = p.cy >= 0 ? g_layout.top + p.cy * uy : 1 + p.cy * uy;
+  *y = p.cy >= 0 ? p.cy * uy : 1 + p.cy * uy;
+  if (g_layout.row > 0 && (p.control == SDL_GAMEPAD_BUTTON_START || p.control == SDL_GAMEPAD_BUTTON_BACK) && !p.trigger) *y = std::max(g_layout.row, p.radius * 1.1f * uy);
 }
 
 const Place* PlaceAt(float x, float y) {

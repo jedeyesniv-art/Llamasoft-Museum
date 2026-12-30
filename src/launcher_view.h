@@ -80,7 +80,7 @@ bool CentreOf(HitKind kind, int index, float* x, float* y);   // (tests) the mid
 float RowPitch();
 
 // A touchscreen (setting touch_ui: on for Android): the games and the list's text are pulled by a finger and glide on,
-// the mosaic has the phone's shape (14 x 4), the version and the view are buttons, the list's cover leaves its text room.
+// the mosaic has the phone's shape (15 x 4), the version and the view are buttons, the list's cover leaves its text room.
 void SetTouch(bool on);
 bool Touch();
 // Fingers alone (a touchscreen, no pad connected): buttons with words, where a pad has its hints. (setting test_fingers: 1 / 0)

@@ -35,9 +35,9 @@ in it. PLAN.md says what is next.
   Android binaries (quarantine\vvl) to /data/local/debug/vulkan, `setenforce 0`, `setprop debug.vulkan.layers
   VK_LAYER_KHRONOS_validation`, start the program, read logcat's VALIDATION lines.
 - DEFLEX AND HOVER BOVVER 2 (2026-12-30; not on a phone yet): libpocketpc.so, the PC programs on our 386 (NOTES.md "without
-  Windows"); their zips are in the app. Held either way (ProgramActivity: FULL_USER); upright, the picture is at the top
-  and the thumbs have the rest. Touch: menus take the finger as the stylus; Deflex in a level = left half "/", right half
-  "\"; mowing = stick and A (touch.h Layout::plain, top). The ARM code's pictures are the PC's own (16 of 16).
+  Windows"); their zips are in the app. Held either way (ProgramActivity: FULL_USER); upright, the picture is in the middle
+  (owner 2026-12-30; at the top before), MENU over it (clear of the thumbs; under it a 16:9 phone cut it off), Deflex's two sides under it. Touch: menus take the finger as the stylus; Deflex in a level = left half "/", right half
+  "\"; mowing = stick and A (touch.h Layout::plain, row). The ARM code's pictures are the PC's own (16 of 16).
 - NEON (2026-12-30; from 1.3.0; the owner's phone, 2026-12-30: "Easy 60, phone not even getting warm"): neon_lite, as on the Mac - our own runtime,
   of the ReXGlue SDK the headers alone; android/CMakeLists.txt "Neon". The player adds dash.xex (Add game files). Seen on
   the emulator: the same frames as the PC's (6 presets, x86_64; 3 of them with the ARM code, translated: under 1 of 255
@@ -88,7 +88,7 @@ Tools, once: C:\Android\sdk (platform 35, build-tools 35, NDK 27.2.12479018), C:
   (retro8_main.cpp: CurrentScreenPad's; atari_stubs.cpp: remap's functions; d2k/main.cpp), else touch.cpp's kPrograms and
   one button a function. A new game with buttons of its own: look there. (The iOS games and Gridrunner++ have their own touch.)
 - The launcher by finger (setting touch_ui, on here; launcher_view.cpp "touch"): pages pulled and gliding (g_games_page, the
-  list's text g_notes_page), a tap selects, on the selected one starts; the mosaic 14 x 4; the view and version buttons.
+  list's text g_notes_page), a tap selects, on the selected one starts; the mosaic 15 x 4 (60 games since Neon, TxK, Deflex and Hover Bovver 2); the view and version buttons.
   WITH NO PAD CONNECTED (lview::Fingers; setting test_fingers = 1 / 0 tries either anywhere): a row of buttons with words in
   place of the pad's hints (ButtonRow), the same in the high scores panel; a pad plugged in brings the hints back.
 - ONLINE HIGH SCORES (2026-12-27): src/android/net_android.cpp calls LauncherActivity.web (Java's https; the INTERNET
