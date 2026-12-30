@@ -440,3 +440,11 @@ Tooling pitfalls (cost time today)
   Seen: --d2kcheck exact in Pong, 2000, Classic, Plus; old / new shots differ only by those rows (2000 drifts a
   little later on: the extra lines change the OP's bus time); the title keeps its high-res art (exhibit_try.py
   pictures). Tempest2k's copy of the core (T2K) has the old test: the fix belongs there too, by hand.
+- THE HIDDEN EXTRAS (2026-12-30; MoparStephen's patch, quarantine/d2k_hidden): an unfinished "Gridrunner: (04 July mix)",
+  Plazma Pong without NOLAN, Classic's landscape editor (Option held: up / down). d2k_hidden.cpp says what it changes; it is
+  written over the loaded cartridge, the file never touched, and only its jump switched (a state made with it on loads
+  with it off: tried). d2k.exe --gridrunner (d2k_pong.cpp: in play at frame ~856, run unseen; C hidden - it leaves for the
+  selector); the menu's "Hidden extras" (d2k_hidden=1, from the next restart). With the patch 2000, Classic and Plus ran
+  the same, shot for shot (14 each to frame 3800, scripted; the first of Classic / Plus is the selector, a page more).
+  Without its four RISC fixes Gridrunner goes black in seconds. The ship's death flashes the whole screen blue: the
+  game's own. Our renderer: exact (--d2kcheck) at 11 frames. Smoke: hidden_gridrunner.

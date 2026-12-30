@@ -3,6 +3,7 @@
 
 #include "controls.h"
 #include "crt_menu.h"
+#include "d2k_pong.h"
 #include "settings.h"
 
 namespace d2k_menu {
@@ -24,6 +25,9 @@ void Install(bool from_launcher) {
   p.Choice("Volume", "volume", {"0", "0.25", "0.5", "0.75", "1", "1.25", "1.5"},
            {"Off", "25%", "50%", "75%", "100%", "125%", "150%"})->def_value = "1";
   p.Button("Restart the game", kRestart, true);   // (the console's reset: high scores and options are kept)
+  // (d2k_hidden.cpp: taken as the game starts, so with Restart)
+  if (!d2k_pong::Wanted())
+    p.Choice("Hidden extras (after a restart)", "d2k_hidden", {"0", "1"}, {"Off", "Gridrunner, Pong, editor"});
   p.Choice("Save slot", "state_slot", {"1", "2", "3", "4", "5"}, {"1", "2", "3", "4", "5"});
   p.Button("  Save state", menu::kSaveState)->slot_info = true;
   p.Button("  Load state", menu::kLoadState, true)->slot_info = true;

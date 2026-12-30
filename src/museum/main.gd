@@ -1670,7 +1670,7 @@ func _build_screens(ud: String) -> void:
 	room4 = Room4.new()
 	add_child(room4)
 	var room4_n0 := Exhibit.everyone.size()
-	room4.setup(self, room3, ud, SCREEN_PORT + 45)   # (and + 46: the VLM; + 47, 48: the cartridges)
+	room4.setup(self, room3, ud, SCREEN_PORT + 45)   # (and + 46: the VLM; + 47, 48, 57: the cartridges)
 	_room_owns("room4", room4_n0)   # (its games: ROOMS ONLY WHERE NEEDED)
 	_tex_step("room4")
 	room5 = Room5.new()

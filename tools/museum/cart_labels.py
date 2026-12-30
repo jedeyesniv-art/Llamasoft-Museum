@@ -9,9 +9,11 @@ carts look like this, with a Space Horse cover too"):
                                 (art\\tempest\\panels\\t2500.png, t2500_logo.png) in the same label's layout, the
                                 JAGUAR 64-BIT mark from the photo
   Museum\\art\\carts\\t2k.png     Tempest 2000's, in the console's slot (2026-12-23): its box cover's art in that layout
+  Museum\\art\\carts\\gridrunner_d2k.png   the Gridrunner hidden in Defender 2000 (2026-12-30): its own screen, taken from
+                                the game here (build\\d2k.exe --gridrunner), in that layout
 Museum\\ is not in git and never shipped as it is.
 """
-import os, sys
+import os, subprocess, sys
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageChops
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -97,6 +99,32 @@ def main():
     art = Image.composite(band, art, ImageChops.lighter(r, g).point(lambda v: 0 if v < 60 else min(255, (v - 60) * 5)))
     art.paste(mk, (14, SIZE[1] - mk.size[1] - 34), key)
     art.save(os.path.join(out, "t2k.png"))
+
+    # the hidden Gridrunner's: its screen, the title in its own look (the grid's red, the centipedes' yellow)
+    logs = os.path.join(REPO, "logs", "cart_labels")
+    os.makedirs(logs, exist_ok=True)
+    shot = os.path.join(logs, "gr.bmp")
+    subprocess.run([os.path.join(REPO, "build", "d2k.exe"), os.path.join(REPO, "Atari", "Defender 2000 (1996).jag"), "--headless",
+                    "--gridrunner", "--frames=1010", "--userdata=" + os.path.join(logs, "ud"), "--shot=1000:" + shot], check=True)
+    art = Image.open(shot).convert("RGB").resize((SIZE[0], int(SIZE[0] * 0.75)), Image.NEAREST)
+    art = art.crop((0, 225, SIZE[0], 225 + SIZE[1]))
+    shade = Image.new("L", SIZE, 0)
+    ImageDraw.Draw(shade).rectangle((0, 268, SIZE[0], SIZE[1]), fill=215)
+    art = Image.composite(Image.new("RGB", SIZE, (8, 0, 0)), art, shade.filter(ImageFilter.GaussianBlur(16)))
+    mk = photo.crop(MARK)
+    mk = mk.resize((mw, int(mk.size[1] * mw / mk.size[0])), Image.LANCZOS)
+    mk = mk.resize((290, int(mk.size[1] * 290 / mk.size[0])), Image.LANCZOS)
+    key = key.resize(mk.size, Image.LANCZOS)
+    art.paste(mk, (14, SIZE[1] - mk.size[1] - 6), key)
+    d = ImageDraw.Draw(art)
+    title = font("arialbi.ttf", 92)
+    d.text((26, 236), "GRIDRUNNER", font=title, fill=(255, 226, 40), stroke_width=5, stroke_fill=(120, 0, 0))
+    lines = ["04 JULY MIX. Jeff Minter's unfinished Gridrunner, hidden",
+             "inside Defender 2000 \u00a9 1995 and opened by MoparStephen.",
+             "There never was such a cartridge: this label is",
+             "Llamasoft Museum's own. Not for sale."]
+    for i, t in enumerate(lines): d.text((372, 356 + i * 23), t, font=small, fill=(238, 238, 240))
+    art.save(os.path.join(out, "gridrunner_d2k.png"))
     print("made", out)
 
 

@@ -55,13 +55,19 @@ func _draw() -> void:
 		# (over the cartridge, clear of it; the two side by side on screen: each centred on its own)
 		# (two cartridges side by side: the left one's tag reaches left from its stem, the right one's right - they
 		# do not cover each other)
+		# (three: the middle one's stands a row higher, over its own)
 		var side := 0.0
+		var lift := 0.0
 		for j in places.size():
 			var other: Array = main.to_page(places[j])
-			if j != i and other[0]: side = signf(at.x - (other[1] as Vector2).x)
+			if j == i or not other[0]: continue
+			var to := signf(at.x - (other[1] as Vector2).x)
+			if side * to < 0.0: lift = h * 1.25
+			side = to
+		if lift > 0.0: side = 0.0
 		var bw := w + pad_x * 2.0
 		var bx := at.x - bw / 2.0 + side * (bw / 2.0 - h * 0.6)
-		var box := Rect2(bx, at.y - h - 26.0 * u, bw, h)
+		var box := Rect2(bx, at.y - h - 26.0 * u - lift, bw, h)
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color(0.03, 0.03, 0.045, 0.82 * a)
 		sb.border_color = Color(Ui.ACCENT, a) if lit else Color(1, 1, 1, 0.12 * a)

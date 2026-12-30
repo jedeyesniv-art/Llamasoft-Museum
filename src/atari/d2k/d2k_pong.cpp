@@ -25,18 +25,23 @@
 // selector again ... The cabinet stays on the Classic page, its own attract screen: UP / DOWN hidden from the game
 // there (Hidden: no other mode on this cabinet; "B" starts a game, OPTION its options), and when the title comes
 // the pad is driven back to that page (no "B": the player starts the game).
+//
+// --gridrunner (2026-12-30, the launcher's version and the Tempest Zone's cartridge): the same way in to the page
+// d2k_hidden.cpp opens (5 pages), "B" there. The game type stays $FFFF: in play is d2k_hidden::Gridrunner. C would leave
+// for the page, whose UP / DOWN go to the other modes: neither gets through.
 #include "d2k_pong.h"
 
 #include <cstdio>
 
+#include "d2k_hidden.h"
 #include "host.h"
 
 namespace d2k_pong {
 namespace {
 
 bool on = false;
-int target = 3;   // (the game type wanted: 3 Plazma Pong, 0 Classic)
-const char* Name() { return target == 3 ? "plazma pong" : "classic"; }
+int target = 3;   // (the game type wanted: 3 Plazma Pong, 0 Classic; kGridrunner)
+const char* Name() { return target == 3 ? "plazma pong" : target == kGridrunner ? "gridrunner" : "classic"; }
 enum Phase { kToSelector, kToPong, kOptions, kDone } phase = kToSelector;
 int frame = 0, wait = 0, hold = 0, held = 0, downs = 0, last_type = 2;
 bool other = false;   // (another mode came instead)
@@ -46,12 +51,13 @@ bool start = true;    // (false: to the selector's page and no further - Classic
 
 void Enable(int type) { on = true, target = type; }
 bool On() { return on && phase != kDone; }
+bool ForGridrunner() { return on && target == kGridrunner; }
 
 uint16_t Buttons(uint8_t* ram) {
   if (!on) return 0;
   const int type = ram[0x18CD4A] << 8 | ram[0x18CD4B];
   if (phase == kDone) {   // (Classic: after a game the selector, brought up by the player - to Classic again)
-    if (other || target == 3 || type > 3 || type == target) return 0;
+    if (other || target != 0 || type > 3 || type == target) return 0;
     std::fprintf(stderr, "classic: the title (type %d) - back to the Classic page\n", type);
     last_type = type, phase = kToSelector, hold = 0, wait = 0, start = false;
   }
@@ -64,7 +70,7 @@ uint16_t Buttons(uint8_t* ram) {
   switch (phase) {
     case kToSelector:
       if (type == 0xFFFF) {
-        const int pages = ram[0xB4C00] & 0x04 ? 4 : 3;
+        const int pages = d2k_hidden::On() ? 5 : ram[0xB4C00] & 0x04 ? 4 : 3;
         downs = (target - last_type + pages) % pages;   // (DOWN goes one on: Defender 2000 -> Plazma Pong -> Classic -> Plus)
         std::fprintf(stderr, "%s: the selector, on type %d - %d down\n", Name(), last_type, downs);
         phase = kToPong, wait = 60;
@@ -81,7 +87,7 @@ uint16_t Buttons(uint8_t* ram) {
       phase = kOptions;
       return press(host::B, 150);
     case kOptions:
-      if (type == target) {
+      if (type == target || (target == kGridrunner && d2k_hidden::Gridrunner(ram))) {
         std::fprintf(stderr, "%s: running (frame %d)\n", Name(), frame);
         phase = kDone;
         return 0;
@@ -98,6 +104,8 @@ uint16_t Buttons(uint8_t* ram) {
 }
 
 uint16_t Hidden(const uint8_t* ram) {
+  if (ForGridrunner() && phase == kDone && !other)
+    return uint16_t(1u << host::Y | (d2k_hidden::Gridrunner(ram) ? 0u : 1u << host::UP | 1u << host::DOWN));
   if (!on || target != 0 || phase != kDone || other || (ram[0x18CD4A] << 8 | ram[0x18CD4B]) != 0xFFFF) return 0;
   return uint16_t(1u << host::UP | 1u << host::DOWN);
 }

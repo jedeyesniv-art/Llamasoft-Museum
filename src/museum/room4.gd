@@ -92,10 +92,13 @@ const DEFAULT_LOOK := {"vlm_effect": -1, "vlm_auto": 30, "vlm_order": 0, "vlm_ga
 	"ice": 1, "lasers": 1, "beams": 1, "music": 0, "album": "", "track": 0}
 const SHELLS := Vector2(54.0, 166.0) # the dome's nearest and furthest shells (owner 2026-12-16: the 3D 20% less, 40..180 before)
 # The cartridges on the round table beside the Jaguar (owner 2026-12-16): looked at and pressed (A, E or a click),
-# that game on the big sign as Tempest is; otherwise Tempest. [id, its name, the label's colour, the program, its args]
+# that game on the big sign as Tempest is; otherwise Tempest. [id, its name, the label's colour, the program, its args,
+# its link's port after the room's own, its tile, its tag's words]. THE THIRD (owner 2026-12-30): the Gridrunner Jeff
+# left unfinished inside Defender 2000's own cartridge, opened by MoparStephen's patch (src/atari/d2k/d2k_hidden.cpp).
 const CARTS := [
-	["d2k", "Defender 2000", Color(0.85, 0.25, 0.1), "d2k.exe", ["Atari/Defender 2000 (1996).jag", "--winsize=1536x864"]],
-	["t2500", "Tempest 2500, or Space Horse", Color(1.0, 0.16, 0.86), "tempest/t2k_native.exe", ["Tempest/Tempest 2000 (1994).jag", "--t2500"]],
+	["d2k", "Defender 2000", Color(0.85, 0.25, 0.1), "d2k.exe", ["Atari/Defender 2000 (1996).jag", "--winsize=1536x864"], 2, "defender_2000", "Defender 2000"],
+	["t2500", "Tempest 2500, or Space Horse", Color(1.0, 0.16, 0.86), "tempest/t2k_native.exe", ["Tempest/Tempest 2000 (1994).jag", "--t2500"], 3, "t2500", "Space Horse"],
+	["gridrunner_d2k", "Hidden Gridrunner", Color(0.75, 0.05, 0.05), "d2k.exe", ["Atari/Defender 2000 (1996).jag", "--gridrunner", "--winsize=1536x864"], 12, "defender_2000", "the hidden Gridrunner"],
 ]
 
 var main: Node
@@ -246,7 +249,7 @@ func setup(main_: Node, room3_: Node, ud: String, port: int) -> void:
 	_playlist()
 	for i in CARTS.size():
 		var c: Array = CARTS[i]
-		var ex := Exhibit.new(c[0], port + 2 + i, ud.path_join("room4_" + c[0]))
+		var ex := Exhibit.new(c[0], port + c[5], ud.path_join("room4_" + c[0]))
 		ex.program = c[3]
 		var args := PackedStringArray()
 		for a: String in c[4]: args.append(Paths.at(a).replace("/", "\\") if a.contains("/") else a)
@@ -538,7 +541,7 @@ func _build() -> void:
 	tags.setup(main)
 	for i in CARTS.size():
 		tags.places.append(cart_at[i] + Vector3(0, 0.07, 0))
-		tags.names.append("Play " + ["Defender 2000", "Space Horse"][i])
+		tags.names.append("Play " + (CARTS[i][7] as String))
 	if main.tries.has("zonelog"):   # (tests: where things are)
 		print("zone: stairs %.2f .. %.2f (open from %.2f), axis z %.2f, top %.2f; tv %s, visitor's spot %s, round table %s; down %.2f .. open %.2f; T3K %s, T4K %s" % [sx0, sx1, open_x, ez, TOP, str(tv_at), str(spot), str(round_at), dn0, dn_open, str(stations[0].front) if stations.size() > 0 else "-", str(stations[1].front) if stations.size() > 1 else "-"])
 
@@ -777,7 +780,7 @@ func _build_tv() -> void:
 		jag.add_child(cart)
 	Look.omni(self, Vector3(tv_at.x - 0.5, tv_at.y, ez), Color(0.4, 0.5, 1.0), 0.25, 3.0, LAYER).light_specular = 0.0   # (the glass's glow on the cloth and the floor; no bright dot of it in the glass)
 	_spot(Vector3(tx - 2.2, TOP + 4.2, ez + 0.3), Vector3(tx - 0.2, table_top, ez + 0.15), 0.9)
-	# the round table beside it (the visitor's left as they face the TV), the two other cartridges on it
+	# the round table beside it (the visitor's left as they face the TV), the other cartridges on it
 	var rt := Vector3(tx - 0.3, TOP, ez - 1.45)
 	round_at = rt
 	var leg := MeshInstance3D.new()
@@ -815,9 +818,10 @@ func _build_tv() -> void:
 	var across := to_visitor.cross(Vector3.UP)
 	for i in CARTS.size():
 		var c: Array = CARTS[i]
+		var off := i - (CARTS.size() - 1) / 2.0
 		var holder := Node3D.new()
-		holder.position = rt + Vector3(0, 0.98, 0) + across * ((i - 0.5) * 0.22) + to_visitor * 0.06
-		holder.rotation.y = atan2(to_visitor.x, to_visitor.z) + (0.5 - i) * 0.22
+		holder.position = rt + Vector3(0, 0.98, 0) + across * (off * 0.21) + to_visitor * (0.06 - 0.05 * absf(off))
+		holder.rotation.y = atan2(to_visitor.x, to_visitor.z) - off * 0.22
 		add_child(holder)
 		Look.box(holder, Vector3(-0.06, 0, -0.078), Vector3(0.06, 0.058, -0.042), black, LAYER)   # (the rest)
 		var cart := _cart(c[0], c[2])
@@ -1252,7 +1256,7 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, active := true, in_
 		st.update(delta, p, pad, hz, lead, active and in_part)
 	if frames > 600: prof.stations = prof.get("stations", 0) + Time.get_ticks_usec() - ts
 	prompt = ""
-	about = "" if not near_tv or playing else ("t2k" if aimed < 0 else ["defender_2000", "t2500"][aimed])
+	about = "" if not near_tv or playing else ("t2k" if aimed < 0 else CARTS[aimed][6] as String)
 	if playing and game < 0 and tv_film != null and not _t2k_live(): prompt = "Tempest 2000 is starting..."
 	elif playing: prompt = ("Tempest 2000" if game < 0 else CARTS[game][1]) + "\n{BACK} Its menu\n{R3} %s\n{LEAVE} Close" % VIEWS[(view + 1) % VIEWS.size()]
 	elif near_tv and aimed >= 0: prompt = ""   # (its tag over the cartridge says it: zone_tags.gd)

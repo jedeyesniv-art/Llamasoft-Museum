@@ -781,6 +781,11 @@ const Game::Edition kRmcStEditions[] = {
     {"ste", "1 MB STE", "--program=REVSTE1M.TOS", "rmc_st"},
     {"tt", "TT MEGAMIX", "--program=REVTT.TOS", "rmc_tt"},
 };
+// Defender 2000, and the Gridrunner Jeff Minter left unfinished in its cartridge (src/atari/d2k/d2k_hidden.cpp).
+const Game::Edition kD2kEditions[] = {
+    {"d2k", "DEFENDER 2000", "", "defender_2000"},
+    {"gridrunner", "HIDDEN GRIDRUNNER", "--gridrunner ", "defender_2000"},
+};
 // Atari\ (the game files): next to the launcher, or in a folder above it (the repo's own, from build\).
 fs::path AtariDir(const fs::path& base) {
   std::error_code ec;
@@ -1017,6 +1022,7 @@ std::vector<Game> MakeGames(const fs::path& base) {
       }
     } else if (x.kind == Kind::Program) {
       if (std::strcmp(x.id, "grpp") == 0) x.editions.assign(std::begin(kGrppEditions), std::end(kGrppEditions));
+      if (std::strcmp(x.id, "defender_2000") == 0) x.editions.assign(std::begin(kD2kEditions), std::end(kD2kEditions));
       if (std::strcmp(x.id, "rmc_st") == 0) x.editions.assign(std::begin(kRmcStEditions), std::end(kRmcStEditions));
       if (std::strcmp(x.id, "super_gridrunner") == 0) {
         x.editions.assign(std::begin(kSgrEditions), std::end(kSgrEditions));

@@ -282,12 +282,16 @@ def make_checks(versions):
                    [os.path.join(B, 'd2k.exe'), os.path.join(ROOT, 'Atari', 'Defender 2000 (1996).jag'), '--headless',
                     '--frames=2000', ud('defender_2000'), '--press=900:b', '--press=1100:b', '--press=1300:b'] + a, s))
     # ... and its Plazma Pong, a second player joining at 1200 (their paddle up, the score from 0 - 0)
+    g, gs = shot_args('hidden_gridrunner', (1000, 1400))
     a, s = shot_args('plazma_pong', (1190, 1400))
     c.append(Check('plazma_pong', 'defender_2000',
                    [os.path.join(B, 'd2k.exe'), os.path.join(ROOT, 'Atari', 'Defender 2000 (1996).jag'), '--headless',
                     '--plazma-pong', '--frames=1410', ud('plazma_pong'), '--press2=1200:up:60'] + a, s))
     # ... and straight into Classic (the museum's Defender cabinet)
     a, s = shot_args('classic_defender', (1000, 1490))
+    c.append(Check('hidden_gridrunner', 'defender_2000',   # (d2k_hidden.cpp)
+                   [os.path.join(B, 'd2k.exe'), os.path.join(ROOT, 'Atari', 'Defender 2000 (1996).jag'), '--headless',
+                    '--gridrunner', '--frames=1410', ud('hidden_gridrunner'), '--press=1100:b:200'] + g, gs))
     c.append(Check('classic_defender', 'defender_2000',
                    [os.path.join(B, 'd2k.exe'), os.path.join(ROOT, 'Atari', 'Defender 2000 (1996).jag'), '--headless',
                     '--classic', '--frames=1500', ud('classic_defender')] + a, s))

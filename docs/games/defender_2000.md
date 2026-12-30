@@ -64,11 +64,17 @@ fire" switches that off).
 - **Atari Jaguar (1996)** - the cartridge, run on an emulated Jaguar with our own renderer on top: smooth motion at
   the display's rate (the game updates 30 times a second), a wide screen, and the cartridge's art upscaled four
   times. Each of these can be switched off, down to the Jaguar's own picture.
+- **Hidden Gridrunner** - "Gridrunner (04 July mix)", a Gridrunner Jeff Minter started and left inside the cartridge
+  with no way to reach it: the red grid, centipedes with long bright trails, the zappers at the edges. It is
+  unfinished: no score, no lives, no end. {LS} or the d-pad moves, {A} fires. Opened by MoparStephen's patch.
 
 ## In this collection
 - The game is the original cartridge program, run by d2k.exe on the Virtual Jaguar core (GPL-3), from this
   project's "Llamasoft on the Atari". Our native renderer redraws the game's own objects; the game itself is not
   changed.
+- Our menu's "Hidden extras" (off at first; it takes a restart) adds two pages to the game's own menu, Plazma Pong and
+  the hidden Gridrunner, and a landscape editor to Classic: hold Option ({Y}) and fly up or down to raise or lower
+  the ground. Nothing saves it. The cartridge file is never changed.
 - Wide screen shows more of the game's world past the 4:3 edges; by default only in Defender 2000 mode.
 - Thrust and reverse on buttons are ours (the Jaguar game turns and thrusts with the pad's left and right).
 - Save states in five slots; the cartridge's own saved scores and options are kept between sessions.
@@ -91,6 +97,7 @@ fire" switches that off).
 
 ## Sources
 - src/catalogue.cpp (1996-02-14: Wikipedia, Defender 2000), src/launcher.cpp (tile, maker line, d2k.exe, file)
+- MoparStephen's patch "Defender 2000 - hidden content" (2026): src/atari/d2k/d2k_hidden.cpp
 - docs/atari/D2K.md (the program, the core, saves, the art pack, packaging, the playtest notes)
 - src/atari/d2k/d2k_menu.cpp (default buttons, menu choices), src/atari/d2k/main.cpp (keyboard, picture keys)
 - res/atari/README.txt (controls and picture keys; copyright line), docs/atari/README.md ("Defender 2000, from the

@@ -208,7 +208,7 @@ func playing_now() -> Array:
 	if m.room4 != null:
 		if m.room4.playing:
 			if m.room4.game < 0: return ["t2k", m.room4.t2k]
-			return [["defender_2000", "t2500"][m.room4.game], m.room4.carts[m.room4.game]]
+			return [m.room4.CARTS[m.room4.game][6], m.room4.carts[m.room4.game]]
 		for i in m.room4.stations.size():
 			if m.room4.stations[i].playing: return [["t3k", "t4k"][i], null]
 	if m.room5 != null and m.room5.vlm_played: return ["vlm2", m.room5.vlm2]

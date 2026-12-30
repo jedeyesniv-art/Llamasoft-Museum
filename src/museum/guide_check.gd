@@ -44,7 +44,7 @@ func run(m: Node) -> void:
 	for i in pad.GAMES.size(): _state("the iPad %d" % i, [[m.ipad_carry, "held", true], [pad, "game", i], [pad, "exhibit", m.vita.exhibit]], pad.GAMES[i][0])
 	for i in 6: _state("the Panopticon %d" % (i + 1), [[m.room2, "cur", i + 1]], "syncro_ii" if i == 4 else "psychedelia" if i == 5 else "batalyx")
 	for i in m.room3.DISKS.size(): _state("the disk %d" % i, [[m.room3, "at", m.room3.At.PLAY], [m.room3, "hand", i]], m.room3.DISKS[i][1])
-	for i in [-1, 0, 1]: _state("the Jaguar %d" % i, [[m.room4, "playing", true], [m.room4, "game", i]], ["t2k", "defender_2000", "t2500"][i + 1])
+	for i in [-1, 0, 1, 2]: _state("the Jaguar %d" % i, [[m.room4, "playing", true], [m.room4, "game", i]], ["t2k", "defender_2000", "t2500", "defender_2000"][i + 1])
 	for i in 2: _state("the station %d" % i, [[m.room4.stations[i], "playing", true]], ["t3k", "t4k"][i])
 	for i in 2: _state("the Zone's panel %d" % i, [[m.room4, "synth", true], [m.room4, "synth_sel", i]], ["vlm", "vlm2"][i])
 	_state("the tunnel", [[m.room5, "vlm_played", true]], "vlm2")

@@ -37,6 +37,7 @@
 #include "d2k.h"
 #include "d2k_menu.h"
 #include "gpulog.h"
+#include "d2k_hidden.h"
 #include "d2k_pong.h"
 #include "host.h"
 #include "jagsurvey.h"
@@ -277,7 +278,8 @@ const char* kSettingsHeader = "# Defender 2000 (d2k.exe) settings. Edit while th
 void touch::Describe(touch::Layout* l) {
   constexpr uint32_t kA = 1, kB = 2, kY = 8, kReverseLB = 16, kThrustRT = 128;
   l->stick = Stick::Eight;
-  if (!d2k::InPlay()) l->buttons = kA | kB | kY;
+  if (d2k_pong::ForGridrunner()) l->buttons = kA;
+  else if (!d2k::InPlay()) l->buttons = kA | kB | kY;
   else if (settings::Str("d2k_stick_lr", "game") != "off") l->buttons &= ~(kReverseLB | kThrustRT);
 }
 #endif
@@ -318,6 +320,7 @@ int main(int argc, char** argv) {
     else if (a == "--exhibit-raw") exhibit_raw = true;
     else if (a.rfind("--exhibit=", 0) == 0) exhibit_port = std::atoi(val("--exhibit=").c_str());
     else if (a == "--plazma-pong") d2k_pong::Enable();   // (straight into the hidden Plazma Pong: d2k_pong.cpp)
+    else if (a == "--gridrunner") d2k_pong::Enable(d2k_pong::kGridrunner);   // (... the unfinished Gridrunner: d2k_hidden.cpp)
     else if (a == "--classic") d2k_pong::Enable(0);      // (... into Classic Defender: the museum's Defender cabinet)
     else if (a.rfind("--frames=", 0) == 0) frames = std::atoi(val("--frames=").c_str());
     else if (a.rfind("--winsize=", 0) == 0) {
@@ -417,6 +420,12 @@ int main(int argc, char** argv) {
   }
   std::fprintf(stderr, "loaded %s: %.3f fps, %.0f Hz audio\n", rom.c_str(), host::Fps(), host::SampleRate());
   if (!d2k::IsDefender(rom)) std::fprintf(stderr, "d2k: %s doesn't look like Defender 2000 (by its name)\n", rom.c_str());
+  // The hidden extras (d2k_hidden.h): for --gridrunner, or the menu's setting; the museum's cabinets have their own mode.
+  auto extras = [] {
+    return d2k_pong::Wanted() ? d2k_pong::ForGridrunner() : settings::Num("d2k_hidden", 0) != 0;
+  };
+  if (!d2k_hidden::Apply(jagMemSpace, extras()) && extras())
+    std::fprintf(stderr, "hidden extras: not this cartridge\n");
   d2k::Install();
   const fs::path udir = fs::absolute(userdata);
   if (!start_state.empty()) {   // --state=<file>: start from a save state (tests)
@@ -469,7 +478,7 @@ int main(int argc, char** argv) {
       d2k_pong::Match(jagMemSpace, two, &in.buttons, &in2.buttons);
       host::SetInput(0, in);
       host::SetInput(1, in2);
-      if (f == reset_at) host::Reset();
+      if (f == reset_at) d2k_hidden::Apply(jagMemSpace, extras()), host::Reset();
       gpulog::SetFrame(f);
       jagsurvey::SetFrame(f);
       if (f == load_at) {
@@ -661,6 +670,7 @@ int main(int argc, char** argv) {
       switch (menu::Update(nav, now)) {
         case menu::kQuit: running = false; break;
         case d2k_menu::kRestart:
+          d2k_hidden::Apply(jagMemSpace, extras());
           host::Reset();
           host::Audio().clear();
           menu::Toast("Game restarted", now);
@@ -697,8 +707,9 @@ int main(int argc, char** argv) {
 
     // PLAZMA PONG IN THE MUSEUM (2026-12-23, owner: "the performance was rough"). The way in - 15 s of Defender 2000's
     // title - runs as fast as it goes, unseen and unheard (the cabinet's film plays on meanwhile).
+    // (Gridrunner so from the launcher too: a few seconds of black, not the title driven by nobody)
     const bool pong = museum.on && d2k_pong::Wanted();
-    if (pong && d2k_pong::On()) {
+    if ((pong || d2k_pong::ForGridrunner()) && d2k_pong::On()) {
       for (const uint64_t t0 = SDL_GetTicksNS(); d2k_pong::On() && SDL_GetTicksNS() - t0 < 14000000;) {
         host::Input in;
         in.buttons = d2k_pong::Buttons(jagMemSpace);

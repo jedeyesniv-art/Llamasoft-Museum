@@ -1367,7 +1367,10 @@ floor plan only:
 - ALL THE TEMPESTS: Tempest 3000's station (left, 80 degrees round; its DVD loading; VLM-2 in depth takes the dome
   while it leads) and Tempest 4000's (right; Steam, our helper); each a sign that the game takes when played; only the
   near station runs.
-- Tests: --x=warp7..9, 12, 19, zonetv, zoneplay, cart0 / cart1, t3kgo, synthgo, panel0..2 (+ panelhide, panelrow),
+- THE THIRD CARTRIDGE (owner 2026-12-30): the Gridrunner hidden in Defender 2000 (room4.gd CARTS: d2k.exe --gridrunner;
+  docs/atari/D2K.md THE HIDDEN EXTRAS), a label of ours (cart_labels.py). Each cartridge's link port, tile and tag are in
+  CARTS now (the third's + 12: + 4 is Tempest 3000's); the middle tag stands a row higher.
+- Tests: --x=warp7..9, 12, 19, zonetv, zoneplay, cart0 / cart1 / cart2 (with zonetv), t3kgo, synthgo, panel0..2 (+ panelhide, panelrow),
   zonelog (where things are: the Zone's axis is z -62.5), noshow, climb, prof. Open: T2K's title too fast in our
   emulator; the logo film's seam; the jaguar's model; the T2K screens' colours.
 - THE OVERHAUL (2026-12-18, the owner's list; for the owner to walk):
