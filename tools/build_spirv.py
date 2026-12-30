@@ -1,4 +1,4 @@
-"""Compiles src/shaders/*.frag.hlsl and *.comp.hlsl to SPIR-V (Vulkan: Android, later Linux) with the Android NDK's glslc and writes
+"""Compiles src/shaders/*.frag.hlsl, *.vert.hlsl and *.comp.hlsl to SPIR-V (Vulkan: Android, later Linux) with the Android NDK's glslc and writes
 src/shaders/<name>.spv.h (committed, as tools/build_shaders.py's .dxil.h: a normal build needs no shader compiler).
 Each texture and its sampler become one combined sampler: set 2 binding n for t<n>, the uniforms set 3 - SDL GPU's layout.
 usage: build_spirv.py [folder of .frag.hlsl files ...]"""
@@ -14,7 +14,7 @@ def main():
         sys.exit('glslc not found (the Android NDK, in ANDROID_HOME)')
     dirs = sys.argv[1:] or [os.path.join(ROOT, 'src', 'shaders')]
     with tempfile.TemporaryDirectory() as tmp:
-        for hlsl in sorted(f for d in dirs for k in ('frag', 'comp') for f in glob.glob(os.path.join(d, '*.%s.hlsl' % k))):
+        for hlsl in sorted(f for d in dirs for k in ('frag', 'comp', 'vert') for f in glob.glob(os.path.join(d, '*.%s.hlsl' % k))):
             name, kind = os.path.basename(hlsl)[:-len('.hlsl')].rsplit('.', 1)
             out = os.path.join(tmp, name + '.spv')
             subprocess.run([tool[-1], '-x', 'hlsl', '-fshader-stage=' + kind, '-fentry-point=main',

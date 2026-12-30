@@ -52,7 +52,7 @@ bool Open(const std::string& name) {
   if (g_map) g_view = static_cast<const Block*>(MapViewOfFile(g_map, FILE_MAP_READ, 0, 0, sizeof(Block)));
   REXLOG_INFO("show pad: {} {} ({})", name, g_view ? "open: the viewer's sticks are Neon's" : "can't be opened",
               g_view ? 0 : GetLastError());
-#else
+#elif !defined(__ANDROID__)   // (no Lightshow there)
   if (const int fd = shm_open(name.c_str(), O_RDONLY, 0); fd >= 0) {
     void* m = mmap(nullptr, sizeof(Block), PROT_READ, MAP_SHARED, fd, 0);
     close(fd);

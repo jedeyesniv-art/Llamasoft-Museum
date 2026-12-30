@@ -30,7 +30,11 @@
 #include <windows.h>
 #else   // the macOS port (Apple silicon)
 #include <SDL3/SDL.h>
+#ifdef __ANDROID__
+#include <android/log.h>
+#else
 #include <mach-o/dyld.h>
+#endif
 #include <sys/mman.h>
 #include <unistd.h>
 #define _byteswap_ulong __builtin_bswap32
@@ -65,12 +69,16 @@ bool Commit(uint32_t address, uint32_t size) {
   return VirtualAlloc(g_base + address, size, MEM_COMMIT, PAGE_READWRITE) != nullptr;
 }
 #else
+#ifdef __ANDROID__
+std::filesystem::path ExeDir() { return SDL_GetBasePath(); }   // (the app's lightsynth/Neon: src/android/shim.cpp)
+#else
 std::filesystem::path ExeDir() {
   char path[4096];
   uint32_t n = sizeof path;
   if (_NSGetExecutablePath(path, &n) != 0) return std::filesystem::current_path();
   return std::filesystem::weakly_canonical(path).parent_path();
 }
+#endif
 
 // The 4 GB is mapped readable and writable at once (Load): macOS backs pages only when touched, zeroed.
 bool Commit(uint32_t, uint32_t) { return g_base != nullptr; }
@@ -105,9 +113,14 @@ FILE* LogFile() {
   std::filesystem::path path = REXCVAR_GET(log_file);
   if (path.empty()) {
     std::error_code ec;
-    std::filesystem::create_directories(ExeDir() / "logs", ec);
-    path = ExeDir() / "logs" / "neon.log";
-    std::filesystem::rename(path, ExeDir() / "logs" / "neon.previous.log", ec);   // (the run before, kept)
+#ifdef __ANDROID__
+    const std::filesystem::path logs = ExeDir() / "userdata" / "logs";   // (userdata: the player's folder, seen over USB)
+#else
+    const std::filesystem::path logs = ExeDir() / "logs";
+#endif
+    std::filesystem::create_directories(logs, ec);
+    path = logs / "neon.log";
+    std::filesystem::rename(path, logs / "neon.previous.log", ec);   // (the run before, kept)
   }
 #ifdef _WIN32
   g_log = _wfopen(path.wstring().c_str(), L"w");
@@ -197,6 +210,9 @@ namespace neon_lite {
 void Log(Level level, std::string_view text) {
   static const char* names[] = {"debug", "info", "warning", "error"};
   std::lock_guard lock(g_log_mutex);
+#ifdef __ANDROID__
+  __android_log_print(ANDROID_LOG_INFO, "neon", "%.*s", int(text.size()), text.data());
+#endif
   FILE* f = LogFile();
   if (!f) return;
 #ifdef _WIN32

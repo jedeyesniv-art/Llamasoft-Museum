@@ -26,6 +26,7 @@ OTHERS = {
     'trip_a_tron': ('tripatron', '--program=TRIP.PRG --from-launcher=lightsynth'),
     'vlm': ('vlm', '--from-launcher'),
     'vlm2': ('vlm2', '--from-launcher'),
+    'neon': ('neon', '--neon_from_launcher=true'),
     't2k_jaguar': ('t2k', '--from-launcher'),
     't2k_native': ('t2k_native', '--from-launcher'),
     't2500': ('t2k_native', '--t2500 --from-launcher'),

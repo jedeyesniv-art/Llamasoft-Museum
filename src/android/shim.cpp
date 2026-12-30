@@ -113,7 +113,7 @@ const char* LM_GetBasePath() {
     // (the folded-in collections' programs live in folders of their own, as in a PC play folder)
     static const struct { const char *program, *folder; } kFolders[] = {
         {"psychedelia", "lightsynth/"}, {"colourspace", "lightsynth/"}, {"vlm", "lightsynth/"}, {"vlm2", "lightsynth/"},
-        {"tripatron", "lightsynth/Trip-A-Tron/"}, {"t2k", "tempest/"}, {"t2k_native", "tempest/"}, {"t3k", "tempest/"}};
+        {"tripatron", "lightsynth/Trip-A-Tron/"}, {"neon", "lightsynth/Neon/"}, {"t2k", "tempest/"}, {"t2k_native", "tempest/"}, {"t3k", "tempest/"}};
     for (const auto& f : kFolders)
       if (Env("LM_PROGRAM") == f.program) b += f.folder;
     return b;

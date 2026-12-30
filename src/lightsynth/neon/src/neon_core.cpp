@@ -13,6 +13,9 @@
 #ifdef _WIN32
 #include <windows.h>
 #include <bcrypt.h>
+#elif defined(__ANDROID__)
+#include "../../../update/sha256.h"
+#include <unistd.h>
 #else   // the macOS port: CommonCrypto's SHA-256, /usr/bin/tar for zips
 #include <CommonCrypto/CommonDigest.h>
 #include <fcntl.h>
@@ -98,6 +101,8 @@ int RunTar(const std::filesystem::path& zip, const std::filesystem::path& into, 
   return int(RunHidden(Tar() + L" -xf \"" + zip.wstring() + L"\" -C \"" + into.wstring() + L"\" \"" + m + L"\"",
                        output_file));
 }
+#elif defined(__ANDROID__)   // (zips are opened by the launcher: android::TakeFiles)
+int RunTar(const std::filesystem::path&, const std::filesystem::path&, const std::string&, const std::filesystem::path&) { return -1; }
 #else
 int RunTar(const std::filesystem::path& zip, const std::filesystem::path& into, const std::string& member,
            const std::filesystem::path& output_file) {
@@ -122,6 +127,11 @@ int RunTar(const std::filesystem::path& zip, const std::filesystem::path& into, 
 }  // namespace
 
 std::string Sha256Hex(const uint8_t* data, size_t size) {
+#ifdef __ANDROID__
+  Sha256 sha;
+  sha.Add(data, size);
+  return sha.Hex();
+#else
   uint8_t hash[32] = {};
 #ifdef _WIN32
   if (!BCRYPT_SUCCESS(BCryptHash(BCRYPT_SHA256_ALG_HANDLE, nullptr, 0, const_cast<PUCHAR>(data), ULONG(size), hash,
@@ -133,6 +143,7 @@ std::string Sha256Hex(const uint8_t* data, size_t size) {
   std::string hex;
   for (uint8_t b : hash) hex += fmt::format("{:02x}", b);
   return hex;
+#endif
 }
 
 const char* XexName() {

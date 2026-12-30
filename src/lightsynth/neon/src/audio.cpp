@@ -14,6 +14,10 @@
 #include "mac_audio.h"   // (the collection's src/: the macOS port's system audio tap)
 #endif
 
+#ifdef __ANDROID__
+#include "../../../android/music_source.h"
+#endif
+
 #include <rex/cvar.h>
 #include <rex/logging.h>
 
@@ -97,6 +101,14 @@ bool StartLoopback() {
   g_sample_rate = rate;
   REXLOG_INFO("neon audio: listening to the Mac's output (system audio tap, {} Hz)", rate);
   SetNowPlaying("whatever the Mac is playing");
+  return true;
+#elif defined(__ANDROID__)   // (the player's own music, or the microphone)
+  uint32_t rate = 0;
+  if (!g_device_started) {
+    if (!music_source::Start([](const float* frames, uint32_t count) { if (!g_player) PushFrames(frames, count, 2); }, &rate)) return false;
+    g_device_started = true;
+  }
+  SetNowPlaying("the Music folder, or the microphone");
   return true;
 #else
   ma_device_config config = ma_device_config_init(ma_device_type_loopback);
@@ -436,6 +448,9 @@ bool PlayFiles(const std::vector<std::filesystem::path>& sources) {
 bool ListenToPc() {
   std::lock_guard lock(g_playlist_mutex);
   if (g_mode == Mode::Loopback) return true;
+#ifdef __ANDROID__   // (one source, started once: no music files of Neon's own here)
+  return StartLoopback() ? (g_mode = Mode::Loopback, true) : false;
+#endif
   if (g_device_started) {  // the playback device (music files)
     ma_device_uninit(&g_device);
     g_device_started = false;
@@ -462,10 +477,17 @@ void PlayerOn(bool on) {
     if (g_mode == Mode::Files) ListenToPc();   // (the files stop)
     g_sample_rate = PlaybackRate;
     g_player = true;
+#ifdef __ANDROID__
+    if (g_device_started) music_source::Hold(true);
+#endif
     return;
   }
   g_player = false;
+#ifdef __ANDROID__   // (its rate is ours: 48000)
+  if (g_device_started) music_source::Hold(false);
+#else
   if (g_mode == Mode::Loopback) g_sample_rate = g_device.sampleRate;
+#endif
 }
 
 void FromPlayer(const float* stereo, uint32_t frames) {

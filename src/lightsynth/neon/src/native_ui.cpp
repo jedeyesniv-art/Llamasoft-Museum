@@ -22,8 +22,10 @@
 #ifdef _WIN32
 #include <windows.h>
 #else
+#ifndef __ANDROID__
 #include <crt_externs.h>   // (the macOS port: _NSGetArgv for the restart)
 #include <mach-o/dyld.h>
+#endif
 #include <unistd.h>
 #endif
 
@@ -71,7 +73,9 @@ uint64_t Now() { return SDL_GetTicksNS(); }
 // process (a setting that applies only at start changed).
 void Restart() {
   REXLOG_INFO("neon: restarting for the new settings");
-#ifndef _WIN32
+#ifdef __ANDROID__
+  return;   // (ApplyChanges: from the next start)
+#elif !defined(_WIN32)
   // macOS: the same program and arguments in this process (exec keeps the process id, so the launcher, waiting on
   // it, just goes on waiting)
   char path[4096] = {};
@@ -108,8 +112,13 @@ void ApplyChanges(uint64_t now) {
     REXLOG_INFO("neon: vsync {}", v == "0" ? "off" : "on");
   }
   if (!g_restart_at && settings::Str("render_scale", "auto") != g_started_scale) {
+#ifdef __ANDROID__
+    g_started_scale = settings::Str("render_scale", "auto");
+    menu::Toast("Neon uses it from its next start", now);
+#else
     menu::Toast("Restarting Neon with the new setting...", now);
     g_restart_at = now + 900000000ull;
+#endif
   }
 }
 
@@ -146,11 +155,16 @@ static void InstallPage() {
   p.Button("Resume", menu::kClose, true);
   p.Header("NEON");
   p.Choice("Readout (preset, music, fps)", "readout", {"0", "1"}, {"Off", "On"});
+#ifndef __ANDROID__   // (there: the Music folder or the microphone, src/android/music_source.h)
   p.Button("Listen to the PC", kListen, true);
   p.Button("Play music files...  (O)", kFiles, true);
   p.Button("Play a music folder...  (Shift+O)", kFolder, true);
+#endif
   musicplayer::Add(p);
   p.Header("CONTROLS");
+#ifdef __ANDROID__
+  p.Info("LT / RT on the screen", "Preset");
+#endif
   p.Info("D-pad left / right", "Preset");
   p.Info("D-pad up / down", "Bank");
   p.Info("Left stick", "Zoom (up / down), roll");

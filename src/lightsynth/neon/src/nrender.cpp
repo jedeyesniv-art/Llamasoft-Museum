@@ -11,6 +11,9 @@
 #ifdef __APPLE__   // the macOS port: Metal (tools/build_shaders_msl.py from the same HLSL)
 #include "../../shaders/neon_ps.msl.h"
 #include "../../shaders/neon_vs.msl.h"
+#elif defined(__ANDROID__)   // Vulkan (tools/build_spirv.py)
+#include "../../shaders/neon_ps.spv.h"
+#include "../../shaders/neon_vs.spv.h"
 #else
 #include "../../shaders/neon_ps.dxil.h"
 #include "../../shaders/neon_vs.dxil.h"
@@ -52,6 +55,9 @@ SDL_GPUShader* Shader(SDL_GPUDevice* dev, const unsigned char* code, size_t size
 #ifdef __APPLE__
   ci.entrypoint = "main0";
   ci.format = SDL_GPU_SHADERFORMAT_MSL;
+#elif defined(__ANDROID__)
+  ci.entrypoint = "main";
+  ci.format = SDL_GPU_SHADERFORMAT_SPIRV;
 #else
   ci.entrypoint = "main";
   ci.format = SDL_GPU_SHADERFORMAT_DXIL;
@@ -78,6 +84,10 @@ bool Renderer::Create(SDL_GPUDevice* dev) {
   if (!dev_ || !(SDL_GetGPUShaderFormats(dev_) & SDL_GPU_SHADERFORMAT_MSL)) return false;
   vs_ = Shader(dev_, k_neon_vs_msl, sizeof k_neon_vs_msl, SDL_GPU_SHADERSTAGE_VERTEX, 0);
   ps_ = Shader(dev_, k_neon_ps_msl, sizeof k_neon_ps_msl, SDL_GPU_SHADERSTAGE_FRAGMENT, 3);
+#elif defined(__ANDROID__)
+  if (!dev_ || !(SDL_GetGPUShaderFormats(dev_) & SDL_GPU_SHADERFORMAT_SPIRV)) return false;
+  vs_ = Shader(dev_, k_neon_vs_spv, sizeof k_neon_vs_spv, SDL_GPU_SHADERSTAGE_VERTEX, 0);
+  ps_ = Shader(dev_, k_neon_ps_spv, sizeof k_neon_ps_spv, SDL_GPU_SHADERSTAGE_FRAGMENT, 3);
 #else
   if (!dev_ || !(SDL_GetGPUShaderFormats(dev_) & SDL_GPU_SHADERFORMAT_DXIL)) return false;
   vs_ = Shader(dev_, k_neon_vs_dxil, sizeof k_neon_vs_dxil, SDL_GPU_SHADERSTAGE_VERTEX, 0);

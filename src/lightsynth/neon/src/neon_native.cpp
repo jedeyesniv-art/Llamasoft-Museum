@@ -36,11 +36,18 @@ REX_EXTERN(sub_920A5210);   // the dashboard's main(): our hook (native_driver.c
 #ifdef _WIN32
 #include <windows.h>
 #else   // the macOS port
+#ifndef __ANDROID__
 #include <mach-o/dyld.h>
+#endif
 #include <unistd.h>
 #include "../../show_frames.h"   // (the collection's: the macOS Lightshow's frames)
 #endif
 
+#ifdef __ANDROID__
+#include "../../../android/touch.h"
+// The screen's own buttons: A, B, START, and LT / RT = the presets (no d-pad there: ReadPad)
+void touch::Describe(touch::Layout* l) { l->buttons = 1 | 2 | 64 | 128 | 256; }
+#endif
 #include "../../../musicbox/player.h"
 #include "../../../exhibit_link.h"   // (THE MUSEUM: the Bootleg Llamasoft Collection's addition)
 #include "audio.h"
@@ -74,6 +81,8 @@ REXCVAR_DEFINE_BOOL(neon_cloud, false, "Neon", "The museum: each frame's geometr
 REXCVAR_DEFINE_BOOL(neon_cloud_log, false, "Neon", "Tests: neon_cloud's figures into the log, every 60 frames");
 REXCVAR_DEFINE_STRING(neon_shot, "", "Neon", "Tests: F:<file.bmp>[,F:<file.bmp>...] - the window after Neon's frame F, saved; quits after the last");
 
+REXCVAR_DEFINE_BOOL(neon_bench, false, "Neon", "Tests: frames as fast as they come (no 60 a second, no vsync): the speed in the log");
+
 namespace {
 
 // (not rex::filesystem::GetExecutableFolder: it aborts outside the SDK's own app start-up)
@@ -82,6 +91,8 @@ std::filesystem::path ExeDir() {
   wchar_t path[MAX_PATH * 4] = {};
   GetModuleFileNameW(nullptr, path, DWORD(std::size(path)));
   return std::filesystem::path(path).parent_path();
+#elif defined(__ANDROID__)
+  return SDL_GetBasePath();   // (the app's lightsynth/Neon: src/android/shim.cpp)
 #else
   char path[4096] = {};
   uint32_t n = sizeof path;
@@ -184,6 +195,13 @@ native::Pad ReadPad(SDL_Gamepad* pad, const bool* keys, bool keyboard) {
       if (SDL_GetGamepadButton(pad, m.b)) p.buttons |= m.bit;
     p.lt = uint8_t(std::clamp(SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) / 128, 0, 255));
     p.rt = uint8_t(std::clamp(SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) / 128, 0, 255));
+#ifdef __ANDROID__
+    if (SDL_IsJoystickVirtual(SDL_GetGamepadID(pad))) {   // (the touch controls)
+      if (p.lt > 128) p.buttons |= 0x4;
+      if (p.rt > 128) p.buttons |= 0x8;
+      p.lt = p.rt = 0;
+    }
+#endif
     p.lx = stick(SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTX));
     p.ly = int16_t(-stick(SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTY)));   // (XInput: up is +)
     p.rx = stick(SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_RIGHTX));
@@ -320,6 +338,8 @@ int main(int argc, char** argv) {
     SDL_SetStringProperty(props, SDL_PROP_RENDERER_CREATE_NAME_STRING, "gpu");
 #ifdef __APPLE__
     SDL_SetBooleanProperty(props, SDL_PROP_RENDERER_CREATE_GPU_SHADERS_MSL_BOOLEAN, true);
+#elif defined(__ANDROID__)
+    SDL_SetBooleanProperty(props, SDL_PROP_RENDERER_CREATE_GPU_SHADERS_SPIRV_BOOLEAN, true);
 #else
     SDL_SetBooleanProperty(props, SDL_PROP_RENDERER_CREATE_GPU_SHADERS_DXIL_BOOLEAN, true);
 #endif
@@ -328,13 +348,17 @@ int main(int argc, char** argv) {
   }
 #ifdef __APPLE__
   if (!ren) Fail(std::string("Neon needs Metal (SDL's GPU renderer): ") + SDL_GetError());
+#elif defined(__ANDROID__)
+  if (!ren) Fail(std::string("Neon needs Vulkan: ") + SDL_GetError());
 #else
   if (!ren) Fail(std::string("Neon needs Direct3D 12 (SDL's GPU renderer): ") + SDL_GetError());
 #endif
-  SDL_SetRenderVSync(ren, native_ui::Vsync() && !museum.on ? 1 : 0);
+  SDL_SetRenderVSync(ren, native_ui::Vsync() && !museum.on && !REXCVAR_GET(neon_bench) ? 1 : 0);
   nrender::Renderer neon;
 #ifdef __APPLE__
   if (!neon.Create(SDL_GetGPURendererDevice(ren))) Fail("Neon's renderer couldn't start (MSL shaders on Metal)");
+#elif defined(__ANDROID__)
+  if (!neon.Create(SDL_GetGPURendererDevice(ren))) Fail("Neon's renderer couldn't start (SPIR-V shaders on Vulkan)");
 #else
   if (!neon.Create(SDL_GetGPURendererDevice(ren))) Fail("Neon's renderer couldn't start (DXIL shaders on D3D12)");
 #endif
@@ -343,6 +367,9 @@ int main(int argc, char** argv) {
   if (scale <= 0) {
     const SDL_DisplayMode* m = SDL_GetDesktopDisplayMode(SDL_GetPrimaryDisplay());
     scale = m ? int(std::floor(std::min(m->w / 1280.0, m->h / 720.0) + 0.01)) : 1;
+#ifdef __ANDROID__
+    scale = 1;   // (a phone's graphics; more is in the menu)
+#endif
   }
   neon.SetScale(std::clamp(scale, 1, 4));
   neon.SetFillScreen(REXCVAR_GET(neon_fill_screen));
@@ -409,6 +436,9 @@ int main(int argc, char** argv) {
   uint32_t played = 0;
   int exit_code = 0;
   bool run = true;
+  // the speed, into the log every 5 seconds: Neon's frames, the pictures shown, what a frame costs this thread
+  uint64_t speed_at = SDL_GetTicksNS(), play_ns = 0, play_worst = 0;
+  uint32_t speed_played = 0, shown = 0;
   while (run) {
     if (!museum.Tick()) break;   // (THE MUSEUM: its refresh and its pad)
     // (THE MUSEUM's panel - src/museum/zone_panel.gd, the void's desk: command 1 = that preset, by its number)
@@ -474,10 +504,13 @@ int main(int argc, char** argv) {
     // Neon's frames at 60 a second (each new one played when due; a long stall skips ahead)
     const uint64_t now = SDL_GetTicksNS();
     if (now > next + SDL_NS_PER_SECOND / 4) next = now;
-    if (now >= next && native::TakeFrame(frame)) {
+    if ((now >= next || REXCVAR_GET(neon_bench)) && native::TakeFrame(frame)) {
       const bool dump = int32_t(played) == REXCVAR_GET(neon_dump_frame);
       if (dump) DumpFrame(frame), neon.DumpResolves((ExeDir() / "logs").string());
+      const uint64_t play_from = SDL_GetTicksNS();
       neon.Play(frame);
+      const uint64_t took = SDL_GetTicksNS() - play_from;
+      play_ns += took, play_worst = std::max(play_worst, took);
       // (THE MUSEUM: the preset on, and - in the word's top half - how many there are, for its panel's grid)
       neon_cloud::Add(frame, (native::GetInfo().preset & 0xffff) | (native::GetInfo().preset_count & 0x7fff) << 16);
       if (dump) neon.DumpResolves({});
@@ -539,6 +572,14 @@ int main(int argc, char** argv) {
     }
     neon_cloud::Blob().clear();
     SDL_RenderPresent(ren);
+    ++shown;
+    if (const uint64_t t = SDL_GetTicksNS(); t - speed_at >= 5 * SDL_NS_PER_SECOND) {
+      const double secs = double(t - speed_at) / SDL_NS_PER_SECOND;
+      const uint32_t n = played - speed_played;
+      REXLOG_INFO("neon: speed: {:.1f} frames a second, {:.1f} shown; preset {}; drawing calls {:.2f} ms a frame, worst {:.2f}",
+                  n / secs, shown / secs, native::GetInfo().preset + 1, n ? play_ns / 1e6 / n : 0.0, play_worst / 1e6);
+      speed_at = t, speed_played = played, shown = 0, play_ns = play_worst = 0;
+    }
   }
 
   // Neon's thread is left where it waits (the runtime's shutdown has crashed at exit in the SDK builds before).

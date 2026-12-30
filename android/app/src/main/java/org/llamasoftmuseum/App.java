@@ -51,6 +51,7 @@ final class App {
             { "userdata", "userdata" }, { "Game Files", "Game Files" },
             { "lightsynth/userdata", "lightsynth/userdata" }, { "lightsynth/game", "Game Files" },
             { "lightsynth/Trip-A-Tron/userdata", "lightsynth/Trip-A-Tron/userdata" },
+            { "lightsynth/Neon/userdata", "lightsynth/Neon/userdata" },
             { "tempest/userdata", "tempest/userdata" }, { "tempest/game", "Game Files" },
         };
         new File(outside(c), "Music").mkdirs();   // (the player's own, for the light synths: music_source.h)

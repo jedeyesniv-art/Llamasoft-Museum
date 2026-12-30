@@ -5,7 +5,7 @@ as we can bring"; touch controls that can be turned off, real controllers, "a co
 in it. PLAN.md says what is next.
 
 ## Now
-- In: 56 tiles, everything but the list below. The launcher; the 28 8-bit tiles (41 native versions); Llamasoft on the
+- In: 57 tiles, everything but the list below. The launcher; the 28 8-bit tiles (41 native versions); Llamasoft on the
   Atari (ST, STE, TT, Falcon, Defender 2000), Super Gridrunner ST + Amiga; Psychedelia, Colourspace (+ ST), Trip-A-Tron,
   VLM, VLM-2; Tempest 2000 (native in all three Graphics, and the Jaguar's), 2500, 3000; Gridrunner++ (both editions);
   the nine iOS games on OUR touchHLE (2026-12-24, the owner: "I'd rather use our own"), from our own IPAs (Frogacuda's
@@ -16,14 +16,23 @@ in it. PLAN.md says what is next.
 - Seen on emulators only: x86_64, and the phone's ARM build under translation. NOT YET ON A PHONE: speed (run-ahead,
   CRT++, VLM-2, Tempest's Remaster), sound delay, the feel of the touch controls, a real pad in the newer programs.
 - Not in: the Steam games, Deflex / Hover Bovver 2 for Windows, Minotaur Rescue VR, Neon Revolution (Windows programs);
-  the Lightshow (it drives the synths' windows); Neon (ReXGlue: its SDK is Windows x64 here, a port of its own); TxK
-  (Vita3K: the same). The launcher leaves out what the app has no program for.
+  the Lightshow (it drives the synths' windows); TxK (Vita3K: a port of its own). The launcher leaves out what the app has
+  no program for.
+- NEON (2026-12-30; from 1.3.0; the owner's phone, 2026-12-30: "Easy 60, phone not even getting warm"): neon_lite, as on the Mac - our own runtime,
+  of the ReXGlue SDK the headers alone; android/CMakeLists.txt "Neon". The player adds dash.xex (Add game files). Seen on
+  the emulator: the same frames as the PC's (6 presets, x86_64; 3 of them with the ARM code, translated: under 1 of 255
+  apart), all 100 presets walked, the screen off / on. Touch: LT / RT = the presets (neon_native.cpp ReadPad), A, B, START,
+  two sticks. Renders at 720p (menu: Picture; used from the next start). SPEED: lightsynth/Neon/userdata/logs/neon.log has
+  a line every 5 seconds; --neon_bench=true = as fast as it can. TO PORT BACK to C:\Lightsynth: src/lightsynth/neon/src.
 
 ## Build
 Tools, once: C:\Android\sdk (platform 35, build-tools 35, NDK 27.2.12479018), C:\Android\jdk (JDK 21).
 - `bash tools/android/build_cores.sh` - the VICE / Atari800 cores (once; needed by the emulated versions only)
 - `bash tools/android/build_apk.sh --phone` -> build-android\LlamasoftMuseum.apk (64-bit ARM). Without --phone: the
   emulator's x86_64 too. --no-games: without the game files. --no-documents: without the manuals (135 MB).
+- THE TEST COPY: `bash tools/android/build_apk.sh --phone --test` -> build-android\LlamasoftMuseumTest.apk: org.llamasoftmuseum.test,
+  "Museum TEST", a blue icon - installed beside the release, with its own saves, settings and Game Files; no updater in it.
+  What the owner tries comes this way: the app on their phone stays the release, as players have it.
 - THE KEY (2026-12-26): a release is signed with the project's own key, NEVER IN THE REPO:
   C:\Android\keys\llamasoftmuseum.jks and llamasoftmuseum.properties beside it (its password; another place:
   LLAMASOFT_ANDROID_KEY = the properties file). A phone takes an update only from the same key: lose it and no
