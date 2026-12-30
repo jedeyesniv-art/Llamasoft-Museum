@@ -544,7 +544,7 @@ bool ToastShown(uint64_t now) { return now < g_toast_until && !g_toast.empty(); 
 void DrawToast(SDL_Renderer* ren, int w, int h, uint64_t now) {
   if (now >= g_toast_until || g_toast.empty()) return;
   menulook::SdlPainter paint{ren};
-  menulook::DrawToast(paint, w, h, g_toast);
+  menulook::DrawToast(paint, w, h, g_toast, now, g_toast_until);
 }
 
 void SetSay(std::function<std::string(const std::string&)> say) { g_say = std::move(say); }   // (llamatron)

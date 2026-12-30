@@ -618,13 +618,13 @@ void Toast(const std::string& text, uint64_t now) {
 void DrawToast(SDL_Renderer* ren, int w, int h, uint64_t now) {
   if (now >= g_toast_until || g_toast.empty()) return;
   menulook::SdlPainter paint{ren};
-  menulook::DrawToast(paint, w, h, g_toast);
+  menulook::DrawToast(paint, w, h, g_toast, now, g_toast_until);
 }
 
 uint64_t Picture(SDL_Renderer* ren, int w, int h, uint64_t now) {
   menulook::HashPainter paint;
   Paint(paint, ren, w, h);
-  if (now < g_toast_until && !g_toast.empty()) menulook::DrawToast(paint, w, h, g_toast);
+  if (now < g_toast_until && !g_toast.empty()) menulook::DrawToast(paint, w, h, g_toast, now, g_toast_until);
   return paint.hash;
 }
 

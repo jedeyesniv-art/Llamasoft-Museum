@@ -12,6 +12,7 @@
 #pragma once
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <string>
 #include <utility>
 #include <vector>
@@ -241,15 +242,24 @@ Hits Draw(P& p, int w, int h, const Panel& m, float& scroll, Hit hit) {
   return {ox, ox + pw, lh};
 }
 
-// A short message low on the screen.
+// A short message (a track's title, an effect's name, a setting changed): small, in the lower left corner, on a faint
+// dark backing; it comes and goes quickly (owner 2026-12-30: "less obtrusive" - it was a big light box in the middle).
+// Every frame while now < until. Kept up from frame to frame it stays; new words change in place.
 template <class P>
-void DrawToast(P& p, int w, int h, const std::string& message) {
-  const float u = Unit(h), ts = 24 * u;
+void DrawToast(P& p, int w, int h, const std::string& message, uint64_t now, uint64_t until) {
+  constexpr uint64_t kIn = 150000000, kOut = 250000000;
+  static uint64_t from = 0, last = 0;
+  if (now < last || now - last > kOut) from = now;   // (not up a moment ago)
+  last = now;
+  const float a = std::min(std::min(1.f, float(now - from) / kIn), until > now ? std::min(1.f, float(until - now) / kOut) : 0.f);
+  if (a <= 0) return;
+  const float u = Unit(h), edge = 36 * u, pad = 14 * u;
   const std::string text = sans::TitledText(message);
-  const float bw = p.Width(text, ts, Weight::Medium) + 56 * u, bh = 56 * u;
-  const float bx = std::round((w - bw) / 2), by = std::round(h - bh - 200 * u);
-  p.Rect(bx, by, bw, bh, kInk, 1.f);
-  p.Text(text, w / 2.f, by + (bh - ts) / 2 - 2 * u, ts, kRust, 1.f, 0, Weight::Medium);
+  float ts = 19 * u, tw = p.Width(text, ts, Weight::Medium);
+  if (const float room = w - 2 * edge - 2 * pad; tw > room && room > 0) ts *= room / tw, tw = room;   // (a narrow window)
+  const float bh = ts * 1.9f, by = std::round(h - edge - bh);
+  p.Rect(edge, by, tw + 2 * pad, bh, kPanel, 0.55f * a);
+  p.Text(text, edge + pad, by + (bh - ts) / 2 - 2 * u, ts, kInk, a, -1, Weight::Medium);
 }
 
 }  // namespace menulook
