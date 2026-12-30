@@ -29,6 +29,8 @@ class Engine {
   void SetStick(int x, int y) { stick_x_ = x; stick_y_ = y; }  // -128..127
   // Beat detection (parameter 5, the player's RAQ): 0 off, 1 RAQ 1 (channel A), 2 RAQ 2 (B, VLMInit's default)
   void SetBeatMode(int m) { ctl_.beat_mode = uint32_t(m & 3); }
+  // The 2002 firmware: effects 0-9 on the wave they make themselves (as the RCA) or on the music (default).
+  void SetOwnWave(bool on) { ctx_.own_wave = on; }
   int BeatMode() const { return int(ctl_.beat_mode); }
 
   // Music as it arrives: 16-bit stereo interleaved at `rate` (the feed takes rate / 60 frames a field).

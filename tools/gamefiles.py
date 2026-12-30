@@ -33,6 +33,7 @@ RULES = [
     ('Atari/Trip-A-Tron/', None),          # (Lightsynth\Trip-A-Tron is the one used)
     ('Atari/', 'ship'),                    # the ST / STE / TT / Falcon disks and the Defender 2000 cartridge
     ('Lightsynth/VirtualLightMachine.jag', 'bios'),   # the Jaguar CD's VLM (Atari's)
+    ('Lightsynth/VLM2/vlm2.bin', 'bios'),  # the RCA DRC480N's firmware (VLM-2 of 2002: used before the N501's)
     ('Lightsynth/VLM2/nuon.zip', 'bios'),  # the Samsung DVD-N501's firmware update (VLM-2)
     ('Lightsynth/VLM2/', None),            # (development: the extracted firmware, notes)
     ('Lightsynth/Neon/', 'bios'),          # the Xbox 360 dashboard (Neon)

@@ -83,7 +83,8 @@ const std::vector<CardText>& Cards() {
         "Here: VLM-2 rebuilt natively from what the player's firmware does - every effect drawn pixel for pixel as "
         "the N501 drew it, listening to the music the PC plays - then remastered: drawn again at the screen's "
         "resolution, 60 pictures a second and widescreen. The settings turn all that off for the Nuon's own 176 x "
-        "120 picture. It needs the player's firmware update (nuon.zip, from nuon-dome.com), which you supply.",
+        "120 picture. It needs a player's firmware, which you supply: the RCA DRC480N's (2002, the newest VLM-2 "
+        "known, found by the Nuon Nerds) or the Samsung N501's update (nuon.zip, from nuon-dome.com).",
         "D-pad: effect (up / down ten at a time); both sticks: VLM-2's joystick, added together; Y random; A auto "
         "change; X beat detection; B remaster on / off.",
         "Thanks to MoparStephen's VLM2-Nuon research (github.com/MoparStephen/VLM2-Nuon)."}},
@@ -161,8 +162,9 @@ std::string Missing(const fs::path& base, const Tile& t, bool have_revolution, s
     return files("Trip-A-Tron\\ (its disks' files)");
   if (p == "vlm" && !Have(base, {"VirtualLightMachine.jag"}, {}))
     return files("VirtualLightMachine.jag");
-  if (p == "vlm2" && !Have(base, {"nuon.zip", "NUON.CD", "nuon.bin"}, {"VLM2"})) {
-    *help = {"VLM-2 lives in the Samsung DVD-N501's firmware update.",
+  if (p == "vlm2" && !Have(base, {"vlm2.bin", "nuon.zip", "NUON.CD", "nuon.bin"}, {"VLM2"})) {
+    *help = {"VLM-2 lives in a Nuon DVD player's firmware: the RCA DRC480N's (the newest VLM-2),",
+             "or the Samsung DVD-N501's update.",
              "Download nuon.zip from www.nuon-dome.com/n501firmware.html",
              "and drop it on this window - no need to unzip it."};
     return "firmware needed";
@@ -297,7 +299,7 @@ bool Drop::Start(const fs::path& base, const fs::path& file) {
       }
       last_error = (t.id == "neon" ? "Neon: " : "VLM-2: ") + (last.empty() ? std::string("it couldn't use that file") : last);
     }
-    error_ = tries.size() > 1 ? "that file is neither Neon's dashboard nor the N501 firmware" : last_error;
+    error_ = tries.size() > 1 ? "that file is neither Neon's dashboard nor a VLM-2 player's firmware" : last_error;
     state_ = 3;
   });
   return true;

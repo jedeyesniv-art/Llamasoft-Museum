@@ -18,6 +18,7 @@ struct Section {
 struct Firmware {
   std::string version;             // "1.3.51"
   std::vector<Section> sections;   // the PE's sections with data
+  bool newer = false;              // the 2002 renderer (3.1.43.89): see Ctx::newer
   uint32_t bank_addr = 0;          // VLM-2's built-in effect bank in PE memory
   std::vector<uint8_t> bank;       // from bank_addr to the end of its section
   std::vector<uint8_t> bands;      // the controller's analysis: 5 band presets x 26 words (0x208 bytes)

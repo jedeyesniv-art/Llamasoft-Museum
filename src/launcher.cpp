@@ -3100,7 +3100,7 @@ int main(int argc, char** argv) {
       if (e.type == SDL_EVENT_QUIT) running = false;
       else if (e.type == SDL_EVENT_DROP_FILE && e.drop.data) {   // VLM-2's firmware, Neon's dashboard (lstiles::Drop)
         if (ls_drop.Start(base, fs::path(std::u8string(reinterpret_cast<const char8_t*>(e.drop.data))))) message = "TAKING IT IN...";
-        else message = "DROP VLM-2'S nuon.zip OR NEON'S dash.xex HERE";
+        else message = "DROP VLM-2'S FIRMWARE OR NEON'S dash.xex HERE";
       } else if (e.type == SDL_EVENT_GAMEPAD_ADDED) SDL_OpenGamepad(e.gdevice.which);
       else if (!note_title.empty() && !menu::IsOpen()) {   // (what was wrong with the files added)
         if (ok || cancel) note_title.clear();

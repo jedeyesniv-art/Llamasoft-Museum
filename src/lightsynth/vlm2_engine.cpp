@@ -21,6 +21,12 @@ bool Engine::Load(const std::filesystem::path& firmware, std::string& err) {
   Firmware fw;
   if (!LoadFirmware(firmware, fw, err)) return false;
   if (!ParseBank(fw.bank, bank_, err)) return false;
+  // A slip in the 2002 bank: effects 6 and 7 got the wave's record put in, and six of their program's ops (the
+  // figure's phases) still point where the figure was: words 4-9 of the record before it. On by one record.
+  if (fw.newer)
+    for (size_t e = 6; e <= 7 && e < bank_.effects.size(); ++e)
+      for (Op& op : bank_.effects[e].program)
+        if (op.w[3] >= 0x10044 && op.w[3] <= 0x10049) op.w[3] += 16;
 
   work_ = fw.bank;
   // The geometry VLMTick ($805D7F40) writes into the bank header at run time (as recorded, every effect): rows per
@@ -35,7 +41,10 @@ bool Engine::Load(const std::filesystem::path& firmware, std::string& err) {
   ctl_ = Control{};
   ctl_.bands = fw.bands;
   beat_ = BeatState{};
+  const bool own_wave = ctx_.own_wave;
   ctx_ = Ctx{};
+  ctx_.own_wave = own_wave;
+  ctx_.newer = fw.newer;
   ctx_.bank = work_.data();
   ctx_.bank_size = work_.size();
   for (auto& f : fb_) {  // black: Y 0x10, Cr / Cb 0x80

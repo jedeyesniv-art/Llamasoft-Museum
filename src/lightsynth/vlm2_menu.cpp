@@ -51,6 +51,7 @@ void Install(bool from_launcher, bool on_gpu) {
   p.Number("Change every", "auto_seconds", 10, 600, 10, "%.0f s", 60)->when = timer;
   p.Choice("The timer picks", "auto_order", {"random", "next"}, {"At random", "The next one"})->when = timer;
   p.Choice("Beat detection", "beat_detect", {"0", "1", "2"}, {"Off", "RAQ 1", "RAQ 2"})->def_value = "2";
+  p.Choice("Effects 0 - 9 draw", "own_wave", {"0", "1"}, {"The music", "A wave of their own (as the RCA)"});
   p.Choice("Show the effect number", "show_names", {"1", "0"}, {"Yes", "No"});
   musicplayer::Add(p);
   p.Header("PICTURE");

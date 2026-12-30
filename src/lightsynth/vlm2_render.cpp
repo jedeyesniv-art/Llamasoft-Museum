@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <cstring>
 
 #include "vlm2_hd.h"
 
@@ -657,9 +658,10 @@ void Segment(Ctx& ctx, const Frame& dst, uint32_t wa, uint32_t wb) {
   if (swapped) { std::swap(r8, r10); std::swap(r9, r11); }
   o.x0 = r8; o.y0 = r9; o.x1 = r10; o.y1 = r11;
   int32_t dy = r11 - r9;
-  if (dy < 0x100) dy = 0x100;
+  const int32_t least = ctx.newer ? 0x1000 : 0x100;
+  if (dy < least) dy = least;
   int32_t dx = r10 - r8;
-  if (std::abs(dx) < 0x100) dx = 0x100;
+  if (std::abs(dx) < least) dx = least;
   r8 >>= 16; r9 >>= 16; r10 >>= 16;
   o.left = dx < 0;
   o.c30 = int32_t(uint32_t(o.left ? r10 - pen : r10 + pen) << 16);
@@ -812,6 +814,7 @@ void Segment(Ctx& ctx, const Frame& dst, uint32_t wa, uint32_t wb) {
 void Object(Ctx& ctx, const Frame& dst) {
   Local& m = ctx.m;
   m.Set(0x20100D70, 0);
+  const uint32_t pal = ctx.newer ? 0x20100048 : 0x20100D80;
   int32_t c, s;
   SinCos(m.U32(kRec + 0x18), &c, &s);
   const uint32_t size = m.U32(kRec + 0x10);
@@ -853,13 +856,13 @@ void Object(Ctx& ctx, const Frame& dst) {
           uint32_t v = 0;
           if (ctx.bank && p + 4 <= ctx.bank_size)
             v = uint32_t(ctx.bank[p]) << 24 | uint32_t(ctx.bank[p + 1]) << 16 | uint32_t(ctx.bank[p + 2]) << 8 | ctx.bank[p + 3];
-          m.Set(0x20100D80 + 4 * k, v);
+          m.Set(pal + 4 * k, v);
         }
         ++i; prev = kNone; break;
       }
       case 7:
-        m.Set(kRec + 8, m.U32(0x20100D80 + 4 * ((w >> 8) & 15)));
-        m.Set(kRec + 12, m.U32(0x20100D80 + 4 * ((w >> 12) & 15)));
+        m.Set(kRec + 8, m.U32(pal + 4 * ((w >> 8) & 15)));
+        m.Set(kRec + 12, m.U32(pal + 4 * ((w >> 12) & 15)));
         break;
       case 8: m.Set(0x20100D70, m.U32(0x20100D70) + uint32_t(int32_t(w << 16) >> 20)); break;
       case 9: m.Set(0x20100D70, word(i)); ++i; break;
@@ -1257,6 +1260,23 @@ void Oscillators(Ctx& ctx) {
     }
     dst += 4;
   } while (--n > 0);
+}
+
+void Wave(Ctx& ctx) {
+  Local& m = ctx.m;
+  const uint32_t w14 = m.U32(kRec + 0x38), clock = m.U32(kRec + 0x34);
+  const uint32_t n = std::clamp<uint32_t>(w14 & 0xFFFF, 1, sizeof ctx.wave / 4), count = std::min<uint32_t>(w14 >> 16, 13);
+  int32_t v = 0x40000000;
+  for (uint32_t i = 0; i < count; ++i) {
+    const uint32_t w = m.U32(kRec + 4 * i);
+    int32_t c, s;
+    SinCos((((w >> 16) * clock >> 16) + w) & 0xFFFF, &c, &s);
+    v = Mul(v, c, 30);
+  }
+  v >>= 5;
+  std::memmove(ctx.wave, ctx.wave + 4, (n - 1) * 4);
+  for (int k = 0; k < 4; ++k) ctx.wave[(n - 1) * 4 + uint32_t(k)] = uint8_t(uint32_t(v) >> (24 - 8 * k));
+  ctx.wave_on = ctx.own_wave;
 }
 
 // ---- the figures (routine 8): a shape stream, like the rays

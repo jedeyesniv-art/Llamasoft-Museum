@@ -56,7 +56,8 @@ much of this story in Jeff's own words. Every one of them is here, playable or o
 - Colourspace's manual is Jeff's own, from Antic's disk; Colourspace ST's is his readme from its shareware disk; Neon's
   is his guide from minotaurproject.co.uk.
 - The Virtual Light Machine runs from mwenge's free build of its published source (github.com/mwenge/vlm), which you
-  download. VLM-2 lives in the Samsung DVD-N501's firmware update (from nuon-dome.com), which you bring; MoparStephen's
+  download. VLM-2 lives in a Nuon DVD player's firmware, which you bring: the RCA DRC480N's (2002), found by the Nuon Nerds,
+  or the Samsung DVD-N501's update (from nuon-dome.com). MoparStephen's
   VLM2-Nuon (MIT) and its firmware research made the native VLM-2 possible.
 - Neon runs from the Xbox 360 dashboard file, which you bring (the Internet Archive has it).
 

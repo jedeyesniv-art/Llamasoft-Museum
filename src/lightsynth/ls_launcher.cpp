@@ -718,7 +718,7 @@ Game Make(const Prog& p, const fs::path& base) {
     } else if (id == "vlm2") {
       // the player's firmware update, never ours to ship (vlm2_main.cpp FindFirmware; a drop installs it as
       // game\nuon.zip / NUON.CD / nuon.bin)
-      if (!FindUp(here, {"nuon.zip", "NUON.CD", "nuon.bin", "VLM2\\nuon.zip", "VLM2\\NUON.CD"})) {
+      if (!FindUp(here, {"vlm2.bin", "nuon.zip", "NUON.CD", "nuon.bin", "VLM2\\vlm2.bin", "VLM2\\nuon.zip", "VLM2\\NUON.CD"})) {
         g.status = "firmware needed";
         g.help = {"VLM-2 lives in the Samsung DVD-N501's firmware update.",
                   "Download nuon.zip from www.nuon-dome.com/n501firmware.html",

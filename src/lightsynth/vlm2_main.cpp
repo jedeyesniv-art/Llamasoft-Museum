@@ -70,6 +70,8 @@ auto_seconds = 60
 auto_order = random
 # Beat detection, as the N501 remote's RAQ button: 0 off, 1 RAQ 1, 2 RAQ 2.
 beat_detect = 2
+# Effects 0-9 with the RCA player's firmware: 0 = they draw the music, 1 = the wave the RCA makes itself.
+own_wave = 0
 # 1 = remastered (high resolution, 60 a second, widescreen); 0 = as the Nuon (176 x 120, 20 a second, 4:3).
 remaster = 1
 # Remastered: the picture's rows (auto = the window's; lower for slower PCs), widescreen 1 / 0, smooth 1 = 60
@@ -96,7 +98,7 @@ fs::path ExeDir() {
 }
 
 fs::path FindFirmware() {
-  const char* names[] = {"nuon.zip", "NUON.CD", "nuon.bin"};
+  const char* names[] = {"vlm2.bin", "nuon.zip", "NUON.CD", "nuon.bin"}   /* the RCA's (2002) before the N501's */;
   const fs::path exe = ExeDir();
   for (const fs::path& d : {exe, exe / "game"})
     for (const char* n : names)
@@ -169,6 +171,7 @@ int main(int argc, char** argv) {
   std::map<int, std::string> shots, frameshots;
   std::map<int, int> effect_at;  // --effect-at=F:E (headless tests): effect E from frame F - what it inherits from the one before
   std::vector<std::pair<std::string, std::string>> sets;
+  bool eng_own_wave = false;
   for (int i = 1; i < argc; ++i) {
     if (Arg(argv[i], "--firmware", v)) firmware = v;
     else if (Arg(argv[i], "--music-loop", v)) music_loop = true;   // (THE MUSEUM: the tunnel's tune, round)
@@ -182,6 +185,7 @@ int main(int argc, char** argv) {
       if (c != std::string::npos) effect_at[atoi(v.substr(0, c).c_str())] = atoi(v.substr(c + 1).c_str());
     }
     else if (Arg(argv[i], "--effect", v)) effect = atoi(v.c_str());
+    else if (Arg(argv[i], "--own-wave", v)) eng_own_wave = true;   // (tests: headless)
     else if (Arg(argv[i], "--hd-cpu", v)) hd_cpu = true;
     else if (Arg(argv[i], "--fps", v)) hd_steps = atoi(v.c_str()) == 20 ? 1 : 3;
     else if (Arg(argv[i], "--hd", v)) sscanf(v.c_str(), "%dx%d", &hd_w, &hd_h);
@@ -213,12 +217,12 @@ int main(int argc, char** argv) {
     vlm2::Firmware f;
     std::string why;
     if (!vlm2::LoadFirmware(src, f, why)) {
-      fprintf(stderr, "That isn't the Samsung DVD-N501 firmware update (%s)\n", why.c_str());
+      fprintf(stderr, "That isn't a VLM-2 player's firmware (%s)\n", why.c_str());
       return 2;
     }
     std::string ext = src.extension().string();
     for (char& c : ext) c = char(tolower(c));
-    const fs::path dst = ExeDir() / "game" / (ext == ".cd" ? "NUON.CD" : ext == ".zip" ? "nuon.zip" : "nuon.bin");
+    const fs::path dst = ExeDir() / "game" / (f.newer ? "vlm2.bin" : ext == ".cd" ? "NUON.CD" : ext == ".zip" ? "nuon.zip" : "nuon.bin");
     std::error_code ec;
     fs::create_directories(dst.parent_path(), ec);
     if (!fs::equivalent(src, dst, ec)) fs::copy_file(src, dst, fs::copy_options::overwrite_existing, ec);
@@ -235,11 +239,12 @@ int main(int argc, char** argv) {
   const fs::path fw = firmware.empty() ? FindFirmware() : fs::u8path(firmware);
   const bool loaded = !fw.empty() && eng.Load(fw, err);
   if (!loaded) {
-    if (fw.empty()) err = "no firmware: put the Samsung DVD-N501 update (nuon.zip) next to vlm2.exe";
+    if (fw.empty()) err = "no firmware: put the RCA DRC480N's (vlm2.bin) or the Samsung DVD-N501's (nuon.zip) next to vlm2.exe";
     fprintf(stderr, "vlm2: %s\n", err.c_str());
     if (headless) return 1;
   }
   eng.rate = 48000;
+  eng.SetOwnWave(eng_own_wave);
 
   if (!music_file.empty() && music::StartTestFile(music_file)) music::LoopTestFile(music_loop);
   else music::StartLoopback();
@@ -565,6 +570,7 @@ int main(int argc, char** argv) {
     const std::string mode = settings::Str("auto_change", "off");
     if (mode != last_mode) { last_mode = mode; timer = 0; }
     eng.SetAutoChange(mode == "music" && !show_held ? 1 : 0);
+    eng.SetOwnWave(settings::Num("own_wave", 0) != 0);
     eng.SetBeatMode(std::clamp(int(settings::Num("beat_detect", 2)), 0, 2));
 
     // the fields due (VLM-2 keeps its own 60 Hz clock; a long stall skips ahead)
@@ -629,7 +635,7 @@ int main(int argc, char** argv) {
       SDL_SetRenderScale(ren, ts, ts);
       const float tx = pic.x / ts, ty = pic.y / ts;
       SDL_SetRenderDrawColor(ren, 60, 220, 200, 255);
-      SDL_RenderDebugText(ren, tx + 16, ty + 220, "VLM-2 NEEDS THE SAMSUNG DVD-N501 FIRMWARE UPDATE");
+      SDL_RenderDebugText(ren, tx + 16, ty + 220, "VLM-2 NEEDS A NUON PLAYER'S FIRMWARE");
       SDL_RenderDebugText(ren, tx + 16, ty + 236, "DOWNLOAD IT FROM www.nuon-dome.com/n501firmware.html");
       SDL_RenderDebugText(ren, tx + 16, ty + 252, "AND PUT THE ZIP NEXT TO vlm2.exe (NO NEED TO UNZIP IT)");
       SDL_RenderDebugText(ren, tx + 16, ty + 268, err.substr(0, 76).c_str());

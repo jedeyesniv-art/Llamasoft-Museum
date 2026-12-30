@@ -502,6 +502,21 @@ the individual lightsynths get the music player too?" The Lightsynth Collection 
   the view + 58. ex = ey = 0 at 4:3: the checks unchanged (framecheck / chain / piccheck as before). Cost: 1.4 ms a
   frame at 16:10, 1.6 at 16:9, 2.5 at 21:9, 5 at 32:9 (4:3 0.6). VLM_WIDEDEBUG=1 prints beta's windows.
 
+## THE RCA'S VLM-2 (2002; in since 2026-12-30)
+- The RCA DRC480N's flash dump (2 MB, BIOS 3.1.43.89, (c) 1998-2002; found by the Nuon Nerds): PE 3.1.43.89 at 0x50000,
+  entry 0x805A93E0, bank 0x8062644C, bands 0x806614AC (the same bytes). Game file Lightsynth\VLM2\vlm2.bin; used
+  before the N501's nuon.zip, which still works and draws byte for byte as before (152 effects checked).
+- The same 152 effects in the same order; textures, shapes, controller logic, 20 frames a second all the same. What changed:
+  - Effects 0-9: a new record (routine 9 variant 1, Wave()) makes a sliding wave from four cosines in the window's second
+    half, in place of the music's waveform. Taken from the code: nothing here has run the real thing (Nuance's runner
+    is for 1.3.51). READ AS a buffer nobody refills (one sample is added a frame), 0-3 and 8 don't hear the music at
+    all and 4-7 and 9 hardly. So they draw the music unless the menu's "Effects 0 - 9 draw" (own_wave) says otherwise.
+  - 6 and 7: six program ops missed the renumbering for that record (the figure's phases): put right in Engine::Load.
+  - 94-99 (order of ops), 117, 139: retuned. The object's thinnest line extent 0x100 -> 0x1000 (Segment): near-level and
+    near-upright lines divide by less - the N501's one-sided smears in 80, 134-137 go. Its palette = the shared one.
+  - Not used by any built-in effect: 19 more shapes (header +0xC), the feedback's image source and colour key.
+- Checks: vlm2 --headless --firmware=F --effect=N --music=F --shot=F:f.bmp [--own-wave].
+
 ## VLM-2 (Nuon, 2000) - research, not in the collection yet
 - Goal: a native VLM-2 (as the Tempest Collection's native T3K). VLM-2 lives in the Samsung DVD-N501's firmware
   (the Presentation Engine, PE); MoparStephen's github.com/MoparStephen/VLM2-Nuon (MIT) runs it in Nuance from a
