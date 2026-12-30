@@ -28,7 +28,7 @@ bool Remastered() { return settings::Num("remaster", 1) != 0; }
 
 }  // namespace
 
-void Install(bool from_launcher, bool on_gpu, bool shapes) {
+void Install(bool from_launcher, bool on_gpu, bool rca) {
   //                                             a      b          x      y        lb       rb       lt      rt      start  ls      rs
   const int defaults[controls::kButtonCount] = {kAuto, kRemaster, kBeat, kRandom, kPrevFx, kNextFx, kFreeze, kHold, kAuto, kNoFn, kNoFn};
   controls::Setup({{"next_fx", "Next effect"},
@@ -56,8 +56,8 @@ void Install(bool from_launcher, bool on_gpu, bool shapes) {
   p.Number("Change every", "auto_seconds", 10, 600, 10, "%.0f s", 60)->when = timer;
   p.Choice("The timer picks", "auto_order", {"random", "next"}, {"At random", "The next one"})->when = timer;
   p.Choice("Beat detection", "beat_detect", {"0", "1", "2"}, {"Off", "RAQ 1", "RAQ 2"})->def_value = "2";
-  p.Choice("Effects 0 - 9 draw", "own_wave", {"0", "1"}, {"The music", "A wave of their own (as the RCA)"});
-  if (shapes)   // (ours: the RCA's firmware holds these shapes, but draws none of them)
+  if (rca) p.Choice("Speed", "speed", {"20", "30"}, {"20 frames a second", "30 - half as fast again"});
+  if (rca)   // (ours: the RCA's firmware holds these shapes, but draws none of them)
     p.Choice("Llama effects draw (our extra)", "shape",
              {"1", "0", "19", "5", "4", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18"},
              {"The llama", "A random shape", "The ox", "TEMPEST", "VLM", "The claw", "A zigzag", "A Y", "Four arrows",
@@ -75,7 +75,7 @@ void Install(bool from_launcher, bool on_gpu, bool shapes) {
       ->when = Remastered;
   p.Choice("Widescreen", "widescreen", {"1", "0"}, {"On", "Off (4:3)"})->when =
       Remastered;
-  p.Choice("Pictures a second", "smooth", {"1", "0"}, {"60 - smooth", "20 - as the N501"})->when = Remastered;
+  p.Choice("Pictures a second", "smooth", {"1", "0"}, {"60 - smooth", "As the player draws them"})->when = Remastered;
   p.Choice("Trails", "softening", {"1", "0"}, {"Soft, as the N501", "Sharp"})->when = Remastered;
   p.Choice("Picture scaling", "picture_filter", {"smooth", "sharp"}, {"Smooth (bilinear)", "Sharp pixels"});
   p.Info("Drawn on", on_gpu ? "The graphics card" : "The processor");

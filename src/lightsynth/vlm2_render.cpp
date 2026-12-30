@@ -1276,7 +1276,7 @@ void Wave(Ctx& ctx) {
   v >>= 5;
   std::memmove(ctx.wave, ctx.wave + 4, (n - 1) * 4);
   for (int k = 0; k < 4; ++k) ctx.wave[(n - 1) * 4 + uint32_t(k)] = uint8_t(uint32_t(v) >> (24 - 8 * k));
-  ctx.wave_on = ctx.own_wave;
+  ctx.wave_on = ctx.quiet;
 }
 
 // ---- the figures (routine 8): a shape stream, like the rays

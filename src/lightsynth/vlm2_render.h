@@ -43,12 +43,12 @@ struct Ctx {
   // The 2002 renderer (PE 3.1.43.89): the object's colours come from the shared palette, its thinnest line is wider.
   bool newer = false;
   // Routine 9.1 (2002): its own sliding wave, kept from frame to frame, in place of the window's second half for the
-  // records after it in the job (wave_on: it ran in this job, and own_wave asks for it). Big-endian, as the window.
+  // records after it in the job (wave_on: it ran in this job, and nothing plays). Big-endian, as the window.
   uint8_t wave[0x200] = {};
   bool wave_on = false;
-  // Use that wave, as the RCA draws effects 0-9 (they no longer hear the music then); false: the music's own window, as
-  // the N501's.
-  bool own_wave = false;
+  // No music: the wave shows. It slides through the window itself, which the player's sound chip writes over all the
+  // while a disc plays (the engine puts the music's window in `wave` then).
+  bool quiet = false;
   // Set: the pixel routines also note what they draw, resolution-free, for the HD renderer (vlm2_hd.h).
   HdList* hd = nullptr;
 };

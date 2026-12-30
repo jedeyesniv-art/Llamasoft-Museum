@@ -51,8 +51,11 @@ class Engine {
   void SetStick(int x, int y) { stick_x_ = x; stick_y_ = y; }  // -128..127
   // Beat detection (parameter 5, the player's RAQ): 0 off, 1 RAQ 1 (channel A), 2 RAQ 2 (B, VLMInit's default)
   void SetBeatMode(int m) { ctl_.beat_mode = uint32_t(m & 3); }
-  // The 2002 firmware: effects 0-9 on the wave they make themselves (as the RCA) or on the music (default).
-  void SetOwnWave(bool on) { ctx_.own_wave = on; }
+  // Nothing playing: the 2002 firmware's effects 0-9 show the wave they make themselves.
+  void SetSilent(bool on) { ctx_.quiet = on; }
+  // The RCA's: 2 or 3 fields a frame, 30 or 20 a second (its parameter 10; it starts at 3). The N501: always 3.
+  void SetFrameFields(int n) { frame_fields_ = n == 2 ? 2 : 3; }
+  bool Newer() const { return newer_; }
   int BeatMode() const { return int(ctl_.beat_mode); }
 
   // Music as it arrives: 16-bit stereo interleaved at `rate` (the feed takes rate / 60 frames a field).
@@ -114,6 +117,9 @@ class Engine {
   int shape_ = 1;
   uint32_t shape_rng_ = 1;
   int shown_ = 0, effect_ = 0, stick_x_ = 0, stick_y_ = 0;
+  int frame_fields_ = 3;
+  bool newer_ = false;
+  uint32_t since_ = 0;   // fields since the last frame
   uint32_t field_ = 0, frame_ = 0, rng_ = 0x2545F491;
   uint8_t audio_be_[0x800] = {}, window_be_[0x200] = {};
 };

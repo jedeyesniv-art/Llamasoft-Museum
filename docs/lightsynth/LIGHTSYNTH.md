@@ -506,17 +506,20 @@ the individual lightsynths get the music player too?" The Lightsynth Collection 
 - The RCA DRC480N's flash dump (2 MB, BIOS 3.1.43.89, (c) 1998-2002; found by the Nuon Nerds): PE 3.1.43.89 at 0x50000,
   entry 0x805A93E0, bank 0x8062644C, bands 0x806614AC (the same bytes). Game file Lightsynth\VLM2\vlm2.bin; used
   before the N501's nuon.zip, which still works and draws byte for byte as before (152 effects checked).
-- The same 152 effects in the same order; textures, the llama, 20 frames a second all the same. What changed:
+- The same 152 effects in the same order; textures, the llama all the same. What changed:
   - IT DRAWS 352 x 240, the N501 176 x 120 (its VLMInit is given zoom 1: $805DDDC0; read from the code, not seen
     running). Engine::Load works the header's geometry out from the zoom (the N501's comes out as recorded);
     HdRenderer::SetView: the remaster's commands are in the player's own pixels. Pens are whole pixels, so its lines
     are half as thick, trails blur half as far, the sharp-edged effects (92-101) keep more detail. 0.7 - 1.5 ms a
     frame at 20 a second here (0.2 - 0.5 at half). The museum (--exhibit-depth) keeps it at 176 x 120: vlm2_depth is
     made for that. Test: --half.
-  - Effects 0-9: a new record (routine 9 variant 1, Wave()) makes a sliding wave from four cosines in the window's second
-    half, in place of the music's waveform. Taken from the code: nothing here has run the real thing (Nuance's runner
-    is for 1.3.51). READ AS a buffer nobody refills (one sample is added a frame), 0-3 and 8 don't hear the music at
-    all and 4-7 and 9 hardly. So they draw the music unless the menu's "Effects 0 - 9 draw" (own_wave) says otherwise.
+  - Effects 0-9: a new record (routine 9 variant 1, Wave()) makes a sliding wave from four cosines, one sample a frame,
+    in the window's second half. The sound chip is pointed at that same buffer ($805DA030: 0x400 bytes at 0x80621C88)
+    and writes the music over it while a disc plays: the wave shows when there is no audio (the Nuon Nerds say the
+    same of the real thing; our first reading, that it replaced the music, was wrong). Engine::SetSilent.
+  - A hidden speed ($805DCCE2: L + R held and the stick to one side: parameter 10 = 2 or 3 fields a frame): 30 a second
+    or 20; it starts at 3. The N501's buttons don't have it. Setting `speed`, Engine::SetFrameFields. Effects step
+    once a frame, so 30 is half as fast again.
   - 6 and 7: six program ops missed the renumbering for that record (the figure's phases): put right in Engine::Load.
   - 94-99 (order of ops), 117, 139: retuned. The object's thinnest line extent 0x100 -> 0x1000 (Segment): near-level and
     near-upright lines divide by less - the N501's one-sided smears in 80, 134-137 go. Its palette = the shared one.
@@ -528,7 +531,7 @@ the individual lightsynths get the music player too?" The Lightsynth Collection 
     (our extra) puts one in the ten effects that draw the llama (67, 94-99, 147, 148, 151): lines only, the llama's
     size (Engine::AddShapes). The other records naming the llama's place (0x19e50) draw what the rays / figures put there.
   - Not used by any built-in effect: the feedback's image source and colour key.
-- Checks: vlm2 --headless --firmware=F --effect=N --music=F --shot=F:f.bmp [--own-wave] [--half] [--shape=N] [--auto-music: prints its changes].
+- Checks: vlm2 --headless --firmware=F --effect=N --music=F --shot=F:f.bmp [--speed=30] [--half] [--shape=N] [--auto-music: prints its changes].
 
 ## VLM-2 (Nuon, 2000) - research, not in the collection yet
 - Goal: a native VLM-2 (as the Tempest Collection's native T3K). VLM-2 lives in the Samsung DVD-N501's firmware

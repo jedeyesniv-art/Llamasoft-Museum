@@ -51,9 +51,7 @@ bool Engine::Load(const std::filesystem::path& firmware, std::string& err, bool 
   ctl_ = Control{};
   ctl_.bands = fw.bands;
   beat_ = BeatState{};
-  const bool own_wave = ctx_.own_wave;
   ctx_ = Ctx{};
-  ctx_.own_wave = own_wave;
   ctx_.newer = fw.newer;
   ctx_.bank = work_.data();
   ctx_.bank_size = work_.size();
@@ -61,7 +59,8 @@ bool Engine::Load(const std::filesystem::path& firmware, std::string& err, bool 
     f.assign(size_t(kFbW) * kFbH * 4, 0);
     for (size_t i = 0; i < f.size(); i += 4) { f[i] = 0x10; f[i + 1] = 0x80; f[i + 2] = 0x80; }
   }
-  field_ = frame_ = 0;
+  field_ = frame_ = since_ = 0;
+  newer_ = fw.newer;
   shown_ = 0;
   UseShape(shape_ ? shape_ : 1);
   SetEffect(effect_ < EffectCount() ? effect_ : 0);
@@ -156,6 +155,7 @@ bool Engine::Field() {
   const int per_field = std::clamp(rate / 60, 128, 2048);
   feed_.Step(per_field, last_);
   ++field_;
+  ++since_;
   const uint32_t now = field_ * kTicksPerField;
   struct Pick { uint32_t* rng; const Engine* e; } pick{&rng_, this};
   VlmBeat(
@@ -180,12 +180,13 @@ bool Engine::Field() {
     beat_.change_to = -1;
   }
   hd_fresh_ = false;
-  if (field_ % 3) {
-    // between frames: the HD preview two thirds of the way, then the frame itself
+  const int fields = newer_ ? frame_fields_ : 3;
+  if (since_ < uint32_t(fields)) {
+    // between frames: the HD previews on the way, then the frame itself
     if (hd_ && hd_steps_ > 1 && !list_.cmds.empty()) {
       for (HdRenderer* r : {hd_, mirror_}) {
         if (!r) continue;
-        if (phase_ == 0) r->Preview(prev_list_, list_, 2.0 / 3);
+        if (phase_ < fields) r->Preview(prev_list_, list_, double(phase_) / fields);
         else r->Render(list_);
       }
       ++phase_;
@@ -193,6 +194,8 @@ bool Engine::Field() {
     }
     return false;
   }
+
+  since_ = 0;
 
   // VLMTick: the controller on the last tick's samples, then the new window in
   const auto& fx = bank_.effects[size_t(effect_)];
@@ -211,6 +214,7 @@ bool Engine::Field() {
   }
   for (int i = 0; i < 512; ++i) PutBe(&audio_be_[i * 4], uint32_t(ctl_.audio[i]));
   for (int i = 0; i < 128; ++i) PutBe(&window_be_[i * 4], uint32_t(last_.window[128 + i]));
+  if (!ctx_.quiet) memcpy(ctx_.wave, window_be_, sizeof ctx_.wave);   // (the wave comes in over the last of the music)
 
   frame_ = (frame_ + 1) & 0x7FFF;
   const int dst = (shown_ + 1) % 3;
@@ -227,10 +231,10 @@ bool Engine::Field() {
   RunJob(ctx_, job);
   ctx_.hd = nullptr;
   if (hd_) {
-    phase_ = 0;
+    phase_ = 2;
     for (HdRenderer* r : {hd_, mirror_}) {
       if (!r) continue;
-      if (hd_steps_ > 1) r->Preview(prev_list_, list_, 1.0 / 3);  // the frame itself two fields on
+      if (hd_steps_ > 1) r->Preview(prev_list_, list_, 1.0 / fields);  // the frame itself a field or two on
       else r->Render(list_);
     }
     hd_fresh_ = true;
