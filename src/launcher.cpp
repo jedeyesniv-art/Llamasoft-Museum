@@ -2571,6 +2571,7 @@ int main(int argc, char** argv) {
   // Back from a game: the pad is ignored until every button is let go (+ 0.3 s) - a press that ended the game (its
   // menu's "Return to launcher") or one made while it was closing would start it again here (owner's test).
   bool wait_release = false;
+  uint64_t shown_ns = 0;   // (how long the last picture took to be shown: the log)
   auto back_from_game = [&] {
     starting.clear();
     SDL_ShowWindow(win);   // (unmapped on the Deck while a game ran after its menu)
@@ -2996,9 +2997,36 @@ int main(int argc, char** argv) {
       was = v;
       return d;
     };
+    // STUCK? (2026-12-30: up on the screen, deaf to the pad and the keyboard for minutes, then well again - and nothing in
+    // the log to say why): the focus coming and going, a press not listened to and a slow turn of this loop are written down.
+    {
+      static uint64_t turn_was = 0;
+      static int slow_told = 0;
+      const uint64_t turn = SDL_GetTicksNS();
+      if (turn_was && frames > 2 && turn - turn_was > 250000000ull && slow_told < 40) {
+        ++slow_told;
+        Note("a slow turn: %.2f s at %.1f s (showing the picture: %.2f s)\n", (turn - turn_was) / 1e9, turn / 1e9, shown_ns / 1e9);
+      }
+      turn_was = turn;
+      static int focus_was = -1;
+      if (const int f = focused ? 1 : 0; f != focus_was) {
+        focus_was = f;
+        Note("focus %s at %.1f s\n", f ? "ours" : "elsewhere", turn / 1e9);
+      }
+    }
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
       pads::Track(e);   // (the button names shown: the pad used last)
+      if (e.type == SDL_EVENT_GAMEPAD_ADDED || e.type == SDL_EVENT_GAMEPAD_REMOVED)
+        Note("a pad %s at %.1f s: %s\n", e.type == SDL_EVENT_GAMEPAD_ADDED ? "came" : "went", SDL_GetTicksNS() / 1e9,
+             e.type == SDL_EVENT_GAMEPAD_ADDED && SDL_GetGamepadNameForID(e.gdevice.which) ? SDL_GetGamepadNameForID(e.gdevice.which) : "");
+      if (static uint64_t deaf_told = 0; (e.type == SDL_EVENT_KEY_DOWN && !focused) || (e.type == SDL_EVENT_KEY_DOWN && SDL_GetTicksNS() < ignore_until) ||
+          (e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && focused && SDL_GetTicksNS() < ignore_until)) {
+        if (SDL_GetTicksNS() - deaf_told > 5000000000ull) {
+          deaf_told = SDL_GetTicksNS();
+          Note("a press not listened to at %.1f s: %s\n", deaf_told / 1e9, focused ? "just back from a game" : "no focus");
+        }
+      }
       const bool live = SDL_GetTicksNS() >= ignore_until && (e.type == SDL_EVENT_KEY_DOWN ? focused : pad_ours);
       const bool key = e.type == SDL_EVENT_KEY_DOWN && live, btn = e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && live;
       const SDL_Scancode sc = key ? e.key.scancode : SDL_SCANCODE_UNKNOWN;
@@ -3670,7 +3698,9 @@ int main(int argc, char** argv) {
       }
       running = false;
     }
+    const uint64_t show_from = SDL_GetTicksNS();
     SDL_RenderPresent(ren);
+    shown_ns = SDL_GetTicksNS() - show_from;
     if (frames == 60) update::Started(top);   // (an update's first start: it runs)
   }
   online::Close();

@@ -10,8 +10,9 @@ namespace museum_start {
 Command Find(const fs::path& base) {
   std::error_code ec;
   Command c;
-  // a release: the museum exported beside the launcher
-  if (const fs::path exe = base / "museum" / "museum.exe"; fs::exists(exe, ec)) {
+  // a release: the museum exported beside the launcher, its files with it (build\museum has the export alone, on its
+  // way into a package: tools/museum/export.ps1)
+  if (const fs::path exe = base / "museum" / "museum.exe"; fs::exists(exe, ec) && fs::is_directory(base / "museum" / "files", ec)) {
     c.exe = exe;
     c.dir = exe.parent_path();
     return c;

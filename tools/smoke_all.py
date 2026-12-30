@@ -82,7 +82,7 @@ CHANGED_FILES = [
     ('src/games8.', {'retro8', 'llamasoft'}), ('src/unzip.', {'retro8', 'llamasoft', 'sgr'}),
     ('src/native/', {'retro8'}), ('src/retro8_main.cpp', {'retro8'}), ('src/lr_host.', {'retro8'}),
     ('src/stick.', {'retro8'}), ('src/scores8.', {'retro8'}), ('src/scores.', {'retro8', 'llamasoft'}), ('src/scores_online.', {'llamasoft'}), ('server/scores/', {'llamasoft'}), ('tests/scores_online_test', {'llamasoft'}), ('src/libretro.h', {'retro8'}), ('third_party/chips/', {'retro8'}),
-    ('src/launcher', {'llamasoft'}), ('src/catalogue.', {'llamasoft'}), ('src/gamefiles.', {'llamasoft'}),
+    ('src/launcher', {'llamasoft'}), ('src/museum_start', {'llamasoft'}), ('src/catalogue.', {'llamasoft'}), ('src/gamefiles.', {'llamasoft'}),
     ('src/steam_shortcut.', {'llamasoft'}), ('src/vr_runtime.', {'llamasoft'}), ('src/wine_prefix.', {'llamasoft', 'wine_prefix_test'}),
     ('tests/wine_prefix_test', {'wine_prefix_test'}), ('src/update/', {'llamasoft', 'update_test'}),
     ('tests/update_test', {'update_test'}), ('tools/update_check', {'update_test'}), ('tools/release_manifest', {'update_test'}), ('src/minotaur/', {'llamasoft'}), ('res/credits.txt', {'llamasoft'}),
