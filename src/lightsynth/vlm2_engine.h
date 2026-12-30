@@ -87,7 +87,7 @@ class Engine {
   // The newest finished frame: ViewW() x ViewH(), 32bpp YCrCb words (bytes Y Cr Cb -), kFbW pixels a row.
   const uint8_t* Picture() const { return fb_[shown_].data(); }
   // ... as RGB, top-down, 3 bytes a pixel.
-  void PictureRgb(uint8_t* rgb) const;
+  void PictureRgb(uint8_t* rgb, const Tone& tone = {}) const;
 
   int rate = 48000;
   // Tests: the PE's audio buffer as the last job got it, and the gain.

@@ -540,6 +540,15 @@ the shapes and the remaster are byte-identical to the whole dump's. Searched for
 (vlm2.bin) still loads but is no game file any more. nuon.zip stays bring-your-own: with it there, Menu > VLM-2 from
 (setting player = rca | n501, read before the bank is loaded, so from the next start).
 
+EASIER ON THE EYES (ours, 2026-12-30; the owner's idea): Menu > Colour, Brightness, Dark edges (settings colour,
+brightness, vignette; all plain by default). vlm2_tone.h, and the same sums in shaders/vlm2_rgba.comp.hlsl: the last
+step, each picture by itself - the feedback never sees it. TRIED FIRST AND DROPPED: a guard that held the picture back
+from flashing (blended toward each new one): no strobe left, but it froze and blurred the effects - "changes far far too
+much" (the owner). MEASURED (tools/lightsynth/vlm2_flash.py: a loud beat, the stick in 8 directions at 12 depths): more
+than three flashes a second (WCAG) in 94 of 152 effects, 25 with the stick centred - half pushes bring it out; the
+share of pictures: plain 10.6 %, colour 50 8.1, grey 6.0, brightness 70 4.3, 55 2.1, 40 0.8, edges light 6.5, strong
+4.5, colour 50 + brightness 70 + edges medium 0.6 (16 effects). It lowers a risk; never call it safe.
+
 THE FEEDBACK FILTER (ours, 2026-12-30; a friend of the owner's asked): Menu > Feedback filter, key N, setting
 feedback_filter = smooth | nearest; both firmwares. Off, whatever is resampled takes the nearest pixel: the feedback,
 the warp, layer 1.2's textures (Ctx::nearest, Fraction() in vlm2_render.cpp). The remaster keeps its fine picture but

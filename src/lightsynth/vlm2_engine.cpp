@@ -246,7 +246,7 @@ bool Engine::Field() {
   return true;
 }
 
-void Engine::PictureRgb(uint8_t* rgb) const {
+void Engine::PictureRgb(uint8_t* rgb, const Tone& tone) const {
   const uint8_t* p = Picture();
   auto cl = [](double v) { return v < 0 ? 0.0 : v > 1 ? 1.0 : v; };
   for (int y = 0; y < view_h_; ++y)
@@ -254,7 +254,10 @@ void Engine::PictureRgb(uint8_t* rgb) const {
       const uint8_t* s = &p[(y * kFbW + x) * 4];
       const double Y = cl((s[0] - 16) / 219.0), cr = cl((s[1] - 16) / 224.0) - 0.5, cb = cl((s[2] - 16) / 224.0) - 0.5;
       const double c[3] = {Y + 1.402 * cr, Y - 0.34413 * cb - 0.714136 * cr, Y + 1.772 * cb};
-      for (int i = 0; i < 3; ++i) rgb[(y * view_w_ + x) * 3 + i] = uint8_t(std::lround(cl(c[i]) * 255.0));
+      float t[3] = {float(cl(c[0])), float(cl(c[1])), float(cl(c[2]))};
+      if (!tone.Plain()) tone.Apply(t, float(Y), (x + 0.5f) / view_w_, (y + 0.5f) / view_h_);
+      for (int i = 0; i < 3; ++i)
+        rgb[(y * view_w_ + x) * 3 + i] = uint8_t(std::lround(cl(tone.Plain() ? c[i] : t[i]) * 255.0));
     }
 }
 

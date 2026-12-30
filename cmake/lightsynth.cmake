@@ -57,6 +57,9 @@ target_link_libraries(vlm2core PUBLIC SDL3::SDL3-static)
 set_source_files_properties(${LS_MINIZ}/miniz.c PROPERTIES COMPILE_OPTIONS -w)
 add_executable(vlm2 WIN32 ${CMAKE_SOURCE_DIR}/src/exhibit.cpp ${LS_DIR}/vlm2_main.cpp ${LS_DIR}/vlm2_depth.cpp ${LS_DIR}/vlm2_menu.cpp ${CMAKE_SOURCE_DIR}/res/lightsynth/vlm2.rc)
 target_link_libraries(vlm2 PRIVATE vlm2core lscommon ws2_32)
+# (a check, not shipped: how much each effect strobes - tools/lightsynth/vlm2_flash.py)
+add_executable(vlm2_flash EXCLUDE_FROM_ALL ${CMAKE_SOURCE_DIR}/tools/lightsynth/vlm2_flash.cpp)
+target_link_libraries(vlm2_flash PRIVATE vlm2core)
 
 set_target_properties(vlm psychedelia colourspace lightsynth vlm2 PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${LS_OUT})
 

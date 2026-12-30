@@ -59,7 +59,7 @@ class HdGpu {
   void Replay(const Job& job, int src, int dst);
   void Copy(int from, int to);
   void Download(int idx, std::vector<HdPx>& out);  // waits for the GPU
-  SDL_GPUTexture* Picture(int idx);                 // canvas idx -> the RGBA8 texture (BT.601 video range)
+  SDL_GPUTexture* Picture(int idx, const Tone& tone);                 // canvas idx -> the RGBA8 texture (BT.601 video range)
   void Finish();                                    // waits until the GPU has done all it was given
 
  private:

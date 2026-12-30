@@ -599,7 +599,7 @@ bool HdRenderer::UseGpu(SDL_GPUDevice* dev) {
 }
 
 SDL_GPUTexture* HdRenderer::GpuPicture() {
-  return gpu_ && w_ ? gpu_->Picture(viewing_ ? 3 : shown_) : nullptr;
+  return gpu_ && w_ ? gpu_->Picture(viewing_ ? 3 : shown_, tone_) : nullptr;
 }
 
 void HdRenderer::Finish() {
@@ -930,7 +930,11 @@ void HdRenderer::Rgba(uint8_t* out, int pitch) {
         const float Y = Clamp((s[x].c[0] * (1.f / 64) - 16.f) * (1.f / 219), 0.f, 1.f);
         const float cr = Clamp((s[x].c[1] * (1.f / 64) + 112.f) * (1.f / 224), 0.f, 1.f) - 0.5f;
         const float cb = Clamp((s[x].c[2] * (1.f / 64) + 112.f) * (1.f / 224), 0.f, 1.f) - 0.5f;
-        const float rgb[3] = {Y + 1.402f * cr, Y - 0.34413f * cb - 0.714136f * cr, Y + 1.772f * cb};
+        float rgb[3] = {Y + 1.402f * cr, Y - 0.34413f * cb - 0.714136f * cr, Y + 1.772f * cb};
+        if (!tone_.Plain()) {
+          for (float& c : rgb) c = Clamp(c, 0.f, 1.f);
+          tone_.Apply(rgb, Y, (x + 0.5f) / w_, (y + 0.5f) / h_);
+        }
         for (int k = 0; k < 3; ++k) o[k] = uint8_t(Clamp(rgb[k], 0.f, 1.f) * 255.f + 0.5f);
         o[3] = 255;
       }

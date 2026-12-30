@@ -84,6 +84,10 @@ void Install(bool from_launcher, bool on_gpu, bool rca, bool have_n501) {
   p.Choice("Feedback filter", "feedback_filter", {"smooth", "nearest"}, {"Smooth, as the player", "Off - nearest pixel"});
   p.Choice("Picture scaling", "picture_filter", {"smooth", "sharp"}, {"Smooth (bilinear)", "Sharp pixels"});
   p.Info("Drawn on", on_gpu ? "The graphics card" : "The processor");
+  p.Header("EASIER ON THE EYES");
+  p.Choice("Colour", "colour", {"100", "75", "50", "25", "0"}, {"Full", "75 %", "50 %", "25 %", "None - grey"});
+  p.Choice("Brightness", "brightness", {"100", "85", "70", "55", "40"}, {"Full", "85 %", "70 %", "55 %", "40 %"});
+  p.Choice("Dark edges", "vignette", {"0", "50", "75", "100"}, {"Off", "Light", "Medium", "Strong"});
   p.Header("CONTROLS");
   p.Info("D-pad left / right", "Effect");
   p.Info("D-pad up / down", "Ten effects on / back");

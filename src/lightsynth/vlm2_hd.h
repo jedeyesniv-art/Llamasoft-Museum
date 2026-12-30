@@ -20,6 +20,8 @@
 #include <variant>
 #include <vector>
 
+#include "vlm2_tone.h"
+
 struct SDL_GPUDevice;
 struct SDL_GPUTexture;
 
@@ -153,6 +155,8 @@ class HdRenderer {
   void SetDiffuse(bool on) { diffuse_ = on; }
   // No bilinear filter: what is fed back moves by whole pixels of the player's (Ctx::nearest), textures take a texel.
   void SetNearest(bool on) { nearest_ = on; }
+  // How it is shown (vlm2_tone.h); what is fed back stays.
+  void SetTone(const Tone& t) { tone_ = t; }
   int Width() const { return w_; }
   int Height() const { return h_; }
   // Replays one job's commands into the next frame (the three frames in turn, as the N501's).
@@ -176,6 +180,7 @@ class HdRenderer {
   double aspect_ = 0;
   bool diffuse_ = true;
   bool nearest_ = false;
+  Tone tone_;
   float left_ = -0.5f, right_ = 175.5f;  // the canvas's edges in view coordinates
   std::vector<HdPx> fb_[3];
   // Frames 0-2 in turn, 3 = the preview.

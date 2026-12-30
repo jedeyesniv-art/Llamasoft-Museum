@@ -90,6 +90,10 @@ softening = 1
 feedback_filter = smooth
 # Picture scaling to the window: smooth (bilinear) or sharp (nearest pixel).
 picture_filter = smooth
+# easier on the eyes (vlm2_tone.h), in hundredths: how much colour and light, how dark the corners
+colour = 100
+brightness = 100
+vignette = 0
 )";
 
 bool Arg(const char* a, const char* name, std::string& v) {
@@ -143,6 +147,7 @@ void SaveBmp(const fs::path& path, const uint8_t* rgb, int w, int h) {
 // The picture as the settings ask for it.
 struct Look {
   bool remaster = true, wide = true, smooth = true, soft = true, sharp_scale = false, nearest = false;
+  vlm2::Tone tone;
   int rows = 0;  // 0 = the window's
   bool operator==(const Look&) const = default;
 };
@@ -153,6 +158,9 @@ Look ReadLook() {
   l.smooth = settings::Num("smooth", 1) != 0;
   l.soft = settings::Num("softening", 1) != 0;
   l.nearest = settings::Str("feedback_filter", "smooth") == "nearest";
+  l.tone = {float(std::clamp(settings::Num("colour", 100), 0.0, 100.0) / 100),
+            float(std::clamp(settings::Num("brightness", 100), 20.0, 100.0) / 100),
+            float(std::clamp(settings::Num("vignette", 0), 0.0, 100.0) / 100)};
   l.sharp_scale = settings::Str("picture_filter", "smooth") == "sharp";
   const std::string r = settings::Str("resolution", "auto");
   l.rows = r == "auto" ? 0 : std::clamp(atoi(r.c_str()), 120, 4320);
@@ -460,6 +468,7 @@ int main(int argc, char** argv) {
     applied = look;
     eng.SetNearest(look.nearest);
     hd.SetNearest(look.nearest);
+    hd.SetTone(look.tone);
     have_applied = true;
     place();
   };
@@ -669,8 +678,9 @@ int main(int argc, char** argv) {
         SDL_UnlockTexture(hd_tex);
       }
     }
-    if (fresh) {  // (the N501's own picture: kept current, so turning the remaster off shows it at once)
-      eng.PictureRgb(rgb.data());
+    if (fresh) {  // (its tone here too: the remaster's is the HD renderer's)
+      // (the N501's own picture: kept current, so turning the remaster off shows it at once)
+      eng.PictureRgb(rgb.data(), look.tone);
       SDL_UpdateTexture(tex, nullptr, rgb.data(), view_w * 3);
     }
 
