@@ -33,7 +33,9 @@ final class Installer {
 
     static String status() { return status; }
 
+    /** "" in the test copy (build.gradle testApp): then there is no updater - a release is another app to it. */
     static String version(Context c) {
+        if (c.getPackageName().endsWith(".test")) return "";
         try {
             return c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName;
         } catch (Exception e) {

@@ -11,7 +11,7 @@ OUT = os.path.join(ROOT, 'build-android')
 GAMES = ('Vic/', 'C64/', 'ZX/', 'Atari8/', 'Gridrunner/', 'Atari/', 'Lightsynth/', 'Minotaur/')
 # the programs, by the names the launcher looks for (they are lib*.so here): an empty file each, where it is on a PC
 PROGRAMS = ('retro8.exe', 'llamatron.exe', 'd2k.exe', 'sgr.exe', 'lightsynth\\psychedelia.exe', 'lightsynth\\colourspace.exe',
-            'lightsynth\\vlm.exe', 'lightsynth\\vlm2.exe', 'lightsynth\\Trip-A-Tron\\tripatron.exe', 'tempest/t2k.exe', 'tempest/t2k_native.exe', 'tempest/t3k.exe', 'grpp\\grpp_enhanced.exe')
+            'lightsynth\\vlm.exe', 'lightsynth\\vlm2.exe', 'lightsynth\\Neon\\neon.exe', 'lightsynth\\Trip-A-Tron\\tripatron.exe', 'tempest/t2k.exe', 'tempest/t2k_native.exe', 'tempest/t3k.exe', 'grpp\\grpp_enhanced.exe')
 STORED = ('.png', '.webp', '.jpg', '.zip', '.ogg')
 
 
@@ -93,7 +93,10 @@ def icon():
     for dpi, size in (('mdpi', 48), ('hdpi', 72), ('xhdpi', 96), ('xxhdpi', 144), ('xxxhdpi', 192)):
         d = os.path.join(OUT, 'res', 'mipmap-' + dpi)
         os.makedirs(d, exist_ok=True)
-        src.resize((size, size), Image.LANCZOS).save(os.path.join(d, 'ic_launcher.png'))
+        small = src.resize((size, size), Image.LANCZOS)
+        small.save(os.path.join(d, 'ic_launcher.png'))
+        r, g, b, a = small.split()   # the test copy's (build_apk.sh --test): blue for orange
+        Image.merge('RGBA', (b, g, r, a)).save(os.path.join(d, 'ic_launcher_test.png'))
 
 
 if __name__ == '__main__':

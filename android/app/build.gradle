@@ -9,6 +9,8 @@ def appVersion = (file("${repo}/CMakeLists.txt").text =~ /project\(LlamasoftMuse
 if (project.hasProperty('testVersion')) appVersion = [''] + project.testVersion.toString().tokenize('.')
 // A RELEASE'S KEY (docs/android/ANDROID.md THE KEY): never in the repo. A properties file outside it names the keystore
 // (storeFile, storePassword, keyAlias, keyPassword); without one the app is signed with this PC's debug key.
+// (-PtestApp: THE TEST COPY - an app of its own beside the release: its own name, icon, saves; no updater)
+def testApp = project.hasProperty('testApp')
 def keyFile = file(System.getenv('LLAMASOFT_ANDROID_KEY') ?: 'C:/Android/keys/llamasoftmuseum.properties')
 def key = new Properties()
 if (keyFile.exists()) keyFile.withInputStream { key.load(it) }
@@ -18,7 +20,8 @@ android {
     compileSdk = 35
     ndkVersion = '27.2.12479018'
     defaultConfig {
-        applicationId = 'org.llamasoftmuseum'
+        applicationId = testApp ? 'org.llamasoftmuseum.test' : 'org.llamasoftmuseum'
+        manifestPlaceholders = [appLabel: testApp ? 'Museum TEST' : '@string/app_name', appIcon: testApp ? '@mipmap/ic_launcher_test' : '@mipmap/ic_launcher']
         minSdk = 26
         targetSdk = 35
         versionCode = appVersion[1].toInteger() * 10000 + appVersion[2].toInteger() * 100 + appVersion[3].toInteger()
