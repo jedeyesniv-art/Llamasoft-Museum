@@ -177,6 +177,8 @@ var sky_at := 0                     # the dome as the places have set it: 0 the 
 # (tempest_zone.cfg [look]); RESET is the museum's own look again.
 var synth := false                  # the mode is on
 var synth_sel := 0                  # the panel's tab: 0 the VLM, 1 VLM-2, 2 the room (the dome as the place has it)
+const Vlm2Hands := preload("res://vlm2_hands.gd")
+var vlm2_hands := Vlm2Hands.new()
 var synth_pad: Array = [0, [0, 0, 0, 0, 0, 0]]   # (the panel: the d-pad, Y and left stick for the lightsynth)
 var look := DEFAULT_LOOK.duplicate()
 var saved_look := DEFAULT_LOOK.duplicate()   # (what the room opens with: the saved look, or the default)
@@ -989,6 +991,7 @@ func _vlm2_dome(delta: float, hz: float, on: bool) -> void:
 		if vlm2.state.size() >= 16 and vlm2.state.slice(0, 4).get_string_from_ascii() == "VLM2":   # (vlm2_main.cpp: its state)
 			vlm2_effect = vlm2.state.decode_s32(4)
 			vlm2_count = vlm2.state.decode_s32(12)
+			vlm2_hands.step(main, vlm2, self)
 		if vlm2.pic_w > 0:
 			for m in glow2_mats: m.set_shader_parameter("picture", vlm2.picture)
 		if main.tries.has("t3klog") and frames % 300 == 0 and vlm2.picture_image != null and vlm2.pic_w > 0:   # (tests: its own picture)
@@ -1576,6 +1579,14 @@ func _load_look() -> void:
 func vlm_now() -> int:
 	if stack == null or stack.last.is_empty(): return -1
 	return clampi(int(stack.last.bank) * 9 + int(stack.last.effect) - 1, 0, 89)
+
+
+func vlm2_plays() -> bool:   # (the panel: its triggers are VLM-2's - vlm2_hands.gd)
+	return _sky() == 1 and not vlm2.absent
+
+
+func vlm2_hands_on() -> int:
+	return Vlm2Hands.on(vlm2)
 
 
 func vlm2_now() -> int:

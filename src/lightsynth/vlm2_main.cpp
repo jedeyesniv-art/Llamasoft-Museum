@@ -709,8 +709,8 @@ int main(int argc, char** argv) {
     show_frames::Publish(ren);   // (the macOS Lightshow: none without --show-frames)
 #endif
     {  // (THE MUSEUM: its state - the effect on and the beat detection, for the museum's overlay while it is played)
-      struct { char tag[4]; int32_t effect, beat, count; } st{{'V', 'L', 'M', '2'}, eng.Effect(), int32_t(settings::Num("beat_detect", 2)),
-                                                               loaded ? eng.EffectCount() : 0};   // (count: how many effects it has - the panel's grid)
+      struct { char tag[4]; int32_t effect, beat, count, hands; } st{{'V', 'L', 'M', '2'}, eng.Effect(), int32_t(settings::Num("beat_detect", 2)),
+                                                               loaded ? eng.EffectCount() : 0, (hold ? 1 : 0) | (frozen ? 2 : 0)};   // (count: how many effects it has - the panel's grid; hands: vlm2_hands.gd)
       if (exhibit_depth) {   // (the slices first: vlm_stack.gd reads "VLMD" packets till the first that isn't)
         static std::vector<uint8_t> out;
         out.assign(vlm2_depth::Blob().begin(), vlm2_depth::Blob().end());

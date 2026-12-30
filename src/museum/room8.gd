@@ -170,6 +170,8 @@ var th_told := {}                       # (the show: given its effect for this t
 var show_a := true                      # A, B held last frame
 var show_b := true
 var show_new := 0.0                     # seconds since the show's last change (its name shown)
+const Vlm2Hands := preload("res://vlm2_hands.gd")
+var vlm2_hands := Vlm2Hands.new()
 var told := [0, [0, 0, 0, 0, 0, 0]]   # (the lightsynth's pad as sent: neon_pad_check.gd)
 # THE LIGHTSYNTHS' THEATRE (2026-12-29; theatre.gd the room, theatre_strip.gd the controls): X, from anywhere in the
 # holodeck while a lightsynth runs, brings up a strip of cells along the foot of the view - the synth, its effect, what
@@ -323,6 +325,8 @@ func setup(main_: Node, room7_: Node, ud: String, port: int) -> void:
 	desk.can = func(_p: Vector3) -> bool: return inside and synth >= 0 and not focus
 	desk.on_pick = _desk_pick
 	desk.now_of = _desk_now
+	desk.vlm2_on = _vlm2_on
+	desk.vlm2_said = func() -> int: return Vlm2Hands.on(synths.get("vlm2"))
 	desk.on_random = _desk_random
 	desk.on_set = func(key: String, value: int) -> void:
 		desk.tell(_awake("vlm"), _awake("vlm2"), key, value)
@@ -1712,7 +1716,7 @@ func _prompt() -> void:
 		if not starting: th_quiet += _dt
 		var on_it: String = main._nice_title(SYNTHS[synth][0])
 		var neon: bool = SYNTHS[synth][2] == "neon"
-		if th_quiet < 12.0: prompt = "Lightshow: %s%s\n{STICK} Play it: the controls are its own\n" % [on_it, ": starting..." if starting else ""] + ("{L3} %s about, controls and music" % _off_word() if neon else "{X} Controls and music\n{L3} %s about\n" % _off_word() + _close_row())
+		if th_quiet < 12.0: prompt = "Lightshow: %s%s\n{STICK} Play it: the controls are its own\n" % [on_it, ": starting..." if starting else ""] + (Vlm2Hands.ROWS + "\n" if _vlm2_on() else "") + ("{L3} %s about, controls and music" % _off_word() if neon else "{X} Controls and music\n{L3} %s about\n" % _off_word() + _close_row())
 		elif show_new < 5.0: prompt = on_it + "\n{STICK} Play it"
 		return
 	if show.on and not walking():   # (its lines a few seconds; then each new synth's name, as it comes)
@@ -1733,7 +1737,7 @@ func _prompt() -> void:
 		# (the theatre: a few seconds, then nothing over the picture)
 		if synth >= 0 and not starting: th_quiet += _dt
 		if synth >= 0 and th_quiet > 7.0: return
-		prompt = main._nice_title(name) + (": starting..." if starting else "") + ("\n{X} Controls and music" if synth >= 0 else "") + "\n{L3} %s\n" % ("Pause" if _vr() != null else _off_word() + " about") + _close_row()
+		prompt = main._nice_title(name) + (": starting..." if starting else "") + ("\n{STICK} Play it\n" + Vlm2Hands.ROWS if _vlm2_on() else "") + ("\n{X} Controls and music" if synth >= 0 else "") + "\n{L3} %s\n" % ("Pause" if _vr() != null else _off_word() + " about") + _close_row()
 		if synth_all(): prompt = main._nice_title(name) + (": starting..." if starting else "") + "\n{L3:Hold Esc} %s about, controls and music" % _off_word() + ("\n{L3} Held: %s" % OLD[SYNTHS[synth][2]].to_lower() if not main.Ui.keyboard else "\nEvery other key and the mouse are its own")
 		elif neon_all(): prompt = "Neon" + (": starting..." if starting else "") + "\n{L3} %s about, controls and music" % _off_word()
 
@@ -2167,6 +2171,10 @@ func _drift(id: String) -> Array:
 	return [0, 0, 0, 0, 0, 0]
 
 
+func _vlm2_on() -> bool:
+	return synth >= 0 and SYNTHS[synth][2] == "vlm2"
+
+
 # The one on air plays from the pad itself (the VLM, VLM-2, Neon: owner 2026-12-29, "the original controls are better
 # than ours (ours is still good for Psych, CS and TaT)"): the pad is its own in the show too - Neon the whole of it.
 func show_own() -> bool:
@@ -2382,6 +2390,10 @@ func _synth_step(delta: float, pad: Array) -> void:
 		if not mine:
 			buttons = 0
 			axes = _drift(id)
+		if mine and id == "vlm2" and not desk.synth:   # (the keyboard's hold and freeze, beside the pad's triggers)
+			var pull: Array = Vlm2Hands.axes(-1)
+			axes = axes.duplicate()
+			for i in 2: axes[4 + i] = maxi(int(axes[4 + i]), int(pull[i]))
 		if not neon_all(): buttons &= ~(1 << JOY_BUTTON_X)   # (X: the strip, never the lightsynth's - but Neon's)
 		if desk.synth:
 			buttons = int(desk.synth_pad[0])
@@ -2417,6 +2429,8 @@ func _synth_step(delta: float, pad: Array) -> void:
 			var fit := _ready_step(id, cur, delta)
 			if cur.taken <= 0 and desk_hold > 0.0 and screen_lit > 0.0: have = true
 			if cur.taken > 0 and cur.pic_w > 0: have = fit or theatre.opened > 0.0   # (its loading and its title: the screen stays shut)
+	if cur != null and SYNTHS[synth][2] == "vlm2": vlm2_hands.step(main, cur, desk)
+	else: vlm2_hands.was = -1
 	var source: Object = cur
 	if show.on and cur != null:
 		for i in [show.next, show.old]:

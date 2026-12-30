@@ -22,6 +22,7 @@ extends Control
 
 const Ui := preload("res://ui.gd")
 const MusicMenu := preload("res://music_menu.gd")
+const Vlm2Hands := preload("res://vlm2_hands.gd")
 const TAB_NAMES := {"vlm": "THE VLM", "vlm2": "VLM-2", "neon": "NEON", "room": "THE ROOM", "music": "MUSIC"}
 const WHICH := {"vlm": 0, "vlm2": 1, "neon": 2}   # (a lightsynth's tab: its number for the host)
 const LIST_ROW := 30.0              # the music list: a row's height (x the panel's unit)
@@ -253,7 +254,8 @@ func step(d: int) -> bool:
 			host.synth_pad = [buttons, [int(stick.x * 32767.0), int(stick.y * 32767.0), 0, 0,
 				int(Input.get_joy_axis(d, JOY_AXIS_TRIGGER_LEFT) * 32767.0), int(Input.get_joy_axis(d, JOY_AXIS_TRIGGER_RIGHT) * 32767.0)]]
 			return true
-	host.synth_pad = [buttons, [int(stick.x * 32767.0), int(stick.y * 32767.0), 0, 0, 0, 0]]
+	var pull: Array = Vlm2Hands.axes(d) if host.vlm2_plays() else [0, 0]   # (VLM-2's hold and freeze, the card up or not)
+	host.synth_pad = [buttons, [int(stick.x * 32767.0), int(stick.y * 32767.0), 0, 0, pull[0], pull[1]]]
 	return true
 
 
@@ -360,7 +362,7 @@ func _process(delta: float) -> void:
 
 # Hidden: for a moment, how to get it back - the museum's prompts (prompt_stack.gd; main.gd shows it), not drawn here.
 func hidden_prompt() -> String:
-	return "{X} Show the panel\n{B:Backspace} Done\n{DPAD} Effects\n{STICK} Play it" if on and not shown and hint_t > 0.0 else ""
+	return "{X} Show the panel\n{B:Backspace} Done\n{DPAD} Effects\n{STICK} Play it" + ("\n" + Vlm2Hands.ROWS if host.vlm2_plays() else "") if on and not shown and hint_t > 0.0 else ""
 
 
 func _draw() -> void:
@@ -429,6 +431,13 @@ func _draw() -> void:
 		draw_string(Ui.weight(450), Vector2(x0 + inset, hy + 34.0 * u), "Add your copy to the Game Files folder - A opens it", HORIZONTAL_ALIGNMENT_LEFT, w - inset * 2.0, int(15.0 * u), dim)
 	else:
 		draw_string(Ui.weight(300), Vector2(x0 + inset, hy), _cell_name(now) if (kind == "vlm" or _cells() > 0) else "%s is starting..." % ("Neon" if kind == "neon" else "VLM-2"), HORIZONTAL_ALIGNMENT_LEFT, w - inset * 2.0, int(28.0 * u), white)
+	if kind == "vlm2" and _cells() > 0:   # (its triggers, lit while they are on)
+		var hands := host.vlm2_hands_on() as int
+		var hx := x0 + w - inset
+		for r in [["{RT:H} Hold", 1], ["{LT:Q} Freeze", 2]]:
+			hx -= Ui.line(self, Vector2.ZERO, 14.0 * u, r[0], dim, null, 0.0, false)
+			Ui.line(self, Vector2(hx, hy - 8.0 * u), 14.0 * u, r[0], accent if hands > 0 and hands & int(r[1]) else dim)
+			hx -= 18.0 * u
 	var y := y0 + 62.0 * u + 52.0 * u
 	# the grid: every effect a cell - the one on filled, the cursor ringed
 	if has_grid and g.y > 0:
@@ -492,7 +501,7 @@ func _draw() -> void:
 		draw_string(Ui.weight(500), Vector2(x0 + inset, fy + 5.0 * u), note, HORIZONTAL_ALIGNMENT_LEFT, -1, int(15.0 * u), Color(accent, e * minf(1.0, note_t)))
 	elif pad >= 0:
 		var back := "Albums" if kind == "music" and menu.at_album >= 0 else "Done"
-		Ui.hints(self, Vector2(x0 + inset, fy), 13.5 * u, ["a", "Play" if kind == "music" and menu.at_album >= 0 else "Choose", "y", "Random", "stick", "Play it", "x", "Hide", "b", back], ps, dim)
+		Ui.hints(self, Vector2(x0 + inset, fy), 13.5 * u, ["a", "Play" if kind == "music" and menu.at_album >= 0 else "Choose", "y", "Random", "stick", "Play it"] + ["x", "Hide", "b", back], ps, dim)
 	else:
 		var keys := "Enter: choose    R: random    WASD: play it    F: hide    Backspace: done"
 		if kind == "music": keys = "Enter: play    Left: albums    R: random    F: hide    Backspace: back" if menu.at_album >= 0 else "Enter: open    R: random    F: hide    Backspace: done"

@@ -427,6 +427,7 @@ func _ready() -> void:
 	if tries.has("holokeys"): add_child(load("res://synth_keys_check.gd").new(self))
 	get_window().focus_exited.connect(func() -> void: if room8 != null: room8.hands.clear())
 	if tries.has("holoneon"): add_child(load("res://neon_pad_check.gd").new(self))
+	if tries.has("vlm2pad"): add_child(load("res://vlm2_pad_check.gd").new(self))
 	if tries.has("smokewalk"): add_child(load("res://smoke_walk.gd").new(self))   # (tests: every place a moment - smoke_walk.gd)
 	for x in tries:   # (tests: --x=win1280x800 - a window that size, whatever the screen: the Steam Deck's view)
 		if (x as String).begins_with("win") and (x as String).substr(3).split("x").size() == 2:
@@ -2798,7 +2799,7 @@ func joypads() -> Array[int]:
 	var real := Input.get_connected_joypads()
 	if tries.has("pads2"): real = [0, 1]   # (tests: _other_pads)
 	if tries.has("pads4"): real = [0, 1, 2, 3]
-	if tries.has("holoneon") or tries.has("holokeys") or tries.has("theatrecheck") or tries.has("filmcheck"): real = [7]
+	if tries.has("holoneon") or tries.has("vlm2pad") or tries.has("holokeys") or tries.has("theatrecheck") or tries.has("filmcheck"): real = [7]
 	return vr.pads(real) if vr != null and vr.on else real
 
 

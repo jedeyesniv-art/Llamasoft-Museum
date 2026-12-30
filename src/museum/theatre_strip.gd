@@ -69,6 +69,10 @@ func step(d: int) -> bool:
 		stick = Vector2(Input.get_joy_axis(d, JOY_AXIS_LEFT_X), Input.get_joy_axis(d, JOY_AXIS_LEFT_Y))
 		lt = Input.get_joy_axis(d, JOY_AXIS_TRIGGER_LEFT)
 		rt = Input.get_joy_axis(d, JOY_AXIS_TRIGGER_RIGHT)
+	if host.vlm2_plays():
+		var pull: Array = Vlm2Hands.axes(d)
+		lt = pull[0] / 32767.0
+		rt = pull[1] / 32767.0
 	stick += Vector2(float(key.call(KEY_D)) - float(key.call(KEY_A)), float(key.call(KEY_S)) - float(key.call(KEY_W)))
 	stick = stick.limit_length(1.0)
 	host.synth_pad = [0, [int(stick.x * 32767.0), int(stick.y * 32767.0), 0, 0, int(lt * 32767.0), int(rt * 32767.0)]]
@@ -154,10 +158,10 @@ func _draw() -> void:
 		x += cw
 	var fy := y0 + h - 25.0 * u
 	draw_rect(Rect2(x0 + inset, fy - 19.0 * u, room, maxf(1.0, u)), Color(1, 1, 1, 0.07 * e))
-	var note_: String = foot.call() if foot.is_valid() else ""
+	var note_: String = note if note_t > 0.0 else foot.call() if foot.is_valid() else ""
 	if note_ != "":
 		draw_string(Ui.weight(500), Vector2(x0 + inset, fy + 6.0 * u), note_, HORIZONTAL_ALIGNMENT_LEFT, -1, int(15.0 * u), accent)
 		return
 	var more: String = list[at].get("a", "")
-	var line := "{DPAD:Arrows} Choose and change      " + ("{A:Enter} %s      " % more if more != "" else "") + "{LB:PgUp}{RB:PgDn} Effect      {Y:R} Surprise      {STICK} Play it      {X:F} Hide"
+	var line := "{DPAD:Arrows} Choose and change      " + ("{A:Enter} %s      " % more if more != "" else "") + "{LB:PgUp}{RB:PgDn} Effect      {Y:R} Surprise      {STICK} Play it      " + (Vlm2Hands.LINE + "      " if host.vlm2_plays() else "") + "{X:F} Hide"
 	Ui.line(self, Vector2(x0 + inset, fy), 15.0 * u, line, dim)

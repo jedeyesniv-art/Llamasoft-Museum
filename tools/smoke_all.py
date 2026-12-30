@@ -395,6 +395,13 @@ def make_checks(versions):
                                             '--x=nointro,warp23,holosynth5,holoneon,win1280x800,aside', '--quit-after=999999',
                                             '--userdata=' + os.path.join(OUT, 'ud', 'museum_neonpad')],
                    [], window=True, expect=('neonpad: 0 wrong',)))
+    # ... VLM-2's triggers (hold, freeze) wherever it is played (vlm2_pad_check.gd)
+    for name, x in (('theatre', 'warp23,holosynth1'), ('zone', 'warp9'), ('tunnel', 'warp11')):
+        c.append(Check('museum/vlm2_' + name, None, [os.path.join(ROOT, 'third_party', 'godot', 'Godot_v4.8-stable_win64_console.exe'),
+                                                     '--path', os.path.join(ROOT, 'src', 'museum'), '--',
+                                                     f'--x=nointro,{x},vlm2pad,win1280x800,aside', '--quit-after=999999',
+                                                     '--userdata=' + os.path.join(OUT, 'ud', 'museum_vlm2_' + name)],
+                       [], window=True, expect=('vlm2pad: 0 wrong',)))
     # ... and the old light synths the whole pad, keyboard and mouse (synth_keys_check.gd)
     for name, n in (('trip', 2), ('cspace', 3), ('psy', 4)):
         c.append(Check('museum/keys_' + name, None, [os.path.join(ROOT, 'third_party', 'godot', 'Godot_v4.8-stable_win64_console.exe'),

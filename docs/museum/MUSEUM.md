@@ -2740,6 +2740,10 @@ Explorer pop up over the museum")
 - The floor is the grid's own mesh and shader (GRID): the ray off the glass is met with the screen's cylinder by
   arithmetic - no second camera, right in each eye and from anywhere. Sharp at the screen's foot, softer nearer the
   eye (the soft picture: a 96 x 72 SubViewport of the synth's). One lamp takes the picture's mean colour (the door, the panel).
+- VLM-2'S TRIGGERS (2026-12-30): RT holds the effect, LT freezes the stick (keys H, Q: E is the museum's) wherever
+  VLM-2 is played: the holodeck's seat, strip and Lightshow, the Zone's panel, the tunnel's. vlm2_hands.gd: the axes,
+  the words, the prompt's rows; vlm2.exe says what is on in its state's last word. The panel lights them; held, the
+  tunnel's walk does not change it. Asleep, it forgets both. Checks: museum/vlm2_theatre, _zone, _tunnel.
 - theatre_strip.gd (it is zone_panel.gd, so main.gd and synth_desk.gd know it): X, playing or walking. Left / right a
   cell, up / down its value: LIGHTSYNTH, EFFECT, CHANGES (or THE MUSIC PLAYS IT), MUSIC, TRACK, VOLUME, SEAT, FLOOR. The left
   stick and the triggers still play; LB / RB effect, Y at random, A the full panel (grids, albums), B back. Seat, floor,

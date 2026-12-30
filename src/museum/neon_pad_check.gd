@@ -19,7 +19,7 @@ func _ready() -> void:
 
 func _say(what: String, got: bool, want := true) -> void:
 	if got != want: wrong += 1
-	print("%s: %s: %s%s" % ["neonpad" if get_script().resource_path.ends_with("neon_pad_check.gd") else "theatrecheck", what, got, "" if got == want else "  WRONG"])
+	print("%s: %s: %s%s" % ["neonpad" if get_script().resource_path.ends_with("neon_pad_check.gd") else "vlm2pad" if get_script().resource_path.ends_with("vlm2_pad_check.gd") else "theatrecheck", what, got, "" if got == want else "  WRONG"])
 
 
 func _wait(s: float) -> void:

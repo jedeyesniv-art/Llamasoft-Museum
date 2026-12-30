@@ -44,6 +44,8 @@ var on_pick: Callable
 var now_of: Callable
 var on_random: Callable
 var on_reset: Callable
+var vlm2_on: Callable               # () -> bool: VLM-2 is the one the pad plays now (its triggers: vlm2_hands.gd)
+var vlm2_said: Callable             # () -> int: ... what they have on (Vlm2Hands.on)
 var first_tab := 0                  # (where synth_begin opens the panel)
 var _was_here := false
 var _pc := false
@@ -101,6 +103,14 @@ func vlm_now() -> int:
 
 func vlm2_now() -> int:
 	return int(now_of.call(1)) if now_of.is_valid() else -1
+
+
+func vlm2_plays() -> bool:
+	return vlm2_on.is_valid() and bool(vlm2_on.call())
+
+
+func vlm2_hands_on() -> int:
+	return int(vlm2_said.call()) if vlm2_said.is_valid() else -1
 
 
 func neon_now() -> int:

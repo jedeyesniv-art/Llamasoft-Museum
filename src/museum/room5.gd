@@ -88,6 +88,8 @@ var shown := 1                       # on the walls now: 0 the VLM, 1 VLM-2
 var tune_wav := ""                   # VLM-2's copy of the tunnel's own tune (WAV, full level)
 var vlm2_ear := ""                   # what VLM-2 listens to: a track's file (WAV), "pc"
 var vlm_ear := ""                    # ... and the VLM: a track's file, "pc"
+const Vlm2Hands := preload("res://vlm2_hands.gd")
+var vlm2_hands := Vlm2Hands.new()
 var vlm_played := false              # the tunnel's VLM2 played: the pad is its (the owner finding the setting)
 var vlm_pose := []                   # ... the view held where it was
 var vlm_effect := -1                 # ... its effect, as it says (its state)
@@ -177,6 +179,8 @@ func setup(main_: Node, room4_: Node, ud: String, port: int) -> void:
 	desk.on_set = _look_set
 	desk.on_pick = _pick
 	desk.now_of = _now_of
+	desk.vlm2_said = func() -> int: return Vlm2Hands.on(vlm2)
+	desk.vlm2_on = func() -> bool: return shown == 1 and not vlm2.absent
 	desk.on_random = _random
 	desk.on_reset = _tell_all
 	desk.player.up = 0.4
@@ -560,6 +564,7 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 			if vlm2.state.size() >= 16: desk.vlm2_count = vlm2.state.decode_s32(12)
 			if e != vlm_effect and vlm_played: main._say("VLM2: Effect %d" % e, 2.5)
 			vlm_effect = e
+			vlm2_hands.step(main, vlm2, desk)
 	if not cur.asleep:
 		if cur.pic_w > 0: _wall_param("gain", 1.0)
 		if frames % 6 == 0 and cur.picture_image != null and cur.pic_w > 0: _tint()
@@ -583,6 +588,7 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 # picture not yet in, a command now was lost - the walls stayed on the last stretch's effect).
 func _stretch(p: Vector3) -> void:
 	if vlm_played or not near_walls or vlm2.pic_w <= 0 or vlm2.taken <= 0: return
+	if Vlm2Hands.on(vlm2) > 0 and Vlm2Hands.on(vlm2) & 1: return   # (held by the visitor: RT)
 	if shown != 1 or desk.synth or int(desk.look.tour) != 1: return   # (the visitor's own choice stays)
 	var n := EFFECTS.size()
 	var span := (tx1 - tx0) * STRETCHES_OVER
