@@ -30,6 +30,7 @@ namespace lsmenu {   // (Trip-A-Tron's)
 bool IsOpen() __attribute__((weak));
 void Finger(int what, float x, float y) __attribute__((weak));
 }
+namespace hangwatch { void Beat() __attribute__((weak)); }   // (hangwatch.cpp, in the programs that have it)
 namespace unzip {
 std::vector<Entry> ReadAll(const std::filesystem::path& zip, std::string* err) __attribute__((weak));
 }
@@ -177,6 +178,7 @@ const bool* LM_GetKeyboardState(int* n) {
 }
 
 bool LM_RenderPresent(SDL_Renderer* r) {
+  if (hangwatch::Beat) hangwatch::Beat();
   if (!android::IsLauncher()) {
     touch::Suspend(MenuFinger() != nullptr);   // (a menu fingers can't work: the touch pad does)
     touch::Draw(r);

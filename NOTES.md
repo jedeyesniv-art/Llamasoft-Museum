@@ -1212,6 +1212,12 @@ title silent from its 2nd second (a little music gets out as it starts), effects
   Not deterministic run to run (something else seeds its randomness). Taps checked: Deflex menu -> player ->
   difficulty -> level -> play; Hover Bovver 2 menu -> player -> level -> cutscene -> play (mower on arrows).
 
+## TxK silent for a whole session, now and then (2026-12-30; core patch 0011)
+- Seen once on Android, in the shared core: its tables of open files (std::map) were changed by several of the game's
+  threads without a lock; the sound loader's file was lost as the trophy set opened (sceIoRead 0x80010051 in txk.log, no
+  "opened port" after it) and the game never opened its sound. Now locked; 24 starts of 24 with sound. IN THE ANDROID CORES
+  ONLY: the Windows vita3k_libretro.dll (and the Mac's, the Deck's) is to be built again with it; C:\Tempest2k has not the patch.
+
 ## Deflex and Hover Bovver 2 without Windows - src/pocketpc (2026-12-30; on Android, later Linux)
 - pocketpc.exe = the same two programs on our own 386 + x87 (x86.cpp, an interpreter), the ~65 Windows calls and the
   OpenPTC ones answered in vm.cpp, SDL around it (main.cpp: pcvm's controls, plus fingers). The zip is read as it is;

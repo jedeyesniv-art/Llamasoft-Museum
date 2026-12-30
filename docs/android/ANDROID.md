@@ -5,7 +5,7 @@ as we can bring"; touch controls that can be turned off, real controllers, "a co
 in it. PLAN.md says what is next.
 
 ## Now
-- In: 59 tiles, everything but the list below. The launcher; the 28 8-bit tiles (41 native versions); Llamasoft on the
+- In: 60 tiles, everything but the list below. The launcher; the 28 8-bit tiles (41 native versions); Llamasoft on the
   Atari (ST, STE, TT, Falcon, Defender 2000), Super Gridrunner ST + Amiga; Psychedelia, Colourspace (+ ST), Trip-A-Tron,
   VLM, VLM-2; Tempest 2000 (native in all three Graphics, and the Jaguar's), 2500, 3000; Gridrunner++ (both editions);
   the nine iOS games on OUR touchHLE (2026-12-24, the owner: "I'd rather use our own"), from our own IPAs (Frogacuda's
@@ -16,8 +16,24 @@ in it. PLAN.md says what is next.
 - Seen on emulators only: x86_64, and the phone's ARM build under translation. NOT YET ON A PHONE: speed (run-ahead,
   CRT++, VLM-2, Tempest's Remaster), sound delay, the feel of the touch controls, a real pad in the newer programs.
 - Not in: the Steam games, Minotaur Rescue VR, Neon Revolution (Windows programs);
-  the Lightshow (it drives the synths' windows); TxK (Vita3K: a port of its own). The launcher leaves out what the app has
+  the Lightshow (it drives the synths' windows); TxK's PC beta. The launcher leaves out what the app has
   no program for.
+- TXK, THE VITA'S (2026-12-30): libtxk.so (src/tempest/txk_main.cpp with the Mac's
+  lr_vulkan) + libvita3k.so, the Vita3K core: `bash tools/android/build_vita3k.sh` (once, and after a new patch; ~8 min an ABI the
+  first time, vcpkg in build-android). The player adds the game (the dump zipped, or .pkg + .zrif) and both firmware files
+  (PSVUPDAT.PUP, PSP2UPDAT.PUP). Draws with the phone's Vulkan, memory mapping off (as on the Mac), copied to the
+  screen. On the emulator 60 with sound: x86_64, and the phone's build translated. A thumb is no Supertapper tap: B is
+  (a finger on the picture only with a real pad there). Log: files/app/tempest/userdata/logs/txk.log.
+  60 on the owner's Galaxy S24 (Exynos 2400, Samsung's Xclipse 940), but it LOCKED (three times, 15:14-15:40): two threads
+  on the Vulkan queue at once, a copy lost, its fence waited for without an end. The core took the queue lock only from a
+  host with a non-null handle, and ours was null (lr_vulkan.cpp g_iface.handle; core patch 0012). Now locked, and the wait
+  has an end: asked again after 1 s, after 3 more the program says so and closes (tests: --lose=F, --gpudead=F). The owner then played to level 7 (6 min) with no lock and no copy lost; one small blip in level 6, cause not known (a shader being built?).
+- A LOCKED PROGRAM: src/android/hangwatch.cpp (in txk; any program can have it) writes every thread's stack to
+  Android/data/<app>/files/hang-<program>.txt after 5 s without a picture; `APP=... bash tools/android/hang.sh txk` fetches it
+  and names the functions (the .so files of the same build). Test: --hang=F.
+- THE VULKAN VALIDATION LAYER on the emulator (found the above at once; use it for any Vulkan program of ours): Khronos'
+  Android binaries (quarantine\vvl) to /data/local/debug/vulkan, `setenforce 0`, `setprop debug.vulkan.layers
+  VK_LAYER_KHRONOS_validation`, start the program, read logcat's VALIDATION lines.
 - DEFLEX AND HOVER BOVVER 2 (2026-12-30; not on a phone yet): libpocketpc.so, the PC programs on our 386 (NOTES.md "without
   Windows"); their zips are in the app. Held either way (ProgramActivity: FULL_USER); upright, the picture is at the top
   and the thumbs have the rest. Touch: menus take the finger as the stylus; Deflex in a level = left half "/", right half

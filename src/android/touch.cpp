@@ -249,7 +249,7 @@ const struct { const char* name; bool twin; Stick stick; uint32_t hide; } kProgr
     {"neon", true, Stick::Smooth, 0},
     {"t2k", false, Stick::Quick, 0},
     {"t2k_native", false, Stick::Quick, 0},
-    {"txk", false, Stick::Quick, 0},
+    {"txk", false, Stick::Quick, kX | kY},   // (Square and Triangle do nothing in it)
     {"t3k", false, Stick::Quick, kX | kY | kLT | kRT},   // (the Nuon's C buttons do nothing in play)
 };
 Layout Wants() {

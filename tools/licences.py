@@ -128,7 +128,6 @@ def main():
     lines, missing = [], []
     editions = ("", "museum") if museum else ("", "android") if "--edition=android" in sys.argv else ("",)
     parts = [p for p in PARTS if p[6] in editions]
-    if "android" in editions: parts = [p for p in parts if not p[0].startswith(("Vita3K", "Neon"))]   # (not in the app)
     for i, (name, who, lic, where, src, files, _) in enumerate(parts, 1):
         lines += ["%d. %s" % (i, name), "    By:       " + who, "    Licence:  " + lic, "    Where:    " + where]
         if src: lines.append("    From:     " + src)

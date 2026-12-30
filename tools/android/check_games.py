@@ -32,6 +32,7 @@ OTHERS = {
     't2k_native': ('t2k_native', '--from-launcher'),
     't2500': ('t2k_native', '--t2500 --from-launcher'),
     't3k': ('t3k', '--from-launcher'),
+    'txk': ('txk', '--from-launcher'),
     'grpp': ('grpp_enhanced', '--edition standard --default-fullscreen --quit-on-close --save-dir %suserdata/grpp --assets %sgrpp/assets' % (APPDIR, APPDIR)),
 }
 

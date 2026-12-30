@@ -15,6 +15,8 @@
 //   --setopt=F:key=value                  change a core option at frame F (headless; tests); also button_prompts= / bind_<button>=
 //                                         xbox / playstation (the menu's Button prompts, saved like the menu does)
 //   --reset=F                             restart the game at frame F (headless; tests)
+//   --lose=F, --gpudead=F                 the picture copy of frame F / all from F never answered (a window; Vulkan: tests)
+//   --hang=F                              the main loop stops for good at frame F (a window; tests of hangwatch.cpp)
 //   --perf=<file.csv>                     per frame: wall ms, retro_run ms, GPU wait ms, picture copy ms (and in a window,
 //                                         upload + present ms), new = the picture differs from the last one (the game's
 //                                         own frame rate); the GPU wait is measured with a glFinish. At the end, the
@@ -78,6 +80,9 @@
 #include "txk_timing.h"
 #include "vita_pkg.h"
 #include "lr_host.h"
+#ifdef LR_VULKAN
+#include "lr_vulkan.h"
+#endif
 
 namespace fs = std::filesystem;
 
@@ -810,6 +815,7 @@ int main(int argc, char** argv) {
   std::string game, wav, userdata, winshot_file, perf_file, export_music;
   double grid_hz = 0;
   bool headless = false, from_launcher = false;
+  int hang_at = -1, lose_at = -1, dead_at = -1;
   int frames = -1, menu_test = 0, winshot_at = -1;
   struct SetOpt { int frame; std::string key, value; };
   std::vector<SetOpt> setopts;
@@ -828,6 +834,9 @@ int main(int argc, char** argv) {
     std::string a = argv[i];
     auto val = [&](const char* p) { return a.substr(std::strlen(p)); };
     if (a == "--headless") headless = true;
+    else if (a.rfind("--hang=", 0) == 0) hang_at = std::atoi(a.c_str() + 7);
+    else if (a.rfind("--lose=", 0) == 0) lose_at = std::atoi(a.c_str() + 7);
+    else if (a.rfind("--gpudead=", 0) == 0) dead_at = std::atoi(a.c_str() + 10);
     else if (a.rfind("--exhibit=", 0) == 0) exhibit_port = std::atoi(a.c_str() + 10);
     else if (a.rfind("--export-music=", 0) == 0) export_music = val("--export-music=");
     else if (a == "--from-launcher") from_launcher = true;
@@ -1340,7 +1349,19 @@ int main(int argc, char** argv) {
         lr::SetSticks(SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTX), SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTY),
                         SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_RIGHTX), SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_RIGHTY));
       PadMotion(pad);
+      if (frame == hang_at) for (;;) SDL_Delay(1000);
+#ifdef LR_VULKAN
+      if (frame == lose_at || frame == dead_at) lrvk::LoseCopy(frame == dead_at);
+#endif
       lr::RunFrame();
+#ifdef LR_VULKAN
+      if (lrvk::Dead()) {   // (nothing that waits for the GPU any more: the core's unload would)
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "TxK",
+                                 "The graphics driver stopped answering, so TxK has to close. Start it again to play on.", nullptr);
+        std::fflush(nullptr);
+        std::_Exit(1);
+      }
+#endif
       AddTiming(k, last_present_ns);
       MouseClaw(k == 0 ? double(mouse_dx) + scripted_dx(int(frame)) : scripted_dx(int(frame)), 1);
       UnlockLevels();

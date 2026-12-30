@@ -11,7 +11,7 @@ OUT = os.path.join(ROOT, 'build-android')
 GAMES = ('Vic/', 'C64/', 'ZX/', 'Atari8/', 'Gridrunner/', 'Atari/', 'Lightsynth/', 'Minotaur/', 'deflex-windows.zip', 'hover-bovver-2-')
 # the programs, by the names the launcher looks for (they are lib*.so here): an empty file each, where it is on a PC
 PROGRAMS = ('retro8.exe', 'pocketpc.exe', 'llamatron.exe', 'd2k.exe', 'sgr.exe', 'lightsynth\\psychedelia.exe', 'lightsynth\\colourspace.exe',
-            'lightsynth\\vlm.exe', 'lightsynth\\vlm2.exe', 'lightsynth\\Neon\\neon.exe', 'lightsynth\\Trip-A-Tron\\tripatron.exe', 'tempest/t2k.exe', 'tempest/t2k_native.exe', 'tempest/t3k.exe', 'grpp\\grpp_enhanced.exe')
+            'lightsynth\\vlm.exe', 'lightsynth\\vlm2.exe', 'lightsynth\\Neon\\neon.exe', 'lightsynth\\Trip-A-Tron\\tripatron.exe', 'tempest/t2k.exe', 'tempest/t2k_native.exe', 'tempest/t3k.exe', 'tempest/txk.exe', 'grpp\\grpp_enhanced.exe')
 STORED = ('.png', '.webp', '.jpg', '.zip', '.ogg')
 
 
