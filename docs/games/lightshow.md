@@ -58,9 +58,9 @@ Play some music, then start the show. After a few seconds of silence it asks for
   ends.
 
 ## In this collection
-The show takes whichever synthesisers are ready. Psychedelia, both Colourspaces and Trip-A-Tron come with the
-collection. The Virtual Light Machine, VLM-2 and Neon need the files described on their own pages (the Jaguar CD
-VLM's file, the DVD-N501's firmware, the Xbox 360 dashboard file); Neon Rev needs your own Gridrunner Revolution on
+The show takes whichever synthesisers are ready. Psychedelia, both Colourspaces, Trip-A-Tron and VLM-2 come
+with the collection. The Virtual Light Machine and Neon need the files described on their own pages (the Jaguar CD
+VLM's file, the Xbox 360 dashboard file); Neon Rev needs your own Gridrunner Revolution on
 Steam. Those not ready sit the show out.
 
 Neon Rev in the show: Steam starts Gridrunner Revolution once as the show begins, behind the show, and it is closed

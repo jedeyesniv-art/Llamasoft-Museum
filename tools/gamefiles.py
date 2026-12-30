@@ -33,8 +33,8 @@ RULES = [
     ('Atari/Trip-A-Tron/', None),          # (Lightsynth\Trip-A-Tron is the one used)
     ('Atari/', 'ship'),                    # the ST / STE / TT / Falcon disks and the Defender 2000 cartridge
     ('Lightsynth/VirtualLightMachine.jag', 'bios'),   # the Jaguar CD's VLM (Atari's)
-    ('Lightsynth/VLM2/vlm2.bin', 'bios'),  # the RCA DRC480N's firmware (VLM-2 of 2002: used before the N501's)
-    ('Lightsynth/VLM2/nuon.zip', 'bios'),  # the Samsung DVD-N501's firmware update (VLM-2)
+    ('Lightsynth/VLM2/vlm2.dat', 'ship'),  # VLM-2's own data alone, out of the RCA's firmware (tools/lightsynth/vlm2_data.py)
+    ('Lightsynth/VLM2/nuon.zip', 'bios'),  # the Samsung DVD-N501's firmware update (its VLM-2 of 2000: an extra)
     ('Lightsynth/VLM2/', None),            # (development: the extracted firmware, notes)
     ('Lightsynth/Neon/', 'bios'),          # the Xbox 360 dashboard (Neon)
     ('Lightsynth/NeonCore/', 'bios'),      # Neon's part of it (the launcher takes it out of dash.xex)

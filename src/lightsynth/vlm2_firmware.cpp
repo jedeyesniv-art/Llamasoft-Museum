@@ -110,6 +110,21 @@ bool ParsePe(const std::vector<uint8_t>& d, size_t base, Firmware& fw) {
 
 }  // namespace
 
+// vlm2.dat (tools/lightsynth/vlm2_data.py): the bank and the bands alone.
+bool LoadData(const std::vector<uint8_t>& d, Firmware& fw) {
+  constexpr size_t kHead = 40;
+  if (d.size() <= kHead || Be32(&d[8]) != 1) return false;
+  const size_t bank = Be32(&d[16]), bands = Be32(&d[20]);
+  std::vector<uint8_t> all;
+  if (!Inflate(&d[kHead], d.size() - kHead, all) || bank < 0x100 || bands != 0x208 || all.size() != bank + bands) return false;
+  fw.newer = Be32(&d[12]) & 1;
+  const char* v = reinterpret_cast<const char*>(&d[24]);
+  fw.version.assign(v, strnlen(v, 16));
+  fw.bank.assign(all.begin(), all.begin() + std::ptrdiff_t(bank));
+  fw.bands.assign(all.begin() + std::ptrdiff_t(bank), all.end());
+  return true;
+}
+
 const uint8_t* Firmware::At(uint32_t addr, size_t n) const {
   for (const Section& s : sections)
     if (addr >= s.addr && uint64_t(addr) - s.addr + n <= s.bytes.size()) return &s.bytes[addr - s.addr];
@@ -120,6 +135,12 @@ bool LoadFirmware(const std::filesystem::path& file, Firmware& fw, std::string& 
   fw = Firmware{};
   std::vector<uint8_t> d;
   if (!ReadFile(file, d)) { err = "can't read the file"; return false; }
+  if (d.size() > 8 && memcmp(d.data(), "VLM2DATA", 8) == 0) {
+    if (LoadData(d, fw)) return true;
+    fw = Firmware{};
+    err = "vlm2.dat is damaged";
+    return false;
+  }
   if (d.size() > 4 && d[0] == 'P' && d[1] == 'K' && d[2] == 3 && d[3] == 4) {
     std::vector<uint8_t> inner;
     if (!FromZip(d, inner)) { err = "can't open the zip"; return false; }

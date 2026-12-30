@@ -70,6 +70,8 @@ auto_seconds = 60
 auto_order = random
 # Beat detection, as the N501 remote's RAQ button: 0 off, 1 RAQ 1, 2 RAQ 2.
 beat_detect = 2
+# whose VLM-2: rca (2002, the newest) or n501 (Samsung's, 2000: needs its firmware, nuon.zip); from the next start
+player = rca
 # the RCA's frames a second: 20 (as it starts) or 30 (its hidden L + R and the stick); effects step once a frame
 speed = 20
 # 1 = with the music's own auto change, quiet music picks among the quiet effects (as the RCA); 0 = any
@@ -103,8 +105,10 @@ fs::path ExeDir() {
   return b ? fs::u8path(b) : fs::current_path();
 }
 
-fs::path FindFirmware() {
-  const char* names[] = {"vlm2.bin", "nuon.zip", "NUON.CD", "nuon.bin"}   /* the RCA's (2002) before the N501's */;
+// vlm2.dat (the RCA's VLM-2 of 2002, shipped) or a whole firmware; n501: the Samsung's alone (the setting player).
+fs::path FindFirmware(bool n501 = false) {
+  const std::vector<const char*> names = n501 ? std::vector<const char*>{"nuon.zip", "NUON.CD", "nuon.bin"}
+                                              : std::vector<const char*>{"vlm2.dat", "vlm2.bin", "nuon.zip", "NUON.CD", "nuon.bin"};
   const fs::path exe = ExeDir();
   for (const fs::path& d : {exe, exe / "game"})
     for (const char* n : names)
@@ -119,7 +123,7 @@ fs::path FindFirmware() {
       if (fs::file_size(e.path(), ec) > 64u << 20) continue;
       vlm2::Firmware fw;
       std::string err;
-      if (vlm2::LoadFirmware(e.path(), fw, err)) return e.path();
+      if (vlm2::LoadFirmware(e.path(), fw, err) && !(n501 && fw.newer)) return e.path();
     }
   }
   for (fs::path d = exe; !d.empty(); d = d.parent_path()) {
@@ -249,10 +253,15 @@ int main(int argc, char** argv) {
 
   vlm2::Engine eng;
   std::string err;
-  const fs::path fw = firmware.empty() ? FindFirmware() : fs::u8path(firmware);
+  const fs::path n501 = headless || !firmware.empty() ? fs::path() : FindFirmware(true);
+  fs::path fw = firmware.empty() ? FindFirmware() : fs::u8path(firmware);
+  if (!n501.empty()) {   // (the setting, before the rest of them are loaded: the Samsung's, for who has it and asks)
+    settings::Load(((userdata.empty() ? ExeDir() / "userdata" : fs::absolute(fs::u8path(userdata))) / "vlm2_settings.txt").string());
+    if (settings::Str("player", "rca") == "n501") fw = n501;
+  }
   const bool loaded = !fw.empty() && eng.Load(fw, err, half || exhibit_depth);   // (THE MUSEUM: its depth is tuned on the N501's)
   if (!loaded) {
-    if (fw.empty()) err = "no firmware: put the RCA DRC480N's (vlm2.bin) or the Samsung DVD-N501's (nuon.zip) next to vlm2.exe";
+    if (fw.empty()) err = "vlm2.dat is missing";
     fprintf(stderr, "vlm2: %s\n", err.c_str());
     if (headless) return 1;
   }
@@ -400,7 +409,7 @@ int main(int argc, char** argv) {
   fprintf(stderr, "vlm2: renderer %s, HD picture on the %s\n", SDL_GetRendererName(ren), hd.OnGpu() ? "GPU" : "CPU");
   const int row_cap = hd.OnGpu() ? 2160 : 1080;
   if (!showcase && !museum.on && music_file.empty()) ls_player::Start(udir);
-  vlm2_menu::Install(from_launcher, hd.OnGpu(), eng.Newer());
+  vlm2_menu::Install(from_launcher, hd.OnGpu(), eng.Newer(), !n501.empty());
   museum.Ready();
   if (!test_window && !showcase && !museum.on && settings::Num("fullscreen", 1) != 0) SDL_SetWindowFullscreen(win, true);
 
@@ -551,7 +560,7 @@ int main(int argc, char** argv) {
       }
     }
     const uint64_t now = SDL_GetTicksNS();
-    ls_player::Frame(silent_for, [&] { vlm2_menu::Install(from_launcher, hd.OnGpu(), eng.Newer()); });
+    ls_player::Frame(silent_for, [&] { vlm2_menu::Install(from_launcher, hd.OnGpu(), eng.Newer(), !n501.empty()); });
     {  // the menu: Back opens it; while open it has the pad and keys
       const bool back = !showcase && pad && SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_BACK);
       const uint32_t held = controls::Held(pad), pressed = held & ~prev_held;
@@ -678,9 +687,9 @@ int main(int argc, char** argv) {
       SDL_SetRenderScale(ren, ts, ts);
       const float tx = pic.x / ts, ty = pic.y / ts;
       SDL_SetRenderDrawColor(ren, 60, 220, 200, 255);
-      SDL_RenderDebugText(ren, tx + 16, ty + 220, "VLM-2 NEEDS A NUON PLAYER'S FIRMWARE");
-      SDL_RenderDebugText(ren, tx + 16, ty + 236, "DOWNLOAD IT FROM www.nuon-dome.com/n501firmware.html");
-      SDL_RenderDebugText(ren, tx + 16, ty + 252, "AND PUT THE ZIP NEXT TO vlm2.exe (NO NEED TO UNZIP IT)");
+      SDL_RenderDebugText(ren, tx + 16, ty + 220, "VLM-2'S DATA FILE, vlm2.dat, IS NOT HERE");
+      SDL_RenderDebugText(ren, tx + 16, ty + 236, "PUT IT IN THE GAME FILES FOLDER, OR NEXT TO vlm2.exe");
+      SDL_RenderDebugText(ren, tx + 16, ty + 252, "(A NUON PLAYER'S WHOLE FIRMWARE, AS nuon.zip, WORKS TOO)");
       SDL_RenderDebugText(ren, tx + 16, ty + 268, err.substr(0, 76).c_str());
       SDL_SetRenderScale(ren, 1, 1);
     }

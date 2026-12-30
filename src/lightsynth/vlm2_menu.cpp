@@ -28,7 +28,7 @@ bool Remastered() { return settings::Num("remaster", 1) != 0; }
 
 }  // namespace
 
-void Install(bool from_launcher, bool on_gpu, bool rca) {
+void Install(bool from_launcher, bool on_gpu, bool rca, bool have_n501) {
   //                                             a      b          x      y        lb       rb       lt      rt      start  ls      rs
   const int defaults[controls::kButtonCount] = {kAuto, kRemaster, kBeat, kRandom, kPrevFx, kNextFx, kFreeze, kHold, kAuto, kNoFn, kNoFn};
   controls::Setup({{"next_fx", "Next effect"},
@@ -56,6 +56,8 @@ void Install(bool from_launcher, bool on_gpu, bool rca) {
   p.Number("Change every", "auto_seconds", 10, 600, 10, "%.0f s", 60)->when = timer;
   p.Choice("The timer picks", "auto_order", {"random", "next"}, {"At random", "The next one"})->when = timer;
   p.Choice("Beat detection", "beat_detect", {"0", "1", "2"}, {"Off", "RAQ 1", "RAQ 2"})->def_value = "2";
+  if (have_n501)
+    p.Choice("VLM-2 from (next start)", "player", {"rca", "n501"}, {"RCA DRC480N, 2002", "Samsung N501, 2000"});
   if (rca) p.Choice("Speed", "speed", {"20", "30"}, {"20 frames a second", "30 - half as fast again"});
   if (rca)   // (ours: the RCA's firmware holds these shapes, but draws none of them)
     p.Choice("Llama effects draw (our extra)", "shape",

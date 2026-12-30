@@ -80,14 +80,14 @@ const std::vector<CardText>& Cards() {
         "into DVD players such as Samsung's DVD-N501. Put a music CD in the player and VLM-2 turned it into light: "
         "152 effects of feedback, flowing lines, discs and warps, steered by the music's spectrum and beats, the "
         "remote choosing effects and the controller's stick playing them.",
-        "Here: VLM-2 rebuilt natively from what the player's firmware does - every effect drawn pixel for pixel as "
-        "the N501 drew it, listening to the music the PC plays - then remastered: drawn again at the screen's "
-        "resolution, 60 pictures a second and widescreen. The settings turn all that off for the Nuon's own 176 x "
-        "120 picture. It needs a player's firmware, which you supply: the RCA DRC480N's (2002, the newest VLM-2 "
-        "known, found by the Nuon Nerds) or the Samsung N501's update (nuon.zip, from nuon-dome.com).",
+        "Here: VLM-2 rebuilt natively from what the players' firmware does, with the effects of the newest one known "
+        "(the RCA DRC480N's, 2002), listening to the music the PC plays - then remastered: drawn again at the screen's "
+        "resolution, 60 pictures a second and widescreen. The settings turn all that off for the Nuon's own 352 x "
+        "240 picture. Samsung's version of 2000 is there for those who have the N501's firmware (nuon.zip).",
         "D-pad: effect (up / down ten at a time); both sticks: VLM-2's joystick, added together; Y random; A auto "
         "change; X beat detection; B remaster on / off.",
-        "Thanks to MoparStephen's VLM2-Nuon research (github.com/MoparStephen/VLM2-Nuon)."}},
+        "Thanks to Kitrinx, cubanismo and MoparStephen of TheHelper Discord, and to "
+        "MoparStephen's VLM2-Nuon research (github.com/MoparStephen/VLM2-Nuon)."}},
       {"neon", {"The music visualiser of the original Xbox 360 dashboard: play music on the console and Neon filled the "
         "screen with layered, feedback-driven light reacting to it - a hundred presets, with the pads able to "
         "steer layers live. For many people it was the first Jeff Minter light synth they ever saw.",
@@ -162,13 +162,8 @@ std::string Missing(const fs::path& base, const Tile& t, bool have_revolution, s
     return files("Trip-A-Tron\\ (its disks' files)");
   if (p == "vlm" && !Have(base, {"VirtualLightMachine.jag"}, {}))
     return files("VirtualLightMachine.jag");
-  if (p == "vlm2" && !Have(base, {"vlm2.bin", "nuon.zip", "NUON.CD", "nuon.bin"}, {"VLM2"})) {
-    *help = {"VLM-2 lives in a Nuon DVD player's firmware: the RCA DRC480N's (the newest VLM-2),",
-             "or the Samsung DVD-N501's update.",
-             "Download nuon.zip from www.nuon-dome.com/n501firmware.html",
-             "and drop it on this window - no need to unzip it."};
-    return "firmware needed";
-  }
+  if (p == "vlm2" && !Have(base, {"vlm2.dat", "vlm2.bin", "nuon.zip", "NUON.CD", "nuon.bin"}, {"VLM2"}))
+    return files("vlm2.dat");
   if (p == "neon" && !Have(base, {"neon_core.xex"}, {"Neon"}) && !Have(base, {"dash.xex"}, {"Neon"})) {
     *help = {"Drop dash.xex, or the whole \"Xbox 360 Dashboard.zip\", on this window:",
              "the Internet Archive has it - archive.org/details/xbox360dashboardxexformat.",

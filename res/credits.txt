@@ -56,9 +56,10 @@ much of this story in Jeff's own words. Every one of them is here, playable or o
 - Colourspace's manual is Jeff's own, from Antic's disk; Colourspace ST's is his readme from its shareware disk; Neon's
   is his guide from minotaurproject.co.uk.
 - The Virtual Light Machine runs from mwenge's free build of its published source (github.com/mwenge/vlm), which you
-  download. VLM-2 lives in a Nuon DVD player's firmware, which you bring: the RCA DRC480N's (2002), found by the Nuon Nerds,
-  or the Samsung DVD-N501's update (from nuon-dome.com). MoparStephen's
-  VLM2-Nuon (MIT) and its firmware research made the native VLM-2 possible.
+  download. VLM-2's effects come from the newest version known, the RCA DRC480N's (2002), thanks to
+  Kitrinx, cubanismo and MoparStephen of TheHelper Discord: its own data alone, none of the player's software. The
+  Samsung DVD-N501's version (2000) runs from that player's firmware update, which you bring (from nuon-dome.com).
+  MoparStephen's VLM2-Nuon (MIT) and its firmware research made the native VLM-2 possible.
 - Neon runs from the Xbox 360 dashboard file, which you bring (the Internet Archive has it).
 
 ### Heart of Neon
@@ -98,7 +99,8 @@ much of this story in Jeff's own words. Every one of them is here, playable or o
 - mightyflub (github.com/mightyflub): the Android port of Llamasoft on the Atari, whose touch controls the Android version
   uses, and which showed the way there.
 - mwenge: the Llamasoft Source Code Project - commented disassemblies of the 8-bit games and the rebuilt VLM.
-- MoparStephen: VLM2-Nuon.
+- Kitrinx, cubanismo and MoparStephen of TheHelper Discord: the RCA DRC480N's VLM-2, and what they know of
+  the real players. MoparStephen also made VLM2-Nuon.
 - Tony Longworth and d0kk (Paul Docherty): Heart of Neon's music, and its place in the museum.
 - James "Piku" Grimwood and Parasite of LSD: the manuals they typed in.
 - The museum's manuals, instruction sheets, newsletters and articles: scanned and kept by Atarimania, the Internet

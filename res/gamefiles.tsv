@@ -583,7 +583,7 @@ ship	29	87350914	Lightsynth/Trip-A-Tron/TRIP1.BWE
 ship	152079	95519a0b	Lightsynth/Trip-A-Tron/TRIP1.TOS
 bios	192960	089ffe82	Lightsynth/VirtualLightMachine.jag
 bios	1973148	d3085e7d	Lightsynth/VLM2/nuon.zip
-bios	2097152	cf20312d	Lightsynth/VLM2/vlm2.bin
+ship	12693	fb7e88ca	Lightsynth/VLM2/vlm2.dat
 ship	6645118	8063bf60	Minotaur/cavernsofminos.ipa
 ship	7371088	93018457	Minotaur/deflex.ipa
 ship	13303198	1ec2daf4	Minotaur/fiveaday.ipa

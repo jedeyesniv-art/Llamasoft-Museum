@@ -11,7 +11,7 @@ enum Action { kNone = menu::kGameAction };
 // Registers the controls functions and the menu page. from_launcher: the last item says "Return to launcher";
 // on_gpu: the PICTURE section says where the high-resolution picture is drawn.
 // rca: the firmware is the RCA's (its other shapes, its two speeds).
-void Install(bool from_launcher, bool on_gpu, bool rca);
+void Install(bool from_launcher, bool on_gpu, bool rca, bool have_n501);
 
 // This frame's input (not while the menu is open).
 struct Commands {

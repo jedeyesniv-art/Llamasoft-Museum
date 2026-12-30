@@ -504,7 +504,7 @@ the individual lightsynths get the music player too?" The Lightsynth Collection 
 
 ## THE RCA'S VLM-2 (2002; in since 2026-12-30)
 - The RCA DRC480N's flash dump (2 MB, BIOS 3.1.43.89, (c) 1998-2002; found by the Nuon Nerds): PE 3.1.43.89 at 0x50000,
-  entry 0x805A93E0, bank 0x8062644C, bands 0x806614AC (the same bytes). Game file Lightsynth\VLM2\vlm2.bin; used
+  entry 0x805A93E0, bank 0x8062644C, bands 0x806614AC (the same bytes). Its data ships as vlm2.dat (below); used
   before the N501's nuon.zip, which still works and draws byte for byte as before (152 effects checked).
 - The same 152 effects in the same order; textures, the llama all the same. What changed:
   - IT DRAWS 352 x 240, the N501 176 x 120 (its VLMInit is given zoom 1: $805DDDC0; read from the code, not seen
@@ -532,6 +532,13 @@ the individual lightsynths get the music player too?" The Lightsynth Collection 
     size (Engine::AddShapes). The other records naming the llama's place (0x19e50) draw what the rays / figures put there.
   - Not used by any built-in effect: the feedback's image source and colour key.
 - Checks: vlm2 --headless --firmware=F --effect=N --music=F --shot=F:f.bmp [--speed=30] [--half] [--shape=N] [--auto-music: prints its changes].
+
+WHAT WE SHIP (owner 2026-12-30; the Nuon Nerds say go; the credit: Kitrinx, cubanismo and MoparStephen of TheHelper Discord): Lightsynth\VLM2\vlm2.dat, 12.7 KB, made by
+tools/lightsynth/vlm2_data.py from the RCA's dump: the effect bank, the routines' number tables, the band presets. Left
+out: everything else in the firmware and the eleven routines' Nuon code (blanked; ours never reads it). All 152 effects,
+the shapes and the remaster are byte-identical to the whole dump's. Searched for before any firmware. The whole dump
+(vlm2.bin) still loads but is no game file any more. nuon.zip stays bring-your-own: with it there, Menu > VLM-2 from
+(setting player = rca | n501, read before the bank is loaded, so from the next start).
 
 THE FEEDBACK FILTER (ours, 2026-12-30; a friend of the owner's asked): Menu > Feedback filter, key N, setting
 feedback_filter = smooth | nearest; both firmwares. Off, whatever is resampled takes the nearest pixel: the feedback,
