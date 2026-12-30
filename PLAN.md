@@ -499,7 +499,7 @@ overhaul" has them in full):
 - THE LIGHTSYNTHS' THEATRE, BUILT 2026-12-29 (MUSEUM.md section 13 THE THEATRE): the first of the
   three below - the curved screen, the black mirror floor, X = the controls strip from anywhere, the music box by itself.
   Then (same day) the views - Dome, Tunnel, Depth - and the LIGHTSHOW in the holodeck. Then sparks, haze, the liquid
-  floor, two high seats and flying. Still to come: two
+  floor, two high seats and flying. Then the old three played with everything they have: pad, keyboard, mouse (MUSEUM.md THE OLD THREE). Still to come: two
   synths mixed by hand, sets. To try: the Dome and Tunnel in a headset, the show on the Deck (two synths at once). FOR THE OWNER, with a pad: the size and tilt
   of the screen (SEAT), the strip, Neon with the whole pad and with 2 - 4 controllers (made-up pads so far; Neon's own
   window too - neon_native.cpp, to be ported back to C:\Lightsynth by hand), Psychedelia (now the Lightsynth Collection's, with presets), Trip-A-Tron's pad.

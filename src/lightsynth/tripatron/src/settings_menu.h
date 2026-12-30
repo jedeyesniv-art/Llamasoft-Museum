@@ -27,6 +27,7 @@ bool IsOpen();
 
 // Once per displayed frame, while open: the pad and keys.
 void Update(SDL_Gamepad* pad);
+void SetKeys(const bool* keys);   // the museum's keyboard, by SDL_Scancode (null: this PC's)
 // Savestates (the SAVE STATES section): a save / load asked for, for main to do between frames. SetStatePeek: how a
 // slot is read (set while the game runs: the section shows only then).
 struct StateRequest {

@@ -35,6 +35,7 @@ const TheatreMix := preload("res://theatre_mix.gd")
 const TheatreEar := preload("res://theatre_ear.gd")
 const VlmStack := preload("res://vlm_stack.gd")
 const NeonCloud := preload("res://neon_cloud.gd")
+const SynthHands := preload("res://synth_hands.gd")
 const Theatre := preload("res://theatre.gd")
 const TheatreStrip := preload("res://theatre_strip.gd")
 const Ui := preload("res://ui.gd")
@@ -824,8 +825,19 @@ func busy() -> bool:
 
 
 # Neon in play: every button and both sticks are its own (main.gd _neon_all); the strip is up from L3's walk.
+# So are the old three's, and the keyboard and the mouse with it (synth_all, synth_hands.gd) - in the Lightshow the mixer's.
 func neon_all() -> bool:
-	return synth >= 0 and SYNTHS[synth][2] == "neon" and inside and not walk and not focus and not desk.synth and not arcade.busy()
+	return synth >= 0 and (SYNTHS[synth][2] == "neon" or synth_old()) and inside and not walk and not focus and not desk.synth and not arcade.busy()
+
+
+const OLD := {"trip": "The right mouse button", "cspace": "Starfield", "psy": "Keep this mix"}   # (what their own L3 is)
+var hands := SynthHands.new()
+func synth_old() -> bool:
+	return synth >= 0 and OLD.has(SYNTHS[synth][2]) and not show.on
+
+
+func synth_all() -> bool:
+	return neon_all() and synth_old() and not (main.menu.is_open or main.guide.is_open or main.about.is_open or main.controls_card.is_open)
 
 
 func running() -> bool:
@@ -1107,6 +1119,8 @@ func _load_show() -> void:
 
 
 func _show_begin() -> void:
+	var trip: Exhibit = _awake("trip")
+	if trip != null: trip.command(2)   # (its Control Panel as somebody left it: back to performing)
 	show.begin(SYNTHS.size(), synth)
 	th_told.clear()
 	show_a = true
@@ -1618,7 +1632,8 @@ func _prompt() -> void:
 		if synth >= 0 and not starting: th_quiet += _dt
 		if synth >= 0 and th_quiet > 7.0: return
 		prompt = main._nice_title(name) + (": starting..." if starting else "") + ("\n{X} Controls and music" if synth >= 0 else "") + "\n{L3} %s\n" % ("Pause" if _vr() != null else _off_word() + " about") + _close_row()
-		if neon_all(): prompt = "Neon" + (": starting..." if starting else "") + "\n{L3} %s about, controls and music" % _off_word()
+		if synth_all(): prompt = main._nice_title(name) + (": starting..." if starting else "") + "\n{L3:Hold Esc} %s about, controls and music" % _off_word() + ("\n{L3} Held: %s" % OLD[SYNTHS[synth][2]].to_lower() if not main.Ui.keyboard else "\nEvery other key and the mouse are its own")
+		elif neon_all(): prompt = "Neon" + (": starting..." if starting else "") + "\n{L3} %s about, controls and music" % _off_word()
 
 
 # ------------------------------------------------------------------------------------------------- the theatre
@@ -2283,6 +2298,7 @@ func _synth_step(delta: float, pad: Array) -> void:
 			th_press[1] -= 1
 			if int(th_press[1]) >= 4: buttons |= int(th_press[0])
 		told = [buttons, axes]
+		if OLD.has(id): hands.send(cur)
 		if depth_of == id:   # (every slice kept: none may be missed. The VLMs some 60 a second - room4.gd THE ZONE ON THE DECK)
 			var every := maxi(1, roundi(main.museum_hz / 60.0)) if id != "neon" else 1
 			if depth_n % every == 0:

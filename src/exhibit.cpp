@@ -55,6 +55,11 @@ float g_view[12] = {1, 0, 0, 0, 0, 1, 0, 1.6f, 0, 0, 1, 0};
 uint32_t g_view_seq = 0;
 const uint32_t kPad2Magic = 0x32444150;    // "PAD2": buttons, six axes, here (24 bytes)
 const int kPad2Bytes = 24;
+const uint32_t kKeysMagic = 0x5359454B;    // "KEYS": 64 bytes of keys (a bit each), dx, dy, buttons, here, l3, 0 (80 bytes)
+const int kKeysBytes = 80;
+Hands g_hands;
+uint8_t g_key_bits[64] = {};               // (as last sent; g_hands.keys has the taps passed over too)
+int g_mouse_dx = 0, g_mouse_dy = 0, g_mouse_gone = 0;
 Pad2 g_others[kOtherPads];                 // ("PAD3", "PAD4" the same: the last letter counts up)
 
 bool SendAll(const char* p, size_t n) {
@@ -331,6 +336,7 @@ static bool NextTick(Tick* tick, int* missed) {
   if (missed) *missed = -1;
   char b[kTickBytes];
   bool have = false;
+  for (int i = 0; i < 512; ++i) g_hands.keys[i] = g_key_bits[i >> 3] >> (i & 7) & 1;
   // (the ticks, the newest kept; a VIEW between them - a VR game's head, the museum's addition 2026-12-17 - kept too)
   while (!have || Waiting() >= 4) {
     uint32_t magic = 0;
@@ -354,6 +360,26 @@ static bool NextTick(Tick* tick, int* missed) {
       pad.here = here != 0;
       continue;
     }
+    if (magic == kKeysMagic) {
+      char k[kKeysBytes - 4];
+      if (!RecvAll(k, sizeof k)) { Close(); return false; }
+      uint8_t before[64];
+      std::memcpy(before, g_key_bits, 64);
+      std::memcpy(g_key_bits, k, 64);
+      for (int i = 0; i < 512; ++i) {   // (down in any of the ticks read now: down; let go in the last, down in none: up)
+        const bool now = g_key_bits[i >> 3] >> (i & 7) & 1, was = before[i >> 3] >> (i & 7) & 1;
+        if (now) g_hands.keys[i] = true;
+        else if (was && !have) g_hands.keys[i] = false;
+      }
+      int32_t by[2];
+      std::memcpy(by, k + 64, 8);
+      g_mouse_dx += by[0], g_mouse_dy += by[1];
+      g_mouse_gone += (by[0] < 0 ? -by[0] : by[0]) + (by[1] < 0 ? -by[1] : by[1]);
+      g_hands.mouse = uint8_t(k[72]);
+      g_hands.here = k[73] != 0;
+      g_hands.l3 = k[74] != 0;
+      continue;
+    }
     if (magic != kTickMagic) { std::fprintf(stderr, "exhibit: not a tick\n"); Close(); return false; }
     std::memcpy(b, &magic, 4);
     if (!RecvAll(b + 4, kTickBytes - 4)) { Close(); return false; }
@@ -371,6 +397,12 @@ static bool NextTick(Tick* tick, int* missed) {
   return true;
 }
 
+const Hands& TheHands() { return g_hands; }
+int MouseGone() { return g_mouse_gone; }
+void TakeMouse(int* dx, int* dy) {
+  *dx = g_mouse_dx, *dy = g_mouse_dy;
+  g_mouse_dx = g_mouse_dy = 0;
+}
 const Pad2& Second() { return g_others[0]; }
 const Pad2& Other(int i) { return g_others[i]; }
 

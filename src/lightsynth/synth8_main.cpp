@@ -96,7 +96,10 @@ const Title kTitles[] = {
      {{"vice_c64_model", "C64 PAL auto"}, {"vice_joyport", "2"}, {"vice_autostart", "enabled"},
       {"vice_drive_true_emulation", "disabled"}, {"vice_autoloadwarp", "enabled"}, {"vice_statusbar", "disabled"},
       {"vice_statusbar_startup", "disabled"}, {"vice_statusbar_messages", "disabled"},
-      {"vice_physical_keyboard_pass_through", "enabled"}, {"vice_crop", "disabled"}, {"vice_mapper_select", "---"},
+      {"vice_physical_keyboard_pass_through", "enabled"}, {"vice_crop", "disabled"},
+      // (the core's own hotkeys: End restarted the C64, right Ctrl moved the joystick to the other port)
+      {"vice_mapper_reset", "---"}, {"vice_mapper_joyport_switch", "---"}, {"vice_mapper_statusbar", "---"},
+      {"vice_mapper_vkbd", "---"}, {"vice_mapper_select", "---"},
       {"vice_mapper_start", "---"}, {"vice_mapper_a", "---"}, {"vice_mapper_x", "---"}, {"vice_mapper_y", "---"},
       {"vice_mapper_l", "---"}, {"vice_mapper_r", "---"}, {"vice_mapper_l2", "---"}, {"vice_mapper_r2", "---"},
       {"vice_mapper_l3", "---"}, {"vice_mapper_r3", "---"}, {"vice_retropad_options", "disabled"}},
@@ -476,7 +479,9 @@ int main(int argc, char** argv) {
   float light = 1.f;   // the safe strobe's brightness for the picture (play::Frame::light)
   // One emulated frame. pad: the player's pad (joystick bits, choices, right stick); keys: the PC keyboard.
   double silent_for = 0;
+  int mouse_moved = 0;   // (the museum's mouse has the cursor: frames)
   auto step = [&](play::PadIn pad, std::vector<unsigned> keys) {
+    if (mouse_moved > 0) --mouse_moved;
     // The Lightshow's viewer (--show-pad): the right stick plays the four pushes while this synth is on air (the
     // music's pushes give way, as to the player's; let go and they spring back).
     show_pad::Block sp;
@@ -493,7 +498,7 @@ int main(int argc, char** argv) {
     uint8_t* ram = lr::Memory(&ram_size);
     if (ram_size < 0x10000) ram = nullptr;
     const performer::Out po =
-        performer::Step(mf, 1.0 / fps, mode, pad.joy != 0, chose, play::ReadCursor(ins, ram));
+        performer::Step(mf, 1.0 / fps, mode, pad.joy != 0 || mouse_moved > 0, chose, play::ReadCursor(ins, ram));
     if (po.gesture && mode != performer::kOff) std::fprintf(stderr, "music: gesture %s at frame %d\n", po.gesture, frame_no);
     const play::Frame pf =
         play::Step(ins, ram, pad, po, mode != performer::kOff, mf.beat, frame_no++, SDL_GetTicksNS());
@@ -643,8 +648,21 @@ int main(int argc, char** argv) {
     settings::Save("fullscreen", on ? "1" : "0");
   };
   static const char* kModeNames[] = {"Music: off", "Music: pulse (cursor and fire)", "Music: full"};
+  const exhibit::Hands& hands = exhibit::TheHands();   // (THE MUSEUM: the visitor's keyboard and mouse)
+  bool f10_was = false;
+  float mouse_x = 0, mouse_y = 0;   // cells the mouse has still to take the cursor
+  uint64_t typed_until = 0;         // the program's own message line is shown till then
   while (running) {
     if (!museum.Tick()) break;   // (THE MUSEUM: its refresh and its pad)
+    if (museum.on) {
+      if (hands.keys[SDL_SCANCODE_F10] && !f10_was && !menu::IsOpen()) menu::Open();
+      f10_was = hands.keys[SDL_SCANCODE_F10];
+      if (std::any_of(hands.keys, hands.keys + 512, [](bool k) { return k; })) typed_until = SDL_GetTicksNS() + 6'000'000'000ull;
+      int dx = 0, dy = 0;
+      exhibit::TakeMouse(&dx, &dy);
+      if (menu::IsOpen() || !hands.here) mouse_x = mouse_y = 0;
+      else mouse_x = std::clamp(mouse_x + dx / 14.f, -12.f, 12.f), mouse_y = std::clamp(mouse_y + dy / 14.f, -12.f, 12.f);
+    }
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
       if (e.type == SDL_EVENT_QUIT) running = false;
@@ -670,7 +688,7 @@ int main(int argc, char** argv) {
       if (!menu::IsOpen() && back && !prev_back) menu::Open();
       prev_back = back;
       if (menu::IsOpen()) {
-        menu::Nav nav = menu::ReadNav(pad_dev, SDL_GetKeyboardState(nullptr));
+        menu::Nav nav = menu::ReadNav(pad_dev, museum.on ? hands.keys : SDL_GetKeyboardState(nullptr));
         for (int b = 0; b < controls::kButtonCount; ++b)
           if (pressed >> b & 1) { nav.new_button = b; break; }
         const int act = menu::Update(nav, now);
@@ -691,7 +709,7 @@ int main(int argc, char** argv) {
       play::PadIn pad;
       std::vector<unsigned> keys;
       if (!menu::IsOpen()) {
-        const bool* ks = SDL_GetKeyboardState(nullptr);
+        const bool* ks = museum.on ? hands.keys : SDL_GetKeyboardState(nullptr);   // (THE MUSEUM: the visitor's)
         for (int s = 0; s < SDL_SCANCODE_COUNT; ++s)
           if (ks[s] && !showcase && s != SDL_SCANCODE_F10 && s != SDL_SCANCODE_F11)
             if (unsigned rk = RetroKey(SDL_Scancode(s))) keys.push_back(rk);
@@ -736,6 +754,21 @@ int main(int argc, char** argv) {
                                                                                  : SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) / 32767.f);
             }
         if (pad_dev && squeeze_fire(squeeze)) pad.joy |= 16;
+        if (museum.on && hands.here) {   // the mouse: the cursor, a cell a frame at most (its trail stays whole); left = fire
+          if (hands.mouse & 1) pad.joy |= 16;
+          size_t n = 0;
+          uint8_t* ram = lr::Memory(&n);
+          if (play::Ready() && ram && n >= 0x10000 && play::ReadCursor(ins, ram).known) {
+            const int cols = ins.cols, rows = ins.rows_addr >= 0 ? ram[ins.rows_addr] : ins.rows;
+            auto go = [&](float& left, int at, int count) {
+              const int by = left >= 1 ? 1 : left <= -1 ? -1 : 0;
+              left -= float(by);
+              if (by) ram[at] = uint8_t((ram[at] + by + count) % count), mouse_moved = 25;
+            };
+            go(mouse_x, ins.cursor_x, cols);
+            go(mouse_y, ins.cursor_y, rows);
+          }
+        }
         if (controls::FnHeld(held & ~fire_triggers, kFire)) pad.joy |= 16, hud_in.squeeze = 0;
         pad.fire_lock_toggle = fn_pressed(kFireLock);
         pad.keep = fn_pressed(kKeep);
@@ -841,6 +874,15 @@ int main(int argc, char** argv) {
                 SDL_GetTicksNS());
       hud_in.view = nullptr;
     }
+    // THE MUSEUM: the picture is the light synth alone; typed at, the program's own message line comes up under it.
+    if (cropped && museum.on && sc[1] + sc[3] + 8 <= int(f.height) && SDL_GetTicksNS() < typed_until) {
+      static SDL_Texture* words = nullptr;
+      if (!words) words = SDL_CreateTexture(ren, SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_STREAMING, sc[2], 8);
+      SDL_UpdateTexture(words, nullptr, f.pixels.data() + size_t(sc[1] + sc[3]) * f.width + size_t(sc[0]), int(f.width * 4));
+      const float line = float(ww) * 8.f / float(sc[2]) * 1.1f;
+      const SDL_FRect at{0, float(wh) - line * 1.5f, float(ww), line};
+      SDL_RenderTexture(ren, words, nullptr, &at);
+    }
     if (menu::Shown()) menu::Draw(ren, ww, wh);
     if (!showcase && !museum.on) menu::DrawToast(ren, ww, wh, SDL_GetTicksNS());   // (the Lightshow: the picture only)
     for (auto& s : frameshots)
@@ -857,6 +899,7 @@ int main(int argc, char** argv) {
 #endif
     if (museum.on) {   // (THE MUSEUM)
       exhibit::SynthState st;
+      st.Heard();
       size_t ram_size = 0;
       uint8_t* ram = lr::Memory(&ram_size);
       st.ready = play::Ready();

@@ -2767,6 +2767,20 @@ Explorer pop up over the museum")
   L3 out to move around"): room8.gd neon_all(), main.gd _neon_all(): X, Back (held too), R3 and the right stick are
   Neon's; L3 walks, and there X is the strip, Back held closes. Test: --x=warp23,holosynth5,holoneon (neon_pad_check.gd;
   smoke museum/neonpad).
+- THE OLD THREE HAVE EVERYTHING (2026-12-29, owner: "all of our pad controls and full keyboard and mouse control ... I
+  wouldn't want someone who really knows these feeling like they're limited here"): Trip-A-Tron, Colourspace,
+  Psychedelia in play (room8.gd synth_all; not in the Lightshow, whose mixer has the pad) take the whole pad as Neon
+  does, every key and the mouse (synth_hands.gd -> exhibit.gd send_keys "KEYS" -> src/exhibit.h Hands). The museum keeps
+  L3 TAPPED and ESC HELD 0.7 s (out, to walk; X / F there: the strip) and F11. L3 held 0.3 s is the synth's own L3
+  (Trip's right mouse button, Colourspace's starfield, Psychedelia's keep-this-mix), Esc tapped its Esc. A key is down
+  50 ms at least (they look 50 times a second). All let go when the window or the synth is left.
+  Trip-A-Tron: its Control Panel stays (as a showcase it was sent Esc half a second after it came up; not once a visitor
+  has had it - command 2, from the Lightshow's start, gives it back), its wheels / layer / icons' names are drawn.
+  Psychedelia (it never had a mouse): the mouse moves the cursor, a cell a frame, left = fire; typed at, the program's
+  message line comes up under the picture for 6 s. The VICE core's hotkeys are off (End restarted the C64, right Ctrl
+  moved its joystick to the other port - in the launcher's Psychedelia too).
+  Tests: --x=warp23,holosynth2|3|4,holokeys (synth_keys_check.gd: what the program itself has had, exhibit_link.h
+  SynthState); smoke museum/keys_trip, _cspace, _psy.
 - FOUR CONTROLLERS (Neon: 1 camera, 2 feedback, 3 boingy / Psychedelia, 4 tunnels): exhibit.gd more_pads (3 for Neon,
   here and in the void; 1 for the two-player games), "PAD2" .. "PAD4" ahead of the tick (exhibit.h Other). One joins when
   it is used by itself (main.gd _other_pads: Steam shows some twice) and plays on while the first walks. neon_native.cpp

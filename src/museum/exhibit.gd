@@ -566,6 +566,23 @@ func send_mouse(by: Vector2i, buttons: int, wheel: int) -> void:
 	tcp.put_data(m)
 
 
+# The visitor's keyboard and mouse, for the synths that take them (synth_hands.gd; src/exhibit.h Hands): ahead of the
+# tick. keys: 64 bytes, a bit for each of SDL's scancodes.
+func send_keys(keys: PackedByteArray, by: Vector2i, mouse: int, here: bool, l3: bool) -> void:
+	if not connected: return
+	var m := PackedByteArray()
+	m.resize(4)
+	m.encode_u32(0, 0x5359454B)   # "KEYS"
+	m.append_array(keys)
+	m.resize(80)
+	m.encode_s32(68, by.x)
+	m.encode_s32(72, by.y)
+	m.encode_u8(76, mouse)
+	m.encode_u8(77, 1 if here else 0)
+	m.encode_u8(78, 1 if l3 else 0)
+	tcp.put_data(m)
+
+
 # THE READER (read_thread; vr_game.gd's games, 2026-12-19 - owner, the Tower with Goat Up running: "framerates around
 # 80-90"): a VR game's picture is 1920 x 1080, 8 MB, and more than one a frame; read on the museum's own thread that
 # was 2.3 - 3.5 ms of every 8.3 ms frame, and a wait of 20 - 60 ms whenever a picture's header had come and its body

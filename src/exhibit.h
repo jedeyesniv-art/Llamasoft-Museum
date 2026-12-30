@@ -64,6 +64,17 @@ const Pad2& Second();
 // ... and the third's and fourth's ("PAD3", "PAD4", 2026-12-29: Neon takes four): Other(0) is Second().
 constexpr int kOtherPads = 3;
 const Pad2& Other(int i);
+// THE VISITOR'S KEYBOARD AND MOUSE ("KEYS", 2026-12-29: the old light synths in the holodeck are played as on their own
+// machines): sent ahead of the tick while a visitor has all of the synth. here: false - nobody has (all let go).
+struct Hands {
+  bool here = false;
+  bool l3 = false;            // the left stick's click, held for the program (a tap of it is the museum's)
+  uint8_t mouse = 0;          // buttons: bit 0 left, 1 right, 2 middle
+  bool keys[512] = {};        // by SDL_Scancode; a tap between two ticks shows in one
+};
+const Hands& TheHands();
+int MouseGone();                    // ... and all of it so far, either way
+void TakeMouse(int* dx, int* dy);   // how far the mouse went since the last call (the museum's pixels)
 // Waits for the next tick (the newest, when several are waiting: *missed = how many were passed over).
 // False: the museum is gone.
 bool WaitTick(Tick* tick, int* missed = nullptr);

@@ -517,6 +517,7 @@ void RunTrip(Context& c, const std::string& program_name) {
   const uint32_t* shown_px = machine.Frame();
   exhibit::Tick ex_tick;
   uint32_t ex_buttons = 0;
+  bool ex_keys[512] = {}, ex_had = false, ex_began = false;   // (exhibit.h Hands: the visitor's keyboard and mouse)
   exhibit::VirtualPad ex_vpad;
   while (running) {
     SDL_Event e;
@@ -527,9 +528,27 @@ void RunTrip(Context& c, const std::string& program_name) {
       if (int id = 0, a = 0, b = 0; commands.Command(&id, &a, &b) && id == 1) {
         if (c.trip) trip::SetMusicMode(std::clamp(a, 0, 2));
         else cspace::SetMusicMode(a);
+      } else if (id == 2) {   // 2: nobody's any more (the museum's Lightshow) - back to performing by itself
+        ex_had = false;
+        menu::Close();
       }
+      const exhibit::Hands& hands = exhibit::TheHands();
+      if (hands.here) ex_had = true;
+      menu::SetKeys(hands.keys);
+      for (int s = 0; s < 512; ++s) {
+        if (hands.keys[s] == ex_keys[s]) continue;
+        ex_keys[s] = hands.keys[s];
+        SDL_Event ke{};
+        ke.type = ex_keys[s] ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+        ke.key.scancode = SDL_Scancode(s);
+        dispatch(ke);
+      }
+      int mx = 0, my = 0;
+      exhibit::TakeMouse(&mx, &my);
+      if (!menu::IsOpen()) mouse_x += float(mx) * 0.25f, mouse_y += float(my) * 0.25f;
       // (Back is the program's: its settings menu, drawn in its picture; the left stick's click is the museum's)
-      const uint32_t held = (ex_tick.flags & 1) ? ex_tick.buttons & ~(1u << SDL_GAMEPAD_BUTTON_GUIDE | 1u << SDL_GAMEPAD_BUTTON_LEFT_STICK) : 0;
+      const uint32_t held = (ex_tick.flags & 1) ? (ex_tick.buttons & ~(1u << SDL_GAMEPAD_BUTTON_GUIDE | 1u << SDL_GAMEPAD_BUTTON_LEFT_STICK)) |
+                                                      (hands.l3 ? 1u << SDL_GAMEPAD_BUTTON_LEFT_STICK : 0u) : 0;
       ex_vpad.Set(held, ex_tick.axes, ex_tick.flags & 1);   // (what the menu reads: menu::Update polls a controller)
       for (int b = 0; b < SDL_GAMEPAD_BUTTON_COUNT && b < 32; ++b) {
         if (((held ^ ex_buttons) >> b & 1) == 0) continue;
@@ -674,7 +693,8 @@ void RunTrip(Context& c, const std::string& program_name) {
           tp.lt = ex_tick.axes[4] / 32767.0f, tp.rt = ex_tick.axes[5] / 32767.0f;
           tp.buttons = ex_buttons & ~(1u << SDL_GAMEPAD_BUTTON_BACK);
         }
-        buttons = 0;
+        const uint8_t em = exhibit::TheHands().mouse;
+        buttons = uint8_t((em & 1 ? 2 : 0) | (em & 2 ? 1 : 0));
         test_pad = true;
       }
       if (test_pad) {
@@ -685,7 +705,10 @@ void RunTrip(Context& c, const std::string& program_name) {
       pad::Poll(input::FirstPad());
       int dx = int(mouse_x), dy = int(mouse_y);
       mouse_x -= float(dx), mouse_y -= float(dy);
-      if (opt.showcase && c.trip) {  // starts itself: a left click on the title, then Esc on the Control Panel
+      if (c.trip && trip::State(machine) == 0) ex_began = true;
+      // starts itself: a left click on the title, then Esc on the Control Panel (once a visitor has had it, its Control
+      // Panel is theirs: it stays)
+      if (opt.showcase && c.trip && !(ex_began && ex_had)) {
         static int title_frames = 0, panel_frames = 0, state_was = -99;
         const int state = trip::State(machine);
         if (state != state_was) LOG("showcase: Trip-A-Tron state %d at frame %d", state, frame), state_was = state;
@@ -823,7 +846,10 @@ void RunTrip(Context& c, const std::string& program_name) {
       SDL_RenderClear(renderer);
       SDL_FRect view{0, 0, float(st::kScreenW), float(view_h)};
       crt::DrawPicture(renderer, shown, view);
-      const char* hint = menu::IsOpen() || opt.showcase ? nullptr : c.trip ? input::Hint(&machine) : cspace::Hint();
+      // (the museum's: its wheels and layers, and what its Control Panel's icons are; performing, the picture alone)
+      const bool ex_own = exhibit::On() && exhibit::TheHands().here && ex_began;
+      const bool no_hint = opt.showcase && !(ex_own && c.trip && trip::State(machine) != 0);
+      const char* hint = menu::IsOpen() || no_hint ? nullptr : c.trip ? input::Hint(&machine) : cspace::Hint();
       if (hint) {  // 8x8 font in the logical space, lines at the top (its Control Panel fills the bottom)
         std::vector<std::string> lines;
         for (const char* p = hint; *p;) {
@@ -842,7 +868,7 @@ void RunTrip(Context& c, const std::string& program_name) {
           y += 10;
         }
       }
-      if (!menu::IsOpen() && !opt.showcase && c.trip) trip::DrawOverlay(renderer, float(view_h));
+      if (!menu::IsOpen() && (!opt.showcase || ex_own) && c.trip) trip::DrawOverlay(renderer, float(view_h));
       if (menu::IsOpen()) {
         menu::Render(renderer);
         auto ms = opt.menushots.find(menu_ticks);
@@ -868,6 +894,7 @@ void RunTrip(Context& c, const std::string& program_name) {
         }
         if (got) {
           exhibit::SynthState st;
+          st.Heard();
           st.ready = c.trip ? trip::State(machine) == 0 : frame > 60;
           st.mode = c.trip ? trip::MusicMode() : cspace::MusicMode();
           if (!c.trip) SDL_strlcpy(st.name, cspace::PresetName(), sizeof st.name);

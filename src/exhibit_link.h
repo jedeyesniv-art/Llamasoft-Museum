@@ -29,6 +29,14 @@ struct SynthState {
   char tag[4] = {'S', 'Y', 'N', 'T'};
   int32_t ready = 0, mode = 0;
   char name[32] = {};
+  int32_t keys = 0, moved = 0, held = 0;   // what it has had of the visitor's keyboard and mouse (synth_keys_check.gd)
+  void Heard() {
+    static bool was[512] = {};
+    static int n = 0;
+    const Hands& h = TheHands();
+    for (int i = 0; i < 512; ++i) n += h.keys[i] && !was[i], was[i] = h.keys[i];
+    keys = n, moved = MouseGone(), held = h.mouse | (h.l3 ? 256 : 0) | (h.here ? 512 : 0);
+  }
 };
 
 struct Link {
@@ -87,7 +95,9 @@ struct Link {
     if (!exhibit::WaitTick(&tick)) return false;
     frame_start = SDL_GetTicksNS();
     // Guide and the left stick's click are the museum's own (the stick's click puts the pad down).
-    const uint32_t held = tick.buttons & ~(1u << SDL_GAMEPAD_BUTTON_GUIDE | 1u << SDL_GAMEPAD_BUTTON_LEFT_STICK);
+    // (held on, in a synth the visitor has all of, it comes as TheHands().l3)
+    const uint32_t held = (tick.buttons & ~(1u << SDL_GAMEPAD_BUTTON_GUIDE | 1u << SDL_GAMEPAD_BUTTON_LEFT_STICK)) |
+                          (TheHands().l3 ? 1u << SDL_GAMEPAD_BUTTON_LEFT_STICK : 0u);
     vpad.Set(held, tick.axes, tick.flags & 1);
     vpad2.Follow(Second());
     return true;

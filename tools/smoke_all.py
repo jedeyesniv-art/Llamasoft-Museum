@@ -395,6 +395,13 @@ def make_checks(versions):
                                             '--x=nointro,warp23,holosynth5,holoneon,win1280x800,aside', '--quit-after=999999',
                                             '--userdata=' + os.path.join(OUT, 'ud', 'museum_neonpad')],
                    [], window=True, expect=('neonpad: 0 wrong',)))
+    # ... and the old light synths the whole pad, keyboard and mouse (synth_keys_check.gd)
+    for name, n in (('trip', 2), ('cspace', 3), ('psy', 4)):
+        c.append(Check('museum/keys_' + name, None, [os.path.join(ROOT, 'third_party', 'godot', 'Godot_v4.8-stable_win64_console.exe'),
+                                                     '--path', os.path.join(ROOT, 'src', 'museum'), '--',
+                                                     f'--x=nointro,warp23,holosynth{n},holokeys,win1280x800,aside', '--quit-after=999999',
+                                                     '--userdata=' + os.path.join(OUT, 'ud', 'museum_keys_' + name)],
+                       [], window=True, expect=('synthkeys: 0 wrong',)))
     # ... the theatre's views and its Lightshow (theatre_check.gd)
     c.append(Check('museum/theatre', None, [os.path.join(ROOT, 'third_party', 'godot', 'Godot_v4.8-stable_win64_console.exe'),
                                             '--path', os.path.join(ROOT, 'src', 'museum'), '--',

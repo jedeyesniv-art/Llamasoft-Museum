@@ -234,8 +234,9 @@ void BuildLightsynthPage(const std::string& title) {
   lsmenu::SetPage(t + " - SETTINGS", std::move(p));
 }
 
+const bool* g_keys = nullptr;   // SetKeys
 void LightsynthUpdate(SDL_Gamepad* pad) {
-  const lsmenu::Nav nav = lsmenu::ReadNav(pad, SDL_GetKeyboardState(nullptr));
+  const lsmenu::Nav nav = lsmenu::ReadNav(pad, g_keys ? g_keys : SDL_GetKeyboardState(nullptr));
   const int act = lsmenu::Update(nav, SDL_GetTicksNS());
   const bool played = musicplayer::On();
   if (musicplayer::Do(act) && !played && musicplayer::On() && g_title != "Colourspace ST" && settings::Get("trip_music", 0) == 0) {
@@ -281,6 +282,8 @@ void Open(const std::string& title) {
 void Close() { lsmenu::Close(); }
 
 bool IsOpen() { return lsmenu::IsOpen(); }
+
+void SetKeys(const bool* keys) { g_keys = keys; }
 
 void Update(SDL_Gamepad* pad) {
   if (lsmenu::IsOpen()) LightsynthUpdate(pad);

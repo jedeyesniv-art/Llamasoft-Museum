@@ -421,6 +421,8 @@ func _ready() -> void:
 	if tries.has("cornerstress"): add_child(load("res://corner_stress.gd").new(self))   # (tests: corner_stress.gd)
 	if tries.has("leavecheck"): add_child(load("res://leave_check.gd").new(self))   # (tests: leave_check.gd)
 	if tries.has("theatrecheck"): add_child(load("res://theatre_check.gd").new(self))
+	if tries.has("holokeys"): add_child(load("res://synth_keys_check.gd").new(self))
+	get_window().focus_exited.connect(func() -> void: if room8 != null: room8.hands.clear())
 	if tries.has("holoneon"): add_child(load("res://neon_pad_check.gd").new(self))
 	if tries.has("smokewalk"): add_child(load("res://smoke_walk.gd").new(self))   # (tests: every place a moment - smoke_walk.gd)
 	for x in tries:   # (tests: --x=win1280x800 - a window that size, whatever the screen: the Steam Deck's view)
@@ -2270,6 +2272,9 @@ func _wall_pad(d: int) -> Array:
 			if Input.is_joy_button_pressed(d, b): buttons |= 1 << b
 		for a in 6:
 			axes[a] = int(clampf(Input.get_joy_axis(d, a), -1.0, 1.0) * 32767.0)
+	if room8 != null and room8.hands.on:   # (the keyboard is the light synth's own)
+		if _back_for_game(d): buttons |= 1 << JOY_BUTTON_BACK
+		return [buttons, axes]
 	# the keyboard as a pad: arrows = d-pad, Space / Z = A, X = B, Enter = Start, Backspace = Back (the game's menu)
 	if Input.is_key_pressed(KEY_UP): buttons |= 1 << JOY_BUTTON_DPAD_UP
 	if Input.is_key_pressed(KEY_DOWN): buttons |= 1 << JOY_BUTTON_DPAD_DOWN
@@ -2788,7 +2793,7 @@ func joypads() -> Array[int]:
 	var real := Input.get_connected_joypads()
 	if tries.has("pads2"): real = [0, 1]   # (tests: _other_pads)
 	if tries.has("pads4"): real = [0, 1, 2, 3]
-	if tries.has("holoneon") or tries.has("theatrecheck"): real = [7]
+	if tries.has("holoneon") or tries.has("holokeys") or tries.has("theatrecheck"): real = [7]
 	return vr.pads(real) if vr != null and vr.on else real
 
 
@@ -3509,6 +3514,7 @@ func _pressed(name: String, now: bool) -> bool:
 
 
 func _unhandled_input(e: InputEvent) -> void:
+	if room8 != null and not hands_off and room8.hands.takes(e): return   # (an old light synth's: all but F11)
 	if e is InputEventMouse and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and room8 != null and room8.arcade.takes_mouse():
 		room8.arcade.mouse_event(e)   # (Akka Arrh, I, Robot: the mouse is the game's)
 	elif e is InputEventMouseButton and e.pressed and about.is_open and (e.button_index == MOUSE_BUTTON_WHEEL_UP or e.button_index == MOUSE_BUTTON_WHEEL_DOWN):
@@ -3700,6 +3706,10 @@ func _leave_step(d: int, delta: float) -> void:
 	back_tapped = false
 	_back_pulse = maxf(0.0, _back_pulse - delta)
 	l3_click = _pressed("down", _joy(d, JOY_BUTTON_LEFT_STICK))
+	if room8 != null:   # (an old light synth played: a tap of L3 or Esc held is the way out of it - synth_hands.gd)
+		var had: bool = room8.hands.on
+		var tapped: bool = room8.hands.step(delta, play == Play.NONE and room8.synth_all(), _joy(d, JOY_BUTTON_LEFT_STICK))
+		if had: l3_click = tapped or room8.hands.out
 	var now := Time.get_ticks_msec() / 1000.0
 	var step := minf(delta, 0.1)   # (a long frame is not a long press)
 	if not _joy(d, JOY_BUTTON_BACK):
@@ -3778,9 +3788,10 @@ func _walk(delta: float) -> void:
 		_say(guide.note, 4.0)
 		guide.note = ""
 	var showing := Time.get_ticks_msec() / 1000.0 < notice_until
-	var use := _pressed("e", Input.is_key_pressed(KEY_E))
+	var its_keys: bool = room8 != null and room8.hands.on   # (the keyboard and the mouse are a light synth's)
+	var use := _pressed("e", Input.is_key_pressed(KEY_E)) and not its_keys
 	var click := _pressed("click", Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))   # (a click: the same as E)
-	if click and not (room8 != null and room8.arcade.takes_mouse()): use = true   # (but the game's in Akka Arrh, I, Robot)
+	if click and not its_keys and not (room8 != null and room8.arcade.takes_mouse()): use = true   # (but the game's in Akka Arrh, I, Robot)
 	# the sticks' clicks are the museum's while a game is played (owner 2026-12-15): right = the view, left = the pad down
 	var right_click := _pressed("seat", d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_RIGHT_STICK)) or _pressed("tab", Input.is_key_pressed(KEY_TAB))
 	var left_click := leaving   # (_leave_step: the way out the visitor chose)
@@ -3821,7 +3832,7 @@ func _walk(delta: float) -> void:
 		if use: room8.step_back()
 		elif l3_click or left_click: room8.pad_back(l3_click, left_click)
 		elif right_click: room8.arcade.next_view()   # (Akka Arrh, I, Robot: full screen)
-		elif _pressed("x", (d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_X) and not _neon_all()) or Input.is_key_pressed(KEY_F)) and room8.desk.synth_can(player_pos):
+		elif _pressed("x", (d >= 0 and Input.is_joy_button_pressed(d, JOY_BUTTON_X) and not _neon_all()) or (Input.is_key_pressed(KEY_F) and not its_keys)) and room8.desk.synth_can(player_pos):
 			room8.desk.synth_begin()   # (a lightsynth on the great screen: its panel)
 			return
 		_look(-1 if _neon_all() else d, delta)
