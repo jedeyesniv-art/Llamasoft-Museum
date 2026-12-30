@@ -2063,11 +2063,12 @@ func _synth_args(id: String, e: Exhibit) -> void:
 	if id == "neon":
 		e.program_args = PackedStringArray(["--fullscreen=false", "--resolution_scale=1"])
 		e.program_args.append_array(["--neon_cloud=true", "--window_width=640", "--window_height=360"] if deep else ["--window_width=1280", "--window_height=720"])
+	# (both VLMs in their widescreen, 16 : 9 as the screen is - owner 2026-12-30; DEPTH stays 4 : 3: _depth_step's size)
 	if id == "vlm":
-		e.program_args = PackedStringArray(["--exhibit-depth", "--winsize=640x480"] if deep else ["--winsize=1280x960"])
+		e.program_args = PackedStringArray(["--exhibit-depth", "--winsize=640x480"] if deep else ["--winsize=1280x720"])
 		e.program_args.append_array(desk.vlm_args(desk_ear))
 	elif id == "vlm2":
-		e.program_args = PackedStringArray(["--exhibit-depth", "--winsize=640x480"] if deep else ["--winsize=1280x960"])
+		e.program_args = PackedStringArray(["--exhibit-depth", "--winsize=640x480"] if deep else ["--winsize=" + ("1280x720" if Paths.small_films else "1600x900")])
 		e.program_args.append_array(desk.vlm2_args())
 		if int(desk.look.vlm2_effect) >= 0: e.program_args.append("--effect=%d" % int(desk.look.vlm2_effect))
 		if desk_ear != "pc": e.program_args.append("--music=" + desk_ear.replace("/", "\\"))
