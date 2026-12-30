@@ -52,6 +52,8 @@ spokes, Matrix VIC-20's title. Then a hunt for more of the same in every native 
 tools/motion_sweep.py). #17 is fixed by that. #18 (Matrix C16's enemies
 and shots glide; the ship in steps) and #19 (the respawn's flicker) fixed too (NOTES.md MATRIX C16 SMOOTH). ship_motion:
 steps for Gridrunner and Matrix, smooth for the others (owner 2026-12-28). TO TRY: Matrix C16 above all.
+1.2.0 PUBLISHED (2026-12-30; rehearsed from the public 1.1.6, both editions and Android): its text logs\notes120.md. NOT TRIED BY HAND YET:
+the app on a phone, Neon with several pads, most of the hit fixes, the theatre on the Deck and in a headset.
 1.1.6 PUBLISHED (2026-12-29; rehearsed from 1.1.5): its text logs\notes116.md. Shots hit what they are drawn on (NOTES.md HITS AS
 DRAWN), AMC Atari's taps, Super Deflex's paddles, the Metagalactic Llamas VIC-20 laser; the owner has played them. NEXT, if
 wanted: hits measured everywhere (2026-12-29; Return, Andes Attack, Defenda, Traxx's catches, Rox 64 fixed for the next release; then both Rox games' presses, motion and hits; Ancipital's shots and walk; Hellgate's explosions; Mama Llama's zap); a look for oddities in the
