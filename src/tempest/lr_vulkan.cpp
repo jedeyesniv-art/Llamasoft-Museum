@@ -4,7 +4,7 @@
 
 #define VK_NO_PROTOTYPES
 #include <vulkan/vulkan.h>
-#include "../third_party/vita3k-libretro/vita3k/libretro/libretro_vulkan.h"
+#include "../../third_party/vita3k-libretro/vita3k/libretro/libretro_vulkan.h"
 
 #include <SDL3/SDL.h>
 #include <dlfcn.h>
@@ -99,6 +99,12 @@ void SetSignalSemaphore(void*, VkSemaphore s) { g_signal = s; }
 
 bool OpenLibrary(std::string* err) {
   if (gipa) return true;
+#ifdef __ANDROID__   // (the system's own)
+  if (void* lib = dlopen("libvulkan.so", RTLD_NOW | RTLD_LOCAL))
+    gipa = reinterpret_cast<PFN_vkGetInstanceProcAddr>(dlsym(lib, "vkGetInstanceProcAddr"));
+  if (!gipa) *err = "This phone has no Vulkan, which TxK needs";
+  return gipa != nullptr;
+#endif
   // Beside the program first (what a release ships), then the Vulkan loader / MoltenVK where the system or Homebrew
   // has them (development).
   const std::string here = (apppaths::Programs() / "libMoltenVK.dylib").string();

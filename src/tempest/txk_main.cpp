@@ -63,6 +63,9 @@
 #include <vector>
 
 #include "../exhibit_link.h"   // (THE MUSEUM: this repo's addition)
+#ifdef __ANDROID__
+#include "../android/touch.h"
+#endif
 #include "app_paths.h"
 #include "controls.h"
 #include "pads.h"
@@ -506,9 +509,19 @@ std::string FindGame(const std::string& given) {
 // "Preparing the firmware" at every start.)
 #ifdef _WIN32
 constexpr const char* kCoreFile = "vita3k_libretro.dll";
+#elif defined(__ANDROID__)
+constexpr const char* kCoreFile = "libvita3k.so";   // (ANDROID.md) among the app's libraries; Vulkan
 #else
 constexpr const char* kCoreFile = "vita3k_libretro.dylib";   // (MACOS.md) drawing with Vulkan through MoltenVK
 #endif
+
+// The core itself, beside the programs.
+fs::path CorePath() {
+#ifdef __ANDROID__
+  if (const char* libs = std::getenv("LM_LIBS"); libs && *libs) return fs::path(libs) / kCoreFile;
+#endif
+  return apppaths::Programs() / kCoreFile;
+}
 
 fs::path SystemDir(const fs::path& base) {
   const fs::path here = base / "system";
@@ -746,7 +759,7 @@ int ExportMusic(const std::string& game, const fs::path& out) {
   fs::create_directories(tmp, ec);
   fs::path assets = fs::path(game) / "assets";
   if (fs::exists(fs::path(game) / "sce_sys" / "package" / "work.bin")) {
-    const fs::path core = apppaths::Programs() / kCoreFile;
+    const fs::path core = CorePath();
     using DecryptFn = int (*)(const char*, const char*);
 #ifdef _WIN32
     HMODULE lib = LoadLibraryW(core.wstring().c_str());
@@ -960,7 +973,7 @@ int main(int argc, char** argv) {
   lr::SetOption("vita3k_psn_signed_in", "enabled");
   lr::SetOption("vita3k_disable_surface_sync", "enabled");   // (the settings file's keys, below, override these)
   lr::SetOption("vita3k_compile_overlay", "disabled");
-#ifdef __APPLE__
+#if defined(__APPLE__) || defined(__ANDROID__)
   // (MACOS.md) Vulkan through MoltenVK: no GPU memory mapping, as the standalone Vita3K picks there. Its default,
   // double-buffer, write-protects guest pages, and on the Mac's 16 KB pages every guest write to one faulted into a
   // "keep going" path (thousands a minute).
@@ -986,7 +999,7 @@ int main(int argc, char** argv) {
   SyncBoards(udir);   // (and VITA3K_NP_ONLINE: our branch's NP service state says ONLINE when signed in)
 
   std::string err;
-  if (!lr::Load((apppaths::Programs() / kCoreFile).string(), game, system_dir.string(), udir.string(), &err)) {
+  if (!lr::Load(CorePath().string(), game, system_dir.string(), udir.string(), &err)) {
     std::fprintf(stderr, "load: %s\n", err.c_str());
     if (!headless) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "TxK", err.c_str(), nullptr);
     return 1;
@@ -1312,6 +1325,9 @@ int main(int argc, char** argv) {
         SDL_RenderCoordinatesFromWindow(ren, mx, my, &rx, &ry);
         if ((mb & SDL_BUTTON_LMASK) && pic.w > 0 && pic.h > 0) { down = true; tx = (rx - pic.x) / pic.w; ty = (ry - pic.y) / pic.h; }
       }
+#ifdef __ANDROID__   // (the touch controls' thumbs are no taps: B is the Supertapper there)
+      down = down && touch::RealPad();
+#endif
       down = down && !menu::IsOpen();
       lr::SetTouch(down, down ? tx : 0.f, down ? ty : 0.f);
     }

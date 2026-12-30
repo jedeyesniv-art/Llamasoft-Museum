@@ -281,8 +281,8 @@ bool EnvCb(unsigned cmd, void* data) {
       }
 #endif
       if (hw->context_type != RETRO_HW_CONTEXT_OPENGL_CORE) return false;
-#ifdef __APPLE__
-      return false;   // (MACOS.md) no GL cores on the Mac (macOS stops at GL 4.1; MAME draws in software)
+#if defined(__APPLE__) || defined(__ANDROID__)
+      return false;   // (MACOS.md) no GL cores on the Mac (macOS stops at GL 4.1; MAME draws in software), nor on Android
 #endif
       if (!g_gl) {
         std::string err;
