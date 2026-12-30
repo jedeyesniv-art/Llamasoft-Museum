@@ -155,6 +155,7 @@ var load_stream: AudioStream        # (written by the worker; read once its task
 var ready_index := -1
 var ready_stream: AudioStream
 var want_next := false              # a track is wanted and not loaded yet
+var music_stopped := false            # faded out and stopped here (else it ended by itself)
 var vlm_lamp: OmniLight3D
 var playing := false
 var view := 0                       # (VIEWS)
@@ -1450,16 +1451,20 @@ func _music(delta: float, want: float) -> void:
 		add_child(music)
 		music.finished.connect(func() -> void:
 			if main.tries.has("prof"): print("prof: track finished at frame %d" % frames)
-			_next_track())
+			if not music.playing and not music_stopped: _next_track())
 	if want > 0.001 and not music.playing and not want_next:
-		if track >= 0 and music.stream != null:   # (back again: the same track from its start, not the next)
+		# (ended by itself: the next one - music_player.gd step says why it is asked here)
+		if track >= 0 and music.stream != null and music_stopped:   # (back again: the same track from its start, not the next)
+			music_stopped = false
 			music.volume_db = -80.0   # (from silence: _music brings it up)
 			music.play()
 		else: _next_track()
 	var now := db_to_linear(music.volume_db) if music.playing else 0.0
 	now = move_toward(now, want, delta * (2.0 if playing else 0.5))   # (out in half a second when the game starts)
 	music.volume_db = linear_to_db(maxf(now, 0.0001))
-	if want <= 0.001 and now <= 0.001 and music.playing: music.stop()
+	if want <= 0.001 and now <= 0.001 and music.playing:
+		music.stop()
+		music_stopped = true
 
 
 func _next_track() -> void:
@@ -1469,6 +1474,7 @@ func _next_track() -> void:
 		_load_track(next)
 		return
 	want_next = false
+	music_stopped = false
 	track = next
 	if main.tries.has("prof"): print("prof: track %d starts at frame %d, x %.2f (the door %.2f), y %.2f" % [next, frames, main.player_pos.x, x1, main.player_pos.y])
 	var path := ready_path

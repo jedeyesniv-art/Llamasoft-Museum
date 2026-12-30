@@ -36,6 +36,7 @@ var _ready_path := ""
 var _want_next := false
 var _fails := 0
 var _k := 0.0                       # the level now
+var _stopped := false               # stopped here, faded out (else it ended by itself)
 
 
 func _playlist() -> void:
@@ -119,6 +120,7 @@ func _next() -> void:
 		_load(n)
 		return
 	_want_next = false
+	_stopped = false
 	track = n
 	player.stream = _ready_stream
 	player.volume_db = -80.0
@@ -136,7 +138,9 @@ func step(delta: float, want: float) -> void:
 		if player != null and player.playing:
 			_k = move_toward(_k, 0.0, delta * down)
 			player.volume_db = base_db + linear_to_db(maxf(_k, 0.0001))
-			if _k <= 0.001: player.stop()
+			if _k <= 0.001:
+				player.stop()
+				_stopped = true
 		return
 	_loads()
 	if player == null:
@@ -144,16 +148,22 @@ func step(delta: float, want: float) -> void:
 		player.bus = bus
 		player.volume_db = -80.0
 		add_child(player)
-		player.finished.connect(_next)
+		player.finished.connect(func() -> void:
+			if not player.playing and not _stopped: _next())
 	if want > 0.001 and not player.playing and not _want_next:
-		if track >= 0 and player.stream != null:
+		# (a track that ended by itself: the next one. `playing` is false here before `finished` comes, and playing it
+		# again then swallowed that signal: one track round for ever - owner 2026-12-30)
+		if track >= 0 and player.stream != null and _stopped:   # (back again: the same track)
+			_stopped = false
 			player.volume_db = -80.0
 			_k = 0.0
 			player.play()
 		else: _next()
 	_k = move_toward(_k, want, delta * (up if want > _k else down)) if player.playing else 0.0
 	player.volume_db = base_db + linear_to_db(maxf(_k, 0.0001))
-	if want <= 0.001 and _k <= 0.001 and player.playing: player.stop()
+	if want <= 0.001 and _k <= 0.001 and player.playing:
+		player.stop()
+		_stopped = true
 
 
 func level() -> float:

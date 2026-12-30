@@ -413,6 +413,11 @@ def make_checks(versions):
                                                      f'--x=nointro,warp23,holosynth{n},holokeys,win1280x800,aside', '--quit-after=999999',
                                                      '--userdata=' + os.path.join(OUT, 'ud', 'museum_keys_' + name)],
                        [], window=True, expect=('synthkeys: 0 wrong',)))
+    # the rooms' music goes on to the next track (music_check.gd; no window)
+    c.append(Check('museum/next_track', None, [os.path.join(ROOT, 'third_party', 'godot', 'Godot_v4.8-stable_win64_console.exe'),
+                                               '--headless', '--path', os.path.join(ROOT, 'src', 'museum'), '--max-fps', '60',
+                                               'res://music_check.tscn', '--', '--dir=' + os.path.join(OUT, 'ud', 'next_track')],
+                   [], expect=('next_track: ok',)))
     # ... the theatre's views and its Lightshow (theatre_check.gd)
     c.append(Check('museum/theatre', None, [os.path.join(ROOT, 'third_party', 'godot', 'Godot_v4.8-stable_win64_console.exe'),
                                             '--path', os.path.join(ROOT, 'src', 'museum'), '--',
