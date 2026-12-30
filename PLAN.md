@@ -52,6 +52,7 @@ spokes, Matrix VIC-20's title. Then a hunt for more of the same in every native 
 tools/motion_sweep.py). #17 is fixed by that. #18 (Matrix C16's enemies
 and shots glide; the ship in steps) and #19 (the respawn's flicker) fixed too (NOTES.md MATRIX C16 SMOOTH). ship_motion:
 steps for Gridrunner and Matrix, smooth for the others (owner 2026-12-28). TO TRY: Matrix C16 above all.
+AFTER 1.2.0 (for 1.3.0): Android has Neon (tried on the owner's phone: 60) and, TO TRY, Deflex + Hover Bovver 2 (src/pocketpc); next idea: TxK's Vita version.
 1.2.0 PUBLISHED (2026-12-30; rehearsed from the public 1.1.6, both editions and Android): its text logs\notes120.md. NOT TRIED BY HAND YET:
 the app on a phone, Neon with several pads, most of the hit fixes, the theatre on the Deck and in a headset.
 1.1.6 PUBLISHED (2026-12-29; rehearsed from 1.1.5): its text logs\notes116.md. Shots hit what they are drawn on (NOTES.md HITS AS

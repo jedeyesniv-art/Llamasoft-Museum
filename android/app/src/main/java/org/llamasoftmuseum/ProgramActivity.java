@@ -38,10 +38,11 @@ public class ProgramActivity extends SDLActivity {
         return a != null ? a : new String[0];
     }
 
-    /** Landscape either way up, whatever the window's shape. */
+    /** Landscape either way up, whatever the window's shape - but the Pocket PC's games are a tall picture: any way it is held. */
     @Override
     public void setOrientationBis(int w, int h, boolean resizable, String hint) {
-        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+        setRequestedOrientation(program().equals("pocketpc") ? ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+            : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
     }
 
     @Override

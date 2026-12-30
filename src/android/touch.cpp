@@ -66,15 +66,16 @@ std::vector<Finger> g_fingers;
 bool g_shown[std::size(kPlaces)];
 Layout g_layout;
 float g_aspect = 16.f / 9.f;
+float g_unit = kUnit;   // a unit, of the height: kUnit of the screen's short side (held upright: the width)
 bool g_suspended = false, g_watching = false;
 SDL_JoystickID g_virtual = 0;
 SDL_Joystick* g_joystick = nullptr;
 
 void Centre(int k, float* x, float* y) {
   const Place& p = kPlaces[k];
-  const float ux = kUnit / g_aspect, uy = kUnit;
+  const float ux = g_unit / g_aspect, uy = g_unit;
   *x = p.cx >= 0 ? p.cx * ux : 1 + p.cx * ux;
-  *y = p.cy >= 0 ? p.cy * uy : 1 + p.cy * uy;
+  *y = p.cy >= 0 ? g_layout.top + p.cy * uy : 1 + p.cy * uy;
 }
 
 const Place* PlaceAt(float x, float y) {
@@ -82,7 +83,7 @@ const Place* PlaceAt(float x, float y) {
     if (!g_shown[k]) continue;
     float cx, cy;
     Centre(k, &cx, &cy);
-    const float dx = (x - cx) * g_aspect, dy = y - cy, r = kPlaces[k].radius * kUnit * 1.2f;
+    const float dx = (x - cx) * g_aspect, dy = y - cy, r = kPlaces[k].radius * g_unit * 1.2f;
     if (dx * dx + dy * dy <= r * r) return &kPlaces[k];
   }
   return nullptr;
@@ -100,17 +101,17 @@ void Follow(Finger& f) {
   const Stick s = StickOf(f);
   const Travel& t = kTravel[int(s)];
   auto way = [&](float x, float y, float* dx, float* dy) {   // from the centre, in units
-    *dx = (x - f.x0) * g_aspect / kUnit, *dy = (y - f.y0) / kUnit;
+    *dx = (x - f.x0) * g_aspect / g_unit, *dy = (y - f.y0) / g_unit;
     return std::hypot(*dx, *dy);
   };
   float dx, dy, len = way(f.x, f.y, &dx, &dy);
   if (s == Stick::Eight && f.sector >= 0) {   // back the way it came: the centre is where it turned
     const float a = f.sector * 0.7853982f, ux = std::cos(a), uy = std::sin(a);
-    const float on = (f.x - f.far_x) * g_aspect / kUnit * ux + (f.y - f.far_y) / kUnit * uy;
+    const float on = (f.x - f.far_x) * g_aspect / g_unit * ux + (f.y - f.far_y) / g_unit * uy;
     if (on >= 0) f.far_x = f.x, f.far_y = f.y;
     else if (on < -kTurnBack) f.x0 = f.far_x, f.y0 = f.far_y, len = way(f.x, f.y, &dx, &dy);
   }
-  if (len > t.tow) f.x0 += dx * (1 - t.tow / len) * kUnit / g_aspect, f.y0 += dy * (1 - t.tow / len) * kUnit;
+  if (len > t.tow) f.x0 += dx * (1 - t.tow / len) * g_unit / g_aspect, f.y0 += dy * (1 - t.tow / len) * g_unit;
   if (s != Stick::Eight || len < t.from) return;   // (a way once taken is held until the thumb lifts or points elsewhere)
   const float deg = std::atan2(dy, dx) * 57.29578f;
   auto off = [deg](int k) { return std::fabs(std::remainder(deg - k * 45.f, 360.f)); };
@@ -130,7 +131,7 @@ void Deflection(const Finger& f, float* x, float* y) {
     return;
   }
   const Travel& t = kTravel[int(s)];
-  const float dx = (f.x - f.x0) * g_aspect / kUnit, dy = (f.y - f.y0) / kUnit, len = std::hypot(dx, dy);
+  const float dx = (f.x - f.x0) * g_aspect / g_unit, dy = (f.y - f.y0) / g_unit, len = std::hypot(dx, dy);
   float k = len <= t.from || len <= 0 ? 0.f : std::min(1.f, (len - t.from) / (t.full - t.from));
   if (k > 0 && t.from > 0) k = 0.3f + 0.7f * k;   // (past the games' own dead zones at once)
   *x = k > 0 ? dx / len * k : 0, *y = k > 0 ? dy / len * k : 0;
@@ -149,6 +150,7 @@ bool SDLCALL Watch(void*, SDL_Event* e) {
     f.since = SDL_GetTicksNS();
     f.x0 = f.x = x, f.y0 = f.y = y;
     if (const Place* p = PlaceAt(x, y)) f.kind = p->trigger ? Kind::Trigger : Kind::Button, f.control = p->control;
+    else if (g_layout.plain) return true;
     else if (x < 0.5f) f.kind = Kind::Left;
     else if (g_layout.twin) f.kind = Kind::Right;
     else Tap(f);
@@ -161,7 +163,7 @@ bool SDLCALL Watch(void*, SDL_Event* e) {
       if (it->kind == Kind::Right && it->gone < 0.25f && now - it->since < kTapNs) Tap(*it), it->since = now;
       return true;
     }
-    it->gone += std::hypot((x - it->x) * g_aspect, y - it->y) / kUnit;
+    it->gone += std::hypot((x - it->x) * g_aspect, y - it->y) / g_unit;
     it->x = x, it->y = y;
     if (it->kind == Kind::Left || it->kind == Kind::Right) Follow(*it);
   }
@@ -265,7 +267,8 @@ Layout Wants() {
   for (const auto& p : kPrograms)
     if (program == p.name) l.twin = p.twin, l.stick = p.stick, l.buttons &= ~p.hide;
   if (Describe) Describe(&l);
-  l.buttons |= 1u << l.tap;
+  if (l.plain) l.buttons = 0;
+  else l.buttons |= 1u << l.tap;
   return l;
 }
 
@@ -303,6 +306,11 @@ bool RealPad() {
   return real;
 }
 
+bool OnButton(float x, float y) {
+  std::lock_guard<std::mutex> lock(g_mutex);
+  return g_joystick && !g_suspended && PlaceAt(x, y);
+}
+
 void Suspend(bool on) {
   std::lock_guard<std::mutex> lock(g_mutex);
   if (on && !g_suspended) g_fingers.clear();
@@ -325,12 +333,12 @@ void Draw(SDL_Renderer* r) {
   int iw = 0, ih = 0;
   SDL_GetCurrentRenderOutputSize(r, &iw, &ih);
   if (iw > 0 && ih > 0) {
-    const float W = float(iw), H = float(ih), u = kUnit * H, k = w.strength / 0.5f;
+    const float W = float(iw), H = float(ih), u = kUnit * std::min(W, H), k = w.strength / 0.5f;
     std::vector<Finger> fingers;
     const Layout layout = Wants();
     {
       std::lock_guard<std::mutex> lock(g_mutex);
-      g_aspect = W / H;
+      g_aspect = W / H, g_unit = u / H;
       for (size_t i = 0; i < std::size(kPlaces); ++i)
         g_shown[i] = kPlaces[i].bind < 0 || (layout.buttons >> kPlaces[i].bind & 1) != 0;
       g_layout = layout;

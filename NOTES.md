@@ -1212,6 +1212,19 @@ title silent from its 2nd second (a little music gets out as it starts), effects
   Not deterministic run to run (something else seeds its randomness). Taps checked: Deflex menu -> player ->
   difficulty -> level -> play; Hover Bovver 2 menu -> player -> level -> cutscene -> play (mower on arrows).
 
+## Deflex and Hover Bovver 2 without Windows - src/pocketpc (2026-12-30; on Android, later Linux)
+- pocketpc.exe = the same two programs on our own 386 + x87 (x86.cpp, an interpreter), the ~65 Windows calls and the
+  OpenPTC ones answered in vm.cpp, SDL around it (main.cpp: pcvm's controls, plus fingers). The zip is read as it is;
+  the games' hst.txt goes to userdata\<id>\ (they write it after each finished game and at their own EXIT).
+- CHECKS: `python -I tools/pocketpc/check_x86.py <the two exes>` - each of the 14,951 distinct instructions in them against
+  Unicorn (left over: 3 denormals its harness flushes, one FPREM1 where Unicorn's remainder is the bigger one).
+  `python -I tools/pocketpc/check_games.py [--pure]` - both games played by a script with the same clock on this PC's
+  own processor (pcvm: fast, tick0 - GetTickCount is what seeds their chances) and on ours: all pictures the same.
+- Two loops were 90 % of the work (unoptimised builds: 30 instructions a pixel): the 32 x 32 turning backdrop and the
+  sprite blitter. They run in our C++ (vm.cpp UseOurs; --pure: not): 16-19 ms a frame -> 1.5 / 3.5 on the PC.
+- "In a level" = its level loop is among the callers (0x414970 Deflex, 0x4156EC Hover Bovver 2). pcvm goes by colours,
+  and takes Deflex's level select (it has the score bar) for play.
+
 ## The Steam games (launcher panels, 2026-12-08)
 Every Llamasoft game on Steam gets a panel after the PC games, in release order (owner 2026-12-08: bring your own;
 A starts it through Steam, A on one not installed opens its store page). App IDs (the owner's Steam library):

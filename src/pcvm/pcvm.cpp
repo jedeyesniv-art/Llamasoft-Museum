@@ -44,6 +44,7 @@ struct Settings {
   int sharp = 1;           // 1: nearest to an integer multiple then smooth down; 0: nearest all the way
   int integer_only = 0;    // 1: the largest whole multiple that fits (more border)
   int fast = 0;            // tests: a virtual clock (1 ms per GetTickCount call) - runs flat out, same every time
+  DWORD tick0 = 0;      // fast: the clock's start (it seeds the games' chances: the same start, the same game)
   int hidden = 0;          // tests: no window shown, nothing drawn
   int mute = 0;
   int probe = 0;   // tests (Hover Bovver 2): log its grass count and the uncut tiles every N frames
@@ -104,7 +105,7 @@ int KeyByName(const std::string& n) {
 // pcvm.txt (the launcher writes it each start, and when its menu over the game closes), then pcvm_test.txt (tests:
 // the launcher never writes it)
 std::vector<std::pair<std::string, std::string>> ReadSettings() {
-  char line[512];
+  static char line[16384];   // (a test's list of shots is long)
   std::vector<std::pair<std::string, std::string>> kv;
   for (const char* name : {"pcvm.txt", "pcvm_test.txt"}) {
     FILE* f = std::fopen(name, "r");
@@ -166,6 +167,7 @@ void Load() {
     auto num = [&] { return std::atof(v.c_str()); };
     if (k == "vsync") S.vsync = int(num());
     else if (k == "fast") S.fast = int(num());
+    else if (k == "tick0") S.tick0 = DWORD(std::strtoul(v.c_str(), nullptr, 0));
     else if (k == "hidden") S.hidden = int(num());
     else if (k == "mute") S.mute = int(num());
     else if (k == "probe") S.probe = int(num());
@@ -1151,7 +1153,7 @@ BOOL WINAPI DllMain(HINSTANCE, DWORD why, LPVOID) {
   Log("pcvm: game %s%s%s", S.game.c_str(), S.fast ? ", fast clock" : "", S.hidden ? ", hidden" : "");
   QueryPerformanceFrequency(&g_qpf);
   QueryPerformanceCounter(&g_qpc0);
-  g_tick0 = GetTickCount();
+  g_tick0 = S.tick0 ? S.tick0 : GetTickCount();
   timeBeginPeriod(1);
   g_timer = CreateWaitableTimerExW(nullptr, nullptr, 0x00000002 /* CREATE_WAITABLE_TIMER_HIGH_RESOLUTION */,
                                    TIMER_ALL_ACCESS);

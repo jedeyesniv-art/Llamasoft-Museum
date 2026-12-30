@@ -26,6 +26,7 @@ OTHERS = {
     'trip_a_tron': ('tripatron', '--program=TRIP.PRG --from-launcher=lightsynth'),
     'vlm': ('vlm', '--from-launcher'),
     'vlm2': ('vlm2', '--from-launcher'),
+    **{k: ('pocketpc', '--game=%s --from-launcher' % k) for k in ('deflex', 'hover_bovver_2')},
     'neon': ('neon', '--neon_from_launcher=true'),
     't2k_jaguar': ('t2k', '--from-launcher'),
     't2k_native': ('t2k_native', '--from-launcher'),

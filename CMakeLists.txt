@@ -66,6 +66,10 @@ add_executable(retro8 WIN32 src/retro8_main.cpp src/games8.cpp src/scores8.cpp s
   src/native/amc_view.cpp src/native/hb_view.cpp src/native/anc_view.cpp src/native/rmc_view.cpp src/native/sis_view.cpp src/native/romc_view.cpp src/native/mll_view.cpp src/native/rox64_view.cpp
   src/native/ml_view.cpp src/native/bx_view.cpp
   src/native/ia_view.cpp res/utf8.manifest)
+# Deflex and Hover Bovver 2 without Windows (src/pocketpc: our 386 and the Windows calls they make): Android, later Linux.
+# On Windows the launcher runs the programs themselves (src/pcvm); this is here to be tested against them.
+add_executable(pocketpc src/pocketpc/main.cpp src/pocketpc/vm.cpp src/pocketpc/x86.cpp src/unzip.cpp)
+target_link_libraries(pocketpc PRIVATE common zlib_inflate)
 # atarilite's OS ROM: AltirraOS XL (Avery Lee, permissive licence) as atari800 carries it, compiled in.
 add_library(altirraos STATIC third_party/atari800/atari800/src/roms/altirraos_xl.c)
 target_include_directories(altirraos PRIVATE src/native/a8os)

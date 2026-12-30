@@ -9,4 +9,4 @@ tap() { "$ADB" shell input tap "$1" "$2"; }
 key() { "$ADB" shell input keyevent "$1"; }
 log() { "$ADB" shell "cat $DATA/userdata/logs/$1*.log"; }
 crashes() { "$ADB" logcat -d -b crash | tail -40; }
-fresh() { "$ADB" shell am force-stop $APP; "$ADB" logcat -c; "$ADB" shell am start -n $APP/.SetupActivity > /dev/null; }
+fresh() { "$ADB" shell am force-stop $APP; "$ADB" logcat -c; "$ADB" shell am start -n $APP/org.llamasoftmuseum.SetupActivity > /dev/null; }

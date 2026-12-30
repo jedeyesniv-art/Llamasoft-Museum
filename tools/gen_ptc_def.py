@@ -28,6 +28,10 @@ with open(src / "ptc_stubs.inc", "w", newline="\n") as f:
     for o, n, b in sorted(rows, key=lambda r: r[1]):
         if n not in ours:
             f.write(f"PTC_STUB{b // 4}({n})\n")
+with open(src.parent / "pocketpc" / "ptc_table.inc", "w", newline="\n") as f:   # (src/pocketpc: the same games without Windows)
+    f.write("// made by tools/gen_ptc_def.py: ptc.dll's ordinals, names and argument bytes\n")
+    for o, n, b in sorted(rows):
+        f.write(f'{{{o}, "{n}", {b}}},\n')
 missing = sorted(ours - {n for _, n, _ in rows})
 print(f"{len(rows)} exports, {len(ours)} ours, {len(rows) - len(ours & {n for _, n, _ in rows})} stubs"
       + (f"; NOT IN THE TABLE: {missing}" if missing else ""))

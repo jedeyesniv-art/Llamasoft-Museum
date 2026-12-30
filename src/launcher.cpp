@@ -970,7 +970,7 @@ std::vector<Game> MakeGames(const fs::path& base) {
   };
 #ifdef __ANDROID__   // the Steam games and Windows programs can't run here; a program not in this app isn't offered
   std::erase_if(g, [](const Game& x) {
-    return x.kind == Kind::Steam || (x.kind == Kind::Program && !android::HaveProgram(x.target));
+    return x.kind == Kind::Steam || (x.kind == Kind::Program && !android::HaveProgram(IsPcvm(x.id) ? "pocketpc" : x.target));
   });
 #endif
   // MORE LLAMASOFT (owner 2026-12-14: a shelf of its own): our other collections and Frogacuda's, A opens the page.
@@ -1052,7 +1052,7 @@ std::vector<Game> MakeGames(const fs::path& base) {
         if (PcvmZip(x, base).empty()) {
           x.status = "game files needed";
           x.help = {"Put the game's zip in the Game Files folder (beside the launcher, or the one chosen in its settings) - any name:", std::string("    ") + x.target};
-        } else if (!fs::exists(base / "pcvm" / "ptc.dll", ec)) {
+        } else if (!kAndroid && !fs::exists(base / "pcvm" / "ptc.dll", ec)) {
           x.status = "pcvm\\ptc.dll not found";
           x.help = {"Build it: tools\\build_pcvm.bat (build.bat runs it)."};
         }
@@ -1894,7 +1894,10 @@ int main(int argc, char** argv) {
     std::error_code lec;
     fs::create_directories(base / "userdata" / "logs", lec);
     fs::path exe = tempest ? tc.exe : base / g.target;
-    if (vr || IsPcvm(g.id)) {
+    if (kAndroid && IsPcvm(g.id)) {   // (no Windows to run the programs themselves: src/pocketpc, our 386)
+      exe = base / "pocketpc.exe";
+      args = Widen(std::string(" --from-launcher --game=") + g.id);
+    } else if (vr || IsPcvm(g.id)) {
       std::string err;
       exe = vr ? mrvr::Prepare(base, &err) : PreparePcvm(g, base, &err);
       if (exe.empty()) {

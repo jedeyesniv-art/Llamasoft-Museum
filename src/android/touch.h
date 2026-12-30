@@ -23,10 +23,13 @@ struct Layout {
   int tap = 0;                // (the same numbers)
   bool twin = false;
   Stick stick = Stick::Smooth;
+  bool plain = false;         // the program takes the fingers itself: no stick, no tap, MENU alone is ours
+  float top = 0;              // upright: the picture ends here (0..1 of the height); START and MENU go under it
 };
 // A program that knows better than its bindings (asked every frame, on the main thread); the others: touch.cpp kPrograms.
 void Describe(Layout* l) __attribute__((weak));
 // Hidden and let go (our menu is open: it takes the touches itself).
 void Suspend(bool on);
 bool RealPad();
+bool OnButton(float x, float y);   // a finger here is one of our buttons' (0..1 of the window)
 }  // namespace touch

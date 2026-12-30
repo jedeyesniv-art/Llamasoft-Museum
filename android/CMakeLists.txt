@@ -143,6 +143,11 @@ foreach(k vj tvj)
   target_compile_options(${k}_libchdr PRIVATE -w)
 endforeach()
 
+# Deflex and Hover Bovver 2 (the PC's programs on our 386)
+desktop_sources(pocketpc SRC)
+lm_program(pocketpc ${SRC})
+target_link_libraries(pocketpc PRIVATE common zlib_inflate)
+
 # Llamasoft on the Atari
 desktop_sources(llamatron SRC)
 list(FILTER SRC EXCLUDE REGEX "/(steam|external)\\.cpp$")

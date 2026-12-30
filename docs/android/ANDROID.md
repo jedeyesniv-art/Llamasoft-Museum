@@ -5,7 +5,7 @@ as we can bring"; touch controls that can be turned off, real controllers, "a co
 in it. PLAN.md says what is next.
 
 ## Now
-- In: 57 tiles, everything but the list below. The launcher; the 28 8-bit tiles (41 native versions); Llamasoft on the
+- In: 59 tiles, everything but the list below. The launcher; the 28 8-bit tiles (41 native versions); Llamasoft on the
   Atari (ST, STE, TT, Falcon, Defender 2000), Super Gridrunner ST + Amiga; Psychedelia, Colourspace (+ ST), Trip-A-Tron,
   VLM, VLM-2; Tempest 2000 (native in all three Graphics, and the Jaguar's), 2500, 3000; Gridrunner++ (both editions);
   the nine iOS games on OUR touchHLE (2026-12-24, the owner: "I'd rather use our own"), from our own IPAs (Frogacuda's
@@ -15,9 +15,13 @@ in it. PLAN.md says what is next.
   Android lets no app hear the others.
 - Seen on emulators only: x86_64, and the phone's ARM build under translation. NOT YET ON A PHONE: speed (run-ahead,
   CRT++, VLM-2, Tempest's Remaster), sound delay, the feel of the touch controls, a real pad in the newer programs.
-- Not in: the Steam games, Deflex / Hover Bovver 2 for Windows, Minotaur Rescue VR, Neon Revolution (Windows programs);
+- Not in: the Steam games, Minotaur Rescue VR, Neon Revolution (Windows programs);
   the Lightshow (it drives the synths' windows); TxK (Vita3K: a port of its own). The launcher leaves out what the app has
   no program for.
+- DEFLEX AND HOVER BOVVER 2 (2026-12-30; not on a phone yet): libpocketpc.so, the PC programs on our 386 (NOTES.md "without
+  Windows"); their zips are in the app. Held either way (ProgramActivity: FULL_USER); upright, the picture is at the top
+  and the thumbs have the rest. Touch: menus take the finger as the stylus; Deflex in a level = left half "/", right half
+  "\"; mowing = stick and A (touch.h Layout::plain, top). The ARM code's pictures are the PC's own (16 of 16).
 - NEON (2026-12-30; from 1.3.0; the owner's phone, 2026-12-30: "Easy 60, phone not even getting warm"): neon_lite, as on the Mac - our own runtime,
   of the ReXGlue SDK the headers alone; android/CMakeLists.txt "Neon". The player adds dash.xex (Add game files). Seen on
   the emulator: the same frames as the PC's (6 presets, x86_64; 3 of them with the ARM code, translated: under 1 of 255

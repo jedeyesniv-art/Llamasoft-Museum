@@ -92,7 +92,7 @@ CHANGED_FILES = [
     ('src/menu.', KIT), ('src/pixfont.', KIT), ('src/controls.', KIT), ('src/pads', KIT), ('src/padnames', KIT | TEMPEST | SYNTHS),
     ('src/settings.', KIT), ('src/runlog.', KIT), ('src/crt', KIT), ('src/volume.', KIT), ('src/radial.', KIT),
     ('src/exhibit.', {'retro8'}), ('src/collection.h', KIT), ('src/shaders/', KIT),
-    ('src/pcvm/', set()), ('src/museum/', {'museum'}), ('src/pshid.h', set()),   # (no checks: the pcvm games, VR)
+    ('src/pcvm/', set()), ('src/pocketpc/', set()), ('src/museum/', {'museum'}), ('src/pshid.h', set()),   # (no checks: the pcvm games, VR)
     ('tools/smoke_all.py', ALL), ('CMakeLists.txt', ALL), ('build.bat', ALL), ('cmake/', ALL),
     ('third_party/patches/sdl', ALL), ('third_party/SDL', ALL),
     ('third_party/', {'retro8'}),   # (the rest: the emulator cores, their libraries)
