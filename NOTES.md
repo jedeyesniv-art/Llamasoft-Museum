@@ -3018,3 +3018,14 @@ level 1's before the start), the drawn places logged (--enemylog, .mx: kind 9 = 
 - EVERY TAP COUNTS (amca8_view EveryTap; native, Enhanced on): it reads left / right once a speed step ($1DD0), so shorter taps were lost
   (2 frames: 4 of 6). A push let go before the read is put back in STICK0 for it, once. Taps of 1 - 6 frames: all read, one step each;
   a held stick the same as before. Offered, not taken: slowing when let go, as the C64.
+
+## TxK (Vita): the warp drifts (2026-12-30)
+The owner: the warp between levels stayed centred; on a Vita it pushes you off. Cause: the warp's update (eboot 0x81022aea)
+adds, a frame, 0.05 x stick + 0.15 x TILT (G+0x208 / +0x210 = sceMotionGetState's accelerometer in g, mean of ten reads;
+y against G+0x7f9c), and our console lay perfectly still. (docs/tempest/NOTES.md's "one other field" of WARP DRIFT was this;
+its writers at 0x810244b2 are the claw's +0x208, another object.) Fix: txk_main.cpp WarpLean - in the warp (claw state 5) the
+game is given an unsteady pair of hands through the accelerometer; its own code pushes. Setting warp_drift (menu Controls >
+Warp drift: Off / Light / Normal / Strong; the strength is a judgement, the pushes the PC beta's). A pad's real tilt, when
+on, takes its place. The game sees both axes the other way round from what the host hands over.
+Test: TXK_WARPLOG=1; a level ends at once with --poke=F:810EC748:01 (G+0x7eb8). In --press, `b` is the Vita's Cross and `a`
+Circle; Start wants 20 frames, about frame 1300 headless.

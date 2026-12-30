@@ -401,6 +401,50 @@ void SyncBoards(const fs::path& udir) {
   SetCoreEnv("VITA3K_NP_ONLINE", name.empty() ? "0" : "1");
 }
 
+// The warp between levels pushes you off its middle: per frame its update (eboot 0x81022aea) adds 0.05 x the stick and
+// 0.15 x the console's lean (G+0x208 / +0x210: the accelerometer in g, ten reads' mean; y against a level kept at
+// G+0x7f9c), and nobody holds a Vita level. A console lying still never pushed. So in the warp (claw state 5) the game
+// gets a pair of hands: a lean that wanders (two sines an axis, other phases each warp) and grows a little the further off
+// the middle one is, a few degrees in all (setting warp_drift = its strength, 0 = none). The game's own code does the rest.
+// The pushes are those of the PC beta's stand-in (txkpc_helper.cpp WarpSteer). TXK_WARPLOG=1: a line every 10 frames.
+bool WarpLean(double* lean_x, double* lean_y) {
+  static auto rd = reinterpret_cast<ReadFn>(lr::CoreProc("llama_vita_read"));
+  static const bool log = std::getenv("TXK_WARPLOG") != nullptr;
+  static int in_warp = 0;   // frames
+  static double ph[4] = {};
+  constexpr uint32_t kG = 0x810E4890;
+  uint32_t claw = 0, owner = 0, state = 0;
+  if (!rd || rd(kG + 0x1fc0, &claw, 4) != 4 || !claw || rd(claw + 0x18, &owner, 4) != 4 || owner != kG ||
+      rd(claw + 0xfc, &state, 4) != 4 || state != 5) {
+    in_warp = 0;
+    return false;
+  }
+  double x = 0, y = 0;
+  rd(claw + 0x190, &x, 8);
+  rd(claw + 0x198, &y, 8);
+  if (in_warp++ == 0) {
+    float tick = 0;   // (the game's clock: another warp, other phases; the same run, the same ones)
+    rd(kG + 0x1d38, &tick, 4);
+    uint64_t r = uint64_t(double(tick) * 1000.0) * 6364136223846793005ull + 1442695040888963407ull;
+    for (double& p : ph) {
+      r = r * 6364136223846793005ull + 1442695040888963407ull;
+      p = double(r >> 11) / double(1ull << 53) * 6.283185307179586;
+    }
+  }
+  const double t = in_warp / 60.0, strength = std::clamp(settings::Num("warp_drift", 1), 0.0, 3.0);
+  // (the game sees both the other way round, and takes its y from the level: so these push outwards)
+  *lean_x = -strength * (0.063 * (0.65 * std::sin(0.83 * t + ph[0]) + 0.35 * std::sin(2.17 * t + ph[1])) + 0.032 * x);
+  *lean_y = strength * (0.063 * (0.65 * std::sin(0.71 * t + ph[2]) + 0.35 * std::sin(1.93 * t + ph[3])) + 0.032 * y);
+  if (log && in_warp % 10 == 1) {
+    double gx = 0, gy = 0;
+    float level = 0, sx = 0, sy = 0;
+    rd(kG + 0x208, &gx, 8); rd(kG + 0x210, &gy, 8); rd(kG + 0x7f9c, &level, 4); rd(kG + 0xe0, &sx, 4); rd(kG + 0xe4, &sy, 4);
+    std::fprintf(stderr, "warp %d: x %.3f y %.3f, lean %.4f %.4f, the game's %.4f %.4f (level %.4f), stick %.2f %.2f\n",
+                 in_warp, x, y, *lean_x, *lean_y, gx, gy, level, sx, sy);
+  }
+  return true;
+}
+
 // Tilt: the pad's accelerometer / gyroscope to the core (setting tilt, default off: a pad
 // leant 10 degrees to a side pushed the ship out of the warp, with nobody touching the stick). SDL's gamepad axes (x right, y up,
 // z toward the player) become the core's as the standalone Vita3K maps a pad's (motion.cpp: x, -z, y); the units
@@ -408,6 +452,11 @@ void SyncBoards(const fs::path& udir) {
 void PadMotion(SDL_Gamepad* pad) {
   static SDL_JoystickID enabled = 0;   // (its ID: a pad plugged in again can come back at the same address)
   float accel[3] = {0.f, 0.f, SDL_STANDARD_GRAVITY}, gyro[3] = {0.f, 0.f, 0.f};
+  double lean_x = 0, lean_y = 0;
+  if (WarpLean(&lean_x, &lean_y)) {
+    accel[0] = float(lean_x * SDL_STANDARD_GRAVITY);
+    accel[1] = float(lean_y * SDL_STANDARD_GRAVITY);
+  }
   if (pad && settings::Num("tilt", 0) != 0 && SDL_GamepadHasSensor(pad, SDL_SENSOR_ACCEL)) {
     if (const SDL_JoystickID id = SDL_GetGamepadID(pad); enabled != id) {
       SDL_SetGamepadSensorEnabled(pad, SDL_SENSOR_ACCEL, true);
@@ -1093,6 +1142,7 @@ int main(int argc, char** argv) {
           if (auto wr = reinterpret_cast<WriteFn>(lr::CoreProc("llama_vita_write")))
             std::fprintf(stderr, "poke %08X: %zu of %zu bytes\n", pk.addr, wr(pk.addr, pk.bytes.data(), pk.bytes.size()),
                          pk.bytes.size());
+      PadMotion(nullptr);
       lr::RunFrame();
       AddTiming(0, 0);
       MouseClaw(scripted_dx(f), 1);
