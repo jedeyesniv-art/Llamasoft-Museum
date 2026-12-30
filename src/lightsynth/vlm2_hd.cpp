@@ -87,8 +87,7 @@ void HdPool::Run(int n, const std::function<void(int)>& fn) {
 
 // ---- the canvas
 namespace {
-constexpr float kViewL = -0.5f, kViewR = 175.5f, kViewT = -0.5f, kViewB = 119.5f;
-constexpr float kBufExtra = 4.f;  // the N501's buffer is 180 wide: 4 columns past the view's right edge
+constexpr float kViewL = -0.5f, kViewT = -0.5f;
 
 inline float Clamp(float v, float lo, float hi) { return v < lo ? lo : v > hi ? hi : v; }
 // floor without a library call (no SSE4.1 assumed); |v| < 2^31 (2^63 for the double)
@@ -157,6 +156,7 @@ LineGeom LineSetup(const HdLine& l) {
 }
 
 struct HdRenderer::Canvas {
+  float view_r, buf_extra;           // the view's right edge; the player's buffer reaches this far past it (180 / 360 wide)
   int w, h, r0, r1;                  // size; the rows this band draws
   float L, T, R, B, sx, sy;          // edges in view coordinates, view units per canvas pixel
   float isx, isy;                    // canvas pixels per view unit
@@ -185,7 +185,7 @@ struct HdRenderer::Canvas {
   HdArea Fit(HdArea a) const {
     if ((a.edges & 3) == 3) { a.x0 = std::min(a.x0, L); a.x1 = std::max(a.x1, R); }
     else if (a.edges & 1) { const float s = L - kViewL; a.x0 += s; a.x1 += s; }
-    else if (a.edges & 2) { const float s = R - kViewR; a.x0 += s; a.x1 += s; }
+    else if (a.edges & 2) { const float s = R - view_r; a.x0 += s; a.x1 += s; }
     if ((a.edges & 12) == 12) { a.y0 = std::min(a.y0, T); a.y1 = std::max(a.y1, B); }
     return a;
   }
@@ -242,14 +242,14 @@ struct HdRenderer::Canvas {
   // so a zoom with a turn pulls them from far beyond the N501's 120 rows: big wedges of the edge colour, fed back and
   // turned each frame - dark blades sweeping out from the edges (effect 52: x 1.32 and 17 deg a frame), where the
   // N501 blacks out only a few corner pixels.
-  bool Wide() const { return R - L > kViewR - kViewL + 0.5f; }
+  bool Wide() const { return R - L > view_r - kViewL + 0.5f; }
   void Inside(const HdFeedback& f, float& ul, float& ur, float& vt, float& vb) const {
     if (Wide()) {
       ul = vt = -1e30f;
       ur = vb = 1e30f;
       return;
     }
-    ul = L - float(f.shx); ur = R + kBufExtra - float(f.shx); vt = T - float(f.shy); vb = B - float(f.shy);
+    ul = L - float(f.shx); ur = R + buf_extra - float(f.shx); vt = T - float(f.shy); vb = B - float(f.shy);
   }
 
   void Draw(const HdFeedback& f) const {
@@ -520,15 +520,16 @@ void HdRenderer::Configure(int w, int h, double aspect) {
   w_ = w;
   h_ = h;
   aspect_ = aspect;
-  // the view (176 x 120) is shown 4:3; a wider display reaches out on both sides about its centre
-  const double across = 176.0 * aspect / (4.0 / 3.0), mid = (kViewL + kViewR) * 0.5;
+  const float view_r = float(view_w_) - 0.5f, view_b = float(view_h_) - 0.5f;
+  // the view (176 x 120, or 352 x 240) is shown 4:3; a wider display reaches out on both sides about its centre
+  const double across = view_w_ * aspect / (4.0 / 3.0), mid = (kViewL + view_r) * 0.5;
   left_ = float(mid - across * 0.5);
   right_ = float(mid + across * 0.5);
   const HdPx black = HdLoad(0x10808000);
   std::vector<HdPx> pic(size_t(w) * h, black);
   if (ow > 0 && oh > 0 && old.size() == size_t(ow) * oh) {  // the picture so far, at the new size (no black flash)
-    const float sx = (right_ - left_) / float(w), sy = (kViewB - kViewT) / float(h);
-    const float osx = (oright - ol) / float(ow), osy = (kViewB - kViewT) / float(oh);
+    const float sx = (right_ - left_) / float(w), sy = (view_b - kViewT) / float(h);
+    const float osx = (oright - ol) / float(ow), osy = (view_b - kViewT) / float(oh);
     pool_.Run(std::min(h, pool_.Threads() * 2), [&](int b) {
       const int bands = std::min(h, pool_.Threads() * 2);
       for (int y = h * b / bands; y < h * (b + 1) / bands; ++y) {
@@ -556,6 +557,16 @@ void HdRenderer::Configure(int w, int h, double aspect) {
   gpu_view_ = false;
   viewing_ = false;
   shown_ = 0;
+}
+
+void HdRenderer::SetView(int w, int h) {
+  if (w == view_w_ && h == view_h_) return;
+  view_w_ = w;
+  view_h_ = h;
+  const int cw = w_, ch = h_;
+  const double aspect = aspect_;
+  w_ = h_ = 0;   // (made again at the next Configure, from black)
+  if (cw) Configure(cw, ch, aspect);
 }
 
 HdRenderer::HdRenderer() = default;
@@ -603,9 +614,10 @@ void HdRenderer::Render(const HdList& list) {
 }
 
 void HdRenderer::Replay(const HdList& list, int src_i, int dst_i, bool round) {
-  const float sx = (right_ - left_) / float(w_), sy = (kViewB - kViewT) / float(h_);
+  const float view_r = float(view_w_) - 0.5f, view_b = float(view_h_) - 0.5f, extra = float(view_w_) / 44;
+  const float sx = (right_ - left_) / float(w_), sy = (view_b - kViewT) / float(h_);
   if (gpu_) {
-    const Canvas c{w_, h_, 0, h_, left_, kViewT, right_, kViewB, sx, sy, 1.f / sx, 1.f / sy, nullptr, nullptr,
+    const Canvas c{view_r, extra, w_, h_, 0, h_, left_, kViewT, right_, view_b, sx, sy, 1.f / sx, 1.f / sy, nullptr, nullptr,
                    diffuse_, sx * sx / 6, sy * sy / 6, HdLoad(0x10808000), &list, round};
     HdGpu::Job job;
     const uint32_t tx = uint32_t((w_ + kGpuTile - 1) / kGpuTile), ty = uint32_t((h_ + kGpuTile - 1) / kGpuTile);
@@ -636,7 +648,7 @@ void HdRenderer::Replay(const HdList& list, int src_i, int dst_i, bool round) {
   }
   const HdPx* src = src_i == 3 ? view_.data() : fb_[src_i].data();
   HdPx* dst = dst_i == 3 ? view_.data() : fb_[dst_i].data();
-  Canvas base{w_, h_, 0, h_, left_, kViewT, right_, kViewB, sx, sy, 1.f / sx, 1.f / sy, src, dst, diffuse_,
+  Canvas base{view_r, extra, w_, h_, 0, h_, left_, kViewT, right_, view_b, sx, sy, 1.f / sx, 1.f / sy, src, dst, diffuse_,
               sx * sx / 6, sy * sy / 6, HdLoad(0x10808000), &list, round};
   if (std::getenv("VLM2_HD_PROFILE")) {  // tests: time each kind of command, on this thread
     static double total[7];

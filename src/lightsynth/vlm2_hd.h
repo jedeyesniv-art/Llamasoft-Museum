@@ -6,7 +6,7 @@
 // right; areas that filled the view stretch to the canvas, bars that hugged one side move with it.
 //
 // Coordinates in the commands are the N501's: pixel i of the view is the sample at i (its centre), so the view spans
-// -0.5 .. 175.5 across and -0.5 .. 119.5 down. Pixel values: the renderer's pixel registers - Y << 6, (Cr - 128) << 6,
+// -0.5 .. 175.5 across and -0.5 .. 119.5 down (the RCA's: twice that, SetView). Pixel values: the renderer's pixel registers - Y << 6, (Cr - 128) << 6,
 // (Cb - 128) << 6 - as floats.
 #pragma once
 #include <array>
@@ -144,6 +144,8 @@ class HdRenderer {
   void Finish();
   // Tests: the picture shown, as floats (pixel-register values).
   void Floats(std::vector<HdPx>& out);
+  // The player's own picture the commands are in: 176 x 120 (the N501), 352 x 240 (the RCA). Engine::SetHd says.
+  void SetView(int w, int h);
   // The canvas: w x h pixels showing the view across `aspect` (display width / height; the N501's view is 4:3 -
   // wider reaches out left and right). Clears the frames when the size changes.
   void Configure(int w, int h, double aspect = 4.0 / 3.0);
@@ -168,6 +170,7 @@ class HdRenderer {
   struct Canvas;
   HdPool pool_;
   int w_ = 0, h_ = 0, shown_ = 0;
+  int view_w_ = 176, view_h_ = 120;
   double aspect_ = 0;
   bool diffuse_ = true;
   float left_ = -0.5f, right_ = 175.5f;  // the canvas's edges in view coordinates

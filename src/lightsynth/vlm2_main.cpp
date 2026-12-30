@@ -72,7 +72,11 @@ auto_order = random
 beat_detect = 2
 # Effects 0-9 with the RCA player's firmware: 0 = they draw the music, 1 = the wave the RCA makes itself.
 own_wave = 0
-# 1 = remastered (high resolution, 60 a second, widescreen); 0 = as the Nuon (176 x 120, 20 a second, 4:3).
+# 1 = with the music's own auto change, quiet music picks among the quiet effects (as the RCA); 0 = any
+quiet_picks = 1
+# what the ten llama effects draw (the RCA's firmware only): 1 the llama, 0 one at random, 4 - 19 its other shapes
+shape = 1
+# 1 = remastered (high resolution, 60 a second, widescreen); 0 = as the player (the N501 176 x 120, the RCA 352 x 240; 20 a second, 4:3).
 remaster = 1
 # Remastered: the picture's rows (auto = the window's; lower for slower PCs), widescreen 1 / 0, smooth 1 = 60
 # pictures a second / 0 = 20, softening 1 = trails soft as the N501's / 0 = sharp.
@@ -171,7 +175,8 @@ int main(int argc, char** argv) {
   std::map<int, std::string> shots, frameshots;
   std::map<int, int> effect_at;  // --effect-at=F:E (headless tests): effect E from frame F - what it inherits from the one before
   std::vector<std::pair<std::string, std::string>> sets;
-  bool eng_own_wave = false;
+  bool eng_own_wave = false, half = false, auto_music = false;
+  int test_shape = 1;
   for (int i = 1; i < argc; ++i) {
     if (Arg(argv[i], "--firmware", v)) firmware = v;
     else if (Arg(argv[i], "--music-loop", v)) music_loop = true;   // (THE MUSEUM: the tunnel's tune, round)
@@ -185,6 +190,9 @@ int main(int argc, char** argv) {
       if (c != std::string::npos) effect_at[atoi(v.substr(0, c).c_str())] = atoi(v.substr(c + 1).c_str());
     }
     else if (Arg(argv[i], "--effect", v)) effect = atoi(v.c_str());
+    else if (Arg(argv[i], "--half", v)) half = true;   // (tests: the RCA's at the N501's size)
+    else if (Arg(argv[i], "--auto-music", v)) auto_music = true;   // (tests: headless)
+    else if (Arg(argv[i], "--shape", v)) test_shape = atoi(v.c_str());
     else if (Arg(argv[i], "--own-wave", v)) eng_own_wave = true;   // (tests: headless)
     else if (Arg(argv[i], "--hd-cpu", v)) hd_cpu = true;
     else if (Arg(argv[i], "--fps", v)) hd_steps = atoi(v.c_str()) == 20 ? 1 : 3;
@@ -237,7 +245,7 @@ int main(int argc, char** argv) {
   vlm2::Engine eng;
   std::string err;
   const fs::path fw = firmware.empty() ? FindFirmware() : fs::u8path(firmware);
-  const bool loaded = !fw.empty() && eng.Load(fw, err);
+  const bool loaded = !fw.empty() && eng.Load(fw, err, half || exhibit_depth);   // (THE MUSEUM: its depth is tuned on the N501's)
   if (!loaded) {
     if (fw.empty()) err = "no firmware: put the RCA DRC480N's (vlm2.bin) or the Samsung DVD-N501's (nuon.zip) next to vlm2.exe";
     fprintf(stderr, "vlm2: %s\n", err.c_str());
@@ -245,11 +253,15 @@ int main(int argc, char** argv) {
   }
   eng.rate = 48000;
   eng.SetOwnWave(eng_own_wave);
+  eng.SetShape(test_shape);
+  eng.SetQuietPicks(auto_music);
+  eng.SetAutoChange(auto_music ? 1 : 0);
 
   if (!music_file.empty() && music::StartTestFile(music_file)) music::LoopTestFile(music_loop);
   else music::StartLoopback();
 
-  std::vector<uint8_t> rgb(size_t(vlm2::kViewW) * vlm2::kViewH * 3);
+  const int view_w = eng.ViewW(), view_h = eng.ViewH();
+  std::vector<uint8_t> rgb(size_t(view_w) * view_h * 3);
   vlm2::HdRenderer hd;
   std::vector<int16_t> buf;
   int made = 0;
@@ -284,7 +296,11 @@ int main(int argc, char** argv) {
     }
     while (made < frames) {
       if (auto e = effect_at.find(made); e != effect_at.end()) eng.SetEffect(e->second);
-      if (!field()) continue;
+      const int was = eng.Effect();
+      const bool one = field();
+      if (auto_music && eng.Effect() != was)
+        printf("%.1f s: effect %d, level %d%s\n", made / 20.0, eng.Effect(), eng.SlowLevel(), eng.Quiet() ? ", quiet" : "");
+      if (!one) continue;
       if (auto s = shots.find(made); s != shots.end()) {
         if (!rgba.empty()) {
           hd.Rgba(rgba.data(), hd_w * 4);
@@ -292,7 +308,7 @@ int main(int argc, char** argv) {
           if (sf) { SDL_SaveBMP(sf, s->second.c_str()); SDL_DestroySurface(sf); }
         } else {
           eng.PictureRgb(rgb.data());
-          SaveBmp(fs::u8path(s->second), rgb.data(), vlm2::kViewW, vlm2::kViewH);
+          SaveBmp(fs::u8path(s->second), rgb.data(), view_w, view_h);
         }
       }
     }
@@ -376,7 +392,7 @@ int main(int argc, char** argv) {
   fprintf(stderr, "vlm2: renderer %s, HD picture on the %s\n", SDL_GetRendererName(ren), hd.OnGpu() ? "GPU" : "CPU");
   const int row_cap = hd.OnGpu() ? 2160 : 1080;
   if (!showcase && !museum.on && music_file.empty()) ls_player::Start(udir);
-  vlm2_menu::Install(from_launcher, hd.OnGpu());
+  vlm2_menu::Install(from_launcher, hd.OnGpu(), eng.HasShapes());
   museum.Ready();
   if (!test_window && !showcase && !museum.on && settings::Num("fullscreen", 1) != 0) SDL_SetWindowFullscreen(win, true);
 
@@ -388,8 +404,7 @@ int main(int argc, char** argv) {
                                                            : int(SDL_rand(eng.EffectCount())));
   }
 
-  SDL_Texture* tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGB24, SDL_TEXTUREACCESS_STREAMING, vlm2::kViewW,
-                                       vlm2::kViewH);
+  SDL_Texture* tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGB24, SDL_TEXTUREACCESS_STREAMING, view_w, view_h);
   SDL_Texture* hd_tex = nullptr;         // the HD canvas, remade when its size changes
   SDL_GPUTexture* hd_gpu_tex = nullptr;  // what hd_tex wraps (GPU)
   Look look = ReadLook(), applied;
@@ -475,6 +490,9 @@ int main(int argc, char** argv) {
   uint32_t prev_held = 0;
   int last_effect = eng.Effect(), shown = 0;
   double timer = 0;  // seconds of music since the last change (the auto change timer)
+  bool hold = false, frozen = false;   // this effect stays; the stick stays where it was
+  int frozen_x = 0, frozen_y = 0;
+  eng.SeedShapes(uint32_t(SDL_GetTicksNS()));
   bool show_held = false;  // the Lightshow's viewer holds us on air: no auto change
   std::string last_mode = settings::Str("auto_change", "off");
   while (run) {
@@ -518,7 +536,7 @@ int main(int argc, char** argv) {
       }
     }
     const uint64_t now = SDL_GetTicksNS();
-    ls_player::Frame(silent_for, [&] { vlm2_menu::Install(from_launcher, hd.OnGpu()); });
+    ls_player::Frame(silent_for, [&] { vlm2_menu::Install(from_launcher, hd.OnGpu(), eng.HasShapes()); });
     {  // the menu: Back opens it; while open it has the pad and keys
       const bool back = !showcase && pad && SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_BACK);
       const uint32_t held = controls::Held(pad), pressed = held & ~prev_held;
@@ -561,7 +579,15 @@ int main(int argc, char** argv) {
           toast(names[b]);
         }
         if (c.toggle_remaster)
-          flip("remaster", "Remastered", "As the Nuon: 176 x 120, 20 a second, 4:3");
+          flip("remaster", "Remastered", ("As the player: " + std::to_string(view_w) + " x " + std::to_string(view_h) + ", 20 a second, 4:3").c_str());
+        if (c.toggle_hold) toast((hold = !hold) ? "Holding this effect" : "Hold off");
+        if (c.toggle_freeze) {
+          frozen = !frozen;
+          frozen_x = c.stick_x;
+          frozen_y = c.stick_y;
+          toast(frozen ? "The stick frozen" : "The stick free");
+        }
+        if (frozen) c.stick_x = frozen_x, c.stick_y = frozen_y;
         eng.SetStick(c.stick_x, c.stick_y);
       }
     }
@@ -569,8 +595,10 @@ int main(int argc, char** argv) {
     apply_look();
     const std::string mode = settings::Str("auto_change", "off");
     if (mode != last_mode) { last_mode = mode; timer = 0; }
-    eng.SetAutoChange(mode == "music" && !show_held ? 1 : 0);
+    eng.SetAutoChange(mode == "music" && !show_held && !hold ? 1 : 0);
     eng.SetOwnWave(settings::Num("own_wave", 0) != 0);
+    eng.SetQuietPicks(settings::Num("quiet_picks", 1) != 0);
+    eng.SetShape(std::clamp(int(settings::Num("shape", 1)), 0, 19));
     eng.SetBeatMode(std::clamp(int(settings::Num("beat_detect", 2)), 0, 2));
 
     // the fields due (VLM-2 keeps its own 60 Hz clock; a long stall skips ahead)
@@ -580,7 +608,7 @@ int main(int argc, char** argv) {
       fresh |= field();
       fresh_hd |= eng.HdFresh();
       next += field_ns;
-      if (mode == "timer" && !silent && !show_held) timer += 1.0 / 60;  // (the timer waits while nothing plays)
+      if (mode == "timer" && !silent && !show_held && !hold) timer += 1.0 / 60;  // (the timer waits while nothing plays)
     }
     if (loaded && mode == "timer" && timer >= std::clamp(settings::Num("auto_seconds", 60), 10.0, 3600.0)) {
       if (settings::Str("auto_order", "random") == "next") step(1);
@@ -619,7 +647,7 @@ int main(int argc, char** argv) {
     }
     if (fresh) {  // (the N501's own picture: kept current, so turning the remaster off shows it at once)
       eng.PictureRgb(rgb.data());
-      SDL_UpdateTexture(tex, nullptr, rgb.data(), vlm2::kViewW * 3);
+      SDL_UpdateTexture(tex, nullptr, rgb.data(), view_w * 3);
     }
 
     int ow = 0, oh = 0;
