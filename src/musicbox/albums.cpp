@@ -2,6 +2,7 @@
 // when the light synths got their music player: player.h).
 #define _CRT_SECURE_NO_WARNINGS   // (getenv)
 #include "albums.h"
+#include "own_music.h"
 
 #include <algorithm>
 #include <cctype>
@@ -488,6 +489,7 @@ std::vector<Album> Albums() {
   }
   LarchAlbum(out, "polybius", "Polybius", "POLYBIUS", "From your Steam copy");
   LarchAlbum(out, "moose", "Moose Life", "MLBeta01", "From your Steam copy");
+  for (Album& a : OwnAlbums(g_root)) out.push_back(std::move(a));   // Heart of Neon, and the player's own folders of music
   return out;
 }
 
@@ -498,7 +500,7 @@ bool Decode(const Track& t, std::vector<int16_t>& pcm, int& rate) {
   if (!t.head.empty()) b.insert(b.begin(), t.head.begin(), t.head.end());
   if (b.size() < 16) return false;
   if (t.channels == 6 && b.size() > 1084) memcpy(&b[1080], "6CHN", 4);
-  if (!memcmp(b.data(), "RIFF", 4)) return WavDecode(b, pcm, rate);
+  if (!memcmp(b.data(), "RIFF", 4)) return WavDecode(b, pcm, rate) || (t.head.empty() && DecodeFile(b, pcm, rate));
   if (!memcmp(b.data(), "OggS", 4)) {
     int channels = 0;
     short* samples = nullptr;
@@ -512,6 +514,7 @@ bool Decode(const Track& t, std::vector<int16_t>& pcm, int& rate) {
     free(samples);
     return true;
   }
+  if (t.size == 0 && DecodeFile(b, pcm, rate)) return true;   // (a file of its own: MP3, FLAC)
   rmodtracker* m = rmodtracker_open_memory(b.data(), b.size());   // (else: a module)
   if (!m) return false;
   rate = rmodtracker_sample_rate(m);

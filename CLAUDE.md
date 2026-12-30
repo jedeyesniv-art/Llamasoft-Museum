@@ -177,6 +177,8 @@ games and files the Collection has - it would have zero games without it. A rele
   TEXTURES GO PACKED: every model loads through Look.glb(), every surface / picture through look.gd; after adding or
   changing a picture or model run `python -I tools/museum/tex_pack.py` (-> Museum\packed: GPU-compressed, a quarter to
   an eighth of the memory; a missing or stale one falls back to the plain picture; a play folder has the packed ones ALONE: ship_pictures.py). MUSEUM.md THE PACKED TEXTURES.
+- HEART OF NEON (the holodeck's last tab; heart_film.gd, build\filmbox.exe = src/filmbox on FFmpeg: get_third_party.sh, then
+  tools/museum/build_ffmpeg.sh). The film and the rest of its album are never shipped: the trailer and seven tracks only.
 - A PROGRAM THE MUSEUM STARTS goes through starter.gd (start / spawn / run / open / setenv / running / end), never
   OS.create_process / OS.execute / OS.shell_open / OS.set_environment: under Proton every start by the museum itself
   fork()s all of it - a slow frame each time (build\starter.exe, src/starter: started while the museum is small).

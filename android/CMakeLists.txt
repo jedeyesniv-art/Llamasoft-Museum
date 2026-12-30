@@ -214,7 +214,7 @@ if(EXISTS "${NEON}/generated/lite/sources.cmake" AND EXISTS "${NEON_SDK}/rex")
   foreach(f menu pixfont controls settings)
     list(APPEND SRC "${REPO}/src/lightsynth/${f}.cpp")
   endforeach()
-  foreach(f exhibit sansfont sansfont_data padnames musicbox/albums musicbox/player musicbox/steam_win musicbox/wma_win
+  foreach(f exhibit sansfont sansfont_data padnames musicbox/albums musicbox/own_music musicbox/player musicbox/steam_win musicbox/wma_win
           android/lightsynth_stubs android/music_source)
     list(APPEND SRC "${REPO}/src/${f}.cpp")
   endforeach()

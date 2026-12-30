@@ -2709,6 +2709,23 @@ Explorer pop up over the museum")
 
 ## 13. THE HOLODECK (room8.gd, vr_game.gd)
 
+#### HEART OF NEON (2026-12-30: Paul Docherty's film about Jeff; its composer, Tony Longworth, asked if the museum could show it)
+- THE PANEL'S LAST TAB (room8.gd _film_rows / _film_pick, tab 4): the trailer, the film, "from the start", rent or buy it
+  (heartofneon.com), its music (the music tab, its album open), buy the soundtrack (Bandcamp: the film's site doesn't sell it).
+- heart_film.gd: starts the player, reads its words, the pad (A pause, left / right 10 s, LB / RB a minute, up / down volume, X
+  sound track, Y subtitles) and draws the bar. The film's place, sound track, subtitles, volume: holodeck.cfg [film]. The
+  theatre's own music is off meanwhile and put back; no sparks, no haze, a calm floor (theatre.gd plain); on the Deck at 720 lines.
+- THE FILES: the trailer Museum\films (as it came; ships). The film never ships: the visitor's own, Game Files\Films (any name),
+  or anywhere in Game Files if its name says heart of neon; still in its zip: the row says so. Picking the row without it
+  opens the folder (or the folder chosen in the launcher).
+- build\filmbox.exe (src/filmbox): an exhibit (exhibit_link.h). FFmpeg 8.1.4, its decoders only, LGPL, linked in
+  (tools/museum/build_ffmpeg.sh): the film is HEVC in an MKV, which Godot can't read and a plain Windows or Proton has no codec
+  for. Its sound goes straight to the speakers and is the clock; subtitles are drawn into the picture.
+  `filmbox --film=F --info`, `--shot=SECONDS:OUT.bmp`. No filmbox (FFmpeg not built): the rows say NOT INSTALLED.
+- Tests: --x=nointro,warp23,filmcheck[,trailer1 | ,filmonly] (heart_film_check.gd; smoke museum/trailer, museum/film - the
+  latter with a copy in quarantine\heartofneon). ONE MUSEUM AT A TIME: two share the exhibits' ports (one showed the other's
+  trailer). Not tried: VR, a real Deck.
+
 #### THE THEATRE (2026-12-29, owner: "something like an imax theatre, with a large possibly slightly curved screen in an otherwise dark and classy environment. We should be able to control the lightsynth and music from anywhere once playing"; their calls: minimal and dark, no seats; the pad plays the synth; the music box by default)
 (In place of the flat great screen of 2026-12-20; what is said of that further down is history.)
 - theatre.gd: a lightsynth picked - the grid peels away from the play spot to the horizon (FORM 2.6 s), the floor is

@@ -332,6 +332,7 @@ var _ring_n := 0
 var far_off := 74.0
 var view := SCREEN_VIEW                 # asked for ...
 var view_now := SCREEN_VIEW             # ... and the one up (it changes with the screen shut)
+var plain := false                      # a film: no sparks, no haze, the floor still and dim
 var around_floor := false               # (Depth: the floor shows the picture as a dome's - Neon's cloud - not a screen's)
 var shell: MeshInstance3D
 var _shell_mat: ShaderMaterial
@@ -497,8 +498,8 @@ func step_air(delta: float, eye: Vector3, push: Vector2, seated: float) -> void:
 	_pulse *= exp(-delta * 4.0)
 	for i in RINGS: _rings[i] = Vector2(_rings[i].x + RING_V * delta, _rings[i].y * exp(-delta * 0.5))
 	var glass := float(FLOORS[floor_look][1])
-	sparks.step(delta, opened > 0.0 and not _shut and _view != null, self, eye, push, glass, seated)
-	_haze_k = move_toward(_haze_k, HAZES[haze][1], delta * 0.8)
+	sparks.step(delta, not plain and opened > 0.0 and not _shut and _view != null, self, eye, push, glass, seated)
+	_haze_k = move_toward(_haze_k, 0.0 if plain else HAZES[haze][1], delta * 0.8)
 	_mist.visible = opened > 0.0 and _haze_k > 0.0
 	if not _mist.visible: return
 	for p in [["play", global_position + play], ["pic", pic], ["far_off", far_off], ["kind", kind_now], ["t", _turn_t],
@@ -539,7 +540,7 @@ func step(delta: float, on: bool, have: bool, e: Object) -> void:
 	kind_now = kind
 	_grids[0].set_shader_parameter("rings", _rings)
 	_grids[0].set_shader_parameter("ring_at", Vector2(0, -far_off if kind == 0 else 0.0))
-	_grids[0].set_shader_parameter("liquid", 1.0 if floor_look == LIQUID else 0.0)
+	_grids[0].set_shader_parameter("liquid", 1.0 if floor_look == LIQUID and not plain else 0.0)
 	_grids[0].set_shader_parameter("now", _turn_t)
 	for m in [_shell_mat, _grids[0]]:
 		m.set_shader_parameter("kind", kind)
@@ -554,7 +555,7 @@ func step(delta: float, on: bool, have: bool, e: Object) -> void:
 		m.set_shader_parameter("light", minf(1.0, opened * 3.0))
 	for g in _grids: g.set_shader_parameter("play", at)
 	_grids[0].set_shader_parameter("far_off", far_off)
-	_grids[0].set_shader_parameter("glass", float(FLOORS[floor_look][1]) * (0.45 if view_now == DEPTH else 1.0))
+	_grids[0].set_shader_parameter("glass", (minf(0.5, float(FLOORS[floor_look][1])) if plain else float(FLOORS[floor_look][1])) * (0.45 if view_now == DEPTH else 1.0))
 	_grids[0].set_shader_parameter("apart", view_now == DEPTH)
 	_grids[0].set_shader_parameter("mean", Vector3(_mean.r, _mean.g, _mean.b))
 	var top := maxf(_mean.r, maxf(_mean.g, _mean.b))

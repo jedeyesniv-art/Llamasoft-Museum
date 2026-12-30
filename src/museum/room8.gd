@@ -29,6 +29,7 @@ const Arcade := preload("res://arcade.gd")
 const Look := preload("res://look.gd")
 const CorridorSet := preload("res://corridor_set.gd")
 const HoloPanel := preload("res://holo_panel.gd")
+const Film := preload("res://heart_film.gd")
 const SynthDesk := preload("res://synth_desk.gd")
 const TheatreShow := preload("res://theatre_show.gd")
 const TheatreMix := preload("res://theatre_mix.gd")
@@ -185,6 +186,8 @@ var desk: Node
 var desk_rest := 0.0
 var desk_ear := "pc"
 var theatre: Theatre
+var film: Film                          # HEART OF NEON on its screen (heart_film.gd): the panel's last tab
+var film_music := {}                    # (the music as it was before it)
 var strip: TheatreStrip
 var th_view := 0                        # the view chosen (theatre.gd VIEWS)
 var th_level := 100                   # the music's level here (%)
@@ -661,11 +664,16 @@ func _build_holodeck() -> void:
 	panel.position = panel_at - Vector3(0, lv, 0)
 	panel.setup(HOLO_LAYER)
 	panel.set_tabs([{"title": "PROGRAMS", "name": "VR PROGRAMS", "colour": HoloPanel.PEACH}, {"title": "LIGHT SYNTHS", "name": "LIGHT SYNTHESIZERS", "colour": HoloPanel.LAVENDER},
-		{"title": "THE ROOM", "name": "THE ROOM", "colour": HoloPanel.BLUE}, {"title": "MUSIC", "name": "MUSIC", "colour": HoloPanel.SALMON}])
+		{"title": "THE ROOM", "name": "THE ROOM", "colour": HoloPanel.BLUE}, {"title": "MUSIC", "name": "MUSIC", "colour": HoloPanel.SALMON},
+		{"title": "HEART OF NEON", "name": "HEART OF NEON", "colour": HoloPanel.SAND}])
 	panel.on_pick = _panel_pick
 	panel.on_step = _panel_step
 	panel.on_back = _panel_back
 	panel.on_close = _unfocus
+	film = Film.new()
+	add_child(film)
+	film.setup(main, _port + 40, _ud)
+	film.off_word = _off_word
 	# THE THEATRE (theatre.gd): the lightsynths' screen, the grid's giving way to it
 	theatre = Theatre.new()
 	add_child(theatre)
@@ -685,6 +693,7 @@ func _build_holodeck() -> void:
 		show.seconds = int(cfg.get_value("theatre", "show", 40))
 		th_level = clampi(int(cfg.get_value("theatre", "level", 100)), 10, 100)
 		th_music = str(cfg.get_value("theatre", "music", ""))
+		film.load_from(cfg)
 
 
 # A lightsynth as an exhibit, made when first asked for; null: not here (note says why).
@@ -841,7 +850,12 @@ func synth_all() -> bool:
 
 
 func running() -> bool:
-	return loaded >= 0 or synth >= 0
+	return loaded >= 0 or synth >= 0 or film.on()
+
+
+# Something on the theatre's screen: a lightsynth, the film.
+func on_screen() -> bool:
+	return synth >= 0 or film.on()
 
 
 # A PROGRAM AND THE LEFT STICK (owner 2026-12-19: "L3 pauses the game so we can walk around and view it, double L3
@@ -873,6 +887,7 @@ func _name() -> String:
 	if loaded >= 0: return GAMES[loaded][0]
 	if show.on: return "LIGHTSHOW"
 	if synth >= 0: return SYNTHS[synth][0]
+	if film.on(): return film.title()
 	return ""
 
 
@@ -881,7 +896,7 @@ func _pause() -> void:
 	if g != null and g.exhibit.taken > 0: g.pause_to_look()
 	else:
 		walk = true
-		if synth >= 0 and seat_high > 6.0: _take_off(main.player_pos + Vector3(0, seat_high, 0))   # (up there one flies)
+		if on_screen() and seat_high > 6.0: _take_off(main.player_pos + Vector3(0, seat_high, 0))   # (up there one flies)
 
 
 func _resume() -> void:
@@ -890,7 +905,7 @@ func _resume() -> void:
 	walk = false
 	if fly:   # (back to the seat)
 		fly = false
-		if synth >= 0:
+		if on_screen():
 			main.player_pos = play_at
 			_look_up()
 	if focus: _unfocus()
@@ -954,7 +969,7 @@ func pose(yaw: float, pitch: float) -> Array:
 	if focus:
 		return [panel_at + Vector3(0, HoloPanel.FOOT + HoloPanel.SIZE.y * 0.5 + 0.02, focus_side * _focus_back()), 0.0 if focus_side > 0.0 else PI, 0.0]
 	if fly: return [fly_at, yaw, pitch]
-	return [main.player_pos + Vector3(0, seat_high if synth >= 0 else main.EYE, 0), yaw, pitch]
+	return [main.player_pos + Vector3(0, seat_high if on_screen() else main.EYE, 0), yaw, pitch]
 
 
 # Before the panel, turned to it: which side (+1 the door's, -1 the play spot's; 0: not).
@@ -1001,6 +1016,7 @@ func _focus(side: float) -> void:
 	var pads: Array[int] = main.joypads()
 	panel.ps = Ui.playstation(pads[0]) if not pads.is_empty() else false
 	panel.focus(true)
+	film.look()   # (a copy put there since)
 	_panel_fill(true)
 
 
@@ -1137,11 +1153,12 @@ func _view_for(id: String, in_show: bool) -> int:
 
 func put_down() -> void:
 	if not running(): return
-	if fly or (synth >= 0 and seat_high > 2.0): main._begin_move(1.6)
+	if fly or (on_screen() and seat_high > 2.0): main._begin_move(1.6)
 	if fly:
 		fly = false
 		main.player_pos = play_at
 	if synth >= 0: _music_end()
+	if film.on(): _film_end()
 	show.end()
 	if desk.synth: desk.synth_end()
 	loaded = -1
@@ -1154,6 +1171,83 @@ func put_down() -> void:
 		g.played = false
 		g.looking = false
 	_panel_fill(true)
+
+
+# HEART OF NEON (heart_film.gd): the panel's last tab - its trailer, the film itself where the visitor has it, its music, and
+# where to get both.
+func _film_rows() -> Array:
+	var out: Array = []
+	if film.on():
+		out.append({"id": "resume", "text": "RETURN TO THE SCREEN", "mark": true})
+		out.append({"id": "end", "text": "SCREEN OFF", "mark": true})
+	var no: String = film.note("trailer")
+	out.append({"id": "trailer", "text": "WATCH THE TRAILER", "note": no if no != "" else "ON THE SCREEN" if film.what == "trailer" else "", "off": no != ""})
+	no = film.note("film")
+	if film.file == "" and no == "":
+		out.append({"id": "film", "text": "WATCH THE FILM", "note": "IT IS STILL IN ITS ZIP: UNPACK IT" if film.zipped else "HAVE IT? ADD IT TO THE FILMS FOLDER", "off": true, "buy": true})
+	else:
+		var from: String = "FROM " + Film.clock(film.left_at) if film.left_at > 30.0 else ""
+		out.append({"id": "film", "text": "WATCH THE FILM", "note": no if no != "" else "ON THE SCREEN" if film.what == "film" else from, "off": no != ""})
+		if from != "" and film.what != "film" and no == "": out.append({"id": "again", "text": "WATCH IT FROM THE START"})
+	out.append({"id": "site", "text": "RENT OR BUY THE FILM", "note": "HEARTOFNEON.COM"})
+	var a: Dictionary = music.box.album("heartofneon")
+	if not a.is_empty(): out.append({"id": "tracks", "text": "ITS MUSIC", "note": "%d TRACKS, IN THE MUSIC BOX" % a.tracks.size()})
+	out.append({"id": "buy_album", "text": "BUY THE SOUNDTRACK", "note": "TONY LONGWORTH & D0KK, BANDCAMP"})
+	return out
+
+
+func _film_pick(id: String) -> void:
+	match id:
+		"trailer": _film_begin("trailer")
+		"film":
+			if film.file != "": _film_begin("film")
+			else:
+				film.open_folder()
+				_say("Heart of Neon: unpack your copy into the Films folder" if film.zipped else "Heart of Neon: put your copy in the Films folder")
+		"again": _film_begin("film", true)
+		"site":
+			Starter.open(Film.FILM_SITE)
+			_say("Heart of Neon: its site is open in your browser")
+		"buy_album":
+			Starter.open(Film.ALBUM_SITE)
+			_say("Heart of Neon: its soundtrack is open in your browser")
+		"tracks":
+			album_open = "heartofneon"
+			panel.tab = 3
+			panel.row[3] = 0
+			panel.top[3] = 0
+
+
+func _film_begin(which: String, from_start := false) -> void:
+	var over_synth := synth >= 0
+	put_down()
+	film_music = {"music": desk.look.music, "album": desk.look.album, "track": desk.look.track}   # (its own sound alone; after it, as it was)
+	desk.look.music = 0
+	desk.look.album = ""
+	theatre.view = Theatre.SCREEN_VIEW
+	if over_synth: theatre.shut()
+	film.begin(which, from_start)
+	_to_play(theatre.pitch())
+	th_quiet = 0.0
+	_panel_fill(true)
+
+
+func _film_end() -> void:
+	film.stop()
+	if str(desk.look.album) == "" and int(desk.look.music) == 0:
+		for k in film_music: desk.look[k] = film_music[k]
+	film_music = {}
+	theatre.shut()
+	_save_room()
+
+
+# Come to its end by itself (or it can't be played: film.why).
+func _film_over() -> void:
+	var was: String = film.what
+	var why: String = film.why
+	put_down()
+	if why != "": _say("Heart of Neon: " + why)
+	elif was == "trailer": _say("Heart of Neon: the film and its music are on the panel behind you")
 
 
 func _say(text: String) -> void:
@@ -1182,6 +1276,7 @@ func _save_room() -> void:
 	cfg.set_value("theatre", "view", th_view)
 	cfg.set_value("theatre", "show", show.seconds)
 	cfg.set_value("theatre", "music", th_music)
+	film.save(cfg)
 	cfg.save(cfg_path)
 
 
@@ -1228,11 +1323,11 @@ func _panel_fill(now := false) -> void:
 	if music_on:
 		var t: Array = music.title(["", ""])
 		right = ("%s  -  %s" % [t[0], t[1]]).to_upper()
-	var all := [prog, syn, room, mus, left, right]
+	var all := [prog, syn, room, mus, _film_rows(), left, right]
 	var h := hash(all)
 	if h == _panel_hash: return
 	_panel_hash = h
-	for i in 4: panel.set_rows(i, all[i])
+	for i in 5: panel.set_rows(i, all[i])
 	panel.set_status(left, right)
 
 
@@ -1248,6 +1343,7 @@ func _panel_pick(tab: int, id: String) -> void:
 	elif id == "end": put_down()
 	elif id.begins_with("game"): _load(int(id.substr(4)))
 	elif id == "show": _load_show()
+	elif tab == 4: _film_pick(id)
 	elif id.begins_with("synth"): _load_synth(int(id.substr(5)))
 	elif id == "stop": desk.look.album = ""
 	elif id.begins_with("album:"):
@@ -1585,7 +1681,7 @@ func _hall_show() -> void:
 
 
 func _off_word() -> String:   # (what L3 does from here: up in a high seat one flies)
-	return "Fly" if synth >= 0 and seat_high > 6.0 else "Walk"
+	return "Fly" if on_screen() and seat_high > 6.0 else "Walk"
 
 
 func _prompt() -> void:
@@ -1605,7 +1701,13 @@ func _prompt() -> void:
 	var name := _name()
 	var id: String = GAMES[loaded][1] if loaded >= 0 else ""
 	var starting: bool = (id == "gridrunner" and gridrunner.exhibit.taken <= 0) or (id == "rescue" and rescue.taken <= 0) or (round.has(id) and round[id].exhibit.taken <= 0)
-	if synth >= 0: starting = screen_lit <= 0.0
+	if on_screen(): starting = screen_lit <= 0.0
+	if film.on() and not walking():   # (a few seconds, then nothing over the picture: a press brings its own bar)
+		if not starting: th_quiet += _dt
+		if starting: prompt = main._nice_title(name) + ": starting...\n" + _close_row()
+		elif film.bar_up(): prompt = ""   # (they are in its bar)
+		elif th_quiet < 7.0: prompt = main._nice_title(name) + "\n{A} Pause\n{L3} %s about\n" % _off_word() + _close_row()
+		return
 	if show.on and show_own() and not walking():
 		if not starting: th_quiet += _dt
 		var on_it: String = main._nice_title(SYNTHS[synth][0])
@@ -1622,11 +1724,11 @@ func _prompt() -> void:
 		return
 	if fly:
 		fly_quiet += _dt
-		if fly_quiet < 9.0: prompt = "Flying\n{STICK} Drift\n{LT}{RT} Down and up\n{A} Back to the seat\n{B} Land\n{X} Controls and music\n" + ("{LEAVE} Close" if main.Ui.leave_by == main.Ui.HOLD_BACK else "{L3}{L3} Close")
+		if fly_quiet < 9.0: prompt = "Flying\n{STICK} Drift\n{LT}{RT} Down and up\n{A} Back to the seat\n{B} Land\n" + ("{X} Controls and music\n" if synth >= 0 else "") + ("{LEAVE} Close" if main.Ui.leave_by == main.Ui.HOLD_BACK else "{L3}{L3} Close")
 		return
 	if walking():
 		th_quiet = 0.0
-		prompt = main._nice_title(name) + (": paused" if looking() else "") + "\n{A} Play on\n" + ("{Y} Fly\n" if synth >= 0 and screen_lit > 0.0 else "") + ("{X} Controls and music\n" if synth >= 0 else "") + _close_row() + "\nThe panel: behind the play spot"
+		prompt = main._nice_title(name) + (": paused" if looking() else "") + "\n{A} Play on\n" + ("{Y} Fly\n" if on_screen() and screen_lit > 0.0 else "") + ("{X} Controls and music\n" if synth >= 0 else "") + _close_row() + "\nThe panel: behind the play spot"
 	else:
 		# (the theatre: a few seconds, then nothing over the picture)
 		if synth >= 0 and not starting: th_quiet += _dt
@@ -2156,7 +2258,7 @@ func _depth_step(delta: float, cur: Exhibit) -> void:
 # seat. The stick goes where one looks, the triggers down and up; it coasts, and leans into its turns (not in VR). The
 # room is as big as the view it is in; the synth, the show and the sparks go on.
 func fly_off() -> bool:   # (main.gd: Y walking)
-	if synth < 0 or not inside or not walk or fly or focus or screen_lit <= 0.0 or arcade.busy(): return false
+	if not on_screen() or not inside or not walk or fly or focus or screen_lit <= 0.0 or arcade.busy(): return false
 	_take_off(main.camera.global_position)
 	fly_v = Vector3(0, 5.0, 0)
 	return true
@@ -2324,7 +2426,14 @@ func _synth_step(delta: float, pad: Array) -> void:
 		mix.step(delta, show, _synth(SYNTHS[show.old][2]) if show.old >= 0 else null, cur)
 		source = mix
 	_depth_step(delta, cur)
-	theatre.step(delta, synth >= 0 and inside, have, source)
+	if film.on() and inside:
+		theatre.view = Theatre.SCREEN_VIEW
+		var hers: bool = not walk and not focus
+		if not film.step(delta, int(pad[0]), pad[1], hers): _film_over()
+		have = film.ready_()
+		source = film.exhibit
+	theatre.plain = film.on()
+	theatre.step(delta, on_screen() and inside, have, source)
 	screen_lit = theatre.opened
 	_air_step(delta, pad)
 
@@ -2680,6 +2789,8 @@ func _tests() -> void:
 
 
 func close() -> void:
+	if film.on(): _film_end()   # (where it was left)
+	film.close()
 	arcade.close()
 	gridrunner.close()
 	desk.close()

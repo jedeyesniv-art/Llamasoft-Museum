@@ -60,6 +60,12 @@ much of this story in Jeff's own words. Every one of them is here, playable or o
   VLM2-Nuon (MIT) and its firmware research made the native VLM-2 possible.
 - Neon runs from the Xbox 360 dashboard file, which you bring (the Internet Archive has it).
 
+### Heart of Neon
+- Heart of Neon is Paul Docherty's film about Jeff Minter and Llamasoft: www.heartofneon.com. Its trailer plays in the
+  museum's holodeck. The film itself is not included: rent or buy it, and the holodeck shows your own copy.
+- Seven tracks of its soundtrack, by Tony Longworth and d0kk, are here with their permission. The whole album is on
+  tonylongworth.bandcamp.com.
+
 ### Tempest
 - Tempest (1981) is Dave Theurer's, at Atari. Tempest 2000, Tempest 3000, Space Giraffe, TxK and Tempest 4000 are Jeff
   Minter's / Llamasoft's. None of them is included: you bring your own.
@@ -92,6 +98,7 @@ much of this story in Jeff's own words. Every one of them is here, playable or o
   uses, and which showed the way there.
 - mwenge: the Llamasoft Source Code Project - commented disassemblies of the 8-bit games and the rebuilt VLM.
 - MoparStephen: VLM2-Nuon.
+- Tony Longworth and d0kk (Paul Docherty): Heart of Neon's music, and its place in the museum.
 - James "Piku" Grimwood and Parasite of LSD: the manuals they typed in.
 - The museum's manuals, instruction sheets, newsletters and articles: scanned and kept by Atarimania, the Internet
   Archive, spectrumcomputing.co.uk, medwaypvb.com and mwenge's Llamasoft Source Code Project (the Nature of the Beast
@@ -114,6 +121,7 @@ Each machine here runs either the game's own code on our own small machine (the 
   were checked against. None of it is included.
 - touchHLE by hikari_no_yume and its contributors (MPL 2.0), with dynarmic: the iPhone and iPad games. In the Android
   version it draws through gl4es by Sebastien Chevalier and contributors (MIT).
+- FFmpeg (LGPL 2.1): the film in the museum's theatre.
 - miniaudio, miniz, zlib, libwebp (BSD 3-clause), libsndfile (LGPL 2.1), stb_vorbis, stb_image and stb_truetype, Project Nayuki's QR Code
   generator, the ReXGlue SDK, the libretro API.
 - Inter, the typeface, by Rasmus Andersson and its contributors (SIL Open Font License 1.1).

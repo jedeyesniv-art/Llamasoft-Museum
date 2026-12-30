@@ -111,6 +111,7 @@ if(TARGET neon_recomp AND NOT NEON_LITE_ONLY)
         ${CMAKE_CURRENT_SOURCE_DIR}/../../exhibit.cpp
         # (the games' own music, played in the program: the Llamasoft Museum's addition; stb_vorbis is miniaudio_impl's)
         ${CMAKE_CURRENT_SOURCE_DIR}/../../musicbox/albums.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../musicbox/own_music.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/../../musicbox/player.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/../../musicbox/steam_win.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/../../musicbox/wma_win.cpp
@@ -196,6 +197,7 @@ if(NEON_TRIMMED AND (TARGET neon_native OR NEON_LITE_ONLY) AND EXISTS "${CMAKE_C
         ${CMAKE_CURRENT_SOURCE_DIR}/../../exhibit.cpp
         # (the games' own music, played in the program: the Llamasoft Museum's addition; stb_vorbis is miniaudio_impl's)
         ${CMAKE_CURRENT_SOURCE_DIR}/../../musicbox/albums.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../musicbox/own_music.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/../../musicbox/player.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/../../musicbox/steam_win.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/../../musicbox/wma_win.cpp

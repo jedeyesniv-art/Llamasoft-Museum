@@ -226,6 +226,7 @@ func playing_now() -> Array:
 				var vr = m.room8._vr()
 				return [{"rescue": "mino_rescue_vr", "gridrunner": "gridrunner_vr", "txk": "txk_vr", "moose": "moose_life"}[id],
 					vr.exhibit if vr != null else m.room8.rescue]
+			if m.room8.film.on(): return []
 			return [_synth_key(m.room8.SYNTHS[m.room8.synth][2]), null]
 	var desk: Node = m._synth_host()
 	if desk != null and desk.synth_sel >= 0 and desk.synth_sel <= 2:   # (its tabs: room4.gd's third is the room, the others' Neon)

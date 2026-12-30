@@ -23,6 +23,9 @@
 /Lightsynth/
 /quarantine/
 /Museum/
+/Music/
+/Game Files/
+/third_party/ffmpeg/
 
 # Build output and runs
 /build*/

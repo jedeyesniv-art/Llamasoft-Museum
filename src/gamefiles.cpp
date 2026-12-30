@@ -257,7 +257,9 @@ Report Sort(const fs::path& base, const fs::path& userdata, const fs::path& fold
       std::ofstream f(folder / "README.txt");
       f << "Put your game files in here - any names, any folders inside - and start the collection again\n"
            "(or choose \"Look through the game files folder now\" in its settings: Back > Game files).\n"
-           "Each file is known by its contents and put where its game looks for it.\n";
+           "Each file is known by its contents and put where its game looks for it.\n"
+           "Your own music for the music players: MP3, FLAC, Ogg or WAV, a folder an album, in Music.\n"
+           "Heart of Neon, the film about Jeff Minter: your copy (unpacked from its zip) in Films; the museum's holodeck shows it.\n";
     }
   } else {
     std::vector<fs::path> txk_dumps;

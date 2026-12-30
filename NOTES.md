@@ -3039,3 +3039,11 @@ Warp drift: Off / Light / Normal / Strong; the strength is a judgement, the push
 on, takes its place. The game sees both axes the other way round from what the host hands over.
 Test: TXK_WARPLOG=1; a level ends at once with --poke=F:810EC748:01 (G+0x7eb8). In --press, `b` is the Vita's Cross and `a`
 Circle; Start wants 20 frames, about frame 1300 headless.
+
+## HEART OF NEON'S MUSIC, AND THE PLAYER'S OWN (2026-12-30)
+- Seven tracks of the film's soundtrack (Tony Longworth and d0kk, with their permission) ship: Music\Heart of Neon (git-ignored),
+  "ship" rows in gamefiles.tsv, so library\Music in both editions and Android (+49 MB). ONLY THOSE SEVEN: the album is sold
+  (tonylongworth.bandcamp.com); tools/gamefiles.py stops at any other track there.
+- src/musicbox/own_music.*: Game Files\Music\<album>\ - mp3, flac, ogg, wav - is an album in every music player (the museum's
+  and the light synths'). Game Files\Music\Heart of Neon joins the shipped seven (the same title twice: once), in track order.
+  Titles from the tags, else the file's name. It is built as C++17 too (Neon Rev): no u8string.

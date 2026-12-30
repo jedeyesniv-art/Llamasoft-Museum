@@ -10,6 +10,10 @@ programs on their saves, each linked as an exhibit. Everything below is committe
 a possible visual overhaul - most rooms are still block-outs). The write-ups: docs/museum/MUSEUM.md, BY PLACE (its
 section numbers below): each place's Now, then its history.
 
+### HEART OF NEON (2026-12-30; MUSEUM.md HEART OF NEON, NOTES.md HEART OF NEON'S MUSIC)
+Built: the holodeck's tab, the trailer, the visitor's own copy of the film, seven tracks, the player's own music folders. FOR
+THE OWNER TO TRY: the pad, the sound with the film. Open: a Deck, VR; "what's new" lines at the release.
+
 ### THE PC WALK'S FIXES (2026-12-26, committed c9f844c, the play folder has them; MUSEUM.md THE 22:34 WALK, section 16 LEAVING A GAME)
 FOR THE OWNER TO TRY (the pad run of 2026-12-28, then the release): TxK PC VR at its own speed at 120 Hz (was 2x);
 Minotaur Rescue VR smooth; Llamatron on the ST without the museum's frame rate sliding; held Back and L3 at the arcade's

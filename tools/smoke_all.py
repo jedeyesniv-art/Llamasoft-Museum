@@ -92,7 +92,7 @@ CHANGED_FILES = [
     ('src/menu.', KIT), ('src/pixfont.', KIT), ('src/controls.', KIT), ('src/pads', KIT), ('src/padnames', KIT | TEMPEST | SYNTHS),
     ('src/settings.', KIT), ('src/runlog.', KIT), ('src/crt', KIT), ('src/volume.', KIT), ('src/radial.', KIT),
     ('src/exhibit.', {'retro8'}), ('src/collection.h', KIT), ('src/shaders/', KIT),
-    ('src/pcvm/', set()), ('src/pocketpc/', set()), ('src/museum/', {'museum'}), ('src/pshid.h', set()),   # (no checks: the pcvm games, VR)
+    ('src/pcvm/', set()), ('src/pocketpc/', set()), ('src/museum/', {'museum'}), ('src/pshid.h', set()), ('src/filmbox/', {'museum'}), ('src/musicbox/', SYNTHS | {'museum'}), ('cmake/filmbox', {'museum'}), ('cmake/musicbox', {'museum'}),   # (no checks: the pcvm games, VR)
     ('tools/smoke_all.py', ALL), ('CMakeLists.txt', ALL), ('build.bat', ALL), ('cmake/', ALL),
     ('third_party/patches/sdl', ALL), ('third_party/SDL', ALL),
     ('third_party/', {'retro8'}),   # (the rest: the emulator cores, their libraries)
@@ -418,6 +418,14 @@ def make_checks(versions):
                                             '--x=nointro,warp23,holosynth0,theatrecheck,thmix,thclean,win1280x800,aside', '--quit-after=999999',
                                             '--userdata=' + os.path.join(OUT, 'ud', 'museum_theatre_mix')],
                    [], window=True, expect=('theatrecheck: 0 wrong',)))
+    # ... Heart of Neon on its screen (heart_film_check.gd): the trailer; the film, if a copy is in quarantine\heartofneon
+    for part, name in (('trailer1', 'trailer'), ('filmonly', 'film')):
+        if name == 'film' and not os.path.isdir(os.path.join(ROOT, 'quarantine', 'heartofneon')): continue
+        c.append(Check('museum/' + name, None, [os.path.join(ROOT, 'third_party', 'godot', 'Godot_v4.8-stable_win64_console.exe'),
+                                                '--path', os.path.join(ROOT, 'src', 'museum'), '--',
+                                                '--x=nointro,warp23,filmcheck,' + part + ',thclean,win1280x800,aside', '--quit-after=999999',
+                                                '--userdata=' + os.path.join(OUT, 'ud', 'museum_' + name)],
+                       [], window=True, expect=('filmcheck: 0 wrong',)))
     # ... and in a headset, as far as that goes without one: the hall and the menus in two views
     vr = os.path.join(OUT, 'ud', 'museum_vr')
     names = ['wall', 'turned', 'lawn_side', 'playing', 'after', 'menu', 'guide', 'about', 'mowing']

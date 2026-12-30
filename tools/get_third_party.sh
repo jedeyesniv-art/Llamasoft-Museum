@@ -32,6 +32,8 @@
 #                              llamasoft-touchhle; never offered upstream: touchHLE takes no AI-written code) and its
 #                              vendor submodules (SDL 2, dynarmic, openal-soft, stb) and Boost 1.81.0 (headers, for dynarmic) - the iOS games, minotaur.exe
 #                              (tools/minotaur/build_touchhle.bat)
+#   third_party/ffmpeg         FFmpeg/FFmpeg @ b591b1fc (8.1.4, LGPL 2.1+), unmodified - its decoders, in the theatre's film
+#                              player (src/filmbox); then: bash tools/museum/build_ffmpeg.sh
 #   reference/<game>           mwenge's disassemblies (references only - no licence stated; their orig/ folders hold
 #                              the original game files: never in our git). Laser Zone and Andes Attack have none.
 set -euo pipefail
@@ -66,6 +68,7 @@ fetch_at "$TP/fuse-libretro" https://github.com/libretro/fuse-libretro e997e2bc3
 
 fetch_at "$TP/musashi" https://github.com/kstenerud/Musashi 313ebf1bd9f4d0d93341eb5ce21fd8a119e9dbdd
 fetch_at "$TP/libwebp" https://github.com/webmproject/libwebp 4fa21912338357f89e4fd51cf2368325b59e9bd9   # v1.6.0
+fetch_at "$TP/ffmpeg" https://github.com/FFmpeg/FFmpeg b591b1fc0f69af869a2462963b96ef8aeeb456b6   # n8.1.4
 fetch_at "$TP/chips" https://github.com/floooh/chips 7ef8776f637a6424ac615da64de6b968b06de791
 fetch_at "$TP/grpp" https://github.com/Frogacuda/Gridrunner-Enhanced-Edition 5e7a8f985f40e3d7e49d42523eeb9a67818e49b3 \
   llamasoft-grpp "$TP/patches/grpp"

@@ -253,6 +253,7 @@ class Face extends Control:
 
 	func _words(f: Font, at: Vector2, text: String, size: int, c: Color, right := false, width := -1.0) -> void:
 		if right:
+			while width > 0.0 and size > 12 and f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width: size -= 1   # (a long name: smaller)
 			var w := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 			draw_string(f, at - Vector2(w, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, c)
 		else:
@@ -285,7 +286,7 @@ class Face extends Control:
 			var on: bool = i == p.tab
 			var c: Color = (t.colour as Color) * (dim if on else dim * 0.72)
 			_bar(Rect2(L, y, W + (26.0 if on else 0.0), 92), c, 0, 0, (46.0 if on else 0.0), 0)
-			_words(p.caps_bold, Vector2(L + W - 16, y + 80), str(t.title), 25, Color(0, 0, 0), true)
+			_words(p.caps_bold, Vector2(L + W - 16, y + 80), str(t.title), 25, Color(0, 0, 0), true, W - 28)
 			y += 100.0
 		_bar(Rect2(L, y, W, 824 - y), accent * 0.42 * dim)
 		_bar(Rect2(L, 832, W + 60, 100), accent * dim, 0, 0, 0, 70)

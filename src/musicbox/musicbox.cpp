@@ -32,6 +32,9 @@
 //   llamazap  Llamazap (Falcon)        modules on the disk image, six channels each
 //   giraffe   Space Giraffe (Steam)    an XACT wave bank: MS-ADPCM and Windows Media (wma_win.cpp: Windows' decoder)
 //   grrev     Gridrunner Revolution    the same (Steam)
+//   heartofneon                        Tony Longworth & d0kk's music for the film: the tracks that ship (library\Music\Heart of
+//                                      Neon), the rest of the album from the player's Game Files\Music\Heart of Neon
+//   own<number>                        every folder of music in the player's Game Files\Music (own_music.h)
 // LEFT OUT: Akka Arrh, I, Robot (a couple of whole recordings each, the rest played from notes: owner 2026-12-29).
 // NOT YET: the 8-bit games (their tunes are code), Llamasoft: The Jeff Minter Story (assets.pie).
 //

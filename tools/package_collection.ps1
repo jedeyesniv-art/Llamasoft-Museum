@@ -33,6 +33,7 @@
 #                              paths.gd); museum\files\ = its own (Museum\ hard-linked: textures, models, films, less
 #                              the old VR copies) + the few res\ files it reads (its font, the iPad's face, disk labels)
 #   musicbox.exe               (museum edition) the games' own music for the museum's music picker
+#   filmbox.exe                (museum edition) plays Heart of Neon in the holodeck's theatre (src/filmbox)
 #   starter.exe                (museum edition) starts the museum's programs for it (src/starter)
 #   vcruntime140.dll ...       Microsoft's Visual C++ runtime beside the programs built with it (touchHLE, Vita3K,
 #                              Tempest's sound library, Neon): a PC without the runtime installed runs them too
@@ -80,7 +81,7 @@ if (-not $SkipBuild) {
 $topFiles = @("retro8.exe", "llamatron.exe", "d2k.exe", "sgr.exe", "credits.txt", "gamefiles.tsv")
 $folders = @("cores", "system", "roms", "d2k_art", "grpp", "grrev", "ma", "introskip", "touchhle", "mrvr", "lightsynth",
              "tempest", "pcvm")
-if ($Edition -eq "museum") { $folders += @("vrexhibit", "museum"); $topFiles += @("musicbox.exe", "starter.exe") }
+if ($Edition -eq "museum") { $folders += @("vrexhibit", "museum"); $topFiles += @("musicbox.exe", "filmbox.exe", "starter.exe") }
 $needed = @("llamasoft.exe") + $topFiles + @("grpp\grpp_enhanced.exe", "touchhle\touchHLE.exe", "lightsynth\lightsynth.exe",
             "tempest\t2k_native.exe", "pcvm\ptc.dll", "roms\c64", "roms\vic20", "d2k_art\pack.txt")
 if ($Edition -eq "museum") { $needed += "museum\museum.exe" }
@@ -137,7 +138,7 @@ if (-not $Release -and (Test-Path $dist) -and -not (Test-Path $kept)) {
 # Only what this script makes is replaced: the folder itself and anything else in it stay - Game Files\, and the
 # owner's own (owner 2026-12-17: Syncthing's .stfolder was deleted with the folder; .stignore, .stversions ...).
 $made = @("LlamasoftMuseum.exe", "README.txt", "art", "sounds", "steam_art", "library", "licences", "games", "documents") + $topFiles +
-         $folders + @("museum", "vrexhibit", "musicbox.exe", "starter.exe")   # (the museum's parts too: a Collection-only refresh takes them out)
+         $folders + @("museum", "vrexhibit", "musicbox.exe", "filmbox.exe", "starter.exe")   # (the museum's parts too: a Collection-only refresh takes them out)
 $made = $made | Select-Object -Unique
 foreach ($m in $made) {
     foreach ($p in @((Join-Path $dist $m), (Join-Path $inside $m))) {   # (at the top: the old layout's)
@@ -285,6 +286,8 @@ if (-not (Test-Path (Join-Path $gameFiles "README.txt"))) {
 Put your game files in here - any names, any folders inside - and start the collection again
 (or choose "Look through the game files folder now" in its settings: Back > Game files).
 Each file is known by its contents and put where its game looks for it.
+Your own music for the music players: MP3, FLAC, Ogg or WAV, a folder an album, in Music.
+Heart of Neon, the film about Jeff Minter: your copy (unpacked from its zip) in Films; the museum's holodeck shows it.
 "@ | Set-Content -Encoding ascii (Join-Path $gameFiles "README.txt")
 }
 
@@ -325,6 +328,11 @@ scores online: your name, a random ID, and your best score on each board with it
 "Delete my online scores" on the same page takes them off again.
 YOUR OWN GAME FILES: drop them in the "Game Files" folder - any names, any folders inside. The launcher knows each
 file by its contents and puts it where its game looks for it, at every start.
+YOUR OWN MUSIC: MP3, FLAC, Ogg or WAV files in "Game Files\Music", a folder an album: the light synths' and the museum's
+music players list them beside the games' own music.
+HEART OF NEON, Paul Docherty's film about Jeff Minter: seven tracks of its soundtrack, by Tony Longworth and d0kk, are in
+the music players with their permission. The whole album: tonylongworth.bandcamp.com (put the rest of it in
+"Game Files\Music\Heart of Neon"). The film: www.heartofneon.com$(if ($Edition -eq "museum") { " - the holodeck has its trailer, and shows your own copy`r`nof the film if it is in `"Game Files\Films`" (unpacked from its zip)" }).
 Everything else - the programs, the games, your settings and saves - is in the Collection folder.
 SAVES FROM AN OLDER COLLECTION: if you played the Tempest Collection, the Gridrunner Collection or Llamasoft on the
 Atari, Back > "Saves from an older collection" brings your high scores, cartridge memories, progress and save states

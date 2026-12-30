@@ -45,10 +45,13 @@ RULES = [
     ('Tempest/TxK VR Demo/', 'ship'),      # TxK's PC beta (Frogacuda's gift)
     ('Tempest/vita_firmware/', 'bios'),    # Sony's
     ('Tempest/', 'byo'),                   # Tempest 2000, 3000, TxK (Vita), the VLM
+    ('Music/Heart of Neon/', 'ship'),      # seven tracks of the film's music (Tony Longworth & d0kk, with their leave;
+                                           # the album is sold: only these seven - SHIPPED_TRACKS below)
     ('Gridrunner/', 'ship'),               # (sgr.exe: the Amiga disk; the 8-bit ones as retro8's)
     ('deflex-windows.zip', 'ship'),
     ('hover-bovver-2-grand-theft-flymo-windows.zip', 'ship'),
 ]
+SHIPPED_TRACKS = ('02', '10', '24', '30', '35', '38', '40')   # (Heart of Neon's, by their numbers)
 SKIP_NAMES = {'Thumbs.db', 'desktop.ini', '.DS_Store'}
 
 
@@ -92,9 +95,11 @@ def make_table():
     rows = {}
     for rel in eight_bit_files():
         rows[rel] = 'ship'   # (Llamasoft's 1996 readme: public domain; and Jeff's blessing)
-    for top in ('Atari', 'Gridrunner', 'Lightsynth', 'Minotaur', 'Tempest'):
+    for top in ('Atari', 'Gridrunner', 'Lightsynth', 'Minotaur', 'Tempest', 'Music'):
         for rel in walk(top):
             k = kind_of(rel)
+            if top == 'Music' and os.path.basename(rel)[:2] not in SHIPPED_TRACKS:
+                raise SystemExit(f'{rel}: not one of the tracks we may ship - the rest of an album goes in Game Files\\Music')
             if k:
                 rows[rel] = k
     for n in ('deflex-windows.zip', 'hover-bovver-2-grand-theft-flymo-windows.zip'):
