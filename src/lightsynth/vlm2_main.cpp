@@ -84,6 +84,8 @@ resolution = auto
 widescreen = 1
 smooth = 1
 softening = 1
+# nearest = no bilinear filter in what is fed back from picture to picture (a look of its own); smooth = as the player
+feedback_filter = smooth
 # Picture scaling to the window: smooth (bilinear) or sharp (nearest pixel).
 picture_filter = smooth
 )";
@@ -136,7 +138,7 @@ void SaveBmp(const fs::path& path, const uint8_t* rgb, int w, int h) {
 
 // The picture as the settings ask for it.
 struct Look {
-  bool remaster = true, wide = true, smooth = true, soft = true, sharp_scale = false;
+  bool remaster = true, wide = true, smooth = true, soft = true, sharp_scale = false, nearest = false;
   int rows = 0;  // 0 = the window's
   bool operator==(const Look&) const = default;
 };
@@ -146,6 +148,7 @@ Look ReadLook() {
   l.wide = settings::Num("widescreen", 1) != 0;
   l.smooth = settings::Num("smooth", 1) != 0;
   l.soft = settings::Num("softening", 1) != 0;
+  l.nearest = settings::Str("feedback_filter", "smooth") == "nearest";
   l.sharp_scale = settings::Str("picture_filter", "smooth") == "sharp";
   const std::string r = settings::Str("resolution", "auto");
   l.rows = r == "auto" ? 0 : std::clamp(atoi(r.c_str()), 120, 4320);
@@ -177,6 +180,7 @@ int main(int argc, char** argv) {
   std::vector<std::pair<std::string, std::string>> sets;
   bool half = false, auto_music = false;
   int test_shape = 1, speed = 3;
+  bool nearest = false;
   for (int i = 1; i < argc; ++i) {
     if (Arg(argv[i], "--firmware", v)) firmware = v;
     else if (Arg(argv[i], "--music-loop", v)) music_loop = true;   // (THE MUSEUM: the tunnel's tune, round)
@@ -193,6 +197,7 @@ int main(int argc, char** argv) {
     else if (Arg(argv[i], "--half", v)) half = true;   // (tests: the RCA's at the N501's size)
     else if (Arg(argv[i], "--auto-music", v)) auto_music = true;   // (tests: headless)
     else if (Arg(argv[i], "--shape", v)) test_shape = atoi(v.c_str());
+    else if (Arg(argv[i], "--nearest", v)) nearest = true;   // (tests: headless)
     else if (Arg(argv[i], "--speed", v)) speed = v == "30" ? 2 : 3;   // (tests: headless)
     else if (Arg(argv[i], "--hd-cpu", v)) hd_cpu = true;
     else if (Arg(argv[i], "--fps", v)) hd_steps = atoi(v.c_str()) == 20 ? 1 : 3;
@@ -253,6 +258,7 @@ int main(int argc, char** argv) {
   }
   eng.rate = 48000;
   eng.SetFrameFields(speed);
+  eng.SetNearest(nearest);
   eng.SetShape(test_shape);
   eng.SetQuietPicks(auto_music);
   eng.SetAutoChange(auto_music ? 1 : 0);
@@ -263,6 +269,7 @@ int main(int argc, char** argv) {
   const int view_w = eng.ViewW(), view_h = eng.ViewH();
   std::vector<uint8_t> rgb(size_t(view_w) * view_h * 3);
   vlm2::HdRenderer hd;
+  hd.SetNearest(nearest);
   std::vector<int16_t> buf;
   int made = 0;
   bool silent = true;
@@ -442,6 +449,8 @@ int main(int argc, char** argv) {
     look = ReadLook();
     if (have_applied && look == applied) return;
     applied = look;
+    eng.SetNearest(look.nearest);
+    hd.SetNearest(look.nearest);
     have_applied = true;
     place();
   };
@@ -516,6 +525,11 @@ int main(int argc, char** argv) {
           else if (e.key.key == SDLK_ESCAPE) menu::Open();
           else if (e.key.key == SDLK_F) flip("smooth", "60 pictures a second", "As many pictures as the player draws");
           else if (e.key.key == SDLK_W) flip("widescreen", "Widescreen", "4:3, as the N501");
+          else if (e.key.key == SDLK_N) {
+            const bool off = settings::Str("feedback_filter", "smooth") != "nearest";
+            settings::Save("feedback_filter", off ? "nearest" : "smooth");
+            toast(off ? "Feedback filter off: the nearest pixel" : "Feedback filter on");
+          }
           else if (e.key.key == SDLK_D) flip("softening", "Trails soft, as the N501", "Trails sharp");
           break;
         default: break;

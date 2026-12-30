@@ -167,6 +167,7 @@ struct HdRenderer::Canvas {
   HdPx black;
   const HdList* list;                // the commands' textures, tables, sub-step factors
   bool round;                        // store as the N501 does (rounded down to 8 bits)
+  bool nearest;                      // no bilinear filter (SetNearest)
 
   void Put(HdPx& d, V v) const { PutQ(d, v, round); }
 
@@ -192,7 +193,8 @@ struct HdRenderer::Canvas {
   // The previous frame at view coordinates (x, y), bilinear; `out` beyond the canvas (null: the canvas's edge
   // continued). SampleAt takes canvas pixel coordinates.
   V Sample(float x, float y, const HdPx* out) const {
-    return SampleAt((x - L) * isx - 0.5f, (y - T) * isy - 0.5f, out);
+    const float iu = (x - L) * isx - 0.5f, iv = (y - T) * isy - 0.5f;
+    return nearest ? SampleAt(Fl(iu + 0.5f), Fl(iv + 0.5f), out) : SampleAt(iu, iv, out);
   }
   V SampleAt(float fx, float fy, const HdPx* out) const {
     const float flx = Fl(fx), fly = Fl(fy);
@@ -220,7 +222,10 @@ struct HdRenderer::Canvas {
   // our own bilinear sample spreads), so the trails soften and glow as on the N501 - but no grid.
   // In a preview a fraction 1 / steps of the way, the pattern is the whole frame's (steps times this move) and it
   // softens by that fraction.
+  // Without the filter the player's pixels each come from a whole number of pixels away: here the same moves, of our
+  // finer picture (in a preview, their fraction).
   V Diffused(float su, float sv, float x, float y, const HdPx* out, float steps = 1) const {
+    if (nearest) return Sample(x + Fl((su - x) * steps + 0.5f) / steps, y + Fl((sv - y) * steps + 0.5f) / steps, out);
     const float iu = (su - L) * isx - 0.5f, iv = (sv - T) * isy - 0.5f;
     if (!diffuse) return SampleAt(iu, iv, out);
     const float share = 1.f / steps;
@@ -335,10 +340,11 @@ struct HdRenderer::Canvas {
         const double v = (vr + TexPoly(i, ilo, ihi, f.b, f.db)) * kTexel;
         const double fu = FlD(u), fv = FlD(v);
         const int tu = int(int64_t(fu) & 15), tv = int(int64_t(fv) & 15), tu1 = (tu + 1) & 15, tv1 = (tv + 1) & 15;
-        const V au = Set1(float(u - fu));
+        const double tx_u = nearest ? (u - fu >= 0.5) : u - fu, tx_v = nearest ? (v - fv >= 0.5) : v - fv;
+        const V au = Set1(float(tx_u));
         const HdTex& tx = list->textures[f.tex];
         const V t = Mix(Mix(Ld(tx[size_t(tv * 16 + tu)]), Ld(tx[size_t(tv * 16 + tu1)]), au),
-                        Mix(Ld(tx[size_t(tv1 * 16 + tu)]), Ld(tx[size_t(tv1 * 16 + tu1)]), au), Set1(float(v - fv)));
+                        Mix(Ld(tx[size_t(tv1 * 16 + tu)]), Ld(tx[size_t(tv1 * 16 + tu1)]), au), Set1(float(tx_v)));
         // keyed by its own brightness (the texels' fourth lane)
         Put(d[px], Mix(Ld(d[px]), t, _mm_shuffle_ps(t, t, 0xFF)));
       }
@@ -618,11 +624,11 @@ void HdRenderer::Replay(const HdList& list, int src_i, int dst_i, bool round) {
   const float sx = (right_ - left_) / float(w_), sy = (view_b - kViewT) / float(h_);
   if (gpu_) {
     const Canvas c{view_r, extra, w_, h_, 0, h_, left_, kViewT, right_, view_b, sx, sy, 1.f / sx, 1.f / sy, nullptr, nullptr,
-                   diffuse_, sx * sx / 6, sy * sy / 6, HdLoad(0x10808000), &list, round};
+                   diffuse_, sx * sx / 6, sy * sy / 6, HdLoad(0x10808000), &list, round, nearest_};
     HdGpu::Job job;
     const uint32_t tx = uint32_t((w_ + kGpuTile - 1) / kGpuTile), ty = uint32_t((h_ + kGpuTile - 1) / kGpuTile);
     job.u = {c.L, c.T, c.sx, c.sy, c.isx, c.isy, c.own_x, c.own_y, uint32_t(w_), uint32_t(h_), tx, round ? 1u : 0u,
-             diffuse_ ? 1u : 0u, {}, {c.black.c[0], c.black.c[1], c.black.c[2], c.black.pad}};
+             diffuse_ ? 1u : 0u, nearest_ ? 1u : 0u, {}, {c.black.c[0], c.black.c[1], c.black.c[2], c.black.pad}};
     job.cmds.reserve(list.cmds.size());
     for (const HdCmd& cmd : list.cmds) {
       HdGpuCmd g{};
@@ -649,7 +655,7 @@ void HdRenderer::Replay(const HdList& list, int src_i, int dst_i, bool round) {
   const HdPx* src = src_i == 3 ? view_.data() : fb_[src_i].data();
   HdPx* dst = dst_i == 3 ? view_.data() : fb_[dst_i].data();
   Canvas base{view_r, extra, w_, h_, 0, h_, left_, kViewT, right_, view_b, sx, sy, 1.f / sx, 1.f / sy, src, dst, diffuse_,
-              sx * sx / 6, sy * sy / 6, HdLoad(0x10808000), &list, round};
+              sx * sx / 6, sy * sy / 6, HdLoad(0x10808000), &list, round, nearest_};
   if (std::getenv("VLM2_HD_PROFILE")) {  // tests: time each kind of command, on this thread
     static double total[7];
     static int frames;

@@ -104,6 +104,13 @@ constexpr uint32_t kRec = 0x20100080, kTile = 0x201009B0, kLine = 0x20100E50;
 // colour) and samples from it. As on the N501 the last column and row of the band are left alone, the map's own
 // centre is (90, 60) while the view's is 0x7FEF / 0x10000 of the record's (89.95, 59.97), and each strip of blocks
 // starts N * (step << 8) >> 8 further on, not N steps.
+
+// A 16.16 position's fraction as the bilinear blends take it (2.14); with the filter off all or nothing.
+static int32_t Fraction(const Ctx& ctx, int32_t p) {
+  const int32_t f = (p >> 2) & 0x3FFF;
+  return ctx.nearest ? (f + 0x2000) & 0x4000 : f;
+}
+
 void Feedback(Ctx& ctx, const Frame& src, const Frame& dst) {
   Local& m = ctx.m;
   if (m.U32(0x201001A8) == 0) return;  // no previous frame yet
@@ -251,7 +258,7 @@ void Feedback(Ctx& ctx, const Frame& src, const Frame& dst) {
             };
             const Px p00 = at(pu, pv), p10 = at(pu + 0x10000, pv), p01 = at(pu, pv + 0x10000),
                      p11 = at(pu + 0x10000, pv + 0x10000);
-            const int32_t fu = (pu >> 2) & 0x3FFF, fv = (pv >> 2) & 0x3FFF;
+            const int32_t fu = Fraction(ctx, pu), fv = Fraction(ctx, pv);
             Px o;
             for (int ch = 0; ch < 3; ++ch) {
               const int16_t a = Scale(fu, int16_t(p10.c[ch] - p00.c[ch]));
@@ -388,7 +395,7 @@ void LayerTexture(Ctx& ctx, const Frame& dst) {
           return Load(m.U32(kTexture + ((uint32_t(vv) >> 16 & 15) * 16 + (uint32_t(uu) >> 16 & 15)) * 4));
         };
         const Px tex = Bilinear(at(pu, pv), at(pu + 0x10000, pv), at(pu, pv + 0x10000), at(pu + 0x10000, pv + 0x10000),
-                                (pu >> 2) & 0x3FFF, (pv >> 2) & 0x3FFF);
+                                Fraction(ctx, pu), Fraction(ctx, pv));
         const int px = ar.x + x + i, py = ar.y + row;
         const uint32_t old = Get(dst, px, py);
         const Px d = Load(old);
@@ -1972,7 +1979,7 @@ void Warp(Ctx& ctx, const Frame& src, const Frame& dst) {
           const int32_t tb = int32_t(m.U32(kWarpSine + (uint32_t(p + q) >> 16 & 63) * 4));
           const int32_t u = 0x20000 + i * 0x10000 + ta, v = 0x20000 + j * 0x10000 + tb;
           const Px s = Bilinear(at(u, v), at(u + 0x10000, v), at(u, v + 0x10000), at(u + 0x10000, v + 0x10000),
-                                (u >> 2) & 0x3FFF, (v >> 2) & 0x3FFF);
+                                Fraction(ctx, u), Fraction(ctx, v));
           Px o;
           for (int ch = 0; ch < 3; ++ch) o.c[ch] = int16_t(s.c[ch] + Scale(k, int16_t(col.c[ch] - s.c[ch])));
           const uint32_t a = kWarpOut + uint32_t(j * 4 + i) * 4;

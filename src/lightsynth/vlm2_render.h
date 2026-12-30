@@ -49,6 +49,8 @@ struct Ctx {
   // No music: the wave shows. It slides through the window itself, which the player's sound chip writes over all the
   // while a disc plays (the engine puts the music's window in `wave` then).
   bool quiet = false;
+  // Ours: no bilinear filter - the feedback, the warp and the textures take the nearest pixel.
+  bool nearest = false;
   // Set: the pixel routines also note what they draw, resolution-free, for the HD renderer (vlm2_hd.h).
   HdList* hd = nullptr;
 };

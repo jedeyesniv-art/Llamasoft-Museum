@@ -533,6 +533,15 @@ the individual lightsynths get the music player too?" The Lightsynth Collection 
   - Not used by any built-in effect: the feedback's image source and colour key.
 - Checks: vlm2 --headless --firmware=F --effect=N --music=F --shot=F:f.bmp [--speed=30] [--half] [--shape=N] [--auto-music: prints its changes].
 
+THE FEEDBACK FILTER (ours, 2026-12-30; a friend of the owner's asked): Menu > Feedback filter, key N, setting
+feedback_filter = smooth | nearest; both firmwares. Off, whatever is resampled takes the nearest pixel: the feedback,
+the warp, layer 1.2's textures (Ctx::nearest, Fraction() in vlm2_render.cpp). The remaster keeps its fine picture but
+moves it by whole pixels of the PLAYER'S (rounding source - output), so the same shapes grow: blooms become bars and
+crosses, colour fields break into torn grain. Most changed: 110, 105, 104, 148, 91, 111, 62, 102; 18 effects not at
+all. Smooth is byte-identical to before (152 effects, both firmwares, + 10 remastered). Trails soft / sharp does
+nothing while it is off (greyed out). Picture scaling is another thing: the finished picture's enlargement only.
+Test: --nearest (headless).
+
 ## VLM-2 (Nuon, 2000) - research, not in the collection yet
 - Goal: a native VLM-2 (as the Tempest Collection's native T3K). VLM-2 lives in the Samsung DVD-N501's firmware
   (the Presentation Engine, PE); MoparStephen's github.com/MoparStephen/VLM2-Nuon (MIT) runs it in Nuance from a

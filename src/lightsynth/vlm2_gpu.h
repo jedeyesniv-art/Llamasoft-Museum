@@ -36,7 +36,7 @@ struct HdGpuFrame {
   float L, T, sx, sy;          // the canvas's left / top edge in view coordinates, view units per canvas pixel
   float isx, isy, own_x, own_y;
   uint32_t w, h, tiles_x, round;
-  uint32_t diffuse, pad[3];
+  uint32_t diffuse, nearest, pad[2];
   float black[4];              // what a read beyond the canvas finds where the CPU passes &black
 };
 

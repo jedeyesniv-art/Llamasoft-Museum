@@ -76,14 +76,17 @@ void Install(bool from_launcher, bool on_gpu, bool rca) {
   p.Choice("Widescreen", "widescreen", {"1", "0"}, {"On", "Off (4:3)"})->when =
       Remastered;
   p.Choice("Pictures a second", "smooth", {"1", "0"}, {"60 - smooth", "As the player draws them"})->when = Remastered;
-  p.Choice("Trails", "softening", {"1", "0"}, {"Soft, as the N501", "Sharp"})->when = Remastered;
+  p.Choice("Trails", "softening", {"1", "0"}, {"Soft, as the N501", "Sharp"})->when = [] {
+    return Remastered() && settings::Str("feedback_filter", "smooth") != "nearest";
+  };
+  p.Choice("Feedback filter", "feedback_filter", {"smooth", "nearest"}, {"Smooth, as the player", "Off - nearest pixel"});
   p.Choice("Picture scaling", "picture_filter", {"smooth", "sharp"}, {"Smooth (bilinear)", "Sharp pixels"});
   p.Info("Drawn on", on_gpu ? "The graphics card" : "The processor");
   p.Header("CONTROLS");
   p.Info("D-pad left / right", "Effect");
   p.Info("D-pad up / down", "Ten effects on / back");
   p.Info("Sticks", "VLM-2's joystick - both add up (moves many effects)");
-  p.Info("Keys", "Arrows, R random, A auto, B beat, H remaster, E hold, S freeze");
+  p.Info("Keys", "Arrows, R random, A auto, B beat, H remaster, E hold, S freeze, N filter");
   p.Info("Back / Esc", "This menu");
   p.Binds();
   p.Header("");

@@ -52,6 +52,7 @@ class Engine {
   // Beat detection (parameter 5, the player's RAQ): 0 off, 1 RAQ 1 (channel A), 2 RAQ 2 (B, VLMInit's default)
   void SetBeatMode(int m) { ctl_.beat_mode = uint32_t(m & 3); }
   // Nothing playing: the 2002 firmware's effects 0-9 show the wave they make themselves.
+  void SetNearest(bool on) { ctx_.nearest = on; }   // (the HD renderer has its own)
   void SetSilent(bool on) { ctx_.quiet = on; }
   // The RCA's: 2 or 3 fields a frame, 30 or 20 a second (its parameter 10; it starts at 3). The N501: always 3.
   void SetFrameFields(int n) { frame_fields_ = n == 2 ? 2 : 3; }

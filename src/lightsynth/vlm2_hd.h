@@ -151,6 +151,8 @@ class HdRenderer {
   void Configure(int w, int h, double aspect = 4.0 / 3.0);
   // The feedback's and the warp's per-frame softening as on the N501 (default) - or off: sharper, longer trails.
   void SetDiffuse(bool on) { diffuse_ = on; }
+  // No bilinear filter: what is fed back moves by whole pixels of the player's (Ctx::nearest), textures take a texel.
+  void SetNearest(bool on) { nearest_ = on; }
   int Width() const { return w_; }
   int Height() const { return h_; }
   // Replays one job's commands into the next frame (the three frames in turn, as the N501's).
@@ -173,6 +175,7 @@ class HdRenderer {
   int view_w_ = 176, view_h_ = 120;
   double aspect_ = 0;
   bool diffuse_ = true;
+  bool nearest_ = false;
   float left_ = -0.5f, right_ = 175.5f;  // the canvas's edges in view coordinates
   std::vector<HdPx> fb_[3];
   // Frames 0-2 in turn, 3 = the preview.
