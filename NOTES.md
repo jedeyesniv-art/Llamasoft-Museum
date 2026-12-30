@@ -1215,8 +1215,18 @@ title silent from its 2nd second (a little music gets out as it starts), effects
 ## TxK silent for a whole session, now and then (2026-12-30; core patch 0011)
 - Seen once on Android, in the shared core: its tables of open files (std::map) were changed by several of the game's
   threads without a lock; the sound loader's file was lost as the trophy set opened (sceIoRead 0x80010051 in txk.log, no
-  "opened port" after it) and the game never opened its sound. Now locked; 24 starts of 24 with sound. IN THE ANDROID CORES
-  ONLY: the Windows vita3k_libretro.dll (and the Mac's, the Deck's) is to be built again with it; C:\Tempest2k has not the patch.
+  "opened port" after it) and the game never opened its sound. Now locked; 24 starts of 24 with sound. The Windows
+  core was built again with it the same day (all 12 patches; the old one also lacked 0009, the jukebox's TxK music). To build
+  it: `set PERL=C:\Tempest2k\third_party\strawberry\perl\bin\perl.exe`, tools\tempest\build_vita3k.bat (about 1300 steps),
+  copy build_vita3k\bin\Release\vita3k_libretro.dll to third_party\tempest\cores and build\tempest. Still without it: the
+  Mac's core, C:\Tempest2k.
+- Windows had the bug: with four copies at once on one system folder (slow files), 6 silent starts of 36 with the old core
+  (all 79 files opened, no "opened port"), 0 of 36 with the new; a folder each: 0 of 64 with either. (One shared folder also breaks
+  whole starts now and then, old core or new: a fault of such a test, not of a player's one copy.)
+- NOT ALL OF IT: straight after, with the new core, 2 of 4 copies on one system folder were silent again (sceNgsVoiceLockParams
+  0x804A0002, the sound thread never loaded SCE_SYSMODULE_NGS) and a third read bad addresses at the same moment (thread 6, pc
+  0x81000804 / 0x8100ca78): a second race at the start, its cause not found. In 16 more starts on one folder, 1 was silent; in 40 with two programs reading the
+  same files, all had sound. Never seen with one copy on a folder of its own.
 
 ## Deflex and Hover Bovver 2 without Windows - src/pocketpc (2026-12-30; on Android, later Linux)
 - pocketpc.exe = the same two programs on our own 386 + x87 (x86.cpp, an interpreter), the ~65 Windows calls and the
