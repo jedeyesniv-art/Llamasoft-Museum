@@ -87,9 +87,8 @@ int Update(const Nav& nav, uint64_t now_ns);   // an Action (or a game's own id)
 void Draw(SDL_Renderer* ren, int out_w, int out_h);
 // Keyboard typing for an open text entry (Text items): hand every SDL event to it; true = used.
 bool HandleEvent(const SDL_Event& e);
-// A finger on the menu (what: 0 down, 1 moved, 2 up, 3 lost; x, y: 0..1 of the window): a tap on a row chooses it - a
-// choice or number steps down on its value's left half, else up -, a drag goes through the rows, a tap beside the panel
-// closes it. (Android: src/android/shim.cpp sends them.)
+// A finger on the menu (what: 0 down, 1 moved, 2 up, 3 lost; x, y: 0..1 of the window): menu_touch.h says what it does.
+// (Android: src/android/shim.cpp sends them.)
 void Finger(int what, float x, float y);
 // Text shown next to the slot_info items for the current slot ("empty", "8 Nov 22:14").
 void SetSlotInfo(std::function<std::string()> f);

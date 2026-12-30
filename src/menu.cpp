@@ -42,14 +42,8 @@ std::string g_edit_text;
 size_t g_edit_pos = 0;
 const std::string kTextChars = " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-.!&_";
 SDL_Window* g_text_window = nullptr;   // the window SDL's text input was started on
-// The rows as last drawn and the finger on them (Finger): in pixels of the output g_hit_w x g_hit_h.
-struct HitRow { int item; float y0, y1, value_x0, value_mid; };
-std::vector<HitRow> g_hits;
-float g_hit_x0 = 0, g_hit_x1 = 0, g_hit_w = 1, g_hit_h = 1, g_hit_lh = 40;
-bool g_finger = false, g_finger_dragged = false;
-float g_finger_y0 = 0, g_finger_y = 0, g_finger_rows = 0;
-int g_tap = -1, g_tap_dir = 0;   // a row tapped, for the next Update: 0 = A, -1 / +1 = its value down / up
-bool g_tap_close = false;
+menulook::Touch g_touch;              // a finger on the rows as last drawn, in pixels of the output g_hit_w x g_hit_h
+float g_hit_w = 1, g_hit_h = 1;
 void EndEdit() {
   g_edit = -1;
   if (g_text_window) SDL_StopTextInput(g_text_window);
@@ -306,28 +300,8 @@ bool HandleEvent(const SDL_Event& e) {
 void SetSlotInfo(std::function<std::string()> f) { g_slot_info = std::move(f); }
 
 void Finger(int what, float x, float y) {
-  if (!g_open) { g_finger = false; return; }
-  const float px = x * g_hit_w, py = y * g_hit_h;
-  if (what == 0) {
-    g_finger = true, g_finger_dragged = false;
-    g_finger_y0 = g_finger_y = py, g_finger_rows = 0;
-  } else if (what == 1 && g_finger) {
-    if (std::fabs(py - g_finger_y0) > g_hit_lh * 0.6f) g_finger_dragged = true;
-    g_finger_rows += (py - g_finger_y) / g_hit_lh;
-    g_finger_y = py;
-    if (g_finger_dragged && g_edit < 0 && g_capture == 0)   // (the finger pulls the list)
-      for (; std::fabs(g_finger_rows) >= 1; g_finger_rows -= g_finger_rows > 0 ? 1.f : -1.f) Move(g_items, g_finger_rows > 0 ? -1 : 1);
-  } else if (what >= 2 && g_finger) {
-    g_finger = false;
-    if (what != 2 || g_finger_dragged) return;
-    if (px < g_hit_x0 || px > g_hit_x1) { g_tap_close = true; return; }
-    for (const HitRow& r : g_hits)
-      if (py >= r.y0 && py < r.y1) {
-        const Kind k = g_items[size_t(r.item)].kind;
-        g_tap = r.item;
-        g_tap_dir = (k == Kind::Choice || k == Kind::Number) ? (px >= r.value_x0 && px < r.value_mid ? -1 : 1) : 0;
-      }
-  }
+  if (!g_open) return;
+  g_touch.Finger(what, x * g_hit_w, y * g_hit_h, g_edit < 0 && g_capture == 0, SDL_GetTicksNS());
 }
 
 namespace {
@@ -408,8 +382,9 @@ int Update(const Nav& nav, uint64_t now) {
   if (!Selectable(items[g_sel])) Move(items, 1);
   Nav p = g_prev;
   g_prev = nav;
-  const int tap = std::exchange(g_tap, -1);
-  if (std::exchange(g_tap_close, false)) {   // (a tap beside the panel: out of the entry / the capture first)
+  if (nav.up || nav.down || nav.left || nav.right || nav.ok) g_touch.free = false;
+  const auto [tap, tap_dir, tap_close] = g_touch.Take(SDL_GetTicksNS());
+  if (tap_close) {   // (a tap beside the panel: out of the entry / the capture first)
     if (g_capture != 0) g_capture = 0;
     else if (g_edit >= 0) EndEdit();
     else { Close(); return kClose; }
@@ -419,7 +394,8 @@ int Update(const Nav& nav, uint64_t now) {
     if (g_capture != 0) { g_capture = 0; return kNone; }
     if (g_edit >= 0) return UpdateEdit(Nav{.ok = true}, Nav{}, now);   // (saved)
     g_sel = tap;
-    if (g_tap_dir != 0) { Change(items[g_sel], g_tap_dir); return kNone; }
+    if (tap_dir == menulook::Touch::kSelect) return kNone;
+    if (tap_dir != 0) { Change(items[g_sel], tap_dir); return kNone; }
     if (IsFullscreenItem(items[g_sel])) return kToggleFullscreen;
     return Chosen(items[g_sel]);
   }
@@ -509,11 +485,14 @@ void Draw(SDL_Renderer* ren, int w, int h) {
                                        pads::Say(it.label), Folds(it) ? "" : pads::Say(ValueText(it))));
   }
   menulook::SdlPainter paint{ren};
-  g_hits.clear();
-  const menulook::Hits hits = menulook::Draw(paint, w, h, m, g_scroll, [](int item, float y0, float y1, float x0, float mid) {
-    g_hits.push_back({item, y0, y1, x0, mid});
+  g_touch.rows.clear();
+  g_touch.Step(SDL_GetTicksNS(), g_changed_at, g_scroll);
+  m.fingers = menulook::Fingers(), m.free = g_touch.free;
+  const menulook::Hits hits = menulook::Draw(paint, w, h, m, g_scroll, [&](int item, float y0, float y1, float x0, float mid) {
+    const Kind k = items[size_t(item)].kind;
+    g_touch.rows.push_back({item, y0, y1, x0, mid, k == Kind::Choice, k == Kind::Number});
   });
-  g_hit_x0 = hits.x0, g_hit_x1 = hits.x1, g_hit_w = float(w), g_hit_h = float(h), g_hit_lh = hits.line;
+  g_touch.x0 = hits.x0, g_touch.x1 = hits.x1, g_touch.line = hits.line, g_hit_w = float(w), g_hit_h = float(h);
 }
 
 void Toast(const std::string& text, uint64_t now) {

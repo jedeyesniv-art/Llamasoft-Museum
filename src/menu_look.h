@@ -42,6 +42,7 @@ struct Line {              // one shown row
   bool folds = false, open = false;   // it folds; it is open
   bool selected = false;
   bool steps = false;      // Left / Right change it: < value > while selected
+  bool number = false;     // its value is a number (its touch buttons: - and +, else < and >)
   bool changed = false;    // not its default (marked *)
 };
 
@@ -58,6 +59,7 @@ Line LineOf(const Item& it, int k, int selected, bool folds, bool open, bool ful
   l.head = it.kind == K::Header || it.kind == K::Sub || folds;
   l.folds = folds, l.open = open;
   l.selected = k == selected;
+  l.number = it.kind == K::Number;
   l.steps = it.kind == K::Choice || it.kind == K::Number || fullscreen;
   return l;
 }
@@ -68,6 +70,8 @@ struct Panel {
   std::string typed, typed_label;   // (a phone's keyboard over the rows: what is typed, shown in the title's place)
   bool paused_note = false;   // "game paused" beside the subtitle
   bool right = false;      // from the right side
+  bool fingers = false;    // worked by touch: a stepping row has buttons either side of its value
+  bool free = false;       // the list stands where a finger left it (menu_touch.h), wherever the selection is
   float shown = 1;         // the slide: 0 out .. 1 in (Shown01)
   std::vector<Line> lines;
 };
@@ -141,11 +145,13 @@ Hits Draw(P& p, int w, int h, const Panel& m, float& scroll, Hit hit) {
   const float list_top = rule_y + 24 * u, list_bottom = help_rule - 16 * u;
 
   // Lay out the rows: label wrapped beside a right-aligned value; a long value gets its own line.
-  struct Row { const Line* line; std::vector<std::string> label; std::string value; bool value_below; int indent; };
+  // (fingers: a value stands between its two buttons, in a place as wide for a short one as for most)
+  const float bw = 78 * u, least = 4.5f * ts;
+  struct Row { const Line* line; std::vector<std::string> label; std::string value; bool value_below; int indent; bool buttons; };
   std::vector<Row> rows;
   int sel_line0 = 0, sel_lines = 1, total = 0;
   for (const Line& it : m.lines) {
-    Row r{&it, {}, "", false, 0};
+    Row r{&it, {}, "", false, 0, false};
     const Weight wt = it.head || it.selected ? Weight::SemiBold : Weight::Regular;
     const size_t lead = std::min(it.label.find_first_not_of(' '), it.label.size());
     std::string text = it.label.substr(lead);
@@ -156,8 +162,10 @@ Hits Draw(P& p, int w, int h, const Panel& m, float& scroll, Hit hit) {
       r.label = Wrap(p, text, ts, avail - 2 * step, wt);
     } else {
       r.value = it.value;
-      if (it.selected && it.steps && !r.value.empty()) r.value = "<  " + r.value + "  >";
-      const float vw = r.value.empty() ? 0 : p.Width(r.value, ts, Weight::Medium) + 2 * step;
+      r.buttons = m.fingers && it.steps && !r.value.empty();
+      if (it.selected && it.steps && !r.value.empty() && !r.buttons) r.value = "<  " + r.value + "  >";
+      float vw = r.value.empty() ? 0 : p.Width(r.value, ts, Weight::Medium) + 2 * step;
+      if (r.buttons) vw = std::max(vw - 2 * step, least) + 2 * bw + 3 * step;
       float lw = avail - vw;
       if (vw > 0 && p.Width(text, ts, wt) > lw && lw < avail / 2) { r.value_below = true; lw = avail; }
       r.label = Wrap(p, text, ts, lw, wt);
@@ -170,10 +178,11 @@ Hits Draw(P& p, int w, int h, const Panel& m, float& scroll, Hit hit) {
   }
   // Scroll so the selection is in view.
   const int view_lines = std::max(1, int((list_bottom - list_top) / lh));
-  if (sel_line0 < scroll) scroll = float(sel_line0);
-  if (sel_line0 + sel_lines > scroll + view_lines) scroll = float(sel_line0 + sel_lines - view_lines);
+  if (!m.free && sel_line0 < scroll) scroll = float(sel_line0);
+  if (!m.free && sel_line0 + sel_lines > scroll + view_lines) scroll = float(sel_line0 + sel_lines - view_lines);
   scroll = std::clamp(scroll, 0.f, float(std::max(0, total - view_lines)));
 
+  if (!m.free) scroll = std::round(scroll);   // (whole rows, but under a finger)
   const float text_dy = std::round((lh - ts) / 2 - 2 * u);
   float y = list_top - scroll * lh;
   for (const Row& r : rows) {
@@ -181,24 +190,45 @@ Hits Draw(P& p, int w, int h, const Panel& m, float& scroll, Hit hit) {
     const int n = int(r.label.size()) + (r.value_below ? 1 : 0);
     if (const float y0 = std::max(y, list_top), y1 = std::min(y + n * lh, list_bottom); y1 > y0) {
       const float vw = r.value.empty() ? 0 : p.Width(r.value, ts, Weight::Medium);
-      hit(it.item, y0, y1, ox + pw - pad - vw - 2 * step, ox + pw - pad - vw / 2);
+      if (r.buttons) {
+        const float place = std::max(vw, least) + 2 * bw + 2 * step;
+        hit(it.item, y0, y1, ox + pw - pad - place - step, ox + pw - pad - place / 2);
+      } else {
+        hit(it.item, y0, y1, ox + pw - pad - vw - 2 * step, ox + pw - pad - vw / 2);
+      }
       if (it.selected)   // the selection: a warm white bar, its text rust red
         p.Rect(ox + pad - 14 * u, y0, room + 28 * u, y1 - y0, kInk, 1.f);
     }
-    auto in_view = [&](float ly) { return ly >= list_top - 0.5f && ly + lh <= list_bottom + 0.5f; };
+    // how much of a line at ly is seen: all or nothing; pulled by a finger it fades at the list's edges
+    auto seen = [&](float ly) {
+      const float over = std::max(list_top - ly, ly + lh - list_bottom);
+      return over <= 0.5f ? 1.f : m.free ? std::clamp(1 - over / (lh * 0.4f), 0.f, 1.f) : 0.f;
+    };
+    auto in_view = [&](float ly) { return seen(ly) > 0; };
     float lx = x0 + r.indent * step;
     const Col lc = it.selected ? kRust : it.head ? kInk : kSoft;
     const Weight wt = it.head || it.selected ? Weight::SemiBold : Weight::Regular;
     if (it.folds) {
-      if (in_view(y)) p.Text(it.open ? "\xe2\x80\x93" : "+", lx + step * 0.6f, y + text_dy, ts, lc, 1.f, 0, Weight::SemiBold);
+      if (in_view(y)) p.Text(it.open ? "\xe2\x80\x93" : "+", lx + step * 0.6f, y + text_dy, ts, lc, seen(y), 0, Weight::SemiBold);
       lx += 2 * step;
     }
-    if (it.changed && in_view(y)) p.Text("*", lx - step * 0.8f, y + text_dy, ts, it.selected ? kRust : kInk, 1.f, 0, Weight::Medium);
+    if (it.changed && in_view(y)) p.Text("*", lx - step * 0.8f, y + text_dy, ts, it.selected ? kRust : kInk, seen(y), 0, Weight::Medium);
     for (size_t k = 0; k < r.label.size(); ++k)
-      if (in_view(y + k * lh)) p.Text(r.label[k], lx, y + k * lh + text_dy, ts, lc, 1.f, -1, wt);
+      if (in_view(y + k * lh)) p.Text(r.label[k], lx, y + k * lh + text_dy, ts, lc, seen(y + k * lh), -1, wt);
     if (!r.value.empty()) {
       const float vy = r.value_below ? y + r.label.size() * lh : y;
-      if (in_view(vy)) p.Text(r.value, ox + pw - pad, vy + text_dy, ts, it.selected ? kRust : kInk, 1.f, 1, Weight::Medium);
+      const float a = seen(vy);
+      const Col vc = it.selected ? kRust : kInk;
+      if (a > 0 && r.buttons) {
+        const float place = std::max(p.Width(r.value, ts, Weight::Medium), least) + 2 * bw + 2 * step, right = ox + pw - pad;
+        const float gap = 5 * u, bs = ts * 1.25f, by = vy + std::round((lh - bs) / 2 - 2 * u);
+        for (const float bx : {right - place, right - bw}) p.Rect(bx, vy + gap, bw, lh - 2 * gap, vc, 0.16f * a);
+        p.Text(it.number ? "\xe2\x80\x93" : "<", right - place + bw / 2, by, bs, vc, a, 0, Weight::SemiBold);
+        p.Text(it.number ? "+" : ">", right - bw / 2, by, bs, vc, a, 0, Weight::SemiBold);
+        p.Text(r.value, right - place / 2, vy + text_dy, ts, vc, a, 0, Weight::Medium);
+      } else if (a > 0) {
+        p.Text(r.value, ox + pw - pad, vy + text_dy, ts, vc, a, 1, Weight::Medium);
+      }
     }
     y += n * lh;
   }

@@ -3,6 +3,7 @@
 #include <SDL3/SDL.h>
 
 #include "menu_look.h"
+#include "menu_touch.h"
 #include "sansfont.h"
 
 namespace menulook {
@@ -52,7 +53,7 @@ inline bool Fingers() {
 #endif
 }
 constexpr const char* kFingerHelp =
-    "Tap a line to choose or change it: a value's left half goes back, its right half on. Drag to scroll. Tap beside "
-    "the menu to close it.";
+    "Tap a line to choose it. The buttons beside a value change it; hold - or + to go on. Drag to scroll. Tap "
+    "beside the menu to close it.";
 
 }  // namespace menulook

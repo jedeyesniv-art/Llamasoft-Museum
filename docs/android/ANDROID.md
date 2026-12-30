@@ -67,9 +67,11 @@ Tools, once: C:\Android\sdk (platform 35, build-tools 35, NDK 27.2.12479018), C:
   Android's focus highlight is off on our picture: it made it pale after a key or a pad (ProgramActivity.plain).
 - Saves, settings, logs and Game Files: Android/data/org.llamasoftmuseum/files on the phone (linked into files/app); an
   update keeps them, uninstalling deletes them.
-- menu.cpp: menu::Finger (tap a row, its value's left half steps down, drag scrolls, a tap beside closes); bigger rows.
+- EVERY MENU BY FINGER (src/menu_touch.h, one for all of them; bigger rows): a value stands between two buttons (- + for a
+  number, < > for a choice; menu_look.h `fingers`, drawn only with no pad connected), - / + held go on stepping; a drag pulls
+  the list itself and it glides on, the selection left where it was (`free`) until a pad's press; a tap beside closes.
 
-- The older menus (Lightsynth's, Tempest's, Defender 2000's, Trip-A-Tron's): src/android/menu_finger.h, included in each.
+- The older menus (Lightsynth's, Tempest's, Defender 2000's, Trip-A-Tron's): src/android/menu_finger.h, included in each (menu_touch.h joined to them).
 - PortActivity: Frogacuda's Gridrunner++ (grpp_enhanced), built by its own CMakeLists (build.sh `port`), with touch and
   Back of its own; ours in it: --volume (third_party/patches).
 - Native Tempest 2000: one renderer, Direct3D 11's; src/tempest/d3dlite is the slice of it that it uses, on SDL's GPU

@@ -596,10 +596,9 @@ static void Paint(P& paint, [[maybe_unused]] SDL_Renderer* ren, int w, int h) {
   }
 #ifdef __ANDROID__
   HitFrame(ren);
-  const menulook::Hits hits = menulook::Draw(paint, w, h, m, g_scroll, [](int item, float y0, float y1, float x0, float mid) {
-    g_hits.push_back({item, y0, y1, x0, mid});
-  });
-  g_hit_x0 = hits.x0, g_hit_x1 = hits.x1, g_hit_lh = hits.line;
+  m.fingers = menulook::Fingers(), m.free = g_touch.free;
+  const menulook::Hits hits = menulook::Draw(paint, w, h, m, g_scroll, HitRow);
+  g_touch.x0 = hits.x0, g_touch.x1 = hits.x1, g_touch.line = hits.line;
 #else
   menulook::Draw(paint, w, h, m, g_scroll, [](int, float, float, float, float) {});
 #endif
