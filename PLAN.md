@@ -43,8 +43,8 @@ Configure Keyboard (hold Shift). Its macOS code came along, unused here (no Mac 
 "not Windows" there means "no T2KN_GPU" here: Android has its own renderer. TO TRY: the Sheepie save and Tilt by hand.
 
 GITHUB ISSUES (2026-12-28, committed; NOTES.md GITHUB ISSUES 4-11): fixed #2, #4, #5, #6, #8, #9, #10, #11. TO TRY: the
-museum's sticks (dead zone 20 %, Options > Controls), Ratman, Traxx, TxK Vita with a real mouse. #3 (the
-floor marks easier to see): owner likes them as they are for now. #7 done (committed; NOTES.md ONE LOOK FOR EVERY
+museum's sticks (dead zone 20 %, Options > Controls), Ratman, Traxx, TxK Vita with a real mouse. #3 done
+(2026-12-31: the floor marks are Llamasoft's sheep), #32 done (games not installed are dimmed). #7 done (committed; NOTES.md ONE LOOK FOR EVERY
 MENU): every game's menu in our look, here only.
 1.1.3 PUBLISHED (2026-12-28): dist\ (zips, .apk, v1.1.3\), its text logs\notes113.md, the issue replies
 logs\replies113.md; the update from the real 1.1.2 rehearsed (both editions, Android). TO TRY: the menus with a pad, TxK PC's in a headset, Android's.

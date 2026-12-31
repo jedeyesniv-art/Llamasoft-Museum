@@ -1243,7 +1243,8 @@ std::vector<lview::Entry> ViewEntries(const std::vector<Game>& games, const fs::
     e.line2 = g.by;
     e.status = g.status;
     e.help = g.help;
-    e.ready = g.status.empty() || g.store || g.status == "setup needed" || g.status == "helper missing";
+    // (not ready = drawn dimmed, GitHub #32: a Steam game that is not installed too, though A opens its store page)
+    e.ready = g.status.empty() || g.status == "setup needed" || g.status == "helper missing";
     if (g.kind == Kind::Link) e.action = "OPEN THE PAGE", e.can_favourite = false;
     e.favourite = IsFavourite(g.id);
     if (g.store) e.action = "OPEN THE STORE PAGE";
@@ -1267,6 +1268,7 @@ std::vector<lview::Entry> ViewEntries(const std::vector<Game>& games, const fs::
         name = g.editions[k].name;
         if (k < int(g.missing.size()) && !g.missing[k].empty()) e.status = "game file missing: " + g.missing[k];
       }
+      if (!e.status.empty()) e.ready = false;   // (the version chosen)
       e.variant = "^  " + name + "  v";
       e.variant_name = name;
       e.variant_count = std::to_string(k + 1) + " OF " + std::to_string(Choices(g));

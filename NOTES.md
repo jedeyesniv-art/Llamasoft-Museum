@@ -3048,6 +3048,11 @@ Circle; Start wants 20 frames, about frame 1300 headless.
   and the light synths'). Game Files\Music\Heart of Neon joins the shipped seven (the same title twice: once), in track order.
   Titles from the tags, else the file's name. It is built as C++17 too (Neon Rev): no u8string.
 
+## GITHUB ISSUES 3, 32 (2026-12-31)
+- #3 THE MUSEUM'S FLOOR MARKS are Llamasoft's sheep (docs/museum/MUSEUM.md section 3).
+- #32 GAMES NOT INSTALLED ARE DIMMED in every view: a Steam game with no install counted as ready (A opens its store page), and so did
+  a game whose chosen version's file is missing (launcher.cpp ViewEntries). Test: LAUNCHER_NO_REGISTRY=1 = a PC without Steam.
+
 ## GITHUB ISSUES 24, 27-31 (2026-12-31)
 - #31 RETURN OF THE MUTANT CAMELS' SCORE: we read $32C0, the stage's own, 0 again at each stage. The game's total is $CDCF (10 digits;
   sCDD9 adds a finished stage's to it, sC917 clears it for a new game). Scores kept before this are single stages'.
