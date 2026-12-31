@@ -104,6 +104,7 @@ much of this story in Jeff's own words. Every one of them is here, playable or o
   Plazma Pong and landscape editor. MoparStephen is also one of the developers of Nuance, the Nuon
   emulator.
 - Tony Longworth and d0kk (Paul Docherty): Heart of Neon's music, and its place in the museum.
+- Mark Semczyszyn: the idea for the sheep on the museum's floor.
 - James "Piku" Grimwood and Parasite of LSD: the manuals they typed in.
 - The museum's manuals, instruction sheets, newsletters and articles: scanned and kept by Atarimania, the Internet
   Archive, spectrumcomputing.co.uk, medwaypvb.com and mwenge's Llamasoft Source Code Project (the Nature of the Beast
