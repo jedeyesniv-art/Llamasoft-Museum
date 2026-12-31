@@ -1230,6 +1230,22 @@ status" (end of the T3K section); per-type details in the PLAN sections above it
   (16.7 = a whole core), GPU busy % + clocks (sysfs, Proton only), the worst ticks. "gpu" = first to last draw, so it
   also grows when the CPU feeds it slowly: judge by "gpu busy".
 
+### TxK: the CPU emulation ran unoptimised; the web shatter (2026-12-31; owner: the Deck slows from level 15 or so)
+- The Deck's log (1.3.1, an hour's play): run + present + GPU light, the game's own thread 13 - 15 ms of each 16.7 in
+  the slow spells, 390 - 570 game frames of 600 per 10 s, the processor at ~2.4 GHz.
+- THE CAUSE: libretro_load_app gave kernel.init the kernel's own cpu_opt - unset memory - and not the setting. In most
+  starts (16 of 18 here) the JIT ran with every optimisation off (no block linking, no fast dispatch, every memory
+  access a call), in the others at full speed; the log said "enabled" always. Patch 0014.
+- The game thread, ms a frame on the PC, old / new: title 5.2 - 6.3 / 0.5 - 1.2; level 30 and its end 1.8 - 5.2 / 0 - 0.8
+  (GetThreadTimes: 15.6 ms steps, so rough). The Deck: not measured yet.
+- THE SHATTER: the pieces stayed on the web because the explosion shader (VTST with its write bit set) tests how far the
+  blast has passed a piece AND keeps the value; the core only did the test. Patch 0013; the shader cache's version is
+  17, so old caches are remade. Now as the PC beta's Explosion1_vv.cso has it: they fly, turn, change colour and go.
+- OPEN: a rare bad start. 2 starts of about 900 with the optimisations on, 0 of about 225 with them off, wrote their
+  vertices through an empty pointer (first bad write 0x0, pc 0x810434e4) from the first drawn frame on, for the whole run.
+  Seen headless only. NOT the game's unlocked buffer allocator (0x810007e4): with 2 ms pauses put inside it, 10 of 10
+  starts were good. Tests that share a build folder give false ones ("Missing file ... app/PCSB00494").
+
 ### TxK buttons and prompts (2026-11-17)
 - Owner's layout (T4K-like): A Cross, B Circle, X Square, Y Triangle, LB = Select (title options, level-select mode,
   pause quit), LT = L (hold + wiggle the claw), RT = R (jump), RB free, Back = our menu. txk_menu.cpp defaults (no
