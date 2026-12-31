@@ -1,6 +1,6 @@
 """The licences folder of a play folder / release: every part we ship, who made it, its licence, where its source is.
 
-    python -I tools/licences.py OUT [--edition=collection|museum|android] [--release]
+    python -I tools/licences.py OUT [--edition=collection|museum|android|android-museum] [--release]
 
 Writes OUT\\THIRD-PARTY-NOTICES.txt (the list: PARTS below), OUT\\SOURCE.txt, our own LICENSE and OUT\\texts\\ (each
 licence whole). The texts come from the parts' own copies in third_party\\, or licences\\texts\\ here where a part
@@ -17,7 +17,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SOURCE_URL = "https://github.com/jedeyesniv-art/Llamasoft-Museum"   # the public repository
 
 T = "third_party/"
-# part, whose, licence, where it is in the folder, its source, its text(s) here, "museum" = that edition only
+# part, whose, licence, where it is in the folder, its source, its text(s) here, "museum" = the editions with the museum only, "android" the app's, "pc-museum" / "android-museum" the one
 PARTS = [
     ("SDL 3.4.16", "Sam Lantinga and contributors", "zlib", "every program of ours", "https://libsdl.org",
      [("SDL 3 - zlib.txt", T + "SDL/LICENSE.txt")], ""),
@@ -103,15 +103,18 @@ PARTS = [
      "library\\Music\\Heart of Neon", "https://tonylongworth.bandcamp.com/album/heart-of-neon-original-film-soundtrack", [], ""),
     ("Microsoft's Visual C++ runtime and Direct3D shader compiler", "Microsoft", "redistributable",
      "vcruntime140*.dll, msvcp140*.dll, concrt140.dll, tempest\\t2k_d3dcompiler.dll", "", [], ""),
-    ("Godot Engine 4.8", "Juan Linietsky, Ariel Manzur and the Godot contributors", "MIT", "museum\\museum.exe", "https://godotengine.org",
+    ("Godot Engine 4.8", "Juan Linietsky, Ariel Manzur and the Godot contributors", "MIT", "museum\\museum.exe; in the Android app libgodot_android.so, with our patch", "https://godotengine.org",
      [("Godot Engine 4.8 - MIT, and its parts.txt", "licences/texts/Godot Engine 4.8 - MIT, and its own third-party parts.txt")], "museum"),
+    ("AndroidX, Kotlin's library and its coroutines (the Android app: Godot asks for them)", "the Android Open Source Project; JetBrains", "Apache 2.0",
+     "the app's own code", "https://developer.android.com/jetpack/androidx, https://github.com/JetBrains/kotlin",
+     [("Apache-2.0.txt", "licences/texts/Apache-2.0.txt")], "android-museum"),
     ("FFmpeg 8.1.4 (b591b1fc), its decoders alone, not changed", "the FFmpeg developers", "LGPL 2.1 or later",
      "filmbox.exe (linked in: our source has all it takes to build it with another FFmpeg - tools/museum/build_ffmpeg.sh, src/filmbox)",
-     "https://github.com/FFmpeg/FFmpeg", [("FFmpeg - LGPL-2.1.txt", T + "ffmpeg/COPYING.LGPLv2.1")], "museum"),
+     "https://github.com/FFmpeg/FFmpeg", [("FFmpeg - LGPL-2.1.txt", T + "ffmpeg/COPYING.LGPLv2.1")], "pc-museum"),
     ("Heart of Neon's trailer", "Paul Docherty; music by Tony Longworth and d0kk (Paul Docherty)", "used with permission", "museum\\files\\films",
-     "https://www.heartofneon.com", [], "museum"),
+     "https://www.heartofneon.com", [], "pc-museum"),
     ("OpenVR's interface", "Valve Corporation", "BSD 3-Clause", "vrexhibit\\", "https://github.com/ValveSoftware/openvr",
-     [("OpenVR - BSD-3-Clause.txt", T + "openvr/LICENSE")], "museum"),
+     [("OpenVR - BSD-3-Clause.txt", T + "openvr/LICENSE")], "pc-museum"),
     ("Surfaces, decals and props", "ambientCG; Poly Haven", "CC0", "museum\\files\\", "https://ambientcg.com, https://polyhaven.com", [], "museum"),
     ("VSCO 2 Community Edition's upright piano (the music over the lawn)", "Versilian Studios; Simon Dalzell of Ivy Audio", "CC0",
      "museum\\files\\audio\\lawn", "https://github.com/sgossner/VSCO-2-CE", [], "museum"),
@@ -128,12 +131,13 @@ This is an unofficial archive, not a Llamasoft or Atari product."""
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     if len(args) != 1: sys.exit(__doc__)
-    museum, release = "--edition=museum" in sys.argv, "--release" in sys.argv
+    edition = next((a[10:] for a in sys.argv if a.startswith("--edition=")), "collection")
+    museum, release = edition.endswith("museum"), "--release" in sys.argv
     out, texts = args[0], os.path.join(args[0], "texts")
     if release and not SOURCE_URL: sys.exit("licences: SOURCE_URL is not set (tools/licences.py): a release has to say where its source is")
     os.makedirs(texts, exist_ok=True)
     lines, missing = [], []
-    editions = ("", "museum") if museum else ("", "android") if "--edition=android" in sys.argv else ("",)
+    editions = {"museum": ("", "museum", "pc-museum"), "android": ("", "android"), "android-museum": ("", "android", "museum", "android-museum")}.get(edition, ("",))
     parts = [p for p in PARTS if p[6] in editions]
     for i, (name, who, lic, where, src, files, _) in enumerate(parts, 1):
         lines += ["%d. %s" % (i, name), "    By:       " + who, "    Licence:  " + lic, "    Where:    " + where]

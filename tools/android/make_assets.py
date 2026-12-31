@@ -49,7 +49,7 @@ def main():
         subprocess.run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'games_text.py'), 'ship', os.path.join(tmp, 'games')],
                        check=True, stdout=subprocess.DEVNULL)
         files += tree(os.path.join(tmp, 'games'), 'games/')
-        subprocess.run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'licences.py'), os.path.join(tmp, 'licences'), '--edition=android'], check=True)
+        subprocess.run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'licences.py'), os.path.join(tmp, 'licences'), '--edition=android' + ('-museum' if '--museum' in sys.argv else '')], check=True)
         files += tree(os.path.join(tmp, 'licences'), 'licences/')
         write(files)
     # touchHLE's own files, read out of the app (its paths.rs ResourceFile)

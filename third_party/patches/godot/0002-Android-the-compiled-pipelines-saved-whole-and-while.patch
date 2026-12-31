@@ -1,0 +1,114 @@
+From f6cc426d9c655f05b797a2715eaed78f593dd34e Mon Sep 17 00:00:00 2001
+From: build <build@localhost>
+Date: Thu, 31 Dec 2026 22:23:14 +0000
+Subject: [PATCH 2/2] Android: the compiled pipelines saved whole, and while
+ the app runs
+
+---
+ .../vulkan/rendering_device_driver_vulkan.cpp |  6 ++--
+ servers/rendering/rendering_device.cpp        | 31 ++++++++++++++++---
+ servers/rendering/rendering_device.h          |  2 +-
+ 3 files changed, 31 insertions(+), 8 deletions(-)
+
+diff --git a/drivers/vulkan/rendering_device_driver_vulkan.cpp b/drivers/vulkan/rendering_device_driver_vulkan.cpp
+index d8003a3..530b130 100644
+--- a/drivers/vulkan/rendering_device_driver_vulkan.cpp
++++ b/drivers/vulkan/rendering_device_driver_vulkan.cpp
+@@ -5435,14 +5435,16 @@ size_t RenderingDeviceDriverVulkan::pipeline_cache_query_size() {
+ Vector<uint8_t> RenderingDeviceDriverVulkan::pipeline_cache_serialize() {
+ 	DEV_ASSERT(pipelines_cache.vk_cache);
+ 
++	pipeline_cache_query_size(); // (Llamasoft Museum: it may have grown since the save was asked for.)
+ 	pipelines_cache.buffer.resize(pipelines_cache.current_size + sizeof(PipelineCacheHeader));
+ 
+ 	VkResult err = vkGetPipelineCacheData(vk_device, pipelines_cache.vk_cache, &pipelines_cache.current_size, pipelines_cache.buffer.ptrw() + sizeof(PipelineCacheHeader));
+ 	// Incomplete is OK because the cache may have grown since the size was queried (unless when exiting).
+ 	ERR_FAIL_COND_V_MSG(err != VK_SUCCESS && err != VK_INCOMPLETE, Vector<uint8_t>(), vformat("Couldn't get Vulkan pipeline cache data (VkResult error %d).", err));
+ 
+-	// The real buffer size may now be bigger than the updated current_size.
+-	// We take into account the new size but keep the buffer resized in a worst-case fashion.
++	// The real buffer size may now be bigger than the updated current_size: cut to it, or the file is refused at the next start
++	// (its size is not the header's).
++	pipelines_cache.buffer.resize(pipelines_cache.current_size + sizeof(PipelineCacheHeader));
+ 
+ 	PipelineCacheHeader *header = (PipelineCacheHeader *)pipelines_cache.buffer.ptrw();
+ 	header->data_size = pipelines_cache.current_size;
+diff --git a/servers/rendering/rendering_device.cpp b/servers/rendering/rendering_device.cpp
+index eceb8b7..289f6be 100644
+--- a/servers/rendering/rendering_device.cpp
++++ b/servers/rendering/rendering_device.cpp
+@@ -8142,6 +8142,16 @@ void RenderingDevice::swap_buffers(bool p_present) {
+ 
+ 	GodotProfileZoneGrouped(_profile_zone, "_begin_frame");
+ 	_begin_frame(true);
++
++#ifdef ANDROID_ENABLED
++	// Llamasoft Museum: Android ends an app without a word, so what was compiled is saved while it runs, however little: the save
++	// at each 3 MB of growth left most of it out, and it was all compiled again at the next start.
++	static uint32_t since_cache_look = 0;
++	if (pipeline_cache_enabled && ++since_cache_look >= 300) {
++		since_cache_look = 0;
++		update_pipeline_cache(false, true);
++	}
++#endif
+ }
+ 
+ void RenderingDevice::submit() {
+@@ -8884,7 +8894,7 @@ Vector<uint8_t> RenderingDevice::_load_pipeline_cache() {
+ 	}
+ }
+ 
+-void RenderingDevice::update_pipeline_cache(bool p_closing) {
++void RenderingDevice::update_pipeline_cache(bool p_closing, bool p_any_growth) {
+ 	ERR_FAIL_COND(!pipeline_cache_enabled);
+ 
+ 	_THREAD_SAFE_METHOD_
+@@ -8909,7 +8919,7 @@ void RenderingDevice::update_pipeline_cache(bool p_closing) {
+ 
+ 		bool must_save = false;
+ 
+-		if (p_closing) {
++		if (p_closing || p_any_growth) {
+ 			must_save = difference > 0;
+ 		} else {
+ 			float save_interval = GLOBAL_GET("rendering/rendering_device/pipeline_cache/save_chunk_size_mb");
+@@ -8942,9 +8952,20 @@ void RenderingDevice::_save_pipeline_cache(void *p_data) {
+ 	}
+ 	print_verbose(vformat("Updated PSO cache (%.1f MiB)", cache_blob.size() / (1024.0f * 1024.0f)));
+ 
+-	Ref<FileAccess> f = FileAccess::open(self->pipeline_cache_file_path, FileAccess::WRITE, nullptr);
+-	if (f.is_valid()) {
+-		f->store_buffer(cache_blob);
++	// Llamasoft Museum: written whole beside it, then put in its place (an app may be ended at any moment).
++	const String fresh = self->pipeline_cache_file_path + ".new";
++	bool written = false;
++	{
++		Ref<FileAccess> f = FileAccess::open(fresh, FileAccess::WRITE, nullptr);
++		if (f.is_valid()) {
++			written = f->store_buffer(cache_blob);
++		}
++	}
++	if (written) {
++		Ref<DirAccess> dir = DirAccess::create_for_path(fresh);
++		if (dir.is_valid()) {
++			dir->rename(fresh, self->pipeline_cache_file_path);
++		}
+ 	}
+ }
+ 
+diff --git a/servers/rendering/rendering_device.h b/servers/rendering/rendering_device.h
+index f54a109..bdcc0ce 100644
+--- a/servers/rendering/rendering_device.h
++++ b/servers/rendering/rendering_device.h
+@@ -1305,7 +1305,7 @@ public:
+ 	RID raytracing_pipeline_create(Span<PipelineShader> p_raygen_shaders, Span<PipelineShader> p_miss_shaders, Span<HitGroup> p_hit_groups, uint32_t p_max_trace_recursion_depth);
+ 	bool raytracing_pipeline_is_valid(RID p_pipeline);
+ 
+-	void update_pipeline_cache(bool p_closing = false);
++	void update_pipeline_cache(bool p_closing = false, bool p_any_growth = false);
+ 
+ 	_FORCE_INLINE_ bool is_pipeline_cache_enabled() const { return pipeline_cache_enabled; }
+ 
+-- 
+2.55.0.windows.5
+

@@ -1,0 +1,101 @@
+From 014ac4b2fc5a9e06f4d5cd0ca5683e6add60a3a2 Mon Sep 17 00:00:00 2001
+From: build <build@localhost>
+Date: Thu, 31 Dec 2026 21:53:20 +0000
+Subject: [PATCH 1/2] Android: the shaders re-spirv optimizes for each pipeline
+ kept packed
+
+---
+ .../vulkan/rendering_device_driver_vulkan.cpp | 34 +++++++++++++++++--
+ .../vulkan/rendering_device_driver_vulkan.h   |  9 +++++
+ 2 files changed, 40 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/vulkan/rendering_device_driver_vulkan.cpp b/drivers/vulkan/rendering_device_driver_vulkan.cpp
+index 138adf0..d8003a3 100644
+--- a/drivers/vulkan/rendering_device_driver_vulkan.cpp
++++ b/drivers/vulkan/rendering_device_driver_vulkan.cpp
+@@ -4452,7 +4452,17 @@ RDD::ShaderID RenderingDeviceDriverVulkan::shader_create_from_container(const Re
+ 
+ 		shader_info.original_stage_size.push_back(decoded_spirv.size());
+ 
++#ifdef ANDROID_ENABLED
++		if (store_respv) {
++			ShaderInfo::PackedStage packed;
++			packed.code = requires_decompression ? decompressed_code : shader.code_compressed_bytes;
++			packed.smolv = (shader.code_compression_flags & RenderingShaderContainerVulkan::COMPRESSION_FLAG_SMOLV) != 0;
++			shader_info.respv_stage_packed.push_back(packed);
++		}
++		if (use_respv && !store_respv) {
++#else
+ 		if (use_respv) {
++#endif
+ 			const bool inline_data = store_respv || (RESPV_ONLY_INLINE_SHADERS_WITH_SPEC_CONSTANTS == 0);
+ 			respv::Shader respv_shader(decoded_spirv.ptr(), decoded_spirv.size(), inline_data);
+ 			if (respv_shader.empty()) {
+@@ -6206,7 +6216,25 @@ RDD::PipelineID RenderingDeviceDriverVulkan::render_pipeline_create(
+ 
+ 		if (p_specialization_constants.size()) {
+ 			bool use_pipeline_spec_constants = true;
+-			if ((i < shader_info->respv_stage_shaders.size()) && !shader_info->respv_stage_shaders[i].empty()) {
++#ifdef ANDROID_ENABLED
++			respv::Shader respv_unpacked;
++			if (i < shader_info->respv_stage_packed.size()) {
++				const ShaderInfo::PackedStage &packed = shader_info->respv_stage_packed[i];
++				if (packed.smolv) {
++					thread_local LocalVector<uint8_t> unpacked;
++					unpacked.resize(smolv::GetDecodedBufferSize(packed.code.ptr(), packed.code.size()));
++					if (!unpacked.is_empty() && smolv::Decode(packed.code.ptr(), packed.code.size(), unpacked.ptr(), unpacked.size())) {
++						respv_unpacked = respv::Shader(unpacked.ptr(), unpacked.size(), true);
++					}
++				} else {
++					respv_unpacked = respv::Shader(packed.code.ptr(), packed.code.size(), true);
++				}
++			}
++			const respv::Shader *respv_stage = &respv_unpacked;
++#else
++			const respv::Shader *respv_stage = i < shader_info->respv_stage_shaders.size() ? &shader_info->respv_stage_shaders[i] : nullptr;
++#endif
++			if (respv_stage != nullptr && !respv_stage->empty()) {
+ #if RECORD_PIPELINE_STATISTICS
+ 				uint64_t respv_start_time = OS::get_singleton()->get_ticks_usec();
+ #endif
+@@ -6222,7 +6250,7 @@ RDD::PipelineID RenderingDeviceDriverVulkan::render_pipeline_create(
+ #if RESPV_DONT_REMOVE_DEAD_CODE
+ 				respv_options.removeDeadCode = false;
+ #endif
+-				if (respv::Optimizer::run(shader_info->respv_stage_shaders[i], respv_spec_constants.ptr(), respv_spec_constants.size(), respv_optimized_data, respv_options)) {
++				if (respv::Optimizer::run(*respv_stage, respv_spec_constants.ptr(), respv_spec_constants.size(), respv_optimized_data, respv_options)) {
+ #if RESPV_VERBOSE
+ 					String spec_constants;
+ 					for (uint32_t j = 0; j < p_specialization_constants.size(); j++) {
+@@ -6232,7 +6260,7 @@ RDD::PipelineID RenderingDeviceDriverVulkan::render_pipeline_create(
+ 						}
+ 					}
+ 
+-					print_line(vformat("re-spirv transformed the shader from %d bytes to %d bytes with constants %s (%d).", shader_info->respv_stage_shaders[i].inlinedSpirvWords.size() * sizeof(uint32_t), respv_optimized_data.size(), spec_constants, p_shader.id));
++					print_line(vformat("re-spirv transformed the shader from %d bytes to %d bytes with constants %s (%d).", respv_stage->inlinedSpirvWords.size() * sizeof(uint32_t), respv_optimized_data.size(), spec_constants, p_shader.id));
+ #endif
+ 
+ 					// Create the shader module with the optimized output.
+diff --git a/drivers/vulkan/rendering_device_driver_vulkan.h b/drivers/vulkan/rendering_device_driver_vulkan.h
+index d123f31..8361b59 100644
+--- a/drivers/vulkan/rendering_device_driver_vulkan.h
++++ b/drivers/vulkan/rendering_device_driver_vulkan.h
+@@ -490,6 +490,15 @@ private:
+ 		VkShaderStageFlags vk_push_constant_stages = 0;
+ 		TightLocalVector<VkPipelineShaderStageCreateInfo> vk_stages_create_info;
+ 		TightLocalVector<VkDescriptorSetLayout> vk_descriptor_set_layouts;
++#ifdef ANDROID_ENABLED
++		// Llamasoft Museum: a shader re-spirv optimizes again for every pipeline (it has specialization constants) is kept packed as it
++		// came (SMOL-V), and unpacked when a pipeline is made: unpacked, the museum's took 800 MB of a phone's memory.
++		struct PackedStage {
++			Vector<uint8_t> code;
++			bool smolv = false;
++		};
++		TightLocalVector<PackedStage> respv_stage_packed;
++#endif
+ 		TightLocalVector<respv::Shader> respv_stage_shaders;
+ 		TightLocalVector<Vector<uint8_t>> spirv_stage_bytes;
+ 		TightLocalVector<uint64_t> original_stage_size;
+-- 
+2.55.0.windows.5
+

@@ -56,9 +56,11 @@ android {
 }
 
 // THE MUSEUM (-Pmuseum: docs/android/ANDROID.md): Godot's library and its activity (../museum)
+// (Godot's library with our patch if it was built: tools/museum/build_godot_android.sh; else the official one, 800 MB heavier)
+def godotAar = ['godot-lib.llamasoft.aar', 'godot-lib.4.8.stable.template_release.aar'].collect { file("${rootDir}/../third_party/godot/android/${it}") }.find { it.exists() }
 if (project.hasProperty('museum')) dependencies {
     implementation project(':museum')
-    implementation files("${repo}/third_party/godot/android/godot-lib.4.8.stable.template_release.aar")
+    implementation files(godotAar)
     implementation platform('org.jetbrains.kotlin:kotlin-bom:2.1.21')
     implementation 'org.jetbrains.kotlin:kotlin-stdlib'
     implementation 'androidx.fragment:fragment:1.8.5'

@@ -4184,7 +4184,21 @@ var _hz_votes := 0
 # A DOORWAY'S OWN VIEW (room6 - room8: a second camera's picture, the window's size) on a phone: its 3D no finer than the visitor's own
 # (50 %: museum_menu.gd) - full size it cost the holodeck twice what the holodeck did.
 func door_view(vp: SubViewport) -> void:
-	if on_phone: vp.scaling_3d_scale = minf(vp.scaling_3d_scale, 0.5)
+	if not on_phone: return
+	vp.scaling_3d_scale = minf(vp.scaling_3d_scale, 0.5)
+	_door_views.append([vp, 0.0])
+
+
+# ... and shut a while, it gives its pictures back (2026-12-31: ~35 MB each, five of them; its room sets the size again when it draws).
+const DOOR_KEEP := 5.0
+var _door_views := []                # [the view, how long it has not drawn]
+func _door_views_rest(delta: float) -> void:
+	for d in _door_views:
+		var vp: SubViewport = d[0]
+		if vp.render_target_update_mode != SubViewport.UPDATE_DISABLED: d[1] = 0.0
+		elif d[1] < DOOR_KEEP:
+			d[1] += delta
+			if d[1] >= DOOR_KEEP: vp.size = Vector2i(2, 2)
 
 
 var _screen_hz := 0.0
@@ -4230,6 +4244,7 @@ func _museum_rate() -> void:
 func _process(delta: float) -> void:
 	var perf_t0 := Time.get_ticks_usec()
 	_museum_rate()
+	if on_phone: _door_views_rest(delta)
 	_touch_step(delta)
 	if first_start != null:   # (the whole size kept until it has decided)
 		if zone == Zone.HALL and not lab.active() and frame_count > 120 and not menu.is_open and not controls_card.is_open and not guide.is_open and first_start.step(get_viewport(), hall_wake >= 1.0, _rate_wanted()): first_start = null

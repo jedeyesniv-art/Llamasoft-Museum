@@ -203,10 +203,23 @@ Tools, once: C:\Android\sdk (platform 35, build-tools 35, NDK 27.2.12479018), C:
   busy moment dropped it to 40 or 30 (25.0 / 33.3 ms, rooms of unlike work alike) and it stayed there, the card at its lowest clock.
   project.godot: window/frame_pacing/android/swappy_mode=0, the rate we ask for (Engine.max_fps). Four walks in turn on a warm phone (37 -
   38 C, --x=maxfps60): 23 and 23 of 26 places at 60, none under 40; the old way 16 and 8. Android's performance hints: not needed so far.
-- OPEN: a real pad; the museum's own memory (2.7 GB).
+- THE MEMORY (2026-12-31, Android's heap profiler on the S24: 3.18 GB in all; it writes 1.6 of that to its swap):
+  - 800 MB: Godot keeps an unpacked copy (re-spirv) of every shader with specialization constants. Our patch keeps them packed, unpacked for each
+    pipeline: third_party/patches/godot, `bash tools/museum/build_godot_android.sh` -> godot-lib.llamasoft.aar, taken by gradle when it is
+    there. (Left to the driver instead: the same memory, but not what it compiled before.)
+  - THE LOADING, the second patch: the compiled pipelines were saved cut short, with a size that made the next start refuse them, so nearly every
+    start compiled them all again (14 s and more between its first two frames). Now whole, every 300 frames if any are new. `--verbose` before the
+    "--" says "Startup PSO cache"; 11 MB is all of them. The first start after an install still compiles them (about 30 s to the hall, then 12).
+  - With both, the S24: 3.19 -> 2.30 GB at the hall; 26 places drawn, 25 at 60.
+  - ~340 MB: Samsung's driver, the shaders and pipelines themselves. Fewer kinds of material is the only way there.
+  - 390 MB of the card's (measured on the PC as a phone, 2340 x 1080): the CRTs' glow levels while asleep (crt_look.gd _glow_size), five doorways' views
+    while shut (main.gd _door_views_rest). A 3D view keeps far more than its size, once drawn.
+  - Measuring: --x=memcheck (the views by maker), memcheck,memparts (the museum taken apart). A PC UNPACKS ETC2: with phonetex its textures read
+    4 - 8 times too large. `perfetto` with heapprofd works on the test app (it is profileable).
+- OPEN: a real pad.
 - GRIDRUNNER++ 1.3.0 (2026-12-31; its frames timed by the screen's own reports): it asks its activity for the screen's rate
   (PortActivity.gameRefresh); as an exhibit the museum's ticks pace it instead.
-- For a release: the licences' rows for Android (Godot, FFmpeg: tools/licences.py has them for the PC's museum edition alone).
+- The licences: tools/licences.py --edition=android-museum (make_assets.py --museum asks for it). No filmbox in the app: no theatre films, no FFmpeg.
 
 ## THE MUSEUM'S FILES (2026-12-31)
 - Not in the .apk (Godot and the scripts add ~28 MB to it): 530 MB of their own, fetched by the launcher the first time "Walk the

@@ -17,7 +17,7 @@ list=build-android/museum/list/museum_files.tsv
 if [ -n "$museum" ] && [ ! -f "$list" ]; then echo "no list of the museum's files: python -I tools/museum/phone_files.py"; exit 1; fi
 bash tools/android/build.sh $abis
 if [ -n "$museum" ]; then bash tools/museum/export_android.sh; fi
-python -I tools/android/make_assets.py "${assets[@]}"
+python -I tools/android/make_assets.py "${assets[@]}" ${museum:+--museum}
 export JAVA_HOME=${JAVA_HOME_ANDROID:-C:/Android/jdk} ANDROID_HOME=${ANDROID_HOME:-C:/Android/sdk}
 bash android/gradlew -p android --console=plain -q -Pabi="${abis// /,}" ${test:+-PtestApp} ${museum:+-Pmuseum} assembleRelease
 apk=build-android/LlamasoftMuseum${test:+Test}.apk

@@ -4,7 +4,8 @@
         -> <out>\\LlamasoftMuseum-Android-museum-<version>.zip, build-android\\museum\\list\\museum_files.tsv (then build the .apk)
 
 A PC release's files, with a phone's own in place of some: Museum\\packed_phone for packed (tex_phone.py), and each film the smallest
-copy made of it (Museum\\loops\\phone, small: film_small.py) under the film's own name - a phone never plays the others.
+copy made of it (Museum\\loops\\phone, small: film_small.py) under the film's own name - a phone never plays the others. Not the
+theatre's films (films/): the app has no player for them (filmbox).
 Nothing changed since the list there: that list stays, its zip the older release's - no new download for anyone, no new zip to put up.
 """
 import hashlib, os, struct, sys, zipfile
@@ -24,7 +25,7 @@ def main():
     out = sys.argv[3] if len(sys.argv) > 3 else os.path.join(ROOT, 'dist')
     version = tag.lstrip('v')
     museum = os.path.join(ROOT, 'Museum')
-    files = {r: p for r, p in tree(src).items() if not r.startswith(('packed/', 'packed_phone/', 'loops/small/', 'loops/phone/'))}
+    files = {r: p for r, p in tree(src).items() if not r.startswith(('packed/', 'packed_phone/', 'loops/small/', 'loops/phone/', 'films/'))}
     files.update({'packed_phone/' + r: p for r, p in tree(os.path.join(museum, 'packed_phone')).items()})
     # (a texture made for a model or picture that is not shipped: left out, as ship_pictures.py does)
     shipped = tree(os.path.join(src, 'packed'))

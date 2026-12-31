@@ -128,6 +128,7 @@ func _init() -> void:
 	_mid_mat.set_shader_parameter("pic", _mix.get_texture())
 	for i in range(1, 6): _face_mat.set_shader_parameter("glow%d" % i, _levels[i].get_texture())
 	picture = _out.get_texture()
+	_glow_size(false, false)
 
 
 # A new picture of the game's own (RGBA bytes, w x h) and how to draw it.
@@ -181,13 +182,34 @@ func _psy_size(on: bool) -> void:
 	_last_us = 0
 
 
+# The glow's levels the same on a phone (2026-12-31: 3.5 MB a screen, 62 screens): at their size while the screen draws with a glow;
+# the halved picture for them only for a wide one.
+var _glow_on := true
+var _mid_on := true
+func _glow_size(on: bool, wide: bool) -> void:
+	if not light: return
+	if on != _glow_on:
+		_glow_on = on
+		for i in _levels.size(): _sized(_levels[i], LEVELS[i] if on else Vector2i(1, 1))
+	if (on and wide) != _mid_on:
+		_mid_on = on and wide
+		_sized(_mid, Vector2i(640, 400) if _mid_on else Vector2i(1, 1))
+
+
+static func _sized(v: SubViewport, size: Vector2i) -> void:
+	v.size = size
+	(v.get_child(0) as ColorRect).size = Vector2(size)
+
+
 var _off := false                    # all its passes are off already
 func _process(delta: float) -> void:
 	if active or not _off: _set_all(SubViewport.UPDATE_DISABLED)   # (62 of them stand in the museum, 1 ms of a phone's frame: once is enough)
 	_off = not active
 	if not active:
 		_idle += delta
-		if _idle > IDLE_FREE: _psy_size(false)
+		if _idle > IDLE_FREE:
+			_psy_size(false)
+			_glow_size(false, false)
 		return
 	_idle = 0.0
 	_out.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -250,6 +272,7 @@ func _glow(source: Texture2D, size: Vector2) -> void:
 		_mid_mat.set_shader_parameter("pic", source)
 		_mid.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		from = _mid.get_texture()
+	_glow_size(true, size.x >= 1280)
 	_level_mats[0].set_shader_parameter("pic", from)
 	for v in _levels: v.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 
