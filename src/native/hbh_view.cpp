@@ -7,7 +7,11 @@
 //   The hammers: BRIGHT cells. Each pass (lines 500-700) line 510's USR moves every bright attribute down a row
 //       (rows 0-20 at once; one landing on a coloured cell takes it out with it), so they fell a cell a pass in a
 //       jerk. Drawn here a row higher, coming down to their cell through the pass (the glide's lag, as Chico's).
-// Only while play's lines run: a head blow (4000-), a lost life (6000-), the title and the story are as drawn.
+//   His death (6000: ten times one pose, then the other, by the same lines as his steps, st left as it was): the pose the
+//       game has last drawn whole, never two halves; the hammers stay where they are.
+//   The title (8030-8080): Chico glides along under the letters, and the one hammer falls (a cell a step, faster and
+//       faster), its place the FOR loop's x. Everything there is BRIGHT: no hammers but that one.
+// The rest (the story, a new game's and the end's pages) is as drawn.
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -32,6 +36,8 @@ struct State {
   // routine works up the screen for most of a frame, and a picture made meanwhile had some moved and some not
   uint8_t before[kHammerCells] = {};
   double before_at = -1;
+  int from = -1;    // the line play was at last outside the subroutines (1000-1190, 2000-2020, 3500): who called them
+  int pose = 1;     // the pose last drawn whole: 2 (line 1050's), 1 (line 1110's)
 };
 State g_h;
 
@@ -48,13 +54,46 @@ bool Hammer(int cell) {
 bool Moving() { return zxlite::BasicLine() == 510 && g_h.before_at == g_h.fall_at; }
 
 bool InPlayLoop(int line) { return line >= 500 && line <= 700; }
-bool Playing() {
+bool Sub(int line) {
+  return (line >= 1000 && line <= 1190) || (line >= 2000 && line <= 2020) || line == 3500 || (line >= 4000 && line <= 4080);
+}
+int From() {   // the line now, or the one the subroutine running was called from
   const int line = zxlite::BasicLine();
-  return InPlayLoop(line) || (line >= 1000 && line <= 1190) || (line >= 2000 && line <= 2020) || line == 3500 ||
-         (line >= 5000 && line <= 5030);
+  return Sub(line) ? g_h.from : line;
+}
+bool Dying() { const int f = From(); return f >= 6000 && f <= 6030; }
+bool Title() { const int f = From(); return f >= 8030 && f <= 8080; }
+bool InPlay() {   // (his hammers fall: the title's one is a thing of its own)
+  const int f = From();
+  return InPlayLoop(f) || (f >= 5000 && f <= 5030) || Dying();
+}
+bool Playing() { return InPlay() || Title(); }
+
+// The title's hammer: the row it is at (0: not falling).
+int TitleHammer() {
+  const int line = zxlite::BasicLine();
+  double x = 0;
+  if (line < 8070 || line > 8080 || !zxlite::NumVar("x", &x) || x < 2 || x > 15) return 0;
+  return int(x);
 }
 
-void Object(int, cellview::Obj* o) {
+void Object(int i, cellview::Obj* o) {
+  if (i == 1) {
+    const int row = TitleHammer();
+    if (!row) return;
+    o->live = true;
+    o->kind = 2;
+    o->x = o->hx = 26;
+    o->y = o->hy = row;
+    o->always = true;   // (x goes on before the line prints it)
+    o->Add(0, 0, '*', ' ', -1, 4 + 8);
+    o->Hide(0, -1, '*', ' ');   // (its last cell, until the line has cleared it)
+    return;
+  }
+  const int now = zxlite::BasicLine();
+  if (now >= 0 && !Sub(now)) g_h.from = now;
+  if (now == 1060 || now == 1090) g_h.pose = 2;
+  else if (now == 1120 || now == 1190) g_h.pose = 1;
   // (each sample: the hammers' move - the CPU at the RET of the routine (it starts at USR "a" + 46 and goes on at USR "a")
   const uint8_t* m = zxlite::RamW();
   const uint16_t udg = uint16_t(m[23675] | m[23676] << 8);
@@ -90,13 +129,19 @@ void Object(int, cellview::Obj* o) {
   o->y = o->hy = 16;
   o->always = true;
   // (his colours: the head yellow, the body cyan, the legs magenta, the bag green - INK 6 / 5 / 3 / 4, as line 1050)
-  const bool a = int(g_h.st) == 2;
+  const bool dying = Dying();   // (st says nothing then)
+  const bool a = dying ? g_h.pose == 2 : int(g_h.st) == 2;
+  const int bright = Title() ? 8 : 0;
   // (his cells, hidden, show the screen's "*" in black ink - as the game erases him)
-  o->Add(1, 0, 'a', -1, 0, 6);
+  o->Add(1, 0, 'a', -1, 0, 6 + bright);
   const char* mid = a ? "bcd" : "ecf";
   const char* low = a ? "hgf" : "egi";
-  for (int k = 0; k < 3; ++k) o->Add(k, 1, uint8_t(mid[k]), -1, 0, 5), o->Add(k, 2, uint8_t(low[k]), -1, 0, 3);
+  for (int k = 0; k < 3; ++k) o->Add(k, 1, uint8_t(mid[k]), -1, 0, 5 + bright), o->Add(k, 2, uint8_t(low[k]), -1, 0, 3 + bright);
   if (g_h.cash > 0 && x + 3 < 32) o->Add(3, a ? 1 : 2, '+', -1, 0, 4);
+  if (dying) {   // (the other pose, as far as the game has it: never both)
+    for (int k = 0; k < 3; ++k) o->Hide(k, 1, uint8_t((a ? "ecf" : "bcd")[k]), -1, 0), o->Hide(k, 2, uint8_t((a ? "egi" : "hgf")[k]), -1, 0);
+    o->Hide(3, a ? 2 : 1, '+', -1, 0);
+  }
   // (from line 600 to 1050 the game's Chico is still at his old cells (ox): hidden there too, either pose, the bag)
   const int old = int(g_h.ox) - x;
   if (old != 0 && std::abs(old) <= 1) {
@@ -122,7 +167,7 @@ bool SwapCell(int cell, uint8_t* ch, uint8_t* col) {
 }
 void Render(lr::Frame& out, cellview::SwapFn swap) {
   g_swap = swap;
-  g_hammers = Playing() && g_h.fall_at >= 0;
+  g_hammers = InPlay() && g_h.fall_at >= 0;
   zxlite::RenderScreen(out, SwapCell);
   if (!g_hammers) return;
   zxlite::Refine(out, 4);   // (0.7 of a pixel a frame: in whole ones they stood still every third)
@@ -141,7 +186,7 @@ const cellview::Screen kScreen{cellview::kZxScreen.cols, cellview::kZxScreen.row
                                cellview::kZxScreen.color, Render, cellview::kZxScreen.draw,
                                cellview::kZxScreen.observe, cellview::kZxScreen.refine,
                                cellview::kZxScreen.draw_fine};
-const cellview::Def kDef{0, 1, 0, '*', Object, FirstStep, nullptr, 1, nullptr, false, &kScreen, true};
+const cellview::Def kDef{0, 2, 0, '*', Object, FirstStep, nullptr, 1, nullptr, false, &kScreen, true};
 
 }  // namespace
 
