@@ -3187,6 +3187,70 @@ void BlitterMidsummer2(void)
             goto fc_inner_done;
          }
 
+         /*=================================================================
+          * COLLAPSED INNER LOOP -- SCALED / ROTATED 16BPP COPY, SHADED
+          * (Llamasoft Museum; Defender 2000's mode menu: one of 26,880
+          * pixels every frame, a third of its time in the state machine.)
+          *
+          * Pixel mode, A1 -> A2, A1 stepped by its fractional increment,
+          * A2 by a pixel; data = the source pixel, its intensity byte moved
+          * by IINC and held (SRCSHADE); no comparator, no window, no Z.
+          * sread -> dread -> dwrite in one: the destination is read there
+          * but never used (LFU = S, every byte of the pixel written), and of
+          * the rest only the pointers outlive the inner loop (GOURZ, which
+          * SRCSHADE wants set, moves a computed Z nobody writes).
+          *=================================================================*/
+         if (!never_ends && !phrase_mode && dsta2 && srcen && !srcenx && !srcenz
+               && dsten && !dstenz && !dstwrz && srcshade && lfufunc == 0x0C
+               && !gourd && !adddsel && !patdsel && !bcompen && !dcompen
+               && !bkgwren && !clip_a1 && zmode == 0 && srcshift == 0
+               && pixsize == 4 && a1_pixsize == 4 && a2_pixsize == 4
+               && a1addx == 3 && !a1addy && a2addx == 1 && !a2addy && !a2xsign
+               && !topben && !shadowHiresActive)
+         {
+            const uint16_t sc_shade = (uint16_t)((iinc & 0x00FFFFFF) >> 16);
+
+            while (true)
+            {
+               uint32_t sc_from, sc_to, sc_pix, sc_sum;
+               uint16_t sc_was, sc_d;
+               uint8_t sc_co;
+               int16_t sc_y;
+
+               PERF_INC(blitter_inner);
+               ADDRGEN(&sc_from, &sc_pix, false, false/*zaddr*/,
+                     a1_x, a1_y, a1_base, a1_pitch, 4, a1_width, a1_zoffset,
+                     a2_x, a2_y, a2_base, a2_pitch, 4, a2_width, a2_zoffset,
+                     a1_ya_cached, a2_ya_cached);
+               ADDRGEN(&sc_to, &sc_pix, true, false/*zaddr*/,
+                     a1_x, a1_y, a1_base, a1_pitch, 4, a1_width, a1_zoffset,
+                     a2_x, a2_y, a2_base, a2_pitch, 4, a2_width, a2_zoffset,
+                     a1_ya_cached, a2_ya_cached);
+               ADD16SAT(&sc_d, &sc_co, blitter_read_word(sc_from), sc_shade,
+                     0, true, true, true);
+               blitter_write_word(sc_to, sc_d);
+
+               sc_sum = (uint32_t)a1_frac_x + a1_incf_x;
+               a1_frac_x = (uint16_t)sc_sum;
+               a1_x = (int16_t)(a1_x + a1_inc_x + (int)(sc_sum >> 16));
+               sc_sum = (uint32_t)a1_frac_y + a1_incf_y;
+               a1_frac_y = (uint16_t)sc_sum;
+               sc_y = (int16_t)(a1_y + a1_inc_y + (int)(sc_sum >> 16));
+               if (sc_y != a1_y)
+               {
+                  a1_y = sc_y;
+                  a1_ya_cached = addrgen_ya((uint16_t)a1_y, a1_width);
+               }
+               a2_x++;
+
+               sc_was = icount;
+               icount--;
+               if (icount == 0 || ((icount & 0x8000) && !(sc_was & 0x8000)))
+                  break;
+            }
+            goto fc_inner_done;
+         }
+
          while (true)
          {
 #ifdef BENCH_PROFILE

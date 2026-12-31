@@ -70,6 +70,10 @@ are Tempest2k's, moved word for word: read their paths with the table here.
   instrumented build in build-pgo-gen; a changed profile rebuilds vj_core / d2k). Headless 3.67 -> 3.43 (code) ->
   3.04 ms (PGO); boot + title + hall of fame (3300 frames) 9.33 -> 8.14 -> 7.09 s. 17 / 18 window shots identical (the
   same 18th), --d2kcheck exact on the title screens and every bench state.
+- THE MODE MENU (GitHub #24, 2026-12-31: "tanks for 5.5 seconds"; the owner: "crunchy"): it cost more than play. One blit of 26,880
+  pixels a frame (command $41802F09: the zoomed, shaded picture) went through the blitter's state machine, three rounds a pixel.
+  blitter.c has a collapsed loop for it (SCALED / ROTATED 16BPP COPY, SHADED). Menu 3.53 -> 2.23 ms a frame (headless);
+  RAM at 51 frames, 5 runs (menu pages, play), and the sound: identical to the old exe. The Deck itself: not measured.
 - Next candidates: emulation on its own thread (overlaps draw + present, ~3-4 ms of the Deck's frame; Draw reads
   ~20 globals of the capture - g_cur, g_items, g_ghosts, g_prev_scene, g_gpu... - which would need double buffering).
 
