@@ -1128,7 +1128,7 @@ int main(int argc, char** argv) {
     h.window = SDL_CreateWindow("Super Gridrunner", opt.win_w > 0 ? opt.win_w : win_w * 4,
                                 opt.win_h > 0 ? opt.win_h : win_h * 4,
                                 SDL_WINDOW_RESIZABLE | (opt.win_w > 0 ? 0 : SDL_WINDOW_HIGH_PIXEL_DENSITY) |
-                                    (exhibit::On() ? SDL_WINDOW_HIDDEN : 0));
+                                    (exhibit::On() ? exhibit::kWindowFlags : 0));
     h.renderer = h.window ? crt::CreateRenderer(h.window) : nullptr;
     if (!h.renderer) {
       LOG("window: %s", SDL_GetError());

@@ -29,6 +29,13 @@ struct Tick {
 // Listens on 127.0.0.1:port and waits for the museum (up to wait_ms). False: nobody came.
 bool Open(int port, int wait_ms = 15000);
 bool On();
+// An exhibit's window flags: SDL_WINDOW_HIDDEN on a PC. None on Android: there is no window there at all (exhibit_host.cpp:
+// SDL's offscreen driver), and SDL throws away all that is drawn to a hidden one there - every picture came out empty.
+#ifdef __ANDROID__
+constexpr uint64_t kWindowFlags = 0;
+#else
+constexpr uint64_t kWindowFlags = 0x8;   // (SDL_WINDOW_HIDDEN)
+#endif
 void Close();
 // The picture for the last tick: w x h pixels, 4 bytes each (R, G, B, A in memory), rows `pitch` bytes apart.
 // work_us: what the program spent on it (shown in the museum).

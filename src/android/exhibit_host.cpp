@@ -51,6 +51,14 @@ int main(int argc, char** argv) {
   const ssize_t n = readlink("/proc/self/exe", self, sizeof self - 1);
   std::string libs = n > 0 ? std::string(self, size_t(n)) : std::string();
   libs = libs.substr(0, libs.rfind('/'));
+  // (a library asked for by its bare name - an emulator core, src/lightsynth/lr_host.cpp - is looked for where the linker was
+  // told at the START of a program: told, and started again in its own place)
+  const char* told = getenv("LD_LIBRARY_PATH");
+  if (!told || libs != told) {
+    setenv("LD_LIBRARY_PATH", libs.c_str(), 1);
+    execv(self, argv);
+    std::perror("exec");
+  }
   const std::string program = argv[1], lib = libs + "/lib" + program + ".so";
   setenv("LM_BASE", argv[2], 1);
   setenv("LM_OUTSIDE", argv[3], 1);
@@ -61,17 +69,19 @@ int main(int argc, char** argv) {
   setenv("TMPDIR", argv[2], 1);
   setenv("SDL_VIDEO_DRIVER", "offscreen,dummy", 0);
   setenv("SDL_RENDER_DRIVER", "opengles2,software", 0);   // (the phone's own chip, drawn to no window: EGL)
-  setenv("LD_LIBRARY_PATH", libs.c_str(), 1);
+  setenv("SDL_VULKAN_LIBRARY", "libvulkan.so", 0);   // (SDL's offscreen driver asks for Linux's libvulkan.so.1: Neon)
   if (chdir(argv[2]) != 0) std::perror("chdir");
   // (what it says, kept: the player's userdata/logs/exhibit_<program>.log)
   const std::string said = std::string(argv[3]) + "/userdata/logs/exhibit_" + program + ".log";
-  if (std::freopen(said.c_str(), "w", stderr)) std::setvbuf(stderr, nullptr, _IOLBF, 0), dup2(fileno(stderr), fileno(stdout));
-  for (int i = 1; i < argc; ++i) std::fprintf(stderr, "%s ", argv[i]);
-  std::fprintf(stderr, "\n");
+  // (the music box ANSWERS on its output, read by the museum: src/museum/music.gd)
+  const bool answers = program == "musicbox";
+  if (!answers && std::freopen(said.c_str(), "w", stderr)) std::setvbuf(stderr, nullptr, _IOLBF, 0), dup2(fileno(stderr), fileno(stdout));
+  for (int i = 1; i < argc && !answers; ++i) std::fprintf(stderr, i + 1 < argc ? "%s " : "%s\n", argv[i]);
   void* h = dlopen(lib.c_str(), RTLD_NOW | RTLD_GLOBAL);
   if (!h) { std::fprintf(stderr, "exhibit_host: %s\n", dlerror()); return 3; }
   using Main = int (*)(int, char**);
   Main run = reinterpret_cast<Main>(dlsym(h, "SDL_main"));
+  if (!run) run = reinterpret_cast<Main>(dlsym(h, "main"));   // (a plain program, without SDL: the music box)
   if (!run) { std::fprintf(stderr, "exhibit_host: no SDL_main in %s\n", lib.c_str()); return 4; }
   if (auto load = reinterpret_cast<jint (*)(JavaVM*, void*)>(dlsym(h, "JNI_OnLoad"))) load(NoJava(), nullptr);
   // (SDL makes its locks in nativeSetupJNI, and waits for the activity to be in front before it makes a renderer: told so, as SDLActivity.java would)
@@ -84,7 +94,7 @@ int main(int argc, char** argv) {
   for (int i = 4; i < argc; ++i) a.push_back(argv[i]);
   a.push_back(nullptr);
   const int code = run(int(a.size()) - 1, a.data());
-  std::fprintf(stderr, "it ended: %d\n", code);
+  if (!answers) std::fprintf(stderr, "it ended: %d\n", code);
   std::fflush(nullptr);
   _exit(code);
 }

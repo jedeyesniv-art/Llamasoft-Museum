@@ -158,9 +158,15 @@ static func here(exe: String, args: PackedStringArray) -> Array:
 	var a := PackedStringArray([bare, Paths.collection(), Paths.outside()])
 	for x in args: a.append(x.replace("\\", "/"))
 	# (the light synths hear the PC; Android lets no program hear another: a beat of their own, as the bedroom's sky has)
-	if bare in ["vlm", "vlm2"] and not Array(args).any(func(x): return x.begins_with("--music=")):
+	if (bare in ["vlm", "vlm2", "psychedelia", "colourspace"] or (bare == "tripatron" and args.has("--showcase"))) and not Array(args).any(func(x): return x.begins_with("--music=")):
 		a.append("--music=" + Paths.at("Museum/sky_beat.wav"))
 	return [libs.path_join("libexhibit.so"), a]
+
+
+# Is this program of ours here? (Android has no .exe to look for: the app says which programs it carries.)
+static func has(exe: String) -> bool:
+	if OS.get_name() == "Android": return Paths.programs().has(exe.replace("\\", "/").get_file().trim_suffix(".exe").to_lower())
+	return FileAccess.file_exists(exe)
 
 
 static func start(exe: String, args: PackedStringArray) -> int:

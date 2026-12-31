@@ -461,7 +461,7 @@ func _working(id: String, title: String, at: Vector3, yaw: float, controls: Stri
 		for t in main.tries: if str(t).begins_with("arcfilm"): filmed = true
 		if not filmed: c.exhibit.use_raw_look()
 		c.exhibit.more_pads = int(id == "pong")
-		if not FileAccess.file_exists(dir.path_join(_exe(c))): c.note = "no d2k.exe (build.bat)"
+		if not Starter.has(dir.path_join(_exe(c))): c.note = "no d2k.exe (build.bat)"
 		elif not FileAccess.file_exists(Paths.at(D2K_CART)): c.note = "no Defender 2000 cartridge (" + D2K_CART + ")"
 	elif dir == "" or not FileAccess.file_exists(dir.path_join(_exe(c))):
 		c.note = "not installed (Steam)"

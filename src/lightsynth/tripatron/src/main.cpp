@@ -1047,7 +1047,7 @@ int main(int argc, char** argv) {
     c.window = SDL_CreateWindow(c.title.c_str(), opt.window_w > 0 ? opt.window_w : st::kScreenW * 4,
                                 opt.window_h > 0 ? opt.window_h : st::kScreenH * 4,
                                 SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY |
-                                    (exhibit::On() ? SDL_WINDOW_HIDDEN : 0) |
+                                    (exhibit::On() ? exhibit::kWindowFlags : 0) |
                                     (opt.show_x != INT_MIN ? SDL_WINDOW_HIDDEN | SDL_WINDOW_NOT_FOCUSABLE | LS_SHOWCASE_WINDOW_EXTRA : 0));
     if (c.window && opt.show_x != INT_MIN) {   // the Lightshow: off-screen from the start (the launcher never moves it)
       // a tool window (no taskbar button), set while hidden, in our own process - not SDL's UTILITY flag: that makes

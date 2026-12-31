@@ -1722,7 +1722,7 @@ int main(int argc, char** argv) {
     c.window = SDL_CreateWindow("Llamasoft on the Atari", opt.window_w > 0 ? opt.window_w : st::kScreenW * 4,
                                 opt.window_h > 0 ? opt.window_h : st::kScreenH * 4,
                                 SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY |
-                                    (exhibit::On() ? SDL_WINDOW_HIDDEN : 0));
+                                    (exhibit::On() ? exhibit::kWindowFlags : 0));
     c.renderer = crt::CreateRenderer(c.window);
     if (c.renderer) crt::Init(c.renderer);
     SDL_SetRenderVSync(c.renderer, exhibit::On() ? 0 : 1);  // (the museum's ticks are the vsync)

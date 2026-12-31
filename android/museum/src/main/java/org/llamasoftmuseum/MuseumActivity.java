@@ -29,6 +29,9 @@ public class MuseumActivity extends GodotActivity {
         // (the screen steady at 60: left to itself it went 48, 60, 80 as the museum's rate moved, and the games' ticks with it)
         android.view.WindowManager.LayoutParams p = getWindow().getAttributes();
         p.preferredRefreshRate = 60f;
+        // (the whole screen, under the camera too: a black strip at its side otherwise. The buttons keep clear of it)
+        if (android.os.Build.VERSION.SDK_INT >= 28)
+            p.layoutInDisplayCutoutMode = android.os.Build.VERSION.SDK_INT >= 30 ? 3 : 1;   // (ALWAYS : SHORT_EDGES)
         getWindow().setAttributes(p);
         if (!native_) return;
         Thread t = new Thread(() -> {
@@ -39,6 +42,21 @@ public class MuseumActivity extends GodotActivity {
         });
         t.setDaemon(true);
         t.start();
+    }
+
+    // (the phone's own bars away, and again after each time something else was in front)
+    @Override
+    public void onWindowFocusChanged(boolean here) {
+        super.onWindowFocusChanged(here);
+        if (!here) return;
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            // (nothing kept back at the edges: the camera's side too)
+            getWindow().setDecorFitsSystemWindows(false);
+            android.view.WindowInsetsController c = getWindow().getInsetsController();
+            if (c == null) return;
+            c.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            c.hide(android.view.WindowInsets.Type.systemBars());
+        } else getWindow().getDecorView().setSystemUiVisibility(0x1706);   // (sticky immersive, full screen, laid out under the bars)
     }
 
     private File base() { return new File(getFilesDir(), "app"); }
@@ -63,6 +81,8 @@ public class MuseumActivity extends GodotActivity {
             godots.addAll(all.subList(0, Math.max(0, cut)));
             ours.addAll(all.subList(cut + 1, all.size()));
         }
+        a.add("--edge_to_edge");   // (the whole screen, under the camera too: a black strip at its side otherwise)
+        a.add("--fullscreen");
         a.addAll(godots);
         a.add("--");
         a.add("--collection=" + base().getPath());

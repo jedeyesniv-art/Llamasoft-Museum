@@ -11,6 +11,7 @@
 # from the cartridge through the music box as it goes (room4.gd _playlist).
 extends RefCounted
 const Paths := preload("res://paths.gd")
+const Starter := preload("res://starter.gd")
 
 const MADE := [
 	["track01_vlm.wav", 0, ["--gain=0.0008", "--float"]],
@@ -20,7 +21,7 @@ const MADE := [
 
 static func make() -> void:
 	var box := Paths.at("build/musicbox.exe")
-	if not FileAccess.file_exists(box): return
+	if not Starter.has(box): return
 	var dir := Paths.at("Museum/audio/t3k")
 	for m in MADE:
 		var out := dir.path_join(m[0])
@@ -29,6 +30,6 @@ static func make() -> void:
 		var args := PackedStringArray(["--album=t3k", "--track=%d" % m[1], "--out=" + out.replace("/", "\\"),
 			"--root=" + Paths.library().replace("/", "\\")]) + PackedStringArray(m[2])
 		var said := []
-		var code := OS.execute(box, args, said, true)
+		var code := OS.execute(box, args, said, true) if OS.get_name() != "Android" else Starter.run(box, args, said)
 		if code == 0: print("tempest music: made ", out)
 		else: print("tempest music: not made (", m[0], ": no Tempest 3000 here?) ", str(said[0] if said.size() else "").strip_edges())

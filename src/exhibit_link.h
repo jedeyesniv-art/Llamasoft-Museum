@@ -66,7 +66,7 @@ struct Link {
   }
   bool On() const { return on && exhibit::On(); }
   void Ready() { if (on) vpad.Open(); }
-  SDL_WindowFlags WindowFlags() const { return on ? SDL_WINDOW_HIDDEN : 0; }
+  SDL_WindowFlags WindowFlags() const { return on ? kWindowFlags : 0; }
   double Hz(double otherwise) const { return on ? double(tick.hz > 1 ? tick.hz : 60) : otherwise; }
   bool Playing() const { return on && (tick.flags & 1); }
   float Volume() const { return on ? tick.volume / 255.f : 1.f; }   // the museum's: by how near the visitor is

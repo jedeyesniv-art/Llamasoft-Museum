@@ -93,6 +93,14 @@ void Put(const Frame& f, int x, int y, uint32_t w) {
   p[0] = uint8_t(w >> 24); p[1] = uint8_t(w >> 16); p[2] = uint8_t(w >> 8); p[3] = uint8_t(w);
 }
 
+// A pixel of a frame as DMA addresses it (11-bit coordinates, linear in the 360-wide buffer); rows we don't have
+// (never drawn on the N501) are black, as cleared.
+uint32_t FbRead(const Frame& f, uint32_t x, uint32_t y) {
+  const size_t at = size_t(y & 0x7FF) * size_t(f.stride) + (x & 0x7FF);
+  if (at >= size_t(f.stride) * size_t(f.rows)) return 0x10808000;
+  return Get(f, int(at % size_t(f.stride)), int(at / size_t(f.stride)));
+}
+
 constexpr uint32_t kRec = 0x20100080, kTile = 0x201009B0, kLine = 0x20100E50;
 
 }  // namespace
@@ -245,7 +253,7 @@ void Feedback(Ctx& ctx, const Frame& src, const Frame& dst) {
           for (int k = 0; k < 16; ++k) {
             const int x = tx + k, y = ty + r;
             const bool in = x >= 0 && x < bw && y >= 0 && y < bh;
-            m.Set(kTile + uint32_t(r * 64 + k * 4), in ? Get(src, x + (shx >> 16), y + (shy >> 16)) : edge);
+            m.Set(kTile + uint32_t(r * 64 + k * 4), in ? FbRead(src, uint32_t(x + (shx >> 16)), uint32_t(y + (shy >> 16))) : edge);
           }
         const int32_t lu = bu + shx - ((tu + (shx >> 16)) << 16), lv = bv + shy - ((tv + (shy >> 16)) << 16);
         for (int32_t row = 0; row < bhgt; ++row) {
@@ -1893,13 +1901,6 @@ namespace {
 
 constexpr uint32_t kWarpTile = 0x201007F0, kWarpOut = 0x20100A00, kWarpSine = 0x20100B10;
 
-// A pixel of a frame as DMA addresses it (11-bit coordinates, linear in the 360-wide buffer); rows we don't have
-// (never drawn on the N501) are black, as cleared.
-uint32_t FbRead(const Frame& f, uint32_t x, uint32_t y) {
-  const size_t at = size_t(y & 0x7FF) * size_t(f.stride) + (x & 0x7FF);
-  if (at >= size_t(f.stride) * size_t(f.rows)) return 0x10808000;
-  return Get(f, int(at % size_t(f.stride)), int(at / size_t(f.stride)));
-}
 void FbWrite(const Frame& f, uint32_t x, uint32_t y, uint32_t w) {
   const size_t at = size_t(y & 0x7FF) * size_t(f.stride) + (x & 0x7FF);
   if (at < size_t(f.stride) * size_t(f.rows)) Put(f, int(at % size_t(f.stride)), int(at / size_t(f.stride)), w);

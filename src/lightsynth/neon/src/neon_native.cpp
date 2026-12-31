@@ -334,6 +334,9 @@ int main(int argc, char** argv) {
   SDL_Renderer* ren = nullptr;
   {
     SDL_PropertiesID props = SDL_CreateProperties();
+#ifdef __ANDROID__   // (THE MUSEUM there: no window at all, and no Vulkan surface to be had - drawn into a texture, below)
+    if (!museum.on)
+#endif
     SDL_SetPointerProperty(props, SDL_PROP_RENDERER_CREATE_WINDOW_POINTER, win);
     SDL_SetStringProperty(props, SDL_PROP_RENDERER_CREATE_NAME_STRING, "gpu");
 #ifdef __APPLE__
@@ -350,6 +353,9 @@ int main(int argc, char** argv) {
   if (!ren) Fail(std::string("Neon needs Metal (SDL's GPU renderer): ") + SDL_GetError());
 #elif defined(__ANDROID__)
   if (!ren) Fail(std::string("Neon needs Vulkan: ") + SDL_GetError());
+  if (museum.on)
+    SDL_SetRenderTarget(ren, SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, std::max(320, REXCVAR_GET(window_width)),
+                                               std::max(180, REXCVAR_GET(window_height))));
 #else
   if (!ren) Fail(std::string("Neon needs Direct3D 12 (SDL's GPU renderer): ") + SDL_GetError());
 #endif
@@ -541,7 +547,7 @@ int main(int argc, char** argv) {
       else SDL_SetTextureBlendMode(picture, SDL_BLENDMODE_NONE);
     }
     int ow = 0, oh = 0;
-    SDL_GetRenderOutputSize(ren, &ow, &oh);
+    SDL_GetCurrentRenderOutputSize(ren, &ow, &oh);   // (the window, or the picture in its place: Android's museum)
     SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
     SDL_RenderClear(ren);
     if (picture && played > 0) {   // 16:9 as big as fits

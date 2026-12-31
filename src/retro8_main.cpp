@@ -4340,7 +4340,7 @@ int main(int argc, char** argv) {
   if (exhibit_raw) c64lite::SetFineCap(2);   // (the game's own picture to the museum: glides at half pixels, not quarters)
   SDL_Window* win = SDL_CreateWindow(g_ver->name, win_w > 0 ? win_w : 1280, win_h > 0 ? win_h : 960,
                                      SDL_WINDOW_RESIZABLE | (win_w > 0 ? 0 : SDL_WINDOW_HIGH_PIXEL_DENSITY) |
-                                         (exhibit_port > 0 ? SDL_WINDOW_HIDDEN : 0));
+                                         (exhibit_port > 0 ? exhibit::kWindowFlags : 0));
   // An exhibit draws in its hidden window as any game does - the CRT looks and all - and the picture is read back
   // from the graphics card for the museum. --exhibit-cpu: on a surface in memory instead (SDL's software renderer;
   // no CRT look).

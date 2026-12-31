@@ -40,6 +40,7 @@
 # Tests: --x=warp15 (the landing), warp16 (the living room), warp20 (its armchair), voidlookN, voidwalk, neonpad, neonfront,
 # nomusic, noneon, sofa, sg, sgplay, grr, grrplay, grrgo, grrlevelN, grrpics, tvmenu, neonplay, allard.
 extends Node3D
+const Starter := preload("res://starter.gd")   # (the museum's programs started by it)
 const Paths := preload("res://paths.gd")
 const SteamGames := preload("res://steam_games.gd")
 
@@ -288,7 +289,7 @@ func setup(main_: Node, room5_: Node, ud: String, port: int) -> void:
 	neon.keep_states = true
 	neon.read_thread = Exhibit.readers
 	neon.asleep = true
-	neon_ok = FileAccess.file_exists(Paths.at("build/lightsynth/neon/neon.exe"))
+	neon_ok = Starter.has(Paths.at("build/lightsynth/neon/neon.exe"))
 	desk = SynthDesk.new()
 	add_child(desk)
 	desk.setup(main, room5.room4.box, "neon_void", ud, ["neon", "music"], DEFAULT_LOOK)

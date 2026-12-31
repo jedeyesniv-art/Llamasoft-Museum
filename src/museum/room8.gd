@@ -742,7 +742,7 @@ func _synth_note(id: String) -> String:
 	var e := _synth(id)
 	if e == null: return "NOT HERE"
 	var exe: String = "retro8.exe" if e.program == "" else e.program
-	return "" if FileAccess.file_exists(Exhibit.base_dir().path_join(exe)) else "NOT BUILT"
+	return "" if Starter.has(Exhibit.base_dir().path_join(exe)) else "NOT BUILT"
 
 
 func _start_rescue() -> void:

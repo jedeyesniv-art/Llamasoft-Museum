@@ -1244,6 +1244,7 @@ status" (end of the T3K section); per-type details in the PLAN sections above it
 - THE SHATTER: the pieces stayed on the web because the explosion shader (VTST with its write bit set) tests how far the
   blast has passed a piece AND keeps the value; the core only did the test. Patch 0013; the shader cache's version is
   17, so old caches are remade. Now as the PC beta's Explosion1_vv.cso has it: they fly, turn, change colour and go.
+- A further 1000 full-length starts (994 past the failing point), optimisations on: none bad (2026-12-31).
 - OPEN: a rare bad start. 2 starts of about 900 with the optimisations on, 0 of about 225 with them off, wrote their
   vertices through an empty pointer (first bad write 0x0, pc 0x810434e4) from the first drawn frame on, for the whole run.
   Seen headless only. NOT the game's unlocked buffer allocator (0x810007e4): with 2 ms pauses put inside it, 10 of 10

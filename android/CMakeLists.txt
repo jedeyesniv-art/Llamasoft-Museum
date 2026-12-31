@@ -96,6 +96,13 @@ add_executable(exhibit "${REPO}/src/android/exhibit_host.cpp")
 set_target_properties(exhibit PROPERTIES PREFIX lib SUFFIX .so)
 target_link_options(exhibit PRIVATE -Wl,-z,max-page-size=16384)
 target_link_libraries(exhibit PRIVATE dl)
+# The museum's music box (cmake/musicbox.cmake): a plain program, no SDL
+add_library(musicbox SHARED "${REPO}/src/musicbox/musicbox.cpp" "${REPO}/src/musicbox/albums.cpp" "${REPO}/src/musicbox/own_music.cpp"
+  "${REPO}/src/musicbox/wma_win.cpp" "${REPO}/src/musicbox/musicbox_listen.cpp" "${REPO}/src/tempest/t3k_runtime/stb_vorbis.c"
+  "${REPO}/third_party/vice-libretro/libretro-common/formats/mod/rmodtracker.c")
+target_include_directories(musicbox PRIVATE "${REPO}/third_party/vice-libretro/libretro-common/include" "${REPO}/third_party/miniaudio"
+  "${REPO}/src/tempest/t3k_runtime")
+target_link_options(musicbox PRIVATE -Wl,-z,max-page-size=16384 -Wl,--no-undefined)
 add_library(museum_mem SHARED "${REPO}/src/android/museum_mem.cpp")
 target_link_options(museum_mem PRIVATE -Wl,-z,max-page-size=16384)
 

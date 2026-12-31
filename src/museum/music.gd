@@ -42,7 +42,7 @@ func setup(root: String, userdata: String) -> void:
 	_root = Paths.library()   # (the Collection's game files: the music is read from them)
 	_cache = userdata.path_join("music_box")
 	exe = Paths.at("build/musicbox.exe")
-	if not FileAccess.file_exists(exe):
+	if not Starter.has(exe):
 		listed = true   # (no music box: no albums)
 		return
 	DirAccess.make_dir_recursive_absolute(_cache)
@@ -78,7 +78,7 @@ func title(id: String, n: int) -> String:
 
 # One track as a WAV on disk: its path ("": it could not be read). BLOCKS - from a worker thread.
 func fetch(id: String, n: int) -> String:
-	if exe == "" or not FileAccess.file_exists(exe): return ""
+	if exe == "" or not Starter.has(exe): return ""
 	var path := _cache.path_join("%s_%02d.wav" % [id, n])
 	_lock.lock()
 	var have := _made.has(path) and FileAccess.file_exists(path)
@@ -108,7 +108,7 @@ func listen(want: bool, who := "") -> void:
 	if on == _listening: return
 	_listening = on
 	if on:
-		if exe == "" or not FileAccess.file_exists(exe): return
+		if exe == "" or not Starter.has(exe) or OS.get_name() == "Android": return   # (Android: no program hears another)
 		_ears = OS.execute_with_pipe(exe, PackedStringArray(["--listen"]), true)   # (blocking reads: _hear waits for each line)
 		if _ears.is_empty(): return
 		_ear_thread = Thread.new()

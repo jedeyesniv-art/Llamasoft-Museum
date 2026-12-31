@@ -147,8 +147,26 @@ Tools, once: C:\Android\sdk (platform 35, build-tools 35, NDK 27.2.12479018), C:
   no highlights but on polished things (main.gd _phone_light); skin 40.2 -> 39.9 C over 80 s, before 36.7 -> 38.9 and climbing.
   LAMPS ARE THE REST (4 - 5 ms there), but fading them at 22 m made the lawn dark and the Zone one flat colour: only past their
   reach + 20 m. What costs what on the phone: --x=novsync,perfaudit_2,auditonly_phone. Its chip changes speed as it warms: compare within a run.
-- OPEN: VLM-2 runs and draws black (its tunnel is dark); no musicbox here (the museum's music player); a black strip at the left; each room's
-  games one by one; a real pad.
+- AN EXHIBIT'S WINDOW IS NOT HIDDEN HERE (exhibit.h kWindowFlags; 2026-12-31): SDL on Android throws away all that is drawn
+  to a hidden window (SDL_render.c DONT_DRAW_WHILE_HIDDEN), so whatever drew through SDL's renderer sent one black picture
+  and no more: VLM-2 (the dark tunnel), the VLM, Super Gridrunner measured on the emulator, the others by the same flag. A
+  new exhibit takes its flags from there.
+- VLM-2 CRASHED on the phone (effect 51 and others): its feedback read past the end of the last picture, unnoticed on a PC.
+  It reads as the Nuon's DMA does now (FbRead: black there); all 152 effects draw the same as before on the PC, and the
+  same in ARM code. To port to C:\Lightsynth.
+- A CORE BY ITS BARE NAME (Psychedelia's VICE) was not found: the linker reads LD_LIBRARY_PATH at a program's start only, so
+  exhibit_host sets it and starts itself again.
+- NEON with no window: SDL's offscreen driver has no Vulkan surface here, so its renderer is made without a window and draws
+  into a texture (neon_native.cpp); SDL_VULKAN_LIBRARY=libvulkan.so (the driver asks for Linux's name). No CRT++ for the synths there.
+- THE SYNTHS PERFORM TO MUSIC and hear nothing here: starter.gd here() gives the VLMs, Psychedelia, Colourspace and the
+  showcase Trip-A-Tron Museum/sky_beat.wav.
+- THE MUSIC BOX: libmusicbox.so, a plain program (its main, no SDL); it answers on its output, so exhibit_host leaves that
+  alone. Tempest 3000's two tunes made on the phone by it; the music picker itself not tried yet.
+- THE WHOLE SCREEN, under the camera too: MuseumActivity (cut-out mode ALWAYS, the bars hidden at each focus) AND Godot's
+  --edge_to_edge --fullscreen; either alone left a strip or the navigation bar.
+- SEEN 2026-12-31: all ten Atari ST disks, Pong and Classic Defender's cabinets, the six light synths of the holodeck, one
+  picture or more each; two more walks of all 26 places, nothing closed (30 - 60 a second; the phone at 38 - 40 C).
+- OPEN: a real pad; the music picker; the other rooms' games one by one (the Zone, the handhelds, the lawn); speed when warm.
 - For a release: how its ~800 MB comes (a download of its own?), the credits' and licences' rows for Android (Godot).
 
 ## Tests
