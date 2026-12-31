@@ -22,6 +22,10 @@ void Text(SDL_Renderer* ren, const std::string& s, float x, float y, float size,
 std::vector<std::string> Wrap(const std::string& s, float size, float width, Weight w = Regular);
 // s if it fits in width, else cut with an ellipsis.
 std::string Fit(const std::string& s, float size, float width, Weight w = Regular);
+// Text no wider than `width`: what doesn't fit shows cut (Fit) for a moment, then rolls by, round and round, so that all
+// of it can be read. From its start again whenever it comes back to the screen. Returns the width it takes.
+float Roll(SDL_Renderer* ren, const std::string& s, float x, float y, float size, float width, Col c, float a = 1.f,
+           Weight w = Regular);
 
 // A filled box with round ends (radius = half its height: a pill; a square box of that height = a disc).
 void Pill(SDL_Renderer* ren, float x, float y, float w, float h, Col c, float a = 1.f);

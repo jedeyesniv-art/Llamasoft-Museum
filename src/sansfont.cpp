@@ -270,6 +270,40 @@ std::string Fit(const std::string& s, float size, float width, Weight w) {
   return "";
 }
 
+float Roll(SDL_Renderer* ren, const std::string& s, float x, float y, float size, float width, Col c, float a, Weight w) {
+  const std::string cut = Fit(s, size, width, w);
+  const float taken = Width(cut, size, w);
+  if (cut == s || width < size * 2) { Text(ren, s == cut ? s : cut, x, y, size, c, a, -1, w); return taken; }
+  struct Seen { std::string s; int x, y; uint64_t since, last; };
+  static std::vector<Seen> seen;   // the ones on the screen now
+  constexpr uint64_t kGone = 300;
+  constexpr double kHold = 2.0;
+  const uint64_t now = SDL_GetTicks();
+  for (size_t i = 0; i < seen.size();)
+    if (now - seen[i].last > kGone) seen.erase(seen.begin() + long(i)); else ++i;
+  Seen* me = nullptr;
+  for (Seen& e : seen)
+    if (e.x == int(x) && std::abs(e.y - int(y)) < int(size) && e.s == s) me = &e;
+  if (!me) seen.push_back({s, int(x), int(y), now, now}), me = &seen.back();
+  me->last = now;
+  me->y = int(y);
+  const float gap = size * 2.5f, whole = Width(s, size, w) + gap, speed = size * 3.2f;   // (pixels a second)
+  const double t = std::fmod(double(now - me->since) / 1000.0, kHold + whole / speed);
+  if (t < kHold) { Text(ren, cut, x, y, size, c, a, -1, w); return taken; }
+  SDL_Rect was{};
+  const bool clipped = SDL_RenderClipEnabled(ren);
+  if (clipped) SDL_GetRenderClipRect(ren, &was);
+  SDL_Rect box{int(std::floor(x)), int(std::floor(y - size * 0.3f)), int(std::ceil(width)), int(std::ceil(size * 1.7f))};
+  if (!clipped || SDL_GetRectIntersection(&was, &box, &box)) {
+    SDL_SetRenderClipRect(ren, &box);
+    const float at = x - float(t - kHold) * speed;
+    Text(ren, s, at, y, size, c, a, -1, w);
+    if (at + whole < x + width) Text(ren, s, at + whole, y, size, c, a, -1, w);
+    SDL_SetRenderClipRect(ren, clipped ? &was : nullptr);
+  }
+  return taken;
+}
+
 void Pill(SDL_Renderer* ren, float x, float y, float w, float h, Col c, float a) {
   if (!ren) return;
   Use(ren);

@@ -485,8 +485,8 @@ void Draw(double dt_in, SDL_Gamepad* pad, bool keys) {
     g_most = std::max(0.f, g_length - view + 40 * u);
     g_scroll = std::clamp(g_scroll, 0.f, g_most);
     Fill(px, top, pw, bottom - top, {0.13f, 0.115f, 0.105f});
-    sans::Text(g_ren, sans::Fit(g_doc.kind, 38 * u, pw - 2 * pad_x, sans::SemiBold), px + pad_x, top + 34 * u, 38 * u, kInk, 1, -1, sans::SemiBold);
-    sans::Text(g_ren, sans::Fit(g_doc.about, 21 * u, pw - 2 * pad_x), px + pad_x, top + 88 * u, 21 * u, kDim);
+    sans::Roll(g_ren, g_doc.kind, px + pad_x, top + 34 * u, 38 * u, pw - 2 * pad_x, kInk, 1, sans::SemiBold);
+    sans::Roll(g_ren, g_doc.about, px + pad_x, top + 88 * u, 21 * u, pw - 2 * pad_x, kDim);
     const SDL_Rect clip{int(px), int(vt), int(pw), int(view)};
     SDL_SetRenderClipRect(g_ren, &clip);
     for (const Line& l : g_lines) {

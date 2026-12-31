@@ -769,7 +769,7 @@ void Draw(double dt, SDL_Gamepad* pad, bool keys) {
     const Board& b = g_boards[g_board];
     std::string name = b.name;
     if (g_boards.size() > 1 && !fingers) name = "\xe2\x86\x90  " + name + "  \xe2\x86\x92";
-    sans::Text(g_ren, sans::Fit(name, 26 * u, x1 - x0 - (fingers ? 340 : 100) * u, sans::Medium), x0, top + 92 * u, 26 * u, kHead, 1, -1, sans::Medium);
+    sans::Roll(g_ren, name, x0, top + 92 * u, 26 * u, x1 - x0 - (fingers ? 340 : 100) * u, kHead, 1, sans::Medium);
     if (g_boards.size() > 1 && fingers) {
       button("\xe2\x86\x90", x1 - 220 * u, top + 90 * u, 102 * u, 58 * u, -2, false);
       button("\xe2\x86\x92", x1 - 102 * u, top + 90 * u, 102 * u, 58 * u, 2, false);
@@ -794,11 +794,10 @@ void Draw(double dt, SDL_Gamepad* pad, bool keys) {
       sans::Text(g_ren, r.score, x0 + 270 * u, ty, size, c, 1, 1, sans::SemiBold);
       const float nx = x0 + 320 * u, dw = r.when.empty() ? 0 : sans::Width(r.when, 21 * u) + 24 * u;
       sans::Text(g_ren, r.when, x1, ty + 3 * u, 21 * u, kDim, 1, 1);
-      std::string name_at = sans::Fit(r.name, size, x1 - dw - nx);
-      sans::Text(g_ren, name_at, nx, ty, size, r.you ? kHead : kInk);
+      const float nw = sans::Roll(g_ren, r.name, nx, ty, size, x1 - dw - nx, r.you ? kHead : kInk);
       if (!r.note.empty()) {
-        const float ox = nx + (name_at.empty() ? 0 : sans::Width(name_at, size) + 24 * u);
-        sans::Text(g_ren, sans::Fit(r.note, 21 * u, x1 - dw - ox), ox, ty + 3 * u, 21 * u, kDim);
+        const float ox = nx + (nw > 0 ? nw + 24 * u : 0);
+        sans::Roll(g_ren, r.note, ox, ty + 3 * u, 21 * u, x1 - dw - ox, kDim);
       }
     }
     SDL_SetRenderClipRect(g_ren, nullptr);

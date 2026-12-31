@@ -396,22 +396,20 @@ void Band(int sel, const std::string& message) {
     const float a = g_glance->slide_a, sw = w * 0.76f - sx;
     Text(s.head, sx, base + 22 * u, 20 * u, kAccent, sans::SemiBold, -1, a);
     const float hw = Tw(s.head, 20 * u, sans::SemiBold) + 14 * u;
-    if (!s.board.empty()) Text(sans::Fit(s.board, 20 * u, sw - hw), sx + hw, base + 22 * u, 20 * u, kDim, sans::Regular, -1, a);
+    if (!s.board.empty()) sans::Roll(g_ren, s.board, sx + hw, base + 22 * u, 20 * u, sw - hw, kDim, a);
     float x = sx;
     if (!s.score.empty()) {
       Text(s.score, x, base + 54 * u, 40 * u, kInk, sans::SemiBold, -1, a);
       x += Tw(s.score, 40 * u, sans::SemiBold) + 20 * u;
     }
-    const std::string name = sans::Fit(s.name, 24 * u, sx + sw - x, sans::Medium);
-    Text(name, x, base + 66 * u, 24 * u, kInk, sans::Medium, -1, a);
-    if (!name.empty()) x += Tw(name, 24 * u, sans::Medium) + 18 * u;
+    if (const float nw = sans::Roll(g_ren, s.name, x, base + 66 * u, 24 * u, sx + sw - x, kInk, a, sans::Medium); nw > 0) x += nw + 18 * u;
     if (x + Tw(s.note, 18 * u) < sx + sw) Text(s.note, x, base + 71 * u, 18 * u, kDim, sans::Regular, -1, a);
     AddHit(HitKind::Hint, kHintScores, sx - 10 * u, base + 8 * u, sw, 100 * u);
   }
-  Text(sans::Fit(Nice(e.title), 44 * u, room, sans::SemiBold), Margin(), base + 16 * u, 44 * u, kInk, sans::SemiBold);
+  sans::Roll(g_ren, Nice(e.title), Margin(), base + 16 * u, 44 * u, room, kInk, 1, sans::SemiBold);
   if (e.favourite)
     Text("\xe2\x98\x85", Margin() + std::min(room, Tw(Nice(e.title), 44 * u, sans::SemiBold)) + 16 * u, base + 22 * u, 34 * u, kInk);
-  Text(sans::Fit(SubLine(e), 22 * u, room), Margin(), base + 72 * u, 22 * u, kDim);
+  sans::Roll(g_ren, SubLine(e), Margin(), base + 72 * u, 22 * u, room, kDim);
   float ry = by + 26 * u;
   if (!e.variant_name.empty()) {
     const std::string v = Fingers() ? Nice(e.variant_name) + "  \xe2\x86\x92" : "{X}  " + Nice(e.variant_name);
@@ -621,7 +619,8 @@ void ListBody(int sel, float dt, const std::string& message) {
     const float mw = Tw(machines, 18 * u, sans::Medium);
     const float a = r.ready ? 1.f : 0.55f;
     const std::string name = sans::Fit(Nice(r.title), 26 * u, lw - mw - 60 * u, on ? sans::SemiBold : sans::Regular);
-    Text(name, lx, yy + (rh - 26 * u) / 2 - 2 * u, 26 * u, on ? kField : kInk, on ? sans::SemiBold : sans::Regular, -1, a);
+    if (on) sans::Roll(g_ren, Nice(r.title), lx, yy + (rh - 26 * u) / 2 - 2 * u, 26 * u, lw - mw - 60 * u, kField, a, sans::SemiBold);
+    else Text(name, lx, yy + (rh - 26 * u) / 2 - 2 * u, 26 * u, kInk, sans::Regular, -1, a);
     if (r.favourite)
       Text("\xe2\x98\x85", lx + Tw(name, 26 * u, on ? sans::SemiBold : sans::Regular) + 12 * u, yy + (rh - 22 * u) / 2 - 2 * u, 22 * u,
            on ? kField : kInk);
@@ -656,10 +655,10 @@ void ListBody(int sel, float dt, const std::string& message) {
   ty += 4 * u;
   const float star = e.favourite ? 34 * u : 0;
   if (e.favourite) Text("\xe2\x98\x85", ix, ty - 3 * u, 24 * u, kInk);
-  Text(sans::Fit(Nice(e.line2), 20 * u, iw - star), ix + star, ty, 20 * u, kDim);
+  sans::Roll(g_ren, Nice(e.line2), ix + star, ty, 20 * u, iw - star, kDim);
   ty += 36 * u;
   std::string run;   // the machines and years, as many to a line as fit
-  auto line = [&](const std::string& l) { Text(sans::Fit(l, 18 * u, iw), ix, ty, 18 * u, kInk), ty += 26 * u; };
+  auto line = [&](const std::string& l) { sans::Roll(g_ren, l, ix, ty, 18 * u, iw, kInk), ty += 26 * u; };
   for (const std::string& rel : e.releases) {
     const std::string one = Nice(rel), next = run.empty() ? one : run + "  \xc2\xb7  " + one;
     if (!run.empty() && Tw(next, 18 * u) > iw) line(run), run = one;
@@ -682,12 +681,12 @@ void ListBody(int sel, float dt, const std::string& message) {
       float y2 = cy - 2 * u;
       Text(c.table ? "Scores to beat" : "High scores", sx, y2, 20 * u, kAccent, sans::SemiBold, -1, a);
       y2 += 27 * u;
-      if (!c.board.empty()) Text(sans::Fit(c.board, 18 * u, sw), sx, y2, 18 * u, kDim, sans::Regular, -1, a), y2 += 29 * u;
+      if (!c.board.empty()) sans::Roll(g_ren, c.board, sx, y2, 18 * u, sw, kDim, a), y2 += 29 * u;
       else y2 += 6 * u;
       auto row = [&](const lscores::Row& r, float size, Col ink) {
         Text(r.score, sx, y2, size, ink, sans::SemiBold, -1, a);
         const float x = sx + std::max(104 * u, Tw(r.score, size, sans::SemiBold) + 16 * u);
-        Text(sans::Fit(r.name, 20 * u, right - x), x, y2 + (size - 20 * u) * 0.8f, 20 * u, kSoft, sans::Regular, -1, a);
+        sans::Roll(g_ren, r.name, x, y2 + (size - 20 * u) * 0.8f, 20 * u, right - x, kSoft, a);
         y2 += size + 9 * u;
       };
       if (c.rows.empty()) {
@@ -741,10 +740,8 @@ void ListBody(int sel, float dt, const std::string& message) {
   if (picking) {   // LS: the documents' pages, the picked one's name over them
     const int nd = int(docs.size()), at = std::clamp(g_doc_pick, 0, nd - 1);
     const float room = pw - 2 * pad, gap = 14 * u, bw = std::min(114 * u, (room - gap * (nd - 1)) / nd), bh = bw * 1.32f;
-    const std::string kind = sans::Fit(docs[at].kind, 20 * u, room, sans::SemiBold);
-    Text(kind, cx, notes_top, 20 * u, kInk, sans::SemiBold);
-    const float kw = Tw(kind, 20 * u, sans::SemiBold) + 16 * u;
-    if (room - kw > 60 * u) Text(sans::Fit(docs[at].about, 20 * u, room - kw), cx + kw, notes_top, 20 * u, kDim);
+    const float kw = sans::Roll(g_ren, docs[at].kind, cx, notes_top, 20 * u, room, kInk, 1, sans::SemiBold) + 16 * u;
+    if (room - kw > 60 * u) sans::Roll(g_ren, docs[at].about, cx + kw, notes_top, 20 * u, room - kw, kDim);
     const float dy = notes_top + 38 * u;
     for (int i = 0; i < nd; ++i) {
       const float x = cx + i * (bw + gap);
