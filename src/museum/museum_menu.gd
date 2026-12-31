@@ -122,6 +122,9 @@ func setup(main_: Node, userdata: String) -> void:
 # frame limit there is 60 unless the visitor picks another, and the menu warns of any other. A file from before the
 # rule (no "deck_rule") is brought to 60 once. How the hold is done: main.gd _museum_rate.
 const DECK_FPS := 60
+# A PHONE'S PACE (2026-12-31: 39.5 C after two walks, and slower for it): 30 a second to start with, or 60. The games keep their own
+# speed at both (their sound timed over the link: the same).
+const PHONE_PACES := {30: "Cooler: 30 fps", 60: "Smoother: 60 fps"}
 const DECK_FPS_NOTE := "The Steam Deck is best at 60. Other limits can make games uneven or the wrong speed, and use more battery."
 # A PHONE (Android; tests: --x=phone) is a Deck with less memory: all of the above, but Low at 60 % to start from.
 static func on_phone(tries: Array) -> bool:
@@ -167,6 +170,7 @@ func _load() -> void:
 				preset_i = 0
 				gfx = preset(0)
 				gfx.scale = 60
+				fps_limit = 30
 			fps_limit = DECK_FPS
 			play_wait = false
 			auto_scale = false
@@ -180,6 +184,7 @@ func _load() -> void:
 	fps_limit = cfg.get_value("display", "fps_limit", fps_limit)
 	if not fps_limit in FPS_LIMITS: fps_limit = 0
 	if on_deck(main.tries) and not cfg.get_value("display", "deck_rule", false): fps_limit = DECK_FPS
+	if on_phone(main.tries) and (not cfg.get_value("display", "phone_pace", false) or not PHONE_PACES.has(fps_limit)): fps_limit = 30
 	# (the settings before the overhaul: Effects low / medium / high, the 3D resolution under "display")
 	preset_i = clampi(cfg.get_value("graphics", "preset", cfg.get_value("display", "effects", 2)), 0, 4)
 	if preset_i < 4: gfx = preset(preset_i)
@@ -220,6 +225,7 @@ func _save() -> void:
 	cfg.set_value("display", "vsync", vsync)
 	cfg.set_value("display", "fps_limit", fps_limit)
 	if on_deck(main.tries): cfg.set_value("display", "deck_rule", true)
+	if on_phone(main.tries): cfg.set_value("display", "phone_pace", true)
 	cfg.set_value("graphics", "preset", preset_i)
 	for k in gfx.keys(): cfg.set_value("graphics", k, gfx[k])
 	cfg.set_value("controls", "invert_pad", invert_pad)
@@ -341,12 +347,14 @@ func _items() -> Array:
 		"options":
 			var vr_row := [["vr", "VR headset", "", "Turning, and the darkened edges while walking."]] if main.vr != null else []
 			return vr_row + [
-				["display", "Display", "", "The window, vertical sync, the frame limit."],
+				["display", "Display", "", "How often the picture is drawn." if on_phone(main.tries) else "The window, vertical sync, the frame limit."],
 				["graphics", "Graphics", "", "Lighting, shadows, anti-aliasing, upscaling."],
 				["controls", "Controls", "", "Look speed, field of view, the game picture's lag."],
 				["sound", "Sound", "", "The master volume."],
 				["interface", "Interface", "", "Text size, prompts, the stats line."]]
 		"display":
+			if on_phone(main.tries):
+				return [["fps", "Pace", PHONE_PACES.get(fps_limit, ""), "Cooler keeps the phone cooler and its battery longer; Smoother draws twice as often. The games run at their own speed either way."]]
 			return [
 				["mode", "Display mode", DISPLAY_NAMES[display_mode], BORDERLESS_NOTE if display_mode == 2 else "Fullscreen keeps the museum in front while a Steam game starts."],
 				["size", "Window size", "%d x %d" % [WINDOW_SIZES[size_i].x, WINDOW_SIZES[size_i].y], "The window's size when windowed." if not fullscreen else "Used when windowed."],
@@ -462,6 +470,7 @@ func _change(id: String, by: int) -> void:
 			fullscreen = display_mode != 0
 		"size": size_i = posmod(size_i + by, WINDOW_SIZES.size())
 		"vsync": vsync = not vsync
+		"fps" when on_phone(main.tries): fps_limit = 90 - fps_limit   # (30 or 60)
 		"fps": fps_limit = FPS_LIMITS[posmod(FPS_LIMITS.find(fps_limit) + by, FPS_LIMITS.size())]
 		"preset":
 			preset_i = posmod(mini(preset_i, 3) + by, 4) if preset_i < 4 else (2 if by > 0 else 1)

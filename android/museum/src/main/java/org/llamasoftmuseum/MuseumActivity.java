@@ -26,6 +26,10 @@ public class MuseumActivity extends GodotActivity {
     @Override
     protected void onCreate(android.os.Bundle state) {
         super.onCreate(state);
+        // (the screen steady at 60: left to itself it went 48, 60, 80 as the museum's rate moved, and the games' ticks with it)
+        android.view.WindowManager.LayoutParams p = getWindow().getAttributes();
+        p.preferredRefreshRate = 60f;
+        getWindow().setAttributes(p);
         if (!native_) return;
         Thread t = new Thread(() -> {
             for (int i = 0; ; ++i) {
