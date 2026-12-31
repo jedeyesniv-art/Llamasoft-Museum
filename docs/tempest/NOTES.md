@@ -1237,7 +1237,10 @@ status" (end of the T3K section); per-type details in the PLAN sections above it
   starts (16 of 18 here) the JIT ran with every optimisation off (no block linking, no fast dispatch, every memory
   access a call), in the others at full speed; the log said "enabled" always. Patch 0014.
 - The game thread, ms a frame on the PC, old / new: title 5.2 - 6.3 / 0.5 - 1.2; level 30 and its end 1.8 - 5.2 / 0 - 0.8
-  (GetThreadTimes: 15.6 ms steps, so rough). The Deck: not measured yet.
+  (GetThreadTimes: 15.6 ms steps, so rough). The owner's Deck (test build, 2026-12-31):
+  "significant improvement", no slowdown felt in play, the shatter "looks great". Its logs, 10 s windows after the first: game thread
+  12.1 ms a tick (most 15.3) -> 1.7 (most 1.9), all threads 15.4 -> 5.0; game frames of 600: mean 575, 146 of 297
+  windows under 595 (some of them pauses) -> mean 599.8, worst 598, over about 7 minutes. The trackpad moves and clicks there.
 - THE SHATTER: the pieces stayed on the web because the explosion shader (VTST with its write bit set) tests how far the
   blast has passed a piece AND keeps the value; the core only did the test. Patch 0013; the shader cache's version is
   17, so old caches are remade. Now as the PC beta's Explosion1_vv.cso has it: they fly, turn, change colour and go.
