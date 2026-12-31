@@ -3047,3 +3047,18 @@ Circle; Start wants 20 frames, about frame 1300 headless.
 - src/musicbox/own_music.*: Game Files\Music\<album>\ - mp3, flac, ogg, wav - is an album in every music player (the museum's
   and the light synths'). Game Files\Music\Heart of Neon joins the shipped seven (the same title twice: once), in track order.
   Titles from the tags, else the file's name. It is built as C++17 too (Neon Rev): no u8string.
+
+## GITHUB ISSUES 24, 27-31 (2026-12-31)
+- #31 RETURN OF THE MUTANT CAMELS' SCORE: we read $32C0, the stage's own, 0 again at each stage. The game's total is $CDCF (10 digits;
+  sCDD9 adds a finished stage's to it, sC917 clears it for a new game). Scores kept before this are single stages'.
+- #28 HEADBANGERS HEAVEN: the title's hammer and Chico glide (hbh_view.cpp: lines 8030-8080); his death (6000) shows the pose last drawn
+  whole - the view drew the pose of `st`, which that loop leaves alone, over the game's other one: twice the limbs, two bags.
+- #30 TxK (VITA) WITH A MOUSE OR TRACKPAD HAD NO LANE CLICKS (pad and touch: fine). The game plays tik.wav where its own step
+  changes int(position) (0x8102381a); MouseClaw wrote the position. Now it sets the claw's speed (+0x38) for one frame and the
+  game steps: the same distance (0.0625 / 0.3127 a frame asked 0.0625 / 0.3125), its own click and pitch. Counting clicks: the call's volume
+  poked to 1.0 (--poke=5:81023828:49F29910 --poke=5:8102382C:C3F68070) and tik.wav searched for in --wav. Several txk.exe
+  started at the same moment: some record no sound at all - start them seconds apart.
+- #29 LONG TEXT IN THE LAUNCHER rolls: sans::Roll (sansfont.h) - cut with an ellipsis for 2 s, then round and round. Used for the
+  list's panel and picked row, the bottom bar, the score tables, a document's title. Text that fits is drawn as before.
+- #27: docs/museum/MUSEUM.md (LEFT BY ITS OWN MENU). #24: docs/atari/D2K.md (THE MODE MENU).
+- Open: #26 (Steam games outside Steam / Linux), #25 (Heart of Neon in the launcher: only without a new mosaic tile).
