@@ -216,7 +216,13 @@ Tools, once: C:\Android\sdk (platform 35, build-tools 35, NDK 27.2.12479018), C:
     while shut (main.gd _door_views_rest). A 3D view keeps far more than its size, once drawn.
   - Measuring: --x=memcheck (the views by maker), memcheck,memparts (the museum taken apart). A PC UNPACKS ETC2: with phonetex its textures read
     4 - 8 times too large. `perfetto` with heapprofd works on the test app (it is profileable).
-- OPEN: a real pad.
+- A REAL PAD (Bluetooth): the owner's long play, 2026-12-31: "very good indeed overall". What it found, fixed the same evening:
+  - NATIVE TEMPEST 2000 / 2500 looked like the Jaguar's: SDL's GPU renderer wants a Vulkan surface, a windowless program has none, and the
+    game fell back to Original graphics (its log says so). src/android/shim.cpp WithoutWindow: made without a window, as Tempest 3000's.
+  - VLM-2 choppy in the holodeck (7 - 22 a second): the same, its HD picture was drawn on the processor. Now on the chip: 26 - 29 of 30.
+  - THE IPAD'S GAMES at half speed on Cooler: they step once a picture and were held to the 30 ticks. Patch 0073 + ipad.gd tick_hz: told 30,
+    the game keeps its own 60 and a picture goes with each tick. Measured 56 - 60 (--x=warp14,ipadup,ipadgame0,ipadfps,maxfps30).
+- OPEN:
 - GRIDRUNNER++ 1.3.0 (2026-12-31; its frames timed by the screen's own reports): it asks its activity for the screen's rate
   (PortActivity.gameRefresh); as an exhibit the museum's ticks pace it instead.
 - The licences: tools/licences.py --edition=android-museum (make_assets.py --museum asks for it). No filmbox in the app: no theatre films, no FFmpeg.

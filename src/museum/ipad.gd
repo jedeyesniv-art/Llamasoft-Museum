@@ -252,6 +252,7 @@ func start(i: int) -> void:
 	args.append_array((COMMON + " " + info[3]).split(" ", false))
 	# a square window, hidden: the picture is whole in it whichever way up the game holds the device
 	args.append("--window-rect=0,0,1024,1024")
+	if ("," + " ".join(OS.get_cmdline_user_args()) + ",").contains(",ipadfps"): args.append("--print-fps")   # (tests: the game's own frames a second, in its log)
 	exhibit.program_args = args
 	exhibit.send_sound = true
 	exhibit.read_thread = Exhibit.readers   # (exhibit.gd THE READER: 6 ms of each frame on the Deck, read in the frame's own time)
@@ -290,6 +291,7 @@ func tick_hz() -> float:
 		for a in OS.get_cmdline_user_args():
 			if a.begins_with("--x=") and "hz90" in a.trim_prefix("--x=").split(","): _hz90 = 1
 	if _hz90 == 1: return 90.0
+	if Engine.max_fps > 0 and Engine.max_fps < 45: return float(Engine.max_fps)   # (a phone at 30: the game keeps its own 60, a picture sent each tick - it ran at half speed)
 	return 120.0 if Engine.get_frames_per_second() >= 110.0 and screen >= 110.0 else 60.0
 
 

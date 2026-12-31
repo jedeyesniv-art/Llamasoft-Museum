@@ -1,0 +1,38 @@
+From a25aa65212614cdd53d3db262a6ad594a2a44f9e Mon Sep 17 00:00:00 2001
+From: build <build@localhost>
+Date: Thu, 31 Dec 2026 23:23:25 +0000
+Subject: [PATCH] Llamasoft Museum: the museum ticking at 30 - a game keeps its
+ own 60
+
+---
+ src/exhibit.rs | 12 +++++++++++-
+ 1 file changed, 11 insertions(+), 1 deletion(-)
+
+diff --git a/src/exhibit.rs b/src/exhibit.rs
+index a073759..fbc9bef 100644
+--- a/src/exhibit.rs
++++ b/src/exhibit.rs
+@@ -310,9 +310,19 @@ pub unsafe fn send_frame(gles: &mut dyn GLES) {
+     if link.lost || w == 0 || h == 0 || w > 65535 || h > 65535 {
+         return;
+     }
++    // Llamasoft Museum: ticking slower than the game draws (the museum's 30 a
++    // second on a phone). The games step once a picture: held to the ticks
++    // they ran at half speed. The game keeps its own 60 (`limit_framerate`),
++    // and each tick is answered with the next picture; the others go unseen.
++    if link.hz < 45.0 {
++        take_ticks(link);
++        if link.lost || (link.answered > 0 && link.seq <= link.answered) {
++            return;
++        }
++    }
+     // its tick: `hz / 60` after the last picture's (a late one slips a tick,
+     // never catches up; at most 50 ms - the museum may be loading)
+-    if link.answered > 0 {
++    if link.answered > 0 && link.hz >= 45.0 {
+         let need = ((link.hz / 60.0).round() as u32).max(1);
+         let target = link.answered.wrapping_add(need);
+         let start = Instant::now();
+-- 
+2.55.0.windows.5
+

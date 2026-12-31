@@ -104,15 +104,29 @@ std::string BareName(std::string p) {   // "tempest\\t3k.exe" -> "t3k"
 
 }  // namespace
 
-// THE MUSEUM'S TEMPEST 3000 (exhibit_host.cpp: no window): it draws with SDL's GPU renderer alone, and Vulkan has no surface to
-// give there. Its renderer is made without a window and draws into a texture that stands for the window's picture. The other
+// THE MUSEUM'S TEMPEST 3000, NATIVE TEMPEST 2000 / 2500 AND VLM-2 (exhibit_host.cpp: no window): they draw with SDL's GPU renderer,
+// and Vulkan has no surface to give there (without it Tempest 2000 fell back to its Original graphics - "why are we using Jaguar
+// Tempest 2000?" - and VLM-2 drew its picture on the processor, 7 - 20 a second). Their renderer is made without a window and draws into a texture that stands for the window's picture. The other
 // programs do as well on OpenGL ES. (Neon does the same itself: neon_native.cpp.)
 namespace {
 SDL_Renderer* g_free = nullptr;     // the renderer without a window
 SDL_Texture* g_screen = nullptr;    // ... and what it draws into
+SDL_Window* g_stands_for = nullptr; // ... the size of this window, followed (Tempest 2000 sizes its own after)
 bool WithoutWindow() {
-  static const bool yes = !Env("LM_EXHIBIT").empty() && Env("LM_PROGRAM") == "t3k";
+  static const bool yes = !Env("LM_EXHIBIT").empty() && [] {
+    const std::string p = Env("LM_PROGRAM");
+    return p == "t3k" || p == "t2k_native" || p == "vlm2";
+  }();
   return yes;
+}
+void FollowWindow() {
+  int w = 0, h = 0;
+  if (!g_free || !g_stands_for || !SDL_GetWindowSizeInPixels(g_stands_for, &w, &h) || w < 1 || h < 1 || (w == g_screen->w && h == g_screen->h)) return;
+  SDL_Texture* t = SDL_CreateTexture(g_free, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, w, h);
+  if (!t) return;
+  if (SDL_GetRenderTarget(g_free) == g_screen) SDL_SetRenderTarget(g_free, t);
+  SDL_DestroyTexture(g_screen);
+  g_screen = t;
 }
 }  // namespace
 
@@ -134,21 +148,35 @@ SDL_Renderer* LM_CreateRendererWithProperties(SDL_PropertiesID props) {
     g_screen = nullptr;
     return nullptr;
   }
+  g_stands_for = window;
   return g_free = r;
 }
-bool LM_SetRenderTarget(SDL_Renderer* r, SDL_Texture* t) { return SDL_SetRenderTarget(r, !t && r && r == g_free ? g_screen : t); }
+SDL_Renderer* LM_CreateRenderer(SDL_Window* window, const char* name) {
+  if (!name || std::strcmp(name, "gpu") != 0 || !WithoutWindow()) return SDL_CreateRenderer(window, name);
+  SDL_PropertiesID props = SDL_CreateProperties();
+  SDL_SetPointerProperty(props, SDL_PROP_RENDERER_CREATE_WINDOW_POINTER, window);
+  SDL_SetStringProperty(props, SDL_PROP_RENDERER_CREATE_NAME_STRING, name);
+  SDL_Renderer* r = LM_CreateRendererWithProperties(props);
+  SDL_DestroyProperties(props);
+  return r;
+}
+bool LM_SetRenderTarget(SDL_Renderer* r, SDL_Texture* t) {
+  if (!t && r == g_free) FollowWindow();
+  return SDL_SetRenderTarget(r, !t && r && r == g_free ? g_screen : t);
+}
 SDL_Texture* LM_GetRenderTarget(SDL_Renderer* r) {
   SDL_Texture* t = SDL_GetRenderTarget(r);
   return t == g_screen ? nullptr : t;
 }
 bool LM_GetRenderOutputSize(SDL_Renderer* r, int* w, int* h) {
   if (!r || r != g_free) return SDL_GetRenderOutputSize(r, w, h);
+  FollowWindow();
   if (w) *w = g_screen->w;
   if (h) *h = g_screen->h;
   return true;
 }
 void LM_DestroyRenderer(SDL_Renderer* r) {
-  if (r && r == g_free) g_free = nullptr, g_screen = nullptr;   // (its textures go with it)
+  if (r && r == g_free) g_free = nullptr, g_screen = nullptr, g_stands_for = nullptr;   // (its textures go with it)
   SDL_DestroyRenderer(r);
 }
 

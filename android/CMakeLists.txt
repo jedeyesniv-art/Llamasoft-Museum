@@ -44,7 +44,7 @@ add_library(lm INTERFACE)
 target_link_libraries(lm INTERFACE SDL3::SDL3-static)
 target_include_directories(lm INTERFACE "${REPO}/src" "${REPO}/src/android/win")
 target_compile_definitions(lm INTERFACE _USE_MATH_DEFINES)
-set(LM_CALLS GetBasePath PollEvent GetKeyboardState RenderPresent CreateRendererWithProperties SetRenderTarget GetRenderTarget
+set(LM_CALLS GetBasePath PollEvent GetKeyboardState RenderPresent CreateRenderer CreateRendererWithProperties SetRenderTarget GetRenderTarget
   GetRenderOutputSize DestroyRenderer)
 foreach(f ${LM_CALLS})
   target_compile_definitions(lm INTERFACE SDL_${f}=LM_${f})
