@@ -413,6 +413,12 @@ def make_checks(versions):
                                                      f'--x=nointro,warp23,holosynth{n},holokeys,win1280x800,aside', '--quit-after=999999',
                                                      '--userdata=' + os.path.join(OUT, 'ud', 'museum_keys_' + name)],
                        [], window=True, expect=('synthkeys: 0 wrong',)))
+    # ... and left by its own menu's "Return to launcher": put down, not started again (synth_quit_check.gd)
+    c.append(Check('museum/synth_quit', None, [os.path.join(ROOT, 'third_party', 'godot', 'Godot_v4.8-stable_win64_console.exe'),
+                                               '--path', os.path.join(ROOT, 'src', 'museum'), '--',
+                                               '--x=nointro,warp23,holosynth4,holoquitmenu,win1280x800,aside', '--quit-after=999999',
+                                               '--userdata=' + os.path.join(OUT, 'ud', 'museum_synth_quit')],
+                   [], window=True, expect=('synthquit: 0 wrong',)))
     # the rooms' music goes on to the next track (music_check.gd; no window)
     c.append(Check('museum/next_track', None, [os.path.join(ROOT, 'third_party', 'godot', 'Godot_v4.8-stable_win64_console.exe'),
                                                '--headless', '--path', os.path.join(ROOT, 'src', 'museum'), '--max-fps', '60',

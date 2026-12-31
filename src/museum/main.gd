@@ -425,6 +425,7 @@ func _ready() -> void:
 	for x in tries:
 		if str(x).begins_with("lawncheck_"): add_child(load("res://lawn_check.gd").new(self, str(x)))
 	if tries.has("holokeys"): add_child(load("res://synth_keys_check.gd").new(self))
+	if tries.has("holoquitmenu"): add_child(load("res://synth_quit_check.gd").new(self))
 	get_window().focus_exited.connect(func() -> void: if room8 != null: room8.hands.clear())
 	if tries.has("holoneon"): add_child(load("res://neon_pad_check.gd").new(self))
 	if tries.has("vlm2pad"): add_child(load("res://vlm2_pad_check.gd").new(self))
@@ -2799,7 +2800,7 @@ func joypads() -> Array[int]:
 	var real := Input.get_connected_joypads()
 	if tries.has("pads2"): real = [0, 1]   # (tests: _other_pads)
 	if tries.has("pads4"): real = [0, 1, 2, 3]
-	if tries.has("holoneon") or tries.has("vlm2pad") or tries.has("holokeys") or tries.has("theatrecheck") or tries.has("filmcheck"): real = [7]
+	if tries.has("holoneon") or tries.has("vlm2pad") or tries.has("holokeys") or tries.has("holoquitmenu") or tries.has("theatrecheck") or tries.has("filmcheck"): real = [7]
 	return vr.pads(real) if vr != null and vr.on else real
 
 

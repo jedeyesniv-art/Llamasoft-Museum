@@ -2384,7 +2384,12 @@ func _synth_step(delta: float, pad: Array) -> void:
 			cur.wake()
 			th_readys[id] = 0.0
 		cur.poll()
-		cur.lost = false
+		if cur.lost:
+			cur.lost = false
+			if cur.taken > 0 and (not show.on or show_own()):   # (it has gone - "quit" in its own menu: the screen off, as on the way out)
+				cur.sleep()
+				put_down()
+				return
 		var mine: bool = (not walk or desk.synth) and not focus
 		var buttons := int(pad[0]) & ~(1 << 7)
 		var axes: Array = pad[1]

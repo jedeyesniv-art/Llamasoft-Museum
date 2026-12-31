@@ -2808,6 +2808,8 @@ Explorer pop up over the museum")
   Psychedelia (it never had a mouse): the mouse moves the cursor, a cell a frame, left = fire; typed at, the program's
   message line comes up under the picture for 6 s. The VICE core's hotkeys are off (End restarted the C64, right Ctrl
   moved its joystick to the other port - in the launcher's Psychedelia too).
+  LEFT BY ITS OWN MENU (GitHub #27, 2026-12-31): "Return to launcher" ends the program; the holodeck took that for a lost link and
+  started it again. Now it is put down (room8.gd _synth_step; in the Lightshow only when the synth has the pad). Test: holoquitmenu.
   Tests: --x=warp23,holosynth2|3|4,holokeys (synth_keys_check.gd: what the program itself has had, exhibit_link.h
   SynthState); smoke museum/keys_trip, _cspace, _psy.
 - FOUR CONTROLLERS (Neon: 1 camera, 2 feedback, 3 boingy / Psychedelia, 4 tunnels): exhibit.gd more_pads (3 for Neon,
@@ -4171,7 +4173,7 @@ session, the floor, recentring, its rate, the controllers' bindings - Godot's de
   launcher's kSteamHelpers do it for Tempest 4000); steam_games.gd is the museum's one place for it.
   Checked: each of the six started from its Steam folder in the museum and sent pictures (Moose Life played, score
   60); Minotaur Arcade's own gr2018_launch.txt came back byte for byte. Museum\vr\minotaur_arcade, polybius,
-  moose_life, akka_arrh, i_robot (and txk.kept, the old TxK copy) are no longer used: the owner's to delete.
+  moose_life, akka_arrh, i_robot (and txk.kept, the old TxK copy) were no longer used: deleted 2026-12-31.
 
 ### History (the entries as they were written, in the old file's order; #### = the section they came from)
 - SPIKE 5 (2026-12-16; IT WORKS - first run with the game, the owner's go-ahead; not committed; the owner to walk it):
