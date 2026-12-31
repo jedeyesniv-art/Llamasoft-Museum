@@ -31,7 +31,7 @@ constexpr Rule kRules[] = {
     {"hellgate_c64", 0x07C5, 7, 0x30, 0x07D7},   {"hellgate_vic20", 0x12D5, 7, 0x30, 0x12E7},
     {"amc_c64", 0x0450, 7, 0x30, 0x0471},        {"amc_a8", 0x105B, 7, 0x10, 0x1072},
     {"sheep_in_space_c64", 0x040A, 7, 0x30, 0x0420},
-    {"rmc_c64", 0x040E, 7, 0x30, 0},             {"romc_c64", 0x32C0, 10, 0x30, 0},
+    {"rmc_c64", 0x040E, 7, 0x30, 0},             {"romc_c64", 0xCDCF, 10, 0x30, 0},   // (the game's total; $32C0: the stage's own, 0 again at the next)
     {"ancipital_c64", 0x0406, 7, 0x30, 0},       {"mama_llama_c64", 0x07C8, 7, 0xF0, 0},
     {"metagalactic_llamas_c64", 0x07A3, 7, 0x10, 0}, {"metagalactic_llamas_vic20", 0x1FCE, 7, 0x30, 0},
     {"hover_bovver_c64", 0x0790, 7, 0x30, 0},    {"hover_bovver_a8", 0x6390, 7, 0x30, 0},
