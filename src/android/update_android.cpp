@@ -49,6 +49,8 @@ void Say(const std::string& s) { SDL_Log("update: %s", s.c_str()); }
 
 }  // namespace
 
+bool Metered() { return !Ask("metered", 'Z').empty(); }   // (museum_files.cpp too)
+
 std::string Installed(const fs::path&) {
   static const std::string v = Ask("appVersion", 'S');
   return PlainName(v) ? v : "";
@@ -84,7 +86,7 @@ std::string Updater::hint() {   // (asked every frame: looked up once a second)
   if (const Uint64 now = SDL_GetTicks(); !at || now - at > 1000) {
     at = now ? now : 1;
     is = Ask("installAllowed", 'Z').empty() ? "Android asks you first to let Llamasoft Museum install apps: turn that on, then come back."
-         : !Ask("metered", 'Z').empty() ? "You seem to be on mobile data."
+         : Metered() ? "You seem to be on mobile data."
                                         : "";
   }
   return is;

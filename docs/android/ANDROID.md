@@ -206,7 +206,21 @@ Tools, once: C:\Android\sdk (platform 35, build-tools 35, NDK 27.2.12479018), C:
 - OPEN: a real pad; the museum's own memory (2.7 GB).
 - GRIDRUNNER++ 1.3.0 (2026-12-31; its frames timed by the screen's own reports): it asks its activity for the screen's rate
   (PortActivity.gameRefresh); as an exhibit the museum's ticks pace it instead.
-- For a release: how its ~800 MB comes (a download of its own?), the credits' and licences' rows for Android (Godot).
+- For a release: the licences' rows for Android (Godot, FFmpeg: tools/licences.py has them for the PC's museum edition alone).
+
+## THE MUSEUM'S FILES (2026-12-31)
+- Not in the .apk (Godot and the scripts add ~28 MB to it): 530 MB of their own, fetched by the launcher the first time "Walk the
+  museum" is pressed. src/android/museum_files.cpp; the zip reader it shares with the PC's updater: src/update/fetch.cpp.
+- `python -I tools/museum/phone_files.py <a release's Collection/museum/files> v<version>` -> dist/LlamasoftMuseum-Android-museum-<version>.zip
+  and the list the .apk carries (build-android/museum/list/museum_files.tsv: size, SHA-256, place in the zip, the release's tag). packed_phone in
+  packed's place, a film's phone copy under the film's own name (929 -> 666 MB unpacked).
+- A RELEASE: the PC museum package, phone_files.py, `build_apk.sh --phone --release --museum`; THE ZIP GOES ON THE GITHUB RELEASE THE TAG NAMES.
+  Nothing changed since the list there: the tool keeps it, its zip the older release's - keep that list (it is not in git: KEEP build-android/museum/list,
+  or a new zip must go up) and never take an old zip off its release.
+- On the phone: the app's own folder, museum/files + files.tsv; what is on its way in museum/getting. A new version fetches what changed alone. Files put by
+  hand in Android/data/<app>/files/museum/files are used first, unchecked (tests).
+- Tested on the S24 with `python -I tools/android/museum_files_check.py` (offline, the line cut 3 times, a damaged piece, stopped, killed half way), and a
+  pretend next version: 11 of 511 MB fetched, a file gone taken away. Not tested: GitHub itself, a full phone, mobile data.
 
 ## Tests
 - `python -I tools/android/check_games.py mino_goatup ...` = the iOS games.

@@ -6,7 +6,8 @@ android {
     compileSdk = 35
     defaultConfig { minSdk = 26 }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
-    sourceSets.main.assets.srcDirs = ["${rootDir}/../build-android/museum/assets"]   // (tools/museum/export_android.sh)
+    sourceSets.main.assets.srcDirs = ["${rootDir}/../build-android/museum/assets",   // (tools/museum/export_android.sh)
+                                   "${rootDir}/../build-android/museum/list"]     // (its files' list: tools/museum/phone_files.py)
     lint { abortOnError = false }
     androidResources { ignoreAssetsPattern = '!.svn:!.git:!.DS_Store:!CVS:!thumbs.db' }   // (Godot's folder is .godot)
 }

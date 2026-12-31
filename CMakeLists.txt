@@ -44,7 +44,7 @@ target_link_libraries(m6502_test PRIVATE m6502)
 add_executable(scores_online_test tests/scores_online_test.cpp src/scores_online.cpp src/update/net_win.cpp)
 target_include_directories(scores_online_test PRIVATE src)
 target_link_libraries(scores_online_test PRIVATE winhttp)
-add_executable(update_test tests/update_test.cpp src/update/update.cpp src/update/latest.cpp src/update/net_win.cpp)
+add_executable(update_test tests/update_test.cpp src/update/update.cpp src/update/fetch.cpp src/update/latest.cpp src/update/net_win.cpp)
 target_include_directories(update_test PRIVATE src)
 target_link_libraries(update_test PRIVATE zlib_inflate winhttp)
 add_executable(wine_prefix_test tests/wine_prefix_test.cpp src/wine_prefix.cpp src/launcher_win.cpp)
@@ -112,7 +112,7 @@ endforeach()
 # llamasoft.exe (the collection's exe in the play folder, named in src/collection.h): the launcher - picks a game
 # and starts its program (retro8.exe --game=<version>), another collection's, or Steam.
 add_executable(llamasoft WIN32 src/launcher.cpp src/launcher_view.cpp src/launcher_docs.cpp src/launcher_scores.cpp src/scores_online.cpp src/launcher_sound.cpp src/launcher_win.cpp src/vr_runtime.cpp src/wine_prefix.cpp
-               src/update/update.cpp src/update/latest.cpp src/update/net_win.cpp
+               src/update/update.cpp src/update/fetch.cpp src/update/latest.cpp src/update/net_win.cpp
                src/catalogue.cpp src/gamefiles.cpp src/games8.cpp src/games_text.cpp src/museum_start.cpp src/save_import.cpp src/steam_shortcut.cpp src/unzip.cpp src/minotaur/minotaur.cpp src/minotaur/mrvr/mrvr.cpp src/lightsynth/ls_tiles.cpp src/tempest/tempest_tiles.cpp src/tempest/t3k_compress.cpp src/tempest/t3k_runtime/stb_vorbis.c
                third_party/qrcodegen/qrcodegen.cpp res/collection.rc
                res/utf8.manifest)

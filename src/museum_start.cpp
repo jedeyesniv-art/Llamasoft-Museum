@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <system_error>
 #ifdef __ANDROID__
+#include "android/museum_files.h"
 #include "android/shim.h"
 #endif
 
@@ -17,7 +18,8 @@ Command Find(const fs::path& base) {
 #ifdef __ANDROID__   // (in the app if it was built with it; its files in the app's folder or the player's: MuseumActivity.java)
   const char* outside = std::getenv("LM_OUTSIDE");
   if (android::HaveProgram("godot_android") &&
-      (fs::is_directory(base / "museum" / "files", ec) || (outside && fs::is_directory(fs::path(outside) / "museum" / "files", ec))))
+      (museum_files::Known() ||   // (its files fetched when it is first asked for)
+       fs::is_directory(base / "museum" / "files", ec) || (outside && fs::is_directory(fs::path(outside) / "museum" / "files", ec))))
     c.exe = "museum", c.dir = base;
   return c;
 #endif

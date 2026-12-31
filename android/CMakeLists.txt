@@ -115,7 +115,7 @@ target_link_libraries(retro8 PRIVATE common zlib_inflate m6502 resid altirraos)
 desktop_sources(llamasoft SRC)
 list(FILTER SRC EXCLUDE REGEX "/(launcher_win|wine_prefix|steam_shortcut|update|net_win)\\.cpp$")
 lm_program(launcher ${SRC} "${REPO}/src/launcher_win_android.cpp" "${REPO}/src/android/net_android.cpp"
-  "${REPO}/src/android/update_android.cpp")
+  "${REPO}/src/android/update_android.cpp" "${REPO}/src/android/museum_files.cpp")
 target_include_directories(launcher PRIVATE "${REPO}/src/tempest/t3k_runtime")
 target_link_libraries(launcher PRIVATE common zlib_inflate webp_dec)
 # (every source there sees the Windows names, those that never asked for windows.h too)

@@ -77,6 +77,7 @@
 #include "sansfont.h"
 #include "gamefiles.h"
 #include "games_text.h"
+#include "android/museum_files.h"
 #include "museum_start.h"
 #include "save_import.h"
 #include "update/update.h"
@@ -1935,6 +1936,7 @@ int main(int argc, char** argv) {
   // vr: in a headset (src/museum/vr.gd): the engine's own VR switched on, and the museum told.
   auto start_museum = [&](bool vr = false) {
     message.clear();
+    if (!museum_files::Here()) { museum_files::Open(); return; }   // (Android: its files fetched first)
     const museum_start::Command mc = museum_start::Find(base);
     if (mc.exe.empty()) {
       Note("museum: not found beside %s\n", PathUtf8(base).c_str());
@@ -2305,6 +2307,7 @@ int main(int argc, char** argv) {
   };
 
   // ---- the updates (src/update): a note when there is a newer version, its question, the download ----
+  museum_files::Look(PathUtf8(base), releases);
   update::Updater updater;
   using Up = update::Updater::State;
   const bool can_update = !releases.empty() && !update::Installed(top).empty();
@@ -2366,7 +2369,7 @@ int main(int argc, char** argv) {
     if (up_offered()) p.Button("Update to version " + updater.version(), kUpdate, true);
     p.Button("High scores", kHighScores, true);
     p.Button("Walk the museum", kMuseum, true)->when = [&] { return !museum_start::Find(base).exe.empty(); };
-    p.Button("Walk the museum in VR (experimental)", kMuseumVr, true)->when = [&] { return !museum_start::Find(base).exe.empty(); };
+    p.Button("Walk the museum in VR (experimental)", kMuseumVr, true)->when = [&] { return !kAndroid && !museum_start::Find(base).exe.empty(); };
     p.Header("SOUND");
     p.Choice("Master volume (every game)", "master_volume",
              {"0", "0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "1", "1.1", "1.2", "1.3", "1.4", "1.5"},
@@ -3045,7 +3048,7 @@ int main(int argc, char** argv) {
       bool ok = sc == SDL_SCANCODE_RETURN || sc == SDL_SCANCODE_KP_ENTER || sc == SDL_SCANCODE_SPACE ||
                       b == SDL_GAMEPAD_BUTTON_SOUTH;
       bool cancel = sc == SDL_SCANCODE_ESCAPE || sc == SDL_SCANCODE_BACKSPACE || b == SDL_GAMEPAD_BUTTON_EAST;
-      if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && !menu::IsOpen() && (!note_title.empty() || up_ask || disc_offer.Up())) {
+      if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && !menu::IsOpen() && (!note_title.empty() || up_ask || museum_files::Up() || disc_offer.Up())) {
         int ww = 1, wh = 1, ow = 1, oh = 1;   // a finger on a panel's buttons (window points -> picture pixels)
         SDL_GetWindowSize(win, &ww, &wh);
         SDL_GetRenderOutputSize(ren, &ow, &oh);
@@ -3113,6 +3116,8 @@ int main(int argc, char** argv) {
         if (ok || cancel) note_title.clear();
       } else if (up_ask && !menu::IsOpen()) {   // the update's question: A yes, B no / stop
         if (ok || cancel) up_answer(ok);
+      } else if (museum_files::Up() && !menu::IsOpen()) {   // the museum's files, on Android
+        if ((ok || cancel) && museum_files::Answer(ok)) start_museum();
       } else if (disc_offer.Up() && !menu::IsOpen()) {   // Tempest 3000's disc question: A yes, B no / cancel
         if ((ok || cancel) && disc_offer.Answer(ok) && disc_game >= 0) go(disc_game, LastChoice(games[disc_game]));
       } else if (menu::IsOpen()) {   // the menu reads the held state itself (below); Start closes the filter
@@ -3644,6 +3649,12 @@ int main(int argc, char** argv) {
       std::vector<std::string> lines;
       float progress = -1.f;
       up_prompt(&title, &lines, &buttons, &progress);
+      lview::DrawPrompt(ren, sel, title, lines, buttons, progress);
+    } else if (museum_files::Up() && !menu::Shown()) {
+      std::string title, buttons;
+      std::vector<std::string> lines;
+      float progress = -1.f;
+      museum_files::Prompt(&title, &lines, &buttons, &progress);
       lview::DrawPrompt(ren, sel, title, lines, buttons, progress);
     } else if (disc_offer.Up()) {
       std::string title, buttons;
