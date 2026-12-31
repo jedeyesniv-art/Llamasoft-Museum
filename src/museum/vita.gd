@@ -23,6 +23,7 @@ const Paths := preload("res://paths.gd")
 const Look := preload("res://look.gd")   # (its glb(): THE PACKED TEXTURES)
 
 const Exhibit := preload("res://exhibit.gd")
+const Starter := preload("res://starter.gd")
 const KEEP := 60.0                    # put down or away, the game stays on this long
 const KEPT := 1 << 7 | 1 << 8   # not the game's: the sticks' clicks (away, the view) - the rest is TxK's, Back its menu
 const SCREEN := Vector2(0.1036, 0.0587)  # the picture in the opening (THE OPENING; 960:544)
@@ -50,6 +51,7 @@ var held := false
 var stowed := false                    # carried, out of the hands (the inventory)
 var let_go := false                    # (the A that picked it up: not the game's till the buttons are let go)
 var idle := 0.0
+var alone_for := 0.0
 var view := 0
 var view_at := -9.0
 var lit := 0.0
@@ -160,7 +162,7 @@ func _take(on: bool) -> void:
 		stowed = false
 		let_go = true
 		idle = 0.0
-		if exhibit.asleep: exhibit.wake()
+		if exhibit.asleep and not Starter.small: exhibit.wake()
 		_layers(hold, room_layer | 1)
 	main._begin_move(0.6)
 
@@ -225,6 +227,10 @@ func update(delta: float, pad: Array, hz: float) -> void:
 	# its game: on while held, then KEEP s more; unheard when not in the hands
 	idle = 0.0 if held else idle + delta
 	if not exhibit.asleep and not held and idle > KEEP: exhibit.sleep()
+	if Starter.small:   # (a phone: the void's own programs first put to rest, a second and a half to be gone)
+		Exhibit.alone = held or not exhibit.asleep
+		alone_for = alone_for + delta if Exhibit.alone else 0.0
+		if held and exhibit.asleep and alone_for > 1.5: exhibit.wake()
 	var buttons: int = pad[0]
 	if buttons == 0: let_go = false
 	var its := held and not let_go

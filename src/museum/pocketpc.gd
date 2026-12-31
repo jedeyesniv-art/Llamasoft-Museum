@@ -19,6 +19,7 @@ const Paths := preload("res://paths.gd")
 const Look := preload("res://look.gd")   # (its glb(): THE PACKED TEXTURES)
 
 const Exhibit := preload("res://exhibit.gd")
+const Starter := preload("res://starter.gd")
 const Ui := preload("res://ui.gd")
 const MODEL := "Museum/models/pocketpc/museum/kpk_3d_models_of_high_class.glb"
 const BODY_W := 0.084                 # an iPAQ's width
@@ -96,9 +97,9 @@ func setup(main_: Node, home_: Node, root_: String, ud: String, port: int, at: V
 		if i == 2: ex.program_args = PackedStringArray(["--window-size", "1280", "720"])
 		ex.asleep = true
 		games.append(ex)
-		var there := FileAccess.file_exists(Paths.at("build").path_join(GAMES[i][2]))
+		var there: bool = Starter.has(Paths.at("build").path_join(GAMES[i][2])) and (OS.get_name() != "Android" or main.have.ready(IDS[i]))
 		ok.append(there)
-		if there and i < 2:   # (our newest ptc.dll in its folder: the launcher copies it at each start too)
+		if there and i < 2 and OS.get_name() != "Android":   # (our newest ptc.dll in its folder: the launcher copies it at each start too)
 			var folder: String = Paths.at("build").path_join(GAMES[i][2]).get_base_dir()
 			var dll := Paths.at("build/pcvm/ptc.dll")
 			if FileAccess.file_exists(dll) and FileAccess.get_modified_time(dll) != FileAccess.get_modified_time(folder.path_join("ptc.dll")):

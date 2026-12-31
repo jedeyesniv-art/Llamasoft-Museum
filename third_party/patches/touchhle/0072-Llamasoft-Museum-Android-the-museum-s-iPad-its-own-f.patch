@@ -1,0 +1,33 @@
+From f8211a41a043e72f5cb24df32b9df6bf8d693632 Mon Sep 17 00:00:00 2001
+From: build <build@localhost>
+Date: Thu, 31 Dec 2026 18:29:07 +0000
+Subject: [PATCH] Llamasoft Museum: Android - the museum's iPad: its own files
+ from the museum's folder
+
+---
+ src/paths.rs | 9 ++++++++-
+ 1 file changed, 8 insertions(+), 1 deletion(-)
+
+diff --git a/src/paths.rs b/src/paths.rs
+index df2bf88..df9a4f2 100644
+--- a/src/paths.rs
++++ b/src/paths.rs
+@@ -68,7 +68,14 @@ impl ResourceFile {
+             // On Android, these resources are included as "assets" within the
+             // APK. We access them via SDL2's wrapper of Android's assets API.
+             #[cfg(target_os = "android")]
+-            file: sdl2::rwops::RWops::from_file(path, "r")?,
++            // Llamasoft Museum: as an exhibit there is no Java, so no assets: the
++            // museum has put these files in its own folder.
++            file: match (std::env::var("LM_EXHIBIT"), std::env::var("LM_BASE")) {
++                (Ok(_), Ok(base)) => {
++                    sdl2::rwops::RWops::from_file(format!("{base}/touchhle/{path}"), "rb")?
++                }
++                _ => sdl2::rwops::RWops::from_file(path, "r")?,
++            },
+ 
+             #[cfg(all(not(target_os = "android"), feature = "embedded_game"))]
+             file: std::io::Cursor::new(
+-- 
+2.55.0.windows.5
+

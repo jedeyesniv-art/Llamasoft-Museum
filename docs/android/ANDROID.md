@@ -166,7 +166,19 @@ Tools, once: C:\Android\sdk (platform 35, build-tools 35, NDK 27.2.12479018), C:
   --edge_to_edge --fullscreen; either alone left a strip or the navigation bar.
 - SEEN 2026-12-31: all ten Atari ST disks, Pong and Classic Defender's cabinets, the six light synths of the holodeck, one
   picture or more each; two more walks of all 26 places, nothing closed (30 - 60 a second; the phone at 38 - 40 C).
-- OPEN: a real pad; the music picker; the other rooms' games one by one (the Zone, the handhelds, the lawn); speed when warm.
+- THE ZONE AND THE HANDHELDS (2026-12-31): Tempest 3000 draws with Vulkan alone, and there is no window to give it: shim.cpp
+  makes its renderer without one, drawing into a texture (t3k only: the others do as well on OpenGL ES, for less). The Pocket
+  PC: Deflex and Hover Bovver 2 are our src/pocketpc with a museum link of its own (starter.gd here()); Gridrunner++ has its
+  own libSDL3.so, which keeps SDLActivity's calls to itself - exhibit_host.cpp picks them up from RegisterNatives; never told
+  it was in front, it waited for ever at its first event (patch grpp 0006 for the rest). The iPad: touchHLE's SDL 2 has the
+  same offscreen fix (patches/sdl2), its own files are unpacked to app/touchhle by MuseumActivity (an exhibit has no assets:
+  patch touchhle 0072).
+- THE VITA AND THE MEMORY: the museum holds ~2.7 GB in the void, Neon and VLM-2 some more; TxK's emulator on top had Android
+  close the MUSEUM (LOW_MEMORY). On a phone they are put to rest first, TxK starting 1.5 s later (Exhibit.alone, vita.gd).
+- SEEN (2026-12-31, one picture or more each): Tempest 2000, 2500 and 3000, Defender 2000; the Pocket PC's three games; all nine of the iPad's;
+  TxK on the Vita. Not played by hand yet.
+- OPEN: a real pad; the music picker; the lawn's games; speed when warm; the museum's own memory (2.7 GB); Frogacuda's
+  Gridrunner++ 1.3.0 (2026-12-18: "Android performance improvements"; ours is 1.2.0 + our patches).
 - For a release: how its ~800 MB comes (a download of its own?), the credits' and licences' rows for Android (Godot).
 
 ## Tests

@@ -34,6 +34,10 @@ if [ ! -e "$W/SDL/.renamed" ]; then
   sed -i 's/org\.libsdl\.app/org.libsdl2.app/g' build-android/java-sdl2/org/libsdl2/app/*.java
   touch "$W/SDL/.renamed"
 fi
+if [ ! -e "$W/SDL/.offscreen" ]; then   # (the museum's iPad: OpenGL ES with no window)
+  sed -i 's/\r$//' "$W/SDL/src/video/SDL_egl.c" "$W/SDL/src/hidapi/android/hid.cpp"
+  sed 's/\r$//' third_party/patches/sdl2/0001-android-offscreen-on-the-default-display.patch | patch -d "$W/SDL" -p1 --binary && touch "$W/SDL/.offscreen"
+fi
 for abi in "$@"; do
   case $abi in arm64-v8a) triple=aarch64-linux-android;; x86_64) triple=x86_64-linux-android;; *) echo "no $abi"; exit 1;; esac
   O=$W/$abi; mkdir -p "$O" "build-android/jniLibs/$abi"

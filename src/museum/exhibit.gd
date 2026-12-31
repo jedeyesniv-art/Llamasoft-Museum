@@ -20,6 +20,7 @@ var userdata := ""                  # its own folder (settings, saves, the start
 static var shared := false
 # (tests: --x=cadence) every exhibit's pictures: how many museum frames each was on screen, printed by main every 600
 static var cadence := false
+static var alone := false            # (Android: TxK in the hands - its emulator needs the memory; the void's own programs rest: vita.gd)
 static var everyone: Array = []
 var _cad_frame := -1
 var _cad_hist := {}

@@ -528,8 +528,8 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 	if closed == null and vlm.absent and vlm2.absent and frames > 2: _close_off()
 	if w != shown: _swap(w)
 	var cur: Exhibit = vlm if shown == 0 else vlm2
-	var vlm2_on: bool = tube_on and (shown == 1 or desk.synth)
-	var vlm_on: bool = tube_on and (shown == 0 or desk.synth)
+	var vlm2_on: bool = tube_on and not Exhibit.alone and (shown == 1 or desk.synth)
+	var vlm_on: bool = tube_on and not Exhibit.alone and (shown == 0 or desk.synth)
 	if vlm2_on:
 		if vlm2.asleep:
 			if coming_down: stretch = 0

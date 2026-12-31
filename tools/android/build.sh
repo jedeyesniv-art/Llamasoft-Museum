@@ -16,7 +16,7 @@ port() {   # <our name> <its folder> <its target>
     -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON -DBUILD_TESTING=OFF -DNEON_BUILD_CHECKS=OFF -DGRR_BUILD_CHECKS=OFF \
     -DMINOS_BUILD_CHECKS=OFF -DDEFLEX_BUILD_CHECKS=OFF -DMINO_LIVE_WIDGETS=ON -DMINO_WIDGET_RENDERER=ON \
     -DPython3_EXECUTABLE="$(python -c 'import sys; print(sys.executable.replace(chr(92), "/"))')" \
-    -DSDL3_SOURCE_DIR="$PWD/third_party/SDL" > "$b.configure.log" 2>&1 || { tail -30 "$b.configure.log"; exit 1; }
+    -DSDL3_SOURCE_DIR="$PWD/third_party/SDL" -DGRPP_MUSEUM_SRC="$(cygpath -m "$PWD/src")" > "$b.configure.log" 2>&1 || { tail -30 "$b.configure.log"; exit 1; }
   cmake --build "$b" --target "$3"
   "$strip" --strip-unneeded -o "build-android/jniLibs/$abi/lib$1.so" "$b/libmain.so"
 }

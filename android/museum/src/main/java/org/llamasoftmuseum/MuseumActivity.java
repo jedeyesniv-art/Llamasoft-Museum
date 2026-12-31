@@ -26,6 +26,10 @@ public class MuseumActivity extends GodotActivity {
     @Override
     protected void onCreate(android.os.Bundle state) {
         super.onCreate(state);
+        new Thread(() -> {   // (touchHLE's own files, for the iPad: read out of the app by its activity, but an exhibit has none)
+            File to = new File(base(), "touchhle");
+            for (String s : new String[] { "touchHLE_dylibs", "touchHLE_fonts", "touchHLE_default_options.txt" }) unpack(s, to);
+        }).start();
         // (the screen steady at 60: left to itself it went 48, 60, 80 as the museum's rate moved, and the games' ticks with it)
         android.view.WindowManager.LayoutParams p = getWindow().getAttributes();
         p.preferredRefreshRate = 60f;
@@ -57,6 +61,26 @@ public class MuseumActivity extends GodotActivity {
             c.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
             c.hide(android.view.WindowInsets.Type.systemBars());
         } else getWindow().getDecorView().setSystemUiVisibility(0x1706);   // (sticky immersive, full screen, laid out under the bars)
+    }
+
+    private void unpack(String name, File to) {
+        try {
+            String[] inside = getAssets().list(name);
+            if (inside != null && inside.length > 0) {
+                for (String s : inside) unpack(name + "/" + s, to);
+                return;
+            }
+            File out = new File(to, name), part = new File(to, name + ".part");
+            out.getParentFile().mkdirs();
+            try (java.io.InputStream in = getAssets().open(name)) {
+                if (out.length() > 0 && out.length() == in.available()) return;
+                try (java.io.FileOutputStream f = new java.io.FileOutputStream(part)) {
+                    byte[] b = new byte[65536];
+                    for (int n; (n = in.read(b)) > 0; ) f.write(b, 0, n);
+                }
+            }
+            part.renameTo(out);
+        } catch (java.io.IOException e) { android.util.Log.w("museum", "touchHLE's " + name + ": " + e); }
     }
 
     private File base() { return new File(getFilesDir(), "app"); }

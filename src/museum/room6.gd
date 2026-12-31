@@ -1415,6 +1415,7 @@ func update(delta: float, p: Vector3, pad: Array, hz_: float, zone: int, fade_: 
 	var still := [0, 0, 0, 0, 0, 0]
 	# Neon: on out here, from the tunnel's last metres and from Revolution's hall - but not behind the screen alone
 	var neon_on := neon_ok and (near or fade > 0.0) and not (played and spot == VIEWS - 1)
+	if Exhibit.alone: neon_on = false
 	if main.tries.has("noneon"): neon_on = false   # (tests: Neon kept off - what it costs, measured)
 	if neon_on and neon.asleep: neon.wake()
 	elif not neon_on and not neon.asleep:

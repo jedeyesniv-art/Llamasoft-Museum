@@ -12,6 +12,7 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -27,11 +28,27 @@ jint GiveEnv(JavaVM*, void** env, jint) { *env = &g_env; return JNI_OK; }
 jint Attach(JavaVM*, JNIEnv** env, void*) { *env = reinterpret_cast<JNIEnv*>(&g_env); return JNI_OK; }
 jint Fine(JavaVM*) { return JNI_OK; }
 
+// SDLActivity's native calls, as SDL registers them while it loads: a libSDL3.so of its own (Gridrunner++'s) keeps their names
+// to itself, and one never told that it is in front waits for that for ever at its first event.
+bool g_loading = false;
+std::map<std::string, void*> g_activity;
+jclass FindClass(JNIEnv*, const char* name) {
+  const std::string n = name ? name : "";
+  const bool it = g_loading && n.size() > 11 && n.compare(n.size() - 11, 11, "SDLActivity") == 0;
+  return it ? reinterpret_cast<jclass>(&g_loading) : nullptr;
+}
+jint Register(JNIEnv*, jclass, const JNINativeMethod* m, jint n) {
+  if (g_loading) for (jint i = 0; i < n; ++i) g_activity[m[i].name] = m[i].fnPtr;
+  return 0;
+}
+
 JavaVM* NoJava() {
   for (void*& f : g_env_table) f = reinterpret_cast<void*>(&Nothing);
   auto* e = reinterpret_cast<JNINativeInterface*>(g_env_table);
   e->GetVersion = [](JNIEnv*) -> jint { return JNI_VERSION_1_6; };
   e->GetStringUTFChars = NoText;
+  e->FindClass = FindClass;
+  e->RegisterNatives = Register;
   static JNIInvokeInterface vm{};
   vm.DestroyJavaVM = Fine;
   vm.AttachCurrentThread = Attach;
@@ -68,6 +85,7 @@ int main(int argc, char** argv) {
   setenv("HOME", argv[2], 1);
   setenv("TMPDIR", argv[2], 1);
   setenv("SDL_VIDEO_DRIVER", "offscreen,dummy", 0);
+  setenv("SDL_VIDEODRIVER", "offscreen", 0);   // (SDL 2's name for it: touchHLE)
   setenv("SDL_RENDER_DRIVER", "opengles2,software", 0);   // (the phone's own chip, drawn to no window: EGL)
   setenv("SDL_VULKAN_LIBRARY", "libvulkan.so", 0);   // (SDL's offscreen driver asks for Linux's libvulkan.so.1: Neon)
   if (chdir(argv[2]) != 0) std::perror("chdir");
@@ -83,12 +101,16 @@ int main(int argc, char** argv) {
   Main run = reinterpret_cast<Main>(dlsym(h, "SDL_main"));
   if (!run) run = reinterpret_cast<Main>(dlsym(h, "main"));   // (a plain program, without SDL: the music box)
   if (!run) { std::fprintf(stderr, "exhibit_host: no SDL_main in %s\n", lib.c_str()); return 4; }
-  if (auto load = reinterpret_cast<jint (*)(JavaVM*, void*)>(dlsym(h, "JNI_OnLoad"))) load(NoJava(), nullptr);
+  if (auto load = reinterpret_cast<jint (*)(JavaVM*, void*)>(dlsym(h, "JNI_OnLoad"))) g_loading = true, load(NoJava(), nullptr);
+  g_loading = false;
   // (SDL makes its locks in nativeSetupJNI, and waits for the activity to be in front before it makes a renderer: told so, as SDLActivity.java would)
   JNIEnv* env = reinterpret_cast<JNIEnv*>(&g_env);
-  for (const char* what : {"nativeSetupJNI", "nativeInitMainThread", "nativeResume"})
-    if (auto tell = reinterpret_cast<void (*)(JNIEnv*, jclass)>(dlsym(h, (std::string("Java_org_libsdl_app_SDLActivity_") + what).c_str())))
-      tell(env, nullptr);
+  for (const char* what : {"nativeSetupJNI", "nativeInitMainThread", "nativeResume"}) {
+    void* tell = g_activity.count(what) ? g_activity[what] : nullptr;
+    if (!tell) tell = dlsym(h, (std::string("Java_org_libsdl_app_SDLActivity_") + what).c_str());
+    if (!tell) tell = dlsym(h, (std::string("Java_org_libsdl2_app_SDLActivity_") + what).c_str());   // (touchHLE's SDL 2)
+    if (tell) reinterpret_cast<void (*)(JNIEnv*, jclass)>(tell)(env, nullptr);
+  }
   if (void (*ready)() = reinterpret_cast<void (*)()>(dlsym(h, "SDL_SetMainReady"))) ready();
   std::vector<char*> a{argv[1]};
   for (int i = 4; i < argc; ++i) a.push_back(argv[i]);

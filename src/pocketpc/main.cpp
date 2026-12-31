@@ -26,6 +26,7 @@
 #include <vector>
 
 #include "../crt.h"
+#include "../exhibit_link.h"
 #include "../menu.h"
 #include "../pads.h"
 #include "../pixfont.h"
@@ -306,7 +307,7 @@ void touch::Describe(Layout* l) {
 
 int main(int argc, char** argv) {
   bool headless = false, from_launcher = false, menu_test = false;
-  int win_w = 0, win_h = 0;
+  int win_w = 0, win_h = 0, exhibit_port = 0;
   std::string userdata, zip, script;
   std::vector<std::pair<std::string, std::string>> sets;
   vm::Setup setup;
@@ -324,6 +325,7 @@ int main(int argc, char** argv) {
       g_game = g;
     }
     else if (const char* v = val("--userdata=")) userdata = v;
+    else if (const char* v = val("--exhibit=")) exhibit_port = std::atoi(v);   // (THE MUSEUM: its display and its pad)
     else if (const char* v = val("--zip=")) zip = v;
     else if (const char* v = val("--frames=")) g_last_frame = std::atoi(v);
     else if (const char* v = val("--trace=")) g_trace = std::atoi(v);
@@ -336,7 +338,10 @@ int main(int argc, char** argv) {
       if (const char* e = std::strchr(v, '=')) sets.push_back({std::string(v, e), e + 1});
     }
   }
+  exhibit::Link museum;
+  if (!museum.Start(exhibit_port)) return 1;   // (nobody came)
   if (!SDL_Init(headless ? 0 : SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD)) return Fail(SDL_GetError(), headless);
+  museum.Ready();
   const char* base_text = SDL_GetBasePath();
   const fs::path base = base_text ? base_text : ".";
   const fs::path udir = userdata.empty() ? base / "userdata" : fs::absolute(userdata);
@@ -380,11 +385,11 @@ int main(int argc, char** argv) {
   }
 
   SDL_Window* window = SDL_CreateWindow(g_game->title, win_w ? win_w : 1280, win_h ? win_h : 960,
-                                        SDL_WINDOW_RESIZABLE | (win_w ? 0 : SDL_WINDOW_HIGH_PIXEL_DENSITY));
+                                        SDL_WINDOW_RESIZABLE | museum.WindowFlags() | (win_w ? 0 : SDL_WINDOW_HIGH_PIXEL_DENSITY));
   SDL_Renderer* ren = window ? crt::CreateRenderer(window) : nullptr;
   if (!ren) return Fail(SDL_GetError(), false);
-  SDL_SetRenderVSync(ren, 1);
-  if (!win_w && settings::Num("fullscreen", 1) != 0) SDL_SetWindowFullscreen(window, true);
+  SDL_SetRenderVSync(ren, museum.on ? 0 : 1);
+  if (!win_w && !museum.on && settings::Num("fullscreen", 1) != 0) SDL_SetWindowFullscreen(window, true);
   if (!fast) g_sound.Open();
   InstallMenu(from_launcher);
   if (menu_test) menu::Open(true);
@@ -402,6 +407,7 @@ int main(int argc, char** argv) {
   int logged_frames = 0;
   bool mouse_keys[2] = {};
   while (running && !ended) {
+    if (!museum.Tick()) break;   // (the museum has gone)
     int ww = 0, wh = 0;
     SDL_GetRenderOutputSize(ren, &ww, &wh);
     g_view = Place(window, std::max(ww, 1), std::max(wh, 1));
@@ -475,7 +481,7 @@ int main(int argc, char** argv) {
       std::lock_guard<std::mutex> lock(g_mutex);
       if (g_paused != menu_open) g_paused = menu_open, g_sound.Hold(menu_open), g_go.notify_all();
     }
-    g_sound.gain = volume::Gain();
+    g_sound.gain = volume::Gain() * museum.Volume();
 
     // ---- what is held ----
     bool held[256] = {};
@@ -545,6 +551,7 @@ int main(int argc, char** argv) {
 #endif
     if (menu::Shown()) menu::Draw(ren, ww, wh);
     menu::DrawToast(ren, ww, wh, now);
+    museum.Send(ren);
     SDL_RenderPresent(ren);
     if (now - logged >= 10000000000ull) {
       std::fprintf(stderr, "pocketpc: %d frames, %.2f a second\n", g_frames.load(), (g_frames - logged_frames) * 1e9 / double(now - logged));

@@ -44,7 +44,9 @@ add_library(lm INTERFACE)
 target_link_libraries(lm INTERFACE SDL3::SDL3-static)
 target_include_directories(lm INTERFACE "${REPO}/src" "${REPO}/src/android/win")
 target_compile_definitions(lm INTERFACE _USE_MATH_DEFINES)
-foreach(f GetBasePath PollEvent GetKeyboardState RenderPresent)
+set(LM_CALLS GetBasePath PollEvent GetKeyboardState RenderPresent CreateRendererWithProperties SetRenderTarget GetRenderTarget
+  GetRenderOutputSize DestroyRenderer)
+foreach(f ${LM_CALLS})
   target_compile_definitions(lm INTERFACE SDL_${f}=LM_${f})
 endforeach()
 
@@ -84,9 +86,8 @@ endif()
 # One of our programs: lib<name>.so, started by ProgramActivity.java (LauncherActivity: the launcher).
 function(lm_program name)
   add_library(${name} SHARED ${ARGN} "${REPO}/src/android/shim.cpp" "${REPO}/src/android/touch.cpp")
-  # (the shim calls the real ones)
-  set_source_files_properties("${REPO}/src/android/shim.cpp" "${REPO}/src/android/touch.cpp" PROPERTIES COMPILE_OPTIONS
-    "-USDL_GetBasePath;-USDL_PollEvent;-USDL_GetKeyboardState;-USDL_RenderPresent")
+  list(TRANSFORM LM_CALLS PREPEND "-USDL_" OUTPUT_VARIABLE real)   # (the shim calls the real ones)
+  set_source_files_properties("${REPO}/src/android/shim.cpp" "${REPO}/src/android/touch.cpp" PROPERTIES COMPILE_OPTIONS "${real}")
   target_link_options(${name} PRIVATE -Wl,-z,max-page-size=16384 -Wl,--no-undefined)
   target_link_libraries(${name} PRIVATE lm log android)
 endfunction()

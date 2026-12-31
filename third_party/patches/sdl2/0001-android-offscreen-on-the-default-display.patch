@@ -1,0 +1,37 @@
+Llamasoft Museum patch for touchHLE's SDL 2 (applied to its copy by tools/android/build_touchhle.sh).
+
+Android, the offscreen video driver: as patches/sdl/0003 for SDL 3 - the museum's iPad (src/android/exhibit_host.cpp).
+
+--- a/src/video/SDL_egl.c
++++ b/src/video/SDL_egl.c
+@@ -580,6 +580,20 @@
+     if (_this->gl_config.driver_loaded <= 0) {
+         return SDL_SetError("SDL_EGL_LoadLibraryOnly() has not been called or has failed.");
+     }
++
++#ifdef __ANDROID__
++    /* No device enumeration there; its one display draws to a pbuffer as well. */
++    _this->egl_data->egl_display = _this->egl_data->eglGetDisplay(EGL_DEFAULT_DISPLAY);
++    if (_this->egl_data->egl_display == EGL_NO_DISPLAY) {
++        return SDL_SetError("eglGetDisplay() failed.");
++    }
++    if (_this->egl_data->eglInitialize(_this->egl_data->egl_display, NULL, NULL) != EGL_TRUE) {
++        return SDL_SetError("Could not initialize EGL");
++    }
++    SDL_EGL_GetVersion(_this);
++    _this->egl_data->is_offscreen = SDL_TRUE;
++    return 0;
++#endif
+ 
+     /* Check for all extensions that are optional until used and fail if any is missing */
+     if (_this->egl_data->eglQueryDevicesEXT == NULL) {
+--- a/src/hidapi/android/hid.cpp
++++ b/src/hidapi/android/hid.cpp
+@@ -1055,6 +1055,7 @@
+ 		if (SDL_GetAndroidSDKVersion() >= 18) {
+ 			// Make sure thread is attached to JVM/env
+ 			JNIEnv *env;
++			if ( !g_JVM ) return -1;	// (Llamasoft Museum: an exhibit has no Java)
+ 			g_JVM->AttachCurrentThread( &env, NULL );
+ 			pthread_setspecific( g_ThreadKey, (void*)env );
+ 

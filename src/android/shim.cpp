@@ -104,7 +104,53 @@ std::string BareName(std::string p) {   // "tempest\\t3k.exe" -> "t3k"
 
 }  // namespace
 
+// THE MUSEUM'S TEMPEST 3000 (exhibit_host.cpp: no window): it draws with SDL's GPU renderer alone, and Vulkan has no surface to
+// give there. Its renderer is made without a window and draws into a texture that stands for the window's picture. The other
+// programs do as well on OpenGL ES. (Neon does the same itself: neon_native.cpp.)
+namespace {
+SDL_Renderer* g_free = nullptr;     // the renderer without a window
+SDL_Texture* g_screen = nullptr;    // ... and what it draws into
+bool WithoutWindow() {
+  static const bool yes = !Env("LM_EXHIBIT").empty() && Env("LM_PROGRAM") == "t3k";
+  return yes;
+}
+}  // namespace
+
 extern "C" {
+
+SDL_Renderer* LM_CreateRendererWithProperties(SDL_PropertiesID props) {
+  const char* name = SDL_GetStringProperty(props, SDL_PROP_RENDERER_CREATE_NAME_STRING, "");
+  auto* window = static_cast<SDL_Window*>(SDL_GetPointerProperty(props, SDL_PROP_RENDERER_CREATE_WINDOW_POINTER, nullptr));
+  if (!window || g_free || !WithoutWindow() || std::strcmp(name, "gpu") != 0) return SDL_CreateRendererWithProperties(props);
+  int w = 0, h = 0;
+  SDL_GetWindowSizeInPixels(window, &w, &h);
+  SDL_ClearProperty(props, SDL_PROP_RENDERER_CREATE_WINDOW_POINTER);
+  SDL_Renderer* r = SDL_CreateRendererWithProperties(props);
+  SDL_SetPointerProperty(props, SDL_PROP_RENDERER_CREATE_WINDOW_POINTER, window);
+  if (!r) return nullptr;
+  g_screen = SDL_CreateTexture(r, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, w, h);
+  if (!g_screen || !SDL_SetRenderTarget(r, g_screen)) {
+    SDL_DestroyRenderer(r);
+    g_screen = nullptr;
+    return nullptr;
+  }
+  return g_free = r;
+}
+bool LM_SetRenderTarget(SDL_Renderer* r, SDL_Texture* t) { return SDL_SetRenderTarget(r, !t && r && r == g_free ? g_screen : t); }
+SDL_Texture* LM_GetRenderTarget(SDL_Renderer* r) {
+  SDL_Texture* t = SDL_GetRenderTarget(r);
+  return t == g_screen ? nullptr : t;
+}
+bool LM_GetRenderOutputSize(SDL_Renderer* r, int* w, int* h) {
+  if (!r || r != g_free) return SDL_GetRenderOutputSize(r, w, h);
+  if (w) *w = g_screen->w;
+  if (h) *h = g_screen->h;
+  return true;
+}
+void LM_DestroyRenderer(SDL_Renderer* r) {
+  if (r && r == g_free) g_free = nullptr, g_screen = nullptr;   // (its textures go with it)
+  SDL_DestroyRenderer(r);
+}
 
 const char* LM_GetBasePath() {
   static const std::string base = [] {

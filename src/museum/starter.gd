@@ -144,6 +144,9 @@ static func own_id() -> void:
 		if OS.get_environment(k) != _own_ids[k]: setenv(k, _own_ids[k])
 
 
+static var small := OS.get_name() == "Android"   # (a phone's memory: vita.gd)
+
+
 # ANDROID (docs/android/ANDROID.md THE MUSEUM): our programs are libraries there (lib<name>.so), run with no window by
 # libexhibit.so (src/android/exhibit_host.cpp). A PC program's path and arguments as what is started instead:
 # [the starter, its arguments]; [] - not a program of ours (nothing to start).
@@ -151,6 +154,10 @@ static func here(exe: String, args: PackedStringArray) -> Array:
 	if OS.get_name() != "Android": return [exe, args]
 	var bare := exe.replace("\\", "/").get_file().trim_suffix(".exe").to_lower()
 	if bare == "llamasoft" or bare == "llamasoftmuseum": bare = "launcher"
+	# (Deflex and Hover Bovver 2 are Windows programs: there on our 386, src/pocketpc, its window the Pocket PC's shape)
+	if bare in ["deflex", "hoverbovver"]:
+		args = PackedStringArray(["--game=" + ("deflex" if bare == "deflex" else "hover_bovver_2"), "--window=480x640"]) + args
+		bare = "pocketpc"
 	var libs := Paths.libs()
 	if libs == "" or not Paths.programs().has(bare):
 		print("starter: no %s here" % bare)
@@ -160,12 +167,13 @@ static func here(exe: String, args: PackedStringArray) -> Array:
 	# (the light synths hear the PC; Android lets no program hear another: a beat of their own, as the bedroom's sky has)
 	if (bare in ["vlm", "vlm2", "psychedelia", "colourspace"] or (bare == "tripatron" and args.has("--showcase"))) and not Array(args).any(func(x): return x.begins_with("--music=")):
 		a.append("--music=" + Paths.at("Museum/sky_beat.wav"))
+	if bare == "grpp_enhanced": a.append_array(["--assets", Paths.collection().path_join("grpp/assets")])
 	return [libs.path_join("libexhibit.so"), a]
 
 
 # Is this program of ours here? (Android has no .exe to look for: the app says which programs it carries.)
 static func has(exe: String) -> bool:
-	if OS.get_name() == "Android": return Paths.programs().has(exe.replace("\\", "/").get_file().trim_suffix(".exe").to_lower())
+	if OS.get_name() == "Android": return Paths.programs().has(exe.replace("\\", "/").get_file().trim_suffix(".exe").to_lower().replace("hoverbovver", "pocketpc").replace("deflex", "pocketpc"))
 	return FileAccess.file_exists(exe)
 
 
