@@ -157,6 +157,9 @@ static func here(exe: String, args: PackedStringArray) -> Array:
 		return []
 	var a := PackedStringArray([bare, Paths.collection(), Paths.outside()])
 	for x in args: a.append(x.replace("\\", "/"))
+	# (the light synths hear the PC; Android lets no program hear another: a beat of their own, as the bedroom's sky has)
+	if bare in ["vlm", "vlm2"] and not Array(args).any(func(x): return x.begins_with("--music=")):
+		a.append("--music=" + Paths.at("Museum/sky_beat.wav"))
 	return [libs.path_join("libexhibit.so"), a]
 
 

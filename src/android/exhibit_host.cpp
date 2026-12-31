@@ -60,9 +60,14 @@ int main(int argc, char** argv) {
   setenv("HOME", argv[2], 1);
   setenv("TMPDIR", argv[2], 1);
   setenv("SDL_VIDEO_DRIVER", "offscreen,dummy", 0);
-  setenv("SDL_RENDER_DRIVER", "software", 0);
+  setenv("SDL_RENDER_DRIVER", "opengles2,software", 0);   // (the phone's own chip, drawn to no window: EGL)
   setenv("LD_LIBRARY_PATH", libs.c_str(), 1);
   if (chdir(argv[2]) != 0) std::perror("chdir");
+  // (what it says, kept: the player's userdata/logs/exhibit_<program>.log)
+  const std::string said = std::string(argv[3]) + "/userdata/logs/exhibit_" + program + ".log";
+  if (std::freopen(said.c_str(), "w", stderr)) std::setvbuf(stderr, nullptr, _IOLBF, 0), dup2(fileno(stderr), fileno(stdout));
+  for (int i = 1; i < argc; ++i) std::fprintf(stderr, "%s ", argv[i]);
+  std::fprintf(stderr, "\n");
   void* h = dlopen(lib.c_str(), RTLD_NOW | RTLD_GLOBAL);
   if (!h) { std::fprintf(stderr, "exhibit_host: %s\n", dlerror()); return 3; }
   using Main = int (*)(int, char**);
@@ -79,6 +84,7 @@ int main(int argc, char** argv) {
   for (int i = 4; i < argc; ++i) a.push_back(argv[i]);
   a.push_back(nullptr);
   const int code = run(int(a.size()) - 1, a.data());
+  std::fprintf(stderr, "it ended: %d\n", code);
   std::fflush(nullptr);
   _exit(code);
 }

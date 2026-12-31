@@ -136,8 +136,14 @@ Tools, once: C:\Android\sdk (platform 35, build-tools 35, NDK 27.2.12479018), C:
 - MEMORY (S24, 7.4 GB, ~2.3 free): lmkd ended it at ~3 GB before its first picture. A view given another size, a texture replaced:
   the old one's memory goes only when a frame is drawn, and all was built before the first: main.gd _breathe. Now ~1.3 GB on the
   card, still ~3.8 GB in all while it loads. Measure: --x=memcheck, texsteps; tests on a PC: --x=phone,phonetex,touchpad.
-- SEEN on the S24: the hall 60 a second at its door, 27 - 48 walking up it; Hover Bovver live. NOT YET: the sound, the other rooms, a real pad.
-  Known: white screens in the hall (films?), a black strip at the left, up to a minute's loading.
+- THE GAMES DRAW ON THE PHONE'S CHIP with no window: SDL's offscreen driver on EGL's default display (patches/sdl/0003), opengles2; what
+  each says: userdata/logs/exhibit_<program>.log. The VLMs are given Museum/sky_beat.wav to hear (Android lets no program hear another).
+- LOADING 45 -> 12 s, its peak lower: freed memory handed back at once (libmuseum_mem.so, mallopt), four worker threads. Also for a phone: three
+  pictures in the swapchain (the CPU and the GPU at once), the far CRT look for every recorded screen, 3D at 60 %.
+- SEEN on the S24 (2026-12-31): the smoke walk (--x=smokewalk) through all 26 places, twice, never closed: 28 - 92 a second. HOT: the second
+  walk, at 39.5 C, had 13 places under 40 a second, the first 4 (not shown to be the heat alone). The owner's own walk: sound and looks good.
+- OPEN: VLM-2 runs and draws black (its tunnel is dark); no musicbox here (the museum's music player); a black strip at the left; each room's
+  games one by one; a real pad.
 - For a release: how its ~800 MB comes (a download of its own?), the credits' and licences' rows for Android (Godot).
 
 ## Tests

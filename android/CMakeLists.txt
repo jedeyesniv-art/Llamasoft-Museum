@@ -96,6 +96,8 @@ add_executable(exhibit "${REPO}/src/android/exhibit_host.cpp")
 set_target_properties(exhibit PROPERTIES PREFIX lib SUFFIX .so)
 target_link_options(exhibit PRIVATE -Wl,-z,max-page-size=16384)
 target_link_libraries(exhibit PRIVATE dl)
+add_library(museum_mem SHARED "${REPO}/src/android/museum_mem.cpp")
+target_link_options(museum_mem PRIVATE -Wl,-z,max-page-size=16384)
 
 desktop_sources(retro8 SRC)
 lm_program(retro8 ${SRC})

@@ -6,7 +6,7 @@ SDK=${ANDROID_HOME:-C:/Android/sdk}
 NDK=$SDK/ndk/29.0.14206865   # (29: its clang knows #embed)
 VS="/c/Program Files (x86)/Microsoft Visual Studio/18/BuildTools/Common7/IDE/CommonExtensions/Microsoft/CMake"
 export PATH="$PATH:$VS/CMake/bin:$VS/Ninja"
-programs=(exhibit launcher retro8 pocketpc llamatron d2k sgr psychedelia colourspace vlm vlm2 neon tripatron t2k t2k_native t3k txk)
+programs=(exhibit museum_mem launcher retro8 pocketpc llamatron d2k sgr psychedelia colourspace vlm vlm2 neon tripatron t2k t2k_native t3k txk)
 abis=("$@"); [ $# -gt 0 ] || abis=(arm64-v8a x86_64)
 strip=$(ls "$NDK"/toolchains/llvm/prebuilt/*/bin/llvm-strip*)
 port() {   # <our name> <its folder> <its target>

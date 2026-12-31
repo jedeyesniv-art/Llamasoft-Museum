@@ -403,6 +403,7 @@ func _ready() -> void:
 	# not by a fork of the whole museum (--x=nostarter: as before)
 	SteamWatch.setup(tries, OS.get_environment("SteamGameId"))   # (before a game's id takes its place)
 	if not tries.has("nostarter"): Starter.begin()
+	on_phone = MuseumMenu.on_phone(tries)
 	if TouchPad.wanted(tries):
 		Input.emulate_mouse_from_touch = false   # (a finger is not a mouse here: it turned the view)
 		get_tree().quit_on_go_back = false       # (Android's Back: the pad's Back - _notification)
@@ -2347,7 +2348,7 @@ func _films_near(by_far: Array) -> void:
 	for e in by_far + [[wall_screen.centre().distance_to(camera.global_position) - BIG_NEARER, wall_screen]]:
 		if e[1].film is Screen.RawFilm: l.append([e[0] - (1.0 if e[1].film.near else 0.0), e[1]])
 	l.sort_custom(func(a, b): return a[0] < b[0])
-	for i in l.size(): l[i][1].film.near = tries.has("allnear") or (i < FILMS_NEAR and not tries.has("nonear"))
+	for i in l.size(): l[i][1].film.near = tries.has("allnear") or (i < FILMS_NEAR and not tries.has("nonear") and not on_phone)   # (a phone: the far look for all of them)
 
 
 # The screens, once a frame: asleep and awake by where the visitor is and what the hall can carry, their links,
@@ -2821,6 +2822,7 @@ func to_page(p: Vector3) -> Array:
 
 
 const TouchPad := preload("res://touch_pad.gd")
+var on_phone := false                # (Android: museum_menu.gd on_phone)
 const MemCheck := preload("res://mem_check.gd")
 var touch_pad: TouchPad
 

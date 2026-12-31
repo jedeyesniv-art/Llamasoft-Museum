@@ -320,7 +320,8 @@ void Suspend(bool on) {
 }
 
 void Draw(SDL_Renderer* r) {
-  if (!r || !SDL_WasInit(SDL_INIT_GAMEPAD)) return;
+  static const bool exhibit = std::getenv("LM_EXHIBIT") != nullptr;   // (in the museum: its pad, no fingers here)
+  if (exhibit || !r || !SDL_WasInit(SDL_INIT_GAMEPAD)) return;
   if (!g_watching) g_watching = SDL_AddEventWatch(Watch, nullptr);
   const Wanted& w = Settings();
   const bool want = w.when == "on" || (w.when != "off" && !RealPad());

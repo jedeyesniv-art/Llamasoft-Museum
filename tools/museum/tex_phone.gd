@@ -9,7 +9,7 @@ func _init() -> void:
 	var done := [0]
 	var lock := Mutex.new()
 	var g := WorkerThreadPool.add_group_task(func(i: int) -> void:
-		_one(a[0].path_join(files[i]), a[1].path_join(files[i].trim_suffix(".dds") + ".tex"), 0 if files[i].begins_with("art/") else 512)
+		_one(a[0].path_join(files[i]), a[1].path_join(files[i].trim_suffix(".dds") + ".tex"), 2048 if files[i].begins_with("art/") else 512)
 		lock.lock()
 		done[0] += 1
 		lock.unlock(), files.size(), -1, true)

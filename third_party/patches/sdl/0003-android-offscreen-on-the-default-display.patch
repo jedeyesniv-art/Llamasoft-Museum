@@ -1,0 +1,29 @@
+Llamasoft Museum patch for SDL 3.4.16 (applied by tools/get_third_party.sh after cloning).
+
+Android, the offscreen video driver: OpenGL ES with no window asked for EGL_EXT_device_enumeration, which Android's EGL has
+not, so a program without an activity (the museum's live games: src/android/exhibit_host.cpp) could only draw with the
+processor. Its default display makes pbuffers: used.
+
+--- a/src/video/SDL_egl.c
++++ b/src/video/SDL_egl.c
+@@ -620,6 +620,20 @@
+     if (_this->gl_config.driver_loaded <= 0) {
+         return SDL_SetError("SDL_EGL_LoadLibraryOnly() has not been called or has failed.");
+     }
++
++#ifdef SDL_PLATFORM_ANDROID
++    // No device enumeration there; its one display draws to a pbuffer as well.
++    _this->egl_data->egl_display = _this->egl_data->eglGetDisplay(EGL_DEFAULT_DISPLAY);
++    if (_this->egl_data->egl_display == EGL_NO_DISPLAY) {
++        return SDL_SetError("eglGetDisplay() failed.");
++    }
++    if (_this->egl_data->eglInitialize(_this->egl_data->egl_display, NULL, NULL) != EGL_TRUE) {
++        return SDL_SetError("Could not initialize EGL");
++    }
++    SDL_EGL_GetVersion(_this);
++    _this->egl_data->is_offscreen = true;
++    return true;
++#endif
+ 
+     // Check for all extensions that are optional until used and fail if any is missing
+     if (!_this->egl_data->eglQueryDevicesEXT) {

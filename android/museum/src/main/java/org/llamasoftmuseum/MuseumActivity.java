@@ -1,6 +1,6 @@
 package org.llamasoftmuseum;
 
-import android.os.Bundle;
+
 import android.os.Process;
 import java.io.File;
 import java.util.ArrayList;
@@ -15,6 +15,28 @@ import org.godotengine.godot.GodotActivity;
  * src/museum/paths.gd is told where it all is.
  */
 public class MuseumActivity extends GodotActivity {
+    private static native void keepNothing();
+    private static native void handBack();
+    private static boolean native_ = false;
+    static {
+        try { System.loadLibrary("museum_mem"); native_ = true; keepNothing(); } catch (UnsatisfiedLinkError e) { /* as it was */ }
+    }
+
+    /** Its memory handed back twice a second while it is built and first drawn, then every ten. */
+    @Override
+    protected void onCreate(android.os.Bundle state) {
+        super.onCreate(state);
+        if (!native_) return;
+        Thread t = new Thread(() -> {
+            for (int i = 0; ; ++i) {
+                try { Thread.sleep(i < 180 ? 500 : 10000); } catch (InterruptedException e) { return; }
+                handBack();
+            }
+        });
+        t.setDaemon(true);
+        t.start();
+    }
+
     private File base() { return new File(getFilesDir(), "app"); }
 
     private File museum() {
@@ -30,6 +52,8 @@ public class MuseumActivity extends GodotActivity {
         List<String> ours = new ArrayList<>(), godots = new ArrayList<>();
         // (tests: what stands before a "--" is Godot's own)
         if (more != null) {
+            // (am's --esa: a comma inside one comes as "\,")
+            for (int i = 0; i < more.length; ++i) more[i] = more[i].replace("\\,", ",");
             List<String> all = Arrays.asList(more);
             int cut = all.indexOf("--");
             godots.addAll(all.subList(0, Math.max(0, cut)));
