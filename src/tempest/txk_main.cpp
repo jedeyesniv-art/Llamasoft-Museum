@@ -709,6 +709,7 @@ void ClosePerf(FILE* out) {
 // threads: a write may meet its update (one tick of its step or ours lost, nothing worse). The Vita then pulls the
 // claw to the lane's centre itself, as it does after the stick.
 double g_mouse_travel = 0;
+bool g_mouse_speed = false;    // the claw's speed is the mouse's step, one frame's (MouseClaw)
 float g_mouse_last_tick = -1;
 
 // CHEAT "Unlock all levels" (owner, 2026-12-12; as the PC beta's): the level select's limit (0-based, int G+0x80ac;
@@ -758,6 +759,13 @@ void MouseClaw(double counts, int frames) {
   const double top = settings::Num("mouse_speed", 0);
   const bool reverse = settings::Num("mouse_reverse", 0) != 0;
   g_mouse_travel -= counts / 64.0 * rate * (reverse ? -1.0 : 1.0);   // (right = lower, as the stick)
+  auto speed = [&](double v) {
+    uint32_t w[2];
+    std::memcpy(w, &v, 8);
+    wr(claw + 0x3c, &w[1], 4);   // high word first
+    wr(claw + 0x38, &w[0], 4);
+  };
+  if (g_mouse_speed) speed(0), g_mouse_speed = false;   // (the last step's, taken: the mouse has no run-on)
   double add;
   if (top > 0) {
     g_mouse_travel = std::clamp(g_mouse_travel, -3.0, 3.0);
@@ -778,10 +786,19 @@ void MouseClaw(double counts, int frames) {
       if (q != p) g_mouse_travel = 0; else g_mouse_travel -= add;
       p = q;
     }
-    uint32_t w[2];
-    std::memcpy(w, &p, 8);
-    wr(claw + 0x24, &w[1], 4);   // high word first
-    wr(claw + 0x20, &w[0], 4);
+    // The step is the game's own to take: its speed for the next frame, not a place written here (until 2026-12-31) - a
+    // lane's click (tik.wav, its pitch by the lane) is played where the game's step changes int(position) (0x8102381a),
+    // so the mouse was silent (GitHub #30). With the stick let go the step is 0.94 x the speed (+0x38), or the whole of
+    // it where that is over 0.3 (0x810235a0, 0x81023670); it wraps and stops at a web's ends as the stick's does.
+    double step = p - pos;
+    if (closed) step = add;
+    if (std::fabs(step) > 0.3 && std::fabs(step) < 0.3 / 0.94) {   // (no speed gives these: the rest next time)
+      const double most = std::copysign(0.3, step);
+      g_mouse_travel += step - most;
+      step = most;
+    }
+    speed(std::fabs(step) > 0.3 ? step : step / 0.94);
+    g_mouse_speed = true;
     pos = p;
     // The claw's facing (float claw+0x418, -1 / 1): the game sets it from the stick only (the way the position moves)
     // and eases claw+0x414 (0 .. 1) towards it, which picks the claw's end the shots leave from - with the mouse alone
