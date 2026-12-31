@@ -157,7 +157,31 @@ func setup(game: String, port: int, userdata: String, loops_dir: String, more :=
 	_loop(loops_dir)
 
 
+# THE MARK (GitHub #3, owner 2026-12-31: "Let's make that our interaction point instead of the black spot"): Llamasoft's
+# sheep, as Space Giraffe and Gridrunner Revolution open with it, glowing on the floor, its head towards the screen (a
+# corner's: towards the corner). Museum\art\marks\sheep.png (tools/museum/floor_mark.py); not there: the black disc.
 func _mark(at: Vector3) -> void:
+	var tex := Look.picture("art/marks/sheep.png")
+	if tex != null:
+		var sheep := MeshInstance3D.new()
+		var flat := PlaneMesh.new()
+		var across := 2.6 if big else 1.4
+		flat.size = Vector2(across, across)
+		sheep.mesh = flat
+		var sm := StandardMaterial3D.new()
+		sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		sm.albedo_texture = tex
+		sm.albedo_color = Color(0.8, 0.8, 0.8)
+		sm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		sheep.material_override = sm
+		sheep.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		sheep.position = Vector3(at.x, -position.y + 0.014, at.z)
+		if spot_shared:
+			var to := basis.inverse() * Vector3(signf(spot_at.x), 0, signf(spot_at.z))
+			sheep.rotation.y = atan2(-to.x, -to.z)
+		add_child(sheep)
+		return
 	var mark := MeshInstance3D.new()
 	var disc := CylinderMesh.new()
 	disc.top_radius = 1.1 if big else 0.55

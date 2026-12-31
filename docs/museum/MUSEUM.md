@@ -551,6 +551,9 @@ floor plan only:
 ## 3. THE FIRST HALL: THE GRIDRUNNER WALL, THE LAWN, THE TEN SCREENS (main.gd, screen.gd, lawn.gd)
 
 ### Now
+- THE MARKS on the floor (GitHub #3, 2026-12-31): Llamasoft's sheep, as Space Giraffe and Gridrunner Revolution open with it, glowing,
+  its head towards the screen, a corner's towards the corner (screen.gd _mark; out of Deflex's title picture: tools/museum/floor_mark.py).
+  Every screen that has a mark, the corridor's and the second room's too. Test: --x=atscreenN,markview,pitch-22.
 - THE GRIDRUNNER WALL: Gridrunner VIC-20 (cropped, 16.6 x 10.3 m), X cycles six versions (Gridrunner VIC-20 / C64 /
   Atari 8-bit, Matrix VIC-20 / C64 / C16); asleep as a film (Museum\loops), live within WAKE_AT. A on its mark plays;
   seats on R3 (Close, Full height, Only the game, Balcony, Where you stand).

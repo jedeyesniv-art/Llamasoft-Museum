@@ -4501,7 +4501,8 @@ func _process(delta: float) -> void:
 		if x.begins_with("atscreen") and frame_count == 30:   # (tests: --x=atscreenN[_V] - on screens[N]'s mark, facing it[, its version V])
 			var nv := x.substr(8).split("_")
 			var sc: Screen = screens[clampi(int(nv[0]), 0, screens.size() - 1)]
-			warp_to(["screen", sc.spot(), _yaw_to(sc.spot(), sc.global_position), 0.0])
+			var back := (sc.spot() - Vector3(sc.global_position.x, 0, sc.global_position.z)).normalized() * (2.5 if tries.has("markview") else 0.0)   # (tests: a few steps back, the mark in view)
+			warp_to(["screen", sc.spot() + back, _yaw_to(sc.spot(), sc.global_position), 0.0])
 			if nv.size() > 1:
 				for k in int(nv[1]): sc.next_version()
 				if sc == wall_screen: _wall_changed()
