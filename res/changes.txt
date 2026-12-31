@@ -1,5 +1,11 @@
 # What is new, a version at a time (newest first): shown by the launcher when it offers an update, at most five short lines.
 # tools/release_manifest.py puts a version's lines into its release. The version itself: CMakeLists.txt, project(... VERSION).
+= 1.3.1
+Defender 2000: the mode menu needs over a third less processor time, so it should run smoother
+Launcher: text too long to fit now scrolls, so you can read all of it
+Return of the Mutant Camels: high scores now use the game's full total, not just one stage
+TxK (Vita): the lane clicks now play with a mouse or trackpad too
+Fixes: leaving a holodeck light synth from its own menu, and Headbangers Heaven's title and death animations
 = 1.3.0
 Museum: Heart of Neon joins the holodeck. Watch the trailer and listen to the music!
 VLM-2: a newly found 2002 version with increased resolution, options and edited effects. Try it without filters!
