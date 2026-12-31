@@ -140,6 +140,7 @@ struct Game {
     const char* name;   // shown: "ARSE ON FIRE SPECIAL EDITION"
     const char* args;   // given to the program
     const char* art;    // its cover (art\<art>.png)
+    bool scores = true;   // false: it keeps none (the tile's are another edition's)
   };
   std::vector<Edition> editions;   // Program: its editions (Up / Down), when it has several
   std::vector<std::string> missing;   // per edition: the game file it needs that isn't there ("" = there)
@@ -784,7 +785,7 @@ const Game::Edition kRmcStEditions[] = {
 // Defender 2000, and the Gridrunner Jeff Minter left unfinished in its cartridge (src/atari/d2k/d2k_hidden.cpp).
 const Game::Edition kD2kEditions[] = {
     {"d2k", "DEFENDER 2000", "", "defender_2000"},
-    {"gridrunner", "HIDDEN GRIDRUNNER", "--gridrunner ", "defender_2000"},
+    {"gridrunner", "HIDDEN GRIDRUNNER", "--gridrunner ", "defender_2000", false},
 };
 // Atari\ (the game files): next to the launcher, or in a folder above it (the repo's own, from build\).
 fs::path AtariDir(const fs::path& base) {
@@ -3583,7 +3584,8 @@ int main(int argc, char** argv) {
     if (!games.empty()) {
       const Game& g = games[sel];
       const bool eight = g.kind == Kind::Versions && !g.versions.empty();
-      lview::SetGlance(&lscores::Look(g.id, eight ? g.versions[LastChoice(g)]->id : "", !eight && !g.editions.empty() ? g.editions[LastChoice(g)].name : "",
+      const bool scored = g.editions.empty() || g.editions[LastChoice(g)].scores;
+      lview::SetGlance(!scored ? nullptr : &lscores::Look(g.id, eight ? g.versions[LastChoice(g)]->id : "", !eight && !g.editions.empty() ? g.editions[LastChoice(g)].name : "",
                                       sharing(), shot.empty() ? dt : 1.0 / 60));
     }
     const bool up_note = message.empty() && !up_ask && now_ns < up_note_until;

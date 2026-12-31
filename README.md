@@ -40,6 +40,8 @@ could be implemented with a high degree of polish. The headlines and my favourit
 - An arcade with a surprise
 - A holodeck, to play more VR games in 3D space.
 - Play lightsynths and choose Llamasoft music to play with it
+- Heart of Neon, the film about Jeff and Llamasoft, on the holodeck's big screen: the trailer, music from its
+  soundtrack, and the whole film if you own a copy
 - VR support for the whole museum (highly experimental, I have no VR to test it, feedback welcome)
 
 This project has been made with the greatest respect for the work and games of Llamasoft, and I hope players of all
@@ -61,9 +63,12 @@ An unofficial archive of Jeff Minter's and Llamasoft's games, made with love. It
   Xbox 360, iPhone and iPad, PlayStation Vita and PC VR.
 - **Every 8-bit game rebuilt as a native port.** 41 versions of 28 games run the games' own code on a machine written
   for them: smooth motion, less input lag, modern pad controls - with the untouched original one button away.
+- **Heart of Neon in the museum.** The trailer and music from Paul Docherty's film about Jeff Minter and Llamasoft, included
+  with permission.
 - **Games you could not play any more.** All nine Minotaur Project games from iOS, on a PC with a pad. Tempest 3000
   without a Nuon. The TxK PC version that was stopped before release. Minotaur Rescue VR, Llamasoft's first VR
-  experiment. Hardcore, the game Jeff never finished. Llamazap for the Falcon.
+  experiment. Hardcore, the game Jeff never finished. Llamazap for the Falcon. The Gridrunner demo hidden inside
+  Defender 2000.
 - **Every light synthesiser, from Psychedelia to Neon**, playing to your own music - and a Lightshow that mixes all
   of them live like a vision mixer.
 - **Built for the sofa and the Steam Deck.** Everything works from a controller, every game comes back to the
@@ -91,15 +96,30 @@ A fourth way into the collection: a place instead of a menu.
   TxK.
 - **The run-down arcade:** Llamasoft's modern arcade games as cabinets under dust sheets - and Polybius as the
   haunted cabinet it was always rumoured to be.
-- **The holodeck:** the VR games and the light synthesisers, taking over the whole room.
+- **The holodeck:** the VR games and the light synthesisers, taking over the whole room - and a cinema for Heart of
+  Neon.
 - **A guide book** with a page and a map for every room, and a stamp for every game you have played.
 - **Things to read:** each game's manual and papers on its info panel, magazine reviews framed on the walls, a board
   in every room telling that room's part of the story.
-- **A music picker** that plays the games' own music, read live from the games.
+- **A music picker** that plays the games' own music, read live from the games, seven tracks from Heart of Neon, and
+  your own albums.
 - **The whole museum in VR**, with a PC headset.
 - **Come back where you left:** leave the museum and walk straight back in to the same spot.
 - **One set of saves:** a game in the museum is the same game as in the launcher, with the same settings, scores
   and progress.
+
+## Heart of Neon
+
+[Heart of Neon](https://www.heartofneon.com) is Paul Docherty's film about Jeff Minter and Llamasoft. If you enjoy this
+collection, watch it. In the museum it has its own tab on the holodeck's panel:
+
+- **The trailer**, on the holodeck's giant screen.
+- **The music:** seven tracks from the soundtrack, by Tony Longworth and d0kk, included with their permission. They play
+  in the museum and in every light synthesiser. The whole album is
+  [on Bandcamp](https://tonylongworth.bandcamp.com/album/heart-of-neon-original-film-soundtrack); put the rest of it in
+  `Game Files\Music\Heart of Neon` to complete it.
+- **The film:** it is not included, but if you own a copy, put it in `Game Files\Films` and watch it there, with its
+  commentaries and subtitles.
 
 ## The games
 
@@ -108,7 +128,8 @@ A fourth way into the collection: a place instead of a menu.
   and Iridis Alpha, to Voidrunner - on every machine each one came out for.
 - **The 16-bit years:** Andes Attack, Super Gridrunner (Atari ST and Amiga), Defender II, Photon Storm, Llamatron,
   Revenge of the Mutant Camels (STE and TT), Hardcore, and Llamazap on the Falcon.
-- **The Jaguar and the Nuon:** Tempest 2000 (a native port and the Jaguar original), Defender 2000, Tempest 3000.
+- **The Jaguar and the Nuon:** Tempest 2000 (a native port and the Jaguar original), Defender 2000 (with
+  the unfinished Gridrunner hidden in its cartridge), Tempest 3000.
 - **Windows and Pocket PC:** Deflex, Hover Bovver 2: Grand Theft Flymo, and Gridrunner++ in Frogacuda's Enhanced
   Edition.
 - **The Minotaur Project (2011 - 2013), all nine:** Minotaur Rescue, Minotron: 2112, Deflex, Goat Up, Caverns of
@@ -138,10 +159,13 @@ Each 8-bit game comes twice: the original under emulation, exactly as it was, an
 
 - **Psychedelia** (1984) and **Colourspace** (Atari 8-bit, 1985; Atari ST).
 - **Trip-A-Tron** (1988), with its light show language and Jeff's own demo programs.
-- **The Virtual Light Machine** from the Jaguar CD, and **VLM-2** from the Nuon, running natively.
+- **The Virtual Light Machine** from the Jaguar CD, and **VLM-2** from the Nuon, running natively. VLM-2 is the newest
+  version known, from a 2002 DVD player, at twice the resolution each way of the one before, with hidden shapes its
+  own effects never used.
 - **Neon** (2005), the Xbox 360's visualiser, playable by up to four people.
 - **Neon Rev:** Gridrunner Revolution's 113 Neon scenes, shown alone inside your own copy of the game.
-- **All of them follow the music playing on your PC.**
+- **All of them follow the music playing on your PC** - or the games' own music, or yours: each folder of MP3, FLAC, Ogg
+  or WAV files in `Game Files\Music` is an album.
 - **The Lightshow:** every synthesiser at once, cut between live to the music.
 
 ## The launcher
@@ -182,8 +206,9 @@ Each 8-bit game comes twice: the original under emulation, exactly as it was, an
 
 - **The Collection + the museum** (Windows, Steam Deck): the launcher, every game and the 3D museum.
 - **The Collection** (Windows, Steam Deck): the launcher and every game, without the museum.
-- **Android:** the launcher and 56 of the games in one app, with touch controls and controller support. The museum,
-  the Steam games and the other Windows-only programs are not in it.
+- **Android:** the launcher and 60 of the games in one app, with touch controls and controller support - Neon, TxK,
+  Deflex and Hover Bovver 2 among them since 1.3. The museum, the Steam games and the other Windows-only programs are
+  not in it.
 
 ## Installing
 
@@ -213,6 +238,7 @@ Steam library, or from your own files in the "Game Files" folder.
 ## Credits and licences
 
 The games are (c) Jeff Minter / Llamasoft and their publishers. This project's own code is MIT No Attribution; it
-stands on VICE, Atari800, Fuse, Virtual Jaguar, Vita3K, touchHLE, Godot, SDL and more, each under its own licence
+stands on VICE, Atari800, Fuse, Virtual Jaguar, Vita3K, touchHLE, Godot, SDL, FFmpeg and more, each under its own licence
 (`Collection\licences\` in a release). Tempest 2000 and 3000 native and Gridrunner++ Enhanced Edition are by
-Frogacuda. The full account is in the launcher: Back > Credits.
+Frogacuda. VLM-2's 2002 version came to light thanks to Kitrinx, cubanismo and MoparStephen, whose patch also opens
+Defender 2000's hidden Gridrunner. The full account is in the launcher: Back > Credits.
