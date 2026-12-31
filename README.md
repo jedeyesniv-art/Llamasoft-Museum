@@ -114,7 +114,7 @@ A fourth way into the collection: a place instead of a menu.
 collection, watch it. In the museum it has its own tab on the holodeck's panel:
 
 - **The trailer**, on the holodeck's giant screen.
-- **The music:** seven tracks from the soundtrack, by Tony Longworth and d0kk, included with their permission. They play
+- **The music:** seven tracks from the soundtrack, by Tony Longworth and d0kk (Paul himself), included with their permission. They play
   in the museum and in every light synthesiser. The whole album is
   [on Bandcamp](https://tonylongworth.bandcamp.com/album/heart-of-neon-original-film-soundtrack); put the rest of it in
   `Game Files\Music\Heart of Neon` to complete it.

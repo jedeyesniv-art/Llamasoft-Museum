@@ -330,7 +330,7 @@ YOUR OWN GAME FILES: drop them in the "Game Files" folder - any names, any folde
 file by its contents and puts it where its game looks for it, at every start.
 YOUR OWN MUSIC: MP3, FLAC, Ogg or WAV files in "Game Files\Music", a folder an album: the light synths' and the museum's
 music players list them beside the games' own music.
-HEART OF NEON, Paul Docherty's film about Jeff Minter: seven tracks of its soundtrack, by Tony Longworth and d0kk, are in
+HEART OF NEON, Paul Docherty's film about Jeff Minter: seven tracks of its soundtrack, by Tony Longworth and d0kk (Paul himself), are in
 the music players with their permission. The whole album: tonylongworth.bandcamp.com (put the rest of it in
 "Game Files\Music\Heart of Neon"). The film: www.heartofneon.com$(if ($Edition -eq "museum") { " - the holodeck has its trailer, and shows your own copy`r`nof the film if it is in `"Game Files\Films`" (unpacked from its zip)" }).
 Everything else - the programs, the games, your settings and saves - is in the Collection folder.
