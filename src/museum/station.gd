@@ -389,6 +389,7 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, lead: bool, in_part
 	if not disc_in or not near: pending = false   # (walked off while it started: it waits, and A plays it)
 	var buttons: int = pad[0]
 	if main.tries.has(kind + "fire") and playing and (frames / 20) % 2 == 0: buttons |= 1 << JOY_BUTTON_A   # (tests: --x=<kind>fire)
+	if main.tries.has(kind + "rb") and playing and frames % 480 < 12: buttons |= 1 << JOY_BUTTON_RIGHT_SHOULDER   # (tests: --x=<kind>rb: RB every 480 frames)
 	if not ex.asleep:
 		ex.poll()
 		ex.volume = int(255.0 * room4.fade) if playing else 0

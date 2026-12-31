@@ -259,13 +259,14 @@ std::vector<std::string> CardFor(const std::string& id, const std::string& varia
     return {"Tempest 4000 (2018) is Llamasoft's tube shooter made for Atari, the owner of Tempest, after TxK: the "
             "TxK style of play in Tempest's name, with 100 webs, classic Tempest enemies and online score boards.",
             "Here: your own copy (Steam, or another store's), started with a small helper that adds spinner / mouse "
-            "controls (set up in this launcher's settings, BACK) and keeps the launcher's pad when you come back.",
+            "controls and a close camera that follows the claw, as TxK's.",
             "# CONTROLS",
-            "|PAD: the game's own: left stick moves the claw; A fires; B is the Superzapper; RT jumps.",
+            "|PAD: the game's own: left stick moves the claw; A fires; B is the Superzapper; RT jumps. "
+            "RB swaps the camera: close, or the game's own far one.",
             "|KEYBOARD: the game's own keys. To change them, hold SHIFT while the game starts: its start-up "
             "window comes back, with Configure Keyboard.",
             "|SPINNER / MOUSE: turns the claw; left click fires, right click jumps, middle click is the "
-            "Superzapper (set in the launcher's settings)."};
+            "Superzapper."};
   }
   return {};
 }
