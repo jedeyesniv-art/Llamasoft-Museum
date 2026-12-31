@@ -19,6 +19,7 @@ var text := "":
 		text = t
 var notice := ""          # the title for a moment (main._say), until notice_until (s)
 var notice_until := 0.0
+var _drawn := []
 var scale_k := 1.0        # the text's size (the menu's Options; a tall window reads as 1080p)
 var bottom := 1.0         # its foot: this part of the view's height (the lawn's HUD under it: higher)
 
@@ -89,6 +90,9 @@ func _process(delta: float) -> void:
 			_shown = want
 	elif _shown != "":
 		_a = move_toward(_a, 1.0, delta / 0.18)
+	var looks := [_shown, _a, _out, scale_k, bottom, Ui.leave_k, Ui.keyboard, Ui.ps, get_viewport_rect().size]
+	if looks == _drawn: return   # (nothing of it changed: as it is drawn already)
+	_drawn = looks
 	queue_redraw()
 
 

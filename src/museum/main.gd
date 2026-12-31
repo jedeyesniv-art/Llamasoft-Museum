@@ -2056,6 +2056,7 @@ func _lawn_screen_kept(kept: bool) -> void:
 
 
 # Asleep and awake by where the visitor is.
+var _lawn_filed := false
 func _lawn_sleep_upkeep(delta: float) -> void:
 	var d := Vector2(player_pos.x - LAWN_AT.x, player_pos.z - LAWN_AT.z).length()
 	if lawn_game.asleep:
@@ -2076,7 +2077,10 @@ func _lawn_sleep_upkeep(delta: float) -> void:
 			lawn_game.sleep()
 			lawn_setup = 0
 		return
-	var can := lawn_setup == 2 and play == Play.NONE and lawn_start_kept.size() > 0 and FileAccess.file_exists(_lawn_file("lawn_screen.png"))
+	var can := lawn_setup == 2 and play == Play.NONE and lawn_start_kept.size() > 0
+	if can and not _lawn_filed:   # (looked for till it is there, twice a second: asked every frame it took 2 ms of a phone's)
+		if frame_count % 30 == 0: _lawn_filed = FileAccess.file_exists(_lawn_file("lawn_screen.png"))
+		can = _lawn_filed
 	if zone != Zone.HALL and zone_k[Zone.HALL] <= 0.0:   # (another part of the museum, faded out: the lawn to sleep - kept first where it can be)
 		if not can:
 			lawn_game.sleep()
@@ -2530,6 +2534,10 @@ func _mp_print() -> void:
 		Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS), Performance.get_monitor(Performance.PHYSICS_3D_COLLISION_PAIRS),
 		Performance.get_monitor(Performance.PHYSICS_3D_ISLAND_COUNT)])
 	_mp.clear()
+	var heard := PackedStringArray()
+	for a in find_children("*", "AudioStreamPlayer", true, false) + find_children("*", "AudioStreamPlayer3D", true, false):
+		if a.playing and not a.stream_paused: heard.append("%s %s (%s) %.0f dB" % [a.get_parent().name, a.stream.get_class().trim_prefix("AudioStream") if a.stream != null else "-", a.bus, a.volume_db])
+	print("mainprof: %d sounds playing: %s" % [heard.size(), ", ".join(heard)])
 	var films := PackedStringArray()   # (the films being decoded - on this thread, by Godot)
 	for v in find_children("*", "VideoStreamPlayer", true, false):
 		if (v as VideoStreamPlayer).is_playing() and not (v as VideoStreamPlayer).paused: films.append("%s%s" % [(v as VideoStreamPlayer).stream.file.get_file() if v.stream != null else "?", "" if v.is_visible_in_tree() else " (hidden)"])
@@ -2598,6 +2606,20 @@ func _room_due(key: String, r: Node, delta: float) -> bool:
 	return due
 
 
+# ROOM 8 FROM FAR DOWN THE HALL (a phone): all of it that shows there is its shut door - its 1 ms of a frame every eighth frame alone,
+# with the time since. By the door, on the ramp, in it: every frame, as ever.
+var _room8_dt := 0.0
+var _room8_since := 0.0
+func _room8_turn(delta: float) -> bool:
+	_room8_since += delta
+	var far: bool = on_phone and frame_count > 600 and zone == Zone.HALL and zone_also == Zone.HALL and not room8.hall_near and room8.hall_k <= 0.0 \
+		and Vector2(player_pos.x - room8.hall_at.x, player_pos.z - room8.hall_at.z).length() > room8.HALL_NEAR + 3.0
+	if far and frame_count % 8 != 0: return false
+	_room8_dt = _room8_since
+	_room8_since = 0.0
+	return true
+
+
 func _exchange(delta: float) -> void:
 	_mp_at("before")
 	rooms_run.clear()
@@ -2655,9 +2677,9 @@ func _exchange(delta: float) -> void:
 		room7.update(delta, player_pos, pad, zone, zone_k[Zone.REV])
 		_room_owns("room7", n0)
 	_mp_at("room7")
-	if _room_due("room8", room8, delta):
+	if _room_due("room8", room8, delta) and _room8_turn(delta):
 		var n0 := Exhibit.everyone.size()
-		room8.update(delta, player_pos, pad, zone, zone_k[Zone.HOLO])
+		room8.update(_room8_dt, player_pos, pad, zone, zone_k[Zone.HOLO])
 		_room_owns("room8", n0)
 	_mp_at("room8")
 	vita.update(delta, pad, hz)
@@ -3229,8 +3251,11 @@ func _merge_lamps() -> void:
 const SCREEN_LAMP_OUT := 0.0         # metres (0.9: the floor 5% brighter)
 
 
+var _lamps_zone := -1
 func _lamps_keep() -> void:
 	if merge == null: _merge_lamps()
+	if on_phone and zone == _lamps_zone and frame_count % 4 != 0: return   # (a phone: two hundred lamps gone through every fourth frame, at once in a new place)
+	_lamps_zone = zone
 	if tries.has("alllamps"): return
 	if lamps.is_empty():
 		for l in find_children("*", "Light3D", true, false):
@@ -4154,11 +4179,13 @@ var _slow_said := 0
 var museum_hz := 60.0
 var _hz_next := 0.0
 var _hz_votes := 0
+var _screen_hz := 0.0
 # The rate to hold: the screen's, or the frame limit's if that is lower.
 func _rate_wanted() -> float:
 	if tries.has("autotest") and frame_count > 1500 and frame_count < 2400: return 240.0   # (tests: too much asked, then not)
 	if vr != null and vr.on: return vr.hz()
-	var hz := DisplayServer.screen_get_refresh_rate()
+	if _screen_hz <= 0.0 or frame_count % 60 == 0: _screen_hz = DisplayServer.screen_get_refresh_rate()   # (the system asked: not every frame)
+	var hz := _screen_hz
 	if hz < 1.0: hz = 60.0
 	if menu != null and menu.deck_held(): hz = minf(hz, float(MuseumMenu.DECK_FPS))
 	return minf(hz, float(Engine.max_fps)) if Engine.max_fps > 0 else hz

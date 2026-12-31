@@ -414,7 +414,8 @@ func _overlay(_delta: float) -> void:
 	if _pull() > 0.0: words.modulate.a = 1.0
 	elif state == CAB or state == WARP_IN: words.modulate.a = 0.0
 	else: words.modulate.a = move_toward(words.modulate.a, 0.0, _delta / 1.4)
-	words.add_theme_font_size_override("font_size", int(main.view_size().y * 0.085))
+	var px := int(main.view_size().y * 0.085)
+	if words.get_theme_font_size("font_size") != px: words.add_theme_font_size_override("font_size", px)   # (set anew, the label is laid out anew)
 	if words.modulate.a > 0.0:
 		var j := 4.0 + 18.0 * maxf(bar, _pull())
 		words.position = Vector2(randf_range(-j, j), randf_range(-j, j))

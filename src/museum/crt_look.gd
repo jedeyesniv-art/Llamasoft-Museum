@@ -179,8 +179,10 @@ func _psy_size(on: bool) -> void:
 	_last_us = 0
 
 
+var _off := false                    # all its passes are off already
 func _process(delta: float) -> void:
-	_set_all(SubViewport.UPDATE_DISABLED)
+	if active or not _off: _set_all(SubViewport.UPDATE_DISABLED)   # (62 of them stand in the museum, 1 ms of a phone's frame: once is enough)
+	_off = not active
 	if not active:
 		_idle += delta
 		if _idle > IDLE_FREE: _psy_size(false)

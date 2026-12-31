@@ -26,6 +26,7 @@
         android:enableOnBackInvokedCallback="false"
         android:hardwareAccelerated="true"
         android:theme="@style/AppTheme">
+        <profileable android:shell="${profiled}" />
 
         <activity android:name=".SetupActivity" android:exported="true" android:screenOrientation="sensorLandscape">
             <intent-filter>

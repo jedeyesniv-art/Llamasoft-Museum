@@ -11,6 +11,7 @@ var names: Array[String] = []       # "Play Defender 2000"
 var aimed := -1
 var want := false
 var pad := -1
+var _drawn := []
 var k := 0.0
 
 
@@ -27,7 +28,11 @@ func step(delta: float, on: bool, aimed_: int, pad_: int) -> void:
 	pad = pad_
 	k = move_toward(k, 1.0 if on else 0.0, delta * 5.0)
 	visible = k > 0.001
-	if visible: queue_redraw()
+	if not visible or main.camera == null: return
+	var looks := [k, aimed, pad, main.camera.global_transform, main.camera.fov, get_viewport_rect().size, names.duplicate(), main.menu.text_pct if main.menu != null else 100]
+	if looks == _drawn: return   # (the eye still, the same words: as they are drawn already)
+	_drawn = looks
+	queue_redraw()
 
 
 func _draw() -> void:

@@ -182,7 +182,17 @@ Tools, once: C:\Android\sdk (platform 35, build-tools 35, NDK 27.2.12479018), C:
 - BY FINGERS (touch_pad.gd): BACK (was MENU: the prompts' own word), R3, and a d-pad while something needs one (main.gd
   _wants_dpad), kept clear of the panels and the theatre's strip. Text 150 % to start with, the panels x 1.17 more (ui.gd big).
   A test that is to be touched: no --quit-after (hands_off).
-- OPEN: a real pad; speed when warm; the museum's own memory (2.7 GB).
+- THE PROCESSOR'S SHARE (2026-12-31): the museum's own thread was most of the heat, the graphics chip a quarter to a half busy. Instructions a
+  frame at 30: the lawn 35.7 -> 22.6 M, the Jaguar 43.7 -> 28.1, the bedroom 38.1 -> 10.8. What it was: the touch buttons, the prompt and
+  the cartridges' tags drawn anew every frame (now when they change); 62 resting CRTs told to rest; files looked for and the screen's rate
+  asked every frame; room 8 run whole from down the hall (every 8th frame: _room8_turn); 200 lamps gone through (every 4th:
+  _lamps_keep); 16 loops' sounds decoded unheard (screen.gd: at rest out of earshot, 16 m on a phone); the Zone's films (11 ms of the
+  worker threads: Museum\loops\phone, `python -I tools/museum/film_small.py --phone`, copied with the rest). A walk at 40 C,
+  no limit: 11 of 26 places at 60 (was 5), 5 under 40 (was 9).
+- MEASURING IT: the test copy may be watched by simpleperf (manifest: profileable). Count instructions, not ms: the chip's clock moves with its
+  heat. Godot's names: its release page's debugsymbols_android_release.zip. The scripts by function: Godot's own profiler on the PC
+  over --remote-debug (--x=phone,touchpad).
+- OPEN: a real pad; the second room, the holodeck and the arcade (25-33 ms warm); the museum's own memory (2.7 GB).
 - GRIDRUNNER++ 1.3.0 (2026-12-31; its frames timed by the screen's own reports): it asks its activity for the screen's rate
   (PortActivity.gameRefresh); as an exhibit the museum's ticks pace it instead.
 - For a release: how its ~800 MB comes (a download of its own?), the credits' and licences' rows for Android (Godot).

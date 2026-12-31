@@ -21,7 +21,8 @@ android {
     ndkVersion = '27.2.12479018'
     defaultConfig {
         applicationId = testApp ? 'org.llamasoftmuseum.test' : 'org.llamasoftmuseum'
-        manifestPlaceholders = [appLabel: testApp ? 'Museum TEST' : '@string/app_name', appIcon: testApp ? '@mipmap/ic_launcher_test' : '@mipmap/ic_launcher']
+        manifestPlaceholders = [appLabel: testApp ? 'Museum TEST' : '@string/app_name', appIcon: testApp ? '@mipmap/ic_launcher_test' : '@mipmap/ic_launcher',
+            profiled: testApp ? 'true' : 'false']   // (the test copy: simpleperf may watch it)
         minSdk = 26
         targetSdk = 35
         versionCode = appVersion[1].toInteger() * 10000 + appVersion[2].toInteger() * 100 + appVersion[3].toInteger()

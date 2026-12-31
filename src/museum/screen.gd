@@ -327,6 +327,7 @@ func _loop_sound(ogg: String) -> void:
 			sound.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
 			sound.unit_size = 14.0 if big else 4.0
 			sound.max_distance = 70.0 if big else 30.0
+			if Paths.phone: sound.max_distance = 45.0 if big else 16.0   # (each heard is a stream to decode: sixteen at once took 2 ms of its frame)
 			sound.panning_strength = 1.4
 			sound.bus = "Hall"         # (main.gd's: the hall's sound, shut behind the door during the way in)
 			add_child(sound)
@@ -478,6 +479,12 @@ func upkeep(delta: float, film_ok: bool, playing: bool, may_wake: bool, hush: bo
 			if absf(off) > 0.25: sound.seek(fposmod(film.stream_position, length))
 	if sound != null:
 		sound.volume_db = (-9.0 if hush else 0.0) + linear_to_db(loudness) + linear_to_db(maxf(fade, 0.0001))
+		# (too far to be heard at all: at rest - Godot decodes it all the same)
+		var eye := get_viewport().get_camera_3d()
+		var far: bool = eye != null and eye.global_position.distance_to(sound.global_position) > sound.max_distance + (0.5 if sound.stream_paused else 1.5)
+		if far != sound.stream_paused:
+			sound.stream_paused = far
+			if not far and length > 1.0: sound.seek(fposmod(film.stream_position, length))
 
 
 # The visitor is in another part of the museum (main.gd zones, owner 2026-12-16): the game closed, the film and its

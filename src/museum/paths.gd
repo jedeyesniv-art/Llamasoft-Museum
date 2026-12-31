@@ -96,10 +96,14 @@ static func launcher() -> String:
 # of each Deck frame): with small_films on (main.gd: the Steam Deck; tests --x=smallfilms), a recorded film that has a
 # small copy (Museum\loops\small\<name>.ogv: tools/museum/film_small.py - half size, 30 a second) is played as that.
 static var small_films := false
+static var phone := OS.get_name() == "Android"   # (Museum\loops\phone: two thirds the size again, film_small.py --phone)
 
 
 # A recorded film's file, by its name in Museum\loops ("t2k_logo.ogv"): its small copy when small_films is on.
 static func film(name: String) -> String:
+	if phone:
+		var s := at("Museum/loops/phone/" + name)
+		if FileAccess.file_exists(s): return s
 	if small_films:   # (and screen.gd / room2.gd: small_of - a film in another folder of loops)
 		var s := at("Museum/loops/small/" + name)
 		if FileAccess.file_exists(s): return s
@@ -108,6 +112,9 @@ static func film(name: String) -> String:
 
 # A film's Deck copy beside it (<its folder>/small/<its name>) when the small films are on and it has one; else itself.
 static func small_of(ogv: String) -> String:
+	if phone:
+		var p := ogv.get_base_dir().path_join("phone").path_join(ogv.get_file())
+		if FileAccess.file_exists(p): return p
 	if not small_films: return ogv
 	var s := ogv.get_base_dir().path_join("small").path_join(ogv.get_file())
 	return s if FileAccess.file_exists(s) else ogv

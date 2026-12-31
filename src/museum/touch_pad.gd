@@ -29,6 +29,7 @@ var _down := {}                      # what the pretend pad has held
 var _axis := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 var _late := []                      # [seconds, button]: a tap's button let go a moment later
 var _face: Control
+var _drawn := []                     # how it looked when it was last drawn
 
 
 func _init() -> void:
@@ -159,7 +160,11 @@ func step(want: bool, delta: float) -> void:
 	_move(JOY_AXIS_LEFT_Y, left.y)
 	_move(JOY_AXIS_RIGHT_X, right.x)
 	_move(JOY_AXIS_RIGHT_Y, right.y)
-	_face.queue_redraw()
+	# (drawn again only when it looks different: its circles and rings, made anew every frame, took 2 ms of a phone's)
+	var looks := [_down.values(), dpad, dpad_x, lift, panel, _face.get_viewport_rect().size, fingers.values().map(func(f): return [] if f.kind == "button" else [f.from, f.at])]
+	if looks != _drawn:
+		_drawn = looks
+		_face.queue_redraw()
 
 
 func _draw_face() -> void:

@@ -17,6 +17,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
 GODOT = os.path.join(ROOT, 'third_party', 'godot', 'Godot_v4.8-stable_win64_console.exe')
 FPS = 30
+TO_PHONE = '--phone' in sys.argv[1:]
+NAMES = [a for a in sys.argv[1:] if a != '--phone']
 FILMS = {   # name: the small size (half each way; never stretched - the same shape as the full film)
     't2k_logo': (1008, 432),      # 2016 x 864 at 60
     't4k_logo': (640, 360),       # 1280 x 720 at 60
@@ -26,7 +28,13 @@ FILMS = {   # name: the small size (half each way; never stretched - the same sh
     'neonrev_25': (960, 540),     # 1920 x 1080 at 30: the corridor's video wall (its light: .light.json, by time)
     'space_giraffe': (960, 540),  # 1280 x 720 at 30: the void's living room, behind its menu
 }
+# A PHONE'S (--phone -> Museum\loops\phone; Paths.phone): in the Tempest Zone the small two still took 11 ms of processor a frame
+PHONE = {'t2k_logo': (672, 288), 't4k_logo': (480, 270), 't3k_logo': (480, 270), 't2k_attract': (480, 360),
+         'colourspace_wall': (640, 360, 25), 'neonrev_25': (640, 360), 'space_giraffe': (640, 360)}
 WIDEST = 960                      # the screens' loops: their own size up to this, at FPS
+
+
+if TO_PHONE: FILMS = PHONE
 
 
 def theora_size(path):
@@ -50,10 +58,10 @@ def small(name):
         W, H = theora_size(src)
         if W > WIDEST: W, H = WIDEST, round(H * WIDEST / W / 2) * 2
         fps = FPS
-    out_dir = os.path.join(ROOT, 'Museum', 'loops', 'small')
+    out_dir = os.path.join(ROOT, 'Museum', 'loops', 'phone' if TO_PHONE else 'small')
     os.makedirs(out_dir, exist_ok=True)
     out = os.path.join(out_dir, name + '.ogv')
-    if len(sys.argv) < 2 and os.path.exists(out) and os.path.getmtime(out) >= os.path.getmtime(src):
+    if not NAMES and os.path.exists(out) and os.path.getmtime(out) >= os.path.getmtime(src):
         return
     override = os.path.join(ROOT, 'src', 'museum', 'override.cfg')
     open(override, 'w').write('[display]\nwindow/size/viewport_width.movie=%d\nwindow/size/viewport_height.movie=%d\n'
@@ -68,5 +76,5 @@ def small(name):
     print('%-12s %d x %d at %d -> %s (%.1f MB, was %.1f)' % (name, W, H, fps, out, os.path.getsize(out) / 1e6, os.path.getsize(src) / 1e6))
 
 
-for n in sys.argv[1:] or list(FILMS) + screen_loops():
+for n in NAMES or list(FILMS) + ([] if TO_PHONE else screen_loops()):
     small(n)

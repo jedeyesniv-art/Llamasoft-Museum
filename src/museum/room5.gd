@@ -664,9 +664,15 @@ func close() -> void:
 
 # What VLM-2 hears: the music playing, from its file (the tunnel's tune, or the visitor's pick once it is a WAV on
 # the player - till then the one before); the PC's sound only when there is no music (the panel's "The PC's sound").
+var _tune_there := false
+var _tune_look := 0
 func _vlm2_hears() -> String:
 	if desk.pc(): return "pc"
-	if str(desk.look.album) == "": return tune_wav if FileAccess.file_exists(tune_wav) else "pc"
+	if str(desk.look.album) == "": 
+		if not _tune_there and Time.get_ticks_msec() >= _tune_look:   # (looked for twice a second till it is there, not every frame)
+			_tune_there = FileAccess.file_exists(tune_wav)
+			_tune_look = Time.get_ticks_msec() + 500
+		return tune_wav if _tune_there else "pc"
 	var path: String = desk.player.path
 	if path.get_extension().to_lower() == "wav" and desk.player.now()[0] != "": return path
 	return vlm2_ear if vlm2_ear != "" else "pc"
