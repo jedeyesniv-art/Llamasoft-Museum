@@ -1,7 +1,7 @@
-From 50e6063d6cc07c07fdbbda47cb1a205c3ad89356 Mon Sep 17 00:00:00 2001
+From d8bc447876cdb2e92140e282df4d85a76ea76a6e Mon Sep 17 00:00:00 2001
 From: build <build@localhost>
 Date: Wed, 16 Dec 2026 17:48:41 +0000
-Subject: [PATCH] Gridrunner Collection: the museum's exhibit
+Subject: [PATCH 4/6] Gridrunner Collection: the museum's exhibit
  (--exhibit=<port>: no window; its pictures, pad and volume through the
  collection's src/exhibit_link.h - built with GRPP_MUSEUM_SRC)
 
@@ -15,10 +15,10 @@ Subject: [PATCH] Gridrunner Collection: the museum's exhibit
  6 files changed, 71 insertions(+), 1 deletion(-)
 
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index 091c98e..43acdf3 100644
+index 208b5fb..286b7f6 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -175,6 +175,15 @@ if(GRPP_BUILD_APP)
+@@ -190,6 +190,15 @@ if(GRPP_BUILD_APP)
          set_target_properties(grpp_app PROPERTIES OUTPUT_NAME grpp_enhanced)
      endif()
      target_link_libraries(grpp_app PRIVATE grpp_presentation)
@@ -79,10 +79,10 @@ index 68dc284..eaa31d7 100644
  };
  } // namespace grpp
 diff --git a/src/gles_renderer.cpp b/src/gles_renderer.cpp
-index 9ba194e..4c975a1 100644
+index 7211270..fed3242 100644
 --- a/src/gles_renderer.cpp
 +++ b/src/gles_renderer.cpp
-@@ -723,6 +723,14 @@ void GlesRenderer::present(const Canvas &sourceCanvas, const Assets &assets, boo
+@@ -903,6 +903,14 @@ void GlesRenderer::present(const Canvas &sourceCanvas, const Assets &assets, boo
      }
      if (!capture.empty())
          screenshot(capture);
@@ -98,7 +98,7 @@ index 9ba194e..4c975a1 100644
      if (frameQueueLimit_) {
          if (gpuFrames_.size() >= 128)
 diff --git a/src/gles_renderer.hpp b/src/gles_renderer.hpp
-index 7893d0e..2a00768 100644
+index 60ddfb3..a635284 100644
 --- a/src/gles_renderer.hpp
 +++ b/src/gles_renderer.hpp
 @@ -6,6 +6,7 @@
@@ -127,10 +127,10 @@ index 7893d0e..2a00768 100644
      unsigned program_ = 0, buffer_ = 0, vao_ = 0, referenceTexture_ = 0;
      unsigned plainProgram_ = 0, phosphorProgram_ = 0;
 diff --git a/src/main.cpp b/src/main.cpp
-index 5167b02..d26292c 100644
+index ea129e5..56573ff 100644
 --- a/src/main.cpp
 +++ b/src/main.cpp
-@@ -20,6 +20,9 @@
+@@ -23,6 +23,9 @@
  #include <stdexcept>
  #include <string>
  #include <vector>
@@ -140,7 +140,7 @@ index 5167b02..d26292c 100644
  
  namespace {
  using namespace grpp;
-@@ -50,6 +53,7 @@ struct Options {
+@@ -53,6 +56,7 @@ struct Options {
      bool windowed = false, hidden = false, startPaused = false, noSave = false, audio = true,
           reference = false, help = false;
      int frames = 0;
@@ -148,7 +148,7 @@ index 5167b02..d26292c 100644
      SessionMode mode = SessionMode::Frontend;
  #ifdef GRPP_APP_CHECKS
  #include "../tests/app_checks/fields.inc"
-@@ -128,6 +132,11 @@ Options options(int argc, char **argv) {
+@@ -131,6 +135,11 @@ Options options(int argc, char **argv) {
              o.frames = std::stoi(value());
          else if (arg == "--no-audio")
              o.audio = false;
@@ -160,10 +160,10 @@ index 5167b02..d26292c 100644
          else
              throw std::runtime_error("Unknown argument: " + arg);
      }
-@@ -248,8 +257,17 @@ int run(const Options &opt) {
+@@ -251,8 +260,17 @@ int run(const Options &opt) {
      // Finger input is handled directly; do not also synthesize mouse clicks.
      SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
-     SDL_SetAppMetadata("Gridrunner++ Enhanced", "1.2.0", "org.llamasoft.grpp.enhanced");
+     SDL_SetAppMetadata("Gridrunner++ Enhanced", "1.3.0", "org.llamasoft.grpp.enhanced");
 +#ifdef GRPP_MUSEUM
 +    exhibit::Link museum; // Gridrunner Collection: the museum's frames, pad and volume
 +    if (!museum.Start(opt.exhibitPort))
@@ -178,11 +178,10 @@ index 5167b02..d26292c 100644
      AppLifecycle lifecycle;
      struct SdlGuard {
          ~SdlGuard() { SDL_Quit(); }
-@@ -1495,6 +1513,17 @@ int run(const Options &opt) {
- #ifdef GRPP_APP_CHECKS
+@@ -1524,6 +1542,17 @@ int run(const Options &opt) {
          if (opt.cursorTest)
              desktopMouse = {40, 60};
-+#endif
+ #endif
 +#ifdef GRPP_MUSEUM
 +        if (museum.on) { // its next frame: the pad, the volume (the picture goes after present)
 +            if (!museum.Tick()) {
@@ -193,13 +192,15 @@ index 5167b02..d26292c 100644
 +                audio->setVolume(museum.Volume());
 +            renderer.grab(&museumPicture);
 +        }
- #endif
-         s.draw();
-         const auto capture =
-@@ -1505,6 +1534,21 @@ int run(const Options &opt) {
-         renderer.present(s.canvas, s.assets, s.reference, true, s.aspect, capture, decorativeOffset,
-                          s.renderOrientation(), s.settings.expanded, s.playing(),
-                          softwareCursor ? &desktopMouse : nullptr);
++#endif
+ #ifdef __ANDROID__
+         if (focused)
+             pacing.begin();
+@@ -1540,6 +1569,21 @@ int run(const Options &opt) {
+ #ifdef __ANDROID__
+         if (focused)
+             pacing.end(presentation);
++#endif
 +#ifdef GRPP_MUSEUM
 +        if (museum.on && !museumPicture.empty()) { // the picture read before the swap: GL's rows bottom up
 +            int w = 0, h = 0;
@@ -214,10 +215,9 @@ index 5167b02..d26292c 100644
 +                exhibit::SendFrame(museumFlipped.data(), w, h, w * 4, 0);
 +            }
 +        }
-+#endif
+ #endif
          if (displayChangePending &&
              (opt.hidden ||
-              ((SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) &&
 -- 
 2.55.0.windows.5
 

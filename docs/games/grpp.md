@@ -34,7 +34,7 @@ Special Edition, each with its own campaign and records, an Endurance mode, prof
 - The Sheepie Save: when you are shot, fall onto a sheepie and the ship comes back together. It pays to let a few get
   behind you.
 - In Arse on Fire there is also a secondary fire.
-- Select Play, set the starting level with left / right, then press down to reach Start. Starting levels follow
+- Select New Game, set the starting level with left / right, then press down to reach Start. Starting levels follow
   your profile's progress.
 - After a game you are asked whether to save its replay.
 
@@ -56,12 +56,12 @@ Special Edition, each with its own campaign and records, an Endurance mode, prof
 The launcher shows one tile; the version button switches between the two, and the game opens in that edition.
 
 ## In this collection
-- The program is Frogacuda's Gridrunner++ Enhanced Edition 1.2.0, built here from his source with four small
+- The program is Frogacuda's Gridrunner++ Enhanced Edition 1.3.0, built here from his source with six small
   patches of ours: it opens in the edition chosen on the tile and starts fullscreen, closes cleanly when the
   launcher asks, runs on desktop OpenGL where OpenGL ES is missing, and can be shown in the museum. Its menus,
   options, pause and controls are his.
 - Profiles, records and replays are kept in this collection's save folder.
-- It has no volume setting of its own, so the launcher's master volume does not reach it.
+- It has no volume setting of its own; it follows the launcher's master volume.
 - Original games, artwork, audio and text are Llamasoft's; the port's own code is under the 0BSD licence.
 
 ## To check

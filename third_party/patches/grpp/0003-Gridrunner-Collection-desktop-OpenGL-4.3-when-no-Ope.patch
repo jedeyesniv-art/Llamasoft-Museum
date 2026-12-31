@@ -1,8 +1,8 @@
-From 689356075745837e941dea6838f55823fde4978c Mon Sep 17 00:00:00 2001
+From 06f381d4b6884da406aedbf7a52452ba33883463 Mon Sep 17 00:00:00 2001
 From: John <326213404+jedeyesniv-art@users.noreply.github.com>
 Date: Tue, 1 Dec 2026 21:06:53 +0000
-Subject: [PATCH 3/3] Gridrunner Collection: desktop OpenGL 4.3 when no OpenGL ES
- 3.0 context is to be had (Proton), and --gl-desktop
+Subject: [PATCH 3/6] Gridrunner Collection: desktop OpenGL 4.3 when no OpenGL
+ ES 3.0 context is to be had (Proton), and --gl-desktop
 
 ---
  src/gles_renderer.cpp | 11 +++++++++--
@@ -10,10 +10,10 @@ Subject: [PATCH 3/3] Gridrunner Collection: desktop OpenGL 4.3 when no OpenGL ES
  2 files changed, 37 insertions(+), 12 deletions(-)
 
 diff --git a/src/gles_renderer.cpp b/src/gles_renderer.cpp
-index ba5626b..9ba194e 100644
+index e4ac8e8..7211270 100644
 --- a/src/gles_renderer.cpp
 +++ b/src/gles_renderer.cpp
-@@ -147,8 +147,15 @@ GlesRenderer::GlesRenderer(SDL_Window *window, const Assets &assets) : window_(w
+@@ -158,8 +158,15 @@ GlesRenderer::GlesRenderer(SDL_Window *window, const Assets &assets) : window_(w
              reinterpret_cast<PFNGLDELETESYNCPROC>(SDL_GL_GetProcAddress("glDeleteSync"));
      syncAvailable_ = glad_glFenceSync && glad_glClientWaitSync && glad_glDeleteSync;
      driver_ = reinterpret_cast<const char *>(glGetString(GL_VERSION));
@@ -32,10 +32,10 @@ index ba5626b..9ba194e 100644
      plainProgram_ = spriteProgram(fragmentSource);
      std::string encoded(fragmentSource);
 diff --git a/src/main.cpp b/src/main.cpp
-index 4fab947..5167b02 100644
+index 71cff21..ea129e5 100644
 --- a/src/main.cpp
 +++ b/src/main.cpp
-@@ -45,6 +45,7 @@ struct Options {
+@@ -48,6 +48,7 @@ struct Options {
      int edition = -1; // Gridrunner Collection: --edition standard / aof (the front end's edition)
      bool defaultFullscreen = false; // Gridrunner Collection: fullscreen until a display mode is saved
      bool quitOnClose = false; // Gridrunner Collection: a window close quits at once (saved, no replay prompt)
@@ -43,7 +43,7 @@ index 4fab947..5167b02 100644
      int view = -1, windowWidth = 720, windowHeight = 960, presentationHz = 0;
      bool windowed = false, hidden = false, startPaused = false, noSave = false, audio = true,
           reference = false, help = false;
-@@ -109,6 +110,8 @@ Options options(int argc, char **argv) {
+@@ -112,6 +113,8 @@ Options options(int argc, char **argv) {
              o.defaultFullscreen = true;
          else if (arg == "--quit-on-close")
              o.quitOnClose = true;
@@ -52,7 +52,7 @@ index 4fab947..5167b02 100644
          else if (arg == "--aof") {
              o.arse = true;
              o.mode = SessionMode::DirectPlay;
-@@ -232,6 +235,7 @@ int run(const Options &opt) {
+@@ -235,6 +238,7 @@ int run(const Options &opt) {
                    "--edition E         Open the menus in edition E: standard or aof\n"
                    "--default-fullscreen  Start fullscreen until a display mode is saved\n"
                    "--quit-on-close     A window close quits at once: the run finished and saved, no replay prompt\n"
@@ -60,7 +60,7 @@ index 4fab947..5167b02 100644
                    "--paused            Start a direct run paused\n"
                    "--hidden --frames N --capture PATH --no-save: headless capture controls");
          return 0;
-@@ -335,17 +339,31 @@ int run(const Options &opt) {
+@@ -338,17 +342,31 @@ int run(const Options &opt) {
      if (opt.reference)
          s.settings.original = true;
      s.reference = s.settings.original;

@@ -177,8 +177,9 @@ Tools, once: C:\Android\sdk (platform 35, build-tools 35, NDK 27.2.12479018), C:
   close the MUSEUM (LOW_MEMORY). On a phone they are put to rest first, TxK starting 1.5 s later (Exhibit.alone, vita.gd).
 - SEEN (2026-12-31, one picture or more each): Tempest 2000, 2500 and 3000, Defender 2000; the Pocket PC's three games; all nine of the iPad's;
   TxK on the Vita. Not played by hand yet.
-- OPEN: a real pad; the music picker; the lawn's games; speed when warm; the museum's own memory (2.7 GB); Frogacuda's
-  Gridrunner++ 1.3.0 (2026-12-18: "Android performance improvements"; ours is 1.2.0 + our patches).
+- OPEN: a real pad; the music picker; the lawn's games; speed when warm; the museum's own memory (2.7 GB).
+- GRIDRUNNER++ 1.3.0 (2026-12-31; its frames timed by the screen's own reports): it asks its activity for the screen's rate
+  (PortActivity.gameRefresh); as an exhibit the museum's ticks pace it instead.
 - For a release: how its ~800 MB comes (a download of its own?), the credits' and licences' rows for Android (Godot).
 
 ## Tests

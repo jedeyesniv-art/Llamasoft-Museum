@@ -60,7 +60,7 @@ PARTS = [
      "touchhle\\ (its fonts' and libraries' licences are in touchHLE_fonts\\ and touchHLE_dylibs\\)", "https://touchhle.org",
      [("touchHLE - MPL-2.0.txt", T + "touchhle/LICENSE"), ("touchHLE - the program's own notices.txt", "touchHLE --copyright"),
       ("OpenAL Soft (in touchHLE) - LGPL-2.0.txt", T + "touchhle/vendor/openal-soft/COPYING")], ""),
-    ("Gridrunner++ Enhanced Edition 1.2.0, with our patches", "Frogacuda", "0BSD (its code); the game's material is Llamasoft's",
+    ("Gridrunner++ Enhanced Edition 1.3.0, with our patches", "Frogacuda", "0BSD (its code); the game's material is Llamasoft's",
      "grpp\\ (its own licence files are there)", "https://github.com/Frogacuda/Gridrunner-Enhanced-Edition",
      [("Gridrunner++ Enhanced Edition - LICENSE.txt", T + "grpp/LICENSE.txt")], ""),
     ("gl4es (afa2a346), with our patch (the Android app)", "Sebastien Chevalier, Ryan Hileman and the gl4es contributors", "MIT",

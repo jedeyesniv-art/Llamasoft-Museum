@@ -38,6 +38,30 @@ public final class PortActivity extends ProgramActivity {
         return super.onUnhandledMessage(command, param);
     }
 
+    // Asked for by its native side (1.3.0, android_pacing.hpp): the screen's rate, the fastest at this size when its frame cap
+    // is Max. SDL's own answer may be from before a change of rate.
+    private volatile float askedHz = -1f;
+    @SuppressWarnings("deprecation")
+    public float gameRefresh(boolean fastest) {
+        android.view.Display display = getWindowManager().getDefaultDisplay();
+        android.view.Display.Mode now = display.getMode();
+        float highest = 0f;
+        if (fastest)
+            for (android.view.Display.Mode m : display.getSupportedModes())
+                if (m.getPhysicalWidth() == now.getPhysicalWidth() && m.getPhysicalHeight() == now.getPhysicalHeight())
+                    highest = Math.max(highest, m.getRefreshRate());
+        if (highest != askedHz) {
+            final float ask = askedHz = highest;
+            runOnUiThread(() -> {
+                if (isDestroyed() || ask != askedHz) return;
+                android.view.WindowManager.LayoutParams p = getWindow().getAttributes();
+                p.preferredRefreshRate = ask;
+                getWindow().setAttributes(p);
+            });
+        }
+        return display.getRefreshRate();
+    }
+
     @Override
     public void onBackPressed() {
         SDLActivity.onNativeKeyDown(KeyEvent.KEYCODE_BACK);

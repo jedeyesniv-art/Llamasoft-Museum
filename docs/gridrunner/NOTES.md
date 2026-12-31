@@ -420,7 +420,7 @@ sections in the order the work was done.
   level 2 play (lives +1); sound normal after. retro8 --poke=F:addr:val (native C64, tests: $45C0 = $4F02 = 1 ends
   the level).
 ## Gridrunner++ (2026-12-01)
-- Frogacuda's Gridrunner++ Enhanced Edition 1.2.0 (third_party/grpp, fetched at 5e7a8f98 by get_third_party.sh, branch
+- Frogacuda's Gridrunner++ Enhanced Edition 1.3.0 (since 2026-12-31; 1.2.0 before; third_party/grpp, fetched at d9ee5eda by get_third_party.sh, branch
   llamasoft-grpp + third_party/patches/grpp; not in our git): tools/build_grpp.bat (called by build.bat) builds it with
   clang + Ninja and OUR SDL (3.4.16; forward-slash paths - SDL's CMake chokes on backslashes) and lays out
   build\grpp\ = grpp_enhanced.exe + SDL3.dll + assets\ + LICENSE.txt / THIRD-PARTY-NOTICES.txt / LICENSES\ (code 0BSD,

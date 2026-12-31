@@ -23,7 +23,7 @@
 #                              (src/atari; our m68kconf.h is copied over its own at build time) and sgr.exe
 #   third_party/libwebp        webmproject/libwebp @ 4fa21912 (v1.6.0, BSD 3-Clause), unmodified - its decoder, in the
 #                              launcher (the games' documents: src/launcher_docs.cpp)
-#   third_party/grpp           Frogacuda/Gridrunner-Enhanced-Edition @ 5e7a8f98 (release 1.2.0; its code 0BSD, the
+#   third_party/grpp           Frogacuda/Gridrunner-Enhanced-Edition @ d9ee5eda (release 1.3.0; its code 0BSD, the
 #                              Llamasoft material and assets reserved - see its LICENSE.txt) + our patches (--edition,
 #                              --default-fullscreen, --quit-on-close, desktop GL on Proton), branch llamasoft-grpp -
 #                              Gridrunner++ (tools/gridrunner/build_grpp.bat; the Gridrunner Collection's)
@@ -70,7 +70,7 @@ fetch_at "$TP/musashi" https://github.com/kstenerud/Musashi 313ebf1bd9f4d0d93341
 fetch_at "$TP/libwebp" https://github.com/webmproject/libwebp 4fa21912338357f89e4fd51cf2368325b59e9bd9   # v1.6.0
 fetch_at "$TP/ffmpeg" https://github.com/FFmpeg/FFmpeg b591b1fc0f69af869a2462963b96ef8aeeb456b6   # n8.1.4
 fetch_at "$TP/chips" https://github.com/floooh/chips 7ef8776f637a6424ac615da64de6b968b06de791
-fetch_at "$TP/grpp" https://github.com/Frogacuda/Gridrunner-Enhanced-Edition 5e7a8f985f40e3d7e49d42523eeb9a67818e49b3 \
+fetch_at "$TP/grpp" https://github.com/Frogacuda/Gridrunner-Enhanced-Edition d9ee5eda75011fbf03cc41d415dfec6693dfc8b6 \
   llamasoft-grpp "$TP/patches/grpp"
 # (Android: OpenGL 2.1 on OpenGL ES 2.0, for our touchHLE)
 fetch_at "$TP/gl4es" https://github.com/ptitSeb/gl4es afa2a3466a91b6e84c284e95e7586107c4cbd869 \

@@ -1,18 +1,18 @@
-From fe37f1aaaf0e7ced140e1a0114b7d0112fd81e1a Mon Sep 17 00:00:00 2001
+From 24df68d9a446874315b2a5d795fe825c3f3c5699 Mon Sep 17 00:00:00 2001
 From: build <build@localhost>
 Date: Thu, 31 Dec 2026 18:29:07 +0000
-Subject: [PATCH] Llamasoft Museum: the museum's exhibit on Android (no
+Subject: [PATCH 6/6] Llamasoft Museum: the museum's exhibit on Android (no
  activity: no screen to fill, none to wait for)
 
 ---
- src/main.cpp | 12 ++++++++----
- 1 file changed, 8 insertions(+), 4 deletions(-)
+ src/main.cpp | 16 ++++++++++------
+ 1 file changed, 10 insertions(+), 6 deletions(-)
 
 diff --git a/src/main.cpp b/src/main.cpp
-index 4389799..3819942 100644
+index a7dbd08..c6f3fe5 100644
 --- a/src/main.cpp
 +++ b/src/main.cpp
-@@ -373,7 +373,7 @@ int run(const Options &opt) {
+@@ -376,7 +376,7 @@ int run(const Options &opt) {
          SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 0);
      };
      const SDL_WindowFlags windowFlags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY |
@@ -21,7 +21,7 @@ index 4389799..3819942 100644
                                          (opt.hidden ? SDL_WINDOW_HIDDEN : 0);
      glAttributes(opt.glDesktop);
      SDL_Window *window =
-@@ -603,8 +603,10 @@ int run(const Options &opt) {
+@@ -609,8 +609,10 @@ int run(const Options &opt) {
      const auto startupDisplay = s.settings.display;
      bool startupDisplayPending =
          DisplaySelectionAvailable && startupDisplay != DisplayMode::Windowed;
@@ -34,7 +34,7 @@ index 4389799..3819942 100644
      else
          s.settings.display = DisplayMode::Windowed;
      auto selectSession = [&](SessionMode value) {
-@@ -745,6 +747,8 @@ int run(const Options &opt) {
+@@ -751,6 +753,8 @@ int run(const Options &opt) {
                  s.androidSurfaceTurns = 3;
                  break;
              default:
@@ -43,7 +43,7 @@ index 4389799..3819942 100644
                  break; // Keep the last measured orientation while the surface changes.
              }
              surfaceOrientationDirty = false;
-@@ -1213,7 +1217,7 @@ int run(const Options &opt) {
+@@ -1236,7 +1240,7 @@ int run(const Options &opt) {
                  break;
              }
          }
@@ -52,6 +52,24 @@ index 4389799..3819942 100644
              SDL_Delay(20);
              continue;
          }
+@@ -1556,7 +1560,7 @@ int run(const Options &opt) {
+         }
+ #endif
+ #ifdef __ANDROID__
+-        if (focused)
++        if (focused && !opt.exhibitPort) // Llamasoft Museum: the museum's refresh paces an exhibit
+             pacing.begin();
+ #endif
+         s.draw();
+@@ -1569,7 +1573,7 @@ int run(const Options &opt) {
+                          s.renderOrientation(), s.settings.expanded, s.playing(),
+                          softwareCursor ? &desktopMouse : nullptr);
+ #ifdef __ANDROID__
+-        if (focused)
++        if (focused && !opt.exhibitPort) // Llamasoft Museum: the museum's refresh paces an exhibit
+             pacing.end(presentation);
+ #endif
+ #ifdef GRPP_MUSEUM
 -- 
 2.55.0.windows.5
 

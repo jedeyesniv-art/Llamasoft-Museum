@@ -1,7 +1,8 @@
-From 06a1d5ce4fdf3eba69b7e25e96f1e291b3021a88 Mon Sep 17 00:00:00 2001
+From 2b4457394d44ca5003bdd63871d0eb3f760cb0c6 Mon Sep 17 00:00:00 2001
 From: build <build@localhost>
 Date: Thu, 24 Dec 2026 10:51:56 +0000
-Subject: [PATCH] Llamasoft Museum: --volume (the collection's master volume)
+Subject: [PATCH 5/6] Llamasoft Museum: --volume (the collection's master
+ volume)
 
 ---
  src/audio.cpp | 2 ++
@@ -22,10 +23,10 @@ index 45a52e5..5407bd9 100644
          SDL_DestroyAudioStream(stream_);
          stream_ = nullptr;
 diff --git a/src/main.cpp b/src/main.cpp
-index d26292c..4389799 100644
+index 56573ff..a7dbd08 100644
 --- a/src/main.cpp
 +++ b/src/main.cpp
-@@ -112,6 +112,8 @@ Options options(int argc, char **argv) {
+@@ -115,6 +115,8 @@ Options options(int argc, char **argv) {
              o.edition = e == "aof" ? 1 : 0;
          } else if (arg == "--default-fullscreen")
              o.defaultFullscreen = true;
