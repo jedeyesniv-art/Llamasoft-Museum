@@ -29,6 +29,7 @@ window/size/viewport_height.movie=720
 window/size/mode.movie=0
 window/size/mode=4
 window/vsync/vsync_mode=1
+window/frame_pacing/android/swappy_mode=0
 
 [rendering]
 

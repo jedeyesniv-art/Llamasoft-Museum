@@ -199,9 +199,10 @@ Tools, once: C:\Android\sdk (platform 35, build-tools 35, NDK 27.2.12479018), C:
   a doorway's view at the visitor's 50 % (main.gd door_view); a 1280-wide CRT nobody plays, and Psychedelia's wall, at 800
   (crt_look.gd LIGHT_W); Neon's half view without MSAA; simpler shapes from further off made as a model loads (look.gd _lods: the
   arcade 0.73 -> 0.17 M triangles, 1.8 s of loading in all, some of it on the workers). --x=perfaudit_24,audittris: whose triangles they are.
-- THE SPEED SWINGS BY THE PHONE'S OWN CLOCKS: four walks, no limit - before these: 11 of 26 places at 60 (from ~40 C); after: 26
-  (from 33 C), 3 (from 37.7), 18 (from 37.6). Rooms of unlike work sit at 25.0 or 33.3 ms together: held back, not too heavy. Judge a
-  change by its work, not by one walk. To try: Android's performance hints (ADPF) for the museum's threads.
+- STEADY 60 (2026-12-31): the swings were not the phone's clocks but Godot's frame pacer (Swappy): by default it picks the rate itself, a
+  busy moment dropped it to 40 or 30 (25.0 / 33.3 ms, rooms of unlike work alike) and it stayed there, the card at its lowest clock.
+  project.godot: window/frame_pacing/android/swappy_mode=0, the rate we ask for (Engine.max_fps). Four walks in turn on a warm phone (37 -
+  38 C, --x=maxfps60): 23 and 23 of 26 places at 60, none under 40; the old way 16 and 8. Android's performance hints: not needed so far.
 - OPEN: a real pad; the museum's own memory (2.7 GB).
 - GRIDRUNNER++ 1.3.0 (2026-12-31; its frames timed by the screen's own reports): it asks its activity for the screen's rate
   (PortActivity.gameRefresh); as an exhibit the museum's ticks pace it instead.
