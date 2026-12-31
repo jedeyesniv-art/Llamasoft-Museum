@@ -404,6 +404,7 @@ func _ready() -> void:
 	SteamWatch.setup(tries, OS.get_environment("SteamGameId"))   # (before a game's id takes its place)
 	if not tries.has("nostarter"): Starter.begin()
 	on_phone = MuseumMenu.on_phone(tries)
+	load("res://crt_look.gd").light = on_phone
 	if TouchPad.wanted(tries):
 		Input.emulate_mouse_from_touch = false   # (a finger is not a mouse here: it turned the view)
 		get_tree().quit_on_go_back = false       # (Android's Back: the pad's Back - _notification)
@@ -2985,6 +2986,25 @@ var first_start: FirstStart           # a first start, its graphics card not jud
 var gfx := {}
 var auto_res: RefCounted = preload("res://auto_res.gd").new()   # (the menu's "Automatic resolution")
 
+# A PHONE'S LIGHT (2026-12-31, the S24's own times - perf_audit.gd's phone ideas: 43 lamps in reach of the hall's lawn took 4-5 ms of
+# its card, the highlights 0.8): a lamp fades out once all it lights is well away, and the highlights go but on what is polished.
+const PHONE_LAMP := 20.0             # metres past its reach: where it starts to fade (nearer: the lawn went dark, seen from the door)
+func _phone_light() -> void:
+	if tries.has("nophonelight"): return
+	for l in find_children("*", "Light3D", true, false):
+		if l is DirectionalLight3D: continue
+		l.distance_fade_enabled = true
+		var reach: float = l.omni_range if l is OmniLight3D else l.spot_range
+		l.distance_fade_begin = reach + PHONE_LAMP
+		l.distance_fade_length = 8.0
+	for n in find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		var all: Array = [mi.material_override]
+		if mi.mesh != null: for i in mi.mesh.get_surface_count(): all.append(mi.get_active_material(i))
+		for m in all:
+			if m is StandardMaterial3D and m.roughness > 0.25: m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+
+
 func apply_graphics(g: Dictionary) -> void:
 	gfx = g
 	effects = 2 if g.haze else (1 if g.glow else 0)
@@ -3009,6 +3029,7 @@ func apply_graphics(g: Dictionary) -> void:
 	for l in find_children("*", "Light3D", true, false):
 		if not l.has_meta("shadow_wanted"): l.set_meta("shadow_wanted", l.shadow_enabled)
 		l.shadow_enabled = l.get_meta("shadow_wanted") and g.shadows
+	if on_phone: _phone_light()
 
 
 # THE TEMPEST ZONE'S FOG (owner 2026-12-16: "some light fog ... for atmospherics"): thickening up the stairs, full on

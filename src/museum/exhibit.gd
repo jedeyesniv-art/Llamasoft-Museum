@@ -515,6 +515,7 @@ func poll() -> void:
 # buttons: bit n = SDL's gamepad button n; axes: six, SDL's order (-32767..32767; the triggers 0..32767).
 func send_tick(buttons: int, axes: Array, playing: bool, hz: float) -> void:
 	if not connected: return
+	if crt != null: crt.played = playing
 	_hz = hz
 	seq += 1
 	tick.encode_u32(0, 0x4B434954)

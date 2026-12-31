@@ -126,7 +126,7 @@ const DECK_FPS := 60
 # speed at both (their sound timed over the link: the same).
 const PHONE_PACES := {30: "Cooler: 30 fps", 60: "Smoother: 60 fps"}
 const DECK_FPS_NOTE := "The Steam Deck is best at 60. Other limits can make games uneven or the wrong speed, and use more battery."
-# A PHONE (Android; tests: --x=phone) is a Deck with less memory: all of the above, but Low at 60 % to start from.
+# A PHONE (Android; tests: --x=phone) is a Deck with less memory: all of the above, but Low at 50 % to start from.
 static func on_phone(tries: Array) -> bool:
 	return OS.get_name() == "Android" or tries.has("phone")
 static func on_deck(tries: Array) -> bool:
@@ -169,7 +169,7 @@ func _load() -> void:
 			if on_phone(main.tries):
 				preset_i = 0
 				gfx = preset(0)
-				gfx.scale = 60
+				gfx.scale = 50
 				fps_limit = 30
 			fps_limit = DECK_FPS
 			play_wait = false

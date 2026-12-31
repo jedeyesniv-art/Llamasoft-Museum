@@ -46,6 +46,8 @@ var _last_us := 0
 # CRT++ is drawn, and again once the look is another or the screen has slept IDLE_FREE s; the finished picture, which
 # an asleep screen shows, is kept.
 const IDLE_FREE := 3.0
+static var light := false            # (a phone: main.gd)
+var played := false                  # a visitor plays it (exhibit.gd send_tick)
 var _psy_on := false
 var _idle := 0.0
 
@@ -199,6 +201,7 @@ func _process(delta: float) -> void:
 	_face.position = Vector2(look[2], look[3])
 	_face.size = Vector2(look[4], look[5])
 	var mode := int(look[16])
+	if light and mode == 2 and not played: mode = 1   # (a phone: CRT++ for the game being played alone - 1.5 ms of its card each)
 	var lines := Vector2(look[6], look[7])
 	var rw := raw_image.get_width()
 	var rh := raw_image.get_height()

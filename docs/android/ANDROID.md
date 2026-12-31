@@ -139,9 +139,14 @@ Tools, once: C:\Android\sdk (platform 35, build-tools 35, NDK 27.2.12479018), C:
 - THE GAMES DRAW ON THE PHONE'S CHIP with no window: SDL's offscreen driver on EGL's default display (patches/sdl/0003), opengles2; what
   each says: userdata/logs/exhibit_<program>.log. The VLMs are given Museum/sky_beat.wav to hear (Android lets no program hear another).
 - LOADING 45 -> 12 s, its peak lower: freed memory handed back at once (libmuseum_mem.so, mallopt), four worker threads. Also for a phone: three
-  pictures in the swapchain (the CPU and the GPU at once), the far CRT look for every recorded screen, 3D at 60 %.
+  pictures in the swapchain (the CPU and the GPU at once), the far CRT look for every recorded screen, 3D at 60 % (50 since).
 - SEEN on the S24 (2026-12-31): the smoke walk (--x=smokewalk) through all 26 places, twice, never closed: 28 - 92 a second. HOT: the second
   walk, at 39.5 C, had 13 places under 40 a second, the first 4 (not shown to be the heat alone). The owner's own walk: sound and looks good.
+- PACE AND HEAT (Options > Display > Pace; Cooler = 30 to start with): the games keep their own speed at 30 (retro8's sound timed; the others by
+  their code). At the lawn, 30 a second: the card 17.9 -> 12.2 ms a picture by 3D at 50 %, CRT++ for the played game alone (crt_look.gd `light`),
+  no highlights but on polished things (main.gd _phone_light); skin 40.2 -> 39.9 C over 80 s, before 36.7 -> 38.9 and climbing.
+  LAMPS ARE THE REST (4 - 5 ms there), but fading them at 22 m made the lawn dark and the Zone one flat colour: only past their
+  reach + 20 m. What costs what on the phone: --x=novsync,perfaudit_2,auditonly_phone. Its chip changes speed as it warms: compare within a run.
 - OPEN: VLM-2 runs and draws black (its tunnel is dark); no musicbox here (the museum's music player); a black strip at the left; each room's
   games one by one; a real pad.
 - For a release: how its ~800 MB comes (a download of its own?), the credits' and licences' rows for Android (Godot).

@@ -197,6 +197,41 @@ func _changes() -> Array:
 		g.call("PRESET Low", main.MuseumMenu.preset(0)),
 		g.call("PRESET Medium", main.MuseumMenu.preset(1)),
 		g.call("PRESET Ultra", main.MuseumMenu.preset(3)),
+	] + _phone_ideas(vp, lamps)
+
+
+# (a phone's: --x=auditonly_phone. Each material there is changed and changed back)
+func _phone_ideas(vp: Viewport, lamps: Array) -> Array:
+	if not main.on_phone: return []
+	var mats := {}
+	for n in get_tree().root.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi.material_override is StandardMaterial3D: mats[mi.material_override] = true
+		elif mi.mesh != null:
+			for i in mi.mesh.get_surface_count():
+				if mi.get_active_material(i) is StandardMaterial3D: mats[mi.get_active_material(i)] = true
+	var set_all := func(what: String, v) -> void:
+		for m in mats: if (m as StandardMaterial3D).shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED: m.set(what, v)
+	var was := {}
+	for w in ["specular_mode", "normal_enabled", "shading_mode"]:
+		was[w] = {}
+		for m in mats: was[w][m] = m.get(w)
+	var back := func(w: String) -> void:
+		for m in mats: m.set(w, was[w][m])
+	var far := func(d: float) -> Callable: return func() -> void:
+		var cam: Vector3 = main.camera.global_position
+		for l in lamps: if l.global_position.distance_to(cam) > d: l.visible = false
+	var all_on := func() -> void: for l in lamps: l.visible = true
+	var size := vp.scaling_3d_scale
+	return [
+		["phone: nothing 3D drawn", func() -> void: vp.disable_3d = true, func() -> void: vp.disable_3d = false, Callable()],
+		["phone: 3D at 30 %", func() -> void: vp.scaling_3d_scale = 0.3, func() -> void: vp.scaling_3d_scale = size, Callable()],
+		["phone: no fingers' pad", func() -> void: main.touch_pad._face.modulate.a = 0.0, func() -> void: main.touch_pad._face.modulate.a = 1.0, Callable()],
+		["phone: no specular (%d materials)" % mats.size(), set_all.bind("specular_mode", BaseMaterial3D.SPECULAR_DISABLED), back.bind("specular_mode"), Callable()],
+		["phone: no normal maps", set_all.bind("normal_enabled", false), back.bind("normal_enabled"), Callable()],
+		["phone: lit at the corners (per vertex)", set_all.bind("shading_mode", BaseMaterial3D.SHADING_MODE_PER_VERTEX), back.bind("shading_mode"), Callable()],
+		["phone: lamps within 20 m alone", func() -> void: pass, all_on, far.call(20.0)],
+		["phone: lamps within 12 m alone", func() -> void: pass, all_on, far.call(12.0)],
 	]
 
 
