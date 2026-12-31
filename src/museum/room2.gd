@@ -745,6 +745,7 @@ func _build_psychedelia(ud: String, port: int) -> void:
 	# trails as set above, is drawn here - crt_look.gd, as Batalyx's box and the hall's screens; the wall's lamps
 	# read the small picture: _psy_light)
 	psy.use_raw_look()
+	if psy.crt != null: psy.crt.wall = true
 	psy.asleep = true
 	# (its program off the Psychedelia disk - tools/psychedelia_extract.py, in the game files' table since 2026-12-21:
 	# not there, the wall stays dark - never started, nor started again and again - owner 2026-12-21, the Steam Deck)

@@ -3062,7 +3062,9 @@ func apply_graphics(g: Dictionary) -> void:
 	for l in find_children("*", "Light3D", true, false):
 		if not l.has_meta("shadow_wanted"): l.set_meta("shadow_wanted", l.shadow_enabled)
 		l.shadow_enabled = l.get_meta("shadow_wanted") and g.shadows
-	if on_phone: _phone_light()
+	if on_phone:
+		_phone_light()
+		vp.mesh_lod_threshold = 2.0   # (look.gd _lods)
 
 
 # THE TEMPEST ZONE'S FOG (owner 2026-12-16: "some light fog ... for atmospherics"): thickening up the stairs, full on
@@ -4179,6 +4181,12 @@ var _slow_said := 0
 var museum_hz := 60.0
 var _hz_next := 0.0
 var _hz_votes := 0
+# A DOORWAY'S OWN VIEW (room6 - room8: a second camera's picture, the window's size) on a phone: its 3D no finer than the visitor's own
+# (50 %: museum_menu.gd) - full size it cost the holodeck twice what the holodeck did.
+func door_view(vp: SubViewport) -> void:
+	if on_phone: vp.scaling_3d_scale = minf(vp.scaling_3d_scale, 0.5)
+
+
 var _screen_hz := 0.0
 # The rate to hold: the screen's, or the frame limit's if that is lower.
 func _rate_wanted() -> float:

@@ -192,7 +192,17 @@ Tools, once: C:\Android\sdk (platform 35, build-tools 35, NDK 27.2.12479018), C:
 - MEASURING IT: the test copy may be watched by simpleperf (manifest: profileable). Count instructions, not ms: the chip's clock moves with its
   heat. Godot's names: its release page's debugsymbols_android_release.zip. The scripts by function: Godot's own profiler on the PC
   over --remote-debug (--x=phone,touchpad).
-- OPEN: a real pad; the second room, the holodeck and the arcade (25-33 ms warm); the museum's own memory (2.7 GB).
+- THE SLOW ROOMS (2026-12-31), instructions a frame at 30 and the card's ms: the arcade 70.2 -> 26.6 M, 10 -> 6.8 ms; the foot of the Zone's
+  stairs 38.1 -> 24.4 M; the second views (doorways, CRTs) of the holodeck 3.1 -> 1.9 ms, the Tower's door 3.8 -> 2.5, the second room
+  4.6 -> 3.4. How: the arcade's two nearest cabinets in view move, the rest hold their last picture (arcade.gd _pick_moving), its films
+  smaller; the corridor's video wall at rest from inside the arcade; the Zone's films from half way up the stairs (room4.gd _below);
+  a doorway's view at the visitor's 50 % (main.gd door_view); a 1280-wide CRT nobody plays, and Psychedelia's wall, at 800
+  (crt_look.gd LIGHT_W); Neon's half view without MSAA; simpler shapes from further off made as a model loads (look.gd _lods: the
+  arcade 0.73 -> 0.17 M triangles, 1.8 s of loading in all, some of it on the workers). --x=perfaudit_24,audittris: whose triangles they are.
+- THE SPEED SWINGS BY THE PHONE'S OWN CLOCKS: four walks, no limit - before these: 11 of 26 places at 60 (from ~40 C); after: 26
+  (from 33 C), 3 (from 37.7), 18 (from 37.6). Rooms of unlike work sit at 25.0 or 33.3 ms together: held back, not too heavy. Judge a
+  change by its work, not by one walk. To try: Android's performance hints (ADPF) for the museum's threads.
+- OPEN: a real pad; the museum's own memory (2.7 GB).
 - GRIDRUNNER++ 1.3.0 (2026-12-31; its frames timed by the screen's own reports): it asks its activity for the screen's rate
   (PortActivity.gameRefresh); as an exhibit the museum's ticks pace it instead.
 - For a release: how its ~800 MB comes (a download of its own?), the credits' and licences' rows for Android (Godot).

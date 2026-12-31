@@ -495,7 +495,7 @@ func _film(c: Cab) -> void:
 	if not FileAccess.file_exists(file + ".ogv"): return
 	c.film = VideoStreamPlayer.new()
 	var vs := VideoStreamTheora.new()
-	vs.file = file + ".ogv"
+	vs.file = Paths.small_of(file + ".ogv")   # (a phone's smaller copy: tools/museum/film_small.py)
 	c.film.stream = vs
 	c.film.volume_db = -80.0
 	c.film.visible = false
@@ -521,11 +521,27 @@ func filled() -> bool:
 	return Paths.small_films and played != null and played.lit > 0.999 and not main.tries.has("allcabs")
 
 
+# A PHONE (2026-12-31: five films at once were 15 ms of its frame's processor, more than all the rest of the museum): the two nearest
+# cabinets in view move; the others stand at their last picture, their sound going on.
+const PHONE_FILMS := 2
+var _moving := []
+func _pick_moving(p: Vector3) -> void:
+	if not Paths.phone: return
+	var cam := get_viewport().get_camera_3d()
+	var l := []
+	for c in cabs:
+		if c.film == null or cam == null or not cam.is_position_in_frustum(global_transform * c.screen.origin): continue
+		var d := Vector2(p.x - c.at.x, p.z - c.at.z).length()
+		l.append([d - (0.6 if _moving.has(c) else 0.0), c])   # (kept on a little: not in turns at the same distance)
+	l.sort_custom(func(a, b): return a[0] < b[0])
+	_moving = l.slice(0, PHONE_FILMS).map(func(a): return a[1])
+
+
 func _film_update(c: Cab, in_room: bool) -> void:
 	if c.film == null: return
 	# (THE DECK, 2026-12-22: a game played fills the view, and the other cabinets' films, unseen, took 5 of each frame's
 	# 16.7 ms: they stand still meanwhile, their sound going on - put back in step after)
-	var unseen := filled() and played != c
+	var unseen := (filled() and played != c) or (Paths.phone and played != c and not _moving.has(c))
 	if in_room and unseen and c.lit < 0.999 and c.film.is_playing():
 		c.film.paused = true
 		c.film.set_meta("stood", true)
@@ -913,6 +929,7 @@ func update(delta: float, p: Vector3, pad: Array, here: bool) -> void:
 	SteamGames.layout(TILES[played.id] if takes_mouse() else "")
 	dressing.dim = dim   # (Polybius: the room going dark round its screen)
 	dressing.update(delta, here and not room8.inside)
+	if in_room: _pick_moving(p)
 	var trapped := played != null and played.haunt != null and played.haunt.inside()   # (inside Polybius: the room not drawn)
 	for c in cabs:
 		if c.haunt != null:   # (Polybius: haunt.gd runs its game, its head and the way in and out)

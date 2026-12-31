@@ -1010,6 +1010,11 @@ func _vlm2_dome(delta: float, hz: float, on: bool) -> void:
 
 
 # Whether a film's screen is in the camera's view (its film decoded only then: Geom.in_view).
+# (a phone: low on the stairs only the plain's glow is seen, and the Zone's films were 7 ms of its frame: they start half way up)
+func _below(p: Vector3) -> bool:
+	return Paths.phone and here and on_stairs(p) and p.y < TOP * 0.45
+
+
 func in_sight(vi: VisualInstance3D) -> bool:
 	return Geom.in_view(get_viewport().get_camera_3d(), vi)
 
@@ -1375,7 +1380,7 @@ func update(delta: float, p: Vector3, pad: Array, hz: float, active := true, in_
 	logo.visible = logo_film != null or playing
 	# (under the game's picture, or not looked at; OUT OF SIGHT, held too - owner 2026-12-21, the Deck: the Zone's films
 	# decoded on the main thread took 33-44 ms of each frame; Geom.in_view)
-	if logo_film != null: logo_film.paused = game_played() or not in_sight(logo)
+	if logo_film != null: logo_film.paused = game_played() or not in_sight(logo) or _below(p)
 	var g := _game()
 	if playing and g.pic_w > 0 and (g != t2k or tv_film == null or _t2k_live()):
 		logo_mat.set_shader_parameter("picture", g.picture)
@@ -1427,7 +1432,7 @@ func _crt_crop() -> void:
 		elif not film_on and tv_film.is_playing(): tv_film.stop()
 		# (a station's or a cartridge's game played: the CRT not looked at, its film held; the Jaguar's own starting:
 		# the film on till its picture comes)
-		tv_film.paused = _station_busy() >= 0 or (playing and game >= 0) or not in_sight(tv_glass)
+		tv_film.paused = _station_busy() >= 0 or (playing and game >= 0) or not in_sight(tv_glass) or _below(main.player_pos)
 		if film_on:
 			var tex := tv_film.get_video_texture()
 			if tex != null: crt_mat.set_shader_parameter("picture", tex)

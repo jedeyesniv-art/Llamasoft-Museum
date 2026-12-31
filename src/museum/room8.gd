@@ -496,6 +496,7 @@ func _build_door() -> void:
 		c.cull_mask = way[0]
 		c.environment = env_dark if way[0] & HOLO_LAYER else env_lit
 		if not (way[0] & HOLO_LAYER): vp.scaling_3d_scale = 0.75
+		main.door_view(vp)
 		vp.add_child(c)
 		var quad := MeshInstance3D.new()
 		var qm := QuadMesh.new()
@@ -602,6 +603,7 @@ func _build_hall_door(_env: Environment) -> void:
 		vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		vp.size = Vector2i(640, 360)
 		if i == 1: vp.scaling_3d_scale = 0.75
+		main.door_view(vp)
 		add_child(vp)
 		var c := Camera3D.new()
 		c.cull_mask = (HOLO_LAYER if i == 0 else 0xFFFFF & ~(HOLO_LAYER | HOLO_LEAF | HALL_LEAF | ROOM_LAYER | 8192 | 16384 | 32768))
@@ -1465,7 +1467,7 @@ func update(delta: float, p: Vector3, pad: Array, zone: int, fade: float) -> voi
 		dressing.lamps.clear()
 	_place_leaves()
 	arcade.update(delta, p, pad, here)
-	dressing.film_rest = arcade.filled()
+	dressing.film_rest = arcade.filled() or (Paths.phone and arcade.inside(main.player_pos))
 	cor_k = move_toward(cor_k, 1.0 if visible else 0.0, delta / 1.5)
 	dressing.steady = main.tries.has("corsteady")
 	dressing.update(delta, dressing.visible and (not inside or door_k > 0.0), 1.0 if _warm else cor_k)

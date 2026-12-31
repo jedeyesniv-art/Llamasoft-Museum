@@ -94,7 +94,38 @@ static func glb(path: String) -> Node3D:
 		if im != null:
 			(imgs[i] as ImageTexture).set_image(im)
 			packed_used += 1
-	return doc.generate_scene(state) as Node3D
+	var scene := doc.generate_scene(state) as Node3D
+	if scene != null and (Paths.phone or "phonelods" in " ".join(OS.get_cmdline_user_args())): _lods(scene)
+	return scene
+
+
+# SIMPLER SHAPES FROM FURTHER OFF, on a phone (2026-12-31: the arcade's clutter was 0.73 M triangles - a rat of 28,000 - and most of its 9 ms
+# of the card, whatever the picture's size): Godot makes these when it imports a model, not for one loaded as ours are. Made here, for the
+# heavy ones alone; Godot picks by the size on the screen (main.gd: mesh_lod_threshold).
+const LOD_FROM := 1500               # triangles
+static var lod_ms := 0.0
+static func _lods(scene: Node3D) -> void:
+	var t0 := Time.get_ticks_usec()
+	var done := {}
+	for n in scene.find_children("*", "MeshInstance3D", true, false):
+		var m := n.mesh as ArrayMesh
+		if m == null or n.skin != null or m.get_blend_shape_count() > 0: continue
+		if not done.has(m):
+			var tris := 0
+			for i in m.get_surface_count(): tris += maxi(m.surface_get_array_index_len(i), 0) / 3
+			done[m] = m
+			if tris >= LOD_FROM:
+				var im := ImporterMesh.from_mesh(m)
+				im.generate_lods(60.0, 25.0, [])
+				var lod := im.get_mesh()
+				lod.resource_name = m.resource_name
+				done[m] = lod
+		if done[m] != m:
+			var own := []             # (materials put on the node itself: kept)
+			for i in m.get_surface_count(): own.append(n.get_surface_override_material(i))
+			n.mesh = done[m]
+			for i in own.size(): if own[i] != null: n.set_surface_override_material(i, own[i])
+	lod_ms += (Time.get_ticks_usec() - t0) / 1000.0
 
 
 # A real surface. tint multiplies its colour (the white woodchip paper painted magnolia); metres = how much of

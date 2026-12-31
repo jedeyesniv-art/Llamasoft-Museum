@@ -46,6 +46,8 @@ var _last_us := 0
 # CRT++ is drawn, and again once the look is another or the screen has slept IDLE_FREE s; the finished picture, which
 # an asleep screen shows, is kept.
 const IDLE_FREE := 3.0
+const LIGHT_W := 800
+var wall := false                    # Psychedelia's wall (always "played"): the smaller picture on a phone all the same, its trails kept
 static var light := false            # (a phone: main.gd)
 var played := false                  # a visitor plays it (exhibit.gd send_tick)
 var _psy_on := false
@@ -198,10 +200,14 @@ func _process(delta: float) -> void:
 		_face_mat.set_shader_parameter("pic_n", full)
 		return
 	var win := Vector2i(int(look[0]), int(look[1]))
+	var small := 1.0                 # (a phone: a screen nobody plays, 1280 wide in the second room: 800 will do)
+	if light and (not played or wall) and win.x > LIGHT_W:
+		small = float(LIGHT_W) / win.x
+		win = Vector2i(LIGHT_W, roundi(win.y * small))
 	if win.x > 0 and win.y > 0 and _out.size != win: _out.size = win
 	_back.size = Vector2(_out.size)
-	_face.position = Vector2(look[2], look[3])
-	_face.size = Vector2(look[4], look[5])
+	_face.position = Vector2(look[2], look[3]) * small
+	_face.size = Vector2(look[4], look[5]) * small
 	var mode := int(look[16])
 	if light and mode == 2 and not played: mode = 1   # (a phone: CRT++ for the game being played alone - 1.5 ms of its card each)
 	var lines := Vector2(look[6], look[7])
@@ -230,7 +236,7 @@ func _process(delta: float) -> void:
 	_face_mat.set_shader_parameter("pic", source)
 	_face_mat.set_shader_parameter("pic_n", source)
 	_face_mat.set_shader_parameter("src", Vector4(s.x, s.y, 1.0 / s.x, 1.0 / s.y))
-	_face_mat.set_shader_parameter("dst", Vector2(look[4], look[5]))
+	_face_mat.set_shader_parameter("dst", _face.size)
 	_face_mat.set_shader_parameter("beam", Vector4(look[17], look[18], look[19], look[20]))
 	_face_mat.set_shader_parameter("glow", Vector4(look[21], look[22], glow_z, look[24]))
 	_face_mat.set_shader_parameter("shape", Vector4(look[25], 0.0, look[26], look[27]))

@@ -554,6 +554,7 @@ func _build_door() -> void:
 	door_vp = SubViewport.new()
 	door_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	door_vp.size = Vector2i(640, 360)
+	main.door_view(door_vp)
 	door_vp.use_hdr_2d = true   # (the picture as the camera's own, before its glow and tone: the same light either side of the doorstep)
 	add_child(door_vp)
 	door_cam = Camera3D.new()

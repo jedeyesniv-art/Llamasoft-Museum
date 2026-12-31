@@ -81,6 +81,26 @@ func _time(settle := SETTLE, take := TAKE) -> Array:
 	return [_mid(f), _mid(g), _mid(o), _mid(c)]
 
 
+# --x=audittris: what the triangles belong to, of all that is on the visitor's layers and in reach (no camera asked): the 40 most
+func tris() -> void:
+	print("tris: simpler shapes made in %.0f ms" % load("res://look.gd").lod_ms)
+	var rows := {}
+	for n in main.find_children("*", "MeshInstance3D", true, false):
+		if n.mesh == null or not n.is_visible_in_tree() or (n.layers & main.camera.cull_mask) == 0: continue
+		if n.global_position.distance_to(main.camera.global_position) > 30.0: continue
+		var t := 0
+		for i in n.mesh.get_surface_count():
+			var a: Array = n.mesh.surface_get_arrays(i)
+			t += (a[Mesh.ARRAY_INDEX].size() if a[Mesh.ARRAY_INDEX] != null else a[Mesh.ARRAY_VERTEX].size()) / 3
+		var who := str(n.get_path()).trim_prefix("/root/Museum/")
+		var k := "%s | %s%s" % [who.get_slice("/", 0) + "/.../" + who.get_slice("/", maxi(0, who.count("/") - 1)) + "/" + n.name, n.mesh.resource_path if n.mesh.resource_path != "" else n.mesh.resource_name, " +overlay" if n.material_overlay != null else ""]
+		rows[k] = rows.get(k, 0) + t * (2 if n.material_overlay != null else 1)
+	var ks := rows.keys()
+	ks.sort_custom(func(x, y): return rows[x] > rows[y])
+	for k in ks.slice(0, 40): print("tris: %7d %s" % [rows[k], k])
+	print("tris: %d in all, %d things" % [rows.values().reduce(func(x, y): return x + y, 0), rows.size()])
+
+
 func _lights(shadowed := false) -> Array:
 	return main.find_children("*", "Light3D", true, false).filter(func(l): return l.is_visible_in_tree() and (l.shadow_enabled or not shadowed))
 
@@ -230,6 +250,14 @@ func _phone_ideas(vp: Viewport, lamps: Array) -> Array:
 		["phone: no specular (%d materials)" % mats.size(), set_all.bind("specular_mode", BaseMaterial3D.SPECULAR_DISABLED), back.bind("specular_mode"), Callable()],
 		["phone: no normal maps", set_all.bind("normal_enabled", false), back.bind("normal_enabled"), Callable()],
 		["phone: lit at the corners (per vertex)", set_all.bind("shading_mode", BaseMaterial3D.SHADING_MODE_PER_VERTEX), back.bind("shading_mode"), Callable()],
+		["phone: no decals", func() -> void: for d in main.find_children("*", "Decal", true, false): d.cull_mask = 0, func() -> void: for d in main.find_children("*", "Decal", true, false): d.cull_mask = main.room8.arcade.dressing.SHELL, Callable()],
+		["phone: no dust (material overlays)", func() -> void:
+			for n in main.find_children("*", "MeshInstance3D", true, false):
+				if n.material_overlay != null:
+					n.set_meta("dust", n.material_overlay)
+					n.material_overlay = null, func() -> void:
+			for n in main.find_children("*", "MeshInstance3D", true, false):
+				if n.has_meta("dust"): n.material_overlay = n.get_meta("dust"), Callable()],
 		["phone: lamps within 20 m alone", func() -> void: pass, all_on, far.call(20.0)],
 		["phone: lamps within 12 m alone", func() -> void: pass, all_on, far.call(12.0)],
 	]
@@ -298,6 +326,7 @@ func _run() -> void:
 			Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1e6, _lights().size(), _lights(true).size(),
 			_views().filter(func(v): return v.render_target_update_mode != SubViewport.UPDATE_DISABLED).size()])
 		_passes(tag)
+		if main.tries.has("audittris"): tris()
 		if main.tries.has("auditlamps"):   # (each lamp lit: whose, what, its reach, its strength, where)
 			for l in _lights():
 				print("audit: LAMP %s | %s range %.0f energy %.2f at %s" % [_say(l.get_parent()), l.get_class(), l.omni_range if l is OmniLight3D else l.spot_range if l is SpotLight3D else 0.0, l.light_energy, str(l.global_position.snapped(Vector3.ONE * 0.1))])

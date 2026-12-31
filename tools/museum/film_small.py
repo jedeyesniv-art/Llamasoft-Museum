@@ -30,7 +30,8 @@ FILMS = {   # name: the small size (half each way; never stretched - the same sh
 }
 # A PHONE'S (--phone -> Museum\loops\phone; Paths.phone): in the Tempest Zone the small two still took 11 ms of processor a frame
 PHONE = {'t2k_logo': (672, 288), 't4k_logo': (480, 270), 't3k_logo': (480, 270), 't2k_attract': (480, 360),
-         'colourspace_wall': (640, 360, 25), 'neonrev_25': (640, 360), 'space_giraffe': (640, 360)}
+         'colourspace_wall': (640, 360, 25), 'neonrev_25': (640, 360), 'space_giraffe': (640, 360),
+         'arcade_akka': (480, 270), 'arcade_irobot': (480, 270), 'arcade_polybius': (480, 270), 'arcade_pong': (384, 288), 'arcade_defender': (384, 288)}
 WIDEST = 960                      # the screens' loops: their own size up to this, at FPS
 
 

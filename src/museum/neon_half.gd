@@ -42,7 +42,7 @@ func _ready() -> void:
 	vp.use_hdr_2d = true              # (light over 1 kept, and no colour curve: the visitor's picture does that once)
 	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	vp.positional_shadow_atlas_size = 0
-	vp.msaa_3d = Viewport.MSAA_2X     # (the black shapes' edges against a bright beam: stepped without)
+	vp.msaa_3d = Viewport.MSAA_DISABLED if main.on_phone else Viewport.MSAA_2X   # (the black shapes' edges against a bright beam: stepped without)
 	add_child(vp)
 	cam = Camera3D.new()
 	var env := Environment.new()

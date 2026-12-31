@@ -644,6 +644,7 @@ func _build_portal() -> void:
 	back_vp = SubViewport.new()
 	back_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	back_vp.size = Vector2i(640, 360)
+	main.door_view(back_vp)
 	add_child(back_vp)
 	back_cam = Camera3D.new()
 	back_cam.cull_mask = LAYER | 1   # (room5.gd's tunnel, and layer 1: its lamps; not Neon's)
