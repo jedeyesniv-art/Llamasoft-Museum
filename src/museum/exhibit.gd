@@ -326,7 +326,7 @@ func _launch(exe: String, args: PackedStringArray) -> void:
 	_launched()   # (one before still starting: taken first)
 	_launch_what = exe.get_file()
 	_launch_at = Time.get_ticks_msec()
-	if main_launch:
+	if main_launch and OS.get_name() != "Android":
 		var t0 := Time.get_ticks_usec()
 		pid = OS.create_process(exe, args)
 		_launch_us = Time.get_ticks_usec() - t0

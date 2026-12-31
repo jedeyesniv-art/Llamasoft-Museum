@@ -29,13 +29,30 @@ static var _collection := ""
 static var _museum := ""
 
 
+# Android: where our programs are (libs), and the player's folder over USB (its userdata, Game Files, Music).
+static func libs() -> String:
+	return _said("--libs=")
+static func programs() -> PackedStringArray:
+	return _said("--programs=").split(",", false)
+static func outside() -> String:
+	return _said("--outside=")
+static func _said(what: String) -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with(what): return a.trim_prefix(what)
+	return ""
+
+
 static func exported() -> bool:
 	return OS.has_feature("template")
 
 
 static func _init_paths() -> void:
 	if _collection != "": return
-	if exported():
+	if OS.get_name() == "Android":   # (MuseumActivity.java says where: the app's folder, the museum's own)
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--collection="): _collection = a.trim_prefix("--collection=")
+			elif a.begins_with("--museum="): _museum = a.trim_prefix("--museum=")
+	elif exported():
 		_museum = OS.get_executable_path().get_base_dir()
 		_collection = _museum.get_base_dir()
 	else:

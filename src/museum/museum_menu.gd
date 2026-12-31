@@ -123,8 +123,11 @@ func setup(main_: Node, userdata: String) -> void:
 # rule (no "deck_rule") is brought to 60 once. How the hold is done: main.gd _museum_rate.
 const DECK_FPS := 60
 const DECK_FPS_NOTE := "The Steam Deck is best at 60. Other limits can make games uneven or the wrong speed, and use more battery."
+# A PHONE (Android; tests: --x=phone) is a Deck with less memory: all of the above, but Low at 70 % to start from.
+static func on_phone(tries: Array) -> bool:
+	return OS.get_name() == "Android" or tries.has("phone")
 static func on_deck(tries: Array) -> bool:
-	return OS.get_environment("SteamDeck") == "1" or tries.has("deck")
+	return OS.get_environment("SteamDeck") == "1" or tries.has("deck") or on_phone(tries)
 
 
 static func settings_path(userdata: String, tries: Array) -> String:
@@ -160,6 +163,10 @@ func _load() -> void:
 			preset_i = 1
 			gfx = preset(1)
 			gfx.scale = 85
+			if on_phone(main.tries):
+				preset_i = 0
+				gfx = preset(0)
+				gfx.scale = 70
 			fps_limit = DECK_FPS
 			play_wait = false
 			auto_scale = false

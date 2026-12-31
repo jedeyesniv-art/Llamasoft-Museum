@@ -31,7 +31,8 @@ public class LauncherActivity extends ProgramActivity {
             SystemClock.sleep(20);
         running = true;
         runOnUiThread(() -> {
-            Intent i = new Intent(this, TouchHLEActivity.runs(program) ? TouchHLEActivity.class
+            Intent i = program.equals("museum") ? new Intent().setClassName(this, "org.llamasoftmuseum.MuseumActivity")
+                : new Intent(this, TouchHLEActivity.runs(program) ? TouchHLEActivity.class
                 : PortActivity.runs(program) ? PortActivity.class : ProgramActivity.class);
             i.putExtra("program", program);
             i.putExtra("args", args);
@@ -101,7 +102,7 @@ public class LauncherActivity extends ProgramActivity {
         List<ActivityManager.RunningAppProcessInfo> all = m.getRunningAppProcesses();
         if (all != null)
             for (ActivityManager.RunningAppProcessInfo p : all)
-                if (p.processName.equals(getPackageName() + ":program")) return p.pid;
+                if ((p.processName.equals(getPackageName() + ":program") || p.processName.equals(getPackageName() + ":museum"))) return p.pid;
         return 0;
     }
 

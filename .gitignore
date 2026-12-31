@@ -93,3 +93,4 @@ __pycache__/
 
 # Cloudflare's tool (server/scores)
 .wrangler/
+android/museum/build/

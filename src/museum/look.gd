@@ -30,8 +30,16 @@ static var packed_used := 0         # how many came packed
 # pictures, the models' own - into Museum\packed\ (the same path under it, + .dds; a model's pictures <model>.<n>.dds),
 # DXT1 / DXT5 (a quarter or an eighth of the size), the normal maps BC5, all with their mipmaps; here each is taken
 # from there when it is there. (Godot's exported museum cannot compress: its editor can, so the tool runs that.)
+# A PHONE'S (Android): Museum\packed_phone, ETC2 / EAC (.tex: tools/museum/tex_phone.gd), the surfaces and models half as big.
+# (tests on a PC: --x=phonetex)
+static var phone := OS.get_name() == "Android"
 static func packed_of(path: String, suffix := ".dds") -> String:
 	if no_packed: return ""
+	if phone:
+		var top := Paths.at("Museum").trim_suffix("/")
+		if not path.begins_with(top + "/"): return ""
+		var q := top.path_join("packed_phone") + path.substr(top.length()) + suffix.trim_suffix(".dds") + ".tex"
+		return q if FileAccess.file_exists(q) else ""
 	var museum := Paths.at("Museum").trim_suffix("/")
 	if not path.begins_with(museum + "/"): return ""
 	var p := Paths.at("Museum/packed").trim_suffix("/") + path.substr(museum.length()) + suffix
@@ -42,6 +50,14 @@ static func packed_of(path: String, suffix := ".dds") -> String:
 
 
 static func _dds(path: String) -> Image:
+	if path.ends_with(".tex"):
+		var f := FileAccess.open(path, FileAccess.READ)
+		if f == null or f.get_32() != 0x58544D4C: return null
+		var w := f.get_32()
+		var h := f.get_32()
+		var mips := f.get_32() == 1
+		var kind := f.get_32()
+		return Image.create_from_data(w, h, mips, kind as Image.Format, f.get_buffer(f.get_32()))
 	var im := Image.new()
 	return im if im.load_dds_from_buffer(FileAccess.get_file_as_bytes(path)) == OK else null
 

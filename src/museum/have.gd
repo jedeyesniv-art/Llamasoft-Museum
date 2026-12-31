@@ -49,12 +49,13 @@ func _init(tries: PackedStringArray, userdata: String) -> void:
 	for t in tries:
 		if t.begins_with("without_"): _without.append(t.substr(8))
 	var exe := Paths.launcher()   # (the Collection's launcher: LlamasoftMuseum.exe in a play folder)
-	if not FileAccess.file_exists(exe): return
+	if not FileAccess.file_exists(exe) and OS.get_name() != "Android": return
 	var ud := userdata if userdata != "" and not userdata.is_relative_path() else Paths.at("userdata/museum")
 	DirAccess.make_dir_recursive_absolute(ud)
 	var file := ud.path_join("tiles.txt")
 	if FileAccess.file_exists(file): DirAccess.remove_absolute(file)
-	OS.execute(exe, PackedStringArray(["--list-tiles=" + file]))
+	if OS.get_name() == "Android": Starter.run("launcher", PackedStringArray(["--list-tiles=" + file]), [])
+	else: OS.execute(exe, PackedStringArray(["--list-tiles=" + file]))
 	var f := FileAccess.open(file, FileAccess.READ)
 	if f == null: return
 	asked = true

@@ -120,6 +120,26 @@ Tools, once: C:\Android\sdk (platform 35, build-tools 35, NDK 27.2.12479018), C:
   there). Tempest 3000's disc is known by what is on it, any name, on the PC too (gamefiles.cpp T3kDisc); no offer to
   compress an .iso on Android (no libsndfile). The launcher's panels take a finger (lview::PromptHit).
 
+## THE MUSEUM (started 2026-12-31; a test app only, not in a release)
+- src/museum on Godot's own Android library (third_party/godot/android/godot-lib.4.8.stable.template_release.aar, from the
+  release, checked against SHA512-SUMS.txt; get_third_party.sh does not fetch it yet) as one activity of our app: android/museum
+  (MuseumActivity, process :museum). In the app only with gradle -Pmuseum. The launcher's "Walk the museum" starts it.
+- Build: `bash tools/museum/export_android.sh` (its scripts -> the .apk's assets: the library refuses --main-pack), then gradlew
+  -Pmuseum -PtestApp. Its files go beside the player's: Android/data/<app>/files/museum/files = a release's Collection/museum/files
+  with packed_phone (`python -I tools/museum/tex_phone.py`: ETC2 / EAC, surfaces and models 512, 251 MB) in packed's place. Copy them as one tar:
+  adb push of the 1,988 files stalled on the phone.
+- LIVE GAMES: src/android/exhibit_host.cpp (libexhibit.so, a program) loads lib<program>.so and calls its SDL_main - no window, no
+  Java: SDL is given a JavaVM that answers nothing, nativeSetupJNI and nativeResume called as SDLActivity would. The museum's
+  starter.gd here() turns a PC program and its arguments into it. SIGTERM is not enough to end one (SDL takes it): SIGKILL.
+- Fingers: touch_pad.gd, a pretend pad (number 6) while no real one is there. Android's Back = the pad's.
+- A phone starts as the Deck does, at Low, 70 % (museum_menu.gd on_phone).
+- MEMORY (S24, 7.4 GB, ~2.3 free): lmkd ended it at ~3 GB before its first picture. A view given another size, a texture replaced:
+  the old one's memory goes only when a frame is drawn, and all was built before the first: main.gd _breathe. Now ~1.3 GB on the
+  card, still ~3.8 GB in all while it loads. Measure: --x=memcheck, texsteps; tests on a PC: --x=phone,phonetex,touchpad.
+- SEEN on the S24: the hall 60 a second at its door, 27 - 48 walking up it; Hover Bovver live. NOT YET: the sound, the other rooms, a real pad.
+  Known: white screens in the hall (films?), a black strip at the left, up to a minute's loading.
+- For a release: how its ~800 MB comes (a download of its own?), the credits' and licences' rows for Android (Godot).
+
 ## Tests
 - `python -I tools/android/check_games.py mino_goatup ...` = the iOS games.
 - `python -I tools/android/resume_check.py [--on=emulator-5554] [id ...]`: a game kept through the screen off / on and Home /

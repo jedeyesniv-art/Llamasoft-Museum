@@ -91,6 +91,12 @@ function(lm_program name)
   target_link_libraries(${name} PRIVATE lm log android)
 endfunction()
 
+# The museum's way to start one of them without Java (src/android/exhibit_host.cpp): an executable by a library's name.
+add_executable(exhibit "${REPO}/src/android/exhibit_host.cpp")
+set_target_properties(exhibit PROPERTIES PREFIX lib SUFFIX .so)
+target_link_options(exhibit PRIVATE -Wl,-z,max-page-size=16384)
+target_link_libraries(exhibit PRIVATE dl)
+
 desktop_sources(retro8 SRC)
 lm_program(retro8 ${SRC})
 target_include_directories(retro8 PRIVATE "${REPO}/third_party/chips")

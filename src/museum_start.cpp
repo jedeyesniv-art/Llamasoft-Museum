@@ -1,7 +1,11 @@
 // museum_start.cpp - see museum_start.h.
 #include "museum_start.h"
 
+#include <cstdlib>
 #include <system_error>
+#ifdef __ANDROID__
+#include "android/shim.h"
+#endif
 
 namespace fs = std::filesystem;
 
@@ -10,6 +14,13 @@ namespace museum_start {
 Command Find(const fs::path& base) {
   std::error_code ec;
   Command c;
+#ifdef __ANDROID__   // (in the app if it was built with it; its files in the app's folder or the player's: MuseumActivity.java)
+  const char* outside = std::getenv("LM_OUTSIDE");
+  if (android::HaveProgram("godot_android") &&
+      (fs::is_directory(base / "museum" / "files", ec) || (outside && fs::is_directory(fs::path(outside) / "museum" / "files", ec))))
+    c.exe = "museum", c.dir = base;
+  return c;
+#endif
   // a release: the museum exported beside the launcher, its files with it (build\museum has the export alone, on its
   // way into a package: tools/museum/export.ps1)
   if (const fs::path exe = base / "museum" / "museum.exe"; fs::exists(exe, ec) && fs::is_directory(base / "museum" / "files", ec)) {

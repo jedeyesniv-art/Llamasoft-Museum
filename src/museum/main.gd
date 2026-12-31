@@ -387,6 +387,7 @@ func _ready() -> void:
 			tries = a.substr(4).split(",")
 			Look.no_textures = tries.has("notex")   # (tests: before anything is loaded - look.gd)
 			Look.no_packed = tries.has("nopacked")
+			if tries.has("phonetex"): Look.phone = true
 			Exhibit.main_launch = tries.has("mainlaunch")
 		elif a.begins_with("--seat="): seat = clampi(int(a.trim_prefix("--seat=")), 0, SEATS.size() - 1)
 		elif a.begins_with("--lawn-view="): lawn_view = clampi(int(a.trim_prefix("--lawn-view=")), 0, 1)
@@ -402,6 +403,11 @@ func _ready() -> void:
 	# not by a fork of the whole museum (--x=nostarter: as before)
 	SteamWatch.setup(tries, OS.get_environment("SteamGameId"))   # (before a game's id takes its place)
 	if not tries.has("nostarter"): Starter.begin()
+	if TouchPad.wanted(tries):
+		Input.emulate_mouse_from_touch = false   # (a finger is not a mouse here: it turned the view)
+		get_tree().quit_on_go_back = false       # (Android's Back: the pad's Back - _notification)
+		touch_pad = TouchPad.new()
+		add_child(touch_pad)
 	hands_off = quit_after > 0 or shot_file != ""
 	if VrTrial.missing(tries, hands_off or userdata != ""):
 		set_process(false)
@@ -426,6 +432,7 @@ func _ready() -> void:
 		if str(x).begins_with("lawncheck_"): add_child(load("res://lawn_check.gd").new(self, str(x)))
 	if tries.has("holokeys"): add_child(load("res://synth_keys_check.gd").new(self))
 	if tries.has("holoquitmenu"): add_child(load("res://synth_quit_check.gd").new(self))
+	if tries.has("memcheck"): add_child(load("res://mem_check.gd").new())
 	get_window().focus_exited.connect(func() -> void: if room8 != null: room8.hands.clear())
 	if tries.has("holoneon"): add_child(load("res://neon_pad_check.gd").new(self))
 	if tries.has("vlm2pad"): add_child(load("res://vlm2_pad_check.gd").new(self))
@@ -476,12 +483,18 @@ func _ready() -> void:
 	reader.main = self
 	add_child(reader)
 	_build_hall()
+	if tries.has("memcheck"): MemCheck.say("_build_hall")
 	if not tries.has("plainlights"): _build_accents()
 	_build_machines(root)
+	if tries.has("memcheck"): MemCheck.say("_build_machines")
 	_build_screens(ud)
+	if tries.has("memcheck"): MemCheck.say("_build_screens")
 	_build_lawn()
+	if tries.has("memcheck"): MemCheck.say("_build_lawn")
 	_build_house()
+	if tries.has("memcheck"): MemCheck.say("_build_house")
 	_build_lawn_music()
+	if tries.has("memcheck"): MemCheck.say("_build_lawn_music")
 	if not tries.has("noset"):
 		hall_set = HallSet.new()
 		hall_set.build(self)
@@ -501,6 +514,7 @@ func _ready() -> void:
 		mi.position = Vector3(-12.6 + (i % 6) * 5.04, 2.0 + (i / 6) * 3.3, -8.0)
 		add_child(mi)
 	_build_player()
+	if tries.has("memcheck"): MemCheck.say("_build_player")
 	if VrTrial.wanted(tries):
 		vr = VrTrial.new()
 		add_child(vr)
@@ -515,6 +529,7 @@ func _ready() -> void:
 		pitch = r[2]
 		pos_given = true
 	_build_hud()
+	if tries.has("memcheck"): MemCheck.say("_build_hud")
 	var menu_layer := CanvasLayer.new()
 	menu_layer.layer = 10
 	add_child(menu_layer)
@@ -1548,6 +1563,7 @@ func _build_screens(ud: String) -> void:
 	else:   # (--wall= some other game: that one alone)
 		wall_screen.setup(wall_game, WALL_PORT, ud.path_join(wall_game), loops)
 	screens.append(wall_screen)
+	_breathe()
 	wall_screen.loudness = 0.8   # (owner 2026-12-15: Gridrunner's sound down by a fifth - every game on the wall)
 	_wall_changed()
 	var centre := _screen_centre()
@@ -1643,6 +1659,7 @@ func _build_screens(ud: String) -> void:
 			hall_lamp_energy.append(wash.light_energy)
 		set_up_screen(s, ROOM[i][2], SCREEN_PORT + i, ud, loops)
 		screens.append(s)
+		_breathe()
 	vault = Screen.new()
 	vault.vault_r = VAULT_R
 	vault.vault_len = VAULT_L
@@ -1656,6 +1673,7 @@ func _build_screens(ud: String) -> void:
 	_tex_step("the hall")
 	room2 = Room2.new()
 	add_child(room2)
+	if tries.has("memcheck"): MemCheck.say("room2")
 	var room2_n0 := Exhibit.everyone.size()
 	room2.setup(self, VAULT_X, VAULT_R, -HALL_L / 2 - VAULT_L, ud, loops, SCREEN_PORT + 20)
 	_room_owns("room2", room2_n0)   # (its games: ROOMS ONLY WHERE NEEDED)
@@ -1664,36 +1682,42 @@ func _build_screens(ud: String) -> void:
 		if x == "pano" or x == "leave" or x.begins_with("face"): room2.auto = x
 	room3 = Room3.new()
 	add_child(room3)
+	if tries.has("memcheck"): MemCheck.say("room3")
 	var room3_n0 := Exhibit.everyone.size()
 	room3.setup(self, room2, ud, SCREEN_PORT + 40)
 	_room_owns("room3", room3_n0)   # (its games: ROOMS ONLY WHERE NEEDED)
 	_tex_step("room3")
 	room4 = Room4.new()
 	add_child(room4)
+	if tries.has("memcheck"): MemCheck.say("room4")
 	var room4_n0 := Exhibit.everyone.size()
 	room4.setup(self, room3, ud, SCREEN_PORT + 45)   # (and + 46: the VLM; + 47, 48, 57: the cartridges)
 	_room_owns("room4", room4_n0)   # (its games: ROOMS ONLY WHERE NEEDED)
 	_tex_step("room4")
 	room5 = Room5.new()
 	add_child(room5)
+	if tries.has("memcheck"): MemCheck.say("room5")
 	var room5_n0 := Exhibit.everyone.size()
 	room5.setup(self, room4, ud, SCREEN_PORT + 50)   # (the tunnel's VLM2)
 	_room_owns("room5", room5_n0)   # (its games: ROOMS ONLY WHERE NEEDED)
 	_tex_step("room5")
 	room6 = Room6.new()
 	add_child(room6)
+	if tries.has("memcheck"): MemCheck.say("room6")
 	var room6_n0 := Exhibit.everyone.size()
 	room6.setup(self, room5, ud, SCREEN_PORT + 60)   # (Neon; + 61: Space Giraffe; + 62: Gridrunner Revolution)
 	_room_owns("room6", room6_n0)   # (its games: ROOMS ONLY WHERE NEEDED)
 	_tex_step("room6")
 	room7 = Room7.new()
 	add_child(room7)
+	if tries.has("memcheck"): MemCheck.say("room7")
 	var room7_n0 := Exhibit.everyone.size()
 	room7.setup(self, room6, ud, SCREEN_PORT + 62)   # (+ 63: Goat Up VR; + 62: Gridrunner Revolution, room6.gd's screen)
 	_room_owns("room7", room7_n0)   # (its games: ROOMS ONLY WHERE NEEDED)
 	_tex_step("room7")
 	room8 = Room8.new()
 	add_child(room8)
+	if tries.has("memcheck"): MemCheck.say("room8")
 	var room8_n0 := Exhibit.everyone.size()
 	room8.setup(self, room7, ud, SCREEN_PORT + 64)   # (the holodeck: Gridrunner 2018 VR; + 65: Minotaur Rescue VR)
 	_room_owns("room8", room8_n0)   # (its games: ROOMS ONLY WHERE NEEDED)
@@ -2796,11 +2820,24 @@ func to_page(p: Vector3) -> Array:
 	return [not camera.is_position_behind(p), camera.unproject_position(p)]
 
 
+const TouchPad := preload("res://touch_pad.gd")
+const MemCheck := preload("res://mem_check.gd")
+var touch_pad: TouchPad
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and touch_pad != null: touch_pad.back()
+
+
+func _touch_step(delta: float) -> void:
+	if touch_pad != null: touch_pad.step(Input.get_connected_joypads().is_empty(), delta)
+
+
 func joypads() -> Array[int]:
 	var real := Input.get_connected_joypads()
 	if tries.has("pads2"): real = [0, 1]   # (tests: _other_pads)
 	if tries.has("pads4"): real = [0, 1, 2, 3]
 	if tries.has("holoneon") or tries.has("vlm2pad") or tries.has("holokeys") or tries.has("holoquitmenu") or tries.has("theatrecheck") or tries.has("filmcheck"): real = [7]
+	if real.is_empty() and touch_pad != null: real = [TouchPad.PAD]   # (the fingers' own: touch_pad.gd)
 	return vr.pads(real) if vr != null and vr.on else real
 
 
@@ -3229,7 +3266,19 @@ func warp_to(place: Array) -> void:
 
 # (tests: --x=texsteps - the GPU's texture memory after each part is built, and what each part added)
 var _tex_was := 0.0
+# WHAT IS THROWN AWAY WHILE THE MUSEUM IS BUILT (2026-12-31, the museum on a phone: Android closed it at 3 GB, before its first
+# picture): a view given another size, a picture replaced - the old one's memory goes when a frame has been drawn, and
+# everything here is built before the first. So a few frames in between, nothing in them. (Tests: --x=nobreath)
+func _breathe() -> void:
+	if not MuseumMenu.on_phone(tries) or tries.has("nobreath"): return
+	var vp := get_viewport()
+	vp.disable_3d = true
+	for i in 3: RenderingServer.force_draw(false)
+	vp.disable_3d = false
+
+
 func _tex_step(what: String) -> void:
+	_breathe()
 	if not tries.has("texsteps"): return
 	var now := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576.0
 	print("texsteps: %s +%.0f MB (textures %.0f MB; the surfaces and pictures %.0f MB)" % [what, now - _tex_was, now, Look.loaded_bytes / 1048576.0])
@@ -3280,13 +3329,16 @@ func _tex_inventory() -> void:
 					var fmt := RenderingServer.texture_get_format(t.get_rid()) if t.get_rid().is_valid() else -1
 					var bpp := 4.0
 					match fmt:
-						Image.FORMAT_DXT1, Image.FORMAT_RGTC_R: bpp = 0.5
+						Image.FORMAT_DXT1, Image.FORMAT_RGTC_R, Image.FORMAT_ETC2_RGB8, Image.FORMAT_ETC2_R11: bpp = 0.5
+						Image.FORMAT_ETC2_RGBA8, Image.FORMAT_ETC2_RG11: bpp = 1.0
 						Image.FORMAT_DXT3, Image.FORMAT_DXT5, Image.FORMAT_RGTC_RG, Image.FORMAT_BPTC_RGBA: bpp = 1.0
 						Image.FORMAT_L8, Image.FORMAT_R8: bpp = 1.0
 						Image.FORMAT_RGBAH: bpp = 8.0
 						Image.FORMAT_RGBAF: bpp = 16.0
 					var mb := t.get_width() * t.get_height() * bpp * (4.0 / 3.0) / 1048576.0
 					by_part[part] = float(by_part.get(part, 0.0)) + mb
+					var kind := "all %s of format %d" % [t.get_class(), fmt]
+					by_part[kind] = float(by_part.get(kind, 0.0)) + mb
 					rows.append([mb, "%s %dx%d fmt %d %s, at %s" % [t.get_class(), t.get_width(), t.get_height(), fmt, t.resource_path.get_file(), str(n.get_path()).substr(0, 90)]])
 	rows.sort_custom(func(x, y): return x[0] > y[0])
 	var total := 0.0
@@ -3296,7 +3348,7 @@ func _tex_inventory() -> void:
 	var parts: Array = []
 	for k in by_part: parts.append([by_part[k], k])
 	parts.sort_custom(func(x, y): return x[0] > y[0])
-	for p in parts.slice(0, 20): print("texsteps: part %6.0f MB  %s" % p)
+	for p in parts.slice(0, 32): print("texsteps: part %6.0f MB  %s" % p)
 
 
 # (tests: --x=hallaudit - every 240 frames from 300, what is at work in this view: the drawing's objects and draw
@@ -4109,6 +4161,7 @@ func _museum_rate() -> void:
 func _process(delta: float) -> void:
 	var perf_t0 := Time.get_ticks_usec()
 	_museum_rate()
+	_touch_step(delta)
 	if first_start != null:   # (the whole size kept until it has decided)
 		if zone == Zone.HALL and not lab.active() and frame_count > 120 and not menu.is_open and not controls_card.is_open and not guide.is_open and first_start.step(get_viewport(), hall_wake >= 1.0, _rate_wanted()): first_start = null
 	elif frame_count > 600: auto_res.step(get_viewport(), _rate_wanted())   # (not while the museum starts: its late frames are loading)

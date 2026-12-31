@@ -35,6 +35,8 @@ window/vsync/vsync_mode=1
 renderer/rendering_method="forward_plus"
 rendering_device/vsync/swapchain_image_count=2
 anti_aliasing/quality/msaa_3d=2
+anti_aliasing/quality/msaa_3d.android=0
+lights_and_shadows/positional_shadow/atlas_size.android=2048
 lights_and_shadows/positional_shadow/atlas_size=4096
 
 [xr]

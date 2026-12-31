@@ -80,8 +80,10 @@ public class SetupActivity extends Activity {
         } catch (IOException e) {
             Log.e(TAG, "links", e);
         }
-        Intent i = new Intent(this, LauncherActivity.class);
-        if (getIntent().getStringArrayExtra("args") != null) i.putExtra("args", getIntent().getStringArrayExtra("args"));
+        String[] args = getIntent().getStringArrayExtra("args");
+        boolean museum = getIntent().getBooleanExtra("museum", false);   // (tests: straight to the museum)
+        Intent i = museum ? new Intent().setClassName(this, "org.llamasoftmuseum.MuseumActivity") : new Intent(this, LauncherActivity.class);
+        if (args != null) i.putExtra("args", args);
         startActivity(i);
         finish();
     }

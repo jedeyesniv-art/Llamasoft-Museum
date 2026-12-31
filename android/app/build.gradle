@@ -37,7 +37,10 @@ android {
         res.srcDirs += "${repo}/build-android/res"
     }
     packagingOptions { jniLibs { useLegacyPackaging = true } }   // (unpacked: the launcher looks which programs are there)
-    androidResources { noCompress += ['zip'] }
+    androidResources {
+        noCompress += ['zip']
+        ignoreAssetsPattern = '!.svn:!.git:!.DS_Store:!CVS:!thumbs.db'   // (the museum's folder .godot goes in)
+    }
     signingConfigs {
         release {
             if (keyFile.exists()) {
@@ -49,4 +52,14 @@ android {
     buildTypes { release { minifyEnabled = false; signingConfig = keyFile.exists() ? signingConfigs.release : signingConfigs.debug } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     lint { abortOnError = false }
+}
+
+// THE MUSEUM (-Pmuseum: docs/android/ANDROID.md): Godot's library and its activity (../museum)
+if (project.hasProperty('museum')) dependencies {
+    implementation project(':museum')
+    implementation files("${repo}/third_party/godot/android/godot-lib.4.8.stable.template_release.aar")
+    implementation platform('org.jetbrains.kotlin:kotlin-bom:2.1.21')
+    implementation 'org.jetbrains.kotlin:kotlin-stdlib'
+    implementation 'androidx.fragment:fragment:1.8.5'
+    implementation 'androidx.core:core-splashscreen:1.0.1'
 }

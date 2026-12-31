@@ -144,7 +144,26 @@ static func own_id() -> void:
 		if OS.get_environment(k) != _own_ids[k]: setenv(k, _own_ids[k])
 
 
+# ANDROID (docs/android/ANDROID.md THE MUSEUM): our programs are libraries there (lib<name>.so), run with no window by
+# libexhibit.so (src/android/exhibit_host.cpp). A PC program's path and arguments as what is started instead:
+# [the starter, its arguments]; [] - not a program of ours (nothing to start).
+static func here(exe: String, args: PackedStringArray) -> Array:
+	if OS.get_name() != "Android": return [exe, args]
+	var bare := exe.replace("\\", "/").get_file().trim_suffix(".exe").to_lower()
+	if bare == "llamasoft" or bare == "llamasoftmuseum": bare = "launcher"
+	var libs := Paths.libs()
+	if libs == "" or not Paths.programs().has(bare):
+		print("starter: no %s here" % bare)
+		return []
+	var a := PackedStringArray([bare, Paths.collection(), Paths.outside()])
+	for x in args: a.append(x.replace("\\", "/"))
+	return [libs.path_join("libexhibit.so"), a]
+
+
 static func start(exe: String, args: PackedStringArray) -> int:
+	if OS.get_name() == "Android":
+		var h := here(exe, args)
+		return OS.create_process(h[0], h[1]) if not h.is_empty() else -1
 	var a := _ask("start", command_line(exe, args))
 	if a.is_empty(): return OS.create_process(exe, args)
 	if a[0] == "pid" and a.size() >= 3: return int(a[2])
@@ -154,7 +173,7 @@ static func start(exe: String, args: PackedStringArray) -> int:
 
 static func spawn(exe: String, args: PackedStringArray) -> void:
 	if on: _send("start" + US + "0" + US + command_line(exe, args))
-	else: OS.create_process(exe, args)
+	else: start(exe, args)
 
 
 static func running(pid: int) -> bool:
@@ -171,6 +190,9 @@ static func end(pid: int) -> void:
 
 
 static func run(exe: String, args: PackedStringArray, out: Array) -> int:
+	if OS.get_name() == "Android":
+		var h := here(exe, args)
+		return OS.execute(h[0], h[1], out, true) if not h.is_empty() else -1
 	var a := _ask("run", command_line(exe, args))
 	if a.is_empty(): return OS.execute(exe, args, out, true)
 	out.append(RS.join(a.slice(3)).replace(RS, "\n") if a.size() > 3 else "")

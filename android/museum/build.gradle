@@ -1,0 +1,16 @@
+// The museum in the Android app (docs/android/ANDROID.md THE MUSEUM): Godot's own Android library and one activity on it.
+// In the app only when it is asked for: -Pmuseum (tools/android/build_apk.sh --museum).
+plugins { id 'com.android.library' }
+android {
+    namespace = 'org.llamasoftmuseum.museum'
+    compileSdk = 35
+    defaultConfig { minSdk = 26 }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    sourceSets.main.assets.srcDirs = ["${rootDir}/../build-android/museum/assets"]   // (tools/museum/export_android.sh)
+    lint { abortOnError = false }
+    androidResources { ignoreAssetsPattern = '!.svn:!.git:!.DS_Store:!CVS:!thumbs.db' }   // (Godot's folder is .godot)
+}
+dependencies {
+    compileOnly files('../../third_party/godot/android/godot-lib.4.8.stable.template_release.aar')
+    compileOnly 'androidx.fragment:fragment:1.8.5'
+}
