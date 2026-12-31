@@ -12,10 +12,18 @@ const UNIT := 0.115                  # of the picture's short side
 const PLACES := [
 	[JOY_BUTTON_A, "A", -1.5, -1.4, 0.72], [JOY_BUTTON_B, "B", -0.9, -2.95, 0.55], [JOY_BUTTON_X, "X", -2.9, -1.0, 0.55],
 	[JOY_BUTTON_Y, "Y", -2.45, -2.5, 0.55], [JOY_BUTTON_LEFT_SHOULDER, "LB", 2.4, 0.9, 0.5], [JOY_BUTTON_RIGHT_SHOULDER, "RB", -2.4, 0.9, 0.5],
-	[-1, "LT", 1.0, 0.9, 0.5], [-2, "RT", -1.0, 0.9, 0.5], [JOY_BUTTON_START, "START", -0.95, 2.1, 0.45], [JOY_BUTTON_BACK, "MENU", 0.95, 2.1, 0.45],
-	[JOY_BUTTON_LEFT_STICK, "L3", 0.95, 3.4, 0.4]]
+	[-1, "LT", 1.0, 0.9, 0.5], [-2, "RT", -1.0, 0.9, 0.5], [JOY_BUTTON_START, "START", -0.95, 2.1, 0.45], [JOY_BUTTON_BACK, "BACK", 0.95, 2.1, 0.45],
+	[JOY_BUTTON_LEFT_STICK, "L3", 0.95, 3.4, 0.4], [JOY_BUTTON_RIGHT_STICK, "R3", -0.95, 3.4, 0.4]]
+# the d-pad, there only while something on the screen asks for it (main.gd _wants_dpad): right of the panels
+const DPAD := [
+	[JOY_BUTTON_DPAD_UP, "^", 7.6, -2.6, 0.5], [JOY_BUTTON_DPAD_DOWN, "v", 7.6, -0.9, 0.5],
+	[JOY_BUTTON_DPAD_LEFT, "<", 6.75, -1.75, 0.5], [JOY_BUTTON_DPAD_RIGHT, ">", 8.45, -1.75, 0.5]]
 
 var on := false
+var dpad := false
+var dpad_x := 0.0                    # ... moved along (units): the holodeck's panel is in the middle
+var lift := 0.0                      # the lower buttons raised (units): above the theatre's strip
+var panel := false                   # a tall panel up on the left: no L3 over it
 var fingers := {}                    # index -> {kind, from, at, since, far, button}
 var _down := {}                      # what the pretend pad has held
 var _axis := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
@@ -44,7 +52,8 @@ func _unit() -> float:
 func _place(p: Array) -> Vector2:
 	var s := _face.get_viewport_rect().size
 	var u := _unit()
-	return Vector2(p[2] * u if p[2] > 0 else s.x + p[2] * u, p[3] * u if p[3] > 0 else s.y + p[3] * u)
+	if p[0] >= JOY_BUTTON_DPAD_UP and p[0] <= JOY_BUTTON_DPAD_RIGHT: return Vector2((p[2] + dpad_x) * u, s.y + (p[3] - lift) * u)
+	return Vector2(p[2] * u if p[2] > 0 else s.x + p[2] * u, p[3] * u if p[3] > 0 else s.y + (p[3] - lift) * u)
 
 
 func _input(ev: InputEvent) -> void:
@@ -62,9 +71,14 @@ func _input(ev: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+func _places() -> Array:
+	var all: Array = PLACES + DPAD if dpad else PLACES
+	return all.filter(func(p): return p[0] != JOY_BUTTON_LEFT_STICK) if panel else all
+
+
 func _land(i: int, at: Vector2) -> void:
 	var f := {"kind": "left" if at.x < _face.get_viewport_rect().size.x * 0.5 else "right", "from": at, "at": at, "last": at, "since": Time.get_ticks_msec(), "far": 0.0, "button": 0}
-	for p in PLACES:
+	for p in _places():
 		if at.distance_to(_place(p)) <= p[4] * _unit() * 1.25:
 			f.kind = "button"
 			f.button = p[0]
@@ -151,11 +165,16 @@ func step(want: bool, delta: float) -> void:
 func _draw_face() -> void:
 	var u := _unit()
 	var font := ThemeDB.fallback_font
-	for p in PLACES:
+	for p in _places():
 		var c := _place(p)
 		var held: bool = _down.get(p[0], false)
 		_face.draw_circle(c, p[4] * u, Color(1, 1, 1, 0.35 if held else 0.1))
 		_face.draw_arc(c, p[4] * u, 0, TAU, 40, Color(1, 1, 1, 0.4), maxf(1.5, u * 0.03), true)
+		if p[0] >= JOY_BUTTON_DPAD_UP and p[0] <= JOY_BUTTON_DPAD_RIGHT:   # (an arrow)
+			var to: Vector2 = {JOY_BUTTON_DPAD_UP: Vector2.UP, JOY_BUTTON_DPAD_DOWN: Vector2.DOWN, JOY_BUTTON_DPAD_LEFT: Vector2.LEFT, JOY_BUTTON_DPAD_RIGHT: Vector2.RIGHT}[p[0]] * u * 0.2
+			var side := to.orthogonal()
+			_face.draw_colored_polygon(PackedVector2Array([c + to, c - to * 0.7 + side, c - to * 0.7 - side]), Color(1, 1, 1, 0.75))
+			continue
 		var size := int(u * (0.5 if (p[1] as String).length() == 1 else 0.28))
 		var w := font.get_string_size(p[1], HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 		_face.draw_string(font, c + Vector2(-w / 2, size * 0.36), p[1], HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(1, 1, 1, 0.75))

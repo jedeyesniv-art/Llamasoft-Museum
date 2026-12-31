@@ -1763,7 +1763,7 @@ func _music_begin() -> void:
 	th_wait = 0.0
 	if music_on or desk.pc() or th_music == "silence": return
 	th_began = true
-	if th_music == "pc":
+	if th_music == "pc" and not Starter.small:
 		desk.music_pc()
 		return
 	if not music.box.listed:
@@ -1910,6 +1910,7 @@ func _strip_step(id: String, dir: int) -> void:
 				for k in box.albums.size():
 					if str(box.albums[k].id) == str(desk.look.album): at = k + 2
 			at = posmod(at + dir, box.albums.size() + 2)
+			if at == 1 and Starter.small: at = posmod(at + signi(dir), box.albums.size() + 2)   # (Android lets no program hear another)
 			if at == 0:
 				desk.look.album = ""
 				desk.look.music = 0

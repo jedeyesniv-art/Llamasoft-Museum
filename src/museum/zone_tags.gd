@@ -35,7 +35,7 @@ func _draw() -> void:
 	if cam == null: return
 	var view := get_viewport_rect().size
 	var text_pct: float = main.menu.text_pct if main.menu != null and "text_pct" in main.menu else 100.0
-	var u := view.y / 1080.0 * (0.85 + 0.15 * text_pct / 100.0)
+	var u := view.y / 1080.0 * (0.85 + 0.15 * text_pct / 100.0) * Ui.big
 	var ps := Ui.playstation(pad)
 	var f := Ui.weight(500)
 	for i in places.size():

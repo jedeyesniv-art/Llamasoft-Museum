@@ -177,7 +177,12 @@ Tools, once: C:\Android\sdk (platform 35, build-tools 35, NDK 27.2.12479018), C:
   close the MUSEUM (LOW_MEMORY). On a phone they are put to rest first, TxK starting 1.5 s later (Exhibit.alone, vita.gd).
 - SEEN (2026-12-31, one picture or more each): Tempest 2000, 2500 and 3000, Defender 2000; the Pocket PC's three games; all nine of the iPad's;
   TxK on the Vita. Not played by hand yet.
-- OPEN: a real pad; the music picker; the lawn's games; speed when warm; the museum's own memory (2.7 GB).
+- THE LAWN AND THE MUSIC (2026-12-31, on the S24): the lawn mown by touch, both views; every album's first and last track
+  made (0.2-0.9 s each; --x=warp9,musicevery); "the PC's sound" is not offered (Android lets no program hear another).
+- BY FINGERS (touch_pad.gd): BACK (was MENU: the prompts' own word), R3, and a d-pad while something needs one (main.gd
+  _wants_dpad), kept clear of the panels and the theatre's strip. Text 150 % to start with, the panels x 1.17 more (ui.gd big).
+  A test that is to be touched: no --quit-after (hands_off).
+- OPEN: a real pad; speed when warm; the museum's own memory (2.7 GB).
 - GRIDRUNNER++ 1.3.0 (2026-12-31; its frames timed by the screen's own reports): it asks its activity for the screen's rate
   (PortActivity.gameRefresh); as an exhibit the museum's ticks pace it instead.
 - For a release: how its ~800 MB comes (a download of its own?), the credits' and licences' rows for Android (Godot).

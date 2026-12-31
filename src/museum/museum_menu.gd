@@ -78,7 +78,7 @@ var look_mouse := 100
 var stick_dead := 20   # (% of a full push that does nothing: main.gd stick)
 var fov := 72
 var master := 100
-var text_pct := 100
+var text_pct := 150 if OS.get_name() == "Android" else 100   # (a phone: ui.gd big)
 var stats_on := false
 var prompts_on := true
 var controls_seen := false          # the controls card was shown and dismissed (controls_card.gd: once, on a fresh save)
@@ -602,7 +602,7 @@ func _draw_credits(left: float, u: float, view: Vector2) -> void:
 func _draw() -> void:
 	if not is_open: return
 	var view := get_viewport_rect().size
-	var u := view.y / 1080.0 * (0.85 + 0.15 * text_pct / 100.0)
+	var u := view.y / 1080.0 * (0.85 + 0.15 * text_pct / 100.0) * Ui.big
 	var ease := 1.0 - pow(1.0 - shown, 3.0)
 	var x0 := (-40.0 + 40.0 * ease) * u
 	var ps := Ui.playstation(pad)

@@ -2832,7 +2832,18 @@ func _notification(what: int) -> void:
 
 
 func _touch_step(delta: float) -> void:
+	if touch_pad != null:
+		touch_pad.dpad = _wants_dpad()
+		var strip: bool = room8 != null and room8.desk.synth and not room8.strip.card   # (the theatre's, along the foot)
+		touch_pad.dpad_x = -5.4 if strip or (room8 != null and room8.focus) else 0.0
+		touch_pad.lift = 1.2 if strip else 0.0
+		touch_pad.panel = _synth_host() != null and not strip
 	if touch_pad != null: touch_pad.step(Input.get_connected_joypads().is_empty(), delta)
+
+
+# Something on the screen is worked by the d-pad: a light synth's panel, the theatre's strip, a prompt that names it.
+func _wants_dpad() -> bool:
+	return _synth_host() != null or (room8 != null and room8.focus) or prompt.text.contains("{DPAD")
 
 
 func joypads() -> Array[int]:

@@ -1799,6 +1799,16 @@ func _synth_tests() -> void:
 		if frames % 60 == 0 and frames >= 240:
 			print("music: frame %d  albums %d  %s  track %d of %d  playing %s  %.0f dB  vlm hears '%s'%s  pc %s bass %.4f  beats %d" % [frames, box.albums.size(), str(music_title()), track, tracks.size(),
 				str(music != null and music.playing), music.volume_db if music != null else -99.0, vlm_music.get_file(), "" if int(look.music) == 0 else " (not: the PC)", str(int(look.music) == 1), box.bass, rave.beats if rave != null else 0])
+	if main.tries.has("musicevery") and frames == 400:   # (tests: each album's first and last track made)
+		WorkerThreadPool.add_task(func() -> void:
+			while not box.listed: OS.delay_msec(50)
+			for al in box.albums:
+				for n in [0, al.tracks.size() - 1]:
+					var t0 := Time.get_ticks_msec()
+					var made: String = box.fetch(al.id, n)
+					var f := FileAccess.open(made, FileAccess.READ) if made != "" else null
+					print("musicevery: %s %d of %d '%s' %s %d KB in %d ms" % [al.id, n, al.tracks.size(), al.tracks[n].title if n >= 0 else "-", "made" if f != null else "NOT MADE", f.get_length() / 1024 if f != null else 0, Time.get_ticks_msec() - t0])
+			print("musicevery: done"))
 	if main.tries.has("panelhide") and frames == 420 and synth:
 		panel.shown = false
 		panel.hint_t = 5.0

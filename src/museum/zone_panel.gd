@@ -22,6 +22,7 @@ extends Control
 
 const Ui := preload("res://ui.gd")
 const MusicMenu := preload("res://music_menu.gd")
+const Starter := preload("res://starter.gd")
 const Vlm2Hands := preload("res://vlm2_hands.gd")
 const TAB_NAMES := {"vlm": "THE VLM", "vlm2": "VLM-2", "neon": "NEON", "room": "THE ROOM", "music": "MUSIC"}
 const WHICH := {"vlm": 0, "vlm2": 1, "neon": 2}   # (a lightsynth's tab: its number for the host)
@@ -69,7 +70,7 @@ func setup(host_: Node) -> void:
 	visible = false
 	menu = MusicMenu.new()
 	menu.box = host.box
-	menu.extras = [["pc", "The PC's sound  (no music here)"]]
+	if not Starter.small: menu.extras = [["pc", "The PC's sound  (no music here)"]]   # (Android lets no program hear another)
 
 
 func open(first_tab: int) -> void:
@@ -368,7 +369,7 @@ func hidden_prompt() -> String:
 func _draw() -> void:
 	var view := get_viewport_rect().size
 	var text_pct: float = main.menu.text_pct if main.menu != null and "text_pct" in main.menu else 100.0
-	var u := view.y / 1080.0 * (0.85 + 0.15 * text_pct / 100.0)
+	var u := view.y / 1080.0 * (0.85 + 0.15 * text_pct / 100.0) * Ui.big
 	var ps := Ui.playstation(pad)
 	if ease_k <= 0.001: return
 	var e := 1.0 - pow(1.0 - ease_k, 3.0)

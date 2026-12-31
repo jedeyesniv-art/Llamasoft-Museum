@@ -114,7 +114,7 @@ func _draw() -> void:
 	if list.is_empty(): return
 	var view := get_viewport_rect().size
 	var text_pct: float = main.menu.text_pct if main.menu != null and "text_pct" in main.menu else 100.0
-	var u := maxf(view.y / 1080.0, 0.86) * (0.85 + 0.15 * text_pct / 100.0)
+	var u := maxf(view.y / 1080.0, 0.86) * (0.85 + 0.15 * text_pct / 100.0) * Ui.big
 	var e := 1.0 - pow(1.0 - ease_k, 3.0)
 	var white := Color(Ui.TEXT, e)
 	var dim := Color(Ui.DIM, e)

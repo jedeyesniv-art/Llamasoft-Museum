@@ -53,6 +53,9 @@ static func weight(w: int) -> Font:
 
 
 # Is pad d a PlayStation one (its buttons are shapes)?
+static var big := 1.17 if OS.get_name() == "Android" else 1.0   # (a phone's small screen: the panels and the menu, with its text size at 150 %)
+
+
 static func playstation(d: int) -> bool:
 	if d < 0: return false
 	var n := Input.get_joy_name(d).to_lower()
