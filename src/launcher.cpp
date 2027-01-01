@@ -1510,7 +1510,9 @@ int main(int argc, char** argv) {
     lwin::RunDetached(top / collection::kExe, L"--update-undone" + again);
     return 0;
   }
-  if (shot.empty() && autostart.empty() && list_tiles.empty() && lwin::LeaveSteam()) return 0;   // (run by Steam)
+  // (run by Steam: started again outside it - but not as an update's first start: the old launcher takes our leaving for
+  // a version that doesn't work, and the second of us finds a start that never came up: 1.4.1 undid itself, 2027-01-01)
+  if (shot.empty() && autostart.empty() && list_tiles.empty() && !update::Pending(top) && lwin::LeaveSteam()) return 0;
   bool update_now = false;
   SetProcessDPIAware();
   // The pad in the background too: Back over a game with our menu hosted here (Gridrunner iOS); the Deck's Steam

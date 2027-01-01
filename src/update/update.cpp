@@ -251,6 +251,11 @@ At Recover(const fs::path& top) {
   return At::GoneBack;
 }
 
+bool Pending(const fs::path& top) {
+  std::error_code ec;
+  return fs::exists(JournalAt(top), ec);
+}
+
 void Started(const fs::path& top) {
   std::error_code ec;
   if (!fs::exists(Work(top), ec)) return;

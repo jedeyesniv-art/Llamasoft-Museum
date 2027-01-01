@@ -40,7 +40,8 @@ games and files the Collection has - it would have zero games without it. A rele
   and dist\LlamasoftMuseum-<version>.apk go on the GitHub release v<version>.
   THE PLAY COPY (C:\JohnGames\LlamasoftMuseumCollection, Syncthing: the Deck) IS THE REAL RELEASE since 2026-12-28: only
   its own updater changes it, never a script. Test builds: C:\JohnGames\LlamasoftMuseumTest (own saves). Before a
-  release goes public: rehearse the update from the last public zip, by its own launcher, on a spare copy.
+  release goes public: rehearse the update from the last public zip, by its own launcher, on a spare copy: tools/rehearse_update.py, both
+  editions, with and without --steam.
 - A new source, person or third-party part goes into res/credits.txt (the launcher's Back > Credits); a shipped part
   into tools/licences.py's PARTS too, a downloaded model into licences/models.tsv.
 - Keep sessions separate: work on another collection happens in its own project, not from here.

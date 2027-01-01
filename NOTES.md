@@ -2746,7 +2746,13 @@ everything comes from")
   (not here; which Windows: not known). Swap's second way: the running file renamed to a third name in update\, the new
   one put in the free place; update.log has the error's number. Tests: --no-replace (renamed, tried, renamed_crash).
   A 1.1.2 or older that fails cannot fetch this fix by itself: one download by hand.
-- WINDOWS DEFENDER AND 1.4.0 (2027-01-01): signatures 1.469.68.0 call its Collection\grrev\d3d9.dll Trojan:Win32/Wacatac.H!ml
+- 1.4.1 UNDID ITSELF when the launcher had been started from Steam (2027-01-01): its first start left Steam (LeaveSteam:
+  a second copy, the first quits) and the second copy took that for a version that never came up. 1.4.2: not while
+  update::Pending. update_check.py has a stand-in launcher and can't see such a thing: BEFORE EVERY RELEASE
+  `python -I tools/rehearse_update.py <last> <new> collection|museum [--steam] [--gone]`, with and without --steam.
+- A release with nothing new for Android: dist\v<version>\latest-android.tsv = the last one that had (its tag says where the
+  .apk is) - it must be on every release, or the phones get no answer.
+- WINDOWS DEFENDER AND 1.4.0 (2027-01-01; later that day its T4K helpers and ptc.dll too): signatures 1.469.68.0 call its Collection\grrev\d3d9.dll Trojan:Win32/Wacatac.H!ml
   (a machine-learned guess; the zip is our own build, byte for byte) and remove it when it is read. 1.4.1's: no threats
   (MpCmdRun -Scan -ScanType 3 -File <folder> -DisableRemediation: do it for each release). 1.4.0 -> 1.4.1 rehearsed with
   the file gone: fine; there but unreadable: "in use", nothing changed. A rehearsal needs flash_note_seen = 1 in its
