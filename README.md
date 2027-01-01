@@ -28,6 +28,13 @@ The other half of this project is the Museum itself, a full 3D environment that 
 launcher. This began as an experiment to see what was even possible and I was pleased to see that every idea I had
 could be implemented with a high degree of polish. The headlines and my favourite features include:
 
+![The main hall: Hover Bovver's lawn and house, and Gridrunner on the giant screen](art/github/museum_hall.jpg)
+
+| | |
+|---|---|
+| ![The Tempest Zone, under a dome of light](art/github/museum_tempest_zone.jpg)<br>The Tempest Zone | ![The bedroom, with its Atari ST](art/github/museum_bedroom.jpg)<br>The bedroom and its Atari ST |
+| ![Goat Up wrapped round the Tower](art/github/museum_goat_up.jpg)<br>Goat Up, climbing the Tower | ![VLM-2 on the holodeck's curved screen](art/github/museum_holodeck_vlm2.jpg)<br>VLM-2 in the holodeck |
+
 - A giant screen playing Gridrunner (my first idea, an easy one)
 - Playing Hover Bovver on the floor like a real lawn, with 3d voxel style plants (in first person if you have the
   stomach for it)
@@ -73,6 +80,8 @@ An unofficial archive of Jeff Minter's and Llamasoft's games, made with love. It
   of them live like a vision mixer.
 - **Built for the sofa and the Steam Deck.** Everything works from a controller, every game comes back to the
   launcher when you quit, and the whole of it - the museum included - runs on a Steam Deck.
+- **And on your phone.** The launcher and 60 of the games on Android, by touch or controller - and now the 3D museum
+  too, as an optional, experimental extra.
 - **The paper trail.** 146 manuals, inlays, newsletters, adverts and magazine pages, readable beside the games they
   belong to.
 
@@ -206,9 +215,25 @@ Each 8-bit game comes twice: the original under emulation, exactly as it was, an
 
 - **The Collection + the museum** (Windows, Steam Deck): the launcher, every game and the 3D museum.
 - **The Collection** (Windows, Steam Deck): the launcher and every game, without the museum.
-- **Android:** the launcher and 60 of the games in one app, with touch controls and controller support - Neon, TxK,
-  Deflex and Hover Bovver 2 among them since 1.3. The museum, the Steam games and the other Windows-only programs are
-  not in it.
+- **Android:** the launcher and 60 of the games in one app, and since 1.4 the 3D museum as an optional download. The
+  Steam games and the other Windows-only programs are not in it.
+
+## Android
+
+- **60 games in one app**, with touch controls made for each and controller support: the 8-bit years, the Atari ST,
+  the Jaguar and the Nuon, all nine iOS games, Gridrunner++, Neon, and TxK. Some need your own
+  game files, the same ones as on a PC.
+- **The launcher laid out for fingers:** the same grid, mosaic and list, with your high scores, favourites and
+  each game's documents.
+- **The 3D museum, new in 1.4 and highly experimental.** Walk the same rooms on your phone: mow Hover Bovver's lawn, play
+  the Atari ST in the bedroom, Tempest 2000 and 3000 in the Tempest Zone, the iPad and the Vita out in the Void, and the
+  light synths in the holodeck. Left thumb walks, right thumb looks; a controller is better.
+  - **Optional:** tap "Walk the museum" and the app offers a download of about 510 MB. Say no and the rest of the app works
+    as before. A download that stops carries on where it left off, and later versions fetch only what changed.
+  - **Not in it:** the exhibits that need Steam or Windows, such as Tempest 4000, Polybius and the VR games.
+  - **It wants a fast, recent phone:** it has only been tried on a Samsung Galaxy S24, and uses more than 2 GB of memory. It
+    starts at a cooler 30 frames a second; Options > Display > Pace has 60. The PC is still the best way to see it.
+- **Updates itself:** the app finds a new version and asks. Your saves stay.
 
 ## Installing
 
