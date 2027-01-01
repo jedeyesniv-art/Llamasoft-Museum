@@ -2680,6 +2680,23 @@ everything comes from")
 - No prefix before a game's first start from Steam: that start is without the fixes; the panel says so.
 - Tempest 4000 (xinput_proxy.cpp RanOtherBuild): Steam starts Win10, whose music is xWMA (silent under Proton); our DLL in it
   starts Win7-8 and waits - Proton ends everything when the program it started ends. T4K_TEST_WINE=1 = that on Windows.
+- TEMPEST 4000'S MUSIC (2027-01-01, issue #35 "lower quality"; xinput_proxy.cpp THE MUSIC): each track is there twice, xWMA at
+  48 kbit/s (cut at 13 kHz; what Windows plays, both builds) and ADPCM WAVs at 385 (Win7-8's folder). Both builds play both:
+  the WAVs when the first xWMA won't open. The helper answers the opens (xWMA "not there", the WAVs from Win7-8's folder):
+  no file moved, no change of build. 760 MB of memory for 360. Setting t4k_music_wav. Measured by recording the game alone
+  (WASAPI process loopback): the title 17 dB more at 15-19 kHz.
+  Its three soundtracks: [game + 0x20ec] 0 / 1 / 2 = its own / MOD / TxK's (tracks 26 on), a hidden Y steps it, on the level select
+  ALONE (it needs [game + 0x10284], cleared as play starts; tried in play: nothing); the helper draws
+  "PRESS Y TO CHANGE MUSIC" there with the game's own text routine, in its six languages (xinput_proxy.cpp SelectLineC), 0 at
+  every start; setting t4k_soundtrack puts ours in the constructor. Tests: T4K_TEST_ENDING=99999 keeps Steam out,
+  T4K_TEST_SAVES, T4K_TEST_PAD=4:a,5:a,9:y; only one copy of the game runs at a time.
+  THE MOD SET IS TEMPEST 2000'S: the cartridge's 7 modules rendered by musicbox against all 38 tracks (semitone
+  spectrograms): wierd = TitleM, temp20 = DigitalTerrorM, floaty = GlideControlM, reggadelia = 2000DubM, tune4 = MindsEyeM,
+  temp16 = ConstructiveDemolitionM, thrash5 = UltraYakM (0.93 - 0.99, same pitch and speed). The other 6 are not on the cartridge.
+  TO PORT BACK to C:\Tempest2k (the helper, and the two choices in its launcher).
+- TEMPEST 4000'S WEB LINES, THIN IN PLAY: THE GAME'S OWN (2027-01-01, owner: leave it). The same share of the screen at 1080p
+  and 4K; level 1's base width 0.021 in play, 0.041 in the level select, which also seems to draw a glow round every line;
+  in play the web fades in to 80% over more than 10 s.
 - A copy from outside Steam: the key in our own prefix (PrepareOwn), not WINEDLLOVERRIDES - set in us it never reached it.
 - Tests: launcher/proton in the smoke run (tests/wine_prefix_test.cpp: a made-up Deck). The README had T4K's option wrong
   (no Win7-8 swap) and left out Akka Arrh and I, Robot.

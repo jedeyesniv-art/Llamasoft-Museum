@@ -490,6 +490,29 @@ std::string PrepareT4kMusic(const std::vector<fs::path>& dirs) {
   return "";
 }
 
+// Tempest 4000's music (our settings t4k_*) into t4k_helper.txt beside each of its builds, read by its helper at the
+// game's start (src/tempest/t4k: THE MUSIC). The file's other lines are kept: the Tempest Collection's launcher writes
+// its own there. "" or what went wrong.
+std::string WriteT4kSettings(const std::vector<fs::path>& dirs) {
+  const std::pair<std::string, std::string> ours[] = {{"soundtrack", settings::Str("t4k_soundtrack", "t4k")},
+                                                      {"music_wav", settings::Str("t4k_music_wav", "1")}};
+  for (const fs::path& dir : dirs) {
+    const fs::path cfg = dir / "t4k_helper.txt";
+    std::string text, out;
+    if (std::ifstream f{cfg, std::ios::binary}) text.assign(std::istreambuf_iterator<char>(f), {});
+    std::istringstream lines(text);
+    for (std::string line; std::getline(lines, line);) {
+      const std::string key = line.substr(0, line.find_first_of(" =\t\r"));
+      if (key != ours[0].first && key != ours[1].first) out += line + "\n";
+    }
+    for (const auto& [key, value] : ours) out += key + " = " + value + "\n";
+    if (out == text) continue;
+    std::ofstream f(cfg, std::ios::binary);
+    if (!(f << out)) return "could not write t4k_helper.txt";
+  }
+  return "";
+}
+
 // The master volume (every game) and "even out the games' loudness", for the programs that don't read our settings
 // file: on the command line (llamatron.exe / d2k.exe: --master, --even) ...
 double MasterVolume() { return std::clamp(settings::Num("master_volume", 1), 0.0, 1.5); }
@@ -586,7 +609,10 @@ std::string PrepareHelpers(const SteamHelper& h, const fs::path& base) {
       if (fs::exists(from / dll, ec) && !CopyIfNewer(from / dll, dir / dll))
         return std::string("could not copy ") + dll + " into " + h.name + "'s folder";
   if (std::strcmp(h.app, "27800") == 0) return WriteSgFlavour(dirs[0]);
-  if (std::strcmp(h.app, "688140") == 0) return PrepareT4kMusic(dirs);
+  if (std::strcmp(h.app, "688140") == 0) {
+    const std::string err = WriteT4kSettings(dirs);
+    return err.empty() ? PrepareT4kMusic(dirs) : err;
+  }
   if (std::strcmp(h.folder, "introskip") == 0) {   // (src/introskip: the setting skip_intros, on unless set off)
     const std::string text = std::string("# written by the launcher (its setting skip_intros)\nskip_intros = ") +
                              (settings::Str("skip_intros", "on") == "off" ? "0" : "1") + "\n";
@@ -748,6 +774,12 @@ void AddGrrevSettings(menu::Page& p) {
   };
   // (owner 2026-12-04: "set our GRRev name, and have it auto-fill and complete"; not set = its own letter picker)
   p.Text("High-score name", "grrev_name", "", 12, menu::kNone);
+}
+
+void AddT4kSettings(menu::Page& p) {
+  p.Header("TEMPEST 4000");   // (read at the game's start: WriteT4kSettings)
+  p.Choice("Soundtrack ({Y} swaps on level select)", "t4k_soundtrack", {"t4k", "mod", "txk"}, {"Tempest 4000", "Tempest 2000 (MOD)", "TxK"});
+  p.Choice("Music quality", "t4k_music_wav", {"1", "0"}, {"Best", "As the game picks"});
 }
 
 // Deflex / Hover Bovver 2 (PC, 2000): Llamasoft's zip, set up in userdata\<id>\ (their high scores live there)
@@ -2429,6 +2461,7 @@ int main(int argc, char** argv) {
     if (!kAndroid) {   // (Steam's games, and the iOS games' settings)
       AddGr2018Settings(p);   // (the Gridrunner Collection's sections: its Steam games' helper settings)
       AddGrrevSettings(p);
+      AddT4kSettings(p);
       p.Header("AKKA ARRH, I, ROBOT");   // (src/introskip: written to introskip.txt beside them before each start)
       p.Choice("Warnings and logos at the start", "skip_intros", {"on", "off"}, {"Run through fast", "As they are"});
       minotaur::AddCommonSettings(p);
@@ -3417,6 +3450,7 @@ int main(int argc, char** argv) {
         ignore_until = SDL_GetTicksNS() + 150000000ull;
         WriteGrrevSettings();
         WriteGr2018Settings();
+        if (const SteamHelper* h = HelperFor("688140")) WriteT4kSettings(HelperTargets(*h));   // (the museum starts it by itself)
       }
     }
     apply_settings();

@@ -37,6 +37,7 @@ The game's own controls; its Options show the keyboard keys.
 - {A}: fire
 - {B}: Superzapper
 - {RT}: jump
+- {Y}: the next soundtrack, on the level select (Tempest 4000's, Tempest 2000's MODs, TxK's)
 - Spinner / mouse (added by our helper): turns the claw; left click fires, right click jumps, middle click is the
   Superzapper. Set up in the launcher's settings.
 
@@ -53,6 +54,11 @@ start-up video mode window and starts the game at the desktop's resolution and r
 controls (on / off, sensitivity, direction, top speed and five mouse buttons, in the launcher's settings), can skip
 the Atari video at start-up, and keeps the HUD's 16:9 layout on narrower screens so that all four warp gems fit. On
 the Steam Deck it also makes the music play, from the game's second start on; there is nothing to set.
+
+The music plays at its best: the game comes with every track twice, and on Windows it picks the smaller, rougher copy;
+the helper has it play the other. The game also holds three soundtracks - its own, the MOD versions of Tempest 2000's
+tunes (the Jaguar cartridge's seven among them), and tunes from TxK - behind a button its manual never mentions: {Y},
+on the level select, where the helper now adds a line that says so. The launcher's settings choose the one it starts with.
 
 The helper also mends the game's ending. After level 100 the game says "press Start to return to title page", but
 nothing it reads does that, and it had to be closed. Now {A} on that page, or the pad's Start button, goes back to
