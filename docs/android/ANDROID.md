@@ -222,6 +222,8 @@ Tools, once: C:\Android\sdk (platform 35, build-tools 35, NDK 27.2.12479018), C:
   - VLM-2 choppy in the holodeck (7 - 22 a second): the same, its HD picture was drawn on the processor. Now on the chip: 26 - 29 of 30.
   - THE IPAD'S GAMES at half speed on Cooler: they step once a picture and were held to the 30 ticks. Patch 0073 + ipad.gd tick_hz: told 30,
     the game keeps its own 60 and a picture goes with each tick. Measured 56 - 60 (--x=warp14,ipadup,ipadgame0,ipadfps,maxfps30).
+- TxK'S CORE WITH PATCHES 0013 / 0014 (the web's shatter, the CPU optimisations always on; 2027-01-01): on the museum's Vita at 30, the title
+  and its demo, TxK's process took 95 - 111 % of a core, 130 - 173 % before (3 starts with, 2 without, S24). Not played by hand yet.
 - OPEN:
 - GRIDRUNNER++ 1.3.0 (2026-12-31; its frames timed by the screen's own reports): it asks its activity for the screen's rate
   (PortActivity.gameRefresh); as an exhibit the museum's ticks pace it instead.
