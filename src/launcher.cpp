@@ -405,6 +405,47 @@ fs::path GameFolder(const char* app) {
   return steam;
 }
 
+HANDLE StartProgram(const fs::path& exe, const std::wstring& args, bool ours = true, const fs::path& log = {});
+
+// THE LAUNCHER RUN BY STEAM (its own shortcut there): a game started through Steam then gets Steam's "Launching..." window
+// over us and Steam's overlay opened in us, which stays open - back from the game we have the front but Steam keeps the pad
+// for its overlay (2027-01-01: its controller_ui.txt says ClientUI until the overlay is closed). Started straight from its
+// program with its own Steam number, as the museum does, there is neither. Not the two with a choice in Steam's start
+// (Minotaur Arcade: DirectX / OpenGL / VR; Polybius: VR). Empty: start it through Steam.
+#ifdef __ANDROID__   // (no Steam there)
+fs::path StraightExe(const char*, const wchar_t*) { return {}; }
+HANDLE StartStraight(const fs::path&, const char*) { return nullptr; }
+#else
+fs::path StraightExe(const char* app, const wchar_t* exe) {
+  static const bool by_steam = [] {
+    const char* id = std::getenv("SteamGameId");
+    return id && *id && std::strcmp(id, "0") != 0;
+  }();
+  if (!by_steam || lwin::UnderWine() || !exe || !std::strcmp(app, "906110") || !std::strcmp(app, "906120")) return {};
+  const fs::path dir = lwin::SteamGameDir(app);
+  std::error_code ec;
+  if (dir.empty()) return {};
+  for (const char* sub : {"", "Win7-8", "Win10"})   // (Tempest 4000's two: Win7-8 is the one Steam starts)
+    if (const fs::path p = *sub ? dir / sub / exe : dir / exe; fs::exists(p, ec)) return p;
+  return {};
+}
+
+// (Steam's numbers in the environment are for this one start: ours come back after it)
+HANDLE StartStraight(const fs::path& exe, const char* app) {
+  const char* const names[] = {"SteamAppId", "SteamGameId", "SteamOverlayGameId"};
+  char was[3][64] = {};
+  bool had[3] = {};
+  for (int k = 0; k < 3; ++k) {
+    const DWORD n = GetEnvironmentVariableA(names[k], was[k], sizeof(was[k]));
+    had[k] = n > 0 && n < sizeof(was[k]);
+    SetEnvironmentVariableA(names[k], app);
+  }
+  HANDLE h = StartProgram(exe, L"", false);
+  for (int k = 0; k < 3; ++k) SetEnvironmentVariableA(names[k], had[k] ? was[k] : nullptr);
+  return h;
+}
+#endif
+
 // The file dialog's answer (SDL calls back on its own thread): the chosen program, read by the main loop.
 struct ExePick {
   std::mutex lock;
@@ -1369,7 +1410,7 @@ SDL_Gamepad* FirstPad() {
 // ours = one of our programs (they take --from-launcher; others reject arguments they don't know).
 // log: a file for its stdout / stderr (the programs that aren't ours keep no log of their own: Gridrunner++ printed
 // why it wouldn't start on the Deck to nowhere), or empty (ours write their own).
-HANDLE StartProgram(const fs::path& exe, const std::wstring& args, bool ours = true, const fs::path& log = {}) {
+HANDLE StartProgram(const fs::path& exe, const std::wstring& args, bool ours, const fs::path& log) {
 #ifdef __ANDROID__   // (the program is a library in the app, run in a process of its own: src/android/shim.h)
   (void)log;
   std::vector<std::string> list;
@@ -2089,7 +2130,20 @@ int main(int argc, char** argv) {
     if (std::getenv("LAUNCHER_DRY_URL")) {
       Note("would open %s\n", url.c_str());
       return;   // (tests: nothing to wait for)
-    } else if (!SDL_OpenURL(url.c_str())) {
+    }
+    if (const fs::path straight = StraightExe(g.target, g.steam_exe); !straight.empty()) {
+      starting = std::string("STARTING ") + g.title + "...";
+      draw_starting();
+      child = StartStraight(straight, g.target);
+      Note("started %s (straight: Steam runs the launcher): %s\n", PathUtf8(straight).c_str(), child ? "ok" : "failed");
+      if (child) {
+        child_started = SDL_GetTicksNS();
+        child_pushed = 0;
+        return;
+      }
+      starting.clear();   // (through Steam after all)
+    }
+    if (!SDL_OpenURL(url.c_str())) {
       message = "could not open Steam";
       return;
     }
