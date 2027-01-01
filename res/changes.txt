@@ -1,5 +1,11 @@
 # What is new, a version at a time (newest first): shown by the launcher when it offers an update, at most five short lines.
 # tools/release_manifest.py puts a version's lines into its release. The version itself: CMakeLists.txt, project(... VERSION).
+= 1.4.1
+Tempest 4000: far better music! On Windows the game was playing low quality copies of its own soundtrack
+Tempest 4000: three soundtracks to choose from: its own, Tempest 2000's MODs or TxK's. Y swaps on the level select
+Steam games: your controller works in the launcher again after you quit one, even if you run the Museum from Steam
+Space Giraffe and Gridrunner Revolution: DualSense now works over Bluetooth
+Fixes: no start window in Polybius and Moose Life, and no silent games after a museum visit
 = 1.4.0
 Android: the 3D museum! OPTIONAL! EXPERIMENTAL! PLAY IT ON PC YOU MANIACS!
 TxK (Vita): much faster, and the web shatters properly. Great on Steam Deck

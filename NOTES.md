@@ -2746,6 +2746,11 @@ everything comes from")
   (not here; which Windows: not known). Swap's second way: the running file renamed to a third name in update\, the new
   one put in the free place; update.log has the error's number. Tests: --no-replace (renamed, tried, renamed_crash).
   A 1.1.2 or older that fails cannot fetch this fix by itself: one download by hand.
+- WINDOWS DEFENDER AND 1.4.0 (2027-01-01): signatures 1.469.68.0 call its Collection\grrev\d3d9.dll Trojan:Win32/Wacatac.H!ml
+  (a machine-learned guess; the zip is our own build, byte for byte) and remove it when it is read. 1.4.1's: no threats
+  (MpCmdRun -Scan -ScanType 3 -File <folder> -DisableRemediation: do it for each release). 1.4.0 -> 1.4.1 rehearsed with
+  the file gone: fine; there but unreadable: "in use", nothing changed. A rehearsal needs flash_note_seen = 1 in its
+  settings, or the notice takes the script's press.
 
 ## TXK VITA'S "TRANCE ONE" (2026-12-28; the Tempest Collection's #50, fixed there and here)
 - One damaged frame in TranceOne.at9 (levels 73-80), 131 s in: the Vita core tried it for ever, a 21 ms scrap repeated.
