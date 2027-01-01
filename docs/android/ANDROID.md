@@ -251,6 +251,8 @@ Tools, once: C:\Android\sdk (platform 35, build-tools 35, NDK 27.2.12479018), C:
 - tools/android/phone.sh (source it: shot, tap, key, log, crashes); `python -I tools/android/check_games.py` starts every
   offered 8-bit version on each running emulator -> logs\android\games. "still" = its picture did not change: a
   title screen. BLACK can be the moment between two screens: look again.
+- THE WAY IN (2027-01-01): 3D Labyrinth never showed here - its start state was made by OS.execute of retro8.exe; now Starter.run
+  (labyrinth.gd begin). Every earlier test said nointro. Try it: no nointro, a new --userdata; eight or so presses to the hall.
 - The emulator: AVDs museum, museum2, museum3 in C:\Android\avd; `emulator -avd museum -no-window -gpu host`.
 - FASTER: an x86_64 package (gradlew -Pabi=x86_64, after build.sh x86_64; not with MSYS_NO_PATHCONV set) runs the games at
   full speed; the ARM one is translated. Two fingers: sendevent on /dev/input/event2, with a pressure (else it hovers).

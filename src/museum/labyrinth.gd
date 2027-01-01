@@ -31,6 +31,7 @@
 extends Node3D
 const Paths := preload("res://paths.gd")
 
+const Starter := preload("res://starter.gd")
 const Exhibit := preload("res://exhibit.gd")
 const Art := preload("res://laby_art.gd")
 
@@ -365,7 +366,9 @@ func begin() -> void:
 		var args := PackedStringArray(["--game=3d_labyrinth_vic20_native", "--headless", "--frames=1700",
 			"--userdata=" + exhibit.userdata.path_join("making").replace("/", "\\"), "--savestate=1695:" + state.replace("/", "\\")])
 		args.append_array(PackedStringArray(START_KEYS))
-		OS.execute(exe.replace("/", "\\"), args)
+		var said := []
+		var code := OS.execute(exe.replace("/", "\\"), args) if OS.get_name() != "Android" else Starter.run(exe, args, said)   # (there: our host runs it)
+		if code != 0: print("the way in: its start was not made (", code, ") ", str(said[0] if said.size() else "").right(600))
 	if not FileAccess.file_exists(state):
 		push_error("the way in: no start state - straight into the hall")
 		phase = Phase.DONE
