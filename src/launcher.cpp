@@ -1702,6 +1702,16 @@ int main(int argc, char** argv) {
   // What could not be used of the files just added: a panel naming them (any button closes it).
   std::string note_title;
   std::vector<std::string> note_lines;
+  // The flashing lights, said once: at the first start, never again once it is answered (owner 2027-01-01). Not in
+  // tests, unless LAUNCHER_FIRST_START is set.
+  bool flash_note = settings::Num("flash_note_seen", 0) == 0 &&
+                    ((shot.empty() && autostart.empty() && disc_test.empty()) || std::getenv("LAUNCHER_FIRST_START"));
+  if (flash_note) {
+    note_title = "FLASHING LIGHTS";
+    note_lines = {"Many of these games and light synths have fast flashing lights and patterns.",
+                  "They may trigger seizures in people with photosensitive epilepsy.",
+                  "If you feel dizzy or unwell while playing, stop at once."};
+  }
   // Saves from the older collections (src/save_import.h): those found near us get a button each; any other folder
   // is picked (picking_saves: the folder dialog's answer is theirs, not the game files').
   std::vector<fs::path> old_found;
@@ -3115,7 +3125,10 @@ int main(int argc, char** argv) {
         else message = "DROP VLM-2'S FIRMWARE OR NEON'S dash.xex HERE";
       } else if (e.type == SDL_EVENT_GAMEPAD_ADDED) SDL_OpenGamepad(e.gdevice.which);
       else if (!note_title.empty() && !menu::IsOpen()) {   // (what was wrong with the files added)
-        if (ok || cancel) note_title.clear();
+        if (ok || cancel) {
+          note_title.clear();
+          if (std::exchange(flash_note, false)) settings::Save("flash_note_seen", "1");
+        }
       } else if (up_ask && !menu::IsOpen()) {   // the update's question: A yes, B no / stop
         if (ok || cancel) up_answer(ok);
       } else if (museum_files::Up() && !menu::IsOpen()) {   // the museum's files, on Android

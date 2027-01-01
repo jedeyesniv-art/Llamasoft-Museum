@@ -543,5 +543,5 @@ overhaul" has them in full):
   machines) and the Retro Gamer coverdisc's conversions by others. Rox III, Abductor, Traxx, Metagalactic Llamas
   VIC-20, Deflex V and Blitzkrieg were skipped at first and added later (owner).
 - Arcade Tempest; retro8's Amiga (PUAE) row (the tile runs sgr.exe); Mama Llama's rewind ("not so useful in this
-  game"); a flash warning (for now). (Save import from the older collections was here: built 2026-12-26,
+  game"). (The flash warning was here: built 2027-01-01, once, at the first start. Save import from the older collections was here: built 2026-12-26,
   src/save_import.h.)
