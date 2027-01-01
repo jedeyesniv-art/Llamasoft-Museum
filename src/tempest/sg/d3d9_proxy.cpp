@@ -36,6 +36,7 @@
 #include "../../exhibit.h"
 #include "../../exhibit_front.h"   // (the museum keeps the keyboard: the game's windows never take it)
 #include "../../exhibit_d3d9.h"    // (its picture to the museum; its size there)
+#include "../../ps_dinput.h"       // (a PlayStation pad, from HID)
 #include "../../exhibit_dinput.h"  // (the museum's pad)
 #endif
 
@@ -162,10 +163,44 @@ void MuseumHide() {
   if (IsWindowVisible(g_window)) ShowWindow(g_window, SW_HIDE);
 }
 
+// THE LEVEL PUT BACK (2027-01-01, the owner: Space Giraffe silent from the launcher; as Revolution's helper, 2026-12-17):
+// Windows keeps a program's session volume between runs, so the museum's 0 outlasted it. The level from before the
+// museum's waits in sg_volume.txt beside the game; put back when the museum lets go, or by the next run of any kind.
+std::wstring VolumeFile() { return ExeDir() + L"sg_volume.txt"; }
+
+void KeepVolume() {
+  if (FILE* f = _wfopen(VolumeFile().c_str(), L"r")) {   // (a run that never put it back: that level stands)
+    std::fclose(f);
+    return;
+  }
+  DWORD v = 0;
+  if (waveOutGetVolume(nullptr, &v) != MMSYSERR_NOERROR) return;
+  if (v == 0) v = 0xFFFFFFFF;   // (an older helper's leftover)
+  if (FILE* f = _wfopen(VolumeFile().c_str(), L"w")) {
+    std::fprintf(f, "%lu\n", static_cast<unsigned long>(v));
+    std::fclose(f);
+  }
+}
+
+void PutVolumeBack() {
+  unsigned long v = 0xFFFFFFFF;
+  if (FILE* f = _wfopen(VolumeFile().c_str(), L"r")) {
+    if (std::fscanf(f, "%lu", &v) != 1) v = 0xFFFFFFFF;
+    std::fclose(f);
+  } else {   // (no file: a 0 left by a helper from before this was kept)
+    DWORD now = 0;
+    if (waveOutGetVolume(nullptr, &now) != MMSYSERR_NOERROR || now != 0) return;
+  }
+  waveOutSetVolume(nullptr, DWORD(v));
+  _wremove(VolumeFile().c_str());
+  Log("the game's own level put back: %08lx\n", v);
+}
+
 // The museum's sound level for the whole game (its session's volume).
 void MuseumVolume() {
   const int v = g_tick.volume;
   if (v == g_museum_volume) return;
+  if (g_museum_volume < 0) KeepVolume();
   g_museum_volume = v;
   const DWORD w = DWORD(v * 257);
   waveOutSetVolume(nullptr, w | (w << 16));
@@ -405,7 +440,8 @@ HRESULT STDMETHODCALLTYPE HookPresent(IDirect3DDevice9* dev, const RECT* src, co
     int ticks = 0;
     for (;;) {
       int missed = 0;
-      if (!exhibit::WaitTick(&g_tick, &missed)) {   // (the museum has gone: so does the game)
+      if (!exhibit::WaitTick(&g_tick, &missed)) {   // (the museum has gone: so does the game, its own level back)
+        PutVolumeBack();
         Log("the museum has gone: quitting\n");
         exhibit_front::GiveBack();
         exhibit_front::End();
@@ -417,6 +453,9 @@ HRESULT STDMETHODCALLTYPE HookPresent(IDirect3DDevice9* dev, const RECT* src, co
     MuseumVolume();
     MuseumHide();
     exhibit_d3d9::Send(dev);
+  } else if (g_museum_port == 0) {   // (not the museum's: a level it left behind put back, once)
+    static bool checked = false;
+    if (!checked) checked = true, PutVolumeBack();
   }
 #endif
   if (!museum_paced) Cap();
@@ -452,6 +491,7 @@ HRESULT STDMETHODCALLTYPE HookCreateDevice(IDirect3D9* d3d, UINT adapter, D3DDEV
 // GetDeviceData 10, SetDataFormat 11, Poll 25.
 
 void* g_joy = nullptr;   // the game's joystick device (not keyboard / mouse)
+bool g_joy_sony = false;   // (a PlayStation pad: read from HID, as an Xbox pad - src/ps_dinput.h)
 bool g_di_patched = false;
 using CoopFn = HRESULT(STDMETHODCALLTYPE*)(void*, HWND, DWORD);
 CoopFn g_di_coop = nullptr;
@@ -538,7 +578,7 @@ void MuseumJoy(DWORD size, void* data) {
 #endif
 
 HRESULT STDMETHODCALLTYPE HookGetState(void* dev, DWORD size, void* data) {
-  const HRESULT hr = !RealDev(dev) ? S_OK : g_di_getstate(dev, size, data);
+  HRESULT hr = !RealDev(dev) ? S_OK : g_di_getstate(dev, size, data);
 #ifdef SG_MUSEUM
   if (g_museum_port > 0) {   // (THE MUSEUM: the pad the museum's, the mouse and keyboard still)
     if (dev == g_joy) MuseumJoy(size, data);
@@ -546,6 +586,11 @@ HRESULT STDMETHODCALLTYPE HookGetState(void* dev, DWORD size, void* data) {
     return S_OK;   // (DI_OK)
   }
 #endif
+  if (dev == g_joy && ps_dinput::State(g_joy_sony, SUCCEEDED(hr), data, size, g_range_lo, g_range_hi, g_deadzone)) {
+    hr = S_OK;
+    static bool said = false;
+    if (!said) said = true, Log("the PlayStation pad: read from HID\n");
+  }
   if (g_input_log && dev != g_joy && SUCCEEDED(hr) && size >= 12) {   // mouse (shares the vtable): log any movement / button
     const auto* l = static_cast<const LONG*>(data);
     const BYTE* b = static_cast<const BYTE*>(data) + 12;
@@ -612,7 +657,14 @@ HRESULT STDMETHODCALLTYPE HookCreateDev(void* di, REFGUID guid, void** out, void
   const bool kb = IsEqualGUID(guid, kSysKeyboard), mouse = IsEqualGUID(guid, kSysMouse);
   Log("DirectInput CreateDevice %s -> %08lx dev %p\n", kb ? "keyboard" : mouse ? "mouse" : "joystick", hr,
       out ? *out : nullptr);
-  if (SUCCEEDED(hr) && out && *out && !kb && !mouse && !g_joy) g_joy = *out;   // the first joystick only
+  if (SUCCEEDED(hr) && out && *out && !kb && !mouse && !g_joy) {
+    g_joy = *out;   // the first joystick only
+    if (!ours) {
+      char name[260];
+      g_joy_sony = ps_dinput::IsSony(*out, name);
+      Log("  the pad: \"%s\"%s\n", name, g_joy_sony ? " - a PlayStation pad, read as an Xbox pad" : "");
+    }
+  }
   // (the devices share one vtable: patched once, at the first device made - the museum needs the mouse's
   // cooperative level too, and the mouse may come first; one saved original each)
   bool patch = SUCCEEDED(hr) && out && *out && !g_di_patched && (g_joy == *out);

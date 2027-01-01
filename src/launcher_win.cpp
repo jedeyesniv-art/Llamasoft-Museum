@@ -6,6 +6,13 @@
 #include <cstdlib>
 #include <cwchar>
 #include <tlhelp32.h>
+#include <exdisp.h>
+#include <shldisp.h>
+#include <shlobj.h>
+#include <shlwapi.h>
+
+#pragma comment(lib, "ole32.lib")
+#pragma comment(lib, "oleaut32.lib")
 
 namespace fs = std::filesystem;
 
@@ -238,6 +245,76 @@ bool ForceForeground(HWND me) {
     SetForegroundWindow(me);
   }
   return GetForegroundWindow() == me;
+}
+
+// THE LAUNCHER OUTSIDE STEAM (2027-01-01). Started from Steam (its shortcut there) the launcher is a game to Steam: a
+// Steam game started from it gets Steam's overlay opened in US, and after the game Steam keeps the pad for that overlay
+// though we have the front (its controller_ui.txt: ClientUI). Starting the games' programs ourselves instead loses them
+// Steam Input and the overlay (Space Giraffe, Gridrunner Revolution: no DualSense, no way out). So there is one way for
+// both: run by Steam, the launcher has Explorer start it again - no child of Steam's, nothing of Steam's in its
+// environment or its memory - and quits once the new one's window is up. True: quit now. Not under Proton (the Deck).
+static bool ExplorerStart(const std::wstring& exe, const std::wstring& args, const std::wstring& dir) {
+  bool ok = false;
+  const bool com = SUCCEEDED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED));
+  IShellWindows* windows = nullptr;
+  IDispatch *desktop = nullptr, *back = nullptr, *app = nullptr;
+  IServiceProvider* services = nullptr;
+  IShellBrowser* browser = nullptr;
+  IShellView* view = nullptr;
+  IShellFolderViewDual* folder = nullptr;
+  IShellDispatch2* shell = nullptr;
+  VARIANT where{}, none{};
+  where.vt = VT_I4, where.lVal = CSIDL_DESKTOP;
+  long hwnd = 0;
+  if (SUCCEEDED(CoCreateInstance(CLSID_ShellWindows, nullptr, CLSCTX_LOCAL_SERVER, IID_PPV_ARGS(&windows))) &&
+      windows->FindWindowSW(&where, &none, SWC_DESKTOP, &hwnd, SWFO_NEEDDISPATCH, &desktop) == S_OK && desktop &&
+      SUCCEEDED(desktop->QueryInterface(IID_PPV_ARGS(&services))) &&
+      SUCCEEDED(services->QueryService(SID_STopLevelBrowser, IID_PPV_ARGS(&browser))) &&
+      SUCCEEDED(browser->QueryActiveShellView(&view)) &&
+      SUCCEEDED(view->GetItemObject(SVGIO_BACKGROUND, IID_PPV_ARGS(&back))) &&
+      SUCCEEDED(back->QueryInterface(IID_PPV_ARGS(&folder))) && SUCCEEDED(folder->get_Application(&app)) &&
+      SUCCEEDED(app->QueryInterface(IID_PPV_ARGS(&shell)))) {
+    AllowSetForegroundWindow(ASFW_ANY);
+    VARIANT a{}, d{}, op{}, show{};
+    a.vt = d.vt = VT_BSTR, show.vt = VT_I4;
+    a.bstrVal = SysAllocString(args.c_str()), d.bstrVal = SysAllocString(dir.c_str()), show.lVal = SW_SHOWNORMAL;
+    BSTR file = SysAllocString(exe.c_str());
+    ok = SUCCEEDED(shell->ShellExecute(file, a, d, op, show));
+    SysFreeString(file), SysFreeString(a.bstrVal), SysFreeString(d.bstrVal);
+  }
+  for (IUnknown* p : {static_cast<IUnknown*>(shell), static_cast<IUnknown*>(app), static_cast<IUnknown*>(folder),
+                      static_cast<IUnknown*>(back), static_cast<IUnknown*>(view), static_cast<IUnknown*>(browser),
+                      static_cast<IUnknown*>(services), static_cast<IUnknown*>(desktop), static_cast<IUnknown*>(windows)})
+    if (p) p->Release();
+  if (com) CoUninitialize();
+  return ok;
+}
+
+bool LeaveSteam() {
+  wchar_t self[MAX_PATH] = {};
+  GetModuleFileNameW(nullptr, self, MAX_PATH);
+  const fs::path exe(self);
+  const char* id = std::getenv("SteamGameId");
+  const std::wstring line = GetCommandLineW();
+  if (!id || !*id || std::strcmp(id, "0") == 0 || UnderWine() || line.find(L"--outside-steam") != std::wstring::npos) return false;
+  size_t at = 0;   // (our own arguments, after the program's name)
+  if (!line.empty() && line[0] == L'"') at = line.find(L'"', 1) + 1;
+  else at = (std::min)(line.find(L' '), line.size());
+  if (!ExplorerStart(exe.wstring(), L"--outside-steam" + (at && at < line.size() ? L" " + line.substr(at) : L""),
+                     exe.parent_path().wstring()))
+    return false;
+  for (int k = 0; k < 100; ++k) {   // (10 s: ours stays until the new one is there, so Steam doesn't come up between)
+    Sleep(100);
+    AllowSetForegroundWindow(ASFW_ANY);
+    if (HANDLE h = FindProcess(exe.filename().c_str())) {
+      const HWND w = FindProcessWindow(GetProcessId(h));
+      CloseHandle(h);
+      if (w) return true;
+    } else if (k >= 50) {
+      return false;   // (it never came: run here after all)
+    }
+  }
+  return true;
 }
 
 // A file copied unless the destination already has the same bytes (the Steam games' helpers: Tempest Collection's).

@@ -15,11 +15,19 @@
 
 #include <windows.h>
 
+#include "../../session_level.h"
+
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <cwchar>
 #include <cwctype>
+
+#ifndef LAUNCH_CHOICE_FILE   // (src/introskip: Polybius and Moose Life, the same dialog - its own file)
+#define LAUNCH_CHOICE_FILE "gr2018_launch.txt"
+#endif
+#define LAUNCH_CHOICE_WIDE2(x) L##x
+#define LAUNCH_CHOICE_WIDE(x) LAUNCH_CHOICE_WIDE2(x)
 
 namespace launch_choice {
 
@@ -30,14 +38,16 @@ struct Choice {
 };
 
 static Choice Read() {
+  // (the game's start, once: a level of 0 the museum left behind)
+  if (HANDLE t = CreateThread(nullptr, 0, &session_level::UnmuteLeftover, nullptr, 0, nullptr)) CloseHandle(t);
   Choice c;
   wchar_t path[MAX_PATH];
   GetModuleFileNameW(nullptr, path, MAX_PATH);
   if (wchar_t* slash = wcsrchr(path, L'\\')) slash[1] = 0;
-  wcscat_s(path, L"gr2018_launch.txt");
+  wcscat_s(path, LAUNCH_CHOICE_WIDE(LAUNCH_CHOICE_FILE));
   FILE* f = _wfopen(path, L"r");
   if (!f) {
-    Log("gr2018_launch.txt: none - the launcher's own choices");
+    Log(LAUNCH_CHOICE_FILE ": none - the launcher's own choices");
     return c;
   }
   char line[256];
@@ -53,7 +63,7 @@ static Choice Read() {
     }
   }
   fclose(f);
-  Log("gr2018_launch.txt: mode %dx%d@%d, fullscreen %d, start %s", c.w, c.h, c.hz, c.fullscreen, c.vr ? "VR" : "normal");
+  Log(LAUNCH_CHOICE_FILE ": mode %dx%d@%d, fullscreen %d, start %s", c.w, c.h, c.hz, c.fullscreen, c.vr ? "VR" : "normal");
   return c;
 }
 

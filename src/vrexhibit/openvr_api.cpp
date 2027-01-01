@@ -44,6 +44,7 @@
 #include <thread>
 #include <vector>
 
+#include "../session_level.h"
 #include "../exhibit_front.h"   // (the museum keeps the keyboard: the game's windows never take it)
 #include "../intro_skip.h"      // (the arcade's games: their intros and warnings run through fast, as from the launcher)
 #include "told_mouse.h"
@@ -122,32 +123,37 @@ std::atomic<int> g_volume{255};   // (TICK's byte 30: the game's sound, 0..255 -
 // The game's sound at the museum's volume (2026-12-17, the arcade: a game started as the visitor comes near is quiet
 // until played): its own audio session's volume, set again when it changes (and every few seconds: the session may
 // come late, or the device change).
+// THE LEVEL PUT BACK (2027-01-01: Minotaur Arcade's was found at 0): Windows keeps the session's volume between runs, so
+// the game's own is kept here and put back when the museum goes (g_volume_end: the loop's last turn).
+std::atomic<bool> g_volume_end{false}, g_volume_ended{false};
+using session_level::SessionVolume;   // (src/session_level.h)
+
 void VolumeLoop() {
   CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+  float own = -1;
   int set = -1;
   DWORD last = 0;
   for (;;) {
     Sleep(50);
+    if (g_volume_end) {
+      if (ISimpleAudioVolume* vol = own >= 0 ? SessionVolume() : nullptr) {
+        vol->SetMasterVolume(own, nullptr);
+        vol->Release();
+        Log("sound: the game's own level put back (%d%%)", static_cast<int>(own * 100));
+      }
+      g_volume_ended = true;
+      return;
+    }
     const int v = intro_skip::Fast() ? 0 : g_volume.load();   // (its intros running fast: silent)
     if (v == set && GetTickCount() - last < 3000) continue;
-    IMMDeviceEnumerator* en = nullptr;
-    IMMDevice* dev = nullptr;
-    IAudioSessionManager* sm = nullptr;
-    ISimpleAudioVolume* vol = nullptr;
-    if (SUCCEEDED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, __uuidof(IMMDeviceEnumerator),
-                                   reinterpret_cast<void**>(&en))) &&
-        SUCCEEDED(en->GetDefaultAudioEndpoint(eRender, eConsole, &dev)) &&
-        SUCCEEDED(dev->Activate(__uuidof(IAudioSessionManager), CLSCTX_ALL, nullptr, reinterpret_cast<void**>(&sm))) &&
-        SUCCEEDED(sm->GetSimpleAudioVolume(nullptr, FALSE, &vol))) {
+    if (ISimpleAudioVolume* vol = SessionVolume()) {
+      if (own < 0 && (FAILED(vol->GetMasterVolume(&own)) || own <= 0)) own = 1;   // (0: an older helper's leftover)
       vol->SetMasterVolume(static_cast<float>(v) / 255.0f, nullptr);
       if (v != set) Log("sound: the game's volume %d%%", v * 100 / 255);
       set = v;
+      vol->Release();
     }
     last = GetTickCount();
-    if (vol) vol->Release();
-    if (sm) sm->Release();
-    if (dev) dev->Release();
-    if (en) en->Release();
   }
 }
 
@@ -218,6 +224,8 @@ void ReadLoop(int port) {
     g_sock = INVALID_SOCKET;
     closesocket(s);
     Log("link: the museum has gone - closing the game");
+    g_volume_end = true;
+    for (int k = 0; k < 20 && !g_volume_ended; ++k) Sleep(25);   // (half a second at most)
     exhibit_front::GiveBack();
     // (under Wine at once: on the Deck none ever closed by itself in the 3 s, and one's own ending hung - 2026-12-22)
     if (exhibit_front::detail::g_wine) exhibit_front::End();
@@ -1524,6 +1532,8 @@ BOOL WINAPI DllMain(HINSTANCE, DWORD reason, LPVOID) {
     intro_skip::Install([](const char* s) { Log("%s", s); });   // (its intros and warnings: src/intro_skip.h)
     told_screen::Install(HookImport, [](const char* s) { Log("%s", s); });
     std::thread(PressVrMode).detach();
+  } else if (reason == DLL_PROCESS_ATTACH) {
+    if (HANDLE t = CreateThread(nullptr, 0, &session_level::UnmuteLeftover, nullptr, 0, nullptr)) CloseHandle(t);
   }
   return TRUE;
 }

@@ -12,10 +12,30 @@
 #include <audiopolicy.h>
 #include <mmdeviceapi.h>
 
+#include <cstdarg>
 #include <cstdio>
 #include <cstring>
 
 #include "../intro_skip.h"
+
+// (launch_choice.h's log: start_choice.log beside the game)
+static void Log(const char* fmt, ...) {
+  wchar_t path[MAX_PATH];
+  GetModuleFileNameW(nullptr, path, MAX_PATH);
+  if (wchar_t* slash = wcsrchr(path, L'\\')) wcscpy(slash + 1, L"start_choice.log");
+  static bool first = true;
+  FILE* f = _wfopen(path, first ? L"wb" : L"ab");
+  first = false;
+  if (!f) return;
+  va_list args;
+  va_start(args, fmt);
+  std::vfprintf(f, fmt, args);
+  va_end(args);
+  std::fputs("\r\n", f);
+  std::fclose(f);
+}
+#define LAUNCH_CHOICE_FILE "start_choice.txt"
+#include "../gridrunner/ma/launch_choice.h"
 
 namespace {
 
@@ -80,6 +100,41 @@ DWORD WINAPI Quiet(LPVOID) {
   return 0;
 }
 
+// POLYBIUS, MOOSE LIFE: their own start dialog (Normal / VR Mode / 3DTV, a list of screen modes) needs a mouse: answered as
+// the launcher's start_choice.txt says. The file is for one start and goes as it is read; none (started from Steam
+// itself): the dialog is the player's.
+bool ChoiceFile(wchar_t* path) {
+  GetModuleFileNameW(nullptr, path, MAX_PATH);
+  if (wchar_t* slash = wcsrchr(path, L'\\')) wcscpy(slash + 1, L"start_choice.txt");
+  return GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES;
+}
+DWORD WINAPI AnswerDialog(LPVOID) {
+  wchar_t path[MAX_PATH];
+  if (!ChoiceFile(path)) return 0;
+  const launch_choice::Choice choice = launch_choice::Read();
+  DeleteFileW(path);
+  for (int tries = 0; tries < 600; ++tries, Sleep(50)) {
+    HWND dialog = nullptr;
+    EnumWindows([](HWND w, LPARAM out) -> BOOL {
+      DWORD pid = 0;
+      GetWindowThreadProcessId(w, &pid);
+      if (pid != GetCurrentProcessId() || !launch_choice::ClassIs(w, L"#32770") || !IsWindowVisible(w)) return TRUE;
+      *reinterpret_cast<HWND*>(out) = w;
+      return FALSE;
+    }, reinterpret_cast<LPARAM>(&dialog));
+    if (!dialog) continue;
+    HWND normal = launch_choice::FindChild(dialog, [](HWND w) {
+      return launch_choice::ClassIs(w, L"Button") && !launch_choice::IsCheckBox(w) && launch_choice::TextHas(w, L"normal"); });
+    if (!normal) continue;
+    launch_choice::Apply(dialog, choice);
+    HWND start = launch_choice::StartButton(dialog, normal, choice);
+    PostMessageW(dialog, WM_COMMAND, MAKEWPARAM(GetDlgCtrlID(start), BN_CLICKED), reinterpret_cast<LPARAM>(start));
+    Log("the start dialog: answered");
+    return 0;
+  }
+  return 0;
+}
+
 }  // namespace
 
 extern "C" {
@@ -116,6 +171,8 @@ __declspec(dllexport) DWORD WINAPI XInputGetAudioDeviceIds(DWORD user, void* ren
 }  // extern "C"
 
 BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, LPVOID) {
+  if (reason == DLL_PROCESS_ATTACH)
+    if (HANDLE t = CreateThread(nullptr, 0, &AnswerDialog, nullptr, 0, nullptr)) CloseHandle(t);
   if (reason == DLL_PROCESS_ATTACH && Wanted(self) && intro_skip::Install(nullptr))
     if (HANDLE t = CreateThread(nullptr, 0, &Quiet, nullptr, 0, nullptr)) CloseHandle(t);
   return TRUE;

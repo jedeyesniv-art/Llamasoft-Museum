@@ -72,6 +72,7 @@
 #include "../../exhibit.h"
 #include "../../exhibit_front.h"   // (the museum keeps the keyboard: the game's windows never take it)
 #include "../../exhibit_d3d9.h"    // (its picture to the museum; its size there)
+#include "../../ps_dinput.h"       // (a PlayStation pad, from HID)
 #include "../../exhibit_dinput.h"  // (the museum's pad)
 #endif
 #include <mmsystem.h>
@@ -1804,7 +1805,14 @@ HRESULT STDMETHODCALLTYPE HookGetState(void* dev, DWORD size, void* data) {
     g_pad_present = SUCCEEDED(hr);
     ApplyCursor();
   }
-  if (SUCCEEDED(hr) && slot >= 0 && size >= 80 && g_joy_sony[slot] && g_sony_layout && !InMuseum()) SonyAsXbox(static_cast<BYTE*>(data));
+  if (slot == 0 && g_sony_layout && !InMuseum() && ps_dinput::State(g_joy_sony[0], SUCCEEDED(hr), data, size, -1000, 1000, 0)) {
+    hr = S_OK;   // (from HID: DirectInput gets nothing from a Bluetooth pad in its full report mode)
+    g_pad_present = true;
+    static bool said = false;
+    if (!said) said = true, Log("the PlayStation pad: read from HID\n");
+  } else if (SUCCEEDED(hr) && slot >= 0 && size >= 80 && g_joy_sony[slot] && g_sony_layout && !InMuseum()) {
+    SonyAsXbox(static_cast<BYTE*>(data));
+  }
   if (FAILED(hr) || slot < 0 || size < 80) return hr;
   if (slot == 0) {
     static bool profile_logged = false;

@@ -2212,6 +2212,27 @@ everything comes from")
   Lightsynth / Gridrunner-PC programs (their originals; GR2018's mods already read a DualSense: dualsense_glfw.h),
   touchHLE (SDL2 reads it), the Steam games (Steam Input).
 
+## Starting and leaving the Steam games (2027-01-01; owner-tested)
+- ONE ROUTE: run by Steam, the launcher is a game to Steam - a Steam game started from it got Steam's overlay opened in
+  the launcher, and the pad stayed with that overlay after the game (Steam's logs\controller_ui.txt: ClientUI, 769).
+  lwin::LeaveSteam: Explorer starts the launcher again outside Steam (--outside-steam), the first one quits. Not under
+  Proton. Tried and dropped: starting the games' programs ourselves - no Steam Input, no overlay (Space Giraffe, Revolution).
+- steam://launch/<id>/0 (no "which one" question, no "Launching..." window); Gridrunner 2018 keeps rungameid (the
+  player's DirectX / OpenGL / VR choice), as does everything under Proton.
+- Polybius, Moose Life: their start dialog answered by src/introskip's xinput1_4.dll from start_choice.txt (one start;
+  the helper deletes it; settings polybius_start, moose_start). The museum puts its own xinput1_4.dll there: each copies
+  its own when it differs.
+- A press seen twice (the mosaic moved two tiles after Polybius; not reproduced): the same button from another pad
+  within 80 ms is dropped.
+- A BLUETOOTH DUALSENSE in its full report mode (0x31: Steam or any program may switch it, until it is turned off) gives
+  DirectInput nothing. src/ps_dinput.h: Space Giraffe's and Revolution's helpers read it from HID, as an Xbox pad; with
+  Steam Input's virtual pad there, only if that one stays silent.
+- SILENT GAMES: Windows keeps a program's volume between runs, so the museum's 0 outlasted it (Space Giraffe, Minotaur
+  Arcade). Put back as the museum goes and at the next start: sg_volume.txt, src/session_level.h.
+- Revolution's title a still picture (the ox) though "3.0": most likely a bad Media\shaders.bin, the game's compiled
+  shaders. It is rebuilt when the graphics card's ID in %APPDATA%\GridRunnerRev\globalsettings.dat (16 bytes at 0x20)
+  doesn't match; how it went bad is not known.
+
 ## Master volume for every game (2026-12-15, owner: "yes let's do master volume now")
 - One source: the launcher's menu, SOUND: "Master volume (every game)" (master_volume, 0-150%) and "Even out the
   games' loudness" (even_loudness), in userdata\launcher_settings.txt. How each program gets them:

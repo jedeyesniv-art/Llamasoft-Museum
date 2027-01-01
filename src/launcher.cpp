@@ -314,6 +314,14 @@ const SteamHelper kSteamHelpers[] = {
     {"2932910", "I, Robot", "", "introskip", {"xinput1_4.dll"},
      "WINEDLLOVERRIDES=\"xinput1_4=n,b\" %command%", "xinput1_4", L"Project-I.exe", L"xinput1_4=n,b", "irobot_exe",
      "i_robot"},
+    // Polybius, Moose Life (2027-01-01): the same xinput1_4.dll presses a button of their own start dialog, which the pad
+    // can't reach (WriteStartChoice).
+    {"906120", "Polybius", "", "introskip", {"xinput1_4.dll"},
+     "WINEDLLOVERRIDES=\"xinput1_4=n,b\" %command%", "xinput1_4", L"Polybius.exe", L"xinput1_4=n,b", "polybius_exe",
+     "polybius"},
+    {"1342740", "Moose Life", "", "introskip", {"xinput1_4.dll"},
+     "WINEDLLOVERRIDES=\"xinput1_4=n,b\" %command%", "xinput1_4", L"MooselifeGL.exe", L"xinput1_4=n,b", "moose_exe",
+     "moose_life"},
 };
 // Under Proton: the games whose setting couldn't be written this session.
 std::map<std::string, bool> g_wine_failed;
@@ -404,47 +412,6 @@ fs::path GameFolder(const char* app) {
   if (!own.empty()) return gone ? fs::path{} : own.parent_path();
   return steam;
 }
-
-HANDLE StartProgram(const fs::path& exe, const std::wstring& args, bool ours = true, const fs::path& log = {});
-
-// THE LAUNCHER RUN BY STEAM (its own shortcut there): a game started through Steam then gets Steam's "Launching..." window
-// over us and Steam's overlay opened in us, which stays open - back from the game we have the front but Steam keeps the pad
-// for its overlay (2027-01-01: its controller_ui.txt says ClientUI until the overlay is closed). Started straight from its
-// program with its own Steam number, as the museum does, there is neither. Not the two with a choice in Steam's start
-// (Minotaur Arcade: DirectX / OpenGL / VR; Polybius: VR). Empty: start it through Steam.
-#ifdef __ANDROID__   // (no Steam there)
-fs::path StraightExe(const char*, const wchar_t*) { return {}; }
-HANDLE StartStraight(const fs::path&, const char*) { return nullptr; }
-#else
-fs::path StraightExe(const char* app, const wchar_t* exe) {
-  static const bool by_steam = [] {
-    const char* id = std::getenv("SteamGameId");
-    return id && *id && std::strcmp(id, "0") != 0;
-  }();
-  if (!by_steam || lwin::UnderWine() || !exe || !std::strcmp(app, "906110") || !std::strcmp(app, "906120")) return {};
-  const fs::path dir = lwin::SteamGameDir(app);
-  std::error_code ec;
-  if (dir.empty()) return {};
-  for (const char* sub : {"", "Win7-8", "Win10"})   // (Tempest 4000's two: Win7-8 is the one Steam starts)
-    if (const fs::path p = *sub ? dir / sub / exe : dir / exe; fs::exists(p, ec)) return p;
-  return {};
-}
-
-// (Steam's numbers in the environment are for this one start: ours come back after it)
-HANDLE StartStraight(const fs::path& exe, const char* app) {
-  const char* const names[] = {"SteamAppId", "SteamGameId", "SteamOverlayGameId"};
-  char was[3][64] = {};
-  bool had[3] = {};
-  for (int k = 0; k < 3; ++k) {
-    const DWORD n = GetEnvironmentVariableA(names[k], was[k], sizeof(was[k]));
-    had[k] = n > 0 && n < sizeof(was[k]);
-    SetEnvironmentVariableA(names[k], app);
-  }
-  HANDLE h = StartProgram(exe, L"", false);
-  for (int k = 0; k < 3; ++k) SetEnvironmentVariableA(names[k], had[k] ? was[k] : nullptr);
-  return h;
-}
-#endif
 
 // The file dialog's answer (SDL calls back on its own thread): the chosen program, read by the main loop.
 struct ExePick {
@@ -647,7 +614,9 @@ std::string PrepareHelpers(const SteamHelper& h, const fs::path& base) {
   std::error_code ec;
   for (const fs::path& dir : dirs)
     for (const char* dll : h.dlls)
-      if (fs::exists(from / dll, ec) && !CopyIfNewer(from / dll, dir / dll))
+      // (introskip: the museum puts its own xinput1_4.dll there, newer or not)
+      if (fs::exists(from / dll, ec) && !(std::strcmp(h.folder, "introskip") == 0 ? lwin::CopyIfDifferent(from / dll, dir / dll)
+                                                                                  : CopyIfNewer(from / dll, dir / dll)))
         return std::string("could not copy ") + dll + " into " + h.name + "'s folder";
   if (std::strcmp(h.app, "27800") == 0) return WriteSgFlavour(dirs[0]);
   if (std::strcmp(h.app, "688140") == 0) {
@@ -757,6 +726,21 @@ void WriteGr2018Settings() {
   }
   if (old == text) return;
   if (FILE* f = _wfopen(file.c_str(), L"wb")) {
+    std::fwrite(text.data(), 1, text.size(), f);
+    std::fclose(f);
+  }
+}
+
+// Polybius and Moose Life: their own start dialog (the same as Gridrunner 2018's) answered by our introskip helper -
+// start_choice.txt beside the game, for ONE start: the helper takes it away as it reads it, so a start from Steam itself
+// still asks (Normal / VR Mode / 3DTV).
+void WriteStartChoice(const char* app) {
+  const bool moose = std::strcmp(app, "1342740") == 0;
+  const fs::path dir = GameFolder(app);
+  if (dir.empty() || (!moose && std::strcmp(app, "906120") != 0)) return;
+  const std::string text = "mode = " + DisplayMode() + "\nfullscreen = 1\nstart = " +
+                           settings::Str(moose ? "moose_start" : "polybius_start", "normal") + "\n";
+  if (FILE* f = _wfopen((dir / "start_choice.txt").c_str(), L"wb")) {
     std::fwrite(text.data(), 1, text.size(), f);
     std::fclose(f);
   }
@@ -1038,9 +1022,7 @@ std::vector<Game> MakeGames(const fs::path& base) {
        L"MinotaurArcade.exe"},
       {"t4k", "TEMPEST 4000", "LLAMASOFT - ATARI", Kind::Steam, "688140", L"Tempest4000.exe"},
       {"polybius", "POLYBIUS", "LLAMASOFT", Kind::Steam, "906120", L"Polybius.exe"},
-      // (Moose Life: its program's name unknown here - not installed when this was written: Steam starts it, the
-      // launcher doesn't wait for it)
-      {"moose_life", "MOOSE LIFE", "LLAMASOFT", Kind::Steam, "1342740"},
+      {"moose_life", "MOOSE LIFE", "LLAMASOFT", Kind::Steam, "1342740", L"MooselifeGL.exe"},
       {"akka_arrh", "AKKA ARRH", "LLAMASOFT - ATARI", Kind::Steam, "2005680", L"Project-A.exe"},
       // (its program is llamasoft.exe - our launcher's name too: lwin::FindProcess skips our own process)
       {"jeff_minter_story", "THE JEFF MINTER STORY",
@@ -1410,7 +1392,7 @@ SDL_Gamepad* FirstPad() {
 // ours = one of our programs (they take --from-launcher; others reject arguments they don't know).
 // log: a file for its stdout / stderr (the programs that aren't ours keep no log of their own: Gridrunner++ printed
 // why it wouldn't start on the Deck to nowhere), or empty (ours write their own).
-HANDLE StartProgram(const fs::path& exe, const std::wstring& args, bool ours, const fs::path& log) {
+HANDLE StartProgram(const fs::path& exe, const std::wstring& args, bool ours = true, const fs::path& log = {}) {
 #ifdef __ANDROID__   // (the program is a library in the app, run in a process of its own: src/android/shim.h)
   (void)log;
   std::vector<std::string> list;
@@ -1483,6 +1465,7 @@ int main(int argc, char** argv) {
   int select_arg = -1, menu_test = 0;
   float notes_scroll_arg = 0;
   double game_menu_at = -1;   // tests: the hosted game's menu opens this many seconds after it starts
+  bool left_steam = false;
   bool steam_button_arg = false;   // --steam-button: press Y (add to Steam / its art) at start (tests)
   for (int i = 1; i < argc; ++i) {
     const std::string a = argv[i];
@@ -1501,6 +1484,7 @@ int main(int argc, char** argv) {
     else if (a.rfind("--version=", 0) == 0) g_version_test = std::atoi(a.c_str() + 10);
     else if (a.rfind("--game-menu-at=", 0) == 0) game_menu_at = std::atof(a.c_str() + 15);
     else if (a == "--steam-button") steam_button_arg = true;
+    else if (a == "--outside-steam") left_steam = true;   // (lwin::LeaveSteam: started again by Explorer)
     else if (a == "--update-undone") undone = true;
     else if (a.rfind("--releases=", 0) == 0) releases = a.substr(11);
     else if (a.rfind("--set=", 0) == 0) sets.push_back(a.substr(6));   // key=value, in memory only (tests)
@@ -1526,6 +1510,7 @@ int main(int argc, char** argv) {
     lwin::RunDetached(top / collection::kExe, L"--update-undone" + again);
     return 0;
   }
+  if (shot.empty() && autostart.empty() && list_tiles.empty() && lwin::LeaveSteam()) return 0;   // (run by Steam)
   bool update_now = false;
   SetProcessDPIAware();
   // The pad in the background too: Back over a game with our menu hosted here (Gridrunner iOS); the Deck's Steam
@@ -2079,6 +2064,7 @@ int main(int argc, char** argv) {
         }
         if (std::strcmp(g.target, "27810") == 0) WriteGrrevSettings();
         if (std::strcmp(g.target, "906110") == 0) WriteGr2018Settings();
+        WriteStartChoice(g.target);
       }
       if (std::getenv("LAUNCHER_DRY_URL")) {   // tests: don't really start it
         Note("would run %s\n", PathUtf8(g.exe).c_str());
@@ -2116,6 +2102,7 @@ int main(int argc, char** argv) {
       }
       if (std::strcmp(g.target, "27810") == 0) WriteGrrevSettings();
       if (std::strcmp(g.target, "906110") == 0) WriteGr2018Settings();
+      WriteStartChoice(g.target);
       if (lwin::UnderWine() && lwin::SteamLaunchOptions(h->app).find(h->needle) == std::string::npos) {
         std::string file;
         const wineprefix::State st = wineprefix::Prepare(h->app, h->exe, h->wine_dlls, &file);
@@ -2126,24 +2113,14 @@ int main(int argc, char** argv) {
       }
     }
     AllowSetForegroundWindow(ASFW_ANY);
-    const std::string url = std::string("steam://rungameid/") + g.target;
+    // (launch/<id>/0: the first of its starts, without Steam's "which one" question or its "Launching..." window.
+    // Gridrunner 2018 as the player chose in Steam: DirectX 11 / OpenGL / VR)
+    const bool plain = lwin::UnderWine() || std::strcmp(g.target, "906110") == 0;
+    const std::string url = plain ? std::string("steam://rungameid/") + g.target : std::string("steam://launch/") + g.target + "/0";
     if (std::getenv("LAUNCHER_DRY_URL")) {
       Note("would open %s\n", url.c_str());
       return;   // (tests: nothing to wait for)
-    }
-    if (const fs::path straight = StraightExe(g.target, g.steam_exe); !straight.empty()) {
-      starting = std::string("STARTING ") + g.title + "...";
-      draw_starting();
-      child = StartStraight(straight, g.target);
-      Note("started %s (straight: Steam runs the launcher): %s\n", PathUtf8(straight).c_str(), child ? "ok" : "failed");
-      if (child) {
-        child_started = SDL_GetTicksNS();
-        child_pushed = 0;
-        return;
-      }
-      starting.clear();   // (through Steam after all)
-    }
-    if (!SDL_OpenURL(url.c_str())) {
+    } else if (!SDL_OpenURL(url.c_str())) {
       message = "could not open Steam";
       return;
     }
@@ -2513,6 +2490,9 @@ int main(int argc, char** argv) {
       p.Button(old_found.empty() ? "Choose its folder (Tempest, Gridrunner, Llamasoft on the Atari)" : "Choose another folder", kPickOldSaves, true);
     }
     if (!kAndroid) {   // (Steam's games, and the iOS games' settings)
+      p.Header("POLYBIUS, MOOSE LIFE - ON THEIR NEXT START");
+      p.Choice("Polybius starts in", "polybius_start", {"normal", "vr"}, {"Normal", "VR mode (a headset)"});
+      p.Choice("Moose Life starts in", "moose_start", {"normal", "vr"}, {"Normal", "VR mode (a headset)"});
       AddGr2018Settings(p);   // (the Gridrunner Collection's sections: its Steam games' helper settings)
       AddGrrevSettings(p);
       AddT4kSettings(p);
@@ -2673,6 +2653,7 @@ int main(int argc, char** argv) {
   HWND me = static_cast<HWND>(
       SDL_GetPointerProperty(SDL_GetWindowProperties(win), SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr));
   uint64_t reclaim_until = 0, reclaim_last = 0, front_since = 0;
+  uint64_t reclaim_hold = 1500000000ull;   // (the front held this long: ours)
   auto reclaim_front = [&] {
     reclaim_until = SDL_GetTicksNS() + 6000000000ull;
     reclaim_last = front_since = 0;
@@ -2827,6 +2808,7 @@ int main(int argc, char** argv) {
     game_closing_until = SDL_GetTicksNS() + 5000000000ull;
     Note("closing the game (%s)\n", how == 1 ? "restart" : "back to the launcher");
   };
+  if (left_steam) reclaim_front(), reclaim_hold = 4000000000ull;   // (Steam's own window comes up as the old one quits)
   while (running) {
     if (reclaim_until && !child && !steam_wait) {   // after a game: take the front back for a few seconds
       const uint64_t now = SDL_GetTicksNS();
@@ -2834,7 +2816,7 @@ int main(int argc, char** argv) {
         reclaim_until = 0;
       } else if (GetForegroundWindow() == me) {
         if (!front_since) front_since = now;
-        else if (now - front_since > 1500000000ull) reclaim_until = 0;
+        else if (now - front_since > reclaim_hold) reclaim_until = 0, reclaim_hold = 1500000000ull;
       } else if (now - reclaim_last > 250000000ull) {
         front_since = 0;
         reclaim_last = now;
@@ -3126,6 +3108,16 @@ int main(int argc, char** argv) {
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
       pads::Track(e);   // (the button names shown: the pad used last)
+      // ONE PAD SEEN TWICE (2027-01-01: every press moved two tiles after Polybius): Steam Input shows a pad again as a
+      // virtual one. The same button from another pad within a moment is the same press.
+      if (e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
+        static SDL_JoystickID was_pad = 0;
+        static int was_button = -1;
+        static uint64_t was_at = 0;
+        const bool echo = e.gbutton.which != was_pad && e.gbutton.button == was_button && e.gbutton.timestamp - was_at < 80000000ull;
+        if (echo) continue;
+        was_pad = e.gbutton.which, was_button = e.gbutton.button, was_at = e.gbutton.timestamp;
+      }
       if (e.type == SDL_EVENT_GAMEPAD_ADDED || e.type == SDL_EVENT_GAMEPAD_REMOVED)
         Note("a pad %s at %.1f s: %s\n", e.type == SDL_EVENT_GAMEPAD_ADDED ? "came" : "went", SDL_GetTicksNS() / 1e9,
              e.type == SDL_EVENT_GAMEPAD_ADDED && SDL_GetGamepadNameForID(e.gdevice.which) ? SDL_GetGamepadNameForID(e.gdevice.which) : "");
