@@ -243,20 +243,11 @@ void Header(int sel, int n) {
   Text("Collection", 160 * u, 72 * u, 22 * u, kSoft);
   float right = w - Margin();
   if (g_museum_door) {   // the museum's door: its own colourway, its own button
-    const std::string label = "{RS}  Walk the museum";
+    const std::string label = Fingers() ? "Walk the museum" : "{RS}  Walk the museum";
     const float bw = sans::RichWidth(label, 22 * u, sans::SemiBold) + 44 * u, bh = 52 * u, bx = right - bw, by = 34 * u;
     Fill(bx, by, bw, bh, kMuseum);
     sans::Rich(g_ren, label, bx + 22 * u, by + (bh - 22 * u) / 2 - 2 * u, 22 * u, kInk, kMuseum, 1, -1, sans::SemiBold);
     AddHit(HitKind::Hint, kHintMuseum, bx, by, bw, bh);
-    right = bx - 36 * u;
-  }
-  else if (g_touch) {   // (no door here: the next view)
-    static const char* const kNames[] = {"Grid", "Mosaic", "List"};
-    const std::string label = std::string("View:  ") + kNames[int(g_layout)];
-    const float bw = Tw("View:  Mosaic", 26 * u, sans::SemiBold) + 56 * u, bh = 70 * u, bx = right - bw, by = 24 * u;
-    Fill(bx, by, bw, bh, kInk);
-    Text(label, bx + bw / 2, by + (bh - 26 * u) / 2 - 2 * u, 26 * u, kField, sans::SemiBold, 0);
-    AddHit(HitKind::Hint, kHintView, bx - 20 * u, 0, bw + 20 * u + Margin(), HeaderH());
     right = bx - 36 * u;
   }
   std::string count = std::to_string(sel + 1) + " of " + std::to_string(n);
@@ -304,20 +295,26 @@ void Header(int sel, int n) {
 // For fingers: a row of buttons instead, the first the one that matters.
 constexpr float kButtonH = 72;
 void ButtonRow(const Entry& e, float y, bool list) {
-  const float u = U(), size = 26 * u, gap = 16 * u, bh = kButtonH * u;
+  const float u = U(), bh = kButtonH * u;
+  float size = 26 * u, gap = 16 * u, in = 56 * u;
   std::vector<std::pair<std::string, int>> parts;
   if (list && g_doc_pick >= 0 && !ldocs::For(e.id).empty()) parts = {{"Read it", kHintStart}, {"Back to the text", kHintB}};
   else {
     parts.push_back({Sentence(e.action), kHintStart});
     if (e.can_favourite) parts.push_back({e.favourite ? "Take off favourites" : "Favourite", kHintFavourite});
-    if (!list && g_glance && g_glance->kept) parts.push_back({"High scores", kHintScores});
     parts.push_back({"Filter and sort", kHintFilter});
+    static const char* const kNames[] = {"Grid", "Mosaic", "List"};   // (here since the museum's door took its place in the header)
+    parts.push_back({std::string("View:  ") + kNames[int(g_layout)], kHintView});
+    if (!list && g_glance && g_glance->kept) parts.push_back({"High scores", kHintScores});   // (after the view: that button stays where it is from view to view)
     parts.push_back({"Menu", kHintMenu});
     if (g_b_clears) parts.push_back({"All games", kHintB});
   }
+  float all = -gap;
+  for (const auto& p : parts) all += Tw(p.first, size, sans::SemiBold) + in + gap;
+  if (const float room = W() - 2 * Margin(); all > room) size *= room / all, gap *= room / all, in *= room / all;   // (a tablet's shape)
   float x = Margin();
   for (size_t i = 0; i < parts.size(); ++i) {
-    const float bw = Tw(parts[i].first, size, sans::SemiBold) + 56 * u;
+    const float bw = Tw(parts[i].first, size, sans::SemiBold) + in;
     Fill(x, y, bw, bh, i ? kButton : kInk);
     Text(parts[i].first, x + bw / 2, y + (bh - size) / 2 - 2 * u, size, i ? kInk : kField, sans::SemiBold, 0);
     AddHit(HitKind::Hint, parts[i].second, x - gap / 2, y - 8 * u, bw + gap, bh + 24 * u);
