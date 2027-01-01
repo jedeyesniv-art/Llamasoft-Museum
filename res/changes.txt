@@ -1,5 +1,8 @@
 # What is new, a version at a time (newest first): shown by the launcher when it offers an update, at most five short lines.
 # tools/release_manifest.py puts a version's lines into its release. The version itself: CMakeLists.txt, project(... VERSION).
+= 1.4.3
+Fixed: started from Steam, the Museum stays in Steam, so the Steam Controller, Steam button and overlay work again
+Steam games: your controller still comes back to the launcher when you quit one
 = 1.4.2
 Fixed: the update to 1.4.1 put the old version back if you had started the Museum from Steam
 Tempest 4000: far better music on Windows, and three soundtracks: its own, Tempest 2000's MODs or TxK's

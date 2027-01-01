@@ -2756,7 +2756,7 @@ everything comes from")
   A 1.1.2 or older that fails cannot fetch this fix by itself: one download by hand.
 - 1.4.1 UNDID ITSELF when the launcher had been started from Steam (2027-01-01): its first start left Steam (LeaveSteam:
   a second copy, the first quits) and the second copy took that for a version that never came up. 1.4.2: not while
-  update::Pending. update_check.py has a stand-in launcher and can't see such a thing: BEFORE EVERY RELEASE
+  update::Pending (gone again in 1.4.3: it no longer leaves Steam at the start). update_check.py has a stand-in launcher and can't see such a thing: BEFORE EVERY RELEASE
   `python -I tools/rehearse_update.py <last> <new> collection|museum [--steam] [--gone]`, with and without --steam.
 - A release with nothing new for Android: dist\v<version>\latest-android.tsv = the last one that had (its tag says where the
   .apk is) - it must be on every release, or the phones get no answer.

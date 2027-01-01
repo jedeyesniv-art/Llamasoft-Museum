@@ -497,6 +497,10 @@ overhaul" has them in full):
 - A clean machine's Neon build: tools/lightsynth/get_neon_sdk.sh (fetches + builds ReXGlue: never run - ask first).
 
 ### Later
+- ONLINE SCORES FOR THE TEMPESTS AND THE REST (looked at 2027-01-01; the owner: later, maybe). Their tables are read here but
+  never sent: they hold the makers' scores too, and don't say if a cheat was on. T2K / T3K: log each run as retro8 does (the live
+  score: T2K $C980, T3K $800DC240), cheats, save states and speed noted. TxK and the nine with tables of their own: the
+  launcher compares the table before and after a game. Then make_boards.py and a deploy.
 - HIGH SCORES (owner 2026-12-27; NOTES.md THE HIGH SCORES). BUILT: Back > High scores (H) - the Minotaur
   games', the tables 12 other tiles save, and every 8-bit game (all but Torus, which has no score). FOR THE OWNER TO TRY:
   the panel on the pad, real runs, a two-player game. ONLINE (owner 2026-12-27: yes, Cloudflare, cheating no worry): built
