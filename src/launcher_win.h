@@ -16,7 +16,11 @@ bool UnderWine();                                       // Proton (the Steam Dec
 bool LinuxProcessRunning(const wchar_t* exe);           // under Proton: Linux's process list (Z:\proc)
 std::filesystem::path HostPath(std::string p);
 std::vector<std::filesystem::path> SteamRoots();
-bool LeaveSteam();   // run by Steam: started again outside it (then we quit)
+// Run by Steam, a Steam game is started by a second launcher outside it (launcher_win.cpp THE LAUNCHER RUN BY STEAM):
+std::string RunBySteam();                         // our number there (SteamGameId), or "" (not run by Steam; the Deck)
+bool HandOver(const std::wstring& args);          // the second launcher started and its window up: quit now
+bool SteamLetsGo(DWORD pid, int seconds);         // process pid (0: none) gone and no game running for Steam
+bool BackThroughSteam(const std::string& id);     // Steam starts us again, our window is up: quit now
 std::vector<std::filesystem::path> SteamLibraries();     // each holds steamapps\ (some twice)
 std::filesystem::path SteamGameDir(const char* app);    // installed Steam game's folder, or empty
 std::filesystem::path SteamExePath();

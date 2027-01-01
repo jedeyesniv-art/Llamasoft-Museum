@@ -1465,7 +1465,8 @@ int main(int argc, char** argv) {
   int select_arg = -1, menu_test = 0;
   float notes_scroll_arg = 0;
   double game_menu_at = -1;   // tests: the hosted game's menu opens this many seconds after it starts
-  bool left_steam = false;
+  std::string steam_game, back_to;   // (the second launcher, outside Steam: the game's app ID; our number in Steam)
+  DWORD after = 0;                   // (the first one's process)
   bool steam_button_arg = false;   // --steam-button: press Y (add to Steam / its art) at start (tests)
   for (int i = 1; i < argc; ++i) {
     const std::string a = argv[i];
@@ -1484,7 +1485,9 @@ int main(int argc, char** argv) {
     else if (a.rfind("--version=", 0) == 0) g_version_test = std::atoi(a.c_str() + 10);
     else if (a.rfind("--game-menu-at=", 0) == 0) game_menu_at = std::atof(a.c_str() + 15);
     else if (a == "--steam-button") steam_button_arg = true;
-    else if (a == "--outside-steam") left_steam = true;   // (lwin::LeaveSteam: started again by Explorer)
+    else if (a.rfind("--steam-game=", 0) == 0) steam_game = a.substr(13);   // (these three: lwin::HandOver)
+    else if (a.rfind("--back-to=", 0) == 0) back_to = a.substr(10);
+    else if (a.rfind("--after=", 0) == 0) after = DWORD(std::strtoul(a.c_str() + 8, nullptr, 10));
     else if (a == "--update-undone") undone = true;
     else if (a.rfind("--releases=", 0) == 0) releases = a.substr(11);
     else if (a.rfind("--set=", 0) == 0) sets.push_back(a.substr(6));   // key=value, in memory only (tests)
@@ -1510,9 +1513,6 @@ int main(int argc, char** argv) {
     lwin::RunDetached(top / collection::kExe, L"--update-undone" + again);
     return 0;
   }
-  // (run by Steam: started again outside it - but not as an update's first start: the old launcher takes our leaving for
-  // a version that doesn't work, and the second of us finds a start that never came up: 1.4.1 undid itself, 2027-01-01)
-  if (shot.empty() && autostart.empty() && list_tiles.empty() && !update::Pending(top) && lwin::LeaveSteam()) return 0;
   bool update_now = false;
   SetProcessDPIAware();
   // The pad in the background too: Back over a game with our menu hosted here (Gridrunner iOS); the Deck's Steam
@@ -1521,7 +1521,8 @@ int main(int argc, char** argv) {
   SDL_SetHint(SDL_HINT_JOYSTICK_ENHANCED_REPORTS, "auto");   // (a Bluetooth DualSense left in its DirectInput
   // mode: SDL's enhanced reports break DirectInput for games without SDL - Gridrunner Revolution - until the
   // pad is switched off; "auto" switches only when rumble etc. is used)
-  if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
+  // (the second launcher, outside Steam, leaves the pads alone: the game's, through Steam)
+  if (!SDL_Init(SDL_INIT_VIDEO | (back_to.empty() ? SDL_INIT_GAMEPAD : 0))) {
     std::fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
     return 1;
   }
@@ -1531,7 +1532,8 @@ int main(int argc, char** argv) {
   fs::create_directories(udir);
   // A log (userdata/logs/launcher.log; the last run's kept): what happened around a game - found, its menu, ended.
   // Not in tests (--autostart / --shot read stderr themselves).
-  if (autostart.empty() && shot.empty() && disc_test.empty() && list_tiles.empty() && !sort_test) runlog::Start(udir, "launcher");
+  if (autostart.empty() && shot.empty() && disc_test.empty() && list_tiles.empty() && !sort_test)
+    runlog::Start(udir, back_to.empty() ? "launcher" : "launcher_steam");   // (the second launcher, outside Steam: its own)
   settings::SetDefaultText(kDefaults);
   settings::Load((udir / "launcher_settings.txt").string());
   SeedCollectionSettings(base);
@@ -2094,6 +2096,19 @@ int main(int argc, char** argv) {
       child_started = SDL_GetTicksNS();
       child_pushed = 0;
       return;
+    }
+    // Run by Steam: a second launcher outside it starts the game, and we quit (lwin: THE LAUNCHER RUN BY STEAM)
+    if (const std::string me_there = lwin::RunBySteam(); !me_there.empty() && g.steam_exe && !std::getenv("LAUNCHER_DRY_URL")) {
+      starting = std::string("STARTING ") + g.title + "...";
+      draw_starting();
+      const std::string args = std::string("--steam-game=") + g.target + " --back-to=" + me_there;
+      const bool ok = lwin::HandOver(std::wstring(args.begin(), args.end()) + again);
+      Note("run by Steam: a second launcher starts the game: %s\n", ok ? "ok" : "failed - started from here");
+      if (ok) {
+        running = false;
+        return;
+      }
+      starting.clear();
     }
     std::string wine_note;
     if (const SteamHelper* h = HelperFor(g.target); h && HaveHelpers(*h, base)) {   // its fixes next to it first
@@ -2810,8 +2825,36 @@ int main(int argc, char** argv) {
     game_closing_until = SDL_GetTicksNS() + 5000000000ull;
     Note("closing the game (%s)\n", how == 1 ? "restart" : "back to the launcher");
   };
-  if (left_steam) reclaim_front(), reclaim_hold = 4000000000ull;   // (Steam's own window comes up as the old one quits)
+  if (!back_to.empty()) {   // the second launcher, outside Steam: its one game
+    const bool free = lwin::SteamLetsGo(after, 8);
+    Note("outside Steam for one game (%s): Steam %s\n", steam_game.c_str(), free ? "has let us go" : "still counts a game as running");
+    message = "the game was not found";
+    for (int i = 0; i < int(games.size()); ++i)
+      if (games[i].kind == Kind::Steam && steam_game == games[i].target) {
+        start_steam(i);
+        break;
+      }
+  } else if (const std::string back = settings::Str("steam_return", ""); !back.empty()) {   // back from it, by Steam
+    settings::Save("steam_return", "");
+    if (back != "-") message = back;
+    reclaim_front(), reclaim_hold = 4000000000ull;   // (Steam's own window comes up as the game and the second one quit)
+    wait_release = true;
+  }
   while (running) {
+    if (!back_to.empty() && !child && !steam_wait) {   // the second launcher: the game is over - back into Steam
+      starting = "RETURNING TO THE LAUNCHER...";
+      draw_starting();
+      lwin::SteamLetsGo(0, 8);
+      settings::Save("steam_return", message.empty() ? "-" : message);
+      const bool ok = lwin::BackThroughSteam(back_to);
+      Note("back through Steam: %s\n", ok ? "ok" : "failed - going on here");
+      if (ok) break;
+      settings::Save("steam_return", "");   // (Steam is gone: an ordinary launcher from here)
+      back_to.clear();
+      starting.clear();
+      SDL_InitSubSystem(SDL_INIT_GAMEPAD);
+      reclaim_front();
+    }
     if (reclaim_until && !child && !steam_wait) {   // after a game: take the front back for a few seconds
       const uint64_t now = SDL_GetTicksNS();
       if (now > reclaim_until) {

@@ -56,7 +56,6 @@ std::string Installed(const fs::path&) {
   return PlainName(v) ? v : "";
 }
 At Recover(const fs::path&) { return At::Normal; }
-bool Pending(const fs::path&) { return false; }
 void Watch(const fs::path&, const std::wstring&) {}
 
 // What is no newer than this one goes: it is this one, or older.

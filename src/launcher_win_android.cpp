@@ -31,7 +31,10 @@ bool UnderWine() { return false; }
 bool LinuxProcessRunning(const wchar_t*) { return false; }
 fs::path HostPath(std::string p) { return p; }
 std::vector<fs::path> SteamRoots() { return {}; }
-bool LeaveSteam() { return false; }
+std::string RunBySteam() { return {}; }
+bool HandOver(const std::wstring&) { return false; }
+bool SteamLetsGo(DWORD, int) { return true; }
+bool BackThroughSteam(const std::string&) { return false; }
 std::vector<fs::path> SteamLibraries() { return {}; }
 fs::path SteamGameDir(const char*) { return {}; }
 fs::path SteamExePath() { return {}; }

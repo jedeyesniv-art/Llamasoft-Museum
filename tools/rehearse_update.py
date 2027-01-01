@@ -2,7 +2,7 @@
 it, ITS OWN LAUNCHER updating itself from a pretend GitHub that serves dist's real files. (update_check.py has a stand-in launcher.)
 
     python -I tools/rehearse_update.py <from, 1.4.0> <to, 1.4.2> collection|museum [--steam] [--gone]
-        --steam: started as Steam starts it (1.4.1 undid itself then); then started once more: it must leave Steam.
+        --steam: started as Steam starts it (1.4.1 undid itself then); then started once more: it must stay there (1.4.3).
         --gone: a file the antivirus took away (grrev's d3d9.dll). Windows come up for some seconds; the copy is deleted after.
 """
 import hashlib, os, re, shutil, subprocess, sys, time, zipfile
@@ -66,7 +66,7 @@ if STEAM:
     subprocess.Popen([top + r'\LlamasoftMuseum.exe', '--releases=' + srv.url], cwd=top, env=env)
     time.sleep(6)
     r = running()
-    say(len(r) == 1 and '--outside-steam' in r[0][1], 'the next start from Steam leaves it: %s' % [x[1][-60:].strip() for x in r])
+    say(len(r) == 1 and '--outside-steam' not in r[0][1], 'the next start from Steam stays there: %s' % [x[1][-60:].strip() for x in r])
 close()
 rows = [l.split('\t') for l in open(ins, encoding='utf-8').read().split('\n') if l.startswith('file\t')]
 wrong = [r[-1] for r in rows if sha(os.path.join(top, r[-1])) != r[2]]

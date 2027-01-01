@@ -41,7 +41,6 @@ extern int g_die_after;   // (tests: Install ends the program after so many rena
 // ---- the start of the program, before anything else ----
 enum class At { Normal, GoneBack };   // GoneBack: the old version is back - start the launcher again and leave
 At Recover(const std::filesystem::path& top);
-bool Pending(const std::filesystem::path& top);   // an update's first start: the old launcher is watching THIS process
 void Started(const std::filesystem::path& top);   // it runs: the old files go (on a thread)
 
 // ---- while it runs ----

@@ -4,6 +4,10 @@ Two arms: THE COLLECTION (nearly finished: packaging, the updater, art) and THE 
 working; a visual overhaul may be next). Findings are in NOTES.md; the museum's write-ups, by place, in
 docs/museum/MUSEUM.md; how things got here is in git history.
 
+## The launcher in Steam (2027-01-01, committed; the owner: works; for 1.4.3; NOTES.md Starting and leaving the Steam games)
+It stays in Steam now, and steps out only while a Steam game runs. The pads it is for, each: browse, one of our games,
+a Steam game and back, the museum - the Steam Controller in Steam; an Xbox pad and a DualSense, in Steam and outside.
+
 ## The museum (owner's idea 2026-12-15; every area blocked in and working, 2026-12-17)
 A 3D museum as a fourth way in (beside Grid / Mosaic / List), Godot 4.8 (src/museum), its games the launcher's own
 programs on their saves, each linked as an exhibit. Everything below is committed (d0f140e: the resting point before

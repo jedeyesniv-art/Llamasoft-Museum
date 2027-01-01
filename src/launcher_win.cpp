@@ -247,12 +247,13 @@ bool ForceForeground(HWND me) {
   return GetForegroundWindow() == me;
 }
 
-// THE LAUNCHER OUTSIDE STEAM (2027-01-01). Started from Steam (its shortcut there) the launcher is a game to Steam: a
-// Steam game started from it gets Steam's overlay opened in US, and after the game Steam keeps the pad for that overlay
-// though we have the front (its controller_ui.txt: ClientUI). Starting the games' programs ourselves instead loses them
-// Steam Input and the overlay (Space Giraffe, Gridrunner Revolution: no DualSense, no way out). So there is one way for
-// both: run by Steam, the launcher has Explorer start it again - no child of Steam's, nothing of Steam's in its
-// environment or its memory - and quits once the new one's window is up. True: quit now. Not under Proton (the Deck).
+// THE LAUNCHER RUN BY STEAM (its shortcut there; 2027-01-01). It stays in Steam: Steam Input, the Steam button and the
+// overlay work in it and in our games (the Steam Controller is nothing without them: outside, Steam gives it its desktop
+// layout, a keyboard and mouse - 1.4.1 and 1.4.2 left Steam at the start). But a STEAM game started while Steam counts us
+// as running gets Steam's overlay opened in US, and after it Steam keeps the pad for that overlay (its controller_ui.txt:
+// ClientUI). So for a Steam game alone we step out: Explorer starts a second launcher, no child of Steam's (HandOver), and
+// we quit; it waits until Steam has let us go (SteamLetsGo), starts the game through Steam, waits for its end, has Steam
+// start us again (BackThroughSteam) and quits. Not under Proton (the Deck).
 static bool ExplorerStart(const std::wstring& exe, const std::wstring& args, const std::wstring& dir) {
   bool ok = false;
   const bool com = SUCCEEDED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED));
@@ -290,31 +291,56 @@ static bool ExplorerStart(const std::wstring& exe, const std::wstring& args, con
   return ok;
 }
 
-bool LeaveSteam() {
+std::string RunBySteam() {
+  const char* id = std::getenv("SteamGameId");
+  return id && *id && std::strcmp(id, "0") != 0 && !UnderWine() ? id : "";
+}
+
+static fs::path Self() {
   wchar_t self[MAX_PATH] = {};
   GetModuleFileNameW(nullptr, self, MAX_PATH);
-  const fs::path exe(self);
-  const char* id = std::getenv("SteamGameId");
-  const std::wstring line = GetCommandLineW();
-  if (!id || !*id || std::strcmp(id, "0") == 0 || UnderWine() || line.find(L"--outside-steam") != std::wstring::npos) return false;
-  size_t at = 0;   // (our own arguments, after the program's name)
-  if (!line.empty() && line[0] == L'"') at = line.find(L'"', 1) + 1;
-  else at = (std::min)(line.find(L' '), line.size());
-  if (!ExplorerStart(exe.wstring(), L"--outside-steam" + (at && at < line.size() ? L" " + line.substr(at) : L""),
-                     exe.parent_path().wstring()))
-    return false;
-  for (int k = 0; k < 100; ++k) {   // (10 s: ours stays until the new one is there, so Steam doesn't come up between)
+  return self;
+}
+
+// Another launcher's window is up (ours stays until then, so Steam's own doesn't come up between).
+static bool OtherUp(int seconds) {
+  for (int k = 0; k < seconds * 10; ++k) {
     Sleep(100);
     AllowSetForegroundWindow(ASFW_ANY);
-    if (HANDLE h = FindProcess(exe.filename().c_str())) {
+    if (HANDLE h = FindProcess(Self().filename().c_str())) {
       const HWND w = FindProcessWindow(GetProcessId(h));
       CloseHandle(h);
       if (w) return true;
-    } else if (k >= 50) {
-      return false;   // (it never came: run here after all)
     }
   }
-  return true;
+  return false;
+}
+
+bool HandOver(const std::wstring& args) {
+  const fs::path exe = Self();
+  return ExplorerStart(exe.wstring(), args + L" --after=" + std::to_wstring(GetCurrentProcessId()), exe.parent_path().wstring()) &&
+         OtherUp(10);
+}
+
+bool SteamLetsGo(DWORD pid, int seconds) {
+  if (HANDLE h = pid ? OpenProcess(SYNCHRONIZE, FALSE, pid) : nullptr) {
+    WaitForSingleObject(h, 10000);
+    CloseHandle(h);
+  }
+  for (int k = 0; k <= seconds * 10; ++k) {
+    DWORD app = 0, size = sizeof(app);
+    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Valve\\Steam", L"RunningAppID", RRF_RT_REG_DWORD, nullptr, &app, &size) != ERROR_SUCCESS ||
+        app == 0)
+      return true;
+    Sleep(100);
+  }
+  return false;
+}
+
+bool BackThroughSteam(const std::string& id) {
+  const std::wstring url = L"steam://rungameid/" + std::wstring(id.begin(), id.end());
+  AllowSetForegroundWindow(ASFW_ANY);
+  return INT_PTR(ShellExecuteW(nullptr, L"open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL)) > 32 && OtherUp(30);
 }
 
 // A file copied unless the destination already has the same bytes (the Steam games' helpers: Tempest Collection's).

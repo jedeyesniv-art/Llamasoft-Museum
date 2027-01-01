@@ -2213,10 +2213,18 @@ everything comes from")
   touchHLE (SDL2 reads it), the Steam games (Steam Input).
 
 ## Starting and leaving the Steam games (2027-01-01; owner-tested)
-- ONE ROUTE: run by Steam, the launcher is a game to Steam - a Steam game started from it got Steam's overlay opened in
-  the launcher, and the pad stayed with that overlay after the game (Steam's logs\controller_ui.txt: ClientUI, 769).
-  lwin::LeaveSteam: Explorer starts the launcher again outside Steam (--outside-steam), the first one quits. Not under
-  Proton. Tried and dropped: starting the games' programs ourselves - no Steam Input, no overlay (Space Giraffe, Revolution).
+- RUN BY STEAM, THE LAUNCHER STAYS IN STEAM (since 1.4.3): Steam Input, the Steam button and the overlay work in it and in
+  our games. 1.4.1 and 1.4.2 left Steam at the start: the Steam Controller then had Steam's desktop layout (413080 in
+  logs\controller_ui.txt: keyboard and mouse) while SDL read the pad itself too, and no Steam button (owner, 2027-01-01).
+- ONLY FOR A STEAM GAME does it step out (lwin: THE LAUNCHER RUN BY STEAM): started while Steam counts us as running, the
+  game got Steam's overlay opened in the launcher, and the pad stayed with it after the game (ClientUI, 769). Explorer
+  starts a second launcher outside Steam (--steam-game= --back-to= --after=; its log launcher_steam.log; no pads opened)
+  and the first quits; the second waits for Steam to let go (the registry's RunningAppID), starts the game through Steam,
+  waits for its end, has Steam start us again (steam://rungameid/<ours>) and quits; what it has to say goes over in the
+  setting steam_return. Not under Proton. Tried and dropped: starting the games' programs ourselves - no Steam Input, no overlay.
+- STARTED OUTSIDE STEAM: one launcher throughout; the pad read directly, the Steam games through Steam.
+- Measured with real Steam, Gridrunner Revolution, both ways (the pad connected: a Steam Controller): about 3 s from the
+  game's end to the launcher in front. The pads to be tried by hand: PLAN.md.
 - steam://launch/<id>/0 (no "which one" question, no "Launching..." window); Gridrunner 2018 keeps rungameid (the
   player's DirectX / OpenGL / VR choice), as does everything under Proton.
 - Polybius, Moose Life: their start dialog answered by src/introskip's xinput1_4.dll from start_choice.txt (one start;
