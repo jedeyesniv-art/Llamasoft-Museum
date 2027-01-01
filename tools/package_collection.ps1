@@ -214,6 +214,7 @@ if ($Edition -eq "museum") {
         if ($mskip | Where-Object { $rel -eq $_ -or $rel.StartsWith("$_\") }) { continue }
         if ($rel -match $mraw) { continue }
         # (a game with a film of its own pixels: its old video, its sound and the Deck's copy stay at home)
+        if ($rel -match '^(packed_phone|loops\\phone)\\') { continue }   # (Android's alone: its zip, phone_files.py)
         if ($rel -match '^loops\\(small\\)?([^\\]+)\.(ogv|ogg)$' -and (Test-Path -LiteralPath (Join-Path $msrc "loops\$($Matches[2]).film"))) { continue }
         # (a sound the museum plays as .ogg: tools\museum\sounds_ogg.py)
         if ($rel -match '^(loops\\arcade_|audio\\room2\\).*\.wav$' -and (Test-Path -LiteralPath ($f.FullName -replace '\.wav$', '.ogg'))) { continue }

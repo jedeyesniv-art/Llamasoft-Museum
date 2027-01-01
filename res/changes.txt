@@ -1,11 +1,10 @@
 # What is new, a version at a time (newest first): shown by the launcher when it offers an update, at most five short lines.
 # tools/release_manifest.py puts a version's lines into its release. The version itself: CMakeLists.txt, project(... VERSION).
 = 1.4.0
-Android: the 3D museum on your phone! 510 more MB! OPTIONAL! HIGHLY EXPERIMENTAL! PLAY IT ON PC YOU LOVELY MANIACS!
-TxK (Vita): runs much faster, so busy later levels keep their speed, and the web shatters properly as you leave it. Great on Steam Deck now.
-Tempest 4000: a new close camera similar to the Playstation version. RB swaps
-Gridrunner++: Frogacuda's version 1.3.0, with new menus and easier touch controls
-Museum: glowing Llamasoft sheep show where to stand to play. Launcher: games you have not installed are dimmed
+Android: the 3D museum! OPTIONAL! EXPERIMENTAL! PLAY IT ON PC YOU MANIACS!
+TxK (Vita): much faster, and the web shatters properly. Great on Steam Deck
+Tempest 4000: a new close camera like the PlayStation version. RB swaps
+Gridrunner++ 1.3.0 from Frogacuda. Sheep show where to play in the museum
 = 1.3.1
 Defender 2000: the mode menu needs over a third less processor time, so it should run smoother
 Launcher: text too long to fit now scrolls, so you can read all of it
